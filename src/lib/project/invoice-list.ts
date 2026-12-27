@@ -121,7 +121,7 @@ export async function 开票行们of(me: 谁, org: Awaited<ReturnType<typeof 权
   const 行 = 取.map((p): 开票行 => {
     const 可开 = 可开票金额(带自定义费用(p, 包), 扣, 包?.算法);
     const 合币 = 可开票币种(p);
-    const 自 = 包 ? 在减.flatMap((f) => { const v = 包.值of(p.id)?.find((x) => x.字段Id === f.id); return v && v.金额 != null ? [{ 名称: f.name, 金额: v.金额, 币种: v.币种, 减了: v.币种 === 合币 }] : []; }) : [];
+    const 自 = 包 ? 在减.flatMap((f) => { const v = 包.值of(p.id)?.find((x) => x.字段Id === f.id); return v && v.金额 != null ? [{ 名称: f.name, 金额: v.金额, 币种: v.币种, 减了: v.金额 === 0 || v.币种 === 合币 }] : []; }) : [];
     const 已开 = 已开票了(p, 按);
     return {
       id: p.id,

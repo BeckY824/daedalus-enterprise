@@ -1,6 +1,6 @@
 /**
  * 设计语言 H-B（11-22，全站外壳：左栏 / 顶栏、⌘K、铃铛；依据 现在-首页-20261121.md H1 / H2 / H3）：
- *   H-新11 铃铛悬停出提示「通知，N 条未读」；红数（含 99+）收在 32 的钮里，不压出钮、不压出左栏（窄栏同）
+ *   H-新11 左栏「消息」一行：未读数（含 99+）不压出行、不压出左栏（窄栏同）
  *   H-新10 ⌘K 底部只一行三颗键；D01 计数 / 分组标题 / ⌘K 小标题 muted
  *   D28 390 顶栏「搜索」开同一张跳转单
  *   （对话区的 H-新6 / 9 / 16 留给首页对话新方案，本批不做）
@@ -73,39 +73,30 @@ const 点得到 = (page: Page, sel: string) => page.locator(sel).first().evaluat
 const 盒 = (page: Page, sel: string) => page.locator(sel).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; });
 const 页们 = ["/dashboard", "/customers", "/customers/c1", "/projects/p1"];
 
-it("H-新11 电脑：铃铛红点（12-07 起不写数，未读条数在抽屉标题）收在钮里、不压出左栏；悬停出提示；点得到。各页 × 1024 / 1280 / 1366 不横滚", async () => {
+it("H-新11 电脑（12-25 起铃铛是左栏「消息」一行）：未读数写在行右、不压出左栏；点得到。各页 × 1024 / 1280 / 1366 不横滚", async () => {
   for (const 址 of 页们) for (const 宽 of [1024, 1280, 1366]) {
     const { page, errors } = await 开壳(址, 宽, { 未读: 128 });
     try {
       const 钮 = await 盒(page, ".notice-bell");
-      const 数 = await 盒(page, ".notice-bell-badge > .ant-badge-dot");
-      expect(await page.locator(".notice-bell-badge > .ant-badge-count").count(), `${址} ${宽} 角上不再写数`).toBe(0);
-      expect(await page.locator(".notice-bell-badge > .ant-badge-dot").count(), `${址} ${宽}`).toBe(1);
-      expect(数.r, `${址} ${宽} 红数右缘`).toBeLessThanOrEqual(钮.r + 0.5);
-      expect(数.t, `${址} ${宽} 红数上缘`).toBeGreaterThanOrEqual(钮.t - 0.5);
+      const 数 = await 盒(page, ".notice-bell > .notice-count");
+      expect(await page.locator(".notice-bell > .notice-count").innerText(), `${址} ${宽}`).toBe("99+");
       const 栏 = await 盒(page, "nav.rail");
+      expect(数.r, `${址} ${宽} 不压出行`).toBeLessThanOrEqual(钮.r + 0.5);
       expect(数.r, `${址} ${宽} 不压出左栏`).toBeLessThanOrEqual(栏.r);
-      // 红数不挡点：点在红数上也是点在铃铛上
-      expect(await page.evaluate(() => { const r = document.querySelector(".notice-bell-badge > .ant-badge-dot")!.getBoundingClientRect(); return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".notice-bell"); }), `${址} ${宽}`).toBe(true);
       expect(await 点得到(page, ".notice-bell"), `${址} ${宽}`).toBe(true);
       expect(await 点得到(page, ".rail-search"), `${址} ${宽}`).toBe(true);
       expect(await 不横滚(page), `${址} ${宽}`).toBe(true);
-      expect(await page.locator(".notice-bell").getAttribute("title")).toBeNull(); // 只出一种提示，不再叠浏览器原生那条
-      if (址 === "/dashboard" && 宽 === 1280) {
-        await page.locator(".notice-bell").hover();
-        await expect.poll(() => page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").filter({ hasText: /^通知，128 条未读$/ }).count()).toBe(1);
-      }
+      expect(await page.locator(".notice-bell").getAttribute("title")).toBeNull(); // 12-07：左栏不冒悬浮提示
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
 });
 
-it("H-新11：没有未读时没有红数，提示只写「通知」", async () => {
+it("H-新11：没有未读时「消息」行不带数", async () => {
   const { page, errors } = await 开壳("/customers", 1280, { 未读: 0 });
   try {
-    expect(await page.locator(".notice-bell-badge > :is(.ant-badge-count, .ant-badge-dot)").count()).toBe(0);
-    await page.locator(".notice-bell").hover();
-    await expect.poll(() => page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").filter({ hasText: /^通知$/ }).count()).toBe(1);
+    expect(await page.locator(".notice-count").count()).toBe(0);
+    expect(await page.locator(".notice-bell").getAttribute("aria-label")).toBe("消息");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

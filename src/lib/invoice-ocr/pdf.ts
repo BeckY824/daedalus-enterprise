@@ -39,15 +39,16 @@ function 记起不来(e?: unknown) {
   console.error(`发票解析线程起不来：${e instanceof Error && e.name ? e.name : "提前退出"}`);
 }
 
-type 文件 = { 页数: number; 关: () => void; 取字: () => Promise<文字块[]>; 取图: () => Promise<Uint8Array | null> };
+type 文件 = { 页数: number; 关: () => void; 取字: () => Promise<文字块[]>; 取图: (页?: number) => Promise<Uint8Array | null> };
 
 /** 同时只解析 1 个 PDF（线程池里的识别不受它影响） */
 let 占着 = false;
 /** 只给用例读：占着没有 */
 export const 解析占着吗 = () => 占着;
 
-/** 打开 PDF：超页数直接拒；文件头不对 / 加密 / 损坏 / 超时 / 超内存 / 排不上都抛 发票文件错 */
-export async function 开PDF(字节: Uint8Array, 毫秒 = 解析限时毫秒, 内存线 = 内存线字节): Promise<文件> {
+/**
+ * 打开 PDF：超页数直接拒（传了 认前页数 的不拒，只认前那么多页，页数 仍回总页数）；文件头不对 / 加密 / 损坏 / 超时 / 超内存 / 排不上都抛 发票文件错 */
+export async function 开PDF(字节: Uint8Array, 毫秒 = 解析限时毫秒, 内存线 = 内存线字节, 认前页数?: number): Promise<文件> {
   if (占着) throw new 发票文件错("PDF 解析忙", "忙");
   占着 = true;
   const 止点 = Date.now() + 毫秒;
@@ -56,7 +57,7 @@ export async function 开PDF(字节: Uint8Array, 毫秒 = 解析限时毫秒, �
   try {
     w = Reflect.construct(Worker, [线程路径(), {
       // 字节复制一份再交出去（transfer），调用方的不动
-      workerData: { 字节: new Uint8Array(字节) },
+      workerData: { 字节: new Uint8Array(字节), 认前: 认前页数 },
       resourceLimits: { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 },
     } satisfies WorkerOptions]);
   } catch (e) {
@@ -115,10 +116,10 @@ export async function 开PDF(字节: Uint8Array, 毫秒 = 解析限时毫秒, �
     const 头 = await 等一条();
     if (头.错 === "页数太多") throw new 发票文件错("页数太多", "页数太多");
     if (头.错 || !头.就绪) throw new 发票文件错("PDF 打不开");
-    const 问 = async (做: "字" | "图") => {
+    const 问 = async (做: "字" | "图", 页?: number) => {
       if (关了) throw 死因 ?? new 发票文件错("PDF 已关");
       const p = 等一条();
-      w.postMessage({ id: 1, 做 });
+      w.postMessage({ id: 1, 做, 页 });
       const m = await p;
       if (m.错) throw new 发票文件错("PDF 解析失败");
       return m;
@@ -127,7 +128,7 @@ export async function 开PDF(字节: Uint8Array, 毫秒 = 解析限时毫秒, �
       页数: 头.页数,
       关,
       async 取字() { return ((await 问("字")).块 ?? []) as 文字块[]; },
-      async 取图() { const m = await 问("图"); return m.图 ? new Uint8Array(m.图) : null; },
+      async 取图(页 = 1) { const m = await 问("图", 页); return m.图 ? new Uint8Array(m.图) : null; },
     };
   } catch (e) {
     关();

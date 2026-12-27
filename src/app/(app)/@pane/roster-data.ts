@@ -29,10 +29,11 @@ import { 别线沟通给看, 收起话 } from "@/lib/enterprise/pool-line-scope"
 import type { CustomerRosterData } from "@/components/CustomerRoster";
 import type { ProjectRosterData } from "@/components/ProjectRoster";
 import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 组尺, 认组, 数各组, 分组取数 } from "./roster-group";
 
 /** 名单上一行要读的客户字段（名单本身和「本周要跟」共用） */
 const 字段 = {
-  id: true, name: true, shortName: true, customerNo: true, followStatus: true, custStatus: true, lastFollowAt: true, salesOwnerId: true,
+  id: true, name: true, shortName: true, customerNo: true, followStatus: true, custStatus: true, extra: { select: { level: true } }, lastFollowAt: true, salesOwnerId: true,
   salesOwner: { select: { name: true } },
   channel: { select: { name: true } },
   addrCountry: true, addrProvince: true, addrCity: true,
@@ -77,7 +78,7 @@ async function 造行函数(me: 登录人, 企业: boolean, 客户们: 名单客
     return {
       // 企业版客户名称选填（11-19）：名单上的名字（头像、名单内筛也按它）没全称按简称 → 客户编号叫
       id: c.id, name: 企业 ? 客户显名(c) : c.name, followStatus: c.followStatus,
-      ...(企业 ? { custStatus: c.custStatus } : {}),
+      ...(企业 ? { custStatus: c.custStatus, level: c.extra?.level ?? null } : {}),
       lastFollowAt: c.lastFollowAt ? c.lastFollowAt.toISOString() : null,
       ownerName: 负责人显示名(c.salesOwner.name),
       mine: c.salesOwnerId === me.id,
@@ -128,8 +129,20 @@ async function 客户名单数据未打码(): Promise<{ data: CustomerRosterData
   const 位 = new Map(ids?.map((id, i) => [id, i]));
   const rows = ids ? 取.sort((a, b) => 位.get(a.id)! - 位.get(b.id)!) : 取;
   // 企业版「本周要跟」不在这里算（F-085 审查必改 3）：点「本周」页签时由名单自己拉 /api/roster/customers?week=1（本周要跟数据），不挂在每次进详情的请求上
-  const 一行 = await 造行函数(me, 企业, [...rows, ...我的]);
+  // 企业版分组（roster-group.ts）：组和组里的数按全量另取，和名单那 50 位分开；两份名单一模一样时只算一遍
+  // 全量编号只取一遍，「我的」从里面按负责人挑
+  const [尺, 全量] = 企业 ? await Promise.all([组尺(me), prisma.customer.findMany({ where: 列表条件, orderBy: 排序, select: { id: true, salesOwnerId: true } })]) : [null, []];
+  const 全组 = 尺 ? await 分组取数(尺, 全量.map((c) => c.id), 非公海数, 字段) : null;
+  const 我组 = 尺 && 我的总数 !== 非公海数 ? await 分组取数(尺, 全量.filter((c) => c.salesOwnerId === me.id).map((c) => c.id), 我的总数!, 字段) : 全组;
+  const 全部客户 = [...new Map([...rows, ...我的, ...[...(全组 ?? []), ...(我组 ?? [])].flatMap((g) => g.行)].map((c) => [c.id, c])).values()];
+  const 造 = await 造行函数(me, 企业, 全部客户);
+  const 组of = 尺 ? 认组(尺, 全部客户.map((c) => c.id)) : null;
+  // 同一位客户在几处出现用同一个对象，RSC 只写一遍
+  const 造过 = new Map(全部客户.map((c) => [c.id, { ...造(c), ...(组of ? { 组: 组of.get(c.id) } : {}) }]));
+  const 一行 = (c: 名单客户) => 造过.get(c.id)!;
   const 行们 = rows.map(一行);
+  const 摆组 = (组: NonNullable<typeof 全组>) => 组.map((g) => ({ s: g.s, n: g.n, rows: g.行.map(一行) }));
+  const 全部分组 = 全组 ? 摆组(全组) : null;
   /*
     业务员看得到的不在公海的客户就是自己名下的：两份 50 位一模一样。同一个数组交给页面，RSC 只写一遍
     （11-14 体验优化：客户详情每次少十几 KB）；有一位不同就照旧各给各的
@@ -143,6 +156,7 @@ async function 客户名单数据未打码(): Promise<{ data: CustomerRosterData
       mineRows: 同一份 ? 行们 : 我的.map(一行),
       ...(我的总数 !== undefined ? { mineTotal: 我的总数 } : {}),
       ...(企业 ? { weekEnabled: true as const } : {}),
+      ...(全部分组 && 我组 ? { 分组: { 全部: 全部分组, 我的: 我组 === 全组 ? 全部分组 : 摆组(我组) } } : {}),
       ...(身份.名下空 ? { 默认参与: true as const } : {}),
     },
     默认页签: 身份.有可见项 || 身份.名下空 ? "全部" : "我的",
@@ -155,7 +169,7 @@ async function 客户名单数据未打码(): Promise<{ data: CustomerRosterData
  * 先「北京今天 00:00 起」按截止升序、再逾期按降序（排候选），项目每段取 项目候选上限；项目查询排除公海客户（占名额）。
  * 客户先只取 id（按列表条件过滤、保序），weekTotal = 可见候选总数；再截前 本周要跟上限 位取整行
  */
-async function 本周要跟数据未打码(现在: Date = new Date()): Promise<{ weekRows: CustomerRosterData["rows"]; weekTotal: number }> {
+async function 本周要跟数据未打码(现在: Date = new Date()): Promise<{ weekRows: CustomerRosterData["rows"]; weekTotal: number; 周组数?: CustomerRosterData["周组数"] }> {
   const me = await requireUser();
   // 门控与 weekEnabled 同源（名单数据里 weekEnabled 就是 企业版() 的结果）：本函数是同文件里 weekEnabled 的消费端；非企业版直接调也不扫表，回空。
   // 已有 企业版() 调用点 +1（capability-guard 基线 +1，理由：语义是「企业版才有的接口」、无对应能力 key，与 12-16 T-0392 同类）
@@ -182,8 +196,11 @@ async function 本周要跟数据未打码(现在: Date = new Date()): Promise<{
   // 只取 id 看谁可见（列表条件 + 软删由扩展带上），保候选的顺序
   const 可见 = (await 分段查(候选, (段) => prisma.customer.findMany({ where: { AND: [列表条件, { id: { in: 段 } }] }, select: { id: true } }), { 保序: (r) => r.id })).map((r) => r.id);
   const 取 = await 分段查(可见.slice(0, 本周要跟上限), (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 字段 }), { 保序: (r) => r.id });
+  const 尺 = await 组尺(me);
   const 一行 = await 造行函数(me, true, 取);
-  return { weekRows: 取.map(一行), weekTotal: 可见.length };
+  const 组of = 认组(尺, 取.map((c) => c.id));
+  const 周组数 = 数各组(尺, 可见);
+  return { weekRows: 取.map((c) => ({ ...一行(c), 组: 组of.get(c.id) })), weekTotal: 可见.length, 周组数 };
 }
 
 /** 项目详情中栏名单的数据（同上：@pane/projects/(detail)/layout.tsx 和 /api/roster/projects 共用）；不是企业版、项目模式关着回 null */

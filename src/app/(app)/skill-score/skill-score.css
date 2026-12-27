@@ -1,11 +1,12 @@
-/* 能力矩阵（6.3 第四块）：只放本页样式；颜色、字号、圆角都走 :root 的档 */
-.ss-block { padding-bottom: var(--s2); min-width: 0; }
-.ss-empty { font-size: var(--fs-body); color: var(--text-muted); padding: var(--s5) var(--card-pad); text-align: center; margin: 0; }
+/* 能力矩阵（6.3 第四块）：只放本页样式；颜色、字号、圆角都走 :root 的档。
+   用户 12-25 一轮审看：直接写在纸上，不套框，只留行间淡线 */
+.ss-block { min-width: 0; }
+.ss-empty { font-size: var(--fs-body); color: var(--text-muted); padding: var(--s5) 0; text-align: center; margin: 0; }
 .ss-scroll { overflow-x: auto; }
-.ss-table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); table-layout: fixed; min-width: 980px; }
+.ss-table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); table-layout: fixed; min-width: 1040px; }
 .ss-table th, .ss-table td { padding: var(--s2) var(--s3); text-align: left; border-bottom: 1px solid var(--line-soft); }
-.ss-table :is(th, td):first-child { padding-left: var(--card-pad); }
-.ss-table :is(th, td):last-child { padding-right: var(--card-pad); }
+.ss-table :is(th, td):first-child { padding-left: 0; }
+.ss-table :is(th, td):last-child { padding-right: 0; }
 .ss-table thead th { font-size: var(--fs-note); color: var(--text-muted); font-weight: var(--fw-regular); }
 .ss-table tbody tr:last-child th, .ss-table tbody tr:last-child td { border-bottom: 0; }
 .ss-table tbody th { font-weight: var(--fw-regular); color: var(--ink); }
@@ -14,10 +15,11 @@
 .ss-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ss-src { margin-left: var(--s2); font-size: var(--fs-min); color: var(--text-muted); }
 .ss-cell { color: var(--ink); }
-.ss-table th:last-child { width: 200px; }
+.ss-table th:last-child { width: 280px; }
 .ss-act-in { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-.ss-state { display: flex; flex-direction: column; font-size: var(--fs-note); color: var(--text-muted); }
-.ss-month { display: flex; align-items: center; gap: var(--s3); min-height: var(--card-head-h); padding: 0 var(--card-pad); font-size: var(--fs-note); }
+.ss-state { display: flex; flex-wrap: wrap; column-gap: var(--s3); font-size: var(--fs-note); color: var(--text-muted); }
+.ss-state > span { white-space: nowrap; }
+.ss-month { display: flex; align-items: center; gap: var(--s3); font-size: var(--fs-note); white-space: nowrap; }
 .ss-edit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); }
 .ss-edit-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
 .ss-edit-name { font-size: var(--fs-body); }
@@ -28,7 +30,8 @@
   .ss-table thead { display: none; }
   .ss-table tbody tr { border-top: 1px solid var(--line-soft); padding: var(--s2) 0; }
   .ss-table th:first-child, .ss-table th:nth-child(2), .ss-table th:last-child { width: auto; }
-  .ss-table :is(th, td) { padding-inline: var(--card-pad); }
+  .ss-table :is(th, td) { padding-inline: 0; }
+  .ss-month a { display: inline-flex; align-items: center; min-height: 44px; }
   .ss-table th, .ss-table td { border-bottom: 0; display: flex; justify-content: space-between; gap: var(--s3); }
   .ss-table td::before { content: attr(data-label); color: var(--text-muted); font-size: var(--fs-note); flex: none; }
   .ss-table .ss-ell { white-space: normal; }

@@ -1,3 +1,4 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：计划页完成钮读屏名「标完成：X」（小框壳里的桩按钮名不变）。
 /**
  * 外贸基础（2026-10-16）的界面：真浏览器里点一遍（打包方式同 remediation-business-clock.ui.test.ts，服务端动作换成假的、记下交了什么）。
  *   计划页点 ✓ → 小框：方式按计划写的来、一句话没写时「保存并完成」是灰的、下次默认 7 天后（北京日历日）→ 交给 saveFollowUp 的就是
@@ -164,7 +165,7 @@ it("小框：方式按计划写的认（电话沟通 → 电话）；「不排�
 
 it("计划页（ls.pl.done）：点 ✓ 直接完成、不弹小框；底部撤销条点撤销 = 改回未完成；待办同样", async () => {
   const { page, 调用们 } = await 开();
-  await page.getByRole("button", { name: "完成 发新报价" }).click();
+  await page.getByRole("button", { name: "标完成：发新报价" }).click();
   await page.getByText("已完成「发新报价」").waitFor();
   expect(await page.getByTestId("complete-plan-modal").count()).toBe(0);
   expect((await 调用们()).map((x) => x.名)).toEqual(["completePlan"]);
@@ -172,12 +173,12 @@ it("计划页（ls.pl.done）：点 ✓ 直接完成、不弹小框；底部撤�
   await expect.poll(async () => (await 调用们()).map((x) => x.参)).toEqual([{ id: "p1", 完成: true }, { id: "p1", 完成: false }]);
 
   // 计划完成的撤销条上还有「排下一次」：点了开新计划表单（给这位客户），不撤销
-  await page.getByRole("button", { name: "完成 问样品" }).click();
+  await page.getByRole("button", { name: "标完成：问样品" }).click();
   await page.getByRole("button", { name: "排下一次" }).click();
   expect(await page.getByTestId("plan-next").innerText()).toBe("c-p2");
   expect((await 调用们()).map((x) => x.参)).toEqual([{ id: "p1", 完成: true }, { id: "p1", 完成: false }, { id: "p2", 完成: true }]);
 
-  await page.getByRole("button", { name: "完成 整理报价单" }).click();
+  await page.getByRole("button", { name: "标完成：整理报价单" }).click();
   await page.getByText("已完成「整理报价单」").waitFor();
   expect(await page.getByTestId("complete-plan-modal").count()).toBe(0);
   expect((await 调用们()).map((x) => x.名)).toEqual(["completePlan", "completePlan", "completePlan", "toggleTask"]);

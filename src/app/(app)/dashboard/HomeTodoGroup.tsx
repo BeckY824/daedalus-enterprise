@@ -4,6 +4,7 @@
  * 顶上最多占一行汇总「N 项待办 · 待分配新线索 3 条 · …」+「查看并处理 (N) ▾」，点开才逐条列（每条还是各自那条白条，动作照旧）；
  * 只有 1 种照原样单行条；一种都没有不画。放在标题行「待办 N」浮层里时（汇总 = false）每条原样列，不再套汇总（浮层本身就是收起）。
  */
+import { DownOutlined, UpOutlined } from "@/components/icons";
 import { useContext, useState } from "react";
 import { 摘要中 } from "./HomeSummary";
 import { SchemeAct, SchemeChip } from "@/components/SchemeC";
@@ -32,7 +33,7 @@ export default function HomeTodoGroup({ 待分配, 待回复主题, 待回复客
       <div className="sc-bar home-todo-sum" role="status" data-testid="home-todo-sum">
         <SchemeChip kind="warn">待办</SchemeChip>
         <span className="sc-bar-text">{话们.join(" · ")}</span>
-        <span className="sc-bar-act"><SchemeAct onClick={() => set展((v) => !v)} testid="home-todo-toggle">查看并处理 ({话们.length}) {展 ? "▴" : "▾"}</SchemeAct></span>
+        <span className="sc-bar-act"><SchemeAct onClick={() => set展((v) => !v)} testid="home-todo-toggle">查看并处理 ({话们.length}) {展 ? <UpOutlined aria-hidden /> : <DownOutlined aria-hidden />}</SchemeAct></span>
       </div>
       {/* 收起时仍挂着（hidden），ReplyDueTodo 的剩余时间定时器不因展开 / 收起重起；各条没数据时自己画空 */}
       <div className="home-todo-panel" hidden={!展}>{条们}</div>

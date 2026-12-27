@@ -17,6 +17,7 @@
  *       传文件按最近几片的速度估还要多久，超过 3 分钟提示「网络较慢……建议连 Wi-Fi」（uploader.ts 传文件慢话）。
  */
 import { businessDayjs } from "@/lib/business-clock";
+import AudioPlayer from "@/components/AudioPlayer";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Modal, Progress } from "antd";
@@ -270,8 +271,7 @@ export function CoachRecUploadModal({ projectId, 用途, 项目名, 续, 可提�
 const 状态字 = (x: 录音给界面): string =>
   x.status === "转写中" ? "正在转写，好了会通知你" : x.status === "整理中" ? "转写好了，正在整理要点" : x.status === "整理失败" ? "没整理成" : x.status === "待确认" ? "整理好了，待确认" : "待提交";
 
-/** 草稿哪天自动删（PR6）：「11 月 29 日」 */
-// 按北京时间说哪天（跟进 11-22）：和「明天到期」通知同一个钟（businessDayjs），不随浏览器时区差一天
+/** 草稿哪天自动删（PR6）：「11 月 29 日」；按北京时间，和「明天到期」通知同一个钟（businessDayjs），不随浏览器时区差一天 */
 const 到期日 = (iso: string) => businessDayjs(iso).format("M 月 D 日");
 
 /**
@@ -307,9 +307,9 @@ export function PendingCard({ 录, 删, 可提交 = false, 开确认, 补段 }: 
       {(现.打断们 ?? []).map((d, i) => <div key={i} className="crec-hint" data-testid="crec-interrupted">录音在 {读时长(d.秒)} 被打断（{d.原因}），已录部分已保存</div>)}
       {现.能听 && (现.status === "待提交" && 现.段数 > 1
         ? Array.from({ length: 现.段数 }, (_, i) => (
-            <div key={i} className="crec-seg"><span className="crec-hint">第 {i + 1} 段</span><audio className="crec-audio" controls preload="none" src={`/api/coach-rec/${现.id}/audio?seg=${i + 1}`} aria-label={`回放第 ${i + 1} 段`} /></div>
+            <AudioPlayer key={i} src={`/api/coach-rec/${现.id}/audio?seg=${i + 1}`} label={`回放第 ${i + 1} 段`} name={`第 ${i + 1} 段`} />
           ))
-        : <audio className="crec-audio" controls preload="none" src={`/api/coach-rec/${现.id}/audio`} aria-label="回放录音" />)}
+        : <AudioPlayer src={`/api/coach-rec/${现.id}/audio`} label="回放录音" durationMs={现.时长毫秒} />)}
       {现.status === "整理失败" && 现.错 && <div role="alert" className="crec-warn" data-testid="crec-fail">{现.错}</div>}
       {现.坏段话 && <div role="status" className="crec-warn" data-testid="crec-bad-seg">{现.坏段话}</div>}
       {现.到期于 && <div className="crec-hint" data-testid="crec-expire">没发出的草稿 {到期日(现.到期于)} 自动删除</div>}

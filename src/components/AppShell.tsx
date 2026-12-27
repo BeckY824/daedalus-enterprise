@@ -29,7 +29,8 @@ import {
   SwapOutlined,
   CheckOutlined,
   InboxOutlined,
-} from "@ant-design/icons";
+  TruckOutlined,
+} from "@/components/icons";
 import type { SessionUser } from "@/lib/auth";
 import type { 演示组 } from "@/lib/enterprise/demo-switch";
 import type { LoginResult } from "@/app/login/actions";
@@ -61,12 +62,15 @@ import NavProgress, { LinkPending, PageFade } from "@/components/NavProgress";
 import { NavGoProvider, useNavGo } from "@/lib/nav-pending";
 import { 槽位, 名单详情页 } from "@/components/SlotSkeleton";
 import NoticeBell from "@/components/NoticeBell";
+import { 点消息 } from "@/components/messages-place";
+import RailGroups, { 抽屉项 } from "@/components/RailGroups";
 import CoachRecStashSweep from "@/components/CoachRecStashSweep";
 import { 晚到, useLate, type 或晚到 } from "@/components/LateCount";
 import { 企业版根目录, 企业版亮项, 企业版页名, type 根目录图 } from "@/lib/enterprise/nav";
 import { 切换视图Provider } from "@/components/ViewAsContext";
 import ViewAsPicker from "@/components/ViewAsPicker";
 import { 左栏收窄 } from "@/lib/rail-mini";
+import { 设更新槽 } from "@/components/update-slot";
 import MobileNavDrawer from "@/components/MobileNavDrawer";
 import { ListMemory, useNavOwner, useRailHref } from "@/components/ListReturn";
 import { 设列表主人, 清列表记忆, 记左栏去 } from "@/lib/list-return";
@@ -186,7 +190,7 @@ const 根目录图标: Record<根目录图, React.ReactNode> = {
   公海: <InboxOutlined />,
   客户: <TeamOutlined />,
   项目: <ProjectOutlined />,
-  开票: <FileDoneOutlined />, 发货: <InboxOutlined />,
+  开票: <FileDoneOutlined />, 发货: <TruckOutlined />,
   教练台: <SolutionOutlined />,
   能力矩阵: <RadarChartOutlined />,
   话术: <MessageOutlined />,
@@ -314,15 +318,15 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
     上次要跟.current = 要跟数;
   }, [要跟数, 要跟到了]);
 
-  type 导航项 = { key: string; icon: React.ReactNode; label: string; 组: "主" | "更多"; 挂要跟?: true };
+  type 导航项 = { key: string; icon: React.ReactNode; label: string; 组: "主" | "更多"; 挂要跟?: true; 区?: "业务工作台" };
   const nav = useMemo<导航项[]>(
     () =>
       企业版项目
         ? /*
-            企业版项目模式（10-29 客户定稿）：六个根目录，没有「更多」。跟进、新线索、联系人不进左栏，
+            企业版项目模式（10-29 客户定稿）：根目录分常用、业务工作台两组，没有「更多」。跟进、新线索、联系人不进左栏，
             路由都留着、⌘K 搜得到；新线索和跟进的入口在项目页页头，红数跟着挂到「项目」上（lib/enterprise/nav.ts）
           */
-          企业版根目录(b.customer, 有开票入口, 有话术库入口, 有教练台入口, 有能力矩阵入口, 有发货待办).map((n) => ({ key: n.key, icon: 根目录图标[n.图], label: n.label, 组: "主" as const, ...(n.挂要跟 ? { 挂要跟: true as const } : {}) }))
+          企业版根目录(b.customer, 有开票入口, 有话术库入口, 有教练台入口, 有能力矩阵入口, 有发货待办).map((n) => ({ key: n.key, icon: 根目录图标[n.图], label: n.label, 组: "主" as const, ...(n.区 ? { 区: n.区 } : {}), ...(n.挂要跟 ? { 挂要跟: true as const } : {}) }))
         : [
             /*
               2026-10-02 照毛玻璃原型分成两组：上面是每天都点的（首页、客户、商机、跟进、数据，原型的顺序），
@@ -589,7 +593,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
           {(v) => {
             const { 数, 说法 } = 要跟话(v);
             return 数 > 0 && (
-              <span className="rail-count" aria-description={!desktop && 企业版项目 ? `今天到期或逾期的跟进计划和待办 ${数} 条，点客户页顶上「跟进计划」看` : `${说法}${desktop ? "，和应用图标提示一致" : "，查看跟进计划中的逾期和今天"}`}>{数 > 99 ? "99+" : 数}</span>
+              <span className={数 > 99 ? "rail-count is-wide" : "rail-count"} aria-description={!desktop && 企业版项目 ? `今天到期或逾期的跟进计划和待办 ${数} 条，点客户页顶上「跟进计划」看` : `${说法}${desktop ? "，和应用图标提示一致" : "，查看跟进计划中的逾期和今天"}`}>{数 > 99 ? "99+" : 数}</span>
             );
           }}
         </晚到>
@@ -745,10 +749,10 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
   // 开着就至少有「待办」「首页」两格（lib/enterprise/mobile-tabs.ts），留白类名不必等底栏代码到
   const 有底栏 = 小屏 && 手机底栏;
   if (小屏) {
-    // 底色走 --page-bg：外观选白底时地面跟着变白（antd 的 bodyBg 是 JS 里写死的色值，读不到外观）
+    // 大底和电脑一样走 --shell-gap-bg（antd 的 bodyBg 是 JS 里写死的色值，读不到外观）
     return (
       <切换视图Provider value={!!正在视图}><NavGoProvider>
-      <Layout className={[有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)", "--m-top-h": "48px" } as React.CSSProperties}>{/* --m-top-h：手机顶栏高，页内吸顶的都让开它；电脑没有顶栏、不定义 */}
+      <Layout className={[有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--shell-gap-bg)", "--m-top-h": "48px" } as React.CSSProperties}>{/* --m-top-h：手机顶栏高，页内吸顶的都让开它；电脑没有顶栏、不定义 */}
         {视图条}
         {挑人框}
         {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} 留旧={留旧录音} />}{/* 录音暂存开机清理：每次打开页面最多一次；切换视图时不跑（user 可能是被看的人） */}
@@ -761,7 +765,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
           <MobileNavDrawer
             产品名={产品名}
             亮项={亮项}
-            items={[...nav.map(({ key, icon, label }) => ({ key, icon, label, onTouchStart: desktop ? undefined : (e: React.TouchEvent) => 悬停预取.触(左栏地址(key), e) })), { key: "/settings", icon: <SettingOutlined />, label: "设置" }]}
+            items={抽屉项(nav, 通知未读 !== undefined, ({ key, icon, label }) => ({ key, icon, label, onTouchStart: desktop ? undefined : (e: React.TouchEvent) => 悬停预取.触(左栏地址(key), e) }))}
             开合={(开) => {
               菜单批.current();
               菜单批.current = 开 && !desktop ? 排预热(router, 菜单预热页, { 间隔: 菜单间隔, 解析: (k) => 左栏地址此刻.current(k, true) }) : () => {};
@@ -771,6 +775,8 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
               菜单批.current();
               菜单批.current = () => {};
               if (key !== selectedKey) set去向(key);
+              // 菜单里的「消息」和铃铛一样：回消息列表上次那处，不回它名下停过的详情
+              if (key === "/messages") return 点消息(跳.push);
               记左栏去(左栏地址(key), key);
               跳.push(左栏地址(key));
             }}
@@ -800,6 +806,8 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
             </Button>
           </Dropdown>
         </Header>
+        {/* 手机：发了新版占一行、把内容往下推（UpdateBanner） */}
+        <div className="upd-slot upd-slot-m" ref={设更新槽} />
         <Content className="app-content" style={{ padding: "var(--main-pad, 22px 26px)" }}>
           <ListMemory 自然={自然亮} />
           <PageFade 页={底下那页}>
@@ -837,12 +845,9 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
       <nav className="rail" aria-label="主导航">
         {/* 桌面端：这块是红黄绿钮的位置，也是拖动窗口的把手 */}
         <div className="rail-top">
-          {/*
-            顶上是一个搜索框（2026-10-02 照毛玻璃原型，学 MonoCode）：名字已经在登录页和红黄绿钮旁的窗口里了，
-            这一格留给最常用的「去哪儿 / 找谁」。点它和按 ⌘K 是同一张跳转单（CommandBar 听 cmdbar:open）。
-            网页版原来顶上是标志；2026-10-24 企业版网页要和桌面端一个样子，也换成搜索框——
-            产品名改由标签页标题（「客户 · Daedalus CRM」，见下面 当前页名）和图标、登录页来认。
-          */}
+          {/* 左上角：标志 + 产品名（12-25 改版；企业版可换成客户自己的名字），收成窄栏只留标志 */}
+          <div className="rail-brand"><Logo size={22} /><b>{产品名}</b></div>
+          {/* 搜索框：点它和按 ⌘K 是同一张跳转单（CommandBar 听 cmdbar:open） */}
           {带名("search", "搜索", (
             <button type="button" className="rail-search" data-rail-tip="搜索" onClick={() => window.dispatchEvent(new Event("cmdbar:open"))} aria-label={页内占着CmdK ? "搜索" : `搜索（${modifier}K）`}>
               <SearchOutlined />
@@ -851,21 +856,13 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
               {!页内占着CmdK && <kbd><Shortcut>⌘K</Shortcut></kbd>}
             </button>
           ))}
-          {通知未读 !== undefined && <NoticeBell 初始未读={通知未读} />}
         </div>
         {/* 名字直接写出来，不再靠 tooltip：第一次打开的人不会去悬停，
             他只看到一列认不出的方块。aria-label 保留原样，e2e 和读屏都认它。 */}
-        <div className="rail-nav">
-          {nav.filter((n) => n.组 === "主").map((n) => 一项(n))}
-        </div>
-        {/* 企业版项目模式六个根目录都在上面，没有「更多」，空的标题不摆 */}
-        {nav.some((n) => n.组 === "更多") && (
-          <div className="rail-more" aria-label="更多">
-            <div className="rail-fav-h">更多</div>
-            {nav.filter((n) => n.组 === "更多").map((n) => 一项(n))}
-          </div>
-        )}
-        {项目收藏.length > 0 && (
+        {/* 分组见 RailGroups；「消息」= 原来的铃铛，点了去消息页 */}
+        <RailGroups nav={nav} 一项={一项} 消息={通知未读 !== undefined && <NoticeBell 初始未读={通知未读} 亮={亮项 === "/messages"} />} />
+        {/* 企业版左栏没有收藏区：收藏只剩客户那一颗星，去客户页点「只看星标」（E-1613） */}
+        {!企业版项目 && 项目收藏.length > 0 && (
           <div className="rail-favs">
             {[
               { 名: "收藏的项目", 标: "收藏的项目", 路: "/projects", 项: 项目收藏 },
@@ -898,6 +895,8 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
               企业版先关（11-02 用户）：那是桌面端各版的说明，不是客户这套的 */}
           {desktop && !企业版 && <WhatsNew />}
           {desktop && <UpdateRow />}
+          {/* 网页发了新版的小卡落在这（UpdateBanner） */}
+          <div className="upd-slot" ref={设更新槽} />
           {/* 设置（12-07 用户：从账号菜单拿出来，放左栏账号行正上方）。样式同别的导航项；在 /settings 上（含浮层）高亮。
               选中块这里是静态的一块（不带 layoutId）：滑动那一块只给上面的主导航，两处同 layoutId 会互相抢 */}
           {带名("settings", "设置", (

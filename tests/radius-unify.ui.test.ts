@@ -1,5 +1,5 @@
 /**
- * T-0454：按键、输入框、下拉、日期、数字框大小号都是 10 圆角（和公海、客户页筛选条一样），标签胶囊，弹框 20；勾选框仍是小圆角。
+ * T-0454：按键胶囊（12-25 用户选设计稿），输入框、下拉、日期、数字框大小号都是 10 圆角，标签胶囊，弹框、卡片 16（--r-pop / --r-card，用户 12-25 一轮审看）；勾选框仍是小圆角。
  * 真浏览器 + 真 antd + lib/theme + 全局样式，明暗各量一遍；另把项目页、开票页真画出来，量筛选条和页里的小号键。数据全是编造的
  */
 import fs from "node:fs";
@@ -54,28 +54,35 @@ async function 开(屏: string, 深 = false): Promise<Page> {
   return page;
 }
 const 圆 = (page: Page, sel: string) => page.locator(sel).evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).borderTopLeftRadius))]);
-const 控件 = ":is(.ant-btn:not(.ant-btn-circle):not(.ant-btn-text):not(.ant-btn-link), .ant-input-outlined:not(.ant-input-affix-wrapper *), .ant-input-number, .ant-select, .ant-picker)";
+const 键 = ".ant-btn:not(.ant-btn-circle):not(.ant-btn-text):not(.ant-btn-link)";
+const 控件 = ":is(.ant-input-outlined:not(.ant-input-affix-wrapper *), .ant-input-number, .ant-select, .ant-picker)";
 
-for (const 深 of [false, true]) it(`大小号控件都是 10，标签胶囊、弹框 20、提示条 10，勾选框不跟着变圆（${深 ? "深" : "浅"}色）`, async () => {
+for (const 深 of [false, true]) it(`按键胶囊、框类控件 10，标签胶囊、弹框 16、提示条 10，勾选框不跟着变圆（${深 ? "深" : "浅"}色）`, async () => {
   const page = await 开("控件", 深);
   for (const s of ["small", "middle"]) {
-    expect(await page.locator(`[data-size=${s}] > ${控件}`).count(), s).toBe(7);
+    expect(await page.locator(`[data-size=${s}] > ${键}`).count(), s).toBe(2);
+    expect(await 圆(page, `[data-size=${s}] > ${键}`), s).toEqual(["999px"]);
+    expect(await page.locator(`[data-size=${s}] > ${控件}`).count(), s).toBe(5);
     expect(await 圆(page, `[data-size=${s}] > ${控件}`), s).toEqual(["10px"]);
   }
   expect(await 圆(page, "main > .ant-tag")).toEqual(["999px"]);
-  expect(await 圆(page, ".ant-modal-container")).toEqual(["20px"]);
+  expect(await 圆(page, ".ant-modal-container")).toEqual(["16px"]);
   expect(await 圆(page, ".ant-alert")).toEqual(["10px"]);
   expect(await 圆(page, ".ant-checkbox")).toEqual(["4px"]);
-  expect(await 圆(page, "main > .ant-card")).toEqual(["20px"]);
+  expect(await 圆(page, "main > .ant-card")).toEqual(["16px"]);
   expect(await 圆(page, "[data-size=large] > .ant-select")).toEqual(["10px"]);
   expect(await page.locator("main .ant-table-thead th, main .ant-table-tbody tr.ant-table-row td").evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().height)))])).toEqual([40]);
   await page.close();
 });
 
-for (const 屏 of ["项目", "财务"]) it(`${屏}页真画：带框的按键、输入框、下拉都是 10；筛选条的下拉没有灰边框`, async () => {
+for (const 屏 of ["项目", "财务"]) it(`${屏}页真画：带框的按键胶囊，输入框、下拉 10；筛选条的下拉和输入框同一条细边`, async () => {
   const page = await 开(屏);
   await page.locator(".list-bar .ant-select").first().waitFor();
+  expect(await page.locator(`#root ${键}`).count()).toBeGreaterThan(0);
+  // 不是胶囊的键连类名一起报出来，好定位是哪颗
+  // 例外：筛选条里带字的默认钮（「更多筛选」等）和同排下拉一个样，走控件档 10（20-home-final.css「列表筛选条」；「我们的样子」：相同的要保持一致、钮和输入框 --r-ctl）
+  expect(await page.locator(`#root ${键}`).evaluateAll((els) => els.filter((e) => getComputedStyle(e).borderTopLeftRadius !== (e.matches(".list-bar .ant-btn-default:not(.ant-btn-icon-only)") ? "10px" : "999px")).map((e) => `${e.className}｜${e.textContent}`))).toEqual([]);
   expect(await 圆(page, `#root ${控件}`)).toEqual(["10px"]);
-  expect(await page.locator(".list-bar .ant-select").evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).borderTopWidth))])).toEqual(["0px"]);
+  expect(await page.locator(".list-bar .ant-select").evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).borderTopWidth))])).toEqual(["1px"]); // 12-25 改版庚2：筛选条下拉和详情页输入框同一套（20-home-final.css「列表筛选条」），同 ent-list-filter-pill
   await page.close();
 });

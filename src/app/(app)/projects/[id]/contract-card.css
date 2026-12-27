@@ -3,6 +3,9 @@
 .pc-k { color: var(--text-muted); flex: none; }
 .pc-sum-v { display: flex; flex-direction: column; align-items: flex-end; margin-left: auto; min-width: 0; }
 .pc-amt { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+/* 项目信息里的合同金额＋「3 份合同」：隔开写，放不下折行，不连成「1,2003 份」 */
+.pc-cell { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s2); min-width: 0; }
+.pc-cell > .pc-k { flex-shrink: 1; }
 .pc-empty { color: var(--text-muted); padding: 4px 0 8px; overflow-wrap: anywhere; }
 .pc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-top: 1px solid var(--line-soft); min-width: 0; }
 .pc-row.is-void { color: var(--text-muted); }
@@ -15,6 +18,7 @@
 .pc-form { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; min-width: 0; }
 .pc-form-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pc-form-row > * { min-width: 0; }
+.pc-form-row > .pc-hint { flex-basis: 100%; }
 /* 金额认不出的原因写在框下面（T-0983）：同一行的格顶对齐，长句在格里折行、不把格撑宽 */
 .pc-form-row:has(> .amt-cell) { align-items: flex-start; }
 .pc-form-row > .amt-cell { flex: 1 1 200px; }

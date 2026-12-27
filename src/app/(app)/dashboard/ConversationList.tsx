@@ -5,12 +5,12 @@ import { dayjs, fmtMonthDay } from "@/lib/utils";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Drawer, Dropdown } from "antd";
-import { PlusOutlined, MoreOutlined, RightOutlined, DownOutlined } from "@ant-design/icons";
+import { PlusOutlined, MoreOutlined, RightOutlined, DownOutlined } from "@/components/icons";
 import { 新起一屏, 收起新对话, useNewChat, 当前对话, 首页屏, useThread, useConversationId, useJustClaimed, 清刚认领 } from "@/lib/home-thread";
 import { 占位标题, 聚焦问话框 } from "./home-look";
 import { 对话分组 } from "./chat-groups";
 import { 重命名对话, type 对话概要 } from "./threads";
-import { useDeleteChat } from "./use-delete-chat";
+import { useDeleteChat, useHiddenChats } from "./use-delete-chat";
 import WidthHandle, { 对话列表把手 } from "@/components/WidthHandle";
 import PaneToggle from "@/components/PaneToggle";
 import { useMiddlePane, usePaneShortcut } from "@/lib/middle-pane";
@@ -32,10 +32,13 @@ import { 真回车 } from "@/lib/enter-key";
  * 不做的：搜索、置顶的界面、拖进项目。列表短的时候它们都是噪音，
  * 等一屏装不下再说（表结构里 pinnedAt / projectId 已经留好了）。
  */
-export default function ConversationList({ rows }: { rows: 对话概要[] }) {
+export default function ConversationList({ rows: 全部 }: { rows: 对话概要[] }) {
   const router = useRouter();
   const sp = useSearchParams();
-  const [删, 后果框] = useDeleteChat();
+  const 删 = useDeleteChat();
+  /** 正在问「删掉这条对话？」的那一行；没删掉时原因写在行下面 */
+  const 藏着 = useHiddenChats();
+  const rows = 全部.filter((c) => !藏着.has(c.id));
   /** 改名没改成：原因写在改名框里，框不关（g.save，不弹顶部提示） */
   const [改名错, set改名错] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -166,7 +169,8 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
                         onChange={(e) => set改名((v) => (v ? { ...v, title: e.target.value } : v))}
                         onKeyDown={(e) => {
                           if (真回车(e)) void 存名字();
-                          else if (e.key === "Escape") { set改名(null); set改名错(null); }
+                          // preventDefault：框头的 Esc 监听认它。名字删空了再按，不能把右边对话一起关掉
+                          else if (e.key === "Escape") { e.preventDefault(); set改名(null); set改名错(null); }
                         }}
                         onBlur={() => { set改名(null); set改名错(null); }}
                       />
@@ -183,9 +187,13 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
                           menu={{
                             items: [
                               { key: "rename", label: "重命名" },
+                              { type: "divider" },
                               { key: "delete", label: "删掉", danger: true },
                             ],
-                            onClick: ({ key }) => (key === "rename" ? set改名({ id: c.id, title: c.title }) : 删({ id: c.id, title: c.title, 条数: c.条数 })),
+                            onClick: ({ key }) => {
+                              if (key === "rename") set改名({ id: c.id, title: c.title });
+                              else 删(c.id);
+                            },
                           }}
                         >
                           <button type="button" className="chat-row-m" aria-label={`${c.title} 的操作`}>
@@ -204,7 +212,6 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
         )}
       </div>
 
-      {后果框}
     </>
   );
 

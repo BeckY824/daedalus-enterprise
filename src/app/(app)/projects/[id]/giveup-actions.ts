@@ -1,6 +1,7 @@
 "use server";
 import { requireUser } from "@/lib/auth";
 import { 放弃线索, 放弃资格明细, type 放弃结果 } from "@/lib/enterprise/lead-giveup";
+import { 线索办结 } from "@/lib/enterprise/notice-settle";
 
 /**
  * 项目页「放弃（豁免）」（32H，lib/enterprise/lead-giveup.ts）：负责人本人点，原因必填；能不能点、挑人、扣次数、待补、通知都在 放弃线索 里。
@@ -10,7 +11,9 @@ import { 放弃线索, 放弃资格明细, type 放弃结果 } from "@/lib/enter
  */
 export async function 放弃线索Action(projectId: string, 原因: string, 补充?: string): Promise<放弃结果> {
   const me = await requireUser();
-  return 放弃线索(me, String(projectId ?? ""), 原因, 补充 ?? null);
+  const r = await 放弃线索(me, String(projectId ?? ""), 原因, 补充 ?? null);
+  if (r.ok) await 线索办结(String(projectId), me.id);
+  return r;
 }
 
 /**

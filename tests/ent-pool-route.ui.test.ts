@@ -301,23 +301,26 @@ it.each([[1280, true], [1280, false], [390, true], [390, false]] as const)("公�
     expect(await 标.count()).toBe(能 ? 1 : 0);
     if (能) {
       expect(await 标.first().innerText()).toBe("导入后未沟通即退回");
-      // 样式规则没被切断：小标右外边距 4px；公海属性标签（.pool-attr）外边距 0、底色仍走 --tag-bg
+      // 样式规则没被切断：小标右外边距 4px；公海属性标签（.pool-attr）外边距 0；12-26 去灰：不铺底，中性字 --tag-fg 加圆点
       expect(await 标.first().evaluate((e) => getComputedStyle(e).marginInlineEnd)).toBe("4px");
       // 本页没摆属性列也要验：造一个同类名的标签探针
       const 探 = await page.evaluate(() => {
         const t = document.createElement("span"); t.className = "ant-tag pool-attr"; document.body.append(t);
-        const r = document.createElement("i"); r.style.background = "var(--tag-bg)"; document.body.append(r);
-        const out = { margin: getComputedStyle(t).margin, bg: getComputedStyle(t).backgroundColor, want: getComputedStyle(r).backgroundColor };
+        const r = document.createElement("i"); r.style.color = "var(--tag-fg)"; document.body.append(r);
+        const out = { margin: getComputedStyle(t).margin, bg: getComputedStyle(t).backgroundColor, color: getComputedStyle(t).color, want: getComputedStyle(r).color, dot: getComputedStyle(t, "::before").width };
         t.remove(); r.remove(); return out;
       });
       expect(探.margin).toBe("0px");
-      expect(探.bg).toBe(探.want);
+      expect(探.bg).toBe("rgba(0, 0, 0, 0)");
+      expect(探.color).toBe(探.want);
+      expect(探.dot).toBe("6px");
       expect(await page.locator(".pool-why-cell[title*='导入后未沟通即退回']").count()).toBe(1);
       // 一行：标签和同格的文字不折行（胶囊整颗、原因文字整段省略，UI-1208g）
       expect(await page.locator(".pool-why-cell").first().evaluate((e) => getComputedStyle(e).whiteSpace)).toBe("nowrap");
     }
     expect(await page.locator("td, .pool-card").filter({ hasText: "导入后未沟通即退回" }).count() > 0).toBe(能);
-    await page.getByRole("button", { name: /更多筛选/ }).click();
+    // 手机（<768）筛选项都在底部面板里（UI-1226 丑四），宽屏仍是「更多筛选」
+    await (w < 768 ? page.locator(".filter-sheet-btn") : page.getByRole("button", { name: /更多筛选/ })).click();
     const 钮 = page.getByRole("button", { name: "导入后未沟通即退回" });
     expect(await 钮.count()).toBe(能 ? 1 : 0);
     if (能) {
@@ -350,7 +353,8 @@ it.each([[1280], [390]] as const)("公海页 %ipx：显示历史导入开关和�
     expect(await page.getByRole("checkbox", { name: "显示历史导入" }).isChecked()).toBe(true);
     expect(await page.getByTestId("pool-hist-n").count()).toBe(0);
     // 最后跟进快选：更多筛选里选「超过 90 天没动」
-    await page.getByRole("button", { name: /更多筛选/ }).click();
+    // 手机（<768）筛选项都在底部面板里（UI-1226 丑四），宽屏仍是「更多筛选」
+    await (w < 768 ? page.locator(".filter-sheet-btn") : page.getByRole("button", { name: /更多筛选/ })).click();
     await page.getByRole("combobox", { name: "最后跟进" }).click();
     await page.getByText("超过 90 天没动", { exact: true }).click();
     const 末 = (await 去()).at(-1)!;
@@ -424,6 +428,6 @@ it("公海页：带关键词 0 行且有隐藏的历史导入时，空态给「�
 // globals.css 里 .pool-attr / .pool-imp-tag 两条规则的选择器要完整（审查 E-604：曾被新规则插进中间切断）
 it("globals.css：.pool-attr 和 .pool-imp-tag 选择器完整、各占一行", () => {
   const css = 读全局样式();
-  expect(css).toMatch(/^:root:root \.ant-tag\.ant-tag\.ant-tag\.pool-attr \{ margin: 0; background: var\(--tag-bg\);/m);
+  expect(css).toMatch(/^:root:root \.ant-tag\.pool-attr \{ margin: 0; \}$/m);
   expect(css).toMatch(/^:root:root \.ant-tag\.ant-tag\.ant-tag\.pool-imp-tag \{ margin-inline-end: 4px; \}$/m);
 });

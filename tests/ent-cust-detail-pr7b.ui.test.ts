@@ -41,6 +41,7 @@ const 桩: Plugin = { name: "pr7b-detail", setup(b) { 时间线动作桩(b);
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async(ids,to,因)=>{window.__转={ids,to,因};return window.__转回??{ok:false,error:'桩'}},撤销改负责人=async()=>{window.__撤转=true;return{ok:true,updated:1}},patchCustomerRegion=async()=>({ok:true});"));
   stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});"));
+  stub(/(^|\/)handover-actions$/, "export const 撤回交接=async(id)=>{window.__撤回=id;return{ok:true}};");
   stub(/^\.\/actions$/, `
     export const 读同客户上一条=async()=>({ok:true,复制:false});export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
     export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,deletePlan=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),deleteFollowUp=toggleTask;
@@ -58,10 +59,10 @@ beforeAll(async () => {
     const 长='某某超长贸易进出口有限公司'.repeat(6);
     window.__长=长;
     const users=[{id:'qa',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'小张',email:'s2',role:'SALES',active:true}];
-    window.__render=({去处,申请,只读})=>{
+    window.__render=({去处,申请,只读,移交中})=>{
       const 项目们=去处.map(p=>({id:p.id,name:p.名,phase:'商机',node:'报价',result:null,pooledAt:null,amount:0,currency:'CNY'}));
       root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className='shell'><nav className='rail' aria-label='主导航'/><main className='main app-content' style={{padding:'22px 26px'}}><div>
-      <Record customer={{id:'a',extra:null,name:长,phone:'13800138000',school:长,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'小王',signedAmount:0,updatedAt:'2026-01-01T02:00:00.000Z'}} contacts={[]} contracts={[]} opportunities={[]} tasks={[]} plan={null} users={users} channels={[]} aiEnabled={false} followUpsHasMore={false} 项目们={项目们} 参与项目们={[]} 关联们={[]} 旺旺们={[]} 企业版 能放公海 能转让客户 转让要申请={!!申请} 只读={只读?'全':false} 只读话={只读||undefined} 转让原因={{选项:['客户迁移','岗位调整','其他'],自己:'qa'}}
+      <Record 移交中={移交中} customer={{id:'a',extra:null,name:长,phone:'13800138000',school:长,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'小王',signedAmount:0,updatedAt:'2019-01-01T02:00:00.000Z'}} contacts={[]} contracts={[]} opportunities={[]} tasks={[]} plan={null} users={users} channels={[]} aiEnabled={false} followUpsHasMore={false} 项目们={项目们} 参与项目们={[]} 关联们={[]} 旺旺们={[]} 企业版 能放公海 能转让客户 转让要申请={!!申请} 只读={只读?'全':false} 只读话={只读||undefined} 转让原因={{选项:['客户迁移','岗位调整','其他'],自己:'qa'}}
         跟进去处={去处} 待办计划={[]} followUps={[]} 新建项目={{节点们:['线索验证'],要下一步:false}}/>
     </div></main></div></BusinessProvider></App></ConfigProvider>);
     };
@@ -73,7 +74,7 @@ afterAll(async () => { await browser?.close(); });
 type 去处 = { id: string; 名: string; 主: boolean; 结束: boolean; 说明: null; 下一步: null; 下一步文字: null; 能记?: boolean };
 const 项 = (id: string, 名: string, 能记 = true): 去处 => ({ id, 名, 主: true, 结束: false, 说明: null, 下一步: null, 下一步文字: null, 能记 });
 
-async function 开(去处: 去处[], width = 1280, 放回?: unknown, 额外: { 申请?: boolean; 转回?: unknown; 预览?: unknown; 只读?: string; 网址?: string } = {}) {
+async function 开(去处: 去处[], width = 1280, 放回?: unknown, 额外: { 申请?: boolean; 转回?: unknown; 预览?: unknown; 只读?: string; 网址?: string; 移交中?: { id: string; 给: string; 位数: number } } = {}) {
   const page = await browser.newPage({ viewport: { width, height: 860 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://pr7b.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
@@ -82,7 +83,7 @@ async function 开(去处: 去处[], width = 1280, 放回?: unknown, 额外: { �
     if (x.放回) Reflect.set(window, "__放回", x.放回);
     if (x.额外.转回) Reflect.set(window, "__转回", x.额外.转回);
     if (x.额外.预览) Reflect.set(window, "__预览", x.额外.预览);
-    (window as unknown as { __render: (x: object) => void }).__render({ 去处: x.去处, 申请: x.额外.申请, 只读: x.额外.只读 });
+    (window as unknown as { __render: (x: object) => void }).__render({ 去处: x.去处, 申请: x.额外.申请, 只读: x.额外.只读, 移交中: x.额外.移交中 });
   }, { 去处, 放回, 额外 });
   await page.locator(".rec-head").first().waitFor();
   return { page, errors };
@@ -349,4 +350,18 @@ it("T-0853 dt.pool：名下有线索多一问「线索判断」，没选点不�
     await expect.poll(() => 取(page, "__放")).toMatchObject([{ 原因: "联系不上", 判: "有效但不想跟" }]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+it("T-1217：移交等确认那一行只有一条；一笔多位时撤回问句写明几位；没有在移交就没有这一行", async () => {
+  for (const [位数, 问] of [[1, "撤回这笔交接？"], [3, "撤回这笔交接？这笔一共 3 位，会一起撤回"]] as const) {
+    const { page } = await 开([], 1280, undefined, { 移交中: { id: "h1", 给: "小张", 位数 } });
+    try {
+      const 行 = page.getByTestId("handover-waiting");
+      expect(await 行.count()).toBe(1);
+      await 行.getByRole("button", { name: /^撤\s*回$/ }).click();
+      expect(await 行.innerText()).toContain(问);
+    } finally { await page.close(); }
+  }
+  const { page } = await 开([]);
+  try { expect(await page.getByTestId("handover-waiting").count()).toBe(0); } finally { await page.close(); }
 });

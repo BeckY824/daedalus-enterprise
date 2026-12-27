@@ -1,17 +1,17 @@
 "use client";
 
-import { 瀑布最小柱, 千分 } from "./data-fmt";
+import { InfoCircleOutlined, RightOutlined } from "@/components/icons";
+import { 千分 } from "./data-fmt";
 import UnsignedDateNote from "@/components/UnsignedDateNote";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
-import { useMemo, type ReactNode } from "react";
-import { Button, Card, Row, Col, Table, Tooltip, Typography } from "antd";
+import type { ReactNode } from "react";
+import { Button, Row, Col, Table, Tooltip } from "antd";
+import Section from "@/components/kit/Section";
+import { InfoTip } from "@/components/SchemeC";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import type { EChartsCoreOption } from "echarts/core";
-import Chart from "@/components/Chart";
 import EmptyState, { 表格空态 } from "@/components/EmptyState";
 import FlipRows from "@/components/FlipRows";
-import { palette, categorical } from "@/lib/palette";
 import { 金额, 金额缩写 } from "@/lib/currency";
 import { useListKeep } from "@/lib/list-keep";
 import { 滚法 } from "@/lib/reduced-motion";
@@ -19,7 +19,7 @@ import type { 项目现在, 项目一段, 人行现在, 人行一段 } from "./p
 import type { 按人异常 } from "@/lib/project/review-extras";
 import { 异常数格, 异常去处 } from "./OwnerAnomalyCell";
 import ProjectFunnel from "./ProjectFunnel";
-import LeadWaterfall, { 后售悬停字 } from "./LeadWaterfall";
+import LeadWaterfall, { 图提示, 后售悬停字 } from "./LeadWaterfall";
 import { 复盘概况排, 复盘提醒排, 客户分布排, KPI排, type 复盘概况数 } from "./ReviewSummary";
 import type { 客户分布 } from "@/lib/project/review-extras";
 import { 字典of, 结局叫法, 后售培育名, type 出口叫法改动 } from "@/lib/project/stage-dict";
@@ -36,15 +36,11 @@ const 待核行 = (n?: number) => (n ? <div className="muted" data-testid="owner
  * 页头和三视图切换还是 DataShell 那一套。
  */
 
-const 阶段色: Record<string, string> = { 线索: categorical.cyan, 商机: palette.brand, 订单: categorical.green };
+/** 各进程三块：阶段 → 蓝的深浅（类名在 06-visual-system.css） */
+const 进程阶段 = [["线索", "proc-c2"], ["商机", "proc-c3"], ["订单", "proc-c4"]] as const;
 
-const tooltip = {
-  backgroundColor: palette.panel,
-  borderColor: palette.lineSoft,
-  textStyle: { color: palette.inkSoft, fontSize: 12 },
-  extraCssText: "box-shadow:var(--shadow-pop);border-radius:10px;",
-};
-const 轴字 = { color: palette.textMuted, fontSize: 12 };
+/** 走势四小块：数列键、叫法 */
+const 走势系列 = [["新建", "新建"], ["转商机", "转商机阶段"], ["转订单", "转订单"], ["成功交付", "交付结清"]] as const;
 
 /**
  * 口径胶囊（UI-1208f D4）：「已排除历史导入 N 个项目」和「含 M 单外币未换汇」合成一颗浅灰胶囊，整句放 Tooltip（悬停 / 聚焦都出）。
@@ -59,7 +55,7 @@ function 口径胶囊({ 外币, 本位币, 说, 已排除 }: { 外币: number; �
   return (
     <Tooltip title={长} placement="bottomLeft" mouseEnterDelay={0.2}>
       <p className="rb-note-pill" tabIndex={0} data-testid="excluded-history-note">
-        <span aria-hidden="true">ⓘ</span> {短}
+        <InfoCircleOutlined aria-hidden /> {短}
       </p>
     </Tooltip>
   );
@@ -120,7 +116,7 @@ function useOwnerFold(总: number) {
           set全开(!全开);
           if (!收起) return;
           // 收起后多的行藏掉，按钮跟着往上跑（390 / 1366 实操跑出视口约 560）：这张卡的顶在视口上方就滚回来
-          const 卡 = e.currentTarget.closest(".ant-card");
+          const 卡 = e.currentTarget.closest(".rv-blk");
           requestAnimationFrame(() => {
             if (卡 && 卡.getBoundingClientRect().top < 0) 卡.scrollIntoView({ block: "start", behavior: 滚法() });
           });
@@ -129,14 +125,22 @@ function useOwnerFold(总: number) {
         {全开 ? "收起" : `展开全部 ${总} 人`}
       </Button>
     ) : null,
-    题: (名: string) => <span className="section-title">{名}<span className="card-count">（{总}）</span></span>,
   };
+}
+
+/** 纸上的一块（不套框）：小标题 + ⓘ 说明，内容直接写 */
+function 块({ 题, 说, 数, children }: { 题: string; 说: string; 数?: number; children: ReactNode }) {
+  return (
+    <div className="rv-blk">
+      <Section 标题={<>{题} <InfoTip text={说} label={`${题}说明`} /></>} 数={数}>{children}</Section>
+    </div>
+  );
 }
 
 /** 漏斗（矮）和线索瀑布并排一行（P15）；1280 以下（xl 以下）上下摆，各占一整行 */
 function 漏斗与瀑布({ 数, 漏斗说明, 瀑布说明, 空, 脚 }: { 数: { 漏斗: 项目现在["漏斗"]; 线索节点: 项目现在["线索节点"]; 线索转商机: number }; 漏斗说明: string; 瀑布说明: string; 空: { title: string; hint: string }; 脚?: ReactNode }) {
   return (
-    <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+    <Row gutter={[32, 24]} className="rv-pair">
       <Col xs={24} xl={12}>
         <ProjectFunnel 矮 漏斗={数.漏斗} 说明={漏斗说明} 空={空} 脚={脚} />
       </Col>
@@ -170,45 +174,8 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
     ? [`${结局叫法(r.result, 字典)} ${千分(r.count - 拆.项目合并 - 拆.重复线索)}`, `项目合并 ${千分(拆.项目合并)}`, `重复线索 ${千分(拆.重复线索)}`]
     : [`${结局叫法(r.result, 字典)} ${千分(r.count)}`])).join(" · ")}`;
 
-  // 横着画：14 个节点名竖着排，窄屏也放得下，不用斜着字
-  const 节点option: EChartsCoreOption = useMemo(() => {
-    const 倒 = [...数.节点].reverse();
-    return {
-      tooltip: {
-        ...tooltip,
-        trigger: "axis",
-        axisPointer: { type: "shadow" },
-        formatter: (ps: { dataIndex: number }[]) => {
-          const n = 倒[ps[0]?.dataIndex ?? 0];
-          if (!n) return "";
-          // 后售培育那行（从潜客培育拆出来的）：多写一句为什么单独一行
-          const 注 = n.node === 后售培育名 ? `<br/>${后售悬停字}` : "";
-          return `${n.phase} · ${n.node}${注}<br/>${千分(n.count)} 个${n.phase === "线索" ? "" : ` · ${金额(n.amount, 本位币)}`}`;
-        },
-      },
-      grid: { left: 8, right: 52, top: 8, bottom: 4, containLabel: true },
-      xAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: palette.lineSoft } }, axisLabel: 轴字 },
-      yAxis: {
-        type: "category",
-        data: 倒.map((n) => n.node),
-        axisLine: { lineStyle: { color: palette.lineSoft } },
-        axisTick: { show: false },
-        axisLabel: 轴字,
-      },
-      series: [
-        {
-          name: "项目数",
-          type: "bar",
-          barMaxWidth: 18,
-          // 值少也看得见（和瀑布同一个最小柱长）；0 个那一段透明 = 不画柱，只留浅灰的「0」
-          barMinHeight: 瀑布最小柱,
-          data: 倒.map((n) => ({ value: n.count, itemStyle: { color: n.count ? 阶段色[n.phase] : "transparent", borderRadius: 4 }, ...(n.count ? {} : { label: { color: palette.textFaint } }) })),
-          // 0 个也写「0」（浅灰），别让没有的阶段看着像漏画了一行
-          label: { show: true, position: "right", color: palette.textMuted, fontSize: 12, formatter: (p: { value: number }) => 千分(p.value) },
-        },
-      ],
-    };
-  }, [数.节点, 本位币]);
+  // 三块共用同一把尺
+  const 节点最大 = Math.max(1, ...数.节点.map((n) => n.count));
 
   const cols = [
     名字列((id) => 在跟链(`/projects?ownerId=${encodeURIComponent(id)}`)),
@@ -224,19 +191,18 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
   ];
 
   return (
-    <>
+    <div className="rv-sheet">
       <口径胶囊 外币={数.外币} 本位币={本位币} 说="进行中的项目" 已排除={已排除历史导入} />
       <已含培育提示 有={数.已含原潜客培育} />
       {概况 && <复盘概况排 数={概况.概况} 起算={起算} 本位币={本位币} 不算={`${字典.出口们.商机[1].叫法} / ${字典.出口们.线索[1].叫法}`} />}
       <KPI排
-        名="各阶段"
-        列={4}
+        名="阶段"
         格们={[
           { k: "新线索", 值: 千分(段.线索?.count ?? 0), 数: 段.线索?.count ?? 0, 注: "线索阶段、进行中的；不含公海里的、仅记录用的和历史导入隐藏的，含待认领", 小: "进行中的，不含公海和仅记录用的", 去: 在跟链("/leads") },
           { k: "商机阶段", 值: 千分(段.商机?.count ?? 0), 数: 段.商机?.count ?? 0, 注: `进行中的商机 · ${money(段.商机?.amount ?? 0)}${待核旁注(数.待核.商机) && `，${待核旁注(数.待核.商机)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.商机?.amount ?? 0, 本位币)}</span>{数.待核.商机 > 0 && ` · ${待核旁注(数.待核.商机)}`}</>, 去: 在跟链("/projects?phase=商机") },
           { k: "订单阶段", 值: 千分(段.订单?.count ?? 0), 数: 段.订单?.count ?? 0, 注: `进行中的订单 · ${money(段.订单?.amount ?? 0)}${待核旁注(数.待核.订单) && `，${待核旁注(数.待核.订单)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.订单?.amount ?? 0, 本位币)}</span>{数.待核.订单 > 0 && ` · ${待核旁注(数.待核.订单)}`}</>, 去: 在跟链("/projects?phase=订单") },
           数.公海
-            ? { k: "异常状态", 值: 千分(异常), 数: 异常, 注: `订单阶段停住的；公海里还有 ${千分(数.公海)} 个进行中的项目`, 小: <Link href={带批次(带统计起算("/pool?open=1", 起算), 批次)} className="link-strong">公海里还有 {千分(数.公海)} 个 ›</Link> }
+            ? { k: "异常状态", 值: 千分(异常), 数: 异常, 注: `订单阶段停住的；公海里还有 ${千分(数.公海)} 个进行中的项目`, 小: <Link href={带批次(带统计起算("/pool?open=1", 起算), 批次)} className="link-strong">公海里还有 {千分(数.公海)} 个 <RightOutlined aria-hidden /></Link> }
             : { k: "异常状态", 值: 千分(异常), 数: 异常, 注: "订单阶段停住的", 小: "订单阶段停住的", 去: 链("/projects") },
         ]}
       />
@@ -249,19 +215,42 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
         脚={已结束字}
       />
 
-      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-        <Col xs={24} xxl={单人 ? 24 : 12}>
-          <Card className="rb-mod-card" title={<span className="section-title">各进程的项目</span>} extra={<Typography.Text type="secondary" style={{ fontSize: 13 }}>只数进行中的</Typography.Text>}>
-            {有项目 ? (
-              <Chart option={节点option} height={数.节点.length * 24 + 24} />
-            ) : (
-              <EmptyState title="还没有进行中的项目" hint="新建一条线索，或者从飞书 / Excel 导入，这里会按进程数出来。" demo={false} />
-            )}
-          </Card>
-        </Col>
+      <div className="proc">
+        <Section 标题={<>各进程的项目 <InfoTip text="只数进行中的" label="各进程的项目说明" /></>}>
+          {有项目 ? (
+            <div className="proc-row">
+              {进程阶段.map(([阶段, 色]) => {
+                const 节点们 = 数.节点.filter((n) => n.phase === 阶段);
+                return (
+                  <div className="proc-g glass-card" key={阶段}>
+                    <h3>{阶段}<small>{千分(段[阶段]?.count ?? 0)} 个</small></h3>
+                    {节点们.map((n) => (
+                      <图提示
+                        key={n.node}
+                        className="wf-row"
+                        行={[`${n.phase} · ${n.node}`, ...(n.node === 后售培育名 ? [后售悬停字] : []), `${千分(n.count)} 个${n.phase === "线索" ? "" : ` · ${金额(n.amount, 本位币)}`}`]}
+                      >
+                        <span className="wf-name">{n.node}</span>
+                        <svg className="wf-track proc-track" aria-hidden="true">
+                          {n.count > 0 && <rect className={`proc-bar ${色}`} width={`${Math.max((n.count / 节点最大) * 100, 4)}%`} height="100%" rx="5" />}
+                        </svg>
+                        <b className="wf-n">{千分(n.count)}</b>
+                      </图提示>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyState title="还没有进行中的项目" hint="新建一条线索，或者从飞书 / Excel 导入，这里会按进程数出来。" demo={false} />
+          )}
+        </Section>
+      </div>
+
+      <Row gutter={[32, 24]}>
         {!单人 && (
-          <Col xs={24} xxl={12}>
-            <Card className="rb-mod-card" title={人表.题("按负责人")} extra={<Typography.Text type="secondary" style={{ fontSize: 13 }}>进行中的，公海里的不算</Typography.Text>} styles={{ body: { paddingTop: 8 } }}>
+          <Col xs={24}>
+            <块 题="按负责人" 数={数.按人.length} 说="进行中的，公海里的不算">
               <FlipRows>
               <Table<人行现在>
                 size="small"
@@ -277,7 +266,7 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
               />
               </FlipRows>
               {人表.钮}
-            </Card>
+            </块>
           </Col>
         )}
       </Row>
@@ -285,7 +274,7 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
       {概况 && <复盘提醒排 分布={概况.分布} 预警={概况.预警} 将回公海={概况.概况.将回公海} 回收接管={概况.概况.回收接管} 不跟批次={!!批次} />}
 
       {客户 && <客户分布排 分布={客户} 不跟批次={!!批次} />}
-    </>
+    </div>
   );
 }
 
@@ -299,22 +288,8 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
   const t = 数.合计;
   const 有事 = t.新建 + t.转商机 + t.转订单 + t.成功交付 > 0;
 
-  const 趋势option: EChartsCoreOption = useMemo(() => {
-    const 系列 = [
-      { k: "新建", c: 阶段色.线索 },
-      { k: "转商机", c: 阶段色.商机 },
-      { k: "转订单", c: categorical.violet },
-      { k: "成功交付", c: 阶段色.订单 },
-    ] as const;
-    return {
-      tooltip: { ...tooltip, trigger: "axis" },
-      legend: { top: 0, right: 0, textStyle: 轴字, itemWidth: 12, itemHeight: 8 },
-      grid: { left: 8, right: 12, top: 34, bottom: 4, containLabel: true },
-      xAxis: { type: "category", data: 数.trend.map((b) => b.label), axisLine: { lineStyle: { color: palette.lineSoft } }, axisTick: { show: false }, axisLabel: 轴字 },
-      yAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: palette.lineSoft } }, axisLabel: 轴字 },
-      series: 系列.map((s) => ({ name: s.k === "转商机" ? "转商机阶段" : s.k === "成功交付" ? "交付结清" : s.k, type: "bar", barMaxWidth: 14, itemStyle: { color: s.c, borderRadius: [4, 4, 0, 0] }, data: 数.trend.map((b) => b[s.k]) })),
-    };
-  }, [数.trend]);
+  // 四个系列共用同一把尺
+  const 走势最大 = Math.max(1, ...数.trend.flatMap((b) => 走势系列.map(([k]) => b[k])));
 
   const 数列 = (k: "新建" | "转商机" | "转订单" | "成功交付" | "没成", title: string = k) => ({
     title, dataIndex: k, width: 76, render: 千分, sorter: (a: 人行一段, b: 人行一段) => a[k] - b[k],
@@ -329,12 +304,11 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
   ];
 
   return (
-    <>
+    <div className="rv-sheet">
       <口径胶囊 外币={数.外币} 本位币={本位币} 说="这一段交付的项目" 已排除={已排除历史导入} />
       <已含培育提示 有={数.已含原潜客培育} />
       <KPI排
         名="这一段"
-        列={4}
         格们={[
           { k: "新建项目", 值: 千分(t.新建), 数: t.新建, 注: `${段前}新建的，含已结束`, 小: `${段前}新建的，含已结束` },
           // 注不写进小字：小字已含「来回改只数一次」，注要是它的子串，悬停就会把注拿掉（ReviewSummary KPI排）
@@ -352,16 +326,33 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
         空={{ title: "这一段没有新建项目", hint: "漏斗从这段时间新建的项目往下数。换一个时间段看看。" }}
       />
 
-      <Card className="rb-mod-card" style={{ marginTop: 16 }} title={<span className="section-title">项目走势</span>} extra={<Typography.Text type="secondary" style={{ fontSize: 13 }}>一个项目来回改进程只数一次</Typography.Text>}>
+      <块 题="项目走势" 说="一个项目来回改进程只数一次">
         {有事 ? (
-          <Chart option={趋势option} height={320} />
+          <div className="trend">
+            {走势系列.map(([k, 名]) => (
+              <div className="trend-g" key={k}>
+                <span className="trend-k">{名}</span>
+                <b className="trend-n">{千分(t[k])}</b>
+                <div className="trend-cols">
+                  {数.trend.map((b) => (
+                    <图提示 key={b.label} className="trend-col" 行={[b.label, ...走势系列.map(([键, 叫]) => `${叫} ${千分(b[键])}`)]}>
+                      <svg aria-hidden="true">
+                        {b[k] > 0 && <rect className="trend-bar" y={`${100 - Math.max((b[k] / 走势最大) * 100, 4)}%`} width="100%" height={`${Math.max((b[k] / 走势最大) * 100, 4)}%`} rx="3" />}
+                      </svg>
+                    </图提示>
+                  ))}
+                </div>
+                <div className="trend-ends"><span>{数.trend[0]?.label}</span><span>{数.trend[数.trend.length - 1]?.label}</span></div>
+              </div>
+            ))}
+          </div>
         ) : (
           <EmptyState title="这一段项目没有动静" hint="新建、转商机阶段、转订单、交付了，这里会按时间画出来。换一个时间段看看。" demo={false} />
         )}
-      </Card>
+      </块>
 
       {!单人 && (
-        <Card className="rb-mod-card" style={{ marginTop: 16 }} title={人表.题("按负责人")} extra={<Typography.Text type="secondary" style={{ fontSize: 13 }}>按项目现在的负责人算</Typography.Text>} styles={{ body: { paddingTop: 8 } }}>
+        <块 题="按负责人" 数={数.按人.length} 说="按项目现在的负责人算">
           <FlipRows>
           <Table<人行一段>
             size="small"
@@ -376,9 +367,8 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
           />
           </FlipRows>
           {人表.钮}
-        </Card>
+        </块>
       )}
-
-    </>
+    </div>
   );
 }

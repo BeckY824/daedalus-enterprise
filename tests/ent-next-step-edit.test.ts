@@ -50,7 +50,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 签视图票, 视图票, 等拦下留痕 } from "@/lib/enterprise/view-as";
 import { 视图只读话 } from "@/lib/enterprise/view-as-words";
-import { 改项目下一步时间 } from "@/app/(app)/projects/actions";
+import { 改项目下一步时间, 改项目沟通, 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
@@ -86,6 +86,7 @@ async function 造(opt: { 时间?: string | null; 公海?: boolean; 结局?: str
   const 客户 = (await prisma.customer.create({
     data: { name: `QA-F062客户${序}`, phone: `1390000${String(序).padStart(4, "0")}`, salesOwnerId: 销售 },
   })).id;
+  await prisma.contact.create({ data: { customerId: 客户, name: "QA联系人" } });
   const 时间 = opt.时间 === undefined ? 墙钟(2, "09:00") : opt.时间;
   const at = 时间 ? 刻(时间) : null;
   const 项目 = (await prisma.project.create({
@@ -399,5 +400,53 @@ describe("能改项目下一步时间（加载布尔）", () => {
       罐.票.clear();
       await 等拦下留痕();
     }
+  });
+});
+
+// 下一步改期 / 写完成 / 清空后，旧提醒标已读：三个接线点各一条（notice-settle.ts 下一步办结）
+describe("下一步动了，旧提醒标已读", () => {
+  const 天 = (墙: string) => 墙.slice(0, 10);
+  const 提醒 = (项目: string, 墙: string, 种 = "due") =>
+    raw.entNotice.create({ data: { userId: 销售, kind: "提醒", title: "下一步到期", dedupeKey: `${种}:next:${项目}:${天(墙)}` } });
+  const 已读 = async (id: string) => (await raw.entNotice.findUniqueOrThrow({ where: { id } })).readAt !== null;
+  const 记 = async (项目: string, x: Record<string, unknown>) => {
+    const r = await 以(() => 记项目沟通Action(项目, { type: "PHONE", content: "电话聊了报价", occurredAt: 墙钟(-1, "10:00"), 阶段: "线索", 明确回复: true, 下一步: "发报价单", ...x } as never));
+    expect(r).toMatchObject({ ok: true });
+  };
+
+  it("改期：原日子的提醒标已读", async () => {
+    const { 项目 } = await 造();
+    const 旧 = await 提醒(项目, 墙钟(2));
+    expect(await 以(() => 改项目下一步时间(项目, 墙钟(4)))).toEqual({ ok: true });
+    expect(await 已读(旧.id)).toBe(true);
+  });
+
+  it("写完成（记一条沟通换了下一步）：原日子的提醒标已读", async () => {
+    const { 项目 } = await 造();
+    const 旧 = await 提醒(项目, 墙钟(2), "overdue");
+    await 记(项目, { 下一步时间: 墙钟(5) });
+    expect(await 已读(旧.id)).toBe(true);
+  });
+
+  it("清空（改刚记的那条，去掉下一步时间）：那天的提醒标已读", async () => {
+    const { 项目 } = await 造();
+    await 记(项目, { 下一步时间: 墙钟(5) });
+    const 这条 = await raw.followUp.findFirstOrThrow({ where: { projectNode: { projectId: 项目 } }, orderBy: { createdAt: "desc" } });
+    const 旧 = await 提醒(项目, 墙钟(5));
+    expect(await 以(() => 改项目沟通(项目, 这条.id, { type: "PHONE", content: "电话聊了报价", occurredAt: 墙钟(-1, "10:00"), 下一步: "发报价单", 下一步时间: null }))).toMatchObject({ ok: true });
+    expect((await raw.project.findUniqueOrThrow({ where: { id: 项目 } })).nextStepAt).toBeNull();
+    expect(await 已读(旧.id)).toBe(true);
+  });
+
+  it("改回原日子：读过的不翻回未读，原日子还没读的新提醒不误清", async () => {
+    const { 项目 } = await 造();
+    const 旧 = await 提醒(项目, 墙钟(2));
+    await 以(() => 改项目下一步时间(项目, 墙钟(4)));
+    const 改期后 = await 提醒(项目, 墙钟(4));
+    const 新 = await 提醒(项目, 墙钟(2), "overdue");
+    expect(await 以(() => 改项目下一步时间(项目, 墙钟(2)))).toEqual({ ok: true });
+    expect(await 已读(旧.id)).toBe(true);
+    expect(await 已读(新.id)).toBe(false);
+    expect(await 已读(改期后.id)).toBe(true);
   });
 });

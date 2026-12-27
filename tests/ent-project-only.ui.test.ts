@@ -54,7 +54,7 @@ it("企业版项目：左栏五个根目录、这个顺序；没有项目（11-1
   expect(await 设置.getAttribute("aria-label")).toBe("设置");
   expect(await 设置.getAttribute("href")).toBe("/settings");
   expect(全部名.at(-1)).toBe("设置");
-  expect(全部名.filter((n) => n !== "设置")).toEqual(["首页", "复盘", "渠道", "公海", "客户"]);
+  expect(全部名.filter((n) => n !== "设置")).toEqual(["首页", "客户", "公海", "复盘", "渠道"]);
   expect(await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "公海", exact: true }).getAttribute("href")).toBe("/pool");
   expect(errors).toEqual([]); await page.close();
 });
@@ -77,7 +77,7 @@ it("开关关（团队版项目模式）：线索不改名；商机一项 10-28 
   expect(errors).toEqual([]); await page.close();
 });
 
-it("⌘K：没有商机两条；开关关（团队版项目模式）有「项目」页，企业版项目 11-12 跟左栏一起去掉「项目」页", async () => {
+it("⌘K：没有商机两条；两个版本都有「项目」页，企业版项目去客户页「项目」视图（T-1214）", async () => {
   for (const 企业版项目 of [true, false]) {
     const { page } = await 打开(企业版项目);
     await page.keyboard.press("Control+k");
@@ -86,8 +86,10 @@ it("⌘K：没有商机两条；开关关（团队版项目模式）有「项目
     const t = await dialog.innerText();
     expect(t).not.toMatch(/商机管道/);
     await dialog.locator("input").fill("项目");
-    if (企业版项目) expect(await dialog.innerText()).not.toContain("线索、商机、订单三个阶段");
-    else expect(await dialog.innerText()).toContain("线索、商机、订单三个阶段");
+    expect(await dialog.innerText()).toContain("线索、商机、订单三个阶段");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => !!Reflect.get(window, "__route"));
+    expect(await page.evaluate(() => Reflect.get(window, "__route"))).toBe(企业版项目 ? "/customers?view=projects" : "/projects");
     await page.close();
   }
 });
@@ -109,7 +111,7 @@ it("没配 AI 的企业版首页：管理员有「去配置 AI」，成员没有
 it.each([1024, 1280, 1366])("Windows %ipx：页面不横向溢出，卡上按钮都在可视区", async (w) => {
   const { page } = await 打开(true, true, w);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  for (const name of ["去配置 AI", "看项目", "新线索", "客户"]) {
+  for (const name of ["去配置 AI", "看项目", "新建", "客户"]) {
     // antd 两个字的按钮会在字中间插空格（「客 户」），按去掉空格后的文字找
     const box = await page.locator(".start-a button").filter({ hasText: new RegExp(name.split("").join("\\s?")) }).first().boundingBox();
     expect(box).not.toBeNull();

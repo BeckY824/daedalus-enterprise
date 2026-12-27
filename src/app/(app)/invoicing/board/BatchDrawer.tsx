@@ -3,7 +3,8 @@
 import { useViewAs } from "@/components/ViewAsContext";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { AutoComplete, Button, Checkbox, Drawer, Dropdown, Input, Modal, Select } from "antd";
+import { AutoComplete, Button, Checkbox, Dropdown, Input, Modal, Select } from "antd";
+import SideDrawer from "@/components/kit/SideDrawer";
 import { 金额, 金额或空 } from "@/lib/currency";
 import { beijingDay } from "@/lib/business-clock";
 import { useFormDraft } from "@/components/FormDraft";
@@ -119,13 +120,15 @@ export default function BatchDrawer({ b, 可加, 忙, 跑, on关 }: { b: 批; �
   const 未确认 = [b.优惠 && !b.优惠已确认 ? "1 笔优惠" : "", ((n) => (n ? `${n} 笔退货` : ""))(b.订单.filter((o) => !o.已取消 && o.退货 != null && !o.退货已确认).length)].filter(Boolean).join("、");
 
   return (
-    <Drawer open width="min(640px, 100vw)" onClose={on关} title={<span className="bt-one">{[b.platform, b.batchNo, b.currency, b.status].filter(Boolean).join(" · ")}</span>}>
+    <SideDrawer open 宽={560} onClose={on关} title={<span className="bt-one">{[b.platform, b.batchNo, b.currency, b.status].filter(Boolean).join(" · ")}</span>}>
       <div className="bt-drawer" data-testid="batch-drawer">
+        <section className="wmod kit-mod">
         <dl className="bt-nums">{概.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         {b.note && <div className="bt-one muted">{b.note}</div>}
         {废 && b.voidReason && <div className="bt-one muted">作废原因：{b.voidReason}</div>}
+        </section>
 
-        <section>
+        <section className="wmod kit-mod">
           <div className="bt-h"><h3>订单 {b.订单.length}</h3>{待核 && <Button size="small" onClick={() => { set选([]); 开({ 类: "加单" }); }}>加订单</Button>}</div>
           {b.订单.map((o) => (
             <div key={o.projectId} className="bt-line">
@@ -144,20 +147,20 @@ export default function BatchDrawer({ b, 可加, 忙, 跑, on关 }: { b: 批; �
           {错话("订单")}
         </section>
 
-        <section>
-          <div className="bt-line">
-            <span className="bt-grow bt-one">开票 {钱(b.开票)}{b.开票差 ? `（和订单差 ${钱(b.开票差)}）` : ""}</span>
+        <section className="wmod kit-mod">
+          <div className="bt-line bt-say">
+            <span className="bt-grow bt-one">开票 <span className="bt-keep">{钱(b.开票)}</span>{b.开票差 ? <>（和订单差 <span className="bt-keep">{钱(b.开票差)}</span>）</> : ""}</span>
             {!收 && <Button size="small" onClick={() => 开({ 类: "开票", 看到: b.开票 })}>记开票金额</Button>}
           </div>
-          <div className="bt-line">
-            <span className="bt-grow bt-one">优惠 {b.优惠 ? `${钱(b.优惠)}${b.优惠已确认 ? "" : " 待确认"}` : "—"}{b.优惠备注 ? <span className="muted"> · {b.优惠备注}</span> : null}</span>
+          <div className="bt-line bt-say">
+            <span className="bt-grow bt-one">优惠 {b.优惠 ? <><span className="bt-keep">{钱(b.优惠)}</span>{b.优惠已确认 ? "" : " 待确认"}</> : "—"}{b.优惠备注 ? <span className="muted"> · {b.优惠备注}</span> : null}</span>
             {!收 && !!b.优惠 && !b.优惠已确认 && <Button size="small" disabled={忙} onClick={() => 直接("优惠", () => 动.确认优惠Action(b.id, b.优惠))}>确认优惠</Button>}
             {!收 && <Button size="small" onClick={() => 开({ 类: "优惠", 额: b.优惠, 备注: b.优惠备注 ?? "" })}>记优惠</Button>}
           </div>
           {错话("优惠")}
         </section>
 
-        <section>
+        <section className="wmod kit-mod">
           <div className="bt-h"><h3>到账</h3>{待核 && <Button size="small" type={有确认到账 ? "default" : "primary"} onClick={开到账}>登记到账</Button>}</div>
           {!b.到账.length && <div className="muted">—</div>}
           {b.到账.map((r) => (
@@ -166,8 +169,10 @@ export default function BatchDrawer({ b, 可加, 忙, 跑, on关 }: { b: 批; �
                 <span className="bt-num">{r.paidAt}</span>
                 <span className="bt-num">{金额(r.amount, r.currency)}</span>
                 <span className="bt-grow bt-one muted">{[r.receiptNo, r.note, r.已作废 ? `已作废：${r.voidReason ?? ""}` : r.已确认 ? "已确认" : "待确认"].filter(Boolean).join(" · ")}</span>
-                {!收 && !r.已作废 && !r.已确认 && 待核 && <Button size="small" type="primary" disabled={忙} onClick={() => 直接("到账", () => 动.确认到账Action(r.id))}>确认到账</Button>}
-                {!收 && !r.已作废 && <Button size="small" type="link" danger onClick={() => 开({ 类: "作废到账", 账: r })}>作废</Button>}
+                {!收 && !r.已作废 && <span className="bt-acts">
+                  {!r.已确认 && 待核 && <Button size="small" type="primary" disabled={忙} onClick={() => 直接("到账", () => 动.确认到账Action(r.id))}>确认到账</Button>}
+                  <Button size="small" type="link" danger onClick={() => 开({ 类: "作废到账", 账: r })}>作废</Button>
+                </span>}
               </div>
               <AttachmentsPanel 归属={{ settleReceiptId: r.id }} 紧凑 只读={收 || r.已作废} 能删={r.能删凭证} 不删={!r.能删凭证} />
             </div>
@@ -175,14 +180,14 @@ export default function BatchDrawer({ b, 可加, 忙, 跑, on关 }: { b: 批; �
           {错话("到账")}
         </section>
 
-        <section aria-label="附件">
+        <section className="wmod kit-mod" aria-label="附件">
           <div className="bt-h"><h3>附件</h3></div>
           <AttachmentsPanel 归属={{ settleId: b.id }} 紧凑 只读={收} 能删={!收} />
         </section>
 
         {!收 && (
-          <div className="bt-foot">
-            {b.能作废 && <Button type="link" danger onClick={() => 开({ 类: "作废批" })}>作废批次</Button>}
+          <div className="bt-foot kit-foot">
+            {b.能作废 && <Button danger onClick={() => 开({ 类: "作废批" })}>作废批次</Button>}
             {待核 && 有确认到账 && <Button type="primary" onClick={() => 开({ 类: "结清" })}>按实际到账结清</Button>}
           </div>
         )}
@@ -228,6 +233,6 @@ export default function BatchDrawer({ b, 可加, 忙, 跑, on关 }: { b: 批; �
       {框?.类 === "加单" && <FillBox {...框头} 标题="加订单" 键={`加单:${b.id}`} 确定="加进这一批"
         说明={可加.length ? <Checkbox.Group className="bt-checks" value={选} onChange={(x) => set选(x as string[])} options={可加.map((o) => ({ value: o.projectId, label: `${o.name} ${金额或空(o.订单金额, o.currency ?? b.currency)}` }))} /> : <div className="muted">没有可加的 {b.currency} 订单</div>}
         提交={() => 跑(() => 动.加订单Action(b.id, 选))} />}
-    </Drawer>
+    </SideDrawer>
   );
 }

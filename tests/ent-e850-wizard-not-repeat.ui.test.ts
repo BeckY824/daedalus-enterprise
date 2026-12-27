@@ -25,7 +25,7 @@ const plugin: Plugin = { name: "ent-e850-wizard-not-repeat", setup(b) { 时间�
   stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[{id:'c9',name:'华东展具',附注:null}];");
-  stub(/customers\/\[id\]\/project-actions$/, "export const 给客户建项目=async(x)=>{(window.__调||=[]).push(['给客户建项目',x]);return {ok:true,projectId:'np9'}};export const 新项目分配数据=async()=>({分配方式们:[],默认分配方式:0,是销售:false,客户业务线:'外贸',客户区域线:null,客户有地址:false,客户电话线:null,客户渠道:'ch1'});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});");
+  stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 给客户建项目=async(x)=>{(window.__调||=[]).push(['给客户建项目',x]);return {ok:true,projectId:'np9'}};export const 新项目分配数据=async()=>({分配方式们:[],默认分配方式:0,是销售:false,客户业务线:'外贸',客户区域线:null,客户有地址:false,客户电话线:null,客户渠道:'ch1'});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
   stub(/same-number-actions$/, "export const 同号协同录入=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -79,7 +79,7 @@ it("号码撞同事客户：确认卡点「不是」写理由后保存，交出 
     await 框.getByTestId("repeat-reason").fill("同号但不是同一家公司");
     await 框.getByTestId("repeat-no-submit").click();
     await 框.getByText("已记下「不是同一客户」的理由").waitFor();
-    await 框.getByRole("button", { name: /^保\s*存/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)/ }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档向导")).toBeTruthy();
     const 确认 = (await 调(page)).find((x) => x[0] === "确认")![1] as unknown[];
     expect(确认[0]).toBe("h1");
@@ -95,7 +95,9 @@ it("对照：确认卡摆着、没点「不是」：保存不交（照旧拦）"
     await 选(page, "分配方式", "自动分配");
     await 填齐(page);
     await 框.getByTestId("repeat-confirm-card").waitFor();
-    await 框.getByRole("button", { name: /^保\s*存/ }).click();
+    const 键 = 框.getByRole("button", { name: /^(保\s*存|新建客户)/ });
+    expect(await 键.isDisabled()).toBe(true); // 别人名下没放行：键置灰（T-1214）
+    await 键.click({ force: true });
     await page.waitForTimeout(600);
     expect((await 调(page)).find((x) => x[0] === "建档向导")).toBeUndefined();
   } finally { await page.close(); }
@@ -108,7 +110,7 @@ it("二次新建已批准（r3）：重开向导输同号，确认卡显示已�
     await 选(page, "分配方式", "自动分配");
     await 填齐(page);
     await 框.getByTestId("repeat-approved").waitFor();
-    await 框.getByRole("button", { name: /^保\s*存/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)/ }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档向导")).toBeTruthy();
     expect((await 调(page)).find((x) => x[0] === "确认")).toBeUndefined();
   } finally { await page.close(); }

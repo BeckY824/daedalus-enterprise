@@ -13,7 +13,7 @@ const plugin: Plugin = { name: "follow-err-1215a25", setup(b) {
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>window.__方式们;export const 发起主体选项=async()=>window.__主体们??null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true});"));
-  stub(/^\.\/actions$/, "export const 读同客户上一条=async()=>({ok:true,上一条:window.__上一条??null});export const saveFollowUp=async x=>{window.__calls.push(x);if(window.__抛)throw new Error(window.__抛);return window.__回??{ok:true,id:'f1'}}; export const completePlan=async()=>({ok:true});export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'n1'});");
+  stub(/^\.\/actions$/, "export const 读同客户上一条=async()=>({ok:true,上一条:window.__上一条??null});export const saveFollowUp=async x=>{window.__calls.push(x);(window.__写??=new Set()).add(x.提交号);if(window.__丢回应){window.__丢回应=0;throw new Error('Failed to fetch')}if(window.__抛)throw new Error(window.__抛);return window.__回??{ok:true,id:'f1'}}; export const completePlan=async()=>({ok:true});export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'n1'});");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no'});");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -118,6 +118,39 @@ for (const [状态, 话] of [[401, "登录已失效，先复制写好的字，�
         await page.getByTestId("login-expired-copy").click();
         await expect.poll(() => page.getByTestId("login-expired-copy").innerText()).toMatch(/已复制|复制不了/);
       }
+    } finally { await page.close(); }
+  });
+}
+
+/** 新记沟通时断网（T-1218）：说没记上、字还在，不叫人去刷新（刷新反倒丢字） */
+it("记沟通：断网保存", async () => {
+  const page = await 开(null);
+  try {
+    await page.route("**/api/page-version", (r) => r.abort("internetdisconnected"));
+    await page.evaluate(() => { (window as unknown as { __抛: string }).__抛 = "Failed to fetch"; });
+    await 填发生时间(page);
+    await page.locator("#content").fill("聊了报价和交期");
+    await 键(page).click();
+    await expect.poll(() => page.locator(".fm-foot-err").innerText(), { timeout: 5000 }).toContain("没记上，字还在，再点一次");
+    expect(await page.locator("#content").inputValue()).toBe("聊了报价和交期");
+  } finally { await page.close(); }
+});
+
+/** T-1218：客户上记沟通，写成了、回应丢了，再点带同一个提交号 */
+for (const 宽 of [1440, 390]) {
+  it(`客户上记沟通：先写成再抛 Failed to fetch，再点只有一条（宽 ${宽}）`, async () => {
+    const page = await 开(null, 宽);
+    try {
+      await page.route("**/api/page-version", (r) => r.abort("internetdisconnected"));
+      await 填发生时间(page);
+      await page.locator("#content").fill("聊了报价和交期");
+      await page.evaluate(() => Reflect.set(window, "__丢回应", 1));
+      await 键(page).click();
+      await expect.poll(() => page.locator(".fm-foot-err").innerText(), { timeout: 5000 }).toContain("再点一次");
+      await 键(page).click();
+      await expect.poll(() => page.evaluate(() => (Reflect.get(window, "__calls") as unknown[]).length)).toBe(2);
+      expect(await page.evaluate(() => (Reflect.get(window, "__写") as Set<string>).size)).toBe(1);
+      expect(await page.evaluate(() => Reflect.get(window, "__写") && [...(Reflect.get(window, "__写") as Set<string>)][0])).toBeTruthy();
     } finally { await page.close(); }
   });
 }

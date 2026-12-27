@@ -9,6 +9,7 @@ import { 新位置of, 项段, 跨段按钮 } from "./settings-groups";
 import { 字典种类们, 字典定义 } from "./dict-kinds";
 import { 规则, 规则名们, 规则名话, 规则说明话, type 规则名 } from "./rules-table";
 import { 开关表, type 开关定义 } from "./switch-table";
+import { 规则别名 } from "./settings-rule-alias";
 
 export type 设置项 = {
   id: string;
@@ -61,24 +62,6 @@ export const 字典设置项们: readonly 设置项[] = 字典种类们.map((k) 
 });
 
 
-/**
- * 组织规则每条一项（12-09 3703 实操：搜「免打扰」搜不到，原先只有一条笼统的「组织规则开关」）：由规则表生成，新加一条规则自动能搜到。
- * 锚 org.rule.<规则 key 末段> 挂在 seg/OrgRules.tsx 每条规则的外层 div 上（跳过去滚到那一条并闪一下）
- */
-const 规则别名: Record<规则名, string[]> = {
-  按组织看客户: ["按组织", "组织架构", "看客户", "直属上级"],
-  线索分配: ["配额", "分配", "分线索"],
-  字段权限: ["只能看", "打码", "角色字段"],
-  市场复核: ["无效线索", "复核", "终验"],
-  超时自动转: ["超时", "自动转", "未跟进"],
-  免打扰: ["夜里", "不计超时", "静默", "夜间"],
-  周末白天计时: ["周末", "节假日", "休息日", "周末计时", "周末收回"],
-  共享确认: ["共享", "待确认", "联系人", "别人的客户", "自建项目", "客户负责人确认"],
-  退回前判断: ["退回公海", "放回公海", "线索判断", "有效但不想跟", "需培育"],
-  主动放弃: ["放弃", "豁免"],
-  无意义沟通拦: ["无意义沟通", "沟通太短", "不能保存"],
-  WhatsApp要手机号: ["WhatsApp", "手机号", "外贸沟通"],
-};
 export const 规则锚后缀 = (名: 规则名): string => 规则[名].key.split(".").pop() ?? 名;
 export const 规则设置项们: readonly 设置项[] = 规则名们.map((名) => ({
   id: `org.rule.${规则锚后缀(名)}`, 段: "org", 名: 规则[名].名, 别名: ["规则", "组织规则", 名, ...规则别名[名]], 说明: 规则[名].说明.length > 40 ? `${规则[名].说明.slice(0, 40)}…` : 规则[名].说明, 类型: "开关", 锚: `org.rule.${规则锚后缀(名)}`,
@@ -185,6 +168,8 @@ const 原表: readonly 设置项[] = [
   {"id":"org.switch.multi_contract","段":"org","名":"多合同","别名":["合同","多份合同","补充协议","主合同","合同合计"],"说明":"一个项目可以录多份合同（主合同加补充协议），合同金额按生效合同合计，随财务管理，默认关","类型":"开关","锚":"org.switch.multi_contract","企业版专属":true},
   {"id":"org.switch.invoice_ocr","段":"org","名":"发票自动识别","别名":["发票","识别","自动填","上传发票","发票识别"],"说明":"新增发票时可上传图片或 PDF，由本机识别后填进空着的格子，财务核对后自己保存，随财务管理，默认关","类型":"开关","锚":"org.switch.invoice_ocr","企业版专属":true},
   {"id":"org.switch.finance_board","段":"org","名":"财务板块","别名":["财务","开票申请","付款阶段","合同变更","发货放行","平台单","退款","参考底价","应收"],"说明":"财务的新流程的整套开关，随财务管理，默认关","类型":"开关","锚":"org.switch.finance_board","企业版专属":true},
+  {"id":"org.switch.receipt_ocr","段":"org","名":"到账截图识别","别名":["到账","收款","截图","识别","认金额","回款"],"说明":"记回款时可传到账截图，由本机识别后列出金额和日期，点了才填；随财务板块，默认关","类型":"开关","锚":"org.switch.receipt_ocr","企业版专属":true},
+  {"id":"org.switch.contract_ocr","段":"org","名":"合同自动识别","别名":["合同","识别","自动填","总金额","付款阶段"],"说明":"传合同图片或 PDF，由本机识别后给出总金额、币种、合同号和付款阶段的建议，只给建议不写入，随财务板块，默认关","类型":"开关","锚":"org.switch.contract_ocr","企业版专属":true},
   {"id":"org.switch.payment_fx","段":"org","名":"回款汇率","别名":["回款","汇率","外币","美元","折人民币","中间价","赢单日汇率"],"说明":"外币回款按款到当天官方中间价取汇率、折合人民币，随财务管理，默认关","类型":"开关","锚":"org.switch.payment_fx","企业版专属":true},
   {"id":"org.switch.settle_pick","段":"org","名":"每人选结算口径","别名":["结算口径","底价","结算金额","提成","按人","每人"],"说明":"每人选按结算底价还是结算金额结算提成，随财务管理，默认关","类型":"开关","锚":"org.switch.settle_pick","企业版专属":true},
   {"id":"org.switch.settle_base_off","段":"org","名":"隐藏结算底价","别名":["销售底价","隐藏底价","结算底价","不显示底价"],"说明":"隐藏结算底价，只有财务、系统管理员和按底价提成的负责人本人看得到，不强制口径，随每人选结算口径，默认关","类型":"开关","锚":"org.switch.settle_base_off","企业版专属":true},
@@ -295,8 +280,18 @@ const 原表: readonly 设置项[] = [
   {"id":"project.commission.person_tier_del","段":"project","也在段":["rates"],"名":"删一档溢价","别名":["删档"],"说明":"删掉一档溢价","类型":"按钮","锚":"project.commission.person_tier_del"},
   {"id":"project.commission.person_tier_off","段":"project","也在段":["rates"],"名":"溢价改回一个比例","别名":["不分档"],"说明":"溢价不分档，改回一个比例","类型":"按钮","锚":"project.commission.person_tier_off"},
   {"id":"project.commission.person_tier_calc","段":"project","也在段":["rates"],"名":"溢价分档算例","别名":["算例"],"说明":"填一个溢价金额试算提成","类型":"字段","锚":"project.commission.person_tier_calc"},
-  {"id":"project.commission.person_basis","段":"project","也在段":["rates"],"名":"提成（按人）结算口径","别名":["结算口径","按结算底价","按结算金额"],"说明":"每人选按结算底价还是按结算金额结算提成（要「每人选结算口径」开关开着）","类型":"字段","锚":"project.commission.person_basis"},
+  {"id":"project.commission.person_basis","段":"project","也在段":["rates"],"名":"提成（按人）结算口径","别名":["结算口径","按结算底价","按结算金额","按公式"],"说明":"每人选按结算底价、按结算金额还是按公式结算提成（要「每人选结算口径」开关开着）","类型":"字段","锚":"project.commission.person_basis"},
   {"id":"project.commission.person_amount","段":"project","也在段":["rates"],"名":"提成（按人）结算金额比例","别名":["结算金额比例","整单比例"],"说明":"选了按结算金额的人，成交金额乘这个比例","类型":"字段","锚":"project.commission.person_amount"},
+  {"id":"project.commission.person_formula_item","段":"project","也在段":["rates"],"名":"公式里的一项","别名":["自定义公式","提成公式"],"说明":"公式这一格算哪个金额：结算金额、结算底价、合同金额、可开票金额、居间费或费用项","类型":"字段","锚":"project.commission.person_formula_item"},
+  {"id":"project.commission.person_formula_op","段":"project","也在段":["rates"],"名":"公式里加还是减","别名":["提成公式"],"说明":"这一项是加上还是减掉","类型":"字段","锚":"project.commission.person_formula_op"},
+  {"id":"project.commission.person_formula_rate","段":"project","也在段":["rates"],"名":"公式这一行的比例","别名":["提成公式"],"说明":"这一行金额乘的比例","类型":"字段","锚":"project.commission.person_formula_rate"},
+  {"id":"project.commission.person_formula_add","段":"project","也在段":["rates"],"名":"公式加一项或一行","别名":["提成公式"],"说明":"公式里再加减一项，或再加一行","类型":"按钮","锚":"project.commission.person_formula_add"},
+  {"id":"project.commission.person_formula_del","段":"project","也在段":["rates"],"名":"公式删一项或一行","别名":["提成公式"],"说明":"删掉公式里的一项或一行","类型":"按钮","锚":"project.commission.person_formula_del"},
+  {"id":"project.commission.person_formula_tpl","段":"project","也在段":["rates"],"名":"公式模板","别名":["底价加溢价","清空重拼"],"说明":"套用「底价 + 溢价」，或清空重拼","类型":"按钮","锚":"project.commission.person_formula_tpl"},
+  {"id":"project.commission.person_formula_copy","段":"project","也在段":["rates"],"名":"复制某人的公式","别名":["抄公式"],"说明":"把另一个人的公式抄过来改，之后互不影响","类型":"字段","锚":"project.commission.person_formula_copy"},
+  {"id":"project.commission.person_formula_limit","段":"project","也在段":["rates"],"名":"最低提成、最高提成","别名":["保底","封顶"],"说明":"公式算出来的提成最低、最高多少","类型":"字段","锚":"project.commission.person_formula_limit"},
+  {"id":"project.commission.person_formula_trial","段":"project","也在段":["rates"],"名":"公式试算","别名":["试算","算例"],"说明":"拿他名下的项目看公式算出多少提成，看过才能保存","类型":"字段","锚":"project.commission.person_formula_trial"},
+  {"id":"project.commission.person_formula_save","段":"project","也在段":["rates"],"名":"保存提成公式","别名":["自定义公式"],"说明":"试算出结果后保存这个人的提成公式","类型":"按钮","锚":"project.commission.person_formula_save"},
   {"id":"project.multi_pool","段":"project","名":"多项目客户的公海走法","别名":["多项目","公海走法"],"说明":"多项目客户怎么进公海","类型":"卡片","锚":"project.multi_pool"},
   {"id":"project.stage.push","段":"project","名":"往前推权限","别名":["推进权限","谁能推"],"说明":"谁能把项目往前推","类型":"选项","锚":"project.stage.push"},
   {"id":"project.stage.talk","段":"project","名":"前两个进程要沟通","别名":["沟通","必须沟通"],"说明":"前两个进程是否要沟通","类型":"开关","锚":"project.stage.talk"},
@@ -343,6 +338,7 @@ const 原表: readonly 设置项[] = [
   {"id":"feature-usage.status","段":"feature-usage","名":"功能使用情况 按状态筛","别名":["功能使用","使用统计","使用情况","没人用","用了几次"],"说明":"只看在用、没人用或没打开的","类型":"下拉","锚":"feature-usage.status","企业版专属":true},
   {"id":"merges.col.revert","段":"merges","名":"撤回路径列","别名":["撤回"],"说明":"台账里的撤回路径","类型":"表格列","入口":"merges.table","锚":"merges.table"},
   {"id":"audit.table","段":"audit","名":"操作日志","别名":["日志","谁改了","教练主题","点评录音"],"说明":"谁在什么时候改了什么","类型":"表格","锚":"seg.audit"},
+  {"id":"audit.row.detail","段":"audit","名":"操作日志 详情","别名":["展开","明细"],"说明":"手机上点开某条日志看改了什么","类型":"按钮","锚":"seg.audit"},
   {"id":"audit.cust.input","段":"audit","名":"操作日志 客户编号","别名":["按客户查","客户编号","批量操作","批次号"],"说明":"输入客户编号，查碰过这位客户的所有操作（含批量）","类型":"字段","锚":"audit.cust.input","企业版专属":true},
   {"id":"audit.cust.btn","段":"audit","名":"操作日志 查这位客户","别名":["按客户查","客户编号"],"说明":"按客户编号查操作记录","类型":"按钮","锚":"audit.cust.btn","企业版专属":true},
   {"id":"audit.cust.table","段":"audit","名":"操作日志 客户的操作记录","别名":["按客户查","批次号","批量操作"],"说明":"这位客户的操作记录（时间、操作人、动作、批次号）","类型":"表格","锚":"audit.cust.table","企业版专属":true},
@@ -461,7 +457,7 @@ const 开关对应项: Partial<Record<string, string>> = {
   market_judge: "org.switch.market_judge", pool_by_line: "org.switch.pool_by_line", pool_rating: "org.switch.pool_rating", create_roles: "org.switch.create_roles", coach_scope: "org.switch.coach_scope",
   paste_direct_write: "org.switch.paste_direct_write", paste_confirm_first: "org.switch.paste_confirm_first", paste_autofill: "org.switch.paste_autofill",
   paste_autoadvance: "org.switch.paste_autoadvance", feishu_inbound: "org.switch.feishu_inbound", feishu_notice_card: "org.switch.feishu_notice_card", script_library: "org.switch.script_library",
-  recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt", multi_contract: "org.switch.multi_contract", invoice_ocr: "org.switch.invoice_ocr", payment_fx: "org.switch.payment_fx", finance_board: "org.switch.finance_board", settle_pick: "org.switch.settle_pick", settle_base_off: "org.switch.settle_base_off", attach_usage: "org.switch.attach_usage", onboarding_guide: "org.switch.onboarding_guide", dedup_trace_card: "org.switch.dedup_trace_card", receive_calendar: "org.switch.receive_calendar", auto_assign: "org.switch.auto_assign", bulk_transfer: "org.switch.bulk_transfer", lead_quota: "org.switch.lead_quota", stop_clock: "org.switch.stop_clock",
+  recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt", multi_contract: "org.switch.multi_contract", invoice_ocr: "org.switch.invoice_ocr", payment_fx: "org.switch.payment_fx", finance_board: "org.switch.finance_board", receipt_ocr: "org.switch.receipt_ocr", contract_ocr: "org.switch.contract_ocr", settle_pick: "org.switch.settle_pick", settle_base_off: "org.switch.settle_base_off", attach_usage: "org.switch.attach_usage", onboarding_guide: "org.switch.onboarding_guide", dedup_trace_card: "org.switch.dedup_trace_card", receive_calendar: "org.switch.receive_calendar", auto_assign: "org.switch.auto_assign", bulk_transfer: "org.switch.bulk_transfer", lead_quota: "org.switch.lead_quota", stop_clock: "org.switch.stop_clock",
   node_advance: "project.advance.switch", first_two: "project.stage.talk", hide_nurture: "project.stage.hide_nurture",
   push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch",
   tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch", follow_rec: "asr.follow",

@@ -13,6 +13,10 @@
   11-20 用户：「之前筛选栏的保持，对其他页面也一样」——线索、渠道、联系人、跟进四张列表也记地址、滚动（29R 推广）。
   它们没有自己的详情页，点进去的是客户 / 项目详情：从那儿回来滚回原位，详情页「回到…」回最近看的那张列表
 */
+import { 项目视图参数 } from "@/lib/enterprise/project-view";
+import { 内滚容器, 放内滚, type 内滚 } from "./list-return-inner";
+export { 内滚位, type 内滚 } from "./list-return-inner";
+
 export type 列表种 = "客户" | "公海" | "项目" | "线索" | "渠道" | "联系人" | "跟进";
 export const 列表路径: Record<列表种, string> = {
   客户: "/customers",
@@ -29,8 +33,13 @@ export type 列表地址们 = Partial<Record<列表种, string>> & { 最近?: �
 const 地址键 = "crm:list-return:v1";
 const 滚动键 = "crm:list-return-y:v1";
 
-/** 路径 → 哪种列表；不是这几张列表的返回 null（详情、新建、交接这些子路径都不算） */
-export function 列表种of(pathname: string): 列表种 | null {
+/**
+ * 路径（可带查询串）→ 哪种列表；不是这几张列表的返回 null（详情、新建、交接这些子路径都不算）。
+ * 客户页的「项目」视图（/customers?view=projects，T-1214）是项目列表：带查询串问才认得出
+ */
+export function 列表种of(href: string): 列表种 | null {
+  const [pathname, q = ""] = href.split("?");
+  if (pathname === "/customers" && new URLSearchParams(q).get(项目视图参数.键) === 项目视图参数.值) return "项目";
   return 全部列表种.find((种) => 列表路径[种] === pathname) ?? null;
 }
 
@@ -74,8 +83,7 @@ export function 回列表文字(种: 列表种, href: string, 客户叫法 = "�
 /** 只认站内这几张列表的地址，防坏数据把人带去别处 */
 function 合法地址(种: 列表种, href: unknown): href is string {
   if (typeof href !== "string" || href.length > 4000) return false;
-  const path = href.split("?")[0];
-  return 列表种of(path) === 种;
+  return 列表种of(href) === 种;
 }
 
 /*
@@ -174,6 +182,7 @@ export function 记进入(pathname: string, 自然: 归 = 没归) {
   路 = { 前: 路.现, 现: pathname, 现后退: 待后退 || 回, 归, 左栏根: 回 ? 待左栏!.根 : null, 左栏栏: 回 ? 待左栏!.栏 : undefined };
   待后退 = false;
   待左栏 = null;
+  来时直达 = 直达 || 回;
   直达 = false;
   打不开 = "";
   if (是记录页(pathname)) 存归属(pathname, 归);
@@ -493,8 +502,9 @@ export function 忘导航(pathname: string) {
   for (const cb of 听的) cb();
 }
 
-/** 最后一下点在不属于这一页的地方（搜索、通知、收藏、名单）：打开的记录不算这一页点进去的 */
-let 直达 = false;
+/** 直达：最后一下点在不属于这一页的地方（搜索、通知、收藏、名单），打开的记录不算这一页点进去的。来时直达：换到现在这一页的那一下是不是这种（记进入 里存下，直达 随即清掉） */
+let 直达 = false, 来时直达 = false;
+export const 来时是直达 = (): boolean => 来时直达;
 export const 记直达 = (v: boolean) => void (直达 = v);
 
 const 归属表 = () => 解析<Record<string, Partial<归>>>(读(归属键));
@@ -561,21 +571,6 @@ export function 改最近(根: string) {
   记地址(种, 表[种]);
 }
 
-/** 记录页在电脑上一屏高、各栏自己滚：[第几个容器, 滚到多少] */
-export type 内滚 = readonly [number, number];
-const 内滚容器 = ".rec-page > .rec, .rec-rail, .rec-col, .rec-right, .rec-zone, .cd-zb, .cd-mid, .cd-side, .proj-2col, .proj-main, .proj-side, #project-follow-body";
-export const 内滚位 = (): 内滚[] => [...document.querySelectorAll(内滚容器)].map((e, i) => [i, Math.round(e.scrollTop)] as const).filter(([, t]) => t > 0);
-/** 都放到位了才回 true；内容还没撑够高的下一帧再放 */
-function 放内滚(们: readonly 内滚[]): boolean {
-  const 有 = document.querySelectorAll(内滚容器);
-  let 全到 = true;
-  for (const [i, t] of 们) {
-    const e = 有[i];
-    if (e) e.scrollTop = t;
-    if (!e || Math.abs(e.scrollTop - t) > 2) 全到 = false;
-  }
-  return 全到;
-}
 /** 位置表的键：路径 + 查询串的摘要。搜索词、号码在查询串里，不原样留在这张表上（留最近 40 页，搜过的会攒着） */
 function 页位名(href: string): string {
   const [path, 查 = ""] = href.split("?");

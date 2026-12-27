@@ -9,6 +9,8 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 多合同开着 } from "./contracts-switch";
+import { 对象的线 } from "@/lib/enterprise/owner-same-line-core";
+import { 合同识别开着 } from "./contract-ocr-switch";
 import { 能看合同, 能写合同, type 合同项目 } from "./contracts-db";
 import { 合计分行, 合同格有合同话, type 合同卡数据 } from "./contract-card";
 
@@ -23,6 +25,7 @@ export async function 合同卡数据of(
   if (!行们.length && !能写) return null;
   const 合同们 = 行们.map((c) => ({ id: c.id, contractNo: c.contractNo, kind: c.kind, amount: c.amount, currency: c.currency, status: c.status, createdAt: c.createdAt.toISOString() }));
   return {
+    ...(能写 && 合同识别开着() ? await 识别入口(org, p.id) : {}),
     projectId: p.id,
     合同们,
     合计: 合计分行(合同们),
@@ -31,6 +34,13 @@ export async function 合同卡数据of(
     结算已确认: p.settleStatus === "已确认",
     项目格: { 数: p.contractAmount, 币: p.contractAmount == null ? null : (p.contractCurrency || p.currency) },
   };
+}
+
+/** 外贸项目以 PI 为准（E-1652），不给识别入口 */
+async function 识别入口(org: 组织, id: string): Promise<Pick<合同卡数据, "识别">> {
+  const x = await prisma.project.findUnique({ where: { id }, select: { bizLine: true, ownerId: true, pooledAt: true } });
+  if (!x || 对象的线({ bizLine: x.bizLine, ownerId: x.ownerId, 在公海: !!x.pooledAt }, org) === "外贸") return {};
+  return { 识别: { 已有阶段: (await prisma.entPaymentStage.count({ where: { projectId: id, voidedAt: null } })) > 0 } };
 }
 
 /** 改项目用：多合同开着、项目已有合同行，却要改项目上的合同金额 / 币种 → 回一句话（金额第二刀 H）；关着、没改这两格、没有合同行都回 null，关着一句不查 */

@@ -1,12 +1,12 @@
 /**
  * 设计语言 C-A1（11-22）渠道看板 + 抽屉 · 排版门槛：50 个渠道、长渠道名、金额过亿，1024 / 1280 / 1366 / 390 不横向溢出、点得中。
  *
- *   页头：标题后写渠道个数；「按子渠道 / 按主渠道」在看板头（和时段一行，C-新1），新建渠道在最右（D31）
- *   KPI：数字 --fs-num 26；说明换行不截（D33）；成交额 / 投入窄格缩写「¥ 1.28 亿」、悬停看全值（D39）；「?」点击区 ≥28（D05）；
- *        「投入待录入」并进投入格，「去补录 ›」只给能录的（P-渠道-16）；390 KPI 照旧 2×3（不横滑）
- *   漏斗右侧写转化率「→ x%」（P-渠道-19/20/21），流失率进悬停；三层转化率卡留着、不用浅蓝底（P-渠道-18）
- *   低效渠道：普通卡 + 橙圆点，不整块黄底（P-渠道-22）；进公海：创建人下拉写「全部创建人」，数字列右对齐
- *   390：分布 / 三层 / TOP5 / 进公海 默认收成卡头一行，「展开」点得中；漏斗、低效渠道照开
+ *   页头：标题后写渠道个数；「按子渠道 / 按主渠道」和时段钮在页头（UI-1226），新建渠道在最右（D31）
+ *   数字条（UI-1226，公用 MetricStrip）：六个数一条、数字 --fs-num 26；说明换行不截（D33）；成交额 / 投入缩写「¥ 1.28 亿」、悬停看全值（D39）；ⓘ 和「?」点击区 ≥28（D05）；
+ *        「投入待录入」并进投入格，「去补录 ›」只给能录的（P-渠道-16）；390 两列三行（不横滑）
+ *   左漏斗右胶囊三选一（分布 / 线索 TOP5 / 低效预警）；两道转化夹在漏斗层间写「→ x%」（P-渠道-19/20/21），流失率进悬停，不用浅蓝底（P-渠道-18）
+ *   低效渠道：行首橙圆点，不整块黄底（P-渠道-22）；进公海：创建人下拉写「全部创建人」，数字列右对齐
+ *   390：进公海默认收成一行标题，「展开」点得中；漏斗、三选一照开，胶囊 44 高
  *   抽屉：三块卡头（编辑在基本信息卡头），标签无冒号、不折行，空值「—」，投入空态句、无插图
  */
 import { 读全局样式 } from "./css-read";
@@ -45,7 +45,7 @@ beforeAll(async () => {
     const 公海={视角:'市场管理',创建人们:[{id:'me',name:'小王'}],底:{本月:公底,本季:公底,全部:公底}};
     const 壳=(x)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>{x}</我Provider></BusinessProvider></App></ConfigProvider>);
     window.__画=(o)=>壳(<ChannelsView rows={rows} users={users} 属性选项={['公域引流']} 能管={o.能管!==false} 能录={o.能录!==false} 看板底数={底数} 公海={o.公海===false?null:公海} 两层 主渠道们={[{id:'m1',name:'主渠道'+长,active:true,allowSub:true,attr:null,ownerId:null,owner:null}]}/>);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, loader: { ".css": "empty" }, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -59,8 +59,8 @@ async function 打开(width: number, o: Record<string, unknown> = {}, 触屏 = f
   await page.route("http://ca1.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='${壳}'></div>` }));
   await page.goto("http://ca1.test/channels");
   await page.addStyleTag({ content: 读全局样式() });
-  // 页面自己 import 的渠道页样式（page.tsx）：6 格 KPI 独立白卡、标签一行（UI-04）
-  await page.addStyleTag({ path: path.resolve("src/app/(app)/channels/chan-kpi-cards.css") });
+  // 页面自己 import 的渠道页样式（page.tsx）
+  for (const f of ["chan-kpi-cards", "chan-drawer", "chan-cell-cards", "chan-default-cols"]) await page.addStyleTag({ path: path.resolve(`src/app/(app)/channels/${f}.css`) });
   await page.evaluate((x) => { (window as unknown as { __能录: boolean }).__能录 = x; }, o.能录 !== false);
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);
@@ -91,6 +91,10 @@ async function 指点(page: Page, loc: import("playwright").Locator) {
   await s.detach();
 }
 
+/** 数字条里的一格（data-testid 见 ChannelDash） */
+const 格 = (page: Page, k: "lead" | "valid" | "opp" | "order" | "deal" | "cost") => page.getByTestId(`chan-k-${k}`);
+const 切到 = (page: Page, 名: string) => page.locator(".chan-dash-tabs").getByText(名, { exact: true }).click();
+
 /** 从元素中心偏 (dx, dy) 的点都落在它（或它里面）上：量 ::after 撑出来的点击区 */
 async function 偏点中(loc: import("playwright").Locator, 偏: [number, number][]) {
   await loc.scrollIntoViewIfNeeded();
@@ -99,51 +103,55 @@ async function 偏点中(loc: import("playwright").Locator, 偏: [number, number
     偏.map(([dx, dy]) => [b.x + b.width / 2 + dx, b.y + b.height / 2 + dy] as [number, number]));
 }
 
-it.each([1024, 1280, 1366, 390])("%ipx：50 个长名渠道、成交过亿不横向溢出；页头计数、口径在看板头、KPI 26 号不截", async (w) => {
+it.each([1024, 1280, 1366, 390])("%ipx：50 个长名渠道、成交过亿不横向溢出；页头计数、口径在页头、数字条 26 号不截", async (w) => {
   const { page, errors } = await 打开(w);
   try {
     expect(await 不溢出(page)).toBe(true);
     expect(await page.locator(".page-head .page-count").innerText()).toBe("50");
-    // 口径切换在看板头，不在标题旁
-    expect(await page.locator(".page-head [aria-label='统计口径']").count()).toBe(0);
-    expect(await page.locator(".chan-dash-bar [aria-label='统计口径']").count()).toBe(1);
-    expect(await page.locator(".chan-dash-bar h2").innerText()).toBe("总览");
+    // 口径切换在页头标题旁（UI-1226 第 1 条），看板头不再摆
+    expect(await page.locator(".chan-dash-bar [aria-label='统计口径']").count()).toBe(0);
+    expect(await page.locator(".page-head [aria-label='统计口径']").count()).toBe(1);
+    // 依据（用户 12-25 一轮审看）：看板头的「总览」和时段钮去掉，只留右侧说明
+    expect(await page.locator(".chan-dash-bar h2, .chan-dash-bar .ant-segmented").count()).toBe(0);
+    expect(await page.locator(".chan-dash-bar").innerText()).toContain("按全部 50 个渠道算");
     // 新建渠道在页头动作最右
     const 动作 = await page.locator(".page-head-a .ant-btn").allInnerTexts();
     expect(动作[动作.length - 1]).toMatch(/新建渠道/);
-    // KPI：数字 26、说明行不截（没有省略号、内容不超出格子）
-    const kv = await page.locator(".chan-dash-kv").first().evaluate((e) => getComputedStyle(e).fontSize);
-    expect(kv).toBe("26px");
-    const 截 = await page.locator(".chan-dash-k").evaluateAll((ks) => ks.flatMap((k) => [...k.querySelectorAll(".chan-dash-ks, .chan-dash-kv")].filter((e) => getComputedStyle(e).textOverflow === "ellipsis" || e.scrollWidth > e.clientWidth + 1).map((e) => `${e.className}:${(e as HTMLElement).innerText}:${e.scrollWidth}/${e.clientWidth}`)));
+    // 数字条：一条六个数，数字 26、说明行不截（没有省略号、内容不超出格子）
+    expect(await page.locator(".chan-dash-nums .kit-metric").count()).toBe(6);
+    const kv = await page.locator(".chan-dash-nums .kit-metric-v").evaluateAll((es) => es.map((e) => getComputedStyle(e).fontSize));
+    expect(new Set(kv)).toEqual(new Set(["26px"]));
+    const 截 = await page.locator(".chan-dash-nums .kit-metric").evaluateAll((ks) => ks.flatMap((k) => [...k.querySelectorAll(".kit-metric-v, .kit-metric-n, .chan-dash-ks")].filter((e) => getComputedStyle(e).textOverflow === "ellipsis" || (e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1)).map((e) => `${e.className}:${(e as HTMLElement).innerText}:${e.scrollWidth}/${e.clientWidth}`)));
     expect(截).toEqual([]);
     // 成交额缩写（过亿），悬停出全值（antd Tooltip，不只靠 title）
-    const 成交 = page.locator(".chan-dash-k").filter({ hasText: "成交额" }).locator(".chan-dash-kv");
+    const 成交 = 格(page, "deal").locator(".chan-dash-kv");
     expect(await 成交.innerText()).toMatch(/^¥ [\d.]+ 亿$/);
     await 成交.hover();
     expect(await page.getByRole("tooltip").filter({ hasText: /^¥ [\d,]+$/ }).first().innerText()).toMatch(/^¥ 12,9\d{2},\d{3},\d{3}$/);
     // 投入待录入并进投入格；能录才有「去补录 ›」；没有虚线条
-    const 投入 = page.locator(".chan-dash-k").filter({ hasText: "投入 / ROI" });
+    const 投入 = 格(page, "cost");
     expect(await 投入.innerText()).toMatch(/47 个渠道没录/);
     const 补 = 投入.getByRole("button", { name: /去补录/ });
     expect(await 点得中(page, 补)).toBe(true);
     // 「去补录 ›」点击区 28 高：中心上下 13.5px 还点得到它（字只有 19 高）
     expect(await 偏点中(补, [[0, -13.5], [0, 13.5]])).toBe(true);
     expect(await page.locator(".chan-dash-empty").count()).toBe(0);
-    // 「?」点击区 ≥28：中心往外 13.5px（上下左右）还点得到它
-    expect(await 偏点中(page.locator(".chan-dash-q").first(), [[13.5, 0], [-13.5, 0], [0, 13.5], [0, -13.5]])).toBe(true);
+    // ⓘ 点击区 ≥28：中心往外 13.5px（上下左右）还点得到它
+    expect(await 偏点中(格(page, "opp").locator(".sc-info"), [[13.5, 0], [-13.5, 0], [0, 13.5], [0, -13.5]])).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
 
-it("键盘 Tab 到看板「?」（商机 / 订单 / 预警规则 / 进公海）和漏斗「→ x%」，提示照样出（trigger 带 focus，同金额格；原来只认悬停）", async () => {
+it("键盘 Tab 到看板 ⓘ / 「?」（商机 / 订单 / 预警规则 / 进公海）和漏斗「→ x%」，提示照样出（trigger 带 focus，同金额格；原来只认悬停）", async () => {
   const { page, errors } = await 打开(1366);
   try {
     const 要: [string, RegExp][] = [
-      ['.chan-dash-q[aria-label="商机怎么数"]', /按头一回到商机/], ['.chan-dash-q[aria-label="订单怎么数"]', /按头一回进订单/],
+      ['[data-testid="chan-k-opp"] .sc-info', /按头一回到商机/], ['[data-testid="chan-k-order"] .sc-info', /按头一回进订单/],
       ['.chan-dash-q[aria-label="预警规则"]', /线索不少于/], ['.chan-dash-q[aria-label="进公海怎么算"]', /这段时间进公海/],
-      [".chan-dash-fun-side", /流失/],
+      [".chan-dash-rate:has(.chan-dash-fun-side)", /流失/],
     ];
     for (const [选, 字] of 要) {
+      if (选.includes("预警规则")) await 切到(page, "低效预警");
       const q = page.locator(选).first();
       await q.scrollIntoViewIfNeeded();
       // 紧挨着它前面放一颗钮、先聚焦它，再按一下 Tab：焦点是键盘走过去的，不是鼠标
@@ -157,20 +165,23 @@ it("键盘 Tab 到看板「?」（商机 / 订单 / 预警规则 / 进公海）�
   } finally { await page.close(); }
 });
 
-it("漏斗写转化率「→ x%」不写流失率；三层转化率卡留着、不用浅蓝底；低效渠道普通卡 + 橙圆点；进公海写「全部创建人」、数字右对齐", async () => {
+it("漏斗层间写转化率「→ x%」不写流失率、不用浅蓝底；漏斗与三选一并排同高；低效渠道橙圆点不铺底；进公海写「全部创建人」、数字右对齐", async () => {
   const { page, errors } = await 打开(1366);
   try {
     const 漏斗 = await page.locator(".chan-dash-fun-side").allInnerTexts();
     expect(漏斗).toHaveLength(2);
     for (const t of 漏斗) expect(t).toMatch(/^→ /);
     expect(漏斗.join("")).not.toMatch(/−/);
-    const 三层 = page.locator(".chan-dash-cell").filter({ hasText: "三层转化率" });
-    expect(await 三层.locator(".chan-dash-tier").count()).toBe(3);
-    expect(await 三层.locator(".chan-dash-tier").first().evaluate((e) => getComputedStyle(e).backgroundColor)).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
-    // 三格一行
-    const 顶 = await 三层.locator(".chan-dash-tier").evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().top)));
-    expect(new Set(顶).size).toBe(1);
-    const 预警 = page.locator(".chan-dash-cell").filter({ hasText: "低效渠道预警" });
+    // 有效率一行 + 两道转化，都夹在漏斗里
+    const 层 = page.locator(".chan-dash-fun > .chan-dash-tier");
+    expect(await 层.count()).toBe(3);
+    expect(await 层.evaluateAll((es) => es.map((e) => getComputedStyle(e).backgroundColor))).toEqual(Array(3).fill("rgba(0, 0, 0, 0)"));
+    const 两块 = await page.locator(".chan-dash-duo > .chan-dash-cell").evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), getComputedStyle(e).backgroundColor, getComputedStyle(e).borderTopWidth]; }));
+    expect(两块).toHaveLength(2);
+    expect(两块[1]).toEqual(两块[0]);
+    expect(两块[0].slice(2)).toEqual(["rgba(0, 0, 0, 0)", "1px"]);
+    await 切到(page, "低效预警");
+    const 预警 = page.locator('.chan-dash-pane[data-pane="预警"]');
     expect((await 预警.locator(".chan-dash-h").innerText()).replace(/\s+/g, "")).toMatch(/低效渠道预警（3）/);
     expect(await 预警.locator(".chan-dot.is-warn").count()).toBe(3);
     expect(await 预警.locator("li").first().evaluate((e) => getComputedStyle(e).backgroundColor)).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
@@ -186,10 +197,10 @@ it("漏斗写转化率「→ x%」不写流失率；三层转化率卡留着、�
   } finally { await page.close(); }
 });
 
-it("390：KPI 2 列 3 行、不横滑（U272）；分布 / 三层 / TOP5 / 进公海默认收成卡头一行，卡头都是 48，「展开」点击区 44 点得中；漏斗、低效渠道照开", async () => {
+it("390：数字条 2 列 3 行、不横滑（U272）；进公海默认收成一行标题，「展开」点击区 44 点得中；漏斗、三选一照开", async () => {
   const { page, errors } = await 打开(390);
   try {
-    const 量 = await page.locator(".chan-dash-kpi").evaluate((e) => {
+    const 量 = await page.locator(".chan-dash-nums .kit-metrics-l").evaluate((e) => {
       const 卡 = [...e.children].map((k) => k.getBoundingClientRect());
       const 头 = document.querySelector(".chan-list .ant-table-thead") ?? document.querySelector(".chan-list")!;
       const 表头 = Math.round(头.getBoundingClientRect().top + scrollY);
@@ -202,48 +213,52 @@ it("390：KPI 2 列 3 行、不横滑（U272）；分布 / 三层 / TOP5 / 进�
     expect(量.页横滚).toBeLessThanOrEqual(0);
     expect(量.焦).toBe(null);
     expect(await page.locator(".chan-dash-fun").isVisible()).toBe(true);
-    expect(await page.locator(".chan-dash-warn").isVisible()).toBe(true);
-    for (const 名 of ["三层转化率", "线索 TOP5", "进公海"]) {
-      const 卡 = page.locator(".chan-dash-cell").filter({ hasText: 名 }).first();
-      expect(await 卡.getAttribute("class")).toContain("is-fold");
-      const 钮 = 卡.locator(".chan-fold");
-      expect(await 点得中(page, 钮)).toBe(true);
-      // 点击区 44：中心上下 21.5px 还点得到（::after 撑，钮本身不撑高卡头）
-      expect(await 偏点中(钮, [[0, -21.5], [0, 21.5], [-21.5, 0], [21.5, 0]])).toBe(true);
-    }
-    // 收的、不收的卡头一样高：都是 48（原来收的 52）
-    const 头高 = await page.locator(".chan-dash-cell > .chan-dash-h").evaluateAll((hs) => hs.filter((h) => h.getBoundingClientRect().height > 0).map((h) => Math.round(h.getBoundingClientRect().height)));
-    expect(头高.length).toBeGreaterThanOrEqual(5);
-    expect(new Set(头高)).toEqual(new Set([48]));
-    expect(await page.getByTestId("chan-dash-top").isVisible()).toBe(false);
-    await page.locator(".chan-dash-cell").filter({ hasText: "线索 TOP5" }).locator(".chan-fold").click();
+    const 胶囊 = await page.locator(".chan-dash-tabs .ant-segmented-item-label").evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().height)));
+    expect(胶囊).toHaveLength(3);
+    for (const h of 胶囊) expect(h).toBeGreaterThanOrEqual(44);
+    const 卡 = page.locator(".chan-dash-pool");
+    expect(await 卡.getAttribute("class")).toContain("is-fold");
+    expect(await page.locator(".chan-dash-pool-list").isVisible()).toBe(false);
+    const 钮 = 卡.locator(".chan-fold");
+    expect(await 点得中(page, 钮)).toBe(true);
+    // 点击区 44：中心上下左右 21.5px 还点得到（::after 撑，钮本身不撑高标题行）
+    expect(await 偏点中(钮, [[0, -21.5], [0, 21.5], [-21.5, 0], [21.5, 0]])).toBe(true);
+    await 钮.click();
+    expect(await page.locator(".chan-dash-pool-list").isVisible()).toBe(true);
+    await 切到(page, "线索 TOP5");
     expect(await page.getByTestId("chan-dash-top").isVisible()).toBe(true);
     expect(await 不溢出(page)).toBe(true);
-    // 宽屏不收：没有「展开」钮
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+  // 宽屏不收：没有「展开」钮
   const 宽 = await 打开(1366);
   try {
-    expect(await 宽.page.locator(".chan-fold").evaluateAll((bs) => bs.every((b) => getComputedStyle(b).display === "none"))).toBe(true);
-    expect(await 宽.page.getByTestId("chan-dash-top").isVisible()).toBe(true);
+    expect(await 宽.page.locator(".chan-fold").evaluateAll((bs) => bs.map((b) => getComputedStyle(b).display))).toEqual(["none"]);
+    expect(await 宽.page.locator(".chan-dash-pool-list").isVisible()).toBe(true);
   } finally { await 宽.page.close(); }
 });
 
 it("不能录投入（市场管理以外）：投入格写没录几个，没有「去补录 ›」", async () => {
   const { page } = await 打开(1366, { 能录: false, 能管: false, 公海: false });
   try {
-    const 投入 = page.locator(".chan-dash-k").filter({ hasText: "投入 / ROI" });
+    const 投入 = 格(page, "cost");
     expect(await 投入.innerText()).toMatch(/个渠道没录/);
     expect(await 投入.getByRole("button", { name: /去补录/ }).count()).toBe(0);
     expect(await page.getByRole("button", { name: /新建渠道/ }).count()).toBe(0);
   } finally { await page.close(); }
 });
 
+/** 抽屉字段一行一个、名左值右（T-1238）：按标签找到同一格里的值 */
+async function 字段值(抽: import("playwright").Locator, 名: string) {
+  return 抽.locator(".ant-descriptions-item-container").filter({ has: 抽.page().locator(".ant-descriptions-item-label", { hasText: 名 }) }).locator(".ant-descriptions-item-content");
+}
+
 it.each([1366, 390])("抽屉 %ipx：基本信息卡头有「编辑」、标签无冒号不折行、空值「—」、投入空态句无插图、录一笔投入是 ghost", async (w) => {
   const { page, errors } = await 打开(w);
   try {
-    await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
-    await page.locator(".ant-table-tbody button.chan-name").first().click();
+    const 行 = w < 768 ? ".chan-list .dl-card" : ".ant-table-tbody tr.ant-table-row"; // 手机宽一行一张卡（UI-1226）
+    await page.locator(行).first().waitFor();
+    await page.locator(`${行} button.chan-name`).first().click();
     const 抽 = page.locator(".ant-drawer").filter({ has: page.locator("section[aria-label='基本信息']") });
     await 抽.waitFor();
     await 抽.getByText("还没有投入记录").waitFor();
@@ -252,20 +267,20 @@ it.each([1366, 390])("抽屉 %ipx：基本信息卡头有「编辑」、标签�
     const 基本 = 抽.locator("section[aria-label='基本信息']");
     // 抽屉滑进来要一会儿：等它停在屏内
     await expect.poll(async () => { const b = await 基本.boundingBox(); return b ? Math.round(b.x + b.width) : 99999; }).toBeLessThanOrEqual(w);
-    expect(await 点得中(page, 基本.locator(".chan-block-h").getByRole("button", { name: /编辑/ }))).toBe(true);
+    expect(await 点得中(page, 基本.locator(".kit-sec-h").getByRole("button", { name: /编辑/ }))).toBe(true);
     const 标签 = 抽.locator(".chan-desc .ant-descriptions-item-label");
     expect((await 标签.allInnerTexts()).some((t) => /[：:]$/.test(t.trim()))).toBe(false);
     const 折 = await 标签.evaluateAll((ls) => ls.some((l) => l.getBoundingClientRect().height > 30));
     expect(折).toBe(false);
-    expect(await 抽.locator("section[aria-label='统计'] .chan-block-h").innerText()).toBe("统计 · 全部时间");
+    expect(await 抽.locator("section[aria-label='统计'] .kit-sec-h h2").innerText()).toBe("统计 · 全部时间");
     // 投入产出比没录 → 「—」，原因进悬停
-    const 比 = 抽.locator(".ant-descriptions-item").filter({ hasText: "投入产出比" }).locator(".ant-descriptions-item-content");
+    const 比 = await 字段值(抽, "投入产出比");
     expect((await 比.innerText()).trim()).toBe("—");
-    // 「当前投入 —」和别的空值一个色（--empty-fg），不是墨色
-    const 投 = 抽.locator(".ant-descriptions-item").filter({ hasText: "当前投入" }).locator(".ant-descriptions-item-content");
+    // 「当前投入 —」是淡字 --text-muted（对比度够 4.5，UI-1226 己丁），不是墨色
+    const 投 = await 字段值(抽, "当前投入");
     expect((await 投.innerText()).trim()).toBe("—");
     const [投色, 空色] = await 投.evaluate((c) => {
-      const t = document.createElement("i"); t.style.color = "var(--empty-fg)"; c.appendChild(t);
+      const t = document.createElement("i"); t.style.color = "var(--text-muted)"; c.appendChild(t);
       const r = [getComputedStyle(c.querySelector(".muted") ?? c).color, getComputedStyle(t).color]; t.remove(); return r;
     });
     expect(投色).toBe(空色);
@@ -284,7 +299,7 @@ it("页头计数跟当前视图走：按子渠道写渠道个数，切「按主�
     expect(await page.getByTestId("chan-dash-top").locator(".chan-dash-top-bar i").nth(1).getAttribute("class")).toBe("chan-w100");
     // 按子渠道时不写「看板按子渠道算」；切到按主渠道，看板一起按主渠道算
     expect(await page.locator(".chan-dash-basis").count()).toBe(0);
-    await page.locator(".chan-dash-bar [aria-label='统计口径']").getByText("按主渠道").click();
+    await page.locator(".page-head [aria-label='统计口径']").getByText("按主渠道").click();
     await expect.poll(() => page.locator(".page-count").innerText()).toBe("1");
     expect(await page.locator(".page-count").getAttribute("aria-label")).toBe("共 1 个主渠道");
     // 2-一-1：看板跟着按主渠道算，不再有「看板按子渠道算」的灰字
@@ -294,10 +309,10 @@ it("页头计数跟当前视图走：按子渠道写渠道个数，切「按主�
   } finally { await page.close(); }
 });
 
-it("390 触屏：点按 KPI 缩写金额出全值；抽屉里「投入产出比 —」点按出原因", async () => {
+it("390 触屏：点按数字条缩写金额出全值；抽屉里「投入产出比 —」点按出原因", async () => {
   const { page, errors } = await 打开(390, {}, true);
   try {
-    const 成交 = page.locator(".chan-dash-k").filter({ hasText: "成交额" }).locator(".chan-dash-kv");
+    const 成交 = 格(page, "deal").locator(".chan-dash-kv");
     await 成交.scrollIntoViewIfNeeded();
     await 指点(page, 成交);
     const 全值 = page.getByRole("tooltip").filter({ hasText: /^¥ 12,9\d{2},\d{3},\d{3}$/ }).first();
@@ -305,16 +320,17 @@ it("390 触屏：点按 KPI 缩写金额出全值；抽屉里「投入产出比 
     // 点按出来要留住：原来 trigger 带 click，mouseenter 开、click 又关，不到 250ms 就没了
     await page.waitForTimeout(500);
     expect(await 全值.isVisible()).toBe(true);
-    const 投入 = page.locator(".chan-dash-k").filter({ hasText: "投入 / ROI" }).locator(".chan-dash-kv");
+    const 投入 = 格(page, "cost").locator(".chan-dash-kv");
     expect(await 投入.innerText()).toBe("¥ 1,598 万");
     await 指点(page, 投入);
     await page.getByRole("tooltip").filter({ hasText: "¥ 15,978,000" }).first().waitFor();
     // 抽屉：没录投入的渠道，投入产出比「—」点按出原因
-    await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
-    await page.locator(".ant-table-tbody button.chan-name").nth(5).tap();
+    // 手机宽一行一张卡（UI-1226）：从卡片上的渠道名点进抽屉
+    await page.locator(".chan-list .dl-card").first().waitFor();
+    await page.locator(".chan-list .dl-card button.chan-name").nth(5).tap();
     const 抽 = page.locator(".ant-drawer").filter({ has: page.locator("section[aria-label='基本信息']") });
     await 抽.waitFor();
-    const 横 = 抽.locator(".ant-descriptions-item").filter({ hasText: "投入产出比" }).locator(".chan-empty-tip");
+    const 横 = (await 字段值(抽, "投入产出比")).locator(".chan-empty-tip");
     await expect.poll(async () => { const b = await 横.boundingBox(); return b ? Math.round(b.x) : 99999; }).toBeLessThan(390);
     await 指点(page, 横);
     const 因 = page.getByRole("tooltip").filter({ hasText: "还没录投入" }).first();
@@ -328,25 +344,36 @@ it("390 触屏：点按 KPI 缩写金额出全值；抽屉里「投入产出比 
 
 /*
   UI-04（1213A）渠道页视觉余项（度量类：mini 绿不算数，以 PR CI 为准）
-  1-二-2 六格 KPI 标签都只占一行；ⓘ 与文字不贴；成交额副标题不留单字行
+  1-二-2 数字条六个标签都只占一行；ⓘ 与文字不贴（公用件的 --s1 = 4）；成交额副标题不留单字行
   2-一-2d 1440 / 1280：底表「负责人」整列入屏（不被推到钉住的操作列底下）、没有内部横滚
 */
-it.each([1440, 1280])("%ipx：KPI 标签一行、ⓘ 与文字隔开；底表负责人入屏、不内部横滚", async (w) => {
+/** 依据（用户 12-25 一轮审看）：负责人写在名下、独立列默认收起；量这一列先从「列」里勾出来 */
+const 开负责人列 = async (page: Page) => {
+  await page.getByRole("button", { name: "选择要显示的列" }).click();
+  await page.locator(".ant-dropdown:not(.ant-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)").getByText("负责人", { exact: true }).click();
+  await page.keyboard.press("Escape");
+  await page.locator(".chan-list .ant-table-thead th", { hasText: "负责人" }).waitFor();
+  await page.waitForTimeout(400);
+};
+
+it.each([1440, 1280])("%ipx：数字条标签一行、ⓘ 与文字隔开；底表负责人入屏、不内部横滚", async (w) => {
   const { page, errors } = await 打开(w);
   try {
     await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
     await page.evaluate(() => document.fonts.ready);
-    const 标签 = await page.locator(".chan-dash-kpi .chan-dash-kk").evaluateAll((els) => els.map((e) => {
-      const t = e.querySelector(".chan-dash-kk-t") as HTMLElement;
-      const q = e.querySelector(".chan-dash-q") as HTMLElement | null;
-      const 行高 = parseFloat(getComputedStyle(t).lineHeight) || t.getBoundingClientRect().height;
-      return { 字: t.innerText, 高: Math.round(e.getBoundingClientRect().height), 行高: Math.round(行高), 距: q ? Math.round(q.getBoundingClientRect().left - t.getBoundingClientRect().right) : 99 };
+    const 标签 = await page.locator(".chan-dash-nums .kit-metric-k").evaluateAll((els) => els.map((e) => {
+      const t = e.firstChild!;
+      const q = e.querySelector(".sc-info") as HTMLElement | null;
+      const r = document.createRange(); r.selectNodeContents(t);
+      const 行高 = parseFloat(getComputedStyle(e).lineHeight) || r.getBoundingClientRect().height;
+      return { 字: t.textContent!, 高: Math.round(e.getBoundingClientRect().height), 行高: Math.round(行高), 距: q ? Math.round(q.getBoundingClientRect().left - r.getBoundingClientRect().right) : 99 };
     }));
     expect(标签.length).toBe(6);
-    for (const x of 标签) { expect(x.高, x.字).toBeLessThanOrEqual(x.行高 + 8); expect(x.距, x.字).toBeGreaterThanOrEqual(5); }
+    for (const x of 标签) { expect(x.高, x.字).toBeLessThanOrEqual(x.行高 + 8); expect(x.距, x.字).toBeGreaterThanOrEqual(4); }
     // 成交额：成交过亿、币种只有一个 → 副标题那行不存在（不留孤儿字）
-    expect(await page.locator(".chan-dash-k").filter({ hasText: "成交额" }).locator(".chan-dash-ks").count()).toBe(0);
+    expect(await 格(page, "deal").locator(".chan-dash-ks").count()).toBe(0);
     // 底表：负责人列整格落在表框里、在钉住的操作列左边；表格没有内部横滚
+    await 开负责人列(page);
     const 表 = await page.evaluate(() => {
       const 内 = document.querySelector(".chan-list .ant-table-content") as HTMLElement;
       const 头 = [...document.querySelectorAll(".chan-list .ant-table-thead th")] as HTMLElement[];

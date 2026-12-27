@@ -20,6 +20,8 @@ import { TOOLS } from "@/lib/agent/tools";
 import { 回款直答 } from "@/lib/agent/payment-direct";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
+import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
+import { 记启用时间 } from "@/lib/project/finance-board/settings";
 import { beijingDay } from "@/lib/business-clock";
 
 const 人: Record<string, { id: string; name: string }> = {};
@@ -256,6 +258,78 @@ describe("按项目名 / 客户名问回款", () => {
     await prisma.project.update({ where: { id: p.id }, data: { ownerId: 人.other.id, creatorId: 人.other.id } });
     await prisma.projectMember.create({ data: { projectId: p.id, userId: 人.sales.id } });
     expect((await 查("sales", 问法(藏名)[0])).d.总数).toBe(1);
+  });
+});
+
+describe("回款合计写明还没经财务确认的（T-1242）", () => {
+  const 开 = async (板块: boolean) => {
+    for (const k of ["finance-mgmt", "finance-proof", "invoice-by-amount", "payment-fx"] as const) await 写能力开关(k, true);
+    await 写能力开关("finance-board", 板块);
+    invalidateSettingsCache(); 清能力缓存(); await 载入能力开关();
+    await 记启用时间(时(150));
+  };
+  afterAll(() => 清能力缓存());
+  /** 录入时刻 = 启用（第 150 天）之后第 200 天、之前第 100 天 */
+  const 款 = (projectId: string, amount: number, o: { 确认?: boolean; 老?: boolean; 币?: string } = {}) =>
+    prisma.entProjectPayment.create({ data: { projectId, amount, currency: o.币 ?? "CNY", fxRate: o.币 ? 7 : null, paidAt: 时(100), createdAt: 时(o.老 ? 100 : 200), confirmedAt: o.确认 ? 时(201) : null, userId: 人.sales.id } as never });
+  const 三种 = async () => {
+    const 总 = await 查("gm", 按名("客户名称", "编造甲"));
+    const 按日 = await 查("gm", { 表: "项目回款", 条件: [{ 字段: "回款日期", 运算: "大于等于", 值: "2000-01-01" }] });
+    const 分 = await 查("gm", 按名("项目名称", "云杉"));
+    return { 总, 按日, 分, 话: [(总.d.回款合计 as { 口径: string }).口径, (按日.d.回款合计 as { 口径: string }).口径, (分.d.各项目回款 as { 口径?: string }[])[0].口径 ?? ""] };
+  };
+  const 造两个 = async () => {
+    const p = await 造项目("云杉", "编造甲公司", []);
+    await 造项目("云杉二期", "编造乙公司", []);
+    return p.id;
+  };
+
+  it("开着有待确认：合计、按项目分开、按日期都写明；合计仍含待确认；老回款不算", async () => {
+    const id = await 造两个();
+    await 款(id, 300); await 款(id, 200); await 款(id, 40, { 确认: true }); await 款(id, 5000, { 老: true });
+    await 开(true);
+    const { 总, 话 } = await 三种();
+    for (const t of 话) expect(t).toMatch(/其中 2 笔共 ¥ ?500 还没经财务确认/);
+    // 程序直答那条路也要写明，不能只剩一个合计
+    for (const q of ["编造甲公司回了多少款", "云杉回了多少款"]) {
+      const r = await 以谁的身份(人.gm.id, () => 回款直答({ 问: q, user: 人.gm, b: { ...DEFAULT_BUSINESS, projectMode: true } }));
+      expect(r!.text).toMatch(/其中 2 笔共 ¥ ?500 还没经财务确认/);
+    }
+    expect((总.d.回款合计 as { 已回款: string }).已回款).toContain("5,540");
+  });
+
+  it.each([["全都确认了", { 确认: true }], ["只有启用前的老回款", { 老: true }]] as const)("开着%s：不写", async (_, o) => {
+    await 款(await 造两个(), 300, o);
+    await 开(true);
+    for (const t of (await 三种()).话) expect(t).not.toContain("财务确认");
+  });
+
+  it("关着：一个字都不多", async () => {
+    await 款(await 造两个(), 300);
+    await 开(false);
+    const r = await 三种();
+    for (const x of [r.总, r.按日, r.分]) expect(x.文).not.toContain("财务确认");
+  });
+
+  it("两种币种分开写", async () => {
+    const id = await 造两个();
+    await 款(id, 300); await 款(id, 100, { 币: "USD" });
+    await 开(true);
+    for (const t of (await 三种()).话) {
+      const 句 = t.split("；").find((x) => x.includes("财务确认"))!;
+      expect(句).toContain("其中 2 笔共");
+      expect(句).toMatch(/¥ ?300/);
+      expect(句).toMatch(/US\$ ?100/);
+    }
+  });
+
+  it("看不到金额的人：不写数", async () => {
+    await 款((await 造项目("云杉", "编造甲公司", [], { owner: "other", pooled: true })).id, 876);
+    await 开(true);
+    for (const who of ["mkt", "chan"]) {
+      const { 文 } = await 查(who, 按名("项目名称", "云杉"));
+      expect([who, 文.includes("876"), 文.includes("财务确认")]).toEqual([who, false, false]);
+    }
   });
 });
 

@@ -1,8 +1,9 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Drawer, Grid, Input, Select, Table } from "antd";
-import { RightOutlined, SearchOutlined } from "@ant-design/icons";
+import { Button, Grid, Input, Select, Table } from "antd";
+import SideDrawer from "@/components/kit/SideDrawer";
+import { RightOutlined, SearchOutlined } from "@/components/icons";
 import type { ColumnsType } from "antd/es/table";
 import { UserCell } from "@/components/ui";
 import { 角色名, 角色组合问题 } from "@/lib/sync/dept-policy";
@@ -283,13 +284,13 @@ export default function MemberTree({
           </div>
         )}
       </div>
-      <Drawer open={新建 || !!开的行} onClose={() => (放弃Ref.current ? 放弃Ref.current() : 关抽屉())} title={新建 ? "新增成员" : 开的行 ? `成员 · ${开的行.name}` : ""} destroyOnHidden
-        rootClassName="member-drawer" styles={{ wrapper: { width: 手机 ? "100vw" : 460 } }}>
+      <SideDrawer open={新建 || !!开的行} onClose={() => (放弃Ref.current ? 放弃Ref.current() : 关抽屉())} title={新建 ? "新增成员" : 开的行 ? `成员 · ${开的行.name}` : ""} destroyOnHidden
+        rootClassName="member-drawer" 宽={480}>
         {(新建 || 开的行) && (
           <MemberDrawer key={开的行?.id ?? "__新"} 行={开的行} 组织人={开的组织} ctx={ctx} 组织={组织} 能动={开的行 ? (带的 ? 能改 : 改得(开的行)) : 能改} 关={关抽屉} 登记放弃={(f) => { 放弃Ref.current = f; }}
             旗们={旗们} 账号环境={环境} 带来={带的} 建了没存全={(x) => { set带来(x); set开着(x.id); 关新建(); }} 能停={!!开的行 && 能停(开的行)} 停用={停用} 恢复={恢复} 清点中={清点中} 恢复中={恢复中} />
         )}
-      </Drawer>
+      </SideDrawer>
       </div>
     </div>
   );

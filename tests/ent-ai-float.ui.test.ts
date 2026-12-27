@@ -7,14 +7,14 @@
  *   别处   点正文：对话缩成一行（上一问 +「展开」），点「展开」恢复
  *   在做   收起时还在跑：球外圈转；跑完绿光一闪
  *   动效   减弱动态下只淡入：不缩放，透明度照样过渡
- *   实底   D-55（11-23）毛玻璃删了：浮窗实底 --panel、不模糊
+ *   浮层底 认 --pop-bg（12-25 玻璃：半透明）、不模糊；系统减少透明度时退回实底
  *   宽度   1024 / 1280 / 1366：浮窗不遮页头按钮、左栏、滚到底的分页按钮，页面不横滚
  *   排版   11-15：开浮窗、问过、收起，正文框 / 正文可滚高 / 客户页三栏的框和可滚高一个像素都不动（图3 截断那次的回归）
  *   一条   图4：没问过时就是一条输入框（≤120 高），说明和快捷项手在浮窗上才摆；问过向上长，最多 60% 屏高
  *   拖动   把手 / 头一行空白处拖，四边留 8；刷新记得、双击复位、窗口缩小收回；方向键挪；存储不能用照样拖
  * 认元素用 role / 文字；只有我们自己的类（dock-float、ai-fab）才按类找。
  */
-import { 读全局样式 } from "./css-read";
+import { 读全局样式, 读样式文件 } from "./css-read";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -242,15 +242,36 @@ describe("AI 浮窗（P-界面-39）", () => {
     } finally { await page.context().close(); }
   });
 
-  it("实底（D-55 · 11-23 删了毛玻璃）：浮窗就是 --panel 白、不模糊；系统减少透明度下也一样", async () => {
+  it("浮层底认 --pop-bg、半透明加模糊（全站浮层同款）；系统减少透明度下退回实底不模糊", async () => {
     const { page, errors } = await 开(1280);
     try {
       await 打开(page);
       const 面 = () => 浮窗(page).evaluate((d) => { const cs = getComputedStyle(d); return { 底: cs.backgroundColor, 糊: cs.backdropFilter }; });
-      expect(await 面()).toEqual({ 底: "rgb(255, 255, 255)", 糊: "none" });
+      const 浮层底 = () => page.evaluate(() => { const d = document.body.appendChild(document.createElement("i")); d.style.background = "var(--pop-bg)"; const c = getComputedStyle(d).backgroundColor; d.remove(); return c; });
+      const 玻璃 = await 浮层底();
+      expect(玻璃).not.toBe("rgba(0, 0, 0, 0)");
+      expect(await 面()).toEqual({ 底: 玻璃, 糊: "blur(22px) saturate(1.4)" });
       const cdp = await page.context().newCDPSession(page);
       await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
       expect(await 面()).toEqual({ 底: "rgb(255, 255, 255)", 糊: "none" });
+      expect(errors).toEqual([]);
+    } finally { await page.context().close(); }
+  });
+
+  it("浮层底够实，底下表格的字透不上来（玻璃、深色不透明度都 ≥ 0.96，仍留一点玻璃）", async () => {
+    const { page, errors } = await 开(1280);
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await 打开(page);
+      if (process.env.LA_SHOT) await page.screenshot({ path: `${process.env.LA_SHOT}/ai-1440-frost.png` });
+      await page.addStyleTag({ content: 读样式文件("dark.css") });
+      const 透明度 = () => 浮窗(page).evaluate((d) => Number(getComputedStyle(d).backgroundColor.match(/[\d.]+/g)![3] ?? 1));
+      for (const 暗 of [false, true]) {
+        await page.evaluate((x) => (x ? document.documentElement.setAttribute("data-mode", "dark") : document.documentElement.removeAttribute("data-mode")), 暗);
+        await expect.poll(透明度, { message: 暗 ? "深色" : "玻璃" }).toBeGreaterThanOrEqual(0.96);
+        expect(await 透明度()).toBeLessThan(1);
+        if (暗 && process.env.LA_SHOT) await page.screenshot({ path: `${process.env.LA_SHOT}/ai-1440-dark.png` });
+      }
       expect(errors).toEqual([]);
     } finally { await page.context().close(); }
   });
@@ -283,7 +304,7 @@ describe("AI 浮窗（P-界面-39）", () => {
 
   /* 教练点评改版 PR1（11-21）：客户页页头「AI」按钮去掉了。手机没有浮窗，页头 AI 原来开的是智能总结抽屉；
      去掉后手机靠浮标点开的铺满屏面板进智能总结——铺满屏那支也摆同一份快捷项，「总结这位客户」开原抽屉、面板收起不叠 */
-  it("手机 390 客户页：浮标点开铺满屏面板，空屏也有「总结这位客户」等三颗；点了开原智能总结抽屉、面板收起；问过之后头一行留一颗；列表页不摆", async () => {
+  it("手机 390 客户页：浮标点开底部面板，空屏也有「总结这位客户」等三颗；点了开原智能总结抽屉、面板收起；问过之后头一行留一颗；列表页不摆", async () => {
     const { page, errors } = await 开(390, false, "/customers/c1");
     try {
       await page.getByRole("button", { name: "打开 AI 对话" }).click();
@@ -314,6 +335,33 @@ describe("AI 浮窗（P-界面-39）", () => {
       await 列表.page.getByRole("complementary", { name: "AI 面板" }).waitFor();
       expect(await 列表.page.getByRole("group", { name: "快捷提问" }).count(), "列表页不摆").toBe(0);
     } finally { await 列表.page.context().close(); }
+  });
+
+  it("手机 390：面板是底下浮起的一张卡，左右各 12、高约六成、不盖底栏；头一行往下拉收起，拉一点点弹回", async () => {
+    const { page, errors } = await 开(390);
+    try {
+      await page.getByRole("button", { name: "打开 AI 对话" }).click();
+      const 面板 = page.getByRole("complementary", { name: "AI 面板" });
+      await 面板.waitFor();
+      const 框 = (await 面板.boundingBox())!;
+      expect(Math.round(框.x)).toBe(12);
+      expect(Math.round(390 - 框.x - 框.width)).toBe(12);
+      expect(框.height).toBeLessThanOrEqual(800 * 0.6 + 1);
+      const 让 = await 面板.evaluate((e) => parseFloat(getComputedStyle(e).getPropertyValue("--bnav-h")) || 0); // 夹具里没有底栏时是 0
+      expect(Math.round(page.viewportSize()!.height - 让 - 框.y - 框.height)).toBe(12);
+      const 拉 = async (多少: number) => {
+        const h = (await 面板.locator(".dock-h").boundingBox())!;
+        await page.mouse.move(h.x + 120, h.y + h.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(h.x + 120, h.y + h.height / 2 + 多少, { steps: 4 });
+        await page.mouse.up();
+      };
+      await 拉(30);
+      expect(Math.round((await 面板.boundingBox())!.y)).toBe(Math.round(框.y));
+      await 拉(140);
+      expect(await 面板.count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.context().close(); }
   });
 
   /* 11-15 用户（c1 上实点）：「右下角的悬浮点击之后，影响了显示的全部信息……不要影响原有排版」——图3 客户页三栏在浮窗上沿截断。

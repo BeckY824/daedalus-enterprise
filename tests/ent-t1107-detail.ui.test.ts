@@ -45,14 +45,15 @@ it("图取不到：沟通和附件都换灰底占位，不留破图，文件名�
   } finally { await page.close(); }
 }, 60_000);
 
-it("「还差 N 项」：白底细条、左边琥珀小点、没有黄边黄底，缺项是胶囊", async () => {
+it("「还差 N 项」：去框（无边无底）、左边琥珀小点，缺项是可点的文字、手机点击区够高", async () => {
   const page = await 开("<div class='proj-miss'><div class='proj-miss-t'>完成这个节点还差 1 项</div><div class='proj-miss-chips'><button class='proj-miss-chip'>项目级别</button></div></div>");
   try {
     const 量 = await page.locator(".proj-miss").evaluate((e) => {
-      const s = getComputedStyle(e); const 点 = getComputedStyle(e, "::before"); const 片 = getComputedStyle(e.querySelector(".proj-miss-chip")!);
-      const 根 = document.createElement("i"); 根.style.background = "var(--panel)"; document.body.append(根);
-      return { 边: s.borderTopWidth, 白: s.backgroundColor === getComputedStyle(根).backgroundColor, 点宽: 点.width, 胶囊: parseFloat(片.borderTopLeftRadius) >= 14 };
+      const s = getComputedStyle(e); const 点 = getComputedStyle(e, "::before"); const 片元 = e.querySelector(".proj-miss-chip")!; const 片 = getComputedStyle(片元);
+      const 根 = document.createElement("i"); 根.style.background = "var(--sc-warn)"; 根.style.color = "var(--act)"; document.body.append(根);
+      const 根色 = getComputedStyle(根); const 空 = "rgba(0, 0, 0, 0)";
+      return { 边: s.borderTopWidth, 无底: s.backgroundColor === 空, 点宽: 点.width, 点琥珀: 点.backgroundColor === 根色.backgroundColor, 片边: 片.borderTopWidth, 片无底: 片.backgroundColor === 空, 片墨字: 片.color === 根色.color, 片够高: 片元.getBoundingClientRect().height >= 44 };
     });
-    expect(量).toEqual({ 边: "0px", 白: true, 点宽: "6px", 胶囊: true });
+    expect(量).toEqual({ 边: "0px", 无底: true, 点宽: "6px", 点琥珀: true, 片边: "0px", 片无底: true, 片墨字: true, 片够高: true });
   } finally { await page.close(); }
 }, 60_000);

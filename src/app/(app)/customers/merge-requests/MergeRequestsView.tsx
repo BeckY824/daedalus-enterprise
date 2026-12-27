@@ -36,7 +36,7 @@ export function 等了几天(发起: Date | string, 现在 = Date.now()): string
   const n = Math.floor((现在 - new Date(发起).getTime()) / 天);
   return n <= 0 ? "今天发起" : `已等 ${n} 天`;
 }
-const 状态色: Record<string, string> = { 待同意: "blue", 执行中: "blue", 已合并: "green", 已拒绝: "red", 已失效: "default", 已作废: "default", 已撤回: "default", 已同意: "blue" };
+const 状态色: Record<string, string> = { 待同意: "orange", 执行中: "blue", 已合并: "green", 已拒绝: "red", 已失效: "default", 已作废: "default", 已撤回: "default", 已同意: "blue" };
 
 /** 我发起的一行：服务端可带「显示状态」（作废在库里是已失效，界面和通知都写已作废），没带就用状态 */
 type 带显示 = 合并申请一条 & { 显示状态?: string };
@@ -223,6 +223,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
       {项("发起人", 一行(r.发起人))}
       {项("因为", 一行(我的身份话(r, 我)))}
       {项("进度", 一行(进度话(r)))}
+      {项("发起时间", 时刻(r.发起))}
       {!办了[r.id] && 项("失效", 剩(r))}
       {办了[r.id] ? 结果格(办了[r.id]) : 处理钮(r)}
     </li>
@@ -243,8 +244,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
 
   return (
     <div className="wmod-page wmod-ctl">
-      <PageBack href="/customers" 文字="返回客户列表" testid="merge-req-back" />
-      <PageHead title="合并申请" subtitle={`同事负责的客户，或名下有同事在推的项目，合并要发申请：要同意的人都同意了才合并；${等待工作日} 个工作日内（法定节假日不算）没全部同意，申请失效`} />
+      <PageHead 返回={<PageBack href="/customers" 文字="返回客户列表" testid="merge-req-back" />} title="合并申请" subtitle={`同事负责的客户，或名下有同事在推的项目，合并要发申请：要同意的人都同意了才合并；${等待工作日} 个工作日内（法定节假日不算）没全部同意，申请失效`} />
       <div className="mrq-stack">
         {项目区}
         {不能写 && <Alert type="info" showIcon title={`${不能写}：列表照常显示，同意、拒绝、撤回按钮都点不了`} data-testid="merge-req-ro" />}

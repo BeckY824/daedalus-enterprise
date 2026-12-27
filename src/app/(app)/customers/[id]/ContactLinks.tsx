@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Button, Dropdown, Input, Select, Space, type MenuProps } from "antd";
-import { MoreOutlined } from "@ant-design/icons";
+import { MoreOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 挂靠说明上限 } from "@/lib/enterprise/customer-v2";
 import { 搜客户, type 可挑客户 } from "./pick";
@@ -141,19 +141,23 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
       {挂 && (
         <div className="rec-contact-line">
           <span className="rec-contact-k">主客户</span>
-          {客户链接({ id: 挂.主客户Id, name: 挂.主客户名, 看得到: 挂.主客户看得到 })}
-          {挂.note && <span className="rec-contact-note">· {挂.note}</span>}
+          <span className="rec-contact-v">
+            {客户链接({ id: 挂.主客户Id, name: 挂.主客户名, 看得到: 挂.主客户看得到 })}
+            {挂.note && <span className="rec-contact-note"> · {挂.note}</span>}
+          </span>
         </div>
       )}
       {另挂.length > 0 && (
         <div className="rec-contact-line">
           <span className="rec-contact-k">也关联在</span>
-          {另挂.map((x, i) => (
-            <span key={x.id}>
-              {i > 0 && "、"}
-              {客户链接(x)}
-            </span>
-          ))}
+          <span className="rec-contact-v">
+            {另挂.map((x, i) => (
+              <span key={x.id}>
+                {i > 0 && "、"}
+                {客户链接(x)}
+              </span>
+            ))}
+          </span>
         </div>
       )}
       {问 && 挂 && (
