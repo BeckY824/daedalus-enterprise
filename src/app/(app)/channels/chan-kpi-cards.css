@@ -9,8 +9,8 @@
 .chan-dash-nums .kit-metrics-l { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @container (max-width: 900px) { .chan-dash-nums .kit-metrics-l { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 560px) { .chan-dash-nums .kit-metrics-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.chan-dash-nums .kit-metric-k { white-space: nowrap; }
-/* 标签不折行，格子让宽：左右留白收到 12（排版闸门量到「MQL 有效线索」110，盒子 104） */
+/* 标签不折行；ⓘ 的点击区比图标每边宽 5.5，右边留 6 才不伸出标签（排版闸门量到 110，盒子 104） */
+.chan-dash-nums .kit-metric-k { padding-inline-end: 6px; white-space: nowrap; }
 .chan-dash-nums .kit-metric { padding-inline: var(--s3); }
 .chan-dash-nums .kit-metrics-l { margin-inline-start: calc(-1 * var(--s3)); }
 .chan-dash-nums .kit-metric-v, .chan-dash-nums .kit-metric-n { max-width: 100%; }

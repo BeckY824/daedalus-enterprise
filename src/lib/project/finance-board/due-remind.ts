@@ -252,17 +252,20 @@ const 财务种: 汇总种 = {
   文: (条们) => ({ ...合并文(条们.map((x) => x.附 as { 标题: string; 正文: string })), 链接: (条们[0].附 as { link: string }).link }),
 };
 
-/** 铃铛里每人每天 1 行：按今天全部记号行重算；有新的并进来就重标未读 */
-async function 合并铃铛行(今: string): Promise<void> {
+/** 铃铛里每人每天 1 行：按今天全部记号行重算；有新的并进来就重标未读。还催 = 这一遍付款到期还该催的（人\n键），不在里面的到期条（作废、收齐、取消、删段）不列；null = 这一遍没扫成，照旧全列 */
+async function 合并铃铛行(今: string, 还催: ReadonlySet<string> | null): Promise<void> {
   const 零点 = new Date(`${今}T00:00:00+08:00`);
   const 记号们 = await prisma.entNotice.findMany({
     where: { dedupeKey: { startsWith: 记号前缀 }, createdAt: { gte: 零点, lt: new Date(零点.getTime() + 天) } },
-    orderBy: [{ createdAt: "asc" }, { dedupeKey: "asc" }], select: { userId: true, title: true, body: true, link: true, createdAt: true },
+    orderBy: [{ createdAt: "asc" }, { dedupeKey: "asc" }], select: { userId: true, dedupeKey: true, title: true, body: true, link: true, createdAt: true },
   });
   const 按人 = new Map<string, typeof 记号们>();
   for (const r of 记号们) 按人.set(r.userId, [...(按人.get(r.userId) ?? []), r]);
   const 键 = `${财务合并键前缀}${今}`;
-  for (const [userId, 行] of 按人) {
+  for (const [userId, 全] of 按人) {
+    const 行 = 全.filter((r) => !还催 || !r.dedupeKey.startsWith(`${记号前缀}due:`) || 还催.has(`${userId}\n${r.dedupeKey}`));
+    // 一条不剩：标已读，不留一行未读催着已经没有的事（同 due-notice.ts）
+    if (!行.length) { await prisma.entNotice.updateMany({ where: { userId, dedupeKey: 键, readAt: null, createdAt: { lte: 全[全.length - 1].createdAt } }, data: { readAt: new Date() } }); continue; }
     const 文 = 合并文(行.map((r) => ({ 标题: r.title, 正文: r.body })));
     const title = 通知文字打码(文.标题).slice(0, 200), body = 通知文字打码(文.正文).slice(0, 2000), link = 行[0].link;
     const 最新 = 行[行.length - 1].createdAt, id = randomUUID();
@@ -280,7 +283,7 @@ async function 合并铃铛行(今: string): Promise<void> {
 }
 
 /** 发一批：记过的不再发。回新记了几条 */
-async function 发(条们: readonly 提醒条[], 现在: Date): Promise<number> {
+async function 发(条们: readonly 提醒条[], 现在: Date, 还催: ReadonlySet<string> | null): Promise<number> {
   let 数 = 0;
   await 在一轮里(async (轮) => {
     for (const t of 条们) {
@@ -290,7 +293,7 @@ async function 发(条们: readonly 提醒条[], 现在: Date): Promise<number> 
       }
     }
   });
-  await 合并铃铛行(北京日(现在));
+  await 合并铃铛行(北京日(现在), 还催);
   return 数;
 }
 
@@ -310,9 +313,12 @@ export async function 财务提醒扫一遍(现在: Date = new Date()): Promise<
     await 刷新公司自定日();
     const org = await 读组织(), 今 = 北京日(现在);
     const 条们: 提醒条[] = [];
+    let 还催: Set<string> | null = null;
     for (const [名, 取] of [["付款到期", 阶段条们], ["催验收", 验收条们], ["先发到日", 先发条们], ["发货临近", 发货条们]] as const) {
       try {
-        条们.push(...(await 看全部(() => 取(org, 今))));
+        const 本 = await 看全部(() => 取(org, 今));
+        条们.push(...本);
+        if (名 === "付款到期") 还催 = new Set(本.flatMap((t) => t.人们.map((u) => `${u}\n${记号前缀}${t.key}`)));
       } catch (e) {
         console.error(`[财务提醒] ${名}没扫成，下一遍再试`, e);
         记夜扫结果("财务提醒", { e }, 0);
@@ -325,7 +331,7 @@ export async function 财务提醒扫一遍(现在: Date = new Date()): Promise<
       console.error("[财务提醒] 没人处理没扫成，下一遍再试", e);
       记夜扫结果("财务提醒", { e }, 0);
     }
-    return await 发(await 看全部(() => 注停用(条们)), 现在);
+    return await 发(await 看全部(() => 注停用(条们)), 现在, 还催);
   } catch (e) {
     console.error("[财务提醒] 这一遍没扫成，下一遍再试", e);
     记夜扫结果("财务提醒", { e }, 0);

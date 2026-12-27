@@ -423,7 +423,8 @@ describe("全同意后执行、留痕", () => {
       expect(记[3].summary).toMatch(/回款 1 笔 CNY 500，提成 底价 300，未固定/);
     }
     // 撤回照第一批：合并人（发起人）能撤
-    expect((await 撤回合并(prisma, 完.mergeId!, 乙)).ok).toBe(true);
+    // 只能在合并后 30 天内撤：钟跟着合并那一刻走，不用真钟（真钟过了 30 天这条就必红）
+    expect((await 撤回合并(prisma, 完.mergeId!, 乙, new Date(合并单.at.getTime() + 3_600_000))).ok).toBe(true);
     expect((await raw.customer.findUniqueOrThrow({ where: { id: b } })).deletedAt).toBeNull();
   });
 

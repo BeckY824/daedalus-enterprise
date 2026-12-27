@@ -347,7 +347,7 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
   // 市场成员：待办看板勾待办
   await 登录(page, 市场乙.email);
   await page.goto("/overview");
-  const 勾 = 正文.getByRole("checkbox", { name: `完成「市场一${后缀}待办」` });
+  const 勾 = 正文.getByRole("button", { name: `标完成：市场一${后缀}待办` });
   await expect(勾).toBeVisible();
   await 勾.click();
   await expect.poll(async () => (await db.task.findUniqueOrThrow({ where: { id: 活1.待办 } })).done).toBe(true);

@@ -20,6 +20,7 @@ beforeAll(async () => {
     createRoot(document.getElementById('root')).render(<div style={{padding: 20}}><TruncTip/>
       <div role='region' id='区' aria-label='项目' style={{height: 60, overflow: 'hidden', width: 300, border: '1px solid #ccc'}}>{行们}</div>
       <section id='节' style={{height: 60, overflow: 'hidden', width: 300, border: '1px solid #ccc', marginTop: 20}}>{行们}</section>
+      <div id='空' style={{height: 60, overflow: 'hidden', width: 300, marginTop: 20}}><div className='empty-state'><div className='行'>还没有项目</div><div>说明一行</div><div style={{height: 80}}><button>新建</button></div></div></div>
       <div id='短' style={{width: 80, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 20}}>一段很长很长很长很长很长的客户名称会被截</div>
     </div>);`, resolveDir: process.cwd(), loader: "jsx" },
     bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
@@ -35,7 +36,7 @@ it("悬停整块区域（role=region / section）不弹浮层；一段真被截�
     await page.addStyleTag({ content: 读全局样式() });
     await page.addScriptTag({ content: bundle });
     await page.locator("#短").waitFor();
-    for (const id of ["区", "节"]) {
+    for (const id of ["区", "节", "空"]) {
       await page.locator(`#${id} .行`).first().hover();
       await page.waitForTimeout(400);
       expect(await page.locator(".trunc-tip.is-on").count(), `悬停 #${id} 不该弹`).toBe(0);

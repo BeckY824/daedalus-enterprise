@@ -539,7 +539,9 @@ test("计划页「改」：框开着时这条在另一个窗口被改了，保�
 // 商机管道 10-28 删了；项目看板用的是同一套 .pipe 版式（/opportunities 原本就转到这里）
 test("项目看板：列头写着这一阶段压着多少钱", async ({ page }) => {
   await 登录(page);
-  await page.goto("/projects");
+  // 企业版的项目看板在客户页「看板」；/projects 只出列表
+  await page.context().addCookies([{ name: "customers-view", value: "board", url: page.url() }]);
+  await page.goto(process.env.CRM_ENTERPRISE === "1" ? "/customers" : "/projects");
   // 生产构建下进页后看板偶尔还会再换一次（短暂换回骨架、或多一份藏着的同页；main 的 CI 也撞到过，11-17）：
   // 等摆着的列头合计出来再读，不在 .pipe-col 一出现就读
   const 合计格 = page.locator(".pipe .pipe-sum").filter({ visible: true });
@@ -556,7 +558,9 @@ test("项目看板：列头写着这一阶段压着多少钱", async ({ page }) 
 test("1024 下项目看板在框里横滑、列不压窄，页面不横滚", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await 登录(page);
-  await page.goto("/projects");
+  // 企业版的项目看板在客户页「看板」；/projects 只出列表
+  await page.context().addCookies([{ name: "customers-view", value: "board", url: page.url() }]);
+  await page.goto(process.env.CRM_ENTERPRISE === "1" ? "/customers" : "/projects");
 
   // 等到摆着的看板框和它的列都在再量，一次量完：生产构建下进页后看板偶尔还会再换一次（短暂换回骨架，.pipe 不在；
   // 或多一份藏着的同页，那份的列宽是 0），原来 .pipe-col 一出现就量，正赶上换的那一下就拿到 null（11-17 CI，main 上同一处也撞到过）
