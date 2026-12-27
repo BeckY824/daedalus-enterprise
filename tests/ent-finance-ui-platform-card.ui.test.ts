@@ -77,6 +77,15 @@ describe("平台单卡返修3", () => {
     await expect.poll(async () => (await 调(p))[1]).toEqual(["改平台单留下金额", "p1", { keep: null, 清掉: true, currency: "CNY", 看到留下: 5 }]);
     await p.close();
   });
+  it("没约定过、空着点保存：直接收框，不发、不提示（T-1300）", async () => {
+    const p = await 页({ 取消: { 留下: null }, 能改留下: true });
+    await 钮(p, /改留下金额/).click();
+    await 钮(p, /保\s?存/).click();
+    await expect.poll(() => p.getByTestId("platform-form").count()).toBe(0);
+    expect(await p.getByText("填一下留下多少").count()).toBe(0);
+    expect(await 调(p)).toEqual([]);
+    await p.close();
+  });
   it("确认取消填 0 再点一次", async () => {
     const p = await 页({ 能确认取消: true });
     await 钮(p, /确认取消/).click();

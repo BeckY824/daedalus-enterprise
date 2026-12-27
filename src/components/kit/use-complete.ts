@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { showUndo } from "@/components/UndoBar";
+import { 给人看的错 } from "@/lib/action-error";
 
 type 结果 = { ok: boolean; error?: string };
 
@@ -26,7 +27,7 @@ export function useComplete<T extends { id: string; 标题: string }>({ 勾, 成
     else 在存.current.delete(id);
     set存着(new Set(在存.current));
   };
-  const 写 = (x: T, 完成: boolean) => 勾(x, 完成).catch((): 结果 => ({ ok: false, error: "没改成，再试一次" }));
+  const 写 = (x: T, 完成: boolean) => 勾(x, 完成).catch((e): 结果 => ({ ok: false, error: 给人看的错(e, "没改成，再试一次") }));
 
   async function 完成(x: T) {
     const 现在 = performance.now(), 太近 = 现在 - 上次点.current < 400;
@@ -36,7 +37,7 @@ export function useComplete<T extends { id: string; 标题: string }>({ 勾, 成
     set错((m) => ({ ...m, [x.id]: "" }));
     const r = await 写(x, true);
     记在存(x.id, false);
-    if (!r.ok) return set错((m) => ({ ...m, [x.id]: r.error || "没完成成，刷新看看" }));
+    if (!r.ok) return set错((m) => ({ ...m, [x.id]: r.error || "没完成成，请再试一次" }));
     成了(x);
     showUndo({
       话: `已完成「${x.标题}」`,

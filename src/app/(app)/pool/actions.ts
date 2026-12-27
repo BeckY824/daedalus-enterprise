@@ -29,7 +29,7 @@ import { 名下挂着移交 } from "@/lib/enterprise/transfer-recheck";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/cust-status-undo";
 import { 带待办勾, type 重开的 } from "@/lib/project/carry-tasks";
-import { 公海分配通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
+import { 公海分配通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources"; import { 项目分走知会客户负责人, 收回分走知会 } from "@/lib/enterprise/notice-pool-owner";
 import { 改小公海分给你通知 } from "@/lib/enterprise/notice-recall";
 import { 分配方式叫法 } from "@/lib/enterprise/dict";
 import { 收原因, 收手写 } from "@/lib/enterprise/reason-write";
@@ -248,7 +248,7 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
       detail: { ids: 分到, 给: 给.id },
     });
     刷新();
-    await 公海分配通知(me, 给.id, "项目", 分到, 跟来, 连客户);
+    await 公海分配通知(me, 给.id, "项目", 分到, 跟来, 连客户); await 项目分走知会客户负责人(me, 给, 分到);
     if (随客户.length) await 同事待分配随客户通知(me.id, 给.id, 随客户);
   }
   const 随带 = 对随带({ 客户: [], 项目: 们 }, { 客户: [], 项目: 分到 }, 整包); // 回避的那个可能随客户整包走了
@@ -392,7 +392,10 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
   const 再撤 = 没撤完.length || 客户没撤完.size ? { 没撤完: { 项目: 没撤完, 客户: [...客户没撤完] } } : {};
   const 出错话 = 出错项目 ? `${们.length === 1 ? "这个项目" : `${出错项目} 个项目`}没撤成，可以再点一次撤销` : undefined;
   // 没撤成的里，我自己刚才已经撤回的（另一个标签页撤过，小修 1126-g 第 4 条，同 #478 客户那边）：算撤成、说一句，不让界面说「有人动过」
-  const 已撤回 = (await 刚撤回过的项目(me.id, 动作, 们.filter((id) => !撤成的.includes(id)))).size;
+  const 早撤回 = await 刚撤回过的项目(me.id, 动作, 们.filter((id) => !撤成的.includes(id)));
+  const 已撤回 = 早撤回.size;
+  // 只按真撤回的收「分走」知会：没撤成的（接手人已推进、项目换了手、移交没了结）还在原处，通知留着
+  if (动作 === "分配") await 收回分走知会(现, [...撤成的, ...早撤回]);
   const 已撤回话 = 已撤回 ? `${们.length === 1 ? "这个项目" : `${已撤回} 个项目`}刚才已经撤回公海了` : undefined;
   // 整包退回客户那一半：已撤回 / 改过 / 培育拦 / 事先筛掉 拼好的那句（提示、有没撤成）带出去，别只看 ok（复审 11-26 S1）。
   // 客户那一半一位都没撤成、项目这边撤了的：项目照样算撤了、照记日志，客户那句当没撤成说

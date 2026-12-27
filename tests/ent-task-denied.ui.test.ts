@@ -29,9 +29,9 @@ const plugin: Plugin = { name: "task-denied-boundaries", setup(b) { 时间线动
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true});"));
   stub(/^\.\/actions$/, `
     export const 读同客户上一条=async()=>({ok:true,复制:false});export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
-    export const toggleTask=async(id,v)=>{(window.__calls??=[]).push(['toggleTask',id,v]);return window.__toggle??{ok:true}};
+    export const toggleTask=async(id,v)=>{(window.__calls??=[]).push(['toggleTask',id,v]);if(window.__断网)throw new TypeError('Failed to fetch');return window.__toggle??{ok:true}};
     export const deleteTask=async(id)=>{(window.__calls??=[]).push(['deleteTask',id]);return window.__delete??{ok:true}};
-    export const completePlan=async(id,v)=>{(window.__calls??=[]).push(['completePlan',id,v]);return (v===false?window.__planUndo:window.__planDone)??{ok:true}};
+    export const completePlan=async(id,v)=>{(window.__calls??=[]).push(['completePlan',id,v]);if(window.__断网)throw new TypeError('Failed to fetch');return (v===false?window.__planUndo:window.__planDone)??{ok:true}};
     export const 撤销记一笔=async()=>({ok:true}),沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=撤销记一笔,deleteFollowUp=撤销记一笔;
     export const 转走项目预览of=async()=>({项目数:0,项目:[]});
     export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'p1'}),deletePlan=async()=>({ok:true});`);
@@ -208,5 +208,32 @@ it("不能动的行什么都不摆（不摆灰勾框、没有删除钮）；只�
     expect(await 别.count()).toBe(1);
     expect(await 别.getByRole("checkbox").count()).toBe(0);
     expect(await page.getByRole("button", { name: "删除待办" }).count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+// T-1281：断网时行上说是网络，且不刷新（断着网刷新整页打不开）
+const 网话 = "网络断了一下，没连上服务器，请检查网络后再试";
+const 断网 = (page: Page) => page.evaluate(() => { (window as unknown as { __断网: boolean }).__断网 = true; });
+const 刷过 = (page: Page) => page.evaluate(() => (window as unknown as { __refreshed?: number }).__refreshed ?? 0);
+it("断网勾待办：行下写是网络、勾退回、不刷新", async () => {
+  const { page, errors } = await open();
+  try {
+    await 断网(page);
+    const 勾 = page.getByRole("checkbox", { name: "完成 整理报价单" });
+    await 勾.click();
+    await page.getByRole("alert").filter({ hasText: 网话 }).waitFor();
+    await expect.poll(() => 勾.isChecked()).toBe(false);
+    expect(await 刷过(page)).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+it("断网完成下次跟进：就地写是网络，计划还在", async () => {
+  const { page, errors } = await open({ plan: 计划 });
+  try {
+    await 断网(page);
+    await 跳过完成(page);
+    await page.getByRole("alert").filter({ hasText: 网话 }).waitFor();
+    expect(await page.locator(".rec-plan").count()).toBe(1);
+    expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

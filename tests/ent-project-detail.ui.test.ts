@@ -64,7 +64,7 @@ beforeAll(async () => {
     /* 合并客户第二批 2a：项目详情页「⋯」里的「并进另一个项目」点了经 merge-bridge 叫 合并口 开框；合并口 放个探针，把请求写出来 */
     const 并探针=()=>{const {请求,收}=React.useContext(合并桥);return 请求?<div data-testid="pm-probe">{请求.种+'|'+请求.projectId}<button onClick={收}>收</button></div>:null};
     window.__并=(x,口=true)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,...x}} 能改={true} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={null} 合并口={口?<并探针/>:null}/>));
-    window.__over=(x,能改=true)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,...x}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
+    window.__over=(x,能改=true)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,...x}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={window.__类别们??[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
     /* U-项目-07 转让：候选里有接手的人（第一个是自己） */
     window.__转=()=>root.render(包(<ProjectDetail p={详情(true).props.p} 能改={true} 候选={[{id:'qa',name:'组长甲',email:'qa@x.test'},{id:'u3',name:'接手乙',email:'u3@x.test'}]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
     /* 页头排版（11-12 改名后「项目转让」「项目退回公海」变长）：两枚按钮都在、超长负责人 / 创建人名 */
@@ -135,7 +135,7 @@ it("企业版：左边节点、沟通、卡点，右边项目、交付、项目�
     expect(await page.locator(".proj-main a").filter({ hasText: /页看看/ }).count()).toBe(0);
     expect(卡上钮.filter(t => /^(更多|推进进程|结束当前进程)$|^下一步/.test(t))).toEqual([]);
     expect((await page.locator(".proj-stage-acts button").allInnerTexts()).map(t => t.trim())).toEqual(["完成节点", "", "新增沟通"]);
-    expect(await page.locator(".proj-stage-acts button").nth(1).getAttribute("aria-label")).toBe("终止进程");
+    expect(await page.locator(".proj-stage-acts button").nth(1).getAttribute("aria-label")).toBe("更多进程操作");
     expect(await page.locator(".proj-stage-acts .ant-btn-primary").allInnerTexts()).toEqual(["新增沟通"]);
     expect(await 页头钮(page)).toEqual(["项目转让"]);
     expect(await 编辑钮(page).count()).toBe(1);
@@ -1129,6 +1129,28 @@ async function 覆盖(width: number, x: Record<string, unknown>) {
   return { page, errors };
 }
 
+for (const 宽 of [1280, 390]) {
+  it(`节点卡「更多」退回上一步（${宽}）：确认框写明退到哪，确定后走改项目节点；没给可退到就不摆`, async () => {
+    const { page } = await 覆盖(宽, { 可退到: "上一个节点甲" });
+    try {
+      const 更多 = page.locator(".proj-stage-acts").getByRole("button", { name: "更多进程操作" });
+      await 更多.click();
+      await page.getByRole("menuitem", { name: /退回上一步/ }).click();
+      const 框 = page.getByRole("dialog").filter({ hasText: "退回「上一个节点甲」？" });
+      await 框.waitFor();
+      expect(await 改节点记录(page)).toBe("[]");
+      await 框.getByRole("button", { name: /^退\s*回$/ }).click();
+      await expect.poll(() => 改节点记录(page)).toContain("上一个节点甲");
+    } finally { await page.close(); }
+    const 无 = await 覆盖(宽, {});
+    try {
+      await 无.page.locator(".proj-stage-acts").getByRole("button", { name: "更多进程操作" }).click();
+      await 无.page.getByRole("menuitem").first().waitFor();
+      expect(await 无.page.getByRole("menuitem", { name: /退回上一步/ }).count()).toBe(0);
+    } finally { await 无.page.close(); }
+  });
+}
+
 /** 「将来的某一天」：以当下为基准加一年，不写死日历日期 */
 const 将来日 = () => 北京日期(365);
 
@@ -1783,6 +1805,19 @@ it("R6 页头跟着权限：公海里能领的只剩「领取」；退回公海�
   } finally { await page.close(); }
 });
 
+for (const 有约 of [true, false]) it(`T-1315 完成节点：${有约 ? "清掉了没到期的约，小条后面接一句" : "本来没约，不提"}`, async () => {
+  const { page, errors } = await 覆盖(1280, {});
+  try {
+    await page.clock.setFixedTime(new Date(700 * 30 * 86_400_000));
+    const 时间 = 有约 ? new Date(700 * 30 * 86_400_000 + 7 * 86_400_000).toISOString() : null;
+    await page.evaluate((时间) => Reflect.set(window, "__改节点回", { ok: true, 变了: true, 原: { phase: "订单", node: "生产备货", result: null, 下一步文字: null, 下一步时间: 时间 } }), 时间);
+    await page.locator(".proj-stage-acts").getByRole("button", { name: "完成节点" }).click();
+    await page.getByText(/已推进到/).first().waitFor();
+    expect(await page.getByText(/原来约的 .+ 已清掉，记得再约/).count()).toBe(有约 ? 1 : 0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("R6 弹窗：完成节点、改进程、改分配都能打开，标题带项目名；项目组卡上有「邀请」；「管理沟通」入口去掉了（M-权限-09）", async () => {
   const { page, errors } = await 覆盖(1280, { 可改沟通: true });
   try {
@@ -1798,7 +1833,7 @@ it("R6 弹窗：完成节点、改进程、改分配都能打开，标题带项�
     await expect.poll(() => 改节点记录(page)).toContain("物流运输");
     expect(await page.getByRole("dialog").filter({ hasText: "完成节点 · " }).count()).toBe(0);
     // 11-01 会议 §13：▼ 里删掉「改到别的进程」，只剩终止
-    await page.getByRole("button", { name: "终止进程" }).click();
+    await page.getByRole("button", { name: "更多进程操作" }).click();
     await page.getByRole("menuitem").first().waitFor();
     expect(await page.getByRole("menuitem", { name: /改到别的进程/ }).count()).toBe(0);
     expect((await page.getByRole("menuitem").allInnerTexts()).some(t => t.includes("终止"))).toBe(true);
@@ -1827,7 +1862,7 @@ it("11-01 会议 §13：节点图标前留一点间隔；D4（用户 11-21 定�
     // 一屏只留「新增沟通」一颗蓝实心：完成节点不是实心
     expect(await page.locator(".proj-stage-acts .ant-btn-primary").allInnerTexts()).toEqual(["新增沟通"]);
     // 12-25 一轮审看（灰底钮全站换掉）：右半不铺底
-    expect(await page.getByRole("button", { name: "终止进程" }).evaluate(e => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+    expect(await page.getByRole("button", { name: "更多进程操作" }).evaluate(e => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
     // 看别的阶段时停用：不铺底、次要字，悬停照旧写原因
     await page.locator(".proj-stage-tab").filter({ hasText: "线索" }).first().click();
     await page.waitForFunction(() => (document.querySelector(".proj-stage-acts .proj-done-btn") as HTMLButtonElement | null)?.disabled === true);
@@ -1899,7 +1934,7 @@ it("R5 完成节点 / 终止进程（M-节点-04/05）：必填齐了一步推�
     expect(await page.getByRole("dialog").filter({ hasText: "完成节点 · " }).count()).toBe(0);
     // 终止：▼ → 终止进程（写着落到哪）→ 确认 → 订单进异常框；这一步还没改节点
     await page.evaluate(() => { (window as unknown as { __改节点: unknown[] }).__改节点 = []; });
-    await page.getByRole("button", { name: "终止进程" }).click();
+    await page.getByRole("button", { name: "更多进程操作" }).click();
     const 项 = page.getByRole("menuitem", { name: /终止进程/ });
     expect(await 项.innerText()).toContain("落到「异常状态」");
     await 项.click();
@@ -1909,6 +1944,31 @@ it("R5 完成节点 / 终止进程（M-节点-04/05）：必填齐了一步推�
     await page.getByRole("dialog").filter({ hasText: "终止进程：进异常状态" }).waitFor();
     expect(await 改节点记录(page)).toBe("[]");
     expect(await page.evaluate(() => JSON.stringify((window as unknown as { __终止?: unknown[] }).__终止 ?? []))).toBe("[]");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("T-1295 异常框选纠纷取消 / 作废、这单要财务确认留下多少时补一句；别的类别、服务端没说要（财务关着、没签约）不显示", async () => {
+  const { page, errors } = await open(true, 1280);
+  try {
+    const 话 = "留下多少由财务确认，确认后应收按留下的算。";
+    for (const 要 of [true, false]) {
+      await page.evaluate((要) => { const w = window as unknown as { __类别们: unknown; __over: (x: unknown) => void };
+        w.__类别们 = [{ id: "dispute-cancel", name: "纠纷取消" }, { id: "void", name: "作废" }, { id: "stalled", name: "项目停滞" }];
+        w.__over(要 ? { 财务板块: { 卡: {}, 取消要核: true } } : { 财务板块: undefined }); }, 要);
+      await page.getByRole("button", { name: "更多进程操作" }).click();
+      await page.getByRole("menuitem", { name: /终止进程/ }).click();
+      await page.getByRole("dialog").filter({ hasText: "终止进程？" }).getByRole("button", { name: /继\s*续/ }).click();
+      const 框 = page.getByRole("dialog").filter({ hasText: "终止进程：进异常状态" });
+      await 框.waitFor();
+      for (const [类, 有] of [["纠纷取消", 要], ["项目停滞", false], ["作废", 要]] as const) {
+        await 框.getByRole("combobox", { name: "异常类别" }).click();
+        await page.locator(".ant-select-item-option-content:visible").getByText(类, { exact: true }).click();
+        await expect.poll(() => 框.getByText(话).count(), { message: `${要}·${类}`, timeout: 10_000 }).toBe(有 ? 1 : 0);
+      }
+      await 框.getByRole("button", { name: /取\s*消/ }).last().click();
+      await 框.waitFor({ state: "hidden" });
+    }
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -1956,7 +2016,7 @@ it("R5 线索（M-节点-05/09）：完成节点一次一个节点；最后一�
     expect(await 框字()).toContain("下一节点：线索验证");
     // 必填拦截记录（11-23）：还差必填、补填框弹出 = 记一次被拦（交项目 id，服务端自己算还差）
     expect(await page.evaluate(() => (window as unknown as { __被拦?: unknown[][] }).__被拦?.length ?? 0)).toBe(1);
-    await page.getByRole("button", { name: "终止进程" }).click();
+    await page.getByRole("button", { name: "更多进程操作" }).click();
     expect(await page.getByRole("menuitem", { name: /终止进程/ }).innerText()).toContain("落到「线索流失」");
     await page.keyboard.press("Escape");
     await page.evaluate(() => (window as unknown as { __over: (x: unknown) => void }).__over({ phase: "线索", node: "线索推进", 必填: { 配了: ["金额"], 还差: ["金额"] } }));
@@ -2735,7 +2795,7 @@ it("dt.invalid：线索终止 = 判无效，一个后果框（不再先问「终
     await 盖(page, { phase: "线索", node: "潜客培育", 原因选项: { 回收: [], 无效: ["需求不存在", "重复线索", "其他"] } });
     await page.waitForFunction(() => document.querySelector(".proj-stage-tab.is-on")?.textContent?.startsWith("线索"));
     const 开 = async () => {
-      await page.getByRole("button", { name: "终止进程" }).click();
+      await page.getByRole("button", { name: "更多进程操作" }).click();
       await page.getByRole("menuitem", { name: /终止进程/ }).click();
       const 框 = page.getByRole("dialog").filter({ hasText: /判「.*」无效/ });
       await 框.waitFor();
@@ -4706,7 +4766,7 @@ it("T-0466 商机丢单：字典有「丢单原因」就能点选（390 / 1280 �
       const 开 = async (丢单: string[]) => {
         await 盖(page, { phase: "商机", node: "方案敲定", 原因选项: { 回收: [], 无效: [], 丢单 } });
         await page.waitForFunction(() => document.querySelector(".proj-stage-tab.is-on")?.textContent?.startsWith("商机"));
-        await page.getByRole("button", { name: "终止进程" }).click();
+        await page.getByRole("button", { name: "更多进程操作" }).click();
         await page.getByRole("menuitem", { name: /终止进程/ }).click();
         await page.getByRole("dialog").filter({ hasText: "终止进程？" }).getByRole("button", { name: /^继\s*续$/ }).click();
         const 框 = page.getByRole("dialog").filter({ hasText: /终止进程：/ });
@@ -5176,7 +5236,7 @@ it("登录失效时弹窗提交：丢单框写明先复制写好的字、给复�
     await page.route("**/api/page-version**", (r) => r.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
     await 盖(page, { phase: "商机", node: "方案敲定", 原因选项: { 回收: [], 无效: [], 丢单: [] } });
     await page.waitForFunction(() => document.querySelector(".proj-stage-tab.is-on")?.textContent?.startsWith("商机"));
-    await page.getByRole("button", { name: "终止进程" }).click();
+    await page.getByRole("button", { name: "更多进程操作" }).click();
     await page.getByRole("menuitem", { name: /终止进程/ }).click();
     await page.getByRole("dialog").filter({ hasText: "终止进程？" }).getByRole("button", { name: /^继\s*续$/ }).click();
     const 框 = page.getByRole("dialog").filter({ hasText: /终止进程：/ });
@@ -5195,7 +5255,7 @@ describe("T-1086 手写原因：项目详情三处", () => {
   const 句 = "对方今年没有预算了，明年再说"; // 编造
   const 手写开 = (page: import("playwright").Page, 开: boolean) => page.evaluate((v) => { (window as unknown as { __手写: unknown }).__手写 = v ? { 字: 10, 词: 5 } : null; }, 开);
   const 终止 = async (page: import("playwright").Page) => {
-    await page.getByRole("button", { name: "终止进程" }).click();
+    await page.getByRole("button", { name: "更多进程操作" }).click();
     await page.getByRole("menuitem", { name: /终止进程/ }).click();
   };
 

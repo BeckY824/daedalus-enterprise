@@ -18,6 +18,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 北京日期 } from "./helpers/beijing-date";
 import { 本人改公海话, 本人改沟通项目话, 本人改沟通过时话, 本人改过时提示 } from "@/lib/enterprise/follow-edit-text";
 
 let browser: Browser, bundle: string;
@@ -854,5 +855,60 @@ it("项目上记沟通：回应丢了之后刷新页面，草稿带回的还是�
     await 键.click();
     await page.waitForFunction(() => Reflect.get(window, "__项目存"));
     expect(await 号()).toBe(原);
+  } finally { await page.close(); }
+});
+
+for (const 时机 of ["等回话时点", "点完再换"] as const) it(`换项目「${时机}」沿用：甲项目的约不写进乙项目`, async () => {
+  const 甲约 = `${北京日期(9)} 10:00`;
+  const { page } = await open({ 项目: "多", 须知: { ...(须知({ 起点日: 今天(), 天数: 7 }) as object), 原约: 甲约 } });
+  try {
+    const 选 = async (名: RegExp) => { await 格(page, "关联项目").locator(".ant-select").click(); await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: 名 }).click(); };
+    const 约行 = page.getByTestId("old-appointment");
+    await 选(/某某超长/); await 约行.waitFor();
+    if (时机 === "点完再换") await 约行.getByRole("button").click();
+    await page.evaluate((x) => { const w = window as unknown as Record<string, unknown>; w.__须知 = new Promise((r) => { w.__放 = () => r(x); }); }, { ...(须知({ 起点日: 今天(), 天数: 7 }) as object), 原约: null });
+    await 选(/二号项目/);
+    await page.waitForTimeout(200);
+    if (时机 === "等回话时点" && await 约行.count()) { await 约行.getByRole("button").click(); }
+    await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    await expect.poll(() => 约行.count()).toBe(0);
+    await page.locator("#content").fill("聊了报价");
+    await 格(page, "下一步计划").locator("input").fill("周五前发报价单");
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => Reflect.get(window, "__项目存"));
+    const 交 = await page.evaluate(() => Reflect.get(window, "__项目存") as Record<string, unknown>);
+    expect(交.id).toBe("p2");
+    expect(交.下一步时间).not.toBe(甲约);
+  } finally { await page.close(); }
+});
+
+for (const 情形 of ["手选的日期", "刷新带回草稿的沿用"] as const) it(`换项目：${情形}${情形 === "手选的日期" ? "不丢" : "不写进乙项目"}`, async () => {
+  const 天后 = (n: number) => 北京日期(n);
+  const 甲约 = `${天后(9)} 10:00`;
+  const p = { ...(须知({ 起点日: 今天(), 天数: 7 }) as object), 原约: 甲约 };
+  const { page, errors } = await open({ 项目: "多", 须知: p });
+  try {
+    const 选 = async (名: RegExp) => { await 格(page, "关联项目").locator(".ant-select").click(); await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: 名 }).click(); };
+    const 约行 = page.getByTestId("old-appointment"), 时间框 = page.getByRole("textbox", { name: "下一步时间" });
+    await 选(/某某超长/); await 约行.getByRole("button").click();
+    await expect.poll(() => 时间框.inputValue()).toBe(甲约);
+    await page.locator("#content").fill("聊了报价");
+    await 格(page, "下一步计划").locator("input").fill("周五前发报价单");
+    if (情形 === "手选的日期") await page.getByRole("button", { name: /明\s*天/ }).click();
+    else {
+      // 草稿写进本机有延迟：等它带上甲的约再刷新
+      await expect.poll(() => page.evaluate(() => Object.values(localStorage).join())).toContain("周五前发报价单");
+      await page.reload(); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+      await page.evaluate((x) => { Reflect.set(window, "__须知", x); (window as unknown as { __render: (x: 参数) => void }).__render({ 项目: "多" }); }, p);
+      await expect.poll(() => page.locator("#content").inputValue()).toBe("聊了报价");
+    }
+    await 选(/二号项目/);
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => Reflect.get(window, "__项目存"));
+    const 交 = await page.evaluate(() => Reflect.get(window, "__项目存") as Record<string, unknown>);
+    expect(交.id).toBe("p2");
+    if (情形 === "手选的日期") expect(交.下一步时间).toBe(`${天后(1)} 08:30`);
+    else expect(交.下一步时间).toBe(`${天后(3)} 08:30`);
+    expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

@@ -19,6 +19,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import type { 类别条件 } from "./notice-category";
 import { 点评进展静音种类, 静音键, 静音项目of } from "./review-progress-notice";
 import { 通知兜底链接 } from "./offboard-notice-link";
+import { 关着办不了, 办不了条件, 数得进红数 } from "./finance-off";
 
 export type 通知 = {
   /** 来源：自动分配 / 分配 / 验证 / 邀请 / 卡点 / 交接 / 满额 / 待分配 / 回收 / 将回收 / 跟进到期 / 跟进逾期 */
@@ -42,6 +43,8 @@ export type 通知 = {
 
 /** 到期 / 逾期提醒的记号行键前缀（T-0667）：铃铛读写一律排除这一类（记号建时已读，未读数本来不算它） */
 export const 到期记号键前缀 = "dueitem:";
+/** 合并铃铛行的条目一条不剩时，系统把 readAt 写成这个时刻（人点已读写的是当时，不会撞上）：同一天又有内容时认得出，重标未读（T-1296） */
+export const 清空已读时刻 = new Date(0);
 
 const 在推 = new Set<Promise<void>>();
 
@@ -131,7 +134,7 @@ export async function 我的通知(userId: string, 条数 = 30, 筛: 通知筛 =
   const 行们 = await prisma.entNotice.findMany({
     where: {
       ...通知条件(userId),
-      AND: [...(筛.类别 ? [筛.类别] : []), ...(游标 ? [{ OR: [{ createdAt: { lt: 游标.createdAt } }, { createdAt: 游标.createdAt, id: { lt: 游标.id } }] }] : [])],
+      AND: [...(筛.类别 ? [筛.类别] : []), ...(筛.只未读 ? [数得进红数()] : []), ...(游标 ? [{ OR: [{ createdAt: { lt: 游标.createdAt } }, { createdAt: 游标.createdAt, id: { lt: 游标.id } }] }] : [])],
       ...(筛.只未读 ? { readAt: null } : {}),
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -156,14 +159,16 @@ export async function 我的通知(userId: string, 条数 = 30, 筛: 通知筛 =
   return 行们.map((r) => {
     const 静 = 静音项目of(r.kind, r.dedupeKey);
     const 记 = 静 ? 静记号.get(静音键(静)) : undefined;
-    return { id: r.id, kind: r.kind, title: r.title, body: r.body, link: 链(通知兜底链接(r)), read: r.readAt !== null, createdAt: r.createdAt.toISOString(), ...(静 ? { 静音项目: 静, ...(记 && 记 >= r.createdAt ? { 已静音: true as const } : {}) } : {}) };
+    return { id: r.id, kind: r.kind, title: r.title, body: r.body, link: 链(通知兜底链接(r)), read: r.readAt !== null || 关着办不了(r), createdAt: r.createdAt.toISOString(), ...(静 ? { 静音项目: 静, ...(记 && 记 >= r.createdAt ? { 已静音: true as const } : {}) } : {}) };
   });
 }
 
 /** 消息页分类栏的数：按 kind 一次分组查出来 */
 export async function 通知种类数(userId: string): Promise<{ kind: string; 总: number; 未读: number }[]> {
   const 组 = await prisma.entNotice.groupBy({ by: ["kind"], where: 通知条件(userId), _count: { _all: true, readAt: true } });
-  return 组.map((g) => ({ kind: g.kind, 总: g._count._all, 未读: g._count._all - g._count.readAt }));
+  const 关 = 办不了条件();
+  const 扣 = new Map(关 ? (await prisma.entNotice.groupBy({ by: ["kind"], where: { ...通知条件(userId), readAt: null, AND: [关] }, _count: { _all: true } })).map((g) => [g.kind, g._count._all]) : []);
+  return 组.map((g) => ({ kind: g.kind, 总: g._count._all, 未读: g._count._all - g._count.readAt - (扣.get(g.kind) ?? 0) }));
 }
 
 /** 铃铛最新一条通知的时间（毫秒；没有 = 0）。记号行、静音记号都不算 */
@@ -173,7 +178,7 @@ export async function 铃铛最新时间(userId: string): Promise<number> {
 }
 
 export async function 未读通知数(userId: string): Promise<number> {
-  return prisma.entNotice.count({ where: { userId, readAt: null } });
+  return prisma.entNotice.count({ where: { userId, readAt: null, ...数得进红数() } });
 }
 
 /** 现况补标用：带上读列表时的 createdAt，判完到写之间合并行又并进新的一条（顶新、重标未读）就不盖 */

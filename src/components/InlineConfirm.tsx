@@ -112,7 +112,7 @@ export default function InlineConfirm({
       // 收回时焦点原来在问句里：还给平时那颗键，不让它掉回 <body>
       if (焦点在里面.current) {
         焦点在里面.current = false;
-        requestAnimationFrame(() => 壳.current?.querySelector<HTMLElement>("button, [href], [tabindex]")?.focus());
+        requestAnimationFrame(() => 壳.current?.querySelector<HTMLElement>(".inlc-btn :is(button, [href], [tabindex])")?.focus());
       }
       return;
     }
@@ -145,6 +145,7 @@ export default function InlineConfirm({
   return (
     <span
       className="inlc"
+      data-open={开 || undefined}
       ref={壳}
       onKeyDown={(e) => {
         if (e.key === "Escape" && 开) {

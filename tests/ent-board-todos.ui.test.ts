@@ -21,7 +21,7 @@ const plugin: Plugin = { name: "ent-board-todos", setup(b) {
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   stub(/^next\/navigation$/, "const 记=(u)=>{(window.__去||(window.__去=[])).push(u)};export const useRouter=()=>({push:记,refresh(){},replace:记});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const toggleTask=async()=>({ok:true}),completePlan=async()=>({ok:true});export const 沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});"));
+  stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "const 写=async()=>{if(window.__断网)throw new TypeError('Failed to fetch');return window.__挡?{ok:false,error:window.__挡}:{ok:true}};export const toggleTask=写,completePlan=写;export const 沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});"));
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 记项目沟通Action=async()=>({ok:true});"));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -409,3 +409,17 @@ it("系统管理员在公海客户上也不给勾（别人名下、自己名下�
   expect(errors).toEqual([]);
   await page.close();
 });
+
+// T-1281：断网点完成，勾退回、标题旁说是网络；服务端回了原因照写原因
+for (const [名, 键, 值, 话] of [["断网", "__断网", true, "网络断了一下，没连上服务器，请检查网络后再试"], ["服务端回原因", "__挡", "只有负责人能完成", "只有负责人能完成"], ["成功", "__无", true, "已完成「第0条"]] as const) {
+  it(`点完成（${名}）`, async () => {
+    const { page, errors } = await 打开({ 行数: 4 });
+    await page.evaluate(([k, v]) => { Reflect.set(window, k as string, v); }, [键, 值] as const);
+    const 勾 = page.getByRole("checkbox", { name: /^完成「第0条/ });
+    await 勾.click();
+    await page.getByText(话).first().waitFor();
+    if (名 !== "成功") await expect.poll(() => 勾.isChecked()).toBe(false);
+    expect(errors).toEqual([]);
+    await page.close();
+  });
+}

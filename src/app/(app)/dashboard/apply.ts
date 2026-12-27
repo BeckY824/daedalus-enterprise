@@ -9,8 +9,7 @@ import { 读现值, 字段名, 显示值 } from "@/lib/agent/current-values";
 import { 号码脱敏器, 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
 import { 认回打码号 } from "@/lib/phone";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 可选渠道条件, 主渠道入口们 } from "@/lib/enterprise/channel-main";
-import { 认渠道触点 } from "@/lib/enterprise/touchpoint";
+import { 认卡上渠道 } from "./apply-channel";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
@@ -49,9 +48,9 @@ import { 做项目卡, 撤回画像卡 } from "@/lib/agent/apply-project";
 import { 粘贴直写后续 } from "@/lib/agent/paste-autofill";
 import { 删回款 } from "../projects/payment-actions";
 import { 换人核对 } from "@/lib/enterprise/customer-lookalike";
-import { 认渠道, 候选说明 } from "@/lib/enterprise/channel-match";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 有打码样子 } from "@/lib/enterprise/name-restore";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 
 /**
@@ -348,9 +347,13 @@ async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id
     return 类型 ? { 类型, 值: r.value, 键: r.numberKey } : null;
   };
   const 号们 = 行们.map(建档号).filter((h) => h !== null);
+  const { 渠道, 触点, 渠道不行 } = await 认卡上渠道(p.source, meId);
+  // 打码名认不回先拦，不让打码字样进库；空着、普通名字对不上的照旧先说已有客户，查完重再拦
+  if (!渠道 && !触点 && 有打码样子(p.source)) return 渠道不行();
   // 记到已有客户：卡上的号不记进任何地方，不再查重（上一次确认已查过、没撞号，撞的是客户名）
-  const 撞了 = 记到客户 ? null : await AI建档查重详(号们, me, { 入口: "AI建档", 来源: p.source, 内容: 剩 });
+  const 撞了 = 记到客户 ? null : await AI建档查重详(号们, me, { 入口: "AI建档", 来源: 渠道?.name ?? p.source, 内容: 剩 });
   if (撞了) return { ok: false, error: 撞了.话, ...(撞了.回收站 ? { 回收站号: { 类型: 撞了.回收站.类型, 值: 撞了.回收站.值 } } : {}), ...(撞了.无效 ? { 无效号: { 类型: 撞了.无效.类型, 值: 撞了.无效.值 } } : {}), ...(撞了.公海 ? { 公海号: { 类型: 撞了.公海.类型, 值: 撞了.公海.值 } } : {}), ...(撞了.公海销售 ? { 公海销售号: { 类型: 撞了.公海销售.类型, 值: 撞了.公海销售.值, 客户id: 撞了.公海销售.客户id } } : {}), ...(撞了.公海去 ? { 公海去: 撞了.公海去 } : {}), ...(撞了.同事 ? { 同事号: { 类型: 撞了.同事.类型, 值: 撞了.同事.值, 负责人名: 撞了.同事.负责人名, ...(撞了.同事.交销售 ? { 交销售: true as const } : {}) } } : {}), ...(撞了.在推 != null ? { 在推个数: 撞了.在推 } : {}), ...(撞了.后售 ? { 后售: true as const } : {}), ...(撞了.挂靠 ? { 挂靠: 撞了.挂靠 } : {}) };
+  if (!渠道 && !触点) return 渠道不行();
   // 客户只有一格企业号码：有手机放手机；没手机按邮箱 → 微信 → 阿里国际站ID（类型值还叫旺旺ID）放第一个（新建客户企业号码不是手机号才免填电话）。
   // 全部几行都记进联系人的联系方式（建档向导 联系人.号码们）；一个都占不了企业号码的（只有座机、WhatsApp…）客户电话空着，联系人带着号
   const 企业号 = (["phone", "email", "wechat", "wangwang"] as const).map((k) => 行们.find((r) => r.kind === k)).map((r) => r && 建档号(r)).find(Boolean) ?? null;
@@ -365,25 +368,6 @@ async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id
   const 进客户 = 地.客户;
   const 进项目 = 地.项目;
   const 联系人地址 = 地.联系人.slice(0, 联系人地址上限);
-  // 企业版新建线索要选渠道：卡上只有来源一格，按整名 / 只含一个渠道名 / 竖线前平台前缀唯一来认（lib/enterprise/channel-match.ts，卡片预选同一个函数），对上多个不猜
-  // 历史渠道（P-渠道-06）只承载历史客户、主渠道停用了的子渠道（P-渠道-13）也不能选：AI 新建线索同样不认（可选渠道条件，和新建的渠道下拉同一个）
-  // 只有主渠道（没有子渠道）的也认：按主渠道名对，对上的是占位 id，建档向导里落成子渠道名留空的那条渠道（channel-main.ts 落到渠道）
-  const 渠道们 = [
-    ...(await prisma.channel.findMany({ where: 可选渠道条件, select: { id: true, name: true } })),
-    ...(await 主渠道入口们()).map((m) => ({ id: m.id, name: m.name })),
-  ];
-  // 渠道和渠道触点至少一个（P-渠道-08）：卡上来源一字不差是触点（公司资源 / 客户介绍），又没有同名渠道，就主渠道留空、记触点
-  const 卡上触点 = 认渠道触点(p.source);
-  const 触点 = 卡上触点 && !渠道们.some((c) => c.name === 卡上触点) ? 卡上触点 : null;
-  const { 渠道, 候选 } = 触点 ? { 渠道: null, 候选: [] } : 认渠道(p.source, 渠道们);
-  if (!渠道 && !触点) {
-    return {
-      ok: false,
-      error: 候选.length > 1
-        ? `卡上的渠道「${p.source}」对上了好几个渠道（${候选说明(候选)}）：请在卡上重新选渠道`
-        : `卡上的渠道「${p.source}」对不上启用中的渠道：请在卡上重新选渠道`,
-    };
-  }
   // 业务线（11-01 新建必填）：卡上没这格、项目建在我名下 → 跟我自己的内贸 / 外贸；我没设线就「暂不分配」，要改到项目页改
   const 我的线 = (await prisma.entMember.findUnique({ where: { userId: meId }, select: { line: true } }))?.line;
   // 指定分配给了别人：项目归那人；客户归谁由 建档向导 定（企业版客户留在我名下，市场给销售才转，P-转-03、X-18）。其余先建在我名下，建好再转

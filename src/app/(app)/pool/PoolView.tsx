@@ -59,7 +59,7 @@ import { 快捷说明, 公海回收站, 快捷叫法 } from "./pool-words";
 
 type Props = {
   /** 1212A-70c：服务端动作，分配框打开时取这批对象同线能接的人（page 传下来；没给 = 不筛） */
-  取同线可选人?: (范围: { 客户?: string[]; 项目?: string[] }) => Promise<{ 可选: string[] | null; 话: string | null }>;
+  取同线可选人?: (范围: { 客户?: string[]; 项目?: string[]; 公海?: boolean }) => Promise<{ 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> }>;
   行: 公海行[];
   /** 总数、各池 / 入池方式的数：先出行（1214A-06）时不给，随 计数 到；没到时只留空格、不写 0 */
   总数?: number;
@@ -321,7 +321,7 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
   const [结果, set结果] = useState<{ 文案: string; 没领到: 没到[] } | null>(null);
   /** 选人框：分给谁（单个 / 批量） */
   const [选人, set选人] = useState<{ 们: 公海行[]; 批: boolean; 完?: () => void } | null>(null);
-  const 取同线可选 = useCallback(() => !取同线可选人 ? Promise.resolve(null) : 取同线可选人({ 客户: (选人?.们 ?? []).filter((r) => r.种 === "客户").map((r) => r.customerId), 项目: (选人?.们 ?? []).filter((r) => r.种 === "项目" && r.projectId).map((r) => r.projectId!) }), [取同线可选人, 选人]);
+  const 取同线可选 = useCallback(() => !取同线可选人 ? Promise.resolve(null) : 取同线可选人({ 公海: true, 客户: (选人?.们 ?? []).filter((r) => r.种 === "客户").map((r) => r.customerId), 项目: (选人?.们 ?? []).filter((r) => r.种 === "项目" && r.projectId).map((r) => r.projectId!) }), [取同线可选人, 选人]);
   /** 批量领取：选择条原地变确认（原型 pool.batch）。存的是那一批勾选的键，勾选变了就回到平时 */
   const [批问, set批问] = useState<string | null>(null);
   const [批备, set批备] = useBatchReady(批问);

@@ -27,6 +27,7 @@ import { 项目列, 读应收, 老单吗, 启用后, 换到账, 换退款, 读�
 
 export { 项目列, 老单吗, 两份欠款, 欠着, 换退款 } from "./stage-receivable";
 import { 阶段话 } from "./stage-words";
+import { 冲抵串 } from "./alloc-seen";
 export { 阶段话 };
 
 export type 阶段操作人 = 谁 & { name: string };
@@ -554,8 +555,8 @@ export async function 存付款阶段(me: 阶段操作人, projectId: string, �
 
 // ---------------------------------------------------------------- 财务改冲哪段
 
-/** 财务指定一笔已确认回款冲哪几段；传空 = 交回自动冲抵。没分完的算预收 */
-export async function 改冲抵(me: 阶段操作人, paymentId: string, 分法: readonly { stageId: string; amount: number }[], 现在: Date = new Date()): Promise<{ ok: true } | 错> {
+/** 财务指定一笔已确认回款冲哪几段；传空 = 交回自动冲抵。没分完的算预收。看到 = 打开框时的 冲抵串，库里变过就拒 */
+export async function 改冲抵(me: 阶段操作人, paymentId: string, 分法: readonly { stageId: string; amount: number }[], 现在: Date = new Date(), 看到?: string): Promise<{ ok: true } | 错> {
   if (!财务板块开着()) return 拒(阶段话.关着);
   const org = await 权限组织();
   if (!能办("财务", me, org)) return 拒(阶段话.只财务冲);
@@ -567,6 +568,7 @@ export async function 改冲抵(me: 阶段操作人, paymentId: string, 分法: 
     if (!款 || 款.project.deletedAt) return 拒(看不到项目话);
     if (款.project.pooledAt) return 拒(公海话);
     if (!款.confirmedAt) return 拒(阶段话.到账没确认);
+    if (看到 != null && 看到 !== 冲抵串(await tx.entPaymentAlloc.findMany({ where: { paymentId, projectId: r.projectId } }))) return 拒(阶段话.冲抵改过);
     const 段们 = await 段查(tx, r.projectId), 别 = await tx.entPaymentAlloc.findMany({ where: { projectId: r.projectId, manual: true, paymentId: { not: paymentId } } });
     let 共 = 0;
     for (const x of 分法) {

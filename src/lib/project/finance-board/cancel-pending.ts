@@ -2,7 +2,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 启用时间 } from "./settings";
-import { 待核取消SQL, 挑待核取消 } from "./cancel-rule.mjs";
+import { 待核取消SQL, 挑待核取消, 签过或有钱SQL } from "./cancel-rule.mjs";
 
 type 行 = { id: string; deletedAt: unknown; cancelledAt: unknown; closedAt: unknown; loggedAt: unknown };
 
@@ -17,3 +17,11 @@ export async function 待核取消们(tx?: Prisma.TransactionClient, projectId?:
   return 挑待核取消(行们, 起).filter((r) => r.deletedAt == null).map((r) => r.id);
 }
 export const 是待核取消 = async (projectId: string, tx?: Prisma.TransactionClient): Promise<boolean> => (await 待核取消们(tx, projectId)).length > 0;
+
+/** 这一单现在转纠纷取消 / 作废，要不要财务确认留下多少（项目页终止进程框的那句话用）。核过的不算；平台单走平台单卡，一样要确认 */
+export async function 取消要财务确认(projectId: string): Promise<boolean> {
+  const [行] = await prisma.$queryRawUnsafe<{ 平台: unknown; 有: unknown }[]>(`SELECT f."platformOrder" AS "平台", ${签过或有钱SQL} AS "有" FROM "Project" p
+    LEFT JOIN "EntProjectFinance" f ON f."projectId" = p."id" WHERE p."id" = ? AND f."cancelStatus" IS NOT '已核'`, projectId);
+  if (!行) return false;
+  return !!Number(行.平台) || (!!Number(行.有) && !!(await 启用时间()));
+}

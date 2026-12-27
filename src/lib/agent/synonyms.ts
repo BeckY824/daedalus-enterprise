@@ -40,3 +40,16 @@ export function 扩同义词(词: string): string[] {
   // 原词排第一：命中它的结果最该排在前面，也让调用方知道「用户问的是哪个」
   return [w, ...命中.filter((x) => x !== w)];
 }
+
+/**
+ * 只列得下最近几条时，带原词的先列，剩下的位置再给同义词命中的（T-1236）：不然搜「样品」会被更新的「打样机」挤掉。
+ * @param 查 按「另加的条件」取最近 n 条
+ */
+export async function 原词先列<T extends { id: string }>(词们: string[], 最多: number, 查: (另加: Record<string, unknown>[], n: number) => Promise<T[]>): Promise<T[]> {
+  if (词们.length < 2) return 查([], 最多);
+  const 原 = await 查([{ OR: [{ content: { contains: 词们[0] } }, { title: { contains: 词们[0] } }] }], 最多);
+  if (原.length >= 最多) return 原;
+  // 取最近 最多 条里去掉原词已列的，够补满剩下的位置
+  const 列过 = new Set(原.map((x) => x.id));
+  return [...原, ...(await 查([], 最多)).filter((x) => !列过.has(x.id)).slice(0, 最多 - 原.length)];
+}

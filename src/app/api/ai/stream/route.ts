@@ -23,6 +23,7 @@ import { 号码脱敏器按客户全集 } from "@/lib/enterprise/phone-mask";
 import { 判直写, 像粘贴的聊天, 没认出话, 直写功能键 } from "@/lib/agent/direct-write";
 import { 新功能开着 } from "@/lib/capability";
 import { 计量调用, 计量回执, 取预估点数 } from "@/lib/enterprise/credit-meter";
+import { 存停下的一轮 } from "@/app/(app)/dashboard/stopped-turn";
 
 /** 一个问题最多多长。300 太短，一句完整的业务问题经常就写不下 */
 const 问题上限 = 1000;
@@ -75,6 +76,8 @@ export async function POST(req: Request) {
     return new Response("请求格式不正确", { status: 400 });
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) return new Response("请求格式不正确", { status: 400 });
+  // 关页面时还在答的那一问：只存不问 AI（T-1219）。只收 JSON 头，别的站的表单带不出来
+  if (body.mode === "stopped") return req.headers.get("content-type")?.startsWith("application/json") ? 存停下的一轮(body.turn) : new Response("请求格式不正确", { status: 400 });
   if (body.mode === "agent") {
     const error = AI文本输入错误(body.question, 2, 问题上限, "请先输入要问的问题");
     if (error) return new Response(error, { status: 400 });

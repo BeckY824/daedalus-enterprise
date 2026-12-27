@@ -180,13 +180,13 @@ it("长状态（已改回原值）在项名下方；1280 宽下短项（退回�
   } finally { await page.close(); }
 });
 
-it("撤不掉②在回执里：带了自动推进，回执那行写「找 项目负责人 谁（或系统管理员）在项目看板拖回」，「项目看板」是链接", async () => {
-  const 推进 = "已自动推到 需求确认（这次写入已自动推进了节点，整次不能撤。画像项可在项目画像里逐项直接改；这次推进的节点你是项目负责人，请在项目看板（先切到看板）把这张卡往前一列拖回（只能在同一大阶段内往前退，跨阶段不能退））";
+it("撤不掉②在回执里：带了自动推进，回执那行写「找 项目负责人 谁（或系统管理员）在节点卡“更多”里退回」，退节点那句不带链接", async () => {
+  const 推进 = "已自动推到 需求确认（这次写入已自动推进了节点，整次不能撤。画像项可在项目画像里逐项直接改；这次推进的节点你是项目负责人，请在项目页节点卡的“更多”里点“退回上一步”（只能在同一大阶段内往前退，跨阶段不能退））";
   const { page } = await 渲染并确认(390, "return {ok:true,退了:项们,没退:[],全退:false}", { 推进 });
   try {
     const 行 = page.locator("[data-testid=prop-done-push]");
     await 行.waitFor();
     expect(await 行.innerText()).toBe(推进);
-    expect(await 行.locator("a", { hasText: "项目看板" }).count()).toBe(1);
+    expect(await 行.locator("a").count()).toBe(1);
   } finally { await page.close(); }
 });

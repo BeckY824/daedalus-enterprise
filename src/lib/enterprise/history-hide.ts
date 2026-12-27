@@ -49,10 +49,12 @@ export function 库里有历史隐藏标记(): Promise<boolean> {
  * 已有完成撤回记录（detail.类 = 「撤回」、撤的批次 = 该批次、完成 = true）的批次不计入（全撤完 N = 0）。
  * 没有汇总行（别的库 / 没跑过脚本）才回退数现在带标记、没进回收站的项目。0 不显示；3 秒短缓存。文字见 system-created.ts 已排除历史导入字
  */
+// 汇总行和撤回行都是 entity='Project'、entityId 空（脚本这么写的）：下面两句带上这两个条件走 (entity, entityId) 索引。
+// 不带就整表扫 AuditLog（几十万行、几百 MB），磁盘缓存冷时复盘页要等几十秒（T-1307）。+at 是不让它改走 at 索引逐行回表
 const 批次汇总前缀 = "e62k-";
 export async function 数已排除历史导入(): Promise<number> {
   return 缓存分组数("history-hide:count", [], async () => {
-    const 汇总 = await prisma.$queryRaw<{ detail: string }[]>`SELECT detail FROM AuditLog WHERE json_valid(detail) AND json_extract(detail, '$.类') = '写入' AND substr(json_extract(detail, '$.批次'), 1, 5) = ${批次汇总前缀} ORDER BY at DESC`;
+    const 汇总 = await prisma.$queryRaw<{ detail: string }[]>`SELECT detail FROM AuditLog WHERE entity = 'Project' AND entityId IS NULL AND json_valid(detail) AND json_extract(detail, '$.类') = '写入' AND substr(json_extract(detail, '$.批次'), 1, 5) = ${批次汇总前缀} ORDER BY +at DESC, rowid DESC`;
     // 按批次去重（同一批次多条取最新，已按 at 倒序，第一条即最新），各批次的计划相加
     const 各批 = new Map<string, number>();
     for (const 行 of 汇总) {
@@ -64,7 +66,7 @@ export async function 数已排除历史导入(): Promise<number> {
     }
     if (各批.size) {
       // 已有完成撤回记录的批次，标记已全撤，不再计入
-      const 撤 = await prisma.$queryRaw<{ b: string }[]>`SELECT DISTINCT json_extract(detail, '$.撤的批次') AS b FROM AuditLog WHERE json_valid(detail) AND json_extract(detail, '$.类') = '撤回' AND json_extract(detail, '$.完成') = 1`;
+      const 撤 = await prisma.$queryRaw<{ b: string }[]>`SELECT DISTINCT json_extract(detail, '$.撤的批次') AS b FROM AuditLog WHERE entity = 'Project' AND entityId IS NULL AND json_valid(detail) AND json_extract(detail, '$.类') = '撤回' AND json_extract(detail, '$.完成') = 1`;
       for (const { b } of 撤) 各批.delete(String(b));
       let 合 = 0;
       for (const n of 各批.values()) 合 += n;

@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "stub", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `import React from 'react';import {createRoot} from 'react-dom/client';
     import C from '@/app/(app)/projects/[id]/finance/ContractExtraCard';
-    createRoot(document.getElementById('root')).render(<C projectId="p1" 数据={{版:'',零合同:{币:'CNY'},无定金:false,能设无定金:true,件们:[],能确认:false,展开:false,能退回:false,能请重传:false,重传版:''}}/>);`, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
+    createRoot(document.getElementById('root')).render(<C projectId="p1" 数据={window.数??{版:'',零合同:{币:'CNY'},无定金:false,能设无定金:true,件们:[],能确认:false,展开:false,能退回:false,能请重传:false,重传版:''}}/>);`, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -43,5 +43,19 @@ it("合同金额是 0：话下面就能改，交的是合同金额和币种", as
   await page.getByRole("textbox", { name: "改合同金额" }).or(page.getByRole("spinbutton", { name: "改合同金额" })).fill("500");
   await page.getByRole("button", { name: "保存合同金额" }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { 交过?: unknown }).交过)).toEqual([["p1", { contractAmount: 500, contractCurrency: "CNY" }]]);
+  await page.close();
+});
+
+it("财务退回后只留「已退回」一行：没有钮，390 宽长原因换行不出屏", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 } }); page.setDefaultTimeout(5000);
+  await page.route("http://card.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://card.test");
+  await page.addStyleTag({ path: "src/app/(app)/projects/[id]/contract-card.css" });
+  await page.evaluate(() => { Object.assign(window, { 数: { 版: "", 无定金: false, 能设无定金: false, 件们: [], 能确认: false, 展开: false, 能退回: false, 能请重传: false, 重传版: "", 退回原因: "x".repeat(300), 财务看: true } }); });
+  await page.addScriptTag({ content: bundle });
+  await page.getByText(/^已退回：/).waitFor();
+  expect(await page.getByText("财务退回订单确认").count()).toBe(0);
+  expect(await page.getByRole("button").count()).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.close();
 });

@@ -2,8 +2,13 @@
  * 计划卡上的日期早于今天（T-1233）：清空，让人在卡上补。只管计划卡的日期栏；沟通记录、寄样、交期这些字一个字不动。
  * 跨年时模型会把年份写成今年（年底说「下周三」写成今年 1 月）：加一年就落在今天起 180 天内的，是年份写错，改正，不清空。
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import dayjs from "dayjs";
 import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+
+/** 前些天的旧聊天（压缩包）：过去的日子就是过去的，不往明年改，照旧清空（T-1255） */
+const 不加年 = new AsyncLocalStorage<true>();
+export const 按旧聊天拟 = <T>(跑: () => T): T => 不加年.run(true, 跑);
 
 export function 去过期日子<T extends object>(卡: T, 今天 = dayjs()): { 卡: T; 注?: string } {
   const { kind, plannedAt } = 卡 as { kind?: unknown; plannedAt?: unknown };
@@ -14,6 +19,6 @@ export function 去过期日子<T extends object>(卡: T, 今天 = dayjs()): { �
   if (!那天 || 那天 >= 今日) return { 卡 };
   const 明年 = `${Number(那天.slice(0, 4)) + 1}${那天.slice(4)}`;
   const 隔几天 = dayjs(明年).diff(dayjs(今日), "day");
-  if (明年 >= 今日 && 隔几天 <= 180) return { 卡: { ...卡, plannedAt: plannedAt.replace(/^\d{4}/, (y) => String(Number(y) + 1)) }, 注: `计划日期的年份已改正为 ${明年}；回答里照这个日期说` };
+  if (!不加年.getStore() && 明年 >= 今日 && 隔几天 <= 180) return { 卡: { ...卡, plannedAt: plannedAt.replace(/^\d{4}/, (y) => String(Number(y) + 1)) }, 注: `计划日期的年份已改正为 ${明年}；回答里照这个日期说` };
   return { 卡: { ...卡, plannedAt: "" }, 注: `计划日期 ${那天.slice(5)} 早于今天，卡上的时间已清空、让人在卡上补；回答里照实这么说，问一句指的是哪一天` };
 }

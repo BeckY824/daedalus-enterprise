@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("next/navigation", async (原) => ({ ...(await 原<object>()), useRouter: () => ({ refresh() {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
@@ -23,6 +24,7 @@ import { 退款话 } from "@/lib/project/finance-board/refund-db";
 import { 登记话 } from "@/lib/project/finance-board/refund-new";
 import { 取消话 } from "@/lib/project/finance-board/cancel-db";
 import { 读退款卡 } from "@/lib/project/finance-board/refund-card";
+import { 读财务挂载 } from "@/app/(app)/projects/[id]/finance/load";
 import { 列已退 } from "@/lib/project/payment-db";
 import { execFileSync } from "node:child_process";
 import { 读财务待办 } from "@/lib/project/finance-board/board-todo";
@@ -40,6 +42,10 @@ import { query_records说明, TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 历史分析来源 } from "@/lib/project/system-created";
 import dayjs from "dayjs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import RefundCard from "@/app/(app)/projects/[id]/finance/RefundCard";
+import ProjectProposalFields from "@/components/ProjectProposalFields";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 别人: 人, 项目id = "";
@@ -81,6 +87,14 @@ const 取消项目 = async () => {
 };
 
 describe("登记退款", () => {
+  it("已经有一张在等确认、旧页再点：说登记过了；金额真超了照旧（T-1300）", async () => {
+    const p = await 确认(1300);
+    expect(await 登记(销售, p, 300)).toEqual({ ok: true });
+    for (const 谁 of [销售, 财务]) expect(await 登记(谁, p, 300)).toEqual({ ok: false, error: 登记话.登记过 });
+    expect(await 登记(销售, p, 100)).toEqual({ ok: false, error: 登记话.登记过 });
+    expect(await 登记(销售, p, 301)).toEqual({ ok: false, error: 登记话.超了 });
+    expect(await 单们()).toHaveLength(1);
+  });
   it("负责人、财务、系统管理员能登记，别的销售不能；只能退多收的部分", async () => {
     const p = await 确认(1300);
     expect(await 登记(别人, p, 10)).toMatchObject({ ok: false });
@@ -180,12 +194,62 @@ describe("普通单取消", () => {
     expect(await prisma.entProjectFinance.findUnique({ where: { projectId: 项目id } })).toMatchObject({ cancelStatus: null, cancelKeepAmount: null });
     expect(await 应收()).toBe(100000);
   });
+  it("留下填 0 就存 0、卡上写「约定一分不留」；清掉才是「没约定留下金额」", async () => {
+    await 取消项目();
+    expect(await 以(财务, () => 动.确认取消Action(项目id, { keep: 0, 清掉: true }))).toEqual({ ok: true });
+    const 画 = async () => renderToStaticMarkup(createElement(RefundCard, { projectId: 项目id, 数据: (await 卡(财务))! }));
+    expect(await prisma.entProjectFinance.findUnique({ where: { projectId: 项目id } })).toMatchObject({ cancelKeepAmount: 0, cancelKeepCurrency: "CNY" });
+    expect(await 画()).toContain("订单已取消 · 约定一分不留");
+    expect(await 应收()).toBe(0);
+    expect(await 以(财务, () => 动.改留下金额Action(项目id, { keep: null, 清掉: true, 看到留下: 0 }))).toEqual({ ok: true });
+    expect(await 画()).toContain("订单已取消 · 没约定留下金额");
+  });
   it("没约定就空着 = 应收 0；平台单拒", async () => {
     await 取消项目();
     expect(await 以(财务, () => 动.确认取消Action(项目id, { keep: null }))).toEqual({ ok: true });
     expect(await 应收()).toBe(0);
     await prisma.entProjectFinance.update({ where: { projectId: 项目id }, data: { platformOrder: true } });
     expect(await 以(财务, () => 动.改留下金额Action(项目id, { keep: 1 }))).toEqual({ ok: false, error: 取消话.平台单 });
+  });
+});
+
+describe("终止进程框那句话给不给（T-1295）", () => {
+  const 要核 = async () => 以(销售, async () => (await 读财务挂载({ me: 销售 as never, 规则: {} as never, org: null as never, p: await prisma.project.findUniqueOrThrow({ where: { id: 项目id } }) as never })).财务板块?.取消要核);
+  it("有合同或有过钱、平台单给；什么都没有、核过了、板块关着不给", async () => {
+    expect(await 要核()).toBe(true);
+    await prisma.project.update({ where: { id: 项目id }, data: { contractAmount: null } });
+    expect(await 要核()).toBeUndefined();
+    await 到账(1);
+    expect(await 要核()).toBe(true);
+    await prisma.entProjectFinance.create({ data: { projectId: 项目id, cancelStatus: "已核" } });
+    expect(await 要核()).toBeUndefined();
+    await prisma.entProjectFinance.update({ where: { projectId: 项目id }, data: { cancelStatus: null, platformOrder: true } });
+    await prisma.entProjectPayment.deleteMany({ where: { projectId: 项目id } });
+    expect(await 要核()).toBe(true);
+    await 开(false);
+    expect(await 要核()).toBeUndefined();
+  });
+});
+
+describe("X³ 确认卡那句话和项目页同一个判断（T-1300）", () => {
+  const 句 = "留下多少由财务确认，确认后应收按留下的算。";
+  const 出卡 = async (类: string) => {
+    for (const [id, name] of [["dispute-cancel", "纠纷取消"], ["stalled", "项目停滞"], ["void", "作废"]]) await prisma.projectExceptionCategory.upsert({ where: { id }, update: {}, create: { id, name, sort: 0 } });
+    await prisma.project.update({ where: { id: 项目id }, data: { phase: "订单", node: "生产备货" } });
+    const c = { userId: 销售.id, userName: 销售.name, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] as ({ 异常类别: string } & Record<string, unknown>)[] };
+    await 以(销售, () => TOOLS.find((t) => t.name === "propose_project_node")!.run({ project: "编造订单一", projectId: 项目id, 目标: "异常状态", 异常类别: 类, reason: "客户不要了" }, c as never));
+    expect(c.proposals).toHaveLength(1);
+    return renderToStaticMarkup(createElement(ProjectProposalFields, { draft: c.proposals[0] as never, setDraft: () => {} }));
+  };
+  it.each([["纠纷取消", true], ["作废", true], ["项目停滞", false]] as const)("要财务确认的单选%s：带不带 = %s", async (类, 带) => {
+    expect((await 出卡(类)).includes(句)).toBe(带);
+  });
+  it("核过了、板块关着：不带", async () => {
+    await prisma.entProjectFinance.create({ data: { projectId: 项目id, cancelStatus: "已核" } });
+    expect(await 出卡("作废")).not.toContain(句);
+    await prisma.entProjectFinance.delete({ where: { projectId: 项目id } });
+    await 开(false);
+    expect(await 出卡("作废")).not.toContain(句);
   });
 });
 

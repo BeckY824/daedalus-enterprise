@@ -331,7 +331,7 @@ describe("T-0859：合并行重算时去掉已完成的", () => {
     expect((await 合并行们(甲))[0]).toMatchObject({ title: "今天有 1 条跟进到期", kind: "跟进到期", readAt: null });
   });
 
-  it("全做完：这一行标已读、未读数归零，不新增；撤销完成后条数回来，但不重新变未读、不重发", async () => {
+  it("全做完：这一行标已读、未读数归零，不新增；撤销完成后条数回来、重标未读、不重发；之后人点了已读再扫不翻回", async () => {
     const a = await 昨天计划();
     await 到期提醒扫一遍(今早);
     expect(await 未读通知数(甲)).toBe(1);
@@ -342,8 +342,11 @@ describe("T-0859：合并行重算时去掉已完成的", () => {
     await 做完(a.id, false);
     expect(await 到期提醒扫一遍(五分后(2))).toBe(0);
     expect((await 合并行们(甲))[0].title).toBe("你有 1 条跟进已逾期、还没完成");
-    expect(await 未读通知数(甲)).toBe(0);
+    expect(await 未读通知数(甲)).toBe(1);
     expect(await prisma.entNotice.count()).toBe(总数);
+    await prisma.entNotice.updateMany({ where: { userId: 甲, readAt: null }, data: { readAt: 五分后(2) } });
+    await 到期提醒扫一遍(五分后(3));
+    expect(await 未读通知数(甲)).toBe(0);
   });
 
   it("全做完标了已读之后又有新到期的：照常重标未读，只写新的那条（没少发）", async () => {

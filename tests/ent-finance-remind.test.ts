@@ -170,6 +170,23 @@ describe("付款阶段到期", () => {
     await 财务提醒扫一遍(点(3));
     expect((await 铃(销售))[0].readAt).not.toBeNull();
   });
+  it.each(["系统刚标的", "人先读过"] as const)("收齐拿光、到账误记删掉又该催（%s）：同一行重标未读；之后人点已读、内容没变不翻回", async (读法) => {
+    await 建段(项目id, 1000, 20);
+    const 点 = (n: number) => new Date(第(20).getTime() + n * 时);
+    await 财务提醒扫一遍(点(0));
+    const [原] = await 铃(销售);
+    if (读法 === "人先读过") await prisma.entNotice.update({ where: { id: 原.id }, data: { readAt: 点(0) } });
+    const 款 = await 到账(项目id, 1000);
+    await 财务提醒扫一遍(点(1));
+    expect((await 铃(销售))[0].readAt).not.toBeNull();
+    await prisma.entProjectPayment.delete({ where: { id: 款.id } });
+    expect(await 财务提醒扫一遍(点(2))).toBe(0);
+    const [回] = await 铃(销售);
+    expect([回.id, 回.body, 回.readAt]).toEqual([原.id, 原.body, null]);
+    await prisma.entNotice.update({ where: { id: 原.id }, data: { readAt: 点(2) } });
+    await 财务提醒扫一遍(点(3));
+    expect((await 铃(销售))[0].readAt).toEqual(点(2));
+  });
   it("合并行少写了几条（两边同时扫、先扫的后写完）：下一遍按记号行改回来，不重标未读", async () => {
     await 建段(项目id, 1000, 20);
     await 财务提醒扫一遍(第(20));

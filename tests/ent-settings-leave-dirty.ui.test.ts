@@ -48,6 +48,35 @@ it("改了名字没保存，点左目录别的组：弹离开提示，留下就�
   } finally { await page.close(); }
 }, 60_000);
 
+for (const width of [1440, 1280, 390]) {
+  it(`离开提示条（${width} 宽）：电脑一行放完；手机钮并排、不超过两行（T-1313）`, async () => {
+    const { page, errors } = await 开页(browser, 页包, props("系统管理员"), width, "?tab=profile");
+    try {
+      const 名 = page.locator('[data-set-id="profile.name"]');
+      await 名.waitFor();
+      await 名.click();
+      await 名.press("End");
+      await page.keyboard.type("改");
+      await page.locator('[data-set-group="people"] .set-nav-grp').click();
+      const 条 = page.getByTestId("set-leave-guard");
+      await 条.waitFor();
+      const 量 = await 条.evaluate((el) => {
+        const 钮 = ["stay", "drop", "back"].map((k) => el.querySelector<HTMLElement>(`[data-testid=set-leave-${k}]`)!.getBoundingClientRect());
+        const 框 = el.getBoundingClientRect();
+        return { 高: Math.round(框.height), 钮顶: 钮.map((r) => Math.round(r.top)), 钮宽: 钮.map((r) => Math.round(r.width)), 左右: 钮.map((r) => [r.left, r.right]), 在条内: 钮.every((r) => r.left >= 框.left && r.right <= 框.right + 0.5) };
+      });
+      console.log(`[T-1313 离开条 ${width}] ${JSON.stringify({ 高: 量.高, 钮顶: 量.钮顶, 钮宽: 量.钮宽 })}`);
+      expect(new Set(量.钮顶).size).toBe(1);
+      expect(量.左右[0][1]).toBeLessThan(量.左右[1][0]);
+      expect(量.左右[1][1]).toBeLessThan(量.左右[2][0]);
+      expect(量.在条内).toBe(true);
+      // 电脑：8+40+8=56 一行；手机：字一段 + 钮一行
+      expect(量.高).toBeLessThanOrEqual(width >= 768 ? 60 : 110);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+}
+
 const 线索分配栏 = { 行: [], 不限额: false, 回收上限: { 超时: 3, 沉睡: null, 能自领公海: false, 能改: true } };
 
 it("线索分配卡里回收上限改了没保存：切组弹离开提示；beforeunload 只在脏时挂、改回来（干净）就摘", async () => {

@@ -6,6 +6,7 @@ import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
 import { 一律看得到底价 } from "@/lib/project/commission-db";
 import { 提成公式动作 } from "@/lib/project/settle-words";
 import { 权限组织 } from "./org";
+import { 出公海那一行动作 } from "./pool-exit-row";
 import type { 谁 } from "./permissions";
 
 /** 「改提成公式」的留痕带整份公式（T-0699）：从严，只给一律看得到底价的人（财务、系统管理员），不论隐藏开关开没开；没传看的人 = 不给 */
@@ -36,7 +37,7 @@ async function 读基(范围: NonNullable<日志范围>, 我?: 谁 | string): Pr
   const 藏 = await 藏的动作(我);
   const 基 = await prisma.auditLog.findMany({
     // ai_call = 每次调模型一行的用量明细（1214A-09，不给人看、数量大）：不进这份最近 200 条，免得把真正的操作挤出去
-    where: 范围.全部 ? { action: { notIn: ["ai_call", ...藏] } } : { userId: { in: 范围.人们 }, action: { notIn: ["ai_call", 费用值动作, ...藏] } },
+    where: 范围.全部 ? { action: { notIn: ["ai_call", 出公海那一行动作, ...藏] } } : { userId: { in: 范围.人们 }, action: { notIn: ["ai_call", 出公海那一行动作, 费用值动作, ...藏] } },
     orderBy: { at: "desc" },
     take: 日志取数上限,
   });

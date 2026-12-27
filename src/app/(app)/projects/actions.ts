@@ -95,7 +95,7 @@ import { 是导入项目 } from "@/lib/project/imported-db";
 import { 字典of, 是交付 } from "@/lib/project/stage-dict";
 import type { 回收预演底子 } from "@/lib/enterprise/recycle-text";
 import { 读团队 } from "@/lib/sync/client";
-import { 要写原因, 改节点问题, 本套位置, 节点序号, 下一步, type 位置 } from "@/lib/project/nodes";
+import { 要写原因, 改节点问题, 本套位置, 节点序号, 下一步, type 位置 } from "@/lib/project/nodes"; import { 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 记必填拦截, 认入口 } from "@/lib/project/required-block"; import { 计整次 } from "@/lib/project/step-timing";
 import { 存项目底价 } from "./commission-actions";
 import { 企业版推进关, 缺本节点沟通 } from "@/lib/project/stage-gates";
@@ -680,11 +680,11 @@ export async function 改项目节点(projectId: string, 到: 位置, 异常?: {
     const r = await 改节点(me, projectId, 到, 异, { 回原: true, 看到在: 记从, 入口: 认入口(入口), ...(签约日期 ? { 签约日期: String(签约日期) } : {}), ...(因.核附件原因 ? { 同事务: 附件钩子(projectId, 因.核附件原因, me.id, 异常?.凭证) } : {}), ...(因.手写原因 ? { 手写原因: 因.手写原因 } : {}), ...(期望在 ? { 期望在, 恢复下一步: 撤?.下一步 ?? null } : {}) });
     if (r.ok && r.变了) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, signDate: true, exceptionCategory: { select: { name: true } } } }); const 签 = 到.phase === "订单" && p?.signDate ? beijingDay(p.signDate) : null; // 232：进订单这一步的签约日期也进日志
-      const 类别 = 到.result === "异常状态" ? p?.exceptionCategory?.name ?? null : null;
+      const 类别 = 到.result === "异常状态" ? p?.exceptionCategory?.name ?? null : null, 企 = 企业版();
       await recordAudit({
         user: me, action: "update", entity: "Project", entityId: projectId,
-        summary: `项目「${p?.name ?? ""}」改到 ${到.phase}·${到.node}${到.result ? `（${到.result}${类别 ? `：${类别}` : ""}）` : ""}${签 ? `，签约日期 ${签}` : ""}`,
-        detail: { 阶段: 到.phase, 节点: 到.node, ...(签 ? { 签约日期: 签 } : {}), 结局: 到.result ?? null, 异常类别: 类别, 备注: 类别 || (企业版() && 要写原因(到.result)) ? 异?.备注?.trim() || null : null, ...(await 凭证detail(因.核附件原因, 异常?.凭证, me.id, projectId)) },
+        summary: `项目「${p?.name ?? ""}」改到 ${到.phase}·${到.node}${到.result ? `（${到.result}${类别 ? `：${类别}` : ""}）` : ""}${签 ? `，签约日期 ${签}` : ""}${期望在 && !到.result && !期望在.result && 节点序号(期望在, 字典of(企)) > 节点序号(到, 字典of(企)) ? "（退回）" : ""}`,
+        detail: { 阶段: 到.phase, 节点: 到.node, ...(签 ? { 签约日期: 签 } : {}), 结局: 到.result ?? null, 异常类别: 类别, 备注: 类别 || (企 && 要写原因(到.result)) ? 异?.备注?.trim() || null : null, ...(await 凭证detail(因.核附件原因, 异常?.凭证, me.id, projectId)) },
       });
       await 记这个项目的自动推进(me, projectId, r.自动推到);
       刷新项目(projectId, p?.customerId);
@@ -1570,7 +1570,7 @@ export type 项目沟通须知结果 =
   /** 卡点默认：能发卡点才给（F-跟进-08，表单摆卡点那一块）；null = 不摆 */
   | { ok: true; 能记: true; phase: string; 要下一步: boolean; 回收预演: 回收预演底子 | null; contactId: string | null; 卡点默认: 卡点默认 | null; 卡点原因们: string[];
     /** 记的人是组员（不是能改项目的人，11-19 客户答复）：下一步是负责人的格，表单不摆下一步、服务端也不写 */
-    组员记: boolean;
+    组员记: boolean; /** 项目上现在约的下一步（北京墙钟）；组员记、售后回访不给 */ 原约?: string | null;
     /**
      * 交付结清的项目（11-25 售后回访）：这条只能记售后回访——表单锁着「售后回访」标、保存带 售后回访: true，
      * 不摆下一步和卡点（要下一步 false、回收预演 null、卡点默认 null），下一步换成「下次回访（选填）」走客户跟进计划
@@ -1625,7 +1625,7 @@ export async function 项目沟通须知(projectId: string): Promise<项目沟�
     const 能发 = await 能发卡点(me, p.id);
     const 卡点默认 = 能发 ? await 读卡点默认() : null;
     const 卡点原因们 = 能发 ? await 可选原因们() : [];
-    return { ok: true, 能记: true, phase: p.phase, 要下一步, 回收预演, contactId: p.contactId ?? null, 卡点默认, 卡点原因们, 组员记 };
+    return { ok: true, 能记: true, phase: p.phase, 要下一步, 回收预演, contactId: p.contactId ?? null, 卡点默认, 卡点原因们, 组员记, 原约: 组员记 ? null : 下一步墙钟(p.nextStepAt) };
   } catch (e) { return 不在了(e); }
 }
 

@@ -95,6 +95,9 @@ html:has(.set-savebar), .set-body:has(> .set-savebar) { scroll-padding-bottom: 9
 @media (min-width: 768px) { .has-ai-fab .set-savebar { right: calc(var(--s4) * 2 + 40px); } }
 @media (max-width: 767px) { .set-savebar .ant-btn { min-height: var(--hit-touch); } .set-savebar { left: 8px; right: 8px; bottom: calc(72px + env(safe-area-inset-bottom, 0px) + var(--kb-lift, 0px)); } .set-savebar > span[role="status"]:first-child { flex: 1; min-width: 0; } }
 .set-leave { position: sticky; top: calc(var(--m-top-h, 0px) + var(--set-nav-h, 0px)); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: var(--s3, 12px); padding: 8px 12px; border-radius: var(--r-ctl); background: var(--warning-bg); color: var(--warning-text); font-size: var(--fs-note); }
+.set-leave-acts { display: flex; gap: 8px; margin-left: auto; }
+.set-leave .ant-btn { min-height: 40px; }
+@media (max-width: 767px) { .set-leave .ant-btn { min-height: var(--hit-touch); } }
 /*
   单栏（正文 <720 / ≤767）时 .set-nav 也吸顶（手机在顶栏 --m-top-h 底下，没有顶栏是 0），.set-leave 同样吸顶会整条盖住导航。取舍：只降 z-index 的话提示条会反过来被导航压住、看不见；
   所以让提示条吸在导航底下：top = 顶栏高 + 导航高度（--set-nav-h，由 .set 给，导航按它定死高度，不靠量）。两栏时没定义，回落 0。

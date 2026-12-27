@@ -67,7 +67,10 @@ export default function ChannelCascader({ 树, 当前, 常用们, 开, set开, s
           return path.some((n) => (n as 节点).label.toLowerCase().includes(k) || ((n as 节点).全称 ?? "").toLowerCase().includes(k));
         },
         // 搜出来的那一行写全称，比「属性 / 名称 / 来源」三段好认
-        render: (_输入, path) => (path[path.length - 1] as 节点).全称 ?? path.map((n) => (n as 节点).label).join(" / "),
+        render: (_输入, path) => {
+          const 末 = path[path.length - 1] as 节点;
+          return 末.全称 ? 末.全称 + (末.尾 ?? "") : path.map((n) => (n as 节点).label).join(" / ");
+        },
         limit: 50,
       }}
     />

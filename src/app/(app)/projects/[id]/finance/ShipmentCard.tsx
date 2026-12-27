@@ -84,6 +84,7 @@ export default function ShipmentCard({ projectId, 数据 }: { projectId: string;
           {!看 && 能.退回 && 钮("退回", () => 开({ k: "原因", 动: "退回" }))}
         </div>
       )}
+      {数据.退回话 && <div className="ship-line muted">{数据.退回话}</div>}
       {数据.单们.map((x) => (x.id === 当?.id ? <当前单 key={x.id} x={x} /> : (
         <div key={x.id} className="muted ship-line">第 {x.seq} 批 · {x.status} · {x.content || "—"}</div>
       )))}

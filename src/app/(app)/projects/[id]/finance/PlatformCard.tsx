@@ -55,7 +55,9 @@ export default function PlatformCard({ projectId, 数据 }: { projectId: string;
     const { amount, currency } = 稿值;
     // 留下金额按这单的订单币种记：带页面上看到的那个，和库里不一样服务端拒
     const 要留 = 框 === "改留下" || 框 === "确认取消";
-    if (框 === "改留下" && amount == null) return set错(看到.留下 == null ? "填一下留下多少" : "填一下留下多少；要清成没有点「清掉」");
+    // 本来没约定、空着保存 = 没改
+    if (框 === "改留下" && amount == null && 看到.留下 == null) { 稿.丢掉(); set框(null); return set错(null); }
+    if (框 === "改留下" && amount == null) return set错("填一下留下多少；要清成没有点「清掉」");
     if (要留 && amount === 0 && 问 !== "零") { set错(null); return set问("零"); }
     const 明说 = amount === 0 ? { 清掉: true } : {};
     const fn = 框 === "金额" ? () => 填订单金额Action(projectId, { amount: amount!, currency, 看到金额: 看到.金额, 看到币种: 看到.币种 })
@@ -82,7 +84,7 @@ export default function PlatformCard({ projectId, 数据 }: { projectId: string;
       <div className="plat-line">订单金额：{订单 ? 金额(订单.amount, 订单.currency) : "—"}</div>
       <div className="plat-line">{批 ? `在结算批次里 · ${批.结清 ? "这批已结清" : "这批还没结清"}` : "还没进批次"}</div>
       {退货 && <div className="plat-line">本单退货：{金额(退货.amount, 币)}（{退货.已确认 ? "财务已确认" : "等财务确认"}）</div>}
-      {取消 && <div className="plat-line">整单已取消 · {取消.留下 == null ? "没约定留下金额" : `留下 ${金额(取消.留下, 币)}`}</div>}
+      {取消 && <div className="plat-line">整单已取消 · {取消.留下 == null ? "没约定留下金额" : 取消.留下 === 0 ? "约定一分不留" : `留下 ${金额(取消.留下, 币)}`}</div>}
       {!订单 && <div className="muted">平台单请先填平台订单金额</div>}
       {数据.本人 && <div className="muted plat-line">平台订单记录请传到项目附件</div>}
       {!看 && !框 && (

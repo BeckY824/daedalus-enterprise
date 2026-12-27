@@ -12,6 +12,7 @@ import { notify, type 通知 } from "./notify";
 import { 记或发, 列项, 简种, type 汇总种 } from "./digest-round";
 import { 离职段 } from "./handover-db";
 import { 这条记了补位 } from "./invalid-makeup";
+import { 验证标题, 补验证待办 } from "./notice-verify-owner";
 import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 初判代判者, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "./org";
 import { 企业版 } from "./switch";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
@@ -117,6 +118,7 @@ export async function 分配通知(
   /** E-493：传了就站内照旧逐条记、飞书不在这里发，把每位接手人新记的行 id 和项目名交给调用方按人每轮合成（超时转出）；不传 = 老样子 */
   汇总?: (toUserId: string, ids: string[], 名们: string[]) => void,
 ): Promise<void> {
+  await 验证待办跟人();
   await 稳("分配通知", async () => {
     const 按人 = new Map<string, 分配条[]>();
     for (const c of 条们) if (c.toUserId && c.toUserId !== 谁点的.id) 按人.set(c.toUserId, [...(按人.get(c.toUserId) ?? []), c]);
@@ -377,6 +379,7 @@ export async function 看得到这些项目(userId: string, projectIds: readonly
  * 他在这些客户上的待办和计划不搬、还在他名下。离职的人本人、接手人、已停用的不发；一位同事一条（带走多个合成「N 个待分配项目」）
  */
 export async function 离职带走待分配通知(离职者: string, 接手人: string, 条们: readonly 同事待分配条[]): Promise<void> {
+  await 验证待办跟人();
   await 稳("离职带走待分配通知", async () => {
     const 按人 = new Map<string, 同事待分配条[]>();
     for (const x of 条们) if (x.原 && x.原 !== 离职者 && x.原 !== 接手人) 按人.set(x.原, [...(按人.get(x.原) ?? []), x]);
@@ -412,13 +415,6 @@ export async function 离职带走待分配通知(离职者: string, 接手人: 
 }
 
 /* ───────────────────────── 线索验证（P12） ───────────────────────── */
-
-const 验证标题: Record<待哪步, (项目: string) => string> = {
-  市场复核: (p) => `线索「${p}」判了无效，待你复核`,
-  总管理终判: (p) => `线索「${p}」待你最终确认`,
-  销售终验: (p) => `线索「${p}」管理员判了有效，待你确认`,
-  销售认领: (p) => `线索「${p}」管理员最终判了有效，待你认领`,
-};
 
 /**
  * 验证走了一步之后：现在等谁拍板就通知谁。
@@ -463,6 +459,10 @@ export async function 验证待办通知(me: 人, projectId: string): Promise<vo
       key: `verify:${projectId}:${步}:${v.updatedAt.getTime()}`,
     });
   });
+}
+
+export async function 验证待办跟人(): Promise<void> {
+  await 稳("验证待办跟人", 补验证待办);
 }
 
 /**
@@ -527,6 +527,7 @@ export async function 邀请通知(me: 人, projectId: string, userId: string): 
 
 /** 编辑项目改了负责人：通知新负责人 */
 export async function 转项目通知(me: 人, projectId: string): Promise<void> {
+  await 验证待办跟人();
   await 稳("转项目通知", async () => {
     const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, name: true, ownerId: true } }));
     if (!p || p.ownerId === me.id) return;
@@ -609,6 +610,7 @@ export type 交接事件 = "发起" | "已确认" | "已拒收" | "已撤回";
 export type 离职确认说 = { 段: string; 跳过: string };
 
 export async function 交接通知(me: 人, handoverId: string, 事件: 交接事件, 留下?: readonly 留下的活[], 实转?: readonly string[], 离职实?: 离职确认说): Promise<void> {
+  await 验证待办跟人();
   await 稳("交接通知", async () => {
     const h = await 看全部(() => prisma.entHandover.findUnique({ where: { id: handoverId } }));
     if (!h) return;
@@ -752,6 +754,7 @@ async function 收得到分配(toUserId: string): Promise<boolean> {
  * 单条链客户详情（负责人在那儿能看到全部联系方式），多条链客户列表。标题和正文都推到飞书，所以不放手机号
  */
 export async function 分给你通知(谁点的: 人, toUserId: string, customerIds: readonly string[], 项目名?: string, 留下: readonly 留下的活[] = []): Promise<void> {
+  await 验证待办跟人();
   await 稳("分给你通知", async () => {
     const ids = [...new Set(customerIds)];
     if (!ids.length || !toUserId || toUserId === 谁点的.id) return;
@@ -820,6 +823,7 @@ export async function 收回自动分配通知(接手人: string, projectId: str
  * 接手人本来就是这位客户的负责人，才链客户详情。自己留着不发
  */
 export async function 项目分给你通知(谁点的: 人, toUserId: string, projectId: string, 项目名: string, customerId: string, 留下?: 留下的活): Promise<void> {
+  await 验证待办跟人();
   await 稳("项目分给你通知", async () => {
     if (!toUserId || toUserId === 谁点的.id) return;
     if (!(await 收得到分配(toUserId))) return;
@@ -1021,6 +1025,7 @@ export async function 恢复到停用负责人通知(
 
 /** 直接改负责人（转给自己、规则关着）当场就换了：告诉原负责人一声（11-03 C3-3）。不发给操作人自己；新负责人走上面的 分给你通知 */
 export async function 改负责人通知(me: 人, 换了: readonly { customerId: string; 旧: string }[], 新: string, 异议客户?: ReadonlyMap<string, readonly { id: string }[]>): Promise<void> {
+  await 验证待办跟人();
   await 稳("改负责人通知", async () => {
     const 按人 = new Map<string, string[]>();
     for (const c of 换了) if (c.旧 !== me.id && c.旧 !== 新) 按人.set(c.旧, [...(按人.get(c.旧) ?? []), c.customerId]);

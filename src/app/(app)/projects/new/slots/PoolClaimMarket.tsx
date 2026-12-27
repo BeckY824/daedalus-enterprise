@@ -122,6 +122,8 @@ export default function PoolClaimMarket({ ref, 查, 类型, 渠道, 触点, 附�
   const 负责人 = C框?.ok ? C框.负责人名 : 查.出口C?.负责人名 ?? "";
   // 以服务端取框时重判的为准（键摆出来之后负责人可能刚被暂停 / 恢复）
   const 交销售 = C框?.ok ? C框.交销售 : !!查.出口C?.交销售;
+  // 红字、灰字只说这颗键；点撞号卡「是」带什么写在卡上
+  const C键字 = C框?.ok && C框.沉睡预告 ? "提交并重新分配" : C框?.ok && C框.没人接 ? "提交并通知" : 交销售 ? "请上级指定销售" : `在${负责人}名下新建线索`;
 
   async function 交(做: () => Promise<提交结果>, 兜底: string) {
     if (在交.current) return;
@@ -183,18 +185,18 @@ export default function PoolClaimMarket({ ref, 查, 类型, 渠道, 触点, 附�
       {重复 && (
         <WhyOff why={C缺} placement="topRight">
           <Button size="small" data-testid="repeat-inquiry" disabled={!!C缺} loading={交着} onClick={() => void 建()}>
-            {C框?.ok && C框.沉睡预告 ? "提交并重新分配" : C框?.ok && C框.没人接 ? "提交并通知" : 交销售 ? "请上级指定销售" : <>在{负责人}名下新建线索</>}
+            {C键字}
           </Button>
         </WhyOff>
       )}
       {下面 && (公海 || 重复) && createPortal(
         <div className="dc-claim-body" data-testid="market-recorded">
           {公海 && <span data-testid="dedupe-claim-tip">{指定态 ? 指定分配提示 : 按规则分配提示}</span>}
-          <span className="muted">这次只记渠道、对接人、这条沟通；项目、下一步等其余格子不写入
+          <span className="muted">{重复 ? `点「${C键字}」` : "这次"}只记渠道、对接人、这条沟通；项目、下一步等其余格子不写入
             {要框 && 框?.ok && <InfoTip text={指定 ? (新建 ? 指定领取新建说明 : 指定领取说明) : 新建 ? 查重领取新建说明 : 查重领取说明} />}
             {重复 && !(C框?.ok && C框.沉睡预告) && <InfoTip testid="repeat-inquiry-explain" text={出口C说明(负责人, 交销售)} />}
           </span>
-          {没记.length > 0 && <span className="cu-said cu-said-err" data-testid="market-unrecorded">已填的 {没记.join("、")} 不会记到这位{叫法}上</span>}
+          {没记.length > 0 && <span className="cu-said cu-said-err" data-testid="market-unrecorded">{重复 ? `点「${C键字}」不会带上已填的 ${没记.join("、")}` : `已填的 ${没记.join("、")} 不会记到这位${叫法}上`}</span>}
         </div>, 下面)}
       {下面 && 要框 && createPortal(
         <div className="dc-claim-body" data-testid="dedupe-claim-form">

@@ -18,6 +18,8 @@
    被右边四颗按钮挤到 3px，「钱同学」竖着一字一行（2026-09-28 走查时看到） */
 /* 详情页页头上面那一行「← 返回客户列表（第 N 页）」（员工反馈 1A，components/ListReturn.tsx）：单占一行，长了省略，不撑横滚 */
 .back-to-list-row { display: flex; min-width: 0; margin: -6px 0 6px; }
+/* 手机：返回钮 44 高的点击区上边会被固定顶栏盖掉 2px，这一行下移 2px，下边距同减，下面的内容不动（T-1267） */
+@media (max-width: 767px) { .back-to-list-row { margin: -4px 0 4px; } }
 .back-to-list { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; min-height: 24px; padding: 0 6px; margin-left: -6px; border-radius: var(--r-ctl);
   color: var(--text-muted); font-size: var(--fs-note); line-height: var(--lh-loose); text-decoration: none; }
 .back-to-list:hover, .back-to-list:focus-visible { color: var(--ink); background: var(--row-hover); }
@@ -158,8 +160,8 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .rec-mini-2 { flex-direction: column; align-items: stretch; gap: 2px; }
 .rec-mini-2 .rec-mini-n { flex: none; }
 /* 就地问「解除？」时那一排落到名字下面自成一行、只留问句：盖在名字上就看不出要解除哪一家 */
-.rec-mini-2 > .rec-mini-acts:has(.inlc-ask) { position: static; translate: none; justify-content: flex-end; padding-left: 0; background: none; opacity: 1; pointer-events: auto; }
-.rec-mini-2 > .rec-mini-acts:has(.inlc-ask) > .ant-btn { display: none; }
+.rec-mini-2 > .rec-mini-acts:has(.inlc[data-open]) { position: static; translate: none; justify-content: flex-end; padding-left: 0; background: none; opacity: 1; pointer-events: auto; }
+.rec-mini-2 > .rec-mini-acts:has(.inlc[data-open]) > .ant-btn { display: none; } .rec-mini-2 .inlc[data-open] > .inlc-btn, .rec-mini-2 .inlc:not([data-open]) > .inlc-ask { display: none; } /* 退场那份直接不画：不留垃圾桶残影、行高一步收 */
 /* 第二行的几段（阶段、金额、询盘日 / 确认日、付款方式、供应商）挤不下就折到下一行，不再撑出卡片（2026-10-19 客户 Windows 截图：
    雅黑比苹方宽，「客户确认｜已转订单｜US$ 49,250｜2026-10-15 询盘」越过了左栏右边框）。单独一段比整行还长（供应商全称）才省略，悬停看全文 */
 .rec-mini-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }

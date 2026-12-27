@@ -11,6 +11,7 @@ import { getBusiness } from "@/lib/business";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 数没填签约两类 } from "@/lib/project/home-cards-db";
 import { 项目现在, 项目一段, 数据页批次 } from "./project-stats";
+import { 带三率 } from "@/lib/enterprise/response-rates";
 import { 数已排除历史导入 } from "@/lib/enterprise/history-hide";
 import { 批次参数, 范围含六万批 } from "@/lib/project/import-batch";
 import { 读统计起算日 } from "@/lib/enterprise/stats-start";
@@ -233,7 +234,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
   const 一段 = 这一段(view, sp);
   // 没填签约那两个数照旧不在「未收窄范围」里算，和上面这组一起查
   const [[数, 唯一, 规则, 已排除, 异常], 没填] = await Promise.all([
-    统计按未收窄范围算(() => Promise.all([项目一段(一段.from, 一段.to, 一段.粒, 本位币, 范围, 批, user), 唯一负责人(), 生效组织规则(), 范围含六万批(批) ? 数已排除历史导入() : 0, 按人异常of(范围)])),
+    统计按未收窄范围算(() => Promise.all([项目一段(一段.from, 一段.to, 一段.粒, 本位币, 范围, 批, user).then((d) => 带三率(d, { from: 一段.from, to: 一段.to, 现在: dayjs().toDate(), 只看: 范围, 批 })), 唯一负责人(), 生效组织规则(), 范围含六万批(批) ? 数已排除历史导入() : 0, 按人异常of(范围)])),
     数没填签约两类(user, { 人: 范围, 批, 段: { gte: 一段.from, lte: 一段.to } }),
   ]);
   return (

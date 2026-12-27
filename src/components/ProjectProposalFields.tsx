@@ -19,6 +19,7 @@ import { 性别们 } from "@/lib/enterprise/customer-v2";
 import ReasonWrite from "@/components/ReasonWrite";
 import { 手写设定 } from "@/components/ReasonWriteGate";
 import { 手写来源, 卡上摆, 能判, 联系人可改, 跨阶段提醒, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
+import { 清取消金额话, 留下待核话 } from "@/lib/project/finance-board/states";
 
 /**
  * 全页面 AI 的项目类建议卡（project-proposals.ts）在卡片上的那几格。
@@ -65,6 +66,7 @@ export default function ProjectProposalFields({ draft, setDraft, 没存上 }: { 
           <F label="去哪一步">
             <span className="prop-f-v fulltext">{draft.到 ? `${draft.到.phase} · ${draft.到.node}${draft.到.result ? ` · ${draft.到.result}` : ""}` : draft.目标 || "—"}</span>
           </F>
+          {draft.清取消金额 && <span className="prop-f-warn" data-testid="prop-cancel-clear">会清掉：{清取消金额话}</span>}
           {/* 跨阶段退不回去：卡本来就要人点确认，这里只把后果写上 */}
           {跨阶段提醒(draft) && <span className="prop-f-warn" data-testid="prop-cross-phase">{跨阶段提醒(draft)}</span>}
           {摆.has("异常类别") && (
@@ -77,6 +79,7 @@ export default function ProjectProposalFields({ draft, setDraft, 没存上 }: { 
                 options={(draft.异常类别们 ?? []).map((v) => ({ value: v, label: v }))}
                 onChange={(v) => 设({ 异常类别: v })}
               />
+              {draft.留下待核类别?.includes(draft.异常类别) && <span role="note" className="prop-f-v muted">{留下待核话}</span>}
             </F>
           )}
           {摆.has("签约日期") && (

@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import type { 可选渠道 } from "@/components/ChannelPicker";
 import { 可选渠道条件, 主渠道入口们, 来源选项列, 带主属性 } from "@/lib/enterprise/channel-main";
 import { 是历史渠道, 渠道启用 } from "@/lib/enterprise/channel-main-core";
+import { 渠道清单打过码 } from "@/lib/enterprise/channel-mask";
 
 export async function 可选渠道们(选着?: string | null): Promise<可选渠道[]> {
   const 们 = 带主属性(await prisma.channel.findMany({
@@ -19,7 +20,7 @@ export async function 可选渠道们(选着?: string | null): Promise<可选渠
     orderBy: [{ active: "desc" }, { createdAt: "desc" }],
   }));
   // 只有主渠道（没有子渠道）的接在后面：占位行，存的时候才落成渠道（channel-main.ts 落到渠道）
-  return [...们, ...(await 主渠道入口们())];
+  return 渠道清单打过码([...们, ...(await 主渠道入口们())]); // 渠道名、主渠道里的号按看的人打（T-1200）
 }
 
 /** 列表「客户来源 / 渠道」筛选的选项：老客户、老项目还挂着停用的渠道，所以停用的也给（排在后面、标出来）；历史渠道照样能筛，标「（历史渠道）」 */

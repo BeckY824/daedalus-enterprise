@@ -52,7 +52,7 @@ function NextByProject({ 行, 只有我 }: { 行: 项目下一步[]; 只有我: 
           );
         })}
       </div>
-      {行.length > 显示 && <button type="button" className="btodo-col-more" onClick={() => set显示((n) => n + 项目每批)}>再看 {Math.min(项目每批, 行.length - 显示)} 个项目下一步（还有 {千分(行.length - 显示)}）</button>}
+      {行.length > 显示 && <button type="button" className="btodo-col-more" onClick={() => set显示((n) => n + 项目每批)}>再看 {Math.min(项目每批, 行.length - 显示)} 个项目下一步</button>}
     </>
   );
 }

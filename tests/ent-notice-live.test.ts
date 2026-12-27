@@ -17,6 +17,9 @@ vi.mock("@/lib/prisma", () => {
 });
 vi.mock("@/lib/team-scope", () => ({ 看全部: (f: () => unknown) => f() }));
 vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 读组织: async () => ({ 成员: new Map([["u1", { 角色们: ["sales"] }], ["u9", { 角色们: ["sales"] }], ["boss", { 角色们: ["director"] }]]), 离职上级: new Map([["gone", "u1"]]), 停用的: new Set(["gone"]) }) }));
+// 放行、备货、底价这些消息只有财务板块开着才办得了（T-1259，关着的另见 ent-finance-off-notice）
+vi.mock("@/lib/project/finance-board/switch", async (原) => ({ ...(await 原<object>()), 财务板块开着: () => true }));
 
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 
@@ -54,6 +57,15 @@ describe("消息现况", () => {
     expect(await 跑(["handover:a:发起", "handover:b:发起", "handover:c:发起"])).toEqual({ n0: { 态: "要办" }, n1: { 态: "已办", 话: "已改给别人" }, n2: { 态: "已办", 话: "已处理" } });
     库.表.状态 = [状("handover", "b", "待确认", null, "u1")];
     expect((await 跑(["handover:b:发起"])).n0).toEqual({ 态: "要办" });
+  });
+  it("线索待销售确认 / 认领：项目转走了 = 已转走；负责人停用归上级的照旧要办；复核那两步不看负责人", async () => {
+    库.表.project = [项目("a"), 项目("b", { ownerId: "u9" }), 项目("c", { ownerId: "gone" }), 项目("d", { ownerId: "u9" })];
+    库.表.状态 = [状("verify", "a", "销售终验"), 状("verify", "b", "销售认领"), 状("verify", "c", "销售终验"), 状("verify", "d", "总管理终判")];
+    expect(await 跑(["verify:a:销售终验:1", "verify:b:销售终验:1", "verify:c:销售认领:1", "verify:d:市场复核:1"])).toEqual({ n0: { 态: "要办" }, n1: { 态: "已办", 话: "已转走" }, n2: { 态: "要办" }, n3: { 态: "要办" } });
+  });
+  it("共享确认：点得了同意的要办；建的人、只被抄到的上级只看", async () => {
+    库.表.状态 = [状("share", "a", "待确认", null, "u9|u1"), 状("share", "b", "待确认", null, "u1|u9"), 状("share", "c", "待确认", null, "u9|u9")];
+    expect(await 跑(["share-confirm:remind:a", "share-confirm:remind:b", "share-confirm:ask:c:u1"])).toEqual({ n0: { 态: "要办" }, n1: { 态: "只看" }, n2: { 态: "只看" } });
   });
   it("点评过的项目有进展（只能点不再提醒）一律只看", async () => {
     expect((await 跑(["review-progress:p1:2001-03-05"])).n0).toEqual({ 态: "只看" });

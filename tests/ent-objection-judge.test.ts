@@ -215,6 +215,8 @@ describe("撤回 = 退回原负责人", () => {
     expect(记.reason).toContain("客户一直是我的");
     expect((await 通知们(接手.id)).filter((n) => n.title.includes("不再归你"))).toHaveLength(1);
     expect((await 通知们(销售.id)).filter((n) => n.title.includes("退回给你"))).toHaveLength(1);
+    // T-1269：原负责人就是客户负责人，同一件事只收说清结果的那一条
+    expect((await 通知们(销售.id)).filter((n) => n.dedupeKey?.startsWith("objection-done:")).map((n) => n.dedupeKey!.split(":").pop())).toEqual(["objector"]);
   });
 
   it("客户异议（审查 M4）：转让带走的客户级未完成计划、待办一并退回原负责人；已完成的不动；接手人转让后自己新建的不动", async () => {

@@ -47,7 +47,8 @@ export default function CopyValue({
 
   return (
     <span className="copy-val" style={style}>
-      <span className="copy-val-t" title={value}>{文字 ?? value}</span>
+      {/* 复制值就是屏幕上的字：整串放 data-tip，截了由 TruncTip 出浮层，不挂原生 title（会叠两个浮字） */}
+      <span className="copy-val-t" data-tip={文字 ? undefined : value} title={文字 ? value : undefined}>{文字 ?? value}</span>
       {!不给按钮 && (
         <button
           type="button"

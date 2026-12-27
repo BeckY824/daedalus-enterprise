@@ -437,7 +437,7 @@ function ChannelsView({
     if (!显示产出比分布) return m;
     const 组 = new Map<string, 渠道统计[]>();
     for (const r of 全部行) {
-      const k = r.platform ?? r.name;
+      const k = r.mainId ?? r.platform ?? r.name; // 按主渠道编号归组：打码后两个主渠道名可能一样
       (组.get(k) ?? 组.set(k, []).get(k)!).push(统计(r));
     }
     for (const [k, v] of 组) m.set(k, 产出比分布(v));
@@ -453,10 +453,10 @@ function ChannelsView({
           </Tooltip>
         ),
         key: `产出比${k}`, width: 128, align: "right" as const, 默认: false,
-        sorter: (a: Row, b2: Row) => (分布.get(a.platform ?? a.name)?.[k] ?? -1) - (分布.get(b2.platform ?? b2.name)?.[k] ?? -1),
+        sorter: (a: Row, b2: Row) => (分布.get(a.mainId ?? a.platform ?? a.name)?.[k] ?? -1) - (分布.get(b2.mainId ?? b2.platform ?? b2.name)?.[k] ?? -1),
         render: (_: unknown, r: Row) => {
           const 名 = r.platform ?? r.name;
-          const d = 分布.get(名);
+          const d = 分布.get(r.mainId ?? 名);
           return d ? (
             <Tooltip title={`「${名}」下 ${d.个数} 个来源能算产出比`}>
               <span className="chan-num">{d[k]}</span>
@@ -902,7 +902,7 @@ function ChannelsView({
 
       {改主 && <MainChannelEdit key={改主.id ?? "新"} 编辑={改主} users={users} 属性选项={属性选项} 子渠道数={改主.id ? 子渠道数.get(改主.id) ?? 0 : 0} onClose={() => set改主(null)} />}
 
-      {详情 && <ChannelDrawer key={详情.id} row={详情} 时段={时段} 时段名={有期 ? 时段字(期, 时段) : null} 先录={先录} 同名分布={显示产出比分布 ? (分布.get(详情.platform ?? 详情.name) ?? null) : undefined} 不问归属={不问归属} onClose={() => set详情id(null)} onEdit={能管 ? () => openForm(详情) : undefined} />}
+      {详情 && <ChannelDrawer key={详情.id} row={详情} 时段={时段} 时段名={有期 ? 时段字(期, 时段) : null} 先录={先录} 同名分布={显示产出比分布 ? (分布.get(详情.mainId ?? 详情.platform ?? 详情.name) ?? null) : undefined} 不问归属={不问归属} onClose={() => set详情id(null)} onEdit={能管 ? () => openForm(详情) : undefined} />}
 
       {open && (
         <Modal

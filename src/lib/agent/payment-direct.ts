@@ -1,7 +1,8 @@
 /**
  * 问回款由程序直接答：靠提示词约束模型改了三轮，真模型仍会补一句「已回款 ¥0」、算错还差多少、把别人的数进「你名下」。
  * 认得出的几种问法不问模型：数只用 回款合计（和数据页同一算法）算好的，可见范围走 query_records 同一套出口。
- * 宁可少接：带时间段、比较、为什么、指代、两件事、对上几位不同客户的，一律返回 null 照旧交给模型。
+ * 宁可少接：带时间段、为什么、指代、两件事、对上几位不同客户的，一律返回 null 照旧交给模型。
+ * 比较只接「两位客户谁回款多」（T-1256），见 比两位。
  * 不说还差多少、应收多少；任何情况不写 0 元。
  */
 import dayjs from "dayjs";
@@ -136,14 +137,25 @@ async function 我的(o: { userId: string; b: BusinessConfig }, 明细: boolean)
   return `您负责的项目：${数话(组, 笔们.length)}。${要列(明细, 笔们.length) ? `\n\n${逐笔(笔们, 本位币, "", (x) => 打.名(x.项目))}` : ""}${退款行(data, 本位币)}${另句([...外币话(笔们, 本位币), ...口径])}`;
 }
 
+/** 合计算的是哪几个项目、怎么称呼它们；单问一位和两位比较用同一套写法 */
+function 算哪些(料: 回款料, 打: Awaited<ReturnType<typeof 名字打码器>>) {
+  const 项目们 = 料.问到!.项目们;
+  const 客名 = (p: (typeof 项目们)[number]) => (p.客户 ? 打.名(p.客户, p.customerId) : "");
+  const 称 = (p: (typeof 项目们)[number]) => `项目「${打.名(p.项目, p.customerId)}」${p.客户 ? `（客户「${客名(p)}」）` : ""}`;
+  const 名们 = (们: typeof 项目们) => 们.map((p) => `「${打.名(p.项目, p.customerId)}」`).join("");
+  const 看得到 = 项目们.filter((p) => !p.钱看不到), 内 = 看得到.filter((p) => 料.计项目.has(p.id)), 计 = 内.length ? 内 : 看得到, 外 = 内.length ? 看得到.filter((p) => !料.计项目.has(p.id)) : [], 藏 = 项目们.filter((p) => p.钱看不到);
+  const 主 = !计.length ? "" : 计.length === 1 ? 称(计[0]) : `客户「${客名(计[0])}」的 ${计.length} 个项目${名们(计)}合计`;
+  const 外话 = 外.length ? [`项目${名们(外)}在公海或建档在统计起算日前，不计入合计`] : [];
+  return { 客名, 称, 名们, 计, 藏, 主, 外话 };
+}
+
 async function 成文(x: 查到, 明细: boolean, userId: string, 本位币: string): Promise<{ text: string; customers: 提到的客户[] }> {
   const { data, 料 } = x, 问到 = 料.问到!;
   const 打 = await 名字打码器(userId);
-  const 客名 = (p: (typeof 问到.项目们)[number]) => (p.客户 ? 打.名(p.客户, p.customerId) : "");
+  const { 客名, 称, 名们, 计, 藏, 主, 外话 } = 算哪些(料, 打);
   const customers = [...new Map(问到.项目们.filter((p) => p.客户).map((p) => [p.customerId, { id: p.customerId, name: 客名(p), followStatus: "" }])).values()];
   const 认错 = 问到.不是这位客户的 ? 打.名(问到.不是这位客户的.名) : "";
   const 回 = (text: string) => ({ text: `${认错 ? `按项目名「${认错}」对上的，不是客户「${认错}」的：` : ""}${text}`, customers });
-  const 称 = (p: (typeof 问到.项目们)[number]) => `项目「${打.名(p.项目, p.customerId)}」${p.客户 ? `（客户「${客名(p)}」）` : ""}`;
   if (typeof data.没有到账 === "string") return 回(data.没有到账);
   if (data.各项目回款) {
     const 全段 = (data.各项目回款 as 一组[]).map((组, i) => {
@@ -162,11 +174,9 @@ async function 成文(x: 查到, 明细: boolean, userId: string, 本位币: str
     const 段 = 全段.filter((_, i) => !有内 || 内[i]), 外 = 有内 ? 全段.filter((_, i) => !内[i]) : [];
     return 回(`${段.length > 1 ? `对上了 ${段.length} 个项目，分开列，不合计：\n\n` : ""}${段.join("\n")}${外.length ? `\n\n另有公海或统计起算日前的项目，不计入合计：\n${外.join("\n")}` : ""}${退款行(data, 本位币)}`);
   }
-  const 组 = data.回款合计 as 一组, 看得到 = 问到.项目们.filter((p) => !p.钱看不到), 内 = 看得到.filter((p) => 料.计项目.has(p.id)), 计 = 内.length ? 内 : 看得到, 外 = 内.length ? 看得到.filter((p) => !料.计项目.has(p.id)) : [], 藏 = 问到.项目们.filter((p) => p.钱看不到);
-  const 名们 = (们: typeof 计) => 们.map((p) => `「${打.名(p.项目, p.customerId)}」`).join("");
+  const 组 = data.回款合计 as 一组;
   if (!计.length) return 回(`${名们(藏)}的回款金额您看不到。`);
-  const 主 = 计.length === 1 ? 称(计[0]) : `客户「${客名(计[0])}」的 ${计.length} 个项目${名们(计)}合计`;
-  const 口径 = [...另说(组.口径), ...(藏.length ? [`${名们(藏)}的回款金额您看不到，没计入`] : []), ...(外.length ? [`项目${名们(外)}在公海或建档在统计起算日前，不计入合计`] : [])];
+  const 口径 = [...另说(组.口径), ...(藏.length ? [`${名们(藏)}的回款金额您看不到，没计入`] : []), ...外话];
   const 笔们 = 料.笔;
   if (!笔们.length && 料.未折.length) return 回(`${主}${原币话(料.未折, 本位币)}。${要列(明细, 料.未折.length) ? `\n\n${逐笔(料.未折, 本位币)}` : ""}${另句(去外币句(口径))}`);
   if (!笔们.length) return 回(`${主}没有计入合计的回款。${另句(口径)}`);
@@ -174,10 +184,81 @@ async function 成文(x: 查到, 明细: boolean, userId: string, 本位币: str
   return 回(`${主}${数话(组, 笔们.length)}。${要列(明细, 笔们.length) ? `\n\n${逐笔(笔们, 本位币, "", 哪个)}` : ""}${退款行(data, 本位币)}${另句([...外币话(笔们, 本位币), ...口径])}`);
 }
 
+const 问比 = new RegExp(`^(.{5,80}?)(?:哪个|哪位|哪家|谁)(?:的)?(?:回款|回的款|回了(?:的)?款)(?:的)?(?:更)?(?:多|少)(?:一点|一些)?(?:呢|啊)?${尾}`);
+const 比一下 = new RegExp(`^(?:比较|对比|比)(?:一下|下)?(.{5,80}?)的回款(?:金额|情况)?${尾}`);
+
+type 一位 = { id: string; 查到: 查到 };
+
+const 公司后缀 = /(?:集团)?(?:股份)?有限(?:责任)?公司$|集团$|公司$/;
+
+/** 比较只认完整客户名、简称，或去掉公司后缀的名字（只含其中几个字不认）：对到两位、对不上、这位的名字或任一项目的钱看不到 = null */
+async function 认客户(名: string, o: Parameters<typeof 查>[1]): Promise<一位 | null> {
+  if (名.length < 2 || (await 是人或部门(名))) return null;
+  const select = { id: true, name: true, shortName: true } as const;
+  let 们 = await prisma.customer.findMany({ where: { OR: [{ name: 名 }, { shortName: 名 }] }, select, take: 2 });
+  if (!们.length) 们 = (await prisma.customer.findMany({ where: { OR: [{ name: { startsWith: 名 } }, { shortName: { startsWith: 名 } }] }, select }))
+    .filter((x) => [x.name, x.shortName].some((n) => n?.replace(公司后缀, "") === 名));
+  if (们.length !== 1 || !们[0].name) return null;
+  const c = 们[0], r = await 查([{ 字段: "客户名称", 值: c.name! }], o);
+  const 问到 = r?.料.问到;
+  if (!r || !问到 || 问到.没列 || !问到.项目们.every((p) => p.customerId === c.id && p.客户 && !p.钱看不到)) return null;
+  return { id: c.id, 查到: r };
+}
+
+/** 名字里可能本来就带「和」「与」「跟」：整段就是一位客户、或者切得出不止一种，都不接 */
+async function 认两位(段: string, o: Parameters<typeof 查>[1]): Promise<[一位, 一位] | null> {
+  const 净 = (s: string) => s.replace(/[「」『』“”《》【】"＂'‘’]/g, "").trim();
+  if (await 认客户(净(段), o)) return null;
+  const 中: [一位, 一位][] = [];
+  for (const m of 段.matchAll(/[和与跟]/g)) {
+    const 甲 = await 认客户(净(段.slice(0, m.index)), o);
+    const 乙 = 甲 && (await 认客户(净(段.slice(m.index + 1)), o));
+    if (甲 && 乙 && 甲.id !== 乙.id) 中.push([甲, 乙]);
+  }
+  return 中.length === 1 ? 中[0] : null;
+}
+
+/** 两位客户比回款：数就是单问一位时的那份合计。任一方有没计入合计的回款，只给数和口径、不比；一方没有回款记录不下结论。
+ *  结论前固定带「按您看得到的项目算」，有没有看不到的项目都带 */
+async function 比两位(两: [一位, 一位], userId: string, 本位币: string): Promise<{ text: string; customers: 提到的客户[] }> {
+  const 打 = await 名字打码器(userId);
+  const 们 = 两.map((x) => {
+    const { data, 料 } = x.查到, { 客名, 计, 主, 外话 } = 算哪些(料, 打), 名 = 客名(计[0]);
+    const 组 = (data.回款合计 ?? {}) as 一组, 口径 = 另说(组.口径);
+    const 话 = [...外币话(料.笔, 本位币), ...(料.未折.length ? 去外币句(口径) : 口径), ...外话];
+    const 款 = [
+      ...(料.笔.length ? [数话(组, 料.笔.length)] : []),
+      ...(料.未折.length ? [原币话(料.未折, 本位币)] : []),
+    ].join("；另");
+    // 净额从合计文字里取回数，不另算
+    const 数 = 料.笔.length ? Number(String(组.净回款 ?? 组.已回款).replace(/[^\d.-]/g, "")) : null;
+    const 外币 = 料.未折.length > 0 || 口径.some((s) => /外币退款/.test(s));
+    return {
+      id: x.id, 名, 数, 外币, 缺: 口径.some((s) => s.startsWith("另有")),
+      行: `- ${款 ? 主 : 主.replace(/合计$/, "")}：${款 || (口径.length ? "没有计入合计的回款" : "没有回款记录")}${话.length ? `（${话.join("；")}）` : ""}`,
+    };
+  });
+  const [甲, 乙] = 们;
+  let 结 = "";
+  if (甲.外币 || 乙.外币) 结 = "有没折算的外币，不比大小。";
+  else if (甲.缺 || 乙.缺) 结 = "有回款没计入合计，不比大小。";
+  else if (甲.数 !== null && 乙.数 !== null) {
+    const 差 = Math.round((甲.数 - 乙.数) * 100) / 100;
+    const [多, 少] = 差 > 0 ? [甲, 乙] : [乙, 甲];
+    结 = 差 ? `客户「${多.名}」回款多，比客户「${少.名}」多 ${钱({ amount: Math.abs(差), currency: 本位币 }, 本位币)}。` : "两位回款一样多。";
+  }
+  return { text: `${们.map((x) => x.行).join("\n")}\n\n按您看得到的项目算${结 ? `，${结}` : "。"}`, customers: 们.map((x) => ({ id: x.id, name: x.名, followStatus: "" })) };
+}
+
 export async function 回款直答(o: { 问: string; user: { id: string; name: string }; b: BusinessConfig }): Promise<{ text: string; customers: 提到的客户[] } | null> {
+  const who = { userId: o.user.id, userName: o.user.name, b: o.b, 问: o.问 };
+  const q = o.问.trim().replace(套话, "");
+  const 比 = 要写东西(q) ? null : (问比.exec(q) ?? 比一下.exec(q));
+  // 认不出两位就照单问走：名字本身以「比」开头的客户问回款，不能在这里挡掉
+  const 两 = 比 && (await 认两位(比[1], who));
+  if (两) return 比两位(两, o.user.id, o.b.currency);
   const 问法 = 认回款问法(o.问);
   if (!问法) return null;
-  const who = { userId: o.user.id, userName: o.user.name, b: o.b, 问: o.问 };
   if (问法.我) return { text: await 我的(who, 问法.明细), customers: [] };
   if (await 是人或部门(问法.名)) return null;
   const 中 = await 对名字(问法.名, who, 问法.疑, 问法.类);

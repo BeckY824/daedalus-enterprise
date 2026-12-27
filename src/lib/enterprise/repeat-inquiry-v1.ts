@@ -8,6 +8,7 @@
  *
  * 活跃支只做：推一条沟通到现负责人名下 + 一条待办 + 提醒 / 超时加上级。不新建客户、不动归属、不收回、不分配；没有第二步。
  */
+import { 北京时刻话 } from "./cn-workday";
 import { createHmac } from "node:crypto";
 import { readSecretStrict } from "@/lib/secret";
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
@@ -234,7 +235,7 @@ export async function 窗内同号已推(我id: string, customerId: string, 号�
 export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触发: false } | { 触发: true; 重复: boolean; todoId: string | null; followUpId: string; 挂项目?: { id: string; name: string } | null }> {
   if (!企业版() || 参.我.id === 参.ownerId) return { 触发: false };
   const 现在 = 参.现在 ?? new Date();
-  const 内容 = [`来源：重复咨询`, 参.渠道 ? `渠道：${参.渠道}` : null, 参.联系人 ? `联系人：${参.联系人}` : null, 参.原文?.trim() ? `原文：${参.原文.trim().slice(0, 2000)}` : null, `录入人：${参.我.name}`, 参.号码 ? 查重键行(参.号码) : null, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
+  const 内容 = [`来源：重复咨询`, 参.渠道 ? `渠道：${参.渠道}` : null, 参.联系人 ? `联系人：${参.联系人}` : null, 参.原文?.trim() ? `原文：${参.原文.trim().slice(0, 2000)}` : null, `录入人：${参.我.name}`, 参.号码 ? 查重键行(参.号码) : null, `时间：${北京时刻话(现在)}`].filter(Boolean).join("\n");
   const 记 = await 看全部(() => 查完再写(async (tx) => {
     // 幂等：同一触发人 + 同一客户 + 同一负责人 10 分钟内已写过 = 重复提交（确认卡点「是」后再点建档、首页 AI 同提案执行两次），不再写沟通 / 通知 / 待办
     // 带 号码（关着 dedup-trace 的入口）时只认同号码的那条；开着时不带，行为不变

@@ -17,6 +17,8 @@ import { 判项目 } from "./feishu-project-pick";
 import { 回执客户名 } from "./feishu-receipt-names";
 import { 回执, type 回执发送 } from "./feishu-receipt";
 import type { 搜到客户 } from "./feishu-inbox";
+import { 认补拟, 后台补拟, type 补拟依赖 } from "./feishu-late-plan";
+import { 缺待办, 清别家补拟, 清别家补拟记, 并补拟 } from "./feishu-late-plan-state";
 
 export const 回复有效毫秒 = 30 * 60_000;
 const 一天毫秒 = 24 * 60 * 60_000;
@@ -47,7 +49,7 @@ export function 读短文字(rawContent: string, attachmentRef: string | null): 
   }
 }
 
-export type 回复依赖 = { 回执发?: 回执发送; 卡?: 发卡依赖; 搜?: (词: string, 我: { id: string }) => Promise<搜到客户[]> };
+export type 回复依赖 = { 出卡?: 补拟依赖["出卡"]; AI总限?: number; 回执发?: 回执发送; 卡?: 发卡依赖; 搜?: (词: string, 我: { id: string }) => Promise<搜到客户[]> };
 
 /** 卡上回显人家回的那句：夹着号码的（手机号）不回显，卡会留在飞书里 */
 const 回显 = (词: string): string => (/\d{7,}/.test(词) ? "你回复的内容" : `你回复的「${词.slice(0, 20)}」`);
@@ -143,15 +145,15 @@ export async function 按回复认客户(入: { 行: { id: string; senderExterna
       客户id = 们[0].id;
       const 项目 = await 判项目(入.我, 客户id, 入.现在).catch(() => null);
       const 要点 = String((旧.卡 as { kind?: string; content?: string } | null | undefined)?.kind === "add_followup" ? ((旧.卡 as { content?: string }).content ?? "") : "");
-      新态 = { ...去记(态), 模式: "写前确认", 选版: 入.现在, 客户名: await 回执客户名(客户id).catch(() => 们[0].name), 要点: 要点 || 态.AI要点 || 态.要点, ...(项目 ? { 项目 } : {}), 记忆话: `按${回显(词)}认出` };
+      新态 = { ...清别家补拟(去记(态), 客户id), 模式: "写前确认", 选版: 入.现在, 客户名: await 回执客户名(客户id).catch(() => 们[0].name), 要点: 要点 || 态.AI要点 || 态.要点, ...(项目 ? { 项目 } : {}), 记忆话: `按${回显(词)}认出` };
       新态.勾 = 项们of({ ...新态, 勾: undefined as never }).map((i) => i.键).concat(新态.去文字 ? [] : ["text"]);
-      新草 = { ...旧, 候选: [客户id], 原因: "已认出客户，等你确认", 卡片态: 新态 };
+      新草 = { ...旧, 补拟: 清别家补拟记(旧.补拟, 客户id), 候选: [客户id], 原因: "已认出客户，等你确认", 卡片态: 新态 };
     } else {
       const 列 = 们.slice(0, 5).map((c) => c.id);
       const 多 = 们.length - 5;
       const 话 = `按${回显(词)}找到 ${们.length >= 10 ? "多" : String(们.length)} 位，请选一位${多 > 0 ? `（${们.length >= 10 ? "还有 5 位以上" : `还有 ${多} 位`}没列出，请写全一点）` : ""}`;
-      新态 = { ...去记(态), 模式: "选人", 客户名: "", 选版: 入.现在, 要点: 话 };
-      新草 = { ...旧, 候选: 列, 候选全: [...new Set([...候全旧, ...候旧, ...列])], 原因: 话, 卡片态: 新态 };
+      新态 = { ...清别家补拟(去记(态), null), 模式: "选人", 客户名: "", 选版: 入.现在, 要点: 话 };
+      新草 = { ...旧, 补拟: undefined, 候选: 列, 候选全: [...new Set([...候全旧, ...候旧, ...列])], 原因: 话, 卡片态: 新态 };
       名们 = await 候选按钮文们(列, 入.我).catch(() => 们.slice(0, 5).map((c) => c.name));
     }
     const 换 = (await prisma.inboundCommunicationIngest.updateMany({ where: { id: 卡.id, status: "draft", draftJson: 底 }, data: { draftJson: JSON.stringify(新草), ...(客户id ? { customerId: 客户id } : {}) } })).count;
@@ -159,12 +161,23 @@ export async function 按回复认客户(入: { 行: { id: string; senderExterna
       // 先改库、再改飞书上的卡；换回原样也带条件（库里还是我刚写的那份才换，别处中间改过的不盖），客户号一并还原；卡改不成（返回 false 或抛错）就把库里的卡换回去、这条短句标「已看」、不标已忽略，回「没处理成，请再回一次」
       let 改成 = false;
       try {
-        const 画 = 画卡(新态, 名们, 搜索页链接());
+        // 回到同一位、这位已经拟过的：按那次结果画（没拟出就直接提示），不会再拟
+        const 画态 = !客户id || !缺待办(新态) ? 新态 : 新草.补拟 ? 并补拟(新态, 新草.补拟, 客户id) : { ...新态, 补拟中: true };
+        const 画 = 画卡(画态, 名们, 搜索页链接());
         改成 = await 更新卡(新态, 画, 依.卡);
       } catch (e) {
         console.warn(`[feishu-reply-name] 改卡出错 ${e instanceof Error ? e.message : ""}`);
       }
-      if (改成) { await 标已忽略(); return true; }
+      if (改成) {
+        await 标已忽略();
+        // 回名定下客户 = 点选客户：缺待办就按这位补拟
+        // 模型挂后台跑：这里在入站串行队列里，别人的消息不能排队等它
+        if (客户id) {
+          const { 再拟 } = await 认补拟(卡.id, "pick", 新态, 入.我, { ...依.卡, 出卡: 依.出卡, AI总限: 依.AI总限 }, 依.卡?.现在 ?? (() => 入.现在));
+          if (再拟) await 后台补拟(卡.id, 入.我, 再拟);
+        }
+        return true;
+      }
       await prisma.inboundCommunicationIngest.updateMany({ where: { id: 卡.id, status: "draft", draftJson: JSON.stringify(新草) }, data: { draftJson: 底 as string, customerId: 卡.原客户id } });
       // 短句标「已看」（不停在处理中）：飞书消息页能看到这一行，不当成还在处理的聊天
       await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入.行.id, status: "processing" }, data: { status: "seen" } }).catch(() => undefined);

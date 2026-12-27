@@ -102,12 +102,12 @@ async function 核对(): Promise<{ 过: boolean; 话: string }[]> {
     const org = await 读组织于(prisma);
     const 名单 = [...(org.指定人?.财务 ?? 开票列表财务)].filter((id) => org.成员.has(id) && 板块开着时在名单(id, org));
     const 看不全 = 名单.filter((id) => !((能看全部({ id } as never, org) || 兼读全部({ id } as never, org)) && !只看的人(org, id))).length;
-    const 缺率 = s.开关.find((x) => x.k === "payment-fx")!.生效 ? 0 : s.数.外币没汇率没确认;
+    const 汇率开着 = s.开关.find((x) => x.k === "payment-fx")!.生效, 缺率 = s.数.外币没汇率没确认;
     return [
       { 过: 名单.length > 0, 话: `财务名单里至少一位在职：在职 ${名单.length} 位` },
       { 过: 名单.length > 0 && 看不全 === 0, 话: `名单里在职财务都看得到全部项目：看不全 ${看不全} 位` },
       { 过: s.数.勾过没填金额 === 0, 话: `勾过「已开票」没填金额的项目：${s.数.勾过没填金额} 件` },
-      { 过: 缺率 === 0, 话: `外币回款缺汇率、回款汇率又没开：${缺率} 件` },
+      { 过: 汇率开着 || 缺率 === 0, 话: 汇率开着 ? `外币回款缺汇率：${缺率} 笔${缺率 ? "（回款汇率已开，不挡；财务确认前要先补）" : ""}` : `外币回款缺汇率、回款汇率又没开：${缺率} 件` },
     ];
   } finally {
     await prisma.$disconnect();

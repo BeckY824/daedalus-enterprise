@@ -19,9 +19,9 @@ import { 可重试, 没取到 } from "./retry-lazy";
 import { Input } from "antd";
 import { 子渠道名, 渠道显示名, 主渠道显示名 } from "@/lib/enterprise/channel-main-core";
 
-export type 可选渠道 = { id: string; name: string; attr: string | null; platform: string | null; active: boolean; /** 本人最近用过的前 3（1 起），只新建客户 / 新建项目时带 */ 常用序?: number };
+export type 可选渠道 = { id: string; name: string; attr: string | null; platform: string | null; active: boolean; mainId?: string | null; /** 只有打码后撞名的主渠道才带（lib/enterprise/channel-mask.ts） */ 主负责人?: string | null; /** 本人最近用过的前 3（1 起），只新建客户 / 新建项目时带 */ 常用序?: number };
 
-export type 节点 = { value: string; label: string; 全称?: string; children?: 节点[]; disabled?: boolean };
+export type 节点 = { value: string; label: string; 全称?: string; /** 打码后撞名时的「 · 负责人」，搜索结果里接在全称后 */ 尾?: string; children?: 节点[]; disabled?: boolean };
 
 export const 未分属性 = "未分属性";
 const 前缀 = { 属性: "attr:", 名称: "plat:" } as const;
@@ -39,20 +39,29 @@ export function 有渠道可选(channels: 可选渠道[], 选着?: string | null
 export function 两级渠道树(channels: 可选渠道[], 选着?: string | null): 节点[] {
   const 树: 节点[] = [];
   const 名们 = new Map<string, 节点>();
+  // 打码后两个主渠道可能同名（T-1200）：撞名的按主渠道编号分组，不撞的照旧按名
+  const 名下主 = new Map<string, Set<string>>();
+  for (const c of channels) {
+    const p = 主渠道显示名(c.name, c.platform);
+    if (c.mainId) 名下主.set(p, (名下主.get(p) ?? new Set()).add(c.mainId));
+  }
   for (const c of channels) {
     if (!c.active && c.id !== 选着) continue;
     // 第一列 = 主渠道：两层后 platform 就是主渠道名；老渠道没有的按竖线拆全称取前半段
     const p = 主渠道显示名(c.name, c.platform);
-    let 名 = 名们.get(p);
+    const 撞 = !!c.mainId && 名下主.get(p)!.size > 1;
+    const 键 = 撞 ? `${p}\u0000${c.mainId}` : p;
+    const 尾 = 撞 && c.主负责人 !== undefined ? ` · ${c.主负责人 ?? "无负责人"}` : "";
+    let 名 = 名们.get(键);
     if (!名) {
-      名 = { value: 前缀.名称 + p, label: p, children: [] };
-      名们.set(p, 名);
+      名 = { value: 前缀.名称 + 键, label: p + 尾, children: [], ...(尾 ? { 尾 } : {}) };
+      名们.set(键, 名);
       树.push(名);
     }
-    名.children!.push(叶(c));
+    名.children!.push({ ...叶(c), ...(尾 ? { 尾 } : {}) });
   }
-  // 只有一个来源、来源就是名称本身：第一列直接是这个渠道
-  return 树.map((名) => (名.children!.length === 1 && 名.children![0].全称 === 名.label ? 名.children![0] : 名));
+  // 只有一个来源、来源就是名称本身：第一列直接是这个渠道（撞名的尾巴跟着带上）
+  return 树.map((名) => (名.children!.length === 1 && 名.children![0].全称 + (名.尾 ?? "") === 名.label ? { ...名.children![0], label: 名.label } : 名));
 }
 
 /**

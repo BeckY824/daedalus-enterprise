@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "after-sale-complete-plan", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
-  stub(/^\.\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const saveFollowUp=async x=>{window.__存=x;return{ok:true,id:'f1'}};export const 撤销记一笔=async()=>({ok:true});export const 沟通可选项目=async(c,计划)=>{window.__问=计划;return window.__可选};"));
+  stub(/^\.\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const saveFollowUp=async x=>{if(window.__断网)throw new TypeError('Failed to fetch');window.__存=x;return{ok:true,id:'f1'}};export const 撤销记一笔=async()=>({ok:true});export const 沟通可选项目=async(c,计划)=>{window.__问=计划;return window.__可选};"));
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -136,4 +136,15 @@ it("有在推项目、或这条计划就是排的售后回访（T-0763）：不�
       expect(await page.getByRole("button", { name: "建一个培育项目" }).count()).toBe(0);
     } finally { await page.close(); }
   }
+});
+
+it("T-1281 断网点「保存并完成」：框里写是网络", async () => {
+  const { page, errors } = await 开({ ok: true, 项目们: 在推, 能建项目: true, 售后: [] });
+  try {
+    await page.evaluate(() => { Reflect.set(window, "__断网", true); });
+    await page.getByLabel("这次聊了什么").fill("回访了，用得挺好");
+    await page.getByRole("button", { name: /保存并完成/ }).click();
+    await page.getByRole("tooltip", { name: "网络断了一下，没连上服务器，请检查网络后再试" }).waitFor();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });

@@ -23,7 +23,7 @@ import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 北京日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 在一轮里, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
-import { 到期记号键前缀 } from "@/lib/enterprise/notify";
+import { 到期记号键前缀, 清空已读时刻 } from "@/lib/enterprise/notify";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 多合同开着 } from "../contracts-switch";
 import { 财务板块开着 } from "./switch";
@@ -264,8 +264,8 @@ async function 合并铃铛行(今: string, 还催: ReadonlySet<string> | null):
   const 键 = `${财务合并键前缀}${今}`;
   for (const [userId, 全] of 按人) {
     const 行 = 全.filter((r) => !还催 || !r.dedupeKey.startsWith(`${记号前缀}due:`) || 还催.has(`${userId}\n${r.dedupeKey}`));
-    // 一条不剩：标已读，不留一行未读催着已经没有的事（同 due-notice.ts）
-    if (!行.length) { await prisma.entNotice.updateMany({ where: { userId, dedupeKey: 键, readAt: null, createdAt: { lte: 全[全.length - 1].createdAt } }, data: { readAt: new Date() } }); continue; }
+    // 一条不剩：标已读，不留一行未读催着已经没有的事（同 due-notice.ts）；人读过的也改记成清空，回来时照样重标未读
+    if (!行.length) { await prisma.entNotice.updateMany({ where: { userId, dedupeKey: 键, createdAt: { lte: 全[全.length - 1].createdAt } }, data: { readAt: 清空已读时刻 } }); continue; }
     const 文 = 合并文(行.map((r) => ({ 标题: r.title, 正文: r.body })));
     const title = 通知文字打码(文.标题).slice(0, 200), body = 通知文字打码(文.正文).slice(0, 2000), link = 行[0].link;
     const 最新 = 行[行.length - 1].createdAt, id = randomUUID();
@@ -273,12 +273,14 @@ async function 合并铃铛行(今: string, 还催: ReadonlySet<string> | null):
       where: { userId_dedupeKey: { userId, dedupeKey: 键 } },
       create: { id, userId, kind: "财务提醒", title, body, link, dedupeKey: 键, createdAt: 最新, feishuStatus: "没推", feishuError: "站内合并行不推（飞书走汇总）" },
       update: {},
-      select: { id: true, createdAt: true, title: true, body: true },
+      select: { id: true, createdAt: true, title: true, body: true, readAt: true },
     });
     if (r.id === id) continue;
+    // 清空过又有内容了（到账误记删掉等）：重标未读。这一遍到期没扫成（还催 = null）时列的可能是已了结的，不翻
+    const 回来了 = !!还催 && r.readAt?.getTime() === 清空已读时刻.getTime();
     if (最新 > r.createdAt) await prisma.entNotice.update({ where: { id: r.id }, data: { title, body, link, readAt: null, createdAt: 最新 } });
     // 两边同时扫、先扫的后写完，会少几条：文字不同就改回来，不重标未读
-    else if (r.title !== title || r.body !== body) await prisma.entNotice.update({ where: { id: r.id }, data: { title, body, link } });
+    else if (回来了 || r.title !== title || r.body !== body) await prisma.entNotice.update({ where: { id: r.id }, data: { title, body, link, ...(回来了 ? { readAt: null } : {}) } });
   }
 }
 

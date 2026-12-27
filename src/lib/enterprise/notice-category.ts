@@ -1,6 +1,9 @@
 /** 消息页的分类对照表：每种通知 kind 归一类，没写到的进「系统」（tests/ent-messages.test.ts 守着：代码里发得出的 kind 都在表里） */
 export const 消息类别们 = ["线索分配", "跟进提醒", "回公海", "协作交接", "重复与合并", "财务提成", "系统"] as const;
 export type 消息类别 = (typeof 消息类别们)[number];
+/** 财务板块关着时，办不了的那些消息上写的话（finance-off.ts）。放这里：客户端也要认 */
+export const 财务关着话 = "财务板块已关";
+
 /** 分类栏里能选的（也是网址 ?c= 的取值） */
 export type 消息看 = "要处理" | "未读" | "全部" | 消息类别;
 

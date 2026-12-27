@@ -18,7 +18,8 @@ describe("默认出卡 围栏", () => {
     expect(见[0].question).toContain("<聊天记录>");
     expect(见[0].question).toContain("示例甲：要40座");
     expect(见[0].原话).toBe("示例甲：要40座");
-    expect(见[1].question).toBe("示例乙：普通文字");
+    expect(见[1].question).toMatch(/^【[^\n]*propose_plan[^\n]*】\n示例乙：普通文字$/);
+    expect(见[1].原话).toBe("示例乙：普通文字");
   });
   it("重出要点带客户：客户行在围栏外（聊天记录之前），聊天在围栏内，原话不含客户 id 和名字", async () => {
     见.length = 0;

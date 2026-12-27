@@ -4,7 +4,7 @@
  * 提醒行一直挂着（forceRender），各自没数据时画空——N = 真画出来的行 + 待办数（首页本来就数好的，不另查）。
  * 数字颜色：抽屉里有逾期的用逾期红，只有今天到期的用琥珀。到期 = 本人计划和待办，和 N 同一批（左栏角标另含项目下一步，这里不算）。
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { 可重试, 没取到 } from "@/components/retry-lazy";
 import SideDrawer from "@/components/kit/SideDrawer";
@@ -12,11 +12,15 @@ import SideDrawer from "@/components/kit/SideDrawer";
 /** 本人待办点开才取（首页首屏用不着） */
 const TodoList = 可重试(() => dynamic(() => import("./TodoList").catch(() => 没取到("待办")), { ssr: false, loading: () => <p className="notice-empty muted">正在读取…</p> }));
 
+const 无订阅 = () => () => {};
+
 export default function TodoChip({ children, 待办数 = 0, 到期, 相关客户, 句 }: { /** 首页欢迎态那一句（TodaySentence）：给了就拿它当打开抽屉的钮 */ 句?: ReactNode; children?: ReactNode; 待办数?: number; 到期?: { 逾期: number; 今天: number }; 相关客户?: () => string[] }) {
   const [层, set层] = useState<HTMLDivElement | null>(null);
   const [行数, set行数] = useState(0);
   const [开, set开] = useState(false);
   const [开过, set开过] = useState(false);
+  // 服务端画不出传送门：水合那一遍也不能画，否则整页对不上、整块重画（T-1302）；水合完马上预挂
+  const 水合了 = useSyncExternalStore(无订阅, () => true, () => false);
   const 钮 = useRef<HTMLButtonElement>(null);
   // 标题上的逾期数：列表取到前用首页数好的，取到后用它的（标完成跟着减）
   const [取到逾期, set取到逾期] = useState<number | null>(null);
@@ -49,7 +53,7 @@ export default function TodoChip({ children, 待办数 = 0, 到期, 相关客户
       </button>
       <SideDrawer
         open={开}
-        forceRender
+        forceRender={水合了}
         模块="名单"
         rootClassName="home-todo-drawer"
         title={逾期 > 0 ? `待办 · 逾期 ${逾期}` : "待办"}

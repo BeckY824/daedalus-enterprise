@@ -81,7 +81,7 @@ import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
 import { 项目画像项, 其他项, 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 读产品需求 } from "@/lib/project/profile-rules";
 import { 项目关联们 } from "@/lib/project/relate";
-import { 字段权限of } from "@/lib/enterprise/field-perm";
+import { 字段权限of } from "@/lib/enterprise/field-perm"; import { 改不了的话 } from "@/lib/enterprise/field-perm-table"; import { 上一步节点 } from "@/lib/project/node-back";
 import { 状态选项们, 状态下拉 } from "@/lib/enterprise/status-dict";
 import type { 项目画像 } from "./ProjectExtras";
 import { 取项目补画像记录们 } from "@/lib/project/profile-receipts";
@@ -654,7 +654,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
       时间: 时刻转北京墙钟(p.scheduledAssignAt)!, 给谁: p.scheduledAssignTo ? 叫(p.scheduledAssignTo) ?? "已不在的成员" : null, 能动: !!org && 能动定时(me, p, org), ...(!p.scheduledAssignTo && !自动分配能用() ? { 没开通: true as const } : {}),
     } } : {}), 要下一步, 能记沟通, ...(能记售后回访 ? { 能记售后回访: true } : {}), ...(能排下次回访 ? { 能排下次回访: true } : {}), 组员记沟通: 能记沟通 && !能改,
     // 组员加不加得了这位客户的联系人：和 saveContact 同两道（只读客户、客户事项挡）。加不了的，记沟通框不给「去加联系人」
-    ...(能记沟通 && !能改 && 露资料 && ((await 只读客户(defaultClient, p.customer)) || (await 客户事项挡(me, p.customerId))) ? { 联系人加不了: true as const } : {}), 可改沟通, 可删沟通, ...(本人候选.size ? { 服务器现在: 现在.toISOString() } : {}), 必填, ...财务挂, ...(导入订单豁免 ? { 导入订单豁免: true as const } : {}), 不给推, 不给推谁能推, 交付只在尾款, 能改节点: 节点能改, ...(企业 && p.customer.pool ? { 客户在公海: true } : {}), 能转让: 能转, ...(转让不给 ? { 转让不给 } : {}),
+    ...(能记沟通 && !能改 && 露资料 && ((await 只读客户(defaultClient, p.customer)) || (await 客户事项挡(me, p.customerId))) ? { 联系人加不了: true as const } : {}), 可改沟通, 可删沟通, ...(本人候选.size ? { 服务器现在: 现在.toISOString() } : {}), 必填, ...财务挂, ...(导入订单豁免 ? { 导入订单豁免: true as const } : {}), 不给推, 不给推谁能推, 交付只在尾款, 能改节点: 节点能改, ...(企业 && !占位 && !公海 && 能改节点(me, p, org) && !改不了的话(权限!, ["商机阶段"]) ? { 可退到: 上一步节点(现, 字典, 规则.阶段.隐藏潜客培育 === true, 合同后) ?? undefined } : {}), ...(企业 && p.customer.pool ? { 客户在公海: true } : {}), 能转让: 能转, ...(转让不给 ? { 转让不给 } : {}),
     // 转给谁以后自己还看得到（11-03 A5-3）：总管理、上级转给下属照样能看，提示不说「看不到」，转完也不跳回列表。
     // 按转完的样子算：转让走 换负责人，同时清待分配（owner-write.ts）——不清的话本线管理靠「待分配放开」看得到，会误算成转给圈外的人也还能看（#392 审查）
     ...(企业版() && 能转 && org && 原负责人在市场手里(org, p.ownerId) ? { 原是市场成员: true } : {}),

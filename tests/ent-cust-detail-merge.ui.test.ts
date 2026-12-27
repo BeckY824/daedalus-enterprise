@@ -706,10 +706,10 @@ it("中栏连体按钮：沟通（品牌蓝）、待办 / 卡点（描边）左�
       // 这份桩里卡点不能发（卡点.能发 = false）：左半不给，只剩右半
       ["展开当前卡点", "split-plain", [], true, 0, null],
     ]);
-    // 完成节点那颗还是原样：绿色连体、右半是「终止进程」下拉
+    // 完成节点那颗还是原样：绿色连体、右半是「更多进程操作」下拉
     const 完 = page.locator(".proj-stage-acts .split-btn.split-success");
     expect(await 完.getByRole("button", { name: "完成节点" }).count()).toBe(1);
-    expect(await 完.getByRole("button", { name: "终止进程" }).count()).toBe(1);
+    expect(await 完.getByRole("button", { name: "更多进程操作" }).count()).toBe(1);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -1629,12 +1629,14 @@ for (const 色 of ["light", "dark"] as const) {
         // 号码一整串不截
         const 号 = await page.locator(".rec-rail .rec-cg .rec-contact-num").evaluateAll(ls => ls.map(l => {
           const t = l.querySelector(".copy-val-t")!, b = l.querySelector(".copy-val-b")!;
-          return { 截: t.scrollWidth > t.clientWidth + 1, 同行: Math.abs(t.getBoundingClientRect().top + t.getBoundingClientRect().height / 2 - (b.getBoundingClientRect().top + b.getBoundingClientRect().height / 2)) < 2 };
+          return { 字: t.textContent!, 截: t.scrollWidth > t.clientWidth + 1, 同行: Math.abs(t.getBoundingClientRect().top + t.getBoundingClientRect().height / 2 - (b.getBoundingClientRect().top + b.getBoundingClientRect().height / 2)) < 2 };
         }));
         expect(号.length, 标).toBe(3);
         for (const x of 号) expect(x.截, 标).toBe(false);
         // 值那一列放得下就和号码同一行；这套桩 1280 / 1366 带名单、左栏只有约 230 宽，复制键照全站规矩挪到号码下一行（ent-record-left 量）
         if (w === 1920 || w === 390) for (const x of 号) expect(x.同行, 标).toBe(true);
+        // 11 位手机号各宽都和复制键同一行（T-1313：格子差 1 像素掉过行）
+        for (const x of 号) if (/^1\d{10}$/.test(x.字)) expect(x.同行, `${标} ${x.字}`).toBe(true);
         expect(m.横滚, 标).toBe(false);
         expect(errors).toEqual([]);
       } finally { await page.close(); }

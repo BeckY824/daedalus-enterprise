@@ -21,7 +21,8 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
-import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
+import { 确认重复咨询, 向导查号码 } from "@/app/(app)/customers/number-actions";
+import { 北京时刻话 } from "@/lib/enterprise/cn-workday";
 
 const 号码 = "13800138000";
 let 负责人 = "";
@@ -100,6 +101,8 @@ describe("确认卡「否」放行", () => {
 describe("确认重复咨询：建档向导来源材料兜底（服务端认来源，E-850 审查追加 7）", () => {
   it("台账 entry=建档向导：缺渠道 / 联系人 / 聊了什么任一样 → 拒（台账不改）；齐了过；前端传「建档向导」参数但台账不是向导来源 → 不作数（不拦）", async () => {
     const hit = await 造撞号("建档向导");
+    // 号码对不上任何联系人时联系人姓名才必填（T-1266）
+    await prisma.entDupeHit.update({ where: { id: hit.id }, data: { keyValue: "13900139000" } });
     const 缺 = await 确认重复咨询(hit.id, true, undefined, { 渠道: "展会", 联系人: "", 原文: "  " });
     expect(缺).toMatchObject({ ok: false, error: expect.stringContaining("联系人、聊了什么") });
     expect((await prisma.entDupeHit.findUniqueOrThrow({ where: { id: hit.id } })).repeatChoice).toBeNull();
@@ -182,5 +185,47 @@ describe("确认卡来源 = 建档向导：名撞卡、交错挂靠卡的台账�
     const 首页行 = 行们.find((r) => r.entry === null)!;
     expect(await 确认重复咨询(向导行.id, true, undefined, {})).toMatchObject({ ok: false });
     expect((await 确认重复咨询(首页行.id, true, undefined, {})).ok).toBe(true);
+  });
+});
+
+describe("撞上的号码就是这位客户已有的号（T-1266）", () => {
+  const 料 = { 渠道: "展会", 联系人: "", 原文: "问了报价" };
+  const 推过去的 = () => prisma.followUp.findFirstOrThrow({ where: { customerId: 客户id, content: { startsWith: "来源：重复咨询" } } });
+  const 查 = async () => (await 向导查号码("手机号", 号码) as { 挂靠: { 撞号id: string; 联系人免填?: true } }).挂靠;
+
+  it("联系人的号：卡上给 联系人免填，不填姓名能点「是」；正文写号码对应的联系人、北京时间，不露联系人姓名", async () => {
+    await prisma.contact.updateMany({ where: { customerId: 客户id }, data: { name: "编造孙" } });
+    const 卡 = await 查();
+    expect(卡.联系人免填).toBe(true);
+    expect(JSON.stringify(卡)).not.toContain("编造孙");
+    expect(await 确认重复咨询(卡.撞号id, true, undefined, 料)).toMatchObject({ ok: true });
+    const f = await 推过去的();
+    expect(f.content).toContain("\n联系人：号码对应的联系人\n");
+    expect(f.content).not.toContain("编造孙");
+    expect(f.content).toMatch(/\n时间：\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    expect(f.content.endsWith(`时间：${北京时刻话(f.occurredAt)}`)).toBe(true);
+    await 等通知推完();
+  });
+
+  it("就是客户电话（不在联系人里）：同样免填", async () => {
+    await prisma.contact.deleteMany({ where: { customerId: 客户id } });
+    await prisma.customer.update({ where: { id: 客户id }, data: { phone: 号码 } });
+    // 现在查号不再比客户电话格（E-260），老台账行直接造
+    const hit = await 造撞号("建档向导");
+    expect(await 确认重复咨询(hit.id, true, undefined, 料)).toMatchObject({ ok: true });
+    expect((await 推过去的()).content).toContain("\n联系人：号码对应的联系人\n");
+    await 等通知推完();
+  });
+
+  it("号码对得上但人填了姓名：照写填的", async () => {
+    const 卡 = await 查();
+    expect(await 确认重复咨询(卡.撞号id, true, undefined, { ...料, 联系人: "王经理" })).toMatchObject({ ok: true });
+    expect((await 推过去的()).content).toContain("\n联系人：王经理\n");
+    await 等通知推完();
+  });
+
+  it("按客户名撞上（没有号码对应）：不填联系人照旧拦", async () => {
+    const hit = await prisma.entDupeHit.create({ data: { userId: 录入人, keyType: "客户名", keyValue: "编的客户甲", customerId: 客户id, ownerId: 负责人, entry: "建档向导" } });
+    expect(await 确认重复咨询(hit.id, true, undefined, 料)).toMatchObject({ ok: false, error: expect.stringContaining("先把联系人填上") });
   });
 });

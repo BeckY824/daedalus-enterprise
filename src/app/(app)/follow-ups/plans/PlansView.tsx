@@ -21,6 +21,7 @@ import type { 轻行 as 轻列表行 } from "@/lib/plans-page";
 import { 类型对方式 } from "@/lib/follow-method";
 import { 解轻, type 紧轻 } from "@/lib/plans-light";
 import { toggleTask, completePlan, deletePlan, deleteTask } from "../../customers/[id]/actions";
+import { 给人看的错 } from "@/lib/action-error";
 import TaskForm from "../../customers/[id]/TaskForm";
 import NewPlanButton from "./NewPlanButton";
 import PlanForm from "../../customers/[id]/PlanForm";
@@ -450,11 +451,11 @@ export default 看别人时收(function PlansView({
   async function 完成(x: 事项) {
     记错(x.key, null);
     set刚完成((v) => [...v, x.key]);
-    const r = await (x.kind === "plan" ? completePlan(x.id) : toggleTask(x.id, true)).catch(() => ({ ok: false as const, error: "" })); // 断网：勾退回、写原因
+    const r = await (x.kind === "plan" ? completePlan(x.id) : toggleTask(x.id, true)).catch((e) => ({ ok: false as const, error: 给人看的错(e, "没完成成，请再试一次") })); // 断网：勾退回、行上说是网络
     if (!r.ok) {
       // 被挡：勾退回去，原因写在这一行上，不提示成功
       set刚完成((v) => v.filter((k) => k !== x.key));
-      记错(x.key, r.error || "没完成成，刷新看看");
+      记错(x.key, r.error || "没完成成，请再试一次");
       return;
     }
     // 顶部撤销条：撤销 = 反着做（改回未完成）。全站一条，换页它还在

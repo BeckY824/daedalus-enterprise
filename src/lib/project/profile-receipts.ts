@@ -16,6 +16,8 @@ import { 公海规则 } from "@/lib/enterprise/pool-rules";
 import { 历史负责人 } from "./pool-owner";
 import { 项目管不了话, 写入人管不了话, 推进下一步, 改过下一步, type 撤销指引 } from "./profile-undo-hint";
 import { 原负责人挡着 } from "./pool-owner";
+import { 合同锁列, 合同锁着 } from "./node-back";
+import { 改写合同列 } from "./contracts-db";
 import { 项目异议入口of } from "@/lib/enterprise/objection";
 import { dayjs } from "@/lib/utils";
 import type { 项目卡 } from "@/lib/agent/project-proposals";
@@ -100,7 +102,7 @@ type 写入项 = { 键: string; 旧: string[]; 新: string[] };
 export async function 取补画像记录们(projectId: string, 筛?: { 谁?: string; 审计号?: string; 条数?: number }, 看?: Parameters<typeof 能管项目>[0]): Promise<补画像记录[]> {
   if (!projectId) return [];
   const 项目号 = `"项目":${JSON.stringify(projectId)}`;
-  const 项目 = await prisma.project.findFirst({ where: { id: projectId }, select: { id: true, ...权限项目选, name: true, customerId: true, customer: { select: { name: true } }, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
+  const 项目 = await prisma.project.findFirst({ where: { id: projectId }, select: { id: true, ...权限项目选, ...合同锁列, name: true, customerId: true, customer: { select: { name: true } }, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
   if (!项目) return [];
   const org = await 权限组织();
   const 能管 = !!看 && 能管项目(看, 项目, org);
@@ -134,6 +136,7 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
   // 「又改过」的指引要查：谁、什么时候改的（画像编辑的操作日志只记改了哪几项，现值取库里此刻的）
   const 现 = 读现值(项目 as unknown as Record<string, unknown>);
   const 在公海 = !!项目.pooledAt;
+  const 合同锁 = 合同锁着((await 改写合同列([项目]))[0]); // 多合同开着：合同金额认合同表合计
   // 自己负责 = 仍是这个项目的负责人、只是角色变了没有编辑权：不写「已转给 <自己>」
   const 自己负责 = !!看 && !在公海 && 项目.ownerId === 看.id;
   const 负责人名 = 项目.ownerId && !在公海 && !自己负责 ? (await prisma.user.findUnique({ where: { id: 项目.ownerId }, select: { name: true } }))?.name ?? null : null;
@@ -190,7 +193,7 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
       const 异议 = await 取异议();
       指引.项目 = 项目管不了话({ 负责人名, 在公海, 自己负责, 只看话: 只看的人(org, 看.id) && 只看某人话, ...(await 取领情况()), ...(异议 ? { 异议 } : {}) });
     }
-    if (画.可撤 === false) 指引.推进 = 推进下一步({ 能管, 能看, 负责人名, 在公海, 自己负责, ...(在公海 && !能管 ? await 取领情况() : { 能领: false, 自己放的: false }) });
+    if (画.可撤 === false) 指引.推进 = 推进下一步({ 合同锁, 能管, 能看, 负责人名, 在公海, 自己负责, ...(在公海 && !能管 ? await 取领情况() : { 能领: false, 自己放的: false }) });
     for (const w of 写入) {
       if (项态[w.键] !== "改过") continue;
       指引.改过[w.键] = 改过下一步({
@@ -265,7 +268,7 @@ export async function 取项目补画像记录们(projectId: string, 看?: Param
 
 /** 撤销现况：这个人此刻管不管得了这个项目、现在谁负责、能不能领回（服务端撤销接口的失败文案用，口径和记录里的指引同一套） */
 export async function 取撤销现况(me: Parameters<typeof 能管项目>[0], projectId: string) {
-  const 项 = await prisma.project.findFirst({ where: { id: projectId }, select: { id: true, ...权限项目选 } });
+  const 项 = await prisma.project.findFirst({ where: { id: projectId }, select: { id: true, ...权限项目选, ...合同锁列 } });
   if (!项) return null;
   const org = await 权限组织();
   const 在公海 = !!项.pooledAt;
@@ -277,7 +280,7 @@ export async function 取撤销现况(me: Parameters<typeof 能管项目>[0], pr
   const 自己放的 = 在公海 && !公海规则.原负责人能领回 && (await 历史负责人(prisma, projectId)) === me.id;
   const 能领 = 在公海 && !自己放的 && !没设业务角色(org, me.id) && !只读角色(me, org) && 能领公海(me, org);
   const 口 = 负责人名 ? await 项目异议入口of(me.id, projectId) : null;
-  return { 能管, 能看, 在公海, 负责人名, 自己负责, 只看话: 只看的人(org, me.id) && 只看某人话, 自己放的, 能领, 异议id: 口 && !口.待裁定 ? 口.id : null, 待裁定: !!口?.待裁定 };
+  return { 合同锁: 合同锁着((await 改写合同列([项]))[0]), 能管, 能看, 在公海, 负责人名, 自己负责, 只看话: 只看的人(org, me.id) && 只看某人话, 自己放的, 能领, 异议id: 口 && !口.待裁定 ? 口.id : null, 待裁定: !!口?.待裁定 };
 }
 
 /** 一次补画像里「又改过」的各项的下一步（键 → 第二行；谁、什么时候改成了什么，查得到才写） */

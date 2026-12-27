@@ -18,12 +18,14 @@ import { 系统 } from "@/lib/project/timeout";
 import { 规则开着 } from "./rules";
 import { 读组织于 } from "./org";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 直属上级of, 离职直属上级, 是系统管理员of, type 组织 } from "./org-core";
+import { 直属上级of, type 组织 } from "./org-core";
 import { 不能当负责人话 } from "./permissions";
 import { 受线管的线, 新建别线话 } from "./owner-same-line-core";
 import { 系统管理员们 } from "./tri-state-people";
 import { notify } from "./notify";
 import { 看待确认 } from "./soft-delete-core";
+import { 确认人们, 能处理 } from "./share-confirm-who";
+export { 确认人们, 能处理 };
 import { 视图中跳过, 正在切换视图, 视图只读错误 } from "./view-as";
 import { 刷新公司自定日 } from "./cn-workday";
 import { 在夜里, 起链话 } from "./reply-overdue";
@@ -47,28 +49,11 @@ export type { 待确认行 };
 
 const 链接 = (projectId: string) => `/projects/${encodeURIComponent(projectId)}`;
 
-/**
- * 确认人：客户当前负责人（在职）→ 停用 / 离职则他的直属上级（离职上级）→ 没上级则系统管理员们。不存快照：客户交接给新负责人，待确认项自动跟着走。
- * 接手的上级正好是建的人：自己不能批自己建的（能处理 同一条），转系统管理员们（去掉他自己），不然待办落在他头上又点不了
- */
-export function 确认人们(org: 组织, 客户负责人: string | null | undefined, 建的人: string): string[] {
-  if (客户负责人 && org.成员.has(客户负责人)) return [客户负责人];
-  const 上 = 客户负责人 ? 离职直属上级(org, 客户负责人) : null;
-  return 上 && 上 !== 建的人 ? [上] : 系统管理员们(org).filter((x) => x !== 建的人);
-}
-
 /** 90 分钟提醒要抄的上级：负责人在职 = 他的直属上级（没上级转系统管理员）；负责人已停用 = 确认已转给上级，再抄系统管理员 */
 export function 抄送上级们(org: 组织, 客户负责人: string | null | undefined, 确认们: readonly string[]): string[] {
   const 上 = 客户负责人 && org.成员.has(客户负责人) ? 直属上级of(org, 客户负责人) : null;
   const 们 = 上 ? [上] : 系统管理员们(org);
   return 们.filter((x) => !确认们.includes(x));
-}
-
-/** 谁能同意 / 拒绝：确认人，和系统管理员（代为共享，E-1136 第 06 条：直属上级不放，负责人停用时才由上级接） */
-export function 能处理(org: 组织, 我: string, 客户负责人: string | null | undefined, 建的人: string): boolean {
-  // 系统管理员不能批自己建的（客户中途转到他名下的除外：那时他就是客户负责人）
-  if (建的人 === 我 && 客户负责人 !== 我) return false;
-  return 确认人们(org, 客户负责人, 建的人).includes(我) || 是系统管理员of(org, 我);
 }
 
 const 重试记号 = "\u0000重试";

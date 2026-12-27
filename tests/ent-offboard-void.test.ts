@@ -19,9 +19,10 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { deactivateUser, 停用清点 } from "@/app/(app)/settings/actions";
 import { 发起交一位客户, 读离职交接 } from "@/lib/enterprise/offboard-handover";
+import { 离职交接等谁 } from "@/lib/enterprise/handover-waiting";
 import { 挂移交 } from "@/lib/enterprise/transfer-recheck";
 import { 了结 } from "@/lib/enterprise/handover-db";
-import { 确认交接, 待确认的交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接, 拒收交接, 待确认的交接 } from "@/app/(app)/customers/handover-actions";
 
 let 系统: string, 总上级: string, 上级: string, 离职: string, 接手: string;
 let 号 = 0;
@@ -265,5 +266,50 @@ describe("含几位客户的旧转让里有几位作废了：写到名字（T-12
     expect(说).toContain(c.name);
     expect(说).toContain(e.name);
     expect(说).not.toContain(d.name);
+  });
+});
+
+describe("离职交接的几句提示", () => {
+  const 看 = async () => (await (当(上级), 读离职交接({ id: 上级, role: "SALES" })))[0];
+  const 交 = async (c: string, to: string) => {
+    当(上级);
+    expect(await 发起交一位客户({ id: 上级, role: "SALES" }, 离职, c, to)).toMatchObject({ ok: true });
+    return (await prisma.entHandover.findFirstOrThrow({ where: { kind: "离职", status: "待确认", toUserId: to } })).id;
+  };
+
+  it("等确认期间详情页拿得到接手人名字；没在交的客户没有", async () => {
+    const [a, b] = [await 建客户(离职), await 建客户(离职)];
+    await 停(离职);
+    expect(await 离职交接等谁(a.id, 离职)).toBeNull();
+    await 交(a.id, 接手);
+    expect(await 离职交接等谁(a.id, 离职)).toBe("taker");
+    expect(await 离职交接等谁(b.id, 离职)).toBeNull();
+  });
+
+  it("原定接手人写在行上；他拒收过就不预填、卡上留「拒收过」，交给别人确认后消失", async () => {
+    const [a, b] = [await 建客户(离职), await 建客户(离职)];
+    await 挂(离职, 接手, [a.id]);
+    await 停(离职);
+    let 卡 = await 看();
+    expect(卡.拒收过).toBeUndefined();
+    expect(卡.客户.find((c) => c.id === a.id)).toMatchObject({ 原接手: 接手, 原定: "taker" });
+    expect(卡.客户.find((c) => c.id === b.id)?.原定).toBeUndefined();
+
+    const h = await 交(a.id, 接手);
+    当(接手);
+    expect(await 拒收交接(h)).toMatchObject({ ok: true });
+    卡 = await 看();
+    expect(卡.拒收过).toEqual(["taker"]);
+    const 行 = 卡.客户.find((c) => c.id === a.id)!;
+    expect(行.原接手).toBeUndefined();
+    expect(行.原定).toBe("taker");
+
+    const h2 = await 交(a.id, 总上级);
+    expect((await 看()).拒收过).toEqual(["taker"]); // 重新交出去、还没确认：照旧留着
+    当(总上级);
+    expect(await 确认交接(h2)).toMatchObject({ ok: true });
+    卡 = await 看();
+    expect(卡.客户.map((c) => c.id)).toEqual([b.id]);
+    expect(卡.拒收过).toBeUndefined();
   });
 });

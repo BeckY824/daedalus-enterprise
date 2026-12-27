@@ -74,7 +74,7 @@ export function useHomeTurns({ 会话, scope, model, 模式, 上下文提示, �
   /**
    * 把这一问之前已经答完的几轮带上去，模型才接得住「他」「那个」「再约一下」。
    *
-   * 只取答完的：还在流的那条文本是半截的，喂回去只会让它照着半截往下编。
+   * 还在流的不带：文本是半截的，喂回去只会让它照着半截往下编。停下的带上，开头写明是停掉的半截（T-1219）。
    * 条数和长度这里先收一道，服务端还会再收一道——上下文是要按 token 付钱的，
    * 而且它会原样进 prompt，两边都不能只信对方。
    */
@@ -83,8 +83,11 @@ export function useHomeTurns({ 会话, scope, model, 模式, 上下文提示, �
     for (const t of turns) {
       if (t.id === 到) break;
       const job = getJob<StreamJob<AgentAnswer>>(`home:${t.id}`);
-      if (job?.status !== "done") continue;
-      const a = (job.value?.answer?.text ?? job.value?.text ?? "").trim();
+      const 停了 = job?.value?.停了 || job?.value?.answer?.停了;
+      if (job?.status !== "done" && !停了) continue;
+      const 字 = (job?.value?.answer?.text ?? job?.value?.text ?? "").trim();
+      // 记号放开头：服务端只留开头几百字
+      const a = !停了 ? 字 : 字 ? `（这一答被中途停掉了，下面只是半截，不是完整回答）${字}` : "（这一问还没回答就被停掉了）";
       if (a) out.push({ q: t.question, a });
     }
     return 挑上文轮(out, 问, 6); // 接着写时最早那句要求、断掉的那一答不被挤掉（T-0927）

@@ -5,6 +5,7 @@
  *   - 再进消息页照原样摆回去：位置认那一条（那条没了认相邻的）；办掉、读掉、被新消息挤出页外的，这一次仍留在原位，下次进来或换类才收走
  *   - 人在消息页上再点「消息」：回默认那一类的最上面
  */
+import { 财务关着话 } from "@/lib/enterprise/notice-category";
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { 带人 } from "@/lib/list-return";
 import { 闪一下 } from "@/lib/flash";
@@ -76,6 +77,9 @@ function 放锚(根: HTMLElement | null, 锚们: 锚[], y: number): boolean {
   框.scrollTop = 前 + 差;
   return Math.abs(框.scrollTop - 前) < 1;
 }
+
+/** 记着的要办行还留不留：现判说财务板块关了、办不了的，不按记着的样子摆回「要处理」（T-1259） */
+export const 还留要办 = (现况: 消息页数据["现况"], r: 通知行) => 现况[r.id]?.话 !== 财务关着话;
 
 /** 旧清单里有、新数据里没了、又该留着的，按原来的先后插回去 */
 function 插回(新: 通知行[], 旧: 通知行[], 留: (r: 通知行) => boolean): [通知行[], string[]] {
@@ -193,12 +197,12 @@ export function useMessagesPlace({ 根, 看, 数据, 展开的, 合并开, 结�
     };
   }, [根, 记, 停还原]);
 
-  /** 进页时调一次。回来的快照由页面自己摆回类、展开、页数；滚动这里管 */
-  const 进来 = useCallback((): 消息快照 | null => {
+  /** 进页时调一次。回来的快照由页面自己摆回类、展开、页数；滚动这里管。网址里写了类、和记着的不是一类 = 以网址为准，不摆 */
+  const 进来 = useCallback((网址类: string | null): 消息快照 | null => {
     进过.current = true;
     拉过.current = false;
     const v = 读快照();
-    if (!v) return null;
+    if (!v || (网址类 && v.看 !== 网址类)) return null;
     停还原();
     旧.current = v;
     点的.current = v.点;
@@ -247,7 +251,7 @@ export function useMessagesPlace({ 根, 看, 数据, 展开的, 合并开, 结�
     let 插要办: string[] = [], 插行们: string[] = [];
     if (v) {
       const 末 = r.行们.at(-1);
-      [要办, 插要办] = 插回(要办, v.要办, () => true);
+      [要办, 插要办] = 插回(要办, v.要办, (x) => 还留要办(r.现况, x));
       // 行们：「未读」里读掉的、被新消息挤出这几页的留；别的没了就是真没了
       [行们, 插行们] = 插回(行们, v.行们, (x) => r.看 === "未读" || (r.还有 && !!末 && x.createdAt <= 末.createdAt));
     }

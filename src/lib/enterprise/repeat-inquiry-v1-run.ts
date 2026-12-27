@@ -5,6 +5,7 @@
  * 活跃、沉睡、即将回收，只要客户负责人接不了（暂停 / 停用 / 到持有上限，同出口 C 一处判）→ 不推给他、不收回、不由系统挑人，交他的直属上级手动指定（T-0577，客户 E-1416 第 04 条）。
  * 公海 → 不在这里：照公海现有「查重领取 / 分配」走，本次录入人就是新项目创建人（原项目创建人只留历史、客户创建人不变）。
  */
+import { 北京时刻话 } from "./cn-workday";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -22,7 +23,7 @@ import { 该交上级的原因 } from "./repeat-inquiry";
 import { 没人接收尾 } from "./repeat-no-taker";
 import { 验号码 } from "./contact-format";
 import { 撞上的联系人 } from "./dedupe-claim";
-import { 新数据渠道不行, 认渠道值 } from "./channel-main";
+import { 新数据渠道不行, 认渠道值, 主渠道入口们 } from "./channel-main"; import { 有打码样子 } from "./name-restore";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 系统写沟通挂哪个项目, 按最近在跟排, 最近在跟们 } from "@/lib/project/follow-needs-project";
@@ -63,7 +64,7 @@ export function 规整材料(m: unknown): 咨询材料 {
 
 /** 沉睡支把这次材料（渠道、联系人、原文、录入人）记成一条沟通：分出去了写到项目上（归接手人）；没分出去先走系统写入模式找客户名下在推项目（T-0668：收回后一般没有了），0 个才写到客户上（归录入人） */
 export async function 记沉睡材料(我: { id: string; name: string }, customerId: string, 项目Id: string | null, 归: string, 入口: string, 材料: 咨询材料, 现在: Date): Promise<{ 挂项目: string | null; 挂了: boolean }> {
-  const 内容 = [`来源：重复咨询（客户已收回公海）`, 材料.渠道 ? `渠道：${材料.渠道}` : null, 材料.联系人 ? `联系人：${材料.联系人}` : null, 材料.原文 ? `原文：${材料.原文}` : null, `录入人：${我.name}`, 材料.号码 ? 查重键行(材料.号码) : null, `入口：${入口}`, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
+  const 内容 = [`来源：重复咨询（客户已收回公海）`, 材料.渠道 ? `渠道：${材料.渠道}` : null, 材料.联系人 ? `联系人：${材料.联系人}` : null, 材料.原文 ? `原文：${材料.原文}` : null, `录入人：${我.name}`, 材料.号码 ? 查重键行(材料.号码) : null, `入口：${入口}`, `时间：${北京时刻话(现在)}`].filter(Boolean).join("\n");
   let 挂到: { id: string; name: string } | null = null;
   try {
     await 看全部(async () => {
@@ -104,7 +105,10 @@ export async function 接不了转手动指定(我: { id: string; name: string }
   const 负责人名 = c.salesOwner?.name ?? "负责人";
   const 内容 = [材料.原文?.trim() || "老客户再次咨询（录入时没有填沟通内容）", 材料.联系人 ? `联系人：${材料.联系人}` : null, `入口：${入口}`].filter(Boolean).join("\n");
   // 渠道在这几个入口是名字或 ID、选填：认得出又能用才记 id，认不出只留名字（补建时来源留空）
-  const 渠 = 材料.渠道 ? await 认渠道值(材料.渠道, 我) : null;
+  let 渠 = 材料.渠道 ? await 认渠道值(材料.渠道, 我) : null;
+  // 只有主渠道的来源交来的是名字：按入口落成渠道，待补建存得上编号（T-1311）
+  const 主入口 = 渠 && !渠.id ? (await 主渠道入口们()).find((m) => m.name === 渠!.名) : null;
+  if (主入口) 渠 = await 认渠道值(主入口.id, 我);
   const 渠道id = 渠?.id && !(await 新数据渠道不行(渠.id)) ? 渠.id : null;
   const 验 = 材料.撞键 ? 验号码(材料.撞键.类型, 材料.撞键.值) : null;
   const 联系人 = 验?.ok ? await 看全部(() => 撞上的联系人(prisma, c.id, 验)) : null;
@@ -123,7 +127,12 @@ export async function 走重复咨询分支(我: { id: string; name: string }, c
   const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true } }));
   if (!c) return { 状态, 走了: "活跃支", 提示: "客户已经不在了，刷新看看", 已推: false };
   // 沟通正文、待补建记的都是渠道名，不是 ID
-  if (材料.渠道) 材料 = { ...材料, 渠道: (await 认渠道值(材料.渠道, 我)).名 };
+  if (材料.渠道) {
+    const 渠 = await 认渠道值(材料.渠道, 我);
+    // 打码名认不回唯一一条：什么都不写（T-1200）
+    if (!渠.id && 有打码样子(渠.名)) return { 状态, 走了: "活跃支", 提示: "卡上的渠道认不出是哪一个，请重新选渠道", 已推: false };
+    材料 = { ...材料, 渠道: 渠.名 };
+  }
   const 活跃 = async (): Promise<走分支结果> => {
     // 挂客户名下任一在推项目、推给那个项目的负责人；找不到项目就把沟通记在客户上（推给客户负责人）。录入人自己就是要推的那位 = 没人可推（不丢：回 已推 false，入口走原路径）
     const p = await 挂的项目(c.id, 我.id, 现在);

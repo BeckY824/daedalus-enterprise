@@ -5,7 +5,7 @@
  */
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useBusyRefresh } from "@/lib/busy-refresh";
 import { Button, Input, Segmented, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { useConsequence } from "@/components/ConsequenceDialog";
@@ -33,10 +33,9 @@ function ShipRelease({ projectId, 单, 数: 给的数, 追款人们, 默认追�
   /** 给了就由外面摆出错的话（单子处理完这个框会收走） */
   onError?: (error: string | null) => void;
 }) {
-  const router = useRouter();
   const [取的, set取的] = useState<放行数 | null>(null);
   const [错, set错] = useState<string | null>(null);
-  const [忙, set忙] = useState(false);
+  const [忙, set忙, 刷新] = useBusyRefresh(false);
   const [问, 问框] = useConsequence();
   const [草, set草] = useState({ verdict: "同意", reason: "", owedAmount: null as number | null, owedCurrency: 默认币, promisedDay: "", chasedById: 默认追款人 });
   const 稿 = useFormDraft({ 键: `发货放行:${单.id}`, 值: 草, 带回: (v) => set草((d) => ({ ...d, ...v })) });
@@ -57,7 +56,7 @@ function ShipRelease({ projectId, 单, 数: 给的数, 追款人们, 默认追�
       });
       说(r.ok ? null : r.error);
       if (r.ok) 稿.存好了();
-      router.refresh();
+      刷新();
       return r;
     } catch (e) {
       const error = 给人看的错(e, 没说原因, "保存");

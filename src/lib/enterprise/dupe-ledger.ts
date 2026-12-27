@@ -73,6 +73,8 @@ export type 撞号露出 = {
   重复咨询已选?: "确认重复咨询" | "填理由新建";
   /** 这个号码本人已有「已批准」的 30 天二次新建申请（E-850 r3）：确认卡显示已批准、保存放行 */
   二次新建已批准?: true;
+  /** 撞上的号码就是这位客户已有的号：点「是」联系人姓名免填（T-1266） */
+  联系人免填?: true;
 };
 
 /** 「小甲 · 销售成员 · 在职」 */
@@ -363,6 +365,7 @@ async function 撞上客户记(
     负责人,
     ...(组 ? { 同组: 组 } : {}),
     ...(!组 && ["手机号", "邮箱", "微信", "旺旺ID"].includes(键类型) && (await (await import("./repeat-inquiry-v1")).已批准二次新建可放行(prisma, 我, [c.id], 键值)) ? { 二次新建已批准: true as const } : {}),
+    ...(!组 && (await (await import("./repeat-contact")).号码对得上客户(c.id, 键类型, 键值)) ? { 联系人免填: true as const } : {}),
     ...(行?.action === "申请挂靠" ? { 已申请: true as const } : {}),
     ...(组 ? {} : { 客户状态: await (await import("./repeat-inquiry-v1")).客户当前状态(c.id).catch(() => "活跃" as const) }),
   };

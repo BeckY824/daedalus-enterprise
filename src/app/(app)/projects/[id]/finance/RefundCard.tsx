@@ -63,6 +63,8 @@ export default function RefundCard({ projectId, 数据 }: { projectId: string; �
   const 交取消 = () => {
     if (!取消) return;
     const amount = 稿值.amount;
+    // 本来没约定、空着保存 = 没改
+    if (!取消.能确认 && amount == null && 看到 == null) return 收();
     if (取消.能改 && amount == null && 看到 != null && !清问) return set清问(true);
     const 明说 = 清问 || amount === 0 ? { 清掉: true } : {};
     if (amount === 0 && !清问) return set清问(true);
@@ -104,13 +106,13 @@ export default function RefundCard({ projectId, 数据 }: { projectId: string; �
     <Card size="small" title="退款" data-testid="refund-card">
       {取消 && (
         <div className="rf-item" data-testid="refund-cancel">
-          <div className="rf-line">{取消.已核 ? `订单已取消 · ${取消.留下 == null ? "没约定留下金额" : `留下 ${金额(取消.留下, 取消.币)}`}` : "待核取消"}</div>
+          <div className="rf-line">{取消.已核 ? `订单已取消 · ${取消.留下 == null ? "没约定留下金额" : 取消.留下 === 0 ? "约定一分不留" : `留下 ${金额(取消.留下, 取消.币)}`}` : "待核取消"}</div>
           {框?.类 === "取消" ? (
             <div className="fin-ask-form" data-testid="refund-form">
               {稿.提示}
               <AmountInput 原因在格下 aria-label="留下金额（没约定就空着）" placeholder="留下金额（没约定就空着）" min={0} precision={2} className="fin-wide" currency={取消.币} value={稿值.amount} onChange={(v) => 改({ amount: v })} />
               {取消.能确认 && <div className="muted">确认后这单应收只按留下的金额算；项目改回进行中就恢复</div>}
-              {清问 && <div role="status">这单一分不留，再点一次</div>}
+              {清问 && <div role="status">{稿值.amount == null ? "清掉后就是没约定留下金额，再点一次" : "这单一分不留，再点一次"}</div>}
               <div className="rf-acts">
                 <Button type="primary" loading={忙 === "取消"} disabled={金额认不出(稿值.amount)} onClick={交取消}>{取消.能确认 ? "确认取消" : "保存"}</Button>
                 <Button onClick={收}>返回</Button>

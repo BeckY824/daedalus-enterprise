@@ -12,6 +12,7 @@
  * 只增不改不删；日志本身不与别的表建外键，这里同样不建。
  */
 import { 分片, 分段查 } from "@/lib/sql-chunk";
+import { 出公海那一行动作 } from "./pool-exit-row";
 import type { AuditLog, Prisma } from "@/generated/prisma";
 
 /** 3 列 × 300 = 900 个参数 */
@@ -53,8 +54,8 @@ export async function 按客户读操作记录(
   // 操作人们：只看这些人做的（销售管理 = 自己 + 下属，同设置 → 操作日志的范围）；不给 = 不限
   const 排 = [{ at: "desc" as const }, { id: "desc" as const }];
   const 直接 = 操作人们
-    ? await 分段查(操作人们, (段) => db.auditLog.findMany({ where: { entity: "Customer", entityId: customerId, userId: { in: 段 } }, orderBy: 排, take: 取几条 }))
-    : await db.auditLog.findMany({ where: { entity: "Customer", entityId: customerId }, orderBy: 排, take: 取几条 });
+    ? await 分段查(操作人们, (段) => db.auditLog.findMany({ where: { entity: "Customer", entityId: customerId, userId: { in: 段 }, action: { not: 出公海那一行动作 } }, orderBy: 排, take: 取几条 }))
+    : await db.auditLog.findMany({ where: { entity: "Customer", entityId: customerId, action: { not: 出公海那一行动作 } }, orderBy: 排, take: 取几条 });
   const 人 = 操作人们 ? new Set(操作人们) : null;
   const 批: AuditLog[] = [];
   for (const 段 of 分片(await 读对象的日志ids(db, "Customer", customerId))) {

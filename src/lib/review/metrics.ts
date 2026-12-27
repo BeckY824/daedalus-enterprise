@@ -111,7 +111,7 @@ export function 最远阶段(p: { phase: string; 到过阶段们?: string[] }): 
  * 线索→商机 / 商机→订单。同 channel-stats.ts 算转化：
  * 商机→订单的分子只数现在在订单的（划出订单的不算）；只数从「线索」起步的进线索→商机；导入时直接落在商机 / 订单的不进这一步的分母。
  */
-export function 渠道转化(项目们: readonly 统计用项目[]): { 线索转商机: 转化; 商机转订单: 转化 } {
+export function 渠道转化(项目们: readonly Pick<统计用项目, "phase" | "起步阶段" | "到过阶段们">[]): { 线索转商机: 转化; 商机转订单: 转化 } {
   const 比 = (分子: number, 分母: number): 转化 => ({ 分子, 分母, 比例: 分母 > 0 ? 分子 / 分母 : null });
   let 线索起 = 0, 线索到商机 = 0, 商机底 = 0, 商机到订单 = 0;
   for (const p of 项目们) {

@@ -23,7 +23,7 @@ import { 接收现在 } from "./receive-clock";
 import { 管理员暂停种of } from "./receive-pause";
 import { 规则, 按值判规则 } from "./rules";
 import { 已暂停, 回收上限key, 回收事件key, 回收解除key, 认回收上限, 认回收事件, 认回收解除 } from "./recycle-cap";
-import { 认停表设置, 追加版本, 取快照, 读版本们, 版本缓存, 失效版本缓存 } from "./stop-clock-version";
+import { 认停表设置, 追加版本, 取快照, 读版本们, 认版本行, 版本缓存, 失效版本缓存 } from "./stop-clock-version";
 import { 接收日历开着, 标准版分配上下文, 记档位, 读档位们, 按档分段 } from "./receive-tier";
 import { 不执行钟, 顺延钟, 首条提醒到期, 首条步后, 收回落点, 首条步分钟, 超时提醒分钟, 超时转出分钟 } from "./reply-overdue";
 import { 走表毫秒, 到点可执行, 到点分段, 此刻可执行, 这天接收, type 版本, type 日历, type 日类型, type 日例外, type 请假段, type 停表上下文, type 停表设置 } from "./stop-clock-engine";
@@ -284,7 +284,7 @@ export async function 读停表版本(userId: string, 现在: Date, 选: { 夜�
   // 一次扫描里同一个人只读一次（审后⑤）：每条链都进来，30 人几百条链时按人缓存，不逐条查版本表；缓存只在 带版本缓存 包着的这一遍里有效
   const 仓 = 版本缓存.getStore();
   if (!仓) return 读停表版本不缓存(userId, 现在, 选);
-  const k = `${现在.getTime()}|${!!选.夜里照常}|${!!选.只读}`;
+  const k = 缓存键(现在, 选);
   let 人 = 仓.get(userId);
   if (!人) { 人 = new Map(); 仓.set(userId, 人); }
   let 取 = 人.get(k);
@@ -293,10 +293,46 @@ export async function 读停表版本(userId: string, 现在: Date, 选: { 夜�
 }
 /** 超时转扫一遍用：fn 里的 读停表版本 同一个人只查一次（缓存随这一遍结束丢掉；写版本的地方会 失效版本缓存，见 stop-clock-version.ts） */
 export const 带版本缓存 = <T>(fn: () => Promise<T>): Promise<T> => 版本缓存.run(new Map(), fn);
-async function 读停表版本不缓存(userId: string, 现在: Date, 选: { 夜里照常?: boolean; 只读?: boolean }): Promise<版本[]> {
+const 缓存键 = (现在: Date, 选: { 夜里照常?: boolean; 只读?: boolean }): string => `${现在.getTime()}|${!!选.夜里照常}|${!!选.只读}`;
+/**
+ * 只读盘点用（按人三个率）：在 带版本缓存 里、逐条算之前调一次，把这些人的版本、请假、日例外一次取齐填进缓存，句数不随人数涨。
+ * 只填「只读」的两种读法（夜里照常 是 / 否）；已经在缓存里的人不动。
+ */
+export async function 预读停表版本(userIds: readonly string[], 现在: Date): Promise<void> {
+  const 仓 = 版本缓存.getStore();
+  if (!仓) return;
+  const ids = [...new Set(userIds)].filter((id) => !仓.has(id));
+  if (!ids.length) return;
+  const [版行, 请假, 例行] = await Promise.all([
+    分段查(ids, (段) => prisma.entReceiveVersion.findMany({ where: { userId: { in: 段 } }, orderBy: [{ effectiveAt: "asc" }, { createdAt: "asc" }, { id: "asc" }] })),
+    读请假(ids),
+    分段查(ids, (段) => prisma.entReceiveDay.findMany({ where: { userId: { in: 段 } }, select: { userId: true, day: true, receive: true } })),
+  ]);
+  const 版 = new Map<string, typeof 版行>(ids.map((id) => [id, []]));
+  for (const r of 版行) 版.get(r.userId)!.push(r);
+  const 例 = new Map<string, Record<string, boolean>>(ids.map((id) => [id, {}]));
+  for (const r of 例行) 例.get(r.userId)![r.day] = r.receive;
+  await Promise.all(ids.flatMap((id) => {
+    const 源: 版本源 = {
+      版本们: async () => 认版本行(版.get(id)!, 真日历()),
+      上下文: async () => ({ 设置: 认停表设置((await 读本人接收表())[id]), 请假: 请假.get(id) ?? [], 日例外: 例.get(id)!, 日历: 真日历() }),
+    };
+    const 人 = new Map<string, Promise<版本[]>>();
+    仓.set(id, 人);
+    return [false, true].map((夜里照常) => {
+      const 选 = { 夜里照常, 只读: true };
+      const 取 = 读停表版本不缓存(id, 现在, 选, 源);
+      人.set(缓存键(现在, 选), 取);
+      return 取;
+    });
+  }));
+}
+/** 版本和当下设置从哪取：默认单人查库，批量预读给取好的 */
+type 版本源 = { 版本们: () => Promise<版本[]>; 上下文: () => Promise<停表上下文> };
+async function 读停表版本不缓存(userId: string, 现在: Date, 选: { 夜里照常?: boolean; 只读?: boolean }, 源: 版本源 = { 版本们: () => 读版本们(userId, 真日历()), 上下文: () => 读停表上下文(userId) }): Promise<版本[]> {
   await 刷新公司自定日();
-  const 存的 = await 读版本们(userId, 真日历());
-  const 们: 版本[] = 存的.length ? 存的 : [{ 从: -Infinity, 上下文: await 读停表上下文(userId) }];
+  const 存的 = await 源.版本们();
+  const 们: 版本[] = 存的.length ? 存的 : [{ 从: -Infinity, 上下文: await 源.上下文() }];
   if (await 管理员暂停种of(userId, 现在)) {
     const 末 = 们[们.length - 1]!;
     们.push({ 从: Math.max(现在.getTime(), 末.从), 上下文: { ...末.上下文, 设置: { ...末.上下文.设置, 接收: false } } });

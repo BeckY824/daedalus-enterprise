@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect:${u}`); } }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams(), redirect: (u: string) => { throw new Error(`redirect:${u}`); } }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("next-auth", () => ({ default: () => ({ handlers: {}, signIn: () => {}, signOut: () => {}, auth: async () => (mocks.user ? { user: mocks.user } : null) }) }));
@@ -25,6 +25,9 @@ import { 看全部 } from "@/lib/team-scope";
 import { 建发票, 作废发票 } from "@/lib/project/proof-db";
 import { 存开票意向, 提开票申请, 撤回开票申请, 退回开票申请, 读开票卡, 读待开申请们, 已有新申请话, 不要票了话, 只要票话, 已有在途话, 处理过话 } from "@/lib/project/finance-board/invoice-ask-db";
 import { 读财务挂载 } from "@/app/(app)/projects/[id]/finance/load";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import InvoiceAskCard from "@/app/(app)/projects/[id]/finance/InvoiceAskCard";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 财务: 人, 项目id: string, 客户id: string;
@@ -196,6 +199,18 @@ describe("在途只一张（库里的约束）和改成不要票以后", () => {
 });
 
 describe("第三方付款方和旧票作废", () => {
+  it("改成不要票后作废那张票：卡上写「票已作废」，不再写「已开」", async () => {
+    await 开(true); await 意向("要票");
+    const 一 = await 提好();
+    const 票 = await 录票(一) as { ok: true; id: string };
+    const 画 = async () => renderToStaticMarkup(createElement(InvoiceAskCard, { projectId: 项目id, 数据: (await 以(财务, () => 读开票卡(财务, 项目id)))! }));
+    expect(await 画()).toContain("<b>已开</b>");
+    await 意向("不要票");
+    await 以(财务, () => 作废发票(财务, 票.id, "开错了"));
+    const 页 = await 画();
+    expect(页).toContain("<b>票已作废</b>");
+    expect(页).not.toContain("<b>已开</b>");
+  });
   it("申请行自己记付款方，这次没填就是空，不带上客户下记过的", async () => {
     await 开(true); await 意向("要票");
     const 一 = await 提好({ payerName: "编造付款方" });

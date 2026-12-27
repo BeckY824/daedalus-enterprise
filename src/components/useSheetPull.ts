@@ -6,6 +6,8 @@ export function useSheetPull(框: RefObject<HTMLElement | null>, 收起: () => v
     const el = 框.current;
     if (!el || (e.target as HTMLElement).closest("button, a, input, textarea")) return;
     const 头 = e.currentTarget;
+    // 头上的菜单弹在 body 上，按它的事件也会冒泡过来：不是真按在头上的不管，不然抬手被抢走、菜单点不动
+    if (!头.contains(e.target as Node)) return;
     const 起 = e.clientY;
     let 拉了 = 0;
     头.setPointerCapture(e.pointerId);

@@ -13,14 +13,15 @@ let browser: Browser; let bundle: string;
 const 路由桩 = `
   import React from 'react';
   const 听=new Set(); const 叫=()=>听.forEach(f=>f());
+  // 照真 Next：后退走过渡更新，页面等 popstate 的监听（含外壳记后退那个）全跑完才换
   // 照真 Next：带 __NA 的 replaceState（本页写网址时原样传回 history.state）不通知 useSearchParams；后退还原进那一页时的查询串
   const 原换=history.replaceState.bind(history);
-  let 查=location.search;
+  let 查=location.search, 进页址=location.href;
   history.replaceState=(d,u,url)=>{原换(d,u,url);if(!d?.__NA){查=location.search;queueMicrotask(叫)}};
-  addEventListener('popstate',()=>{查=history.state?.查??location.search;叫()});
-  export const 走=(u)=>{const 到=new URL(u,location.href);history.pushState({__NA:true,查:到.search},'',u);查=到.search;scrollTo(0,0);叫()};
+  addEventListener('popstate',()=>{查=history.state?.查??location.search;进页址=location.href;setTimeout(叫)});
+  export const 走=(u)=>{const 到=new URL(u,location.href);history.pushState({__NA:true,查:到.search},'',u);查=到.search;进页址=到.href;scrollTo(0,0);叫()};
   const 订=(f)=>(听.add(f),()=>听.delete(f));
-  const 器={push:走,replace:走,refresh(){},prefetch(){},back(){history.back()}};
+  const 器={push:走,replace:走,refresh(){原换(history.state,'',进页址)},prefetch(){},back(){history.back()}};
   export const useRouter=()=>器;
   export const notFound=()=>{throw new Error('notFound')};
   export const usePathname=()=>React.useSyncExternalStore(订,()=>location.pathname);
@@ -46,7 +47,7 @@ const plugin: Plugin = { name: "messages-return", setup(b) {
     export const 读消息页=async(问={})=>{
       await new Promise(f=>setTimeout(f,60));
       if(window.__卡&&问.页数>1) await window.__卡;
-      if(window.__读坏) throw new Error('读不出');
+      if(window.__读坏===true||window.__读坏===问.看) throw new Error('读不出');
       window.__行=window.__行.map(r=>!r.read&&window.__办[r.id]?.态==='已办'&&!window.__没判成?{...r,read:true}:r);
       const 全=window.__行.map(r=>({...r}));
       const 现况=window.__没判成?{}:Object.fromEntries(全.map(r=>[r.id,现况of(r)]));
@@ -72,7 +73,7 @@ const plugin: Plugin = { name: "messages-return", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React,{useEffect,useState} from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import {usePathname,useSearchParams,走} from 'next/navigation';
+    import {usePathname,useSearchParams,useRouter,走} from 'next/navigation';
     import Link from 'next/link';
     import AntdConfig from '@/components/AntdConfig';
     import NoticeBell from '@/components/NoticeBell';
@@ -113,7 +114,8 @@ beforeAll(async () => {
     }
     window.__画=(o)=>{
       window.__行=o.行们; window.__办={}; window.__没判成=false; window.__读坏=false;
-      sessionStorage.clear();
+      window.__走=走; window.__后台刷新=useRouter().refresh;
+      if(!o.留记忆) sessionStorage.clear();
       history.replaceState({__NA:true,查:new URL(o.起,location.href).search},'',o.起);
       createRoot(document.getElementById('root')).render(<AntdConfig><App><壳 width={o.width}/></App></AntdConfig>);
     };
@@ -146,12 +148,17 @@ async function 开(width: number, 起 = "/messages?c=%E5%85%A8%E9%83%A8") {
   await page.route("http://crm.test/**", (route) => route.fulfill({ contentType: "text/html", body: "<meta charset=utf-8><div id=root></div>" }));
   await page.goto(`http://crm.test${起}`);
   await page.clock.setFixedTime(此刻);
+  await 挂(page, width, 起);
+  return { page, context };
+}
+async function 挂(page: Page, width: number, 起: string, 留记忆 = false) {
   await page.addStyleTag({ content: 读全局样式() + 读样式文件("styles/27-messages.css") });
   // 真外壳里左栏、手机顶栏钉在屏上；这里同样钉住，不然点它之前浏览器先把页面滚回顶上
   await page.addStyleTag({ content: ".m-top{position:fixed;left:0;right:0;bottom:0;z-index:99;display:flex}" });
+  // 固定时钟把浏览器的载入记录也换掉了（取不到任何条目）：刷新那一次补上真浏览器会给的类型
+  if (留记忆) await page.evaluate(() => { performance.getEntriesByType = () => [{ type: "reload" } as unknown as PerformanceEntry]; });
   await page.addScriptTag({ content: bundle });
-  await page.evaluate((o) => (window as unknown as { __画(o: unknown): void }).__画(o), { width, 起, 行们: 素材() });
-  return { page, context };
+  await page.evaluate((o) => (window as unknown as { __画(o: unknown): void }).__画(o), { width, 起, 留记忆, 行们: 素材() });
 }
 const 行 = (page: Page, id: string) => page.locator(`.msg-row[data-nid="${id}"]`).first();
 const 顶 = async (page: Page, id: string) => (await 行(page, id).boundingBox())!.y;
@@ -259,6 +266,39 @@ describe.each([1440, 390])("%i 宽", (width) => {
       await 铃(page);
       await 行(page, "g2").waitFor();
       await expect.poll(() => 行(page, "g1").count()).toBe(0);
+    } finally { await context.close(); }
+  }, 60_000);
+
+  it("财务板块关掉后回到消息页：办不了的那条不再按记着的样子留在「要处理」（T-1259）", async () => {
+    const { page, context } = await 开(width, "/messages?c=%E8%A6%81%E5%A4%84%E7%90%86");
+    try {
+      await 行(page, "g2").waitFor();
+      await 等(page);
+      await 点进(page, "g2");
+      await page.getByTestId("back-to-list").waitFor();
+      await page.evaluate(() => { (window as unknown as { __办: Record<string, unknown> }).__办.g1 = { 态: "只看", 话: "财务板块已关" }; });
+      await page.goBack();
+      await 行(page, "g2").waitFor();
+      await 等(page);
+      expect(await 行(page, "g1").count()).toBe(0);
+    } finally { await context.close(); }
+  }, 60_000);
+
+  it("换过类再回来、还没读回最新的：记着的要办行里办不了的也不摆回「要你处理」（T-1259）", async () => {
+    const { page, context } = await 开(width, "/messages?c=%E8%A6%81%E5%A4%84%E7%90%86");
+    try {
+      await 行(page, "g1").waitFor();
+      await 类钮(page, "全部");
+      await 行(page, "n0").waitFor();
+      await 等(page);
+      await 点进(page, "g2");
+      await page.getByTestId("back-to-list").waitFor();
+      await page.evaluate(() => { const w = window as unknown as { __办: Record<string, unknown>; __读坏: unknown }; w.__办.g1 = { 态: "只看", 话: "财务板块已关" }; w.__读坏 = "全部"; });
+      await page.goBack();
+      const 要办段 = page.getByTestId("msg-todo");
+      await 要办段.locator('[data-nid="g2"]').waitFor();
+      await 等(page);
+      expect(await 要办段.locator('[data-nid="g1"]').count()).toBe(0);
     } finally { await context.close(); }
   }, 60_000);
 
@@ -374,6 +414,53 @@ describe("换类、返回和重拉", () => {
       await 点进(page, "n40");
       await page.getByRole("heading", { name: "详情 n40" }).waitFor();
       await page.goBack();
+      await 回到(page, "n40", y);
+      expect(await 标题(page)).toBe("全部");
+      expect(await 网址(page)).toBe("/messages?c=全部");
+    } finally { await context.close(); }
+  }, 60_000);
+
+  it("带 ?c= 的链接进来：以链接为准，不被记着的类盖掉；没写类才回记着的", async () => {
+    const { page, context } = await 开(1440, "/messages?c=%E5%85%A8%E9%83%A8");
+    const 走到 = (u: string) => page.evaluate((x) => (window as unknown as { __走(u: string): void }).__走(x), u);
+    try {
+      await 行(page, "n0").waitFor();
+      await page.click("#nav-customers");
+      await 走到("/messages?c=%E8%A6%81%E5%A4%84%E7%90%86");
+      await 行(page, "g1").waitFor();
+      await 等(page);
+      expect(await 标题(page)).toBe("要处理");
+      expect(await 网址(page)).toBe("/messages?c=要处理");
+      await page.click("#nav-customers");
+      await 走到("/messages");
+      await 行(page, "g1").waitFor();
+      await 等(page);
+      expect(await 标题(page)).toBe("要处理");
+    } finally { await context.close(); }
+  }, 60_000);
+
+  it("换类后页面后台刷新、地址栏写回进页时的类：后退和直接刷新仍停在换后的类和那一条", async () => {
+    const 起 = "/messages?c=%E8%A6%81%E5%A4%84%E7%90%86";
+    const { page, context } = await 开(1440, 起);
+    const 后台刷新 = () => page.evaluate(() => (window as unknown as { __后台刷新(): void }).__后台刷新());
+    try {
+      await 行(page, "g1").waitFor();
+      await 类钮(page, "全部");
+      await 行(page, "n0").waitFor();
+      const y = await 翻到(page, "n40");
+      await 后台刷新();
+      expect(await 网址(page)).toBe("/messages?c=要处理");
+      await 点进(page, "n40");
+      await page.getByRole("heading", { name: "详情 n40" }).waitFor();
+      await page.goBack();
+      await 回到(page, "n40", y);
+      expect(await 标题(page)).toBe("全部");
+      expect(await 网址(page)).toBe("/messages?c=全部");
+
+      await 后台刷新();
+      expect(await 网址(page)).toBe("/messages?c=要处理");
+      await page.reload();
+      await 挂(page, 1440, await page.evaluate(() => location.pathname + location.search), true);
       await 回到(page, "n40", y);
       expect(await 标题(page)).toBe("全部");
       expect(await 网址(page)).toBe("/messages?c=全部");

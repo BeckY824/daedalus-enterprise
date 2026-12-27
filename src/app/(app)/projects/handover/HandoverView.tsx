@@ -259,7 +259,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
     title: "没沟通", dataIndex: "沉默天数", key: "silence", width: 84, ...(窄 ? { onCell: () => 卡标("没沟通") } : { responsive: ["md" as const] }), // 手机卡片里写成「没沟通 N 天」
     render: (v?: number) => (v === undefined ? 空值符 : <span title={`距最近一条有效沟通 ${v} 天`} className={超了(v) ? "ls-ho-silence-over" : undefined}>{v} 天</span>),
   });
-  const 接手列 = <T extends { id: string; 交接中?: 等确认; 原接手?: string }>(kind: "c" | "p"): ColumnsType<T>[number] => ({
+  const 接手列 = <T extends { id: string; 交接中?: 等确认; 原接手?: string; 原定?: string }>(kind: "c" | "p"): ColumnsType<T>[number] => ({
     title: "接手人",
     key: "to",
     width: 窄 ? 148 : 280, // 手机：选人和「交接」上下叠，客户名才有地方（不然列宽是 0）
@@ -269,7 +269,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
       // 停用时作废掉的转让原来选的接手人，默认带出（T-1220）；不算「单独指定」，全部交给 / 平均移交照旧
       const 人们 = 行候选(kind, r.id).人们;
       const 值 = 选了[`${kind}:${r.id}`] ?? (人们.some((u) => u.id === r.原接手) ? r.原接手 : undefined);
-      return (
+      return (<>
       <div style={{ display: "flex", flexDirection: 窄 ? "column" : "row", gap: 8, minWidth: 0 }}>
         <PickTaker 候选={人们} 无人话={行候选(kind, r.id).话} 不要={p.id} value={值} onChange={(v) => set选了((m) => ({ ...m, [`${kind}:${r.id}`]: v }))} style={{ flex: 1 }} />
         <WhyOff why={!p.交接中 && !值 && 选接手人话} placement="topRight" className="ls-ho-give-w"><Button className="ls-ho-give" disabled={p.交接中 || !值} loading={忙 === `${kind}:${r.id}`} onClick={() => 交这行(kind, r.id, 值)}
@@ -277,7 +277,8 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
           {值 ? `交给 ${名(值)}` : "交接"}
         </Button></WhyOff>
       </div>
-      );
+      {r.原定 && <Typography.Text type="secondary" className="ofb-hint">原来定给「{r.原定}」</Typography.Text>}
+      </>);
     },
   });
 
@@ -386,6 +387,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
           <Tag style={{ marginInlineEnd: 0 }}>已离职</Tag>
           {p.交接中 && <Tag color="orange" style={{ marginInlineEnd: 0 }}>交接中</Tag>}
           {错 && <Typography.Text type="danger" role="alert" className="ls-ho-err" title={错}>{错}</Typography.Text>}
+          {p.拒收过 && <Typography.Text type="warning" className="ls-ho-err" data-testid="ho-rejected-line">{p.拒收过.map((x) => `「${x}」`).join("、")}拒收过</Typography.Text>}
           {回执 && <Typography.Text type="warning" role="status" className="ls-ho-err" data-testid="ho-left-line" title={回执}>{回执}</Typography.Text>}
           <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400, minWidth: 0, maxWidth: 240, ...省略 }} title={p.上级 ?? undefined}>
             直属上级：{p.上级 ?? 空值符}

@@ -252,6 +252,35 @@ it("市场角色从线索入口进「我分出去的」（阶段 = 线索）：�
   expect(手机.errors).toEqual([]); await 手机.page.close();
 });
 
+it("市场角色从线索入口进，「下一步时间」「回公海日」默认摆出来；别的入口照旧收着；收过不再摆；1366 宽页面不横滚", async () => {
+  const { page, errors } = await 打开(false, 1366, true, true, { 换回: true, phase: "线索", 市场: true, 样式: true });
+  const 头 = (名: string) => page.getByRole("columnheader", { name: 名, exact: true });
+  await 头("下一步时间").waitFor();
+  expect(await 头("回公海日").count()).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  console.log("T-1284 1366 表内横滚量", await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll<HTMLElement>(".ant-table-content, .ant-table-body")].map((e) => e.scrollWidth - e.clientWidth))));
+  // 在「列」里收掉「下一步时间」，重进还是收着
+  await page.getByRole("button", { name: "选择要显示的列" }).click();
+  await page.getByRole("checkbox", { name: "下一步时间" }).click();
+  await expect.poll(() => 头("下一步时间").count()).toBe(0);
+  const 重进 = async (phase: string) => {
+    await page.reload();
+    await page.addScriptTag({ content: bundle });
+    await page.evaluate((o) => (window as unknown as { __画: (v: boolean, f: boolean, e: boolean, x: 选项) => void }).__画(false, true, true, o), { 换回: true, phase, 市场: true } as 选项);
+    // 市场角色不带阶段 = 看板，点到列表再看列
+    if (!phase) await page.getByRole("radiogroup", { name: "列表 / 看板" }).getByText("列表", { exact: true }).click();
+    await 头("负责人").waitFor();
+  };
+  await 重进("线索");
+  expect(await 头("下一步时间").count()).toBe(0);
+  expect(await 头("回公海日").count()).toBe(1);
+  // 别的入口（不带阶段）两列照旧收着
+  await 重进("");
+  expect(await 头("下一步时间").count()).toBe(0);
+  expect(await 头("回公海日").count()).toBe(0);
+  expect(errors).toEqual([]); await page.close();
+});
+
 it("线索页空库（/leads、并过去的项目视图带阶段=线索）：页面自带的阶段不算在筛，写空库引导；人另外搜了才叫没有符合条件（T-1214 并页后）", async () => {
   for (const [新线索, 项目视图] of [[true, false], [false, true]]) {
     const { page, errors } = await 打开(新线索, 1280, false, true, { phase: "线索", 项目视图, 空: true });
@@ -982,5 +1011,48 @@ it("T-0465 新线索页 390：不能分配的人没有「选择」，卡上也�
   await page.locator(".dl-card").first().waitFor();
   expect(await page.getByRole("button", { name: "选择", exact: true }).count()).toBe(0);
   expect(await page.locator(".dl-card button").filter({ hasText: "分配" }).count()).toBe(0);
+  expect(errors).toEqual([]); await page.close();
+});
+
+it("市场角色存过老列设置（阶段、渠道摆过、最近更新收过）：线索入口三列收着，在这儿勾出来只记在这儿；别的入口照旧，阶段照旧锁着", async () => {
+  const { page, errors } = await 打开(false, 1366, true, true, { 换回: true, phase: "线索", 市场: true });
+  const 头 = (名: string) => page.getByRole("columnheader", { name: 名, exact: true });
+  const 项 = (名: string) => page.getByRole("checkbox", { name: 名, exact: true });
+  const 列单 = () => page.getByRole("button", { name: "选择要显示的列" }).click();
+  const 重进 = async (phase: string) => {
+    await page.reload();
+    await page.addScriptTag({ content: bundle });
+    await page.evaluate((o) => (window as unknown as { __画: (v: boolean, f: boolean, e: boolean, x: 选项) => void }).__画(false, true, true, o), { 换回: true, phase, 市场: true } as 选项);
+    if (!phase) await page.getByRole("radiogroup", { name: "列表 / 看板" }).getByText("列表", { exact: true }).click();
+    await 头("负责人").waitFor();
+  };
+  const 三列 = async () => [await 头("阶段").count(), await 头("渠道").count(), await 头("最近更新").count()];
+  await page.evaluate(() => localStorage.setItem("list-cols:ent-projects-market", JSON.stringify(["customer", "phase", "node", "verify", "owner", "amount", "source", "-updatedAt"])));
+  await 重进("线索");
+  expect(await 三列()).toEqual([0, 0, 0]);
+  await 重进("");
+  expect(await 三列()).toEqual([1, 1, 0]);
+  await 列单();
+  expect(await 项("阶段").isDisabled()).toBe(true);
+  // 回线索入口勾出阶段、渠道：这里能勾能收（不锁）
+  await 重进("线索");
+  await 列单();
+  expect(await 项("阶段").isDisabled()).toBe(false);
+  await 项("阶段").click();
+  await 项("渠道").click();
+  await expect.poll(三列).toEqual([1, 1, 0]);
+  await 项("阶段").click();
+  await expect.poll(三列).toEqual([0, 1, 0]);
+  await 重进("线索");
+  expect(await 三列()).toEqual([0, 1, 0]);
+  // 别处：这里收掉的阶段照旧摆着；在别处收渠道、勾最近更新，不带回线索入口
+  await 重进("");
+  expect(await 三列()).toEqual([1, 1, 0]);
+  await 列单();
+  await 项("渠道").click();
+  await 项("最近更新").click();
+  await expect.poll(三列).toEqual([1, 0, 1]);
+  await 重进("线索");
+  expect(await 三列()).toEqual([0, 1, 0]);
   expect(errors).toEqual([]); await page.close();
 });

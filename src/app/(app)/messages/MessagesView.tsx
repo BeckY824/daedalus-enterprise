@@ -17,9 +17,9 @@ import { 报链接 } from "@/lib/link-focus";
 import { 数据失效事件 } from "@/lib/page-fresh";
 import { businessDayjs } from "@/lib/business-clock";
 import { useLocalPref } from "@/lib/local-pref";
-import { 带人 } from "@/lib/list-return";
+import { 带人, 进来的前一页 } from "@/lib/list-return";
 import { 记未读 } from "@/lib/notice-store";
-import { useMessagesPlace, type 消息行 } from "@/components/messages-place";
+import { 还留要办, useMessagesPlace, type 消息行 } from "@/components/messages-place";
 import { 不算提交 } from "@/lib/stale-submit";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 多久以前, 通知分组 } from "@/components/NoticeBell";
@@ -174,12 +174,14 @@ export default function MessagesView({ 首 }: { 首: 消息页数据 }) {
 
   // 进来：网址补上 ?c=（返回时还在这一类）；上次看过这一类就把展开、页数、位置摆回去（components/messages-place.ts）；再静默拉一次最新的
   useEffect(() => {
-    const v = 进来();
-    // 返回、后退时路由给的是进页那一刻的类（写网址不通知它），以记着的为准
-    const c = (v?.看 ?? 首.看) as 消息看;
+    // 新点开的链接以网址里的类为准。后退、刷新进来的认记着的：页面后台刷新过，地址栏会被写回进页时的类
+    const 写的 = 进来的前一页("/messages").刷新或后退 ? null : new URLSearchParams(window.location.search).get("c");
+    const 网址类 = (["要处理", "未读", "全部", ...消息类别们] as const).find((x) => x === 写的) ?? null;
+    const v = 进来(网址类);
+    const c = (网址类 ?? v?.看 ?? 首.看) as 消息看;
     写网址(c);
+    现看.current = c;
     if (v) {
-      现看.current = c;
       页数.current = v.页数;
       // 记着的样子在浏览器存储里，服务端渲染时读不到，挂上之后才能摆回去
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -188,14 +190,14 @@ export default function MessagesView({ 首 }: { 首: 消息页数据 }) {
       set结果(v.结果);
       set撑开({ 行: v.锚[0]?.id });
       if (c === 首.看) set数据(合位置(首));
-      else {
-        set看(c);
-        set数据({ ...首, 看: c, 行们: v.行们, 要办: v.要办, 还有: false });
-        // 上次换到这一类还没读回来就走了：先摆占位，别闪「还没有消息」；这次还读不出来就给重试
-        if (c !== "要处理" && !v.行们.length) {
-          换类中.current = true;
-          set读着(true);
-        }
+    }
+    if (c !== 首.看) {
+      set看(c);
+      set数据({ ...首, 看: c, 行们: v?.行们 ?? [], 要办: v?.要办.filter((x) => 还留要办(首.现况, x)) ?? 首.要办, 还有: false });
+      // 上次换到这一类还没读回来就走了：先摆占位，别闪「还没有消息」；这次还读不出来就给重试
+      if (c !== "要处理" && !v?.行们.length) {
+        换类中.current = true;
+        set读着(true);
       }
     }
     void 拉();

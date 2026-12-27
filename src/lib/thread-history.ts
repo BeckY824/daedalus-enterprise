@@ -35,7 +35,7 @@ export type 历史消息 = {
 
 /** research：这一轮是背调（lib/research），回答画成背调卡而不是一段字 */
 /** 直写：首页粘贴直写（lib/agent/direct-write.ts）认出唯一客户、开关开着时这张卡的 id，卡片据此自动走一遍自己的确认；不存历史 */
-export type AgentAnswer = Omit<AgentResult, "steps"> & { research?: 背调状态; 直写?: string; /** 翻回来的旧回答当时带过确认卡：卡不还原，下面写一行「已失效」（T-0774） */ 卡已失效?: boolean };
+export type AgentAnswer = Omit<AgentResult, "steps"> & { research?: 背调状态; 直写?: string; /** 翻回来的旧回答当时带过确认卡：卡不还原，下面写一行「已失效」（T-0774） */ 卡已失效?: boolean; /** 这一答中途停了，正文只是半截（T-1219） */ 停了?: boolean };
 
 /** 一条对话，读出来的样子。首页由服务端传进来，面板点开时自己去要 */
 export type 会话 = { id: string; title: string; messages: 历史消息[] };
@@ -65,10 +65,10 @@ export function 历史成屏(messages: 历史消息[]): { turns: Turn[]; jobs: {
     const a = messages[i + 1]?.role === "assistant" ? messages[i + 1] : null;
     if (!a) continue;
     i++;
-    const refs = (a.refs ?? {}) as { records?: BriefRecord[]; customers?: AgentAnswer["customers"]; research?: unknown; 同名?: AgentAnswer["同名"]; 写不了?: unknown; 拒了写?: unknown };
+    const refs = (a.refs ?? {}) as { records?: BriefRecord[]; customers?: AgentAnswer["customers"]; research?: unknown; 同名?: AgentAnswer["同名"]; 写不了?: unknown; 拒了写?: unknown; 停了?: unknown };
     // 背调那一轮：报告整份存在 refs.research 里，读回来照样画成卡（形状不对就退回当一段字显示）
     const research = 认背调状态(refs.research) ?? undefined;
-    turns.push({ id: u.id, question: u.text, kind: research ? "research" : "ask", at: Date.parse(u.createdAt), 历史: true, ...(research ? { 公司: research.目标.name } : {}) });
+    turns.push({ id: u.id, question: u.text, kind: research ? "research" : "ask", at: Date.parse(u.createdAt), 历史: true, ...(refs.停了 === true ? { 停存: { 行: a.id } } : {}), ...(research ? { 公司: research.目标.name } : {}) });
     jobs.push({
       key: `home:${u.id}`,
       value: {
@@ -86,6 +86,7 @@ export function 历史成屏(messages: 历史消息[]): { turns: Turn[]; jobs: {
           ...(typeof refs.写不了 === "string" ? { 写不了: refs.写不了 } : {}),
           ...(refs.拒了写 === true ? { 拒了写: true } : {}),
           ...(a.带过卡 ? { 卡已失效: true } : {}),
+          ...(refs.停了 === true ? { 停了: true } : {}),
         },
       },
     });

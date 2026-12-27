@@ -31,6 +31,7 @@ import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 交接中的客户 } from "./handover-db";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 写公海捞取 } from "./customer-assign-way";
+import { 出公海删行 } from "./pool-exit-row";
 import { 写项目公海捞取 } from "./pool-way";
 import { 进出公海重算 } from "./cust-status-auto-db";
 
@@ -222,7 +223,7 @@ export async function 客户整包出公海(
     if (c.salesOwnerId !== 新) await tx.customer.update({ where: { id: customerId }, data: { salesOwnerId: 新 } });
     // 客户状态原值（prevCustStatus）由入口事务末尾记（cust-status-undo.ts 原状态记到出公海痕），这里先清掉上一次领取留下的
     await tx.customerClaim.upsert({ where: { customerId }, update: { userId: 新, at: 时刻, prevCustStatus: null }, create: { customerId, userId: 新, at: 时刻 } });
-    await tx.customerPool.deleteMany({ where: { customerId } });
+    await 出公海删行(tx, customerId, 操作人, 时刻);
     // 出客户公海归销售：客户分配记「公海捞取」（customer-assign-way.ts），撤销整包退回时按 分 还
     const 事由 = kind === "pool-assign" ? "分配" : "领取";
     const 分 = await 写公海捞取(tx, customerId, { 操作人, 事由, db: tx, 进公海: 池.at });

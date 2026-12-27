@@ -25,6 +25,7 @@ import { 已记进程话 } from "@/lib/enterprise/follow-contact-gate-words";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { 给人看的错 } from "@/lib/action-error";
 import { 售后回访主题 } from "@/lib/project/follow-needs-project-text";
 import QuickNurture, { 建好话, type 建好的培育 } from "@/components/QuickNurture";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
@@ -102,7 +103,7 @@ export function 提示记完了(
     话: r.next ? `已记一笔，「${plan.subject}」完成；下次 ${dayjs(r.next).format("M 月 D 日")}` : `已记一笔，「${plan.subject}」完成`,
     撤销: async () => {
       const u = await 撤销记一笔({ customerId: plan.customerId, 跟进id: r.跟进id, 计划id: plan.id, 下次计划id: r.下次计划id })
-        .catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没撤销成，请稍后重试") }));
+        .catch((出错) => ({ ok: false as const, error: 给人看的错(出错, "没撤销成，请稍后重试") }));
       if (u.ok) 撤销完了();
       return u;
     },
@@ -267,7 +268,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
           ...(下次日 ? { plan: { subject: 下次的主题(内容), plannedAt: 下次日, method: 对得上的方式(类型, 方式) ?? FOLLOW_TYPE_MAP[类型]?.label ?? "电话沟通" } } : {}),
           完成计划: plan.id,
         },
-      }).catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没保存上，请稍后重试") }));
+      }).catch((出错) => ({ ok: false as const, error: 给人看的错(出错, "没保存上，请稍后重试") }));
       if (!r.ok && 是缺手机号(r.error)) set没存上(r.error);
       问.收(r, contactId);
       if (!r.ok) return { ok: false, error: "error" in r && r.error ? r.error : "没保存上，请稍后重试" };

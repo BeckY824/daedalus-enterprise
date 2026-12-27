@@ -87,8 +87,8 @@ describe("来源清单：只有主渠道的也摆出来", () => {
 
     const 们 = await 主渠道入口们();
     expect(们).toEqual([
-      { id: 占位(展会), name: "某展会", attr: "公域引流", platform: "某展会", active: true },
-      { id: 占位(没人管), name: "没人管的", attr: null, platform: "没人管的", active: true },
+      { id: 占位(展会), name: "某展会", attr: "公域引流", platform: "某展会", active: true, mainId: 展会 },
+      { id: 占位(没人管), name: "没人管的", attr: null, platform: "没人管的", active: true, mainId: 没人管 },
     ]);
     expect(们.every((m) => 是主渠道入口(m.id))).toBe(true);
   });

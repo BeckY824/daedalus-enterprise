@@ -111,6 +111,45 @@ describe("发货卡读出的按钮", () => {
   });
 });
 
+describe("财务退回开通前已发货：原因两边都看得到", () => {
+  const 回到备货 = () => 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { phase: "订单", node: "生产备货" } }));
+  const 标 = () => 以(销售, () => 动.开通前已发货动作(项目id));
+  const 退 = (原因: string) => 以(财务, () => 动.退回开通前已发货动作(项目id, 原因));
+  const 话 = async (u: 人) => (await 读(u))?.退回话;
+  const 到老单 = async () => { await 开(true); await 记启用时间(T0); await 合同(new Date(1_000_000_000_000)); };
+  it("退回后两边各一行，只出最近一次；别人照旧没有卡；重填后收起", async () => {
+    await 到老单();
+    expect(await 读(财务)).toBeNull(); // 没退回过：不出空卡
+    expect(await 标()).toMatchObject({ ok: true });
+    expect(await 话(销售)).toBeUndefined();
+    expect(await 退("编造原因一")).toMatchObject({ ok: true });
+    expect(await 话(销售)).toBe("财务退回开通前已发货：编造原因一");
+    expect(await 话(财务)).toBe("已退回：编造原因一");
+    expect(await 能的(财务)).toEqual([]); // 只留这一行
+    expect(await 读(别的销售)).toBeNull();
+    expect(await 读(管)).toBeNull();
+    await 回到备货();
+    expect(await 标()).toMatchObject({ ok: true });
+    for (const u of [销售, 财务]) expect(await 话(u)).toBeUndefined();
+    expect(await 退("编造原因二")).toMatchObject({ ok: true });
+    expect(await 话(财务)).toBe("已退回：编造原因二");
+  });
+  it("退回后改走发货申请：两边的退回行也收起", async () => {
+    await 到老单();
+    await 标();
+    await 退("编造原因");
+    await 回到备货();
+    expect(await 以(销售, () => 动.需要发货动作(项目id, 表单()))).toMatchObject({ ok: true });
+    for (const u of [销售, 财务]) expect(await 话(u)).toBeUndefined();
+  });
+  it("老单原因是空的：不出这行，不出空卡", async () => {
+    await 到老单();
+    await prisma.entProjectFinance.create({ data: { projectId: 项目id, preShipped: false, preShippedBackAt: T0 } });
+    expect(await 读(财务)).toBeNull();
+    expect(await 话(销售)).toBeUndefined();
+  });
+});
+
 describe("放行", () => {
   const 放 = (id: string, version: string, 补: Record<string, unknown> = {}, u: 人 = 财务) => 以(u, () => 动.放行发货动作(项目id, id, { version, verdict: "同意", ...补 }));
   it("页面上那一版旧了：拒", async () => {

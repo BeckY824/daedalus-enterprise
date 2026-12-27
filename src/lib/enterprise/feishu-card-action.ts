@@ -26,6 +26,7 @@ import { 标上次选的, 读上次选的, 读否认们, 标建档, 读建档候
 import { 挑客户写入 } from "./feishu-inbox"; import { 要问联系人, 卡上记进程 } from "./feishu-contact-pick";
 import { 重算未计入话 } from "./feishu-short-raw";
 import { 再总结一次, 总结落态 } from "./feishu-resummary";
+import { 认补拟, 限时 } from "./feishu-late-plan"; import { 清别家补拟 } from "./feishu-late-plan-state";
 import type { 总结依赖 } from "./feishu-summary";
 import { 认发送人, 取UnionId, 读行成员id, 读行甲号, 按成员id读, 卡片认人总限毫秒, type 认人依赖 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
@@ -51,7 +52,7 @@ export type 回调依赖 = 发卡依赖 & {
   /** 重新出要点后改跟进正文：null = 改好了，否则原因。版本 = 写前读到的 updatedAt（版本闸门，期间被改过就一行不写） */
   改内容?: (我: SessionUser, 跟进id: string, 新内容: string, 版本?: string) => Promise<string | null>;
   /** 客户 = 库里这条跟进所属的客户（重出要点时告诉 AI 是谁，不让它再猜） */
-  出卡?: (问: { 文: string; 我: SessionUser; 客户?: { id: string; 名: string }; 围?: boolean }) => Promise<{ 卡们: Proposal[]; 写不了?: string }>;
+  出卡?: (问: { 文: string; 我: SessionUser; 客户?: { id: string; 名: string }; 围?: boolean; 转发?: boolean }) => Promise<{ 卡们: Proposal[]; 写不了?: string }>;
   /** 测试注入：AI 重出要点的总限（毫秒），默认 AI总限毫秒 */
   AI总限?: number;
   /** 测试注入：「再总结一次」的模型（不连真 AI） */
@@ -288,9 +289,11 @@ function 跑后台(入站id: string, 点: 回调, 抢: 抢到, 我: SessionUser,
     }
     const 新 = 去忙(r.态);
     if (!(await 存态持锁(入站id, 新, 忙主).catch(() => false))) return;
-    const 卡 = 画卡(新, await 候选名们(入站id, 新, 我), 搜索页链接());
-    await 更新卡(新, r.提示 ? 加提示(卡, r.提示) : 卡, 依赖);
+    const 看 = await 认补拟(入站id, 点.act, 新, 我, 依赖, 依赖.现在 ?? Date.now);
+    const 卡 = 画卡(看.态, await 候选名们(入站id, 看.态, 我), 搜索页链接());
+    await 更新卡(看.态, r.提示 ? 加提示(卡, r.提示) : 卡, 依赖);
     await 记(我, 点, 入站id, `飞书卡片点「${动作名[点.act]}」${r.提示 ? `：${r.提示}` : "：已处理"}`);
+    await 看.再拟?.(); // 跟进已写、卡已回，再补待办（T-1255）
   })();
 }
 
@@ -335,7 +338,9 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       for (const { 序, 卡 } of 剩待办卡(态)) {
         已写.push(String(序));
         if (!(await 存态持锁(入站id, { ...态, 已写待办: 已写, 忙: 现在 }, 抢.态.忙主))) return { 丢锁: true };
-        const r = await (依赖.写卡 ?? 默认写卡)(我, { ...卡, customerId: 行.customerId! } as Proposal, { 种: "人点" }, { 同批已占客户: [...同批已占客户] }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "出错" }));
+        // 飞书卡上没有补「方式」的地方：聊天没说用什么方式就按「其他方式」记，不然点了存不进去（T-1249）
+        const 补方式 = 卡.kind === "add_plan" && !卡.method ? { method: "其他方式" } : {};
+        const r = await (依赖.写卡 ?? 默认写卡)(我, { ...卡, ...补方式, customerId: 行.customerId! } as Proposal, { 种: "人点" }, { 同批已占客户: [...同批已占客户] }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "出错" }));
         if (r.ok) {
           成++;
           if (卡.kind === "add_plan" && r.项目) { 同批已占客户.push(行.customerId!); if (r.项目话) 项目写话.push(r.项目话); }
@@ -425,13 +430,13 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       // AI 要点按每一轮读到的草稿重算（别处刚换了卡，重试要用新的，不用最先读到的旧的）
       const 按草稿出新态 = (草稿文: string | null): 卡片态 => {
         const AI要点 = String((读草稿(草稿文)?.卡 as { content?: string } | null | undefined)?.content ?? "").trim();
-        return { ...去项目(态), 模式: "选人", 选版: 现在, 要点: 原因, ...(AI要点 ? { AI要点: AI要点.slice(0, 600) } : {}) };
+        return { ...清别家补拟(去项目(态), null), 模式: "选人", 选版: 现在, 要点: 原因, ...(AI要点 ? { AI要点: AI要点.slice(0, 600) } : {}) };
       };
       // 条件更新（草稿还是读到的那份才写；变了重读重合，别处刚写进去的总结等不被整份盖掉）
       let 底 = 行.draftJson, 换 = 0, 新态 = 按草稿出新态(底);
       for (let k = 0; k < 4 && 换 === 0 && 底; k++) {
         新态 = 按草稿出新态(底);
-        换 = (await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft", draftJson: 底 }, data: { draftJson: JSON.stringify({ ...(JSON.parse(底) as object), 候选: 候, 候选全, 原因, 卡片态: 新态, ...(行.customerId ? { 否认: [...new Set([...读否认们(底), 行.customerId])] } : {}) }) } })).count;
+        换 = (await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft", draftJson: 底 }, data: { draftJson: JSON.stringify({ ...(JSON.parse(底) as object), 补拟: undefined, 候选: 候, 候选全, 原因, 卡片态: 新态, ...(行.customerId ? { 否认: [...new Set([...读否认们(底), 行.customerId])] } : {}) }) } })).count;
         if (换 === 0) 底 = (await prisma.inboundCommunicationIngest.findFirst({ where: { id: 入站id, status: "draft" }, select: { draftJson: true } }))?.draftJson ?? null;
       }
       if (换 === 0) return { 败: 页面在写话 };
@@ -450,16 +455,6 @@ async function 换新项目卡(态: 卡片态, 客户id: string | null, 我: Ses
   // 点的项目已不在推、剩 0 个：卡上换成「先建项目」的说明（旧按钮作废），建了项目回头还能点
   if (判.种 === "不能") return 清单作废 && 判.话 ? { 态: { ...态, 项目: 判 }, 提示: `${话}。${判.话}` } : { 败: 判.话 || 话 };
   return { 态: { ...态, 项目: 判 }, 提示: 话 };
-}
-
-/** 限时：超时当作没跑成（返回 null），不让一次长跑把忙锁拖过期 */
-async function 限时<T>(p: Promise<T>, 毫秒: number): Promise<T | null> {
-  let 钟: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([p, new Promise<null>((resolve) => { 钟 = setTimeout(() => resolve(null), 毫秒); })]);
-  } finally {
-    if (钟) clearTimeout(钟);
-  }
 }
 
 async function 更新(入站id: string, 态: 卡片态, 行: 抢到["行"], 我: SessionUser, 计: Extract<计划, { 种: "update" }>, 依赖: 回调依赖): Promise<结果> {

@@ -47,7 +47,7 @@ beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot,hydrateRoot} from 'react-dom/client';import {renderToString} from 'react-dom/server';import {createCache,extractStyle,StyleProvider} from '@ant-design/cssinjs';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import CustomersView from '@/app/(app)/customers/CustomersView';import {看板工具位} from '@/app/(app)/customers/board-slot';import {createPortal} from 'react-dom';
+    import CustomersView from '@/app/(app)/customers/CustomersView';import TruncTip from '@/components/TruncTip';import {看板工具位} from '@/app/(app)/customers/board-slot';import {createPortal} from 'react-dom';
     // 看板视图最坏情况（11-12 审查）：看板往筛选行右端那一格放「分配」「我分出去的」（ProjectsView 客户页筛到线索、能分配时）
     const 假看板=()=>{const 位=React.useContext(看板工具位);const [有,set有]=React.useState(!!window.__看板工具);React.useEffect(()=>{window.__切工具=set有},[]);return <div className='fake-board'>项目看板{window.__卡&&['c1','c2','c3'].map(k=><div key={k} className='pipe-card' data-morph-key={k}>{k}</div>)}{有&&位&&createPortal(<><button type='button' className='ant-btn ant-btn-default'><span>分配</span></button><button type='button' className='ant-btn ant-btn-default'><span>我分出去的</span></button></>,位)}</div>};
     const 长='某某超长贸易进出口有限公司'.repeat(6);
@@ -61,7 +61,7 @@ beforeAll(async () => {
     const rows=window.__自定行?window.__自定行.map((p,i)=>({...行('x'+i,i%3?'u2':'me'),name:'客户'+i,customerNo:200000+i,...p})):rows0;
     const 项目概况=多?Object.fromEntries(多行们.map((r,i)=>[r.id,{项目数:1+i%12,当前节点:'异常 · 某个后台改得特别特别长的节点名字'+i,当前阶段:'订单'}])):{c1:{项目数:12,当前节点:'异常 · 某个后台改得特别特别长的节点名字',当前阶段:'订单'},c2:{项目数:1,当前节点:'方案敲定',当前阶段:'商机'}};
     const 根=()=>{const [板,set板]=React.useState(!!window.__看板);window.__设板=set板;const [换,set换]=React.useState(null);window.__换行=(fn)=>set换(rows.map(fn));return 树里(板,换??rows)};
-    const 树里=(板,rows)=>(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
+    const 树里=(板,rows)=>(<ConfigProvider locale={zhCN}><App>{window.__浮&&<TruncTip/>}<BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
       <CustomersView rows={rows} 客户状态选项={window.__状态选项||[]} total={window.__自定行?rows.length:(多||3)} page={1} requestedPage="1" pageSize={window.__自定行?rows.length:(多||20)} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__池页?{pool:'1'}:{}),...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{...Object.fromEntries(多行们.map((r,i)=>[r.id,i%4===0?{态:'待回收',几天后进公海:12}:i%4===1?{态:'暂缓回收中'}:{态:'不计时'}])),c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},...(window.__缺c3?{}:{c3:{态:'不计时'}})}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 能领公海={!window.__不能领公海} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 切星={window.__待删?async()=>({ok:true,收藏了:true}):undefined} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了} 疑似重复数={window.__重复数??null}/>
     </我Provider></BusinessProvider></App></ConfigProvider>);
     const 树=<根/>;
@@ -1591,5 +1591,35 @@ it("UI-1226 丑二：1440 客户列表多出来的宽给「最近跟进」，放
     console.log("[丑二] 最近跟进", JSON.stringify(量));
     expect(量.有 + 1).toBeGreaterThanOrEqual(量.要); // clientWidth 取整，差不到 1 像素不算放不下
     expect(量.内容).toBeLessThanOrEqual(量.容器);
+  } finally { await page.close(); }
+});
+
+it("截断格子悬停只叠一个浮字：浮层出来时格内和链上都没有原生 title（T-1313）", async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  try {
+    await page.route("http://cust-tip.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+    await page.goto("http://cust-tip.test"); await page.addStyleTag({ content: 读全局样式() });
+    await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+    await page.evaluate(() => Object.assign(window, { __浮: true, __自定行: [{ name: "某某超长贸易进出口有限公司".repeat(6), phone: "+86 138-0013-8000 转 1234567890 分机 0987654321", addrCountry: "阿拉伯联合酋长国".repeat(4) }] }));
+    await page.addScriptTag({ content: 包 });
+    await page.locator("tr.ant-table-row").first().waitFor();
+    const 格 = await page.evaluate(() => [...document.querySelectorAll("tr.ant-table-row td")].flatMap((td, i) => {
+      const el = [td, ...td.querySelectorAll("*")].find((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).textOverflow === "ellipsis" && x.getClientRects().length);
+      return el ? [i] : [];
+    }));
+    expect(格.length).toBeGreaterThanOrEqual(2);
+    const 叠了: string[] = [];
+    for (const i of 格) {
+      const td = page.locator("tr.ant-table-row td").nth(i);
+      await page.mouse.move(2, 2);
+      await td.hover({ position: { x: 14, y: (await td.boundingBox())!.height / 2 } });
+      await expect.poll(() => page.locator("#trunc-tip.is-on").count(), { message: `第 ${i} 格出浮层` }).toBe(1);
+      const 剩 = await td.evaluate((el) => [...[el, ...el.querySelectorAll("*")].filter((x) => !x.matches("button")), el.parentElement!].filter((x) => x.getAttribute("title")).map((x) => `${x.tagName}.${x.className}`));
+      if (剩.length) 叠了.push(`第 ${i} 格：${剩.join(",")}`);
+    }
+    console.log(`[T-1313 截断格子 ${格.length} 个] ${叠了.join("；")}`);
+    expect(叠了).toEqual([]);
+    expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

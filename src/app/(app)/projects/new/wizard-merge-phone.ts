@@ -23,7 +23,10 @@ export function 并入联系人电话<T extends 并入稿>(o: T, 号: string): T
   return { ...o, 联系人: { ...o.联系人, phone: 号 } };
 }
 
-/** 把并入结果写进当前稿（函数式 setState + 存草稿），再按 ref 里最新的稿算一遍返回；号码已改（仍有效为假）返回 null */
+/**
+ * 把并入结果写进当前稿（函数式 setState + 存草稿），同时写回 ref：不等重画，紧接着提交的人读 ref 就是并过的这份。
+ * 返回并过的稿；号码已改（仍有效为假）返回 null
+ */
 export function 并进当前稿<T>(
   setD: (f: (o: T) => T) => void,
   dRef: { current: T },
@@ -36,6 +39,15 @@ export function 并进当前稿<T>(
     if (新 !== o) 存(新);
     return 新;
   });
-  const 现 = dRef.current;
-  return 仍有效(现) ? 并(现) : null;
+  if (!仍有效(dRef.current)) return null;
+  dRef.current = 并(dRef.current);
+  return dRef.current;
+}
+
+/**
+ * 点保存后等完服务端，要提交哪份：就是当前稿（查号带进来的已在里面，等的这阵打的、删的都算数）。
+ * 号码或类型在等的这阵改过（那个号没查过）回 null
+ */
+export function 提交用稿<T extends 并入稿>(现: T, 查过: T): T | null {
+  return 现.phone.trim() === 查过.phone.trim() && 现.号码类型 === 查过.号码类型 ? 现 : null;
 }

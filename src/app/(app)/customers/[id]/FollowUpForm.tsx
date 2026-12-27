@@ -46,13 +46,13 @@ import { 附件of, 只有原文话 } from "@/lib/follow-attach-kind";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
-import { 自动推进话of } from "@/lib/project/auto-advance-text";
+import { 自动推进话of } from "@/lib/project/auto-advance-text"; import { 原约提示, 清掉约话, useAdopted约 } from "@/components/OldAppointment";
 import { 顺排附带, type 顺排选 } from "@/lib/follow-next-plan";
 import { AI计划行, 顺排下次跟进 } from "./NextPlanPick";
 import QuickNurture, { 建好话, type 建好的培育 } from "@/components/QuickNurture";
 import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, 售后回访主题 } from "@/lib/project/follow-needs-project-text";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
-import { 动作出错话, 出错原话 } from "@/lib/stale-deploy"; import { 登录失效话 } from "@/lib/login-expired"; import { 认动作错 } from "@/lib/action-error";
+import { 动作出错话, 出错原话 } from "@/lib/stale-deploy"; import { 登录失效话 } from "@/lib/login-expired"; import { 认动作错, 给人看的错 } from "@/lib/action-error";
 import { 本人改沟通过时话, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import QuickDays from "@/components/QuickDays"; import { useFollowSubmit, type 后步 } from "@/components/use-follow-submit";
 
@@ -289,6 +289,7 @@ export default function FollowUpForm({
   const 须知r = 须知存 && 须知存.id === projectId ? 须知存.r : null;
   /** 还在问：先别让保存，免得走错路 */
   const 须知问着 = 要须知 && !!projectId && !须知r;
+  const 沿用过 = useAdopted约(projectId, () => form.getFieldValue("下一步时间"), () => form.setFieldsValue({ 下一步时间: 默认钟点的(dayjs().add(3, "day")) }));
   // 换项目等回话时先照上一个项目的样子摆：撤了格子再摆，填好的「下一步」会丢，保存就被拦（T-0519）
   const 摆的须知 = 须知r ?? (须知问着 ? 须知存?.r : null), 须知 = 要须知 && 摆的须知?.ok && 摆的须知.能记 ? 摆的须知 : null;
   const 项目模式 = !!须知 && type !== "TASK" && type !== "REMIND";
@@ -431,9 +432,9 @@ export default function FollowUpForm({
     不存: 给定客户 ? ["projectId"] : ["customerId", "contactId", "opportunityId", "projectId"],
     // 表单外头也是人打的字：AI 速记框、卡点那一块；截图录音存不进来，带回时说要重选
     额外: {
-      取: () => ({ aiText, 卡点, 录音: 录音.稿, 号: 沟通.取基号() }),
+      取: () => ({ aiText, 卡点, 录音: 录音.稿, 号: 沟通.取基号(), 沿用: 沿用过.取() }),
       放: (x) => {
-        沟通.带回(x.号); if (typeof x.aiText === "string") setAiText(x.aiText);
+        沟通.带回(x.号); 沿用过.带回(x.沿用); if (typeof x.aiText === "string") setAiText(x.aiText);
         if (x.卡点 && typeof x.卡点 === "object") set卡点(带回卡点(x.卡点));
         if (x.录音 !== undefined) 录音.带回(x.录音);
       },
@@ -737,7 +738,7 @@ export default function FollowUpForm({
         showUndo({
           话: `沟通已记下，计划「${要收口.subject}」一并完成`,
           撤销: async () => {
-            const u = await completePlan(要收口.id, false).catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没撤销成，请稍后重试") }));
+            const u = await completePlan(要收口.id, false).catch((出错) => ({ ok: false as const, error: 给人看的错(出错, "没撤销成，请稍后重试") }));
             void window.desktopReminders?.刷新();
             if (u.ok) router.refresh();
             return u;
@@ -848,7 +849,7 @@ export default function FollowUpForm({
     if ("卡点" in r && r.卡点) 话们.push({ 话: `已生成卡点 ${r.卡点}` });
     if ("卡点没发" in r && r.卡点没发) 话们.push({ 话: `沟通记下了，卡点没生成：${r.卡点没发}`, 错: true });
     const 推话 = 自动推进话of(r);
-    if (推话) 话们.push({ 话: 推话 });
+    if (推话) 话们.push({ 话: [推话, "写了下一步" in r && !r.写了下一步 && "推前" in r ? 清掉约话(r.推前?.下一步时间) : null].filter(Boolean).join("；") });
     // 客户三态（C12）：这条不算有效沟通，另给一句轻提示（照常保存，不拦）
     const 短 = 短沟通话of(r);
     提醒未计入(r, undefined, v.content);
@@ -1077,6 +1078,8 @@ export default function FollowUpForm({
                     点={(天) => { form.setFieldsValue({ 下一步时间: 默认钟点的(dayjs().add(天, "day")) }); void form.validateFields(["下一步时间"]).catch(() => {}); 改了收错(); 记改(); }}
                   />
                 </span>
+                {/* 原约只认当前项目自己的回话：等回话时摆的是上一个项目的 */}
+                <原约提示 原={须知r ? 须知.原约 : null} 值={下一步时刻?.format("YYYY-MM-DD HH:mm") ?? null} 沿用={(原) => { 沿用过.记下(原); form.setFieldsValue({ 下一步时间: dayjs(原) }); 改了收错(); 记改(); }} />
               </Form.Item>
             </Col>
             </>)}

@@ -21,7 +21,7 @@ const plugin: Plugin = { name: "ent-hc2a", setup(b) {
   stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>'/dashboard';export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
-  stub(/^next\/dynamic$/, "export default ()=>()=>null;");
+  stub(/^next\/dynamic$/, "import React from 'react';export default (f)=>{const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=><React.Suspense fallback={null}><C {...p}/></React.Suspense>;};");
   stub(/(^|\/)ProposalCard$/, "export default function C({proposal}){return <div className='prop'><div className='prop-h'><span className='prop-t'>{proposal.subject}</span></div><div className='prop-foot'><button type='button' className='prop-ok'>确认</button></div></div>}");
   stub(/(^|\/)ProposalBatch$/, "export default function B(){return null}");
   stub(/(^|\/)(ResearchRun|ResearchPerson)$/, "export default function View(){return null};export function ResearchPick(){return null}");

@@ -184,3 +184,109 @@ describe("问回款由程序直接答", () => {
     for (const q of ["不凡公司回了多少款", "不凡编造设备有限公司上个月回了多少款", "不凡编造设备有限公司和编造乙方公司回了多少款"]) expect([q, await 问("sales", q)]).toEqual([q, null]);
   });
 });
+
+describe("两位客户比回款由程序直接答", () => {
+  const 甲 = "编造澜汀科技", 乙 = "编造砚河贸易";
+  const 造两位 = async () => { await 造项目("春单", 甲, [31700, 12400]); await 造项目("秋单", 甲, [8800]); await 造项目("西线", 乙, [48900]); };
+
+  it("三种问法：两位全称、各自合计和笔数、哪位多、差多少；走 runAgent 不问模型；只读账号一样", async () => {
+    await 造两位();
+    const 应 = `- 客户「${甲}」的 2 个项目「春单」「秋单」合计：已回款 ¥52,900，共 3 笔\n- 项目「西线」（客户「${乙}」）：已回款 ¥48,900，共 1 笔\n\n按您看得到的项目算，客户「${甲}」回款多，比客户「${乙}」多 ¥4,000。`;
+    for (const q of [`${甲}和${乙}哪个回款多`, `${甲}跟${乙}谁回款少？`, `帮我比一下${甲}和${乙}的回款`]) {
+      for (const who of ["sales", "ro"]) expect([q, who, await 答(who, q)]).toEqual([q, who, 应]);
+    }
+    invalidateSettingsCache(); 忘掉企业版范围();
+    const u = 人.sales, q = `${甲}和${乙}哪个回款多`;
+    const r = await 以谁的身份(u.id, () => runAgent({ question: q, 原话: q, user: u, b }, { onToken: () => {} }));
+    expect([r.steps, r.customers.map((c) => c.name)]).toEqual([0, [甲, 乙]]);
+    expect(模型).not.toHaveBeenCalled();
+  });
+
+  it("相等写一样多；没回款的一方写没有回款记录，不写 0、不说少多少", async () => {
+    await 造项目("春单", 甲, [500]);
+    await 造项目("西线", 乙, [200, 300]);
+    await 造项目("北线", "编造丙公司", []);
+    expect(await 答("sales", `${甲}和${乙}哪家回款多`)).toContain("两位回款一样多");
+    const t = await 答("sales", `${甲}和编造丙公司哪个回款多`);
+    expect(t).toContain("项目「北线」（客户「编造丙公司」）：没有回款记录");
+    expect(t).not.toContain("只有");
+    expect(t).toMatch(/按您看得到的项目算。$/);
+    expect(t).not.toMatch(/¥0(?![\d,])|少|比客户|差/);
+  });
+
+  it("有没折算的外币：逐币种列，不比大小", async () => {
+    await 造两位();
+    await prisma.entProjectPayment.updateMany({ where: { amount: 48900 }, data: { currency: "USD" } });
+    const t = await 答("sales", `${甲}和${乙}哪个回款多`);
+    expect(t).toContain("52,900");
+    expect(t).toMatch(/\$\s?48,900/);
+    expect(t).toContain("不比大小");
+    expect(t).not.toContain("回款多，");
+  });
+
+  it("只按客户名：别家项目名里带乙的钱不算给乙；只对上项目名、对到两位、对不上、隔级看不到一律交模型", async () => {
+    await 造两位();
+    await 造项目(`${乙}配套线`, "编造禾川包装", [27300]);
+    await 造项目("南仓扩建", "编造鹭洲装备", [100]);
+    await 造项目("远单", "编造鸢山机电", [66600], { owner: "other" });
+    const t = await 答("sales", `${甲}和${乙}哪个回款多`);
+    expect(t).toContain(`项目「西线」（客户「${乙}」）：已回款 ¥48,900，共 1 笔`);
+    expect(t).not.toContain("27,300");
+    for (const 另 of ["南仓扩建", "编造", "虚构乙方", "编造鸢山机电", 甲]) {
+      const q = `${甲}和${另}哪个回款多`;
+      expect([q, await 问("sales", q)]).toEqual([q, null]);
+    }
+  });
+
+  it("三个名字、带时间段或别的条件、问的不是回款：交模型", async () => {
+    await 造两位();
+    await 造项目("北线", "编造丙公司", [100]);
+    for (const q of [`${甲}和${乙}和编造丙公司哪个回款多`, `${甲}、${乙}和编造丙公司谁回款多`, `${甲}和${乙}上个月哪个回款多`,
+      `上个月${甲}和${乙}哪个回款多`, `${甲}和${乙}测试sales负责的哪个回款多`, `比一下${甲}和${乙}今年的回款`, `${甲}和${乙}哪个签单多`, `${甲}和${乙}谁欠款多`]) {
+      expect([q, await 问("sales", q)]).toEqual([q, null]);
+    }
+  });
+
+  it("名字里带「和」「与」「跟」：整名认、不切错；切法不唯一交模型", async () => {
+    await 造项目("一线", "编造永和装备", [700]);
+    await 造项目("二线", "编造泰与机电", [200]);
+    const t = await 答("sales", "编造永和装备和编造泰与机电哪个回款多");
+    expect(t).toContain("客户「编造永和装备」回款多，比客户「编造泰与机电」多 ¥500");
+    for (const [i, 名] of ["甲方", "乙方和丙方", "甲方和乙方", "丙方"].entries()) await 造项目(`切${i}`, 名, [100 + i]);
+    expect(await 问("sales", "甲方和乙方和丙方哪个回款多")).toBeNull();
+    // 切法里有一种名字分不清时，不能靠「含这几个字」凑出另一种切法
+    for (const [i, 名] of ["甲厂", "乙厂和丙厂", "甲厂和乙厂"].entries()) await 造项目(`厂${i}`, 名, [100 + i]);
+    expect(await 问("sales", "甲厂和乙厂和丙厂哪个回款多")).toBeNull();
+  });
+
+  it("一方有本人看不到的项目：写明算的是哪几个项目、固定带范围句，不露出还有别的项目", async () => {
+    await 造项目("甲一", "编造青棠机械", []);
+    await 造项目("甲二", "编造青棠机械", [90000], { owner: "other" });
+    await 造项目("西线", 乙, [500]);
+    const q = `编造青棠机械和${乙}哪个回款多`;
+    const t = await 答("sales", q);
+    expect(t).toBe(`- 项目「甲一」（客户「编造青棠机械」）：没有回款记录\n- 项目「西线」（客户「${乙}」）：已回款 ¥500，共 1 笔\n\n按您看得到的项目算。`);
+    expect(await 答("fin", q)).toContain("按您看得到的项目算，客户「编造青棠机械」回款多");
+  });
+
+  it("任一方有没计入合计的回款：两边的数和口径照给，不说谁多、不算差额", async () => {
+    await 造项目("春单", 甲, [100]);
+    await 造项目("西线", 乙, [50]);
+    await 造项目("远线", 乙, [70000], { pooled: true });
+    const t = await 答("sales", `${甲}和${乙}哪个回款多`);
+    for (const 有 of ["¥100", "¥50", "不计入", "按您看得到的项目算，有回款没计入合计，不比大小。"]) expect(t).toContain(有);
+    expect(t).not.toMatch(/回款多|多 ¥|少/);
+  });
+
+  it("只含客户名里几个字的不直答；完整名、简称、去掉公司后缀的名字认", async () => {
+    await 造项目("一线", "编造外贸设备有限公司", [300]);
+    await 造项目("二线", "编造渠道装备公司", [100]);
+    for (const q of ["外贸和渠道哪个回款多", "编造外贸和编造渠道哪个回款多"]) expect([q, await 问("sales", q)]).toEqual([q, null]);
+    expect(await 答("sales", "编造外贸设备和编造渠道装备哪个回款多")).toContain("多 ¥200");
+  });
+
+  it("「比」字开头的客户单问回款：照直答，不当成比较", async () => {
+    await 造项目("一线", "比特编造装备公司", [300]);
+    for (const q of ["比特编造装备公司的回款", "比特编造装备公司的回款情况"]) expect([q, await 答("sales", q)]).toEqual([q, expect.stringContaining("¥300")]);
+  });
+});

@@ -438,6 +438,8 @@ b, strong { font-weight: var(--fw-strong); }
 .pool-rate-card { max-width: 260px; }
 .pool-rate-btn { border: 0; padding: 0; background: none; cursor: pointer; flex: none; }
 
+/* 日期面板和框之间的 4px 留在面板自己身上：组件的间隙归零了（往回挪时会多算一次，正好出屏 4px） */
+body .ant-picker-dropdown:not(.ant-picker-dropdown-range) { padding-block: 4px; } /* 带 body：组件自己的 padding: 0 同级、插在后面，会盖掉；范围框自己留了小三角的位置，不动 */
 /* 日期范围弹层（BusinessDatePicker 的范围框都带 biz-range-pop）：双月并排约 580 宽、带预设约 700 宽，
    手机上一律改成上下两个月、限高自己滚；带预设的在窄屏档（≤ 1199，有左栏、框靠右时会冒出视口左边）就叠。电脑不动 */
 @media (max-width: 767px) {

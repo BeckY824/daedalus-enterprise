@@ -13,7 +13,7 @@ let browser: Browser, bundle: string;
 const 动作 = ["确认退款", "作废退款单", "撤销退款确认", "发起退款Action", "退回退款Action", "撤回退款Action", "确认取消Action", "改留下金额Action"];
 const 假件: Plugin = { name: "stub", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
-  stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){return new Promise((r)=>setTimeout(r,80))}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){return window.__刷?.()??new Promise((r)=>setTimeout(r,80))}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
   stub(/refund-actions$/, 动作.map((n) => `export const ${n}=async(...a)=>{(window.__调||=[]).push('${n}');return {ok:true}};`).join(""));
   b.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData as string, loader: "jsx", resolveDir: process.cwd() }));
@@ -108,6 +108,37 @@ describe("1366 宽", () => {
     const p = await 页(数(), 1366);
     await 不横滚(p);
     await 存图(p, "1366");
+    await p.close();
+  });
+});
+
+describe("改留下金额", () => {
+  it("本来没约定、空着保存 = 没改：直接收框、不写库、不报错", async () => {
+    const p = await 页(数({ 退款们: [], 取消: { 已核: true, 留下: null, 币: "CNY", 能确认: false, 能改: true } }), 1280);
+    await p.getByRole("button", { name: "改留下金额" }).click();
+    await p.getByTestId("refund-form").getByRole("button", { name: /保\s*存/ }).click();
+    await expect.poll(() => p.getByTestId("refund-form").count()).toBe(0);
+    expect(await 调(p)).toEqual([]);
+    expect(await p.getByRole("alert").count()).toBe(0);
+    await p.close();
+  });
+});
+
+describe("点完等新样子", () => {
+  it("登记退款成了、新样子还没回来：钮一直转、再点不发第二次；回来才收框", async () => {
+    const p = await 页(数({ 取消: null }), 1280);
+    await p.getByRole("button", { name: "登记退款" }).click();
+    await p.getByLabel("退款原因").fill("编造原因");
+    await p.getByLabel("退款金额").fill("200");
+    await p.evaluate(() => { const w = window as unknown as { __刷: () => Promise<void>; __放: () => void }; w.__刷 = () => new Promise((r) => { w.__放 = r; }); });
+    await p.getByTestId("refund-form").getByRole("button", { name: /登记退款/ }).click();
+    await p.waitForFunction(() => !!(window as unknown as { __放?: unknown }).__放);
+    const 转着 = () => p.getByTestId("refund-form").getByRole("button", { name: /登记退款/ }).evaluate((el) => el.classList.contains("ant-btn-loading"));
+    expect(await 转着()).toBe(true);
+    await p.getByTestId("refund-form").getByRole("button", { name: /登记退款/ }).click({ force: true });
+    expect(await 调(p).then((x) => x.length)).toBe(1);
+    await p.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    await expect.poll(() => p.getByTestId("refund-form").count()).toBe(0);
     await p.close();
   });
 });

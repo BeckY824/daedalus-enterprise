@@ -161,7 +161,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false, 亮 = fal
     const 说法 = 未读 > 0 ? `消息，${未读} 条未读` : "消息";
     return (
       <Badge dot={未读 > 0}>
-        <Button ref={钮Ref as never} type="text" icon={<BellOutlined />} aria-label={说法} title={说法} onClick={打开} />
+        <Button ref={钮Ref as never} className="m-bell" type="text" icon={<BellOutlined />} aria-label={说法} title={说法} onClick={打开} />
       </Badge>
     );
   };

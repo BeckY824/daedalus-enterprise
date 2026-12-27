@@ -5,7 +5,8 @@ import { 千分 } from "./data-fmt";
 import UnsignedDateNote from "@/components/UnsignedDateNote";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import type { ReactNode } from "react";
-import { Button, Row, Col, Table, Tooltip } from "antd";
+import { Button, Grid, Row, Col, Table, Tooltip } from "antd";
+import { 三率列们, 三率小字, 三率说明 } from "./OwnerRates";
 import Section from "@/components/kit/Section";
 import { InfoTip } from "@/components/SchemeC";
 import Link from "next/link";
@@ -129,7 +130,7 @@ function useOwnerFold(总: number) {
 }
 
 /** 纸上的一块（不套框）：小标题 + ⓘ 说明，内容直接写 */
-function 块({ 题, 说, 数, children }: { 题: string; 说: string; 数?: number; children: ReactNode }) {
+function 块({ 题, 说, 数, children }: { 题: string; 说: ReactNode; 数?: number; children: ReactNode }) {
   return (
     <div className="rv-blk">
       <Section 标题={<>{题} <InfoTip text={说} label={`${题}说明`} /></>} 数={数}>{children}</Section>
@@ -283,6 +284,8 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
   const 段前 = /\d$/.test(口径) ? `${口径} ` : 口径;
   const 字典 = 字典of(true, 出口叫法);
   const 人表 = useOwnerFold(数.按人.length);
+  // 窄屏（手机）三个率不加列，并到名字下面的小字里（T-0865）
+  const 窄 = Grid.useBreakpoint().md === false;
   const [流失名, 丢单名] = [字典.出口们.线索[1].叫法, 字典.出口们.商机[1].叫法];
   const money = (n: number) => 金额(n, 本位币);
   const t = 数.合计;
@@ -295,11 +298,12 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
     title, dataIndex: k, width: 76, render: 千分, sorter: (a: 人行一段, b: 人行一段) => a[k] - b[k],
   });
   const cols = [
-    名字列((id) => 带批次(带汇总标(带统计起算(`/projects?ownerId=${encodeURIComponent(id)}`, 起算)), 批次)),
+    三率小字(名字列((id) => 带批次(带汇总标(带统计起算(`/projects?ownerId=${encodeURIComponent(id)}`, 起算)), 批次)), 窄),
     数列("新建"), 数列("转商机", "转商机阶段"), 数列("转订单"), 数列("成功交付", "交付"),
     { title: "交付金额", dataIndex: "交付金额", width: 140, align: "right" as const, defaultSortOrder: "descend" as const,
       sorter: (a: 人行一段, b: 人行一段) => a.交付金额 - b.交付金额, render: (v: number, r: 人行一段) => <><span className="nowrap" style={{ fontWeight: 600 }}>{money(v)}</span>{待核行(r.交付金额待核)}</> },
     数列("没成", `${流失名} / ${丢单名}`),
+    ...(窄 ? [] : 三率列们),
     ...异常列们<人行一段>(异常数),
   ];
 
@@ -352,7 +356,7 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
       </块>
 
       {!单人 && (
-        <块 题="按负责人" 数={数.按人.length} 说="按项目现在的负责人算">
+        <块 题="按负责人" 数={数.按人.length} 说={<span className="chart-tip">{`按项目现在的负责人算\n${三率说明}`}</span>}>
           <FlipRows>
           <Table<人行一段>
             size="small"
@@ -362,7 +366,7 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
             rowClassName={人表.行类}
             pagination={false}
             // 同上：窄了在卡片里横滚，不伸出。640 = 名字留 120 + 76×5 + 140
-            scroll={{ x: 640 + (异常数 ? 208 : 0) }}
+            scroll={{ x: 640 + (异常数 ? 208 : 0) + (窄 ? 0 : 264) }}
             locale={表格空态({ title: "这一段还没有人动过项目", hint: "换一个时间段看看。", demo: false })}
           />
           </FlipRows>
