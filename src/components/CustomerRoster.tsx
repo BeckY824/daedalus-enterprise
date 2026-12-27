@@ -9,9 +9,9 @@ import { usePathname } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { useFreshRoster } from "@/lib/roster-refresh";
 import { Tag, Drawer } from "antd";
-import { CloseOutlined, SearchOutlined, TableOutlined } from "@ant-design/icons";
+import { CloseOutlined, SearchOutlined, TableOutlined, DownOutlined, RightOutlined } from "@/components/icons";
 import { FOLLOW_STATUS_COLOR } from "@/lib/constants";
-import { 名单分组, 客户状态分组, 未填写组 } from "@/lib/roster-groups";
+import { 名单分组, 客户状态分组, 未填写组, 跟进组们, type 跟进组 } from "@/lib/roster-groups";
 import { 客户状态色 } from "@/lib/enterprise/cust-status-color";
 import { avatarColor, initial, smartTime, AVATAR_TEXT } from "@/lib/utils";
 import { useBusiness } from "@/lib/business-client";
@@ -25,6 +25,7 @@ import { 名单底句 } from "@/lib/enterprise/customer-scope";
 import { RowLink } from "@/components/ui";
 import { 名单可到, 名单宽变量, 名单默认宽, 名单最窄, 夹名单宽, 存名单宽, 读名单宽 } from "@/lib/roster-width";
 import SegTabs from "@/components/SegTabs";
+import LevelLetter from "@/components/LevelLetter";
 import { 合并本周候选, 本周说明 } from "@/lib/roster-week";
 import { useWeekFetch, 本周空态文案 } from "@/lib/roster-week-fetch";
 
@@ -36,6 +37,8 @@ export type CustomerRosterData = {
     followStatus: string;
     /** 企业版客户状态（字典 custStatus）；别的版本不给 */
     custStatus?: string | null;
+    /** 企业版客户级别：名字前的级别章 */
+    level?: string | null;
     lastFollowAt: string | null;
     ownerName: string;
     lastNote: string | null;
@@ -45,7 +48,13 @@ export type CustomerRosterData = {
     source?: string | null;
     /** 最近一条还没做的计划：「本周要跟」和右下角圆点看它 */
     nextPlanAt?: string | null;
+    /** 企业版：这位归哪一组（lib/roster-groups.ts 归组） */
+    组?: 跟进组;
   }[];
+  /** 企业版：「全部」「我的」两份各组的名单和全量数（@pane/roster-group.ts）；给了就按它分组，不按客户状态 */
+  分组?: Record<"全部" | "我的", { s: 跟进组; n: number; rows: CustomerRosterData["rows"] }[]>;
+  /** 企业版「本周要跟」那一份各组几位（点开本周时随 weekRows 一起回） */
+  周组数?: Partial<Record<跟进组, number>>;
   /**
    * 「我的」页签：自己负责的最近 50 位，另取（不是从 rows 那 50 位里再筛，11-11 实点：「全部」都是别人的时「我的」成了空的）。
    * 不给就照旧从 rows 里筛 mine
@@ -58,8 +67,8 @@ export type CustomerRosterData = {
   /** 企业版：「本周」页签点开时再向 /api/roster/customers?week=1 拉本周要跟（F-085），有这个标记才拉 */
   weekEnabled?: true;
   /**
-   * 企业版：按客户状态分组（10-29）。顺序 = 字典里启用的几项按字典排，颜色按字典项给（lib/enterprise/cust-status-color.ts）。
-   * 别的版本不给，照旧按跟进状态分
+   * 企业版：客户状态（10-29）。顺序 = 字典里启用的几项按字典排，颜色按字典项给（lib/enterprise/cust-status-color.ts）；
+   * 搜索时行上的状态标签用。别的版本不给
    */
   客户状态?: { 顺序: string[]; 颜色: Record<string, string> } | null;
 };
@@ -68,6 +77,12 @@ export type CustomerRosterData = {
 function 搜名单(xs: CustomerRosterData["rows"], q: string) {
   const k = q.trim().toLowerCase();
   return xs.filter((r) => !k || r.name.toLowerCase().includes(k) || (r.lastNote ?? "").toLowerCase().includes(k));
+}
+
+/** rows 后面接上各组里摆着、rows 里没有的人 */
+function 连组里的(rows: CustomerRosterData["rows"], 组们?: { rows: CustomerRosterData["rows"] }[]) {
+  if (!组们) return rows;
+  return [...new Map([...rows, ...组们.flatMap((g) => g.rows)].map((r) => [r.id, r])).values()];
 }
 
 /**
@@ -80,7 +95,7 @@ function 搜名单(xs: CustomerRosterData["rows"], q: string) {
  * 窄到放不下（或人自己点了收起）时它收成抽屉，由记录页页头最左边那颗侧栏图标开（见 lib/middle-pane.ts）：
  * 名单 220 + 档案 264 + 时间线 + AI 340 在 164 的左栏旁边，1440 是下限。
  *
- * 只装最近 50 位；搜索和状态筛选在这 50 位里做，要翻全量按回车去表格。
+ * 不分组时只装最近 50 位；企业版按组另摆各组的人。搜索在名单上摆着的所有人里做，要翻全量按回车去表格。
  */
 /**
  * 默认页签：企业版里销售（没有管理范围）默认「我的」，和客户页「范围」默认「我负责的」对齐（客户 11-18 第 12 题）；不给 = 「全部」
@@ -105,8 +120,13 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
   // 名单在 layout 里、换人不重查：切回标签页、隔了 60 秒以上又换了一位时后台换新（lib/roster-refresh.ts）
   const data = useFreshRoster(服务端给的, "/api/roster/customers", activeId);
 
-  const rows = useMemo(() => 搜名单(data.rows, q), [data.rows, q]);
-  const 我的rows = useMemo(() => (data.mineRows ? 搜名单(data.mineRows, q) : null), [data.mineRows, q]);
+  // 搜的时候把各组里摆着的人也算上（按 id 去重）：名单上看得见的都要搜得到。没在搜时不掺进来，页签和本周的数照旧
+  const 搜着 = Boolean(q.trim());
+  const rows = useMemo(() => 搜名单(搜着 ? 连组里的(data.rows, data.分组?.全部) : data.rows, q), [data.rows, data.分组, 搜着, q]);
+  const 我的rows = useMemo(
+    () => (data.mineRows ? 搜名单(搜着 ? 连组里的(data.mineRows, data.分组?.我的) : data.mineRows, q) : null),
+    [data.mineRows, data.分组, 搜着, q],
+  );
 
   /*
     按跟进状态分组、组可以折叠（2026-10-02，学 MonoCode 的会话列表）：50 位挤成一列时，
@@ -143,11 +163,18 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
     当前页签 === "本周" && !q.trim() && !(data.weekEnabled && 周状态 !== "好了") // 没拉到之前不下「就这 N 位」的结论
       ? 本周说明({ 条数: 页签里.length, 周总数: 周?.weekTotal, 周条数: 周?.weekRows.length, 总数: data.total, 全部条数: data.rows.length, 有周数据: 周状态 === "好了" })
       : null;
-  const 底句 = 当前页签 === "本周" ? null : 名单底句({ 页签: 当前页签, 默认页签, 全部总数: data.total, 全部条数: data.rows.length, 我负责总数: data.mineTotal, 我的条数: 我的rows?.length, 默认参与: data.默认参与 });
+  const 底句 = 当前页签 === "本周" ? null : 名单底句({ 页签: 当前页签, 默认页签, 全部总数: data.total, 全部条数: data.rows.length, 我负责总数: data.mineTotal, 我的条数: data.mineRows?.length, 默认参与: data.默认参与 });
   const 分组 = !q.trim();
   // 分组规则在 lib/roster-groups.ts：预设外的单独成组、空串归「未填写」，一个人都不能消失（2026-10-04 L-072）
   const 按客户状态 = data.客户状态 ?? null;
-  const 组们 = useMemo(() => (按客户状态 ? 客户状态分组(页签里, 按客户状态.顺序) : 名单分组(页签里)), [页签里, 按客户状态]);
+  const 组们 = useMemo((): { s: string; rows: CustomerRosterData["rows"]; n?: number }[] => {
+    if (data.分组 && 当前页签 !== "本周") return data.分组[当前页签];
+    if (data.分组) return 跟进组们.flatMap((s) => {
+      const xs = 页签里.filter((r) => r.组 === s);
+      return xs.length ? [{ s, rows: xs, n: Math.max(xs.length, 周?.周组数?.[s] ?? 0) }] : [];
+    });
+    return 按客户状态 ? 客户状态分组(页签里, 按客户状态.顺序) : 名单分组(页签里);
+  }, [data.分组, 当前页签, 页签里, 按客户状态, 周]);
   /** 行上标签、组头说的那个状态：企业版是客户状态，别的版本是跟进状态（按业务叫法） */
   const 状态名 = (s: string) => (按客户状态 ? s : statusLabel(b, s));
   const 状态色 = (s: string) =>
@@ -177,7 +204,7 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
   /**
    * 一行三层（照毛玻璃原型）：从哪儿来 · 时间 / 名字 / 最近一句 · 圆点。
    * 圆点只有三种：橙 = 计划到期了（今天或更早），灰 = 一个月没动静，绿 = 正常。
-   * 分组时状态已经写在组头上，行里不再挂标签；搜索时没有组头，标签补回来。
+   * 按状态分组时状态已经写在组头上，行里不再挂标签；搜索时没有组头、按跟进组分时组头不是状态（12-25 总控定），标签补回来。
    */
   const 今天末 = dayjs().endOf("day");
   const 点 = (r: CustomerRosterData["rows"][number]) =>
@@ -214,11 +241,11 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
                 </span>
                 <span className="roster-t">{r.lastFollowAt ? smartTime(r.lastFollowAt) : ""}</span>
               </span>
-              <span className="roster-n">{r.name}</span>
+              <span className="roster-n"><LevelLetter level={r.level} />{r.name}</span>
             </>
           ) : (
             <span className="roster-l1">
-              <span className="roster-n">{r.name}</span>
+              <span className="roster-n"><LevelLetter level={r.level} />{r.name}</span>
               <span className="roster-t">{r.lastFollowAt ? smartTime(r.lastFollowAt) : ""}</span>
             </span>
           )}
@@ -300,7 +327,7 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
         {页签里.length === 0 && (
           <div className="pane-empty">
             {q
-              ? "这 50 位里没有，回车去全量里搜"
+              ? `${data.分组 ? "名单上摆着的" : "这 50 位"}里没有，回车去全量里搜`
               : 当前页签 === "本周"
                 ? 本周空态文案(Boolean(data.weekEnabled), 周状态) === null
                   ? "这一周没有排好的跟进"
@@ -313,17 +340,23 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
                     `还没有${b.customer}`}
           </div>
         )}
+        {/* 首页「重点项目」「暂未跟进」两张卡数的是项目，和这里名字相近：写明这里数的是客户 */}
+        {分组 && data.分组 && 组们.length > 0 && <div className="pane-more">各组按客户数</div>}
         {分组
           ? 组们.map((g) => {
               const 开 = !收起的.includes(g.s);
               return (
                 <div key={g.s} className="roster-group">
                   <button type="button" className="roster-sec" aria-expanded={开} onClick={() => 切组(g.s)}>
-                    <span className="roster-car" aria-hidden="true">▾</span>
-                    {状态名(g.s)}
-                    <span className="roster-cnt">{g.rows.length}</span>
+                    <span className="roster-car" aria-hidden="true"><DownOutlined aria-hidden /></span>
+                    {data.分组 ? g.s : 状态名(g.s)}
+                    <span className="roster-cnt">{g.n ?? g.rows.length}</span>
                   </button>
-                  {开 && g.rows.map((r) => 一行(r, false))}
+                  {开 && g.rows.map((r) => 一行(r, !!data.分组))}
+                  {/* 组头是全量数，名单上只摆了一部分时说清（本周那份底下另有一句） */}
+                  {开 && 当前页签 !== "本周" && (g.n ?? 0) > g.rows.length && (
+                    <div className="pane-more">另有 {g.n! - g.rows.length} 位没摆出来</div>
+                  )}
                 </div>
               );
             })
@@ -332,7 +365,7 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
         {本周句 && <div className="pane-more">{本周句}</div>}
         {底句 && (
           <Link href={底句.href} className="pane-more">
-            这里只有最近 {底句.条} 位，{底句.名} {底句.总} 位在表格里 ›
+            {data.分组 ? "这里没摆全" : `这里只有最近 ${底句.条} 位`}，{底句.名} {底句.总} 位在表格里 <RightOutlined aria-hidden />
           </Link>
         )}
       </div>

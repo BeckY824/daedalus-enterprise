@@ -26,6 +26,8 @@ import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import type { 查重领取沟通 } from "./pool-actions";
 import { 认带进来的, 号哈希, type 带进来的渠道 } from "./DedupeClaimKey";
+import { 出口C说明 } from "./dedupe-claim-shared";
+export { 出口C说明 };
 import { WhyOff } from "@/components/SchemeC";
 import { 重复咨询补号话 } from "@/lib/enterprise/wa-need-phone-text";
 
@@ -33,11 +35,6 @@ const 时间格式 = "YYYY-MM-DD HH:mm";
 const 满宽 = { width: "100%" } as const;
 const 撞上的 = "hit";
 const 新的人 = "new";
-
-export const 出口C说明 = (负责人: string, 交销售 = false) =>
-  交销售
-    ? `客户负责人 ${负责人} 现在接不了新线索（账号停用、暂停接收或不是销售）：交了先不建线索，由他的直属上级手动指定一位销售跟进（没有直属上级就由系统管理员定），指定后才建线索（标「老客户重复咨询」），创建人记你、项目来源记这次的渠道，这次的沟通记在新线索上。客户的负责人、来源、联系人和原来的项目都不改；处理结果会通知你`
-    : `在 ${负责人} 名下新建一条线索（标「老客户重复咨询」，指定分配给他、计入他本月已分），进线索验证由他判；创建人记你、项目来源记这次的渠道，这次的沟通记在新线索上。客户的负责人、来源、联系人和原来的项目都不改；建好后你在项目列表里能看到进度`;
 
 /** 交销售：客户负责人接不了指定分配，交他的直属上级手动指定（服务端 出口C按钮给不给 带来的） */
 type 外面给的 = { 类型: string; 值: string; 负责人名: string; 交销售?: boolean; 渠道?: 带进来的渠道 | null; 触点?: string | null };

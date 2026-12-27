@@ -191,6 +191,24 @@ it("批量领取：选择条原地变确认；不点确认 / 点取消都不领�
   } finally { await page.close(); }
 });
 
+// 手机宽出卡片、没有批量（手机卡没给 批量），窄的那档取 768
+it.each([1440, 768])("批量领取连点两下不越过确认（%i 宽）：确认钮刚出现时不收点击", async (w) => {
+  const { page } = await open(w);
+  try {
+    for (const id of ["c1", "c2"]) await page.locator(`[data-row-key='${id}']:visible .ant-checkbox-input`).first().check();
+    const 条 = page.locator(".list-sel");
+    // 第二下直接打在确认钮上（不管两颗钮在不在同一处）：绕开 playwright 的可点等待
+    await 条.getByRole("button", { name: /^领\s*取$/ }).evaluate(async (b: HTMLButtonElement) => {
+      b.click();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      [...document.querySelectorAll<HTMLButtonElement>(".pool-batch-ask button")].find((x) => x.textContent?.includes("确认领取"))!.click();
+    });
+    expect(await 调(page, "领取")).toBe(0);
+    await 条.getByRole("button", { name: /确认领取/ }).click();
+    await expect.poll(() => 调(page, "领取")).toBe(1);
+  } finally { await page.close(); }
+});
+
 it("标成无效：后果框分条写，取消不标；确认才标", async () => {
   const { page } = await open();
   try {
@@ -404,7 +422,8 @@ it("领取确认后（原型 pool.claim / pool.undo）：按钮处「已领取 �
     const r = 行(page, "c1");
     await r.getByRole("button", { name: /^领取/ }).click();
     await 确认处(page, "c1").getByRole("button", { name: "确认领取" }).click();
-    await r.getByText("已领取 ✓").waitFor();
+    await r.locator(".anticon-check").waitFor();
+    expect(await r.innerText()).toContain("已领取");
     await expect.poll(() => r.getAttribute("class")).toContain("pool-row-leave");
     await 撤销条(page).getByRole("button", { name: /撤销/ }).click();
     await expect.poll(() => r.getAttribute("class")).toContain("pool-row-back");

@@ -8,8 +8,4 @@ it("联系人页：只读角色点未归属联系人不开编辑框", () => {
   expect(读("src/app/(app)/contacts/ContactsView.tsx")).toContain("行点击={只能看 ? undefined : (r) => set在改(r)}");
 });
 
-it("计划页：只读角色行上的完成 / 改 / 删都不摆（四个分组都传）", () => {
-  const s = 读("src/app/(app)/follow-ups/plans/PlansView.tsx");
-  expect(s).toContain("const 同事的 = 只能看 || 公海行 ||");
-  expect(s.match(/只能看=\{只能看\}/g)?.length).toBe(4);
-});
+// 计划页那一处改成真渲染核（每个分组、抽屉、手机宽）：tests/ent-plans-colleague-row.ui.test.ts「只读角色」

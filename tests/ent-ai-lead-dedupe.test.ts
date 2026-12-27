@@ -374,6 +374,20 @@ describe("客户名撞上自己名下的客户：「记到这位客户上」（1
     expect(await prisma.customer.count()).toBe(1);
   });
 
+  it("自己名下同名的有两位：不指到最早那位，话里写几位、请去客户页记；带着其中一位再确认照旧记得上", async () => {
+    const 早 = await 甲先建({ phone: "13700001234" });
+    const 晚 = await prisma.customer.create({ data: { name: "老客户", phone: "", salesOwnerId: 甲.id } });
+    const 卡面 = 卡({ name: "老客户", phone: "13700005678" });
+    const r = await applyProposal(卡面 as never);
+    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/2 位同名.*请打开那位客户的页面记/) });
+    expect(r).not.toHaveProperty("我名下客户");
+    const 记 = await applyProposal(卡面 as never, { 记到客户: 晚.id });
+    expect(记).toMatchObject({ ok: true });
+    const 新 = await prisma.project.findUniqueOrThrow({ where: { id: (记 as { 项目: string }).项目 } });
+    expect(新.customerId).toBe(晚.id);
+    expect(早.id).not.toBe(晚.id);
+  });
+
   it("服务端核「自己负责、同名」（审查 3）：销售管理交下属的同名客户被拦、卡上名字和这位不同被拦，自己同名（大小写、空格不同）放行", async () => {
     await setSetting(规则.按组织看客户.key, true);
     const 老客户 = await 甲先建({ phone: "13700001234" });

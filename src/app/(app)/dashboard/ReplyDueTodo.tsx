@@ -9,6 +9,7 @@
  * 样式借「待回复主题」那一行（同一种首页待办）
  * 设计语言 H-A（11-21，H-新13 / 新14）：量词写「N 条」、时间走 smartTime、时间挪到名字前面（窄屏名字长也不把时间挤掉）
  */
+import { RightOutlined } from "@/components/icons";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -55,7 +56,7 @@ export default function ReplyDueTodo({ 数据 }: { 数据: 待回复客户数 | 
         <span className="home-cth-todo-s" title={`${时} · ${截止 ? `${截止} · ` : ""}${后}`}><span className="home-cth-todo-time">{时}</span> · {截止 ? <><span data-testid="home-reply-due-by">{截止}</span> · </> : null}{后}</span>
       )}
       <span className="home-reply-info"><InfoTip text={全文} suppressHydrationWarning /></span>
-      <Link className="link-strong home-cth-todo-a" href={早.项目去 ?? `/projects/${encodeURIComponent(早.projectId)}`}>去联系 ›<LinkPending /></Link>
+      <Link className="link-strong home-cth-todo-a" href={早.项目去 ?? `/projects/${encodeURIComponent(早.projectId)}`}>去联系 <RightOutlined aria-hidden /><LinkPending /></Link>
     </div>
   );
 }

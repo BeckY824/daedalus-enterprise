@@ -26,6 +26,7 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import { 多合同开着 } from "./contracts-switch";
 import { 调平付款阶段, 后来签过加款, type 加回标记 } from "./finance-board/stage-db";
 import { 要走改合同, 拒补话, 是补零, 取消不补零, 记补零 } from "./finance-board/change-guard";
+import { 公式补齐补固定 } from "./commission-formula-autofix";
 import { 刚有人改过话 } from "./contract-card";
 import { 别币种们, 合计合同, 取项目合同金额, 规整合同, 两位, 变成混币, 减款混币话, type 合同行, type 合同金额 } from "./contracts";
 
@@ -207,6 +208,7 @@ export async function 建合同(me: 合同操作人, projectId: string, x: unkno
     await 记日志(tx, me, "contract-create", p.id, p.name, `录了一份${好.kind}`, { 合同: c.id, ...好 });
     // 走到这里的补零要么放行、要么本来就不拦（有合同记录的已被上面挡掉）
     if (补零 && !(await tx.entProjectContract.count({ where: { projectId: p.id, id: { not: c.id } } }))) await 记补零(tx, me, p);
+    await 公式补齐补固定(tx, me, p.id, "录合同");
     const 们 = await tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     return { ok: true as const, id: c.id, projectId: p.id, 合计: 合计合同(们, p) };
   })));
@@ -234,6 +236,7 @@ export async function 改合同(me: 合同操作人, contractId: string, x: unkn
     if (低) return 低;
     await tx.entProjectContract.update({ where: { id: c.id }, data: 好 });
     await 记日志(tx, me, "contract-update", p.id, p.name, "改了一份合同", { 合同: c.id, 改前: { contractNo: c.contractNo, kind: c.kind, amount: c.amount, currency: c.currency }, 改后: 好 });
+    await 公式补齐补固定(tx, me, p.id, "改合同");
     const 们 = await tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     return { ok: true as const, id: c.id, projectId: p.id, 合计: 合计合同(们, p) };
   })), () => 标记);
@@ -266,6 +269,7 @@ export async function 作废合同(me: 合同操作人, contractId: string, 选�
       await tx.entProjectContract.update({ where: { id: c.id }, data: { status: "作废", voidedAt: new Date(), voidedById: me.id } });
       const 志 = await 记日志(tx, me, "contract-void", p.id, p.name, "作废了一份合同", { 合同: c.id, kind: c.kind, amount: c.amount, currency: c.currency, ...(原因 ? { 原因 } : {}) });
       if (判?.ok) 待归.push(await 记原因待归(tx, { 来源: "作废合同", sourceId: `${c.id}:${志}`, 原文: 判.值, authorId: me.id }));
+      await 公式补齐补固定(tx, me, p.id, "作废合同");
     }
     const 们 = await tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     return { ok: true as const, id: c.id, projectId: p.id, 合计: 合计合同(们, p) };

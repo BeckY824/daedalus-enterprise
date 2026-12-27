@@ -1,11 +1,12 @@
 "use client";
 
+import { S左栏返回 } from "@/components/BackToList";
 import { Tag, Avatar, Space } from "antd";
-import { 主题颜色 } from "@/lib/chart-theme";
 import { useHoverPrefetch } from "@/lib/prefetch-full";
-import { palette } from "@/lib/palette";
 import LineScopeBadge from "@/components/LineScopeBadge";
+import { InfoTip } from "@/components/SchemeC";
 import {
+  ArrowLeftOutlined,
   ArrowUpOutlined,
   ArrowDownOutlined,
   PhoneOutlined,
@@ -18,7 +19,7 @@ import {
   CarryOutOutlined,
   BellOutlined,
   EllipsisOutlined,
-} from "@ant-design/icons";
+} from "@/components/icons";
 import Link from "next/link";
 import { LinkPending } from "./NavProgress";
 import type { ComponentProps } from "react";
@@ -46,6 +47,8 @@ export function PageHead({
   extra,
   titleAside,
   条线范围 = false,
+  副题明写 = false,
+  返回,
 }: {
   icon?: React.ReactNode;
   title: string;
@@ -57,20 +60,37 @@ export function PageHead({
   titleAside?: React.ReactNode;
   /** 摆条线总管理的只读徽章「当前范围：某业务线」（客户、项目、公海、复盘四页给；不是条线总管理的人什么也不出） */
   条线范围?: boolean;
+  /** 副标题照旧单独一行：那行是实际信息（项目的人和创建时间、月份和人数、身份）而不是页面说明。默认收进标题旁的 ⓘ（12-25 页头一行） */
+  副题明写?: boolean;
+  /** 标题上面的「← 返回××」：详情页传 <BackToList />（回来处），别的页传 { href: 上一级, 名 } */
+  返回?: React.ReactNode | { href: string; 名: string };
 }) {
+  const 问 = !副题明写 && subtitle ? <InfoTip text={subtitle} /> : null;
   return (
     <div className="page-head">
-      <div style={{ flex: 1, minWidth: 0 }}>
-        {titleAside ? (
+      <div className="page-head-main">
+        {返回 ? (
+          <div className="page-head-back">
+            {typeof 返回 === "object" && "href" in 返回 ? (
+              <Link href={返回.href} className="back-to-list" data-testid="back-to-list">
+                <ArrowLeftOutlined aria-hidden />
+                <span className="back-to-list-t">返回{返回.名}</span>
+                <LinkPending />
+              </Link>
+            ) : 返回}
+          </div>
+        ) : <S左栏返回 />}
+        {titleAside || 问 ? (
           <div className="page-head-t">
             <h1>{title}</h1>
+            {问}
             {titleAside}
           </div>
         ) : (
           <h1>{title}</h1>
         )}
         {条线范围 && <LineScopeBadge />}
-        {subtitle && <p>{subtitle}</p>}
+        {副题明写 && subtitle && <p>{subtitle}</p>}
       </div>
       {extra && <div className="page-head-a">{extra}</div>}
     </div>
@@ -219,10 +239,8 @@ export function DecisionStatusTag({ status }: { status: string }) {
 
 export function StageTag({ stage }: { stage: string }) {
   const b = useBusiness();
-  // DOM使用CSS变量和color-mix，切主题时不依赖组件重渲染。
-  const c = 主题颜色(OPP_STAGE_COLOR[stage] ?? palette.textMuted);
   return (
-    <Tag style={{ margin: 0, fontSize: 13, color: c, background: `color-mix(in srgb, ${c} 9.4%, transparent)`, borderColor: `color-mix(in srgb, ${c} 20.8%, transparent)` }}>
+    <Tag color={OPP_STAGE_COLOR[stage]} style={{ margin: 0 }}>
       {stageLabel(b, stage)}
     </Tag>
   );

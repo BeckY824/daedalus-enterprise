@@ -5,12 +5,12 @@
  *   J-003 行内「职位」用键盘 ↓ 回车选候选，原来存成打了一半的字
  *   J-082 记录页勾完成的待办原地留着（划线 + 撤销），之后去「已完成」里看得到，不是人间蒸发
  *   J-097 记录页删待办先问一句（就地确认），点「取消」不删
- *   J-079 计划页每一行的「删」：先问、确认后那一行和库里都没了
+ *   J-079 计划页行尾「⋯」→ 删除：不弹确认，行先收掉，撤销条收掉之后库里才真删；撤销原样回来
  *   J-083 计划页点完成，那一行先留在原地（打勾的样子），不立刻抽走让下面的行跳上来
  *   签约金额自动带上勾选商机的金额之和，取消勾选跟着减，手填过就不再跟
  *
- * 删待办 / 删计划**没有撤销**（就地确认那一类，见 components/InlineConfirm.tsx 的取舍），
- * 规划里写的「删待办、删计划的撤销」写成【下一版】skip 放在这里，等拍板。
+ * 记录页删待办**没有撤销**（就地确认那一类，见 components/InlineConfirm.tsx 的取舍），写成【下一版】skip 放在这里；
+ * 计划页删除 12-26 起不弹确认、给撤销（PlansView.tsx 删掉）。
  */
 import { test, expect, type Page } from "@playwright/test";
 import { 连库, 清空业务数据 } from "./mock-data";
@@ -122,7 +122,7 @@ test("J-082 记录页勾完成的待办：原地划线留着、能撤销；之�
   await expect(行).toBeHidden({ timeout: 10_000 });
   await page.goto("/follow-ups/plans");
   await page.locator(".ant-segmented").first().getByText(/^已完成/).click();
-  await expect(page.getByRole("main").locator(".plan-row-was", { hasText: "寄样品" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("list", { name: "做完的" }).getByRole("listitem").filter({ hasText: "寄样品" })).toBeVisible();
 });
 
 test("J-097 记录页删待办：先问一句；点「取消」不删，点「删除」才删", async ({ page }) => {
@@ -157,30 +157,44 @@ test.skip("【下一版】记录页删待办之后，提示条里能撤销、原
   await expect(page.getByRole("main").locator(".rec-task", { hasText: "删了再要回来" })).toBeVisible();
 });
 
-test("J-079 计划页每一行的「删」：先问、确认后那一行和库里都没了", async ({ page }) => {
+/** 计划页的清单行（components/kit/TaskRow.tsx） */
+const 计划行 = (page: Page, 字: string | RegExp) => page.getByRole("main").locator(".plans-list .kit-row").filter({ hasText: 字 });
+
+/** 行尾「⋯」→ 删除。不弹确认，顶部出撤销条 */
+async function 从菜单删(page: Page, 标题: string) {
+  const 删除项 = page.getByRole("menuitem", { name: "删除" });
+  await 点到出现(计划行(page, 标题).getByRole("button", { name: `更多操作：${标题}` }), 删除项);
+  await 删除项.click();
+}
+
+test("J-079 计划页行尾「⋯」→ 删除：撤销条收掉之后，那一行和库里都没了", async ({ page }) => {
   const id = await 造客户("计划页删一条");
   const 计划 = await 查((p) => p.followPlan.create({ data: { customerId: id, ownerId: 我id, subject: "删掉的回访", method: "电话沟通", plannedAt: new Date(Date.now() + 2 * 3600_000) } }));
   await 登录(page);
   await page.goto("/follow-ups/plans");
-  const 行 = page.getByRole("main").locator(".plan-row", { hasText: "删掉的回访" });
-  await 点到出现(行.getByRole("button", { name: "删除 删掉的回访" }), 行.getByText("删除这条？"));
+  await 从菜单删(page, "删掉的回访");
+  const 条 = page.locator(".undo-bar");
+  await expect(条).toContainText("已删除「删掉的回访」");
+  await expect(计划行(page, "删掉的回访")).toHaveCount(0);
+  // 撤销条还在：库里还没删
   expect(await 查((p) => p.followPlan.count({ where: { id: 计划.id } }))).toBe(1);
-  await 行.getByRole("button", { name: "删除", exact: true }).click();
-  // 11-15 起删后那一行收起、不弹顶部提示（原型 ls.pl.del）：行没了 + 库里没了就是结果
-  await expect(page.getByRole("main").locator(".plan-row", { hasText: "删掉的回访" })).toHaveCount(0);
-  expect(await 查((p) => p.followPlan.count({ where: { id: 计划.id } }))).toBe(0);
+  // 关掉撤销条 = 到点，这时才真删
+  await 条.getByRole("button", { name: "关闭" }).click();
+  await expect.poll(() => 查((p) => p.followPlan.count({ where: { id: 计划.id } }))).toBe(0);
+  await expect(计划行(page, "删掉的回访")).toHaveCount(0);
 });
 
-test.skip("【下一版】计划页删一条计划之后，提示条里能撤销、原样回来", async ({ page }) => {
+test("计划页删一条计划之后，撤销条里能撤销、原样回来", async ({ page }) => {
   const id = await 造客户("删计划撤销");
-  await 查((p) => p.followPlan.create({ data: { customerId: id, ownerId: 我id, subject: "删了再要回来的计划", method: "电话沟通", plannedAt: new Date(Date.now() + 2 * 3600_000) } }));
+  const 计划 = await 查((p) => p.followPlan.create({ data: { customerId: id, ownerId: 我id, subject: "删了再要回来的计划", method: "电话沟通", plannedAt: new Date(Date.now() + 2 * 3600_000) } }));
   await 登录(page);
   await page.goto("/follow-ups/plans");
-  const 行 = page.getByRole("main").locator(".plan-row", { hasText: "删了再要回来的计划" });
-  await 点到出现(行.getByRole("button", { name: "删除 删了再要回来的计划" }), 行.getByText("删除这条？"));
-  await 行.getByRole("button", { name: "删除", exact: true }).click();
-  await page.locator(".ant-message").getByRole("button", { name: /撤\s*销/ }).click();
-  await expect(page.getByRole("main").locator(".plan-row", { hasText: "删了再要回来的计划" })).toBeVisible();
+  await 从菜单删(page, "删了再要回来的计划");
+  await expect(计划行(page, "删了再要回来的计划")).toHaveCount(0);
+  await page.locator(".undo-bar").getByRole("button", { name: /撤\s*销/ }).click();
+  await expect(计划行(page, "删了再要回来的计划")).toBeVisible();
+  await expect(page.locator(".undo-bar")).toContainText("已撤销");
+  expect(await 查((p) => p.followPlan.count({ where: { id: 计划.id } }))).toBe(1);
 });
 
 test("J-083 计划页点完成：那一行先留在原地打着勾，不立刻抽走", async ({ page }) => {
@@ -194,7 +208,7 @@ test("J-083 计划页点完成：那一行先留在原地打着勾，不立刻�
   });
   await 登录(page);
   await page.goto("/follow-ups/plans");
-  const 行 = page.getByRole("main").locator(".plan-row", { hasText: "先做的回访" });
+  const 行 = 计划行(page, "先做的回访");
   /*
     「完成」那一下的 server action 先扣住，断言做完再放行。
     原来是和它赛跑：action 带着 revalidatePath 回来，新的一版列表里就没有这一行了；
@@ -213,18 +227,18 @@ test("J-083 计划页点完成：那一行先留在原地打着勾，不立刻�
     }
     await route.fallback();
   });
-  await 行.getByRole("button", { name: "完成 先做的回访" }).click();
+  await 行.getByRole("button", { name: "标完成：先做的回访" }).click();
   // 11-15 起点 ✓ 直接完成（原型 ls.pl.done「画勾、划线、收起，可撤销」），不再先弹「记一笔 / 跳过」小框
   await expect.poll(() => 扣住了, { message: "没等到「完成」那一下的请求" }).toBe(true);
   // 点完的那一刻还在原处、是「做完了」的样子；下面那条没顶上来
-  await expect(行).toHaveClass(/plan-row-done/);
-  await expect(page.getByRole("main").locator(".plan-row").filter({ hasText: /先做的回访|后面那条/ }).first()).toContainText("先做的回访");
+  await expect(行).toHaveAttribute("data-state", "done");
+  await expect(计划行(page, /先做的回访|后面那条/).first()).toContainText("先做的回访");
   // 库里这时确实还没完成：上面看到的留位是本地先画的，不是服务端回来之后的样子
   expect(await 查((p) => p.followPlan.findUniqueOrThrow({ where: { id: 先做的.id } }))).toMatchObject({ done: false });
   放行();
   // 留够了再走；下面那条顶上来
   await expect(行).toBeHidden({ timeout: 10_000 });
-  await expect(page.getByRole("main").locator(".plan-row").filter({ hasText: /先做的回访|后面那条/ }).first()).toContainText("后面那条");
+  await expect(计划行(page, /先做的回访|后面那条/).first()).toContainText("后面那条");
   expect(await 查((p) => p.followPlan.findUniqueOrThrow({ where: { id: 先做的.id } }))).toMatchObject({ done: true });
 });
 

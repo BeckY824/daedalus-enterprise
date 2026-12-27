@@ -313,7 +313,7 @@ describe("开关两态与入口（源码守）", () => {
     expect((动作.match(/await 门\(false\)/g) ?? []).length).toBe(3);
   });
   it("入口：录音旁按钮挂在 FollowAttachments 的音频行；话术库页有待确认页签；设置页有确认人卡", () => {
-    expect(读("components/FollowAttachments.tsx")).toContain("<RecordingStarButton attachmentId={a.id} />");
+    expect(读("components/FollowAttachments.tsx")).toContain("<RecordingStarButton key={a.id} attachmentId={a.id}>");
     expect(读("app/(app)/script-library/page.tsx")).toContain('sp.tab === "pending"');
     expect(读("app/(app)/settings/SettingsView.tsx")).toContain("<RecordingStarCard />");
   });

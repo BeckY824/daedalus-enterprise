@@ -33,19 +33,52 @@ export function 读来处(pathname: string): string {
   return typeof v === "string" && /^\/(?![/\\])/.test(v) ? v : "";
 }
 
+/** 左栏里没有、页头摆「← 返回」的几张整页（UI-1226-庚）：和记录页一样记来处 */
+const 要返回的页 = new Set([
+  "/contacts", "/projects", "/leads", "/objections", "/feishu-inbox", "/delete-requests", "/coach-preview",
+  // UI-1229：原来返回写死的几张，改成从哪来回哪去
+  "/pool/approvals", "/customers/dupes", "/customers/merge-requests", "/projects/attach", "/projects/handover", "/projects/cold", "/follow-ups/plans",
+]);
+/** 左栏里有的页（UI-1229）：只有从消息、首页的正文点进来才记来处（页头出「← 返回消息」）；从左栏、搜索、别处进来清掉 */
+const 左栏页 = new Set(["/customers", "/pool", "/invoicing", "/overview", "/channels", "/settings", "/shipping", "/coach-desk", "/skill-score", "/script-library"]);
+const 回得去的 = new Set(["/messages", "/dashboard"]);
+/** 公用页头要不要自带返回：左栏页和新线索页（它页头没写返回），来处是消息或首页才出 */
+export const 是左栏页返回 = (pathname: string, 来处: string): boolean => (左栏页.has(pathname) || pathname === "/leads") && 回得去的.has(路径of(来处));
+const 路径of = (href: string) => href.split(/[?#]/)[0];
+
 /**
  * 进到 pathname 这条记录时记来处。前 = 刚才那一页（整页第一次打开 = null）；
  * 沿用 = 后退、刷新、点左栏回到上次停的地方：原来记的算数。
  * 从另一条记录过来（箭头换人、关联客户、项目）跟着那一条的来处走
  */
-export function 记来处(pathname: string, 前: { path: string; href: string } | null, 沿用: boolean) {
-  if (!是记录页(pathname)) return;
+export function 记来处(pathname: string, 前: { path: string; href: string } | null, 沿用: boolean, 点进?: { 直达: boolean; 后退: boolean }) {
+  if (左栏页.has(pathname)) return 记左栏页来处(pathname, 前, 点进 ?? { 直达: false, 后退: 沿用 });
+  const 整页 = 要返回的页.has(pathname);
+  if (!整页 && !是记录页(pathname)) return;
+  // 整页：后退 / 刷新不改；从它自己的下级页、或从「是由它点进去的那一页」回来（就是在返回），原来的来处不动，不然两页互指
+  if (整页 && (沿用 || (前 && (前.path.startsWith(`${pathname}/`) || 路径of(读来处(前.path)) === pathname)))) return;
   const { [pathname]: 旧, ...其余 } = 读表();
   if (沿用 && typeof 旧 === "string") return;
   if (!前 && 沿用) return;
-  const 新 = !前 ? "" : 是记录页(前.path) ? 读来处(前.path) : 前.href;
+  // 整页回到刚才那一页本身（从客户页点进项目列表，回那位客户）；记录页之间换人跟着上一条的来处走
+  const 新 = !前 ? "" : !整页 && 是记录页(前.path) ? 读来处(前.path) : 前.href;
   if (!新 && 旧 === undefined) return;
-  const v = JSON.stringify(Object.fromEntries([...Object.entries(其余).slice(-99), ...(新 ? [[pathname, 新]] : [])]));
+  存表([...Object.entries(其余).slice(-99), ...(新 ? [[pathname, 新]] : [])]);
+}
+
+function 记左栏页来处(pathname: string, 前: { path: string; href: string } | null, 点进: { 直达: boolean; 后退: boolean }) {
+  if (点进.后退) return;
+  const { [pathname]: 旧, ...其余 } = 读表();
+  const 正文点的 = !!前 && !点进.直达;
+  // 从它自己的下级页、它点进去的页回来：原来的不动
+  if (正文点的 && !回得去的.has(前!.path) && (是记录页(前!.path) || 前!.path.startsWith(`${pathname}/`) || 路径of(读来处(前!.path)) === pathname)) return;
+  const 新 = 正文点的 && 回得去的.has(前!.path) ? 前!.href : "";
+  if (!新 && 旧 === undefined) return;
+  存表([...Object.entries(其余).slice(-99), ...(新 ? [[pathname, 新]] : [])]);
+}
+
+function 存表(项: unknown[]) {
+  const v = JSON.stringify(Object.fromEntries(项 as [string, unknown][]));
   内存[键()] = v;
   try {
     window.sessionStorage.setItem(键(), v);

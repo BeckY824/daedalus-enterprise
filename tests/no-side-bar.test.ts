@@ -15,7 +15,7 @@ const 找 = (d: string, 尾: RegExp): string[] => fs.readdirSync(d, { withFileTy
 });
 
 /* 并排几格 / 几栏之间的 1px 分隔线，不是给某一块加的侧条；只放过 1px，加粗照拦。新增要在这里点名 */
-const 分栏线 = /(\.rkpi-i|\.chan-dash-k|\.chan-dash-tier|\.rbk-cell|\.dock|\.btodo-card \+ \.btodo-card|\.btodo-col \+ \.btodo-col)$/;
+const 分栏线 = /(\.rkpi-i|\.chan-dash-k|\.chan-dash-tier|\.rbk-cell|\.dock|\.btodo-col \+ \.btodo-col)$/;
 const 是竖条 = (选择器: string, 体: string) => {
   const 粗 = String.raw`(?<![\d.])(${分栏线.test(选择器.trim()) ? "[2-9]" : "[1-9]"}|\d{2,})px`;
   const 声明 = 体.split(";").map((x) => [x.slice(0, x.indexOf(":")).trim(), x.slice(x.indexOf(":") + 1).trim()] as const);

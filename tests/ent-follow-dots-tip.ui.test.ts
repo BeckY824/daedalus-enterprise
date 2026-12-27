@@ -9,9 +9,9 @@ let browser: Browser, 包: string;
 beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';
-    import FollowDots from '@/components/FollowDots';
+    import FollowDots from '@/components/FollowDots';import HomeDots from '@/app/(app)/dashboard/HomeDots';
     const 天=Array.from({length:28},(_,i)=>({日:'D'+i,条:i%5,档:i%5}));
-    createRoot(document.getElementById('root')).render(<><button id="前">前</button><FollowDots 数={{天,本周:3,上周同期:1}}/><button id="后">后</button></>);
+    createRoot(document.getElementById('root')).render(<><button id="前">前</button><FollowDots 数={{天,本周:3,上周同期:1}}/><button id="后">后</button><div id="空"><HomeDots 取={async()=>({天:天.map((d)=>({...d,条:0,档:0})),本周:0,上周同期:0})}/></div><div id="有"><HomeDots 取={async()=>({天,本周:3,上周同期:1})}/></div></>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -94,3 +94,12 @@ for (const 宽 of [1100, 390]) {
     } finally { await p.ctx.close(); }
   });
 }
+
+it("顶栏小点（12-25 用户）：28 天全空整块不摆；有一天有数就摆 28 颗", async () => {
+  const p = await 开();
+  try {
+    await p.page.locator("#有 .home-dots").waitFor();
+    expect(await p.page.locator("#有 .home-dots-row i").count()).toBe(28);
+    expect(await p.page.locator("#空 .home-dots").count()).toBe(0);
+  } finally { await p.ctx.close(); }
+});

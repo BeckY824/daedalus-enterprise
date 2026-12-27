@@ -34,7 +34,7 @@ const 入口 = `import React, {useState} from 'react';import {createRoot} from '
     },
     两卡() { // 存成后不刷新：传进卡里的值一直是开页时那份
       const 开关={启用:Object.fromEntries(业务角色.map((r)=>[r,false])),范围:{}},默认={默认类型:'甲',默认影响:'乙'};
-      const 存=async(f)=>window.__fail?{ok:false,error:'编的失败'}:f();
+      const 存=async(f)=>{if(window.__gate)await window.__gate;return window.__fail?{ok:false,error:'编的失败'}:f()};
       挂(<><Roles 开关={开关} 挡={null} 忙={false} 存={存}/><div style={{height:3000}}/><Defaults 默认={默认} 挡={null} 忙={false} 存={存}/></>);
     },
     简介() {
@@ -54,6 +54,10 @@ const 入口 = `import React, {useState} from 'react';import {createRoot} from '
     },
     回收() { // 客户回收关着；存成后不刷新
       挂(<Recycle 部分="回收" value={{三态:{...默认三态规则,开:false},挡:null,占位词:[]}}/>);
+    },
+    卡里写了() { // 两张卡没存上、原因卡里都写着
+      const 卡=(k)=><div className="ant-card" key={k}><DirtyMark k={k} n={1} 动作={{名:k,存:()=>({ok:false,error:'编的原因'+k}),弃:()=>{}}}/>编的原因{k}</div>;
+      挂(<>{['甲','乙'].slice(0,window.__张).map(卡)}</>);
     },
     页尾() { // 同设置页的外框：电脑上正文自己滚，手机整页滚
       createRoot(document.getElementById('root')).render(<App><div style={{containerType:'inline-size'}}><div className="set set-frame"><div className="set-top"/><nav className="set-nav"/><div className="set-body">
@@ -143,6 +147,30 @@ it("两张都没存上：各写一行卡名和原因，点了滚到那张卡", (
   await 行.nth(1).getByRole("button").click();
   await page.locator(".ant-card.set-hit", { hasText: "卡点默认值" }).waitFor();
   await page.waitForFunction(() => window.scrollY > 1000);
+}), 60_000);
+
+for (const [张, 话] of [[1, "没存上，去看"], [2, "2 张没存上，去看"]] as const) it(`卡里写了原因、${张} 张没存上：浮条写「${话}」、读屏会播`, async () => {
+  const { page, errors } = await 开页(browser, 包, "卡里写了", 1366, "", (p) => p.addInitScript((n) => { (window as unknown as { __张: number }).__张 = n; }, 张));
+  try {
+    await 点保存(page);
+    await page.getByRole("alert").getByRole("button", { name: 话, exact: true }).waitFor();
+    expect(await page.getByTestId("set-savebar-fail").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("存的途中改回原样、又没存上：浮条照样写着卡名和原因，点过才收", () => 走("两卡", async (page) => {
+  const 开 = page.getByRole("switch").first();
+  await 开.click();
+  await page.evaluate(() => { const w = window as unknown as { __fail: boolean; __gate: Promise<void>; __放: () => void }; w.__fail = true; w.__gate = new Promise((ok) => { w.__放 = ok; }); });
+  await 点保存(page);
+  await 开.click(); // 改回去：这张卡不再算没保存
+  await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+  const 行 = page.getByTestId("set-savebar-fail").getByRole("button", { name: "卡点：谁能用：编的失败" });
+  await 行.waitFor();
+  expect(await 条(page).getByText("都存好了").count()).toBe(0);
+  await 行.click();
+  await 条(page).waitFor({ state: "detached" });
 }), 60_000);
 
 it("存成后页面还没刷新：再改再放弃，回到刚存的值", () => 走("两卡", async (page) => {

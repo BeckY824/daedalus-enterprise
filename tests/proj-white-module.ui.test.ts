@@ -1,7 +1,7 @@
 /**
  * T-0906 项目页（列表 / 看板）、新线索页跟上客户页的白色模块：
- *   灰底 + 一个白色圆角模块（.wmod / .list-wmod，不新造）；表格没有外框、行线照旧；看板筛选条是和客户页同一套无边框柔影胶囊（.list-bar）；
- *   邀请卡无描边、「同意 / 拒绝」是全站常规按钮（32 高）；四种宽度、窄栏、AI 面板开着页面都不横滚
+ *   雾蓝底 + 一张纸（正文本身，12-25 一页一块白壳；12-26 起 .list-wmod 是纸上的一块白模块）；表格没有外框、行线照旧；看板筛选条是和客户页同一套白底细边控件（.list-bar）；
+ *   邀请卡同白模块（1px 玻璃细边、16 圆角）、「同意 / 拒绝」是全站常规按钮（32 高）；四种宽度、窄栏、AI 面板开着页面都不横滚
  * 看样子：PROJ_SHOT=<目录> 时每屏存一张
  */
 import { 读全局样式 } from "./css-read";
@@ -25,7 +25,7 @@ const 桩: Plugin = { name: "proj-white-module", setup(b) { 时间线动作桩(b
   stub(/assign-actions$/, `const f=${好};export const 分配线索=f,自动分配线索=f,撤销自动分配=f,批量自动分配=f,分配候选人=async()=>({月:'2026-11',人:[]}),我分出去的线索=async()=>[],项目分配线=async()=>null,分配带走的项目=async()=>({项目数:0,项目:[]});`);
   stub(/blocker-actions$/, `const f=${好};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null,取客户近况=async()=>null;");
-  stub(/project-actions$/, "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});");
+  stub(/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
   stub(/new\/wizard-actions$/, "export const 取建档数据=async()=>null;");
   stub(/new\/ProjectWizard$/, "export const 建档弹窗=()=>null;");
   stub(/board-actions$/, "export const 再看一列=async()=>({ok:true,行:[],总:0}),再看项目页一列=async()=>({ok:true,行:[],总:0}),项目标签筛选项=async()=>[];");
@@ -80,19 +80,24 @@ const 样 = (page: Page, sel: string) => page.locator(sel).first().evaluate((el)
 const 场: [number, "列表" | "看板", 参][] = [];
 for (const w of [390, 1024, 1280, 1440]) 场.push([w, "看板", { 邀请: true, 长: true }], [w, "列表", { 邀请: true }], [w, "列表", { 新线索: true }]);
 场.push([1440, "看板", { 挤一列: true, 筛: { ownerId: "u0" } }], [1440, "列表", { 空: true }], [1440, "看板", { 空: true }], [1440, "看板", { 窄栏: true }], [1440, "看板", { 面板: true }], [1440, "列表", { 面板: true }], [1440, "列表", { 新线索: true, 空: true }]);
-for (const [w, 看法, o] of 场) it(`${w} ${o.新线索 ? "新线索" : 看法} ${Object.keys(o).join("、")}：灰底上白色圆角模块，页面不横滚`, async () => {
+for (const [w, 看法, o] of 场) it(`${w} ${o.新线索 ? "新线索" : 看法} ${Object.keys(o).join("、")}：雾蓝底上一张纸、列表在纸上的白模块里，页面不横滚`, async () => {
   const { page, errors } = await 开(w, 看法, o);
   try {
     expect(await 不横滚(page)).toBe(true);
     expect(await page.locator(".list-wmod").count()).toBe(1);
     const 块 = await 样(page, ".list-wmod");
-    expect(块.框).toBe("0px");
-    expect(块.圆角).toBe("20px");
-    expect(块.底).toBe("rgb(255, 255, 255)");
-    expect((await 样(page, ".shell")).底).not.toBe("rgb(255, 255, 255)");
+    // 12-26 起列表、看板也坐在一块白模块上（不直接铺在大底上）；看板的列各自成块，整块不带影
+    const 玻璃影 = "rgba(30, 41, 70, 0.07) 0px 0px 0px 0.5px, rgba(30, 41, 70, 0.04) 0px 1px 2px 0px, rgba(30, 41, 70, 0.16) 0px 8px 24px -14px";
+    expect([块.框, 块.圆角, 块.底, 块.影]).toEqual(["1px", "16px", "rgba(0, 0, 0, 0)", 看法 === "看板" ? "none" : 玻璃影]);
+    // 纸是正文本身：宽屏圆角 16、手机整页就是那张纸；纸底和雾蓝底不是同一个色
+    const 纸 = await 样(page, ".shell > .main");
+    expect(纸.圆角).toBe(w < 768 ? "0px" : "16px");
+    expect(纸.底).toBe(await page.locator(".shell > .main").evaluate((el) => { const i = document.createElement("i"); i.style.backgroundColor = "var(--shell-card-bg)"; el.appendChild(i); const v = getComputedStyle(i).backgroundColor; i.remove(); return v; }));
+    expect(纸.底).not.toBe("rgba(0, 0, 0, 0)");
+    expect(纸.底).not.toBe((await 样(page, ".shell")).底);
     expect(await page.locator(".page-head").innerText()).toContain(o.新线索 ? "新线索" : "项目");
     // 手机：筛选控件不贴住白块的边
-    if (w < 768 && !o.空) expect(await page.locator(".list-bar .ant-input-affix-wrapper").first().evaluate((el) => el.getBoundingClientRect().left - el.closest(".list-wmod")!.getBoundingClientRect().left)).toBeGreaterThanOrEqual(8);
+    if (w < 768 && !o.空) expect(await page.locator(".list-bar .ant-input-affix-wrapper").first().evaluate((el) => el.getBoundingClientRect().left - el.closest(".main")!.getBoundingClientRect().left)).toBeGreaterThanOrEqual(8);
     if (看法 === "看板") {
       // 1280、1440 没选筛选时阶段、进程都在外面，不被收进「更多筛选」
       if (w >= 1280 && !o.面板 && !o.筛) expect(await page.locator(".list-bar").getByText(/^全部(阶段|进程)$/).count()).toBe(2);
@@ -100,7 +105,8 @@ for (const [w, 看法, o] of 场) it(`${w} ${o.新线索 ? "新线索" : 看法}
       if (w >= 768) expect(await page.evaluate(() => { const 中 = (q: string) => { const r = document.querySelector(q)!.getBoundingClientRect(); return r.top + r.height / 2; }; return Math.abs(中(".pipe-more-right") - 中(".list-bar .ant-input-affix-wrapper")); })).toBeLessThan(3);
       // 看板在模块里面自己横滚，模块不被撑宽
       expect(await page.locator(".list-wmod").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-      expect((await 样(page, ".list-bar .ant-select")).框).toBe("0px");
+      // 筛选控件全站一套：白底 1px 细边（styles/20-home-final.css，12-25 改版）
+      expect((await 样(page, ".list-bar .ant-select")).框).toBe("1px");
     }
     if (看法 === "列表" && !o.空 && w >= 768) {
       expect((await 样(page, ".list-wmod .ant-table")).影).toBe("none");
@@ -108,7 +114,7 @@ for (const [w, 看法, o] of 场) it(`${w} ${o.新线索 ? "新线索" : 看法}
     }
     if (o.邀请) {
       const 卡 = await 样(page, ".proj-inbox");
-      expect([卡.框, 卡.圆角]).toEqual(["0px", "20px"]);
+      expect([卡.框, 卡.圆角]).toEqual(["1px", "16px"]); // 邀请卡也是一块白模块（认外层圆角 --r-card）
       for (const 名 of ["同意", "拒绝"]) {
         const 钮 = page.locator(".proj-inbox").getByRole("button", { name: 名, exact: true }).first();
         expect((await 钮.boundingBox())!.height).toBeGreaterThanOrEqual(32);

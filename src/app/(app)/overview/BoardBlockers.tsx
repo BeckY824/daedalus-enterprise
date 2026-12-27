@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Drawer, Segmented } from "antd";
-import { CloseOutlined, FilterOutlined } from "@ant-design/icons";
+import { CloseOutlined, DownOutlined, FilterOutlined, CheckOutlined, RightOutlined, UpOutlined } from "@/components/icons";
 import { 卡点类型们, 影响等级们, type 卡点状态 } from "@/lib/project/blocker-rules";
 import type { 看板筛选, 看板统计 } from "@/lib/project/blocker";
 import { BlockerList, BlockerTable, type 卡点卡 } from "../projects/BlockerPanel";
@@ -52,7 +52,7 @@ const 原因先列 = 5;
 /** 待接受栏首屏列这么多条，其余收在「展开其余 N 条 ›」（UI-1208f D2） */
 export const 待接受首屏 = 8;
 const 栏空提示: Record<卡点状态, string> = { 待接受: "", 处理中: "在待接受栏点「认领」后会流转到这里", 已解决: "" };
-const 栏空图标: Record<卡点状态, string> = { 待接受: "○", 处理中: "○", 已解决: "✓" };
+const 栏空图标: Record<卡点状态, React.ReactNode> = { 待接受: "○", 处理中: "○", 已解决: <CheckOutlined aria-hidden /> };
 
 /** 横条行：名称｜条｜数。比例 = 数 / 底（底 0 时条为空），条宽用 rbk-w 档位类给（5% 一档），不写行内样式 */
 function BarRow({ 名, 数, 底, 标, 选中, 点, 说 }: { 名: string; 数: number; 底: number; 标?: React.ReactNode; 选中?: boolean; 点?: () => void; 说?: string }) {
@@ -142,7 +142,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
   ];
   const 下拉们 = 下拉项.map((x) => (
     <FilterSelect
-      key={x.k} aria-label={x.名} className="rbk-sel" popupMatchSelectWidth={x.宽随}
+      key={x.k} aria-label={x.名} className="rbk-sel fp-sel" popupMatchSelectWidth={x.宽随}
       value={x.值 ?? ""}
       onChange={(v: string) => 改多({ [x.k]: v || undefined })}
       options={x.options}
@@ -222,7 +222,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
               <div className="rbk-cell" aria-label="按阻碍原因">
                 <div className="rbk-cell-h">
                   按阻碍原因（未解决）
-                  {能管 && 有待审核 && <Link href="/settings?tab=project#project.reason.rename" className="rbk-audit">去审核 ›</Link>}
+                  {能管 && 有待审核 && <Link href="/settings?tab=project#project.reason.rename" className="rbk-audit">去审核 <RightOutlined aria-hidden /></Link>}
                 </div>
                 {统计.按原因.length ? (
                   <>
@@ -279,7 +279,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
                       <BlockerList 们={们} 带项目 在分栏 />
                       {s === "待接受" && 全们.length > 待接受首屏 && (
                         <button type="button" className="rbk-more-rows rbk-col-more" aria-expanded={待接受全开} onClick={() => set待接受全开(!待接受全开)}>
-                          {待接受全开 ? "收起 ‹" : `展开其余 ${千分(全们.length - 待接受首屏)} 条 ›`}
+                          {待接受全开 ? <>收起 <UpOutlined aria-hidden /></> : <>展开其余 {千分(全们.length - 待接受首屏)} 条 <DownOutlined aria-hidden /></>}
                         </button>
                       )}
                     </div>

@@ -129,7 +129,7 @@ test("空库时那张「开始」卡的主按钮也是「粘」，不是手敲�
 test("点它就开在「粘一段文本」那一栏，不用先点导入再找栏位", async ({ page }) => {
   test.skip(企业版, "企业版项目模式输入框里没有这个入口（10-29 拿掉）；抽屉停在哪一栏由 ?import=paste 那条钉着");
   await (await 找框内入口(page)).click();
-  const 抽屉 = page.locator(".ant-drawer");
+  const 抽屉 = page.locator(".ant-drawer-open");
   await expect(抽屉).toBeVisible();
   // Segmented 停在「粘一段文本」上
   await expect(抽屉.locator(".ant-segmented-item-selected")).toContainText("粘一段文本");
@@ -141,15 +141,16 @@ test("粘进来一段像记录的东西：只出一条提示，不自动跑", as
   const 提示 = page.locator(".cli-paste");
   await expect(提示).toBeVisible();
   await expect(提示).toContainText("3 行");
-  // **没点之前什么都不该发生**：抽屉不开，也不该有任何请求在跑
-  await expect(page.locator(".ant-drawer")).toHaveCount(0);
+  // **没点之前什么都不该发生**：抽屉不开，也不该有任何请求在跑。
+  // 只认开着的抽屉：首页「待办」抽屉收着时也挂在 DOM 里（TodoChip.tsx forceRender，T-1092）
+  await expect(page.locator(".ant-drawer-open")).toHaveCount(0);
 });
 
 test("点「切成」之后，全文已经在抽屉的框里——不是输入框里那份截断的", async ({ page }) => {
   await 换能导入的人(page);
   await 粘进去(page, 一段聊天);
   await page.locator(".cli-paste-y").click();
-  const 抽屉 = page.locator(".ant-drawer");
+  const 抽屉 = page.locator(".ant-drawer-open");
   await expect(抽屉).toBeVisible();
   const 文本框 = 抽屉.locator("textarea").first();
   // 三行一行不少：首页那个输入框有 maxLength，截断的那份切出来会少人

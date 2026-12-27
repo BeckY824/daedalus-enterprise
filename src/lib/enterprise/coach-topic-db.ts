@@ -31,6 +31,7 @@ import { 录音点评开着, 录音可用, 我的录音草稿, 没开放话, typ
 import { 删主题的录音文件 } from "./coach-rec-read";
 import { 能听原声, 给人看的文字 } from "./coach-rec";
 import { 夹页, 复盘列表每页, type 主题范围, type 主题状态筛, type 复盘主题 } from "@/lib/project/review-tabs";
+import { 主题办结 } from "@/lib/enterprise/notice-settle";
 
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -339,6 +340,7 @@ export async function 回复主题(me: 人, topicId: string, body: unknown): Pro
   const 事件 = me.id === x.p.ownerId ? "回复" : me.id === x.t.authorId ? "追问" : "回复";
   // 通知键带回复编号：同一主题第二次追问、第二次回复不被「人 + 键」去重吞掉
   await 主题通知(me, 事件, { id: x.t.id, title: x.t.title, projectId: x.p.id, 项目名: x.p.name }, await 过能看项目的收件人(回复通知谁(me.id, x.t, x.p), x.p, org), 回.id);
+  if (status !== "待回复") await 主题办结(x.t.id, me.id);
   return { ok: true, status };
 }
 
@@ -350,6 +352,7 @@ export async function 关闭主题(me: 人, topicId: string): Promise<结果> {
   const org = await 读组织();
   if (!能关主题(me, x.t, 判项目(x.p), org)) return { ok: false, error: x.t.status === "已关闭" ? "这个主题已经关闭了" : "只有发起人或系统管理员能关闭（发起人停用后负责人也能关）" };
   await 主题写(() => prisma.entCoachTopic.updateMany({ where: { id: x.t.id, status: { not: "已关闭" } }, data: { status: "已关闭", closedById: me.id, closedAt: new Date() } }));
+  await 主题办结(x.t.id, x.p.ownerId);
   await recordAudit({ user: me, action: "close", entity: "EntCoachTopic", entityId: x.t.id, summary: `关闭主题「${通知文字打码(x.t.title)}」（项目「${x.p.name}」）` });
   const { 主题通知 } = await import("./notice-sources");
   await 主题通知(me, "关闭", { id: x.t.id, title: x.t.title, projectId: x.p.id, 项目名: x.p.name }, await 过能看项目的收件人(关闭通知谁(me.id, x.p), x.p, org));

@@ -36,6 +36,24 @@ export type 把手规格 = {
 /** 拖到最窄之后再往里拖这么多，松手就收起（给了 on拖过头 的那几条） */
 const 收起余量 = 56;
 
+/**
+ * 按住缝的这段时间不许起原生拖放：左栏右内边距是 0，栏一撑宽按下点就落到导航链接上，
+ * 浏览器会开始拖链接、发 pointercancel，拖宽走一步就停。
+ * 只拦 dragstart、不拦 pointerdown：拦后者得自己 focus()，鼠标拖完缝上会一直亮着键盘焦点那条色线。
+ * 松手挂在 window 上撤，缝中途卸掉也不会把全页的拖放留在拦住状态
+ */
+function 拦原生拖放() {
+  const 拦 = (e: Event) => e.preventDefault();
+  const 撤 = () => {
+    window.removeEventListener("dragstart", 拦, true);
+    window.removeEventListener("pointerup", 撤, true);
+    window.removeEventListener("pointercancel", 撤, true);
+  };
+  window.addEventListener("dragstart", 拦, true);
+  window.addEventListener("pointerup", 撤, true);
+  window.addEventListener("pointercancel", 撤, true);
+}
+
 export default function WidthHandle({ 规格, on拖过头 }: { 规格: 把手规格; on拖过头?: () => void }) {
   const { 变量, 存档键, 默认, 最窄, 最宽, 量, 边, aria } = 规格;
   const 起 = useRef<{ x: number; w: number; 过头: boolean } | null>(null);
@@ -82,6 +100,7 @@ export default function WidthHandle({ 规格, on拖过头 }: { 规格: 把手规
   );
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    拦原生拖放();
     起.current = { x: e.clientX, w: 当前宽(), 过头: false };
     e.currentTarget.setPointerCapture(e.pointerId);
     // 拖的时候别把字选中，也别让光标在跨过正文时变回箭头

@@ -117,7 +117,10 @@ describe("两家都在公海、系统管理员并：公海原负责人只认 A �
     const 计划 = await raw.followPlan.create({ data: { customerId: a, ownerId: 甲.id, subject: "回访", plannedAt: new Date("2026-12-01T00:00:00Z") } });
     expect((await 以(甲, () => 放进公海([a], "线索质量不达标"))).ok).toBe(true);
     // A 那条早一小时（排序稳定）；撤销时限按公海行算，A 的公海行仍是刚放的
-    await raw.customerOwnerLog.updateMany({ where: { customerId: a, kind: "pool-release" }, data: { at: new Date(Date.now() - 3600_000) } });
+    // 放进公海时关掉的活按「完成时刻 = 那条留痕时刻」认回（T-1217），留痕挪了时刻要一起挪
+    const 早 = new Date(Date.now() - 3600_000);
+    await raw.customerOwnerLog.updateMany({ where: { customerId: a, kind: "pool-release" }, data: { at: 早 } });
+    expect((await raw.followPlan.updateMany({ where: { id: 计划.id, done: true }, data: { doneAt: 早 } })).count).toBe(1);
     expect((await 以(乙, () => 放进公海([b], "线索质量不达标"))).ok).toBe(true);
     await 并成(a, b);
     expect(await raw.customerOwnerLog.count({ where: { customerId: a, kind: "pool-release" } })).toBe(2);

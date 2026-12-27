@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { 名单分组, 项目名单分组, 客户状态分组, 未填写组 } from "@/lib/roster-groups";
+import { 名单分组, 项目名单分组, 客户状态分组, 未填写组, 跟进组们 } from "@/lib/roster-groups";
 import { 客户状态色, 客户状态色表 } from "@/lib/enterprise/cust-status-color";
 import { FOLLOW_STATUSES } from "@/lib/constants";
 
@@ -38,6 +38,12 @@ describe("名单按跟进状态分组：一个人都不能从分组视图里消�
   });
 });
 
+describe("企业版客户中栏按跟进组分（12-25）", () => {
+  it("最急的在最上：3 天内回公海 → 重点推进 → 还没聊上 → 其他", () => {
+    expect([...跟进组们]).toEqual(["3 天内回公海", "重点推进", "还没聊上", "其他"]);
+  });
+});
+
 describe("项目名单按当前阶段分组（P11）：一个项目都不能消失", () => {
   const 项 = (id: string, 阶段: string | null) => ({ id, 阶段 });
   it("按三大阶段的顺序排，没项目的阶段不出组头", () => {
@@ -71,18 +77,19 @@ describe("企业版客户中栏按客户状态分组（10-29）：顺序跟字�
 
 describe("客户状态配色：稳定，改名不变色", () => {
   it("默认项按固定 id 认，改了名颜色不变", () => {
-    expect(客户状态色({ id: "dict-custStatus-2", name: "成交" })).toBe("green");
-    expect(客户状态色({ id: "dict-custStatus-2", name: "已成交" })).toBe("green");
+    expect(客户状态色({ id: "dict-custStatus-2", name: "成交" })).toBe("blue");
+    expect(客户状态色({ id: "dict-custStatus-2", name: "已成交" })).toBe("blue");
     expect(客户状态色({ id: "dict-custStatus-8", name: "异常" })).toBe("red");
-    // 10-30 客户：状态用颜色区分——九个默认项两两不同色（原来潜在 blue、意向 geekblue 看着一样）
-    expect(new Set(Array.from({ length: 9 }, (_, i) => 客户状态色({ id: `dict-custStatus-${i}`, name: "" }))).size).toBe(9);
-    expect(客户状态色({ id: "dict-custStatus-1", name: "意向" })).toBe("purple");
+    // 12-26 用户：配色不花哨——只用灰、三档蓝、红；潜在 / 意向 / 成交 / 复购四档仍两两分得开
+    const 九 = Array.from({ length: 9 }, (_, i) => 客户状态色({ id: `dict-custStatus-${i}`, name: "" }));
+    expect(九).toEqual(["default", "cyan", "blue", "blue", "geekblue", "geekblue", "red", "red", "red"]);
+    expect(客户状态色({ id: "dict-custStatus-1", name: "意向" })).toBe("cyan");
   });
   it("自己加的按名字散，同名同色，表里一项一色", () => {
     const a = 客户状态色({ id: "x1", name: "待回访" });
     expect(客户状态色({ id: "x2", name: "待回访" })).toBe(a);
     expect(客户状态色({ name: "待回访" })).toBe(a);
     const 表 = 客户状态色表([{ id: "dict-custStatus-0", name: "潜在" }, { id: "x1", name: "待回访" }]);
-    expect(表).toEqual({ 潜在: "blue", 待回访: a });
+    expect(表).toEqual({ 潜在: "default", 待回访: a });
   });
 });

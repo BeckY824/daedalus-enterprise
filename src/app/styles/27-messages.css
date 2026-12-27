@@ -1,0 +1,89 @@
+/* 消息中心（/messages，12-26）。分类栏借设置目录 .set-nav 的样子；清单行借 kit-row。
+   分类栏的样子照左侧导航 / 首页对话列表；左右留白写在栏里的内容上，不靠滚动条槽（Safari 没有槽） */
+/* 版式照首页：分类是「对话」栏那样的一张卡，清单是旁边那张白纸，外边距和两卡的缝同为 --shell-card-gap */
+:root:root .shell > .main:has(.msg-page) { --main-pad: var(--shell-card-gap); --main-pad-view: 44px var(--shell-card-gap) var(--shell-card-gap); }
+.msg-page { display: flex; align-items: stretch; gap: var(--shell-card-gap); min-height: calc(100vh - 2 * var(--shell-card-gap)); }
+.msg-side, .msg-paper { border-radius: var(--r-pop); box-shadow: var(--shell-shadow); }
+.msg-side { display: flex; flex-direction: column; flex: none; width: 232px; align-self: flex-start; position: sticky; top: var(--shell-card-gap); height: calc(100vh - 2 * var(--shell-card-gap)); overflow: visible; background: var(--shell-pane-bg); -webkit-backdrop-filter: var(--shell-blur, none); backdrop-filter: var(--shell-blur, none); }
+/* 标题和「客户」「对话」栏的栏头一个样：15 号、离上 26 到字中线、和下面各项的图标左对齐；到第一项 12。选中块左右各离栏边 10，同左侧导航栏 */
+.msg-side .page-head { flex: none; margin: 0; padding: var(--s4) calc(var(--shell-card-gap) + var(--s3)) var(--s3); }
+.msg-side .page-head-t { align-items: baseline; }
+.msg-unread { font-size: var(--fs-note); color: var(--text-muted); }
+.msg-cats { position: static; min-height: 0; overflow-y: auto; padding: 0 var(--shell-card-gap) var(--s2); }
+.msg-cats .set-nav-g + .set-nav-g { margin-top: var(--s3); }
+/* 选中项和首页「对话」栏一个色（--shell-pane-on-bg）；.set-nav 浅色下的浅灰要盖掉 */
+:root:root .msg-side .set-nav-i.on { background: var(--shell-pane-on-bg); color: var(--ink); font-weight: var(--fw-strong); }
+/* 每一项照左侧导航项：同高、同圆角、同字号字色、图标同大、悬停同一层半透明灰 */
+.msg-cats .set-nav-i { display: flex; flex: none; align-items: center; gap: 10px; height: var(--nav-h); padding: 0 var(--s3); font-size: var(--fs-section); line-height: var(--lh-none); color: var(--text-muted); }
+.msg-cats .set-nav-i:hover { background: var(--shell-nav-hover); color: var(--ink); }
+.msg-cats .set-nav-i > span { margin: 0; font-size: inherit; color: inherit; }
+.msg-cats .set-nav-i > .anticon { flex: none; font-size: var(--ic); }
+.msg-cats .set-nav-i > .msg-n:not(.is-danger) { margin-left: auto; font-size: var(--fs-note); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.msg-cats .set-nav-i > .rail-count { margin-left: auto; font-size: var(--fs-min); color: var(--on-ink); }
+@media (min-width: 768px) { .msg-side .page-head h1 { font-size: var(--fs-section); font-weight: var(--fw-strong); line-height: var(--lh-snug); letter-spacing: -0.2px; } }
+.msg-paper { flex: 1; min-width: 0; padding: 2px var(--s4) var(--s4); background: var(--shell-card-bg); }
+/* 类名里的 wmod 只为过圆角白块守卫；这张是大底，每一段（29-glass-card）才是白模块，不框套框 */
+:root:root .msg-paper.wmod { background: var(--shell-card-bg); border: 0; border-radius: var(--r-pop); box-shadow: var(--shell-shadow); }
+.msg-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: calc(var(--drag-h) - var(--s1)); padding: 0 var(--s4); }
+.msg-bar h2 { margin: 0; font-size: var(--fs-section); font-weight: var(--fw-strong); color: var(--ink); }
+.msg-bar .ant-btn { min-height: 44px; padding: 0; }
+.msg-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); min-width: 0; }
+/* 一段一张白卡，离卡边 8；行自己再缩 8，字就在离卡边 16 的那条线上 */
+:root:root .msg-list > .msg-seg { padding: var(--s2); }
+.msg-seg h3 { margin: 0; font: inherit; }
+.msg-seg-h { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 36px; padding: 0 var(--s2); border: 0; border-radius: var(--r-ctl); background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.msg-seg-h:hover { background: var(--shell-nav-hover); }
+.msg-seg-t { font-weight: var(--fw-strong); }
+.msg-seg-n { font-size: var(--fs-note); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.msg-seg-h .anticon { margin-left: auto; font-size: var(--fs-min); color: var(--text-muted); }
+:root:root .msg-list .kit-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); padding: var(--s1) 0 0; }
+.msg-empty { margin: 0; padding: var(--s4); }
+:root:root .msg-row { position: relative; padding: var(--s3) var(--s2); border-radius: var(--r-ctl); cursor: pointer; }
+:root:root .msg-row:hover { background: var(--shell-nav-hover); }
+/* 条与条之间只一根细线，压在 4px 缝的中间 */
+.msg-row + .msg-row::before { content: ""; position: absolute; top: -3px; left: var(--s2); right: var(--s2); height: 1px; background: var(--line-soft); }
+/* 图标、标题、行内钮、时间同一条中线（都占 24 高） */
+:root:root .msg-row .kit-row-ic { width: 24px; height: 24px; margin: 0; border-radius: 50%; background: var(--shell-nav-hover); color: var(--text-muted); }
+:root:root .msg-row .kit-row-main { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--s3); align-items: start; }
+.msg-hit { grid-area: 1 / 1; display: flex; align-items: flex-start; gap: var(--s2); width: 100%; min-height: 24px; padding: 0; border: 0; background: none; font: inherit; line-height: var(--lh-loose); color: var(--ink); text-align: left; cursor: pointer; }
+/* 整行可点：热区铺满这一行，行里别的钮压在它上面 */
+.msg-hit::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-ctl); }
+.msg-title { min-width: 0; font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+.msg-row:not(.unread) .msg-title { font-weight: var(--fw-regular); color: var(--text-muted); }
+.msg-dot { flex: none; align-self: flex-start; margin-top: 8px; width: 8px; height: 8px; border-radius: 50%; }
+.msg-row.unread .msg-dot { background: var(--brand); }
+.msg-when { grid-area: 1 / 3; display: flex; align-items: center; height: 24px; margin-left: auto; font-size: var(--fs-min); color: var(--text-muted); white-space: nowrap; }
+.msg-said { margin-right: var(--s2); color: var(--success-text); }
+/* 时间字号小一号：占同样 24 高、字在里面居中，和图标、标题第一行同一中线 */
+.msg-body { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: var(--fs-note); color: var(--text-muted); }
+.msg-body.full { display: block; -webkit-line-clamp: unset; white-space: pre-wrap; position: relative; z-index: 1; cursor: text; }
+.msg-more { justify-self: start; position: relative; z-index: 1; min-height: 44px; margin: -8px 0 -12px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-note); color: var(--act); cursor: pointer; }
+.msg-done { font-size: var(--fs-note); color: var(--success-text); overflow-wrap: anywhere; }
+.msg-text { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 2px; justify-items: start; }
+/* 行内钮小而淡，不抢标题：高 28、细中性描边，危险的只红字。上下负边距让它不撑高这一行（办完钮收掉时下面不跳） */
+.msg-act { grid-area: 1 / 2; display: flex; justify-content: flex-end; gap: var(--s2); margin: -2px 0; position: relative; z-index: 1; }
+:root:root .msg-act .ant-btn { position: relative; height: 28px; padding-inline: 12px; font-size: var(--fs-note); font-weight: var(--fw-regular); }
+:root:root .msg-act .ant-btn:not(.msg-mute) { border-color: var(--line); box-shadow: none; }
+:root:root .msg-act .msg-mute { padding-inline: 0; }
+/* 办结话占原来行内钮那一格：最多两行也不超过钮高 */
+.msg-acted .msg-done { display: flex; align-items: center; justify-content: flex-end; max-width: 16em; min-height: 28px; line-height: var(--lh-none); text-align: right; }
+.msg-next { justify-self: center; min-height: 44px; }
+@media (max-width: 767px) {
+  .msg-page { display: block; min-height: 0; }
+  .msg-side { display: block; position: static; width: auto; height: auto; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .msg-side .page-head { margin-bottom: var(--s2); padding: 0; }
+  /* 手机：外面那层不画白底和影子，只留里面一张张白卡，不框中框 */
+  :root:root .msg-paper.wmod { padding: var(--s1) 0 var(--s3); background: transparent; box-shadow: none; }
+  .msg-bar { padding: 0 var(--s4); }
+  .msg-cats { flex-direction: row; gap: var(--s2); overflow-x: auto; scrollbar-width: none; padding: 0 0 var(--s2); }
+  .msg-cats .set-nav-g { flex-direction: row; flex: none; gap: var(--s2); }
+  .msg-cats .rail-fav-h, .msg-cats .set-nav-i > .anticon { display: none; }
+  .msg-cats .set-nav-g + .set-nav-g { margin-top: 0; }
+  .msg-cats .set-nav-i { width: auto; height: auto; min-height: 44px; gap: var(--s1); white-space: nowrap; border-radius: var(--r-tag); }
+  .msg-seg-h { min-height: 44px; }
+  .msg-act { grid-area: 3 / 1 / auto / -1; flex-wrap: wrap; margin: var(--s1) 0 0; }
+  /* 看得见的钮高 32，可点范围上下各扩 6 到 44 */
+  :root:root .msg-act .ant-btn { height: 32px; }
+  .msg-acted .msg-done { max-width: none; min-height: 32px; line-height: var(--lh-none); }
+  :root:root .msg-act .ant-btn::after { content: ""; position: absolute; inset: -7px 0; }
+}

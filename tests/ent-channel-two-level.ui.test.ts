@@ -71,7 +71,8 @@ afterAll(async () => { await browser?.close(); });
 async function open(what: "__customers" | "__channels" | "__customersLazy" | "__customersLazyRow", width: number) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
-  await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  // 真页面列表外面有 .main 的左右内边距（白模块的 1px 边向外让，贴着视口挂会假撑出 2px）
+  await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>#root{padding:0 var(--content-pad-x,26px)}</style><div id='root'></div>" }));
   await page.goto("http://src.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate((w) => (window as unknown as Record<string, () => void>)[w](), what);
   if (what !== "__customersLazy") await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();

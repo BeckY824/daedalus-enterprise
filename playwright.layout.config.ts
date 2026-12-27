@@ -73,7 +73,7 @@ export default defineConfig({
       command: `npx tsx e2e-layout/企业版.ts && ${生产模式 ? `npx next build && npx next start --port ${企业版端口}` : `npx next dev --port ${企业版端口}`}`,
       url: `${企业版地址}/login`,
       reuseExistingServer: false,
-      timeout: 生产模式 ? 420_000 : 240_000,
+      timeout: 生产模式 ? 720_000 : 240_000,
       env: {
         DATABASE_URL: `file:${企业版库}`,
         // 开发模式换构建目录、tsconfig，免得和同一工作树里自己开着的 next dev 抢 .next/dev/lock（见 next.config.ts 的 distDir 那段）

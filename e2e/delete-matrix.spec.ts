@@ -258,7 +258,7 @@ test("删签约：确认框说清金额、会退回哪个赢单商机、状态�
   await q.$disconnect();
 });
 
-test("删待办 / 删计划（计划页）：就地确认，删了那一行就没了", async ({ page }) => {
+test("删待办 / 删计划（计划页）：「⋯」→ 删除不弹确认，能撤销；撤销条收掉之后才真删", async ({ page }) => {
   const p = 连库();
   const 谁 = 企业版 ? 销售 : 管理员;
   const 我 = (await p.user.findFirstOrThrow({ where: { email: 谁.用户名 } })).id;
@@ -267,17 +267,41 @@ test("删待办 / 删计划（计划页）：就地确认，删了那一行就�
   await p.task.create({ data: { customerId: c.id, ownerId: 我, title: `发资料${戳}`, dueAt: new Date(Date.now() - 86400000) } });
   await p.$disconnect();
 
+  /** 库里还剩几条（按标题数，计划和待办各查一张表） */
+  const 库里 = async (标题: string) => {
+    const q = 连库();
+    try {
+      return (await q.followPlan.count({ where: { customerId: c.id, subject: 标题 } })) + (await q.task.count({ where: { customerId: c.id, title: 标题 } }));
+    } finally {
+      await q.$disconnect();
+    }
+  };
+
   await 登录(page, 谁);
   await page.goto("/follow-ups/plans");
-  for (const [标题, 提示] of [[`回访${戳}`, "计划已删除"], [`发资料${戳}`, "待办已删除"]] as const) {
-    // 服务端流式出页时，React 揭晓 Suspense 之前会有一份藏着（hidden）的同样内容在 DOM 里，只认看得见的那份
-    await expect(page.getByText(标题, { exact: true }).filter({ visible: true })).toBeVisible();
-    await page.getByRole("button", { name: `删除 ${标题}` }).click({ force: true });
-    await expect(就地确认(page)).toContainText("删除这条？");
-    await 就地确认(page).getByRole("button", { name: "删除" }).click();
-    // 11-15 起删后那一行收起、不弹提示（原型 ls.pl.del）：行没了就是反馈，库里也得真没了
-    void 提示;
-    await expect(page.getByText(标题, { exact: true })).toHaveCount(0);
+  for (const 标题 of [`回访${戳}`, `发资料${戳}`]) {
+    // 只认清单里的行：流式出页时藏着的那份、标题的悬停提示都不算
+    const 行 = page.getByRole("main").locator(".plans-list .kit-row").filter({ hasText: 标题 });
+    const 条 = page.locator(".undo-bar");
+    const 删 = async () => {
+      await expect(行).toBeVisible();
+      const 删除项 = page.getByRole("menuitem", { name: "删除" });
+      await expect(async () => {
+        if (!(await 删除项.isVisible())) await 行.getByRole("button", { name: `更多操作：${标题}` }).click();
+        await expect(删除项).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 20_000 });
+      await 删除项.click();
+      await expect(条).toContainText(`已删除「${标题}」`);
+      await expect(行).toHaveCount(0);
+    };
+    await 删();
+    await 条.getByRole("button", { name: /撤\s*销/ }).click();
+    await expect(行).toBeVisible();
+    expect(await 库里(标题)).toBe(1);
+    await 删();
+    await 条.getByRole("button", { name: "关闭" }).click();
+    await expect.poll(() => 库里(标题)).toBe(0);
+    await expect(行).toHaveCount(0);
   }
 });
 

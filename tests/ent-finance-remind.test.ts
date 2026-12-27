@@ -97,6 +97,22 @@ describe("付款阶段到期", () => {
     await prisma.project.update({ where: { id: 项目id }, data: { result: "丢单" } });
     expect(await 财务提醒扫一遍(第(20))).toBe(2);
   });
+  it("合同全作废先不催、各段不动；重签一份又接着催；结算确认过的照催", async () => {
+    await 写能力开关("multi-contract", true); await 开(true);
+    await 建段(项目id, 1000, 20);
+    const 加合同 = (kind: string) => prisma.entProjectContract.create({ data: { projectId: 项目id, kind, amount: 1000, currency: "CNY", createdById: 销售 } });
+    const c = await 加合同("主合同");
+    expect(await 财务提醒扫一遍(第(20))).toBe(2);
+    await prisma.entProjectContract.update({ where: { id: c.id }, data: { status: "作废", voidedAt: 第(21), voidedById: 销售 } });
+    expect(await 财务提醒扫一遍(第(27))).toBe(0);
+    expect((await prisma.entPaymentStage.findMany({ where: { projectId: 项目id } })).map((x) => x.amount)).toEqual([1000]);
+    await prisma.project.update({ where: { id: 项目id }, data: { settleStatus: "已确认", settleAmount: 1000, settleCurrency: "CNY" } });
+    expect(await 财务提醒扫一遍(第(27))).toBe(2);
+    await prisma.project.update({ where: { id: 项目id }, data: { settleStatus: null, settleAmount: null, settleCurrency: null } });
+    expect(await 财务提醒扫一遍(第(34))).toBe(0);
+    await 加合同("补充协议");
+    expect(await 财务提醒扫一遍(第(34))).toBe(2);
+  });
   it("负责人停用还没换人：发给直属上级和系统管理员，上级那条不带金额", async () => {
     await 建段(项目id, 1000, 20);
     await prisma.user.update({ where: { id: 销售 }, data: { active: false } });

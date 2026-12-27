@@ -2,20 +2,16 @@
 .stg-item { padding: 6px 0; }
 .stg-item + .stg-item { border-top: 1px solid var(--line); }
 .stg-line { overflow-wrap: anywhere; }
-.stg-head { display: flex; align-items: baseline; gap: 8px; }
-.stg-name { flex: 0 100 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.stg-name { min-width: 0; overflow-wrap: anywhere; }
 .stg-facts { display: flex; flex: 0 1 auto; flex-wrap: wrap; column-gap: 8px; }
 .stg-fact { white-space: nowrap; }
 .stg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .stg-part { margin-top: 12px; }
 @media (max-width: 767px) {
-  .stg-head { flex-wrap: wrap; }
-  .stg-name { flex-shrink: 1; white-space: normal; overflow-wrap: anywhere; }
+  .stg-card .stg-acts .ant-btn { min-height: 44px; }
 }
 .stg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
 .stg-grid > * { min-width: 0; }
 .stg-grid .ant-input-number, .stg-grid .ant-select { width: 100%; }
 .stg-wide { grid-column: 1 / -1; }
-@media (max-width: 767px) {
-  .stg-card .stg-acts .ant-btn { min-height: 44px; }
-}

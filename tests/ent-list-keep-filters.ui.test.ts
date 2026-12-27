@@ -1,3 +1,4 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：行是 .kit-row。
 /**
  * 列表筛选保持推到别的页（29R 推广，11-20 用户：「之前筛选栏的保持，对其他页面也一样」）。
  * 筛选在地址栏的（客户、公海、项目、线索）本来就跟着地址走，见 ent-cust-list-phone-state.ui.test.ts；
@@ -26,7 +27,7 @@ const 打包 = async (name: string, stubs: [RegExp, string][], entry: string) =>
   const r = await build({ stdin: { contents: entry, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   return r.outputFiles[0].text;
 };
-const 路由 = "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);";
+const 路由 = "export const useRouter=()=>({refresh(){},push(){},replace(u){history.replaceState(null,'',u)},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);";
 const 壳头 = "import {设列表主人} from '@/lib/list-return';设列表主人(window.__人||'A');import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';";
 const 挂 = (x: string) => `createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS} timeZone={null}><我Provider value={{id:'me',name:'小王'}}>${x}</我Provider></BusinessProvider></App></ConfigProvider>);`;
 
@@ -65,7 +66,8 @@ beforeAll(async () => {
     const 老='2020-01-01T00:00:00.000Z';
     const 计划=(id,o,on)=>({id,subject:'回访'+id,plannedAt:老,plannedHasTime:true,method:'电话沟通',updatedAt:老,customerId:'c'+id,customerName:'客户'+id,ownerId:o,ownerName:on});
     const 做完=(k)=>({key:k,kind:'plan',标题:'做完'+k,方式:'电话沟通',计划时间:老,完成时间:老,customerId:'c1',customerName:'客户1',ownerId:'me',ownerName:'我'});
-    ${挂("<PlansView meId='me' 全员={false} 预选客户={null} 直接新建={false} plans={[计划('p1','me','我'),计划('p2','u1','同事')]} tasks={[]} done={[做完('plan:d1')]} 项目下一步={[]}/>")}`);
+    const 参=new URLSearchParams(location.search);const 带={只看我的:参.get('scope')==='mine',直达:参.get('when')||undefined};
+    ${挂("<PlansView {...带} meId='me' 全员={false} 预选客户={null} 直接新建={false} plans={[计划('p1','me','我'),计划('p2','u1','同事')]} tasks={[]} done={[做完('plan:d1')]} 项目下一步={[]}/>")}`);
   browser = await chromium.launch();
 }, 180_000);
 afterAll(async () => { await browser?.close(); });
@@ -80,6 +82,8 @@ async function 新页(宽: number, errors: string[]) {
 async function 挂上(page: Page, 哪个: keyof typeof 包, 等: string, 人?: string) {
   if (人) await page.evaluate((a) => { Object.assign(window, { __人: a }); }, 人);
   await page.addStyleTag({ content: 读全局样式() });
+  // ≤767 默认画手机卡片行（表格只藏不卸）；本文件验的是筛选记住没有，关掉卡片用表格行认
+  await page.addStyleTag({ content: ".dl-cards{display:none}.dl-cards-on .ant-table{display:block}" });
   await page.addScriptTag({ content: 包[哪个] });
   await page.locator(等).first().waitFor();
 }
@@ -146,7 +150,7 @@ for (const 宽 of [1366, 375]) {
     const page = await 新页(宽, errors);
     try {
       await page.goto("http://keep.test/follow-ups/plans");
-      await 挂上(page, "跟进", ".plan-row");
+      await 挂上(page, "跟进", ".kit-row");
       await page.locator(".ant-segmented-item", { hasText: "全部成员" }).click();
       await page.locator(".ant-segmented-item", { hasText: /^已完成/ }).click();
       await page.getByText("做完plan:d1").waitFor();
@@ -156,7 +160,7 @@ for (const 宽 of [1366, 375]) {
       expect(选中的.map((t) => t.trim().replace(/\s*\d+$/, ""))).toEqual(["已完成", "全部成员"]);
       // 切回待办：回来还是待办，「全部成员」照旧
       await page.locator(".ant-segmented-item", { hasText: "待办" }).click();
-      await 回来(page, "跟进", ".plan-row");
+      await 回来(page, "跟进", ".kit-row");
       expect((await page.locator(".ant-segmented-item-selected").allInnerTexts()).map((t) => t.trim())).toEqual(["待办", "全部成员"]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -199,12 +203,35 @@ it("#381 跟进计划：「已完成」不再整个标签页粘着——左栏�
   const page = await 新页(1366, errors);
   try {
     await page.goto("http://keep.test/follow-ups/plans");
-    await 挂上(page, "跟进", ".plan-row");
+    await 挂上(page, "跟进", ".kit-row");
     await page.locator(".ant-segmented-item", { hasText: /^已完成/ }).click();
     await page.getByText("做完plan:d1").waitFor();
     await page.goto("http://keep.test/follow-ups/plans");
-    await 挂上(page, "跟进", ".plan-row");
+    await 挂上(page, "跟进", ".kit-row");
     expect((await page.locator(".ant-segmented-item-selected").allInnerTexts()).map((t) => t.trim())).toEqual(["待办", "我的"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("跟进计划：带 ?scope=mine&when= 进来，自己切到「已完成」→ 地址换掉参数、不添历史，回来还在；再从入口进照旧按入口", async () => {
+  const errors: string[] = [];
+  const page = await 新页(1366, errors);
+  const 入口 = `http://keep.test/follow-ups/plans?scope=mine&when=${encodeURIComponent("逾期")}`;
+  const 选中 = async () => (await page.locator(".ant-segmented-item-selected").allInnerTexts()).map((t) => t.trim().replace(/\s*\d+$/, ""));
+  try {
+    await page.goto(入口);
+    await 挂上(page, "跟进", ".kit-row");
+    const 历史 = await page.evaluate(() => history.length);
+    await page.locator(".ant-segmented-item", { hasText: /^已完成/ }).click();
+    await page.getByText("做完plan:d1").waitFor();
+    expect(new URL(page.url()).search).toBe("");
+    expect(await page.evaluate(() => history.length)).toBe(历史);
+    await 回来(page, "跟进", ".ant-segmented");
+    await page.getByText("做完plan:d1").waitFor();
+    expect(await 选中()).toEqual(["已完成", "我的"]);
+    await page.goto(入口);
+    await 挂上(page, "跟进", ".kit-row");
+    expect(await 选中()).toEqual(["待办", "我的"]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

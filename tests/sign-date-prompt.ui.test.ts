@@ -164,6 +164,14 @@ it.each([["今天", 0], ["三天前", -3]])("手敲有效日期（%s）不按回
   } finally { await page.close(); }
 });
 
+it("进订单退不回这句写在签约日期框里（T-1215 G-6：两个框合一）", async () => {
+  const { page } = await 开框();
+  try {
+    await page.getByRole("dialog").getByText("进了订单就不能再退回").waitFor();
+    expect(await page.getByRole("dialog").count()).toBe(1);
+  } finally { await page.close(); }
+});
+
 it.each([["没敲完", 日(-3).slice(0, 8)], ["乱写", "abc"], ["明天", 日(1)]])("手敲无效或未来日期（%s）直接点：不推、有提示", async (_名, 字) => {
   const { page, 格, 推, 没推 } = await 开框();
   try {
@@ -198,10 +206,10 @@ for (const [宽, 高] of [[1440, 900], [1440, 720], [390, 844], [390, 667]]) {
       expect(字).toMatch(/\d+年/);
       expect(字).toMatch(/\d+月/);
       expect(字).not.toMatch(/[A-Za-z]/);
-      // 面板开着时两颗按钮四角和正中都点得到，面板整块在屏内
+      // 面板开着时两颗按钮四边和正中都点得到（全站按钮是胶囊，方角上那一点本来就在按钮外），面板整块在屏内
       const 被盖 = () => 框.locator(".ant-modal-confirm-btns .ant-btn").evaluateAll((钮们) => 钮们.flatMap((b) => {
         const r = b.getBoundingClientRect();
-        return [[r.left + 4, r.top + 4], [r.right - 4, r.top + 4], [r.left + 4, r.bottom - 4], [r.right - 4, r.bottom - 4], [r.left + r.width / 2, r.top + r.height / 2]]
+        return [[r.left + 4, r.top + r.height / 2], [r.right - 4, r.top + r.height / 2], [r.left + r.height / 2, r.top + 4], [r.right - r.height / 2, r.top + 4], [r.left + r.height / 2, r.bottom - 4], [r.right - r.height / 2, r.bottom - 4], [r.left + r.width / 2, r.top + r.height / 2]]
           .filter(([x, y]) => !b.contains(document.elementFromPoint(x, y))).map(([x, y]) => `${b.textContent} ${x},${y}`);
       }));
       await expect.poll(被盖).toEqual([]);

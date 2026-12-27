@@ -1,6 +1,6 @@
 /**
  * 设计语言 HC-3（11-22，输入框、框下一行；依据 现在-首页对话-20261122.md HC-14/15/16/17，用户 11-22 选 C9-A / C10-A）：
- *   C9 首页输入框圆角 20、--field-line 边；聚焦只换 --brand 边、不出光晕；还没问 / 问过之后同一套
+ *   C9 首页输入框圆角 16、--field-line 边；聚焦只换 --brand 边、不出光晕；还没问 / 问过之后同一套
  *      回答中的停止钮首页、浮窗统一白底描边方块（首页原来蓝实心、浮窗墨色实心）
  *      排队的问题不在对话流里，挪到框上方小签「排队 N 条：… 取消」；390 一行省略、「取消」不换行
  *   C10 问过之后输入框下不放键盘提示、快捷问题（要计次的人只留额度那一句）
@@ -99,11 +99,11 @@ async function 开(宽: number, o: { 浮窗?: boolean; 额度?: boolean } = {}):
 const 色 = (page: Page, v: string) => page.evaluate((v) => { const d = document.createElement("i"); d.style.color = `var(${v})`; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; }, v);
 
 for (const 宽 of [1366, 390]) {
-  it(`C9（${宽}）：输入框圆角 20、无硬边、聚焦不出光晕环；停止钮白底描边方块；排队小签在框上方一行、「取消」不换行`, async () => {
+  it(`C9（${宽}）：输入框圆角 16、无硬边、聚焦不出光晕环；停止钮白底描边方块；排队小签在框上方一行、「取消」不换行`, async () => {
     const { page, close } = await 开(宽);
     try {
       const 框 = page.locator(".cli-frame .cli-input");
-      expect(await 框.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe("20px");
+      expect(await 框.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe("16px"); // 12-25 改版：浮层圆角 --r-pop 16
       // 12-07 首页定稿：输入框无硬边（白底柔影），聚焦只把柔影加深一点，不出品牌色光晕环
       expect(await 框.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("0px");
       expect(await 框.evaluate((e) => getComputedStyle(e).boxShadow)).not.toBe("none");

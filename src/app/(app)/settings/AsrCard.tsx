@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckOutlined, CloseOutlined } from "@/components/icons";
 import { DirtyMark } from "./SaveBar";
 import { useState } from "react";
 import { createSharedRead } from "./seg/shared-read";
@@ -215,8 +216,8 @@ export default function AsrCard() {
       {上次 && (
         <div className="asr-last" data-testid="asr-last-test">
           <div className="muted">上次测试：{new Date(上次.at).toLocaleString("zh-CN", { hour12: false })}</div>
-          <div>请求体（小文件）：{上次.请求体.ok ? "✓ " : "✗ "}{上次.请求体.话}</div>
-          <div>签名下载地址（大文件）：{上次.签名地址.ok ? "✓ " : "✗ "}{上次.签名地址.话}</div>
+          <div>请求体（小文件）：{上次.请求体.ok ? <CheckOutlined aria-hidden /> : <CloseOutlined aria-hidden />}{" "}{上次.请求体.话}</div>
+          <div>签名下载地址（大文件）：{上次.签名地址.ok ? <CheckOutlined aria-hidden /> : <CloseOutlined aria-hidden />}{" "}{上次.签名地址.话}</div>
         </div>
       )}
       {!概况.能改 && <p className="mcp-hint">只有系统管理员能改（切换视图时只读）。</p>}

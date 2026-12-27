@@ -19,11 +19,13 @@ beforeAll(async () => {
     const 空={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0};
     const 渠道们=Array.from({length:13},(_,i)=>({id:'c'+i,name:'超长渠道名'+'很'.repeat(60)+i,attr:null,channelOwnerName:'—',投入数:1}));
     // 全部：c0..c11 各 i+1 条（c12 没有）；本月：只有 c0..c6
-    const 份=(n)=>Object.fromEntries(渠道们.map((c,i)=>[c.id,i<n?{...空,线索:i+1,起线索:i+1}:空]));
+    const 份=(n)=>Object.fromEntries(渠道们.map((c,i)=>[c.id,i<n?{...空,线索:i+1,起线索:i+1,...(n===12&&i===11?{名单:{列表:9,公海:3}}:n===12&&i===10?{名单:{列表:0,公海:11}}:{})}:空]));
     const 底数={本月:份(7),本季:份(7),全部:份(12)};
     window.__calls=[];
+    // 依据（用户 12-25 一轮审看）：时段钮挪到页头，看板的档由外面给；这里用三个钮代页头
+    function 带档(p){const [期,set期]=React.useState();return <>{['本月','本季','全部'].map((v)=><button key={v} onClick={()=>set期(v)}>{v}</button>)}<ChannelDash {...p} 期={期}/></>}
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App>
-      <ChannelDash 渠道们={渠道们} 底数={底数} 筛了负责人={false} 能录={false} 看详情={(id)=>window.__calls.push(id)}/>
+      <带档 渠道们={渠道们} 底数={底数} 筛了负责人={false} 能录={false} 看详情={(id)=>window.__calls.push(id)}/>
     </App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -65,13 +67,35 @@ it.each([1024, 1280, 1366])("Windows %ipx：卡片只 5 个，完整排行进弹
     expect(await 全.locator("li").last().locator("button").innerText()).toMatch(/很0$/);
     const 量 = await 全.evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
     expect(量.sw).toBeLessThanOrEqual(量.cw + 1);
-    // 弹层面板实底
-    expect(await page.evaluate(() => getComputedStyle(document.querySelector(".ant-modal-container")!).backgroundColor)).not.toMatch(/rgba|transparent/);
+    // 弹层面板走浮层底 --pop-bg（玻璃版半透明加模糊，UI-1226 甲二），不透明度不低于 0.9
+    const 底 = await page.evaluate(() => {
+      const 样 = document.createElement("i"); 样.style.background = "var(--pop-bg)"; document.body.append(样);
+      const out = [getComputedStyle(document.querySelector(".ant-modal-container")!).backgroundColor, getComputedStyle(样).backgroundColor];
+      样.remove(); return out;
+    });
+    expect(底[0]).toBe(底[1]);
+    expect(Number(底[0].match(/^rgba\([^)]*, ([\d.]+)\)$/)?.[1] ?? (底[0].startsWith("rgb(") ? 1 : 0))).toBeGreaterThanOrEqual(0.9);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const 末 = 全.locator("li").last().locator("button");
     await 末.scrollIntoViewIfNeeded();
     await 末.click();
     expect(await page.evaluate(() => (window as unknown as { __calls: string[] }).__calls)).toEqual(["c0"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([1024, 1280])("T-1261 · %ipx：行上数字和项目列表对不上、差的在公海的，常显「另 N 条在公海」链去公海页", async (w) => {
+  const { page, errors, 右界 } = await open(w);
+  try {
+    await page.getByText("全部", { exact: true }).click();
+    const 榜 = page.getByTestId("chan-dash-top");
+    const 另 = 榜.getByRole("link", { name: "另 3 条在公海" });
+    await 另.waitFor();
+    expect(await 另.getAttribute("href")).toContain("c11");
+    const b = (await 另.boundingBox())!;
+    expect(b.x + b.width).toBeLessThanOrEqual(右界);
+    // 全在公海的那行数字本身就去公海页，不写「另」；对得上的行也不写
+    expect(await 榜.getByText(/条在公海/).count()).toBe(1);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -113,17 +137,16 @@ it("两种模式的行名（榜单 / 预警）都走 antd Tooltip，本文件不
   expect(源).toContain("<Tooltip title={w.name}><span");
 });
 
-it("窄屏展开的卡片：离开再回来还展开着（T-0903）", async () => {
+it("右边三选一选中的那块：离开再回来还停在那块（T-0903）", async () => {
   const { page, errors } = await open(700);
-  const 钮 = page.locator(".chan-fold").first();
+  const 选中 = () => page.locator(".chan-dash-tabs .ant-segmented-item-selected").innerText();
   try {
-    expect(await 钮.getAttribute("aria-expanded")).toBe("false");
-    await 钮.evaluate((e) => (e as HTMLElement).click());
+    expect(await 选中()).not.toContain("低效预警");
+    await page.locator(".chan-dash-tabs .ant-segmented-item", { hasText: "低效预警" }).click();
     await page.reload();
     await page.addScriptTag({ content: bundle });
-    await 钮.waitFor();
-    expect(await 钮.getAttribute("aria-expanded")).toBe("true");
-    expect(await page.locator(".chan-fold").nth(1).getAttribute("aria-expanded")).toBe("false");
+    await page.locator(".chan-dash-tabs").waitFor();
+    await expect.poll(选中).toContain("低效预警");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

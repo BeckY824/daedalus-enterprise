@@ -11,9 +11,9 @@ import { 不进统计 } from "./system-created";
 /** 这一单算哪天：有签约日期用它，没有退回第一次进订单的时刻 */
 export const 算哪天 = (签约日期: Date | null | undefined, 进订单: Date): Date => 签约日期 ?? 进订单;
 
-/** 留痕里取「进订单」那一条：把 at 换成「算哪天」，其余不动（一个项目只数一次由调用方照旧去重） */
-export function 按签约日落<T extends { at: Date; project: { signDate?: Date | null } }>(l: T): T {
-  const 日 = l.project.signDate;
+/** 留痕里取「进订单」那一条：把 at 换成「算哪天」，其余不动（一个项目只数一次由调用方照旧去重）。线索转商机那条还按它发生那天 */
+export function 按签约日落<T extends { at: Date; fromPhase?: string | null; project: { signDate?: Date | null } }>(l: T): T {
+  const 日 = l.fromPhase === "线索" ? null : l.project.signDate;
   return 日 ? { ...l, at: 日 } : l;
 }
 

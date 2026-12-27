@@ -110,7 +110,7 @@ it("1680px（3 栏，没开项目模式）：资料、沟通、右栏一样高�
     expect(起.名单条).toBe("none");
     // 三栏一样高，都是这一格的可见高度（右栏内容短也不缩）；11-01 用户「右侧只需要一个整体页面的上下滚动条」：只最右栏露细条
     expect(起.高).toEqual([起.格高, 起.格高, 起.格高]);
-    expect([起.资料条, 起.沟通条, 起.右条]).toEqual(["none", "none", "thin"]);
+    expect([起.资料条, 起.沟通条, 起.右条]).toEqual(["none", "none", "auto"]); // 用户 12-25 一轮审看：滚动条统一 6px 走 ::-webkit-scrollbar，露条的栏写 auto（写 thin 会让 6px 失效）
     // 资料栏滚到底，最后一样东西露在窗里，不被截
     await page.locator(".rec > .rec-rail:first-child").evaluate(e => { e.scrollTop = e.scrollHeight; });
     expect(await page.locator(".rec > .rec-rail:first-child").evaluate(e => { const r = e.getBoundingClientRect(); const 末 = [...e.querySelectorAll("*")].filter(x => (x as HTMLElement).offsetParent && !x.children.length).pop()!; return 末.getBoundingClientRect().bottom <= r.bottom + 1; })).toBe(true);
@@ -139,7 +139,7 @@ it("1680px 项目模式、AI 关着：没有空右栏，资料、沟通两栏一
     // 11-01 起项目模式中栏是一列卡（沟通记录、待办各一张、和项目详情页一样）。同天用户「沟通页内的滚动条要隐藏」「待办也是」
     // 「右侧只需要一个整体页面的上下滚动条」：卡身不再自己滚，滚的是整栏，最右这栏露一条细滚动条
     expect([起.资料滚, 起.沟通滚, 起.记录滚]).toEqual(["auto", "auto", "visible"]);
-    expect([起.资料条, 起.沟通条]).toEqual(["none", "thin"]);
+    expect([起.资料条, 起.沟通条]).toEqual(["none", "auto"]);
     expect(起.高.slice(0, 2)).toEqual([起.格高, 起.格高]);
     expect(起.格溢).toBeLessThanOrEqual(1);
     expect(起.待办).not.toBeNull();
@@ -171,7 +171,7 @@ it("1280px（2 栏）：资料栏自己滚、不跟第 2 列走；第 2 列跟�
     expect(起.横滚).toBeLessThanOrEqual(0);
     expect([起.格滚, 起.资料滚]).toEqual(["auto", "auto"]);
     // 第 2 列跟着整格滚，露整格的细滚动条（11-01「右侧只需要一个整体页面的上下滚动条」）
-    expect(起.格条).toBe("thin");
+    expect(起.格条).toBe("auto");
     expect(起.资料条).toBe("none");
     expect(起.高[0]).toBe(起.格高);
     expect(起.资料溢).toBeGreaterThan(0);
@@ -230,7 +230,7 @@ it("10-31 改版 R7（16a 样板回六档）：标题 22、模块标题 15、值
     expect(await 样(".rec-head-name")).toEqual({ 字: "22px", 色: 墨 });
     // 项目模式（11-01 起）模块是卡，模块标题在卡头
     expect(await 样(".rec-sec-t, .rec-mod > .ant-card-head")).toEqual({ 字: "15px", 色: 墨 });
-    expect(await 样("#r7-有 .rec-field-k")).toEqual({ 字: "13px", 色: 灰 });
+    expect(await 样("#r7-有 .rec-field-k")).toEqual({ 字: "12px", 色: 灰 });
     expect(await 样("#r7-有 .rec-field-v")).toEqual({ 字: "14px", 色: 墨 });
     // 空值「—」全站一个色 --empty-fg（= muted，D1 · 设计语言 11-21，D02）；原来是 faint（白底 2.21:1）
     expect(await 样("#r7-空 .rec-field-empty")).toEqual({ 字: "14px", 色: await 色("--empty-fg") });
@@ -238,11 +238,17 @@ it("10-31 改版 R7（16a 样板回六档）：标题 22、模块标题 15、值
     expect(await 色("--empty-fg")).not.toBe(浅);
     expect(await 样(".proj-fu-t")).toEqual({ 字: "13px", 色: 灰 });
     // D3 方案 A 起职务是联系人组里的一行（「职务」灰字 + 值），不再挤在名字后面
-    expect(await 样(".rec-contact-line .rec-contact-k")).toEqual({ 字: "13px", 色: 灰 });
+    expect(await 样(".rec-contact-line .rec-contact-k")).toEqual({ 字: "12px", 色: 灰 }); // 12-26 一行一个字段：字段名一律 12
     // 沟通条目和项目页同一个组件（T-1127）：正文量到最里面那个字的元素
     expect(await page.getByText("谈了交期和价格").first().evaluate((e) => getComputedStyle(e).fontSize)).toBe("14px");
     const 链 = ".rec-sec-t a, .rec-mod > .ant-card-head .ant-card-extra a";
-    if (await page.locator(链).count()) expect(await 样(链)).toEqual({ 字: "14px", 色: 蓝 });
+    // 12-26 用户「字不要偏蓝」：小操作链接常态墨色（--act），悬停才蓝
+    if (await page.locator(链).count()) {
+      expect(await 样(链)).toEqual({ 字: "14px", 色: await 色("--act") });
+      expect(await 色("--act")).toBe(墨);
+      await page.locator(链).first().hover();
+      await expect.poll(async () => (await 样(链)).色).toBe(蓝);
+    }
     // 最长的内置字段名五个字一行放下
     expect(await page.locator("#r7-有 .rec-field-k").evaluate(e => e.getBoundingClientRect().height)).toBeLessThanOrEqual(25);
     expect(errors).toEqual([]);

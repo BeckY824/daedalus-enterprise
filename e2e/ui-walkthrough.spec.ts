@@ -364,11 +364,13 @@ test("浏览器后退在各页面之间表现正常", async ({ page }) => {
     // 10-31 起项目页只留看板和列表（U-项目-01），没有「新线索列表」入口了，直接开地址
     await page.goto("/leads");
   } else await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "线索", exact: true }).click();
-  await expect(page).toHaveURL(/\/leads/);
+  // T-1214：企业版「项目」「新线索」并进了客户页的项目视图，老地址由 proxy 转过去（lib/enterprise/project-view.ts）
+  const 线索页 = 企业版 ? /\/customers\?view=projects&phase=/ : /\/leads/;
+  await expect(page).toHaveURL(线索页);
   await page.goBack();
-  await expect(page, 企业版 ? "从新线索退回来应当回到项目页" : "从线索退回来应当回到客户列表").toHaveURL(企业版 ? /\/projects/ : /\/customers/);
+  await expect(page, 企业版 ? "从新线索退回来应当回到项目视图" : "从线索退回来应当回到客户列表").toHaveURL(企业版 ? /\/customers\?view=projects(?!.*phase=)/ : /\/customers/);
   await page.goForward();
-  await expect(page).toHaveURL(/\/leads/);
+  await expect(page).toHaveURL(线索页);
 });
 
 test("刷新后筛选条件要还在，不能白筛一次", async ({ page }) => {

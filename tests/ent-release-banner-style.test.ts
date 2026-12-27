@@ -33,8 +33,13 @@ describe("四入口同一个函数出话（源码守卫）", () => {
     expect(s).toContain("查重提示.重复已批准");
   });
   it("撞号面板的样式也走 二次新建放行，放行时不再是 error", () => {
+    // T-1214 起撞号面板的色由 new-form-state 的 判定表单 定；向导把「二次新建已批准」算进 号放行 交给它
     const s = 读("src/app/(app)/projects/new/ProjectWizard.tsx");
-    expect(s).toContain("二次新建放行(查.挂靠)");
+    const 判 = 读("src/app/(app)/projects/new/new-form-state.ts");
+    expect(判).toContain("二次新建放行(查.挂靠)");
+    expect(判).toMatch(/if \(入\.放行\) return \{ \.\.\.基, 结果: "别人名下", 色: "ok"/);
+    expect(s).toContain("企查.挂靠.二次新建已批准)");
+    expect(s).toContain("放行: 号放行,");
     expect(s).not.toMatch(/type=\{在公海 \? "warning" : "error"\}/);
   });
   it("首页「+」查重框（DedupeKey）的结果条也走 二次新建放行，放行时不是 error 红条", () => {

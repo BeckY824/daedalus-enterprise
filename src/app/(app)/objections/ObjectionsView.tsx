@@ -1,5 +1,6 @@
 "use client";
 
+import BackToList from "@/components/BackToList";
 import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
 import { startTransition, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -204,9 +205,10 @@ function ObjectionsView({ 能提, 已提, 打开, 天数, 上限, 待裁, 全部
   const 有裁定页 = 有.待裁 || 管理员 || 页签 === "judge";
   return (
     <div className="wmod-page wmod-ctl">
-      <PageHead title="转让与合并异议" subtitle={`客户转让后，被换掉的客户负责人、被随客户转走项目的同事${有合并 ? "，以及项目被并走的原负责人" : ""}，${天数} 天内可以提异议；由让这次${有合并 ? "转让 / 合并" : "转让"}生效的那位的上一级裁定`} />
+      <PageHead 返回={<BackToList 不看最近 />} title="转让与合并异议" subtitle={`客户转让后，被换掉的客户负责人、被随客户转走项目的同事${有合并 ? "，以及项目被并走的原负责人" : ""}，${天数} 天内可以提异议；由让这次${有合并 ? "转让 / 合并" : "转让"}生效的那位的上一级裁定`} />
       {有合并 && <div className="wmod-gapbar"><Segmented<类别筛> className="obj-kind" aria-label="按类别筛" value={筛} onChange={set筛} options={["全部", "转让", "合并异议"]} /></div>}
       <Tabs
+        className="tabs-pill"
         activeKey={页签} onTabClick={(k) => 换页签(k as 页签键)}
         items={[
           { key: "mine", label: "我的异议", children: 我的页 },

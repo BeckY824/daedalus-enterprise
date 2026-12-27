@@ -143,15 +143,15 @@ it("最近看过：一个长名字夹四个六字名（1440 / 390），六字名
   }
 });
 
-it("最近看过：没有看过 / 切换视图时整行不摆，也不去问服务端；输入框位置和有这行时一样", async () => {
-  const 有 = await 开({ 宽: 1440, ids: ["k1"] });
+it.each([1440, 390])("最近看过（%i）：没有看过 / 切换视图时整行不摆，也不去问服务端；输入框位置和有这行时一样", async (宽) => {
+  const 有 = await 开({ 宽, ids: ["k1"] });
   let 位: number;
   try { await 有.page.locator(".home-recent a").waitFor(); 位 = await 顶(有.page, ".cli-composer textarea"); } finally { await 有.close(); }
   // 切换视图时框下面少了建议、多了一句说明（T-1059），框本来就不在原处：和「同一视图、没有看过」比
-  const 看 = await 开({ 宽: 1440, 在看: true });
+  const 看 = await 开({ 宽, 在看: true });
   let 看位: number;
   try { await 看.page.waitForTimeout(100); 看位 = await 顶(看.page, ".cli-composer textarea"); } finally { await 看.close(); }
-  for (const o of [{ 宽: 1440 }, { 宽: 1440, ids: ["k1"], 在看: true }] as 开参[]) {
+  for (const o of [{ 宽 }, { 宽, ids: ["k1"], 在看: true }] as 开参[]) {
     const { page, errors, close } = await 开(o);
     try {
       await page.waitForTimeout(100);

@@ -84,7 +84,7 @@ function Order表单({ projectId, 数据 }: { projectId: string; 数据: 合同�
       {稿.提示}
       <div className="pc-form-row">
         <AmountInput 原因在格下 aria-label="订单确认金额" min={0} max={1e12} precision={2} placeholder="订单确认金额" currency={值.currency} value={值.amount} onChange={(v) => { set值({ ...值, amount: v }); set话(""); }} />
-        <Select aria-label="订单确认币种" showSearch value={值.currency} options={币种选项()} onChange={(v: string) => set值({ ...值, currency: v })} />
+        <Select aria-label="订单确认币种" showSearch optionFilterProp="label" value={值.currency} options={币种选项()} onChange={(v: string) => set值({ ...值, currency: v })} />
       </div>
       <div className="pc-form-row">
         <Button size="small" loading={传中} onClick={() => 选.current?.click()}>传订单确认件</Button>

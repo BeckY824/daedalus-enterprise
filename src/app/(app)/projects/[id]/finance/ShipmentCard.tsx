@@ -2,9 +2,9 @@
 /** 项目页「发货」卡（T-1056）：负责人申请、撤回、签收，财务放行、退回。按钮显不显只认服务端读法回的「能」 */
 import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
+import { useBusyRefresh } from "@/lib/busy-refresh";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { useRouter } from "next/navigation";
 import { Button, Card, Input, Segmented } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
 import { 给人看的错 } from "@/lib/action-error";
@@ -24,7 +24,6 @@ type 框 = { k: "申请"; 改: boolean } | { k: "存货" } | { k: "原因"; 动:
 const 空申请 = { expectedDay: "", method: "叫车", address: "", receiverName: "", receiverPhone: "", content: "" };
 
 export default function ShipmentCard({ projectId, 数据 }: { projectId: string; 数据: 发货卡数据 }) {
-  const router = useRouter();
   const 看 = useViewAs();
   const { 能 } = 数据;
   const 当 = 数据.单们.find((x) => x.id === 数据.当前) ?? null;
@@ -33,7 +32,7 @@ export default function ShipmentCard({ projectId, 数据 }: { projectId: string;
   const [框, set框] = useState<框 | null>(null);
   const [错, set错] = useState<string | null>(null);
   const [话, set话] = useState<string | null>(null);
-  const [忙, set忙] = useState(false);
+  const [忙, set忙, 刷新] = useBusyRefresh(false);
   const [申, set申] = useState(空申请);
   const [因, set因] = useState("");
   const [提, set提] = useState({ pickupAt: "", note: "" });
@@ -55,7 +54,7 @@ export default function ShipmentCard({ projectId, 数据 }: { projectId: string;
         set框(null);
         set话(r.提示 ?? (r.还差?.length ? `进程没往下走，还差：${r.还差.join("、")}` : null));
       } else set错(r.error ?? 没说原因);
-      router.refresh();
+      刷新();
     } catch (e) {
       set错(给人看的错(e, 没说原因, "保存"));
     } finally {
@@ -169,14 +168,14 @@ export default function ShipmentCard({ projectId, 数据 }: { projectId: string;
 }
 
 function 当前单({ x }: { x: 发货行 }) {
-  const 行 = (字: string, 淡?: boolean, 换行?: boolean) => <div className={`ship-line${淡 ? " muted" : ""}${换行 ? " ship-wrap" : ""}`}>{字}</div>;
+  const 行 = (字: string, 淡?: boolean) => <div className={`ship-line${淡 ? " muted" : ""}`}>{字}</div>;
   return (
     <div data-testid="shipment-current">
       <div className="ship-line ship-head"><b>{x.status}</b> · 第 {x.seq} 批 · {x.method ?? "—"} · <span className="ship-day">预计 {x.expectedDay ?? "—"}</span>{x.已请代办 ? " · 已请代办" : ""}</div>
       {行(`发货：${x.content || "—"}`)}
       {行(`收货：${[x.receiverName, x.receiverPhone, x.address].filter(Boolean).join(" · ") || "—"}`)}
-      {(x.pickupAt || x.trackingNo) && 行(`到车：${x.pickupAt ?? "—"} · 单号：${x.trackingNo ?? "—"}${x.arrangeNote ? ` · ${x.arrangeNote}` : ""}`, false, true)}
-      {x.shippedDay && <div className="ship-line ship-wrap muted"><span className="ship-day">发出：{x.shippedDay}</span>{x.signedDay && <> · <span className="ship-day">签收：{x.signedDay}</span></>}</div>}
+      {(x.pickupAt || x.trackingNo) && 行(`到车：${x.pickupAt ?? "—"} · 单号：${x.trackingNo ?? "—"}${x.arrangeNote ? ` · ${x.arrangeNote}` : ""}`)}
+      {x.shippedDay && <div className="ship-line muted"><span className="ship-day">发出：{x.shippedDay}</span>{x.signedDay && <> · <span className="ship-day">签收：{x.signedDay}</span></>}</div>}
       {x.verdict === "不同意" && 行(`财务没同意：${x.verdictReason ?? "—"}`)}
       {x.verdict === "先发" && x.owedAmount !== null && 行(`款没到先发：欠 ${金额(x.owedAmount, x.owedCurrency ?? "CNY")} · ${x.promisedDay ?? "—"} 付 · ${x.追款人 ?? "—"} 追`)}
       {x.status === "已取消" && x.cancelReason && 行(`取消原因：${x.cancelReason}`, true)}
