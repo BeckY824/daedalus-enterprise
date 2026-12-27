@@ -36,7 +36,7 @@ function SetPrice表单({ projectId, 价 }: { projectId: string; 价: 全页["�
       {草.提示}
       <div className="pc-form-row">
         <AmountInput 原因在格下 aria-label="参考底价" min={0.01} max={1e12} precision={2} placeholder="参考底价" currency={值.currency} value={值.price} onChange={(v) => set值({ ...值, price: v })} />
-        <Select aria-label="参考底价币种" showSearch value={值.currency} options={币种选项()} onChange={(v: string) => set值({ ...值, currency: v })} />
+        <Select aria-label="参考底价币种" showSearch optionFilterProp="label" value={值.currency} options={币种选项()} onChange={(v: string) => set值({ ...值, currency: v })} />
         <Input aria-label="谁报的" placeholder="谁报的价" maxLength={50} value={值.quotedBy} onChange={(e) => set值({ ...值, quotedBy: e.target.value })} />
       </div>
       <div className="pc-form-row">
@@ -146,7 +146,7 @@ function RateBlock({ projectId, 价币, 成交币, 汇率, 能填 }: { projectId
         </div>
       ))}
       <div className="pc-form-row">
-        <Select aria-label="加一个币种" showSearch placeholder="加一个币种" value={null} options={币种选项()} onChange={(c: string | null) => c && set改({ ...改, [c]: 汇率[c] ?? null })} />
+        <Select aria-label="加一个币种" showSearch optionFilterProp="label" placeholder="加一个币种" value={null} options={币种选项()} onChange={(c: string | null) => c && set改({ ...改, [c]: 汇率[c] ?? null })} />
         {行.length > 0 && (
           <SaveButton disabled={!变.length} 做={async () => {
             const r = await 存比价汇率Action(projectId, 变);

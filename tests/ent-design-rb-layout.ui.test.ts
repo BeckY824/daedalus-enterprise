@@ -143,77 +143,73 @@ async function 数字都露着(page: Page, sel: string, 格: string) {
   return r.length;
 }
 
-it.each([1024, 1280, 1366, 390])("数据·现在 %ipx：概况 6 格 + 阶段 4 格两排同款同号 26，数字都露着、不横滚", async (w) => {
+it.each([1024, 1280, 1366, 390])("数据·现在 %ipx：「现在手上」6 格 + 「阶段」4 格两条数字条同号（UI-1226 戊三，用户 12-25 一轮审看：收成数字条），数字都露着、不横滚", async (w) => {
   const { page, errors } = await 打开("data", w);
-  const 概况 = page.locator('section[aria-label="复盘概况"]'), 阶段 = page.locator('section[aria-label="各阶段"]');
-  expect(await 概况.locator(".rkpi-i").count()).toBe(6);
-  expect(await 阶段.locator(".rkpi-i").count()).toBe(4);
-  expect(字(await 阶段.locator(".rkpi-k").allInnerTexts().then((x) => x.join("|")))).toBe("新线索|商机阶段|订单阶段|异常状态");
+  const 概况 = page.locator('ul[aria-label="现在手上"]'), 阶段 = page.locator('ul[aria-label="阶段"]');
+  expect(await 概况.locator(".kit-metric").count()).toBe(6);
+  expect(await 阶段.locator(".kit-metric").count()).toBe(4);
+  expect(字(await 阶段.locator(".kit-metric-k").allInnerTexts().then((x) => x.join("|")))).toBe("新线索|商机阶段|订单阶段|异常状态");
   // 去彩色图标：阶段排里没有 StatCard 的图标
   expect(await page.locator(".data-shell-body .stat-card, .data-shell-body .anticon-funnel-plot").count()).toBe(0);
-  const 号 = await page.locator(".rkpi-v").evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).fontSize))]);
+  const 号 = await page.locator(".kit-metric-v").evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).fontSize))]);
   expect(号).toEqual(["26px"]);
-  expect(await 数字都露着(page, ".rkpi-v", ".rkpi-i")).toBe(10);
+  expect(await 数字都露着(page, ".kit-metric-v", ".kit-metric")).toBe(10);
   // 金额窄格缩写（待回款 987 亿多 → 亿），小字里的阶段金额也缩写
-  expect(await 概况.locator(".rkpi-i", { hasText: "待回款" }).locator(".rkpi-v").innerText()).toMatch(/亿/);
-  expect(await 阶段.locator(".rkpi-i", { hasText: "商机阶段" }).locator(".rkpi-s").innerText()).toMatch(/进行中的 · .*亿/);
+  expect(await 概况.locator(".kit-metric", { hasText: "待回款" }).locator(".kit-metric-v").innerText()).toMatch(/亿/);
+  expect(await 阶段.locator(".kit-metric", { hasText: "商机阶段" }).locator(".kit-metric-n").innerText()).toMatch(/进行中的 · .*亿/);
   // 异常格：公海链接在小字里
-  expect(await 阶段.locator(".rkpi-i", { hasText: "异常状态" }).getByRole("link", { name: "公海里还有 2 个 ›" }).getAttribute("href")).toBe("/pool?open=1");
+  expect(await 阶段.locator(".kit-metric", { hasText: "异常状态" }).getByRole("link", { name: "公海里还有 2 个" }).getAttribute("href")).toBe("/pool?open=1");
   expect(await 不横滚(page)).toBe(true);
   expect(errors).toEqual([]); await page.close();
 });
 
 /** R-B 审查 11-22：真实宽度下 KPI 小字不截（折行，数字在句尾也看得到），整句也并进悬停提示；大数省略号兜底不压隔壁格 */
-it.each([1024, 390])("数据 %ipx：KPI 小字不截、放不下折行；数字格 overflow hidden + 省略号兜底", async (w) => {
+it.each([1024, 390])("数据 %ipx：KPI 小字不截、放不下折行；数字放不下折行", async (w) => {
   for (const 页 of ["data", "month"] as const) {
     const { page, errors } = await 打开(页, w);
-    const r = await page.locator(".rkpi-s").evaluateAll((els) => els.map((e) => {
-      const b = e.getBoundingClientRect(), p = e.closest(".rkpi-i")!, pb = p.getBoundingClientRect();
+    const r = await page.locator(".kit-metric-n").evaluateAll((els) => els.map((e) => {
+      const b = e.getBoundingClientRect(), p = e.closest(".kit-metric")!, pb = p.getBoundingClientRect();
       return { t: (e as HTMLElement).innerText, 截: e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1, 出: b.right > pb.right + 1 || b.bottom > pb.bottom + 1 };
     }));
     expect(r.length).toBe(4);
     for (const x of r) expect(x, `${页}「${x.t}」`).toMatchObject({ 截: false, 出: false });
-    expect(await page.locator(".rkpi-v").first().evaluate((e) => [getComputedStyle(e).overflow, getComputedStyle(e).textOverflow])).toEqual(["hidden", "ellipsis"]);
     expect(await 不横滚(page)).toBe(true);
     expect(errors).toEqual([]); await page.close();
   }
 });
 
-it("数据 1024：小字整句在悬停提示里（本月「没成」的另有异常、现在「异常状态」的公海进行中的项目）", async () => {
+/** UI-1226 戊三（用户 12-25 一轮审看：说明进 ⓘ）：每格原来的悬停整句收进这一条标题旁的 ⓘ；那几块不套框 */
+it("数据 1024：每格的整句说明在这一条的 ⓘ 里（本月、现在）", async () => {
+  const 浮 = (p: Page) => p.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText().catch(() => "");
   const m = await 打开("month", 1024);
-  await m.page.locator('section[aria-label="这一段"] .rkpi-i', { hasText: "没成" }).hover();
-  await expect.poll(() => m.page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText().catch(() => "")).toContain("另有异常 2，不算在没成里");
-  // 这一排没有「成交」格：转订单 / 成交的差别写在「转商机阶段」悬停；小字仍是原来那句，不把长句放进窄格
-  const 转商机 = m.page.locator('section[aria-label="这一段"] .rkpi-i', { hasText: "转商机阶段" });
-  expect(await 转商机.locator(".rkpi-s").innerText()).toMatch(/来回改只数一次 · 转订单/);
-  await 转商机.hover();
-  await expect.poll(() => m.page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText().catch(() => "")).toContain("转订单含之后标异常的");
-  expect(await m.page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText()).toContain("成交不含");
+  await m.page.getByRole("button", { name: "这一段说明" }).hover();
+  await expect.poll(() => 浮(m.page)).toContain("转订单含之后标异常的");
+  expect(await 浮(m.page)).toContain("成交不含");
+  expect(await m.page.locator('ul[aria-label="这一段"] .kit-metric', { hasText: "没成" }).innerText()).toContain("另有异常 2，不算在没成里");
   await m.page.close();
   const d = await 打开("data", 1024);
-  await d.page.locator('section[aria-label="各阶段"] .rkpi-i', { hasText: "异常状态" }).locator(".rkpi-k").hover();
-  await expect.poll(() => d.page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText().catch(() => "")).toContain("公海里还有 2 个进行中的项目");
+  await d.page.getByRole("button", { name: "阶段说明" }).hover();
+  await expect.poll(() => 浮(d.page)).toContain("公海里还有 2 个进行中的项目");
   await d.page.close();
 });
 
-/** 复盘·数据这几块 antd 卡是白卡：有边框、圆角（D-2 方案 A「不画卡」11-23 删了，回到原样） */
-it.each(["data", "month"] as const)("数据 %s 1280：antd 卡（漏斗、瀑布、各进程、按负责人、走势）照旧白卡", async (页) => {
-  const { page, errors } = await 打开(页, 1280);
-  const 卡们 = await page.evaluate(() => [...document.querySelectorAll(".data-shell-body .ant-card")].map((e) => {
-    const c = getComputedStyle(e);
-    return { 名: (e.querySelector(".section-title")?.textContent ?? "").trim(), 左线: c.borderLeftWidth, 圆角: c.borderTopLeftRadius };
-  }));
-  const 该有 = 页 === "data" ? ["全周期漏斗", "线索瀑布", "各进程的项目", "按负责人"] : ["项目走势", "按负责人"];
-  for (const 名 of 该有) expect(卡们.some((k) => k.名.startsWith(名)), `${页} 有「${名}」`).toBe(true);
-  for (const k of 卡们) { expect(k.左线, `${页} ${k.名}`).toBe("1px"); expect(k.圆角, `${页} ${k.名}`).not.toBe("0px"); }
+it.each(["data", "month"] as const)("数据 %s 1280：漏斗、瀑布、各进程、按负责人、走势各是一张玻璃卡；漏斗和瀑布并排同高", async (页) => {
+  const { page, errors } = await 打开(页, 1366);
+  const 名们 = await page.locator(".data-shell-body :is(.rv-blk, .proc) h2").allInnerTexts();
+  const 该有 = 页 === "data" ? ["全周期漏斗", "线索瀑布", "各进程的项目", "按负责人"] : ["全周期漏斗", "线索瀑布", "项目走势", "按负责人"];
+  for (const 名 of 该有) expect(名们.some((x) => x.startsWith(名)), `${页} 有「${名}」`).toBe(true);
+  expect(await page.locator(".data-shell-body .rv-blk.ant-card, .data-shell-body .rv-blk .ant-card").count()).toBe(0);
+  // 每块是一张玻璃卡（29-glass-card.css）
+  expect(await page.locator(".data-shell-body .rv-blk").evaluateAll((els) => els.filter((e) => getComputedStyle(e).borderLeftWidth === "0px").length)).toBe(0);
+  const 高 = await page.locator(".rv-pair .rv-blk").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+  expect(高.length).toBe(2);
+  expect(Math.abs(高[0] - 高[1])).toBeLessThanOrEqual(1);
   expect(errors).toEqual([]); await page.close();
 });
 
-it("数据·现在 1440 + AI 面板开着：概况 6 格改三格一排，数字都露着", async () => {
+it("数据·现在 1440 + AI 面板开着：「现在手上」放不下就折行，数字都露着", async () => {
   const { page, errors } = await 打开("data", 1440, undefined, true);
-  const 概况 = page.locator('section[aria-label="复盘概况"]');
-  expect(await 概况.evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(3);
-  expect(await 数字都露着(page, 'section[aria-label="复盘概况"] .rkpi-v', ".rkpi-i")).toBe(6);
+  expect(await 数字都露着(page, 'ul[aria-label="现在手上"] .kit-metric-v', ".kit-metric")).toBe(6);
   expect(await 不横滚(page)).toBe(true);
   expect(errors).toEqual([]); await page.close();
 });
@@ -232,25 +228,25 @@ it("数据·现在 390 触屏：「展开全部 N 人」「去卡点页签 ›�
 /** 3703 实操回改：小字里的金额整体不拆行；自定义时间段口径和「新建的」之间有空格；KPI 整数带千分位 */
 it.each([1024, 390])("数据 %ipx：小字金额整体不拆行（「¥」和数不分家）、日期口径后带空格、KPI 整数千分位", async (w) => {
   const d = await 打开("data", w);
-  const 钱 = await d.page.locator('section[aria-label="各阶段"] .rkpi-s .nowrap').evaluateAll((els) => els.map((e) => ({ t: (e as HTMLElement).innerText, 行: e.getClientRects().length })));
+  const 钱 = await d.page.locator('ul[aria-label="阶段"] .kit-metric-n .nowrap').evaluateAll((els) => els.map((e) => ({ t: (e as HTMLElement).innerText, 行: e.getClientRects().length })));
   expect(钱.length).toBe(2);
   for (const x of 钱) expect(x, x.t).toMatchObject({ 行: 1 });
   expect(钱[0].t).toMatch(/^¥ [\d.,]+ 亿$/);
-  expect(await d.page.locator('section[aria-label="复盘概况"] .rkpi-v').first().innerText()).toBe("123,456");
-  expect(await d.page.locator('section[aria-label="各阶段"] .rkpi-v').first().innerText()).toBe("12,345");
+  expect(await d.page.locator('ul[aria-label="现在手上"] .kit-metric-v').first().innerText()).toBe("123,456");
+  expect(await d.page.locator('ul[aria-label="阶段"] .kit-metric-v').first().innerText()).toBe("12,345");
   await d.page.close();
-  const m = await 打开("month", w, undefined, false, { 口径: "2026-11-01 – 2026-11-22" });
-  const 排 = m.page.locator('section[aria-label="这一段"]');
-  expect(await 排.locator(".rkpi-i", { hasText: "新建项目" }).locator(".rkpi-s").innerText()).toBe("2026-11-01 – 2026-11-22 新建的，含已结束");
-  const 交付 = 排.locator(".rkpi-i", { hasText: "交付结清" }).locator(".rkpi-s");
-  expect(字(await 交付.innerText())).toMatch(/^2026-11-01–2026-11-22结束的·¥[\d.,]+亿$/);
+  const m = await 打开("month", w, undefined, false, { 口径: "2001-11-01 – 2001-11-22" });
+  const 排 = m.page.locator('ul[aria-label="这一段"]');
+  expect(await 排.locator(".kit-metric", { hasText: "新建项目" }).locator(".kit-metric-n").innerText()).toBe("2001-11-01 – 2001-11-22 新建的，含已结束");
+  const 交付 = 排.locator(".kit-metric", { hasText: "交付结清" }).locator(".kit-metric-n");
+  expect(字(await 交付.innerText())).toMatch(/^2001-11-01–2001-11-22结束的·¥[\d.,]+亿$/);
   expect(await 交付.locator(".nowrap").evaluate((e) => e.getClientRects().length)).toBe(1);
   await m.page.close();
 });
 
 it.each([390, 1366])("数据 %ipx：按负责人展开后滚到底点「收起」，这张卡的顶回到视口里；390 收起钮宽高 ≥ 44", async (w) => {
   const { page } = await 打开("data", w);
-  const 卡 = page.locator(".ant-card", { hasText: "按负责人" }).first();
+  const 卡 = page.locator(".rv-blk", { hasText: "按负责人" }).first();
   await 卡.getByRole("button", { name: "展开全部 14 人" }).click();
   const 收 = 卡.getByRole("button", { name: "收起" });
   await 收.scrollIntoViewIfNeeded();
@@ -269,12 +265,12 @@ it.each([390, 1366])("数据 %ipx：按负责人展开后滚到底点「收起�
 
 it.each(["list", "board"] as const)("只读角色 任务 %s：不摆行首的勾（点了服务端也拒）；非只读照旧有", async (布局) => {
   const 只读 = await 打开("todo", 1280, 布局 === "board" ? "board" : undefined, false, { 只读: true });
-  expect(await 只读.page.locator(".btodo-list .ant-checkbox, .btodo-board .ant-checkbox").count()).toBe(0);
+  expect(await 只读.page.locator(".btodo-list .ant-checkbox, .btodo-board .ant-checkbox, .btodo-board .kit-row-done").count()).toBe(0);
   expect(await 只读.page.locator(".btodo-time").count()).toBeGreaterThan(0);
   expect(await 不横滚(只读.page)).toBe(true);
   expect(只读.errors).toEqual([]); await 只读.page.close();
   const 平常 = await 打开("todo", 1280, 布局 === "board" ? "board" : undefined);
-  expect(await 平常.page.locator(".btodo-list .ant-checkbox, .btodo-board .ant-checkbox").count()).toBeGreaterThan(0);
+  expect(await 平常.page.locator(".btodo-list .ant-checkbox, .btodo-board .ant-checkbox, .btodo-board .kit-row-done").count()).toBeGreaterThan(0);
   await 平常.page.close();
 });
 
@@ -292,39 +288,39 @@ async function 指点(page: Page, loc: import("playwright").Locator, 按住 = 15
   await s.detach();
 }
 
-it("数据·现在：待回款悬停看全值（电脑）、点一下看全值且留住不闪（390 触屏）", async () => {
+it("数据·现在：ⓘ 里看得到待回款全值（电脑悬停、390 触屏长按且留住）", async () => {
+  const 浮 = (p: Page) => p.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText().catch(() => "");
   const { page } = await 打开("data", 1280);
-  await page.locator('section[aria-label="复盘概况"] .rkpi-i', { hasText: "待回款" }).hover();
-  await expect.poll(() => page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText().catch(() => "")).toContain("98,765,432,109");
+  await page.getByRole("button", { name: "现在手上说明" }).hover();
+  await expect.poll(() => 浮(page)).toContain("98,765,432,109");
   await page.close();
   const m = await 打开("data", 390);
-  // 长按（按住 400ms，比悬停延时 300ms 长）：规范「悬停 / 长按看全值」
-  await 指点(m.page, m.page.locator('section[aria-label="复盘概况"] .rkpi-i', { hasText: "待回款" }), 400);
-  await expect.poll(() => m.page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText().catch(() => "")).toContain("98,765,432,109");
+  await 指点(m.page, m.page.getByRole("button", { name: "现在手上说明" }), 400);
+  await expect.poll(() => 浮(m.page)).toContain("98,765,432,109");
   await m.page.waitForTimeout(500);
-  expect(await m.page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText().catch(() => "")).toContain("98,765,432,109");
+  expect(await 浮(m.page)).toContain("98,765,432,109");
   await m.page.close();
 });
 
 it.each([1024, 1280, 390])("数据·现在 %ipx：漏斗个数在条外不压条；「已经结束的」在漏斗卡底；卡点摘要 + 链接", async (w) => {
   const { page } = await 打开("data", w);
   const 行们 = await page.locator(".pfun-now .pfun-row").evaluateAll((rows) => rows.map((r) => {
-    const bar = r.querySelector(".pfun-bar")!.getBoundingClientRect(), n = r.querySelector(".pfun-n-out")!.getBoundingClientRect();
-    return { 条里有数: !!r.querySelector(".pfun-bar .pfun-n"), 压: n.left < bar.right - 0.5, 出: n.right > r.getBoundingClientRect().right + 1 };
+    const 盒 = r.getBoundingClientRect(), n = r.querySelector(".pfun-n")!.getBoundingClientRect();
+    const 条 = [...r.querySelectorAll("svg")].find((x) => getComputedStyle(x).display !== "none")!.getBoundingClientRect();
+    return { 压: n.left < 条.right - 0.5 && n.right > 条.left + 0.5 && n.top < 条.bottom - 0.5 && n.bottom > 条.top + 0.5, 出: n.right > 盒.right + 1, 上下排: Math.round(盒.left) };
   }));
   expect(行们.length).toBe(4);
-  for (const x of 行们) expect(x).toEqual({ 条里有数: false, 压: false, 出: false });
-  expect(await page.locator(".pfun-now .pfun-n-out").first().innerText()).toBe("2,003");
-  // 个数列定宽：各行条的比例尺一致（原来 minmax(4ch, auto) 每行各算各的，「2,003」那行条短一截）
-  const 列宽 = await page.locator(".pfun-now .pfun-row").evaluateAll((rows) => [...new Set(rows.map((r) => `${Math.round(r.querySelector(".pfun-n-out")!.getBoundingClientRect().width)}/${Math.round(r.querySelector(".pfun-track")!.getBoundingClientRect().width)}`))]);
-  expect(列宽.length).toBe(1);
+  for (const x of 行们) expect([x.压, x.出]).toEqual([false, false]);
+  // 390 上下排，宽屏横向排
+  expect(new Set(行们.map((x) => x.上下排)).size).toBe(w < 768 ? 1 : 4);
+  expect(await page.locator(".pfun-now .pfun-n").first().innerText()).toBe("2,003");
   const 脚 = page.locator(".pfun-card .pfun-foot");
   expect(await 脚.innerText()).toMatch(/^已经结束的：.*交付结清 5/);
   expect(await page.locator(".data-shell-body > * > p.muted", { hasText: "已经结束的" }).count()).toBe(0);
   const 卡点 = page.locator('section[aria-label="卡点"]');
   expect(字(await 卡点.locator(".section-title").innerText())).toBe("卡点（9）");
   expect(字(await 卡点.locator(".rkpi-blk-sum").innerText())).toContain(字("未解决卡点 9 条 · 原因前三：客户 5"));
-  expect(await 卡点.getByRole("link", { name: "去卡点页签 ›" }).getAttribute("href")).toBe("/overview?tab=block");
+  expect(await 卡点.getByRole("link", { name: "去卡点页签" }).getAttribute("href")).toBe("/overview?tab=block");
   expect(await page.locator('section[aria-label="卡点分布"]').count()).toBe(0);
   expect(await 不横滚(page)).toBe(true);
   await page.close();
@@ -333,8 +329,8 @@ it.each([1024, 1280, 390])("数据·现在 %ipx：漏斗个数在条外不压条
 it.each([1280, 390])("数据 %ipx：按负责人默认 10 行，「展开全部 14 人」/「收起」；卡头带人数", async (w) => {
   for (const 页 of ["data", "month"] as const) {
     const { page } = await 打开(页, w);
-    const 卡 = page.locator(".ant-card", { hasText: "按负责人" });
-    expect(字(await 卡.locator(".ant-card-head-title").innerText())).toBe("按负责人（14）");
+    const 卡 = page.locator(".rv-blk", { hasText: "按负责人" });
+    expect(字(await 卡.locator(".kit-sec-h").innerText())).toBe("按负责人14");
     const 看得见 = () => 卡.locator(".ant-table-tbody > tr.ant-table-row").evaluateAll((rs) => rs.filter((r) => (r as HTMLElement).offsetParent !== null).length);
     expect(await 看得见()).toBe(10);
     await 卡.getByRole("button", { name: "展开全部 14 人" }).click();
@@ -348,10 +344,10 @@ it.each([1280, 390])("数据 %ipx：按负责人默认 10 行，「展开全部 
 
 it.each([1024, 1366, 390])("数据·本月 %ipx：四格同款一排，交付金额缩写 + 全值在悬停", async (w) => {
   const { page, errors } = await 打开("month", w);
-  const 排 = page.locator('section[aria-label="这一段"]');
-  expect(字((await 排.locator(".rkpi-k").allInnerTexts()).join("|"))).toBe("新建项目|转商机阶段|交付结清|没成");
-  expect(await 排.locator(".rkpi-i", { hasText: "交付结清" }).locator(".rkpi-s").innerText()).toMatch(/亿/);
-  expect(await 数字都露着(page, ".rkpi-v", ".rkpi-i")).toBe(4);
+  const 排 = page.locator('ul[aria-label="这一段"]');
+  expect(字((await 排.locator(".kit-metric-k").allInnerTexts()).join("|"))).toBe("新建项目|转商机阶段|交付结清|没成");
+  expect(await 排.locator(".kit-metric", { hasText: "交付结清" }).locator(".kit-metric-n").innerText()).toMatch(/亿/);
+  expect(await 数字都露着(page, ".kit-metric-v", ".kit-metric")).toBe(4);
   expect(await page.locator(".data-shell-body .stat-card").count()).toBe(0);
   expect(await 不横滚(page)).toBe(true);
   expect(errors).toEqual([]); await page.close();
@@ -386,7 +382,8 @@ it.each([1024, 1280, 1366, 390])("沟通 %ipx：「沟通｜主题」在筛选�
     // 390：整块收成一行
     const 行 = 侧.locator(".rtalk-side-line");
     expect(await 行.isVisible()).toBe(true);
-    expect(await 行.innerText()).toBe("还有 4,567 个项目没沟通过 ›");
+    expect((await 行.innerText()).trim()).toBe("还有 4,567 个项目没沟通过");
+    expect(await 行.locator(".anticon-right").count()).toBe(1);
     expect((await 侧.boundingBox())!.height).toBeLessThanOrEqual(46);
     expect(await 侧.locator(".rtalk-miss").isVisible()).toBe(false);
   } else {
@@ -416,9 +413,9 @@ it.each([1024, 1280, 1366, 390])("任务 %ipx：卡头「全部待办（45）」
   // 到期带钟点（同首页待办 dashboard/todo-time 带钟点smart，11-22 总控定）
   expect(await 时间.innerText()).toMatch(/^3 天前 \d{2}:\d{2}$/);
   expect(await 时间.getAttribute("title")).toMatch(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}|\d+ 月 \d+ 日/);
-  const 逾期 = page.locator(".btodo-card").first();
-  expect(await 逾期.getAttribute("class")).toContain("is-zero");
-  const [色, 灰] = await 逾期.evaluate((e) => [getComputedStyle(e.querySelector(".home-card-v")!).color, getComputedStyle(document.documentElement).getPropertyValue("--count-fg").trim()]);
+  const 逾期 = page.locator(".btodo-strip .kit-metric").first();
+  expect(await 逾期.getAttribute("data-tone")).toBe("淡");
+  const [色, 灰] = await 逾期.evaluate((e) => [getComputedStyle(e.querySelector(".kit-metric-v")!).color, getComputedStyle(document.documentElement).getPropertyValue("--count-fg").trim()]);
   expect(灰).not.toBe("");
   expect(色).not.toBe("rgb(0, 0, 0)");
   expect(await 不横滚(page)).toBe(true);
@@ -449,22 +446,26 @@ it.each([1024, 1280, 390])("任务 %ipx：只定了日子没定钟点的（明�
 
 it("任务看板 1280：卡上的到期也带钟点（和表格同一写法）", async () => {
   const { page, errors } = await 打开("todo", 1280, "board");
-  const 时 = await page.locator(".btodo-k .btodo-time").allInnerTexts();
+  const 时 = await page.locator(".btodo-col-list .btodo-time").allInnerTexts();
   expect(时.length).toBe(2);
-  expect(时[0]).toMatch(/^3 天前 \d{2}:\d{2}$/);
+  // 看板卡换成清单行（kit TaskRow）：逾期天数接在到期后面
+  expect(时[0]).toMatch(/^3 天前 \d{2}:\d{2} · 逾 3 天$/);
   expect(时[1]).not.toMatch(/\d{2}:\d{2}/);
   expect(errors).toEqual([]); await page.close();
 });
 
-it("任务 1280：可点卡悬停只换底，不上浮不加阴影", async () => {
+// 依据：用户 12-25 一轮审看，数字卡换数字条：可点项悬停只变字色
+it("任务 1280：可点数字悬停只变蓝，不铺底、不上浮不加阴影", async () => {
   const { page } = await 打开("todo", 1280);
-  const 卡 = page.locator(".btodo-card").nth(1);
-  const 前 = await 卡.evaluate((e) => ({ bg: getComputedStyle(e).backgroundColor, sh: getComputedStyle(e).boxShadow }));
-  await 卡.hover(); await page.waitForTimeout(400);
-  const 后 = await 卡.evaluate((e) => ({ tf: getComputedStyle(e).transform, bg: getComputedStyle(e).backgroundColor, sh: getComputedStyle(e).boxShadow }));
+  const 数 = page.locator(".btodo-strip .kit-metric-v").nth(1);
+  const 量 = () => 数.evaluate((e) => { const c = getComputedStyle(e.closest(".kit-metric")!); return { tf: c.transform, bg: c.backgroundColor, sh: c.boxShadow, 色: getComputedStyle(e).color }; });
+  const 前 = await 量();
+  await 数.hover(); await page.waitForTimeout(400);
+  const 后 = await 量();
   expect(后.tf).toBe("none");
   expect(后.sh).toBe(前.sh);
-  expect(后.bg).not.toBe(前.bg);
+  expect(后.bg).toBe(前.bg);
+  expect(后.色).not.toBe(前.色);
   await page.close();
 });
 

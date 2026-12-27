@@ -1,6 +1,6 @@
 /* 财务卡片（T-1056） */
 .fin-err { color: var(--danger); }
-.fin-ask-form { display: grid; gap: 8px; margin-top: 8px; }
+.fin-ask-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 8px; }
 .fin-ask-form .ant-input-number.fin-wide { width: 100%; }
 .fin-proof { object-fit: cover; }
 .fin-row { grid-column: 1 / -1; }
@@ -11,3 +11,6 @@
 .pc-form-row > input[type="file"] { max-width: 100%; }
 /* 日期框上面写它是什么日期 */
 .fin-date { display: grid; gap: 4px; }
+/* 项目页勾了验收下面那行验收日期、到账截图认出来的小标题 */
+.fin-accept-day { margin-left: 24px; color: var(--text-muted); }
+.receipt-found-h { margin-top: 8px; }

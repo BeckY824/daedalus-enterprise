@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseOutlined } from "@/components/icons";
 import { useState, type ReactNode } from "react";
 import { Button } from "antd";
 import AmountInput from "@/components/AmountInput";
@@ -56,7 +57,7 @@ export default function PerUserTiers({ 名, 档, 改, 改回一个, 底价格, �
             <RateInput data-set-id="project.commission.person_tier_rate" aria-label={`${名} 第 ${i + 1} 档比例`} className="pu-w120" disabled={!能改} value={x.比例} 改={(v) => 改一档(i, { 比例: v })} />
           </span>
           <span className="pu-muted">{范围(i)}</span>
-          {i > 0 && 能改 && <Button data-set-id="project.commission.person_tier_del" type="link" size="small" aria-label={`删除${名}第 ${i + 1} 档`} onClick={() => 改(档.filter((_, k) => k !== i))}>✕</Button>}
+          {i > 0 && 能改 && <Button data-set-id="project.commission.person_tier_del" type="link" size="small" aria-label={`删除${名}第 ${i + 1} 档`} onClick={() => 改(档.filter((_, k) => k !== i))}><CloseOutlined aria-hidden /></Button>}
         </div>
       ))}
       {能改 && (

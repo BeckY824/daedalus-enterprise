@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 设公司自定日, 公司自定日key, 是工作日, 下一天, 节假日表 } from "@/lib/enterprise/cn-workday";
 import { 北京时刻 } from "./helpers/beijing-date";
@@ -175,7 +176,11 @@ describe("发卡", () => {
 describe("点击", () => {
   it("完成 → 卡上变已完成、出撤销；再点不重复写；撤销改回；日志标来源", async () => {
     const p = await 计划("sales"), a = await 计划通知("sales", p);
+    // 消息联动：飞书卡片走网页同一份动作，办成即标已读，别的计划的不动
+    const 键 = [`due:plan:${p.id}:联动`, "due:plan:别的计划:联动"];
+    await 种消息((await 读(p.id)).ownerId, ...键);
     const r = await 点("done", a.id);
+    expect(await 读了(...键)).toEqual([true, false]);
     expect(r.toast).toEqual({ type: "success", content: "已完成" });
     expect(按钮们(r.card).map((x) => x.act)).toEqual(["undo"]);
     const 后 = await 读(p.id);

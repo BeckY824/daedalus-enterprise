@@ -196,6 +196,17 @@ describe("取首页待办", () => {
     expect(多.句数).toBeLessThanOrEqual(少.句数);
   }, 60_000);
 
+  it("逾期超过 50 条时，今天到期的照样带回来（和最早那批去重）", async () => {
+    await raw.task.createMany({ data: Array.from({ length: 60 }, (_, i) => ({ title: `逾期${i}`, customerId: 客户.甲的, ownerId: 人.销售甲, dueAt: 过(-2 - i / 1000) })) });
+    await 建待办(客户.甲的, 人.销售甲, "今天一", 过(0));
+    await 建待办(客户.甲的, 人.销售甲, "今天二", 过(0));
+    await 建计划(客户.甲的, 人.销售甲, "今天三", 过(0));
+    const { 回 } = await 量("销售甲", [客户.甲的]);
+    expect(回.项.filter((x) => x.状态 === "今天").map((x) => x.标题).sort()).toEqual(["今天一", "今天三", "今天二"].sort());
+    expect(回.到期).toEqual({ 逾期: 60, 今天: 3 });
+    expect(new Set(回.项.map((x) => x.id)).size).toBe(回.项.length);
+  });
+
   it("本次对话相关客户的条目排在 50 名外也带回来（只取本人的）", async () => {
     await raw.task.createMany({ data: Array.from({ length: 60 }, (_, i) => ({ title: `待办${i}`, customerId: 客户.甲的, ownerId: 人.销售甲, dueAt: 过(2 + i / 1000) })) });
     await 建待办(客户.乙的, 人.销售甲, "相关的远期", 过(90));

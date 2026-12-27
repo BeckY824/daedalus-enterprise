@@ -53,9 +53,9 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 it.each([
-  ["有词", "某某", 0, 3, "公海里有 3 位已隐藏的历史导入匹配 ›", "/pool?keyword=%E6%9F%90%E6%9F%90&hist=1"],
-  ["无词", "", 0, 3, "公海里有 3 位已隐藏的历史导入匹配 ›", "/pool?hist=1"],
-  ["有匹配", "某某", 2, 3, "公海里有 2 位匹配（不含已隐藏的 3 位） ›", "/pool?keyword=%E6%9F%90%E6%9F%90"],
+  ["有词", "某某", 0, 3, "公海里有 3 位已隐藏的历史导入匹配", "/pool?keyword=%E6%9F%90%E6%9F%90&hist=1"],
+  ["无词", "", 0, 3, "公海里有 3 位已隐藏的历史导入匹配", "/pool?hist=1"],
+  ["有匹配", "某某", 2, 3, "公海里有 2 位匹配（不含已隐藏的 3 位）", "/pool?keyword=%E6%9F%90%E6%9F%90"],
 ] as const)("客户页空态跳公海（%s）", async (_n, 词, 匹配, 隐藏, 字, 去) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -67,6 +67,7 @@ it.each([
     const 钮 = page.locator(".list-none button");
     await 钮.waitFor();
     expect((await 钮.innerText()).replace(/\s+/g, " ").trim()).toBe(字);
+    expect(await 钮.locator(".anticon-right").count()).toBe(1); // 行尾箭头是图标（12-26 圆头符号），不算进文字
     await 钮.click();
     expect(await page.evaluate(() => (window as unknown as { __push: string }).__push)).toBe(去);
     expect(errors).toEqual([]);

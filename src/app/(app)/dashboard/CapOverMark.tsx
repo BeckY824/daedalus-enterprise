@@ -4,6 +4,7 @@
  * 只给能管公海 / 分配的管理角色画；N = 0、持有上限没开 / 全不限不画（数据 lib/enterprise/cap-over-mark.ts 名下超上限的人）。
  * 「看名单」开一层轻量弹层：每人 姓名、持有 / 上限、超几个；底下一句找谁放宽。样式 = 首页待办那一行（home-cth-todo，方案 C 白条 data-pill）
  */
+import { RightOutlined } from "@/components/icons";
 import { useState } from "react";
 import { Button, Modal } from "antd";
 import { InfoTip, SchemeChip } from "@/components/SchemeC";
@@ -18,7 +19,7 @@ export default function CapOverMark({ 们 }: { 们: readonly 超上限的人[] |
       <SchemeChip kind="warn">超上限</SchemeChip>
       <span className="home-cth-todo-t" title={话}>{话}</span>
       <span className="home-reply-info"><InfoTip text="点「看名单」查看每人的持有 / 上限、超几个" /></span>
-      <Button type="link" size="small" className="home-cth-todo-a" onClick={() => set开(true)} data-testid="home-cap-over-open">看名单 ›</Button>
+      <Button type="link" size="small" className="home-cth-todo-a" onClick={() => set开(true)} data-testid="home-cap-over-open">看名单 <RightOutlined aria-hidden /></Button>
       <Modal open={开} title={话} footer={null} onCancel={() => set开(false)} destroyOnHidden>
         <ul className="cap-over-list" data-testid="home-cap-over-list">
           {们.map((p) => (

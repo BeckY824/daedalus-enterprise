@@ -6,7 +6,9 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 金额遮角色 } from "./amount-mask";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 字段权限of } from "@/lib/enterprise/field-perm";
-import { 展示币种SQL, 展示金额SQL } from "./order-amount";
+import { 展示币种SQL, 展示金额SQL, 订单展示金额, 订单金额列of } from "./order-amount";
+import { 多合同开着 } from "./contracts-switch";
+import { 换合同合计 } from "./contracts-db";
 
 /**
  * 项目 / 新线索列表三列表头排序（1214A-sort2）：进程（阶段先后）、金额、级别。
@@ -66,8 +68,23 @@ export function 排序句(排: 新排序, 企: boolean, 结算开: boolean): { �
 
 /** 全部项目按新排序排好的 id（后筛那条路也用：候选在内存里按它的先后重排） */
 export async function 新排序全序ids(排: 新排序, 企: boolean, 结算开: boolean): Promise<string[]> {
+  if (是金额排序(排) && 多合同开着()) return 合计金额全序ids(排, 结算开);
   const { 句, 值 } = 排序句(排, 企, 结算开);
   return (await prisma.$queryRawUnsafe<{ id: string }[]>(`SELECT p.id AS id FROM "Project" p WHERE p."deletedAt" IS NULL ${句}`, ...值)).map((r) => r.id);
+}
+
+/**
+ * 多合同开着时的金额排序：项目上那一格不是合同合计，SQL 排不准，取全部未删项目算金额的几列、过 换合同合计（分段查合同）在内存里排。
+ * 次序同 排序句：币种字母序（按字节比，不随方向）→ 金额 → id（后两样随方向）。别的币种不参与
+ */
+async function 合计金额全序ids(排: 新排序, 结算开: boolean): Promise<string[]> {
+  const 向 = 排.endsWith("-asc") ? 1 : -1;
+  const 行 = await prisma.project.findMany({ where: { deletedAt: null }, select: { id: true, ...订单金额列of(结算开) } });
+  const 比 = <T extends string | number>(a: T, b: T) => (a < b ? -1 : a > b ? 1 : 0);
+  return (await 换合同合计(行))
+    .map((p) => ({ id: p.id, ...订单展示金额(p, 结算开) }))
+    .sort((a, b) => 比(a.币种, b.币种) || 向 * (比(a.数, b.数) || 比(a.id, b.id)))
+    .map((x) => x.id);
 }
 
 /** 后筛那条路（3 天内回公海、收回次数）：候选已在内存里，库里 orderBy 排不了进程 / 金额 / 级别，按「全部项目按这个序的 id」重排；不在名单里的（不会有）排最后 */

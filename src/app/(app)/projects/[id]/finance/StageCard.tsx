@@ -5,7 +5,7 @@
  * 整张表一起存；没办成的原话留在按钮旁，填过的不清。
  */
 import { 看别人时收 } from "@/components/ViewAsContext";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Checkbox, Input, InputNumber, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
@@ -26,8 +26,20 @@ type 段 = 付款阶段卡数据["段们"][number];
 type 行 = {
   key: string; id?: string; name: string; amount: number | null; percent: number | null; currency?: string;
   triggerEvent: string | null; days: number | null; dayKind: string | null; dueDate: string; retention: boolean; beforeShip: boolean;
+  /** 带初值时天数认到了、工作日还是自然日没分清：空着等人选，不按默认补 */
+  待选天?: boolean;
 };
 type 错 = { 处: string; 话: string } | null;
+
+/** 别处带来的付款阶段初值（合同识别用）：只打开编辑框带好，存不存由人定 */
+export type 带来的段 = Pick<行, "name" | "amount" | "percent" | "triggerEvent" | "days" | "dayKind">;
+const 接口们 = new Map<string, (行们: 带来的段[]) => void>();
+/** 回 false = 页面上没有这个项目的付款阶段卡 */
+export function 带初值打开付款阶段(projectId: string, 行们: 带来的段[]): boolean {
+  const 接 = 接口们.get(projectId);
+  接?.(行们);
+  return !!接;
+}
 
 /** 录的是比例就交比例，不然交金额（服务端按这个记） */
 const 成行 = (s: 段): 行 => ({
@@ -35,7 +47,7 @@ const 成行 = (s: 段): 行 => ({
   triggerEvent: s.triggerEvent, days: s.days, dayKind: s.dayKind, dueDate: s.手填日 ? s.dueDate ?? "" : "", retention: s.retention, beforeShip: s.beforeShip,
 });
 const 空行 = (): 行 => ({ key: `新${Math.random().toString(36).slice(2)}`, name: "", amount: null, percent: null, triggerEvent: null, days: null, dayKind: null, dueDate: "", retention: false, beforeShip: false });
-const 成输入 = ({ key: _, dueDate, ...x }: 行): 阶段输入 => ({ ...x, dueDate: dueDate || null });
+const 成输入 = ({ key: _, 待选天: _待选, dueDate, ...x }: 行): 阶段输入 => ({ ...x, dueDate: dueDate || null });
 const 改了日期 = (x: 行, s: 段 | undefined) => !!s && (() => {
   const 原 = 成行(s);
   return x.triggerEvent !== 原.triggerEvent || x.days !== 原.days || x.dayKind !== 原.dayKind || x.dueDate !== 原.dueDate;
@@ -69,11 +81,11 @@ function 办事(router: ReturnType<typeof useRouter>, set忙: (v: string) => voi
 }
 const 错行 = (错: 错, 处: string) => 错?.处 === 处 && <div role="alert" className="fin-err">{错.话}</div>;
 
-function Stage表({ projectId, 数据, 关 }: { projectId: string; 数据: 付款阶段卡数据; 关: () => void }) {
+function Stage表({ projectId, 数据, 关, 初 }: { projectId: string; 数据: 付款阶段卡数据; 关: () => void; 初?: 带来的段[] | null }) {
   const router = useRouter();
   // 打开那一刻的样子：刷新回来的新数不冲掉手上填的
   const [起] = useState(() => ({ 版: 数据.版, 段们: 数据.段们 }));
-  const [行们, set行们] = useState<行[]>(() => (起.段们.length ? 起.段们.map(成行) : [空行()]));
+  const [行们, set行们] = useState<行[]>(() => (起.段们.length ? 起.段们.map(成行) : 初?.length ? 初.map((x) => ({ ...空行(), ...x, 待选天: x.days != null && !x.dayKind })) : [空行()]));
   const [原因, set原因] = useState("");
   const [忙, set忙] = useState("");
   const [错, set错] = useState<错>(null);
@@ -83,6 +95,7 @@ function Stage表({ projectId, 数据, 关 }: { projectId: string; 数据: 付�
   const 改 = (key: string, 补: Partial<行>) => { set错(null); set行们((l) => l.map((x) => (x.key === key ? { ...x, ...补 } : x))); };
   const 要原因 = 数据.要原因 && (问原因 || 行们.some((x) => 改了日期(x, 起.段们.find((s) => s.id === x.id))));
   const 认不出 = 行们.some((x) => 金额认不出(x.amount));
+  const 天待选 = 行们.some((x) => x.待选天 && x.days != null && !x.dayKind);
   const 存 = () => 办("表", async () => {
     const r = await 存付款阶段Action(projectId, 行们.map(成输入), 原因, 起.版);
     if (!r.ok && r.error?.includes("要写原因")) set问原因(true);
@@ -100,8 +113,8 @@ function Stage表({ projectId, 数据, 关 }: { projectId: string; 数据: 付�
             {数据.币们.length > 1 && <Select className="stg-wide" aria-label={`第 ${i + 1} 段币种`} placeholder="币种" value={x.currency} options={数据.币们.map((b) => ({ value: b.币种, label: 币种名(b.币种) }))} onChange={(v: string) => 改(x.key, { currency: v })} />}
             <Select aria-label={`第 ${i + 1} 段触发事件`} placeholder="触发事件" allowClear value={x.triggerEvent ?? undefined} options={阶段触发们.map((v) => ({ value: v, label: v }))} onChange={(v?: string) => 改(x.key, { triggerEvent: v ?? null })} />
             <DatePicker prefix="应收日" placeholder="年-月-日" format="YYYY-MM-DD" aria-label={`第 ${i + 1} 段应收日`} value={x.dueDate ? businessDayjs(x.dueDate) : null} onChange={(d) => 改(x.key, { dueDate: d ? d.format("YYYY-MM-DD") : "" })} />
-            <InputNumber aria-label={`第 ${i + 1} 段天数`} placeholder="几天" prefix="事件后" suffix="天" min={0} max={3650} precision={0} value={x.days} onChange={(v) => 改(x.key, { days: v, dayKind: x.dayKind ?? (v == null ? null : "自然日") })} />
-            <Select aria-label={`第 ${i + 1} 段天数算法`} value={x.dayKind ?? "自然日"} options={天数算法们.map((v) => ({ value: v, label: v }))} onChange={(v: string) => 改(x.key, { dayKind: v })} />
+            <InputNumber aria-label={`第 ${i + 1} 段天数`} placeholder="几天" prefix="事件后" suffix="天" min={0} max={3650} precision={0} value={x.days} onChange={(v) => 改(x.key, { days: v, dayKind: x.dayKind ?? (v == null || x.待选天 ? null : "自然日") })} />
+            <Select aria-label={`第 ${i + 1} 段天数算法`} placeholder="哪种天" value={x.dayKind ?? (x.待选天 ? undefined : "自然日")} options={天数算法们.map((v) => ({ value: v, label: v }))} onChange={(v: string) => 改(x.key, { dayKind: v })} />
           </div>
           <div className="stg-acts">
             <Checkbox checked={x.beforeShip} onChange={(e) => 改(x.key, { beforeShip: e.target.checked })}>发货前要收</Checkbox>
@@ -112,9 +125,10 @@ function Stage表({ projectId, 数据, 关 }: { projectId: string; 数据: 付�
       ))}
       <Button type="link" size="small" onClick={() => set行们((l) => [...l, 空行()])}>加一段</Button>
       {要原因 && <Input.TextArea aria-label="改应收日原因" placeholder="改应收日的原因" maxLength={200} autoSize={{ minRows: 2 }} value={原因} onChange={(e) => { set原因(e.target.value); set错(null); }} />}
+      {天待选 && <div role="status" className="muted">有一段的天数没分清工作日还是自然日，选了才能保存</div>}
       {错行(错, "表")}
       <div className="stg-acts">
-        <Button type="primary" loading={忙 === "表"} disabled={认不出} onClick={存}>保存</Button>
+        <Button type="primary" loading={忙 === "表"} disabled={认不出 || 天待选} onClick={存}>保存</Button>
         <Button onClick={() => { 稿.丢掉(); 关(); }}>取消</Button>
       </div>
     </div>
@@ -162,12 +176,25 @@ function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶
   const [问退, set问退] = useState<string | null>(null);
   const 办 = 办事(router, set忙, set错);
   const { 段们, 不自动判 } = 数据;
+  const [初, set初] = useState<带来的段[] | null>(null);
+  const [带话, set带话] = useState<string | null>(null);
+  const 卡 = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    接口们.set(projectId, (行们) => {
+      const 话 = !数据.能改 ? "你不能改付款阶段" : 段们.length ? "已有付款阶段，请自己核对" : 编 ? "付款阶段正在编辑，先保存或取消" : null;
+      set带话(话);
+      if (!话) { set初(行们); set编(true); }
+      卡.current?.scrollIntoView?.({ block: "nearest" });
+    });
+    return () => { 接口们.delete(projectId); };
+  }, [projectId, 数据.能改, 段们.length, 编]);
   const 段名 = (id: string) => 段们.find((s) => s.id === id)?.name ?? "—";
   return (
     <Card size="small" title="付款阶段" className="stg-card" data-testid="stage-card"
       extra={数据.能改 && !编 && 段们.length > 0 && <Button type="link" size="small" onClick={() => set编(true)}>编辑</Button>}>
       {数据.旧开票 && <div className="stg-line muted" data-testid="stage-old-invoice">旧登记：已开票 {金额(数据.旧开票.金额, 数据.旧开票.币种)}，没有发票明细</div>}
-      {编 ? <Stage表 projectId={projectId} 数据={数据} 关={() => set编(false)} /> : (
+      <div ref={卡}>{带话 && <div role="status">{带话}</div>}</div>
+      {编 ? <Stage表 projectId={projectId} 数据={数据} 初={初} 关={() => { set编(false); set初(null); }} /> : (
         <>
           {段们.map((s) => (
             <div className="stg-item" key={s.id}>

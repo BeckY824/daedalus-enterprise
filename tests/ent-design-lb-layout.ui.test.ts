@@ -52,7 +52,7 @@ const 看板桩: Plugin = { name: "design-lb-board", setup(b) { 时间线动作�
   stub(/assign-actions$/, `const f=${好};export const 分配线索=f,自动分配线索=f,撤销自动分配=f,批量自动分配=f,分配候选人=async()=>[],我分出去的线索=async()=>[],项目分配线=async()=>null,分配带走的项目=async()=>({项目数:0,项目:[]});`);
   stub(/blocker-actions$/, `const f=${好};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null,取客户近况=async()=>null;");
-  stub(/project-actions$/, "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});");
+  stub(/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
   stub(/new\/wizard-actions$/, "export const 取建档数据=async()=>null;");
   stub(/new\/ProjectWizard$/, "export const 建档弹窗=()=>null;");
   stub(/board-actions$/, "export const 再看一列=async()=>({ok:true,行:[],总:0}),再看项目页一列=async()=>({ok:true,行:[],总:0}),项目标签筛选项=async()=>[];");
@@ -255,6 +255,14 @@ for (const w of [1024, 1280, 1366]) {
       const 块 = page.getByTestId("project-only-block");
       const 名宽 = await 块.locator(".cust-ponly-row .cust-ponly-name").first().evaluate((el) => el.getBoundingClientRect().width);
       expect(名宽).toBeGreaterThan(200);
+      // 小表和下面的客户表一样通到白卡两边，首末格的字离边 16
+      const 边 = await 块.locator(".cust-ponly-head").evaluate((头) => {
+        const 卡 = 头.closest(".list-wmod")!.getBoundingClientRect(), 表 = 头.parentElement!.getBoundingClientRect();
+        const 首 = 头.firstElementChild!, 末 = [...头.children].filter((c) => c.getClientRects().length).at(-1)!;
+        return { 卡左: 表.left - 卡.left, 卡右: 卡.right - 表.right, 首: 首.getBoundingClientRect().left + parseFloat(getComputedStyle(首).paddingLeft) - 卡.left, 末: 卡.right - 末.getBoundingClientRect().right + parseFloat(getComputedStyle(末).paddingRight) };
+      });
+      for (const x of [边.卡左, 边.卡右]) expect(Math.abs(x)).toBeLessThanOrEqual(1.5);
+      for (const x of [边.首, 边.末]) expect(Math.abs(x - 16)).toBeLessThanOrEqual(1.5);
       expect(await 块.locator(".cust-ponly-head").innerText()).toMatch(/客户[\s\S]*编号[\s\S]*客户类型[\s\S]*地区[\s\S]*当前节点[\s\S]*项目数/);
       expect(await 块.locator(".cust-ponly-head").getByText("负责人").isVisible()).toBe(false);
       expect(await 块.locator(".cust-ponly-unit").first().isVisible()).toBe(false);
@@ -301,9 +309,10 @@ for (const w of [1366, 390]) {
     try {
       const 胶囊 = page.locator(".list-bar .list-chip");
       const 量 = await 胶囊.evaluate((el) => ({ 高: el.getBoundingClientRect().height, 角: parseFloat(getComputedStyle(el).borderTopLeftRadius) }));
-      const 搜高 = await page.locator(".list-bar .ant-input-affix-wrapper").first().evaluate((el) => el.getBoundingClientRect().height);
-      expect(量.高).toBe(搜高);
-      expect(量.角).toBeGreaterThanOrEqual(16);
+      const 搜 = await page.locator(".list-bar .ant-input-affix-wrapper").first().evaluate((el) => ({ 高: el.getBoundingClientRect().height, 角: parseFloat(getComputedStyle(el).borderTopLeftRadius) }));
+      // 12-25 用户一轮审看 ov-drill：条件条和旁边筛选框一个样（同高同圆角、没有灰底），不再是全圆角胶囊
+      expect(量.高).toBe(搜.高);
+      expect(量.角).toBe(搜.角);
       for (const x of await 点得中(page, ".list-bar .list-chip .ant-tag-close-icon")) expect(x.中).toBe(true);
       expect(await 页横滚(page)).toBe(false);
       expect(errors).toEqual([]);
@@ -311,11 +320,12 @@ for (const w of [1366, 390]) {
   });
 }
 
-it("D20：表格里的标签（当前节点、客户状态、回收状态）一套：高 22、全圆角、12 号字", async () => {
+it("D20：表格里的标签（当前节点、客户状态、回收状态）一套：一个样——没有底（12-26 用户）、高 18、看不出胶囊（无底无框无影）、12 号字", async () => {
   const { page, errors } = await 开列表(1366);
   try {
-    const 量 = await page.locator("tr.ant-table-row :is(.ant-tag, .tri-tag)").evaluateAll((xs) => [...new Set(xs.map((x) => { const s = getComputedStyle(x); return `${x.getBoundingClientRect().height}|${s.fontSize}|${parseFloat(s.borderTopLeftRadius) >= 10}`; }))]);
-    expect(量).toEqual(["22|12px|true"]);
+    const 量 = await page.locator("tr.ant-table-row :is(.ant-tag, .tri-tag)").evaluateAll((xs) => [...new Set(xs.map((x) => { const s = getComputedStyle(x); return `${x.getBoundingClientRect().height}|${s.fontSize}|${s.borderTopWidth}|${s.boxShadow}|${s.backgroundColor}`; }))]);
+    // 圆角跟全站标签档 --r-tag；没底、没边、没影时看不出形状，所以量这三样而不是量圆角
+    expect(量).toEqual(["18|12px|0px|none|rgba(0, 0, 0, 0)"]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

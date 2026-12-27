@@ -8,7 +8,7 @@
 import { 空值符 } from "@/lib/empty-value";
 import { useState } from "react";
 import { Button, Modal } from "antd";
-import { PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@/components/icons";
 import AttachmentsPanel from "@/components/AttachmentsPanel";
 import type { 附件分类 } from "@/lib/enterprise/customer-v2";
 

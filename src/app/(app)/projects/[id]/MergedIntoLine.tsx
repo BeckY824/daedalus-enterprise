@@ -17,7 +17,7 @@ import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
 import { Button } from "antd";
-import { InfoCircleOutlined } from "@ant-design/icons";
+import { InfoCircleOutlined } from "@/components/icons";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { fmtDateTime } from "@/lib/utils";
 import { 撤回项目合并单, 撤回跨并申请单 } from "../../customers/merge-actions";

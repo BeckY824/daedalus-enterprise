@@ -110,28 +110,31 @@ export function 是有效沟通(
 /**
  * 这几条里哪些已经回复了：提醒时刻以后记的、挂在这条项目上、有内容的沟通（谁记的都算）。
  * 同号再次录入的系统留痕（节点 = 同号节点）不算回复，见文件头。
+ * 项目 = 这一条说的是哪个项目（不传 = id 就是项目 id）：同一项目要按几个起点分别问时传；单条的 只认负责人 盖过第二个参数（消息现况一次问完）
  * 只认负责人 = 超时未跟进自动转 reply-overdue.ts 按时那一支用（11-20 用户定）：只算记录人是这条项目现负责人（传进来的 ownerId）的，
  * 且按 是有效沟通 判（跟进任务 / 提醒、同号标题也不算，和按分配、之前跟过同一套）；
  * 本文件自己的提醒、首页待办不传，照旧谁记的都算、只排同号节点和建档首条（withProjectCreate，客户口径：建档首条无论字数一律不算已跟进）
  */
-export async function 已回复的(们: readonly (两格 & { id: string; ownerId?: string })[], 只认负责人 = false): Promise<Set<string>> {
+export async function 已回复的(们: readonly (两格 & { id: string; ownerId?: string; 项目?: string; 只认负责人?: boolean })[], 只认负责人 = false): Promise<Set<string>> {
   if (!们.length) return new Set();
   const 最早 = new Date(Math.min(...们.map((p) => 回复提醒时刻(p)!.getTime())));
   const [挂的, 词] = await Promise.all([
-    分段查(们.map((p) => p.id), (段) => prisma.followUpProject.findMany({
+    分段查([...new Set(们.map((p) => p.项目 ?? p.id))], (段) => prisma.followUpProject.findMany({
       where: { projectId: { in: 段 }, followUp: { createdAt: { gte: 最早 }, deletedAt: null } },
       select: { projectId: true, node: true, withProjectCreate: true, followUp: { select: { id: true, type: true, title: true, content: true, createdAt: true, ownerId: true, dup: { select: { followUpId: true } } } } },
     })),
     读占位词(),
   ]);
   const 附件们 = await 读沟通附件们(挂的.map((f) => f.followUp.id), 词);
-  const 提of = new Map(们.map((p) => [p.id, 回复提醒时刻(p)!.getTime()]));
-  const 负责人of = new Map(们.map((p) => [p.id, p.ownerId]));
   // node 的否定放内存滤：大 IN 带否定 Prisma 6 拆不开、报 P2029
-  return new Set(挂的.filter((f) => f.node !== 同号节点 && f.followUp.createdAt.getTime() >= (提of.get(f.projectId) ?? Infinity)
-    && (只认负责人
-      ? !!负责人of.get(f.projectId) && f.followUp.ownerId === 负责人of.get(f.projectId) && 是有效沟通({ ...f.followUp, 附件: 附件们.get(f.followUp.id) }, f.node, 词)
-      : 有内容的沟通(f.followUp.content, { 占位词: 词, 重复上一条: !!f.followUp.dup, 写入: f.followUp.createdAt, 附件: 附件们.get(f.followUp.id) }))).map((f) => f.projectId));
+  return new Set(们.filter((p) => {
+    const 提 = 回复提醒时刻(p)!.getTime();
+    const 严 = p.只认负责人 ?? 只认负责人;
+    return 挂的.some((f) => f.projectId === (p.项目 ?? p.id) && f.node !== 同号节点 && f.followUp.createdAt.getTime() >= 提
+      && (严
+        ? !!p.ownerId && f.followUp.ownerId === p.ownerId && 是有效沟通({ ...f.followUp, 附件: 附件们.get(f.followUp.id) }, f.node, 词)
+        : 有内容的沟通(f.followUp.content, { 占位词: 词, 重复上一条: !!f.followUp.dup, 写入: f.followUp.createdAt, 附件: 附件们.get(f.followUp.id) })));
+  }).map((p) => p.id));
 }
 
 /** E-496：同一人同一轮多个项目到指定回复时间 → 飞书 1 条（站内逐条照旧）；待分配的（发给能分配的人）另成一段 */

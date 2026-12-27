@@ -7,6 +7,7 @@
  * 设计语言 H-A（11-21，H-新13 / 新14）：拿服务端多传的 最早At（ISO）走 smartTime（今天 20:46 · 昨天 · 3 天前，企业版业务钟 = 北京），
  * 窄屏放不下就折行、时间不截（globals.css）；没有 最早At 时照摆服务端写好的短串
  */
+import { RightOutlined } from "@/components/icons";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { 待分配链接, 待分配筛名, type 待分配数 } from "@/lib/enterprise/await-assign-core";
@@ -22,7 +23,7 @@ export default function AwaitAssignTodo({ 数据 }: { 数据: 待分配数 | nul
       <span className="home-cth-todo-t">{待分配筛名} {数据.条数} 条</span>
       {数据.最早 ? <span className="home-cth-todo-s">最早 <span className="home-cth-todo-time">{最早话}</span></span> : null}
       <span className="home-reply-info"><InfoTip text={最早话 ? `${待分配筛名} ${数据.条数} 条 · 最早 ${最早话}` : `${待分配筛名} ${数据.条数} 条`} /></span>
-      <Link className="link-strong home-cth-todo-a" href={待分配链接}>去分配 ›<LinkPending /></Link>
+      <Link className="link-strong home-cth-todo-a" href={待分配链接}>去分配 <RightOutlined aria-hidden /><LinkPending /></Link>
     </div>
   );
 }

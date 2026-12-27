@@ -66,6 +66,8 @@ export const 待办取数: Readonly<Record<"开票申请" | "到账" | "退款" 
   },
 };
 
+const 待办类名 = { 开票申请: "开票", 到账: "到账", 退款: "退款", 改合同: "合同", 放行发货: "放行" } as const;
+
 /** 起算日之后到今天过了几个整工作日（数到 2 就够了） */
 export function 整工作日(起日: string, 今: string): number {
   let n = 0;
@@ -91,7 +93,7 @@ export async function 等处理条们(人: { 财务: readonly string[]; 管: rea
         const 一 = 办.length ? (n >= 2 ? 办.filter((u) => !人.管.includes(u)) : 办) : n >= 2 ? [] : 人.管;
         // 进得了财务页的直达对应页签（开票申请在开票页签，其余在待办页签）
         const 出一条 = (key: string, 人们: readonly string[], 正文: string) => {
-          for (const 组 of 按财务页分(org, 人们, 基.link, 类 === "开票申请" ? "开票" : "待办")) 出.push({ ...基, key, 人们: 组.人们, link: 组.link, 正文 });
+          for (const 组 of 按财务页分(org, 人们, 基.link, 类 === "开票申请" ? "开票" : "待办", `${待办类名[类 as keyof typeof 待办类名]}:${t.id}`)) 出.push({ ...基, key, 人们: 组.人们, link: 组.link, 正文, projectId: 组.link.startsWith("/projects/") ? t.项目 : undefined });
         };
         出一条(`${基.key}:1`, 一, `已等 ${n >= 2 ? "2 个以上" : "1 个"}工作日`);
         if (n >= 2) 出一条(`${基.key}:2`, 人.管, "已等 2 个工作日还没人处理");

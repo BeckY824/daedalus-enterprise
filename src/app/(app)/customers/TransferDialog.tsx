@@ -24,6 +24,7 @@ import { WhyOff } from "@/components/SchemeC";
 import { 转让缺话 } from "@/lib/disabled-why";
 import { 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
+import { 去掉其余字 } from "@/lib/enterprise/cooldown-blocked-words";
 import 失效复制钮 from "@/components/LoginExpiredCopy";
 import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
 import { 同事项目列表, 转走项目列表 } from "./useCarryConfirm";
@@ -68,6 +69,7 @@ export default function TransferDialog({
   做,
   自动,
   批量,
+  位数,
   取同线可选,
   标签分布,
 }: {
@@ -94,7 +96,9 @@ export default function TransferDialog({
   自己?: string;
   /** 确认键的字；不给 = 「转给 X」 */
   是字?: string;
-  做: (人id: string, 原因: string | null, 方向?: 线, 逐项?: { 说明?: string; 随转?: string[] }) => 做的结果 | Promise<做的结果>;
+  做: (人id: string, 原因: string | null, 方向?: 线, 逐项?: { 说明?: string; 随转?: string[] }, 去掉?: string[]) => 做的结果 | Promise<做的结果>;
+  /** 这次一起转几位。给了、且 做 回 挡住（被公海转回冷却整批拦下的那几位）= 框里给「去掉这 N 位，转其余 M 位」（T-1217） */
+  位数?: number;
   /**
    * 市场成员批量转让才给（页面判了是市场成员、规则开着）：打开时 预看 一次，勾的里有能自动分的才摆「指定分配 / 自动分配」；
    * 预看回 null（不是市场成员、出错）= 不摆，框和原来一样
@@ -114,6 +118,8 @@ export default function TransferDialog({
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
   const 错条 = useScrollErr(错);
+  /** 上一次被整批拦下的那几位（含之前已经去掉的） */
+  const [挡, set挡] = useState<string[]>([]);
   const [转走, set转走] = useState<{ 谁: string; 说法: ReturnType<typeof 转走项目说法>; 要确认?: boolean; 原?: 转走项目预览 | null; 没取到?: boolean } | null>(null);
   /** 12-22 逐项选（只选了一位客户时服务端才列同事项目）+ 上级直接转必填的原因和可不写那格是同一个 写（T-1102：换框字不丢） */
   const [逐项, set逐项] = useState<逐项选择>({});
@@ -139,6 +145,7 @@ export default function TransferDialog({
       set选(null);
       set写("");
       set错("");
+      set挡([]);
       set忙(false);
       set转走(null);
       set逐项({});
@@ -255,12 +262,18 @@ export default function TransferDialog({
     set分完(r);
   }
 
-  async function 转() {
+  async function 转(去掉?: string[]) {
     if (自动中) return 自动分();
     if (!能转 || !谁) return;
     set忙(true);
     set错("");
-    const 因 = await 跑出原因(() => 做(谁, 要原因 && !要说明 ? 交的原因() : null, 定向 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 ? { 说明: 写.trim(), 随转: 随转的(逐项) } : undefined));
+    let 拦下: string[] = [];
+    const 因 = await 跑出原因(async () => {
+      const r = await 做(谁, 要原因 && !要说明 ? 交的原因() : null, 定向 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 ? { 说明: 写.trim(), 随转: 随转的(逐项) } : undefined, 去掉);
+      拦下 = (r && "挡住" in r && r.挡住) || [];
+      return r;
+    });
+    set挡(拦下.length ? [...(去掉 ?? []), ...拦下] : []);
     set忙(false);
     if (因) return set错(因);
     稿.存好了(); // 转成了才删草稿；被挡回来原因还在
@@ -336,7 +349,7 @@ export default function TransferDialog({
                   className="csq-chip"
                   disabled={忙}
                   onClick={() => {
-                    set法(m);
+                    set法(m); set挡([]);
                     set错("");
                   }}
                 >
@@ -516,6 +529,9 @@ export default function TransferDialog({
           {错 && (
             <div ref={错条} className="csq-err" role="alert">
               {错}<失效复制钮 话={错} />
+              {挡.length > 0 && !!位数 && 位数 > 挡.length && (
+                <div><Button size="small" loading={忙} disabled={!能转 && !忙} onClick={() => void 转(挡)}>{去掉其余字(挡.length, `${位数 - 挡.length} 位`, "转")}</Button></div>
+              )}
             </div>
           )}
         </>

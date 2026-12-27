@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
-/* 手机上发货卡、付款方、阶段名、凭证名换行全显示，电脑照旧省略；发货日期不从中间断；岗位壳有页边距。数据全是编的 */
+/* 发货卡、阶段名换行全显示；付款方、凭证名手机换行、电脑省略；发货日期不从中间断；岗位壳有页边距。数据全是编的 */
 let browser: Browser, bundle: string;
 const 长 = "编造的很长很长的收货地址与货物说明".repeat(4);
 const plugin: Plugin = { name: "stubs", setup(b) {
@@ -50,16 +50,16 @@ const 省了 = async (景: string, width: number, 们: string) => {
   return r;
 };
 
-it("手机 390 发货、收货两行换行全显示；电脑 1440 照旧省略", async () => {
+it("发货、收货两行手机 390 和电脑窄栏都换行全显示", async () => {
   const 行 = "[data-testid=shipment-current] .ship-line:not(.ship-head)";
   expect(await 省了("发货", 390, 行)).toEqual([false, false]);
-  expect(await 省了("发货", 1440, 行)).toEqual([true, true]);
+  expect(await 省了("发货", 1440, 行)).toEqual([false, false]);
 }, 30_000);
 
-it("付款阶段名、付款方、凭证文件名：390 全显示，1440 照旧省略", async () => {
+it("付款阶段名两种宽度都全显示；付款方、凭证文件名 390 全显示，1440 照旧省略", async () => {
   const 们 = ".stg-name, .pay-receipt, .pf-name";
   expect(await 省了("行", 390, 们)).toEqual([false, false, false]);
-  expect(await 省了("行", 1440, 们)).toEqual([true, true, true]);
+  expect(await 省了("行", 1440, 们)).toEqual([false, true, true]);
 }, 30_000);
 
 it("窄栏里预计日期不从中间断行", async () => {

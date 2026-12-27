@@ -22,6 +22,8 @@ import { 财务板块开着 } from "./switch";
 import { 按身份写 } from "./write";
 import { 应收of, 算一份, 分, 填了合同金额, type 币额, type 到账 } from "./money";
 import { 开票意向们, type 开票意向, type 开票申请状态 } from "./states";
+import { 开票办结 } from "@/lib/enterprise/notice-settle";
+import { 发项目通知 } from "./owner-notify";
 import { 外贸项目 } from "../foreign-line";
 
 export const 不能改意向话 = "只有项目负责人和财务能改要不要开票";
@@ -125,8 +127,8 @@ export async function 提开票申请(me: 操作人, projectId: string, x: 申�
     // 进得了财务页的直达开票页签，进不了的照旧去项目页
     const n = { kind: "财务待办", title: `项目「${p.name}」有一张开票申请`, key: `invoice-ask:${r.id}` };
     try {
-      const 收 = await 财务收件(org, (await 财务名单们(prisma, org)).map((u) => u.id), p.id, 现在);
-      for (const 组 of 按财务页分(org, 收, `/projects/${p.id}`, "开票")) {
+      const 收 = (await 财务收件(org, (await 财务名单们(prisma, org)).map((u) => u.id), p.id, 现在)).filter((u) => u !== me.id);
+      for (const 组 of 按财务页分(org, 收, `/projects/${p.id}`, "开票", `开票:${r.id}`)) {
         await 发(async () => 组.人们, { ...n, link: 组.link, body: 组.直达 ? "请到财务页开票。" : "请到项目页查看后开票。" });
       }
     } catch (e) { console.warn("[开票申请] 通知没发出：", e); }
@@ -147,12 +149,14 @@ export async function 撤回开票申请(me: 操作人, requestId: string): Prom
   if ("ok" in 头 || !单) return 拒(只负责人话);
   const { p } = 头;
   if (!是负责人(me, p)) return 拒(只负责人话);
-  return 头.写(() => prisma.$transaction(async (tx) => {
+  const r = await 头.写(() => prisma.$transaction(async (tx) => {
     const 赢 = await tx.entInvoiceRequest.updateMany({ where: { id: 单.id, projectId: p.id, status: "待开" }, data: { status: "已撤回" } });
     if (!赢.count) return 拒(处理过话);
     await 记日志(tx, me, p, "invoice-ask-withdraw", "撤回了开票申请");
     return { ok: true as const };
   }));
+  if (r.ok) await 开票办结(单.id);
+  return r;
 }
 
 export async function 退回开票申请(me: 操作人, requestId: string, 原因: unknown, 现在: Date = new Date()): Promise<结果> {
@@ -170,7 +174,8 @@ export async function 退回开票申请(me: 操作人, requestId: string, 原�
     return { ok: true as const };
   }));
   if (r.ok) {
-    await 发(async () => [单.byUserId, p.ownerId], { kind: "财务待办", title: `项目「${p.name}」的开票申请被退回`, body: `原因：${reason}`, link: `/projects/${p.id}`, key: `invoice-ask-return:${单.id}` });
+    await 开票办结(单.id);
+    await 发项目通知(p, [单.byUserId, p.ownerId], { kind: "财务待办", title: `项目「${p.name}」的开票申请被退回`, body: `原因：${reason}`, link: `/projects/${p.id}`, key: `invoice-ask-return:${单.id}` });
   }
   return r;
 }
@@ -193,18 +198,21 @@ export async function 对上申请(tx: 事务, askId: string, projectId: string,
 }
 
 /** 发票作废：对着它的申请回到待开；这一单已改成不要票、或已有在途的就不退（在途只有一张），回给财务看的话。调用方判过总开关 */
-export async function 退回待开(tx: 事务, projectId: string, invoiceId: string): Promise<string | null> {
-  if (!(await tx.entInvoiceRequest.count({ where: { invoiceId, status: "已开" } }))) return null;
+export async function 退回待开(tx: 事务, projectId: string, invoiceId: string, 回来了: string[] = []): Promise<string | null> {
+  const 单们 = await tx.entInvoiceRequest.findMany({ where: { invoiceId, status: "已开" }, select: { id: true, projectId: true } });
+  if (!单们.length) return null;
   if ((await tx.entProjectFinance.findUnique({ where: { projectId }, select: { invoiceWish: true } }))?.invoiceWish !== "要票") return 不要票了话;
   if (await tx.entInvoiceRequest.count({ where: { projectId, status: "待开" } })) return 已有新申请话;
+  回来了.push(...单们.filter((x) => x.projectId === projectId).map((x) => x.id));
   await tx.entInvoiceRequest.updateMany({ where: { projectId, invoiceId, status: "已开" }, data: { status: "待开", invoiceId: null, handledById: null, handledAt: null } });
   return null;
 }
 
 export async function 通知开好了(askId: string) {
+  await 开票办结(askId); // 走到这里 = 票开好了，开票待办办结
   const 单 = await 看全部(() => prisma.entInvoiceRequest.findUnique({ where: { id: askId }, select: { byUserId: true, invoiceId: true, project: { select: { id: true, name: true, ownerId: true } } } }));
   if (!单) return;
-  await 发(async () => [单.byUserId, 单.project.ownerId], { kind: "财务待办", title: `项目「${单.project.name}」的发票开好了`, body: "请到项目页查看。", link: `/projects/${单.project.id}`, key: `invoice-ask-done:${单.invoiceId}` });
+  await 发项目通知(单.project, [单.byUserId, 单.project.ownerId], { kind: "财务待办", title: `项目「${单.project.name}」的发票开好了`, body: "请到项目页查看。", link: `/projects/${单.project.id}`, key: `invoice-ask-done:${单.invoiceId}` });
 }
 
 // ---------------------------------------------------------------- 卡片

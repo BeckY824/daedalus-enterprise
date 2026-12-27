@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckOutlined, CloseOutlined, RightOutlined } from "@/components/icons";
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import type { StepEvent } from "@/lib/ai-steps";
@@ -124,7 +125,7 @@ export default function AiStatus({
         {标题}
       </span>
       {尾 && <span className="ais-mt">{尾}</span>}
-      {能展开 && <span className="ais-chev" aria-hidden>›</span>}
+      {能展开 && <span className="ais-chev" aria-hidden><RightOutlined aria-hidden /></span>}
     </>
   );
 
@@ -170,7 +171,7 @@ function StepLine({ s, 客户, 细 }: { s: StepEvent; 客户: string; 细: boole
     <>
       <div className="ais-line" title={一行}>
         <span className="ais-mark" aria-hidden>
-          {s.status === "error" ? "✕" : s.status === "running" ? "·" : "✓"}
+          {s.status === "error" ? <CloseOutlined aria-hidden /> : s.status === "running" ? "·" : <CheckOutlined aria-hidden />}
         </span>
         {一行}
       </div>

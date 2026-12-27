@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Image, Spin, Upload } from "antd";
+import { Button, Image, Spin, Upload, Tooltip } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import AttachImage from "@/components/AttachImage";
-import { DeleteOutlined, FileOutlined, InboxOutlined, UploadOutlined } from "@ant-design/icons";
+import { DeleteOutlined, FileOutlined, InboxOutlined, InfoCircleOutlined, UploadOutlined, CheckOutlined, CloseOutlined } from "@/components/icons";
 import { 附件上限字节, 图片长边, 是图片, 每条最多, 读大小, 只收图片, 收的类型, 收所有文件, type 附件, type 归属 } from "@/lib/attachment-rules";
 import { 传附件, 归属查询, type 备好的 } from "@/lib/attachment-upload";
 import { 格里查不了话 } from "@/lib/project/attach-retry";
@@ -38,7 +38,7 @@ declare global {
  * 行尾（T-0498）：项目附件每一行末尾多摆的小控件（改类型），不给就没有
  * 提示（F-042）：小标题下面一行灰字说这一格放什么（项目方案、合同附件两格），一行放不下省略、悬停看全文
  */
-export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = false, 能删: 能删参 = false, 不删 = false, 说明, on个数, 分类, 紧凑 = false, on变了, 小标题, 提示, 行尾, 刷新信号 }: { 刷新信号?: number; 行尾?: (a: 附件) => ReactNode; 归属: 归属; 只读?: boolean; 能删?: boolean; 不删?: boolean; 说明?: string; on个数?: (n: number) => void; 分类?: string | null; 紧凑?: boolean; on变了?: () => void; 小标题?: ReactNode; 提示?: ReactNode }) {
+export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = false, 能删: 能删参 = false, 不删 = false, 说明, on个数, 分类, 紧凑 = false, on变了, 小标题, 提示, 行尾, 刷新信号 }: { 刷新信号?: number; 行尾?: (a: 附件) => ReactNode; 归属: 归属; 只读?: boolean; 能删?: boolean; 不删?: boolean; 说明?: string; on个数?: (n: number) => void; 分类?: string | null; 紧凑?: boolean; on变了?: () => void; 小标题?: ReactNode; 提示?: string }) {
   /**
    * 就地反馈（dt.upload / g.save，不弹顶部提示）：在传的每个文件一行（进度环 → ✓ / 没传上的原因），
    * 读没成、删没成、打不开、自动推进了写在块里一行；几秒后自己收。错 = 红字（role=alert）；常 = 灰字（role=status）
@@ -225,6 +225,7 @@ export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = f
       {小标题 !== undefined && (
         <div className="proj-att-h att-h-row">
           <span className="att-h-t">{小标题}</span>
+          {提示 && <Tooltip title={提示} trigger={["hover", "focus"]}><Button type="text" size="small" className="att-h-i" icon={<InfoCircleOutlined />} aria-label={提示} /></Tooltip>}
           {!只读 && (
             <span data-testid="attachment-upload" className="att-h-up-w">
             <Upload
@@ -243,7 +244,6 @@ export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = f
           )}
         </div>
       )}
-      {小标题 !== undefined && 提示 && <div className="proj-att-tip">{提示}</div>}
       {小标题 === undefined && !只读 && 紧凑 && <div data-testid="attachment-upload" className="att-compact">
         <Upload
           multiple
@@ -288,21 +288,20 @@ export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = f
                 <li key={x.key} className="att-up-row" data-state={x.态}>
                   <span className="att-ring" aria-hidden>
                     <svg viewBox="0 0 20 20"><circle className="att-ring-bg" cx="10" cy="10" r="8" /><circle className="att-ring-fg" cx="10" cy="10" r="8" /></svg>
-                    <span className="att-ring-ok">✓</span>
+                    <span className="att-ring-ok"><CheckOutlined aria-hidden /></span>
                   </span>
                   <span className="att-up-name" title={x.名}>{x.名}</span>
                   {x.态 === "传" && <span className="muted" role="status">正在传</span>}
                   {x.态 === "成" && <span className="att-up-ok" role="status">传好了</span>}
                   {x.态 === "错" && <span role="alert" className="att-up-err">{x.错}</span>}
-                  {x.态 === "错" && <Button size="small" type="text" aria-label="收起这一行" onClick={() => set在传们((y) => y.filter((z) => z.key !== x.key))}>×</Button>}
+                  {x.态 === "错" && <Button size="small" type="text" aria-label="收起这一行" onClick={() => set在传们((y) => y.filter((z) => z.key !== x.key))}><CloseOutlined aria-hidden /></Button>}
                 </li>
               ))}
             </ul>
           )}
           {块话 && <div role={块话.错 ? "alert" : "status"} className={块话.错 ? "att-said is-err" : "att-said"}>{块话.话}</div>}
-          {列表.length === 0 && 传着 === 0 && (小标题 !== undefined
-            ? <div className="att-empty-t">还没有附件</div>
-            : <div className="muted" style={{ marginTop: 只读 ? 0 : 10 }}>{只图 ? "还没有图片。" : "还没有附件。"}</div>)}
+          {列表.length === 0 && 传着 === 0 && 小标题 === undefined && (
+            <div className="muted" style={{ marginTop: 只读 ? 0 : 10 }}>{只图 ? "还没有图片。" : "还没有附件。"}</div>)}
           {图们.length > 0 && (
             <Image.PreviewGroup>
               <div className="att-pics">

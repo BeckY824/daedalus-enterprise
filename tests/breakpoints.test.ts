@@ -27,7 +27,6 @@ const 版面门槛: Record<string, string> = {
   "app/styles/11-ai-dock.css (max-width: 1799px)": "AI 面板常驻时 xl 栅格重映射：正文 = 窗口 - 左栏 220 - 面板 380，窗口 1800 正文才有 1200",
   "app/styles/16-pool.css (max-width: 1799px)": "AI 面板常驻时 xl 栅格重映射：正文 = 窗口 - 左栏 220 - 面板 380，窗口 1800 正文才有 1200",
   "app/styles/22-rail-narrow.css (max-width: 1120px)": "UI-16 左栏收成 64px 图标栏的门槛（用户定）：窗口 ≤1120 时 192 的左栏让出 128px 给正文；768 起是桌面壳、手机底栏另走 767 档",
-  "components/NoticeBell.tsx (max-width: 1120px)": "同上那一档：左栏收成图标时，铃铛的悬停提示改出在右边，不盖住下一项",
   "components/AppShell.tsx (max-width: 1599px)": "AI 面板能不能常驻（面板放不下），面板 380 + 左栏 220 + 正文下限",
   "app/(app)/channels/ChannelsView.tsx (max-width: 1599px)": "T-0098：市场判定开关开着，渠道表多了 MQL / SQL 两列，1200–1599 宽默认态收「当前投入」「投入产出比」（同客户表那条线）；1600 起各列放得下",
   "app/(app)/channels/chan-default-cols.css (max-width: 1599px)": "T-0098 首帧：与上一条同一条线——1200–1599 且没动过「列」设置时由 CSS 收起这两列（服务端始终出列，首帧与稳定后一致）",

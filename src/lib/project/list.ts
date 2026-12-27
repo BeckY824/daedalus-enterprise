@@ -14,7 +14,7 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 页面字典 } from "@/lib/enterprise/dict";
 import { 状态选项们 } from "@/lib/enterprise/status-dict";
 import { 即将回收 } from "./timeout";
-import { 合计金额, 待核算数, 是无合同单, 按展示金额分组含待核, 订单展示金额含来源, 结算金额列 } from "./order-amount";
+import { 合计金额, 待核算数, 是无合同单, 按展示金额分组含待核, 订单展示金额含来源, 结算金额列, 计入别币 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
 import { 多合同开着 } from "./contracts-switch";
 import { 换合同合计 } from "./contracts-db";
@@ -66,7 +66,9 @@ import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats"
 import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
 import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件, 非别线项目条件 } from "@/lib/enterprise/pool-line-view"; import { 收起话, 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter"; import { 写多选, 或起来, 读多选 } from "@/lib/multi-value"; import { 认进程 } from "./node-filter";
-import { 新排序们, 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
+import { 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
+import { 认项目排序, 认列表排序, type 项目排序 } from "./list-sort-keys";
+export { 项目排序们, 认项目排序, 认列表排序, type 项目排序 } from "./list-sort-keys";
 import { 步叫法, 痕备注 } from "@/lib/project/lead-verify-words"; import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
 
 /** 判了无效的三个叫法：列表上叫法后面跟原因摘要（客户 11-05（X-09）：「初验无效 · 原因」） */
@@ -215,15 +217,6 @@ function 认页码(v: unknown): number {
   return Number.isSafeInteger(n) && n > 0 ? n : 1;
 }
 
-/** 项目列表能排的列（服务端在全部筛选结果里排）：创建时间、预计成交、负责人，加进程 / 金额 / 级别（sort-extra.ts）；不给 = 最近改过在前，每种都带主键兜底翻页稳定 */
-export const 项目排序们 = ["created-asc", "created-desc", "deal-asc", "deal-desc", "owner-asc", "owner-desc", ...新排序们] as const;
-export type 项目排序 = (typeof 项目排序们)[number] | "";
-export const 认项目排序 = (v: unknown): 项目排序 => ((项目排序们 as readonly unknown[]).includes(v) ? (v as 项目排序) : "");
-/** 列表（/projects 列表视图、/leads）认的排序：负责人列已无箭头（无天然先后），旧链接里的 owner-* 在这一步丢掉回默认；看板「再看」（读看板一列）仍用 认项目排序 认 owner-* */
-export const 认列表排序 = (v: unknown): 项目排序 => {
-  const 排 = 认项目排序(v);
-  return 排 === "owner-asc" || 排 === "owner-desc" ? "" : 排;
-};
 const 默认序: Prisma.ProjectOrderByWithRelationInput[] = [{ updatedAt: "desc" }, { id: "desc" }];
 
 /** 客户页看板的客户条件里一共带了多少个 in / notIn 的值（关键词、批次那几串编号名单）：超过 客户名单一次取全线 看板改一句取全（读项目列表） */
@@ -262,6 +255,12 @@ function 排序of(排: 项目排序): Prisma.ProjectOrderByWithRelationInput[] {
 export async function 露客户条件(me: { id: string }): Promise<Prisma.ProjectWhereInput | null> {
   const 范围 = await 客户读条件(defaultClient);
   return 范围 ? { OR: [{ customer: 范围 as Prisma.CustomerWhereInput }, { ...项目不在公海, ownerId: me.id }] } : null;
+}
+
+/** X³ 经客户关联筛时的两份范围（T-1234）：露客户 = 按项目算；露名 = 按客户算（多认本人负责、不在公海的项目的客户）。不限定 = null */
+export async function 认人条件(me: { id: string }): Promise<{ 露客户: Prisma.ProjectWhereInput | null; 露名: Prisma.CustomerWhereInput | null }> {
+  const [露客户, 范围] = [await 露客户条件(me), await 客户读条件(defaultClient)];
+  return { 露客户, 露名: 范围 ? { OR: [范围 as Prisma.CustomerWhereInput, { projects: { some: { ...项目不在公海, ownerId: me.id } } }] } : null };
 }
 
 /**
@@ -892,6 +891,7 @@ async function 拼项目行(
     ...(企 ? { expectedDealAt: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 已立项天数: 已立项天数(p.createdAt, 今), 项目来源: p.channel?.name ?? (可见.has(p.customerId) && !别线.has(p.customerId) ? p.customer.channel?.name : null) ?? null, level: p.level, 项目标签: p.projTag, 备货状态: (p.stockStatus && 备货名?.get(p.stockStatus)) || p.stockStatus, 物流状态: p.logisticsStatus, 物流单号: p.trackingNo } : {}),
     ...(收回 ? { 收回次数: 收回.get(p.id) ?? 0 } : {}),
     ...市场格(p),
+    ...(!仅创行.has(p.id) && !遮行.has(p.id) && 计入别币(p, 结算开着()).length ? { 别币: 计入别币(p, 结算开着()) } : {}), // 多合同开着时合同里别的币种；金额被遮 / 创建人只读不下发
     ...(仅创行.has(p.id) ? { 创建人只读: true as const } : {}),
     ...(遮行.has(p.id) ? { 金额遮: true as const } : {}),
     amount: 仅创行.has(p.id) || 遮行.has(p.id) ? 0 : p.amount, currency: p.currency, contractAmount: 仅创行.has(p.id) || 遮行.has(p.id) ? null : p.contractAmount, contractCurrency: p.contractCurrency, ...(结算开着() ? (仅创行.has(p.id) || 遮行.has(p.id) ? { settleAmount: null, settleCurrency: null, settleStatus: null } : { settleAmount: p.settleAmount, settleCurrency: p.settleCurrency, settleStatus: p.settleStatus }) : {}), ...(待核算数(p, 结算开着()) && !仅创行.has(p.id) && !遮行.has(p.id) ? { amountPending: true as const } : {}), updatedAt: p.updatedAt.toISOString(), createdAt: p.createdAt.toISOString(),

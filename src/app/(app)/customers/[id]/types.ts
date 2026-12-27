@@ -158,6 +158,8 @@ export type RecordProps = {
   只读能转让?: boolean;
   /** 我在这位客户下占着待分配项目时的原因话（P-转-21：待分配期间建的人不能转让）；有值 = 「客户转让」灰着、悬停写这句，服务端 转让挡 同一个判定 */
   转让待分配话?: string | null;
+  /** 这位客户上有我发起、还在等确认的移交（T-1217）：负责人底下写出来、给撤回，「转让」灰着 */
+  移交中?: import("@/lib/enterprise/handover-waiting").移交等确认 | null;
   /** 1213A：转让入口摆着但这位转不了（虚线下属名下只读等）：入口灰着，悬停写这一句；null = 能转 */
   转让不给话?: string | null;
   /** 负责人本人转自己的走申请移交（X4）：页头按钮、框标题统一叫「客户转让」（11-12），框里写明要接手人确认、7 天不确认作废 */
@@ -241,7 +243,7 @@ export type RecordProps = {
   客户状态色?: Record<string, string>;
   /** 企业版项目模式：客户状态按名下项目自动算（10-30），标签行那枚章只读、点不开 */
   客户状态自动?: boolean;
-  项目们?: { id: string; name: string; phase: string; node: string; result: string | null; pooledAt: Date | null; amount: number; currency: string }[] | null;
+  项目们?: { id: string; name: string; phase: string; node: string; result: string | null; pooledAt: Date | null; amount: number; currency: string; 别币?: { 币种: string; 数: number }[] }[] | null;
   /** 企业版项目关联（P17）：这位客户关联在哪些项目上、什么身份（只读；含当主客户、勾了身份的那几个）。不给 = 别的版本 */
   参与项目们?: import("@/lib/project/relate").参与项目行[] | null;
   /**
@@ -290,9 +292,9 @@ export type RecordProps = {
   customer: CustomerRow;
   contacts: ContactRow[];
   contracts: ContractRow[];
-  tasks: { id: string; title: string; dueAt: string | null; dueHasTime?: boolean | null; done: boolean; /** 搬过来的：原负责人姓名（E-597 四.3） */ 接手自?: string; /** E-1005：同事名下的待办，客户负责人只能看（不给 = 可动） */ 他人?: boolean; 可操作?: boolean; 标签?: string }[];
+  tasks: { id: string; title: string; dueAt: string | null; dueHasTime?: boolean | null; done: boolean; /** 搬过来的：原负责人姓名（E-597 四.3） */ 接手自?: string; /** E-1005：同事名下的待办，客户负责人只能看（不给 = 可动） */ 他人?: boolean; 可操作?: boolean; /** 服务端不让改删（本人名下的仍可勾完成） */ 可改删?: boolean; 标签?: string }[];
   /** updatedAt：编辑框的版本号（J-105） */
-  plan: { id: string; subject: string; plannedAt: string; plannedHasTime?: boolean | null; method: string; updatedAt: string; /** E-560：负责人不是我的 = 淡显只读（系统管理员 可操作 仍为真） */ 他人?: boolean; 可操作?: boolean; 标签?: string | null } | null;
+  plan: { id: string; subject: string; plannedAt: string; plannedHasTime?: boolean | null; method: string; updatedAt: string; /** E-560：负责人不是我的 = 淡显只读（系统管理员 可操作 仍为真） */ 他人?: boolean; 可操作?: boolean; 可改删?: boolean; 标签?: string | null } | null;
   followUps: FollowUpRow[];
   followUpsHasMore?: boolean;
   /** 市场成员看已分给销售的客户（P-看-20，E-585 按记录人分）：已分出去的项目上别人记的沟通（自己记的照常给）不给正文、截图、附件，只给条数和最近一次时间（ISO）；没有被遮的 = null */

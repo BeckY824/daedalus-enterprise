@@ -48,7 +48,7 @@ beforeAll(async () => {
     function 根(){const [人,set人]=React.useState('甲');window.__换人=set人;
       return <MotionTheme><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
         <Shell key={人} user={{id:人,name:人,email:'qa@example.test',role:'ADMIN',title:''}} workspace={{name:'工作区'}} desktop={false} 反馈去向="none" 预热={window.__预热?.split(',')??[]}
-          企业版项目 企业版 手机底栏 有开票入口 有教练台入口 有能力矩阵入口 有话术库入口 pane={null} ai={null} 要跟={{逾期:0,今天:0}} 项目收藏={[{id:'pf',name:'收藏项目',去:'/customers/c?project=pc'}]}
+          企业版项目={!window.__非企业项目} 企业版 手机底栏 有开票入口 有教练台入口 有能力矩阵入口 有话术库入口 pane={null} ai={null} 要跟={{逾期:0,今天:0}} 项目收藏={[{id:'pf',name:'收藏项目',去:'/customers/c?project=pc'}]}
           全局搜索={async()=>({客户:[],项目:[],联系人:[]})}><页/></Shell></BusinessProvider></App></MotionTheme>;}
     createRoot(document.getElementById('root')).render(<根/>);` } });
   包 = r.outputFiles[0].text;
@@ -56,11 +56,12 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(址: string, 宽 = 1280) {
+async function 开(址: string, 宽 = 1280, 非企业项目 = false) {
   const page = await (await browser.newContext({ viewport: { width: 宽, height: 800 }, reducedMotion: "reduce" })).newPage();
   page.setDefaultTimeout(5000);
   await page.route("http://ent.test/**", (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: "<!doctype html><div id='root'></div>" }));
   await page.goto(`http://ent.test${址}`);
+  if (非企业项目) await page.evaluate(() => { (window as unknown as { __非企业项目: boolean }).__非企业项目 = true; });
   await 挂(page);
   return page;
 }
@@ -170,20 +171,24 @@ it("那位看不到了：回这一项的列表、说一句、忘掉，不来回�
 }, 30_000);
 
 it("一次性参数不重放；收藏点进来算客户；换人不串", async () => {
-  const page = await 开("/customers");
+  // E-1613：企业版项目模式左栏不再出收藏区
+  const 企 = await 开("/customers");
+  expect(await 企.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "收藏项目", exact: true }).count()).toBe(0);
+  await 企.context().close();
+  const page = await 开("/customers", 1280, true);
   await 正文点(page, "开a记跟进");
   expect(await page.getByText("弹窗").count()).toBe(1);
   await 点(page, "首页");
   await 点(page, "客户");
   expect(await 在(page)).toBe("/customers/a?project=pa");
   expect(await page.getByText("弹窗").count()).toBe(0);
-  await 点(page, "公海");
-  // T-0553 起左栏只剩项目收藏（点了直达客户页）：从收藏进去照样算「客户」这一项，记住的也是它
+  await 点(page, "首页"); // 非项目模式左栏没有「公海」，从首页点收藏
+  // T-0553 起左栏只剩项目收藏（点了直达客户页；E-1613 起只有非项目模式还有）：从收藏进去照样算「客户」这一项，记住的也是它
   await 点(page, "收藏项目");
   expect(await 在(page)).toBe("/customers/c?project=pc");
   expect(await 亮(page)).toEqual(["客户"]);
-  await 点(page, "公海");
-  expect(await 在(page)).toBe("/pool");
+  await 点(page, "首页");
+  expect(await 在(page)).toBe("/dashboard");
   await expect.poll(() => 栏(page, "客户").getAttribute("href")).toBe("/customers/c?project=pc");
   await page.evaluate(() => (window as unknown as { __换人: (v: string) => void }).__换人("乙"));
   await expect.poll(() => 栏(page, "客户").getAttribute("href")).toBe("/customers");

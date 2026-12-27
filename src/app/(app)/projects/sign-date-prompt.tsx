@@ -1,7 +1,7 @@
 "use client";
 
 import { createElement, useRef, useState, type FormEvent } from "react";
-import { Modal, message, type ModalFuncProps } from "antd";
+import { Modal, Typography, message, type ModalFuncProps } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import dayjs from "dayjs";
 import "dayjs/locale/zh-cn";
@@ -67,7 +67,9 @@ function 问签约日期(): Promise<string | null> {
       wrapClassName: "sign-date-wrap",
       okText: "填好并推进", cancelText: "先不推",
       isSilent: () => true,
-      content: createElement(SignDateField, { 定: (日) => { 值 = 日; } }),
+      content: createElement("div", null,
+        createElement(Typography.Paragraph, { type: "danger" }, "进了订单就不能再退回"),
+        createElement(SignDateField, { 定: (日) => { 值 = 日; } })),
       onOk: () => { if (!值) { message.warning("先选签约日期"); return Promise.reject(new Error("先选签约日期")); } done(值); },
       onCancel: () => done(null),
     };

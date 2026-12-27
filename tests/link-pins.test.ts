@@ -144,12 +144,14 @@ describe("L-111 删掉的页，AI 面板不给指路", () => {
 describe("L-051 建议卡确认 / 撤销之后刷新这一页", () => {
   it("ProposalCard：applyProposal 成功那一支和 undo 成功之后都调 router.refresh()", () => {
     const s = readFileSync(path.join(ROOT, "src/components/ProposalCard.tsx"), "utf8");
-    const 确认 = s.slice(s.indexOf("r = await 问单位名再存("), s.indexOf("} else {", s.indexOf("r = await 问单位名再存(")));
+    const 确认 = s.slice(s.indexOf("async function 提交("), s.indexOf("async function undo("));
     expect(确认).toMatch(/applyProposal\(/);
-    expect(确认).toMatch(/if \(r\.ok\)/);
-    expect(确认).toMatch(/router\.refresh\(\)/);
+    const 成 = 确认.indexOf("if (r.ok) {");
+    expect(成).toBeGreaterThan(确认.indexOf("applyProposal("));
+    // 成功那一支收尾处直接刷：按缩进认那一句本身，附件存完的回调里那两处 router.refresh() 不算数
+    expect(确认.slice(成)).toMatch(/^if \(r\.ok\) \{\n(?: {6}.*\n|\n)*? {6}router\.refresh\(\);\n {6}return true;\n {4}\}\n/);
     const 撤销 = s.slice(s.indexOf("async function undo("), s.indexOf("if (state === \"denied\")"));
-    expect(撤销).toMatch(/router\.refresh\(\)/);
+    expect(撤销).toMatch(/\n {4}router\.refresh\(\);\n {4}return true;\n {2}\}/);
   });
 });
 

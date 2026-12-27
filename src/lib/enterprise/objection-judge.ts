@@ -49,6 +49,7 @@ import { 记合并异议留痕 } from "./objection";
 import { 客户状态自动 } from "./cust-status-auto-db";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { 事of, 合并异议类, 对象叫, 异议因撤回终止, 异议链接, 撤合并结案记号 } from "./objection-core";
+import { 异议办结 } from "@/lib/enterprise/notice-settle";
 import {
   异议待裁定, 异议已撤销, 异议维持, 异议撤回, 异议待手工退回, 异议已退回, 裁定说明上限, 不能自动退话, 算不能自动退, 能裁定, 台账条数上限, type 不能自动退类, type 裁定人结果,
 } from "./objection-core";
@@ -435,11 +436,13 @@ export async function 裁定(me: { id: string; name: string; role?: string }, id
   const 链 = 异议链接([行.id]);
   const 裁 = `${me.name} 裁定「${决定}」`;
   if (终态 === 异议维持) {
+    await 异议办结([行.id]);
     await notify([行.objectorUserId], { kind: "异议", title: `你对${话of(行)}的${事}异议已裁定：维持（${me.name}）${事 === "合并" ? "，合并不动" : `，仍归${接手人}`}`, body: `裁定说明：${话}`, link: 链, key: `objection-done:${行.id}:objector` });
     await notify([行.operatorUserId], { kind: "异议", title: `${异议人}对${话of(行)}的${事}异议已裁定：维持（${me.name}）`, body: `裁定说明：${话}`, link: 链, key: `objection-done:${行.id}:operator` });
     return { ok: true, 结果: "维持", 说: "已裁定：维持，已通知异议人和发起人" };
   }
   if (终态 === 异议待手工退回) {
+    await 异议办结([行.id]);
     await notify([行.objectorUserId], { kind: "异议", title: `你对${话of(行)}的${事}异议已裁定：撤回（${me.name}），等系统管理员手工退回`, body: `裁定说明：${话}\n${手工原因}`, link: 链, key: `objection-done:${行.id}:objector` });
     await notify([行.operatorUserId], { kind: "异议", title: `${异议人}对${话of(行)}的${事}异议已裁定：撤回（${me.name}），等系统管理员手工退回`, body: `裁定说明：${话}\n${手工原因}`, link: 链, key: `objection-done:${行.id}:operator` });
     const org = await 读组织();
@@ -465,6 +468,7 @@ export async function 裁定(me: { id: string; name: string; role?: string }, id
  * 不发客户负责人，不说「不再归你」（被并项目本来就不归留下负责人）；发起人 = 合并的人，他自己点的撤回不用再通知，不点的留下负责人那条也知会到
  */
 async function 通知合并撤回完(行: EntTransferObjection, 谁: string, 说明: string, 方式: "自动" | "手工"): Promise<void> {
+  await 异议办结([行.id], true);
   const 名 = await 名们of([行.objectorUserId, 行.toOwnerId]);
   const 异议人 = 名.get(行.objectorUserId) ?? "";
   const A = 行.projectId ? await 看全部(() => 看已删(() => prisma.project.findUnique({ where: { id: 行.projectId! }, select: { name: true } }))) : null;
@@ -477,6 +481,7 @@ async function 通知合并撤回完(行: EntTransferObjection, 谁: string, 说
 
 /** 撤回退回做完（自动或手工）：通知异议人、发起人、被退回的接手人、客户现在的负责人（判定页 #19） */
 async function 通知退回完(行: EntTransferObjection, 谁: string, 说明: string, 方式: "自动" | "手工"): Promise<void> {
+  await 异议办结([行.id], true);
   if (行.kind === 合并异议类) return 通知合并撤回完(行, 谁, 说明, 方式);
   const 名 = await 名们of([行.objectorUserId, 行.operatorUserId, 行.toOwnerId]);
   const c = await 看全部(() => 看已删(() => prisma.customer.findUnique({ where: { id: 行.customerId }, select: { salesOwnerId: true } })));
@@ -508,6 +513,7 @@ export async function 自动记已退回后补(me: { id: string; name: string },
 
 /** 转让被撤销、把「待裁定」的异议作废了（口径 A8）：通知异议人和裁定人。撤销把对象退回给了异议人本人，不用再裁 */
 export async function 通知撤销作废异议(行们: readonly EntTransferObjection[]): Promise<void> {
+  await 异议办结(行们.map((x) => x.id), true);
   for (const 行 of 行们) {
     const 裁 = (await 重算裁定人们([行])).get(行.id)?.ids ?? [];
     const 异议人 = (await 名们of([行.objectorUserId])).get(行.objectorUserId) ?? "";

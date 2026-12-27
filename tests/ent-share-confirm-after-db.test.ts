@@ -43,6 +43,7 @@ import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 同意, 项目待确认页, 成立后的客户 } from "@/lib/enterprise/share-confirm";
 import { 同意后去处 } from "@/app/(app)/projects/share-confirm-after";
 import { 共享确认同意Action, 共享确认拒绝Action } from "@/app/(app)/projects/share-confirm-actions";
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { 设公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 北京日期 } from "./helpers/beijing-date";
@@ -116,9 +117,16 @@ describe("sharefix：项目页同意后去哪", () => {
   });
   it("动作返回 去：A 点同意（经 Action）拿到客户页地址", async () => {
     const { cid, pid } = await 申请();
+    // 消息联动：办不成（旁人点）不标；办成只标这个项目的
+    const 键 = [`share-confirm:ask:${pid}:${人.A}`, `share-confirm:ask:别的项目:${人.A}`];
+    await 种消息(人.A, ...键);
+    当(人.C);
+    expect((await 以谁的身份(人.C, () => 共享确认同意Action(pid))).ok).toBe(false);
+    expect(await 读了(...键)).toEqual([false, false]);
     当(人.A);
     const r = await 以谁的身份(人.A, () => 共享确认同意Action(pid));
     expect(r).toEqual({ ok: true, 去: `/customers/${cid}?project=${pid}` });
+    expect(await 读了(...键)).toEqual([true, false]);
   });
   it("A 同时是项目组员（项目页看得到）：不给去处，原地刷新", async () => {
     const { cid, pid } = await 申请();

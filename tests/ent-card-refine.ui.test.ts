@@ -181,7 +181,7 @@ const 三卡头 = (page: Page) => Promise.all([
 const 值起点 = (page: Page, sel: string) => page.locator(sel).evaluateAll(es => es.filter(e => e.getBoundingClientRect().width > 0).map(e => Math.round(e.getBoundingClientRect().x - e.closest(".ant-card")!.getBoundingClientRect().x)));
 const 字 = (page: Page, sel: string) => page.locator(sel).first().evaluate(e => { const s = getComputedStyle(e); return { 号: s.fontSize, 重: s.fontWeight, 色: s.color }; });
 
-it("三栏（1024 / 1280 / 1366）：卡头同一条顶线、都 48；卡四边 1px --field-line、圆角 20、淡影；卡距 12；没有横向滚动", async () => {
+it("三栏（1024 / 1280 / 1366）：卡头同一条顶线、都 48；白玻璃卡四边 1px、圆角 12、带 --glass-shadow；卡距 10（--shell-card-gap）；没有横向滚动", async () => {
   for (const [w, o] of [[1024, {}], [1280, {}], [1366, { 单: true }]] as const) {
     const { page, errors, close } = await 开(w, o);
     try {
@@ -191,16 +191,16 @@ it("三栏（1024 / 1280 / 1366）：卡头同一条顶线、都 48；卡四边 
       const 头高 = await page.locator(".rec-page .proj-fold > .ant-card > .ant-card-head").evaluateAll(es => [...new Set(es.map(e => Math.round(e.getBoundingClientRect().height)))]);
       expect(头高, `宽 ${w}：所有卡头（开着、收着、连体）都 48`).toEqual([48]);
       const 卡们 = await page.locator(".rec-page :is(.proj-fold > .ant-card, .ant-card.cd-proc)").evaluateAll(es => es.map(e => { const s = getComputedStyle(e); return `${s.borderTopWidth} ${s.borderTopLeftRadius} ${s.boxShadow}`; }));
-      expect(new Set(卡们), `宽 ${w}`).toEqual(new Set(["0px 20px none"])); // 12-08 起同首页白卡：无描边无影、圆角 --r-pop（20）
+      expect(new Set(卡们), `宽 ${w}`).toEqual(new Set([`1px 12px ${await 量变量(page, "--glass-shadow", "box-shadow")}`])); // 12-26：模块是白玻璃卡
       // 卡距 12：左栏上下两张、中栏进程卡和搜索框、栏与栏
       const 左卡 = page.locator(".rec-rail-blocks > .proj-fold");
       const [a, b] = await Promise.all([框(左卡.nth(0)), 框(左卡.nth(1))]);
-      expect(b.y - (a.y + a.h), `宽 ${w}：左栏卡距`).toBe(8);
+      expect(b.y - (a.y + a.h), `宽 ${w}：左栏卡距`).toBe(10);
       const [rail, zone] = await Promise.all([框(page.locator(".rec-rail-blocks > .proj-fold").first()), 框(page.locator(".cd-proc"))]);
-      expect(zone.x - (rail.x + rail.w), `宽 ${w}：左栏和项目区`).toBe(8);
+      expect(zone.x - (rail.x + rail.w), `宽 ${w}：左栏和项目区`).toBe(10);
       // 中栏、右栏各自滚，栏壳左右多留了画焦点圈的边：量两栏里的卡
       const [mid, side] = await Promise.all([框(page.locator(".cd-proc")), 框(page.locator(".cd-side > .proj-fold").first())]);
-      expect(side.x - (mid.x + mid.w), `宽 ${w}：中栏和右栏`).toBe(8);
+      expect(side.x - (mid.x + mid.w), `宽 ${w}：中栏和右栏`).toBe(10);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await close(); }
@@ -226,7 +226,7 @@ it("进程卡卡头：每个字多 0.5–0.8px（宽字体，1024 一整行约�
   }
 });
 
-it("进程卡卡头：「项目」同模块标题（15 · 600 · --ink）+ 项目切换条（胶囊里项目名 + 阶段小一档次文字色，名字一行省略），右边「完成节点」连体钮离卡右 16；进程卡没有收起钮", async () => {
+it("进程卡卡头：「项目」同模块标题（15 · 600 · --ink）+ 项目切换条（胶囊里项目名 + 阶段小一档、选中墨色未选次文字色，名字一行省略），右边「完成节点」连体钮离卡右 16 + 1px 边；进程卡没有收起钮", async () => {
   for (const 单 of [true, false]) {
     const { page, errors, close } = await 开(1280, { 单 });
     try {
@@ -238,11 +238,11 @@ it("进程卡卡头：「项目」同模块标题（15 · 600 · --ink）+ 项�
       expect(await 头.getByRole("tablist", { name: "这位客户的项目" }).getByRole("tab").count()).toBeGreaterThan(0);
       const 名 = 头.locator(".cd-pj-pill .cd-pj-nm").first();
       expect(await 名.evaluate(e => getComputedStyle(e).whiteSpace)).toBe("nowrap");
-      // 12-08 J：阶段是小徽章，选中的蓝字（--brand-deep）、未选中的次文字色（--text-muted）
-      expect(await 头.locator(".cd-pj-pill.on .cd-pj-st").evaluate(e => getComputedStyle(e).color)).toBe(await 量变量(page, "--brand-deep"));
+      // 12-26 字色收回墨色：阶段选中的墨字（--ink，不再是蓝）、未选中的次文字色（--text-muted）
+      expect(await 头.locator(".cd-pj-pill.on .cd-pj-st").evaluate(e => getComputedStyle(e).color)).toBe(await 量变量(page, "--ink"));
       if (!单) expect(await 头.locator(".cd-pj-pill:not(.on) .cd-pj-st").first().evaluate(e => getComputedStyle(e).color)).toBe(await 量变量(page, "--text-muted"));
       const 钮 = await 框(头.locator(".proj-stage-acts .split-btn"));
-      expect(卡.x + 卡.w - (钮.x + 钮.w), "完成节点离卡右 16").toBe(16);
+      expect(卡.x + 卡.w - (钮.x + 钮.w), "完成节点离卡右 16 + 1px 边").toBe(17);
       const 头框 = await 框(头);
       expect(Math.abs(钮.y + 钮.h / 2 - (头框.y + 头框.h / 2)), "完成节点在卡头里竖向居中").toBeLessThanOrEqual(1);
       expect(await 头.locator(".proj-stage-acts").getByRole("button", { name: "完成节点" }).count()).toBe(1);
@@ -256,7 +256,7 @@ it("进程卡卡头：「项目」同模块标题（15 · 600 · --ink）+ 项�
   }
 });
 
-it("字号与对齐：卡头标题 15 · 600、计数 13 · 400 灰；字段名 13 灰、值 14 主字色；三栏值都离卡左 92；超过 5 字的字段名一行省略", async () => {
+it("字号与对齐：卡头标题 15 · 600、计数 13 · 400 灰；字段名 12 灰、值 14 主字色；一行一个字段，值离卡左：左栏 93、右栏 99（含 1px 边）；超长字段名在自己那列里折行", async () => {
   const { page, errors, close } = await 开(1280);
   try {
     const 灰 = await 量变量(page, "--count-fg"), 墨 = await 量变量(page, "--ink"), 淡 = await 量变量(page, "--text-muted");
@@ -266,31 +266,33 @@ it("字号与对齐：卡头标题 15 · 600、计数 13 · 400 灰；字段名 
       expect(await 题.locator(".mod-t-n").evaluate(e => { const s = getComputedStyle(e); return `${s.fontSize}/${s.fontWeight}`; }), 卡).toBe("15px/600");
       expect(await 题.locator(".mod-cnt").evaluate(e => { const s = getComputedStyle(e); return { 号: s.fontSize, 重: s.fontWeight, 色: s.color }; }), 卡).toEqual({ 号: "13px", 重: "400", 色: 灰 });
     }
-    expect(await 字(page, ".rec-rail .rec-field-k")).toEqual({ 号: "13px", 重: "400", 色: 淡 });
+    expect(await 字(page, ".rec-rail .rec-field-k")).toEqual({ 号: "12px", 重: "400", 色: 淡 });
     expect(await 字(page, ".rec-rail .rec-field-v")).toEqual({ 号: "14px", 重: "400", 色: 墨 });
-    expect(await 字(page, ".cd-side .proj-info-k")).toEqual({ 号: "13px", 重: "400", 色: 淡 });
-    // 值起点：卡外框左边 + 1px 边 + 16 + 标签 68 + 隔 8（带复制键的电话整行展开，不算）
+    expect(await 字(page, ".cd-side .proj-info-k")).toEqual({ 号: "12px", 重: "400", 色: 淡 });
+    // 值起点：卡外框左边 + 1px 边 + 16 + 字段名列（左 68、右 74）+ 隔 8（带复制键的电话整行展开，不算）
     const 左 = await 值起点(page, ".rec-rail .rec-field:not(:has(.copy-val)) > .rec-field-v");
     const 右 = await 值起点(page, ".cd-side .proj-info .proj-info-row > .proj-info-k + *");
     expect(左.length).toBeGreaterThan(2);
     expect(右.length).toBeGreaterThan(5);
-    expect(new Set([...左, ...右])).toEqual(new Set([92]));
-    // 行高 32
-    // 行高 32（纯文字的行；客户那行带 28 的公司头像，撑到 36）
-    expect(new Set(await page.locator(".cd-side .proj-info-row:is([data-testid=project-owner-row], [data-testid=project-creator-row], [data-testid=project-created-row])").evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().height))))).toEqual(new Set([32]));
-    expect(await page.locator(".rec-rail .rec-field").first().evaluate(e => Math.round(e.getBoundingClientRect().height))).toBe(32);
-    // 字典改名后出现 6 个字的字段名：一行、省略号，不挤值
+    expect(new Set(左), "左栏值对在一条线上").toEqual(new Set([93]));
+    expect(new Set(右), "右栏值对在一条线上").toEqual(new Set([99]));
+    // 一行 21（14 号字 × 1.5），行与行之间隔 10（12-26 一行一个字段，不再垫到 32）
+    expect(new Set(await page.locator(".cd-side .proj-info-row:is([data-testid=project-owner-row], [data-testid=project-creator-row], [data-testid=project-created-row])").evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().height))))).toEqual(new Set([21]));
+    expect(await page.locator(".rec-rail .rec-field").first().evaluate(e => Math.round(e.getBoundingClientRect().height))).toBe(21);
+    // 字典改名后出现很长的字段名：在自己那列里折行、不截断，不压到值上
     for (const sel of [".rec-rail .rec-field-k", ".cd-side .proj-info-k"]) {
       const k = page.locator(sel).first();
       const 前 = await 框(k);
-      const r = await k.evaluate(e => { e.textContent = "现场部署条件说明"; return { 截: e.scrollWidth > e.clientWidth, 省: getComputedStyle(e).textOverflow, 高: Math.round(e.getBoundingClientRect().height) }; });
-      expect(r, sel).toEqual({ 截: true, 省: "ellipsis", 高: 前.h });
+      const r = await k.evaluate(e => { e.textContent = "现场部署条件说明"; const b = e.getBoundingClientRect(); return { 截: e.scrollWidth > e.clientWidth, 高: Math.round(b.height), 宽: Math.round(b.width), 压值: b.right > e.nextElementSibling!.getBoundingClientRect().left }; });
+      expect({ 截: r.截, 压值: r.压值 }, sel).toEqual({ 截: false, 压值: false });
+      expect(r.高, `${sel} 折行`).toBeGreaterThan(前.h);
+      expect(r.宽, `${sel} 列宽不变`).toBe(前.w);
     }
     expect(errors).toEqual([]);
   } finally { await close(); }
 });
 
-it("收起钮：卡头最右 32 纯图标（无框、无底），悬停才出 --hover 浅底；连体的（新建 ＋ 收起）照旧；手机点击区 44", async () => {
+it("收起钮：卡头最右 32 纯图标（无框、无底），悬停才出 --brand-bg 蓝浅底、蓝图标（12-25 全站不用灰底钮）；连体的（新建 ＋ 收起）照旧；手机点击区 44", async () => {
   for (const w of [1280, 390]) {
     const { page, errors, close } = await 开(w);
     try {
@@ -311,7 +313,8 @@ it("收起钮：卡头最右 32 纯图标（无框、无底），悬停才出 --
         expect(await page.locator(".proj-fold > .proj-fold-btn").evaluateAll(es => es.filter(e => e.scrollWidth > e.clientWidth + 1).length), "收起钮自身横向溢出").toBe(0);
       } else {
         await 钮.hover(); await page.waitForTimeout(250);
-        expect(await 钮.evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 量变量(page, "--hover", "background-color"));
+        expect(await 钮.evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 量变量(page, "--brand-bg", "background-color"));
+        expect(await 钮.evaluate(e => getComputedStyle(e).color)).toBe(await 量变量(page, "--brand"));
       }
       // 中栏沟通 / 待办 / 卡点照旧是连体钮（右半收起）
       expect(await page.locator(".cd-mid .proj-fold.has-split .split-btn .split-caret[aria-expanded]").count()).toBe(3);
@@ -370,7 +373,7 @@ it("手机 390：进程卡卡头照 M6 ⑦ 两行（项目切换占满一行、�
       // 卡头条 -16 伸到卡边，伸进 .proj-stages 自己的内边距，不伸出它（E2E 受限客户详情 375「自身溢出」，PR #437 红过）
       expect(await page.locator(".cd-proc .proj-stages").evaluate(e => e.scrollWidth - e.clientWidth), ".proj-stages 自身横向溢出").toBeLessThanOrEqual(1);
       const [卡框, 条框] = await Promise.all([框(page.locator(".cd-proc")), 框(头)]);
-      expect([条框.x, 条框.x + 条框.w], "卡头条照旧通到卡边（卡框 1px 以内）").toEqual([卡框.x, 卡框.x + 卡框.w]);
+      expect([条框.x, 条框.x + 条框.w], "卡头条照旧通到卡边（卡框 1px 以内）").toEqual([卡框.x + 1, 卡框.x + 卡框.w - 1]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await close(); }
@@ -455,29 +458,30 @@ it("阶段条长名：节点名、出口叫法超长也一行省略、悬停看�
   }
 }, 60_000);
 
-it("暗黑（现状）：卡边是暗黑的 --field-line、影 .30；计数灰跟着 token", async () => {
+it("暗黑（现状）：小卡是深色玻璃底 --glass、无影；计数灰跟着 token", async () => {
   const { page, errors, close } = await 开(1280, { 暗: true });
   try {
     const 线 = await 量变量(page, "--field-line", "border-top-color");
     expect(线).toBe("rgb(58, 63, 72)");
-    const s = await page.locator(".rec-rail-blocks > .proj-fold > .ant-card").first().evaluate(e => { const c = getComputedStyle(e); return { 线: c.borderTopColor, 影: c.boxShadow, 底: c.backgroundColor }; });
+    const s = await page.locator(".rec-rail-blocks > .proj-fold > .ant-card").first().evaluate(e => { const c = getComputedStyle(e); return { 线: c.borderTopColor, 影: c.boxShadow, 底: c.backgroundImage }; });
     expect(s.影).toBe("none");
-    expect(s.底).toBe(await 量变量(page, "--panel", "background-color"));
+    expect(s.底).toBe(await 量变量(page, "--glass", "background-image"));
+    expect(s.线).toBe(await 量变量(page, "--glass-line", "border-top-color"));
     expect(await 字(page, ".mod-cnt")).toMatchObject({ 色: await 量变量(page, "--count-fg") });
     expect(errors).toEqual([]);
   } finally { await close(); }
 });
 
 
-it("项目详情独立页（共用 ProjectFold / ProjectDetail）：卡头 48、收起钮 32、计数灰、资料值离卡左 92，1280 / 390 不横滚", async () => {
+it("项目详情独立页（共用 ProjectFold / ProjectDetail）：卡头 48、收起钮 32、计数灰、资料值离卡左 99（含 1px 边），1280 / 390 不横滚", async () => {
   for (const w of [1280, 390]) {
     const { page, errors, close } = await 开(w, { 项目页: true });
     try {
       expect(new Set(await page.locator(".proj-wrap .proj-fold > .ant-card > .ant-card-head").evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().height)))), `宽 ${w}`).toEqual(new Set([48]));
       expect((await 框(page.locator(".proj-wrap .proj-fold > .proj-fold-btn").first())).w).toBe(32);
       expect(await 字(page, ".proj-wrap .mod-cnt")).toMatchObject({ 号: "13px", 重: "400" });
-      expect(new Set(await 值起点(page, ".proj-side .proj-info-row > .proj-info-k + *"))).toEqual(new Set([92]));
-      expect(new Set(await 值起点(page, ".proj-side .proj-profile-row > .proj-profile-key + *"))).toEqual(new Set([92]));
+      expect(new Set(await 值起点(page, ".proj-side .proj-info-row > .proj-info-k + *"))).toEqual(new Set([99]));
+      expect(new Set(await 值起点(page, ".proj-side .proj-profile-row > .proj-profile-key + *"))).toEqual(new Set([99]));
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await close(); }
@@ -494,7 +498,7 @@ const 标签后起点 = (page: Page, sel: string) => page.locator(sel).evaluateA
   return Math.round(r.getBoundingClientRect().x - k.closest(".ant-card")!.getBoundingClientRect().x);
 }));
 
-it("右栏其余卡（1280 / 390）对齐到 68 / 92：回款「当前回款」、交付三行、项目组组长和组员（名字左边缘 = 字段名左边缘）、提成各行、关联客户 / 联系人；字段名 13 灰；底价框不被挤截；不横滚", async () => {
+it("右栏其余卡（1280 / 390）对齐到 68 / 93：回款「当前回款」、交付三行、项目组组长和组员（名字左边缘 = 字段名左边缘）、提成各行、关联客户 / 联系人；字段名 13 灰；底价框不被挤截；不横滚", async () => {
   for (const w of [1280, 390]) {
     const { page, errors, close } = await 开(w, { 全: true, 单: true }, 2400);
     try {
@@ -509,7 +513,7 @@ it("右栏其余卡（1280 / 390）对齐到 68 / 92：回款「当前回款」�
       };
       for (const [k, v] of Object.entries(起点)) {
         expect(v.length, `${k}：有行`).toBeGreaterThan(0);
-        expect(new Set(v), `宽 ${w}：${k} 值离卡左 92（+1 卡边）`).toEqual(new Set([92]));
+        expect(new Set(v), `宽 ${w}：${k} 值离卡左 93（含 1px 卡边）`).toEqual(new Set([93]));
       }
       expect(起点.交付.length).toBe(3);
       expect(起点.关联.length).toBeGreaterThanOrEqual(5);
@@ -551,19 +555,19 @@ it("编辑多行字段：「0 / 500」字数单独一行靠右，不压「⌘↵
   }
 });
 
-it("没有项目区的客户页（.rec-col-blocks）：卡四边 --field-line、卡头 48、卡距和栏距 12；390 不横滚", async () => {
+it("没有项目区的客户页（.rec-col-blocks）：卡四边 1px 细线、卡头 48、卡距和栏距 10；390 不横滚", async () => {
   for (const w of [1280, 390]) {
     const { page, errors, close } = await 开(w, { 无区: true });
     try {
       const 卡 = page.locator(".rec-col-blocks > .proj-fold");
       expect(await 卡.count()).toBeGreaterThanOrEqual(2);
-      expect(new Set(await 卡.locator("> .ant-card").evaluateAll(es => es.map(e => getComputedStyle(e).borderTopWidth)))).toEqual(new Set(["0px"]));
+      expect(new Set(await 卡.locator("> .ant-card").evaluateAll(es => es.map(e => getComputedStyle(e).borderTopWidth)))).toEqual(new Set(["1px"]));
       expect(new Set(await 卡.locator("> .ant-card > .ant-card-head").evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().height))))).toEqual(new Set([48]));
       const a = await 框(卡.nth(0));
-      expect(await 卡.nth(1).evaluate(e => getComputedStyle(e).marginTop + "|" + (e.getBoundingClientRect().top - e.previousElementSibling!.getBoundingClientRect().bottom)), `宽 ${w}：卡距`).toBe("8px|8");
+      expect(await 卡.nth(1).evaluate(e => getComputedStyle(e).marginTop + "|" + (e.getBoundingClientRect().top - e.previousElementSibling!.getBoundingClientRect().bottom)), `宽 ${w}：卡距`).toBe("10px|10");
       if (w === 1280) {
         const 左 = await 框(page.locator(".rec-rail-blocks > .proj-fold").first());
-        expect(a.x - (左.x + 左.w), "左栏和中栏").toBe(8);
+        expect(a.x - (左.x + 左.w), "左栏和中栏").toBe(10);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(errors).toEqual([]);
@@ -571,3 +575,16 @@ it("没有项目区的客户页（.rec-col-blocks）：卡四边 --field-line、
   }
 });
 
+it("关联客户卡收着时点「＋ 关联」：卡先展开，挑客户那一格看得见（390）", async () => {
+  const { page, errors, close } = await 开(390, { 全: true, 单: true }, 2400);
+  try {
+    const 卡 = page.locator(".proj-fold").filter({ has: page.getByRole("button", { name: "关联一家客户" }) }).first();
+    const 收展 = 卡.locator(".proj-fold-btn");
+    if (await 收展.getAttribute("aria-expanded") === "true") await 收展.click();
+    await expect.poll(() => 收展.getAttribute("aria-expanded"), { timeout: 10_000 }).toBe("false");
+    await 卡.getByRole("button", { name: "关联一家客户" }).click();
+    await page.locator(".proj-rel-add").first().waitFor({ timeout: 10_000 });
+    expect(await page.locator(".proj-fold.is-closed .proj-rel-add").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});

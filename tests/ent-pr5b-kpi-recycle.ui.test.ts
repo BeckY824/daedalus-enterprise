@@ -69,10 +69,10 @@ it("home.kpi：点卡原地展开、不跳页；展开里的链接带筛选；�
   await 卡.click();
   expect(await 卡.getAttribute("aria-expanded")).toBe("true");
   expect(await 去了(page)).toEqual([]);
-  expect(await page.getByRole("link", { name: "看这 480 个项目 ›" }).getAttribute("href")).toBe("/projects?f=no-follow");
+  expect(await page.getByRole("link", { name: "看这 480 个项目" }).getAttribute("href")).toBe("/projects?f=no-follow");
   await page.getByRole("button", { name: /本月新增 12 个/ }).click();
   expect(await page.locator(".home-kpi-card.is-open").count()).toBe(1);
-  expect(await page.getByRole("link", { name: "看这 12 个项目 ›" }).count()).toBe(1);
+  expect(await page.getByRole("link", { name: "看这 12 个项目" }).count()).toBe(1);
   await page.getByRole("button", { name: "收起", exact: true }).click();
   expect(await page.locator(".home-kpi-card.is-open").count()).toBe(0);
   await 卡.click(); await page.keyboard.press("Escape");

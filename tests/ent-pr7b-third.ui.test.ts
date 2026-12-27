@@ -101,7 +101,9 @@ it("dt.upload：拖进来高亮；每个文件一圈进度到 ✓；没传上原
     const 好 = page.locator(".att-up-row", { hasText: "方案.pdf" });
     await 好.waitFor();
     expect(await 好.getAttribute("data-state")).toBe("传");
-    expect(await 好.locator(".att-ring svg").count()).toBe(1);
+    // 圆环一个 svg；里面的对勾由字符换成了图标（也是 svg），单独量
+    expect(await 好.locator(".att-ring > svg").count()).toBe(1);
+    expect(await 好.locator(".att-ring-ok svg").count()).toBe(1);
     await expect.poll(() => 好.getAttribute("data-state")).toBe("成");
     await 好.getByRole("status").filter({ hasText: "传好了" }).waitFor();
     const 坏 = page.locator(".att-up-row", { hasText: "坏.pdf" });

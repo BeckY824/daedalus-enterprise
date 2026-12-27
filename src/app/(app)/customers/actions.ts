@@ -5,6 +5,7 @@ import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 随日志登原因 } from "@/lib/enterprise/reason-class-run";
 import { 企业清微信 } from "@/lib/enterprise/contact-format";
 import { 客户冷却问题 } from "@/lib/enterprise/return-cooldown-db";
+import { 批量冷却拦 } from "@/lib/enterprise/cooldown-blocked";
 import { 客户筛选条件, 认得的条件, type 客户条件 } from "./query";
 import { 新建只给自己 } from "@/lib/enterprise/import-perm";
 import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
@@ -133,6 +134,7 @@ import { 批量转让写时能用, 没开通批量转让话 } from "@/lib/enterp
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 入口名字把关 } from "@/lib/enterprise/name-restore-gate";
+import { 计划办结 } from "@/lib/enterprise/notice-settle";
 
 
 /** 状态不在取值表里就给那句报错，合法给 null。建客户、批量改、撤销、行内改四处共用，报错文案一字不改 */
@@ -1419,7 +1421,7 @@ export type BulkResult =
       /** 负责人本人转自己的客户 = 申请移交（X-20）：界面按「申请移交」说，不说「交接」 */
       申请移交?: boolean;
     }
-  | { ok: false; error: string };
+  | { ok: false; error: string; /** 被公海转回冷却整批挡住时，挡住的是哪几位（T-1217）；只选一位不带 */ 挡住?: string[] };
 
 /**
  * 转之前先列出会一起转走的项目（企业版 D-36）：批量分配、改负责人、公海领取 / 分配之前界面先问这一下，
@@ -1513,11 +1515,11 @@ async function 指定方向挡(me: Awaited<ReturnType<typeof requireUser>>, ids:
 // 改客户挡（企业版改客户资料：负责人本人或系统管理员，公海里的先领）11-18 挪到 lib/enterprise/follow-perm.ts，关联客户也用
 
 /** 批量改销售负责人 */
-export async function assignSalesOwner(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[] }): Promise<BulkResult> {
+export async function assignSalesOwner(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[]; 去掉过?: boolean }): Promise<BulkResult> {
   // E-503：一次人手批量操作 = 一轮，同一人收到的不同类型飞书合成 1 条、每类一行（站内照旧逐条）
   return 在一轮里(() => assignSalesOwner内(ids, salesOwnerId, 原因, 方向, 逐项));
 }
-async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[] }): Promise<BulkResult> {
+async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[]; 去掉过?: boolean }): Promise<BulkResult> {
   const me = await requireUser();
   // 重复 id 去重：跨页全选 / 手选混着点会带重复，重复的会让「已是他的 / 转成了」几个数对不上
   ids = [...new Set(ids)];
@@ -1537,9 +1539,6 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   // T-0226：已分出的客户负责人只能是销售（批量转让 / 单个转让 / 客户页转让都走这里）
   const 非销售 = await 客户分出后只能销售(salesOwnerId, ids);
   if (非销售) return { ok: false, error: 非销售 };
-  // E-926 二：公海转回冷却（先回收暂停、再冷却）；本人转给原负责人的也算（他被收回过）
-  const 冷却满 = await 客户冷却问题(ids, salesOwnerId, me.id);
-  if (冷却满) return { ok: false, error: 冷却满 };
   // 虚线下属的客户限定层会静静滤掉，结果报成「已不存在」：先说真原因
   const 本线放行 = await 本线能转的(me, ids);
   const 虚线 = await 虚线只读挡(defaultClient, 本线放行.size ? ids.filter((id) => !本线放行.has(id)) : ids);
@@ -1551,6 +1550,9 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   if (不让) return { ok: false, error: 不让 };
   const 在公海 = await 公海挡(ids);
   if (在公海) return { ok: false, error: 在公海 };
+  // E-926 二：公海转回冷却（先回收暂停、再冷却）；本人转给原负责人的也算（他被收回过）。点客户名，同下面放在转让挡、公海挡之后
+  const 冷却满 = await 批量冷却拦(ids, salesOwnerId, me.id, "没转", undefined, 逐项?.去掉过);
+  if (冷却满) return { ok: false, ...冷却满 };
   // 1212A-70：不跨业务线当负责人（批量 / 单个 / 客户页转让、申请移交发起都走这里；确认那一刻在 handover-actions 再判）。
   // 放在转让挡、公海挡之后（1212A-70i）：没有权限转、看不到的客户，不能从这句提示里知道客户名
   const 跨线 = await 客户跨线问题(salesOwnerId, ids);
@@ -2233,6 +2235,7 @@ export async function saveContract(input: {
   
     // 留痕仍为旁路：只在事务提交后写，失败的签约不会留下成功日志。
     for (const 日志 of 收尾?.日志 ?? []) await recordAudit(日志);
+    if (收尾) await 计划办结(要收尾的?.完成计划 ?? []);
     const 联动 = 收尾?.结果;
     if (联动) for (const path of ["/follow-ups/plans", "/dashboard"]) revalidatePath(path);
 

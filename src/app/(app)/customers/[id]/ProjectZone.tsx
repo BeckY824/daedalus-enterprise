@@ -1,5 +1,6 @@
 "use client";
 
+import CommQuick from "./CommQuick";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { 少动 } from "@/lib/reduced-motion";
 import Link from "next/link";
@@ -8,7 +9,7 @@ import { LinkPending } from "@/components/NavProgress";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card } from "antd";
 import { SchemeChip, WhyOff } from "@/components/SchemeC";
-import { FolderAddOutlined, LeftOutlined, RightOutlined } from "@ant-design/icons";
+import { FolderAddOutlined, LeftOutlined, RightOutlined } from "@/components/icons";
 import { FoldSplit, ProjectFold, 模块钮色 } from "../../projects/[id]/ProjectFold";
 import ProjectDetail, { type 项目详情Props } from "../../projects/[id]/ProjectDetail";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
@@ -87,7 +88,7 @@ export function 转走回执条({ 们 }: { 们?: 项目区数据["转走回执"]
 }
 
 const 锁 = (
-  <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden focusable="false">
+  <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable="false">
     <rect x="2.2" y="5.3" width="7.6" height="5.2" rx="1.3" />
     <path d="M4 5.3V3.8a2 2 0 0 1 4 0v1.5" />
   </svg>
@@ -275,7 +276,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
         {/* 没有项目也有这位客户的事：老的沟通记录（不挂项目的）、待办照样摆，只看 */}
         <div className="cd-mid cd-empty-more">
           <ProjectFold id="project-follow" 名="沟通记录" 连体>
-            <Card className="cd-comm" title={`沟通记录（${槽.全部沟通数}）`} extra={<FoldSplit 色={模块钮色.沟通} 主={新建沟通 ? { 字: "新建沟通", onClick: 新建沟通, testid: "cust-comm-new", 主快捷: true, 键: "C" } : 售后钮} 更多={新建沟通 && 售后钮 ? [售后钮] : undefined} />}>{沟通原因}{槽.全部沟通}</Card>
+            <Card className="cd-comm" title={`沟通记录（${槽.全部沟通数}）`} extra={<FoldSplit 色={模块钮色.沟通} 主={新建沟通 ? { 字: "新建沟通", onClick: 新建沟通, testid: "cust-comm-new", 主快捷: true, 键: "C" } : 售后钮} 更多={新建沟通 && 售后钮 ? [售后钮] : undefined} />}>{沟通原因}{新建沟通 && <CommQuick onClick={新建沟通} />}{槽.全部沟通}</Card>
           </ProjectFold>
           {槽.待办}
         </div>

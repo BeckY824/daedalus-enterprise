@@ -10,6 +10,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { 北京日, 北京时刻 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -452,15 +453,23 @@ describe("撤销结算恢复因它作废的退款单", () => {
   };
   it("盖得住：恢复成待确认", async () => {
     await 备退();
+    const 键 = `refund-new:${(await 单()).id}`;
+    await 种消息(财务.id, 键);
+    await prisma.entNotice.updateMany({ where: { dedupeKey: 键 }, data: { readAt: new Date(T0) } });
     await 走撤结();
     expect(await 单()).toMatchObject({ status: "待确认", returnReason: null, amount: 10 });
+    expect(await 读了(键)).toEqual([false]); // 单又要办了：那条退款消息恢复未读
   });
   it("盖不住（合同改回去了）：留着作废、通知财务只写单号", async () => {
     await 备退();
     const id = (await 单()).id, 前通知 = await 通知数();
+    const 键 = `refund-new:${id}`;
+    await 种消息(财务.id, 键);
+    await prisma.entNotice.updateMany({ where: { dedupeKey: 键 }, data: { readAt: new Date(T0) } });
     await 改项目({ contractAmount: 100 });
     await 走撤结();
     expect((await 单()).status).toBe("已撤回");
+    expect(await 读了(键)).toEqual([true]); // 单没回来：不动
     expect(await 通知数()).toBe(前通知 + 1);
     const n = await prisma.entNotice.findFirstOrThrow({ where: { userId: 财务.id, body: { contains: "撤销结算" } } });
     expect(n.body).toContain(id);

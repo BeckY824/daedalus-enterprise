@@ -16,17 +16,19 @@ import { 离职转给接手人, 离职带走一批客户 } from "@/lib/offboard-
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 建留下判 } from "@/lib/project/carry-stay";
+import { 撞了, type 待确认行 } from "@/lib/enterprise/handover-clash";
 import { 待确认, 了结, 读ids, 离职范围of, 离职盖住的客户, 离职盖住的项目, 离职段 } from "@/lib/enterprise/handover-db";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 
 export { 离职段 };
+import { 离职前了结旧转让, 旧转让作废通知, 作废前接手人, 不能处理离职, type 了结掉的 } from "@/lib/enterprise/offboard-void";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 交接分出后只能销售, 名下有已分出的 } from "@/lib/enterprise/owner-sales-only";
 import { 交接跨线问题, 批两线问题 } from "@/lib/enterprise/owner-same-line";
 import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
-import { 能改后台设置, 只读角色, 公海分不给话, 是总管理, 是销售角色, 没设业务角色, 只看的人, type 谁 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 只读角色, 公海分不给话, 是总管理, 是销售角色, 没设业务角色, type 谁 } from "@/lib/enterprise/permissions";
 import { 待交接理由 } from "@/lib/enterprise/tri-state-quota";
 import { 差天, 工作日数, 交接挂起超了 } from "@/lib/enterprise/tri-state";
 import { beijingDay } from "@/lib/business-clock";
@@ -78,6 +80,8 @@ export type 交接客户 = {
   交接中?: 等确认;
   /** 距最近一条有效沟通几天（北京自然日；E-945 二，口径见 handover-silence.ts）；没有有效沟通 = 没有这个字段，页面显示「—」 */
   沉默天数?: number;
+  /** 停用时作废掉的转让原来选的接手人 id：这一行默认带出（T-1220） */
+  原接手?: string;
 };
 /**
  * 一笔还在等接手人确认的离职交接（看板上这一行 / 这张卡显示「等 X 确认」，不能再交）：
@@ -124,11 +128,6 @@ async function 我管的离职of(me: 谁): Promise<{ ids: string[]; org: Awaited
   return { ids: await 我管的离职于(me, org), org };
 }
 const 我管的离职 = async (me: 谁) => (await 我管的离职of(me)).ids;
-
-/** 只读管理员、没设业务角色的、设了「只看某人」的：一律不能处理离职交接（手填直属上级是他也不行；审核 11-18 权限 P2-9） */
-function 不能处理离职(me: 谁, org: NonNullable<Awaited<ReturnType<typeof 权限组织>>>): boolean {
-  return 只读角色(me, org) || 没设业务角色(org, me.id) || !!只看的人(org, me.id);
-}
 
 async function 我管的离职于(me: 谁, org: Awaited<ReturnType<typeof 权限组织>>): Promise<string[]> {
   if (!org || 不能处理离职(me, org)) return [];
@@ -254,6 +253,7 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date()): Promi
     // E-945 二：每位客户、每个项目最近一条有效沟通（一次读完，按人分卡时只取）
     const 沟通们 = await 读交接最近有效沟通([...客户们of.values()].flat().map((c) => c.id), [...项目们of.values()].flat().map((x) => x.id), 现在);
     const 天 = (m: Map<string, number>, id: string) => { const d = 沉默天数(m.get(id), 现在); return d === null ? {} : { 沉默天数: d }; };
+    const 原接手 = await 作废前接手人(ids);
     const 结果: 离职待交接[] = [];
     for (const u of 人们) {
       const 客户们 = 客户们of.get(u.id) ?? [];
@@ -285,7 +285,8 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date()): Promi
         单条等确认: 这几笔.filter((x) => !x.整包).length,
         客户: 客户们.map((c) => {
           const 标 = 标日.get(`${u.id}|${c.id}`);
-          return { id: c.id, name: 客户显名(c), ...(级别星(c.extra?.level) ? { 级别: 级别星(c.extra?.level) } : {}), ...(c.addrCountry?.trim() ? { 国家: c.addrCountry.trim() } : {}), ...(c.addrProvince?.trim() ? { 省: c.addrProvince.trim() } : {}), ...(c.addrCity?.trim() ? { 市: c.addrCity.trim() } : {}), ...(c.addrDistrict?.trim() ? { 区: c.addrDistrict.trim() } : {}), 项目数: (客户上的项目of.get(c.id) ?? []).filter(算项目).length, ...(挂of(c.id) ? { 交接中: 挂of(c.id)! } : {}), ...天(沟通们.客户, c.id), ...(标 ? { 待交接日: 标, 挂起天数: 差天(标, 今天), 挂起工作日: 工作日数(标, 今天), 超期: 交接挂起超了(标, 今天) } : {}) };
+          const 原 = 原接手.get(`${u.id}|${c.id}`);
+          return { id: c.id, name: 客户显名(c), ...(原 ? { 原接手: 原 } : {}), ...(级别星(c.extra?.level) ? { 级别: 级别星(c.extra?.level) } : {}), ...(c.addrCountry?.trim() ? { 国家: c.addrCountry.trim() } : {}), ...(c.addrProvince?.trim() ? { 省: c.addrProvince.trim() } : {}), ...(c.addrCity?.trim() ? { 市: c.addrCity.trim() } : {}), ...(c.addrDistrict?.trim() ? { 区: c.addrDistrict.trim() } : {}), 项目数: (客户上的项目of.get(c.id) ?? []).filter(算项目).length, ...(挂of(c.id) ? { 交接中: 挂of(c.id)! } : {}), ...天(沟通们.客户, c.id), ...(标 ? { 待交接日: 标, 挂起天数: 差天(标, 今天), 挂起工作日: 工作日数(标, 今天), 超期: 交接挂起超了(标, 今天) } : {}) };
         }),
         项目: 项目们.map((p) => ({ id: p.id, name: 公海名打码(p.name, !!p.customer.pool), 客户: 公海名打码(客户显名(p.customer), !!p.customer.pool), ...(项目挂of(p.id) ? { 交接中: 项目挂of(p.id)! } : {}), ...天(沟通们.项目, p.id) })),
         其余: { 线索, 渠道, 主渠道, 待办 },
@@ -485,24 +486,6 @@ export async function 留交接备注(tx: Prisma.TransactionClient, 客户: read
 
 /* ───────────── 发起：只记一行待确认（客户 11-13「离职交接也必须接手人点确认才生效」，不做开关） ───────────── */
 
-type 待确认行 = { id: string; way: string | null; toUserId: string; customerIds: string; projectIds: string };
-
-/**
- * 和这位离职成员已有的待确认交接撞没撞（同一位客户、同一个项目不能同时交给两个人，P-转-05 / X-38 的「不能重复交」）：
- *   已有「全部」（含办离职时发起的老行）在等 = 什么都不能再发起；要发起「全部」时还有单条在等 = 先等确认或撤回；
- *   单条交客户 / 交项目撞上同一位 / 同一个 = 不让。返回那句话，没撞 = null
- */
-async function 撞了(tx: Prisma.TransactionClient, fromId: string, 要: { 范围: "客户"; id: string } | { 范围: "项目"; id: string } | { 范围: "全部" }): Promise<string | null> {
-  const 行们: 待确认行[] = await tx.entHandover.findMany({ where: { kind: "离职", fromUserId: fromId, status: 待确认 }, select: { id: true, way: true, toUserId: true, customerIds: true, projectIds: true } });
-  if (!行们.length) return null;
-  const 名 = async (id: string) => (await tx.user.findUnique({ where: { id }, select: { name: true } }))?.name ?? "接手人";
-  const 整包 = 行们.find((h) => 离职范围of(h.way) === "全部");
-  if (整包) return `TA 名下的已经全部交给 ${await 名(整包.toUserId)}、在等确认：先撤回这笔，或等对方确认`;
-  if (要.范围 === "全部") return `TA 还有 ${行们.length} 笔单条交接在等接手人确认：等对方确认或撤回后再全部交给`;
-  const 撞 = 行们.find((h) => (要.范围 === "客户" ? 离职盖住的客户(h) : 离职盖住的项目(h))?.has(要.id));
-  return 撞 ? `${要.范围 === "客户" ? "这位客户" : "这个项目"}已经交给 ${await 名(撞.toUserId)}、在等确认，不能重复交` : null;
-}
-
 export type 发起结果 = { ok: true; 交接: string; 客户: string[]; 项目: string[]; 段: string; /** 别线项目不随客户交、留在原负责人名下的个数（1212A-70f）；没有 = 缺省 */ 留别线?: number } | { ok: false; error: string };
 
 export { 留别线话 };
@@ -576,15 +559,19 @@ export async function 发起交一位客户(me: 谁, fromId: string, customerId:
 }
 
 async function 发起交一位客户写(me: 谁, fromId: string, customerId: string, toId: string, reason?: string): Promise<发起结果> {
-  return 看全部(() => 查完再写(async (tx) => {
+  let 旧: 了结掉的[] = [];
+  const 结 = await 看全部(() => 查完再写(async (tx) => {
     const c = await tx.customer.findFirst({ where: { id: customerId, salesOwnerId: fromId, pool: { is: null } }, select: { id: true } });
     if (!c) return { ok: false as const, error: "这位客户已不在 TA 名下，刷新看看" };
     const 话 = await 撞了(tx, fromId, { 范围: "客户", id: customerId });
     if (话) return { ok: false as const, error: 话 };
     const 个数 = { 客户: 1 };
+    旧 = await 离职前了结旧转让(tx, [customerId], me.id);
     const h = await tx.entHandover.create({ data: { kind: "离职", way: "客户", fromUserId: fromId, toUserId: toId, byUserId: me.id, ...(reason ? { reason } : {}), customerIds: JSON.stringify([customerId]), counts: JSON.stringify(个数) } });
     return { ok: true as const, 交接: h.id, 客户: [customerId], 项目: [], 段: 离职段(个数) };
   }));
+  if (结.ok) await 旧转让作废通知(旧, fromId, me.id);
+  return 结;
 }
 
 /** 交一个项目（发起，项目模式才有）：还是他负责、没进公海、没结局才能发起 */
@@ -614,6 +601,7 @@ export async function 发起全部交给(me: 谁, fromId: string, toId: string, 
     return { ok: true as const, 交接: r.发起[0]?.交接 ?? "", 客户, 项目: [], 段: `筛出的 ${客户.length} 位客户`, ...(r.留别线 ? { 留别线: r.留别线 } : {}) };
   }
   const 带项目 = await 项目模式();
+  let 旧: 了结掉的[] = [];
   const 结 = await 看全部(() => 查完再写(async (tx) => {
     const 话 = await 撞了(tx, fromId, { 范围: "全部" });
     if (话) return { ok: false as const, error: 话 };
@@ -622,10 +610,12 @@ export async function 发起全部交给(me: 谁, fromId: string, toId: string, 
     const 个数 = { 客户: 分.客户.length, 项目: 分.项目.length, 计划和待办: 分.计划.length + 分.待办.length, 线索: 分.线索.length, 渠道: 分.渠道.length, 主渠道: 分.主渠道.length };
     const 段 = 离职段(个数);
     if (!段) return { ok: true as const, 交接: "", 客户: [], 项目: [], 段: "" };
+    旧 = await 离职前了结旧转让(tx, 分.客户, me.id);
     const h = await tx.entHandover.create({ data: { kind: "离职", way: "全部", fromUserId: fromId, toUserId: toId, byUserId: me.id, ...(reason ? { reason } : {}), customerIds: JSON.stringify(分.客户), counts: JSON.stringify(个数) } });
     return { ok: true as const, 交接: h.id, 客户: 分.客户, 项目: 分.项目, 段 };
   }, { timeout: 30_000 }));
   if (!结.ok || !结.交接) return 结;
+  await 旧转让作废通知(旧, fromId, me.id);
   // 1212A-70i：在推的别线项目不随这笔交，留在原负责人名下，回执 / 操作日志说明 N 个
   const 留 = await 全部留别线数(fromId, toId);
   return 留 ? { ...结, 留别线: 留 } : 结;
@@ -645,6 +635,7 @@ export async function 发起平均交给(me: 谁, fromId: string, 接手们: rea
   // E-926：冷却表和设置事务前读好（事务里读会占着唯一连接）；名单以事务里重查为准，事务前读到之后才进名下的客户没有冷却表项（= 不冷却），分完还会按每人实际拿到的那批再核一遍
   const 设置 = await 读冷却设置();
   const 冷表 = await 客户冷却表(await 名下客户ids(fromId), 现在, prisma, 设置, true);
+  let 旧: 了结掉的[] = [];
   const 结 = await 看全部(() => 查完再写(async (tx) => {
     const 行们: 待确认行[] = await tx.entHandover.findMany({ where: { kind: "离职", fromUserId: fromId, status: 待确认 }, select: { id: true, way: true, toUserId: true, customerIds: true, projectIds: true } });
     const 整包 = 行们.find((h) => 离职范围of(h.way) === "全部");
@@ -669,6 +660,7 @@ export async function 发起平均交给(me: 谁, fromId: string, 接手们: rea
       const 跨线 = await 交接跨线问题(to, { 客户: ids }, tx, org);
       if (跨线) return { ok: false as const, error: 跨线 };
     }
+    旧 = await 离职前了结旧转让(tx, [...分.values()].flat(), me.id);
     const 发起: { 交接: string; 接手人: string; 客户: string[] }[] = [];
     for (const [to, ids] of 分) {
       if (!ids.length) continue;
@@ -678,6 +670,7 @@ export async function 发起平均交给(me: 谁, fromId: string, 接手们: rea
     return { ok: true as const, 发起, 排除: 他的.length - 要.length, 单列 };
   }, { timeout: 30_000 }));
   if (!结.ok) return 结;
+  await 旧转让作废通知(旧, fromId, me.id);
   let 留 = 0;
   for (const x of 结.发起) 留 += await 留别线数(x.客户, fromId, x.接手人);
   return 留 ? { ...结, 留别线: 留 } : 结;

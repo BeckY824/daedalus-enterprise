@@ -21,8 +21,10 @@ beforeAll(async () => {
     const 渠道们=(window.__n===1?['c0']:['c0','c1','c2']).map((id)=>({id,name:'渠道'+id,attr:null,channelOwnerName:'—',投入数:1}));
     const 份=Object.fromEntries(渠道们.map((c)=>[c.id,实]));
     const 底数={本月:份,本季:份,全部:份};
+    // 依据（用户 12-25 一轮审看）：时段钮挪到页头，看板的档由外面给；这里用三个钮代页头
+    function 带档(p){const [期,set期]=React.useState();return <>{['本月','本季','全部'].map((v)=><button key={v} onClick={()=>set期(v)}>{v}</button>)}<ChannelDash {...p} 期={期}/></>}
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App>
-      <ChannelDash 渠道们={渠道们} 底数={底数} 筛了负责人={false} 能录={false} 看详情={()=>{}} 取名单={async(参)=>{window.__ask=参;return Array.from({length:12},(_,i)=>({id:'p'+i,项目名:'项目'+i,客户名:i?'客户'+i:null,阶段:'商机',到达:new Date(0).toISOString(),公海:i===1}))}}/>
+      <带档 渠道们={渠道们} 底数={底数} 筛了负责人={false} 能录={false} 看详情={()=>{}} 取名单={async(参)=>{window.__ask=参;return Array.from({length:12},(_,i)=>({id:'p'+i,项目名:'项目'+i,客户名:i?'客户'+i:null,阶段:'商机',到达:new Date(0).toISOString(),公海:i===1}))}}/>
     </App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -52,19 +54,17 @@ for (const 宽 of [1366, 1024]) {
       expect(参(hrefs[0]).get("phase")).toBeNull();
       // 商机 / 订单层是「到过」口径，项目列表筛不出来：不可点，旁边有 ⓘ 说明
       for (const [i, 名] of [[1, "商机"], [2, "订单"]] as const) {
-        const li = page.locator(".chan-dash-fun li").nth(i);
+        const li = page.locator(".chan-dash-fun > li:not(.chan-dash-tier)").nth(i);
         expect(await li.locator("a").count()).toBe(0);
         expect(await li.getByLabel(`${名}为什么不能点开`).count()).toBe(1);
       }
       // 主漏斗只有总线索 / 商机 / 订单三层（方案 C）；MQL 有效是从属行，不是链接
-      expect(await page.locator(".chan-dash-fun li").count()).toBe(3);
+      expect(await page.locator(".chan-dash-fun > li:not(.chan-dash-tier)").count()).toBe(3);
       expect(await page.locator('[data-testid="chan-dash-mql"] a').count()).toBe(0);
-      // 两张转化率卡：线索→商机、商机→订单可点；MQL 有效率不可点
-      const 卡 = page.locator(".chan-dash-tiers > *");
-      expect(await 卡.count()).toBe(3);
-      expect(await 卡.nth(0).evaluate((e) => e.tagName)).toBe("DIV");
-      expect(await 卡.nth(1).evaluate((e) => e.tagName)).toBe("DIV");
-      expect(await 卡.nth(2).evaluate((e) => e.tagName)).toBe("DIV");
+      // 两道转化率 + 有效率夹在漏斗里，共三行淡字（UI-1226 丁二，不再做卡）；都只看数，不可点
+      const 夹 = page.locator(".chan-dash-fun > li.chan-dash-tier");
+      expect(await 夹.count()).toBe(3);
+      expect(await 夹.locator("a, button").count()).toBe(0);
       // 手型；悬停有下划线
       expect(await 链.first().evaluate((e) => getComputedStyle(e).cursor)).toBe("pointer");
       await 链.first().hover();
@@ -97,7 +97,7 @@ it("切到本月：总线索带创建时间段；只剩一个渠道走 channelId
 it("名单行数 = 总线索：数字是链接，和名字同一个去处；对不上就不是链接；商机 / 订单数字点开是名单弹窗", async () => {
   const 全 = await open(1366, 3, "all");
   try {
-    const li = 全.page.locator(".chan-dash-fun li").nth(0);
+    const li = 全.page.locator(".chan-dash-fun > li:not(.chan-dash-tier)").nth(0);
     const 数链 = li.locator(".chan-dash-fun-val a");
     expect(await 数链.count()).toBe(1);
     expect(await 数链.innerText()).toBe("30");
@@ -105,11 +105,11 @@ it("名单行数 = 总线索：数字是链接，和名字同一个去处；对�
     expect(await 数链.evaluate((e) => getComputedStyle(e).cursor)).toBe("pointer");
     // T-1096：商机 / 订单点开是名单弹窗，行数 = 漏斗上的数，带的是当前这批渠道和这一档
     for (const [i, 层, 值] of [[1, "商机", "12"], [2, "订单", "6"]] as const) {
-      const 钮 = 全.page.locator(".chan-dash-fun li").nth(i).locator("button.chan-dash-fun-link");
+      const 钮 = 全.page.locator(".chan-dash-fun > li:not(.chan-dash-tier)").nth(i).locator("button.chan-dash-fun-link");
       expect(await 钮.innerText()).toBe(值);
       expect(await 全.page.getByLabel(`${层}为什么不能点开`).count()).toBe(0);
     }
-    await 全.page.locator(".chan-dash-fun li").nth(1).locator("button.chan-dash-fun-link").click();
+    await 全.page.locator(".chan-dash-fun > li:not(.chan-dash-tier)").nth(1).locator("button.chan-dash-fun-link").click();
     await 全.page.getByTestId("chan-fun-list").waitFor();
     expect(await 全.page.locator(".chan-fun-list li").count()).toBe(12);
     expect(await 全.page.locator(".ant-modal-title").innerText()).toBe("商机名单（12）");
@@ -119,26 +119,27 @@ it("名单行数 = 总线索：数字是链接，和名字同一个去处；对�
   } finally { await 全.page.close(); }
   const 缺 = await open(1366, 3, "part");
   try {
-    expect(await 缺.page.locator(".chan-dash-fun li").nth(0).locator(".chan-dash-fun-val a").count()).toBe(0);
-    expect(await 缺.page.locator(".chan-dash-fun li").nth(0).locator("a.chan-dash-fun-name").count()).toBe(1);
+    expect(await 缺.page.locator(".chan-dash-fun > li:not(.chan-dash-tier)").nth(0).locator(".chan-dash-fun-val a").count()).toBe(0);
+    expect(await 缺.page.locator(".chan-dash-fun > li:not(.chan-dash-tier)").nth(0).locator("a.chan-dash-fun-name").count()).toBe(1);
   } finally { await 缺.page.close(); }
   // 有列不出的（项目列表、公海页都没有）：那一层不能点，也不说有几个
   const 藏 = await open(1366, 3, "hidden");
   try {
-    expect(await 藏.page.locator(".chan-dash-fun li").nth(1).locator("button.chan-dash-fun-link").count()).toBe(1);
-    expect(await 藏.page.locator(".chan-dash-fun li").nth(2).locator("button, a").count()).toBe(0);
+    expect(await 藏.page.locator(".chan-dash-fun > li:not(.chan-dash-tier)").nth(1).locator("button.chan-dash-fun-link").count()).toBe(1);
+    expect(await 藏.page.locator(".chan-dash-fun > li:not(.chan-dash-tier)").nth(2).locator("button, a").count()).toBe(0);
     await 藏.page.getByLabel("订单为什么不能点开").hover();
     await 藏.page.getByRole("tooltip").waitFor();
     expect(await 藏.page.getByRole("tooltip").innerText()).not.toMatch(/\d/);
     // 卡片 ⓘ 不再叫人去点点不开的数；点得开的照说
-    for (const [问, 说] of [["订单怎么数", false], ["商机怎么数", true]] as const) {
+    for (const [问, 说] of [["order", false], ["opp", true]] as const) {
+      // ⓘ 现在是公用数字条里那一颗（UI-1226 丁二），按那一格找
       await 藏.page.mouse.move(0, 0);
       await 藏.page.getByRole("tooltip").waitFor({ state: "hidden" });
-      await 藏.page.getByLabel(问).hover();
+      await 藏.page.locator(`[data-testid="chan-k-${问}"] .sc-info`).hover();
       await 藏.page.getByRole("tooltip").waitFor();
       expect((await 藏.page.getByRole("tooltip").innerText()).includes("要看名单"), 问).toBe(说);
     }
   } finally { await 藏.page.close(); }
   const 无 = await open(1366, 3);
-  try { expect(await 无.page.locator(".chan-dash-fun li").nth(0).locator(".chan-dash-fun-val a").count()).toBe(0); } finally { await 无.page.close(); }
+  try { expect(await 无.page.locator(".chan-dash-fun > li:not(.chan-dash-tier)").nth(0).locator(".chan-dash-fun-val a").count()).toBe(0); } finally { await 无.page.close(); }
 });

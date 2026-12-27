@@ -18,6 +18,9 @@ import { 放行摆数动作, 放行发货动作 } from "./shipment-actions";
 
 const 三选 = [{ value: "同意", label: "同意" }, { value: "先发", label: "款没到同意先发" }, { value: "不同意", label: "不同意" }];
 
+/** 名目和金额整个不拆行（不从币种符号后面断） */
+const 钱 = (名: string, n: number | null, c: string) => <span className="ship-num">{名} {n === null ? "—" : 金额(n, c)}</span>;
+
 function ShipRelease({ projectId, 单, 数: 给的数, 追款人们, 默认追款人, 默认币, onError, 只看 }: {
   只看?: boolean;
   projectId: string;
@@ -74,8 +77,8 @@ function ShipRelease({ projectId, 单, 数: 给的数, 追款人们, 默认追�
       {数?.按币.map((x) => (
         <div key={x.币种} className="ship-line" data-testid="ship-release-money">
           {x.发货前应收 === null
-            ? <>合同总额 {x.合同总额 === null ? "—" : 金额(x.合同总额, x.币种)} · 已收 {金额(x.已收, x.币种)}</>
-            : <>发货前应收 {金额(x.发货前应收, x.币种)} · 已收 {金额(x.已收, x.币种)} · 还差 {x.还差 === null ? "—" : 金额(x.还差, x.币种)}</>}
+            ? <>{钱("合同总额", x.合同总额, x.币种)} · {钱("已收", x.已收, x.币种)}</>
+            : <>{钱("发货前应收", x.发货前应收, x.币种)} · {钱("已收", x.已收, x.币种)} · {钱("还差", x.还差, x.币种)}</>}
         </div>
       ))}
       {数?.不自动判 && <div className="muted ship-line">不自动判：{数.不自动判}</div>}
@@ -86,7 +89,7 @@ function ShipRelease({ projectId, 单, 数: 给的数, 追款人们, 默认追�
         {草.verdict === "先发" && (
           <>
             <label className="fin-date">欠多少<AmountInput 原因在格下 aria-label="欠多少" placeholder="欠多少" min={0.01} precision={2} className="fin-wide" currency={草.owedCurrency} value={草.owedAmount} onChange={(v) => 改({ owedAmount: v })} /></label>
-            <Select aria-label="欠款币种" showSearch value={草.owedCurrency} options={币种选项()} onChange={(v: string) => 改({ owedCurrency: v })} />
+            <Select aria-label="欠款币种" showSearch optionFilterProp="label" value={草.owedCurrency} options={币种选项()} onChange={(v: string) => 改({ owedCurrency: v })} />
             <label className="fin-date">哪天付<Input type="date" aria-label="哪天付" value={草.promisedDay} onChange={(e) => 改({ promisedDay: e.target.value })} /></label>
             <label className="fin-date">谁追<Select aria-label="谁追" showSearch optionFilterProp="label" value={草.chasedById} options={追款人们.map((u) => ({ value: u.id, label: u.name }))} onChange={(v: string) => 改({ chasedById: v })} /></label>
           </>
