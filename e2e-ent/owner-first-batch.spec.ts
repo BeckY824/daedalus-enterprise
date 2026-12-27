@@ -208,6 +208,7 @@ async function 停在受限详情(page: Page, 客户: string, 项目: string) {
 }
 
 test("A1 只负责项目的人：从项目进客户详情是受限详情（仅项目、只有自己的项目、只读客户资料、没有客户操作）；不沾边的同事开客户详情还是 404", async ({ page }) => {
+  test.setTimeout(240_000);   // 整份里的第一条：登录、首页、项目页、客户详情都要现场编译，慢机器上光打开就要约 80 秒
   await 登录(page, 丙.email);
   await page.goto(`/projects/${项目A}`);
   await 停在受限详情(page, 客户A, 项目A);

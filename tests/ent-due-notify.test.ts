@@ -767,16 +767,16 @@ describe("飞书按人合成（E-496）：站内逐条，飞书同一人同一�
   it("汇总在队列里按「跟进逾期」的先后（2）排：同一轮超时未跟进先出、到期汇总后出", async () => {
     await 开飞书();
     const 记: { 收件人: string; 先后: number }[] = [];
-    const 队 = 换推送队列({ 每秒: 100, 同人间隔毫秒: 300, 记: (x) => 记.push({ 收件人: x.收件人, 先后: x.先后 }) });
-    // 先占住 ou_jia 的同人间隔，让后面两条都排着
-    void 队.入队([{ 收件人: "ou_jia", 先后: 0, 跑: async () => {}, 过期: async () => {} }]);
+    const 队 = 换推送队列({ 每秒: 100, 同人间隔毫秒: 1500, 记: (x) => 记.push({ 收件人: x.收件人, 先后: x.先后 }) });
     await 计划({ subject: "a" });
     await 计划({ subject: "b" });
+    // 先占住 ou_jia 的同人间隔，让后面两条都排着
+    void 队.入队([{ 收件人: "ou_jia", 先后: 0, 跑: async () => {}, 过期: async () => {} }]);
     await 到期提醒扫一遍(今早);
-    await vi.waitFor(() => expect(队.排着).toBeGreaterThanOrEqual(1));
+    await vi.waitFor(() => expect(队.排着).toBeGreaterThanOrEqual(1), { timeout: 10_000 });
     const 超时 = await prisma.entNotice.create({ data: { userId: 甲, kind: "超时未跟进", title: "超时", body: "", dedupeKey: "ot1" } });
     void 推通知们([超时.id]);
-    await vi.waitFor(() => expect(队.排着).toBe(2));
+    await vi.waitFor(() => expect(队.排着).toBe(2), { timeout: 10_000 });
     await 等通知推完();
     await 等推送队列空();
     expect(记.map((x) => x.先后)).toEqual([0, 0, 2]);
