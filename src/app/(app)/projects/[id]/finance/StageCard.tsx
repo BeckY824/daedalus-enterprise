@@ -6,7 +6,7 @@
  */
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useBusyRefresh } from "@/lib/busy-refresh";
 import { Button, Card, Checkbox, Input, InputNumber, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -63,7 +63,7 @@ const 行头 = ({ 名, 格 }: { 名: string; 格: string[] }) => (
   </div>
 );
 
-function 办事(router: ReturnType<typeof useRouter>, set忙: (v: string) => void, set错: (v: 错) => void) {
+function 办事(刷新: () => void, set忙: (v: string) => void, set错: (v: 错) => void) {
   return async (处: string, fn: () => Promise<{ ok: boolean; error?: string }>, 存好?: () => void) => {
     set忙(处);
     set错(null);
@@ -71,7 +71,7 @@ function 办事(router: ReturnType<typeof useRouter>, set忙: (v: string) => voi
       const r = await fn();
       if (r.ok) 存好?.();
       else set错({ 处, 话: r.error ?? 没说原因 });
-      router.refresh();
+      刷新();
     } catch (e) {
       set错({ 处, 话: 给人看的错(e, 没说原因, "保存") });
     } finally {
@@ -82,15 +82,14 @@ function 办事(router: ReturnType<typeof useRouter>, set忙: (v: string) => voi
 const 错行 = (错: 错, 处: string) => 错?.处 === 处 && <div role="alert" className="fin-err">{错.话}</div>;
 
 function Stage表({ projectId, 数据, 关, 初 }: { projectId: string; 数据: 付款阶段卡数据; 关: () => void; 初?: 带来的段[] | null }) {
-  const router = useRouter();
   // 打开那一刻的样子：刷新回来的新数不冲掉手上填的
   const [起] = useState(() => ({ 版: 数据.版, 段们: 数据.段们 }));
   const [行们, set行们] = useState<行[]>(() => (起.段们.length ? 起.段们.map(成行) : 初?.length ? 初.map((x) => ({ ...空行(), ...x, 待选天: x.days != null && !x.dayKind })) : [空行()]));
   const [原因, set原因] = useState("");
-  const [忙, set忙] = useState("");
+  const [忙, set忙, 刷新] = useBusyRefresh("");
   const [错, set错] = useState<错>(null);
   const [问原因, set问原因] = useState(false);
-  const 办 = 办事(router, set忙, set错);
+  const 办 = 办事(刷新, set忙, set错);
   const 稿 = useFormDraft({ 键: `付款阶段:${projectId}:${起.版}`, 值: { 行们, 原因 }, 带回: (v) => { if (v.行们) set行们(v.行们); if (v.原因 !== undefined) set原因(v.原因); } });
   const 改 = (key: string, 补: Partial<行>) => { set错(null); set行们((l) => l.map((x) => (x.key === key ? { ...x, ...补 } : x))); };
   const 要原因 = 数据.要原因 && (问原因 || 行们.some((x) => 改了日期(x, 起.段们.find((s) => s.id === x.id))));
@@ -136,14 +135,13 @@ function Stage表({ projectId, 数据, 关, 初 }: { projectId: string; 数据: 
 }
 
 function Alloc表({ 款, 数据, 关 }: { 款: 付款阶段卡数据["回款"][number]; 数据: 付款阶段卡数据; 关: () => void }) {
-  const router = useRouter();
   // 同一种币；分了原来 / 新加两份的，只列同一份的段
   const 分份 = 数据.段们.some((s) => s.part === "新加的");
   const 段们 = 数据.段们.filter((s) => s.currency === 款.currency && (!分份 || (s.part === "新加的") === (款.part === "新加的")));
   const [值, set值] = useState<Record<string, number | null>>(() => Object.fromEntries(款.冲.map((x) => [x.stageId, x.amount])));
-  const [忙, set忙] = useState("");
+  const [忙, set忙, 刷新] = useBusyRefresh("");
   const [错, set错] = useState<错>(null);
-  const 办 = 办事(router, set忙, set错);
+  const 办 = 办事(刷新, set忙, set错);
   const 稿 = useFormDraft({ 键: `改冲抵:${款.id}`, 值: { 值 }, 带回: (v) => v.值 && set值(v.值) });
   const 分法 = 段们.flatMap((s) => (值[s.id] ? [{ stageId: s.id, amount: 值[s.id]! }] : []));
   const 交 = (处: string, x: typeof 分法) => 办(处, () => 改冲抵Action(款.id, x), () => { 稿.存好了(); 关(); });
@@ -168,13 +166,12 @@ function Alloc表({ 款, 数据, 关 }: { 款: 付款阶段卡数据["回款"][n
 }
 
 function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶段卡数据 }) {
-  const router = useRouter();
   const [编, set编] = useState(false);
   const [冲, set冲] = useState<string | null>(null);
-  const [忙, set忙] = useState("");
+  const [忙, set忙, 刷新] = useBusyRefresh("");
   const [错, set错] = useState<错>(null);
   const [问退, set问退] = useState<string | null>(null);
-  const 办 = 办事(router, set忙, set错);
+  const 办 = 办事(刷新, set忙, set错);
   const { 段们, 不自动判 } = 数据;
   const [初, set初] = useState<带来的段[] | null>(null);
   const [带话, set带话] = useState<string | null>(null);

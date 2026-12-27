@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { 进订单要签约日期话 } from "@/lib/project/sign-date";
 
 const 弹 = vi.hoisted(() => ({ 点: "cancel" as "cancel" | "ok", 次数: 0, 提示: [] as string[], 自定: null as null | ((o: { onOk: () => unknown; onCancel: () => void }) => void) }));
-vi.mock("antd", () => ({ Modal: { confirm: (o: { onOk: () => unknown; onCancel: () => void }) => { 弹.次数++; if (弹.自定) 弹.自定(o); else if (弹.点 === "cancel") o.onCancel(); } }, message: { warning: (t: string) => { 弹.提示.push(t); } } }));
+vi.mock("antd", () => ({ Typography: { Paragraph: () => null }, Modal: { confirm: (o: { onOk: () => unknown; onCancel: () => void }) => { 弹.次数++; if (弹.自定) 弹.自定(o); else if (弹.点 === "cancel") o.onCancel(); } }, message: { warning: (t: string) => { 弹.提示.push(t); } } }));
 vi.mock("@/components/BusinessDatePicker", () => ({ default: () => null }));
 const 原 = vi.hoisted(() => ({ fn: vi.fn() }));
 vi.mock("../src/app/(app)/projects/actions", () => ({ 改项目节点: 原.fn }));

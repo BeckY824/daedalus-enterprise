@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "d3-boundaries", setup(b) { 时间线动作桩(b)
   stub(/(^|\/)ContactForm$/, "export default function F(){return null}");
   stub(/(^|\/)(TaskForm|PlanForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|LinkedCustomers|NewProjectEntry)$/, "export default function Empty(){return null}");
   // 联系人每人一组经 ContactLinks 摆组头和行
-  stub(/(^|\/)ContactLinks$/, "export default function L(p){return <>{p.头?.(null)}{p.children}</>}");
+  stub(/(^|\/)ContactLinks$/, "export default function L(p){return <>{p.头?.(null)}<i data-testid='cl' data-readonly={p.只读?'1':'0'} hidden/>{p.children}</>}");
   stub(/(^|\/)AttachmentsPanel$/, "export default function P(p){return <div data-testid='att-panel' data-readonly={p.只读?'1':'0'} data-can-del={p.能删?'1':'0'}/>}");
   stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({});export const ContactRemoveInline=({c,只删})=><span data-testid='contact-remove' data-only-delete={只删?'1':'0'} hidden>{c.id}</span>;");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
@@ -163,18 +163,30 @@ it("D-52：非负责人不摆「新增联系人」（电脑宽、手机宽同一
     const 负责人 = await open({ width, 项目模式: true, 加: { 能改联系人: true } });
     try {
       expect(await 负责人.getByRole("button", { name: "新增联系人" }).count(), `${width} 负责人`).toBe(1);
+      expect(await 负责人.locator(".rec-contact-edit").count(), `${width} 负责人铅笔`).toBeGreaterThan(0);
+      expect(new Set(await 负责人.getByTestId("cl").evaluateAll((es) => es.map((e) => e.getAttribute("data-readonly")))), `${width} 负责人⋯`).toEqual(new Set(["0"]));
     } finally { await 负责人.close(); }
     const 非负责人 = await open({ width, 项目模式: true, 加: { 能改联系人: false, 资料改挡: { 话: 非负责人话, 公海: false } } });
     try {
       expect(await 非负责人.getByRole("button", { name: "新增联系人" }).count(), `${width} 非负责人`).toBe(0);
-      // 编辑笔不在这次：资料没标公海时原来就有，删走的是另一把尺
-      expect(await 非负责人.locator(".rec-contact-edit").count(), `${width} 编辑笔仍在`).toBeGreaterThan(0);
+      // T-1263：改联系人和服务端同一道 客户事项挡，笔不摆；「⋯」里的关联、换主客户随 ContactLinks 只读一起收
+      expect(await 非负责人.locator(".rec-contact-edit").count(), `${width} 编辑笔不摆`).toBe(0);
+      expect(new Set(await 非负责人.getByTestId("cl").evaluateAll((es) => es.map((e) => e.getAttribute("data-readonly")))), `${width} ⋯`).toEqual(new Set(["1"]));
     } finally { await 非负责人.close(); }
   }
   const 项目负责人 = await open({ 项目模式: true, 加: { 能改联系人: true, 资料改挡: { 话: "只有负责人或系统管理员能改客户资料（上级、条线总管理只能看、转让）", 公海: false } } });
   try {
     expect(await 项目负责人.getByRole("button", { name: "新增联系人" }).count()).toBe(1);
   } finally { await 项目负责人.close(); }
+}, 60_000);
+
+it("T-1263 · 挂来的联系人：笔只看主客户那头能不能改，不跟本客户走", async () => {
+  const 人 = (id: string, 能改: boolean) => ({ id, name: id, position: null, phone: null, email: null, wechat: null, isPrimary: false, remark: null, updatedAt: "2008-01-01T00:00:00.000Z", 挂靠: { linkId: `l-${id}`, note: null, 主客户Id: "m", 主客户名: "主客户", 主客户看得到: true, 能改 } });
+  const page = await open({ 项目模式: true, 加: { 能改联系人: false, contacts: [人("甲", true), 人("乙", false)] } });
+  try {
+    expect(await page.getByRole("button", { name: "编辑联系人 甲" }).count()).toBe(1);
+    expect(await page.getByRole("button", { name: "编辑联系人 乙" }).count()).toBe(0);
+  } finally { await page.close(); }
 }, 60_000);
 
 it("#403 审查 · 公海客户：改的入口不摆，删按删除挡另判——系统管理员照常有「删除」（不给「移出」）和联系人附件的删；删不了的人两样都没有", async () => {

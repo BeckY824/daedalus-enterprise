@@ -657,12 +657,12 @@ export default 看别人时收(function RecordView({
     return () => clearTimeout(t);
   }, [计划话]);
   const 现计划 = plan && plan.id !== 刚完成 ? plan : null;
-  async function 完成计划(p: Pick<NonNullable<typeof plan>, "id" | "subject">, 顺带?: string, 已完成 = false, 这次排的?: string) {
+  async function 完成计划(p: Pick<NonNullable<typeof plan>, "id" | "subject">, 顺带?: string, 已完成 = false, 这次排的?: string, 欠附件?: boolean) {
     if (!已完成) {
       const result = await completePlan(p.id).catch(() => ({ ok: false as const, error: "计划完成失败，请稍后重试" }));
       if (!result.ok) return void 说计划({ 话: result.error, 错: true });
     }
-    router.refresh();
+    if (!欠附件) router.refresh(); // 有附件没传上：留给补传成功后刷（T-1262）
     void window.desktopReminders?.刷新();
     const 话 = 顺带 ?? `「${p.subject}」已完成`;
     set刚完成(p.id);
@@ -678,7 +678,7 @@ export default 看别人时收(function RecordView({
           ? await deletePlan(这次排的).catch(() => ({ ok: false as const, error: "请稍后重试" }))
           : null;
         void window.desktopReminders?.刷新();
-        router.refresh();
+        if (result.ok) router.refresh(); // 断着网没撤成时不刷：一刷整页跳错误页
         return 删 && !删.ok ? { ok: false as const, error: `原计划已改回待办，新排的那条没撤掉：${删.error}` } : result;
       },
     });
@@ -1017,10 +1017,10 @@ export default 看别人时收(function RecordView({
     删是另一把尺（#403 审查）：删联系人、删联系人附件服务端走 删除挡，公海里系统管理员照常能删——「删除」和附件里的删单独按 公海删 摆
   */
   const 联系人只读 = 只读 || !!资料改挡?.公海;
-  // D-52：新增、挂到本客户跟服务端 客户事项挡 同一口径。编辑笔、删除不收进来（删走删除挡，公海另走 公海删）
+  // D-52、T-1263：新增、编辑笔、「⋯」跟服务端 客户事项挡 同一口径；挂来的联系人笔看主客户那头。公海里的删走删除挡，另走 公海删
   const 能新增联系人 = !联系人只读 && 能改联系人;
   const 公海删 = !只读 && !视图中 && 资料改挡?.公海 ? 资料改挡.公海删 : undefined;
-  useAddContactHere(customer.id, 能新增联系人 && !视图中 ? () => { setEditingContact(null); setContactOpen(true); } : null); const 能编联系人 = (c: ContactRow) => !联系人只读 && !视图中 && (!c.挂靠 || c.挂靠.能改); useNeedPhoneOpen(() => { if (视图中) return; const c = contacts.find(能编联系人) ?? null; if (c || 能新增联系人) { setEditingContact(c); setContactOpen(true); } });
+  useAddContactHere(customer.id, 能新增联系人 && !视图中 ? () => { setEditingContact(null); setContactOpen(true); } : null); const 能编联系人 = (c: ContactRow) => !联系人只读 && !视图中 && (c.挂靠 ? c.挂靠.能改 : 能改联系人); useNeedPhoneOpen(() => { if (视图中) return; const c = contacts.find(能编联系人) ?? null; if (c || 能新增联系人) { setEditingContact(c); setContactOpen(true); } });
   /** 摆不摆「移出 / 删除」：能编的照旧两颗都给；公海里只按删除挡给「删除」一颗（移出走 客户事项挡，公海里拒） */
   const 能删联系人 = (c: ContactRow) => !c.挂靠 && !去项目跟进 && (能编联系人(c) || !!公海删?.联系人);
   const 编辑联系人钮 = (c: ContactRow) => (
@@ -1154,7 +1154,7 @@ export default 看别人时收(function RecordView({
     <Fragment key={c.id}>
       {c.id === 其他起点 && <div className="rec-contact-sub">这位客户的其他联系人</div>}
       <div className="rec-contact rec-cg" data-contact={c.id}>
-        <ContactLinks customerId={customer.id} c={c} 只读={联系人只读 || 视图中} 头={(更多) => 联系人头(c, 更多)} 合成={有合成权 && !合成灰因(c) ? () => 开合并({ 种: "联系人", 留: 合成人(c), 们: 可合成的人 }) : undefined} 合成灰={合成灰因(c)}>
+        <ContactLinks customerId={customer.id} c={c} 只读={联系人只读 || 视图中 || !能改联系人} 头={(更多) => 联系人头(c, 更多)} 合成={有合成权 && !合成灰因(c) ? () => 开合并({ 种: "联系人", 留: 合成人(c), 们: 可合成的人 }) : undefined} 合成灰={合成灰因(c)}>
           {联系人身(c)}
         </ContactLinks>
       </div>
@@ -2036,9 +2036,10 @@ export default 看别人时收(function RecordView({
           if (followInit.record?.id) void history.refreshRow(followInit.record.id).catch(() => 说就地("跟进已保存，请刷新页面核对最新内容"));
           // 2-二-2d：新记一条也就地读回这一条，「沟通记录」的数立刻 +1，不等整页重渲染回来（同 id 合并，重渲染回来不会重复）
           else if (新id) void history.refreshRow(新id).catch(() => undefined);
-          if (!followInit.record) { 接力.记完(); 存完回抽屉(回列表.push); } // T-1071：抽屉点进来的，记完回列表
+          if (!followInit.record && navigator.onLine) { 接力.记完(); 存完回抽屉(回列表.push); } // T-1071：抽屉点进来的，记完回列表；断着网跳页就是错误页，留在本页（T-1262）
           // 已 revalidatePath 的保存不再 router.refresh（跳转优化 PR-B 11-25）：动作里 revalidatePath 了，Next 在同一个回包里就把这页重新渲染好带回来；再 refresh 是让服务器把整页再算一遍，还会把预取缓存再清一次（saveFollowUp 存成了都 刷新待办 → revalidatePath 这位客户）
         }}
+        附件补上了={(id) => void history.refreshRow(id).catch(() => undefined)}
         customerId={customer.id}
         有WhatsApp={有WhatsApp}
         record={followInit.record}
@@ -2046,7 +2047,7 @@ export default 看别人时收(function RecordView({
         初内容={followInit.初内容}
         /* 到期了（今天或更早）的那条计划：记完这一笔默认顺手完成它（审查 M9） */
         待收口计划={plan && plan.可操作 !== false && !dayjs(plan.plannedAt).isAfter(dayjs().endOf("day")) ? plan : null}
-        完成了计划={(p, 已完成) => void 完成计划(p, `跟进已记录，计划「${p.subject}」一并完成`, 已完成)}
+        完成了计划={(p, 已完成, 欠) => void 完成计划(p, `跟进已记录，计划「${p.subject}」一并完成`, 已完成, undefined, 欠)}
         contacts={contacts}
         opportunities={[]}
         projects={只记售后 ? [] : 记沟通项目}

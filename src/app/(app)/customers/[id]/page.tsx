@@ -11,7 +11,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db"; import { 读公海评级, 读领取评级 } from "@/lib/enterprise/pool-rating-read";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
-import { 读删除头 } from "../../delete-requests/setting"; import { 页面能改沟通, 页面能删沟通, 改客户挡of, 页面客户事项挡 } from "@/lib/enterprise/follow-perm";
+import { 读删除头 } from "../../delete-requests/setting"; import { 页面能改沟通, 页面能删沟通, 改客户挡of, 页面客户事项挡, 改不了事项的客户 } from "@/lib/enterprise/follow-perm";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
 import { requireUser } from "@/lib/auth"; import CustomerDetail from "./CustomerDetail";
@@ -358,7 +358,7 @@ export default 名字打码页(async function CustomerDetailPage({
   const 看不到的项目 = await 计("同事项目标签", 同事项目标签们(customer.id, 看不到的ids));
   // E-1011：只是这位客户上某个项目的负责人（不是客户负责人）也只能动自己名下的待办、计划，别人的（含客户负责人的）只能看
   const 我是项目负责人 = 企 && !customer.pool && !我是客户负责人 && !我是系统管理员 && !!(await 计("我是项目负责人", 看全部(() => prisma.project.findFirst({ where: { customerId: customer.id, ownerId: me.id, pooledAt: null }, select: { id: true } }))));
-  const { 事项挡话, 事项锁改删 } = 企 ? await 计("改联系人权限", 页面客户事项挡(me, customer, 组织)) : { 事项挡话: null, 事项锁改删: false };
+  const { 事项挡话, 事项锁改删 } = 企 ? await 计("改联系人权限", 页面客户事项挡(me, customer, 组织, 项目行P)) : { 事项挡话: null, 事项锁改删: false }; const 主客户改不了 = await 改不了事项的客户(me, 挂来的.filter((x) => x.主客户.能改).map((x) => x.主客户.id)); // T-1263：挂来的联系人编辑笔同 saveContact
   const 只动自己的 = 我是客户负责人 || 我是项目负责人 || (!!事项挡话 && !在公海); // 公海另有下面的锁和那句话
   // 公海客户上的待办、计划，不管谁名下、什么角色都不给勾 / 改 / 删（服务端 客户事项挡 一律「先领取再改」，两边同一句）
   const 公海锁 = <T extends { 可操作?: boolean; 标签?: string | null }>(x: T): T => (企 && 在公海 ? { ...x, 可操作: false, 标签: x.标签 ?? 公海事项锁话 } : x);
@@ -498,7 +498,7 @@ export default 名字打码页(async function CustomerDetailPage({
         return customer.pool ? { 话, 公海: true, 公海删: { 联系人: 能删除(me, org, customer.salesOwnerId), 附件: 能删除(me, org, null) } } : { 话, 公海: false };
       })() : null}
       待办挡话={企 && 只看的人(组织, me.id) ? 只看某人要改话 : undefined}
-      // D-52：新增联系人、挂到本客户跟 saveContact / 挂到客户 的 客户事项挡 同一口径，点之前就收起
+      // D-52、T-1263：新增 / 编辑联系人、挂靠那几项跟 saveContact / 挂到客户 的 客户事项挡 同一口径，点之前就收起
       能改联系人={!事项挡话}
       // 摆不摆可点的「领取」（含无效客户灰着的领取和「要先恢复」那句）：和服务端 领取 同一把尺（能领公海：市管、渠运、项目组员、只看某人的都不摆，审查 29A）
       能领={!企 || 能领公海(me, 组织)}
@@ -581,7 +581,7 @@ export default 名字打码页(async function CustomerDetailPage({
         ...挂来的.map((x) => ({
           ...联系人一行(x.contact, 挂来主在公海.has(x.主客户.id)),
           isPrimary: false,
-          挂靠: { linkId: x.linkId, note: x.note, 主客户Id: x.主客户.id, 主客户名: 打.名(公海名打码(x.主客户.name, 挂来主在公海.has(x.主客户.id)), x.主客户.id), 主客户看得到: x.主客户.看得到, 能改: x.主客户.能改 },
+          挂靠: { linkId: x.linkId, note: x.note, 主客户Id: x.主客户.id, 主客户名: 打.名(公海名打码(x.主客户.name, 挂来主在公海.has(x.主客户.id)), x.主客户.id), 主客户看得到: x.主客户.看得到, 能改: x.主客户.能改 && !主客户改不了.has(x.主客户.id) },
         })),
       ]}
       contracts={customer.contracts.map((c) => ({

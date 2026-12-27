@@ -62,8 +62,8 @@ export type 跑法 = (
   /** 提示：成了但有一句要说的（改项目沟通 下一步没同步，低-6），接在「成了」那句后面 */
   f: () => Promise<{ ok: boolean; error?: string | null; 自动推到?: string[]; 提示?: string; 成了话?: string; 变了?: boolean }>,
   成了?: string,
-  /** 节点动作 = 改项目节点 / 终止项目进程：回 变了 时服务端已让页面失效、回话带整页，不再 router.refresh */
-  选?: { 报错?: (话: string | null) => void; 节点动作?: boolean },
+  /** 节点动作 = 改项目节点 / 终止项目进程：回 变了 时服务端已让页面失效、回话带整页，不再 router.refresh。不刷新 = 后面还要传附件，传完调用方自己刷（T-1262） */
+  选?: { 报错?: (话: string | null) => void; 节点动作?: boolean; 不刷新?: boolean },
 ) => Promise<boolean>;
 
 /**

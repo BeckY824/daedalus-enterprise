@@ -1,8 +1,8 @@
 /**
  * 手机外壳三件（UI-18，1216A）：390 宽（飞书里打开）下
  *  1. 列表页 AI 悬浮球不盖住任何按钮 / 链接 / 输入框 / 翻页（滚到顶、中、底三处量矩形，不相交）；
- *  2. 触屏点击区：外壳、首页、铃铛里可点的 ≥ 44px，相邻两个热区不重叠（量盒子加伪元素扩区合起来的热区）；
- *  3. 提醒一行省略不折行、不出屏。
+ *  2. 触屏点击区：外壳、首页、消息页里可点的 ≥ 44px，相邻两个热区不重叠（量盒子加伪元素扩区合起来的热区）；
+ *  3. 消息页正文收起时最多两行、不出屏。
  * 量的是真页面矩形，不看样式表文字。
  * 进 CI 的部分（1216A-75 第 6 条，选「把关键断言搬到会进 CI 的 .ui.test」，不把整份接进排版分片——它要登录后开真页面、一份就几分钟）：
  *   首页输入框那排小钮的 44 热区（elementFromPoint）+ 内距 → tests/ent-phone-hit-44.ui.test.ts；铃铛「展开全文」按真截断才给 → tests/ent-notice-bell.ui.test.ts。
@@ -108,7 +108,7 @@ for (const 宽 of [390, 360]) {
   });
 }
 
-/** 外壳、首页、铃铛里可点的：盒子 ≥ 44（伪元素扩的热区量不到，所以热区靠盒子本身或 min-size），相邻两个盒子不重叠 */
+/** 外壳、首页、消息页里可点的：盒子 ≥ 44（伪元素扩的热区量不到，所以热区靠盒子本身或 min-size），相邻两个盒子不重叠 */
 async function 量热区(page: Page, 范围: string) {
   return page.evaluate((根选) => {
     const 根 = document.querySelector(根选) ?? document.body;
@@ -143,7 +143,7 @@ async function 量热区(page: Page, 范围: string) {
   }, 范围);
 }
 
-test("390 外壳 + 首页 + 铃铛：可点的 ≥ 44（量出来的）", async ({ page }) => {
+test("390 外壳 + 首页 + 消息页：可点的 ≥ 44（量出来的）", async ({ page }) => {
   test.setTimeout(4 * 60_000);
   await page.goto("/login");
   await 企业版进门(page);
@@ -167,16 +167,24 @@ test("390 外壳 + 首页 + 铃铛：可点的 ≥ 44（量出来的）", async 
     if (内距.右 < 11.5 || 内距.左 < 11.5) 报.push(`首页输入框按钮离左右边 ${内距.左} / ${内距.右}px（要 ≥12）`);
     if (内距.高 > 100) 报.push(`首页输入框高 ${内距.高}（改前约 80，不该高出太多）`);
   }
-  const 铃 = page.locator(".notice-bell, button[aria-label*='通知']").first();
+  const 铃 = page.locator(".m-top button[aria-label^='消息']");
   if (await 铃.count()) {
+    // 手机上铃铛不开抽屉，直接去「消息」页
     await 铃.click();
+    await page.waitForURL((u) => u.pathname === "/messages");
+    await expect(page.locator(".msg-page")).toBeVisible();
     await page.waitForTimeout(600);
-    if (截图目录) await page.screenshot({ path: path.join(截图目录, "铃铛-390.png") });
-    const 行高 = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".notice-drawer .notice-body:not(.full)")].filter((e) => e.clientHeight > parseFloat(getComputedStyle(e).lineHeight) * 1.5 || e.scrollWidth > e.clientWidth + 1).length);
-    if (行高) 报.push(`铃铛 有 ${行高} 条提醒正文超过一行 / 出屏`);
-    const 层 = await 量热区(page, ".notice-drawer");
-    if (层.小.length) 报.push(`铃铛 小于 44：\n  ${层.小.join("\n  ")}`);
-    if (层.叠.length) 报.push(`铃铛 热区重叠：\n  ${层.叠.join("\n  ")}`);
+    if (截图目录) await page.screenshot({ path: path.join(截图目录, "消息-390.png") });
+    // 消息页正文收起时最多两行（.msg-body）、不出屏；一条正文都没量到算没过，免得空过
+    const 正文们 = await page.evaluate(() => {
+      const 全 = [...document.querySelectorAll<HTMLElement>(".msg-row .msg-body:not(.full)")];
+      return { 量了: 全.length, 超: 全.filter((e) => e.clientHeight > parseFloat(getComputedStyle(e).lineHeight) * 2.5 || e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1).length };
+    });
+    if (!正文们.量了) 报.push("消息页一条正文都没量到");
+    if (正文们.超) 报.push(`消息页 有 ${正文们.超} 条正文超过两行 / 出屏`);
+    const 层 = await 量热区(page, ".msg-page");
+    if (层.小.length) 报.push(`消息页 小于 44：\n  ${层.小.join("\n  ")}`);
+    if (层.叠.length) 报.push(`消息页 热区重叠：\n  ${层.叠.join("\n  ")}`);
   } else 报.push("找不到铃铛");
   expect(报, 报.join("\n")).toEqual([]);
 });
@@ -195,8 +203,11 @@ for (const 宽 of [360, 390]) for (const 色 of ["light", "dark"] as const) {
     await 去(page, "/dashboard", "默认", 明暗存(色));
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(截图目录, `首页-${宽}-${色}.png`) });
-    const 铃 = page.locator(".notice-bell, button[aria-label*='通知']").first();
-    if (await 铃.count()) { await 铃.click(); await page.waitForTimeout(600); await page.screenshot({ path: path.join(截图目录, `铃铛-${宽}-${色}.png`) }); await page.keyboard.press("Escape"); }
+    const 铃 = page.locator(".m-top button[aria-label^='消息']");
+    await 铃.click();
+    await page.waitForURL((u) => u.pathname === "/messages");
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: path.join(截图目录, `消息-${宽}-${色}.png`) });
     // 客户页（列表）顶栏 AI 入口三种样子：空闲、在跑（挂 is-working + 外圈）、有小点
     await 去(page, "/customers", "默认", 明暗存(色), { "customers-view": "list" });
     for (const 样 of ["空闲", "在跑", "有小点"]) {

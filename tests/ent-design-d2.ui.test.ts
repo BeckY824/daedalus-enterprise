@@ -61,12 +61,12 @@ const 当前行 = (page: Page) => page.locator(".roster-row.on").evaluate(e => {
   return { 底: getComputedStyle(e).backgroundColor, 条: b.content === "none" ? null : { 宽: b.width, 色: b.backgroundColor, 左: b.left } };
 });
 
-it("名单（1280 / 1366）：当前行只描边不铺底、左侧没有竖条，悬停只换底色；计数 --count-fg；没有来源时时间并到名字行；冷的点 --text-muted", async () => {
+it("名单（1280 / 1366）：当前行铺淡蓝底、左侧没有竖条，悬停只换底色；计数 --count-fg；没有来源时时间并到名字行；冷的点 --text-muted", async () => {
   for (const w of [1280, 1366]) {
     const { page, errors, 色, close } = await 开(w);
     try {
       await page.locator(".pane-roster .roster-row").first().waitFor();
-      expect(await 当前行(page), `宽 ${w}`).toEqual({ 底: "rgba(0, 0, 0, 0)", 条: null });
+      expect(await 当前行(page), `宽 ${w}`).toEqual({ 底: await 色("--sel-bg", "background-color"), 条: null });
       // 悬停（不是当前那位）：底色换 --row-hover，字色不动
       const 别的 = page.locator(".roster-row:not(.on)").first();
       const 字前 = await 别的.evaluate(e => getComputedStyle(e).color);
@@ -157,8 +157,8 @@ it("手机 390（K8）：页头「显示客户名单」44×44，点了名单从�
     expect(await page.locator(".pane-sheet .sheet-grab").evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 色("--field-line", "background-color"));
     expect(await page.locator(".pane-sheet .sheet-x").boundingBox()).toMatchObject({ width: 44, height: 44 });
     expect(await page.locator(".pane-sheet .roster-row").count()).toBe(3);
-    // 抽屉里也是当前那位只描边，左侧没有竖条
-    expect(await 当前行(page)).toEqual({ 底: "rgba(0, 0, 0, 0)", 条: null });
+    // 抽屉里也是当前那位铺淡蓝底，左侧没有竖条
+    expect(await 当前行(page)).toEqual({ 底: await 色("--sel-bg", "background-color"), 条: null });
     expect(await page.evaluate(() => document.activeElement?.tagName), "手机上开抽屉不自动聚焦搜索框（不弹键盘）").not.toBe("INPUT");
     await page.locator(".pane-sheet .sheet-x").click();
     await expect.poll(() => page.locator(".pane-sheet .ant-drawer-content-wrapper:visible").count()).toBe(0);

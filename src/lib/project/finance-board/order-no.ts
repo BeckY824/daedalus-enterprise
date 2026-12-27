@@ -6,7 +6,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "./switch";
-import { 按身份写 } from "./write";
+import { 按单办, 按身份写, 接拒 } from "./write";
 
 export const 订单号上限 = 50;
 const 拒 = (error: string) => ({ ok: false as const, error });
@@ -34,5 +34,7 @@ export async function 存销售订单号(me: 谁 & { name: string }, projectId: 
     await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "update", entity: "Project", entityId: p.id, summary: `${新 ? "填了" : "清掉了"}销售订单号（${p.name}）` } });
     return { ok: true as const };
   });
-  return 财 ? 按身份写("财务", me, org, 写, [p.id]) : 写();
+  if (!财) return 写();
+  // 总览列着所有单，看不到客户的财务也要填得了；公海里的照旧要自己看得到
+  return (p.pooledAt ? 按身份写("财务", me, org, 写, [p.id]) : 按单办(me, org, p.id, 写)).catch(接拒);
 }

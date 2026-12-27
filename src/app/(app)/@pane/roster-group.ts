@@ -20,7 +20,11 @@ import { 归组, 跟进组们, type 跟进组 } from "@/lib/roster-groups";
 
 export const 每组上限 = 50;
 
-export async function 组尺(me: { id: string; role: string }) {
+/** 列表条件 = 名单用的那一份：空客户只在看得到的客户里找，销售只有几位客户时不必翻全公司 */
+export async function 组尺(me: { id: string; role: string }, 列表条件: Prisma.CustomerWhereInput) {
+  // 放在 看全部 外面，由限定层加范围；.catch 让它现在就发出去，出错仍在下面 await 时抛
+  const 空客户P = prisma.customer.findMany({ where: { AND: [列表条件, { followUps: { none: { deletedAt: null } }, projects: { none: { ...在推, deletedAt: null } } }] }, select: { id: true } });
+  空客户P.catch(() => undefined);
   const [规则, 圈的人, 回收] = await Promise.all([
     生效组织规则(),
     首页卡的人(me),
@@ -41,7 +45,7 @@ export async function 组尺(me: { id: string; role: string }) {
     prisma.project.findMany({ where: 项目(首页卡条件("key", 规则, 字典)), select: { customerId: true } }),
     prisma.project.findMany({ where: 项目(暂未跟进别的条件()), select: { id: true, ownerId: true, customerId: true } }),
     prisma.$queryRawUnsafe<{ id: string }[]>(现负责人记过沟通SQL),
-    prisma.customer.findMany({ where: { followUps: { none: { deletedAt: null } }, projects: { none: { ...在推, deletedAt: null } } }, select: { id: true } }),
+    空客户P,
   ]));
   const 记过集 = new Set(记过.map((x) => x.id));
   return {
@@ -67,9 +71,9 @@ export function 数各组(尺: 组尺, ids: readonly string[]): Partial<Record<�
 
 /**
  * 「全部」或「我的」一份的分组：ids = 这一份列表条件下的全部客户编号（按名单次序），总 = 页头写的那个总数（其他 = 总 − 另三组）。
- * 取行用调用方给的 select；行里只回编号顺序，造行在调用方
+ * 取行用调用方给的 select；行里只回编号顺序，造行在调用方。已取 = 调用方按同一个 select 取过的行，不再取一遍
  */
-export async function 分组取数<S extends Prisma.CustomerSelect>(尺: 组尺, ids: readonly string[], 总: number, select: S) {
+export async function 分组取数<S extends Prisma.CustomerSelect>(尺: 组尺, ids: readonly string[], 总: number, select: S, 已取?: ReadonlyMap<string, Prisma.CustomerGetPayload<{ select: S }>>) {
   const 可见 = new Set(ids);
   const 回收 = 尺.回收ids.filter((id) => 可见.has(id));
   const 回收集 = new Set(回收);
@@ -82,8 +86,8 @@ export async function 分组取数<S extends Prisma.CustomerSelect>(尺: 组尺,
     if (分[组].length < 每组上限) 分[组].push(id);
   }
   n["其他"] = Math.max(0, 总 - 回收.length - n["重点推进"] - n["还没聊上"]);
-  const 取 = () => 分段查(跟进组们.flatMap((s) => 分[s]), (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select }));
-  const 行 = new Map((await 取()).map((r) => [(r as unknown as { id: string }).id, r]));
+  const 取 = () => 分段查(跟进组们.flatMap((s) => 分[s]).filter((id) => !已取?.has(id)), (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select }));
+  const 行 = new Map([...(已取 ?? []), ...(await 取()).map((r) => [(r as unknown as { id: string }).id, r as Prisma.CustomerGetPayload<{ select: S }>] as const)]);
   return 跟进组们.flatMap((s) => {
     const 们 = 分[s].flatMap((id) => { const r = 行.get(id); return r ? [r] : []; });
     return 们.length ? [{ s, n: n[s], 行: 们 }] : [];

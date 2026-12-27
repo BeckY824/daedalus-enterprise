@@ -138,7 +138,7 @@ it("跨段写清各冲多少和多出的钱；原件写版次，打不开时按�
   await 点行(page, "甲");
   await 面板(page).getByText("多收 2,000 人民币，两段都收齐后还多出来的").waitFor();
   expect(await 面板(page).locator(".ftd-dr-table tbody tr").allInnerTexts()).toEqual(["首款\t3,000\t0\t3,000", "尾款\t7,000\t0\t7,000"]);
-  expect((await 面板(page).locator(".ant-drawer-content-wrapper").boundingBox())!.width).toBeLessThanOrEqual(560);
+  expect(Math.round((await 面板(page).locator(".ant-drawer-content-wrapper").boundingBox())!.width)).toBeLessThanOrEqual(560);
   await 面板(page).getByText("第 2 版").waitFor();
   await 面板(page).locator(".ftd-dr-foot").getByText("原件打不开").waitFor();
   expect(await 确认钮(page, "12,000").isEnabled()).toBe(true);

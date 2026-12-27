@@ -204,13 +204,13 @@ function PickFollowAttachments({ 文件们, on改, disabled = false }: { 文件�
 
 export { PickFollowAttachments as 选沟通附件 };
 
-/** 记下之后传：返回没传上的那几句。票：建档时首条沟通的附件票（11-18），建好就分走了也传得上 */
-export async function 传沟通附件(followUpId: string, 文件们: File[], 票?: string | null): Promise<string[]> {
+/** 记下之后传：返回没传上的那几句。票：建档时首条沟通的附件票（11-18），建好就分走了也传得上。没成：没传上的文件收进这里，好再传 */
+export async function 传沟通附件(followUpId: string, 文件们: File[], 票?: string | null, 没成?: File[]): Promise<string[]> {
   const 错: string[] = [];
   for (const f of 文件们) {
     const 型 = 文件类型(f);
     const r = await 传附件({ followUpId }, f, 型 === "普通" ? null : 型, 票);
-    if (!r.ok) 错.push(r.error);
+    if (!r.ok) { 错.push(r.error); 没成?.push(f); }
   }
   return 错;
 }

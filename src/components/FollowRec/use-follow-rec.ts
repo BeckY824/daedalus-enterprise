@@ -45,23 +45,25 @@ export function useFollowRec(projectId: string | null | undefined, { 初, 有框
   };
   /**
    * 沟通存好以后传附件：原文先记成「待传」再传，存上才拿掉；没存上当场问一次，能只补传原文（不再记一条沟通）。
-   * 返回别的附件没传上的那几句；补上了 = 后来补传成了，叫页面刷新
+   * 返回别的附件没传上的那几句；补上了 = 后来补传成了，叫页面刷新；原文没成 = 原文这次没存上，调用方先别刷新（断着网一刷，框和手里的文件一起没了）
    */
-  const 传 = async (followUpId: string, 们: File[], 补上了: () => void): Promise<string[]> => {
+  const 传 = async (followUpId: string, 们: File[], 补上了: () => void, 没成?: File[], 原文没成?: () => void): Promise<string[]> => {
     const 原 = 们.find(是原文件), 项目 = projectId, 号 = 纪要.号;
-    if (!原 || !项目) return 传沟通附件(followUpId, 们);
-    if (await 纪要.关着()) return 传沟通附件(followUpId, 们.filter((f) => f !== 原));
+    if (!原 || !项目) return 传沟通附件(followUpId, 们, null, 没成);
+    if (await 纪要.关着()) return 传沟通附件(followUpId, 们.filter((f) => f !== 原), null, 没成);
     const x = { followUpId, 文: 原文字(原) };
     const 留住 = 记待传(我?.id, 项目, x);
     // 原文已转到待传：这一条的草稿不用再看露没露过，留着会混进下一条沟通（中途换过项目也是这一份）
     纪要.了结(号);
-    const 错 = await 传沟通附件(followUpId, 们.filter((f) => f !== 原));
+    const 错 = await 传沟通附件(followUpId, 们.filter((f) => f !== 原), null, 没成);
     const 因 = await 传原文(x, false);
     if (!因) { 纪要.去待传(项目, followUpId); return 错; }
     if (因 === 原文功能已关话) { 说功能关了(留住); return 错; }
+    原文没成?.();
     const 说 = (为什么: string) => `沟通已记下，会议纪要原文没存上：${为什么}。再传一次只补原文，不会多记一条沟通。${留住 ? "原文还留在这台电脑上，先不传的话，3 天内在这个项目新建沟通时还能补传。" : "这台电脑存不下这份原文，先不传的话就没有了。"}`;
     const 框 = modal.confirm({
       title: "会议纪要原文没存上", content: 说(因), okText: "再传一次", cancelText: "先不传",
+      onCancel: () => { if (navigator.onLine && !没成?.length) 补上了(); }, // 上面没刷的这时补刷；还有别的附件没传上的不刷，交给那条提示
       onOk: (关) => {
         框.update({ okButtonProps: { loading: true } });
         void 传原文(x, true).then((又) => {

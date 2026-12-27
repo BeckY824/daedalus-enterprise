@@ -444,7 +444,8 @@
 :root:root .ant-table-cell.cust-star-col { padding-inline: 2px; text-align: center; }
 .cust-star-head { padding-inline: 0; }
 /* 有勾选框时星和它挤一格（左留白 16 + 36）：勾选框 16 + 空 2 + 星钮 18×24，各点各的、不重叠；「↓」浮在表头星的右下角，不占宽 */
-:root:root .ant-table-cell.ant-table-selection-column:has(.dl-sel-with) { padding-inline: 16px 0; }
+/* 四个 :root：要盖过 06-visual-system 勾选列 :first-child 那条「16 8」，右边留 8 星钮就伸出格子 */
+:root:root:root:root .ant-table-cell.ant-table-selection-column:has(.dl-sel-with) { padding-inline: 16px 0; }
 .dl-sel-with { display: flex; align-items: center; justify-content: flex-start; gap: 2px; }
 .dl-sel-with .cust-star { display: inline-flex; }
 .dl-sel-with .rec-star.ant-btn, .dl-sel-with .cust-star-head.ant-btn { width: 18px; min-width: 18px; height: 24px; padding: 0; }

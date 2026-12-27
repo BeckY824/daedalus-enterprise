@@ -131,9 +131,10 @@ async function 客户名单数据未打码(): Promise<{ data: CustomerRosterData
   // 企业版「本周要跟」不在这里算（F-085 审查必改 3）：点「本周」页签时由名单自己拉 /api/roster/customers?week=1（本周要跟数据），不挂在每次进详情的请求上
   // 企业版分组（roster-group.ts）：组和组里的数按全量另取，和名单那 50 位分开；两份名单一模一样时只算一遍
   // 全量编号只取一遍，「我的」从里面按负责人挑
-  const [尺, 全量] = 企业 ? await Promise.all([组尺(me), prisma.customer.findMany({ where: 列表条件, orderBy: 排序, select: { id: true, salesOwnerId: true } })]) : [null, []];
-  const 全组 = 尺 ? await 分组取数(尺, 全量.map((c) => c.id), 非公海数, 字段) : null;
-  const 我组 = 尺 && 我的总数 !== 非公海数 ? await 分组取数(尺, 全量.filter((c) => c.salesOwnerId === me.id).map((c) => c.id), 我的总数!, 字段) : 全组;
+  const [尺, 全量] = 企业 ? await Promise.all([组尺(me, 列表条件), prisma.customer.findMany({ where: 列表条件, orderBy: 排序, select: { id: true, salesOwnerId: true } })]) : [null, []];
+  const 已取 = new Map<string, 名单客户>([...rows, ...我的].map((c) => [c.id, c]));
+  const 全组 = 尺 ? await 分组取数(尺, 全量.map((c) => c.id), 非公海数, 字段, 已取) : null;
+  const 我组 = 尺 && 我的总数 !== 非公海数 ? await 分组取数(尺, 全量.filter((c) => c.salesOwnerId === me.id).map((c) => c.id), 我的总数!, 字段, 已取) : 全组;
   const 全部客户 = [...new Map([...rows, ...我的, ...[...(全组 ?? []), ...(我组 ?? [])].flatMap((g) => g.行)].map((c) => [c.id, c])).values()];
   const 造 = await 造行函数(me, 企业, 全部客户);
   const 组of = 尺 ? 认组(尺, 全部客户.map((c) => c.id)) : null;
@@ -196,7 +197,7 @@ async function 本周要跟数据未打码(现在: Date = new Date()): Promise<{
   // 只取 id 看谁可见（列表条件 + 软删由扩展带上），保候选的顺序
   const 可见 = (await 分段查(候选, (段) => prisma.customer.findMany({ where: { AND: [列表条件, { id: { in: 段 } }] }, select: { id: true } }), { 保序: (r) => r.id })).map((r) => r.id);
   const 取 = await 分段查(可见.slice(0, 本周要跟上限), (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 字段 }), { 保序: (r) => r.id });
-  const 尺 = await 组尺(me);
+  const 尺 = await 组尺(me, 列表条件);
   const 一行 = await 造行函数(me, true, 取);
   const 组of = 认组(尺, 取.map((c) => c.id));
   const 周组数 = 数各组(尺, 可见);

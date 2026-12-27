@@ -237,11 +237,12 @@ export function 现负责人没记过沟通(负责人们: readonly string[]): Pr
 
 /**
  * 上面那条的反面，一句 SQL 写法：在推项目里现负责人记过沟通的项目 id。名单分组要一次拿全（按负责人一路一路查，3000 客户要 200 毫秒以上），
- * 用「暂未跟进别的条件」取出项目再减掉这些。**改上面那条要一起改这里**（tests/ent-roster-group-same.test.ts 两边对拍）
+ * 用「暂未跟进别的条件」取出项目再减掉这些。
+ * CROSS JOIN 只为定先后（从在推项目起查，结果和 JOIN 一样）：写 JOIN 时 SQLite 从沟通表起扫全部沟通，每次进客户详情多十几毫秒。**改上面那条要一起改这里**（tests/ent-roster-group-same.test.ts 两边对拍）
  */
 export const 现负责人记过沟通SQL = `SELECT DISTINCT fp."projectId" AS id FROM "Project" p
-  JOIN "FollowUpProject" fp ON fp."projectId" = p."id"
-  JOIN "FollowUp" f ON f."id" = fp."followUpId"
+  CROSS JOIN "FollowUpProject" fp ON fp."projectId" = p."id"
+  CROSS JOIN "FollowUp" f ON f."id" = fp."followUpId"
   WHERE p."result" IS NULL AND p."pooledAt" IS NULL AND f."ownerId" = p."ownerId" AND f."deletedAt" IS NULL`;
 
 /** 暂未跟进里除「现负责人没记过沟通」以外的条件 */

@@ -2143,7 +2143,7 @@ it("窄卡（T-0847）：24 位和 60 位合同号整串看得见；下一步文
         return {
           号: [...合.querySelectorAll<HTMLElement>(".pc-no")].map((e) => [e.innerText, e.scrollWidth <= e.clientWidth && 卡内(e, 合)]),
           合同件都在卡里: 件.every((e) => 卡内(e, 合)),
-          钮在卡里: 卡内(钮, 资), 钮不截: 钮.scrollWidth <= 钮.clientWidth,
+          钮在卡里: 卡内(钮, 资), 钮不截: (() => { const g = document.createRange(); g.selectNodeContents(钮); const 字 = g.getBoundingClientRect(), 框 = 钮.getBoundingClientRect(); return 字.width > 0 && 字.left >= 框.left - 0.5 && 字.right <= 框.right + 0.5; })(), // 量字本身：手机上看不见的可点范围会撑大 scrollWidth
           文字不截: 格.scrollWidth <= 格.clientWidth && 格.scrollHeight <= 格.clientHeight + 1,
           横滚: document.documentElement.scrollWidth - innerWidth,
         };

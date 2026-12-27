@@ -19,7 +19,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 取项目合同金额 } from "../contracts";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 财务板块开着 } from "./switch";
-import { 按身份写 } from "./write";
+import { 按身份写, 按单办, 接拒 } from "./write";
 import { 应收of, 算一份, 分, 填了合同金额, type 币额, type 到账 } from "./money";
 import { 开票意向们, type 开票意向, type 开票申请状态 } from "./states";
 import { 开票办结 } from "@/lib/enterprise/notice-settle";
@@ -167,7 +167,9 @@ export async function 退回开票申请(me: 操作人, requestId: string, 原�
   const { p } = 头;
   const reason = 字(原因, 200);
   if (!reason) return 拒("退回要写原因");
-  const r = await 头.写(() => prisma.$transaction(async (tx) => {
+  // 待办里列给财务的单（项目号按申请编号从库里认的）：看不到项目也能退；公海里的照旧
+  const 写 = <T,>(fn: () => Promise<T>) => (p.pooledAt ? 头.写(fn) : 按单办(me, 头.org, p.id, () => 看全部(fn))).catch(接拒);
+  const r = await 写(() => prisma.$transaction(async (tx) => {
     const 赢 = await tx.entInvoiceRequest.updateMany({ where: { id: 单.id, projectId: p.id, status: "待开" }, data: { status: "已退回", returnReason: reason, handledById: me.id, handledAt: 现在 } });
     if (!赢.count) return 拒(处理过话);
     await 记日志(tx, me, p, "invoice-ask-return", "退回了开票申请");

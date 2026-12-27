@@ -19,7 +19,7 @@ beforeAll(async () => {
     const 空={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0};
     const 渠道们=Array.from({length:13},(_,i)=>({id:'c'+i,name:'超长渠道名'+'很'.repeat(60)+i,attr:null,channelOwnerName:'—',投入数:1}));
     // 全部：c0..c11 各 i+1 条（c12 没有）；本月：只有 c0..c6
-    const 份=(n)=>Object.fromEntries(渠道们.map((c,i)=>[c.id,i<n?{...空,线索:i+1,起线索:i+1}:空]));
+    const 份=(n)=>Object.fromEntries(渠道们.map((c,i)=>[c.id,i<n?{...空,线索:i+1,起线索:i+1,...(n===12&&i===11?{名单:{列表:9,公海:3}}:n===12&&i===10?{名单:{列表:0,公海:11}}:{})}:空]));
     const 底数={本月:份(7),本季:份(7),全部:份(12)};
     window.__calls=[];
     // 依据（用户 12-25 一轮审看）：时段钮挪到页头，看板的档由外面给；这里用三个钮代页头
@@ -80,6 +80,22 @@ it.each([1024, 1280, 1366])("Windows %ipx：卡片只 5 个，完整排行进弹
     await 末.scrollIntoViewIfNeeded();
     await 末.click();
     expect(await page.evaluate(() => (window as unknown as { __calls: string[] }).__calls)).toEqual(["c0"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([1024, 1280])("T-1261 · %ipx：行上数字和项目列表对不上、差的在公海的，常显「另 N 条在公海」链去公海页", async (w) => {
+  const { page, errors, 右界 } = await open(w);
+  try {
+    await page.getByText("全部", { exact: true }).click();
+    const 榜 = page.getByTestId("chan-dash-top");
+    const 另 = 榜.getByRole("link", { name: "另 3 条在公海" });
+    await 另.waitFor();
+    expect(await 另.getAttribute("href")).toContain("c11");
+    const b = (await 另.boundingBox())!;
+    expect(b.x + b.width).toBeLessThanOrEqual(右界);
+    // 全在公海的那行数字本身就去公海页，不写「另」；对得上的行也不写
+    expect(await 榜.getByText(/条在公海/).count()).toBe(1);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

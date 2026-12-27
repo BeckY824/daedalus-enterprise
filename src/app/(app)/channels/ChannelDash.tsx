@@ -182,6 +182,8 @@ export default function ChannelDash({
     const 链 = { 列表: 链起算(链们.列表 ?? ""), 公海: 链起算(链们.公海 ?? "") };
     const 去 = x.名单 && x.名单.列表 === 0 && x.名单.公海 > 0 ? 链.公海 : 链.列表;
     const 数字 = 去 ? <Link href={去} className="chan-dash-top-n"><b>{数(x.线索)}</b><LinkPending /></Link> : <span className="chan-dash-top-n"><b>{数(x.线索)}</b></span>;
+    // T-1261：差在公海的常显（同漏斗总线索那一处）；全在公海的数字本身就去公海页，不写「另」
+    const 另公海 = x.名单?.列表 ? 名单段(x.线索, x.名单)?.公海 : 0;
     return (
       <li key={x.id}>
         {子
@@ -190,6 +192,9 @@ export default function ChannelDash({
         {/* 条宽：按 5% 一档给类 */}
         <span className="chan-dash-top-bar"><i className={宽类(榜顶 ? x.线索 / 榜顶 : 0)} /></span>
         {名单段(x.线索, x.名单) && 去 ? <Tooltip title={<RosterNote 总数={x.线索} 名单={x.名单} channelId={x.id} 链={链} />}>{数字}</Tooltip> : 数字}
+        {!!另公海 && (链.公海
+          ? <Link href={链.公海} className="chan-dash-fun-pool chan-dash-top-pool">另 {数(另公海)} 条在公海 <RightOutlined aria-hidden /><LinkPending /></Link>
+          : <span className="chan-dash-ks chan-dash-top-pool">另 {数(另公海)} 条在公海</span>)}
       </li>
     );
   };

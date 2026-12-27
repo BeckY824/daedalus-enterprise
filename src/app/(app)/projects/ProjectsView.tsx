@@ -14,7 +14,7 @@ import { Button, Pagination, Space, Segmented, Tag, Tooltip, Typography, type Se
 import { WhyOff } from "@/components/SchemeC";
 import { RightOutlined, PlusOutlined, ThunderboltOutlined } from "@/components/icons";
 import { PageHead, CustomerLink, UserCell } from "@/components/ui";
-import DataList, { type 列 } from "@/components/DataList";
+import DataList, { type 列 } from "@/components/DataList"; import EmptyState from "@/components/EmptyState";
 import ListSearch from "@/components/ListSearch";
 import ResetFilters from "@/components/ResetFilters";
 import { 搜索时显示的列 } from "@/lib/project/board-search";
@@ -251,11 +251,12 @@ export default 看别人时收(function ProjectsView({
   // 带着要指出的那一行来：先按列表看（不改存下的看法），自己切回看板就听他的
   // 全局搜索「看全部」（T-0491）：用户没记过看法时带 vw=list 来，这一次先按列表看，同样不改存下的看法
   const sp = useSearchParams();
+  const 线索进来 = 换回客户列表 && filters.phase === "线索"; // 市场角色从线索入口进来：同带高亮，先按列表看，点得回看板
   const 搜索来列表 = sp?.get("vw") === "list";
-  const [临时列表, set临时列表] = useState(!!高亮 || 搜索来列表);
+  const [临时列表, set临时列表] = useState(!!高亮 || 搜索来列表 || 线索进来);
   // 人已在项目页点「看全部」是同路由换查询参数、不重挂：地址变成 vw=list 时也要临时转列表（不改存的看法）
   const 搜索来串 = 搜索来列表 ? sp?.toString() ?? "" : "";
-  useEffect(() => { if (搜索来串) set临时列表(true); }, [搜索来串]);
+  useEffect(() => { if (搜索来串 || 线索进来) set临时列表(true); }, [搜索来串, 线索进来]);
   const 看法 = 新线索 || 项目视图 || 临时列表 ? "列表" : 客户页 ? "看板" : 存的看法;
   // 看板 ⇄ 列表（原型 pr.view「改后」）：同一批项目从卡片的位置移到行的位置（反过来一样），对不上的淡入（./view-morph.ts，同 ov.view）。
   // 点切换时量下每张卡 / 每一行的位置，新样子画出来那一帧（useLayoutEffect）从旧位置滑过去；
@@ -497,13 +498,16 @@ export default 看别人时收(function ProjectsView({
   }
   // 看板每列的卡片（含「再看」追加的）也算：客户页看板不取列表页（行 是空的），不带上的话有「已不在的成员 / 没人」的卡片也会把负责人藏掉
   const 不问归属 = !f.ownerId && 列表不问归属ID(users, [...行, ...看板.flatMap((c) => c.行), ...Object.values(追加.们).flatMap((x) => x.行)].map((r) => r.ownerId));
+  const 线索页 = 新线索 || 线索进来 || (项目视图 && filters.phase === "线索");
   const 在筛 = Object.values(filters).some(Boolean);
+  const 只筛阶段 = 线索页 && !Object.entries(filters).some(([k, v]) => v && k !== "phase"); // 页面自带的阶段：一条都没有时写引导，筛选行照留（才改得回来）
   /*
     企业版项目首页：先问新客户还是老客户，都在弹窗里建（新客户走建档向导、先查重）。
     新线索页、团队版项目页：直接弹建档向导，项目开关开着锁住（原 /leads/new、/projects/new 整页，11-15 删了，老链接转到 ?new=1）
   */
   // 企业版全站一个「新建」、同一张表单，不先问新客户还是老客户（T-1214）
   const 新建 = () => void (企业版 ? 新项目.开建档("新建") : 新项目.开建档(新线索 ? "新线索" : "新增项目", "锁开"));
+  const 线索空态 = { title: "还没有新线索", hint: `新线索就是还在线索阶段的项目。新建时会一起建好${b.customer}、联系人和第一次沟通，从潜客培育开始。`, primary: 能新建 ? { label: 企业版 ? "新建" : "新线索", onClick: 新建 } : undefined };
   /*
     ?new=1 进来就开（老链接 /leads/new、/projects/new 转过来的，next.config）：等挂上再开，开了把 new 从地址上抹掉，
     刷新、桌面端记住的最后一页不会再弹（同客户页 ?new=1）。客户页看板、不能新建的人不理
@@ -663,9 +667,9 @@ export default 看别人时收(function ProjectsView({
     { title: "最近更新", key: "updatedAt", width: 100, ...收起, render: (_, r) => fmtDate(r.updatedAt) },
     // 已线索流失的不再分（服务端也拦）；两颗带字的键（规则 D）
     ...(可分 ? [{
-      title: "", key: "act", fixed: "right" as const, align: "right" as const,
+      title: "", key: "act", 常驻: true, fixed: "right" as const, align: "right" as const,
       // 这一页没有一行摆两颗键、也还没分出结果时收窄，省下的地方归项目名（T-1109）
-      width: Object.keys(分配果们).length || (!没开通自动 && 行.some((r) => !r.result && !r.客户在公海 && !r.虚线只读 && !(新线索 && r.已分给销售) && !(r.pooled && !能分公海客户项目))) ? 150 : 84,
+      width: Object.keys(分配果们).length || (!没开通自动 && 行.some((r) => !r.result && !r.客户在公海 && !r.虚线只读 && !(r.已分给销售) && !(r.pooled && !能分公海客户项目))) ? 150 : 84,
       // 客户公海里的项目跟客户走，不单独分（线索公海的 pooled 也是真，所以不看 pooled；服务端也拦）；
       // 例外：销售管理 / 总管理能「分配」，客户整包出公海（P-公海-10），不摆自动分配。
       // 线索公海的行（客户不在公海）：服务端按「能管公海」拦（P-转-02），市场管理这类管不了公海的不摆两颗键（审核 11-18 分配 P0-3 界面余项）
@@ -675,9 +679,9 @@ export default 看别人时收(function ProjectsView({
         <Button aria-label={`分配 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>分配</Button>
       ) : null) : r.pooled && !能分公海客户项目 ? null : r.虚线只读 ? (
         // 虚线上级只读（E-1226 二）：转让、改派、自动分配一律不给，按钮置灰写原因（服务端同样拦；新线索页和项目页筛线索都一样）
-        <WhyOff why={r.虚线只读}><Button aria-label={`${新线索 && r.已分给销售 ? "改派" : "分配"} ${r.name}（虚线上级只读）`} {...行钮} disabled>{新线索 && r.已分给销售 ? "改派" : "分配"}</Button></WhyOff>
-      ) : 新线索 && r.已分给销售 ? (r.能转让 ? null : (
-        // 已分给销售的行（新线索页）：能转让项目的人去详情转让，收掉按钮；转不了的（市场管理、不是直属上级的销售管理）保留单条指定，叫「改派」，不摆自动分配（服务端一直允许单条改派）
+        <WhyOff why={r.虚线只读}><Button aria-label={`${r.已分给销售 ? "改派" : "分配"} ${r.name}（虚线上级只读）`} {...行钮} disabled>{r.已分给销售 ? "改派" : "分配"}</Button></WhyOff>
+      ) : r.已分给销售 ? (r.能转让 ? null : (
+        // 已分给销售的行：能转让项目的人去详情转让，收掉按钮；转不了的（市场管理、不是直属上级的销售管理）保留单条指定，叫「改派」，不摆自动分配（服务端一直允许单条改派）
         <Button aria-label={`改派 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>改派</Button>
       )) : (
         <Space size={2}>
@@ -938,7 +942,7 @@ export default 看别人时收(function ProjectsView({
       {切换进筛选 && 看法 === "列表" && 总数 === 0 && !在筛 && <div className="cust-view-seg">{项目视图 ? 客户页切换 : 看法钮}</div>}
       <InviteInbox 邀请们={邀请们} 申请们={申请们} />
       <VerifyInbox 们={待复核们} 还有={代判还有} />
-      {(新线索 || 项目视图) && filters.f !== 待分配筛 && <AwaitAssignTodo 数据={待分配} />}
+      {(新线索 || 项目视图 || 换回客户列表) && filters.f !== 待分配筛 && <AwaitAssignTodo 数据={待分配} />}
 
       <div key={看法} ref={视图包} className={换过 ? "proj-view-in" : undefined}>
       {看法 === "列表" ? (
@@ -951,7 +955,7 @@ export default 看别人时收(function ProjectsView({
           列={列表}
           行={行}
           // T-0465：手机上企业版新线索页一行一张卡（格子直接用上面这些列的画法），勾选、批量同客户列表那一套
-          手机卡={企业版 && (新线索 || 项目视图) ? { 名: "name", 节点: "node", 负责人: 不问归属 ? undefined : "owner", 附: [{ 标: b.customer, 格: "customer" }, { 标: "下一步", 格: "nextStepAt" }, { 标: "回公海日", 格: "recycleAt" }, { 标: "", 格: "act" }], 单位: "条", 批量: 批量钮 } : undefined}
+          手机卡={企业版 && (新线索 || 项目视图 || 线索进来) ? { 名: "name", 节点: "node", 负责人: 不问归属 ? undefined : "owner", 附: [{ 标: b.customer, 格: "customer" }, { 标: "下一步", 格: "nextStepAt" }, { 标: "回公海日", 格: "recycleAt" }, { 标: "", 格: "act" }], 单位: "条", 批量: 批量钮 } : undefined}
           空库={总数 === 0 && !在筛}
           加载中={pending}
           // 只看进度（已分给圈外的人）：行在、点不进详情（服务端详情页另挡，P-看-06）
@@ -959,13 +963,10 @@ export default 看别人时收(function ProjectsView({
           行类={(r) => (r.只看进度 ? "row-readonly" : "")}
           分页={{ 当前页: 页, 每页, 总数, 翻页 }}
           排序={点排序}
+          没对上={只筛阶段 ? <EmptyState {...线索空态} /> : undefined}
           空态={
-            新线索
-              ? {
-                  title: "还没有新线索",
-                  hint: `新线索就是还在线索阶段的项目。新建时会一起建好${b.customer}、联系人和第一次沟通，从潜客培育开始。`,
-                  primary: 能新建 ? { label: 企业版 ? "新建" : "新线索", onClick: 新建 } : undefined,
-                }
+            线索页
+              ? 线索空态
               : {
                   title: "还没有项目",
                   hint: `项目是跟一位${b.customer}做的一件事：从线索培育一路走到交付。新建时会一起建好${b.customer}、联系人和第一次沟通。`,

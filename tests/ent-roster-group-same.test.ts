@@ -175,7 +175,8 @@ describe("分组取数和改前逐位相同", () => {
       for (const 叫 of ["总", "经理", "甲", "丙"] as const) {
         const me = 人[叫];
         await 以谁的身份(me.id, async () => {
-          const [旧, 新, 列表条件] = await Promise.all([旧尺(me), 组尺(me), 客户筛选条件({}, me.id)]);
+          const 列表条件 = await 客户筛选条件({}, me.id);
+          const [旧, 新] = await Promise.all([旧尺(me), 组尺(me, 列表条件)]);
           const 底们: Prisma.CustomerWhereInput[] = [列表条件, { AND: [列表条件, { salesOwnerId: me.id }] }, { AND: [列表条件, { name: { contains: "1" } }] }];
           for (const 底 of 底们) {
             const ids = (await prisma.customer.findMany({ where: 底, orderBy: 排序, select: { id: true } })).map((c) => c.id);

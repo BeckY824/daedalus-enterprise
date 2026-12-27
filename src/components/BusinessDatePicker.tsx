@@ -35,8 +35,8 @@ BusinessDatePicker.RangePicker = function 范围框(props: ComponentProps<typeof
   const 类 = props.presets?.length ? "biz-range-pop biz-range-wide" : "biz-range-pop";
   return <范围原件 popupAlign={贴屏} {...props} classNames={{ popup: { root: 类 } }} />;
 } as typeof 范围原件;
-/* 单个日期框：手机上面板宽 330，框在屏中间时左右翻都放不下（验收日期左边出屏 70、签约日期右边出屏 51），再横着挪回屏里；放得下时照旧和框左对齐。用处自带 popupAlign（签约日期往下让出按钮）时合在一起，不丢横挪 */
-const 横挪: ComponentProps<typeof BusinessDatePicker>["popupAlign"] = { overflow: { adjustX: 1, adjustY: 1, shiftX: true } };
+/* 单个日期框：手机上面板宽 330，框在屏中间时左右翻都放不下（验收日期左边出屏 70、签约日期右边出屏 51），再横着挪回屏里；竖着也一样（回复时间在屏中部时面板顶出屏 135，点不到年月）；放得下时照旧和框左对齐。用处自带 popupAlign（签约日期往下让出按钮）时合在一起，不丢横挪 */
+const 横挪: ComponentProps<typeof BusinessDatePicker>["popupAlign"] = { overflow: { adjustX: 1, adjustY: 1, shiftX: true, shiftY: true } };
 const 日期框 = Object.assign(
   function 日期框(props: ComponentProps<typeof BusinessDatePicker>) { return <BusinessDatePicker {...props} popupAlign={{ ...横挪, ...props.popupAlign }} />; },
   BusinessDatePicker,

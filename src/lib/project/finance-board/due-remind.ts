@@ -5,6 +5,7 @@
  *   - 款没到同意先发：到了说好付款那天还没收齐，提醒「谁追」和财务，之后每周一次，不写金额
  *   - 预计发货日前 2 天：提醒生产和发运名单，每张发货单每个预计日一次，不写金额；财务不同意的先不催
  *   - 丢单、取消的停；取消时约定留下的金额照常提醒
+ *   - 合同全作废、还没重签的先不催（作废到重签中间那几天没有应收）；重签生效后自动接着催
  *   - 负责人停用还没换人：发给直属上级和系统管理员
  * 每条只发一次：落成记号行（铃铛不算它），铃铛里每人每天并成 1 行（E-1508）；飞书进钟上那一轮，照现有推送开关走。
  * 只从夜扫的钟上触发，北京 09:00 起。总开关关着一句库都不查。
@@ -24,6 +25,7 @@ import { 在一轮里, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 到期记号键前缀 } from "@/lib/enterprise/notify";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 多合同开着 } from "../contracts-switch";
 import { 财务板块开着 } from "./switch";
 import { 发货卡落点 } from "./states";
 import { 发货停了 } from "./shipment-gate";
@@ -59,9 +61,9 @@ const 日数 = (d: string): number => Date.parse(`${d}T00:00:00Z`);
 export const 隔几天 = (从: string, 到: string): number => Math.round((日数(到) - 日数(从)) / 天);
 
 const 项目列 = {
-  id: true, name: true, ownerId: true, phase: true, pooledAt: true, result: true, exceptionCategoryId: true, acceptancePassed: true,
+  id: true, name: true, ownerId: true, phase: true, pooledAt: true, result: true, exceptionCategoryId: true, acceptancePassed: true, settleStatus: true,
 } as const;
-type 项目 = { id: string; name: string; ownerId: string; phase: string; pooledAt: Date | null; result: string | null; exceptionCategoryId: string | null; acceptancePassed: boolean };
+type 项目 = { id: string; name: string; ownerId: string; phase: string; pooledAt: Date | null; result: string | null; exceptionCategoryId: string | null; acceptancePassed: boolean; settleStatus: string | null };
 type 钱行 = { platformOrder: boolean; cancelStatus: string | null; cancelKeepAmount: number | null; actualSettledAt: Date | null };
 
 /** 丢单、取消的停；取消金额核过且约定留下钱的照常；「项目停滞」这类不算取消 */
@@ -81,19 +83,23 @@ async function 阶段条们(org: 组织, 今: string): Promise<提醒条[]> {
   });
   const ids = [...new Set(到期段.map((s) => s.projectId))];
   if (!ids.length) return [];
-  const [项目们, 段们, 到们, 退们, 手们, 钱们] = await Promise.all([
+  const [项目们, 段们, 到们, 退们, 手们, 钱们, 合同们] = await Promise.all([
     分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: 项目列 })),
     分段查(ids, (段) => prisma.entPaymentStage.findMany({ where: { projectId: { in: 段 }, voidedAt: null }, orderBy: [{ sort: "asc" }, { id: "asc" }] })),
     分段查(ids, (段) => prisma.entProjectPayment.findMany({ where: { projectId: { in: 段 } }, orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }, { id: "asc" }] })),
     分段查(ids, (段) => prisma.entRefund.findMany({ where: { projectId: { in: 段 } } })),
     分段查(ids, (段) => prisma.entPaymentAlloc.findMany({ where: { projectId: { in: 段 }, manual: true } })),
     分段查(ids, (段) => prisma.entProjectFinance.findMany({ where: { projectId: { in: 段 } } })),
+    多合同开着() ? 分段查(ids, (段) => prisma.entProjectContract.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, status: true } })) : [],
   ]);
+  const 有作废 = new Set(合同们.filter((c) => c.status === "作废").map((c) => c.projectId)), 还有效 = new Set(合同们.filter((c) => c.status !== "作废").map((c) => c.projectId));
   const 财务 = 在职财务们(org), 管 = 在职管理员们(org);
   const 出: 提醒条[] = [];
   for (const p of 项目们) {
     const f = 钱们.find((x) => x.projectId === p.id);
     if (f?.platformOrder || f?.actualSettledAt || 停了(p, f)) continue;
+    // 取消已核（约定留下的）、结算已确认的，应收不看合同，照催
+    if (有作废.has(p.id) && !还有效.has(p.id) && f?.cancelStatus !== "已核" && p.settleStatus !== "已确认") continue;
     const 段 = 段们.filter((s) => s.projectId === p.id);
     // 登记了就算收过，不拿付过的钱去催人；打开后登记、还没确认的由「到账等确认」提醒财务（「财务确认」关着时也不会误催）
     const 款: (到账 & { 归: "新加的" | "原来的" })[] = 到们.filter((r) => r.projectId === p.id).map((r) => ({ id: r.id, 金额分: 分(r.amount), 币种: r.currency, 汇率: r.fxRate, 已确认: true, 时刻: r.paidAt.getTime(), 归: r.part === "新加的" ? "新加的" : "原来的" }));

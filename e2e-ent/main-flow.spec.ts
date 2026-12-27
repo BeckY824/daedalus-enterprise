@@ -212,7 +212,9 @@ test("线索分配：老板、销售管理、市场管理有「分配」，销�
   // 11-15 起确认键直接写「分给 某某」（原型 pr.assign），分成了不弹顶部提示：弹窗收起、结果写回那一行「已分给 某某 ✓」
   await 弹窗.getByRole("button", { name: `分给 ${种.名字.销售2}`, exact: true }).click();
   await expect(弹窗).toBeHidden();
-  await expect(正文.getByText(`已分给 ${种.名字.销售2} ✓`)).toBeVisible();
+  // 结果签里的 ✓ 是图标，不是字
+  await expect(正文.locator(".assign-done")).toHaveText(`已分给 ${种.名字.销售2}`);
+  await expect(正文.locator(".assign-done svg")).toBeVisible();
 
   const 销售2 = await db.user.findFirstOrThrow({ where: { email: 账号.销售2 } });
   expect((await db.project.findFirstOrThrow({ where: { name: "线索甲" } })).ownerId).toBe(销售2.id);
@@ -405,7 +407,8 @@ test("手机（飞书里打开）：登录回到要去的页，首页有拍名�
     await page.getByPlaceholder("登录密码").fill(种.密码);
     await page.getByRole("button", { name: /登\s*录/ }).click();
     // 看路径，不看整串：登录页自己的网址 /login?next=/projects 也含 /projects
-    await page.waitForURL((u) => u.pathname === "/projects");
+    // T-1214：/projects 并进客户页的「项目」视图
+    await page.waitForURL((u) => u.pathname === "/customers" && u.searchParams.get("view") === "projects");
     await page.goto("/dashboard");
     await expect(page.locator('input[type="file"][capture="environment"]').first()).toBeAttached();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -438,7 +441,8 @@ test("项目公海：原负责人看不到公海里的项目；客户在公海�
   await expect(正文.getByText("这位客户在客户公海里，项目不能单独领、分或转：请先到客户公海领取或分配这位客户", { exact: true })).toBeVisible();
   await expect(正文.getByText(/你是原负责人/)).toHaveCount(0);
   // 11-12 起项目的「领取」收进页头「项目操作 ▾」（11-21 教练点评改版 PR1 合进「更多操作 ▾」）：领不了时那一项灰着（aria-disabled）
-  await 正文.getByRole("button", { name: /更多操作/ }).click();
+  // 页上还有联系人、项目行自己的「…更多操作」钮，只认页头这颗
+  await 正文.getByTestId("rec-more-ops").click();
   await expect(page.getByRole("menuitem", { name: /领\s*取/ })).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
 

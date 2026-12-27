@@ -40,8 +40,8 @@
 .pipe-top.pipe-top-hint { margin-bottom: var(--s1); }
 /* 滑到头：这一行照留（看板不上下跳），按钮藏起来、点不到（ProjectsView 还有列）。
    antd 按钮是 transition: all，连 visibility 也过渡——变 hidden 要等过渡走完（约 0.2s），这期间按钮还看得见；
-   到头这一下不要过渡，立刻藏（11-12 用例偶发「visible ≠ hidden」就是这个） */
-.pipe-more-right.pipe-more-end { visibility: hidden; pointer-events: none; transition: none; }
+   到头这一下不要过渡，立刻藏；前面带 :root 才压得过 10-feel.css 的 :root .ant-btn（11-12 用例偶发「visible ≠ hidden」就是这个） */
+:root .pipe-more-right.pipe-more-end { visibility: hidden; pointer-events: none; transition: none; }
 .pipe-top.pipe-top-hint > .pipe-more-right.ant-btn { height: auto; padding-block: 0; font-size: var(--fs-note); line-height: var(--lh); }
 .pipe-col { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s3); min-height: 220px;
   transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }

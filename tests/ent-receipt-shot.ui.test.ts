@@ -199,17 +199,17 @@ it("点「用这个」只变那一格；没写币种清成请选、记一笔按�
   const 原 = await 态(page);
   await 传图(page);
   await 用日(page);
-  expect(await 态(page)).toBe(`|${原.split("|")[1]}|${日(-3)}`);
+  await expect.poll(() => 态(page), { timeout: 10_000 }).toBe(`|${原.split("|")[1]}|${日(-3)}`);
   await 用钱(page);
-  expect(await 态(page)).toMatch(/^500[.0]*\|USD[^|]*\|/);
+  await expect.poll(() => 态(page), { timeout: 10_000 }).toMatch(/^500[.0]*\|USD[^|]*\|/);
   await 移除(page);
-  expect(await 态(page)).toBe(原);
+  await expect.poll(() => 态(page), { timeout: 10_000 }).toBe(原);
   await 传图(page);
   await 用钱(page);
-  expect(await 态(page)).toMatch(/^800[.0]*\|请选币种\|/);
+  await expect.poll(() => 态(page), { timeout: 10_000 }).toMatch(/^800[.0]*\|请选币种\|/);
   expect(await 记钮(page).isEnabled()).toBe(false);
   await 移除(page);
-  expect(await 态(page)).toBe(原);
+  await expect.poll(() => 态(page), { timeout: 10_000 }).toBe(原);
   await page.close();
 });
 

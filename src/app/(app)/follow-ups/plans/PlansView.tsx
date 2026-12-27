@@ -450,7 +450,7 @@ export default 看别人时收(function PlansView({
   async function 完成(x: 事项) {
     记错(x.key, null);
     set刚完成((v) => [...v, x.key]);
-    const r = x.kind === "plan" ? await completePlan(x.id) : await toggleTask(x.id, true);
+    const r = await (x.kind === "plan" ? completePlan(x.id) : toggleTask(x.id, true)).catch(() => ({ ok: false as const, error: "" })); // 断网：勾退回、写原因
     if (!r.ok) {
       // 被挡：勾退回去，原因写在这一行上，不提示成功
       set刚完成((v) => v.filter((k) => k !== x.key));

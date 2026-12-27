@@ -115,6 +115,11 @@ async function 量(page: Page, 根: string, 标签: string) {
     if (!根元素) return 结果;
     const 框 = 根元素.getBoundingClientRect();
     Object.assign(结果, { 根宽: Math.round(框.width), 根左: Math.round(框.left), 根右: Math.round(框.right), 根scrollWidth: 根元素.scrollWidth, 根clientWidth: 根元素.clientWidth });
+    // 滚动条伸进页边（子元素带负右外边距，styles/14-cust-detail-d.css 的 .rec -14px）：撑出的正好等于它才放行，连带外层同样撑出那么多的也算
+    const 让边 = (e: Element): boolean => {
+      const 差 = e.scrollWidth - e.clientWidth;
+      return Array.from(e.children).some((c) => Math.abs(parseFloat(getComputedStyle(c).marginRight) + 差) <= 1 || (c.scrollWidth - c.clientWidth === 差 && 让边(c)));
+    };
     for (const el of Array.from(根元素.querySelectorAll<HTMLElement>("*"))) {
       const b = el.getBoundingClientRect();
       if (!b.width) continue;
@@ -129,7 +134,7 @@ async function 量(page: Page, 根: string, 标签: string) {
       if (在横滚里) continue;
       if (b.right > 框.right + 1 || b.left < 框.left - 1) 结果.超出根.push(名);
       const 样式 = getComputedStyle(el);
-      if (el.scrollWidth > el.clientWidth + 1 && 样式.overflowX === "visible" && 样式.display !== "inline") 结果.自身溢出.push(名);
+      if (el.scrollWidth > el.clientWidth + 1 && 样式.overflowX === "visible" && 样式.display !== "inline" && !让边(el)) 结果.自身溢出.push(名);
     }
     return 结果;
   }, 根);
@@ -288,12 +293,12 @@ test("A2 只负责项目的人在计划页：名下事项能完成、不弹记�
   await 登录(page, 丙.email);
   await page.goto("/follow-ups/plans");
   const 正文 = page.getByRole("main");
-  const 行 = 正文.locator(".plan-row", { hasText: `丙有项目${后缀}计划` });
+  const 行 = 正文.locator("li.kit-row", { hasText: `丙有项目${后缀}计划` });
   await expect(行).toBeVisible();
-  await expect(行.locator(".plan-row-act")).toHaveCount(1);
+  await expect(行.locator(".kit-row-act")).toHaveCount(1);
   await expect(行.locator(`a[href="/customers/${客户A}"]`)).toHaveCount(0);
   const 计划 = await db.followPlan.findFirstOrThrow({ where: { subject: `丙无项目${后缀}计划` } });
-  await 正文.getByRole("button", { name: `完成 丙无项目${后缀}计划` }).click();
+  await 正文.getByRole("button", { name: `标完成：丙无项目${后缀}计划` }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect.poll(async () => (await db.followPlan.findUniqueOrThrow({ where: { id: 计划.id } })).done).toBe(true);
 });
@@ -332,7 +337,9 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
   // 11-15 起确认键直接写「分给 某某」（原型 pr.assign），分成了不弹顶部提示：弹窗收起、结果写回那一行「已分给 某某 ✓」
   await 弹窗.getByRole("button", { name: `分给 ${丁.name}`, exact: true }).click();
   await expect(弹窗).toBeHidden();
-  await expect(正文.getByText(`已分给 ${丁.name} ✓`)).toBeVisible();
+  // 结果签里的 ✓ 是图标，不是字
+  await expect(正文.locator(".assign-done")).toHaveText(`已分给 ${丁.name}`);
+  await expect(正文.locator(".assign-done svg")).toBeVisible();
   expect((await db.customer.findUniqueOrThrow({ where: { id: 客户 } })).salesOwnerId).toBe(丁.id);
   expect((await db.project.findUniqueOrThrow({ where: { id: 线索 } })).ownerId).toBe(丁.id);
   expect((await db.task.findUniqueOrThrow({ where: { id: 活1.待办 } })).ownerId).toBe(市场乙.id);
@@ -347,7 +354,7 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
 
   // 计划页：进不了客户，记不了沟通，直接勾完，不弹记沟通的小框
   await page.goto("/follow-ups/plans");
-  const 勾计划 = 正文.getByRole("button", { name: `完成 市场一${后缀}计划` });
+  const 勾计划 = 正文.getByRole("button", { name: `标完成：市场一${后缀}计划` });
   await expect(勾计划).toBeVisible();
   await 勾计划.click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -357,11 +364,11 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
   expect(市场链接.filter((x) => x.href.includes(客户))).toEqual([]);
   // 列表上没有改、删的入口
   await page.goto("/follow-ups/plans");
-  const 行 = 正文.locator(".plan-row", { hasText: `市场二${后缀}计划` });
+  const 行 = 正文.locator("li.kit-row", { hasText: `市场二${后缀}计划` });
   await expect(行).toBeVisible();
   console.log(`市场成员计划行按钮：${JSON.stringify(await 行.getByRole("button").evaluateAll((们) => 们.map((b) => b.getAttribute("aria-label") ?? b.textContent)))}`);
-  await expect(行.getByRole("button", { name: /删除|编辑|改|排下一次/ })).toHaveCount(0);
-  await expect(行.locator(".plan-row-act")).toHaveCount(0);
+  await expect(行.getByRole("button", { name: /更多操作|删除|编辑|改期|排下一次/ })).toHaveCount(0);
+  await expect(行.locator(".kit-row-act")).toHaveCount(0);
   await expect(行.locator(`a[href="/customers/${客户}"]`)).toHaveCount(0);
   // 客户详情进不去（P-看-06）
   await page.goto(`/customers/${客户}`);
@@ -398,7 +405,7 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
   await page.goto("/follow-ups/plans");
   await 正文.getByText("全部成员", { exact: true }).click();
   await expect(正文.getByText(`市场二${后缀}计划`).first()).toBeVisible();
-  await expect(正文.getByRole("button", { name: `完成 市场二${后缀}计划` })).toHaveCount(0);
+  await expect(正文.getByRole("button", { name: `标完成：市场二${后缀}计划` })).toHaveCount(0);
   expect((await db.followPlan.findUniqueOrThrow({ where: { id: 活2.计划 } })).done).toBe(false);
 });
 
@@ -456,7 +463,8 @@ test("A5 批量自动分配同客户多线索：结果行写已随客户，归�
     await expect(结果).toHaveCount(4);
     const 字 = await 结果.allInnerTexts();
     console.log(`批量结果行 ${宽}：${JSON.stringify(字.map((x) => x.slice(-40)))}`);
-    expect(字.filter((x) => /^已分给 .+ ✓$/.test(x.trim()))).toHaveLength(4);
+    expect(字.filter((x) => /^已分给 \S/.test(x.trim()))).toHaveLength(4);
+    await expect(page.locator(`${结果根} .assign-done svg`)).toHaveCount(4);
     expect(字.filter((x) => x.includes("（随客户）"))).toHaveLength(2);
     await 量(page, `${结果根} .assign-done`, `结果格 ${宽}`);
 

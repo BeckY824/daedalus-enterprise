@@ -144,7 +144,7 @@ it("G1：回收站开关 = 入池方式「无效客户」（地址栏 quick 改�
     await 钮.click();
     expect(await page.evaluate(() => (window as unknown as { __去: string[] }).__去.map((u) => new URL(u, location.href).searchParams.get("quick")))).toEqual(["无效客户"]);
     expect(await 钮.getAttribute("aria-pressed")).toBe("true");
-    expect(await 色(page, ".pool-bin", "background-color")).toBe(await page.evaluate(() => { const d = document.createElement("i"); d.style.backgroundColor = "var(--panel)"; document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }));
+    expect(await 色(page, ".pool-bin", "background-color")).toBe(await page.evaluate(() => { const d = document.createElement("i"); d.style.backgroundColor = "var(--sel-bg)"; document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }));
     // 和入池方式下拉联动（同一个值）
     expect(await page.locator(".pool-fl .ant-select").first().innerText()).toContain("公海回收站");
     expect(errors).toEqual([]);

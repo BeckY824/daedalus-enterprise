@@ -2,9 +2,9 @@
 /** 项目页「发货」卡（T-1056）：负责人申请、撤回、签收，财务放行、退回。按钮显不显只认服务端读法回的「能」 */
 import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
+import { useBusyRefresh } from "@/lib/busy-refresh";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { useRouter } from "next/navigation";
 import { Button, Card, Input, Segmented } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
 import { 给人看的错 } from "@/lib/action-error";
@@ -24,7 +24,6 @@ type 框 = { k: "申请"; 改: boolean } | { k: "存货" } | { k: "原因"; 动:
 const 空申请 = { expectedDay: "", method: "叫车", address: "", receiverName: "", receiverPhone: "", content: "" };
 
 export default function ShipmentCard({ projectId, 数据 }: { projectId: string; 数据: 发货卡数据 }) {
-  const router = useRouter();
   const 看 = useViewAs();
   const { 能 } = 数据;
   const 当 = 数据.单们.find((x) => x.id === 数据.当前) ?? null;
@@ -33,7 +32,7 @@ export default function ShipmentCard({ projectId, 数据 }: { projectId: string;
   const [框, set框] = useState<框 | null>(null);
   const [错, set错] = useState<string | null>(null);
   const [话, set话] = useState<string | null>(null);
-  const [忙, set忙] = useState(false);
+  const [忙, set忙, 刷新] = useBusyRefresh(false);
   const [申, set申] = useState(空申请);
   const [因, set因] = useState("");
   const [提, set提] = useState({ pickupAt: "", note: "" });
@@ -55,7 +54,7 @@ export default function ShipmentCard({ projectId, 数据 }: { projectId: string;
         set框(null);
         set话(r.提示 ?? (r.还差?.length ? `进程没往下走，还差：${r.还差.join("、")}` : null));
       } else set错(r.error ?? 没说原因);
-      router.refresh();
+      刷新();
     } catch (e) {
       set错(给人看的错(e, 没说原因, "保存"));
     } finally {

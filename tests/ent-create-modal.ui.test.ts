@@ -898,6 +898,34 @@ it("号码查出是自己的老客户：客户资料只读摆出带客户页链�
   } finally { await page.close(); }
 });
 
+it("T-1279 号码撞到自己名下两位：不预选、一位一行；点第二行记到第二位；换号码再填原号还列两位", async () => {
+  const 名下 = [{ id: "c9", name: "示例科技公司", 附注: "示例科技公司" }, { id: "c10", name: "样例贸易", 附注: "样例贸易" }];
+  const page = await 开(1280, { ...自己的, ...撞回("我的通讯录已有", { id: "c9", name: "示例科技公司", salesOwnerName: "我自己", 名下 }) });
+  try {
+    const 框 = await 填号(page, "13800000009");
+    const 列 = 框.getByTestId("attach-mine-many");
+    await 列.waitFor();
+    expect(await 框.getByTestId("number-verdict").innerText()).toContain("请选一位");
+    expect(await 框.getByTestId("wizard-own-info").count()).toBe(0);
+    expect(await 列.getByRole("button", { name: "记到这位" }).count()).toBe(2);
+    expect(await 框.getByRole("link", { name: "打开它" }).count()).toBe(0);
+    await 列.getByRole("button", { name: "记到这位" }).nth(1).click();
+    await 框.getByTestId("wizard-own-info").waitFor();
+    await 框.getByRole("button", { name: "换号码" }).click();
+    await 填号(page, "13800000009");
+    await 列.waitFor();
+    expect(await 列.getByRole("button", { name: "记到这位" }).count()).toBe(2);
+    await 列.getByRole("button", { name: "记到这位" }).nth(1).click();
+    await 框.getByTestId("wizard-own-info").waitFor();
+    expect(await 框.getByRole("link", { name: "打开客户页" }).getAttribute("href")).toBe("/customers/c10");
+    await 框.getByLabel("沟通内容").fill("要加一套");
+    await 框.getByRole("button", { name: "给老客户加项目" }).click();
+    await expect.poll(async () => (await 交过(page, "给客户建项目")).length).toBe(1);
+    expect((await 交过(page, "给客户建项目"))[0]).toMatchObject({ customerId: "c10", 项目: { name: "样例贸易" } });
+    for (const 名 of ["建档向导", "建档只建客户"]) expect(await 交过(page, 名)).toHaveLength(0);
+  } finally { await page.close(); }
+});
+
 it("老客户加项目：首条沟通必填（缺了在那一格说）；同名项目提示一次，再点才建，换了名字重新提示；建成清草稿", async () => {
   const page = await 开(1280, { ...自己的, __同名: true });
   try {

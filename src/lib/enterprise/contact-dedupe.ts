@@ -48,6 +48,7 @@ import { 是市场角色 } from "./permissions";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 我名下同号 } from "./contact-dedupe-mine";
 /** ContactMethod.kind：号码类型 → 库里的写法。二维码没有号，不进子表 */
 export const 号码库类型 = { 手机号: "phone", 邮箱: "email", 微信: "wechat", 旺旺ID: "wangwang" } as const satisfies Partial<Record<号码类型, string>>;
 /** 反过来：ContactMethod.kind → 号码类型（只有这四类走建档查重、能当客户的企业号码；座机、WhatsApp 这些没有） */
@@ -282,6 +283,8 @@ export async function 回收站撞没撞(db: 库, 号: 验好的号): Promise<�
 /** 给人看的撞到的那位：和 checkDuplicate 的 DuplicateHit 一个样子 */
 export type 撞到的人 = {
   id: string | null; name: string | null; school: string | null; salesOwnerName: string; createdAt: string | null;
+  /** 「我的通讯录已有」且我名下（不在公海）同号的不止一位时，全部列出、建档最早在前（T-1279）：让人自己选记到哪位 */
+  名下?: { id: string; name: string; 附注: string }[];
   customerNo?: number | null;
   /** 负责人已离职（11-03 C4-5）：该找谁（他在职的直属上级，没有就「系统管理员」）。在职的没有这格 */
   负责人已离职找?: string;
@@ -351,7 +354,10 @@ export async function 撞号结论(db: 库, ids: string[], 我: string, 读的�
     salesOwnerName: 同事,
     createdAt: 看得见 ? 挑.createdAt.toISOString() : null,
   };
-  if (挑.salesOwnerId === 我 && !挑.pool) return { 状态: "我的通讯录已有", 提示: 查重提示.我的通讯录已有, 撞 };
+  if (挑.salesOwnerId === 我 && !挑.pool) {
+    const 名下 = await 我名下同号(db, ids, 我, 打);
+    return { 状态: "我的通讯录已有", 提示: 查重提示.我的通讯录已有, 撞: 名下.length > 1 ? { ...撞, 名下 } : 撞 };
+  }
   // 公海里标了无效的（M-权限-03、X-137）：不能领不能分，单独提示，由能恢复的人恢复；仍按「公海待捞」走，别的入口认这一格
   if (挑.pool && 挑.poolInvalidAt) return { 状态: "公海待捞", 提示: 查重提示.已标无效, 撞, 已标无效: true };
   if (挑.pool) return { 状态: "公海待捞", 提示: 查重提示.公海待捞, 撞, ...((await 我回避的(db, 挑, 我)) ? { 原负责人是我: true as const, ...(!挑.pool.userId && 挑.pool.reason === 恢复进公海理由 ? {} : { 代退: 按进公海记录定来由(挑.pool.userId, 挑.pool.reason, 我) || undefined }) } : {}) };

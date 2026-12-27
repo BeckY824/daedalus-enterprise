@@ -38,6 +38,7 @@ import { 对得上的方式, 方式对类型 } from "@/lib/follow-method";
 import { useFormGuard } from "@/lib/form-guard";
 import { 卡点类型们, 影响等级们, 原因最多, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { 选沟通附件 } from "@/components/FollowAttachments";
+import { useFollowResend } from "@/components/FollowAttachResend";
 import { 短沟通话of, 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import { MeaningNote, 意义话of, 内容没动不说, 首条状态条, 首条状态条要出, 拦与状态同因 } from "@/components/FollowMeaningLine";
@@ -162,6 +163,7 @@ export default function FollowUpForm({
   open,
   onClose, 跳过, 跳着, 抬头,
   onSaved,
+  附件补上了,
   customerId: 给定客户,
   预选客户,
   record,
@@ -184,6 +186,8 @@ export default function FollowUpForm({
   onClose: () => void; 跳过?: React.MouseEventHandler<HTMLElement>; 跳着?: boolean; 抬头?: React.ReactNode; // 「先不填，下一位」、框顶那一行（T-1073）
   /** 新记一条保存成功时带上新沟通的 id（记录页用它就地读回这一条，沟通记录计数立即 +1；改旧的不带） */
   onSaved: (新id?: string) => void;
+  /** 没传上的截图后来补传成了（T-1262）：记录页就地重读这一条 */
+  附件补上了?: (id: string) => void;
   /** 记录页上给定；跟进页上不给，改由表单第一格挑 */
   customerId?: string;
   /** 不给 customerId 时预填的那一位（从某位客户带过来的） */
@@ -226,7 +230,7 @@ export default function FollowUpForm({
    * 勾着「同时完成」保存之后，服务端已一并完成，由记录页显示提示（带撤销和排下一次）。
    * 不给（跟进页上挑人时）就由这张表单自己完成，提示条里带撤销和去他记录页的路
    */
-  完成了计划?: (p: { id: string; subject: string; plannedAt: string; method: string }, 已完成?: boolean) => void;
+  完成了计划?: (p: { id: string; subject: string; plannedAt: string; method: string }, 已完成?: boolean, 欠附件?: boolean) => void;
   /**
    * 给定的这位档案里填了 WhatsApp 号：新建时类型默认 WhatsApp（2026-10-17 PR26 手测，和手机上一样）。
    * 挑人时看挑中那位的（近况.有WhatsApp）
@@ -329,6 +333,7 @@ export default function FollowUpForm({
   const 更多区 = useRef<HTMLDivElement>(null);
   const [卡点, set卡点] = useState<卡点值>(空卡点);
   const [附件们, set附件们] = useState<File[]>([]);
+  const 留着再传 = useFollowResend();
   // 选了下一步时间就预演回收日：和项目详情同一个算法，算不准（没底子）就不写
   const 预演 = 项目模式 && 须知 ? 预演回收日(须知.回收预演, 沟通时刻?.format("YYYY-MM-DD"), 下一步时刻 ? 下一步时刻.format("YYYY-MM-DD") : null) : null;
 
@@ -734,7 +739,7 @@ export default function FollowUpForm({
           撤销: async () => {
             const u = await completePlan(要收口.id, false).catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没撤销成，请稍后重试") }));
             void window.desktopReminders?.刷新();
-            router.refresh();
+            if (u.ok) router.refresh();
             return u;
           },
           另一个动作: { 话: `去${名}的记录页`, 做: () => 去页.push(`/customers/${谁}`) },
@@ -767,20 +772,16 @@ export default function FollowUpForm({
       },
     }, 附件们.map((f) => [f.name, f.size])));
     if (!res.ok) return res;
-    if ("已认回" in res) router.refresh();
+    if ("已认回" in res && !附件们.length) router.refresh();
     const 话们: { 话: string; 错?: boolean }[] = [];
-    if (附件们.length) {
-      const 错 = await 录音.传(res.id, 附件们, () => router.refresh());
-      if (错.length) 话们.push({ 话: `售后回访已记下，${错.length} 个截图 / 录音没存上（${错[0]}），请到项目里补一下`, 错: true });
-      if (错.length < 附件们.length) router.refresh();
-    }
+    const 欠附件 = 附件们.length > 0 && await 传附件们(res.id);
     resetAi(true);
     守.存好了();
     const 短 = 短沟通话of(res);
     提醒未计入(res, undefined, v.content);
     if (短) 话们.push({ 话: 短 });
     if ("下次计划id" in res && res.下次计划id && 下次) 话们.push({ 话: `下次回访排在 ${下次.format("M 月 D 日")}` });
-    if (要收口 && !只读 && 完成了计划) 收尾.current = () => { onSaved(res.id); 完成了计划(要收口, true); };
+    if (要收口 && !只读 && 完成了计划) 收尾.current = () => { onSaved(res.id); 完成了计划(要收口, true, 欠附件); };
     else {
       if (要收口 && !只读) 话们.push({ 话: `计划「${要收口.subject}」一并完成` });
       if (("下次计划id" in res && res.下次计划id) || 要收口) void window.desktopReminders?.刷新();
@@ -788,6 +789,20 @@ export default function FollowUpForm({
     }
     存后说(话们);
     return { ok: true };
+  }
+
+  /**
+   * 沟通记下以后传截图录音。走 /api/attachments（fetch，不会重渲染）：记沟通回包里带回来的那一版还没有它们，
+   * 记录页 onSaved 不再 router.refresh（跳转优化 PR-B），没勾待办、计划时后面就没有动作再刷，全传上了刷一次（审查 11-25）。
+   * 有没传上的（含纪要原文）：不刷新（断着网一刷就是浏览器错误页），留着文件给「再传一次」，回 true（T-1262）
+   */
+  async function 传附件们(id: string) {
+    const 没成: File[] = [], 刷 = () => { router.refresh(); 附件补上了?.(id); };
+    let 原文欠 = false;
+    const 错 = await 录音.传(id, 附件们, 刷, 没成, () => { 原文欠 = true; });
+    if (没成.length) 留着再传(id, 没成, 错, 刷, 没成.length < 附件们.length);
+    else if (!原文欠) router.refresh();
+    return 没成.length > 0 || 原文欠;
   }
 
   /**
@@ -812,19 +827,11 @@ export default function FollowUpForm({
     const r = await 记项目沟通Action(v.projectId, 参, 须知.卡点默认 ? 卡点 : undefined, 附件们.length ? 附件of(附件们) : undefined, 谁);
     if (!r.ok) return { ...r, error: "error" in r && r.error ? r.error : "没记上，请刷新后重试" };
     // 同项目详情的出口：沟通已存好，再异步请「补画像」建议卡（售后回访这条路不走这里）
-    守.存好了(); 草稿停.current = true; if ("已认回" in r) router.refresh(); // 沟通已记下：之后断网也不再记一遍
+    守.存好了(); 草稿停.current = true; if ("已认回" in r && !附件们.length) router.refresh(); // 沟通已记下：之后断网也不再记一遍
     请画像建议(v.projectId, r.followUpId);
     const 没存上: string[] = [];
-    if (附件们.length && r.followUpId) {
-      const 错 = await 录音.传(r.followUpId, 附件们, () => router.refresh());
-      if (错.length) 没存上.push(`${错.length} 个截图 / 录音（${错[0]}）`);
-      /*
-        截图录音走 /api/attachments（fetch，不会重渲染）：记项目沟通Action 回包里带回来的那一版还没有它们。
-        记录页 onSaved 不再 router.refresh（跳转优化 PR-B），没勾待办、计划时后面就没有动作再刷，新的那条显示不出截图（审查 11-25）。
-        真传上了才刷一次
-      */
-      if (错.length < 附件们.length) router.refresh();
-    }
+    if (附件们.length && r.followUpId) await 传附件们(r.followUpId);
+    else if (附件们.length) router.refresh();
     const 步们: 后步[] = 只读 ? [] : [
       ...(extras?.tasks.filter((x) => x.checked) ?? []).map((t, i) => ({ 类: "待办", 做: () => saveTask({ customerId: 谁, title: t.title, dueAt: t.dueAt, 提交号: `${参.提交号}-t${i}` }) })),
       ...(extras?.plan?.checked ? [{ 类: "下次计划", 做: ((p) => () => savePlan({ customerId: 谁, subject: p.subject, plannedAt: p.plannedAt, method: p.method, 提交号: `${参.提交号}-p` }))(extras.plan) }] : []),

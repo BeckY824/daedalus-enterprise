@@ -29,7 +29,7 @@ describe("别人名下的待办：标「他人」+ 负责人名字，不进我�
 describe("别人名下的待办能不能动跟服务端 客户事项挡 一致", () => {
   it("page：可操作 用服务端那一句（客户事项挡of）收紧，挡着的人本人名下的也不给改删", () => {
     // 取挡话收进了 follow-perm 的 页面客户事项挡：页面只调它，它里面仍是服务端那一句
-    expect(page).toContain('const { 事项挡话, 事项锁改删 } = 企 ? await 计("改联系人权限", 页面客户事项挡(me, customer, 组织))');
+    expect(page).toContain('const { 事项挡话, 事项锁改删 } = 企 ? await 计("改联系人权限", 页面客户事项挡(me, customer, 组织, 项目行P))');
     const 挡 = 读("src/lib/enterprise/follow-perm.ts").split("export async function 页面客户事项挡")[1].split("\n}")[0];
     expect(挡).toContain("await 客户事项挡of(me,");
     expect(挡).toContain("return { 事项挡话, 事项锁改删: !!事项挡话 && !c.pool };");

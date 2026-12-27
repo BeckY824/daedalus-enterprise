@@ -30,6 +30,17 @@ export async function 按身份写<T>(岗位: 指定人岗位, me: 谁, org: 组
  * 写仍只限这一个项目（核财务板块写段）。段里要读这个项目的地方调用方自己包 看全部
  */
 export async function 按单办<T>(me: 谁, org: 组织 | null, projectId: string, fn: () => Promise<T>): Promise<T> {
+  return 按单办多(me, org, [projectId], fn);
+}
+/** 按单办 的多项目版（一批平台单）：同一套规矩，项目们 也得是调用方从库里认过的 */
+export async function 按单办多<T>(me: 谁, org: 组织 | null, 项目们: readonly string[], fn: () => Promise<T>): Promise<T> {
   if (!能办("财务", me, org)) throw new Error(不能办话);
-  return 财务板块写("财务", [projectId], fn);
+  return 财务板块写("财务", [...new Set(项目们)], fn);
+}
+
+const 可预期 = new Set([不能办话, 公海话, 看不到项目话]);
+/** 上面几个抛出的拒绝话回给页面（server action 里抛出去，线上页面拿不到原话）；别的错照旧抛 */
+export function 接拒(e: unknown): { ok: false; error: string } {
+  if (e instanceof Error && 可预期.has(e.message)) return { ok: false, error: e.message };
+  throw e;
 }

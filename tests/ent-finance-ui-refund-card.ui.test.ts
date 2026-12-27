@@ -13,7 +13,7 @@ let browser: Browser, bundle: string;
 const 动作 = ["确认退款", "作废退款单", "撤销退款确认", "发起退款Action", "退回退款Action", "撤回退款Action", "确认取消Action", "改留下金额Action"];
 const 假件: Plugin = { name: "stub", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
-  stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){return new Promise((r)=>setTimeout(r,80))}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
   stub(/refund-actions$/, 动作.map((n) => `export const ${n}=async(...a)=>{(window.__调||=[]).push('${n}');return {ok:true}};`).join(""));
   b.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData as string, loader: "jsx", resolveDir: process.cwd() }));

@@ -42,7 +42,7 @@ import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import TimelineList, { ProcessDone, ContactPick, KindPick, PhoneGlance } from "./Timeline"; import { 记项目进程Action } from "../process-actions";
 import { 默认进程类型, 记为进程钮, 沟通提示, 进程提示, type 进程行, type 进程类型 } from "@/lib/project/process-note-words";
-import TalkRow from "./TalkRow";
+import TalkRow from "./TalkRow"; import { useFollowResend } from "@/components/FollowAttachResend";
 import FollowMeaningLine, { 内容没动不说 } from "@/components/FollowMeaningLine"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
@@ -889,7 +889,7 @@ export default 看别人时收(function ProjectDetail({
         if (r.提示) 就地.warning([话, 推, r.提示].filter(Boolean).join("；"));
         else if (话 || 推) 就地.success([话, 推].filter(Boolean).join("；"));
         // 改节点改成了的，服务端回话里已带整页重画（T-0854）；别的照旧自己刷
-        if (!(选?.节点动作 && r.变了)) router.refresh();
+        if (!(选?.节点动作 && r.变了) && !选?.不刷新) router.refresh();
       }
       return r.ok;
     } catch (e) {
@@ -2395,7 +2395,7 @@ export default 看别人时收(function ProjectDetail({
       )}
 
       {后果框}
-      {(p.能记沟通 || p.能记售后回访) && 记一条开着 && <RecordFollowModal p={p} 售后={!p.能记沟通 && !!p.能记售后回访} 外贸={外贸精简(b)} 卡点默认={!p.能记沟通 ? null : 卡点?.能发 ? 卡点.默认 : null} 卡点原因们={卡点?.原因们 ?? []} 初录音={frec.号} onClose={() => { set记一条开着(false); frec.清(); }} 记了进程={() => { set记完进程(true); set看全部沟通(false); set沟通开(true); set跳次((n) => n + 1); }} 联系人们={p.可选联系人 ?? 联系人们} 跑={跑} 回执={就地} 回处={嵌入 && p.customer ? 客户页项目地址(p.customer.id, p.id) : undefined} />}
+      {(p.能记沟通 || p.能记售后回访) && 记一条开着 && <RecordFollowModal p={p} 售后={!p.能记沟通 && !!p.能记售后回访} 外贸={外贸精简(b)} 卡点默认={!p.能记沟通 ? null : 卡点?.能发 ? 卡点.默认 : null} 卡点原因们={卡点?.原因们 ?? []} 初录音={frec.号} onClose={() => { set记一条开着(false); frec.清(); }} 记了进程={() => { set记完进程(true); set看全部沟通(false); set沟通开(true); set跳次((n) => n + 1); }} 联系人们={p.可选联系人 ?? 联系人们} 跑={跑} 回执={就地} 改了沟通={嵌入?.改了沟通} 回处={嵌入 && p.customer ? 客户页项目地址(p.customer.id, p.id) : undefined} />}
 
       <Modal
         open={!!异常框}
@@ -2869,7 +2869,7 @@ function 存录入模式(v: 录入模式) {
   try { if (v === "AI") localStorage.setItem(录入模式键, "AI"); else localStorage.removeItem(录入模式键); } catch { /* 无痕、禁用：只这一次 */ }
 }
 
-function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认, 卡点原因们 = [], onClose, 记了进程, 联系人们, 跑, 回执, 回处 }: {
+function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认, 卡点原因们 = [], onClose, 记了进程, 联系人们, 跑, 回执, 回处, 改了沟通 }: {
   /** 记成了项目进程（T-0727）：没记沟通，接力、画像建议这些都不跟 */
   记了进程: () => void;
   联系人们: 联系人[];
@@ -2889,7 +2889,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
   /** 记完框就关：回执（短沟通、卡点生成 / 没生成、附件没传上）写在详情正文底部的就地小条 */
   回执: 就地回执;
   /** AI 任务列表里点这条回哪：嵌在客户页时就是这一页（客户页 + ?project，跳转优化 PR-A：不经过 /projects/<id> 再跳）；不给 = /projects/<id> */
-  回处?: string;
+  改了沟通?: (id: string) => void; 回处?: string;
 }) {
   const 能选类型 = 跟进类型们(外贸).filter((t) => t.value !== "TASK" && t.value !== "REMIND");
   /** D4 · M7-b：「保存」一直能点、格子下报红 */
@@ -2946,7 +2946,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
   // 11-19：卡点只留类型、影响、阻碍原因（选了类型必填）；标题、卡在哪儿去掉
   const [卡点原因, set卡点原因] = useState<string[]>([]);
   const [附件们, set附件们] = useState<File[]>([]);
-  const router = useRouter();
+  const router = useRouter(), 留着再传 = useFollowResend();
   // ---- AI 录入（10-29 P6）：粘原话 → 复用客户页「跟进速记」那条解析（parseFollowUpDraft，同一个模型、同一份额度）→ 只往格子里预填，
   // 人核对后点「记下」才写库；解析本身不写任何业务表。企业版、配了模型、看得到客户才给
   const 给AI = !!(p.企业版 && p.aiEnabled && p.customer);
@@ -3090,7 +3090,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     const 报错 = (话: string | null) => set交错(话 === 刷新再提交话 ? `${话}（${附件们.length ? "填的字刷新后还在，截图 / 录音要重新选" : "填的内容刷新后还在"}）` : 话);
     const ok = await 跑(async () => (回.r = await 记项目沟通Action(p.id, 售后
       ? { 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, 售后回访: true, ...(摆下次回访 && 下次回访 ? { 下次回访 } : {}), ...带人 }
-      : { 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, ...(p.组员记沟通 ? {} : { 下一步: 下一步文字, 下一步时间 }), ...(p.企业版 ? { 阶段: p.phase } : {}), ...(摆联系人 && 联系人 !== (主联?.id ?? null) ? { 额外: { contactId: 联系人 } } : {}), ...带人 }, 售后 ? undefined : 卡点, 附件们.length ? 附件of(附件们) : undefined)), undefined, { 报错 });
+      : { 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, ...(p.组员记沟通 ? {} : { 下一步: 下一步文字, 下一步时间 }), ...(p.企业版 ? { 阶段: p.phase } : {}), ...(摆联系人 && 联系人 !== (主联?.id ?? null) ? { 额外: { contactId: 联系人 } } : {}), ...带人 }, 售后 ? undefined : 卡点, 附件们.length ? 附件of(附件们) : undefined)), undefined, { 报错, 不刷新: 附件们.length > 0 });
     const r = 回.r; if (r) 问.收(r, 点的人);
     if (ok && r?.ok) {
       稿.存好了(); 录音.存好清();
@@ -3101,17 +3101,17 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
       const 短 = 短沟通话of(r);
       提醒未计入(r, undefined, content);
       const 话们: string[] = [短 ?? "已记下这条沟通"];
-      let 调: "success" | "warning" | "error" = 短 ? "warning" : "success";
+      let 调: "success" | "warning" = 短 ? "warning" : "success";
       if ("卡点" in r && r.卡点) 话们.push(`已生成卡点 ${r.卡点}`);
       if ("卡点没发" in r && r.卡点没发) { 话们.push(`卡点没生成：${r.卡点没发}`); 调 = "warning"; }
       // 下次回访（E-283）：排上了说排在哪天；带了但服务端说排不了（期间权限变了）照记回访、说一句
       if ("下次回访" in r && r.下次回访) 话们.push(`下次回访排在 ${dayjs(r.下次回访).format("M 月 D 日")}`);
       if ("下次没排" in r && r.下次没排) { 话们.push(`下次回访没排上：${r.下次没排}`); 调 = "warning"; }
       if ("下次计划id" in r && r.下次计划id) void window.desktopReminders?.刷新();
-      if (附件们.length && r.followUpId) {
-        const 错 = await 录音.传(r.followUpId, 附件们, () => router.refresh());
-        if (错.length) { 话们.push(...错); 调 = "error"; }
-        router.refresh();
+      if (附件们.length) { // 没传上：不刷新（断着网一刷就是浏览器错误页），留着文件给「再传一次」（T-1262）
+        const id = r.followUpId, 没成: File[] = [], 刷 = () => { router.refresh(); if (id) 改了沟通?.(id); }; let 原文欠 = false;
+        const 错 = id ? await 录音.传(id, 附件们, 刷, 没成, () => { 原文欠 = true; }) : [];
+        if (id && 没成.length) 留着再传(id, 没成, 错, 刷, 没成.length < 附件们.length); else if (!原文欠) router.refresh();
       }
       /*
         这条沟通顺带按必填把节点推了一格（画像等早就齐了、这次记沟通才推，#370）：不悄悄推，说推到哪（11-20）。
@@ -3129,7 +3129,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
       const 期望在: 位置 | null = 推到 ? { phase: 回到.phase, node: 推到, result: null } : null;
       const 能撤 = !!推话 && !!期望在 && p.能改节点 && !p.pooled && !p.result;
       if (推话 && !能撤) 话们.push(推话);
-      if (调 === "error") 回执.error(话们.join("；"), true); else 回执[调](话们.join("；")); // 出错 = 附件没传上：留着不自己收
+      回执[调](话们.join("；"));
       if (推话 && 能撤 && 期望在) {
         showUndo({
           话: 推前 ? 推话 : `${推话}（撤销后下一步要重写）`,

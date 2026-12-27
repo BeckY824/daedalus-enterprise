@@ -2,9 +2,10 @@
 /** 项目页「开票申请」卡（T-1056）：改开票状态、负责人提交和撤回申请。财务处理列表另做；能不能点只认服务端给的旗 */
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { AutoComplete, Button, Card, Input, InputNumber, Segmented, Select } from "antd";
+import { useBusyRefresh } from "@/lib/busy-refresh";
 import SaveButton from "@/components/SaveButton";
+import { 给人看的错 } from "@/lib/action-error";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { useFormDraft } from "@/components/FormDraft";
 import { 币种选项, 金额 } from "@/lib/currency";
@@ -16,14 +17,19 @@ type 草稿 = { title: string; taxNo: string; billingInfo: string; invoiceKind: 
 const 空草: 草稿 = { title: "", taxNo: "", billingInfo: "", invoiceKind: "普票", taxRate: null, amount: null, currency: "", note: "", payerName: "" };
 
 function InvoiceAskCard({ projectId, 数据 }: { projectId: string; 数据: 开票卡数据 }) {
-  const router = useRouter();
+  // 忙 = 点的那个意向或那条申请：新样子没回来前先照点的显示、不让再点（页面刚打开时刷新要几秒）
+  const [忙, set忙, 刷新] = useBusyRefresh("");
   const [草, set草] = useState<草稿 | null>(null);
   const [错, set错] = useState<string | null>(null);
   const 稿 = useFormDraft({ 键: `开票申请:${projectId}`, 开: !!草, 值: 草 ?? 空草, 带回: (v) => set草((d) => d && { ...d, ...v }) });
   const 收 = async (r: { ok: boolean; error?: string }) => {
     set错(r.ok ? null : r.error ?? null);
-    if (r.ok) router.refresh();
+    if (r.ok) 刷新();
     return r;
+  };
+  const 办 = async (处: string, fn: () => Promise<{ ok: boolean; error?: string }>) => {
+    set忙(处);
+    try { await 收(await fn()); } catch (e) { set错(给人看的错(e, "没有保存成功", "保存")); } finally { set忙(""); }
   };
   const 开表 = () => {
     const 上 = 数据.抬头们[0];
@@ -37,7 +43,7 @@ function InvoiceAskCard({ projectId, 数据 }: { projectId: string; 数据: 开�
   };
   return (
     <Card size="small" title="开票申请" data-testid="invoice-ask-card">
-      <Segmented aria-label="开票状态" disabled={!数据.能改意向} value={数据.意向} options={[...开票意向们]} onChange={async (v) => { await 收(await 存开票意向Action(projectId, String(v))); }} />
+      <Segmented aria-label="开票状态" disabled={!数据.能改意向 || !!忙} value={开票意向们.find((x) => x === 忙) ?? 数据.意向} options={[...开票意向们]} onChange={(v) => void 办(String(v), () => 存开票意向Action(projectId, String(v)))} />
       {数据.外贸 && 数据.意向 === "还没定" && <div className="muted">外贸以 PI 为准，结清不查开票；要开票就选要票</div>}
       {数据.没合同 && <div className="muted">这一单还没有合同金额</div>}
       {数据.申请们.map((x) => (
@@ -47,7 +53,7 @@ function InvoiceAskCard({ projectId, 数据 }: { projectId: string; 数据: 开�
           {x.票已作废 && <div className="muted">对应的发票已作废{数据.申请们.some((o) => o.status === "待开") ? "，已有新申请在途" : ""}</div>}
           {x.提醒.length > 0 && <span className="muted">（{x.提醒.join("、")}）</span>}
           {x.returnReason && <div className="muted">退回原因：{x.returnReason}</div>}
-          {x.status === "待开" && 数据.能撤 && <Button type="link" size="small" onClick={async () => { await 收(await 撤回开票申请Action(projectId, x.id)); }}>撤回</Button>}
+          {x.status === "待开" && 数据.能撤 && <Button type="link" size="small" loading={忙 === x.id} onClick={() => void 办(x.id, () => 撤回开票申请Action(projectId, x.id))}>撤回</Button>}
         </div>
       ))}
       {数据.能提 && !草 && <div><Button onClick={开表}>申请开票</Button></div>}

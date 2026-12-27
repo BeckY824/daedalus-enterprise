@@ -246,12 +246,11 @@ for (const 宽 of [1024, 1280, 1366]) {
 
 test("项目列表（列表视图）：筛选 + 第 2 页，滚下去点进项目详情 → 回来地址、页码、滚动位置都在（T-0645）", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.addInitScript(() => localStorage.setItem("projects-view", JSON.stringify("列表")));
   await 登录(page, "老板");
-  const 原地址 = `/projects?${new URLSearchParams({ pageSize: "20", keyword: 项目列表前缀, page: "2" })}`;
+  // T-1214：项目列表并进客户页的「项目」视图（只有列表），/projects 由 proxy 转到这里
+  const 原地址 = `/customers?${new URLSearchParams({ pageSize: "20", keyword: 项目列表前缀, page: "2", view: "projects" })}`;
   await page.goto(原地址);
-  // 首屏先按默认的看板画（看法存在本机、水合后才读到「列表」），看板卡片也是 role=link；
-  // 列表视图的行是 <tr>、点行走 onClick（行里没有 <a>）：只认表格行，并等看板卡片走掉，才算列表视图画好
+  // 列表视图的行是 <tr>、点行走 onClick（行里没有 <a>）：只认表格行
   const 表格行 = page.locator("main tr.ant-table-row").filter({ hasText: 项目列表前缀 });
   await expect(表格行.first()).toBeVisible();
   await expect(page.locator("main .pipe-card")).toHaveCount(0);

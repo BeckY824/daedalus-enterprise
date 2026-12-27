@@ -34,9 +34,9 @@ const plugin: Plugin = { name: "after-sale-next-visit", setup(b) {
   stub(/customers\/\[id\]\/ai$/, `export const parseFollowUpDraft=async()=>({ok:false,error:"未启用"});`);
   stub(/^\.\.\/relate-actions$/, `const f=${空跑};export const 加关联客户Action=f,改客户身份Action=f,解除关联客户Action=f,加关联联系人Action=f,改联系人角色立场Action=f,解除关联联系人Action=f,搜项目联系人=async()=>[];`);
   stub(/^\.\.\/\.\.\/favorites$/, `export const 切换项目收藏=async()=>({ok:true,收藏了:true});`);
-  stub(/^\.\.\/\.\.\/projects\/actions$/, `export const 项目沟通须知=async()=>window.__须知,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return{ok:true,followUpId:'fk'}};`);
+  stub(/^\.\.\/\.\.\/projects\/actions$/, `export const 项目沟通须知=async()=>window.__须知,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);await window.__放行;return{ok:true,followUpId:'fk'}};`);
   // 两处都写 ./actions：客户页的和 projects/sign-date-prompt.tsx 的，按谁引的分开
-  b.onResolve({ filter: /^\.\/actions$/ }, a => { const 客 = a.importer.includes("/customers/"); return { path: 客 ? "客户动作" : "项目动作", namespace: "fixture", pluginData: 补全动作桩(客 ? "src/app/(app)/customers/[id]/actions.ts" : "src/app/(app)/projects/actions.ts", "") }; });
+  b.onResolve({ filter: /^\.\/actions$/ }, a => { const 客 = a.importer.includes("/customers/"); return { path: 客 ? "客户动作" : "项目动作", namespace: "fixture", pluginData: 补全动作桩(客 ? "src/app/(app)/customers/[id]/actions.ts" : "src/app/(app)/projects/actions.ts", 客 ? "export const saveFollowUp=async()=>{await window.__放行;return{ok:true,id:'fs'}};" : "") }; });
   stub(/^\.\/ai$/, `export const parseFollowUpDraft=async()=>({ok:false,error:"未启用"});`);
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[];");
@@ -47,10 +47,11 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import ProjectDetail from '@/app/(app)/projects/[id]/ProjectDetail';import {AiMeterProvider} from '@/components/AiCost';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import {FollowRecBox} from '@/components/FollowRec/FollowRecBox';import {建浏览器片存储} from '@/components/CoachRecorder/chunk-store';window.__库=建浏览器片存储();
+    import {现在忙} from '@/lib/swap-guard';window.__忙=现在忙;
     import {useFollowRec} from '@/components/FollowRec/use-follow-rec';import FollowUpForm from '@/app/(app)/customers/[id]/FollowUpForm';
     const Box=(x)=>{const [们,改]=React.useState([]);const 录=useFollowRec(x.projectId,{入口:x.入口??'甲表',附件:{们,改}});return <><FollowRecBox 项目名='甲' 选录音={()=>{}} 内容='' 填={()=>{}} 纪要={录.纪要} {...x}/><div data-testid='挂着'>{们.map(f=>f.name).join()}</div></>};
     window.__box=(x)=>root.render(<App><Box {...x}/></App>);
-    window.__客户表=(开)=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><FollowUpForm open={开} onClose={()=>{}} onSaved={()=>{}} customerId='c1' aiEnabled record={null} contacts={[]} opportunities={[]} projects={[{id:'p1',name:'甲项目'},{id:'p2',name:'乙项目'}]}/></BusinessProvider></App></ConfigProvider>);
+    window.__客户表=(开,多)=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><FollowUpForm open={开} onClose={()=>{}} onSaved={()=>{}} customerId='c1' aiEnabled record={null} contacts={[]} opportunities={[]} projects={[{id:'p1',name:'甲项目'},{id:'p2',name:'乙项目'}]} {...多}/></BusinessProvider></App></ConfigProvider>);
     const root=createRoot(document.getElementById('root'));
     const 基={id:'p1',name:'交付项目甲',remark:null,amount:100000,currency:'CNY',customer:{id:'c1',name:'客户甲',school:''},contact:{id:'k1',name:'联系人甲'},
       来源线索:null,原因选项:{回收:[],无效:[]},ownerId:'qa',ownerName:'组长甲',creatorName:'组长甲',createdAt:'2000-01-01T00:00:00.000Z',historyOwners:[],
@@ -667,5 +668,80 @@ it("服务端回缺联系人、带着录音：点「记为项目进程」只说�
     await page.getByLabel("下一步计划").fill("回电"); await 保存键(page).click();
     await page.getByTestId("follow-contact-ask").getByRole("button", { name: 记为进程钮 }).click();
     await page.getByTestId("follow-contact-ask").getByText(带录音话).waitFor(); expect(await 进程数(page)).toBe(0);
+  } finally { await page.close(); }
+}, 40_000);
+
+// ---------- T-1262：沟通存上后传截图那一刻断网 ----------
+it.each([["项目页", 1280], ["项目页", 390], ["客户页", 1280], ["客户页", 390]] as const)("%s %ipx：存上后断网 → 提示、不刷新、截图留着 → 联网再传一次成功，沟通只记一条", async (哪, 宽) => {
+  const { page } = await open(开口(), { 宽, 只手动: true });
+  try {
+    let 断 = false; const 传了: string[] = []; const 页错: string[] = []; page.on("pageerror", (e) => 页错.push(e.message));
+    await page.route("http://proj.test/api/attachments?**", (r) => { if (断) return r.abort("internetdisconnected"); 传了.push(new URL(r.request().url()).searchParams.get("name")!); return r.fulfill({ json: { ok: true } }); });
+    // 沟通的回话扣着，断了网再放：存上了、轮到传截图时已经没网
+    await page.evaluate((项) => { const w = window as unknown as Record<string, unknown>; const 等 = new Promise((ok) => { w.__放 = ok; }); if (项) w.__记沟通回 = 等.then(() => ({ ok: true, followUpId: "fx" })); else w.__放行 = 等; }, 哪 === "项目页");
+    const 框 = page.locator(".ant-modal:visible");
+    if (哪 === "项目页") { await 开弹窗(page); await page.getByLabel("沟通内容", { exact: true }).fill("聊了报价"); }
+    else { await 设须知(page); await 客户表(page); await 选项目(page, "甲项目"); await page.locator("#content").fill("聊了报价"); }
+    await (哪 === "项目页" ? page.getByLabel("下一步计划") : 下一步格(page)).fill("发报价单");
+    await 框.locator('input[type=file][accept*="image"]').first().setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
+    await (哪 === "项目页" ? 保存键(page) : page.locator(".ant-modal-footer .save-btn")).click();
+    await expect.poll(() => 记沟通数(page)).toBe(1);
+    断 = true; await page.context().setOffline(true);
+    await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    const 提示 = page.locator(".ant-notification-notice");
+    await 提示.getByText("沟通存上了，1 张截图没传上").waitFor();
+    const 刷数 = () => page.evaluate(() => (window as unknown as { __刷?: number }).__刷 ?? 0);
+    expect(await 刷数()).toBe(0);
+    // 提示还在 = 这一页算「忙」，后台换新不刷它
+    expect(await 提示.locator("[data-swap-busy]").count()).toBe(1);
+    if (哪 === "项目页") { await 框.waitFor({ state: "hidden" }); expect(await 忙(page)).toBe(true); } // 客户页的台架不关框，框本身就算忙
+    const 再传 = 提示.getByRole("button", { name: "再传一次" });
+    await 再传.click(); await 提示.getByText(/没连上网/).waitFor(); await expect.poll(() => 再传.getAttribute("class")).not.toContain("loading");
+    expect(传了).toEqual([]); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    断 = false; await page.context().setOffline(false);
+    await 再传.click(); await 提示.waitFor({ state: "detached" });
+    expect(传了).toHaveLength(1); expect(await 刷数()).toBeGreaterThan(0); expect(await 记沟通数(page)).toBe(1);
+    if (哪 === "项目页") await expect.poll(() => 忙(page)).toBe(false); expect(页错).toEqual([]);
+  } finally { await page.close(); }
+}, 40_000);
+const 记沟通数 = (page: Page) => page.evaluate(() => (window as unknown as { __记沟通?: unknown[] }).__记沟通?.length ?? 0);
+const 忙 = (page: Page) => page.evaluate(() => (window as unknown as { __忙: () => boolean }).__忙());
+const 刷过 = (page: Page) => page.evaluate(() => (window as unknown as { __刷?: number }).__刷 ?? 0);
+
+it("只贴了纪要原文、存上后断网：不刷新，框留着；联网再传一次才刷新", async () => {
+  const { page } = await open(开口());
+  try {
+    let 断 = false;
+    await page.route("http://proj.test/api/attachments**", (r) => (断 ? r.abort("internetdisconnected") : r.fulfill({ json: { ok: true, attachments: [] } })));
+    await 贴整理(page);
+    await page.evaluate(() => { Reflect.set(window, "__记沟通回", new Promise((ok) => { Reflect.set(window, "__放", () => ok({ ok: true, followUpId: "fx" })); })); });
+    await 保存键(page).click(); await expect.poll(() => 记沟通数(page)).toBe(1);
+    断 = true; await page.context().setOffline(true);
+    await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    await page.getByText(/会议纪要原文没存上：/).waitFor(); await page.waitForTimeout(500); expect(await 刷过(page)).toBe(0);
+    断 = false; await page.context().setOffline(false);
+    await page.getByRole("button", { name: "再传一次" }).click(); await expect.poll(() => 刷过(page)).toBeGreaterThan(0);
+  } finally { await page.close(); }
+}, 40_000);
+
+it("客户页售后回访顺手完成到期计划、存上后断网：叫记录页先别刷新", async () => {
+  const { page } = await open(开口(), { 只手动: true });
+  try {
+    await page.route("http://proj.test/api/attachments?**", (r) => r.abort("internetdisconnected"));
+    await page.evaluate(() => {
+      const w = window as unknown as Record<string, unknown> & { __客户表: (开: boolean, 多: object) => void };
+      w.__须知 = { ok: true, 能记: true, 售后回访: true, phase: "交付", 要下一步: false, 回收预演: null, contactId: null, 卡点默认: null, 卡点原因们: [] };
+      w.__放行 = new Promise((ok) => { w.__放 = ok; });
+      w.__客户表(true, { 只记售后: true, projects: [], 售后项目: [{ id: "p3", name: "丙项目" }], 待收口计划: { id: "pl", subject: "回访", plannedAt: "2000-01-01", method: "电话沟通" }, 完成了计划: (...a: unknown[]) => { w.__收口 = a.slice(1); } });
+    });
+    await page.getByTestId("after-sale-lock").or(page.locator(".as-note")).first().waitFor();
+    await page.locator("#content").fill("回访了一次");
+    await page.locator('.ant-modal:visible input[type=file][accept*="image"]').first().setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgo=", "base64") });
+    await page.locator(".ant-modal-footer .save-btn").click();
+    await page.context().setOffline(true);
+    await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    await page.locator(".ant-notification-notice").getByText("沟通存上了，1 张截图没传上").waitFor();
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, "__收口") as unknown), { timeout: 5000 }).toEqual([true, true]); // 对勾放完才收尾
+    expect(await 刷过(page)).toBe(0);
   } finally { await page.close(); }
 }, 40_000);

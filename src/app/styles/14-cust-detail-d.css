@@ -591,7 +591,6 @@ button.proj-miss-chip { color: var(--act); cursor: pointer; }
 /* 金额放最上面、大一号；日期、金额不折 */
 :root:root .proj-info [data-amt] { order: -1; }
 :root:root:root :is(.proj-info, .proj-amount-card) [data-amt] .proj-money { font-size: var(--fs-section); line-height: var(--lh); font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; }
-:root:root .proj-info .proj-money-seg { white-space: nowrap; }
 :root:root :is([data-testid="project-created-row"], [data-testid="project-owner-row"]) .proj-one { font-variant-numeric: tabular-nums; }
 :root:root [data-testid="project-created-row"] .proj-one { white-space: nowrap; }
 
