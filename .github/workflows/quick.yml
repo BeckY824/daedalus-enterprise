@@ -28,6 +28,14 @@ on:
         description: 点名测试分几片（1–4）
         default: "1"
         type: string
+      lane_shard:
+        description: 分路试跑：只跑全套 20 片里的这一片（1–20），空 = 不试
+        default: ""
+        type: string
+      lanes:
+        description: 分路试跑的路数，空格分隔，每个数一台机器（1–8）
+        default: "3 4"
+        type: string
 
 permissions:
   contents: read
@@ -50,6 +58,7 @@ jobs:
     outputs:
       shards: ${{ steps.split.outputs.shards }}
       date_base: ${{ steps.split.outputs.date_base }}
+      lanes: ${{ steps.split.outputs.lanes }}
     steps:
       - id: validate
         name: 核对输入格式
@@ -57,9 +66,11 @@ jobs:
           TESTS: ${{ inputs.tests }}
           TSC: ${{ inputs.tsc }}
           SHARDS: ${{ inputs.shards }}
+          LANE_SHARD: ${{ inputs.lane_shard }}
+          LANES: ${{ inputs.lanes }}
         run: |
           node -e '
-            const { REF, SHA, TESTS = "", TSC, SHARDS } = process.env;
+            const { REF, SHA, TESTS = "", TSC, SHARDS, LANE_SHARD = "", LANES = "" } = process.env;
             const bad = (m) => { console.error("输入不合格：" + m); process.exit(1); };
             if (!/^[0-9a-f]{40}$/.test(SHA)) bad("sha 不是完整 40 位");
             if (REF !== "refs/mini/" + SHA) bad("ref 不是 refs/mini/<sha>");
@@ -68,7 +79,9 @@ jobs:
             const files = TESTS.split(/\s+/).filter(Boolean);
             for (const f of files)
               if (!/^tests\/[\p{L}\p{N}_.\/-]+\.test\.ts$/u.test(f) || f.includes("..")) bad("测试文件名 " + JSON.stringify(f));
-            if (!files.length && TSC !== "true") bad("tests 为空又不跑 tsc，没有要跑的");
+            if (LANE_SHARD && !/^([1-9]|1[0-9]|20)$/.test(LANE_SHARD)) bad("lane_shard 只能 1–20");
+            if (LANE_SHARD && !/^[1-8]( [1-8])*$/.test(LANES)) bad("lanes 只能是 1–8，空格分隔");
+            if (!files.length && TSC !== "true" && !LANE_SHARD) bad("tests 为空又不跑 tsc，没有要跑的");
           '
       - uses: actions/checkout@v4
         with:
@@ -86,7 +99,10 @@ jobs:
         env:
           TESTS: ${{ inputs.tests }}
           SHARDS: ${{ inputs.shards }}
+          LANE_SHARD: ${{ inputs.lane_shard }}
+          LANES: ${{ inputs.lanes }}
         run: |
+          if [ -n "$LANE_SHARD" ]; then echo "lanes=[$(echo "$LANES" | tr ' ' ',')]" >> "$GITHUB_OUTPUT"; else echo "lanes=[]" >> "$GITHUB_OUTPUT"; fi
           base=$(git merge-base origin/main HEAD || echo none)
           echo "date_base=${base}" >> "$GITHUB_OUTPUT"
           node --input-type=module -e '
@@ -145,6 +161,82 @@ jobs:
         run: |
           if [ "$DATE_BASE" = none ]; then echo "没有基线，跳过"; exit 0; fi
           git diff -z --name-only --diff-filter=d "$DATE_BASE" HEAD -- '*.ts' '*.tsx' '*.mjs' '*.js' | xargs -0 -r npx eslint --no-warn-ignored --
+
+  lanes:
+    name: 分路试跑·${{ matrix.lanes }} 路
+    needs: prepare
+    if: needs.prepare.outputs.lanes != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        lanes: ${{ fromJSON(needs.prepare.outputs.lanes) }}
+    env:
+      DATE_BASE: ${{ needs.prepare.outputs.date_base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 检出并核对 SHA
+        run: |
+          git fetch -q --no-tags --depth=1 origin "$REF"
+          git checkout -q --detach FETCH_HEAD
+          got=$(git rev-parse HEAD)
+          [ "$got" = "$SHA" ] || { echo "检出的是 ${got}，不是 ${SHA}"; exit 1; }
+      # 日期守卫和改动文件 eslint 都要和基线比，只拉这一个提交
+      - name: 拉基线提交
+        run: if [ "$DATE_BASE" != none ]; then git fetch -q --depth=1 origin "$DATE_BASE"; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # 缓存只读：这里跑的是没合并的代码，这一轮又挂在 main 上，写进去会被 main 的 CI 用到。键和路径同 setup-node 的 cache: npm，由 ci.yml 写
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/.npm
+          key: node-cache-Linux-x64-npm-${{ hashFiles('package-lock.json') }}
+          restore-keys: node-cache-Linux-x64-npm-
+      - run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
+      - run: npx prisma generate
+      - run: npx prisma generate --schema=prisma/control.prisma
+        env:
+          CONTROL_DATABASE_URL: file:/tmp/control-ci.db
+      - name: 取 Playwright 浏览器缓存（只读，由 ci.yml 写）
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      # 有几份单测在真 Chromium 里点组件；先去掉微软的 apt 源（它回 403 时装依赖会红），同 ci.yml
+      - run: |
+          sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
+          npx playwright install --with-deps chromium
+      # free 自己每 5 秒记一行；峰值 = 总量 − 可用量的最大值。测试红了也照样出数，退出码仍按测试的
+      - name: 分路跑这一片，记耗时和内存峰值
+        env:
+          LANE_SHARD: ${{ inputs.lane_shard }}
+          UNIT_LANES: ${{ matrix.lanes }}
+          TZ: Asia/Shanghai
+          DATE_GUARD_BASE: ${{ needs.prepare.outputs.date_base }}
+        run: |
+          read -ra files <<< "$(node scripts/ci/unit-shards.mjs "$LANE_SHARD" 20)"
+          stdbuf -oL free -m -s 5 > "$RUNNER_TEMP/mem.log" &
+          sampler=$!
+          began=$SECONDS
+          rc=0
+          bash scripts/ci/unit-lanes.sh "$LANE_SHARD" "${files[@]}" || rc=$?
+          took=$((SECONDS - began))
+          kill "$sampler" || true
+          peak=$(awk '$1 == "Mem:" { u = $2 - $7; if (u > m) m = u; t = $2 } END { print m " / " t }' "$RUNNER_TEMP/mem.log")
+          swap=$(awk '$1 == "Swap:" { if ($3 > m) m = $3 } END { print m + 0 }' "$RUNNER_TEMP/mem.log")
+          echo "分路试跑结果：第 ${LANE_SHARD} 片，${UNIT_LANES} 路，测试步 ${took} 秒，内存峰值 ${peak} MB，交换区峰值 ${swap} MB，退出码 ${rc}" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: lanes-timing-${{ inputs.lane_shard }}-${{ matrix.lanes }}
+          path: test-results/vitest-timing-*.json
+          retention-days: 14
 
   unit:
     name: 快测·点名 ${{ matrix.shard.n }}
