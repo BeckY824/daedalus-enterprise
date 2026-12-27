@@ -264,9 +264,11 @@ test("390 手机：名单抽屉里换一位，不出骨架，旧内容留到新�
   await 条撤了(page);
 });
 
-test("跨段：项目看板点卡进客户详情，看板留到详情就绪，正文不出骨架", async ({ page }) => {
+test("项目看板点卡进客户详情，看板留到详情就绪，正文不出骨架", async ({ page, context }) => {
   await 登录(page);
-  await page.goto("/projects");
+  // T-1214：/projects 并进客户页、它的「项目」视图只有列表；项目卡片现在在客户页的「看板」视图（跨段换页由下面手机菜单那条管）
+  await context.addCookies([{ name: "customers-view", value: "board", url: page.url() }]);
+  await page.goto(`/customers?keyword=${encodeURIComponent(前缀)}`);
   const 卡 = page.locator(`.pipe-card[aria-label*="${前缀}-项目1"]`);
   await 卡.waitFor();
   await 压慢(page);
@@ -327,7 +329,7 @@ test("复盘看板 → 项目：链接直接是客户页项目地址，不经过
   await 条撤了(page);
 });
 
-test("通知铃 → 项目：存的 /projects/<id> 链接服务端换成客户页地址，点了正文不空", async ({ page }) => {
+test("消息 → 项目：存的 /projects/<id> 链接服务端换成客户页地址，点了正文不空", async ({ page }) => {
   const 老板 = await db.user.findFirstOrThrow({ where: { email: 账号.老板 } });
   const 题 = `${前缀}-通知`;
   await db.entNotice.create({ data: { userId: 老板.id, kind: "项目组", title: 题, body: "", link: `/projects/${项目们[0]}`, dedupeKey: `${前缀}-n1` } });
@@ -335,11 +337,13 @@ test("通知铃 → 项目：存的 /projects/<id> 链接服务端换成客户�
     await 登录(page);
     await page.goto(`/customers?keyword=${encodeURIComponent(前缀)}`);
     await page.getByRole("main").getByRole("link", { name: `${前缀}-3`, exact: true }).waitFor();
-    await page.getByRole("button", { name: /^通知/ }).first().click();
-    const 条 = page.getByRole("button", { name: new RegExp(题) });
+    // 通知铃改成左栏「消息」，点开是整页 /messages，不再是弹出的抽屉
+    await page.getByRole("button", { name: /^消息/ }).first().click();
+    await page.waitForURL((u) => u.pathname === "/messages");
+    const 条 = page.getByRole("main").locator(".msg-hit", { hasText: 题 });
     await 条.waitFor();
     await 压慢(page);
-    await 开始记(page, "main .ant-table", `${前缀}-1`);
+    await 开始记(page, "main .msg-row", `${前缀}-1`);
     await 条.click();
     await expect.poll(async () => (await 帧们(page)).some((f) => f.新), { timeout: 20_000 }).toBe(true);
     const 帧 = await 帧们(page);

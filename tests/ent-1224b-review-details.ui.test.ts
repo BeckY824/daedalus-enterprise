@@ -89,19 +89,13 @@ it("主题卡时间写相对写法、悬停看全；沟通时间线按天下只�
   expect(readFileSync("src/app/(app)/overview/BoardEffTalk.tsx", "utf8")).toContain("title={fmtDateTime(x.时间)}>{smartTime(x.时间)}");
 });
 
-it("漏斗：万分之一也有 ≥4px 圆角柱，0 不画；各进程、瀑布柱子有最小长度和圆角", async () => {
+it("漏斗：万分之一也看得见，0 不画；各进程、瀑布不再用 echarts", async () => {
   const page = await 开("funnel");
   try {
-    const 柱 = await page.locator(".pfun-row").evaluateAll((rs) => rs.map((r) => { const b = r.querySelector<HTMLElement>(".pfun-bar"); return b ? [Math.round(b.getBoundingClientRect().width), parseFloat(getComputedStyle(b).borderTopLeftRadius)] : null; }));
-    console.log("T-1098 漏斗柱 [宽,圆角]", JSON.stringify(柱));
-    expect(柱[1]![0]).toBeGreaterThanOrEqual(4);
-    expect(柱[1]![1]).toBe(4);
-    expect(柱.slice(2)).toEqual([null, null]);
+    const 宽 = await page.locator(".pfun-row").evaluateAll((rs) => rs.map((r) => r.querySelector(".pfun-flow path")?.getBoundingClientRect().height ?? 0));
+    expect(宽[1]).toBeGreaterThanOrEqual(4);
+    expect(宽.slice(2)).toEqual([0, 0]);
   } finally { await page.close(); }
-  const 统 = readFileSync("src/app/(app)/overview/ProjectStatsView.tsx", "utf8");
-  expect(统).toMatch(/barMinHeight:\s*瀑布最小柱/);
-  expect(readFileSync("src/app/(app)/overview/LeadWaterfall.tsx", "utf8")).toMatch(/itemStyle: \{ color: 色, borderRadius: themeConfig\.token\?\.borderRadiusSM \}/);
-  expect(readFileSync("src/lib/theme.ts", "utf8")).toMatch(/\bborderRadiusSM: 4,/);
 });
 
 it("次要文字色压在白底、页底、悬停灰、分隔灰上都 ≥4.6", async () => {

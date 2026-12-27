@@ -155,7 +155,7 @@ const 路由白名单: { 文件: string; 参数: string; 理由: string }[] = [
   { 文件: "src/app/(app)/customers/[id]/ProjectZone.tsx", 参数: "去", 理由: "同一位客户页里把地址栏的 ?project= 对齐到显示的那个页签（replace，不加历史、不换段，旧内容本来就留着）" },
   { 文件: "src/app/(app)/projects/ProjectsView.tsx", 参数: "q.size ? `${window.location.pathname}", 理由: "列表本页改筛选参数（replace 同一页）" },
   { 文件: "src/app/(app)/follow-ups/plans/PlansView.tsx", 参数: "`${window.location.pathname}", 理由: "计划页本页改筛选参数，外面已经包着 开始翻 的 transition" },
-  { 文件: "src/app/(app)/channels/ChannelDash.tsx", 参数: "qs ? `${路径}", 理由: "渠道页本页改筛选参数，外面包着 start 的 transition" },
+  { 文件: "src/app/(app)/channels/ChannelsView.tsx", 参数: "`${路径}?", 理由: "渠道页页头换自定义时间段（本页改地址参数），外面包着 开换 的 transition" },
   { 文件: "src/app/(app)/overview/DataShell.tsx", 参数: "url", 理由: "复盘页本页换页签 / 筛选（/overview?…）" },
   { 文件: "src/lib/url-filters.ts", 参数: "址", 理由: "各列表页共用的筛选写地址（拼列表地址 拼出来的）：翻页 / 排序 / 改筛选是同页参数切换，不去详情，外面包着 startTransition" },
   { 文件: "src/app/(app)/dashboard/StartCard.tsx", 参数: "u", 理由: "首页起步卡（企业版开始）：只去设置、客户列表、新建线索这几个列表类的页，不去详情" },

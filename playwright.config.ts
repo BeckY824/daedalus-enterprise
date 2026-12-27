@@ -64,7 +64,7 @@ export default defineConfig({
       : `npx next dev --port ${PORT}`),
     url: `http://localhost:${PORT}/login`,
     reuseExistingServer: false,
-    timeout: 生产模式 ? 420_000 : 180_000,
+    timeout: 生产模式 ? 720_000 : 180_000,
     env: {
       // Next 的 .env 不会覆盖已存在的环境变量，所以这里指的库是准的
       DATABASE_URL: `file:${E2E_DB}`,

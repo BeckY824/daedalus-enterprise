@@ -1310,10 +1310,13 @@ describe("放回一个项目，只动这个项目的待办（P-公海-02，四�
       return { c, 们, 放 };
     };
 
-    it("全关，且同一刻；领客户的人全部接走", async () => {
+    it("全关，时刻都对得上进公海的留痕；领客户的人全部接走", async () => {
       const { c, 们 } = await 整包();
+      // 点名在推项目的和其余的分两层关：各认各那条进公海留痕的时刻，领回时按它找（T-1217）
       const 刻 = await prisma.task.findMany({ where: { customerId: c, ownerId: 甲.id }, select: { doneAt: true } });
-      expect(new Set(刻.map((t) => t.doneAt?.getTime())).size).toBe(1);
+      const 留痕 = [...await prisma.projectNodeLog.findMany({ where: { kind: "pool-release", project: { customerId: c } }, select: { at: true } }), ...await prisma.customerOwnerLog.findMany({ where: { kind: "pool-release", customerId: c }, select: { at: true } })].map((x) => x.at.getTime());
+      expect(刻.length).toBe(们.length);
+      for (const t of 刻) expect(留痕).toContain(t.doneAt?.getTime());
       expect(await 以(丙, () => 领取([c], true))).toMatchObject({ ok: true, updated: 1 });
       for (const [id, title] of 们) await 开着的(id, 丙.id, title);
     });

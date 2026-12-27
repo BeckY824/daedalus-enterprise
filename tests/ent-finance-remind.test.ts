@@ -97,6 +97,22 @@ describe("付款阶段到期", () => {
     await prisma.project.update({ where: { id: 项目id }, data: { result: "丢单" } });
     expect(await 财务提醒扫一遍(第(20))).toBe(2);
   });
+  it("合同全作废先不催、各段不动；重签一份又接着催；结算确认过的照催", async () => {
+    await 写能力开关("multi-contract", true); await 开(true);
+    await 建段(项目id, 1000, 20);
+    const 加合同 = (kind: string) => prisma.entProjectContract.create({ data: { projectId: 项目id, kind, amount: 1000, currency: "CNY", createdById: 销售 } });
+    const c = await 加合同("主合同");
+    expect(await 财务提醒扫一遍(第(20))).toBe(2);
+    await prisma.entProjectContract.update({ where: { id: c.id }, data: { status: "作废", voidedAt: 第(21), voidedById: 销售 } });
+    expect(await 财务提醒扫一遍(第(27))).toBe(0);
+    expect((await prisma.entPaymentStage.findMany({ where: { projectId: 项目id } })).map((x) => x.amount)).toEqual([1000]);
+    await prisma.project.update({ where: { id: 项目id }, data: { settleStatus: "已确认", settleAmount: 1000, settleCurrency: "CNY" } });
+    expect(await 财务提醒扫一遍(第(27))).toBe(2);
+    await prisma.project.update({ where: { id: 项目id }, data: { settleStatus: null, settleAmount: null, settleCurrency: null } });
+    expect(await 财务提醒扫一遍(第(34))).toBe(0);
+    await 加合同("补充协议");
+    expect(await 财务提醒扫一遍(第(34))).toBe(2);
+  });
   it("负责人停用还没换人：发给直属上级和系统管理员，上级那条不带金额", async () => {
     await 建段(项目id, 1000, 20);
     await prisma.user.update({ where: { id: 销售 }, data: { active: false } });
@@ -122,6 +138,37 @@ describe("付款阶段到期", () => {
     const 后 = await 铃(销售);
     expect(后).toHaveLength(1);
     expect(后[0].title).toBe("今天有 3 条财务提醒");
+  });
+  it.each(["合同全作废", "收齐", "取消", "删段"] as const)("当天提醒过又%s：下一遍从合并行拿掉、不重标未读；后来的新条不带它；一条不剩就标已读", async (怎么) => {
+    await 写能力开关("multi-contract", true); await 开(true);
+    const 段 = await 建段(项目id, 1000, 20);
+    const c = await prisma.entProjectContract.create({ data: { projectId: 项目id, kind: "主合同", amount: 1000, currency: "CNY", createdById: 销售 } });
+    const 二 = await 建项目("编造订单二");
+    const 段二 = await 建段(二, 1000, 20);
+    const 点 = (n: number) => new Date(第(20).getTime() + n * 时);
+    await 财务提醒扫一遍(点(0));
+    expect((await 铃(销售))[0].body).toContain("编造订单一");
+    await prisma.entNotice.updateMany({ where: { dedupeKey: { startsWith: 财务合并键前缀 } }, data: { readAt: 点(0) } });
+    if (怎么 === "合同全作废") await prisma.entProjectContract.update({ where: { id: c.id }, data: { status: "作废", voidedAt: 点(0), voidedById: 销售 } });
+    if (怎么 === "收齐") await 到账(项目id, 1000);
+    if (怎么 === "取消") await prisma.project.update({ where: { id: 项目id }, data: { result: "丢单" } });
+    if (怎么 === "删段") await prisma.entPaymentStage.update({ where: { id: 段.id }, data: { voidedAt: 点(0) } });
+    expect(await 财务提醒扫一遍(点(1))).toBe(0);
+    for (const u of [销售, 财务]) {
+      const [行] = await 铃(u);
+      expect(行.title).toBe("款项今天到期：编造订单二");
+      expect(行.readAt).toEqual(点(0));
+    }
+    const 三 = await 建项目("编造订单三");
+    const 段三 = await 建段(三, 1000, 20);
+    await 财务提醒扫一遍(点(2));
+    const [后] = await 铃(销售);
+    expect(后.title).toBe("今天有 2 条财务提醒");
+    expect(后.body).not.toContain("编造订单一");
+    expect(后.readAt).toBeNull();
+    await prisma.entPaymentStage.updateMany({ where: { id: { in: [段二.id, 段三.id] } }, data: { voidedAt: 点(2) } });
+    await 财务提醒扫一遍(点(3));
+    expect((await 铃(销售))[0].readAt).not.toBeNull();
   });
   it("合并行少写了几条（两边同时扫、先扫的后写完）：下一遍按记号行改回来，不重标未读", async () => {
     await 建段(项目id, 1000, 20);

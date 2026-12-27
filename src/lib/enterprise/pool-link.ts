@@ -14,13 +14,14 @@ import { 企业版 } from "./switch";
 import { 公海规则, 单项目客户进公海理由, 客户整体进公海理由 } from "./pool-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
+import { 换人带待办开着 } from "@/lib/project/carry-tasks";
 import { 带走一位, 带走公海项目, type 带走的 } from "@/lib/carry-over-db";
 import { 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
-import { 公海分配痕 } from "@/lib/project/carry-tasks";
+import { 公海分配痕, type 重开的 } from "@/lib/project/carry-tasks";
 import { 记转让, 能进公海的阶段, 超上限n, 算持有的项目, 算一个持有含待认领, type 持有判定项目 } from "@/lib/project/db";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import { 项目们撤培育计划 } from "@/lib/project/nurture-plan";
-import { 进公海后负责人, 进公海关待办, 进公海清组员, 进公海关主题 } from "@/lib/project/pool-owner";
+import { 进公海后负责人, 进公海关待办, 进公海关客户待办, 进公海清组员, 进公海关主题 } from "@/lib/project/pool-owner";
 import { 进公海清验证 } from "@/lib/project/lead-verify-guard";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 系统 } from "@/lib/project/timeout";
@@ -60,6 +61,7 @@ export async function 客户进公海清负责人(tx: Prisma.TransactionClient, 
         const 段 = ids.slice(i, i + 500);
         const 改 = await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: 原主 }, data: { salesOwnerId: 占位 } });
         if (改.count !== 段.length) throw new Error(`客户进公海清负责人：应改 ${段.length} 行，实际 ${改.count} 行（负责人刚变了，整笔回滚）`);
+        await 进公海关客户待办(tx, 段, 原主);
       }
     }
   });
@@ -132,8 +134,9 @@ export async function 客户名下在推项目进公海(
         await 进公海清验证(tx, [p.id], 操作人);
         await 进公海关主题(tx, [p.id], 操作人, 现在);
         await 记转让(tx, p, 操作人, p.ownerId, null, "pool-release", 理由, 现在);
-        // 客户这时已经在公海里：原负责人在这位客户上没做完的待办全关（pool-owner.ts 进公海关待办）
-        await 进公海关待办(tx, p, p.ownerId, 现在);
+        // 这里只关这个项目的；客户上的普通待办由随后的 客户进公海清负责人 关，领客户勾了就带回、不跟着项目走（T-1217）。
+        // 清负责人开关关着时那一步不关待办，这里照旧全关
+        await 进公海关待办(tx, p, p.ownerId, 现在, 公海规则.进公海清负责人);
         放了.push(p.id);
         进了.add(p.customerId);
       }
@@ -223,12 +226,13 @@ export async function 客户整包出公海(
     // 出客户公海归销售：客户分配记「公海捞取」（customer-assign-way.ts），撤销整包退回时按 分 还
     const 事由 = kind === "pool-assign" ? "分配" : "领取";
     const 分 = await 写公海捞取(tx, customerId, { 操作人, 事由, db: tx, 进公海: 池.at });
-    const 带 = c.salesOwnerId !== 新 ? await 带走一位(tx, customerId, c.salesOwnerId, 新, kind === "claim" ? 新 : 操作人, kind) : null;
+    const 带 = c.salesOwnerId !== 新 ? await 带走一位(tx, customerId, c.salesOwnerId, 新, kind === "claim" ? 新 : 操作人, kind, true, { 留下待办计划: 换人带待办开着() && 带待办 === false }) : null;
     // 管理分出去的（pool-assign、分的人不是接手人）：带出公海的项目留痕记「从客户公海分配」（超时未跟进自动转算分给他）；自己领的不记
-    const 公海项目 = 公海规则.领客户带走公海里的项目 ? await 带走公海项目(tx, [customerId], 新, 操作人, 带待办, kind === "pool-assign" && 操作人 !== 新 ? 公海分配痕 : null) : [];
+    const 留数: { 留公海: number; 重开?: 重开的 } = { 留公海: 0 };
+    const 公海项目 = 公海规则.领客户带走公海里的项目 ? await 带走公海项目(tx, [customerId], 新, 操作人, 带待办, kind === "pool-assign" && 操作人 !== 新 ? 公海分配痕 : null, undefined, undefined, 留数) : [];
     await 写项目公海捞取(tx, 公海项目, 操作人, 事由); // 1215A-07：跟着带走的公海项目分配方式也记公海捞取，原值记历史
     // 撤销整包退回（P-公海-10）只还这次带过来的活，同客户公海分配的 带过来
-    const 带过来: 带走的 = { 计划: 带?.计划 ?? [], 待办: 带?.待办 ?? [], 商机: 带?.商机 ?? [], 项目: 带?.项目 ?? [] };
+    const 带过来: 带走的 = { 计划: 带?.计划 ?? [], 待办: 带?.待办 ?? [], 商机: 带?.商机 ?? [], 项目: 带?.项目 ?? [], ...(留数.重开 ? { 重开: 留数.重开 } : {}) };
     return { customerId, 旧: c.salesOwnerId, 公海项目, 带过来, ...(分 ? { 分: 分.原 } : {}) };
   });
 }

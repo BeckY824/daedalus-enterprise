@@ -275,6 +275,13 @@ export async function 客户事项挡of(me: 谁, c: { salesOwnerId: string | nul
   return 负责人能改of(me, await 项目负责人们(), org) ? null : 只看换话(org, me.id, 不能改客户事项话);
 }
 
+/** 这几位客户里 客户事项挡 不放的：客户页挂来的联系人，编辑笔按主客户那头判（T-1263，同 saveContact） */
+export async function 改不了事项的客户(me: 谁, ids: readonly string[]): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  for (const id of new Set(ids)) if (await 客户事项挡(me, id)) 出.add(id);
+  return 出;
+}
+
 export const 只有负责人改客户话 = "只有负责人或系统管理员能改客户资料（上级、条线总管理只能看、转让）";
 export const 公海先领话 = "公海里的客户先领取或分配，再改";
 
@@ -396,4 +403,14 @@ export async function 名下事项够不着(me: 谁): Promise<{ 进不了: strin
   const 公海的 = 客户们.filter((c) => !!c.pool).map((c) => c.id);
   const 改不了 = [...new Set([...[...进不了, ...只能看].filter((c) => !能改.has(c)), ...公海的])];
   return { 进不了, 改不了, 我负责项目的客户 };
+}
+
+/**
+ * 客户详情页问服务端 客户事项挡 那一句（保存 / 删除都过它）：挡着的人别人名下的待办不给勾、不给删，自己名下的只给勾（本人勾完成挡）。
+ * 事项锁改删 = 挡着、且客户不在公海（公海另有页面上的锁和那句话）
+ */
+/** 已取项目 = 页面已经取好的项目列表（客户页项目列表），给了就不再查一遍 */
+export async function 页面客户事项挡(me: 谁, c: { id: string; salesOwnerId: string | null; pool: object | null }, org: 组织 | null, 已取项目?: Promise<{ ownerId: string; pooledAt: Date | null; deletedAt: Date | null }[]> | null) {
+  const 事项挡话 = await 客户事项挡of(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, org, () => (已取项目 ? 已取项目.then((ps) => ps.filter((x) => !x.pooledAt && !x.deletedAt)) : prisma.project.findMany({ where: { customerId: c.id, pooledAt: null }, select: { ownerId: true } })).then((ps) => ps.map((x) => x.ownerId)));
+  return { 事项挡话, 事项锁改删: !!事项挡话 && !c.pool };
 }

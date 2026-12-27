@@ -5,6 +5,7 @@
  *   - 款没到同意先发：到了说好付款那天还没收齐，提醒「谁追」和财务，之后每周一次，不写金额
  *   - 预计发货日前 2 天：提醒生产和发运名单，每张发货单每个预计日一次，不写金额；财务不同意的先不催
  *   - 丢单、取消的停；取消时约定留下的金额照常提醒
+ *   - 合同全作废、还没重签的先不催（作废到重签中间那几天没有应收）；重签生效后自动接着催
  *   - 负责人停用还没换人：发给直属上级和系统管理员
  * 每条只发一次：落成记号行（铃铛不算它），铃铛里每人每天并成 1 行（E-1508）；飞书进钟上那一轮，照现有推送开关走。
  * 只从夜扫的钟上触发，北京 09:00 起。总开关关着一句库都不查。
@@ -24,6 +25,7 @@ import { 在一轮里, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 到期记号键前缀 } from "@/lib/enterprise/notify";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 多合同开着 } from "../contracts-switch";
 import { 财务板块开着 } from "./switch";
 import { 发货卡落点 } from "./states";
 import { 发货停了 } from "./shipment-gate";
@@ -32,6 +34,7 @@ import { 等处理条们 } from "./waiting";
 import { 能看的财务 } from "./finance-send";
 import { 放行摆数们 } from "./shipment-amounts";
 import { 打得开项目 } from "./visible";
+import { 停用话 } from "./owner-notify";
 
 export const 到期提前天数键 = "enterprise.finance_due_ahead_days";
 export const 催验收天数键 = "enterprise.finance_accept_days";
@@ -44,7 +47,7 @@ const 天数 = async (键: string, 默认: number): Promise<number> => {
 export const 设提醒天数 = (键: typeof 到期提前天数键 | typeof 催验收天数键, n: number): Promise<void> => setSetting(键, n);
 
 /** 一条提醒：同一人同一 key 只发一次 */
-export type 提醒条 = { 人们: readonly string[]; key: string; 标题: string; 正文: string; link: string };
+export type 提醒条 = { 人们: readonly string[]; key: string; 标题: string; 正文: string; link: string; /** 负责人停用时据此注明 */ projectId?: string };
 
 export const 在职管理员们 = (org: 组织): string[] => [...org.成员.keys()].filter((id) => 是系统管理员of(org, id));
 /** 财务名单里办得了事的人；一个都没有 = 空，调用方改发系统管理员 */
@@ -58,9 +61,9 @@ const 日数 = (d: string): number => Date.parse(`${d}T00:00:00Z`);
 export const 隔几天 = (从: string, 到: string): number => Math.round((日数(到) - 日数(从)) / 天);
 
 const 项目列 = {
-  id: true, name: true, ownerId: true, phase: true, pooledAt: true, result: true, exceptionCategoryId: true, acceptancePassed: true,
+  id: true, name: true, ownerId: true, phase: true, pooledAt: true, result: true, exceptionCategoryId: true, acceptancePassed: true, settleStatus: true,
 } as const;
-type 项目 = { id: string; name: string; ownerId: string; phase: string; pooledAt: Date | null; result: string | null; exceptionCategoryId: string | null; acceptancePassed: boolean };
+type 项目 = { id: string; name: string; ownerId: string; phase: string; pooledAt: Date | null; result: string | null; exceptionCategoryId: string | null; acceptancePassed: boolean; settleStatus: string | null };
 type 钱行 = { platformOrder: boolean; cancelStatus: string | null; cancelKeepAmount: number | null; actualSettledAt: Date | null };
 
 /** 丢单、取消的停；取消金额核过且约定留下钱的照常；「项目停滞」这类不算取消 */
@@ -80,19 +83,23 @@ async function 阶段条们(org: 组织, 今: string): Promise<提醒条[]> {
   });
   const ids = [...new Set(到期段.map((s) => s.projectId))];
   if (!ids.length) return [];
-  const [项目们, 段们, 到们, 退们, 手们, 钱们] = await Promise.all([
+  const [项目们, 段们, 到们, 退们, 手们, 钱们, 合同们] = await Promise.all([
     分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: 项目列 })),
     分段查(ids, (段) => prisma.entPaymentStage.findMany({ where: { projectId: { in: 段 }, voidedAt: null }, orderBy: [{ sort: "asc" }, { id: "asc" }] })),
     分段查(ids, (段) => prisma.entProjectPayment.findMany({ where: { projectId: { in: 段 } }, orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }, { id: "asc" }] })),
     分段查(ids, (段) => prisma.entRefund.findMany({ where: { projectId: { in: 段 } } })),
     分段查(ids, (段) => prisma.entPaymentAlloc.findMany({ where: { projectId: { in: 段 }, manual: true } })),
     分段查(ids, (段) => prisma.entProjectFinance.findMany({ where: { projectId: { in: 段 } } })),
+    多合同开着() ? 分段查(ids, (段) => prisma.entProjectContract.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, status: true } })) : [],
   ]);
+  const 有作废 = new Set(合同们.filter((c) => c.status === "作废").map((c) => c.projectId)), 还有效 = new Set(合同们.filter((c) => c.status !== "作废").map((c) => c.projectId));
   const 财务 = 在职财务们(org), 管 = 在职管理员们(org);
   const 出: 提醒条[] = [];
   for (const p of 项目们) {
     const f = 钱们.find((x) => x.projectId === p.id);
     if (f?.platformOrder || f?.actualSettledAt || 停了(p, f)) continue;
+    // 取消已核（约定留下的）、结算已确认的，应收不看合同，照催
+    if (有作废.has(p.id) && !还有效.has(p.id) && f?.cancelStatus !== "已核" && p.settleStatus !== "已确认") continue;
     const 段 = 段们.filter((s) => s.projectId === p.id);
     // 登记了就算收过，不拿付过的钱去催人；打开后登记、还没确认的由「到账等确认」提醒财务（「财务确认」关着时也不会误催）
     const 款: (到账 & { 归: "新加的" | "原来的" })[] = 到们.filter((r) => r.projectId === p.id).map((r) => ({ id: r.id, 金额分: 分(r.amount), 币种: r.currency, 汇率: r.fxRate, 已确认: true, 时刻: r.paidAt.getTime(), 归: r.part === "新加的" ? "新加的" : "原来的" }));
@@ -123,7 +130,7 @@ async function 阶段条们(org: 组织, 今: string): Promise<提醒条[]> {
       if (d < -提前) continue;
       const 点 = d < 0 ? "前" : d < 7 ? "当" : `周${Math.floor(d / 7)}`;
       const 差话 = d < 0 ? `还有 ${-d} 天到期` : d === 0 ? "今天到期" : `已逾期 ${d} 天`;
-      const 基 = { key: `due:${s.id}:${到期日}:${点}`, 标题: `款项${差话}：${p.name}`, link: `/projects/${encodeURIComponent(p.id)}` };
+      const 基 = { key: `due:${s.id}:${到期日}:${点}`, 标题: `款项${差话}：${p.name}`, link: `/projects/${encodeURIComponent(p.id)}`, projectId: p.id };
       const 正文 = `${s.name} · 应收日 ${到期日}`;
       const 钱话 = 异币 ? "（有别的币种到账，欠多少请财务核）" : ` · 还欠 ${元(欠).toLocaleString("zh-CN", { maximumFractionDigits: 2 })} ${s.currency}`;
       出.push({ ...基, 人们: 收.filter(带钱), 正文: 正文 + 钱话 }, { ...基, 人们: 收.filter((u) => !带钱(u)), 正文 });
@@ -155,7 +162,7 @@ async function 验收条们(org: 组织, 今: string): Promise<提醒条[]> {
     const 发货日 = 北京日(末.get(p.id)!), d = 隔几天(发货日, 今);
     return {
       人们: 跟单人们(org, p.ownerId), key: `accept:${p.id}:${发货日}:${Math.floor((d - 过) / 7)}`,
-      标题: `验收日期还没填：${p.name}`, 正文: `发货已 ${d} 天（发货日 ${发货日}），勾上验收通过，或传验收报告`, link: `/projects/${encodeURIComponent(p.id)}`,
+      标题: `验收日期还没填：${p.name}`, 正文: `发货已 ${d} 天（发货日 ${发货日}），勾上验收通过，或传验收报告`, link: `/projects/${encodeURIComponent(p.id)}`, projectId: p.id,
     };
   });
 }
@@ -197,8 +204,8 @@ async function 先发条们(org: 组织, 今: string): Promise<提醒条[]> {
   // 打不开这个项目的人不通知
   const 人号 = [...new Set(条们.flatMap((t) => t.人们))];
   const 角色 = new Map((await 分段查(人号, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, role: true } }))).map((u) => [u.id, u.role]));
-  return Promise.all(条们.map(async ({ projectId, ...t }) => {
-    const 能 = await Promise.all(t.人们.map((id) => 打得开项目({ id, role: 角色.get(id) ?? "" }, org, projectId)));
+  return Promise.all(条们.map(async (t) => {
+    const 能 = await Promise.all(t.人们.map((id) => 打得开项目({ id, role: 角色.get(id) ?? "" }, org, t.projectId)));
     return { ...t, 人们: t.人们.filter((_, i) => 能[i]) };
   }));
 }
@@ -245,17 +252,20 @@ const 财务种: 汇总种 = {
   文: (条们) => ({ ...合并文(条们.map((x) => x.附 as { 标题: string; 正文: string })), 链接: (条们[0].附 as { link: string }).link }),
 };
 
-/** 铃铛里每人每天 1 行：按今天全部记号行重算；有新的并进来就重标未读 */
-async function 合并铃铛行(今: string): Promise<void> {
+/** 铃铛里每人每天 1 行：按今天全部记号行重算；有新的并进来就重标未读。还催 = 这一遍付款到期还该催的（人\n键），不在里面的到期条（作废、收齐、取消、删段）不列；null = 这一遍没扫成，照旧全列 */
+async function 合并铃铛行(今: string, 还催: ReadonlySet<string> | null): Promise<void> {
   const 零点 = new Date(`${今}T00:00:00+08:00`);
   const 记号们 = await prisma.entNotice.findMany({
     where: { dedupeKey: { startsWith: 记号前缀 }, createdAt: { gte: 零点, lt: new Date(零点.getTime() + 天) } },
-    orderBy: [{ createdAt: "asc" }, { dedupeKey: "asc" }], select: { userId: true, title: true, body: true, link: true, createdAt: true },
+    orderBy: [{ createdAt: "asc" }, { dedupeKey: "asc" }], select: { userId: true, dedupeKey: true, title: true, body: true, link: true, createdAt: true },
   });
   const 按人 = new Map<string, typeof 记号们>();
   for (const r of 记号们) 按人.set(r.userId, [...(按人.get(r.userId) ?? []), r]);
   const 键 = `${财务合并键前缀}${今}`;
-  for (const [userId, 行] of 按人) {
+  for (const [userId, 全] of 按人) {
+    const 行 = 全.filter((r) => !还催 || !r.dedupeKey.startsWith(`${记号前缀}due:`) || 还催.has(`${userId}\n${r.dedupeKey}`));
+    // 一条不剩：标已读，不留一行未读催着已经没有的事（同 due-notice.ts）
+    if (!行.length) { await prisma.entNotice.updateMany({ where: { userId, dedupeKey: 键, readAt: null, createdAt: { lte: 全[全.length - 1].createdAt } }, data: { readAt: new Date() } }); continue; }
     const 文 = 合并文(行.map((r) => ({ 标题: r.title, 正文: r.body })));
     const title = 通知文字打码(文.标题).slice(0, 200), body = 通知文字打码(文.正文).slice(0, 2000), link = 行[0].link;
     const 最新 = 行[行.length - 1].createdAt, id = randomUUID();
@@ -273,7 +283,7 @@ async function 合并铃铛行(今: string): Promise<void> {
 }
 
 /** 发一批：记过的不再发。回新记了几条 */
-async function 发(条们: readonly 提醒条[], 现在: Date): Promise<number> {
+async function 发(条们: readonly 提醒条[], 现在: Date, 还催: ReadonlySet<string> | null): Promise<number> {
   let 数 = 0;
   await 在一轮里(async (轮) => {
     for (const t of 条们) {
@@ -283,8 +293,16 @@ async function 发(条们: readonly 提醒条[], 现在: Date): Promise<number> 
       }
     }
   });
-  await 合并铃铛行(北京日(现在));
+  await 合并铃铛行(北京日(现在), 还催);
   return 数;
+}
+
+/** 项目负责人账号停用了的那些条，正文前面写明（T-1215）；收的人照 跟单人们，不动 */
+async function 注停用(条们: readonly 提醒条[]): Promise<提醒条[]> {
+  const 项目们 = await 分段查([...new Set(条们.flatMap((t) => t.projectId ?? []))], (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true } }));
+  const 话 = new Map<string, string>();
+  for (const id of new Set(项目们.map((p) => p.ownerId))) if (id) 话.set(id, await 停用话(id));
+  return 条们.map((t) => ({ ...t, 正文: `${话.get(项目们.find((p) => p.id === t.projectId)?.ownerId ?? "") ?? ""}${t.正文}` }));
 }
 
 /** 扫一遍，回新记了几条。总开关关着、不是企业版、没到北京 09:00 直接回 0。一处出错不拦别处，从不抛 */
@@ -295,9 +313,12 @@ export async function 财务提醒扫一遍(现在: Date = new Date()): Promise<
     await 刷新公司自定日();
     const org = await 读组织(), 今 = 北京日(现在);
     const 条们: 提醒条[] = [];
+    let 还催: Set<string> | null = null;
     for (const [名, 取] of [["付款到期", 阶段条们], ["催验收", 验收条们], ["先发到日", 先发条们], ["发货临近", 发货条们]] as const) {
       try {
-        条们.push(...(await 看全部(() => 取(org, 今))));
+        const 本 = await 看全部(() => 取(org, 今));
+        条们.push(...本);
+        if (名 === "付款到期") 还催 = new Set(本.flatMap((t) => t.人们.map((u) => `${u}\n${记号前缀}${t.key}`)));
       } catch (e) {
         console.error(`[财务提醒] ${名}没扫成，下一遍再试`, e);
         记夜扫结果("财务提醒", { e }, 0);
@@ -310,7 +331,7 @@ export async function 财务提醒扫一遍(现在: Date = new Date()): Promise<
       console.error("[财务提醒] 没人处理没扫成，下一遍再试", e);
       记夜扫结果("财务提醒", { e }, 0);
     }
-    return await 发(条们, 现在);
+    return await 发(await 看全部(() => 注停用(条们)), 现在, 还催);
   } catch (e) {
     console.error("[财务提醒] 这一遍没扫成，下一遍再试", e);
     记夜扫结果("财务提醒", { e }, 0);

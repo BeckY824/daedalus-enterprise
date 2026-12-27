@@ -8,7 +8,8 @@ const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: strin
 const 写前 = vi.hoisted(() => ({ fn: null as null | (() => Promise<unknown>) }));
 vi.mock("@/lib/project/finance-board/write", async (orig) => {
   const m = await orig<typeof import("@/lib/project/finance-board/write")>();
-  return { ...m, 按身份写: async (...a: Parameters<typeof m.按身份写>) => { const f = 写前.fn; 写前.fn = null; await f?.(); return m.按身份写(...a); } };
+  const 先 = async () => { const f = 写前.fn; 写前.fn = null; await f?.(); };
+  return { ...m, 按单办: async (...a: Parameters<typeof m.按单办>) => { await 先(); return m.按单办(...a); }, 按身份写: async (...a: Parameters<typeof m.按身份写>) => { const f = 写前.fn; 写前.fn = null; await f?.(); return m.按身份写(...a); } };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect:${u}`); } }));

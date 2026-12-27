@@ -2,7 +2,7 @@
 /** 项目页「平台单」卡（T-1056）：负责人标记、填订单金额和退货，财务取消标记、确认取消和退货。按钮显不显只认服务端读法回的标志 */
 import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useBusyRefresh } from "@/lib/busy-refresh";
 import { Button, Card, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { useFormDraft } from "@/components/FormDraft";
@@ -18,7 +18,6 @@ type 框 = "金额" | "退货" | "确认取消" | "改留下";
 const 框名: Record<框, string> = { 金额: "订单金额", 退货: "本单退货金额", 确认取消: "留下金额（没约定就空着）", 改留下: "留下金额" };
 
 export default function PlatformCard({ projectId, 数据 }: { projectId: string; 数据: 平台单卡数据 }) {
-  const router = useRouter();
   const 看 = useViewAs();
   const [框, set框] = useState<框 | null>(null);
   const [稿值, set稿值] = useState<{ amount: number | null; currency: string }>({ amount: null, currency: 数据.默认币 });
@@ -26,7 +25,7 @@ export default function PlatformCard({ projectId, 数据 }: { projectId: string;
   const [看到, set看到] = useState<{ 金额: number | null; 币种?: string; 留下: number | null; 退货: number | null }>({ 金额: null, 留下: null, 退货: null });
   const [问, set问] = useState<"零" | "清掉" | null>(null);
   const [错, set错] = useState<string | null>(null);
-  const [忙, set忙] = useState(false);
+  const [忙, set忙, 刷新] = useBusyRefresh(false);
   const 稿 = useFormDraft({ 键: 框 ? `平台单${框}:${projectId}${框 === "金额" ? `:${看到.金额}:${看到.币种}` : 框 === "改留下" ? `:${看到.留下}` : 框 === "退货" ? `:${看到.退货}` : ""}` : null, 开: !!框, 值: 稿值, 带回: (v) => set稿值((d) => ({ ...d, ...v })) });
 
   const { 金额: 订单, 批, 退货, 取消 } = 数据;
@@ -45,7 +44,7 @@ export default function PlatformCard({ projectId, 数据 }: { projectId: string;
     try {
       const r = await fn();
       if (r.ok) { 存好?.(); set框(null); } else set错(r.error ?? 没说原因);
-      router.refresh();
+      刷新();
     } catch (e) {
       set错(给人看的错(e, 没说原因, "保存"));
     } finally {
@@ -99,9 +98,10 @@ export default function PlatformCard({ projectId, 数据 }: { projectId: string;
       {框 && (
         <div className="fin-ask-form" data-testid="platform-form">
           {稿.提示}
-          {框 === "金额" && <Select aria-label="币种" showSearch value={稿值.currency} options={币种选项()} onChange={(v: string) => { set错(null); set稿值((d) => ({ ...d, currency: v })); }} />}
+          {框 === "金额" && <Select aria-label="币种" showSearch optionFilterProp="label" value={稿值.currency} options={币种选项()} onChange={(v: string) => { set错(null); set稿值((d) => ({ ...d, currency: v })); }} />}
           <AmountInput 原因在格下 aria-label={框名[框]} placeholder={框名[框]} min={0} precision={2} className="fin-wide" currency={框 === "金额" ? 稿值.currency : 币}
             value={稿值.amount} onChange={(v) => { set错(null); set问(null); set稿值((d) => ({ ...d, amount: v })); }} />
+          {框 === "确认取消" && <div className="muted plat-line">确认后订单款不再收，进了结算批次的从批次里减掉；约定留下的金额照留</div>}
           {问 === "零" && <div role="status">这单一分不留，再点一次</div>}
           {问 === "清掉" && (
             <div role="status" className="plat-acts">

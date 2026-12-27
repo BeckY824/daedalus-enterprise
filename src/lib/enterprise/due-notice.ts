@@ -321,6 +321,18 @@ export function 铃铛合并文(本人: readonly 汇总条[], 下属: readonly �
 }
 
 export const 合并行键前缀 = "due-merged:";
+
+/** 到期 / 逾期那条说的事了结了没（铃铛合并行和消息现况 notice-live.ts 共用）：回了结的话，还没了结回 null */
+export function 到期计划了结(p: { done: boolean; plannedOn: string | null; plannedAt: Date }, x: { 到期: boolean; 日: string }, 今天首日: string): "已跟进" | "已改期" | null {
+  if (p.done) return "已跟进";
+  const 现日 = p.plannedOn ?? calendarDay(p.plannedAt);
+  // T-1149：逾期那条改期到今天或以后了，不再算逾期
+  return !x.到期 && 现日 >= 今天首日 ? "已改期" : null;
+}
+export function 到期下一步了结(p: { result: string | null; nextStepAt: Date | null }, 日: string): "已跟进" | "已改期" | null {
+  if (p.result) return "已跟进";
+  return p.nextStepAt && calendarDay(p.nextStepAt) === 日 ? null : "已改期";
+}
 const 记号键式 = /^dueitem:(due|overdue):(plan|next):(.+):(\d{4}-\d{2}-\d{2})$/;
 const 记号键 = (k: string) => `${到期记号键前缀}${k}`;
 
@@ -349,12 +361,10 @@ async function 合并铃铛行(今天: 日范围): Promise<void> {
   const 源of = (x: (typeof 解)[number]) => {
     if (x.型 === "plan") {
       const p = 计划表.get(x.id);
-      // T-1149：逾期那条改期到今天或以后了，不再算逾期
-      if (!p || p.done || (!x.到期 && (p.plannedOn ?? calendarDay(p.plannedAt)) >= 今天.首日)) return undefined;
-      return { ownerId: p.ownerId, 名: 全称或显名(p.customer) };
+      return p && !到期计划了结(p, x, 今天.首日) ? { ownerId: p.ownerId, 名: 全称或显名(p.customer) } : undefined;
     }
     const p = 项目表.get(x.id);
-    return p && !p.result && p.nextStepAt && calendarDay(p.nextStepAt) === x.日 ? { ownerId: p.ownerId, 名: p.name } : undefined;
+    return p && !到期下一步了结(p, x.日) ? { ownerId: p.ownerId, 名: p.name } : undefined;
   };
   // 下属段要写负责人名：只读不是本人的那批属主
   const 属主们 = new Set<string>();

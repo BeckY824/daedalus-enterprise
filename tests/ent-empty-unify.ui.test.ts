@@ -66,7 +66,7 @@ async function 开(名: string, w: number, 查 = "") {
   const page = await browser.newPage({ viewport: { width: w, height: 900 } });
   page.setDefaultTimeout(8000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
-  await page.route("http://empty.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><style>body{margin:0}</style><div class='shell'><main class='main app-content'><div id='root'></div></main></div>" }));
+  await page.route("http://empty.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><style>body{margin:0}</style><div class='shell'><main class='main app-content' style='padding:var(--main-pad, 22px 26px)'><div id='root'></div></main></div>" }));
   await page.goto(`http://empty.test/x${查}`);
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: 包 });

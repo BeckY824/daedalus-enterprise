@@ -328,3 +328,25 @@ describe("版面和附件", () => {
     }
   });
 });
+
+describe("抽屉里的钮靠右", () => {
+  for (const 宽 of [390, 1440]) {
+    it(`${宽}：记开票金额和记优惠右沿对齐、不单独掉行；作废和确认到账并排靠右`, async () => {
+      const p = await 页(账([批({ 开票: 50000, 开票差: 13000, 到账: [笔({ amount: 30000, receiptNo: "DEMO000000000002", 已确认: false })] })]), 宽);
+      await 开批(p);
+      const 量 = await p.getByTestId("batch-drawer").evaluate((壳) => {
+        const 钮 = (字: string) => [...壳.querySelectorAll("button")].find((b) => b.textContent!.replaceAll(" ", "") === 字)!.getBoundingClientRect();
+        const 开票钮 = 钮("记开票金额"), 优惠钮 = 钮("记优惠"), 确认 = 钮("确认到账"), 作废 = 钮("作废");
+        const 话 = [...壳.querySelectorAll("span.bt-one")].find((s) => s.textContent!.startsWith("开票"))!.getBoundingClientRect();
+        const 中 = (r: DOMRect) => (r.top + r.bottom) / 2;
+        return {
+          开票钮右差: Math.round(优惠钮.right - 开票钮.right), 开票钮同行: 中(开票钮) > 话.top && 中(开票钮) < 话.bottom,
+          作废右差: Math.round(优惠钮.right - 作废.right), 并排: Math.abs(中(确认) - 中(作废)) < 2 && 确认.right < 作废.left,
+          钱拆开: [...壳.querySelectorAll("span.bt-one .bt-keep")].filter((s) => s.getClientRects().length > 1).length,
+        };
+      });
+      expect(量).toEqual({ 开票钮右差: 0, 开票钮同行: true, 作废右差: 0, 并排: true, 钱拆开: 0 });
+      await p.close();
+    });
+  }
+});

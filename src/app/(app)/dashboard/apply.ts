@@ -89,7 +89,7 @@ export type 首条附件票 = { followUpId: string; 票: string };
  * 不新建客户，卡上的项目和首条沟通走 给客户建项目 挂到这位客户上（限定层、同事只读、公海先领取、只读角色都在那里判）；
  * 卡上的联系人和号码不带过去（要加到这位客户的联系人里，去客户页加）
  */
-export type 确认选项 = { 首条附件?: boolean; /** 同一批（合并确认 / 飞书记待办）里前面已写进项目下一步的客户：这张 add_plan 同客户的退回写客户计划，不覆盖（只会降级、不放宽权限） */ 同批已占客户?: string[]; 记到客户?: string; /** 客户名看着像人名、人确认是单位的那个名字（T-0724） */ 确认单位名?: 确认单位名; /** 记到已有客户时几位联系人认不出来、人在卡上点的那一下（T-0727） */ 首联?: { 联系人Id?: string; 记进程?: boolean }; /** 浏览器自报的标记，只进审计记录、不当权限依据；第二步（自动填入）在服务端另判直写开关 / 写前确认 / 切换视图（paste-autofill.ts） */ 来源?: "粘贴直写" };
+export type 确认选项 = { /** 回款卡：点过「照记」时带看过的那几笔的 id（lib/project/payment-dup.ts） */ 照记回款?: string[]; 首条附件?: boolean; /** 同一批（合并确认 / 飞书记待办）里前面已写进项目下一步的客户：这张 add_plan 同客户的退回写客户计划，不覆盖（只会降级、不放宽权限） */ 同批已占客户?: string[]; 记到客户?: string; /** 客户名看着像人名、人确认是单位的那个名字（T-0724） */ 确认单位名?: 确认单位名; /** 记到已有客户时几位联系人认不出来、人在卡上点的那一下（T-0727） */ 首联?: { 联系人Id?: string; 记进程?: boolean }; /** 浏览器自报的标记，只进审计记录、不当权限依据；第二步（自动填入）在服务端另判直写开关 / 写前确认 / 切换视图（paste-autofill.ts） */ 来源?: "粘贴直写" };
 /**
  * 同事号：市场成员撞上同事名下的客户（重复咨询第一步 · 出口 C），卡上给「在 X 名下新建线索」（customers/repeat-inquiry-actions.ts）；
  * 交销售 = 负责人接不了指定分配，键写「请上级指定销售」（直属上级手动指定、客户不动）
@@ -105,7 +105,7 @@ export type ApplyResult = { ok: true; message: string; 撤销?: 撤销凭据; /*
   /** 卡上「查看」去的项目：项目 id → 项目页会跳去的最终地址（只放跳客户页的，跳转优化 PR-A；ProposalCard 查看去处 用） */
   直达?: Record<string, string>;
   /** 粘贴直写第二步自动补进项目画像的（E-1084）：每项旧文 → 新文；可撤 = 操作记录里能逐项退回（带推进的退不了） */
-  自动填入?: { 项目: string; 画像项: { 键: string; 名: string; 旧文: string; 新文: string }[]; 可撤: boolean; 撤销?: 撤销凭据 } } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 公海去?: string; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出; 名称确认?: string; /** add_followup 没联系人被总闸拦下（T-0727） */ 缺联系人?: import("@/lib/enterprise/follow-contact-gate-words").缺联系人 };
+  自动填入?: { 项目: string; 画像项: { 键: string; 名: string; 旧文: string; 新文: string }[]; 可撤: boolean; 撤销?: 撤销凭据 } } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 公海去?: string; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出; 名称确认?: string; /** add_followup 没联系人被总闸拦下（T-0727） */ 缺联系人?: import("@/lib/enterprise/follow-contact-gate-words").缺联系人; 同款?: import("@/lib/project/payment-dup").同款回款 };
 
 /**
  * 确认一张 AI 建议卡，把它真的写进去。
@@ -296,7 +296,7 @@ export async function applyProposal(input: Proposal, 选项?: 确认选项): Pro
   记下确认过(卡键);
   let r: ApplyResult | undefined;
   try {
-    r = await 做这张卡(input, me, 选项?.首条附件 === true, typeof 选项?.记到客户 === "string" && 选项.记到客户 && 选项.记到客户.length <= 256 ? 选项.记到客户 : undefined, 选项?.来源 === "粘贴直写" ? "粘贴直写" : undefined, Array.isArray(选项?.同批已占客户) ? 选项.同批已占客户.filter((x) => typeof x === "string") : [], 选项?.确认单位名, 选项?.首联);
+    r = await 做这张卡(input, me, 选项?.首条附件 === true, typeof 选项?.记到客户 === "string" && 选项.记到客户 && 选项.记到客户.length <= 256 ? 选项.记到客户 : undefined, 选项?.来源 === "粘贴直写" ? "粘贴直写" : undefined, Array.isArray(选项?.同批已占客户) ? 选项.同批已占客户.filter((x) => typeof x === "string") : [], 选项?.确认单位名, 选项?.首联, Array.isArray(选项?.照记回款) ? 选项.照记回款 : undefined);
     // 粘贴直写第二步（E-1084）：跟进真写成了才跑；自己吞错，不影响已经写成的跟进
     if (r.ok && 选项?.来源 === "粘贴直写" && input?.kind === "add_followup" && r.撤销?.kind === "add_followup") r = await 带自动填入(r, me, r.撤销.id).catch(() => r as ApplyResult); // 补画像出任何错都不让已经写成的跟进显示失败
     // 算不出来不挡：写已经成了，「查看」照旧去项目页
@@ -444,12 +444,16 @@ async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id
   if (r.error === 要下一步时间) return { ok: false, error: "开了超时回收，新线索要填「下一步」时间" };
   // 客户名撞上自己名下的客户（saveCustomer 按名字挡，12-15 第三批 E 件）：带上这位，卡上给「记到这位客户上」
   const 名撞 = "撞号" in r ? (r.撞号 as 名撞结论 | undefined) : undefined;
-  if (名撞 && "我名下" in 名撞) return { ok: false, error: r.error, 我名下客户: { id: 名撞.我名下.客户id, 名: 名撞.我名下.客户名 } };
+  if (名撞 && "我名下" in 名撞) return { ok: false, ...撞我名下的(名撞.我名下, r.error) };
   // 同事名下同名：草稿卡上不摆确认卡，不叫人去那里选（T-0757）
   if (名撞 && "撞" in 名撞 && (名撞.撞.键类型 === "客户名" || 名撞.撞.键类型 === "公司名")) return { ok: false, error: 名撞说法(名撞, undefined, false) };
   // 撞的是号码（AI 建档查重没先拦住：号只在客户电话格上、两人同时建）：话里叫人在确认卡里选，把 撞 当 挂靠 带回去，卡上摆 AttachEntry（T-0758）
   return { ok: false, error: r.error, ...(名撞 && "撞" in 名撞 ? { 挂靠: 名撞.撞 } : {}) };
 }
+
+/** 名下同名只有一位才给「记到这位客户上」；有几位时卡上认不出是哪位，不替人指到最早那位，请人去客户页记 */
+const 撞我名下的 = (我: Extract<名撞结论, { 我名下: unknown }>["我名下"], 话: string) =>
+  我.同名们 ? { error: `${话}。要记到其中一位，请打开那位客户的页面记` } : { error: 话, 我名下客户: { id: 我.客户id, 名: 我.客户名 } };
 
 /**
  * 新线索卡「记到这位客户上」（12-15 第三批 E 件）：卡上的项目和首条沟通走 给客户建项目（同建档弹窗挑了老客户、客户页「新增项目」），不新建客户。
@@ -470,7 +474,8 @@ async function 记到已有客户(
   if (客.salesOwnerId !== me.id || 卡名键.length < 2 || 名键(客.name) !== 卡名键) {
     const 撞 = await 客户名查重(me.id, await 读的我(defaultClient), p.name ?? "");
     if (!撞) return { ok: false, error: "卡上的客户名对不上你名下的这位客户，没记上：请在卡上重新确认" };
-    return { ok: false, error: 名撞说法(撞, undefined, false), ...("我名下" in 撞 ? { 我名下客户: { id: 撞.我名下.客户id, 名: 撞.我名下.客户名 } } : {}) };
+    const 话 = 名撞说法(撞, undefined, false);
+    return { ok: false, ...("我名下" in 撞 ? 撞我名下的(撞.我名下, 话) : { error: 话 }) };
   }
   const 落 = await 落到渠道(卡.渠道id, me);
   if (!落.ok) return { ok: false, error: 落.error };
@@ -513,12 +518,12 @@ async function 带自动填入(r: Extract<ApplyResult, { ok: true }>, me: Awaite
 
 const 卡上来源 = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 60) : "");
 
-async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requireUser>>, 要传附件 = false, 记到客户?: string, 来源?: "粘贴直写", 同批已占客户: string[] = [], 确认?: 确认单位名, 首联?: 确认选项["首联"]): Promise<ApplyResult> {
+async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requireUser>>, 要传附件 = false, 记到客户?: string, 来源?: "粘贴直写", 同批已占客户: string[] = [], 确认?: 确认单位名, 首联?: 确认选项["首联"], 照记回款?: string[]): Promise<ApplyResult> {
   const b = await getBusiness();
   // 全页面 AI 的项目类卡（推进节点、卡点、回款、验证、联系人、删客户）：在 lib/agent/apply-project.ts，同样只转给页面上的 server action
   if (是项目卡(input?.kind)) {
     if (!(企业版() && b.projectMode === true)) return { ok: false, error: "这张卡只在企业版只用项目时能用" };
-    return 做项目卡(input as 项目卡, me, b);
+    return 做项目卡(input as 项目卡, me, b, 照记回款 ? { 照记回款 } : undefined);
   }
 
   // 新建线索不挂在任何客户下，其余三种都必须指到一个还在的客户

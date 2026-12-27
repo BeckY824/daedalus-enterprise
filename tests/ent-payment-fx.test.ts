@@ -248,7 +248,7 @@ describe("三、写库", () => {
     await 以(销售, () => 改回款到账日(销售, id, FRI, { now: 现在, fetchImpl: server(usd) as unknown as typeof fetch }));
     expect(await 取行(id)).toMatchObject({ fxRate: 7.7, fxManual: true });
     // 没手填的取不到
-    const id2 = ((await 记("USD", FRI)) as { id: string }).id;
+    const id2 = ((await 记("USD", FRI, 101)) as { id: string }).id; // 金额不同：同天同额会先问一次（T-1215）
     const bad = await 以(销售, () => 改回款到账日(销售, id2, add(FRI, -2), { now: 现在, fetchImpl: (async () => { throw new Error("down"); }) as unknown as typeof fetch }));
     expect(bad).toMatchObject({ ok: true, 汇率待补: true });
     expect((await 取行(id2)).fxRate).toBeNull(); // 周三的率还没进缓存，取不到就是待补

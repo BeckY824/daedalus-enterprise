@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "d3-boundaries", setup(b) { 时间线动作桩(b)
   stub(/(^|\/)ContactForm$/, "export default function F(){return null}");
   stub(/(^|\/)(TaskForm|PlanForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|LinkedCustomers|NewProjectEntry)$/, "export default function Empty(){return null}");
   // 联系人每人一组经 ContactLinks 摆组头和行
-  stub(/(^|\/)ContactLinks$/, "export default function L(p){return <>{p.头?.(null)}{p.children}</>}");
+  stub(/(^|\/)ContactLinks$/, "export default function L(p){return <>{p.头?.(null)}<i data-testid='cl' data-readonly={p.只读?'1':'0'} hidden/>{p.children}</>}");
   stub(/(^|\/)AttachmentsPanel$/, "export default function P(p){return <div data-testid='att-panel' data-readonly={p.只读?'1':'0'} data-can-del={p.能删?'1':'0'}/>}");
   stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({});export const ContactRemoveInline=({c,只删})=><span data-testid='contact-remove' data-only-delete={只删?'1':'0'} hidden>{c.id}</span>;");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
@@ -61,15 +61,22 @@ async function 保护色(page: Page) {
     return { 绿: g > r + 20 && g > b + 20, 灰: Math.max(r, g, b) - Math.min(r, g, b) < 12, 类: el.className.includes("ant-tag-green") };
   });
 }
-/** 号码保护标签字和底的对比度（WCAG 相对亮度）：浅色原来 --text-muted 压 --tag-bg 只有 4.30，要 ≥ 4.5（AA） */
+/** 号码保护标签字和底的对比度（WCAG 相对亮度）：要 ≥ 4.5（AA）。
+ *  标签不再铺底（12-25 去灰底），底色按它和各层祖先的半透底色叠在面板底 --panel 上算，不能拿透明当黑 */
 async function 保护对比(page: Page) {
   return page.locator(".rec-contact-guard").first().evaluate((el) => {
-    const 亮 = (s: string) => {
-      const [r, g, b] = s.match(/[\d.]+/g)!.slice(0, 3).map((x) => Number(x) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    const 解 = (s: string) => { const n = s.match(/[\d.]+/g)!.map(Number); return [n[0], n[1], n[2], n[3] ?? 1]; };
+    const 探 = document.body.appendChild(document.createElement("i"));
+    探.style.background = "var(--panel)";
+    let 底 = 解(getComputedStyle(探).backgroundColor); 探.remove();
+    const 链: Element[] = [];
+    for (let e: Element | null = el; e; e = e.parentElement) 链.unshift(e);
+    for (const e of 链) { const c = 解(getComputedStyle(e).backgroundColor); 底 = [0, 1, 2].map((i) => c[i] * c[3] + 底[i] * (1 - c[3])); }
+    const 亮 = (v: number[]) => {
+      const [r, g, b] = v.slice(0, 3).map((x) => x / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    const cs = getComputedStyle(el);
-    const [a, b] = [亮(cs.color), 亮(cs.backgroundColor)].sort((x, y) => y - x);
+    const [a, b] = [亮(解(getComputedStyle(el).color)), 亮(底)].sort((x, y) => y - x);
     return Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100;
   });
 }
@@ -156,18 +163,30 @@ it("D-52：非负责人不摆「新增联系人」（电脑宽、手机宽同一
     const 负责人 = await open({ width, 项目模式: true, 加: { 能改联系人: true } });
     try {
       expect(await 负责人.getByRole("button", { name: "新增联系人" }).count(), `${width} 负责人`).toBe(1);
+      expect(await 负责人.locator(".rec-contact-edit").count(), `${width} 负责人铅笔`).toBeGreaterThan(0);
+      expect(new Set(await 负责人.getByTestId("cl").evaluateAll((es) => es.map((e) => e.getAttribute("data-readonly")))), `${width} 负责人⋯`).toEqual(new Set(["0"]));
     } finally { await 负责人.close(); }
     const 非负责人 = await open({ width, 项目模式: true, 加: { 能改联系人: false, 资料改挡: { 话: 非负责人话, 公海: false } } });
     try {
       expect(await 非负责人.getByRole("button", { name: "新增联系人" }).count(), `${width} 非负责人`).toBe(0);
-      // 编辑笔不在这次：资料没标公海时原来就有，删走的是另一把尺
-      expect(await 非负责人.locator(".rec-contact-edit").count(), `${width} 编辑笔仍在`).toBeGreaterThan(0);
+      // T-1263：改联系人和服务端同一道 客户事项挡，笔不摆；「⋯」里的关联、换主客户随 ContactLinks 只读一起收
+      expect(await 非负责人.locator(".rec-contact-edit").count(), `${width} 编辑笔不摆`).toBe(0);
+      expect(new Set(await 非负责人.getByTestId("cl").evaluateAll((es) => es.map((e) => e.getAttribute("data-readonly")))), `${width} ⋯`).toEqual(new Set(["1"]));
     } finally { await 非负责人.close(); }
   }
   const 项目负责人 = await open({ 项目模式: true, 加: { 能改联系人: true, 资料改挡: { 话: "只有负责人或系统管理员能改客户资料（上级、条线总管理只能看、转让）", 公海: false } } });
   try {
     expect(await 项目负责人.getByRole("button", { name: "新增联系人" }).count()).toBe(1);
   } finally { await 项目负责人.close(); }
+}, 60_000);
+
+it("T-1263 · 挂来的联系人：笔只看主客户那头能不能改，不跟本客户走", async () => {
+  const 人 = (id: string, 能改: boolean) => ({ id, name: id, position: null, phone: null, email: null, wechat: null, isPrimary: false, remark: null, updatedAt: "2008-01-01T00:00:00.000Z", 挂靠: { linkId: `l-${id}`, note: null, 主客户Id: "m", 主客户名: "主客户", 主客户看得到: true, 能改 } });
+  const page = await open({ 项目模式: true, 加: { 能改联系人: false, contacts: [人("甲", true), 人("乙", false)] } });
+  try {
+    expect(await page.getByRole("button", { name: "编辑联系人 甲" }).count()).toBe(1);
+    expect(await page.getByRole("button", { name: "编辑联系人 乙" }).count()).toBe(0);
+  } finally { await page.close(); }
 }, 60_000);
 
 it("#403 审查 · 公海客户：改的入口不摆，删按删除挡另判——系统管理员照常有「删除」（不给「移出」）和联系人附件的删；删不了的人两样都没有", async () => {

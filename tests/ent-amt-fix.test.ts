@@ -131,7 +131,7 @@ describe("1 回款汇率自己的开关", () => {
     // 打开回款汇率：取、存、显示
     await 开关们({ 财务管理: true, 回款汇率: true });
     expect(回款汇率开着()).toBe(true);
-    const r2 = await 以(销售, () => 记回款(销售, id, { paidAt: FRI, currency: "USD", amount: 100 }));
+    const r2 = await 以(销售, () => 记回款(销售, id, { paidAt: FRI, currency: "USD", amount: 101 })); // 金额不同：同天同额会先问一次（T-1215）
     expect(r2.ok).toBe(true);
     expect(f).toHaveBeenCalled();
     expect((await 以(销售, () => 列回款(id))).every((x) => x.fxRate !== undefined)).toBe(true);

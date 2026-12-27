@@ -16,7 +16,7 @@
  * 「有新版」点下去先摊开说这版改了什么、要下多大，人点了「更新」才开始下（0.46.15，原来在 UpdateButton 里）。
  */
 import { useEffect, useRef, useState } from "react";
-import { ArrowDownOutlined, ReloadOutlined, WarningOutlined, SyncOutlined, CheckOutlined } from "@ant-design/icons";
+import { ArrowDownOutlined, ReloadOutlined, WarningOutlined, SyncOutlined, CheckOutlined } from "@/components/icons";
 import { Button, Modal } from "antd";
 import Markdown from "@/components/Markdown";
 

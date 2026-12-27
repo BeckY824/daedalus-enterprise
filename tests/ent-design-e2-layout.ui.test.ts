@@ -28,7 +28,7 @@ const 桩: Plugin = { name: "design-e2-projects", setup(b) { 时间线动作桩(
   stub(/assign-actions$/, `const f=${好};export const 分配线索=f,自动分配线索=f,撤销自动分配=f,批量自动分配=f,分配候选人=async()=>({月:'2026-11',人:[]}),我分出去的线索=async()=>[],项目分配线=async()=>null,分配带走的项目=async()=>({项目数:0,项目:[]});`);
   stub(/blocker-actions$/, `const f=${好};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null,取客户近况=async()=>null;");
-  stub(/project-actions$/, "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});");
+  stub(/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
   stub(/new\/wizard-actions$/, "export const 取建档数据=async()=>null;");
   stub(/new\/ProjectWizard$/, "export const 建档弹窗=()=>null;");
   stub(/board-actions$/, "export const 再看一列=async()=>({ok:true,行:[],总:0}),再看项目页一列=async()=>({ok:true,行:[],总:0}),项目标签筛选项=async()=>[];");
@@ -125,7 +125,7 @@ it("D31：列表一个项目都没有（筛选行不画）时切换单独一行�
 });
 
 for (const w of [1024, 1280, 1366]) {
-  it(`${w} 宽 + 超长名字：筛选一行（切换、搜索、下拉、「列」同一排），页面不横滚；页头「新增项目」「离职交接」点得中`, async () => {
+  it(`${w} 宽 + 超长名字：筛选一行（切换、搜索、下拉、「列」同一排），页面不横滚；页头「新建」「离职交接」点得中`, async () => {
     const { page, errors } = await 开(w, { 交接: 3 });
     try {
       await page.locator("tr.ant-table-row").first().waitFor();
@@ -135,7 +135,7 @@ for (const w of [1024, 1280, 1366]) {
       expect(Math.max(...中线) - Math.min(...中线)).toBeLessThanOrEqual(2);
       expect(await 页横滚(page)).toBe(false);
       expect(await 点得中(page, ".page-head .ant-btn-primary")).toEqual([true]);
-      expect(await page.locator(".page-head .ant-btn-primary").innerText()).toContain("新增项目");
+      expect(await page.locator(".page-head .ant-btn-primary").innerText()).toContain("新建");
       expect(await 点得中(page, ".page-head a[href='/projects/handover'] .ant-btn")).toEqual([true]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -145,17 +145,17 @@ for (const w of [1024, 1280, 1366]) {
 it("D29：不能新建的人（只读管理员 / 没设业务角色）页头不摆「新增项目」，空态也不给「新增项目」", async () => {
   const 有 = await 开(1366, {}, "看板");
   try {
-    expect(await 有.page.locator(".page-head").getByRole("button", { name: /新增项目/ }).count()).toBe(1);
+    expect(await 有.page.locator(".page-head").getByRole("button", { name: /新建|新增项目/ }).count()).toBe(1);
   } finally { await 有.page.close(); }
   const 没 = await 开(1366, { 能新建: false }, "看板");
   try {
-    expect(await 没.page.locator(".page-head").getByRole("button", { name: /新增项目/ }).count()).toBe(0);
+    expect(await 没.page.locator(".page-head").getByRole("button", { name: /新建|新增项目/ }).count()).toBe(0);
     expect(没.errors).toEqual([]);
   } finally { await 没.page.close(); }
   const 空 = await 开(1366, { 能新建: false, 空: true, 筛: { keyword: "" } });
   try {
     await 空.page.locator(".cust-view-seg").waitFor();
-    expect(await 空.page.getByRole("button", { name: /新增项目|新建第一个项目/ }).count()).toBe(0);
+    expect(await 空.page.getByRole("button", { name: /新增项目|新建/ }).count()).toBe(0);
     expect(空.errors).toEqual([]);
   } finally { await 空.page.close(); }
 });

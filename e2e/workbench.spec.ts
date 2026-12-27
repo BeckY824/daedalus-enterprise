@@ -147,7 +147,7 @@ test("空库首页：一张「开始」卡，整页只有一个主按钮，没�
   expect(Math.abs(卡.x - 框.x)).toBeLessThanOrEqual(2);
 });
 
-test("有数据的首页：一行三个信号，不是三张卡（企业版：四张指标卡）", async ({ page }) => {
+test("有数据的首页：一行三个信号，不是三张卡（企业版：页底一行小字指标）", async ({ page }) => {
   const p = 连库();
   await 造模拟数据(p);
   await p.$disconnect();
@@ -155,21 +155,18 @@ test("有数据的首页：一行三个信号，不是三张卡（企业版：�
   await 登录(page);
   await page.goto("/dashboard");
   if (企业版) {
-    // 企业版只用项目：首页是对话 + 右边四张指标卡（10-29 首页改版），问候下面不再摆信号
+    // 12-25 首页中间重排（29afb6495a，UI-1225-午）：指标是页底一行小字（HomeCards.tsx），待办挪进问候下那一句；
+    // 没开的指标不摆（这套库没开客户回收，「3 天内回公海」不在）
     await page.waitForSelector(".home-cards");
     await expect(page.locator(".signals")).toHaveCount(0);
-    await expect(page.locator(".home-cards .home-card")).toHaveCount(4);
-    // 每张卡点进去是项目页按同一口径筛好的那批（今日待办去复盘页待办页签的「今天到期」），且都带口径——
-    // 口径写在卡下面一行小字里，不藏在悬停里（10-30 交互审核规则 C）
-    // 11-15 起卡是原地展开（原型 hm.cards）：点卡头展开，里面一条「看这 N 个项目 › / 去项目页 ›」链接去那批，口径还是卡下面那行小字
-    for (const 卡 of await page.locator(".home-cards .home-card").all()) {
-      expect(((await 卡.locator(".muted").first().textContent()) ?? "").trim()).not.toBe("");
+    await expect(page.locator(".home-cards .home-card-k")).toHaveText(["本月新增", "重点项目", "暂未跟进"]);
+    // 每个数点开是一条去项目页同一口径那批的链接；口径在读屏名字和悬停提示里
+    for (const 卡 of await page.locator(".home-cards .home-kpi-card").all()) {
       const 头 = 卡.getByRole("button", { name: /展开$/ });
+      await expect(头).toHaveAccessibleName(/（按项目数），展开$/);
       await 头.click();
       await expect(卡.getByRole("button", { name: /收起$/ }).first()).toHaveAttribute("aria-expanded", "true");
-      // 「3 天内回公海」按客户数（1215A-16）：点进客户列表；客户回收没开时没有数，只写一句话、不给链接
-      if (await 卡.getByText("没开客户回收").count()) continue;
-      expect(await 卡.getByRole("link").getAttribute("href")).toMatch(/^\/(projects\?f=|customers\?recycleWithin=\d+$|overview\?(ownerId=[^&]+&)?f=today$)/);
+      expect(await 卡.getByRole("link").getAttribute("href")).toMatch(/^\/projects\?f=/);
     }
     return;
   }
@@ -359,19 +356,24 @@ test("跟进计划：按逾期 / 今天 / 本周分三组，逾期那组是红�
 
   await 登录(page);
   await page.goto("/follow-ups/plans");
-  await page.waitForSelector(".plan-g");
+  const 主 = page.getByRole("main");
+  await expect(主.getByTestId("plans-g-逾期")).toBeVisible();
 
-  const 组名 = await page.getByRole("main").locator(".plan-g-h b").allInnerTexts();
-  expect(组名.slice(0, 3)).toEqual(["逾期", "今天", "本周"]);
+  // 顶上按时间筛的那排数固定是这几档
+  await expect(主.getByRole("list", { name: "按时间筛" }).locator(".kit-metric-k")).toHaveText(["逾期", "今天", "本周", "全部"]);
+  // 下面分节：逾期、今天打头。明天有事时单独成节（本周剩下的可能全在明天，那时不摆「本周」），按星期几两种都对
+  const 组名 = await 主.locator(".plans-sec h2").allInnerTexts();
+  expect(组名.slice(0, 2)).toEqual(["逾期", "今天"]);
+  expect(["明天", "本周"]).toContain(组名[2]);
 
   // 逾期不能只靠排在最前面：颜色得跟上，扫过去才看得见
-  const 红 = await page.getByRole("main").locator(".plan-g-warn .plan-g-h b").evaluate((el) => getComputedStyle(el).color);
-  expect(红, "逾期那一组的标题没有标红").not.toBe("rgb(17, 24, 39)");
+  const 色 = (名: string) => 主.getByTestId(`plans-g-${名}`).locator("h2").evaluate((el) => getComputedStyle(el).color);
+  expect(await 色("逾期"), "逾期那一组的标题没有标红").not.toBe(await 色("今天"));
 
-  // 每一组都要说清自己是什么，空的那组也要
-  for (const 说明 of await page.getByRole("main").locator(".plan-g-s").allInnerTexts()) {
-    expect(说明.trim().length).toBeGreaterThan(3);
-  }
+  // 每一组都要说清自己是什么（收在标题旁的 ⓘ 里），空的那组也要
+  const 说明们 = await 主.locator(".plans-sec .sc-info").evaluateAll((els) => els.map((e) => (e.getAttribute("aria-label") ?? "").replace(/^说明：/, "")));
+  expect(说明们.length).toBe(组名.length);
+  for (const 说明 of 说明们) expect(说明.trim().length).toBeGreaterThan(3);
 });
 
 test("完成一条计划之后，它去了「已完成」那一屏（不是人间蒸发）", async ({ page }) => {
@@ -383,7 +385,7 @@ test("完成一条计划之后，它去了「已完成」那一屏（不是人�
 
   await 登录(page);
   await page.goto("/follow-ups/plans");
-  await page.waitForSelector(".plan-g");
+  await expect(page.getByRole("main").getByTestId("plans-g-逾期")).toBeVisible();
   // antd Segmented 的 radio 是隐藏 input，点不了，点标签本身。
   // 这一页有两个：第一个是「待办 / 已完成」，第二个是「我的 / 全部成员」
   const 视图 = page.locator(".ant-segmented").first();
@@ -392,14 +394,16 @@ test("完成一条计划之后，它去了「已完成」那一屏（不是人�
 
   // 先确认「已完成」那一屏此刻是空的，等会儿的 1 条才说明得了问题
   await 视图.getByText(/^已完成/).click();
-  await expect(page.getByRole("main").locator(".plan-row-was")).toHaveCount(0);
+  const 做完的 = page.getByRole("main").getByTestId("plans-done");
+  await expect(做完的).toBeVisible();
+  await expect(做完的.locator(".kit-row")).toHaveCount(0);
 
   await 视图.getByText("待办", { exact: true }).click();
-  const 行 = page.getByRole("main").locator(".plan-row").first();
-  const 标题 = (await 行.locator(".plan-row-t").innerText()).trim();
-  await 行.getByRole("button", { name: /^完成/ }).click();
+  const 行 = page.getByRole("main").locator(".plans-sec .kit-row").filter({ has: page.getByRole("button", { name: /^标完成/ }) }).first();
+  const 标题 = (await 行.locator(".kit-row-title").innerText()).trim();
+  await 行.getByRole("button", { name: /^标完成/ }).click();
   // 完成的那一行先留在原地 600ms 再消失（见 PlansView），之后这一页会重取
-  await expect(page.getByRole("main").locator(".plan-row-done")).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.getByRole("main").locator('.kit-row[data-state="done"], .kit-row[data-state="gone"]')).toHaveCount(0, { timeout: 10_000 });
 
   /*
     这一条盯的是 2026-09-18 问到的那个缺口：原来点完成之后，那条计划
@@ -407,8 +411,8 @@ test("完成一条计划之后，它去了「已完成」那一屏（不是人�
     不去断言它从待办里消失：模拟数据里的标题会重样，那个断言验的是别的事。
   */
   await 视图.getByText(/^已完成/).click();
-  await expect(page.getByRole("main").locator(".plan-row-was")).toHaveCount(1);
-  const 那条 = page.getByRole("main").locator(".plan-row-was").first();
+  await expect(做完的.locator(".kit-row")).toHaveCount(1);
+  const 那条 = 做完的.locator(".kit-row").first();
   await expect(那条).toContainText(标题);
   await expect(那条).toContainText("完成");
 });
@@ -478,11 +482,11 @@ test("计划页「新建计划」就地弹框：挑人、说清另加不替换�
   await 弹窗.getByRole("button", { name: /保\s*存/ }).click();
   await expect(弹窗).toBeHidden();
   await expect(page).toHaveURL(/\/follow-ups\/plans$/);
-  await expect(page.getByRole("main").locator(".plan-row.row-fresh")).toContainText("约第三次沟通");
+  await expect(page.getByRole("main").locator('.kit-row[data-state="fresh"]')).toContainText("约第三次沟通");
   // 底部撤销条（原型 g.undo）：撤销 = 删掉刚排的这条，另给一条去他记录页的路
   await expect(page.locator(".undo-bar")).toContainText(`去${客.名}的记录页`);
   // 原来那条还在
-  await expect(page.getByRole("main").locator(".plan-row").filter({ hasText: "发二版报价" }).filter({ hasText: 客.名 })).toHaveCount(1);
+  await expect(page.getByRole("main").locator(".kit-row").filter({ hasText: "发二版报价" }).filter({ hasText: 客.名 })).toHaveCount(1);
 
   // 取消 / Esc 关框不留痕：再打开是空的。挑过客户就算填过，Esc 先问（2026-10-19 客户反馈），点「放弃」
   await page.getByRole("button", { name: "新建计划" }).click();
@@ -501,8 +505,9 @@ test("计划页「改」：框开着时这条在另一个窗口被改了，保�
   await 登录(page);
   await page.goto("/follow-ups/plans");
   // 前面几条用例也造过「发二版报价」：按客户名认准自己这一行
-  const 这一行 = page.getByRole("main").locator(".plan-row").filter({ hasText: 客.名 });
-  await 这一行.getByRole("button", { name: "改 发二版报价", exact: true }).click();
+  const 这一行 = page.getByRole("main").locator(".kit-row").filter({ hasText: 客.名 });
+  await 这一行.getByRole("button", { name: "更多操作：发二版报价", exact: true }).click();
+  await page.getByRole("menuitem", { name: "改期" }).click();
   const 弹窗 = page.getByRole("dialog");
   await expect(弹窗.getByLabel("跟进主题")).toHaveValue("发二版报价");
 
@@ -521,7 +526,8 @@ test("计划页「改」：框开着时这条在另一个窗口被改了，保�
   await 弹窗.getByRole("button", { name: /取\s*消/ }).click();
   await page.getByRole("button", { name: /^放\s*弃$/ }).click();
   await expect(弹窗).toBeHidden();
-  await 这一行.getByRole("button", { name: "改 发二版报价（含运费）", exact: true }).click();
+  await 这一行.getByRole("button", { name: "更多操作：发二版报价（含运费）", exact: true }).click();
+  await page.getByRole("menuitem", { name: "改期" }).click();
   await expect(page.getByRole("dialog").getByLabel("跟进主题")).toHaveValue("发二版报价（含运费）");
   await page.getByRole("dialog").getByLabel("跟进主题").fill("发三版报价");
   await page.getByRole("dialog").getByRole("button", { name: /保\s*存/ }).click();
@@ -533,7 +539,9 @@ test("计划页「改」：框开着时这条在另一个窗口被改了，保�
 // 商机管道 10-28 删了；项目看板用的是同一套 .pipe 版式（/opportunities 原本就转到这里）
 test("项目看板：列头写着这一阶段压着多少钱", async ({ page }) => {
   await 登录(page);
-  await page.goto("/projects");
+  // 企业版的项目看板在客户页「看板」；/projects 只出列表
+  await page.context().addCookies([{ name: "customers-view", value: "board", url: page.url() }]);
+  await page.goto(process.env.CRM_ENTERPRISE === "1" ? "/customers" : "/projects");
   // 生产构建下进页后看板偶尔还会再换一次（短暂换回骨架、或多一份藏着的同页；main 的 CI 也撞到过，11-17）：
   // 等摆着的列头合计出来再读，不在 .pipe-col 一出现就读
   const 合计格 = page.locator(".pipe .pipe-sum").filter({ visible: true });
@@ -550,7 +558,9 @@ test("项目看板：列头写着这一阶段压着多少钱", async ({ page }) 
 test("1024 下项目看板在框里横滑、列不压窄，页面不横滚", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await 登录(page);
-  await page.goto("/projects");
+  // 企业版的项目看板在客户页「看板」；/projects 只出列表
+  await page.context().addCookies([{ name: "customers-view", value: "board", url: page.url() }]);
+  await page.goto(process.env.CRM_ENTERPRISE === "1" ? "/customers" : "/projects");
 
   // 等到摆着的看板框和它的列都在再量，一次量完：生产构建下进页后看板偶尔还会再换一次（短暂换回骨架，.pipe 不在；
   // 或多一份藏着的同页，那份的列宽是 0），原来 .pipe-col 一出现就量，正赶上换的那一下就拿到 null（11-17 CI，main 上同一处也撞到过）

@@ -28,9 +28,9 @@ beforeAll(async () => {
     ];
     const 切=async(id,要)=>{(window.__调||=[]).push([id,要]);await new Promise(r=>{window.__放=r});return window.__不行?{ok:false,error:'这位客户已经不在了'}:{ok:true,收藏了:要}};
     const 存=async(id,墙)=>{window.__存=[id,墙];return {ok:true}};
-    window.__画=(视图)=>createRoot(document.getElementById('root')).render(<App><切换视图Provider value={视图}>
+    window.__画=(视图,排前=false)=>createRoot(document.getElementById('root')).render(<App><切换视图Provider value={视图}>
       <只看星标钮 开={false} 换={(v)=>{window.__只看=v}}/>
-      <DataList 页="m-star" 列={[星列({切,排前:false,换排:(v)=>{window.__排=v}}),{title:'客户',key:'name',dataIndex:'name',width:200,常驻:true,fixed:'left',render:(v,r)=><a href={'/customers/'+r.id}>{v}</a>},...下一步列(true,存)]}
+      <DataList 页="m-star" 列={[星列({切,排前,换排:(v)=>{window.__排=v}}),{title:'客户',key:'name',dataIndex:'name',width:200,常驻:true,fixed:'left',render:(v,r)=><a href={'/customers/'+r.id}>{v}</a>},...下一步列(true,存)]}
         行={行} 空库={false} 空态={{title:'空'}} 行链接={(r)=>'/customers/'+r.id} 手机卡={{前:'star',名:'name',附:下一步附(true)}}/>
       <没星标话 名="客户" keyword=""/>
     </切换视图Provider></App>);
@@ -116,5 +116,18 @@ it("切换视图：星看得到、点不动，点在星上也不进客户页", a
     expect(await 读(page, "__调")).toBeUndefined();
     expect(await 读(page, "__pushed")).toBeUndefined();
     expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("没有勾选列：表头那颗星和行里的星上下对齐、不出格子，排前时也一样", async () => {
+  const { page } = await 开(1280);
+  try {
+    for (const 排前 of [false, true]) {
+      await page.evaluate((v) => { document.getElementById("root")!.outerHTML = "<div id='root' style='padding:0 12px'></div>"; (window as unknown as { __画: (a: boolean, b: boolean) => void }).__画(false, v); }, 排前);
+      await page.locator("tr[data-row-key=a]").waitFor();
+      const 量 = await page.evaluate(() => { const 格 = document.querySelector("td.cust-star-col")!; const 左 = (e: Element) => e.getBoundingClientRect().left; const 钮 = 格.querySelector("button")!.getBoundingClientRect();
+        return { 差: Math.abs(左(document.querySelector("th.cust-star-col svg")!) - 左(格.querySelector("svg")!)), 露: 格.getBoundingClientRect().right - 钮.right }; });
+      expect(量.差).toBeLessThanOrEqual(1); expect(量.露).toBeGreaterThanOrEqual(0);
+    }
   } finally { await page.close(); }
 });

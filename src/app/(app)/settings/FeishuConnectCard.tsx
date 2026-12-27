@@ -153,7 +153,7 @@ export default function FeishuConnectCard({ 草稿, 初始 }: { 草稿: Record<s
                 <span>
                   {t.名}{!t.已接 && <Tag style={{ marginLeft: 6 }}>先存着</Tag>}
                 </span>
-                <Select data-set-id="enterprise.feishu_table" size="small" style={{ width: 240 }} allowClear placeholder={表们.length ? "选一张表" : "先测试连接"}
+                <Select data-set-id="enterprise.feishu_table" size="small" style={{ width: "min(240px, 56vw)" }} allowClear placeholder={表们.length ? "选一张表" : "先测试连接"}
                   aria-label={`${t.名} 对应的数据表`} disabled={!表们.length || !!忙} value={选[t.槽] ?? undefined}
                   options={选项.map((o) => ({ ...o, disabled: 用掉.has(o.value) && 选[t.槽] !== o.value }))}
                   onChange={(v: string | undefined) => {

@@ -1,6 +1,7 @@
 /**
  * E-850 重复咨询 v1 · 沉睡支（收回公海 + 自动分配）、确认卡「是 / 否」、确认重复咨询 的权限。数据全是编造的。
  */
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}, unstable_cache: (f: unknown) => f }));
@@ -302,11 +303,16 @@ describe("待办与审批界面的数据和键", () => {
     expect(栏.候选.map((u) => u.id)).toContain(x.候选.id);
     expect((await 读重复咨询栏(x.候选)).待办).toHaveLength(0);
     const id = 栏.待办[0].id;
+    // 消息联动：没选成不标；选成了只标这条待办的
+    const 键 = [`repeat-todo:${id}`, "repeat-todo:别的单"];
+    await 种消息(x.负责人.id, ...键);
     mocks.user = x.候选;
     expect((await 以谁的身份(x.候选.id, () => 选待办(id))).ok).toBe(false);
+    expect(await 读了(...键)).toEqual([false, false]);
     mocks.user = x.负责人;
     expect((await 以谁的身份(x.负责人.id, () => 选待办(id, "不存在的人"))).ok).toBe(false);
     expect((await 以谁的身份(x.负责人.id, () => 选待办(id, x.候选.id))).ok).toBe(true);
+    expect(await 读了(...键)).toEqual([true, false]);
     expect(await prisma.entRepeatTodo.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "邀请协同", memberUserId: x.候选.id });
     expect(await prisma.projectMember.findUnique({ where: { projectId_userId: { projectId: x.项目.id, userId: x.候选.id } } })).toMatchObject({ inviteStatus: "JOINED" });
     忘掉企业版范围();

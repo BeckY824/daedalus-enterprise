@@ -6,7 +6,7 @@
 import { createContext } from "react";
 import { 带人, 是记录页, 进来可还原 } from "@/lib/list-return";
 
-export type 抽屉回程 = { 从: string; 去: string; y: number; n?: string; 项目显: Record<string, number> };
+export type 抽屉回程 = { 从: string; 去: string; y: number; n?: string; 项目显: Record<string, number>; 页签?: "逾期" | "今天" | "之后" };
 /** 抽屉里才有值：项目下一步各组「再看」摆到第几条（键 = 范围:组名）。整页、复盘页没有 */
 export const 抽屉里 = createContext<Record<string, number> | null>(null);
 
@@ -33,7 +33,7 @@ export function 忘抽屉回程() {
 }
 
 /** 抽屉里的一次点击：只记本标签页打开的站内链接 */
-export function 记抽屉去(e: { target: EventTarget | null; button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }, 现场: Pick<抽屉回程, "y" | "n" | "项目显">) {
+export function 记抽屉去(e: { target: EventTarget | null; button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }, 现场: Pick<抽屉回程, "y" | "n" | "项目显" | "页签">) {
   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const a = (e.target as Element | null)?.closest?.("a[href]");
   const href = a?.getAttribute("href");

@@ -151,7 +151,8 @@ async function 恢复一条(t: 软删表名, id: string, 操作人 = ""): Promis
 /** 恢复那笔提交之后才办的后续（负责人去向、潜客培育、三态重算）；这些都不会让恢复失败。查重捞回整批提交后逐条调 */
 async function 恢复后续(t: 软删表名, id: string, { 删于, ...r }: { ok: true; 连带: number; customerId: string | null; 留原负责人?: string; 进了待分配?: true; 删于?: Date }, 操作人 = ""): Promise<结果<恢复了>> {
   let 停用负责人: 恢复了["停用负责人"];
-  if (t === "Customer" && 企业版()) {
+  const 企业恢复客户 = t === "Customer" && 企业版();
+  if (企业恢复客户) {
     // P-删-06：原负责人已停用 → 清空负责人进客户公海（例外留在他名下）。恢复那笔提交了再办，pool-link 引着 project/db、project/db 引着本文件，按需取
     const { 恢复后停用负责人去向 } = await import("./restore-inactive-owner");
     停用负责人 = await 恢复后停用负责人去向(id, 操作人);
@@ -168,7 +169,7 @@ async function 恢复后续(t: 软删表名, id: string, { 删于, ...r }: { ok:
   if (r.customerId && t !== "Contact") await (await import("./tri-state-db")).存沟通后重算三态(r.customerId);
   // T-0889：回来的项目上收着的录音放回去（放在负责人去向之后：进了公海的不放）。只放回删的那一下收起的
   const 录音 = 删于 ? await 还原收着的录音({ 项目们: async () => (t === "Project" ? [{ id }] : t === "Customer" ? await defaultClient.project.findMany({ where: { customerId: id }, select: { id: true } }) : []).map((p) => ({ id: p.id, 收于: 删于 })) }) : {};
-  return t === "Customer" && 企业版() ? { ...r, ...录音, 停用负责人 } : { ...r, ...录音 };
+  return 企业恢复客户 ? { ...r, ...录音, 停用负责人 } : { ...r, ...录音 };
 }
 
 /** 停用负责人：恢复的是客户、原负责人已停用时才有（P-删-06），进了公海没有、原负责人是谁，调用方发通知用 */

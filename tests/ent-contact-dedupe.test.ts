@@ -15,6 +15,7 @@ vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { saveCustomer, checkDuplicate, type CustomerInput } from "@/app/(app)/customers/actions";
+import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { 查号码, 从回收站捞回 } from "@/app/(app)/customers/number-actions";
 import { 全公司查号, 撞号结论, 回收站里有提示, 联系人查重, 联系人撞号话, 联系人回收站撞, 一行号全公司查, 一行号回收站查, 跨类键, 跨类SQL, 回收站里查号, 回收站撞没撞 } from "@/lib/enterprise/contact-dedupe";
@@ -239,6 +240,25 @@ describe("企业版开着", () => {
     expect(await 查号码("手机号", "13900000107")).toMatchObject({ 状态: "重复", 提示: "号码重复：客户「乙的老客户」已有此号码，本次录入已拦截，可与 乙 沟通核实" });
     await prisma.customerPool.create({ data: { customerId: 早.id } });
     expect(await 查号码("手机号", "13900000107")).toMatchObject({ 状态: "公海待捞", 提示: 查重提示.公海待捞 });
+  });
+  it("T-1279 我名下两位同号：撞里带全部（公海的、同事的不带）；记到第二位，第一位一行不落", async () => {
+    const 第 = (月: number) => new Date(月 * 30 * 86_400_000); // 只要先后，不写死日子
+    const 一 = await 建("甲的一号", 甲, { phone: "13900000108", createdAt: 第(1) });
+    expect(((await 查号码("手机号", "13900000108")) as { 撞: object }).撞).not.toHaveProperty("名下");
+    const 二 = await 建("甲的二号", 甲, { phone: "13900000108", createdAt: 第(2) });
+    await 建("乙的同号", 乙, { phone: "13900000108", createdAt: 第(3) });
+    const 公海 = await 建("甲放回公海的", 甲, { phone: "13900000108", createdAt: 第(4) });
+    await prisma.customerPool.create({ data: { customerId: 公海.id } });
+    const r = await 查号码("手机号", "13900000108");
+    expect(r).toMatchObject({ 状态: "我的通讯录已有" });
+    expect((r as { 撞: { 名下: { id: string; name: string }[] } }).撞.名下).toEqual([
+      expect.objectContaining({ id: 一.id, name: "甲的一号" }), expect.objectContaining({ id: 二.id, name: "甲的二号" }),
+    ]);
+    const 建了 = await 给客户建项目({ customerId: 二.id, 项目: { name: "第二位的项目", amount: 0, currency: "CNY", ownerId: 甲, 分配方式: 0, 业务线: "内贸" }, 跟进: { type: "PHONE", content: "聊了需求", occurredAt: "2008-10-20 10:00", 节点: "潜客培育", 明确回复: false } });
+    expect(建了).toMatchObject({ ok: true });
+    const 数 = async (customerId: string) => [await prisma.project.count({ where: { customerId } }), await prisma.followUp.count({ where: { customerId } })];
+    expect(await 数(二.id)).toEqual([1, 1]);
+    expect(await 数(一.id)).toEqual([0, 0]);
   });
 });
 

@@ -28,6 +28,7 @@ import { 可选项, 字典定义, 企业字典, 页面释义 } from "@/lib/enter
 import { 字典项释义 } from "@/lib/enterprise/dict-kinds";
 import { 级别显示, 级别选项, 级别星数, 满星, 联系人号查重键, 自定号码键, 撞号怎么办 } from "@/lib/enterprise/customer-v2";
 import { 客户的联系人们, 联系人另挂, 联系人挂靠回填 } from "@/lib/enterprise/customer-v2-db";
+import { 改不了事项的客户 } from "@/lib/enterprise/follow-perm";
 import { 联系人查重, 联系人撞号话 } from "@/lib/enterprise/contact-dedupe";
 import { 清洗, 空索引, type 已有联系人 } from "@/lib/enterprise-import/clean";
 import { 客户类型对照, 对客户类型, 客户类型等级 } from "@/lib/enterprise-import/mapping";
@@ -321,6 +322,16 @@ describe("联系人挂多位客户", () => {
     // 原主客户那行现在是挂靠，能解除了
     const 甲行 = await prisma.contactCustomer.findFirstOrThrow({ where: { contactId: 人, customerId: 甲 } });
     expect(await 解除挂靠(甲行.id)).toEqual({ ok: true });
+  });
+
+  it("T-1263：挂来联系人的主客户按 客户事项挡 判——看得到但不是自己负责的也算改不了", async () => {
+    const 我的 = await 新建id();
+    // 直接建库行：saveCustomer 会顺带建一个自己名下的项目，项目负责人本来就能改
+    const 下属的 = (await prisma.customer.create({ data: { name: "下属的客户", phone: "13900000001", salesOwnerId: 销售 } })).id;
+    await prisma.entMember.update({ where: { userId: "tester-id" }, data: { bizRole: "sales_mgr" } });
+    invalidateSettingsCache();
+    const 我 = { id: "tester-id", role: "SALES" }; // 登录角色 ADMIN 是系统管理员，这里要销售管理
+    expect([...(await 改不了事项的客户(我, [我的, 下属的, 下属的]))]).toEqual([下属的]);
   });
 
   it("客户的联系人们只列主客户是别人的；联系人另挂只列主客户以外的", async () => {

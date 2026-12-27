@@ -22,7 +22,7 @@ let browser: Browser, bundle: string;
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React, { useState } from 'react'; import { createRoot } from 'react-dom/client'; import { flushSync } from 'react-dom';
-    import { ConfigProvider, Button } from 'antd'; import zhCN from 'antd/locale/zh_CN';
+    import { ConfigProvider, Button, Modal } from 'antd'; import zhCN from 'antd/locale/zh_CN';
     import MotionTheme from '@/components/MotionTheme';
     import InlineConfirm from '@/components/InlineConfirm';
     import ConsequenceDialog, { useConsequence } from '@/components/ConsequenceDialog';
@@ -47,6 +47,9 @@ beforeAll(async () => {
     W.__dialog = (名 = '华东展具', 须知) => { W.__做 = []; W.__关 = []; 画(<框 名={名} 须知={须知} />); };
     function 问框() { const [问, 节点] = useConsequence(); return <><button type="button" onClick={async () => { W.__答 = await 问({ ...退回('星河乐园'), 原因: undefined, 做: 记('__做') }); }}>退回</button>{节点}</>; }
     W.__ask = () => { W.__做 = []; W.__答 = undefined; 画(<问框 />); };
+
+    function 弹窗里问() { const [问, 节点] = useConsequence(); return <><Modal open title="详情" footer={<button type="button" onClick={() => void 问({ ...退回('星河乐园'), 原因: undefined, 做: 记('__做') })}>里面的删除</button>}><input aria-label="写一半的字" /></Modal>{节点}</>; }
+    W.__nest = () => { W.__做 = []; 画(<弹窗里问 />); };
 
     W.__hold = (p = {}) => { W.__做 = []; 画(<div style={{ width: p.宽 || 412 }}>{p.旧 ? <SlideConfirm 话="滑到右边清除" 做={记('__做')} /> : <HoldConfirm 话={p.话 || '清除演示数据'} 毫秒={p.毫秒} 做={记('__做')} />}</div>); };
 
@@ -234,6 +237,19 @@ describe("就地确认", () => {
     await page.getByRole("button", { name: "取消" }).focus();
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "删除计划" }).waitFor();
+    await page.close();
+  });
+
+  it("上一下没做成：鼠标和焦点都移开了问句也不自动收（原因和问句摆在一起）", async () => {
+    const { page } = await open();
+    await 调(page, "__inline", { 毫秒: 300 });
+    await page.evaluate(() => { (window as unknown as { __坏: string }).__坏 = "没有权限"; });
+    await page.getByRole("button", { name: "删除计划" }).click();
+    await page.locator(".inlc-yes").click();
+    await page.mouse.move(900, 700);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.waitForTimeout(900);
+    expect(await page.locator(".inlc-ask").count()).toBe(1);
     await page.close();
   });
 
@@ -607,4 +623,25 @@ describe("Windows 宽度：不出窗口、不横向滚", () => {
       await page.close();
     });
   }
+});
+
+describe("一次只看见一个弹窗", () => {
+  it("弹窗里弹后果框：底下那个隐去；取消后原样回来、字还在、焦点回到原按钮", async () => {
+    const { page, errors } = await open();
+    await 调(page, "__nest");
+    await page.getByLabel("写一半的字").fill("还没存");
+    await page.getByRole("button", { name: "里面的删除" }).click();
+    const 透明 = () => page.getByLabel("写一半的字").evaluate((e) => getComputedStyle(e.closest(".ant-modal-wrap")!).opacity);
+    const 底遮罩 = () => page.getByLabel("写一半的字").evaluate((e) => { const 根 = e.closest(".ant-modal-root")!; return getComputedStyle(根).opacity + "/" + getComputedStyle(根.querySelector(".ant-modal-mask")!).opacity; });
+    const 问框 = page.getByRole("dialog").filter({ hasText: "退回公海" });
+    await 问框.waitFor();
+    await expect.poll(透明).toBe("0");
+    await expect.poll(底遮罩, { timeout: 5_000 }).toBe("1/1"); // 遮罩留着，开关时背景不闪
+    await 问框.getByRole("button", { name: "取消" }).click();
+    await expect.poll(透明).toBe("1");
+    expect(await page.getByLabel("写一半的字").inputValue()).toBe("还没存");
+    await expect.poll(() => page.evaluate(() => document.activeElement?.textContent)).toBe("里面的删除");
+    expect(errors).toEqual([]);
+    await page.close();
+  });
 });

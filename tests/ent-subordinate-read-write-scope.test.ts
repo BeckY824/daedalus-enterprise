@@ -54,6 +54,7 @@ beforeAll(async () => {
   try {
     // 清单 = 客户、联系人、项目、沟通等表的子表（schema 里实际外键），先子后父；关了外键 DELETE 不级联，漏一张就留孤儿行，下面 foreign_key_check 兜底
     const 清单 = [
+      "CustomerPoolRatingClaim", "CustomerPoolRating", "EntProjectContract", "EntProjectFx", "EntProjectFinance", "EntPriceLog", "EntRefund", "EntContractChange", "EntPaymentAlloc", "EntPaymentStage", "EntInvoiceRequest", "EntCustomerBilling", "EntPlatformReceipt", "EntPlatformSettleItem", "EntShipment", "EntProjectFeeValue", "EntCustomerStartShift", "EntShareConfirm", "CustomerStar", "EntProjectNote", "EntProjectInvoice", "EntFollowAiJudge",
       "ContactCustomer", "ContactMethod", "EntBlockerClaim", "EntBlockerLog", "EntBlockerReasonLink", "EntBlocker",
       "EntFollowJudgeNote", "EntFollowUpDup", "EntFollowUpFirstValid", "EntFollowUpInvalid", "EntFollowUpMeta", "EntFollowUpP2Pending", "FollowUpProject", "FollowUpSource",
       "EntCoachReply", "EntCoachTopic", "EntCommission", "EntCommissionSplit", "EntLeadVerify", "EntLeadVerifyLog", "EntProjectCold", "EntProjectPayment", "EntReplyOverdue",

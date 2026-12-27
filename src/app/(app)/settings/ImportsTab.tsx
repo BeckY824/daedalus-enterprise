@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { App, Alert, Button, Input, Table, Tag, Typography } from "antd";
+import { App, Button, Input, Table, Tag, Typography } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { LongTable, 每页 } from "./LongTable";
 import { smartTime } from "@/lib/utils";
@@ -78,13 +78,9 @@ export default function ImportsTab() {
 
   return (
     <>
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 14 }}
-        title="每一次导入都是一个批次，整批可以撤销"
-        description="撤销会删掉这一批新建的记录、还原这一批补上的空字段。导入之后你已经改过、或者已经有跟进记录的那几位会留着，撤销时会告诉你是哪几位。"
-      />
+      <Typography.Paragraph type="secondary" style={{ marginBottom: 14 }}>
+        每一次导入都是一个批次，整批可以撤销。撤销会删掉这一批新建的记录、还原这一批补上的空字段。导入之后你已经改过、或者已经有跟进记录的那几位会留着，撤销时会告诉你是哪几位。
+      </Typography.Paragraph>
       <LongTable 条={<>
         <Input.Search data-set-id="imports.search" aria-label="按文件名、导入人搜" className="ml-search" placeholder="文件名 / 导入人" allowClear value={词} onChange={(e) => { set词(e.target.value); set页(1); }} />
         {行 && !读不到 && <span className="ml-count" role="status">共 {列出.length} 批{行.length >= 最多批 ? `（只列了最近 ${最多批} 批）` : ""}</span>}

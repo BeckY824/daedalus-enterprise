@@ -47,8 +47,9 @@ export function 页面清单(种子 = 企业版种子()): 页面[] {
     { 名: "首页", 址: "/" },
     { 名: "客户列表", 址: "/customers", 饼: { "customers-view": "list" } },
     { 名: "客户详情", 址: "/customers/gate-c60" },
-    { 名: "项目列表", 址: "/projects", 存: { "projects-view": JSON.stringify("列表") } },
-    { 名: "项目看板", 址: "/projects", 存: { "projects-view": JSON.stringify("看板") } },
+    // T-1214：项目页并进客户页。列表是客户页的「项目」视图；项目看板是客户页的看板（按节点分列的项目卡，记在 cookie）
+    { 名: "项目列表", 址: "/customers?view=projects" },
+    { 名: "项目看板", 址: "/customers", 饼: { "customers-view": "board" } },
     { 名: "项目详情", 址: `/customers/gate-c60?project=${种子.六十项目}` },
     // 企业版 ?pool=1 会转到 /pool（projects/board-page.tsx）。清单写转完的地址，到达核才对得上要量的公海
     { 名: "公海", 址: "/pool" },

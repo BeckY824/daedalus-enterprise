@@ -1,5 +1,6 @@
 "use client";
 
+import BackToList from "@/components/BackToList";
 import { useState } from "react";
 import { PageHead } from "@/components/ui";
 import { 复制文字, 复制失败文案 } from "@/lib/clipboard";
@@ -126,7 +127,7 @@ export default function CoachPreviewView() {
   const 文字 = 教练块们.map((b) => `${b.名}：${选[b.键] ?? "没选"}`).join("；");
   return (
     <div className="cp-page wmod-page wmod-stack">
-      <PageHead title="组织内教练（预览）" subtitle="只有样子：示例数据，不连真数据，不影响现网" />
+      <PageHead 返回={<BackToList 不看最近 />} title="组织内教练（预览）" subtitle="只有样子：示例数据，不连真数据，不影响现网" />
       <div className="cp-tabs" role="tablist">
         {教练块们.map((b) => (
           <button key={b.键} type="button" role="tab" aria-selected={块 === b.键} className={`cp-tab${块 === b.键 ? " on" : ""}`} onClick={() => set块(b.键)}>{b.名}</button>

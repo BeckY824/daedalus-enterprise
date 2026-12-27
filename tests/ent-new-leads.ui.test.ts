@@ -30,7 +30,7 @@ const plugin: Plugin = { name: "ent-new-leads", setup(b) { 时间线动作桩(b)
   // 「给老客户开项目」挑客户、建项目那几个 server action：这几条测试不点，空着就行
   // window.__搜到：挑得到一位老客户（走「给老客户开项目」整条链看焦点回位）
   stub(/customers\/\[id\]\/pick$/, "const 甲={id:'c9',name:'老客户甲',附注:null};export const 搜客户=async()=>window.__搜到?[甲]:[],取客户选项=async()=>window.__搜到?甲:null,取客户近况=async()=>window.__搜到?{id:'c9',name:'老客户甲',上次跟进:null,未完成计划:null,未完成计划数:0,contacts:[]}:null;");
-  stub(/project-actions$/, "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});");
+  stub(/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
   // 「新增项目」→「新客户」：取向导数据记一笔；向导框本身换成一块写着标题的牌子（向导另有测试）
   stub(/new\/wizard-actions$/, "export const 取建档数据=async()=>{(window.__调||=[]).push(['取建档数据']);if(window.__慢取档)await new Promise(r=>window.__放取档=r);return {users:[],要下一步:false,企业:null}};");
   stub(/new\/ProjectWizard$/, "export const 建档弹窗=()=>null;");
@@ -62,21 +62,22 @@ beforeAll(async () => {
     window.__再看={ok:true,行:Array.from({length:5},(_,i)=>row(120+i,'潜客培育')),总:25};
     // o.工具位：照客户页那样在上面给一条筛选行、右端留一格（customers/board-slot.ts），看板的按钮和提示画进去
     window.__画=(阶段,能分,企,o={})=>{if(o.工具位&&!document.getElementById('slot'))document.getElementById('root').insertAdjacentHTML('beforebegin',"<div class='list-bar'><span class='list-bar-gap'></span><div class='list-bar-end' id='slot'></div></div>");return (window.__root||=createRoot(document.getElementById('root'))).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><看板工具位.Provider value={o.工具位?document.getElementById('slot'):undefined}>
-      <Projects 行={o.同批?五列.map(c=>c.行[0]):o.每列?[]:o.公海?[{...row(4,'线索推进'),pooled:true,客户在公海:true},{...row(5,'线索推进'),pooled:true}]:o.已分?行.map((r,i)=>i===0?{...r,已分给销售:true,...(o.能转?{能转让:true}:{})}:r):o.下一步?行.map((r,i)=>({...r,能改下一步:i!==0,下一步墙钟:o.下一步空&&i===1?null:[(+r.updatedAt.slice(0,4)+70)+'-12-31 08:30',(+r.updatedAt.slice(0,4)-30)+'-01-01 09:30',(+r.updatedAt.slice(0,4)+70)+'-06-01 08:30'][i]})):o.只看?行.map((r,i)=>i===0?{...r,只看进度:true,...(o.只看重复?{重复咨询:true}:{})}:r):行} 列={o.每列?造每列列(o.数):o.看板?五列:[]} 每列={o.每列?{}:undefined} 要的页={o.要的页} 总数={(o.公海?2:行.length)} 页={1} 每页={20} users={o.单人?[{id:'u0',name:'王0',email:'a'}]:[{id:'u0',name:'王0',email:'a'},{id:'u1',name:'王1',email:'b'}]} filters={{keyword:'',ownerId:'',pool:'',phase:o.phase||''}} 阶段={阶段?'线索':undefined} 线索分配开着={!!能分} 能自动分配={!!能分} 能分公海客户项目={!!o.管公海} 企业版={!!企} 存下一步={async()=>({ok:true})} 要下一步={!!o.下一步} 客户页={!!o.客户页} 待交接={o.客户页?2:null} 换回客户列表={!!o.换回} 能新建客户={!!o.能新建客户} 能新建={o.能新建!==false} 标题={o.换回?'客户':undefined}/>
+      <Projects 行={o.同批?五列.map(c=>c.行[0]):o.每列?[]:o.公海?[{...row(4,'线索推进'),pooled:true,客户在公海:true},{...row(5,'线索推进'),pooled:true}]:o.已分?行.map((r,i)=>i===0?{...r,已分给销售:true,...(o.能转?{能转让:true}:{})}:r):o.下一步?行.map((r,i)=>({...r,能改下一步:i!==0,下一步墙钟:o.下一步空&&i===1?null:[(+r.updatedAt.slice(0,4)+70)+'-12-31 08:30',(+r.updatedAt.slice(0,4)-30)+'-01-01 09:30',(+r.updatedAt.slice(0,4)+70)+'-06-01 08:30'][i]})):o.空?[]:o.只看?行.map((r,i)=>i===0?{...r,只看进度:true,...(o.只看重复?{重复咨询:true}:{})}:r):行} 列={o.每列?造每列列(o.数):o.看板?五列:[]} 每列={o.每列?{}:undefined} 要的页={o.要的页} 总数={o.空?0:o.公海?2:行.length} 页={1} 每页={20} users={o.单人?[{id:'u0',name:'王0',email:'a'}]:[{id:'u0',name:'王0',email:'a'},{id:'u1',name:'王1',email:'b'}]} filters={{keyword:o.搜||'',ownerId:'',pool:'',phase:o.phase||''}} 阶段={阶段?'线索':undefined} 线索分配开着={!!能分} 能自动分配={!!能分} 能分公海客户项目={!!o.管公海} 企业版={!!企} 存下一步={async()=>({ok:true})} 要下一步={!!o.下一步} 客户页={!!o.客户页} 待交接={o.客户页?2:null} 换回客户列表={!!o.换回} 项目视图={!!o.项目视图} 市场={o.市场?{视角:'市场管理',创建人们:[]}:undefined} 待分配={o.待分配?{条数:2,最早:null}:undefined} 能新建客户={!!o.能新建客户} 能新建={o.能新建!==false} 标题={o.换回?'客户':undefined}/>
     </看板工具位.Provider></BusinessProvider></App>);};
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 选项 = { 已分?: boolean; 能转?: boolean; 下一步?: boolean; 下一步空?: boolean; 只看?: boolean; 只看重复?: boolean; phase?: string; 看板?: boolean; 同批?: boolean; 每列?: boolean; 数?: number; 单人?: boolean; 要的页?: string; 样式?: boolean; 公海?: boolean; 管公海?: boolean; 客户页?: boolean; 查询?: string; 换回?: boolean; 能新建客户?: boolean; 能新建?: boolean; 工具位?: boolean };
+type 选项 = { 已分?: boolean; 能转?: boolean; 下一步?: boolean; 下一步空?: boolean; 只看?: boolean; 只看重复?: boolean; phase?: string; 看板?: boolean; 同批?: boolean; 每列?: boolean; 数?: number; 单人?: boolean; 要的页?: string; 样式?: boolean; 公海?: boolean; 管公海?: boolean; 客户页?: boolean; 查询?: string; 换回?: boolean; 市场?: boolean; 待分配?: boolean; 空?: boolean; 搜?: string; 项目视图?: boolean; 能新建客户?: boolean; 能新建?: boolean; 工具位?: boolean };
 async function 打开(新线索: boolean, width = 1280, 能分 = false, 企 = false, o: 选项 = {}): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://ent.test/${新线索 ? "leads" : o.客户页 ? "customers" : "projects"}${o.查询 ?? ""}`);
   // 排版类用例（单行、看板滑动）要真样式
-  if (o.样式) await page.addStyleTag({ content: 读全局样式() });
+  // 手机档外壳正文左右各留 --content-pad-x，列表白块才能向外扩 8；夹具里照样留，否则量出假横滚
+  if (o.样式) await page.addStyleTag({ content: `${读全局样式()}@media (max-width:767px){#root{padding:0 var(--content-pad-x)}}` });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([v, f, e, x]) => (window as unknown as { __画: (v: boolean, f: boolean, e: boolean, x: 选项) => void }).__画(v, f, e, x), [新线索, 能分, 企, o] as const);
   // 客户页模式只画看板那一块，没有页头标题：等看板
@@ -96,7 +97,8 @@ it("新线索页：标题「新线索」，只有列表，三个线索节点都�
   expect(t).not.toContain("线索 · ");
   expect(await page.getByRole("columnheader", { name: "阶段", exact: true }).count()).toBe(0);
   expect(t).toContain("线索流失");
-  expect(t).toContain("转了商机到「项目」里接着走");
+  // UI-1226：页头说明收进标题旁的 ⓘ（新准则「说明用淡字或 ⓘ」），字照旧
+  expect(await page.locator('.page-head-t .sc-info[aria-label*="转了商机到「项目」里接着走"]').count()).toBe(1);
   await page.getByRole("button", { name: /新线索$/ }).click();
   const 框 = page.locator(".wizard-stub");
   await expect.poll(() => 框.count()).toBe(1);
@@ -157,7 +159,8 @@ it("能分配的人：每条没结局的新线索有「分配」「自动分配�
   expect(await page.getByRole("button", { name: `分配 ${长}3`, exact: true }).count()).toBe(0);
   await page.getByRole("button", { name: `自动分配 ${长}1` }).click();
   // 原型 pr.autoone（11-15）：分给谁原地写在这一行（悬停看为什么），底部撤销条 6 秒可撤
-  const 标 = page.locator(".assign-done", { hasText: "已分给 王1 ✓" });
+  const 标 = page.locator(".assign-done", { hasText: "已分给 王1" });
+  await 标.first().locator(".anticon-check").waitFor();
   await 标.waitFor();
   // 悬停说明走统一浅色提示，不用原生 title
   expect(await 标.getAttribute("title")).toBeNull();
@@ -182,10 +185,10 @@ it("能分配的人：每条没结局的新线索有「分配」「自动分配�
   const 挡 = await 打开(true, 1280, true);
   await 挡.page.evaluate(() => { (window as unknown as { __撤销: unknown }).__撤销 = { ok: false, error: "分完之后负责人又改过，要改回请手工改" }; });
   await 挡.page.getByRole("button", { name: `自动分配 ${长}1` }).click();
-  await 挡.page.locator(".assign-done", { hasText: "已分给 王1 ✓" }).waitFor();
+  await 挡.page.locator(".assign-done", { hasText: "已分给 王1" }).waitFor();
   await 挡.page.locator(".undo-bar").getByRole("button", { name: /撤销/ }).click();
   await 挡.page.locator(".undo-bar", { hasText: "分完之后负责人又改过" }).waitFor();
-  expect(await 挡.page.locator(".assign-done", { hasText: "已分给 王1 ✓" }).count()).toBe(1);
+  expect(await 挡.page.locator(".assign-done", { hasText: "已分给 王1" }).count()).toBe(1);
   await 挡.page.close();
   const 不能 = await 打开(true);
   expect(await 不能.page.getByRole("button", { name: `分配 ${长}1`, exact: true }).count()).toBe(0);
@@ -220,14 +223,48 @@ it("已经分给销售的行：看的人转不了（市场管理、不是直属�
   expect(errors).toEqual([]); await page.close();
 });
 
-it("项目页筛到线索阶段：这个标不生效，已分给销售的行照旧摆「分配」「自动分配」，没有「改派」（1214A p1 必改 2）", async () => {
-  const { page, errors } = await 打开(false, 1280, true, true, { 已分: true, phase: "线索" });
+it("项目页筛到线索阶段：已分给销售的行和原新线索页一样——能转让的不摆分配钮，转不了的摆「改派」，都不摆「自动分配」（T-1214 并页后总控定）", async () => {
   const 长 = "某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购项目第二期";
-  if (!(await page.getByRole("button", { name: `分配 ${长}1`, exact: true }).count())) await page.getByText("列表", { exact: true }).click();
-  await page.getByRole("button", { name: `分配 ${长}1`, exact: true }).waitFor();
-  expect(await page.getByRole("button", { name: `自动分配 ${长}1` }).count()).toBe(1);
-  expect(await page.getByRole("button", { name: `改派 ${长}1` }).count()).toBe(0);
+  for (const 能转 of [false, true]) {
+    const { page, errors } = await 打开(false, 1280, true, true, { 已分: true, 能转, phase: "线索" });
+    if (!(await page.getByRole("button", { name: `分配 ${长}2`, exact: true }).count())) await page.getByText("列表", { exact: true }).click();
+    await page.getByRole("button", { name: `分配 ${长}2`, exact: true }).waitFor();
+    expect(await page.getByRole("button", { name: `分配 ${长}1`, exact: true }).count()).toBe(0);
+    expect(await page.getByRole("button", { name: `自动分配 ${长}1` }).count()).toBe(0);
+    expect(await page.getByRole("button", { name: `改派 ${长}1`, exact: true }).count()).toBe(能转 ? 0 : 1);
+    expect(errors).toEqual([]); await page.close();
+  }
+});
+
+it("市场角色从线索入口进「我分出去的」（阶段 = 线索）：先是列表、有「分配」和「待分配新线索」那一行；点「看板」还能切回（T-1214 并页后）", async () => {
+  const 长 = "某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购项目第二期";
+  const { page, errors } = await 打开(false, 1280, true, true, { 换回: true, 看板: true, phase: "线索", 市场: true, 待分配: true });
+  await page.getByRole("button", { name: `分配 ${长}2`, exact: true }).waitFor();
+  expect(await page.locator(".pipe").count()).toBe(0);
+  expect(await page.getByTestId("home-await-assign").count()).toBe(1);
+  await page.getByRole("radiogroup", { name: "列表 / 看板" }).getByText("看板", { exact: true }).click();
+  await page.locator(".pipe").waitFor();
   expect(errors).toEqual([]); await page.close();
+  // 手机宽和原新线索页一样一行一张卡
+  const 手机 = await 打开(false, 390, true, true, { 换回: true, phase: "线索", 市场: true, 样式: true });
+  await 手机.page.locator(".dl-card").first().getByRole("button", { name: /^分配 / }).waitFor();
+  expect(await 手机.page.locator(".dl-card").count()).toBe(3);
+  expect(手机.errors).toEqual([]); await 手机.page.close();
+});
+
+it("线索页空库（/leads、并过去的项目视图带阶段=线索）：页面自带的阶段不算在筛，写空库引导；人另外搜了才叫没有符合条件（T-1214 并页后）", async () => {
+  for (const [新线索, 项目视图] of [[true, false], [false, true]]) {
+    const { page, errors } = await 打开(新线索, 1280, false, true, { phase: "线索", 项目视图, 空: true });
+    await page.getByText("还没有新线索").waitFor();
+    expect(await page.getByText("没有符合条件的").count()).toBe(0);
+    // 筛选行还在：阶段是人选的时候，当场改得回来
+    expect(await page.getByPlaceholder(/项目名称/).first().isVisible()).toBe(true);
+    expect(errors).toEqual([]); await page.close();
+    const 搜 = await 打开(新线索, 1280, false, true, { phase: "线索", 项目视图, 空: true, 搜: "甲" });
+    await 搜.page.getByText("没有符合条件的").first().waitFor();
+    expect(await 搜.page.getByText("还没有新线索").count()).toBe(0);
+    expect(搜.errors).toEqual([]); await 搜.page.close();
+  }
 });
 
 // 「下一步时间」列不裁字（1214A）：能改（按钮）与不能改（纯文字）两种、最长的两种说法（远期带年、逾期天数最多位），1280 / 1440 / 手机宽各量一次；
@@ -274,44 +311,20 @@ for (const 宽 of [1280, 390]) {
   });
 }
 
-it("企业版项目首页：「新增项目」一个按钮（没有旁边的下拉、没有「去公海看」），点开先选新客户 / 老客户，都在弹窗里接着建", async () => {
+it("企业版项目首页：「新建」一个按钮（没有下拉、没有「去公海看」），点了直接开一张建档表单，不先问新老客户（T-1214）", async () => {
   for (const w of [1024, 1280, 1366]) {
     const { page, errors } = await 打开(false, w, false, true);
     expect(await page.getByRole("button", { name: "新建方式" }).count()).toBe(0);
     expect(await page.getByText("去公海看").count()).toBe(0);
-    const 钮 = page.getByRole("button", { name: /新增项目$/ });
+    const 钮 = page.getByRole("button", { name: /新建$/ });
     expect(await 钮.count()).toBe(1);
     const box = (await 钮.boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(w);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await 钮.click();
-    const 框 = page.getByRole("dialog", { name: "新增项目" });
-    await 框.waitFor();
-    const 选项 = 框.locator(".new-proj-opt");
-    expect(await 选项.allInnerTexts()).toEqual([expect.stringMatching(/^新客户\n/), expect.stringMatching(/^老客户\n/)]);
-    // 老客户（原型 pr.old，11-15）：点了这一项原地变搜索框（「新客户」那项收起），挑中一位才进新建弹窗、带着这一位；不再三个框接力
-    await 选项.nth(1).click();
-    const 搜 = 框.getByRole("textbox", { name: "搜老客户" });
-    await 搜.waitFor();
-    expect(await 框.locator(".new-proj-opt.is-default").count()).toBe(0);
-    expect(await page.locator(".wizard-stub").count()).toBe(0);
-    await 框.getByText("还没有客户，建新客户吧").waitFor();
-    await page.evaluate(() => { (window as unknown as { __搜到: boolean }).__搜到 = true; });
-    await 搜.fill("老");
-    await 框.getByRole("button", { name: /老客户甲/ }).click();
     await page.locator(".wizard-stub").waitFor();
-    expect(await page.locator(".wizard-stub").getAttribute("data-old")).toBe("c9");
-    expect(await page.getByRole("dialog", { name: "给老客户开项目" }).count()).toBe(0);
-    await page.evaluate(() => { (window as unknown as { __搜到: boolean }).__搜到 = false; });
-    await page.keyboard.press("Escape");
-    await page.locator(".wizard-stub").waitFor({ state: "hidden" });
-    // 新客户：默认那一项（原型 pr.new）——框一开焦点就在「新客户」上，回车即走；取向导数据，弹「新增项目」向导框，不跳页
-    await 钮.click();
-    await page.waitForFunction(() => document.activeElement?.classList.contains("is-default") === true);
-    expect(await 框.locator(".new-proj-opt.is-default").innerText()).toMatch(/^新客户\n/);
-    await page.keyboard.press("Enter");
-    await page.locator(".wizard-stub").waitFor();
-    expect(await page.locator(".wizard-stub").innerText()).toBe("新增项目");
+    expect(await page.locator(".wizard-stub").innerText()).toBe("新建");
+    expect(await page.getByRole("dialog", { name: "新增项目" }).count()).toBe(0);
     expect(await page.evaluate(() => (window as unknown as { __调?: unknown[][] }).__调?.map((x) => x[0]))).toEqual(["取建档数据"]);
     expect(await 去了(page)).toEqual([]);
     expect(errors).toEqual([]); await page.close();
@@ -554,11 +567,11 @@ it("市场角色客户页的「我分出去的」视图（X-107）：原项目�
   try {
     expect(await page.getByRole("heading").first().innerText()).toBe("客户");
     expect(await page.locator(".page-head .ant-segmented").count()).toBe(1);
-    // 「客户列表 / 我分出去的」在筛选行最左（同客户页，11-12），不再单独一行；页头的新建和客户页同一颗（这里不能建客户 = 只有「新建项目」）
+    // 「客户列表 / 我分出去的」在筛选行最左（同客户页，11-12），不再单独一行；页头的新建和客户页同一颗（能建就是一颗「新建」）
     expect(await page.locator(".cust-view-seg").count()).toBe(0);
     expect(await page.locator(".pipe-top > :first-child").getAttribute("class")).toBe("list-view-seg");
     expect(await page.locator(".page-head").getByRole("button", { name: /新增项目/ }).count()).toBe(0);
-    expect((await page.locator(".page-head").getByRole("button", { name: /新建/ }).innerText()).trim()).toBe("新建项目");
+    expect((await page.locator(".page-head").getByRole("button", { name: /新建/ }).innerText()).trim()).toBe("新建");
     const 切 = page.getByRole("radiogroup", { name: "客户列表 / 我分出去的" });
     expect(await 切.locator(".ant-segmented-item-selected").innerText()).toBe("我分出去的");
     await 切.getByText("客户列表", { exact: true }).click();
@@ -623,7 +636,7 @@ it("批量自动分配（原型 pr.autobatch）：结果原地写进每一行—
   await page.locator("tr[data-row-key=p2] .ant-checkbox-input").check();
   await page.getByRole("button", { name: /自动分配$/ }).filter({ hasNot: page.locator("xx") }).first().click();
   await page.getByRole("dialog").filter({ hasText: "自动分配 2 条线索" }).getByRole("button", { name: "分出去 2 条" }).click();
-  await page.locator("tr[data-row-key=p1] .assign-done", { hasText: "已分给 王1 ✓" }).waitFor();
+  await page.locator("tr[data-row-key=p1] .assign-done", { hasText: "已分给 王1" }).waitFor();
   const 败 = page.locator("tr[data-row-key=p2] .assign-fail");
   expect(await 败.innerText()).toBe("没分：这条线的销售本月都满额了");
   // 悬停说明走统一浅色提示，不用原生 title
@@ -712,30 +725,26 @@ it("客户页看板视图给了筛选行那一格（board-slot）：「分配」
   } finally { await 分.page.close(); }
 });
 
-it("市场角色「我分出去的」页头：能建客户 = 「新建 ▾」两项；点「新建客户」取向导数据、开「新增客户」向导框（同客户页），点「新建项目」先选新老客户", async () => {
+it("市场角色「我分出去的」页头：一个「新建」，点了取建档数据、直接开「新建」表单（同客户页，T-1214）", async () => {
   const { page, errors } = await 打开(false, 1280, false, true, { 看板: true, 换回: true, 能新建客户: true });
   try {
     const 钮 = page.locator(".page-head").getByRole("button", { name: /新建/ });
     expect((await 钮.innerText()).replace(/\s+/g, "")).toBe("新建");
+    expect(await 钮.getAttribute("aria-haspopup")).toBeNull();
     await 钮.click();
-    expect(await page.getByRole("menuitem").allInnerTexts()).toEqual(["新建客户", "新建项目"]);
-    await page.getByRole("menuitem", { name: "新建客户" }).click();
     await page.locator(".wizard-stub").waitFor();
-    expect(await page.locator(".wizard-stub").innerText()).toBe("新增客户");
+    expect(await page.locator(".wizard-stub").innerText()).toBe("新建");
     expect(await page.evaluate(() => (window as unknown as { __调?: unknown[][] }).__调?.map((x) => x[0]))).toEqual(["取建档数据"]);
-    // 向导是个弹框：先关掉再点「新建」
     await page.keyboard.press("Escape");
-    await page.getByRole("dialog", { name: "新增客户" }).waitFor({ state: "hidden" });
-    await 钮.click();
-    await page.getByRole("menuitem", { name: "新建项目" }).click();
-    await page.getByRole("dialog", { name: "新增项目" }).waitFor();
+    await page.getByRole("dialog", { name: "新建" }).waitFor({ state: "hidden" });
+    await expect.poll(() => 钮.evaluate((el) => el === document.activeElement)).toBe(true);
     expect(await 去了(page)).toEqual([]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
 
 it("市场角色「我分出去的」页头：没设业务角色 / 只读管理员（能新建和领取 = 否，服务端建项目、建客户都拒）不摆「新建项目」，两样都没有整颗不摆", async () => {
-  for (const [o, 应] of [[{ 能新建: false, 能新建客户: false }, null], [{ 能新建: false, 能新建客户: true }, "新建客户"]] as const) {
+  for (const [o, 应] of [[{ 能新建: false, 能新建客户: false }, null], [{ 能新建: false, 能新建客户: true }, "新建"]] as const) {
     const { page, errors } = await 打开(false, 1280, false, true, { 看板: true, 换回: true, ...o });
     try {
       const 钮 = page.locator(".page-head").getByRole("button", { name: /新建|新增项目/ });
@@ -759,13 +768,12 @@ it("客户页看板没有更多列时，看板上方不留那一行提示（不�
   } finally { await page.close(); }
 });
 
-it("市场角色「我分出去的」页头点「新建客户」等取建档数据时：按钮转圈、点不了（不像没反应）；取到了开向导、按钮恢复", async () => {
+it("市场角色「我分出去的」页头点「新建」等取建档数据时：按钮转圈、点不了（不像没反应）；取到了开向导、按钮恢复", async () => {
   const { page, errors } = await 打开(false, 1280, false, true, { 看板: true, 换回: true, 能新建客户: true });
   try {
     await page.evaluate(() => { (window as unknown as { __慢取档: boolean }).__慢取档 = true; });
     const 钮 = page.locator(".page-head").getByRole("button", { name: /新建/ });
     await 钮.click();
-    await page.getByRole("menuitem", { name: "新建客户" }).click();
     await expect.poll(() => 钮.evaluate((el) => el.classList.contains("ant-btn-loading"))).toBe(true);
     expect(await page.locator(".wizard-stub").count()).toBe(0);
     await page.evaluate(() => (window as unknown as { __放取档: () => void }).__放取档());
@@ -773,38 +781,6 @@ it("市场角色「我分出去的」页头点「新建客户」等取建档数�
     await expect.poll(() => 钮.evaluate((el) => el.classList.contains("ant-btn-loading"))).toBe(false);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
-});
-
-it("「新建 ▾ → 新建项目」框接框走完整链再关，焦点回到「新建」按钮：老客户、新客户都是 选新老客户 → 同一个新建弹窗 → 关（原型 pr.old）", async () => {
-  for (const 走 of ["老客户", "新客户"] as const) {
-    const { page, errors } = await 打开(false, 1280, false, true, { 看板: true, 换回: true, 能新建客户: true });
-    try {
-      await page.evaluate(() => { (window as unknown as { __搜到: boolean }).__搜到 = true; });
-      const 钮 = page.locator(".page-head").getByRole("button", { name: /新建/ });
-      const 焦点在钮 = () => 钮.evaluate((el) => el === document.activeElement);
-      await 钮.click();
-      await page.getByRole("menuitem", { name: "新建项目" }).click();
-      const 选 = page.getByRole("dialog", { name: "新增项目" });
-      await 选.waitFor();
-      await 选.getByRole("button", { name: 走 === "老客户" ? /老客户/ : /新客户/ }).click();
-      // 老客户：原地搜索框里键盘走完（↓ 到第一位、回车挑中），进新建弹窗
-      if (走 === "老客户") {
-        await 选.getByRole("textbox", { name: "搜老客户" }).fill("老");
-        await 选.getByRole("button", { name: /老客户甲/ }).waitFor();
-        await 选.getByRole("textbox", { name: "搜老客户" }).press("ArrowDown");
-        await expect.poll(() => page.evaluate(() => document.activeElement?.textContent ?? "")).toContain("老客户甲");
-        await page.keyboard.press("Enter");
-      }
-      await page.locator(".wizard-stub").waitFor();
-      if (走 === "老客户") expect(await page.locator(".wizard-stub").getAttribute("data-old")).toBe("c9");
-      expect(await page.getByRole("dialog", { name: "给老客户开项目" }).count()).toBe(0);
-      await page.keyboard.press("Escape");
-      await page.locator(".wizard-stub").waitFor({ state: "hidden" });
-      await expect.poll(() => page.locator(".ant-modal-wrap:not([style*='display: none'])").count()).toBe(0);
-      await expect.poll(焦点在钮, { message: 走 }).toBe(true);
-      expect(errors).toEqual([]);
-    } finally { await page.close(); }
-  }
 });
 
 it("看板横向溢出时「→ 还有 N 列」那一行一直在：滑到头按钮藏起来（不可聚焦），看板上下不跳；焦点在按钮上滑到头不掉到 body", async () => {

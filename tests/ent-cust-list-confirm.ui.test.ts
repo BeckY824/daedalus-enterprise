@@ -82,7 +82,8 @@ afterAll(async () => { await browser?.close(); });
 async function 开(包: string, width: number, 等: string) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
-  await page.route("http://cust-confirm.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+  // 真页面列表外面有 .main 的左右内边距（白模块的 1px 边向外让，贴着视口挂会假撑出 2px）
+  await page.route("http://cust-confirm.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}#root{padding:0 var(--content-pad-x,26px)}</style><div id='root'></div>" }));
   await page.goto("http://cust-confirm.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
   await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
   await page.locator(等).first().waitFor();
@@ -314,7 +315,8 @@ it("确认接手：不再弹确认，按钮原地变「✓ 已接手」；拒收
     expect(await 调(page)).toEqual([]);
     await page.getByRole("button", { name: /^确认接手$/ }).click();
     // 方案 C 横幅本身也是 role=status，认「已接手」那一格
-    await expect.poll(() => page.locator(".cu-ho-done").innerText()).toMatch(/✓ 已接手/);
+    await expect.poll(() => page.locator(".cu-ho-done").innerText()).toMatch(/已接手/);
+    expect(await page.locator(".cu-ho-done .anticon-check").count()).toBe(1);
     expect(await page.getByRole("dialog").count(), "没有确认框").toBe(0);
     expect(await 调(page)).toEqual([["确认", "h1"]]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -402,7 +404,8 @@ it("确认接手后服务端回了一句（部分没转成）：横幅里写出�
     await page.evaluate(() => (window as unknown as { __重画: () => void }).__重画());
     await expect.poll(() => page.locator("body").innerText()).toMatch(/另有 2 位客户在交接期间已被处理，没转/);
     // 方案 C：原横幅标题里的「，你已确认」改成这一行的「已确认」胶囊 + 「✓ 已接手」，仍要写出「我已确认」这件事
-    expect(await page.getByTestId("cu-ho-row-h1").innerText()).toMatch(/已确认[\s\S]*✓ 已接手/);
+    expect(await page.getByTestId("cu-ho-row-h1").innerText()).toMatch(/已确认[\s\S]*已接手/);
+    expect(await page.getByTestId("cu-ho-row-h1").locator(".cu-ho-done .anticon-check").count()).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByRole("button", { name: "收起" }).click();
     await expect.poll(() => page.locator("body").innerText()).not.toMatch(/没转/);

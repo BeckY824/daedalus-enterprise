@@ -3,7 +3,7 @@
 import { 批开始, 批结束 } from "@/lib/not-counted-dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "antd";
-import { CheckOutlined, CloseOutlined, RightOutlined } from "@ant-design/icons";
+import { CheckOutlined, CloseOutlined, RightOutlined } from "@/components/icons";
 import { motion } from "motion/react";
 import { useSwapStore } from "@/components/swap-store";
 import { 批能确认, 行标 } from "@/lib/swap-state";
@@ -191,7 +191,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
       )}
       {跳过 > 0 && 有待 && (
         <div className="prop-err" role="status">
-          {跳过} 项已跳过（取消了终止，没写）
+          {跳过} 项已跳过，没写，原因在卡上
         </div>
       )}
       {proposals.map((p, i) => {

@@ -23,7 +23,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
 import { 收尾挡话, 背调未开话 } from "@/lib/research/stream-texts";
-import { App, Button, Card, Drawer, Form, Grid, Input, Modal } from "antd";
+import { App, Button, Card, Form, Input, Modal } from "antd";
+import SideDrawer from "@/components/kit/SideDrawer";
 import { useBusiness } from "@/lib/business-client";
 import { useJob, clearJob } from "@/lib/ai-jobs";
 import { runStream, cancelStream, type StreamJob } from "@/lib/ai-stream";
@@ -39,6 +40,7 @@ import { 报告文本 } from "@/lib/research/report";
 import { 阶段表 } from "@/lib/research/types";
 import type { 背调状态 } from "@/lib/research/state";
 import { dayjs } from "@/lib/utils";
+import { useCloseFocus } from "@/lib/close-focus";
 // 样式（ent-rs-*）在 research.css，跟 ResearchCard 一起进来
 
 type 卡数据 = Awaited<ReturnType<typeof 企业客户背调>>;
@@ -80,7 +82,6 @@ export default function EntResearchCard({
   const b = useBusiness();
   const { message } = App.useApp();
   const 拷 = useCopy();
-  const 屏 = Grid.useBreakpoint();
   const 键 = `research:${customerId}`;
   const job = useJob<StreamJob<背调答案>>(键);
   const 客户公司 = (档案?.company ?? "").trim();
@@ -94,6 +95,7 @@ export default function EntResearchCard({
   const [先写了公司名, set先写了公司名] = useState(false);
   const [form] = Form.useForm<{ 公司: string }>();
   const 回位 = useRef<HTMLElement | null>(null);
+  const 焦 = useCloseFocus(框 !== null);
   const 跑着 = job?.status === "loading";
 
   // 上次背调、有没有人在跑：挂上取一次，自己的任务跑完 / 出错再取（跑完服务端已经存好了）
@@ -297,6 +299,8 @@ export default function EntResearchCard({
       {身}
       <Modal
         open={框 !== null}
+        rootClassName={焦.类}
+        focusable={{ focusTriggerAfterClose: 焦.可还 }}
         title={框?.重新 ? "重新背调这位客户" : "开始背调"}
         okText={框?.重新 ? "重新背调" : "开始背调"}
         cancelText="取消"
@@ -312,7 +316,7 @@ export default function EntResearchCard({
         afterClose={() => {
           const 回 = 回位.current;
           回位.current = null;
-          if (回 && document.contains(回)) 回.focus();
+          if (焦.可还 && 回 && document.contains(回)) 回.focus();
         }}
       >
         <Form form={form} layout="vertical" requiredMark onFinish={() => void 确定()}>
@@ -330,13 +334,12 @@ export default function EntResearchCard({
           </p>
         </Form>
       </Modal>
-      <Drawer
+      <SideDrawer
         open={抽屉 !== null}
         onClose={() => set抽屉(null)}
         rootClassName="ent-rs-drawer"
         title={(() => { const t = `客户背调 · ${(抽屉 === "报告" ? 上次?.公司 : 本次公司) || 客户公司 || customerName}`; return <span className="ent-rs-dtitle" title={t}>{t}</span>; })()}
-        /* antd 6 里 Drawer 的 width 废了，宽度改在 wrapper 上给；窄屏占满 */
-        styles={{ wrapper: { width: 屏.md ? 680 : "100%" } }}
+        宽={560} 模块
         destroyOnHidden
       >
         {抽屉 === "报告" && 上次 ? (
@@ -362,7 +365,7 @@ export default function EntResearchCard({
             on重新背调={能发起 ? () => void 开框(true, 本次公司 || 客户公司, document.activeElement as HTMLElement | null) : undefined}
           />
         ) : null}
-      </Drawer>
+      </SideDrawer>
     </Card>
   );
 }

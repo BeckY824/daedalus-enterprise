@@ -10,7 +10,7 @@
 import { 首字符 } from "@/lib/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Input, Modal } from "antd";
-import { CheckOutlined, SearchOutlined } from "@ant-design/icons";
+import { CheckOutlined, SearchOutlined } from "@/components/icons";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 真回车 } from "@/lib/enter-key";
 

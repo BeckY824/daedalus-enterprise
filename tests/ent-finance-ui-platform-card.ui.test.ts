@@ -12,7 +12,7 @@ let browser: Browser, bundle: string;
 const 动作 = ["标平台单", "填订单金额", "确认平台单取消", "改平台单留下金额", "填退货", "确认退货"];
 const 假件: Plugin = { name: "stub", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
-  stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){return window.__刷?.()??new Promise((r)=>setTimeout(r,80))}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
   stub(/platform-actions$/, 动作.map((n) => `export const ${n}Action=async(...a)=>{(window.__调||=[]).push(['${n}',...a]);return {ok:true}};`).join(""));
   b.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData as string, loader: "jsx", resolveDir: process.cwd() }));
@@ -43,6 +43,20 @@ const 钮 = (p: Page, 名: RegExp) => p.getByTestId("platform-card").getByRole("
 const 格 = (p: Page) => p.getByTestId("platform-form").locator("input.ant-input-number-input, input.ant-input").last();
 
 describe("平台单卡返修3", () => {
+  it("确认退货成了、新样子还没回来：钮一直转、再点不发第二次；回来才停", async () => {
+    const p = await 页({ 批: { 结清: false, 批次id: "b1" }, 退货: { amount: 5, currency: "CNY", 已确认: false }, 能确认退货: true });
+    await p.evaluate(() => { const w = window as unknown as { __刷: () => Promise<void>; __放: () => void }; w.__刷 = () => new Promise((r) => { w.__放 = r; }); });
+    await 钮(p, /确认退货/).click();
+    await expect.poll(() => 调(p)).toEqual([["确认退货", "b1", "p1", 5]]);
+    await p.waitForFunction(() => !!(window as unknown as { __放?: unknown }).__放);
+    const 转着 = () => 钮(p, /确认退货/).evaluate((el) => el.classList.contains("ant-btn-loading"));
+    expect(await 转着()).toBe(true);
+    await 钮(p, /确认退货/).click({ force: true });
+    expect(await 调(p)).toHaveLength(1);
+    await p.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    await expect.poll(转着).toBe(false);
+    await p.close();
+  });
   const 有留 = { 取消: { 留下: 5 }, 能改留下: true };
   it("改留下：空着保存不发、提示点清掉；填 0 再点一次；清掉确认一次", async () => {
     const p = await 页(有留);

@@ -2,7 +2,7 @@
 /** 项目页「退款」卡（T-1056）：登记、确认、退回、作废、撤回、撤销确认，和普通单的「确认取消」。按钮显不显只认服务端读法回的标志 */
 import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useBusyRefresh } from "@/lib/busy-refresh";
 import { Button, Card, Input, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { useFormDraft } from "@/components/FormDraft";
@@ -21,7 +21,6 @@ const 原因框名 = { 退回: "退回原因", 作废: "作废原因", 撤销: "
 const 状态话: Record<string, string> = { 待确认: "等财务确认", 已确认: "已确认", 已退回: "已退回", 已撤回: "已撤回" };
 
 export default function RefundCard({ projectId, 数据 }: { projectId: string; 数据: 退款卡数据 }) {
-  const router = useRouter();
   const 看 = useViewAs();
   const [框, set框] = useState<框 | null>(null);
   const [稿值, set稿值] = useState<稿值型>(空稿);
@@ -29,7 +28,7 @@ export default function RefundCard({ projectId, 数据 }: { projectId: string; �
   const [看到, set看到] = useState<number | null>(null);
   const [清问, set清问] = useState(false);
   const [错, set错] = useState<{ 处: string; 话: string } | null>(null);
-  const [忙, set忙] = useState<string | null>(null);
+  const [忙, set忙, 刷新] = useBusyRefresh<string | null>(null);
   // 登记框的草稿在 RefundForm 里
   const 键 = !框 ? null : "id" in 框 ? `退款${框.类}:${框.id}` : 框.类 === "取消" ? `订单取消:${projectId}:${看到}` : null;
   const 稿 = useFormDraft({ 键, 开: !!键, 值: 稿值, 带回: (v) => set稿值((d) => ({ ...d, ...v })) });
@@ -50,7 +49,7 @@ export default function RefundCard({ projectId, 数据 }: { projectId: string; �
     try {
       const r = await fn();
       if (r.ok) 成了?.(); else set错({ 处, 话: r.error ?? 没说原因 });
-      router.refresh();
+      刷新();
     } catch (e) {
       set错({ 处, 话: 给人看的错(e, 没说原因, "保存") });
     } finally {
@@ -110,6 +109,7 @@ export default function RefundCard({ projectId, 数据 }: { projectId: string; �
             <div className="fin-ask-form" data-testid="refund-form">
               {稿.提示}
               <AmountInput 原因在格下 aria-label="留下金额（没约定就空着）" placeholder="留下金额（没约定就空着）" min={0} precision={2} className="fin-wide" currency={取消.币} value={稿值.amount} onChange={(v) => 改({ amount: v })} />
+              {取消.能确认 && <div className="muted">确认后这单应收只按留下的金额算；项目改回进行中就恢复</div>}
               {清问 && <div role="status">这单一分不留，再点一次</div>}
               <div className="rf-acts">
                 <Button type="primary" loading={忙 === "取消"} disabled={金额认不出(稿值.amount)} onClick={交取消}>{取消.能确认 ? "确认取消" : "保存"}</Button>

@@ -1,5 +1,5 @@
 import "../../customers/[id]/detail-1210.css";
-import "./contract-card.css";
+import "./contract-card.css"; import "./finance/contract-ocr.css"; import "./finance/ShipSteps.css";
 import "./timeline.css";
 import "./proof-card.css";
 import "./fee-card.css";

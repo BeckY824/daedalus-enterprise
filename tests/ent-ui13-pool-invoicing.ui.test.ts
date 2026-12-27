@@ -122,9 +122,18 @@ it("公海回收站：「← 返回正常公海」那一行与筛选行之间 �
 
 it("公海回收站：五个池页签收起（含手机下拉），只留「返回正常公海」和「公海回收站 N」，两颗不相交", async () => {
   for (const w of [390, 836, 1280]) {
-    const { page } = await open({ 回收站: true }, w, ".pool-bin");
+    const { page } = await open({ 回收站: true }, w, ".pool-back");
     try {
       expect(await page.locator(".pool-pools .ant-segmented, .pool-pools .pool-pick-attr").count(), String(w)).toBe(0);
+      // 手机（UI-1226 丑四）：页面上只留返回键，回收站键在「筛选」底部面板里，面板里也不出池下拉
+      if (w < 768) {
+        expect(await page.locator(".pool-bin").count(), "390 面板没开前页面上没有回收站键").toBe(0);
+        await page.locator(".filter-sheet-btn").click();
+        await page.locator(".filter-sheet .pool-bin").waitFor();
+        expect(await page.locator(".filter-sheet .pool-pick-attr, .filter-sheet .ant-segmented.pool-seg-attr").count(), String(w)).toBe(0);
+        expect((await page.locator(".filter-sheet .pool-bin").innerText()).trim()).toMatch(/^公海回收站 ?\S+/);
+        continue;
+      }
       const 交 = await page.evaluate(() => {
         const a = document.querySelector(".pool-back")!.getBoundingClientRect(), b = document.querySelector(".pool-bin")!.getBoundingClientRect();
         return a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
