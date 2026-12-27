@@ -3,6 +3,7 @@
  * 项目上的备货状态、物流状态、物流单号跟着这里走。给生产、发运的通知只写客户名，不带金额、欠款、原因、合同、项目名。
  * 改发货单一律走 shipment-write.ts 改单（按 states.ts 发货表）。总开关关着：一次不查、一次不写
  */
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { createHash } from "node:crypto";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -20,7 +21,7 @@ import { 已备货的备货状态 } from "../proj-fields";
 import { 必填叫法 } from "../required";
 import { 财务板块开着 } from "./switch";
 import { 内容版本 } from "./content-version";
-import { 按身份写, 按单办 } from "./write";
+import { 按身份写, 按单办, 看不到, 看不到项目话 } from "./write";
 import { 当场推进, 记推过, 强退备货, 退完重算, 记放行时已过, type 推进结果 } from "./shipment-push";
 import { 发货停了, 放行依据, 还要备货, 过了备货, 备货位, 查真发过, 读备着的货, 记备着的货 } from "./shipment-gate";
 import { 改单, 清备货, 补备着的货, 写项目货, 结清了, 发货话, 项目列, type 项目 } from "./shipment-write";
@@ -557,7 +558,10 @@ export async function 退回开通前已发货(me: 发货操作人, projectId: s
   if (!reason) return 拒("退回要写原因");
   let 客户: string | null = null;
   const 结清拦 = new Error(发货话.先改回);
-  const r = await 按身份写("财务", me, org, () => prisma.$transaction(async (tx) => {
+  // 看不到项目的财务按单办（公海、删了的单不办）；看得到的照原样
+  const 盲 = await 看不到(p.id);
+  const 办 = () => prisma.$transaction(async (tx) => {
+    if (盲 && !(await tx.project.findFirst({ where: { id: p.id, deletedAt: null, ...项目不在公海 }, select: { id: true } }))) return 拒(看不到项目话);
     const 赢 = await tx.entProjectFinance.updateMany({ where: { projectId: p.id, preShipped: true }, data: { preShipped: false, preShippedBackById: me.id, preShippedBackAt: 现在, preShippedBackReason: reason } });
     if (!赢.count) return 拒(发货话.不能退);
     // 后来走的新单放行了、或真发过货：只撤标记。两样都没有才退节点、清物流；新单备好过的备货状态留着
@@ -568,7 +572,8 @@ export async function 退回开通前已发货(me: 发货操作人, projectId: s
     }
     await 记日志(tx, me, p, "退回了开通前已发货");
     return { ok: true as const };
-  }), [p.id]).catch((e: unknown) => {
+  });
+  const r = await (盲 ? 按单办(me, org, p.id, () => 看全部(办)) : 按身份写("财务", me, org, 办, [p.id])).catch((e: unknown) => {
     if (e === 结清拦) return 拒(发货话.先改回);
     throw e;
   });

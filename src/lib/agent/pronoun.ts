@@ -1,7 +1,7 @@
 /**
  * 查人时传进来的是代词（T-1232）：「他」当名字去查必然落空，答成「未找到他」是误导。不查，让模型反问是哪位。
  */
-const 代词 = /^(他|她|他们|她们|对方|这位|那位|这个人|那个人|此人)$/;
+export const 代词 = /^(他|她|他们|她们|对方|这位|那位|这个人|那个人|此人)$/;
 /** 这几个工具里拿来认人的那个参数；get_customer 给了 id 的不管 name */
 const 认人参数: Record<string, string> = { find_person: "name", get_customer: "name", search_customers: "query" };
 

@@ -49,7 +49,7 @@ import { notify } from "./notify"; import { 补建后提醒补号 } from "./repe
 import { 交接中的客户 } from "./handover-db";
 import { 查重领取建线索项目, 查重领取记沟通, 落对接人, 查重领取作废 } from "./dedupe-claim";
 import { 负责人接不了原因, 待指定上级, 待指定线, 负责人到上限为什么, 出口C的线, 出口C项目名, 序号撞了 } from "./repeat-inquiry";
-import { 认渠道值, 新数据渠道不行 } from "./channel-main";
+import { 认渠道值, 新数据渠道不行 } from "./channel-main"; import { 名字打码器 } from "./name-mask";
 import { 未建条们, 改未建条, 未建键, 拆未建键, 进公海关原因, 条件写未建, 待补建标, type 未建线索记录, type 未建状态 } from "./unbuilt-record";
 
 /** 这一栏在页面上的锚点：出口 C 没建的那条通知点进来就落在这一栏 */
@@ -178,7 +178,8 @@ export async function 读待补建栏(me: Pick<SessionUser, "id"> & { role?: str
   // 号码撞上的那位联系人：名字现读（不是客户名；联系人删了就说删了）
   const 联系人ids = [...new Set(我管的.flatMap((x) => ("撞上的联系人" in x.r.对接人 ? [x.r.对接人.撞上的联系人] : [])))];
   const 联系人 = new Map((联系人ids.length ? await 看全部(() => prisma.contact.findMany({ where: { id: { in: 联系人ids }, deletedAt: null }, select: { id: true, name: true } })) : []).map((c) => [c.id, c.name]));
-  const 渠道名 = new Map(await Promise.all(我管的.map(async ({ 键, r }) => [键, (await 认存下的渠道(r.渠道)).名] as const)));
+  const 打 = await 名字打码器(me.id); // 键叫「渠道」，整页打码认不出
+  const 渠道名 = new Map(await Promise.all(我管的.map(async ({ 键, r }) => { const 渠 = await 认存下的渠道(r.渠道); return [键, 打.名(渠.名, 渠.id)] as const; })));
   const 管 = 我管的.map(({ 键, r }): 待补建行 => {
     const 对接人 = "撞上的联系人" in r.对接人
       ? (联系人.has(r.对接人.撞上的联系人) ? `${联系人.get(r.对接人.撞上的联系人) || "未写名字"}（号码撞上的联系人）` : "号码撞上的联系人（已删，补建时不挂对接人）")

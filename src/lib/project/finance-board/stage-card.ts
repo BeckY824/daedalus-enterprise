@@ -11,6 +11,7 @@ import { 财务板块开着 } from "./switch";
 import { 付款情况 } from "./stage-view-db";
 import { 老单吗, 段版本, 读钱, 分组 } from "./stage-db";
 import { 原到账编号 } from "./money";
+import { 冲抵串 } from "./alloc-seen";
 import type { Prisma } from "@/generated/prisma";
 import { 各段开票 } from "./stage-invoiced";
 import { 读应收, 项目列 } from "./stage-receivable";
@@ -26,12 +27,12 @@ export async function 读付款阶段卡(me: SessionUser, projectId: string) {
   const 情 = await 付款情况(me, projectId);
   if (!情 || (!情.段们.length && !情.按币.length)) return null;
   if ((await 读应收(prisma, projectId)) === "平台单") return null;
-  const [org, p, 老, 款们, 手改们, 票们] = await Promise.all([
+  const [org, p, 老, 款们, 冲行们, 票们] = await Promise.all([
     权限组织(),
     prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { ...项目列, invoicedAmount: true } }),
     老单吗(projectId),
     prisma.entProjectPayment.findMany({ where: { projectId, confirmedAt: { not: null } }, orderBy: [{ paidAt: "asc" }, { id: "asc" }], select: { id: true, paidAt: true, amount: true, currency: true, part: true } }),
-    prisma.entPaymentAlloc.findMany({ where: { projectId, manual: true } }),
+    prisma.entPaymentAlloc.findMany({ where: { projectId } }),
     prisma.entProjectInvoice.findMany({ where: { projectId }, select: { currency: true, amount: true, voidedAt: true } }),
   ]);
   const 财 = 能办("财务", me, org), 公海 = !!p.pooledAt; // 公海里的单先领取，卡上不给动钱的钮
@@ -50,7 +51,7 @@ export async function 读付款阶段卡(me: SessionUser, projectId: string) {
       到账: !额 ? null : 数 >= 额 ? ("到齐" as const) : 数 > 0 ? ("部分" as const) : ("没到" as const),
     };
   });
-  const 分到 = 分到回款(情.段们, await 读钱(prisma as unknown as Prisma.TransactionClient, projectId, 老), 手改们, 已冲);
+  const 分到 = 分到回款(情.段们, await 读钱(prisma as unknown as Prisma.TransactionClient, projectId, 老), 冲行们.filter((x) => x.manual), 已冲);
   return {
     /** 保存时带回去对（别人改过就拒）；草稿也按这个认，段变过了旧草稿不带回 */
     版: 段版本(情.段们),
@@ -67,7 +68,7 @@ export async function 读付款阶段卡(me: SessionUser, projectId: string) {
     追加款欠: 情.追加款欠.map((x) => x.话),
     提示: 情.提示,
     不自动判: 情.不自动判,
-    回款: 款们.map((r) => ({ id: r.id, 日: 北京日(r.paidAt), amount: r.amount, currency: r.currency, part: r.part, ...分到.of(r.id, r.amount) })),
+    回款: 款们.map((r) => ({ id: r.id, 日: 北京日(r.paidAt), amount: r.amount, currency: r.currency, part: r.part, 见: 冲抵串(冲行们.filter((x) => x.paymentId === r.id)), ...分到.of(r.id, r.amount) })),
   };
 }
 

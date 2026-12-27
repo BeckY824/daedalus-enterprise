@@ -21,6 +21,8 @@ import type { 微信解出 } from "./feishu-extract";
 import { 发飞书卡, 更新飞书卡, 完整链接 } from "./feishu-push";
 import { 回执待挑页路径 } from "./feishu-receipt-text";
 import type { 项目判 } from "./feishu-project-pick";
+import { 并补拟, 约了时间, 挂没拟出话 } from "./feishu-late-plan-state";
+import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
 import { 显示原因 } from "./feishu-raw-note";
 
 export type 附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null; 附件id?: string | null; /** 暂存大小（字节） */ 大小?: number };
@@ -40,6 +42,11 @@ export type 卡片态 = {
   条: 微信条[] | null;
   图字: [string, string | null][];
   待办卡: Proposal[];
+  /** 原文约了晚于收到那天的日子（T-1255）：没有待办时卡上说一句 */
+  约了?: boolean;
+  要提示?: boolean;
+  /** 点选后正在补拟待办（读卡片态时按草稿现算） */
+  补拟中?: boolean;
   已记待办?: boolean;
   没存: { 名: string; 原因: string }[];
   /** 挂附件那一步整个抛错时，本次要挂几个（可能挂了一部分，卡上请人核对） */
@@ -94,9 +101,10 @@ const 解 = (s: string | null): Record<string, unknown> => {
     return {};
   }
 };
-export function 读卡片态(draftJson: string | null): 卡片态 | null {
-  const t = 解(draftJson).卡片态;
-  return t && typeof t === "object" && Array.isArray((t as 卡片态).附) ? (t as 卡片态) : null;
+/** 客户id：行上现在这位（给了就核对，别位客户的补拟结果不并） */
+export function 读卡片态(draftJson: string | null, 客户id?: string | null): 卡片态 | null {
+  const { 卡片态: t, 补拟 } = 解(draftJson);
+  return t && typeof t === "object" && Array.isArray((t as 卡片态).附) ? 并补拟(t as 卡片态, 补拟, 客户id) : null;
 }
 export const 带上态 = (draftJson: string | null, 态: 卡片态): string => JSON.stringify({ ...解(draftJson), 卡片态: 态 });
 
@@ -116,7 +124,7 @@ const 事件上限 = 20;
 export async function 抢忙详(id: string, 现在: number, 事件id?: string): Promise<抢忙结果> {
   const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id } });
   if (!行) return { ok: false, 原因: "没有这张卡" };
-  const 态 = 读卡片态(行.draftJson);
+  const 态 = 读卡片态(行.draftJson, 行.customerId);
   if (!态) return { ok: false, 原因: "没有这张卡" };
   if (事件id && 态.事件们?.includes(事件id)) return { ok: false, 原因: "重复事件" };
   if (态.终) return { ok: false, 原因: "已处理过" };
@@ -196,6 +204,9 @@ export const 剩待办卡 = (态: 卡片态): { 序: number; 卡: Proposal }[] =
 export const 收到话 = (态: 卡片态): string => `收到：${[态.文字条数 > 0 ? `${态.文字条数} 条聊天文字` : "", 态.附.length ? `${态.附.length} 个附件` : ""].filter(Boolean).join("、") || "0 条聊天文字"}`;
 
 export function 画卡(态: 卡片态, 候选名们: string[] = [], 搜索链接: string | null = null): 卡片 {
+  return 挂没拟出话(态, 画本卡(态, 候选名们, 搜索链接));
+}
+function 画本卡(态: 卡片态, 候选名们: string[], 搜索链接: string | null): 卡片 {
   if (态.终 === "已变动") return 卡_结果({ 标题: "已变动", 色: "orange", 正文: "这条记录已经变动（被改过、已撤销或超过可撤的时间），请到系统里改。" });
   if (态.终 === "进程") return 卡_结果({ 标题: "已记为项目进程", 色: "grey", 正文: `「${态.客户名}」：${已记进程话}。附件没有带过去，原消息还在「飞书消息」页。` });
   if (态.终) return 卡_结果({ 标题: 态.终 === "撤销" ? "已撤销这条跟进" : 态.终 === "忽略" ? "已忽略这条消息" : "好的，没有写入", 色: "grey", 正文: 态.终 === "撤销" ? `「${态.客户名}」的这条跟进已撤销。` : "没有写入。要记请到系统里操作。" });
@@ -224,7 +235,12 @@ export function 先挑掉存不了的附件(附: 附项[], 没存: { 名: string
   return { 附: 收, 没存: 新没存 };
 }
 
-export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; 要点: string; 微?: 微信解出; 附: 附项[]; 没存?: { 名: string; 原因: string }[]; 文字条数?: number; 待办卡?: Proposal[]; 写入内容?: string; AI要点?: string; 项目?: 项目判; 记忆话?: string }): 卡片态 {
+/** 约了 = 点选客户后要不要补拟；要提示 = 没拟出时卡上说不说（裸周几只补拟、不提示） */
+const 约了记号 = (收: { 文: string; 时: Date }, 包: boolean): { 约了?: boolean; 要提示?: boolean } => {
+  const 日 = 时刻转北京墙钟(收.时)!.slice(0, 10);
+  return 约了时间(收.文, 日, 包) ? { 约了: true, ...(约了时间(收.文, 日, 包, true) ? { 要提示: true } : {}) } : {};
+};
+export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; 要点: string; 微?: 微信解出; 附: 附项[]; 没存?: { 名: string; 原因: string }[]; 文字条数?: number; 待办卡?: Proposal[]; 写入内容?: string; AI要点?: string; 项目?: 项目判; 记忆话?: string; /** 原文和收到时刻：判「约了时间」用，不存进卡片态 */ 收?: { 文: string; 时: Date } }): 卡片态 {
   const 统 = x.微 ? 条数统计(x.微.条) : null;
   const 挑 = 先挑掉存不了的附件(x.附, [...(x.微?.没存 ?? []), ...(x.没存 ?? [])]);
   const 态: 卡片态 = {
@@ -242,6 +258,7 @@ export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; �
     条: x.微 ? x.微.条 : null,
     图字: x.微 ? [...x.微.图字.entries()] : [],
     待办卡: x.待办卡 ?? [],
+    ...(x.收 ? 约了记号(x.收, !!x.微) : {}),
     没存: 挑.没存,
     ...(统 && 统.语音.段数 > 0 ? { 语音: 统.语音 } : {}),
   };

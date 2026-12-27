@@ -19,7 +19,7 @@
  * 谁能发起由页面算好传进来（能发起：能编辑这位客户的人，只读 / 只读管理员 / 切换视图都不行），服务端发起时再判一遍
  */
 import { useViewAs } from "@/components/ViewAsContext";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
 import { 收尾挡话, 背调未开话 } from "@/lib/research/stream-texts";
@@ -64,6 +64,8 @@ export function 当前步(s: 背调状态 | undefined): { 第: number; 名: stri
 
 const 同名 = (a?: string | null, b?: string | null) => (a ?? "").trim().replace(/\s+/g, " ").toLowerCase() === (b ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
+const 无订阅 = () => () => {};
+
 type 弹窗 = { 预填: string; 还剩: number | null; 重新: boolean; 回: HTMLElement | null };
 
 export default function EntResearchCard({
@@ -90,6 +92,8 @@ export default function EntResearchCard({
   const [抽屉, set抽屉] = useState<null | "报告" | "过程">(null);
   const [框, set框] = useState<弹窗 | null>(null);
   const [提交中, set提交中] = useState(false);
+  // 弹窗要预先挂好表单（开框时先填公司名）；服务端画不出传送门，水合完才挂，否则整页对不上（T-1302）
+  const 水合了 = useSyncExternalStore(无订阅, () => true, () => false);
   const [本次公司, set本次公司] = useState<string>("");
   /** 这次发起前把弹窗里填的公司名先写进了客户资料：发起被拒时提示里说一句，免得人以为没存 */
   const [先写了公司名, set先写了公司名] = useState(false);
@@ -311,7 +315,7 @@ export default function EntResearchCard({
         cancelButtonProps={{ disabled: 提交中 }}
         maskClosable={!提交中}
         keyboard={!提交中}
-        forceRender
+        forceRender={水合了}
         // 关了焦点回到点开它的那个按钮（「开始背调」/「重新背调」/ 抽屉里的）
         afterClose={() => {
           const 回 = 回位.current;

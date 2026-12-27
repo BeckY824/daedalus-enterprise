@@ -152,6 +152,8 @@
    原来 44vw 不折行，三列加起来比屏幕宽，弹层被推出左边、第一列看不见。
    antd 自己的「最宽 400 + 不折行 + 省略号」选择器更重，这两条都叠上 .ant-cascader-dropdown .ant-cascader-menu 压过它 */
 .chan-picker-pop.ant-cascader-dropdown .ant-cascader-menu .ant-cascader-menu-item { max-width: min(300px, 30vw); white-space: nowrap; }
+/* 打码后撞名的主渠道组名带「 · 负责人」（T-1200）：第一列放宽，手机上尾巴不被省略号吃掉 */
+.chan-picker-pop.ant-cascader-dropdown .ant-cascader-menu:first-child .ant-cascader-menu-item[title*=" · "] { max-width: min(300px, 56vw); }
 .chan-picker-pop.ant-cascader-dropdown .ant-cascader-menu .ant-cascader-menu-item-content { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 手机（F-080）：「常用」一排按内容撑弹层，比屏幕宽时 antd 把弹层往左推出屏幕；弹层最宽 = 视口减两边留白，常用折行、胶囊一行省略 */
 .chan-picker-pop.ant-cascader-dropdown { max-width: calc(100vw - 16px); }

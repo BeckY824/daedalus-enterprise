@@ -1,5 +1,6 @@
 "use client";
 
+import { 清取消金额话, 取消类别, 留下待核话 } from "@/lib/project/finance-board/states";
 import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import 失效复制钮 from "@/components/LoginExpiredCopy"; import { 带录音话, 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
 import { 留落地话 } from "@/lib/landing-note";
@@ -16,7 +17,7 @@ import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import DatePicker from "@/components/BusinessDatePicker";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 少动 } from "@/lib/reduced-motion";
-import { useConsequence } from "@/components/ConsequenceDialog";
+import { useConsequence } from "@/components/ConsequenceDialog"; import { 退回确认 } from "./node-back";
 import InvalidProofList from "@/components/InvalidProofList";
 import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import { showUndo } from "@/components/UndoBar";
@@ -134,7 +135,7 @@ import { 有字 } from "@/lib/form-draft"; import { useListKeep } from "@/lib/li
 import { 动作出错话, 出错原话, 刷新再提交话 } from "@/lib/stale-deploy"; import { 认动作错 } from "@/lib/action-error";
 import { 本人改沟通过时话, 本人改过时提示, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text";
 import type { 项目关联 } from "@/lib/project/relate"; import { 步叫法 } from "@/lib/project/lead-verify-words"; import { 滚到并闪 } from "@/lib/flash"; import { 露出资料格, useReport资料缺 } from "@/lib/profile-row";
-import QuickDays from "@/components/QuickDays";
+import QuickDays from "@/components/QuickDays"; import { 原约提示, 清掉约话, 带清约 } from "@/components/OldAppointment";
 
 export type 项目详情 = {
   id: string; name: string; remark: string | null; amount: number; currency: string;
@@ -307,7 +308,7 @@ export type 项目详情 = {
   /** 不给推时谁能点「完成节点」：上级 / 负责人 / 销售管理或总管理（load.ts）；不传按「上级」说 */
   不给推谁能推?: string | null;
   /** 能改节点：能改的人 + 企业版负责人的直属上级（账号可能是 SALES）；只管节点这一块 */
-  能改节点: boolean;
+  能改节点: boolean; /** 节点卡「更多」里「退回上一步」退到哪个节点（同一大阶段）；不给 = 不摆 */ 可退到?: string;
   /** 能转让（换负责人）：企业版 = 总管理、负责人的实线上级（业务线对得上，lib/enterprise/permissions.ts 能转让项目）、负责人本人转出自己的 */
   能转让?: boolean;
   /** 1213A：转让入口摆着但这位转不了（虚线下属名下只读等）：项目转让钮灰着，悬停写这一句；没有 = 能转或本来就不摆 */
@@ -964,7 +965,7 @@ export default 看别人时收(function ProjectDetail({
         // 这一下撤了判 MQL 不合格的自动培育计划：撤销只还节点，计划不回来，撤销条上说一句（E-396）
         const 撤了计划 = !!回.r && "撤了培育计划" in 回.r && !!回.r.撤了培育计划;
         showUndo({
-          话: `${附.成了 ?? `已改到 ${位置文字(到, 字典)}`}${撤了计划 ? "（培育计划已撤，不随撤销恢复）" : ""}`,
+          话: [`${附.成了 ?? `已改到 ${位置文字(到, 字典)}`}${撤了计划 ? "（培育计划已撤，不随撤销恢复）" : ""}`, 附.入口 === "完成节点" && p.企业版 ? 清掉约话(原?.下一步时间) : null].filter(Boolean).join("；"),
           撤销: async () => {
             const r = await 改项目节点(p.id, 回到, null, { 期望在: 到, ...(原 ? { 下一步: { 文字: 原.下一步文字, 时间: 原.下一步时间 } } : {}) });
             if (!(r.ok && r.变了)) router.refresh();
@@ -974,7 +975,7 @@ export default 看别人时收(function ProjectDetail({
       });
       return;
     }
-    void 跑(() => 改项目节点(p.id, 到, null, null, 入口), 附.成了 ?? `已改到 ${位置文字(到, 字典)}`, { ...没推报错(附.存过, 就地.error), 节点动作: true });
+    const 成了 = 附.成了 ?? `已改到 ${位置文字(到, 字典)}`; void 跑(async () => { const r = await 改项目节点(p.id, 到, null, null, 入口); return 附.入口 === "完成节点" && !到.result ? 带清约(r, 成了, !!p.企业版) : r; }, 成了, { ...没推报错(附.存过, 就地.error), 节点动作: true });
   };
 
   /**
@@ -1017,13 +1018,12 @@ export default 看别人时收(function ProjectDetail({
 
   /** 结束类（结局）的去处要二次确认（10-30 P2）；异常、要写原因的本来就有自己的框，成功交付没勾齐的 改到 会直接提示 */
   const 先预检 = (到: 位置, 入口: "完成节点" | "改进程", 存过?: boolean, 提醒?: (话: string) => void) => 推前预检(p.id, 到, 入口, { 提醒, 忙: (v) => { set忙(v); set等预检(v && 入口 === "完成节点"); }, 报: 带已存(存过, 就地.error), 刷新: () => router.refresh() });
-  const 清额话 = "取消时约定的金额会清掉，清了找不回";
   const 结束确认 = async (到: 位置, 存过?: boolean) => {
     // 取消过的单改回进行中、丢单、流失也会清掉约定金额：有金额才先问一句；直接结清在下面的框里说
     if (p.企业版 && p.result === "异常状态" && 到.result !== "异常状态" && !(到.result && 是交付(到.result))) {
       const 预 = await 先预检(到, "改进程", 存过); if (!预) return;
       if (预.清取消金额) {
-        const 点了 = await 问后果({ 题: `改到「${到.result ? 结局叫法(到.result, 字典) : 位置文字(到, 字典)}」？`, 后果: [{ 标: "会清掉", 话: 清额话, 级: "危" }], 是: "确定", 危: false, 做: () => 改到(到, { 存过 }) });
+        const 点了 = await 问后果({ 题: `改到「${到.result ? 结局叫法(到.result, 字典) : 位置文字(到, 字典)}」？`, 后果: [{ 标: "会清掉", 话: 清取消金额话, 级: "危" }], 是: "确定", 危: false, 做: () => 改到(到, { 存过 }) });
         if (!点了 && 存过) 就地.info(取消推话);
         return;
       }
@@ -1039,7 +1039,7 @@ export default 看别人时收(function ProjectDetail({
       后果: [
         { 标: "会发生", 话: 是交付(到.result) ? `项目算${交付叫法}、到此结束` : "项目到此结束", 级: "警" },
         ...(财务提醒 ? [{ 标: "财务", 话: 财务提醒, 级: "警" as const }] : []),
-        ...(预检.清取消金额 ? [{ 标: "会清掉", 话: 清额话, 级: "危" as const }] : []),
+        ...(预检.清取消金额 ? [{ 标: "会清掉", 话: 清取消金额话, 级: "危" as const }] : []),
         { 标: "能改回", 话: 是交付(到.result) ? "以后要改可以把进程改回去" : "以后要捡回来可以把进程改回去" },
       ],
       是: "确定",
@@ -1347,7 +1347,7 @@ export default 看别人时收(function ProjectDetail({
       />
     </div>
   );
-  const 进程钮 = (不在当前: string | undefined) => {
+  const 进程钮 = (不在当前: string | undefined) => { const 退到 = !动不了 ? p.可退到 : undefined;
     const 灰着 = (原因: string | undefined, 钮: ReactNode, 点了?: () => void) => (原因 ? <WhyOff why={原因} className="proj-stage-tip" on点灰={点了}>{钮}</WhyOff> : 钮);
     const 完成灰 = 不在当前 ?? 完成不了;
     // 有结局的「改回进程」：客户整体在公海时灰着写原因（不藏：藏了负责人不知道按钮去哪了），服务端 改节点 同样拦
@@ -1357,7 +1357,7 @@ export default 看别人时收(function ProjectDetail({
       样子不变（照旧灰着、悬停写原因）；灰按钮本身不收点击，globals.css 让它不接鼠标、点击落到外面这层 span
     */
     const 点灰完成 = 完成灰 && !不在当前 && !p.不给推 && 卡有效沟通 && 完成灰 === 缺有效沟通话 && 节点可改 ? () => void 记完成节点被拦(p.id) : undefined;
-    const 菜单: NonNullable<MenuProps["items"]> = [
+    const 菜单: NonNullable<MenuProps["items"]> = [...(退到 ? [{ key: "back", disabled: !!不在当前, label: 两行("退回上一步", 不在当前 ?? `退回「${退到}」`) }] : []),
       ...(终止到 ? [{ key: "stop", danger: true, disabled: !!(不在当前 ?? 动不了), label: 两行("终止进程", 不在当前 ?? 动不了 ?? `落到「${结局叫法(终止到, 字典)}」`) }] : []),
     ];
     return (
@@ -1391,8 +1391,8 @@ export default 看别人时收(function ProjectDetail({
                 </Popover>
               ) : <Button className="proj-done-btn" loading={等预检} disabled={忙 || !!完成灰} onClick={() => 完成()}>完成节点</Button>, 点灰完成)}
               {菜单.length > 0 && (
-                <Dropdown trigger={["click"]} placement="bottomRight" disabled={忙} menu={{ items: 菜单, onClick: ({ key }) => { if (key === "stop") 开终止(); } }}>
-                  <Button className="proj-done-btn split-caret" icon={连体箭头} aria-label="终止进程" />
+                <Dropdown trigger={["click"]} placement="bottomRight" disabled={忙} menu={{ items: 菜单, onClick: ({ key }) => { if (key === "stop") 开终止(); else if (key === "back" && 退到) void 问后果(退回确认({ 从: p.node, 到: 退到, 清下一步: !!(p.nextStepText || p.nextStepAt), 做: () => void 跑(() => 改项目节点(p.id, { phase: p.phase, node: 退到 }, null, { 期望在: { phase: p.phase, node: p.node } }, "改进程"), `已退回 ${退到}`, { 节点动作: true }).then((ok) => { if (!ok) router.refresh(); }) })); } }}>
+                  <Button className="proj-done-btn split-caret" icon={连体箭头} aria-label="更多进程操作" />
                 </Dropdown>
               )}
             </Space.Compact>
@@ -2419,6 +2419,7 @@ export default 看别人时收(function ProjectDetail({
           options={类别们.map((c) => ({ value: c.id, label: c.name }))}
           aria-label="异常类别"
         />
+        {p.财务板块?.取消要核 && 取消类别.includes(类别 ?? "") && <div role="note" className="muted cr-gap">{留下待核话}</div>}
         <Input.TextArea rows={4} maxLength={原因上限} showCount value={原因} onChange={(e) => set原因(e.target.value)} placeholder="备注（可不写）" />
         {!!异常框 && <框里原因 话={框错} />}
       </Modal>
@@ -3127,12 +3128,12 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
       const 回到: 位置 = 推前 ? { phase: 推前.phase, node: 推前.node, result: null } : { phase: p.phase, node: p.node, result: p.result ?? null };
       const 推到 = "自动推到" in r && r.自动推到?.length ? r.自动推到[r.自动推到.length - 1] : null;
       const 期望在: 位置 | null = 推到 ? { phase: 回到.phase, node: 推到, result: null } : null;
-      const 能撤 = !!推话 && !!期望在 && p.能改节点 && !p.pooled && !p.result;
-      if (推话 && !能撤) 话们.push(推话);
+      const 能撤 = !!推话 && !!期望在 && p.能改节点 && !p.pooled && !p.result; const 清约 = 推话 && "写了下一步" in r && !r.写了下一步 ? 清掉约话(推前?.下一步时间) : null; // 这次没写下一步，自动推进把原约清了
+      if (推话 && !能撤) 话们.push(推话, ...(清约 ? [清约] : []));
       回执[调](话们.join("；"));
       if (推话 && 能撤 && 期望在) {
         showUndo({
-          话: 推前 ? 推话 : `${推话}（撤销后下一步要重写）`,
+          话: 推前 ? [推话, 清约].filter(Boolean).join("；") : `${推话}（撤销后下一步要重写）`,
           撤销: async () => {
             const u = await 改项目节点(p.id, 回到, null, { 期望在, ...(推前 ? { 下一步: { 文字: 推前.下一步文字, 时间: 推前.下一步时间 } } : {}) });
             router.refresh();
@@ -3292,7 +3293,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
             onChange={(v) => set下一步时间(v ? v.format("YYYY-MM-DD HH:mm") : null)}
           />
           <div style={{ marginTop: 6 }}><QuickDays 选中={(天) => 下一步时间 === 几天后默认钟点(天)} 点={(天) => set下一步时间(几天后默认钟点(天))} /></div>
-          {错行("下一步时间")}
+          {错行("下一步时间")}<原约提示 原={p.nextStepShow} 值={下一步时间} 沿用={set下一步时间} />
           {!p.要下一步 && <div className="fm-help">可不填</div>}
           {预演 ? (
             <div style={{ marginTop: 4, fontSize: "var(--dt-aux, 12px)", color: 回公海颜色[回公海文案(预演).级别] ?? "var(--text-muted)" }}>记完这条 → 回收日变为 {dayjs(预演).format("MM-DD")}</div>

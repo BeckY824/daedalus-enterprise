@@ -21,7 +21,7 @@ import { 订单金额列 } from "../order-amount";
 import { 企业版字典 } from "../stage-dict";
 import { 合同附件后推进 } from "../payment-db";
 import { 财务板块开着 } from "./switch";
-import { 按身份写 } from "./write";
+import { 按身份写, 按单办, 看不到, 看不到项目话 } from "./write";
 import { 打得开项目 } from "./visible";
 import { 项目选, 丢了, type 项目 } from "./contract-change-db";
 import { 查低价, 单笔 } from "./price-db";
@@ -213,7 +213,14 @@ export async function 退回订单确认(me: 操作人, projectId: string, 原�
   if (!头.ok) return 头;
   const { p } = 头, 因 = 原因字(原因);
   if (!因) return 拒("写一下为什么退回");
-  const r = await 头.写(() => 查完再写(async (tx): Promise<结果> => {
+  // 看不到项目的财务按单办（公海、删了的单不办）；看得到的照原样
+  const 盲 = await 看不到(p.id);
+  const 写 = 盲 ? <T,>(fn: () => Promise<T>) => 按单办(me, 头.org, p.id, () => 看全部(fn)) : 头.写;
+  const r = await 写(() => 查完再写(async (tx): Promise<结果> => {
+    if (盲) {
+      const 现 = await 找项目(tx, p.id);
+      if (!现 || 现.pooledAt) return 拒(看不到项目话);
+    }
     const f = await 读订单(tx, p.id);
     if (版of(f) !== 看到的 || !f?.orderConfirmAt) return 拒(别人改过话);
     // 金额留着，负责人改的时候带回框里

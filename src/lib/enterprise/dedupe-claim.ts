@@ -306,7 +306,7 @@ export async function 查重领取记沟通(tx: Prisma.TransactionClient, 记的
  * 撞的不是联系人身上的号（客户档案的邮箱 / 微信、没挂联系人的号码行）= 主要联系人；都没有 = null。回收站里的联系人不算。
  * 客户电话格不再比（E-260 客户没有电话，号在主联系人身上，按上面联系人那几路就认得到）
  */
-export async function 撞上的联系人(db: 库, customerId: string, 号: 验好的号): Promise<string | null> {
+export async function 撞上的联系人(db: 库, customerId: string, 号: 验好的号, 只认号?: boolean /* 对不上号不退到主要联系人 */): Promise<string | null> {
   return 看全部(async () => {
     const kind = 号.类型 === "手机号" ? "phone" : 号.类型 === "邮箱" ? "email" : 号.类型 === "微信" ? "wechat" : 号.类型 === "旺旺ID" ? "wangwang" : null;
     if (kind && 号.键) {
@@ -325,7 +325,7 @@ export async function 撞上的联系人(db: 库, customerId: string, 号: 验�
         `SELECT "id" FROM "Contact" WHERE "customerId" = ? AND "deletedAt" IS NULL AND lower(trim("${列}")) = ? ORDER BY "isPrimary" DESC, "createdAt" ASC LIMIT 1`, customerId, 号.键);
       if (r[0]) return r[0].id;
     }
-    return (await db.contact.findFirst({ where: { customerId, deletedAt: null }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], select: { id: true } }))?.id ?? null;
+    return 只认号 ? null : (await db.contact.findFirst({ where: { customerId, deletedAt: null }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], select: { id: true } }))?.id ?? null;
   });
 }
 

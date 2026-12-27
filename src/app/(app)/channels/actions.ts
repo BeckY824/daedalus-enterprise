@@ -307,8 +307,12 @@ export async function saveMainChannel(input: {
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
   if (!企业版()) return { ok: false, error: "主渠道只在企业版里用" };
-  const name = (input.name ?? "").trim();
+  let name = (input.name ?? "").trim();
   if (!name) return { ok: false, error: "请填写主渠道名" };
+  // 打过码的名字原样交回来先换回原号（T-1200）：不换就当成改名，子渠道的 platform 会写进星号
+  const 关 = await 入口名字把关("EntChannelMain", input.id, { name });
+  if (!关.ok) return 关;
+  name = 关.data.name;
   const 原 = input.id ? await prisma.entChannelMain.findUnique({ where: { id: input.id }, select: { name: true, ownerId: true, attr: true } }) : null;
   if (input.id && !原) return { ok: false, error: "这个主渠道已经不在了，刷新看看" };
   // 字数、「|」只在新建或改名时挡：老数据里超长、带竖线的主渠道名照样能拨开关

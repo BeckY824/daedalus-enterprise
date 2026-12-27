@@ -7,7 +7,7 @@ import { chromium, type Browser, type Page } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "stub", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fx", pluginData: code }));
-  stub(/^next\/navigation$/, "const r={refresh(){},push(){},prefetch(){}};export const useRouter=()=>r;export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
+  stub(/^next\/navigation$/, "const r={refresh(){return window.__刷?.()},push(){},prefetch(){}};export const useRouter=()=>r;export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
   stub(/\.css$/, "");
   stub(/shipment-actions$/, "export const 放行摆数动作=async()=>null;export const 放行发货动作=async(...a)=>{(window.__调||=[]).push(a[2]);return {ok:true}};");
   b.onLoad({ filter: /.*/, namespace: "fx" }, (a) => ({ contents: a.pluginData as string, loader: "jsx", resolveDir: process.cwd() }));
@@ -71,5 +71,22 @@ describe("放行框带不带原因", () => {
   });
   it("不同意：照带", async () => {
     expect(await 发出的(await 写了原因(), "提交不同意")).toMatchObject({ verdict: "不同意", reason: "缓一缓" });
+  });
+});
+
+describe("点完等新样子", () => {
+  it("放行成了、新样子还没回来：钮一直转、再点不发第二次；回来才停", async () => {
+    const p = await 写了原因();
+    await 选(p, "同意");
+    await p.evaluate(() => { const w = window as unknown as { __刷: () => Promise<void>; __放: () => void }; w.__刷 = () => new Promise((r) => { w.__放 = r; }); });
+    await p.getByRole("button", { name: /同意发货/ }).click();
+    await p.waitForFunction(() => !!(window as unknown as { __放?: unknown }).__放);
+    const 转着 = () => p.getByRole("button", { name: /同意发货/ }).evaluate((el) => el.classList.contains("ant-btn-loading"));
+    expect(await 转着()).toBe(true);
+    await p.getByRole("button", { name: /同意发货/ }).click({ force: true });
+    expect(await p.evaluate(() => (window as unknown as { __调?: unknown[] }).__调?.length ?? 0)).toBe(1);
+    await p.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    await expect.poll(() => p.getByRole("button", { name: /同意发货/ }).evaluate((el) => el.classList.contains("ant-btn-loading"))).toBe(false);
+    await p.close();
   });
 });

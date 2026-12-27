@@ -171,8 +171,8 @@ it("左栏窄：1024 / 1280 / 1366 号码、邮箱不打省略号（D3 · M3-a�
         expect(量, `宽 ${w} ${f}`).toEqual({ 格不出界: true, 字截了: false, 省略: "clip", 折行: "normal", 折得对: true, 不重叠: true, 紧贴: true, 键在格内: true, 键能点到: true, 键宽: 28, 键高: 28 });
       }
       expect(await page.locator(".rec-field[data-field=school] .rec-field-v").evaluate(e => e.classList.contains("is-line") && getComputedStyle(e).textOverflow)).toBe("ellipsis");
-      // title 给全文；悬停：截了的出浮层、显示全文；移开收起
-      expect(await page.locator(".rec-field[data-field=phone] .copy-val-t").getAttribute("title")).toBe(长号);
+      // data-tip 给全文；悬停：截了的出浮层、显示全文；移开收起
+      expect(await page.locator(".rec-field[data-field=phone] .copy-val-t").getAttribute("data-tip")).toBe(长号);
       const 浮 = page.locator("#trunc-tip");
       await page.locator(".rec-field[data-field=school] .rec-field-v").hover();
       await expect.poll(() => 浮.evaluate(e => e.classList.contains("is-on"))).toBe(true);

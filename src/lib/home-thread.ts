@@ -77,6 +77,8 @@ export type Turn = {
    * 负责人 / 状态 / 上次跟进是回答那一刻的，隔几天早变了（#441 审查 3）。重新回答就去掉
    */
   历史?: boolean;
+  /** 这一轮以「停下」落过库（save-turns，T-1219）：行 = 库里那条回答；重新回答答完顶掉它，完 = 已顶掉 */
+  停存?: { 行?: string; 完?: boolean };
 };
 
 /** 首页那一屏的 scope。别的页面用自己的 pathname */
@@ -183,6 +185,10 @@ export function 认落(scope: string, id: string): boolean {
   if (s.已落.has(id)) return false;
   s.已落.add(id);
   return true;
+}
+
+export function 撤认(scope: string, id: string) {
+  屏们.get(scope)?.已落.delete(id);
 }
 
 /** 第一问落库之后回填：这一屏从此属于那条对话 */

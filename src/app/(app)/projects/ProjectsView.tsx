@@ -696,7 +696,12 @@ export default 看别人时收(function ProjectsView({
   const 市场列 = 企业版 && !!市场 && !新线索;
   const 键of = (c: 列<项目行>) => String(c.key ?? c.dataIndex);
   const 找列 = (k: string) => 普通列表.find((c) => 键of(c) === k);
-  const 市场默认 = ["name", "customer", "phase", "node", "verify", "owner", "amount", "source", "updatedAt"];
+  // 从线索入口进来的（线索进来），照原新线索页把「下一步时间」「回公海日」也摆出来；这两列在这个入口另记一份键（存键），
+  // 在这儿收过的以自己的为准，在别的入口动列设置也不把它们带出去
+  const 线索摆 = new Set(线索进来 ? ["nextStepAt", "recycleAt"] : []);
+  // 原新线索页本来就不摆阶段（全是线索）、渠道、最近更新：这个入口默认收着，要看在「列」里勾；同样另记一份键
+  const 线索收 = new Set(线索进来 ? ["phase", "source", "updatedAt"] : []);
+  const 市场默认 = ["name", "customer", "phase", "node", "nextStepAt", "verify", "owner", "recycleAt", "amount", "source", "updatedAt"].filter((k) => !线索收.has(k) && (线索摆.has(k) || (k !== "nextStepAt" && k !== "recycleAt")));
   const 市场锁定 = new Set(["name", "phase", "node", "verify", "owner"]);
   // 判无效的写「叫法 · 原因」一行放不下就省略，悬停看每一步谁、哪天、判了什么（客户 11-05（X-09），lib/project/list.ts 读验证痕们）
   const 验证列: 列<项目行> = { title: "验证结果", key: "verify", width: 120, render: (_, r) => (有值(r.验证结果) ? <span className="fulltext" title={r.验证全文 || r.验证结果}>{r.验证结果}</span> : 无) };
@@ -707,7 +712,7 @@ export default 看别人时收(function ProjectsView({
         ...普通列表.filter((c) => !市场默认.includes(键of(c))).map((c) => ({ ...c, 默认: false })),
       ].map((c) => {
         const k = 键of(c);
-        return 市场默认.includes(k) ? { ...c, 默认: true, ...(市场锁定.has(k) ? { 锁定: true } : {}) } : c;
+        return 市场默认.includes(k) ? { ...c, 默认: true, ...(市场锁定.has(k) ? { 锁定: true } : {}), ...(线索摆.has(k) ? { 存键: `${k}Lead` } : {}) } : 线索收.has(k) ? { ...c, 存键: `${k}Lead` } : c;
       })
     : 普通列表;
 

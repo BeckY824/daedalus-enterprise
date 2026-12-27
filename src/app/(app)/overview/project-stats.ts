@@ -397,7 +397,7 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
 }
 
 export type 段桶 = { label: string; 新建: number; 转商机: number; 转订单: number; 成功交付: number };
-export type 人行一段 = { id: string; name: string; 新建: number; 转商机: number; 转订单: number; 成功交付: number; 交付金额: number; 没成: number; 交付金额待核?: number };
+export type 人行一段 = { id: string; name: string; 新建: number; 转商机: number; 转订单: number; 成功交付: number; 交付金额: number; 没成: number; 交付金额待核?: number; 三率?: import("@/lib/enterprise/response-rates").三率 };
 
 export type 项目一段 = {
   合计: { 新建: number; 转商机: number; 转订单: number; 成功交付: number; 交付金额: number; 线索流失: number; 丢单: number; 异常状态: number; 交付金额待核?: number };

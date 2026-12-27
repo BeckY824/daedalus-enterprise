@@ -493,7 +493,7 @@ async function 通知退回完(行: EntTransferObjection, 谁: string, 说明: s
   await notify([行.objectorUserId], { kind: "异议", title: `你对${话of(行)}的${事}异议已裁定：撤回，已退回给你`, body, link: 链, key: `objection-done:${行.id}:objector${方式 === "手工" ? ":hand" : ""}` });
   await notify([行.operatorUserId], { kind: "异议", title: `${异议人}对${话of(行)}的${事}异议已撤回，${头}`, body, link: 链, key: `objection-done:${行.id}:operator${方式 === "手工" ? ":hand" : ""}` });
   await notify([行.toOwnerId], { kind: "异议", title: `${头}，不再归你`, body, link: 链, key: `objection-done:${行.id}:taker${方式 === "手工" ? ":hand" : ""}` });
-  if (c?.salesOwnerId) await notify([c.salesOwnerId], { kind: "异议", title: `${头}（你是这位客户的负责人）`, body, link: 链, key: `objection-done:${行.id}:owner${方式 === "手工" ? ":hand" : ""}` });
+  if (c?.salesOwnerId && ![行.objectorUserId, 行.operatorUserId, 行.toOwnerId].includes(c.salesOwnerId)) await notify([c.salesOwnerId], { kind: "异议", title: `${头}（你是这位客户的负责人）`, body, link: 链, key: `objection-done:${行.id}:owner${方式 === "手工" ? ":hand" : ""}` });
 }
 
 /** 改负责人时自动记成「已退回」的行（改回异议人记已退回 返回的）：事务提交后补留痕和通知，同「已手工退回」按钮那一路 */

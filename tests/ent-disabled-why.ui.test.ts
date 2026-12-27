@@ -182,14 +182,22 @@ it.each([1440, 390])("关联行问「解除？」：问句落在名字下面，�
     const 行 = page.locator(".rec-mini-2"), 名 = 行.locator(".rec-mini-n"), 问 = 行.locator(".inlc-ask");
     await 行.waitFor();
     if (w > 390) await 行.hover();
-    await page.getByRole("button", { name: /^取消和/ }).click();
+    const 高 = () => 行.evaluate((el) => el.getBoundingClientRect().height);
+    const 平时高 = await 高();
+    // 点完下一帧就看：垃圾桶不留残影
+    expect(await page.getByRole("button", { name: /^解除和/ }).evaluate((b: HTMLButtonElement) => new Promise((r) => { const 壳 = b.closest(".inlc")!; b.click(); requestAnimationFrame(() => r([...壳.querySelectorAll(".inlc-btn")].every((x) => getComputedStyle(x).display === "none"))); }))).toBe(true);
     await 问.getByRole("button", { name: "解除" }).waitFor();
     const 量 = async () => { const a = (await 名.boundingBox())!, b = (await 问.boundingBox())!, c = (await 行.boundingBox())!; return b.y >= a.y + a.height - 1 && b.y + b.height <= c.y + c.height + 1 && b.x >= c.x && b.x + b.width <= c.x + c.width + 1; };
     await expect.poll(量, { timeout: 10_000 }).toBe(true);
     expect((await 名.boundingBox())!.width).toBeGreaterThan(150);
     expect(await 行.getByRole("button", { name: /^改和/ }).isVisible()).toBe(false);
-    await 问.getByRole("button", { name: "取消" }).click();
+    // 收起一步到位：点完下一帧就是原来的行高
+    const 收后高 = await 问.getByRole("button", { name: "取消" }).evaluate((b: HTMLButtonElement) => new Promise<number>((r) => { const el = b.closest(".rec-mini-2")!; b.click(); requestAnimationFrame(() => r(el.getBoundingClientRect().height)); }));
+    expect(Math.abs(收后高 - 平时高)).toBeLessThan(1);
     await expect.poll(() => 行.getByRole("button", { name: /^改和/ }).isVisible(), { timeout: 10_000 }).toBe(true);
+    // 再点开还问得出来
+    await page.getByRole("button", { name: /^解除和/ }).click({ force: true });
+    await 问.getByRole("button", { name: "解除" }).waitFor();
     expect(errors).toEqual([]);
   } finally { await 关(); }
 });

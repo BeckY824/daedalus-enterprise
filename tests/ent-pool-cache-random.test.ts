@@ -74,7 +74,7 @@ async function 跑(seed: number, 步: number) {
     ["成员换线 / 角色", async () => { const u = 选(们.slice(1)); await prisma.entMember.update({ where: { userId: u.id }, data: { line: 选(["内贸", "外贸", null]) } }); 忘掉企业版范围(); }],
     ["交互事务", () => prisma.$transaction(async (tx) => { const id = 选(客); await tx.customerPool.deleteMany({ where: { customerId: id } }); await tx.project.updateMany({ where: { customerId: id }, data: { pooledAt: null } }); })],
     ["不相干", () => prisma.auditLog.create({ data: { userId: 们[0].id, userName: "x", action: "x", entity: "x", summary: "x" } as never })],
-    ["批次汇总", () => prisma.auditLog.create({ data: { userId: 们[0].id, userName: "x", action: "x", entity: "x", summary: "x", detail: JSON.stringify({ 类: "写入", 批次: `e62k-${++序}`, 计划: 序 }) } as never })],
+    ["批次汇总", () => prisma.auditLog.create({ data: { userId: 们[0].id, userName: "x", action: "x", entity: "Project", summary: "x", detail: JSON.stringify({ 类: "写入", 批次: `e62k-${++序}`, 计划: 序 }) } as never })],
     ["领取", async () => { const u = 选(们.slice(3)); const p = 选(await raw.customerPool.findMany({ select: { customerId: true }, orderBy: { customerId: "asc" } })); if (!p) return; const 前数 = 计.领; const x = await 以(u, () => 领取([p.customerId])); if ((x as { ok?: boolean }).ok && !(await raw.customerPool.findUnique({ where: { customerId: p.customerId } }))) { 计.领 = 前数 + 1; const d = await 以(u, () => 读公海页(u, {}, 1, 100)); expect(d.行.some((y) => y.customerId === p.customerId && y.种 === "客户")).toBe(false); } }],
   ];
   const 迹: string[] = [];

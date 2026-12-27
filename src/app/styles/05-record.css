@@ -158,8 +158,8 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .rec-mini-2 { flex-direction: column; align-items: stretch; gap: 2px; }
 .rec-mini-2 .rec-mini-n { flex: none; }
 /* 就地问「解除？」时那一排落到名字下面自成一行、只留问句：盖在名字上就看不出要解除哪一家 */
-.rec-mini-2 > .rec-mini-acts:has(.inlc-ask) { position: static; translate: none; justify-content: flex-end; padding-left: 0; background: none; opacity: 1; pointer-events: auto; }
-.rec-mini-2 > .rec-mini-acts:has(.inlc-ask) > .ant-btn { display: none; }
+.rec-mini-2 > .rec-mini-acts:has(.inlc[data-open]) { position: static; translate: none; justify-content: flex-end; padding-left: 0; background: none; opacity: 1; pointer-events: auto; }
+.rec-mini-2 > .rec-mini-acts:has(.inlc[data-open]) > .ant-btn { display: none; } .rec-mini-2 .inlc[data-open] > .inlc-btn, .rec-mini-2 .inlc:not([data-open]) > .inlc-ask { display: none; } /* 退场那份直接不画：不留垃圾桶残影、行高一步收 */
 /* 第二行的几段（阶段、金额、询盘日 / 确认日、付款方式、供应商）挤不下就折到下一行，不再撑出卡片（2026-10-19 客户 Windows 截图：
    雅黑比苹方宽，「客户确认｜已转订单｜US$ 49,250｜2026-10-15 询盘」越过了左栏右边框）。单独一段比整行还长（供应商全称）才省略，悬停看全文 */
 .rec-mini-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }

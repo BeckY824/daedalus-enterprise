@@ -21,7 +21,7 @@ async function 办(做: (me: 阶段操作人) => ReturnType<typeof 改冲抵>) {
 export async function 存付款阶段Action(projectId: string, 行们: 阶段输入[], 原因?: string, 版?: string) {
   return 办((me) => 存付款阶段(me, String(projectId ?? ""), Array.isArray(行们) ? 行们 : [], { 原因: String(原因 ?? ""), 版: 版 == null ? undefined : String(版) }));
 }
-/** 传空 = 交回自动冲抵 */
-export async function 改冲抵Action(paymentId: string, 分法: { stageId: string; amount: number }[]) {
-  return 办((me) => 改冲抵(me, String(paymentId ?? ""), Array.isArray(分法) ? 分法 : []));
+/** 传空 = 交回自动冲抵；看到 = 打开框时卡上给的那笔的 见 */
+export async function 改冲抵Action(paymentId: string, 分法: { stageId: string; amount: number }[], 看到?: string) {
+  return 办((me) => 改冲抵(me, String(paymentId ?? ""), Array.isArray(分法) ? 分法 : [], undefined, 看到 == null ? undefined : String(看到)));
 }

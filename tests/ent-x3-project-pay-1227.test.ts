@@ -485,3 +485,29 @@ describe("项目名正好是另一位客户的名字", () => {
     expect(t).not.toContain("编造禾屿");
   });
 });
+
+describe("回款合计的项目个数和外币（T-1235）", () => {
+  type 合 = { 对上的项目?: string; 已回款?: string; 口径: string };
+  it("同一位客户：没计入的公海项目不数进「N 个项目」；只剩公海项目时说明没计入", async () => {
+    await 造项目("青禾线", "编造甲公司", [300]);
+    await 造项目("松石线", "编造甲公司", [200]);
+    await 造项目("公海单", "编造甲公司", [700], { pooled: true });
+    await 造项目("公海二单", "编造乙公司", [80], { pooled: true });
+    const 甲 = (await 查("gm", 按名("客户名称", "编造甲"))).d.回款合计 as 合;
+    expect(甲.对上的项目).toContain("这是 2 个项目的合计");
+    expect(甲.对上的项目).not.toContain("公海单");
+    expect(甲.已回款).toContain("500");
+    const 乙 = (await 查("gm", 按名("客户名称", "编造乙"))).d.回款合计 as 合;
+    expect(乙.对上的项目).toContain("「公海二单」是公海项目或起算日前建档的，没计入合计");
+  });
+
+  it("单个项目全是外币：写原币金额，不写 ¥0", async () => {
+    const p = await 造项目("青禾线", "编造甲公司", [1200, 34]);
+    await prisma.entProjectPayment.updateMany({ where: { projectId: p.id }, data: { currency: "USD" } });
+    const { d, 文 } = await 查("gm", 按名("项目名称", "青禾"));
+    expect((d.回款合计 as 合).已回款).toContain("1,234");
+    expect((d.回款合计 as 合).已回款).toContain("原币");
+    expect((d.回款合计 as 合).口径).not.toContain("没计入");
+    expect(文).not.toContain("¥0");
+  });
+});

@@ -447,7 +447,7 @@ export async function 改节点(
     if (选项?.期望在) {
       const 期 = 本套位置({ ...选项.期望在, result: 选项.期望在.result || null }, 字典);
       if (期.phase !== 现.phase || 期.node !== 现.node || (期.result || null) !== (现.result || null)) {
-        return { ok: false as const, error: `项目进程已经被改过（现在在 ${现.phase}·${现.node}${现.result ? `（${现.result}）` : ""}），没有撤销；要改请在进程上手动改` };
+        return { ok: false as const, error: `项目进程已经被改过（现在在 ${现.phase}·${现.node}${现.result ? `（${现.result}）` : ""}），这一步没有做；要改请在进程上手动改` };
       }
     }
     // 企业版点交付结清：验收认「验收通过」勾或项目附件「验收报告」里有一份（M-必填-11），数一下那一格

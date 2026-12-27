@@ -263,7 +263,9 @@ export async function 落一轮(input: {
    * 这一列才是键。见 migrations/006。
    */
   scope?: string | null;
-}): Promise<{ conversationId: string }> {
+  /** 停下的那条回答重新答过了：原地顶掉它（只认本人这条对话里 refs.停了 的那一行），不多出一轮 */
+  换掉?: string;
+}): Promise<{ conversationId: string; messageId?: string }> {
   const me = await requireUser();
 
   let id = input.conversationId ?? null;
@@ -275,22 +277,21 @@ export async function 落一轮(input: {
 
   const 串 = (v: unknown) => (v == null ? null : JSON.stringify(v));
   // 函数式事务：数组式在托管版的工作区代理下会抛错（2026-10-02 排查 A3）
-  await prisma.$transaction(async (tx) => {
-    await tx.aiMessage.create({ data: { conversationId: id, role: "user", text: input.question } });
-    await tx.aiMessage.create({
-      data: {
-        conversationId: id,
-        role: "assistant",
-        text: input.answer,
-        model: input.model ?? null,
-        ms: input.ms ?? null,
-        steps: 串(input.steps),
-        refs: 串(input.refs),
-      },
-    });
+  const 答 = { text: input.answer, model: input.model ?? null, ms: input.ms ?? null, steps: 串(input.steps), refs: 串(input.refs) };
+  const messageId = await prisma.$transaction(async (tx) => {
+    let 行 = 是编号(input.换掉)
+      ? (await tx.aiMessage.findFirst({ where: { id: input.换掉, conversationId: id, role: "assistant", refs: { contains: '"停了":true' } }, select: { id: true } }))?.id
+      : undefined;
+    if (行) await tx.aiMessage.update({ where: { id: 行 }, data: 答 });
+    else {
+      await tx.aiMessage.create({ data: { conversationId: id, role: "user", text: input.question } });
+      行 = (await tx.aiMessage.create({ data: { conversationId: id, role: "assistant", ...答 }, select: { id: true } })).id;
+    }
     await tx.aiConversation.update({ where: { id }, data: { lastAskedAt: new Date() } });
+    return 行;
   });
-  return { conversationId: id };
+  // 只有停下的那种要行号（之后可能被重新回答顶掉）
+  return { conversationId: id, ...((input.refs as { 停了?: unknown } | undefined)?.停了 || input.换掉 ? { messageId } : {}) };
 }
 
 /** 浏览器传来的可能是空的：Prisma 把 undefined 当没写这个条件，会改到本人全部对话（T-0979） */

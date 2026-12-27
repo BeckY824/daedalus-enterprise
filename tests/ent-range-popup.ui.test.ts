@@ -16,19 +16,21 @@ const 入口 = `import React from 'react';import {createRoot} from 'react-dom/cl
     跟进时间:<Follow from="" to="" 改={空}/>,
     自定义段:<Custom 段={{from:'2000-03-02',to:'2000-03-09'}} 改={空}/>,
     单日期:<Picker aria-label="单日期"/>,
+    回复时间:<Picker aria-label="回复时间" showTime={{format:'HH:mm',minuteStep:5}} format="YYYY-MM-DD HH:mm"/>,
     让出按钮:<Picker aria-label="让出按钮" popupAlign={{offset:[0,56]}}/>,
     带预设:<Picker.RangePicker presets={[{label:'甲段',value:[null,null]},{label:'乙段',value:[null,null]}]}/>,
   };
-  window.__render=([名,靠右])=>createRoot(document.getElementById('root')).render(<App><div style={{display:'flex',justifyContent:靠右==='中'?'center':靠右?'flex-end':'flex-start',padding:'120px 16px'}}>{各框[名]}</div></App>);`;
+  window.__render=([名,靠右,顶=120])=>createRoot(document.getElementById('root')).render(<App><div style={{display:'flex',justifyContent:靠右==='中'?'center':靠右?'flex-end':'flex-start',padding:顶+'px 16px 120px'}}>{各框[名]}</div></App>);`;
 
 beforeAll(async () => {
   [包, browser] = await Promise.all([打包(入口), chromium.launch()]);
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 量(名: string, 靠右: boolean | "中", 宽: number) {
-  const { page, errors } = await 开页(browser, 包, [名, 靠右], 宽);
+async function 量(名: string, 靠右: boolean | "中", 宽: number, 顶?: number) {
+  const { page, errors } = await 开页(browser, 包, [名, 靠右, 顶], 宽);
   try {
+    if (顶 !== undefined) await page.setViewportSize({ width: 宽, height: 844 });
     await page.locator(".ant-picker input").first().click();
     const 层 = page.locator(".ant-picker-dropdown .ant-picker-panel-container");
     await 层.waitFor();
@@ -64,6 +66,16 @@ it("390、375、360：单个日期框摆在左、中、右打开，面板都整�
   expect(出屏).toEqual([]);
 }, 90_000);
 
+it("390x844：带时刻的回复时间框在屏顶、屏中、屏底打开，面板上沿下沿都不出屏（T-1298）", async () => {
+  const 出屏: string[] = [];
+  for (const 顶 of [0, 300, 420, 500, 790]) {
+    const r = await 量("回复时间", false, 390, 顶);
+    console.log(`回复时间 顶 ${顶}`, JSON.stringify(r));
+    if (r.上 < 0 || r.下 > 844 || r.左 < 0 || r.右 > 390) 出屏.push(`顶 ${顶} ${JSON.stringify(r)}`);
+  }
+  expect(出屏).toEqual([]);
+}, 90_000);
+
 it("1440：没有预设的范围框两个月仍并排", async () => {
   for (const 名 of ["创建时间", "跟进时间", "自定义段"]) expect((await 量(名, false, 1440)).并排, 名).toBe(true);
 }, 60_000);
@@ -71,4 +83,18 @@ it("1440：没有预设的范围框两个月仍并排", async () => {
 it("1024：带预设的范围框两个月上下叠、整块在屏幕里", async () => {
   const r = await 量("带预设", true, 1024);
   expect([r.并排, r.左 >= 0, r.右 <= 1024], JSON.stringify(r)).toEqual([false, true, true]);
+}, 60_000);
+
+it("1280：日期面板和框之间留 4px，不贴住", async () => {
+  for (const 名 of ["回复时间", "跟进时间"]) {
+    const { page } = await 开页(browser, 包, [名, false, 120], 1280);
+    try {
+      await page.locator(".ant-picker input").first().click();
+      await page.locator(".ant-picker-panel-container").first().waitFor();
+      await expect.poll(async () => page.evaluate(() => {
+        const 框 = document.querySelector(".ant-picker")!.getBoundingClientRect(), 板 = document.querySelector(".ant-picker-panel-container")!.getBoundingClientRect();
+        return Math.round(板.top - 框.bottom);
+      }), { timeout: 10_000, message: 名 }).toBe(4);
+    } finally { await page.close(); }
+  }
 }, 60_000);

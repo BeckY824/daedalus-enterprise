@@ -172,6 +172,18 @@ describe("验算表里平台那几行", () => {
   });
 });
 
+describe("打过码的平台名原样交回（T-1200）", () => {
+  it("换回原号存库；认不出的整笔不建", async () => {
+    await 建批([await 平台单(10)], { platform: "13700001111" });
+    const r = await 建批([await 平台单(10)], { platform: "137****1111" });
+    expect((await prisma.entPlatformSettle.findUniqueOrThrow({ where: { id: r.id! } })).platform).toBe("13700001111");
+    const 单 = await 平台单(10);
+    const 拒 = await 以(财务, () => 动.建批次Action({ platform: "139****9999", currency: "CNY", projectIds: [单] }));
+    expect(拒.ok).toBe(false);
+    expect(await prisma.entPlatformSettle.count({ where: { platform: { contains: "****" } } })).toBe(0);
+  });
+});
+
 describe("到账和作废", () => {
   it("币种要同批次、流水号查重、有确认到账不许作废、撤到账后能作废", async () => {
     const p = await 平台单(20), b = await 建批([p]);
@@ -461,7 +473,8 @@ describe("返修3：留下金额清成没有要明说；改金额带打开框时
     for (const keep of [null, 0]) expect(await 以(财务, () => 动.改平台单留下金额Action(q, { keep, 看到留下: 3 }))).toMatchObject(话带("清掉"));
     expect((await 留(q)).cancelKeepAmount).toBe(3);
     await 成(以(财务, () => 动.改平台单留下金额Action(q, { keep: 0, 清掉: true, 看到留下: 3 })));
-    expect((await 留(q)).cancelKeepAmount).toBeNull();
+    expect((await 留(q)).cancelKeepAmount).toBe(0);
+    expect((await 留(p)).cancelKeepAmount).toBe(0);
   });
   it("改留下：旧页面带的数对不上就不写", async () => {
     const p = await 取消();

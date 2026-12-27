@@ -31,6 +31,8 @@ import { 记启用时间 } from "@/lib/project/finance-board/settings";
 import * as 动 from "@/app/(app)/projects/[id]/finance/platform-actions";
 import { 改项目节点, 看板推进预检 } from "@/app/(app)/projects/actions";
 import { 字典of } from "@/lib/project/nodes";
+import { TOOLS } from "@/lib/agent/tools";
+import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 发起划转, 批准划转 } from "@/lib/enterprise/legacy-transfer";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
@@ -182,6 +184,15 @@ describe("页面改节点这一条路（页面、看板拖动、首页 AI、撤�
     expect(await 以(甲, () => 看板推进预检(id, { phase: "订单", node: 节, result }, "改进程"))).toEqual({ ok: true, 还差: [], 清取消金额: true });
     await raw.entProjectFinance.update({ where: { projectId: id }, data: { cancelKeepAmount: 0 } });
     expect(await 以(甲, () => 看板推进预检(id, { phase: "订单", node: 节, result }, "改进程"))).toEqual({ ok: true, 还差: [] });
+  });
+  it.each([[5, true], [0, false]] as const)("X³ 把取消过的单改回进程，留下 %i：确认卡提不提清金额 = %s（T-1275）", async (留, 提) => {
+    await 建项目(); await 取消掉(false);
+    const { id, name } = await 项();
+    await raw.entProjectFinance.update({ where: { projectId: id }, data: { cancelKeepAmount: 留 } });
+    const c = { userId: 甲.id, userName: 甲.name, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] as { kind: string; 清取消金额?: boolean }[] };
+    await 以(甲, () => TOOLS.find((t) => t.name === "propose_project_node")!.run({ project: name, projectId: id, 目标: 节, reason: "人说不取消了" }, c as never));
+    expect(c.proposals).toHaveLength(1);
+    expect(c.proposals[0].清取消金额 === true).toBe(提);
   });
   it("取消没留金额，或没取消过：不提清金额", async () => {
     await 建项目(勾齐);

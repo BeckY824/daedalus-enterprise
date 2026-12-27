@@ -23,10 +23,10 @@ const plugin: Plugin = { name: "turn-save-switch", setup(b) {
   stub(/(^|\/)(ResearchRun|ResearchPerson)$/, "export default function View(){return null};export function ResearchPick(){return null}");
   stub(/(^|\/)AiCost$/, "export default function Cost(){return null};export const useAiOutOfCredits=()=>false;export function AiRemaining(){return null};export function AiMeterBar(){return null}");
   stub(/^@\/lib\/ai-stream$/, `import {runJob} from '@/lib/ai-jobs';
-    window.__发了=[];window.__完={};window.__败={};
-    export const cancelStream=()=>{};
-    export function runStream(key,body,meta,标签){window.__发了.push(body.question);runJob(key,()=>new Promise((r)=>{window.__败[key]=()=>r({ok:false,error:'已取消',value:{steps:[],text:'半截'}});window.__完[key]=()=>r({ok:true,value:{ms:10,text:'答：'+body.question,steps:[],answer:{text:'答：'+body.question,records:[],customers:[],proposals:window.__卡??[]}}})}),meta,标签);}`);
-  stub(/(^|\/)threads$/, "export async function 落一轮(x){(window.__落||=[]).push(x);return {conversationId:x.conversationId||'新'+window.__落.length}};export async function 重命名对话(){return {ok:true}};export async function 删除对话(){return {ok:true}};export async function 列对话(){return []};export async function 读对话(){return null};export async function 新建对话(){return {id:'c1'}}");
+    window.__发了=[];window.__历=[];window.__完={};window.__败={};
+    export const cancelStream=(key)=>window.__败[key]?.();
+    export function runStream(key,body,meta,标签){window.__发了.push(body.question);window.__历.push(body.history??[]);runJob(key,()=>new Promise((r)=>{window.__败[key]=()=>r({ok:false,error:'已取消',value:{steps:[],text:'半截',停了:true}});window.__完[key]=()=>r({ok:true,value:{ms:10,text:'答：'+body.question,steps:[],answer:{text:'答：'+body.question,records:[],customers:[],proposals:window.__卡??[]}}})}),meta,标签);}`);
+  stub(/(^|\/)threads$/, "export async function 落一轮(x){if(window.__断)throw new Error('断网');if(window.__闸)await window.__闸;(window.__落||=[]).push(x);return {conversationId:x.conversationId||'新'+window.__落.length,messageId:x.refs?.停了?'行':undefined}};export async function 重命名对话(){return {ok:true}};export async function 删除对话(){return {ok:true}};export async function 列对话(){return []};export async function 读对话(){return null};export async function 新建对话(){return {id:'c1'}}");
   stub(/^@\/lib\/research\/actions$/, "export async function 背调价目(){return {可用:false,原因:'x'}};export async function 认号码动作(){return null}");
   stub(/(^|\/)(AwaitAssignTodo|CoachTopicTodo|ReplyDueTodo|AssignEtaLine|HomeCards)$/, "export default function E(){return null}");
   // 服务端动作（"use server" 打头的文件）：浏览器里画不了，一律换成什么都不做的异步函数
@@ -44,13 +44,14 @@ beforeAll(async () => {
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import HomeChat from '@/app/(app)/dashboard/HomeChat';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    import {历史成屏} from '@/lib/thread-history';import {runJob} from '@/lib/ai-jobs';
     import {新起一屏,载入对话,删掉对话的屏,当前对话,读屏} from '@/lib/home-thread';
     import {clearJob} from '@/lib/ai-jobs';
     function 台({窄}) {
       const [态,设] = useState({开:true,会话:null});
       window.__设 = 设;
       const scope = 窄 ? '/leads' : 'home';
-      window.__屏 = { 新起:()=>新起一屏(scope,true), 载入:(id)=>载入对话(scope,id,[]), 当前:()=>当前对话(scope), 问句:()=>读屏(scope).map((t)=>t.question), 删:(id)=>{for(const i of 删掉对话的屏(id))clearJob('home:'+i)} };
+      window.__屏 = { 翻:async(id,msgs)=>{const h=历史成屏(msgs);for(const j of h.jobs){runJob(j.key,async()=>({ok:true,value:j.value}))}载入对话(scope,id,h.turns)}, 新起:()=>新起一屏(scope,true), 载入:(id)=>载入对话(scope,id,[]), 当前:()=>当前对话(scope), 问句:()=>读屏(scope).map((t)=>t.question), 删:(id)=>{for(const i of 删掉对话的屏(id))clearJob('home:'+i)} };
       return 态.开 ? <HomeChat userName="测试" suggestions={[]} context="" models={[]} 空库={false} 会话={态.会话} {...(窄?{模式:'窄',scope,标题前缀:'线索'}:{})} /> : null;
     }
     window.__画 = (el,窄) => createRoot(el).render(<ConfigProvider locale={zhCN}><App component={false}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><台 窄={窄}/></BusinessProvider></App></ConfigProvider>);
@@ -61,7 +62,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 async function 开(窄: boolean, 手机 = false) {
-  const ctx = await browser.newContext({ viewport: 手机 ? { width: 390, height: 844 } : { width: 1366, height: 900 }, hasTouch: 手机, isMobile: 手机 });
+  const ctx = await browser.newContext({ viewport: 手机 ? { width: 390, height: 844 } : { width: 1440, height: 900 }, hasTouch: 手机, isMobile: 手机 });
   const page = await ctx.newPage();
   page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
@@ -73,7 +74,7 @@ async function 开(窄: boolean, 手机 = false) {
   return { page, errors, close: () => ctx.close() };
 }
 
-type 屏口 = { 新起(): void; 载入(id: string): void; 当前(): string | null; 问句(): string[]; 删(id: string): void };
+type 屏口 = { 翻(id: string, msgs: unknown[]): Promise<void>; 新起(): void; 载入(id: string): void; 当前(): string | null; 问句(): string[]; 删(id: string): void };
 type W = { __屏: 屏口; __设: (v: unknown) => void; __完: Record<string, () => void>; __败: Record<string, () => void>; __发了: string[]; __落?: { conversationId: string | null; question: string; answer: string; 标题前缀?: string }[] };
 const 落的 = (page: Page) => page.evaluate(() => ((window as unknown as W).__落 ?? []).map((x) => [x.conversationId, x.question, x.answer]));
 const 当前 = (page: Page) => page.evaluate(() => (window as unknown as W).__屏.当前());
@@ -146,14 +147,111 @@ for (const [名, 窄, 手机] of [["首页", false, false], ["首页手机抽屉
       } finally { await close(); }
     });
 
-    it("切走后停下 / 出错：照现有规矩不落库", async () => {
+    it("在屏上停下：末尾写「已停止」、只存一次；重新回答顶掉那半截（T-1219）", async () => {
+      const { page, errors, close } = await 开(窄, 手机);
+      try {
+        await 发(page, "会停的一问");
+        await 停(page, 0);
+        await page.locator(".cli-stopped", { hasText: "已停止" }).waitFor();
+        await 静(page);
+        expect(await 落的(page)).toEqual([[null, "会停的一问", "半截"]]);
+        await page.getByRole("button", { name: "重新回答" }).click();
+        await 静(page);
+        await page.evaluate(() => Object.values((window as unknown as W).__完)[0]());
+        await 静(page);
+        expect((await 落的(page)).map((x) => x[2])).toEqual(["半截", "答：会停的一问"]);
+        expect(await page.locator(".cli-stopped").count()).toBe(0);
+        expect(errors).toEqual([]);
+      } finally { await close(); }
+    });
+    it("切走后停下：问题和半截字照样存下（T-1219）", async () => {
       const { page, errors, close } = await 开(窄, 手机);
       try {
         await 发(page, "会停的一问");
         await 新起(page);
         await 停(page, 0);
         await 静(page);
+        expect(await 落的(page)).toEqual([[null, "会停的一问", "半截"]]);
+        expect(errors).toEqual([]);
+      } finally { await close(); }
+    });
+
+    it("停下后接着问：带给模型的那一轮写明是半截；重开对话照样写「已停止」、重新回答顶掉原行（T-1219）", async () => {
+      const { page, errors, close } = await 开(窄, 手机);
+      try {
+        await 发(page, "会停的一问");
+        await 停(page, 0);
+        await page.locator(".cli-stopped", { hasText: "已停止" }).waitFor();
+        await 发(page, "接着问");
+        const 带上的 = await page.evaluate(() => (window as unknown as { __历: { q: string; a: string }[][] }).__历.at(-1));
+        expect(带上的).toEqual([{ q: "会停的一问", a: "（这一答被中途停掉了，下面只是半截，不是完整回答）半截" }]);
+        await 新起(page);
+        const at = new Date(10957 * 86_400_000).toISOString();
+        await page.evaluate((at) => (window as unknown as W).__屏.翻("旧", [
+          { id: "u1", role: "user", text: "旧问", createdAt: at },
+          { id: "a1", role: "assistant", text: "", refs: { 停了: true }, createdAt: at },
+        ]), at);
+        await page.locator(".cli-stopped", { hasText: "已停止" }).waitFor();
+        await 发(page, "再接着问");
+        expect(await page.evaluate(() => (window as unknown as { __历: { q: string; a: string }[][] }).__历.at(-1))).toEqual([{ q: "旧问", a: "（这一问还没回答就被停掉了）" }]);
+        await page.evaluate(() => Object.entries((window as unknown as W).__完).at(-1)![1]());
+        await page.getByRole("button", { name: "重新回答" }).first().click();
+        await 静(page);
+        await page.evaluate(() => (window as unknown as W).__完["home:u1"]());
+        await expect.poll(() => page.evaluate(() => (window as unknown as W).__落!.filter((x) => x.question === "旧问").map((x) => [x.answer, (x as { 换掉?: string }).换掉]))).toEqual([["答：旧问", "a1"]]);
+        expect(errors).toEqual([]);
+      } finally { await close(); }
+    });
+
+    it("断网时停下：先排着，连上网按先后补上（T-1219）", async () => {
+      const { page, errors, close } = await 开(窄, 手机);
+      try {
+        await 切到(page, "甲");
+        await page.evaluate(() => { (window as unknown as { __断: boolean }).__断 = true; });
+        await 发(page, "断网那一问");
+        await 停(page, 0);
+        await 静(page);
+        await 发(page, "后一问");
+        await 答完(page, 1);
+        await 静(page);
         expect(await 落的(page)).toEqual([]);
+        await page.evaluate(() => { (window as unknown as { __断: boolean }).__断 = false; window.dispatchEvent(new Event("online")); });
+        await expect.poll(() => 落的(page)).toEqual([["甲", "断网那一问", "半截"], ["甲", "后一问", "答：后一问"]]);
+        expect(errors).toEqual([]);
+      } finally { await close(); }
+    });
+
+    it("上一轮还没存完、下一轮又答完：两轮都存下（T-1219）", async () => {
+      const { page, errors, close } = await 开(窄, 手机);
+      try {
+        await 切到(page, "甲");
+        await page.evaluate(() => { const w = window as unknown as { __闸?: Promise<void>; __开: () => void }; w.__闸 = new Promise<void>((r) => { w.__开 = r; }); });
+        await 发(page, "第一问");
+        await 答完(page, 0);
+        await 静(page);
+        await 发(page, "第二问");
+        await 答完(page, 1);
+        await 静(page);
+        await page.evaluate(() => (window as unknown as { __开: () => void }).__开());
+        await expect.poll(() => 落的(page)).toEqual([["甲", "第一问", "答：第一问"], ["甲", "第二问", "答：第二问"]]);
+        expect(errors).toEqual([]);
+      } finally { await close(); }
+    });
+
+    it("答到一半关页面 / 刷新：用 keepalive 交给 /api/ai/stream，不再另存一遍（T-1219）", async () => {
+      const { page, errors, close } = await 开(窄, 手机);
+      try {
+        const 收到: unknown[] = [];
+        await page.route("http://save.test/api/ai/stream", (r) => { 收到.push(r.request().postDataJSON()); return r.fulfill({ contentType: "application/json", body: JSON.stringify({ conversationId: "新的", messageId: "行" }) }); });
+        await 发(page, "走时在答");
+        await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+        await expect.poll(() => 收到.length).toBe(1);
+        expect(收到[0]).toMatchObject({ mode: "stopped", turn: { question: "走时在答", answer: "", conversationId: null, refs: { 停了: true } } });
+        await 停(page, 0);
+        await 静(page);
+        expect(await 落的(page)).toEqual([]);
+        expect(收到.length).toBe(1);
+        expect(await 当前(page)).toBe("新的");
         expect(errors).toEqual([]);
       } finally { await close(); }
     });

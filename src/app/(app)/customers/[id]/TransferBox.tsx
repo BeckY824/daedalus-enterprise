@@ -46,6 +46,7 @@ export default function TransferBox({
   定向,
   标签线 = null,
   要申请,
+  提醒 = null,
   作废天数,
   原因选项, 门槛, 草稿键,
   取预览,
@@ -64,6 +65,8 @@ export default function TransferBox({
   /** 1212A-70ui：这位客户自己标的业务线（内贸 / 外贸；没标 = null）。手选方向和它相反的那条线不能选，写明原因（服务端同样拒） */
   标签线?: 线 | null;
   要申请: boolean;
+  /** 转之前要先知道的一句（正在离职交接）；只提示，不拦 */
+  提醒?: string | null;
   作废天数: number;
   /** 字典「转让原因」；空 = 不问原因 */
   原因选项: readonly string[];
@@ -198,6 +201,7 @@ export default function TransferBox({
         <div role="status" className="cd-transfer-sent">{发出}</div>
       ) : (
         <div className="cd-transfer-body">
+          {提醒 && <div className="csq-err" role="note" data-testid="transfer-offboard-note">{提醒}</div>}
           {自动 && (
             <div className="cd-transfer-row">
               <span className="cd-transfer-k">方式</span>

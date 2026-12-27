@@ -29,6 +29,8 @@ import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 带事务内留痕 } from "@/lib/project/profile";
 import { 取撤销现况, 取改过说明 } from "@/lib/project/profile-receipts";
 import { 推进状态话, 推进下一步, 项目管不了话, 合一句 } from "@/lib/project/profile-undo-hint";
+import { 合同锁列, 合同锁着 } from "@/lib/project/node-back";
+import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 改项目画像Action, 改项目节点, 终止项目进程, 记项目沟通Action, 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action } from "@/app/(app)/projects/actions";
 import { 完成卡点Action } from "@/app/(app)/projects/blocker-actions";
 import { 记回款, 删回款 } from "@/app/(app)/projects/payment-actions";
@@ -262,14 +264,14 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       const 回读 = 回读盒.值;
       const 写入 = Object.entries(落.patch).map(([键, v]) => ({ 键, 旧: 底.现值[键 as keyof typeof 底.现值], 新: 回读 ? (回读 as Record<string, string[]>)[键] : Array.isArray(v) ? v : v ? [v] : [] }));
       // 带自动推进 = 整次不能撤：下一步要写「找谁拖回节点」，这里按项目此刻的负责人算（写入人是负责人本人 / 系统管理员）
-      const 属行 = 推到.length || 推进 ? await prisma.project.findUnique({ where: { id: p.targetId }, select: { ownerId: true } }) : null;
-      const 属 = { 自己负责: !!属行?.ownerId && 属行.ownerId === me.id, 负责人名: 属行?.ownerId && 属行.ownerId !== me.id ? (await prisma.user.findUnique({ where: { id: 属行.ownerId }, select: { name: true } }))?.name ?? null : null };
+      const 属行 = 推到.length || 推进 ? await prisma.project.findUnique({ where: { id: p.targetId }, select: { id: true, ownerId: true, ...合同锁列 } }) : null;
+      const 属 = { 合同锁: !!属行 && 合同锁着((await 改写合同列([属行]))[0]), 自己负责: !!属行?.ownerId && 属行.ownerId === me.id, 负责人名: 属行?.ownerId && 属行.ownerId !== me.id ? (await prisma.user.findUnique({ where: { id: 属行.ownerId }, select: { name: true } }))?.name ?? null : null };
       const 撤销 = 推到.length || 推进 ? undefined : { kind: "project_profile" as const, customerId: p.customerId, projectId: p.targetId, 号 };
       const 画像项 = 写入.map((w) => ({ 键: w.键, 名: 画像项名(w.键), 旧文: w.旧.join("、") || "—", 新文: w.新.join("、") || "—" }));
       return {
         ok: true, 项目: p.targetId, ...(撤销 ? { 撤销 } : {}), 画像项, 留痕: { 画像: { 号, 项目: p.targetId, 写入, 可撤: !!撤销, ...签 } },
         补话: `（${落.写了.join("、")}${落.没写.length ? `；没写：${落.没写.join("；")}` : ""}）${推}`,
-        ...(推进 ? { 推进: `${推进}（${推进状态话}。${推进下一步({ 能管: true, 负责人名: 属.负责人名, 自己负责: 属.自己负责, 能领: false, 自己放的: false })}）` } : 推到.length ? { 推进: `按规则自动推到了 ${推到.join("、")}（${推进状态话}。${推进下一步({ 能管: true, 负责人名: 属.负责人名, 自己负责: 属.自己负责, 能领: false, 自己放的: false })}）` } : {}),
+        ...(推进 ? { 推进: `${推进}（${推进状态话}。${推进下一步({ 合同锁: 属.合同锁, 能管: true, 负责人名: 属.负责人名, 自己负责: 属.自己负责, 能领: false, 自己放的: false })}）` } : 推到.length ? { 推进: `按规则自动推到了 ${推到.join("、")}（${推进状态话}。${推进下一步({ 合同锁: 属.合同锁, 能管: true, 负责人名: 属.负责人名, 自己负责: 属.自己负责, 能领: false, 自己放的: false })}）` } : {}),
       };
     }
     case "customer_delete": {
@@ -335,7 +337,7 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
   if (留项目 !== projectId) return { ok: false, error: "这张卡的撤销凭据和项目对不上，没撤" };
   // 撤不掉的三种都带下一步（找谁改、从哪个入口改）：带自动推进的整次不能撤；项目转走 / 进公海管不了
   const 现况 = await 取撤销现况(me, projectId);
-  if (可撤 === false) return { ok: false, error: `${推进状态话}。${推进下一步({ 能管: !!现况?.能管, 能看: 现况?.能看, 负责人名: 现况?.负责人名 ?? null, 在公海: !!现况?.在公海, 能领: !!现况?.能领, 自己放的: !!现况?.自己放的, 自己负责: !!现况?.自己负责 })}` };
+  if (可撤 === false) return { ok: false, error: `${推进状态话}。${推进下一步({ 合同锁: 现况?.合同锁, 能管: !!现况?.能管, 能看: 现况?.能看, 负责人名: 现况?.负责人名 ?? null, 在公海: !!现况?.在公海, 能领: !!现况?.能领, 自己放的: !!现况?.自己放的, 自己负责: !!现况?.自己负责 })}` };
   if (现况 && !现况.能管) return { ok: false, error: 合一句(项目管不了话({ 负责人名: 现况.负责人名, 在公海: 现况.在公海, 能领: 现况.能领, 自己放的: 现况.自己放的, 自己负责: 现况.自己负责, 只看话: 现况.只看话, ...(现况.待裁定 ? { 异议: { 待裁定: true } } : 现况.异议id ? { 异议: { id: 现况.异议id } } : {}) })) };
   const 行 = await prisma.project.findFirst({ where: { id: projectId }, select: { name: true, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
   if (!行) return { ok: false, error: (await 撤销转走话(me, { projectId, 出卡负责 })) ?? "这个项目已经不在了，没法撤销" };

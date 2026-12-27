@@ -9,6 +9,12 @@
  *   项目停滞改成纠纷取消时 closedAt 沿用旧的，所以记录优先。没有这种记录才看 closedAt，再看最后一条转异常的记录。都没有、或没记过启用时间 = 不算。
  */
 
+/** 签过合同或有过钱（p = "Project"） */
+export const 签过或有钱SQL = `(p."contractAmount" > 0
+    OR EXISTS (SELECT 1 FROM "EntProjectContract" c WHERE c."projectId" = p."id")
+    OR EXISTS (SELECT 1 FROM "EntProjectPayment" m WHERE m."projectId" = p."id")
+    OR EXISTS (SELECT 1 FROM "EntProjectInvoice" i WHERE i."projectId" = p."id"))`;
+
 /** 回收站里的也查出来（deletedAt 非空），要不要算由调用方定。查单个项目在后面接 AND p."id" = ? */
 export const 待核取消SQL = `SELECT p."id" AS id, p."deletedAt" AS deletedAt, p."closedAt" AS closedAt,
   (SELECT l."at" FROM "ProjectNodeLog" l WHERE l."projectId" = p."id" AND l."toResult" = '异常状态' ORDER BY l."at" DESC LIMIT 1) AS loggedAt,
@@ -18,10 +24,7 @@ export const 待核取消SQL = `SELECT p."id" AS id, p."deletedAt" AS deletedAt,
   FROM "Project" p
   WHERE p."result" = '异常状态' AND p."exceptionCategoryId" IN ('dispute-cancel', 'void')
   AND NOT EXISTS (SELECT 1 FROM "EntProjectFinance" f WHERE f."projectId" = p."id" AND (f."platformOrder" = 1 OR f."cancelStatus" = '已核'))
-  AND (p."contractAmount" > 0
-    OR EXISTS (SELECT 1 FROM "EntProjectContract" c WHERE c."projectId" = p."id")
-    OR EXISTS (SELECT 1 FROM "EntProjectPayment" m WHERE m."projectId" = p."id")
-    OR EXISTS (SELECT 1 FROM "EntProjectInvoice" i WHERE i."projectId" = p."id"))`;
+  AND ${签过或有钱SQL}`;
 
 /** 库里的时间：Prisma 读回来是 Date，直接读 SQLite 是毫秒整数或文字 */
 const 毫秒 = (/** @type {unknown} */ v) => (v === null || v === undefined ? NaN : typeof v === "string" ? Date.parse(v) : Number(v));

@@ -125,9 +125,9 @@ export async function 读财务总览(me: SessionUser): Promise<财务总览数�
     if (f?.platformOrder || 进) {
       const 订单金额 = f?.orderAmount != null && f.orderCurrency ? { 币种: f.orderCurrency, 金额: f.orderAmount } : 进?.i.orderAmount != null ? { 币种: 进.b.currency, 金额: 进.i.orderAmount } : null;
       const 已核 = f?.cancelStatus === "已核";
-      const 留下 = 已核 && f.cancelKeepAmount ? { 币种: f.cancelKeepCurrency || 订单金额?.币种 || 合同格币种(p), 金额: f.cancelKeepAmount } : null;
+      const 留下 = 已核 && f.cancelKeepAmount != null ? { 币种: f.cancelKeepCurrency || 订单金额?.币种 || 合同格币种(p), 金额: f.cancelKeepAmount } : null;
       出.平台 = { 订单金额, 批: 进 ? (进.b.status === "已结清" ? "已结清" : "未结清") : null, ...(已核 ? { 取消: { 留下 } } : {}) };
-      const 列 = 已核 ? 留下 : 订单金额;
+      const 列 = 已核 ? (留下?.金额 ? 留下 : null) : 订单金额;
       if (列) 客.平台.push({ 币种: 列.币种, 分: 分(列.金额) });
       else if (已核) 客.平台取消 = true;
       // 进了批次的整批算；没进批的新单进「平台待结算」；没进批的老单照老单走下面，落在历史未核

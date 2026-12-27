@@ -134,7 +134,7 @@ export default function BatchDrawer({ b, 可加, 忙, 跑, on关 }: { b: 批; �
             <div key={o.projectId} className="bt-line">
               <Link className="bt-one bt-grow" href={`/projects/${o.projectId}`}>{o.name}{o.已删 ? "（已删）" : ""}<LinkPending /></Link>
               <span className="bt-num">{钱(o.订单金额)}</span>
-              {o.已取消 && <span className="bt-num muted">{o.留下 ? `已取消，留下 ${钱(o.留下)}` : "已取消，没留下"}</span>}
+              {o.已取消 && <span className="bt-num muted">{o.留下 == null ? "已取消，没约定留下金额" : o.留下 === 0 ? "已取消，约定一分不留" : `已取消，留下 ${钱(o.留下)}`}</span>}
               <span className="bt-num muted">{o.退货 != null ? `退 ${钱(o.退货)}${o.退货已确认 ? "" : " 待确认"}` : ""}</span>
               {!收 && o.退货 != null && !o.退货已确认 && <Button size="small" disabled={忙} onClick={() => 直接("订单", () => 动.确认退货Action(b.id, o.projectId, o.退货!))}>确认退货</Button>}
               {!看 && o.能改留下 && (
@@ -215,13 +215,13 @@ export default function BatchDrawer({ b, 可加, 忙, 跑, on关 }: { b: 批; �
       {框?.类 === "作废到账" && <FillBox {...框头} 标题="作废到账" 键={`作废到账:${框.账.id}`} 确定="作废" 危险
         说明={<div>{框.账.paidAt} 到账 {金额(框.账.amount, 框.账.currency)}</div>}
         格们={() => [{ 名: "r", 叫: "为什么作废", 型: "长" }]} 提交={(v) => 跑(() => 动.作废到账Action(框.账.id, v.r ?? ""))} />}
-      {框?.类 === "留下" && <FillBox {...框头} 标题="改取消后留下金额" 键={留下键(框.单)} 初={{ a: 框.单.留下 ? String(框.单.留下) : "" }}
-        说明={<div className="bt-one">{框.单.name}，订单金额 {钱(框.单.订单金额)}，现在{框.单.留下 ? `留下 ${钱(框.单.留下)}` : "没留下"}</div>}
+      {框?.类 === "留下" && <FillBox {...框头} 标题="改取消后留下金额" 键={留下键(框.单)} 初={{ a: 框.单.留下 != null ? String(框.单.留下) : "" }}
+        说明={<div className="bt-one">{框.单.name}，订单金额 {钱(框.单.订单金额)}，现在{框.单.留下 == null ? "没约定留下金额" : 框.单.留下 === 0 ? "约定一分不留" : `留下 ${钱(框.单.留下)}`}</div>}
         格们={() => [{ 名: "a", 叫: `留下金额（${b.currency}）`, 型: "数" }]}
         再问={(v) => (数(v.a) === 0 ? "这单一分不留，再点一次「确定」" : null)}
-        另={框.单.留下 ? <Button htmlType="button" type="link" danger className="bt-clear" onClick={() => 开({ 类: "清留下", 单: 框.单 })}>清掉</Button> : null}
+        另={框.单.留下 != null ? <Button htmlType="button" type="link" danger className="bt-clear" onClick={() => 开({ 类: "清留下", 单: 框.单 })}>清掉</Button> : null}
         // 空着不当「清掉」：清成没有要点上面那颗再确认
-        提交={async (v) => (v.a?.trim() ? 跑(() => 动.改平台单留下金额Action(框.单.projectId, { keep: 数(v.a), ...(数(v.a) === 0 ? { 清掉: true } : {}), currency: b.currency, 看到留下: 框.单.留下 })) : { ok: false, error: 框.单.留下 ? "填一下留下多少；要清成没有点「清掉」" : "填一下留下多少" })} />}
+        提交={async (v) => (v.a?.trim() ? 跑(() => 动.改平台单留下金额Action(框.单.projectId, { keep: 数(v.a), ...(数(v.a) === 0 ? { 清掉: true } : {}), currency: b.currency, 看到留下: 框.单.留下 })) : { ok: false, error: 框.单.留下 != null ? "填一下留下多少；要清成没有点「清掉」" : "填一下留下多少" })} />}
       {框?.类 === "清留下" && <FillBox {...框头} 标题="清掉留下金额" 键={`清留下:${框.单.projectId}`} 确定="清掉" 危险
         说明={<div>{框.单.name} 现在留下 {钱(框.单.留下)}，清掉后这一单不再收钱。</div>}
         提交={async () => {

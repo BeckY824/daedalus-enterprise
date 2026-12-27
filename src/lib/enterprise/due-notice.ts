@@ -47,7 +47,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { 在一轮里, type 汇总种 } from "./digest-round";
 import { 通知文字打码 } from "./notice-mask";
 import { 分段查 } from "./tri-state-db";
-import { 到期记号键前缀 } from "./notify";
+import { 到期记号键前缀, 清空已读时刻 } from "./notify";
 import { randomUUID } from "node:crypto";
 import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
 import { 读组织, 负责人和上级, type 组织 } from "./org";
@@ -386,7 +386,8 @@ async function 合并铃铛行(今天: 日范围): Promise<void> {
   // 今天已有的合并行（每人至多 1 行，行数 ≤ 人数）：有剩余条目的重算；条目都没了（全做完、计划撤回 / 删除）的标已读，不留一行未读催着已经没有的事
   const 已有 = new Map((await prisma.entNotice.findMany({ where: { dedupeKey: 键 }, select: { id: true, userId: true, title: true, body: true, createdAt: true, readAt: true } })).map((r) => [r.userId, r]));
   // 带上刚读到的 createdAt：读完到写之间，别的进程并进一条新到期会把 createdAt 顶新、重标未读，那就不盖（不然那条新到期没人看见）
-  for (const r of 已有.values()) if (!按人.has(r.userId) && !r.readAt) await prisma.entNotice.updateMany({ where: { id: r.id, createdAt: r.createdAt }, data: { readAt: new Date() } });
+  // 记成清空而不是普通已读（人读过的也改）：同一天条目又回来时认得出，重标未读
+  for (const r of 已有.values()) if (!按人.has(r.userId)) await prisma.entNotice.updateMany({ where: { id: r.id, createdAt: r.createdAt }, data: { readAt: 清空已读时刻 } });
   for (const [人, g] of 按人) {
     const 文 = 铃铛合并文(g.条们.filter((x) => x.本人), g.条们.filter((x) => !x.本人));
     const title = 通知文字打码(文.标题).slice(0, 200);
@@ -407,6 +408,8 @@ async function 合并铃铛行(今天: 日范围): Promise<void> {
         await prisma.entNotice.update({ where: { id: r.id }, data: { kind, title, body, ...(g.最新 > r.createdAt ? { readAt: null, createdAt: g.最新 } : {}) } });
       } else if (g.最新 > 旧.createdAt) {
         await prisma.entNotice.update({ where: { id: 旧.id }, data: { kind, title, body, readAt: null, createdAt: g.最新 } });
+      } else if (旧.readAt?.getTime() === 清空已读时刻.getTime()) {
+        await prisma.entNotice.update({ where: { id: 旧.id }, data: { kind, title, body, readAt: null } });
       } else if (旧.title !== title || 旧.body !== body) {
         await prisma.entNotice.update({ where: { id: 旧.id }, data: { kind, title, body } });
       }

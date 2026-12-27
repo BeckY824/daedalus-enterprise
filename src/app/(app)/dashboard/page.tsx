@@ -173,8 +173,8 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
       prisma.task.count({ where: { ownerId: user.id, done: false } }),
       数首页卡(user),
       // 企业版里只有主渠道（没有子渠道）的也列：名字就是主渠道名，确认时落成子渠道名留空的那条渠道（apply.ts）
-      Promise.all([prisma.channel.findMany({ where: 可选渠道条件, select: { name: true } }), 企 ? 主渠道入口们() : []])
-        .then(([a, b]) => [...a, ...b.map((m) => ({ name: m.name }))].sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0))), // 历史渠道（P-渠道-06）、主渠道停用了的子渠道（P-渠道-13）新数据不能选，AI 卡也不列
+      Promise.all([prisma.channel.findMany({ where: 可选渠道条件, select: { id: true, name: true } }), 企 ? 主渠道入口们() : []])
+        .then(([a, b]) => 名字打过码([...a, ...b.map((m) => ({ id: m.id, name: m.name }))].sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0)))), // 历史渠道（P-渠道-06）、主渠道停用了的子渠道（P-渠道-13）新数据不能选，AI 卡也不列
       生效组织规则(),
       企 ? 负责人候选() : null,
       企 ? 新建分配方式数据(user) : null,

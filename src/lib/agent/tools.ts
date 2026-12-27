@@ -28,7 +28,7 @@ import { 不含已隐藏句 } from "@/lib/enterprise/history-hide-text";
 import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { calendarColumns, readCalendarSorted } from "./calendar-query";
-import { 公海页名单, 公海页位数, 按本页范围, 按本页说法, 没按本页, 页面范围条件 } from "./pool-page-scope"; import { 查数口径, 查表口径, 记本人数 } from "./follow-mine"; import { 记复盘数 } from "./follow-board"; import { 客户数口径, 查客户表口径, 补零行, 本人零位话 } from "./customer-scope"; import { 归属分组, 数客户的问法, 范围零位话, 范围说法, 查表零位话, type 客户范围 } from "./empty-answer";
+import { 公海页名单, 公海页位数, 按本页范围, 按本页说法, 没按本页, 页面范围条件 } from "./pool-page-scope"; import { 查数口径, 查表口径, 记本人数 } from "./follow-mine"; import { 记复盘数 } from "./follow-board"; import { 客户数口径, 查客户表口径, 补零行, 本人零位话, 跟进状态写错 } from "./customer-scope"; import { 归属分组, 数客户的问法, 范围零位话, 范围说法, 查表零位话, type 客户范围 } from "./empty-answer";
 import { beijingDay } from "@/lib/business-clock";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 公海页回收默认我的, 回收匹配们, 回收前几位, 回收排好, 回收收尾, 认回收天内 } from "./recycle-answer";
@@ -48,7 +48,7 @@ import { 即将逾期天数 } from "@/lib/project/home-cards";
 import { 阶段们, 结局们, 是阶段, 是结局, 同名们, 本套位置, 字典of } from "../project/nodes";
 import { 后售培育名, 显示节点名 } from "../project/stage-dict"; import { 步叫法 } from "../project/lead-verify-words"; import { 圈里有验证的 } from "../project/lead-verify-guard";
 import { 看得到的客户, 露客户 } from "../project/db";
-import { 仅创建人ids, 仅创建人条件, 认人条件 } from "../project/list";
+import { 仅创建人ids, 仅创建人条件, 认人条件, 露客户条件 } from "../project/list";
 import { 展开金额遮 } from "../project/amount-mask"; import { 客户材料金额遮 } from "./customer-money-mask"; import { 抹金额 } from "../ai-card-money";
 
 import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 来源字, 并条件, 人名显示 } from "../project/system-created";
@@ -85,7 +85,7 @@ import { 别线客户不算说明, 别线没找到说明, 按名字对上, type 
 import { 别处说法, 别处附件, 找人详, 没找到话 } from "./find-name"; import { 名字在别处含项目, 补项目 } from "./find-project";
 import type { BusinessConfig } from "../business-config";
 import type { BriefRecord } from "../ai-draft";
-import { 扩同义词 } from "./synonyms";
+import { 扩同义词, 原词先列 } from "./synonyms";
 import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到的人名分用, 用到后售培育, 用到的联系人整号, 联系人整号键, 用到的公海名字, 公海名字键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格, type 表名 } from "./query";
 import { 离职交接不放行条件 } from "../enterprise/offboard-hidden";
 import { 限定的我, 现在的限定 } from "../team-scope";
@@ -284,7 +284,7 @@ export const TOOLS: Tool[] = [
       const decisionKey = 原值(decision);
       const 建档 = 日期区间(args.createdFrom, args.createdTo);
       const 预签 = 日期区间(args.expectedSignFrom, args.expectedSignTo);
-      if (!建档 || !预签) return { summary: "日期不合法", data: { error: "日期要写成 YYYY-MM-DD" } };
+      if (!建档 || !预签) return { summary: "日期不合法", data: { error: "日期要写成 YYYY-MM-DD" } }; const 错状态 = 跟进状态写错(status, statusKey, ctx.b); if (错状态) return 错状态;
       const 建档条件 = 区间条件(建档);
       const 预签条件 = 区间条件(预签);
       const 号 = 脱敏(ctx);
@@ -1203,16 +1203,16 @@ export const TOOLS: Tool[] = [
       const [搜起算, 沟通起算搜] = [await 统计起算客户条件(), await 统计起算沟通条件()];
       const [total, rows] = await Promise.all([
         prisma.followUp.count({ where: 搜起算 ? { AND: [可搜, ...(沟通起算搜 ? [沟通起算搜] : [])] } : 可搜 }),
-        prisma.followUp.findMany({
-          where: 可搜, orderBy: { occurredAt: "desc" }, take: 15,
+        原词先列(词们, 15, (另加, n) => prisma.followUp.findMany({
+          where: { AND: [可搜, ...另加] }, orderBy: { occurredAt: "desc" }, take: n,
           select: { id: true, ownerId: true, customerId: true, content: true, type: true, occurredAt: true, customer: { select: { ...显名列, salesOwnerId: true } }, owner: { select: { name: true } } },
-        }),
+        })),
       ]);
       // 说清到底搜了哪些词：答案里出现「费用」而用户问的是「预算」时，人要能看懂为什么
       const 给看 = await 别线沟通给看(await 读我(ctx.userId), rows);
       const 搜了 = 词们.length > 1 ? `「${词们.slice(0, 4).join("」「")}」` : `「${q}」`;
       return {
-        summary: `${total} 条提到${搜了}${total > rows.length ? `（列出最近 ${rows.length} 条）` : ""}${搜起算 ? `${起算说明话(await 读统计起算日())}（列出的行含起算日以前建档的）` : ""}`,
+        summary: `${total} 条提到${搜了}${total > rows.length ? `（列出 ${rows.length} 条，带「${q}」的排在前面）` : ""}${搜起算 ? `${起算说明话(await 读统计起算日())}（列出的行含起算日以前建档的）` : ""}`,
         data: {
           ...(搜起算 ? { 起算说明: "总数只算建档在起算日及以后的客户的沟通；列出的记录没按起算日截，含起算日以前建档的" } : {}),
           搜的词: 词们, ...(口.收着 ? { 别线说明: "同事记在别业务线公海项目上的跟进没搜，内容不显示；搜不到不等于没跟进过" } : {}),

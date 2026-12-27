@@ -121,12 +121,12 @@ export async function 最近在跟们(项目ids: string[], 现在: Date, db: 读
 
 /**
  * 候选项目「最近在跟」排第一（T-0668 包 1）：键 = 最近一条沟通的发生时间，项目上没有沟通的用项目更新时间；
- * 键相同再按项目更新时间、最后按 id，顺序稳定。记沟通选项目认这一个顺序的几处：可记沟通项目们（飞书卡按钮、飞书待挑页等读它）、
+ * 键相同再按项目更新时间、最后按 id（后建的在前，和更新时间同向：同一毫秒建的两个也不换序），顺序稳定。记沟通选项目认这一个顺序的几处：可记沟通项目们（飞书卡按钮、飞书待挑页等读它）、
  * 客户页记沟通框（customer-follow-feed.ts 带记序）、X³ 记沟通 / 加卡点卡的候选（agent/project-tools.ts 排候选）
  */
 export function 按最近在跟排<T extends { id: string; updatedAt: Date }>(项目们: T[], 最近: Map<string, number>): T[] {
   const 键 = (p: T) => 最近.get(p.id) ?? p.updatedAt.getTime();
-  return [...项目们].sort((a, b) => 键(b) - 键(a) || b.updatedAt.getTime() - a.updatedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return [...项目们].sort((a, b) => 键(b) - 键(a) || b.updatedAt.getTime() - a.updatedAt.getTime() || (a.id > b.id ? -1 : a.id < b.id ? 1 : 0));
 }
 
 /**
@@ -139,7 +139,7 @@ export async function 可记沟通项目们(me: 谁, customerId: string, 现在:
   // 组员不一定看得到这位客户（P-看-08 连带只读）：项目按客户 id 取全，能不能记下面逐个判
   const 们 = await 看全部(() => prisma.project.findMany({
     where: { customerId },
-    orderBy: { updatedAt: "desc" },
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     take: 200,
     select: { id: true, name: true, createdAt: true, updatedAt: true, phase: true, node: true, ownerId: true, pooledAt: true, poolPrevOwnerId: true, awaitAssignAt: true, result: true, members: { where: { userId: me.id }, select: { inviteStatus: true } } },
   }));

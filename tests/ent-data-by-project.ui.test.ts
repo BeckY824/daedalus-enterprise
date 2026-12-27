@@ -48,7 +48,7 @@ beforeAll(async () => {
     const 一段={
       合计:{新建:6,转商机:4,转订单:2,成功交付:3,交付金额:23456789,线索流失:1,丢单:1,异常状态:0},
       trend:Array.from({length:26},(_,i)=>({label:'10-'+String(i+1).padStart(2,'0'),新建:i%3,转商机:i%2,转订单:i%4===0?1:0,成功交付:i%5===0?1:0})),
-      按人:[1,2].map(i=>({id:'u'+i,name:长+i,新建:3,转商机:2,转订单:1,成功交付:1,交付金额:23456789,没成:1})),
+      按人:[1,2].map(i=>({id:'u'+i,name:长+i,新建:3,转商机:2,转订单:1,成功交付:1,交付金额:23456789,没成:1,三率:{首通:{分子:4,分母:5},有效:{分子:1,分母:4},转化:{分子:0,分母:5}}})),
       外币:0,
       漏斗:项目漏斗of([...Array(6)].map((_,i)=>({phase:i<4?'商机':'线索',result:i<3?'成功交付':null}))),
       线索节点:统计节点们('线索').map((node,i)=>({node,count:i,流失:i===2?1:0,判无效:0,项目合并:0,重复线索:0,退回公海:0})),
@@ -129,6 +129,17 @@ it("E-822：丢单 / 流失所在的现在、本月视图带「已排除历史�
       expect(await 无.page.locator("body").innerText()).not.toContain("已排除历史导入");
       await 无.page.close();
     }
+  }
+});
+it("按人三个率（T-0865）：宽屏三列、分母不到 5 写数太少；390 并进名字下面小字、页面不横滚", async () => {
+  for (const 宽 of [1280, 390]) {
+    const { page, errors } = await 打开("本月", true, 宽);
+    const 行 = page.locator("tr", { has: page.locator('a[href*="ownerId=u1"]') });
+    const t = await 行.innerText();
+    for (const s of ["80%", "数太少", "0%"]) expect(t).toContain(s);
+    expect(await page.locator("th", { hasText: "首通响应率" }).count()).toBe(宽 > 768 ? 1 : 0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]); await page.close();
   }
 });
 it("只有一个人：不摆按负责人表", async () => {

@@ -95,7 +95,10 @@ async function 追加版本写(tx: Prisma.TransactionClient, userId: string, 现
 
 /** 这个人所有已存的版本，按生效时刻排；第一份往前一直有效（-Infinity）。没有任何版本 = 空数组，调用方用现在的设置当单版 */
 export async function 读版本们(userId: string, 日历: 日历): Promise<版本[]> {
-  const 行 = await prisma.entReceiveVersion.findMany({ where: { userId }, orderBy: [{ effectiveAt: "asc" }, { createdAt: "asc" }, { id: "asc" }] });
+  return 认版本行(await prisma.entReceiveVersion.findMany({ where: { userId }, orderBy: [{ effectiveAt: "asc" }, { createdAt: "asc" }, { id: "asc" }] }), 日历);
+}
+/** 一个人的版本行（已按生效时刻、建行顺序排好）→ 版本表；批量预读和单人读共用 */
+export function 认版本行(行: readonly { effectiveAt: Date; snapshot: string }[], 日历: 日历): 版本[] {
   const 出: 版本[] = [];
   for (const r of 行) {
     const 快 = 解(r.snapshot);

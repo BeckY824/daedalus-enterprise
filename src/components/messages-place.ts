@@ -193,12 +193,12 @@ export function useMessagesPlace({ 根, 看, 数据, 展开的, 合并开, 结�
     };
   }, [根, 记, 停还原]);
 
-  /** 进页时调一次。回来的快照由页面自己摆回类、展开、页数；滚动这里管 */
-  const 进来 = useCallback((): 消息快照 | null => {
+  /** 进页时调一次。回来的快照由页面自己摆回类、展开、页数；滚动这里管。网址里写了类、和记着的不是一类 = 以网址为准，不摆 */
+  const 进来 = useCallback((网址类: string | null): 消息快照 | null => {
     进过.current = true;
     拉过.current = false;
     const v = 读快照();
-    if (!v) return null;
+    if (!v || (网址类 && v.看 !== 网址类)) return null;
     停还原();
     旧.current = v;
     点的.current = v.点;

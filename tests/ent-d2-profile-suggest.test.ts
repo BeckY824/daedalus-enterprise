@@ -22,6 +22,8 @@ import { 推进下一步, 拿回项目话, 拿回话, 改过下一步, 项目管
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 整理建议, 画像落笔, 取画像建议, 忽略动作 } from "@/lib/project/profile-suggest";
 import { 项目卡缺, buildProjectProposal, 不可撤销 } from "@/lib/agent/project-proposals";
+import { 写能力开关 } from "@/lib/capability-store";
+import { invalidateSettingsCache } from "@/lib/settings";
 
 const mocks = vi.hoisted(() => ({ 回: null as unknown, 抛: false, 当前人: { id: "", role: "SALES" } as { id: string; role: string }, 推到: [] as string[], 选项们: [] as unknown[] }));
 vi.mock("@/lib/llm", () => ({
@@ -240,6 +242,19 @@ describe("取建议、确认落库（真库）", () => {
     const 确认 = (条们: object[]) => 做项目卡(卡(条们) as never, 我(), DEFAULT_BUSINESS as BusinessConfig);
     beforeEach(() => { mocks.推到 = []; });
 
+    it("自动推进、合同只录在合同表（项目那格空）：回执说发起变更，不指向退回上一步", async () => {
+      for (const k of ["finance-mgmt", "finance-board", "multi-contract"]) await 写能力开关(k as never, true);
+      invalidateSettingsCache();
+      await prisma.project.update({ where: { id: 项目id }, data: { phase: "商机", node: "首款到账", contractAmount: null } });
+      await prisma.entProjectContract.create({ data: { projectId: 项目id, kind: "主合同", amount: 1000, currency: "CNY", status: "生效", createdById: 乙.id } });
+      mocks.推到 = ["商机·首款到账"];
+      const r = await 确认([条({})]);
+      expect(r).toMatchObject({ ok: true });
+      const 推进 = (r as { 推进?: string }).推进;
+      expect(推进).toContain("发起变更");
+      expect(推进).not.toContain("退回上一步");
+    });
+
     it("补空：确认时旧值记进留痕、回执带撤销；撤回后改回空、记 ai_undo 前的留痕可查", async () => {
       await 改项目画像(乙, 项目id, { priceSense: "闻价止步" });
       const r = await 确认([条({}), 条({ 键: "priceSense", 名: "价格感知", 值: ["价格认可"], 现值: ["闻价止步"], 覆盖: true })]);
@@ -272,8 +287,8 @@ describe("取建议、确认落库（真库）", () => {
       expect(r.撤销).toBeUndefined();
       expect(r.推进).toContain("整次不能撤");
       expect(r.推进).toContain("画像项可在项目画像里逐项直接改");
-      expect(r.推进).toContain("请在项目看板（先切到看板）把这张卡往前一列拖");
-      expect(r.推进).not.toContain("更多");
+      expect(r.推进).toContain("请在项目页节点卡的“更多”里点“退回上一步”");
+      expect(r.推进).not.toContain("看板");
     });
 
     it("X 卡的号配 Y 项目撤不了：以留痕里的项目为准，Y 不动", async () => {
@@ -794,10 +809,10 @@ describe("取建议、确认落库（真库）", () => {
         if (!r.ok) throw new Error("确认没成");
         const 留 = JSON.parse((await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply", entityId: "project_profile" } })).detail!);
         const 假 = { kind: "project_profile", customerId: "", projectId: 项目id, 号: 留.画像.号 };
-        expect(await 撤回画像卡(我(), 假 as never)).toEqual({ ok: false, error: "这次写入已自动推进了节点，整次不能撤。画像项可在项目画像里逐项直接改；这次推进的节点你是项目负责人，请在项目看板（先切到看板）把这张卡往前一列拖回（只能在同一大阶段内往前退，跨阶段不能退）" });
+        expect(await 撤回画像卡(我(), 假 as never)).toEqual({ ok: false, error: "这次写入已自动推进了节点，整次不能撤。画像项可在项目画像里逐项直接改；这次推进的节点你是项目负责人，请在项目页节点卡的“更多”里点“退回上一步”（只能在同一大阶段内往前退，跨阶段不能退）" });
         // 项目已转给别人：下一步改成找现在的负责人
         await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id } });
-        expect(await 撤回画像卡(我(), 假 as never)).toMatchObject({ ok: false, error: expect.stringContaining("画像项请找 d2-bing 在项目画像里逐项直接改；这次推进的节点请找项目负责人 d2-bing（或系统管理员）在项目看板") });
+        expect(await 撤回画像卡(我(), 假 as never)).toMatchObject({ ok: false, error: expect.stringContaining("画像项请找 d2-bing 在项目画像里逐项直接改；这次推进的节点请找项目负责人 d2-bing（或系统管理员）在项目页节点卡") });
       });
 
       it("撤不掉③：这一项写入后被别人改过，写明谁、几点、改成了什么；查不到人只写现值", async () => {
@@ -821,19 +836,19 @@ describe("取建议、确认落库（真库）", () => {
         };
         const 改角色 = (bizRole: string) => prisma.entMember.update({ where: { userId: 乙.id }, data: { bizRole } });
         const 带推进 = async () => { mocks.推到 = ["下一节点"]; const r = await 确认([条({})]); if (!r.ok) throw new Error("确认没成"); };
-        const 退节点 = "这次推进的节点你是项目负责人，请在项目看板（先切到看板）把这张卡往前一列拖回（只能在同一大阶段内往前退，跨阶段不能退）";
+        const 退节点 = "这次推进的节点你是项目负责人，请在项目页节点卡的“更多”里点“退回上一步”（只能在同一大阶段内往前退，跨阶段不能退）";
 
-        it("1 节点退回入口：不再指向节点卡「更多」，写项目看板往前一列拖；取撤销态里的推进话同一句", async () => {
+        it("1 节点退回入口：不再指向节点卡「更多」，写节点卡「更多」里的退回上一步；取撤销态里的推进话同一句", async () => {
           await 带推进();
           const 态 = (await 取撤销态(我(), await 审号()))!;
           expect(态.指引.推进).toBe(`画像项可在项目画像里逐项直接改；${退节点}`);
-          expect(态.指引.推进).not.toMatch(/更多|改回进程/);
+          expect(态.指引.推进).not.toMatch(/看板|拖|改回进程/);
         });
 
         it("2 ② 带推进 + 公海：能领 / 自己放的 / 角色不能领，各写各的", async () => {
           await 带推进();
           const 审 = await 审号();
-          const 后 = "这次推进的节点，领取后由项目负责人或系统管理员在项目看板（先切到看板）把这张卡往前一列拖回（只能在同一大阶段内往前退，跨阶段不能退）";
+          const 后 = "这次推进的节点，领取后由项目负责人或系统管理员在项目页节点卡的“更多”里点“退回上一步”（只能在同一大阶段内往前退，跨阶段不能退）";
           const 后能领 = 后.replace("领取后由项目负责人或系统管理员", "领取后你就能");
           await 放公海(false);
           expect((await 取撤销态(我(), 审))!.指引.推进).toBe(`项目在公海，领取（或分配）后可在项目画像里逐项直接改画像项；${后能领}`);
@@ -907,20 +922,20 @@ describe("取建议、确认落库（真库）", () => {
           expect(失权.指引.改过.budgetLevel).toMatch(/^d2-bing \d\d-\d\d \d\d:\d\d 改过，现在是「预算不足」。请找改它的 d2-bing 改回来（在项目画像里改这一项）；他改不了的，找 系统管理员 在项目画像里直接改$/);
         });
 
-        it("8 ② 推进「找谁拖回」：现负责人名字看得到项目与否都写；系统管理员看别人的写第三人称", async () => {
+        it("8 ② 推进「找谁退回」：现负责人名字看得到项目与否都写；系统管理员看别人的写第三人称", async () => {
           await 带推进();
           const 审 = await 审号();
           await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 丙.id } });
           // 乙（写入人）项目转走后：名字写出来
           const 转后 = (await 取撤销态(我(), 审))!;
-          expect(转后.指引.推进).toBe("画像项请找 d2-bing 在项目画像里逐项直接改；这次推进的节点请找项目负责人 d2-bing（或系统管理员）在项目看板（先切到看板）把这张卡往前一列拖回（只能在同一大阶段内往前退，跨阶段不能退）");
+          expect(转后.指引.推进).toBe("画像项请找 d2-bing 在项目画像里逐项直接改；这次推进的节点请找项目负责人 d2-bing（或系统管理员）在项目页节点卡的“更多”里点“退回上一步”（只能在同一大阶段内往前退，跨阶段不能退）");
           // 看不到项目：负责人名照写（P-界面-74 ①），和转走那句一致
           const 句 = 推进下一步({ 能管: false, 能看: false, 负责人名: "d2-bing", 能领: false, 自己放的: false });
-          expect(句).toContain("请找项目负责人 d2-bing（或系统管理员）在项目看板");
-          expect(推进下一步({ 能管: false, 能看: false, 负责人名: null, 能领: false, 自己放的: false })).toContain("这次推进的节点请找项目负责人（或系统管理员）在项目看板");
-          expect(推进下一步({ 能管: false, 能看: true, 负责人名: "d2-bing", 能领: false, 自己放的: false })).toContain("这次推进的节点请找项目负责人 d2-bing（或系统管理员）在项目看板");
+          expect(句).toContain("请找项目负责人 d2-bing（或系统管理员）在项目页节点卡");
+          expect(推进下一步({ 能管: false, 能看: false, 负责人名: null, 能领: false, 自己放的: false })).toContain("这次推进的节点请找项目负责人（或系统管理员）在项目页节点卡");
+          expect(推进下一步({ 能管: false, 能看: true, 负责人名: "d2-bing", 能领: false, 自己放的: false })).toContain("这次推进的节点请找项目负责人 d2-bing（或系统管理员）在项目页节点卡");
           // 系统管理员看别人的：写「你有权限直接…，也可找项目负责人 X」
-          expect(推进下一步({ 能管: true, 负责人名: "d2-bing", 能领: false, 自己放的: false })).toBe("画像项可在项目画像里逐项直接改；这次推进的节点你有权限直接在项目看板（先切到看板）把这张卡往前一列拖回（只能在同一大阶段内往前退，跨阶段不能退），也可找项目负责人 d2-bing 拖");
+          expect(推进下一步({ 能管: true, 负责人名: "d2-bing", 能领: false, 自己放的: false })).toBe("画像项可在项目画像里逐项直接改；这次推进的节点你有权限直接在项目页节点卡的“更多”里点“退回上一步”（只能在同一大阶段内往前退，跨阶段不能退），也可找项目负责人 d2-bing 退");
         });
 
         it("10 R8 口径：拿回项目话写客户详情「更多操作」里的「项目转让」+ P-转-01 四种人；改过人就是现负责人合一句；公海去掉「也可请改它的」", () => {
@@ -1004,7 +1019,7 @@ describe("取建议、确认落库（真库）", () => {
           await prisma.entMember.create({ data: { userId: 管.id, bizRole: "director" } });
           const 给管 = (await 取撤销态(管, 审))!;
           expect(给管).toMatchObject({ 本人: false, 可撤: false });
-          expect(给管.指引.推进).toContain("项目看板");
+          expect(给管.指引.推进).toContain("点“退回上一步”");
           expect((await 取撤销态(我(), 审))!.本人).toBe(true);
         });
       });

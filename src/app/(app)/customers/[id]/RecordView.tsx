@@ -78,6 +78,7 @@ import PoolRatingChip from "@/components/PoolRatingChip";
 import StarButton from "./StarButton";
 import AiCost, { useAiOutOfCredits } from "@/components/AiCost";
 import { toggleTask, deleteTask, deleteFollowUp, completePlan, deletePlan, 撤销记一笔 } from "./actions"; import { useQuickSave } from "./useQuickSave";
+import { 给人看的错, 认动作错 } from "@/lib/action-error";
 import { ContactRemoveInline } from "./useContactRemoval";
 import { useTransferConfirm } from "../useTransferConfirm";
 import { 最近一条已发生的 } from "@/lib/enterprise/transfer-ref";
@@ -206,7 +207,7 @@ export default 看别人时收(function RecordView({
   能转让客户 = true,
   只读能转让 = false,
   转让待分配话 = null,
-  移交中 = null,
+  移交中 = null, 离职等 = null,
   转让不给话 = null,
   转让要申请 = false,
   自动分配,
@@ -550,7 +551,8 @@ export default 看别人时收(function RecordView({
     set勾选态((s) => ({ ...s, [t.id]: 完成 }));
     if (完成) set留着((s) => (s.includes(t.id) ? s : [...s, t.id]));
     // 被服务端挡了（权限、这条已经不在了）回 ok:false，不是抛错：照样当没改成，不提示成功（PR10a）；原因就地写在这一行
-    const r = await toggleTask(t.id, 完成).catch(() => ({ ok: false as const, error: "没改成，再试一次" }));
+    let 没连上 = false; // 断着网不能刷新：一刷整页打不开
+    const r = await toggleTask(t.id, 完成).catch((e) => { 没连上 = 认动作错(e) === "网络"; return { ok: false as const, error: 给人看的错(e, "没改成，再试一次") }; });
     if (!r.ok) {
       // 勾选回到服务端的样子：勾完成没成 → 不划线、不收起；撤销没成 → 还是已完成，照常过几秒收起
       set勾选态((s) => {
@@ -560,7 +562,7 @@ export default 看别人时收(function RecordView({
       if (完成) set留着((s) => s.filter((x) => x !== t.id));
       else 排收起(t.id);
       报待办错(t.id, r.error || "没改成，再试一次");
-      router.refresh();
+      if (!没连上) router.refresh();
       return;
     }
     router.refresh();
@@ -570,7 +572,7 @@ export default 看别人时收(function RecordView({
       话: `「${t.title}」已完成`,
       毫秒: Math.max(留秒 * 1000, 8000),
       撤销: async () => {
-        const u = await toggleTask(t.id, false).catch(() => ({ ok: false as const, error: "没改回来，再试一次" }));
+        const u = await toggleTask(t.id, false).catch((e) => ({ ok: false as const, error: 给人看的错(e, "没改回来，再试一次") }));
         if (u.ok) {
           set勾选态((s) => ({ ...s, [t.id]: false }));
           set留着((s) => s.filter((x) => x !== t.id));
@@ -659,7 +661,7 @@ export default 看别人时收(function RecordView({
   const 现计划 = plan && plan.id !== 刚完成 ? plan : null;
   async function 完成计划(p: Pick<NonNullable<typeof plan>, "id" | "subject">, 顺带?: string, 已完成 = false, 这次排的?: string, 欠附件?: boolean) {
     if (!已完成) {
-      const result = await completePlan(p.id).catch(() => ({ ok: false as const, error: "计划完成失败，请稍后重试" }));
+      const result = await completePlan(p.id).catch((e) => ({ ok: false as const, error: 给人看的错(e, "计划完成失败，请稍后重试") }));
       if (!result.ok) return void 说计划({ 话: result.error, 错: true });
     }
     if (!欠附件) router.refresh(); // 有附件没传上：留给补传成功后刷（T-1262）
@@ -672,7 +674,7 @@ export default 看别人时收(function RecordView({
       话,
       毫秒: 8000,
       撤销: async () => {
-        const result = await completePlan(p.id, false).catch(() => ({ ok: false as const, error: "计划恢复失败，请稍后重试" }));
+        const result = await completePlan(p.id, false).catch((e) => ({ ok: false as const, error: 给人看的错(e, "计划恢复失败，请稍后重试") }));
         if (result.ok) { set计划话(null); set刚完成(null); }
         const 删 = result.ok && 这次排的
           ? await deletePlan(这次排的).catch(() => ({ ok: false as const, error: "请稍后重试" }))
@@ -1069,7 +1071,7 @@ export default 看别人时收(function RecordView({
     );
     const 号码行 = (k: string, v: ReactNode, key?: string, 主号 = false) => (
       /* 号码本身一整串不拆，比整格还宽才在里面断 */
-      <div key={key} className="rec-contact-line rec-contact-num" title={k} data-plain={(c.号码们 ? c.号码们.length : 老号.length) === 1 && /^(手机|电话)/.test(k) ? "" : undefined}>
+      <div key={key} className="rec-contact-line rec-contact-num" data-plain={(c.号码们 ? c.号码们.length : 老号.length) === 1 && /^(手机|电话)/.test(k) ? "" : undefined}>
         <span className="rec-contact-k" title={k}>{k}</span>
         <span className="rec-contact-nv">
           <span className="rec-contact-v">{v}</span>
@@ -1726,7 +1728,7 @@ export default 看别人时收(function RecordView({
                   <span className="rec-owner-name">{customer.salesOwnerName ?? (企业 ? <span className="rec-field-empty" title="未分配">{空值符}</span> : <span className="rec-field-empty">未分配</span>)}</span>
                   {摆转让 && <WhyOff why={转让灰}><Button type="link" size="small" className="rec-owner-transfer" disabled={!!转让灰} onClick={开客户转让}>转让</Button></WhyOff>}
                 </div>
-                {移交中 && !视图中 && <HandoverWaiting {...移交中} />}
+                {移交中 && !视图中 && <HandoverWaiting {...移交中} />}{离职等 && 能转让 && !转让灰 && <div className="muted" data-testid="offboard-waiting">离职交接中，等「{离职等}」确认</div>}
               </div>
             )}
             {/* 历史负责人（企业版 D-36）：换过负责人才摆；悬停看每次谁转的、从谁到谁、什么时候。停用的人名字照旧显示 */}
@@ -2143,7 +2145,7 @@ export default 看别人时收(function RecordView({
           if (saved) router.refresh();
         }}
       />
-      <TransferBox open={转让开} 最近={最近一条已发生的(followUps)} 客户名={叫这位} 候选={转让候选} 无候选话={转让同线?.话 ?? null} 定向={指定定向} 标签线={认标签线(customer.bizLine, 企业)} 要申请={转让要申请} 作废天数={移交作废天数} 原因选项={转让原因?.选项 ?? []} 门槛={转让原因?.门槛} 草稿键={`转让:${customer.id}`} 取预览={取转走预览} 做={发转让} 自动={转让框自动} onClose={() => set转让开(false)} />
+      <TransferBox open={转让开} 最近={最近一条已发生的(followUps)} 客户名={叫这位} 候选={转让候选} 无候选话={转让同线?.话 ?? null} 定向={指定定向} 标签线={认标签线(customer.bizLine, 企业)} 要申请={转让要申请} 提醒={离职等 ? `这位正在离职交接，转走后就不交给「${离职等}」了` : null} 作废天数={移交作废天数} 原因选项={转让原因?.选项 ?? []} 门槛={转让原因?.门槛} 草稿键={`转让:${customer.id}`} 取预览={取转走预览} 做={发转让} 自动={转让框自动} onClose={() => set转让开(false)} />
       {头部框 && (
         <Modal open title={`${头部框 === "关联客户" && 去项目跟进 ? 客户详情左栏.关联 : 客户头部框叫法[头部框]} · ${叫这位}`} footer={null} width={头部框 === "转让" ? 480 : 640} onCancel={() => set头部框(null)}>
           {头部框 === "管理联系人" && (

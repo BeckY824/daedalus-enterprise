@@ -19,7 +19,7 @@ import { 生效组织规则 } from "../project/org-rules-store";
 import { 有效线索节点 } from "../project/stage-gates";
 import { 认金额, 金额字带币 } from "../money-input";
 import { 在潜客培育, 潜客不出卡话, 有等着判的, 读线索验证, 待我复核的 } from "../project/lead-verify";
-import { 算判无效预告 } from "../project/lead-verify-terminate";
+import { 推进卡提示 } from "./project-node-hints";
 import { 隐藏潜客培育开着 } from "../project/first-node-db";
 import { 可选项 } from "../enterprise/dict";
 import { 收手写 } from "../enterprise/reason-write";
@@ -214,17 +214,15 @@ export const 项目写工具: Tool[] = ([
         const 话 = !e.ok ? e.error : "推不过去";
         return { summary: `推不过去：${话}`, data: { error: 找.行.length > 1 ? `找到 ${找.行.length} 个，都推不到「${目标}」：${话}` : 话 } };
       }
-      const 类们 = (await 异常类别字典()).filter((c) => c.active).map((c) => c.name);
+      const 类行 = (await 异常类别字典()).filter((c) => c.active), 类们 = 类行.map((c) => c.name);
       const 类 = str(a.异常类别, 30);
       // 聊天里明说了签约日期就预填；格式不对 / 未来的不收（卡上让人补）
       const 日原 = str(a.签约日期, 20);
       const 日 = 日原 && 认签约日期(日原, new Date()).ok ? 日原 : "";
       if (类 && !类们.includes(类)) return { summary: "异常类别不认得", data: { error: `没有异常类别「${类}」，可选：${类们.join(" / ")}` } };
       const 到of = new Map(能.map((x) => [x.p.id, x.认.ok ? x.认.到 : null]));
-      // 判无效的预告：服务端按 改送市场复核 同一套判法算好带进卡（市场成员负责 / 待分配 / 仅记录用 = 照旧直接结束），前端不另判
-      const 预告of = new Map<string, string>();
-      for (const x of 能) if (x.认.ok && x.认.到.result === "线索流失") 预告of.set(x.p.id, await 算判无效预告(x.p));
-      const 指 = 指向(能.map((x) => x.p), 找.露, (p) => ({ 到: 到of.get(p.id), 从阶段: p.phase, 从节点: p.node, ...(要填签约日期(p.phase, 到of.get(p.id), p.signDate) ? { 要签约日期: true } : {}), ...(预告of.has(p.id) ? { 判无效预告: 预告of.get(p.id) } : {}) }));
+      const 提示 = await 推进卡提示(能, 类行);
+      const 指 = 指向(能.map((x) => x.p), 找.露, (p) => ({ ...提示.财务(p.id), 到: 到of.get(p.id), 从阶段: p.phase, 从节点: p.node, ...(要填签约日期(p.phase, 到of.get(p.id), p.signDate) ? { 要签约日期: true } : {}), ...提示.预告(p.id) }));
       return 出卡(ctx, "project_node", 指.客户, { ...指.args, 目标, 原因: a.原因, 异常类别: 类, 异常类别们: 类们, 签约日期: 日, reason: a.reason, ...(收手写() ? { 手写门槛: await 读原因门槛() } : {}) });
     },
   },

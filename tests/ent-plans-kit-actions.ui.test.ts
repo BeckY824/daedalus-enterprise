@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "ent-plans-kit-actions", setup(b) {
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
-  stub(/(customers\/\[id\]\/|^\.\/)actions$/, "const 记=(名,参)=>{if(window.__断网)throw new TypeError('Failed to fetch');(window.__calls??=[]).push([名,...参]);return {ok:true}};export const toggleTask=async(...a)=>记('toggleTask',a),completePlan=async(id,完成=true)=>记('completePlan',[id,完成]),deletePlan=async(...a)=>记('deletePlan',a),deleteTask=async(...a)=>记('deleteTask',a),saveFollowUp=async()=>({ok:true}),撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});");
+  stub(/(customers\/\[id\]\/|^\.\/)actions$/, "const 记=(名,参)=>{if(window.__断网)throw new TypeError('Failed to fetch');if(window.__挡)return {ok:false,error:window.__挡};(window.__calls??=[]).push([名,...参]);return {ok:true}};export const toggleTask=async(...a)=>记('toggleTask',a),completePlan=async(id,完成=true)=>记('completePlan',[id,完成]),deletePlan=async(...a)=>记('deletePlan',a),deleteTask=async(...a)=>记('deleteTask',a),saveFollowUp=async()=>({ok:true}),撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true});");
   stub(/customers\/\[id\]\/(PlanForm|TaskForm)$/, "export default function C(p){return p.open&&p.record?<div data-testid='edit-form'>{p.record.id}</div>:null}");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -125,11 +125,18 @@ for (const 嵌入 of [false, true]) {
     await expect.poll(() => 行错话(page)).toBe("没删掉，请重试");
     expect(errors).toEqual([]); await page.close();
   });
-  it(`${嵌入 ? "抽屉" : "计划页"}：断网点完成，勾退回并写原因`, async () => {
+  it(`${嵌入 ? "抽屉" : "计划页"}：服务端回了原因，行上照写原因`, async () => {
+    const { page, errors } = await 打开(1280, 嵌入);
+    await page.evaluate(() => { (window as unknown as { __挡: string }).__挡 = "只有负责人能完成"; });
+    await page.getByRole("button", { name: "标完成：回访late" }).click();
+    await expect.poll(() => 行错话(page)).toBe("只有负责人能完成");
+    expect(errors).toEqual([]); await page.close();
+  });
+  it(`${嵌入 ? "抽屉" : "计划页"}：断网点完成，勾退回、行上写是网络`, async () => {
     const { page, errors } = await 打开(1280, 嵌入);
     await 断网(page);
     await page.getByRole("button", { name: "标完成：回访late" }).click();
-    await expect.poll(() => 行错话(page)).toBe("没完成成，刷新看看");
+    await expect.poll(() => 行错话(page)).toBe("网络断了一下，没连上服务器，请检查网络后再试");
     expect(await 行(page, "回访late").getAttribute("data-state")).toBeNull();
     expect(errors).toEqual([]); await page.close();
   });

@@ -26,6 +26,8 @@ import { 算进了 } from "./cancel-revert";
 import { beijingDay } from "@/lib/business-clock";
 import { 写订单金额, 没确认, 已核取消话 } from "./order-write";
 import { 过节点订单低价话, 订单金额带到预计 } from "./platform-amount";
+import { 名字号打码 } from "@/lib/name-phone";
+import { 有打码样子 } from "@/lib/enterprise/name-restore";
 import { 只财务话, 作废批次话, 作废不能加单话, 进批锁话, 有到账不能作废话, 流水号重复话, 没开话, 批不在话, 到账不在话, 别人先点话, 到账多了话, 已结清话 } from "./platform-words";
 export { 只财务话, 作废批次话, 作废不能加单话, 进批锁话, 有到账不能作废话, 流水号重复话 };
 
@@ -120,8 +122,8 @@ export async function 填订单金额(me: 操作人, projectId: string, x: { amo
 }
 
 /** 留下的金额：空、0 = 没约定；认不出 = undefined */
-const 留下 = (v: unknown): number | null | undefined => (v == null || v === 0 ? null : (正数(v) ?? undefined));
-const 留下不对话 = "留下的金额要大于 0；没约定就空着";
+const 留下 = (v: unknown): number | null | undefined => (v == null ? null : v === 0 ? 0 : (正数(v) ?? undefined));
+const 留下不对话 = "留下的金额不能小于 0；没约定就空着";
 const 零要确认话 = "留下 0 元等于这单一分不留，要清掉请再确认一次";
 const 清掉要确认话 = "填一下留下多少；要清成没有点「清掉」";
 const 留下超了话 = "留下的金额不能比订单金额大";
@@ -146,9 +148,9 @@ export async function 确认平台单取消(me: 操作人, projectId: string, x:
     const f = await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { platformOrder: true, orderAmount: true, orderCurrency: true, cancelStatus: true } });
     if (!f?.platformOrder) return 拒("这一单不是平台单");
     if (f.cancelStatus === "已核") return 拒(别人先点话);
-    if (keep != null && f.orderAmount == null) return 拒(没填订单额话);
-    if (keep != null && x.currency !== f.orderCurrency) return 拒(币种变了话);
-    if (keep != null && 分(keep) > 分(f.orderAmount!)) return 拒(留下超了话);
+    if (keep && f.orderAmount == null) return 拒(没填订单额话);
+    if (keep && x.currency !== f.orderCurrency) return 拒(币种变了话);
+    if (keep && 分(keep) > 分(f.orderAmount!)) return 拒(留下超了话);
     const n = (await tx.entProjectFinance.updateMany({ where: { projectId: p.id, cancelStatus: f.cancelStatus }, data: { cancelStatus: "已核", cancelKeepAmount: keep, cancelKeepCurrency: keep == null ? null : f.orderCurrency, cancelById: me.id, cancelAt: 现在 } })).count;
     if (n !== 1) return 拒(别人先点话);
     await 记(tx, me, "Project", p.id, "platform-cancel", `确认了平台单取消（${p.name}）`);
@@ -165,16 +167,16 @@ export async function 改平台单留下金额(me: 操作人, projectId: string,
   const { p } = 头;
   const keep = 留下(x?.keep);
   if (keep === undefined) return 拒(留下不对话);
-  // 空着和 0 都是「清成没有」，要明说
-  if (keep == null && x?.清掉 !== true) return 拒(清掉要确认话);
+  // 清成没有、改成一分不留（0）都要明说
+  if (!keep && x?.清掉 !== true) return 拒(清掉要确认话);
   return 头.写(() => 查完再写(async (tx) => {
     const f = await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { orderAmount: true, orderCurrency: true, cancelStatus: true, cancelKeepAmount: true } });
     if (f?.cancelStatus !== "已核") return 拒("这一单还没核过取消");
     if (await 看全部(() => 算进了(tx, p.id))) return 拒("这单已算进有确认到账的结算批次，要改请先撤到账");
     // 批次页（界面-07）的入参还没带币种：带了就核
-    if (keep != null && f.orderAmount == null) return 拒(取消时没填额话);
-    if (keep != null && x.currency !== undefined && x.currency !== f.orderCurrency) return 拒(币种变了话);
-    if (keep != null && 分(keep) > 分(f.orderAmount!)) return 拒(留下超了话);
+    if (keep && f.orderAmount == null) return 拒(取消时没填额话);
+    if (keep && x.currency !== undefined && x.currency !== f.orderCurrency) return 拒(币种变了话);
+    if (keep && 分(keep) > 分(f.orderAmount!)) return 拒(留下超了话);
     if (!还是那个数(x.看到留下, f.cancelKeepAmount)) return 拒(别人先点话);
     const n = (await tx.entProjectFinance.updateMany({ where: { projectId: p.id, cancelStatus: "已核", cancelKeepAmount: f.cancelKeepAmount }, data: { cancelKeepAmount: keep, cancelKeepCurrency: keep == null ? null : f.orderCurrency, cancelById: me.id } })).count;
     if (n !== 1) return 拒(别人先点话);
@@ -239,8 +241,14 @@ const 编号们 = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x 
 export async function 建批次(me: 操作人, x: 建批入参): Promise<结果 & { id?: string }> {
   const 头 = await 财务开头(me);
   if (!头.ok) return 头;
-  const platform = 字(x?.platform, 50);
+  let platform = 字(x?.platform, 50);
   if (!platform) return 拒("写一下是哪个平台");
+  if (有打码样子(platform)) {
+    // 下拉里选的是打过码的平台名（T-1200）：按已有批次换回原字，认不出或对上两个不写
+    const 原 = (await prisma.entPlatformSettle.findMany({ distinct: ["platform"], select: { platform: true } })).map((r) => r.platform).filter((p) => 名字号打码(p) === platform);
+    if (原.length !== 1) return 拒("平台名里的号码是打了码的（带 ****），认不出原号。请填完整名字");
+    platform = 原[0];
+  }
   if (!是币种(x.currency)) return 拒("币种不认得");
   const currency = x.currency, ids = 编号们(x.projectIds);
   if (!ids.length) return 拒("至少选一个订单");

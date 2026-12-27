@@ -22,6 +22,9 @@ import { 状态 as 划转状态 } from "./legacy-transfer";
 import { 待核取消们 } from "@/lib/project/finance-board/cancel-pending";
 import { 能办 } from "./finance-people";
 import { 读组织 } from "./org";
+import { 在职负责人或上级 } from "./org-core";
+import { 能处理 } from "./share-confirm-who";
+import { 关着办不了, 财务关着话 } from "./finance-off";
 
 export type 消息现况 = { 态: "要办" | "已办" | "只看"; 话?: string };
 
@@ -124,7 +127,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   const 出: Record<string, 消息现况> = Object.fromEntries(行们.map((r) => [r.id, 只看]));
   if (!行们.length) return 出;
   // 只认自己的消息
-  const 底 = await 分段查(行们.map((r) => r.id), (段) => prisma.entNotice.findMany({ where: { userId: me.id, id: { in: 段 } }, select: { id: true, dedupeKey: true, title: true, body: true, createdAt: true } }));
+  const 底 = await 分段查(行们.map((r) => r.id), (段) => prisma.entNotice.findMany({ where: { userId: me.id, id: { in: 段 } }, select: { id: true, kind: true, dedupeKey: true, title: true, body: true, createdAt: true } }));
 
   type 条 = { id: string; 件: string; 二: string; 建: Date; 题: string; 文: string; 键: string };
   const 组 = new Map<string, 条[]>();
@@ -157,7 +160,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     { t: "handover", ids: 件们("交接"), id: "id", s: "status", by: "doneById", x: "toUserId", from: "EntHandover" },
     { t: "merge", ids: 件们("合并"), id: "id", s: "status", from: "EntMergeRequest" },
     { t: "approver", ids: 件们("合并"), id: "requestId", s: "status", from: "EntMergeApprover", 尾: { sql: `"requestId" IN (${问号(件们("合并").length)}) AND "userId" = ?`, 参: [me.id] } },
-    { t: "share", ids: 件们("共享"), id: "projectId", s: "state", by: "decidedById", from: "EntShareConfirm" },
+    { t: "share", ids: 件们("共享"), id: `c."projectId" || ''`, s: "c.state", by: `c."decidedById"`, x: `c."creatorId" || '|' || COALESCE(k."salesOwnerId", '')`, from: `EntShareConfirm c JOIN Customer k ON k."id" = c."customerId"`, 尾: { sql: `c."projectId" IN (${问号(件们("共享").length)})`, 参: [] } },
     { t: "repeat", ids: 件们("重复"), id: "id", s: "status", from: "EntRepeatTodo" },
     { t: "invoice", ids: 件们("开票"), id: "id", s: "status", by: "handledById", from: "EntInvoiceRequest" },
     { t: "refund", ids: 件们("退款"), id: "id", s: "status", by: "confirmedById", from: "EntRefund" },
@@ -182,7 +185,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   const 一 = (t: string, id: string) => 状(t, id)[0];
 
   // 项目一句查完：分配、超时、指定回复、底价、提成、下一步到期都从这份认
-  const 项目ids = [...new Set([...分项目ids, ...件们("超时", "指定回复", "底价", "汇率", "待判定", "提成底价"), ...[...旧到期].filter((x) => x.型 === "next").map((x) => x.id)])];
+  const 项目ids = [...new Set([...分项目ids, ...件们("超时", "指定回复", "底价", "汇率", "待判定", "提成底价"), ...条们("验证").filter((x) => 销售步.includes(x.二)).map((x) => x.件), ...[...旧到期].filter((x) => x.型 === "next").map((x) => x.id)])];
   const 项目们 = new Map(await 读项目们(项目ids));
   await 判到期(me.id, 旧到期, 合并, 出, 现在, 项目们);
 
@@ -218,6 +221,15 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     return !我的 || 我的 === "待同意" ? 要办 : 已办(我的 === "同意" ? "已同意" : "已处理");
   });
   单("共享", "share", "待确认", { 已同意: "已同意", 已拒绝: "已拒绝", 已作废: "已作废" });
+  // 满 90 分钟的提醒也发给建的人、负责人的上级：点不了同意的只看
+  const 等确认 = 条们("共享").filter((x) => 出[x.id].态 === "要办");
+  if (等确认.length) {
+    const org = await 读组织();
+    for (const x of 等确认) {
+      const [建的人, 客户负责人] = (一("share", x.件)?.x ?? "").split("|");
+      if (!能处理(org, me.id, 客户负责人 || null, 建的人)) 出[x.id] = 只看;
+    }
+  }
   单("重复", "repeat", "待选");
   单("开票", "invoice", "待开", { 已开: "已开票", 已退回: "已退回", 已撤回: "已撤回" });
   单("退款", "refund", "待确认");
@@ -257,6 +269,15 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     const 待 = 一("verify", x.件)?.s;
     return 待 && (销售步.includes(x.二) ? 销售步 : 复核步).includes(待) ? 要办 : 已办("已处理");
   });
+  // 销售那两步归现在的负责人（停用了归上级，同发通知那处）：项目转走了，原负责人那条不再算要办
+  const 换了人 = 条们("验证").filter((x) => {
+    const p = 项目们.get(x.件);
+    return 销售步.includes(x.二) && 出[x.id].态 === "要办" && !!p && p.ownerId !== me.id;
+  });
+  if (换了人.length) {
+    const org = await 读组织();
+    for (const x of 换了人) if (!在职负责人或上级(org, 项目们.get(x.件)!.ownerId).includes(me.id)) 出[x.id] = 已办("已转走");
+  }
   判("放行", (x) => (一("ship", x.件)?.s === "待放行" ? 要办 : 已办("已处理")));
   判("备货", (x) => (一("ship", x.件)?.s === "待备货" ? 要办 : 已办("已处理")));
   判("代办", (x) => { const r = 一("ship", x.件); return r && r.s === x.二 && !r.by && 真(r.x) ? 要办 : 已办("已处理"); });
@@ -347,6 +368,8 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     const { 待, 结 } = 分堆(申请们, 驳过的(状("arej", x.件).filter((r) => 窗内(r.by))), new Set(状("aback", x.件).map((r) => r.s!)), 时刻(无效于));
     return 认在等的([{ id: x.id, dedupeKey: x.键, createdAt: x.建 }], x.件, 待, 结, 现在.getTime()).size ? 要办 : 已办("已处理");
   });
+  // 财务板块关着：这类事现在办不了，没办完的降为只看；办完了的照旧说已办
+  for (const r of 底) if (出[r.id].态 !== "已办" && 关着办不了(r)) 出[r.id] = { 态: "只看", 话: 财务关着话 };
   return 出;
 }
 

@@ -17,6 +17,8 @@ import { 时间 } from "./follow-mine";
 import { 统计起算客户条件 } from "../enterprise/stats-start";
 import type { ToolContext } from "./tool-context";
 import { 公海页位数 } from "./pool-page-scope";
+import { statusLabel } from "../business-config";
+import { FOLLOW_STATUSES } from "../constants";
 
 const 不只本人 = /我们|咱们|团队|下属|手下|同事|部门|小组|我这?组|大家|别人|他人|其他人|所有人|全公司|公司|公海|每个|各|谁|看得?[到见]|能看|可见|权限|排名|对比|相比|建的|建档|创建|录的|录入|导入/;
 const 我负责 = { 条件: (我: string) => ({ salesOwnerId: 我, pool: { is: null } }) satisfies Prisma.CustomerWhereInput };
@@ -80,3 +82,9 @@ export const 查客户表口径 = (ctx: Pick<ToolContext, "userId" | "问题" | 
   企业版() && 表 === "客户" && !点了别人 && 问的是我的客户(ctx.问题, ctx.b.customer) ? 我负责.条件(ctx.userId) : undefined;
 /** 问自己查出 0 位时给人看的话（run.ts 空查询照这句答，不说「未找到」）；起算话 = 起算说明话，设了数据核算起始时间时要说明从哪天起算，不然人以为名下真没有 */
 export const 本人零位话 = (带条件: boolean, 起算话 = ""): string => `${带条件 ? "您负责的客户里，符合这次条件的有" : "您负责的客户有"} 0 位（不含公海）${起算话}。`;
+
+/** 跟进状态写了个没有的值：说写错了，不照着查出「0 位」（T-1236）。query_records 那边由 query.ts 的取值表挡 */
+export function 跟进状态写错(写的: string, 值: string, b: Parameters<typeof statusLabel>[0]) {
+  if (!值 || (FOLLOW_STATUSES as readonly string[]).includes(值)) return null;
+  return { summary: "跟进状态写错了", data: { error: `跟进状态没有「${写的}」这个取值，这次没有查。只能是：${FOLLOW_STATUSES.map((v) => statusLabel(b, v)).join(" / ")}。用正确的值再查；认不准就告诉用户这个状态写错了，不要说查到 0 位` } };
+}

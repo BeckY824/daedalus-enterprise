@@ -9,7 +9,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
-import { 默认异常类别id } from "../db";
+import { 取消类别 } from "./states";
 import { 看得到金额 } from "../fee-values";
 import { 财务名单们 } from "../finance-required-db";
 import { 财务板块开着 } from "./switch";
@@ -34,6 +34,7 @@ export const 登记话 = {
   币种不对: "币种要和那笔到账一样",
   平台单: "平台单不在这里退款",
   超了: "超过了现在能退的金额",
+  登记过: "这笔已经登记过一张退款，等财务确认，不会再多出一张",
   变更不对: "这次合同变更不能用来退款，刷新再看",
   别人先点: "已经被别人处理了，刷新看看",
 } as const;
@@ -44,7 +45,7 @@ const 理原因 = (x: unknown): string | null => { const s = typeof x === "strin
 /** 这次改合同是往下减钱的 */
 export const 是减款 = (c: { kind: string; oldAmount: number | null; newAmount: number | null }): boolean =>
   c.kind === "作废" || (c.kind === "补充协议" ? (c.newAmount ?? 0) < 0 : c.newAmount != null && c.oldAmount != null && c.newAmount < c.oldAmount);
-export const 取消类别: readonly string[] = [默认异常类别id["纠纷取消"], 默认异常类别id["作废"]];
+export { 取消类别 };
 export const 已取消项目 = (p: { result: string | null; exceptionCategoryId: string | null }): boolean => p.result === "异常状态" && 取消类别.includes(p.exceptionCategoryId ?? "");
 
 const 记日志 = (tx: Tx, me: 退款操作人, action: string, p: { id: string; name: string }, 话: string, 记: object, at: Date) =>
@@ -82,8 +83,15 @@ export async function 发起退款(me: 退款操作人, projectId: string, x: �
       if (!c || !是减款(c)) return 拒(登记话.变更不对);
     }
     const 占 = await tx.entRefund.findMany({ where: { projectId: id, status: "待确认" }, select: { paymentId: true, amount: true, currency: true } });
-    const 能 = (await 读能退(tx, id, 老))?.({ paymentId, amount, currency }, 占) ?? "不够";
-    if (能 !== "够") return 拒(能 === "不够" ? 登记话.超了 : 缺话(能)!);
+    const 盖 = await 读能退(tx, id, 老);
+    const 能 = 盖?.({ paymentId, amount, currency }, 占) ?? "不够";
+    if (能 !== "够") {
+      // 这笔到账已经有单在等：没那几张就够、且金额一样或一分不剩了 = 重复点；别的照旧说超了
+      const 在等 = 占.filter((x) => 原到账编号(x.paymentId) === 原到账编号(paymentId));
+      const 重复 = 能 === "不够" && 在等.length > 0 && 盖?.({ paymentId, amount, currency }, 占.filter((x) => !在等.includes(x))) === "够"
+        && (在等.some((x) => 分(x.amount) === 分(amount)) || 盖({ paymentId, amount: 0.01, currency }, 占) !== "够");
+      return 拒(重复 ? 登记话.登记过 : 能 === "不够" ? 登记话.超了 : 缺话(能)!);
+    }
     const kind = 变更id ? "减合同" : 已取消项目(p) || f?.cancelStatus === "已核" ? "取消订单" : "退多付";
     const r = await tx.entRefund.create({ data: { projectId: id, kind, paymentId, contractChangeId: 变更id, amount, currency, reason, byUserId: me.id } });
     单号 = r.id;

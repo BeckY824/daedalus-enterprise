@@ -1,5 +1,6 @@
 "use server";
 
+import { 验证待办跟人 } from "@/lib/enterprise/notice-sources";
 import { 交接跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 补来源 } from "@/lib/customer-extra-db";
 
@@ -407,6 +408,7 @@ export async function deactivateUser(id: string, transferToId: string, 方式: �
   }, { timeout: 30_000 });
 
   await 撤托管成员(id);
+  await 验证待办跟人(); // T-1276：停用转交换了项目负责人
   await 进公海挂靠通知(转走了.进公海客户); // 进公海关掉的挂靠申请，事务提交了再通知申请人（P-挂靠-01 / 02）
 
   const [被停, 接手] = await Promise.all([

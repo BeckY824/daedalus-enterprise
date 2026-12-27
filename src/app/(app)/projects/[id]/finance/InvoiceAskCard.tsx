@@ -48,9 +48,9 @@ function InvoiceAskCard({ projectId, 数据 }: { projectId: string; 数据: 开�
       {数据.没合同 && <div className="muted">这一单还没有合同金额</div>}
       {数据.申请们.map((x) => (
         <div key={x.id} data-testid="invoice-ask-row">
-          <b>{x.status}</b> {x.title} · {x.invoiceKind}{x.taxRate != null ? ` ${x.taxRate}%` : ""} · {金额(x.amount, x.currency)}
+          <b>{x.票已作废 ? "票已作废" : x.status}</b> {x.title} · {x.invoiceKind}{x.taxRate != null ? ` ${x.taxRate}%` : ""} · {金额(x.amount, x.currency)}
           {x.payerName && <div className="muted">付款方：{x.payerName}</div>}
-          {x.票已作废 && <div className="muted">对应的发票已作废{数据.申请们.some((o) => o.status === "待开") ? "，已有新申请在途" : ""}</div>}
+          {x.票已作废 && 数据.申请们.some((o) => o.status === "待开") && <div className="muted">已有新申请在途</div>}
           {x.提醒.length > 0 && <span className="muted">（{x.提醒.join("、")}）</span>}
           {x.returnReason && <div className="muted">退回原因：{x.returnReason}</div>}
           {x.status === "待开" && 数据.能撤 && <Button type="link" size="small" loading={忙 === x.id} onClick={() => void 办(x.id, () => 撤回开票申请Action(projectId, x.id))}>撤回</Button>}

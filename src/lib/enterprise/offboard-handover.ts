@@ -23,7 +23,7 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 
 export { 离职段 };
-import { 离职前了结旧转让, 旧转让作废通知, 作废前接手人, 不能处理离职, type 了结掉的 } from "@/lib/enterprise/offboard-void";
+import { 离职前了结旧转让, 旧转让作废通知, 作废前接手人, 加交接提示, 不能处理离职, type 了结掉的 } from "@/lib/enterprise/offboard-void";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 交接分出后只能销售, 名下有已分出的 } from "@/lib/enterprise/owner-sales-only";
 import { 交接跨线问题, 批两线问题 } from "@/lib/enterprise/owner-same-line";
@@ -81,7 +81,7 @@ export type 交接客户 = {
   /** 距最近一条有效沟通几天（北京自然日；E-945 二，口径见 handover-silence.ts）；没有有效沟通 = 没有这个字段，页面显示「—」 */
   沉默天数?: number;
   /** 停用时作废掉的转让原来选的接手人 id：这一行默认带出（T-1220） */
-  原接手?: string;
+  原接手?: string; 原定?: string;
 };
 /**
  * 一笔还在等接手人确认的离职交接（看板上这一行 / 这张卡显示「等 X 确认」，不能再交）：
@@ -96,7 +96,7 @@ export type 离职待交接 = {
   id: string;
   name: string;
   /** 他的直属上级（手填的）叫什么；没填 = null */
-  上级: string | null;
+  上级: string | null; 拒收过?: string[];
   /** 有一笔「全部交给」（或办离职时发起的老行）在等接手人确认：整张卡都不让再交，等确认或撤回 */
   交接中: boolean;
   /** 那笔「全部」的明细（交接中 = true 时有） */
@@ -292,7 +292,7 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date()): Promi
         其余: { 线索, 渠道, 主渠道, 待办 },
       });
     }
-    return 结果;
+    return 加交接提示(结果);
   });
 }
 

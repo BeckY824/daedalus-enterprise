@@ -452,7 +452,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
    * 分出去了（转走）停一会儿再关框；没分出去、同号协同要人读完：「建好」换成「知道了」，点了才关框、跳页
    */
   // 撞号确认卡点「是」时带上这次录入的渠道、联系人、原文（首条沟通 / 客户备注），服务端推给负责人
-  const 取录入材料 = () => ({ 渠道: d.项目.渠道 || d.客户.渠道 || null, 联系人: d.联系人.name, 原文: [d.跟进.content, d.项目.remark, d.客户.remark].map((x) => (x ?? "").trim()).filter(Boolean).join("\n") });
+  const 取录入材料 = () => ({ 渠道: d.项目.渠道 || d.客户.渠道 || null, 联系人: d.联系人.name, 备注: [d.项目.remark?.trim() && "项目备注", d.客户.remark?.trim() && `${b.customer}备注`].filter(Boolean) as string[], 原文: [d.跟进.content, d.项目.remark, d.客户.remark].map((x) => (x ?? "").trim()).filter(Boolean).join("\n") });
   const [建后话, set建后话] = useState<{ 话: string; 警: boolean } | null>(null);
   const [知道了, set知道了] = useState<(() => void) | null>(null);
   /** 「知道了」那颗键上的字：客户转走、我看不到这位客户了写「回客户列表」 */

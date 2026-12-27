@@ -29,6 +29,7 @@ import type { ToolContext } from "@/lib/agent/tool-context";
 import { 认意图 } from "@/lib/agent/intents";
 import { runAgent } from "@/lib/agent/run";
 import { resetDb } from "./reset";
+import { FOLLOW_STATUSES } from "@/lib/constants";
 
 const 现在 = new Date(1_700_013_600_000);
 const 我 = "t1232_me", 他 = "t1232_other", 空 = "t1232_zero";
@@ -153,5 +154,33 @@ describe("10 代词不当名字查", () => {
       expect(r.text, name).not.toContain("没有任何");
       expect(r.屏, name).not.toContain("没有任何");
     }
+  });
+});
+
+describe("T-1236 查找余项", () => {
+  it("搜「样品」：原词命中的先列，不被更新的「打样机」挤掉", async () => {
+    const c = await 建客户("编造丙公司", 我);
+    const 记 = (content: string, 秒: number) => prisma.followUp.create({ data: { customerId: c.id, ownerId: 我, type: "电话沟通", title: "", content, occurredAt: new Date(现在.getTime() - 秒 * 1000) } });
+    await 记("在等样品", 1000);
+    for (let i = 0; i < 16; i += 1) await 记(`打样机出故障 ${i}`, i);
+    const r = await 调("search_followups", { keyword: "样品" });
+    const d = r.data as { 总数: number; 记录: { 内容: string }[] };
+    expect(d.总数).toBe(17);
+    expect(d.记录).toHaveLength(15);
+    expect(d.记录[0].内容).toBe("在等样品");
+    expect(new Set(d.记录.map((x) => x.内容)).size).toBe(15);
+  });
+
+  it("没说哪家、哪位的电话不直达", () => {
+    for (const q of ["客户联系人电话", "公司联系人电话", "公司的联系人电话", "对方的电话", "这位的电话", "这位客户的电话", "那家公司的联系方式"]) expect([q, 认意图(q)]).toEqual([q, null]);
+    expect(认意图("编造甲公司联系人电话")?.调用[0].args).toEqual({ name: "编造甲公司" });
+  });
+
+  it("跟进状态写错：说写错了，不说 0 位", async () => {
+    const d = (await 调("search_customers", { followStatus: "意向很高很高", mine: true })).data as { error?: string; 本人零位?: string };
+    expect(d.error).toContain("没有「意向很高很高」这个取值");
+    expect(d.本人零位).toBeUndefined();
+    const 对 = (await 调("search_customers", { followStatus: FOLLOW_STATUSES[0].toString(), mine: true })).data as { error?: string };
+    expect(对.error).toBeUndefined();
   });
 });

@@ -15,7 +15,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 财务收件 } from "./finance-send";
 import { 能编辑项目, 是系统管理员 } from "@/lib/enterprise/permissions";
-import { 合同写, 凭证写 } from "@/lib/team-scope";
+import { 合同写, 凭证写, 看全部 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 签订合同已完成, 连带提示, 丢了, 丢单话 } from "./change-guard";
 import { 多合同开着 } from "../contracts-switch";
@@ -25,7 +25,7 @@ import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 财务板块开着 } from "./switch";
 import { 调平付款阶段, 后来签过加款, type 加回标记 } from "./stage-db";
 import { 查低价 } from "./price-db";
-import { 按身份写 } from "./write";
+import { 按身份写, 按单办, 看不到 } from "./write";
 import { 能走, 变更走向, 变更种类们, 金额改过话, type 变更状态 } from "./states";
 import { 发项目通知 } from "./owner-notify";
 
@@ -211,6 +211,7 @@ export async function 审变更(me: 合同操作人, changeId: string, x: { 同�
   return 结;
 }
 
+const 看不全提示 = "改完以后有要跟着办的事（退款、发票或提成），请看得到这个项目的人核对";
 /** 上传签好件：签回的金额、币种和审过的一样就生效；不一样转待重审（签好件留着）。作废不用填金额 */
 export async function 传签好件(me: 合同操作人, changeId: string, x: { amount?: number; currency?: string; 文件: { name: string; mime: string; 字节: Uint8Array } }, 现在: Date = new Date()): Promise<结果> {
   const 头 = await 开头();
@@ -220,10 +221,15 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
   const 超 = 超限说明(名, x.文件.字节.byteLength);
   if (超) return 拒(超);
   let 知: 知会 | undefined, 项目号 = "", 标记: 加回标记 = {};
-  const 结 = await 写新表(me, org, await 变更的项目(changeId), () => 合同写(() => 凭证写(() => 查完再写(async (tx): Promise<结果> => {
+  // 看不到项目的财务按单办：段里读全，合计按全部合同算；只认财务已同意、还没传的这一份，公海单不办
+  const 单号 = await 看全部(() => 变更的项目(changeId));
+  const 盲 = !!单号 && 能办("财务", me, org) && (await 看不到(单号));
+  const 写 = <T,>(fn: () => Promise<T>) => (盲 ? 按单办(me, org, 单号!, () => 看全部(fn)) : 写新表(me, org, 单号, fn));
+  const 结 = await 写(() => 合同写(() => 凭证写(() => 查完再写(async (tx): Promise<结果> => {
     const c = await 取变更(tx, changeId);
     if (!c || c.project.deletedAt) return 拒("这份变更已经不在了，刷新看看");
     const p = c.project;
+    if (盲 && p.pooledAt) return 拒("这份变更已经不在了，刷新看看");
     项目号 = p.id;
     if (!能发起(me, p, org)) return 拒("只有项目负责人或财务能上传签好件");
     if (丢了(p)) return 拒(丢单话);
@@ -259,6 +265,8 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
       // 应收变了，之前财务点过的「收齐」不作数，要重新点
       await tx.entProjectFinance.updateMany({ where: { projectId: p.id }, data: { actualSettledById: null, actualSettledAt: null, actualSettledNote: null } });
       提示 = await 连带提示(tx, p.id, 原, 合计合同(await 合同们of(), p));
+      // 提示里带算出来的金额，不给看不到项目的人
+      if (盲 && 提示.length) 提示 = [看不全提示];
     }
     // 版本号按这份合同累计；补充协议还没生效时没有合同号，先按这份变更数，生效时把前几版挂到新合同上
     const 版 = (await tx.attachment.count({ where: { projectId: p.id, OR: [{ contractChangeId: c.id }, ...(合同号 ? [{ contractId: 合同号, contractChangeId: { not: null } }] : [])] } })) + 1;

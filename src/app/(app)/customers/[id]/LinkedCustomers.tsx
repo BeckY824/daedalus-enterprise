@@ -124,8 +124,8 @@ export default function LinkedCustomers({ customerId, 关联们, 只读, 起手 
             {!只读 && (
               <span className="rec-mini-acts">
                 <Button type="text" size="small" icon={<EditOutlined />} aria-label={`改和 ${x.otherName} 的关系说明`} onClick={() => set改的({ id: x.id, note: x.note ?? "" })} />
-                <InlineConfirm 问="解除这条关联？" 是="解除" 做={async () => void (await 跑(() => 取消关联(x.id, customerId), "关联已取消"))}>
-                  <Button type="text" size="small" danger icon={<DeleteOutlined />} aria-label={`取消和 ${x.otherName} 的关联`} />
+                <InlineConfirm 问="解除这条关联？" 是="解除" 做={async () => void (await 跑(() => 取消关联(x.id, customerId), "已解除关联"))}>
+                  <Button type="text" size="small" danger icon={<DeleteOutlined />} aria-label={`解除和 ${x.otherName} 的关联`} />
                 </InlineConfirm>
               </span>
             )}

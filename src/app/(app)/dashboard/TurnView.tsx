@@ -158,7 +158,7 @@ export default function TurnView({
   const ref = useRef<HTMLDivElement>(null);
   const done = job?.status === "done" || job?.status === "error";
   /** 已读小勾（飞书式）：服务端收到这一问、开始回话（有过程步、有字、背调有状态）= 已读；还没动静 = 发送中；没收到就出错 = 失败 */
-  const 送达: 送达态 = job?.status === "done" || (job?.value && ((job.value.steps?.length ?? 0) > 0 || Boolean(job.value.text) || Boolean(job.value.research)))
+  const 送达: 送达态 = job?.status === "done" || job?.error === "已取消" || (job?.value && ((job.value.steps?.length ?? 0) > 0 || Boolean(job.value.text) || Boolean(job.value.research)))
     ? "已读"
     : job?.status === "error" ? "失败" : "发送中";
   /** 这一轮每张建议卡现在什么状态（卡片自己报上来）：还有没处理的，状态条就是「等你确认」 */
@@ -243,6 +243,7 @@ export default function TurnView({
   useEffect(跟一下, [跟一下, job?.value?.text?.length, done, 步况]);
 
   const interrupted = job?.status === "error" && job.error === "已取消";
+  const 停了 = Boolean(job?.value?.停了 || job?.value?.answer?.停了); // 停下的（当场和翻历史一个样）：末尾小字「已停止」（T-1219）
   /*
     问题还在、回答的任务没了。0.39.0 上这是**点一下侧栏「AI 任务」**的后果
     （那时点的是 clearJob，把任务连答案一起删了），屏上就剩一个光秃秃的问题气泡，
@@ -256,9 +257,8 @@ export default function TurnView({
     .filter((s) => s.id !== "answer")
     .map((s) => (job?.status === "error" && s.status === "running" ? { ...s, status: interrupted ? ("done" as const) : ("error" as const), detail: interrupted ? "被打断" : s.detail } : s));
   const text = job?.value?.text ?? job?.value?.answer?.text ?? "";
-  /** 真的调用过几个工具。0 = 它一条数据都没查就答了 */
-  const 查过几次工具 = (job?.value?.steps ?? []).filter((x) => x.id !== "answer" && x.status === "done").length;
-  const 死胡同 = 认死胡同(text, turn.question, 查过几次工具);
+  const 查过几次工具 = (job?.value?.steps ?? []).filter((x) => x.id !== "answer" && x.status === "done").length; // 0 = 一条数据都没查就答了
+  const 死胡同 = 停了 ? null : 认死胡同(text, turn.question, 查过几次工具);
   const answer = job?.status === "done" ? job.value?.answer : undefined;
   const writing = job?.value?.steps?.some((s) => s.id === "answer" && s.status === "running");
   const ms = job?.value?.ms;
@@ -273,7 +273,7 @@ export default function TurnView({
   }).length;
   const 态: AiStatus态 = !done ? "running" : interrupted ? "interrupted" : job?.status === "error" ? "error" : 待确认 > 0 ? "wait" : "done";
   /* 答完了、一个工具都没调、也没卡要确认：状态条只会写一句「没查数据」，不摆（和原来没步骤就不出摘要一样） */
-  const 摆状态条 = Boolean(job) && (!done || steps.length > 0 || 态 === "error" || 态 === "interrupted" || 态 === "wait");
+  const 摆状态条 = Boolean(job) && (!done || steps.length > 0 || 态 === "error" || 态 === "wait");
   /**
    * 这一轮答完之后能接着问什么。最多三条，全部由这次回答提到的人生成。
    * 只读账号（服务端标的 写不了，HC-2b / P-全局-04）不给「排一次跟进」这种写的——点了也写不了
@@ -419,7 +419,7 @@ export default function TurnView({
           </实体链Context.Provider>
           {!done && <span className="cli-caret" />}
         </div>
-      )}
+      )}{done && 停了 && <div className="cli-stopped">已停止</div>}
 
       {/*
         **答不上来的时候别留死胡同。** 一天只有 3 次免费提问，一句「没查到，
@@ -485,7 +485,7 @@ export default function TurnView({
 
       {done && (
         <div className="cli-bar">
-          {answer && (
+          {answer?.text && (
             <Tooltip title="复制回答">
               <button
                 type="button"

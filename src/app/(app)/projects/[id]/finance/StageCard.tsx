@@ -138,13 +138,14 @@ function Alloc表({ 款, 数据, 关 }: { 款: 付款阶段卡数据["回款"][n
   // 同一种币；分了原来 / 新加两份的，只列同一份的段
   const 分份 = 数据.段们.some((s) => s.part === "新加的");
   const 段们 = 数据.段们.filter((s) => s.currency === 款.currency && (!分份 || (s.part === "新加的") === (款.part === "新加的")));
+  const [看到] = useState(() => 款.见); // 打开时库里的分法，提交时带上
   const [值, set值] = useState<Record<string, number | null>>(() => Object.fromEntries(款.冲.map((x) => [x.stageId, x.amount])));
   const [忙, set忙, 刷新] = useBusyRefresh("");
   const [错, set错] = useState<错>(null);
   const 办 = 办事(刷新, set忙, set错);
-  const 稿 = useFormDraft({ 键: `改冲抵:${款.id}`, 值: { 值 }, 带回: (v) => v.值 && set值(v.值) });
+  const 稿 = useFormDraft({ 键: `改冲抵:${款.id}:${看到}`, 值: { 值 }, 带回: (v) => v.值 && set值(v.值) });
   const 分法 = 段们.flatMap((s) => (值[s.id] ? [{ stageId: s.id, amount: 值[s.id]! }] : []));
-  const 交 = (处: string, x: typeof 分法) => 办(处, () => 改冲抵Action(款.id, x), () => { 稿.存好了(); 关(); });
+  const 交 = (处: string, x: typeof 分法) => 办(处, () => 改冲抵Action(款.id, x, 看到), () => { 稿.存好了(); 关(); });
   return (
     <div data-testid="alloc-form">
       {稿.提示}
@@ -167,10 +168,11 @@ function Alloc表({ 款, 数据, 关 }: { 款: 付款阶段卡数据["回款"][n
 
 function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶段卡数据 }) {
   const [编, set编] = useState(false);
-  const [冲, set冲] = useState<string | null>(null);
+  // 打开时的那笔、那份可退另存一份：被拒后照样刷新，数里没了框和原话也不能跟着没
+  const [冲, set冲] = useState<付款阶段卡数据["回款"][number] | null>(null);
   const [忙, set忙, 刷新] = useBusyRefresh("");
   const [错, set错] = useState<错>(null);
-  const [问退, set问退] = useState<string | null>(null);
+  const [问退, set问退] = useState<(NonNullable<付款阶段卡数据["退款"]> & { 币: string }) | null>(null);
   const 办 = 办事(刷新, set忙, set错);
   const { 段们, 不自动判 } = 数据;
   const [初, set初] = useState<带来的段[] | null>(null);
@@ -186,6 +188,7 @@ function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶
     return () => { 接口们.delete(projectId); };
   }, [projectId, 数据.能改, 段们.length, 编]);
   const 段名 = (id: string) => 段们.find((s) => s.id === id)?.name ?? "—";
+  const 回款行 = 冲 && !数据.回款.some((r) => r.id === 冲.id) ? [...数据.回款, 冲] : 数据.回款;
   return (
     <Card size="small" title="付款阶段" className="stg-card" data-testid="stage-card"
       extra={数据.能改 && !编 && 段们.length > 0 && <Button type="link" size="small" onClick={() => set编(true)}>编辑</Button>}>
@@ -215,28 +218,29 @@ function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶
           <div className="stg-line muted">{[`应收 ${金额(不自动判.应收, 不自动判.结算币种)}`, ...不自动判.已收.map((x) => `已收 ${金额(x.金额, x.币种)}`), 不自动判.历史已收].filter(Boolean).join(" · ")}</div>
         </div>
       )}
-      {数据.币们.map((b) => b.多收 && (
+      {数据.币们.map((b) => (b.多收 || 问退?.币 === b.币种 || 错?.处 === `抵${b.币种}`) && (
         <div className="stg-part" key={b.币种} data-testid="stage-surplus">
-          <div className="stg-line">多收 {金额(b.多收.金额, b.币种)}{b.多收.折算 && `（折 ${金额(b.多收.折算.金额, b.多收.折算.币种)}）`} · 待财务处理</div>
+          {b.多收 && <div className="stg-line">多收 {金额(b.多收.金额, b.币种)}{b.多收.折算 && `（折 ${金额(b.多收.折算.金额, b.多收.折算.币种)}）`} · 待财务处理</div>}
           {数据.能选多收 && (() => {
             const 可退 = 数据.退款?.可退.filter((x) => x.currency === b.币种) ?? [];
-            return 问退 === b.币种 && 可退.length ? (
+            const 单 = 问退?.币 === b.币种 ? (可退.length ? { 可退, 变更们: 数据.退款!.变更们 } : 问退) : null;
+            return 单 ? (
               <div data-testid="stage-refund">
-                <RefundForm projectId={projectId} 可退={可退} 变更们={数据.退款!.变更们} 草稿键={`退款登记:${projectId}:${b.币种}`} 关={() => set问退(null)} />
+                <RefundForm projectId={projectId} 可退={单.可退} 变更们={单.变更们} 草稿键={`退款登记:${projectId}:${b.币种}`} 关={() => set问退(null)} />
               </div>
-            ) : (
+            ) : b.多收 && (
               <div className="stg-acts">
                 <Button size="small" loading={忙 === `抵${b.币种}`} onClick={() => 办(`抵${b.币种}`, () => 转抵多收(projectId, b.币种))}>转去抵原来的</Button>
-                {可退.length > 0 && <Button size="small" onClick={() => { set错(null); set问退(b.币种); }}>退款</Button>}
+                {可退.length > 0 && <Button size="small" onClick={() => { set错(null); set问退({ 币: b.币种, 可退, 变更们: 数据.退款!.变更们 }); }}>退款</Button>}
               </div>
             );
           })()}
           {错行(错, `抵${b.币种}`)}
         </div>
       ))}
-      {!编 && 段们.length > 0 && 数据.回款.length > 0 && (
+      {!编 && 回款行.length > 0 && (段们.length > 0 || 冲) && (
         <div className="stg-part">
-          {数据.回款.map((r) => (
+          {回款行.map((r) => (
             <div className="stg-item" key={r.id} data-testid="stage-payment">
               <div className="stg-line">{r.日} 回款 {金额(r.amount, r.currency)}</div>
               <div className="stg-line muted">{[
@@ -244,8 +248,8 @@ function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶
                 r.已退 > 0 && `已退 ${金额(r.已退, r.currency)}`,
                 r.没冲到 > 0 && `没冲到段 ${金额(r.没冲到, r.currency)}${数据.币们.some((b) => b.币种 === r.currency && b.多收) ? "（算在上面的多收里）" : ""}`,
               ].filter(Boolean).join(" · ") || "—"}</div>
-              {冲 === r.id ? <Alloc表 款={r} 数据={数据} 关={() => set冲(null)} />
-                : 数据.能冲 && <div className="stg-acts"><Button size="small" onClick={() => set冲(r.id)}>改冲抵</Button></div>}
+              {冲?.id === r.id ? <Alloc表 款={r} 数据={数据} 关={() => set冲(null)} />
+                : 数据.能冲 && <div className="stg-acts"><Button size="small" onClick={() => set冲(r)}>改冲抵</Button></div>}
             </div>
           ))}
         </div>

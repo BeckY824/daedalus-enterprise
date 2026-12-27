@@ -1,4 +1,5 @@
 import { prisma, defaultClient } from "@/lib/prisma";
+import { 数得进红数, 数得进红数SQL } from "./enterprise/finance-off";
 import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读的我 } from "@/lib/team-scope";
@@ -110,7 +111,7 @@ export async function 数角标(ownerId: string, 带通知: boolean, now = new D
   const 读 = await 读的我(defaultClient);
   const 恒真 = !读 || (typeof 读 === "string" ? 读 === ownerId : 读.includes(ownerId));
   if (恒真) return 一句数(ownerId, now, 带通知);
-  const [数, 通知未读] = await Promise.all([照数(ownerId, now), 带通知 ? prisma.entNotice.count({ where: { userId: ownerId, readAt: null } }) : undefined]);
+  const [数, 通知未读] = await Promise.all([照数(ownerId, now), 带通知 ? prisma.entNotice.count({ where: { userId: ownerId, readAt: null, ...数得进红数() } }) : undefined]);
   return { ...数, 通知未读 };
 }
 
@@ -134,6 +135,7 @@ async function 一句数(ownerId: string, now: Date, 带通知: boolean): Promis
       (在看已删() ? ` AND (x."deletedAt" IS NULL OR NOT EXISTS (SELECT 1 FROM "EntShareConfirm" s WHERE s."projectId" = x."id" AND s."state" IN ('待确认', '已拒绝', '已作废')))` : ` AND x."deletedAt" IS NULL`) + `) j`
     : `(SELECT 0 AS overdue, 0 AS today) j`;
   const 项目值 = 数项目 ? [开, 开, 明, ownerId] : [];
+  const 关 = 数得进红数SQL();
   const sql =
     `SELECT p.overdue + j.overdue AS a, t.overdue AS b, p.today + j.today AS c, t.today AS d, j.overdue + j.today AS e${带通知 ? ", n.n AS n" : ""} FROM ` +
     `(SELECT COUNT(CASE WHEN (x."plannedOn" > '' AND x."plannedOn" < ?) OR ((x."plannedOn" IS NULL OR x."plannedOn" = '') AND x."plannedAt" < ?) THEN 1 END) AS overdue, ` +
@@ -143,8 +145,8 @@ async function 一句数(ownerId: string, now: Date, 带通知: boolean): Promis
     `COUNT(CASE WHEN x."dueOn" = ? OR ((x."dueOn" IS NULL OR x."dueOn" = '') AND x."dueAt" >= ? AND x."dueAt" < ?) THEN 1 END) AS today ` +
     `FROM "Task" x${未删("x")} WHERE x."done" = 0 AND x."ownerId" = ? AND x."dueAt" IS NOT NULL) t` +
     `, ${项目段}` +
-    (带通知 ? `, (SELECT COUNT(*) AS n FROM "EntNotice" WHERE "userId" = ? AND "readAt" IS NULL) n` : "");
-  const 值 = [今天串, 开, 今天串, 开, 明, ownerId, 今天串, 开, 今天串, 开, 明, ownerId, ...项目值, ...(带通知 ? [ownerId] : [])];
+    (带通知 ? `, (SELECT COUNT(*) AS n FROM "EntNotice" WHERE "userId" = ? AND "readAt" IS NULL${关.sql}) n` : "");
+  const 值 = [今天串, 开, 今天串, 开, 明, ownerId, 今天串, 开, 今天串, 开, 明, ownerId, ...项目值, ...(带通知 ? [ownerId, ...关.参] : [])];
   const [r] = await prisma.$queryRawUnsafe<{ a: bigint | number; b: bigint | number; c: bigint | number; d: bigint | number; e: bigint | number; n?: bigint | number }[]>(sql, ...值);
   return { 逾期: Number(r.a) + Number(r.b), 今天: Number(r.c) + Number(r.d), 项目: Number(r.e), 通知未读: 带通知 ? Number(r.n) : undefined };
 }

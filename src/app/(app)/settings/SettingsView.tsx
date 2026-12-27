@@ -7,7 +7,7 @@ import { 同名带邮箱 } from "@/lib/utils"; import { 右边还有, 当前项�
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { ConfigProvider } from "antd";
+import { Button, ConfigProvider } from "antd";
 import { LockOutlined } from "@/components/icons";
 import { useSearchParams, usePathname } from "next/navigation";
 import { PageHead } from "@/components/ui";
@@ -305,7 +305,7 @@ export default function SettingsView({
   ]
     .filter((x) => !只个人 || 只个人可见段.includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))
     // 不是托管版没有「已登录的机器」这一块（机器 = null），说明别提它（D1-2）
-    .map((x) => ({ ...x, 说明: x.key === "password" && !机器 ? "改自己的登录密码" : x.key === "quota" && 没限额 ? "给下属排线索分配" : 说明表[x.key] ?? "" })) as { key: string; label: string; 说明: string; children: React.ReactNode }[];
+    .map((x) => ({ ...x, 说明: x.key === "password" && !机器 ? "改自己的登录密码" : x.key === "quota" && 没限额 ? "给下属排线索分配" : x.key === "duties" && !组织架构?.财务指定人 ? "回收站副手、可标已开票" : 说明表[x.key] ?? "" })) as { key: string; label: string; 说明: string; children: React.ReactNode }[];
 
   /**
    * 6 组、一组一页（12-07 单 2a）：左栏列组，当前组底下展开它的段，正文只摆当前组的段。
@@ -657,9 +657,12 @@ export default function SettingsView({
           {(待跳 || 待去) && (
             <div ref={提示Ref} className="set-leave" role="alertdialog" aria-label="有没保存的改动" data-testid="set-leave-guard">
               有 {没存数()} 处没保存，现在离开{待去 ? "设置页" : "这一组"}会丢掉。
-              <button type="button" className="set-nav-i" data-testid="set-leave-back" onClick={去保存}>去保存</button>
-              <button type="button" className="set-nav-i" data-testid="set-leave-drop" onClick={() => { const t = 待跳, h = 待去; 清没存(); set待跳(null); set待去(null); if (t) 跳到(t.key, t.o); else if (h) { 补左栏去(h); 导航.push(h); } }}>放弃并离开</button>
-              <button type="button" className="set-nav-i" data-testid="set-leave-stay" onClick={留下}>留下</button>
+              {/* 钮和次序照底部保存条：次要在左、主按钮在右 */}
+              <span className="set-leave-acts">
+                <Button data-set-id="business.act.savebar" data-testid="set-leave-stay" onClick={留下}>留下</Button>
+                <Button data-set-id="business.act.savebar" data-testid="set-leave-drop" onClick={() => { const t = 待跳, h = 待去; 清没存(); set待跳(null); set待去(null); if (t) 跳到(t.key, t.o); else if (h) { 补左栏去(h); 导航.push(h); } }}>放弃并离开</Button>
+                <Button data-set-id="business.act.savebar" type="primary" data-testid="set-leave-back" onClick={去保存}>去保存</Button>
+              </span>
             </div>
           )}
           <浮条在.Provider value>

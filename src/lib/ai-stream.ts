@@ -53,6 +53,8 @@ export type StreamJob<T> = {
   text?: string;
   /** 背调：事件一条条叠成的状态（lib/research/state.ts）。只有 mode=research 才有 */
   research?: 背调状态;
+  /** 这一问没答完就断了（人点停、断网）：照样落库、写「已停止」（T-1219）。服务端回的出错不算 */
+  停了?: true;
 };
 
 /** randomUUID 只在安全上下文（https / localhost）才有；客户服务器若走 http 内网地址就没有，退回 getRandomValues */
@@ -101,7 +103,7 @@ export function runStream<T>(key: string, body: StreamBody, meta?: string, 标�
         res = await fetch("/api/ai/stream", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(问题号 ? { ...body, questionId: 问题号 } : body), signal: ac.signal });
       } catch (e) {
         controllers.delete(key);
-        return { ok: false, error: e instanceof Error && e.name === "AbortError" ? "已取消" : "网络错误，请稍后重试", value: { steps } };
+        return { ok: false, error: e instanceof Error && e.name === "AbortError" ? "已取消" : "网络错误，请稍后重试", value: { steps, 停了: true } };
       }
       if (!res.ok || !res.body) {
         // 切换视图期间 proxy 把提问挡成 403、带一句 { error }（视图里不能调 AI）：照写，不写「请求失败（403）」（T-0821）
@@ -122,8 +124,8 @@ export function runStream<T>(key: string, body: StreamBody, meta?: string, 标�
           controllers.delete(key);
           // 读流抛错不都是人停的：只有 cancelStream 掐过才算「已取消」（界面写「已停下」），别的是连接断了（T-0923）。结果先到了的算答完
           if (final) return final;
-          if (ac.signal.aborted) return { ok: false, error: "已取消", value: { steps, text, research } };
-          return { ok: false, error: 断网话(body.mode, text), value: { steps, text, research } };
+          if (ac.signal.aborted) return { ok: false, error: "已取消", value: { steps, text, research, 停了: true } };
+          return { ok: false, error: 断网话(body.mode, text), value: { steps, text, research, 停了: true } };
         }
         const { value, done } = chunkRead;
         if (done) {
@@ -179,7 +181,7 @@ export function runStream<T>(key: string, body: StreamBody, meta?: string, 标�
         }
       }
       controllers.delete(key);
-      return final ?? { ok: false, error: 断网话(body.mode, text), value: { steps, text, research } };
+      return final ?? { ok: false, error: 断网话(body.mode, text), value: { steps, text, research, 停了: true } };
         })();
       } finally {
         在途号.delete(key); // 这一问结束（结果 / 报错 / 断网都算）：号作废，之后重试是新问题

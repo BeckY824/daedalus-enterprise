@@ -158,6 +158,20 @@ describe("付款阶段卡", () => {
     expect(卡.回款[0].冲).toEqual([{ stageId: 二.id, amount: 300 }]);
     expect(卡.段们.map((s) => [s.已冲, s.到账])).toEqual([[0, "没到"], [300, "部分"]]);
   });
+  it("改冲抵：打开框以后别人改过就拒，库里不变", async () => {
+    await 存(两段);
+    const 款 = await 到账并确认(300);
+    const [一, 二] = (await 读())!.段们;
+    const 看到 = (await 读(财务))!.回款[0].见;
+    expect(await 以(财务, () => 改冲抵Action(款, [{ stageId: 二.id, amount: 300 }], 看到))).toEqual({ ok: true });
+    const 库 = () => prisma.entPaymentAlloc.findMany({ orderBy: { id: "asc" } });
+    const 前 = await 库();
+    expect(await 以(财务, () => 改冲抵Action(款, [{ stageId: 一.id, amount: 100 }], 看到))).toEqual({ ok: false, error: "冲抵刚改过，刷新再看" });
+    expect(await 以(财务, () => 改冲抵Action(款, [], 看到))).toEqual({ ok: false, error: "冲抵刚改过，刷新再看" });
+    expect(await 库()).toEqual(前);
+    const 新看到 = (await 读(财务))!.回款[0].见;
+    expect(await 以(财务, () => 改冲抵Action(款, [{ stageId: 一.id, amount: 100 }], 新看到))).toEqual({ ok: true });
+  });
   it("多收两颗只财务可用", async () => {
     await 存(两段);
     await 到账并确认(1200);

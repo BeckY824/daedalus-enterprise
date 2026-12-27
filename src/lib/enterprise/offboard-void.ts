@@ -10,7 +10,8 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 客户显名, 显名列 } from "./customer-title";
-import { 待确认, 已作废, 读ids } from "./handover-db";
+import { 待确认, 已作废, 读ids, 离职范围of, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
+import type { 离职待交接 } from "./offboard-handover";
 import { 去掉过的, 点名客户 } from "./handover-missed";
 import { 读组织于 } from "./org";
 import type { 组织 } from "./org-core";
@@ -162,6 +163,41 @@ export async function 作废前接手人(fromIds: readonly string[]): Promise<Ma
     orderBy: { createdAt: "asc" },
   })));
   return new Map(行.flatMap((h) => 读ids(h.customerIds).map((c) => [`${h.fromUserId}|${c}`, h.toUserId] as const)));
+}
+
+/**
+ * 交接页的两句提示（只提示，不改谁能办），都用现有 EntHandover 行算：
+ * 原定 = 停用作废的那笔转让原来选的接手人名字；他拒收过这位的离职交接就不再预填（去掉 原接手）。
+ * 拒收过 = 拒收过、且那笔里的东西还没有交成的接手人：那几位 / 那几个还在名下，之后也没有一笔「全部」被确认
+ */
+export async function 加交接提示(单: 离职待交接[]): Promise<离职待交接[]> {
+  if (!单.length) return 单;
+  const 行 = await 看全部(() => 分段查(单.map((p) => p.id), (段) => prisma.entHandover.findMany({ where: { kind: "离职", status: { in: ["已拒收", "已确认"] }, fromUserId: { in: 段 } },
+    select: { fromUserId: true, toUserId: true, status: true, way: true, customerIds: true, projectIds: true, createdAt: true },
+    orderBy: { createdAt: "asc" },
+  })));
+  const 拒 = 行.filter((h) => h.status === "已拒收");
+  const 要名 = [...new Set([...拒.map((h) => h.toUserId), ...单.flatMap((p) => p.客户.flatMap((c) => c.原接手 ?? []))])];
+  const 名 = new Map((await 分段查(要名, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  return 单.map((p) => {
+    const 我的 = 拒.filter((h) => h.fromUserId === p.id);
+    const 还在 = 我的.filter((h) => {
+      if (行.some((x) => x.status === "已确认" && x.fromUserId === p.id && 离职范围of(x.way) === "全部" && x.createdAt > h.createdAt)) return false;
+      const [客, 项] = [离职盖住的客户(h), 离职盖住的项目(h)];
+      return p.客户.some((c) => 客?.has(c.id) ?? true) || p.项目.some((x) => 项?.has(x.id) ?? true) || (客 === null && 项 === null); // 整包的：卡上只剩线索这些也算没交成
+    });
+    const 拒收过 = [...new Set(还在.flatMap((h) => 名.get(h.toUserId) ?? []))];
+    return {
+      ...p,
+      ...(拒收过.length ? { 拒收过 } : {}),
+      客户: p.客户.map((c) => {
+        const { 原接手, ...余 } = c;
+        if (!原接手) return c;
+        const 拒过 = 我的.some((h) => h.toUserId === 原接手 && (离职盖住的客户(h)?.has(c.id) ?? true));
+        return { ...(拒过 ? 余 : c), ...(名.has(原接手) ? { 原定: 名.get(原接手)! } : {}) };
+      }),
+    };
+  });
 }
 
 /** 撤回跨负责人合并后：当初点了同意的人收到一条，写明撤回了、TA 的项目回到哪位客户。撤回的人自己不发 */

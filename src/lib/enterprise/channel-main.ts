@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { 拆主子, 历史渠道分类, 是历史渠道, 历史渠道报错, 主渠道入口前缀, 是主渠道入口, 渠道启用, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
 import { 负责人候选, 唯一负责人 } from "@/lib/owners";
 import { recordAudit } from "@/lib/audit";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 有打码样子 } from "@/lib/enterprise/name-restore";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 
@@ -80,10 +82,10 @@ export const 可选渠道条件 = {
 } satisfies Prisma.ChannelWhereInput;
 
 /** 来源选择里的一行（components/ChannelPicker.tsx 的 可选渠道 同一个形状；这里不从客户端组件 import） */
-export type 来源选项 = { id: string; name: string; attr: string | null; platform: string | null; active: boolean };
+export type 来源选项 = { id: string; name: string; attr: string | null; platform: string | null; active: boolean; mainId?: string | null };
 
 /** 来源选择的清单要读的列：自己的几格 + 主渠道的属性、启用（给 带主属性 用） */
-export const 来源选项列 = { id: true, name: true, attr: true, platform: true, active: true, main: { select: { attr: true, active: true } } } as const;
+export const 来源选项列 = { id: true, name: true, attr: true, platform: true, active: true, mainId: true, main: { select: { attr: true, active: true } } } as const;
 
 /**
  * 来源选择器的一行带上主渠道的两样（只是读的时候带出来，不回写库）：
@@ -111,7 +113,7 @@ async function 读主渠道入口们(db: 库): Promise<来源选项[]> {
   });
   // 还没补挂主渠道的老渠道（mainId 空）名字正好等于主渠道名的：那条就是它的入口，不再摆占位
   const 撞名 = new Set((们.length ? await db.channel.findMany({ where: { name: { in: 们.map((m) => m.name) } }, select: { name: true } }) : []).map((c) => c.name));
-  return 们.filter((m) => !撞名.has(m.name)).map((m) => ({ id: 主渠道入口前缀 + m.id, name: m.name, attr: m.attr?.trim() || null, platform: m.name, active: true }));
+  return 们.filter((m) => !撞名.has(m.name)).map((m) => ({ id: 主渠道入口前缀 + m.id, name: m.name, attr: m.attr?.trim() || null, platform: m.name, active: true, mainId: m.id }));
 }
 
 /** 这个主渠道的入口建出来挂谁：主渠道自己的负责人（还能当负责人的），否则全公司唯一能当负责人的那位；都没有 = null，建不了 */
@@ -182,7 +184,7 @@ export async function 落到渠道(
 
 /**
  * 录入入口给的渠道可能是名字，也可能是渠道 ID（建档向导传 ID）或主渠道入口占位：认出来回全称和渠道 id；认不出原样当名字、id 空。
- * 给了操作人 = 主渠道入口占位顺手落成渠道（同 落到渠道）
+ * 给了操作人 = 主渠道入口占位顺手落成渠道（同 落到渠道）；打码样子按操作人看到的整名认回（认打码渠道）
  */
 export async function 认渠道值(值: string, 操作人?: { id: string; name?: string | null }): Promise<{ id: string | null; 名: string }> {
   const 查 = (where: { id: string } | { name: string }) => prisma.channel.findUnique({ where, select: { id: true, name: true } });
@@ -194,5 +196,27 @@ export async function 认渠道值(值: string, 操作人?: { id: string; name?:
     return m ? { id: (await 查({ name: m.name }))?.id ?? null, 名: m.name } : { id: null, 名: 值 };
   }
   const c = (await 查({ name: 值 })) ?? (await 查({ id: 值 }));
+  if (!c && 操作人 && 有打码样子(值)) {
+    const { 渠道 } = await 认打码渠道(值, await 录入渠道们(), 操作人.id);
+    if (渠道) return 认渠道值(是主渠道入口(渠道.id) ? 渠道.id : 渠道.name, 操作人);
+  }
   return c ? { id: c.id, 名: c.name } : { id: null, 名: 值 };
+}
+
+/** AI 建档能认的渠道：启用中的子渠道，加上只有主渠道的入口（占位 id） */
+export async function 录入渠道们(): Promise<{ id: string; name: string }[]> {
+  return [
+    ...(await prisma.channel.findMany({ where: 可选渠道条件, select: { id: true, name: true } })),
+    ...(await 主渠道入口们()).map((m) => ({ id: m.id, name: m.name })),
+  ];
+}
+
+/**
+ * 打码样子整名认回（T-1200）：看不到完整号的人交回的是打码名，只按他看到的样子整名比。
+ * 对上一条才认；对上两条以上不认（回在候选里），也不按前半段认（会记到名字短的那条上）
+ */
+export async function 认打码渠道<T extends { id: string; name: string }>(值: string, 渠道们: readonly T[], userId: string): Promise<{ 渠道: T | null; 候选: T[] }> {
+  const 打 = await 名字打码器(userId);
+  const 中 = 渠道们.filter((c) => 打.名(c.name, c.id).trim() === 值.trim());
+  return 中.length === 1 ? { 渠道: 中[0], 候选: 中 } : { 渠道: null, 候选: 中 };
 }

@@ -52,7 +52,7 @@ export default function PoolAssignPicker({
   题: string;
   人们: 选人项[];
   /** 1212A-70c：打开时取「这批对象同线能接的人」（服务端算）；两条线混选 = 一个人都不列并写话；没给 / 取不到 = 不筛 */
-  取同线可选?: () => Promise<{ 可选: string[] | null; 话: string | null } | null>;
+  取同线可选?: () => Promise<{ 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> } | null>;
   /** 批量：点人只是选中，「下一步」交给 做（调用方再开后果框） */
   批?: boolean;
   /** 选中某人时底下那句后果 */
@@ -67,7 +67,7 @@ export default function PoolAssignPicker({
   const [错, set错] = useState("");
   const [最近, set最近] = useState<string[]>([]);
   const 列表 = useRef<HTMLDivElement>(null);
-  const [同线, set同线] = useState<{ 可选: string[] | null; 话: string | null } | null>(null);
+  const [同线, set同线] = useState<{ 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> } | null>(null);
   const 人们 = useMemo(() => (同线?.可选 ? 人们全.filter((p) => 同线.可选!.includes(p.value)) : 人们全), [人们全, 同线]);
   useEffect(() => {
     if (!open || !取同线可选) return;
@@ -222,7 +222,12 @@ export default function PoolAssignPicker({
                   }}
                 >
                   <span className="pool-pick-av" aria-hidden>{首字符(p.label)}</span>
-                  <span className="pool-pick-n" title={p.label}>{p.label}</span>
+                  {同线?.放回过?.[p.value] ? (
+                    <span className="pool-pick-who">
+                      <span className="pool-pick-n" data-tip={p.label}>{p.label}</span>
+                      <span className="pool-pick-back">刚从 TA 名下收回：{同线.放回过[p.value]}</span>
+                    </span>
+                  ) : <span className="pool-pick-n" data-tip={p.label}>{p.label}</span>}
                   {p.上限 != null && p.持有 != null && (
                     <span className="pool-pick-cap" title={p.超?.提示}>{p.超 ? `超 ${p.超.个} · ` : 满 ? "满了 · " : ""}{p.持有} / {p.上限}</span>
                   )}

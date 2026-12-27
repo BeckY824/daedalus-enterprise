@@ -138,7 +138,7 @@ it("可提：页名链到 /objections?o= 那一行", async () => {
 });
 
 it("撤不掉②：带了自动推进，写明为什么 + 画像项与节点各从哪改", async () => {
-  const 话 = "画像项可在项目画像里逐项直接改；这次推进的节点你有权限直接在项目看板（先切到看板）把这张卡往前一列拖回（只能在同一大阶段内往前退，跨阶段不能退），也可找项目负责人 李四 拖";
+  const 话 = "画像项可在项目画像里逐项直接改；这次推进的节点你有权限直接在项目页节点卡的“更多”里点“退回上一步”（只能在同一大阶段内往前退，跨阶段不能退），也可找项目负责人 李四 退";
   const page = await 开(false, {}, undefined, { 改过: {}, 推进: 话 });
   try {
     await page.locator("[data-testid=prof-undo-push]", { hasText: "这次写入已自动推进了节点，整次不能撤" }).waitFor();
@@ -166,14 +166,13 @@ it("撤不掉③：某一项又被改过，第一行照旧「写入后又改过�
   } finally { await 二.close(); }
 });
 
-it("撤不掉②里的「项目看板」是链接（/projects），「项目画像」带 ?project=；两个链接各一个", async () => {
-  const 话 = "画像项可在项目画像里逐项直接改；这次推进的节点你有权限直接在项目看板（先切到看板）把这张卡往前一列拖回（只能在同一大阶段内往前退，跨阶段不能退），也可找项目负责人 李四 拖";
+it("撤不掉②里只有「项目画像」一个链接（带 ?project=）；退节点那句不带链接", async () => {
+  const 话 = "画像项可在项目画像里逐项直接改；这次推进的节点你有权限直接在项目页节点卡的“更多”里点“退回上一步”（只能在同一大阶段内往前退，跨阶段不能退），也可找项目负责人 李四 退";
   const page = await 开(false, {}, undefined, { 改过: {}, 推进: 话 });
   try {
     const 行 = page.locator("[data-testid=prof-undo-hint-push]");
     await 行.waitFor();
-    expect(await 行.locator("a").count()).toBe(2);
-    expect(await 行.locator("a", { hasText: "项目看板" }).getAttribute("href")).toBe("/projects");
+    expect(await 行.locator("a").count()).toBe(1);
     expect(await 行.locator("a", { hasText: "项目画像" }).getAttribute("href")).toBe("/customers/c1?project=p1");
   } finally { await page.close(); }
 });
@@ -197,18 +196,18 @@ it("手机（≤767）下一步灰字里的行内链接扩大命中区到 ≥44�
   expect(m![1]).not.toMatch(/!important/);
 });
 
-it("桌面 240 宽：灰字里「项目画像」「项目看板」链接不折行；整次撤销在扩区之上", async () => {
+it("桌面 240 宽：灰字里「项目画像」链接不折行；整次撤销在扩区之上", async () => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } }); page.setDefaultTimeout(5000);
   await page.route("http://u.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='width:240px'></div>" }));
   await page.goto("http://u.test");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
-  const 话 = "画像项请找某某某某某某在项目画像里逐项直接改；节点要退回，请找项目负责人在项目看板把这张卡往前一列拖";
+  const 话 = "画像项请找某某某某某某在项目画像里逐项直接改；节点要退回，请找项目负责人在项目页节点卡的“更多”里点“退回上一步”";
   await page.evaluate((g) => (window as unknown as { __渲: (a: boolean, b: object, d: object) => void }).__渲(true, { budgetLevel: "改过" }, g), { 改过: {}, 推进: 话 } as object);
   try {
     const 链 = page.locator("[data-testid=prof-undo-hint-push] a");
-    await 链.nth(1).waitFor();
-    for (let i = 0; i < 2; i++) expect(await 链.nth(i).evaluate((e) => e.getClientRects().length)).toBe(1);
+    await 链.first().waitFor();
+    for (let i = 0; i < 1; i++) expect(await 链.nth(i).evaluate((e) => e.getClientRects().length)).toBe(1);
     const z = await page.locator(".prof-undo-all").evaluate((e) => { const c = getComputedStyle(e); return [c.position, c.zIndex]; });
     expect(z).toEqual(["relative", "1"]);
   } finally { await page.close(); }
@@ -222,19 +221,19 @@ it("回执行内版本：容器带 prop-done-item-hi 扩区类（不带 -h，布
   expect(css).toMatch(/\.prof-undo-all \{ position: relative; z-index: 1; \}/);
 });
 
-it("390 宽：灰字里「项目画像」「项目看板」链接不折行（单段命中区 ≥44），长句不横滚", async () => {
+it("390 宽：灰字里「项目画像」链接不折行（单段命中区 ≥44），长句不横滚", async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 800 } }); page.setDefaultTimeout(5000);
   await page.route("http://u.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='width:300px'></div>" }));
   await page.goto("http://u.test");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
-  const 话 = "画像项请找 某某某某某某某某 在项目画像里逐项直接改；节点要退回，请找项目负责人或系统管理员在项目看板（先切到看板）把这张卡往前一列拖（只能在同一大阶段内往前退，跨阶段不能退）";
+  const 话 = "画像项请找 某某某某某某某某 在项目画像里逐项直接改；节点要退回，请找项目负责人或系统管理员在项目页节点卡的“更多”里点“退回上一步”（只能在同一大阶段内往前退，跨阶段不能退）";
   await page.evaluate((g) => (window as unknown as { __渲: (a: boolean, b: object, d: object) => void }).__渲(false, {}, g), { 改过: {}, 推进: 话 } as object);
   try {
     const 链 = page.locator("[data-testid=prof-undo-hint-push] a");
-    await 链.nth(1).waitFor();
-    expect(await 链.count()).toBe(2);
-    for (let i = 0; i < 2; i++) {
+    await 链.first().waitFor();
+    expect(await 链.count()).toBe(1);
+    for (let i = 0; i < 1; i++) {
       expect(await 链.nth(i).evaluate((e) => e.getClientRects().length)).toBe(1);
       const 区 = await 链.nth(i).evaluate((e) => parseFloat(getComputedStyle(e, "::after").height));
       expect(区).toBeGreaterThanOrEqual(44);

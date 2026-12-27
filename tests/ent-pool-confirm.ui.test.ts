@@ -209,6 +209,21 @@ it.each([1440, 768])("批量领取连点两下不越过确认（%i 宽）：确�
   } finally { await page.close(); }
 });
 
+it.each([1440, 390])("批量分配选人框左下那句不被两颗键挤成窄列（%i 宽）", async (w) => {
+  const { page } = await open(1440);
+  try {
+    await 行(page, "c1").locator(".ant-checkbox-input").check();
+    await 行(page, "c2").locator(".ant-checkbox-input").check();
+    await page.locator(".list-sel").getByRole("button", { name: "分配给同事" }).click();
+    await page.getByRole("option", { name: /周宁/ }).click();
+    await page.getByRole("button", { name: /下一步：分给 周宁/ }).waitFor();
+    if (w !== 1440) await page.setViewportSize({ width: w, height: 800 }); // 手机卡片没有批量条，框开着再收窄
+    const 量 = () => page.locator(".pool-pick-eff").evaluate((el) => ({ 句: el.getBoundingClientRect().width, 脚: el.parentElement!.getBoundingClientRect().width, 出: el.parentElement!.scrollWidth - el.parentElement!.clientWidth }));
+    await expect.poll(async () => (await 量()).句, { timeout: 10_000 }).toBeGreaterThan(200);
+    expect((await 量()).出).toBeLessThanOrEqual(0);
+  } finally { await page.close(); }
+});
+
 it("标成无效：后果框分条写，取消不标；确认才标", async () => {
   const { page } = await open();
   try {

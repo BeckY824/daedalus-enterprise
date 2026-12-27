@@ -9,6 +9,8 @@
  * 收尾出任何错都只记日志：跟进已经写成 / 消息已经忽略，页面照常返回成功。不看真实今天。
  */
 import type { SessionUser } from "@/lib/auth";
+import { 认补拟, 后台补拟 } from "./feishu-late-plan";
+import { 清别家补拟 } from "./feishu-late-plan-state";
 import { prisma } from "@/lib/prisma";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
@@ -24,7 +26,10 @@ import { 清暂存, 暂存根 } from "./feishu-attach";
 import { 未计入判, 没读出未计入话, 现状算有效, 重算未计入话 } from "./feishu-short-raw";
 import { 短沟通话, 超时短沟通话, type 无效沟通原因 } from "./tri-state-quota";
 
-export type 页依赖 = { 写卡?: (卡: Proposal) => Promise<ApplyResult>; 卡?: 发卡依赖 };
+export type 页依赖 = {
+  写卡?: (卡: Proposal) => Promise<ApplyResult>; 卡?: 发卡依赖;
+  出卡?: 回调依赖["出卡"]; 现在?: () => number;
+};
 
 /** 页上挑客户写入：写成后挂暂存附件、卡片改成已写入。返回值同 挑客户写入 */
 export async function 页上挑客户写入(me: SessionUser, id: string, customerId: string, 依赖: 页依赖 = {}, 项目id?: string): Promise<挑客户结果> {
@@ -33,7 +38,7 @@ export async function 页上挑客户写入(me: SessionUser, id: string, custome
   // 认到但看不到那条跟进（写成后客户转给了别人）：不出已写入卡，只回「已经记过了」
   if (r.认到?.看不到) return r;
   try {
-    await 挑后收尾(me, id, 依赖.卡 ?? {});
+    await 挑后收尾(me, id, 依赖);
   } catch (e) {
     console.warn(`[feishu-page-flow] 挑客户后挂附件 / 改卡没做完 id=${id} ${e instanceof Error ? e.message : ""}`);
   }
@@ -69,11 +74,13 @@ async function 写后未计入(入站id: string) {
   return 行?.followUpId ? 未计入判(行.followUpId) : null;
 }
 
-async function 挑后收尾(me: SessionUser, id: string, 卡依赖: 发卡依赖): Promise<void> {
+async function 挑后收尾(me: SessionUser, id: string, 依赖: 页依赖): Promise<void> {
+  const 卡依赖 = 依赖.卡 ?? {};
   const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { status: true, customerId: true, followUpId: true, draftJson: true } });
   if (!行 || 行.status !== "confirmed" || !行.followUpId) return;
-  const 态 = 读卡片态(行.draftJson);
-  if (!态 || 态.终 || 态.模式 === "已写入") return;
+  const 原 = 读卡片态(行.draftJson, 行.customerId);
+  if (!原 || 原.终 || 原.模式 === "已写入") return;
+  const 态 = 清别家补拟(原, 行.customerId);
   const 客户 = 行.customerId ? await prisma.customer.findUnique({ where: { id: 行.customerId }, select: { id: true, name: true } }) : null;
   const 跟进 = await prisma.followUp.findUnique({ where: { id: 行.followUpId }, select: { content: true } });
   const 内容 = 跟进?.content ?? "";
@@ -95,7 +102,10 @@ async function 挑后收尾(me: SessionUser, id: string, 卡依赖: 发卡依赖
   const 挂后 = 去忙(await 挂附件或记失败(id, me, 起, 行.followUpId, 要挂, 卡依赖));
   const 新 = await 重算未计入话(挂后, 行.followUpId).catch(() => 挂后);
   await 存态(id, 新);
-  await 更新卡(新, 画卡(新), 卡依赖);
+  // 换了客户或第一遍没拟出：按页上挑的这位补拟
+  const 看 = await 认补拟(id, "pick", 新, me, { ...卡依赖, 出卡: 依赖.出卡 }, 依赖.现在 ?? Date.now);
+  await 更新卡(看.态, 画卡(看.态), 卡依赖);
+  if (看.再拟) await 后台补拟(id, me, 看.再拟);
 }
 
 /** 页上忽略 / 标为已看：忽略成功后清暂存、卡片改成「已忽略」。已看不动卡片和暂存 */

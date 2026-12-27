@@ -12,6 +12,12 @@ export const 结算批次状态们 = ["待核", "已结清", "已作废"] as con
 export const 建议价记录种类们 = ["改价", "低价", "汇率"] as const;
 export const 低价时点们 = ["填预计金额", "签合同"] as const;
 export const 取消金额状态们 = ["待核", "已核"] as const;
+/** 要财务确认留下多少的两个异常类别：纠纷取消、作废（id 同 lib/project/db.ts 默认异常类别id） */
+export const 取消类别: readonly string[] = ["dispute-cancel", "void"];
+/** 终止进异常状态要财务确认时的那句：项目页终止框和 X³ 确认卡共用 */
+export const 留下待核话 = "留下多少由财务确认，确认后应收按留下的算。";
+/** 取消过的单改回进程、改别的结局前的那句：项目页确认框和 X³ 确认卡共用 */
+export const 清取消金额话 = "取消时约定的金额会清掉，清了找不回";
 /** 老单一笔到账收的是哪份；期初差额的两个选项。算法在 money.ts */
 export const 到账归哪份们 = ["新加的", "原来的"] as const;
 export const 期初选项们 = ["少付了", "多付了"] as const;

@@ -4,6 +4,7 @@ import { 企业版 } from "./enterprise/switch";
 import { 客户显名, 显名列 } from "./enterprise/customer-title";
 import { 公海名打码 } from "./enterprise/phone-mask";
 import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 渠道清单打过码 } from "./enterprise/channel-mask";
 
 /**
  * 表单下拉里「选一个渠道 / 选一个客户」的候选。几张页面都要，口径放在一处：
@@ -11,12 +12,16 @@ import { 名字打过码 } from "@/lib/enterprise/name-mask";
  * 负责人候选规则多，单独在 owners.ts。
  */
 
-export async function 可选渠道() {
+async function 可选渠道未打码() {
   // 子渠道自己没填属性的带主渠道的（P-渠道-11，带主属性）
   const 们 = 带主属性(await prisma.channel.findMany({ where: 可选渠道条件, select: 来源选项列, orderBy: { name: "asc" } }));
   // 企业版：只有主渠道（没有子渠道）的也能选，摆一行占位、存的时候才落成渠道（channel-main.ts 落到渠道）；一起按名字排
   if (!企业版()) return 们;
   return [...们, ...(await 主渠道入口们())].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+export async function 可选渠道(): ReturnType<typeof 可选渠道未打码> {
+  return 渠道清单打过码(await 可选渠道未打码()); // 渠道名、主渠道里的号按看的人打（T-1200）
 }
 
 async function 可选客户未打码(除了?: string): Promise<{ id: string; name: string }[]> {

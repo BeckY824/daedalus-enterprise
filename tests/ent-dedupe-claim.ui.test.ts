@@ -35,7 +35,7 @@ const plugin: Plugin = { name: "ent-dedupe-claim", setup(b) { 时间线动作桩
   stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>(window.__建档=x,{ok:true,customerId:'c1',projectId:'p1'});export const 建档只建客户=async()=>({ok:true,customerId:'c2',projectId:null});export const 补填项目底价=async()=>({ok:true});");
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");
   // 查号码：撞上公海里的「星河电子」；市场可领 / 原负责人是我 由用例设
-  stub(/(^|\/)number-actions$/, 补全动作桩("src/app/(app)/customers/number-actions.ts", "export const 向导查号码=(...a)=>查号码(...a);export const 向导查客户名=(...a)=>查客户名(...a);export const 查号码=async(t,v)=>(await window.__查等,window.__查次=(window.__查次??0)+1,{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null,...(window.__编号?{customerNo:window.__编号}:{})},归属地:null,...(window.__可领?{市场可领:true}:{}),...(window.__我退的?{原负责人是我:true}:{}),...(window.__无效?{提示:'这个号码的客户已标无效，本次录入已拦截，要先恢复才能领取或分配',已标无效:true,...(window.__可恢复?{可恢复:true}:{})}:{}),...(window.__重复?{状态:'重复',提示:'销售甲某已有该客户信息',撞:{id:'c8',name:'星河电子',school:null,salesOwnerName:'销售甲某',createdAt:null},出口C:{负责人名:'销售甲某'},...(window.__挂靠?{挂靠:{撞号id:'z1',键类型:'手机号',客户状态:'沉睡',负责人:{姓名:'销售甲某'}}}:{})}:{}),...(window.__看不到?{撞:{id:null,name:null,school:null,salesOwnerName:'销售甲某',createdAt:null}}:{}),...(window.__在推!=null?{在推个数:window.__在推}:{})});export const 查客户名=async()=>({ok:true,撞:null});export const 确认重复咨询=async()=>({ok:true,提示:'已记下'});export const 申请恢复无效号码的客户=async(t,v)=>(window.__申请参数=[t,v],{ok:true,提示:'已通知系统管理员，恢复后会告诉你'});export const 恢复无效并重查=async(t,v)=>(window.__恢复参数=[t,v],window.__恢复回?window.__恢复回(v):{ok:true,提示:'已恢复成有效客户，可以照常领取或分配',查:{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null},归属地:null}});"));
+  stub(/(^|\/)number-actions$/, 补全动作桩("src/app/(app)/customers/number-actions.ts", "export const 向导查号码=(...a)=>查号码(...a);export const 向导查客户名=(...a)=>查客户名(...a);export const 查号码=async(t,v)=>(await window.__查等,window.__查次=(window.__查次??0)+1,{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null,...(window.__编号?{customerNo:window.__编号}:{})},归属地:null,...(window.__可领?{市场可领:true}:{}),...(window.__我退的?{原负责人是我:true}:{}),...(window.__无效?{提示:'这个号码的客户已标无效，本次录入已拦截，要先恢复才能领取或分配',已标无效:true,...(window.__可恢复?{可恢复:true}:{})}:{}),...(window.__重复?{状态:'重复',提示:'销售甲某已有该客户信息',撞:{id:'c8',name:'星河电子',school:null,salesOwnerName:'销售甲某',createdAt:null},出口C:{负责人名:'销售甲某'},...(window.__挂靠?{挂靠:{撞号id:'z1',键类型:'手机号',客户状态:'沉睡',负责人:{姓名:'销售甲某'},...(window.__免填?{联系人免填:true}:{})}}:{})}:{}),...(window.__看不到?{撞:{id:null,name:null,school:null,salesOwnerName:'销售甲某',createdAt:null}}:{}),...(window.__在推!=null?{在推个数:window.__在推}:{})});export const 查客户名=async()=>({ok:true,撞:null});export const 确认重复咨询=async()=>({ok:true,提示:'已记下'});export const 申请恢复无效号码的客户=async(t,v)=>(window.__申请参数=[t,v],{ok:true,提示:'已通知系统管理员，恢复后会告诉你'});export const 恢复无效并重查=async(t,v)=>(window.__恢复参数=[t,v],window.__恢复回?window.__恢复回(v):{ok:true,提示:'已恢复成有效客户，可以照常领取或分配',查:{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null},归属地:null}});"));
   // 出口 C（重复咨询第一步）：框数据给负责人、渠道、撞上的联系人；交的时候记下参数（__C框 补框数据、__C回 换交的结果，由用例设）
   stub(/repeat-inquiry-actions$/, 补全动作桩("src/app/(app)/customers/repeat-inquiry-actions.ts", "export const 出口C框数据=async()=>({ok:true,负责人名:'销售甲某',渠道们:[{id:'ch1',name:'小红书|笔记',attr:null,platform:'小红书',active:true}],有撞上的联系人:true,...(window.__C框??{})});export const 出口C建线索=async(t,v,f,n)=>{window.__建=[t,v,f,n];window.__建次=(window.__建次??0)+1;return window.__C回??{ok:true,提示:'已转给该客户负责人 销售甲某 跟进（在其名下新建了一条线索），这次的沟通已记在上面；你在项目列表里能看到进度',负责人:'销售甲某'}};"));
   stub(/(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", "export const 查重领取复制上一条=async(t,v,内容)=>{(window.__问||(window.__问=[])).push([t,v,内容]);return {ok:true,复制:!!window.__上一条&&内容.trim()===window.__上一条}};export const 查重领取框数据=async()=>window.__框??{ok:true,新建线索项目:true,客户名:'星河电子',渠道们:[{id:'ch1',name:'小红书|笔记',attr:null,platform:'小红书',active:true}],联系人们:[{id:'k1',name:'王经理',position:'采购'},{id:'k2',name:'李工',position:null}],默认对接人:'k1'};export const 查重领取=async(t,v,f,id,n,att,...给)=>{window.__领次=(window.__领次??0)+1;window.__领=[t,v,f,id,n,att,...给];return window.__回??{ok:true,提示:'已领取并自动分配给 销售甲某，沟通已记在项目「星河电子-咨询」上',接手人:'销售甲某',项目:'星河电子-咨询',为什么:''}};"));
@@ -872,6 +872,56 @@ it("市场成员撞上同事的客户、点「不是」写了理由放行后：�
     await 向导.locator(".cr-foot .ant-btn-primary").click();
     await expect.poll(() => 窗(page, "__建档")).toBeTruthy();
     expect([await 窗(page, "__建次"), await 窗(page, "__领次")]).toEqual([undefined, undefined]);
+  } finally { await page.close(); }
+});
+
+it("确认卡点「是」：确认卡写明会带走联系人姓名，红字只说新建线索那颗键；服务端给了 联系人免填 不填姓名也能点成，没给照旧拦（T-1266）", async () => {
+  for (const 免填 of [false, true]) {
+    const page = await 开(1280, { __重复: true, __挂靠: true, __免填: 免填 });
+    try {
+      const 向导 = 向导的(page);
+      await 选表单渠道(page);
+      await 向导.getByLabel("沟通内容").fill("编造的来电内容");
+      const 卡 = 向导.getByTestId("repeat-confirm-card");
+      await expect.poll(() => 卡.innerText()).toContain("点「是」会带上渠道、沟通内容，其余格子不带");
+      await 向导.getByTestId("repeat-yes").click();
+      if (免填) await 卡.getByRole("status").filter({ hasText: "已记下" }).waitFor();
+      else expect(await 卡.getByRole("alert").innerText()).toContain("先把联系人填上");
+      await 向导.getByLabel("联系人姓名").fill("编造钱");
+      await expect.poll(() => 向导.getByLabel("联系人姓名").inputValue()).toBe("编造钱");
+      await expect.poll(() => 向导.getByTestId("market-unrecorded").innerText()).toBe("点「在销售甲某名下新建线索」不会带上已填的 联系人姓名");
+      if (!免填) await expect.poll(() => 卡.innerText()).toContain("会带上渠道、联系人姓名、沟通内容，其余格子不带");
+    } finally { await page.close(); }
+  }
+});
+
+it("只有新建线索那颗键（没有撞号卡）：红字照旧提示没带走的联系人姓名（T-1266）", async () => {
+  const page = await 开(1280, { __重复: true });
+  try {
+    const 向导 = 向导的(page);
+    expect(await 向导.getByTestId("repeat-confirm-card").count()).toBe(0);
+    await 向导.getByLabel("联系人姓名").fill("编造钱");
+    await expect.poll(() => 向导.getByTestId("market-unrecorded").innerText()).toBe("点「在销售甲某名下新建线索」不会带上已填的 联系人姓名");
+    expect(await 向导.getByTestId("market-recorded").innerText()).toContain("点「在销售甲某名下新建线索」只记渠道、对接人、这条沟通");
+  } finally { await page.close(); }
+});
+
+it("草稿里带着客户备注：确认卡写明点「是」会带上备注，红字说新建线索那颗键不带（T-1266）", async () => {
+  const page = await 开(1280, { __重复: true, __挂靠: true });
+  try {
+    const 向导 = 向导的(page);
+    await 向导.getByLabel("沟通内容").fill("编造的来电内容");
+    await expect.poll(() => 草稿文(page)).toContain("编造的来电内容");
+    // 企业版向导不摆备注格，备注只会从草稿带回来
+    await page.evaluate(() => { for (const k of Object.keys(localStorage).filter((k) => k.includes("草稿"))) localStorage.setItem(k, localStorage.getItem(k)!.replace('"remark":""', '"remark":"编造的备注"')); });
+    await page.reload();
+    await page.addStyleTag({ content: 读全局样式() });
+    await page.evaluate(() => Object.assign(window, { __重复: true, __挂靠: true }));
+    await page.addScriptTag({ content: bundle });
+    await 向导.getByLabel("号码", { exact: true }).fill("13905712266");
+    await 向导.getByLabel("号码", { exact: true }).press("Enter");
+    await expect.poll(() => 向导.getByTestId("repeat-confirm-card").innerText()).toContain("会带上渠道、沟通内容、客户备注，其余格子不带");
+    expect(await 向导.getByTestId("market-unrecorded").innerText()).toContain("点「在销售甲某名下新建线索」不会带上已填的 客户备注");
   } finally { await page.close(); }
 });
 

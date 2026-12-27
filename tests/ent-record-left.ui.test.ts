@@ -518,7 +518,7 @@ it("超长号码、超长邮箱：1024 / 1280 / 1366 不打省略号（D3 · M3-
         const 点到 = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         const 同行 = r.top < 字框.bottom - 4;
         return {
-          文字: 字.textContent, 无键: false, 被截: 字.scrollWidth > 字.clientWidth + 1, 行数, title: 字.title,
+          文字: 字.textContent, 无键: false, 被截: 字.scrollWidth > 字.clientWidth + 1, 行数, 整号: 字.dataset.tip, 原生浮字: !!字.closest("[title]"),
           折得对: 行数 === 1 || 整宽 > 格框.width - 1,
           键能点到: !!点到 && 键.contains(点到), 键宽: r.width,
           不重叠: 同行 ? 字框.right <= r.left + 0.5 : r.top >= 字框.bottom - 4, 紧贴: 同行 ? r.left - 字框.right <= 3 : r.left - 格框.left <= 3,
@@ -528,7 +528,7 @@ it("超长号码、超长邮箱：1024 / 1280 / 1366 不打省略号（D3 · M3-
       }));
       expect(量.length).toBe(7);
       for (const x of 量.filter(y => !y.无键)) {
-        expect(x, `宽 ${w}：${x.文字}`).toMatchObject({ 键能点到: true, 键宽: 28, 不重叠: true, 紧贴: true, 在格内: true, 格不出界: true, 被截: false, 折得对: true, title: x.文字 });
+        expect(x, `宽 ${w}：${x.文字}`).toMatchObject({ 键能点到: true, 键宽: 28, 不重叠: true, 紧贴: true, 在格内: true, 格不出界: true, 被截: false, 折得对: true, 整号: x.文字, 原生浮字: false });
       }
       expect(量.filter(x => x.无键).map(x => x.文字)).toEqual(["138****8001"]);
       const 标 = await page.locator(".rec-contact-main").evaluateAll((ts: HTMLElement[]) => ts.map(t => {

@@ -1,8 +1,8 @@
 "use client";
 /** 登记退款框（T-1056）：退款卡和付款阶段卡的「退款」用同一个。能退哪几笔由服务端给 */
 import { 看别人时收 } from "@/components/ViewAsContext";
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useBusyRefresh } from "@/lib/busy-refresh";
 import { Button, Input, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { useFormDraft } from "@/components/FormDraft";
@@ -15,21 +15,23 @@ import { 发起退款Action } from "./refund-actions";
 type 稿值型 = { paymentId: string | null; amount: number | null; reason: string; contractChangeId: string | null };
 
 function RefundForm({ projectId, 可退, 变更们, 草稿键, 关 }: { projectId: string; 可退: 退款卡数据["可退"]; 变更们: 退款卡数据["变更们"]; 草稿键: string; 关: () => void }) {
-  const router = useRouter();
   const [稿值, set稿值] = useState<稿值型>(() => ({ paymentId: 可退.length === 1 ? 可退[0].paymentId : null, amount: null, reason: "", contractChangeId: 变更们[0]?.id ?? null }));
   const [错, set错] = useState<string | null>(null);
-  const [忙, set忙] = useState(false);
+  const [忙, set忙, 刷新] = useBusyRefresh(false);
+  const [成了, set成了] = useState(false);
+  // 成了不马上收框：刷新回来前页面还是旧的，收了就能再点一次
+  useEffect(() => { if (成了 && !忙) 关(); }, [成了, 忙, 关]);
   const 稿 = useFormDraft({ 键: 草稿键, 值: 稿值, 带回: (v) => set稿值((d) => ({ ...d, ...v })) });
   const 改 = (v: Partial<稿值型>) => { set错(null); set稿值((d) => ({ ...d, ...v })); };
   const 选中 = 可退.find((r) => r.paymentId === 稿值.paymentId);
-  /** 成了才收框；没成：原话摆在按的地方、填的不动。两样都刷新数据 */
+  /** 成了、新样子出来才收框；没成：原话摆在按的地方、填的不动。两样都刷新数据 */
   const 登记 = async () => {
     set忙(true);
     set错(null);
     try {
       const r = await 发起退款Action(projectId, { paymentId: 选中!.paymentId, amount: 稿值.amount, currency: 选中!.currency, reason: 稿值.reason, contractChangeId: 稿值.contractChangeId });
-      if (r.ok) { 稿.存好了(); 关(); } else set错(r.error ?? 没说原因);
-      router.refresh();
+      if (r.ok) { 稿.存好了(); set成了(true); } else set错(r.error ?? 没说原因);
+      刷新();
     } catch (e) {
       set错(给人看的错(e, 没说原因, "保存"));
     } finally {

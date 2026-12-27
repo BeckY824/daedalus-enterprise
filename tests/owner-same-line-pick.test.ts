@@ -4,7 +4,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "ADMIN", title: "", avatar: null as string | null } }));
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "ADMIN", title: "", avatar: null as string | null }, 放回查挂: false }));
+vi.mock("@/lib/enterprise/pool-just-released", async (原) => { const m = await 原<typeof import("@/lib/enterprise/pool-just-released")>(); return { 刚放回过: async (...a: Parameters<typeof m.刚放回过>) => { if (mocks.放回查挂) throw new Error("查库挂了"); return m.刚放回过(...a); } }; });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`REDIRECT:${u}`); }, notFound: () => { throw new Error("NOT_FOUND"); } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
@@ -70,5 +71,29 @@ describe("同线可选人（服务端）", () => {
     expect(r.可选).toEqual([]);
     expect(r.话).toBe(没同线可选话("外贸"));
     expect(没同线可选话("内贸")).toBe("没有内贸线的可选同事");
+  });
+});
+
+describe("公海分配框：刚放回过（T-1269）", () => {
+  it("放回过的人带上是哪几位客户；不在公海的、不要公海提示的、不能分配的人都不给名字", async () => {
+    const 放 = async (name: string, 在公海: boolean) => {
+      const c = await 建客户(name, "内贸", 内乙);
+      await prisma.customerOwnerLog.create({ data: { customerId: c.id, kind: "pool-release", userId: 内甲.id, fromOwnerId: 内甲.id, reason: "回收原因：跟不动" } });
+      if (在公海) await prisma.customerPool.create({ data: { customerId: c.id } });
+      return c.id;
+    };
+    const 客户 = [await 放("放回客户一", true), await 放("放回客户二", true), await 放("不在公海客户", false)];
+    const r = await 以(管, () => 取同线可选人({ 客户, 公海: true }));
+    expect(Object.keys(r.放回过 ?? {})).toEqual([内甲.id]);
+    expect(r.放回过![内甲.id].split("、").sort()).toEqual(["放回客户一", "放回客户二"].sort());
+    expect(r.可选).toContain(内甲.id); // 只提示，名单不少人
+    expect((await 以(管, () => 取同线可选人({ 客户 }))).放回过).toBeUndefined();
+    expect((await 以(外甲, () => 取同线可选人({ 客户, 公海: true }))).放回过).toEqual({});
+    // 提示查库出错只丢提示，同线筛选照给
+    mocks.放回查挂 = true;
+    try {
+      const 挂 = await 以(管, () => 取同线可选人({ 客户, 公海: true }));
+      expect(挂).toEqual({ ...r, 放回过: {} });
+    } finally { mocks.放回查挂 = false; }
   });
 });

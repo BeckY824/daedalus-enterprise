@@ -52,7 +52,7 @@ export function 我名下几位({ 们, 共, 记到 }: { 们: { id: string; name:
  * 是 → 按客户当前状态走分支（服务端判）；否 → 必须写「不是同一客户」的理由，记台账后放行新建。
  * 不给打开 = 外面已经摆了「打开它」（号码撞号面板）
  */
-export default function AttachEntry({ 露出, 不给打开 = false, 取材料, 材料必填 = false, 选了不是 }: { 露出: 撞号露出; /** 点「不是」写了理由、服务端记下后通知外面（建档向导据此放行保存，不再按撞号拦） */ 选了不是?: (撞号id: string) => void; 不给打开?: boolean; /** 建档向导：渠道、联系人、聊了什么没填齐，「是」点了只提示先填、不交上去 */ 材料必填?: boolean; /** 这次录入的渠道、联系人、原文（点「是」时现取，随确认交给服务端推给负责人） */ 取材料?: () => { 渠道?: string | null; 联系人?: string | null; 原文?: string | null } }) {
+export default function AttachEntry({ 露出, 不给打开 = false, 取材料, 材料必填 = false, 选了不是 }: { 露出: 撞号露出; /** 点「不是」写了理由、服务端记下后通知外面（建档向导据此放行保存，不再按撞号拦） */ 选了不是?: (撞号id: string) => void; 不给打开?: boolean; /** 建档向导：渠道、联系人、聊了什么没填齐，「是」点了只提示先填、不交上去 */ 材料必填?: boolean; /** 这次录入的渠道、联系人、原文（点「是」时现取，随确认交给服务端推给负责人） */ 取材料?: () => { 渠道?: string | null; 联系人?: string | null; 原文?: string | null; /** 填了的备注叫法，只给卡上那句话用，不交服务端 */ 备注?: string[] } }) {
   const [已选, set已选] = useState<撞号露出["重复咨询已选"] | null>(露出.重复咨询已选 ?? (露出.二次新建已批准 ? "填理由新建" : null));
   const [选否, set选否] = useState(false);
   const [理由, set理由] = useState("");
@@ -71,9 +71,9 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料, �
   const 名撞 = 露出.键类型 === "客户名" || 露出.键类型 === "公司名";
   const 交 = async (是: boolean) => {
     if (!是 && !理由.trim()) return void set话({ 错: true, 字: "选「不是」要写清「不是同一客户」的理由" });
-    const 材料 = 是 ? 取材料?.() : undefined;
+    const { 备注: _备注, ...材料 } = (是 ? 取材料?.() : undefined) ?? {};
     if (是 && 材料必填) {
-      const 缺 = 录入材料缺的(材料);
+      const 缺 = 录入材料缺的(材料, 露出.联系人免填);
       if (缺.length) return void set话({ 错: true, 字: 材料没填话(缺) });
     }
     set忙(true);
@@ -90,6 +90,9 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料, �
       set忙(false);
     }
   };
+  // 建档向导：点「是」会带走哪几样写在卡上，联系人姓名、备注填了才写
+  const 现填 = 材料必填 ? 取材料?.() : undefined;
+  const 带走 = 现填 && ["渠道", 现填.联系人?.trim() && "联系人姓名", "沟通内容", ...(现填.备注 ?? [])].filter(Boolean).join("、");
   return (
     <div data-testid="repeat-confirm-card" style={{ marginTop: 8 }}>
       <div style={{ overflowWrap: "anywhere" }}>
@@ -100,7 +103,7 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料, �
         {!名撞 && <WhyOff why={已选 && "已经选过了"}><Button size="small" className="cr-choice" aria-pressed={已选 === "填理由新建" || 选否} data-testid="repeat-no" disabled={!!已选} onClick={() => set选否(true)}>不是</Button></WhyOff>}
         <WhyOff why={已选 && "已经选过了"}><Button size="small" className="cr-choice" aria-pressed={已选 === "确认重复咨询"} data-testid="repeat-yes" disabled={!!已选} loading={忙} onClick={() => void 交(true)}>是，重复咨询</Button></WhyOff>
       </Space>
-      {!已选 && <div className="muted">{重复咨询去向话(露出.客户状态)}</div>}
+      {!已选 && <div className="muted">{重复咨询去向话(露出.客户状态)}{带走 ? `。点「是」会带上${带走}，其余格子不带` : ""}</div>}
       {选否 && !已选 && (
         <Space size={8} wrap>
           <Input size="small" data-testid="repeat-reason" maxLength={500} placeholder="不是同一客户的理由（必填）" value={理由} onChange={(e) => set理由(e.target.value)} />

@@ -348,7 +348,10 @@ describe("打开前核对", () => {
     await prisma.entProjectPayment.create({ data: { projectId: p.id, paidAt: new Date(1_700_000_000_000), currency: "USD", amount: 1 } });
     await 拒(/没过 {2}外币回款缺汇率、回款汇率又没开：1 件/);
     await 写能力开关("payment-fx", true); 清();
-    expect(跑().出).toMatch(/过 {2}外币回款缺汇率、回款汇率又没开：0 件/);
+    // 12-27 正式库踩过：回款汇率开着时原来恒写「0 件」，其实有几笔没汇率，差点照着写进给客户的信。开着也要报实际笔数，不挡
+    const 出 = 跑().出;
+    expect(出).toMatch(/过 {2}外币回款缺汇率：1 笔（回款汇率已开，不挡；财务确认前要先补）/);
+    expect(出).not.toMatch(/缺汇率[^\n]*：0/);
   });
 });
 

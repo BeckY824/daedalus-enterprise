@@ -285,7 +285,7 @@ it.each([["电脑", 1366], ["手机", 390]] as const)("切组被「没保存」�
     await page.waitForTimeout(1000); // 等过 900 毫秒那次补对齐：这时还没点过任何东西，人滚到哪就停在哪
     expect(await 滚到()).toBe(前);
     await page.locator('[data-set-group="people"] .set-nav-grp').click();
-    await page.getByRole("button", { name: /留下/ }).click();
+    await page.getByTestId("set-leave-stay").click();
     await page.waitForTimeout(600);
     expect(await 滚到()).toBe(前);
     expect(errors).toEqual([]);

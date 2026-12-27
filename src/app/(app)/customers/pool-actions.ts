@@ -30,7 +30,7 @@ import { 无效的, 无效回执 } from "@/lib/enterprise/pool-invalid";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 进公海前复核, 变动话, 都变了话, 离开原主了, type 变动 } from "@/lib/enterprise/pool-recheck";
 import { 带待办勾, 换人带待办开着, 跟着客户痕, 公海分配痕, 出公海带回客户待办, 再关客户待办, type 重开的 } from "@/lib/project/carry-tasks";
-import { 撤回项目公海, 撤不了标记 } from "@/lib/enterprise/pool-undo";
+import { 撤回项目公海, 撤不了标记 } from "@/lib/enterprise/pool-undo"; import { 出公海删行, 出公海前那一行 } from "@/lib/enterprise/pool-exit-row";
 import { 企业版 } from "@/lib/enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 还原收着的录音 } from "@/lib/enterprise/coach-rec-restore"; import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 记退回计数 } from "@/lib/enterprise/pool-returns";
@@ -42,7 +42,7 @@ import { 回收原因前缀 } from "@/lib/project/timeout";
 import { 要选退回原因提示, 有订单不能放提示, 交接中不能放提示, 放进公海一次最多 } from "@/lib/enterprise/unified-pool";
 import { 收原因, 收手写, 请归原因, 登客户退回, 带手写标, 申请原因种, type 已审原因 } from "@/lib/enterprise/reason-write";
 import { 公海分配通知, 客户放回公海通知, 项目放回公海通知, 客户撤销放回通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources"; import { 超时录音收起通知, 人退回录音通知, 并成一条录音通知 } from "@/lib/enterprise/coach-rec-notice";
-import { 改小公海分给你通知 } from "@/lib/enterprise/notice-recall";
+import { 改小公海分给你通知 } from "@/lib/enterprise/notice-recall"; import { 项目分走知会客户负责人 } from "@/lib/enterprise/notice-pool-owner";
 import { 负责人被改过, 培育项目动过, 撤销公海话 } from "@/lib/enterprise/pool-undo-words";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 在事务里分公海项目们, type 分项目上下文, type 分项目们结果 } from "@/lib/enterprise/pool-assign-projects";
@@ -559,7 +559,7 @@ async function 公海客户出手(
         if (c.salesOwnerId !== 给) await tx.customer.update({ where: { id }, data: { salesOwnerId: 给 } });
         // 客户状态原值不在这里记：事务末尾 原状态记到出公海痕 统一记（prevCustStatus 先清掉，免得留着上一次领取的）
         await tx.customerClaim.upsert({ where: { customerId: id }, update: { userId: 给, at: 时刻, prevCustStatus: null }, create: { customerId: id, userId: 给, at: 时刻 } });
-        await tx.customerPool.deleteMany({ where: { customerId: id } });
+        await 出公海删行(tx, id, 操作人, 时刻);
         // 出客户公海归 给：客户分配记「公海捞取」（领取、分配公海都是，customer-assign-way.ts）；盖掉的原值带回去，撤销按它还
         const 分 = await 写公海捞取(tx, id, { 操作人, 事由: kind === "pool-assign" ? "分配" : "领取", db: tx, 进公海: 池.at });
         到.push({ id, 值: c.salesOwnerId, ...(分 ? { 分: 分.原 } : {}) });
@@ -716,7 +716,7 @@ async function 记项目分配(me: Awaited<ReturnType<typeof requireUser>>, 给:
     detail: { ids: 分到, 给: 给.id },
   });
   revalidatePath("/projects");
-  await 公海分配通知(me, 给.id, "项目", 分到, 跟来, 连客户);
+  await 公海分配通知(me, 给.id, "项目", 分到, 跟来, 连客户); await 项目分走知会客户负责人(me, 给, 分到);
   if (随客户.length) await 同事待分配随客户通知(me.id, 给.id, 随客户);
 }
 
@@ -908,9 +908,9 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       // 先放回公海、再把负责人还回去（团队范围同步：放回公海那一刻还归我，之后人人可写；反过来还完负责人我就写不了公海那一行）
       // 出公海前存的客户状态记在领取这一行（cust-status-undo.ts），删之前读出来；不是 现 领的那一行不认
       const 领 = await tx.customerClaim.findUnique({ where: { customerId: x.id }, select: { userId: true, prevCustStatus: true, at: true } });
-      // E-978：重建公海行沿用原进公海时刻，不把 90 天冷却重置；没有 pool-release 留痕的取哪个见 重建公海时刻（要在还客户分配之前读）
+      // E-978：时刻沿用原进公海的（重建公海时刻，要在还客户分配之前读），不把 90 天冷却重置；原因、放进人、原状态照出公海前那一行（T-1272），没记的写「手动」
       const 原进 = await 重建公海时刻(tx, x.id, 领?.userId === 现 ? 领.at : undefined);
-      await tx.customerPool.create({ data: { customerId: x.id, userId: me.id, reason: "手动", ...(原进 ? { at: 原进 } : {}) } });
+      await tx.customerPool.create({ data: { customerId: x.id, userId: me.id, reason: "手动", ...(await 出公海前那一行(tx, x.id, 领?.userId === 现 ? 领.at : undefined)), ...(原进 ? { at: 原进 } : {}) } });
       // 历史负责人记在还负责人之前：业务员互看时，还完这位就是同事的客户，挂在下面新建会被挡
       if (企) await 删被撤的换负责人记录(tx, x.id, x.值, 现, me.id);
       else await 记换负责人(tx, [{ customerId: x.id, from: 现, to: x.值 }], me.id, "undo");

@@ -25,6 +25,9 @@ export async function 按身份写<T>(岗位: 指定人岗位, me: 谁, org: 组
   return 财务板块写(岗位, 要核, fn);
 }
 
+/** 这个请求自己看不看得到这个项目（外面包了 看全部 也照限定数） */
+export const 看不到 = async (projectId: string): Promise<boolean> => !(await 照限定(() => prisma.project.count({ where: { id: projectId, deletedAt: null } })));
+
 /**
  * 已经交到财务手里的单（待办里列得出来的）：财务看不看得到项目都要办得完。调用方先用单号从库里认出项目，不许直接拿页面传来的项目号；
  * 写仍只限这一个项目（核财务板块写段）。段里要读这个项目的地方调用方自己包 看全部

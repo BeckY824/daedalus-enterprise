@@ -59,6 +59,7 @@ import { 钟上共享确认 } from "@/lib/enterprise/share-confirm";
 import { 钟上待补建提醒 } from "@/lib/enterprise/repeat-unbuilt-clock";
 import { 夜里分析链表 } from "@/lib/enterprise/reply-overdue-stats";
 import { 钟上验证时限 } from "./lead-verify-timeout";
+import { 验证待办跟人 } from "@/lib/enterprise/notice-sources";
 import { 钟上特殊裁定月通知 } from "@/lib/enterprise/objection-judge";
 import { 钟上待裁提醒, 钟上手工退回提醒 } from "@/lib/enterprise/objection-remind";
 import { 收拾卡住的推送 } from "@/lib/enterprise/feishu-push";
@@ -204,6 +205,8 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       .then(() => 盯夜扫任务("待补建提醒", () => 钟上待补建提醒(现在)))
       .then(() => undefined, (e) => console.error("[待补建提醒] 出错，下一遍再试", e))
       // 重复咨询线索的验证时限（P-线索-05）：同一个钟，等验证的 1 小时提醒、再 30 分钟自动落定；自己不抛，这里再兜一道
+      // T-1276：超时轮转、撤销、导入撤回这些换人的路，在这里补上新负责人的「待你确认 / 认领」；自己不抛
+      .then(() => 验证待办跟人())
       .then(() => 盯夜扫任务("验证时限", () => 钟上验证时限(现在)))
       .then(() => undefined, (e) => console.error("[验证时限] 出错，下一遍再试", e))
       // 特殊裁定台账月通知（E-436）：每月 1 日北京 08:30 后（早间提醒时刻；错过的补发每天也卡 08:30），上月有「本人裁定」才给系统管理员发一条，按月去重；自己不抛，这里再兜一道
