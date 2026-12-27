@@ -186,6 +186,7 @@ jobs:
       - if: steps.scope.outputs.run == 'true'
         run: bash scripts/ci/unit-lanes.sh ${{ matrix.shard }} ${{ steps.files.outputs.args }}
         env:
+          UNIT_LANES: "3"
           TZ: Asia/Shanghai
           DATE_GUARD_BASE: ${{ needs.select.outputs.date_base }}
       # 下面两步只看耗时，自己出错不许把这一片变红
