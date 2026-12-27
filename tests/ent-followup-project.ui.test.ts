@@ -25,8 +25,8 @@ const plugin: Plugin = { name: "followup-project-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷||0)+1},push(){}});");
-  stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x,卡点)=>{window.__项目存={id,...x};window.__卡点=卡点;if(window.__项目抛)throw new TypeError('Failed to fetch');return window.__项目存回??{ok:true,followUpId:'f1',自动推到:window.__推到}};"));
-  stub(/^\.\/actions$/, "export const 读同客户上一条=async()=>({ok:true,上一条:window.__上一条??null});export const saveFollowUp=async x=>{window.__存=x;window.__存次=(window.__存次||0)+1;return{ok:true,id:'f1',...(window.__存回??{})}},completePlan=async()=>({ok:true});export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'n1'});");
+  stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x,卡点)=>{window.__项目存={id,...x};window.__卡点=卡点;(window.__沟通写??=new Set()).add(x.提交号);if(window.__丢回应){window.__丢回应=0;throw new TypeError('Failed to fetch')}if(window.__项目抛)throw new TypeError('Failed to fetch');return window.__项目存回??{ok:true,followUpId:'f1',自动推到:window.__推到}};"));
+  stub(/^\.\/actions$/, "export const 读同客户上一条=async()=>({ok:true,上一条:window.__上一条??null});export const saveFollowUp=async x=>{window.__存=x;window.__存次=(window.__存次||0)+1;return{ok:true,id:'f1',...(window.__存回??{})}},completePlan=async()=>({ok:true});export const saveTask=async x=>{(window.__待办号??=[]).push(x.提交号);if(window.__待办抛){window.__待办抛=0;throw new TypeError('Failed to fetch')}return{ok:true,id:'t1'}},savePlan=async()=>({ok:true,id:'n1'});");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>window.__解析??({ok:false,error:'no'});");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   // 缺联系人那一问（T-0727）用到的项目进程件：服务端动作和时间线不打进来
@@ -782,3 +782,77 @@ it.each(["保存", "放弃", "清空", "留着"] as const)("T-0519 客户页贴�
     else await expect.poll(原文稿).toBeNull();
   } finally { await page.close(); }
 }, 40_000);
+
+/* T-1218：服务端写成了、回应丢了 → 同一个提交号再发；沟通已记下、待办没回来 → 只补待办 */
+const 写了 = (page: import("playwright").Page) => page.evaluate(() => [...(Reflect.get(window, "__沟通写") as Set<string>)]);
+for (const 宽 of [1440, 390]) {
+  it(`项目上记沟通：先写成再抛 Failed to fetch，再点只有一条；改了内容算新的（宽 ${宽}）`, async () => {
+    const { page, errors } = await open({ 项目: "有", 须知: 须知({ 起点日: 今天(), 天数: 7 }) }, 宽);
+    try {
+      const 键 = page.getByRole("button", { name: /保\s*存/ });
+      await 格(page, "下一步计划").locator("input").fill("周五前发报价单");
+      await page.locator("#content").fill("聊了报价");
+      await page.evaluate(() => Reflect.set(window, "__丢回应", 1));
+      await 键.click();
+      await expect.poll(() => page.locator(".fm-foot-err").innerText()).toContain("再点一次");
+      await 键.click();
+      await expect.poll(() => page.evaluate(() => Reflect.get(window, "__存好")), { timeout: 10_000 }).toEqual(["f1"]);
+      expect(await 写了(page)).toHaveLength(1);
+      await page.evaluate(() => Reflect.set(window, "__丢回应", 1));
+      await page.locator("#content").fill("聊了交期");
+      await 键.click();
+      await expect.poll(() => 写了(page).then((x) => x.length)).toBe(2);
+      await page.locator("#content").fill("聊了交期和付款");
+      await 键.click();
+      await expect.poll(() => 写了(page).then((x) => x.length)).toBe(3);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it(`项目上记沟通：建待办断网 → 说沟通已记下，再点只补待办；中途关框按已记下收尾（宽 ${宽}）`, async () => {
+    for (const 关掉 of [false, true]) {
+      const 解析 = { ok: true, draft: { followUp: { type: "PHONE", status: "已完成", content: "聊了报价" }, tasks: [{ title: "发样品", dueAt: null }], plan: null } };
+      const { page } = await open({ 项目: "有", 须知: 须知({ 起点日: 今天(), 天数: 7 }), 速记: "刚和客户聊了报价的事", 解析 }, 宽);
+      try {
+        await page.getByText("已预填").waitFor();
+        await 格(page, "下一步计划").locator("input").fill("周五前发报价单");
+        // 带速记原文打开的框没有默认下一步时间
+        await page.getByRole("button", { name: /明\s*天/ }).click();
+        await page.evaluate(() => Reflect.set(window, "__待办抛", 1));
+        await page.getByRole("button", { name: /保\s*存/ }).click();
+        await expect.poll(() => page.locator(".fm-foot-err").innerText()).toContain("沟通已记下，待办没存上，再点一次只补待办");
+        expect(await page.locator("body").innerText()).not.toContain("没记上");
+        expect(await page.locator("#content").isDisabled()).toBe(true);
+        if (关掉) await page.getByRole("button", { name: /^取\s*消$/ }).click();
+        else await page.getByRole("button", { name: /保\s*存/ }).click();
+        await expect.poll(() => page.evaluate(() => Reflect.get(window, "__存好")), { timeout: 10_000 }).toEqual(["f1"]);
+        expect(await 写了(page)).toHaveLength(1);
+        const 号们 = await page.evaluate(() => Reflect.get(window, "__待办号") as string[]);
+        expect(号们).toHaveLength(关掉 ? 1 : 2);
+        expect(new Set(号们).size).toBe(1);
+      } finally { await page.close(); }
+    }
+  });
+}
+
+it("项目上记沟通：回应丢了之后刷新页面，草稿带回的还是同一个提交号", async () => {
+  const p = 须知({ 起点日: 今天(), 天数: 7 });
+  const { page } = await open({ 项目: "有", 须知: p });
+  try {
+    const 号 = () => page.evaluate(() => (Reflect.get(window, "__项目存") as { 提交号: string }).提交号);
+    const 键 = page.getByRole("button", { name: /保\s*存/ });
+    await 格(page, "下一步计划").locator("input").fill("周五前发报价单");
+    await page.locator("#content").fill("聊了报价");
+    await page.evaluate(() => Reflect.set(window, "__丢回应", 1));
+    await 键.click();
+    await expect.poll(() => page.locator(".fm-foot-err").innerText()).toContain("再点一次");
+    const 原 = await 号();
+    await page.reload(); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+    await page.evaluate((x) => { Reflect.set(window, "__须知", x); (window as unknown as { __render: (x: 参数) => void }).__render({ 项目: "有" }); }, p);
+    await expect.poll(() => page.locator("#content").inputValue()).toBe("聊了报价");
+    await 格(page, "下一步计划").locator("input").waitFor();
+    await 键.click();
+    await page.waitForFunction(() => Reflect.get(window, "__项目存"));
+    expect(await 号()).toBe(原);
+  } finally { await page.close(); }
+});

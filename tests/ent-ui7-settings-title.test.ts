@@ -8,6 +8,16 @@ const 读 = (p: string) => readFileSync(p, "utf8");
 const css = 读全局样式();
 const 设置 = "src/app/(app)/settings/";
 
+describe("页头里的实际信息照旧明写，不收进问号（12-25 对线上修）", () => {
+  it.each([
+    ["能力矩阵（几月、几位）", "src/app/(app)/skill-score/page.tsx", "能力矩阵"],
+    ["销售管理工作台（人数、规则条数）", "src/app/(app)/coach-desk/CoachDeskView.tsx", "销售管理工作台"],
+    ["设置（本人身份）", 设置 + "SettingsView.tsx", "设置"],
+  ])("%s", (_名, 文件, 标题) => {
+    expect(读(文件)).toContain(`<PageHead 副题明写 title="${标题}"`);
+  });
+});
+
 describe("U-15 设置页", () => {
   it("目录组按钮不再带 on（只有当前子项铺底），当前组靠 aria-current 加粗", () => {
     const v = 读(设置 + "SettingsView.tsx");

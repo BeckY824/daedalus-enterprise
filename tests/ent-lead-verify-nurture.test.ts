@@ -5,6 +5,7 @@
  *   - 等复核期间改节点 / 放公海 / 改派被拦，撤回验证可用；收件页（待我复核的）看得到
  * 全程不依赖真实今天（没有日期期望）
  */
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as null } }));
@@ -20,7 +21,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 按必填推进, 自动推得到 } from "@/lib/project/db";
 import { 等复核拦 } from "@/lib/project/lead-verify-guard";
-import { 终止项目进程, 改项目节点, 线索初判Action } from "@/app/(app)/projects/actions";
+import { 终止项目进程, 改项目节点, 线索初判Action, 销售认领Action } from "@/app/(app)/projects/actions";
 import { 记有效沟通 } from "./helpers/ent-valid-followup";
 
 type 人 = { id: string; role: string };
@@ -434,7 +435,12 @@ describe("潜客培育 / 线索验证判无效、终止进程 = 判无效（销�
       // 认领前项目被挪到线索验证（数据层直接挪：等复核拦期间页面不给挪）
       await prisma.project.update({ where: { id }, data: { node: "线索验证" } });
       await 记有效沟通(id);
-      expect(await 销售认领(乙, id, true)).toMatchObject({ ok: true });
+      // 消息联动：认领办成只标本项目这条认领提醒
+      const 键 = [`verify:${id}:销售认领:联动`, "verify:别的项目:销售认领:联动"];
+      await 种消息(乙.id, ...键);
+      当(乙);
+      expect(await 销售认领Action(id, true)).toMatchObject({ ok: true });
+      expect(await 读了(...键)).toEqual([true, false]);
       expect(await 状态(id)).toMatchObject({ pending: null, verdict: "有效线索", finalResult: "有效线索" });
     });
   });

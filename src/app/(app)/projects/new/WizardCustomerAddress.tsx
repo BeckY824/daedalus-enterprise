@@ -26,7 +26,7 @@ export default function WizardCustomerAddress({ value, onChange, 常用国家 }:
   const 国内 = 国内摆法(现.addrCountry);
   const 改 = (k: keyof 向导客户地址, v: string | undefined) => onChange({ ...现, [k]: v ? v : null });
   return (
-    <>
+    <div className="cr-wide cr-addr">
       <label className="cr-field">
         <span className="cr-label">{地址叫法.addrCountry}</span>
         <AutoComplete
@@ -50,6 +50,6 @@ export default function WizardCustomerAddress({ value, onChange, 常用国家 }:
         <span className="cr-label">{地址叫法.addrCity}</span>
         <Input aria-label="客户市" placeholder={国内 ? "如 深圳市" : "如 Los Angeles"} maxLength={地址每格上限} value={现.addrCity ?? ""} onChange={(e) => 改("addrCity", e.target.value)} />
       </label>
-    </>
+    </div>
   );
 }

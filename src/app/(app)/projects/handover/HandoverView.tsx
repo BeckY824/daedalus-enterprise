@@ -3,20 +3,20 @@
 import { useViewAs, Self才摆 } from "@/components/ViewAsContext";
 import { 没同线可选话, 批分两次交话, type 线名 } from "@/lib/enterprise/owner-same-line-core";
 import { 空值符 } from "@/lib/empty-value";
-import { useEffect, useRef, useState } from "react";
+import { type HTMLAttributes, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
-import { ArrowLeftOutlined } from "@ant-design/icons";
 import { Button, Card, Checkbox, Collapse, Input, Modal, Pagination, Table, Tag, Typography } from "antd";
 import EmptyBlock, { FilterEmpty } from "@/components/EmptyBlock";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead, UserCell } from "@/components/ui";
+import PageBack from "@/components/PageBack";
 import InlineConfirm from "@/components/InlineConfirm";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useBusiness } from "@/lib/business-client";
 import type { 离职待交接, 交接客户, 交接项目, 等确认 } from "@/lib/enterprise/offboard-handover";
-import * as 成员动作 from "../../settings/actions"; import { 停用录音后果 } from "@/lib/enterprise/rec-pending-words";
+import * as 成员动作 from "../../settings/actions"; import { 停用录音后果 } from "@/lib/enterprise/rec-pending-words"; import { 停用转让后果 } from "@/lib/enterprise/offboard-void-words";
 import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
 import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均, 交接前留别线 } from "./actions";
 import { useAvgStay } from "./useAvgStay";
@@ -28,6 +28,7 @@ import FilterSelect from "@/components/FilterSelect"; import { useNarrow } from 
 import { 筛人们, 分页 } from "./people-filter"; import { ManualAssign, type 人工料 } from "./HandoverManual"; import { 汇总待交接, 待交接说 } from "@/lib/enterprise/handover-count"; import { WhyOff, 说明脚 } from "@/components/SchemeC"; import { 选接手人话 } from "@/lib/disabled-why";
 import { 成行, type 待交接行 } from "./handover-rows";
 import { 滚到并闪 } from "@/lib/flash";
+import CardTable from "../attach/CardTable";
 
 type 人 = { id: string; name: string; 暂停话?: string }; // 暂停话：被管理员暂停接收的原因，有 = 下拉置灰（服务端另有同一道拦）
 export type 同线料 = { 行线: Record<string, 线名 | null>; 线成员: Record<线名, string[]> };
@@ -69,8 +70,8 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
   const { 本页, 页: 当前页 } = 分页(筛后, 页);
   return (
     <div className="wmod-page wmod-ctl">
-      <Link href={项目模式 ? "/projects" : "/customers"} className="plans-back ho-back" data-testid="handover-back"><ArrowLeftOutlined />{项目模式 ? "返回项目" : `返回${b.customer}列表`}<LinkPending /></Link>
       <PageHead
+        返回={<PageBack href={项目模式 ? "/projects" : "/customers"} 文字={项目模式 ? "返回项目" : `返回${b.customer}列表`} testid="handover-back" />}
         title="离职交接"
         subtitle={`已离职成员名下还没交走的${b.customer}${项目模式 ? "和项目" : ""}：${系统管理员 ? "系统管理员看全部" : "你是他们的直属上级"}，给每条选接手人，或一键全部交给一个人；接手人确认后才转过去`}
       />
@@ -217,8 +218,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   }
 
   /** ls.ho.one：选人框挑好人，按钮写明「交给 X」，点了就交；交后这一行变「等 X 确认」 */
-  const 交这行 = async (kind: "c" | "p", id: string) => {
-    const to = 选了[`${kind}:${id}`];
+  const 交这行 = async (kind: "c" | "p", id: string, to: string | undefined) => {
     if (!to) return;
     const 交 = () => 做(`${kind}:${id}`, () => (kind === "c" ? 交客户(p.id, id, to) : 交项目(p.id, id, to)));
     // 1212A-70g：发起前问服务端「有没有别线项目要留下」；有就先摆出来让人确认，没有（或问不到）= 和原来一样直接交
@@ -256,24 +256,33 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   /** E-945 二：距最近一条有效沟通几天；没有有效沟通「—」；超 90 天标橙 */
   const 窄 = useNarrow("(max-width: 767px)");
   const 沉默列 = <T extends { 沉默天数?: number }>(): ColumnsType<T>[number] => ({
-    title: "没沟通", dataIndex: "沉默天数", key: "silence", width: 84, responsive: ["md"],
+    title: "没沟通", dataIndex: "沉默天数", key: "silence", width: 84, ...(窄 ? { onCell: () => 卡标("没沟通") } : { responsive: ["md" as const] }), // 手机卡片里写成「没沟通 N 天」
     render: (v?: number) => (v === undefined ? 空值符 : <span title={`距最近一条有效沟通 ${v} 天`} className={超了(v) ? "ls-ho-silence-over" : undefined}>{v} 天</span>),
   });
-  const 接手列 = <T extends { id: string; 交接中?: 等确认 }>(kind: "c" | "p"): ColumnsType<T>[number] => ({
+  const 接手列 = <T extends { id: string; 交接中?: 等确认; 原接手?: string }>(kind: "c" | "p"): ColumnsType<T>[number] => ({
     title: "接手人",
     key: "to",
     width: 窄 ? 148 : 280, // 手机：选人和「交接」上下叠，客户名才有地方（不然列宽是 0）
-    render: (_: unknown, r: T) => r.交接中 ? 等着(r.交接中) : 视图中 ? null : (
+    render: (_: unknown, r: T) => {
+      if (r.交接中) return 等着(r.交接中);
+      if (视图中) return null;
+      // 停用时作废掉的转让原来选的接手人，默认带出（T-1220）；不算「单独指定」，全部交给 / 平均移交照旧
+      const 人们 = 行候选(kind, r.id).人们;
+      const 值 = 选了[`${kind}:${r.id}`] ?? (人们.some((u) => u.id === r.原接手) ? r.原接手 : undefined);
+      return (
       <div style={{ display: "flex", flexDirection: 窄 ? "column" : "row", gap: 8, minWidth: 0 }}>
-        <PickTaker 候选={行候选(kind, r.id).人们} 无人话={行候选(kind, r.id).话} 不要={p.id} value={选了[`${kind}:${r.id}`]} onChange={(v) => set选了((m) => ({ ...m, [`${kind}:${r.id}`]: v }))} style={{ flex: 1 }} />
-        <WhyOff why={!p.交接中 && !选了[`${kind}:${r.id}`] && 选接手人话} placement="topRight" className="ls-ho-give-w"><Button className="ls-ho-give" disabled={p.交接中 || !选了[`${kind}:${r.id}`]} loading={忙 === `${kind}:${r.id}`} onClick={() => 交这行(kind, r.id)}
-          title={选了[`${kind}:${r.id}`] ? `交给 ${名(选了[`${kind}:${r.id}`])}` : undefined}>
-          {选了[`${kind}:${r.id}`] ? `交给 ${名(选了[`${kind}:${r.id}`])}` : "交接"}
+        <PickTaker 候选={人们} 无人话={行候选(kind, r.id).话} 不要={p.id} value={值} onChange={(v) => set选了((m) => ({ ...m, [`${kind}:${r.id}`]: v }))} style={{ flex: 1 }} />
+        <WhyOff why={!p.交接中 && !值 && 选接手人话} placement="topRight" className="ls-ho-give-w"><Button className="ls-ho-give" disabled={p.交接中 || !值} loading={忙 === `${kind}:${r.id}`} onClick={() => 交这行(kind, r.id, 值)}
+          title={值 ? `交给 ${名(值)}` : undefined}>
+          {值 ? `交给 ${名(值)}` : "交接"}
         </Button></WhyOff>
       </div>
-    ),
+      );
+    },
   });
 
+  /** 手机卡片里这一格前面的小字（antd 的格子类型不认 data-，在这收口） */
+  const 卡标 = (名: string) => ({ "data-label": 名 }) as HTMLAttributes<HTMLElement>;
   const 客户列: ColumnsType<交接客户> = [
     { title: b.customer, dataIndex: "name", ellipsis: true, render: (v: string, r) => (
       <div className="ls-ho-name">
@@ -283,13 +292,13 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
     ) },
     // E-805：客户级别（客户页那个，没填「—」）放在项目列左边；≤767 这一列不占位，改成客户名后面一个小标签（没填不显示）
     { title: "级别", dataIndex: "级别", key: "level", width: 64, responsive: ["md"], render: (v?: string) => <LevelLetter level={v} 空={空值符} /> },
-    ...(项目模式 ? [{ title: "项目", dataIndex: "项目数", width: 窄 ? 48 : 72, render: (n: number) => (n ? `${n} 个` : "—") }] : []),
+    ...(项目模式 ? [{ title: "项目", dataIndex: "项目数", width: 72, onCell: () => 卡标("项目"), render: (n: number) => (n ? `${n} 个` : "—") }] : []),
     沉默列<交接客户>(),
     接手列<交接客户>("c"),
   ];
   const 项目列: ColumnsType<交接项目> = [
     { title: "项目", dataIndex: "name", ellipsis: true, render: (v: string, r) => <Link href={r.项目去 ?? `/projects/${r.id}`} title={v} style={省略}>{v}<LinkPending /></Link> },
-    { title: b.customer, dataIndex: "客户", ellipsis: true, width: "28%", render: (v: string) => <span style={省略}>{v}</span> },
+    { title: b.customer, dataIndex: "客户", ellipsis: true, width: "28%", onCell: () => 卡标(b.customer), render: (v: string) => <span style={省略}>{v}</span> },
     沉默列<交接项目>(),
     接手列<交接项目>("p"),
   ];
@@ -433,6 +442,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
       )}
       {p.客户.length > 0 && (
         <Table<交接客户>
+          className="ho-table"
           size="small"
           rowKey="id"
           tableLayout="fixed"
@@ -446,6 +456,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
       )}
       {p.项目.length > 0 && (
         <Table<交接项目>
+          className="ho-table"
           size="small"
           rowKey="id"
           tableLayout="fixed"
@@ -506,16 +517,18 @@ function OffboardReport({ 下属 }: { 下属: 人[] }) {
         <WhyOff why={!谁 && "先选要办离职的成员"}><Button
           danger
           disabled={!谁}
-          onClick={async () => { const 录音 = await 成员动作.停用清点(谁).then((r) => (r.ok ? r.录音 : 0), () => 0); void 问后果({
+          onClick={async () => { const 清 = await 成员动作.停用清点(谁).catch(() => null); const 录音 = 清?.ok ? 清.录音 : 0; void 问后果({
             题: `停用成员「${名}」`,
             后果: [
               { 标: "登不了", 级: "警", 话: "停用后 TA 登录不了" },
               { 标: "不动", 话: "名下的客户、项目等原地不动（负责人还是 TA），停完在下面交给接手人" },
               { 标: "之后", 话: "重新启用的话，没交走的还在 TA 名下" },
+              ...停用转让后果(清?.ok ? 清.作废转让?.length ?? 0 : 0),
               ...停用录音后果(录音),
             ],
             是: "停用",
             async 做() {
+              if (!清?.ok) return { ok: false, error: "没清点出 TA 名下的东西，关掉再点一次「办离职」" };
               const r = await 成员动作.deactivateUser(谁, "").catch(() => null);
               if (r?.ok) { set谁(""); router.refresh(); return { ok: true }; }
               return { ok: false, error: r && !r.ok ? r.error : "停用没成功，刷新再试" };
@@ -538,35 +551,36 @@ function OffboardReport({ 下属 }: { 下属: 人[] }) {
  */
 function TriPending({ 人们 }: { 人们: 离职待交接[] }) {
   const b = useBusiness();
+  const 窄 = useNarrow("(max-width: 767px)"), 省 = 窄 ? undefined : 省略; // 手机是卡片，字要看全、不省略
   const 行们: 待交接行[] = 人们
     .flatMap((p) => p.客户.flatMap((c) => { const r = 成行(p, c); return r ? [r] : []; }))
     .sort((a, b2) => b2.挂起天数 - a.挂起天数 || (a.name < b2.name ? -1 : a.name > b2.name ? 1 : 0));
   if (!行们.length) return null;
   const 超期数 = 行们.filter((r) => r.超期).length;
   const 列: ColumnsType<待交接行> = [
-    { title: "待交接", dataIndex: "name", ellipsis: true, render: (v: string, r) => <Link href={`/customers/${r.id}`} title={v} style={省略}>{v}<LinkPending /></Link> },
-    { title: "状态", dataIndex: "状态", width: "18%", ellipsis: true, render: (v: string, r) => <span title={r.状态说明} style={省略}>{v}</span> },
+    { title: "待交接", dataIndex: "name", ellipsis: true, render: (v: string, r) => <Link href={`/customers/${r.id}`} title={v} style={省}>{v}<LinkPending /></Link> },
+    { title: "状态", dataIndex: "状态", width: "18%", ellipsis: true, render: (v: string, r) => <span title={r.状态说明} style={省}>{v}</span> },
     {
       // 超期的行除了底色，格子里也写「超期」（不靠颜色认），放最前免得窄屏被省略掉
       title: "挂起天数", key: "days", width: 204, ellipsis: true,
       render: (_: unknown, r) => {
         const 字 = `${r.超期 ? "超期 · " : ""}${r.挂起天数} 天 · ${r.挂起工作日} 个工作日`;
         return (
-          <span className={r.超期 ? "tri-overdue-n" : undefined} style={省略} title={r.超期 ? `${字}：已超过 15 个工作日或 30 个自然日（哪条先到算哪条）` : 字}>
+          <span className={r.超期 ? "tri-overdue-n" : undefined} style={省} title={r.超期 ? `${字}：已超过 15 个工作日或 30 个自然日（哪条先到算哪条）` : 字}>
             {字}
           </span>
         );
       },
     },
-    { title: "原负责人", dataIndex: "原负责人", width: "16%", ellipsis: true, render: (v: string) => <span title={`${v}（已停用）`} style={省略}>{v}（已停用）</span> },
-    { title: "原直属上级", dataIndex: "原直属上级", width: "16%", ellipsis: true, render: (v: string | null) => <span title={v ?? undefined} style={省略}>{v ?? 空值符}</span> },
+    { title: "原负责人", dataIndex: "原负责人", width: "16%", ellipsis: true, render: (v: string) => <span title={`${v}（已停用）`} style={省}>{v}（已停用）</span> },
+    { title: "原直属上级", dataIndex: "原直属上级", width: "16%", ellipsis: true, render: (v: string | null) => <span title={v ?? undefined} style={省}>{v ?? 空值符}</span> },
   ];
   return (
     <Card size="small" className="tri-pending wmod" title={`已标待交接 / 等确认（${行们.length}）${超期数 ? ` · 超期 ${超期数}` : ""}`}>
       <Typography.Paragraph type="secondary" className="tri-pending-p">
         已停用账号名下、到了回收节点被标「待交接」的{b.customer}，和离职交接还在等接手人确认的{b.customer}。挂起超过 15 个工作日或 30 个自然日（哪条先到算哪条）的标红；交给谁在下面各人的卡片里交。
       </Typography.Paragraph>
-      <Table<待交接行>
+      {窄 ? <CardTable<待交接行> rowKey="id" 列={列} 行={行们} 名="name" x={0} /> : <Table<待交接行>
         size="small"
         rowKey="id"
         tableLayout="fixed"
@@ -574,7 +588,7 @@ function TriPending({ 人们 }: { 人们: 离职待交接[] }) {
         dataSource={行们}
         rowClassName={(r) => (r.超期 ? "tri-overdue" : "")}
         pagination={行们.length > 20 ? { pageSize: 20, size: "small", showSizeChanger: false } : false}
-      />
+      />}
     </Card>
   );
 }

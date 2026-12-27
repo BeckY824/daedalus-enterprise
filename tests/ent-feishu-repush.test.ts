@@ -8,6 +8,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 飞书推送开关键, 清飞书推送令牌, 换推送队列 } from "@/lib/enterprise/feishu-push";
 import { 处理重推请求, 补推请求键, 补推上限 } from "@/lib/enterprise/feishu-repush";
+import { notify, 等通知推完 } from "@/lib/enterprise/notify";
 
 const 令牌地址 = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal";
 const 回 = (j: unknown) => new Response(JSON.stringify(j), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -99,5 +100,33 @@ describe("飞书补推请求", () => {
     await setSetting(补推请求键, { ids });
     expect(await 处理重推请求()).toBe(补推上限);
     expect(await prisma.entNotice.count({ where: { feishuStatus: "没推" } })).toBe(3);
+  });
+
+  it("只记站内的：建行就记没推、写明只发站内；要合成再推的照旧待推（T-1246）", async () => {
+    const u = await 人();
+    await notify([u], { kind: "财务待办", title: "只记站内", key: "s1", 不推飞书: true });
+    const 新记ids: string[] = [];
+    await notify([u], { kind: "分配", title: "等合成", key: "s2", 不推飞书: true, 新记ids });
+    await 等通知推完();
+    const 行 = async (dedupeKey: string) => prisma.entNotice.findFirstOrThrow({ where: { userId: u, dedupeKey } });
+    expect(await 行("s1")).toMatchObject({ feishuStatus: "没推", feishuError: "只发站内" });
+    expect(await 行("s2")).toMatchObject({ feishuStatus: "待推", feishuError: null });
+    expect(发出.length).toBe(0);
+  });
+
+  it("手动补推不把只发站内的推出去（T-1246）", async () => {
+    const u = await 人();
+    const ids: string[] = [];
+    for (const 话 of ["只发站内", "点评进展提醒只发站内", "提成提醒只发站内", "静音记号不推送", "站内合并行不推（飞书走汇总）"]) {
+      const id = await 通知(u, "没推");
+      await prisma.entNotice.update({ where: { id }, data: { feishuError: 话 } });
+      ids.push(id);
+    }
+    const 开关没开的 = await 通知(u, "没推");
+    await prisma.entNotice.update({ where: { id: 开关没开的 }, data: { feishuError: "飞书推送没开" } });
+    await setSetting(补推请求键, { ids: [...ids, 开关没开的] });
+    expect(await 处理重推请求()).toBe(1);
+    expect(发出.length).toBe(1);
+    expect(await prisma.entNotice.count({ where: { id: { in: ids }, feishuStatus: "没推" } })).toBe(ids.length);
   });
 });

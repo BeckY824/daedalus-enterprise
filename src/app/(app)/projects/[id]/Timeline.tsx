@@ -156,6 +156,25 @@ export function PhoneGlance({ 上次, 之后, 跳, 记 }: {
   跳: (锚: string) => void;
   记: (() => void) | null;
 }) {
+  const 钮 = useRef<HTMLButtonElement>(null);
+  const 有钮 = !!记;
+  // 往下滚时收起（不压住卡里的钮），往上滚一点或滚到底再出来；只挪走、不摘掉，键盘和读屏照样够得着
+  useEffect(() => {
+    if (!有钮) return;
+    const 上次位 = new WeakMap<Element, number>();
+    const 滚 = (e: Event) => {
+      const el = 钮.current;
+      const 器 = e.target === document ? document.scrollingElement : e.target as Element;
+      if (!el || !器 || !器.contains(el)) return;
+      const 现 = 器.scrollTop, 前 = 上次位.get(器) ?? 0;
+      const 到底 = 现 <= 0 || 现 + 器.clientHeight >= 器.scrollHeight - 2; // 到顶也算：苹果手机顶部回弹时位置先负后回 0
+      if (!到底 && Math.abs(现 - 前) < 4) return;
+      上次位.set(器, 现);
+      el.toggleAttribute("data-off", !到底 && 现 > 前);
+    };
+    document.addEventListener("scroll", 滚, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", 滚, { capture: true });
+  }, [有钮]);
   return (
     <>
       {(上次 || 之后) && (
@@ -168,7 +187,7 @@ export function PhoneGlance({ 上次, 之后, 跳, 记 }: {
           </button>
         </div>
       )}
-      {记 && <button type="button" className="tl-fab" onClick={记}>记一条</button>}
+      {记 && <button ref={钮} type="button" className="tl-fab" onClick={记}>记一条</button>}
     </>
   );
 }

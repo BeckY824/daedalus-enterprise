@@ -1,5 +1,6 @@
 "use client";
 
+import { LeftOutlined, RightOutlined } from "@/components/icons";
 import { Read钮 } from "@/components/ViewAsContext";
 import { useListKeep } from "@/lib/list-keep";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -60,9 +61,9 @@ export default function ReceiveCalendar({ 今天 }: { 今天: string }) {
   return (
     <div className="receive-cal" data-testid="receive-calendar">
       <div className="receive-cal-head">
-        <Read钮 className="receive-cal-nav" aria-label="上个月" data-testid="receive-cal-prev" onClick={() => set月(月加(月, -1))}>‹</Read钮>
+        <Read钮 className="receive-cal-nav" aria-label="上个月" data-testid="receive-cal-prev" onClick={() => set月(月加(月, -1))}><LeftOutlined aria-hidden /></Read钮>
         <span className="receive-cal-month" data-testid="receive-cal-month">{月.slice(0, 4)} 年 {+月.slice(5)} 月</span>
-        <Read钮 className="receive-cal-nav" aria-label="下个月" data-testid="receive-cal-next" onClick={() => set月(月加(月, 1))}>›</Read钮>
+        <Read钮 className="receive-cal-nav" aria-label="下个月" data-testid="receive-cal-next" onClick={() => set月(月加(月, 1))}><RightOutlined aria-hidden /></Read钮>
         <Read钮 className="receive-cal-gear" aria-expanded={展开} data-testid="receive-cal-gear" onClick={() => set展开(!展开)}>设置</Read钮>
       </div>
       {展开 && 历 && (
@@ -113,7 +114,7 @@ export default function ReceiveCalendar({ 今天 }: { 今天: string }) {
           );
         })}
       </div>
-      <div className="muted receive-note receive-cal-legend">亮 = 接收，灰 = 不接收；周末和节假日点一下切换，工作日要不接收请用请假</div>
+      <div className="muted receive-note receive-cal-legend">描边 = 接收，淡字没框 = 不接收；周末和节假日点一下切换，工作日要不接收请用请假</div>
       {错 && <div role="alert" data-testid="receive-cal-error" className="receive-error">{错}</div>}
     </div>
   );

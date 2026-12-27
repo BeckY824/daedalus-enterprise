@@ -3,9 +3,16 @@ import { prisma } from "@/lib/prisma";
 import type { 日志范围 } from "./log-scope";
 import { 费用值动作, 读可见费用日志页带扫到 } from "@/lib/project/fee-values";
 import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
-import { 隐底价开着 } from "@/lib/project/settle-pick-switch";
+import { 一律看得到底价 } from "@/lib/project/commission-db";
+import { 提成公式动作 } from "@/lib/project/settle-words";
 import { 权限组织 } from "./org";
 import type { 谁 } from "./permissions";
+
+/** 「改提成公式」的留痕带整份公式（T-0699）：从严，只给一律看得到底价的人（财务、系统管理员），不论隐藏开关开没开；没传看的人 = 不给 */
+async function 藏的动作(我?: 谁 | string): Promise<string[]> {
+  const 能看 = typeof 我 === "object" && 一律看得到底价({ ...我, role: 我.role ?? "" }, await 权限组织());
+  return 能看 ? [] : [提成公式动作];
+}
 
 export const 日志取数上限 = 200;
 
@@ -18,8 +25,7 @@ export async function 读操作日志(范围: 日志范围, 我?: 谁 | string) 
 export async function 读操作日志页(范围: 日志范围, 我?: 谁 | string) {
   if (!范围) return { 行们: [], 更早: null };
   const 页 = await 读基(范围, 我);
-  // 隐藏结算底价开着：不该看底价的人，日志里的底价数字换成「已隐藏」（T-0696）。没传看的人 = 从严，当谁都不是
-  if (!隐底价开着()) return 页;
+  // 不该看底价的人，隐藏结算底价开着时底价数字换成「已隐藏」（T-0696）；看不到这单提成的人，提成金额一律换掉（T-0699）。没传看的人 = 从严，当谁都不是
   return { ...页, 行们: await 遮日志底价(typeof 我 === "object" ? 我 : { id: 我 ?? "", role: "" }, await 权限组织(), 页.行们) };
 }
 
@@ -27,9 +33,10 @@ async function 读基(范围: NonNullable<日志范围>, 我?: 谁 | string): Pr
   const 看的人 = typeof 我 === "string" ? 我 : 我?.id;
   const 谁对象 = typeof 我 === "string" ? undefined : 我;
   // 范围不是「全部」（销售管理）：费用字段改动的摘要带金额和字段名，不在这里一股脑取，下面按「看得到项目金额 + 看得到字段」单独筛了再并进来（筛在取 200 条之前）
+  const 藏 = await 藏的动作(我);
   const 基 = await prisma.auditLog.findMany({
     // ai_call = 每次调模型一行的用量明细（1214A-09，不给人看、数量大）：不进这份最近 200 条，免得把真正的操作挤出去
-    where: 范围.全部 ? { action: { not: "ai_call" } } : { userId: { in: 范围.人们 }, action: { notIn: ["ai_call", 费用值动作] } },
+    where: 范围.全部 ? { action: { notIn: ["ai_call", ...藏] } } : { userId: { in: 范围.人们 }, action: { notIn: ["ai_call", 费用值动作, ...藏] } },
     orderBy: { at: "desc" },
     take: 日志取数上限,
   });

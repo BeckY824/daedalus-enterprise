@@ -13,7 +13,7 @@ import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 
 let browser: Browser, bundle: string;
-const 默认列样式 = readFileSync("src/app/(app)/channels/chan-default-cols.css", "utf8");
+const 默认列样式 = readFileSync("src/app/(app)/channels/chan-default-cols.css", "utf8") + readFileSync("src/app/(app)/channels/chan-kpi-cards.css", "utf8");
 const plugin: Plugin = { name: "mql-cols", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
@@ -40,7 +40,7 @@ beforeAll(async () => {
     const 底数={本月:份(),本季:份(),全部:份(),市场判定开:true};
     const 壳=(x,管)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}><列表默认列Provider value={管||{}}>{x}</列表默认列Provider></我Provider></BusinessProvider></App></ConfigProvider>);
     window.__画=(o)=>壳(<ChannelsView rows={rows} users={users} 属性选项={['公域引流']} 能管 能录 看板底数={底数} 公海={null} 两层 主渠道们={[{id:'m1',name:'平台甲',active:true,allowSub:true,attr:null,ownerId:null,owner:null}]}/>,o.管);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, loader: { ".css": "empty" }, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -60,6 +60,14 @@ async function 打开(width: number, 管?: Record<string, string[]>): Promise<{ 
   return { page, errors };
 }
 
+/** 依据（用户 12-25 一轮审看）：负责人写在名下、独立列默认收起；量这一列先从「列」里勾出来 */
+const 开负责人列 = async (page: Page) => {
+  await page.getByRole("button", { name: "选择要显示的列" }).click();
+  await page.locator(".ant-dropdown:not(.ant-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)").getByText("负责人", { exact: true }).click();
+  await page.keyboard.press("Escape");
+  await page.locator(".chan-list .ant-table-thead th", { hasText: "负责人" }).waitFor();
+  await page.waitForTimeout(400);
+};
 /** 负责人列的内容不被钉住的操作列盖住：每行负责人格里的头像 + 名字，右沿不越过操作列表头的左沿 */
 const 负责人被盖 = (page: Page) => page.evaluate(() => {
   const 表头们 = [...document.querySelectorAll<HTMLElement>(".chan-list .ant-table-thead th")];
@@ -92,6 +100,7 @@ for (const w of [1280, 1440]) {
           await page.locator(".chan-list .ant-table-thead th", { hasText: "子渠道数" }).waitFor();
         }
         expect(await page.locator(".chan-list .ant-table-thead th", { hasText: "MQL 合格率" }).count()).toBe(1);
+        await 开负责人列(page);
         expect(await 负责人被盖(page)).toEqual({ 问: [] });
         expect(await 页不横滚(page)).toBe(true);
         expect(errors).toEqual([]);
@@ -131,7 +140,7 @@ it("管理员给渠道设了默认列、本人没调过：1280 不按宽收，�
   } finally { await 无.page.close(); }
 });
 
-it("1366×900（T-1098）：底表默认露出商机、成交、投入产出比、负责人，列数不增；首屏看得到表头和前几行", async () => {
+it("1366×900（T-1098）：底表默认露出商机、成交、投入产出比（负责人写在名下），列数不增；首屏看得到表头和前几行", async () => {
   const { page, errors } = await 打开(1366);
   try {
     await page.setViewportSize({ width: 1366, height: 900 });
@@ -143,17 +152,30 @@ it("1366×900（T-1098）：底表默认露出商机、成交、投入产出比�
       return { 看板高: Math.round(r(".chan-dash").height), 看板顶: Math.round(r(".chan-dash").top), 表头底: Math.round(r(".chan-list .ant-table-thead").bottom), 第二行底: Math.round(行[1].getBoundingClientRect().bottom), 第三行底: Math.round(行[2].getBoundingClientRect().bottom) };
     });
     console.log("T-1098 渠道 1366", JSON.stringify({ 露, ...量 }));
-    for (const 名 of ["关联商机", "累计成交", "投入产出比", "负责人"]) expect(露.some((t) => t.includes(名)), `${名} 应默认露出：${露.join("/")}`).toBe(true);
+    for (const 名 of ["关联商机", "累计成交", "投入产出比"]) expect(露.some((t) => t.includes(名)), `${名} 应默认露出：${露.join("/")}`).toBe(true);
+    // 依据（用户 12-25 一轮审看）：负责人写在名下淡字里，独立列默认收起
+    expect(露).not.toContain("负责人");
+    expect(await page.locator(".chan-list .ant-table-tbody .chan-sub").first().innerText()).toMatch(/小王|李四五/);
     expect(露.length).toBeLessThanOrEqual(10);
     expect(await 页不横滚(page)).toBe(true);
     // 夹具里没有外壳顶栏（约 56）：前两行按 900 - 56 算，第三行在 900 内
     expect(量.第二行底).toBeLessThanOrEqual(844);
     expect(量.第三行底).toBeLessThanOrEqual(900);
-    // 看板第三排默认收成卡头一行，点「展开」照看
-    const 榜卡 = page.locator(".chan-dash-cell").filter({ hasText: "线索 TOP5" });
+    // 「线索 TOP5」是右侧胶囊里的一格，点了才看得到
     expect(await page.getByTestId("chan-dash-top").isVisible()).toBe(false);
-    await 榜卡.locator(".chan-fold").click();
+    await page.locator(".chan-dash-tabs").getByText("线索 TOP5").click();
     expect(await page.getByTestId("chan-dash-top").isVisible()).toBe(true);
     expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("UI-1226 丑二：数字条「SQL 有效线索」一行放下（市场判定开着）", async () => {
+  const { page } = await 打开(1440);
+  try {
+    const 签 = page.getByTestId("chan-k-valid").locator(".kit-metric-k");
+    const 量 = await 签.evaluate((e) => ({ 高: e.getBoundingClientRect().height, 字: e.textContent!.trim(), 行高: parseFloat(getComputedStyle(e).lineHeight) }));
+    console.log("[丑二] 数字条", JSON.stringify(量));
+    expect(量.高).toBeLessThan(量.行高 * 1.6);
+    expect(量.字).not.toContain("（");
   } finally { await page.close(); }
 });

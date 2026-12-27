@@ -61,15 +61,22 @@ async function 保护色(page: Page) {
     return { 绿: g > r + 20 && g > b + 20, 灰: Math.max(r, g, b) - Math.min(r, g, b) < 12, 类: el.className.includes("ant-tag-green") };
   });
 }
-/** 号码保护标签字和底的对比度（WCAG 相对亮度）：浅色原来 --text-muted 压 --tag-bg 只有 4.30，要 ≥ 4.5（AA） */
+/** 号码保护标签字和底的对比度（WCAG 相对亮度）：要 ≥ 4.5（AA）。
+ *  标签不再铺底（12-25 去灰底），底色按它和各层祖先的半透底色叠在面板底 --panel 上算，不能拿透明当黑 */
 async function 保护对比(page: Page) {
   return page.locator(".rec-contact-guard").first().evaluate((el) => {
-    const 亮 = (s: string) => {
-      const [r, g, b] = s.match(/[\d.]+/g)!.slice(0, 3).map((x) => Number(x) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    const 解 = (s: string) => { const n = s.match(/[\d.]+/g)!.map(Number); return [n[0], n[1], n[2], n[3] ?? 1]; };
+    const 探 = document.body.appendChild(document.createElement("i"));
+    探.style.background = "var(--panel)";
+    let 底 = 解(getComputedStyle(探).backgroundColor); 探.remove();
+    const 链: Element[] = [];
+    for (let e: Element | null = el; e; e = e.parentElement) 链.unshift(e);
+    for (const e of 链) { const c = 解(getComputedStyle(e).backgroundColor); 底 = [0, 1, 2].map((i) => c[i] * c[3] + 底[i] * (1 - c[3])); }
+    const 亮 = (v: number[]) => {
+      const [r, g, b] = v.slice(0, 3).map((x) => x / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    const cs = getComputedStyle(el);
-    const [a, b] = [亮(cs.color), 亮(cs.backgroundColor)].sort((x, y) => y - x);
+    const [a, b] = [亮(解(getComputedStyle(el).color)), 亮(底)].sort((x, y) => y - x);
     return Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100;
   });
 }

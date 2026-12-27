@@ -1,8 +1,8 @@
-import "./detail-1210.css"; import "../merge-soft.css"; import "../../projects/[id]/contract-card.css"; import "../../projects/[id]/timeline.css"; import "../../projects/[id]/proof-card.css"; import "../../projects/[id]/fee-card.css"; import "../../projects/[id]/finance/finance.css"; import "../../projects/[id]/finance/shipment.css"; import "../../projects/[id]/finance/PlatformCard.css"; import "../../projects/[id]/finance/RefundCard.css"; import "../../projects/[id]/finance/StageCard.css"; // 项目页会跳到这里显示同一套卡（T-0832）
+import { 客户移交中 } from "@/lib/enterprise/handover-waiting";
+import "./detail-1210.css"; import "../merge-soft.css"; import "../../projects/[id]/contract-card.css"; import "../../projects/[id]/timeline.css"; import "../../projects/[id]/proof-card.css"; import "../../projects/[id]/fee-card.css"; import "../../projects/[id]/finance/finance.css"; import "../../projects/[id]/finance/shipment.css"; import "../../projects/[id]/finance/PlatformCard.css"; import "../../projects/[id]/finance/RefundCard.css"; import "../../projects/[id]/finance/StageCard.css"; import "../../projects/[id]/finance/contract-ocr.css"; import "../../projects/[id]/finance/ShipSteps.css"; // 项目页会跳到这里显示同一套卡（T-0832）
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
-import { 后售项目们 } from "@/lib/project/after-sale";
-import { 负责人显示名 } from "@/lib/pool";
+import { 后售项目们 } from "@/lib/project/after-sale"; import { 负责人显示名 } from "@/lib/pool";
 import { notFound, redirect } from "next/navigation";
 import { 并入去向, 并入后去处, 并入提示 } from "@/lib/enterprise/customer-merge";
 import { 本客户疑似重复 } from "@/lib/enterprise/dupe-groups";
@@ -11,11 +11,10 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db"; import { 读公海评级, 读领取评级 } from "@/lib/enterprise/pool-rating-read";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
-import { 读删除头 } from "../../delete-requests/setting"; import { 页面能改沟通, 页面能删沟通, 改客户挡of, 客户事项挡of } from "@/lib/enterprise/follow-perm";
+import { 读删除头 } from "../../delete-requests/setting"; import { 页面能改沟通, 页面能删沟通, 改客户挡of, 页面客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
-import { requireUser } from "@/lib/auth";
-import CustomerDetail from "./CustomerDetail";
+import { requireUser } from "@/lib/auth"; import CustomerDetail from "./CustomerDetail";
 import { 改项目下一步时间 } from "../../projects/actions";
 import RestrictedCustomerDetail from "./RestrictedCustomerDetail";
 import { 读受限客户详情 } from "./restricted";
@@ -32,21 +31,18 @@ import { 冷三选一卡口 } from "../../projects/cold-choice-slot";
 import { 划转口 } from "../../projects/legacy-transfer-slot";
 import MergedIntoLine from "../../projects/[id]/MergedIntoLine";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
-import MergeHost from "./MergeHost";
-import { 客户编号文字 } from "@/lib/customer-no";
+import MergeHost from "./MergeHost"; import { 客户编号文字 } from "@/lib/customer-no";
 import { 项目详情字典们 } from "../../projects/[id]/load";
 import SameNumberBanner from "../../projects/[id]/SameNumberBanner";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "./follow-history-query";
 import { 负责人候选 } from "@/lib/owners";
 import { 暂停置灰话们, 暂停可指定的人, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
-import { 可选渠道 } from "@/lib/options";
-import { llmEnabled } from "@/lib/llm";
+import { 可选渠道 } from "@/lib/options"; import { llmEnabled } from "@/lib/llm";
 import { 读最近背调 } from "@/lib/research/latest";
 import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, 联系方式脱敏, 在公海的客户们, 藏全部号 } from "@/lib/enterprise/phone-mask"; import { 仅市管建项目看得到的 } from "@/lib/enterprise/market-built-scope";
 import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db"; import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
-import { 取档案 } from "@/lib/customer-extra-db";
-import { 分段查 } from "@/lib/sql-chunk";
+import { 取档案 } from "@/lib/customer-extra-db"; import { 分段查 } from "@/lib/sql-chunk";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 只读客户, 看全部, 只读话, 组员的客户, 仅创建人看得到的, 教练可建项目 } from "@/lib/team-scope";
 import { 只读原因of, 只读横幅, 只读能转话 } from "@/lib/enterprise/readonly-reason";
@@ -362,7 +358,8 @@ export default 名字打码页(async function CustomerDetailPage({
   const 看不到的项目 = await 计("同事项目标签", 同事项目标签们(customer.id, 看不到的ids));
   // E-1011：只是这位客户上某个项目的负责人（不是客户负责人）也只能动自己名下的待办、计划，别人的（含客户负责人的）只能看
   const 我是项目负责人 = 企 && !customer.pool && !我是客户负责人 && !我是系统管理员 && !!(await 计("我是项目负责人", 看全部(() => prisma.project.findFirst({ where: { customerId: customer.id, ownerId: me.id, pooledAt: null }, select: { id: true } }))));
-  const 只动自己的 = 我是客户负责人 || 我是项目负责人;
+  const { 事项挡话, 事项锁改删 } = 企 ? await 计("改联系人权限", 页面客户事项挡(me, customer, 组织)) : { 事项挡话: null, 事项锁改删: false };
+  const 只动自己的 = 我是客户负责人 || 我是项目负责人 || (!!事项挡话 && !在公海); // 公海另有下面的锁和那句话
   // 公海客户上的待办、计划，不管谁名下、什么角色都不给勾 / 改 / 删（服务端 客户事项挡 一律「先领取再改」，两边同一句）
   const 公海锁 = <T extends { 可操作?: boolean; 标签?: string | null }>(x: T): T => (企 && 在公海 ? { ...x, 可操作: false, 标签: x.标签 ?? 公海事项锁话 } : x);
   const 标过的计划 = 企 ? 标计划归属(customer.plans, me.id, 我是系统管理员, 归属人们, 看不到的项目).map(公海锁)[0] : null;
@@ -448,6 +445,7 @@ export default 名字打码页(async function CustomerDetailPage({
       转让不给话={企 && !customer.pool && !me.视图由 ? 转让置灰话(me, customer.salesOwnerId, 组织) : null}
       // 负责人本人转自己的 = 申请移交（X4）；市场成员手里的转给销售照旧直接转（P-转-17），按钮不改说法，结果按服务端回的
       // 市场成员手里的客户分给销售是分配（P-转-17），不拦：和服务端 转让挡 同口径（接手人是销售时），这里按客户在不在市场手里判
+      移交中={企 && !me.视图由 ? await 客户移交中(me.id, id) : null}
       转让待分配话={企 && !客户在市场手里(组织!, { salesOwnerId: customer.salesOwnerId, pool: null }) && 占位 ? 待分配不能转让 : null}
       转让要申请={
         企 && !customer.pool && !!customer.salesOwnerId && customer.salesOwnerId === me.id && 转自己客户要申请(me, 组织)
@@ -501,7 +499,7 @@ export default 名字打码页(async function CustomerDetailPage({
       })() : null}
       待办挡话={企 && 只看的人(组织, me.id) ? 只看某人要改话 : undefined}
       // D-52：新增联系人、挂到本客户跟 saveContact / 挂到客户 的 客户事项挡 同一口径，点之前就收起
-      能改联系人={!企 || !(await 计("改联系人权限", 客户事项挡of(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, 组织, () => prisma.project.findMany({ where: { customerId: customer.id, pooledAt: null }, select: { ownerId: true } }).then((ps) => ps.map((x) => x.ownerId)))))}
+      能改联系人={!事项挡话}
       // 摆不摆可点的「领取」（含无效客户灰着的领取和「要先恢复」那句）：和服务端 领取 同一把尺（能领公海：市管、渠运、项目组员、只看某人的都不摆，审查 29A）
       能领={!企 || 能领公海(me, 组织)}
       // 公海回收站里的无效客户：系统管理员、回收站副手在详情页也能「恢复」（同公海列表 P-界面-44）；设了业务线的副手只恢复本线的（P-公海-07，服务端另拦）
@@ -603,6 +601,7 @@ export default 名字打码页(async function CustomerDetailPage({
         // E-1005：客户负责人看得到同事名下的待办，只能看；不是客户负责人 / 系统管理员 / 本人名下的照旧
         ...(企 ? { ...(t.ownerId !== me.id ? { 他人: true, 标签: (归属人们[t.ownerId]?.name ?? "同事") + "的待办" } : {}), ...(!待办可操作(t.ownerId, me.id, 我是系统管理员, 只动自己的) ? { 可操作: false } : {}) } : {}),
         ...(企 && 在公海 && 待办可操作(t.ownerId, me.id, 我是系统管理员, 只动自己的) ? { 可操作: false, 标签: 公海事项锁话 } : {}),
+        ...(事项锁改删 ? { 可改删: false } : {}),
       }))}
       plan={
         customer.plans[0]
@@ -615,6 +614,7 @@ export default 名字打码页(async function CustomerDetailPage({
               updatedAt: customer.plans[0].updatedAt.toISOString(),
               他人: 标过的计划?.他人 ?? false,
               可操作: 标过的计划?.可操作 ?? true,
+              ...(事项锁改删 ? { 可改删: false } : {}),
               标签: 标过的计划?.标签 ?? null,
             }
           : null

@@ -13,14 +13,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { Input, Button, Space, Select, Tag, Modal, Form, Row, Col, App } from "antd";
-import {
-  PlusOutlined,
-  SwapRightOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  ThunderboltOutlined,
-  UserSwitchOutlined,
-} from "@ant-design/icons";
+import { PlusOutlined, SwapRightOutlined, DeleteOutlined, EditOutlined, ThunderboltOutlined, UserSwitchOutlined, RightOutlined } from "@/components/icons";
 import ResetFilters from "@/components/ResetFilters";
 import { 列表不问归属ID } from "@/lib/solo";
 import ListSearch from "@/components/ListSearch";
@@ -125,7 +118,7 @@ function LeadsView({
     项目模式开着：新建一律走建档向导，在本页弹框、项目开关开着锁住（原 /projects/new 整页，11-15 删了）。
     企业版例外，线索先单独建、转化时再建项目（10-25 F1）。节点们只给「老客户」那条路用，这里不开
   */
-  const 建档向导 = useNewProjectFlow({ users, 节点们: [], 要下一步: false });
+  const 建档向导 = useNewProjectFlow();
   const 新建 = () => {
     if (b.projectMode && !企业版项目) return void 建档向导.开建档("新增项目", "锁开");
     setEditing(null);
@@ -313,10 +306,10 @@ function LeadsView({
       title: "", key: "act", width: 能自动分配 ? 210 : 150, 常驻: true, fixed: "right",
       render: (_, r) =>
         r.customerId ? (
-          <RowLink href={`/customers/${r.customerId}`}>查看{b.customer} ›</RowLink>
+          <RowLink href={`/customers/${r.customerId}`}>查看{b.customer} <RightOutlined aria-hidden /></RowLink>
         ) : r.status === "已转化" ? (
           // 并到了一位已经关联着别的线索的客户（J-024，Lead.customerId 唯一）：没有直接的关联，按电话去客户列表找
-          <RowLink href={`/customers?keyword=${encodeURIComponent(r.phone && !r.phone.includes("*") ? r.phone : r.name)}`}>查看{b.customer} ›</RowLink>
+          <RowLink href={`/customers?keyword=${encodeURIComponent(r.phone && !r.phone.includes("*") ? r.phone : r.name)}`}>查看{b.customer} <RightOutlined aria-hidden /></RowLink>
         ) : 视图中 ? null : (
           <Space size={2}>
             <Button

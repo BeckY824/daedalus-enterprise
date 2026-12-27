@@ -36,7 +36,11 @@ it("H-100 手机账号菜单可退出并POST注销、刷新会话，设置入口
   // 12-07：设置入口挪出账号菜单（左栏账号行上方 / 手机导航菜单里各一个），账号菜单里不再有
   expect(await page.getByRole("menuitem", { name: /设置$/ }).count()).toBe(0);
   await page.screenshot({ path: path.resolve("../测试证据-2026-10-08/整改-手机账号菜单.png"), animations: "disabled" });
-  expect(await page.locator(".ant-table-content").evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+  // 12-26 起手机不摆横滚表格，一条一张卡：卡都在视口里、页面不横滚
+  expect(await page.locator(".ant-table-content").count()).toBe(0);
+  const 卡 = await page.locator(".dl-card").evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && el.scrollWidth <= el.clientWidth; }));
+  expect(卡).toEqual(Array(8).fill(true));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await page.keyboard.press("Escape"); await page.getByRole("button", { name: "打开导航菜单" }).click();
   await page.getByRole("menuitem", { name: /设置$/ }).click();
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__route"))).toBe("/settings");

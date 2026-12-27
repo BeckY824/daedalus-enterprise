@@ -8,7 +8,8 @@
 import { useRef, useState } from "react";
 import { useBackClose } from "@/lib/use-back-close";
 import { Button, Drawer, Menu, type MenuProps } from "antd";
-import { MenuOutlined } from "@ant-design/icons";
+import { MenuOutlined } from "@/components/icons";
+import { useCloseFocus } from "@/lib/close-focus";
 
 export default function MobileNavDrawer({ 产品名, items, 亮项, 开合, 点 }: {
   产品名: string;
@@ -22,10 +23,11 @@ export default function MobileNavDrawer({ 产品名, items, 亮项, 开合, 点 
   const 走了 = useRef(false);
   const 合 = () => { set开(false); 开合(false); };
   const 返回 = useBackClose(合);
+  const 焦 = useCloseFocus(开);
   return (
     <>
       <Button ref={钮} type="text" icon={<MenuOutlined />} aria-label="打开导航菜单" aria-haspopup="dialog" aria-expanded={开} onClick={() => { 走了.current = false; set开(true); 开合(true); 返回.记(); }} />
-      <Drawer placement="left" size="min(280px, 82vw)" rootClassName="m-nav" title={产品名} open={开} onClose={() => { 合(); 返回.撤(); }} afterOpenChange={(v) => { if (!v && !走了.current) 钮.current?.focus(); }}>
+      <Drawer placement="left" size="min(280px, 82vw)" rootClassName={`m-nav ${焦.类}`} focusable={{ focusTriggerAfterClose: 焦.可还 }} title={产品名} open={开} onClose={() => { 合(); 返回.撤(); }} afterOpenChange={(v) => { if (!v && !走了.current && 焦.可还) 钮.current?.focus(); }}>
         <Menu mode="inline" items={items} selectedKeys={[亮项]} onClick={({ key }) => { 走了.current = true; 合(); 返回.撤(() => 点(key)); }} />
       </Drawer>
     </>

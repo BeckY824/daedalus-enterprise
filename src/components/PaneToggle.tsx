@@ -12,7 +12,7 @@ import { useMiddlePane, type 中栏 } from "@/lib/middle-pane";
 
 function 侧栏图标() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" />
       <path d="M6.25 2.75v10.5" />
     </svg>

@@ -42,7 +42,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import Record from '@/app/(app)/customers/[id]/RecordView';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const root=createRoot(document.getElementById('root'));
-    const tasks=[{id:'t1',title:'整理报价单',dueAt:null,done:false},{id:'t2',title:'寄样品',dueAt:null,done:false}];
+    const tasks=window.__tasks??[{id:'t1',title:'整理报价单',dueAt:null,done:false},{id:'t2',title:'寄样品',dueAt:null,done:false}];
     root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><Record customer={{id:'a',extra:null,name:'客户A',phone:'13800138000',school:null,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'QA',signedAmount:0,updatedAt:'2000-01-01T02:00:00.000Z'}} contacts={[]} contracts={[]} opportunities={[]} tasks={tasks} plan={window.__plan??null} users={[]} channels={[]} aiEnabled={false} followUps={[]} followUpsHasMore={false} 待办挡话={window.__挡话} 项目们={window.__plan?null:[]} 旺旺们={[]}/></BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -194,3 +194,19 @@ it("设了「只看某人」（T-0920）：「新建待办」灰着、悬停写�
   const { page } = await open();
   try { expect(await page.getByRole("button", { name: "新建待办" }).isEnabled()).toBe(true); } finally { await page.close(); }
 }, 30_000);
+
+it("不能动的行什么都不摆（不摆灰勾框、没有删除钮）；只能勾不能改删的本人待办留勾框、不摆删除", async () => {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 900 } }); page.setDefaultTimeout(5000);
+  try {
+    await page.route("http://task.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+    await page.goto("http://task.test");
+    await page.addStyleTag({ content: 读全局样式() });
+    await page.evaluate(() => { (window as unknown as { __tasks: unknown[] }).__tasks = [{ id: "t1", title: "整理报价单", dueAt: null, done: false, 可改删: false }, { id: "t2", title: "寄样品", dueAt: null, done: false, 可操作: false }]; });
+    await page.addScriptTag({ content: bundle });
+    await page.getByRole("checkbox", { name: "完成 整理报价单" }).waitFor();
+    const 别 = page.locator(".rec-task", { hasText: "寄样品" });
+    expect(await 别.count()).toBe(1);
+    expect(await 别.getByRole("checkbox").count()).toBe(0);
+    expect(await page.getByRole("button", { name: "删除待办" }).count()).toBe(0);
+  } finally { await page.close(); }
+});

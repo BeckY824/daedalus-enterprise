@@ -95,6 +95,7 @@ const 豁免: Record<string, string> = {
 const 读 = new Set([
   "src/lib/enterprise/reason-write.ts", // 退回公海的手写原因登待归类：只读刚写下的放回留痕，不写（T-1086）
   "src/app/(app)/customers/query.ts",
+  "src/app/(app)/settings/audit-words.ts", // 操作日志动作名的中文对照表，不写留痕
   "scripts/backfill-direct-assign-202611.cjs",
   "scripts/check-invariants.mjs",
   "src/app/(app)/customers/[id]/history-data.ts",

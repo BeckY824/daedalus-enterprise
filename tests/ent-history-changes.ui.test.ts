@@ -196,10 +196,13 @@ it("暗色：弹窗底、字、小标都跟着 token 变，不是写死的浅色
       const g = (s: string, p: string) => getComputedStyle(document.querySelector(s)!).getPropertyValue(p);
       // 拿一个探针读 token 在暗色下算出来的值，和组件实际用的比
       const 探 = (v: string, p: string) => { const d = document.createElement("div"); d.style.setProperty(p, `var(${v})`); document.body.appendChild(d); const x = getComputedStyle(d).getPropertyValue(p); d.remove(); return x; };
-      return { 入口: [g(".hist-entry", "background-color"), 探("--panel", "background-color")], 建档: [g(".hist-born", "background-color"), 探("--workbench", "background-color")], 字: [g(".hist-ev-l", "color"), 探("--ink", "color")], 白: g(".hist-entry", "background-color") === "rgb(255, 255, 255)" };
+      return { 入口: [g(".hist-entry", "background-color"), 探("--panel", "background-color")], 建档底: g(".hist-born", "background-color"), 建档名: [g(".hist-born dt", "color"), 探("--text-muted", "color")], 建档值: [g(".hist-born dd", "color"), 探("--ink", "color")], 字: [g(".hist-ev-l", "color"), 探("--ink", "color")], 白: g(".hist-entry", "background-color") === "rgb(255, 255, 255)" };
     });
     expect(色.入口[0]).toBe(色.入口[1]);
-    expect(色.建档[0]).toBe(色.建档[1]);
+    // 「建档」那格不垫灰底（UI-1229 全站去掉灰底圆框带字）：底透明，名和值的字色跟暗色令牌
+    expect(色.建档底).toBe("rgba(0, 0, 0, 0)");
+    expect(色.建档名[0]).toBe(色.建档名[1]);
+    expect(色.建档值[0]).toBe(色.建档值[1]);
     expect(色.字[0]).toBe(色.字[1]);
     expect(色.白).toBe(false);
   } finally { await page.close(); }

@@ -36,6 +36,8 @@ async function 吸顶(page: Page) {
 
 for (const w of [1366, 1440, 1920, 390]) {
   for (const 页 of ["trash", "imports", "merges"]) {
+    // 回收站手机宽是一条一张卡（UI-1226 看图修），单独一条
+    if (页 === "trash" && w === 390) continue;
     it(`${页} ${w}：每页 50、≤7 列、不横滚、钮 ≥40、表头吸顶`, async () => {
       const { page, errors } = await 开页(browser, bundle, { 页 }, w);
       try {
@@ -52,6 +54,23 @@ for (const w of [1366, 1440, 1920, 390]) {
     });
   }
 }
+
+it("trash 390：每页 50 张卡、不横滚、钮 ≥40、筛选条吸顶", async () => {
+  const { page, errors } = await 开页(browser, bundle, { 页: "trash" }, 390);
+  try {
+    await page.addStyleTag({ content: "body{margin:0}" });
+    const 卡 = page.locator(".dl-card");
+    await 卡.first().waitFor();
+    expect(await 卡.count()).toBe(50);
+    expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".set-body")].filter((e) => e.scrollWidth > e.clientWidth + 1).length), "横滚").toBe(0);
+    expect(await page.locator(".dl-card .ant-btn").evaluateAll((es) => es.map((e) => e.getBoundingClientRect()).filter((r) => r.width < 40 || r.height < 40).length)).toBe(0);
+    await 卡.nth(30).scrollIntoViewIfNeeded();
+    const 条顶 = await page.locator(".lt-bar").evaluate((e) => e.getBoundingClientRect().top);
+    expect(条顶).toBeGreaterThanOrEqual(-1);
+    expect(条顶).toBeLessThan(80);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
 
 it("彻底删除在菜单里：行内没有这几个字，点「⋯」才出，点了还要确认；取消不删", async () => {
   const { page } = await 开页(browser, bundle, { 页: "trash" }, 1366);

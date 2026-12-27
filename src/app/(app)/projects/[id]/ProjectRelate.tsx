@@ -7,12 +7,12 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useCardName } from "./card-names";
-import { 计数题 } from "./ProjectFold";
+import { 计数题, useUnfold } from "./ProjectFold";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Button, Card, Select, Space, Tag } from "antd";
-import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
+import { DeleteOutlined, PlusOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import type { 项目关联, 关联客户行, 关联联系人行 } from "@/lib/project/relate";
 import { 未选占位, 不填项, 去不填, 去多选不填 } from "@/lib/enterprise/dict-kinds";
@@ -123,7 +123,9 @@ function RelateCustomers({ projectId, 关联, 能改, 起手, 不摆加 }: { pro
   const 搜 = useRelateSearch<可挑客户>(async (词) => (await 搜客户(词)).filter((c) => !已有.has(c.id)));
   const 非主 = 关联.客户们.filter((x) => !x.主).length;
 
+  const 展开 = useUnfold();
   const 开加 = () => {
+    展开();
     set加着(true);
     set挑中(undefined);
     set身份([]);
@@ -134,7 +136,7 @@ function RelateCustomers({ projectId, 关联, 能改, 起手, 不摆加 }: { pro
   return (
     <Card
       title={计数题(卡名("关联客户"), 关联.客户们.length)}
-      extra={能改 && !加着 && !不摆加 && 非主 < 关联.上限 ? <Button type="text" size="small" icon={<PlusOutlined />} onClick={开加} aria-label="关联一家客户">关联</Button> : null}
+      extra={能改 && !加着 && !不摆加 && 非主 < 关联.上限 ? <Button type="text" size="small" icon={<PlusOutlined />} onClick={开加} className="rel-add" aria-label="关联一家客户">关联</Button> : null}
     >
       <div className="proj-rel">
         {关联.客户们.length === 0 && !加着 && <div className="rec-empty">还没有关联客户</div>}
@@ -226,7 +228,9 @@ function RelateContacts({ projectId, 关联, 能改, 起手, 不摆加 }: { proj
   const 搜 = useRelateSearch<可挑联系人>((词) => 搜项目联系人(projectId, 词));
   const 非主 = 关联.联系人们.filter((x) => !x.主).length;
 
+  const 展开 = useUnfold();
   const 开加 = () => {
+    展开();
     set加着(true);
     set挑中(undefined);
     set角色([]);
@@ -238,7 +242,7 @@ function RelateContacts({ projectId, 关联, 能改, 起手, 不摆加 }: { proj
   return (
     <Card
       title={计数题(卡名("关联联系人"), 关联.联系人们.length)}
-      extra={能改 && !加着 && !不摆加 && 非主 < 关联.上限 ? <Button type="text" size="small" icon={<PlusOutlined />} onClick={开加} aria-label="关联一位联系人">关联</Button> : null}
+      extra={能改 && !加着 && !不摆加 && 非主 < 关联.上限 ? <Button type="text" size="small" icon={<PlusOutlined />} onClick={开加} className="rel-add" aria-label="关联一位联系人">关联</Button> : null}
     >
       <div className="proj-rel">
         {关联.联系人们.length === 0 && !加着 && <div className="rec-empty">还没有关联联系人</div>}

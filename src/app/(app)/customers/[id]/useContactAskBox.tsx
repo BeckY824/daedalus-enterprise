@@ -19,6 +19,7 @@ export function useContactAskBox(a: {
   带录音: boolean;
   /** 卡点那一块不在表单里，拼成字交进来 */
   卡点?: string;
+  提交号?: (内容: unknown) => string;
 }) {
   const { message } = App.useApp();
   // 客户、项目、类型一变，清单由 useContactAsk 撤掉重取
@@ -43,6 +44,7 @@ export function useContactAskBox(a: {
           拦进程={a.带录音 ? 带录音话 : undefined}
           customerId={a.给定客户 ?? 客 ?? ""}
           content={正文}
+          提交号={a.提交号}
           occurredAt={() => a.form.getFieldValue("occurredAt")?.toISOString()}
           onPick={(contactId) => { a.form.setFieldsValue({ contactId }); return a.再存(); }}
           onNoted={() => { 问.清(); message.success(已记进程话); a.记了进程(); }}

@@ -15,6 +15,7 @@
  * 我们回了（2026-10-19）：键上出一个红点。有红点时点它直接去「我的反馈」里那一串（人点它就是为了看回复）；
  * 没红点照旧弹写反馈的框，框的右上角有「我的反馈」进去看发过的。看过了红点就没了（已读记在本机）。
  */
+import { RightOutlined } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useShellNavGo } from "@/lib/nav-pending";
@@ -37,7 +38,7 @@ const ISSUES = "https://github.com/BeckY824/daedalus-crm/issues/new";
  */
 function 气泡() {
   return (
-    <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
+    <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
       <path d="M2.6 2.5H13.4A1.6 1.6 0 0 1 15 4.1V9.9A1.6 1.6 0 0 1 13.4 11.5H6.9L4 13.8V11.5H2.6A1.6 1.6 0 0 1 1 9.9V4.1A1.6 1.6 0 0 1 2.6 2.5Z" />
     </svg>
   );
@@ -136,7 +137,7 @@ export default function FeedbackButton({ 去向 }: { 去向: "cloud" | "github" 
                   去页.push("/feedback");
                 }}
               >
-                我的反馈 ›
+                我的反馈 <RightOutlined aria-hidden />
               </button>
             )}
           </span>

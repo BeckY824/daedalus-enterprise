@@ -37,7 +37,7 @@
   "src/app/login/LoginForm.tsx": 1
  },
  "title": {
-  "src/app/(app)/channels/ChannelDash.tsx": 4,
+  "src/app/(app)/channels/ChannelDash.tsx": 3,
   "src/app/(app)/channels/ChannelDrawer.tsx": 8,
   "src/app/(app)/channels/ChannelsView.tsx": 12,
   "src/app/(app)/channels/MainChannels.tsx": 4,

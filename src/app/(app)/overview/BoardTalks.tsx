@@ -1,5 +1,6 @@
 "use client";
 
+import { RightOutlined } from "@/components/icons";
 import { useOptimistic, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
@@ -31,11 +32,13 @@ import { 千分 } from "./data-fmt";
  * 只读，点一条去项目页（这里不给删改，A-13；沟通只能挂在项目节点上记，这里没有「新增」）。
  * 旁边「还没沟通过的项目」= 首页「暂未跟进」卡同口径，这一圈人负责的，最近建的 5 个。
  */
-export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己, 缺, 有主题 = false }: {
+export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己, 缺, 有主题 = false, 点阵 }: {
   /** 区间：段 = custom 时服务端读好的那一段（缺 / 错已落到本月 1 号到今天） */
   数: 复盘沟通; 段: 沟通段; 区间?: 日期段; 方式?: 沟通方式 | ""; 只看自己: boolean; 缺?: 缺沟通;
   /** 企业版：标题旁摆「沟通 | 主题」（教练主题，11-17） */
   有主题?: boolean;
+  /** 近 28 天跟进点阵：和筛选合成一行 */
+  点阵?: React.ReactNode;
 }) {
   const router = useRouter();
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
@@ -77,7 +80,7 @@ export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己
 
   const 方式下拉 = (
       <FilterSelect<沟通方式 | "">
-              className="rtalk-m"
+              className="rtalk-m fp-sel"
               aria-label="沟通方式"
               value={方式}
               onChange={(v) => 改({ m: v ?? "" })}
@@ -98,14 +101,17 @@ export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己
             )}
     </>
   );
+  // 一个没沟通过的都没有：右边那一列不摆，左边铺满
+  const 有缺 = !!缺 && 缺.总数 > 0;
   const 有效数 = 数.无效数 ? 沟通有效数(数) : null;
   return (
     <>
     <div className="rtalk-bar wmod wmod-bar" role="group" aria-label="沟通筛选">
       {有主题 && <TalkKindSwitch 当前="talk" />}
       {时段钮}
+      {点阵}
     </div>
-    <div className={`btodo-wrap rtalk-wrap${缺 ? " rtalk-has-side" : ""}`}>
+    <div className={`btodo-wrap rtalk-wrap${有缺 ? " rtalk-has-side" : ""}`}>
       <section className={`btodo-list${换着 ? " is-pending" : ""}`} aria-label="沟通记录列表" aria-busy={换着}>
         <div className="btodo-head">
           <b className="section-title">项目沟通<span className="card-count">（{有效数 ? `有效 ${有效数.有效.toLocaleString("zh-CN")} · 无效 ${有效数.无效.toLocaleString("zh-CN")}` : 数.总数.toLocaleString("zh-CN")}）</span></b>
@@ -141,7 +147,7 @@ export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己
           />
         )}
       </section>
-      {缺 && <缺沟通块 缺={缺} />}
+      {有缺 && <缺沟通块 缺={缺} />}
     </div>
     </>
   );
@@ -195,16 +201,11 @@ function 缺沟通块({ 缺 }: { 缺: 缺沟通 }) {
   return (
     <aside className="btodo-list rtalk-side is-now" aria-label="还没沟通过的项目">
       {/* 390：整块收成一行「还有 N 个项目没沟通过 ›」（R-新10） */}
-      {缺.总数 > 0 && (
-        <Link href="/projects?f=no-follow" className="rtalk-side-line">还有 {千分(缺.总数)} 个项目没沟通过 ›</Link>
-      )}
+      <Link href="/projects?f=no-follow" className="rtalk-side-line">还有 {千分(缺.总数)} 个项目没沟通过 <RightOutlined aria-hidden /></Link>
       <div className="btodo-head">
         <b className="section-title">还没沟通过的项目<span className="card-count">（{千分(缺.总数)}）</span></b>
       </div>
-      {缺.行.length === 0 ? (
-        <p className="btodo-recycle-off">在推的项目都记过沟通了。</p>
-      ) : (
-        <ul className="rtalk-miss">
+      <ul className="rtalk-miss">
           {缺.行.map((p) => (
             <li key={p.id}>
               <Link href={p.项目去 ?? `/projects/${encodeURIComponent(p.id)}`} className="rtalk-miss-a">
@@ -216,9 +217,8 @@ function 缺沟通块({ 缺 }: { 缺: 缺沟通 }) {
               </Link>
             </li>
           ))}
-        </ul>
-      )}
-      {缺.总数 > 0 && <Link href="/projects?f=no-follow" className="link-strong rtalk-side-more">看全部 {千分(缺.总数)} 个 ›</Link>}
+      </ul>
+      <Link href="/projects?f=no-follow" className="link-strong rtalk-side-more">看全部 {千分(缺.总数)} 个 <RightOutlined aria-hidden /></Link>
     </aside>
   );
 }

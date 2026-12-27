@@ -1,3 +1,4 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：行是 .kit-row。
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
@@ -111,7 +112,7 @@ describe("项目下一步「再看」条数", () => {
   const 项目 = Array.from({ length: 250 }, (_, i) => ({ key: `project:${i}`, id: String(i), 项目名: `项目${i}`, 下一步: null, 时间: "", ownerId: "u1", ownerName: "甲", 进不了: true }));
   it("抽屉里按记下的条数摆，整页照旧 100", () => {
     const 摆 = (记: Record<string, number> | null) =>
-      renderToString(createElement(抽屉里.Provider, { value: 记 }, createElement(PlansProjectGroup, { 名: "我的:逾期", 项目, 看全部: false, 只有我: true }))).match(/class="plan-row"/g)!.length;
+      renderToString(createElement(抽屉里.Provider, { value: 记 }, createElement(PlansProjectGroup, { 名: "我的:逾期", 项目, 看全部: false, 只有我: true }))).match(/class="kit-row"/g)!.length;
     expect(摆({ "我的:逾期": 200 })).toBe(200);
     expect(摆(null)).toBe(100);
   });

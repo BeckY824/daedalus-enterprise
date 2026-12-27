@@ -19,6 +19,7 @@ import { 财务名单们 } from "../finance-required-db";
 import { 财务板块开着 } from "./switch";
 import { 按身份写 } from "./write";
 import { 底价填好通知, 汇率改好通知 } from "./price-ask";
+import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import { 缺汇率话, 读比价汇率 } from "./price-words";
 import { 打得开项目, 打得开的 } from "./visible";
 import { 财务收件 } from "./finance-send";
@@ -172,6 +173,7 @@ export async function 存建议价(me: 操作人, projectId: string, x: { price?
     return { ok: true as const };
   }));
   // 事务提交后才发
+  if (改了) await 标这些已读({ 键: [`price-need:${p.id}`], 前缀: [`price-ask:${p.id}:`] });
   if (改了) await 底价填好通知(me, p, 现在);
   return r;
 }

@@ -1,0 +1,19 @@
+/* 项目页发货进度五点（T-1078）。五等分一行，窄屏不换行 */
+.ship-steps { margin-bottom: 12px; font-size: var(--fs-min); }
+.ship-steps-nth { margin-bottom: 4px; }
+.ship-steps-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.ship-steps-row li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; white-space: nowrap; color: var(--text-muted); }
+/* 点与点之间的线 */
+.ship-steps-row li + li::before { content: ""; position: absolute; top: 4px; left: calc(-50% + 9px); right: calc(50% + 9px); height: 1px; background: var(--line); }
+.ship-steps-dot { box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--text-muted); }
+.ship-steps-row li.is-on { color: var(--ink); }
+.ship-steps-row li.is-on .ship-steps-dot { background: var(--brand); border-color: var(--brand); }
+.ship-steps-row li.is-now { color: var(--ink); font-weight: var(--fw-strong); }
+.ship-steps-row li.is-now .ship-steps-dot { border: 2px solid var(--brand); }
+.ship-steps-say { font-weight: var(--fw-regular); color: var(--ink-soft); }
+/* 两头的话比一格宽时往里长，不顶出屏幕 */
+.ship-steps-row li:first-child .ship-steps-say { align-self: flex-start; }
+.ship-steps-row li:last-child .ship-steps-say { align-self: flex-end; }
+.ship-steps-row li.is-no .ship-steps-dot { border-color: var(--danger); background: var(--danger); }
+.ship-steps-row li.is-no .ship-steps-say { color: var(--danger); }
+.ship-steps-why { margin-top: 6px; color: var(--danger); overflow-wrap: anywhere; }

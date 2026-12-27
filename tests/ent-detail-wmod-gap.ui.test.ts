@@ -67,10 +67,11 @@ async function open(width: number, height = 800) {
   return page;
 }
 /* 12-08 用户：客户详情页没参考首页的间隔和圆框。首页 = 浅底上白色大圆角面板（--r-pop、无描边、缝 --shell-card-gap）；
-   详情页：左边客户列表栏成独立面板，中右两列的卡同款白卡，卡与卡、栏与栏同一个缝 */
+   详情页：左边客户列表栏成独立面板，卡与卡、栏与栏同一个缝。
+   12-25 改版第 15 条：正文是一整块白壳，里面的卡改浅灰底、里层圆角 --r-inner、1px 细线、无影 */
 const 令牌 = (page: Page, v: string, 属性: string) => page.evaluate(([名, 性]) => { const d = document.createElement("div"); d.style.setProperty(性, `var(${名})`); document.body.appendChild(d); const c = getComputedStyle(d).getPropertyValue(性); d.remove(); return c; }, [v, 属性]);
 
-it("1280 / 1366：客户列表栏是独立圆角面板（--r-pop、无描边、离浅底边缘一个缝）；各卡无描边、圆角同首页面板", async () => {
+it("1280 / 1366：客户列表栏是独立圆角面板（--r-pop、无描边、离浅底边缘一个缝）；正文是一块白壳，里面的卡细线、里层圆角", async () => {
   for (const w of [1280, 1366]) {
     const page = await open(w);
     try {
@@ -81,7 +82,10 @@ it("1280 / 1366：客户列表栏是独立圆角面板（--r-pop、无描边、�
       expect([栏.l, 栏.t, 栏.b].map((x) => Math.round(x))).toEqual([缝 + 192, 缝, 缝]);
       const 卡们 = await page.locator(".rec-page .proj-fold > .ant-card").evaluateAll((es) => es.map((e) => { const c = getComputedStyle(e); return { 圆: c.borderTopLeftRadius, 边: c.borderTopWidth, 影: c.boxShadow }; }));
       expect(卡们.length).toBeGreaterThan(4);
-      for (const 卡 of 卡们) expect(卡, `${w}`).toEqual({ 圆, 边: "0px", 影: "none" });
+      const 里 = await 令牌(page, "--r-inner", "border-top-left-radius"), 玻璃影 = await 令牌(page, "--glass-shadow", "box-shadow"); // 12-26：卡是白玻璃模块，带 --glass-shadow
+      for (const 卡 of 卡们) expect(卡, `${w}`).toEqual({ 圆: 里, 边: "1px", 影: 玻璃影 });
+      const 壳 = await page.locator(".shell > .main").evaluate((e) => { const c = getComputedStyle(e); return { 圆: c.borderTopLeftRadius, 白: c.backgroundColor !== "rgba(0, 0, 0, 0)", 缝: parseFloat(c.marginTop) }; });
+      expect(壳, `${w}`).toEqual({ 圆: await 令牌(page, "--r-card", "border-top-left-radius"), 白: true, 缝 });
     } finally { await page.close(); }
   }
 });
@@ -100,16 +104,16 @@ it("1280 / 1366：同一栏里卡与卡之间的缝 = --shell-card-gap（和首�
   }
 });
 
-it("390 / 768：卡同款白卡、不横滚、卡不挤出视口", async () => {
+it("390 / 768：卡同款小卡、不横滚、卡不挤出视口", async () => {
   for (const w of [390, 768]) {
     const page = await open(w);
     try {
       await page.addStyleTag({ content: ".rail{display:none}" }); // 手机 / 平板上左导航收成顶栏，不占宽（这里的外壳不带那套）
-      const 圆 = await 令牌(page, "--r-pop", "border-top-left-radius");
+      const 圆 = await 令牌(page, "--r-inner", "border-top-left-radius");
       const r = await page.evaluate(() => ({ 横滚: document.documentElement.scrollWidth - innerWidth, 卡: [...document.querySelectorAll(".rec-page .proj-fold > .ant-card")].map((e) => { const b = e.getBoundingClientRect(); return { 圆: getComputedStyle(e).borderTopLeftRadius, 边: getComputedStyle(e).borderTopWidth, 右: b.right, 宽: b.width }; }) }));
       expect(r.横滚, `${w}`).toBeLessThanOrEqual(0);
       expect(r.卡.length).toBeGreaterThan(4);
-      for (const 卡 of r.卡) { expect(卡.圆).toBe(圆); expect(卡.边).toBe("0px"); expect(卡.右, `${w}`).toBeLessThanOrEqual(w); expect(卡.宽, `${w}`).toBeGreaterThan(280); }
+      for (const 卡 of r.卡) { expect(卡.圆).toBe(圆); expect(卡.边).toBe("1px"); expect(卡.右, `${w}`).toBeLessThanOrEqual(w); expect(卡.宽, `${w}`).toBeGreaterThan(280); }
     } finally { await page.close(); }
   }
 });

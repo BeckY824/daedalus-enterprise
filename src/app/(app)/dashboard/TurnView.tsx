@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Tooltip } from "antd";
 import { useCopy } from "@/lib/clipboard";
-import { CopyOutlined, ReloadOutlined, LockOutlined, CheckCircleOutlined, ExclamationCircleOutlined, LoadingOutlined } from "@ant-design/icons";
+import { CopyOutlined, ReloadOutlined, LockOutlined, CheckCircleOutlined, ExclamationCircleOutlined, LoadingOutlined } from "@/components/icons";
 import ProposalCard, { type 卡况 } from "@/components/ProposalCard";
 import ProposalBatch from "@/components/ProposalBatch";
 import { 对话截图 } from "@/lib/card-scan/originals";
