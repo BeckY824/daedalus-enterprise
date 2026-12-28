@@ -690,8 +690,11 @@ async function 随留下的(tx: Tx, t: 改指表名, ids: string[], 留人: Read
   const 人们 = [...留人];
   const 项目们 = [...留项目];
   if (t === "followPlan" && 项目们.length)
-    for (const r of await 分段查(ids, (段) => tx.followPlan.findMany({ where: { id: { in: 段 } }, select: { id: true, projectId: true, afterSaleProjectId: true } })))
-      if ([r.projectId, r.afterSaleProjectId].some((p) => p && 留项目.has(p))) 随.set(r.id, "随项目留在原处");
+    for (const r of await 分段查(ids, (段) => tx.followPlan.findMany({ where: { id: { in: 段 } }, select: { id: true, projectId: true, afterSaleProjectId: true, tagProjectId: true } })))
+      if ((r.projectId || r.afterSaleProjectId ? [r.projectId, r.afterSaleProjectId] : [r.tagProjectId]).some((p) => p && 留项目.has(p))) 随.set(r.id, "随项目留在原处");
+  if (t === "task" && 项目们.length)
+    for (const r of await 分段查(ids, (段) => tx.task.findMany({ where: { id: { in: 段 } }, select: { id: true, tagProjectId: true } })))
+      if (r.tagProjectId && 留项目.has(r.tagProjectId)) 随.set(r.id, "随项目留在原处");
   for (const 段 of 分段(ids)) {
     if ((t === "contactMethod" || t === "contactCustomer") && 人们.length) {
       const 行 = t === "contactMethod"

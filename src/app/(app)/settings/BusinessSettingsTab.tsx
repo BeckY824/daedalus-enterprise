@@ -51,7 +51,9 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
   // 改一下记一次：存的途中又改了的，存完仍算没保存
   const [底, 记存] = useSaved(value);
   const 改次 = useRef(0);
-  const 改过 = () => { 改次.current += 1; set动过(true); };
+  // 「没保存上」那句：一改格子就收起，键马上变回「保存」
+  const 收错 = useRef<(() => void) | null>(null);
+  const 改过 = () => { 改次.current += 1; set动过(true); 收错.current?.(); };
   // 业务简介的草稿在 seg/BizBasics 里接（长文本框在那），保存成功时把已存次数加一
   const [已存次数, set已存次数] = useState(0);
   const 弃稿Ref = useRef(() => {});
@@ -133,7 +135,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
         <BizLabels 企业版={企业版} 旧状态有冲突={旧状态有冲突} />
 
         {!企业版 && <Button data-set-id="business.act.businesssettingstab2" type="text" style={{ marginRight: 8 }} onClick={() => 套用("通用销售")}>恢复默认</Button>}
-        <CardSave><SaveButton disabled={动过 ? false : undefined} 做={onSave}>保存</SaveButton></CardSave>
+        <CardSave><SaveButton disabled={动过 ? false : undefined} 做={onSave} 收错={收错}>保存</SaveButton></CardSave>
         {提示条}
       </Form>
 

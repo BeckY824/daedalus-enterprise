@@ -47,12 +47,14 @@ const 凭证 = async (customerId: string, projectId: string | null, createdById 
 };
 const 计划 = async (customerId: string, 补: Record<string, unknown> = {}) =>
   (await raw.followPlan.create({ data: { subject: "计划", plannedAt: 后(9999), customerId, ownerId: 乙.id, ...补 } })).id;
+const 任务 = async (customerId: string, 补: Record<string, unknown> = {}) =>
+  (await raw.task.create({ data: { title: "待办", customerId, ownerId: 乙.id, ...补 } })).id;
 const 待办 = async (customerId: string, projectId: string, 补: Record<string, unknown> = {}) =>
   (await raw.entRepeatTodo.create({ data: { customerId, projectId, ownerId: 乙.id, triggerUserId: 丙.id, dueAt: 后(9999), createdAt: 后(-100), ...补 } })).id;
 const 异议 = async (customerId: string, projectId: string | null, status = "待裁定") =>
   (await raw.entTransferObjection.create({ data: { ownerLogId: `log${++序}`, customerId, projectId, kind: projectId ? "项目" : "客户", targetKey: projectId ?? "customer", targetName: "对象", objectorUserId: 丙.id, operatorUserId: 老板.id, toOwnerId: 乙.id, status, expiresAt: 后(9999), createdAt: 后(-100) } })).id;
 
-type 表名 = "followUp" | "entBlocker" | "entInvalidProof" | "followPlan" | "entRepeatTodo" | "entTransferObjection";
+type 表名 = "task" | "followUp" | "entBlocker" | "entInvalidProof" | "followPlan" | "entRepeatTodo" | "entTransferObjection";
 const 在谁 = async (表: 表名, id: string): Promise<string> =>
   (await (raw[表] as unknown as { findUniqueOrThrow(a: object): Promise<{ customerId: string }> }).findUniqueOrThrow({ where: { id }, select: { customerId: true } })).customerId;
 /** 几样东西现在各在谁名下，拿名字比，红的时候一眼看得出漏了哪样 */
@@ -73,6 +75,7 @@ const 新记一套 = async (a: string, p: string): Promise<Record<string, [表�
     沟通: ["followUp", await 沟通(a, p, 丙.id)], 卡点: ["entBlocker", await 卡点(a, p, 丙.id)], 凭证: ["entInvalidProof", await 凭证(a, p, 丙.id)],
     进行中培育计划: ["followPlan", await 计划(a, { projectId: p, autoBy: "mql-nurture", ownerId: 丙.id })], 已完成培育计划: ["followPlan", await 计划(a, { projectId: p, done: true, doneAt: 后(5) })],
     进行中回访计划: ["followPlan", await 计划(a, { afterSaleProjectId: p })], 已完成回访计划: ["followPlan", await 计划(a, { afterSaleProjectId: p, done: true, doneAt: 后(5) })],
+    选了项目的计划: ["followPlan", await 计划(a, { tagProjectId: p })], 选了项目的待办: ["task", await 任务(a, { tagProjectId: p, ownerId: 丙.id })],
     待选待办: ["entRepeatTodo", await 待办(a, p, 新)], 选过的待办: ["entRepeatTodo", await 待办(a, p, { ...新, status: "自己继续跟" })],
     可提异议: ["entTransferObjection", await 异("可提")], 待裁定异议: ["entTransferObjection", await 异("待裁定")], 待手工退回异议: ["entTransferObjection", await 异("待手工退回")], 维持的异议: ["entTransferObjection", await 异("维持")],
   };
@@ -105,7 +108,7 @@ describe("撤回客户合并：合并后在项目上新记的跟项目走", () =
     const 跟 = await 新记一套(a, pb);
     const 留 = await 新记一套(a, pa);
     const 只挂客户: Record<string, [表名, string]> = {
-      沟通: ["followUp", await 沟通(a, null)], 凭证: ["entInvalidProof", await 凭证(a, null)], 计划: ["followPlan", await 计划(a)], 做完的计划: ["followPlan", await 计划(a, { done: true, doneAt: 后(5) })], 客户异议: ["entTransferObjection", await 异议(a, null, "可提")],
+      沟通: ["followUp", await 沟通(a, null)], 凭证: ["entInvalidProof", await 凭证(a, null)], 待办: ["task", await 任务(a)], 计划: ["followPlan", await 计划(a)], 做完的计划: ["followPlan", await 计划(a, { done: true, doneAt: 后(5) })], 客户异议: ["entTransferObjection", await 异议(a, null, "可提")],
     };
     expect(await 撤(单)).toEqual({ ok: true, 没还原: [] });
     expect([(await raw.project.findUniqueOrThrow({ where: { id: pa } })).customerId, (await raw.project.findUniqueOrThrow({ where: { id: pb } })).customerId]).toEqual([a, b]);
@@ -119,6 +122,7 @@ describe("撤回客户合并：合并后在项目上新记的跟项目走", () =
     const [pa, pb] = [await 项目(a), await 项目(b)];
     const 套 = async (c: string, p: string): Promise<Record<string, [表名, string]>> => ({
       沟通: ["followUp", await 沟通(c, p)], 凭证: ["entInvalidProof", await 凭证(c, p)], 计划: ["followPlan", await 计划(c, { projectId: p })], 做完的计划: ["followPlan", await 计划(c, { afterSaleProjectId: p, done: true })],
+      选了项目的待办: ["task", await 任务(c, { tagProjectId: p })], 客户待办: ["task", await 任务(c)],
       待办: ["entRepeatTodo", await 待办(c, p)], 可提异议: ["entTransferObjection", await 异议(c, p, "可提")], 客户计划: ["followPlan", await 计划(c)], 客户凭证: ["entInvalidProof", await 凭证(c, null)],
     });
     const [甲的, 乙的] = [await 套(a, pa), await 套(b, pb)];
@@ -132,8 +136,9 @@ describe("撤回客户合并：合并后在项目上新记的跟项目走", () =
     const [ch, ch2] = await Promise.all(["甲", "乙"].map((n) => raw.channel.create({ data: { name: `测试渠道|${n}`, channelOwnerId: 丙.id } })));
     await raw.customer.update({ where: { id: b }, data: { channelId: ch.id } });
     const pb = await 项目(b);
-    const 随项目: Record<string, [表名, string]> = { 培育计划: ["followPlan", await 计划(b, { projectId: pb })], 回访计划: ["followPlan", await 计划(b, { afterSaleProjectId: pb })], 做完的: ["followPlan", await 计划(b, { projectId: pb, done: true })] };
-    const 客户级: Record<string, [表名, string]> = { 客户计划: ["followPlan", await 计划(b)] };
+    const 随项目: Record<string, [表名, string]> = { 培育计划: ["followPlan", await 计划(b, { projectId: pb })], 回访计划: ["followPlan", await 计划(b, { afterSaleProjectId: pb })], 做完的: ["followPlan", await 计划(b, { projectId: pb, done: true })],
+      选了项目的计划: ["followPlan", await 计划(b, { tagProjectId: pb })], 选了项目的待办: ["task", await 任务(b, { tagProjectId: pb })] };
+    const 客户级: Record<string, [表名, string]> = { 客户计划: ["followPlan", await 计划(b)], 客户待办: ["task", await 任务(b)] };
     const 单 = await 并(a, b);
     await raw.project.update({ where: { id: pb }, data: { channelId: ch2.id } });
     const 新的 = await 新记一套(a, pb);

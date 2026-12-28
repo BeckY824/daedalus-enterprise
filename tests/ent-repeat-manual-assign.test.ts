@@ -470,7 +470,10 @@ describe("沉睡客户、负责人接不了：不收回公海、不由系统挑�
     }
     expect(await prisma.entDupeHit.count({ where: { OR: [{ unbuilt: { not: null } }, { repeatChoice: { not: null } }] } })).toBe(0);
     expect(await prisma.followUp.count({ where: { customerId: c.id } })).toBe(0);
-    expect(await prisma.entNotice.count()).toBe(0);
+    // 等确认的接手人和原负责人各收一条、点两次不重复（T-1320）；没有交上级的通知
+    const 通知 = await prisma.entNotice.findMany({ select: { userId: true, title: true } });
+    expect(通知.map((n) => n.userId).sort()).toEqual([甲.id, 乙.id].sort());
+    for (const n of 通知) expect(n.title).toContain("确认接手后跟进");
     await prisma.entHandover.update({ where: { id: 交接.id }, data: { status: "已确认" } });
     await prisma.customer.update({ where: { id: c.id }, data: { salesOwnerId: 乙.id } });
     expect(await 点()).toMatchObject({ ok: true });

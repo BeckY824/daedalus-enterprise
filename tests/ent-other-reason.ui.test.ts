@@ -83,7 +83,7 @@ it.each([1280, 390])("作废发票弹框 %ipx：选其他原因出一格、必�
     await 框.getByLabel("作废原因：其他的具体内容").fill("  客户要求改抬头 ");
     await 确认键.click();
     await page.waitForFunction(() => ((window as unknown as W).__calls ?? []).some((c) => c[0] === "作废"));
-    expect((await 调用(page)).find((c) => c[0] === "作废")).toEqual(["作废", "i1", "其他原因：客户要求改抬头"]);
+    expect((await 调用(page)).find((c) => c[0] === "作废")).toEqual(["作废", "i1", "其他原因：客户要求改抬头", false]); // 末位＝没点过「仍要作废」
   } finally { await page.close(); }
 });
 

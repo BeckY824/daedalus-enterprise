@@ -16,7 +16,7 @@ type Tx = Prisma.TransactionClient;
 const 异议没了结 = [异议可提, 异议待裁定, 异议待手工退回];
 
 /** 这次改了所属客户的行（换客户日志照它记；待办、异议撤销时要认） */
-export type 附属行 = { 沟通们: string[]; 卡点们: string[]; 凭证们: string[]; 计划们: string[]; 待办们: string[]; 异议们: string[] };
+export type 附属行 = { 沟通们: string[]; 卡点们: string[]; 凭证们: string[]; 计划们: string[]; 任务们: string[]; 待办们: string[]; 异议们: string[] };
 
 /**
  * 表里既有项目列又有客户列的，都要在这里登记「跟着挪」或「有意不挪 + 理由」；漏登记 tests/ent-project-move-attached.test.ts 会红。
@@ -26,6 +26,7 @@ export const 项目附属登记: Record<string, "跟着挪" | { 不挪: string }
   EntBlocker: "跟着挪",
   EntInvalidProof: "跟着挪",
   FollowPlan: "跟着挪",
+  Task: "跟着挪",
   EntRepeatTodo: "跟着挪",
   EntTransferObjection: "跟着挪",
   ProjectCustomer: { 不挪: "项目的关联客户，跟项目 id 走；目标客户那行由换客户自己删、撤销时建回" },
@@ -54,7 +55,9 @@ export async function 项目附属改客户(tx: Tx, projectId: string, 从: stri
       const 沟通们 = ids(await tx.followUp.findMany({ where: { customerId: 从, projectNode: { projectId } }, ...列 }));
       const 卡点们 = ids(await tx.entBlocker.findMany({ where: 原在, ...列 }));
       const 凭证们 = ids(await tx.entInvalidProof.findMany({ where: 原在, ...列 }));
-      const 计划们 = ids(await tx.followPlan.findMany({ where: { customerId: 从, OR: [{ projectId }, { afterSaleProjectId: projectId }] }, ...列 }));
+      const 计划们 = ids(await tx.followPlan.findMany({ where: { customerId: 从, OR: [{ projectId }, { afterSaleProjectId: projectId }, { tagProjectId: projectId, projectId: null, afterSaleProjectId: null }] }, ...列 })); // 系统给别的项目排的，人又选了这个项目：跟排它的那个走
+      // 选了这个项目的待办（T-1360）：做没做完都跟着走
+      const 任务们 = ids(await tx.task.findMany({ where: { customerId: 从, tagProjectId: projectId }, ...列 }));
       // 一个项目上的待办、异议就几条：整个读出来在内存里挑，不拼一长串 id 条件
       const 待办们 = (await tx.entRepeatTodo.findMany({ where: 原在, select: { id: true, status: true, createdAt: true } }))
         .filter((t) => t.status === "待选" || (撤销 && (撤销.待办们?.includes(t.id) || t.createdAt >= 撤销.起))).map((t) => t.id);
@@ -66,9 +69,10 @@ export async function 项目附属改客户(tx: Tx, projectId: string, 从: stri
       await 分段写(卡点们, (段) => tx.entBlocker.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data }));
       await 分段写(凭证们, (段) => tx.entInvalidProof.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data }));
       await 分段写(计划们, (段) => tx.followPlan.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data }));
+      await 分段写(任务们, (段) => tx.task.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data }));
       await 分段写(待办们, (段) => tx.entRepeatTodo.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data }));
       await 分段写(异议们, (段) => tx.entTransferObjection.updateMany({ where: { id: { in: 段 }, customerId: 从 }, data }));
-      return { 沟通们, 卡点们, 凭证们, 计划们, 待办们, 异议们 };
+      return { 沟通们, 卡点们, 凭证们, 计划们, 任务们, 待办们, 异议们 };
     }),
   );
 }
