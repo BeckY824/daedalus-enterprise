@@ -26,6 +26,7 @@ beforeAll(async () => {
       const 行们=[1,2,3].map((i)=>({id:'r'+i,userId:'u'+i,申请人:长('申请人甲',i===1?6:1),kind:i===2?'project':'customer',targetId:'t'+i,名称:长('某某超长项目名称',i===1?10:1)+i,代退:i===3,reason:i===1?长('理由很长很长',12):'客户要求',createdAt:'2000-01-02T03:04:05.000Z',day:'2000-01-02'}));
       const 记录=[1,2].map((i)=>({day:'2000-01-0'+i,userId:'u'+i,姓名:长('负责人乙',i===1?8:1),条数:3,客户:2,项目:1}));
       window.__go=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><View 行们={行们} 上限={20} 记录={记录}/></App></ConfigProvider>);
+      window.__空=(有划转)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><View 划转={有划转?<div>一条划转</div>:null} 行们={[]} 上限={20} 记录={[]}/></App></ConfigProvider>);
     ` }, bundle: true, write: false, format: "iife", jsx: "automatic",
     alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent",
   })).outputFiles[0].text;
@@ -109,4 +110,18 @@ it("T-0965 驳回：本人申请的说仍在申请人名下，上级代退的说
       await 框.waitFor({ state: "hidden" });
     }
   } finally { await page.close(); }
+});
+
+it("一条要批的都没有：说清申请可能转给了现在的上级；上面还有划转要批时不说（T-1503）", async () => {
+  for (const 有划转 of [false, true]) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 } }); page.setDefaultTimeout(5000);
+    try {
+      await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+      await page.goto("http://src.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
+      await page.evaluate((有) => (window as unknown as Record<string, (x: boolean) => void>).__空(有), 有划转);
+      await page.getByText("没有等你审批的退回").waitFor();
+      expect(await page.getByText("申请可能已转给 TA 现在的上级，或已经处理过").count()).toBe(有划转 ? 0 : 1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    } finally { await page.close(); }
+  }
 });

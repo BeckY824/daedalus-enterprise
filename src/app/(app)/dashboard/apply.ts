@@ -5,6 +5,8 @@ import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 换成本人话 } from "@/lib/enterprise/owner-same-line-core";
 import { scheduleValue } from "@/lib/schedule-date";
 import { 读现值, 字段名, 显示值 } from "@/lib/agent/current-values";
+import { 备注认回, 接备注, 认不回话 } from "@/lib/agent/remark-append";
+import { 库里值, 真变了的, 没变话 } from "@/lib/agent/applied-diff";
 import { 号码脱敏器, 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
 import { 认回打码号 } from "@/lib/phone";
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -237,7 +239,7 @@ async function 改档案(customerId: string, changes: 一处改动[], 确认?: �
  * 改渠道负责人**只影响之后新来的学员**，已有学员的归属不追溯改写（09 月拍板「归属固化」）。
  * 卡片抬头仍要说清改的是渠道而不是某一位学员。
  */
-async function 改渠道(p: { channelName: string; ownerName: string; phone: string; remark: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+async function 改渠道(p: { channelName: string; ownerName: string; phone: string; remark: string }, 卡上有旧: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
   const hit = await prisma.channel.findMany({ where: { name: p.channelName.trim() }, select: { id: true, name: true, phone: true, remark: true, channelOwnerId: true } });
   if (hit.length === 0) return { ok: false, error: `没有叫「${p.channelName}」的渠道` };
   if (hit.length > 1) return { ok: false, error: `有 ${hit.length} 个渠道都叫「${p.channelName}」，请到渠道页手动指定` };
@@ -251,12 +253,17 @@ async function 改渠道(p: { channelName: string; ownerName: string; phone: str
     channelOwnerId = us[0].id;
   }
 
+  // 卡上看得见旧备注的，存的就是卡上那段；没带现值的（渠道名是人改对的、老存档）接在旧的后面，不盖掉（T-1497）
+  const 旧注 = ch.remark ?? "", 新注 = p.remark.trim();
+  const 注 = !新注 ? { 值: 旧注 } : 卡上有旧 ? { 值: 备注认回(新注, 旧注) } : 接备注(旧注, 新注);
+  if ("错" in 注) return { ok: false, error: 注.错 };
+  if ("值" in 注 && 注.值 === null) return { ok: false, error: 认不回话 };
   const r = await saveChannel({
     id: ch.id,
     name: ch.name,
     // 卡上的现值是打过码的（共享试用区）：交回来的若正是原号打码的样子，认回原号，不把星号写进库
     phone: 认回打码号(p.phone.trim(), ch.phone) || ch.phone,
-    remark: p.remark.trim() || ch.remark,
+    remark: ("值" in 注 && 注.值) || ch.remark,
     channelOwnerId,
   });
   return r.ok ? { ok: true } : { ok: false, error: r.error };
@@ -585,10 +592,15 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   let done: { ok: true; 附件去处?: 附件去处; 项目?: string; 提示?: string; 首条附件票?: 首条附件票; 推进?: string; 短话?: string; 未计入?: string; AI复核中?: true } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出; 名称确认?: string; 缺联系人?: 缺联系人 };
   let 撤销: 撤销凭据 | undefined;
   let 下步: 下一步撤记 | undefined; // 写进项目下一步的撤回（T-1463）：改前值记在下面那条留痕里
+  let 写了: Proposal = p; // 回执、日志按它说：改档案只留真变了的格（T-1497）
   if (只用项目 && p.kind === "add_lead") {
     done = await 建成项目(p, me, 要传附件, 记到客户, 确认, 首联);
   } else if (p.kind === "update_customer") {
-    done = await 改档案(p.customerId, p.changes, 确认);
+    const 前 = await 库里值(p.customerId), 认 = p.changes.map((x) => (x.field === "remark" ? { ...x, value: 备注认回(x.value, 前.remark ?? "") } : x));
+    if (认.some((x) => x.value === null)) return { ok: false, error: 认不回话 };
+    done = await 改档案(p.customerId, 认 as typeof p.changes, 确认);
+    if (done.ok) 写了 = { ...p, changes: 真变了的(p.changes, 前, await 库里值(p.customerId)) };
+    if (写了.kind === "update_customer" && done.ok && !写了.changes.length) return { ok: false, error: 没变话 };
   } else if (p.kind === "add_contract") {
     const r = await saveContract({
       customerId: p.customerId,
@@ -599,7 +611,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
     });
     done = r.ok ? { ok: true } : { ok: false, error: "error" in r ? r.error : "签约没能保存" };
   } else if (p.kind === "update_channel") {
-    done = await 改渠道(p);
+    done = await 改渠道(p, input.kind === "update_channel" && input.现值?.remark !== undefined);
   } else if (p.kind === "set_status") {
     // 改之前记下原值：撤销就是把它改回去
     const 原 = await prisma.customer.findUnique({ where: { id: p.customerId }, select: { followStatus: true, decisionStatus: true } });
@@ -639,15 +651,15 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   }
   if (!done.ok) return done;
 
-  const summary = summarizeApplied(c.name ? { ...p, customerName: c.name } : p, b.customer, b);
+  const summary = summarizeApplied(c.name ? { ...写了, customerName: c.name } : 写了, b.customer, b);
   // 记跟进卡：把建出来的那条跟进 id 记进留痕，撤销时凭它认「这条是 AI 卡建的」（凭据是前端带回来的，多进程下内存里那张表也认不全）
   const 留号 = await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: c.name || p.customerName, 理由: p.reason, 卡: p.id, ...(来源 ? { 来源 } : {}), ...(撤销?.kind === "add_followup" ? { 跟进: 撤销.id } : {}), ...(下步 ? { 下一步撤销: { ...下步, 时: Date.now(), 卡键: 卡写记号.getStore()?.key } } : {}) } });
   if (下步 && 留号 && p.kind === "add_plan") 撤销 = { kind: "next_step", customerId: p.customerId, projectId: 下步.项目, 号: 留号 };
   // 回给卡上的那句按看的人打码；上面留痕照存原名（T-1099）
   const 打 = await 名字打码器(me.id);
-  const 回话 = 打.要打 && c.name ? summarizeApplied({ ...p, customerName: 打.名(c.name, c.id) }, b.customer, b) : summary;
+  const 回话 = 打.要打 && c.name ? summarizeApplied({ ...写了, customerName: 打.名(c.name, c.id) }, b.customer, b) : summary;
   const 话 = 回话.replace("确认 AI 建议：", "已") + (done.提示 ? `；${done.提示}` : "");
-  return { ok: true, message: 话, 撤销, ...(done.附件去处 ? { 附件去处: done.附件去处 } : {}), ...("画像待补" in done && done.画像待补 ? { 画像待补: done.画像待补 as { 项目: string; 跟进: string } } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.项目 && p.kind === "add_plan" && done.提示 ? { 项目话: done.提示 } : {}), ...("退回" in done && done.退回 ? { 退回: true as const } : {}), ...("点名" in done && done.点名 ? { 点名: done.点名 as string } : {}), ...(done.首条附件票 ? { 首条附件票: done.首条附件票 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.短话 ? { 提示: done.短话 } : {}), ...(done.未计入 ? { 未计入: done.未计入 } : {}), ...(done.AI复核中 ? { AI复核中: true as const } : {}) };
+  return { ok: true, message: 话, 撤销, ...(p.kind === "update_customer" ? { 结果话: 回话.replace("确认 AI 建议：", "") } : {}), ...(done.附件去处 ? { 附件去处: done.附件去处 } : {}), ...("画像待补" in done && done.画像待补 ? { 画像待补: done.画像待补 as { 项目: string; 跟进: string } } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.项目 && p.kind === "add_plan" && done.提示 ? { 项目话: done.提示 } : {}), ...("退回" in done && done.退回 ? { 退回: true as const } : {}), ...("点名" in done && done.点名 ? { 点名: done.点名 as string } : {}), ...(done.首条附件票 ? { 首条附件票: done.首条附件票 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.短话 ? { 提示: done.短话 } : {}), ...(done.未计入 ? { 未计入: done.未计入 } : {}), ...(done.AI复核中 ? { AI复核中: true as const } : {}) };
 }
 
 /**

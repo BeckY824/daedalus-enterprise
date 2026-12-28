@@ -25,6 +25,8 @@ export default function WizardMore({ 收, 缺 }: { 收: boolean; /** 还缺东�
   useLayoutEffect(() => {
     let n = 0;
     for (const 格 of 根.current?.parentElement?.querySelectorAll(".cr-grid .cr-field") ?? []) {
+      // 公海领取 / 重复咨询那几格是槽自己摆的（分给谁必选），不收
+      if (格.closest(".dc-claim-body")) continue;
       const ge = 格.getAttribute("data-ge");
       if (!收 || 全开 || 格.hasAttribute("data-shown")) 格.removeAttribute("data-fold");
       // 缺「来源」时紧跟着的「渠道触点」格一起露（两格填一格就行，T-1485）

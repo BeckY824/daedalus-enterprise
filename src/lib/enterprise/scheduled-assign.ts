@@ -103,7 +103,33 @@ export async function 执行一条定时(p: { id: string; name: string; creatorI
     r = { ok: false, error: "系统出错，这次没分出去" };
   }
   if (!r.ok) await 分不出去提醒(p, r.error, 附, 现在);
+  else await 随客户走了提醒(p.id, p.name, 现在);
   return r;
+}
+
+/** 客户跟着这条转走时，同一位客户另一条原定分给别人的也一起归了 TA，那条定时不会再执行：告诉录入人（T-1510）。从不抛 */
+async function 随客户走了提醒(id: string, 名: string, 现在: Date): Promise<void> {
+  try {
+    const 分了 = await prisma.project.findUnique({ where: { id }, select: { customerId: true, ownerId: true } });
+    if (!分了) return;
+    const 们 = await prisma.project.findMany({
+      where: { customerId: 分了.customerId, id: { not: id }, ownerId: 分了.ownerId, awaitAssignAt: null, scheduledAssignAt: { not: null }, scheduledAssignTo: { not: null } },
+      select: { id: true, name: true, creatorId: true, scheduledAssignAt: true, scheduledAssignTo: true },
+    });
+    const 叫 = async (u: string) => (await prisma.user.findUnique({ where: { id: u }, select: { name: true } }))?.name ?? "别人";
+    for (const x of 们) {
+      if (x.scheduledAssignTo === 分了.ownerId) continue;
+      await notify([x.creatorId], {
+        kind: "待分配",
+        title: `定时分配没按原定的人分：${x.name}`,
+        body: `客户随「${名}」转给了 ${await 叫(分了.ownerId)}，这条线索也一起归 TA。原定 ${短时刻(x.scheduledAssignAt!, 现在)} 分给 ${await 叫(x.scheduledAssignTo!)}，不再执行。`,
+        link: `/projects/${encodeURIComponent(x.id)}`,
+        key: `sched-moved:${x.id}:${x.scheduledAssignAt!.toISOString()}`,
+      });
+    }
+  } catch (e) {
+    console.error("[定时分配] 随客户走了的提醒没发出去", e);
+  }
 }
 
 /** 定时分配出错（抛异常）：站内通知系统管理员（只记站内，不推飞书），一条定时一次。从不抛 */

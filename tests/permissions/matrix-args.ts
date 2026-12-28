@@ -115,6 +115,7 @@ export const 入参表: Record<string, 入参条目> = {
   "动作 app/(app)/invoicing/board/pending-judge-actions.ts#读老订单提成待定Action": 财(1),
   "动作 app/(app)/invoicing/board/pending-judge-actions.ts#批量判项目提成待判定": 财(["perm_none"], "线下"),
   "动作 app/(app)/projects/[id]/finance/accept-day-actions.ts#改验收日期Action": 财(项, "2000-01-03"),
+  "动作 app/(app)/shipping/stop-actions.ts#知道停下了动作": ["ntc_none"],
   [`${FS}需要发货动作`]: 财(项, 发货单),
   [`${FS}只存货动作`]: 财(项, { content: "测试", address: "测试" }),
   ["动作 app/(app)/projects/[id]/finance/contract-extra-actions.ts#设无定金Action"]: 财(项, true),

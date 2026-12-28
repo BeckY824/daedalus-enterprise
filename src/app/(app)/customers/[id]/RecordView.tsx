@@ -2373,7 +2373,7 @@ function FollowItem({ f, showOwner, index, onEdit, onDelete, 可改 = true, 可�
         <SourceText 文={f.sourceText} />
         <div className="rec-tl-meta">
           {f.duration ? <span>时长 {duration(f.duration)}</span> : null}
-          {(f.contactName || f.contactId) && <span>{空显(f.contactName)}{f.contactPosition ? `（${f.contactPosition}）` : ""}</span>}
+          {(f.contactName || f.contactId) && <span>{f.contactGone ? "原联系人（已删除）" : 空显(f.contactName)}{f.contactPosition ? `（${f.contactPosition}）` : ""}</span>}
           {f.participants && <span>参与人：{f.participants}</span>}
           {f.dueAt && <span>截止 {fmtDateTime(f.dueAt)}</span>}
           {showOwner && <span style={{ marginLeft: "auto" }}>{f.ownerName}</span>}

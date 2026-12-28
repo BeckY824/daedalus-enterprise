@@ -97,8 +97,8 @@ describe("首页 AI 解析评估：新线索（add_lead）", () => {
     expect(missingFields(p)).toEqual(["名称"]);
   });
 
-  it("13 只有备注：备注超长只留前 500 字", () => {
-    expect(线索({ remark: "示".repeat(800) }).remark.length).toBe(500);
+  it("13 只有备注：备注超长只留前 2000 字", () => {
+    expect(线索({ remark: "示".repeat(2500) }).remark.length).toBe(2000);
   });
 
   it("14 名称超长只留前 60 字", () => {

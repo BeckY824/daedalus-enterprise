@@ -11,6 +11,7 @@ import { 附件名公海码 } from "./pool-attach-name";
 import { 公海文字打码 } from "./phone-mask";
 import type { 附件 } from "@/lib/attachment-rules";
 import type { 谁 } from "./permissions";
+import { 标已删联系人 } from "./follow-contact-gone";
 import { 别线沟通给看, 沟通给看档, 收起话 } from "./pool-line-scope";
 
 export type 我写的一页 = { rows: FollowUpRow[]; hasMore: boolean; 别人: { 条数: number; 最近: string } | null };
@@ -53,8 +54,8 @@ export async function 本人传的附件(me: 谁, ids: string[]): Promise<Map<st
 export async function 汇总按档收(me: 谁 | undefined, rows: FollowUpRow[], customerId: string, 记在哪?: ReadonlyMap<string, string>, 没收回 = false): Promise<FollowUpRow[]> {
   const 行们 = rows.map((r) => ({ id: r.id, ownerId: r.ownerId ?? null, customerId: 记在哪?.get(r.id) ?? customerId }));
   const 档 = me ? await 别线沟通给看(me, 行们, undefined, { 没收回 }) : null;
-  if (!档?.size) return rows; // 绝大多数客户到这里为止
-  return rows.map((r) => {
+  if (!档?.size) return 标已删联系人(rows); // 绝大多数客户到这里为止
+  return (await 标已删联系人(rows)).map((r) => {
     const g = 档.get(r.id);
     if (!me || !g) return r;
     const 话 = 收起话(g);

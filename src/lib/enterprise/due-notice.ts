@@ -203,20 +203,20 @@ async function 逾期项目下一步们(范围: 日范围): Promise<逾期条[]>
  */
 async function 补上级(们: 逾期条[], 没读成?: () => void): Promise<条[]> {
   if (!们.length) return [];
-  let 底: { org: 组织; 名: Map<string, string> } | null = null;
+  let 底: { org: 组织; 名: Map<string, string>; 停用: Set<string> } | null = null;
   try {
     const [org, 人们] = await Promise.all([
       读组织(),
-      分段查([...new Set(们.map((t) => t.负责人))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
+      分段查([...new Set(们.map((t) => t.负责人))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, active: true } })),
     ]);
-    底 = { org, 名: new Map(人们.map((u) => [u.id, u.name])) };
+    底 = { org, 名: new Map(人们.map((u) => [u.id, u.name])), 停用: new Set(人们.filter((u) => !u.active).map((u) => u.id)) };
   } catch (e) {
     没读成?.();
     console.error("[到期提醒] 读组织失败，逾期这一遍只发负责人", e);
   }
   return 们.map(({ 负责人, ...t }) => {
     const 名 = 底?.名.get(负责人);
-    return { ...t, 属主: 负责人, 人们: 底 ? 负责人和上级(底.org, 负责人) : t.人们, body: 名 ? `${t.body} · 负责人：${名}` : t.body };
+    return { ...t, 属主: 负责人, 人们: 底 ? 负责人和上级(底.org, 负责人) : t.人们, body: 名 ? `${t.body} · 负责人：${名}${底?.停用.has(负责人) ? "（已停用，先到「离职交接」交给接手人，再由 TA 办）" : ""}` : t.body };
   });
 }
 

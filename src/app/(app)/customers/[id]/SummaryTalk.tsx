@@ -74,7 +74,7 @@ export function SummaryTalk({ f, index, onEdit, 项目地址 }: { f: FollowUpRow
           附注={有附注 && (
             <div className="rec-tl-meta">
               {f.duration ? <span>时长 {duration(f.duration)}</span> : null}
-              {(f.contactName || f.contactId) && <span>{空显(f.contactName)}{f.contactPosition ? `（${f.contactPosition}）` : ""}</span>}
+              {(f.contactName || f.contactId) && <span>{f.contactGone ? "原联系人（已删除）" : 空显(f.contactName)}{f.contactPosition ? `（${f.contactPosition}）` : ""}</span>}
               {f.participants && <span>参与人：{f.participants}</span>}
               {f.dueAt && <span>截止 {fmtDateTime(f.dueAt)}</span>}
             </div>

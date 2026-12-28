@@ -16,14 +16,15 @@
   .dl-dflt col.cust-narrow-hide { display: none; }
 }
 
+/* 只认客户列表自己那几列（cust-col）：别的列表也有同名列，本页样式在站内跳转后还留着 */
 /* 国家 / 负责人两列放全真实长度（T-0255）：格内左右留白 14 → 6（头像 + 3 字全名 92、国家 3 字 60；正文 16px），表头同留白保持对齐；列宽与最小宽在 CustomersView.tsx */
-:root:root .list .ant-table-thead > tr > th.dl-col-addrCountry,
-:root:root .list .ant-table-tbody > tr > td.dl-col-addrCountry,
-:root:root .list .ant-table-thead > tr > th.dl-col-salesOwnerName,
-:root:root .list .ant-table-tbody > tr > td.dl-col-salesOwnerName { padding-inline: 6px; }
+:root:root .list .ant-table-thead > tr > th.cust-col.dl-col-addrCountry,
+:root:root .list .ant-table-tbody > tr > td.cust-col.dl-col-addrCountry,
+:root:root .list .ant-table-thead > tr > th.cust-col.dl-col-salesOwnerName,
+:root:root .list .ant-table-tbody > tr > td.cust-col.dl-col-salesOwnerName { padding-inline: 6px; }
 
 /* 1024 宽操作列只剩 54：左右留白 14 → 12，「⋯」不伸出格子 */
-@media (min-width: 768px) { :root:root .list .ant-table-tbody > tr > td.dl-col-action { padding-inline: 12px; } }
+@media (min-width: 768px) { :root:root .list .ant-table-tbody > tr > td.cust-col.dl-col-action { padding-inline: 12px; } }
 
 /* 只看星标、一条都没有（T-1120）：手机宽那张空表不带列宽、表头，只剩空状态那句，不能左右拖 */
 @media (max-width: 767px) {

@@ -314,7 +314,18 @@ describe("昨天逾期：负责人 + 直属上级", () => {
       expect(n).toMatchObject({ kind: "跟进逾期", title: "跟进计划已逾期：回访", dedupeKey: `dueitem:overdue:plan:${a.id}:${距基准(-1)}`, link: `/customers/${客户}?focus=plan:${a.id}` });
       expect(n.body).toContain(`到期日 ${距基准(-1)}`);
       expect(n.body).toContain("负责人：jia");
+      expect(n.body).not.toContain("已停用");
     }
+  });
+
+  it("负责人已停用：上级那条写明先交接再办（T-1499）；在职的不写", async () => {
+    await 上级是(乙);
+    await 昨天计划();
+    await prisma.user.update({ where: { id: 甲 }, data: { active: false } });
+    await 到期提醒扫一遍(今早);
+    const 上级的 = (await 通知们()).filter((n) => n.userId === 乙);
+    expect(上级的).toHaveLength(1);
+    expect(上级的[0].body).toContain("负责人：jia（已停用，先到「离职交接」交给接手人，再由 TA 办）");
   });
 
   it("项目下一步：负责人和上级各一条，指向项目", async () => {

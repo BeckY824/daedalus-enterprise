@@ -117,3 +117,6 @@
 .member-tenure-back { margin-top: 4px; }
 .rate-who { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
 .rate-who > .ant-tag { flex: none; margin-inline-end: 0; }
+/* T-1506：发货待办页顶上的「先停下」 */
+.ship-stop { margin-top: 12px; overflow-wrap: anywhere; }
+@media (max-width: 767px) { .ship-stop .sc-act { min-height: var(--hit-touch); } }

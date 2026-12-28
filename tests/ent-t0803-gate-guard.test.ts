@@ -23,6 +23,7 @@ const 例外: Record<string, [number, string]> = {
   "src/lib/agent/payment-direct.ts": [1, "只取本人负责、不在公海的项目挂的客户，用来认客户名"],
   "src/lib/agent/plan-reschedule.ts": [1, "认改期：在公海的、已结束的先去掉，只剩一个且自己能改下一步才回，文字按人打码、遮金额"],
   "src/lib/agent/commission-unfixed.ts": [2, "只按过了口子的项目 id 取组员和提成分行，判提成给不给看、分行在不在快照里"],
+  "src/lib/agent/recap-moved.ts": [3, "条件由 my_recap 用 口.沟通 拼好传进来、写死记录人是本人；这里只数几笔几位，不带出客户和内容（T-1507）"],
   "src/lib/agent/find-name.ts": [1, "裸 SQL 只按号码找联系人、渠道，不碰项目和跟进"],
   "src/lib/agent/process-notes.ts": [1, "只取自己记过进程的项目名；给不给看、出不出名字全由 批读进程（项目页同一套判断）定"],
   "src/lib/agent/metric-parts.ts": [2, "只看不在公海的订单各归谁，答「有没有同事的业绩你看不到」，公海项目本来就不在里面"],
@@ -35,7 +36,7 @@ const 例外: Record<string, [number, string]> = {
   "src/lib/project/next-step-ai.ts": [1, "只按过了口子的项目 id 取权限行"],
   "src/lib/project/profile-suggest.ts": [4, "在公海的一律不出建议，只给项目负责人本人"],
   "src/lib/project/review-card.ts": [5, "别线公海项目在 生成() 里整张拒，过了才读材料；沟通再过 AI可读沟通"],
-  "src/lib/report-run.ts": [4, "条件由调用处传（项目挡、沟通挡），本守卫查每一处 runQuery 都带了口子"],
+  "src/lib/report-run.ts": [6, "条件由调用处传（项目挡、沟通挡），本守卫查每一处 runQuery 都带了口子；沟通条数另两处是同一组条件（沟通挡 都带着），用来分出看得到和看不到的（T-1507）"],
 };
 
 export function 全部(目录: string): string[] {

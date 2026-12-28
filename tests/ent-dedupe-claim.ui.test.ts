@@ -775,6 +775,9 @@ async function 填了再查(page: Page, 号 = "13905712266") {
   await 号格.fill("");
   await 向导.getByLabel("客户名称").fill("编造的甲公司");
   await 向导.getByLabel("项目名称").fill("编造的项目");
+  // 手机上非必填格收在「更多信息」里（T-1457），先点开
+  const 更多 = 向导.getByRole("button", { name: "更多信息" });
+  if (await 更多.isVisible()) await 更多.click();
   await 向导.getByTestId("wizard-next-step").fill("编造的下一步");
   await 号格.fill(号);
   await 号格.press("Enter");

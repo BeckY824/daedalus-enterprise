@@ -182,11 +182,11 @@ it.each(["公司资源", "客户介绍"])("手机缺来源：渠道、渠道触�
     const 前 = await 还差(page);
     await page.waitForTimeout(600);
     await 格(page, "渠道触点").evaluate((e) => e.scrollIntoView({ block: "center" }));
-    await page.screenshot({ path: "/Users/edward_beck8n24/CRM/wt/scratch/T-1485/T-1485-缺来源.png" });
+    if (process.env.CRM_SHOT_DIR) await page.screenshot({ path: `${process.env.CRM_SHOT_DIR}/T-1485-缺来源.png` });
     await 选项(page, "渠道触点", 触点);
     await expect.poll(() => 还差(page)).toBe(前 - 1);
     expect([await 格(page, "渠道").isVisible(), await 格(page, "渠道触点").isVisible()]).toEqual([true, true]);
-    await page.screenshot({ path: `/Users/edward_beck8n24/CRM/wt/scratch/T-1485/T-1485-选了${触点}.png` });
+    if (process.env.CRM_SHOT_DIR) await page.screenshot({ path: `${process.env.CRM_SHOT_DIR}/T-1485-选了${触点}.png` });
   } finally { await page.close(); }
 });
 

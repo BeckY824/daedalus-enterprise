@@ -17,6 +17,16 @@ import { 在看子集 } from "./query";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
 import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
+import { 可选项 } from "@/lib/enterprise/dict";
+import { 补停用字, type 停用筛选 } from "@/lib/enterprise/old-options";
+import { 看得到的状态类型 } from "@/lib/scope-sql";
+
+/** 停用或改名前的客户状态、客户类型，我看得到的客户还用着的（T-1504）：点开筛选下拉才取。只读 */
+export async function 客户停用筛选项(): Promise<停用筛选> {
+  await requireUser();
+  const [用着的, 状态, 类型] = await Promise.all([看得到的状态类型(), 可选项("custStatus"), 可选项("custType")]);
+  return { custStatus: 补停用字(用着的.map((x) => x.custStatus), 状态), customerType: 补停用字(用着的.map((x) => x.customerType), 类型) };
+}
 
 export type 再看结果 = { ok: true; 行: 项目行[]; 总: number; 三态点?: Record<string, 三态标> } | { ok: false; error: string };
 

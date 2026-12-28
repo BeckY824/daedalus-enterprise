@@ -36,10 +36,10 @@ beforeEach(async () => {
 });
 
 /** 让 propose_* 工具在当前库上真跑一遍，拿到一张和对话框里一模一样的卡 */
-async function 出卡(工具: string, args: Record<string, unknown>): Promise<Proposal> {
+async function 出卡(工具: string, args: Record<string, unknown>, 问题?: string): Promise<Proposal> {
   const { TOOL_MAP } = await import("@/lib/agent/tools");
   const { getBusiness } = await import("@/lib/business");
-  const ctx = { userId: "tester-id", userName: "测试员", b: await getBusiness(), recordOffset: 0, proposals: [] as Proposal[], 号: <T,>(p: T) => p };
+  const ctx = { userId: "tester-id", userName: "测试员", b: await getBusiness(), recordOffset: 0, proposals: [] as Proposal[], 号: <T,>(p: T) => p, 问题 };
   const r = await TOOL_MAP.get(工具)!.run(args, ctx as never);
   expect(ctx.proposals, `工具回：${JSON.stringify(r.data)}`).toHaveLength(1);
   return ctx.proposals[0];
@@ -66,7 +66,7 @@ describe("D4：卡出来之后数据变了", () => {
   });
 
   it("改档案卡：期间动的是别的格（没动卡要改的那格）→ 照常写，别的格也不被冲掉", async () => {
-    const 卡 = await 出卡("propose_customer_update", { id: 客户, changes: { remark: "预算 8 万" }, reason: "他刚说的" });
+    const 卡 = await 出卡("propose_customer_update", { id: 客户, changes: { remark: "预算 8 万" }, reason: "他刚说的" }, "把备注改成：预算 8 万");
     await prisma.customer.update({ where: { id: 客户 }, data: { school: "远望信息" } });
     const r = await applyProposal(卡);
     expect(r.ok).toBe(true);

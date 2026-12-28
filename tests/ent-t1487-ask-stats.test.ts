@@ -76,6 +76,15 @@ describe("签约问数归签约那天的负责人", () => {
     expect(d.组成[0].签约那天的负责人).toBe("甲某");
     expect(d.已转给同事的单说明).toBeUndefined();
   });
+  it("没点名是谁（「我签了多少」模型不带负责人）：接手来的单不算自己签的，按销售拆也不出前任那行；自己签的、按渠道看的照旧", async () => {
+    await 造({ ownerId: 乙 });
+    await 造({ ownerId: 乙, signOwnerId: 乙, amount: 30 });
+    expect(数(await 问(乙))).toBe(1);
+    expect(数(await 问(乙, {}, "contract_amount"))).toBe(30);
+    expect((await 问(乙, { groupBy: "sales" })).rows.map((r: { label: string; value: number }) => [r.label, r.value])).toEqual([["乙某", 1]]);
+    expect(数(await 问(乙, { groupBy: "channel" }))).toBe(2);
+    expect(数(await 问(总))).toBe(2);
+  });
   it("按渠道拆：看不到的并成一行、不算一个渠道，合计对得上；渠道列表不多出这一行", async () => {
     await 造();
     await 造({ ownerId: 乙 });

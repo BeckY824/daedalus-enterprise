@@ -9,7 +9,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
-import { 取消类别 } from "./states";
+import { 取消类别, 已取消项目 } from "./states";
 import { 能核取消 } from "./cancel-pending";
 import { 看得到金额 } from "../fee-values";
 import { 财务名单们 } from "../finance-required-db";
@@ -50,8 +50,7 @@ const 理原因 = (x: unknown): string | null => { const s = typeof x === "strin
 /** 这次改合同是往下减钱的 */
 export const 是减款 = (c: { kind: string; oldAmount: number | null; newAmount: number | null }): boolean =>
   c.kind === "作废" || (c.kind === "补充协议" ? (c.newAmount ?? 0) < 0 : c.newAmount != null && c.oldAmount != null && c.newAmount < c.oldAmount);
-export { 取消类别 };
-export const 已取消项目 = (p: { result: string | null; exceptionCategoryId: string | null }): boolean => p.result === "丢单" || (p.result === "异常状态" && 取消类别.includes(p.exceptionCategoryId ?? ""));
+export { 取消类别, 已取消项目 };
 
 const 记日志 = (tx: Tx, me: 退款操作人, action: string, p: { id: string; name: string }, 话: string, 记: object, at: Date) =>
   tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, at, summary: `${话}（${p.name}）`, detail: JSON.stringify(记) } });

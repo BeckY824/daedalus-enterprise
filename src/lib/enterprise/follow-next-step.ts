@@ -9,6 +9,7 @@
  */
 import { createHmac } from "node:crypto";
 import type { Prisma } from "@/generated/prisma";
+import { prisma } from "@/lib/prisma";
 import { readSecretStrict } from "@/lib/secret";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
@@ -134,6 +135,16 @@ export async function 收掉退回的计划(tx: Prisma.TransactionClient, me: { 
     await tx.followPlan.delete({ where: { id } });
     await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "delete", entity: "FollowPlan", entityId: id, summary } });
   }
+}
+
+/** 恢复一条沟通后问：删它时把项目的下一步一起清了、到现在还空着。下一步不带回，只提示重新填（T-1505） */
+export async function 恢复后下一步空着(followUpId: string): Promise<boolean> {
+  return 看全部(async () => {
+    const 挂 = await prisma.followUpProject.findUnique({ where: { followUpId }, select: { project: { select: { id: true, nextStepText: true, nextStepAt: true, result: true } } } });
+    const p = 挂?.project;
+    if (!p || p.result || p.nextStepText || p.nextStepAt) return false;
+    return (await prisma.auditLog.count({ where: { entity: "Project", entityId: p.id, AND: [{ detail: { contains: '"原因":"删沟通带走"' } }, { detail: { contains: `"沟通id":"${followUpId}"` } }] } })) > 0;
+  });
 }
 
 /** 在删沟通的同一个事务里、标删除之前调（标了以后这条的挂项目行就被滤掉了）。清了回项目 id（调用方刷新页面用），没动回 null */

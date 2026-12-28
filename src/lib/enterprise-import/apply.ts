@@ -1154,7 +1154,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
       const v = await 落值(tx, 现, w, 上次, 现值);
       const 冲: Record<string, { 原系统: 标量; 我们: 标量; 上次: 标量 }> = {};
       for (const k of 比对字段[w.实体]) {
-        if (只补的格.has(k) && !(k in v)) continue;
+        if ((只补的格.has(k) && !(k in v)) || (w.打码格?.includes(k) && 规(v[k]) === null)) continue; // 打码的号同样不碰（T-1509）
         const n = 规(v[k]);
         const l = 规(上次[k]);
         if (!同(n, l)) 冲[k] = { 原系统: n, 我们: 规(现值?.[k]), 上次: l };
@@ -1197,7 +1197,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   };
   for (const k of 比对字段[w.实体]) {
     // 新几格 / 渠道：原系统这次没带就不碰（逐格留空，空值不算冲突）
-    if (只补的格.has(k) && !(k in v)) continue;
+    if ((只补的格.has(k) && !(k in v)) || (w.打码格?.includes(k) && 规(v[k]) === null)) continue; // 打码的号同样不碰（T-1509）
     // 沟通要挂项目、这次没认出项目（T-0668）：原系统没给过不算清空，现在挂着的（补建的、人改挂的）不比不改
     if (w.实体 === "followup" && k === "projectId" && 现.项目 && !v.projectId && 要挂项目的类型(String(v.type))) continue;
     // 客户全称（P-抬头-16）：原系统这次空着不带这一格，不拿空值清掉我们这边的全称，也不算冲突

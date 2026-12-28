@@ -85,7 +85,7 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
       <Typography.Paragraph type="secondary">{上限 > 0 ? `同事单日退回公海超过 ${上限} 条，超出的要你审批后才进公海；批准前线索仍在${归}名下。批准后按${归 === "他" ? "他" : "申请人"}的名义放进公海，驳回则线索留在${归}名下。` : `退回公海不限条数；这里只留下限额时期挂起的旧申请，批准后按申请人的名义放进公海，驳回则线索留在${归}名下。`}</Typography.Paragraph>
       {话 && <Alert type={话.型} showIcon closable onClose={() => set话(null)} message={话.字} />}
       <Card size="small" className="wmod">
-        {行们.length === 0 ? <EmptyBlock title="没有等你审批的退回" /> : (
+        {行们.length === 0 ? <EmptyBlock title="没有等你审批的退回" hint={划转 ? undefined : "申请可能已转给 TA 现在的上级，或已经处理过"} /> : (
           <>
             {!视图中 && <Space className="ls-release-ops">
               <WhyOff why={!选.length && 没勾话}><Button disabled={!选.length || 忙} onClick={() => set驳(选)}>驳回选中</Button></WhyOff>

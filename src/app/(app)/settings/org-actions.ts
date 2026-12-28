@@ -10,6 +10,7 @@
  */
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 存指定人 } from "@/lib/enterprise/finance-people";
+import { 换上级补划转通知 } from "@/lib/enterprise/superior-change-notice";
 import { 标记名单, 存标记 } from "./org-marks";
 import { 指定人岗位们, type 指定人岗位 } from "@/lib/enterprise/finance-people-core";
 import { revalidatePath } from "next/cache";
@@ -31,7 +32,9 @@ import { 起算时刻, 读统计起算日, 统计起算key } from "@/lib/enterpr
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读组织, 名单原文ids, 建组织, 拆角色, 合角色, 部门挪动问题, 上级设置问题, 权限组织, 填组织设置, 规整只看某人, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 是系统管理员of, 能管设置of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 直属上级of, type 组织, type 组织部门 } from "@/lib/enterprise/org";
 import type { Prisma } from "@/generated/prisma";
-import { 能改后台设置, 只读角色, 能进开票名单 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 只读角色, 能进开票名单, 是销售角色, 是市场角色 } from "@/lib/enterprise/permissions";
+import { 改角色名下提醒, type 名下提醒 } from "@/lib/enterprise/role-change-holdings";
+import { getBusiness } from "@/lib/business";
 import { 名单只限财务话 } from "@/lib/project/invoiced-words";
 import { 是业务角色, 角色名, 角色组合问题, type 业务角色 } from "@/lib/sync/dept-policy";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
@@ -45,7 +48,7 @@ import { 测试飞书连接, 读飞书表配置, 存飞书表, 主表们, type �
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 
 /** ok 时可带一句提示（设线自动保留 / 失去系统管理员）；改自己会失去系统管理员时回 要确认（界面弹二次确认，确认了带 确认 再来） */
-type 结果 = { ok: true; 提示?: string } | { ok: false; error: string; 要确认?: string };
+type 结果 = { ok: true; 提示?: string } | { ok: false; error: string; 要确认?: string; /** 改完没有销售角色、名下还有东西（T-1503）；要确认 就是这句话时只有这一件要确认 */ 名下?: 名下提醒 };
 
 /** 组织、规则一改，谁看得到谁的客户就变了：页面和限定层的缓存一起清 */
 function 改完了() {
@@ -172,7 +175,8 @@ const 自己失去话 = (line: string | null | undefined) =>
  *   - 还有别的系统管理员时设线不带：只变成条线总管理，要并存由别的系统管理员在成员管理里打开；
  *   - 线清空（两边都做）、或不再是总管理：标记摘掉（没设线的总管理本来就是系统管理员，留着的旧标记下回设线会悄悄生效）。
  * 读→改→写和「留一位」守卫在一个事务里，写完在事务里重查一遍，一位能管设置的系统管理员都不剩就回滚。
- * 这次改动让他不再是系统管理员：改的是自己，没带 确认 先回 要确认；改别人的回一句提示
+ * 这次改动让他不再是系统管理员：改的是自己，没带 确认 先回 要确认；改别人的回一句提示。
+ * 改完不再有销售角色、名下还有东西（T-1503）：没带 确认 也先回 要确认，带上 名下
  */
 export async function 设成员(userId: string, 传来的: 成员改动, 确认 = false): Promise<结果> {
   const who = await 能改的人();
@@ -193,6 +197,7 @@ export async function 设成员(userId: string, 传来的: 成员改动, 确认 
   }
   if (改.line !== undefined && 改.line !== null && 改.line !== "内贸" && 改.line !== "外贸") return { ok: false, error: "业务线只能是内贸、外贸或两边都做" };
   try {
+    const 带项目 = !!新角色们 && !确认 && (await getBusiness()).projectMode === true;
     const r = await prisma.$transaction(async (tx) => {
       const { users, members, depts, 只看, 标记原文, 原 } = await 读原(tx);
       const 人 = users.find((u) => u.id === userId);
@@ -228,7 +233,12 @@ export async function 设成员(userId: string, 传来的: 成员改动, 确认 
         只看某人当了上级(新);
       if (问题) return { ok: false as const, error: 问题 };
       const 失去 = 是系统管理员of(原, userId) && !是系统管理员of(新, userId);
-      if (失去 && userId === who.me.id && !确认) return { ok: false as const, error: "要你确认一下", 要确认: 自己失去话(新是总管理 ? 新线 : null) };
+      if (!确认) {
+        const 失去话 = 失去 && userId === who.me.id ? 自己失去话(新是总管理 ? 新线 : null) : null;
+        const 名下 = 是销售角色(原, userId) && !是销售角色(新, userId) && !新是总管理 ? await 改角色名下提醒(tx, 人, 带项目, 是市场角色(新, userId)) : null;
+        const 要确认 = 失去话 ?? 名下?.话;
+        if (要确认) return { ok: false as const, error: "要你确认一下", 要确认, ...(名下 ? { 名下 } : {}) };
+      }
 
       const 标记变了 = 新标记.has(userId) !== 原标记.has(userId);
       if (标记变了) await 存标记(tx, 新标记);
@@ -252,6 +262,7 @@ export async function 设成员(userId: string, 传来的: 成员改动, 确认 
     ].filter(Boolean);
     await recordAudit({ user: who.me, action: "update", entity: "EntMember", entityId: userId, summary: `组织架构：${r.人名} ${说.join("，")}`, detail: 改 });
     改完了();
+    if (改.managerId) await 换上级补划转通知([userId]);
     if (r.保留) return { ok: true, 提示: `${r.人名} 是唯一的系统管理员，已保留系统管理员权限` };
     if (r.失去) {
       return {

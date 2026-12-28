@@ -27,6 +27,7 @@ import { 读组织 } from "./org";
 import { 能判待判定 } from "@/lib/project/commission-db";
 import { 在职负责人或上级 } from "./org-core";
 import { 能处理 } from "./share-confirm-who";
+import { 已取消项目 } from "@/lib/project/finance-board/states";
 import { 关着办不了, 财务关着话 } from "./finance-off";
 
 export type 消息现况 = { 态: "要办" | "已办" | "只看"; 话?: string };
@@ -81,6 +82,7 @@ const 键式: readonly (readonly [string, RegExp])[] = [
   ["恢复", /^restore-request:([^:]+):/],
   ["放行", /^ship-ask:([^:]+):\d+$/],
   ["备货", /^ship-ready-ask:([^:]+)(?::.*)?$/],
+  ["停下", /^ship-stop:([^:]+):\d+$/],
   ["代办", /^ship-admin:([^:]+):([^:]+):\d+$/],
   ["底价", /^price-(?:need|ask):([^:]+)(?::.*)?$/],
   ["汇率", /^price-rate:([^:]+):([A-Z,]+):[^:]+$/],
@@ -133,9 +135,9 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   const 出: Record<string, 消息现况> = Object.fromEntries(行们.map((r) => [r.id, 只看]));
   if (!行们.length) return 出;
   // 只认自己的消息
-  const 底 = await 分段查(行们.map((r) => r.id), (段) => prisma.entNotice.findMany({ where: { userId: me.id, id: { in: 段 } }, select: { id: true, kind: true, dedupeKey: true, title: true, body: true, createdAt: true } }));
+  const 底 = await 分段查(行们.map((r) => r.id), (段) => prisma.entNotice.findMany({ where: { userId: me.id, id: { in: 段 } }, select: { id: true, kind: true, dedupeKey: true, title: true, body: true, createdAt: true, readAt: true } }));
 
-  type 条 = { id: string; 件: string; 二: string; 建: Date; 题: string; 文: string; 键: string };
+  type 条 = { id: string; 读: boolean; 件: string; 二: string; 建: Date; 题: string; 文: string; 键: string };
   const 组 = new Map<string, 条[]>();
   const 旧到期: (到期条 & { 消息: string })[] = [];
   const 合并: { 消息: string; 日: string }[] = [];
@@ -149,7 +151,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     for (const [事, 式] of 键式) {
       const m = 式.exec(r.dedupeKey);
       if (!m) continue;
-      组.set(事, [...(组.get(事) ?? []), { id: r.id, 件: m[1], 二: m[2] ?? "", 建: r.createdAt, 题: r.title, 文: r.body ?? "", 键: r.dedupeKey }]);
+      组.set(事, [...(组.get(事) ?? []), { id: r.id, 读: !!r.readAt, 件: m[1], 二: m[2] ?? "", 建: r.createdAt, 题: r.title, 文: r.body ?? "", 键: r.dedupeKey }]);
       break;
     }
   }
@@ -189,6 +191,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     { t: "arej", ids: 件们("恢复"), id: "entityId", s: "detail", by: "at", from: "AuditLog", 尾: { sql: `"action" = ? AND "entityId" IN (${问号(件们("恢复").length)})`, 参: [驳回动作], 先参: true } },
     { t: "aback", ids: 件们("恢复"), id: `a."entityId" || ''`, s: `n."dedupeKey"`, from: `AuditLog a JOIN EntNotice n ON n."dedupeKey" IN ('restore-request-done:' || a."id", 'restore-reject:' || a."id")`, 尾: { sql: `a."action" = ? AND a."entityId" IN (${问号(件们("恢复").length)})`, 参: [申请动作], 先参: true } },
     { t: "ship", ids: 件们("放行", "备货", "代办"), id: "id", s: "status", by: "adminDoneById", x: "adminAsked", from: "EntShipment" },
+    { t: "shipproj", ids: 件们("放行", "备货", "代办", "停下"), id: `h."id" || ''`, s: "p.result", x: `p."exceptionCategoryId"`, by: `p."deletedAt"`, from: `EntShipment h JOIN Project p ON p."id" = h."projectId"`, 尾: { sql: `h."id" IN (${问号(件们("放行", "备货", "代办", "停下").length)})`, 参: [] } },
     { t: "fin", ids: 件们("底价", "汇率"), id: "projectId", s: "suggestedPrice", x: "compareRates", from: "EntProjectFinance" },
     { t: "com", ids: 件们("提成底价"), id: "projectId", s: "basePrice", x: "fixedAt", from: "EntCommission" },
   ]);
@@ -297,9 +300,14 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     const org = await 读组织();
     for (const x of 换了人) if (!在职负责人或上级(org, 项目们.get(x.件)!.ownerId).includes(me.id)) 出[x.id] = 已办("已转走");
   }
-  判("放行", (x) => (一("ship", x.件)?.s === "待放行" ? 要办 : 已办("已处理")));
-  判("备货", (x) => (一("ship", x.件)?.s === "待备货" ? 要办 : 已办("已处理")));
-  判("代办", (x) => { const r = 一("ship", x.件); return r && r.s === x.二 && !r.by && 真(r.x) ? 要办 : 已办("已处理"); });
+  const 单取消了 = (id: string) => { const r = 一("shipproj", id); return !!r && 已取消项目({ result: r.s, exceptionCategoryId: r.x }); };
+  /** 项目取消了、或删进了回收站：这批货不用再办（T-1506） */
+  const 单停了 = (id: string) => 单取消了(id) || !!一("shipproj", id)?.by;
+  判("放行", (x) => (一("ship", x.件)?.s === "待放行" && !单停了(x.件) ? 要办 : 已办("已处理")));
+  判("备货", (x) => (一("ship", x.件)?.s === "待备货" && !单停了(x.件) ? 要办 : 已办("已处理")));
+  // 先停下（T-1506）：没办结的动作，读了就算；项目改回进程的不用停了
+  判("停下", (x) => (!x.读 && 单取消了(x.件) && !一("shipproj", x.件)?.by ? 要办 : 已办("已处理")));
+  判("代办", (x) => { const r = 一("ship", x.件); return r && r.s === x.二 && !r.by && 真(r.x) && !单停了(x.件) ? 要办 : 已办("已处理"); });
 
   const 在走 = (p?: 项目行) => !!p && !p.result && !p.pooledAt;
   判("底价", (x) => (一("fin", x.件)?.s != null ? 已办("已填") : 在走(项目们.get(x.件)) ? 要办 : 已办("已处理")));

@@ -53,14 +53,14 @@ import { 展开金额遮 } from "../project/amount-mask"; import { 客户材料�
 
 import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 来源字, 并条件, 人名显示 } from "../project/system-created";
 import { 企业版 } from "../enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
-import { 只算有效, 只算无效 } from "../enterprise/meaningless-dup";
+import { 成员表有效沟通, 只算无效 } from "../enterprise/meaningless-dup";
 import { 客户跟进可见条件, 跨客户跟进可见条件 } from "../enterprise/customer-follow-feed";
 import { 认渠道触点 } from "../enterprise/touchpoint";
 import { 主联系人号码选, 主联系人电话, 客户电话 } from "../enterprise/primary-contact-phone";
 import { 启用渠道条件 } from "../enterprise/channel-main";
 import { 渠道启用, 渠道不进分组统计 } from "../enterprise/channel-main-core";
 import { 无负责人占位邮箱, 非历史创建人账号 } from "../pool";
-import { 现值选取, 现值打码 } from "./current-values";
+import { 现值选取, 现值打码 } from "./current-values"; import { 理备注 } from "./remark-append";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 取AI项目下一步, 项目下一步合起来 } from "../project/next-step-ai";
 import { prisma, defaultClient } from "../prisma";
@@ -74,7 +74,7 @@ import { 读统计起算日, 统计起算客户条件, 统计起算条件, 统�
 import { 起算说明话, 起算时刻 } from "@/lib/enterprise/stats-start-pure";
 import { 签约组成回答, 待核数of, 指定负责人, 只列一部分, 看不到业绩的人 } from "./metric-parts";
 import { recapRange } from "./recap-range";
-import { 回顾按项目签约 } from "./recap-sign"; import { 看不到的签约话 } from "../project/sign-stats-db";
+import { 回顾按项目签约 } from "./recap-sign"; import { 回顾照数, 其中看不到, 看不到的原因, 已转沟通说明 } from "./recap-moved"; import { 看不到的签约话 } from "../project/sign-stats-db";
 import { METRICS, VALID_GROUPS, sanitizeQuerySpec, 指标显示, 维度显示 } from "../report-query";
 import { loadWatchlistPage } from "../sentinel-data";
 import { statusLabel, 外贸精简 } from "../business-config";
@@ -627,7 +627,7 @@ export const TOOLS: Tool[] = [
       const 按项目 = 组成.按项目 === true && (spec.metric === "contract_amount" || spec.metric === "contract_count"), 组成列 = 按项目 ? await 签约组成回答(组成, spec.metric === "contract_amount", args.listParts === true || args.listParts === "true", { 我: ctx.userId, 负责人名: 指定.负责人名, 口 }) : {}; const 看不到 = await 看不到业绩的人(spec, 指定.负责人名);
       return {
         summary: `${"看不到业绩的人" in 看不到 ? "【另有同事的业绩您看不到，不是 0】" : ""}${"负责人说明" in 组成列 ? "【看不到（权限）：先说「看不到」，不是 0 元 / 0 单】" : ""}${页 ? 页.话.replace("；", " · ") : ""}${指标名}${跟口.话}${客口.话}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${行数话}${起算说明}${按项目 ? `；按签约日期算，还没填的暂按点进订单那天（其中 ${组成.没填签约日期 ?? 0} 单还没填，共 ${组成.总笔数} 笔）${待核数of(组成) ? `；${待核旁注(待核数of(组成))}` : ""}` : ""}${页?.隐话 ?? ""}`,
-        data: { ...没按本页(ctx, 页), ...跟口.说明, ...客口.说明, metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, ...(rows.length === 共几个 ? { 总行数: rows.length } : {}), ...(truncation ? { 说明: truncation } : {}), ...指标合计(spec.metric, rows, 共几个, 列几个, spec.groupBy === "month", !!spec.groupBy, 未分行, 已转行), ...(起算说明 ? { 起算说明: 起算说明.replace(/^；/, "") } : {}), ...(口.收着 ? (spec.metric === "customers_count" ? { 别线客户说明: 别线客户不算说明 } : { 别线说明: 别线项目不算说明 }) : {}), ...组成列, ...看不到 },
+        data: { ...没按本页(ctx, 页), ...跟口.说明, ...客口.说明, ...已转沟通说明(组成), metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, ...(rows.length === 共几个 ? { 总行数: rows.length } : {}), ...(truncation ? { 说明: truncation } : {}), ...指标合计(spec.metric, rows, 共几个, 列几个, spec.groupBy === "month", !!spec.groupBy, 未分行, 已转行), ...(起算说明 ? { 起算说明: 起算说明.replace(/^；/, "") } : {}), ...(口.收着 ? (spec.metric === "customers_count" ? { 别线客户说明: 别线客户不算说明 } : { 别线说明: 别线项目不算说明 }) : {}), ...组成列, ...看不到 },
       };
     },
   },
@@ -663,7 +663,7 @@ export const TOOLS: Tool[] = [
       const 回顾起算 = await 统计起算客户条件();
       const 客户截 = 回顾起算 ? { customer: 回顾起算 } : {};
       const 沟通截 = await 统计起算沟通条件().then((c) => (c ? { AND: [c] } : {})); // 264-3：挂项目 / 没挂各按各的建档日
-      const 口 = await 开AI口(ctx.userId), 我的跟进 = 口.沟通({ ownerId: ctx.userId, occurredAt: 时间范围 }, { ...只算有效, ...沟通截 });
+      const 口 = await 开AI口(ctx.userId), 我的跟进 = 口.沟通({ ownerId: ctx.userId, occurredAt: 时间范围, AND: [成员表有效沟通] }, 沟通截);
       const 我的无效跟进 = 口.沟通({ ownerId: ctx.userId, occurredAt: 时间范围 }, { ...只算无效, ...沟通截 });
       const 我的签约 = { signedAt: 时间范围, ...客户截, OR: [{ owner: { is: { salesOwnerId: ctx.userId } } }, { owner: { is: null }, customer: { salesOwnerId: ctx.userId } }] };
       const 项目签约 = await 回顾按项目签约(ctx.userId, ctx.b, range);
@@ -680,14 +680,10 @@ export const TOOLS: Tool[] = [
       });
       const ids = [...new Set([...created.map(x => x.entityId), ...imported.map(x => x.customerId), ...convertedIds].filter((id): id is string => typeof id === "string"))];
       const 我新建的: Prisma.CustomerWhereInput = 回顾起算 ? { id: { in: ids }, AND: [{ createdAt: 时间范围 }, 回顾起算] } : { id: { in: ids }, createdAt: 时间范围 };
-      const [跟进笔数, 跟过的, 全部签约, 新建数, 无效笔数] = await Promise.all([
-        prisma.followUp.count({ where: 我的跟进 }),
-        prisma.followUp.groupBy({ by: ["customerId"], where: 我的跟进 }),
-        // 取行按币种合计（不换汇）：币种在 ContractMoney 上，aggregate 分不了
-        项目签约 ? Promise.resolve([]) : prisma.contract.findMany({ where: 我的签约, select: { amount: true, ...带币种.签约 } }),
-        prisma.customer.count({ where: 我新建的 }),
-        prisma.followUp.count({ where: 我的无效跟进 }),
-      ]);
+      // 客户转走后本人记的沟通、建的客户照数，看不到的只报几笔几位（T-1507）
+      const { 跟进笔数, 跟了几位, 新建数, 无效笔数, 看不到 } = await 回顾照数(ctx.userId, { 跟进: 我的跟进, 无效: 我的无效跟进, 新建: 我新建的 });
+      // 取行按币种合计（不换汇）：币种在 ContractMoney 上，aggregate 分不了
+      const 全部签约 = 项目签约 ? [] : await prisma.contract.findMany({ where: 我的签约, select: { amount: true, ...带币种.签约 } });
       const [跟进, 签约, 新建, 完成的计划] = await Promise.all([
         prisma.followUp.findMany({ where: 我的跟进, orderBy: { occurredAt: "desc" }, take: 50, select: { id: true, ownerId: true, customerId: true, type: true, title: true, content: true, occurredAt: true, customer: { select: { ...显名列, followStatus: true, pool: { select: { customerId: true } } } } } }),
         项目签约 ? Promise.resolve([]) : prisma.contract.findMany({ where: 我的签约, orderBy: { signedAt: "desc" }, take: 30, select: { customerId: true, amount: true, signedAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, ...带币种.签约 } }),
@@ -708,19 +704,20 @@ export const TOOLS: Tool[] = [
       const 签约明细 = 项目签约 ? 项目签约.签约行 : 签约.map((c) => 记客户({ 客户: 公海名打码(客户显名(c.customer), !!c.customer.pool), 金额: 签约金额(c), 币种: 签约币种(c), 签约日: dayjs(c.signedAt).format("YYYY-MM-DD") }, c.customerId));
       const 进 = await X读我的进程(ctx.userId, 时间范围); return {
         summary:
-          `${range.label}：跟了 ${跟过的.length} 位${ctx.b.customer}、${跟进笔数} 笔${无效笔数 ? "有效" : ""}记录${无效笔数 ? `（另有 ${无效笔数} 笔不算有效沟通）` : ""}` +
+          `${range.label}：跟了 ${跟了几位} 位${ctx.b.customer}、${跟进笔数} 笔${无效笔数 ? "有效" : ""}记录${其中看不到(看不到.跟进笔数, "笔")}${无效笔数 ? `（另有 ${无效笔数} 笔不算有效沟通）` : ""}` +
           `${签约数 ? `，签了 ${签约数} 单共 ${金额}${暂按 ? `（其中 ${暂按} 单还没填签约日期，暂按进订单那天算）` : ""}${不计 ? `（其中 ${不计} 单金额没算进去：结局是异常状态）` : ""}` : "，没有签约"}` +
-          `，可核实本人建档 ${新建数} 位${回顾起算 ? 起算说明话(await 读统计起算日()) : ""}${进 ? `；另记项目进程 ${进.话}（不算跟进）` : ""}`,
+          `，可核实本人建档 ${新建数} 位${其中看不到(看不到.新建数, "位")}${回顾起算 ? 起算说明话(await 读统计起算日()) : ""}${进 ? `；另记项目进程 ${进.话}（不算跟进）` : ""}`,
         data: {
           天数: n,
           范围: `${dayjs(range.from).format("YYYY-MM-DD HH:mm")} ~ ${dayjs(range.to).format("YYYY-MM-DD HH:mm")}`,
           建档口径: "按创建/线索新建转化操作人或导入人统计；缺建档记录的旧客户不推断当前负责人为建档人",
           ...(完成时间未知 ? { 完成时间未知的旧计划: 完成时间未知, 计划说明: "旧已完成计划没有可靠完成时间，未计入本期完成数" } : {}),
-          跟了几位: 跟过的.length,
+          跟了几位,
           跟进笔数, ...进?.段,
           跟进口径: "这里的跟进笔数 / 跟了几位只数你本人记的有效沟通（同事记在你项目上的不算；不算有效沟通的另列在无效跟进笔数）。复盘「沟通」页签数的是你负责的项目上谁记的都算，所以两边数字可能不同，回答时说清数的是哪一种",
           ...(无效笔数 ? { 无效跟进笔数: 无效笔数 } : {}),
-          ...(跟进笔数 > 跟进.length || 签约数 > 签约明细.length || 新建数 > 新建.length ? { 说明: "下面的明细只列了最近的一部分，数字以上面为准" } : {}),
+          ...(看不到.跟进笔数 || 看不到.新建数 ? { 看不到的说明: `跟进笔数里有 ${看不到.跟进笔数} 笔（${看不到.跟了几位} 位）、新建里有 ${看不到.新建数} 位现在看不到明细（${看不到的原因}）；数字已经算上，只报数，不要猜是谁` } : {}),
+          ...(跟进笔数 - 看不到.跟进笔数 > 跟进.length || 签约数 > 签约明细.length || 新建数 - 看不到.新建数 > 新建.length ? { 说明: "下面的明细只列了最近的一部分，数字以上面为准" } : {}),
           ...(暂按 ? { 项目上没填签约日期的笔数: 暂按, 没填签约日期的说明: `其中 ${暂按} 单暂按进订单那天算（还没填签约日期）；要补上请在项目详情里填「签约日期」` } : {}),
           ...(不计 ? { 进了订单但金额不计的笔数: 不计, 不计原因: "结局是异常状态" } : {}), ...(项目签约 && 口.收着 ? { 别线说明: 别线项目不算说明 } : {}), ...(项目签约?.看不到数 ? { 已转给同事的单说明: 看不到的签约话(项目签约.看不到数) } : {}), ...(项目签约?.金额被遮数 ? { 金额看不到的说明: 签约金额看不到话(项目签约.金额被遮数) } : {}),
           完成的计划: 完成的计划,
@@ -1234,7 +1231,7 @@ export const TOOLS: Tool[] = [
   proposeTool(
     "propose_customer_update",
     "建议修改一位客户档案里的字段。负责人 / 渠道 / 推荐人给**名字**（salesOwnerName / channelName / referrerName），不要给 id，重名时会拒绝。",
-    '{"id": "客户 id", "changes": {"要改的字段名": "改成什么"}, "reason": "一句话：为什么"}',
+    '{"id": "客户 id", "changes": {"要改的字段名": "改成什么；备注 remark 只给要加的那句，服务端接在旧备注后面，人明说改成 / 清空才给整段"}, "reason": "一句话：为什么"}',
     "update_customer",
   ),
   proposeTool(
@@ -1428,7 +1425,7 @@ export const TOOLS: Tool[] = [
         : 规格.表 === "跟进记录" ? await 统计起算沟通条件()
         : ["联系人", "跟进计划", "任务", "商机", "签约"].includes(规格.表) ? await 统计起算客户条件().then((c) => (c ? { customer: { is: c } } : undefined))
         : undefined;
-      const 数的where00 = 数有效 ? { AND: [where, 只算有效] } : where;
+      const 数的where00 = 数有效 ? { AND: [where, 成员表有效沟通] } : where;
       const 数的where0 = 数起算 ? { AND: [数的where00, 数起算] } : 数的where00;
       const 数的where1 = 仅数别线 ? { AND: [数的where0, 规格.表 === "项目" ? { customer: { is: 仅数别线 } } : 仅数别线] } : 数的where0;
       const 平前where = where; // 「按名」找没找到按并平台单条件之前算：只对上平台单的不算没查到
@@ -1661,7 +1658,7 @@ export const TOOLS: Tool[] = [
     "建议修改一个**渠道**（不是客户）的负责人 / 电话 / 备注，只影响之后由它新增的客户。" +
       "**直接提，不用先调 list_channels 核对渠道名**：名字差一点会自动对上，对不上卡片会说，人能在卡上改。" +
       "改某一位已有客户的渠道负责人用 propose_customer_update 的 channelOwnerName。",
-    '{"channelName": "渠道名称", "ownerName": "新的渠道负责人姓名，可空", "phone": "可空", "remark": "可空", "reason": "一句话：为什么"}',
+    '{"channelName": "渠道名称", "ownerName": "新的渠道负责人姓名，可空", "phone": "可空", "remark": "可空，只给要加的那句", "reason": "一句话：为什么"}',
     "update_channel",
     { needsCustomer: false },
   ),
@@ -1789,7 +1786,7 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
         if (习惯) a = { ...a, type: 习惯.type, ...(习惯.method ? { method: 习惯.method } : {}) };
       }
       const 要改 = a.改下一步 === true || a.改下一步 === "true"; // 改期标记只由服务端拼（T-1373）：模型只说是不是，给对象形式的一律丢掉
-      if (kind === "add_plan") a = { ...a, 改下一步: undefined };
+      if (kind === "add_plan") a = { ...a, 改下一步: undefined }; const 备 = 理备注(kind, a, 现值, ctx.问题); if ("回" in 备) return 备.回; a = 备.a; // 备注接在旧的后面（T-1497）
       // 市场判定（终止的去向 / 原因）只认人在卡上点的提交（apply.ts），模型这一路不收：不让大模型替人把线索终止
       const r0 = buildProposal(`${kind}-${卡序(ctx.proposals)}-${c.id || 新客户卡尾(c.name)}`, kind, c, { ...a, 市场判定: undefined }, ctx.b);
       if (!r0.ok) return { summary: `建议不合法：${r0.error}`, data: { error: r0.error } };

@@ -81,7 +81,7 @@ describe.each([{ 开: true }, { 开: false }])("T-1490 转客户原因必填 · 
     const 卡 = await 出卡();
     const r = await 确认({ ...卡, changes: 卡.changes.filter((c) => c.field === "remark") });
     expect(r).toMatchObject({ ok: true });
-    expect(await 读客户()).toMatchObject({ remark: "新备注", salesOwnerId: 甲.id });
+    expect(await 读客户()).toMatchObject({ remark: "原备注\n新备注", salesOwnerId: 甲.id });
   });
 
   it("没有记号的旧卡确认换人：拒，一格不写，说清去哪转", async () => {

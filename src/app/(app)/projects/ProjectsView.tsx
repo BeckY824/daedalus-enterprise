@@ -60,6 +60,7 @@ import { 看板要点, 三态标说明, type 三态标 } from "@/lib/enterprise/
 import { 再看一列 } from "../customers/board-actions";
 import { 看板查询串, 读看板位置, 写看板位置, 刷新则清, 设看板用户 } from "@/lib/board-more-keep";
 import { 再看项目页一列, 项目标签筛选项 } from "./board-actions";
+import { 停用选项 } from "@/lib/enterprise/old-options";
 import { useNewProjectFlow } from "./NewProjectFlow";
 import { 项目视图参数 } from "@/lib/enterprise/project-view";
 import { 离开项目视图 } from "@/lib/customers-view-pref";
@@ -289,7 +290,7 @@ export default 看别人时收(function ProjectsView({
   // 排序跟筛选一起记在地址栏（sort），翻页、改筛选都带着；每页条数（pageSize）由 翻页 记
   const { f, setF, apply, 翻页: 按筛选翻页, reset, pending: 筛选中 } = useUrlFilters(新线索 ? "/leads" : 基址, { ...filters, sort: 排序 }, 每页, 换回客户列表 ? { [市场视图参数.键]: 市场视图参数.我分出去的 } : 项目视图 ? { [项目视图参数.键]: 项目视图参数.值 } : undefined, 新线索 ? "leads" : 基址 === "/projects" || 项目视图 ? "projects" : undefined);
   // 「项目标签」筛选的候选：第一次点开下拉才取，取过不再取；没取到（出错）下次点开再试
-  const [标签项, set标签项] = useState<string[] | null>(null);
+  const [标签项, set标签项] = useState<{ 启用: string[]; 停用: string[] } | null>(null);
   const [标签取中, set标签取中] = useState(false);
   const 取标签项 = () => {
     if (标签项 || 标签取中) return;
@@ -813,7 +814,7 @@ export default 看别人时收(function ProjectsView({
               渲染: (style: CSSProperties) => (
                 <FilterSelect style={style} aria-label="项目标签" placeholder="全部标签" allowClear showSearch value={f.projTag || undefined} onChange={(v?: string) => apply({ projTag: v ?? "" })}
                   loading={标签取中} onOpenChange={(开) => { if (开) 取标签项(); }}
-                  options={[...(标签项 ?? (f.projTag && f.projTag !== 未填标签 ? [f.projTag] : [])).map((x) => ({ value: x, label: x })), { value: 未填标签, label: "未填" }]} popupMatchSelectWidth={false} />
+                  options={[...(标签项?.启用 ?? (f.projTag && f.projTag !== 未填标签 ? [f.projTag] : [])).map((x) => ({ value: x, label: x })), ...(标签项?.停用 ?? []).map(停用选项), { value: 未填标签, label: "未填" }]} popupMatchSelectWidth={false} />
               ),
             },
             {

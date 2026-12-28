@@ -397,6 +397,12 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   return { where, 词, 企, 规则, 今, 卡, 阶进, 市场, 创建人, 来源, 来源们, 级别筛, 标签筛, 来源筛, 号码, 收回筛, 批, 待分配筛中, 待分配 };
 }
 
+/** 这个人项目列表看得到的项目里用着的项目标签（T-1504 筛选补停用字）：条件同列表，一句 groupBy */
+export async function 列表在用标签(me: Parameters<typeof 列表条件>[0]): Promise<(string | null)[]> {
+  const { where } = await 列表条件(me, {});
+  return (await prisma.project.groupBy({ by: ["projTag"], where: { AND: [where, { projTag: { not: null } }] } })).map((r) => r.projTag);
+}
+
 /** 全局搜索「看全部」落到项目页时列表实际用的 where（T-0491）：直接取 列表条件 那一份，全局搜索数「超」不另写关键词比法 */
 export const 项目页关键词落地条件 = async (me: Parameters<typeof 列表条件>[0], 词: string) => (await 列表条件(me, { keyword: 词 })).where;
 

@@ -122,6 +122,7 @@ export default function MemberTree({
       做: async () => {
         const 败: string[] = [];
         const 自己: string[] = [];
+        const 名下们: string[] = [];
         const 提示们: string[] = [];
         let 成 = 0;
         for (const m of 们) {
@@ -131,6 +132,7 @@ export default function MemberTree({
           try {
             const r = await 设成员(m.id, 改);
             if (r.ok) { 成 += 1; if (r.提示) 提示们.push(r.提示); }
+            else if (r.名下 && r.名下.话 === r.要确认) 名下们.push(r.名下.话);
             else if (r.要确认) 自己.push(m.name);
             else 败.push(`${m.name}：${r.error}`);
           } catch (出错) { 败.push(`${m.name}：${动作出错话(出错, "没改成，请稍后再试")}`); }
@@ -138,6 +140,7 @@ export default function MemberTree({
         const 话们 = [
           败.length ? `没改成：${败.join("；")}` : "",
           自己.length ? `${自己.join("、")}：改自己的请在抽屉里改` : "",
+          名下们.length ? `${名下们.join("")}仍要改请打开他的详情` : "",
           ...提示们,
         ].filter(Boolean);
         if (话们.length) 就地.warning(`改了 ${成} 人；${话们.join("；")}`); else 就地.success(`已改 ${成} 人`);

@@ -187,3 +187,32 @@ it("看别人时：「系统管理员」「不管设置」两个原生按钮和�
     expect(await page.locator('[data-set-id="member.drawer.save"]').isDisabled()).toBe(true);
   } finally { await page.close(); }
 });
+
+for (const 宽 of [1366, 390]) it(`改角色名下还有东西（T-1503，${宽} 宽）：先问，带客户列表的去处；取消不存，仍要改才带确认存`, async () => {
+  const { page } = await 开(宽);
+  await page.evaluate(() => { (window as any).__act = (n: string, ...参: any[]) => {
+    if (n !== "设成员" || 参[2] === true) return { ok: true };
+    const 话 = "销售乙名下还有 2 位客户、1 条待办。改了角色后，再转客户时这些待办不会跟着走，建议先转走再改。";
+    return { ok: false, error: "要你确认一下", 要确认: 话, 名下: { 话, 去处: { 字: "看他名下的客户", 链接: "/customers?ownerId=u2" } } }; }; });
+  await 行(page, "销售乙").locator(".member-name-btn").click();
+  await page.getByTestId("member-drawer").waitFor();
+  await 选项(page, "org.member.line", "外贸");
+  const 框 = page.locator(".ant-modal", { has: page.locator(".csq-list") });
+  await page.locator('[data-set-id="member.drawer.save"]').click();
+  await 框.waitFor();
+  const 字 = await 框.innerText();
+  expect(字).toContain("改「销售乙」的业务角色");
+  expect(字).toContain("名下还有 2 位客户、1 条待办");
+  expect(字).not.toContain("系统管理员");
+  expect(await 框.getByRole("link", { name: "看他名下的客户" }).getAttribute("href")).toBe("/customers?ownerId=u2");
+  await 框.getByRole("button", { name: /取\s*消/ }).click();
+  await 框.waitFor({ state: "hidden" });
+  expect(await 调(page, "设成员")).toHaveLength(1);
+  await page.locator('[data-set-id="member.drawer.save"]').click();
+  await page.getByRole("button", { name: "仍要改" }).click();
+  await page.getByTestId("member-drawer").waitFor({ state: "hidden" });
+  const 们 = await 调(page, "设成员") as unknown[][];
+  expect(们).toHaveLength(3);
+  expect(们[2][2]).toBe(true);
+  await page.close();
+});

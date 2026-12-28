@@ -6,9 +6,9 @@
 import { 展开金额遮 } from "@/lib/project/amount-mask";
 import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "./prisma";
-import { 可以照数的人, 其中看不到的, 已转行键, 已转行名 } from "@/lib/project/sign-stats-db";
+import { 可以照数的人, 签约默认圈, 其中看不到的, 已转行键, 已转行名 } from "@/lib/project/sign-stats-db";
 import { 签约归属人 } from "./contract-owner";
-import { 只算有效 } from "./enterprise/meaningless-dup";
+import { 成员表有效沟通 } from "./enterprise/meaningless-dup";
 import { 带币种, 签约币种, 签约金额 } from "./money-db";
 import { dayjs } from "./utils";
 import { FOLLOW_TYPE_MAP } from "./constants";
@@ -26,6 +26,8 @@ import { beijingDay } from "@/lib/business-clock";
 import { 订单落段, 还在订单, 按签约日落, 老订单落段, 老订单当留痕 } from "@/lib/project/sign-date";
 import { 统计起算条件, 统计起算客户条件, 统计起算沟通条件 } from "./enterprise/stats-start";
 import { 签约记着是 } from "@/lib/project/sign-owner";
+import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 
 /** 签约单数 / 金额的组成明细（E-1302/E-1303）：企业版按项目取数时顺手填，给「这个数怎么来的」用 */
 export type 签约组成笔 = {
@@ -52,6 +54,9 @@ export type 签约组成 = {
   看不到的单数?: number;
   /** 带了客户筛选时没算进来的这种单数 */
   没算的已转单数?: number;
+  /** 沟通条数：总数里客户已转给同事、看的人看不到的笔数；带着客户筛选时不算进来，另记（T-1507） */
+  看不到的沟通数?: number;
+  没算的已转沟通数?: number;
   笔们: 签约组成笔[];
 };
 
@@ -160,11 +165,20 @@ export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere
 
   // 274-1：沟通条数的起算和全系统一份（统计起算沟通条件：挂项目按项目建档日、没挂按客户建档日），客户筛只带客户页原筛选
   const 沟通起算 = await 统计起算沟通条件();
-  const followUps = await prisma.followUp.findMany({
-    // 沟通条数默认只算有效沟通（P-沟通-16；无效的另有统计，不进报告里的条数）
-    where: { AND: [{ ...dateWhere("occurredAt", spec), ...只算有效, ...(原客户筛 ? { customer: { is: 原客户筛 } } : {}) }, ...(沟通起算 ? [沟通起算] : []), ...(沟通挡 ? [沟通挡] : [])] },
-    select: { occurredAt: true, type: true, owner: { select: { id: true, name: true } } },
-  });
+  // 沟通条数默认只算有效沟通（P-沟通-16；同数据页那一份：任务提醒、同号再次录入的留痕也不算；无效的另有统计）
+  const 沟通们 = [成员表有效沟通, dateWhere("occurredAt", spec), ...(沟通起算 ? [沟通起算] : []), ...(沟通挡 ? [沟通挡] : [])] satisfies Prisma.FollowUpWhereInput[];
+  const 沟通选 = { id: true, occurredAt: true, type: true, owner: { select: { id: true, name: true } } } as const;
+  const 见的 = await prisma.followUp.findMany({ where: { AND: [...沟通们, ...(原客户筛 ? [{ customer: { is: 原客户筛 } }] : [])] }, select: 沟通选 });
+  // T-1507：本人和下级记的、客户已转给同事看不到的照数（同数据页，在 看全部 里数）；别线公海的照旧由 沟通挡 挡掉
+  const 照数 = await 可以照数的人(spec.ownerIds);
+  let 藏着: typeof 见的 = [];
+  if (照数.length) {
+    const 看得到的 = new Set((原客户筛 ? await prisma.followUp.findMany({ where: { AND: 沟通们 }, select: { id: true } }) : 见的).map((f) => f.id));
+    const 全 = await 看全部(() => 分段查(照数, (段) => prisma.followUp.findMany({ where: { AND: [...沟通们, { ownerId: { in: 段 } }] }, select: 沟通选 })));
+    藏着 = 全.filter((f) => !看得到的.has(f.id));
+  }
+  if (组成 && 藏着.length) 组成[原客户筛 ? "没算的已转沟通数" : "看不到的沟通数"] = 藏着.length;
+  const followUps = 原客户筛 ? 见的 : [...见的, ...藏着];
   return sumRows(
     followUps.map((f) => ({
       ...keyOf(spec.groupBy, f.occurredAt, { sales: { id: f.owner.id, label: f.owner.name }, type: FOLLOW_TYPE_MAP[f.type]?.label ?? f.type }),
@@ -273,7 +287,10 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
   // 签约单数照旧（记录进过订单就数一次），改回进程后金额照算
   const 金额遮们 = 金额不算的项目 ? await 展开金额遮(金额不算的项目, 变.map((l) => l.project.id)) : 金额不算的项目; // E-1266：名单里的「全公海」记号展开成这批里在公海的
   const 归谁 = spec.ownerIds ? new Set(spec.ownerIds) : null; // 指定了负责人：总数、组成、拆分都只算他名下的（公海里的不算他的）
-  const 全单们 = 按渠道分组时去历史(spec.groupBy, 每项目取第一次(变, (l) => l.project.id), (l) => 项目渠道(l.project)).filter((l) => !归谁 || 归谁.has(签约人(l.project) ?? ""));
+  // 没点名是谁：现在归这一圈、签约记着别人的（接手来的单）不算这一圈签的，和数据页同一个数；按渠道 / 来源看和带着客户筛选的照旧全数
+  const 默认圈 = 归谁 || customerWhere || spec.groupBy === "channel" || spec.groupBy === "source" ? null : await 签约默认圈();
+  const 接手来的 = (p: { signOwnerId: string | null; ownerId: string }) => !!默认圈 && !!p.signOwnerId && 默认圈.has(p.ownerId) && !默认圈.has(p.signOwnerId);
+  const 全单们 = 按渠道分组时去历史(spec.groupBy, 每项目取第一次(变, (l) => l.project.id), (l) => 项目渠道(l.project)).filter((l) => !接手来的(l.project)).filter((l) => !归谁 || 归谁.has(签约人(l.project) ?? ""));
   // 签约算本人或下级的，单笔不给看金额也计进合计
   const 不计钱 = (p: { id: string; signOwnerId: string | null }) => !!金额遮们?.has(p.id) && !(p.signOwnerId && 照数.has(p.signOwnerId));
   const 单们 = 全单们.filter((l) => !(spec.metric === "contract_amount" && (不计钱(l.project) || l.project.result === "异常状态")));

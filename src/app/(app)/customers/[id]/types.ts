@@ -29,6 +29,8 @@ export type FollowUpRow = {
   ownerId?: string;
   ownerName: string;
   contactName: string | null;
+  /** 选过的联系人后来删了 */
+  contactGone?: true;
   contactPosition: string | null;
   contactId: string | null;
   opportunityId: string | null;

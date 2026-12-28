@@ -449,7 +449,7 @@ function Card({
     if (r.ok) {
       if (r.画像待补) 请画像建议(r.画像待补.项目, r.画像待补.跟进, true); // 记沟通卡记完补画像（T-1355）；粘贴直写服务端已自动填，不带这项
       if (批?.已占客户 && 要提交的.kind === "add_plan" && r.项目) { const 占 = (可换人的卡(proposal) && 写给谁(读换(), proposal.id)) || 要提交的.customerId; 批.已占客户.current.add(占); 占着.current = 占; if (!批.已占项目?.current.has(占)) 批.已占项目?.current.set(占, r.项目); }
-      const 回执: 落印回执 = { at: dayjs().format("HH:mm"), 撤销: r.撤销, ...(r.画像项?.length ? { 画像项: r.画像项 } : {}), ...(r.项目 ? { 项目: r.项目 } : {}), ...(r.推进 ? { 推进: r.推进 } : {}), ...(r.提示 ? { 提示: r.提示 } : {}), ...(r.没填 ? { 没填: r.没填 } : {}), ...(r.直达 ? { 直达: r.直达 } : {}), ...(r.结果话 ? { 结果话: r.结果话 } : {}) };
+      const 回执: 落印回执 = { at: dayjs().format("HH:mm"), 撤销: r.撤销, ...(r.画像项?.length ? { 画像项: r.画像项 } : {}), ...(r.项目 ? { 项目: r.项目 } : {}), ...(r.推进 ? { 推进: r.推进 } : {}), ...(r.提示 ? { 提示: r.提示 } : draft.kind === "update_customer" && draft.换人须转让 && draft.changes.some((x) => x.field === "salesOwnerName") ? { 提示: `负责人没改：${换人去转让话}` } : {}), ...(r.没填 ? { 没填: r.没填 } : {}), ...(r.直达 ? { 直达: r.直达 } : {}), ...(r.结果话 ? { 结果话: r.结果话 } : {}) };
       提醒未计入(r, describeProposal(draft, b.customer, 字段表, b), "content" in draft && typeof draft.content === "string" ? draft.content : undefined);
       set落印(回执);
       if (记号) 记下回执(记号, 回执);

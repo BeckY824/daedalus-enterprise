@@ -16,7 +16,7 @@ type 改动 = string | { target: { value: string } };
 export type 快格 = { value: string; onChange: (e: 改动) => void };
 
 const 是打字框 = (e: Event) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-const 是手机宽 = () => window.matchMedia("(max-width: 767.98px)").matches;
+const 是手机宽 = () => window.matchMedia("(max-width: 767px)").matches;
 
 /** 一格的账：正在打的字、交给表单的字、表单画到的字。放在组件外面，画的时候不读它 */
 function 记账(起: string) {

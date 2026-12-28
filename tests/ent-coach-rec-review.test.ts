@@ -197,6 +197,10 @@ describe("整理一轮", () => {
     const 短 = await 放一条({ transcript: "(00:00) 说话人 1：嗯，好。" });
     await 整理一轮();
     expect(await 行(短)).toMatchObject({ status: "待确认", draftTitle: null, draftBody: null, error: 没听清话 });
+    // 一句都没有（静音）：一样是没听清，不说「点重试」（T-1508）
+    await prisma.entCoachRecording.update({ where: { id: 短 }, data: { status: "整理中", transcript: "", error: null } });
+    await 整理一轮();
+    expect(await 行(短)).toMatchObject({ status: "待确认", draftBody: null, error: 没听清话 });
     expect(await raw.auditLog.count({ where: { action: "ai_use", entityId: "coachSum" } })).toBe(1);
   });
 

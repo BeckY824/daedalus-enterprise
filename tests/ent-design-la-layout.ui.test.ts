@@ -59,7 +59,7 @@ const 市场桩: Plugin = { name: "design-la-market", setup(b) { 时间线动作
   stub(/new\/wizard-actions$/, "export const 取建档数据=async()=>({users:[],要下一步:false,企业:null});");
   stub(/new\/ProjectWizard$/, "export const 建档弹窗=()=>null;");
   stub(/customers\/board-actions$/, "export const 再看一列=async()=>({ok:true,行:[],总:0});");
-  stub(/^\.\/board-actions$/, "export const 再看项目页一列=async()=>({ok:true,行:[],总:0});export const 项目标签筛选项=async()=>[];");
+  stub(/^\.\/board-actions$/, "export const 再看项目页一列=async()=>({ok:true,行:[],总:0});export const 项目标签筛选项=async()=>({启用:[],停用:[]});");
   stub(/^next\/dynamic$/, "export default function d(){return function D(){return null}}");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

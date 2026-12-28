@@ -26,6 +26,7 @@ import { recordAudit, type Actor } from "@/lib/audit";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 占锁 } from "@/lib/proc-lock";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 换上级补划转通知 } from "@/lib/enterprise/superior-change-notice";
 import { 丢掉的兜底键 } from "@/lib/enterprise/assign-line";
 import { 提醒关键部门名变动, type 关键名变动 } from "@/lib/enterprise/org-sync-dept-warn";
 import { 建组织, 上级设置问题, 拆角色, 合角色 } from "@/lib/enterprise/org-core";
@@ -326,6 +327,7 @@ async function 记名的人(id: string | null): Promise<Actor | null> {
 async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯录, 现在: Date, 变动: Map<string, 关键名变动> = new Map()): Promise<通讯录一次结果> {
   const 名 = 通讯录来源名[源];
   const 报告: string[] = [];
+  const 换了上级: string[] = []; // 直属上级换了人的：事务后给新上级补待批划转的通知（T-1503）
   const 新账号们: string[] = []; // 本次新建的账号：事务后记「周末假日接收」待提示（E-1240）
   return prisma.$transaction(
     async (tx) => {
@@ -558,6 +560,7 @@ async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯�
           update: { deptId: m.deptId, bizRole: m.bizRole, managerId: m.managerId },
           create: { userId: uid, deptId: m.deptId, bizRole: m.bizRole, managerId: m.managerId },
         });
+        if (m.managerId && m.managerId !== 原?.managerId) 换了上级.push(uid);
         改了++;
       }
 
@@ -596,6 +599,7 @@ async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯�
     { timeout: 120_000, maxWait: 10_000 },
   ).then(async (r) => {
     for (const id of 新账号们) await 记新成员待提示(id);
+    if (换了上级.length) await 换上级补划转通知(换了上级, 现在);
     return r;
   }).finally(() => invalidateSettingsCache());
 }

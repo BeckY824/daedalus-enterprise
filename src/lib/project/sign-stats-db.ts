@@ -47,6 +47,13 @@ export async function 可以照数的人(指定?: readonly string[] | null): Pro
   return 指定 ? 们.filter((id) => 指定.includes(id)) : [...们];
 }
 
+/** 问数没点名是谁时的那一圈（本人和下级），和数据页默认的一样；数据页不限人的（管理、兼教练）回 null，不收 */
+export async function 签约默认圈(): Promise<ReadonlySet<string> | null> {
+  const 范围 = await 企业版范围(defaultClient);
+  const 圈 = 范围?.本人 ? 复盘负责人of(await 读组织(), 范围.本人) : null;
+  return 圈 && new Set(圈);
+}
+
 /** 这批项目里看的人看不到的（库里的可见范围，加上这次问数另挡掉的） */
 export async function 其中看不到的(ids: readonly string[], 挡?: Prisma.ProjectWhereInput): Promise<Set<string>> {
   const 见 = await 分段查([...new Set(ids)], (段) => prisma.project.findMany({ where: { AND: [{ id: { in: 段 } }, ...(挡 ? [挡] : [])] }, select: { id: true } }));

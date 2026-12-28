@@ -15,6 +15,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 换上级补划转通知 } from "@/lib/enterprise/superior-change-notice";
 import { 读组织于, 上级设置问题, 权限组织, 管理员类别们of } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 分段查, 分段写 } from "@/lib/sql-chunk";
@@ -79,6 +80,7 @@ export async function 岗位接任(fromUserId: string, toUserId: string, 改挂�
     }
     忘掉企业版范围();
     revalidatePath("/settings");
+    if (r.要挂.length) await 换上级补划转通知(r.要挂);
     const 话: string[] = [];
     if (r.要挂.length) 话.push(`已登记，${r.要挂.length} 位在职下属改挂到${r.接名}名下`);
     if (!r.接是市管) 话.push(`${r.接名}不是市场管理，登记后暂不产生可见变化`);

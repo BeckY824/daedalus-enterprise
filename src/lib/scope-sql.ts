@@ -305,6 +305,13 @@ export async function 看得到的下拉值(列: "grade" | "country" | "addrCoun
   return 缓存分组数(`下拉:${列}`, [企业版(), 在看已删(), 条件], 查, 60_000);
 }
 
+/** 客户页状态 / 类型筛选要补的停用字（T-1504）：看得到的、不在公海的客户里用着的两列，一句 groupBy；缓存同 看得到的下拉值 */
+export async function 看得到的状态类型(): Promise<{ custStatus: string | null; customerType: string | null }[]> {
+  const 条件 = await 客户读条件(defaultClient);
+  const 查 = async () => prisma.customer.groupBy({ by: ["custStatus", "customerType"], where: { pool: { is: null } }, orderBy: { _count: { id: "desc" } } });
+  return 缓存分组数("下拉:状态类型", [在看已删(), 条件], 查, 60_000);
+}
+
 /**
  * 看得到的客户里**不在公海的**最近跟进的前 n 位的编号，顺序同 orderBy [lastFollowAt desc, createdAt desc]（同一列、同一个 ORDER BY，
  * 没跟进过的照 SQLite 排在最后）。null = 不限定，调用方照旧用 Prisma 排（条件用客户列表的 客户筛选条件）。

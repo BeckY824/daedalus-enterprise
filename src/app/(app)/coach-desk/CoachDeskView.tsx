@@ -102,7 +102,7 @@ export default function CoachDeskView({ 数据 }: { 数据: 教练台数据 }) {
   return (
     <div className="cd-page wmod-page">
       <PageHead 副题明写 title="销售管理工作台" subtitle={`我带的人 ${数据.行们.length} 位；${开着的规则} 条触发规则开着（规则在 设置 › 业务配置 里改）`} />
-      {数据.行们.length === 0 ? <p className="cd-empty wmod">你名下还没有直属或虚线下属</p> : (
+      {数据.行们.length === 0 ? <p className="cdesk-empty wmod">你名下还没有直属或虚线下属</p> : (
         <div className="cd-block wmod">
           <div className="cd-head" aria-hidden>
             <span>成员</span><span>在推项目</span><span>本周要教练</span><span>最新卡点</span><span>下一步</span>
