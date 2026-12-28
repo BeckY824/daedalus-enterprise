@@ -300,7 +300,7 @@ describe("教练可兼别的角色（E-821 废 P-教练-09，权限取并集）"
     expect((await raw.entMember.findUniqueOrThrow({ where: { userId: 外销 } })).bizRole).toMatch(/coach/);
     await raw.entMember.update({ where: { userId: 外销 }, data: { bizRole: "sales" } });
     忘掉企业版范围();
-    const r2 = await 设成员(内销, { bizRole: ["coach"] });
+    const r2 = await 设成员(内销, { bizRole: ["coach"] }, true);
     expect(r2.ok).toBe(true);
     expect((await raw.entMember.findUniqueOrThrow({ where: { userId: 内销 } })).bizRole).toBe("coach");
     await raw.entMember.update({ where: { userId: 内销 }, data: { bizRole: "sales" } });

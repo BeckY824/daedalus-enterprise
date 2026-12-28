@@ -13,6 +13,8 @@ let browser: Browser, 包: string;
 const 桩: Plugin = { name: "t0944-import", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>'/settings';export const useSearchParams=()=>new URLSearchParams();");
+  stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
+  stub(/import-unfixed-actions$/, "export const 导入没固定名单=async()=>null;");
   stub(/enterprise-import-actions$/, 补全动作桩("src/app/(app)/settings/enterprise-import-actions.ts", `
     export const 企业版导入概况=async()=>window.__概况;export const 冲突列表=async()=>({总数:0,条目:[]});
     export const 取试跑报告=async(id)=>({状态:id==='b1'?'preview':'done',报告:window.__报告,没写格:id==='b1'?{数:0,满:false}:window.__没写格});

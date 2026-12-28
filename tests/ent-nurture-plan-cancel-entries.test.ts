@@ -76,7 +76,8 @@ describe("导入改已有项目", () => {
     await 导入改(p, { status: "线索流失" });
     const 后 = await prisma.project.findUniqueOrThrow({ where: { id: p } });
     expect(后).toMatchObject({ node: "潜客培育", result: "线索流失" });
-    expect(await 剩下()).toEqual(该留的);
+    // 结局改成流失 = 丢单，人手加的那条随丢单关掉（T-1436），行还在
+    expect(await 剩下()).toEqual(["人手加的（项目丢单，自动关闭）", "已完成的自动", "别的项目的自动"].sort());
     const 日志 = await 撤的日志();
     expect(日志).toHaveLength(1);
     expect(日志[0]).toMatchObject({ userId: 导入的人.id, userName: 导入的人.name });

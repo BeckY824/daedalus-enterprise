@@ -111,11 +111,13 @@ describe("不同意", () => {
 });
 
 describe("不画与只写一句", () => {
-  it("没有发货单、最后一张已取消：不画", async () => {
+  it("没有发货单、只有已取消的：不画；签收过一批、后一批取消的画签收那批", async () => {
     expect(await 读()).toBeNull();
-    await 单({ status: "已签收" }, 1);
-    await 单({ status: "已取消" }, 2);
+    await 单({ status: "已取消" }, 1);
     expect(await 读()).toBeNull();
+    await 单({ status: "已签收" }, 2);
+    await 单({ status: "已取消" }, 3);
+    expect(await 读()).toMatchObject({ 批: 2 });
   });
   it("开关关着不画", async () => {
     await 单();

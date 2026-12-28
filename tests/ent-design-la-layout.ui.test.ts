@@ -23,6 +23,7 @@ const 列表桩: Plugin = { name: "design-la-boundaries", setup(b) { 时间线�
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
+  stub(/^\.\/board-actions$/, "export const 再看一列=async()=>({ok:true,行:[],总:0}),客户停用筛选项=async()=>({custStatus:[],customerType:[]});");
   stub(/^\.\/ImportDrawer$/, "export default function D({open}){return <div data-testid='import-drawer' data-open={String(open)}/>}");
   stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   // 导出：window.__导出放 拿到放行的钩子（看导出中那一行），放了回一个结果（看导完那一句）

@@ -70,7 +70,7 @@ describe("项目页「本月赢单」筛选头：同一句「其中 N 单还没�
   const 顶条们 = async (u: 人, f?: string) => {
     const { 项目页 } = await import("@/app/(app)/projects/board-page");
     const el = (await 以(u, () => 项目页(u as never, { ...(f ? { f } : {}) } as never))) as { props: { 顶条?: { props?: { n?: number } } | null } };
-    return el.props.顶条 ?? null;
+    return ([(el.props.顶条?.props as { children?: unknown } | undefined)?.children].flat()[0] as { props?: { n?: number } } | undefined) ?? null;
   };
   it("f=month-won：顶条是同一个取数函数的 N（甲 3、乙 1、总管理 4）；别的筛选、没筛选不带", async () => {
     for (const [u, 期望] of [[甲, 3], [乙, 1], [管, 4]] as const) {

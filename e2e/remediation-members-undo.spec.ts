@@ -32,6 +32,8 @@ test("T-038/T-039 成员编辑冲突与恢复失败在界面如实提示", async
     else await dialog.getByRole("button", { name: /取\s*消/ }).click();
     await db.user.delete({ where: { id } }); id = "";
     await (企业版 ? 抽屉.getByRole("button", { name: "恢复", exact: true }) : row.getByRole("button", { name: "恢复成员 QA成员失败提示" })).click();
+    // 企业版恢复先确认入职日期（T-1477），点确认框里的「恢复」才真去恢复
+    if (企业版) await page.getByRole("dialog").filter({ hasText: "恢复「QA成员失败提示」" }).getByRole("button", { name: /^恢\s*复$/ }).click();
     await expect(page.getByText("这个成员已不存在，请刷新重试")).toBeVisible();
     await expect(page.getByText("已恢复", { exact: true })).toHaveCount(0);
   } finally { if (id) await db.user.delete({ where: { id } }); await db.$disconnect(); }

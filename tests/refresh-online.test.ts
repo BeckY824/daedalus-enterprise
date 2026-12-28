@@ -19,10 +19,10 @@ describe("连着才刷新", () => {
     expect(refresh).toHaveBeenCalledTimes(次);
   });
 
-  it("用它的地方都把抛出来的错带上（分配设置只在成了才刷，不用带）", () => {
+  it("用它的地方都把抛出来的错带上（分配设置、底价卡只在成了才刷，不用带）", () => {
     const 漏: string[] = [];
     for (const f of fs.readdirSync("src", { recursive: true, encoding: "utf8" }).filter((x) => x.endsWith(".tsx"))) {
-      if (f.endsWith("LeadAssignCard.tsx")) continue;
+      if (f.endsWith("LeadAssignCard.tsx") || f.endsWith("PriceCard.tsx")) continue;
       if (fs.readFileSync(path.join("src", f), "utf8").includes("连着才刷新(router)")) 漏.push(f);
     }
     expect(漏).toEqual([]);

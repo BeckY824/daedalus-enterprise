@@ -96,6 +96,7 @@ export const 更多动作叫法: Record<string, string> = {
   "shipment-push": "发货节点记录",
   "shipment-stock": "备着的货变动",
   "shipment-ready-before": "点「货已备好」前的备货状态",
+  "shipment-shipped-before": "点「已发货」时带出去的货",
   "view-as": "看别人的视角",
   "view-as-exit": "退出看别人",
   "view-as-blocked": "看别人时想改、被拦",

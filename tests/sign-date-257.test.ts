@@ -98,7 +98,8 @@ describe("257-3：选了人 / 批次后，说明里的 N = 链接点开的条数
   const 顶条 = async (u: 人, sp: Record<string, string>) => {
     const { 项目页 } = await import("@/app/(app)/projects/board-page");
     const el = (await 以(u, () => 项目页(u as never, sp as never))) as { props: { 顶条?: { props?: { n?: number; 暂按?: number; 链接?: object } } | null } };
-    return el.props.顶条?.props ?? null;
+    // 顶条 = 说明＋「签约的单已转走看不到」那句，取前面的说明
+    return ([(el.props.顶条?.props as { children?: unknown } | undefined)?.children].flat()[0] as { props?: { n?: number; 暂按?: number; 链接?: { ss?: boolean } } } | undefined)?.props ?? null;
   };
   const 造 = async () => {
     await 建("甲老订单", 甲); await 建("甲老订单二", 甲); await 建("乙老订单", 乙);

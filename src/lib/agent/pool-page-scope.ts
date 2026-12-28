@@ -128,7 +128,7 @@ export type 页面条件们 = { 客户: Prisma.CustomerWhereInput; 项目: Prism
   隐话: string };
 /** 客户页地址里没写「范围」时页面按角色补默认（customers/page.tsx），这里照补，数的才和页面同一批 */
 async function 补默认范围(ctx: ToolContext, sp: 页面客户筛选): Promise<页面客户筛选> {
-  if (!能力("customer-pool") || !ctx.b.projectMode || 在看子集(sp)) return sp;
+  if (!能力("customer-pool") || !ctx.b.projectMode || 在看子集(sp) || sp.pool === "1") return sp; // 公海页签不分「范围」，补了「我负责的」就一位都查不到
   const me = await prisma.user.findUniqueOrThrow({ where: { id: ctx.userId }, select: { id: true, role: true } });
   const { 有可见项, 名下空 } = await 范围身份(me, await 权限组织());
   return { ...sp, scope: 生效客户范围(sp.scope, 有可见项, 名下空) };

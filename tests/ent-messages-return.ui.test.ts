@@ -37,6 +37,8 @@ const plugin: Plugin = { name: "messages-return", setup(b) {
     [/enterprise\/finance-people$/, "export const 能办=()=>true;export const 能看发货待办=()=>true;"],
     [/finance-board\/switch$/, "export const 财务板块开着=()=>true;"],
     [/finance-board\/shipment-read$/, "export const 岗位发货单们=async()=>[];"],
+    [/finance-board\/stop-notice$/, "export const 我的停下通知=async()=>[];"],
+    [/^\.\/StopNotices$/, "export default function StopNotices(){return null}"],
     [/^\.\/ShipList$/, "export default function ShipList(){return <div style={{height:2400}}>内容</div>}"],
   ];
   for (const [filter, code] of 发货桩) b.onResolve({ filter }, (a) => (/shipping[\\/]page\.tsx$/.test(a.importer) ? { path: a.path, namespace: "stub", pluginData: code } : undefined));
