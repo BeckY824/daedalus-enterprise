@@ -30,6 +30,8 @@ import { 合同格 } from "./ProjectContractsCard";
 import OtherCurrency from "@/components/OtherCurrency";
 import { 发票卡落点 } from "./ProjectInvoiceCard";
 import { 定位到模块 } from "./ProjectFillRequired";
+import { useLinkFocus, 指着 } from "@/lib/link-focus";
+import { 金额总览落点 } from "@/lib/project/proof-card";
 import { 折人民币后缀, OrderFxDetail } from "./OrderFx";
 import { 钱编辑器, 钱字, 费编辑器, type 钱格存法 } from "./money-cell";
 
@@ -210,8 +212,9 @@ function 提成总额行({ p, 资料行, 键 }: 金额格上下文) {
 export default function ProjectAmountCard({ c, 预计后 }: { c: 金额格上下文; 预计后?: ReactNode }) {
   const 钱组 = 钱组行(c);
   const 结算 = 结算块行(c, 钱组);
+  useLinkFocus(金额总览落点, c.p.id, (u) => 指着(u, 金额总览落点)); // 财务待办「结算」点「打开」
   return (
-    <Card className="proj-info proj-amount-card" title="项目金额总览" data-testid="proj-amount-card">
+    <Card id={金额总览落点} className="proj-info proj-amount-card" title="项目金额总览" data-testid="proj-amount-card">
       <只显已填 钮测试id="proj-amount-more">
       {提成总额行(c)}
       {预计成交行(c)}

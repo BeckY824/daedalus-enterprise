@@ -224,7 +224,7 @@ it.each([false, true])("回款卡：财务已确认那笔没有删除按钮，�
   expect(await 行.nth(0).getByRole("button", { name: /删\s*除/ }).count()).toBe(1);
   expect(await 行.nth(1).getByRole("button", { name: /删\s*除/ }).count()).toBe(0);
   expect(await page.getByTestId("pay-undo-hint").count()).toBe(能撤销 ? 0 : 1);
-  if (!能撤销) expect(await 行.nth(1).getByTestId("pay-undo-hint").innerText()).toBe("记错了，请找财务撤销确认");
+  if (!能撤销) expect(await 行.nth(1).getByTestId("pay-undo-hint").innerText()).toBe("记错了，请系统管理员撤销确认");
   expect(errors).toEqual([]);
   await page.close();
 });

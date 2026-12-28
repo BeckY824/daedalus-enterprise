@@ -2,6 +2,8 @@ import { 放弃参数, 带放弃参数 } from "@/lib/enterprise/lead-giveup-core
 import { 是币种 } from "@/lib/currency";
 import { 建议价落点 } from "@/lib/project/finance-board/price-words";
 import { 发货卡落点 } from "@/lib/project/finance-board/states";
+import { 变更卡落点 } from "@/lib/project/contract-card";
+import { 到账落点, 退款卡落点, 金额总览落点 } from "@/lib/project/proof-card";
 
 /**
  * 客户详情合并（11-12 第 2 批）：项目住在客户详情的项目区里，一个项目的地址 = 客户详情 + ?project=<项目 id>。
@@ -43,7 +45,7 @@ export function 带录音确认参数(到: string, 号: string | null | undefine
 }
 
 /** 财务链接带的两样：bj=缺比价汇率的币种（逗号隔开，价卡照它摆空行）、askId=开票申请编号（发票卡照它打开表单）；card=要落到哪张卡（跳转会丢锚点） */
-const 认得的卡: readonly string[] = [建议价落点, 发货卡落点];
+const 认得的卡: readonly string[] = [建议价落点, 发货卡落点, 到账落点, 退款卡落点, 变更卡落点, 金额总览落点];
 const 币种上限 = 10;
 function 只留币种(v: string): string {
   return [...new Set(v.split(",").filter(是币种))].slice(0, 币种上限).join(",");

@@ -32,7 +32,7 @@ import { 取项目合同金额 } from "@/lib/project/contracts";
 import { 读待开申请们, type 待开行 } from "./invoice-ask-db";
 import { 变更状态们, 退款状态们, 发货状态们, 发货卡落点, type 变更状态 } from "./states";
 import { 变更卡落点 } from "../contract-card";
-import { 到账落点, 退款卡落点 } from "../proof-card";
+import { 到账落点, 退款卡落点, 金额总览落点 } from "../proof-card";
 
 /** 打开以后点了结清、结算还没确认的；清单和面板共用 */
 export const 待结算条件 = (打开: Date) => ({ deletedAt: null, result: { in: ["交付结清", "成功交付"] }, closedAt: { gte: 打开 }, OR: [{ settleStatus: null }, { settleStatus: { not: "已确认" } }] });
@@ -230,7 +230,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
     const 能开 = new Set<string>();
     for (const p of 结清们) if ((await 照限定(() => 打得开项目的([me.id], p.id))).has(me.id)) 能开.add(p.id);
     const 结算 = 早的在前(结清们.map((p) => ({
-      起: p.closedAt!.getTime(), id: p.id, ...头(p.id, p),
+      起: p.closedAt!.getTime(), id: p.id, ...头(p.id, p, 金额总览落点),
       ...(p.settleAmount != null ? { 金额: p.settleAmount, 币种: p.settleCurrency ?? p.currency } : 合同钱(p)),
       提人: 谁提(p.settleById ?? p.ownerId), 天: 天数(p.closedAt!, 现在), 附注: p.settleStatus === "待确认" ? "结算等确认" : "还没填结算金额",
       ...(!能开.has(p.id) && { 链: "" }), 能办: !p.pooledAt && 结算开着(),

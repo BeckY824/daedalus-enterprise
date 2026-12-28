@@ -337,7 +337,7 @@ describe("三补二、审后修复（已开票口径、外币折人民币）", (
     const p = await 结清齐的项目(); await 外币回款(p.id, 20000, null);
     const r = (await 点结清(p.id)) as { ok: boolean; error?: string };
     expect(r.ok).toBe(false);
-    expect(r.error).toContain("有一笔外币回款缺汇率，财务撤销确认、补汇率后再确认即可推");
+    expect(r.error).toContain("有一笔外币回款缺汇率，请系统管理员撤销确认，补汇率、财务再确认后即可推");
   });
   it("回款汇率关着：有旧率也不折算，话里是「打开回款汇率」不是「补汇率」", async () => {
     await 开(true); await 汇率(false);

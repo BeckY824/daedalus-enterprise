@@ -381,7 +381,7 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
         <div key={x.id} id={x.id === 首待 ? 到账落点 : undefined} className="pd-pay-row">
           <span style={{ color: "var(--text-muted)" }}>{dayjs(x.paidAt).format("YYYY-MM-DD")}</span>
           <span>{金额(x.amount, x.currency)}</span><PayCheckState x={x} 确认行在={!!凭证} />
-          {管回款 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).删回款 ? <Button type="link" size="small" danger onClick={() => void 问删(x)}>删除</Button> : !凭证.能撤销 && <span className="muted" data-testid="pay-undo-hint">记错了，请找财务撤销确认</span>)}
+          {管回款 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).删回款 ? <Button type="link" size="small" danger onClick={() => void 问删(x)}>删除</Button> : !凭证.能撤销 && <span className="muted" data-testid="pay-undo-hint">记错了，请系统管理员撤销确认</span>)}
           <PayFxLine x={x} 能改={!!汇率能改 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).改汇率)} />
           {归份 && <PayPartTag id={x.id} 归份={归份} />}
           {(x.receiptNo || x.payerName) && <div className="proj-one pay-receipt muted" style={满宽样} data-testid="pay-receipt">{[x.receiptNo && `流水号 ${x.receiptNo}`, x.payerName && `付款方 ${x.payerName}`].filter(Boolean).join(" · ")}</div>}

@@ -24,6 +24,7 @@ async function 清空() {
   await prisma.aiConversation.deleteMany();
   await prisma.aiProject.deleteMany();
   await prisma.setting.deleteMany();
+  await prisma.entTenure.deleteMany(); // 在职分段（T-1477）没有外键跟着删，漏了会串到下一份用例
   await prisma.entProjectNote.deleteMany(); // 项目进程（T-0727）
   await prisma.customerStar.deleteMany(); // 客户星标（T-0553）
   await prisma.userPref.deleteMany(); // 界面偏好（T-0289）：不挂外键，单独清
