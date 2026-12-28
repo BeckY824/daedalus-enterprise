@@ -43,7 +43,7 @@ import { 去联系人名渠道词, 原名备注, 别家号留空话 } from "./co
 import { 企业版 } from "../enterprise/switch";
 import { 认WA格, 是WA列, 外贸缺号话, 号认不出话 } from "./wa-phone";
 import { 查电话, 号键, 号码带着字, 号码粘着字母 } from "../phone"; import { 另一个电话头, 另一个WA头, 拆空格号 } from "./remark-phone";
-import { 是占位号 } from "../placeholder-phone"; import { 去打码格 } from "./mask-cells";
+import { 是占位号 } from "../placeholder-phone";
 import { 无负责人占位名 } from "../pool";
 import { 导入落暂停话 } from "../enterprise/receive-pause";
 import { 旧分配方式转五值 } from "../enterprise/dict-kinds";
@@ -336,7 +336,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
   const 归档导入 = Object.values(m.列.customer ?? {}).includes("archiveTier");
 
   const 按类: Record<实体, 原始记录[]> = { customer: [], contact: [], lead: [], opportunity: [], followup: [] };
-  const 打码 = 去打码格(记录, m.列, (键) => !!本地.指纹?.has(键), (r, 话) => 出问题(r, "提醒", "格式不对", 话)); for (const r of 打码.记录) 按类[r.实体]?.push(r);
+  for (const r of 记录) 按类[r.实体]?.push(r);
 
   const 待写们: 待写[] = [];
   /** 本批里写下来的客户 / 商机：外部 ID → 待写；客户名键 → 外部 ID 们 */
@@ -786,7 +786,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
   };
 
   const 收 = (r: 原始记录, 值: 待写["值"], 附: Partial<待写> = {}): 待写 => {
-    const w: 待写 = { 实体: r.实体, 外部ID: r.外部ID, 值, 指纹: "", 原始: r.字段, 行号: r.行号, 出处: r.出处, ...附 }; const 码 = 打码.格.get(`${r.实体}|${r.外部ID}`); if (码) w.打码格 = 码;
+    const w: 待写 = { 实体: r.实体, 外部ID: r.外部ID, 值, 指纹: "", 原始: r.字段, 行号: r.行号, 出处: r.出处, ...附 };
     定指纹(w);
     待写们.push(w);
     return w;
