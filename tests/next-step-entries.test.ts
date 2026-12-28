@@ -6,7 +6,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { 补默认钟点, 选择器取值, 解析下一步时间 } from "@/lib/project/next-step-time";
 import { 禁已过钟点, 几天后默认钟点, 下一步选择器属性 } from "@/lib/project/next-step-picker";
 import { 收下一步时间, buildProposal } from "@/lib/agent/proposals";
-import { buildProjectProposal } from "@/lib/agent/project-proposals";
+import { buildProjectProposal, 项目卡缺 } from "@/lib/agent/project-proposals";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import type { BusinessConfig } from "@/lib/business";
 import { 项目沟通预填 } from "@/lib/project/project-fields";
@@ -56,6 +56,27 @@ describe("AI：下一步时间", () => {
     expect(造("2026-12-04 10:15")).toMatchObject({ ok: true, proposal: { 下一步时间: "2026-12-04 10:15" } });
     expect(造()).toMatchObject({ ok: true, proposal: { 下一步时间: "" } });
     expect(造("乱写")).toMatchObject({ ok: false });
+  });
+
+  it("项目沟通卡：晚上说「改到今天」没说几点，默认 08:30 已过就空着、必须补；早上说、说了钟点、别的日子照旧（T-1445）", () => {
+    const 基 = { id: "a", customerId: "c", customerName: "客", reason: "r" };
+    const 造 = (t: string, 现在: string) => {
+      const r = buildProjectProposal(基, "project_followup", { targetId: "p", type: "PHONE", content: "聊了", 下一步: "发报价", 下一步时间: t }, DEFAULT_BUSINESS as BusinessConfig, new Date(现在));
+      if (!r.ok) throw new Error(r.error);
+      return r.proposal as typeof r.proposal & { 下一步时间: string; 要时间?: boolean };
+    };
+    const 晚 = "2000-01-04T23:20:00+08:00", 早 = "2000-01-04T07:00:00+08:00";
+    for (const t of ["2000-01-04", "2000/1/4", "2000-01-04 00:00"]) {
+      const p = 造(t, 晚);
+      expect(p.下一步时间).toBe("");
+      expect(p.要时间).toBe(true);
+      expect(项目卡缺(p)).toContain("下一步时间");
+    }
+    expect(造("2000-01-04", 早).下一步时间).toBe("2000-01-04 08:30");
+    expect(造("2000-01-04 10:00", 晚).下一步时间).toBe("2000-01-04 10:00");
+    const 明 = 造("2000-01-05", 晚);
+    expect(明.下一步时间).toBe("2000-01-05 08:30");
+    expect(明.要时间).toBeUndefined();
   });
 
   it("记沟通弹窗的 AI 预填：下一步时间带 HH:mm；日期零点补 08:30", () => {

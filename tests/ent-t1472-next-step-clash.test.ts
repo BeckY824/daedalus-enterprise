@@ -14,8 +14,10 @@ vi.mock("@/lib/business", async (原) => {
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 记项目沟通Action, 改项目下一步时间, 删项目沟通, 项目沟通须知, 改项目沟通 } from "@/app/(app)/projects/actions";
 import { 下一步版of } from "@/lib/enterprise/follow-next-step";
 import { 撞上话 } from "@/lib/project/next-step-clash-note";
@@ -79,6 +81,44 @@ describe("记沟通时下一步撞上了", () => {
     expect(await 下一步()).toEqual(丙);
     expect(await 计划们()).toHaveLength(0);
     expect(r.撞上话).toBeUndefined();
+  });
+
+  it("按组织看开着、我是普通销售：读不到同事的操作日志，回执照样写得出是谁改的", async () => {
+    await raw.entMember.update({ where: { userId: 我 }, data: { bizRole: "sales" } });
+    await setSetting("enterprise.rule.org_scope", true);
+    invalidateSettingsCache(); 忘掉企业版范围();
+    const 以我 = <T,>(f: () => Promise<T>) => 以谁的身份(我, f);
+    const 下一步版 = await 看到();
+    await 同事改成乙();
+    const r = await 以我(() => 记({ 下一步版 }));
+    expect(r.撞上话).toBe("项目下一步刚被 老周 改成「乙：约见面」，已另记成跟进计划");
+  });
+
+  it("项目归我、客户归别人：写最近改的那位，不认成更早改到同一时刻的人；客户在别线公海写「同事」", async () => {
+    const 建 = async (name: string, bizRole: string, line?: string) => {
+      const id = (await raw.user.create({ data: { email: name, name, title: "", role: bizRole === "director" ? "ADMIN" : "SALES", password: "x" } })).id;
+      await raw.entMember.create({ data: { userId: id, bizRole, line } });
+      return id;
+    };
+    const 别人 = await 建("老吴", "sales", "外贸"), 乙 = await 建("老郑", "director");
+    await raw.entMember.update({ where: { userId: 我 }, data: { bizRole: "sales", line: "内贸" } });
+    await raw.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 别人, bizLine: "外贸" } });
+    await setSetting("enterprise.rule.org_scope", true);
+    await setSetting(公海按线开关key, true);
+    invalidateSettingsCache(); 忘掉企业版范围();
+    当同事();
+    expect(await 改项目下一步时间(项目, 墙(3))).toMatchObject({ ok: true });
+    const 被顶 = { 事: "乙：约见面", 时间: 刻(3), 计划: { id: "x", 版: "x", 日: 日(3) } };
+    const 说 = () => 以谁的身份(我, () => 撞上话({ id: 我, name: "小王", role: "SALES" }, 客户, 项目, 被顶));
+    expect(await 说()).toContain("刚被 老周 改成");
+    vi.setSystemTime(new Date(T0 + 60_000));
+    当(乙, "老郑", "ADMIN");
+    await 记({ 下一步: "乙：约见面", 下一步时间: 墙(3) });
+    当我();
+    expect(await 说()).toContain("刚被 老郑 改成");
+    await raw.customerPool.create({ data: { customerId: 客户 } });
+    expect(await 以谁的身份(我, () => 别线公海只读({ id: 我, role: "SALES" }, 客户))).toBe(true);
+    expect(await 说()).toContain("刚被 同事 改成");
   });
 
   it("没带版、版认不出（换过密钥）：照旧直接换", async () => {

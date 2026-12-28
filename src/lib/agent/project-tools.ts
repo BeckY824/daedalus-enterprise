@@ -146,7 +146,7 @@ async function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客: { id: string; 
   if (记.has(键)) return { summary: "已经提过了", data: { note: "这张建议卡已经给出，不要重复提" } };
   const 序 = `${kind}-${ctx.proposals.length}-${str(args.targetId) || "pick"}`;
   const r = buildProposal(序, kind, 客户, args, ctx.b);
-  if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } };
+  if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } }; if (r.proposal.kind === "project_followup" && str(args.下一步时间) && 卡上实情(r.proposal).还缺.includes("下一步时间")) 补话 += "08:30 今天已经过了，卡上下一步时间空着、让人补；回答里照实说，别说已定在 08:30。";
   const 签 = await 签出卡负责(ctx.userId, [args.projectId, args.targetId, ...候.flatMap((c) => [c.id, c.补?.projectId])], kind === "contact_update" || kind === "customer_delete" ? [客户.id, ...候.map((c) => c.补?.customerId)] : []); // 先签好再摆卡：签名查库出错时不留半张
   记.add(键); 出过.set(ctx.proposals, 记);
   ctx.proposals.push({ ...r.proposal, ...(现值 ? { 现值: 打现值(现值, 认) } : {}), ...(kind === "lead_verify" && args.步 === "销售认领" && args.targetId ? { 录音: await 将收起的录音数([str(args.targetId)]) } : {}), ...(kind === "customer_delete" && args.targetId ? { 录音: await 删客户录音数([客户.id]) } : {}), ...(kind === "customer_delete" && 删除申请开着() && !是系统管理员({ id: ctx.userId }, await 权限组织()) ? { 走申请: true } : {}), ...签 });
@@ -585,7 +585,7 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
     + 新原因说明(新的);
   return 出卡(ctx, "project_followup", 指.客户, {
     ...指.args,
-    type: a.type, content: str(a.content, 2000), 下一步: a.下一步, 下一步时间: a.下一步时间, 日期依据: a.日期依据,
+    type: a.type, content: str(a.content, 2000), 下一步: a.下一步, 下一步时间: str(a.下一步时间, 40).replace(/[ T]08:30(:00)?$/, "") /* 模型替人补的默认钟点当没说（T-1445） */, 日期依据: a.日期依据,
     要卡点, 卡点类型: 要卡点 ? a.卡点类型 : "", 影响等级: 要卡点 ? a.影响等级 : "", 阻碍原因: 要卡点 ? a.阻碍原因 : [],
     ...(要卡点 ? { 原因可选们 } : {}),
     reason: a.reason,

@@ -72,7 +72,7 @@ export function 按选定分(draftJson: string | null | undefined, 选: 客): { 
   if (!认得 || !原.some((c) => 是别人(c, 选))) return { 另一位: false, 跟进: null, 内容: "" };
   const 本位 = 原.filter((c) => c.kind === "add_followup" && !是别人(c, 选));
   const 事 = 原.filter((c) => c.kind === "add_plan" && !是别人(c, 选)).map((c) => 名((c as { subject?: string }).subject)).filter(Boolean);
-  const 内容 = 本位.map((c) => 名(c.content)).filter(Boolean).join("\n") || (事.length ? `聊到：${事.join("；")}` : 没整理出话);
+  const 内容 = 本位.map((c) => 名(c.content)).filter(Boolean).join("\n") || (事.length ? `聊到：${事.join("；")}${没整理出话}` : 没整理出话);
   const 底 = 本位[0] ?? ({ id: "feishu-two", kind: "add_followup", type: "WECHAT", title: "", occurredAt: "", reason: "飞书转来的内容" } as unknown as 卡);
   return { 另一位: true, 跟进: { ...底, content: 内容, customerId: 选.id, customerName: 选.name } as 卡, 内容 };
 }

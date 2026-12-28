@@ -10,6 +10,7 @@
  */
 import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { 解析下一步时间, 补默认钟点 } from "@/lib/project/next-step-time";
+import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
 import { 认签约日期 } from "@/lib/project/sign-date";
 import { FOLLOW_TYPES, FOLLOW_TYPE_MAP } from "../constants";
 import { 是币种 } from "../currency";
@@ -185,6 +186,9 @@ function 收日子(v: unknown): string | null {
   return m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : null;
 }
 
+/** 给的时间里没带钟点（只有日期） */
+const 没说钟点 = (v: unknown) => { const s = str(v, 40); return !!s && (!/\d{1,2}:\d{2}/.test(s) || /[ T]00:00(:00)?$/.test(s)); };
+
 /** 下一步时间（F-062）：YYYY-MM-DD 或 YYYY-MM-DD HH:mm；统一成「YYYY-MM-DD HH:mm」，没说钟点 = 08:30；没给 = ""；看不懂 = null */
 function 收下一步(v: unknown): string | null {
   const s = str(v, 40);
@@ -269,8 +273,11 @@ export function buildProjectProposal(
   if (kind === "project_followup") {
     const type = 收跟进类型(args.type);
     if (!type) return { ok: false, error: `沟通方式不认得（可选：${FOLLOW_TYPES.filter((t) => t.value !== "TASK" && t.value !== "REMIND").map((t) => t.label).join(" / ")}）` };
-    const 时间 = 收下一步(args.下一步时间);
-    if (时间 === null) return { ok: false, error: "下一步时间看不懂，写成 YYYY-MM-DD 或 YYYY-MM-DD HH:mm" };
+    const 收到 = 收下一步(args.下一步时间);
+    if (收到 === null) return { ok: false, error: "下一步时间看不懂，写成 YYYY-MM-DD 或 YYYY-MM-DD HH:mm" };
+    // 只说了「今天」没说几点、默认 08:30 又已经过了：不填过去的时刻，空着并要求补上（T-1445）
+    const 默认已过 = 没说钟点(args.下一步时间) && 收到.slice(0, 10) === 时刻转北京墙钟(现在)!.slice(0, 10) && 解析下一步时间(收到)! <= 现在;
+    const 时间 = 默认已过 ? "" : 收到;
     const 卡点类型 = str(args.卡点类型, 10);
     if (卡点类型 && !(卡点类型们 as readonly string[]).includes(卡点类型)) return { ok: false, error: `卡点类型只能是 ${卡点类型们.join(" / ")}` };
     const 影响等级 = str(args.影响等级, 10);
@@ -282,7 +289,7 @@ export function buildProjectProposal(
         ...共, ...卡上编号(args, "contactId"), kind, type, content: 并进描述(str(args.content, 2000), str(args.卡点描述, 描述上限)), 下一步: str(args.下一步, 100), 下一步时间: 时间,
         要卡点: args.要卡点 === true, 卡点类型, 影响等级, 阻碍原因: 收原因(args.阻碍原因),
         ...(可选 ? { 原因可选们: 可选 } : {}),
-        ...(args.要时间 === true ? { 要时间: true } : {}),
+        ...(args.要时间 === true || 默认已过 ? { 要时间: true } : {}),
         ...(args.组员记 === true ? { 组员记: true } : {}),
         ...(args.售后回访 === true ? { 售后回访: true } : {}),
         ...(str(args.下一步版, 80) ? { 下一步版: str(args.下一步版, 80) } : {}),
