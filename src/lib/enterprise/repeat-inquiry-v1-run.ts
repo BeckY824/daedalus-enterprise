@@ -5,6 +5,7 @@
  * 活跃、沉睡、即将回收，只要客户负责人接不了（暂停 / 停用 / 到持有上限，同出口 C 一处判）→ 不推给他、不收回、不由系统挑人，交他的直属上级手动指定（T-0577，客户 E-1416 第 04 条）。
  * 公海 → 不在这里：照公海现有「查重领取 / 分配」走，本次录入人就是新项目创建人（原项目创建人只留历史、客户创建人不变）。
  */
+import { 原文上限 } from "./repeat-material";
 import { 北京时刻话 } from "./cn-workday";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -21,16 +22,17 @@ import { 权限组织 } from "./org";
 import { 交接中的客户 } from "./handover-db";
 import { 该交上级的原因 } from "./repeat-inquiry";
 import { 没人接收尾 } from "./repeat-no-taker";
+import { 告诉等确认的接手人 } from "./repeat-handover-notice";
 import { 验号码 } from "./contact-format";
 import { 撞上的联系人 } from "./dedupe-claim";
-import { 新数据渠道不行, 认渠道值, 主渠道入口们 } from "./channel-main"; import { 有打码样子 } from "./name-restore";
+import { 名字号打码 } from "@/lib/name-phone"; import { 新数据渠道不行, 认渠道值, 主渠道入口们 } from "./channel-main"; import { 有打码样子 } from "./name-restore";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 系统写沟通挂哪个项目, 按最近在跟排, 最近在跟们 } from "@/lib/project/follow-needs-project";
 import { 活跃支重复咨询, 查重键行, 客户当前状态, 沉睡收回原因, 沉睡支算名额, type 客户状态 } from "./repeat-inquiry-v1";
 import { 自动分配没开通话 } from "./auto-assign-on";
 
-export type 走分支结果 = { 状态: 客户状态; 走了: "活跃支" | "沉睡支" | "公海支" | "手动指定"; 提示: string; 已推: boolean };
+export type 走分支结果 = { 状态: 客户状态; 走了: "活跃支" | "沉睡支" | "公海支" | "手动指定"; 提示: string; 已推: boolean; /** 卡上内容认不出、让他重填的：这条还没收下 */ 没收下?: true };
 
 /** 这些人里谁能接：在职、不是「无负责人」占位账号（同 repeat-sleep 挑要换的项目） */
 async function 能接的人(ids: string[]): Promise<Set<string>> {
@@ -59,12 +61,12 @@ export type 咨询材料 = { 渠道?: string | null; 联系人?: string | null; 
 export function 规整材料(m: unknown): 咨询材料 {
   const o = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
   const 取 = (k: string, n: number) => (typeof o[k] === "string" && (o[k] as string).trim() ? (o[k] as string).trim().slice(0, n) : null);
-  return { 渠道: 取("渠道", 100), 联系人: 取("联系人", 100), 原文: 取("原文", 2000) };
+  return { 渠道: 取("渠道", 100), 联系人: 取("联系人", 100), 原文: 取("原文", 原文上限) };
 }
 
 /** 沉睡支把这次材料（渠道、联系人、原文、录入人）记成一条沟通：分出去了写到项目上（归接手人）；没分出去先走系统写入模式找客户名下在推项目（T-0668：收回后一般没有了），0 个才写到客户上（归录入人） */
 export async function 记沉睡材料(我: { id: string; name: string }, customerId: string, 项目Id: string | null, 归: string, 入口: string, 材料: 咨询材料, 现在: Date): Promise<{ 挂项目: string | null; 挂了: boolean }> {
-  const 内容 = [`来源：重复咨询（客户已收回公海）`, 材料.渠道 ? `渠道：${材料.渠道}` : null, 材料.联系人 ? `联系人：${材料.联系人}` : null, 材料.原文 ? `原文：${材料.原文}` : null, `录入人：${我.name}`, 材料.号码 ? 查重键行(材料.号码) : null, `入口：${入口}`, `时间：${北京时刻话(现在)}`].filter(Boolean).join("\n");
+  const 内容 = [`来源：重复咨询（客户已收回公海）`, 材料.渠道 ? `渠道：${名字号打码(材料.渠道)}` : null, 材料.联系人 ? `联系人：${材料.联系人}` : null, 材料.原文 ? `原文：${材料.原文}` : null, `录入人：${我.name}`, 材料.号码 ? 查重键行(材料.号码) : null, `入口：${入口}`, `时间：${北京时刻话(现在)}`].filter(Boolean).join("\n");
   let 挂到: { id: string; name: string } | null = null;
   try {
     await 看全部(async () => {
@@ -122,6 +124,13 @@ export async function 接不了转手动指定(我: { id: string; name: string }
 }
 
 export async function 走重复咨询分支(我: { id: string; name: string }, customerId: string, 入口: string, 现在: Date = new Date(), 材料: 咨询材料 = {}): Promise<走分支结果> {
+  const r = await 按状态走(我, customerId, 入口, 现在, 材料);
+  // 走完再查：客户还在等接手人确认的，告诉接手人（T-1320）
+  if (r.走了 !== "公海支" && !r.没收下) await 告诉等确认的接手人(我, customerId, 现在, [材料.渠道, 材料.联系人, 材料.原文, 材料.撞键?.值 ?? 材料.号码]);
+  return r;
+}
+
+async function 按状态走(我: { id: string; name: string }, customerId: string, 入口: string, 现在: Date = new Date(), 材料: 咨询材料 = {}): Promise<走分支结果> {
   const 状态 = await 客户当前状态(customerId, 现在);
   if (状态 === "公海") return { 状态, 走了: "公海支", 提示: "客户已在公海：按公海领取 / 分配走，你这次录入就是新项目的创建人", 已推: false };
   const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true } }));
@@ -130,7 +139,7 @@ export async function 走重复咨询分支(我: { id: string; name: string }, c
   if (材料.渠道) {
     const 渠 = await 认渠道值(材料.渠道, 我);
     // 打码名认不回唯一一条：什么都不写（T-1200）
-    if (!渠.id && 有打码样子(渠.名)) return { 状态, 走了: "活跃支", 提示: "卡上的渠道认不出是哪一个，请重新选渠道", 已推: false };
+    if (!渠.id && 有打码样子(渠.名)) return { 状态, 走了: "活跃支", 提示: "卡上的渠道认不出是哪一个，请重新选渠道", 已推: false, 没收下: true };
     材料 = { ...材料, 渠道: 渠.名 };
   }
   const 活跃 = async (): Promise<走分支结果> => {

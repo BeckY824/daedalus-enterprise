@@ -26,6 +26,12 @@ describe("项目页转客户页：财务参数", () => {
     for (const 坏 of ["x", "project-payments-fold", "", "project-price&a=1"]) expect(带通知参数(到, { card: 坏 })).toBe(到);
     expect(带通知参数(到, { card: ["project-price"] })).toBe(到);
   });
+  it("focus：只认 next、plan:<编号>，锚点在后（T-1117）", () => {
+    for (const 位 of ["next", "plan:abc_1-2"]) expect(带通知参数(到, { focus: 位 })).toBe(`${到}&focus=${位}`);
+    for (const 坏 of ["x", "plan:", "next&a=1", "plan:a#b", `plan:${"a".repeat(65)}`]) expect(带通知参数(到, { focus: 坏 })).toBe(到);
+    expect(带通知参数(到, { focus: ["next"] })).toBe(到);
+    expect(带通知参数(`${到}#project-price`, { focus: "next" })).toBe(`${到}&focus=next#project-price`);
+  });
   it("锚点留在最后，别的参数照丢", () => {
     expect(带通知参数(`${到}#project-price`, { bj: "USD", other: "1" } as never)).toBe(`${到}&bj=USD#project-price`);
   });

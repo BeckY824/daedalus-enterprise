@@ -116,13 +116,18 @@ async function 发过货(tx: 查单库, projectId: string): Promise<boolean> {
   return 有真发过的(末 ? [末] : [], 末 ? null : f);
 }
 
+/** 手上改不成「已备货」（只能在发货申请里点出来）。服务端拦和页面置灰都只问这一处 */
+export async function 备货点不了(tx: 查单库, projectId: string): Promise<boolean> {
+  return 财务板块开着() && !(await 发过货(tx, projectId));
+}
+
 /** 改项目字段这一路：这次改了备货状态 / 物流状态才判。回拒绝话，null = 放 */
 export async function 发货堵改(tx: 库, p: 位 & { id: string }, 变了: readonly string[], 新: { stockStatus?: string | null; logisticsStatus?: string | null }): Promise<string | null> {
   if (!财务板块开着()) return null;
   if (变了.includes("stockStatus")) {
     // 发过货、这一格却空着的（误提又取消清掉了、发货前手改过），只许填回来，不然节点永远过不去
     if (新.stockStatus === 已备货的备货状态) {
-      if (!(await 发过货(tx, p.id))) return 备货只能点话;
+      if (await 备货点不了(tx, p.id)) return 备货只能点话;
     } else if ((await tx.project.findUnique({ where: { id: p.id }, select: { stockStatus: true } }))?.stockStatus === 已备货的备货状态 && (await 发过货(tx, p.id))) return 发了不能改备货话;
   }
   const v = 变了.includes("logisticsStatus") ? 新.logisticsStatus : null;

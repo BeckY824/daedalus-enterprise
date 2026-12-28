@@ -6,8 +6,8 @@ import { chromium, type Browser } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "settle-fx-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
-  stub(/^\.\.\/actions$/, "export const 填项目结算=async(...a)=>{(window.__填||=[]).push(a);return window.__填回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async()=>({ok:true}),撤销项目结算确认=async()=>({ok:true}),改项目已开票金额=async()=>({ok:true});export const 补填项目底价=async()=>({ok:true});");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷||0)+1},push(){}});");
+  stub(/^\.\.\/actions$/, "export const 填项目结算=async(...a)=>{(window.__填||=[]).push(a);if(window.__断)throw window.__断==='网'?new TypeError('Failed to fetch'):new Error('x');return window.__填回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async()=>({ok:true}),撤销项目结算确认=async()=>({ok:true}),改项目已开票金额=async()=>({ok:true});export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
   stub(/^\.\.\/commission-actions$/, "export const 存项目底价=async()=>({ok:true});");
   stub(/^\.\/ProjectInvoiceCard$/, "export const 已开票只读格=()=>null;");
   stub(/^\.\/ProjectFillRequired$/, "export const 定位到模块=()=>{};");
@@ -38,6 +38,26 @@ const 选币种 = async (page: import("playwright").Page, 名: string) => {
 };
 type 填调用 = [string, { 币种?: string; 汇率?: { rate: number; reason: string } }];
 describe("填结算：手录汇率两格", () => {
+  it("没连上服务器：不刷新、框不关、填的数还在；连上后再点能存（T-1412）", async () => {
+    const page = await open();
+    const 设 = (v: string) => page.evaluate((x) => { (window as unknown as { __断: string }).__断 = x; }, v);
+    const 刷 = () => page.evaluate(() => (window as unknown as { __刷?: number }).__刷 ?? 0);
+    await page.getByLabel("结算金额").fill("6000");
+    await 设("网");
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await page.getByText("没连上服务器，填的还在，连上网后再点一次").waitFor();
+    expect(await 刷()).toBe(0);
+    expect((await page.getByLabel("结算金额").inputValue()).replace(/,/g, "")).toMatch(/^6000/);
+    await 设("别的");
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await page.getByText("没成功，请稍后再试").waitFor();
+    expect(await 刷(), "服务端出错照旧刷新").toBe(1);
+    await 设("");
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => (window as unknown as { __填: unknown[] }).__填.length === 3);
+    await page.close();
+  }, 30_000);
+
   it("平时不出；服务端带标记才出；填了 7.1 + 原因再切币种：两格消失、值清空，再保存不带旧汇率", async () => {
     const page = await open();
     await page.getByLabel("结算金额").fill("100");

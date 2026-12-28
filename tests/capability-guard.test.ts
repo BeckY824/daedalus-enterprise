@@ -29,7 +29,13 @@ const 根 = path.resolve(__dirname, "..");
 // 12-22 第 5 次上线 +5：enterprise/own-project-follow.ts（只负责项目、看不到客户的人记沟通 / 改沟通 / 出卡认项目，T-0808），语义都是「企业版才有的规则」、无对应能力 key。基线 1114 → 1119。
 // 12-22 T-0469 +1：settings/quiet-actions.ts 设免打扰时段（免打扰只在企业版有，写法同 exempt-actions.ts），基线 1119 → 1120。
 // 12-22 T-0813 +1：enterprise/paid-assign.ts 能用()（批量转让、每人限额两个付费开关只管企业版；能力() 在非企业版一律 false，不先判版本会把桌面端、团队版的批量转让关掉）。基线 1120 → 1121。
-const 基线 = 1121;
+// 1228-2 这一版 +38，语义都是「企业版才有的页面、接口或规则」；带开关的几件先判版本、再判各自的开关：
+//  - 重要日子提醒 4（customers/important-days/page.tsx 1、settings/important-days-actions.ts 2、enterprise/important-days.ts 1）；外部 AI 工具每人一把钥匙 10（settings/mcp-actions.ts 3、api/mcp/route.ts 2、mcp/rpc.ts 4、mcp/token.ts 1）
+//  - 设置动作 3（settings/actions.ts）、没联系上顺延 1（settings/no-reach-actions.ts）、拒绝提示 1（api/refusal-hint/route.ts）、选人卡 1（customers/pick-actions.ts）
+//  - X³ 6（agent/coach-topic-tool.ts、commission-own-fixed.ts、plan-reschedule.ts 各 1，run.ts 2，enterprise/ai-card-seen.ts 1）
+//  - 待办和线索 7（enterprise/assign-reply-hint.ts、feishu-page-after-sale.ts、new-lead-card-data.ts、unassigned-attach.ts 各 1，todo-project.ts 2，project/reclaim-recipients.ts 1）
+//  - 导入停用渠道 2（import/stopped-channel.ts）；项目 3（project/db.ts、follow-autofill.ts、follow-push-mark.ts 各 1）
+const 基线 = 1159;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/capability.ts"]);
 
 function 源文件(目录: string): string[] {

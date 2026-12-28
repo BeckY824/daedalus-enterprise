@@ -5,7 +5,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 节点序号, 结局叫法, type 阶段字典 } from "../nodes";
+import { 是往前推, 结局叫法, type 阶段字典 } from "../nodes";
 import { 企业版字典, 同名们 } from "../stage-dict";
 import { 合计合同 } from "../contracts";
 import { 合同格列 } from "../order-amount";
@@ -20,12 +20,12 @@ type 位 = { phase: string; node: string };
  * 改回进行中时又已经站在那一格，两道拦就都绕过了。板块开着时整笔不收
  */
 export function 结局带往前话(p: 位, 到: 位 & { result?: string | null }, 字典: 阶段字典): string | null {
-  if (!财务板块开着() || !到.result || 节点序号(到, 字典) <= 节点序号(p, 字典)) return null;
+  if (!财务板块开着() || !到.result || !是往前推(到, p, 字典)) return null;
   return `「${结局叫法(到.result, 字典)}」只能停在现在这一步点，不能同时往前推进程；刷新看看现在在哪一步`;
 }
 
 export async function 推进低价话(tx: Prisma.TransactionClient, p: 位 & { id: string }, 到: 位): Promise<string | null> {
-  if (!财务板块开着() || 节点序号(到, 企业版字典) <= 节点序号(p, 企业版字典)) return null;
+  if (!财务板块开着() || !是往前推(到, p, 企业版字典)) return null;
   if (!同名们("方案敲定").includes(p.node) && !同名们("签订合同").includes(p.node)) return null;
   return 看全部(async () => {
     const f = await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { platformOrder: true, orderAmount: true, orderCurrency: true, orderConfirmAt: true } });

@@ -7,7 +7,7 @@
  * - 不碰沟通记录、三态、冷项目、额度、下一步计划、节点（Q1 选 B）。
  * - 读：两张表不在 scope-policy.ts 的范围父表里，限定层管不到；每个读入口先判「能看项目」（coach-topic.ts 能看主题 第一句），再按 Q6。
  * - 通知：notice-sources.ts 主题通知（站内铃铛 + 飞书只推已绑定的、只推标题），不带手机号、不带正文。
- * - 第一版主题不进 AI、导出、全局搜索（那几处都不认这两张表）。
+ * - 主题不进导出、全局搜索；AI 只有网页 X³ 的 list_coach_topics 能读（T-0888），范围和这里同一套。
  */
 import { 别线公海项目只给名 } from "./pool-line-view";
 import { 统计起算条件 } from "@/lib/enterprise/stats-start";

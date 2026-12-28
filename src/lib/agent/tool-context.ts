@@ -28,11 +28,19 @@ export type ToolContext = {
    * 没点名、客户名下还有别的项目时列候选，不让模型替人挑。不给 = 当没点名
    */
   问题?: string;
+  /** 最近 3 轮员工自己的问句（不带 X³ 的回答）：核计划日期的出处用（plan-date-said.ts） */
+  前问?: string[];
+  /** 这一轮查回款漏带名字已经退回过一次（named-project.ts 漏带名字） */
+  回款退过?: boolean;
   b: BusinessConfig;
   /** 已读过的记录编号偏移，保证多次读取时编号不重复 */
   recordOffset: number;
   /** 这一轮攒下的写入提议。工具只往里放，落库要人在卡片上点确认 */
   proposals: Proposal[];
+  /** 这一轮模型已经看到过下一步的项目（查客户 / 查项目回过的），改期标记只认见过的（T-1373） */
+  见过下一步?: Set<string>;
+  /** 这一轮说过改期的计划卡（卡 id → 标记）：哪张真带标记按整批重算（plan-order 归改期，T-1418） */
+  说改期?: Map<string, import("@/lib/agent/plan-to-project").改下一步标记>;
   /** 这段对话的同名客户序号表（enterprise/same-name.ts）：上一问带回来的接着用 */
   同名?: Map<string, string[]>;
   /** 只读的人这一轮要 AI 记 / 改 / 删，模型调了 say_read_only（设计语言 HC-2b）：回答里带一个固定标记，界面出一行带锁的说明 */

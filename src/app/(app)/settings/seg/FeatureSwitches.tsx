@@ -65,6 +65,7 @@ const 项们: readonly 项[] = [
   // 按人停表总开关（T-0701）：Setting 开关，不是能力开关；接收日历是它的子开关（父关着只拦打开）
   { 键: "stop_clock", 锚: "org.switch.stop_clock", 渲: (p) => <Switch data-set-id="org.switch.stop_clock" {...p} />, testid: "feat-switch-stop-clock", 动作: (v) => 设停表总开关(v) },
   { 键: "receive_calendar", 锚: "org.switch.receive_calendar", 渲: (p) => <Switch data-set-id="org.switch.receive_calendar" {...p} />, testid: "feat-switch-receive-calendar", 动作: (v) => 设粘贴开关("receive_calendar", v) },
+  { 键: "prebrief_push", 锚: "org.switch.prebrief_push", 渲: (p) => <Switch data-set-id="org.switch.prebrief_push" {...p} />, testid: "feat-switch-prebrief-push", 动作: (v) => 设粘贴开关("prebrief_push", v) },
 ];
 
 export type 功能开关键 = 开关键;

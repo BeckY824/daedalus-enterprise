@@ -3,6 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import { Input } from "antd";
 import { PhoneOutlined } from "@/components/icons";
+import { 真回车 } from "@/lib/enter-key";
 
 /**
  * 列表「手机号」筛选（11-11，P-界面-12 自选筛选里的一项）：输号码（可以只输后几位、中间一段，带空格、横杠、+86 都行），
@@ -35,7 +36,7 @@ export default function PhoneFilter({ value, 改, style }: { value: string; 改:
         // 点了小叉：立刻回到全部
         if (e.type !== "change" && !e.target.value) 交("");
       }}
-      onPressEnter={() => 交(草稿)}
+      onPressEnter={(e) => 真回车(e) && 交(草稿)}
       onBlur={() => 交(草稿)}
     />
   );

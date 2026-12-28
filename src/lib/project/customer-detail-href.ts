@@ -56,14 +56,22 @@ function 带币种参数(到: string, 币: string): string {
   return `${主}${主.includes("?") ? "&" : "?"}bj=${币}${井}`;
 }
 
+const 认得的定位 = /^(next|plan:[A-Za-z0-9_-]{1,64})$/;
+function 带定位(到: string, 定位: string): string {
+  const i = 到.indexOf("#");
+  const [主, 井] = i < 0 ? [到, ""] : [到.slice(0, i), 到.slice(i)];
+  return `${主}${主.includes("?") ? "&" : "?"}focus=${定位}${井}`;
+}
+
 /** 页面拿到的地址参数里，转页要跟着带的几样 */
-export type 通知参数 = { [k in typeof 放弃参数 | typeof 录音确认参数 | "frec" | "bj" | "askId" | "card"]?: string | string[] };
-/** 项目页、客户页互相转的时候：只带 giveup=1、录音通知的 crec= / frec=<编号>、财务的 bj= / askId= / card=，别的照丢 */
+export type 通知参数 = { [k in typeof 放弃参数 | typeof 录音确认参数 | "frec" | "bj" | "askId" | "card" | "focus"]?: string | string[] };
+/** 项目页、客户页互相转的时候：只带 giveup=1、录音通知的 crec= / frec=<编号>、财务的 bj= / askId= / card= 和到期提醒的 focus=next / plan:<编号>（T-1117），别的照丢 */
 export function 带通知参数(到: string, 参: 通知参数): string {
   const 号 = 参[录音确认参数], 沟通号 = 参.frec; // frec = 沟通录音整理好了（T-0519）
   const 出 = 带录音确认参数(参[放弃参数] === "1" ? 带放弃参数(到) : 到, typeof 号 === "string" ? 号 : null);
   const 带沟通 = 带录音确认参数(出, typeof 沟通号 === "string" ? 沟通号 : null, "frec");
   const 带申请 = 带录音确认参数(带沟通, typeof 参.askId === "string" ? 参.askId : null, "askId");
   const 带币 = 带币种参数(带申请, typeof 参.bj === "string" ? 只留币种(参.bj) : "");
-  return 带录音确认参数(带币, typeof 参.card === "string" && 认得的卡.includes(参.card) ? 参.card : null, "card");
+  const 带卡 = 带录音确认参数(带币, typeof 参.card === "string" && 认得的卡.includes(参.card) ? 参.card : null, "card");
+  return typeof 参.focus === "string" && 认得的定位.test(参.focus) ? 带定位(带卡, 参.focus) : 带卡;
 }

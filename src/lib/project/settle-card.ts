@@ -6,6 +6,7 @@
  */
 import { 费用口径of } from "./invoiced-state";
 import type { Prisma } from "@/generated/prisma";
+import { 看全部 } from "@/lib/team-scope";
 import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 结算开着 } from "./settle-switch";
@@ -78,7 +79,14 @@ export async function 结算格of(
   const 赢单汇率 = await 读赢单汇率(db, me, org, p.id, 叫);
   // 平台单默认值（T-1162）：只给没填过、没确认、这个人能填的
   const 预填 = 订单 && 能填 && !异常 && p.settleAmount == null && 状态 !== "已确认" ? await 读平台单结算预填(p.id) : null;
+  // 提成在这次确认之前就固定了（老单）：撤销框里写明提成不跟着变
+  let 提成早固定 = false;
+  if (状态 === "已确认" && 订单 && 能撤销结算确认(me, org)) {
+    const c = await 看全部(() => db.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true } }));
+    提成早固定 = !!c?.fixedAt && (!p.settleConfirmedAt || c.fixedAt.getTime() < p.settleConfirmedAt.getTime());
+  }
   return {
+    ...(提成早固定 ? { 提成早固定: true as const } : {}),
     订单,
     金额: p.settleAmount,
     币种: p.settleCurrency,

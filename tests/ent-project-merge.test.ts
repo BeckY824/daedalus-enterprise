@@ -33,6 +33,9 @@ import { 撤回一批 } from "@/lib/enterprise-import/revert";
 import { 选重复咨询待办, 扫重复咨询待办 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 
+// 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）
+vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(1_949_767_200_000);
+
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;
 let 乙: 人;
@@ -887,7 +890,7 @@ describe("字段覆盖守卫：库里带项目 id 的表都定过挪不挪", () 
       if (c && 模型) 列们.push(`${模型}.${c[1]}`);
     }
     // 挪（project-merge.ts 挪表 / 去重表；FollowPlan.projectId 是 挪 里单独处理：A 在潜客培育才挪，不在就撤，E-396）
-    const 挪 = ["FollowUpProject.projectId", "EntFollowUpMark.projectId", "EntFollowUpMeta.projectId", "Attachment.projectId", "EntInvalidProof.projectId", "EntCoachRecording.projectId", "EntCoachTopic.projectId", "EntBlocker.projectId", "EntRepeatTodo.projectId", "ProjectContact.projectId", "ProjectCustomer.projectId", "FollowPlan.projectId", "EntProjectNote.projectId"];
+    const 挪 = ["FollowUpProject.projectId", "EntFollowUpMark.projectId", "EntFollowUpMeta.projectId", "Attachment.projectId", "EntInvalidProof.projectId", "EntCoachRecording.projectId", "EntCoachTopic.projectId", "EntBlocker.projectId", "EntRepeatTodo.projectId", "ProjectContact.projectId", "ProjectCustomer.projectId", "FollowPlan.projectId", "EntProjectNote.projectId", "FollowPlan.tagProjectId", "Task.tagProjectId"];
     // 人勾的
     const 勾 = ["ProjectMember.projectId"];
     // 不挪 / 不涉及（规划逐表清单）：项目自己的经历、前提拦住的回款提成（金额第二刀 A 单：合同、发票同回款，钱() 数到就拦合并）、售后列、AI 对话自己的项目
@@ -910,6 +913,8 @@ describe("字段覆盖守卫：库里带项目 id 的表都定过挪不挪", () 
       "EntShareConfirm.projectId",
       // 历史留存划转申请（T-0219）：不挪。被并掉的项目软删，上面待审核的申请在列表、批准时按「项目已经不在了」作废（legacy-transfer.ts 失效原因），撤回合并后可重新申请；已处理的留着当历史
       "EntLegacyTransfer.projectId",
+      // 没联系上顺延（T-1372）：只管这个项目自己的首次跟进 90 分钟；合并不挪，被并掉的项目出了圈，还没结束的顺延由 作废出圈的顺延（no-reach.ts）结束，次数留着
+      "EntNoReach.projectId",
     ];
     // 这里只扫列名带 projectId 的。不叫 projectId、也会指项目的几处（2a 审查人工核过，处理写在 project-merge.ts 去重表旁边）：
     //   多态 targetId —— EntExternalRef（opportunity 的挪，再同步记冲突不写）、EntImportRow（不挪，整批撤回跳过合并单里的项目）、
@@ -1011,5 +1016,136 @@ describe("[E-335] 一.4 两个项目都未开票的自查", () => {
     }
     expect(await 撤回项目合并(prisma, id, 乙, 现在)).toMatchObject({ ok: true });
     expect(JSON.parse((await raw.entCustomerMerge.findUniqueOrThrow({ where: { id } })).detail).自查).toBeTruthy();
+  });
+});
+
+describe("待办、跟进计划上选填的项目跟着项目合并走（T-1366）", () => {
+  const 待办 = (customerId: string, tagProjectId: string | null, 补: Record<string, unknown> = {}) =>
+    raw.task.create({ data: { title: "待办", customerId, ownerId: 乙.id, tagProjectId, ...补 } });
+  const 计划 = (customerId: string, tagProjectId: string | null, 补: Record<string, unknown> = {}) =>
+    raw.followPlan.create({ data: { subject: "计划", plannedAt: new Date(), customerId, ownerId: 乙.id, tagProjectId, ...补 } });
+  const 待办项目 = async (id: string) => (await raw.task.findUniqueOrThrow({ where: { id } })).tagProjectId;
+  const 计划项目 = async (id: string) => (await raw.followPlan.findUniqueOrThrow({ where: { id } })).tagProjectId;
+  async function 两项目() {
+    const c = await 客户(乙.id);
+    return { c, a: await 项目(乙.id, c), b: await 项目(乙.id, c) };
+  }
+
+  it("选了被并项目的（没做完、做完的）指到留下的；撤回合并还原", async () => {
+    const { c, a, b } = await 两项目();
+    const 做完 = { done: true, doneAt: new Date() };
+    const 待 = [await 待办(c, b), await 待办(c, b, 做完)];
+    const 划 = [await 计划(c, b), await 计划(c, b, 做完)];
+    const mergeId = await 并(a, b, 乙);
+    for (const t of 待) expect(await 待办项目(t.id)).toBe(a);
+    for (const p of 划) expect(await 计划项目(p.id)).toBe(a);
+    expect(await 撤回项目合并(prisma, mergeId, 乙)).toMatchObject({ ok: true, 没还原: [] });
+    for (const t of 待) expect(await 待办项目(t.id)).toBe(b);
+    for (const p of 划) expect(await 计划项目(p.id)).toBe(b);
+  });
+
+  it("合并后人改选了别的项目或清掉，撤回不动人改过的，记进没还原", async () => {
+    const { c, a, b } = await 两项目();
+    const x = await 项目(乙.id, c);
+    const 待 = await 待办(c, b);
+    const 划 = await 计划(c, b);
+    const mergeId = await 并(a, b, 乙);
+    await raw.task.update({ where: { id: 待.id }, data: { tagProjectId: x } });
+    await raw.followPlan.update({ where: { id: 划.id }, data: { tagProjectId: null } });
+    const r = await 撤回项目合并(prisma, mergeId, 乙);
+    if (!r.ok) throw new Error(r.error);
+    expect(await 待办项目(待.id)).toBe(x);
+    expect(await 计划项目(划.id)).toBeNull();
+    expect(r.没还原.map((n) => [n.类, n.id]).sort()).toEqual([["待办", 待.id], ["跟进计划", 划.id]].sort());
+  });
+
+  it("选了别的项目、没选项目的：合并和撤回都不变", async () => {
+    const { c, a, b } = await 两项目();
+    const x = await 项目(乙.id, c);
+    const 待 = [await 待办(c, a), await 待办(c, x), await 待办(c, null)];
+    const 划 = [await 计划(c, a), await 计划(c, x), await 计划(c, null)];
+    const 看 = async () => [...(await Promise.all(待.map((t) => 待办项目(t.id)))), ...(await Promise.all(划.map((p) => 计划项目(p.id))))];
+    const 原 = [a, x, null, a, x, null];
+    const mergeId = await 并(a, b, 乙);
+    expect(await 看()).toEqual(原);
+    expect(await 撤回项目合并(prisma, mergeId, 乙)).toMatchObject({ ok: true });
+    expect(await 看()).toEqual(原);
+  });
+
+  it("两位客户合并、项目各自留着：选的项目不变", async () => {
+    const A = await 客户(乙.id);
+    const B = await 客户(乙.id);
+    const pb = await 项目(乙.id, B);
+    const 待 = await 待办(B, pb);
+    const 划 = await 计划(B, pb);
+    const cm = await 执行合并(prisma, A, B, 乙);
+    if (!cm.ok) throw new Error(cm.error);
+    expect(await 待办项目(待.id)).toBe(pb);
+    expect(await 计划项目(划.id)).toBe(pb);
+  });
+});
+
+describe("T-1430：下一步计划跟着并过去", () => {
+  const 早 = new Date(Date.now() + 天);
+  const 晚 = new Date(Date.now() + 3 * 天);
+  async function 一对下一步(留: Record<string, unknown>, 掉: Record<string, unknown>) {
+    const c = await 客户(乙.id);
+    return { a: await 项目(乙.id, c, 留), b: await 项目(乙.id, c, { name: "旧单", ...掉 }) };
+  }
+  const 两格 = async (id: string) => { const p = await 项(id); return [p.nextStepText, p.nextStepAt?.getTime() ?? null]; };
+  const 撤 = async (id: string) => { const r = await 撤回项目合并(prisma, id, 乙); if (!r.ok) throw new Error(r.error); return r.没还原; };
+
+  it("留下的没有：原样带过去；并掉的那两格不清；撤回回到合并前", async () => {
+    const { a, b } = await 一对下一步({}, { nextStepText: "寄样品", nextStepAt: 早 });
+    const m = await 并(a, b, 乙);
+    expect(await 两格(a)).toEqual(["寄样品", 早.getTime()]);
+    expect(await 两格(b)).toEqual(["寄样品", 早.getTime()]);
+    expect(await 撤(m)).toEqual([]);
+    expect(await 两格(a)).toEqual([null, null]);
+  });
+
+  it("两边都有：两句都在、时间取早的；只有一边有时间就用那个", async () => {
+    const x = await 一对下一步({ nextStepText: "回访", nextStepAt: 晚 }, { nextStepText: "寄样品", nextStepAt: 早 });
+    await 并(x.a, x.b, 乙);
+    expect(await 两格(x.a)).toEqual(["回访；寄样品（原「旧单」）", 早.getTime()]);
+    const y = await 一对下一步({ nextStepText: "回访" }, { nextStepText: "寄样品", nextStepAt: 晚 });
+    await 并(y.a, y.b, 乙);
+    expect((await 两格(y.a))[1]).toBe(晚.getTime());
+  });
+
+  it("两句太长：合起来不超过 100 字，两句和项目名都还在", async () => {
+    const { a, b } = await 一对下一步({ nextStepText: "甲".repeat(100) }, { nextStepText: "乙".repeat(100) });
+    await 并(a, b, 乙);
+    const 文 = (await 项(a)).nextStepText!;
+    expect(文.length).toBeLessThanOrEqual(100);
+    expect(文).toMatch(/^甲+…；乙+…（原「旧单」）$/);
+    // 截掉的字不丢：两句原文都在留下项目的操作日志里
+    const 日志 = await prisma.auditLog.findFirstOrThrow({ where: { action: "merge", entityId: a }, orderBy: { at: "desc" } });
+    expect(日志.summary).toContain("甲".repeat(100));
+    expect(日志.summary).toContain("乙".repeat(100));
+  });
+
+  it("并掉的没有：留下的一字不动", async () => {
+    const { a, b } = await 一对下一步({ nextStepText: "回访", nextStepAt: 晚 }, {});
+    const m = await 并(a, b, 乙);
+    expect(await 两格(a)).toEqual(["回访", 晚.getTime()]);
+    expect(await 撤(m)).toEqual([]);
+    expect(await 两格(a)).toEqual(["回访", 晚.getTime()]);
+  });
+
+  it("中间改过下一步：撤回保留改过的、进「没还原」；老合并单（明细没有这一项）撤回照旧", async () => {
+    const x = await 一对下一步({}, { nextStepText: "寄样品", nextStepAt: 早 });
+    const m = await 并(x.a, x.b, 乙);
+    await raw.project.update({ where: { id: x.a }, data: { nextStepText: "改约周会" } });
+    expect((await 撤(m)).map((v) => v.原因)).toEqual(["合并带过去的下一步之后被改过，保留现在的"]);
+    expect(await 两格(x.a)).toEqual(["改约周会", 早.getTime()]);
+
+    const y = await 一对下一步({}, { nextStepText: "寄样品" });
+    const n = await 并(y.a, y.b, 乙);
+    const 单 = await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: n } });
+    const { 下一步: _, ...旧 } = JSON.parse(单.detail!);
+    await raw.entCustomerMerge.update({ where: { id: n }, data: { detail: JSON.stringify(旧) } });
+    expect(await 撤(n)).toEqual([]);
+    expect(await 两格(y.a)).toEqual(["寄样品", null]);
   });
 });

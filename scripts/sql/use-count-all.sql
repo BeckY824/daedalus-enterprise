@@ -9,7 +9,8 @@
 --   零合同补记、财务确认取消 / 留单是财务板块的处理动作，功能登记表里还没有财务板块这一项，同回款、发货先归这里。
 --   pool-todo-reopen 是出公海时系统记下带回了哪些待办（撤销领取按它关回去），不是单独的一次使用。
 --   pool-exit-row 同理：出公海时系统记下公海那一行原来的样子（撤销领取照它放回）。
--- over-cap:持有上限超出; unbuilt_failed:Customer; overdue-cap-notified:Project; ent-cutover:EntSnapshot; credit_leak:Ai; credit_member_cap:Ai; legacy-transfer-approve:Project; legacy-transfer-reject:Project; legacy-transfer-request:Project; legacy-transfer-withdraw:Project; recon-import:ReconSheet; recon-money:Project; recon-payment:Project; recon-undo:Project; recon-undo:ReconSheet; shipment:Project; shipment-push:Project; shipment-stock:Project; contract-zero-fill:Project; project-cancel-confirm:Project; project-cancel-keep:Project; platform-amount-sync:Project; pool-todo-reopen:Customer; pool-exit-row:Customer; pool-todo-reopen:Project
+--   ai_profile_push 是保存沟通带动节点时系统记的记号（沟通本身已经数过），shipment-ready-before 是记下点之前的备货状态；撤回合同变更、撤回开票申请同发起一样是财务板块动作。
+-- over-cap:持有上限超出; unbuilt_failed:Customer; overdue-cap-notified:Project; ent-cutover:EntSnapshot; credit_leak:Ai; credit_member_cap:Ai; legacy-transfer-approve:Project; legacy-transfer-reject:Project; legacy-transfer-request:Project; legacy-transfer-withdraw:Project; recon-import:ReconSheet; recon-money:Project; recon-payment:Project; recon-undo:Project; recon-undo:ReconSheet; shipment:Project; shipment-push:Project; shipment-stock:Project; contract-zero-fill:Project; project-cancel-confirm:Project; project-cancel-keep:Project; platform-amount-sync:Project; pool-todo-reopen:Customer; pool-exit-row:Customer; pool-todo-reopen:Project; ai_profile_push:FollowUp; ai_profile_push:Project; contract-change-withdraw:Project; invoice-ask-withdraw:Project; shipment-ready-before:FollowUp; shipment-ready-before:Project
 WITH reg("feature", "switch") AS (VALUES
   ('guide-agent', NULL),
   ('prebrief-open', NULL),
@@ -184,6 +185,7 @@ amap("feature", "action", "entity") AS (VALUES
   ('audit-payment', 'payment-alloc', 'Project'),
   ('audit-payment', 'payment-stage-save', 'Project'),
   ('audit-payment', 'payment-surplus', 'Project'),
+  ('audit-payment', 'payment-fx-manual', 'Project'),
   ('audit-settle', 'settle-base', 'Project'),
   ('audit-settle', 'settle-confirm', 'Project'),
   ('audit-settle', 'settle-exit', 'Project'),
@@ -250,6 +252,7 @@ amap("feature", "action", "entity") AS (VALUES
   ('audit-dict-config', 'create', 'EntDictItem'),
   ('audit-dict-config', 'update', 'EntDictItem'),
   ('audit-dict-config', 'update', 'EntCompanyDays'),
+  ('audit-dict-config', 'update', 'EntImportantDays'),
   ('audit-dict-config', 'update', 'EntRepeatCreateGate'),
   ('audit-dict-config', 'create', 'EntRepeatTodo'),
   ('audit-dict-config', 'create', 'EntBlockerReason'),

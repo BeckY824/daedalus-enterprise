@@ -745,3 +745,87 @@ it("客户页售后回访顺手完成到期计划、存上后断网：叫记录�
     expect(await 刷过(page)).toBe(0);
   } finally { await page.close(); }
 }, 40_000);
+
+// T-1426 项目页记沟通：提交号＝基号-内容指纹，回包丢了再点认回那一条
+const 号们 = (page: Page) => page.evaluate(() => ((window as unknown as { __记沟通?: { 提交号?: string }[][] }).__记沟通 ?? []).map((x) => x[1].提交号 ?? ""));
+const 断网 = (page: Page, 断: boolean) => page.evaluate((x) => Reflect.set(window, "__记沟通回", x ? { then: (_: unknown, 拒: (e: Error) => void) => 拒(new TypeError("Failed to fetch")) } : undefined), 断);
+const 交一次 = async (page: Page, 第几次: number) => { await 保存键(page).click(); await expect.poll(async () => (await 号们(page)).length).toBe(第几次); await expect.poll(async () => (await 保存键(page).count()) === 0 || !(await 保存键(page).getAttribute("class"))!.includes("loading")).toBe(true); };
+const 填两格 = async (page: Page, 内容: string) => { await page.getByLabel("沟通内容", { exact: true }).fill(内容); await page.getByLabel("下一步计划").fill("发报价单"); };
+
+it("记沟通交了断网再点：号一样；改了字号不一样；记成后再记同样的字也是新号", async () => {
+  const { page } = await open(开口());
+  try {
+    await 开弹窗(page); await 填两格(page, "聊了交期"); await 断网(page, true);
+    await 交一次(page, 1); await 交一次(page, 2);
+    await 填两格(page, "聊了交期和价格"); await 交一次(page, 3);
+    await 断网(page, false); await 交一次(page, 4);
+    await page.locator(".follow-modal .ant-modal").waitFor({ state: "hidden" });
+    await 开弹窗(page); await 填两格(page, "聊了交期和价格"); await 交一次(page, 5);
+    const [一, 二, 三, 四, 五] = await 号们(page);
+    expect(一).toBeTruthy(); expect(二).toBe(一); expect(三).not.toBe(一); expect(四).toBe(三);
+    expect(五).toBeTruthy(); expect(五.split("-").slice(0, -1)).not.toEqual(四.split("-").slice(0, -1));
+  } finally { await page.close(); }
+}, 45_000);
+it("记沟通断网后刷新、草稿带回再点：号还是原来的（过了几分钟也一样）", async () => {
+  const { page } = await open(开口());
+  try {
+    await 开弹窗(page); await 填两格(page, "聊了交期"); await 断网(page, true); await 交一次(page, 1);
+    const [一] = await 号们(page);
+    await page.waitForTimeout(1200); // 等草稿落到本机
+    await page.reload(); await page.clock.setFixedTime(new Date(Date.now() + 5 * 60_000));
+    await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+    await page.evaluate(() => (window as unknown as { __render: (x: object) => void }).__render({}));
+    await 开弹窗(page);
+    await expect.poll(() => page.getByLabel("沟通内容", { exact: true }).inputValue()).toBe("聊了交期");
+    await 交一次(page, 1);
+    expect(一).toBeTruthy(); expect(await 号们(page)).toEqual([一]);
+  } finally { await page.close(); }
+}, 45_000);
+
+// T-1426 选着的那条识别失败后点重试：认好了能填进来，不盖人写的字
+const 败 = () => 条({ status: "整理失败", 错: "没转成", 确认: { 主题: "", 要点: "", 转写: null } });
+const 成 = () => 条({ status: "待确认", 确认: { 主题: "", 要点: "谈了什么：交期", 转写: "说话人1：交期多久" } });
+async function 开失败的() {
+  const { page } = await open(开口({ 草稿们: [败()] }));
+  const 况 = { 草: 败(), 重试: 0, 存: [] as string[] };
+  await page.route(/\/api\/coach-rec\//, async (r) => {
+    const u = r.request().url();
+    if (u.includes("/draft")) { 况.存.push(r.request().postData() ?? ""); return r.fulfill({ json: { ok: true } }); }
+    if (u.includes("/retry")) { 况.重试++; 况.草 = 条({ status: "转写中" }); return r.fulfill({ json: { ok: true } }); }
+    if (u.includes("/follow") && r.request().method() === "GET") return r.fulfill({ json: { 口: 开口({ 草稿们: [况.草] }) } });
+    return r.fallback();
+  });
+  await 开弹窗(page); await 钮(page, "看着文字自己写").click();
+  return { page, 况, 内容: page.getByLabel("沟通内容", { exact: true }), 卡: page.getByTestId("follow-rec-draft") };
+}
+const 状态到 = (卡: import("playwright").Locator, 状态: string) => expect.poll(() => 卡.getAttribute("data-status"), { timeout: 15_000 }).toBe(状态);
+
+it("识别失败点重试，没写字：认好后自动填进来", async () => {
+  const { page, 况, 内容, 卡 } = await 开失败的();
+  try {
+    await 钮(page, "重试").click(); await 状态到(卡, "转写中");
+    况.草 = 成();
+    await expect.poll(() => 内容.inputValue(), { timeout: 15_000 }).toContain("谈了什么：交期");
+  } finally { await page.close(); }
+}, 45_000);
+it("识别失败点重试，写了字：字还在、有「填进下面」，期间不把人写的字存成要点", async () => {
+  const { page, 况, 内容, 卡 } = await 开失败的();
+  try {
+    await 内容.fill("我自己写的一句"); await 钮(page, "重试").click(); await 状态到(卡, "转写中");
+    况.草 = 成();
+    await 状态到(卡, "待确认"); await 钮(page, "填进下面").waitFor();
+    await page.waitForTimeout(1500); // 过了存草稿的一秒
+    expect(await 内容.inputValue()).toBe("我自己写的一句");
+    expect(况.存).toEqual([]);
+  } finally { await page.close(); }
+}, 45_000);
+it("识别重试又失败：还能再试，再认好能填进来", async () => {
+  const { page, 况, 内容, 卡 } = await 开失败的();
+  try {
+    await 钮(page, "重试").click(); await 状态到(卡, "转写中");
+    况.草 = 败(); await 状态到(卡, "整理失败");
+    await 钮(page, "重试").click(); await expect.poll(() => 况.重试).toBe(2); await 状态到(卡, "转写中");
+    况.草 = 成();
+    await expect.poll(() => 内容.inputValue(), { timeout: 15_000 }).toContain("谈了什么：交期");
+  } finally { await page.close(); }
+}, 60_000);

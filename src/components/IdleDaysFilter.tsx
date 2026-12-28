@@ -3,6 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import { InputNumber } from "antd";
 import FilterSelect from "@/components/FilterSelect";
+import { 真回车 } from "@/lib/enter-key";
 
 /** 选了它就换成填天数的框（不是真的天数，不会写进地址栏） */
 const 自定义 = "__custom";
@@ -33,7 +34,7 @@ export default function IdleDaysFilter({ value, 天数们, 改, style }: { value
         autoFocus
         value={草稿}
         onChange={(v) => set草稿(typeof v === "number" ? v : null)}
-        onPressEnter={交}
+        onPressEnter={(e) => 真回车(e) && 交()}
         onBlur={交}
         onKeyDown={(e) => { if (e.key === "Escape") { set草稿(null); set填(false); } }}
       />

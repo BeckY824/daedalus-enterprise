@@ -1,6 +1,6 @@
 /**
- * 夜扫 22 项任务出错写运行记录（短板 #2）：lib/project/nightly.ts 的钟 + lib/telemetry/job-error.ts。
- * 22 项全换成假的（不碰库），只看：某项抛错 → 有一条记录且不含编造的客户名 / 号码；成功清零连败；连败 n 递增；其他项照跑；写记录失败不影响下一项。
+ * 夜扫 23 项任务出错写运行记录（短板 #2）：lib/project/nightly.ts 的钟 + lib/telemetry/job-error.ts。
+ * 23 项全换成假的（不碰库），只看：某项抛错 → 有一条记录且不含编造的客户名 / 号码；成功清零连败；连败 n 递增；其他项照跑；写记录失败不影响下一项。
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
@@ -30,6 +30,7 @@ vi.mock("@/lib/enterprise/tri-state-notice", () => ({ 钟上三态提醒: 活("�
 vi.mock("@/lib/enterprise/use-count", () => ({ 钟上清使用计数: 活("使用计数清理") }));
 vi.mock("@/lib/enterprise/scan-notice", () => ({ 钟上扫库检测: 活("扫库检测"), 钟上清扫库记录: 活("扫库记录清理") }));
 vi.mock("@/lib/enterprise/reply-notice", () => ({ 钟上指定回复提醒: 活("指定回复提醒") }));
+vi.mock("@/lib/enterprise/prebrief-push", () => ({ 钟上见面提醒: 活("见面提醒") }));
 vi.mock("@/lib/enterprise/scheduled-assign", () => ({ 钟上定时分配: 活("定时分配") }));
 vi.mock("@/lib/enterprise/reply-overdue", () => ({ 钟上超时自动转: 活("超时自动转") }));
 vi.mock("@/lib/project/lead-verify-timeout", () => ({ 钟上验证时限: 活("验证时限") }));
@@ -53,7 +54,7 @@ vi.mock("@/lib/telemetry/store", () => ({
 import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/project/nightly";
 import { 重置夜扫连败, 夜扫出错行, 盯夜扫任务, 记夜扫结果, 开夜扫一遍, 收夜扫一遍 } from "@/lib/telemetry/job-error";
 
-const 各项 = ["超时回收", "客户三态", "三态提醒", "交接兜底", "扫库检测", "扫库记录清理", "使用计数清理", "回收站清理", "到期提醒", "定时分配", "指定回复提醒", "超时自动转", "验证时限", "移交作废", "挂靠审批", "合并申请", "飞书推送", "未读抄送", "共享确认", "待补建提醒", "链表统计", "飞书补推"];
+const 各项 = ["超时回收", "客户三态", "三态提醒", "交接兜底", "扫库检测", "扫库记录清理", "使用计数清理", "回收站清理", "到期提醒", "定时分配", "指定回复提醒", "见面提醒", "超时自动转", "验证时限", "移交作废", "挂靠审批", "合并申请", "飞书推送", "未读抄送", "共享确认", "待补建提醒", "链表统计", "飞书补推"];
 /** 注入的编造客户名 / 号码：不许出现在任何记录里 */
 const 毒 = "张三丰客户 13800138000 zhang@example.com";
 
@@ -80,7 +81,7 @@ afterEach(() => {
 });
 
 describe("夜扫任务出错写运行记录", () => {
-  it("22 项各抛一次错：各有一条记录（任务名、类名、耗时、连败 1），不含注入的客户名 / 号码；22 项都照跑", async () => {
+  it("23 项各抛一次错：各有一条记录（任务名、类名、耗时、连败 1），不含注入的客户名 / 号码；23 项都照跑", async () => {
     for (const 名 of 各项) 状态.抛.set(名, Object.assign(new TypeError(`客户 ${毒} 校验失败`), { code: undefined }));
     启动夜扫(60_000);
     await 夜扫在跑();

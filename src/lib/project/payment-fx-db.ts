@@ -52,10 +52,10 @@ export async function 取回款汇率(currency: string, day: string, deps?: Part
  * 记回款时用：开关关着 / 人民币 → 空对象（create 里什么都不多写）；开着且外币 → 取，取不到也回空列（那笔就是「汇率待补」）。
  * 返回 待补：true 表示外币但没取到，界面提示一句
  */
-export async function 回款汇率列of(currency: string, day: string, deps?: Partial<FxDeps>): Promise<{ 列: Partial<回款汇率列>; 待补: boolean }> {
+export async function 回款汇率列of(currency: string, day: string, deps?: Partial<FxDeps>): Promise<{ 列: Partial<回款汇率列>; 待补: boolean; 原因?: string }> {
   if (!回款汇率开着() || currency === 默认币种) return { 列: {}, 待补: false };
   const r = await 取回款汇率(currency, day, deps);
-  return r.ok ? { 列: r.列, 待补: r.列.fxRate === null } : { 列: 空列, 待补: true };
+  return r.ok ? { 列: r.列, 待补: r.列.fxRate === null } : { 列: 空列, 待补: true, 原因: r.reason };
 }
 
 const 回款不在话 = "这笔回款已经不在了，刷新看看";
@@ -73,7 +73,7 @@ async function 记日志(tx: { auditLog: typeof prisma.auditLog }, me: 写人, a
 }
 
 /** 财务（名单里的人）和系统管理员手填 / 补一笔回款的汇率，原因必填留痕；已确认拒改 */
-export async function 手填回款汇率(me: 写人, paymentId: string, x: { rate: unknown; reason: unknown }): Promise<{ ok: true; projectId: string; rate: number } | 错> {
+export async function 手填回款汇率(me: 写人, paymentId: string, x: { rate: unknown; reason: unknown; currency?: unknown }): Promise<{ ok: true; projectId: string; rate: number } | 错> {
   if (!回款汇率开着()) return 拒(没开话);
   const 好 = 规整手填(x.rate, x.reason);
   if ("error" in 好) return 拒(好.error);
@@ -88,6 +88,8 @@ export async function 手填回款汇率(me: 写人, paymentId: string, x: { rat
     if (!能看合同(me, org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能改话);
     const 可 = 回款汇率可改(r);
     if (!可.ok) return 拒(可.error);
+    // 页面带来打开小框那一刻的币种：别人改过币种，这个汇率就不是给它的
+    if (x.currency !== undefined && x.currency !== r.currency) return 拒("币种已经改过，刷新再填");
     await tx.entProjectPayment.update({ where: { id: r.id }, data: { fxRate: 好.rate, fxRateDay: null, fxSource: 手填来源, fxManual: true, fxManualReason: 好.reason } });
     await 记日志(tx, me, "payment-fx-manual", p.id, p.name, `手填了一笔回款的汇率：1 ${r.currency} = ${好.rate} 元`, { 回款: r.id, 币种: r.currency, 改前: { fxRate: r.fxRate, fxManual: r.fxManual }, 改后: { fxRate: 好.rate }, 原因: 好.reason });
     return { ok: true as const, projectId: p.id, rate: 好.rate };
@@ -98,7 +100,7 @@ export async function 手填回款汇率(me: 写人, paymentId: string, x: { rat
  * 改到账日并重取汇率（取数在事务外）：只有「没人工改过、没确认」的才重取；手填过的保留手填、只改日期；已确认拒改。
  * 权限同记回款（能管项目 + 商机金额字段权限）由调用方 payment-db.ts 的 改回款到账日 判；这里只管汇率那半。
  */
-export async function 到账日变了重取(row: { currency: string; fxManual: boolean; confirmedById: string | null; confirmedAt: Date | null }, 新日: string, deps?: Partial<FxDeps>): Promise<{ 列: Partial<回款汇率列>; 待补: boolean }> {
+export async function 到账日变了重取(row: { currency: string; fxManual: boolean; confirmedById: string | null; confirmedAt: Date | null }, 新日: string, deps?: Partial<FxDeps>): Promise<{ 列: Partial<回款汇率列>; 待补: boolean; 原因?: string }> {
   if (!回款汇率开着() || row.currency === 默认币种 || row.fxManual) return { 列: {}, 待补: false };
   return 回款汇率列of(row.currency, 新日, deps);
 }

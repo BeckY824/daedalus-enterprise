@@ -35,7 +35,7 @@ import type { 回收暂停提示 } from "@/lib/enterprise/recycle-cap";
 import type { 轮到 } from "@/lib/enterprise/assign-eta";
 import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
 import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
-import { 新线索来源, 新线索要下一步, 新线索企业, type 新线索企业格 } from "@/components/new-lead-context";
+import { 新线索来源, 新线索要下一步, 新线索企业, 新线索取数, type 新线索企业格 } from "@/components/new-lead-context";
 import HomeCards from "./HomeCards";
 import HomeDots from "./HomeDots";
 import TodaySentence from "./TodaySentence";
@@ -66,7 +66,7 @@ export type 首页信号 = {
   逾期: number; 高意向: number; 本月签约: { 币种: string; 合计: number }[]; 高意向标签: string;
 };
 
-export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 只看挡话, 企业版 = false, 能新建 = true, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 超上限们, 回收暂停 = null, 接收状态 = null, 提醒话们, 待办数 = 0, 待办到期, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 产品名, 指标卡, 点阵取, 最近客户, 用户id }: {
+export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 只看挡话, 企业版 = false, 能新建 = true, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 超上限们, 回收暂停 = null, 接收状态 = null, 提醒话们, 待办数 = 0, 待办到期, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 新线索取数话 = null, 产品名, 指标卡, 点阵取, 最近客户, 用户id }: {
   /** 地址上 ?c= 指的那条对话，服务端读好传进来。null = 一屏新对话 */
   会话: { id: string; title: string; messages: 历史消息[] } | null;
   userName: string;
@@ -139,6 +139,8 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   要下一步?: boolean;
   /** 企业版新线索卡：分配方式、项目负责人候选（和新建项目同一份，dashboard/page.tsx 取） */
   新线索企业?: 新线索企业格;
+  /** 右侧面板：几格还没取到 / 没取到时的一句话，新线索卡不让确认 */
+  新线索取数话?: string | null;
   /** 空库时「开始」卡欢迎语里的产品名（企业版 CRM_PRODUCT_NAME，page.tsx 传）；不给 = StartCard 自己的默认名 */
   产品名?: string;
   /**
@@ -290,6 +292,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
     <新线索来源.Provider value={渠道名们 ?? null}>
     <新线索要下一步.Provider value={要下一步}>
     <新线索企业.Provider value={企业格 ?? null}>
+    <新线索取数.Provider value={新线索取数话}>
       <div className={`cli${empty ? " cli-empty" : ""}${窄 ? " cli-narrow" : ""}${一张纸 ? " cli-paper" : ""}`}>
         {/* 首页对话列表收起了（或窗口太窄成了抽屉）：问答区左上角一颗侧栏图标把它叫回来，和列表页头上那颗是同一个。右侧 AI 面板（窄）里不摆 */}
         {!窄 && !一张纸 && <PaneToggle 栏="chat" 位置="主区" className="pane-toggle-float" />}
@@ -311,6 +314,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
           对话列
         )}
       </div>
+    </新线索取数.Provider>
     </新线索企业.Provider>
     </新线索要下一步.Provider>
     </新线索来源.Provider>

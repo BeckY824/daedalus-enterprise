@@ -318,6 +318,11 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/finance-board/cancel-rule.mjs": "取消待核的判定 SQL（T-1056）：只判合同金额是否大于 0（签没签过），不取数展示；纯 JS 给脚本直接跑，引不了唯一函数",
     "src/lib/project/finance-board/refund-new.ts": "退款登记（T-1056）：读退款表里待确认单的金额（占额度），不是项目金额",
     "src/lib/project/finance-board/platform-amount.ts": "平台单填订单金额的写入口（T-1056）：只判合同金额填没填，决定要不要把预计成交金额一起改成订单金额，不展示、不合计",
+    "src/lib/enterprise/ai-card-after.ts": "误中：AI 卡重复点的回话里那一笔回款（EntProjectPayment.amount），不是项目金额（T-1361）",
+    "src/lib/project/contract-card-change.ts": "合同卡收成「发起变更」（T-1260）：只拿 1 去问改合同的闸补零放不放，不读、不展示合同金额",
+    "src/lib/project/finance-board/cancel-revert.ts": "取消改回（T-1290）：确认过的到账减退款算净收款是不是 0，读的是回款表、退款表，不是项目金额",
+    "src/lib/project/finance-board/invoice-room.ts": "开票申请上的「合同还能开」（T-1390）：合同列先过 改写合同列，再交给发票卡那套 开票分母含算法 算可开票金额，不自己取数",
+    "src/lib/project/recon-red.ts": "误中：发票表的 amount，只用来认哪几张红字原票已作废（T-1396）",
     "src/lib/project/finance-board/stage-db.ts": "付款阶段（T-1056）：读回款表这一笔的金额（改冲抵），不是项目金额，不展示合同金额",
   };
   const 命中 = /contractAmount|_sum: ?\{ ?(amount|contractAmount)|\bamount: true/;
@@ -341,7 +346,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/contract-seed.ts": { 处: 10, 因: "T-0399 带入现有订单合同的脚本逻辑：读项目上的合同金额 / 币种做范围判断和写合同行，前后对比里再走唯一函数算展示金额；一次性数据脚本，不是各处金额的取数入口" },
     "src/lib/project/settle-history.ts": { 处: 8, 因: "67E 历史迁移脚本：按 amount / 合同金额分档写结算列（只读旧列、不做展示），只在迁移时跑一次，不是各处金额的取数入口" },
     "src/lib/project/finance-board/cancel-db.ts": { 处: 1, 因: "确认取消（T-1056）：读合同明细表生效行按币种合计，只作留下金额的上限校验（写入侧），不展示合同金额" },
-    "src/lib/project/finance-board/todo-detail.ts": { 处: 1, 因: "财务对照面板（T-1241）：读退款表的 amount 算退完还剩多少，不是项目金额" },
+    "src/lib/project/finance-board/todo-detail.ts": { 处: 2, 因: "财务对照面板（T-1241、T-1283）：读退款表的 amount 算退完还剩多少，不是项目金额；另一处把项目的合同列交给 改写合同列 再走唯一函数" },
     "src/lib/project/finance-board/stage-card.ts": { 处: 2, 因: "付款阶段卡（T-1056）：读回款表、发票表的 amount（到账和开票明细），不是项目金额" },
     "src/lib/project/finance-board/change-guard.ts": { 处: 5, 因: "改合同的闸（T-1056）：只判改之前是不是 0、是不是没填，改之后是不是正数，决定放不放、调不调付款阶段；比合计走 取项目合同金额，不展示" },
     "src/lib/project/finance-board/invoice-ask-db.ts": { 处: 3, 因: "开票卡（T-1056）：三处读的是合同明细表（应收上限的分币种行）、发票表（已开）、回款表（已到账）的 amount，只作超额提醒，不是项目合同金额；项目上那一格经 合同格列 / 取项目合同金额 交给 应收of" },

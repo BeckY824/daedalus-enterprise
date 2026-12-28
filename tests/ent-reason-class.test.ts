@@ -8,7 +8,11 @@ const 桩 = vi.hoisted(() => ({ 我: { id: "", name: "", role: "SALES" }, 开: t
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 桩.我, getCurrentUser: async () => 桩.我 }));
-vi.mock("@/lib/enterprise/reason-text-db", async (原) => ({ ...(await 原<object>()), 原因填写开着: () => 桩.开 }));
+// 桩在开关那一层：桩 reason-text-db 会因循环引用让归类那边拿到没桩的那份
+vi.mock("@/lib/capability", async (原) => {
+  const m = await 原<typeof import("@/lib/capability")>();
+  return { ...m, 新功能开着: (...a: Parameters<typeof m.新功能开着>) => (a[0] === m.能力表.原因填写 ? 桩.开 : m.新功能开着(...a)) };
+});
 vi.mock("@/lib/enterprise/view-as", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/view-as")>();
   return { ...m, 视图写拦: async (动作?: string) => { if (桩.视图 && 动作?.startsWith("EntReasonClass.")) throw new m.视图只读错误(); return m.视图写拦(动作); } };

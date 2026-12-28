@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { Button, Modal } from "antd";
-import { 无效原因话 } from "@/lib/enterprise/tri-state-quota";
+import { 无效原因话 } from "@/lib/enterprise/not-counted-words";
 import { AI复核中话, 订未计入, 看未计入, 知道了, type 未计入条 } from "@/lib/not-counted-dialog";
 
 /** 服务端快照要每次同一个引用：现场写 () => [] 会让 React 每页报「getServerSnapshot should be cached」 */

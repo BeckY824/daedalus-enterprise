@@ -11,9 +11,10 @@ import { 可记沟通项目们, 定沟通挂哪个项目, 沟通都不能记话 
 import { 看不到客户话 } from "@/lib/project/follow-needs-project-text";
 import { 这人公海记沟通话 } from "./pool-follow-reason";
 import { 权限组织 } from "./org";
-import { 只读角色, 只读话of } from "./permissions";
-import { prisma } from "@/lib/prisma";
-import { 看全部 } from "@/lib/team-scope";
+import { 只读角色, 只读话of, 能给客户建项目 } from "./permissions";
+import { prisma, defaultClient } from "@/lib/prisma";
+import { 看全部, 同事的客户, 教练可建项目 } from "@/lib/team-scope";
+import { 名字打码器 } from "./name-mask";
 
 export const 项目按钮上限 = 5;
 /** 项目选择的有效期：出卡后超过它，按钮作废，请到系统里选 */
@@ -23,11 +24,11 @@ export const 项目选择客户变话 = "这张卡的客户已经换了，原来
 export const 请点项目话 = "这位客户有几个在推项目，请点一个项目按钮";
 
 export type 项目项 = { id: string; 名: string; 辅: string; /** 建项时间（毫秒）：同名同阶段的按钮字用它区分 */ 建?: number };
-export type 选项目 = { 客户id: string; 项们: 项目项[]; 更多: number; 出卡于: number };
+export type 选项目 = { 客户id: string; 项们: 项目项[]; 更多: number; 出卡于: number; /** 列的是交付结清的项目，点了记售后回访（T-1381） */ 售后?: true };
 export type 项目判 =
   | { 种: "单个"; 项目名: string; 项目id?: string; /** 出卡时刻：按钮带它，对不上 = 点的是旧卡（没有 = 改版前发出的老卡，一律按旧卡处理） */ 出卡于?: number }
   | { 种: "多个"; 选: 选项目 }
-  | { 种: "不能"; 话: string };
+  | { 种: "不能"; 话: string; /** 没有项目 / 只有丢单项目、我又能给 TA 建：卡上出「去建项目」（T-1381） */ 建客户?: string };
 
 /** 一个能记的项目都没有时那句：客户在公海 = 和客户页同一句（先到客户页领取 / 领不了怎么办，T-0893），否则 定沟通挂哪个项目 的原话。教练、只读管理员说只能看，和保存时同一句。
  * 再按本人范围查一次：看不到这位客户的（进公海后被回避的原负责人点旧卡）只说 看不到客户话，和 挑客户写入 同一句 */
@@ -44,19 +45,34 @@ export async function 飞书记不了话(我: { id: string; role?: string }, 客
 export async function 判项目(我: SessionUser, 客户id: string, 现在: number): Promise<项目判 | null> {
   if (!企业版()) return null;
   const 们 = await 可记沟通项目们(我, 客户id);
-  if (们.可记.length === 1) return { 种: "单个", 项目名: 们.可记[0].name, 项目id: 们.可记[0].id, 出卡于: 现在 };
-  if (们.可记.length > 1) {
+  if (们.可记.length === 1) return { 种: "单个", 项目名: (await 名字打码器(我.id)).名(们.可记[0].name, 客户id), 项目id: 们.可记[0].id, 出卡于: 现在 };
+  // 一个在推的都记不了、有能记售后回访的交付结清项目：只有 1 个也要人点，不自动挂（T-1381）
+  const 售后 = !们.可记.length && 们.售后.length > 0;
+  const 列 = 售后 ? 们.售后 : 们.可记;
+  if (售后 || 列.length > 1) {
+    const 打 = await 名字打码器(我.id);
     return {
       种: "多个",
       选: {
         客户id,
-        项们: 们.可记.slice(0, 项目按钮上限).map((p) => ({ id: p.id, 名: p.name, 辅: p.阶段 ?? "", ...(p.建 ? { 建: p.建 } : {}) })),
-        更多: Math.max(0, 们.可记.length - 项目按钮上限),
+        项们: 列.slice(0, 项目按钮上限).map((p) => ({ id: p.id, 名: 打.名(p.name, 客户id), 辅: p.阶段 ?? "", ...(p.建 ? { 建: p.建 } : {}) })),
+        更多: Math.max(0, 列.length - 项目按钮上限),
         出卡于: 现在,
+        ...(售后 ? { 售后: true as const } : {}),
       },
     };
   }
-  return { 种: "不能", 话: await 飞书记不了话(我, 客户id) };
+  const 话 = await 飞书记不了话(我, 客户id);
+  const 没项目 = !们.总数 || (!们.在推数 && !们.公海数);
+  return { 种: "不能", 话, ...(没项目 && !们.可记.length && (await 能去建项目(我, 客户id)) ? { 建客户: 客户id } : {}) };
+}
+
+/** 看得到、不在公海、能给 TA 建项目（同客户页记沟通卡的判法）。只决定出不出链接，建项目时服务端照旧再判 */
+async function 能去建项目(我: SessionUser, 客户id: string): Promise<boolean> {
+  const c = await prisma.customer.findFirst({ where: { id: 客户id }, select: { pool: { select: { customerId: true } } } });
+  if (!c || c.pool) return false;
+  const 只读 = (await 同事的客户(defaultClient, 客户id)) && !(await 教练可建项目(defaultClient, 客户id));
+  return 能给客户建项目(我, await 权限组织(), 只读);
 }
 
 /** 点项目按钮时重核（纯函数，服务端读卡片态里存的清单）：返回项目 id 或一句原因 */

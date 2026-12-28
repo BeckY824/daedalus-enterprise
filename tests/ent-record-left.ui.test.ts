@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "record-left-boundaries", setup(b) { 时间线动
   stub(/(^|\/)(TaskForm|PlanForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|LinkedCustomers|NewProjectEntry)$/, "export default function Empty(){return null}");
   // 联系人组头和行经 ContactLinks 摆（D3 · 方案 A 的「⋯」在它里面）：桩照样把头和行摆出来，只是不给菜单
   stub(/(^|\/)ContactLinks$/, "export default function L(p){return <>{p.头?.(null)}{p.children}</>}");
-  stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({});export const ContactRemoveInline=()=>null;");
+  stub(/^\.\/useContactRemoval$/, "import React from 'react';import {ContactRemoveInline as Real} from '@/app/(app)/customers/[id]/useContactRemoval.tsx';export const useContactRemoval=()=>({});export const ContactRemoveInline=(p)=>window.__真删钮?<Real {...p}/>:null;");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
   stub(/(^|\/)pool-actions$/, "export const 放进公海=async()=>({ok:false}),领取=放进公海,撤销公海=放进公海,退回原因选项=async()=>[];");
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const patchCustomer=async(...a)=>{(window.__改??=[]).push(a);return{ok:true}};export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});"));
@@ -35,6 +35,7 @@ const plugin: Plugin = { name: "record-left-boundaries", setup(b) { 时间线动
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x)=>{window.__项目存={id,...x};return{ok:true,followUpId:'f1',自动推到:window.__推到}};"));
   stub(/^\.\/actions$/, `
     export const 读同客户上一条=async()=>({ok:true,复制:false});export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
+    export const deleteContact=async()=>({ok:false}),deleteUnassignedContact=deleteContact,detachContact=deleteContact,restoreContact=deleteContact,undoDetachContact=deleteContact;
     export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=async()=>window.__存回??{ok:true},deleteFollowUp=toggleTask;
     export const 转走项目预览of=async()=>({项目数:0,项目:[]});
   
@@ -98,12 +99,11 @@ it("企业版：联系人一人一卡，电话 / 邮箱 / 微信都在；电话�
     expect(await cards.nth(1).innerText()).toContain("138****8001");
     expect(await cards.nth(1).getByRole("link").count()).toBe(0);
     expect(await cards.nth(1).getByRole("button", { name: /^复制/ }).count()).toBe(0);
-    // 11-01 会议：未填一律写 —，悬停说没留联系方式
-    // 12-07 起联系人只显已填项：没填的收在卡内「展开没填的 N 项」里，点开才看到「联系方式 —」
-    expect(await cards.nth(2).innerText()).not.toMatch(/联系方式/);
-    await cards.nth(2).getByTestId("contact-info-more").click();
-    expect(await cards.nth(2).innerText()).toMatch(/联系方式\s*—/);
-    expect(await cards.nth(2).getByTitle("没留联系方式").count()).toBe(1);
+    // T-1207：一条联系方式都没有的常显「缺号码」（不收在「展开没填的 N 项」里），点它直接补填
+    expect(await cards.nth(2).innerText()).toMatch(/联系方式\s*缺号码/);
+    expect(await cards.nth(1).innerText()).not.toContain("缺号码");
+    await cards.nth(2).getByRole("button", { name: "给联系人 王五 补号码" }).click();
+    await page.getByRole("dialog").waitFor();
     // E-260 客户没有电话：资料卡不摆电话格（客户电话那格有老值也不摆）；联系方式子表里的旺旺号摆出来，10-29 起叫「阿里国际站ID」
     expect(await page.locator("[data-field='phone']").count()).toBe(0);
     expect(await page.getByText("ww_buyer").count()).toBe(1);
@@ -762,4 +762,32 @@ it("T-1107：390 宽「客户资料」是抬头下面可展开的一行，默认
     await page.setViewportSize({ width: 1280, height: 900 });
     expect(await 行.isVisible()).toBe(false);
   } finally { await page.close(); }
+});
+
+// T-1271：删、附件摆不摆认 联系人资格（和服务端 删除挡、改附件挡 同一把尺）
+const 人 = (id: string, 挂靠?: object) => ({ id, name: `人${id}`, position: null, phone: null, email: null, wechat: null, isPrimary: false, remark: null, updatedAt: "2000-01-01T00:00:00.000Z", 挂靠 });
+const 挂来 = (主客户Id: string) => ({ 主客户Id, 主客户名: "主客户", 能改: true });
+const 资格 = (删: boolean, 附件: boolean, 主客户附件改不了: string[] = []) => ({ 删, 附件, 主客户附件改不了 });
+async function 数(加: Record<string, unknown>) {
+  const page = await open(true, 1366, false, { contacts: [人("甲")], 联系人附件数: {}, ...加 });
+  try {
+    await page.evaluate(() => { (window as unknown as { __真删钮: boolean }).__真删钮 = true; });
+    await page.evaluate((a) => (window as unknown as { __render: (x: boolean, y: boolean, z: unknown) => void }).__render(true, false, a), { contacts: [人("甲")], 联系人附件数: {}, ...加, users: [] });
+    await page.waitForTimeout(200);
+    const n = (name: RegExp) => page.getByRole("button", { name }).count();
+    return { 删: await n(/^删除联系人 /), 移出: await n(/^移出联系人 /), 添加附件: await n(/ 的附件$/) };
+  } finally { await page.close(); }
+}
+it("T-1271 客户负责人：彻底删、移出、附件添加照旧", async () => {
+  expect(await 数({ 联系人资格: 资格(true, true) })).toEqual({ 删: 1, 移出: 1, 添加附件: 1 });
+});
+it("T-1271 只是项目负责人：没有彻底删，移出照旧，附件没有添加", async () => {
+  expect(await 数({ 联系人资格: 资格(false, false) })).toEqual({ 删: 0, 移出: 1, 添加附件: 0 });
+});
+it("T-1271 挂来的联系人：不给删；附件按主客户判", async () => {
+  expect(await 数({ contacts: [人("乙", 挂来("m1"))], 联系人资格: 资格(false, false) })).toEqual({ 删: 0, 移出: 0, 添加附件: 1 });
+  expect(await 数({ contacts: [人("乙", 挂来("m1"))], 联系人资格: 资格(true, true, ["m1"]) })).toEqual({ 删: 0, 移出: 0, 添加附件: 0 });
+});
+it("T-1271 切换视角：删、移出、附件添加都不摆", async () => {
+  expect(await 数({ 联系人资格: 资格(true, true), 视图中: true })).toEqual({ 删: 0, 移出: 0, 添加附件: 0 });
 });

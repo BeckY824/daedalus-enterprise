@@ -327,3 +327,83 @@ describe("改回进行中和确认取消同时点", () => {
     expect((await 钱()).cancelStatus).toBeNull();
   });
 });
+
+describe("取消且退完的单不能改成交付结清（T-1290）", () => {
+  const 结清 = { phase: "订单", node: 节, result: "交付结清" };
+  const 话退完 = "这单已经取消、款也退完了，不能改成「交付结清」；取消的单留在异常状态就行";
+  /** 收 10、确认退掉 退 */
+  async function 造(退: number, 补: Record<string, unknown> = {}) {
+    await 建项目({ balanceSettled: true, acceptancePassed: true, result: "异常状态", exceptionCategoryId: "dispute-cancel", ...补 });
+    const { id } = await 项();
+    const 款 = await raw.entProjectPayment.create({ data: { projectId: id, paidAt: 现在, currency: "CNY", amount: 10, confirmedAt: 现在 } });
+    if (退) await raw.entRefund.create({ data: { projectId: id, kind: "取消订单", paymentId: 款.id, amount: 退, currency: "CNY", status: "已确认", byUserId: 甲.id, createdAt: 现在 } });
+    await raw.entProjectFinance.create({ data: { projectId: id, preShipped: true } });
+    return id;
+  }
+  it("预检和改节点都拦，项目不动", async () => {
+    const id = await 造(10);
+    expect(await 以(甲, () => 看板推进预检(id, 结清, "改进程"))).toEqual({ ok: false, error: 话退完 });
+    expect(await 以(甲, () => 改项目节点(id, 结清))).toEqual({ ok: false, error: 话退完 });
+    expect((await 项()).result).toBe("异常状态");
+  });
+  it.each([["只退了一部分", 4, {}], ["没退过", 0, {}], ["退完但不是取消类异常", 10, { exceptionCategoryId: null }]] as const)("%s：照旧能结清", async (_, 退, 补) => {
+    const id = await 造(退, 补);
+    await 成(以(甲, () => 改项目节点(id, 结清)));
+    expect((await 项()).result).toBe("交付结清");
+  });
+  const 话未收 = "这单已经取消，系统里没有登记过到账，不能改成「交付结清」；要是点错了，先改回进行中再结清";
+  const 话待确认 = "这单已经取消，退款还在等确认，不能改成「交付结清」；取消的单留在异常状态就行";
+  const 拦 = async (id: string, 话: string) => expect(await 以(甲, () => 改项目节点(id, 结清))).toEqual({ ok: false, error: 话 });
+  it("一分没收过、约定留 0：也拦", async () => {
+    await 建项目({ balanceSettled: true, acceptancePassed: true, result: "异常状态", exceptionCategoryId: "void" });
+    const { id } = await 项();
+    await raw.entProjectFinance.create({ data: { projectId: id, preShipped: true, cancelStatus: "已核", cancelKeepAmount: 0 } });
+    await 拦(id, 话未收);
+  });
+  it("全额退款还在等确认：按已退算，提示写退款还在等确认", async () => {
+    const id = await 造(10);
+    await raw.entRefund.updateMany({ data: { status: "待确认" } });
+    await 拦(id, 话待确认);
+  });
+  it("约定留了款：净收款是 0 也照旧能结清", async () => {
+    const id = await 造(10);
+    await raw.entProjectFinance.update({ where: { projectId: id }, data: { cancelStatus: "已核", cancelKeepAmount: 3 } });
+    await 成(以(甲, () => 改项目节点(id, 结清)));
+  });
+  it("平台单有确认过的到账：算收过钱，没约定留款也能结清（纠纷取消、财务还没确认）", async () => {
+    await 建项目({ balanceSettled: true, acceptancePassed: true }); await 取消掉(true);
+    const { id } = await 项();
+    await raw.entProjectFinance.update({ where: { projectId: id }, data: { preShipped: true, cancelStatus: null, cancelKeepAmount: null } });
+    await 成(以(甲, () => 改项目节点(id, 结清)));
+  });
+  const 加款 = (id: string, amount: number, currency: string) => raw.entProjectPayment.create({ data: { projectId: id, paidAt: 现在, currency, amount } });
+  const 加退 = (id: string, paymentId: string, amount: number, currency: string, status: string) => raw.entRefund.create({ data: { projectId: id, kind: "取消订单", paymentId, amount, currency, status, byUserId: 甲.id, createdAt: 现在 } });
+  it("多币种：美元没退能结清；美元退款在等确认就拦", async () => {
+    const id = await 造(10);
+    const k = await 加款(id, 5, "USD");
+    await 加退(id, k.id, 5, "USD", "待确认");
+    await 拦(id, 话待确认);
+    await raw.entRefund.deleteMany({ where: { currency: "USD" } });
+    await 成(以(甲, () => 改项目节点(id, 结清)));
+  });
+  it.each(["已退回", "已撤回"])("退款单%s不算退：能结清", async (st) => {
+    const id = await 造(0);
+    const k = await raw.entProjectPayment.findFirstOrThrow();
+    await 加退(id, k.id, 10, "CNY", st);
+    await 成(以(甲, () => 改项目节点(id, 结清)));
+  });
+  it("老单没登记过回款：话里指路，先改回进行中再结清就成", async () => {
+    const id = await 造(0);
+    await raw.entProjectPayment.deleteMany();
+    await 拦(id, 话未收);
+    await 成(以(甲, () => 改项目节点(id, { ...结清, result: null })));
+    await 成(以(甲, () => 改项目节点(id, 结清)));
+  });
+  it("平台到账作废了：不算收过钱，拦", async () => {
+    await 建项目({ balanceSettled: true, acceptancePassed: true }); await 取消掉(true);
+    const { id } = await 项();
+    await raw.entProjectFinance.update({ where: { projectId: id }, data: { preShipped: true, cancelStatus: null, cancelKeepAmount: null } });
+    await raw.entPlatformReceipt.updateMany({ data: { voidedAt: 现在 } });
+    await 拦(id, 话未收);
+  });
+});

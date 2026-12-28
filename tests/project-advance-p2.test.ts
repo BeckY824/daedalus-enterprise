@@ -15,7 +15,8 @@ import { resetDb } from "./reset";
 import { 改节点, 改项目, 记项目沟通, 终止进程, 异常类别字典, 只有负责人改进程 } from "@/lib/project/db";
 import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 是占位值, 还差, type 必填数据 } from "@/lib/project/required";
-import { 终止结局 } from "@/lib/project/nodes";
+import { 终止结局, 下一步, 是往前推 } from "@/lib/project/nodes";
+import { 认目标 } from "@/lib/agent/project-proposals";
 import { 企业版字典 } from "@/lib/project/stage-dict";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
@@ -64,7 +65,51 @@ describe("企业版推进 / 终止（P2）", () => {
     await setSetting("enterprise.rule.org_scope", true);
     await 设(规则());
   });
+
+  it("订单阶段停在不属于本阶段的进程（签订合同）：能终止、能撤回原位；改到别阶段的进程说清怎么办（T-1375）", async () => {
+    await 异常类别字典();
+    const p = await 项目({ phase: "订单", node: "签订合同" });
+    expect(await 终止进程(成员, p.id, { categoryId: "stalled" })).toMatchObject({ ok: true });
+    expect(await 现(p.id)).toMatchObject({ phase: "订单", node: "签订合同", result: "异常状态" });
+    expect(await 改节点(成员, p.id, { phase: "订单", node: "签订合同", result: null })).toMatchObject({ ok: true, 变了: true });
+    expect(await 现(p.id)).toMatchObject({ phase: "订单", node: "签订合同", result: null });
+    const 错 = await 改节点(成员, p.id, { phase: "订单", node: "首款到账" });
+    expect(错).toMatchObject({ ok: false, error: expect.stringContaining("订单阶段的进程是：生产备货") });
+  });
   afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("停在别阶段节点的单：下一步（页面和 X³ 同源）是订单第一个进程；最后一个进程仍只剩定结局（T-1375）", async () => {
+    const 首 = 企业版字典.节点们.订单[0];
+    const 停 = { phase: "订单", node: "签订合同" };
+    expect(下一步(停, 企业版字典)).toEqual({ phase: "订单", node: 首 });
+    expect(认目标("下一步", 停, 企业版字典)).toEqual({ ok: true, 到: { phase: "订单", node: 首 } });
+    expect(认目标("下一步", { phase: "订单", node: 企业版字典.节点们.订单.at(-1)! }, 企业版字典)).toMatchObject({ ok: false, error: expect.stringContaining("只剩定结局") });
+    const p = await 项目(停);
+    expect(await 改节点(成员, p.id, { phase: "订单", node: 首 })).toMatchObject({ ok: true, 变了: true });
+    expect(await 现(p.id)).toMatchObject({ phase: "订单", node: 首, result: null });
+  });
+
+  it("停在签订合同的单往前推和正常单一样查：必填、仅上级推、跳格、带结局挪格；改回不算往前（T-1375）", async () => {
+    const [首, 二] = 企业版字典.节点们.订单;
+    const 停 = { phase: "订单", node: "签订合同" };
+    expect(是往前推({ phase: "订单", node: 首 }, 停, 企业版字典)).toBe(true);
+    expect(是往前推(停, { phase: "订单", node: 首 }, 企业版字典)).toBe(false);
+    expect(是往前推(停, 停, 企业版字典)).toBe(false);
+    await 异常类别字典();
+    const p = await 项目(停);
+    await 设(规则({ 推进权限: "负责人可推" }, { 签订合同: ["合同附件"] }));
+    expect(await 改节点(成员, p.id, { phase: "订单", node: 首 })).toMatchObject({ ok: false, error: expect.stringContaining("合同附件") });
+    expect(await 改节点(成员, p.id, { phase: "订单", node: 二 })).toMatchObject({ ok: false, error: expect.stringContaining(`只能先推到「${首}」`) });
+    // 终止、改回原位不算往前推，缺必填也能做
+    expect(await 终止进程(成员, p.id, { categoryId: "stalled" })).toMatchObject({ ok: true });
+    expect(await 改节点(成员, p.id, { ...停, result: null })).toMatchObject({ ok: true, 变了: true });
+    await 设(规则({ 推进权限: "仅上级推" }));
+    expect((await 改节点(成员, p.id, { phase: "订单", node: 首 })).ok).toBe(false);
+    expect(await 现(p.id)).toMatchObject(停);
+    await 设(规则({ 推进权限: "负责人可推" }));
+    expect(await 改节点(成员, p.id, { phase: "订单", node: 首 })).toMatchObject({ ok: true, 变了: true });
+    expect((await 改节点(成员, p.id, 停)).ok).toBe(false);
+  });
 
   describe("需求状态补全期已去掉（E-1107 第 4 题）：一律按「关」", () => {
     const 往前 = { phase: "线索", node: "线索验证" };

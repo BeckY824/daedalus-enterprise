@@ -2,6 +2,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 是岗位账号 } from "@/lib/enterprise/finance-people";
+import { 企业版 } from "@/lib/enterprise/switch";
 
 /**
  * MCP 接入令牌。
@@ -43,7 +44,8 @@ export async function 撤销令牌(): Promise<void> {
  * 生成令牌的那个人被停用之后，这把钥匙一起作废——他已经不该有权限了。
  */
 export async function 认令牌(给的: string | null | undefined): Promise<{ id: string; name: string } | null> {
-  if (!给的) return null;
+  // 企业版每人一把自己的钥匙（ent-keys.ts），这把共用的不再认（T-1029）
+  if (!给的 || 企业版()) return null;
   const 存的 = await 读令牌();
   if (!存的) return null;
   const a = Buffer.from(给的);

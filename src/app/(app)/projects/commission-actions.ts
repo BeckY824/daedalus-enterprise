@@ -55,8 +55,8 @@ export async function 存项目底价(projectId: string, 底价: number | null, 
     }
     if (!r.ok) return r;
     // 节点必填配了「底价」：填上就齐了的照别的必填一样推一格（T-0610）
-    const 自动推到 = r.变了 && r.后 != null ? await 填底价后推进(me, projectId) : [];
-    return { ok: true as const, 变了: r.变了, 固定了: !!r.固定了, ...(自动推到.length ? { 自动推到 } : {}) };
+    const 推 = r.变了 && r.后 != null ? await 填底价后推进(me, projectId) : {};
+    return { ok: true as const, 变了: r.变了, 固定了: !!r.固定了, ...推 };
   } catch (e) { return 不在了(e); }
 }
 

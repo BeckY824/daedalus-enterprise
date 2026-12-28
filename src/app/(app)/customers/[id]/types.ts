@@ -63,6 +63,8 @@ export type FollowUpRow = {
 
 export type ContactRow = {
   id: string;
+  /** T-1359：现在谁在跟（lib/enterprise/contact-holder.ts）；只有企业版、本客户自己的联系人带 */
+  联系人负责人?: string;
   name: string;
   position: string | null;
   phone: string | null;
@@ -73,6 +75,8 @@ export type ContactRow = {
   /** 编辑框的版本号（排查 D3） */
   updatedAt: string;
   /** 未归属联系人的原归属和移出时身份。空值表示旧记录未保留该信息。 */
+  /** 原客户这会儿的关键联系人名字（没有为空）：挂回表单用 */
+  现关键?: string | null;
   fromCustomerId?: string | null;
   wasPrimary?: boolean | null;
   /** 企业版联系人改版（2026-10-29，定稿 P5 第 24 条，迁移 073）。老调用方没给就当没填 */
@@ -140,6 +144,8 @@ export type RecordProps = {
    * 不给 = 摆（团队版、旧夹具）。公海、全只读另由联系人只读收起。编辑笔、删除不看它
    */
   能改联系人?: boolean;
+  /** T-1271：彻底删、附件的资格（同服务端 删除挡、改附件挡）；null = 不另收紧 */
+  联系人资格?: { 删: boolean; 附件: boolean; 主客户附件改不了: string[] } | null;
   /** 设了「只看某人」的人（T-0920）：「新建待办」灰着、悬停写这句（服务端 客户事项挡 同一句）；不给 = 照常能点 */
   待办挡话?: string;
   /** 公海客户摆不摆「领取」（11-03 D3-7 ④：没设业务角色的不摆；服务端 claim 另拦）。默认摆 */
@@ -294,9 +300,9 @@ export type RecordProps = {
   customer: CustomerRow;
   contacts: ContactRow[];
   contracts: ContractRow[];
-  tasks: { id: string; title: string; dueAt: string | null; dueHasTime?: boolean | null; done: boolean; /** 搬过来的：原负责人姓名（E-597 四.3） */ 接手自?: string; /** E-1005：同事名下的待办，客户负责人只能看（不给 = 可动） */ 他人?: boolean; 可操作?: boolean; /** 服务端不让改删（本人名下的仍可勾完成） */ 可改删?: boolean; 标签?: string }[];
+  tasks: { id: string; 项目?: string; title: string; dueAt: string | null; dueHasTime?: boolean | null; done: boolean; /** 搬过来的：原负责人姓名（E-597 四.3） */ 接手自?: string; /** E-1005：同事名下的待办，客户负责人只能看（不给 = 可动） */ 他人?: boolean; 可操作?: boolean; /** 服务端不让改删（本人名下的仍可勾完成） */ 可改删?: boolean; 标签?: string }[];
   /** updatedAt：编辑框的版本号（J-105） */
-  plan: { id: string; subject: string; plannedAt: string; plannedHasTime?: boolean | null; method: string; updatedAt: string; /** E-560：负责人不是我的 = 淡显只读（系统管理员 可操作 仍为真） */ 他人?: boolean; 可操作?: boolean; 可改删?: boolean; 标签?: string | null } | null;
+  plan: { id: string; 项目?: string; subject: string; plannedAt: string; plannedHasTime?: boolean | null; method: string; updatedAt: string; /** E-560：负责人不是我的 = 淡显只读（系统管理员 可操作 仍为真） */ 他人?: boolean; 可操作?: boolean; 可改删?: boolean; 标签?: string | null } | null;
   followUps: FollowUpRow[];
   followUpsHasMore?: boolean;
   /** 市场成员看已分给销售的客户（P-看-20，E-585 按记录人分）：已分出去的项目上别人记的沟通（自己记的照常给）不给正文、截图、附件，只给条数和最近一次时间（ISO）；没有被遮的 = null */
@@ -311,9 +317,9 @@ export type RecordProps = {
   /** 「跟进」菜单里「转让」用：转让原因字典 + 我是谁（同客户列表 useTransferConfirm） */
   转让原因?: { 选项: string[]; 自己: string; 门槛?: import("@/lib/enterprise/reason-text").原因门槛 };
   /** 1212A-70c：转让框只列和这位客户同线的人（服务端算好的）；可选 = null 不筛，话 = 筛完没人的原因 */
-  转让同线?: { 可选: string[] | null; 话: string | null };
+  转让同线?: { 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> };
   /** 企业版只用项目（P14 第 2 条）：待办卡里摆的跟进计划，这位客户所有没完成的（只读，到计划页去办）。不给 = 别的版本 */
-  待办计划?: { id: string; subject: string; plannedAt: string | null; plannedHasTime?: boolean | null; 接手自?: string; 他人?: boolean; 可操作?: boolean; 标签?: string | null }[];
+  待办计划?: { id: string; 项目?: string; subject: string; plannedAt: string | null; plannedHasTime?: boolean | null; 接手自?: string; 他人?: boolean; 可操作?: boolean; 标签?: string | null }[];
   /** 同事在他们项目上排的、我看不到的待办计划条数（P-看-12、P-界面-62：只给个数，不给标题、负责人、链接） */
   同事待办数?: number;
   users: 可选成员[];

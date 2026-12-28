@@ -88,8 +88,8 @@ describe("到期提醒（铃铛链接）", () => {
     const 售后 = await 计划(c, 甲.id, 交付了);
     const 普通 = await 计划(c, 甲.id, null);
     await 到期提醒扫一遍(今早);
-    expect(await 链接(售后)).toBe(`/projects/${交付了}`);
-    expect(await 链接(普通)).toBe(`/projects/${在推}`);
+    expect(await 链接(售后)).toBe(`/projects/${交付了}?focus=plan:${售后}`);
+    expect(await 链接(普通)).toBe(`/projects/${在推}?focus=plan:${普通}`);
   });
 
   it("核不过（项目撤回了交付结清 / 我看不到）：不去无关的在推项目，我是客户负责人去客户页", async () => {

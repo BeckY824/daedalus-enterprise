@@ -27,6 +27,7 @@ import { 有业务角色, 是系统管理员, 能改后台设置, 只读角色, 
 import { 条线范围of } from "./line-viewer";
 import { 通知文字打码, 文件名打码 } from "./notice-mask";
 import { 新建话术, 业务线们 } from "./script-lib";
+import { 录音提名驳回通知 } from "./notice-recording-rejected";
 import type { 线部门 } from "./assign-line";
 
 /** 录音加精开着：话术库（script-library）和录音加精（recording-star）两个能力开关都显式开才算开，任一关着都不可用 */
@@ -146,7 +147,7 @@ async function 读录音(attachmentId: string) {
   return a as typeof a & { followUpId: string };
 }
 
-export type 按钮状态 = { 星id: string | null; 状态: 加精状态 | null; 能提名: boolean; 能撤销: boolean; 提名人: string | null; 已提名天: number | null };
+export type 按钮状态 = { 星id: string | null; 状态: 加精状态 | null; 能提名: boolean; 能撤销: boolean; 提名人: string | null; 已提名天: number | null; 驳回理由: string | null };
 
 /** 已确认、但话术已被删（软删）：录音回到「没提名」，能再提名（恢复话术若以后有，条件不成立，状态自然跟着回来；驳回不在此列） */
 async function 话术已删(s: { status: string; scriptId: string | null }): Promise<boolean> {
@@ -171,6 +172,8 @@ export async function 读按钮状态(me: 谁, org: 组织 | null, attachmentId:
   const 状态 = 删了 ? null : ((s?.status as 加精状态 | undefined) ?? null);
   return {
     星id: s?.id ?? null, 状态, 提名人, 已提名天: null,
+    // 只给提名人本人：没写理由也给一句
+    驳回理由: s?.status === "驳回" && s.nominatorId === me.id ? s.rejectNote || "没写理由" : null,
     能提名: 摆提名(me, org) && (!s || s.status === "撤销" || 删了),
     能撤销: !!s && s.status === "待确认" && (s.nominatorId === me.id || 是系统管理员(me, org)),
   };
@@ -241,6 +244,7 @@ export async function 驳回提名(me: 人, org: 组织 | null, starId: string, 
   const n = await 加精写(() => prisma.entRecordingStar.updateMany({ where: { id: s.id, status: "待确认" }, data: { status: "驳回", decidedById: me.id, decidedAt: 现在, rejectNote: 说 || null } }));
   if (n.count !== 1) return { ok: false, error: "这条提名已经处理过了，刷新看看" };
   await recordAudit({ user: me, action: "update", entity: "EntRecordingStar", entityId: s.id, summary: "驳回录音加精提名" });
+  await 录音提名驳回通知(me.id, s, 说);
   return { ok: true };
 }
 
@@ -300,6 +304,8 @@ export type 待确认行 = {
   默认业务线: "内贸" | "外贸" | null; 进度: 进度;
   /** 我能撤销这条提名（提名人本人或系统管理员，同 撤销提名 的判定）；页面只对能撤销的人显示按钮 */
   能撤销: boolean;
+  /** 是我自己提名的（驳回框据此不说「提名人会收到通知」） */
+  本人提名: boolean;
 };
 
 /** 待确认页签：我提名的 + 我是确认人的，并且看得到那条录音（看不到的不列）；最近的在前（按这一次提名的时间：待确认的行只有提名 / 重提会动它，重提后 updatedAt 就是重提的时刻，不用第一次建行的 createdAt），最多 100 条 */
@@ -316,7 +322,7 @@ export async function 查待确认(me: 谁, org: 组织 | null, 可见: 可见�
     const f = await prisma.followUp.findFirst({ where: { id: s.followUpId }, select: { customerId: true } });
     const c = f?.customerId ? await prisma.customer.findUnique({ where: { id: f.customerId }, select: { name: true } }) : null;
     const u = await prisma.user.findUnique({ where: { id: s.nominatorId }, select: { name: true } });
-    出.push({ id: s.id, attachmentId: s.attachmentId, 录音名: 文件名打码(a?.name ?? "录音"), 提名人: u?.name ?? "—", 理由: s.note, 提名于: s.updatedAt.toISOString(), 客户: c?.name ?? "—", 默认业务线: await 默认业务线(s.followUpId), 进度: 进, 能撤销: s.nominatorId === me.id || 是系统管理员(me, org) });
+    出.push({ id: s.id, attachmentId: s.attachmentId, 录音名: 文件名打码(a?.name ?? "录音"), 提名人: u?.name ?? "—", 理由: s.note, 提名于: s.updatedAt.toISOString(), 客户: c?.name ?? "—", 默认业务线: await 默认业务线(s.followUpId), 进度: 进, 能撤销: s.nominatorId === me.id || 是系统管理员(me, org), 本人提名: s.nominatorId === me.id });
   }
   return 出;
 }

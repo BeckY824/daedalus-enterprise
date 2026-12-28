@@ -14,7 +14,7 @@ import { 老单吗 } from "./stage-db";
 import { 读应收 } from "./stage-receivable";
 import { 读可退 } from "./stage-view-db";
 import { 是减款, 已取消项目 } from "./refund-new";
-import { 是待核取消 } from "./cancel-pending";
+import { 能核取消 } from "./cancel-pending";
 import type { Prisma } from "@/generated/prisma";
 
 export type 退款条 = {
@@ -31,7 +31,7 @@ export type 退款卡数据 = {
   /** 缺汇率算不出能退多少时的话 */
   缺: string | null;
   变更们: { id: string; 名: string }[];
-  取消: null | { 已核: boolean; 留下: number | null; 币: string; 能确认: boolean; 能改: boolean };
+  取消: null | { 丢单?: true; 已核: boolean; 留下: number | null; 币: string; 能确认: boolean; 能改: boolean };
 };
 
 export async function 读退款卡(me: SessionUser, projectId: string): Promise<退款卡数据 | null> {
@@ -46,7 +46,7 @@ export async function 读退款卡(me: SessionUser, projectId: string): Promise<
     prisma.entProjectPayment.findMany({ where: { projectId, confirmedAt: { not: null } }, select: { id: true, paidAt: true, currency: true, amount: true, payerName: true } }),
   ]);
   if (!p) return null;
-  const 普通 = !f?.platformOrder, 已核 = 普通 && f?.cancelStatus === "已核", 取消了 = 普通 && (已核 || (已取消项目(p) && (await 是待核取消(projectId))));
+  const 普通 = !f?.platformOrder, 已核 = 普通 && f?.cancelStatus === "已核", 取消了 = 普通 && (已核 || (已取消项目(p) && (await 能核取消(projectId))));
   if (!单们.length && !款们.length && !取消了) return null;
 
   const 财 = 能办("财务", me, org), 公海 = !!p.pooledAt;
@@ -77,7 +77,7 @@ export async function 读退款卡(me: SessionUser, projectId: string): Promise<
     const 应 = 已核 ? null : await 读应收(tx, projectId);
     const 行 = 应 && 应 !== "平台单" ? 应.行们 : null;
     取消 = {
-      已核, 留下: 已核 ? f!.cancelKeepAmount : null,
+      ...(p.result === "丢单" ? { 丢单: true as const } : {}), 已核, 留下: 已核 ? f!.cancelKeepAmount : null,
       币: (已核 ? f!.cancelKeepCurrency : 行?.length === 1 ? 行[0].币种 : null) || 合同格币种(p) || 默认币种,
       能确认: !已核 && 财 && !公海, 能改: 已核 && 财 && !公海,
     };

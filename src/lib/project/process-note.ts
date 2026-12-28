@@ -3,6 +3,7 @@
  * 只写 EntProjectNote 这一张表：项目、客户、沟通一个字不动，所以跟进计时、下一步时间、回收、有效跟进、自动推进都不受影响。
  * 谁能记 = 谁能在这个项目上记沟通；谁能看 = 谁能看这个项目的沟通（load.ts 传进来）。
  */
+import { 记卡记号 } from "@/lib/enterprise/ai-card-once";
 import { prisma } from "@/lib/prisma";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -19,15 +20,15 @@ export type 进程输入 = { kind: string; content: string; occurredAt?: string 
 
 const 不在了 = "这个项目已经不在了，刷新看看";
 
-async function 能记(me: 谁, projectId: string): Promise<{ node: string; name: string } | { error: string }> {
+async function 能记(me: 谁, projectId: string): Promise<{ node: string; name: string; customerId: string } | { error: string }> {
   if (!能力(能力表.项目)) return { error: "项目进程是企业版的功能" };
-  const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, node: true, ownerId: true, pooledAt: true, result: true, awaitAssignAt: true } });
+  const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, node: true, customerId: true, ownerId: true, pooledAt: true, result: true, awaitAssignAt: true } });
   if (!p) return { error: 不在了 };
   if (p.pooledAt) return { error: "这个项目在公海里，先领取再记" };
   if (p.result) return { error: `这个项目已经结束（${p.result}），不能记项目进程` };
   const [org, 组员] = await Promise.all([权限组织(), prisma.projectMember.findUnique({ where: { projectId_userId: { projectId: p.id, userId: me.id } }, select: { inviteStatus: true } })]);
   if (!能往项目记沟通(me, p, org, 组员?.inviteStatus)) return { error: "只有项目负责人、项目组成员、老板或主管能记" };
-  return { node: p.node, name: p.name };
+  return { node: p.node, name: p.name, customerId: p.customerId };
 }
 
 function 认内容(x: 进程输入): { kind: string; content: string } | { error: string } {
@@ -47,7 +48,11 @@ export async function 记项目进程(me: 谁, projectId: string, input: 进程�
   const at = input.occurredAt ? parseDateInput(input.occurredAt) : now;
   if (!at) return { ok: false, error: "时间格式不对" };
   if (at.getTime() > now.getTime() + 60_000) return { ok: false, error: "时间不能晚于现在" };
-  const 行 = await prisma.entProjectNote.create({ data: { projectId, ...好, node: 项.node, ownerId: me.id, occurredAt: at, createdAt: now } });
+  const 行 = await prisma.$transaction(async (tx) => {
+    const 新 = await tx.entProjectNote.create({ data: { projectId, ...好, node: 项.node, ownerId: me.id, occurredAt: at, createdAt: now } });
+    await 记卡记号(tx, me.id, { 记录: 新.id, 客户: 项.customerId, 项目: projectId, 进程: true }); // AI 卡只落一次（T-1361）
+    return 新;
+  });
   return { ok: true, id: 行.id, 项目名: 项.name };
 }
 

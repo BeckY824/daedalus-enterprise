@@ -341,3 +341,15 @@ it("只给合计的人：就算数据里误带了算式和快照，藏底价时�
   await page.getByText("实际提成已固定").waitFor();
   await 看();
 }, "__卡"));
+
+it("提成卡：固定后换过负责人，标签写「固定时的负责人」，改分配不出时说明找谁；没换过的不变", () => 用(async (page) => {
+  await page.getByText("项目负责人", { exact: true }).waitFor();
+  expect(await page.getByText("固定时的负责人").count()).toBe(0);
+  expect(await page.getByText("分配请总管理改").count()).toBe(0);
+  await 画图(page, "__卡", [{ 换过负责人: true, 能改: false }]);
+  await page.getByText("固定时的负责人", { exact: true }).waitFor();
+  await page.getByText("负责人换过，分配请总管理改").waitFor();
+  await 画图(page, "__卡", [{ 换过负责人: true, 能改: true }]);
+  await page.getByRole("button", { name: "改分配" }).waitFor();
+  expect(await page.getByText("分配请总管理改").count()).toBe(0);
+}, "__卡"));

@@ -18,7 +18,7 @@ import { 统计起算客户条件 } from "../enterprise/stats-start";
 import type { ToolContext } from "./tool-context";
 import { 公海页位数 } from "./pool-page-scope";
 import { statusLabel } from "../business-config";
-import { FOLLOW_STATUSES } from "../constants";
+import { DECISION_STATUSES, FOLLOW_STATUSES } from "../constants";
 
 const 不只本人 = /我们|咱们|团队|下属|手下|同事|部门|小组|我这?组|大家|别人|他人|其他人|所有人|全公司|公司|公海|每个|各|谁|看得?[到见]|能看|可见|权限|排名|对比|相比|建的|建档|创建|录的|录入|导入/;
 const 我负责 = { 条件: (我: string) => ({ salesOwnerId: 我, pool: { is: null } }) satisfies Prisma.CustomerWhereInput };
@@ -83,8 +83,63 @@ export const 查客户表口径 = (ctx: Pick<ToolContext, "userId" | "问题" | 
 /** 问自己查出 0 位时给人看的话（run.ts 空查询照这句答，不说「未找到」）；起算话 = 起算说明话，设了数据核算起始时间时要说明从哪天起算，不然人以为名下真没有 */
 export const 本人零位话 = (带条件: boolean, 起算话 = ""): string => `${带条件 ? "您负责的客户里，符合这次条件的有" : "您负责的客户有"} 0 位（不含公海）${起算话}。`;
 
-/** 跟进状态写了个没有的值：说写错了，不照着查出「0 位」（T-1236）。query_records 那边由 query.ts 的取值表挡 */
-export function 跟进状态写错(写的: string, 值: string, b: Parameters<typeof statusLabel>[0]) {
-  if (!值 || (FOLLOW_STATUSES as readonly string[]).includes(值)) return null;
-  return { summary: "跟进状态写错了", data: { error: `跟进状态没有「${写的}」这个取值，这次没有查。只能是：${FOLLOW_STATUSES.map((v) => statusLabel(b, v)).join(" / ")}。用正确的值再查；认不准就告诉用户这个状态写错了，不要说查到 0 位` } };
+/** 跟进状态（决策状态同样）写了个没有的值：说写错了，不照着查出「0 位」（T-1236）。query_records 那边由 query.ts 的取值表挡 */
+export function 跟进状态写错(写的: string, 值: string, b: Parameters<typeof statusLabel>[0], 类: "跟进状态" | "决策状态" = "跟进状态") {
+  const 可选: readonly string[] = 类 === "跟进状态" ? FOLLOW_STATUSES : DECISION_STATUSES;
+  if (!值 || 可选.includes(值)) return null;
+  return { summary: `${类}写错了`, data: { error: `${类}没有「${写的}」这个取值，这次没有查。只能是：${可选.map((v) => statusLabel(b, v)).join(" / ")}。用正确的值再查；认不准就告诉用户这个状态写错了，不要说查到 0 位` } };
+}
+
+const 开头 = String.raw`^(?:(?:请问|请|麻烦|帮我|给我|列一下|列出|列下|看一下|看看|看下|查一下|查下|查查)[，,\s]*)*`;
+const 状态段 = String.raw`跟进状态(?:是|为)\s*[「“"']?([^「」“”"'，,。；;？?！!、\s]{2,8}?)[」”"']?`;
+const 问名单 = "(?:(?:都)?(?:有哪些|有哪几位|有几位|有几个|有多少(?:位|个)?|是哪些|是谁|有谁)(?:呢|啊|呀)?)";
+const 句末 = String.raw`[？?。！!\s]*$`;
+const 客 = "(?:我(?:的|名下的?)?)?(?:客户|学员)";
+/** 整句只是按跟进状态问名单这一类才认（几种语序）；带别的条件、两件事的不接 */
+const 状态问们 = [
+  `(?:我(?:的|名下的?)?)?${状态段}的(?:客户|学员)${问名单}?`,
+  `(?:有哪些|有哪几位|哪些|哪几位)${客}的?${状态段}的?(?:呢|啊|呀)?`,
+  `${客}(?:里|中|当中)[，,]?${状态段}的${问名单}`,
+].map((句) => new RegExp(`${开头}${句}${句末}`));
+/** 不是在报一个状态字：问空值、否定、几个状态一起问 */
+const 不是状态字 = /空|什么|哪|啥|不|非|否|没|或|和|跟(?!进)|与|及|还/;
+/** 只差一个字：错一个、漏一个、多一个 */
+function 差一个字(a: string, b: string) {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i += 1;
+  return a.slice(i + (a.length >= b.length ? 1 : 0)) === b.slice(i + (b.length >= a.length ? 1 : 0));
+}
+
+/** 报的这个状态字现有叫法里没有：给出叫法和差一个字的几个；不像状态字、里面带着现有状态名（多半后面还粘着条件）= null */
+function 写错的状态字(字: string | undefined, b: Parameters<typeof statusLabel>[0]) {
+  const 写的 = 字?.replace(/状态$/, "");
+  if (!写的 || 不是状态字.test(写的) || /^(?:正)?在/.test(写的)) return null; // 「正在跟进」是口语，不是写错字
+  const 叫法: string[] = FOLLOW_STATUSES.map((v) => statusLabel(b, v));
+  if ([...FOLLOW_STATUSES, ...叫法].some((v) => 写的.includes(v) || v === `${写的}状态`)) return null;
+  return { 写的, 叫法, 近: 叫法.filter((v) => 差一个字(写的, v)) };
+}
+
+/** 话里任意位置的「跟进状态是Y」 */
+const 原话状态 = new RegExp(`${状态段}(?=的|客户|学员|[，,。；;？?！!、\\s]|$)`);
+/** 原话状态写错一个字、模型改成对的值去查（T-1416）：查照查，回给模型的结果里写明，要它答的时候说出来 */
+export function 原话状态注(问: string | undefined, 参数: unknown, b: Parameters<typeof statusLabel>[0]): string | null {
+  const 认 = 写错的状态字(原话状态.exec(问 ?? "")?.[1], b);
+  if (!认) return null;
+  const 传 = JSON.stringify(参数 ?? {});
+  const 改成 = 认.近.find((v) => 传.includes(v) || 传.includes(FOLLOW_STATUSES[认.叫法.indexOf(v)]));
+  return 改成 ? `原话写的是「${认.写的}」，没有这个状态，这里按「${改成}」查的。回答里要把这一点说出来` : null;
+}
+
+/**
+ * 问话里跟进状态写错了字：程序直接说没有这个状态，不查（T-1371）。
+ * 工具那层的 跟进状态写错() 只看模型传的参数，模型换个参数或自己改成别的值，就答成「0 位」
+ */
+export function 状态写错直答(问: string, b: Parameters<typeof statusLabel>[0]): string | null {
+  const 序 = 状态问们.findIndex((式) => 式.test(问.trim()));
+  const 认 = 写错的状态字(状态问们[序]?.exec(问.trim())?.[1], b);
+  // 第一种语序之后的两种更口语，状态后面容易粘着条件（「昨天改的」）：只有差一个字才直说，其余交给模型
+  if (!认 || (序 > 0 && !认.近.length)) return null;
+  const { 写的, 叫法, 近 } = 认;
+  return `没有「${写的}」这个跟进状态，这次没查。${近.length ? `是不是${近.map((v) => `「${v}」`).join("或")}？` : ""}\n\n跟进状态只有这几个：${叫法.join("、")}。`;
 }

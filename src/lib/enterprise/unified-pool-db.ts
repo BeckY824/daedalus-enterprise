@@ -57,8 +57,10 @@ import {
 
 import { 客户显名 } from "./customer-title";
 import { 号码型名打码, 名字数字串, 公海分段名中, 名整号SQL } from "@/lib/pool-phone-mask";
+import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 还在冷却 } from "@/lib/enterprise/pool-cooldown";
+import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
 /**
  * 改前（11-14 以前）客户公海、项目公海各最多取这么多（按入池时间新的在前），更早入池的搜不到、也不进各池的数。
  * 现在不再截：客户行在库里筛、数、分页（unified-pool-sql.ts），项目行、渠道名单的行量小，全取。只留给 tests/helpers 里改前的写法对拍用
@@ -147,6 +149,7 @@ function 公海展示行(r: 公海行): 公海行 {
     ...(r.客户简称 !== undefined ? { 客户简称: 号码型名打码(r.客户简称) } : {}),
     项目名: r.项目名 ? 分段名(r.项目名) : r.项目名,
     进程明细: r.进程明细 ? 进程明细打码(r.进程明细) : r.进程明细,
+    入池原因: 公海文字打码(r.入池原因, true),
     ...(r.子 ? { 子: r.子.map(公海展示行) } : {}),
   };
 }
@@ -357,7 +360,8 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
   // 市场成员创建人自己建的、自己放回的：回避只拦领、不拦看（E-855 / E-857，同 pool-owner.ts 不回避条件）
   const 创建豁免 = 回避 && 创建人算市场成员(await 权限组织(), me.id);
   const 现在 = new Date();
-  const 留下的项目 = 项目们.filter((p) => !(回避 && p.poolPrevOwnerId === me.id && 还在冷却(p.pooledAt, 现在) && !(创建豁免 && p.creatorId === me.id)));
+  const 天 = await 读冷却天数();
+  const 留下的项目 = 项目们.filter((p) => !(回避 && p.poolPrevOwnerId === me.id && 还在冷却(p.pooledAt, 现在, 天) && !(创建豁免 && p.creatorId === me.id)));
   const 项目行: 公海行[] = 留下的项目.map((p) => {
     const 留痕 = 最近放回.get(p.id) ?? null;
     const 类 = 项目入池类(留痕);
@@ -377,7 +381,7 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
       类, 累计, 入池原因: 入池原因文字(类, 留痕?.reason), 快捷: 归到快捷({ 类, 累计 }),
       // 项目公海原负责人一律领不回（企业版看规则，别的版本本来就不能）
       // 列没记（老数据没留痕）、ownerId 还挂着的，照旧按 ownerId 认，同改前
-      原负责人是我: (p.poolPrevOwnerId || p.ownerId) === me.id && 还在冷却(p.pooledAt, 现在),
+      原负责人是我: (p.poolPrevOwnerId || p.ownerId) === me.id && 还在冷却(p.pooledAt, 现在, 天),
     };
   });
   return {

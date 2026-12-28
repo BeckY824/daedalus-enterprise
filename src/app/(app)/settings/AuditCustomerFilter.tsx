@@ -6,6 +6,7 @@ import { dayjs } from "@/lib/utils";
 import { 按客户编号读操作日志 } from "./audit-customer-actions";
 import type { 客户日志行 } from "@/lib/enterprise/audit-customer-view";
 import { WhyOff } from "@/components/SchemeC";
+import { 真回车 } from "@/lib/enter-key";
 
 /**
  * 操作日志里的「客户编号」筛选（1213A-B3 审后修）：输入客户编号，列出碰过这位客户的所有操作，含一次几百位的批量操作
@@ -39,7 +40,7 @@ export default function AuditCustomerFilter({ 动作叫法 }: { 动作叫法: (a
           placeholder="按客户编号查（如 NO.00123）"
           value={值}
           onChange={(e) => set值(e.target.value)}
-          onPressEnter={查}
+          onPressEnter={(e) => 真回车(e) && 查()}
           allowClear
           onClear={清}
         />

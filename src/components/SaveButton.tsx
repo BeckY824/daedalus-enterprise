@@ -24,6 +24,8 @@ type 态 = "闲" | "存着" | "成了" | "没成";
 /** 「已保存」停多久；「没保存上」停多久（要读原因，长一点） */
 const 成了留 = 1400;
 const 没成留 = 4000;
+/** 原因长的多留：按每个字 0.2 秒读，最多 15 秒（取不到汇率那句 50 多字，4 秒读不完就没了） */
+export const 没成留多久 = (因: string): number => Math.min(15_000, Math.max(没成留, 因.length * 200));
 /** 长回原宽之后放开成 auto：等 transitionend；万一没有过渡（被别的样式关了），这么久之后也放开 */
 const 放开兜底 = 600;
 /** 没成的原因浮签和保存键 / 旁边的取消键之间留多少 px（T-0273：新建沟通报错贴着取消，统一 12） */
@@ -186,7 +188,7 @@ export default function SaveButton({
     if (原因) {
       set因(原因);
       set态("没成");
-      计时.current = setTimeout(() => 活着.current && 回去(), 没成留);
+      计时.current = setTimeout(() => 活着.current && 回去(), 没成留多久(原因));
     } else {
       set态("成了");
       计时.current = setTimeout(() => {

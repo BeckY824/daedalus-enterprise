@@ -351,7 +351,7 @@ async function 客户关键词SQL本体(raw: unknown, onlyPicker = false, userId
   const 藏号 = await 号码藏着(userId);
   const 段们: 关键词段[] = [];
   for (const k of 词们) {
-    const w = await 一个词SQL(k, onlyPicker, 藏号);
+    const 备 = onlyPicker ? null : await (await import("./enterprise/talk-search")).备注只在码里的("客户", k, userId); const w = await 一个词SQL(k, onlyPicker, 藏号, !!备); if (备?.露.length) { w.sql = `(${w.sql} OR c.id IN (SELECT value FROM json_each(?)))`; w.values.push(JSON.stringify(备.露)); } // 纯教练搜备注（T-1368）：备注不直接比原文，打过码还对得上的客户另并进来（选客户弹窗本来就不比备注）
     const 另 = 另比 ? await 另比(k) : null;
     // 另比的那一段也是 c.id IN (…)，接在 OR 里不改走不走索引
     段们.push(另 ? { sql: `(${w.sql} OR ${另.sql})`, values: [...w.values, ...另.values], ...(w.走索引 ? { 走索引: true as const } : {}) } : w);
@@ -420,7 +420,7 @@ function 名字两路(列引: string, id列: string, pattern: string, 词: strin
 }
 
 /** 一个已规整、不再拆的词 */
-async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean): Promise<关键词段> {
+async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean, 不比备注 = false): Promise<关键词段> {
   const phone = 号码片段(k);
   const 站 = 网址域名(k) ?? k;
   const pattern = 包含模式(k, true), phonePattern = 包含模式(phone ?? k), sitePattern = 包含模式(站, true);
@@ -433,7 +433,7 @@ async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean): Pr
   const 键们 = 整号键们(phone);
   // 三字索引里的列；简称不在索引里，两条路各自另比（简称SQL / 本行那一格），选客户弹窗、全局搜索（onlyPicker）也比
   // 名字、简称从「一律包含」里拆出来：公海里号码型名字只认整号（E-772）。学校等列照旧包含。
-  const fields = onlyPicker ? ["school"] : ["school", "major", "grade", "remark"];
+  const fields = onlyPicker ? ["school"] : ["school", "major", "grade", ...(不比备注 ? [] : ["remark"])];
   const 编号 = 客户编号SQL(k);
   const 名数字 = 名字数字串(k);
   // 三字索引（迁移 141）：用到的每一串都比得了才换，客户本表、扩展资料两句换成索引，联系人两句照旧；逐列和下面的 GLOB 一一对应

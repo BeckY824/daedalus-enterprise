@@ -5,6 +5,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { 连着才刷新 } from "@/lib/refresh-online";
 import dynamic from "next/dynamic";
 import { Button, Modal, Select } from "antd";
 import { SchemeAct, SchemeBar, SchemeChip, 说明脚 } from "@/components/SchemeC";
@@ -67,6 +68,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   async function 办(h: 交接行, 做: "确认" | "拒收" | "撤回", 理由?: string) {
     set忙(h.id);
     set错((e) => ({ ...e, [h.id]: "" }));
+    let 抛: unknown;
     try {
       const r = await (做 === "确认" ? 确认交接(h.id) : 做 === "拒收" ? 拒收交接(h.id) : 撤回交接(h.id, 理由));
       if (!r.ok) {
@@ -74,12 +76,13 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
         return { ok: false, error: r.error };
       }
       if (做 === "确认") set接了((m) => new Map(m).set(h.id, { h: "现名单" in r && r.现名单 ? { ...h, 客户: r.现名单, 客户总数: r.客户 } : h, 说: "说" in r && r.说 ? r.说 : undefined, 接手: "接手" in r ? r.接手 : undefined }));
-    } catch {
+    } catch (x) {
+      抛 = x;
       set错((e) => ({ ...e, [h.id]: "没办成，刷新再试" }));
       return { ok: false, error: "没办成，刷新再试" };
     } finally {
       set忙(null);
-      router.refresh();
+      连着才刷新(router, 抛);
     }
   }
 
@@ -101,15 +104,17 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
     if (!改 || !新) return;
     set忙(改.id);
     set改错("");
+    let 抛: unknown;
     try {
       const r = await 改接手人(改.id, 新);
       if (!r.ok) set改错(r.error);
       else set改(null);
-    } catch {
+    } catch (x) {
+      抛 = x;
       set改错("没办成，刷新再试");
     } finally {
       set忙(null);
-      router.refresh();
+      连着才刷新(router, 抛);
     }
   }
 
@@ -174,7 +179,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
               {留着的.includes(h) && <SchemeAct 次 ariaLabel="收起" onClick={() => set接了((m) => { const n = new Map(m); n.delete(h.id); return n; })}><CloseOutlined aria-hidden /></SchemeAct>}
               {名单展开(h)}
               <div className="sc-panel-full">
-                <span className="sc-bar-sub sc-bar-sub-flush">{是申请(h) ? "你接受后才转到你名下；不接受不生效，客户还在原负责人名下。" : h.kind === "离职" ? "你确认后才转到你名下；确认前还在离职成员名下，你的列表里看不到。" : "确认前这些客户还在原负责人名下，你的客户列表里看不到。"}</span>
+                <span className="sc-bar-sub sc-bar-sub-flush">{是申请(h) ? "你接受后才转到你名下；不接受不生效，客户还在原负责人名下。" : h.kind === "离职" ? `你确认后才转到你名下；${h.有会跳过 ? "标了「确认时会跳过」的这次不动，其余的" : ""}确认前还在离职成员名下，你的列表里看不到。` : "确认前这些客户还在原负责人名下，你的客户列表里看不到。"}</span>
                 {h.确认说明 && <div className="cu-ho-what">{h.确认说明}</div>}
                 {错[h.id] && <div className="cu-ho-err" role="alert">{错[h.id]}</div>}
                 {接了.get(h.id)?.说 && <div className="cu-ho-said" role="status">{接了.get(h.id)?.说}</div>}

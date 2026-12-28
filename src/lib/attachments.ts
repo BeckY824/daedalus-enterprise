@@ -268,6 +268,8 @@ export async function 清孤儿(db: PrismaClient, 目录 = 附件目录(), 现�
     // 企业版联系人附件：线索、联系人。两列都有（线索转过客户）的，任一条在就留
     const 线索在 = new Set((await db.lead.findMany({ where: { id: { in: [...new Set(行们.flatMap((r) => (r.leadId ? [r.leadId] : [])))] } }, select: { id: true } })).map((x) => x.id));
     const 联系人在 = new Set((await db.contact.findMany({ where: { id: { in: [...new Set(行们.flatMap((r) => (r.contactId ? [r.contactId] : [])))] } }, select: { id: true } })).map((x) => x.id));
+    // 从客户上移出、人留着的（T-1358）：挂回时按原编号建回，名片和相册要跟着回来
+    for (const u of await db.unassignedContact.findMany({ select: { id: true } })) 联系人在.add(u.id);
     // 企业版项目附件（P11）：项目还在就留
     const 项目在 = new Set((await db.project.findMany({ where: { id: { in: [...new Set(行们.flatMap((r) => (r.projectId ? [r.projectId] : [])))] } }, select: { id: true } })).map((x) => x.id));
     // 企业版沟通记录附件（迁移 103）：沟通记录在就留，进了回收站也留（能恢复）；彻底删了才算孤儿

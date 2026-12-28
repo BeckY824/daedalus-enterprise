@@ -47,7 +47,7 @@ import { 号码撞上, 写进现有项目带渠道 } from "@/lib/enterprise/dupe
 import { notify } from "@/lib/enterprise/notify";
 import { FOLLOW_TYPE_MAP } from "@/lib/constants";
 import { 重复咨询遇沉睡自动分配, 会自动分配, type 客户参 } from "@/lib/enterprise/repeat-sleep";
-import { 同号标题, 同号节点 } from "@/lib/enterprise/same-number-mark";
+import { 同号标题, 同号节点 } from "@/lib/enterprise/same-number-mark"; import { 名字号打码 } from "@/lib/name-phone";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 通知里的客户名 } from "@/lib/enterprise/notice-mask";
 import type { 验好的号 } from "@/lib/enterprise/contact-dedupe";
@@ -270,7 +270,7 @@ async function 沉睡换人(
   try {
     const 方式 = 好.method || FOLLOW_TYPE_MAP[好.type]?.label || 好.type;
     const 新人行 = "建" in 对接人 ? `\n新对接人：${对接人.建.name}${对接人.建.position ? `（${对接人.建.position}）` : ""}` : "";
-    const 内容 = `${同号标题}：${me.name} 录入（${号.类型} ${号.值}，入口：出口C，渠道：${渠道.名}）${新人行}\n沟通（${方式}）：${好.content}`;
+    const 内容 = `${同号标题}：${me.name} 录入（${号.类型} ${号.值}，入口：出口C，渠道：${名字号打码(渠道.名)}）${新人行}\n沟通（${方式}）：${好.content}`;
     const now = new Date();
     const 跟进 = await 看全部(() => prisma.$transaction(async (tx) => {
       // 新对接人照原流程建到客户下（选原有的联系人 = 只核还在，不改他）

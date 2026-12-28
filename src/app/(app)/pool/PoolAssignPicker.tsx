@@ -7,6 +7,7 @@
  *   单个：点人 = 直接分（一步完成，顶部撤销条可撤）。批量：点人只是选中，按「下一步」再进后果框（P-界面-40 批量分配走后果框）。
  * 分的过程中键里转圈、不收第二下；没分成原因写在框里，不弹顶部提示。
  */
+import { 收回话 } from "@/lib/enterprise/pool-back-say";
 import { 首字符 } from "@/lib/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Input, Modal } from "antd";
@@ -43,6 +44,7 @@ export default function PoolAssignPicker({
   人们: 人们全,
   取同线可选,
   批,
+  单个,
   后果,
   做,
   onClose,
@@ -55,8 +57,10 @@ export default function PoolAssignPicker({
   取同线可选?: () => Promise<{ 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> } | null>;
   /** 批量：点人只是选中，「下一步」交给 做（调用方再开后果框） */
   批?: boolean;
+  /** 只分一个对象：名下刚收回过它的人选不了（T-1330） */
+  单个?: boolean;
   /** 选中某人时底下那句后果 */
-  后果: (名: string) => string;
+  后果: (名: string, id: string) => string;
   /** 单个：真分；批量：进下一步。回 ok:false / 抛错 = 原因写在框里 */
   做: (id: string, 名: string) => 做的结果 | Promise<做的结果>;
   onClose: () => void;
@@ -109,7 +113,9 @@ export default function PoolAssignPicker({
   /** 只有一个组（都没分部门）时不画组头 */
   const 画组头 = 组们.length > 1 || (组们.length === 1 && 组们[0][0] !== 没分部门);
   const 剩 = useMemo(() => 组们.flatMap(([, ps]) => ps), [组们]);
-  const 能选 = useMemo(() => 剩.filter((p) => !满了(p)), [剩]);
+  const 收回了 = (p: 选人项) => !!单个 && !!同线?.放回过?.[p.value];
+  const 不能 = (p: 选人项) => 满了(p) || 收回了(p);
+  const 能选 = 剩.filter((p) => !不能(p));
   const 名 = (id: string | null) => 人们.find((p) => p.value === id)?.label ?? "";
   const 选中 = 当前 && 能选.some((p) => p.value === 当前) ? 当前 : null;
 
@@ -130,7 +136,7 @@ export default function PoolAssignPicker({
   async function 交(id: string | null) {
     if (!id || 忙) return;
     const p = 人们.find((x) => x.value === id);
-    if (!p || 满了(p)) return;
+    if (!p || 不能(p)) return;
     set当前(id);
     set忙(true);
     set错("");
@@ -157,12 +163,13 @@ export default function PoolAssignPicker({
       open={open}
       title={<span className="pool-pick-t">{题}</span>}
       width={420}
+      wrapClassName="pool-pick-wrap"
       onCancel={() => !忙 && onClose()}
       maskClosable={!忙}
       destroyOnHidden
       footer={
         <div className="pool-pick-foot">
-          <span className="pool-pick-eff" aria-live="polite">{错 ? <span className="pool-err">{错}</span> : 选中 ? 后果(名(选中)) : 能选.length ? "先选一位同事" : 同线?.话 ?? "没有可分的人"}</span>
+          <span className="pool-pick-eff" aria-live="polite">{错 ? <span className="pool-err">{错}</span> : 选中 ? 后果(名(选中), 选中) : 能选.length ? "先选一位同事" : 同线?.话 ?? "没有可分的人"}</span>
           <Button onClick={onClose} disabled={忙}>取消</Button>
           <Button type="primary" disabled={!选中} loading={忙} onClick={() => void 交(选中)}>
             {选中 ? (批 ? `下一步：分给 ${名(选中)}` : `分给 ${名(选中)}`) : "分配"}
@@ -192,7 +199,7 @@ export default function PoolAssignPicker({
         <div className="pool-pick-recent">
           <span className="muted">最近分配给</span>
           {最近.map((id) => (
-            <button key={id} type="button" className="pool-pick-chip" disabled={忙 || 满了(人们.find((p) => p.value === id)!)} onClick={() => 点人(id)}>{名(id)}</button>
+            <button key={id} type="button" className="pool-pick-chip" disabled={忙 || 不能(人们.find((p) => p.value === id)!)} onClick={() => 点人(id)}>{名(id)}</button>
           ))}
         </div>
       )}
@@ -201,31 +208,31 @@ export default function PoolAssignPicker({
           <div key={g} role="group" aria-label={g}>
             {画组头 && <div className="pool-pick-g" aria-hidden>{g}</div>}
             {ps.map((p) => {
-              const 满 = 满了(p);
+              const 满 = 满了(p), 灰 = 不能(p);
               return (
                 <div
                   key={p.value}
                   data-id={p.value}
                   role="option"
                   aria-selected={p.value === 选中}
-                  aria-disabled={满 || undefined}
+                  aria-disabled={灰 || undefined}
                   className="pool-pick-p"
                   // 用 mouseMove 不用 mouseEnter：打开 / 选中后底下那句话变长、名单被挤动，鼠标没动也会「进入」另一行，悬停就把人选中了（回车 / 一点就可能分错人）；只有鼠标真动了才跟着走
-                  onMouseMove={() => !忙 && !满 && p.value !== 选中 && set当前(p.value)}
+                  onMouseMove={() => !忙 && !灰 && p.value !== 选中 && set当前(p.value)}
                   tabIndex={-1}
-                  onClick={() => !忙 && !满 && 点人(p.value)}
+                  onClick={() => !忙 && !灰 && 点人(p.value)}
                   onKeyDown={(e) => {
                     // 主路径是搜索框里上下键 + 回车；焦点落到这一行（点过 / 读屏跳过来）时回车、空格也能选
                     if (e.key !== "Enter" && e.key !== " ") return;
                     e.preventDefault();
-                    if (!忙 && !满) 点人(p.value);
+                    if (!忙 && !灰) 点人(p.value);
                   }}
                 >
                   <span className="pool-pick-av" aria-hidden>{首字符(p.label)}</span>
                   {同线?.放回过?.[p.value] ? (
                     <span className="pool-pick-who">
                       <span className="pool-pick-n" data-tip={p.label}>{p.label}</span>
-                      <span className="pool-pick-back">刚从 TA 名下收回：{同线.放回过[p.value]}</span>
+                      <span className="pool-pick-back">{收回话(同线.放回过[p.value])}</span>
                     </span>
                   ) : <span className="pool-pick-n" data-tip={p.label}>{p.label}</span>}
                   {p.上限 != null && p.持有 != null && (

@@ -37,12 +37,14 @@ import { 能代选三态 } from "./permissions";
 import { 新功能开着 } from "@/lib/capability";
 import { 冷项目三选一开关 } from "./cold-choice";
 import { 冷档of } from "./cold-days";
+import { 催停用前上级 } from "./handover-superior-nudge";
 import { 找条线总管理, 找直属上级, 本人在职, 系统管理员们 } from "./tri-state-people";
 import { 停用收件人, 能办交接的 } from "./tri-state-stopped";
 import { 在一轮里, 记或发, 列项, 按rowId改家数和名, type 一轮, type 汇总种 } from "./digest-round";
 import { 企业版 } from "./switch";
 import { 公海规则 } from "./pool-rules";
 import { 原负责人冷却天数 } from "./pool-cooldown";
+import { 读冷却天数 } from "./return-cooldown-setting";
 import { 隔几天 } from "./pending-claim-remind-core";
 import { 冷项目分档, 按人写客户名, 冷项目行文字, 冷项目行排序, 新口径冷行们, 三选一行文字, 选择结果文字, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
 import { getBusiness } from "@/lib/business";
@@ -313,20 +315,20 @@ type 回海条 = { x: 自动收了; 负责人: string };
 
 /**
  * 原负责人点进「已回客户公海」的提醒到公海页，自己刚被收回的客户本人暂时看不到（原负责人回避，规则不动）：补一句说明。
- * 天数读 pool-cooldown 的 原负责人冷却天数（回避的时限），规则关了（原负责人能领回）就不写；只给「本人」那份，代收 / 抄送上级的不加
+ * 天数跟「冷却天数」设置（永久 = null 不写天数），规则关了（原负责人能领回）就不写；只给「本人」那份，代收 / 抄送上级的不加
  */
-export function 回避说明(数: number): string {
+export function 回避说明(数: number, 天: number | null = 原负责人冷却天数): string {
   if (公海规则.原负责人能领回) return "";
-  return `${数 > 1 ? "这几位" : "这位"}你暂时看不到也领不回（进公海起 ${原负责人冷却天数} 天内）`;
+  return `${数 > 1 ? "这几位" : "这位"}你暂时看不到也领不回${天 === null ? "" : `（进公海起 ${天} 天内）`}`;
 }
 
 /** 一位收件人这一轮的「已回公海」：只 1 家保持原来那句（带客户名）；2 家起合成一条「今天 N 位客户已回客户公海」，正文逐家列、点进去到公海页 */
-export function 回海文字(种类: "本人" | "代收" | "抄送", 条们: readonly 回海条[], 名: (id: string) => string, 日标?: string): { title: string; body: string } {
+export function 回海文字(种类: "本人" | "代收" | "抄送", 条们: readonly 回海条[], 名: (id: string) => string, 日标?: string, 天?: number | null): { title: string; body: string } {
   const 数 = 条们.length;
   if (数 === 1) {
     const { x } = 条们[0];
     const 次 = x.第几次 >= 2 ? `这位客户第 ${x.第几次} 次被自动收回` : "";
-    if (种类 === "本人") return { title: `「${通知里的客户名(x)}」即将回收阶段期满没人处理，已回客户公海`, body: [次, 回避说明(1)].filter(Boolean).join("\n") };
+    if (种类 === "本人") return { title: `「${通知里的客户名(x)}」即将回收阶段期满没人处理，已回客户公海`, body: [次, 回避说明(1, 天)].filter(Boolean).join("\n") };
     if (种类 === "代收") return { title: `停用账号名下的客户「${通知里的客户名(x)}」即将回收阶段期满没人处理，已回客户公海`, body: 次 };
     return { title: `下属的客户「${通知里的客户名(x)}」${x.第几次 >= 2 ? `第 ${x.第几次} 次被自动收回，` : "被自动收回，"}已回客户公海`, body: "要不要标无效由条线总管理在公海回收站里定" };
   }
@@ -345,7 +347,7 @@ export function 回海文字(种类: "本人" | "代收" | "抄送", 条们: rea
     字 += l.length + 1;
   }
   if (行.length < 数) 行.push(`……另有 ${数 - 行.length} 家，到客户公海里看`);
-  if (种类 === "本人" && 回避说明(数)) 行.push(回避说明(数));
+  if (种类 === "本人" && 回避说明(数, 天)) 行.push(回避说明(数, 天));
   return { title, body: 行.join("\n") + (种类 === "抄送" ? "\n要不要标无效由条线总管理在公海回收站里定" : "") };
 }
 
@@ -390,6 +392,7 @@ async function 攒已回公海(轮: 一轮, 们: readonly 自动收了[], org: �
   // 同晚重跑才会用到：这一晚全部客户（从留痕重建）按同一套规则分好组，第一次遇到已有那条时才取一次
   let 当晚: ReturnType<typeof 分组> | null = null;
   const 名 = await 人名([...new Set(们.map((x) => x.原负责人))]);
+  const 天 = await 读冷却天数();
   // 站内按人合成一条（E-672），飞书那一轮里同一人再合成（E-496）：每组一条进这一轮，涉及家数 = 组里客户数
   const 发 = async (种类: "本人" | "代收" | "抄送", m: Map<string, 回海条[]>) => {
     for (const [u, 新条们] of m) {
@@ -407,7 +410,7 @@ async function 攒已回公海(轮: 一轮, 们: readonly 自动收了[], org: �
       // 重建出来的那几位，原负责人名字这一遍的 名 里可能没有，补查
       const 缺 = [...new Set(条们.map((c) => c.负责人))].filter((id) => !名.has(id));
       if (缺.length) for (const [id, n] of await 人名(缺)) 名.set(id, n);
-      const { title, body } = 回海文字(种类, 条们, (id) => 名.get(id) ?? "（已停用）", 日标);
+      const { title, body } = 回海文字(种类, 条们, (id) => 名.get(id) ?? "（已停用）", 日标, 天);
       const 种 = 回公海种[种类 === "抄送" ? "上级" : 种类];
       const 条名 = 条们.length === 1 ? 通知里的客户名(条们[0].x) : `${通知里的客户名(条们[0].x)} 等 ${条们.length} 位客户`;
       // 就地改标题 / 正文（飞书不再推、不再合成），回未读让他看到变了；重建后标题正文都没变就不动（已读保持已读）；没有就新记（飞书照旧按轮合成）
@@ -433,6 +436,7 @@ async function 攒已回公海(轮: 一轮, 们: readonly 自动收了[], org: �
  *     （key = tri-handover-stuck:<离职成员>:<这几笔 id>，同一天重跑 key 一样不重复发；老 key tri-handover-stuck:<交接 id> 也认成推过）；
  *   - T12：负责人停用、客户标了「待交接」（tri-state-db.ts 待交接理由）还挂在他名下，按人合成一条，从他名下最早那位标的那天数；
  *     已经在离职交接里等确认的客户不算（T6 那条管，同一位客户不重复催）。
+ *     没到期的另催停用前的直属上级（handover-superior-nudge.ts）。
  * 返回推了几条
  */
 export async function 交接挂起兜底(org: 组织, 今天: string): Promise<number> {
@@ -466,6 +470,7 @@ async function 攒交接挂起(轮: 一轮, org: 组织, 今天: string): Promis
     按人.set(x.fromOwnerId, 有);
   }
   const 超的人 = [...按人].filter(([, v]) => 超了(v.起));
+  n += await 催停用前上级(轮, org, [...按人].filter(([, v]) => !超了(v.起)).map(([id, v]) => [id, { 起日: beijingDay(v.起), 数: v.数.size }] as const), 今天);
   const 名 = await 人名([...new Set([...挂.flatMap((h) => [h.fromUserId, h.toUserId]), ...超的人.map(([id]) => id)])]);
   for (const [from, 们] of 新挂of) {
     const 接手人们 = [...new Set(们.map((h) => 名.get(h.toUserId) ?? "（已停用）"))].join("、");

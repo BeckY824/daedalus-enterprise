@@ -350,7 +350,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
       const turn = addTurn(scope, { question: 问, kind: "ask" });
       const 答: StreamJob<AgentAnswer> = {
         steps: [],
-        answer: { text: `从图里认出：${摘要}。核对一下，标「待确认」的点掉或改好，来源选好渠道再点确认。`, records: [], customers: [], proposals: 卡们 },
+        answer: { text: `从图里认出：${摘要}。核对一下，标「待确认」的点掉或改好，来源选好渠道再点确认。`, records: [], customers: [], proposals: 卡们.map((p) => ({ ...p, 卡号: globalThis.crypto.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}` })) }, // 服务端没经手，这里发卡号（T-1370）
       };
       setJobValue(`home:${turn.id}`, 答);
       on发出(turn.id);

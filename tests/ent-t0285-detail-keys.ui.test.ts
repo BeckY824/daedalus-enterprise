@@ -13,6 +13,7 @@ const 桩: Plugin = { name: "detail-keys", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/link$/, "export default function L({href,prefetch,replace,scroll,onClick,...p}){return <a href={href} onClick={e=>{e.preventDefault();onClick?.(e)}} {...p}/>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){},replace(href){window.__到?.(href)}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
+  stub(/^\.\/todo-project-actions$/, "export const 待办项目选项=async()=>({当前:null,可选:[]});");
   stub(/^\.\/actions$/, "export const saveTask=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

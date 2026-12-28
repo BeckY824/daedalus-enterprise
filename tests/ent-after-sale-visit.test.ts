@@ -221,8 +221,8 @@ describe("挂哪个项目", () => {
 
   it("只有交付结清的项目：不自动挂，要人选（回售后一组、摆新建项目）；标了售后回访没给项目也要人选", async () => {
     const p = await 交付项目();
-    expect(await 记()).toEqual({ ok: false, error: 请选在推或售后话, 没项目: true, 售后: [{ id: p.id, name: p.name }] });
-    expect(await 记({ 售后回访: true })).toEqual({ ok: false, error: 请选在推或售后话, 售后: [{ id: p.id, name: p.name }] });
+    expect(await 记()).toEqual({ ok: false, error: 请选在推或售后话, 没项目: true, 售后: [{ id: p.id, name: p.name, 建: p.createdAt.getTime() }] });
+    expect(await 记({ 售后回访: true })).toEqual({ ok: false, error: 请选在推或售后话, 售后: [{ id: p.id, name: p.name, 建: p.createdAt.getTime() }] });
     expect(await prisma.followUp.count()).toBe(0);
   });
 

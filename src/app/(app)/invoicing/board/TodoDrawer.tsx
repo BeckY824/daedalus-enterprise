@@ -14,8 +14,10 @@ import { 补充 } from "@/lib/project/finance-board/contract-delta";
 import type { 面板类, 待办详情, 原件 } from "@/lib/project/finance-board/todo-detail";
 import type { 待办行, 到账行, 合同行 } from "@/lib/project/finance-board/board-todo";
 import { 读待办详情Action } from "./todo-detail-actions";
+import TodoCancel, { type 办取消 } from "./TodoCancel";
+import TodoSettle from "./TodoSettle";
 
-const 类题: Record<面板类, string> = { 到账: "确认到账", 退款: "确认退款", 合同: "审合同" };
+const 类题: Record<面板类, string> = { 到账: "确认到账", 退款: "确认退款", 合同: "审合同", 取消: "确认取消", 结算: "办结算" };
 const 数 = (n: number | null) => (n == null ? "请核" : n.toLocaleString("zh-CN"));
 const 数字 = (n: number | null, c: string | null) => (n == null || !c ? "请核" : `${数(n)} ${币种名(c)}`);
 /** 大字金额：币种小一号。数和币种永远在一行 */
@@ -61,9 +63,10 @@ function FilePane({ a, 藏, 到了, 坏了 }: { a: 原件; 藏: boolean; 到了:
 }
 
 /** 确认带上面板里这一刻的金额和币种 */
-type 回调 = { 确认: (现行: 待办行) => Promise<unknown>; 退回?: () => void };
+type 回调 = { 确认: (现行: 待办行) => Promise<unknown>; 退回?: () => void; 办取消: 办取消; 结算走: () => void; 结算留: (话: string) => void };
 
-function PanelBody({ 类, x, 忙, 错, 确认, 退回 }: { 类: 面板类; x: 待办行; 忙: boolean; 错?: string } & 回调) {
+function PanelBody({ 类, x, 忙, 错, 确认, 退回, 办取消, 结算走, 结算留 }: { 类: 面板类; x: 待办行; 忙: boolean; 错?: string } & 回调) {
+  const [重读, set重读] = useState(0);
   const [详, set详] = useState<待办详情 | null>(null);
   const [到了的, set到了的] = useState<string[]>([]);
   const [在办, set在办] = useState(false);
@@ -75,13 +78,15 @@ function PanelBody({ 类, x, 忙, 错, 确认, 退回 }: { 类: 面板类; x: �
       .then((r) => { if (!走了) set详((r as 待办详情 | null) ?? { ok: false, error: "财务板块已经关了，刷新看看" }); })
       .catch(() => { if (!走了) set详({ ok: false, error: "没读出来，关掉再点开" }); });
     return () => { 走了 = true; };
-  }, [类, x.id]);
+    // 取消办失败要重读：别人先办掉了，面板得说出来
+  }, [类, x.id, 类 === "取消" && 错, 重读]);
   const 件 = 详?.ok ? 详.原件 : [];
   const 齐 = !!详?.ok && 件.every((a) => 到了的.includes(a.id));
   const 自己提 = 类 === "合同" && (x as 合同行).自己提;
+  const 丢单 = 类 === "合同" && !!(x as 合同行).丢单;
   const 现 = 详?.ok ? 详.现 : undefined;
   const 现行 = 现 ? { ...x, 金额: 现.金额, 币种: 现.币种, ...(现.看到的 && { 看到的: 现.看到的 }) } : x;
-  const 改过 = 现行.金额 !== x.金额 || 现行.币种 !== x.币种;
+  const 改过 = 类 !== "取消" && 类 !== "结算" && (现行.金额 !== x.金额 || 现行.币种 !== x.币种);
   const 办 = async () => {
     set在办(true);
     try { await 确认(现行); } finally { set在办(false); }
@@ -128,14 +133,14 @@ function PanelBody({ 类, x, 忙, 错, 确认, 退回 }: { 类: 面板类; x: �
     <div className="ftd-dr">
       <div className="ftd-dr-body">
         <section className="ftd-dr-nums wmod" aria-label="核对的数">
-          <p className="ftd-dr-who">{x.客户 ?? "—"} · {x.项目}</p>
+          <p className="ftd-dr-who">{类 === "结算" ? x.项目 : <>{x.客户 ?? "—"} · {x.项目}</>}</p>
           {!详 && <p className="ftd-dr-none">读取中</p>}
           {详 && !详.ok && <p role="alert" className="ftd-err">{详.error}</p>}
           {详?.ok && (
             <>
-              <p className="ftd-dr-amt">
+              {类 !== "结算" && <p className="ftd-dr-amt">
                 {加减 ? 大数(Math.abs(现行.金额!), 现行.币种, 加减 === "加" ? "＋" : "－") : 类 === "合同" ? <>{大数(x.原金额 ?? null, x.原币种 ?? null)} →{"\u00a0"}{现行.金额 == null ? "作废" : 大数(现行.金额, 现行.币种)}</> : 大数(现行.金额, 现行.币种)}
-              </p>
+              </p>}
               {款?.汇率待补 && (
                 <p className="pay-fx-todo" data-testid="ftd-dr-fx">汇率待补{款.补汇率链 && <>　<Link href={款.补汇率链}>去补汇率<LinkPending /></Link></>}</p>
               )}
@@ -143,12 +148,20 @@ function PanelBody({ 类, x, 忙, 错, 确认, 退回 }: { 类: 面板类; x: �
               {加减 && <p className="ftd-dr-who">补充协议，另{加减}一份</p>}
               <dl>
                 {类 === "到账" && 退款原件信息}
-                {项("提交人", x.提人 ?? "—")}
+                {项(类 === "取消" ? "负责人" : "提交人", x.提人 ?? "—")}
+                {类 === "取消" && 项("已收", 详.已收?.length ? 合计字(详.已收) : "没有回款")}
               </dl>
+              {类 === "结算" && 详.结算 && (
+                <TodoSettle projectId={x.id} 结算={详.结算} 发票只读={详.发票只读} 办完={(果) => {
+                  if (果.确认了) { 结算走(); return; }
+                  if (果.没办成) 结算留(果.没办成);
+                  set重读((n) => n + 1);
+                }} />
+              )}
             </>
           )}
         </section>
-        {详?.ok && (
+        {详?.ok && 类 !== "取消" && 类 !== "结算" && (
           <section className="ftd-dr-files wmod" aria-label="原件">
             <div className="ftd-dr-head">
               <h3>{详.原件叫}</h3>
@@ -160,7 +173,10 @@ function PanelBody({ 类, x, 忙, 错, 确认, 退回 }: { 类: 面板类; x: �
             {件.map((a) => <FilePane key={a.id} a={a} 藏={a !== 当前} 坏了={() => set打不开(true)} 到了={() => set到了的((s) => (s.includes(a.id) ? s : [...s, a.id]))} />)}
           </section>
         )}
-        {详?.ok && (
+        {详?.ok && 类 === "取消" && x.能办 && (
+          <TodoCancel projectId={x.id} 币={详.现.币种 ?? "CNY"} 忙={忙} 办={办取消} />
+        )}
+        {详?.ok && 类 !== "取消" && 类 !== "结算" && (
           <section className="ftd-dr-to wmod" aria-label="影响到哪">
             <div className="ftd-dr-head"><h3>{类 === "到账" ? "这笔钱记到哪" : 类 === "退款" ? "退哪笔" : 加减 ? "合同合计" : "改了哪几项"}</h3></div>
             {加减 && 详.合计 ? (
@@ -177,19 +193,20 @@ function PanelBody({ 类, x, 忙, 错, 确认, 退回 }: { 类: 面板类; x: �
         )}
       </div>
       <div className="ftd-dr-foot">
-        {(自己提 || 改过 || 打不开 || 错) && (
+        {(自己提 || 丢单 || 改过 || 打不开 || (错 && 类 !== "结算")) && (
           <div className="ftd-dr-say">
             {自己提 && <span className="ftd-dr-none">您发起的，要另一位审</span>}
+            {丢单 && !自己提 && <span className="ftd-dr-none">项目已丢单，只能不同意</span>}
             {改过 && <span role="status" className="ftd-err">金额刚改过</span>}
             {打不开 && <span className="ftd-err">原件打不开</span>}
-            {错 && <span role="alert" className="ftd-err">{错}</span>}
+            {错 && 类 !== "结算" && <span role="alert" className="ftd-err">{错}</span>}
           </div>
         )}
-        {x.能办 && !自己提 && (
+        {x.能办 && !自己提 && 类 !== "取消" && 类 !== "结算" && (
           <>
-            {退回 && <Button disabled={忙 || 在办} onClick={退回}>退回</Button>}
+            {退回 && <Button disabled={忙 || 在办} onClick={退回}>{类 === "合同" ? "不同意" : "退回"}</Button>}
             {/* detail > 1 = 连点的第二下：上一条刚办完、按钮还在鼠标下，不算数 */}
-            <Button type="primary" loading={忙 || 在办} disabled={忙 || 在办 || !齐} onClick={(e) => { if (e.detail <= 1) void 办(); }}>{类 === "合同" && !详?.ok ? "同意合同变更" : 确认字(类, 现行, 种类)}</Button>
+            {!丢单 && <Button type="primary" loading={忙 || 在办} disabled={忙 || 在办 || !齐} onClick={(e) => { if (e.detail <= 1) void 办(); }}>{类 === "合同" && !详?.ok ? "同意合同变更" : 确认字(类, 现行, 种类)}</Button>}
           </>
         )}
       </div>
@@ -197,11 +214,11 @@ function PanelBody({ 类, x, 忙, 错, 确认, 退回 }: { 类: 面板类; x: �
   );
 }
 
-export default function TodoDrawer({ 类, x, 剩, 忙, 错, 确认, 退回, on关 }: { 类: 面板类; x: 待办行 | 到账行 | 合同行; 剩: number; 忙: boolean; 错?: string; on关: () => void } & 回调) {
+export default function TodoDrawer({ 类, x, 剩, 忙, 错, 确认, 退回, 办取消, 结算走, 结算留, on关 }: { 类: 面板类; x: 待办行 | 到账行 | 合同行; 剩: number; 忙: boolean; 错?: string; on关: () => void } & 回调) {
   return (
     <SideDrawer open 宽={560} rootClassName="ftd-drawer" title={类题[类]} extra={剩 ? <span className="ftd-dr-left">还剩 {剩} 条</span> : null} zIndex={999} onClose={on关} destroyOnHidden>
       {/* 列表里这条的金额变了也重读 */}
-      <PanelBody key={`${类}:${x.id}:${x.金额}:${x.币种}`} 类={类} x={x} 忙={忙} 错={错} 确认={确认} 退回={退回} />
+      <PanelBody key={类 === "结算" ? `结算:${x.id}` : `${类}:${x.id}:${x.金额}:${x.币种}`} 类={类} x={x} 忙={忙} 错={错} 确认={确认} 退回={退回} 办取消={办取消} 结算走={结算走} 结算留={结算留} />
     </SideDrawer>
   );
 }

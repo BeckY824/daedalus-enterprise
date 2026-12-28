@@ -42,12 +42,12 @@ export function 会固定话(v: 会固定数): string {
 }
 
 /** 公式用到的每一项在这个项目上是多少、什么币种 */
-function 各项(f: 公式, v: 公式取值, 费用们: readonly 公式费用项[]) {
+function 各项(f: 公式, v: 公式取值, 费用们: readonly 公式费用项[], 结算注?: string) {
   return 试算要填(f).map((x) => {
     const 费 = 项的费用Id(x);
     const 格 = x === "结算金额" ? { 值: v.结算金额, 币种: v.币种 } : 费 != null ? v.费用.get(费) : v[x as "底价" | "合同金额" | "可开票金额" | "居间费"];
     const 没 = 格?.值 == null || ((x === "结算金额" || x === "底价") && 格.值 <= 0);
-    return { 名: 公式项名(x, 费用们), 话: 没 ? (可空(x) ? "没填，按 0 算" : "没填") : `${钱(格!.值!)} ${格!.币种 ?? "没记币种"}` };
+    return { 名: 公式项名(x, 费用们), 话: 没 ? (可空(x) ? "没填，按 0 算" : "没填") : `${钱(格!.值!)} ${格!.币种 ?? "没记币种"}${x === "结算金额" && 结算注 ? `（${结算注}）` : ""}` };
   });
 }
 
@@ -93,7 +93,7 @@ export function 试算块({ 名, 好, 费用们, 态: t }: { 名: string; 好: �
           </div>
           <div aria-live="polite">
             {t.错 ? <div className="pu-err">{t.错}</div> : !t.数 && <div className="pu-muted">{t.旧了 ? "公式改过了，上次的结果不算数，请重新试算" : "点「试算」，拿他名下的项目按这个公式算一遍"}</div>}
-            {t.项目 && <div data-testid="formula-trial-items">{各项(好, t.项目.取值, 费用们).map((x) => <div key={x.名} className="pu-calc-ln"><span className="pu-f-any">{x.名}</span><span>{x.话}</span></div>)}</div>}
+            {t.项目 && <div data-testid="formula-trial-items">{各项(好, t.项目.取值, 费用们, t.项目.结算注).map((x) => <div key={x.名} className="pu-calc-ln"><span className="pu-f-any">{x.名}</span><span>{x.话}</span></div>)}</div>}
             {果 && (果.ok ? <算式表 快照={果.快照} /> : <div className="pu-err">算不出来：{果.话}</div>)}
           </div>
           {t.手填 && (

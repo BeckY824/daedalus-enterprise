@@ -35,6 +35,7 @@ import { 建浏览器片存储, 按录音分组, 清死暂存, 有存不下记�
 import { 查服务端状态 } from "@/components/CoachRecorder/stash-sweep";
 import { 别窗在录, 占录音锁 } from "@/components/CoachRecorder/rec-lock";
 import { useHeldFiles } from "@/components/FormDraft";
+import { 写记, 文件指纹, 读记 } from "@/components/CoachRecorder/upload-mark";
 /** 字节数没有（空、0）写「—」，不写成 1KB */
 const 读大小 = (n: number | null | undefined) => (!n ? "—" : n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
 const 读时长 = (秒: number) => `${Math.floor(秒 / 60)}:${String(Math.floor(秒 % 60)).padStart(2, "0")}`;
@@ -47,28 +48,6 @@ const 等 = (毫秒: number) => new Promise((r) => setTimeout(r, 毫秒));
 const 重试间隔 = [2000, 5000, 15000];
 /** 服务器忙（429）不算进重试次数，但也不无限等：最多等这么多回 */
 const 忙等上限 = 40;
-
-/** 本机记「哪个文件 → 哪条录音」：只是续传的便利，读写失败就当没有 */
-const 记键 = (projectId: string) => `crec-upload:${projectId}`;
-const 文件指纹 = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
-function 读记(projectId: string): Record<string, string> {
-  try {
-    const v = JSON.parse(localStorage.getItem(记键(projectId)) ?? "{}");
-    return v && typeof v === "object" ? v : {};
-  } catch {
-    return {};
-  }
-}
-function 写记(projectId: string, 指纹: string, id: string | null) {
-  try {
-    const 记 = 读记(projectId);
-    if (id) 记[指纹] = id;
-    else delete 记[指纹];
-    localStorage.setItem(记键(projectId), JSON.stringify(记));
-  } catch {
-    /* 存不了就不续传，照样能传 */
-  }
-}
 
 async function 调(url: string, init?: RequestInit): Promise<{ ok: boolean; status: number; 体: Record<string, unknown>; 等秒: number }> {
   const r = await fetch(url, { credentials: "same-origin", cache: "no-store", ...init });
@@ -94,7 +73,7 @@ export function CoachRecUploadModal({ projectId, 用途, 项目名, 续, 可提�
   /** 最近几片的上行速度（字节 / 秒）：估还要多久，太慢提示连 Wi-Fi */
   const [速度, set速度] = useState<number | null>(null);
   const 样本 = useRef<{ 字节: number; 毫秒: number }[]>([]);
-  const 停了 = useRef(false);
+  const 停了 = useRef(false), 旧没了 = useRef<string | null>(null); // 草稿条那条已经不在了：后面只认本机记号
   const 选 = useRef<HTMLInputElement>(null);
   useEffect(() => () => { 停了.current = true; }, []);
 
@@ -117,14 +96,23 @@ export function CoachRecUploadModal({ projectId, 用途, 项目名, 续, 可提�
     if (续 && 续.status === "上传中" && !是这个文件(续, f)) set阶({ k: "问换", 旧: 续 });
   };
 
-  /** 找这个文件能接着传的那条：草稿条点进来的、或本机记过的；服务器上还在上传中（接着传）或已经待提交（上次其实传完了）才算 */
-  const 找续 = async (f: File): Promise<录音给界面 | null> => {
-    const 候选 = 续?.status === "上传中" && 是这个文件(续, f) ? 续.id : 读记(记名)[文件指纹(f)];
+  /** 找这个文件能接着传的那条：草稿条点进来的、或本机记过的；服务器上还在上传中（接着传）或已经待提交（上次其实传完了）才算。
+   *  没问到（断网、登录过期、服务器忙）回停的原因：不能当成没有，否则会新开一条、同一段录音存两份 */
+  const 找续 = async (f: File): Promise<录音给界面 | { 没问到: string; 不行?: true } | null> => {
+    const 候选 = 续?.status === "上传中" && 续.id !== 旧没了.current && 是这个文件(续, f) ? 续.id : 读记(记名)[文件指纹(f)];
     if (!候选) return null;
-    const r = await 调(`/api/coach-rec/${候选}/status`);
-    const 录 = r.ok ? (r.体.录音 as 录音给界面) : null;
+    const r = await 调(`/api/coach-rec/${候选}/status`).catch(() => null);
+    if (!r) return { 没问到: "网络断了" };
+    if (r.status === 401) return { 没问到: 话(r, "登录过期了，请重新登录") };
+    if (r.status === 408 || r.status === 429 || r.status >= 500) return { 没问到: "服务器忙" };
+    // 只有明说没有（404），或读到了但状态、大小对不上，才清记号新开；切着视图、先收起来了（403 / 409）说原因，记号留着
+    if (!r.ok && r.status !== 404) return { 没问到: 上传拒话(话(r, "现在传不了，请稍后再试")), 不行: true };
+    const 录 = r.ok ? (r.体.录音 as 录音给界面 | undefined) : null;
+    if (r.ok && !录) return { 没问到: "网络断了" };
     if ((录?.status === "上传中" || 录?.status === "待提交") && 录.总字节 === f.size) return 录;
-    写记(记名, 文件指纹(f), null);
+    // 记号指的就是刚查的这条才清：草稿条那条没了，记号可能指着后来新开的，再问那一条
+    if (读记(记名)[文件指纹(f)] === 候选) 写记(记名, 文件指纹(f), null);
+    if (候选 === 续?.id) { 旧没了.current = 候选; return 找续(f); }
     return null;
   };
 
@@ -132,10 +120,15 @@ export function CoachRecUploadModal({ projectId, 用途, 项目名, 续, 可提�
     if (!文件) return;
     set错(null);
     停了.current = false;
-    set阶({ k: "传", 已: 0 });
+    const 原已 = 阶.k === "停" ? 阶.已 : 续 && 是这个文件(续, 文件) ? 续.已收字节 : 0; // 没问到进度时照旧写原来传到几成，不退回 0%
+    set阶({ k: "传", 已: 原已 });
     样本.current = [];
     set速度(null);
-    let 录 = await 找续(文件).catch(() => null);
+    const 续到 = await 找续(文件);
+    if (停了.current) return; // 等着时框关了：不再新开
+    if (续到 && "不行" in 续到) { set阶({ k: "选" }); return set错(续到.没问到); }
+    if (续到 && "没问到" in 续到) return set阶({ k: "停", 已: 原已, 为什么: 续到.没问到 });
+    let 录 = 续到;
     if (录?.status === "待提交") {
       // 上次「传完」其实成了（回话路上断了）：直接显示完成，不新开、不重传
       写记(记名, 文件指纹(文件), null);
@@ -214,6 +207,7 @@ export function CoachRecUploadModal({ projectId, 用途, 项目名, 续, 可提�
 
   const 关框 = () => {
     停了.current = true;
+    if (阶.k === "传" || 阶.k === "停") router.refresh(); // 传了一半就关：草稿条马上出「接着传」
     关();
   };
   const 已传 = 阶.k === "传" || 阶.k === "停" ? 阶.已 : 0;
@@ -239,7 +233,7 @@ export function CoachRecUploadModal({ projectId, 用途, 项目名, 续, 可提�
         {阶.k !== "完" && (
           <>
             <input ref={选} type="file" accept={选文件accept} hidden aria-label="选录音文件" disabled={传中}
-              onChange={(e) => 选好(e.target.files?.[0] ?? null)} data-testid="crec-file" />
+              onChange={(e) => { 选好(e.target.files?.[0] ?? null); e.target.value = ""; /* 出错后能重选同一个文件 */ }} data-testid="crec-file" />
             <Button block onClick={() => 选.current?.click()} disabled={传中}>{文件 ? "换一个文件" : "选录音文件"}</Button>
             <div className="crec-hint">手机录音机、通话录音录好的文件都能传：m4a、mp3、wav、aac、amr 等，单个不超过 {文件上限字节 / 1024 / 1024}MB、2 小时。</div>
           </>

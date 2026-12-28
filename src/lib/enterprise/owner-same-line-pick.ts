@@ -39,10 +39,13 @@ export async function 各对象的线(客户ids: readonly string[], 项目ids: r
   return 出;
 }
 
-export async function 同线可选人(范围: { 客户?: readonly string[]; 项目?: readonly string[] }): Promise<同线可选> {
+/** 页面客户 = 客户页手里那一行（只给不在公海的）：给了就不再查客户；没标线、负责人又不在组织里的要看公海历史，照旧去查 */
+export async function 同线可选人(范围: { 客户?: readonly string[]; 项目?: readonly string[] }, 页面客户?: { id: string; bizLine: string | null; salesOwnerId: string | null }): Promise<同线可选> {
   const org = await 权限组织();
   if (!org) return 不筛;
-  const 线们 = await 各对象的线(范围.客户 ?? [], 范围.项目 ?? []);
+  const 线们 = 页面客户 && (["内贸", "外贸", "暂不分配"].includes(页面客户.bizLine ?? "") || org.成员.has(页面客户.salesOwnerId ?? ""))
+    ? new Map([[页面客户.id, 对象的线({ bizLine: 页面客户.bizLine, ownerId: 页面客户.salesOwnerId, 在公海: false, 公海前负责人们: [] }, org)]])
+    : await 各对象的线(范围.客户 ?? [], 范围.项目 ?? []);
   const 数 = { 内贸: 0, 外贸: 0 };
   for (const l of 线们.values()) if (l) 数[l]++;
   return 按线列人(org, 数);

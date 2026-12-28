@@ -25,6 +25,7 @@ const 跑模型 = vi.fn();
 vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent: (...a: unknown[]) => 跑模型(...a) }));
 
 import { 处理入站消息, 飞书写前确认键, 读草稿 } from "@/lib/enterprise/feishu-direct";
+import { 两位客户话 } from "@/lib/enterprise/feishu-ask-judge";
 import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
 import { 回执待挑话, 回执AI没跑完话, 给人看的原因 } from "@/lib/enterprise/feishu-receipt-text";
 import { 直写功能键 } from "@/lib/agent/direct-write";
@@ -157,8 +158,10 @@ describe("多卡", () => {
     const d = await 建客户("另一家公司");
     const 行 = await 落("星河贸易有限公司报价");
     const 写们: Proposal[] = [];
-    const r = await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [跟进卡(c.id), 待办卡(d.id)] }), 写卡: 写成功(写们), 回执发: async () => {} });
-    expect(r.结果).toBe("待挑");
+    const 回执发 = vi.fn(async () => {});
+    const r = await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [跟进卡(c.id), 待办卡(d.id)] }), 写卡: 写成功(写们), 回执发 });
+    expect(r.结果).toBe("跳过"); // T-1394：一条说到两位客户不记、请分开发
+    expect((回执发.mock.calls[0] as unknown[])?.[1]).toMatchObject({ 正文: 两位客户话 });
     expect(写们).toEqual([]);
   });
 });

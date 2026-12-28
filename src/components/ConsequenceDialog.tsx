@@ -227,13 +227,17 @@ export default function ConsequenceDialog({
  * 命令式用法：const [问后果, 后果框] = useConsequence();
  * 把 后果框 放进组件的 JSX 里（哪都行），然后 await 问后果({...})：成了 true，取消 false。
  * 同一时刻只有一个框；上一个还开着又问了一次，上一个按取消结束。
+ * 组件卸了：开着的按取消结束，之后再问直接回 false（框画不出来，不能让 await 一直挂着）。
  */
 export function useConsequence(): [(p: 后果框参数) => Promise<boolean>, React.ReactNode] {
   const [参, set参] = useState<后果框参数 | null>(null);
   const [开, set开] = useState(false);
   const 等 = useRef<((v: boolean) => void) | null>(null);
 
+  const 卸了 = useRef(false);
+
   const 问 = useCallback((p: 后果框参数) => {
+    if (卸了.current) return Promise.resolve(false);
     等.current?.(false);
     return new Promise<boolean>((resolve) => {
       等.current = resolve;
@@ -243,7 +247,10 @@ export function useConsequence(): [(p: 后果框参数) => Promise<boolean>, Rea
   }, []);
 
   // 组件卸了还没答：按取消结束，免得 await 一直挂着
-  useEffect(() => () => void 等.current?.(false), []);
+  useEffect(() => {
+    卸了.current = false; // 开发模式副作用跑两遍，挂回来要置回
+    return () => { 卸了.current = true; 等.current?.(false); };
+  }, []);
 
   const 节点 = 参 ? (
     <ConsequenceDialog

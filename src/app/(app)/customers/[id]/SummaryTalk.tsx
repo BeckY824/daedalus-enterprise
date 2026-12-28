@@ -55,7 +55,7 @@ export function SummaryTalk({ f, index, onEdit, 项目地址 }: { f: FollowUpRow
         <TalkRow
           锚="fu-"
           f={{
-            id: f.id, type: f.type, method: f.method, initiator: f.initiator, content: f.content, occurredAt: f.occurredAt, who: f.ownerName, node: f.node,
+            id: f.id, type: f.type, method: f.method, initiator: f.initiator, content: f.content, occurredAt: f.occurredAt, 写入: f.createdAt, who: f.ownerName, node: f.node,
             售后回访: f.afterSale, 已修改: f.已修改, 未计入: f.未计入, AI算有效: f.AI算有效, 本人可改到: f.本人可改到,
             // 沟通上的截图、录音（F-047）：只看、下载；本人记的售后回访这里能传
             附件: f.附件?.length || f.本人售后 ? f.附件 ?? [] : undefined,

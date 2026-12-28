@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { 连着才刷新 } from "@/lib/refresh-online";
 import { Button, Input, Modal, Upload } from "antd";
 import { SchemeAct, SchemeBar } from "@/components/SchemeC";
 import { 出错原话 } from "@/lib/stale-deploy";
@@ -109,6 +110,7 @@ export default function ReconImport({ 批次们, 还有更早 }: { 批次们: �
   };
   const 预览 = (文件: File) => 做(async () => { set步({ 在: "预览", 文件, 看: await 传<核对预览>({ 做: "预览", 表: 文件 }) }); });
   const 写 = async (id: string) => {
+    let 抛: unknown;
     set步({ 在: "写", id, 果: null });
     try {
       for (;;) {
@@ -117,10 +119,11 @@ export default function ReconImport({ 批次们, 还有更早 }: { 批次们: �
         set步({ 在: "写", id, 果: r });
         if (r.完了) return;
       }
-    } finally { router.refresh(); }
+    } catch (e) { 抛 = e; throw e; } finally { 连着才刷新(router, 抛); }
   };
   const 撤 = async (id: string, 因: string) => {
     set步({ 在: "撤", id, 果: null }); set撤谁(null);
+    let 抛: unknown;
     try {
       for (;;) {
         const r = await 撤核对表一段(id, 因);
@@ -128,13 +131,13 @@ export default function ReconImport({ 批次们, 还有更早 }: { 批次们: �
         set步({ 在: "撤", id, 果: r });
         if (r.完了) return;
       }
-    } finally { router.refresh(); }
+    } catch (e) { 抛 = e; throw e; } finally { 连着才刷新(router, 抛); }
   };
   const 确认 = (文件: File, 看: 核对预览) => 做(async () => {
     let r: Extract<确认结果, { ok: true }>;
     try {
       r = await 传({ 做: "确认", 表: 文件, 摘要: 看.摘要, 看过: JSON.stringify(看.格们.filter((g) => g.结果 === "要写").map((g) => g.键)), 看过固定: JSON.stringify(看.会固定.map((x) => x.编号)) });
-    } catch (e) { router.refresh(); throw e; } // 可能已经开了批、只是回话没收到：刷新后在「没写完」里看得到
+    } catch (e) { 连着才刷新(router, e); throw e; } // 可能已经开了批、只是回话没收到：刷新后在「没写完」里看得到
     if (!r.批次Id) { set步({ 在: "预览", 文件, 看: await 传<核对预览>({ 做: "预览", 表: 文件 }) }); throw new Error("没有要写的了，下面是重新比对的结果"); }
     await 写(r.批次Id);
   });
@@ -199,6 +202,7 @@ export default function ReconImport({ 批次们, 还有更早 }: { 批次们: �
             <p className="recon-sum">{步.果?.完了 ? <>写完了：写成 <b>{数(步.果.写成步)}</b> 步，没写成 <b>{数(步.果.没写.length)}</b> 步{步.果.固定了 > 0 && `；固定提成 ${数(步.果.固定了)} 单`}。</>
               : 忙 ? <>正在写入 {步.果 ? `${数(步.果.写成步 + 步.果.没写.length)} / ${数(步.果.总步)} 步` : "…"}。现在离开也不会丢，回来能接着写。</> : "还没写完，已写的都记着。返回后可以接着写，或整批撤回。"}</p>
             {步.果 && <没写条 数们={步.果.另没写} sub="是哪些、为什么，见下面" />}
+            <ReconList 警 题={`有 ${数(步.果?.红字们.length ?? 0)} 张红字对应的原票已作废`} 们={步.果?.红字们 ?? []} 画={(x) => <><div>{x.订单}</div><div className="recon-note">发票号码 {x.号码}</div></>} />
             <ReconList 警 题="没写成的" 们={步.果?.没写 ?? []} 画={(x) => <><div>{位字(x)}：{x.字段.join("、")}</div><div className="recon-note">{x.因}</div></>} />
             <ReconList 警 题="没写的格" 们={步.果?.另没写.格们 ?? []} 画={(x) => <><div>{位字(x)}：{x.字段}</div><div className="recon-note">{x.因}</div></>} />
             <ReconList 警 题="整行没写的" 们={步.果?.另没写.行们 ?? []} 画={(x) => <><div>{位字(x)}：整行</div><div className="recon-note">{x.因}</div></>} />

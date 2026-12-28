@@ -65,6 +65,23 @@ describe("堵旁路", () => {
   });
 });
 
+describe("0 元单补合同被拦（T-1409）", () => {
+  const 归零 = async () => {
+    await prisma.entProjectContract.deleteMany({ where: { projectId: "o-bing" } });
+    await prisma.project.update({ where: { id: "o-bing" }, data: { contractAmount: 0 } });
+  };
+  it("财务补：指给项目负责人或系统管理员，不指发起变更，什么都不写", async () => {
+    await 板块(true); await 归零();
+    const 前 = await 合同样();
+    expect(await 以(财务, () => 建合同(财务, "o-bing", 主(600)))).toEqual({ ok: false, error: "这一单原来是 0，请项目负责人或系统管理员补录" });
+    expect(await 合同样()).toBe(前);
+  });
+  it("金额大于 0 的单，财务补仍指发起变更", async () => {
+    await 板块(true);
+    expect(await 以(财务, () => 建合同(财务, "o-bing", 主(600)))).toEqual(拦);
+  });
+});
+
 describe("核对表预检", () => {
   const 比 = async (改: 填) => {
     const r = await 以(管, () => 导出核对表(管, 北京(30, 9)));

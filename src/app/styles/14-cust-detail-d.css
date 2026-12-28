@@ -234,7 +234,7 @@
   .cd-profile-row > .cd-profile-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cd-profile-row > .cd-profile-way { flex: 0 1 auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
   .cd-profile-row > svg { flex: none; }
-  .cd-profile-row > .cd-profile-miss { flex: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .cd-profile-row > .cd-profile-miss { flex: none; align-self: stretch; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   .cd-profile-miss::before { content: ""; width: 6px; height: 6px; border-radius: var(--r-tag); background: var(--sc-warn); }
   .cd-profile-row[aria-expanded="true"] > svg { transform: rotate(180deg); }
 }
@@ -546,7 +546,7 @@ button.proj-miss-chip { color: var(--act); cursor: pointer; }
 /* ───── 12-29 客户页 / 项目页各模块内部排版（三栏、模块次序、按钮位置和名字不动） ───── */
 /* 一个模块一张玻璃卡，左右 16 */
 :root:root:root .rec-page :is(.proj-fold > .ant-card, .ant-card.cd-proc, .cd-mid > .ant-card, .cd-comm),
-:root:root:root .proj-wrap .proj-fold > .ant-card { background: var(--glass); border: 1px solid var(--glass-line); border-radius: 16px; box-shadow: var(--glass-shadow); }
+:root:root:root .proj-wrap .proj-fold > .ant-card { background: var(--glass); border: 1px solid var(--glass-line); border-radius: var(--r-card); box-shadow: var(--glass-shadow); }
 :root:root:root .rec-page .proj-fold > :is(.rec-mod, .proj-info) > .ant-card-body,
 :root:root .proj-wrap .proj-info > .ant-card-body { padding: 4px 16px 16px; }
 /* 客户资料、联系人、关联组织（不在 .proj-fold 里）：内容左边和标题对齐 */

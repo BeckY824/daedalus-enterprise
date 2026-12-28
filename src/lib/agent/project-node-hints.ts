@@ -14,7 +14,7 @@ export async function 推进卡提示(能: readonly 一条[], 类行: readonly {
   for (const x of 能) if (x.认.ok && x.认.到.result === "线索流失") 预告of.set(x.p.id, await 算判无效预告(x.p));
   // 取消过的单改回进程 / 改别的结局：和项目页同一个条件（actions.ts 看板推进预检）
   const 清额 = new Set<string>();
-  for (const x of 能) if (x.认.ok && x.p.result === "异常状态" && x.认.到.result !== "异常状态" && await 结清会清取消金额(prisma, x.p.id)) 清额.add(x.p.id);
+  for (const x of 能) if (x.认.ok && (x.p.result === "异常状态" || x.p.result === "丢单") && x.认.到.result !== x.p.result && await 结清会清取消金额(prisma, x.p.id)) 清额.add(x.p.id);
   // 进异常状态、要财务确认留下多少的：和项目页终止框同一个判断
   const 待核 = new Set<string>();
   for (const x of 能) if (财务板块开着() && x.认.ok && x.认.到.result === "异常状态" && await 取消要财务确认(x.p.id)) 待核.add(x.p.id);

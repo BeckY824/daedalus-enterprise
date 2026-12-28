@@ -23,7 +23,7 @@ import { 授权要写的能力 } from "@/lib/scene-packs";
 const 键们 = ["settle-pick", "settle-base-off", "payment-fx", "attach-usage", "home-paste-direct-write",
   "guide-agent", "mobile-bottom-nav", "cold-21-43", "invoice-by-amount", "finance-proof"] as const; // 这一行是 T-0818
 /** 直读开关值、不过授权层的（跟着直写走，直写没开就不起作用）；这里只许减不许加付费的 */
-const 不过授权 = ["home-paste-confirm-first", "home-paste-autofill", "home-paste-autoadvance"];
+const 不过授权 = ["home-paste-confirm-first"];
 
 let 目录 = "", 私 = "", 公 = "";
 let 签发: (o: Record<string, unknown>) => Promise<{ 状态: 授权状态 }>;
@@ -109,7 +109,7 @@ describe("没有授权文件（客户服务器现状）不变", () => {
 
 describe("守卫：功能开关清单对能力登记表", () => {
   const 登记 = new Set<string>(全部key);
-  it("清单里的键都登记了（不过授权的三项除外）；没登记 = 普通授权签不进、开关打开也不生效", () => {
+  it("清单里的键都登记了（不过授权的除外）；没登记 = 普通授权签不进、开关打开也不生效", () => {
     expect(粘贴开关们.filter((x) => !登记.has(x.键)).map((x) => x.键)).toEqual(不过授权);
   });
   it("名字里写「付费」的键必须登记", () => {
@@ -123,7 +123,7 @@ describe("守卫：功能开关清单对能力登记表", () => {
     // 飞书入站是登记时就没列进默认关的（改它会动场景包取值，不在这单）
     expect(新增.filter((k) => !(新功能默认关 as readonly string[]).includes(k))).toEqual(["feishu-inbound"]);
   });
-  it("不过授权的三项确实没有经 新功能开着 / 能力 读", () => {
+  it("不过授权的确实没有经 新功能开着 / 能力 读", () => {
     const 名们 = [...不过授权.map((k) => `"${k}"`), "写前确认键", "飞书写前确认键", "自动填入键", "自动推进键"];
     const 坏: string[] = [];
     const 走 = (d: string) => {

@@ -21,7 +21,7 @@ import { 系统 } from "@/lib/project/timeout";
 import { 读组织 } from "./org";
 import { 权限项目选, type 谁 } from "./permissions";
 import { 文件名打码, 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了 } from "./notice-mask";
-import { 正在切换视图 } from "./view-as";
+import { 正在切换视图 } from "./view-as"; import { 收掉到期提醒 } from "./coach-rec-notice";
 import { 项目给看档 } from "./pool-line-scope";
 import {
   不能开始话, 不能传片话, 能看录音进度, 不能放弃话, 能听原声, 给人看的文件名, 给人看的文字, 规整文件名, 开始输入问题, 片们问题,
@@ -558,7 +558,7 @@ async function 交去整理(me: 人, r: 录音库行, 从: "整理失败" | "待
 }
 
 /**
- * 稍后再发（POST :id/draft，PR5）：只有录的人；待确认、整理失败的存下确认框里改过的主题、要点（空也行，下次接着写）。
+ * 稍后再发（POST :id/draft，PR5）：只有录的人；待确认、整理失败的存下确认框里改过的主题、要点（空也行，下次接着写）。存成了 7 天从这次重算、旧到期提醒收掉（T-1201）。
  * 销售教练看到的是打过码的草稿：库里要存原文（PR5 审查），提交上来没改动的打码段按原文换回原号码（打码还原），教练自己改的照他写的存
  */
 export async function 存录音草稿(me: 人, id: unknown, 输入: { title?: unknown; body?: unknown; 版本?: unknown }): Promise<结果<{ 录音: 录音给界面 }>> {
@@ -579,9 +579,11 @@ export async function 存录音草稿(me: 人, id: unknown, 输入: { title?: un
   // 带了版本的（确认框）：只在库里还是上面读到的那一版时写（#428 审查）。读完到写之间别处又整理了，还原用的原文已经不是这一版，
   // 照写可能把打码样子落库：一样回 412 让人重新打开。没带版本的（老页面）照旧只看状态
   const 带版本 = typeof 输入.版本 === "string";
-  const 改 = await 主题写(() => prisma.entCoachRecording.updateMany({
-    where: { id: r.id, status: r.status, deletedAt: null, ...(带版本 ? { updatedAt: r.updatedAt } : {}) },
-    data: { draftTitle: title || null, draftBody: body || null },
+  const 改 = await 主题写(() => prisma.$transaction(async (tx) => {
+    const 果 = await tx.entCoachRecording.updateMany({
+      where: { id: r.id, status: r.status, deletedAt: null, ...(带版本 ? { updatedAt: r.updatedAt } : {}) }, data: { draftTitle: title || null, draftBody: body || null, endedAt: new Date() },
+    });
+    if (果.count) await 收掉到期提醒(tx, r); return 果;
   }));
   if (带版本 && 改.count !== 1) return 不行(内容变了话, 412);
   return { ok: true, 录音: await 给界面(me, (await 读录音(r.id))!, await 读项目(r.projectId)) };

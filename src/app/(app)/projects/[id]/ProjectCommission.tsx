@@ -91,9 +91,10 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
 
   const [问后果, 后果框] = useConsequence();
   return (
-    <Card title={t.待判定 ? 卡名("提成") : 计数题(卡名("提成"), t.每人.length)} extra={t.异常不计 ? <Tag color="red">异常状态不计</Tag> : t.线下结清 ? <Tag color="gold">已线下结清</Tag> : t.待判定 ? <Tag color="orange">提成待判定</Tag> : 固定了 ? <Tag color="green">实际提成已固定</Tag> : <Tag>预估</Tag>}>
+    <Card title={t.待判定 ? 卡名("提成") : 计数题(卡名("提成"), t.每人.length)} extra={t.异常不计 ? <Tag color="red">异常状态不计</Tag> : t.线下结清 ? <Tag color="gold">已线下结清</Tag> : t.待判定 ? <Tag color="orange">提成待判定</Tag> : t.导入不计 ? <Tag color="gold">导入单不计</Tag> : 固定了 ? <Tag color="green">实际提成已固定</Tag> : <Tag>预估</Tag>}>
       {后果框}
       <div className="pd-cm-row"><span className="pd-cm-k">成交金额</span>{钱(固定成交 ?? t.成交金额)}{固定了 && 固定成交 !== t.成交金额 && <span style={淡}>（现在项目金额 {n成交(t.成交金额)}）</span>}</div>
+      {t.未到账 && <div className="pd-cm-row" data-testid="commission-unpaid"><span className="pd-cm-k">回款</span>{t.未到账.段 ? `还有 ${t.未到账.段.map((x) => 金额(x.金额, x.币种)).join("、")} 没到账` : "还有款没到账"}</div>}
       {金额口径 && <div className="pd-cm-row" data-testid="commission-basis"><span className="pd-cm-k">结算口径</span>按结算金额{t.结算金额比例 != null ? <span style={淡}>（比例 {t.结算金额比例}%）</span> : t.比例隐 ? null : <span style={淡}>（{待配比例话}）</span>}</div>}
       {公式口径 && <公式口径行 t={t} />}
       {!不摆底价 && <div className="pd-cm-row">
@@ -115,6 +116,9 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
           <span className="pd-cm-desc" title={异常不计文案}>{异常不计文案}</span>
         </div>
       )}
+      {t.导入不计 && !t.异常不计 && !t.线下结清 && !t.待判定 && (
+        <div className="pd-cm-row" data-testid="commission-imported">导入的单，不计提成</div>
+      )}
       {t.线下结清 && (
         <div className="pd-cm-row" data-testid="commission-offline">
           <span className="pd-cm-k">提成</span>
@@ -131,12 +135,12 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
           {t.能判待判定 && (
             <Space size={4} className="pd-cm-pending-act">
               <Button type="link" size="small" disabled={忙} onClick={() => void 问后果({ 题: "记为提成已线下结清？", 后果: [{ 标: "之后", 级: "警", 话: "确认后不在系统计提" }], 是: "线下已结清", 危: false, 做: () => 跑给按钮(跑, () => 判项目提成待判定(projectId, "线下"), "已记为线下已结清") })}>线下已结清</Button>
-              <Button type="link" size="small" disabled={忙} onClick={() => void 问后果({ 题: "按系统规则算提成？", 后果: [{ 标: "之后", 级: "警", 话: "底价已填的，当场固定实际提成" }], 是: "系统算", 危: false, 做: () => 跑给按钮(跑, () => 判项目提成待判定(projectId, "系统算"), "已按系统算") })}>系统算</Button>
+              <Button type="link" size="small" disabled={忙} onClick={() => void 问后果({ 题: "按系统规则算提成？", 后果: [{ 标: "之后", 级: "警", 话: t.导入不计 ? "导入单不计提成" : "底价已填的，当场固定实际提成" }], 是: "系统算", 危: false, 做: () => 跑给按钮(跑, () => 判项目提成待判定(projectId, "系统算"), "已按系统算") })}>系统算</Button>
             </Space>
           )}
         </div>
       )}
-      {!t.线下结清 && !t.待判定 && !t.异常不计 && (
+      {!t.线下结清 && !t.待判定 && !t.异常不计 && !t.导入不计 && (
         <>
       {/* 没填底价的提示挪到项目头部常驻（E-560，ProjectDetail 底价标）：卡里不再重复一条 */}
       {!不摆溢价 && <div className="pd-cm-row"><span className="pd-cm-k">项目溢价</span>{用的 ? 钱(用的.项目溢价) : "—"}{用的 && 用的.项目溢价 === 0 && 用的.成交金额 < 用的.项目底价 && <span style={淡}>（成交金额低于底价，溢价算 0）</span>}</div>}
@@ -183,12 +187,13 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
       {t.每人.length > 1 && <SplitBar 段们={t.每人.filter((x) => !x.组长).map((x) => ({ userId: x.userId, name: x.name, 比例: x.比例 }))} 组长名={t.每人.find((x) => x.组长)?.name} />}
       {t.每人.map((x) => (
         <div key={x.userId} className="pd-cm-share">
-          <span>{x.name}{x.组长 && <Tag style={{ marginLeft: 6 }}>项目负责人</Tag>}</span>
+          <span>{x.name}{x.组长 && <Tag style={{ marginLeft: 6 }}>{t.换过负责人 ? "固定时的负责人" : "项目负责人"}</Tag>}</span>
           <span>{x.比例}%</span>
           <span>{钱(x.金额)}</span>
         </div>
       ))}
       <div style={{ ...淡, marginTop: 4 }}>项目负责人把提成按比例分给已进组的组员，剩下的归项目负责人{固定了 ? "" : "；金额按预估算，赢单后按实际提成算"}</div>
+      {t.换过负责人 && !t.能改 && <div style={淡}>负责人换过，分配请总管理改</div>}
         </>
       )}
       {!t.线下结清 && !t.待判定 && t.能标线下结清 && (

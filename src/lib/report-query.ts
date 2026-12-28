@@ -137,11 +137,11 @@ export function rateRows(
     cur.converted += it.converted;
     map.set(it.key, cur);
   }
-  const rows = [...map.values()].map((r) => ({
+  const rows = [...map].map(([键, r]) => Object.defineProperty({
     label: r.label,
     value: r.created > 0 ? Math.round((r.converted / r.created) * 1000) / 10 : 0,
     note: `${r.converted}/${r.created}`,
-  }));
+  }, "组键", { value: 键 })); // 同 sumRows：不可枚举，只给打码认是哪个渠道
   rows.sort(opts.byMonth ? (a, b) => a.label.localeCompare(b.label) : (a, b) => b.value - a.value);
   return rows;
 }

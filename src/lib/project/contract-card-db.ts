@@ -7,24 +7,26 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import type { 组织 } from "@/lib/enterprise/org-core";
-import type { 谁 } from "@/lib/enterprise/permissions";
 import { 多合同开着 } from "./contracts-switch";
 import { 对象的线 } from "@/lib/enterprise/owner-same-line-core";
 import { 合同识别开着 } from "./contract-ocr-switch";
-import { 能看合同, 能写合同, type 合同项目 } from "./contracts-db";
+import { 能看合同, 能写合同, type 合同操作人, type 合同项目 } from "./contracts-db";
+import { 合同卡变更of } from "./contract-card-change";
 import { 合计分行, 合同格有合同话, type 合同卡数据 } from "./contract-card";
 
 export async function 合同卡数据of(
-  me: 谁,
+  me: 合同操作人,
   org: 组织 | null,
-  p: 合同项目 & { id: string; contractAmount: number | null; contractCurrency: string | null; currency: string; settleStatus?: string | null },
+  p: 合同项目 & Parameters<typeof 合同卡变更of>[2],
 ): Promise<合同卡数据 | null> {
   if (!多合同开着() || !org || !能看合同(me, org, p)) return null;
   const 行们 = await 看已删(() => prisma.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }));
   const 能写 = 能写合同(me, org, p);
   if (!行们.length && !能写) return null;
   const 合同们 = 行们.map((c) => ({ id: c.id, contractNo: c.contractNo, kind: c.kind, amount: c.amount, currency: c.currency, status: c.status, createdAt: c.createdAt.toISOString() }));
+  const 变更 = await 合同卡变更of(me, org, p, 合同们);
   return {
+    ...(变更 ? { 变更 } : {}),
     ...(能写 && 合同识别开着() ? await 识别入口(org, p.id) : {}),
     projectId: p.id,
     合同们,

@@ -3,7 +3,7 @@
  * 一、same-result（迁移前的代码上先跑绿、迁完不改一个字照样绿）：换负责人 + 改节点、清负责人进公海 + 改节点、出公海 + 改节点——
  *     留痕先后、留痕 userId、进公海另一行 pool-release 留痕、出公海另一行 transfer 留痕、撤培育计划。
  * 二、行为变化只有两处（E-527，Even 11-29：「两处都一致，导入同手动」）：
- *     1. 导入把项目改进订单：和手动一样当场固定实际提成（只有已有提成行、填过底价的才固定，没有就不建）；
+ *     1. 导入把项目改进订单：不固定实际提成、节点记录带导入记号（T-1143，Even E-726「订单阶段成交即计、导入单不计」，取代 E-527 在这一条上的「同手动」）；
  *     2. 导入把线索从线索流失改回进行中：作废还没用掉的待补，已用掉的不回收（只作废判无效记的那种）。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -18,6 +18,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 改项目, 读项目, 无主入池理由 } from "@/lib/enterprise-import/project-target";
+import { 导入进订单记号 } from "@/lib/project/commission-import-skip";
 import { 公海无负责人 } from "@/lib/project/pool-owner";
 import { 培育计划来源, 撤培育计划话 } from "@/lib/project/nurture-plan";
 import { 将回收提醒头 } from "@/lib/project/timeout";
@@ -106,17 +107,20 @@ describe("same-result：改项目的负责人 / 公海列 + 节点", () => {
   });
 });
 
-describe("新行为 1：导入改进订单，当场固定实际提成（同手动）", () => {
+/** 最近一行节点痕的记号：导入进订单的单靠它认（T-1143） */
+const 节点记号 = async (projectId: string) => (await raw.projectNodeLog.findFirstOrThrow({ where: { projectId, kind: "node" }, orderBy: { id: "desc" } })).reason;
+
+describe("新行为 1：导入改进订单，不固定实际提成（导入单不计，T-1143）", () => {
   const 进订单 = (id: string) => 改(id, { stage: "生产备货", status: "OPEN" });
-  it("会触发：有提成行、填过底价 → 固定（fixedAt、成交金额、底价、合计都写上）", async () => {
+  it("有提成行、填过底价也不固定：fixed* 一格不写、底价不动，节点痕记导入记号", async () => {
     const id = await 项目({ phase: "商机", node: "首款到账", amount: 100000 });
     await raw.entCommission.create({ data: { projectId: id, basePrice: 80000 } });
     await 进订单(id);
     expect(await 项(id)).toMatchObject({ phase: "订单", node: "生产备货" });
     const c = await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } });
-    expect(c.fixedAt).toBeInstanceOf(Date);
-    expect(c).toMatchObject({ fixedDeal: 100000, fixedBase: 80000 });
-    expect(c.fixedTotal).not.toBeNull();
+    expect(提成固定了(c)).toBe(false);
+    expect(c.basePrice).toBe(80000);
+    expect(await 节点记号(id)).toBe(导入进订单记号);
   });
   it("不该触发：没有提成行 → 不建；有提成行但没填底价 → 不固定；同阶段换节点 → 不固定", async () => {
     const 没行 = await 项目({ phase: "商机", node: "首款到账", amount: 100000 });
@@ -177,11 +181,11 @@ describe("第三处行为变化（审查必改 1）：导入把项目改出订�
     expect(提成固定了(c)).toBe(false);
     expect(c.basePrice).toBe(80000); // 底价本身不动
   });
-  it("撤回一次「改进订单」的导入：改进订单时固定、撤回（改回原节点）后 fixed* 回到未固定，不剩没赢单却有实际提成的", async () => {
+  it("撤回一次「改进订单」的导入：改进订单时不固定、撤回（改回原节点）后仍未固定，不剩没赢单却有实际提成的", async () => {
     const id = await 项目({ phase: "商机", node: "首款到账", amount: 100000 });
     await raw.entCommission.create({ data: { projectId: id, basePrice: 80000 } });
     await 改(id, { stage: "生产备货", status: "OPEN" });
-    expect(提成固定了(await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } }))).toBe(true);
+    expect(提成固定了(await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } }))).toBe(false);
     await 改(id, { stage: "首款到账", status: "OPEN" }); // 撤回 = 把改前的值写回
     expect(提成固定了(await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } }))).toBe(false);
     expect(await 项(id)).toMatchObject({ phase: "商机", node: "首款到账" });
@@ -203,15 +207,17 @@ describe("库里存旧名的项目（10-31 改名前，签约审批 = 合同审�
   });
 });
 
-describe("进订单的同时改金额 / 换负责人：按新值固定", () => {
-  it("同一行里改了金额、换了负责人 → 固定的成交金额取新金额，比例取新负责人单设的那一套", async () => {
+describe("进订单的同时改金额 / 换负责人：照新值落库，仍不固定", () => {
+  it("同一行里改了金额、换了负责人（新负责人单设了比例）→ 金额、负责人换了，fixed* 一格不写", async () => {
     const id = await 项目({ phase: "商机", node: "首款到账", amount: 100000 });
     await raw.entCommission.create({ data: { projectId: id, basePrice: 80000 } });
     await raw.setting.create({ data: { key: "entCommissionRatesByUser", value: JSON.stringify({ [丙]: { 底价比例: 11, 溢价比例: 44 } }) } });
     invalidateSettingsCache();
     await 改(id, { stage: "生产备货", status: "OPEN", amount: 200000, ownerId: 丙 });
     expect(await 项(id)).toMatchObject({ phase: "订单", ownerId: 丙, amount: 200000 });
-    expect(await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } })).toMatchObject({ fixedDeal: 200000, fixedBase: 80000, fixedRateBase: 11, fixedRatePremium: 44 });
+    const c = await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } });
+    expect(c).toMatchObject({ basePrice: 80000, fixedAt: null, fixedDeal: null, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: null });
+    expect(await 节点记号(id)).toBe(导入进订单记号);
   });
 });
 

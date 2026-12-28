@@ -127,7 +127,7 @@ export default function TalkRow({ f, 锚 = "follow-", 标题, 状态, 项目, �
           编辑器={({ 草稿, set草稿, 忙 }) => (<>
             <Input.TextArea aria-label="沟通内容" autoFocus autoSize={{ minRows: 3, maxRows: 14 }} disabled={忙} value={草稿} onChange={(e) => set草稿(e.target.value)} />
             {/* 无意义沟通（F-052）：内容改了才说（没动的照存）；判定一页共用（ProjectDetail 顶上取） */}
-            {草稿.trim() !== f.content.trim() && <FollowMeaningLine 内容={草稿} 类型={f.type} />}
+            {草稿.trim() !== f.content.trim() && <FollowMeaningLine 内容={草稿} 类型={f.type} 写入={f.写入} />}
           </>)}
         />
       </div>

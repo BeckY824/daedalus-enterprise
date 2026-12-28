@@ -467,6 +467,9 @@
 .cr-warn { color: var(--warning-text); }
 .cr-ok { color: var(--success-text); }
 .cr-wrap { overflow-wrap: anywhere; }
+/* T-1253 认出老客户那块：状态点跟题的第一行，不落在整块中间 */
+:root:root .ant-alert.cr-wrap { align-items: flex-start; }
+:root:root .ant-alert.cr-wrap .ant-alert-icon { margin-top: calc((var(--fs-note) * var(--lh) - 6px) / 2); }
 .cr-gap { margin-top: 8px; }
 .cr-full, .ant-input-number.cr-full { width: 100%; min-width: 0; }
 /* 市场成员选自动分配时业务线那一格（P-转-26）：只读说明「按客户区域自动定：内贸 / 外贸」，高度同输入框、长了折行 */

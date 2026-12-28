@@ -14,6 +14,7 @@ vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/app/(app)/customers/[id]/CustomerDetail", () => ({ default: () => null }));
 
+import { 代某人跑 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -34,7 +35,7 @@ const 造人 = async (key: string, bizRole: string, managerId?: string): Promise
   await prisma.entMember.create({ data: { userId: u.id, bizRole, line: "内贸", ...(managerId ? { managerId } : {}) } });
   return { id: u.id, name: key, email, role: "SALES", title: "", avatar: null };
 };
-const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
+const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 代某人跑(u, () => 以谁的身份(u.id, fn)); }; // 代某人跑：页面里一把动态 import 偶尔拿到没换掉的真 auth，真的那份也得认出这个人
 type 页props = { 认领评级?: { 级: string; 分: number }; 换负责人记录: 换负责人记录[] };
 const 页 = async (u: 人, id: string) =>
   ((await 以(u, () => CustomerPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) } as never))) as ReactElement<页props>).props;

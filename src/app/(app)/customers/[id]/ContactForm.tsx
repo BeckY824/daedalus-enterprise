@@ -6,7 +6,7 @@ import CustomerSearchSelect from "@/components/CustomerSearchSelect";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { Modal, Form, Input, Switch, Row, Col, AutoComplete, Button, Select, Space, Alert } from "antd";
+import { Modal, Form, Input, Switch, Row, Col, AutoComplete, Button, Select, Space, Alert, App } from "antd";
 import SaveButton from "@/components/SaveButton";
 import SideDrawer from "@/components/kit/SideDrawer";
 import { MinusCircleOutlined, PlusOutlined } from "@/components/icons";
@@ -14,6 +14,7 @@ import DatePicker from "@/components/BusinessDatePicker";
 import { dayjs } from "@/lib/utils";
 import { 性别们, 爱好上限, 联系人地址上限, 号码上限, 每人最多号码, 联系人姓名问题, 姓名号码至少一项, 撞号怎么办, 回收站话, 联系人显名 } from "@/lib/enterprise/customer-v2";
 import { saveContact, saveUnassignedContact, 联系人号码先查 } from "./actions";
+import { 同名没号码的 } from "./contact-nonumber";
 import { 不算提交 } from "@/lib/stale-submit";
 import { 挂到客户 } from "./contact-link-actions";
 import RescueKey from "../RescueKey";
@@ -70,6 +71,8 @@ export default function ContactForm({
   职务选项,
   存法,
   能挂到本客户 = true,
+  同名们,
+  改那位,
 }: {
   open: boolean;
   onClose: () => void;
@@ -108,8 +111,13 @@ export default function ContactForm({
    * 不给 = 摆。给了 存法（受限详情）本来就不摆
    */
   能挂到本客户?: boolean;
+  /** 这位客户名下我能改的联系人：新建时同名又没号码的，先问是不是同一位（T-1207） */
+  同名们?: ContactRow[];
+  /** 答「是同一位」：不新建，弹框换成改那一位（刚填的号码带过去） */
+  改那位?: (c: ContactRow) => void;
 }) {
   const [form] = Form.useForm();
+  const { message, modal } = App.useApp();
   const b = useBusiness();
   const 挑的 = Form.useWatch("customerId", form) as string | undefined;
   /** 未归属又还没挑客户：谈不上是谁的关键联系人，那个开关不摆 */
@@ -134,16 +142,25 @@ export default function ContactForm({
   });
 
   const 企业 = !!号码种类;
+  /** 答「是同一位」时刚填的几格：换到那一位后接着摆，算改过（T-1207） */
+  const 带过去 = useRef<Record<string, unknown> | null>(null);
   /** 第一种还在用的（一般是手机）：新加一行默认它 */
   const 默认种类 = 号码种类?.find((x) => x.active)?.kind;
   useEffect(() => {
     if (!open) return;
     if (record) {
+      if (带过去.current) form.resetFields(); // 弹窗没关、换的人：上一张刚填的字别当成那一位的原值
       form.setFieldsValue({
         ...record,
         customerId: undefined,
         ...(企业 ? { birthday: record.birthday ? dayjs(record.birthday) : null, 号码们: record.号码们?.length ? record.号码们 : [{ kind: 默认种类, value: "" }] } : {}),
       });
+      if (带过去.current) {
+        守.重记起始();
+        form.setFieldsValue(带过去.current);
+        守.改了();
+        带过去.current = null;
+      }
     } else {
       form.resetFields();
       form.setFieldsValue({ isPrimary: false, ...(企业 ? { 号码们: [{ kind: 默认种类, value: "" }] } : {}) });
@@ -299,6 +316,7 @@ export default function ContactForm({
       const r = await saveUnassignedContact({ id: record.id, 版本: record.updatedAt, ...v, isPrimary: Boolean(v.isPrimary), customerId: 归属 || null });
       if (!r.ok) return { ok: false, error: r.error };
       守.存好了();
+      if ("没带回" in r && r.没带回) message.info(`有 ${r.没带回} 个项目已不在这位${b.customer}名下，角色没带回`, 8);
       存好交回.current = () => onSaved();
       return { ok: true };
     }
@@ -313,6 +331,17 @@ export default function ContactForm({
           号码们: (号码们 ?? []).filter((x) => x && x.value && x.value.trim()).map((x) => ({ kind: x.kind ?? "", value: x.value ?? "" })),
         }
       : null;
+    const 那位 = !record && 改那位 ? 同名没号码的(同名们, v.name) : undefined;
+    if (那位 && await modal.confirm({
+      title: `已有一位「${那位.name}」还没号码，是同一位吗？`,
+      okText: "是同一位", cancelText: "不是，另建一位", keyboard: false, maskClosable: false,
+    })) {
+      守.存好了();
+      const { name: _名, customerId: _客, 号码们: _号, ...格们 } = v as Record<string, unknown>;
+      带过去.current = { ...Object.fromEntries(Object.entries(格们).filter(([, x]) => x != null && x !== "" && x !== false)), ...(企业资料?.号码们.length ? { 号码们: 企业资料.号码们 } : {}) };
+      改那位!(那位);
+      return { ok: false, error: 没填好话 };
+    }
     const r = await (存法 ?? saveContact)({ id: record?.id, 版本: record?.updatedAt, ...(企业 ? { ...其余, name: typeof 其余.name === "string" ? 其余.name : "" } : v), isPrimary: Boolean(v.isPrimary), customerId: 归属, ...(企业资料 ? { 企业: 企业资料 } : {}) } as Parameters<typeof saveContact>[0]);
     // 原来不看返回值：联系人刚被别人移出、或电话不收时，弹框卡在那儿什么也不说（排查 D8）
     if (!r.ok) {
@@ -429,7 +458,7 @@ export default function ContactForm({
                 <CustomerSearchSelect
                   allowClear={未归属}
                   onChange={(id) => {
-                    if (未归属) form.setFieldValue("isPrimary", id === record?.fromCustomerId && record?.wasPrimary === true);
+                    if (未归属) form.setFieldValue("isPrimary", id === record?.fromCustomerId && record?.wasPrimary === true && record?.现关键 == null);
                   }}
                   placeholder={未归属 ? `未归属（挑一位${b.customer}挂过去）` : `搜索并选择一位${b.customer}`}
                   // 重名的显示成「王强（星辰科技 · 尾号 1111）」，不然两行一样的「王强」挑错了也看不出（2026-10-04 J-016）
@@ -541,7 +570,7 @@ export default function ContactForm({
           )}
           {!还没归属 && !存法 && (
             <Col span={12}>
-              <Form.Item name="isPrimary" label="关键联系人" valuePropName="checked" extra={未归属 && 挑的 === record?.fromCustomerId && record?.wasPrimary == null ? "移出前是否关键未记录，请核对后选择" : undefined}>
+              <Form.Item name="isPrimary" label="关键联系人" valuePropName="checked" extra={!未归属 || 挑的 !== record?.fromCustomerId ? undefined : record?.现关键 != null ? `现在的关键联系人是「${record.现关键 || "未填姓名"}」，打开开关会换成这位` : record?.wasPrimary == null ? "移出前是否关键未记录，请核对后选择" : undefined}>
                 <Switch checkedChildren="是" unCheckedChildren="否" />
               </Form.Item>
             </Col>

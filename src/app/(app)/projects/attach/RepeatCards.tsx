@@ -12,6 +12,8 @@ import { fmtDateTime } from "@/lib/utils";
 import type { 重复咨询栏, 重复咨询待办行, 二次新建审批行 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 选待办, 审二次新建申请 } from "./repeat-actions";
 import { WhyOff } from "@/components/SchemeC";
+import { 行选 } from "@/lib/flash";
+import { useFocusFlash } from "@/lib/use-focus-flash";
 
 const 时刻 = (d: Date | string | null) => (d ? fmtDateTime(d) : "");
 const 省略 = { ellipsis: true } as const;
@@ -33,6 +35,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
   const [成了, set成了] = useState<string | null>(null);
   const 在跑 = useRef(false);
   const [邀请选, set邀请选] = useState<Record<string, string | undefined>>({});
+  useFocusFlash((v) => (栏.待办.some((r) => r.id === v) || 栏.待审.some((r) => r.id === v) ? 行选(v) : null));
   if (!栏.待办.length && !栏.待审.length && !成了) return null;
 
   // 点一下就提交（在跑锁防连点）；成功后留一句话，刷新后这一行消失也看得见

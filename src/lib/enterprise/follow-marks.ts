@@ -13,5 +13,6 @@ export async function 沟通标记们(行们: readonly { id: string; content: st
 /** 序列化进一行：判成不算有效的带 未计入（原因），AI 改判有效的带 AI算有效 */
 export const 标记字段 = (标: 沟通标记, id: string): { 未计入?: 无效沟通原因; AI算有效?: true } => ({
   ...(标.未计入.has(id) ? { 未计入: 标.未计入.get(id) } : {}),
-  ...(标.AI改有效.has(id) ? { AI算有效: true as const } : {}),
+  // 有未计入就不再说 AI 算有效（短句连着的第二条：AI 说认真，但不再认，T-1384）
+  ...(标.AI改有效.has(id) && !标.未计入.has(id) ? { AI算有效: true as const } : {}),
 });

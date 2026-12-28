@@ -21,15 +21,17 @@ function InvoiceAskCard({ projectId, 数据 }: { projectId: string; 数据: 开�
   const [忙, set忙, 刷新] = useBusyRefresh("");
   const [草, set草] = useState<草稿 | null>(null);
   const [错, set错] = useState<string | null>(null);
+  // 没存上要退回原来那格：Segmented 正滑到一半又改回去，会三格都不显示选中，换个 key 重画
+  const [退回次, set退回次] = useState(0);
   const 稿 = useFormDraft({ 键: `开票申请:${projectId}`, 开: !!草, 值: 草 ?? 空草, 带回: (v) => set草((d) => d && { ...d, ...v }) });
   const 收 = async (r: { ok: boolean; error?: string }) => {
     set错(r.ok ? null : r.error ?? null);
-    if (r.ok) 刷新();
+    if (r.ok) 刷新(); else set退回次((n) => n + 1);
     return r;
   };
   const 办 = async (处: string, fn: () => Promise<{ ok: boolean; error?: string }>) => {
     set忙(处);
-    try { await 收(await fn()); } catch (e) { set错(给人看的错(e, "没有保存成功", "保存")); } finally { set忙(""); }
+    try { await 收(await fn()); } catch (e) { set错(给人看的错(e, "没有保存成功", "保存")); set退回次((n) => n + 1); } finally { set忙(""); }
   };
   const 开表 = () => {
     const 上 = 数据.抬头们[0];
@@ -43,7 +45,7 @@ function InvoiceAskCard({ projectId, 数据 }: { projectId: string; 数据: 开�
   };
   return (
     <Card size="small" title="开票申请" data-testid="invoice-ask-card">
-      <Segmented aria-label="开票状态" disabled={!数据.能改意向 || !!忙} value={开票意向们.find((x) => x === 忙) ?? 数据.意向} options={[...开票意向们]} onChange={(v) => void 办(String(v), () => 存开票意向Action(projectId, String(v)))} />
+      <Segmented key={退回次} aria-label="开票状态" disabled={!数据.能改意向 || !!忙} value={开票意向们.find((x) => x === 忙) ?? 数据.意向} options={[...开票意向们]} onChange={(v) => void 办(String(v), () => 存开票意向Action(projectId, String(v)))} />
       {数据.外贸 && 数据.意向 === "还没定" && <div className="muted">外贸以 PI 为准，结清不查开票；要开票就选要票</div>}
       {数据.没合同 && <div className="muted">这一单还没有合同金额</div>}
       {数据.申请们.map((x) => (
@@ -67,6 +69,11 @@ function InvoiceAskCard({ projectId, 数据 }: { projectId: string; 数据: 开�
           <InputNumber aria-label="税点" placeholder="税点" addonAfter="%" min={0} max={99} value={草.taxRate} onChange={(v) => 改({ taxRate: typeof v === "number" ? v : null })} />
           <Select aria-label="币种" showSearch optionFilterProp="label" value={草.currency} options={币种选项()} onChange={(v: string) => 改({ currency: v })} />
           <AmountInput 原因在格下 aria-label="开票金额" placeholder="开票金额（必填）" min={0.01} precision={2} className="fin-wide" currency={草.currency} value={草.amount} onChange={(v) => 改({ amount: v })} />
+          {数据.还能开 && (
+            <div className="muted" role="status" data-testid="invoice-ask-room">
+              {草.currency === 数据.还能开.币种 && (草.amount ?? 0) > 数据.还能开.数 ? `超过还能开的 ${金额(数据.还能开.数, 数据.还能开.币种)}，仍可提交` : `合同还能开 ${金额(数据.还能开.数, 数据.还能开.币种)}`}
+            </div>
+          )}
           <AutoComplete aria-label="第三方付款方" placeholder="第三方付款方（别人代付才填）" value={草.payerName} options={数据.付款方们.map((x) => ({ value: x }))} onChange={(v: string) => 改({ payerName: v })} />
           <Input.TextArea aria-label="备注" placeholder="备注" autoSize value={草.note} onChange={(e) => 改({ note: e.target.value })} />
           <div>

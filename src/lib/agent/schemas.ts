@@ -224,7 +224,9 @@ export const 建议SCHEMAS: Record<string, Schema> = {
       subject: 串("下次谈什么"),
       plannedAt: 串("YYYY-MM-DD HH:mm"),
       method: 串("计划方式"),
+      改下一步: 真假("只有聊天里说清是把原来约好的那件换个日子才给 true；新的事、后续的事（如寄样之后的回访）不给；拿不准不给"),
       reason: 串(理由),
+      日期依据: 串("员工原话里说这次计划时间的那几个字，照抄；没说就不填"),
     },
     required: ["id", "subject", "plannedAt", "reason"],
     additionalProperties: false,
@@ -258,6 +260,7 @@ export const 建议SCHEMAS: Record<string, Schema> = {
         },
       },
       nextAt: 串("下一步时间 YYYY-MM-DD 或 YYYY-MM-DD HH:mm，人提到才给；人没说钟点就只给日期，不要编钟点"),
+      日期依据: 串("员工原话里说下一步时间的那几个字，照抄；没说就不填"),
       nextStep: 串("下一步计划，一句话"),
       bizLine: { type: "string", enum: ["内贸", "外贸", "暂不分配"], description: "业务线，有把握才给" },
       regionTo: { type: "array", items: { type: "string", enum: ["客户", "联系人", "项目"] }, description: "国家 / 省 / 城市是谁的：客户所在区域 / 联系人所在区域 / 项目所在地；说不清（比如只说「摩洛哥客户」）就不给，让人在卡上选" },
@@ -304,7 +307,7 @@ export const 建议SCHEMAS: Record<string, Schema> = {
   },
   propose_project_followup: {
     type: "object",
-    properties: { project: 串("项目名或客户名"), projectId: 串(), type: 串("沟通方式"), content: 串(), 下一步: 串(), 下一步时间: 串("YYYY-MM-DD 或 YYYY-MM-DD HH:mm，人没说钟点就只给日期"), reason: 串(理由) },
+    properties: { project: 串("项目名或客户名"), projectId: 串(), type: 串("沟通方式"), content: 串(), 下一步: 串(), 下一步时间: 串("YYYY-MM-DD 或 YYYY-MM-DD HH:mm，人没说钟点就只给日期"), 日期依据: 串("员工原话里说下一步时间的那几个字，照抄；没说就不填"), reason: 串(理由) },
     required: ["content", "reason"],
     additionalProperties: false,
   },
@@ -314,7 +317,7 @@ export const 建议SCHEMAS: Record<string, Schema> = {
       project: 串("项目名或客户名"), projectId: 串(), 卡点类型: 串(), 影响等级: 串(),
       // 11-19：卡点不再有标题、卡在哪儿；阻碍原因必填，卡在哪儿写进沟通内容
       阻碍原因: { type: "array", items: { type: "string" }, description: "阻碍原因名，一个或几个；尽量用设置里已有的" },
-      type: 串("沟通方式"), content: 串("沟通内容，卡在哪儿写在这里"), 下一步: 串(), 下一步时间: 串("YYYY-MM-DD 或 YYYY-MM-DD HH:mm，人没说钟点就只给日期"), reason: 串(理由),
+      type: 串("沟通方式"), content: 串("沟通内容，卡在哪儿写在这里"), 下一步: 串(), 下一步时间: 串("YYYY-MM-DD 或 YYYY-MM-DD HH:mm，人没说钟点就只给日期"), 日期依据: 串("员工原话里说下一步时间的那几个字，照抄；没说就不填"), reason: 串(理由),
     },
     required: ["卡点类型", "阻碍原因", "content", "reason"],
     additionalProperties: false,
@@ -341,7 +344,7 @@ export const 建议SCHEMAS: Record<string, Schema> = {
     type: "object",
     properties: {
       project: 串("项目名或客户名"), projectId: 串(), 判: 串("这一步的判定"), 说明: 串(), 无效原因: 串(),
-      下一步时间: 串("YYYY-MM-DD"), 计划内容: 串(), reason: 串(理由),
+      下一步时间: 串("YYYY-MM-DD"), 日期依据: 串("员工原话里说下一步时间的那几个字，照抄；没说就不填"), 计划内容: 串(), reason: 串(理由),
     },
     required: ["reason"],
     additionalProperties: false,
@@ -374,6 +377,8 @@ export const 建议SCHEMAS: Record<string, Schema> = {
 export const 只读说明SCHEMAS: Record<string, Schema> = {
   explain_system_usage: { type: "object", properties: { question: { type: "string" } }, additionalProperties: false },
   say_read_only: { type: "object", properties: {}, additionalProperties: false },
+  // 教练主题（T-0888）：不进 只读SCHEMAS，MCP 不带
+  list_coach_topics: { type: "object", properties: { project: { type: "string" }, projectId: { type: "string" }, page: { type: "number" } }, additionalProperties: false },
 };
 
 export const SCHEMAS: Record<string, Schema> = { ...只读SCHEMAS, ...建议SCHEMAS, ...只读说明SCHEMAS };

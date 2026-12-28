@@ -135,6 +135,7 @@ export const 入参表: Record<string, 入参条目> = {
   [`${FS}填自提时间动作`]: 财(项, 单号, { pickupAt: "不填" }),
   [`${FS}签收动作`]: 财(项, 单号),
   [`${FS}货已备好动作`]: 财(单号, ""),
+  [`${FS}撤销备好动作`]: 财(单号, ""),
   [`${FS}安排发车动作`]: 财(单号, { pickupAt: "不填" }),
   [`${FS}点已发货动作`]: 财(单号, {}),
   [`${FS}放行摆数动作`]: 财(项),
@@ -187,6 +188,8 @@ export const 入参表: Record<string, 入参条目> = {
   [`${PN}改项目进程Action`]: [夹具.进程, "改过的结论"],
   /* 沟通须有联系人（T-0727）：AI 提议卡确认前问「会记成哪种」，只读 */
   ["动作 lib/enterprise/follow-contact-actions.ts#读联系人闸"]: [客, "PHONE"],
+  /* 分配时回复时间那格的灰字（T-1145）：只读 */
+  ["动作 lib/enterprise/assign-reply-hint-actions.ts#读分配回复提示"]: [{ ownerId: "p_sales" }],
   [`${P}放回项目公海`]: ["pj_perm_pool", "测试"],
   [`${P}终止项目进程`]: [项, { 无效原因: "测试" }],
   [`${P}编辑项目`]: [项, { name: "测试改名" }],
@@ -241,9 +244,12 @@ export const 入参表: Record<string, 入参条目> = {
   // 给项目换客户：项目 pj_perm 从 c_perm 换到另一位同负责人的客户（销售本人名下两位客户之间换，P-转-01 的本人范围）
   [`${M}给项目换客户`]: [项, 关联客户夹具.加],
   // 第二个参数是勾选的客户编号（T-0842）：要字符串数组，塞空表单会先报「导出参数无效」，走不到权限以外的那一步
+  "动作 app/(app)/customers/pick-actions.ts#取离职交接数": [[夹具.客户]],
   "动作 app/(app)/customers/export-action.ts#开始完整导出": [{}, [客]],
   [`${PL}分配公海`]: [[公海夹具.客户], 公海夹具.分给],
+  // 只读：不存在的沟通 id，过了登录门一律回 { 话: null }
   "动作 app/(app)/settings/exempt-actions.ts#设豁免次数": [2, 1],
+  "动作 app/(app)/settings/no-reach-actions.ts#设顺延次数": [3, 2],
   "动作 app/(app)/settings/quiet-actions.ts#设免打扰时段": [{ 起: 23, 止: 7 }, { 起: 22, 止: 8.5 }],
   // 有直属上级（销售 p_sales 的上级 = 经理 p_mgr）：只有经理放行；没有直属上级（老板 p_boss）：只有系统管理员放行
   [`${L}解除回收暂停动作`]: {
@@ -260,6 +266,7 @@ export const 入参表: Record<string, 入参条目> = {
   [`${R}解除关联联系人Action`]: [项, 夹具.联系人],
   [`${R}改客户身份Action`]: [项, 关联客户夹具.解, ["业主方"]], // 原值是 null，传 null 会在 relate.ts:133 判「没变」提前成功（假放行）；换成字典里的真项目身份才走到权限门
   [`${D}deleteTask`]: [夹具.待办],
+  "动作 app/(app)/customers/[id]/todo-project-actions.ts#待办项目选项": [客],
   [`${D}toggleTask`]: [夹具.待办, true],
   [`${D}saveContact`]: [{ name: "测试联系人", customerId: 客, isPrimary: false }],
   // 示范（C-2）：一个入口三组入参。新建 / 编辑待办是 cases；第三组还带 settings，临时关掉「按组织看客户」再新建，看关着时谁能存

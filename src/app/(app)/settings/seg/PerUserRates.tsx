@@ -49,6 +49,8 @@ const 只留改过 = (草稿: 草稿单设, 比例: 按人提成比例): 草稿�
 }));
 /** 这个口径下摆不摆这一格；收起的格不校验、不提交（T-0749），切回来草稿还在 */
 const 摆着 = (k: string, 口径: 结算口径) => k === "口径" || (口径 !== "公式" && (k === "结算金额比例") === (口径 === "结算金额"));
+/** 和服务端一样：一项都不剩的人整条去掉，清掉单设后「已单设 N 人」当场就减，不等整页重取 */
+const 去空 = (比例: 按人提成比例): 按人提成比例 => Object.fromEntries(Object.entries(比例).filter(([, x]) => x.底价比例 != null || x.溢价比例 != null || x.结算金额比例 != null || x.溢价分档 || x.溢价分档坏 || ((x.口径 as string | undefined) ?? "底价") !== "底价"));
 const 搜索门槛 = 8;
 
 export default function PerUserRatesCard({
@@ -125,9 +127,9 @@ export default function PerUserRatesCard({
     return [id, { ...别的, ...(溢价分档 ? { 溢价分档 } : { 溢价比例: 溢价比例 ?? null }), 看到的: 草稿[id].看 }];
   })) as 按人提成提交;
   const 影响 = 分档人.reduce((a, id) => ({ 没固定: a.没固定 + (项目数?.[id]?.没固定 ?? 0), 已固定: a.已固定 + (项目数?.[id]?.已固定 ?? 0) }), { 没固定: 0, 已固定: 0 });
-  const 存一次 = () => 存记(() => 存(() => 改按人提成比例(要交的())), () => 记存({ ...比例, ...Object.fromEntries(Object.entries(改了的).map(([id, x]) => [id, {
+  const 存一次 = () => 存记(() => 存(() => 改按人提成比例(要交的())), () => 记存(去空({ ...比例, ...Object.fromEntries(Object.entries(改了的).map(([id, x]) => [id, {
     ...比例[id], ...x, ...((x.溢价比例 !== undefined || x.溢价分档 !== undefined) && { 溢价分档坏: false }),
-  }])) } as 按人提成比例));
+  }])) } as 按人提成比例)));
   const 词 = 找.trim().toLowerCase();
   const 显示 = 词 ? 人们.filter((u) => u.name.toLowerCase().includes(词)) : 人们;
   const 单设数 = 人们.filter((u) => 比例[u.id]).length;

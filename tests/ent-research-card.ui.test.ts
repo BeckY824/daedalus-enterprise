@@ -66,7 +66,7 @@ const plugin: Plugin = {
        export const 最近背调=async()=>null,认号码动作=async()=>null,存背调到客户=async(id)=>({ok:true,id,存成:'背调'}),认联系方式=async()=>({email:'',phone:''}),新建客户并存背调=async()=>({ok:true,id:'n'}),找同名客户=async()=>[];`,
     );
     // 客户资料写回（patchCustomer，同记录页行内改）：记下写了什么；__写失败 时回服务端那句
-    stub(/^\.\.\/actions$/, "export const patchCustomer=async(id,k,v)=>{window.__写.push([id,k,v]);await new Promise(r=>setTimeout(r,150));return window.__写失败?{ok:false,error:window.__写失败}:{ok:true}};");
+    stub(/^\.\.\/actions$/, "export const patchCustomer=async(id,k,v)=>{window.__写.push([id,k,v]);await new Promise(r=>setTimeout(r,150));return window.__写失败?{ok:false,error:window.__写失败}:{ok:true}};export const 项目沟通须知=async()=>({ok:false});");
     b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
   },
 };

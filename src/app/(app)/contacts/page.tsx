@@ -1,3 +1,4 @@
+import { 分段查 } from "@/lib/sql-chunk";
 import { prisma } from "@/lib/prisma";
 import { 负责人显示名 } from "@/lib/pool";
 import { requireUser } from "@/lib/auth";
@@ -13,7 +14,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 被新建限角色拦, 只看的人, 只读角色 } from "@/lib/enterprise/permissions"; import { 只看写挡话 } from "@/lib/enterprise/create-why";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 页面可选项 } from "@/lib/enterprise/dict";
-import { 名字打码页, 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码页, 名字打码器, 备注打码 } from "@/lib/enterprise/name-mask";
 
 export const dynamic = "force-dynamic";
 
@@ -83,10 +84,18 @@ async function ContactsPage({
     号码查重没跑、同一个号挂到两位客户下，新增和编辑的格子也对不上（11-03 完成度 B7-1）
   */
   const 企 = 企业版();
+  const 只能看 = 企 && 只读角色(me, await 权限组织());
+  // 只读又看不到电话的人（教练）：未归属备注里记着移出时的号，打码了再发。能保存的人发原文，不然存回去盖掉真号（T-1358）
+  const 备注藏号 = 只能看 && (await 号码藏着());
   const [号码种类, 职务选项] = await Promise.all([
     企 ? 号码种类表().then((t) => t.map((x) => ({ 名: x.名, kind: x.kind, active: x.active }))) : undefined,
     企 ? 页面可选项("contactTitle") : undefined,
   ]);
+
+  // 挂回原客户时那位另有关键联系人的，表单写出是谁、不预勾（T-1358）
+  const 现关键 = new Map((await 分段查([...new Set(散的.flatMap((u) => (u.fromCustomerId ? [u.fromCustomerId] : [])))], (段) => prisma.contact.findMany({ where: { customerId: { in: 段 }, isPrimary: true, deletedAt: null },
+    select: { customerId: true, name: true },
+  }))).map((c) => [c.customerId, 打.名(c.name, c.customerId)]));
 
   return (
     <ContactsView
@@ -95,7 +104,7 @@ async function ContactsPage({
       学员们={[]}
       有客户={Boolean(firstCustomer)}
       能新建客户={!被新建限角色拦(me, await 权限组织()) && !只看的人(await 权限组织(), me.id)}
-      只能看={企 && 只读角色(me, await 权限组织())}
+      只能看={只能看}
       新建挡话={只看写挡话(await 权限组织(), me.id) ?? undefined}
       users={users}
       号码种类={号码种类}
@@ -110,7 +119,8 @@ async function ContactsPage({
         isPrimary: c.isPrimary,
         fromCustomerId: null as string | null,
         wasPrimary: null as boolean | null,
-        remark: 公海文字打码(c.remark, 公海们.has(c.customer.id)),
+        现关键: null as string | null,
+        remark: 备注打码(打, 公海文字打码(c.remark, 公海们.has(c.customer.id)), c.customer.id),
         updatedAt: c.updatedAt.toISOString(),
         未归属: false,
         原来: null as string | null,
@@ -133,7 +143,8 @@ async function ContactsPage({
           isPrimary: false,
           fromCustomerId: u.fromCustomerId,
           wasPrimary: u.wasPrimary,
-          remark: u.remark,
+          现关键: (u.fromCustomerId ? 现关键.get(u.fromCustomerId) : null) ?? null,
+          remark: 备注打码(打, 公海文字打码(u.remark, 备注藏号), u.fromCustomerId ?? "?"),
           updatedAt: u.updatedAt.toISOString(),
           未归属: true,
           原来: u.fromCustomerName,

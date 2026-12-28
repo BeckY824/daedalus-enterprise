@@ -175,6 +175,13 @@ describe("保存", () => {
     expect([await 库(公式键), await 库(比例键)]).toEqual(前);
     for (const u of [管, 财务]) expect(await 以(u, () => 读公式试算(甲.id, 式(3))), u.name).toMatchObject({ ok: true, 项目们: [{ id: pid }], 会固定: { 当场: false } });
   });
+  it("试算：结算填了没确认就按填的数，写明「还没确认」；没填才用合同、预计的数，也写明；确认后不带这句", async () => {
+    const 看 = async (data: Parameters<typeof prisma.project.update>[0]["data"]) => { await prisma.project.update({ where: { id: pid }, data }); const r = await 以(财务, () => 读公式试算(甲.id, 式())) as { 项目们: { 取值: { 结算金额: number | null }; 结算注?: string }[] }; return [r.项目们[0].取值.结算金额, r.项目们[0].结算注]; };
+    expect(await 看({ amount: 50000, contractAmount: null, settleAmount: 100000, settleCurrency: "CNY", settleStatus: "待确认" })).toEqual([100000, "还没确认"]);
+    expect(await 看({ settleStatus: "已确认" })).toEqual([100000, undefined]);
+    expect(await 看({ settleAmount: null, settleStatus: null, contractAmount: 80000, contractCurrency: "CNY" })).toEqual([80000, "结算金额没填，先用合同金额"]);
+    expect(await 看({ contractAmount: null })).toEqual([50000, "结算金额没填，先用预计成交金额"]);
+  });
   it("按人比例那个动作不收「公式」（没有公式的口径不许落库）", async () => {
     expect(await 以(管, () => 改按人提成比例({ [甲.id]: { 口径: "公式" } }))).toMatchObject({ ok: false });
     expect(await 库(比例键)).toBeNull();

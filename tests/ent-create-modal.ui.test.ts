@@ -28,15 +28,15 @@ const plugin: Plugin = { name: "ent-create-modal", setup(b) { 时间线动作桩
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   // 建档两个 server action：记下交了什么，回成功
-  stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return window.__回??{ok:true,customerId:'c1',projectId:'p1'}};export const 记项目沟通Action=async(...a)=>{(window.__调||=[]).push(['记项目沟通',a]);return {ok:true,followUpId:'f9'}};export const 项目沟通须知=async()=>({ok:true,能记:true,phase:'线索',要下一步:false});export const 编辑项目=async(...a)=>{(window.__调||=[]).push(['编辑项目',a]);return window.__改回??{ok:true}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return window.__回只客户??{ok:true,customerId:'c2',projectId:null}};export const 补填项目底价=async()=>({ok:true});");
+  stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return window.__回??{ok:true,customerId:'c1',projectId:'p1'}};export const 记项目沟通Action=async(...a)=>{(window.__调||=[]).push(['记项目沟通',a]);return {ok:true,followUpId:'f9'}};export const 项目沟通须知=async()=>({ok:true,能记:true,phase:'线索',要下一步:false,...window.__须知补});export const 编辑项目=async(...a)=>{(window.__调||=[]).push(['编辑项目',a]);return window.__改回??{ok:true}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return window.__回只客户??{ok:true,customerId:'c2',projectId:null}};export const 补填项目底价=async()=>({ok:true});");
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");
-  stub(/(^|\/)number-actions$/, "export const 确认重复咨询=async()=>({ok:true,提示:'已记下'});export const 向导查号码=(...a)=>查号码(...a);export const 向导查客户名=(...a)=>查客户名(...a);export const 查号码=async(t,v)=>{(window.__调||=[]).push(['查号码',t,v]);if(window.__查号慢)await new Promise(r=>setTimeout(r,400));if(window.__查回&&v===window.__查回.值)return window.__查回;return {ok:true,状态:'首次录入',提示:'首次录入',值:v,归属地:null}};export const 查客户名=async(n)=>{(window.__调||=[]).push(['查客户名',n]);return window.__名撞??{ok:true,撞:null}};export const 申请挂靠=async()=>({ok:true});export const 从回收站捞回=async()=>({ok:true});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
+  stub(/(^|\/)number-actions$/, "export const 确认重复咨询=async()=>({ok:true,提示:'已记下'});export const 向导查号码=(...a)=>查号码(...a);export const 向导查客户名=(...a)=>查客户名(...a);export const 查号码=async(t,v)=>{(window.__调||=[]).push(['查号码',t,v]);if(window.__查号错)throw new Error('没查成');if(window.__查号慢)await new Promise(r=>setTimeout(r,400));if(window.__查回&&v===window.__查回.值)return window.__查回;return {ok:true,状态:'首次录入',提示:'首次录入',值:v,归属地:null}};export const 查客户名=async(n)=>{(window.__调||=[]).push(['查客户名',n]);return window.__名撞??{ok:true,撞:null}};export const 申请挂靠=async()=>({ok:true});export const 从回收站捞回=async()=>({ok:true});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
   stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   // 老客户新增项目（cr.old）：搜得到一位老客户；给客户建项目记下交了什么
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async(w)=>{(window.__调||=[]).push(['搜客户',w]);return window.__候选||[{id:'c9',name:'华东展具',附注:'138****5678'}]};");
-  stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 记项目沟通一次=async(号,...a)=>{(window.__调||=[]).push(['记项目沟通',a]);return {ok:true,followUpId:'f9'}};export const 给客户建项目=async(x)=>{(window.__调||=[]).push(['给客户建项目',x]);if(window.__同名&&!x.照建)return {ok:false,同名项目:true,error:'已有同名项目：'+x.项目.name+'（我自己负责，线索 · 潜客培育）。还要建就再点一次'};return {ok:true,projectId:'np9',...window.__建回}};export const 新项目分配数据=async()=>({分配方式们:[],默认分配方式:0,是销售:false,客户业务线:'外贸',客户区域线:window.__区域线??null,客户有地址:!!window.__区域线,...(window.__资料?{资料:window.__资料}:{})});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
+  stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 记项目沟通一次=async(号,...a)=>{(window.__调||=[]).push(['记项目沟通',a]);return window.__记回??{ok:true,followUpId:'f9'}};export const 给客户建项目=async(x)=>{(window.__调||=[]).push(['给客户建项目',x]);if(window.__同名&&!x.照建)return {ok:false,同名项目:true,error:'已有同名项目：'+x.项目.name+'（我自己负责，线索 · 潜客培育）。还要建就再点一次'};return {ok:true,projectId:'np9',...window.__建回}};export const 新项目分配数据=async()=>({分配方式们:[],默认分配方式:0,是销售:false,客户业务线:'外贸',客户区域线:window.__区域线??null,客户有地址:!!window.__区域线,...(window.__资料?{资料:window.__资料}:{})});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
   stub(/same-number-actions$/, "export const 同号协同录入=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -322,11 +322,11 @@ it.each([1280, 390])("名字撞上自己名下的客户（12-15 第三批 E 件�
   } finally { await page.close(); }
 });
 
-it.each([1440, 390])("自己名下同名的有三位（%ipx）：一位一行带号码让人选，不指到最早那位；搜不到的写还有几位；点第二位就记到第二位", async (w) => {
+it.each([1440, 390])("自己名下同名的有三位（%ipx）：一位一行带号码让人选，不指到最早那位；没带回的写还有几位；点第二位就记到第二位", async (w) => {
   const 名 = "示例精工科技";
   const page = await 开(w, {
-    __开关: "关", __候选: [{ id: "c7", name: 名, 附注: "138****0007" }, { id: "x1", name: 名, 附注: "同事的" }, { id: "c8", name: 名, 附注: "139****0008" }],
-    __名撞: { ok: true, 撞: { 我名下: { 客户名: 名, 客户id: "c7", 按: "客户名", 同名们: ["c7", "c8", "c10"] } }, 提示: `你名下已有 3 位同名客户「${名}」，请勿重复录入` },
+    __开关: "关",
+    __名撞: { ok: true, 撞: { 我名下: { 客户名: 名, 客户id: "c7", 按: "客户名", 同名们: { 们: [{ id: "c7", name: 名, 附注: "138****0007" }, { id: "c8", name: 名, 附注: "139****0008" }], 共: 3 } } }, 提示: `你名下已有 3 位同名客户「${名}」，请勿重复录入` },
   });
   try {
     const 框 = page.getByRole("dialog");
@@ -336,7 +336,6 @@ it.each([1440, 390])("自己名下同名的有三位（%ipx）：一位一行带
     await 几位.getByText("139****0008").waitFor();
     expect(await 几位.getByRole("button", { name: "记到这位" }).count()).toBe(2);
     expect(await 几位.innerText()).toContain("还有 1 位没列出来");
-    expect(await 几位.innerText()).not.toContain("同事的");
     expect(await 框.getByRole("button", { name: "记到这位客户上" }).count()).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     await 几位.getByRole("button", { name: "记到这位" }).nth(1).click();
@@ -365,6 +364,21 @@ it("填过号码又清掉：带进联系人电话的一起清，主键变回「�
     await 电话.fill("13900139000");
     await 号.fill("");
     expect(await 电话.inputValue()).toBe("13900139000");
+  } finally { await page.close(); }
+});
+
+it("T-1268 清掉号码再填别的：上一个号「带过」的记录一起清，人自己填回的电话不再被当带进来的清掉", async () => {
+  const page = await 开(1440, { __开关: "关", __查名: { 撞: null } });
+  try {
+    const 框 = page.getByRole("dialog"), 号 = 框.getByLabel("号码", { exact: true }), 电话 = 框.getByLabel("联系人电话");
+    await 号.fill("13900000001");
+    await 框.getByLabel("联系人姓名").click();
+    await expect.poll(() => 电话.inputValue(), { timeout: 10_000 }).toBe("13900000001");
+    await 号.fill("");
+    await 电话.fill("13900000001");
+    await 号.fill("139");
+    await 号.fill("");
+    expect(await 电话.inputValue()).toBe("13900000001");
   } finally { await page.close(); }
 });
 
@@ -898,6 +912,35 @@ it("号码查出是自己的老客户：客户资料只读摆出带客户页链�
   } finally { await page.close(); }
 });
 
+it("T-1268 点「换号码」：带进联系人电话的号一起清", async () => {
+  const page = await 开(1280, 自己的);
+  try {
+    const 先 = await 填号(page, "13900000001");
+    await expect.poll(() => 先.getByLabel("联系人电话").inputValue(), { timeout: 10_000 }).toBe("13900000001");
+    const 框 = await 认出(page);
+    await 框.getByRole("button", { name: "换号码" }).click();
+    expect(await 框.getByLabel("联系人电话").inputValue()).toBe("");
+  } finally { await page.close(); }
+});
+
+it("T-1268 换号码类型：上一个类型的已查结果清掉，回到手机号重新查", async () => {
+  const page = await 开(1280, { __开关: "关", __查名: { 撞: null } });
+  try {
+    const 框 = await 填号(page, "13900000001");
+    const 次 = async () => (await 调(page)).filter((x) => x[0] === "查号码").length;
+    const 置错 = (v: boolean) => page.evaluate((x) => { Object.assign(window, { __查号错: x }); }, v);
+    await expect.poll(次).toBe(1);
+    await 置错(true);
+    await 选(page, "号码类型", "微信");
+    await 选(page, "号码类型", "手机号");
+    await expect.poll(次).toBe(3);
+    await 置错(false);
+    await 框.getByLabel("号码", { exact: true }).click();
+    await 框.getByLabel("联系人姓名").click();
+    await expect.poll(次).toBe(4);
+  } finally { await page.close(); }
+});
+
 it("T-1279 号码撞到自己名下两位：不预选、一位一行；点第二行记到第二位；换号码再填原号还列两位", async () => {
   const 名下 = [{ id: "c9", name: "示例科技公司", 附注: "示例科技公司" }, { id: "c10", name: "样例贸易", 附注: "样例贸易" }];
   const page = await 开(1280, { ...自己的, ...撞回("我的通讯录已有", { id: "c9", name: "示例科技公司", salesOwnerName: "我自己", 名下 }) });
@@ -1145,5 +1188,82 @@ it("号码在别人名下：保存键置灰；改了号码立刻放开", async (
     expect(await 键.locator("xpath=..").getAttribute("aria-description")).toBe("客户在李样例名下，不能重复建档");
     await 框.getByLabel("号码", { exact: true }).fill("13800000008");
     await expect.poll(() => 键.isDisabled()).toBe(false);
+  } finally { await page.close(); }
+});
+
+// T-1383：只记到现有项目、附了通话记录没录音 → 选「接通了 / 没接通」
+const 没联系上须知 = { 上限: 2, 已用: 0, 默认: new Date(1_949_767_200_000 + 3 * 3600_000).toISOString(), 最晚: new Date(1_949_767_200_000 + 2 * 864e5).toISOString() };
+async function 附记录(w: number, 须知补: object) {
+  const page = await 开(w, { ...自己的, __须知补: 须知补, __记回: { ok: true, followUpId: "f9" } });
+  await 接上传(page, () => ({ status: 200, body: { ok: true } }));
+  const 框 = await 认出(page);
+  await 框.getByRole("button", { name: "只记到现有项目" }).click();
+  await 选(page, "记到哪个项目", "一期扩产");
+  await 框.getByLabel("沟通内容").fill("打了电话确认交期");
+  await 挑附件(page);
+  await 选(page, "需求.png 的类型", "通话记录");
+  return { page, 框 };
+}
+type 记参 = [string, { 已接通?: boolean; 没联系上?: boolean; 再联系时间?: string; 下一步?: string | null }];
+const 记过 = async (page: Page) => (await 交过(page, "记项目沟通")) as 记参[];
+
+it("向导通话记录没选：说清要选、页面上有处可选，字和附件都在", async () => {
+  const { page, 框 } = await 附记录(1280, { 没联系上: 没联系上须知 });
+  try {
+    await 框.getByRole("radiogroup", { name: "这通电话" }).waitFor();
+    await page.evaluate(() => { (window as unknown as { __记回: unknown }).__记回 = { ok: false, error: "附了通话记录，请选接通了还是没接通" }; });
+    await 框.getByRole("button", { name: "只记这次沟通" }).click();
+    await 框.getByTestId("no-reach").getByRole("alert").filter({ hasText: /接通/ }).waitFor();
+    expect(await 框.getByLabel("沟通内容").inputValue()).toBe("打了电话确认交期");
+    expect(await 框.getByLabel("需求.png 的类型").count()).toBe(1);
+  } finally { await page.close(); }
+});
+
+it.each([["接通了", false], ["没接通", false], ["没接通", true]] as const)("向导选「%s」（项目要求下一步：%s）：交给保存动作", async (选项, 要下一步) => {
+  const { page, 框 } = await 附记录(1280, { 没联系上: 没联系上须知, 要下一步 });
+  try {
+    await 框.getByTestId("no-reach").getByText(选项, { exact: true }).click();
+    await 框.getByRole("button", { name: "只记这次沟通" }).click();
+    await expect.poll(async () => (await 记过(page)).length).toBe(1);
+    const 交 = (await 记过(page))[0][1];
+    if (选项 === "接通了") { expect(交.已接通).toBe(true); expect(交.没联系上).toBeUndefined(); return; }
+    expect(交).toMatchObject({ 没联系上: true, 下一步: "再联系客户" });
+    expect(交.已接通).toBeUndefined();
+    expect(Date.parse(交.再联系时间!)).toBe(Date.parse(没联系上须知.默认));
+  } finally { await page.close(); }
+});
+
+it("向导选过以后换掉附件类型 / 删掉附件：不再问，之前选的不带过去", async () => {
+  const { page, 框 } = await 附记录(1280, { 没联系上: 没联系上须知 });
+  try {
+    await 框.getByTestId("no-reach").getByText("没接通", { exact: true }).click();
+    await 选(page, "需求.png 的类型", "普通");
+    await expect.poll(() => 框.getByRole("radiogroup", { name: "这通电话" }).count()).toBe(0);
+    expect(await 框.getByLabel("再联系时间").count()).toBe(0);
+    await 框.getByRole("button", { name: "只记这次沟通" }).click();
+    await expect.poll(async () => (await 记过(page)).length).toBe(1);
+    const 交 = (await 记过(page))[0][1];
+    expect([交.已接通, 交.没联系上, 交.再联系时间]).toEqual([undefined, undefined, undefined]);
+  } finally { await page.close(); }
+});
+
+it("向导开关关着（须知里没有「没联系上」）：不问", async () => {
+  const { page, 框 } = await 附记录(1280, {});
+  try {
+    await 框.getByRole("button", { name: "只记这次沟通" }).click();
+    await expect.poll(async () => (await 记过(page)).length).toBe(1);
+    expect(await 框.getByTestId("no-reach").count()).toBe(0);
+    expect((await 记过(page))[0][1].没联系上).toBeUndefined();
+  } finally { await page.close(); }
+});
+
+it("向导 390 宽：两个选项点得到、不横滚", async () => {
+  const { page, 框 } = await 附记录(390, { 没联系上: 没联系上须知 });
+  try {
+    for (const 名 of ["接通了", "没接通"]) {
+      await 框.getByTestId("no-reach").getByText(名, { exact: true }).click();
+      expect(await 框.getByRole("radio", { name: 名 }).isChecked()).toBe(true);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally { await page.close(); }
 });

@@ -10,6 +10,7 @@ import { 原负责人回避, 回避豁免, 我回避的公海项目 } from "@/li
 import { 创建人算市场成员 } from "./creator-market";
 import { 权限组织 } from "./org";
 import { 冷却起点 } from "./pool-cooldown";
+import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
 import { 冷却收起的沟通, 冷却内容不显示, 要判回避, 读沟通底, type 沟通底, type 沟通行 } from "./cooldown-talk-hide";
 import type { 谁 } from "./permissions";
 import { 别线公海客户们, 别线公海项目只给名, 别线沟通项目们, 别线内容不显示, 非别线公海客户条件 } from "./pool-line-view";
@@ -85,6 +86,7 @@ export async function 项目给看档(me: 谁, 项目ids: readonly string[]): Pr
 async function 回避客户的项目(meId: string, ids: string[]): Promise<string[]> {
   if (!原负责人回避()) return [];
   const 免自建 = 创建人算市场成员(await 权限组织(), meId);
-  const 行 = await 看全部(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...(免自建 ? { creatorId: { not: meId } } : {}), customer: { is: { poolPrevOwnerId: meId, pool: { is: { at: { gte: 冷却起点() } } } } } }, select: { id: true } })));
+  const 天 = await 读冷却天数();
+  const 行 = await 看全部(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...(免自建 ? { creatorId: { not: meId } } : {}), customer: { is: { poolPrevOwnerId: meId, pool: { is: { at: { gte: 冷却起点(undefined, 天) } } } } } }, select: { id: true } })));
   return 行.map((p) => p.id);
 }

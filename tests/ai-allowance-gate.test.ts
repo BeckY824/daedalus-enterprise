@@ -310,6 +310,8 @@ const 底层 = (f: string) => f === "lib/llm.ts" || f.startsWith("lib/agent/");
 const 不扣: Record<string, string> = {
   // T-0532 凑字 / 敷衍的 AI 语义复核：保存沟通后系统后台判一条（不是用户点的 AI 功能），只发打码后的一条正文、一次几十个字，不计用户次数
   "lib/enterprise/ai-judge-llm.ts": "沟通有效性后台复核，不是用户点的 AI 功能",
+  // T-1334 整件事不做了的语义判断：填沟通时系统后台判一句（不是用户点的 AI 功能），只发打码后的正文，不计用户次数
+  "lib/enterprise/refusal-ai-llm.ts": "沟通里明确拒绝的后台判断，不是用户点的 AI 功能",
   // T-1041 手填原因归类：业务动作提交后和每分钟的钟在后台判，不是用户点的；企业版私有部署用客户自己的 Key
   "lib/enterprise/reason-class-run.ts": "手填原因后台归类，不是用户点的 AI 功能",
   // 设置页「测试连接」：发一句最小请求验证管理员自己填的地址和 Key。

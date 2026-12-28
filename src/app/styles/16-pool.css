@@ -50,8 +50,8 @@
 :root:root .pool-name > :not(.pool-fold) { min-width: 0; }
 /* 认领评级小标（T-1176）：放不下时名字占整行，小标换到第二行 */
 :root:root .pool-name.pool-rated { flex-wrap: wrap; }
-/* 理由单占一行、省略号（悬停看全文）：width:0 + min-width:100% 让长句不撑宽这一列 */
-:root:root .pool-name > .pool-why { flex: none; width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); font-weight: var(--fw-regular); }
+/* 理由另起、最多两行（固定理由整句看得全，再长才省略、悬停看全文）：width:0 + min-width:100% 让长句不撑宽这一列 */
+:root:root .pool-name > .pool-why { flex: none; width: 0; min-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: var(--lh); font-size: var(--fs-note); font-weight: var(--fw-regular); }
 :root:root .pool-rated > .pool-why.muted { color: var(--text-muted); } /* 评级理由只是说明，不是警示，不用橙字 */
 :root:root .pool-fold { flex: none; color: var(--text-muted); font-size: var(--fs-min); }
 :root:root .pool-fold svg { transition: transform var(--t-fast) var(--ease); }
@@ -385,3 +385,7 @@
 /* 漏斗和瀑布并排等高 */
 .rv-pair > .ant-col { display: flex; flex-direction: column; }
 .rv-pair .rv-blk, .rv-pair .kit-sec { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+/* 分配选人框（T-1377）：悬停会选中这一行、底下后果话跟着变高；框居中时整框上移，鼠标下换成下一行，长名字的全名出不来、点下去也可能分错人。所以钉住上边，只往下长 */
+@media (min-width: 768px) { .ant-modal-wrap.pool-pick-wrap { align-items: flex-start; padding-top: max(var(--modal-gap), calc(50vh - 280px)); } }
+/* 手机没有悬停：长名字换行写全 */
+@media (max-width: 767px), (hover: none) { :root:root .pool-pick-n { white-space: normal; overflow-wrap: anywhere; } }

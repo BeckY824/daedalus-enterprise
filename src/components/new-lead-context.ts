@@ -34,3 +34,5 @@ export type 新线索企业格 = { 成员: { value: string; label: string }[]; �
   /** 新建客户限角色开着、我的角色不够（服务端 不能新建项目话，1212A-71）：新线索卡不让确认，卡上说这句；没有 = 能新建 */
   不能新建?: string };
 export const 新线索企业 = createContext<新线索企业格 | null>(null);
+/** 右侧面板的几格是打开后才取的：没取到之前这里是一句话，新线索卡不让确认（T-1380） */
+export const 新线索取数 = createContext<string | null>(null);

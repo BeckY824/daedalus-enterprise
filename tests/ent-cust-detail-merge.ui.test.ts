@@ -1903,7 +1903,7 @@ it("联系人卡也只显已填：没填的职务 / 性别 / 生日 / 爱好 / �
   try {
     const 钮 = page.getByTestId("contact-info-more").first();
     await 钮.waitFor();
-    expect(await 钮.innerText()).toBe("展开没填的 2 项");
+    expect(await 钮.innerText()).toBe("展开没填的 1 项"); // 缺号码那一行常显（T-1207），收起来的只剩职务
     const 组 = page.locator(".rec-cg").filter({ has: 钮 }).first();
     const 见 = () => 组.locator(".rec-contact-line").evaluateAll(ls => ls.filter(l => getComputedStyle(l).display !== "none").map(l => l.textContent));
     const 前 = (await 见()).length;
@@ -2620,6 +2620,22 @@ it("T-1107：390 完成节点小框里点「去客户页」（人已经在客户
     await 落到分配方式(page);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+it("T-1430：390 点「还差 1 项」，没填的一起展开、缺的那格看得到；点卡名也一样（整行的点按层盖着小签，分不出点哪）", async () => {
+  for (const 点缺 of [true, false]) {
+    const { page, errors } = await 开(390, { 项目改: 缺分配方式 });
+    try {
+      const 行 = page.getByTestId("cust-profile-row");
+      await expect.poll(() => 行.innerText()).toContain("还差 1 项");
+      // 按坐标点，和手指一样：小签上面盖着整行的点按层，直接点元素会绕开它
+      const 框 = (await (点缺 ? page.locator(".cd-profile-miss") : page.locator(".cd-profile-row > span").first()).boundingBox())!;
+      await page.mouse.click(框.x + 框.width / 2, 框.y + 框.height / 2);
+      expect(await 行.getAttribute("aria-expanded")).toBe("true");
+      expect(await page.locator('.rec-rail [data-field="assignWay"]').isVisible()).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
 });
 
 it("T-1107：客户资料里不缺东西，那一行不写还差", async () => {

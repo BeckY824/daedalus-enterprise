@@ -4,6 +4,8 @@
  *   - 发货后 N 天（可设，默认 15）还没填验收日期：提醒负责人，之后每周一次
  *   - 款没到同意先发：到了说好付款那天还没收齐，提醒「谁追」和财务，之后每周一次，不写金额
  *   - 预计发货日前 2 天：提醒生产和发运名单，每张发货单每个预计日一次，不写金额；财务不同意的先不催
+ *   - 过了预计发货日还没发：之后第一个工作日再提醒一次该办的人（生产、财务或发运，看停在哪步）和负责人，不天天催；上这条之前就该发的旧单不补
+ *   - 发出满 7 天还没签收：提醒负责人一次（赶上休息日顺到下个工作日），同样不补旧单
  *   - 丢单、取消的停；取消时约定留下的金额照常提醒
  *   - 合同全作废、还没重签的先不催（作废到重签中间那几天没有应收）；重签生效后自动接着催
  *   - 负责人停用还没换人：发给直属上级和系统管理员
@@ -20,7 +22,7 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 是系统管理员of, 负责人和上级, type 组织 } from "@/lib/enterprise/org-core";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
-import { 北京日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 北京日, 下一天, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 在一轮里, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 到期记号键前缀, 清空已读时刻 } from "@/lib/enterprise/notify";
@@ -68,8 +70,9 @@ type 钱行 = { platformOrder: boolean; cancelStatus: string | null; cancelKeepA
 
 /** 丢单、取消的停；取消金额核过且约定留下钱的照常；「项目停滞」这类不算取消 */
 function 停了(p: 项目, f: 钱行 | undefined): boolean {
-  if (f?.cancelStatus) return !(f.cancelStatus === "已核" && (f.cancelKeepAmount ?? 0) > 0);
+  // 丢单、流失一律不催，核过留下多少也不催
   if (p.result === "丢单" || p.result === "线索流失") return true;
+  if (f?.cancelStatus) return !(f.cancelStatus === "已核" && (f.cancelKeepAmount ?? 0) > 0);
   // 转了纠纷取消 / 作废、财务还没核取消金额：确认前停提醒。类别 id 同 project/db.ts 默认异常类别id
   return p.result === "异常状态" && (p.exceptionCategoryId === "dispute-cancel" || p.exceptionCategoryId === "void");
 }
@@ -233,6 +236,75 @@ async function 发货条们(org: 组织, 今: string): Promise<提醒条[]> {
   });
 }
 
+/** 过期提醒从哪天起算：第一次扫到时记下，该提醒的日子在它之前的旧单不补。直接读库：走设置缓存会读到记之前的空值 */
+export const 发货过期起算键 = "enterprise.ship_late_since";
+async function 过期起算日(今: string): Promise<string> {
+  const 行 = await prisma.setting.upsert({ where: { key: 发货过期起算键 }, create: { key: 发货过期起算键, value: JSON.stringify(今) }, update: {} });
+  return JSON.parse(行.value) as string;
+}
+const 起的工作日 = (日: string): string => (是工作日(日) ? 日 : 起的工作日(下一天(日)));
+
+/** 过了预计发货日还没发：之后第一个工作日提醒该办的人和负责人，各一次；不写金额 */
+async function 过期条们(org: 组织, 今: string): Promise<提醒条[]> {
+  const 起 = await 过期起算日(今);
+  if (!是工作日(今)) return [];
+  const 单们 = (await prisma.entShipment.findMany({
+    where: { expectedAt: { not: null }, shippedAt: null, status: { notIn: ["不同意", "已发货", "已签收", "已取消"] }, project: { deletedAt: null, ...项目不在公海 } },
+    orderBy: { seq: "asc" }, select: { id: true, projectId: true, expectedAt: true, status: true },
+  })).filter((s) => { const 日 = 北京日(s.expectedAt!); return 日 < 今 && 起的工作日(下一天(日)) >= 起; });
+  const 项目们 = await 在走的项目(单们.map((s) => s.projectId));
+  const 出: 提醒条[] = [];
+  for (const s of 单们) {
+    const p = 项目们.get(s.projectId);
+    if (!p) continue;
+    // 停在哪步找哪步的人：待备货找生产，待放行找财务，已备好等负责人提，放行以后找发运
+    const 岗 = s.status === "待备货" ? "生产" : s.status === "已放行" || s.status === "已安排" ? "发运" : null;
+    const 卡 = `/projects/${encodeURIComponent(p.id)}?card=${发货卡落点}#${发货卡落点}`;
+    const 办 = 岗 ? 指定人们(岗, org).filter((id) => 能办(岗, { id, role: "" }, org)) : s.status === "待放行" ? await 能看的财务(org, 在职财务们(org), p.id) : [];
+    const 日 = 北京日(s.expectedAt!);
+    const 基 = { key: `ship-late:${s.id}:${日}`, 标题: `过了预计发货日还没发：${p.name}`, 正文: `预计发货日 ${日}，现在是「${s.status}」`, projectId: p.id };
+    出.push(
+      { ...基, 人们: 办, link: 岗 ? "/shipping" : 卡 },
+      { ...基, 人们: 跟单人们(org, p.ownerId).filter((u) => !办.includes(u)), link: 卡 },
+    );
+  }
+  return 出;
+}
+
+const 催签收天数 = 7;
+/** 发出满 7 天还没点「已签收」：提醒负责人一次 */
+async function 签收条们(org: 组织, 今: string): Promise<提醒条[]> {
+  const 起 = await 过期起算日(今);
+  if (!是工作日(今)) return [];
+  const 单们 = (await prisma.entShipment.findMany({
+    where: { status: "已发货", shippedAt: { not: null }, signedAt: null, project: { deletedAt: null, ...项目不在公海 } },
+    orderBy: { seq: "asc" }, select: { id: true, projectId: true, shippedAt: true },
+  })).filter((s) => {
+    const 满日 = 北京日(new Date(s.shippedAt!.getTime() + 催签收天数 * 天));
+    return 满日 <= 今 && 起的工作日(满日) >= 起;
+  });
+  const 项目们 = await 在走的项目(单们.map((s) => s.projectId));
+  return 单们.flatMap((s) => {
+    const p = 项目们.get(s.projectId);
+    if (!p) return [];
+    const 日 = 北京日(s.shippedAt!);
+    return [{
+      人们: 跟单人们(org, p.ownerId), key: `sign-late:${s.id}:${日}`, 标题: `发货 ${隔几天(日, 今)} 天还没签收：${p.name}`,
+      正文: `发货日 ${日}，货到了请点「已签收」`, link: `/projects/${encodeURIComponent(p.id)}?card=${发货卡落点}#${发货卡落点}`, projectId: p.id,
+    }];
+  });
+}
+
+/** 发货的事还在走的项目。取消的一律停；退回商机、标了异常的和发货页同一个判断，点开办不了就不催 */
+async function 在走的项目(全: readonly string[]): Promise<Map<string, 项目>> {
+  const ids = [...new Set(全)];
+  const [项目们, 钱们] = await Promise.all([
+    分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: 项目列 })),
+    分段查(ids, (段) => prisma.entProjectFinance.findMany({ where: { projectId: { in: 段 } } })),
+  ]);
+  return new Map(项目们.filter((p) => { const f = 钱们.find((x) => x.projectId === p.id); return !f?.cancelStatus && !停了(p, f) && !发货停了(p); }).map((p) => [p.id, p]));
+}
+
 // ---------------------------------------------------------------- 发
 
 const 记号前缀 = `${到期记号键前缀}fin:`;
@@ -316,7 +388,7 @@ export async function 财务提醒扫一遍(现在: Date = new Date()): Promise<
     const org = await 读组织(), 今 = 北京日(现在);
     const 条们: 提醒条[] = [];
     let 还催: Set<string> | null = null;
-    for (const [名, 取] of [["付款到期", 阶段条们], ["催验收", 验收条们], ["先发到日", 先发条们], ["发货临近", 发货条们]] as const) {
+    for (const [名, 取] of [["付款到期", 阶段条们], ["催验收", 验收条们], ["先发到日", 先发条们], ["发货临近", 发货条们], ["发货过期", 过期条们], ["催签收", 签收条们]] as const) {
       try {
         const 本 = await 看全部(() => 取(org, 今));
         条们.push(...本);

@@ -28,7 +28,7 @@ import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 读成员 } from "@/lib/enterprise/feishu-identity";
 import { 能被看 } from "@/lib/enterprise/view-as";
 import { 按成员id读 } from "@/lib/enterprise/feishu-identity";
-import { 生成令牌, 认令牌 } from "@/lib/mcp/token";
+import { 生成钥匙, 认钥匙, 设总开关, 设可接 } from "@/lib/mcp/ent-keys";
 import { changeMyPassword } from "@/app/(app)/settings/actions";
 import { 哈希密码, 核对密码串 } from "@/lib/password";
 import { 飞书推送开关键, 清飞书推送令牌, 推通知们, 推汇总, 换推送队列, 等推送队列空 } from "@/lib/enterprise/feishu-push";
@@ -128,8 +128,9 @@ describe("岗位账号", () => {
     expect((await 按成员id读(兼.id, "ou_s1"))?.id).toBe(兼.id);
   });
   it("MCP 令牌：岗位账号名下的不认；有业务角色的照认", async () => {
-    expect(await 认令牌((await 生成令牌(岗.id)).token)).toBeNull();
-    expect((await 认令牌((await 生成令牌(兼.id)).token))?.id).toBe(兼.id);
+    await 设总开关(true); await 设可接(岗.id, true); await 设可接(兼.id, true);
+    expect((await 认钥匙(await 生成钥匙(岗.id))).ok).toBe(false);
+    expect(await 认钥匙(await 生成钥匙(兼.id))).toMatchObject({ ok: true, who: { id: 兼.id } });
   });
   it("整站外壳：岗位账号只套岗位壳，左栏、中栏都不出", async () => {
     await 登录(岗);

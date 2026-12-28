@@ -13,6 +13,7 @@
 import ReasonWrite from "@/components/ReasonWrite";
 import { useFormDraft } from "@/components/FormDraft";
 import { 手填原因缺话, 规整手填原因, type 原因门槛 } from "@/lib/enterprise/reason-text";
+import { 标收回 } from "@/lib/enterprise/pool-back-say";
 import { 指定选项 } from "@/lib/enterprise/designate-options";
 import { useEffect, useRef, useState } from "react";
 import { useScrollErr } from "@/lib/use-scroll-err";
@@ -72,6 +73,7 @@ export default function TransferDialog({
   位数,
   取同线可选,
   标签分布,
+  取离职数,
 }: {
   open: boolean;
   onClose: (成了: boolean) => void;
@@ -106,9 +108,11 @@ export default function TransferDialog({
   /** 一次转多位客户：框里说一句同事项目都保留（12-22） */
   批量?: boolean;
   /** 1212A-70c：打开时取一次「选中的客户同线能接的人」（服务端算）；两条线混选 = 一个人都不列、写话让分开转；没给 = 不筛 */
-  取同线可选?: () => Promise<{ 可选: string[] | null; 话: string | null } | null>;
+  取同线可选?: () => Promise<{ 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> } | null>;
   /** 1212A-70ui：选中的客户自己标的业务线各几位（没标的不计）。手选方向和标签相反的那条线不能选；两条线混着 = 两条都不能选、写清各几位；没给 = 不限 */
   标签分布?: 标签分布;
+  /** T-1277：打开时问一次选中的里几位正在离职交接中；0 / 取不到 = 不说 */
+  取离职数?: () => Promise<number>;
   自动?: { 预看: () => Promise<自动预看 | null>; 做: (原因: string | null) => Promise<自动结果> };
 }) {
   const 默认 = () => 固定人?.value;
@@ -134,7 +138,9 @@ export default function TransferDialog({
   const [分完, set分完] = useState<Extract<自动结果, { ok: true }> | null>(null);
   const 写框 = useRef<HTMLInputElement>(null);
   /** 同线可选：undefined = 还没回；null = 不筛 / 取不到（不拦，服务端转时照样拒跨线） */
-  const [同线, set同线] = useState<{ 可选: string[] | null; 话: string | null } | null | undefined>(undefined);
+  const [同线, set同线] = useState<{ 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> } | null | undefined>(undefined);
+
+  const [离职数, set离职数] = useState(0);
 
   // 每次打开从头来（同后果框）：渲染时比上一次的 open
   const [上次开, set上次开] = useState(open);
@@ -155,6 +161,7 @@ export default function TransferDialog({
       set分完(null);
       set刚开(true);
       set同线(undefined);
+      set离职数(0);
     }
   }
 
@@ -193,6 +200,14 @@ export default function TransferDialog({
       还在 = false;
     };
   }, [open, 取同线可选]);
+  useEffect(() => {
+    if (!open || !取离职数) return;
+    let 还在 = true;
+    取离职数().then((n) => 还在 && set离职数(n), () => {});
+    return () => {
+      还在 = false;
+    };
+  }, [open, 取离职数]);
   /** 摆不摆「指定分配 / 自动分配」：勾的里至少一位能自动分 */
   const 有自动 = !!自动 && !!预看 && 预看.可 > 0;
   const 自动中 = 有自动 && 法 === "自动";
@@ -338,6 +353,9 @@ export default function TransferDialog({
         </div>
       ) : (
         <>
+          {离职数 > 0 && (
+            <div className="cu-tr-who" data-testid="transfer-offboard"><span className="muted">其中 {离职数} 位正在离职交接中</span></div>
+          )}
           {有自动 && (
             <div className="cu-tr-way csq-chips" role="radiogroup" aria-label="分配方式">
               {(["指定", "自动"] as const).map((m) => (
@@ -427,7 +445,7 @@ export default function TransferDialog({
                 placeholder="选接手人"
                 value={谁}
                 disabled={忙}
-                options={列的人们}
+                options={标收回(列的人们, 同线?.放回过, !批量)}
                 onChange={(v) => {
                   set谁(v);
                   set错("");

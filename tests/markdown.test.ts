@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import Markdown, { 实体链Context } from "@/components/Markdown";
-import { 找实体 } from "@/lib/ai-entity-link";
+import { 找实体, 复制文 } from "@/lib/ai-entity-link";
 
 const 渲 = (text: string) => renderToStaticMarkup(createElement(Markdown, { text }));
 
@@ -201,4 +201,33 @@ it("名字和带反斜杠的打码号同一段：名字仍是链接，前后的�
     expect(h, 文).toContain("138****2222");
     expect(h, 文).not.toContain("\\");
   }
+});
+
+describe("复制回答（T-1340）", () => {
+  it("加粗记号和反斜杠去掉，列表和换行留着", () => {
+    const 文 = String.raw`**结论**：先跟这两家
+- **示例甲** 138\*\*\*\*2222
+- 单号 A\*7
+
+| 名 |
+|---|
+| **示例乙** \| 华东 |`;
+    expect(复制文(文)).toBe(String.raw`结论：先跟这两家
+- 示例甲 138****2222
+- 单号 A*7
+
+| 名 |
+|---|
+| 示例乙 \| 华东 |`);
+  });
+  it("138**** 和单号里的一颗星留着", () => {
+    for (const 文 of ["138**** 和 139**** 都没接", "单号 A*7 和 B*9", "座机 010-**** 和 021-****", "`a**b**`"]) expect(复制文(文), 文).toBe(文);
+  });
+  it("反斜杠没给全：页面和复制都是四颗星", () => {
+    for (const 星 of [String.raw`\*\*\**`, String.raw`*\*\*\*`, String.raw`\**\**`]) {
+      const 文 = `**示例甲 138${星}2222**`;
+      expect(复制文(文), 文).toBe("示例甲 138****2222");
+      expect(渲(文).replace(/<[^>]+>/g, ""), 文).toBe("示例甲 138****2222");
+    }
+  });
 });

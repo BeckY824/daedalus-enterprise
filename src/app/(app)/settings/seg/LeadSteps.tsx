@@ -42,7 +42,7 @@ export default function LeadSteps({ ctx, 分配方式, 节假日 }: { ctx: OrgCt
         {分配方式}
       </步>
       <步 号={4} 题="没跟进怎么收回">
-        <OrgRulesCard ctx={ctx} 裸 只={["超时自动转", "退回前判断", "主动放弃"]} />
+        <OrgRulesCard ctx={ctx} 裸 只={["超时自动转", "没联系上顺延", "退回前判断", "主动放弃"]} />
         <p className="muted">客户回收、项目超时回收、持有上限在「项目与公海 › 公海与回收」。<Link href="/settings?tab=recycle">去看</Link></p>
       </步>
       <步 号={5} 题="夜里和节假日">

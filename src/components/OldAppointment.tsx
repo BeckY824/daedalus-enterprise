@@ -6,14 +6,18 @@ import { useEffect, useRef } from "react";
 import { Button } from "antd";
 import { dayjs } from "@/lib/utils";
 import { 下一步墙钟 } from "@/lib/project/next-step-time";
+import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
 
 /** 还没到的约叫什么（「1 月 6 日 10:00」，跨年带年）；没约、过期 = null */
 export function 约好话(原: string | null | undefined): string | null {
   if (!原) return null;
-  const 墙 = 原.includes("Z") ? 下一步墙钟(原) : 原;
+  let 墙 = 原.includes("Z") ? 下一步墙钟(原) : 原;
   if (!墙) return null;
+  if (原.includes("Z") && 时刻转北京墙钟(new Date(原))?.endsWith(" 00:00")) 墙 = 墙.slice(0, 10); // 库里北京零点 = 当时只选了日期
   const t = dayjs(墙);
-  return t.isAfter(dayjs()) ? t.format(t.isSame(dayjs(), "year") ? "M 月 D 日 HH:mm" : "YYYY 年 M 月 D 日 HH:mm") : null;
+  const 只日期 = /^\d{4}-\d{2}-\d{2}$/.test(墙); // 页面上只给了日期的：今天也算没到，只说日期
+  if (只日期 ? t.isBefore(dayjs(), "day") : !t.isAfter(dayjs())) return null;
+  return t.format(`${t.isSame(dayjs(), "year") ? "" : "YYYY 年 "}M 月 D 日${只日期 ? "" : " HH:mm"}`);
 }
 
 export function 原约提示({ 原, 值, 沿用 }: { 原: string | null | undefined; 值: string | null; 沿用: (原: string) => void }) {

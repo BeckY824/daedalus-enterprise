@@ -13,8 +13,29 @@
  * 偏移按传进来的原文算（Markdown 渲染时每段字都知道自己在全文里的起点，见 components/Markdown.tsx）。
  */
 
-/** 打码号码中间那几个星号不是加粗记号（138****5678）：等长换成占位，切加粗前用，偏移不变。模型有时给每个星号加反斜杠（138\*\*\*\*5678），一样认 */
-export const 护星 = (s: string) => s.replace(/(?<=\d)\*{4}(?=\d)|(?:\\\*){4}/g, (m) => "\u0001".repeat(m.length));
+/**
+ * 打码号码中间那几个星号不是加粗记号（138****5678）。模型有时给每个星号加反斜杠（138\*\*\*\*5678），
+ * 有时少给几个（138\*\*\**5678）：夹在数字中间、去掉反斜杠正好四颗的都认
+ */
+const 星样 = /(?<=\d)(?:\\?\*){4}(?=\d)|(?:\\\*){4}/g;
+/** 等长换成占位，切加粗前用，偏移不变 */
+export const 护星 = (s: string) => s.replace(星样, (m) => "\u0001".repeat(m.length));
+export const 还星 = (s: string) => s.replace(星样, "****");
+
+/** 复制回答用（T-1340）：去掉成对的加粗记号和转义反斜杠，列表、换行、打码号和单颗星留着；行内代码原样，表格行里的 \| 留着 */
+export function 复制文(文本: string): string {
+  return 文本.split("\n").map((行) => {
+    // 加粗记号两边紧挨着别的星号的不算（「010-**** 和 021-****」中间那截不是加粗）
+    const 占 = 护星(行).split(/((?<!\*)\*\*(?!\*)[^*]+(?<!\*)\*\*(?!\*)|`[^`]+`)/g);
+    let o = 0;
+    return 占.map((p, i) => {
+      const 原 = 行.slice(o, (o += p.length));
+      if (i % 2 && p.startsWith("`")) return 原;
+      const 字 = 还星(i % 2 ? 原.slice(2, -2) : 原).replace(/\\\*/g, "*");
+      return 表格行.test(行) ? 字 : 字.replace(/\\\|/g, "|");
+    }).join("");
+  }).join("\n");
+}
 export type 可链实体 = { id: string; name: string };
 export type 链段 = { 起: number; 止: number; id: string; name: string };
 

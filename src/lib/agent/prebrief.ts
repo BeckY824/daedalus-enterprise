@@ -34,6 +34,7 @@ import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 市场进不了详情的, 被遮项目们 } from "@/lib/enterprise/market-view-db";
 import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 名字打码器, 沟通打码, 备注打码 } from "@/lib/enterprise/name-mask";
 import { 名字是号码 } from "@/lib/enterprise/notice-mask";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 新功能开着 } from "@/lib/capability";
@@ -304,7 +305,7 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
   if (!customer) return { ok: false, error: 拒话 };
   customer.followUps = await AI可读沟通(会话人, customer.followUps, cid);
 
-  const 公 = (await 在公海的客户们([customer.id])).has(customer.id);
+  const 公 = (await 在公海的客户们([customer.id])).has(customer.id), 打 = await 名字打码器(userId); // 纯教练看别人写的，号码先逐条打（T-1209 丙）
   // 送模型的文字一律过「净」：抹联系方式、公海打码，金额被遮的人再抹钱数（沟通、备注、下一步、待办标题、痛点、下次计划主题、项目名同一覆盖面）
   const 净 = <T extends string | null | undefined>(x: T): T => 抹联系方式(公海文字打码(抹联系方式(金额遮 ? 抹金额(x) : x), 公));
 
@@ -362,7 +363,7 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
   if (!customer.followUps.some((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))) && !项目们.length) return { ok: false, error: 别线话 ? `这位客户${别线话}，也没有能用的项目，暂时写不出速览` : 资料不够话.速览 };
 
   const 进 = await X读进程(userId, 项目们.map((x) => ({ id: x.id, 名称: 净(x.name) })), { 洗: 净, 另数: 没列项目, 没数全, 范围: 项目本体 ? "" : "进行中项目" }), 让 = 沟通让出(跟进条数, 进); // 项目进程和沟通共用额度（T-0727）
-  const followUps = customer.followUps.filter((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))).map((f) => ({ ...f, title: 净(f.title), content: 净(f.content), source: f.source ? { ...f.source, text: 净(f.source.text) } : f.source })).slice(0, 让.条数);
+  const followUps = customer.followUps.filter((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))).map((g) => 沟通打码(打, g, cid)).map((f) => ({ ...f, title: 净(f.title), content: 净(f.content), source: f.source ? { ...f.source, text: 净(f.source.text) } : f.source })).slice(0, 让.条数);
   const 编号表 = new Map<number, string>(followUps.map((f, i) => [i + 1, f.id]));
   const timeline = followUps.length ? formatTimeline(followUps, { numbered: true, budget: 让.原文字数 }) : 别线话 ? `（${别线话}；不要写成没联系过，也不要编聊过什么）` : "（还没有沟通记录）";
 
@@ -425,7 +426,7 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
 
 【${b.customer}】${净(全称或显名(customer))}${customer.school ? `（${净(customer.school)}）` : ""}
 负责人：${customer.salesOwner.name}；跟进状态：${statusLabel(b, customer.followStatus)}；决策状态：${statusLabel(b, customer.decisionStatus)}
-备注：${净(customer.remark) || "（无）"}
+备注：${净(备注打码(打, customer.remark, cid)) || "（无）"}
 
 【${b.customer}的联系人（只有姓名和职位，没有联系方式）】
 ${联系人块}

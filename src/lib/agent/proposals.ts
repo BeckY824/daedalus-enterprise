@@ -16,7 +16,7 @@ import { FOLLOW_TYPES, FOLLOW_TYPE_MAP, FOLLOW_METHODS, FOLLOW_STATUSES, DECISIO
 import { DEFAULT_BUSINESS, statusLabel, 签约叫, type BusinessConfig } from "../business-config";
 import { dayjs } from "../utils";
 import { 是币种, 金额 } from "../currency";
-import { 认金额, 金额字带币, 币种对不上话 } from "../money-input";
+import { 金额字带币, 币种对不上话 } from "../money-input";
 import { 有效线索节点, 建档不能过线索验证 } from "../project/stage-gates";
 import { 是项目卡, buildProjectProposal, 项目卡缺, 描述项目卡, type 项目卡, type 项目卡Kind } from "./project-proposals";
 import { 内置号码种类, 已去掉的号码种类, 每人最多号码, 号码上限 } from "../enterprise/customer-v2";
@@ -106,6 +106,8 @@ type Base = {
   现值?: Record<string, string>;
   /** T-0392：人在卡上把客户换成了重名 / 很像的另一位时，记着最初出卡的那位 id；服务端据此核「换的这位还在候选里」。不落库 */
   换自?: string;
+  /** T-1361：服务端出卡时发的随机编号，确认时当「卡号」交回；老卡没有 */
+  卡号?: string;
 };
 
 export type Proposal =
@@ -114,8 +116,8 @@ export type Proposal =
    * projectId：企业版卡上选的关联项目（11-17 沟通必须挂项目，几个在推项目时人在卡上选）；模型不给。
    * method：企业版沟通方式（11-18：AI 没给类型时按个人习惯带上，和类型对得上才留）
    */
-  | (Base & { kind: "add_followup"; type: string; title: string; content: string; occurredAt: string; projectId?: string; method?: string; /** 卡上点的联系人（T-0727）；不给由总闸定 */ contactId?: string; /** 出卡时唯一能记的项目，服务端签过名（own-project-follow.ts），确认时核；不落库 */ 出卡项目?: string })
-  | (Base & { kind: "add_plan"; subject: string; plannedAt: string; method: string; /** 企业版项目模式：卡上选的项目（写到它的下一步，T-0563）；不给 = 服务端按默认落点 */ projectId?: string })
+  | (Base & { kind: "add_followup"; type: string; title: string; content: string; occurredAt: string; projectId?: string; method?: string; /** 卡上点的联系人（T-0727）；不给由总闸定 */ contactId?: string; /** 出卡时唯一能记的项目，服务端签过名（own-project-follow.ts），确认时核；不落库 */ 出卡项目?: string; /** 飞书卡点了交付结清的项目（T-1381），能不能记由 saveFollowUp 核 */ 售后回访?: boolean })
+  | (Base & { kind: "add_plan"; subject: string; plannedAt: string; method: string; /** 把项目现有下一步改日子（T-1373，服务端核对后才认） */ 改下一步?: 改下一步标记; /** 企业版项目模式：卡上选的项目（写到它的下一步，T-0563）；不给 = 服务端按默认落点 */ projectId?: string })
   | (Base & { kind: "add_lead"; name: string; contact: string; phone: string; source: string; status: string; remark: string;
       /** 下一步时间（企业版建成项目用，开了超时回收必填，YYYY-MM-DD HH:mm，没说钟点 08:30）；别的版本不看（10-27） */ nextAt?: string;
       /** 联系方式几行（类型 + 号码，企业版，11-17 员工反馈「只能填电话」）；没有 = 老卡，按 phone / 微信 / 邮箱 / WhatsApp 几格算（线索号码行） */
@@ -317,6 +319,9 @@ export type ProposalResult = { ok: true; proposal: Proposal } | { ok: false; err
 
 import { parseDateInput } from "@/lib/date-input";
 import { 北京墙钟转时刻 } from "@/lib/project/time-fields";
+import { 收金额 } from "./take-amount"; import { 改期标记 } from "./plan-order";
+import type { 改下一步标记 } from "./plan-to-project";
+import { 沟通不在将来 } from "./follow-not-future";
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -352,14 +357,6 @@ function pickEnum(v: unknown, allowed: readonly string[], fallback: string): { o
   const s = str(v, 20);
   if (!s) return { ok: true, value: fallback };
   return allowed.includes(s) ? { ok: true, value: s } : { ok: false };
-}
-
-/** 金额：给了就必须是非负数字；没给记 0，让人在卡片上补。模型交的字串用 认金额 认（和金额框、导入同一个：「¥19,800」「3万」「3w」都认，「约5万」拒） */
-function 收金额(v: unknown): number | null {
-  if (v === undefined || v === null || String(v).trim() === "") return 0;
-  const n = typeof v === "number" ? v : 认金额(String(v));
-  if (n === null || !Number.isFinite(n) || n < 0) return null;
-  return Math.round(n * 100) / 100;
 }
 
 /** 币种：给了就必须认得（USD / usd 都收）；没给用本位币。返回 null = 给了个认不得的 */
@@ -403,9 +400,10 @@ export function buildProposal(
       ok: true,
       // 不给时间就算刚刚发生的——补录一次沟通，默认"现在"几乎总是对的
       proposal: {
-        ...base, kind, type: 定类型, title: str(args.title, 60), content: str(args.content, 2000), occurredAt: when.at || dayjs().toISOString(),
+        ...base, kind, type: 定类型, title: str(args.title, 60), content: str(args.content, 2000), occurredAt: 沟通不在将来(when.at) || dayjs().toISOString(),
         ...(method ? { method } : {}),
         ...卡上编号(args, "projectId", "contactId"), // contactId = 卡上点的联系人（T-0727），归属由服务端写入时核
+        ...(args.售后回访 === true ? { 售后回访: true } : {}),
       },
     };
   }
@@ -416,7 +414,7 @@ export function buildProposal(
     // 方式能选也能填（2026-10-02 用户定）：认得出就用规范的写法，认不出也照收（人在卡上自己填的、模型说的「抖音私信」）
     const m = pickEnum(args.method, FOLLOW_METHODS, "");
     const method = m.ok ? m.value : str(args.method, 20);
-    return { ok: true, proposal: { ...base, kind, subject: str(args.subject, 100), plannedAt: when.at, method, ...(typeof args.projectId === "string" && args.projectId ? { projectId: args.projectId.slice(0, 64) } : {}) } };
+    return { ok: true, proposal: { ...base, kind, subject: str(args.subject, 100), plannedAt: when.at, method, ...(typeof args.projectId === "string" && args.projectId ? { projectId: args.projectId.slice(0, 64) } : {}), ...改期标记(args.改下一步) } };
   }
 
   if (kind === "update_customer") {

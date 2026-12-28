@@ -18,6 +18,7 @@ import { 原约提示 } from "@/components/OldAppointment";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 超时短沟通话of } from "@/lib/enterprise/tri-state-quota";
 import { 提醒超时未计入 } from "@/components/NotCountedTag";
+import { 请画像建议 } from "@/lib/profile-suggest-event";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
@@ -513,6 +514,7 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
     问.收(r, 点的人);
     set没存上(r.ok ? null : r.error ?? null);
     if (!r.ok) return { ok: false, error: "error" in r ? r.error : "没记上，请刷新后重试" };
+    请画像建议(p.id, r.followUpId, true); // 记完补画像（T-1355）：开关、授权、是不是负责人都在服务端判
     // 顺带推了一格、这条不算有效沟通（超时未跟进计时中的线索 E-259）：记完那一行一起说。
     // 只出超时那句：旁边「还剩 N 天」看客户最近跟进时间、短沟通照样更新，三态那句「不会重置回收倒计时」在这里不对
     提醒超时未计入(r, undefined, 内容);

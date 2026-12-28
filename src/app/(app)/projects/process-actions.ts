@@ -7,14 +7,40 @@ import { recordAudit } from "@/lib/audit";
 import { getBusiness } from "@/lib/business";
 import { 记项目进程, 改项目进程, type 进程输入 } from "@/lib/project/process-note";
 import { 认记号, 占号办 } from "@/lib/enterprise/submit-once";
+import { 卡写记号, 卡摘要, 认卡号, 读卡记号, 排队办 } from "@/lib/enterprise/ai-card-once";
+import { 记的还在, 记过删了话 } from "@/lib/enterprise/ai-card-after";
 
 const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
 
-export async function 记项目进程Action(projectId: string, input: 进程输入 & { 提交号?: string }) {
+export async function 记项目进程Action(projectId: string, input: 进程输入 & { 提交号?: string; /** AI 卡编号（T-1361） */ 卡号?: string }) {
   const me = await requireUser();
   if ((await getBusiness()).projectMode !== true) return 没开;
+  const 卡号 = 认卡号(input?.卡号);
+  if (卡号) return 卡上记进程(me, projectId, input, 卡号);
   const 号 = 认记号(me.id, input?.提交号, { 哪条: "记进程", projectId, kind: input?.kind, content: input?.content });
   return 号 ? 占号办(号, projectId, () => 写进程(me, projectId, input)) : 写进程(me, projectId, input);
+}
+
+/** AI 卡的「记成进程」：和同一张卡的确认认同一个记号，只落一次（T-1361） */
+function 卡上记进程(me: Awaited<ReturnType<typeof requireUser>>, projectId: string, input: 进程输入, 卡号: string) {
+  const key = `${卡号}:1`;
+  return 排队办(`${me.id}:${key}`, async () => {
+    const 认 = async () => {
+      const 上 = await 读卡记号(me.id, key);
+      if (!上) return null;
+      return (await 记的还在(上)) ? { ok: true as const, id: 上.记录 } : { ok: false as const, error: 记过删了话 };
+    };
+    const 先 = await 认();
+    if (先) return 先;
+    try {
+      const 摘要 = 卡摘要({ projectId, kind: input.kind, content: input.content });
+      return await 卡写记号.run({ 用户id: me.id, key, 摘要 }, async () => await 写进程(me, projectId, input));
+    } catch (e) {
+      const 上 = await 认();
+      if (上) return 上;
+      throw e;
+    }
+  });
 }
 
 async function 写进程(me: Awaited<ReturnType<typeof requireUser>>, projectId: string, input: 进程输入) {

@@ -98,7 +98,7 @@ export default function PlanGroup({
                 标题={x.标题}
                 客户={去 ? { href: 去, 名: x.customerName } : undefined}
                 /* 搬过来的（转让、分配、超时转、交接）：新负责人别当成自己答应的（E-597 四.3） */
-                方式={接手 ? <>{方式} · {接手}</> : 方式}
+                方式={<>{方式}{x.项目 && <> · <span className="kit-row-proj">{x.项目}</span></>}{接手 && <> · {接手}</>}</>}
                 时间={{ 短: 截止说法(x.时间), 全: x.时间 ? fmtDateTime(x.时间) : undefined }}
                 逾期={逾期}
                 完成={能完成 ? () => 完成(x) : undefined}

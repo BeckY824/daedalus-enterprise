@@ -35,8 +35,11 @@ import { 公海别线的 } from "./pool-line-guard";
 import { 权限组织 } from "./org";
 import { 能领公海 } from "./permissions";
 import { 名查重可领 } from "./dedupe-claim";
+import { 客户编号文字 } from "@/lib/customer-no";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
+import { 主联系人号码选, 客户电话 } from "./primary-contact-phone";
 import { 签无台账凭据 } from "./dedup-off-pass";
 
 /** 台账的键类型：号码四种照 号码类型 的叫法，名字两种 */
@@ -382,7 +385,7 @@ export async function 号码撞上(我: string, 读的我: 谁 | null, 号: 验�
   return 挑 ? 撞上客户(我, 读的我, 号.类型 as 撞号键类型, 号.值, 挑.id, 结果, 入口) : null;
 }
 
-/** 我名下.同名们：我名下撞上的不止一位时才有，全部编号（建档最早的在前），界面让人自己选记到哪位 */
+/** 我名下.同名们：我名下撞上的不止一位时才有（建档最早的在前），界面让人自己选记到哪位：们 = 前 20 位，共 = 一共几位 */
 /** 我名下.按：按全称撞上还是按公司撞上（11-19 复审：说法按它选「同名 / 同公司」，客户名照用全称或显名） */
 /**
  * T-0704（E-1513 第 3、4 条）：同名一律不能新建，「不是同一个客户」那条路已关。第三种 公海同名 = 撞上的是公海里（或没有负责人）的客户：
@@ -392,7 +395,8 @@ export async function 号码撞上(我: string, 读的我: 谁 | null, 号: 验�
  *   无主 = 不在公海也没有负责人的同名客户，只能请管理员处理。
  */
 export type 公海同名种 = "可领" | "查重领取" | "不能领" | "别线" | "无主";
-export type 名撞结论 = { 我名下: { 客户名: string; 客户id: string; 按: "客户名" | "公司名"; 同名们?: string[] } } | { 撞: 撞号露出 } | { 公海同名: { 种: 公海同名种; 客户名: string | null; 客户id: string | null; 按: "客户名" | "公司名" } };
+export type 同名一位 = { id: string; name: string; 附注: string | null };
+export type 名撞结论 = { 我名下: { 客户名: string; 客户id: string; 按: "客户名" | "公司名"; 同名们?: { 们: 同名一位[]; 共: number } } } | { 撞: 撞号露出 } | { 公海同名: { 种: 公海同名种; 客户名: string | null; 客户id: string | null; 按: "客户名" | "公司名" } };
 
 /** 名键太短（一个字）的不比：撞得太多、多半不是同一位 */
 const 够长 = (k: string) => k.length >= 2;
@@ -444,6 +448,20 @@ export async function 同名客户们(db: 名库, 名: string | null | undefined
   return 们.filter((c) => c.id !== 排除id && (撞名(c) || 撞公司(c))).map((c) => ({ ...c, 按: 撞名(c) ? ("客户名" as const) : ("公司名" as const) }));
 }
 
+/** 同名几位的公司和号码：号码按客户脱敏、名字和公司过打码器（同客户下拉）；看不到的客户只给客户编号（NO. 那串） */
+async function 同名几位(读的我: 谁 | null, 们: readonly 名查重行[]): Promise<同名一位[]> {
+  const ids = 们.map((c) => c.id);
+  const 行 = await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, phone: true, contacts: 主联系人号码选 } }));
+  const 按 = await 号码脱敏器按客户(ids);
+  const 号们 = new Map(行.map((x) => [x.id, 按(x.id)(客户电话(x) ?? "")]));
+  const 打 = await 名字打码器();
+  return 们.map((c) => {
+    const 号 = 号们.get(c.id);
+    if (号 === undefined || !看得到(c, 读的我)) return { id: c.id, name: "", 附注: 客户编号文字(c.customerNo) };
+    return { id: c.id, name: 打.名(全称或显名(c), c.id), 附注: [打.名(c.school, c.id), 号 || "没留号码"].filter(Boolean).join(" · ") };
+  });
+}
+
 /**
  * 新建客户按客户名（和填了的公司）查重（E-1513：同名一律不能新建；原来的「不是同一个客户 + 理由 + 二次新建审批」这条路关掉了）。
  * 全公司在用的客户都比（看全部；回收站里的软删扩展已经滤掉），命中就回结论、不放行：
@@ -455,7 +473,7 @@ export async function 客户名查重(我: string, 读的我: 谁 | null, 名: s
   const 命中 = await 同名客户们(prisma, 名, 公司);
   if (!命中.length) return null;
   const 我的们 = 命中.filter((c) => !c.inPool && c.salesOwnerId === 我), 我的 = 我的们[0];
-  if (我的) return { 我名下: { 客户名: (await 名字打码器(我)).名(全称或显名(我的), 我的.id), 客户id: 我的.id, 按: 我的.按, ...(我的们.length > 1 ? { 同名们: 我的们.map((c) => c.id) } : {}) } };
+  if (我的) return { 我名下: { 客户名: (await 名字打码器(我)).名(全称或显名(我的), 我的.id), 客户id: 我的.id, 按: 我的.按, ...(我的们.length > 1 ? { 同名们: { 们: await 同名几位(读的我, 我的们.slice(0, 20)), 共: 我的们.length } } : {}) } };
   // 同事名下：露出负责人（撞上客户 不认公海 / 没负责人 / 占位负责人，那几种落到下面）
   const 在用 = 命中.filter((c) => !c.inPool);
   for (const c of 在用) {
@@ -485,7 +503,7 @@ export function 名撞说法(r: 名撞结论, 客户叫法 = "客户", 有确认
   // 按名撞上说「同名」，按公司撞上说「同公司」（11-19 复审：原来靠客户名空不空判，有全称的按公司撞上也说成同名）；客户名是全称或显名，不会空
   if ("我名下" in r) {
     const 名 = r.我名下.客户名 ? `「${r.我名下.客户名}」` : "";
-    const 几位 = r.我名下.同名们 ? ` ${r.我名下.同名们.length} 位` : "";
+    const 几位 = r.我名下.同名们 ? ` ${r.我名下.同名们.共} 位` : "";
     return r.我名下.按 === "公司名" ? `你名下已有${几位}同公司的${客户叫法}${名}，请勿重复录入` : `你名下已有${几位}同名${客户叫法}${名}，请勿重复录入`;
   }
   if ("公海同名" in r) {

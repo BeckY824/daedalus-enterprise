@@ -1,6 +1,7 @@
 /**
  * T-1255 点选客户后补拟待办、没拟出要说一句。真测试库 + 假模型；收到时刻和时钟都固定注入，数据全是编造的。
  */
+import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -52,7 +53,9 @@ let seq = 0;
 const 更新们: unknown[] = [];
 const 写过: Proposal[] = [];
 const 问过: { 文: string; 客户?: { id: string } }[] = [];
-const 计划卡 = () => ({ id: "p1", kind: "add_plan", customerId: 客户, customerName: "x", subject: "给报价", plannedAt: "1999-12-22", method: "微信", reason: "r" }) as unknown as Proposal;
+/** 点卡那天（T0）之后一周：过了的日子点了不写（T-1394） */
+const 计划日 = 北京日(T0 + 7 * 86_400_000);
+const 计划卡 = () => ({ id: "p1", kind: "add_plan", customerId: 客户, customerName: "x", subject: "给报价", plannedAt: 计划日, method: "微信", reason: "r" }) as unknown as Proposal;
 const 跟进卡 = () => ({ id: "c1", kind: "add_followup", customerId: 客户, customerName: "x", type: "WECHAT", title: "", content: "聊了报价", occurredAt: "", reason: "r" }) as unknown as Proposal;
 const 拟出 = async (问: { 文: string; 客户?: { id: string } }) => (问过.push(问), { 卡们: [跟进卡(), 计划卡()] });
 const 拟不出 = async (问: { 文: string }) => (问过.push(问), { 卡们: [跟进卡()] });
@@ -143,7 +146,7 @@ describe("文字认出客户", () => {
   };
   it("拟出了：卡上有待办，不提示", async () => {
     const 卡 = await 直写(拟出);
-    expect(卡).toContain("待办：12-22");
+    expect(卡).toContain(`待办：${计划日.slice(5)}`);
     expect(卡).not.toContain(没拟出话);
   });
   it("没拟出：卡上说一句", async () => {
@@ -162,7 +165,7 @@ describe("没认出再点选", () => {
     expect(问过[0].客户?.id).toBe(客户);
     expect(问过[0].文).toBe(`—— 1999-12-15 ——\n${原文}`);
     expect(更新们[0] && JSON.stringify(更新们[0])).not.toContain(没拟出话);
-    expect(末卡()).toContain("待办：12-22");
+    expect(末卡()).toContain(`待办：${计划日.slice(5)}`);
     expect(末卡()).toContain("记下这条待办");
     await 跑(点(消息号, "todo"), 依);
     await 跑(点(消息号, "todo"), 依);
@@ -189,7 +192,7 @@ describe("多个项目再点选项目", () => {
     const { 行, 消息号 } = await 选人行();
     await 跑(点(消息号, "pick", { i: 0 }));
     expect((await 态of(行.id)).模式).toBe("写前确认");
-    expect(末卡()).toContain("待办：12-22");
+    expect(末卡()).toContain(`待办：${计划日.slice(5)}`);
     await 跑(点(消息号, "write", 钮值(画卡(await 态of(行.id)), "write0")));
     expect((await 态of(行.id)).模式).toBe("已写入");
     expect(末卡()).toContain("记下这条待办");

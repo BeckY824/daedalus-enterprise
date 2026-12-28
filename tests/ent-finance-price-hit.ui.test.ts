@@ -25,12 +25,13 @@ beforeAll(async () => {
     import {ProjectFillRequired} from '@/app/(app)/projects/[id]/ProjectFillRequired';
     import {缺汇率话} from '@/lib/project/finance-board/price-words';
     window.__缺汇率话=缺汇率话(['CNY'],['USD']);
-    const 数=能填=>({能看:true,能填,缺财务:false,价:{price:123456789.12,currency:'USD',quotedBy:'编造定价人'},成交:{amount:800000,currency:'CNY'},汇率:{EUR:7.812345},办法:'附同意可继续',提示:null,记录:[]});
+    const 数=能填=>({能看:true,能填,缺财务:false,价:{price:123456789.12,currency:'USD',quotedBy:'编造定价人'},成交:{amount:800000,currency:'CNY'},汇率:{EUR:7.812345},赢单汇率:{},办法:'附同意可继续',提示:null,记录:[]});
     function 条(){const [就地,节]=useDetailNote('p1');useEffect(()=>就地.error(window.__缺汇率话),[]);return <div>{节}</div>}
     const p={id:'p1',name:'编造项目',amount:0,currency:'USD',phase:'订单',结算:{订单:true,币种:'USD'},customer:{id:'c1'},contact:null,渠道们:[],项目附件:{},回款们:[],线索验证:{},只能看字段:[],
       画像:{项们:[],值:{}},成交钱:{},项目新字段:{},备货物流:{物流状态:{选项:[]}},必填:{配了:['底价','合同金额'],还差:['底价','合同金额'],底价:{能填:true,话:''}}};
     const 框=()=><Modal open title='完成节点' footer={null} width={520}><ProjectFillRequired p={p} 联系人们={[]} 能就地改 改不了话='' 现在在='订单' 能推进 完成到字='下一节点' 忙={false} on完成={()=>{}} on关={()=>{}} on去={()=>{}} 读草稿={()=>undefined} 留草稿={()=>{}}/></Modal>;
-    const 景={财务:()=><PriceCard projectId='p1' 数据={数(true)}/>,负责人:()=><PriceCard projectId='p1' 数据={数(false)}/>,小条:条,缺项框:框};
+    const 赢=能填=>({...数(能填),汇率:{USD:7.25},赢单汇率:{USD:6.5}});
+    const 景={赢单财务:()=><PriceCard projectId='p1' 数据={赢(true)}/>,赢单负责人:()=><PriceCard projectId='p1' 数据={赢(false)}/>,财务:()=><PriceCard projectId='p1' 数据={数(true)}/>,负责人:()=><PriceCard projectId='p1' 数据={数(false)}/>,小条:条,缺项框:框};
     window.__开=名=>{const C=景[名];createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><div style={{padding:12}}><C/></div></App></ConfigProvider>)};
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -159,3 +160,15 @@ describe.each([390, 1366])("参考底价 %i 宽", (w) => {
     await page.close();
   }, 60_000);
 });
+
+it.each(["赢单财务", "赢单负责人"])("%s：赢单登记过的币种，卡上写赢单那个数并注明，不写财务填的（T-1357）", async (景) => {
+  const { page, errors } = await 开(景, 1440);
+  const 卡 = page.getByTestId("price-card");
+  await 卡.getByText("赢单登记的汇率").waitFor();
+  const 字 = await 卡.innerText();
+  expect(字).toContain("1 USD = 6.5 人民币");
+  expect(字).not.toContain("7.25");
+  expect(await 卡.getByLabel("USD 比价用汇率").count()).toBe(0);
+  expect(errors).toEqual([]);
+  await page.close();
+}, 60_000);

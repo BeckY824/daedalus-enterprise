@@ -16,7 +16,7 @@
  */
 import { 认记号, 只办一次, 占号办, 事务里记, 记回执, type 记号, type 记下的, type 改过了 } from "@/lib/enterprise/submit-once";
 import { 领取顺带 } from "@/lib/enterprise/claim-carry"; import { 领取 } from "../pool-actions"; import { 记项目沟通Action } from "../../projects/actions";
-import { 查重领取记沟通, 最近的在推项目, 接着存核记 } from "@/lib/enterprise/dedupe-claim"; import { 名字打码还原 } from "@/lib/name-phone"; import { maskPhone } from "@/lib/utils"; import { 公海打码号, 公海名打码 } from "@/lib/pool-phone-mask";
+import { 查重领取记沟通, 最近的在推项目, 接着存核记 } from "@/lib/enterprise/dedupe-claim"; import { 名字打码还原 } from "@/lib/name-phone"; import { maskPhone } from "@/lib/utils"; import { 公海打码号 } from "@/lib/pool-phone-mask";
 import { 首条沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import { 记成进程话, type 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 建时记进程 } from "@/lib/project/process-note";
 import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new"; import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 判后售, 后售客户们, 显示节点名 } from "@/lib/project/after-sale";
@@ -57,6 +57,7 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 新项目起点 } from "@/lib/project/first-node-db";
+import { 记卡记号, 记分配完, 带分配 } from "@/lib/enterprise/ai-card-once";
 import { 定分配方式, 建好再分, 认新建定时 } from "@/lib/project/after-create-assign";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
 import { 指定问题, 指定满额问题 } from "@/lib/enterprise/assign-eta";
@@ -86,6 +87,7 @@ import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-
 import { 取新项目分配数据, 取建项目带走的项目, 教练建只自己话, type 新项目分配数据 as 分配数据 } from "@/lib/project/customer-new-data";
 import { 一键不行话, 查能一键建培育, 一键分配方式, type 能一键 } from "@/lib/project/quick-project-check";
 import { 认节点和回复, 有同名项目, 查同名项目, type 同名项目信息 } from "@/lib/project/create-checks";
+import { 领前打码 } from "@/lib/project/claim-mask";
 export type { 能一键 };
 export type 新项目分配数据 = 分配数据;
 
@@ -150,11 +152,6 @@ async function 认回(meId: string, 上: 记下的, 要传附件?: boolean): Pro
 
 class 没领到 extends Error {}
 const 没领到话 = "这位客户刚被别人领走了，没领到";
-
-/** 还没领到手就回「点一位联系人」：名单里的名字按公海名打码（老客户那条路看全名，闸本身不动） */
-function 领前打码<T extends { 缺联系人?: 缺联系人 }>(r: T): T {
-  return r.缺联系人 ? { ...r, 缺联系人: { ...r.缺联系人, 联系人们: r.缺联系人.联系人们.map((c) => ({ ...c, name: 公海名打码(c.name, true) })) } } : r;
-}
 
 /**
  * T-1214 公海「领取并保存」：领取、建项目（或补的潜客培育）、首条沟通、下一步放进一个事务，任一步不成整笔回滚、客户仍在公海。
@@ -506,6 +503,7 @@ async function 建给客户(
       // 企业版客户状态跟着项目算：多了一个项目（没项目的客户从空变潜在）
       await 看全部(() => 跟着项目重算(tx, 状态开, [customerId]));
       if (记号) await 事务里记(tx, 记号, { customerId, projectId: p.id, followUpId: f?.id ?? null });
+      await 记卡记号(tx, me.id, { 记录: p.id, 客户: customerId, 项目: p.id, 种类: "项目", ...(待.待 ? {} : 带分配(分配, 项目.name, 业务线, 定时, 建档方向)) }); // T-1361：AI 建客户卡「记到这位客户上」
       return { projectId: p.id, followUpId: f?.id ?? null, 留下, 同事待分配: 转?.同事待分配 ?? [] };
     });
     const 建 = 领 ? await 领(写) : await 整批或不做(() => prisma.$transaction(写));
@@ -534,6 +532,7 @@ async function 建给客户(
     // 流转线（32G）：新增按建的人所在事业部写下（自动分配那一刻再按方向写），要在 建好再分 之前
     await 新建后定线(projectId, me.id);
     const 分了 = 分配 ? await 建好再分(me, 分配, projectId, 项目.name, 业务线, 定时, 建档方向) : null;
+    if (分配) await 记分配完(me.id);
     // 自动 / 公海 / 暂不分配 建好再分 自己管（返回对象）；指定别人走这里，自己留着函数里不发
     if (!分了) await 项目分给你通知(me, 项目.ownerId, projectId, 项目.name, customerId, 留下);
     // 市场成员新建项目当场指定给销售 = 指定分配，记进分配数（11-18，direct-assign.ts）；建好再分 那几种走分配线索自己记

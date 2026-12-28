@@ -2,6 +2,7 @@
  * 导入撤回 × 「补底价」提醒（E-534）：
  *   导入建订单项目 → 撤回，提醒没了；导入把已有项目改进订单 → 撤回，项目恢复原阶段、提醒没了；
  *   已有订单项目被导入改了别的格子 → 撤回，原有提醒保留（项目仍在订单）。
+ * 导入写成的订单不计提成，也就不催底价（T-1143）：进订单时没有提醒；撤回要删、要留的那条由用例自己记一条
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,6 +40,11 @@ async function 导(表们: 读出的表[]) {
 const 项目 = () => prisma.project.findFirstOrThrow({ where: { name: "服务器采购" } });
 const 提醒数 = async () => prisma.entNotice.count({ where: { dedupeKey: 补底价键((await 项目()).id) } });
 
+const 记提醒 = async () => {
+  const p = await 项目();
+  await prisma.entNotice.create({ data: { userId: p.ownerId!, kind: "提成", title: "还没填底价", body: "", dedupeKey: 补底价键(p.id) } });
+};
+
 beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
@@ -68,7 +74,8 @@ describe("导入撤回：补底价提醒", () => {
     expect((await 项目()).phase).not.toBe("订单");
     const 二 = await 导([商机表("备货安装", "12万")]);
     expect((await 项目()).phase).toBe("订单");
-    expect(await 提醒数()).toBe(1);
+    expect(await 提醒数()).toBe(0);
+    await 记提醒();
     await 撤回一批(二, 我);
     expect((await 项目()).phase).not.toBe("订单");
     expect(await 提醒数()).toBe(0);
@@ -76,7 +83,8 @@ describe("导入撤回：补底价提醒", () => {
 
   it("已有订单项目被导入改了别的格子 → 撤回后仍在订单、原有提醒保留", async () => {
     await 导([客户表(), 商机表("备货安装", "12万")]);
-    expect(await 提醒数()).toBe(1);
+    expect(await 提醒数()).toBe(0);
+    await 记提醒();
     const 二 = await 导([商机表("备货安装", "15万")]);
     expect((await 项目()).amount).toBe(150000);
     await 撤回一批(二, 我);

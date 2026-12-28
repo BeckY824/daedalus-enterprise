@@ -5,7 +5,7 @@ import { 查完再写 } from "../check-then-write";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 可选项, 选的原因 } from "@/lib/enterprise/dict";
 import { 项目画像项, 去不填, type 项目画像键 } from "@/lib/enterprise/dict-kinds";
-import { 能管项目, 按必填推进 } from "./db";
+import { 能管项目, 按必填推进详, 带推进 } from "./db";
 import { 生效组织规则 } from "./org-rules-store";
 import { 节点推进生效 } from "./required";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -24,10 +24,10 @@ type 谁 = { id: string; role: string };
  */
 type 事务 = Prisma.TransactionClient;
 export type 事务内留痕写 = (tx: 事务, 变了: 画像字段[]) => Promise<void>;
-type 事务内留痕上下文 = { 写: 事务内留痕写; /** 取过一次就置 true：同一调用链里后面再写画像不再带这条留痕（防嵌套多记 ai_undo） */ 用过?: boolean; /** 写前期望值：键 → 现值；事务内读到的不一样就不写 */ 期望?: Partial<Record<画像字段, string[]>>; /** 粘贴直写第二步（home-paste-autoadvance 显式关）：这次写画像不顺带按必填推进（同样不经 Action 参数，浏览器伪造不了） */ 不推进?: boolean };
+type 事务内留痕上下文 = { 写: 事务内留痕写; /** 取过一次就置 true：同一调用链里后面再写画像不再带这条留痕（防嵌套多记 ai_undo） */ 用过?: boolean; /** 写前期望值：键 → 现值；事务内读到的不一样就不写 */ 期望?: Partial<Record<画像字段, string[]>>; /** 粘贴直写第二步（home-paste-autoadvance 显式关）：这次写画像不顺带按必填推进（同样不经 Action 参数，浏览器伪造不了） */ 不推进?: boolean; /** 同一事务里写之前再查一遍（回 拒 整次不写；不推 = 不顺带推进） */ 前?: (tx: 事务) => Promise<{ 拒?: string; 不推?: boolean }>; /** 推进之后、提交之前记账，抛错整笔回滚 */ 后?: (tx: 事务, 推进: string[]) => Promise<void> };
 const 事务内留痕 = new AsyncLocalStorage<事务内留痕上下文>();
-export function 带事务内留痕<T>(写: 事务内留痕写, fn: () => Promise<T>, 期望?: Partial<Record<画像字段, string[]>>, 选项?: { 不推进?: boolean }): Promise<T> {
-  return 事务内留痕.run({ 写, 期望, ...(选项?.不推进 ? { 不推进: true } : {}) }, fn);
+export function 带事务内留痕<T>(写: 事务内留痕写, fn: () => Promise<T>, 期望?: Partial<Record<画像字段, string[]>>, 选项?: Pick<事务内留痕上下文, "不推进" | "前" | "后">): Promise<T> {
+  return 事务内留痕.run({ 写, 期望, ...选项 }, fn);
 }
 
 /** 画像各列的 select（按 项目画像项 生成，加项不用改这里） */
@@ -45,7 +45,7 @@ export type 画像字段 = 项目画像键;
  * 选项来自企业字典（设置 → 项目模式 里改）：新选的得是启用着的；已经存着、后来停用的那项不动它就留着（多选里也是），
  * 免得别人改了一项把停用的那项顺手抹掉。字典校验要读库，放在事务外（同 改项目 的 字段权限of）
  */
-export async function 改项目画像(me: 谁, projectId: string, patch: 画像改动): Promise<{ ok: true; 变了: 画像字段[]; 自动推到?: string[] } | { ok: false; error: string; 原因?: "改过" | "已退" }> {
+export async function 改项目画像(me: 谁, projectId: string, patch: 画像改动): Promise<{ ok: true; 变了: 画像字段[]; 自动推到?: string[]; 原约?: string } | { ok: false; error: string; 原因?: "改过" | "已退" }> {
   // 只取一次：同一调用链里第二次写画像拿不到（事务重试用的是这里取到的局部变量）
   const 店 = 事务内留痕.getStore();
   const 留 = 店 && !店.用过 ? 店 : undefined;
@@ -105,10 +105,13 @@ export async function 改项目画像(me: 谁, projectId: string, patch: 画像�
         return { ok: false as const, error: 已退 ? "这一项已经退回去过了" : "这一项写入后又改过，不能退", 原因: 已退 ? ("已退" as const) : ("改过" as const) };
       }
     }
+    const 前果 = await 留?.前?.(tx);
+    if (前果?.拒) return { ok: false as const, error: 前果.拒 };
     await tx.project.update({ where: { id }, data: Object.fromEntries(变了.map((k) => [k, 新[k] ?? null])) });
     if (留) await 留.写(tx, 变了);
-    const 推进 = 推 ? await 按必填推进(tx, 规则, me, p.id) : [];
+    const { 到: 推进, 推前 } = 推 && !前果?.不推 ? await 按必填推进详(tx, 规则, me, p.id) : { 到: [], 推前: undefined };
     if (推进.length) await 跟着项目重算(tx, 状态开, [p.customerId]);
-    return { ok: true as const, 变了, ...(推进.length ? { 自动推到: 推进 } : {}) };
+    await 留?.后?.(tx, 推进);
+    return { ok: true as const, 变了, ...带推进(推进, 推前) };
   });
 }

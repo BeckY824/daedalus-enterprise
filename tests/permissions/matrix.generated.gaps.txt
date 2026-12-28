@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 30 个，库函数 / 动作辅助文件 164 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 31 个，库函数 / 动作辅助文件 166 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -6,6 +6,7 @@
     src/app/(app)/contacts/page.tsx
     src/app/(app)/customers/[id]/page.tsx
     src/app/(app)/customers/dupes/page.tsx
+    src/app/(app)/customers/important-days/page.tsx
     src/app/(app)/customers/merge-requests/page.tsx
     src/app/(app)/customers/page.tsx
     src/app/(app)/dashboard/page.tsx
@@ -47,6 +48,7 @@
     src/lib/customer-star-filter.ts
     src/lib/enterprise-import/apply.ts
     src/lib/enterprise-import/report.ts
+    src/lib/enterprise/ai-card-seen.ts
     src/lib/enterprise/assign-eta.ts
     src/lib/enterprise/assign-line.ts
     src/lib/enterprise/assign-use.ts
@@ -96,6 +98,7 @@
     src/lib/enterprise/my-ai-usage.ts
     src/lib/enterprise/name-mask.ts
     src/lib/enterprise/nav.ts
+    src/lib/enterprise/new-lead-card-data.ts
     src/lib/enterprise/notice-sources.ts
     src/lib/enterprise/offboard-handover.ts
     src/lib/enterprise/offboard-void.ts

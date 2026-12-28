@@ -743,6 +743,37 @@ describe("红字发票（财务板块，T-1056）", () => {
   const 建 = (x: object = {}, 单号 = "o-jia") => 以谁的身份(财务.id, () => 建发票(财务, 单号, 票(x)));
   const 合 = async () => (await 发票已开票合计(prisma, await 单("o-jia")))!.数;
 
+  it("照记的红字在结果里列出订单和号码：导入改了红字金额、作废了被冲的原票（分单的兄弟行也算）；只改日期不列（T-1396）", async () => {
+    await 板块(true);
+    const 订单 = (await 单("o-jia")).name, 订单二 = (await 单("o-bing")).name;
+    await prisma.entProjectInvoice.create({ data: { id: "r-1", projectId: "o-jia", amount: -50, currency: "CNY", invoiceNo: "R1", invoiceDate: 北京(22), createdAt: 北京(7) } });
+    expect((await 写({ 发票: { "r-1": { 开票日期: 北京日(北京(23)) } } })).红字们).toEqual([]);
+    过(1000);
+    expect((await 写({ 发票: { "r-1": { 发票金额: -77 } } })).红字们).toEqual([{ 订单, 号码: "R1" }]);
+    过(1000);
+    await prisma.entProjectInvoice.update({ where: { id: "i-1" }, data: { orderCount: 2, invoiceTotal: 700, noHead: 1 } });
+    await prisma.entProjectInvoice.createMany({ data: [
+      { id: "i-8", projectId: "o-bing", amount: 300, currency: "CNY", invoiceNo: "12345678901234567890", invoiceDate: 北京(20), orderCount: 2, invoiceTotal: 700 },
+      { id: "r-2", projectId: "o-jia", amount: -400, currency: "CNY", invoiceNo: "R2", invoiceDate: 北京(22) },
+      { id: "r-3", projectId: "o-bing", amount: -300, currency: "CNY", invoiceNo: "R3", invoiceDate: 北京(22) },
+    ] });
+    const r = await 写({ 发票: { "i-1": { 状态: "作废", [`!${备注头}`]: "开错了" } } });
+    expect(r.没写).toEqual([]);
+    expect(r.红字们).toEqual([{ 订单, 号码: "R2" }, { 订单: 订单二, 号码: "R3" }]);
+  });
+
+  it("照记的红字里的订单名：客户在公海时名字夹的号码打码，和发票列表一样（T-1396）", async () => {
+    await 板块(true);
+    const { customerId } = await 单("o-jia");
+    await prisma.customerPool.create({ data: { customerId } });
+    await prisma.project.update({ where: { id: "o-jia" }, data: { name: "编造单13900001234加急" } });
+    await prisma.entProjectInvoice.create({ data: { id: "r-2", projectId: "o-jia", amount: -400, currency: "CNY", invoiceNo: "R2", invoiceDate: 北京(22) } });
+    const { 红字们 } = await 写({ 发票: { "i-1": { 状态: "作废", [`!${备注头}`]: "开错了" } } });
+    expect(红字们.map((x) => x.号码)).toEqual(["R2"]);
+    expect(红字们[0].订单).toContain("编造单");
+    expect(红字们[0].订单).not.toContain("13900001234");
+  });
+
   it("开关关着：标了红字也不收负数", async () => {
     await 板块(false);
     expect(await 建()).toEqual({ ok: false, error: "发票金额要大于 0" });

@@ -91,10 +91,10 @@ export default function PlatformCard({ projectId, 数据 }: { projectId: string;
         <div className="plat-acts">
           {数据.能填 && <Button size="small" onClick={() => 开("金额")}>{订单 ? "改订单金额" : "填订单金额"}</Button>}
           {数据.能填退货 && <Button size="small" onClick={() => 开("退货")}>{退货 ? "改退货" : "填退货"}</Button>}
-          {数据.能确认退货 && 退货 && 批?.批次id && <Button size="small" type="primary" loading={忙} onClick={() => 办(() => 确认退货Action(批.批次id!, projectId, 退货.amount))}>确认退货 {金额(退货.amount, 币)}</Button>}
-          {数据.能确认取消 && <Button size="small" type="primary" onClick={() => 开("确认取消")}>确认取消</Button>}
           {数据.能改留下 && <Button size="small" onClick={() => 开("改留下")}>改留下金额</Button>}
           {数据.能取消 && <Button type="link" size="small" loading={忙} onClick={() => 办(() => 标平台单Action(projectId, false))}>取消平台标记</Button>}
+          {数据.能确认退货 && 退货 && 批?.批次id && <Button size="small" type="primary" loading={忙} onClick={() => 办(() => 确认退货Action(批.批次id!, projectId, 退货.amount))}>确认退货 {金额(退货.amount, 币)}</Button>}
+          {数据.能确认取消 && <Button size="small" type="primary" onClick={() => 开("确认取消")}>确认取消</Button>}
         </div>
       )}
       {框 && (
@@ -112,10 +112,10 @@ export default function PlatformCard({ projectId, 数据 }: { projectId: string;
             </div>
           )}
           <div className="plat-acts">
-            <Button type="primary" loading={忙} disabled={金额认不出(稿值.amount) || (要填额 && 稿值.amount == null)} onClick={交}>{框 === "确认取消" ? "确认取消" : "保存"}</Button>
+            <Button onClick={() => { 稿.丢掉(); set框(null); set错(null); }}>返回</Button>
             {框 === "退货" && 退货 && <Button loading={忙} onClick={() => 办(() => 填退货Action(批!.批次id!, projectId, null, 看到.退货), () => 稿.存好了())}>撤掉退货</Button>}
             {框 === "改留下" && 看到.留下 != null && <Button type="link" danger onClick={() => { set错(null); set问("清掉"); }}>清掉</Button>}
-            <Button onClick={() => { 稿.丢掉(); set框(null); set错(null); }}>返回</Button>
+            <Button type="primary" loading={忙} disabled={金额认不出(稿值.amount) || (要填额 && 稿值.amount == null)} onClick={交}>{框 === "确认取消" ? "确认取消" : "保存"}</Button>
           </div>
         </div>
       )}

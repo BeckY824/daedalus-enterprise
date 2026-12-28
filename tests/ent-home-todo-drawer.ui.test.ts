@@ -206,24 +206,79 @@ it("标完成慢时连点两下只发一次、按钮置灰，撤销条只出一�
   } finally { await close(); }
 });
 
-it("连点两下只完成一条：头一条收走后下一行顶上来，0.4 秒内那一下不算；过了再点照常", async () => {
-  const { page, errors, close } = await 开(1366, 900);
+// T-1265：只挡「手指没挪过、行刚收走」的那一下。钟停住：两下之间过了 0 秒；要过一阵就往后拨
+const 三条 = ["甲", "乙", "丙"].map((n, i) => ({ ...项[0], id: `q${i}`, 标题: `快勾${n}` }));
+async function 开抽屉(加: Record<string, unknown> = {}) {
+  const 台 = await 开(1366, 900, undefined, 加);
+  const { page } = 台;
+  await 问(page);
+  await page.locator(".cli-head-chip").click();
+  await page.locator("button.kit-row-done").first().waitFor();
+  // 等抽屉滑到位再记落点
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { const t = performance.now() + 1000; performance.now = () => t; });
+  return 台;
+}
+const 拨 = (page: Page, ms: number) => page.evaluate((ms) => { const t = performance.now() + ms; performance.now = () => t; }, ms);
+const 落点 = async (page: Page, 名: string) => { const b = (await page.getByRole("button", { name: `标完成：${名}` }).boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };
+const 勾号 = (page: Page) => page.evaluate(() => ((window as unknown as { __勾?: [string, string, boolean][] }).__勾 ?? []).map((x) => x[1]));
+const 行数 = (page: Page) => page.locator("[data-testid=home-todo-item]").count();
+
+it("连点两下只完成一条：头一条收走后下一行顶上来，手指没挪又点那一下不算；过了 0.4 秒再点照常", async () => {
+  const { page, errors, close } = await 开抽屉({ __项: 三条 });
   try {
-    await 问(page);
-    await page.locator(".cli-head-chip").click();
-    await page.getByRole("button", { name: "标完成：寄样品" }).waitFor();
-    const 勾了 = () => page.evaluate(() => (window as unknown as { __勾: unknown[] }).__勾.length);
-    // 钟停住：两下之间过了 0 秒
-    await page.evaluate(() => { const t = performance.now() + 1000; performance.now = () => t; });
-    await page.getByRole("button", { name: "标完成：寄样品" }).evaluate((b: HTMLButtonElement) => b.click());
-    await expect.poll(() => page.locator("[data-testid=home-todo-item]").count(), { timeout: 10_000 }).toBe(2);
-    const 下一条 = page.getByRole("button", { name: "标完成：回电确认" });
-    await 下一条.evaluate((b: HTMLButtonElement) => b.click());
+    const [x, y] = await 落点(page, "快勾甲");
+    await page.mouse.click(x, y);
+    await expect.poll(() => 行数(page), { timeout: 10_000 }).toBe(2);
+    await page.mouse.click(x + 3, y + 3);
     await page.waitForTimeout(200);
-    expect(await 勾了()).toBe(1);
-    await page.evaluate(() => { const t = performance.now() + 500; performance.now = () => t; });
-    await 下一条.evaluate((b: HTMLButtonElement) => b.click());
-    await expect.poll(勾了, { timeout: 10_000 }).toBe(2);
+    expect(await 勾号(page)).toEqual(["q0"]);
+    await 拨(page, 500);
+    await page.mouse.click(x, y);
+    await expect.poll(() => 勾号(page), { timeout: 10_000 }).toEqual(["q0", "q1"]);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("存得慢，行收走时手指没动又点一下：不勾到顶上来的下一条", async () => {
+  const { page, errors, close } = await 开抽屉({ __项: 三条, __慢: true });
+  try {
+    const [x, y] = await 落点(page, "快勾甲");
+    await page.mouse.click(x, y);
+    await 拨(page, 2000);
+    await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    await expect.poll(() => 行数(page), { timeout: 10_000 }).toBe(2);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(200);
+    expect(await 勾号(page)).toEqual(["q0"]);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("故意快速勾不同几行：挪过去点的都勾上（行刚收走也算）", async () => {
+  const { page, errors, close } = await 开抽屉({ __项: 三条 });
+  try {
+    const 甲 = await 落点(page, "快勾甲"), 乙 = await 落点(page, "快勾乙");
+    await page.mouse.click(...甲);
+    await expect.poll(() => 行数(page), { timeout: 10_000 }).toBe(2);
+    // 甲收走后丙顶到原来乙的位置：从甲挪到那里点
+    await page.mouse.click(...乙);
+    await expect.poll(() => 勾号(page), { timeout: 10_000 }).toEqual(["q0", "q2"]);
+    await expect.poll(() => 行数(page), { timeout: 10_000 }).toBe(1);
+    await page.mouse.click(...甲);
+    await expect.poll(() => 勾号(page), { timeout: 10_000 }).toEqual(["q0", "q2", "q1"]);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("存失败行回来：原地马上能再勾", async () => {
+  const { page, errors, close } = await 开抽屉({ __项: 三条, __挡: "只有负责人能完成" });
+  try {
+    const [x, y] = await 落点(page, "快勾甲");
+    await page.mouse.click(x, y);
+    await page.getByText("只有负责人能完成").waitFor();
+    await page.mouse.click(x, y);
+    await expect.poll(() => 勾号(page), { timeout: 10_000 }).toEqual(["q0", "q0"]);
     expect(errors).toEqual([]);
   } finally { await close(); }
 });

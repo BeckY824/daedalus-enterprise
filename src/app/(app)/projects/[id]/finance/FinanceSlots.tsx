@@ -1,27 +1,27 @@
 "use client";
 /**
  * 项目页财务板块的摆放口（T-1056）。ProjectDetail 只摆三处 <FinanceSlots 位=…>，后面各单在这里加自己的卡片，不用再碰 ProjectDetail。
- * 卡片用 next/dynamic 引，总开关关着时不下载。数据从 finance/load.ts 来，没有就不画；要不要给看在服务端判，这里不藏金额。
+ * 卡片用 懒卡（React lazy）引，总开关关着时不下载。数据从 finance/load.ts 来，没有就不画；要不要给看在服务端判，这里不藏金额。
  */
 import { 财务等待话, 财务提醒话 } from "@/lib/project/finance-required";
 import { 老单建议价提醒话 } from "@/lib/project/finance-board/price-words";
 import { 导入项目灰字 } from "@/lib/project/imported";
 import type { ReactNode } from "react";
-import dynamic from "next/dynamic";
 import { ProjectFold } from "../ProjectFold";
 import { 建议价落点 } from "./PriceJump";
 import CardMissing from "./CardMissing";
+import { 懒卡 } from "./lazyCard";
 import type { 财务板块数据 } from "./load";
 
-const ContractChangeCard = dynamic(() => import("./ContractChangeCard"));
-const PriceCard = dynamic(() => import("./PriceCard"));
-const InvoiceAskCard = dynamic(() => import("./InvoiceAskCard"));
-const ShipSteps = dynamic(() => import("./ShipSteps"));
-const ContractExtraCard = dynamic(() => import("./ContractExtraCard"));
-const StageCard = dynamic(() => import("./StageCard"));
-const PlatformCard = dynamic(() => import("./PlatformCard"));
-const RefundCard = dynamic(() => import("./RefundCard"));
-const ShipmentCard = dynamic(() => import("./ShipmentCard"));
+const ContractChangeCard = 懒卡(() => import("./ContractChangeCard"));
+const PriceCard = 懒卡(() => import("./PriceCard"));
+const InvoiceAskCard = 懒卡(() => import("./InvoiceAskCard"));
+const ShipSteps = 懒卡(() => import("./ShipSteps"));
+const ContractExtraCard = 懒卡(() => import("./ContractExtraCard"));
+const StageCard = 懒卡(() => import("./StageCard"));
+const PlatformCard = 懒卡(() => import("./PlatformCard"));
+const RefundCard = 懒卡(() => import("./RefundCard"));
+const ShipmentCard = 懒卡(() => import("./ShipmentCard"));
 
 export type 摆位 = "顶上" | "合同后" | "发票后";
 type 卡参 = { projectId: string; 卡: 财务板块数据["卡"] };

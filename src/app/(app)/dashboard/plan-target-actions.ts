@@ -6,7 +6,7 @@ import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读计划可选项目 } from "@/lib/agent/plan-to-project";
 
-export type 计划可选项目答 = { ok: true; 项目们: { id: string; name: string; 原下一步文字?: string }[] | null; 默认?: string; 有进行中但不能写?: true } | { ok: false; error: string };
+export type 计划可选项目答 = { ok: true; 项目们: { id: string; name: string; 原下一步文字?: string; 原下一步没日子?: true }[] | null; 默认?: string; 有进行中但不能写?: true } | { ok: false; error: string };
 
 export async function 计划可选项目(customerId: string): Promise<计划可选项目答> {
   const me = await requireUser();

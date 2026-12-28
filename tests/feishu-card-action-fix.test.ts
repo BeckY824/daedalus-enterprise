@@ -4,6 +4,7 @@
  *       人挑的客户去文字后能更新、选人卡带搜索链接和 AI 要点、待办逐条记已写、勾选项超 30 个合成一行、真改内容 / 真撤销 / 真删附件走真函数。
  * 时间一律注入固定时钟；客户名、聊天内容都是编造。
  */
+import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -234,7 +235,7 @@ describe("必改 6、建议 a：不是这位 / 选人写入失败后卡上有搜
 
 describe("建议 c：待办逐条记已写，部分失败后只补没写的", () => {
   it("第二条失败：按钮还在，再点只补第二条", async () => {
-    const 卡们 = [{ id: "t", kind: "add_plan", customerId: "", customerName: "x", subject: "回访", plannedAt: "2008-03-14" }, { id: "t", kind: "add_plan", customerId: "", customerName: "x", subject: "回访", plannedAt: "2008-03-14" }] as unknown as Proposal[];
+    const 卡们 = [{ id: "t", kind: "add_plan", customerId: "", customerName: "x", subject: "回访", plannedAt: 北京日(T0 + 3 * 86_400_000) }, { id: "t", kind: "add_plan", customerId: "", customerName: "x", subject: "回访", plannedAt: 北京日(T0 + 3 * 86_400_000) }] as unknown as Proposal[];
     const { 行, 消息号 } = await 已写入行({ 待办卡: 卡们 });
     const 写们: number[] = [];
     let 次 = 0;
@@ -270,6 +271,34 @@ describe("T-0563 必改1：补写时同批已占客户从已写的卡里恢复",
     await 跑(点(消息号, "todo"), 依赖({ 写卡: 写 as never }));
     expect(占们[1]).toEqual([客户]); // 第一次点内：第一张写进项目后第二张就带上已占
     expect(占们[2]).toEqual([客户]); // 补写：第一张已写，保守当作已占
+  });
+});
+
+describe("T-1364 一次记几条待办：按日期从近到远写", () => {
+  it("远的排在前面、还有一条没日期：实际先写近的，带上「同批多张」", async () => {
+    const 一 = (subject: string, plannedAt: string) => ({ id: "t", kind: "add_plan", customerId: "", customerName: "x", subject, plannedAt });
+    const { 行, 消息号 } = await 已写入行({ 待办卡: [一("远", 北京日(T0 + 9 * 86_400_000)), 一("没日期", ""), 一("近", 北京日(T0 + 86_400_000))] as unknown as Proposal[] });
+    const 序们: unknown[] = [];
+    const 写 = async (_我: unknown, 卡: { subject: string }, _凭: unknown, 选项?: { 同批多张?: boolean }) => { 序们.push([卡.subject, 选项?.同批多张]); return { ok: true as const, message: "ok" }; };
+    await 跑(点(消息号, "todo"), 依赖({ 写卡: 写 as never }));
+    expect(序们).toEqual([["近", true], ["远", true], ["没日期", true]]);
+    expect((await 读态(行.id)).已记待办).toBe(true);
+  });
+});
+
+describe("T-1364 一次记几条待办：同批沿用项目、认不准点名", () => {
+  it("第二条拿到第一条写进的项目；退回那条的点名进回执，写「其中」", async () => {
+    const 一 = (subject: string) => ({ id: "t", kind: "add_plan", customerId: "", customerName: "x", subject, plannedAt: "" });
+    const { 消息号 } = await 已写入行({ 待办卡: [一("甲事"), 一("乙事")] as unknown as Proposal[] });
+    const 项目们: unknown[] = [];
+    const 写 = async (_我: unknown, _卡: unknown, _凭: unknown, 选项?: { 同批项目?: string }) => {
+      项目们.push(选项?.同批项目);
+      return 项目们.length === 1 ? { ok: true as const, message: "ok", 项目: "pj1" } : { ok: true as const, message: "ok", 退回: true as const, 点名: "现有那件「寄合同」" };
+    };
+    await 跑(点(消息号, "todo"), 依赖({ 写卡: 写 as never }));
+    expect(项目们).toEqual([undefined, "pj1"]);
+    expect(JSON.stringify(更新们.at(-1))).toContain("其中 1 条不比项目下一步更近");
+    expect(JSON.stringify(更新们.at(-1))).toContain("现有那件「寄合同」");
   });
 });
 

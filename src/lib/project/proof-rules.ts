@@ -127,6 +127,30 @@ export function 规整发票(x: unknown, 项目币种: string, 录金额: boolea
 }
 
 export type 发票行 = { amount: number | null; currency: string };
+
+// ---------------------------------------------------------------- 作废和红字只做一样（T-1396）：两头各先问一次，照记能存
+
+export const 作废过还录红字话 = "这张票已经作废，再记红字会多减一次，还要录吗？";
+export const 重开后红字话 = "有一张同额的票已经作废，这笔红字要是冲它的，会再减一次，确认要记吗？";
+export const 红冲过还作废话 = "已经有红字冲掉它，再作废会多扣一次，还要作废吗？";
+type 红废行 = 发票行 & { id: string; voidedAt: Date | string | null };
+const 正好 = (i: 红废行, 数: number, 币: string) => i.currency === 币 && i.amount != null && Math.abs(i.amount - 数) < 0.005;
+
+/** 录 / 改成红字前：本订单有作废掉的同额同币原票（重开过也算，库里分不出红的是哪张） = 要先问。本张 = 正在改的那张 */
+export function 红字要问(行们: readonly 红废行[], 本张: string | null, 数: number | null, 币: string): boolean {
+  if (数 == null || 数 >= 0) return false;
+  return 行们.some((i) => i.id !== 本张 && i.voidedAt && 正好(i, -数, 币));
+}
+
+/** 红字要问时问哪一句：本订单另有同额同币的有效票时分不出冲的是哪张（可能重开过，也可能是同额两期），话别说死 */
+export const 红字问话 = (行们: readonly 红废行[], 本张: string | null, 数: number, 币: string): string =>
+  行们.some((i) => i.id !== 本张 && !i.voidedAt && 正好(i, -数, 币)) ? 重开后红字话 : 作废过还录红字话;
+
+/** 作废正数票前：本订单有同币种、金额正好相反的有效红字 = 要先问 */
+export function 作废要问(行们: readonly 红废行[], 本: 发票行): boolean {
+  const 数 = 本.amount;
+  return 数 != null && 数 > 0 && 行们.some((i) => !i.voidedAt && 正好(i, -数, 本.currency));
+}
 export type 已开票合计结果 = {
   /** 已开票合计的数：主币种那一份（没有有效发票 = 手填数） */
   数: number | null;
@@ -229,6 +253,8 @@ export const 整张票金额要填话 = "一张票含几个订单时，要填整
 export const 整张票小于本行话 = "整张票金额不能小于这一行的金额";
 export const 本项目同号话 = "这个项目里已经有这个号码的发票（作废的不算），不能重复录";
 export const 同号没声明话 = "这个发票号码已经在别的订单录过，而且第一次录时没有声明「含几个订单」，不能重复录。如果这张票确实含几个订单，请把第一张作废后重新录，并在第一次录时声明";
+export const 回收站先恢复话 = "先请系统管理员恢复这个订单，再作废";
+export const 同号没声明回收站话 = `这个发票号码已经在别的订单录过，而且第一次录时没有声明「含几个订单」，不能重复录。如果这张票确实含几个订单，请${回收站先恢复话}第一张后重新录，并在第一次录时声明`;
 export const 同号订单满话 = "这张票第一次录时声明的订单数已经用完了，不能再加订单";
 export const 同号币种不同话 = "同一个号码的发票币种要和第一张一致";
 export const 同号超整张话 = "这个号码在各订单上录的金额合计超过了整张票的金额";

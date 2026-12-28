@@ -52,6 +52,7 @@ import { 钟上扫库检测, 钟上清扫库记录 } from "@/lib/enterprise/scan
 import { 钟上清使用计数 } from "@/lib/enterprise/use-count";
 import { 钟上待认领提醒 } from "@/lib/enterprise/pending-claim-remind";
 import { 钟上指定回复提醒 } from "@/lib/enterprise/reply-notice";
+import { 钟上见面提醒 } from "@/lib/enterprise/prebrief-push";
 import { 钟上定时分配, type 定时分配明细 } from "@/lib/enterprise/scheduled-assign";
 import { 钟上超时自动转, type 超时转明细 } from "@/lib/enterprise/reply-overdue";
 import { 钟上未读抄送 } from "@/lib/enterprise/unread-cc";
@@ -70,6 +71,7 @@ import { 钟上扫过期跨并申请 } from "@/lib/enterprise/project-merge-requ
 import { 钟上余额提醒 } from "@/lib/enterprise/ai-balance-low";
 import { 钟上归原因 } from "@/lib/enterprise/reason-class-run";
 import { dayjs } from "../utils";
+import { 钟上重要日子提醒 } from "@/lib/enterprise/important-days";
 
 export const 夜扫时刻 = { 时: 0, 分: 5 } as const;
 
@@ -180,6 +182,9 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       // 待认领提醒（E-885，开关默认关）：北京 08:30 起一天一遍，进这一轮的飞书汇总；自己按开关和水位判
       .then(() => 盯夜扫任务("待认领提醒", () => 钟上待认领提醒(现在)))
       .then(() => undefined, (e) => console.error("[待认领提醒] 出错，下一遍再试", e))
+      // 重要日子提醒（T-0754，总开关默认关）：节假日 / 生日 / 自定义日期，早间提醒时刻起一天一遍
+      .then(() => 盯夜扫任务("重要日子提醒", () => 钟上重要日子提醒(现在)))
+      .then(() => undefined, (e) => console.error("[重要日子提醒] 出错，下一遍再试", e))
       // 定时分配（11-17）：到点的分出去，排在指定回复提醒前面（分出去了提醒就给接手人）；自己不抛，这里再兜一道
       .then(() => 盯夜扫任务("定时分配", () => 钟上定时分配(现在)))
       .then((x) => { r.定时分配 = x; })
@@ -188,6 +193,9 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       .then(() => 盯夜扫任务("指定回复提醒", () => 钟上指定回复提醒(现在)))
       .then((n) => { r.回复提醒 = n; })
       .then(() => undefined, (e) => console.error("[指定回复提醒] 出错，下一遍再试", e))
+      // 见客户前 1 小时提醒（T-0738，开关默认关）：到分钟，自己按开关和起点判
+      .then(() => 盯夜扫任务("见面提醒", () => 钟上见面提醒(现在)))
+      .then(() => undefined, (e) => console.error("[见面提醒] 出错，下一遍再试", e))
       // 超时转链表 EntReplyOverdue 统计保鲜（E-577c）：每天一次，只这一张表；自己不抛，这里再兜一道
       .then(() => 盯夜扫任务("链表统计", () => (过了夜扫时刻(现在) ? 夜里分析链表(现在) : (记夜扫没跑("链表统计"), null))))
       .then(() => undefined, (e) => console.error("[超时自动转] 链表统计夜间分析出错，下一遍再试", e))

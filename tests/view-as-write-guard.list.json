@@ -57,7 +57,6 @@
  "src/app/(app)/projects/[id]/PayProof.tsx",
  "src/app/(app)/projects/[id]/PaymentFx.tsx",
  "src/app/(app)/projects/[id]/ProjectCommission.tsx",
- "src/app/(app)/projects/[id]/ProjectContractsCard.tsx",
  "src/app/(app)/projects/[id]/ProjectExtras.tsx",
  "src/app/(app)/projects/[id]/ProjectFillRequired.tsx",
  "src/app/(app)/projects/[id]/ProjectInvoiceCard.tsx",

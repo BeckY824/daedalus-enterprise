@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { 连着才刷新 } from "@/lib/refresh-online";
 import { Alert, Button, Card, Checkbox, Input, Modal, Table, Tag } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
 import EmptyBlock from "@/components/EmptyBlock";
@@ -134,12 +135,13 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
     set忙(行.id);
     set框错(null);
     const 后 = 种 === "同意" ? 同意后果(行, 我) : null;
-    const r = await 处理客户合并申请(行.id, 种, 种 === "拒绝" ? 原因.trim() : undefined, 种 === "同意" && 行.管理员判 ? 问过 : undefined).catch(() => ({ ok: false as const, error: 网断话 }));
+    let 抛: unknown;
+    const r = await 处理客户合并申请(行.id, 种, 种 === "拒绝" ? 原因.trim() : undefined, 种 === "同意" && 行.管理员判 ? 问过 : undefined).catch((e) => { 抛 = e; return { ok: false as const, error: 网断话 }; });
     set忙(null);
     if (!r.ok) {
       set框错(r.error);
-      // 失效、被别人处理过这类：列表也跟着变；网断了刷新也无妨
-      router.refresh();
+      // 失效、被别人处理过这类：列表也跟着变；没连上就不刷（会跳断网页）
+      连着才刷新(router, 抛);
       return;
     }
     稿.存好了();

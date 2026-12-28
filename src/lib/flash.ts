@@ -25,7 +25,7 @@ export function 滚到并闪(el: HTMLElement | null | undefined, 位: ScrollLogi
   闪一下(el);
 }
 
-const 行选 = (id: string) => {
+export const 行选 = (id: string) => {
   const v = CSS.escape(id);
   return `tr[data-row-key="${v}"], .dl-card[data-row-key="${v}"], [data-card-id="${v}"]`;
 };

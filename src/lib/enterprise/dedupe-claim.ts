@@ -23,6 +23,7 @@ import { 别线公海只给名 } from "./pool-line-view";
 import { 市场不分线 } from "./pool-line-search";
 import type { 缺手机号回 } from "./wa-need-phone-text";
 import { 还在冷却 } from "@/lib/enterprise/pool-cooldown";
+import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -109,7 +110,7 @@ export async function 公海客户的原负责人(db: 库, customerId: string): 
   return 看全部(async () => {
     const c = await db.customer.findUnique({ where: { id: customerId }, select: { poolPrevOwnerId: true, pool: { select: { at: true } } } });
     // E-978：进公海满 90 天的原负责人不再回避；不在公海（没有进公海时刻）照旧回列
-    return c?.poolPrevOwnerId && (!c.pool || 还在冷却(c.pool.at)) ? c.poolPrevOwnerId : null;
+    return c?.poolPrevOwnerId && (!c.pool || 还在冷却(c.pool.at, undefined, await 读冷却天数(db))) ? c.poolPrevOwnerId : null;
   });
 }
 

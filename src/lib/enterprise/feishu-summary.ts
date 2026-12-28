@@ -37,13 +37,19 @@ export function 截取(聊天: string): string {
 const 规整 = (x: string): string => x.normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
 const 非人名头 = /^[\[（(【—\-<]/;
 const 非人名们 = new Set(["图上写", "图上识出的字", "谈了什么", "下一步", "客户要什么", "备注", "注"]);
-/** 聊天里的说话人（按出现顺序，去重，最多 12 个）：行首「时间 昵称：」或「昵称：」 */
+/** 钟点里的冒号（半角、全角、带秒）不当「名字：话」的分隔：前面是单独的 1–2 位小时，后面是两位分钟（T-1365） */
+const 钟点冒号 = /(?<=(?:^|[\s日午上晚早])\d{1,2})[:：]([0-5]\d)(?:[:：]([0-5]\d))?(?!\d)/g;
+const 钟点 = String.raw`(?:(?:\d{4}[-/年])?\d{1,2}[-/月]\d{1,2}日?\s*)?(?:[上下]午|晚上|早上|中午)?\d{1,2}꞉\d{2}(?:꞉\d{2})?`;
+const 行首钟点 = new RegExp(`^${钟点}\\s+`);
+const 名后钟点 = new RegExp(`\\s+${钟点}$`);
+/** 聊天里的说话人（按出现顺序，去重，最多 12 个）：行首「时间 昵称：」「昵称：」，或单独一行的「昵称 时间」 */
 export function 说话人们(聊天: string): string[] {
   const 出: string[] = [];
   for (const 行 of 聊天.split("\n")) {
-    const m = /^(?:\d{1,2}:\d{2}(?::\d{2})?\s+)?([^：:\n]{1,24})[：:]\s*\S/.exec(行.trim());
-    const 名 = m?.[1].trim();
-    if (!名 || 非人名头.test(名) || 非人名们.has(名) || 出.includes(名)) continue;
+    const 净 = 行.trim().replace(钟点冒号, (_m, 分: string, 秒?: string) => `꞉${分}${秒 ? `꞉${秒}` : ""}`).replace(行首钟点, "");
+    const m = /^([^：:\n]{1,40}?)\s*[：:]\s*\S/.exec(净) ?? (名后钟点.test(净) ? [净, 净] : null);
+    const 名 = m?.[1].replace(名后钟点, "").trim();
+    if (!名 || 名.length > 24 || 名.includes("꞉") || 非人名头.test(名) || 非人名们.has(名) || 出.includes(名)) continue;
     出.push(名);
     if (出.length >= 12) break;
   }

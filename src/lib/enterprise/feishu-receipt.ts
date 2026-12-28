@@ -31,7 +31,7 @@ export async function 回执(
   入站id: string,
   openId: string,
   正文: string,
-  选项: { 待挑页链接?: boolean; 发?: 回执发送 } = {},
+  选项: { 待挑页链接?: boolean; 链接路径?: string; 发?: 回执发送 } = {},
 ): Promise<void> {
   try {
     if (!飞书直写开着() || !openId.trim()) return;
@@ -48,7 +48,7 @@ export async function 回执(
         (选项.发 ?? 发飞书消息给)(openId, {
           标题: 通知文字打码(回执标题),
           正文: 通知文字打码(正文),
-          链接: 选项.待挑页链接 ? 完整链接(回执待挑页路径) : null,
+          链接: 完整链接(选项.链接路径 ?? (选项.待挑页链接 ? 回执待挑页路径 : null)),
           uuid: `rcpt-${入站id}`,
         }),
       )

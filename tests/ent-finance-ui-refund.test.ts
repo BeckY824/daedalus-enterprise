@@ -86,6 +86,54 @@ const 取消项目 = async () => {
   await prisma.project.update({ where: { id: 项目id }, data: { phase: "订单", node: "生产备货", result: "异常状态", exceptionCategoryId: "dispute-cancel", closedAt: new Date(T0) } });
 };
 
+describe("同款退款先问照记（T-1310）", () => {
+  const 照记 = (u: 人, paymentId: string, amount: number, ids: string[]) => 以(u, () => 动.发起退款Action(项目id, { paymentId, amount, currency: "CNY", reason: "客户多付了", 照记: ids }));
+  const 问了 = { ok: false, 同款: { ids: [expect.any(String)] } };
+
+  it("同一到账同金额有一张在等：先问，带着看过的单号才存；看过之后又多一张再问", async () => {
+    const p = await 确认(1300);
+    expect(await 登记(销售, p, 100)).toEqual({ ok: true });
+    const r = await 登记(财务, p, 100) as { ok: boolean; error: string; 同款: { ids: string[] } };
+    expect(r).toMatchObject(问了);
+    expect(r.error).toContain("测试s1");
+    expect(await 单们()).toHaveLength(1);
+    expect(await 照记(财务, p, 100, r.同款.ids)).toEqual({ ok: true });
+    expect(await 照记(财务, p, 100, r.同款.ids)).toMatchObject({ ok: false, 同款: { ids: [r.同款.ids[0], expect.any(String)] } });
+    expect(await 单们()).toHaveLength(2);
+  });
+  it("金额不同直接存", async () => {
+    const p = await 确认(1300);
+    expect(await 登记(销售, p, 100)).toEqual({ ok: true });
+    expect(await 登记(销售, p, 99)).toEqual({ ok: true });
+  });
+  it.each(["已撤回", "已退回", "已确认"])("前一张%s：不多问", async (状态) => {
+    const p = await 确认(1300);
+    expect(await 登记(销售, p, 100)).toEqual({ ok: true });
+    await prisma.entRefund.updateMany({ where: { projectId: 项目id }, data: { status: 状态 } });
+    expect(await 登记(销售, p, 100)).toEqual({ ok: true });
+  });
+  it("手快连点两次只进一张", async () => {
+    const p = await 确认(1300);
+    const r = await 以(销售, () => Promise.all([1, 2].map(() => 动.发起退款Action(项目id, { paymentId: p, amount: 100, currency: "CNY", reason: "客户多付了" }))));
+    expect(r.filter((x) => x.ok)).toHaveLength(1);
+    expect(await 单们()).toHaveLength(1);
+  });
+  it("两笔到账共用一份多收，换另一笔点：说已有单在等", async () => {
+    const a = await 确认(1100), b = await 确认(100);
+    // 多收 200：单挂在 a 上，b 还点得动的只剩不够的那部分
+    expect(await 登记(销售, a, 150)).toEqual({ ok: true });
+    expect(await 登记(销售, b, 100)).toEqual({ ok: false, error: 登记话.别单在等 });
+    expect(await 单们()).toHaveLength(1);
+  });
+  it("看不到金额的人：提示里不露金额", async () => {
+    const p = await 确认(1300);
+    expect(await 登记(销售, p, 100)).toEqual({ ok: true });
+    const r = await 登记(别人, p, 100);
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r)).not.toMatch(/100|同款/);
+  });
+});
+
 describe("登记退款", () => {
   it("已经有一张在等确认、旧页再点：说登记过了；金额真超了照旧（T-1300）", async () => {
     const p = await 确认(1300);
@@ -99,10 +147,10 @@ describe("登记退款", () => {
     const p = await 确认(1300);
     expect(await 登记(别人, p, 10)).toMatchObject({ ok: false });
     expect(await 登记(销售, p, 100)).toEqual({ ok: true });
-    expect(await 登记(财务, p, 100)).toEqual({ ok: true });
-    // 多收 300，已经占了 200
-    expect(await 登记(管, p, 101)).toEqual({ ok: false, error: 登记话.超了 });
-    expect(await 登记(管, p, 100)).toEqual({ ok: true });
+    expect(await 登记(财务, p, 99)).toEqual({ ok: true });
+    // 多收 300，已经占了 199
+    expect(await 登记(管, p, 102)).toEqual({ ok: false, error: 登记话.超了 });
+    expect(await 登记(管, p, 101)).toEqual({ ok: true });
     expect((await 单们()).map((r) => r.kind)).toEqual(["退多付", "退多付", "退多付"]);
   });
   it("没确认的到账、别的币种、空原因、不是减款的变更都拒", async () => {
@@ -444,6 +492,15 @@ describe("数据页已回款减退款", () => {
     expect(到账月).not.toHaveProperty("没有到账");
     await 开(false);
     expect((await 问(管, 段(40, 50))).data).not.toHaveProperty("没有到账");
+  });
+  it("X³ 按回款日筛：外币到账下个月才退，按原到账汇率在到账月减掉", async () => {
+    await 写能力开关("payment-fx", true); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关();
+    const u = (await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: new Date(T0), currency: "USD", amount: 100, fxRate: 7, userId: 销售.id } })).id;
+    await prisma.entProjectPayment.update({ where: { id: u }, data: { confirmedAt: new Date(T0) } });
+    await 退(u, 10, { currency: "USD", refundedAt: new Date(T0 + 45 * 天) });
+    const 段 = (a: number, b: number) => ({ 条件: [{ 字段: "回款日期", 运算: "不早于", 值: dayjs(T0 + a * 天).format("YYYY-MM-DD") }, { 字段: "回款日期", 运算: "不晚于", 值: dayjs(T0 + b * 天).format("YYYY-MM-DD") }] });
+    expect(((await 问(管, 段(-1, 1))).data as 答).回款合计).toMatchObject({ 净回款: "¥ 630" });
+    expect(((await 问(管, 段(40, 50))).data as 答).回款合计).toMatchObject({ 已回款: "¥ 0" });
   });
   it("X³：外币退款没折算的，说明有几笔没减", async () => {
     const u = (await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: new Date(T0), currency: "USD", amount: 100, userId: 销售.id } })).id;

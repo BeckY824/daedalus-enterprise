@@ -22,7 +22,7 @@ const plugin: Plugin = { name: "d2-host", setup(b) {
   stub(/projects\/actions$/, "export const 忽略画像建议Action=async()=>({ok:true});export const 取恢复回执Action=async(id)=>{(window.__取们=window.__取们||[]).push(id);return window.__恢复||[]};export const 读项目客户上一条=async()=>({ok:true,复制:false});export const 补填项目底价=async()=>({ok:true});");
   stub(/dashboard\/candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
   stub(/dashboard\/apply$/, "export const applyProposal=async p=>window.__回;export const undoProposal=async(u,项们)=>{(window.__撤们=window.__撤们||[]).push(项们??null);return window.__撤回(项们)};export const 记AI有用=async()=>({ok:true});");
-  stub(/card-scan\/originals$/, "export const 取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
+  stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
   stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
@@ -195,6 +195,15 @@ async function 开恢复(恢复: unknown[], 关掉: string[] = []) {
   await page.addScriptTag({ content: bundle });
   return page;
 }
+
+it("直接填的回执 × 掉过（记的是撤回号）：刷新后不再恢复", async () => {
+  const page = await 开恢复([恢复一条], [恢复一条.号]);
+  try {
+    await page.waitForFunction(() => !!Reflect.get(window, "__取们"));
+    await page.waitForTimeout(300);
+    expect(await page.getByTestId("profile-suggest-host").count()).toBe(0);
+  } finally { await page.close(); }
+});
 
 it("刷新后恢复：项目页加载就摆回执，逐项「旧 → 新」、已退项置灰、其余项能退、有撤销和查看", async () => {
   const page = await 开恢复([恢复一条]);

@@ -301,7 +301,7 @@ describe("key 表守卫", () => {
     const 快照 = [
       "project", "customer-pool", "customer-import", "customer-merge", "soft-delete", "recycle-bin", "dedup-trace", "audit-log",
       "lead", "auto-assign", "bulk-transfer", "lead-quota", "channel", "commission", "project-blocker", "reply-overdue", "objection-judge", "ai-assistant",
-      "ai-research", "coach-recording", "coach-topic", "attachment-perm", "dashboard", "follow-perm", "release-cap",
+      "ai-research", "coach-recording", "coach-topic", "attachment-perm", "dashboard", "follow-perm", "release-cap", "home-paste-autofill", "home-paste-autoadvance",
     ];
     expect([...二阶段前已有].sort()).toEqual([...快照].sort());
     expect(二阶段前已有).not.toContain("scene-pack"); // P2-L3i 新增类：现状模式关

@@ -7,7 +7,7 @@
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { useEffect, useRef, useState } from "react";
 import { useBusyRefresh, useCloseWhenFresh } from "@/lib/busy-refresh";
-import { Button, Card, Checkbox, Input, InputNumber, Select } from "antd";
+import { Button, Card, Checkbox, ConfigProvider, Input, InputNumber, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import DatePicker from "@/components/BusinessDatePicker";
 import { useFormDraft } from "@/components/FormDraft";
@@ -104,6 +104,8 @@ function Stage表({ projectId, 数据, 关, 初 }: { projectId: string; 数据: 
   return (
     <div data-testid="stage-form">
       {稿.提示}
+      {/* 点了保存到收框之间锁住：这时改的字收框就没了；没存成立刻放开（T-1367）。保存钮在外面，照旧转圈 */}
+      <ConfigProvider componentDisabled={成了 || !!忙}>
       {行们.map((x, i) => (
         <div className="stg-item" key={x.key}>
           <div className="stg-grid">
@@ -125,11 +127,12 @@ function Stage表({ projectId, 数据, 关, 初 }: { projectId: string; 数据: 
       ))}
       <Button type="link" size="small" onClick={() => set行们((l) => [...l, 空行()])}>加一段</Button>
       {要原因 && <Input.TextArea aria-label="改应收日原因" placeholder="改应收日的原因" maxLength={200} autoSize={{ minRows: 2 }} value={原因} onChange={(e) => { set原因(e.target.value); set错(null); }} />}
+      </ConfigProvider>
       {天待选 && <div role="status" className="muted">有一段的天数没分清工作日还是自然日，选了才能保存</div>}
       {错行(错, "表")}
       <div className="stg-acts">
-        <Button type="primary" loading={忙 === "表"} disabled={认不出 || 天待选} onClick={存}>保存</Button>
         <Button disabled={成了} onClick={() => { 稿.丢掉(); 关(); }}>取消</Button>
+        <Button type="primary" loading={忙 === "表"} disabled={认不出 || 天待选} onClick={存}>保存</Button>
       </div>
     </div>
   );
@@ -151,17 +154,19 @@ function Alloc表({ 款, 数据, 关 }: { 款: 付款阶段卡数据["回款"][n
   return (
     <div data-testid="alloc-form">
       {稿.提示}
+      <ConfigProvider componentDisabled={成了 || !!忙}>
       {段们.map((s) => (
         <div className="stg-grid" key={s.id}>
           <div className="stg-wide"><行头 名={s.name} 格={[金额(s.amount, s.currency)]} /></div>
           <AmountInput 原因在格下 aria-label={`冲到${s.name}`} placeholder="冲多少" min={0} precision={2} currency={款.currency} value={值[s.id] ?? null} onChange={(v) => { set错(null); set值((d) => ({ ...d, [s.id]: v })); }} />
         </div>
       ))}
+      </ConfigProvider>
       {错行(错, "冲")}
       <div className="stg-acts">
-        <Button type="primary" loading={忙 === "冲"} disabled={!分法.length || 分法.some((x) => 金额认不出(x.amount)) || (!!忙 && 忙 !== "冲")} onClick={() => 交("冲", 分法)}>保存</Button>
-        <Button loading={忙 === "自动"} disabled={!!忙 && 忙 !== "自动"} onClick={() => 交("自动", [])}>交回自动冲</Button>
         <Button disabled={成了} onClick={() => { 稿.丢掉(); 关(); }}>取消</Button>
+        <Button loading={忙 === "自动"} disabled={!!忙 && 忙 !== "自动"} onClick={() => 交("自动", [])}>交回自动冲</Button>
+        <Button type="primary" loading={忙 === "冲"} disabled={!分法.length || 分法.some((x) => 金额认不出(x.amount)) || (!!忙 && 忙 !== "冲")} onClick={() => 交("冲", 分法)}>保存</Button>
       </div>
       {错行(错, "自动")}
     </div>

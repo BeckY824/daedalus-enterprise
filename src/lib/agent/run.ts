@@ -30,7 +30,7 @@ import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
 import { listCustomers, 收提到的 } from "./list-customers"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
 import { 新别线记, 记别线, 别线句, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
-import { 换分组头句, 补本人句 } from "./follow-mine"; import { 只读直答 } from "./readonly-reply"; import { 回款直答 } from "./payment-direct";
+import { 换分组头句, 补本人句 } from "./follow-mine"; import { 只读直答 } from "./readonly-reply"; import { 回款直答 } from "./payment-direct"; import { 状态写错直答, 原话状态注 } from "./customer-scope";
 
 /**
  * 企业版只用项目时没有的老表工具：线索、商机、订单都是项目的阶段了，问它们走 list_projects。
@@ -47,8 +47,9 @@ export const 只用项目不给 = ["list_leads", "propose_contract", "list_contr
  *   企业版只用项目（10-26 用户：「线索，商机，订单都放到项目里，是三大阶段」）时去掉线索表、商机表的工具，
  *   propose_lead 换个说法：确认后建的是客户 + 一个在线索阶段的项目（apply.ts 的 add_lead）。
  */
-export function 这一家的工具(b: Pick<BusinessConfig, "projectMode">, 只用项目: boolean, 写不了 = false) {
+export function 这一家的工具(b: Pick<BusinessConfig, "projectMode">, 只用项目: boolean, 写不了 = false, 问教练主题 = false) {
   const TOOLS = 全部工具
+    .filter((t) => t.name !== "list_coach_topics" || (问教练主题 && 企业版())) // T-0888：只给网页对话，飞书代人跑的产物进多人可见的记录
     // 只读的人（只读管理员、销售教练、只看某人、没设业务角色）不给任何出卡工具：给了它照样出卡，人点确认才报错（批次 20c）
     .filter((t) => !(写不了 && t.name.startsWith("propose_")))
     // 反过来，say_read_only 只给只读的人（HC-2b）：要记 / 改 / 删时调它，回答带固定标记、界面统一说一句
@@ -63,7 +64,7 @@ export function 这一家的工具(b: Pick<BusinessConfig, "projectMode">, 只�
     .map((t) => (只用项目 && t.name === "query_records" ? { ...t, description: query_records说明(true), args: query_records参数(true) } : t))
     .map((t) =>
       只用项目 && t.name === "propose_lead"
-        ? { ...t, description: "建议新建一条新线索：确认后建一位客户和一个在「线索」阶段的项目。客户名称（组织 / 公司全称）选填：不知道就空着，不要拿联系人姓名或号码顶上；只有号码、只知道名字都要提，留空的字段人会在卡片上补。人说了「分给谁」就把姓名原样放 assignTo，说了来源（平台、展会、渠道）就原样放 source——卡上认得出会预选，人确认；没说就不给，别猜。" + 线索号码说明 + "。" }
+        ? { ...t, description: "建议新建一条新线索：确认后建一位客户和一个在「线索」阶段的项目。客户名称（组织 / 公司全称）选填：不知道就空着，不要拿联系人姓名或号码顶上；只有号码、只知道名字都要提，留空的字段人会在卡片上补。人说了「分给谁」就把姓名原样放 assignTo，说了来源（平台、展会、渠道）就原样放 source——卡上认得出会预选，人确认；没说就不给，别猜。分配方式、当前进程你改不了，要人在卡上选，不要说已经填好。" + 线索号码说明 + "。" }
         : t,
     )
     .map(按删除开关说);
@@ -227,7 +228,7 @@ export function 不是答案(text: string, 工具名: string[]): boolean {
 export function 日期对照(今天 = dayjs()): string {
   const 周一 = 今天.subtract((今天.day() + 6) % 7, "day");
   const 一周 = (起: typeof 周一) => Array.from({ length: 7 }, (_, i) => `周${"一二三四五六日"[i]} ${起.add(i, "day").format(起.add(i, "day").year() === 今天.year() ? "MM-DD" : "YYYY-MM-DD")}${起.add(i, "day").isBefore(今天, "day") ? "（已过）" : ""}`).join("、");
-  return `日期对照（「这周几」「下周几」一律照这张表，不要自己推算）：本周 ${一周(周一)}；下周 ${一周(周一.add(7, "day"))}。`;
+  return `日期对照（「上周几」「这周几」「下周几」一律照这张表，不要自己推算）：上周 ${一周(周一.subtract(7, "day"))}；本周 ${一周(周一)}；下周 ${一周(周一.add(7, "day"))}。`;
 }
 
 /**
@@ -415,7 +416,7 @@ async function runAgent内(
      */
     原话?: string;
     /** 这段对话上一问带回来的同名序号表（浏览器来的，收同名表 过形状） */
-    同名?: unknown;
+    同名?: unknown; /** 网页对话才给 true（T-0888） */ 问教练主题?: boolean;
   },
   ev: AgentEvents = {},
 ): Promise<AgentResult> {
@@ -433,9 +434,10 @@ async function runAgent内(
   const 只用项目 = 企业版() && b.projectMode === true;
   const 写不了 = await AI写不了(user.id); const 拒话 = 写不了 && !input.指定调用 ? 只读直答(input.原话 ?? input.question, 写不了) : null; if (拒话) { ev.onToken?.(拒话); return { text: 拒话, records: [], customers: [], proposals: [], steps: 0, 写不了: 写不了!, 拒了写: true }; }
   const 回款 = 只用项目 && !input.指定调用 && (input.原话 === undefined || input.原话.trim() === question.trim()) ? await 回款直答({ 问: question, user, b }) : null; if (回款) { ev.onToken?.(回款.text); return { text: 回款.text, records: [], customers: 回款.customers, proposals: [], steps: 0, ...(写不了 ? { 写不了 } : {}) }; }
+  const 错状态话 = 企业版() && !input.指定调用 && (input.原话 === undefined || input.原话.trim() === question.trim()) ? 状态写错直答(question, b) : null; if (错状态话) { ev.onToken?.(错状态话); return { text: 错状态话, records: [], customers: [], proposals: [], steps: 0, ...(写不了 ? { 写不了 } : {}) }; }
   // 设了「带哪些人」的销售教练（6.3）：所有查询已被限定层收窄到名单里的人；汇总类回答也只算这个范围，回答里要注明
   const 范围注 = 企业版() ? AI范围注(await 权限组织(), user.id) : null;
-  const { TOOLS, TOOL_MAP } = 这一家的工具(b, 只用项目, !!写不了);
+  const { TOOLS, TOOL_MAP } = 这一家的工具(b, 只用项目, !!写不了, input.问教练主题 === true);
   // 加卡点要填阻碍原因（11-19 必填）：这个人能写卡点（业务角色开着、不是只读）才把启用的原因名告诉模型，尽量从里面选；
   // 只读轻量查询（不补种子、不数引用），读不到就不列（工具返回里还会再说一遍）
   const 原因名们 = 只用项目 && !写不了 && (await 能写卡点(user.id).catch(() => false))
@@ -558,7 +560,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     而 AI 工具原来是**没人接上的第四个出口**——问一句就能拿到完整号码，
     还会原样写进回答和对话存档。见 lib/shared-ws/current.ts。
   */
-  const ctx: ToolContext = await 带号码出口({ userId: user.id, userName: user.name, 问题: input.原话, b, recordOffset: 0, proposals: [], 同名: 收同名表(input.同名), 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 公海筛选: 页面范围?.表 === "公海" ? 页面范围.公海筛选 : undefined, 页面: 页面范围?.表 });
+  const ctx: ToolContext = await 带号码出口({ userId: user.id, userName: user.name, 问题: input.原话, 前问: history?.slice(-3).map((h) => h.q), b, recordOffset: 0, proposals: [], 同名: 收同名表(input.同名), 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 公海筛选: 页面范围?.表 === "公海" ? 页面范围.公海筛选 : undefined, 页面: 页面范围?.表 });
   const records: BriefRecord[] = [];
   const customers = new Map<string, 提到的客户>();
   const mentioned = new Map<string, 提到的客户>();
@@ -594,11 +596,11 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     ev.emit?.({ id: stepId, label: `${tool.name}(${argText.slice(0, 40)})`, status: "running", thought: thought || undefined });
     let result;
     try {
-      const 拦 = 代词拦(tool.name, args); result = 拦 ?? await tool.run(args, ctx);
-      if (!拦) { 查过的工具 += 1; 点了名 ||= !!String(args.query ?? args.name ?? "").trim(); } // 被拦的一次库都没查，「没查过不许说没有」照旧管着
+      const 拦 = 代词拦(tool.name, args); result = 拦 ?? await tool.run(args, ctx); const 状态注 = 企业版() && ["search_customers", "query_records"].includes(tool.name) ? 原话状态注(input.原话 ?? input.question, args, b) : null; if (状态注 && !(result.data as { error?: unknown } | null)?.error) result = { ...result, data: { ...(result.data as object), 原话状态: 状态注 } };
+      if (!拦 && !(result.data as { 没给数?: unknown } | null)?.没给数) { 查过的工具 += 1; 点了名 ||= !!String(args.query ?? args.name ?? "").trim(); } // 被拦的一次库都没查，「没查过不许说没有」照旧管着
       记别线(别线, tool.name, result); 收名字(result.data, 结果里的名);
       if (!tool.name.startsWith("propose_")) {
-        const n = 查询命中数(tool.name, result.data);
+        const 命中 = 查询命中数(tool.name, result.data), 附 = result.data as { 本人已固定提成?: unknown; 提成没算出来的项目?: unknown }, n = 命中 === 0 && (附.本人已固定提成 || 附.提成没算出来的项目) ? null : 命中; // 查到 0 行但另挂着本人固定提成 / 没算出来的项目，不算空查询（T-1415）
         if (n !== undefined) 查询命中们.push(n); 没登记数 = 取没登记数(result.data) ?? 没登记数;
         const 话 = n !== 0 ? undefined : (result.data as { 没有到账?: unknown }).没有到账 ?? (tool.name === "find_person" ? (result.data as { 结论?: unknown }).结论 : (result.data as { 本人零位?: unknown }).本人零位);
         if (typeof 话 === "string" && !空查询话们.includes(话)) 空查询话们.push(话);
@@ -796,7 +798,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     }
 
     const result = await 执行(tool, args, thought, `tool-${i}`);
-    调过的.set(签名, result.summary);
+    if (!("待重调" in result && result.待重调)) 调过的.set(签名, result.summary); // 「先核对再调一次」的参数可能原样重来（T-1373）
     // 直连摘出的名字查空了就交回模型。结果交回去：原生按 tool_call_id 对上，JSON 协议还是一条 user 消息
     const 交回 = Boolean(直连) && !待跑.length && 直达落空(直连!, result.data);
     const 结果文本 = `工具 ${tool.name} 的结果：\n${JSON.stringify(result.data).slice(0, 工具结果字数上限)}`;
@@ -954,7 +956,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
       }
       const 签名 = `${tool.name}:${JSON.stringify(args)}`;
       const 结果 = 调过的.has(签名) ? { summary: 调过的.get(签名)!, data: "（这个刚才已经查过，结果见上文）" } : await 执行(tool, args, "", `tool-late-${n++}`);
-      调过的.set(签名, 结果.summary);
+      if (!("待重调" in 结果 && 结果.待重调)) 调过的.set(签名, 结果.summary);
       回执.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(结果.data).slice(0, 工具结果字数上限) });
     }
     if (调用们.length) messages.push(...回执);

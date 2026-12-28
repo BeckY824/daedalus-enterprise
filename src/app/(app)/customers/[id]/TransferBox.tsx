@@ -29,6 +29,7 @@ import { 自动分配说明, 自动分配生效话 } from "@/lib/enterprise/cust
 import { 方向来源说明, 区域未填提示, type 分配方向 } from "@/lib/enterprise/customer-region";
 import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 按方向挑, 指定方向话, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
+import { 标收回 } from "@/lib/enterprise/pool-back-say";
 import { 方向限制 } from "@/lib/enterprise/direction-label";
 import { useScrollErr } from "@/lib/use-scroll-err";
 import { smartTime } from "@/lib/utils";
@@ -43,6 +44,7 @@ export default function TransferBox({
   客户名,
   候选,
   无候选话 = null,
+  放回过,
   定向,
   标签线 = null,
   要申请,
@@ -60,6 +62,8 @@ export default function TransferBox({
   候选: { value: string; label: string }[];
   /** 1212A-70c：同线筛完没有可选的人时写的原因（「没有外贸线的可选同事」） */
   无候选话?: string | null;
+  /** 名下刚收回过这位客户的人（T-1330）：名单里写原因、选不了 */
+  放回过?: Record<string, string>;
   /** 市场成员转暂不分配的客户（P-转-26）：指定分配也按方向挑人。候选表 = 每个方向能接的人（已叠参与正常），默认方向同自动那份 */
   定向?: { 候选表: 指定候选表; 暂停候选表?: 指定候选表; 默认方向: 分配方向 };
   /** 1212A-70ui：这位客户自己标的业务线（内贸 / 外贸；没标 = null）。手选方向和它相反的那条线不能选，写明原因（服务端同样拒） */
@@ -226,7 +230,7 @@ export default function TransferBox({
               showSearch
               optionFilterProp="label"
               placeholder="选接手人"
-              options={列的候选}
+              options={标收回(列的候选, 放回过, true)}
               value={谁}
               onChange={(v: string) => set谁(v)}
               aria-label="转给谁"

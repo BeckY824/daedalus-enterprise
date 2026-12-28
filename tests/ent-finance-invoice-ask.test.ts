@@ -269,3 +269,28 @@ describe("总开关关着", () => {
     expect(await 申请(一)).toMatchObject({ status: "待开" });
   });
 });
+
+describe("表单上的「合同还能开」（T-1390）", () => {
+  const 合同 = (contractAmount: number | null) => 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { contractAmount, contractCurrency: "CNY" } }));
+  const 卡 = async () => (await 以(销售, () => 读开票卡(销售, 项目id)))!;
+  beforeEach(async () => { await 开(true); await 写能力开关("multi-contract", false); 刷(); await 载入能力开关(); await 意向("要票"); });
+
+  it("合同 10 万已开 8 万：还能开 2 万；超过照样能提交；在途 3 万要减掉", async () => {
+    await 合同(100_000);
+    expect(await 录票(undefined, "R0001", 80_000)).toMatchObject({ ok: true });
+    expect((await 卡()).还能开).toEqual({ 数: 20_000, 币种: "CNY" });
+    expect(await 提({ amount: 50_000 })).toMatchObject({ ok: true });
+    expect((await 卡()).还能开).toEqual({ 数: 0, 币种: "CNY" });
+  });
+
+  it("有在途申请 3 万：还能开的数减掉它", async () => {
+    await 合同(100_000);
+    await 提好({ amount: 30_000 });
+    expect((await 卡()).还能开).toEqual({ 数: 70_000, 币种: "CNY" });
+  });
+
+  it("没填合同金额：没有这个数", async () => {
+    await 合同(null);
+    expect((await 卡()).还能开).toBeNull();
+  });
+});

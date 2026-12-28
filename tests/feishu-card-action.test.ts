@@ -1,6 +1,7 @@
 /**
  * 飞书卡片点击回调（T-0389 第三段甲）：真测试库 + 注入替身（飞书发 / 更新、写卡、撤销、AI）。固定注入时钟，不碰真实今天。
  */
+import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -130,7 +131,7 @@ describe("六个动作各一条成功", () => {
   });
   it("todo：聊天没说用什么方式，按「其他方式」记，不因缺方式存不进去；说了的照原样", async () => {
     const { missingFields } = await import("@/lib/agent/proposals");
-    const 卡 = (id: string, method: string) => ({ id, kind: "add_plan", customerId: "", customerName: "x", subject: "见面", plannedAt: "1999-12-22", method, reason: "r" }) as unknown as Proposal;
+    const 卡 = (id: string, method: string) => ({ id, kind: "add_plan", customerId: "", customerName: "x", subject: "见面", plannedAt: 北京日(T0 + 7 * 86_400_000), method, reason: "r" }) as unknown as Proposal;
     const { 消息号 } = await 已写入行({ 待办卡: [卡("t1", ""), 卡("t2", "微信沟通")] });
     const 收到: Proposal[] = [];
     await 跑(点(消息号, "todo"), 依赖({ 写卡: async (_u: unknown, c: Proposal) => { 收到.push(c); return { ok: true as const, message: "ok" }; } }));

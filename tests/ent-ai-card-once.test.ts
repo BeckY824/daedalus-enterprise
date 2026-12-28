@@ -1,0 +1,141 @@
+/** T-1361：带卡号的记沟通卡只落一次库（回包丢了、改了字都不重），撤销后能重写，没写成不留记号 */
+import { describe, it, expect, beforeEach, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "小王", email: "s1", role: "SALES", title: "", avatar: null } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
+vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
+vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+vi.mock("@/lib/business", async (原) => ({ ...(await 原<object>()), getBusiness: async () => ({ ...(await import("@/lib/business-config")).DEFAULT_BUSINESS, projectMode: true }) }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { invalidateSettingsCache } from "@/lib/settings";
+import { dayjs } from "@/lib/utils";
+import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
+import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
+import { 发卡号 } from "@/lib/enterprise/ai-card-once";
+
+let 客户 = "", 项目 = "";
+beforeEach(async () => {
+  await resetDb();
+  invalidateSettingsCache();
+  mocks.user.id = (await prisma.user.create({ data: { email: "s1", name: "小王", title: "", role: "SALES", password: "x" } })).id;
+  await prisma.entMember.create({ data: { userId: mocks.user.id, bizRole: "sales" } });
+  客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: mocks.user.id, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
+  项目 = (await prisma.project.create({ data: { name: "项目一", customerId: 客户, ownerId: mocks.user.id, creatorId: mocks.user.id, phase: "商机", node: "明确需求" } })).id;
+});
+
+const 卡 = (content: string) => ({ id: "add_followup-1", kind: "add_followup" as const, customerId: 客户, customerName: "客户甲", projectId: 项目, type: "PHONE", title: "", content, occurredAt: dayjs().format("YYYY-MM-DD HH:mm"), reason: "测试" });
+const 条数 = () => prisma.followUp.count({ where: { customerId: 客户 } });
+
+describe("AI 记沟通卡只落一次库", () => {
+  it("同时点两下、改字再点都只有一条；撤销后能重写", async () => {
+    const 号 = { 卡号: "home:t1:add_followup-1" };
+    const [a, b] = await Promise.all([applyProposal(卡("聊了报价方案"), 号), applyProposal(卡("聊了报价方案"), 号)]);
+    expect([a.ok, b.ok]).toEqual([true, true]);
+    const 改 = await applyProposal(卡("聊了报价方案和交期"), 号);
+    expect(改.ok && 改.message).toContain("已经记过了");
+    expect(await 条数()).toBe(1);
+    expect(a.ok && a.撤销 && (await undoProposal(a.撤销)).ok).toBe(true);
+    expect((await applyProposal(卡("聊了报价方案和交期"), 号)).ok).toBe(true);
+    expect(await 条数()).toBe(1);
+  });
+
+  it("没写成不留记号，改好能再点", async () => {
+    const 号 = { 卡号: "home:t2:add_followup-1" };
+    expect((await applyProposal(卡(""), 号)).ok).toBe(false);
+    expect(await prisma.entAiCardOnce.count()).toBe(0);
+    expect((await applyProposal(卡("聊了报价方案"), 号)).ok).toBe(true);
+    expect(await 条数()).toBe(1);
+  });
+});
+
+const 项目卡 = (要卡点 = false) => ({ id: "project_followup-1", kind: "project_followup" as const, customerId: 客户, customerName: "客户甲", targetId: 项目, targetName: "项目一", type: "PHONE", content: "聊了报价方案", 下一步: "下周报方案", 下一步时间: dayjs().add(3, "day").format("YYYY-MM-DD HH:mm"), 要卡点, 卡点类型: "中度卡点", 影响等级: "", 阻碍原因: ["预算不够"], reason: "测试" });
+const 成 = (r: { ok: boolean; error?: string }) => expect(r.ok ? "" : r.error).toBe("");
+
+describe("AI 项目沟通卡只落一次库", () => {
+  it("出卡编号每张不同", () => {
+    expect(发卡号({ a: 1 }).卡号).not.toBe(发卡号({ a: 1 }).卡号);
+  });
+
+  it("再点、改字再点只有一条；那条删了回「后来删了」不再写；别人拿这个号查不到记号", async () => {
+    const 号 = { 卡号: "n1" };
+    成(await applyProposal(项目卡(), 号));
+    const 改 = await applyProposal({ ...项目卡(), content: "聊了报价方案和交期" }, 号);
+    expect(改.ok && 改.message).toContain("已经记过了");
+    expect(await 条数()).toBe(1);
+    await prisma.followUp.updateMany({ data: { deletedAt: new Date(1_800_000_000_000) } });
+    const 删后 = await applyProposal(项目卡(), 号);
+    expect(!删后.ok && 删后.error).toBe("这条记过，后来删了");
+    expect(await 条数()).toBe(0); // 删掉的那条不计，0 = 没再写
+    mocks.user.id = (await prisma.user.create({ data: { email: "s2", name: "小李", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: mocks.user.id, bizRole: "sales" } });
+    const 别人 = await applyProposal(项目卡(), 号);
+    expect(别人.ok).toBe(false);
+    expect(!别人.ok && 别人.error).not.toContain("记过");
+    expect(await 条数()).toBe(0);
+  });
+
+  it("沟通记成了、卡点没在：再点只补发卡点，不重记沟通", async () => {
+    const 号 = { 卡号: "n2" };
+    成(await applyProposal(项目卡(true), 号));
+    expect(await prisma.entBlocker.count()).toBe(1);
+    await prisma.entBlocker.deleteMany();
+    const 补 = await applyProposal(项目卡(true), 号);
+    expect(补.ok && 补.message).toContain("已发布");
+    expect(await prisma.entBlocker.count()).toBe(1);
+    const 再 = await applyProposal(项目卡(true), 号);
+    expect(再.ok && 再.message).toBe("已记下");
+    expect([await prisma.entBlocker.count(), await 条数()]).toEqual([1, 1]);
+  });
+
+  it("客户没联系人转记进程：两次只有一条进程", async () => {
+    await prisma.contact.deleteMany();
+    const 号 = { 卡号: "n3" };
+    const [a, b] = await Promise.all([applyProposal(项目卡(), 号), applyProposal(项目卡(), 号)]);
+    成(a); 成(b);
+    expect([await prisma.entProjectNote.count(), await 条数()]).toEqual([1, 0]);
+  });
+
+  it("「记成进程」键带卡号：再点、改字、再走确认都只有一条", async () => {
+    const kind = (await import("@/lib/project/process-note-words")).默认进程类型;
+    const 记 = (content: string) => 记项目进程Action(项目, { kind, content, 卡号: "n4" });
+    成(await 记("聊了报价方案"));
+    成(await 记("聊了报价方案和交期"));
+    成(await applyProposal(项目卡(), { 卡号: "n4" }));
+    expect([await prisma.entProjectNote.count(), await 条数()]).toEqual([1, 0]);
+  });
+});
+
+const 回款卡 = (amount: number) => ({ id: "payment_add-1", kind: "payment_add" as const, customerId: 客户, customerName: "客户甲", targetId: 项目, targetName: "项目一", paidAt: dayjs().format("YYYY-MM-DD"), currency: "CNY", amount, reason: "测试" });
+const 笔数 = () => prisma.entProjectPayment.count();
+
+describe("AI 记回款卡只落一次库", () => {
+  beforeEach(async () => { await prisma.project.update({ where: { id: 项目 }, data: { amount: 100000 } }); });
+
+  it("连点、改了金额再点只有一笔；撤销后能重记；那笔删了回「后来改动了」", async () => {
+    const 号 = { 卡号: "p1" };
+    const [a, b] = await Promise.all([applyProposal(回款卡(1000) as never, 号), applyProposal(回款卡(1000) as never, 号)]);
+    成(a); 成(b);
+    const 改 = await applyProposal(回款卡(2000) as never, 号);
+    expect(改.ok && 改.message).toContain("已经记过 CNY 1000");
+    expect(await 笔数()).toBe(1);
+    expect(a.ok && a.撤销 && (await undoProposal(a.撤销)).ok).toBe(true);
+    成(await applyProposal(回款卡(2000) as never, 号));
+    expect(await 笔数()).toBe(1);
+    await prisma.entProjectPayment.deleteMany();
+    const 删后 = await applyProposal(回款卡(2000) as never, 号);
+    expect(!删后.ok && 删后.error).toBe("这条记过，后来改动了");
+    expect(await 笔数()).toBe(0);
+  });
+
+  it("被拦不留记号，改好能再点", async () => {
+    const 号 = { 卡号: "p2" };
+    expect((await applyProposal(回款卡(-1) as never, 号)).ok).toBe(false);
+    expect(await prisma.entAiCardOnce.count()).toBe(0);
+    成(await applyProposal(回款卡(1000) as never, 号));
+    expect(await 笔数()).toBe(1);
+  });
+});

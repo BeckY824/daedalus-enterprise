@@ -15,15 +15,16 @@ function 天序号(at: Date): number {
 }
 
 /** 进公海时刻 at 在 现在 这一刻是否还在冷却里（拦）。at 为空（没记时刻）按还在冷却算，保持原先的拦 */
-export function 还在冷却(at: Date | null | undefined, 现在: Date = new Date()): boolean {
-  if (!at) return true;
-  return 天序号(现在) - 天序号(at) < 原负责人冷却天数;
+export function 还在冷却(at: Date | null | undefined, 现在: Date = new Date(), 天数: number | null = 原负责人冷却天数): boolean {
+  if (!at || 天数 === null) return true; // null = 永久
+  return 天序号(现在) - 天序号(at) < 天数;
 }
 
 /**
  * 查询用的起点：进公海时刻 >= 起点 的还在冷却（拦），< 起点 的已满 90 天（放行）。
  * = 现在所在北京自然日 0 点 往前推 (90 - 1) 天
  */
-export function 冷却起点(现在: Date = new Date()): Date {
-  return new Date((天序号(现在) - (原负责人冷却天数 - 1)) * 一天 - 8 * 3600000);
+export function 冷却起点(现在: Date = new Date(), 天数: number | null = 原负责人冷却天数): Date {
+  if (天数 === null) return new Date(0); // 永久：什么时候进的公海都拦
+  return new Date(Math.max(0, (天序号(现在) - (天数 - 1)) * 一天 - 8 * 3600000)); // 天数很大时钳到 0，不出无效日期
 }

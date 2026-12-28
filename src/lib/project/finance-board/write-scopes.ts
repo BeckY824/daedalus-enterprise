@@ -29,7 +29,7 @@ export const 财务板块表 = new Set(["EntProjectFinance", "EntPriceLog", "Ent
 /** 发货单上各岗位只改自己那几步：能改的列、能改成的状态。发货申请是负责人建的，谁在这一段里都不能新建、不能删 */
 const 发货段: Record<财务段["岗位"], { 列: readonly string[]; 状态: readonly string[] }> = {
   财务: { 列: ["status", "verdict", "verdictById", "verdictAt", "verdictReason", "owedAmount", "owedCurrency", "promisedPayAt", "chasedById", "adminDoneById"], 状态: ["已放行", "不同意"] },
-  生产: { 列: ["status", "readyById", "readyAt", "adminDoneById"], 状态: ["已备好"] },
+  生产: { 列: ["status", "readyById", "readyAt", "adminDoneById"], 状态: ["已备好", "待备货"] }, // 待备货：当场撤销备好（T-1194）
   发运: { 列: ["status", "arrangedById", "arrangedAt", "pickupAt", "arrangeNote", "trackingNo", "shippedById", "shippedAt", "adminDoneById"], 状态: ["已安排", "已发货"] },
 };
 /** 这几张不挂项目（挂客户 / 结算批次）；别的都有 projectId */

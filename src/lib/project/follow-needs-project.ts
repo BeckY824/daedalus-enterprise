@@ -25,6 +25,7 @@ import { 不是同号留痕SQL } from "../enterprise/same-number-mark";
 import { 本套名, 字典of } from "./nodes";
 import { 在推项目条件 } from "./active";
 import { 回避人of } from "./pool-owner";
+import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
 import { 拦原负责人 } from "../enterprise/pool-rules";
 import { 沟通原负责项目在公海话, 项目在公海请负责人话, 没在推项目请负责人话 } from "./follow-needs-project-text";
 
@@ -149,16 +150,17 @@ export async function 可记沟通项目们(me: 谁, customerId: string, 现在:
   const 能记 = 在推.filter((p) => 能往项目记沟通(me, p, org, p.members[0]?.inviteStatus));
   // 只有一个时不用排，也就不用查沟通
   const 排好 = 能记.length > 1 ? 按最近在跟排(能记, await 最近在跟们(能记.map((p) => p.id), 现在)) : 能记;
+  const 天 = await 读冷却天数();
   return {
     总数: 们.length,
     在推数: 在推.length,
     公海数: 们.filter((p) => !p.result && p.pooledAt).length,
     // 公海里我是原负责人、还领不回的几个（同 领一个公海项目 的拦法）：只用来把话说准
-    领不回数: 拦原负责人() ? 们.filter((p) => !p.result && p.pooledAt && 回避人of(p, p.ownerId) === me.id).length : 0,
+    领不回数: 拦原负责人() ? 们.filter((p) => !p.result && p.pooledAt && 回避人of(p, p.ownerId, 天) === me.id).length : 0,
     // 在推项目里我占着待分配的几个：只用来把「都不能记」的提示说准（不影响权限判断）
     占位数: 企业版() ? 在推.filter((p) => 占着待分配(me, p)).length : 0,
     可记: 排好.map((p) => ({ id: p.id, name: p.name, 阶段: `${p.phase} · ${p.node}`, 建: p.createdAt.getTime() })),
-    售后: 客 ? 交付.filter((p) => 能记售后回访(me, { ...p, ...客 }, org, p.members[0]?.inviteStatus)).map((p) => ({ id: p.id, name: p.name })) : [],
+    售后: 客 ? 交付.filter((p) => 能记售后回访(me, { ...p, ...客 }, org, p.members[0]?.inviteStatus)).map((p) => ({ id: p.id, name: p.name, 建: p.createdAt.getTime() })) : [],
   };
 }
 

@@ -10,6 +10,8 @@
  */
 import type { 推后记录 } from "./tri-state";
 import { beijingDay } from "@/lib/business-clock";
+import { 首条默认字数, 无效原因话, 有效沟通最少字数, 短句连续话, type 无效沟通原因 } from "./not-counted-words";
+export { 首条默认字数, 无效原因话, 有效沟通最少字数, type 无效沟通原因 };
 import { 是同号留痕 } from "./same-number-mark";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 去占位句, 没读出占位句 } from "./feishu-raw-note";
@@ -49,7 +51,6 @@ export const 让同事结束项目 = "让同事结束项目";
  *   - AI 起草成功的（这条沟通有速记原文 FollowUpSource）以生成结果判：有字就算有效，不再按字数、占位词卡；
  *   - 同一天几条只算一次：调用方只取最晚那天（上海日）
  */
-export const 有效沟通最少字数 = 4;
 /** 默认占位词（客户 11-12 答复 T2 原话列的那几个） */
 export const 默认占位词: readonly string[] = ["跟进", "已联系", "联系了", "已沟通", "拜访", "回访", "1"];
 /** Setting 里占位词表的键：值是字符串数组 */
@@ -95,7 +96,7 @@ export function 占位式沟通(内容: string, 词们: readonly string[] = 默�
  * 判定词表：占位词表本身，数组上可挂一份敷衍短句词表（P-沟通-16 ②，读占位词 读出来时一起挂上，
  * 这样所有已经把占位词表递进来的地方（拨钟、额度、超时提醒、提示）不用改签名就一起认后台改的敷衍词）
  */
-export type 判定词表 = readonly string[] & { 敷衍?: readonly string[]; 二期起?: Date | null; 首条?: 首条门槛 | null; 整词起?: Date | null };
+export type 判定词表 = readonly string[] & { 敷衍?: readonly string[]; 二期起?: Date | null; 首条?: 首条门槛 | null; 整词起?: Date | null; /** 短句（太短）可以送 AI 复核；只管送不送，已判算的照认。默认不送 */ 短句送AI?: boolean; /** 短句送 AI 的启用时刻：只送这以后写入的 */ 短句起?: Date | null };
 /**
  * E-843 首条有效统一尺子：新门槛（中文最少字数、英文最少词数、附件认法）只对 createdAt ≥ 起 的沟通生效，历史沟通照老门槛（4 字 / 2 词）判，不重判。
  * 「起」存在 Setting 首条起键（上线步骤预写，读路径不写库）；没存 = 不启用（全部照老门槛）。字数、词数、附件认法各一个设置项
@@ -104,7 +105,6 @@ export type 首条门槛 = { 起: Date; 字: number; 词: number };
 export const 首条起键 = "entFirstValidStartAt";
 export const 首条字数键 = "entFirstValidMinChars";
 export const 首条词数键 = "entFirstValidMinWords";
-export const 首条默认字数 = 10;
 export const 首条默认词数 = 5;
 /**
  * 二期启用时刻（P-沟通-16，总控 11-30 定）：新三条（凑字 / 敷衍短句 / 重复上一条）只对 createdAt ≥ 这个时刻的沟通生效，
@@ -125,13 +125,15 @@ export const 带敷衍词 = (占位词: readonly string[] | undefined, 敷衍词
  * 词表挂属性（不可枚举）：展开新建数组会丢掉挂在原数组上的 敷衍 / 二期起 / 首条，所以拼词表一律走这两个，
  * 前端（客户端拿到的是拆开的数组）和服务端才会得到同一个判定结果（E-843 审查必改 1：前端曾因此不判凑字、敷衍）
  */
-export const 挂词表属性 = <K extends "敷衍" | "二期起" | "首条" | "整词起">(表: 判定词表, 键: K, 值: NonNullable<判定词表[K]>): 判定词表 =>
+export const 挂词表属性 = <K extends "敷衍" | "二期起" | "首条" | "整词起" | "短句送AI" | "短句起">(表: 判定词表, 键: K, 值: NonNullable<判定词表[K]>): 判定词表 =>
   Object.defineProperty(表, 键, { value: 值, enumerable: false, configurable: true, writable: true });
 export const 抄词表 = (原: 判定词表 | undefined, 补首条?: 首条门槛): 判定词表 => {
   let 表: 判定词表 = [...(原 ?? 默认占位词)];
   if (原?.敷衍) 表 = 挂词表属性(表, "敷衍", 原.敷衍);
   if (原?.二期起) 表 = 挂词表属性(表, "二期起", 原.二期起);
   if (原?.整词起) 表 = 挂词表属性(表, "整词起", 原.整词起);
+  if (原?.短句送AI) 表 = 挂词表属性(表, "短句送AI", true);
+  if (原?.短句起) 表 = 挂词表属性(表, "短句起", 原.短句起);
   const 首 = 补首条 ?? 原?.首条;
   if (首) 表 = 挂词表属性(表, "首条", 首);
   return 表;
@@ -281,15 +283,26 @@ export { 去说话人 };
  * 一条沟通为什么不算有效沟通（和 有内容的沟通 同一套判定，算有效回 null）。拨钟、回满额度、保存后的提示、列表上的标、统计都认这一处。
  * 二期（P-沟通-16）：① 反复凑字 ② 只有敷衍短句 ③ 重复上一条（选.重复上一条 由调用方算好传入）。AI 起草的不按 ①②（以生成结果判），③ 照认
  */
-export type 无效沟通原因 = "空" | "只有链接" | "占位词" | "太短" | "凑字" | "敷衍短句" | "重复上一条" | "整词重复";
 /** 二期新加的三条：放行能存、不拦 */
 export const 二期无效原因: readonly 无效沟通原因[] = ["凑字", "敷衍短句", "重复上一条", "整词重复"];
-/** T-0532 软判定：规则判成这几种、又没有硬原因的，才有资格交 AI 语义复核（AI 只能把它们改有效；空 / 太短 / 占位词 / 只有链接 / 重复上一条是硬判，不送 AI） */
+/** T-0532 软判定：规则判成这几种、又没有硬原因的，交 AI 语义复核（AI 只能把它们改有效；空 / 占位词 / 只有链接 / 重复上一条是硬判，不送 AI；太短另看 可送AI复核） */
 export const AI复核原因们: readonly 无效沟通原因[] = ["凑字", "敷衍短句", "整词重复"];
+/** 这一条沟通算不算在「短句送 AI」里：开着，且写入时间不早于启用时刻（词表没挂启用时刻的照开关算） */
+export const 短句可送 = (词们: 判定词表, 写入: Date, 开着: boolean = 词们.短句送AI === true): boolean => 开着 && (!词们.短句起 || 写入.getTime() >= 词们.短句起.getTime());
+/** 这条的原因能不能送 AI：软判定三种；太短要 短句送AI 开着，且至少 2 个中文字或 1 个英文词（1 个字、纯数字、纯表情不送） */
+export function 可送AI复核(原因: 无效沟通原因, 内容: string | null | undefined, 短句送AI = false): boolean {
+  if (AI复核原因们.includes(原因)) return true;
+  const 原 = 内容 ?? "";
+  return 短句送AI && 原因 === "太短" && [...去杂(原)].length >= 2 && (中文字数(原) >= 2 || 英文单词数(原) >= 1);
+}
 export function 无效沟通原因of(内容原: string | null | undefined, 选: 沟通判定选项 = {}): 无效沟通原因 | null {
   const 因 = 规则无效原因of(内容原, 选);
   // 重复上一条是硬门槛：同一条又贴一遍，AI 说它「认真」也不放行（审后修 1）
-  return 因 && 选.附件?.AI复核 === "有效" && !选.重复上一条 && 选.附件.原文 === undefined && AI复核原因们.includes(因) ? null : 因;
+  if (!因 || 选.重复上一条 || 选.附件?.原文 !== undefined) return 因;
+  // 太短只认 AI 明说认真；另三种 AI 没看成（未复核）也按有效
+  const 结 = 选.附件?.AI复核;
+  const 放行 = 因 === "太短" ? 结 === "有效" : AI复核原因们.includes(因) && (结 === "有效" || 结 === "未复核");
+  return 放行 ? null : 因 === "太短" && 结 === "连续" ? "短句连续" : 因;
 }
 function 规则无效原因of(内容原: string | null | undefined, 选: 沟通判定选项 = {}): 无效沟通原因 | null {
   const 内容 = 去占位句(内容原); // 1217e：飞书「没读出文字，原件见附件」那句不算内容
@@ -337,7 +350,6 @@ export const 历史不算话 = (h: 历史不算, 给本人 = true): string => `$
 export function 有内容的沟通(内容: string | null | undefined, 选: 沟通判定选项 = {}): boolean {
   return 无效沟通原因of(内容, 选) === null;
 }
-
 /** 前端那句轻提示（C12）：原因不同措辞略调 */
 export const 短沟通话: Record<无效沟通原因, string> = {
   空: "已保存。这条没有文字，不计入有效沟通，不会重置回收倒计时",
@@ -348,18 +360,7 @@ export const 短沟通话: Record<无效沟通原因, string> = {
   凑字: `已保存。这条是同一个字反复凑字数。${醒目无效话}`,
   敷衍短句: `已保存。这条只有「好的」「收到」这类敷衍短句。${醒目无效话}`,
   重复上一条: `已保存。这条和你 24 小时内的上一条一字不差。${醒目无效话}`,
-  整词重复: `已保存。这条是同一个词反复凑字数。${醒目无效话}`,
-};
-/** 一条沟通为什么不算有效沟通的那半句（超时未跟进那几句用：保存后的提示、超时提醒 / 收回通知正文，E-259） */
-export const 无效原因话: Record<无效沟通原因, string> = {
-  空: "没有文字",
-  只有链接: "只有链接、没有文字",
-  占位词: "只有「跟进」「已联系」这类占位词",
-  太短: `不足 ${有效沟通最少字数} 个字`,
-  凑字: "同一个字反复凑字数",
-  敷衍短句: "只有「好的」「收到」这类敷衍短句",
-  重复上一条: "和你 24 小时内的上一条一字不差",
-  整词重复: "同一个词反复凑字数",
+  整词重复: `已保存。这条是同一个词反复凑字数。${醒目无效话}`, 短句连续: `已保存。${短句连续话}`,
 };
 /**
  * 超时未跟进计时中的线索上，负责人本人记了一条无效沟通（E-259）：保存后那句提示，不看三态开关（超时转不管三态开着没有都按同一判定）。
@@ -399,7 +400,7 @@ export const 未计入of = (r: unknown): 无效沟通原因 | null => {
 export const 不算沟通的类型: readonly string[] = ["TASK", "REMIND"];
 /** 一期拦的只有这两种：没有文字、太短（客户「无意义不能提交」，一期先落「不足 4 字不能提交」）；占位词、只有链接照存，只给一行轻提示 */
 const 一期拦的: readonly 无效沟通原因[] = ["空", "太短"];
-export type 沟通意义判定 = {
+export const 没联系上短句话 = "没联系上，字数不够也能存，不算有效沟通"; export type 沟通意义判定 = { /** 字数不够、先存下等 AI 看 */ 待看?: boolean; /** 按没联系上记的短句：放行、不送 AI */ 没联系上?: boolean;
   /** 判为无意义：开关开着时不能保存（服务端 沟通无意义挡 拦，记沟通的框里就地说） */
   无意义: boolean;
   /** 不算有效沟通的原因（含不拦的占位词、只有链接）；算有效 / 不是沟通 = null */
@@ -418,7 +419,7 @@ export type 沟通意义判定 = {
  *   - 跟进任务 / 提醒、同号再次录入的系统留痕不判（返回不是无意义）；导入、飞书 / 钉钉同步不走记沟通的入口，不拦
  *   - AI 解析出来的同样只量内容本身（不认 AI生成；拨钟那边 有内容的沟通 的 AI生成 有字即有效不动）
  */
-export type 意义判定选项 = { 占位词?: 判定词表; 标题?: string | null; 重复上一条?: boolean; 敷衍词?: readonly string[]; 门槛?: { 字: number; 词: number } | null; 附件?: 沟通附件; /** 整词重复已启用（服务端读到了启用时刻，客户端拿到这个布尔）：填写时灰字就提示 */ 整词已启用?: boolean; /** AI 已配置（getLlmConfig 有值）：软无效才说「保存后由 AI 复核」；没配置照旧说「不算」 */ AI已配置?: boolean };
+export type 意义判定选项 = { /** 这次按没联系上记（T-1372）：只放过「太短」 */ 没联系上?: boolean; 占位词?: 判定词表; 标题?: string | null; 重复上一条?: boolean; 敷衍词?: readonly string[]; 门槛?: { 字: number; 词: number } | null; 附件?: 沟通附件; /** 短句先存下、交 AI 看意思（T-1384）：开关开着且 AI 配好了才传 true */ 短句送AI?: boolean; /** 整词重复已启用（服务端读到了启用时刻，客户端拿到这个布尔）：填写时灰字就提示 */ 整词已启用?: boolean; /** AI 已配置（getLlmConfig 有值）：软无效才说「保存后由 AI 复核」；没配置照旧说「不算」 */ AI已配置?: boolean };
 export function 判沟通无意义(内容: string | null | undefined, 类型: string | null | undefined, 选: 意义判定选项 = {}): 沟通意义判定 {
   const 不判: 沟通意义判定 = { 无意义: false, 种: null, 还差: 0 };
   if (类型 && 不算沟通的类型.includes(类型)) return 不判;
@@ -435,8 +436,9 @@ export function 判沟通无意义(内容: string | null | undefined, 类型: st
   const 门 = 门槛of({ 占位词: 词表 });
   const 种 = 无效沟通原因of(内容, { 占位词: 词表, 重复上一条: 选.重复上一条, 附件: 选.附件 });
   if (!种) return 不判;
-  return { 无意义: 一期拦的.includes(种) && (内容 ?? "").trim() !== 没读出占位句, 种, 还差: 种 === "太短" ? Math.max(1, 门.字 - 中文字数((内容 ?? "").trim())) : 0, 门 };
+  if (选.没联系上 && 种 === "太短" && 可送AI复核(种, 内容, true)) return { 无意义: false, 种, 还差: 0, 门, 没联系上: true }; const 待看 = 短句待看(种, 内容, 选); return { ...(待看 ? { 待看 } : {}), 无意义: !待看 && 一期拦的.includes(种) && (内容 ?? "").trim() !== 没读出占位句, 种, 还差: 种 === "太短" ? Math.max(1, 门.字 - 中文字数((内容 ?? "").trim())) : 0, 门 };
 }
+/** 字数不够、保存后交 AI 看意思（T-1384），和送不送同一把尺 */ const 短句待看 = (种: 无效沟通原因, 内容: string | null | undefined, 选: 意义判定选项): boolean => 选.短句送AI === true && 种 === "太短" && 可送AI复核(种, 内容, true) && !选.重复上一条 && !选.附件?.AI复核 && 选.附件?.原文 === undefined; export const 短句待看话 = "字数不够，保存后由 AI 看意思，写了实事就算";
 /** 太短那半句：「不足 4 个字，还差 2 个字」（带一个英文单词的补「或写满 2 个英文单词」） */
 const 太短半句 = (内容: string | null | undefined, 判: 沟通意义判定): string =>
   `不足 ${判.门?.字 ?? 有效沟通最少字数} 个字，还差 ${判.还差} 个字${英文单词数(内容 ?? "") > 0 ? `（或写满 ${判.门?.词 ?? 有效沟通最少单词} 个英文单词）` : ""}`;
@@ -448,7 +450,7 @@ export function 沟通意义提示(内容: string | null | undefined, 类型: st
   // 空内容不说：只有空白 / 零宽字符（\u200b、\ufeff 这类，trim 去不掉）的同空，和框上「请填写沟通内容」同一条 hasVisibleText（11-26）
   if (!hasVisibleText(内容)) return null;
   const 判 = 判沟通无意义(内容, 类型, 选);
-  if (!判.种) return null;
+  if (!判.种) return null; if (判.待看) return 短句待看话; if (判.没联系上) return 没联系上短句话;
   const 原因 = 判.种 === "太短" ? 太短半句(内容, 判) : 无效原因话[判.种];
   return 判.无意义 && 选.拦 ? `这样写会被判为无意义，不能保存：${原因}` : `${原因}，不算有效沟通`;
 }
@@ -554,7 +556,7 @@ export const 待交接理由 = "负责人账号已停用，客户标待交接、
  * E-843 / E-848 实时状态条：沟通框下面那一行「当前这条算不算首条有效沟通」。前端边写边判、服务端保存后固化，**同一个函数**。
  * 只服务「算不算有效」，不打质量分。不算时给一句原因。版本 = 门槛版本（写进固化记录，事后看得出按什么判的）
  */
-export type 首条状态 = { 算: boolean; 话: string; 原因: string | null; 种: 无效沟通原因 | null; 版本: string };
+export type 首条状态 = { 算: boolean; /** 字数不够，等 AI 看 */ 待看?: boolean; 话: string; 原因: string | null; 种: 无效沟通原因 | null; 版本: string };
 export const 首条状态版本 = (门: { 字: number; 词: number } | null | undefined): string => `E843-v1 ${门?.字 ?? 有效沟通最少字数}字/${门?.词 ?? 有效沟通最少单词}词`;
 export function 首条状态of(内容: string | null | undefined, 类型: string | null | undefined, 选: 意义判定选项 & { AI生成?: boolean; 写入?: Date | number | string | null } = {}): 首条状态 {
   // 门槛 / 敷衍词 → 词表的拼法同 判沟通无意义（客户端拿到的是拆开的数组）
@@ -580,6 +582,6 @@ export function 首条状态of(内容: string | null | undefined, 类型: string
     : 种 === "整词重复" ? "同一个词反复凑数，不算"
     : 种 === "敷衍短句" ? "只有「好的」「收到」这类敷衍短句，不算"
     : "和同客户上一条一字不差（复制），不算";
-  const 软 = !!选.AI已配置 && AI复核原因们.includes(种) && !选.附件?.AI复核 && !选.重复上一条 && 选.附件?.原文 === undefined; // T-0532：软判定保存后交 AI 复核，输入时只说「保存后由 AI 复核」；重复上一条（硬门槛）和按飞书原文判的（E-1374 纪要不能绕过原文）不送 AI，不说由 AI 复核
+  if (短句待看(种, 内容, 选)) return { 算: false, 待看: true, 话: 短句待看话, 原因: 话.replace(/，暂不算.*$/, ""), 种, 版本 }; const 软 = !!选.AI已配置 && AI复核原因们.includes(种) && !选.附件?.AI复核 && !选.重复上一条 && 选.附件?.原文 === undefined; // T-0532：软判定保存后交 AI 复核，输入时只说「保存后由 AI 复核」；重复上一条（硬门槛）和按飞书原文判的（E-1374 纪要不能绕过原文）不送 AI，不说由 AI 复核
   return { 算: false, 话: 软 ? 话.replace(/，不算$/, "，保存后由 AI 复核") : 话, 原因: 话.replace(/，暂不算.*$|，不算$/, ""), 种, 版本 };
 }

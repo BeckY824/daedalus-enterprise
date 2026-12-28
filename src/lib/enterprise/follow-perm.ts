@@ -60,6 +60,8 @@ export function 能删沟通of(me: 谁, 负责人们: readonly (string | null | 
 /** AI 卡片「撤销」、完成小框「撤销记一笔」能撤的窗口（P-沟通-01：本人撤销沟通去掉了，这两处单独判定） */
 export const 卡片撤销窗口分钟 = 10;
 export const 卡片撤销过时话 = `只能撤销自己刚记的（${卡片撤销窗口分钟} 分钟内），这条撤不了了`;
+/** 飞书卡和飞书消息页用：超时了自己改不回来，说清找谁 */
+export const 飞书撤销过时话 = `${卡片撤销过时话}。记错客户的，请销售管理删除后重记`;
 
 /** 纯函数：AI 卡片撤销 / 撤销记一笔——本人记的、记下 卡片撤销窗口分钟 以内。普通删沟通不认它 */
 export function 卡片刚记的能撤(me: { id: string }, f: { ownerId: string | null; createdAt: Date }, now: Date = new Date()): boolean {

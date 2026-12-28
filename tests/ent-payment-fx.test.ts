@@ -26,10 +26,10 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
-import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
+import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 北京日, 北京日期, 北京时刻 } from "./helpers/beijing-date";
-import { 记回款, 列回款, 改回款到账日 } from "@/lib/project/payment-db";
+import { 记回款, 列回款, 改回款到账日, 核对改回款 } from "@/lib/project/payment-db";
 import { 取回款汇率, 手填回款汇率 } from "@/lib/project/payment-fx-db";
 import { 汇率说明, 折人民币, 没率话, 汇率待补, 汇率已锁, 回款汇率可改, 规整手填, 已确认话, 折算口径话, 月日 } from "@/lib/project/payment-fx";
 import { 算回款 } from "@/lib/project/review-extras";
@@ -253,6 +253,14 @@ describe("三、写库", () => {
     expect(bad).toMatchObject({ ok: true, 汇率待补: true });
     expect((await 取行(id2)).fxRate).toBeNull(); // 周三的率还没进缓存，取不到就是待补
   });
+  it("改自己这一笔的到账日：不拿自己当重复（T-1390）", async () => {
+    await 开财务(true);
+    const id = ((await 记("CNY", FRI)) as { id: string }).id;
+    const r = await 以(销售, () => 改回款到账日(销售, id, THU));
+    expect(r).toMatchObject({ ok: true });
+    expect(r).not.toHaveProperty("同款");
+    expect(await 取行(id)).toMatchObject({ id });
+  });
   it("关着：改到账日拒", async () => {
     await 开财务(false);
     const id = ((await 记("USD", FRI)) as { id: string }).id;
@@ -262,12 +270,12 @@ describe("三、写库", () => {
     await 开财务(true);
     vi.stubGlobal("fetch", server(usd));
     await 记("USD", FRI, 100);
-    await 记("USD", THU, 100);
+    await 记("USD", THU, 101); // 金额不同：前后 3 天同额会先问一次（T-1390）
     await 记("CNY", THU, 50);
     const 们 = await 以(销售, () => 列回款(项目id));
     expect(们.every((x) => x.fxRate !== undefined)).toBe(true);
     const 折 = 折人民币(们);
-    expect(折.合计).toBe(Math.round((100 * val(usd, FRI) + 100 * val(usd, THU) + 50) * 100) / 100);
+    expect(折.合计).toBe(Math.round((100 * val(usd, FRI) + 101 * val(usd, THU) + 50) * 100) / 100);
     expect(折.没率几笔).toBe(0);
   });
 });
@@ -289,5 +297,87 @@ describe("四、报表已回款", () => {
   });
   it("样本日元：小率不丢精度", () => {
     expect(折人民币([{ currency: "JPY", amount: 10000, fxRate: val(jpy, FRI) / 100 }]).合计).toBeGreaterThan(0);
+  });
+});
+
+describe("财务板块开着：缺汇率不许提交（T-1138）", () => {
+  const 断网 = () => vi.fn(async () => { throw new Error("down"); });
+  const 开板块 = async (凭证 = false) => { await 开财务(true); await 写能力开关("finance-board", true); await 写能力开关("invoice-by-amount", 凭证); await 写能力开关("finance-proof", 凭证); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关(); };
+  const 笔数 = () => prisma.entProjectPayment.count();
+
+  it("外币取不到：存不进、不多行、说清哪天哪个币种和下一步；销售带汇率也不认", async () => {
+    await 开板块();
+    vi.stubGlobal("fetch", 断网());
+    const r = await 记("USD", FRI);
+    expect(r).toMatchObject({ ok: false, 缺汇率: true });
+    expect((r as { error: string }).error).toBe(`取不到 ${月日(FRI)}美元的汇率，这笔没有存。请稍后再记一次；急的话请系统管理员记这笔并手填汇率`);
+    expect(await 以(销售, () => 记回款(销售, 项目id, { paidAt: FRI, currency: "USD", amount: 100, fxRate: 7.2, fxReason: "水单" }))).toMatchObject({ ok: false, 缺汇率: true });
+    expect(await 笔数()).toBe(0);
+  });
+  it("人民币不受影响；取得到的外币照存", async () => {
+    await 开板块();
+    vi.stubGlobal("fetch", 断网());
+    expect(await 记("CNY", FRI)).toMatchObject({ ok: true });
+    vi.stubGlobal("fetch", server(usd));
+    expect(await 记("USD", FRI, 101)).toMatchObject({ ok: true });
+    expect(await 笔数()).toBe(2);
+  });
+  it("财务记：不填汇率拦；汇率和原因一起交就存为手填、留痕", async () => {
+    await 开板块(true);
+    vi.stubGlobal("fetch", 断网());
+    const 交 = { paidAt: FRI, currency: "USD", amount: 100 };
+    const 拦 = await 以(财务, () => 记回款(财务, 项目id, 交));
+    expect(拦).toMatchObject({ ok: false, 缺汇率: true, error: expect.stringContaining("手填汇率和原因") });
+    expect(await 以(财务, () => 记回款(财务, 项目id, { ...交, fxRate: 7.2, fxReason: " " }))).toMatchObject({ ok: false, 缺汇率: true });
+    expect(await 笔数()).toBe(0);
+    const r = await 以(财务, () => 记回款(财务, 项目id, { ...交, fxRate: 7.2, fxReason: "水单" }));
+    expect(r).toMatchObject({ ok: true });
+    expect((r as { 汇率待补?: boolean }).汇率待补).toBeUndefined();
+    expect(await 取行((r as { id: string }).id)).toMatchObject({ fxRate: 7.2, fxManual: true, fxSource: "manual", fxManualReason: "水单" });
+    expect(await prisma.auditLog.count({ where: { action: "payment-fx-manual" } })).toBe(1);
+  });
+  it("改到账日、照核对表改回款取不到：拒，原样不动", async () => {
+    await 开板块(true);
+    vi.stubGlobal("fetch", server(usd));
+    const id = ((await 记("USD", FRI)) as { id: string }).id;
+    const 前 = await 取行(id);
+    const 断 = { now: 现在, fetchImpl: 断网() as unknown as typeof fetch };
+    expect(await 以(销售, () => 改回款到账日(销售, id, add(FRI, -2), 断))).toMatchObject({ ok: false, error: expect.stringContaining("到账日没有改") });
+    expect(await 以(财务, () => 核对改回款(财务, id, { paidAt: add(FRI, -2) }, { deps: 断 }))).toMatchObject({ ok: false, error: expect.stringContaining("这笔没有改") });
+    expect(await 取行(id)).toEqual(前);
+  });
+  it("今天的中间价还没公布：说清原因和几点以后再记，不说成取不到；有手填权限的照旧能手填", async () => {
+    await 开板块(true);
+    const 今 = 北京日(现在());
+    const 时钟 = { now: () => 北京时刻(`${今} 08:00`), fetchImpl: server(usd) as unknown as typeof fetch };
+    const 交 = { paidAt: 今, currency: "USD", amount: 100 };
+    const 话 = "今天的汇率还没公布，一般北京时间 9:15 以后，公布后再记；这笔没有存。";
+    const r = await 以(销售, () => 记回款(销售, 项目id, 交, 时钟));
+    expect(r).toMatchObject({ ok: false, 缺汇率: true, error: `${话}急的话请财务或系统管理员记这笔并手填汇率` });
+    expect(await 以(财务, () => 记回款(财务, 项目id, 交, 时钟))).toMatchObject({ ok: false, 缺汇率: true, error: `${话}急用可到项目页回款卡手填汇率和原因后记这笔` });
+    expect(await 笔数()).toBe(0);
+    expect(await 以(财务, () => 记回款(财务, 项目id, { ...交, fxRate: 7.2, fxReason: "水单" }, 时钟))).toMatchObject({ ok: true });
+  });
+  it("过了北京时间 9:15 今天的汇率还取不到：说可能放假、明天再记；9:15 前还是原话", async () => {
+    await 开板块(true);
+    const 今 = 北京日(现在());
+    const 交 = { paidAt: 今, currency: "USD", amount: 100 };
+    const 记于 = async (u: 人, 点: string) => ((await 以(u, () => 记回款(u, 项目id, 交, { now: () => 北京时刻(`${今} ${点}`), fetchImpl: server(usd) as unknown as typeof fetch }))) as { error?: string }).error;
+    const 日话 = `${Number(今.slice(5, 7))} 月 ${Number(今.slice(8))} 日`;
+    const 话 = `${日话}的汇率还没取到，过一会儿再试；放假不公布的话明天再记，到账日照实填${日话}；这笔没有存。`;
+    expect(await 记于(销售, "09:14")).toContain("9:15 以后，公布后再记");
+    expect(await 记于(销售, "09:15")).toBe(`${话}急的话请财务或系统管理员记这笔并手填汇率`);
+    expect(await 记于(财务, "15:00")).toBe(`${话}急用可到项目页回款卡手填汇率和原因后记这笔`);
+    expect(await 笔数()).toBe(0);
+  });
+  it("改汇率小框带的币种和库里现在的不一样：不存", async () => {
+    await 开板块(true);
+    vi.stubGlobal("fetch", server(usd));
+    const id = ((await 记("USD", FRI)) as { id: string }).id;
+    await prisma.entProjectPayment.update({ where: { id }, data: { currency: "EUR" } });
+    const 前 = await 取行(id);
+    expect(await 以(财务, () => 手填回款汇率(财务, id, { rate: 7.2, reason: "水单", currency: "USD" }))).toEqual({ ok: false, error: "币种已经改过，刷新再填" });
+    expect(await 取行(id)).toEqual(前);
+    expect(await 以(财务, () => 手填回款汇率(财务, id, { rate: 7.9, reason: "水单", currency: "EUR" }))).toMatchObject({ ok: true });
   });
 });

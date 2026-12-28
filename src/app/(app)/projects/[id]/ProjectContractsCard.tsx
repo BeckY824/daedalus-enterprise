@@ -10,14 +10,17 @@ import { useRouter } from "next/navigation";
 import { Button, Card, Input, Select } from "antd";
 import type { DefaultOptionType } from "antd/es/select";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
+import { useViewAs } from "@/components/ViewAsContext";
 import SaveButton from "@/components/SaveButton";
 import { WhyOff } from "@/components/SchemeC";
 import { 金额重填话 } from "@/lib/disabled-why";
 import { useConsequence } from "@/components/ConsequenceDialog";
+import { 问同款合同再录, 没录话 } from "@/components/pay-dup-confirm";
 import { 币种选项, 金额, 默认币种 } from "@/lib/currency";
 import { 合同类型们 } from "@/lib/project/contracts";
-import { 刚有人改过话, 合同金额字, 合同排序, 结算已确认提示, 作废原因选项, type 合同卡条, type 合同卡数据 } from "@/lib/project/contract-card";
+import { 刚有人改过话, 合同金额字, 合同排序, 结算已确认提示, 作废原因选项, 发起变更事件, 变更卡落点, type 合同卡条, type 合同卡数据 } from "@/lib/project/contract-card";
 import { useCardName } from "./card-names";
+import { ContractNoForm } from "./ContractNoForm";
 import { 计数题 } from "./ProjectFold";
 import { 定位到模块 } from "./ProjectFillRequired";
 import { 去价卡 } from "./finance/PriceJump";
@@ -77,9 +80,18 @@ export function ProjectContractsCard({ 数据 }: { 数据: 合同卡数据 }) {
   const 默认币 = 数据.项目格.币 ?? 默认币种;
   const [新, set新] = useState<草稿 | null>(null);
   const [改中, set改中] = useState<{ id: string; 值: 草稿 } | null>(null);
-  const 识 = useContractOcr({ projectId: 数据.projectId, 识别: 数据.能写 ? 数据.识别 : undefined, 新, set新, 空草稿: () => 空草稿(默认币) });
+  // 签约后直接写会被服务端拦：能直接写的几个钮收起，换成「发起变更」
+  const 变更 = 数据.变更;
+  const 直接写 = 数据.能写 && !变更;
+  const 看别人 = useViewAs();
+  // 签约后改合同号、类型不动合计，服务端照收：只有一份生效合同时钮摆在「发起变更」旁，多份时摆在各行上（要指明改哪份）
+  const 能改号 = !!变更 && 数据.能写 && !看别人;
+  const [改号, set改号] = useState<string | null>(null);
+  const 识 = useContractOcr({ projectId: 数据.projectId, 识别: 直接写 ? 数据.识别 : undefined, 新, set新, 空草稿: () => 空草稿(默认币) });
   const 排好 = 合同排序(数据.合同们);
-  const 生效数 = 数据.合同们.filter((c) => c.status === "生效").length;
+  const 生效们 = 数据.合同们.filter((c) => c.status === "生效");
+  const 生效数 = 生效们.length;
+  const 改号钮 = (id: string, 类?: string) => <Button type="link" size="small" className={类} onClick={() => set改号(id)}>改合同号</Button>;
 
   /** 失败不丢草稿：结果原样回给保存键显示原因；「刚有人改过」顺手刷新底下的列表，草稿留着，再点一次就是按最新的覆盖 */
   const [拦话, set拦话] = useState<string | null>(null);
@@ -128,7 +140,7 @@ export function ProjectContractsCard({ 数据 }: { 数据: 合同卡数据 }) {
       )}
       {排好.map((c) => {
         const 作废 = c.status !== "生效";
-        if (改中?.id === c.id) {
+        if (直接写 && 改中?.id === c.id) {
           return (
             <div key={c.id} className="pc-row is-editing">
               <表单
@@ -140,6 +152,21 @@ export function ProjectContractsCard({ 数据 }: { 数据: 合同卡数据 }) {
             </div>
           );
         }
+        if (能改号 && !作废 && 改号 === c.id) {
+          return (
+            <div key={c.id} className="pc-row is-editing">
+              <ContractNoForm
+                号={c.contractNo ?? ""} kind={c.kind}
+                做={async (contractNo, kind) => {
+                  const r = await 收(await 改合同Action(c.id, { contractNo, kind, amount: c.amount, currency: c.currency }, 期望of(c)));
+                  if (r.ok) set改号(null);
+                  return r;
+                }}
+                取消={() => set改号(null)}
+              />
+            </div>
+          );
+        }
         return (
           <div key={c.id} className={`pc-row${作废 ? " is-void" : ""}`} data-testid="contract-row" data-status={c.status}>
             <span className="pc-no">{c.contractNo ?? "未编号"}</span>
@@ -147,20 +174,32 @@ export function ProjectContractsCard({ 数据 }: { 数据: 合同卡数据 }) {
             <span className="num pc-amt">{合同金额字(c)}</span>
             <span className="pc-cur">{c.currency}</span>
             <span className="pc-st">{作废 ? "作废" : "生效"}</span>
-            {数据.能写 && !作废 && (
+            {直接写 && !作废 && (
               <span className="pc-ops">
                 <Button type="link" size="small" onClick={() => { 识.清(); set新(null); set改中({ id: c.id, 值: 草稿of(c) }); }}>改</Button>
                 <Button type="link" size="small" danger onClick={() => void 问作废(c)}>作废</Button>
               </span>
             )}
+            {能改号 && !作废 && 生效数 > 1 && <span className="pc-ops">{改号钮(c.id)}</span>}
           </div>
         );
       })}
-      {数据.能写 && !新 && !改中 && (
+      {变更 && (数据.能写 || 变更.可发起) && !看别人 && (
+        <>
+          {变更.等 && <div role="status" className="pc-note" data-testid="contract-change-wait">{变更.等}</div>}
+          <div className="pc-change-row">
+            <WhyOff why={变更.灰 ?? 变更.等}>
+              <Button className="pc-add" disabled={!!(变更.灰 || 变更.等)} onClick={() => { window.dispatchEvent(new CustomEvent(发起变更事件, { detail: 数据.projectId })); 定位到模块(变更卡落点); }}>发起变更</Button>
+            </WhyOff>
+            {能改号 && 生效数 === 1 && !改号 && 改号钮(生效们[0].id, "pc-add")}
+          </div>
+        </>
+      )}
+      {直接写 && !新 && !改中 && (
         <Button className="pc-add" onClick={() => set新(空草稿(默认币))}>新增合同</Button>
       )}
-      {!改中 && 识.条}
-      {数据.能写 && 新 && (
+      {直接写 && !改中 && 识.条}
+      {直接写 && 新 && (
         <表单
           拦话={识.拦存}
           币话={识.币话}
@@ -175,7 +214,8 @@ export function ProjectContractsCard({ 数据 }: { 数据: 合同卡数据 }) {
               ...(x.amount !== undefined ? { amount: { 值: x.amount, 已确认: true as const } } : {}),
               ...(x.currency ? { currency: { 值: x.currency, 已确认: true as const } } : {}),
             } : x;
-            const r = await 收(await 建合同Action(数据.projectId, 交, 记录));
+            const 答 = await 问同款合同再录(问后果, (照记) => 建合同Action(数据.projectId, 交, 记录, 照记));
+            const r = await 收(答 ?? { ok: false, error: 没录话 });
             if (r.ok) { 识.存好了(); set新(null); }
             return r;
           }}

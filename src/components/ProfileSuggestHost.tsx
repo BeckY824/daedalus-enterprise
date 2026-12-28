@@ -3,13 +3,15 @@
 import { CloseOutlined } from "@/components/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { 画像建议事件名 as 事件名, 画像建议收起事件名 } from "@/lib/profile-suggest-event";
 import type { 项目卡 } from "@/lib/agent/project-proposals";
 import type { 卡况 } from "@/components/ProposalCard";
 import { 记下建议结果, 记下回执 } from "@/lib/ai-jobs";
 import type { 恢复回执 } from "@/lib/project/profile-receipts";
 import { dayjs } from "@/lib/utils";
+import type { 已填回执 } from "@/lib/project/follow-autofill";
+import ProfileFilledReceipt from "@/components/ProfileFilledReceipt";
 
 const ProposalCard = dynamic(() => import("@/components/ProposalCard").catch(() => ({ default: () => null })), { ssr: false });
 
@@ -17,7 +19,7 @@ type 画像卡 = Extract<项目卡, { kind: "project_profile" }>;
 /** 忽略（没有可撤的）之后回执留几秒再收起；确认后的回执（带撤销 / 逐项退回）不自动收，销售点「关闭」才收 */
 const 回执停留毫秒 = 6_000;
 
-/** 刷新后恢复的回执：用 × 关掉的审计号记在这台浏览器里（localStorage），之后不再恢复。只记审计 id，不记内容；最多留 50 个 */
+/** 刷新后恢复的回执：用 × 关掉的审计号（直接填的回执记撤回号）记在这台浏览器里（localStorage），之后不再恢复。只记号，不记内容；最多留 50 个 */
 const 关掉键 = "ent-profile-receipt-dismissed";
 function 读关掉(): string[] {
   try { const v = JSON.parse(localStorage.getItem(关掉键) ?? "[]"); return Array.isArray(v) ? v.map(String) : []; } catch { return []; }
@@ -56,6 +58,12 @@ function 焦点不能抢(el: HTMLElement): boolean {
  */
 export default function ProfileSuggestHost() {
   const [卡们, set卡们] = useState<画像卡[]>([]);
+  /** 直接填好的回执（T-0814），按沟通号；不自动收 */
+  const [填们, set填们] = useState<(已填回执 & { followUpId: string })[]>([]);
+  const router = useRouter();
+  /** 取建议的监听只挂一次，router 经 ref 拿 */
+  const 路由 = useRef(router);
+  useEffect(() => { 路由.current = router; }, [router]);
   /** 新取到的建议卡出现时把焦点移进卡（直接按 Esc 能收）；刷新后恢复的回执不抢焦点 */
   const 要聚焦 = useRef(false);
   const 原焦点 = useRef<HTMLElement | null>(null);
@@ -87,16 +95,24 @@ export default function ProfileSuggestHost() {
   useEffect(() => {
     const 控制 = new AbortController();
     const 收 = (e: Event) => {
-      const d = (e as CustomEvent<{ projectId: string; followUpId: string }>).detail;
+      const d = (e as CustomEvent<{ projectId: string; followUpId: string; 仅自动填?: true }>).detail;
       if (!d) return;
       void fetch("/api/profile-suggest", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId: d.projectId, followUpId: d.followUpId }),
+        body: JSON.stringify({ projectId: d.projectId, followUpId: d.followUpId, 仅自动填: d.仅自动填 }),
         signal: 控制.signal,
       })
-        .then((res) => (res.ok ? (res.json() as Promise<{ 卡?: 画像卡 | null }>) : null))
-        .then((r) => { if (r?.卡) 要聚焦.current = true; if (r?.卡) set卡们((cur) => [...cur.filter((c) => c.followUpId !== r.卡!.followUpId), r.卡!]); })
+        .then((res) => (res.ok ? (res.json() as Promise<{ 卡?: 画像卡 | null; 已填?: 已填回执 }>) : null))
+        .then((r) => {
+          if (r?.卡) 要聚焦.current = true;
+          if (r?.卡) set卡们((cur) => [...cur.filter((c) => c.followUpId !== r.卡!.followUpId), r.卡!]);
+          if (!r?.已填?.画像项.length) return;
+          const 填 = { ...r.已填, followUpId: d.followUpId };
+          set填们((cur) => [...cur.filter((x) => x.followUpId !== 填.followUpId), 填]);
+          // 页面取新数；router.refresh 不清客户端状态，正在写的草稿还在
+          路由.current.refresh();
+        })
         .catch(() => {});
     };
     window.addEventListener(事件名, 收);
@@ -108,6 +124,14 @@ export default function ProfileSuggestHost() {
       计时.clear();
     };
   }, []);
+
+  // 换页面：直接填的回执也不跟着走（渲染时比对上一页清掉）
+  const 页键 = `${路径 ?? ""}|${当前项目 ?? ""}`;
+  const [上页, set上页] = useState(页键);
+  if (上页 !== 页键) {
+    set上页(页键);
+    set填们([]);
+  }
 
   // 跳到别的页面：已经确认 / 忽略过的回执不跟着走（还在等你确认的卡留着）
   useEffect(() => {
@@ -130,7 +154,7 @@ export default function ProfileSuggestHost() {
         const 关了 = new Set(读关掉());
         const 新: 画像卡[] = [];
         for (const r of 们) {
-          if (关了.has(r.审计号) || 恢复们.current.has(r.卡.id)) continue;
+          if (关了.has(r.审计号) || 关了.has(r.号) || 恢复们.current.has(r.卡.id)) continue;
           const 记号 = `restore:${r.审计号}`;
           const 时 = dayjs(r.at);
           const 回执 = { at: 时.isSame(dayjs(), "day") ? 时.format("HH:mm") : 时.format("MM-DD HH:mm"), 撤销: { kind: "project_profile", customerId: r.卡.customerId, projectId: 项目, 号: r.号 }, 画像项: r.画像项, 项态: r.项态, 项说明: r.项说明, ...(r.项目指引 ? { 项目指引: r.项目指引 } : {}), 项目 };
@@ -160,7 +184,7 @@ export default function ProfileSuggestHost() {
     }
   }, [收掉]);
 
-  const 有卡 = 卡们.length > 0;
+  const 有卡 = 卡们.length > 0 || 填们.length > 0;
   useEffect(() => {
     if (!要聚焦.current || !有卡) return;
     要聚焦.current = false;
@@ -186,7 +210,7 @@ export default function ProfileSuggestHost() {
   // 卡开着时：焦点在卡外按 Esc 也收（有弹窗开着时让给弹窗）；开「记沟通」时（ent-profile-suggest-hide 事件）先收卡，不盖住弹窗和按钮
   useEffect(() => {
     if (!有卡) return;
-    const 全收 = () => 卡id们.current.slice().forEach((id) => 收掉(id, { 记: false }));
+    const 全收 = () => { 卡id们.current.slice().forEach((id) => 收掉(id, { 记: false })); set填们([]); };
     const 按键 = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       if (有可见弹窗()) return;
@@ -201,10 +225,13 @@ export default function ProfileSuggestHost() {
   return (
     <div ref={浮层} tabIndex={-1} className="profile-suggest-float" data-testid="profile-suggest-host">
       <div className="profile-suggest-head">
-        <span>AI 建议 · 补画像</span>
+        <span>{卡们.length ? "AI 建议 · 补画像" : "AI · 补画像"}</span>
         {/* 有回执时每张回执自己带 ×，头部再摆一个就是两个重复的 ×：只在没有回执（全是等你确认的卡）时留头部这个 */}
-        {完们.size === 0 && <button type="button" className="profile-suggest-close" aria-label="收起补画像建议" onClick={() => 卡们.forEach((c) => 收掉(c.id))}><CloseOutlined aria-hidden /></button>}
+        {完们.size === 0 && 填们.length === 0 && <button type="button" className="profile-suggest-close" aria-label="收起补画像建议" onClick={() => 卡们.forEach((c) => 收掉(c.id))}><CloseOutlined aria-hidden /></button>}
       </div>
+      {填们.map((x) => (
+        <ProfileFilledReceipt key={x.followUpId} 回执={x} 关={() => { if (x.号) 记关掉(x.号); set填们((cur) => cur.filter((y) => y.followUpId !== x.followUpId)); }} />
+      ))}
       {卡们.map((c) => (
         <div key={c.id}>
           {完们.has(c.id) && (

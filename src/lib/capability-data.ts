@@ -54,7 +54,11 @@ export const 能力表 = {
   藏底价: "settle-base-off", // 同上（每人选结算口径的子项，父没开不生效）
   回款汇率: "payment-fx", // project/payment-fx-switch.ts（还要财务管理开着）
   附件占比: "attach-usage", // enterprise/attach-usage.ts
-  粘贴直写: "home-paste-direct-write", // agent/direct-write.ts（写入前确认 / 自动填入 / 自动推进跟着它走，直读开关值、不过授权，不登记）
+  粘贴直写: "home-paste-direct-write", // agent/direct-write.ts（写入前确认直读开关值、不过授权，不登记）
+
+  // 自动填入字段、自动推进（T-0814 付费）：二阶段前已有，没设 = 开、显式 false 才关；有授权文件但没含 = 关
+  自动填入: "home-paste-autofill", // agent/paste-autofill.ts、project/profile-suggest.ts（手动记沟通的补画像卡也看授权）
+  自动推进: "home-paste-autoadvance", // agent/paste-autofill.ts
 
   // 没有设置页界面的七项（T-0818 补登记，原因同上）：都用 新功能开着()，没设 = 关；开关由我方直接写库（引导助手、手机底栏 = ent-paid-switches，后两项 = ent-money-switches）
   首页引导助手: "guide-agent", // agent/usage-tool.ts、intents.ts、run.ts
@@ -72,6 +76,7 @@ export const 能力表 = {
   接收日历: "receive-calendar", // T-0423 接收设置付费档（E-1414 / E-1416 选 A）：接收日历、单日点亮、请假起止、夜间 / 周末 / 节假日三个时段开关；标准版只留「接收新线索」一个开关（新增，用 新功能开着()：没设 = 关；拓普付费功能都上，上线时写开关）
 
   战前速览: "prebrief", // agent/prebrief.ts、agent/prebrief-actions.ts（新增，授权含它才开；增强层，可关）
+  见面提醒: "prebrief-push", // T-0738 见客户前 1 小时提醒：enterprise/prebrief-push.ts（付费，新增，用 新功能开着()：没设 = 关；还要战前速览开着）
   个人资产导出: "personal-export", // enterprise/personal-export.ts（新增，同上；无页面入口）
   主管工作台: "coach-desk", // 二阶段 6.3 主管工作台（lib/enterprise/coach-desk-config.ts；新增，默认关，用 新功能开着()：没设 = 关；设置页开关写这一键）
   能力打分: "skill-score", // 二阶段 6.3 第四块 五项能力打分（lib/enterprise/skill-score-db.ts；新增，默认关，用 新功能开着()：没设 = 关；与主管工作台 coach-desk、话术库各自一键）
@@ -87,7 +92,7 @@ export const 全部key: readonly 能力key[] = Object.values(能力表);
 export const 二阶段前已有: readonly string[] = Object.freeze([
   "project", "customer-pool", "customer-import", "customer-merge", "soft-delete", "recycle-bin", "dedup-trace", "audit-log",
   "lead", "auto-assign", "bulk-transfer", "lead-quota", "channel", "commission", "project-blocker", "reply-overdue", "objection-judge", "ai-assistant",
-  "ai-research", "coach-recording", "coach-topic", "attachment-perm", "dashboard", "follow-perm", "release-cap",
+  "ai-research", "coach-recording", "coach-topic", "attachment-perm", "dashboard", "follow-perm", "release-cap", "home-paste-autofill", "home-paste-autoadvance",
 ]);
 
 /** 三层：恒开（任何模式都开、不进开关）/ 底线（非试验田授权恒开、不可关）/ 增强（全可关）。 */
@@ -119,7 +124,7 @@ export const 新客户默认关: readonly 能力key[] = Object.freeze([
 export const 没界面的能力: readonly 能力key[] = Object.freeze([能力表.首页引导助手, 能力表.手机底栏, 能力表.冷项目新口径, 能力表.开票按金额, 能力表.财务确认, 能力表.原因填写, 能力表.删除申请] as 能力key[]);
 
 /** 二阶段新功能（用 新功能开着() 判断、没签字不开）：轻量预设也写 false，开通新客户时不会被预设成开。和 E-771 那五项分开列，不动原件 */
-export const 新功能默认关: readonly 能力key[] = Object.freeze([能力表.查重留痕卡, 能力表.场景引导, 能力表.个人资产导出, 能力表.主管工作台, 能力表.能力打分, 能力表.话术库, 能力表.录音加精, 能力表.财务管理, 能力表.多合同, 能力表.发票识别, 能力表.接收日历, 能力表.豁免, 能力表.每人选结算口径, 能力表.藏底价, 能力表.财务板块, 能力表.到账截图, 能力表.合同识别, 能力表.回款汇率, 能力表.附件占比, 能力表.粘贴直写, 能力表.飞书提醒按钮, ...没界面的能力] as 能力key[]);
+export const 新功能默认关: readonly 能力key[] = Object.freeze([能力表.查重留痕卡, 能力表.场景引导, 能力表.个人资产导出, 能力表.主管工作台, 能力表.能力打分, 能力表.话术库, 能力表.录音加精, 能力表.财务管理, 能力表.多合同, 能力表.发票识别, 能力表.接收日历, 能力表.豁免, 能力表.每人选结算口径, 能力表.藏底价, 能力表.财务板块, 能力表.到账截图, 能力表.合同识别, 能力表.回款汇率, 能力表.附件占比, 能力表.粘贴直写, 能力表.飞书提醒按钮, 能力表.见面提醒, ...没界面的能力] as 能力key[]);
 
 /**
  * 「轻量预设」：新客户开通时写进开关的默认值（开通脚本用；c2 没有授权文件、处在「现状能力」，不读它）。
@@ -162,5 +167,6 @@ export const 现状放行新增: readonly 能力key[] = Object.freeze([
   能力表.回款汇率,
   能力表.附件占比,
   能力表.粘贴直写,
+  能力表.见面提醒,
   ...没界面的能力,
 ] as 能力key[]);

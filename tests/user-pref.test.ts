@@ -94,7 +94,8 @@ describe("键和值", () => {
     const 源们 = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "generated" ? [] : 源们(path.join(d, e.name))) : /\.tsx?$/.test(e.name) ? [path.join(d, e.name)] : []));
     const 含 = (re: RegExp) => 源们("src").filter((f) => re.test(fs.readFileSync(f, "utf8"))).map((f) => path.basename(f)).sort();
     // submit-once.ts：防重复提交的占号行，借这张表存，不是账号偏好
-    expect(含(/userPref\.(create|update|upsert)/)).toEqual(["submit-once.ts", "user-pref-db.ts"]);
+    // ent-keys.ts：外部 AI 工具的个人钥匙（只存指纹），也是借这张表存，不走账号偏好那套键
+    expect(含(/userPref\.(create|update|upsert)/)).toEqual(["ent-keys.ts", "submit-once.ts", "user-pref-db.ts"]);
     expect(含(/(写账号偏好|首次带上)\(/)).toEqual(["pref-actions.ts", "user-pref-db.ts"]);
   });
 });

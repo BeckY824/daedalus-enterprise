@@ -16,10 +16,11 @@ vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), �
 vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
+import { 默认写卡 } from "@/lib/enterprise/feishu-direct";
 import { 页上挑客户写入, 页上撤销 } from "@/lib/enterprise/feishu-page-flow";
 import { 卡片撤销过时话 } from "@/lib/enterprise/follow-perm";
 import { 已变动话 } from "@/lib/enterprise/feishu-card-action";
-import { 待确认列表, 取单条 } from "@/lib/enterprise/feishu-inbox";
+import { 待确认列表, 取单条, 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
 import { 初始态, 存态, 读卡片态, type 附项, type 发卡依赖 } from "@/lib/enterprise/feishu-card-flow";
 import { 暂存附件们 } from "@/lib/enterprise/feishu-attach";
 import type { 挂依赖 } from "@/lib/enterprise/feishu-attach";
@@ -113,6 +114,43 @@ async function 写好一条() {
   卡们更新.length = 0;
   return { id, 客户, f, 起: f.createdAt.getTime() };
 }
+describe("隔天才挑客户：沟通日期用收到消息的时间（T-1409）", () => {
+  const 天 = 24 * 60 * 60_000;
+  const 某天 = 1_790_000_000_000; // 固定的过去某天，不读今天
+  async function 挑(几天前: number, 卡上时间?: string, 最近?: Date) {
+    const { id, 客户 } = await 造行("选人");
+    const 收到 = new Date(某天 - 几天前 * 天);
+    const 卡 = 卡上时间 ? { ...草稿卡(客户.id), occurredAt: 卡上时间 } : null;
+    const 行 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
+    await prisma.inboundCommunicationIngest.update({ where: { id }, data: { receivedAt: 收到, draftJson: JSON.stringify({ ...JSON.parse(行.draftJson!), 卡 }) } });
+    if (最近) {
+      await prisma.followUp.create({ data: { customerId: 客户.id, ownerId: 我.id, type: "OTHER", title: "早先", content: "早先", occurredAt: 最近 } });
+      await prisma.customer.update({ where: { id: 客户.id }, data: { lastFollowAt: 最近 } });
+    }
+    expect(await 挑客户写入(我, id, 客户.id, (c) => 默认写卡(我, c, { 种: "人点" }))).toMatchObject({ ok: true });
+    const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户.id, title: { not: "早先" } } });
+    return { f, 收到, c: await prisma.customer.findUniqueOrThrow({ where: { id: 客户.id } }) };
+  }
+  it("隔三天挑、没出跟进卡：记收到那天", async () => {
+    const { f, 收到 } = await 挑(3);
+    expect(f.occurredAt.getTime()).toBe(收到.getTime());
+  });
+  it("当天挑：记收到的时间", async () => {
+    const { f, 收到 } = await 挑(0);
+    expect(f.occurredAt.getTime()).toBe(收到.getTime());
+  });
+  it("有跟进卡：仍用卡上的日期", async () => {
+    const 卡时 = new Date(某天 - 5 * 天).toISOString();
+    expect((await 挑(3, 卡时)).f.occurredAt.toISOString()).toBe(卡时);
+  });
+  it("收到时间早于最近沟通：照记那天，不顶最近跟进", async () => {
+    const 最近 = new Date(某天 - 天);
+    const { f, 收到, c } = await 挑(3, undefined, 最近);
+    expect(f.occurredAt.getTime()).toBe(收到.getTime());
+    expect(c.lastFollowAt?.getTime()).toBe(最近.getTime());
+  });
+});
+
 const 撤成 = (计: { n: number }) => async (_我: SessionUser, x: { customerId: string; id: string }) => {
   计.n++;
   await prisma.followUp.update({ where: { id: x.id }, data: { deletedAt: new Date(0) } });
@@ -149,7 +187,7 @@ describe("页上写入后当场显示 + 撤销钮（T-0520 甲）", () => {
     const { id, 起 } = await 写好一条();
     const 计 = { n: 0 };
     const r = await 页上撤销(我, id, { 现在: () => 起 + 十分钟 + 1000, 卡: 依赖(), 撤销: 撤成(计) });
-    expect(r).toMatchObject({ ok: false, error: 卡片撤销过时话, 不可再撤: true });
+    expect(r).toMatchObject({ ok: false, error: `${卡片撤销过时话}。记错客户的，请销售管理删除后重记`, 不可再撤: true });
     expect(计.n).toBe(0);
     const 行 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
     expect(行.status).toBe("confirmed");

@@ -23,8 +23,8 @@ const plugin: Plugin = { name: "swap-together", setup(b) {
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
   stub(/dashboard\/candidates$/, "export const 取候选客户们=(id)=>window.__取候选(id);export const 取换人现值=(原,新)=>window.__取现值(原,新);");
-  stub(/dashboard\/apply$/, "export const applyProposal=async(p)=>{(window.__交=window.__交||[]).push({kind:p.kind,customerId:p.customerId,...(p.changes?{changes:p.changes,现值:p.现值}:{})});return{ok:true,message:'ok',撤销:{kind:p.kind,customerId:p.customerId,id:'x'}}};export const undoProposal=async()=>({ok:true,全退:true});export const 记AI有用=async()=>({ok:true});");
-  stub(/card-scan\/originals$/, "export const 取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
+  stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{(window.__交=window.__交||[]).push({...(o&&o.同批多张?{多张:true}:{}),kind:p.kind,customerId:p.customerId,...(p.changes?{changes:p.changes,现值:p.现值}:{})});return{ok:true,message:'ok',撤销:{kind:p.kind,customerId:p.customerId,id:'x'}}};export const undoProposal=async()=>({ok:true,全退:true});export const 记AI有用=async()=>({ok:true});");
+  stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
   stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
@@ -50,7 +50,7 @@ beforeAll(async () => {
     const 状态=(id,c)=>({id,kind:'set_status',field:'followStatus',to:'意向较高',customerId:c,customerName:'星河贸易',reason:'x',现值:{followStatus:'初次接触'}});
     const 备注=(id,c)=>({id,kind:'update_customer',customerId:c,customerName:'星河贸易',reason:'x',changes:[{field:'remark',value:window.__备注||'甲的老备注；偏好月结'}],现值:{remark:'甲的老备注'}});
     window.__render=(组)=>{
-      const 表={ 沟通计划:[沟通('p1','c1'),计划('p2','c1')], 三张:[沟通('p1','c1'),计划('p2','c1'),计划('p3','c9')], 沟通状态:[沟通('p1','c1'),状态('p2','c1')], 备注三张:[备注('p1','c1'),备注('p2','c1'),备注('p3','c1')] }[组];
+      const 表={ 两客各一张计划:[计划('p1','c1'),计划('p2','c9')], 同客两张计划:[计划('p1','c1'),计划('p2','c1')], 沟通计划:[沟通('p1','c1'),计划('p2','c1')], 三张:[沟通('p1','c1'),计划('p2','c1'),计划('p3','c9')], 沟通状态:[沟通('p1','c1'),状态('p2','c1')], 备注三张:[备注('p1','c1'),备注('p2','c1'),备注('p3','c1')] }[组];
       root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className="cli-col"><ProposalBatch proposals={表} 记号前缀={'home:'+组}/></div></BusinessProvider></App></ConfigProvider>);
     };
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
@@ -291,4 +291,14 @@ it("390 宽：「N 张一起换」「只换这一张」「取消」都不竖排�
     expect([b.height < 48, b.x + b.width <= 390], t).toEqual([true, true]);
   }
   await page.close();
+});
+
+it.each([["两客各一张计划", [undefined, undefined]], ["同客两张计划", [true, true]]])("%s：「同批多张」按现在写给的客户数（T-1364）", async (组, 期望) => {
+  const page = await open(组);
+  try {
+    await expect.poll(() => 确认钮(page).isDisabled()).toBe(false);
+    await 确认钮(page).click();
+    await page.waitForFunction(() => ((Reflect.get(window, "__交") as unknown[]) ?? []).length === 2);
+    expect(await page.evaluate(() => (Reflect.get(window, "__交") as { 多张?: boolean }[]).map((x) => x.多张 ?? null))).toEqual(期望.map((x) => x ?? null));
+  } finally { await page.close(); }
 });

@@ -225,6 +225,9 @@ describe("比价：低了各条路都拦", () => {
     await 开(true); await 定价(100000, "USD");
     expect(await 改金额(1)).toEqual({ ok: false, error: "请财务按 CNY 填参考底价，或补 USD 的比价用汇率" });
     expect(await 以(销售, () => 读建议价(销售, 项目id))).toMatchObject({ 提示: "请财务按 CNY 填参考底价，或补 USD 的比价用汇率" });
+    // 赢单汇率随卡一起给（T-1357）：和拦的时候用的是同一份
+    await prisma.entProjectFx.create({ data: { projectId: 项目id, currency: "USD", rate: 6.5, day: "-" } });
+    expect(await 以(销售, () => 读建议价(销售, 项目id))).toMatchObject({ 赢单汇率: { USD: 6.5 } });
   });
   it("两选一：只有系统管理员能改；一律不能低于时附了也不放", async () => {
     await 开(true); await 定价(); await 同意(60000);

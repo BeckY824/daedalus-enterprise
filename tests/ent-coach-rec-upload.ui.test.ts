@@ -14,6 +14,8 @@ import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { chromium, type Browser, type Page } from "playwright";
 
 let browser: Browser, bundle: string;
@@ -271,6 +273,122 @@ it("「继续」时原来那条已经是待提交（上次传完的回话断了�
   await page.getByTestId("crec-pending").waitFor();
   expect((await 请求们(page)).slice(之前)).toEqual(["GET /api/coach-rec/crec1/status"]);
   expect(await page.getByTestId("crec-pending").innerText()).toContain("12.0MB");
+  await page.close();
+});
+
+for (const [怎, 状态, 新开] of [["断网", 0, 0], ["回 502", 502, 0], ["登录过期", 401, 0], ["回话断在半截", 200, 0], ["明说没有这条", 404, 1]] as const)
+  it(`「继续」时查进度${怎}：${新开 ? "才新开一条" : "停在原处、不新开，再点就接上（T-1424，否则同一段录音存两条）"}`, async () => {
+    const { page } = await open("form", { 草稿们: [] }, 1280, true);
+    await page.evaluate(() => (window as unknown as { __坏片: Set<number> }).__坏片.add(1));
+    await page.getByTestId("coach-topic-new").click();
+    await page.getByTestId("coach-review-upload").click();
+    await page.getByTestId("crec-file").setInputFiles(文件("通话录音.m4a", 12 * MB));
+    await page.getByTestId("crec-start").click();
+    for (let i = 0; i < 4; i++) await page.clock.runFor(16_000);
+    await page.getByTestId("crec-stopped").waitFor();
+    const 几成 = /已传 (\d+)%/.exec(await page.getByTestId("crec-stopped").innerText())![1];
+    expect(Number(几成)).toBeGreaterThan(0);
+    await page.evaluate((状态) => {
+      const w = window as unknown as { __坏片: Set<number>; __请求: string[] };
+      w.__坏片.clear();
+      const 原 = window.fetch;
+      let 坏 = true;
+      window.fetch = (async (u: string, i?: RequestInit) => {
+        if (!坏 || !u.endsWith("/status")) return 原(u, i);
+        坏 = false;
+        w.__请求.push(`GET ${u}`);
+        if (!状态) throw new TypeError("Failed to fetch");
+        return new Response(状态 === 200 ? "{\"ok\":tr" : "{}", { status: 状态 });
+      }) as typeof fetch;
+    }, 状态);
+    const 之前 = (await 请求们(page)).length;
+    const 开了几条 = async () => (await 请求们(page)).slice(之前).filter((x) => x.includes("/start")).length;
+    await page.getByTestId("crec-resume").click();
+    if (!新开) {
+      await expect.poll(async () => (await 请求们(page)).length).toBe(之前 + 1);
+      await page.getByTestId("crec-stopped").waitFor();
+      expect(await page.getByTestId("crec-stopped").innerText()).toContain(`已传 ${几成}%`);
+      await page.getByTestId("crec-resume").click();
+    }
+    await page.getByTestId("crec-pending").waitFor();
+    expect(await 开了几条()).toBe(新开);
+    await page.close();
+  });
+
+/** 传到一半停下；挡 = 之后查进度回什么（null = 照常） */
+const 传到停下 = async (page: Page, 选的: string | ReturnType<typeof 文件> = 文件("通话录音.m4a", 12 * MB)) => {
+  await page.evaluate(() => (window as unknown as { __坏片: Set<number> }).__坏片.add(1));
+  await page.getByTestId("crec-file").setInputFiles(选的);
+  await page.getByTestId("crec-start").click();
+  for (let i = 0; i < 4; i++) await page.clock.runFor(16_000);
+  await page.getByTestId("crec-stopped").waitFor();
+  await page.evaluate(() => {
+    const w = window as unknown as { __坏片: Set<number>; __请求: string[]; __挡: Record<string, number> };
+    w.__坏片.clear();
+    w.__挡 = {};
+    const 原 = window.fetch;
+    window.fetch = (async (u: string, i?: RequestInit) => {
+      const 码 = u.endsWith("/status") ? w.__挡[u.split("/")[3]] : undefined;
+      if (!码) return 原(u, i);
+      w.__请求.push(`GET ${u}`);
+      return new Response(JSON.stringify({ error: 码 === 409 ? "这条录音先收起来了" : "现在是切换视角，只能看" }), { status: 码 });
+    }) as typeof fetch;
+  });
+};
+const 挡 = (page: Page, 表: Record<string, number>) => page.evaluate((表) => { (window as unknown as { __挡: Record<string, number> }).__挡 = 表; }, 表);
+const 开过几条 = async (page: Page) => (await 请求们(page)).filter((x) => x.includes("/start")).length;
+
+for (const 码 of [403, 409]) it(`「继续」时查进度回 ${码}（暂时不行）：说原因、不开新的；好了以后重选同一个文件接上原来那条（T-1424）`, async () => {
+  const { page } = await open("form", { 草稿们: [] }, 1280, true);
+  await page.getByTestId("coach-topic-new").click();
+  await page.getByTestId("coach-review-upload").click();
+  // 磁盘上的同一个文件：续传按名字、大小、修改时间认
+  const 夹 = mkdtempSync(path.join(tmpdir(), "crec-")), 同一个 = path.join(夹, "通话录音.m4a");
+  writeFileSync(同一个, Buffer.alloc(12 * MB, 1));
+  await 传到停下(page, 同一个);
+  await 挡(page, { crec1: 码 });
+  await page.getByTestId("crec-resume").click();
+  await page.getByText(码 === 409 ? "这条录音先收起来了" : "现在是切换视角，只能看").first().waitFor();
+  expect(await 开过几条(page)).toBe(1);
+  await 挡(page, {});
+  await page.getByTestId("crec-file").setInputFiles(同一个);
+  await page.getByTestId("crec-start").click();
+  await page.getByTestId("crec-pending").waitFor();
+  expect(await 开过几条(page)).toBe(1);
+  rmSync(夹, { recursive: true, force: true });
+  await page.close();
+});
+
+for (const 关框 of [false, true]) it(`草稿条「接着传」、旧的已经不在：只新开一次，${关框 ? "关框再从同一条进来" : "点「继续」"}也接新的那条（T-1424）`, async () => {
+  const 草稿 = { id: "旧1", status: "上传中", sourceKind: "上传", 文件名: "通话录音.m4a", 总字节: 12 * MB, 已收字节: 5 * MB, 已收片: [{ 段: 1, 片: 0, 字节: 5 * MB }], 格式: "m4a", 开始于: "", 更新于: "", 能听: false };
+  const { page } = await open("list", { 草稿们: [草稿] }, 1280, true);
+  await page.evaluate(() => {
+    const w = window as unknown as { __请求: string[] };
+    const 原 = window.fetch;
+    window.fetch = (async (u: string, i?: RequestInit) => {
+      if (!u.includes("/%E6%97%A71/") && !u.includes("/旧1/")) return 原(u, i);
+      w.__请求.push(`GET ${u}`);
+      return new Response("{}", { status: 404 });
+    }) as typeof fetch;
+  });
+  await page.getByRole("button", { name: "接着传" }).click();
+  const 夹 = mkdtempSync(path.join(tmpdir(), "crec-")), 同一个 = path.join(夹, "通话录音.m4a");
+  writeFileSync(同一个, Buffer.alloc(12 * MB, 1));
+  await 传到停下(page, 同一个);
+  expect(await 开过几条(page)).toBe(1);
+  if (关框) {
+    const 刷 = () => page.evaluate(() => (window as unknown as { __刷?: number }).__刷 ?? 0);
+    const 前 = await 刷();
+    await page.locator(".ant-modal-footer").getByRole("button", { name: /取\s*消|关\s*闭/ }).click();
+    await page.getByTestId("crec-file").waitFor({ state: "detached" });
+    expect(await 刷()).toBe(前 + 1); // 传了一半就关：刷新页面，草稿条才有「接着传」
+    await page.getByRole("button", { name: "接着传" }).click();
+    await page.getByTestId("crec-file").setInputFiles(同一个);
+    await page.getByTestId("crec-start").click();
+  } else await page.getByTestId("crec-resume").click();
+  await page.getByTestId("crec-pending").first().waitFor();
+  expect(await 开过几条(page)).toBe(1);
+  rmSync(夹, { recursive: true, force: true });
   await page.close();
 });
 

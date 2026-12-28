@@ -50,6 +50,20 @@ const 不横滚 = async (p: Page) => expect(await p.evaluate(() => document.docu
 const 够高 = async (p: Page, 名: string) => expect((await p.getByRole("button", { name: 名, exact: true }).first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
 const 名 = (s: string) => new RegExp(`^${s.split("").join("\\s?")}$`);
 
+const 左到右 = (l: import("playwright").Locator) => l.locator(".ant-btn").evaluateAll((els) => els.map((e) => ({ r: e.getBoundingClientRect(), 字: e.textContent!.replace(/\s/g, "") })).sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left).map((x) => x.字));
+
+describe("钮序", () => {
+  it("次钮在左、主钮在右：改阶段和改冲抵", async () => {
+    const p = await 页();
+    await p.getByRole("button", { name: 名("编辑") }).click();
+    expect(await 左到右(p.getByTestId("stage-form").locator(".stg-acts").last())).toEqual(["取消", "保存"]);
+    await p.getByRole("button", { name: 名("取消") }).click();
+    await p.getByRole("button", { name: "改冲抵" }).click();
+    expect(await 左到右(p.getByTestId("alloc-form").locator(".stg-acts"))).toEqual(["取消", "交回自动冲", "保存"]);
+    await p.close();
+  });
+});
+
 describe("付款阶段卡 390 宽", () => {
   it("1366 宽截图", async () => {
     const p = await 页();
@@ -93,6 +107,7 @@ describe("付款阶段卡 390 宽", () => {
     await p.getByRole("button", { name: 名("保存") }).click();
     expect(await p.getByRole("alert").textContent()).toBe("各段合计 800 CNY，应收 1,000 CNY，还差 200 CNY");
     expect(await p.getByLabel("第 2 段名称").inputValue()).toBe("改过的尾款");
+    await expect.poll(() => p.getByTestId("stage-form").locator("input:disabled, textarea:disabled").count()).toBe(0); // 没存成就能改
     await 不横滚(p);
     expect((await p.getByRole("button", { name: 名("保存") }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await p.screenshot({ path: `${图}/改-390.png`, fullPage: true });
@@ -139,7 +154,12 @@ describe("付款阶段卡 390 宽", () => {
     await p.waitForTimeout(200);
     expect(await p.getByTestId(框).count()).toBe(1);
     expect(await p.getByTestId(框).getByRole("button", { name: 名("取消") }).isDisabled()).toBe(true);
+    // 等新数这几秒改了也存不进去：格子和增删行的钮都锁住，保存钮照旧转圈（T-1367）
+    expect(await 能改的(p, 框)).toEqual([]);
+    for (const n of ["删掉", "加一段"]) for (const 钮 of await p.getByTestId(框).getByRole("button", { name: 名(n) }).all()) expect(await 钮.isDisabled()).toBe(true);
+    expect(await p.getByTestId(框).getByRole("button", { name: /保\s?存$/ }).evaluate((el) => el.classList.contains("ant-btn-loading"))).toBe(true);
   };
+  const 能改的 = (p: Page, 框: string) => p.getByTestId(框).locator("input, textarea").evaluateAll((els) => (els as HTMLInputElement[]).filter((e) => !e.disabled).map((e) => e.getAttribute("aria-label") ?? e.type));
   for (const [话, 开, 框] of [["改冲抵", "改冲抵", "alloc-form"], ["付款阶段", 名("编辑"), "stage-form"]] as const) {
     it(`${话}保存：新数回来才收框`, async () => {
       const p = await 页();
@@ -197,6 +217,7 @@ describe("付款阶段卡 390 宽", () => {
     await p.getByRole("button", { name: 名("保存") }).click();
     await 留着(p, "编造的拒绝话");
     expect(await p.getByTestId("alloc-form").count()).toBe(1);
+    expect(await p.getByTestId("alloc-form").locator("input:disabled").count()).toBe(0); // 没存成立刻能改
     await p.getByRole("button", { name: 名("取消") }).click();
     await expect.poll(() => p.getByTestId("alloc-form").count()).toBe(0);
     await p.close();

@@ -22,6 +22,11 @@
 /* 联系人名很长时钮里也换行，不被格子裁掉 */
 .fi-ask .ant-space { max-width: 100%; }
 .fi-ask .fca .ant-btn { height: auto; min-height: 24px; max-width: 100%; white-space: normal; text-align: start; overflow-wrap: anywhere; }
+/* 售后回访项目钮 / 去建项目（T-1381）：一个一行，长名折行，手机 ≥44 */
+.fi-after > * { display: block; margin-top: var(--s1); }
+.fi-ask.fi-after .ant-btn { height: auto; min-height: 24px; max-width: 100%; white-space: normal; text-align: start; overflow-wrap: anywhere; }
+@media (min-width: 768px) { :root:root .fi-ask.fi-after .ant-btn.ant-btn-sm { height: auto; padding-block: var(--s1); } }
+@media (max-width: 767px) { :root:root .fi-ask.fi-after .ant-btn { height: auto; min-height: var(--hit-touch); } }
 /* 电脑宽：这页小按钮统一定高 32（.wmod-ctl），长名折行时要放开，不然字压到下一个钮；一行的仍是 32 */
 @media (min-width: 768px) { :root:root .fi-ask .fca .ant-btn.ant-btn-sm { height: auto; padding-block: var(--s1); } }
 /* 手机宽：展开的联系人、进程类型、记进程这些选项钮点得准（≥44），长名折行时跟着长高 */

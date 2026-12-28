@@ -16,7 +16,7 @@ import { getBusiness } from "./business";
 import { statusLabel, type BusinessConfig } from "./business-config";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器, 备注打码 } from "@/lib/enterprise/name-mask";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 别线计划们 } from "@/lib/enterprise/pool-line-ai";
 import { 别线公海只给名, 别线内容不显示, 非别线事项条件 } from "@/lib/enterprise/pool-line-view";
@@ -236,7 +236,7 @@ export async function loadWatchlistPage(now = dayjs(), 范围: 盯盘范围 = {}
   // 原因里带着计划的标题：按看的人打码（T-1099）
   const 看的人 = 范围.看的人 ?? 范围.ownerId;
   const 打 = 看的人 ? await 名字打码器(看的人) : null;
-  return { items: 页.map((x) => (x.kind === "sleeping" && 别线.has(x.customerId) ? { ...x, reason: "别业务线的公海客户，只给客户名" } : 打?.要打 ? { ...x, reason: 打.名(x.reason, x.customerId) } : x)), total, offset: start };
+  return { items: 页.map((x) => (x.kind === "sleeping" && 别线.has(x.customerId) ? { ...x, reason: "别业务线的公海客户，只给客户名" } : 打?.要打 ? { ...x, reason: 打.纯教练 ? 备注打码(打, x.reason, x.customerId) : 打.名(x.reason, x.customerId) } : x)), total, offset: start };
 }
 
 /** 测试用 */

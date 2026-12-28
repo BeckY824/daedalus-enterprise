@@ -20,6 +20,7 @@ import { 收名片卡们, 名片要查, 名片提示词 } from "@/lib/card-scan/
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
 import { 号码脱敏器按客户全集 } from "@/lib/enterprise/phone-mask";
+import { 发卡号 } from "@/lib/enterprise/ai-card-once";
 import { 判直写, 像粘贴的聊天, 没认出话, 直写功能键 } from "@/lib/agent/direct-write";
 import { 新功能开着 } from "@/lib/capability";
 import { 计量调用, 计量回执, 取预估点数 } from "@/lib/enterprise/credit-meter";
@@ -160,7 +161,7 @@ export async function POST(req: Request) {
               const 页面 = !名片 && typeof body.pageContext === "string" ? body.pageContext.trim().slice(0, 1200) : "";
               const 范围 = 名片 ? undefined : 页面范围;
               const r = await runAgent(
-                { question: 问, 原话: 名片 ? undefined : question.trim().slice(0, 问题上限), user: { id: user.id, name: user.name }, b, history: 名片 ? undefined : history, 页面上下文: 页面 || undefined, 页面范围: 范围, 指定调用: 名片 ? 名片要查(名片) : undefined, 同名: body.同名 },
+                { question: 问, 原话: 名片 ? undefined : question.trim().slice(0, 问题上限), user: { id: user.id, name: user.name }, b, history: 名片 ? undefined : history, 页面上下文: 页面 || undefined, 页面范围: 范围, 指定调用: 名片 ? 名片要查(名片) : undefined, 同名: body.同名, 问教练主题: true },
                 { emit, model, onToken: (t) => send({ type: "token", text: t }), onReset: () => send({ type: "reset" }), signal: abort.signal },
               );
               // 日志只记问题和文件**名**，不记文件内容——那张表全员可读
@@ -185,7 +186,7 @@ export async function POST(req: Request) {
               const 补话 = 直 && !直.直写 && 像粘贴的聊天(原话) && 想记跟进 && r.proposals.length === 0 ? `\n\n${没认出话}` : "";
               return {
                 ok: true as const,
-                answer: { text: r.text + 补话, ...(直?.直写 ? { 直写: 直.卡id } : {}), records: r.records, customers: r.customers, ...(r.同名 ? { 同名: r.同名 } : {}), proposals: r.写不了 ? [] : (名片 ?? r.proposals), ...(r.写不了 ? { 写不了: r.写不了 } : {}), ...(r.拒了写 ? { 拒了写: true } : {}) },
+                answer: { text: r.text + 补话, ...(直?.直写 ? { 直写: 直.卡id } : {}), records: r.records, customers: r.customers, ...(r.同名 ? { 同名: r.同名 } : {}), proposals: r.写不了 ? [] : (名片 ?? r.proposals).map(发卡号), ...(r.写不了 ? { 写不了: r.写不了 } : {}), ...(r.拒了写 ? { 拒了写: true } : {}) },
               };
                   },
                 ),

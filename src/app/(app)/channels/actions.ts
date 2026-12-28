@@ -435,7 +435,7 @@ export async function deleteMainChannel(id: string): Promise<{ ok: true } | { ok
 
 /* ───────────── 企业版渠道投入（2026-10-29） ───────────── */
 
-export type 投入行 = { id: string; amount: number; currency: string; date: string; remark: string | null; userName: string | null; createdAt: string; /** 投入日期在数据核算起始时间之前：明细照列、可删，不计入合计 */ 起算前?: true };
+export type 投入行 = { id: string; amount: number; currency: string; date: string; remark: string | null; userName: string | null; createdAt: string; /** 消耗 / 充值 */ kind: string; /** 投入日期在数据核算起始时间之前：明细照列、可删，不计入合计 */ 起算前?: true };
 
 /**
  * 能不能给这个渠道录 / 删投入：只有系统管理员、市场管理（10-29 P16、11-19，channel-stats.ts 的 能录投入）。
@@ -463,14 +463,14 @@ export async function listChannelInvests(channelId: string): Promise<{ ok: true;
     ok: true,
     能录: !("error" in 查),
     ...("error" in 查 ? { 不能录因: 查.error } : {}),
-    rows: 行.map((r) => ({ id: r.id, amount: r.amount, currency: r.currency, date: r.date.toISOString(), remark: r.remark, userName: 人.get(r.userId) ?? null, createdAt: r.createdAt.toISOString(), ...(截 && r.date < 截 ? { 起算前: true as const } : {}) })),
+    rows: 行.map((r) => ({ id: r.id, amount: r.amount, currency: r.currency, date: r.date.toISOString(), remark: r.remark, userName: 人.get(r.userId) ?? null, createdAt: r.createdAt.toISOString(), kind: r.kind, ...(截 && r.date < 截 ? { 起算前: true as const } : {}) })),
   };
 }
 
 // "use server" 文件只许导出 async 函数，上限不导出；表单那边写同一个数
 const 投入备注上限 = 200;
 
-export async function addChannelInvest(input: { channelId: string; amount: number; currency?: string | null; date: string; remark?: string | null }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+export async function addChannelInvest(input: { channelId: string; amount: number; currency?: string | null; date: string; remark?: string | null; /** 消耗 / 充值，不填 = 消耗 */ kind?: string | null }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const me = await requireUser();
   if (!input || typeof input.channelId !== "string" || !input.channelId) return { ok: false, error: "缺渠道" };
   const 查 = await 挡投入(me, input.channelId);
@@ -481,16 +481,18 @@ export async function addChannelInvest(input: { channelId: string; amount: numbe
   const date = parseDateInput(input.date);
   if (!date) return { ok: false, error: "请选投入日期" };
   if (input.currency && !是币种(input.currency)) return { ok: false, error: "币种不对" };
+  const kind = input.kind ?? "消耗";
+  if (kind !== "消耗" && kind !== "充值") return { ok: false, error: "投入类型只能是消耗或充值" };
   const currency = 规整币种(input.currency, (await getBusiness()).currency);
   const remark = typeof input.remark === "string" ? input.remark.trim() : "";
   if (remark.length > 投入备注上限) return { ok: false, error: `备注最多 ${投入备注上限} 个字` };
   const r = await prisma.entChannelInvest.create({
-    data: { channelId: input.channelId, amount: Math.round(amount * 100) / 100, currency, date, remark: remark || null, userId: me.id },
+    data: { channelId: input.channelId, amount: Math.round(amount * 100) / 100, currency, date, remark: remark || null, kind, userId: me.id },
   });
   await recordAudit({
     user: me, action: "update", entity: "Channel", entityId: input.channelId,
     summary: `给渠道「${查.名}」录入投入 ${currency} ${r.amount}`,
-    detail: { 投入id: r.id, 金额: r.amount, 币种: currency, 日期: input.date, 备注: remark || null },
+    detail: { 投入id: r.id, 类型: kind, 金额: r.amount, 币种: currency, 日期: input.date, 备注: remark || null },
   });
   revalidatePath("/channels");
   return { ok: true, id: r.id };

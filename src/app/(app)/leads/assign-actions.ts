@@ -39,6 +39,7 @@ import { 能自动分配客户, 不是市场话, 市场分配限指定 } from "@
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 发满额提醒, 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
+import { 刚放回过 } from "@/lib/enterprise/pool-just-released";
 import { 项目冷却问题, 项目冷却中的人们, 客户冷却问题, 客户冷却中的人们 } from "@/lib/enterprise/return-cooldown-db";
 import { 回收暂停问题, 回收暂停们, 读回收上限, 存回收上限, 解除回收暂停, 回收上限key, 能解除回收暂停, 确认恢复人of, type 回收次数 } from "@/lib/enterprise/recycle-cap";
 import { 暂停可指定的人 } from "@/lib/enterprise/leave-manual-assign";
@@ -550,7 +551,7 @@ async function 分前看(
  * 是不是市场首次分配（X-18：可选的都是销售，客户在市场手里就是；弹窗据此不摆「待办一起转」的勾，服务端在 分项目给 里再判一次）。
  * 不能分 / 看不到 = null
  */
-export async function 项目分配线(projectId: string): Promise<{ 线: 项目线; 可选: string[]; 无人话?: string; 市场转客户: boolean; 原是市场成员: boolean; 在公海: boolean } | null> {
+export async function 项目分配线(projectId: string): Promise<{ 线: 项目线; 可选: string[]; 无人话?: string; 市场转客户: boolean; 原是市场成员: boolean; 在公海: boolean; 放回过?: Record<string, string> } | null> {
   const me = await 进门();
   if (!me) return null;
   try {
@@ -564,7 +565,9 @@ export async function 项目分配线(projectId: string): Promise<{ 线: 项目�
     const [指派, 同线] = await Promise.all([指派可选(org, 线), 同线可选人({ 项目: [String(projectId ?? "")] })]);
     const 同线集 = 同线.可选 ? new Set(同线.可选) : null;
     const 可选 = 同线集 ? 指派.filter((id) => 同线集.has(id)) : 指派;
-    return { 线, 可选, ...(!可选.length && 同线.话 ? { 无人话: 同线.话 } : {}), 市场转客户: !重复咨询不转客户(项目) && 客户在市场手里(org, 项目?.customer ?? null), 原是市场成员: 原负责人在市场手里(org, 看.ownerId), 在公海: !!看.公海 };
+    // T-1330：名下刚收回过这个项目 / 客户的人，名单上当场写出来
+    const 放回过 = await 刚放回过(me, [], [String(projectId ?? "")], new Date(), true);
+    return { 线, 可选, ...(Object.keys(放回过).length ? { 放回过 } : {}), ...(!可选.length && 同线.话 ? { 无人话: 同线.话 } : {}), 市场转客户: !重复咨询不转客户(项目) && 客户在市场手里(org, 项目?.customer ?? null), 原是市场成员: 原负责人在市场手里(org, 看.ownerId), 在公海: !!看.公海 };
   } catch {
     return null;
   }

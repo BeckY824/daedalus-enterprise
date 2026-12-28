@@ -22,6 +22,7 @@ import { 合并挪来的换人记录 } from "@/lib/enterprise/merge-moved-logs";
 import { 读组织, 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 权限项目选, 带已加入, 能填结算 } from "@/lib/enterprise/permissions";
 import { 能看提成, 底价对我隐藏 } from "@/lib/project/commission-db";
+import { 提成负责人 } from "@/lib/project/commission";
 import { 结算啥也不见, type 结算可见 } from "@/lib/project/settle-words";
 import { 留痕说法, 能看理由 } from "@/lib/enterprise/tri-state-detail";
 import { 读领取评级 } from "@/lib/enterprise/pool-rating-read";
@@ -30,8 +31,7 @@ import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
 import { 同号标题 } from "@/lib/enterprise/same-number-mark";
 import { 批量批次, 批量说明, 折批量 } from "@/lib/enterprise/history-batch";
 import { 换负责人怎么来的, 出公海怎么来的, 转让留痕一句 } from "@/lib/owner-log";
-import { 无负责人占位名 } from "@/lib/pool";
-import { 人名显示, 历史分析来源, 补建创建人, 补建批次, 来源字, 历史成交无合同来源, 是历史成交无合同 } from "@/lib/project/system-created";
+import { 历史分析来源, 补建创建人, 补建批次, 来源字, 历史成交无合同来源, 是历史成交无合同 } from "@/lib/project/system-created";
 import { 超时理由 } from "@/lib/project/timeout";
 import { 位置文字, 换人文字 } from "@/lib/project/node-log-text";
 import { 字典of, 显示节点名 } from "@/lib/project/stage-dict";
@@ -59,6 +59,7 @@ import { 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 历史每页, type 历史筛选, type 历史事件, type 历史行, type 历史游标, type 建档格, type 历史页, type 项目概要, type 历史摘要 } from "./history-types";
 import { 步叫法, 痕备注, 节点理由显示 } from "@/lib/project/lead-verify-words";
 import { 培育计划头 } from "@/lib/project/lead-verify-reopen";
+import { 人名们, type 叫人 } from "./history-names";
 
 /** 首页对话（AI）新建线索时首条沟通的开头（dashboard/apply.ts 建成项目 写的那句）：客户建档入口认「AI 建档」靠它 */
 export const AI建档首条开头 = "在首页对话里新建的线索";
@@ -157,19 +158,6 @@ const 游标of = (before?: 历史游标 | null): 游标条件 | null =>
 const 倒序 = [{ at: "desc" as const }, { id: "desc" as const }];
 /** 新的在前；同一刻按 id 倒序（id 是 ASCII，和 SQLite BINARY 一致） */
 const 比 = (a: { at: Date; id: string }, b: { at: Date; id: string }) => +b.at - +a.at || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
-
-/** 人名：一次查齐；system 叫「系统」，查不到叫「已不在的成员」，公海占位账号叫「无负责人」。原名 = 账号现在的名字原样（认批量用），查不到 null */
-type 叫人 = ((id: string | null | undefined, 创建人?: boolean) => string | null) & { 原名: (id: string | null | undefined) => string | null };
-async function 人名们(ids: Iterable<string | null | undefined>): Promise<叫人> {
-  const 要 = [...new Set([...ids].filter((x): x is string => !!x))];
-  const 名 = new Map(要.length ? (await 看全部(() => prisma.user.findMany({ where: { id: { in: 要 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]) : []);
-  const 叫 = (id: string | null | undefined, 创建人?: boolean) => {
-    if (!id) return null;
-    const n = 人名显示(id, 名, { 创建人, 不在: "已不在的成员" });
-    return n === 无负责人占位名 ? "无负责人" : n;
-  };
-  return Object.assign(叫, { 原名: (id: string | null | undefined) => (id ? 名.get(id) ?? null : null) });
-}
 
 /** 来源行（合并排序、取一页前的样子）：at / id 排序用，做 = 拿到人名后变成事件；批 = 拿到人名后认是不是系统批量修正（要账号现名） */
 type 原 = { at: Date; id: string; 批?: (叫: 叫人) => string | null; 做: (叫: 叫人) => 历史事件 | null; 人: (string | null)[] };
@@ -501,7 +489,7 @@ async function 项目建档(projectId: string, 不给钱 = false): Promise<建�
  */
 export async function 项目结算可见(me: SessionUser, projectId: string): Promise<结算可见> {
   const [row, org] = await Promise.all([
-    看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, poolPrevOwnerId: true, ...权限项目选 } })),
+    看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, poolPrevOwnerId: true, ...权限项目选, entCommission: { select: { fixedAt: true, fixedOwnerId: true } } } })),
     权限组织(),
   ]);
   if (!row) return 结算啥也不见;
@@ -513,7 +501,9 @@ export async function 项目结算可见(me: SessionUser, projectId: string): Pr
   // 判法同项目详情页 load.ts：回避人用「含老数据」（poolPrevOwnerId 空、ownerId 还留着原负责人的公海项目也挡）
   if (row.pooledAt && 原负责人回避() && !(await 回避豁免(me)) && (await 项目回避人含老数据(prisma, { id: projectId, ownerId: row.ownerId })) === me.id) return 结算啥也不见;
   // 隐藏结算底价开着（T-0696）：底价钱数只给财务、系统管理员和按底价提成的负责人本人
-  const 底价 = (能填结算(me, org) || 能看提成(me, p, new Set(p.已加入), org)) && !(await 底价对我隐藏(me, row.ownerId, org, prisma));
+  // 固定了的认固定时记下的负责人，和提成卡同一个（T-1291）
+  const 归 = 提成负责人(row.ownerId, row.entCommission);
+  const 底价 = (能填结算(me, org) || 能看提成(me, p, new Set(p.已加入), org, 归)) && !(await 底价对我隐藏(me, 归, org, prisma));
   return { 金额: true, 底价 };
 }
 

@@ -15,7 +15,7 @@
  * 提成：
  *   - 确认当场固定（底价已有）；没有底价 → 先不固定，补了底价当场固定（commission-db.ts 固定实际提成 的门：已确认 ∧ 结算金额非空 ∧ 底价非空）。
  *   - 撤销确认只退回「因这次确认才固定」的提成：固定时刻 >= 这次的确认时刻（确认和补底价都算）；固定时刻早于确认时刻的是上线前（或确认之前）已固定的，
- *     不许撤销确认（走「更正实际提成」）。判断全在这一个文件（提成因确认固定），Even 回 A / B 变了只改这里。
+ *     照样撤得了，提成一分不动、重新确认也不重算（要改走「更正实际提成」）。判断全在这一个文件（提成因确认固定），Even 回 A / B 变了只改这里。
  */
 import { 结算对一下 } from "./finance-board/todo-notice";
 import { 调平付款阶段, 老单吗, 结算前照一份, 存结算快照, 还原结算前, 阶段话 } from "./finance-board/stage-db";
@@ -45,7 +45,7 @@ import {
   填结算动作, 确认结算动作, 撤销结算动作, 改已开票动作, 结算来源,
   结算关着话, 不能填结算话, 不能撤销结算话, 项目不在话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 没确认不能改开票话, 改开票要原因话, 改开票原因太长话,
   撤销要原因话, 原因太长话, 原因上限, 币种必填话, 币种不认话, 金额格式话, 金额负数话, 金额零话, 金额太大话, 小数位话,
-  提成已固定不能改底价话, 本人填过底价话, 填数对不上话, 上线前已固定不能撤话, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
+  提成已固定不能改底价话, 本人填过底价话, 填数对不上话, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "./settle-words";
 
 /** 谁在操作：id、角色、名字（名字写进留痕） */
@@ -435,7 +435,7 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
 
 /**
  * 撤销确认（已确认 → 待确认）：只有系统管理员；原因必填（最多 200 字）；清掉确认人和确认时刻。
- * 提成：只退回「因这次确认才固定」的（固定时刻 >= 确认时刻），同一事务、留痕；固定时刻早于确认时刻的（上线前已固定）不许撤销确认。
+ * 提成：只退回「因这次确认才固定」的（固定时刻 >= 确认时刻），同一事务、留痕；固定时刻早于确认时刻的（上线前已固定）照撤、提成不动。
  */
 export async function 撤销确认结算(me: 结算操作人, projectId: string, 原因: string, 看到的确认时刻: number, 现在: Date = new Date()): Promise<结算结果<撤销结算成功>> {
   const 头 = await 开头(me, "撤");
@@ -457,7 +457,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
     if (typeof 看到的确认时刻 !== "number" || 看到的确认时刻 !== 库里确认时刻) return 拒(撤销确认对不上话);
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedDeal: true, fixedBase: true, fixedRateBase: true, fixedRatePremium: true, fixedTotal: true, basePriceCurrency: true, fixedMode: true, fixedRateAmount: true, fixedCurrency: true, fixedPremiumTiers: true, fixedTierFxRate: true, fixedFormula: true } });
     const 本次固定 = !!c?.fixedAt && !!p.settleConfirmedAt && c.fixedAt.getTime() >= p.settleConfirmedAt.getTime();
-    if (c?.fixedAt && !本次固定) return 拒(上线前已固定不能撤话);
+    // 结算确认之前就固定了的（老单）：照撤，提成一分不动（下面只在 本次固定 时清固定列）
     const 改 = await tx.project.updateMany({
       where: { id: p.id, settleStatus: 结算状态值.已确认 },
       data: { settleStatus: 结算状态值.待确认, settleConfirmedById: null, settleConfirmedAt: null },

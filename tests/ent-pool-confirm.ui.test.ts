@@ -642,3 +642,40 @@ it.each([[true, 1366], [true, 390], [false, 1366]])("T-1086 公海标无效：�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("接手人在管理范围外：单个选人框、批量确认框都先说撤不了；范围内照旧写 8 秒可撤销；只分项目行照旧能撤", async () => {
+  const { page, errors } = await open();
+  try {
+    await page.evaluate(() => (window as unknown as W).__render({ 项目行: true, 候选信息: { u2: { 组: "", 持有: null, 上限: null, 撤不了: true } } }));
+    const 菜单开 = async (id: string) => {
+      await 行(page, id).getByRole("button", { name: /更多操作/ }).click();
+      await page.getByRole("menuitem", { name: "分配给同事" }).click();
+    };
+    const 后果 = page.locator(".pool-pick-eff");
+    const 指 = async (名: string) => {
+      const 搜 = page.getByLabel("搜同事名字");
+      await 搜.fill(名);
+      await 搜.press("ArrowDown");
+      await expect.poll(() => 后果.innerText()).toContain("会收到通知");
+      return 后果.innerText();
+    };
+    const 关 = async () => { await page.keyboard.press("Escape"); await page.getByLabel("搜同事名字").waitFor({ state: "hidden" }); };
+    const 撤不了话 = "TA 不在你的管理范围，分完撤不了，要收回请让对方退回或找总管理";
+    await 菜单开("c1");
+    expect(await 指("周")).toContain(撤不了话);
+    expect(await 后果.innerText()).not.toContain("可撤销");
+    expect(await 指("李")).toContain("8 秒内可撤销");
+    await 关();
+    await 菜单开("p1");
+    expect(await 指("周")).toContain("8 秒内可撤销");
+    await 关();
+    await 行(page, "c1").getByRole("checkbox").check();
+    await page.getByRole("button", { name: "分配给同事", exact: true }).click();
+    await page.getByLabel("搜同事名字").fill("周");
+    await page.getByLabel("搜同事名字").press("ArrowDown");
+    await page.getByRole("button", { name: /下一步/ }).click();
+    await page.getByText(撤不了话).waitFor();
+    expect(await page.getByText("分完 8 秒内可撤销").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

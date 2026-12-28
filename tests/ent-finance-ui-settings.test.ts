@@ -92,7 +92,7 @@ describe("设置页", () => {
     const ctx = { value: { 财务两道拦: 现 }, 能改, 忙: () => false, 占: () => {}, 刷新: () => {}, 就地: {} };
     return renderToStaticMarkup(createElement(FinanceGateMode as never, { ctx, 开着 } as never));
   };
-  const 现 = { 起作用: true, 拦法: { 首款到账: "照旧拦", 交付结清: "照旧拦" }, 低价: "附同意可继续", 天数: { 到期: 7, 验收: 15 }, 识别开: false };
+  const 现 = { 起作用: true, 推进开: true, 拦法: { 首款到账: "照旧拦", 交付结清: "照旧拦" }, 低价: "附同意可继续", 天数: { 到期: 7, 验收: 15 }, 识别开: false };
 
   it("两行天数带现值；财务确认、发票识别开没开写明", () => {
     const html = 画(true, 现);

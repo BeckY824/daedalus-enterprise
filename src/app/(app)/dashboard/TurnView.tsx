@@ -15,7 +15,7 @@ import StreamMarkdown from "@/components/StreamMarkdown";
 import { 实体链Context } from "@/components/Markdown";
 import RecordPeek from "@/components/RecordPeek";
 import { useNarrow } from "@/lib/roster";
-import { 找实体, type 链段 } from "@/lib/ai-entity-link";
+import { 找实体, 复制文, type 链段 } from "@/lib/ai-entity-link";
 import type { BriefRecord } from "@/lib/ai-draft";
 import { useBusiness } from "@/lib/business-client";
 import { statusLabel } from "@/lib/business-config";
@@ -492,7 +492,7 @@ export default function TurnView({
                 type="button"
                 className="cli-ic"
                 aria-label="复制回答"
-                onClick={() => void 复制(answer.text, "已复制")}
+                onClick={() => void 复制(复制文(answer.text), "已复制")}
               >
                 <CopyOutlined />
               </button>

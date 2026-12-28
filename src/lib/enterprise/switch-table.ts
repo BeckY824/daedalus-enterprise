@@ -16,11 +16,11 @@ export const 改的人 = "总管理（系统管理员）";
 export const 只有总管理能改 = "只有总管理能改";
 
 export type 开关键 =
-  | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "wa_need_phone" | "quiet_hours" | "weekend_clock" | "share_confirm" | "return_judge"
+  | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "short_judge" | "wa_need_phone" | "quiet_hours" | "weekend_clock" | "share_confirm" | "return_judge" | "no_reach"
   | "node_advance" | "first_two" | "push_perm" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "follow_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "pool_rating" | "create_roles" | "coach_scope"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "feishu_notice_card" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "finance_board" | "receipt_ocr" | "contract_ocr" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "stop_clock" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "feishu_notice_card" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "finance_board" | "receipt_ocr" | "contract_ocr" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "prebrief_push" | "stop_clock" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -104,6 +104,10 @@ export const 开关表: readonly 开关定义[] = [
     what: "开着：销售拿到线索（分来的、转来的、自建的、自己从公海领的）后，负责人没记有效沟通，满 30 分钟提醒、满 60 分钟再提醒、满 90 分钟转给本线内本月分得最少的销售（客户约了指定回复时间的，照旧过了约定时间 1 小时提醒、再过 30 分钟转）；提醒里写明截止钟点；夜里、周末、节假日不计时，顺延到下一个工作日 08:30 接着算。",
     影响: "接线索的销售", when: "只管打开以后新分配、新建、新领的线索；从关拨到开会重新起算", 默认: true,
     off: "关掉以后不再发超时提醒、不再自动转（重复咨询线索验证的到期提醒也一并停）；已经转出去的不收回，还在计时的停在原处。再打开只对之后新分配的计时" },
+  { k: "no_reach", g: "lead", parent: "reply_overdue", 名: "首次跟进没联系上可顺延", tab: "org", 找: "组织规则", 位: "功能开关", alias: "没联系上 联系不上 顺延 再联系时间 通话记录 首次跟进",
+    what: "开着：首次跟进联系不上客户时，记沟通勾「没联系上」、附通话记录截图或录音、填再联系时间（最晚到下一个工作日结束），超时提醒和自动收回顺延到那时；这条不算有效沟通；顺延次数有上限。",
+    影响: "接线索的销售", when: "打开以后记的沟通", 默认: false,
+    off: "关掉以后记沟通不再有「没联系上」，首次跟进的时间和这个开关上线前一样" },
   { k: "quiet_hours", g: "lead", parent: "reply_overdue", 名: "免打扰（夜里不计超时）", tab: "org", 找: "组织规则", 位: "功能开关", alias: "免打扰 夜里 22 点 08 点半 09 点 晚上 不打扰 超时 顺延",
     what: "开着：北京时间 22:00–08:30 不发超时提醒、不自动收回，夜里该走的步顺延到次日（工作日）08:30 先提醒一次、09:00 仍没跟进再收回，下一位接手人从被收回那一刻（09:00）起算；客户把回复时间约在夜里（免打扰时段内）的，被指定的那一位夜里照常提醒、收回。关着：夜里也照常计时、提醒、收回，全天 24 小时一样。周末、法定节假日不归这个开关管：默认整天不计时；规则「周末白天计时」开着时，开着「周末、节假日也接收」的人在周末和放假日白天照常计时，白天范围仍按这里设的起止（这个开关关着也是 08:30–22:00，不会变成全天），改了时段跟着改。",
     影响: "接线索的销售", when: "立即", 默认: true,
@@ -146,6 +150,10 @@ export const 开关表: readonly 开关定义[] = [
     what: "开着：记沟通写得太短（去掉空白、标点、表情后中文不足 4 个字、英文不足 2 个单词）存不进去，填的时候就提示还差几个字；占位词、只贴链接的照存、只提示不算有效沟通。任务、提醒、导入、飞书 / 钉钉同步不拦。",
     影响: "全员（{全员} 人）记沟通", when: "立即", 默认: true,
     off: "关掉以后写得太短的沟通照存，填的时候那一行改说「不算有效沟通」、不再说不能保存" },
+  { k: "short_judge", g: "flow", 名: "字数不够的沟通交 AI 看意思", tab: "org", 找: "组织规则", 位: "功能开关", alias: "AI 短沟通 字数不够 太短 看意思 语义 有效沟通",
+    what: "开着：太短、按字数不算有效的沟通，保存后交 AI 看一眼，写了实事的算有效。只管打开以后写的；AI 没配置时不起作用。",
+    影响: "全员（{全员} 人）记沟通", when: "打开以后新写的沟通", 默认: false,
+    off: "关掉以后新写的短沟通不再交给 AI 看，AI 已经算有效的不翻回" },
   { k: "wa_need_phone", g: "flow", 名: "外贸记 WhatsApp 沟通要先有手机号", tab: "org", 找: "组织规则", 位: "功能开关", alias: "WhatsApp 手机号 外贸 沟通方式 用户名 查重",
     what: "开着：外贸记沟通选「WhatsApp」，客户名下一个手机号、座机号都没有就存不了，提示先补手机号。只管外贸、只管新记的；内贸、别的方式、待办提醒、导入不拦。",
     影响: "外贸记 WhatsApp 沟通的人", when: "立即", 默认: false,
@@ -238,16 +246,16 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后，粘贴聊天自动写跟进暂时回到先出确认卡、点确认才写；自动写跟进的开关留着不动。",
     影响: "在首页粘贴聊天的人", when: "立即", 默认: false, 关不问: true,
     off: "关掉以后（且自动写跟进开着）认得出的粘贴聊天直接写，不再出确认卡" },
-  { k: "paste_autofill", g: "paste", parent: "paste_direct_write", 名: "自动填入字段", alias: "自动填入 项目画像 补画像 字段 只补空 粘贴 home-paste-autofill",
-    what: "开着：自动写跟进写成之后，把聊天里客观说到的项目画像字段（预算、决策人这类）补进项目，只补原来是空的，已有内容不覆盖；每次补的都记在操作记录里，可逐项退回。",
-    开后果: "打开后，自动写跟进写成时，聊天里明说的画像字段会补进项目的空格（不覆盖已有的），并在回执里列出补了什么。",
-    影响: "自动写跟进涉及的项目（只补项目负责人名下的）", when: "立即；生效需「粘贴聊天自动写跟进」开着、「写入前确认」关着", 默认: true,
-    off: "关掉以后自动写跟进只记跟进，不补画像字段；已经补进去的留着，可在操作记录里退回" },
-  { k: "paste_autoadvance", g: "paste", parent: "paste_direct_write", 名: "自动推进", alias: "自动推进 推进 进程 必填 补画像 粘贴 home-paste-autoadvance",
-    what: "开着：自动填入字段补完之后，必填项填齐的进程按现有规则自动往前推一格；关着只补字段、不顺带推进。",
-    开后果: "打开后，自动填入字段补齐了当前进程的必填项时，项目按现有节点推进规则往前推一格（推进了就不能再一键退回补的字段）。",
-    影响: "自动填入字段补过的项目", when: "立即；生效需「粘贴聊天自动写跟进」开着、「写入前确认」关着，且「自动填入字段」开着", 默认: true,
-    off: "关掉以后自动填入只补字段、不推进；记沟通本来就有的那一次推进不受影响" },
+  { k: "paste_autofill", g: "paste", 名: "自动填入字段（付费）", alias: "自动填入 项目画像 补画像 字段 只补空 粘贴 记沟通 飞书 home-paste-autofill",
+    what: "开着：首页粘贴、飞书转发、手动记沟通之后，把客观说到的项目画像（预算、决策人这类）填进空格。要改已有的内容，仍要你确认。",
+    开后果: "打开后，记完沟通会把明确说到的画像项填进项目的空格，并列出填了什么。",
+    影响: "项目负责人本人记的沟通", when: "立即", 默认: true,
+    off: "关掉以后不再直接填；已经填进去的留着。手动记沟通仍会出建议卡，点确认才写" },
+  { k: "paste_autoadvance", g: "paste", 名: "自动推进（付费）", alias: "自动推进 推进 进程 必填 补画像 粘贴 记沟通 飞书 home-paste-autoadvance",
+    what: "开着：首页粘贴、飞书转发、手动记沟通自动填完后，当前节点的必填齐了就往前推一格。",
+    开后果: "打开后，自动填入补齐当前节点必填时，项目按推进规则往前推一格（推了就不能一键撤回填的字段）。",
+    影响: "自动填入过字段的项目", when: "立即；需「自动填入字段」开着", 默认: true,
+    off: "关掉以后只填字段、不顺带推进；记沟通本来就有的那一次推进不受影响" },
   // 飞书入站总入口（12-08 P-全局-18 现状放行新增）：库里是能力开关键 enterprise.cap.feishu-inbound，没设 = 关，显式 true 才开
   { k: "feishu_inbound", g: "paste", 名: "飞书消息直写（总入口）", alias: "飞书 消息 直写 入站 机器人 待挑 待确认 总入口 feishu-inbound feishu-inbox",
     what: "开着：飞书发来的消息进待挑页（/feishu-inbox），在那里挑客户后再写；关着飞书消息不进待挑页，页面打不开。",
@@ -341,6 +349,12 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后，客户详情多一张只读卡片，只看不改，不影响查重本身。",
     影响: "能打开客户详情的人（只读）", when: "立即", 默认: false, 关不问: true,
     off: "关掉以后客户详情不再有这张卡；留痕记录本身留着，再打开就都在" },
+  // 见客户前 1 小时提醒（T-0738，付费档）：库里是能力开关键 enterprise.cap.prebrief-push，没设 = 关；战前速览也开着才发（lib/enterprise/prebrief-push.ts）
+  { k: "prebrief_push", g: "flow", 名: "见面提醒（付费）", alias: "见面提醒 拜访提醒 会前提醒 开会前 1小时 上门拜访 线上会议 战前速览 付费 prebrief-push",
+    what: "开着（且战前速览也开着）：跟进计划排了上门拜访、线上会议、线下拜访、客户来访或展会面聊，并填了几点的，开始前 1 小时给计划本人发一条提醒，点开到项目页看战前速览；没填几点的不发。关着：不发。",
+    开后果: "打开后立即生效（要战前速览也开着）：一、发给计划本人（铃铛，开着飞书推送时飞书也收到）；二、没填几点、客户在公海、没有进行中项目、本人打不开项目、本人看不到客户的不发；三、打开时离开始已不到 1 小时的不补；四、不看夜间、周末和接收设置，按计划的时间发；五、提醒本身不生成速览、不花 AI 次数。",
+    影响: "排了见面类跟进计划的人（收提醒）", when: "立即，只管打开之后才到提醒时间的计划", 默认: false, 关不问: true,
+    off: "关掉以后不再发见面提醒；已经发出的提醒留着" },
   // 自动分配（T-0577，E-1412 第 4 条，付费档）：库里是能力开关键 enterprise.cap.auto-assign，没设 = 开，显式 false 才关；要授权文件含这项才真生效
   { k: "auto_assign", g: "lead", parent: "lead_assign", 名: "自动分配（付费）", alias: "自动分配 指定分配 分配方式 挑人 轮流 付费 auto-assign",
     what: "开着：新建线索、线索列表、客户转让、查重领取可以选自动分配，由系统挑人；关着：这些地方都没有自动分配，只能指定分配。超时未跟进自动转给下一位不受影响。",

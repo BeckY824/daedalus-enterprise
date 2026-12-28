@@ -47,11 +47,13 @@ import { 国家候选, WhatsApp网址, 官网网址, 客户等级, 客户等级�
 import LocalTime from "@/components/LocalTime";
 import CompletePlanModal, { type 要完成的计划 } from "./CompletePlanModal";
 import FollowUpForm from "./FollowUpForm"; import { useNeedPhoneOpen } from "@/components/use-need-phone-open"; import { useAddContactHere } from "@/components/add-contact-here";
+import { 网址指明的项目 } from "./TodoProjectField";
 import TaskForm from "./TaskForm";
 import PlanForm from "./PlanForm";
 import { 刚加的排前 } from "@/lib/fresh-first";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import ContactForm from "./ContactForm";
+import { 缺号码, 缺号码标 } from "./contact-nonumber";
 import ContactAttachments from "./ContactAttachments";
 import { SummaryTalk, SourceText } from "./SummaryTalk";
 import ContactLinks from "./ContactLinks";
@@ -225,7 +227,7 @@ export default 看别人时收(function RecordView({
   管理员只读 = false, AI写不了话,
   企业背调,
   资料改挡 = null,
-  能改联系人 = true, 待办挡话,
+  能改联系人 = true, 联系人资格 = null, 待办挡话,
   能领 = true,
   能改沟通 = true,
   能删沟通 = true, 删除设定, 在途删除,
@@ -435,7 +437,7 @@ export default 看别人时收(function RecordView({
       }, 0);
       return () => clearTimeout(t);
     }
-    if (!要) return;
+    if (!要 || 要 === "next") return; // next = 项目下一步那一行，归 projects/[id]/NextStepFocus（它在项目区里，地址里的 focus 不能先去掉）
     // 只改地址、不重新取页面：router.replace 会让服务端按「没有 focus」重画，计划条随即换回最早那条，
     // 人刚看到叫他的那条闪一下就被换走了（整套 e2e 抓到过新旧两份同在页面上）。原生 replaceState 接进 Next 路由，不重画
     window.history.replaceState(null, "", window.location.pathname);
@@ -1019,6 +1021,9 @@ export default 看别人时收(function RecordView({
     删是另一把尺（#403 审查）：删联系人、删联系人附件服务端走 删除挡，公海里系统管理员照常能删——「删除」和附件里的删单独按 公海删 摆
   */
   const 联系人只读 = 只读 || !!资料改挡?.公海;
+  // T-1271：项目负责人能改联系人、能移出，但彻底删和附件服务端只认客户那头（删除挡、改附件挡）；挂来的联系人附件看主客户
+  const 只移 = 联系人资格?.删 === false;
+  const 附件只读 = (c: ContactRow) => 联系人只读 || (c.挂靠 ? !!联系人资格?.主客户附件改不了.includes(c.挂靠.主客户Id) : 联系人资格?.附件 === false);
   // D-52、T-1263：新增、编辑笔、「⋯」跟服务端 客户事项挡 同一口径；挂来的联系人笔看主客户那头。公海里的删走删除挡，另走 公海删
   const 能新增联系人 = !联系人只读 && 能改联系人;
   const 公海删 = !只读 && !视图中 && 资料改挡?.公海 ? 资料改挡.公海删 : undefined;
@@ -1033,7 +1038,7 @@ export default 看别人时收(function RecordView({
       {能编联系人(c) && 编辑联系人钮(c)}
       {/* 企业版项目模式去掉「管理联系人」后，删联系人不再给入口（U-客户-03）；编辑照旧给有权限的人 */}
       {/* 只移出 / 彻底删 各自原地确认（P-界面-40；2026-10-01 用户反馈：删完联系人页里也没了） */}
-      {能删联系人(c) && <ContactRemoveInline c={c} 只删={!能编联系人(c)} />}
+      {能删联系人(c) && <ContactRemoveInline c={c} 只删={!能编联系人(c)} 只移={只移 && 能编联系人(c)} />}
     </span>
   );
 
@@ -1054,7 +1059,7 @@ export default 看别人时收(function RecordView({
           <span className="rec-contact-acts">
             {能编联系人(c) && 编辑联系人钮(c)}
             {更多}
-            {能删联系人(c) && <ContactRemoveInline c={c} 只删={!能编联系人(c)} />}
+            {能删联系人(c) && <ContactRemoveInline c={c} 只删={!能编联系人(c)} 只移={只移 && 能编联系人(c)} />}
           </span>
         )}
       </div>
@@ -1094,9 +1099,18 @@ export default 看别人时收(function RecordView({
         <span className="rec-contact-v" title={v || undefined}>{v || <span className="rec-field-empty" title={`没填${k}`} data-empty={k}>{空值符}</span>}</span>
       </div>
     );
+    /* 一条联系方式都没有：这一行常显「缺号码」（不带 data-empty，只显已填不收它），能改的点它补填 */
+    const 缺号行 = 号码行("联系方式", <缺号码标 名={c.name} 补={能编联系人(c) ? () => { setEditingContact(c); setContactOpen(true); } : undefined} />);
     return (
       <>
         <只显已填 行选择器=".rec-contact-line" 钮测试id="contact-info-more">
+        {/* T-1359：现在谁在跟（只显示）。标签六个字，比别的行宽一点 */}
+        {c.联系人负责人 && (
+          <div className="rec-contact-line rec-holder-line" data-testid="contact-holder">
+            <span className="rec-contact-k">联系人负责人</span>
+            <span className="rec-contact-v" title={c.联系人负责人}>{c.联系人负责人}</span>
+          </div>
+        )}
         {填项行("职务", c.position)}
         {/* 本项目里的角色 / 立场（项目关联联系人里勾的），一行，放不下省略、悬停看全 */}
         {本项目联系人.has(c.id) && (本项目联系人.get(c.id)!.角色.length > 0 || 本项目联系人.get(c.id)!.立场) && (
@@ -1111,7 +1125,7 @@ export default 看别人时收(function RecordView({
             {c.号码们.map((m, i) =>
               号码行(号码叫法(号码种类, m.kind), m.kind === "phone" || m.kind === "landline" ? <CopyValue 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.kind === "email" ? <CopyValue 种类="邮箱" 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.value, `${m.kind}-${i}`, 标主号 && !!m.默认),
             )}
-            {c.号码们.length === 0 && 号码行("联系方式", <span className="rec-field-empty" title="没留联系方式" data-empty="联系方式">{空值符}</span>)}
+            {缺号码(c) && 缺号行}
             {保护行}
             {填项行("性别", c.gender)}
             {填项行("生日", c.birthday)}
@@ -1120,7 +1134,7 @@ export default 看别人时收(function RecordView({
           </>
         ) : (
           <>
-            {老号.length > 0 ? 老号.map((x) => 号码行(x.k, x.v, x.k)) : 号码行("联系方式", <span className="rec-field-empty" title="没留联系方式" data-empty="联系方式">{空值符}</span>)}
+            {老号.length > 0 ? 老号.map((x) => 号码行(x.k, x.v, x.k)) : 缺号行}
             {保护行}
           </>
         )}
@@ -1129,9 +1143,9 @@ export default 看别人时收(function RecordView({
         <div className="rec-att2">
         {联系人分类附件数
           ? (["名片", "相册"] as const).map((分类) => (
-              <ContactAttachments key={分类} contactId={c.id} 名字={c.name} 起始个数={联系人分类附件数[c.id]?.[分类] ?? 0} 只读={联系人只读} 能删={公海删?.附件} 分类={分类} />
+              <ContactAttachments key={分类} contactId={c.id} 名字={c.name} 起始个数={联系人分类附件数[c.id]?.[分类] ?? 0} 只读={附件只读(c)} 能删={公海删?.附件} 分类={分类} />
             ))
-          : 联系人附件数 && <ContactAttachments contactId={c.id} 名字={c.name} 起始个数={联系人附件数[c.id] ?? 0} 只读={联系人只读} 能删={公海删?.附件} />}
+          : 联系人附件数 && <ContactAttachments contactId={c.id} 名字={c.name} 起始个数={联系人附件数[c.id] ?? 0} 只读={附件只读(c)} 能删={公海删?.附件} />}
         </div>
       </>
     );
@@ -1186,6 +1200,7 @@ export default 看别人时收(function RecordView({
           {(p.他人 && !p.可操作) || p.可操作 === false
             ? <span className="rec-task-t" title={p.标签 ?? undefined}>{p.subject}</span>
             : <Link className="rec-task-t" href="/follow-ups/plans" title="到「跟进计划」里办">{p.subject}</Link>}
+          {p.项目 && <span className="rec-task-proj" title={p.项目}>{p.项目}</span>}
           {p.标签 && (p.他人 || p.可操作 === false) && <span className="rec-task-who" title={p.标签}>{p.标签}</span>}
           <span className="rec-task-due" title={p.plannedAt ? fmtDateTime(p.plannedAt) : undefined} style={{ color: 已过期(p.plannedAt) ? "var(--danger)" : undefined }}>
             {p.plannedAt ? 截止说法(p.plannedAt) : ""}
@@ -1214,6 +1229,7 @@ export default 看别人时收(function RecordView({
           >
             {!只读 && t.可操作 !== false && <Checkbox checked={已完成(t)} onChange={(e) => void 勾待办(t, e.target.checked)} aria-label={`完成 ${t.title}`} />}
             <span className="rec-task-t">{t.title}</span>
+            {t.项目 && <span className="rec-task-proj" title={t.项目}>{t.项目}</span>}
             {(t.他人 || t.可操作 === false) && t.标签 && <span className="rec-task-who" title={t.标签}>{t.标签}</span>}
             {t.接手自 && <Tag className="rec-task-carry" title={`从 ${t.接手自} 接手带来`}>从 {t.接手自} 接手带来</Tag>}
             {/* 「逾期 2 天」而不是「2 天前」（审查 D1）：欠着没做的事，不是发生过的事 */}
@@ -1645,7 +1661,7 @@ export default 看别人时收(function RecordView({
           {/* 名字和头像不在这儿重画一遍：页头上已经有了（设计稿 12/PAGE 的「基本资料」卡第一行就是电话）。
               11-04 用户：所有字段点了直接改，不再摆「编辑全部」。电话也就地改：查重、打码号认回都在服务端；
               点号码右边的小键复制，点别处才进编辑 */}
-          {去项目跟进 && 摆法.新字段 && <ProfileRow 名={客户详情左栏.资料} 全称={看的.name || 空值符} 分配方式={去空(customer.assignWay) || 空值符} />}
+          {去项目跟进 && 摆法.新字段 && <ProfileRow 名={客户详情左栏.资料} 全称={看的.name || 空值符} 分配方式={去空(customer.assignWay) || 空值符} 看缺项={() => set资料全开(true)} />}
           {节(去项目跟进 ? 客户详情左栏.资料 : "基本资料", undefined, undefined, <>
             {/* 公海里的客户资料格都不给点（改客户挡），原因写在卡里头一行，不用点了才知道 */}
             {!只读 && 资料改挡?.公海 && <div className="rec-empty" role="note" data-testid="pool-edit-note">{资料改挡.话}</div>}
@@ -1797,7 +1813,7 @@ export default 看别人时收(function RecordView({
                 {联系人操作(c)}
               </div>
               {/* 企业版没开项目模式时联系人还是一行一个：附件那一行摆在名字底下 */}
-              {联系人附件数 && <ContactAttachments contactId={c.id} 名字={c.name} 起始个数={联系人附件数[c.id] ?? 0} 只读={联系人只读} 能删={公海删?.附件} />}
+              {联系人附件数 && <ContactAttachments contactId={c.id} 名字={c.name} 起始个数={联系人附件数[c.id] ?? 0} 只读={附件只读(c)} 能删={公海删?.附件} />}
               </Fragment>
             ))}
           </>, undefined, "cust-contacts")}
@@ -1925,6 +1941,7 @@ export default 看别人时收(function RecordView({
               <span className="rec-plan-v">
                 {plan.subject} · {plan.method}
               </span>
+              {plan.项目 && <span className="rec-task-proj" title={plan.项目}>{plan.项目}</span>}
               {/* 截止时间和计划页、待办同一种说法（审查 D1）；具体几点在悬停里 */}
               <span className={`rec-plan-m${已过期(plan.plannedAt) ? " is-over" : ""}`} title={fmtDateTime(plan.plannedAt)}>
                 {截止说法(plan.plannedAt)}
@@ -2089,7 +2106,7 @@ export default 看别人时收(function RecordView({
           });
         }}
       />
-      <TaskForm open={taskOpen} onClose={() => setTaskOpen(false)} onSaved={() => { setTaskOpen(false); router.refresh(); }} customerId={customer.id} />
+      <TaskForm open={taskOpen} onClose={() => setTaskOpen(false)} onSaved={() => { setTaskOpen(false); router.refresh(); }} customerId={customer.id} 默认项目={网址指明的项目(当前项目菜单?.id)} />
       <PlanForm
         open={planOpen}
         onClose={() => setPlanOpen(false)}
@@ -2098,6 +2115,7 @@ export default 看别人时收(function RecordView({
         有WhatsApp={有WhatsApp}
         record={排新计划 ? null : plan}
         默认天数={排新计划 ? 7 : 3}
+        默认项目={网址指明的项目(当前项目菜单?.id)}
       />
       <Drawer
         placement="bottom"
@@ -2114,7 +2132,7 @@ export default 看别人时收(function RecordView({
         </div>
         {换负责人条们}
       </Drawer>
-      <ContactForm open={contactOpen} onClose={() => setContactOpen(false)} onSaved={(新加的) => { setContactOpen(false); if (新加的) set刚加的联系人(新加的); router.refresh(); }} customerId={customer.id} record={editingContact} 号码种类={企业 ? 号码种类 : undefined} 职务选项={企业 ? 职务选项 : undefined} 能挂到本客户={能新增联系人} />
+      <ContactForm open={contactOpen} onClose={() => setContactOpen(false)} onSaved={(新加的) => { setContactOpen(false); if (新加的) set刚加的联系人(新加的); router.refresh(); }} customerId={customer.id} record={editingContact} 同名们={contacts.filter(能编联系人)} 改那位={setEditingContact} 号码种类={企业 ? 号码种类 : undefined} 职务选项={企业 ? 职务选项 : undefined} 能挂到本客户={能新增联系人} />
       <ContractForm
         open={contractOpen}
         customerId={customer.id}
@@ -2145,7 +2163,7 @@ export default 看别人时收(function RecordView({
           if (saved) router.refresh();
         }}
       />
-      <TransferBox open={转让开} 最近={最近一条已发生的(followUps)} 客户名={叫这位} 候选={转让候选} 无候选话={转让同线?.话 ?? null} 定向={指定定向} 标签线={认标签线(customer.bizLine, 企业)} 要申请={转让要申请} 提醒={离职等 ? `这位正在离职交接，转走后就不交给「${离职等}」了` : null} 作废天数={移交作废天数} 原因选项={转让原因?.选项 ?? []} 门槛={转让原因?.门槛} 草稿键={`转让:${customer.id}`} 取预览={取转走预览} 做={发转让} 自动={转让框自动} onClose={() => set转让开(false)} />
+      <TransferBox open={转让开} 最近={最近一条已发生的(followUps)} 客户名={叫这位} 候选={转让候选} 无候选话={转让同线?.话 ?? null} 放回过={转让同线?.放回过} 定向={指定定向} 标签线={认标签线(customer.bizLine, 企业)} 要申请={转让要申请} 提醒={离职等 ? `这位正在离职交接，转走后就不交给「${离职等}」了` : null} 作废天数={移交作废天数} 原因选项={转让原因?.选项 ?? []} 门槛={转让原因?.门槛} 草稿键={`转让:${customer.id}`} 取预览={取转走预览} 做={发转让} 自动={转让框自动} onClose={() => set转让开(false)} />
       {头部框 && (
         <Modal open title={`${头部框 === "关联客户" && 去项目跟进 ? 客户详情左栏.关联 : 客户头部框叫法[头部框]} · ${叫这位}`} footer={null} width={头部框 === "转让" ? 480 : 640} onCancel={() => set头部框(null)}>
           {头部框 === "管理联系人" && (
@@ -2167,7 +2185,7 @@ export default 看别人时收(function RecordView({
                   <Space size={4}>
                     <Button size="small" onClick={换框(() => { setEditingContact(c); setContactOpen(true); })}>编辑</Button>
                     {/* 挂来的不给删，拿掉走卡上的「解除关联」；只移出 / 彻底删 各自原地确认（同卡上那颗） */}
-                    {!c.挂靠 && !去项目跟进 && <ContactRemoveInline c={c} 文字 />}
+                    {!c.挂靠 && !去项目跟进 && <ContactRemoveInline c={c} 文字 只移={只移} />}
                   </Space>
                 </div>
               ))}

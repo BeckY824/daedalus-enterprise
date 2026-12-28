@@ -40,6 +40,8 @@ export type 候选 = { id: string; 名: string; 说明?: string; 补?: Record<st
 
 type 项目Base = {
   id: string;
+  /** T-1361：服务端出卡时发的随机编号，确认时当「卡号」交回；老卡没有 */
+  卡号?: string;
   customerId: string;
   customerName: string;
   reason: string;

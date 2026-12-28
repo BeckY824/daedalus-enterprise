@@ -735,3 +735,67 @@ describe("回调路由", () => {
     expect((await POST(请求(点击("done", "x")))).status).toBe(404);
   });
 });
+
+import { 钟上见面提醒, 见面提醒起点key } from "@/lib/enterprise/prebrief-push";
+import { 到期提醒扫一遍明细 } from "@/lib/enterprise/due-notice";
+import { 在一轮里 } from "@/lib/enterprise/digest-round";
+import { 等通知推完 } from "@/lib/enterprise/notify";
+
+describe("到期和见面合成一张带按钮的卡（T-0738）", () => {
+  const 见面行 = "11:00 和测试甲厂的上门拜访";
+  beforeEach(() => { 还原.push(注入开关读取((k: string) => (k === "feishu-notice-card" || k === "prebrief" || k === "prebrief-push" ? true : undefined))); });
+  /** 重画后「同一条提醒里的其他通知」那一块；见面那条计划自己当天的到期行另算 */
+  const 其他块 = (卡: string) => /同一条提醒里的其他(?:[^"\\]|\\.)*/.exec(卡)![0];
+  async function 发合卡() {
+    const c = await prisma.customer.create({ data: { name: "测试甲厂", phone: "", salesOwnerId: 人.sales } });
+    const 项目 = await prisma.project.create({ data: { customerId: c.id, name: `项${++序}`, phase: "线索", node: "潜客培育", ownerId: 人.sales, creatorId: 人.sales } });
+    const 会 = await prisma.followPlan.create({ data: { subject: "谈样品", method: "上门拜访", plannedAt: new Date(T0 + 3_600_000), plannedHasTime: true, ownerId: 人.sales, customerId: c.id } });
+    const p = await 计划("sales");
+    await setSetting(见面提醒起点key, new Date(T0 - 7_200_000).toISOString());
+    await 在一轮里(async () => { await 到期提醒扫一遍明细(new Date(T0)); await 钟上见面提醒(new Date(T0)); });
+    await 等通知推完();
+    const 出 = 发出();
+    expect(出).toHaveLength(1);
+    expect(出[0].content).toContain(见面行);
+    const 行 = await prisma.entNotice.findFirstOrThrow({ where: { userId: 人.sales, dedupeKey: { contains: p.id } } });
+    const ns = 按钮们(JSON.parse(出[0].content))[0].ns;
+    return { c, 项目, 会, 首发: 出[0].content, 办: async () => JSON.stringify(await 点("done", 行.id, ns)) };
+  }
+
+  it("首发标题带见面钟点、不带客户名；点完成重画后见面那行还在", async () => {
+    const { 首发, 办 } = await 发合卡();
+    const 题 = JSON.stringify((JSON.parse(首发) as { header: unknown }).header);
+    expect(题).toContain("11:00 有见面，另有 2 条通知");
+    expect(题).not.toContain("测试甲厂");
+    const 卡 = await 办();
+    expect(其他块(卡)).toContain(`见面提醒 1 条：1. ${见面行}`);
+    expect(卡).not.toContain("小时后");
+  });
+
+  const 变了: [string, (x: Awaited<ReturnType<typeof 发合卡>>) => Promise<unknown>][] = [
+    ["客户连计划转给了别人", async ({ c, 项目, 会 }) => {
+      await prisma.customer.update({ where: { id: c.id }, data: { salesOwnerId: 人.other } });
+      await prisma.project.update({ where: { id: 项目.id }, data: { ownerId: 人.other, creatorId: 人.other } });
+      await prisma.followPlan.update({ where: { id: 会.id }, data: { ownerId: 人.other } });
+    }],
+    ["改了期", ({ 会 }) => prisma.followPlan.update({ where: { id: 会.id }, data: { plannedAt: new Date(T0 + 7_200_000) } })],
+    ["删了", ({ 会 }) => prisma.followPlan.delete({ where: { id: 会.id } })],
+    ["勾了完成", ({ 会 }) => prisma.followPlan.update({ where: { id: 会.id }, data: { done: true } })],
+  ];
+  it("客户连计划转走后，整张卡都不出这位客户的见面钟点和名字（到期行写「不归你」）", async () => {
+    const x = await 发合卡();
+    await 变了[0][1](x);
+    忘掉企业版范围();
+    const 卡 = await x.办();
+    expect(卡).not.toContain("测试甲厂");
+    expect(卡).not.toContain("11:00");
+  });
+  it.each(变了)("点之前见面那条%s：重画只写条数、不出客户名", async (_, 改) => {
+    const x = await 发合卡();
+    await 改(x);
+    忘掉企业版范围();
+    const 块 = 其他块(await x.办());
+    expect(块).toContain("见面提醒 1 条");
+    expect(块).not.toContain("测试甲厂");
+  });
+});

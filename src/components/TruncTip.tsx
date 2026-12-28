@@ -12,10 +12,13 @@ import { usePathname } from "next/navigation";
  *
  * 元素自己挂了 title（异常说明、「无效客户：」前缀这类比字面多一层意思的）：浮层显示 title，
  * 浮着时先把 title 摘掉、移开再挂回，免得浏览器原生提示再叠一个。
+ * 触屏：点一下出、点别处收（T-0342）。
  * 不想要的地方挂 data-no-tip。输入框、正在编辑的格不出。
  */
 const 等 = 150;
 const 往上找几层 = 6;
+
+const 可点的 = "a, button, label, summary, [role=button], [role=link], [role=menuitem], [role=option], [role=tab]";
 
 function 被截了(el: HTMLElement): boolean {
   const s = getComputedStyle(el);
@@ -116,6 +119,21 @@ export default function TruncTip() {
       el.setAttribute("aria-describedby", tip.id);
     }
 
+    // 触屏没有悬停：点一下被截的字出全文，点别处（pointerdown）、滚动就收。挂在 click 上，划屏和长按选字不会触发
+    let 指触 = false;
+    function 按(e: PointerEvent) {
+      指触 = e.pointerType === "touch";
+      收();
+    }
+    function 点(e: MouseEvent) {
+      if (!指触) return;
+      const t = e.target as Element;
+      const el = 找截了的(t);
+      // 链接、按钮、可点的行：点了是去办事的，不抢
+      if (!el || t.closest(可点的) || getComputedStyle(t).cursor === "pointer") return;
+      当前 = el;
+      出(el);
+    }
     function 进(e: PointerEvent) {
       if (e.pointerType === "touch") return;
       const el = 找截了的(e.target as Element);
@@ -135,7 +153,8 @@ export default function TruncTip() {
 
     document.addEventListener("pointerover", 进);
     document.addEventListener("pointerout", 离);
-    document.addEventListener("pointerdown", 收, true);
+    document.addEventListener("pointerdown", 按, true);
+    document.addEventListener("click", 点, true);
     document.addEventListener("keydown", 键);
     window.addEventListener("scroll", 收, true);
     window.addEventListener("blur", 收);
@@ -143,7 +162,8 @@ export default function TruncTip() {
       收();
       document.removeEventListener("pointerover", 进);
       document.removeEventListener("pointerout", 离);
-      document.removeEventListener("pointerdown", 收, true);
+      document.removeEventListener("pointerdown", 按, true);
+      document.removeEventListener("click", 点, true);
       document.removeEventListener("keydown", 键);
       window.removeEventListener("scroll", 收, true);
       window.removeEventListener("blur", 收);

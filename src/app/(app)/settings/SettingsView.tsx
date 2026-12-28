@@ -49,6 +49,7 @@ import { 没存数, 清没存, 订阅没存, 脏键们 } from "@/lib/settings-di
 import { PermTab, RulesTab } from "./IdentityTabs";
 import { 段头位, SwitchLastProvider, SettingsBack, useSegList } from "./SegExtras";
 import HolidayCard from "./HolidayCard";
+import ImportantDaysCard from "./ImportantDaysCard";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
 import type { BusinessConfig } from "@/lib/business-config";
 import type { AiUsage } from "@/lib/ai-usage";
@@ -271,7 +272,7 @@ export default function SettingsView({
     ...(组织架构 && (组织架构.能改 || 组织架构.功能开关) ? [{ key: "feishu", label: "飞书通讯录与推送", children: <OrgTab value={组织架构} 段="feishu" /> }] : []),
     // AI 接入、业务配置全团队一份，只有老板（企业版：总管理）改；企业版管理员只读看，控件整栏灰掉（服务端 requireAdmin 另外拦）
     ...(isAdmin ? [{ key: "ai", label: "AI 与录音点评", children: <><ConfigProvider componentDisabled={只读}><AiSettingsTab llm={llm} usage={aiUsage} 用量明细={用量明细} 企业版={企业版} />{企业版 && <RecordingStarCard />}{企业版 && <CoachDeskCard />}{企业版 && <SkillScoreCard />}</ConfigProvider>{组织架构 && <OrgTab value={组织架构} 段="ai" />}</> }] : []),
-    ...(isAdmin ? [{ key: "business", label: "业务基础", children: <ConfigProvider componentDisabled={只读}><BusinessSettingsTab value={business} 多人={users.filter((u) => u.active).length > 1} 企业版={企业版} /></ConfigProvider> }] : []),
+    ...(isAdmin ? [{ key: "business", label: "业务基础", children: <ConfigProvider componentDisabled={只读}><BusinessSettingsTab value={business} 多人={users.filter((u) => u.active).length > 1} 企业版={企业版} />{企业版 && <ImportantDaysCard />}</ConfigProvider> }] : []),
     ...(项目设置 || 企业选项块 ? [{ key: "dicts", label: "下拉选项", children: <>{项目设置 && <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="dicts" />}{企业选项块 && <EntDictSection value={企业选项块} 分配在别处={!!组织架构} />}</> }] : []),
     ...(组织架构 ? [{ key: "lead", label: "线索分配", children: <OrgTab value={组织架构} 段="lead" 插槽={{ 分配方式: 企业选项块 && <AssignUseSection value={企业选项块} />, 节假日: 企业版 && <ConfigProvider componentDisabled={只读}><HolidayCard /></ConfigProvider> }} /> }] : []),
     ...(项目设置 ? [

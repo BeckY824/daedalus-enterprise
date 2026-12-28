@@ -9,8 +9,10 @@ import { 公海名字例外 } from "@/lib/search-keyword";
 import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 项目客户挡 } from "./pool-line-filter";
 import { 看得到的客户, 露客户 } from "@/lib/project/db";
 import type { BusinessConfig } from "../business-config";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 关联们, 编译, 用到的公海名字, 公海名字键, type 名映射, type 条件, type 查询规格 } from "./query";
 import { 各关联 } from "./name-conditions";
 
@@ -131,13 +133,41 @@ export type 问到的 = {
   不是这位客户的?: { 名: string; 话: string };
 };
 
+const 按项目名筛 = (规格: 查询规格) => 各关联(规格).some((关) => 关.条件.some((c) => 关联们[关.路径].到 === "项目" && c.字段 === "名称" && 是指名(c)));
+const 按客户名筛 = (规格: 查询规格) => 各关联(规格).some((关) => 关.条件.some((c) => 是客户名(关.路径, c)));
+/** 问回款本来就会说的词：整个名字只由这些拼成的不认，不然问总数也会被退 */
+const 普通词 = /回款|到账|收款|总共|一共|合计|总计|总额|金额|多少|本月|这个月|上个月|今年|去年|项目|客户|公司|订单|全部|所有/g;
+
+/**
+ * 查回款没按名字筛、原话里却点了一个看得到的项目 / 客户（模型漏带了）：不给数，让它带上条件再查。一轮只退一次（T-1245）。
+ * 说了两个只带了一个的照带了的查，不退。名单只取看得到的项目和看得到名字的客户（公海打码的不比），退不退回试不出别人的名字在不在
+ */
+export async function 漏带名字(规格: 查询规格, ctx: { userId: string; 问题?: string; 回款退过?: boolean }, 口: AI口, 有页面范围: boolean) {
+  const 问 = ctx.问题?.toLowerCase();
+  if (!问 || ctx.回款退过 || 有页面范围 || 规格.表 !== "项目回款" || 按项目名筛(规格) || 按客户名筛(规格)) return null;
+  const 行 = await prisma.project.findMany({ where: 口.项目(), select: { name: true, customerId: true, ownerId: true, pooledAt: true, customer: { select: 显名列 } } });
+  const [在公海, 可见] = [await 在公海的客户们(行.map((p) => p.customerId)), await 看得到的客户(行.map((p) => p.customerId))];
+  const 提到 = (名: string) => 名.length >= 2 && 名.replace(普通词, "").length >= 2 && 问.includes(名.toLowerCase());
+  // 取最长的那个：短名字常是长名字的一截
+  const 中 = 行.filter((p) => !在公海.has(p.customerId)).flatMap((p) => [
+    { 字段: "项目名称", 名: p.name, 客户id: p.customerId },
+    ...(露客户({ id: ctx.userId }, p, 可见) ? [p.customer.name, p.customer.shortName].map((名) => ({ 字段: "客户名称", 名: 名 ?? "", 客户id: p.customerId })) : []),
+  ]).map((x) => ({ ...x, 名: x.名.trim() })).filter((x) => 提到(x.名)).sort((a, b) => b.名.length - a.名.length)[0];
+  if (!中) return null;
+  ctx.回款退过 = true;
+  const 显 = (await 名字打码器(ctx.userId)).名(中.名, 中.客户id); // 这位看要打码的，话里不写全名
+  const 条件 = 显 === 中.名 ? `「${中.字段}」包含「${中.名}」` : `「${中.字段}」包含原话里写的那个名字`;
+  return { summary: "要带上条件再查", data: { 没给数: `原话里提到了「${显}」，这次查回款没有按它筛，所以没给数。带上条件${条件}再查一次；用户问的不是它（确实要全部的），就原样再查一次。不要直接回答，也不要说没有回款` } };
+}
+
 /** 按项目名 / 客户名查时，对上了哪几个看得到的项目；两样都没写 = undefined */
 export async function 问到的项目(规格: 查询规格, userId: string, b: BusinessConfig, 口: AI口, 仅创: Parameters<typeof 仅创建人条件>[1], 映射: 名映射): Promise<问到的 | undefined> {
   const 们 = 各关联(规格);
-  const 按项目名 = 们.some((关) => 关.条件.some((c) => 关联们[关.路径].到 === "项目" && c.字段 === "名称" && 是指名(c)));
-  if (!按项目名 && !们.some((关) => 关.条件.some((c) => 是客户名(关.路径, c)))) return undefined;
+  const 按项目名 = 按项目名筛(规格);
+  if (!按项目名 && !按客户名筛(规格)) return undefined;
   const 段 = 名下段(们, b, 映射);
-  const where = 口.项目({ AND: 段 });
+  const 非别线 = await 非别线公海客户条件(userId); // 客户在别线公海、不是本人负责的项目不进分项、几个项目的合计（T-1388）
+  const where = 口.项目({ AND: [...段, ...(非别线 ? [项目客户挡(非别线, userId)] : [])] });
   const 行 = await prisma.project.findMany({ where, select: { id: true, name: true, phase: true, customerId: true, ownerId: true, pooledAt: true, customer: { select: 显名列 } }, orderBy: [{ name: "asc" }, { id: "asc" }], take: 最多项目 });
   const 藏 = 仅创.size ? new Set((await prisma.project.findMany({ where: { AND: [where, 仅创建人条件({ id: userId }, 仅创)] }, select: { id: true } })).map((p) => p.id)) : new Set<string>();
   const [在公海, 可见] = [await 在公海的客户们(行.map((p) => p.customerId)), await 看得到的客户(行.map((p) => p.customerId))];

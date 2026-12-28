@@ -484,6 +484,21 @@ describe("出口 C 遇沉睡客户", () => {
     expect(撞.some((h) => h.result.includes("小红书|笔记"))).toBe(true);
   });
 
+  it("换人分支：渠道名带手机号，写进沟通的打码（T-1258）", async () => {
+    const x = await 出口场();
+    const 号渠道 = await prisma.channel.create({ data: { name: "小红书|13900001234", channelOwnerId: x.市场.id } });
+    await 开开关();
+    await 沉睡着();
+    当(x.市场);
+    忘掉企业版范围();
+    expect(await 出口C建线索("手机号", 号码, { ...沟通 }, { 渠道: 号渠道.id, 对接人: { 撞上的: true } })).toMatchObject({ ok: true, 没建: true });
+    忘掉企业版范围();
+    await 等通知推完();
+    const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: x.客户.id } });
+    expect(f.content).toContain("渠道：小红书|139****1234");
+    expect(f.content).not.toContain("13900001234");
+  });
+
   it("换人分支缺渠道：同原流程报错、什么都不换", async () => {
     const x = await 出口场();
     await 开开关();

@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 vi.mock("@/lib/enterprise/switch", async (原) => ({ ...(await 原<object>()), 企业版: () => true }));
 import { 名字写前把关, 认回打码名, type 名字读 } from "@/lib/enterprise/name-restore";
 import { 名字号打码, 名字里逐个号码, 名字号规整 } from "@/lib/name-phone";
+import { 公海名打码 } from "@/lib/pool-phone-mask";
 const [甲, 乙, 丙, 同] = ["13811115678", "13822225678", "13833335678", "138****5678"];
 type 库 = { 自?: Record<string, unknown>; 客?: Record<string, unknown>; 联?: string[]; 项?: string[] };
 const 读 = (m: string, k: 库): 名字读 => {
@@ -71,4 +72,32 @@ it("各种写法的号两三个一起，打码后原样交回：号都还是原�
     if (!尾 && g !== t) 坏.push(`${t} → ${g}`);
   }
   expect(坏.slice(0, 5)).toEqual([]);
+});
+
+describe("换回：加字、加空格、同一号两种写法（T-1340）", () => {
+  const [A, M, B] = ["02112345678", "13900001111", "02198765678"];
+  it("两个同区号座机夹一个手机号，句尾加字：三个号都换回原来那个", async () => {
+    const title = `回访 ${A} 和 ${M} 再 ${B}`, 码 = 公海名打码(title, true);
+    expect(码).not.toContain(A);
+    expect(await 写("Task", "title", `${码}，明天`, { 自: { title } })).toBe(`${title}，明天`);
+  });
+  it("两个号打码后一样，中间只多个空格：能存不错位；对调照旧拒", async () => {
+    const [甲号, 乙号] = ["13900001111", "13900021111"], 码 = "139****1111";
+    const 自 = { title: `张 ${甲号}，李 ${乙号}` };
+    expect(await 写("Task", "title", `张 ${码}， 李 ${码}`, { 自 })).toBe(`张 ${甲号}， 李 ${乙号}`);
+    expect(await 写("Task", "title", `李 ${码}， 张 ${码}`, { 自 })).toBe(拒);
+  });
+  it("客户名里另有一个号打码后和自己的一样：抄客户名进来加字，拒，不换成自己的号", async () => {
+    const [自号, 客号] = ["02112345678", "02198765678"];
+    const 客名 = `张 13900001111 李 ${客号} 王 13900021111`;
+    const 改 = `${公海名打码(客名, true)}，明天`;
+    expect(await 写("Task", "title", 改, { 自: { title: `张 ${自号}` }, 客: { name: 客名 } })).toBe(拒);
+    // 自己那条原样加字照旧能存
+    const 码 = 公海名打码(`张 ${自号}`, true);
+    expect(await 写("Task", "title", `${码}，明天`, { 自: { title: `张 ${自号}` }, 客: { name: 客名 } })).toBe(`张 ${自号}，明天`);
+  });
+  it("同一号出现两次、原写法不同：各换回各的写法", async () => {
+    const title = "电话 139-0000-1111 微信 13900001111";
+    expect(await 写("Task", "title", `${名字号打码(title)}，明天`, { 自: { title } })).toBe(`${title}，明天`);
+  });
 });

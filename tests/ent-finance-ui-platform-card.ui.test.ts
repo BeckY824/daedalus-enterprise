@@ -42,6 +42,19 @@ const 调 = (p: Page): Promise<unknown[][]> => p.evaluate(() => (window as unkno
 const 钮 = (p: Page, 名: RegExp) => p.getByTestId("platform-card").getByRole("button", { name: 名 });
 const 格 = (p: Page) => p.getByTestId("platform-form").locator("input.ant-input-number-input, input.ant-input").last();
 
+const 左到右 = (l: import("playwright").Locator) => l.locator(".ant-btn").evaluateAll((els) => els.map((e) => ({ r: e.getBoundingClientRect(), 字: e.textContent!.replace(/\s/g, "") })).sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left).map((x) => x.字));
+
+describe("钮序", () => {
+  it("次钮在左、主钮在右：顶部操作行和确认取消框", async () => {
+    const p = await 页({ 能填: true, 能改留下: true, 能确认取消: true });
+    const 卡 = p.getByTestId("platform-card");
+    expect(await 左到右(卡.locator(".plat-acts").first())).toEqual(["改订单金额", "改留下金额", "确认取消"]);
+    await 钮(p, /确认取消/).click();
+    expect(await 左到右(p.getByTestId("platform-form").locator(".plat-acts"))).toEqual(["返回", "确认取消"]);
+    await p.close();
+  });
+});
+
 describe("平台单卡返修3", () => {
   it("确认退货成了、新样子还没回来：钮一直转、再点不发第二次；回来才停", async () => {
     const p = await 页({ 批: { 结清: false, 批次id: "b1" }, 退货: { amount: 5, currency: "CNY", 已确认: false }, 能确认退货: true });

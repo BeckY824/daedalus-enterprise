@@ -552,6 +552,26 @@ for (const 宽 of [390, 1024, 1280, 1366]) {
   }, 60_000);
 }
 
+it("390px 交付卡「已备货」手上点不了（T-1414）：下拉里灰着，面板底下写现在该谁办，点了不发请求", async () => {
+  const { page, errors } = await open(true, 390);
+  try {
+    const 话 = "等生产管理点「货已备好」";
+    await page.evaluate((v) => (window as unknown as { __over: (x: object) => void }).__over({ 备货物流: { 备货状态: "生产中", 备货选项: [{ value: "生产中", label: "生产中" }, { value: "已备货", label: "已备货", disabled: true }], 备货去哪: v, 物流状态: { 值: null, 选项: ["待发货"] }, 物流单号: null } }), 话);
+    const 编辑们 = () => page.evaluate(() => ((window as unknown as { __编辑?: unknown[] }).__编辑 ?? []).length);
+    const 卡 = page.locator(".ant-card").filter({ has: page.locator(".ant-card-head-title", { hasText: /^交付$/ }) }).first();
+    const 前 = await 编辑们();
+    await 卡.getByRole("button", { name: "改备货状态", exact: true }).click();
+    const 面板 = page.locator(".ant-select-dropdown:visible");
+    await 面板.locator(".stock-where", { hasText: 话 }).waitFor();
+    const 项 = 面板.locator(".ant-select-item-option").filter({ hasText: "已备货" });
+    expect(await 项.getAttribute("class")).toContain("ant-select-item-option-disabled");
+    await 项.click({ force: true });
+    expect(await 编辑们()).toBe(前);
+    expect(await 面板.locator(".stock-where").evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
 for (const 宽 of [390, 1366]) {
   it(`${宽}px 物流状态「运输中」时物流单号必填（审查 11-25）：单号空着选运输中不发请求、状态格回原值，焦点带到单号格，单号存时一起改运输中；Esc 不改；服务端拒了下拉回原值、原因看得到`, async () => {
     const { page, errors } = await open(true, 宽);
@@ -1150,6 +1170,29 @@ for (const 宽 of [1280, 390]) {
     } finally { await 无.page.close(); }
   });
 }
+
+it("订单停在「签订合同」终止后：改回进程第一项是「签订合同」；正常单不多这一项（T-1375）", async () => {
+  const { page } = await open(true);
+  try {
+    const 项 = async (node: string) => {
+      await page.evaluate((n) => (window as unknown as { __over: (x: object) => void }).__over({ node: n, result: "异常状态" }), node);
+      await page.getByRole("button", { name: "改回进程" }).click();
+      await page.getByRole("menuitem").first().waitFor();
+      return page.getByRole("menuitem").allInnerTexts();
+    };
+    const 正常 = await 项("生产备货");
+    expect(正常.join()).not.toContain("签订合同");
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    const 停 = await 项("签订合同");
+    expect(停[0]).toContain("签订合同");
+    expect(停.length).toBe(正常.length + 1);
+    await page.getByRole("menuitem").first().click();
+    const 确认 = page.getByRole("dialog").getByRole("button", { name: /确\s*定|改\s*回|确\s*认/ });
+    if (await 确认.count()) await 确认.first().click();
+    await expect.poll(() => 改节点记录(page)).toContain("签订合同");
+  } finally { await page.close(); }
+});
 
 /** 「将来的某一天」：以当下为基准加一年，不写死日历日期 */
 const 将来日 = () => 北京日期(365);
@@ -2839,7 +2882,7 @@ it("dt.stage：必填齐了完成节点一步推（不开框），推完底部�
     expect(两次[1][1]).toEqual({ phase: "线索", node: "潜客培育", result: null });
     expect(两次[1][1].node).not.toBe(两次[0][1].node);
     // 撤销带「期望现在在哪」= 刚推到的那一格（被人改过就不撤），和被清掉的下一步
-    expect(两次[1][3]).toEqual({ 期望在: 两次[0][1], 下一步: { 文字: "推之前的下一步", 时间: null } });
+    expect(两次[1][3]).toEqual({ 期望在: 两次[0][1], 是撤销: true, 下一步: { 文字: "推之前的下一步", 时间: null } });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -3239,7 +3282,7 @@ it.each([375, 1366])("记一条沟通顺带自动推了一格（11-20）%ipx：�
     expect(框.x + 框.width).toBeLessThanOrEqual(w + 1);
     await 条.getByRole("button", { name: "撤销" }).click();
     await page.waitForFunction(() => Reflect.get(window, "__改节点"));
-    expect(await page.evaluate(() => (Reflect.get(window, "__改节点") as unknown[][])[0])).toEqual(["p1", { phase: "订单", node: "生产备货", result: null }, null, { 期望在: { phase: "订单", node: "物流运输", result: null }, 下一步: { 文字: "周五前发货", 时间: null } }]);
+    expect(await page.evaluate(() => (Reflect.get(window, "__改节点") as unknown[][])[0])).toEqual(["p1", { phase: "订单", node: "生产备货", result: null }, null, { 是撤销: true, 期望在: { phase: "订单", node: "物流运输", result: null }, 下一步: { 文字: "周五前发货", 时间: null } }]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

@@ -294,6 +294,14 @@ describe("确认 / 拒绝", () => {
     expect(await raw.entLeadAssign.count({ where: { projectId: b } })).toBe(1);
   });
 
+  it("T-1430：跨负责人确认并完，下一步也带到留下的项目", async () => {
+    const { a, b } = await 一对();
+    await raw.project.update({ where: { id: b }, data: { nextStepText: "寄样品" } });
+    const id = await 请(a, b);
+    expect(await 处理跨并申请(prisma, id, 销管, "确认", { 现在: new Date(周五下午.getTime() + 3600e3) })).toMatchObject({ ok: true });
+    expect((await 项(a)).nextStepText).toBe("寄样品");
+  });
+
   it("条线总管理也能确认；自己新建的（没占过名额）不记待补", async () => {
     const { a, b } = await 一对();
     const id = await 请(a, b);

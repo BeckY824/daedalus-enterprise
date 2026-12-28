@@ -10,6 +10,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
 import { 取消类别 } from "./states";
+import { 能核取消 } from "./cancel-pending";
 import { 看得到金额 } from "../fee-values";
 import { 财务名单们 } from "../finance-required-db";
 import { 财务板块开着 } from "./switch";
@@ -18,13 +19,14 @@ import { 看全部 } from "@/lib/team-scope";
 import { 财务收件 } from "./finance-send";
 import { 分 } from "./money";
 import { 原到账编号 } from "./money";
+import { 查同款退款, 同款退款话, type 同款退款 } from "./refund-dup";
 import { 老单吗 } from "./stage-db";
 import { 读能退, 缺话 } from "./stage-view-db";
 import { 退款话, type 退款操作人 } from "./refund-db";
 import { 退款办结 } from "@/lib/enterprise/notice-settle";
 
 type Tx = Prisma.TransactionClient;
-type 结果 = { ok: true; projectId: string } | { ok: false; error: string };
+type 结果 = { ok: true; projectId: string } | { ok: false; error: string; 同款?: 同款退款 };
 const 拒 = (error: string) => ({ ok: false as const, error });
 export const 登记话 = {
   只登记: "只有项目负责人、财务和系统管理员能登记退款",
@@ -34,19 +36,21 @@ export const 登记话 = {
   币种不对: "币种要和那笔到账一样",
   平台单: "平台单不在这里退款",
   超了: "超过了现在能退的金额",
+  别单在等: "超过了现在能退的金额：已经有退款单在等财务确认，占着这份多收",
   登记过: "这笔已经登记过一张退款，等财务确认，不会再多出一张",
   变更不对: "这次合同变更不能用来退款，刷新再看",
+  先核: "先请财务核留下多少",
   别人先点: "已经被别人处理了，刷新看看",
 } as const;
 
-export type 退款申请 = { paymentId?: unknown; amount?: unknown; currency?: unknown; reason?: unknown; contractChangeId?: unknown };
+export type 退款申请 = { paymentId?: unknown; amount?: unknown; currency?: unknown; reason?: unknown; contractChangeId?: unknown; /** 点过「照记」：看过的那几张同款单的 id（refund-dup.ts） */ 照记?: unknown };
 
 const 理原因 = (x: unknown): string | null => { const s = typeof x === "string" ? x.trim() : ""; return s && [...s].length <= 200 ? s : null; };
 /** 这次改合同是往下减钱的 */
 export const 是减款 = (c: { kind: string; oldAmount: number | null; newAmount: number | null }): boolean =>
   c.kind === "作废" || (c.kind === "补充协议" ? (c.newAmount ?? 0) < 0 : c.newAmount != null && c.oldAmount != null && c.newAmount < c.oldAmount);
 export { 取消类别 };
-export const 已取消项目 = (p: { result: string | null; exceptionCategoryId: string | null }): boolean => p.result === "异常状态" && 取消类别.includes(p.exceptionCategoryId ?? "");
+export const 已取消项目 = (p: { result: string | null; exceptionCategoryId: string | null }): boolean => p.result === "丢单" || (p.result === "异常状态" && 取消类别.includes(p.exceptionCategoryId ?? ""));
 
 const 记日志 = (tx: Tx, me: 退款操作人, action: string, p: { id: string; name: string }, 话: string, 记: object, at: Date) =>
   tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, at, summary: `${话}（${p.name}）`, detail: JSON.stringify(记) } });
@@ -82,7 +86,7 @@ export async function 发起退款(me: 退款操作人, projectId: string, x: �
       const c = await tx.entContractChange.findFirst({ where: { id: 变更id, projectId: id, status: "已生效" }, select: { kind: true, oldAmount: true, newAmount: true } });
       if (!c || !是减款(c)) return 拒(登记话.变更不对);
     }
-    const 占 = await tx.entRefund.findMany({ where: { projectId: id, status: "待确认" }, select: { paymentId: true, amount: true, currency: true } });
+    const 占 = await tx.entRefund.findMany({ where: { projectId: id, status: "待确认" }, select: { id: true, paymentId: true, amount: true, currency: true, byUserId: true, createdAt: true } });
     const 盖 = await 读能退(tx, id, 老);
     const 能 = 盖?.({ paymentId, amount, currency }, 占) ?? "不够";
     if (能 !== "够") {
@@ -90,8 +94,13 @@ export async function 发起退款(me: 退款操作人, projectId: string, x: �
       const 在等 = 占.filter((x) => 原到账编号(x.paymentId) === 原到账编号(paymentId));
       const 重复 = 能 === "不够" && 在等.length > 0 && 盖?.({ paymentId, amount, currency }, 占.filter((x) => !在等.includes(x))) === "够"
         && (在等.some((x) => 分(x.amount) === 分(amount)) || 盖({ paymentId, amount: 0.01, currency }, 占) !== "够");
-      return 拒(重复 ? 登记话.登记过 : 能 === "不够" ? 登记话.超了 : 缺话(能)!);
+      // 换了另一笔到账点同一份多收：说明已经有单在等
+      const 别单 = 能 === "不够" && !在等.length && 占.length > 0 && 盖?.({ paymentId, amount, currency }) === "够";
+      if (能 === "不够" && p.result === "丢单" && f?.cancelStatus !== "已核" && await 能核取消(id, tx)) return 拒(登记话.先核);
+      return 拒(重复 ? 登记话.登记过 : 别单 ? 登记话.别单在等 : 能 === "不够" ? 登记话.超了 : 缺话(能)!);
     }
+    const 同款 = await 查同款退款(tx, 占, { paymentId, amount }, x.照记);
+    if (同款) return { ok: false, error: 同款退款话(同款), 同款 };
     const kind = 变更id ? "减合同" : 已取消项目(p) || f?.cancelStatus === "已核" ? "取消订单" : "退多付";
     const r = await tx.entRefund.create({ data: { projectId: id, kind, paymentId, contractChangeId: 变更id, amount, currency, reason, byUserId: me.id } });
     单号 = r.id;

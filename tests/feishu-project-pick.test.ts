@@ -967,7 +967,7 @@ describe("T-0440 写成后出错：按入站行上的跟进编号认", () => {
   const 试 = async (草: unknown) => {
     await 建项目("项目甲");
     const { 行 } = await 选人行();
-    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { draftJson: JSON.stringify(草) } });
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { draftJson: JSON.stringify(草), receivedAt: new Date(固定钟 - 60_000) } }); // 收到时刻跟注入的钟走，不落到「未来」
     const 一 = () => 以谁的身份(我, () => 挑客户写入({ id: 我 } as never, 行.id, 客户).then((r) => r, (e: Error) => ({ 抛: e.message })));
     坏();
     const r1 = await 一(); const r2 = await 一();

@@ -87,6 +87,17 @@ describe("验算表对上页面合计", () => {
     const d = await 读();
     expect([d.尾款未收, d.质保金未收]).toEqual([0, 10]);
   });
+  it("合同全作废还没重签：尾款、质保金都不算欠着，段上写「合同已作废」；重签后照旧算", async () => {
+    const a = await 单();
+    await 段(a, 1, 90); await 段(a, 2, 10, { retention: true });
+    const 旧 = await 合同(a, 100);
+    expect(await 读()).toMatchObject({ 尾款未收: 90, 质保金未收: 10 });
+    await prisma.entProjectContract.update({ where: { id: 旧.id }, data: { status: "已作废", voidedAt: 今 } });
+    expect(await 读()).toMatchObject({ 尾款未收: 0, 质保金未收: 0 });
+    expect((await 行(a)).段.map((s) => [s.到账, s.开票])).toEqual([["合同已作废", null], ["合同已作废", null]]);
+    await 合同(a, 100);
+    expect(await 读()).toMatchObject({ 尾款未收: 90, 质保金未收: 10 });
+  });
   it("改成 80 退款前 / 退 10 以后", async () => {
     const p = await 单(); await 合同(p, 80); const 款 = await 到账(p, 90);
     let d = await 读();

@@ -8,6 +8,7 @@
  *   - 批次表里只有编号和值：plan = 步骤，note = 没写成的，report = 数目和没打算写的格、行，finishedAt = 最近一次进度（写完后就是写完时刻），mapping = 执行号。没有客户名、订单名、备注。
  */
 import { 红冲清零号们 } from "./red-zero";
+import { 照记的红字, type 照记红字 } from "./recon-red";
 import { randomUUID } from "node:crypto";
 import type { EntImportBatch, Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -121,7 +122,7 @@ export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开
 
 // ---------------------------------------------------------------- 写
 
-export type 写结果 = { ok: true; 批次Id: string; 完了: boolean; 写成步: number; 总步: number; 没写: 没成[]; 固定了: number; 预演会固定: number; /** 预演说会固定、写完没固定的单（没写完 = 空）；原因看 没写 */ 没固定: string[]; 另没写: 另没写 } | (错 & { /** 这一批现在不许接着写，再点也一样（接着写拒话） */ 不能写?: true });
+export type 写结果 = { ok: true; 批次Id: string; 完了: boolean; 写成步: number; 总步: number; 没写: 没成[]; 固定了: number; 预演会固定: number; /** 预演说会固定、写完没固定的单（没写完 = 空）；原因看 没写 */ 没固定: string[]; 另没写: 另没写; /** 照记了、但原票已作废的红字（T-1396） */ 红字们: 照记红字[] } | (错 & { /** 这一批现在不许接着写，再点也一样（接着写拒话） */ 不能写?: true });
 
 /** 能不能接着做这一批：导入的人本人或系统管理员 */
 async function 找批(me: 操作人, id: string): Promise<{ b: EntImportBatch; 管: boolean } | 错> {
@@ -230,7 +231,8 @@ async function 写的结果(批次Id: string): Promise<写结果> {
   const b = await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } });
   const 报告 = 解<批报告 | null>(b.report, null)!;
   const { 格们, 行们 } = 报告.另没写 ?? { 格们: [], 行们: [] };
-  return { ok: true, 批次Id, 完了: b.status !== "applying", 写成步: b.updated, 总步: b.total, 没写: 列出(解<步[]>(b.plan, []), 解(b.note, [])), 固定了: 报告.固定了, 预演会固定: 报告.预演.会固定, 没固定: 报告.没固定 ?? [], 另没写: { 格: 格们.length, 行: 行们.length, 格们, 行们 } };
+  const 步们 = 解<步[]>(b.plan, []);
+  return { ok: true, 红字们: await 照记的红字(批次Id, 步们), 批次Id, 完了: b.status !== "applying", 写成步: b.updated, 总步: b.total, 没写: 列出(步们, 解(b.note, [])), 固定了: 报告.固定了, 预演会固定: 报告.预演.会固定, 没固定: 报告.没固定 ?? [], 另没写: { 格: 格们.length, 行: 行们.length, 格们, 行们 } };
 }
 
 // ---------------------------------------------------------------- 撤

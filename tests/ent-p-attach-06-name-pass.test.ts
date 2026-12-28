@@ -19,6 +19,7 @@ import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 客户名查重, 名撞说法, 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
 import { saveCustomer } from "@/app/(app)/customers/actions";
@@ -80,7 +81,7 @@ describe("P-挂靠-06 批准后名字查重（E-1513 改口径：同名不再放
     const 二 = await prisma.customer.create({ data: { name: "编的客户甲", phone: "", salesOwnerId: 录入人, createdAt: new Date(Date.now() - 200 * 864e5) } });
     await 同名别人();
     const r = await 客户名查重(录入人, null, "编的客户甲");
-    expect(r).toMatchObject({ 我名下: { 客户id, 同名们: [客户id, 二.id] } });
+    expect(r).toMatchObject({ 我名下: { 客户id, 同名们: { 们: [{ id: 客户id }, { id: 二.id }], 共: 2 } } });
     expect(名撞说法(r!)).toContain("你名下已有 2 位同名客户");
   });
   it("批准后：别人名下另一位同名客户（不是这个号码的）也拦，且先露出建档最早的那位", async () => {
@@ -154,5 +155,51 @@ describe("P-挂靠-06 浏览器直调 saveCustomer：多传的第 4 个参数不
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toMatch(/名重复|名下已有/);
     expect(await prisma.customer.count({ where: { name: "编的客户甲" } })).toBe(1);
+  });
+});
+
+describe("T-1268 我名下几位同名：查重直接带回公司和脱敏号码", () => {
+  const 建 = (name: string, 天前: number, { phone, ...补 }: { phone?: string; school?: string; customerNo?: number } = {}) => prisma.customer.create({ data: { name, phone: "", salesOwnerId: 录入人, createdAt: new Date(Date.now() - 天前 * 864e5), ...补, ...(phone ? { contacts: { create: { name: "", phone, isPrimary: true } } } : {}) } });
+  const 同名们 = async (读的我 = 录入人) => {
+    const r = await 客户名查重(录入人, 读的我, "编的客户丁");
+    return r && "我名下" in r ? r.我名下.同名们 : undefined;
+  };
+  it("名字中间空格写法不同的两位都列出，各带公司和脱敏号码", async () => {
+    await setSetting(规则.字段权限.key, true);
+    await setSetting(字段权限key, { 电话: { sales: "藏" } });
+    const 一 = await 建("编的客户丁", 20, { school: "编的公司一", phone: "13900000001" });
+    const 二 = await 建("编的 客户丁", 10, { school: "编的公司二", phone: "13900000002" });
+    const r = await 同名们();
+    expect(r?.共).toBe(2);
+    expect(r?.们.map((x) => x.id)).toEqual([一.id, 二.id]);
+    for (const [i, 公司] of ["编的公司一", "编的公司二"].entries()) {
+      expect(r!.们[i].附注).toContain(`${公司} · `);
+      expect(r!.们[i].附注).toContain("*");
+      expect(r!.们[i].附注).not.toContain(`1390000000${i + 1}`);
+    }
+  });
+  it("超过 20 位：带回建档最早的 20 位，共写实数", async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 23; i++) ids.push((await 建("编的客户丁", 100 - i)).id);
+    const r = await 同名们();
+    expect(r?.们.map((x) => x.id)).toEqual(ids.slice(0, 20));
+    expect(r?.共).toBe(23);
+  });
+  it("同名的没有号码：写「没留号码」", async () => {
+    await 建("编的客户丁", 20, { school: "编的公司一" });
+    await 建("编的客户丁", 10);
+    expect((await 同名们())?.们.map((x) => x.附注)).toEqual(["编的公司一 · 没留号码", "没留号码"]);
+  });
+  it("本人看不到的：只给客户编号，不带公司和号码", async () => {
+    await 建("编的客户丁", 20, { school: "编的公司一", phone: "13900000001", customerNo: 71 });
+    await 建("编的客户丁", 10, { school: "编的公司二", phone: "13900000002", customerNo: 72 });
+    const r = await 同名们(负责人);
+    expect(r?.们.map((x) => [x.name, x.附注])).toEqual([["", "NO.00071"], ["", "NO.00072"]]);
+  });
+  it("公海客户名字里夹手机号：名字打码", async () => {
+    await prisma.customer.create({ data: { name: "编的客户戊13900000003", phone: "", salesOwnerId: 负责人, pool: { create: { userId: 负责人, reason: "" } } } });
+    const r = await 客户名查重(录入人, 录入人, "编的客户戊13900000003");
+    expect(r && "公海同名" in r).toBe(true);
+    expect(JSON.stringify(r)).not.toContain("13900000003");
   });
 });

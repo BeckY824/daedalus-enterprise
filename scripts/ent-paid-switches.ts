@@ -3,6 +3,7 @@
  * 9 键：guide-agent（首页引导助手）、mobile-bottom-nav（手机底栏）、attach-usage（附件占比）、onboarding-guide（新成员上手引导）、
  *   prebrief（战前速览）、review-card（项目复盘卡）、dedup-trace-card（查重留痕卡）、scene-pack（场景包）、home-paste-direct-write（粘贴聊天自动写跟进）。
  *   --含写前确认：再加第 10 键 home-paste-confirm-first（头几天建议同开，Even 可随时叫停）。
+ * 见面提醒单独打开，不在这里。
  * 不碰：feishu-inbound（飞书入站）、personal-export（个人资产导出）、AI 点数（本来就不是能力键）。库里这些键现在是什么就是什么，只在报告里列出。
  * 默认空跑（只读打开库，不写）。写入口径：库里这键已是 true = 跳过（幂等）；没有 / false / 坏值 = 写 true，并把「改前原文」记进 --log（jsonl）。
  * 回滚：--撤回 <批次号> --读日志 <原 jsonl>：只动「当前值仍是 true」的键，改回改前原文（改前没有这一键就删掉）；已不是 true 的跳过并列出。

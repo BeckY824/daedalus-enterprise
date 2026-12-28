@@ -4,6 +4,9 @@ import { 处理, type 请求 } from "@/lib/mcp/rpc";
 import { 认令牌 } from "@/lib/mcp/token";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { multiTenant } from "@/lib/tenant/context";
+import { 认钥匙 } from "@/lib/mcp/ent-keys";
+import { 代某人跑, type SessionUser } from "@/lib/auth";
+import { 企业版 } from "@/lib/enterprise/switch";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -36,8 +39,17 @@ export async function POST(req: Request) {
   if (multiTenant()) return 拒绝(404, "托管版不提供 MCP 接口");
 
   const 头 = req.headers.get("authorization") ?? "";
-  const who = await 认令牌(头.toLowerCase().startsWith("bearer ") ? 头.slice(7).trim() : null);
-  if (!who) return 拒绝(401, "要一个有效的 MCP 令牌：在「设置 → AI 接入」里生成，用 Authorization: Bearer 带上");
+  const 给的 = 头.toLowerCase().startsWith("bearer ") ? 头.slice(7).trim() : null;
+  let who: { id: string; name: string } | null = null;
+  // 企业版：按钥匙主人的身份跑，页面和 X³ 里认人的地方（字段权限、号码打码等）认到的都是他
+  let 本人: SessionUser | null = null;
+  if (企业版()) {
+    const 认 = await 认钥匙(给的);
+    if (!认.ok && 认.原因) return 拒绝(403, 认.原因);
+    if (认.ok) who = 本人 = 认.who;
+  } else who = await 认令牌(给的);
+  if (!who) return 拒绝(401, `要一个有效的 MCP 令牌：在「${企业版() ? "设置 → 个人资料 → 接外部 AI 工具" : "设置 → AI 接入"}」里生成，用 Authorization: Bearer 带上`);
+  const 身份 = who;
 
   let body: unknown;
   try {
@@ -56,7 +68,8 @@ export async function POST(req: Request) {
       continue;
     }
     // 企业版按组织看客户：令牌不走 cookie，这里告诉限定层是谁（别处这一句没作用）
-    const r = await 以谁的身份(who.id, () => 处理(m, who, version));
+    const 跑 = () => 以谁的身份(身份.id, () => 处理(m, 身份, version));
+    const r = await (本人 ? 代某人跑(本人, 跑) : 跑());
     if (r) 回应们.push(r);
   }
 

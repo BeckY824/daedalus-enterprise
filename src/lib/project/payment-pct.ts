@@ -1,5 +1,6 @@
 import { 订单展示金额含来源 } from "./order-amount";
 import { 原到账编号 } from "./finance-board/money";
+import { 合计文字, 按币种合计 } from "../currency";
 
 /**
  * 项目金额总览卡的回款%（纯函数，浏览器和服务端共用）：
@@ -75,7 +76,8 @@ export function 回款比(回款们: ReadonlyArray<{ amount: number; currency: s
 export type 已退款 = { paymentId: string; currency: string; amount: number };
 
 /**
- * 回款减掉已确认的退款，和财务总览「已收」一个口径（按币种各减各的）。
+ * 回款减掉已确认的退款，按币种各减各的。
+ * 这里含还没经财务确认的回款；财务总览「已收」只算确认过的，两边数可以不一样（待确认多少见 待确认字）。
  * 退款从它退的那一笔上减（那笔的汇率跟着走）；找不到原到账的单独排在最后、记负数。没有退款原样返回。
  */
 export function 减退款<T extends { id: string; amount: number; currency: string }>(回款们: T[], 退们: readonly 已退款[] | undefined): Array<T | { amount: number; currency: string }> {
@@ -84,4 +86,13 @@ export function 减退款<T extends { id: string; amount: number; currency: stri
   const 各笔 = 回款们.map((x) => ({ ...x, amount: (分(x.amount) - 退们.filter((r) => 原到账编号(r.paymentId) === x.id).reduce((s, r) => s + 分(r.amount), 0)) / 100 }));
   const 没主 = 退们.filter((r) => !回款们.some((x) => x.id === 原到账编号(r.paymentId)));
   return [...各笔, ...没主.map((r) => ({ amount: -r.amount, currency: r.currency }))];
+}
+
+/** 这笔还等财务确认。财务看过 只在财务确认开着时服务端才给（payment-db），没给 = 不算 */
+export const 待财务确认 = (x: { 财务看过?: boolean }) => x.财务看过 === false;
+
+/** 当前回款里待财务确认的部分，按币种各写各的；没有 = null */
+export function 待确认字(回款们: ReadonlyArray<{ amount: number; currency: string; 财务看过?: boolean }>): string | null {
+  const 待 = 回款们.filter(待财务确认);
+  return 待.length ? 合计文字(按币种合计(待, (x) => x.amount, (x) => x.currency)) : null;
 }

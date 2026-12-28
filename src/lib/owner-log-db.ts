@@ -236,8 +236,8 @@ export async function 公海客户原负责人是(db: Pick<Prisma.TransactionCli
  */
 export async function 公海客户放回人们(db: Pick<Prisma.TransactionClient, "customer">, 人们: string[], 限定客户?: string[], 现在: Date = new Date()): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
-  const 冷却内 = { is: { at: { gte: 冷却起点(现在) } } }; // E-978：进公海满 90 天的不算（他能领回、看得到）
   if (!人们.length || (限定客户 && !限定客户.length)) return 出;
+  const 冷却内 = { is: { at: { gte: 冷却起点(现在, (await (await import("@/lib/enterprise/return-cooldown-setting")).读冷却天数(db))) } } }; // E-978：进公海满冷却天数的不算（他能领回、看得到）
   for (const 人段 of 分片(人们, 400)) {
     if (限定客户) {
       for (const 客户段 of 分片(限定客户, 400)) {

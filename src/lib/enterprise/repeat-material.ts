@@ -5,6 +5,10 @@
  */
 export type 录入材料 = { 渠道?: string | null; 联系人?: string | null; 原文?: string | null };
 
+/** T-1274：原文带给负责人的上限；超了在确认卡上说一声 */
+export const 原文上限 = 2000;
+export const 原文超长 = (原文?: string | null) => (原文 ?? "").trim().length > 原文上限;
+
 export function 录入材料缺的(m: 录入材料 | undefined | null, 联系人免填?: boolean): string[] {
   const 空 = (x?: string | null) => !(x ?? "").trim();
   return [

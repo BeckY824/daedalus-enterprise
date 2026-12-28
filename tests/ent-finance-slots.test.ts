@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string } }));
@@ -88,6 +89,12 @@ beforeEach(async () => {
 afterEach(() => { 开票列表财务.delete(财务.id); vi.restoreAllMocks(); vi.unstubAllEnvs(); 刷(); });
 afterAll(async () => { await resetDb(); await prisma.$disconnect(); });
 
+describe("财务卡的懒加载", () => {
+  it("不走 next/dynamic（它按构建清单发预取，清单里缺文件就 404）", () => {
+    for (const f of ["FinanceSlots", "PriceJump", "lazyCard"]) expect(readFileSync(`src/app/(app)/projects/[id]/finance/${f}.tsx`, "utf8")).not.toMatch(/from "next\/dynamic"/);
+  });
+});
+
 describe("卡不在的提示", () => {
   it("只挂在顶上那一处，发货、参考底价在不在照数据给", () => {
     const 出 = (位: "顶上" | "合同后") => (FinanceSlots({ 位, projectId: "p1" }) as { props?: { children?: { type?: unknown; props?: unknown }[] } } | null)?.props?.children;
@@ -119,7 +126,8 @@ describe("开着、照旧拦", () => {
     const p = await 首款项目(); await 记回款(p.id);
     expect(await 推首款(p.id)).toMatchObject({ ok: false });
     expect((await 挂(p.id)).财务等待?.缺).toEqual(["首款回款财务确认"]);
-    expect((await 挂(p.id)).财务板块).toEqual({ 卡: { 建议成交价: expect.objectContaining({ 能看: true, 价: null }), 合同变更: expect.objectContaining({ 缺多合同: true, 可发起: false, 变更们: [] }), 开票申请: expect.objectContaining({ 意向: "还没定", 申请们: [] }), 合同补充: expect.objectContaining({ 能设无定金: true, 无定金: false }), 平台单: expect.objectContaining({ 平台单: false, 能标: true }), 付款阶段: expect.objectContaining({ 段们: [], 能改: true, 能冲: false, 能选多收: false }) } });
+    // 记过回款的单丢单要由财务核留下多少（T-1396）
+    expect((await 挂(p.id)).财务板块).toEqual({ 丢单要核: true, 卡: { 建议成交价: expect.objectContaining({ 能看: true, 价: null }), 合同变更: expect.objectContaining({ 缺多合同: true, 可发起: false, 变更们: [] }), 开票申请: expect.objectContaining({ 意向: "还没定", 申请们: [] }), 合同补充: expect.objectContaining({ 能设无定金: true, 无定金: false }), 平台单: expect.objectContaining({ 平台单: false, 能标: true }), 付款阶段: expect.objectContaining({ 段们: [], 能改: true, 能冲: false, 能选多收: false }) } });
     expect(await 点结清((await 结清项目()).id)).toMatchObject({ ok: false });
   });
   it.each([["平台单", { platformOrder: true }], ["无定金", { noDeposit: true }]])("%s：一笔回款都没有也能过首款，必填里的回款也不要", async (_, 标) => {
@@ -331,7 +339,7 @@ describe("设置", () => {
     await 提醒(); await 开(false);
     expect(await 设置页两道拦()).toEqual({}); expect(await 画()).toBe("");
     await 开(true); await 设("提醒", "照旧拦");
-    expect(await 设置页两道拦()).toEqual({ 财务两道拦: { 起作用: true, 拦法: { 首款到账: "提醒", 交付结清: "照旧拦" }, 低价: "附同意可继续" } });
+    expect(await 设置页两道拦()).toEqual({ 财务两道拦: { 起作用: true, 推进开: true, 拦法: { 首款到账: "提醒", 交付结清: "照旧拦" }, 低价: "附同意可继续" } });
     const h = await 画(); expect(h).toContain("首款没经财务确认时"); expect(h).toContain("结清时财务项没齐"); expect(h).not.toContain("现在不拦");
   });
   it("财务确认关着：真的不拦，设置页两行都写明「现在不拦」，不写照旧拦", async () => {
@@ -339,6 +347,22 @@ describe("设置", () => {
     const p = await 首款项目(); await 记回款(p.id);
     expect(await 推首款(p.id)).toMatchObject({ ok: true });
     const h = await 画(); expect(h.split("财务确认没打开，现在不拦").length - 1).toBe(2); expect(h).not.toContain("照旧拦");
+  });
+  it.each([
+    { 确认: true, 推进: true, 话: null },
+    { 确认: true, 推进: false, 话: "节点推进没打开，现在不拦" },
+    { 确认: false, 推进: true, 话: "财务确认没打开，现在不拦" },
+    { 确认: false, 推进: false, 话: "财务确认没打开，现在不拦" },
+  ])("财务确认 $确认、节点推进 $推进：两行写的和真拦不拦对得上", async ({ 确认, 推进, 话 }) => {
+    await 开(true); await 写能力开关("finance-proof", 确认); await 载();
+    await setSetting("orgRules", { ...推进规则, 节点推进: { ...推进规则.节点推进, 开: 推进 } });
+    // 底下那行「财务确认：…」跟天数一起出，天数在真页面上由 SettingsBody 拼
+    const 现 = (await 设置页两道拦()).财务两道拦;
+    const h = renderToStaticMarkup(createElement(FinanceGateMode, { 开着: true, ctx: { value: { 财务两道拦: { ...现, 天数: { 到期: 7, 验收: 15 }, 识别开: false } }, 能改: true, 忙: () => false } as never }));
+    expect(h.includes("照旧拦")).toBe(话 === null);
+    if (话) expect(h.split(话).length - 1).toBe(2);
+    else expect(h).not.toContain("现在不拦");
+    expect(h).toContain(`财务确认：${确认 ? "已打开" : "没打开"}`);
   });
 });
 

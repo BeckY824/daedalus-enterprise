@@ -1,5 +1,7 @@
 /**
  * 「普通单取消了、等财务确认」的唯一判定（T-1056）。财务待办、退款卡、确认取消动作和两个服务方脚本都走这里。
+ * 丢单（T-1396）同一套，只差一条：要有任一笔回款（没确认也算）才核；签过合同但没收过钱的不核。
+ *
  * 纯 JS、不带依赖：finance-inflight-count.mjs 直接用 node 跑。
  *
  * 算数要全中：
@@ -17,14 +19,16 @@ export const 签过或有钱SQL = `(p."contractAmount" > 0
 
 /** 回收站里的也查出来（deletedAt 非空），要不要算由调用方定。查单个项目在后面接 AND p."id" = ? */
 export const 待核取消SQL = `SELECT p."id" AS id, p."deletedAt" AS deletedAt, p."closedAt" AS closedAt,
-  (SELECT l."at" FROM "ProjectNodeLog" l WHERE l."projectId" = p."id" AND l."toResult" = '异常状态' ORDER BY l."at" DESC LIMIT 1) AS loggedAt,
-  (SELECT MIN(l."at") FROM "ProjectNodeLog" l WHERE l."projectId" = p."id" AND l."kind" = 'node' AND l."toResult" = '异常状态' AND l."categoryId" IN ('dispute-cancel', 'void')
+  (SELECT l."at" FROM "ProjectNodeLog" l WHERE l."projectId" = p."id" AND l."toResult" = p."result" ORDER BY l."at" DESC LIMIT 1) AS loggedAt,
+  CASE WHEN p."result" = '丢单' THEN (SELECT MIN(l."at") FROM "ProjectNodeLog" l WHERE l."projectId" = p."id" AND l."kind" = 'node' AND l."toResult" = '丢单'
+    AND NOT EXISTS (SELECT 1 FROM "ProjectNodeLog" b WHERE b."projectId" = p."id" AND b."kind" = 'node' AND b."at" > l."at" AND b."toResult" IS NOT '丢单'))
+  ELSE (SELECT MIN(l."at") FROM "ProjectNodeLog" l WHERE l."projectId" = p."id" AND l."kind" = 'node' AND l."toResult" = '异常状态' AND l."categoryId" IN ('dispute-cancel', 'void')
     AND NOT EXISTS (SELECT 1 FROM "ProjectNodeLog" b WHERE b."projectId" = p."id" AND b."kind" = 'node' AND b."at" > l."at"
-      AND (b."toResult" IS NOT '异常状态' OR b."categoryId" IS NULL OR b."categoryId" NOT IN ('dispute-cancel', 'void')))) AS cancelledAt
+      AND (b."toResult" IS NOT '异常状态' OR b."categoryId" IS NULL OR b."categoryId" NOT IN ('dispute-cancel', 'void')))) END AS cancelledAt
   FROM "Project" p
-  WHERE p."result" = '异常状态' AND p."exceptionCategoryId" IN ('dispute-cancel', 'void')
-  AND NOT EXISTS (SELECT 1 FROM "EntProjectFinance" f WHERE f."projectId" = p."id" AND (f."platformOrder" = 1 OR f."cancelStatus" = '已核'))
-  AND ${签过或有钱SQL}`;
+  WHERE ((p."result" = '异常状态' AND p."exceptionCategoryId" IN ('dispute-cancel', 'void') AND ${签过或有钱SQL})
+    OR (p."result" = '丢单' AND EXISTS (SELECT 1 FROM "EntProjectPayment" m WHERE m."projectId" = p."id")))
+  AND NOT EXISTS (SELECT 1 FROM "EntProjectFinance" f WHERE f."projectId" = p."id" AND (f."platformOrder" = 1 OR f."cancelStatus" = '已核'))`;
 
 /** 库里的时间：Prisma 读回来是 Date，直接读 SQLite 是毫秒整数或文字 */
 const 毫秒 = (/** @type {unknown} */ v) => (v === null || v === undefined ? NaN : typeof v === "string" ? Date.parse(v) : Number(v));

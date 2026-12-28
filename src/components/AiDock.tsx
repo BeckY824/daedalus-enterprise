@@ -34,6 +34,7 @@ import { useRunningKey } from "@/lib/ai-jobs";
 import { 订阅智能总结, 有智能总结, 打开智能总结 } from "@/lib/ai-float";
 import type { 快捷项 } from "./AiQuickAsks";
 import { useQuickHabit } from "@/lib/quick-habit";
+import { useDockNewLead } from "./use-dock-new-lead";
 
 /** 对话本体（HomeChat 连提案卡、导入表格那一串）只在面板真打开时才挂：拆成单独一包，不压每一页的首屏 JS（12-10，速度闸门）。
  *  走 LazyChat：加载中摆「正在打开…」，分包加载失败只让面板显示「对话加载失败 + 重试」，不拖垮整页 */
@@ -191,6 +192,7 @@ export default function AiDock({
 
   // 首页就是宽模式的它，不在那儿再开一块
   const 常用排 = useQuickHabit(userId);
+  const 新线索 = useDockNewLead(企业版 && pathname !== "/dashboard", 开着, pathname);
   if (pathname === "/dashboard") return null;
 
   const 上下文 = 认页面(pathname, params, 详情名, 可见行, b, 成员名);
@@ -290,6 +292,7 @@ export default function AiDock({
             models={models}
             空库={false}
             企业版={企业版}
+            {...新线索}
             空屏快捷={快捷}
           />
         </div>
@@ -349,6 +352,7 @@ export default function AiDock({
           models={models}
           空库={false}
           企业版={企业版}
+          {...新线索}
           空屏快捷={手机 ? 快捷 : undefined}
         />
       </div>

@@ -37,6 +37,7 @@ import { setSetting } from "@/lib/settings";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 放进公海, 领取, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
+import { 撤不了的接手人 } from "@/lib/enterprise/pool-undo";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 老板二: 人, 组长: 人, 小王: 人, 小李: 人;
@@ -398,5 +399,24 @@ describe("撤销放进公海：没撤成的要说出来", () => {
     expect(await 撤销公海("放进", r.放了!.map((id) => ({ id, 值: "" })))).toMatchObject({ ok: true, updated: 1 });
     expect(await 在公海(早放.id)).toBe(true);
     expect(await 在公海(这次.id)).toBe(false);
+  });
+});
+
+describe("分配确认框先说清撤不撤得了：和撤销同一套管理范围", () => {
+  const 外人 = () => 建("wai", "SALES").then(async (u) => { await prisma.entMember.create({ data: { userId: u.id, line: "内贸" } }); 忘掉企业版范围(); return u; });
+  const 判 = (p: 人, ids: string[]) => { 当(p); return 以谁的身份(p.id, async () => [...(await 撤不了的接手人(ids))]); };
+
+  it("销管分给下属 / 自己：撤得了", async () => {
+    expect(await 判(组长, [小王.id, 小李.id, 组长.id])).toEqual([]);
+  });
+
+  it("销管分给不在管理范围内的销售：撤不了，只挑出这一位", async () => {
+    const 外 = await 外人();
+    expect(await 判(组长, [小王.id, 外.id])).toEqual([外.id]);
+  });
+
+  it("总管理：谁都撤得了", async () => {
+    const 外 = await 外人();
+    expect(await 判(老板, [小王.id, 外.id])).toEqual([]);
   });
 });

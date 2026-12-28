@@ -11,6 +11,7 @@ import { 是系统管理员, type 谁 } from "./permissions";
 import { 客户在市场手里 } from "./market-transfer";
 import { 直属上级of } from "./org-core";
 import type { 组织 } from "./org-core";
+import { 名字打码器 } from "./name-mask";
 import { 没人接前缀, 写进现有项目带渠道前缀 } from "./dupe-ledger";
 
 export const 留痕卡条数 = 20;
@@ -36,6 +37,20 @@ export function 结果话(结果: string): string {
   return 结果 || "拦截";
 }
 
+/** 「写进现有项目：渠道 X」里的渠道名按看的人打码（T-1312）：台账只存名字，按名字认渠道编号，自己负责的给全名（同 T-1200 选渠道清单） */
+async function 渠道话打过码(话们: string[]): Promise<string[]> {
+  const 名of = (话: string) => (话.startsWith(写进现有项目带渠道前缀) ? 话.slice(写进现有项目带渠道前缀.length) : null);
+  const 渠道名 = [...new Set(话们.flatMap((话) => 名of(话) ?? []))];
+  if (!渠道名.length) return 话们;
+  const 打 = await 名字打码器();
+  if (!打.要打) return 话们;
+  const 编号 = new Map((await 分段查(渠道名, (段) => prisma.channel.findMany({ where: { name: { in: 段 } }, select: { id: true, name: true } }))).map((c) => [c.name, c.id]));
+  return 话们.map((话) => {
+    const 名 = 名of(话);
+    return 名 === null ? 话 : `${写进现有项目带渠道前缀}${打.名(名, 编号.get(名))}`;
+  });
+}
+
 export type 留痕行 = {
   id: string; 时间: Date; 谁: string; 键类型: string; 入口: string; 结果: string;
   重复咨询: string | null; 同组: boolean; 预警档: number;
@@ -55,11 +70,12 @@ export async function 读留痕卡(customerId: string): Promise<留痕卡数据>
   const ids = [...new Set(行们.map((r) => r.userId))];
   const 人 = await 分段查(ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
   const 名 = new Map(人.map((u) => [u.id, u.name]));
+  const 结果们 = await 渠道话打过码(行们.map((r) => 结果话(r.result)));
   return {
     总数,
-    近: 行们.map((r) => ({
+    近: 行们.map((r, i) => ({
       id: r.id, 时间: r.createdAt, 谁: 名.get(r.userId) ?? "已删除的账号", 键类型: r.keyType, 入口: r.entry || "其他入口",
-      结果: 结果话(r.result), 重复咨询: r.repeatChoice, 同组: r.sameGroup, 预警档: r.warnTier,
+      结果: 结果们[i], 重复咨询: r.repeatChoice, 同组: r.sameGroup, 预警档: r.warnTier,
     })),
   };
 }

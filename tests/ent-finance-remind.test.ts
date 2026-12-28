@@ -87,7 +87,7 @@ describe("付款阶段到期", () => {
     await prisma.project.update({ where: { id: 项目id }, data: { exceptionCategoryId: "stalled" } });
     expect(await 财务提醒扫一遍(第(20))).toBe(2);
   });
-  it("取消：待核停，已核没留停，已核有留照常", async () => {
+  it("取消：待核停，已核没留停，已核有留照常；丢单核过留下多少也不催（T-1396）", async () => {
     await 建段(项目id, 200, 20);
     await prisma.entProjectFinance.create({ data: { projectId: 项目id, cancelStatus: "待核" } });
     expect(await 财务提醒扫一遍(第(20))).toBe(0);
@@ -95,6 +95,9 @@ describe("付款阶段到期", () => {
     expect(await 财务提醒扫一遍(第(20))).toBe(0);
     await prisma.entProjectFinance.update({ where: { projectId: 项目id }, data: { cancelKeepAmount: 200 } });
     await prisma.project.update({ where: { id: 项目id }, data: { result: "丢单" } });
+    expect(await 财务提醒扫一遍(第(20))).toBe(0);
+    await prisma.projectExceptionCategory.upsert({ where: { id: "dispute-cancel" }, create: { id: "dispute-cancel", name: "纠纷取消" }, update: {} });
+    await prisma.project.update({ where: { id: 项目id }, data: { result: "异常状态", exceptionCategoryId: "dispute-cancel" } });
     expect(await 财务提醒扫一遍(第(20))).toBe(2);
   });
   it("合同全作废先不催、各段不动；重签一份又接着催；结算确认过的照催", async () => {

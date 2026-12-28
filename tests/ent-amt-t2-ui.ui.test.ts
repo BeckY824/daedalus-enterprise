@@ -36,7 +36,7 @@ beforeAll(async () => {
     import {ProjectPaymentsCard} from '@/app/(app)/projects/[id]/ProjectExtras';
     import ContractChangeCard from '@/app/(app)/projects/[id]/finance/ContractChangeCard';
     const root=createRoot(document.getElementById('root'));
-    window.__render=(kind,props)=>root.render(<ConfigProvider locale={zhCN}><App><div id="card" style={{maxWidth:640}}>{kind==='chg'?<ContractChangeCard {...props}/>:kind==='inv'?<ProjectInvoiceCard {...props}/>:kind==='con'?<ProjectContractsCard {...props}/>:<ProjectPaymentsCard {...props}/>}</div></App></ConfigProvider>);
+    window.__render=(kind,props)=>root.render(<ConfigProvider locale={zhCN}><App><div id="card" style={{maxWidth:640}}>{kind==='both'?<><ProjectContractsCard 数据={props.合同}/><ContractChangeCard projectId="p1" 数据={props.变更}/></>:kind==='chg'?<ContractChangeCard {...props}/>:kind==='inv'?<ProjectInvoiceCard {...props}/>:kind==='con'?<ProjectContractsCard {...props}/>:<ProjectPaymentsCard {...props}/>}</div></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -44,7 +44,7 @@ afterAll(async () => { await browser?.close(); });
 
 const 样式 = () => 读全局样式() + ["proof-card.css", "contract-card.css"].map((f) => fs.readFileSync(path.resolve("src/app/(app)/projects/[id]", f), "utf8")).join("\n");
 type W = typeof globalThis & { __calls?: unknown[][]; __回?: Record<string, unknown>; __render: (k: string, p: object) => void };
-async function open(width: number, kind: "inv" | "con" | "pay" | "chg", props: object) {
+async function open(width: number, kind: "inv" | "con" | "pay" | "chg" | "both", props: object) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://amt.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
@@ -284,6 +284,190 @@ it("传签好件：金额框下面常显要填哪个数，补充协议填这次�
     expect(改).toContain("改后的总额");
     expect(改).not.toContain("只填这次增减的数");
     expect(await 提.first().isVisible()).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("合同变更卡：被参考底价拦下，表单里也留一行，改了金额就收起（T-1357）", async () => {
+  const { page, errors } = await open(1280, "chg", { projectId: "p1", 数据: { 可发起: true, 币: "CNY", 合同们: [{ id: "c1", 名: "主合同", 币: "CNY" }], 变更们: [], 提示: [] } });
+  try {
+    await page.evaluate(() => { (window as unknown as { __回: object }).__回 = { 发起变更: { ok: false, error: "成交价不能低于参考底价，要改请找财务" } }; });
+    await page.getByRole("button", { name: "发起变更" }).click();
+    const 表 = page.getByTestId("change-form");
+    await 表.getByLabel("改后金额").fill("80");
+    await 表.getByLabel("为什么改").fill("编造原因");
+    await 表.getByRole("button", { name: /发起变更/ }).click();
+    const 行 = 表.locator(".proj-inline-err");
+    await 行.getByText("成交价不能低于参考底价").waitFor();
+    await 表.getByLabel("改后金额").fill("90");
+    await 行.waitFor({ state: "detached" });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+const 挑 = async (page: Page, 框: string, 项: RegExp) => {
+  await page.getByRole("combobox", { name: 框 }).click();
+  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: 项 }).first().click();
+};
+const 被拦 = "成交价不能低于参考底价，要改请找财务";
+
+it("传签好件被拦：换币种、换文件，旧原因都收起（T-1357）", async () => {
+  const 条 = { id: "g1", kind: "改金额", status: "已同意", 合同名: "主合同", 差: "编造差额", 新数: 900, 新币: "CNY", 原因: "编造原因", 发起人: "测试销售甲", 发起时间: T0, 签件们: [], 提示: [], 能审: false, 能撤: false, 能传: true };
+  const { page, errors } = await open(1280, "chg", { projectId: "p1", 数据: { 可发起: false, 币: "CNY", 合同们: [], 变更们: [条], 提示: [] } });
+  try {
+    await page.route("http://amt.test/api/**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: false, error: 被拦 }) }));
+    const 件 = (name: string) => page.getByLabel("签好件", { exact: true }).setInputFiles({ name, mimeType: "application/pdf", buffer: Buffer.from("x") });
+    const 行 = page.locator(".proj-inline-err");
+    const 传一次 = async () => { await page.getByRole("button", { name: /传签好件/ }).click(); await 行.getByText("成交价不能低于参考底价").waitFor(); };
+    await page.getByLabel("签好件上的金额").fill("80");
+    await 件("a.pdf");
+    await 传一次();
+    await 挑(page, "签好件币种", /USD|美元/);
+    await 行.waitFor({ state: "detached" });
+    await 传一次();
+    await 件("b.pdf");
+    await 行.waitFor({ state: "detached" });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("发起变更被拦：换改哪份合同、换变更种类，旧原因都收起（T-1357）", async () => {
+  const { page, errors } = await open(1280, "chg", { projectId: "p1", 数据: { 可发起: true, 币: "CNY", 合同们: [{ id: "c1", 名: "主合同", 币: "CNY" }, { id: "c2", 名: "分合同", 币: "CNY" }], 变更们: [], 提示: [] } });
+  try {
+    await page.evaluate((话) => { (window as unknown as { __回: object }).__回 = { 发起变更: { ok: false, error: 话 } }; }, 被拦);
+    await page.getByRole("button", { name: "发起变更" }).click();
+    const 表 = page.getByTestId("change-form");
+    await 表.getByLabel("改后金额").fill("80");
+    await 表.getByLabel("为什么改").fill("编造原因");
+    const 行 = 表.locator(".proj-inline-err");
+    const 交一次 = async () => { await 表.getByRole("button", { name: /发起变更/ }).click(); await 行.getByText("成交价不能低于参考底价").waitFor(); };
+    await 交一次();
+    await 挑(page, "改哪份合同", /分合同/);
+    await 行.waitFor({ state: "detached" });
+    await 交一次();
+    await 挑(page, "变更种类", /作废/);
+    await 行.waitFor({ state: "detached" });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("改汇率小框开着时这笔的币种被别人改了：保存带上的还是打开那一刻的币种", async () => {
+  const { page, errors } = await open(1280, "pay", 回款卡);
+  try {
+    await page.getByRole("button", { name: /补汇率/ }).first().click();
+    await page.getByLabel("汇率（1 单位外币折多少人民币）").fill("7.2");
+    await page.getByLabel("手填汇率的原因").fill("银行回单上的汇率");
+    await page.evaluate((p) => (window as unknown as W).__render("pay", p), { ...回款卡, 回款们: 回款们.map((r) => (r.id === "r1" ? { ...r, currency: "EUR" } : r)) });
+    await page.locator("#card").getByText(/€|EUR|欧元/).first().waitFor();
+    await page.getByRole("button", { name: /保存汇率/ }).click();
+    await expect.poll(async () => (await 调用(page)).filter((c) => c[0] === "手填汇率").length).toBe(1);
+    const [, id, , , 币] = (await 调用(page)).find((c) => c[0] === "手填汇率")!;
+    expect([id, 币]).toEqual(["r1", "USD"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("合同变更卡标题：种类和合同名一样时只写一次（T-1345）", async () => {
+  const 条 = (id: string, kind: string, 合同名: string) => ({ id, kind, status: "待审", 合同名, 差: "编造差额", 原因: "编造原因", 发起人: "测试销售甲", 发起时间: T0, 签件们: [], 提示: [], 能审: false, 能撤: false, 能传: false });
+  const { page, errors } = await open(390, "chg", { projectId: "p1", 数据: { 可发起: false, 币: "CNY", 合同们: [], 变更们: [条("g1", "补充协议", "补充协议"), 条("g2", "改金额", "改金额"), 条("g3", "补充协议", "补充协议 HT-9"), 条("g4", "改金额", "主合同")], 提示: [] } });
+  try {
+    const 题 = await page.locator("[data-testid=change-row] > div:first-child").allInnerTexts();
+    expect(题.map((t) => t.split(" · ").slice(0, -1).join(" · "))).toEqual(["补充协议", "改金额", "补充协议 HT-9", "改金额 · 主合同"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// T-1260：签约后合同卡只摆「发起变更」
+const 签后卡 = (变更?: object, 能写 = true) => ({ projectId: "p1", 能写, 结算已确认: false, 合计: [{ 币种: "CNY", 数: 100 }], 项目格: { 数: 100, 币: "CNY" }, 合同们: [{ id: "c1", contractNo: "编造号-1", kind: "主合同", amount: 100, currency: "CNY", status: "生效", createdAt: new Date(T0).toISOString() }], ...(变更 ? { 变更 } : {}) });
+const 钮名 = (page: Page) => page.getByTestId("project-contracts-card").getByRole("button").allInnerTexts().then((x) => x.map((t) => t.replace(/\s/g, "")));
+
+it("合同卡：没签约（或变更开关关着）三个钮照旧", async () => {
+  const { page, errors } = await open(1280, "con", { 数据: 签后卡() });
+  try {
+    await page.getByTestId("contract-row").waitFor();
+    expect(await 钮名(page)).toEqual(["改", "作废", "新增合同"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("合同卡签约后：「发起变更」旁只多一个「改合同号」；点发起变更展开现有的表单；390 宽两个钮不错位", async () => {
+  const { page, errors } = await open(390, "both", { 合同: 签后卡({ 可发起: true }), 变更: { 可发起: true, 币: "CNY", 合同们: [{ id: "c1", 名: "主合同", 币: "CNY" }], 变更们: [], 提示: [] } });
+  try {
+    await page.getByTestId("contract-row").waitFor();
+    expect(await 钮名(page)).toEqual(["发起变更", "改合同号"]);
+    const [甲, 乙] = await Promise.all(["发起变更", "改合同号"].map((n) => page.getByTestId("project-contracts-card").getByRole("button", { name: n }).boundingBox()));
+    expect(Math.abs(甲!.y + 甲!.height / 2 - (乙!.y + 乙!.height / 2))).toBeLessThan(4);
+    const r = await 量(page);
+    expect(r).toMatchObject({ 撑出: [], 断行: [], 重叠: [], 出卡: [] });
+    await page.getByTestId("project-contracts-card").getByRole("button", { name: "发起变更" }).click();
+    await page.getByTestId("change-form").waitFor();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([
+  ["不能发起", { 可发起: false, 灰: "只有项目负责人或财务能发起合同变更" }],
+  ["在等审", { 可发起: true, 等: "有一笔变更在等财务审" }],
+])("合同卡签约后%s：钮是灰的，原因看得到", async (_, 变更) => {
+  const { page, errors } = await open(390, "con", { 数据: 签后卡(变更) });
+  try {
+    const 钮 = page.getByRole("button", { name: "发起变更" });
+    expect(await 钮.isDisabled()).toBe(true);
+    expect(await 钮名(page)).toEqual(["发起变更", "改合同号"]);
+    if ("等" in 变更) expect(await page.getByTestId("contract-change-wait").innerText()).toBe(变更.等);
+    else { await 钮.click({ force: true }); await page.getByText(变更.灰!).waitFor(); }
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("合同卡签约后改合同号：只有类型和合同号两格，金额币种原样交回", async () => {
+  const { page, errors } = await open(390, "con", { 数据: 签后卡({ 可发起: true, 等: "有一笔变更在等财务审" }) });
+  try {
+    await page.getByRole("button", { name: "改合同号" }).click();
+    const 表 = page.getByTestId("contract-no-form");
+    expect(await 表.locator("input").count()).toBe(2);
+    await 表.getByLabel("合同号").fill("编造号-2");
+    await 表.getByRole("button", { name: /保\s?存/ }).click();
+    await page.waitForFunction(() => (window as unknown as W).__calls?.length);
+    expect((await 调用(page))[0]).toEqual(["改合同", "c1", { contractNo: "编造号-2", kind: "主合同", amount: 100, currency: "CNY" }, { contractNo: "编造号-1", kind: "主合同", amount: 100, currency: "CNY", status: "生效" }]);
+    await 表.waitFor({ state: "detached" });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("合同卡签约后改合同号被服务端拒了：原因看得到，填的不丢", async () => {
+  const { page, errors } = await open(1280, "con", { 数据: 签后卡({ 可发起: true }) });
+  try {
+    await page.evaluate(() => { (window as unknown as W).__回 = { 改合同: { ok: false, error: "作废的合同不能改" } }; });
+    await page.getByRole("button", { name: "改合同号" }).click();
+    const 表 = page.getByTestId("contract-no-form");
+    await 表.getByLabel("合同号").fill("编造号-3");
+    await 表.getByRole("button", { name: /保\s?存/ }).click();
+    await page.getByText("作废的合同不能改").first().waitFor();
+    expect(await 表.getByLabel("合同号").inputValue()).toBe("编造号-3");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("合同卡签约后不能写合同的人：不摆「改合同号」", async () => {
+  const { page, errors } = await open(1280, "con", { 数据: 签后卡({ 可发起: true }, false) });
+  try {
+    await page.getByTestId("contract-row").waitFor();
+    expect(await 钮名(page)).toEqual(["发起变更"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("合同卡签约后有两份生效合同：「改合同号」摆在各自那一行", async () => {
+  const 数据 = 签后卡({ 可发起: true });
+  数据.合同们.push({ ...数据.合同们[0], id: "c2", contractNo: "编造号-9", kind: "补充协议" });
+  const { page, errors } = await open(390, "con", { 数据 });
+  try {
+    await page.getByTestId("contract-row").nth(1).waitFor();
+    expect(await 钮名(page)).toEqual(["改合同号", "改合同号", "发起变更"]);
+    await page.getByTestId("contract-row").nth(1).getByRole("button", { name: "改合同号" }).click();
+    expect(await page.getByTestId("contract-no-form").getByLabel("合同号").inputValue()).toBe("编造号-9");
+    expect(await 量(page)).toMatchObject({ 撑出: [], 断行: [], 重叠: [], 出卡: [] });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

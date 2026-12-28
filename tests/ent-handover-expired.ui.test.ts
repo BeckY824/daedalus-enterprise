@@ -33,7 +33,7 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import HandoverPending from '@/app/(app)/customers/HandoverPending';
-    window.__画=(发起的)=>createRoot(document.getElementById('root')).render(<App><HandoverPending 等我确认={[]} 我发起的={发起的} 候选={[]} 我="u1"/></App>);
+    window.__画=(发起的,等我=[])=>createRoot(document.getElementById('root')).render(<App><HandoverPending 等我确认={等我} 我发起的={发起的} 候选={[]} 我="u1"/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
@@ -128,3 +128,14 @@ it("[P-转-59 六] 理由框提交失败：错误写在弹框里，弹框不关"
   expect(errors).toEqual([]);
   await page.close();
 });
+
+it("[T-1363] 离职交接有会跳过的客户：固定那句不再说全部还在离职成员名下", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }); page.setDefaultTimeout(5000);
+  await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://ent.test/customers");
+  await page.addScriptTag({ content: bundle });
+  await page.evaluate((等我) => (window as unknown as { __画: (a: unknown, b: unknown) => void }).__画([], 等我), [{ ...行("h3", "待确认"), kind: "离职", 离职说: "1 位客户", 我能确认: true, 有会跳过: true }]);
+  await page.getByTestId("cu-handover-toggle").click();
+  expect(await page.getByTestId("cu-ho-row-h3").textContent()).toContain("标了「确认时会跳过」的这次不动，其余的确认前还在离职成员名下");
+  await page.close();
+}, 60_000);

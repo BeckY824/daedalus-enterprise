@@ -17,6 +17,7 @@
  */
 import type { 公式快照 } from "./commission-formula";
 import { 结算底价名, 原底价名 } from "./settle-names";
+import type { 未到账 } from "./finance-board/commission-unpaid";
 
 export type 提成比例 = { 底价比例: number; 溢价比例: number };
 
@@ -374,6 +375,12 @@ export function 分配问题(分: 分配): string | null {
 export type 每人一份 = { userId: string; 比例: number; 金额: number | null; 组长: boolean };
 
 /**
+ * 负责人那一份算给谁（T-1291）：固定了的认固定时记下的那位，没固定的（或老数据没记）随项目现负责人。
+ * 凡是拿「负责人」配已固定提成的地方都走这里
+ */
+export const 提成负责人 = (ownerId: string, c: { fixedAt: Date | null; fixedOwnerId: string | null } | null | undefined): string => (c?.fixedAt && c.fixedOwnerId) || ownerId;
+
+/**
  * 合计按比例分到人：组员各拿自己那份（两位小数），剩下的（含零头）都归组长。
  * 只算还在组里（JOINED）的人：退组、没同意的那份回到组长。合计 null（底价没填）时金额都是 null
  */
@@ -385,8 +392,32 @@ export function 分到每人(合计: number | null, 组长: string, 分: { userI
   return [{ userId: 组长, 比例: Math.max(0, 剩比例), 金额: 剩金额, 组长: true }, ...他们];
 }
 
+/**
+ * 固定那一刻每人的分配（T-1291，EntCommission.fixedShares）：固定后显示、X³ 都认它，组员再退组、停用、进公海清组都不变。
+ * null = 没固定过快照（老的已固定行），照现在的分配和组员算
+ */
+export function 读分配快照(c: { fixedAt: Date | null; fixedShares: string | null } | null | undefined): 每人一份[] | null {
+  return c?.fixedAt && c.fixedShares ? (JSON.parse(c.fixedShares) as 每人一份[]) : null;
+}
+/** 快照里组员那几行，给 分到每人 当分配用；在组 = 这几个人 */
+export function 快照分配(快: 每人一份[]): { 分: { userId: string; percent: number }[]; 在组: Set<string> } {
+  const 分 = 快.filter((x) => !x.组长).map((x) => ({ userId: x.userId, percent: x.比例 }));
+  return { 分, 在组: new Set(分.map((x) => x.userId)) };
+}
+export const 记分配快照 = (合计: number | null, 组长: string, 分: { userId: string; percent: number }[], 在组: ReadonlySet<string>): string => JSON.stringify(分到每人(合计, 组长, 分, 在组));
+
+/** 已固定提成用哪个币种（提成卡、X³ 本人提成共用）：成交币种 = 订单展示金额含来源(项目, 结算开) 的币种。
+ * 按公式固定的认固定时的币种；「财务管理」关着跟成交币种；开着认固定时的币种（没记 = 项目币种） */
+export function 固定提成币种(c: { fixedMode: string | null; fixedCurrency: string | null; basePriceCurrency: string | null } | null | undefined, 项目币种: string, 成交币种: string, 结算开: boolean): string {
+  if (c?.fixedMode === "公式") return c.fixedCurrency || 项目币种;
+  if (!结算开) return 成交币种;
+  return (c?.fixedMode === "结算金额" ? c.fixedCurrency : c?.basePriceCurrency) || 项目币种;
+}
+
 /** 项目详情上的提成卡（服务端算好给界面；没开企业版、看不了的人拿到 null） */
 export type 提成卡 = {
+  /** 还有多少没到账（T-1398）：load.ts 读了挂上来；没有 = 不出这行 */
+  未到账?: 未到账 | null;
   币种: string;
   /** 现在的成交币种（和 成交金额 配对，「现在项目金额」一格用它；币种 是提成自己的币种，开着且已固定时 = 固定时的底价币种，可能不同） */
   成交币种: string;
@@ -414,6 +445,8 @@ export type 提成卡 = {
   线下结清: { 时刻: string } | null;
   /** 订单结局是「异常状态」（E-789）：不算业绩、不算提成，预估 / 实际 / 每人都是空；改回进程恢复。不是异常 = 没有这一项 */
   异常不计?: true;
+  /** 导入进订单的单（T-1143）：不计提成，预估 / 实际 / 每人都是空。不是 = 没有这一项 */
+  导入不计?: true;
   /** 系统管理员：没标且没固定时能标，标了能撤销 */
   能标线下结清: boolean;
   /** 「待判定」（E-566）：老订单还在推进时打的，不阻断、不算提成；结清时销售管理选线下 / 系统算。没打 = null；预估 / 实际 / 每人同样是空 */
@@ -422,6 +455,8 @@ export type 提成卡 = {
   能判待判定: boolean;
   /** 组长、管理员能改分配 */
   能改: boolean;
+  /** 固定以后换过负责人：负责人那一份仍认固定时的那位（T-1291） */
+  换过负责人?: true;
   /** 这个人此刻能不能写底价（不能写底价话）：负责人本人；订单阶段财务只补空的（T-0696） */
   能填底价: boolean;
   /** 「财务管理」开着的订单阶段由按底价提成的负责人本人填（E-1540 第 5 条）：底价框摆在提成卡上。币 = 现在存会记的币种，看到的 = 存的时候带回去核对的 */

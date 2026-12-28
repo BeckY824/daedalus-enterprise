@@ -9,6 +9,16 @@ import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
 /** 前些天的旧聊天（压缩包）：过去的日子就是过去的，不往明年改，照旧清空（T-1255） */
 const 不加年 = new AsyncLocalStorage<true>();
 export const 按旧聊天拟 = <T>(跑: () => T): T => 不加年.run(true, 跑);
+export const 在旧聊天里 = (): boolean => !!不加年.getStore();
+
+/** 计划落在北京哪一天：只写了日期的照字面，带时刻的换成北京日；没填 = 空串 */
+const 计划日 = (v: unknown): string => (typeof v !== "string" || !v ? "" : /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : (时刻转北京墙钟(new Date(v))?.slice(0, 10) ?? ""));
+
+/** 同一位客户同一天已经拟过下次计划（T-1364：不同日期的事各留一张，同一件事说两遍仍只一张） */
+export function 同天计划卡<T extends object>(已有: readonly T[], 卡: object): T | undefined {
+  const 新 = 卡 as { customerId?: unknown; plannedAt?: unknown };
+  return 已有.find((x) => { const p = x as { kind?: unknown; customerId?: unknown; plannedAt?: unknown }; return p.kind === "add_plan" && p.customerId === 新.customerId && 计划日(p.plannedAt) === 计划日(新.plannedAt); });
+}
 
 export function 去过期日子<T extends object>(卡: T, 今天 = dayjs()): { 卡: T; 注?: string } {
   const { kind, plannedAt } = 卡 as { kind?: unknown; plannedAt?: unknown };

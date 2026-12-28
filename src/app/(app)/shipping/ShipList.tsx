@@ -3,11 +3,13 @@
 import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { 连着才刷新 } from "@/lib/refresh-online";
 import { Button, Input, Tooltip } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
 import { 给人看的错 } from "@/lib/action-error";
 import { 没说原因 } from "@/lib/confirm-result";
-import { 货已备好动作, 安排发车动作, 点已发货动作 } from "../projects/[id]/finance/shipment-actions";
+import { showUndo } from "@/components/UndoBar";
+import { 货已备好动作, 撤销备好动作, 安排发车动作, 点已发货动作 } from "../projects/[id]/finance/shipment-actions";
 
 export type 待办行 = {
   id: string; 版本: string; status: string; 客户: string | null; content: string | null; 期望日: string | null; method: string | null;
@@ -29,6 +31,7 @@ export default function ShipList({ 行们, 备, 运 }: { 行们: 待办行[]; �
   const 办事: 办 = async (id, fn, 存好) => {
     set忙(id);
     set话(null);
+    let 抛: unknown;
     try {
       const r = await fn();
       if (r.ok) {
@@ -38,12 +41,20 @@ export default function ShipList({ 行们, 备, 运 }: { 行们: 待办行[]; �
       } else set话({ id, 字: r.error ?? 没说原因, 错: true });
       return r;
     } catch (e) {
+      抛 = e;
       set话({ id, 字: 给人看的错(e, 没说原因, "保存"), 错: true });
       return null;
     } finally {
       set忙(null);
-      router.refresh();
+      连着才刷新(router, 抛);
     }
+  };
+
+  /** 点错当场能撤（T-1194）。撤销条换页还在，这里只发请求和刷新 */
+  const 备好 = async (x: 待办行) => {
+    const r = await 办事(x.id, () => 货已备好动作(x.id, x.版本));
+    if (!r?.ok) return;
+    showUndo({ 话: `已标为备好「${x.客户 ?? "—"}」`, 撤销: async () => { const 回 = await 撤销备好动作(x.id, x.版本); router.refresh(); return 回; } });
   };
 
   const 要备 = 备 ? 行们.filter((x) => x.status === "待备货") : [];
@@ -60,7 +71,7 @@ export default function ShipList({ 行们, 备, 运 }: { 行们: 待办行[]; �
         <div key={x.id} className="slist-row">
           <单行 x={x} />
           {!看 && <div className="slist-acts">
-            <Button type="primary" loading={忙 === x.id} disabled={!!忙} onClick={() => void 办事(x.id, () => 货已备好动作(x.id, x.版本))}>货已备好</Button>
+            <Button type="primary" loading={忙 === x.id} disabled={!!忙} onClick={() => void 备好(x)}>货已备好</Button>
           </div>}
           {说(x.id)}
         </div>

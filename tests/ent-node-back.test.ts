@@ -15,7 +15,10 @@ vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null 
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 有账不能退话, 合同锁退话 } from "@/lib/project/node-back-gate";
+import { 隐藏潜客培育不能进 } from "@/lib/project/db";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 取项目补画像记录们, 取撤销现况 } from "@/lib/project/profile-receipts";
@@ -129,6 +132,74 @@ describe("项目页带给界面的可退到，和照它退一步", () => {
     expect(关.页).toBeDefined();
     expect(关.现况).toBe(false);
     expect(关.回执).toContain("退回上一步");
+  });
+
+  describe("退回解开合同金额锁的服务端拦（T-1270）", () => {
+    const 签 = { phase: "商机", node: "签订合同" }, 后 = { phase: "商机", node: "首款到账" };
+    const 开板块 = async (v: boolean) => { await 写能力开关("finance-mgmt", true); await 写能力开关("finance-board", v); invalidateSettingsCache(); };
+    const 撤销 = () => 改项目节点(项目, 签, null, { 期望在: 后, 是撤销: true }, "改进程");
+    const 退回 = () => 改项目节点(项目, 签, null, { 期望在: 后 }, "改进程"); // 按钮真发的参数
+    const 现节点 = async () => (await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).node;
+    const 记回款 = (confirmed: boolean) => prisma.entProjectPayment.create({ data: { projectId: 项目, paidAt: new Date(0), currency: "CNY", amount: 100, confirmedAt: confirmed ? new Date(0) : null } });
+
+    beforeEach(async () => {
+      mocks.user = { ...mocks.user, id: 负责人, name: 负责人, role: "SALES" };
+      忘掉企业版范围();
+      await prisma.project.update({ where: { id: 项目 }, data: { ...后, contractAmount: 1000 } });
+      await 开板块(true);
+    });
+
+    it("刚签完当场撤销，没到账没开票：撤得了", async () => {
+      expect(await 撤销()).toMatchObject({ ok: true, 变了: true });
+      expect(await 现节点()).toBe("签订合同");
+    });
+
+    it("刚签完当场撤销，已有到账（财务未确认也算）或未作废发票：拒，写原因", async () => {
+      const 款 = await 记回款(false);
+      expect(await 撤销()).toMatchObject({ ok: false, error: 有账不能退话 });
+      await prisma.entProjectPayment.delete({ where: { id: 款.id } });
+      await prisma.entProjectInvoice.create({ data: { projectId: 项目, amount: 100, currency: "CNY" } });
+      expect(await 撤销()).toMatchObject({ ok: false, error: 有账不能退话 });
+      expect(await 现节点()).toBe("首款到账");
+    });
+
+    it("首款已确认再退回：拒", async () => {
+      await 记回款(true);
+      expect(await 退回()).toMatchObject({ ok: false, error: 有账不能退话 });
+      expect(await 现节点()).toBe("首款到账");
+    });
+
+    it("财务板块没开：有账也照旧退得回", async () => {
+      await 记回款(true);
+      await 开板块(false);
+      expect(await 退回()).toMatchObject({ ok: true, 变了: true });
+      expect(await 现节点()).toBe("签订合同");
+    });
+
+    it("系统管理员退：同一把尺", async () => {
+      await prisma.user.update({ where: { id: 负责人 }, data: { role: "ADMIN" } });
+      mocks.user = { ...mocks.user, role: "ADMIN" };
+      忘掉企业版范围();
+      await 记回款(true);
+      expect(await 退回()).toMatchObject({ ok: false, error: 有账不能退话 });
+      expect(await 现节点()).toBe("首款到账");
+    });
+
+    it("旧页面没刷新点退回（无账、合同金额已有）：拒", async () => {
+      expect(await 退回()).toMatchObject({ ok: false, error: 合同锁退话 });
+      expect(await 现节点()).toBe("首款到账");
+    });
+
+    it("隐藏潜客培育开着：页面改节点退进潜客培育被拒，撤销不拦", async () => {
+      const [培育, 下一个] = 企业版字典.节点们.线索;
+      await setSetting("orgRules", { ...默认组织规则, 阶段: { ...默认组织规则.阶段, 隐藏潜客培育: true } });
+      invalidateSettingsCache();
+      await prisma.project.update({ where: { id: 项目 }, data: { phase: "线索", node: 下一个 } });
+      const 到 = { phase: "线索", node: 培育 };
+      expect(await 改项目节点(项目, 到, null, { 期望在: { phase: "线索", node: 下一个 } }, "改进程")).toMatchObject({ ok: false, error: 隐藏潜客培育不能进 });
+      expect(await 现节点()).toBe(下一个);
+      expect(await 改项目节点(项目, 到, null, { 期望在: { phase: "线索", node: 下一个 }, 是撤销: true }, "改进程")).toMatchObject({ ok: true, 变了: true });
+    });
   });
 });
 

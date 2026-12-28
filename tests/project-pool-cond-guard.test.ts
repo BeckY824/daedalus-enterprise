@@ -80,7 +80,7 @@ const 允许: Record<string, number> = {
   "lib/offboard-db.ts": 3,
   "lib/project/active.ts": 1,
   "lib/project/amount-mask.ts": 2,
-  "lib/project/commission-db.ts": 1,
+  "lib/project/commission-baseprice-resend.ts": 1,
   "lib/project/customer-list-projects.ts": 1,
   "lib/project/db.ts": 7,
   "lib/project/first-node-db.ts": 1,

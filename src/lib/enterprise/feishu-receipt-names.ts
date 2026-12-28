@@ -1,16 +1,20 @@
 /** 飞书直写的回执名字、收到时间文、本人私有客户判断、兜底卡（从 feishu-direct 搬出，只搬不改） */
 import type { Proposal } from "@/lib/agent/proposals";
 import { prisma } from "@/lib/prisma";
+import { 名字打码器 } from "./name-mask";
 import { 在公海的客户们, 公海名打码 } from "./phone-mask";
 
-/** 回执里的客户名：走发送人身份的带范围 prisma（看不见的不露），公海里整串是号码的客户名打码 */
-export async function 回执客户名(客户id: string): Promise<string> {
+/** 回执里的客户名：走发送人身份的带范围 prisma（看不见的不露）；公海里整串是号码的打码，名字里夹的号按发送人打（T-1193）。
+ * 送模型 = 这个名字只喂给 AI 出要点 / 待办（出来的字会写进库），不按人打 */
+export async function 回执客户名(客户id: string, 送模型 = false): Promise<string> {
   const c = await prisma.customer.findUnique({
     where: { id: 客户id },
     select: { name: true },
   });
   const 公海 = await 在公海的客户们([客户id]);
-  return c ? 公海名打码(c.name, 公海.has(客户id)) : "该客户";
+  if (!c) return "该客户";
+  const 名 = 公海名打码(c.name, 公海.has(客户id));
+  return 送模型 ? 名 : (await 名字打码器()).名(名, 客户id);
 }
 
 /** 写成后回执里的客户名 / 项目名 */
@@ -20,7 +24,8 @@ export async function 回执名字(客户id: string, 跟进id: string) {
     where: { followUpId: 跟进id },
     select: { project: { select: { name: true } } },
   });
-  return { 客户名: 名, 项目名: 链?.project?.name ?? null };
+  const 项 = 链?.project?.name;
+  return { 客户名: 名, 项目名: 项 ? (await 名字打码器()).名(项, 客户id) : null };
 }
 
 /** 收到时间（固定东八区 YYYY-MM-DD HH:mm，不随服务器时区）：单条转发的包没有时间时用这个 */
@@ -44,6 +49,7 @@ export function 兜底卡(
   customerId: string,
   customerName: string,
   projectId?: string,
+  收到?: Date,
 ): Proposal {
   return {
     id: "feishu-fallback",
@@ -54,7 +60,8 @@ export function 兜底卡(
     type: "WECHAT",
     title: "",
     content: 文.slice(0, 2000),
-    occurredAt: "",
+    // 隔天才挑客户的记收到消息那天，不记点的那刻（T-1409）
+    occurredAt: 收到?.toISOString() ?? "",
     reason: "飞书转来的聊天记录",
   } as unknown as Proposal;
 }

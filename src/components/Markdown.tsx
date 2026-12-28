@@ -5,7 +5,7 @@ import { Popover } from "antd";
 import type { BriefRecord } from "@/lib/ai-draft";
 import { splitCitations } from "@/lib/ai-draft";
 import { 表格行, 无序行, 有序行, 切淡片, 块属性相等, type 块属性 } from "@/lib/stream-reveal";
-import { 护星, type 链段 } from "@/lib/ai-entity-link";
+import { 护星, 还星, type 链段 } from "@/lib/ai-entity-link";
 
 /**
  * 够用就好的 Markdown：标题、无序/有序列表、表格、**加粗**、`行内代码`、段落，外加 [n] 引用圆标。
@@ -212,7 +212,6 @@ function 淡入(文: string, 起: number, 淡: readonly number[]): React.ReactNo
  * 名字整个落在这段里才链；段里有 \| 转义时偏移会差一位，不链（那种段多半是表格里的渠道名，本来也不是客户名）
  */
 function 链上(原: string, at: number, 淡: readonly number[], 链: { 段们: readonly 链段[]; 画: (段: 链段, 字: React.ReactNode) => React.ReactNode } | null): React.ReactNode {
-  const 还星 = (s: string) => s.replace(/(?:\\\*){4}/g, "****"); // 打码星号带反斜杠的（T-1099）：按原文切完再还原，偏移不动
   const 字 = 还星(原.replace(/\\\|/g, "|"));
   if (!链 || 原.includes("\\|")) return 淡入(字, at, 淡);
   const 落着 = 链.段们.filter((x) => x.起 >= at && x.止 <= at + 原.length);

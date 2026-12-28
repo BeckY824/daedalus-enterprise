@@ -33,7 +33,7 @@ import { 项目变了 } from "./assign-write";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { notify } from "./notify";
 import { 忘掉企业版范围 } from "./visibility";
-import { 拦下, 合并事务选项, 并发失败话, 重算最近跟进, 读没还原, type 合并人, type 没还原 } from "./customer-merge";
+import { 拦下, 合并事务选项, 并发失败话, 重算最近跟进, 读没还原, type 合并人, type 没还原 } from "./customer-merge"; import { 带下一步, 截过话, 还下一步, type 下一步带过 } from "@/lib/project/merge-next-step";
 import { 单已合并, 单已撤回 } from "./merge-kinds";
 import { 项目有未裁定异议 } from "./objection-guard";
 import { 记项目合并异议入口 } from "./objection";
@@ -67,7 +67,7 @@ export const 项目合并撤回过期话 = `合并已超过 ${项目合并撤回
 
 const 项目列 = {
   id: true, name: true, customerId: true, ownerId: true, creatorId: true, phase: true, node: true, result: true, closedAt: true,
-  pooledAt: true, awaitAssignAt: true, deletedAt: true, commissionOfflineSettledAt: true, commissionOfflineSettledById: true, commissionOfflinePendingAt: true, channelId: true, bizLine: true, contractStatus: true, invoiced: true, invoicedAmount: true, settleStatus: true, channel: { select: { channelOwnerId: true } },
+  pooledAt: true, awaitAssignAt: true, deletedAt: true, commissionOfflineSettledAt: true, commissionOfflineSettledById: true, commissionOfflinePendingAt: true, channelId: true, bizLine: true, nextStepText: true, nextStepAt: true, contractStatus: true, invoiced: true, invoicedAmount: true, settleStatus: true, channel: { select: { channelOwnerId: true } },
 } satisfies Prisma.ProjectSelect;
 export type 项目行 = Prisma.ProjectGetPayload<{ select: typeof 项目列 }>;
 
@@ -394,6 +394,9 @@ const 挪表 = [
   ["entBlocker", "id", "projectId", { status: { not: 已解决 } }],
   // E-850 重复咨询二选一待办（entRepeatTodo）不在这张表里，单独处理（挪重复咨询待办）：同负责人没选的跟着走，跨负责人 / A 已有待选的置「合并结束」
   ["entExternalRef", "id", "targetId", { entity: "opportunity" }],
+  // 待办、跟进计划上选填的项目（T-1360，只用来显示）：做没做完都跟着走（T-1366）
+  ["task", "id", "tagProjectId", {}],
+  ["followPlan", "id", "tagProjectId", {}],
 ] as const;
 const 去重表 = [["projectContact", "contactId"], ["projectCustomer", "customerId"]] as const;
 /*
@@ -437,7 +440,7 @@ export type 项目合并明细 = {
   /** 被并掉的项目合并前的结局和线索验证（null = 原来没有验证这一行），和合并写下的无效原因 */
   被并: { result: string | null; closedAt: string | null; 验证: Record<string, unknown> | null; 无效原因: string };
   /** 被并掉的项目带「提成已线下结清」标记、留下的没带：合并把标记带到留下的项目上（E-564），撤回时标记还是这一条才清；旧单没有这一项 */
-  带标记?: { 时刻: string; 谁: string | null; 种?: "待判定" };
+  带标记?: { 时刻: string; 谁: string | null; 种?: "待判定" }; /** T-1430：带过去的下一步（原值、写下的值）；旧单没有 */ 下一步?: 下一步带过;
   /** 跨负责人并才有（跨并后补记写）：撤回时确认人和发起人都算合并的人，留下的项目判还归 留下负责人 */
   跨负责人?: { 申请id: string | null; 发起人: string; 确认人: string; 发起方式: string; 确认人层级: string; 原负责人: string | null; 留下负责人: string | null };
 };
@@ -615,6 +618,7 @@ async function 挪(tx: Tx, A: 项目行, B: 项目行, me: 合并人, 现在: Da
     不提醒点评人: true, // F-072：系统合并不是人推进
   });
 
+  明.下一步 = await 带下一步(tx, A, B);
   const 单 = await tx.entCustomerMerge.create({
     data: {
       kind: 项目单, fromId: B.id, intoId: A.id, status: 单已合并, byUserId: me.id, fromName: B.name, fromOwnerId: B.ownerId || null, fromCreatorId: B.creatorId || null,
@@ -624,7 +628,7 @@ async function 挪(tx: Tx, A: 项目行, B: 项目行, me: 合并人, 现在: Da
   await tx.auditLog.createMany({
     data: [
       { userId: me.id, userName: me.name, action: "merge", entity: "Project", entityId: A.id, at: 现在,
-        summary: `合并项目：把「${名(B)}」并进这个项目（${条数.沟通} 条沟通、${条数.附件} 个附件、${条数.联系人} 位项目联系人），${项目合并撤回天数} 天内可撤回；${自查话(明)}`,
+        summary: `合并项目：把「${名(B)}」并进这个项目（${条数.沟通} 条沟通、${条数.附件} 个附件、${条数.联系人} 位项目联系人），${项目合并撤回天数} 天内可撤回${截过话(明.下一步, A, B)}；${自查话(明)}`,
         detail: JSON.stringify({ mergeId: 单.id, 并掉: B.id, 条数, 自查: 明.自查 }) },
       { userId: me.id, userName: me.name, action: "merge", entity: "Project", entityId: B.id, at: 现在,
         summary: `合并项目：已并入「${名(A)}」，结束为重复线索（不退还已占线索名额）${组员话(明.被并组员, A)}${明.作废入组 ? `；${入组作废话(明.作废入组)}` : ""}；${自查话(明)}`,
@@ -840,6 +844,7 @@ export async function 在事务里撤回项目合并(
       : await tx.project.updateMany({ where: { id: A.id, commissionOfflineSettledAt: 时 }, data: { commissionOfflineSettledAt: null, commissionOfflineSettledById: null } });
     if (!回.count) 记("project", A.id, "合并带过去的「提成已线下结清 / 待判定」标记之后被改过，没清回");
   }
+  if (明.下一步 && !(await 还下一步(tx, A, 明.下一步))) 记("project", A.id, "合并带过去的下一步之后被改过，保留现在的");
   // 组员：合并没动过（B 的组员行一直在，A 没加人），撤回不用还原
   // 被并掉的项目：结局、终判、原因还是合并写下的，清回原值；对不上的不动
   const 现验证 = await tx.entLeadVerify.findUnique({ where: { projectId: B.id } });

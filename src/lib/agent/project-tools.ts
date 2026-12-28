@@ -12,7 +12,7 @@ import type { Tool, ToolContext, ToolResult } from "./tools";
 import { 认英文键 } from "./arg-keys"; import { 删除原因原话 } from "./delete-reason"; import { 删除申请开着 } from "../enterprise/delete-request-core"; import { 是系统管理员 } from "../enterprise/permissions";
 import { prisma } from "../prisma";
 import { 露客户, 看得到的客户, 异常类别字典, 能管项目 } from "../project/db";
-import { 记沟通要下一步时间 } from "../project/timeout";
+import { 记沟通要下一步时间 } from "../project/timeout"; import { 核沟通日子 } from "./plan-week-check";
 import { 权限组织 } from "../enterprise/org"; import { 签出卡负责 } from "../enterprise/own-project-follow";
 import { 本套位置, 字典of, type 阶段字典 } from "../project/nodes";
 import { 生效组织规则 } from "../project/org-rules-store";
@@ -31,7 +31,7 @@ import { 卡点类型们, 影响等级们, 卡点显示名, 清原因们, 新原
 import { 可选原因们, 发卡点判断 } from "../project/blocker";
 import { dayjs } from "../utils";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
 import { 名字打码器 as 取打码器, type 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 项目关键词条件, 客户名或整号 } from "@/lib/search-keyword";
 import type { Prisma } from "@/generated/prisma";
@@ -57,7 +57,7 @@ type 找到 = { ok: true; 行: 项目行[]; 露: (p: 项目行) => boolean } | {
  * 按 projectId 或名字（项目名、客户名）找项目：先精确、再包含；只在当前账号看得到的范围里。
  * 按客户名找到、但这位客户此刻看不到的（公海里同事的）剔掉，免得拿名字试出来
  */
-async function 找项目(ctx: ToolContext, a: Record<string, unknown>, 限?: Prisma.ProjectWhereInput, 要卡点 = false, 取 = 候选上限 + 1): Promise<找到> {
+export async function 找项目(ctx: ToolContext, a: Record<string, unknown>, 限?: Prisma.ProjectWhereInput, 要卡点 = false, 取 = 候选上限 + 1): Promise<找到> {
   const id = str(a.projectId, 40);
   const 名 = str(a.project, 60);
   if (!id && !名) return { ok: false, 话: "要说是哪个项目：给 project（项目名或客户名）或 projectId" };
@@ -131,7 +131,7 @@ async function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客: { id: string; 
   const 客户 = { id: 客.id, name: 打.名(客.name, 客.id) };
   const 认 = 客.id || String(原参.projectId || 原参.targetId || ""); // 待我复核并进来的线索没带客户编号，按项目认人
   // 「现在是什么」也下发到浏览器：联系人卡除生日外每格都过，别的卡只过名称和备注（金额这类数字不认作号码）
-  const 打现值 = (值: Record<string, string>, cid: string) => Object.fromEntries(Object.entries(值).map(([k, v]) => [k, (kind === "contact_update" && k !== "birthday") || /name|remark|名|备注/i.test(k) ? 打.名(v, cid) : v]));
+  const 核 = 核沟通日子(原参, kind, ctx.问题, 原参.日期依据); 原参 = 核.卡; if (核.注) 补话 += `${核.注}。`; const 打现值 = (值: Record<string, string>, cid: string) => Object.fromEntries(Object.entries(值).map(([k, v]) => [k, (kind === "contact_update" && k !== "birthday") || /name|remark|名|备注/i.test(k) ? 打.名(v, cid) : v])); // 打码前先按原话核日子（T-1417）
   const args: Record<string, unknown> = !打.要打 ? 原参 : {
     ...原参,
     ...(typeof 原参.targetName === "string" ? { targetName: 打.名(原参.targetName, 认) } : {}),
@@ -230,7 +230,7 @@ export const 项目写工具: Tool[] = ([
     name: "propose_project_followup",
     description: `建议在一个项目上记一条沟通，同时定下一步（做什么、哪天）。只出建议卡，人确认后才记。\
 开了超时回收的线索、商机项目，下一步时间必填。交付结清的项目只能记售后回访（卡上自动带标记，不要下一步）。要顺手新建卡点用 propose_blocker_add。`,
-    args: `{"project": "项目名或客户名", "projectId": "项目 id，可空", "type": "沟通方式，默认电话", "content": "沟通内容", "下一步": "下一步计划", "下一步时间": "YYYY-MM-DD 或 YYYY-MM-DD HH:mm，可空；没说钟点就只给日期", "reason": "一句话理由"}`,
+    args: `{"project": "项目名或客户名", "projectId": "项目 id，可空", "type": "沟通方式，默认电话", "content": "沟通内容", "下一步": "下一步计划", "下一步时间": "YYYY-MM-DD 或 YYYY-MM-DD HH:mm，可空；没说钟点就只给日期", "reason": "一句话理由", "日期依据": "员工原话里说下一步时间的那几个字，照抄；没说就不填"}`,
     async run(a, ctx) {
       return 沟通卡(a, ctx, false);
     },
@@ -240,7 +240,7 @@ export const 项目写工具: Tool[] = ([
     description: `建议给一个项目加一个卡点（卡点跟着一条沟通发布，和项目页「记沟通」里选卡点类型一样）。只出建议卡，人确认后才发。\
 卡点类型：${卡点类型说}；影响等级：${影响等级们.join("/")}。阻碍原因必填（一个或几个，尽量用设置里已有的原因名，没有合适的可以写新的，发出去等总管理员审核）；\
 卡在哪儿写进沟通内容。`,
-    args: `{"project": "项目名或客户名", "projectId": "项目 id，可空", "卡点类型": "${卡点类型说}", "影响等级": "${影响等级们.join("/")}，可空", "阻碍原因": ["阻碍原因名，一个或几个"], "type": "沟通方式，默认电话", "content": "这次沟通内容（卡在哪儿写在这里）", "下一步": "下一步计划", "下一步时间": "YYYY-MM-DD，可空", "reason": "一句话理由"}`,
+    args: `{"project": "项目名或客户名", "projectId": "项目 id，可空", "卡点类型": "${卡点类型说}", "影响等级": "${影响等级们.join("/")}，可空", "阻碍原因": ["阻碍原因名，一个或几个"], "type": "沟通方式，默认电话", "content": "这次沟通内容（卡在哪儿写在这里）", "下一步": "下一步计划", "下一步时间": "YYYY-MM-DD，可空", "日期依据": "员工原话里说时间的那几个字，照抄，可空", "reason": "一句话理由"}`,
     async run(a, ctx) {
       return 沟通卡(a, ctx, true);
     },
@@ -356,7 +356,7 @@ export const 项目写工具: Tool[] = ([
     name: "propose_lead_verify",
     description: `建议对一条在「${有效线索节点}」（或停在潜客培育、正等复核）的线索做验证这一步（初判 / 市场复核 / 销售终验 / 总管理终判 / 销售认领，走到哪步工具自己算）。只出建议卡，人确认后才判。\
 判：初判 有效/无效/还需培育（组织隐藏了潜客培育时没有「还需培育」，选了会被拒，请改用跟进计划 / 待办）；市场复核、总管理终判 有效/无效；销售终验 接受/异议；销售认领 继续/退回公海。初判无效要给无效原因；还需培育要给下一步时间和计划内容；异议要写说明。`,
-    args: `{"project": "项目名或客户名", "projectId": "项目 id，可空", "判": "这一步的判定", "说明": "说明，可空", "无效原因": "初判无效时的原因，可空", "下一步时间": "还需培育时 YYYY-MM-DD，可空", "计划内容": "还需培育时的计划，可空", "reason": "一句话理由"}`,
+    args: `{"project": "项目名或客户名", "projectId": "项目 id，可空", "判": "这一步的判定", "说明": "说明，可空", "无效原因": "初判无效时的原因，可空", "下一步时间": "还需培育时 YYYY-MM-DD，可空", "计划内容": "还需培育时的计划，可空", "reason": "一句话理由", "日期依据": "员工原话里说下一步时间的那几个字，照抄；没说就不填"}`,
     async run(a, ctx) {
       const me = await prisma.user.findUnique({ where: { id: ctx.userId }, select: { id: true, role: true } });
       if (!me) return { summary: "找不到当前账号", data: { error: "找不到当前账号" } };
@@ -389,7 +389,7 @@ export const 项目写工具: Tool[] = ([
       const 无效原因 = str(a.无效原因, 门 ? 200 : 100);
       if (无效原因 && 原因们.length && !原因们.includes(无效原因)) return { summary: "无效原因不认得", data: { error: `无效原因只能选：${原因们.join(" / ")}` } };
       const 隐藏培育 = await 隐藏潜客培育开着();
-      const 共 = { 判, 说明: a.说明, 无效原因, ...(门 ? { 手写门槛: 门 } : { 无效原因们: 原因们 }), 隐藏培育, 下一步时间: a.下一步时间, 计划内容: a.计划内容, reason: a.reason };
+      const 共 = { 判, 说明: a.说明, 无效原因, ...(门 ? { 手写门槛: 门 } : { 无效原因们: 原因们 }), 隐藏培育, 下一步时间: a.下一步时间, 计划内容: a.计划内容, reason: a.reason, 日期依据: a.日期依据 };
       if (候们.length === 1) {
         const c = 候们[0];
         if (判 && !能判(c.步, 隐藏培育).includes(判)) return { summary: "这一步判不了这个", data: { error: `这条线索现在该「${步叫法[c.步] ?? c.步}」，只能判 ${能判(c.步, 隐藏培育).join(" / ")}` } };
@@ -423,16 +423,18 @@ export const 项目写工具: Tool[] = ([
       const r = buildProposal("probe", "contact_update", { id: "", name: "" }, { 改: a.改, reason: a.reason || "-" }, ctx.b);
       if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } };
       const 改的 = r.proposal.kind === "contact_update" ? r.proposal.改.map((c) => c.field) : [];
-      const 现值of = (p: (typeof 人们)[number]) => Object.fromEntries(改的.map((f) => [f, String(p[f] ?? "")]));
+      const 人名 = (p: (typeof 人们)[number]) => 公海名打码(p.name, !!p.customer.pool); // 公海客户的联系人姓名、备注、地址按公海规矩打（T-1193）；写库按编号
+      const 打值 = (f: string, 值: string, 池: boolean) => (f === "name" ? 公海名打码(值, 池) : f === "remark" || f === "address" ? 公海文字打码(值, 池) : 值);
+      const 现值of = (p: (typeof 人们)[number]) => Object.fromEntries(改的.map((f) => [f, 打值(f, String(p[f] ?? ""), !!p.customer.pool)]));
       const 客名 = (p: (typeof 人们)[number]) => 公海名打码(客户显名(p.customer), !!p.customer.pool);
       const 前 = 人们.slice(0, 候选上限);
       if (前.length === 1) {
         const p = 前[0];
-        return 出卡(ctx, "contact_update", { id: p.customerId, name: 客名(p) }, { 改: a.改, reason: a.reason, targetId: p.id, targetName: p.name }, "", 现值of(p));
+        return 出卡(ctx, "contact_update", { id: p.customerId, name: 客名(p) }, { 改: a.改, reason: a.reason, targetId: p.id, targetName: 人名(p) }, "", 现值of(p));
       }
       return 出卡(ctx, "contact_update", { id: "", name: "" }, {
         改: a.改, reason: a.reason, targetId: "", targetName: "",
-        候选: 前.map((p): 候选 => ({ id: p.id, 名: p.name, 说明: `${客名(p)}${p.position ? ` · ${p.position}` : ""}`, 补: { customerId: p.customerId, customerName: 客名(p), 现值: 现值of(p) } })),
+        候选: 前.map((p): 候选 => ({ id: p.id, 名: 人名(p), 说明: `${客名(p)}${p.position ? ` · ${p.position}` : ""}`, 补: { customerId: p.customerId, customerName: 客名(p), 现值: 现值of(p) } })),
       });
     },
   },
@@ -583,7 +585,7 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
     + 新原因说明(新的);
   return 出卡(ctx, "project_followup", 指.客户, {
     ...指.args,
-    type: a.type, content: str(a.content, 2000), 下一步: a.下一步, 下一步时间: a.下一步时间,
+    type: a.type, content: str(a.content, 2000), 下一步: a.下一步, 下一步时间: a.下一步时间, 日期依据: a.日期依据,
     要卡点, 卡点类型: 要卡点 ? a.卡点类型 : "", 影响等级: 要卡点 ? a.影响等级 : "", 阻碍原因: 要卡点 ? a.阻碍原因 : [],
     ...(要卡点 ? { 原因可选们 } : {}),
     reason: a.reason,

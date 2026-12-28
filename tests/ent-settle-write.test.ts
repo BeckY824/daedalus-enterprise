@@ -2,7 +2,7 @@
  * 金额第一刀·写入、权限、提成锁（1212A-67C，lib/project/settle-write.ts）：
  *   一、谁能填 / 确认 / 撤销（销售、销售管理、条线总管理、系统管理员、财务、非名单只读、教练、没设角色 × 开关开 / 关）
  *   二、填的校验（负数 / 0 / 币种必填 / 小数位）、只许订单阶段、状态机、留痕
- *   三、提成：未确认不固定、确认当场固定、没底价补底价当场固定、撤销只退「因这次确认固定」的、上线前已固定不许撤、并发两次确认只成一笔、退出再进
+ *   三、提成：未确认不固定、确认当场固定、没底价补底价当场固定、撤销只退「因这次确认固定」的、早于确认固定的撤销不动、并发两次确认只成一笔、退出再进
  *   四、订单阶段预计成交金额只读（改项目）、合并拦、补底价提醒对象、两位财务能看提成（T-0723，不挂开关）
  * 测试数据都是编的；时间一律用注入的固定时钟（基 + 分钟），不依赖今天的日期。
  */
@@ -21,10 +21,11 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
+import { 结算格of } from "@/lib/project/settle-card";
 import { 填结算, 确认结算, 撤销确认结算, 改已开票金额, 确认后能直接改, 读结算底价 } from "@/lib/project/settle-write";
 import {
   结算关着话, 不能填结算话, 不能撤销结算话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 撤销要原因话, 币种必填话,
-  金额零话, 金额负数话, 小数位话, 提成已固定不能改底价话, 上线前已固定不能撤话, 订单预计金额只读话, 订单底价谁填话, 结算已确认不能合并, 没固定原因,
+  金额零话, 金额负数话, 小数位话, 提成已固定不能改底价话, 订单预计金额只读话, 订单底价谁填话, 结算已确认不能合并, 没固定原因,
   结算历史文, 结算动作们, 补底价动作, 没确认不能改开票话, 改开票要原因话, 改开票原因太长话, 填数对不上话, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "@/lib/project/settle-words";
 import { 存项目底价, 读项目提成, 能看提成, 节点变了的提成, 提醒补底价, 补底价键, 分到人补底价提醒, 固定实际提成 } from "@/lib/project/commission-db";
@@ -392,24 +393,36 @@ describe("三、提成：固定、不固定、撤销退回", () => {
     expect((await 撤销(管, "字".repeat(200))).ok).toBe(true);
   });
 
-  it("上线前已固定的提成：确认不动它，撤销确认被拒（走更正实际提成），已固定的 2 个不动", async () => {
+  it("提成早于结算确认就固定：确认不动它，撤销确认能撤、提成不动", async () => {
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 80000, basePriceCurrency: "CNY", fixedAt: 时(-600), fixedDeal: 120000, fixedBase: 80000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 12000 } });
     await 填(财务);
     expect(await 以(财务, () => 填结算(财务, 项目id, { 结算金额: 110000, 币种: "CNY", 底价: 70000 }, 时(1)))).toEqual({ ok: false, error: 提成已固定不能改底价话 });
     const r = await 确认(财务);
     expect(r).toMatchObject({ ok: true, 固定了提成: false, 没固定原因: 没固定原因.已固定 });
     expect(await 读提成()).toMatchObject({ fixedDeal: 120000, fixedTotal: 12000 });
-    expect(await 撤销(管)).toEqual({ ok: false, error: 上线前已固定不能撤话 });
-    expect(await 读项目()).toMatchObject({ settleStatus: "已确认" });
+    expect(await 撤销(管)).toMatchObject({ ok: true, 退回提成: 0 });
+    expect(await 读项目()).toMatchObject({ settleStatus: "待确认" });
     expect(await 读提成()).toMatchObject({ fixedDeal: 120000, fixedTotal: 12000 });
   });
 
-  it("历史迁移已确认（确认人空）、提成早已固定：不许撤销确认", async () => {
+  it("历史迁移已确认（确认人空）、提成早已固定：能撤销确认，提成不动", async () => {
     await prisma.project.update({ where: { id: 项目id }, data: { settleAmount: 100000, settleCurrency: "CNY", settleStatus: "已确认", settleSource: "历史迁移" } });
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 80000, fixedAt: 时(-100), fixedDeal: 100000, fixedBase: 80000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 9000 } });
-    expect(await 撤销(管)).toEqual({ ok: false, error: 上线前已固定不能撤话 });
     // 确认时刻空的迁移行：页面没传 0 而传了别的时刻 = 页面不是库里这一次，先按对不上拒
     expect(await 撤销(管, "金额填错了", 3, 时(5).getTime())).toEqual({ ok: false, error: 撤销确认对不上话 });
+    expect(await 撤销(管)).toMatchObject({ ok: true, 退回提成: 0 });
+    expect(await 读提成()).toMatchObject({ fixedTotal: 9000 });
+  });
+
+  it("撤销框的「提成早固定」：早固定（确认时刻有或空）标上，随确认固定不标", async () => {
+    const 早固定 = async () => 以(管, async () => (await 结算格of(管, await 权限组织(), await 读项目(), () => null, false, prisma))?.提成早固定);
+    await 造底价();
+    await 填(财务); await 确认(财务);
+    expect(await 早固定()).toBeUndefined(); // 随确认一起固定
+    await prisma.entCommission.update({ where: { projectId: 项目id }, data: { fixedAt: 时(-600) } });
+    expect(await 早固定()).toBe(true);
+    await prisma.project.update({ where: { id: 项目id }, data: { settleConfirmedAt: null, settleConfirmedById: null, settleSource: "历史迁移" } });
+    expect(await 早固定()).toBe(true);
   });
 
   it("底价币种和结算币种对不上：确认不固定并说明", async () => {
@@ -594,10 +607,10 @@ describe("六、审后修（1212A-67C 审后 10 条）", () => {
     expect(await 撤销(管, "再撤", 11)).toMatchObject({ ok: true, 退回提成: 1 });
   });
 
-  it("1 上线前已固定的仍撤不了：迁移行有确认时刻、提成固定时刻早于它", async () => {
+  it("1 早固定的能撤、提成不动：迁移行有确认时刻、提成固定时刻早于它", async () => {
     await 迁移确认(5);
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 80000, basePriceCurrency: "CNY", fixedAt: 时(-3), fixedDeal: 100000, fixedBase: 80000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 9000 } });
-    expect(await 撤销(管)).toEqual({ ok: false, error: 上线前已固定不能撤话 });
+    expect(await 撤销(管)).toMatchObject({ ok: true, 退回提成: 0 });
     expect(await 读提成()).toMatchObject({ fixedTotal: 9000 });
   });
 
@@ -769,7 +782,7 @@ describe("六、审后修（1212A-67C 审后 10 条）", () => {
     expect(await 读提成()).toMatchObject({ fixedDeal: 120000 });
     await 开(true);
     expect(await 确认(财务, 31)).toMatchObject({ ok: true, 固定了提成: false, 没固定原因: 没固定原因.已固定 });
-    expect(await 撤销(管, "确认前就固定了", 32)).toEqual({ ok: false, error: 上线前已固定不能撤话 });
+    expect(await 撤销(管, "确认前就固定了", 32)).toMatchObject({ ok: true, 退回提成: 0 });
     expect(await 读提成()).toMatchObject({ fixedDeal: 120000 });
   });
 });
@@ -993,14 +1006,14 @@ describe("九、确认后改已开票金额（1213A 67 审后修 1）", () => {
     expect(d.改后.已开票金额).toBe(库);
   });
 
-  it("历史迁移直接确认的（确认人空、已开票金额空）、提成上线前已固定的：照样能填已开票金额，状态和提成不动，撤销仍被拒", async () => {
+  it("历史迁移直接确认的（确认人空、已开票金额空）、提成上线前已固定的：照样能填已开票金额，状态和提成不动，撤销能撤、提成不动", async () => {
     await prisma.project.update({ where: { id: 项目id }, data: { settleAmount: 100000, settleCurrency: "CNY", settleStatus: "已确认", settleSource: "历史迁移", settleConfirmedAt: 时(-50) } });
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 80000, fixedAt: 时(-100), fixedDeal: 100000, fixedBase: 80000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 9000 } });
     const 前 = await 读项目(), 提成前 = await 读提成();
     expect(await 改(财务, 40000, { 已开票金额: null, 结算金额: 100000 })).toMatchObject({ ok: true, 变了: true, 状态: "已确认" });
     expect({ ...(await 读项目()), updatedAt: 0 }).toEqual({ ...前, updatedAt: 0, invoicedAmount: 40000 });
     expect(await 读提成()).toEqual(提成前);
-    expect(await 撤销(管)).toEqual({ ok: false, error: 上线前已固定不能撤话 });
+    expect(await 撤销(管)).toMatchObject({ ok: true, 退回提成: 0 });
   });
 
   it("销售、销管、条线、教练、只读、没设角色都拒（话 = 不能填结算话），库里不动、没有留痕", async () => {

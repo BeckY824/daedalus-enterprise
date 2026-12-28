@@ -225,9 +225,10 @@ describe("活跃支", () => {
     // 超时通知拆两条：上级收上级文案、负责人收负责人文案，各 1 条，不串
     const 上条 = await prisma.entNotice.findMany({ where: { userId: x.销管.id, dedupeKey: { startsWith: "repeat-todo-timeout" } } });
     const 主条 = await prisma.entNotice.findMany({ where: { userId: x.负责人.id, dedupeKey: { startsWith: "repeat-todo-timeout" } } });
-    expect(上条.map((n) => n.dedupeKey)).toEqual([`repeat-todo-timeout:${t!.id}`]);
-    expect(上条[0].title + 上条[0].body).toContain("不用再选");
-    expect(上条[0].body).toContain("项目转让");
+    expect(上条.map((n) => n.dedupeKey)).toEqual([`repeat-todo-timeout:${t!.id}:安排`]);
+    expect(上条[0].title).toContain("请安排谁回");
+    expect(上条[0].title + 上条[0].body).not.toContain("不用再选");
+    expect(上条[0].body).toContain("项目转给别人");
     expect(主条.map((n) => n.dedupeKey)).toEqual([`repeat-todo-timeout-owner:${t!.id}`]);
     expect(主条[0].body).toContain("你 90 分钟内没选");
     expect(主条[0].body).toContain("直属上级");

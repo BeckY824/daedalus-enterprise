@@ -29,6 +29,7 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 记启用时间 } from "@/lib/project/finance-board/settings";
 import * as 货 from "@/lib/project/finance-board/shipment-db";
+import { 撤销备好 } from "@/lib/project/finance-board/shipment-unready";
 import { 记备着的货 } from "@/lib/project/finance-board/shipment-gate";
 import { 内容版本 } from "@/lib/project/finance-board/content-version";
 
@@ -85,7 +86,7 @@ const 清场 = () => 看全部(async () => {
 // ---------------------------------------------------------------- 期望表（照定稿二-9 和第三轮审查另写一份，不从实现里取）
 const 原状态们 = ["没提待备货", "待备货", "没提已备好", "已备好", "待放行", "不同意", "已放行", "已安排", "已发货", "已签收", "已取消"] as const;
 type 态 = (typeof 原状态们)[number];
-type 动 = "需要发货" | "存货" | "再提" | "改货" | "改地址" | "备好" | "送财务" | "放行" | "不同意" | "撤回放行" | "取消" | "安排" | "填自提时间" | "发货" | "签收" | "请代办" | "退回标记";
+type 动 = "需要发货" | "存货" | "再提" | "改货" | "改地址" | "备好" | "撤备好" | "送财务" | "放行" | "不同意" | "撤回放行" | "取消" | "安排" | "填自提时间" | "发货" | "签收" | "请代办" | "退回标记";
 /** 到 = 办完最新那张单的状态（null = 原样）；退 = 项目退回生产备货、物流和单号清掉；备 = 项目上「已备货」还在不在（null = 原样）；收 = 谁收到通知 */
 type 望 = { 到?: string; 退?: true; 备?: false; 收?: string[] };
 const 同 = (从: readonly 态[], w: 望 | ((s: 态) => 望)): Partial<Record<态, 望>> => Object.fromEntries(从.map((s) => [s, typeof w === "function" ? w(s) : w]));
@@ -96,6 +97,8 @@ const 期望: Record<动, Partial<Record<态, 望>>> = {
   改货: { 待备货: { 收: ["生产"] }, ...同(["已备好", "待放行", "不同意"], { 到: "待备货", 备: false, 收: ["生产"] }) },
   改地址: 同(["待备货", "已备好", "待放行", "不同意"], {}),
   备好: { 没提待备货: { 到: "已备好", 收: ["负责人"] }, 待备货: { 到: "待放行", 收: ["负责人", ...财] } },
+  // 生产当场撤销备好（T-1194）
+  撤备好: 同(["没提已备好", "已备好", "待放行"], { 到: "待备货", 备: false, 收: ["负责人"] }),
   送财务: { 已备好: { 到: "待放行" } },
   放行: { 待放行: { 到: "已放行", 收: ["负责人", "生产", "发运"] } },
   不同意: { 待放行: { 到: "不同意", 收: ["负责人"] } },
@@ -160,6 +163,7 @@ async function 办(a: 动, 现在 = 过(1000), 补: Record<string, unknown> = {}
     case "改货": return 以(销售, () => 货.改发货申请(销售, id, 改表({ content: x?.content === "设备两套" ? "设备三套" : "设备两套" }), 现在));
     case "改地址": return 以(销售, () => 货.改发货申请(销售, id, 改表({ content: x?.content ?? "设备一套", address: "编造地址二" }), 现在));
     case "备好": return 以(生产, () => 货.货已备好(生产, id, version, 现在));
+    case "撤备好": return 以(生产, () => 撤销备好(生产, id, version, 现在));
     case "送财务": {
       const { 改单 } = await import("@/lib/project/finance-board/shipment-write");
       return 系统写(() => 看全部(() => prisma.$transaction((tx) => 改单(tx, { 动作: "送财务", id, me: 销售 }))));
@@ -191,7 +195,7 @@ describe("动作 × 原状态", () => {
     const { 发货表, 发货原状态们 } = await import("@/lib/project/finance-board/states");
     expect([...发货原状态们]).toEqual([...原状态们]);
     expect(Object.fromEntries(Object.entries(发货表).map(([a, r]) => [a, Object.keys(r).sort()]))).toEqual(Object.fromEntries(动作们.map((a) => [a, Object.keys(期望[a]).sort()])));
-    expect(动作们.reduce((n, a) => n + Object.keys(期望[a]).length, 0)).toBe(56);
+    expect(动作们.reduce((n, a) => n + Object.keys(期望[a]).length, 0)).toBe(59);
   });
   for (const a of 动作们) {
     it(`${a}：11 个原状态逐格`, async () => {
@@ -204,6 +208,12 @@ describe("动作 × 原状态", () => {
         const 后 = await 看();
         const 望 = a === "存货" && s === "已取消" ? 取消后存货 : 期望[a][s];
         try {
+          // 还没备好就撤 = 同一次撤销重发：算成、什么都不动
+          if (a === "撤备好" && s.endsWith("待备货")) {
+            expect(r).toEqual({ ok: true });
+            expect(后).toEqual(前);
+            continue;
+          }
           if (!望) {
             expect(r.ok, "该拒").toBe(false);
             expect(后).toEqual(前);

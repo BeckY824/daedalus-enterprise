@@ -130,7 +130,7 @@ it("12-09 3703：开关行外层带与搜索结果一致的 id；每条组织规
       expect(await page.locator(`[id="org.switch.${锚}"] [data-set-id="org.switch.${锚}"]`).count(), 锚).toBe(1);
     }
     // 每条规则的外层 div 带 org.rule.<末段>，注册表里都有同 id 的项
-    for (const 后缀 of ["org_scope", "lead_assign", "field_perm", "market_review", "reply_overdue", "quiet_hours", "weekend_clock", "share_confirm", "return_judge", "lead_giveup", "block_meaningless"]) {
+    for (const 后缀 of ["org_scope", "lead_assign", "field_perm", "market_review", "reply_overdue", "quiet_hours", "weekend_clock", "share_confirm", "return_judge", "lead_giveup", "block_meaningless", "short_judge"]) {
       expect(await page.locator(`.org-rule[data-set-id="org.rule.${后缀}"]`).count(), 后缀).toBe(1);
     }
   } finally { await page.close(); }
@@ -168,21 +168,13 @@ it("粘贴直写：库里开着但授权未含 = 显示关并标「授权未含�
   } finally { await b.page.close(); }
 });
 
-it("直写关着：自动填入 / 自动推进关着的打不开并提示；开着的能关、标不起作用", async () => {
+// T-0814：两项现在手动记沟通也生效，不再挂在「粘贴聊天自动写跟进」下面
+it("直写关着：自动填入 / 自动推进照样能开能关，不提示先开直写", async () => {
   const a = await 开页(browser, 包, { 直写: false, 填入: false, 推进: false });
   try {
-    for (const id of ["paste-autofill", "paste-autoadvance"]) expect(await a.page.getByTestId(`feat-switch-${id}`).isDisabled(), id).toBe(true);
-    const 字 = await a.page.getByTestId("org-feature-switches").innerText();
-    expect(字).toContain("先打开「粘贴聊天自动写跟进」才起作用");
-    expect(字).toContain("现在打不开");
+    for (const id of ["paste-autofill", "paste-autoadvance"]) expect(await a.page.getByTestId(`feat-switch-${id}`).isDisabled(), id).toBe(false);
+    expect(await a.page.getByTestId("org-feature-switches").innerText()).not.toContain("先打开「粘贴聊天自动写跟进」才起作用");
   } finally { await a.page.close(); }
-  const b = await 开页(browser, 包, { 直写: false, 填入: true, 推进: true });
-  try {
-    expect(await b.page.getByTestId("feat-switch-paste-autofill").isDisabled()).toBe(false);
-    expect(await b.page.getByTestId("org-feature-switches").innerText()).toContain("现在开着不起作用，可以关掉");
-  } finally { await b.page.close(); }
-  const c = await 开页(browser, 包, { 直写: true, 填入: false, 推进: false });
-  try { expect(await c.page.getByTestId("feat-switch-paste-autofill").isDisabled()).toBe(false); } finally { await c.page.close(); }
 });
 
 it("公海按业务线：值跟着服务端；打开先弹后果框、确认才调 设公海按业务线(true)；关着的取消不调；开着的关掉一步完成", async () => {

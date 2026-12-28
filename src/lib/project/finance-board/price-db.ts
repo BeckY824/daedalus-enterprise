@@ -36,11 +36,17 @@ type 比价库 = Pick<Prisma.TransactionClient, "entProjectFinance" | "entPriceL
 export type 钱们 = readonly { 币种: string; 数: number }[];
 export const 单笔 = (数: number | null | undefined, 币种: string): 钱们 => (数 == null ? [] : [{ 币种, 数 }]);
 
+/** 赢单登记过的汇率（没填数的不算） */
+async function 赢单汇率们(db: Pick<比价库, "entProjectFx">, projectId: string): Promise<Record<string, number>> {
+  const 行 = await 看全部(() => db.entProjectFx.findMany({ where: { projectId }, select: { currency: true, rate: true } }));
+  return Object.fromEntries(行.flatMap((r) => (r.rate ? [[r.currency, r.rate]] : [])));
+}
+
 /** 这单能用的汇率（1 外币 = 几人民币）：赢单汇率优先，没有才用财务填的比价用汇率 */
 async function 汇率表(db: 比价库, projectId: string): Promise<Map<string, number>> {
   const f = await db.entProjectFinance.findUnique({ where: { projectId }, select: { compareRates: true } });
   const 率 = new Map(Object.entries(读比价汇率(f?.compareRates)));
-  for (const r of await 看全部(() => db.entProjectFx.findMany({ where: { projectId }, select: { currency: true, rate: true } }))) if (r.rate) 率.set(r.currency, r.rate);
+  for (const [币, r] of Object.entries(await 赢单汇率们(db, projectId))) 率.set(币, r);
   率.set(默认币种, 1);
   return 率;
 }
@@ -104,7 +110,7 @@ export type 建议价页 =
   | { 能看: false; 已附同意: boolean }
   | {
       能看: true; 能填: boolean; 缺财务: boolean; 价: { price: number; currency: string; quotedBy: string } | null; 成交: { amount: number; currency: string };
-      汇率: Record<string, number>; 提示: string | null; 办法: 低价办法;
+      汇率: Record<string, number>; /** 赢单登记的汇率：同一币种比价时用它，不用上面那份 */ 赢单汇率: Record<string, number>; 提示: string | null; 办法: 低价办法;
       记录: { id: string; kind: string; moment: string | null; price: number | null; currency: string | null; quotedBy: string | null; dealAmount: number | null; reason: string | null; createdAt: string; 图: string[] }[];
     };
 
@@ -124,7 +130,7 @@ export async function 读建议价(me: 谁, projectId: string): Promise<建议�
   const 价 = f?.suggestedPrice != null && f.suggestedCurrency ? { price: f.suggestedPrice, currency: f.suggestedCurrency, quotedBy: f.quotedBy ?? "" } : null;
   const r = 价 && p.amount > 0 ? await 看全部(() => 比一下(prisma, projectId, 单笔(p.amount, p.currency))) : null;
   return {
-    能看: true, 汇率: 读比价汇率(f?.compareRates), 能填: 能填参考底价(me, org), 缺财务: 没设财务(org), 价, 成交: { amount: p.amount, currency: p.currency }, 办法,
+    能看: true, 汇率: 读比价汇率(f?.compareRates), 赢单汇率: await 赢单汇率们(prisma, projectId), 能填: 能填参考底价(me, org), 缺财务: 没设财务(org), 价, 成交: { amount: p.amount, currency: p.currency }, 办法,
     提示: r?.结果 === "币种不同" ? r.话 : r?.结果 === "低" ? r.拦 : null,
     记录: 读出.记录们.map(({ byUserId: _, createdAt, 截图, ...x }) => ({ ...x, createdAt: createdAt.toISOString(), 图: 截图 })).reverse(),
   };

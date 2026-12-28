@@ -12,6 +12,7 @@ import { 计公海时, 公海段, 记公海标 } from "@/lib/enterprise/pool-tim
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 公海分配候选 } from "@/lib/owners";
 import { 取同线可选人 } from "../customers/pick-actions";
+import { 撤不了的接手人 } from "@/lib/enterprise/pool-undo";
 import { 持有数, 各人持有数 } from "@/lib/project/db";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 持有上限of } from "@/lib/project/org-rules";
@@ -62,11 +63,12 @@ async function 取数拼页(me: Awaited<ReturnType<typeof requireUser>>, sp: 公
     const 标记行 = 超的人.length ? await prisma.auditLog.findMany({ where: { entity: 超上限标记, entityId: { in: 超的人 } }, orderBy: { at: "desc" }, distinct: ["entityId"], select: { entityId: true, summary: true, at: true } }) : [];
     const 最近标记 = new Map<string, string>();
     for (const r of 标记行) if (r.entityId && !最近标记.has(r.entityId)) 最近标记.set(r.entityId, `${fmtMonthDayTime(r.at)} ${r.summary}`);
+    const 范围外 = await 撤不了的接手人(users.map((u) => u.id));
     const 候选信息 = Object.fromEntries(users.map((u) => {
       const 部门 = 权限org?.成员.get(u.id)?.deptId;
       const 限 = 持有上限of(规则, u.id);
       const 部 = 部门 ? 权限org?.部门.get(部门) : undefined;
-      return [u.id, { 组: 部?.name || "", 组序: 部?.sort ?? 0, 持有: 限 === null ? null : (候选持有[u.id] ?? 0), 上限: 限, 超: 限 !== null && (候选持有[u.id] ?? 0) > 限 ? { 个: (候选持有[u.id] ?? 0) - 限, 提示: 最近标记.get(u.id) ?? `持有 ${候选持有[u.id] ?? 0} 个，上限 ${限} 个` } : undefined }];
+      return [u.id, { 组: 部?.name || "", 组序: 部?.sort ?? 0, 持有: 限 === null ? null : (候选持有[u.id] ?? 0), 上限: 限, 超: 限 !== null && (候选持有[u.id] ?? 0) > 限 ? { 个: (候选持有[u.id] ?? 0) - 限, 提示: 最近标记.get(u.id) ?? `持有 ${候选持有[u.id] ?? 0} 个，上限 ${限} 个` } : undefined, ...(范围外.has(u.id) ? { 撤不了: true } : {}) }];
     }));
     return { users, 候选信息 };
   }));

@@ -18,6 +18,7 @@ import { 同步表, 不同步列, 同步的设置, 指向人的列, 同名合并
 import { 是模板名字 } from "@/lib/desktop/synced-name";
 import { 擦净删除残留 } from "./scoped-local";
 import { 记新插 } from "./team-notice-box";
+import { 一起执行 } from "./run-ddl";
 import { 建被盖表, 记推送时间, 记被盖, 清掉不在的被盖 } from "./overwritten";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -120,12 +121,6 @@ export async function 装触发器(db: Db) {
 
 export async function 卸触发器(db: Db) {
   await 一起执行(db, 同步表.flatMap((t) => ["i", "u", "d"].map((s) => `DROP TRIGGER IF EXISTS "_s_${t}_${s}"`)));
-}
-
-/** 一组 DDL 放进同一个事务执行；已经在事务里（传进来的是事务客户端）就直接按顺序执行，由外面那个事务管原子 */
-async function 一起执行(db: Db, 语句: string[]) {
-  if ("$transaction" in db) await db.$transaction(语句.map((sql) => db.$executeRawUnsafe(sql)));
-  else for (const sql of 语句) await db.$executeRawUnsafe(sql);
 }
 
 /** 本机已有的数据整份记成「新建」：第一次进团队时推上去，和别人的合并 */

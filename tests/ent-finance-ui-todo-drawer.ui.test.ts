@@ -17,8 +17,12 @@ const plugin: Plugin = { name: "todo-drawer", setup(b) {
   stub(/ViewAsContext$/, "export const 看别人时收=(C)=>C;export const useViewAs=()=>null;");
   stub(/NavProgress$/, "export const LinkPending=()=>null;");
   stub(/(^|\/)ShipRelease$|InvoiceAskList$/, "export default ()=>null;");
-  stub(/(^|\/)proof-actions$/, `${rec}export const 确认回款Action=rec('到账'),退回凭证Action=rec('退回');`);
-  stub(/(^|\/)refund-actions$/, `${rec}export const 确认退款=rec('退款'),退回退款Action=rec('退回');`);
+  stub(/(^|\/)proof-actions$/, `${rec}export const 确认回款Action=rec('到账'),退回凭证Action=rec('退回'),建发票Action=rec('建票'),改发票Action=rec('改票'),作废发票Action=rec('作废票'),列凭证Action=rec('列证'),删凭证Action=rec('删证');`);
+  // 结算块（T-1283 面板里办结算）带进来的项目页动作
+  stub(/^\.\.\/actions$/, `${rec}const 存=rec('填结算');export const 填项目结算=async(...a)=>{if(window.__断)throw new Error('net');return 存(...a)};export const 确认项目结算=rec('确认结算'),撤销项目结算确认=rec('撤结算'),改项目已开票金额=rec('改开票'),编辑项目=rec('编辑'),改项目画像Action=rec('画像'),勾项目交付=rec('交付'),补填项目底价=rec('补底价');`);
+  stub(/(^|\/)commission-actions$/, `${rec}export const 存项目底价=rec('存底价');`);
+  stub(/(^|\/)payment-actions$/, `${rec}export const 录赢单日汇率=rec('录汇率'),重取赢单日汇率=rec('取汇率');`);
+  stub(/(^|\/)refund-actions$/, `${rec}export const 确认退款=rec('退款'),退回退款Action=rec('退回'),确认取消Action=rec('取消');`);
   stub(/(^|\/)contract-change-actions$/, `${rec}export const 审变更Action=rec('合同');`);
   stub(/(^|\/)shipment-actions$/, "export const 批量放行动作=async()=>[];");
   stub(/todo-detail-actions$/, "export const 读待办详情Action=async(类,id)=>{await new Promise(r=>setTimeout(r,150));return {ok:true,原件叫:'到账凭证',原件:[],段:[{段:'首款',币种:'CNY',应收:5000,已收:0,还差:5000}],付款方:'编造付款方',到账日:'D',流水号:null,重号:null,原因:null,...((window.__详||{})[id]||{})}};");
@@ -113,6 +117,23 @@ it("失败停在原条，原因摆在按钮旁；390 宽上下排、按钮固定
   const 钮 = (await 确认钮(page, "5,000").boundingBox())!;
   expect(钮.x + 钮.width).toBeLessThanOrEqual(390);
   expect(钮.y + 钮.height).toBeGreaterThan(740);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("取消被别人先办掉：面板重读，说已处理过、收掉确认钮", async () => {
+  const { page, errors } = await open(1280, []);
+  await 重画(page, { ...数据([]), 取消: [行("甲", 5000)] });
+  await 改详(page, { 甲: { 现: { 金额: 5000, 币种: "CNY" } } });
+  await 点行(page, "甲");
+  const 钮 = 面板(page).getByRole("button", { name: "确认取消" });
+  await 钮.waitFor();
+  await 改详(page, { 甲: { ok: false, error: "这一条已经处理过了，刷新看看" } });
+  await page.evaluate(() => { (window as unknown as W).__回 = { 取消: { ok: false, error: "这单刚办过了" } }; });
+  await 钮.click();
+  await 面板(page).locator(".ftd-dr-nums").getByText("这一条已经处理过了，刷新看看").waitFor();
+  await 钮.waitFor({ state: "detached" });
+  expect(await 调用(page)).toHaveLength(1);
   expect(errors).toEqual([]);
   await page.close();
 });
@@ -296,6 +317,67 @@ it("外币没汇率：待办行和面板都写「汇率待补」，面板给去�
     expect(await 提.count()).toBe(id === "乙" ? 1 : 0);
     expect(await 面板(page).getByRole("link", { name: "去补汇率" }).count()).toBe(0);
   }
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+const 格 = (d: object = {}) => ({ 订单: true, 金额: 8000, 币种: "CNY", 状态: "待确认", 确认人: null, 确认于: null, 已开票金额: null, 已开票币种: "CNY", 可开票金额: 9000, 开票比: null, 底价: { 值: null, 币种: null, 已固定: false }, 能填: true, 能撤销: false, ...d });
+const 结算面板 = async () => {
+  const r = await open(1280, []);
+  await 改详(r.page, { 甲: { 结算: 格() }, 乙: { 结算: 格() } });
+  await 重画(r.page, { ...数据([]), 结算: [行("甲", 8000), 行("乙", 8000)] });
+  await 点行(r.page, "甲");
+  await 面板(r.page).getByTestId("ftd-settle").waitFor();
+  return r;
+};
+const 弹框 = (page: Page) => page.locator(".proj-settle-modal");
+const 底价框 = (page: Page) => 弹框(page).getByLabel("结算底价");
+const 保存 = (page: Page) => 弹框(page).getByRole("button", { name: /保\s*存/ }).click();
+
+it("结算：填底价存好留在本条、框不重挂；确认后到下一条", async () => {
+  const { page, errors } = await 结算面板();
+  await 面板(page).getByTestId("ftd-settle").evaluate((e) => { (e as unknown as { 记号: number }).记号 = 1; });
+  await 面板(page).getByTestId("proj-settle-fill").click();
+  await 底价框(page).fill("1234");
+  await 改详(page, { 甲: { 结算: 格({ 底价: { 值: 1234, 币种: "CNY", 已固定: false } }) }, 乙: { 结算: 格() } });
+  await 保存(page);
+  await 面板(page).getByTestId("ftd-settle").getByText("1,234").first().waitFor();
+  await 面板(page).getByText("还剩 2 条").waitFor();
+  expect(await 面板(page).getByTestId("ftd-settle").evaluate((e) => (e as unknown as { 记号?: number }).记号)).toBe(1);
+  await page.evaluate(() => { (window as unknown as W).__回 = { 确认结算: { ok: true, 变了: true } }; });
+  await 面板(page).getByTestId("proj-settle-confirm").click();
+  await page.locator(".ant-modal-wrap:visible").getByRole("button", { name: /^确\s*认$/ }).click();
+  await 面板(page).getByText("还剩 1 条").waitFor();
+  expect((await 调用(page)).map((c) => c[0])).toEqual(["填结算", "确认结算"]);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("结算：存的时候断网，填的数还在并提示没存上", async () => {
+  const { page } = await 结算面板();
+  await 面板(page).getByTestId("proj-settle-fill").click();
+  await 底价框(page).fill("1234");
+  await page.evaluate(() => { (window as unknown as { __断: boolean }).__断 = true; });
+  await 保存(page);
+  await page.getByText("没成功，请稍后再试").waitFor();
+  expect(await 底价框(page).inputValue()).toBe("1,234");
+  await 面板(page).getByText("还剩 2 条").waitFor();
+  await page.close();
+});
+
+it("结算：别人先确认了，列表里这一行没了也停在本条、写明是谁", async () => {
+  const { page, errors } = await 结算面板();
+  await page.evaluate(() => { (window as unknown as W).__回 = { 确认结算: { ok: true, 变了: false } }; });
+  await 面板(page).getByTestId("proj-settle-confirm").click();
+  await 改详(page, { 甲: { ok: false, error: "已由 测试财务乙 确认过了" } });
+  await page.locator(".ant-modal-wrap:visible").getByRole("button", { name: /^确\s*认$/ }).click();
+  await 面板(page).getByText("已由 测试财务乙 确认过了").waitFor();
+  // 刷新在服务端回话之后：列表里这一行没了
+  await 重画(page, { ...数据([]), 结算: [行("乙", 8000)] });
+  await 面板(page).getByText("还剩 1 条").waitFor();
+  await 面板(page).getByText("已由 测试财务乙 确认过了").waitFor();
+  await 面板(page).getByText("编造项目甲").waitFor();
+  expect((await 调用(page)).map((c) => c[0])).toEqual(["确认结算"]);
   expect(errors).toEqual([]);
   await page.close();
 });

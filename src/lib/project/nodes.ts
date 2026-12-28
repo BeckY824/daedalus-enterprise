@@ -144,12 +144,15 @@ export function 改节点问题(
   到 = 本套位置(到, 字典);
   项目 = 本套位置(项目, 字典);
   if (!是阶段(到.phase)) return `没有「${到.phase}」这个阶段`;
-  if (!字典.节点们[到.phase].includes(到.node)) return `「${到.phase}」阶段没有「${到.node}」这个进程`;
+  // 原地定结局、撤回结局不看节点在不在本阶段：库里有停在别阶段节点上的单（订单停在「签订合同」，T-1375），得能终止、能撤回
+  if (!字典.节点们[到.phase].includes(到.node) && !(到.phase === 项目.phase && 到.node === 项目.node)) {
+    return `「${到.phase}」阶段没有「${到.node}」这个进程。${到.phase}阶段的进程是：${字典.节点们[到.phase].join("、")}；刷新后选其中一个`;
+  }
   // 企业版跨阶段单向（10-26）：进了商机不能回线索，进了订单不能回商机；有结局的（流失 / 异常）恢复也一样
   if (!字典.跨阶段能退 && 是阶段(项目.phase) && 阶段们.indexOf(到.phase) < 阶段们.indexOf(项目.phase)) {
     return `项目已经进了${项目.phase}阶段，不能退回${到.phase}阶段`;
   }
-  if (节点序号(到, 字典) > 节点序号(项目, 字典) + 1) {
+  if (节点序号(到, 字典) > 节点序号(项目, 字典) + (停在前阶段(项目, 字典) ? 0 : 1)) {
     const 下 = 下一步({ phase: 项目.phase, node: 项目.node }, 字典);
     return 下 ? `进程不能往前跳，只能先推到「${下.node}」` : "进程不能往前跳";
   }
@@ -188,7 +191,8 @@ export function 下一步(当前: 位置, 字典: 阶段字典 = 团队版字典
   const 阶 = 当前.phase, 节 = 本套位置(当前, 字典).node;
   const 列 = 字典.节点们[阶];
   const i = 列.indexOf(节);
-  if (i < 0) return null;
+  // 停在前面阶段节点上的单（订单停在「签订合同」，T-1375）：下一步 = 本阶段第一个进程
+  if (i < 0) return 停在前阶段(当前, 字典) ? { phase: 阶, node: 列[0] } : null;
   if (i < 列.length - 1) return { phase: 阶, node: 列[i + 1] };
   const 下阶段 = 阶段们[阶段们.indexOf(阶) + 1];
   return 下阶段 ? { phase: 下阶段, node: 字典.节点们[下阶段][0] } : null;
@@ -203,6 +207,22 @@ export function 看板列(p: 位置): 看板列 {
   if (是交付(p.result)) return "成功交付";
   if (p.result === "线索流失" || p.result === "丢单") return "没成";
   return 是阶段(p.phase) ? p.phase : "线索";
+}
+
+/** 当前节点是前面阶段的（订单停在「签订合同」，T-1375） */
+export function 停在前阶段(p: 位置, 字典: 阶段字典 = 团队版字典): boolean {
+  if (!是阶段(p.phase)) return false;
+  const 节 = 本套位置(p, 字典).node;
+  return !字典.节点们[p.phase].includes(节) && 阶段们.slice(0, 阶段们.indexOf(p.phase)).some((s) => 字典.节点们[s].includes(节));
+}
+
+/**
+ * 从 p 改到 到 是不是往前推（必填、仅上级推、低价审批这些按它查）。停在前阶段节点的单，节点序号按本阶段第一格算，
+ * 所以推到本阶段任何一格都另算往前；节点序号本身不改（财务几处在用）
+ */
+export function 是往前推(到: 位置, p: 位置, 字典: 阶段字典 = 团队版字典): boolean {
+  return 节点序号(到, 字典) > 节点序号(p, 字典)
+    || (到.phase === p.phase && 停在前阶段(p, 字典) && 字典.节点们[p.phase as 阶段].includes(本套位置(到, 字典).node));
 }
 
 /** 节点在整条路上排第几（从 0 起），进度条用；认不出的当 0 */

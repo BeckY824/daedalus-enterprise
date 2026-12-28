@@ -228,6 +228,8 @@ const 派生: Record<string, Record<string, string>> = {
     fixedPremiumTiers: "固定时负责人的溢价档位（设置里按人配的那张表），固定那一刻系统写，之后不变（T-0698）",
     fixedTierFxRate: "外币项目固定时拿来比档的赢单日汇率，固定那一刻系统写，之后不变（T-0698）",
     fixedFormula: "按自定义公式固定时的快照（公式、每项的值、汇率），固定那一刻系统写，之后不变（T-0699）",
+    fixedOwnerId: "固定提成那一刻的项目负责人，系统写，之后换负责人不变（T-1291）",
+    fixedShares: "固定提成那一刻每人分到多少的快照，系统写；总管理改分配、更正合计时一起重写（T-1291）",
   },
   EntProjectFeeValue: {
     fieldId: "哪个费用字段，第一次填这一格时定，不改", projectId: "哪个项目，第一次填这一格时定，不改", updatedById: "最后改的人，当前登录账号",
@@ -368,6 +370,7 @@ const 派生: Record<string, Record<string, string>> = {
     fromCustomerId: "detachContact 移出时记下原来是谁的，挂回原处时接回跟进记录用",
     fromCustomerName: "同上，给人看（那位之后可能被删）",
     followUpIds: "detachContact 移出时记下原来指着他的跟进记录",
+    snapshot: "detachContact 移出时拍下的整份资料，挂回时照它还原；不给改",
     detachedAt: "移出的时刻，系统打上",
     createdById: "移出时从 Contact.createdById 带进来（迁移 182，P-挂靠-03 贡献人），挂回时带回去；不给改",
   },
@@ -520,6 +523,12 @@ const 派生: Record<string, Record<string, string>> = {
     status: "未用 → 已用 / 作废；兑换时条件 UPDATE（带「未用」条件，只成一次），作废由我方处理",
     usedBy: "谁兑换的，兑换时打上",
     usedAt: "兑换那一刻，系统打上",
+  },
+  EntAiCardOnce: {
+    userId: "确认这张卡的人，写成那一刻打上",
+    key: "卡号（对话键 + 卡片编号），同上",
+    result: "写到哪条记录，同上；整张卡走完后补记撤销凭据",
+    at: "写成时刻；撤销成功整行删",
   },
   EntAiHit: {
     key: "频控键（用户 / 网关账号），放行时打上",
@@ -921,6 +930,11 @@ const 派生: Record<string, Record<string, string>> = {
     approverId: "审批人（直属上级），发起时系统按组织架构算；没有 / 停用 = 空交总管理", decidedById: "批准 / 驳回的人，当前登录账号", decidedAt: "批准 / 驳回 / 作废的时刻，系统写",
     note: "驳回理由（上级写）/ 作废原因（系统写）",
   },
+  // 首次跟进「没联系上」记录（T-1372）：人勾选、填再联系时间，其余系统写
+  EntNoReach: {
+    followUpId: "哪条沟通勾的，系统写", projectId: "哪个项目，系统写", ownerId: "记的时候的负责人，当前登录账号", callbackAt: "记沟通时填的再联系时间", saidAt: "填的那个时刻原样留一份给通知用，系统写",
+    deferred: "这次顺延没有（次数没用完），系统算", createdAt: "系统写", remindedAt: "约的时间过了、提醒发出的那一刻，钟上系统写", endedAt: "这次顺延结束的那一刻，系统写",
+  },
   // 手填原因的类别（T-1041）：系统写，人只改类别
   EntReasonClass: {
     source: "哪一类操作的原因，提交时系统写", sourceId: "那条东西的编号，系统写", hash: "原文指纹，系统写",
@@ -1116,6 +1130,10 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
     },
   },
   Task: {
+    tagProjectId: {
+      写入方: ["src/app/(app)/customers/[id]/actions.ts"],
+      说明: "待办 / 计划选填的项目（T-1360，E-1666）：建、改框里人选，记沟通顺手建的带沟通挂的项目；只用来显示",
+    },
     carriedFrom: {
       写入方: ["src/lib/project/carry-tasks.ts"],
       说明: "从谁手里接手带来（迁移 195，客户 E-597 四.3）：换负责人搬待办 / 计划时系统记原负责人姓名，页面标「从 某某 接手带来」；撤销还回去时清空，不给手改",
@@ -1128,6 +1146,10 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
     },
   },
   FollowPlan: {
+    tagProjectId: {
+      写入方: ["src/app/(app)/customers/[id]/actions.ts"],
+      说明: "待办 / 计划选填的项目（T-1360，E-1666）：建、改框里人选，记沟通顺手建的带沟通挂的项目；只用来显示",
+    },
     carriedFrom: {
       写入方: ["src/lib/project/carry-tasks.ts"],
       说明: "从谁手里接手带来（迁移 196，客户 E-597 四.3）：换负责人搬待办 / 计划时系统记原负责人姓名，页面标「从 某某 接手带来」；撤销还回去时清空，不给手改",

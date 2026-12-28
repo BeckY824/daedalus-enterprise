@@ -51,3 +51,8 @@ export function 并进当前稿<T>(
 export function 提交用稿<T extends 并入稿>(现: T, 查过: T): T | null {
   return 现.phone.trim() === 查过.phone.trim() && 现.号码类型 === 查过.号码类型 ? 现 : null;
 }
+
+/** 名字放行要核的本次提交号码（P-挂靠-06）：同服务端 向导号们（第一行 + 联系人电话 + 更多号码里的手机）；查名结果缓存也按它判「名对上」 */
+export function 取当前号们(d: { 号码类型?: string | null; phone: string; 联系人: { phone?: string | null }; 更多号码?: { kind?: string; value?: string }[] | null }): string[] {
+  return [d.号码类型 === "手机号" || !d.号码类型 ? d.phone : null, d.联系人.phone, ...(d.更多号码 ?? []).filter((x) => x.kind === "phone").map((x) => x.value)].filter((x): x is string => typeof x === "string" && !!x.trim());
+}

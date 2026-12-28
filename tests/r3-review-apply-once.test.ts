@@ -61,3 +61,13 @@ describe("同一张卡不确认两次：误拦", () => {
     expect((await prisma.customer.findUnique({ where: { id: 客户 } }))!.followStatus).toBe("意向较高");
   });
 });
+
+describe("同一张新线索卡不建两次（T-1324）", () => {
+  it("连点两次（两次同时到）和建成后再点：只建一条线索", async () => {
+    const 卡 = { id: "add_lead-0-new:t1324", kind: "add_lead", customerId: "", customerName: "", reason: "r", name: "星河贸易", contact: "周经理", phone: "13812000000", source: "展会", status: "待跟进", remark: "" } as unknown as Proposal;
+    const 两次 = await Promise.all([applyProposal(卡), applyProposal(卡)]);
+    expect(两次.map((r) => r.ok).sort(), JSON.stringify(两次)).toEqual([false, true]);
+    expect((await applyProposal(卡)).ok).toBe(false);
+    expect(await prisma.lead.count({ where: { name: "星河贸易" } })).toBe(1);
+  });
+});

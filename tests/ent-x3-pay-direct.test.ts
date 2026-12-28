@@ -193,7 +193,8 @@ describe("两位客户比回款由程序直接答", () => {
     await 造两位();
     const 应 = `- 客户「${甲}」的 2 个项目「春单」「秋单」合计：已回款 ¥52,900，共 3 笔\n- 项目「西线」（客户「${乙}」）：已回款 ¥48,900，共 1 笔\n\n按您看得到的项目算，客户「${甲}」回款多，比客户「${乙}」多 ¥4,000。`;
     for (const q of [`${甲}和${乙}哪个回款多`, `${甲}跟${乙}谁回款少？`, `帮我比一下${甲}和${乙}的回款`]) {
-      for (const who of ["sales", "ro"]) expect([q, who, await 答(who, q)]).toEqual([q, who, 应]);
+      // 只读账号全都看得到：不写口径前缀（T-1416）
+      for (const [who, 文] of [["sales", 应], ["ro", 应.replace("按您看得到的项目算，", "")]]) expect([q, who, await 答(who, q)]).toEqual([q, who, 文]);
     }
     invalidateSettingsCache(); 忘掉企业版范围();
     const u = 人.sales, q = `${甲}和${乙}哪个回款多`;
@@ -259,14 +260,37 @@ describe("两位客户比回款由程序直接答", () => {
     expect(await 问("sales", "甲厂和乙厂和丙厂哪个回款多")).toBeNull();
   });
 
-  it("一方有本人看不到的项目：写明算的是哪几个项目、固定带范围句，不露出还有别的项目", async () => {
+  it("一方有本人看不到的项目：写明算的是哪几个项目、固定带范围句，末尾只说还有同事的项目没算", async () => {
     await 造项目("甲一", "编造青棠机械", []);
     await 造项目("甲二", "编造青棠机械", [90000], { owner: "other" });
     await 造项目("西线", 乙, [500]);
     const q = `编造青棠机械和${乙}哪个回款多`;
     const t = await 答("sales", q);
-    expect(t).toBe(`- 项目「甲一」（客户「编造青棠机械」）：没有回款记录\n- 项目「西线」（客户「${乙}」）：已回款 ¥500，共 1 笔\n\n按您看得到的项目算。`);
-    expect(await 答("fin", q)).toContain("按您看得到的项目算，客户「编造青棠机械」回款多");
+    expect(t).toBe(`- 项目「甲一」（客户「编造青棠机械」）：没有回款记录\n- 项目「西线」（客户「${乙}」）：已回款 ¥500，共 1 笔\n\n按您看得到的项目算。还有同事的项目没算在内。`);
+    expect(t).not.toMatch(/甲二|90,000|测试other/);
+    const 全 = await 答("fin", q);
+    expect(全).toContain("\n\n客户「编造青棠机械」回款多");
+    expect(全).not.toContain("按您看得到的项目算");
+    expect(全).not.toContain("同事的项目");
+  });
+
+  it("客户归同事、本人下面有项目（T-1416）：照直答，只写按您看得到的项目算，不提同事；总管理不写", async () => {
+    await 造项目("同甲", "编造丁甲公司", [3000], { owner: "other" });
+    await 造项目("同乙", "编造丁乙公司", [1000], { owner: "other" });
+    await prisma.project.updateMany({ where: { name: { in: ["同甲", "同乙"] } }, data: { ownerId: 人.sales.id, creatorId: 人.sales.id } });
+    await 造项目("藏甲", "编造丁甲公司", [7777], { owner: "other" });
+    await 造项目("我丙", "编造丁丙公司", [500]);
+    for (const q of ["编造丁甲公司和编造丁乙公司哪个回款多", "编造丁甲公司和编造丁丙公司哪个回款多"]) {
+      const t = await 答("sales", q);
+      expect(t).toContain("只按您看得到的项目算。");
+      for (const 词 of ["同事", "藏甲", "7,777"]) expect(t).not.toContain(词);
+    }
+    const gm = await prisma.user.create({ data: { email: "gm", name: "测试gm", title: "员", role: "ADMIN", password: "x" } });
+    await prisma.entMember.create({ data: { userId: gm.id, bizRole: "director" } });
+    人.gm = { id: gm.id, name: gm.name };
+    const 总 = await 答("gm", "编造丁甲公司和编造丁乙公司哪个回款多");
+    expect(总).toContain("回款多");
+    expect(总).not.toContain("按您看得到的项目算");
   });
 
   it("任一方有没计入合计的回款：两边的数和口径照给，不说谁多、不算差额", async () => {
@@ -276,6 +300,17 @@ describe("两位客户比回款由程序直接答", () => {
     const t = await 答("sales", `${甲}和${乙}哪个回款多`);
     for (const 有 of ["¥100", "¥50", "不计入", "按您看得到的项目算，有回款没计入合计，不比大小。"]) expect(t).toContain(有);
     expect(t).not.toMatch(/回款多|多 ¥|少/);
+  });
+
+  it("句尾带语气词、句首带请问也直答；顺带问别的照旧交模型", async () => {
+    await 造两位();
+    const 应 = await 答("sales", `${甲}和${乙}哪个回款多`);
+    expect(应).not.toContain("同事的项目");
+    for (const q of [`请问${乙}和${甲}哪个回款多呀`, `${甲}和${乙}哪个回款多吗？`, `${甲}和${乙}哪个回款多吧`, `${甲}和${乙}哪个回款多嘛`,
+      `${甲}和${乙}哪个回款多啦`, `${甲}和${乙}哪个回款多呢呀？`, `比一下${甲}和${乙}的回款呗`.replace("呗", "呀")]) expect([q, await 答("sales", q)]).toEqual([q, expect.stringContaining("回款多，比客户")]);
+    for (const q of [`${乙}回了多少款呀`, `请问${乙}有几笔回款啊？`, `我一共回了多少款呀`]) expect([q, await 问("sales", q)]).toEqual([q, expect.anything()]);
+    for (const q of [`${乙}回了多少款呀`, `我一共回了多少款呀`]) expect([q, await 答("sales", q)]).toEqual([q, expect.stringContaining("¥")]);
+    expect(await 问("sales", `${甲}和${乙}哪个回款多，顺便看下最近沟通`)).toBeNull();
   });
 
   it("只含客户名里几个字的不直答；完整名、简称、去掉公司后缀的名字认", async () => {

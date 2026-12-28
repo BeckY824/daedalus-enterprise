@@ -18,7 +18,7 @@ import { 全称或显名 } from "@/lib/enterprise/customer-title";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
-import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 名字打过码, 行备注打过码 } from "@/lib/enterprise/name-mask";
 
 /** 旧调用保留有明确截断标志的有界结果；产品按钮使用下面的完整分批出口。 */
 const 导出上限 = 20_000;
@@ -164,7 +164,7 @@ async function 导出客户未打码(条件: 客户条件): Promise<
     }));
   const 附件 = await 客户附件个数(prisma, rows.map((r) => r.id), 企业版());
   await 记导出(条件, rows.length, 跟进.length, rows.map((r) => r.id));
-  return { ok: true, rows: rows.map((r) => ({ ...成列表行(r, 按(r.id)), 附件数: 附件.get(r.id) ?? null })), 跟进, 截断了: 全部.length > 导出上限, 跟进截断了: 跟进行.length > 跟进上限 };
+  return { ok: true, rows: await 行备注打过码(rows.map((r) => ({ ...成列表行(r, 按(r.id)), 附件数: 附件.get(r.id) ?? null }))), 跟进, 截断了: 全部.length > 导出上限, 跟进截断了: 跟进行.length > 跟进上限 };
 }
 
 
@@ -295,7 +295,7 @@ async function 读一批(条件: 客户条件, 截止: Date, 类别: "客户" | 
     const 按 = await 号码脱敏器按客户(rows.map((r) => r.id));
     const 附件 = await 客户附件个数(prisma, rows.map((r) => r.id), 企业版());
     await 让一让();
-    const values = await 名字打过码(await 分段映射(rows, (r) => ({ ...成列表行(r, 按(r.id)), 附件数: 附件.get(r.id) ?? null })));
+    const values = await 名字打过码(await 行备注打过码(await 分段映射(rows, (r) => ({ ...成列表行(r, 按(r.id)), 附件数: 附件.get(r.id) ?? null }))));
     return { 类别: "客户" as const, rows: values, 指纹: await 分段指纹(values), 游标: all.length > 客户每批 ? rows.at(-1)!.id : null };
   }
   const all = await 取范围(们, 跟进每批 + 1, (where) => prisma.followUp.findMany({

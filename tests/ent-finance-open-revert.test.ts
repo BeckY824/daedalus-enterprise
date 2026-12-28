@@ -17,6 +17,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 两道拦老单 } from "@/lib/project/finance-board/order-age-db";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 记推过, 记放行时已过 } from "@/lib/project/finance-board/shipment-push";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 启用时间键, 读低价办法, 两道拦怎么拦, 设低价办法, 设两道拦 } from "@/lib/project/finance-board/settings";
 import { 不能彻底删话, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
@@ -145,6 +146,16 @@ describe("撤回", () => {
     // 再打开：启用时间还是第一次那个
     打开();
     expect(await 值(启用时间键)).toBe(启);
+  });
+  it("发货带动节点次数只数真推了节点的；放行时已过、上一批物流两种留痕不算（T-1265）", async () => {
+    打开();
+    const p = await 造项目();
+    const me = { id: 财务, name: "测试fin" };
+    await 记推过(prisma, me, p.id, "FH-1", { phase: "订单", node: "生产备货" }, { phase: "订单", node: "发货" });
+    await 记放行时已过(prisma, me, p.id, "FH-2", await 打开后());
+    // 上一批物流那种留痕（记放行前货写的样子）
+    await prisma.auditLog.create({ data: { userId: me.id, userName: me.name, action: "shipment-push", entity: "Project", entityId: p.id, summary: "放行时记下上一批的物流状态和单号", detail: JSON.stringify({ 来由: "before:FH-3:0", 物流: null, 单号: null }) } });
+    expect(跑("--revert").出).toContain("发货带动过节点推进（次）：1");
   });
   it("打开后记的待确认回款挡住撤回；打开前记的不挡", async () => {
     打开();

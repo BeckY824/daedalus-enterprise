@@ -190,6 +190,7 @@ export async function 调平付款阶段(me: 谁, projectId: string, 选: 加回
     if (!段们.length) return;
     const r = await 读应收(tx, projectId);
     if (r === "平台单" || !r?.行们) return;
+    if (r.合同全废) return 重算冲抵(tx, projectId, 老); // 合同全作废：各段照列，不减没；重签生效后再调
     const 后 = 老 ? await 启用后(tx, projectId, { ...r, 行们: r.行们 }) : null;
     if (后?.缺汇率.length) return 重算冲抵(tx, projectId, 老); // 算不准就不动各段
     // 老单分两份各调各的：原来的（补录历史）最多回到录的数（没补录全的不替人补）；新加的跟着启用后那一份加减。新单就一份

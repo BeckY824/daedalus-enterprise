@@ -151,7 +151,7 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
   const 各次写入键 = 行们.map((x) => { try { return { id: x.id, at: x.at, 谁Id: x.userId ?? "", 谁: x.userName ?? "", 键们: new Set(((JSON.parse(x.detail ?? "null") as { 画像?: { 写入?: { 键?: string }[] } } | null)?.画像?.写入 ?? []).map((w) => String(w?.键 ?? ""))) }; } catch { return { id: x.id, at: x.at, 谁Id: x.userId ?? "", 谁: x.userName ?? "", 键们: new Set<string>() }; } });
   const 谁改的 = async (键: string, 之后: Date, 本行: string): Promise<{ 谁?: string; 时?: string; 本人改的?: boolean }> => {
     const 名 = 项名(键);
-    const 手改 = (await 取改动们()).find((x) => x.at > 之后 && x.summary.split("：改了")[1]?.split("、").includes(名));
+    const 手改 = (await 取改动们()).find((x) => x.at > 之后 && x.summary.split("：改了").at(-1)?.split("、").includes(名));
     const 再补 = 各次写入键.find((x) => x.id !== 本行 && x.at > 之后 && x.键们.has(键));
     const 取 = 手改 && 再补 ? (手改.at >= 再补.at ? { at: 手改.at, 谁Id: 手改.userId ?? "", 谁: 手改.userName ?? "" } : { at: 再补.at, 谁Id: 再补.谁Id, 谁: 再补.谁 }) : 手改 ? { at: 手改.at, 谁Id: 手改.userId ?? "", 谁: 手改.userName ?? "" } : 再补 ? { at: 再补.at, 谁Id: 再补.谁Id, 谁: 再补.谁 } : null;
     return 取?.谁 ? { 谁: 取.谁, 时: dayjs(取.at).format("MM-DD HH:mm"), ...(!!看 && !!取.谁Id && 取.谁Id === 看.id ? { 本人改的: true } : {}) } : {};

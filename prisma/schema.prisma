@@ -455,6 +455,7 @@ model UnassignedContact {
   wasPrimary       Boolean? // 移出时是否关键；老数据未记录则为空，不推测
   createdById      String? // 移出前联系人的贡献人（Contact.createdById，迁移 182），挂回时带回去；不连外键
   followUpIds      String? // 原来指着他的跟进记录 id（JSON 数组）。挂回原来那位时接回去
+  snapshot         String? // 移出时的整份资料（JSON，lib/enterprise/unassigned-snapshot.ts），挂回时照它还原；老行为空
   detachedAt       DateTime @default(now())
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -859,6 +860,8 @@ model Task {
   /// 换负责人时从谁手里接手带来的（2026-12-01，客户 E-597 四.3，迁移 195）：原负责人姓名（当时的快照），转让 / 自动分配 / 超时转 / 出公海 / 离职交接 / 客户转让搬过来时写；
   /// 新负责人自己建的、没换过人的为空；再换一次覆盖成最近一次的原负责人；撤销还回去时清空。页面在标题行标「从 某某 接手带来」
   carriedFrom String?
+  /// T-1360：人选填的项目，不建外键，不参与转让和可见规则；项目换客户时跟着项目走
+  tagProjectId String?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
@@ -891,6 +894,8 @@ model FollowPlan {
   /// 换负责人时从谁手里接手带来的（2026-12-01，客户 E-597 四.3，迁移 196）：原负责人姓名（当时的快照），转让 / 自动分配 / 超时转 / 出公海 / 离职交接 / 客户转让搬过来时写；
   /// 新负责人自己建的、没换过人的为空；再换一次覆盖成最近一次的原负责人；撤销还回去时清空。页面在标题行标「从 某某 接手带来」
   carriedFrom String?
+  /// T-1360：人选填的项目，不建外键，不参与转让和可见规则；项目换客户时跟着项目走
+  tagProjectId String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -2015,6 +2020,10 @@ model EntCommission {
   updatedById      String?
   /// 实际提成固定下来的时间；null = 还没赢单（只显示预估）
   fixedAt          DateTime?
+  /// 固定那一刻的项目负责人（T-1291）：固定后负责人那一份归他，项目换人不跟着走；null = 没固定，或加这列之前固定的。指向人的列不建外键
+  fixedOwnerId     String?
+  /// 固定那一刻每人的分配（JSON：人、百分数、金额、是否负责人）；null = 没固定，或加这列之前固定的
+  fixedShares      String?
   /// 固定那一刻的成交金额（Project.amount）、底价、两个比例（百分数，2 = 2%）、算出的提成合计
   fixedDeal        Float?
   fixedBase        Float?
@@ -3627,6 +3636,17 @@ model EntCreditCode {
   @@index([status, expiresAt])
 }
 
+/// AI 建议卡确认只落一次库（T-1361，lib/enterprise/ai-card-once.ts）：和业务写入同一个事务记一行。不建外键
+model EntAiCardOnce {
+  id     String   @id @default(cuid())
+  userId String
+  key    String
+  result String
+  at     DateTime
+
+  @@unique([userId, key])
+}
+
 /// 二阶段 8.3 AI 调用落库频控：每放行一次记一行（key = 用户 / 网关账号键，at = 放行时刻毫秒）；只在授权有效且开关 ai-rate-limit 开时写。不建外键
 model EntAiHit {
   id  String @id @default(cuid())
@@ -3946,6 +3966,25 @@ model UserPref {
   updatedAt DateTime @updatedAt
 
   @@id([userId, key])
+}
+
+/// 首次跟进「没联系上」记录（T-1372，迁移 20261227100000-ent-no-reach）：有这一行的沟通（开关开着时）不算有效沟通。
+/// 不建到 FollowUp 的外键：沟通硬删了次数照算
+model EntNoReach {
+  id         String    @id @default(cuid())
+  followUpId String    @unique
+  projectId  String
+  ownerId    String
+  callbackAt DateTime
+  /// 销售填的那个时刻（待裁定停表会把 callbackAt 往后挪，通知里仍写这个）
+  saidAt     DateTime?
+  /// 这次顺延没有（次数没用完）
+  deferred   Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  remindedAt DateTime?
+  endedAt    DateTime?
+
+  @@index([projectId, ownerId])
 }
 
 /// 手填原因的类别（T-1041，迁移 20261224100000-ent-reason-class）：原文照存各处老字段，这里只存 AI / 人归的类别。没有这一行 = 老数据，照旧按名字认；不回填、迁移里不许 INSERT。
