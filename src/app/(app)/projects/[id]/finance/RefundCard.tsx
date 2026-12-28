@@ -10,7 +10,10 @@ import { 给人看的错 } from "@/lib/action-error";
 import { 没说原因 } from "@/lib/confirm-result";
 import { 金额 } from "@/lib/currency";
 import type { 退款卡数据, 退款条 } from "@/lib/project/finance-board/refund-card";
+import { 退款卡落点 } from "@/lib/project/proof-card";
+import { useLinkFocus, 指着 } from "@/lib/link-focus";
 import RefundForm from "./RefundForm";
+import { 付足话 } from "./contract-paid-words";
 import { 确认退款, 作废退款单, 撤销退款确认, 退回退款Action, 撤回退款Action, 确认取消Action, 改留下金额Action } from "./refund-actions";
 
 type 回 = { ok: boolean; error?: string };
@@ -22,6 +25,7 @@ const 状态话: Record<string, string> = { 待确认: "等财务确认", 已确
 
 export default function RefundCard({ projectId, 数据 }: { projectId: string; 数据: 退款卡数据 }) {
   const 看 = useViewAs();
+  useLinkFocus(退款卡落点, projectId, (u) => 指着(u, 退款卡落点)); // 财务待办「打开」
   const [框, set框] = useState<框 | null>(null);
   const [稿值, set稿值] = useState<稿值型>(空稿);
   // 打开框时看到的留下金额定住，别人改过就被服务端拒
@@ -103,7 +107,7 @@ export default function RefundCard({ projectId, 数据 }: { projectId: string; �
   );
 
   return (
-    <Card size="small" title="退款" data-testid="refund-card">
+    <Card id={退款卡落点} size="small" title="退款" data-testid="refund-card">
       {取消 && (
         <div className="rf-item" data-testid="refund-cancel">
           <div className="rf-line">{取消.已核 ? `${取消.丢单 ? "项目已丢单" : "订单已取消"} · ${取消.留下 == null ? "没约定留下金额" : 取消.留下 === 0 ? "约定一分不留" : `留下 ${金额(取消.留下, 取消.币)}`}` : 取消.丢单 ? "项目已丢单 · 待核" : "待核取消"}</div>
@@ -130,9 +134,10 @@ export default function RefundCard({ projectId, 数据 }: { projectId: string; �
       )}
       {数据.退款们.map(单行)}
       {!取消 && !数据.退款们.length && !(数据.能登记 && 数据.可退.length) && <div className="muted">—</div>}
+      {数据.能登记 && 数据.可退.length > 0 && 框?.类 !== "登记" && Object.entries(数据.合同付足 ?? {}).map(([币, x]) => <div className="muted rf-line" key={币}>{付足话(x, 币)}</div>)}
       {数据.能登记 && !数据.缺 && !数据.可退.length && !数据.退款们.length && <div className="muted rf-line">没有多收，不用退</div>}
       {数据.能登记 && 数据.缺 && <div className="muted rf-line" data-tip={数据.缺}>{数据.缺}</div>}
-      {框?.类 === "登记" ? <RefundForm projectId={projectId} 可退={数据.可退} 变更们={数据.变更们} 草稿键={`退款登记:${projectId}`} 关={() => set框(null)} />
+      {框?.类 === "登记" ? <RefundForm projectId={projectId} 可退={数据.可退} 合同付足={数据.合同付足} 变更们={数据.变更们} 草稿键={`退款登记:${projectId}`} 关={() => set框(null)} />
         : !看 && 数据.能登记 && 数据.可退.length > 0 && <div className="rf-acts"><Button size="small" onClick={() => 开({ 类: "登记" })}>登记退款</Button></div>}
     </Card>
   );

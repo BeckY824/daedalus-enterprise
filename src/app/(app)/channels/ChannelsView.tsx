@@ -37,7 +37,7 @@ import { 子渠道提示, 主渠道名上限, 按主渠道汇总, 只有主渠�
 import MainChannels, { MainChannelEdit, 主渠道编辑初值, type 主渠道编辑中 } from "./MainChannels";
 import ChannelDrawer from "./ChannelDrawer";
 import { 名字宽, 编辑初值 } from "./channel-form-init";
-import ChannelDash, { 百分, 时段字 } from "./ChannelDash";
+import ChannelDash, { 百分, 时段字 } from "./ChannelDashBlock";
 import SaveButton from "@/components/SaveButton";
 import InlineConfirm, { 露出来 } from "@/components/InlineConfirm";
 import { 筛渠道, 看板时段, 周期们, 自定义, 档自地址, type 档, type 看板底数, type 看板公海 } from "@/lib/enterprise/channel-dash";
@@ -102,7 +102,7 @@ function ChannelsView({
   能录 = false,
   能管 = true,
   看板底数,
-  看板段 = null,
+  看板段 = null, 创成 = null,
   公海 = null,
   主渠道们 = [],
   策略选项 = [],
@@ -124,7 +124,7 @@ function ChannelsView({
   /** 总览看板的底数（企业版才有，channel-dash.ts）；没有就不摆看板 */
   看板底数?: 看板底数 | null;
   /** 看板选着「自定义」时那一段（服务端读好地址栏）；没选 = null */
-  看板段?: 日期段 | null;
+  看板段?: 日期段 | null; 创成?: import("@/lib/enterprise/creator-deals").创成底 | null;
   /** 看板的「进公海」那段（11-04 P-界面-09，只给市场成员 / 市场管理）；别人 null 不摆 */
   公海?: 看板公海 | null;
   /** 主渠道清单（企业版渠道两层，11-08）；是不是两层看下面的「两层」，不看这里空不空 */
@@ -782,7 +782,7 @@ function ChannelsView({
   const 待认领合计 = rows.reduce((n, r) => n + (统计(r).待认领 ?? 0), 0);
   /* 看板 + 下面一行写明列表按哪一段算（2D）：看板可能很高，滚到列表时看不到看板上的档，这一行贴着表格说 */
   const 看板块 = 看板底数 && 全部行.length > 0 ? (
-      <ChannelDash 渠道们={总览行} 底数={看板底数} 主渠道们={主渠道们.filter((m) => !是历史渠道(m.category))} 按主看={两层 && 按主看} 段={看板段} 期={期} 换着={换着} 公海={公海} 筛了负责人={false} 能录={能录} 看详情={看详情} 取名单={取名单} />
+      <ChannelDash 创成={创成} 渠道们={总览行} 底数={看板底数} 主渠道们={主渠道们.filter((m) => !是历史渠道(m.category))} 按主看={两层 && 按主看} 段={看板段} 期={期} 换着={换着} 公海={公海} 筛了负责人={false} 能录={能录} 看详情={看详情} 取名单={取名单} />
   ) : undefined;
   /* 设计语言 C-A2 · C3：统计说明在表格那一块最上面「渠道（N）· 统计：本月 · …」，时段换了跟着写；按哪种时间算那句长话进「?」悬停（触屏点开） */
   const 列表头 = 看板块 ? (

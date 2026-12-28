@@ -68,6 +68,13 @@ export const 许可删除的触发器 = ["CustomerSearch_ai", "CustomerSearch_ad
 export const 许可清理号键的语句 = new RegExp(`^DROP (?:INDEX IF EXISTS "(?:${许可删除的索引.join("|")})"|TRIGGER IF EXISTS "(?:${许可删除的触发器.join("|")})")$`);
 
 /**
+ * 换新名的唯一索引：老的那张单独一份文件删掉（T-1387，发货提单占位的口径变了，新索引在 20261224103100）。
+ * 整份文件只许这一句，一个字不差；不碰表和数据，重跑没有东西可删也不报错。名单只许删、不许往里加。
+ */
+export const 许可换掉的索引文件 = "20261228090000-ent-shipment-open-uq-drop.sql";
+export const 许可换掉的索引语句 = 'DROP INDEX IF EXISTS "EntShipment_project_open_uq";';
+
+/**
  * 只拦不写的触发器（体里只有一句 RAISE，不碰任何数据）：只许下面这几份财务迁移里的这几个名字（T-1056）。
  * 两份守卫先把它们整句拿掉再查；别的文件、别的名字、体里多一句，照旧红。名单按文件逐个点名，要和文件里的正好相等。
  */

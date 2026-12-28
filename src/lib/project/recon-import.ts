@@ -288,6 +288,7 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
       }
       const 查 = 规整合同({ contractNo: 后("合同号"), kind: 后("合同类型"), amount: 后("合同金额"), currency: 后("合同币种") });
       if ("error" in 查) 全停(查.error);
+      else if (查.amount === 0 && Number(现["合同金额"]) !== 0) 全停("合同金额要填，不能是 0");
     }
   }
   /** 这一单这次还会改到合同金额或居间费（主表的，或合同明细的） */

@@ -248,3 +248,22 @@ it("客户页实际筛选完整携带，状态和档案字段跟随业务显示�
 it("/reports 页面 11-15 删了（proxy 转去 /overview）：不再单认这一页", () => {
  expect(认页面("/reports", null)).toBeNull();
 });
+
+describe("T-1457 客户页筛选带不带得上", () => {
+  const 认 = (q: string) => 认页面("/customers", new URLSearchParams(q));
+  it("名称待补、范围、多久没联系、几天内回收：带给 AI", () => {
+    const r = 认("namePending=1&scope=mine&idleDays=30&recycleWithin=7&page=2&sort=name")!;
+    expect(r.范围?.筛选).toEqual({ namePending: "1", scope: "mine", idleDays: "30", recycleWithin: "7" });
+    expect(r.范围?.未带上).toBeUndefined();
+    expect(r.提示).not.toContain("一样筛选没带给你");
+  });
+  it("认不得的不塞进筛选，另记一格并在提示里说", () => {
+    for (const q of ["star=1", "keyword=编造&createdFrom=x"]) {
+      const r = 认(q)!;
+      expect(r.范围?.未带上).toBe(true);
+      expect(Object.keys(r.范围?.筛选 ?? {})).not.toContain("star");
+      expect(Object.keys(r.范围?.筛选 ?? {})).not.toContain("createdFrom");
+      expect(r.提示).toContain("一样筛选没带给你");
+    }
+  });
+});

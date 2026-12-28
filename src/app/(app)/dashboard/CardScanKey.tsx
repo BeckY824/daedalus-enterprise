@@ -56,6 +56,8 @@ const 预热 = () => {
   void 拿认图();
 };
 
+const 没整理话 = { 没答上来: "字认出来了，但没整理好，请把这张再传一次", 太快: "传得太快了，过几分钟再传这张" };
+
 export default function CardScanKey({ 宽, 在跑, 渠道名们, on出卡, on存照片, 拍照 = false, 藏键 = false, 开 }: {
   宽: boolean;
   /** 手机上：键叫「附件」，点了调相机，一次拍一张 */
@@ -99,11 +101,12 @@ export default function CardScanKey({ 宽, 在跑, 渠道名们, on出卡, on存
     const 说 = (话: string) => set进度(话);
     try {
       预热();
-      const { 认名片, AI整理 } = await import("@/lib/card-scan/ocr");
+      const { 认名片, AI整理, 没整理的原因 } = await import("@/lib/card-scan/ocr");
       const [{ 名片转表单 }, { 认微信截图 }, { 名片成新线索卡, 微信成新线索卡 }] = await 拿认图();
       const 人们: 一个人[] = [];
       let 待挂: File[] = [];
       let 备用: 一个人 | null = null;
+      let 没整理: ReturnType<typeof 没整理的原因> = ""; // 认出了字，但整理的模型没答上来
       for (const [i, f] of 图们.entries()) {
         const 第几 = 图们.length > 1 ? `第 ${i + 1}/${图们.length} 张 ` : "";
         let r = await 认名片(f, (话, 百分) => 说(`${第几}${百分 != null ? `${话} ${Math.round(百分)}%` : 话}`));
@@ -117,7 +120,7 @@ export default function CardScanKey({ 宽, 在跑, 渠道名们, on出卡, on存
         if (r.框数) {
           说(`${第几}正在整理`);
           const 整 = await AI整理(r, 字段是行业(b.fields.major) ? b.industries : []);
-          if (整) { r = { ...r, 字段: 整.字段 }; 附加 = 整.附加; }
+          if (整) { r = { ...r, 字段: 整.字段 }; 附加 = 整.附加; } else 没整理 = 没整理的原因() || 没整理;
         }
         const 法 = 名片转表单(r.字段, b.template === "trade", 附加, 字段是公司(b.fields.school));
         const 填 = 法.填;
@@ -149,7 +152,7 @@ export default function CardScanKey({ 宽, 在跑, 渠道名们, on出卡, on存
       if (怎么办 === "备用出卡" && 备用) 人们.push({ ...备用, 图们: 待挂 });
       if (!人们.length) {
         set进度(null);
-        就地说("没认出名片或微信资料。名片横着放、靠近一点、别反光，再拍一张试试；客户照片要和他的名片或微信截图一起选");
+        没整理 ? 就地说(没整理话[没整理], true) : 就地说("没认出名片或微信资料。名片横着放、靠近一点、别反光，再拍一张试试；客户照片要和他的名片或微信截图一起选");
         return;
       }
       const 起 = Date.now().toString(36);
@@ -163,7 +166,7 @@ export default function CardScanKey({ 宽, 在跑, 渠道名们, on出卡, on存
       }
       if (!卡们.length) {
         set进度(null);
-        就地说("没认出姓名或公司，换一张清楚点的照片再试");
+        没整理 ? 就地说(没整理话[没整理], true) : 就地说("没认出姓名或公司，换一张清楚点的照片再试");
         return;
       }
       set进度(null);

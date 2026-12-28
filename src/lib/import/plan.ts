@@ -39,7 +39,7 @@ const 建档时间头 = 规整表头("建档时间");
 const 自家编号头 = new Set(["客户编号", "学员编号"].map(规整表头));
 const 像编号头 = (h: string) => 规整表头(h).endsWith("编号");
 const 自家号式 = /^NO\.\d{5,}$/i;
-import { 规整手机号, 像手机号, 号码带着字, 号码粘着字母, 粘字母电话挪微信 } from "../phone";
+import { 规整手机号, 像手机号, 号码带着字, 号码粘着字母, 粘字母电话挪微信, 格里的号 } from "../phone"; import { 另记的号 } from "../enterprise-import/remark-phone";
 import { 邮箱键 } from "../email-dedupe";
 
 /** 照收：值不在选项里，但这个字段是开放的，原样写进去（不是问题，是提示） */
@@ -75,6 +75,7 @@ export type 一行 = {
    * 非外贸的字段表里没有 WhatsApp 这一项，那一列落成没对上的列
    */
   另号?: string[];
+  同格号?: string[]; // 手机号那一格里第一个之外的号（T-1448）：查重、回收站、名单内重复都认；另号 里也带一份
   /**
    * 企业版（M-导入-29）：合并同号行之前就撞上已有客户（号或名）的说法。有值的这一行不和同号的行合并、整条跳过——
    * 和 #207 归档导入的 清洗 一个次序：先一行一行查已有客户，撞了的那行跳过，剩下的同号行再并成一条
@@ -255,6 +256,7 @@ export function 摊开(p: 排布): 一行[] {
     const 落默认的列 = new Set<number>();
     /** 电话格号码和字母连着写：挪到微信的那段（表里另有微信列、已经有值的不覆盖） */
     let 电话里的微信: string | undefined;
+    let 电话格号: string[] = [];
     const 格值 = (列: number) => {
       const 原值 = (r[列] ?? "").trim();
       const 改成 = p.改过?.[改动键(列, 原值)];
@@ -295,6 +297,7 @@ export function 摊开(p: 排布): 一行[] {
         }
       }
       if (字段 === "phone") {
+        电话格号 = 格里的号(v);
         /*
           号码和字母连着写（「sqin13800000011」「wxid_a138…」）：像微信号、账号，不截里面的数字当电话（11-17 复盘第 4 类，
           原来规整手机号截出 11 位存成电话、只在预览里一句「照收」）。
@@ -456,7 +459,7 @@ export function 摊开(p: 排布): 一行[] {
       const 像日期列 = /日期|时间|生日|日$/.test(头) && /^\d{5}(\.\d+)?$/.test(v);
       const d = 像日期列 ? 认日期(v) : null;
       const 写 = d ? calendarDay(d) : v;
-      捡回来.push(`${头}：${写}`);
+      捡回来.push(`${头}：${写}`); if (!字段 || 字段 === "phone") 捡回来.push(...另记的号(头, 写, !!字段, 值.phone)); // 第二个号另记固定一句，下次认得出（T-1450）
     });
     if (捡回来.length > 0) {
       值.remark = 值.remark ? `${值.remark}\n${捡回来.join("\n")}` : 捡回来.join("\n");
@@ -471,7 +474,7 @@ export function 摊开(p: 排布): 一行[] {
       if (像手机号(n)) 值.phone = n;
     }
     const 没对上 = (re: RegExp) => p.表头.flatMap((h, 列) => (!p.映射[列] && re.test(规整表头(h)) && (去名后.get(列) ?? r[列] ?? "").trim() ? [(去名后.get(列) ?? r[列] ?? "").trim()] : []));
-    const 另号 = [...new Set([...没对上(另号表头), ...WA多的号])];
+    const 同格号 = [...new Set(电话格号)].filter((x) => x !== 值.phone), 另号 = [...new Set([...没对上(另号表头), ...WA多的号, ...同格号])];
     // 认人那两格。顺序要紧：先说没有手机号，再说姓名——手机号是认人的那一列
     let 进不了: string | undefined;
     const 外贸表 = p.字段表.some((f) => f.名 === "whatsapp");
@@ -497,7 +500,7 @@ export function 摊开(p: 排布): 一行[] {
     } else if (!值.name && !p.名称选填) {
       进不了 = "这一行没有姓名";
     }
-    return { 行号, 值, 问题, ...(进不了 ? { 进不了 } : {}), ...(捡回来.length ? { 并进备注: 捡回来 } : {}), ...(另号.length ? { 另号 } : {}) };
+    return { 行号, 值, 问题, ...(进不了 ? { 进不了 } : {}), ...(捡回来.length ? { 并进备注: 捡回来 } : {}), ...(另号.length ? { 另号 } : {}), ...(同格号.length ? { 同格号 } : {}) };
   });
 }
 
@@ -542,6 +545,8 @@ export function 并重复行(rows: 一行[], 归档?: 按归档并): { 行: 一�
     按微信认的（电话、邮箱都没有，2026-10-19）同一个路子：先找同微信、有电话的那行，没有就按微信合（键前面加 wx:）；
     按阿里 ID 认的（2026-10-21）也一样（键前面加 ali:）
   */
+  const 按余号: Map<string, 一行> = new Map(); // 第二个号对第一个号算同一位；只是第二个号相同的不并（常是总机）
+  const 记余号 = (号们: readonly string[] | undefined, 到: 一行) => 号们?.forEach((n) => 归档 && !按余号.has(n) && 按余号.set(n, 到));
   const 有号的邮箱 = new Map<string, string>();
   const 有号的微信 = new Map<string, string>();
   const 有号的阿里 = new Map<string, string>();
@@ -561,9 +566,9 @@ export function 并重复行(rows: 一行[], 归档?: 按归档并): { 行: 一�
       出.push(r);
       continue;
     }
-    const 已有 = 按号.get(键(r));
+    const 已有 = 按号.get(键(r)) ?? (归档 ? r.同格号?.map((n) => 按号.get(n)).find(Boolean) ?? 按余号.get(键(r)) : undefined);
     if (!已有) {
-      按号.set(键(r), r);
+      按号.set(键(r), r); 记余号(r.同格号, r);
       出.push(r);
       continue;
     }
@@ -587,6 +592,7 @@ export function 并重复行(rows: 一行[], 归档?: 按归档并): { 行: 一�
     if (后备注.length) 已有.值.remark = 添行(已有.值.remark, 后备注);
     if (r.并进备注?.length) 已有.并进备注 = [...(已有.并进备注 ?? []), ...r.并进备注];
     if (r.另号?.length) 已有.另号 = [...new Set([...(已有.另号 ?? []), ...r.另号])];
+    记余号([...(r.同格号 ?? []), ...(r.值.phone && r.值.phone !== 已有.值.phone ? [r.值.phone] : [])], 已有);
     已有.问题.push(...r.问题);
     合掉几行++;
   }

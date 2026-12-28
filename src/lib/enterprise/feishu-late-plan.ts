@@ -8,9 +8,11 @@ import { 以谁的身份 } from "./visibility";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
 import { 默认出卡, 读草稿 } from "./feishu-direct";
+import { 补拟料 } from "./feishu-two-customers";
 import { 回执客户名 } from "./feishu-receipt-names";
 import { 画卡, 更新卡, 读卡片态, 搜索页链接, AI总限毫秒, type 卡片态, type 发卡依赖 } from "./feishu-card-flow";
 import { 缺待办, 记拟给, type 补拟记 } from "./feishu-late-plan-state";
+import { 记原有 } from "./feishu-late-resched";
 import type { 回调依赖 } from "./feishu-card-action";
 
 export type 补拟依赖 = 发卡依赖 & Pick<回调依赖, "出卡" | "AI总限">;
@@ -47,14 +49,16 @@ async function 拟(入站id: string, 客户id: string, 我: SessionUser, 依赖:
     // 总限从真正开始拟算起：记上之后还要回卡、排后台
     await 改补拟(入站id, (旧) => (旧?.客户 === 客户id && !旧.完 ? { ...旧, 起: 钟() } : null));
     const 行 = await 读行(入站id);
-    const 文 = 读草稿(行?.draftJson ?? null)?.文;
+    const 只 = await 补拟料(行?.draftJson, 客户id); // T-1462：图里两位客户，只给这位那张的内容
+    const 文 = 只 ?? 读草稿(行?.draftJson ?? null)?.文;
     if (行 && 文) {
       // 文字转发没有日期分隔行：补上收到那天，相对日期按那天算
-      const 是聊天包 = !!读卡片态(行.draftJson)?.条;
+      const 是聊天包 = 只 === undefined && !!读卡片态(行.draftJson)?.条;
       const 带日 = 是聊天包 ? 文 : `—— ${时刻转北京墙钟(行.receivedAt)!.slice(0, 10)} ——\n${文}`;
       const 客户 = { id: 客户id, 名: await 回执客户名(客户id, true).catch(() => "该客户") };
       const 出 = await 限时((依赖.出卡 ?? 默认出卡)({ 文: 带日, 我, 客户, 围: true, ...(是聊天包 ? {} : { 转发: true }) }), 依赖.AI总限 ?? AI总限毫秒);
       if (出 && !出.写不了) 卡们 = 出.卡们.filter((c) => c.kind === "add_plan" && c.customerId === 客户id).map((c) => 记拟给(c, 客户id));
+      卡们 = await 记原有(卡们, { 客户id, 我id: 我.id });
     }
   } catch {
     console.warn(`[feishu-late-plan] 补拟待办没跑成 id=${入站id}`);

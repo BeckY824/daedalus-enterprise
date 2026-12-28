@@ -221,7 +221,7 @@ describe("撤回合并联系人：被并那位的老号码格写回之前查占�
     const 留 = await 人(甲.id, "留的", "13900000111", true);
     const 并 = await 人(甲.id, "并的", "13900000112");
     const 明 = JSON.stringify(await prisma.$transaction((tx) => 合成一对(tx, 留, 并, 此刻)));
-    return { 甲, 留, 并, 拆: () => 看已删(() => prisma.$transaction((tx) => 拆开一对(tx, 明, 留.id, 并.id))) };
+    return { 甲, 留, 并, 拆: () => 看已删(() => prisma.$transaction((tx) => 拆开一对(tx, { id: "", at: 此刻, detail: 明, intoId: 留.id, fromId: 并.id }))) };
   }
   const 电话 = async (id: string) => (await prisma.contact.findUniqueOrThrow({ where: { id } })).phone;
 
@@ -244,8 +244,7 @@ describe("撤回合并联系人：被并那位的老号码格写回之前查占�
   });
 
   it("占着号的那家在回收站里：不算占，照写回", async () => {
-    const { 留, 并, 拆 } = await 合好();
-    await prisma.contactMethod.deleteMany({ where: { contactId: 留.id, numberKey: "13900000112" } });
+    const { 并, 拆 } = await 合好();
     const 乙 = await 客("示例乙");
     await 人(乙.id, "乙的人", "13900000112");
     await prisma.customer.update({ where: { id: 乙.id }, data: { deletedAt: 此刻 } });

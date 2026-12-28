@@ -1,8 +1,8 @@
-import { prisma, defaultClient } from "@/lib/prisma";
+import { 下一步版of } from "@/lib/enterprise/follow-next-step"; import { prisma, defaultClient } from "@/lib/prisma";
 import { 读财务挂载 } from "./finance/load"; import { 读未到账 } from "@/lib/project/finance-board/commission-unpaid"; import { 取消改回拦 } from "@/lib/project/finance-board/cancel-revert"; import { 读验收日格 } from "@/lib/project/finance-board/accept-day"; import { 挂备货灰项 } from "@/lib/project/finance-board/stock-pick";
 import { 时限标签, 读进程段, 可选联系人of, 记沟通联系人of, 主联系人看不到of } from "./load-process";
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
-import { 下一步墙钟 } from "@/lib/project/next-step-time";
+import { 下一步墙钟 } from "@/lib/project/next-step-time"; import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 历史待补的ids } from "@/lib/project/import-history-db";
 import { 沟通标记们, 标记字段 } from "@/lib/enterprise/follow-marks";
@@ -35,7 +35,7 @@ import { 合并异议of } from "@/lib/enterprise/objection";
 import { 看全部 } from "@/lib/team-scope";
 import { 可能是确认人, 跨并状态, 算确认人, 是确认人of } from "@/lib/enterprise/project-merge-request";
 import { 有并进的候选, 能并的阶段, 签了合同, 已签合同的项目不能合并, 项目的合并单, 项目合并撤回过期话 } from "@/lib/enterprise/project-merge";
-import { 客户事项挡, 页面能改沟通, 能改沟通of, 页面能删沟通, 能删沟通of, 本人限时可改of, 本人可改到, 下一步跟着改of, 系统记的沟通们 } from "@/lib/enterprise/follow-perm";
+import { 客户事项挡, 页面能改沟通, 能改沟通of, 页面能删沟通, 能删沟通of, 本人限时可改of, 本人可改到, 下一步跟着改of, 系统记的沟通们, 改删不了的沟通们 } from "@/lib/enterprise/follow-perm";
 import { 沟通留痕们 } from "@/lib/enterprise/follow-edited";
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 import { 沟通附件们 } from "@/lib/attachments";
@@ -58,7 +58,7 @@ import { 本套位置 } from "@/lib/project/nodes";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { 我能代判, 可能是代判人 } from "@/lib/project/lead-verify-creator";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 单名打过码 } from "@/lib/enterprise/name-mask"; import { 市场转向地址 } from "./market-redirect"; import { 公海名打码, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask"; import { 验证公海打码 } from "@/lib/enterprise/pool-mask-restore"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
+import { 单名打过码, 教练文字打码法 } from "@/lib/enterprise/name-mask"; import { 项目页教练打码 } from "@/lib/enterprise/project-page-coach-mask"; import { 市场转向地址 } from "./market-redirect"; import { 公海名打码, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask"; import { 验证公海打码 } from "@/lib/enterprise/pool-mask-restore"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
 import { 有效线索节点, 要沟通的节点 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 换负责人 } from "@/lib/project/owner-write";
@@ -409,6 +409,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 验证中（等复核 / 等销售……）的线索不参与超时回收（X-78 → M-线索-02，和 lib/project/db.ts 验证中不收 同一个条件）：不写回收日，写「验证中，不回收」，记沟通也不预演
   const 验证不收 = 企业 && !!回收日 && !!(await prisma.entLeadVerify.findUnique({ where: { projectId: p.id }, select: { pending: true } }))?.pending;
   // 11-17：负责人或已进组的组员能记，已结束的不再记（和 lib/project/db.ts 记项目沟通 同一个判断）
+  const 录音开 = 企业 && (await 沟通录音开着());
   const 能记沟通 = 企业 && !公海 && !p.result && 能往项目记沟通(me, p, org, 已加入.includes(me.id) ? "JOINED" : null);
   // 售后回访（11-25，E-283）：交付结清的项目，客户不在公海（按客户 CustomerPool 判，交付结清的项目本身不进公海），项目负责人 / 已进组组员 / 客户负责人能记——「记售后回访」按钮
   const 能记售后回访 = 企业 && 是交付(p.result) && 能记售后回访of(me, { ownerId: p.ownerId, result: p.result, 客户负责人: p.customer.salesOwnerId, 客户在公海: !!p.customer.pool }, org, 已加入.includes(me.id) ? "JOINED" : null);
@@ -420,6 +421,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 沟通能动 = 企业 && !公海 && 露资料 && !(await 只读客户(defaultClient, p.customer));
   const 可改沟通 = 沟通能动 && (能改沟通of(me, [p.ownerId], org) || (!!p.customerId && (await 页面能改沟通(me, p.customerId))));
   const 可删沟通 = 沟通能动 && (能删沟通of(me, [p.ownerId], org) || (!!p.customerId && (await 页面能删沟通(me, p.customerId))));
+  const 按条挡 = await 改删不了的沟通们(me, 可见沟通.map((f) => f.followUp.id), p.ownerId, org, 可改沟通 || 可删沟通); // T-1455
   // 企业版节点必填：这个节点配了必填才给；还差哪几样和 lib/project/db.ts 按必填推进 同一个算法
   // 企业版 D-37：直属上级（账号可能还是 SALES）、总管理员能改节点；负责人有直属上级时往前推只给直属上级和老板（都和 lib/project/db.ts 改节点 同一个判断）
   // 「仅上级推」开着：直属上级也给节点这块（服务端只放往前推，往后退、点结局照拦）
@@ -477,7 +479,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const [回收原因们, 无效原因们, 丢单原因们] = await Promise.all([页面可选项("recycle"), 页面可选项("invalid"), 页面可选项("lost")]);
   // 企业版项目来源 / 已立项天数 / AI 录入（10-29 P6）：项目自己选了渠道就用它，没选跟客户来源走（和渠道统计 lib/enterprise/channel-stats.ts 同一条规则）
   // 痛点标注、合同状态（迁移 101）：字段权限「藏」的那一项不给值（界面不摆那一行、编辑框不交那一项）
-  const 权限 = 企业 ? await 字段权限of(me.id) : null;
+  const 权限 = 企业 ? await 字段权限of(me.id) : null; const 教练码 = await 教练文字打码法([p.remark, p.dealDemand, p.painPoints], me.id);
   const 企业项目字段 = !企业 ? {} : {
     // 有没有值和节点必填同一个判断（required.ts 项目来源有值，是项目本身的属性，不随看的人变），不然这里显示有、必填说没填（或反过来）。
     // 跟客户来源的渠道名只给看得到客户的人（11-12 审查）；看不到客户的（只负责项目的人、实线上级）：11-20 总控判定「只露有无，不露来源值」——
@@ -525,13 +527,13 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     bizLine: p.bizLine,
     所在地: 露资料 ? { addrCountry: p.addrCountry, addrProvince: p.addrProvince, addrCity: p.addrCity, addrDistrict: p.addrDistrict, location: p.location } : 自己干活 ? 空所在地(p, 必填差) : null,
     // 成交需求、合同金额、定金金额（迁移 097）：和金额一样是项目自己的，都给看
-    成交钱: { dealDemand: 公海文字打码(p.dealDemand, !!p.customer.pool), contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency, depositAmount: p.depositAmount, depositCurrency: p.depositCurrency, brokerFee: p.brokerFee, otherFee: p.otherFee, ...(结算开着() ? {} : { 关着可开票: 关着可开票格of({ ...p, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency }, undefined) }) },
+    成交钱: { dealDemand: 教练码(公海文字打码(p.dealDemand, !!p.customer.pool), p.customerId), contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency, depositAmount: p.depositAmount, depositCurrency: p.depositCurrency, brokerFee: p.brokerFee, otherFee: p.otherFee, ...(结算开着() ? {} : { 关着可开票: 关着可开票格of({ ...p, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency }, undefined) }) },
     可开票手改: p.invoiceAmountOverride,
     // 结算卡（金额第一刀·界面 1212A-67D）：「财务管理」关着 / 创建人只读视图 = 不传，页面和现在一样；底价只给看得到提成卡或能填结算的人
     ...(!钱遮 ? { 结算: await 结算格of(me, org, (await 改写已开票列([套合同合计(p, 合同后)]))[0], 叫, !!提成, prisma, await 读算法包([p.id]), 费用卡取(me), !!提成?.隐底价, 确认后提成取(me)) } : {}),
     // 合同状态库里空的给 null（界面写「—」）
     项目新字段: {
-      ...(权限?.("痛点标注") !== "藏" ? { painPoints: 公海文字打码(p.painPoints, !!p.customer.pool) } : {}),
+      ...(权限?.("痛点标注") !== "藏" ? { painPoints: 教练码(公海文字打码(p.painPoints, !!p.customer.pool), p.customerId) } : {}),
       // 创建人只读视图（E-846）：合同状态不给（和金额、合同、定金一样不出；给了界面会写「—」，被读成没合同）
       ...(权限?.("合同状态") !== "藏" && !创建只读 ? await 合同状态格(p.contractStatus) : {}),
     },
@@ -624,7 +626,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 留痕数 = 概况 ? 概况.条数 : p.logs.length < 留痕取几条 ? p.logs.length : await prisma.projectNodeLog.count({ where: { projectId: p.id } }); const 删入口 = 企业 && !占位 && !me.视图由 && 能删除(me, org, 公海 ? null : p.ownerId); const 删除头 = 企业 ? await 读删除头(me, org, "project", p.id) : { 删除设定: null, 在途删除: undefined, 不出删除: false };
   const 详情: 项目详情 = {
     收藏了: 企业 ? undefined : await 项目收藏了吗(me.id, id), // 企业版只剩客户那一颗星（E-1613）
-    id: p.id, name: 公海名打码(p.name, !!p.customer.pool), remark: 码(p.remark), amount: 钱遮 ? 0 : p.amount, currency: p.currency,
+    id: p.id, name: 公海名打码(p.name, !!p.customer.pool), remark: 教练码(码(p.remark), p.customerId), amount: 钱遮 ? 0 : p.amount, currency: p.currency,
     // 名字整串是号码、客户在公海：页头和提示用打码名，name 仍是原值（编辑、转给会写回）
     客户在公海: !!p.customer.pool,
     // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号），项目资料卡「客户」那格不空白
@@ -641,7 +643,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 下一步时间只有日子：在服务端按业务日排成 YYYY-MM-DD，和回收日同一个钟，浏览器在别的时区也不差一天
     nextStepAt: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,
     // F-062：顶部「下一步」显示用，北京墙钟 YYYY-MM-DD HH:mm；老数据北京 00:00 = 只有日期，显示当天 08:30
-    nextStepShow: 下一步墙钟(p.nextStepAt), nextStepText: 码(p.nextStepText ?? null),
+    nextStepShow: 下一步墙钟(p.nextStepAt), nextStepText: (await 教练文字打码法([p.nextStepText], me.id))(码(p.nextStepText ?? null), p.customerId), ...(企业 ? { 下一步版: 下一步版of(p.id, p) } : {}),
     // 一页一次问切换视图，资格和改项目下一步时间是同一个函数。售后阶段不另加限制
     能改下一步时间: 企业 && !(await 视图中跳过()) && 能改项目下一步时间(me, p, org),
     回收日, 验证不收, 回收预演,
@@ -709,9 +711,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
         return {
           id: f.followUp.id, ownerId: f.followUp.ownerId, type: f.followUp.type, method: f.followUp.method, initiator: f.followUp.initiator, content: 收(f.followUp.id) ?? 公海文字打码(f.followUp.content, f.followUp.customerId === p.customerId ? !!p.customer.pool : 别家公海.has(f.followUp.customerId)), occurredAt: f.followUp.occurredAt.toISOString(), 写入: f.followUp.createdAt.toISOString(), who: 叫(f.followUp.ownerId)!, node: f.node, 版本: f.followUp.updatedAt.toISOString(),
           ...(编 ? { code: 编.code, 提醒: 编.nextAt ? 时限标签(编.nextAt) : null } : {}),
-          ...(企业 ? { ...(带附件的.has(f.followUp.id) ? { 附件: 附件名公海码(沟通附件.get(f.followUp.id) ?? [], f.followUp.customerId === p.customerId ? !!p.customer.pool : 别家公海.has(f.followUp.customerId)).map(给沟通附件删权) } : {}), 我记的: f.followUp.ownerId === me.id, 接手前: f.followUp.ownerId !== p.ownerId } : {}),
+          ...(企业 ? { ...(带附件的.has(f.followUp.id) ? { 附件: 附件名公海码(沟通附件.get(f.followUp.id) ?? [], f.followUp.customerId === p.customerId ? !!p.customer.pool : 别家公海.has(f.followUp.customerId)).map(给沟通附件删权) } : {}), 我记的: f.followUp.ownerId === me.id, ...(录音开 && f.followUp.ownerId === me.id ? { 可挂录音: true } : {}), 接手前: f.followUp.ownerId !== p.ownerId } : {}),
           ...(收(f.followUp.id) ? { 正文收起: true as const } : {}), ...(本人可改 ? { 本人可改到: 本人可改到(f.followUp.createdAt).toISOString() } : {}),
           ...(跟着改下一步 ? { 下一步: { 文字: 码(p.nextStepText ?? ""), 时间: 下一步墙钟(编?.nextAt) } } : {}),
+          ...按条挡.get(f.followUp.id),
           ...(改过的.has(f.followUp.id) ? { 已修改: true } : {}),
           ...(标 ? 标记字段(标, f.followUp.id) : {}),
           ...(f.followUp.afterSale ? { 售后回访: true } : {}),
@@ -745,7 +748,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const AI卡入口 = 算AI卡入口({ 企业, 复盘开: true, 速览开: true, 创建只读, 速览可看: 看得到客户.has(p.customerId) && 露资料, 露沟通, 已结束: !!p.result, 切换视图中: false });
   return {
     种: "有", customerId: p.customerId, 露, 别线客户, 客户入口,
-    props: { 卡点, 教练主题, AI卡入口, p: 详情, 能改, 候选: 带暂停(候选同线, 暂停话们), 在职, 联系人们, 角色们: 角色们.map((r) => ({ id: r.id, name: r.name, active: r.active })), 类别们: 类别们.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name })) },
+    props: { ...(await 项目页教练打码({ p: 详情, 卡点 }, me.id, p.customerId, new Map(可见沟通.map((f) => [f.followUp.id, f.followUp.customerId])))), 教练主题, AI卡入口, 能改, 候选: 带暂停(候选同线, 暂停话们), 在职, 联系人们, 角色们: 角色们.map((r) => ({ id: r.id, name: r.name, active: r.active })), 类别们: 类别们.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name })) },
   };
 }
 

@@ -16,9 +16,11 @@ import { 汇率待补 } from "../payment-fx";
 import { 回款汇率开着 } from "../payment-fx-switch";
 import { 启用时间 } from "./settings";
 import { 待核取消们 } from "./cancel-pending";
+import { 平台单卡链, 平台待核取消们, 待确认退货们, 填退货时间 } from "./platform-todo";
 import { 财务板块开着 } from "./switch";
 import { 发货停了 } from "./shipment-gate";
 import { 丢了 } from "./change-guard";
+import { 读老订单提成待定, type 老订单提成 } from "./pending-judge";
 import { 放行摆数们, type 放行数 } from "./shipment-db";
 import { 内容版本 } from "./content-version";
 import { 待填底价们 } from "./price-ask";
@@ -28,15 +30,19 @@ import { 能填参考底价 } from "./price-rules";
 import { 合同格列, 合同格币种, type 项目合同格 } from "@/lib/project/order-amount";
 import { 取项目合同金额 } from "@/lib/project/contracts";
 import { 读待开申请们, type 待开行 } from "./invoice-ask-db";
-import { 变更状态们, 退款状态们, 发货状态们, type 变更状态 } from "./states";
+import { 变更状态们, 退款状态们, 发货状态们, 发货卡落点, type 变更状态 } from "./states";
+import { 变更卡落点 } from "../contract-card";
+import { 到账落点, 退款卡落点 } from "../proof-card";
 
 /** 打开以后点了结清、结算还没确认的；清单和面板共用 */
 export const 待结算条件 = (打开: Date) => ({ deletedAt: null, result: { in: ["交付结清", "成功交付"] }, closedAt: { gte: 打开 }, OR: [{ settleStatus: null }, { settleStatus: { not: "已确认" } }] });
 
-export const 待办类们 = ["放行", "底价", "到账", "退款", "合同", "开票", "取消", "结算"] as const;
+export const 待办类们 = ["放行", "底价", "到账", "退款", "合同", "开票", "取消", "退货", "结算"] as const;
 export type 待办类 = (typeof 待办类们)[number];
 
 export type 待办行 = {
+  /** 只在项目页平台单卡上办，面板里不办 */
+  平台单?: boolean;
   id: string;
   /** 平台批款没有单个项目 */
   projectId: string | null;
@@ -54,6 +60,8 @@ export type 待办行 = {
   附注?: string | null;
   /** 能不能在行里办 */
   能办: boolean;
+  /** 退货行：结算批次号（面板里确认要用） */
+  批?: string;
 };
 export type 放行行 = 待办行 & { projectId: string; 版本: string; 期望日: string | null; 数: 放行数 | null; 默认追款人: string; 默认币: string };
 export type 到账行 = 待办行 & { 付款方: string | null; 到账日: string; 凭证: { id: string; name: string }[]; 凭证退回过: boolean; 平台单: boolean; 汇率待补?: boolean; 补汇率链?: string };
@@ -68,7 +76,11 @@ export type 财务待办数据 = {
   合同: 合同行[];
   开票: 待开行[];
   取消: 待办行[];
+  /** 平台单本单退货等确认（T-1442）；id = 结算明细行 */
+  退货: 待办行[];
   结算: 待办行[];
+  /** 单列一组（T-1488）：只带第一页，总数另给；不能判待判定的人是 null。待办总数要加它的 总数 */
+  老订单?: 老订单提成 | null;
   追款人们: { id: string; name: string }[];
 };
 
@@ -78,7 +90,8 @@ const 项目页 = (id: string) => `/projects/${encodeURIComponent(id)}`;
 const 天数 = (起: Date, 现在: Date) => Math.max(0, Math.round((Date.parse(北京日(现在)) - Date.parse(北京日(起))) / 86_400_000));
 const 早的在前 = <T extends { 起: number }>(a: T[]) => a.sort((x, y) => x.起 - y.起);
 type 项目 = { name: string; ownerId: string; pooledAt: Date | null; currency: string; customer: { name: string } | null } & 项目合同格;
-const 头 = (projectId: string, p: 项目) => ({ projectId, 客户: p.customer?.name ?? null, 项目: p.name, 链: 项目页(projectId) });
+/** 落：「打开」进项目页后滚到要办的那张卡（不给就停在页顶） */
+const 头 = (projectId: string, p: 项目, 落?: string) => ({ projectId, 客户: p.customer?.name ?? null, 项目: p.name, 链: 项目页(projectId) + (落 ? `?card=${落}#${落}` : "") });
 const 合同钱 = (p: 项目) => ({ 金额: 取项目合同金额(p).数, 币种: 合同格币种(p) });
 
 export async function 读财务待办(me: SessionUser, 现在: Date = new Date()): Promise<财务待办数据 | null> {
@@ -90,7 +103,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
     // 带 #project-price 的链接换成直达地址：经项目页服务端跳转会丢锚点。看不看得到客户按本人范围判，看不到的留在项目页
     const 直达 = await 照限定(() => 改直达链接们(me, 缺.map((p) => p.链)));
     const 缺价 = 缺.map((p, i) => ({ ...p, 链: 直达[i] }));
-    const [发货们, 回款们, 批款们, 退款们, 变更们, 取消们, 结清们, 开票] = await Promise.all([
+    const [发货们, 回款们, 批款们, 退款们, 变更们, 取消们, 结清们, 开票, 平台取消号, 退货们] = await Promise.all([
       prisma.entShipment.findMany({
         where: { status: 发货状态们[2], ...活着 },
         include: { project: { select: { ...项目选.select, phase: true, result: true } } },
@@ -101,7 +114,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
       prisma.entPlatformReceipt.findMany({ where: { confirmedAt: null, voidedAt: null, settle: { voidedAt: null } }, include: { settle: { select: { platform: true, batchNo: true } } } }),
       prisma.entRefund.findMany({ where: { status: 退款状态们[0], ...活着 }, include: { project: 项目选 } }),
       prisma.entContractChange.findMany({ where: { status: { in: [变更状态们[0], 变更状态们[2]] }, ...活着 }, include: { project: { select: { ...项目选.select, result: true } } } }),
-      待核取消们().then((ids) => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ...项目选.select, closedAt: true } }))),
+      Promise.all([待核取消们(), 平台待核取消们()]).then((两) => 两.flat()).then((ids) => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ...项目选.select, closedAt: true } }))),
       // 打开以后点了结清、结算还没确认的（不分新老单）；打开前就结清的不列
       打开
         ? prisma.project.findMany({
@@ -110,7 +123,11 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
         })
         : [],
       读待开申请们(me),
+      平台待核取消们().then((ids) => new Set(ids)),
+      待确认退货们(),
     ]);
+    const 退货项目 = new Map((await 分段查([...new Set(退货们.map((r) => r.projectId))], (段) => prisma.project.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, ...项目选.select } }))).map((p) => [p.id, p]));
+    const 退货时 = await 填退货时间([...退货项目.keys()]);
     const 放着 = 发货们.filter((r) => !发货停了(r.project));
     const 回款号 = 回款们.map((r) => r.id);
     const [凭证们, 财务们] = await Promise.all([
@@ -120,7 +137,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
     const 平台单 = new Set(财务们.map((x) => x.projectId));
     const 人号 = [
       ...放着.map((r) => r.requestedById), ...回款们.map((r) => r.userId), ...批款们.map((r) => r.createdById), ...退款们.map((r) => r.byUserId),
-      ...变更们.map((r) => r.byUserId), ...取消们.map((p) => p.ownerId), ...结清们.map((r) => r.settleById ?? r.ownerId), ...缺价.map((r) => r.ownerId),
+      ...变更们.map((r) => r.byUserId), ...取消们.map((p) => p.ownerId), ...退货们.map((r) => r.returnById), ...结清们.map((r) => r.settleById ?? r.ownerId), ...缺价.map((r) => r.ownerId),
     ].filter((x): x is string => !!x);
     const 名 = new Map((await 分段查([...new Set(人号)], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
     const 谁提 = (id: string | null) => (id ? (名.get(id) ?? null) : null);
@@ -130,7 +147,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
     for (const r of 放着) {
       const 提 = r.requestedAt ?? r.updatedAt;
       放行.push({
-        id: r.id, ...头(r.projectId, r.project), ...合同钱(r.project), 提人: 谁提(r.requestedById),
+        id: r.id, ...头(r.projectId, r.project, 发货卡落点), ...合同钱(r.project), 提人: 谁提(r.requestedById),
         // 先提后备好的，备好那一刻财务才拿到
         天: 天数(r.readyAt && r.readyAt > 提 ? r.readyAt : 提, 现在),
         版本: 内容版本(r), 期望日: r.expectedAt ? 北京日(r.expectedAt) : null, 数: 数们.get(r.projectId) ?? null,
@@ -155,7 +172,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
         const 证 = 凭证们.filter((a) => a.paymentId === r.id);
         const 有效 = 证.filter((a) => !a.returnedAt).map((a) => ({ id: a.id, name: a.name }));
         return {
-          起: r.createdAt.getTime(), id: r.id, ...头(r.projectId, r.project), 金额: r.amount, 币种: r.currency, 提人: 谁提(r.userId), 天: 天数(r.createdAt, 现在),
+          起: r.createdAt.getTime(), id: r.id, ...头(r.projectId, r.project, 到账落点), 金额: r.amount, 币种: r.currency, 提人: 谁提(r.userId), 天: 天数(r.createdAt, 现在),
           付款方: r.payerName, 到账日: 北京日(r.paidAt), 凭证: 有效, 凭证退回过: !有效.length && 证.length > 0, 平台单: 平台单.has(r.projectId), 能办: !r.project.pooledAt,
           ...(缺率号.has(r.id) && { 汇率待补: true, 补汇率链: 补链of.get(r.id) }),
         };
@@ -167,7 +184,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
     ]).map(({ 起: _, ...r }): 到账行 => r);
 
     const 退款 = 早的在前(退款们.map((r) => ({
-      起: r.createdAt.getTime(), id: r.id, ...头(r.projectId, r.project), 金额: r.amount, 币种: r.currency, 提人: 谁提(r.byUserId), 天: 天数(r.createdAt, 现在),
+      起: r.createdAt.getTime(), id: r.id, ...头(r.projectId, r.project, 退款卡落点), 金额: r.amount, 币种: r.currency, 提人: 谁提(r.byUserId), 天: 天数(r.createdAt, 现在),
       附注: [r.kind, r.reason].filter(Boolean).join(" · "), 能办: true,
     }))).map(({ 起: _, ...r }): 待办行 => r);
 
@@ -176,7 +193,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
       // 待重审从签回金额对不上那一刻算
       const 起 = 重审 ? r.updatedAt : r.createdAt;
       return {
-        起: 起.getTime(), id: r.id, ...头(r.projectId, r.project), projectId: r.projectId,
+        起: 起.getTime(), id: r.id, ...头(r.projectId, r.project, 变更卡落点), projectId: r.projectId,
         金额: 重审 ? r.signedAmount : r.newAmount, 币种: (重审 ? r.signedCurrency : r.newCurrency) ?? r.oldCurrency, 原金额: r.oldAmount, 原币种: r.oldCurrency,
         ...(重审 && r.askedAmount !== null && { 申请金额: r.askedAmount, 申请币种: r.askedCurrency ?? r.oldCurrency }),
         提人: 谁提(r.byUserId), 天: 天数(起, 现在), 附注: [重审 ? "签回金额不同" : r.kind, r.reason].filter(Boolean).join(" · "),
@@ -190,21 +207,37 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
     for (const p of 取消们) if ((await 照限定(() => 打得开项目的([me.id], p.id))).has(me.id)) 开得了.add(p.id);
     const 取消 = 早的在前(取消们.map((p) => {
       const 起 = p.closedAt ?? 现在;
-      return { 起: 起.getTime(), id: p.id, ...头(p.id, p), ...(!开得了.has(p.id) && { 链: "" }), ...合同钱(p), 提人: 谁提(p.ownerId), 天: 天数(起, 现在), 能办: !p.pooledAt };
+      const 平台 = 平台取消号.has(p.id);
+      return { 起: 起.getTime(), id: p.id, ...头(p.id, p, 退款卡落点), ...(平台 && { 链: 平台单卡链(p.id), 平台单: true as const }), ...(!开得了.has(p.id) && { 链: "" }), ...合同钱(p), 提人: 谁提(p.ownerId), 天: 天数(起, 现在), 能办: !p.pooledAt };
     })).map(({ 起: _, ...r }): 待办行 => r);
 
-    // 打得开项目的照旧从项目页办（入口和字不变）；打不开的在面板里办
+    // 打得开的照旧能从项目页平台单卡确认；面板里也能办（打不开项目的只有这一处）
+    const 退货开得了 = new Set<string>();
+    for (const id of 退货项目.keys()) if ((await 照限定(() => 打得开项目的([me.id], id))).has(me.id)) 退货开得了.add(id);
+    const 退货 = 早的在前(退货们.flatMap((r) => {
+      const p = 退货项目.get(r.projectId);
+      if (!p) return [];
+      const 起 = 退货时.get(r.projectId) ?? r.createdAt;
+      return [{ 起: 起.getTime(), id: r.id, ...头(r.projectId, p), 链: 退货开得了.has(r.projectId) ? 平台单卡链(r.projectId) : "", 金额: r.returnAmount, 币种: r.settle.currency, 提人: 谁提(r.returnById), 天: 天数(起, 现在), 批: r.settleId, 能办: true, 平台单: true as const }];
+    })).map(({ 起: _, ...r }): 待办行 => r);
+
+    // 带锚点的换直达地址（同缺底价那段）
+    const 要换 = [...取消, ...退货].filter((r) => r.平台单 && r.链);
+    const 换好 = await 照限定(() => 改直达链接们(me, 要换.map((r) => r.链)));
+    要换.forEach((r, i) => { r.链 = 换好[i]; });
+
+    // 都在面板里办（E-1686）；打得开项目的另留「打开」链
     const 能开 = new Set<string>();
     for (const p of 结清们) if ((await 照限定(() => 打得开项目的([me.id], p.id))).has(me.id)) 能开.add(p.id);
     const 结算 = 早的在前(结清们.map((p) => ({
       起: p.closedAt!.getTime(), id: p.id, ...头(p.id, p),
       ...(p.settleAmount != null ? { 金额: p.settleAmount, 币种: p.settleCurrency ?? p.currency } : 合同钱(p)),
       提人: 谁提(p.settleById ?? p.ownerId), 天: 天数(p.closedAt!, 现在), 附注: p.settleStatus === "待确认" ? "结算等确认" : "还没填结算金额",
-      ...(!能开.has(p.id) && { 链: "" }), 能办: !能开.has(p.id) && !p.pooledAt && 结算开着(),
+      ...(!能开.has(p.id) && { 链: "" }), 能办: !p.pooledAt && 结算开着(),
     }))).map(({ 起: _, ...r }): 待办行 => r);
 
     return {
-      放行, 底价, 到账, 退款, 合同, 开票: 开票 ?? [], 取消, 结算,
+      放行, 底价, 到账, 退款, 合同, 开票: 开票 ?? [], 取消, 退货, 结算, 老订单: await 读老订单提成待定(me, 现在),
       追款人们: 放行.length ? await prisma.user.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
     };
   });

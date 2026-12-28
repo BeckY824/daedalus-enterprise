@@ -139,7 +139,8 @@ export default function ProposalBatch({ proposals: 原卡, 记号前缀, 报, �
   }
 
   async function 撤销() {
-    const 这批 = 可撤.slice();
+    // 后写的先撤：同一个项目先后写了两次下一步的，倒着退才能一次退回原样
+    const 这批 = 可撤.slice().reverse();
     if (!这批.length) return;
     set忙("撤销");
     let 成 = 0;
@@ -203,7 +204,7 @@ export default function ProposalBatch({ proposals: 原卡, 记号前缀, 报, �
       {有待 && <SwapBar 同换={库} />}
       {没写 > 0 && 有待 && (
         <div className="prop-err" role="alert">
-          {没写} 项没写进去，原因写在卡上
+          有 {没写} 项没确认写成，原因写在卡上
         </div>
       )}
       {再看.看 > 0 && 有待 && (

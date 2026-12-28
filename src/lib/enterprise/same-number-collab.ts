@@ -40,6 +40,7 @@ import { 主渠道入口前缀, 是主渠道入口 } from "./channel-main-core";
 import { 读组织 } from "./org";
 import { 没设业务角色, 只看的人 } from "./permissions";
 import { 待分配占着, 能分配的人们 } from "./await-assign";
+import { 按能开发, 没负责人找 } from "./notice-open";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 重复咨询遇沉睡自动分配 } from "./repeat-sleep";
 import { 我刚领取新建 } from "./dedupe-claim";
@@ -191,10 +192,10 @@ function 拼内容(号: 验好的号, 谁: string, 入口: string, 来源: strin
 }
 
 /** 同号再次录入的通知正文：谁、来源、入口，有没有附内容；不带号码、不带原文 */
-function 通知正文(谁: string, 入口: string, 来源: string, 不同的现有来源: string[], 有内容: boolean, 有项目: boolean): string {
+function 通知正文(谁: string, 入口: string, 来源: string, 不同的现有来源: string[], 有内容: boolean, 有项目: boolean, 带链接 = true): string {
   const 行们 = [`同号再次录入：${谁} 录入（来源：${名字号打码(来源) || "未填"}，入口：${入口}）`];
   if (不同的现有来源.length) 行们.push(`现有来源：${不同的现有来源.map(名字号打码).join("、")}，来源不同，重点关注`);
-  行们.push(`${有内容 ? "录入的内容" : "这次录入"}已写进${有项目 ? "项目" : "客户"}沟通记录，打开去沟通记录看`);
+  行们.push(`${有内容 ? "录入的内容" : "这次录入"}已写进${有项目 ? "项目" : "客户"}沟通记录${带链接 ? "，打开去沟通记录看" : ""}`);
   return 行们.join("\n");
 }
 
@@ -225,6 +226,9 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   let { 首条, 负责人名, 项目 } = 目标;
   const { 待分配 } = 目标;
   if (await 我刚领取新建(我.id, 首条.id)) return { 走: false, 原因: "我刚查重领取新建" };
+  // 撞上几位、本人对其中一位点过「不是」的（T-1438）：同号协同认首条，会把这次内容写进刚说「不是」的那位。
+  // 什么都不写：剩下没点过的由入口出下一位的卡，都点过的由入口放行
+  if ((await 点过不是的客户(prisma, 我.id, 目标.ids, 号.值)).size) return { 走: false, 原因: "已填理由新建" };
   // E-850 重复咨询 v1：没有确认卡的入口（首页 AI、新建线索、建档 server action）撞到有人在跟的客户 = 按确认了重复咨询处理（按客户当前状态走三支）。
   // 之前点过「不是同一客户」填了理由的（24 小时内）放行，不再拦。录入人就是负责人、没有项目、待分配的仍走下面旧路径
   // 已批准的二次新建（P-挂靠-06，E-850 r3「批准即放行」）：与老客户有没有项目无关，批准过就放行新建，不写沟通、不通知
@@ -332,13 +336,14 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
     const 收 = 待分配 ? 能分配的人们(await 读组织()) : 自动分配 ? [项目?.ownerId] : [项目?.ownerId, 首条.salesOwnerId];
     // 推到飞书的不带号码、不带录入的沟通原文（P-转-12 提醒里不带手机号，审核 11-18 P1-2）：只说谁、从哪录的，原文去沟通记录看。
     // 客户名就是号码的、全称简称都空着的换成客户编号（首条撞的 带着 显名列）
-    await notify(收.filter((u) => u !== 我.id), {
+    await 按能开发(收.filter((u) => u !== 我.id), {
       kind: "撞号",
       title: `${我.name} 再次录入了同一号码${拼.不同 ? "（来源不同）" : ""}：${通知里的客户名(首条)}`,
       body: 通知正文(我.name, 录入.入口, 来源, 拼.不同 ? 现有 : [], !!录入.内容?.trim(), !!项目),
+      无链正文: 通知正文(我.name, 录入.入口, 来源, 拼.不同 ? 现有 : [], !!录入.内容?.trim(), !!项目, false),
       link: 链接,
       key: `same-number:${记.followUpId}`,
-    });
+    }, 待分配 ? 没负责人找 : { id: 项目?.ownerId ?? 首条.salesOwnerId!, name: 负责人名 });
     if (记.邀请 === "发了") {
       await notify([我.id], {
         kind: "项目邀请",

@@ -9,6 +9,7 @@
  *   - 丢单、取消的停；取消时约定留下的金额照常提醒
  *   - 合同全作废、还没重签的先不催（作废到重签中间那几天没有应收）；重签生效后自动接着催
  *   - 负责人停用还没换人：发给直属上级和系统管理员
+ *   - 凭证被财务退回、还没补的回款不算收过，到期提醒照出（proof-returned.ts）
  * 每条只发一次：落成记号行（铃铛不算它），铃铛里每人每天并成 1 行（E-1508）；飞书进钟上那一轮，照现有推送开关走。
  * 只从夜扫的钟上触发，北京 09:00 起。总开关关着一句库都不查。
  */
@@ -20,7 +21,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 是系统管理员of, 负责人和上级, type 组织 } from "@/lib/enterprise/org-core";
+import { 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 北京日, 下一天, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 在一轮里, type 汇总种 } from "@/lib/enterprise/digest-round";
@@ -31,12 +32,14 @@ import { 多合同开着 } from "../contracts-switch";
 import { 财务板块开着 } from "./switch";
 import { 发货卡落点 } from "./states";
 import { 发货停了 } from "./shipment-gate";
+import { 在走的项目, 停了, 项目列 } from "./still-going";
 import { 分, 元, 冲抵, type 到账, type 退款 } from "./money";
 import { 等处理条们 } from "./waiting";
 import { 能看的财务 } from "./finance-send";
 import { 放行摆数们 } from "./shipment-amounts";
 import { 打得开项目 } from "./visible";
 import { 停用话 } from "./owner-notify";
+import { 退回过的回款, 跟单人们 } from "./proof-returned";
 
 export const 到期提前天数键 = "enterprise.finance_due_ahead_days";
 export const 催验收天数键 = "enterprise.finance_accept_days";
@@ -54,28 +57,10 @@ export type 提醒条 = { 人们: readonly string[]; key: string; 标题: string
 export const 在职管理员们 = (org: 组织): string[] => [...org.成员.keys()].filter((id) => 是系统管理员of(org, id));
 /** 财务名单里办得了事的人；一个都没有 = 空，调用方改发系统管理员 */
 export const 在职财务们 = (org: 组织): string[] => 指定人们("财务", org).filter((id) => 能办("财务", { id, role: "" }, org));
-/** 跟着当前负责人走；负责人停用还没换人 = 直属上级和系统管理员 */
-const 跟单人们 = (org: 组织, ownerId: string): string[] =>
-  org.成员.has(ownerId) ? [ownerId] : [...new Set([...负责人和上级(org, ownerId), ...在职管理员们(org)])];
-
 const 天 = 86_400_000;
 const 日数 = (d: string): number => Date.parse(`${d}T00:00:00Z`);
 export const 隔几天 = (从: string, 到: string): number => Math.round((日数(到) - 日数(从)) / 天);
 
-const 项目列 = {
-  id: true, name: true, ownerId: true, phase: true, pooledAt: true, result: true, exceptionCategoryId: true, acceptancePassed: true, settleStatus: true,
-} as const;
-type 项目 = { id: string; name: string; ownerId: string; phase: string; pooledAt: Date | null; result: string | null; exceptionCategoryId: string | null; acceptancePassed: boolean; settleStatus: string | null };
-type 钱行 = { platformOrder: boolean; cancelStatus: string | null; cancelKeepAmount: number | null; actualSettledAt: Date | null };
-
-/** 丢单、取消的停；取消金额核过且约定留下钱的照常；「项目停滞」这类不算取消 */
-function 停了(p: 项目, f: 钱行 | undefined): boolean {
-  // 丢单、流失一律不催，核过留下多少也不催
-  if (p.result === "丢单" || p.result === "线索流失") return true;
-  if (f?.cancelStatus) return !(f.cancelStatus === "已核" && (f.cancelKeepAmount ?? 0) > 0);
-  // 转了纠纷取消 / 作废、财务还没核取消金额：确认前停提醒。类别 id 同 project/db.ts 默认异常类别id
-  return p.result === "异常状态" && (p.exceptionCategoryId === "dispute-cancel" || p.exceptionCategoryId === "void");
-}
 
 /** 付款阶段到期的提醒条 */
 async function 阶段条们(org: 组织, 今: string): Promise<提醒条[]> {
@@ -93,10 +78,11 @@ async function 阶段条们(org: 组织, 今: string): Promise<提醒条[]> {
     分段查(ids, (段) => prisma.entRefund.findMany({ where: { projectId: { in: 段 } } })),
     分段查(ids, (段) => prisma.entPaymentAlloc.findMany({ where: { projectId: { in: 段 }, manual: true } })),
     分段查(ids, (段) => prisma.entProjectFinance.findMany({ where: { projectId: { in: 段 } } })),
-    多合同开着() ? 分段查(ids, (段) => prisma.entProjectContract.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, status: true } })) : [],
+    多合同开着() ? 分段查(ids, (段) => prisma.entProjectContract.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, status: true, amount: true } })) : [],
   ]);
-  const 有作废 = new Set(合同们.filter((c) => c.status === "作废").map((c) => c.projectId)), 还有效 = new Set(合同们.filter((c) => c.status !== "作废").map((c) => c.projectId));
+  const 有作废 = new Set(合同们.filter((c) => c.status === "作废").map((c) => c.projectId)), 还有效 = new Set(合同们.filter((c) => c.status !== "作废" && c.amount !== 0).map((c) => c.projectId));
   const 财务 = 在职财务们(org), 管 = 在职管理员们(org);
+  const 凭证 = await 退回过的回款(到们);
   const 出: 提醒条[] = [];
   for (const p of 项目们) {
     const f = 钱们.find((x) => x.projectId === p.id);
@@ -104,8 +90,9 @@ async function 阶段条们(org: 组织, 今: string): Promise<提醒条[]> {
     // 取消已核（约定留下的）、结算已确认的，应收不看合同，照催
     if (有作废.has(p.id) && !还有效.has(p.id) && f?.cancelStatus !== "已核" && p.settleStatus !== "已确认") continue;
     const 段 = 段们.filter((s) => s.projectId === p.id);
-    // 登记了就算收过，不拿付过的钱去催人；打开后登记、还没确认的由「到账等确认」提醒财务（「财务确认」关着时也不会误催）
-    const 款: (到账 & { 归: "新加的" | "原来的" })[] = 到们.filter((r) => r.projectId === p.id).map((r) => ({ id: r.id, 金额分: 分(r.amount), 币种: r.currency, 汇率: r.fxRate, 已确认: true, 时刻: r.paidAt.getTime(), 归: r.part === "新加的" ? "新加的" : "原来的" }));
+    // 登记了就算收过，不拿付过的钱去催人；打开后登记、还没确认的由「到账等确认」提醒财务（「财务确认」关着时也不会误催）。
+    // 例外：凭证被退回、还没补的不算收过（T-1456），照催
+    const 款: (到账 & { 归: "新加的" | "原来的" })[] = 到们.filter((r) => r.projectId === p.id && 凭证.get(r.id)?.种 !== "退回").map((r) => ({ id: r.id, 金额分: 分(r.amount), 币种: r.currency, 汇率: r.fxRate, 已确认: true, 时刻: r.paidAt.getTime(), 归: r.part === "新加的" ? "新加的" : "原来的" }));
     const 退: 退款[] = 退们.filter((r) => r.projectId === p.id).map((r) => ({ paymentId: r.paymentId, 金额分: 分(r.amount), 币种: r.currency, 已确认: r.status === "已确认" }));
     const 手 = 手们.filter((a) => a.projectId === p.id).map((a) => ({ paymentId: a.paymentId, stageId: a.stageId, 金额分: 分(a.amount) }));
     // 老单分两份的（有「新加的」段）：原来的、新加的各冲各的，同 stage-db 分组
@@ -244,6 +231,9 @@ async function 过期起算日(今: string): Promise<string> {
 }
 const 起的工作日 = (日: string): string => (是工作日(日) ? 日 : 起的工作日(下一天(日)));
 
+/** 发货单停在这步是在等谁办什么 */
+const 等谁办: Record<string, string> = { 待备货: "等生产备货", 已备好: "等负责人提交发货", 待放行: "等财务放行", 已放行: "等发运安排发货", 已安排: "等发运发货" };
+
 /** 过了预计发货日还没发：之后第一个工作日提醒该办的人和负责人，各一次；不写金额 */
 async function 过期条们(org: 组织, 今: string): Promise<提醒条[]> {
   const 起 = await 过期起算日(今);
@@ -262,7 +252,7 @@ async function 过期条们(org: 组织, 今: string): Promise<提醒条[]> {
     const 卡 = `/projects/${encodeURIComponent(p.id)}?card=${发货卡落点}#${发货卡落点}`;
     const 办 = 岗 ? 指定人们(岗, org).filter((id) => 能办(岗, { id, role: "" }, org)) : s.status === "待放行" ? await 能看的财务(org, 在职财务们(org), p.id) : [];
     const 日 = 北京日(s.expectedAt!);
-    const 基 = { key: `ship-late:${s.id}:${日}`, 标题: `过了预计发货日还没发：${p.name}`, 正文: `预计发货日 ${日}，现在是「${s.status}」`, projectId: p.id };
+    const 基 = { key: `ship-late:${s.id}:${日}`, 标题: `过了预计发货日还没发：${p.name}`, 正文: `预计发货日 ${日}，现在是「${s.status}」${等谁办[s.status] ? `，${等谁办[s.status]}` : ""}`, projectId: p.id };
     出.push(
       { ...基, 人们: 办, link: 岗 ? "/shipping" : 卡 },
       { ...基, 人们: 跟单人们(org, p.ownerId).filter((u) => !办.includes(u)), link: 卡 },
@@ -277,7 +267,7 @@ async function 签收条们(org: 组织, 今: string): Promise<提醒条[]> {
   const 起 = await 过期起算日(今);
   if (!是工作日(今)) return [];
   const 单们 = (await prisma.entShipment.findMany({
-    where: { status: "已发货", shippedAt: { not: null }, signedAt: null, project: { deletedAt: null, ...项目不在公海 } },
+    where: { status: "已发货", shippedAt: { not: null }, signedAt: null, returnedAt: null, project: { deletedAt: null, ...项目不在公海 } },
     orderBy: { seq: "asc" }, select: { id: true, projectId: true, shippedAt: true },
   })).filter((s) => {
     const 满日 = 北京日(new Date(s.shippedAt!.getTime() + 催签收天数 * 天));
@@ -295,15 +285,6 @@ async function 签收条们(org: 组织, 今: string): Promise<提醒条[]> {
   });
 }
 
-/** 发货的事还在走的项目。取消的一律停；退回商机、标了异常的和发货页同一个判断，点开办不了就不催 */
-async function 在走的项目(全: readonly string[]): Promise<Map<string, 项目>> {
-  const ids = [...new Set(全)];
-  const [项目们, 钱们] = await Promise.all([
-    分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: 项目列 })),
-    分段查(ids, (段) => prisma.entProjectFinance.findMany({ where: { projectId: { in: 段 } } })),
-  ]);
-  return new Map(项目们.filter((p) => { const f = 钱们.find((x) => x.projectId === p.id); return !f?.cancelStatus && !停了(p, f) && !发货停了(p); }).map((p) => [p.id, p]));
-}
 
 // ---------------------------------------------------------------- 发
 

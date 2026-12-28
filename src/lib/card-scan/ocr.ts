@@ -13,6 +13,7 @@
 import { 拆字段, 统一, 低分框, 合并两遍, 低分框得分, 低分框线索, 像假拉丁, 四边形转框, type 框, type 字段 } from "./parse";
 import { 下载齐, 下载中断, type 要下的 } from "./download";
 import { 服务器认, 服务器预热, 服务器不认, 服务器整理, 能用服务器, 等预热 } from "./cloud";
+export { 没整理的原因 } from "./cloud";
 import { 名片行们, 验AI回答, 合AI, type AI附加 } from "./ai";
 import { 名片语言们, 语言表, type 名片语言 } from "./langs";
 import { 切块方案 } from "@/lib/ask-image";

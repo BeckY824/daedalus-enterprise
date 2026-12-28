@@ -211,6 +211,7 @@ const 不用筛: readonly (readonly [string, string])[] = [
   ["lib/enterprise/permissions.ts", "可标已开票的人(org).includes(me.id)"], // 判这个人能不能办，不是收件
   ["lib/project/invoiced.ts", "可标已开票的人(org).includes(me.id)"], // 同上
   ["lib/project/finance-board/shipment-db.ts", '!指定人们("财务", org).includes(me.id)'], // 同上
+  ["lib/project/finance-board/remind-live.ts", '!指定人们("财务", org).includes(me.id)'], // 同上；单子下面逐单再过 能看的财务
   ["lib/project/finance-board/price-rules.ts", "export const 没设财务"], // 只判有没有设
   ["lib/project/finance-required-db.ts", "const ids = 可标已开票的人(org)"], // 名单本身的定义
   ["lib/project/finance-board/recipients.ts", "return 可标已开票的人(org)"], // 同上

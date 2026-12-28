@@ -14,7 +14,7 @@
 import { 读离职交接自 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 微信类, 微信脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 直属上级of, type 组织 } from "./org-core";
@@ -133,6 +133,7 @@ export async function 拼卡(me: 谁, customerId: string, { 客户, 自己项目
     号码种类表(),
   ]);
 
+  const 微 = (await 微信脱敏器(me.id))(customerId);
   const { name, shortName, school, customerType, customerAttr, addrCountry, addrProvince, addrCity, addrDistrict, addrDetail } = 客户;
   return {
     客户: {
@@ -142,7 +143,7 @@ export async function 拼卡(me: 谁, customerId: string, { 客户, 自己项目
     },
     联系人: 联系人行.map((c) => {
       if (!自己项目的人.has(c.id)) return { name: c.name, position: c.position, 给联系方式: false, phone: null, email: null, wechat: null, 号码们: [] };
-      const 号码们 = 联系人号码们(c, c.contactMethods).map((x) => ({ kind: x.kind, value: 打码种类.has(x.kind) ? 号(x.value) : x.value }));
+      const 号码们 = 联系人号码们(c, c.contactMethods).map((x) => ({ kind: x.kind, value: 打码种类.has(x.kind) ? 号(x.value) : 微信类(x.kind) ? 微(x.value) : x.value }));
       const 第一 = (kind: string) => 号码们.find((x) => x.kind === kind)?.value ?? null;
       return {
         ...(给编号的?.has(c.id) ? { id: c.id } : {}),

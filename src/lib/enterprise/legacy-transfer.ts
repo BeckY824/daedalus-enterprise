@@ -286,7 +286,7 @@ async function 批准划转内(
     const 现 = 本套位置({ phase: p.phase, node: p.node, result: p.result }, 字典);
     const 到 = { phase: 行.toPhase, node: 行.toNode, result: null };
     const 进订单 = 到.phase === "订单";
-    // 不算提成：没固定、没标过、不是待判定（E-566 结清时由销售管理选，不盖掉）才打；在系统里正常推进到过订单的照常算提成，也不打
+    // 不算提成：没固定、没标过、不是待判定（E-566 结清时由财务选，不盖掉）才打；在系统里正常推进到过订单的照常算提成，也不打
     const 固定了 = !!(await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true } }))?.fixedAt;
     const 打标 = 进订单 && !固定了 && !p.commissionOfflineSettledAt && !p.commissionOfflinePendingAt
       && !(await tx.projectNodeLog.count({ where: { projectId: p.id, ...推进订单留痕条件 } }));

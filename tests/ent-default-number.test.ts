@@ -88,6 +88,7 @@ beforeAll(async () => {
   忘掉企业版范围();
 });
 
+const 合并时刻 = 1_800_000_000_000;
 beforeEach(() => {
   process.env.CRM_ENTERPRISE = "1";
   忘掉企业版范围();
@@ -234,11 +235,11 @@ describe("设为主号（真库、真组织架构）", () => {
     const 并 = await raw.contact.create({ data: { customerId: 甲, name: "QA-并", phone: "13800004002" } });
     await 号(甲, 留.id, "phone", "13800004001");
     const 并行 = (await 号(甲, 并.id, "phone", "13800004002")).id;
-    const 明 = await raw.$transaction((tx) => 合成一对(tx, 留, 并, new Date()));
+    const 明 = await raw.$transaction((tx) => 合成一对(tx, 留, 并, new Date(合并时刻)));
     expect(明.留原电话).toBe("13800004001");
     await 作为(销售A, async () => expect(await 设为主号(留.id, 并行)).toEqual({ ok: true }));
     expect(await 电话格(留.id)).toBe("13800004002");
-    const 没还原 = await raw.$transaction((tx) => 拆开一对(tx, JSON.stringify(明), 留.id, 并.id));
+    const 没还原 = await raw.$transaction((tx) => 拆开一对(tx, { id: "", at: new Date(合并时刻), detail: JSON.stringify(明), intoId: 留.id, fromId: 并.id }));
     expect(没还原).toEqual([]);
     expect(await 电话格(留.id)).toBe("13800004001");
     expect(await 电话格(并.id)).toBe("13800004002");
@@ -250,10 +251,10 @@ describe("设为主号（真库、真组织架构）", () => {
     const 并 = await raw.contact.create({ data: { customerId: 甲, name: "QA-并2", phone: "13800005001" } });
     await 号(甲, 并.id, "phone", "13800005001");
     const 并行2 = (await 号(甲, 并.id, "phone", "13800005002")).id;
-    const 明 = await raw.$transaction((tx) => 合成一对(tx, 留, 并, new Date()));
+    const 明 = await raw.$transaction((tx) => 合成一对(tx, 留, 并, new Date(合并时刻)));
     expect(await 电话格(留.id)).toBe("13800005001");
     await 作为(销售A, async () => expect(await 设为主号(留.id, 并行2)).toEqual({ ok: true }));
-    const 没还原 = await raw.$transaction((tx) => 拆开一对(tx, JSON.stringify(明), 留.id, 并.id));
+    const 没还原 = await raw.$transaction((tx) => 拆开一对(tx, { id: "", at: new Date(合并时刻), detail: JSON.stringify(明), intoId: 留.id, fromId: 并.id }));
     expect(没还原).toEqual([]);
     expect(await 电话格(留.id)).toBeNull();
     expect(await 电话格(并.id)).toBe("13800005001");

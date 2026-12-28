@@ -45,7 +45,7 @@ import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 在一轮里, type 汇总种 } from "./digest-round";
-import { 通知文字打码 } from "./notice-mask";
+import { 通知文字打码, 通知里的项目名, 下一步有话 } from "./notice-mask";
 import { 分段查 } from "./tri-state-db";
 import { 到期记号键前缀, 清空已读时刻 } from "./notify";
 import { randomUUID } from "node:crypto";
@@ -164,9 +164,9 @@ async function 逾期跟进计划们(范围: 日范围): Promise<逾期条[]> {
 async function 项目下一步行({ 零点, 次日 }: 日范围) {
   const 行们 = await prisma.project.findMany({
     where: { result: null, ...项目不在公海, customer: { pool: null }, nextStepAt: { gte: 零点, lt: 次日 } },
-    select: { id: true, name: true, ownerId: true, nextStepText: true, nextStepAt: true },
+    select: { id: true, name: true, ownerId: true, nextStepText: true, nextStepAt: true, customer: { select: { id: true, name: true, shortName: true, customerNo: true } } },
   });
-  return 行们.map((p) => ({ ...p, 日: calendarDay(p.nextStepAt!), 时: 下一步墙钟(p.nextStepAt)! }));
+  return 行们.map(({ customer, ...p }) => ({ ...p, name: 通知里的项目名(p.name, customer), nextStepText: 下一步有话(p.nextStepText), 日: calendarDay(p.nextStepAt!), 时: 下一步墙钟(p.nextStepAt)! }));
 }
 
 async function 项目下一步们(范围: 日范围, 现在: Date): Promise<条[]> {

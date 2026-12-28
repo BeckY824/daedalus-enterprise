@@ -34,9 +34,15 @@ export const 发货话 = {
   分批: "这次没处理，请分批",
 } as const;
 
-export const 项目列 = { id: true, name: true, ownerId: true, pooledAt: true, phase: true, node: true, result: true, stockStatus: true, customer: { select: { name: true } } } satisfies Prisma.ProjectSelect;
+export const 项目列 = { id: true, name: true, ownerId: true, pooledAt: true, phase: true, node: true, result: true, stockStatus: true, closedAt: true, customer: { select: { id: true, name: true, shortName: true, customerNo: true } } } satisfies Prisma.ProjectSelect;
 export type 项目 = Prisma.ProjectGetPayload<{ select: typeof 项目列 }>;
 export const 结清了 = (p: { result: string | null }) => !!p.result && 是交付(p.result);
+/** 交付以后才提的补发单：撤回、取消不挡，节点和结局本来就不动 */
+const 交付后提的 = (p: 项目, x: { requestedAt: Date | null }) => !!p.closedAt && !!x.requestedAt && x.requestedAt >= p.closedAt;
+/** 客户退回那三列（T-1386-五）：带着读到的状态写，和签收、撤发货同时点只成一个 */
+export async function 写退回(tx: 事务, 见: { id: string; status: string; returnedAt: Date | null }, data: { returnedAt: Date | null; returnedById: string | null; returnReason: string | null }) {
+  return (await tx.entShipment.updateMany({ where: { id: 见.id, status: 见.status, returnedAt: 见.returnedAt }, data })).count > 0;
+}
 /** 项目停了（不在订单阶段、标了异常）就办不了的几步 */
 const 停了不许: readonly 发货动作[] = ["备好", "放行", "安排", "填自提时间", "发货"];
 
@@ -90,7 +96,7 @@ export async function 改单(tx: 事务, x: 改单入参): Promise<改单结果>
   const 分 = "备着" in 格 ? ((await 还要备货(tx, p.id, 货)) ? 格.重备 : 格.备着) : 格;
   const 重备 = "备着" in 格 ? 分 === 格.重备 : 分.清备货;
   // 放行过的单要撤：交付结清的节点退不动，先不让撤
-  if (分.退 !== "不动" && 放过了(现.status) && 结清了(p)) return 拒(发货话.先改回);
+  if (分.退 !== "不动" && 放过了(现.status) && 结清了(p) && !交付后提的(p, 现)) return 拒(发货话.先改回);
   const data = typeof x.data === "function" ? x.data(重备) : x.data;
   const 赢 = await tx.entShipment.updateMany({
     where: { id: 现.id, status: 现.status, ...x.条件 },

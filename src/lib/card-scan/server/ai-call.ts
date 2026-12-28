@@ -21,6 +21,8 @@ import { AI系统提示, AI用户消息, 验AI回答, type AI回答, type 名片
 export const 默认模型 = "gpt-5.4-mini";
 /** 超过就当没有：人在等着看表单，规则的结果已经在手上了 */
 export const 超时毫秒 = 8000;
+/** 企业版借「设置 → AI 接入」的模型，比默认那个慢，8 秒常常答不完（T-1453）。手机、网页那头等得比它长（cloud.ts） */
+export const 企业版超时毫秒 = 20_000;
 
 export function 整理配置(env: NodeJS.ProcessEnv = process.env): { baseUrl: string; apiKey: string; model: string } | null {
   if (env.CARD_SCAN_AI_OFF?.trim() === "1") return null;

@@ -1,5 +1,5 @@
 /**
- * 退款单的前半程（T-1056）：负责人或财务登记、财务退回、发起人撤回。确认、作废、撤销确认在 refund-db.ts。
+ * 退款单的前半程（T-1056）：负责人或财务登记、财务退回、发起人或现负责人撤回。确认、作废、撤销确认在 refund-db.ts。
  * 能退多少沿用 读能退（只能退多收的部分），在等确认的单先占掉。日志和通知不写金额。总开关关着全部拒。
  */
 import { 按财务页分 } from "./invoicing-link";
@@ -24,6 +24,7 @@ import { 老单吗 } from "./stage-db";
 import { 读能退, 缺话 } from "./stage-view-db";
 import { 退款话, type 退款操作人 } from "./refund-db";
 import { 退款办结 } from "@/lib/enterprise/notice-settle";
+import { 取消后对一下 } from "./cancel-tell";
 
 type Tx = Prisma.TransactionClient;
 type 结果 = { ok: true; projectId: string } | { ok: false; error: string; 同款?: 同款退款 };
@@ -31,7 +32,7 @@ const 拒 = (error: string) => ({ ok: false as const, error });
 export const 登记话 = {
   只登记: "只有项目负责人、财务和系统管理员能登记退款",
   只财务退回: "只有财务和系统管理员能退回退款单",
-  只发起人: "只有登记的人能撤回",
+  只发起人: "只有登记的人和项目现在的负责人能撤回",
   金额不对: "退款金额要大于 0",
   币种不对: "币种要和那笔到账一样",
   平台单: "平台单不在这里退款",
@@ -108,6 +109,7 @@ export async function 发起退款(me: 退款操作人, projectId: string, x: �
     return { ok: true, projectId: id };
   });
   const r = await (财 ? 按身份写("财务", me, org, 做, [id]) : 做());
+  if (r.ok) await 取消后对一下(id, 现在);
   if (r.ok) {
     let 收: string[] = [];
     try { 收 = (await 财务收件(org, (await 财务名单们(prisma, org)).map((u) => u.id), id, 现在)).filter((u) => u !== me.id); } catch (e) { console.warn("[退款] 收件人没读成：", e); }
@@ -116,7 +118,7 @@ export async function 发起退款(me: 退款操作人, projectId: string, x: �
   return r;
 }
 
-/** 退回（财务和系统管理员）、撤回（登记的人）：都只动待确认的单 */
+/** 退回（财务和系统管理员）、撤回（登记的人、项目现在的负责人）：都只动待确认的单 */
 async function 结掉(me: 退款操作人, refundId: string, x: { 状态: "已退回" | "已撤回"; 原因: string | null; 现在: Date }): Promise<结果 & { 发起人?: string; 单号?: string }> {
   if (!财务板块开着()) return 拒(退款话.关着);
   const org = await 权限组织();
@@ -125,11 +127,11 @@ async function 结掉(me: 退款操作人, refundId: string, x: { 状态: "已�
   if (退回 && !财) return 拒(登记话.只财务退回);
   if (退回 && !x.原因) return 拒(退款话.要原因);
   const id = String(refundId ?? "");
-  const 读单 = () => prisma.entRefund.findUnique({ where: { id }, select: { projectId: true, byUserId: true, project: { select: { deletedAt: true } } } });
+  const 读单 = () => prisma.entRefund.findUnique({ where: { id }, select: { projectId: true, byUserId: true, project: { select: { deletedAt: true, ownerId: true } } } });
   const 单0 = await (财 ? 看全部(读单) : 读单());
   if (!单0) return 拒(退款话.不在);
-  if (!退回 && 单0.byUserId !== me.id) return 拒(登记话.只发起人);
-  // 退回是财务办交到手里的单，看不看得到项目都能办；撤回是登记人自己的动作，照旧要看得到
+  if (!退回 && 单0.byUserId !== me.id && 单0.project.ownerId !== me.id) return 拒(登记话.只发起人);
+  // 退回是财务办交到手里的单，看不看得到项目都能办；撤回是登记人、负责人自己的动作，照旧要看得到
   if (单0.project.deletedAt || (!退回 && !(await 看得到金额(me, org, 单0.projectId)))) return 拒(看不到项目话);
   const 做 = () => 查完再写(async (tx): Promise<结果> => {
     const p = await tx.project.findUnique({ where: { id: 单0.projectId }, select: { id: true, name: true, pooledAt: true, deletedAt: true } });
@@ -141,7 +143,7 @@ async function 结掉(me: 退款操作人, refundId: string, x: { 状态: "已�
     return { ok: true, projectId: p.id };
   });
   const r = await (财 ? 按单办(me, org, 单0.projectId, () => 看全部(做)) : 做());
-  if (r.ok) await 退款办结(id);
+  if (r.ok) { await 退款办结(id); await 取消后对一下(r.projectId, x.现在); }
   return r.ok ? { ...r, 发起人: 单0.byUserId, 单号: id } : r;
 }
 

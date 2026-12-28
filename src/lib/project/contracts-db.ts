@@ -7,7 +7,7 @@
  *
  * 谁能写（服务端判，不靠界面）= 能写合同：项目负责人（能编辑项目）、系统管理员、财务名单里的人（能填结算）；
  *   市场管理 / 渠道运营（只有这两个角色）看不到也写不了；只读管理员（非财务）、销售教练、创建人只读、只看某人的只读。
- * 谁能看 = 能看合同：同上去掉写的限制——不是金额遮、不是遮角色、不是创建人只读视图；其余人看项目金额的规矩不变。
+ * 谁能看 = 能看合同：同上去掉写的限制——不是金额遮、不是遮角色（兼项目组员的市场管理：自己负责或已加入的放过）、不是创建人只读视图；其余人看项目金额的规矩不变。
  */
 import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { 核手填原因 } from "@/lib/enterprise/reason-text";
@@ -53,7 +53,9 @@ export type 合同项目 = { id?: string; ownerId: string; creatorId?: string | 
 /** 能不能看这个项目的合同（金额）：不是遮角色（只有市场管理 / 渠道运营）、不是金额遮、不是创建人只读视图 */
 export function 能看合同(me: 谁, org: 组织 | null, p: 合同项目): boolean {
   if (老() || !org) return false;
-  if (金额遮角色(org, me.id)) return false;
+  const 遮角色 = 金额遮角色(org, me.id);
+  // T-1439：市场管理兼项目组员，自己负责的和已加入的项目照常往下判
+  if (遮角色 && !(遮角色.兼组员 && (p.ownerId === me.id || p.已加入?.includes(me.id)))) return false;
   if (项目金额遮(me, org, p)) return false;
   return !创建人只读看(me, p, org);
 }
@@ -199,6 +201,8 @@ export async function 建合同(me: 合同操作人, projectId: string, x: unkno
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
     if (!p || p.deletedAt) return 拒(项目不在话);
     if (!能写合同(me, 头.org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能写合同话);
+    // 0 元补充协议要挂在已有的合同后面：单独一份会把项目上那一格的金额盖成 0
+    if (好.amount === 0 && !(await tx.entProjectContract.count({ where: { projectId: p.id, status: "生效" } }))) return 拒("先录主合同，再录补充协议");
     // 合同金额 0、没有合同记录的已签单：发起变更不认 0，负责人和系统管理员直接建第一份（同项目页直接改）
     const 可补的单 = 是补零(p, { contractAmount: 好.amount }) && !(await 取消不补零(tx, p));
     const 补零 = ((!p.pooledAt && p.ownerId === me.id) || (!!头.org && 是系统管理员(me, 头.org))) && 可补的单;
@@ -233,6 +237,8 @@ export async function 改合同(me: 合同操作人, contractId: string, x: unkn
     if (!能写合同(me, 头.org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能写合同话);
     if (对不上(c, 期望)) return 拒(刚有人改过话);
     if (c.status !== "生效") return 拒("作废的合同不能改");
+    // 0 元只给新录的补充协议；原来有钱的不能改成 0（要去掉用作废）
+    if (好.amount === 0 && c.amount !== 0) return 拒("合同金额要填，不能是 0");
     if (c.amount < 0 && 好.amount > c.amount) 标记 = { 加回: true, 后有加款: await 后来签过加款(tx, c) };
     const 拦 = await 旁路拦(tx, p, (原) => 原.map((x) => (x.id === c.id ? { ...x, ...好 } : x)));
     if (拦) return 拦;

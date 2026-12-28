@@ -42,6 +42,9 @@ type 项目Base = {
   id: string;
   /** T-1361：服务端出卡时发的随机编号，确认时当「卡号」交回；老卡没有 */
   卡号?: string;
+  /** T-1431：原话段号和「刚记过」那句，服务端出卡时给 */
+  段号?: string;
+  记过?: string;
   customerId: string;
   customerName: string;
   reason: string;
@@ -139,6 +142,8 @@ export type 项目卡 =
       组员记?: boolean;
       /** 售后回访（11-25，E-283）：候选是交付结清的项目——卡上锁着「售后回访」标、不摆下一步，确认时 记项目沟通Action 带 售后回访: true */
       售后回访?: boolean;
+      /** 出卡时项目的下一步（T-1472，只有指纹）：确认时和库里的比，同事改过的那件另记成跟进计划 */
+      下一步版?: string;
     })
   /** 最后一个 = false：确认人不是最后一个完成的（还有别人没点完成），方案 / 结果不必填，result 记成自己的处理说明。
       缺省 = 按「最后一个」算（必填），落库时 完成卡点 再按当时的人数兜一次 */
@@ -280,6 +285,7 @@ export function buildProjectProposal(
         ...(args.要时间 === true ? { 要时间: true } : {}),
         ...(args.组员记 === true ? { 组员记: true } : {}),
         ...(args.售后回访 === true ? { 售后回访: true } : {}),
+        ...(str(args.下一步版, 80) ? { 下一步版: str(args.下一步版, 80) } : {}),
       },
     };
   }

@@ -256,6 +256,7 @@ type Props = {
     phase?: string;
     node?: string;
     /** 「全部回收状态」（客户三态开着才给，P-界面-19 ①）：沉睡 / 待回收 / 暂缓回收中 / 不计时；不给 = 不摆这个筛选 */
+    namePending?: string;
     triState?: string; recycleWithin?: string; // recycleWithin = 首页「3 天内回公海」卡点进来（1215A-16），有值才给
     /** 「超过 N 天没跟进」（员工反馈 1I，企业版才有这一格）：天数 */
     idleDays?: string;
@@ -1368,7 +1369,7 @@ export default 看别人时收(function CustomersView({
   const 换项目看法 = (v: "列表" | "看板") => {
     变形起点.current = 少动() ? null : 量变形起点(变形包.current);
     set换项目看法到(v);
-    换客户页看法(v === "看板" ? "board" : "list", router, v === "看板" ? ["recycleWithin"] : []);
+    换客户页看法(v === "看板" ? "board" : "list", router, v === "看板" ? ["recycleWithin", "namePending"] : []);
   };
   useLayoutEffect(() => {
     const 包 = 变形包.current;
@@ -1640,6 +1641,7 @@ export default 看别人时收(function CustomersView({
             )}
             {/* 从「数据」页那张卡走进来的：说清这是一个子集，并给一条回到全部的路 */}
             {本月新增 && <FilterChip className="list-chip" 清掉={() => apply({ createdWithin: "" })} 清掉话="清掉「本月新增」筛选">只看：本月新增</FilterChip>}
+            {f.namePending && <FilterChip className="list-chip" 清掉={() => apply({ namePending: "" })} 清掉话="清掉「名称待补」筛选">只看：名称待补</FilterChip>}
             {f.recycleWithin && <FilterChip className="list-chip" 清掉={() => apply({ recycleWithin: "" })} 清掉话="清掉「回公海」筛选">只看：{f.recycleWithin} 天内回公海的</FilterChip>}
             {直接推荐 && (
               <FilterChip className="list-chip" 清掉={() => apply({ directOf: "" })} 清掉话="清掉「直接带来的」筛选">

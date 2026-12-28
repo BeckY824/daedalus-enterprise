@@ -13,6 +13,7 @@
  *     （「谁的数据没动，谁的归属就不变」）。一份表不该静默改写它。
  *     来源渠道**只在新建那条路上生效**，见 plan.ts 的 补空字段名单。
  */
+import { 手机号别名 } from "../enterprise-import/remark-phone";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "../constants";
 import { 全角转半角 } from "../fullwidth";
 
@@ -143,7 +144,7 @@ function 通用字段(b: { fields: { school: string; grade: string; major: strin
   return [
     // 「联系人昵称 / 联系人电话 / 联系人邮箱」是小满表的叫法（2026-10-06 B.7）：原来一列都认不出，整张表每行都说「没有电话」
     { 名: "name", label: "姓名", kind: "text", 必填: true, 别名: ["姓名", "名字", "客户姓名", "客户名称", "客户", b.customer, `${b.customer}姓名`, "学员", "学员姓名", "name", "fullname", "联系人", "联系人姓名", "联系人昵称", "联系人名称"] },
-    { 名: "phone", label: "手机号", kind: "text", 必填: true, 别名: ["手机号", "手机", "电话", "联系电话", "联系方式", "手机号码", "电话号码", "mobile", "phone", "tel", "telephone", "联系人电话", "联系人手机", "联系人手机号"] },
+    { 名: "phone", label: "手机号", kind: "text", 必填: true, 别名: [...手机号别名] },
     { 名: "school", label: b.fields.school, kind: "text", 别名: [b.fields.school, "院校", "学校", "公司", "单位", "公司名称", "school", "company", "org"] },
     // 开放：values 只当建议，导入时对不上也原样收下（库里这一列就是自由文本）
     { 名: "grade", label: b.fields.grade, kind: "enum", values: b.grades, 开放: true, 别名: [b.fields.grade, "年级", "职位", "职务", "岗位", "grade", "title", "position"] },

@@ -13,6 +13,8 @@ export type StreamBody =
   | {
       mode: "agent";
       question: string;
+      /** 这一问的发出时刻：粘贴的聊天没写日期时按它换算「下周三」 */
+      发出于?: number;
       model?: string;
       /** 之前几轮的问答，让模型接得住指代 */
       history?: { q: string; a: string }[];

@@ -13,11 +13,19 @@ export type 补拟记 = { 客户: string; 卡: Proposal[]; 起?: number; 完?: b
 
 /** 补拟来的待办卡记着是按哪位客户拟的（第一遍拟的没有这个记号） */
 export const 记拟给 = (卡: Proposal, 客户: string): Proposal => Object.assign({}, 卡, { 拟给: 客户 });
+/** 换客户时旧客户的东西不跟着走：模型标的改期拿掉，「原来有一条」（T-1461）不是这位的去掉 */
+function 摘改期(卡: Proposal, 客户id: string | null): Proposal {
+  if (卡.kind !== "add_plan") return 卡;
+  const 原 = (卡 as { 原有?: { 客户: string } }).原有;
+  const 底 = 原 && 原.客户 !== 客户id ? Object.assign({}, 卡, { 原有: undefined }) : 卡;
+  if (!底.改下一步) return 底;
+  return 客户id && (!底.customerId || 底.customerId === 客户id) ? 底 : { ...底, 改下一步: undefined };
+}
 /** 换客户（null = 还没定）：按别位客户补拟的待办不跟着走，第一遍拟的照旧 */
 export function 清别家补拟(态: 卡片态, 客户id: string | null): 卡片态 {
   const { 补拟中: _, ...底 } = 态;
   void _;
-  return { ...底, 待办卡: 底.待办卡.filter((c) => { const 给 = (c as { 拟给?: string }).拟给; return !给 || 给 === 客户id; }) };
+  return { ...底, 待办卡: 底.待办卡.filter((c) => { const 给 = (c as { 拟给?: string }).拟给; return !给 || 给 === 客户id; }).map((c) => 摘改期(c, 客户id)) };
 }
 /** 草稿顶层的「补拟」同样只留现在这位的（值是 undefined 时存库会省掉） */
 export const 清别家补拟记 = (记: unknown, 客户id: string | null): 补拟记 | undefined => ((记 as 补拟记 | undefined)?.客户 === 客户id ? (记 as 补拟记) : undefined);

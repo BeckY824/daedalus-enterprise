@@ -70,7 +70,7 @@ import 只显已填 from "./OnlyFilled";
 import ProjectStarButton from "./ProjectStarButton";
 import { 两行, 等复核说法, 能项目转让, 项目转让灰话, 并进说明, 跨并说明, type 项目动作键 } from "./project-menu";
 import { 合并桥, type 合并请求 } from "../../customers/[id]/merge-bridge";
-import AiWait from "@/components/AiWait"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, useRecShown, useFrec, 并内容, 纪要下一步 } from "@/components/FollowRec/use-follow-rec"; import { 是音频, 猜音频类型 } from "@/lib/attachment-rules"; import { 是原文件 } from "@/components/FollowRec/pending-original";
+import AiWait from "@/components/AiWait"; import { useRecTimeText } from "@/components/FollowRec/use-rec-time"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, useRecShown, useFrec, 并内容, 纪要下一步 } from "@/components/FollowRec/use-follow-rec"; import { 是音频, 猜音频类型 } from "@/lib/attachment-rules"; import { 是原文件 } from "@/components/FollowRec/pending-original";
 import AiCost, { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
 import { WhyOff } from "@/components/SchemeC"; import { AI用完话 } from "@/lib/disabled-why";
 import { clearJob, runJob } from "@/lib/ai-jobs";
@@ -92,7 +92,7 @@ import { 已开票撤回天数, type 已开票格 } from "@/lib/project/invoiced
 import StockWhere from "./StockWhere";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 默认运输中, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
 import { 备注上限 } from "@/lib/project/wizard";
-import { 文字格改动, 沟通正文改动 } from "@/lib/project/inline-edit";
+import { 文字格改动, 沟通正文改动 } from "@/lib/project/inline-edit"; import { 文字格看到的, type 刚存的 } from "@/lib/project/edit-seen";
 import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
 import { 钱格存法 } from "./money-cell";
 import ProjectAmountCard, { 摆金额总览卡, 预计成交行, 钱组行, 回款行, 已开票行 } from "./ProjectAmountCard";
@@ -136,7 +136,7 @@ import { 有字 } from "@/lib/form-draft"; import { useListKeep } from "@/lib/li
 import { 动作出错话, 出错原话, 刷新再提交话 } from "@/lib/stale-deploy"; import { 认动作错 } from "@/lib/action-error";
 import { 本人改沟通过时话, 本人改过时提示, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text";
 import type { 项目关联 } from "@/lib/project/relate"; import { 步叫法 } from "@/lib/project/lead-verify-words"; import { 滚到并闪 } from "@/lib/flash"; import { 露出资料格, useReport资料缺 } from "@/lib/profile-row";
-import QuickDays from "@/components/QuickDays"; import { 原约提示, 清掉约话, 带清约 } from "@/components/OldAppointment";
+import QuickDays from "@/components/QuickDays"; import { 现看到的版, 存后换版 } from "@/lib/project/next-step-ver"; import { 原约提示, 清掉约话, 带清约 } from "@/components/OldAppointment";
 
 export type 项目详情 = {
   id: string; name: string; remark: string | null; amount: number; currency: string;
@@ -243,7 +243,7 @@ export type 项目详情 = {
   /** 下次回访（E-283）：记售后回访时能顺手排一条「售后回访 · 项目名」的计划（客户事项挡过得了：客户负责人、这位客户下项目的负责人；组员不给） */
   能排下次回访?: boolean;
   /** 能记沟通的是项目组员、不是能改项目的人（11-19 客户答复）：记沟通框不摆下一步，服务端也不写项目的下一步 */
-  组员记沟通?: boolean;
+  组员记沟通?: boolean; /** 打开页面时的下一步（T-1472，只有指纹） */ 下一步版?: string;
   /** 企业版指定回复时间（11-17）：北京墙钟「YYYY-MM-DD HH:mm」，没填 null；不是企业版不传 */
   指定回复?: 回复两格;
   /** 指定分配时间（企业版，11-17 PR3）：还没到点的定时；时间 = 北京墙钟，给谁 = 指定分配的接手人（自动分配 null），能动 = 录入人 / 能分配的人 */
@@ -348,7 +348,7 @@ export type 项目详情 = {
   可选联系人?: 联系人[]; /** 看不到客户的项目负责人：项目上设的主联系人（只有名字），记沟通默认带上 */ 记沟通联系人?: 联系人; /** 项目设了主联系人但这页没下发他（编辑框说清楚，不带名字和编号） */ 主联系人看不到?: true;
   followUps: { id: string; type: string; method?: string | null; /** 发起主体（企业版，11-01） */ initiator?: string | null; content: string; occurredAt: string; who: string; node: string; /** 打开修改时的 updatedAt：别人先改了就报版本冲突 */ 版本?: string; code?: string | null; 提醒?: { 级别: "稳" | "拿捏" | "超时"; 文字: string } | null;
     /** 企业版沟通上的截图、录音（F-跟进-07）；我记的 = 这条是我记的（记的人能往上加附件，删 = 系统管理员或身为负责人的管理，M-权限-09 原口径 11-09） */
-    /** 记下的时间 */ 写入?: string; 附件?: 附件[]; 我记的?: boolean; /** 正文没给看（回避期内、别线公海）：不给「修改」，框里没有原文，存了会盖掉（T-0804） */ 正文收起?: boolean;
+    /** 记下的时间 */ 写入?: string; 附件?: 附件[]; 我记的?: boolean; /** 本人记的且沟通录音开着：才查没挂上的录音 */ 可挂录音?: boolean; /** 正文没给看（回避期内、别线公海）：不给「修改」，框里没有原文，存了会盖掉（T-0804） */ 正文收起?: boolean; /** 整页给了「修改」「删除」，这一条服务端会拒（T-1455） */ 改不了?: boolean; 删不了?: boolean;
     /** 企业版：这条沟通的归属人不是当前负责人（负责人可以点一下不看，11-02） */
     接手前?: boolean;
     /** 售后回访（11-25）：交付结清项目上记的，方式后面带小标 */
@@ -770,7 +770,7 @@ export default 看别人时收(function ProjectDetail({
   const [删问于, set删问于] = useState<string | null>(null);
   /** 记录人本人 30 分钟内能改（11-19）：到点就收起「修改」，服务端照样拒 */
   const { 能改: 本人能改, 钟差 } = useOwnEditWindow(p.followUps.map((f) => f.本人可改到), p.服务器现在);
-  const 视图中 = useViewAs(), 可删沟通 = !视图中 && !!p.可删沟通, /* 切换视图时编辑、删除都不摆（T-1040） */ 能改这条 = (f: 项目详情["followUps"][number]) => !视图中 && !f.正文收起 && (!!p.可改沟通 || 本人能改(f.本人可改到));
+  const 视图中 = useViewAs(), 可删沟通 = !视图中 && !!p.可删沟通, /* 切换视图时编辑、删除都不摆（T-1040） */ 能改这条 = (f: 项目详情["followUps"][number]) => !视图中 && !f.正文收起 && ((!!p.可改沟通 && !f.改不了) || 本人能改(f.本人可改到));
   /** 转让项目（10-30，原名「转给…」；U-项目-07 起点了确认就转、不再等 6 秒撤销）：弹窗开着、选了谁 */
   const [转给框, set转给框] = useState(false);
   const [转给谁, set转给谁] = useState<string | null>(null);
@@ -859,10 +859,12 @@ export default 看别人时收(function ProjectDetail({
   const [刚存单号, set刚存单号] = useState<{ 值: string; 页上: typeof 备货物流 } | null>(null);
   const 现单号 = 刚存单号 && 刚存单号.页上 === 备货物流 ? 刚存单号.值 : (备货物流?.物流单号 ?? "");
   const 选运输中缺单号 = (v: string | null) => !!v && 运输中名们.includes(v) && !现单号.trim();
+  const 刚存文字 = useRef<刚存的 | null>(null);
   /** 存项目卡的一格：同一个 编辑项目（权限、字段权限、留痕都在里面）；失败把原因交回格子，留在编辑态 */
   const 存项目项 = async (patch: Parameters<typeof 编辑项目>[1]): Promise<string | null> => {
-    const r = await 编辑项目(p.id, patch);
+    const r = await 编辑项目(p.id, { ...patch, ...文字格看到的(patch, p, 刚存文字.current) });
     if (!r.ok) return r.error ?? "没存上，请稍后再试";
+    刚存文字.current = { 页上: p, 值: { ...(刚存文字.current?.页上 === p ? 刚存文字.current.值 : {}), ...patch } };
     if (r.自动推到?.length) 就地.success(`必填齐了，自动推进到 ${r.自动推到.join(" → ")}`);
     router.refresh();
     return null;
@@ -1580,7 +1582,7 @@ export default 看别人时收(function ProjectDetail({
       )}
     </div>
   );
-  const 金额总览 = 卡开 ? <ProjectAmountCard c={金额格} 预计后={金额核实行} /> : null; // E-1601：财务管理开着是单独一张卡，没开还夹在资料里
+  const 金额总览 = 卡开 ? <ProjectAmountCard c={金额格} 预计后={<>{金额核实行}<FinanceSlots 位="总览价" projectId={p.id} 数据={p.财务板块} /></>} /> : null; // E-1601：财务管理开着是单独一张卡，没开还夹在资料里
   const 项目卡 = (
     <Card
       // 设计语言 D5 · M10：行距 34、悬停整行浅底 + 行尾铅笔、改的时候标签顶对齐、卡头图标点击区 28 / 44（globals.css .proj-info）
@@ -2111,8 +2113,8 @@ export default 看别人时收(function ProjectDetail({
         {!搜着 && 隐藏中 && p.followUps.length > 0 && 列沟通.length === 0 && <div style={{ color: "var(--text-muted)" }}>接手后还没有沟通；接手前的 {p.followUps.length} 条已隐藏</div>}
         {记完进程 && <ProcessDone projectId={p.id} 墙钟={p.nextStepShow ?? null} 能改={!!p.能改下一步时间} 关={() => set记完进程(false)} />}
         <TimelineList 归位={跳次} 进程={列进程} 系统={系统条们} 沟通={列沟通.map((f) => ({ id: f.id, at: f.occurredAt, 件: (
-          <TalkRow key={f.id} f={f} 离开={删走 === f.id} 忙={忙} 可改={能改这条(f)} 原本可改={!!p.可改沟通} 可删={可删沟通} 能发卡点={!!卡点?.能发}
-            能改内容={p.企业版 && 能改这条(f)} 能传附件={!!p.可改沟通 || (p.能记沟通 && !!f.我记的)} 删问={删问于 === f.id} 删错={删沟通错?.id === f.id ? 删沟通错.话 : undefined}
+          <TalkRow key={f.id} f={f} 离开={删走 === f.id} 忙={忙} 可改={能改这条(f)} 原本可改={!!p.可改沟通 && !f.改不了} 可删={可删沟通 && !f.删不了} 能发卡点={!!卡点?.能发}
+            能改内容={p.企业版 && 能改这条(f)} 能传附件={(!!p.可改沟通 && !f.改不了) || (p.能记沟通 && !!f.我记的)} 删问={删问于 === f.id} 删错={删沟通错?.id === f.id ? 删沟通错.话 : undefined}
             发卡点={() => set发卡点于(f.id)} 修改={() => set改沟通于(f)} 问删={() => set删问于(f.id)} 取消删={() => { set删问于(null); set删沟通错(null); }} 删={() => void 删沟通(f.id)}
             存正文={(v) => 存沟通正文(f, v)} 附件变了={() => { router.refresh(); 嵌入?.改了沟通?.(f.id); }} />
         ) }))} />
@@ -2394,7 +2396,7 @@ export default 看别人时收(function ProjectDetail({
       {卡点?.能发 && 发卡点于 && <PublishBlockerModal followUpId={发卡点于} 默认={卡点.默认} 原因们={卡点.原因们} 沟通们={p.followUps} on存好={() => set卡点开(true)} onClose={() => set发卡点于(null)} />}
 
       {/* 本人限时改的框打开后到点不收，框里说一句「过了 30 分钟」、清掉草稿、保存灰掉（低-1）；原本就能改的不限时 */}
-      {改沟通于 && (p.可改沟通 || !!改沟通于.本人可改到) && <EditFollowModal projectId={p.id} f={改沟通于} 外贸={外贸精简(b)} 要下一步={!!p.要下一步} 限时到={p.可改沟通 ? undefined : 改沟通于.本人可改到} 钟差={钟差} onClose={() => set改沟通于(null)} 跑={async (...a) => { const ok = await 跑(...a); if (ok) 嵌入?.改了沟通?.(改沟通于.id); return ok; }} />}
+      {改沟通于 && ((p.可改沟通 && !改沟通于.改不了) || !!改沟通于.本人可改到) && <EditFollowModal projectId={p.id} f={改沟通于} 外贸={外贸精简(b)} 要下一步={!!p.要下一步} 限时到={p.可改沟通 && !改沟通于.改不了 ? undefined : 改沟通于.本人可改到} 钟差={钟差} onClose={() => set改沟通于(null)} 跑={async (...a) => { const ok = await 跑(...a); if (ok) 嵌入?.改了沟通?.(改沟通于.id); return ok; }} />}
 
       {头部框 && 头部框 !== "完成" && (
         <Modal open title={`${头部框叫法[头部框]} · ${显项目名}`} footer={null} width={520} onCancel={关头部框}>
@@ -2532,6 +2534,11 @@ export default 看别人时收(function ProjectDetail({
     </div>
   );
   if (嵌入) {
+    const 单据卡 = <>
+      {折(卡名("合同"), 合同卡, 合同卡落点)}{!卡开 && <FinanceSlots 位="单独价" projectId={p.id} 数据={p.财务板块} />}
+      {折(卡名("发票"), 发票卡, 发票卡落点)}
+      {折(卡名("回款"), 回款卡, "project-payments-fold", false)}
+    </>, 财务看 = !!p.财务板块?.在财务名单; // 财务来看时这三张提到画像、附件前面（T-1482）
     return (
       /* 客户详情的项目区（定稿 UI .zone）：中栏干活，右栏看资料。1280 也是两栏，窄到放不下右栏落到中栏下面（globals.css .rec-zone）。
          11-12：提醒条 / 告示 / 两栏都是 .cd-zb 这张网格的直接子项——提醒条只占中栏一格，告示横跨两栏（项目切换在进程卡卡头里），
@@ -2558,11 +2565,10 @@ export default 看别人时收(function ProjectDetail({
             <aside className="cd-side" aria-label="项目资料">
               {折("项目资料", 项目卡)}
               {折("项目金额总览", 金额总览)}
+              <FinanceSlots 位="办理" projectId={p.id} 数据={p.财务板块} 回款们={p.回款们} 凭证={p.凭证卡?.回款} />{财务看 && 单据卡}
               {折("项目画像", 画像卡, 画像落点)}
               {折("项目附件", 附件卡, "project-attachments-fold")}
-              {折(卡名("合同"), 合同卡, 合同卡落点)}<FinanceSlots 位="合同后" projectId={p.id} 数据={p.财务板块} />
-              {折(卡名("发票"), 发票卡, 发票卡落点)}<FinanceSlots 位="发票后" projectId={p.id} 数据={p.财务板块} />
-              {折(卡名("回款"), 回款卡, "project-payments-fold", false)}
+              {!财务看 && 单据卡}
               {显示交付 && 折(卡名("交付"), 交付卡, undefined, false)}
               {折("项目组", 项目组卡, undefined, false)}
               {/* 待补底价时默认展开：负责人要在卡里填（提示挪到头部标记了，E-560） */}
@@ -2614,13 +2620,14 @@ export default 看别人时收(function ProjectDetail({
               <ProjectFold id="project-follow" 名="沟通" 开={沟通开} set开={set沟通开} 锁开={搜着} 控制="project-follow-body" 连体>{沟通卡}</ProjectFold>
               {卡点区 && <ProjectFold id="project-blockers" 名="卡点" 开={卡点开} set开={set卡点开} 锁开={搜着} 控制="project-blockers-body" 连体>{卡点区}</ProjectFold>}
               {折("项目附件", 附件卡, "project-attachments-fold")}
-              {折("合同", 合同卡, 合同卡落点)}<FinanceSlots 位="合同后" projectId={p.id} 数据={p.财务板块} />
-              {折("发票", 发票卡, 发票卡落点)}<FinanceSlots 位="发票后" projectId={p.id} 数据={p.财务板块} />
+              {折("合同", 合同卡, 合同卡落点)}{!卡开 && <FinanceSlots 位="单独价" projectId={p.id} 数据={p.财务板块} />}
+              {折("发票", 发票卡, 发票卡落点)}
               {折("回款", 回款卡, "project-payments-fold")}
             </div>
             <aside className="proj-side" aria-label="项目资料">
               {折("项目", 项目卡)}
               {折("项目金额总览", 金额总览)}
+              <FinanceSlots 位="办理" projectId={p.id} 数据={p.财务板块} 回款们={p.回款们} 凭证={p.凭证卡?.回款} />
               {折("项目画像", 画像卡, 画像落点)}
               {p.关联 && 折("关联客户", <ProjectRelate projectId={p.id} 关联={p.关联} 能改={摆编辑} 只="客户" />)}
               {p.关联 && 折("关联联系人", <ProjectRelate projectId={p.id} 关联={p.关联} 能改={摆编辑} 只="联系人" />)}
@@ -2931,7 +2938,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     // 能选类型 每次渲染新算，内容只跟 外贸 走
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [方式们, 习惯]);
-  const [occurredAt, setOccurredAt] = useState(() => dayjs().format(沟通时间格式));
+  const [occurredAt, setOccurredAt] = useState(() => dayjs().format(沟通时间格式)); const 录时 = useRecTimeText(occurredAt, setOccurredAt, 沟通时间格式);
   const [content, setContent] = useState("");
   // E-843：状态条与固化逐字一致——打开问一次同客户上一条（服务端 记重复标记 同口径），之后本地比
   const 复制 = useSameCustomerCopy(读项目客户上一条, p.id, content);
@@ -3013,7 +3020,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     记上了、点了取消就删
   */
   // T-1426 记沟通回包丢了再点不记两条：基号交过一次才进草稿；连默认带出来的那几格一起存，刷新带回认得回上次那条
-  const 沟通 = useFollowSubmit(), [交号, set交号] = useState<string | null>(null);
+  const 沟通 = useFollowSubmit(), [交号, set交号] = useState<string | null>(null); const [开时版] = useState(() => ({ 页面的: p.下一步版, 版: 现看到的版(p.id, p.下一步版) })); // 开框那一刻的下一步（T-1472）
   const 稿 = useFormDraft({
     键: `项目沟通:${p.id}`, on清空: 录音.清原文,
     值: { 交号, 交底: 交号 ? { type, method, 发起: 选的发起, occurredAt, 下一步时间, 联系人 } : null, type, method, 发起: 选的发起, occurredAt, content, 下一步文字, 下一步时间, 下次回访, 卡点类型, 卡点影响, 卡点原因, 原话, 联系人, 进程类型, 录音: 录音.稿 },
@@ -3106,9 +3113,10 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     const 报错 = (话: string | null) => set交错(顺.收错(话) ? null : 话 === 刷新再提交话 ? `${话}（${附件们.length ? "填的字刷新后还在，截图 / 录音要重新选" : "填的内容刷新后还在"}）` : 话);
     const ok = await 跑(async () => (回.r = await 记项目沟通Action(p.id, 售后
       ? 沟通.带号({ 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, 售后回访: true, ...(摆下次回访 && 下次回访 ? { 下次回访 } : {}), ...带人 }, 附)
-      : 沟通.带号({ ...顺.入参(), 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, ...(p.组员记沟通 ? {} : { 下一步: 下一步文字, 下一步时间 }), ...(p.企业版 ? { 阶段: p.phase } : {}), ...(摆联系人 && 联系人 !== (主联?.id ?? null) ? { 额外: { contactId: 联系人 } } : {}), ...带人 }, 附), 售后 ? undefined : 卡点, 附件们.length ? 附件of(附件们) : undefined)), undefined, { 报错, 不刷新: 附件们.length > 0 });
+      : { ...沟通.带号({ ...顺.入参(), 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, ...(p.组员记沟通 ? {} : { 下一步: 下一步文字, 下一步时间 }), ...(p.企业版 ? { 阶段: p.phase } : {}), ...(摆联系人 && 联系人 !== (主联?.id ?? null) ? { 额外: { contactId: 联系人 } } : {}), ...带人 }, 附), ...(p.组员记沟通 ? {} : { 下一步版: 开时版.版 }) }, 售后 ? undefined : 卡点, 附件们.length ? 附件of(附件们) : undefined)), undefined, { 报错, 不刷新: 附件们.length > 0 });
     const r = 回.r; if (r) 问.收(r, 点的人);
     if (ok && r?.ok) {
+      存后换版(p.id, 开时版.页面的, r);
       稿.存好了(); 录音.存好清(); 沟通.换();
       // 沟通已存好：再异步请「补画像」建议卡（不堵保存、取不到静默；售后回访不补）
       if (!售后) { 请画像建议(p.id, r.followUpId); 请拒绝提示(r.followUpId, content); }
@@ -3118,6 +3126,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
       提醒未计入(r, undefined, content);
       const 话们: string[] = [短 ?? "已记下这条沟通"];
       let 调: "success" | "warning" = 短 ? "warning" : "success";
+      if ("撞上话" in r && r.撞上话) 话们.push(r.撞上话);
       if ("卡点" in r && r.卡点) 话们.push(`已生成卡点 ${r.卡点}`);
       if ("卡点没发" in r && r.卡点没发) { 话们.push(`卡点没生成：${r.卡点没发}`); 调 = "warning"; }
       // 下次回访（E-283）：排上了说排在哪天；带了但服务端说排不了（期间权限变了）照记回访、说一句
@@ -3228,7 +3237,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
             <AiRemaining />
           </div>
         )}
-        {p.企业版 && 录音块.摆 && <div className="frec-slot" hidden={!录音块.露}><FollowRecBox projectId={p.id} 项目名={p.name} 带={录音.带} 纪要={录音.纪要} 录音id={录音.id} 选录音={录音.选} 内容={content} 填={(文) => { setContent((v) => 并内容(v, 文)); set下一步文字((v) => v.trim() ? v : 纪要下一步(文).slice(0, 下一步文字上限)); }} /></div>}
+        {p.企业版 && 录音块.摆 && <div className="frec-slot" hidden={!录音块.露}><FollowRecBox 选到={录时.选到} projectId={p.id} 项目名={p.name} 带={录音.带} 纪要={录音.纪要} 录音id={录音.id} 选录音={录音.选} 内容={content} 填={(文) => { setContent((v) => 并内容(v, 文)); set下一步文字((v) => v.trim() ? v : 纪要下一步(文).slice(0, 下一步文字上限)); }} />{录时.提示 && <div className="ant-form-item-extra">{录时.提示}</div>}</div>}
         {/* 11-01 客户答复 #2：沟通方式、发起主体都必填，摆在表面不收进「更多」 */}
         {记进程 ? <KindPick 值={进程类型} 改={set进程类型} /> : <div className="follow-pick-row">
           <div data-fk="沟通方式">

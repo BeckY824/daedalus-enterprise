@@ -1,6 +1,7 @@
 "use client";
 /** 项目页「平台单」卡（T-1056）：负责人标记、填订单金额和退货，财务取消标记、确认取消和退货。按钮显不显只认服务端读法回的标志 */
 import { useViewAs } from "@/components/ViewAsContext";
+import { useLinkFocus, 指着 } from "@/lib/link-focus";
 import { useState } from "react";
 import { useBusyRefresh } from "@/lib/busy-refresh";
 import { Button, Card, Select } from "antd";
@@ -19,6 +20,7 @@ const 框名: Record<框, string> = { 金额: "订单金额", 退货: "本单退
 
 export default function PlatformCard({ projectId, 数据 }: { projectId: string; 数据: 平台单卡数据 }) {
   const 看 = useViewAs();
+  useLinkFocus("project-platform", projectId, (u) => 指着(u, "project-platform"));
   const [框, set框] = useState<框 | null>(null);
   const [稿值, set稿值] = useState<{ amount: number | null; currency: string }>({ amount: null, currency: 数据.默认币 });
   // 打开框时看到的数定住，提交时带上，别人改过就被服务端拒
@@ -80,7 +82,7 @@ export default function PlatformCard({ projectId, 数据 }: { projectId: string;
   }
   const 要填额 = 框 === "金额" || 框 === "退货";
   return (
-    <Card size="small" title="平台单" data-testid="platform-card">
+    <Card size="small" title="平台单" id="project-platform" data-testid="platform-card">
       <div className="plat-line">订单金额：{订单 ? 金额(订单.amount, 订单.currency) : "—"}</div>
       <div className="plat-line">{批 ? `在结算批次里 · ${批.结清 ? "这批已结清" : "这批还没结清"}` : "还没进批次"}</div>
       {退货 && <div className="plat-line">本单退货：{金额(退货.amount, 币)}（{退货.已确认 ? "财务已确认" : "等财务确认"}）</div>}

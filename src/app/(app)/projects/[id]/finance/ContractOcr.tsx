@@ -310,7 +310,7 @@ export function useContractOcr<T extends 草稿格 & { kind: string }>({ project
       {问阶段 && (问阶段.原有 ? <div role="status" className="cocr-after" data-testid="cocr-stage-ask">{已有阶段话}</div> : !识别?.已有阶段 && (
         <div className="cocr-after" data-testid="cocr-stage-ask">
           {问阶段.行们.length > 0 && <><span>付款阶段也按这个填吗</span>
-            <Button size="small" type="primary" onClick={() => set阶段话(带初值打开付款阶段(projectId, 问阶段.行们) ? null : "这里打不开付款阶段，请到付款阶段卡里填")}>填付款阶段</Button></>}
+            <Button size="small" type="primary" onClick={() => set阶段话(带初值打开付款阶段(projectId, 问阶段.行们) ? null : "这里打不开付款阶段，请到「财务办理」里的付款阶段填")}>填付款阶段</Button></>}
           {问阶段.漏 > 0 && <span className="muted">有 {问阶段.漏} 段没确认，没带过去</span>}
           <Button size="small" type="link" onClick={() => set问阶段(null)}>不用</Button>
           {阶段话 && <span className="cocr-warn">{阶段话}</span>}

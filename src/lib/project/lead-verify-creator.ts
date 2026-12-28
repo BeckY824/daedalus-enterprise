@@ -15,7 +15,7 @@ import { type 组织 } from "@/lib/enterprise/org";
 import { 市场复核人们, 是系统管理员of, 直属上级of, 离职直属上级 } from "@/lib/enterprise/org-core";
 import { 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
 import { 不执行, 首条提醒到期, 首条步后, 超时提醒到期 } from "@/lib/enterprise/reply-overdue";
-import { notify } from "@/lib/enterprise/notify";
+import { 按能开发, 没负责人找 } from "@/lib/enterprise/notice-open";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 系统 } from "./timeout";
 import { MQL合格去 } from "./mql";
@@ -24,7 +24,7 @@ import { 生效组织规则 } from "./org-rules-store";
 import { 缺有效沟通还差 } from "./stage-gates";
 import { 步叫法 } from "./lead-verify-words"; import { 清空 } from "./lead-verify-reopen";
 import {
-  读当前, 在验证, 判过了, 快照, 抢这一步, 写状态, 判死, 核无效原因, 字, 说明上限, 创建人是销售, 无效交给,
+  读当前, 在验证, 判过了, 快照, 抢这一步, 写状态, 判死, 核无效原因, 字, 说明上限, 创建人是销售, 无效交给, 看不到,
   type 谁, type 结果, type 待挂凭证,
 } from "./lead-verify";
 
@@ -164,13 +164,15 @@ export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟
   if (步 === "销售终验" && 选.接受 !== true) return 拒("代判负责人确认这一步只能接受复核，提交异议只能负责人本人提");
   if (步 !== "销售终验" && typeof 选.有效 !== "boolean") return 拒("代判只能选有效或无效（不能选还需培育）");
   const { p, v, org, 待, 已并入 } = await 读当前(projectId);
-  if (!p) return 拒("这个项目已经不在了，刷新看看");
+  if (!p) return 看不到;
+  const 被等 = 被等们(org, 步, p);
+  const 代 = 解析代判人(org, p.creatorId, 代判排除们(org, 步, p));
+  // 规则 28：不归我代判、项目我也看不到的，走到哪一步都不说
+  if (!代.人们.includes(me.id) && !(await prisma.project.count({ where: { id: p.id } }))) return 看不到;
   if (已并入) return 拒(已并入);
   if (!在验证(p) || p.awaitAssignAt) return 拒("这条线索已经不在「线索验证」了，刷新看看");
   const 初判等 = 步 === "销售初判" && !待 && (!v || (v.verdict === "暂未判定" && !v.finalResult && !v.verifiedAt));
   if (步 === "销售初判" ? !初判等 : 待 !== 步) return 判过了;
-  const 被等 = 被等们(org, 步, p);
-  const 代 = 解析代判人(org, p.creatorId, 代判排除们(org, 步, p));
   if (!代.人们.includes(me.id)) return 拒("只有被指定的代判人能代判这一步");
   const 建 = await 看全部(() => prisma.project.findUnique({ where: { id: p.id }, select: { createdAt: true } }));
   const 起 = 步起点(步, v, 建?.createdAt ?? null, 步 === "销售初判" ? await 换手于(p.id) : null);
@@ -236,11 +238,12 @@ export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟
   const 收 = new Set<string>();
   for (const id of 被等) { 收.add(id); const 上 = 直属上级of(org, id) ?? 离职直属上级(org, id); if (上) 收.add(上); }
   收.delete(me.id);
-  await notify([...收].filter((id) => org.成员.has(id)), {
+  const 负责人 = await prisma.user.findUnique({ where: { id: p.ownerId }, select: { id: true, name: true } });
+  await 按能开发([...收].filter((id) => org.成员.has(id)), {
     kind: 代判通知种类, title: `线索验证已由${代.称}代判：${p.name}`,
     body: `这条重复咨询线索在等${步叫法[步]}，超过 90 分钟没判，已由${代.称}代判。`, link: `/projects/${encodeURIComponent(p.id)}#lead-verify`,
     key: `verify-proxy:${p.id}:${现在.toISOString()}`,
-  });
+  }, 负责人 ?? 没负责人找);
   return r;
 }
 

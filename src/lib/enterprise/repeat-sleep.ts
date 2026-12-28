@@ -38,6 +38,7 @@ import { 读一位三态 } from "./tri-state-hold";
 import { 分段查, 存沟通后重算三态 } from "./tri-state-db";
 import { 客户随线索, 客户在谁名下话 } from "./reply-overdue";
 import { 出口C没人接收件人, 该交上级的原因 } from "./repeat-inquiry";
+import { 按能开发 } from "./notice-open";
 import { 规则开着 } from "./rules";
 import { 读线部门 } from "./assign-eta";
 import { 超时转的线 } from "./flow-line-core";
@@ -152,16 +153,6 @@ export async function 判能换(参: { 我id: string; 客户: 客户参; 待分�
   return { ok: true, 项目 };
 }
 
-/** 出口 C 框打开时预告用：这位客户现在交上去会不会被直接换人（只读，和真交时的 判能换 同一套判断）。出任何错都当不会（不挡框） */
-export async function 会自动分配(我id: string, 客户: 客户参): Promise<boolean> {
-  try {
-    return (await 看全部(() => 判能换({ 我id, 客户 }))).ok;
-  } catch (e) {
-    console.warn("[重复咨询遇沉睡自动分配] 预告判定出错，当不换", e instanceof Error ? e.message : e);
-    return false;
-  }
-}
-
 async function 做({ 我, 客户, 待分配, 入口, 现在, 不判接不了, 晚发通知 }: Parameters<typeof 重复咨询遇沉睡自动分配>[0]): Promise<自动分配结果> {
   const 判 = await 判能换({ 我id: 我.id, 客户, 待分配, 现在, 不判接不了 });
   const 挑不到 = async (项目: 要换的项目, 缘由: "没有能接的人" | "判不出线", 原因: string): Promise<自动分配结果> => {
@@ -234,11 +225,11 @@ async function 通知挑不到(客户: 客户参, 项目: 要换的项目, 录�
   const org = await 读组织();
   const { 人们 } = await 出口C没人接收件人(org, null);
   if (!人们.length) return;
-  await notify(人们, {
+  await 按能开发(人们, {
     kind: "待分配",
     title: `重复咨询触发自动分配但${缘由 === "判不出线" ? "判不出线" : "挑不到人"}：${通知里的客户名(客户)}`,
     body: `${录入人名} 再次录入了同一号码，客户已进入沉睡待定，本该把线索「${项目.name}」自动分给别的销售，但${缘由 === "判不出线" ? `这条线索判不出该在内贸还是外贸流转（没有定线，${项目.负责人名} 也没有所在事业部）` : "没有能接的人"}；记录已照旧并到 ${项目.负责人名} 名下，线索没动。请看一下${缘由 === "判不出线" ? "这条线索的流转线和负责人的事业部" : "自动分配的配额和参与状态"}`,
     link: `/projects/${encodeURIComponent(项目.id)}`,
     key: `repeat-sleep-none:${缘由}:${项目.id}:${Math.floor(Date.now() / 600_000)}`,
-  });
+  }, { id: 项目.ownerId, name: 项目.负责人名 });
 }

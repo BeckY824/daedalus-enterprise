@@ -42,7 +42,7 @@ import { 认是否, 认赢率, 认时间, 校验格式, 国家们, 来源们, �
 import { 去联系人名渠道词, 原名备注, 别家号留空话 } from "./contact-name";
 import { 企业版 } from "../enterprise/switch";
 import { 认WA格, 是WA列, 外贸缺号话, 号认不出话 } from "./wa-phone";
-import { 查电话, 号键, 号码带着字, 号码粘着字母 } from "../phone";
+import { 查电话, 号键, 号码带着字, 号码粘着字母 } from "../phone"; import { 另一个电话头, 另一个WA头, 拆空格号 } from "./remark-phone";
 import { 是占位号 } from "../placeholder-phone";
 import { 无负责人占位名 } from "../pool";
 import { 导入落暂停话 } from "../enterprise/receive-pause";
@@ -401,7 +401,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     const 微信们: string[] = [];
     let whatsapp: string | undefined;
     const 段们 = t.split(/[,，;；/／、\n]+/).map((x) => x.trim()).filter(Boolean);
-    for (const x of 段们) {
+    for (const x of 拆空格号(段们, (x, n) => 带字原文(r, x, n, 附加))) {
       if (丢占位(r, x, "电话")) continue;
       const 前缀 = /^(微信|weixin|wechat|wx|vx|whatsapp|wa)号?\s*[:：\s]\s*(\S.*)$/i.exec(x);
       if (前缀 && /^(微信|weixin|wechat|wx|vx)$/i.test(前缀[1])) {
@@ -411,7 +411,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
       if (前缀) {
         if (!丢占位(r, 前缀[2], "WhatsApp") && !是用户名(r, 前缀[2])) {
           if (!whatsapp) whatsapp = 前缀[2].trim();
-          else 附加.push(`另一个 WhatsApp：${前缀[2].trim()}`);
+          else 附加.push(`${另一个WA头}：${前缀[2].trim()}`);
         }
         continue;
       }
@@ -477,7 +477,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
       return { phone: "", wechat: t, 另: [] };
     }
     const 全段 = t.split(/[,，;；/、\n]+/).map((x) => x.trim()).filter(Boolean);
-    const 段 = 全段.filter((x) => !丢占位(r, x, "电话"));
+    const 段 = 拆空格号(全段, (x, n) => 带字原文(r, x, n, 附加)).filter((x) => !丢占位(r, x, "电话"));
     if (!段.length) return { phone: "", 另: [] };
     if (段.length > 1) {
       /*
@@ -925,7 +925,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     } else if (名b && 名b !== 名a) 段.push(`又名：${b.name}`);
     // 以前 custStatus 那行插在电话的 if / else 中间，把「另一个电话」吞了（P8 修）
     if (b.phone && !a.phone) a.phone = b.phone;
-    else if (b.phone && 号键(String(b.phone)) !== 号键(String(a.phone))) 段.push(`另一个电话：${b.phone}`);
+    else if (b.phone && 号键(String(b.phone)) !== 号键(String(a.phone))) 段.push(`${另一个电话头}：${b.phone}`);
     const 另 = [...(主.另号 ?? []), ...(后.另号 ?? [])];
     if (另.length) {
       const 并 = 并WA号(String(a.phone ?? ""), 另);
@@ -999,7 +999,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         if (转手机 && 号.whatsapp) WA号.push(...收WA(r, 号.whatsapp, 附加));
         const 并 = 并WA号(号.phone, WA号);
         const phone = 并.phone;
-        附加.push(...号.另.map((x) => `另一个电话：${x}`));
+        附加.push(...号.另.map((x) => `${另一个电话头}：${x}`));
         // 级别那格空着、原表客户类型写的是意向客户 → B 级（10-30 对方给的对照）
         const level = s.值.level ? 认等级(s.值.level) : (客户类型等级(s.值.customerType) ?? null);
         if (s.值.level && !level) 附加.push(`客户等级：${s.值.level}`);
@@ -1143,7 +1143,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
 
       if (e === "lead") {
         const 号 = 认带WA的电话(r, s.值.phone, 列, 附加);
-        附加.push(...号.另.map((x) => `另一个电话：${x}`));
+        附加.push(...号.另.map((x) => `${另一个电话头}：${x}`));
         const email = 补格(s.值.email, 号.email, "邮箱", 附加);
         // E-698：线索带的联系人名同样去渠道词，原名进线索备注
         const 清线索联系人 = 去联系人名渠道词(s.值.contact);
@@ -1177,7 +1177,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
 
       if (e === "contact") {
         const 号 = 认带WA的电话(r, s.值.phone, 列, 附加);
-        附加.push(...号.另.map((x) => `另一个电话：${x}`));
+        附加.push(...号.另.map((x) => `${另一个电话头}：${x}`));
         const email = 补格(s.值.email, 号.email, "邮箱", 附加);
         const wechat = 清微信格(r, 补格(s.值.wechat, 号.wechat, "微信", 附加));
         if (号.whatsapp) 附加.push(`WhatsApp：${号.whatsapp}`);

@@ -94,7 +94,7 @@ async function 跑(me: SessionUser, 入站id: string, 依赖: 再总结依赖, �
   if (写了 && (!现正文 || 现正文.deletedAt)) return { ok: false, error: "这条跟进已经不在了" };
   if (写了 ? 现正文!.content !== 没总结话 : 草?.总结 !== 没总结话) return { ok: false, error: 写了 ? 被改过话 : "这条已经有总结了" };
   if (写了) {
-    const 挡 = await (依赖.能改 ?? (async (f) => { const { 真能改内容 } = await import("./feishu-card-action"); return 真能改内容(me, f, 现在()); }))(现正文!);
+    const 挡 = await (依赖.能改 ?? (async (f) => { const { 真能改内容 } = await import("./feishu-card-perm"); return 真能改内容(me, f, 现在()); }))(现正文!);
     if (挡) return { ok: false, error: 挡 };
   } else if (行.senderExternalId === null) return { ok: false, error: "只有发送人本人能再总结" };
   const 写前态 = 写了;
@@ -113,7 +113,7 @@ async function 跑(me: SessionUser, 入站id: string, 依赖: 再总结依赖, �
     const 现 = await prisma.followUp.findUnique({ where: { id: 回.followUpId! } });
     if (!现 || 现.deletedAt || 现.content !== 没总结话) return { ok: false, error: 被改过话 };
     if (写前态 && 现正文 && 现.updatedAt.toISOString() !== 现正文.updatedAt.toISOString()) return { ok: false, error: "这条跟进刚刚又变过，没有覆盖；请再点一次" };
-    if (!写前态) { const 挡 = await (依赖.能改 ?? (async (f) => { const { 真能改内容 } = await import("./feishu-card-action"); return 真能改内容(me, f, 现在()); }))(现); if (挡) return { ok: false, error: 挡 }; }
+    if (!写前态) { const 挡 = await (依赖.能改 ?? (async (f) => { const { 真能改内容 } = await import("./feishu-card-perm"); return 真能改内容(me, f, 现在()); }))(现); if (挡) return { ok: false, error: 挡 }; }
     const 拒 = await (依赖.改内容 ?? (async (id, 文, 版本) => { const { 真改内容 } = await import("./feishu-card-action"); return 真改内容(me, id, 文, 版本); }))(回.followUpId!, 总结, 现.updatedAt.toISOString());
     if (拒) return { ok: false, error: 拒 };
   }

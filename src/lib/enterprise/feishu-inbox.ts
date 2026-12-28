@@ -26,6 +26,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 是系统管理员of } from "@/lib/enterprise/org-core";
 import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
 import { 读草稿 } from "./feishu-direct";
+import { 按选定分, 另一位话 } from "./feishu-two-customers";
 import { 兜底卡 } from "./feishu-receipt-names";
 import { 原因查不到, 原因查不到权限 } from "./feishu-receipt-text";
 import { 读卡片态 } from "./feishu-card-flow";
@@ -374,13 +375,15 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
     // 占位后重读草稿再组正文：读草稿到占位之间别处（再总结等）写进去的总结不丢
     const 占后 = (await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } }))?.draftJson;
     if (占后) { 草稿读 = 读草稿(占后) ?? 草稿读; 草稿 = { 文: 草稿读?.文 || 没读出写入话, 卡: 草稿读?.文 ? 草稿读.卡 : null }; }
+    const 分 = 按选定分(占后 ?? 草稿json, 客户); // T-1462：图里两位客户，只记选定这位那张
+    if (分.跟进) 草稿 = { 文: 草稿.文, 卡: 分.跟进 };
     const 卡 = 草稿.卡 && 草稿.卡.kind === "add_followup" ? ({ ...草稿.卡, customerId: 客户.id, customerName: 客户.name, projectId: 项目id || undefined, 现值: undefined, contactId: undefined, contactName: undefined } as typeof 草稿.卡) : 兜底卡(草稿读?.文 ? 按总结文组(草稿读.总结, 草稿.文) : 草稿.文, 客户.id, 客户.name, 项目id || undefined, 行.receivedAt);
     const 写 = await 写入记号.run({ 入站id: id, 用户id: me.id, 令: 占.令 }, async () => (await (写卡 ?? (async (c) => (await import("@/app/(app)/dashboard/apply")).applyProposal(c)))(卡)));
     if (写.ok && 写.撤销?.kind === "add_followup") {
       // 标已写入：只认这一次的令号（编号在写跟进的事务里已按令号记上；换过令号 / 已被别的一次接走 = 改到 0 行，什么都不动，读现状回话）
       const 标 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", draftJson: { contains: 占.令 }, OR: [{ followUpId: null }, { followUpId: 写.撤销.id }] }, data: { status: "confirmed", customerId: 客户.id, projectId: null, followUpId: 写.撤销.id } });
       if (标.count === 0) return await 现状回话(me, id, customerId, 项目id);
-      return { ok: true, message: 写.message };
+      return { ok: true, message: 分.另一位 ? `${写.message}。${另一位话}` : 写.message };
     }
     // 返回失败（不是抛错）也先按编号认：跟进若已在事务里写成，不退回可写
     const 认 = await 按编号认(me, id);

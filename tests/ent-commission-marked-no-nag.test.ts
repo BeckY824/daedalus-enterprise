@@ -218,15 +218,24 @@ describe("并发、回滚、收件人", () => {
     }
   });
 
-  it("同线的销售管理（不是直属上级）选系统算：头部标回来、负责人收一条；别的线的选不了", async () => {
-    const 同线 = await 造人("同线", "SALES", "sales_mgr"), 外线 = await 造人("外线", "SALES", "sales_mgr");
-    for (const [u, line] of [[甲, "国内"], [同线, "国内"], [外线, "外贸"]] as const) await raw.entMember.update({ where: { userId: u.id }, data: { line } });
-    忘掉企业版范围();
-    const id = await 订单({ ...待判标, result: "交付结清" });
-    expect(await 以(外线, () => 判待判定提成(外线, id, "系统算"))).toMatchObject({ ok: false });
-    expect(await 提醒们(id)).toEqual([]);
-    expect(await 以(同线, () => 判待判定提成(同线, id, "系统算"))).toMatchObject({ ok: true, 变了: true });
-    expect(await 头部(id)).toEqual({ 能填: true });
-    expect(await 提醒们(id)).toMatchObject([{ userId: 甲.id }]);
+  // T-1486（Even 改口径）：线下还是系统算由财务选（原用例按同线销售管理选）
+  it("财务（业务角色是只读管理员）选系统算：头部标回来、负责人收一条；销售管理选不了", async () => {
+    const 财 = await 造人("财", "ADMIN", "admin"), 销管 = await 造人("销管", "SALES", "sales_mgr");
+    const 原 = [...开票列表财务];
+    开票列表财务.add(财.id);
+    try {
+      await raw.setting.create({ data: { key: 可标已开票键, value: JSON.stringify([财.id]) } });
+      invalidateSettingsCache();
+      忘掉企业版范围();
+      const id = await 订单({ ...待判标, result: "交付结清" });
+      expect(await 以(销管, () => 判待判定提成(销管, id, "系统算"))).toMatchObject({ ok: false });
+      expect(await 提醒们(id)).toEqual([]);
+      expect(await 以(财, () => 判待判定提成(财, id, "系统算"))).toMatchObject({ ok: true, 变了: true });
+      expect(await 头部(id)).toEqual({ 能填: true });
+      expect(await 提醒们(id)).toMatchObject([{ userId: 甲.id }]);
+    } finally {
+      开票列表财务.clear();
+      for (const x of 原) 开票列表财务.add(x);
+    }
   });
 });

@@ -1,6 +1,7 @@
 "use server";
 
-import { 原因填写开着, 收可不填原因 } from "@/lib/enterprise/reason-text-db"; import { 按客户打过码 } from "@/lib/enterprise/name-mask";
+import { 带卡记号, 记卡记号, 状态记录, 卡写记号 } from "@/lib/enterprise/ai-card-once"; import { 通知里的客户名 } from "@/lib/enterprise/notice-mask";
+import { 原因填写开着, 收可不填原因, 转让原因缺 } from "@/lib/enterprise/reason-text-db"; import { 按客户打过码 } from "@/lib/enterprise/name-mask";
 import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 随日志登原因 } from "@/lib/enterprise/reason-class-run";
 import { 企业清微信 } from "@/lib/enterprise/contact-format";
@@ -464,7 +465,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     if (结论.状态 !== "首次录入" && !(await 撞的都点过否(prisma, me.id, await 全公司查号(prisma, 企号.类型, 企号.值, 企号.键), 企号.值))) {
       const 协同 = await 同号再次录入(me, 企号, { 入口: "手工建档", 渠道id: input.channelId, 内容: input.remark });
       // 撞了有人在跟的：记撞号台账（P-挂靠-01），向导查重时记过的 10 分钟内并成一行
-      const 撞 = 结论.状态 === "重复" ? await 号码撞上(me.id, await 读的我(defaultClient), 企号, 协同.走 && !协同.手动指定 ? "写进现有项目" : "拦截", 入口) : null;
+      const 撞 = 结论.状态 === "重复" || 结论.状态 === "我的通讯录已有" ? await 号码撞上(me.id, await 读的我(defaultClient), 企号, 协同.走 && !协同.手动指定 ? "写进现有项目" : "拦截", 入口) : null;
       if (协同.走) return { ok: false, error: 协同.反馈, 同号协同: true };
       return { ok: false, error: 结论.提示, ...(撞 ? { 撞号: { 撞 } } : {}) };
     }
@@ -1034,12 +1035,13 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     const 改 = 带锁(改前?.assignWay, 改原); // 1213A-B3：页面上改了分配方式 = 人工锁定，同一条语句写
     const 换负责人 = 旧负责人 !== null && "salesOwnerId" in 改 && 改.salesOwnerId !== 旧负责人;
     const 查同名 = !!核名?.名动了 && "name" in 改;
-    if (!换负责人 && !查同名 && !写档) return { count: (await prisma.customer.updateMany({ where, data: 改 })).count, 带: undefined };
+    if (!换负责人 && !查同名 && !写档 && !卡写记号.getStore()) return { count: (await prisma.customer.updateMany({ where, data: 改 })).count, 带: undefined };
     return 查完再写(async (tx) => {
       // 改名和别人同时建 / 改成同名（T-0724）：事务里再查一次，先提交的那位算数
       if (查同名 && (await 改名撞同名(tx, where.id, 改前?.name, String(改.name)))) return { count: 0, 带: undefined, 错: 改名同名话 };
       const r = await tx.customer.updateMany({ where, data: 改 });
       if (r.count !== 1) return { count: r.count, 带: undefined };
+      await 记卡记号(tx, me.id, { 记录: 状态记录(where.id, "档案"), 客户: where.id, 种类: "改档" }); // AI 改客户卡只落一次
       const 档 = await 写档?.(tx, where.id);
       const 带 = 换负责人 && 旧负责人 !== null ? await 带走并记下在事务里(tx, [{ customerId: where.id, 旧: 旧负责人 }], String(改.salesOwnerId), me.id, "assign", 换人org) : undefined;
       return { count: r.count, 带, 档 };
@@ -1527,7 +1529,7 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, missing: 0 };
   if (ids.length > 1 && !(await 批量转让写时能用(prisma))) return { ok: false, error: 没开通批量转让话 }; // 付费（T-0813）；一位的是标准版，不看
   // 企业版转让原因（10-27，字典「转让原因」，可不选）：停用了的不收；非企业版忽略
-  // 原因填写开着时是手填的整句（T-1041），仍可不写
+  // 原因填写开着时是手填的整句（T-1041），转给别人必填（E-1603），在下面分路处拦
   const 选 = (await 收可不填原因(原因, "转让")) ?? (await 选的原因("transfer", 原因));
   if (!选.ok) return 选;
   const reason = salesOwnerId === me.id ? null : 选.值;
@@ -1580,6 +1582,8 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   if (走法) {
     // 负责人本人发起：同事项目一律不带（E-339:6），不收「随客户转」
     if (勾的.length) return { ok: false, error: "负责人本人转客户，同事在推的项目不随客户转；要带请上级在转让时逐项勾选" };
+    const 缺 = salesOwnerId === me.id ? null : await 转让原因缺(reason ?? "");
+    if (缺) return { ok: false, error: 缺 };
     return 发起转让交接(me, ids, 判时, salesOwnerId, already, reason, 走法 === "申请");
   }
   // 12-22：上级 / 条线总管理 / 系统管理员直接转别人的客户，原因必填（客户原话摘要），留在换负责人记录上
@@ -1587,6 +1591,9 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   const 说明 = typeof 逐项?.说明 === "string" ? 逐项.说明.trim() : "";
   if (要说明 && !hasVisibleText(说明)) return { ok: false, error: "请写一句转让原因（客户原话摘要），会记进变更历史" };
   if (说明.length > 转让说明上限) return { ok: false, error: `转让原因最多 ${转让说明上限} 字` };
+  // E-1603：原因填写开着，两种原因框都要写够字数；转给自己不用（上级直接转的说明照要）
+  const 缺 = 要说明 || salesOwnerId !== me.id ? await 转让原因缺(要说明 ? 说明 : (reason ?? "")) : null;
+  if (缺) return { ok: false, error: 缺 };
   if (勾的.length && (!要说明 || ids.length !== 1)) return { ok: false, error: "同事在推的项目要逐项选，只能一位客户一位客户地转" };
   if (勾的.length) {
     const 合法 = new Set((await 同事在推清单(ids[0], salesOwnerId)).map((p) => p.id));
@@ -1998,14 +2005,14 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
   if (!成了) return { ok: false, error: "这位客户的负责人刚又被改过，没有撤回；请刷新再看" };
   if (作废的待裁定.length) await 通知撤销作废异议(作废的待裁定).catch((e) => console.warn("[异议] 撤回作废通知没发出：", e));
   const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [me.id, 判.发起人, 判.接手方, 判.原负责人] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
-  const 客 = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { name: true } }));
+  const 客 = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true, shortName: true, customerNo: true } }));
   await recordAudit({
     user: me, action: "assign", entity: "Customer", entityId: customerId,
     summary: `条线总管理「${名.get(me.id) ?? me.id}」撤回了「${名.get(判.发起人) ?? 判.发起人}」发起的转让：负责人由「${名.get(判.接手方) ?? 判.接手方}」改回「${名.get(判.原负责人) ?? 判.原负责人}」，理由：${说明}`,
     detail: { ids: [customerId], 条线总管理撤回: true, 操作人身份: "条线总管理", 理由: 说明, 发起人: 判.发起人, 接手方: 判.接手方, 改回: 判.原负责人 },
   });
   await notify([判.发起人, 判.接手方].filter((u) => u !== me.id), {
-    kind: "交接", title: `转让被条线总管理撤回：${客?.name ?? "客户"}`,
+    kind: "交接", title: `转让被条线总管理撤回：${客?.name.trim() || (客 ? 通知里的客户名(客) : "客户")}`,
     body: `${名.get(me.id) ?? "条线总管理"} 撤回了这次转让（由 ${名.get(判.发起人) ?? "发起人"} 发起，接手方 ${名.get(判.接手方) ?? "接手方"}），客户已改回 ${名.get(判.原负责人) ?? "原负责人"}。理由：${说明}`,
     link: `/customers/${customerId}`, key: `line-withdraw:${customerId}:${判.记录id}`,
   }).catch((e) => console.warn("[通知] 撤回转让没发出：", e));
@@ -2640,7 +2647,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
       return false;
     });
     if (撞) return { ok: false, error: 改名同名话 };
-  } else await prisma.customer.update({ where: { id }, data });
+  } else await 带卡记号(me.id, (db) => db.customer.update({ where: { id }, data }), () => ({ 记录: 状态记录(id, key), 客户: id, 种类: "改档" }));
   const labels = customerFieldLabels(b);
   await recordAudit({
     user: me, action: "update", entity: "Customer", entityId: id,

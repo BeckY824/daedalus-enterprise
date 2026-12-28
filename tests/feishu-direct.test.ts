@@ -558,7 +558,7 @@ describe("转文字", () => {
         事件("file", { file_key: "f1", file_name: "聊天.txt" }),
         环(i),
       ),
-    ).toEqual({ ok: true, text: "王总：你好" });
+    ).toEqual({ ok: true, text: "王总：你好", 文件: true }); // 文本文件带上「文件」记号，后面给 AI 的话加围栏（T-1293）
     expect(
       await 事件取文字(
         事件("file", { file_key: "f2", file_name: "合同.pdf" }),

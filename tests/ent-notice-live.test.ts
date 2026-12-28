@@ -112,10 +112,11 @@ describe("消息现况", () => {
       状("fin", "a", null, null, null), 状("fin", "b", "100", null, '{"USD":7}'),
       状("com", "d", "88"),
     ];
+    // T-1486：u1 是销售，待判定改由财务选（财务看到「要办」在 ent-commission-offline 里测）
     expect(await 跑(["verify:a:市场复核:1", "verify:b:市场复核:1", "verify:a:判无效:1", "ship-ask:s1:1", "ship-ready-ask:s2", "price-need:a", "price-ask:b:2001-03-05", "price-rate:b:USD,EUR:2001-03-05", "price-rate:b:USD:2001-03-05", "commission-pending:c:1", "commission-pending:d:1", "commission-base-price:d"])).toEqual({
       n0: { 态: "要办" }, n1: { 态: "已办", 话: "已处理" }, n2: { 态: "只看" }, n3: { 态: "要办" }, n4: { 态: "已办", 话: "已处理" },
       n5: { 态: "要办" }, n6: { 态: "已办", 话: "已填" }, n7: { 态: "要办" }, n8: { 态: "已办", 话: "已填" },
-      n9: { 态: "要办" }, n10: { 态: "已办", 话: "已判定" }, n11: { 态: "已办", 话: "已填" },
+      n9: { 态: "已办", 话: "不由你判" }, n10: { 态: "已办", 话: "已判定" }, n11: { 态: "已办", 话: "已填" },
     });
   });
   it("申请恢复：客户还无效且申请在等 = 要办；已恢复、被驳回过 = 已处理", async () => {

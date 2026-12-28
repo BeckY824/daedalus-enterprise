@@ -24,6 +24,7 @@ import TodoFocus from "./board/TodoFocus";
 import { 认待办目标, 说办不了 } from "@/lib/project/finance-board/todo-target";
 import "./board/overview.css";
 import "./board/batches.css";
+import "../projects/[id]/contract-card.css"; // 待办面板里那张参考底价卡的排版
 import "../projects/[id]/finance/finance.css";
 
 export const dynamic = "force-dynamic";

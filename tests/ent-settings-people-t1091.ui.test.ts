@@ -15,12 +15,12 @@ beforeAll(async () => {
     import MembersTab from '@/app/(app)/settings/MembersTab';
     const 行=(id,name,角色,在职=true)=>({id,name,email:'login-'+id,title:'销售',role:'SALES',active:在职,customerCount:7,oppCount:0,项目阶段:{线索:1,商机:2,订单:0},待认领:4,业务角色:角色,系统管理员:{on:false,有线:true},不管设置:false,followCount:3,飞书已绑:id==='u1'});
     const 人=(id,name,deptId,bizRole,managerId=null)=>({id,name,deptId,bizRole,line:null,managerId,dottedManagerId:null});
-    window.__render=({宽,能改=true})=>{
-      const 们=[行('boss','老板',['director']),行('u1','销售甲',['sales_mgr','marketing_mgr','channel_ops']),行('u2','销售乙',['sales']),行('u4','走了的丁',['sales'],false)];
+    window.__render=({宽,能改=true,丁恢复=false})=>{
+      const 们=[行('boss','老板',['director']),行('u1','销售甲',['sales_mgr','marketing_mgr','channel_ops']),行('u2','销售乙',['sales']),行('u4','走了的丁',['sales'],丁恢复)];
       const 组织={部门:[{id:'d1',name:'内贸',parentId:null,sort:0},{id:'d2',name:'外贸',parentId:null,sort:1},{id:'d3',name:'外贸一组',parentId:'d2',sort:0}],
-        成员:[人('boss','老板','d1','director'),人('u1','销售甲','d1','sales_mgr,marketing_mgr,channel_ops','boss'),人('u2','销售乙','d3','sales')],
+        成员:[人('boss','老板','d1','director'),人('u1','销售甲','d1','sales_mgr,marketing_mgr,channel_ops','boss'),人('u2','销售乙','d3','sales'),...(丁恢复?[人('u4','走了的丁','d1','sales','u1')]:[])],
         能改,是老板:能改,规则开着:{},字段权限:{},字段权限挡:null,改权限:{}};
-      createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><div className="set-body" style={{width:宽,boxSizing:'border-box'}}>
+      (window.__root??=createRoot(document.getElementById('root'))).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><div className="set-body" style={{width:宽,boxSizing:'border-box'}}>
         <MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin={能改} 用邮箱登录={false} 企业版 部门={组织.部门} 组织={组织}/>
       </div></App></ConfigProvider>);
     };`);
@@ -243,8 +243,25 @@ describe("成员抽屉", () => {
       await 选项(page, "member.status_filter", "已停用");
       await 开抽屉(page, "走了的丁");
       await page.locator('[data-set-id="members.act.memberstab4"]').click();
+      await page.locator(".ant-modal").getByRole("button", { name: "恢复", exact: true }).click(); // T-1477：先确认入职日期
       await page.waitForFunction(() => ((window as unknown as { __calls?: [string][] }).__calls ?? []).some(([n]) => n === "reactivateUser"));
       expect(await page.locator('.member-drawer [data-set-id="member.form.name"]').count()).toBe(1);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it("恢复后抽屉不关：归属换成 TA 原来的，没有待保存的改动（T-1474）", async () => {
+    const { page, errors } = await 开();
+    try {
+      await 选项(page, "member.status_filter", "已停用");
+      await 开抽屉(page, "走了的丁");
+      await page.evaluate(() => (window as unknown as { __render: (p: object) => void }).__render({ 宽: 886, 丁恢复: true }));
+      const 屉 = page.locator(".member-drawer");
+      await 屉.locator('[data-set-id="org.member.dept"]').first().waitFor();
+      const 字 = (await 屉.innerText()).replace(/\s+/g, "");
+      expect(字).toContain("内贸");
+      expect(字).toContain("销售甲");
+      expect(字).not.toMatch(/保存（\d+项）/);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });

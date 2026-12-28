@@ -100,7 +100,7 @@ const 能选 = async () => {
 describe("「已备货」下发：和服务端拦的一致（T-1414）", () => {
   /** 自造一张停在这一步的单 */
   const 造单 = (status: string, 提了 = true) => prisma.entShipment.create({ data: { projectId: 项目id, seq: 1, status, createdById: 销售.id, ...(提了 ? { requestedById: 销售.id, requestedAt: T0 } : {}) } });
-  const 等生产 = "等生产管理点「货已备好」", 先需要 = "要负责人先点「需要发货」", 再提 = "要负责人在发货卡点「再提」", 先撤 = "要负责人先点「撤回」，再点「再提」";
+  const 等生产 = "等生产管理点「货已备好」", 先需要 = "要负责人先点「需要发货」", 再提 = "要负责人在「财务办理」的发货里点「再提」", 先撤 = "要负责人先点「撤回」，再点「再提」";
 
   it("没有在走的发货单：先要负责人点「需要发货」；上一张取消了也一样；服务端同样拦", async () => {
     await 开(true);
@@ -200,7 +200,7 @@ describe("「已备货」下发：和服务端拦的一致（T-1414）", () => {
     await prisma.entProjectContract.create({ data: { projectId: 项目id, amount: 10000, currency: "CNY", createdAt: new Date(900_000_000_000) } as never });
     for (const node of ["生产备货", "物流运输"]) {
       await raw.project.update({ where: { id: 项目id }, data: { node } });
-      expect((await 页()).去哪).toBe("要负责人在发货卡点：开通前发过货的点「开通前已发货」，没发过的点「需要发货」");
+      expect((await 页()).去哪).toBe("要负责人在「财务办理」的发货里点：开通前发过货的点「开通前已发货」，没发过的点「需要发货」");
     }
     await raw.project.update({ where: { id: 项目id }, data: { node: "安装实施" } });
     const x = await 页();

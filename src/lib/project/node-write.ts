@@ -25,11 +25,15 @@ import { 进生产备货建发货单 } from "./finance-board/shipment-enter";
 import { 进方案敲定问财务 } from "./finance-board/price-ask";
 import { 节点财务待办 } from "./finance-board/todo-notice";
 import { 丢单撤变更, 丢单撤开票申请 } from "./finance-board/change-lost";
+import { 取消叫停发货, 取消前提成, 取消提醒提成 } from "./finance-board/cancel-tell";
+import { 丢了 } from "./finance-board/change-guard";
+import { 换阶段签约人 } from "./sign-owner";
+import { 丢单关活, 丢单带回活 } from "./lost-tasks";
 
 type 落点 = { phase: string; node: string; result: string | null };
 
 /** 另写里不许出现的列：节点和结局只走「到」；负责人 / 公海 / 待分配 / 定时分配相关列由各自入口写（owner-write-guard 只管 ownerId，其余列它不管，所以这里禁掉） */
-const 另写禁列 = ["phase", "node", "result", "ownerId", "creatorId", "pooledAt", "assignMode", "awaitAssignAt", "scheduledAssignAt", "scheduledAssignTo", "assignDir"] as const;
+const 另写禁列 = ["phase", "node", "result", "ownerId", "creatorId", "pooledAt", "assignMode", "awaitAssignAt", "scheduledAssignAt", "scheduledAssignTo", "assignDir", "signOwnerId"] as const;
 export type 另写入参 = Omit<Prisma.ProjectUncheckedUpdateInput, (typeof 另写禁列)[number]>;
 
 export type 改项目节点入参 = {
@@ -51,10 +55,14 @@ export type 改项目节点入参 = {
   不登记汇率?: boolean;
   /** 导入批量改进订单：补底价提醒不发负责人本人（「财务管理」开着时，T-0696） */
   补底价不发本人?: boolean;
+  /** T-0826：导入批量改项目时传——订单里「异常状态」改回正常不固定实际提成（进名单给财务核） */
+  导入不固定?: boolean;
   /** T-1056：导入更新、撤回导入把项目放到「生产备货」不自动建发货单、不请备货，等负责人点「需要发货」 */
   不建发货单?: boolean;
   /** T-1237：人在页面上点出来的改节点才给财务发结清 / 取消消息 */
   点出来的?: boolean;
+  /** T-1436：项目合并传——并入项目的计划已经改指给留下的那个，不能再关 */
+  不关活?: boolean;
 };
 
 /** 返回撤了几条自动培育计划 */
@@ -64,17 +72,20 @@ export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项�
   const 步 = <T,>(名: string, 做: () => Promise<T>): Promise<T> => 计步(`改项目节点·${名}`, projectId, 做);
   // 运行时兜底（类型被 as 绕过时）：另写里带了禁列就报错，不悄悄盖掉「到」或绕开负责人写入口
   for (const k of 另写禁列) if (k in 另写) throw new Error(`改项目节点：另写里不许带 ${k}（节点、结局走「到」，负责人走 换负责人）`);
-  await 步("写项目", () => tx.project.update({ where: { id: projectId }, data: { ...另写, phase: 到.phase, node: 到.node, result: 到.result } }));
+  const 签约人 = await 步("签约负责人", () => 换阶段签约人(tx, projectId, 从, 到)); // T-1487
+  await 步("写项目", () => tx.project.update({ where: { id: projectId }, data: { ...另写, ...签约人, phase: 到.phase, node: 到.node, result: 到.result } }));
   // 企业版提成：进订单（赢单）固定实际提成（lib/project/commission-db.ts）
-  await 步("提成", () => 节点变了的提成(tx, projectId, 从, 到, 入.操作人, 入.留痕?.at, { 不发本人: 入.补底价不发本人, 这次是导入: 从.phase !== 到.phase ? 留痕.reason === 导入进订单记号 : undefined }));
+  const 提成前 = 到.result ? await 步("读提成", () => 取消前提成(tx, projectId)) : { 算定于: null, 线下结清于: null };
+  await 步("提成", () => 节点变了的提成(tx, projectId, 从, 到, 入.操作人, 入.留痕?.at, { 不发本人: 入.补底价不发本人, 不固定: 入.导入不固定, 这次是导入: 从.phase !== 到.phase ? 留痕.reason === 导入进订单记号 : undefined }));
   // 赢单日汇率（1217A-191）：进订单这一刻登记各外币一行（不连网），事务提交后由 改节点 补取
   if (!入.不登记汇率) await 步("登记赢单汇率", () => 登记赢单汇率(tx, projectId, 从, 到, 入.留痕?.at ?? new Date()));
   // 项目离开潜客培育：判 MQL 不合格时系统自动建、还没完成的培育计划一起撤（E-396）
   // 在潜客培育上终止进程（落线索流失等结局，节点不动）也算：项目不会再培育了（E-396 客户口径）。撤销条 / 撤销不恢复计划
   let 撤了 = 0;
-  if (企业版() && (离开了潜客培育(从.node, 到.node) || (!!到.result && 从.result !== 到.result && 在潜客培育(到.node)))) 撤了 = await 步("撤培育计划", () => 撤培育计划(tx, 入.操作人, projectId));
+  const 企 = 企业版();
+  if (企 && (离开了潜客培育(从.node, 到.node) || (!!到.result && 从.result !== 到.result && 在潜客培育(到.node)))) 撤了 = await 步("撤培育计划", () => 撤培育计划(tx, 入.操作人, projectId));
   // 判无效的线索被恢复（线索流失 → 回到进行中）：判无效时记的待补没用掉的作废（invalid-makeup.ts，11-20），已用掉的不回收
-  if (企业版() && 从.result === "线索流失" && 到.result !== "线索流失") await 步("作废补位", () => 作废补位(tx, projectId));
+  if (企 && 从.result === "线索流失" && 到.result !== "线索流失") await 步("作废补位", () => 作废补位(tx, projectId));
   // 改回进行中（T-0885）：销售初判判死的，验证结果跟着回到判死之前（lead-verify-reopen.ts）
   if (从.result && !到.result) await 步("还原线索验证", () => 改回还原验证(tx, projectId, 从.node));
   // 离开「异常状态」：财务确认过的平台单取消当场清掉、通知财务；算进确认到账批次的在这里抛错兜底（T-1056）
@@ -88,9 +99,14 @@ export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项�
       ...(留痕.reason !== undefined ? { reason: 留痕.reason } : {}),
     },
   }));
+  // T-1436：丢单 / 线索流失关掉负责人在这个项目上没做完的待办和计划，改回在推带回；两个结局之间换不再动
+  if (企 && !入.不关活 && !丢了(从) && 丢了(到)) await 步("丢单关活", () => 丢单关活(tx, projectId, 入.操作人.id, 留痕.at ?? new Date()));
+  if (企 && 丢了(从) && !到.result) await 步("丢单带回活", () => 丢单带回活(tx, projectId));
   await 步("财务待办", () => 节点财务待办(tx, projectId, 从, 到, 留痕.userId ?? "", 留痕.at, !!入.点出来的));
   if (到.result) await 步("撤合同变更", () => 丢单撤变更(tx, projectId, 留痕.userId ?? 入.操作人.id, 留痕.at));
   if (到.result) await 步("撤开票申请", () => 丢单撤开票申请(tx, projectId, 留痕.userId ?? 入.操作人.id, 留痕.at));
+  if (到.result) await 步("叫停发货", () => 取消叫停发货(tx, projectId, 从.result, 留痕.at));
+  if (到.result || 从.result) await 步("提成取消提醒", () => 取消提醒提成(tx, projectId, 从.result, 提成前, 留痕.at));
   if (!入.不建发货单) await 步("发货建单", () => 进生产备货建发货单(tx, projectId, 从, 到));
   await 步("问参考底价", () => 进方案敲定问财务(tx, projectId, 从, 到, 留痕.userId));
   if (入.状态重算) { const 重算 = 入.状态重算; await 步("重算客户状态", () => 跟着项目重算(tx, 重算.开, 重算.客户ids)); }

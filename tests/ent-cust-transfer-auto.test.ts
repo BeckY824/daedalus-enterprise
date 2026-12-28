@@ -409,11 +409,12 @@ describe("T-1086 自动分配两个入口的手写原因", () => {
     await 核登记(们);
   });
 
-  it("开关开着：两个入口不写原因照样分，不登类别行", async () => {
+  it("开关开着：两个入口不写原因拒，什么都不动（E-1603 转客户必填）", async () => {
     await 开填写();
-    expect(await 客户自动分配((await 建客户()).c, null)).toMatchObject({ ok: true });
-    const r = await 批量客户自动分配([(await 建客户()).c], "  ");
-    expect(r.ok && r.结果.map((x) => x.ok)).toEqual([true]);
+    const 单 = (await 建客户()).c, 批 = (await 建客户()).c;
+    expect(await 客户自动分配(单, null)).toMatchObject({ ok: false });
+    expect(await 批量客户自动分配([批], "  ")).toMatchObject({ ok: false });
+    for (const id of [单, 批]) expect(await 客户负责人(id)).toBe(市场管);
     expect(await 类别行()).toHaveLength(0);
   });
 
@@ -426,5 +427,46 @@ describe("T-1086 自动分配两个入口的手写原因", () => {
     const r = await 批量客户自动分配([批], "工作量调整");
     expect(r.ok && r.结果.map((x) => x.ok)).toEqual([true]);
     expect(await 类别行()).toHaveLength(0);
+  });
+
+  /** T-1490（E-1603）：指定转让也必填 */
+  it.each([["空", null], ["空格", "  "], ["不够字", "忙不过来"]] as const)("指定转让，开关开着，%s：单个、批量都拒，人不动", async (_n, 写) => {
+    await 开填写();
+    const 们 = [(await 建客户()).c, (await 建客户()).c];
+    expect(await assignSalesOwner([们[0]], 内一, 写)).toMatchObject({ ok: false, error: expect.stringContaining("字") });
+    expect(await assignSalesOwner(们, 内一, 写)).toMatchObject({ ok: false });
+    for (const id of 们) expect(await 客户负责人(id)).toBe(市场管);
+  });
+  it("指定转让，开关开着，写够了：转成，原文记进日志", async () => {
+    await 开填写();
+    const { c } = await 建客户();
+    expect(await assignSalesOwner([c], 内一, 长句)).toMatchObject({ ok: true, updated: 1 });
+    expect(await 客户负责人(c)).toBe(内一);
+    const 志 = await prisma.auditLog.findFirstOrThrow({ where: { entity: "Customer", action: "assign", detail: { contains: c } } });
+    expect(`${志.summary}${志.detail}`).toContain(长句);
+  });
+  it("销售转自己的（申请移交），开关开着：不写拒、不发起；写够了发起，负责人先不换", async () => {
+    await 开填写();
+    const { c } = await 建客户({ 负责人: 内一, 方式: null });
+    当(内一, "内贸一");
+    expect(await assignSalesOwner([c], 内二, null)).toMatchObject({ ok: false });
+    expect(await prisma.entHandover.count()).toBe(0);
+    expect(await assignSalesOwner([c], 内二, 长句)).toMatchObject({ ok: true });
+    expect(await 客户负责人(c)).toBe(内一);
+    expect(await prisma.entHandover.count()).toBe(1);
+  });
+  it("上级直接转别人的，开关开着：说明不够字拒，写够了转成", async () => {
+    await 开填写();
+    const { c } = await 建客户({ 负责人: 内一, 方式: null });
+    当(老板, "老板", "ADMIN");
+    expect(await assignSalesOwner([c], 内二, null, undefined, { 说明: "忙不过来" })).toMatchObject({ ok: false });
+    expect(await 客户负责人(c)).toBe(内一);
+    expect(await assignSalesOwner([c], 内二, null, undefined, { 说明: 长句 })).toMatchObject({ ok: true });
+    expect(await 客户负责人(c)).toBe(内二);
+  });
+  it("开关关着：指定转让不写原因照旧能转", async () => {
+    const { c } = await 建客户();
+    expect(await assignSalesOwner([c], 内一, null)).toMatchObject({ ok: true });
+    expect(await 客户负责人(c)).toBe(内一);
   });
 });

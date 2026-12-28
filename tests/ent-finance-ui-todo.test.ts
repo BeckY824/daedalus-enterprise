@@ -120,6 +120,9 @@ describe("财务待办", () => {
     expect(d.放行[0].期望日).toBeTruthy();
     // 自己发起的变更不给审按钮
     expect(d.合同.map((x) => x.能办)).toEqual([true, false]);
+    // 「打开」直接落到要办的那张卡，不停在项目页顶上
+    for (const [们, 落] of [[d.放行, "project-shipment"], [d.到账, "project-pay-wait"], [d.合同, "contract-change-card"], [d.退款, "project-refund"]] as const)
+      expect(们.length && 们.every((x) => x.链.endsWith(`?card=${落}#${落}`)), 落).toBe(true);
     expect(renderToStaticMarkup(createElement(Todo, { 数据: { ...d, 开票: [] } })).split("您发起的，要另一位审")).toHaveLength(2);
     expect(await 读(管)).not.toBeNull();
   });

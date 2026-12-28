@@ -24,7 +24,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
 import { 看已删 } from "../enterprise/soft-delete-core";
-import { 看全部 } from "../team-scope";
+import { 看全部, 系统写 } from "../team-scope";
 import { getSetting, setSetting } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
@@ -123,13 +123,14 @@ export async function 备好原因(): Promise<void> {
   if (await getSetting<boolean>(原因种子键)) return;
   // 切换视图（只读预览）：不补种子（原因字典 在内存里给），否则这次写被拦、客户页整页报错
   if (await 视图中跳过()) return;
-  await 看全部(async () => {
+  // 系统写：纯教练、只读管理员也可能是第一个打开项目页的人，补种子不是 TA 在改数据
+  await 系统写(() => 看全部(async () => {
     for (const [i, name] of 原因种子们.entries()) {
       const 有 = await prisma.entBlockerReason.findUnique({ where: { name }, select: { id: true } });
       if (!有) await prisma.entBlockerReason.upsert({ where: { id: 种子原因id(i) }, create: { id: 种子原因id(i), name, sort: i }, update: {} });
     }
-  });
-  await setSetting(原因种子键, true);
+    await setSetting(原因种子键, true);
+  }));
 }
 
 export type 原因行 = { id: string; name: string; status: 原因状态; sort: number; 用了: number; 并入: string | null };

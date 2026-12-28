@@ -25,7 +25,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 统计起算条件, 统计起算客户条件 } from "@/lib/enterprise/stats-start";
 import { 批次条件, type 批次筛 } from "./import-batch";
 import { 不进统计 } from "./system-created";
-import { 订单落段, 未填签约日期条件 } from "./sign-date";
+import { 订单落段, 未填签约日期条件 } from "./sign-date"; import { 签约圈, 签约取数, 签约算这些人的 } from "./sign-stats-db";
 
 /** 卡和项目页按哪一圈负责人筛：undefined = 不另筛（老板 / 总管理员、或不是企业版） */
 export async function 首页卡的人(user: { id: string; role: string }): Promise<readonly string[] | undefined> {
@@ -95,7 +95,10 @@ async function 数首页卡内(user: { id: string; role: string }, 今: Date = n
     }
     const 负责人们 = 键 === "no-follow" ? await 暂未跟进负责人们(谁) : undefined;
     // 卡的条件和圈里都可能有 OR，放进 AND 不打架
-    return prisma.project.count({ where: { AND: [首页卡条件(键, 规则, 字典, 今, 负责人们), ...(圈 ? [圈] : []), ...(起算 && 起算截的卡.includes(键) ? [起算] : []), ...(挡 ? [挡] : []), ...(别 ? [别] : [])] } });
+    // 本月赢单按签约那天的负责人圈（T-1487），转走看不到的也数
+    const 签 = 签约取数(键 === "month-won" && !!谁);
+    const 这圈 = 键 === "month-won" && 谁 ? 签约圈(谁) : 圈;
+    return 签.库.project.count({ where: { AND: [首页卡条件(键, 规则, 字典, 今, 负责人们), 签.没删, ...(这圈 ? [这圈] : []), ...(起算 && 起算截的卡.includes(键) ? [起算] : []), ...(挡 ? [挡] : []), ...(别 ? [别] : [])] } });
   };
   const 数们 = await Promise.all(摆的.map(数));
   // -1 = 客户回收没开、-2 = 取数出错：都没有数（首页写「—」），不放进数里；出错的键另记在 没读出来，首页据此写「没读出来，刷新再试」
@@ -126,14 +129,17 @@ export async function 数没填签约两类(user: { id: string; role: string }, 
     const 圈: Prisma.ProjectWhereInput[] = 人 === undefined ? [] : [typeof 人 === "string" ? { ownerId: 人 } : { OR: [...人].map((id) => ({ ownerId: id })) }];
     const 批 = 批次条件(o.批);
     const 别 = await 非别线项目条件(user.id);
-    const 共 = [...圈, ...(批 ? [批] : []), ...(起算 ? [起算] : []), ...(别 ? [别] : [])];
+    const 别的 = [...(批 ? [批] : []), ...(起算 ? [起算] : []), ...(别 ? [别] : [])];
+    const 共 = [...圈, ...别的];
+    // 暂按的是签约业绩：和转订单 / 本月赢单名单同一圈（T-1487）。数据页那支转走看不到的也数；名单那支只数列得出来的
+    const 签 = 签约取数(人 !== undefined && !o.本月赢单);
     // 选了人 / 一圈人时数据页「转订单」不数公海里的，数据页那支暂按也不数（保持 暂按 ≤ 转订单）；没选人（总管理看全部）不加。
     // 274-2：项目页本月赢单那支不加——名单本来就含公海里的，暂按要等于名单里没填的行数
-    const 不数公海: Prisma.ProjectWhereInput[] = 人 === undefined ? [] : [{ pooledAt: null }];
+    const 签约的: Prisma.ProjectWhereInput[] = 人 === undefined ? [] : [o.本月赢单 ? 签约圈(人) : 签约算这些人的(人)];
     const 暂按条件: Prisma.ProjectWhereInput = o.本月赢单
-      ? { AND: [首页卡条件("month-won", await 生效组织规则(), 字典of(签约日期开着()), o.本月赢单), { signDate: null }, ...共] }
-      : { phase: "订单", signDate: null, logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...(o.段 ? 订单落段(o.段) : {}) } }, AND: [...不进统计.AND, ...不数公海, ...共] };
-    const [暂按, 没算] = await Promise.all([prisma.project.count({ where: 暂按条件 }), prisma.project.count({ where: { AND: [未填签约日期条件, ...共] } })]);
+      ? { AND: [首页卡条件("month-won", await 生效组织规则(), 字典of(签约日期开着()), o.本月赢单), { signDate: null }, ...签约的, ...别的] }
+      : { phase: "订单", signDate: null, logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...(o.段 ? 订单落段(o.段) : {}) } }, AND: [...不进统计.AND, 签.没删, ...签约的, ...别的] };
+    const [暂按, 没算] = await Promise.all([签.库.project.count({ where: 暂按条件 }), prisma.project.count({ where: { AND: [未填签约日期条件, ...共] } })]);
     return { 暂按, 没算 };
   });
 }

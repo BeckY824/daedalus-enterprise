@@ -97,9 +97,9 @@ describe("财务卡的懒加载", () => {
 
 describe("卡不在的提示", () => {
   it("只挂在顶上那一处，发货、参考底价在不在照数据给", () => {
-    const 出 = (位: "顶上" | "合同后") => (FinanceSlots({ 位, projectId: "p1" }) as { props?: { children?: { type?: unknown; props?: unknown }[] } } | null)?.props?.children;
+    const 出 = (位: "顶上" | "办理") => (FinanceSlots({ 位, projectId: "p1" }) as { props?: { children?: { type?: unknown; props?: unknown }[] } } | null)?.props?.children;
     expect(出("顶上")?.[0]).toMatchObject({ type: CardMissing, props: { projectId: "p1", 在: { 发货: false, 建议成交价: false } } });
-    expect(出("合同后")).toBeUndefined();
+    expect(出("办理")).toBeUndefined();
   });
 });
 
@@ -115,7 +115,7 @@ describe("总开关关着 = 和以前一样", () => {
     expect("财务" in (await 读必填数据(prisma as never, p, 推进规则))).toBe(false);
     expect(查1).not.toHaveBeenCalled(); expect(查2).not.toHaveBeenCalled();
     expect(await 推首款(p.id)).toMatchObject({ ok: false });
-    for (const 位 of ["顶上", "合同后", "发票后"] as const) expect(renderToStaticMarkup(createElement(FinanceSlots, { 位, projectId: p.id }))).toBe("");
+    for (const 位 of ["顶上", "总览价", "单独价", "办理"] as const) expect(renderToStaticMarkup(createElement(FinanceSlots, { 位, projectId: p.id }))).toBe("");
     expect(renderToStaticMarkup(createElement(进程尾条, { p: { 必填: null, result: null }, 齐话: "齐" }))).toBe("");
   });
 });
@@ -412,7 +412,7 @@ describe("财务页四个页签和项目页占位（财务界面-01）", () => {
     for (const k of 键) expect(k in 数据.卡).toBe(false);
     expect(数据.卡.平台单).toMatchObject({ 平台单: false, 能标: true });
     const 假 = { 卡: {} } as never;
-    for (const 位 of ["顶上", "合同后", "发票后"] as const) expect(renderToStaticMarkup(createElement(FinanceSlots, { 位, projectId: p.id, 数据: 假 }))).toBe("");
+    for (const 位 of ["顶上", "总览价", "单独价", "办理"] as const) expect(renderToStaticMarkup(createElement(FinanceSlots, { 位, projectId: p.id, 数据: 假 }))).toBe("");
   });
 });
 

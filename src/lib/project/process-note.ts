@@ -11,6 +11,8 @@ import { parseDateInput } from "@/lib/date-input";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能往项目记沟通 } from "@/lib/project/follow-needs-project";
 import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
+import { 教练文字打码法 } from "@/lib/enterprise/name-mask";
+import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import type { Prisma } from "@/generated/prisma";
 import { 进程类型们, 本人可改分钟, 默认进程类型, type 进程行 } from "./process-note-words";
 
@@ -72,7 +74,10 @@ export async function 改项目进程(me: 谁, id: string, content: string, now:
   if ("error" in 项) return { ok: false, error: 项.error };
   const 好 = 认内容({ kind: 行.kind, content });
   if ("error" in 好) return { ok: false, error: 好.error };
-  await prisma.entProjectNote.update({ where: { id: 行.id }, data: { content: 好.content, editedAt: now } });
+  // 客户在公海时页面上是打码的样子：没动过的换回原文，码还在的不收，星号不进库
+  const 存字 = await 公海码换回(好.content, 行.content, 项.customerId);
+  if (存字 === null) return { ok: false, error: 打码不能存话 };
+  await prisma.entProjectNote.update({ where: { id: 行.id }, data: { content: 存字, editedAt: now } });
   return { ok: true, id: 行.id, projectId: 行.projectId };
 }
 
@@ -116,10 +121,12 @@ export async function 读项目进程批(
   }));
   const 收 = await 冷却收起的沟通(me, 行们.map((x) => ({ id: x.id, ownerId: x.ownerId, customerId: 按项目.get(x.projectId)!.p.customerId, 写于: x.createdAt })), now, { 挂, 公海客户: new Set(), 有收回: true });
   const 名 = new Map((await 分段查([...new Set(行们.map((x) => x.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  // 教练（含兼教练）看别人客户的：手写的号也打，和项目页沟通正文同一判法，自己写的给全（T-1496）。认人整批只做一次
+  const 教练打 = await 教练文字打码法(行们.filter((x) => x.ownerId !== me.id && !收.has(x.id)).map((x) => x.content), me.id);
   for (const x of 行们) {
     const { p, 打码, 能改 } = 按项目.get(x.projectId)!;
     const 行: 进程行 = {
-      id: x.id, kind: x.kind, node: x.node, who: 名.get(x.ownerId) ?? "已不在的成员", content: 收.has(x.id) ? 冷却内容不显示 : 打码(x.content), occurredAt: x.occurredAt.toISOString(),
+      id: x.id, kind: x.kind, node: x.node, who: 名.get(x.ownerId) ?? "已不在的成员", content: 收.has(x.id) ? 冷却内容不显示 : x.ownerId === me.id ? 打码(x.content) : 教练打(打码(x.content), p.customerId), occurredAt: x.occurredAt.toISOString(),
       接手前: x.ownerId !== p.ownerId,
       ...(收.has(x.id) ? { 正文收起: true as const } : {}),
       ...(能改 && x.ownerId === me.id && !收.has(x.id) && now <= 改到(x.createdAt) ? { 可改到: 改到(x.createdAt).toISOString() } : {}),

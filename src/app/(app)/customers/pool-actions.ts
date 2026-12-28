@@ -103,6 +103,7 @@ import { 自动分配写时能用, 自动分配能用 } from "@/lib/enterprise/a
 import { 查重领取回避, 查重领取方式问题, 指定领候选, 指定领问题, 指定领超了话, 指定的人还能接, 没指定成话, 请选接手人话, 规则没开话, 自动分配刚打开话, type 指定领框 } from "@/lib/enterprise/dedupe-claim-designate";
 import { 挑人理由话 } from "@/lib/enterprise/paid-assign"; import { 退回预告录音数 } from "@/lib/enterprise/coach-rec-count";
 import { 放回办结 } from "@/lib/enterprise/notice-settle";
+import { 重复咨询收回拦 } from "@/lib/enterprise/repeat-recall-block";
 export type 公海结果 = 公海动作结果;
 
 function 刷新(ids: string[]) {
@@ -313,12 +314,8 @@ export async function 重复咨询收回公海(令牌: unknown, customerId: stri
   const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } }));
   if (!c) return { ok: false, error: "客户不在了" };
   if (c.pool) return { ok: false, error: "客户已经在公海", 拦: true };
-  const 在推们 = await 看全部(() => prisma.project.findMany({ where: { customerId, pooledAt: null, result: null, deletedAt: null }, select: { phase: true }, take: 200 }));
-  if (在推们.some((x) => !(能进公海的阶段 as readonly string[]).includes(x.phase))) return { ok: false, error: "名下有订单阶段的项目，不能收回公海", 拦: true };
-  if ((await 看全部(() => 交接中的客户([customerId]))).size) return { ok: false, error: "客户正在移交，不能收回公海", 拦: true };
-  if ((await 看全部(() => 客户验证中不能放公海(prisma, [customerId]))).size) return { ok: false, error: "名下有线索在验证中，不能收回公海", 拦: true };
-  // 同事（负责人不是客户负责人）名下有在推项目：同手动放回，不能连同事的项目一起收进公海，拦下 = 退回活跃支
-  if ((await 看全部(() => 有同事在推的客户(prisma, [{ id: c.id, salesOwnerId: c.salesOwnerId }]))).size) return { ok: false, error: "名下有同事在推的项目，不能收回公海", 拦: true };
+  const 拦话 = await 重复咨询收回拦(c);
+  if (拦话) return { ok: false, error: 拦话, 拦: true };
   await 钉住老签约();
   const 这位 = [{ id: c.id, salesOwnerId: c.salesOwnerId }], 现在 = new Date();
   // T-0902：上面都是事务外读的，写之前再核；读完到写之间变了就不收，退回活跃支

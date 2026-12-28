@@ -9,6 +9,8 @@ import "./finance/PlatformCard.css";
 import "./finance/RefundCard.css";
 import "./finance/StageCard.css";
 import { notFound, redirect } from "next/navigation";
+import { Result } from "antd";
+import { 待判定改由谁办 } from "@/lib/project/commission-offline";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -54,6 +56,9 @@ async function ProjectPage({ params, searchParams }: { params: Promise<{ id: str
     // 已同意、项目成立了，但我（客户负责人 / 被抄送的上级）按项目权限进不了项目页：老链接（通知、提醒）带去客户详情的项目区，不落 404
     const 客户 = await 成立后的客户({ id: me.id, name: me.name }, id);
     if (客户) redirect(客户页项目地址(客户, id));
+    // 以前误发过「提成待判定」提醒、现在打不开这个项目的人点进来：说一句由谁判（T-1486）
+    const 判的人 = await 待判定改由谁办(me.id, id);
+    if (判的人) return <Result status="info" title={`这件由${判的人.map((n) => `「${n}」`).join("、")}判定，你不用处理`} />;
     // 收窄中的教练点进范围外的（记录在、不收窄时本来看得到）：提示「不在你负责的范围」，不带名字；真不存在 / 本来就看不到的仍 404
     return 放弃来 ? <GiveUpGone /> : (await 项目在教练范围外(me, id)) ? <OutOfCoachScope /> : notFound();
   }

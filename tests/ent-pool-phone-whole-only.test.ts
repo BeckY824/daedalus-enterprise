@@ -217,7 +217,7 @@ describe("AI：query_records 联系人表按电话也比号码子表（P2-L1f）
     invalidateSettingsCache();
     忘掉企业版范围();
     const r = await 查(u.id, 词们.名下座机片段);
-    expect(r).toContain("电话是隐藏的");
+    expect(r).toContain("电话、微信是隐藏的");
     expect(r).not.toContain("联系cown");
   });
 });

@@ -16,12 +16,14 @@ import { 离职交接入口 } from "@/lib/enterprise/offboard-handover";
 import { 看板三态点 } from "@/lib/project/board-tri-dots";
 import UnsignedDateNote from "@/components/UnsignedDateNote";
 import { 数没填签约两类, 首页卡的人 } from "@/lib/project/home-cards-db";
-import { 读批次, 批次参数 } from "@/lib/project/import-batch";
-import { 读统计起算日 } from "@/lib/enterprise/stats-start";
+import { 读批次, 批次参数, 批次条件 } from "@/lib/project/import-batch";
+import { 读统计起算日, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import ProjectsView from "./ProjectsViewLazy";
 import { 改项目下一步时间 } from "./actions";
 import { 项目页筛选 } from "./page-query";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
+import { 本月起止 } from "@/lib/project/home-cards";
+import { 看不到的签约单数, 看不到的签约话 } from "@/lib/project/sign-stats-db";
 import { 名字打过码 } from "@/lib/enterprise/name-mask";
 
 /** 项目页（看板 / 列表）认的地址栏参数 */
@@ -58,15 +60,19 @@ async function 项目页未打码(me: SessionUser, 原: 项目页参数, 客户�
   // 本月赢单筛选头上补两句没填签约日期的说明（暂按 X 单 / 没算 N 单；N 和 ?f=no-sign-date 名单同条件同圈人），都为 0 不显示
   // 257：地址栏选了人 / 批次的，数和链接都跟着；人 = 地址栏的人 ∩ 本人那一圈（不信地址栏：不在圈里的 = 空，数 0），不给 = 本人那一圈
   let 没填: Awaited<ReturnType<typeof 数没填签约两类>> | null = null;
+  let 转走 = 0; // 签约算这圈人的、已转给同事看不到的：只写一句几单（T-1487）
   let 没填链接: { ownerId?: string; batch?: string; ss?: boolean } = {};
   if (!客户页 && 签约日期开着() && sp.f === "month-won") {
     const 圈 = typeof sp.ownerId === "string" && sp.ownerId ? await 首页卡的人(me) : undefined;
     const 人 = typeof sp.ownerId === "string" && sp.ownerId ? (圈 === undefined || 圈.includes(sp.ownerId) ? sp.ownerId : []) : undefined;
     const 批 = 读批次(sp.batch);
+    const 签约人 = 人 ?? (await 首页卡的人(me));
+    const 截 = sp.ss === "1" ? await 统计起算条件() : undefined, 批条 = 批次条件(批), 月 = 本月起止(new Date());
+    if (签约人 !== undefined) 转走 = await 看不到的签约单数(签约人, { gte: 月.起, lt: 月.止 }, [...(截 ? [截] : []), ...(批条 ? [批条] : [])]);
     没填 = await 数没填签约两类(me, { 本月赢单: new Date(), ...(人 !== undefined ? { 人 } : {}), 批, 按起算: sp.ss === "1" });
     没填链接 = { ...(typeof 人 === "string" ? { ownerId: 人 } : {}), ...(批 ? { batch: 批次参数(批) } : {}), ...(sp.ss === "1" && (await 读统计起算日()) ? { ss: true } : {}) };
   }
-  const 赢单注 = 没填 ? <UnsignedDateNote n={没填.没算} 暂按={没填.暂按} 链接={没填链接} /> : null;
+  const 赢单注 = 没填 ? <><UnsignedDateNote n={没填.没算} 暂按={没填.暂按} 链接={没填链接} />{转走 > 0 && <p className="chart-tip">{看不到的签约话(转走)}</p>}</> : null;
   const 三态点 = 客户页 ? await 看板三态点([...d.行, ...Object.values(d.每列 ?? {}).flat()]) : undefined;
   return <ProjectsView 我id={me.id} 新建挡话={只看新建挡话(await 权限组织(), me.id)} 三态点={三态点} {...d} 存下一步={改项目下一步时间} 列={看板分列(d.行, 企业版() ? 字典of(true, d.出口叫法) : undefined, sp.phase, d.看板合计, d.每列)} 线索分配开着={线索分配开着} 能自动分配={能自动分配} 没开通自动={!自动分配能用()} 能分公海客户项目={能自动分配 && 能管公海(me, await 读组织())} 待交接={企业版() && !客户页 ? await 离职交接入口(me) : null} 高亮={typeof hl === "string" && hl ? hl : undefined} 客户页={!!客户页} 基址={落在?.基址} 标题={落在?.标题} 换回客户列表={!!落在?.换回客户列表} 项目视图={!!落在?.项目视图} 待分配={待分配} 能新建客户={!!落在?.能新建客户} 顶条={赢单注 ? (落在?.顶条 ? <>{落在.顶条}{赢单注}</> : 赢单注) : 落在?.顶条} 能新建={落在?.换回客户列表 ? !!落在.能新建客户 : 客户页 ? undefined : 能新建(me, await 权限组织())} />;
 }

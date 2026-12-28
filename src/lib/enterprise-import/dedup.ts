@@ -7,18 +7,29 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 备注号, 备注号话 } from "./remark-phone";
 import { 名键, 归档号键, 归档号索引, type 本地索引 } from "./clean";
 
 export type 导入查重索引 = Pick<本地索引, "客户名" | "客户号" | "归档号">;
 
+/** 导入记进客户备注的第二个号（T-1450）。库里先按固定话筛，查询次数不随名单行数走 */
+export async function 读备注号(删了的 = false): Promise<{ v: string; customerId: string }[]> {
+  const 客户们 = await prisma.customer.findMany({
+    where: { ...(删了的 ? { deletedAt: { not: null } } : {}), OR: 备注号话.map((话) => ({ remark: { contains: 话 } })) },
+    select: { id: true, remark: true },
+  });
+  return 客户们.flatMap((c) => 备注号(c.remark).map((v) => ({ v, customerId: c.id })));
+}
+
 /** 不算 = 这一批自己刚建的客户（分段导入后几趟别把前几趟建的当成「已有」） */
 export async function 读导入查重索引(不算: ReadonlySet<string> = new Set()): Promise<导入查重索引> {
-  const [客户们, 客户WA, 联系人们, 子表号] = await 看全部(async () =>
+  const [客户们, 客户WA, 联系人们, 子表号, 备注里的] = await 看全部(async () =>
     Promise.all([
       prisma.customer.findMany({ select: { id: true, name: true, phone: true } }),
       prisma.customerExtra.findMany({ where: { whatsapp: { not: null } }, select: { customerId: true, whatsapp: true } }),
       prisma.contact.findMany({ select: { customerId: true, phone: true } }),
       prisma.contactMethod.findMany({ where: { kind: { in: ["phone", "landline", "whatsapp"] } }, select: { customerId: true, value: true } }),
+      读备注号(),
     ]),
   );
   const 算的 = 客户们.filter((c) => !不算.has(c.id));
@@ -36,6 +47,7 @@ export async function 读导入查重索引(不算: ReadonlySet<string> = new Se
     ...客户WA.map((x) => ({ v: x.whatsapp, customerId: x.customerId })),
     ...联系人们.map((c) => ({ v: c.phone, customerId: c.customerId })),
     ...子表号.map((x) => ({ v: x.value, customerId: x.customerId })),
+    ...备注里的,
   ]);
   return { 客户名, 客户号: new Map(), 归档号 };
 }
@@ -50,7 +62,7 @@ export async function 读导入查重索引(不算: ReadonlySet<string> = new Se
 export async function 读回收站号键(): Promise<Set<string>> {
   if (!企业版()) return new Set();
   const 删了的 = { deletedAt: { not: null } };
-  const [客户们, 客户WA, 联系人们, 子表号] = await 看已删(() => 看全部(async () =>
+  const [客户们, 客户WA, 联系人们, 子表号, 备注里的] = await 看已删(() => 看全部(async () =>
     Promise.all([
       prisma.customer.findMany({ where: 删了的, select: { phone: true } }),
       prisma.customerExtra.findMany({ where: { whatsapp: { not: null }, customer: 删了的 }, select: { whatsapp: true } }),
@@ -59,13 +71,28 @@ export async function 读回收站号键(): Promise<Set<string>> {
         where: { kind: { in: ["phone", "landline", "whatsapp"] }, OR: [{ customer: 删了的 }, { contact: 删了的 }] },
         select: { value: true },
       }),
+      读备注号(true),
     ]),
   ));
   const 键们 = new Set<string>();
   // 回收站里的客户电话照旧比（审查单 A-4a）：数据脚本只挪在用客户的号，删了的客户 Customer.phone 还留着；子表行 customer 删了的连没挂联系人的一起算
-  for (const v of [...客户们.map((c) => c.phone), ...客户WA.map((x) => x.whatsapp), ...联系人们.map((c) => c.phone), ...子表号.map((x) => x.value)]) {
+  for (const v of [...客户们.map((c) => c.phone), ...客户WA.map((x) => x.whatsapp), ...联系人们.map((c) => c.phone), ...子表号.map((x) => x.value), ...备注里的.map((x) => x.v)]) {
     const k = 归档号键(v);
     if (k) 键们.add(k);
   }
   return 键们;
+}
+
+/** 一格几个号分别撞了不同的客户（T-1448）：号和家数都说出来，不替人挑。不是这种情况 = null */
+export function 撞几家话(索引: Pick<导入查重索引, "归档号">, phone: string | undefined, 同格号: readonly string[] | undefined): string | null {
+  if (!同格号) return null;
+  const 中 = [phone ?? "", ...同格号].filter((x) => 索引.归档号?.has(归档号键(x)));
+  const 几家 = new Set(中.flatMap((x) => 索引.归档号?.get(归档号键(x)) ?? [])).size;
+  return 中.length > 1 && 几家 > 1 ? `号码 ${中.join("、")} 和我们这边已有的 ${几家} 个客户撞了` : null;
+}
+
+/** 这个号只在回收站里有（在用客户身上没有） */
+export function 只在回收站(v: string, 回收站号: ReadonlySet<string> | null, 在用: ReadonlyMap<string, unknown> | undefined): boolean {
+  const k = 归档号键(v);
+  return !!k && !!回收站号?.has(k) && !在用?.has(k);
 }

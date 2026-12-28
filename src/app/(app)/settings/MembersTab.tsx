@@ -12,7 +12,8 @@ import { ROLES } from "@/lib/constants";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸订单 } from "@/lib/business-config";
 import type { SessionUser } from "@/lib/auth";
-import { deactivateUser, reactivateUser, 停用清点, 批量停用 } from "./actions";
+import { deactivateUser } from "./actions";
+import { reactivateUser, 停用清点, 批量停用 } from "./member-status-actions";
 import { 停用录音后果 } from "@/lib/enterprise/rec-pending-words";
 import { 停用转让后果 } from "@/lib/enterprise/offboard-void-words";
 import { 设不管设置, 设系统管理员 } from "./org-actions";
@@ -23,6 +24,9 @@ import { 角色名, 是只读角色们, type 业务角色 } from "@/lib/sync/dep
 import { useConsequence } from "@/components/ConsequenceDialog";
 import FilterSelect from "@/components/FilterSelect";
 import MemberTree from "./seg/MemberTree";
+import MemberTenure, { RestoreDay } from "./seg/MemberTenure";
+import { 离职日话 } from "@/lib/enterprise/tenure";
+import { beijingDay } from "@/lib/business-clock";
 import { useMemberAccount, MemberFields, MemberFeishu } from "./seg/MemberAccount";
 import PostHandoverButton from "./seg/PostHandover";
 import type { 组织架构 } from "./OrgTab";
@@ -61,6 +65,10 @@ export type Row = {
   无效跟进数?: number;
   /** 企业版飞书登录：第一次用飞书登录时按姓名绑上了飞书身份 */
   飞书已绑?: boolean;
+  /** 企业版（T-1477，日期都是北京 YYYY-MM-DD）：停用的人带上次离职日；在职的人带入职日期（null = 没填），上线前恢复过、还没填的再带恢复过日 */
+  上次离职日?: string;
+  入职日期?: string | null;
+  恢复过日?: string;
   /** 企业版计量模式下才下发（二阶段 8.2）：每月点数上限，null = 不限；没下发 = 没开点数计量，编辑弹窗不摆「月上限点数」 */
   月上限?: number | null;
 };
@@ -316,6 +324,34 @@ export default function MembersTab({
   const 有无效列 = users.some((u) => u.无效跟进数 !== undefined);
   const 恢复它 = async (r: Row) => {
     if (恢复中) return;
+    // T-1477：企业版恢复先确认入职日期（默认今天、可改），从那天起重新算 TA 的成交
+    if (企业版) {
+      const 今天 = beijingDay(new Date());
+      let 日 = 今天;
+      await 问后果({
+        题: `恢复「${r.name}」`,
+        后果: [
+          ...(r.上次离职日 ? [{ 标: "离职", 话: `上次离职：${离职日话(r.上次离职日, 今天)}` }] : []),
+          { 标: "之后", 话: "从入职日期当天开始重新计算，之前没成交的不算 TA 的" },
+        ],
+        补充: <RestoreDay 今天={今天} 最早={r.上次离职日} 改={(x) => { 日 = x; }} />,
+        是: "恢复",
+        危: false,
+        做: async () => {
+          set恢复中(r.id);
+          try {
+            const res = await reactivateUser(r.id, 日);
+            if (!res.ok) return res;
+            (res.录音话 ? 就地.warning : 就地.success)(res.录音话 ? `已恢复；${res.录音话}` : "已恢复");
+            router.refresh();
+            return res;
+          } finally {
+            set恢复中(null);
+          }
+        },
+      });
+      return;
+    }
     set恢复中(r.id);
     try {
       const result = await reactivateUser(r.id);
@@ -619,6 +655,7 @@ export default function MembersTab({
             <MemberFields editing={editing} 账号={账号} 用邮箱登录={用邮箱登录} 按业务角色={按业务角色} span={12} 带状态 />
           </行>
           <MemberFeishu editing={editing} 就地={就地} />
+          <MemberTenure editing={editing} isAdmin={isAdmin} 就地={就地} />
         </Form>
       </Modal>
     </>

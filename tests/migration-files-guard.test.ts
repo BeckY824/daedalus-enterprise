@@ -24,7 +24,10 @@ describe("迁移文件守卫（README 的规矩，跑之前就拦住）", () => 
   /** 唯一许可的删除：066 删外贸订单 / 供应商整套 7 张表（2026-10-29）。名单见 migration-allowed-drops.ts */
   const 许可删除 = new RegExp(`^DROP TABLE IF EXISTS "(${许可删除的表.join("|")})"$`, "i");
 
-  const 违规句 = (f: string, 句: string[]) => 句.filter((s) => !/^CREATE (UNIQUE )?(TABLE|INDEX) IF NOT EXISTS/i.test(s) && !/^ALTER TABLE \S+ ADD COLUMN/i.test(s) && !(f === 许可删除的文件 && 许可删除.test(s))).map((s) => `${f}: ${s.slice(0, 60)}`);
+  /** 发货单「一个项目一张在走的单」放宽成第一批发出后能提第二批（T-1387）：老的唯一索引删掉，新名字的在 20261224103100；只许这一句 */
+  const 许可删旧索引的文件 = "20261228090000-ent-shipment-open-uq-drop.sql", 许可删旧索引的语句 = 'DROP INDEX IF EXISTS "EntShipment_project_open_uq"';
+
+  const 违规句 = (f: string, 句: string[]) => 句.filter((s) => !/^CREATE (UNIQUE )?(TABLE|INDEX) IF NOT EXISTS/i.test(s) && !/^ALTER TABLE \S+ ADD COLUMN/i.test(s) && !(f === 许可删除的文件 && 许可删除.test(s)) && !(f === 许可删旧索引的文件 && s === 许可删旧索引的语句)).map((s) => `${f}: ${s.slice(0, 60)}`);
 
   it("拦写触发器只放点名的文件和名字：名单和文件里的正好相等，体里只有一句 RAISE；别的文件、别的名字、多一句都照旧红", () => {
     const 带触发器 = 迁移.filter((f) => f !== 许可搜索索引的文件 && /\bCREATE\s+(TEMP\s+|TEMPORARY\s+)?TRIGGER\b/i.test(读(f)));

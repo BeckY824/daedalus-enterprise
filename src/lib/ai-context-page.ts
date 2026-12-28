@@ -21,7 +21,7 @@
  * 比让模型每次重新推理一遍稳得多（和 agent/intents.ts 是同一个思路）。
  */
 import { DEFAULT_BUSINESS, statusLabel, type BusinessConfig } from "./business-config";
-import { 客户页面筛选键, 公海筛选说法, 公海页不是筛选, type 公海页面筛选, type 页面客户筛选 } from "./ai-page-filters";
+import { 客户页面筛选键, 客户页有没带上, 公海筛选说法, 公海页不是筛选, type 公海页面筛选, type 页面客户筛选 } from "./ai-page-filters";
 import { 三态显示名 } from "./enterprise/tri-state-label";
 export type 页面上下文 = {
   /** 这一页叫什么，不带筛选。落库时当对话标题的前缀用 */
@@ -39,6 +39,8 @@ export type 页面上下文 = {
 };
 
 export type 页面范围 = {
+  /** 客户页上还有筛选没带上 */
+  未带上?: boolean;
   /** 这一页那张表叫什么，给人看 */
   表: string;
   /** 查这一页上某一条记录该用的工具，和它收名字的那个参数 */
@@ -215,6 +217,8 @@ export function 认页面(pathname: string, params: URLSearchParams | null, 详�
     const 筛手机号 = !!params?.get("phone")?.trim();
     if (筛手机号) 条件.push("手机号");
     if (!命中.提示 && 条件.length === 0) return null; // 首页、设置这些：没什么可带的
+    const 未带上 = pathname === "/customers" && 客户页有没带上(params ?? []);
+    const 未带上说明 = 未带上 ? "。页面上还有一样筛选没带给你：回答里要明说没带上，不能把查到的说成当前页这批" : "";
     const 尾 = 条件.length ? `，筛了${条件.join("、")}` : "";
     const 手机号说明 = 筛手机号 ? "。页面上的手机号筛选没有带给你，工具查到的是没按它筛的范围：用到查询结果时，回答里必须明说「没有按你页面上的手机号筛选」，不要追问号码" : "";
     /*
@@ -229,8 +233,8 @@ export function 认页面(pathname: string, params: URLSearchParams | null, 详�
     return {
       名: 命中.名,
       标签: `${命中.名}${尾}`,
-      提示: `${命中.提示 || `用户正在看${命中.名}`}${尾}${手机号说明}。回答时必须使用这个范围；工具不能重现条件时说明限制，不能把全库结果当本页。${指路(命中)}${列着}`,
-      ...(命中.查一个 ? { 范围: { 表: 命中.名, 工具: 命中.查一个.工具, 参数: 命中.查一个.参数, 名字, ...(pathname === "/customers" ? { 筛选: Object.fromEntries(客户页面筛选键.flatMap(k => params?.get(k) ? [[k, params.get(k)!]] : [])) } : {}), ...(公海页 ? { 公海筛选: Object.fromEntries([...(params ?? [])].filter(([k, v]) => v.trim() && k !== "page" && k !== "pageSize")) } : {}) } } : {}),
+      提示: `${命中.提示 || `用户正在看${命中.名}`}${尾}${手机号说明}${未带上说明}。回答时必须使用这个范围；工具不能重现条件时说明限制，不能把全库结果当本页。${指路(命中)}${列着}`,
+      ...(命中.查一个 ? { 范围: { 表: 命中.名, 工具: 命中.查一个.工具, 参数: 命中.查一个.参数, 名字, ...(pathname === "/customers" ? { 筛选: Object.fromEntries(客户页面筛选键.flatMap(k => params?.get(k) ? [[k, params.get(k)!]] : [])) } : {}), ...(未带上 ? { 未带上: true } : {}), ...(公海页 ? { 公海筛选: Object.fromEntries([...(params ?? [])].filter(([k, v]) => v.trim() && k !== "page" && k !== "pageSize")) } : {}) } } : {}),
     };
   }
   // 客户详情 /customers/xxx

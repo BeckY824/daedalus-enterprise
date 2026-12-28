@@ -3,7 +3,7 @@
  * 两个时机：卡画出来的时候看地址；卡已经在页上、又点了同一条通知（地址没变、组件不重挂）时靠 报链接 叫一声。
  */
 import { useEffect, useRef } from "react";
-import { 滚到并闪 } from "@/lib/flash";
+import { 展开外层, 滚到并闪 } from "@/lib/flash";
 import { 滚法 } from "@/lib/reduced-motion";
 import { 落点记号, 落点有效毫秒 } from "@/lib/link-focus-head";
 
@@ -31,7 +31,7 @@ function 认领落点(projectId: string): void {
 function 落到(id: string): () => void {
   const 块 = document.getElementById(id);
   if (!块) return () => {};
-  块.querySelector<HTMLButtonElement>(":scope.is-closed > .proj-fold-btn")?.click();
+  展开外层(块);
   // 折叠壳的底色被里面的白卡盖住：滚到壳、亮里面的卡
   滚到并闪(块.querySelector<HTMLElement>(":scope > .ant-card") ?? 块, "start");
   const 们 = [400, 900, 1600].map((ms) => window.setTimeout(() => 块.scrollIntoView({ block: "start", behavior: 滚法() }), ms));

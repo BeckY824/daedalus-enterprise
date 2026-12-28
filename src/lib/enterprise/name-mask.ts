@@ -47,6 +47,8 @@ export type 名字打码器 = {
   全藏: boolean;
   /** 看的人是纯教练时 = 他的编号（正文里别人手写的号也打，T-1209）；别的角色没有 */
   纯教练?: string;
+  /** 看的人带教练身份（纯教练、兼教练）：下一步、备注这类文字按客户打；只因市场下级才看得到客户的账号没有 */
+  是教练?: true;
   /** 一个名字；客户id 不给时按「说不清是哪位」从严打 */
   名: <T extends string | null | undefined>(name: T, 客户id?: string | null) => T;
   /** 一整份读数（对象、数组、Map、页面元素的 props）：名字键上的字打码；全部 = 每一段字都过（AI 读数） */
@@ -98,7 +100,9 @@ export async function 名字打码器(userId?: string): Promise<名字打码器>
         return c && (要藏 || (!!cid && 渠道号.has(cid))) ? 按段打码(名, 自渠.has(c.mainId), 自渠.has(c.id)) + 尾 : null;
       }
     : undefined;
-  return 造打码器((cid) => cid === 说不清 || !(cid && 自渠.has(cid)) && (藏 || (!!放行 && !(cid && 放行.客户(cid))) || !!(cid && 仅下.has(cid))), 藏 && !放行, (id) => 自渠.has(id), 藏 && 我 && 按教练字段((await (await import("./org")).读组织()).成员.get(我)?.角色们 ?? []) ? 我 : undefined, 分段);
+  const 纯 = 藏 && 我 && 按教练字段((await (await import("./org")).读组织()).成员.get(我)?.角色们 ?? []) ? 我 : undefined;
+  const 器 = 造打码器((cid) => cid === 说不清 || !(cid && 自渠.has(cid)) && (藏 || (!!放行 && !(cid && 放行.客户(cid))) || !!(cid && 仅下.has(cid))), 藏 && !放行, (id) => 自渠.has(id), 纯, 分段);
+  return 纯 || 放行 ? { ...器, 是教练: true } : 器;
 }
 
 /** 渠道全称「主渠道|子渠道」按段打码：两段各判各的，分隔符原样（T-1382 二）。没有分隔符的不归这里管 */
@@ -186,6 +190,17 @@ export async function 按收件人打通知<T extends { title: string; body: str
 /** 客户、联系人的备注（T-1368）：只对纯教练打手写的号码、微信号，规则同沟通正文。「备注」这个键别的表也用，不进走对象，出口自己调 */
 export const 备注打码 = <T extends string | null | undefined>(打: 名字打码器, 字: T, 客户id: string): T =>
   (打.纯教练 && 字 && 打.打(客户id) ? 正文号打码(字) : 字) as T;
+
+/** 教练（含兼教练）看别人客户的下一步、备注这类文字：手写的号码、微信号按这位客户打；自己名下、下属、进了组的照旧给全 */
+export const 教练文字打码 = <T extends string | null | undefined>(打: 名字打码器, 字: T, 客户id: string): T =>
+  (打.是教练 && 字 && 打.打(客户id) ? 正文号打码(字) : 字) as T;
+
+/** 同上，给页面出口用：字们里真有号码才去认人，没有就不查库 */
+export async function 教练文字打码法(字们: (string | null | undefined)[], userId: string): Promise<<T extends string | null | undefined>(字: T, 客户id: string) => T> {
+  if (!字们.some((s) => s && 正文号打码(s) !== s)) return (字) => 字;
+  const 打 = await 名字打码器(userId);
+  return (字, 客户id) => 教练文字打码(打, 字, 客户id);
+}
 
 /** 客户列表行、导出行的备注一次打完（行的 id = 客户编号） */
 export async function 行备注打过码<T extends { id: string; remark: string | null }>(行们: T[]): Promise<T[]> {

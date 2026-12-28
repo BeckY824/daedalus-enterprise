@@ -12,6 +12,7 @@ import { 财务板块开着 } from "./switch";
 import { 元, 原到账编号 } from "./money";
 import { 老单吗 } from "./stage-db";
 import { 读应收 } from "./stage-receivable";
+import { 读合同付足, type 付足 } from "./contract-paid";
 import { 读可退 } from "./stage-view-db";
 import { 是减款, 已取消项目 } from "./refund-new";
 import { 能核取消 } from "./cancel-pending";
@@ -30,6 +31,8 @@ export type 退款卡数据 = {
   可退: { paymentId: string; 到账日: string; 到账额: number; 付款方: string | null; currency: string; max: number; 转抵: boolean }[];
   /** 缺汇率算不出能退多少时的话 */
   缺: string | null;
+  /** 按币种：这些钱里合同已付足的部分（不是客户多付） */
+  合同付足?: Record<string, 付足>;
   变更们: { id: string; 名: string }[];
   取消: null | { 丢单?: true; 已核: boolean; 留下: number | null; 币: string; 能确认: boolean; 能改: boolean };
 };
@@ -58,7 +61,7 @@ export async function 读退款卡(me: SessionUser, projectId: string): Promise<
     return {
       id: r.id, kind: r.kind, amount: r.amount, currency: r.currency, reason: r.reason, status: r.status, returnReason: r.returnReason,
       到账日: 日.get(原到账编号(r.paymentId)) ?? null,
-      能确认: 待 && 财, 能作废: 待 && 财, 能退回: 待 && 财, 能撤回: 待 && r.byUserId === me.id, 能撤销: !公海 && r.status === "已确认" && 能撤销,
+      能确认: 待 && 财, 能作废: 待 && 财, 能退回: 待 && 财, 能撤回: 待 && (r.byUserId === me.id || p.ownerId === me.id), 能撤销: !公海 && r.status === "已确认" && 能撤销,
     };
   });
 
@@ -72,6 +75,7 @@ export async function 读退款卡(me: SessionUser, projectId: string): Promise<
       .filter(是减款).map((c) => ({ id: c.id, 名: `${c.effectiveAt ? `${北京日(c.effectiveAt)} ` : ""}${c.kind}` }))
     : [];
 
+  const 合同付足 = 可退.length ? await 读合同付足(tx, projectId) : {};
   let 取消: 退款卡数据["取消"] = null;
   if (取消了) {
     const 应 = 已核 ? null : await 读应收(tx, projectId);
@@ -82,5 +86,5 @@ export async function 读退款卡(me: SessionUser, projectId: string): Promise<
       能确认: !已核 && 财 && !公海, 能改: 已核 && 财 && !公海,
     };
   }
-  return { 退款们, 能登记: 能登记 && !取消?.能确认, 可退, 缺: 可?.缺 ?? null, 变更们, 取消 };
+  return { 退款们, 能登记: 能登记 && !取消?.能确认, 可退, ...(Object.keys(合同付足).length ? { 合同付足 } : {}), 缺: 可?.缺 ?? null, 变更们, 取消 };
 }

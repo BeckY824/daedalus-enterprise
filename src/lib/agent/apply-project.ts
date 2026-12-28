@@ -128,7 +128,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
         // 售后回访（11-25）：交付结清的项目只记这一条，不带阶段、下一步（服务端也不写项目任何一格）
         p.售后回访
           ? { type: p.type, content: 并进描述(p.content, p.卡点描述), occurredAt: new Date().toISOString(), 售后回访: true, ...(p.contactId ? { 额外: { contactId: p.contactId } } : {}) }
-          : { type: p.type, content: 并进描述(p.content, p.卡点描述), occurredAt: new Date().toISOString(), 下一步时间: p.下一步时间 || null, 阶段: 项.phase, 下一步: p.下一步, ...(p.contactId ? { 额外: { contactId: p.contactId } } : {}) },
+          : { type: p.type, content: 并进描述(p.content, p.卡点描述), occurredAt: new Date().toISOString(), 下一步时间: p.下一步时间 || null, 阶段: 项.phase, 下一步: p.下一步, 下一步版: p.下一步版, ...(p.contactId ? { 额外: { contactId: p.contactId } } : {}) },
         // 11-19：卡点带阻碍原因（必填，服务端 规整发布 兜），不再带描述
         p.要卡点 && !p.售后回访 ? { type: p.卡点类型, impact: p.影响等级 || undefined, reasons: p.阻碍原因 ?? [] } : undefined,
       );
@@ -150,8 +150,9 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       // 这条不算有效沟通（超时未跟进计时中的线索 E-259 / 客户三态 C12）：卡上一起说（「已保存」那半句卡上已经有了）
       const 短话 = 短沟通话of(结)?.replace(/^已保存。/u, "");
       // 卡点没发出去那句卡上也说（原来只进 message，卡上看不见）：和短沟通那句同一行提示（落印下面 prop-done-hint）
-      const 卡上提示 = [没发话, 短话].filter(Boolean).join("；");
-      return { ok: true, 项目: p.targetId, 补话: 卡 + 没发 + (推进 ? `；${推进}` : "") + (短话 ? `；${短话}` : ""), ...(推进 ? { 推进: `${推进}（这张卡不能撤销，要退回去到项目页改进程）` } : {}), ...(卡上提示 ? { 提示: 卡上提示 } : {}), ...(未计入of(结) ? { 未计入: 未计入of(结) as string } : {}), ...("AI复核中" in 结 && 结.AI复核中 ? { AI复核中: true as const } : {}), ...(!p.售后回访 && "followUpId" in 结 && 结.followUpId ? { 画像待补: { 项目: p.targetId, 跟进: 结.followUpId } } : {}) };
+      const 撞 = "撞上话" in 结 && 结.撞上话 ? 结.撞上话 : ""; // 出卡后同事改过下一步（T-1472）
+      const 卡上提示 = [撞, 没发话, 短话].filter(Boolean).join("；");
+      return { ok: true, 项目: p.targetId, 补话: 卡 + (撞 ? `；${撞}` : "") + 没发 + (推进 ? `；${推进}` : "") + (短话 ? `；${短话}` : ""), ...(推进 ? { 推进: `${推进}（这张卡不能撤销，要退回去到项目页改进程）` } : {}), ...(卡上提示 ? { 提示: 卡上提示 } : {}), ...(未计入of(结) ? { 未计入: 未计入of(结) as string } : {}), ...("AI复核中" in 结 && 结.AI复核中 ? { AI复核中: true as const } : {}), ...(!p.售后回访 && "followUpId" in 结 && 结.followUpId ? { 画像待补: { 项目: p.targetId, 跟进: 结.followUpId } } : {}) };
     }
     case "blocker_resolve": {
       const 卡点 = await prisma.entBlocker.findUnique({ where: { id: p.targetId }, select: { projectId: true } });
@@ -183,13 +184,16 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
         where: { id: p.targetId },
         select: { id: true, name: true, phase: true, node: true, result: true, ownerId: true, pooledAt: true, awaitAssignAt: true, customerId: true, creatorId: true },
       }));
-      if (!项) return { ok: false, error: "这个项目已经不在了" };
+      const 看不到 = { ok: false as const, error: "这个项目已经不在了，或者你看不到它" };
+      if (!项) return 看不到;
       const 字典 = 字典of(true, (await 生效组织规则()).阶段.出口叫法);
       const 位 = 本套位置(项, 字典);
+      const 验 = await 读线索验证(me, { ...项, node: 位.node });
+      // 底层规则 28：这一步不归我判、项目我也看不到的，和编号不存在同一句，下面几句（带节点名、等哪一步）不说给 TA
+      if (!验?.我能 && !(await prisma.project.count({ where: { id: 项.id } }))) return 看不到;
       // 停在潜客培育、正等着复核 / 终验 / 终判 / 认领的也能判，和项目页同一规则（F-079，T-0870）；潜客培育里没在等的不从这张卡判
       const 潜客 = 在潜客培育(项);
       if (!潜客 && !(位.phase === "线索" && 位.node === 有效线索节点 && !项.result && !项.pooledAt)) return { ok: false, error: `这条线索现在不在「${有效线索节点}」，没法验证` };
-      const 验 = await 读线索验证(me, { ...项, node: 位.node });
       if (潜客 && !验?.待) return { ok: false, error: `这条线索在「${位.node}」，现在没有等着判的一步：要判无效请到项目详情判，或让 AI 终止这条线索` };
       const 该 = 验?.待 ?? "初判";
       if (该 !== p.步) return { ok: false, error: `这条线索现在该「${步叫法[该] ?? 该}」，不是「${步叫法[p.步] ?? p.步}」：刷新后重新让 AI 出卡` };

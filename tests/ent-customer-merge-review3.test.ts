@@ -115,9 +115,10 @@ describe("必改 2 整组留在 A 的联系人 / 项目，名下的行不单独�
     expect(await raw.contact.findUniqueOrThrow({ where: { id: b1 } })).toMatchObject({ customerId: a, isPrimary: true });
     expect((await raw.contactMethod.findUniqueOrThrow({ where: { id: cm.id } })).customerId).toBe(a);
     expect((await raw.contactCustomer.findUniqueOrThrow({ where: { id: 挂.id } })).customerId).toBe(a);
+    // T-1469 起号码跟着人走，不再单列一行；号还在 A 上面已核
+    expect(u.没还原.some((x) => x.id === cm.id)).toBe(false);
     expect(u.没还原).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: b1, 类: "联系人" }),
-      expect.objectContaining({ id: cm.id, 原因: "随联系人留在原处" }),
       expect.objectContaining({ id: 挂.id, 原因: "随联系人留在原处" }),
     ]));
   });

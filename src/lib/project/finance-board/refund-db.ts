@@ -21,6 +21,7 @@ import { 读能退, 缺话 } from "./stage-view-db";
 import { 原到账编号 } from "./money";
 import { 退款办结, 退款恢复 } from "@/lib/enterprise/notice-settle";
 import { 发项目通知, 停用话 } from "./owner-notify";
+import { 取消后对一下 } from "./cancel-tell";
 
 export const 退款话 = {
   关着: "财务板块没打开",
@@ -168,6 +169,7 @@ export async function 确认退款(me: 退款操作人, refundId: string, 现在
   if (r.ok) {
     await 退款办结(单号);
     await 重冲付款阶段(me, r.projectId);
+    await 取消后对一下(r.projectId, 现在);
     await 发项目通知({ id: r.projectId, ownerId: 负责人 }, [负责人], { kind: "财务待办", title: (await 停用话(负责人)) ? `项目「${项目名}」有一笔退款已确认` : "你负责的项目有一笔退款已确认", body: "请到项目页查看。", link: `/projects/${r.projectId}`, key: `refund-confirm:${单号}:${现在.getTime()}` });
   }
   return r;
@@ -184,7 +186,7 @@ export async function 作废退款单(me: 退款操作人, refundId: string, 原
     await 记日志(tx, me, "refund-void", p, "作废了一张待确认退款单", { 退款单: 单.id, 原因: 说 }, 现在);
     return null;
   });
-  if (r.ok) await 退款办结(String(refundId));
+  if (r.ok) { await 退款办结(String(refundId)); await 取消后对一下(r.projectId, 现在); }
   return r;
 }
 

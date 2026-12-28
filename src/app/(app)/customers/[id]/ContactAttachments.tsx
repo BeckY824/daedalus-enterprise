@@ -11,20 +11,23 @@ import { Button, Modal } from "antd";
 import { PlusOutlined } from "@/components/icons";
 import AttachmentsPanel from "@/components/AttachmentsPanel";
 import type { 附件分类 } from "@/lib/enterprise/customer-v2";
+import { 名片打不开话 } from "@/lib/attachment-rules";
 
 /** 分类：企业版联系人附件的一格（名片 / 相册，2026-10-29）；不给 = 不分格（项目详情页那边照旧） */
 /** 能删：只读时仍给删（公海里系统管理员，服务端删按删除挡另判，#403 审查） */
-type 入口参数 = { contactId: string; 名字: string; 起始个数: number; 只读: boolean; 能删?: boolean; 分类?: 附件分类 };
+type 入口参数 = { contactId: string; 名字: string; 起始个数: number; 只读: boolean; 能删?: boolean; 分类?: 附件分类; 打不开?: boolean };
 
 /**
  * 只是「N 张 / 添加名片或图片」那个入口和弹窗，不带外面那一行（2026-10-28）：项目详情页联系人那一行下面也用它，
  * 那边的行样式是项目卡自己的
  */
-export function ContactAttachmentsButton({ contactId, 名字, 起始个数, 只读, 能删, 分类 }: 入口参数) {
+export function ContactAttachmentsButton({ contactId, 名字, 起始个数, 只读, 能删, 分类, 打不开 }: 入口参数) {
   const [开, set开] = useState(false);
   const [个数, set个数] = useState(起始个数);
   const 添加叫法 = 分类 === "名片" ? "添加名片" : 分类 === "相册" ? "添加图片" : "添加名片或图片";
   if (只读 && 个数 === 0) return <span className="rec-field-empty">{空值符}</span>;
+  // 名片打不开（看的人电话打码）：张数照显示，不给点；还能传、能删的照样进得去，图在里面写着打不开
+  if (打不开 && 个数 && 只读 && !能删) return <span>{`${个数} 张`} <span className="muted">{名片打不开话}</span></span>;
   return (
     <>
       {个数 ? (

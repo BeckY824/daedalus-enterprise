@@ -13,6 +13,7 @@ import { 启用时间 } from "./settings";
 import { 财务板块开着 } from "./switch";
 import { 财务收件, 财务收件于 } from "./finance-send";
 import { 是待核取消 } from "./cancel-pending";
+import { 平台待核取消们, 平台单卡链, 平台退货对一下 } from "./platform-todo";
 
 const 能办的 = (org: 组织 | null, 除: string | null) => 指定人们("财务", org).filter((id) => id !== 除 && 能办("财务", { id, role: "" }, org));
 const 链 = (类: string, id: string) => `/invoicing?tab=${encodeURIComponent("待办")}&todo=${encodeURIComponent(`${类}:${id}`)}`;
@@ -42,6 +43,7 @@ export async function 节点财务待办(tx: Prisma.TransactionClient, projectId
   await 看全部(async () => {
     // 改回进行中 / 换了结局：上一条办不了了，标已读（哪条路改的都算）
     const 过时 = [结清(从.result) && !结清(到.result) ? "settle" : null, 从.result === "异常状态" ? "cancel" : null].filter(Boolean);
+    if (从.result === "异常状态") await tx.entNotice.updateMany({ where: { dedupeKey: { startsWith: `plat-cancel:${projectId}:` }, readAt: null }, data: { readAt: 现在 } });
     for (const 头 of 过时) await tx.entNotice.updateMany({ where: { dedupeKey: { startsWith: `${头}-todo:${projectId}:` }, readAt: null }, data: { readAt: 现在 } });
     // 新消息只给页面上点出来的发：导入、合并、数据迁移批量带出来的一条都不发
     if (!发) return;
@@ -52,13 +54,15 @@ export async function 节点财务待办(tx: Prisma.TransactionClient, projectId
     if (!p) return;
     if (结清(到.result) && !结清(从.result) && p.settleStatus !== "已确认" && p.closedAt && p.closedAt >= 打开) [类, 话] = ["结算", "结清了，结算等确认"];
     else if ((到.result === "异常状态" || 到.result === "丢单") && await 是待核取消(projectId, tx)) [类, 话] = ["取消", 到.result === "丢单" ? "丢单了，收过的钱等财务核" : "取消了，等财务确认"];
+    else if (到.result === "异常状态" && (await 平台待核取消们(projectId, tx)).length) [类, 话] = ["取消", "平台单取消了，等财务确认"];
     else return;
+    const 平台 = 类 === "取消" && !(await 是待核取消(projectId, tx));
     const org = await 读组织于(tx);
-    const dedupeKey = `${类 === "结算" ? "settle" : "cancel"}-todo:${projectId}:${现在.getTime()}`;
+    const dedupeKey = `${平台 ? "plat-cancel" : 类 === "结算" ? "settle-todo" : "cancel-todo"}:${projectId}:${现在.getTime()}`;
     for (const userId of await 财务收件于(tx, org, 能办的(org, byId), projectId, 现在)) {
       await tx.entNotice.upsert({
         where: { userId_dedupeKey: { userId, dedupeKey } }, update: {}, select: { id: true },
-        create: { userId, dedupeKey, kind: "财务待办", title: 通知文字打码(`项目「${p.name}」${话}`), body: "", link: 链(类, projectId), feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 },
+        create: { userId, dedupeKey, kind: "财务待办", title: 通知文字打码(`项目「${p.name}」${话}`), body: "", link: 平台 ? 平台单卡链(projectId) : 链(类, projectId), feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 },
       });
     }
   });
@@ -97,6 +101,7 @@ export async function 平台批对一下(settleId: string): Promise<void> {
   if (!财务板块开着()) return;
   const ids = (await 看全部(() => prisma.entPlatformReceipt.findMany({ where: { settleId }, select: { id: true } }))).map((x) => x.id);
   await 标这些已读({ 键: ids.map((id) => `plat-pay:${id}`) });
+  for (const x of await 看全部(() => prisma.entPlatformSettleItem.findMany({ where: { settleId }, select: { projectId: true } }))) await 平台退货对一下(settleId, x.projectId);
 }
 
 /** 取消确认之后调：不用再核了就标已读 */

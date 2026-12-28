@@ -17,6 +17,7 @@ import { 各段开票 } from "./stage-invoiced";
 import { 读应收, 项目列 } from "./stage-receivable";
 import { 分, 元 } from "./money";
 import { 读退款卡 } from "./refund-card";
+import { 读合同付足, type 付足 } from "./contract-paid";
 import { 合同格币种 } from "@/lib/project/order-amount";
 
 export type 付款阶段卡数据 = NonNullable<Awaited<ReturnType<typeof 读付款阶段卡>>>;
@@ -42,6 +43,7 @@ export async function 读付款阶段卡(me: SessionUser, projectId: string) {
   const 开票 = 旧登记 ? new Map<string, null>() : 各段开票(情.段们, 票们.filter((t) => !t.voidedAt));
   // 多收那行的「退款」和退款卡是同一套登记框，能退哪几笔也用它的读法
   const 退 = 财 && !公海 && 情.按币.some((b) => b.多收) ? await 读退款卡(me, projectId) : null;
+  const 付足 = 情.按币.some((b) => b.多收) ? await 读合同付足(prisma as unknown as Prisma.TransactionClient, projectId) : {};
   const 段们 = 情.段们.map((s) => {
     const 数 = 已冲.get(s.id) ?? 0, 额 = s.amount ?? 0;
     return {
@@ -63,8 +65,8 @@ export async function 读付款阶段卡(me: SessionUser, projectId: string) {
     老单: 老,
     段们,
     旧开票: 旧登记,
-    退款: 退?.能登记 && 退.可退.length ? { 可退: 退.可退, 变更们: 退.变更们 } : null,
-    币们: 情.按币.map((b) => ({ 币种: b.币种, 多收: b.多收 })),
+    退款: 退?.能登记 && 退.可退.length ? { 可退: 退.可退, 变更们: 退.变更们, 合同付足: 退.合同付足 } : null,
+    币们: 情.按币.map((b): { 币种: string; 多收: typeof b.多收; 合同付足?: 付足 } => ({ 币种: b.币种, 多收: b.多收, ...(b.多收 && 付足[b.币种] ? { 合同付足: 付足[b.币种] } : {}) })),
     追加款欠: 情.追加款欠.map((x) => x.话),
     提示: 情.提示,
     不自动判: 情.不自动判,

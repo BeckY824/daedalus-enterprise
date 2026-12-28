@@ -356,7 +356,7 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
       </块>
 
       {!单人 && (
-        <块 题="按负责人" 数={数.按人.length} 说={<span className="chart-tip">{`按项目现在的负责人算\n${三率说明}`}</span>}>
+        <块 题="按负责人" 数={数.按人.length} 说={<span className="chart-tip">{`转订单按签约那天的负责人算，之后转给同事也不变；其余按项目现在的负责人算\n${三率说明}`}</span>}>
           <FlipRows>
           <Table<人行一段>
             size="small"

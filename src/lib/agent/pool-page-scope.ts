@@ -9,13 +9,17 @@
  * query_metric / query_records 走 按本页范围()：停在公海页问「这个月谁签得最多」「我名下有几个项目」和这一页无关，默认不套。
  * 同一问里公海页只读一次（读过）：先取前几行和总数，30 行装得下就不再读；太多的看总数就报，不先取满 400 行。
  */
+import { 能力 } from "@/lib/capability";
 import { 非别线公海客户条件 } from "../enterprise/pool-line-view"; import { 别线项目不算说明 } from "../enterprise/pool-line-gate"; import { 别线客户不算说明 } from "./pool-line-note";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { dayjs } from "@/lib/utils";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件, 在看子集 } from "@/app/(app)/customers/query";
+import { 企业版 } from "../enterprise/switch";
+import { 范围身份 } from "../enterprise/customer-scope-server";
+import { 生效客户范围 } from "../enterprise/customer-scope";
 import { 读公海页筛, 公海页读参 } from "@/app/(app)/pool/filters";
-import { 公海筛选说法, 公海页不是筛选, 按本页说法, type 公海页面筛选 } from "../ai-page-filters";
+import { 公海筛选说法, 公海页不是筛选, 按本页说法, type 公海页面筛选, type 页面客户筛选 } from "../ai-page-filters";
 import { 读公海页 } from "../enterprise/unified-pool-db";
 import { 不含已隐藏句 } from "../enterprise/history-hide-text";
 import { 能看公海小标 } from "../enterprise/permissions";
@@ -122,11 +126,19 @@ const 或 = <T>(段们: T[]) => (段们.length ? { OR: 段们 } : { id: { in: []
 export type 页面条件们 = { 客户: Prisma.CustomerWhereInput; 项目: Prisma.ProjectWhereInput; 话: string;
   /** 公海页默认藏起了几位历史导入的（以「；」开头，接在回答摘要后面）；没藏 = 空 */
   隐话: string };
+/** 客户页地址里没写「范围」时页面按角色补默认（customers/page.tsx），这里照补，数的才和页面同一批 */
+async function 补默认范围(ctx: ToolContext, sp: 页面客户筛选): Promise<页面客户筛选> {
+  if (!能力("customer-pool") || !ctx.b.projectMode || 在看子集(sp)) return sp;
+  const me = await prisma.user.findUniqueOrThrow({ where: { id: ctx.userId }, select: { id: true, role: true } });
+  const { 有可见项, 名下空 } = await 范围身份(me, await 权限组织());
+  return { ...sp, scope: 生效客户范围(sp.scope, 有可见项, 名下空) };
+}
+
 /** 当前页的筛选变成查询条件：客户页走客户列表那份，公海页走 读公海页；没筛 = null。公海页结果太多会抛错（工具照原话回给模型） */
 export async function 页面范围条件(ctx: ToolContext, args: Record<string, unknown> = {}): Promise<页面条件们 | null> {
   if (ctx.页面筛选 && Object.keys(ctx.页面筛选).length) {
-    const 客户 = await 客户筛选条件(ctx.页面筛选, ctx.userId);
-    return { 客户, 项目: { customer: { is: 客户 } }, 话: "当前客户页范围；", 隐话: "" };
+    const 客户 = await 客户筛选条件(await 补默认范围(ctx, ctx.页面筛选), ctx.userId);
+    return { 客户, 项目: { customer: { is: 客户 } }, 话: ctx.页面未带上 ? "当前客户页范围（页面上还有一样筛选没带上）；" : "当前客户页范围；", 隐话: "" };
   }
   const 明说 = 说了按本页(args); // 明说按这一页的，没筛也照页面那些行，不拿别的范围顶上
   if (ctx.页面 !== "公海" || (!明说 && !筛着(ctx.公海筛选).length) || 问别的范围(args)) return null;

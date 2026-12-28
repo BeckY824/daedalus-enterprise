@@ -22,6 +22,7 @@ import { 当前时段 } from "@/lib/enterprise/assign-slot";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { FOLLOW_TYPE_MAP } from "@/lib/constants";
 import { recordAudit } from "@/lib/audit";
 import { getSetting } from "@/lib/settings";
 import { 看全部, 读的我 } from "@/lib/team-scope";
@@ -29,11 +30,11 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 只读角色, 只读话of } from "@/lib/enterprise/permissions";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 认跟进方式, 分配方式叫法 } from "@/lib/enterprise/dict";
-import { 规整沟通, type 规整好的沟通 } from "@/lib/project/wizard";
+import { 规整沟通 } from "@/lib/project/wizard";
 import { 落到渠道, 新数据渠道不行 } from "@/lib/enterprise/channel-main";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { 查重领取记沟通, 查重领取建线索项目, 认对接人, 落对接人, 撞上的联系人, 查重领取作废, type 认好的对接人 } from "@/lib/enterprise/dedupe-claim";
-import { 出口C可用, 出口C的线, 出口C作废, 出口C作废话, 负责人到上限为什么, 负责人到上限预告话, 出口C项目名, 出口C防重分钟, 出口C已转话, 出口C已转过话, 出口C没人接预告话, 待指定收件人, 负责人接不了为什么, 出口C沉睡已换话, 出口C沉睡已触发没换话, 出口C沉睡预告话, 序号撞了 } from "@/lib/enterprise/repeat-inquiry";
+import { 出口C可用, 出口C的线, 出口C作废, 出口C作废话, 负责人到上限为什么, 负责人到上限预告话, 出口C项目名, 出口C防重分钟, 出口C已转话, 出口C已转过话, 出口C没人接预告话, 待指定收件人, 负责人接不了为什么, 出口C沉睡预告话, 序号撞了 } from "@/lib/enterprise/repeat-inquiry";
 import { 没人接收尾, 待补建对接人 } from "@/lib/enterprise/repeat-no-taker";
 import { 企划线索计数key, 月份, 计不计数 } from "@/lib/enterprise/lead-assign";
 import { 写流转线 } from "@/lib/enterprise/flow-line";
@@ -44,14 +45,8 @@ import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-st
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 号码撞上, 写进现有项目带渠道 } from "@/lib/enterprise/dupe-ledger";
-import { notify } from "@/lib/enterprise/notify";
-import { FOLLOW_TYPE_MAP } from "@/lib/constants";
-import { 重复咨询遇沉睡自动分配, 会自动分配, type 客户参 } from "@/lib/enterprise/repeat-sleep";
-import { 同号标题, 同号节点 } from "@/lib/enterprise/same-number-mark"; import { 名字号打码 } from "@/lib/name-phone";
-import { 记沟通编号 } from "@/lib/project/followup-meta";
-import { 通知里的客户名 } from "@/lib/enterprise/notice-mask";
-import type { 验好的号 } from "@/lib/enterprise/contact-dedupe";
-import type { 组织 } from "@/lib/enterprise/org-core";
+import { 走重复咨询分支, 沉睡会收回, 记沉睡材料, 沉睡记录首行, 沟通没写成话, 通知补记, 沉睡材料段, 沟通没写成记号 } from "@/lib/enterprise/repeat-inquiry-v1-run";
+import { 同号标题 } from "@/lib/enterprise/same-number-mark";
 import { 客户引 } from "@/lib/enterprise/customer-title";
 import { 重复咨询来源 } from "@/lib/project/system-created";
 import { getBusiness } from "@/lib/business";
@@ -89,9 +84,9 @@ export async function 出口C框数据(类型: string, 值: string): Promise<出
   const org = await 权限组织();
   const r = await 出口C可用(org, me.id, 号);
   if (!r.ok) return r;
-  // E-706：开关开着且客户已进沉睡待定 = 交上去不新建线索、直接把现有线索重新分配：先说清。
+  // 客户沉睡、即将回收且收得回 = 交上去不新建线索、收回公海重新分：先说清（T-1468）。
   // 以实际会走的分支为准：会换人时不新建线索，下面「没人接」那套（新线索挑不到人 / 到上限）用不上，只留这一条预告
-  const 预告 = await 会自动分配(me.id, r.目标.客户);
+  const 预告 = !r.目标.交销售 && !!(await 沉睡会收回(me.id, r.目标.客户.id));
   const 沉睡预告 = 预告 ? 出口C沉睡预告话 : undefined;
   // 负责人接不了：框打开就说清（免得写完沟通才知道不建）；框照开，交了不建、通知他的直属上级手动指定
   let 没人接: string | undefined;
@@ -117,14 +112,28 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
   const 判 = await 出口C可用(org, me.id, 号);
   if (!判.ok) return 判;
   const { 客户, 负责人, 负责人名, 交销售 } = 判.目标;
-  if (typeof 新项目?.负责人名 === "string" && 新项目.负责人名 && 新项目.负责人名 !== 负责人名) return { ok: false, error: 出口C作废话 };
+  // 这位客户这条咨询我 10 分钟内已走过沉睡支（这颗钮连点，或确认卡点过「是」；沟通归接手人，按内容里的录入人认）：不再收回、不建线索。
+  // 只认沉睡支写的；活跃支的同标题记录不算，照原流程建线索
+  const 记过 = await 看全部(() => prisma.followUp.findMany({
+    where: { customerId: 客户.id, title: `${同号标题}（重复咨询）`, content: { startsWith: `${沉睡记录首行}\n`, contains: `录入人：${me.name}\n` }, createdAt: { gte: new Date(Date.now() - 出口C防重分钟 * 60_000) }, deletedAt: null },
+    orderBy: { createdAt: "desc" },
+    select: { content: true, projectNode: { select: { projectId: true } } },
+  }));
+  if (!记过.length && typeof 新项目?.负责人名 === "string" && 新项目.负责人名 && 新项目.负责人名 !== 负责人名) return { ok: false, error: 出口C作废话 };
+  // 上次沉睡支办完了、沟通没写成（重新查重再交）：同样走补记，不再建线索
+  const 没写成过 = 记过.length ? null : await prisma.auditLog.findFirst({
+    where: { userId: me.id, entity: "Customer", entityId: 客户.id, summary: 沟通没写成记号, at: { gte: new Date(Date.now() - 出口C防重分钟 * 60_000) } },
+    orderBy: { at: "desc" },
+    select: { detail: true },
+  });
+  if (没写成过) 记过.push({ content: "", projectNode: { projectId: (JSON.parse(没写成过.detail ?? "{}") as { 项目Id?: string | null }).项目Id ?? null } } as (typeof 记过)[number]);
   // 沟通必填（同记沟通 / 查重领取）：方式、内容、时间；下一步是负责人的格，这里不收
   if (!沟通 || typeof 沟通 !== "object") return { ok: false, error: "要写一条这次的沟通记录" };
   const 认 = await 认跟进方式({ ...沟通 });
   if ("error" in 认) return { ok: false, error: 认.error };
   const 好 = 规整沟通({ ...认, 下一步: null, 下一步时间: null }, { 要下一步: false, 叫法: "这条" });
   if ("error" in 好) return { ok: false, error: 好.error };
-  const 缺号 = await 出口C缺手机号(org!, me.id, 客户, 交销售, 好); if (缺号) return 缺号; // 这次的渠道必填（同查重领取：主渠道占位落成渠道、停用 / 历史渠道不认）
+  const 缺号 = 记过.length ? null : await 出口C缺手机号(org!, me.id, 客户, 交销售, 好); if (缺号) return 缺号; // 这次的渠道必填（同查重领取：主渠道占位落成渠道、停用 / 历史渠道不认）
   const 渠道交 = typeof 新项目?.渠道 === "string" ? 新项目.渠道.trim() : "";
   if (!渠道交) return { ok: false, error: "请选这次的渠道：新建的线索记在这个渠道上" };
   const 落 = await 落到渠道(渠道交, me);
@@ -144,12 +153,52 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
     if ("error" in r) return { ok: false, error: r.error };
     对接人 = r;
   }
-  // 沉睡客户的负责人接不了 / 到持有上限 = 不换人（判能换 里先判，T-0577），往下走手动指定。
-  // E-706 重复咨询遇沉睡客户自动分配：开关开着且客户已进沉睡待定 = 不新建线索，把现有线索按自动分配换人，沟通记到它上面；
-  // 没触发（开关关着、客户活跃、挑不到人……）= 往下走原出口 C；已触发但这次没换成（被别人先换了 / 验证中）= 也不新建（口径第 6 条），沟通记在现有线索上。
-  // 渠道和新对接人（上面已按原流程认好）：换人 / 不换的分支里同样落（对接人建到客户下、渠道进留痕和撞号台账）。名额已由 分项目给 记过，这里不再记；待补建只在原流程挑不到人时记
-  const 换结果 = await 沉睡换人(me, 客户, 号, 好, { id: 渠道, 名: 渠道名 }, 对接人,
-    () => 出口C缺手机号(org!, me.id, 客户, 交销售, 好, true)); if (换结果) return 换结果; // 前面按换人判的、这次没换成：改按要建的线再判，过了才发挑不到人的通知
+  const 新人 = "建" in 对接人 ? `${对接人.建.name}${对接人.建.position ? `（${对接人.建.position}）` : ""}` : "号码对应的联系人";
+  const 材料 = { 渠道, 联系人: 新人, 原文: 好.content, 方式: 好.method || FOLLOW_TYPE_MAP[好.type]?.label || null, 发生时间: 好.occurredAt, 号码: 号.值 };
+  // 正文、渠道、对接联系人、方式、发生时间（到分钟）全同 = 同一次提交；任一不同 = 这次填的还没记过，下面补记
+  const 规整空白 = (t: string) => t.replace(/\s+/g, " ").trim();
+  const 这次 = `${规整空白(沉睡材料段({ ...材料, 渠道: 渠道名 }, me.name))} `;
+  if (记过.some((f) => `${规整空白(f.content)} `.startsWith(这次))) {
+    return { ok: true, 没建: true, 提示: "这次已经提交过：客户已按规则处理，沟通已记上，不会再新建线索" };
+  }
+  // 沉睡支之后的收尾：新对接人建到客户下（同名同职务已经建过的不重复建）、记台账、刷新
+  // 没记上 = 沟通没写成：回失败让三个界面都留着填的字（T-1468）；再点会被「换了负责人 / 进了公海」挡住，不重复收回
+  const 沉睡收尾 = async (话: string, 没记上?: boolean): Promise<出口C结果> => {
+    let 提示 = 话;
+    try {
+      await 看全部(() => prisma.$transaction(async (tx) => {
+        const 已有 = "建" in 对接人 && await tx.contact.findFirst({ where: { customerId: 客户.id, name: 对接人.建.name, position: 对接人.建.position, deletedAt: null }, select: { id: true } });
+        if (!已有) await 落对接人(tx, 客户.id, 对接人, me.id);
+      }));
+    } catch (e) {
+      console.error("[出口C] 沉睡支之后对接人没建成", e);
+      提示 += "。新对接人没建成，请告诉接手的销售补上";
+    }
+    await 号码撞上(me.id, await 读的我(defaultClient), 号, 写进现有项目带渠道(渠道名));
+    revalidatePath("/projects");
+    revalidatePath("/leads");
+    revalidatePath(`/customers/${客户.id}`);
+    return 没记上 ? { ok: false, error: 提示 } : { ok: true, 没建: true, 提示 };
+  };
+  if (记过.length) {
+    // 渠道记名字（同沉睡支）；记到上一条挂的那条线索上
+    const 记 = await 记沉睡材料({ id: me.id, name: me.name }, 客户.id, 记过[0].projectNode?.projectId ?? null, 负责人, "出口C", { ...材料, 渠道: 渠道名 }, new Date());
+    if (记.没写成) return { ok: false, error: `这次的${沟通没写成话(负责人名)}` };
+    await 通知补记(me, 客户.id, 负责人, 记过[0].projectNode?.projectId ?? null, new Date());
+    return 沉睡收尾(`这位客户刚分给${负责人名}，这次内容已补记`);
+  }
+  // 沉睡、即将回收且负责人能接（T-1468，E-850 / E-853）：走重复咨询分支的沉睡支——收回公海、按公海规则自动分，不新建线索。
+  // 不走沉睡支的（活跃、收不回、没有能分的线索）什么都没写，往下照原流程建线索
+  if (!交销售) {
+    const r = await 走重复咨询分支({ id: me.id, name: me.name }, 客户.id, "出口C", new Date(), { ...材料, 只沉睡: true, 撞键: { 类型: 号.类型, 值: 号.值 } });
+    if (r.走了 === "公海支") return { ok: false, error: 出口C作废话 };
+    if (!r.没走沉睡 && !r.没收下) {
+      return 沉睡收尾(r.走了 === "沉睡支" ? `${r.提示}；没有新建线索` : r.提示, r.没写成);
+    }
+    // 前面按收回判的线、这次没收回：改按要建的线再判
+    const 缺 = await 出口C缺手机号(org!, me.id, 客户, 交销售, 好, true);
+    if (缺) return 缺;
+  }
   // 负责人接不了：不由系统挑人，整笔不建，交他的直属上级手动指定（T-0577）。线在收尾里定（待指定线：原负责人的业务线，没有才按客户区域）
   if (交销售) {
     return 没人接收尾(org!, me, 号, 客户, { 为什么: 负责人接不了为什么, 类: "没人接", 负责人, 负责人名 }, { id: 渠道, 名: 渠道名 }, 好, 待补建对接人(对接人));
@@ -233,75 +282,4 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
   revalidatePath("/leads");
   revalidatePath(`/customers/${客户.id}`);
   return { ok: true, 提示: 出口C已转话(负责人名), 负责人: 负责人名 };
-}
-
-/**
- * E-706：出口 C 遇沉睡客户自动分配。回 null = 没触发（原流程接着走）；回结果 = 这次交的事办完了（不新建线索）：
- *  - 换了人：沟通记在换人后的项目上，通知新负责人；
- *  - 已触发但这次没换成（被别人先换了 / 验证中，口径第 6 条「客户已触发时不再新建」）：不建线索，沟通照同号留痕写在这条项目上（项目当前负责人那条），通知他，回「没建」并说记到了谁名下。
- *    挑不到人那一支不在这里（口径第 4 条：照旧走原流程 + 通知销售管理、系统管理员）。
- * 沟通记成「同号再次录入」系统留痕（记录人仍是市场成员，不算有效沟通、不拨三态钟，与同号再次录入第 1 阶段一致）；
- * 市场同事填的渠道写进留痕内容和撞号台账，填的新对接人照原流程建到客户下（对接人名下的联系人不挂项目、不改项目对接人）；
- * 10 分钟内同人重复交（两个标签页 / 连点）认前一次，不再换也不落到新建线索
- */
-async function 沉睡换人(
-  me: { id: string; name: string }, 客户: 客户参, 号: 验好的号, 好: 规整好的沟通,
-  渠道: { id: string; 名: string }, 对接人: 认好的对接人, 没换再判: () => ReturnType<typeof 出口C缺手机号>,
-): Promise<出口C结果 | null> {
-  const 刚记过 = await 看全部(() =>
-    prisma.followUp.findFirst({
-      where: { customerId: 客户.id, ownerId: me.id, title: { startsWith: 同号标题 }, content: { contains: "入口：出口C" }, createdAt: { gte: new Date(Date.now() - 出口C防重分钟 * 60_000) }, deletedAt: null },
-      select: { id: true },
-    }),
-  );
-  if (刚记过) return { ok: true, 没建: true, 提示: "这次已经提交过：客户已按规则重新分配，沟通已记上，不会再新建线索" };
-  const 换 = await 重复咨询遇沉睡自动分配({ 我: { id: me.id, name: me.name }, 客户, 入口: "出口C", 晚发通知: true });
-  const 项目 = 换.换了 ? 换.项目 : 换.已触发?.项目;
-  if (!项目) { const 缺 = await 没换再判(); if (!缺 && !换.换了) await 换.发挑不到通知?.(); return 缺; }
-  // 记在谁名下：换了 = 新负责人；没换成 = 项目现在的负责人（刚读，别人可能刚换过）
-  let 负责: { id: string; 名: string };
-  if (换.换了) 负责 = 换.新;
-  else {
-    const 现 = await 看全部(() => prisma.project.findUnique({ where: { id: 项目.id }, select: { ownerId: true } }));
-    const id = 现?.ownerId ?? 项目.ownerId;
-    负责 = { id, 名: (await 看全部(() => prisma.user.findUnique({ where: { id }, select: { name: true } })))?.name ?? 项目.负责人名 };
-  }
-  const 话 = 换.换了 ? 出口C沉睡已换话(换.原.名, 换.新.名) : 出口C沉睡已触发没换话(负责.名);
-  try {
-    const 方式 = 好.method || FOLLOW_TYPE_MAP[好.type]?.label || 好.type;
-    const 新人行 = "建" in 对接人 ? `\n新对接人：${对接人.建.name}${对接人.建.position ? `（${对接人.建.position}）` : ""}` : "";
-    const 内容 = `${同号标题}：${me.name} 录入（${号.类型} ${号.值}，入口：出口C，渠道：${名字号打码(渠道.名)}）${新人行}\n沟通（${方式}）：${好.content}`;
-    const now = new Date();
-    const 跟进 = await 看全部(() => prisma.$transaction(async (tx) => {
-      // 新对接人照原流程建到客户下（选原有的联系人 = 只核还在，不改他）
-      await 落对接人(tx, 客户.id, 对接人, me.id);
-      const f = await tx.followUp.create({
-        data: { type: 好.type, method: 好.method, initiator: 好.initiator, title: 同号标题, content: 内容, status: "已完成", occurredAt: 好.occurredAt, customerId: 客户.id, ownerId: me.id },
-        select: { id: true },
-      });
-      await tx.followUpProject.create({ data: { followUpId: f.id, projectId: 项目.id, node: 同号节点 } });
-      await 记沟通编号(tx, f.id, 项目.id, null, now);
-      return f;
-    }));
-    await notify([负责.id].filter((u) => u !== me.id), {
-      kind: "撞号",
-      title: 换.换了 ? `重复咨询已记在你接手的线索上：${通知里的客户名(客户)}` : `重复咨询已记在你名下的线索上：${通知里的客户名(客户)}`,
-      body: 换.换了
-        ? `${me.name} 查号码撞上这位客户（入口：出口C），客户已进入沉睡待定，线索「${项目.name}」已按规则分给你，这次的沟通已写进它的沟通记录，打开去沟通记录看`
-        : `${me.name} 查号码撞上这位客户（入口：出口C），客户已进入沉睡待定，线索「${项目.name}」近期刚按规则分过一次、这次没有再换，没有新建线索；这次的沟通已写进它的沟通记录，打开去沟通记录看`,
-      link: `/projects/${encodeURIComponent(项目.id)}`,
-      key: `repeat-sleep-c:${跟进.id}`,
-    });
-  } catch (e) {
-    console.error("[出口C] 沉睡分支沟通没写成", e);
-    if (!换.换了) return { ok: false, error: "这次的沟通没记上，请稍后再交一次（客户已进沉睡待定，不会新建线索）" };
-    // 线索已经换了人，沟通没写上：不能回失败（再交会落到新建线索），把话说清让交的人留好内容
-    await 号码撞上(me.id, await 读的我(defaultClient), 号, 写进现有项目带渠道(渠道.名));
-    return { ok: true, 没建: true, 提示: `${话}。但这次的沟通没写成，请留好内容，找 ${换.新.名} 或销售管理补记` };
-  }
-  await 号码撞上(me.id, await 读的我(defaultClient), 号, 写进现有项目带渠道(渠道.名));
-  revalidatePath("/projects");
-  revalidatePath("/leads");
-  revalidatePath(`/customers/${客户.id}`);
-  return { ok: true, 没建: true, 提示: 话 };
 }

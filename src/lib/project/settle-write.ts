@@ -18,6 +18,7 @@
  *     照样撤得了，提成一分不动、重新确认也不重算（要改走「更正实际提成」）。判断全在这一个文件（提成因确认固定），Even 回 A / B 变了只改这里。
  */
 import { 结算对一下 } from "./finance-board/todo-notice";
+import { 底价低了告财务 } from "./finance-board/base-price-tell";
 import { 调平付款阶段, 老单吗, 结算前照一份, 存结算快照, 还原结算前, 阶段话 } from "./finance-board/stage-db";
 import { 结算后理退款, 撤结后恢复退款, 通知作废 } from "./finance-board/refund-db";
 import { 财务板块开着 } from "./finance-board/switch";
@@ -236,7 +237,9 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
   if (看 === null) return 拒(填数对不上话);
   // 外币结算：先在事务外自动取汇率（开关没开 / 人民币 / 已有率 = 不取）
   const 预取 = await 结算汇率预取(String(projectId ?? ""), 验.值.币种, 取汇率deps);
-  return 结算写(() => 查完再写((tx) => 看全部(async () => {
+  let 改了底价 = false;
+  const 果0 = await 结算写(() => 查完再写((tx) => 看全部(async () => {
+    改了底价 = false;
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
     const p = 找.p;
@@ -278,6 +281,7 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
     });
     if (!写.count) return 拒(填数对不上话);
     if (要改底价 && (c ? c.basePrice !== (值.底价 ?? null) || 底价币种变 : 值.底价 != null)) {
+      改了底价 = true;
       await tx.entCommission.upsert({
         where: { projectId: p.id },
         create: { projectId: p.id, basePrice: 值.底价 ?? null, basePriceCurrency: 值.底价 == null ? null : 值.币种, updatedById: me.id },
@@ -296,6 +300,8 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
     });
     return { ok: true as const, ...信息, 变了: true, 状态: "待确认" as const, 固定了提成: false, ...(汇率提示.话 ? { 汇率话: 汇率提示.话 } : {}) };
   })));
+  if (果0.ok && 改了底价) await 底价低了告财务(String(projectId), 现在);
+  return 果0;
 }
 
 /** 改已开票金额页面看到的两样：已开票金额、结算金额（防「别人刚改的被我盖回去」；传了就和库里比，不一样一律拒） */
@@ -429,6 +435,7 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     return { ok: true as const, ...信息, 变了: true, 状态: "已确认" as const, 固定了提成: 固定了, ...(原因 ? { 没固定原因: 原因 } : {}) };
   }))));
   if (果.ok) await 结算对一下(String(projectId));
+  if (果.ok) await 底价低了告财务(String(projectId), 现在);
   if (果.ok && 盖不住.length) await 通知作废(String(projectId), 盖不住, "结算确认");
   return 果;
 }

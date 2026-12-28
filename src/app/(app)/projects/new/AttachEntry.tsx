@@ -94,17 +94,23 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料, �
   const 现填 = 材料必填 ? 取材料?.() : undefined;
   const 带走 = 现填 && ["渠道", 现填.联系人?.trim() && "联系人姓名", "沟通内容", ...(现填.备注 ?? [])].filter(Boolean).join("、");
   const 超长 = !已选 && 原文超长(取材料?.().原文);
+  // 撞上自己名下的（T-1438）：先给打开老客户，再给写明理由另建；没有「是，重复咨询」
+  const 本人 = !!露出.本人;
   return (
     <div data-testid="repeat-confirm-card" style={{ marginTop: 8 }}>
       <div style={{ overflowWrap: "anywhere" }}>
-        {不给打开 ? "" : `该客户已存在，负责人：${负责人说法(露出.负责人)}，`}当前状态：{露出.客户状态 ?? "活跃"}。这次是不是重复咨询？
+        {本人 ? "这个号码在你名下的客户上。" : <>{不给打开 ? "" : `该客户已存在，负责人：${负责人说法(露出.负责人)}，`}当前状态：{露出.客户状态 ?? "活跃"}。这次是不是重复咨询？</>}
       </div>
       <Space size={8} wrap>
+        {本人 && 露出.客户id && <Link href={`/customers/${露出.客户id}`}><Button size="small" type="primary">打开老客户</Button><LinkPending /></Link>}
+        {本人 && <WhyOff why={已选 && "已经选过了"}><Button size="small" className="cr-choice" aria-pressed={已选 === "填理由新建" || 选否} data-testid="repeat-no" disabled={!!已选} onClick={() => set选否(true)}>不是同一家，写明理由另建</Button></WhyOff>}
+        {!本人 && <>
         {露出.客户id && !不给打开 && <Link href={`/customers/${露出.客户id}`}><Button size="small">打开它</Button><LinkPending /></Link>}
         {!名撞 && <WhyOff why={已选 && "已经选过了"}><Button size="small" className="cr-choice" aria-pressed={已选 === "填理由新建" || 选否} data-testid="repeat-no" disabled={!!已选} onClick={() => set选否(true)}>不是</Button></WhyOff>}
         <WhyOff why={已选 && "已经选过了"}><Button size="small" className="cr-choice" aria-pressed={已选 === "确认重复咨询"} data-testid="repeat-yes" disabled={!!已选} loading={忙} onClick={() => void 交(true)}>是，重复咨询</Button></WhyOff>
+        </>}
       </Space>
-      {!已选 && <div className="muted">{重复咨询去向话(露出.客户状态)}{带走 ? `。点「是」会带上${带走}，其余格子不带` : ""}</div>}
+      {!本人 && !已选 && <div className="muted">{重复咨询去向话(露出.客户状态)}{带走 ? `。点「是」会带上${带走}，其余格子不带` : ""}</div>}
       {超长 && <div className="muted" data-testid="repeat-cut">要带的内容超过 {原文上限} 字，点「是」只带前 {原文上限} 字</div>}
       {选否 && !已选 && (
         <Space size={8} wrap>

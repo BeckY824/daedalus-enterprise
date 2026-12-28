@@ -175,7 +175,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS "Customer_code_uq" ON "Customer"("code") WHERE
     expect(判(批.map((f) => fs.readFileSync(path.join("migrations", f), "utf8")).join("\n"))).toEqual([]);
   });
 
-  it("仓库现有迁移里只有十一个已知例外（066 删表、107 重建、141 回填删索引行、20261203200000 重建手机号键索引和搜索触发器、20261215021400 与财务 6 份单看一份时看不到同批新表或带拦写入触发器）不算只加", () => {
+  it("仓库现有迁移里只有十二个已知例外（066 删表、107 重建、141 回填删索引行、20261203200000 重建手机号键索引和搜索触发器、20261215021400 与财务 6 份单看一份时看不到同批新表或带拦写入触发器）不算只加", () => {
     const 不只加: string[] = [];
     for (const d of ["migrations", "control-migrations"]) {
       for (const f of fs.readdirSync(d).filter((x) => x.endsWith(".sql"))) {
@@ -202,6 +202,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS "Customer_code_uq" ON "Customer"("code") WHERE
       "20261224103400-ent-platform-void-guard.sql",
       // 到账确认触发器：只挂在同批新表 EntPlatformReceipt 上、只查 EntPlatformSettle，上一版写不到
       "20261224103500-ent-platform-void-confirm-guard.sql",
+      // 第二批发货：老唯一索引把「已发货」也算占位，删掉它；换名的新索引在 20261224103100，不动表和数据（T-1387）
+      "20261228090000-ent-shipment-open-uq-drop.sql",
     ].sort());
   });
 

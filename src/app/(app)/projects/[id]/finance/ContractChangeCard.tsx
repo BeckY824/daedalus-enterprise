@@ -6,6 +6,7 @@
  */
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { useEffect, useState } from "react";
+import { useLinkFocus, 指着 } from "@/lib/link-focus";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, Select } from "antd";
 import type { DefaultOptionType } from "antd/es/select";
@@ -55,7 +56,7 @@ function ChangeForm({ projectId, 数据, 完 }: { projectId: string; 数据: 变
     set币(合同币.includes(数据.币) ? 数据.币 : 合同币[0]);
     set数(null);
   };
-  const 缺 = !原因.trim() || (要钱 && (数 == null || 数 === 0 || 金额认不出(数)));
+  const 缺 = !原因.trim() || (要钱 && (数 == null || (数 === 0 && kind !== "补充协议") || 金额认不出(数)));
   // 两支一组是分组、一组是平铺，显式标成下拉项类型
   const 币项: DefaultOptionType[] = kind === "补充协议" && 减 ? 币种选项().flatMap((g) => g.options).filter((o) => 合同币.includes(o.value)) : 币种选项();
   return (
@@ -69,7 +70,7 @@ function ChangeForm({ projectId, 数据, 完 }: { projectId: string; 数据: 变
       {要钱 && (
         <div className="pc-form-row">
           {kind === "补充协议" && <Select aria-label="增减" value={减 ? "减" : "增"} options={[{ value: "增", label: "+ 增加" }, { value: "减", label: "− 减少" }]} onChange={(v: string) => { set减(v === "减"); 收币(kind, v === "减"); }} />}
-          <AmountInput 原因在格下 aria-label={kind === "补充协议" ? "增减金额" : "改后金额"} min={0.01} max={1e12} precision={2} placeholder={kind === "补充协议" ? "增减金额" : "改后金额"} currency={币} value={数} onChange={(v) => { if (v !== 数) set拦(""); set数(v); }} />
+          <AmountInput 原因在格下 aria-label={kind === "补充协议" ? "增减金额" : "改后金额"} min={kind === "补充协议" ? 0 : 0.01} max={1e12} precision={2} placeholder={kind === "补充协议" ? "不改金额就填 0" : "改后金额"} currency={币} value={数} onChange={(v) => { if (v !== 数) set拦(""); set数(v); }} />
           <Select aria-label="币种" showSearch optionFilterProp="label" value={币} options={币项} onChange={(v: string) => { set拦(""); set币(v); }} />
         </div>
       )}
@@ -160,6 +161,7 @@ function ContractChangeCard({ projectId, 数据 }: { projectId: string; 数据: 
   }, [projectId]);
   // 撤回成了就按已撤回画、收掉按钮，不等整页重取（已撤回是终态，记着不会过时）
   const [撤过, set撤过] = useState<string[]>([]);
+  useLinkFocus(变更卡落点, projectId, (u) => 指着(u, 变更卡落点));
   const 变更们 = 数据.变更们.map((c): 变更条 => (撤过.includes(c.id) ? { ...c, status: "已撤回", 停: undefined, 提示: [], 能审: false, 能传: false, 能撤: false } : c));
   return (
     <Card id={变更卡落点} size="small" title="合同变更" data-testid="contract-change-card">

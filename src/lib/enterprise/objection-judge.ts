@@ -33,6 +33,7 @@ import { 记换负责人 } from "@/lib/owner-log-db";
 import { 企业版 } from "./switch";
 import { 看已删 } from "./soft-delete-core";
 import { notify } from "./notify";
+import { 异议通知 } from "./objection-notify";
 import { 读组织, type 组织 } from "./org";
 import { 原负责人在市场手里 } from "./market-transfer";
 import { 重算裁定人们 } from "./objection";
@@ -437,16 +438,16 @@ export async function 裁定(me: { id: string; name: string; role?: string }, id
   const 裁 = `${me.name} 裁定「${决定}」`;
   if (终态 === 异议维持) {
     await 异议办结([行.id]);
-    await notify([行.objectorUserId], { kind: "异议", title: `你对${话of(行)}的${事}异议已裁定：维持（${me.name}）${事 === "合并" ? "，合并不动" : `，仍归${接手人}`}`, body: `裁定说明：${话}`, link: 链, key: `objection-done:${行.id}:objector` });
-    await notify([行.operatorUserId], { kind: "异议", title: `${异议人}对${话of(行)}的${事}异议已裁定：维持（${me.name}）`, body: `裁定说明：${话}`, link: 链, key: `objection-done:${行.id}:operator` });
+    await 异议通知(行, [行.objectorUserId], { kind: "异议", title: `你对${话of(行)}的${事}异议已裁定：维持（${me.name}）${事 === "合并" ? "，合并不动" : `，仍归${接手人}`}`, body: `裁定说明：${话}`, link: 链, key: `objection-done:${行.id}:objector` });
+    await 异议通知(行, [行.operatorUserId], { kind: "异议", title: `${异议人}对${话of(行)}的${事}异议已裁定：维持（${me.name}）`, body: `裁定说明：${话}`, link: 链, key: `objection-done:${行.id}:operator` });
     return { ok: true, 结果: "维持", 说: "已裁定：维持，已通知异议人和发起人" };
   }
   if (终态 === 异议待手工退回) {
     await 异议办结([行.id]);
-    await notify([行.objectorUserId], { kind: "异议", title: `你对${话of(行)}的${事}异议已裁定：撤回（${me.name}），等系统管理员手工退回`, body: `裁定说明：${话}\n${手工原因}`, link: 链, key: `objection-done:${行.id}:objector` });
-    await notify([行.operatorUserId], { kind: "异议", title: `${异议人}对${话of(行)}的${事}异议已裁定：撤回（${me.name}），等系统管理员手工退回`, body: `裁定说明：${话}\n${手工原因}`, link: 链, key: `objection-done:${行.id}:operator` });
+    await 异议通知(行, [行.objectorUserId], { kind: "异议", title: `你对${话of(行)}的${事}异议已裁定：撤回（${me.name}），等系统管理员手工退回`, body: `裁定说明：${话}\n${手工原因}`, link: 链, key: `objection-done:${行.id}:objector` });
+    await 异议通知(行, [行.operatorUserId], { kind: "异议", title: `${异议人}对${话of(行)}的${事}异议已裁定：撤回（${me.name}），等系统管理员手工退回`, body: `裁定说明：${话}\n${手工原因}`, link: 链, key: `objection-done:${行.id}:operator` });
     const org = await 读组织();
-    await notify(org ? 系统管理员们(org) : [], {
+    await 异议通知(行, org ? 系统管理员们(org) : [], {
       kind: "异议", title: `待手工退回：${话of(行)}（${发起人} 转给 ${接手人}，${异议人}提的异议已${裁}）`,
       body: `${手工原因}\n裁定说明：${话}\n${事 === "合并" ? `请系统管理员在「转让与合并异议」页的「待手工退回」里点「撤回合并并结案」：系统会先核能不能撤，撤不了会写明原因（比如先把回收站里的项目恢复）。` : `请手工退回原负责人${异议人}后，在「转让与合并异议」页点「已手工退回」留痕。`}`, link: `/objections?tab=hand&j=${行.id}`, key: `objection-hand:${行.id}`,
     });
@@ -475,8 +476,8 @@ async function 通知合并撤回完(行: EntTransferObjection, 谁: string, 说
   const 谁撤 = 方式 === "手工" ? `${谁}（系统管理员）撤回合并` : `${谁}裁定`;
   const 后缀 = 方式 === "手工" ? ":hand" : "";
   const body = `裁定说明：${说明}`;
-  await notify([行.objectorUserId], { kind: "异议", title: `你对项目「${行.targetName}」的合并异议已裁定：撤回，合并已撤回，「${行.targetName}」回到你名下`, body, link: 行.targetKey ? `/projects/${行.targetKey}` : 异议链接([行.id]), key: `objection-done:${行.id}:objector${后缀}` });
-  if (行.toOwnerId !== 行.objectorUserId) await notify([行.toOwnerId], { kind: "异议", title: `合并已撤回，「${行.targetName}」回到${异议人}名下（${异议人}的合并异议裁定撤回，${谁撤}）`, body: `${A?.name ? `「${A.name}」不再包含它。` : ""}${body}`, link: 行.projectId ? `/projects/${行.projectId}` : 异议链接([行.id]), key: `objection-done:${行.id}:taker${后缀}` });
+  await 异议通知(行, [行.objectorUserId], { kind: "异议", title: `你对项目「${行.targetName}」的合并异议已裁定：撤回，合并已撤回，「${行.targetName}」回到你名下`, body, link: 行.targetKey ? `/projects/${行.targetKey}` : 异议链接([行.id]), key: `objection-done:${行.id}:objector${后缀}` });
+  if (行.toOwnerId !== 行.objectorUserId) await 异议通知([行, { customerId: 行.customerId, targetName: A?.name }], [行.toOwnerId], { kind: "异议", title: `合并已撤回，「${行.targetName}」回到${异议人}名下（${异议人}的合并异议裁定撤回，${谁撤}）`, body: `${A?.name ? `「${A.name}」不再包含它。` : ""}${body}`, link: 行.projectId ? `/projects/${行.projectId}` : 异议链接([行.id]), key: `objection-done:${行.id}:taker${后缀}` });
 }
 
 /** 撤回退回做完（自动或手工）：通知异议人、发起人、被退回的接手人、客户现在的负责人（判定页 #19） */
@@ -490,10 +491,10 @@ async function 通知退回完(行: EntTransferObjection, 谁: string, 说明: s
   const 头 = `${话of(行)}已退回${异议人}（异议裁定撤回，${方式 === "手工" ? "系统管理员手工退回" : `${谁}裁定`}）`;
   const body = `裁定说明：${说明}`;
   const 链 = 异议链接([行.id]);
-  await notify([行.objectorUserId], { kind: "异议", title: `你对${话of(行)}的${事}异议已裁定：撤回，已退回给你`, body, link: 链, key: `objection-done:${行.id}:objector${方式 === "手工" ? ":hand" : ""}` });
-  await notify([行.operatorUserId], { kind: "异议", title: `${异议人}对${话of(行)}的${事}异议已撤回，${头}`, body, link: 链, key: `objection-done:${行.id}:operator${方式 === "手工" ? ":hand" : ""}` });
-  await notify([行.toOwnerId], { kind: "异议", title: `${头}，不再归你`, body, link: 链, key: `objection-done:${行.id}:taker${方式 === "手工" ? ":hand" : ""}` });
-  if (c?.salesOwnerId && ![行.objectorUserId, 行.operatorUserId, 行.toOwnerId].includes(c.salesOwnerId)) await notify([c.salesOwnerId], { kind: "异议", title: `${头}（你是这位客户的负责人）`, body, link: 链, key: `objection-done:${行.id}:owner${方式 === "手工" ? ":hand" : ""}` });
+  await 异议通知(行, [行.objectorUserId], { kind: "异议", title: `你对${话of(行)}的${事}异议已裁定：撤回，已退回给你`, body, link: 链, key: `objection-done:${行.id}:objector${方式 === "手工" ? ":hand" : ""}` });
+  await 异议通知(行, [行.operatorUserId], { kind: "异议", title: `${异议人}对${话of(行)}的${事}异议已撤回，${头}`, body, link: 链, key: `objection-done:${行.id}:operator${方式 === "手工" ? ":hand" : ""}` });
+  await 异议通知(行, [行.toOwnerId], { kind: "异议", title: `${头}，不再归你`, body, link: 链, key: `objection-done:${行.id}:taker${方式 === "手工" ? ":hand" : ""}` });
+  if (c?.salesOwnerId && ![行.objectorUserId, 行.operatorUserId, 行.toOwnerId].includes(c.salesOwnerId)) await 异议通知(行, [c.salesOwnerId], { kind: "异议", title: `${头}（你是这位客户的负责人）`, body, link: 链, key: `objection-done:${行.id}:owner${方式 === "手工" ? ":hand" : ""}` });
 }
 
 /** 改负责人时自动记成「已退回」的行（改回异议人记已退回 返回的）：事务提交后补留痕和通知，同「已手工退回」按钮那一路 */
@@ -517,8 +518,8 @@ export async function 通知撤销作废异议(行们: readonly EntTransferObjec
   for (const 行 of 行们) {
     const 裁 = (await 重算裁定人们([行])).get(行.id)?.ids ?? [];
     const 异议人 = (await 名们of([行.objectorUserId])).get(行.objectorUserId) ?? "";
-    await notify([行.objectorUserId], { kind: "异议", title: `转让已撤销：你对${话of(行)}的异议作废`, body: `${行.kind}已回到你名下，无需裁定`, link: 异议链接([行.id]), key: `objection-void:${行.id}:objector` });
-    await notify(裁.filter((x) => x !== 行.objectorUserId), { kind: "异议", title: `转让已撤销：${异议人}对${话of(行)}的异议作废`, body: `${行.kind}已回到${异议人}名下，无需裁定`, link: 异议链接([行.id]), key: `objection-void:${行.id}:judge` });
+    await 异议通知(行, [行.objectorUserId], { kind: "异议", title: `转让已撤销：你对${话of(行)}的异议作废`, body: `${行.kind}已回到你名下，无需裁定`, link: 异议链接([行.id]), key: `objection-void:${行.id}:objector` });
+    await 异议通知(行, 裁.filter((x) => x !== 行.objectorUserId), { kind: "异议", title: `转让已撤销：${异议人}对${话of(行)}的异议作废`, body: `${行.kind}已回到${异议人}名下，无需裁定`, link: 异议链接([行.id]), key: `objection-void:${行.id}:judge` });
   }
 }
 

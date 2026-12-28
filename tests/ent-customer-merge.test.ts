@@ -312,7 +312,7 @@ describe("撤回", () => {
     expect(await 撤回合并(prisma, r.mergeId, 乙)).toEqual({ ok: false, error: "这张合并单已经撤回过了" });
   });
 
-  it("合并之后被改过的留下并说清；之后在 A 上新记的不跟着回去；项目换了负责人照样回 B", async () => {
+  it("合并之后被改过的留下并说清；之后在 A 上新记的不跟着回去；项目换了负责人照样回 B、负责人还回合并前那位", async () => {
     const d = await 造满();
     const r = await 执行合并(prisma, d.a, d.b, 乙, { 已核对: true });
     if (!r.ok) throw new Error(r.error);
@@ -326,7 +326,7 @@ describe("撤回", () => {
       { 类: "项目", id: d.pb2, 原因: "合并之后被改过（换了客户或删了）" },
       { 类: "客户资料", id: "客户简称", 原因: "合并之后被改过，保留现在的值" },
     ]));
-    expect(await raw.project.findUniqueOrThrow({ where: { id: d.pb } })).toMatchObject({ customerId: d.b, ownerId: 丙.id });
+    expect(await raw.project.findUniqueOrThrow({ where: { id: d.pb } })).toMatchObject({ customerId: d.b, ownerId: 乙.id }); // T-1437：负责人也回合并前那位
     expect(await raw.project.findUniqueOrThrow({ where: { id: d.pb2 } })).toMatchObject({ customerId: d.c, repeatOfCustomerId: d.a });
     expect((await raw.followUp.findUniqueOrThrow({ where: { id: 新沟通.id } })).customerId).toBe(d.a);
     expect((await raw.customer.findUniqueOrThrow({ where: { id: d.a } })).shortName).toBe("后来改的");

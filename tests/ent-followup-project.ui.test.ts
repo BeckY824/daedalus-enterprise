@@ -912,3 +912,17 @@ for (const 情形 of ["手选的日期", "刷新带回草稿的沿用"] as const
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("保存带上打开时看到的下一步；撞上同事改过的那句显示在框里（T-1472）", async () => {
+  const { page, errors } = await open({ 项目: "有", 须知: { ...须知({ 起点日: 今天(), 天数: 7 }), 下一步版: "版甲" } });
+  try {
+    await page.evaluate(() => Reflect.set(window, "__项目存回", { ok: true, followUpId: "f1", 撞上话: "项目下一步刚被 同事 改过" }));
+    await page.getByRole("button", { name: /更多：/ }).waitFor();
+    await page.locator("#content").fill("聊了报价");
+    await 格(page, "下一步计划").locator("input").fill("周五前发报价单");
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await page.getByText("项目下一步刚被 同事 改过").first().waitFor();
+    expect(await page.evaluate(() => Reflect.get(window, "__项目存"))).toMatchObject({ id: "p1", 下一步版: "版甲" });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

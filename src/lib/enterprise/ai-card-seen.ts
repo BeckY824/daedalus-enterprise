@@ -7,6 +7,7 @@ import type { ApplyResult, 撤销凭据 } from "@/app/(app)/dashboard/apply";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import type { 记下的卡 } from "./ai-card-once";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 给人看的错 } from "@/lib/action-error";
 import { 记的还在, 补发卡点, 记过删了话, 记过改了话, 补分配, 项目在我名下 } from "./ai-card-after";
 
 export const 确认过的卡 = new Map<string, number>();
@@ -32,6 +33,13 @@ export function 放掉凭据(userId: string, u: unknown) {
 export const 改期结果 = new Map<string, { r: ApplyResult; 项目?: string; 照?: string }>();
 /** 项目现在的下一步长什么样：第二遍确认时比，写完又被改过就不能拿上次的结果当这次办成（T-1373 首审） */
 export const 下一步样 = async (id?: string) => (id ? JSON.stringify(await 看全部(() => prisma.project.findUnique({ where: { id }, select: { nextStepAt: true, nextStepText: true } }))) : undefined);
+
+/** 服务端抛错、查过记号确认没写成（T-1449）：回失败原因，卡上照实说没写进去；Next 的跳转照抛 */
+export function 没写成(e: unknown): ApplyResult {
+  if (/^NEXT_/.test(String((e as { digest?: unknown } | null)?.digest ?? ""))) throw e;
+  const 因 = 给人看的错(e, "服务出错了", "AI 卡").replace(/。$/, "");
+  return { ok: false, error: 因.startsWith("没写进去") ? 因 : `没写进去：${因}，可以再点一次` };
+}
 
 /** 这张卡写过了：回「已记下」和去处，不再写 */
 export async function 已记下(me: Awaited<ReturnType<typeof requireUser>>, p: Proposal, key: string, 上: 记下的卡, 摘要: string): Promise<ApplyResult> {

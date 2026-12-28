@@ -467,7 +467,8 @@ describe("老 Excel 导入撞号", () => {
     expect(await prisma.followUpProject.count()).toBe(0);
     expect(await prisma.importRow.count()).toBe(0);
     expect(await prisma.projectMember.count()).toBe(0);
-    expect(await prisma.entNotice.count()).toBe(0);
+    // 只提醒客户负责人一条「导入名单里又出现了你的客户」（导入撞老客户的提醒），撞号和邀请都不发
+    expect((await prisma.entNotice.findMany()).map((n) => [n.userId, n.kind])).toEqual([[x.客户.salesOwnerId, "导入撞客户"]]);
     const 后 = await prisma.customer.findUniqueOrThrow({ where: { id: x.客户.id } });
     expect(后.remark).toBe(前.remark);
     expect(后.updatedAt).toEqual(前.updatedAt);
@@ -516,9 +517,15 @@ describe("撞到待分配项目（X-87，P-挂靠-01）：按没有负责人处�
     const 市管 = await 人("mmgr9", "小辛", "marketing_mgr");
     const 销管 = await 人("smgr9", "小壬", "sales_mgr");
     const 销售 = await 人("sales9", "小癸", "sales");
+    // 小壬管内贸这条线（打得开内贸的待分配项目），小辛没定线
+    await prisma.entMember.update({ where: { userId: 销管.id }, data: { line: "内贸" } });
+    await setSetting(规则.按组织看客户.key, true);
+    await setSetting(规则.线索分配.key, true);
+    invalidateSettingsCache();
+    忘掉企业版范围();
     const 客户 = await prisma.customer.create({ data: { name: "编的客户庚", phone: "", salesOwnerId: 建的人.id, contacts: { create: { name: "", phone: 号码, isPrimary: true } } } });
     const 项目 = await prisma.project.create({
-      data: { name: "编的线索庚", customerId: 客户.id, ownerId: 建的人.id, creatorId: 建的人.id, phase: "线索", node: "潜客培育", awaitAssignAt: new Date() },
+      data: { name: "编的线索庚", customerId: 客户.id, ownerId: 建的人.id, creatorId: 建的人.id, phase: "线索", node: "潜客培育", bizLine: "内贸", awaitAssignAt: new Date() },
     });
     return { 建的人, 市管, 销管, 销售, 客户, 项目 };
   }
@@ -538,10 +545,13 @@ describe("撞到待分配项目（X-87，P-挂靠-01）：按没有负责人处�
     expect(await prisma.followUpProject.count()).toBe(0);
     expect(await prisma.projectMember.count()).toBe(0);
     expect((await 通知们(x.建的人.id)).filter((n) => n.kind === "撞号")).toHaveLength(0);
-    for (const 谁 of [x.市管, x.销管]) {
+    // 链接只给打得开的人（T-1489）：本线销售管理带，没定线的市场管理不带、写找系统管理员
+    for (const [谁, 链接] of [[x.销管, `/projects/${x.项目.id}`], [x.市管, null]] as const) {
       const 发 = (await 通知们(谁.id)).filter((n) => n.kind === "撞号");
-      expect(发).toHaveLength(1);
-      expect(发[0].link).toBe(`/projects/${x.项目.id}`);
+      expect(发, 谁.name).toHaveLength(1);
+      expect(发[0].link, 谁.name).toBe(链接);
+      if (链接) expect(发[0].body).not.toContain("系统管理员");
+      else expect(发[0].body).toContain("请找系统管理员");
     }
     // 负责人、待分配都不动
     expect(await prisma.customer.findUnique({ where: { id: x.客户.id } })).toMatchObject({ salesOwnerId: x.建的人.id });

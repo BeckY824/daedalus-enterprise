@@ -24,6 +24,8 @@ export const 丢了 = (p: { result: string | null }) => p.result === "丢单" ||
 export const 签订合同已完成 = (p: { phase: string; node: string }): boolean => 节点序号(p, 企业版字典) > 节点序号({ phase: "商机", node: "签订合同" }, 企业版字典);
 
 const 一样 = (c: 合同金额) => JSON.stringify([c.币种, c.数, c.分币种.map((x) => `${x.币种} ${x.数}`).sort()]);
+/** 改前改后合同合计一分没变（0 元补充协议）：不用提醒、不作废「收齐」、不调付款阶段 */
+export const 钱没变 = (原: 合同金额, 后: 合同金额): boolean => 一样(原) === 一样(后);
 export const 要走改合同 = (p: { phase: string; node: string }, 原: 合同金额, 后: 合同金额): boolean =>
   财务板块开着() && 签订合同已完成(p) && 原.数 != null && 一样(原) !== 一样(后);
 
@@ -51,6 +53,7 @@ const 记一笔 = (id: string, 币种: string, 金额分: number, 汇率: number
 
 /** 合同改了以后要人跟着办的事（只提示，不动账）：多收了要退款、多开了票要作废重开、已固定的提成差多少。加减都走 money.ts */
 export async function 连带提示(tx: Prisma.TransactionClient, projectId: string, 原: 合同金额, 后: 合同金额): Promise<string[]> {
+  if (钱没变(原, 后)) return [];
   const 应收 = 币额们(后), 话: string[] = [];
   const 收 = await tx.entProjectPayment.findMany({ where: { projectId, confirmedAt: { not: null } } });
   const 退 = await tx.entRefund.findMany({ where: { projectId, status: "已确认" } });

@@ -18,7 +18,8 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
-import { deactivateUser, 停用清点, 批量停用 } from "@/app/(app)/settings/actions";
+import { deactivateUser } from "@/app/(app)/settings/actions";
+import { 停用清点, 批量停用 } from "@/app/(app)/settings/member-status-actions";
 import { 交接全部 } from "./helpers/offboard-auto-confirm";
 import { 月份, 本月已分 } from "@/lib/enterprise/lead-assign";
 

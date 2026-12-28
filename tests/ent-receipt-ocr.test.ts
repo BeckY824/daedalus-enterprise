@@ -21,6 +21,8 @@ import { 识图最大字节 } from "@/lib/local-ocr/handle";
 import { GET, POST } from "@/app/api/receipt-ocr/route";
 import { 设粘贴开关 } from "@/app/(app)/settings/paste-switch-actions";
 import { 认收款 } from "@/lib/local-ocr/receipt";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 凭证卡数据of } from "@/lib/project/proof-card-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 别人: 人, 甲 = "";
@@ -95,6 +97,20 @@ describe("/api/receipt-ocr", () => {
       await 开(项);
       expect((await 认(销售)).码, JSON.stringify(项)).toBe(404);
       expect(await 探(销售), JSON.stringify(项)).toBe(404);
+    }
+  });
+  it("开关随页面数据带下来：都开才带；任一关着、切换视图不带", async () => {
+    const 带 = async () => 以谁的身份(销售.id, async () => {
+      const p = await prisma.project.findUniqueOrThrow({ where: { id: 甲 } });
+      return (await 凭证卡数据of(销售, await 权限组织(), { ...p, 已加入: [] } as never, true))?.回款.到账截图;
+    });
+    expect(await 带()).toBe(true);
+    mocks.视图 = true;
+    expect(await 带()).toBeUndefined();
+    mocks.视图 = false;
+    for (const 项 of [{ shot: false }, { board: false }, { proof: false }]) {
+      await 开(项);
+      expect(await 带(), JSON.stringify(项)).toBeUndefined();
     }
   });
   it("不是这单的人 403；切换视图 403", async () => {

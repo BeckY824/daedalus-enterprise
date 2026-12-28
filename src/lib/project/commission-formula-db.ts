@@ -7,7 +7,7 @@ import { invalidateSettingsCache } from "../settings";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 看全部, 比例写, 结算写 } from "@/lib/team-scope";
 import { 按人提成比例键, 提成公式键, 结算口径们, 规整按人提成比例, type 结算口径 } from "./commission";
-import { 能配每人提成比例, 固定实际提成 } from "./commission-db";
+import { 能配每人提成比例, 固定实际提成, 可配的人 } from "./commission-db";
 import { 补固定名下, type 补固定条 } from "./commission-autofix";
 import { 格of, 读对象, 读某人公式, 读公式费用项们 } from "./commission-formula-calc";
 import { 写回按人设置 } from "./commission-tiers-db";
@@ -39,7 +39,6 @@ export async function 存提成公式(me: 谁, input: unknown, 现在: Date = ne
   if (!每人选口径开着()) return { ok: false, error: "「每人选结算口径」没开，先打开再配公式" };
   if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, error: "公式的格式不对，刷新再试" };
   const 交 = Object.entries(input as Record<string, Partial<公式提交[string]> | null>);
-  if (交.some(([uid]) => !org.成员.has(uid))) return { ok: false, error: "有人已经不在组织里了（离职或停用），刷新看看" };
   // 财务的业务角色是只读管理员：写这两个设置键要 比例写，补固定写 EntCommission 要 结算写
   const r = await 比例写(() => 结算写(() => 看全部(() => 查完再写(async (tx): Promise<错 | { ok: true; 变了: boolean; 改了: 公式改动[]; 补固定: 补固定条[] }> => {
     const [公式们, 比例们, 费用们] = [await 读对象(tx, 提成公式键), await 读对象(tx, 按人提成比例键), await 读公式费用项们(tx)];
@@ -47,6 +46,7 @@ export async function 存提成公式(me: 谁, input: unknown, 现在: Date = ne
     const 按人 = 规整按人提成比例(比例们);
     const 叫 = async (id: string) => (await tx.user.findUnique({ where: { id }, select: { name: true } }))?.name ?? "有一个人";
     const 改了: 公式改动[] = [];
+    for (const [uid] of 交) if (!(await 可配的人(tx, org, uid, 按人))) return { ok: false, error: "有人已经不在组织里了（离职或停用），刷新看看" };
     for (const [userId, x] of 交) {
       const 原 = 格of(公式们, userId), 前 = { 口径: 按人[userId]?.口径 ?? ("底价" as const), 公式: 规整存的公式(原) };
       const 看 = x?.看到的, 库版本 = 看到的版本of(原);

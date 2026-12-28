@@ -8,6 +8,7 @@
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { 待核取消SQL, 挑待核取消 } from "../src/lib/project/finance-board/cancel-rule.mjs";
+import { 平台待核取消SQL, 平台待确认退货SQL } from "../src/lib/project/finance-board/platform-rule.mjs";
 
 // 节点和改名同 src/lib/project/stage-dict.ts 企业版字典（tests/ent-finance-ui-settings.test.ts 有旧名用例）
 const 节点们 = {
@@ -30,6 +31,8 @@ const 启用行 = db.prepare(`SELECT "value" FROM "Setting" WHERE "key" = 'enter
 let 启用 = null;
 try { 启用 = 启用行 ? JSON.parse(String(启用行.value)) : null; } catch { /* 认不出当没记过 */ }
 const 待核取消 = 挑待核取消(db.prepare(待核取消SQL).all(), 启用).filter((r) => r.deletedAt == null).length;
+const 平台取消件 = db.prepare(平台待核取消SQL).all().length;
+const 平台退货件 = db.prepare(平台待确认退货SQL).all().length;
 db.close();
 
 const 数 = new Map();
@@ -45,4 +48,5 @@ for (const [阶段, 节们] of Object.entries(节点们)) for (const 节 of 节�
 if (其他) console.log(`节点对不上：${其他}`);
 console.log(`已验收还没交付结清：${已验收}`);
 console.log(`合计在途：${合计}`);
-console.log(`待确认的订单取消：${待核取消}`);
+console.log(`待确认的订单取消：${待核取消 + 平台取消件}`);
+console.log(`待确认的平台退货：${平台退货件}`);

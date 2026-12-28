@@ -55,8 +55,8 @@ export const 第四节接口: [string, string][] = [
   ["app/(app)/projects/actions", "预览超时回收"],
   ["lib/project/db", "公海超时收回"],
   ["lib/project/db", "持有数"],
-  ["app/(app)/settings/actions", "停用清点"],
-  ["app/(app)/settings/actions", "批量停用"],
+  ["app/(app)/settings/member-status-actions", "停用清点"],
+  ["app/(app)/settings/member-status-actions", "批量停用"],
 ];
 export async function 接口都在(): Promise<boolean> {
   if (!企业版都在) return false;

@@ -1,7 +1,7 @@
 /**
  * F-058 补全（1213A）：联系人号码子表里只有的微信 / 邮箱 / 旺旺，客户列表搜索框也要搜得到。
  * 12-02 已补子表微信（挂在联系人上的）；这里补：①子表邮箱、②客户本身的号（contactId 空，系统一直算「活的行」）的微信 / 邮箱 / 旺旺。
- * 范围不放宽：联系人删进回收站的不算；公海客户只认整串；别人的客户不露；电话「藏」着的人照搜（它们不是电话）。
+ * 范围不放宽：联系人删进回收站的不算；公海客户只认整串；别人的客户不露；电话「藏」着的人照搜邮箱、旺旺，不比微信（T-1421）。
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
@@ -105,10 +105,10 @@ describe("子表里的邮箱 / 客户本身的号，搜索框搜得到", () => {
     expect(await 中("pool.f@corp")).toEqual([]);
   });
 
-  it("电话「藏」着的人照搜（微信、邮箱、旺旺不是电话）：先对照按名字搜得到", async () => {
+  it("电话「藏」着的人照搜邮箱、旺旺，不比微信（T-1421）：先对照按名字搜得到", async () => {
     await prisma.customer.updateMany({ data: { salesOwnerId: 藏号的 } });
     expect(await 名们(藏号的, { keyword: "B客户本身号" })).toEqual(["B客户本身号"]);
-    expect(await 名们(藏号的, { keyword: "WxOwn_Bee7" })).toEqual(["B客户本身号"]);
+    expect(await 名们(藏号的, { keyword: "WxOwn_Bee7" })).toEqual([]);
     expect(await 名们(藏号的, { keyword: "ww_bee_shop:kefu" })).toEqual(["B客户本身号"]);
     expect(await 名们(藏号的, { keyword: "sub.mail" })).toEqual(["A子表邮箱"]);
   });

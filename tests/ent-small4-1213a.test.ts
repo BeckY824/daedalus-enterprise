@@ -12,7 +12,7 @@ describe("件3 客户编辑框保存没过：缺什么小签 + 定位", () => {
   const cf = 读("src/app/(app)/customers/CustomerForm.tsx");
   const wz = 读("src/app/(app)/projects/new/ProjectWizard.tsx");
   it("小签用新建弹窗同一个类 cr-miss、同一句式「还差 N 项」", () => {
-    expect(wz).toContain('className="cr-miss" role="status">还差 {差们.length} 项');
+    expect(wz).toMatch(/className="cr-miss" role="status"><button[^\n]*?>还差 \{差们\.length\} 项/);
     expect(cf).toContain('className="cr-miss" role="status"');
     expect(cf).toContain("还差 {还差} 项");
   });

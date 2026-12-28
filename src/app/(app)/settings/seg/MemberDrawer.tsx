@@ -17,6 +17,7 @@ import BizRoleSelect from "../BizRoleSelect";
 import { 设成员, 设只看某人, type 成员改动 } from "../org-actions";
 import type { 组织架构 } from "../OrgTab";
 import type { Row } from "../MembersTab";
+import MemberTenure from "./MemberTenure";
 import { useMemberAccount, MemberFields, MemberFeishu, type 账号环境 } from "./MemberAccount";
 import type { OrgCtx } from "./org-shared";
 
@@ -189,8 +190,10 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
             <栅><MemberFields editing={行} 账号={账号} 用邮箱登录={环境.用邮箱登录} 按业务角色={环境.按业务角色} span={24} /></栅>
           </Form>
           <MemberFeishu editing={行} 就地={就地} />
+          <MemberTenure editing={行} isAdmin 就地={就地} />
         </section>
       )}
+      {!环境.isAdmin && <MemberTenure editing={行} isAdmin={false} 就地={就地} />}
       {(组织人 || (新 && 能动)) && (
         <div className="member-drawer-form wmod kit-mod">
           <h4>归属</h4>

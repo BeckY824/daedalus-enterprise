@@ -8,6 +8,7 @@
  *   页上和卡上同时点只有一边抢到入站行状态，另一边拿到「已被处理」，所以只生效一次。
  * 收尾出任何错都只记日志：跟进已经写成 / 消息已经忽略，页面照常返回成功。不看真实今天。
  */
+import { 选定后 } from "./feishu-two-customers";
 import type { SessionUser } from "@/lib/auth";
 import { 认补拟, 后台补拟 } from "./feishu-late-plan";
 import { 清别家补拟 } from "./feishu-late-plan-state";
@@ -25,6 +26,7 @@ import { 卡片刚记的能撤, 飞书撤销过时话 } from "./follow-perm";
 import { 清暂存, 暂存根 } from "./feishu-attach";
 import { 未计入判, 没读出未计入话, 现状算有效, 重算未计入话 } from "./feishu-short-raw";
 import { 短沟通话, 超时短沟通话, type 无效沟通原因 } from "./tri-state-quota";
+import { 记原有 } from "./feishu-late-resched";
 
 export type 页依赖 = {
   写卡?: (卡: Proposal) => Promise<ApplyResult>; 卡?: 发卡依赖;
@@ -88,13 +90,15 @@ async function 挑后收尾(me: SessionUser, id: string, 依赖: 页依赖): Pro
   const 显名 = 客户 ? await 回执客户名(客户.id).catch(() => "该客户") : 态.客户名;
   // 旧项目（出卡时存的清单 / 记到哪）作废：按这条沟通实际记到的项目重取名字，不沿用卡上写的
   const 记到 = await 记到哪个项目(行.followUpId).catch(() => null);
+  const 分 = 客户 ? await 选定后(id, 客户.id, 态.待办卡) : null;
   const 起: typeof 态 = {
     ...去项目(态),
     ...(记到 ? { 记到项目: 记到 } : {}),
     客户名: 显名,
-    要点: 态.模式 === "选人" ? 内容.slice(0, 200) || 态.要点 : 态.要点,
+    要点: 态.模式 === "选人" || 分?.另一位 ? 内容.slice(0, 200) || 态.要点 : 态.要点,
+    ...(分?.另一位 ? { 另一位: true } : {}),
     写入内容: 内容,
-    待办卡: 客户 ? 态.待办卡.map((c) => ({ ...c, customerId: 客户.id, customerName: 显名 }) as Proposal) : 态.待办卡,
+    待办卡: 客户 && 分 ? await 记原有(分.待办卡.map((c) => ({ ...c, customerId: 客户.id, customerName: 显名 }) as Proposal), { 客户id: 客户.id, 我id: me.id }) : 态.待办卡,
   };
   // 选人：没有勾选这一步，附件全挂；写前确认：只挂卡上当前勾着的
   const 要挂 = 态.模式 === "写前确认" ? 展开勾(态, new Set(态.勾)) : null;

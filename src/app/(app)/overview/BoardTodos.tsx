@@ -14,7 +14,7 @@ import SaveButton from "@/components/SaveButton";
 import { useFormDraft } from "@/components/FormDraft";
 import BusinessDatePicker from "@/components/BusinessDatePicker";
 import { 记项目沟通Action, 读项目客户上一条, 项目沟通须知 } from "../projects/actions";
-import { 原约提示 } from "@/components/OldAppointment";
+import { 现看到的版, 存后换版 } from "@/lib/project/next-step-ver"; import { 原约提示 } from "@/components/OldAppointment";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 超时短沟通话of } from "@/lib/enterprise/tri-state-quota";
 import { 提醒超时未计入 } from "@/components/NotCountedTag";
@@ -495,9 +495,9 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
   // 打了没记的字留草稿（复盘第 1 类：刷新、发版后再点「记一条沟通」带回）；记上了、点取消就删。方式、日期不进草稿
   const 稿 = useFormDraft({ 键: `回收预警沟通:${p.id}`, 开: 记, 值: { 内容, 下一步 }, 带回: (v) => { if (v.内容 !== undefined) set内容(v.内容); if (v.下一步 !== undefined) set下一步(v.下一步); } });
   /** 项目上还没到的约（T-1315）：和客户页同一个取数口，展开才取；取不到就不摆 */
-  const [原约, set原约] = useState<string | null>(null);
+  const [原约, set原约] = useState<string | null>(null), [版, set版] = useState<string>();
   useEffect(() => {
-    if (记) void 项目沟通须知(p.id).then((r) => set原约(r?.ok && r.能记 ? r.原约 ?? null : null)).catch(() => {});
+    if (记) void 项目沟通须知(p.id).then((r) => { const x = r?.ok && r.能记 ? r : null; set原约(x?.原约 ?? null); set版(x?.下一步版); }).catch(() => {});
   }, [记, p.id]);
   const 剩 = Math.max(0, dayjs(p.回收日).startOf("day").diff(dayjs().startOf("day"), "day"));
   const 问 = useContactAsk({ projectId: p.id }); const [交中, set交中] = useState(false); const 锁 = 交中 || !!问.忙;
@@ -508,17 +508,17 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
     set交中(true);
     const r = await 记项目沟通Action(p.id, {
       type: 类型, method: 方式 ?? undefined, content: 内容, occurredAt: new Date().toISOString(),
-      阶段: p.阶段, 下一步, 下一步时间: 下一步时间 ? 下一步时间.format("YYYY-MM-DD HH:mm") : null,
+      阶段: p.阶段, 下一步, 下一步时间: 下一步时间 ? 下一步时间.format("YYYY-MM-DD HH:mm") : null, 下一步版: 现看到的版(p.id, 版),
       ...(点的人 ? { 额外: { contactId: 点的人 } } : {}),
     }).finally(() => set交中(false));
     问.收(r, 点的人);
     set没存上(r.ok ? null : r.error ?? null);
     if (!r.ok) return { ok: false, error: "error" in r ? r.error : "没记上，请刷新后重试" };
-    请画像建议(p.id, r.followUpId, true); // 记完补画像（T-1355）：开关、授权、是不是负责人都在服务端判
+    存后换版(p.id, 版, r); 请画像建议(p.id, r.followUpId, true); // 记完补画像（T-1355）：开关、授权、是不是负责人都在服务端判
     // 顺带推了一格、这条不算有效沟通（超时未跟进计时中的线索 E-259）：记完那一行一起说。
     // 只出超时那句：旁边「还剩 N 天」看客户最近跟进时间、短沟通照样更新，三态那句「不会重置回收倒计时」在这里不对
     提醒超时未计入(r, undefined, 内容);
-    set推话([自动推进话of(r), 超时短沟通话of(r)].filter(Boolean).join("；") || null);
+    set推话(["撞上话" in r ? r.撞上话 : null, 自动推进话of(r), 超时短沟通话of(r)].filter(Boolean).join("；") || null);
     return { ok: true };
   }
   return (

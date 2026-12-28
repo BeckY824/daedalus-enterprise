@@ -287,7 +287,7 @@ export default function MemberTree({
       <SideDrawer open={新建 || !!开的行} onClose={() => (放弃Ref.current ? 放弃Ref.current() : 关抽屉())} title={新建 ? "新增成员" : 开的行 ? `成员 · ${开的行.name}` : ""} destroyOnHidden
         rootClassName="member-drawer" 宽={480}>
         {(新建 || 开的行) && (
-          <MemberDrawer key={开的行?.id ?? "__新"} 行={开的行} 组织人={开的组织} ctx={ctx} 组织={组织} 能动={开的行 ? (带的 ? 能改 : 改得(开的行)) : 能改} 关={关抽屉} 登记放弃={(f) => { 放弃Ref.current = f; }}
+          <MemberDrawer key={开的行 ? `${开的行.id}${开的行.active ? "" : ":停"}` : "__新"} 行={开的行} 组织人={开的组织} ctx={ctx} 组织={组织} 能动={开的行 ? (带的 ? 能改 : 改得(开的行)) : 能改} 关={关抽屉} 登记放弃={(f) => { 放弃Ref.current = f; }}
             旗们={旗们} 账号环境={环境} 带来={带的} 建了没存全={(x) => { set带来(x); set开着(x.id); 关新建(); }} 能停={!!开的行 && 能停(开的行)} 停用={停用} 恢复={恢复} 清点中={清点中} 恢复中={恢复中} />
         )}
       </SideDrawer>

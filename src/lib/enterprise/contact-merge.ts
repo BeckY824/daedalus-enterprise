@@ -13,6 +13,8 @@ import { 看全部 } from "../team-scope";
 import { 全公司查号 } from "./contact-dedupe";
 import { 验号码 } from "./contact-format";
 import { 是默认号, 默认号种类 } from "./default-number";
+import { 老格补成行 } from "./merge-keep-numbers";
+import { 拍原样, 还原合成号码, type 合成原样 } from "./merge-undo-numbers";
 
 type Tx = Prisma.TransactionClient;
 export type 没还原 = { 类: string; id: string; 原因: string };
@@ -47,6 +49,8 @@ export type 合成明细 = {
   关键: { 并: boolean; 留: boolean };
   /** 合成时「留」电话格里的号（主号，12-15 第三批起记；老单没有）。合成后把「并」带来的号设成了主号、又撤回时换回它 */
   留原电话?: string | null;
+  /** 两位合成前的号码原样（T-1469；老单没有）：撤回照它还原，不靠行 id */
+  号原样?: 合成原样;
 };
 
 const 改指项 = [
@@ -67,12 +71,20 @@ export type 联系人一位 = { id: string; name: string; customerId: string; is
 export async function 合成一对(tx: Tx, 留: 联系人一位, 并: 联系人一位, 现在: Date): Promise<合成明细> {
   const 明: 合成明细 = { 版本: 1, 并于: 现在.toISOString(), 改指: {}, 删掉: { contactMethod: [], projectContact: [], contactCustomer: [] }, 补空: {}, 并原号: {}, 关键: { 并: false, 留: false } };
 
+  const [留原, 并原] = await 拍原样(tx, [留.id, 并.id]);
+  // 只有老三格的先补成行（联系人表单只认号码行）：「并」的好跟着挪；「留」要多出号码行时也补，排在挪来的前面
+  await 老格补成行(tx, 并.customerId, 并.id, 现在);
+  const 要来 = await tx.contactMethod.findMany({ where: { contactId: 并.id }, select: { createdAt: true } });
+  if (要来.length) await 老格补成行(tx, 留.customerId, 留.id, new Date(Math.min(现在.getTime(), ...要来.map((x) => x.createdAt.getTime()))));
+
   // 号码：规整值相同的删「并」那行（整行记下），其余改挂「留」
   const 留号 = new Set((await tx.contactMethod.findMany({ where: { contactId: 留.id }, select: { kind: true, numberKey: true } })).map((m) => `${m.kind}|${m.numberKey}`));
   const 并号 = await tx.contactMethod.findMany({ where: { contactId: 并.id } });
   const 重号 = 并号.filter((m) => 留号.has(`${m.kind}|${m.numberKey}`));
   if (重号.length) await tx.contactMethod.deleteMany({ where: { id: { in: 重号.map((m) => m.id) } } });
   明.删掉.contactMethod = 重号;
+  const 重id = new Set(重号.map((m) => m.id));
+  明.号原样 = { 留: 留原, 并: 并原, 挪来: 并号.filter((m) => !重id.has(m.id)).map((m) => ({ kind: m.kind, value: m.value })) };
 
   // 项目联系人、挂靠：同一项目 / 同一客户两位都挂着的，删「并」那行
   const 留项目 = new Set((await tx.projectContact.findMany({ where: { contactId: 留.id }, select: { projectId: true } })).map((x) => x.projectId));
@@ -120,22 +132,24 @@ async function 别家占着(tx: Tx, 格: keyof typeof 格类型, 号: string, �
   });
 }
 
-/** 拆开一对（撤回）：「并」从回收站回来，合成挪过去的还在「留」身上的挪回「并」 */
-export async function 拆开一对(tx: Tx, 原文: string, 留id: string, 并id: string): Promise<没还原[]> {
-  const 明 = JSON.parse(原文) as 合成明细;
+/** 拆开一对（撤回）：「并」从回收站回来，合成挪过去的还在「留」身上的挪回「并」。号码有原样记录的按号码本身还原，老合成单照原来的撤法 */
+export async function 拆开一对(tx: Tx, 单: { id: string; at: Date; detail: string; intoId: string; fromId: string }): Promise<没还原[]> {
+  const { intoId: 留id, fromId: 并id } = 单;
+  const 明 = JSON.parse(单.detail) as 合成明细;
+  const 原样 = 明.号原样;
   const 留: 没还原[] = [];
   const 并 = await tx.contact.findUnique({ where: { id: 并id }, select: { id: true, customerId: true, phone: true, email: true, wechat: true } });
   if (!并) return [{ 类: "联系人", id: 并id, 原因: "合成掉的那位已清出回收站，拆不回来" }];
   const 改过话 = "合成之后被改过（换了人或删了）";
   for (const [键, ids] of Object.entries(明.改指)) {
-    if (!ids.length) continue;
+    if (!ids.length || (原样 && 键 === "contactMethod.contactId")) continue;
     const [t, 列] = 键.split(".");
     await 表(tx, t).updateMany({ where: { id: { in: ids }, [列]: 留id }, data: { [列]: 并id } });
     const 回了 = new Set((await 表(tx, t).findMany({ where: { id: { in: ids }, [列]: 并id }, select: { id: true } })).map((r) => r.id as string));
     for (const id of ids.filter((id) => !回了.has(id))) 留.push({ 类: 类叫(键), id, 原因: 改过话 });
   }
   const 日期 = (r: Record<string, unknown>) => ({ ...r, ...(r.createdAt ? { createdAt: new Date(r.createdAt as string) } : {}) });
-  for (const r of 明.删掉.contactMethod) {
+  for (const r of 原样 ? [] : 明.删掉.contactMethod) {
     // 号码全公司唯一：这个号已经又挂到别人身上了就不建回
     const 撞 = await tx.contactMethod.count({ where: { kind: r.kind as string, numberKey: r.numberKey as string, NOT: { contactId: 留id } } });
     if (撞 || (await tx.contactMethod.findUnique({ where: { id: r.id as string } }))) { 留.push({ 类: "号码", id: r.id as string, 原因: "这个号之后又挂到了别处" }); continue; }
@@ -161,11 +175,12 @@ export async function 拆开一对(tx: Tx, 原文: string, 留id: string, 并id:
     */
     const 留手机 = await tx.contactMethod.findMany({ where: { contactId: 留id, kind: 默认号种类 }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { kind: true, value: true } });
     const 并手机 = await tx.contactMethod.findMany({ where: { contactId: 并id, kind: 默认号种类 }, select: { kind: true, value: true } });
-    const 电话回 = 现留.phone && !留手机.some((x) => 是默认号(现留.phone, x)) && 并手机.some((x) => 是默认号(现留.phone, x))
+    const 电话回 = !原样 && 现留.phone && !留手机.some((x) => 是默认号(现留.phone, x)) && 并手机.some((x) => 是默认号(现留.phone, x))
       ? { phone: (明.留原电话 && 留手机.find((x) => 是默认号(明.留原电话, x))?.value) || 留手机[0]?.value || null }
       : null;
     if (电话回) 现留.phone = 电话回.phone;
     for (const [k, v] of Object.entries(明.补空)) {
+      if (原样 && (号码格 as readonly string[]).includes(k)) continue;
       if (现留[k as keyof typeof 现留] === v) 清[k] = null;
       // 已经空着（主号挪回「并」后电话格换空了）：本来就是补之前的样子，不算没还原
       else if (有值(现留[k as keyof typeof 现留])) 留.push({ 类: "联系人资料", id: 类叫(k), 原因: "合成之后被改过，保留现在的值" });
@@ -173,10 +188,15 @@ export async function 拆开一对(tx: Tx, 原文: string, 留id: string, 并id:
     await tx.contact.update({ where: { id: 留id }, data: { ...(电话回 ?? {}), ...清, ...(明.关键.留 && 现留.isPrimary ? { isPrimary: false } : {}) } });
   }
   const 号回: Record<string, string> = {};
-  for (const k of 号码格) {
+  const 占着话 = "这个号现在是别的客户的号码，没放回去，留空了";
+  if (原样) {
+    const 旧行 = 明.删掉.contactMethod as { id: string; kind: string; value: string }[];
+    const r = await 还原合成号码(tx, 单, 原样, 旧行, (格, 号) => 别家占着(tx, 格, 号, 并.customerId));
+    留.push(...r.没回, ...r.放不回.map((k) => ({ 类: "联系人资料", id: 类叫(k), 原因: 占着话 })));
+  } else for (const k of 号码格) {
     const v = 明.并原号[k];
     if (!有值(v) || 有值(并[k])) continue;
-    if (await 别家占着(tx, k, v, 并.customerId)) 留.push({ 类: "联系人资料", id: 类叫(k), 原因: "这个号现在是别的客户的号码，没放回去，留空了" });
+    if (await 别家占着(tx, k, v, 并.customerId)) 留.push({ 类: "联系人资料", id: 类叫(k), 原因: 占着话 });
     else 号回[k] = v;
   }
   await tx.contact.update({ where: { id: 并id }, data: { ...号回, deletedAt: null, ...(明.关键.并 ? { isPrimary: true } : {}) } });

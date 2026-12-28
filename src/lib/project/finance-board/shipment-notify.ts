@@ -5,6 +5,8 @@ import { 指定人们 } from "@/lib/enterprise/finance-people";
 import { 财务收件 } from "./finance-send";
 import type { 指定人岗位 } from "@/lib/enterprise/finance-people-core";
 import { notify } from "@/lib/enterprise/notify";
+import { 读组织 } from "@/lib/enterprise/org";
+import { 名字是号码, 通知里的客户名 } from "@/lib/enterprise/notice-mask";
 import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import type { 项目 } from "./shipment-write";
 import type { 发货收 } from "./states";
@@ -17,8 +19,30 @@ export const 岗位人 = (岗位: 指定人岗位, org: 组织 | null) => { cons
 export async function 发(p: 项目, 收: readonly string[], n: Parameters<typeof notify>[1]) {
   try { await 发项目通知(p, [...new Set(收)], n); } catch (e) { console.warn("[发货] 通知没发出：", e); }
 }
-export const 给岗位 = (收: readonly string[], p: 项目, 事: string, key: string) =>
-  发(p, 收, { kind: 发货待办通知种类, title: `客户「${p.customer.name}」${事}`, body: "请到「发货待办」处理。", link: "/shipping", key });
+/** 同一下既给负责人又给岗位时，岗位那条用这个键：去重按「人 + 键」，负责人兼发运的，同一个键后一条会被当重复丢掉（T-1428） */
+export const 岗位键 = (key: string) => `${key}:岗`;
+type 称呼用 = { id: string; name: string | null; shortName: string | null; customerNo: number | null };
+/** 标题里的客户：没填名称的写编号，不留空引号 */
+export const 发货叫客户 = (c: 称呼用 | null | undefined) => {
+  if (!c) return "一位客户";
+  const 名 = 通知里的客户名(c), 有名 = (c.name ?? "").trim() || (c.shortName ?? "").trim();
+  return 有名 && !名字是号码(有名) ? `客户「${名}」` : 名;
+};
+/** 正文：这次通知的岗位里有名单空着、由系统管理员代收的，写明为什么发给 TA、去哪设 */
+export const 发货正文 = (userId: string, org: 组织 | null, 岗位们: readonly 发货收[]) => {
+  const 岗 = (["生产", "发运"] as const).filter((k) => 岗位们.includes(k));
+  const 空 = 岗.filter((k) => !指定人们(k, org).length);
+  if (!空.length || !org || 岗.some((k) => 指定人们(k, org).includes(userId)) || !是系统管理员({ id: userId, role: "" }, org)) return "请到「发货待办」处理。";
+  const 名 = 空.map((k) => (k === "生产" ? "「生产管理名单」" : "「发运名单」")).join("和");
+  return `${名}还没有设人，所以先发给系统管理员。到「设置」的「特殊职责」里加上人，以后就直接发给他们。这一单请到「发货待办」处理。`;
+};
+/** 岗位们 = 这次发给哪几个岗位（写原因用）；有「管理员」= 有人点了请代办，和名单空不空无关 */
+export const 给岗位 = async (收: readonly string[], p: 项目, 事: string, key: string, 岗位们: readonly 发货收[]) => {
+  const org = await 读组织();
+  const 按正文 = new Map<string, string[]>();
+  for (const id of new Set(收)) { const 文 = 岗位们.includes("管理员") ? "有人在项目页点了「请系统管理员代办」。请到「发货待办」处理。" : 发货正文(id, org, 岗位们); 按正文.set(文, [...(按正文.get(文) ?? []), id]); }
+  for (const [body, 们] of 按正文) await 发(p, 们, { kind: 发货待办通知种类, title: `${发货叫客户(p.customer)}${事}`, body, link: "/shipping", key });
+};
 /** 通知谁照发货表那一格。财务那一份带客户名、项目名，先过「能看项目」 */
 export const 收件 = async (通知: readonly 发货收[], org: 组织 | null, p: 项目, 追款人?: string | null): Promise<string[]> => {
   const 财 = 通知.includes("财务") ? await 财务收件(org, 指定人们("财务", org), p.id) : [];

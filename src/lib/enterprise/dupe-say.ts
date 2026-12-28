@@ -25,6 +25,7 @@ export type 撞号说法结果 = { 话: string; 撞?: 撞号露出 };
 export async function 撞号说法详(
   依据: string, dup: 撞到的, 我: 谁 | null, 客户: string, 我id: string, 键?: { 类型: 撞号键类型; 值: string }, 入口?: string,
 ): Promise<撞号说法结果> {
+  const 企 = 企业版();
   // 公海里的（没人在跟）：同 撞号结论 那句，不露负责人、不提挂靠；我退回的另补一句（和 AI 建档、查重面板口径一致）
   if (dup.pool) {
     const 结论 = await 撞号结论(prisma, [dup.id], 我id, 我);
@@ -34,16 +35,20 @@ export async function 撞号说法详(
   const 找谁 = await 离职负责人找谁(dup.salesOwnerId);
   // 查重提示里的客户名用 全称或显名（11-19 口径：有全称照旧写全称）
   const 名 = 全称或显名(dup);
-  if (看得到(dup, 我)) return { 话: `${依据} 已存在（${名}），请勿重复录入${找谁 ? `；${离职负责人说法(找谁)}` : ""}` };
+  if (看得到(dup, 我)) {
+    // 撞上自己名下的号码也带确认卡（写明理由另建，T-1438）；名字键 撞上客户 回 null
+    const 自己 = 企 && 键 && dup.salesOwnerId === 我id ? await 撞上客户(我id, 我 ?? null, 键.类型, 键.值, dup.id, "拦截", 入口) : null;
+    return { 话: `${依据} 已存在（${名}），请勿重复录入${找谁 ? `；${离职负责人说法(找谁)}` : ""}`, ...(自己 ? { 撞: 自己 } : {}) };
+  }
   // 看不到的客户不写客户名（和撞号面板一致）；负责人写成同一套「姓名 · 级别 · 状态」（F-060，P-挂靠-01）
   const 露 = dup.salesOwnerId ? await 露出负责人(dup.salesOwnerId) : null;
   const 谁说 = 露 ? 负责人一行(露) : 负责人显示名(dup.salesOwner?.name ?? "同事");
   // 企业版：记撞号台账、带回 撞，弹窗摆「申请挂靠」（和号码撞上同一个函数）
-  const 撞 = 企业版() && 键 ? await 撞上客户(我id, 我 ?? null, 键.类型, 键.值, dup.id, "拦截", 入口) : null;
+  const 撞 = 企 && 键 ? await 撞上客户(我id, 我 ?? null, 键.类型, 键.值, dup.id, "拦截", 入口) : null;
   const 带 = 撞 ? { 撞 } : {};
   if (找谁) return { 话: `${依据} 已是同事名下的${客户}（${谁说}），请勿重复录入；${离职负责人说法(找谁)}`, ...带 };
   // 带回了撞（界面摆确认卡）才指向确认卡；没带（无卡场景，E-850 同单）说请找负责人
-  return { 话: 同事撞号说法(依据, 谁说, 客户, 企业版() && !!撞), ...带 };
+  return { 话: 同事撞号说法(依据, 谁说, 客户, 企 && !!撞), ...带 };
 }
 
 export async function 撞号说法(依据: string, dup: 撞到的, 我: 谁 | null, 客户: string, 我id: string): Promise<string> {

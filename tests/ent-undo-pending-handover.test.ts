@@ -192,7 +192,7 @@ describe("撤销公海领取 / 分配", () => {
   const 在公海 = async (c: string) => !!(await raw.customerPool.findUnique({ where: { customerId: c } }));
   const 回执 = <R extends { ok: boolean }>(r: R) => { if (!r.ok) throw new Error(JSON.stringify(r)); return r as Extract<R, { ok: true }>; };
 
-  it("领取：发起了移交的那一位不撤、写原因，其余照撤", async () => {
+  it("[P-转-67] 领取：发起了移交的那一位不撤、写原因，其余照撤", async () => {
     const [a, b] = await 进公海(2);
     const r = 回执(await 以(乙, () => 领取([a, b])));
     await 移交成(a);
@@ -242,7 +242,7 @@ describe("撤销线索公海分配（客户整包出公海，T-0931）", () => {
     ...(await Promise.all([x.p, x.p2].map(async (id) => !!(await raw.project.findUniqueOrThrow({ where: { id } })).pooledAt))),
   ];
 
-  it("分到的人已发起移交：客户和两个项目都不动、写原因；移交撤回后能整包撤", async () => {
+  it("[P-转-67] 分到的人已发起移交：客户和两个项目都不动、写原因；移交撤回后能整包撤", async () => {
     const { 们: [x], 撤 } = await 整包分配(1);
     await 移交成(x.c);
     const r = await 撤();

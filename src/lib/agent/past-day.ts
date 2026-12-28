@@ -11,13 +11,17 @@ const 不加年 = new AsyncLocalStorage<true>();
 export const 按旧聊天拟 = <T>(跑: () => T): T => 不加年.run(true, 跑);
 export const 在旧聊天里 = (): boolean => !!不加年.getStore();
 
+/** 飞书打字发的待办：清掉过去日子时把原日子记在卡上，卡片好说明这条没记（T-1471） */
+const 留过期 = new AsyncLocalStorage<true>();
+export const 记过期 = <T>(跑: () => T): T => 留过期.run(true, 跑);
+
 /** 计划落在北京哪一天：只写了日期的照字面，带时刻的换成北京日；没填 = 空串 */
 const 计划日 = (v: unknown): string => (typeof v !== "string" || !v ? "" : /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : (时刻转北京墙钟(new Date(v))?.slice(0, 10) ?? ""));
 
 /** 同一位客户同一天已经拟过下次计划（T-1364：不同日期的事各留一张，同一件事说两遍仍只一张） */
 export function 同天计划卡<T extends object>(已有: readonly T[], 卡: object): T | undefined {
-  const 新 = 卡 as { customerId?: unknown; plannedAt?: unknown };
-  return 已有.find((x) => { const p = x as { kind?: unknown; customerId?: unknown; plannedAt?: unknown }; return p.kind === "add_plan" && p.customerId === 新.customerId && 计划日(p.plannedAt) === 计划日(新.plannedAt); });
+  const 新 = 卡 as { customerId?: unknown; plannedAt?: unknown; 过期日?: unknown };
+  return 已有.find((x) => { const p = x as { kind?: unknown; customerId?: unknown; plannedAt?: unknown; 过期日?: unknown }; return p.kind === "add_plan" && p.customerId === 新.customerId && 计划日(p.plannedAt || p.过期日) === 计划日(新.plannedAt || 新.过期日); });
 }
 
 export function 去过期日子<T extends object>(卡: T, 今天 = dayjs()): { 卡: T; 注?: string } {
@@ -30,5 +34,5 @@ export function 去过期日子<T extends object>(卡: T, 今天 = dayjs()): { �
   const 明年 = `${Number(那天.slice(0, 4)) + 1}${那天.slice(4)}`;
   const 隔几天 = dayjs(明年).diff(dayjs(今日), "day");
   if (!不加年.getStore() && 明年 >= 今日 && 隔几天 <= 180) return { 卡: { ...卡, plannedAt: plannedAt.replace(/^\d{4}/, (y) => String(Number(y) + 1)) }, 注: `计划日期的年份已改正为 ${明年}；回答里照这个日期说` };
-  return { 卡: { ...卡, plannedAt: "" }, 注: `计划日期 ${那天.slice(5)} 早于今天，卡上的时间已清空、让人在卡上补；回答里照实这么说，问一句指的是哪一天` };
+  return { 卡: { ...卡, plannedAt: "", ...(留过期.getStore() ? { 过期日: plannedAt } : {}) }, 注: `计划日期 ${那天.slice(5)} 早于今天，卡上的时间已清空、让人在卡上补；回答里照实这么说，问一句指的是哪一天` };
 }

@@ -340,7 +340,7 @@ describe("驳回恢复申请（E-599 二）", () => {
     expect(await 有待驳回申请(客户id)).toBe(false);
   });
 
-  it("驳回后同一人再点申请：说已被驳回，不再发给管理员", async () => {
+  it("[P-公海-37] 驳回后同一人再点申请：说已被驳回，不再发给管理员", async () => {
     await 申请();
     当(管, "老板", "ADMIN");
     await 驳回恢复申请(客户id, "不予恢复");
@@ -488,7 +488,7 @@ describe("开着按组织看客户：申请、驳回、恢复互相认得（T-08
     expect(await 申请()).toMatchObject({ 提示: 申请话.已申请过 });
   });
 
-  it("回收站副手恢复：申请人照样收到「已恢复」", async () => {
+  it("[P-公海-37] 回收站副手恢复：申请人照样收到「已恢复」", async () => {
     const 副 = (await prisma.user.create({ data: { email: "deputy", name: "小副", title: "", role: "SALES", password: "x" } })).id;
     await prisma.entMember.create({ data: { userId: 副, bizRole: "sales_mgr" } });
     await setSetting(回收站副手键, [副]);
@@ -537,7 +537,7 @@ describe("开着按组织看客户：申请、驳回、恢复互相认得（T-08
     }
   };
 
-  it.each([["已被驳回", true], ["一直没人办", false]])("[T-0946] 超过 30 天的旧申请（%s），同一人又申请：只有新的那条有「驳回」，点旧条驳不到新申请", async (_名, 驳过) => {
+  it.each([["已被驳回", true], ["一直没人办", false]])("[T-0946] [P-公海-37] 超过 30 天的旧申请（%s），同一人又申请：只有新的那条有「驳回」，点旧条驳不到新申请", async (_名, 驳过) => {
     await 申请();
     const [旧] = await 铃铛申请们();
     if (驳过) expect(await 驳回恢复申请(客户id, "不予恢复")).toMatchObject({ ok: true });

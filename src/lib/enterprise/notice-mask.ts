@@ -426,6 +426,14 @@ export function 通知里的客户名(c: { name: string | null | undefined; shor
   return 名字号打码(通知文字打码(name)); // 名字里的号按名字那一套再过一遍，和页面打得一样（T-1099）
 }
 
+/** 项目名空着时写客户叫法；有名字原样 */
+export const 通知里的项目名 = (name: string | null | undefined, c: Parameters<typeof 通知里的客户名>[0] | null | undefined): string =>
+  name?.trim() ? name : c ? 通知里的客户名(c) : "线索";
+
+/** 下一步只剩标点、虚字的当没写（通知里不拼那一段）；有话原样 */
+export const 下一步有话 = (t: string | null | undefined): string =>
+  t && t.replace(/[\p{P}\p{S}\s的了吧啊呢吗哦嗯呀哈么呗啦]/gu, "") ? t : "";
+
 /** 撞号台账的键写进通知：手机号打码，邮箱只留头一个字和域名，其余（微信、旺旺 ID、客户名）照文字打码 */
 export function 撞的写法(keyType: string, keyValue: string): string {
   const v = (keyValue ?? "").trim();

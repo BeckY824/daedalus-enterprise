@@ -229,3 +229,22 @@ describe("待手工退回超过 3 个工作日没处理：提醒系统管理员�
     expect(await 退回提醒们(老板.id)).toHaveLength(1);
   });
 });
+
+describe("异议通知里的公海客户名（T-1211）", () => {
+  it("发通知时在公海：号码样的名字对裁定人、系统管理员都打码；私海照旧", async () => {
+    await 一条待裁("2000-03-06T10:00:00");
+    const 行 = (await prisma.entTransferObjection.findMany())[0];
+    await prisma.entTransferObjection.update({ where: { id: 行.id }, data: { targetName: "62345678" } });
+    const 全部 = async () => (await prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: "objection-remind:" } } })).map((n) => `${n.title}\n${n.body}`);
+    await 钟上待裁提醒(北京("2000-03-24T09:00:00"));
+    const 私 = await 全部();
+    expect(私.length).toBeGreaterThan(0);
+    expect(私.every((t) => t.includes("「62345678」"))).toBe(true);
+    await prisma.entNotice.deleteMany({});
+    await prisma.customerPool.create({ data: { customerId: 行.customerId } });
+    await 钟上待裁提醒(北京("2000-03-31T09:00:00"));
+    const 公 = await 全部();
+    expect(公.length).toBeGreaterThan(0);
+    expect(公.some((t) => t.includes("62345678"))).toBe(false);
+  });
+});

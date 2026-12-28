@@ -40,7 +40,7 @@ import { 滚到并闪 } from "@/lib/flash";
 import 失效复制钮 from "@/components/LoginExpiredCopy";
 import { 失效带字话, 失效话 } from "@/lib/login-expired";
 
-const 去处按钮: Record<窗外去处, string> = { 沟通: "新增沟通", 附件: "去项目附件", 回款: "去回款", 线索验证: "打开线索验证", 客户: "去客户页", 建议价: "去参考底价卡" };
+const 去处按钮: Record<窗外去处, string> = { 沟通: "新增沟通", 附件: "去项目附件", 回款: "去回款", 线索验证: "打开线索验证", 客户: "去客户页", 建议价: "去参考底价" };
 const 灰字: CSSProperties = { color: "var(--text-muted)", fontSize: "var(--dt-aux, 12px)", overflowWrap: "anywhere" };
 const 满宽: CSSProperties = { width: "100%" };
 

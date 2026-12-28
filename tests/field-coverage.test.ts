@@ -530,6 +530,12 @@ const 派生: Record<string, Record<string, string>> = {
     result: "写到哪条记录，同上；整张卡走完后补记撤销凭据",
     at: "写成时刻；撤销成功整行删",
   },
+  EntTenure: {
+    userId: "哪位成员，停用 / 恢复 / 改入职日期时系统写",
+    startAt: "这段从哪天在职，恢复确认框（默认当天）或成员资料里填；空 = 没填",
+    endAt: "停用那一刻，系统打上",
+    byUserId: "办停用 / 恢复、改日期的人，当前登录账号",
+  },
   EntAiHit: {
     key: "频控键（用户 / 网关账号），放行时打上",
     at: "放行时刻（毫秒），放行时打上；只增不改，过窗口的行由下一次放行顺手清",
@@ -753,7 +759,7 @@ const 派生: Record<string, Record<string, string>> = {
   EntPlatformSettle: { invoicedAmount: "这一批开了多少票，财务填", openingBalance: "期初差额，第一批由财务选少付 / 多付再填正数", discountConfirmedById: "做这一步的人，当前登录账号", discountConfirmedAt: "那一刻，系统写", platform: "平台名，人填", batchNo: "平台上的结算单号，可空", currency: "这一批的币种，建的时候定", discountAmount: "优惠 / 平台扣款，单列一行；≥ 0", discountNote: "优惠 / 平台扣款，单列一行；≥ 0", note: "优惠 / 平台扣款，单列一行；≥ 0", status: "待核 | 已结清 | 已作废", createdById: "做这一步的人，当前登录账号", settledById: "做这一步的人，当前登录账号", settledAt: "那一刻，系统写", voidedById: "做这一步的人，当前登录账号", voidedAt: "那一刻，系统写", voidReason: "财务点「按实际到账结清」" },
   EntPlatformSettleItem: { settleId: "挂哪个，建的时候定", projectId: "挂哪个，建的时候定", orderAmount: "进批次那一刻的订单金额；币种同批次", returnAmount: "部分退货的金额，负责人或财务填", returnById: "做这一步的人，当前登录账号", returnConfirmedById: "做这一步的人，当前登录账号", returnConfirmedAt: "那一刻，系统写" },
   EntPlatformReceipt: { settleId: "挂哪个，建的时候定", amount: "这一次到了多少，登记时填", currency: "同批次的币种", paidAt: "到账那天，登记时填", receiptNo: "回单流水号，查重用", note: "说明，可空", createdById: "做这一步的人，当前登录账号", confirmedById: "做这一步的人，当前登录账号", confirmedAt: "那一刻，系统写", voidedById: "做这一步的人，当前登录账号", voidedAt: "那一刻，系统写", voidReason: "登错作废的原因" },
-  EntShipment: { adminAsked: "请系统管理员代办，点的时候写", adminAskedById: "谁点的，当前登录账号", adminAskedAt: "那一刻，系统写", adminDoneById: "代办的系统管理员，当前登录账号", projectId: "挂哪个，建的时候定", seq: "这个项目的第几批，从 1 起", content: "这一批发什么，自由文字", status: "待备货 | 已备好 | 待放行 | 已放行 | 不同意 | 已安排 | 已发货 | 已签收 | 已取消", readyById: "做这一步的人，当前登录账号", readyAt: "那一刻，系统写", requestedById: "做这一步的人，当前登录账号", requestedAt: "那一刻，系统写", expectedAt: "② 负责人点「需要发货」：期望时间、自提 | 叫车", method: "② 负责人点「需要发货」：期望时间、自提 | 叫车", address: "② 负责人点「需要发货」：期望时间、自提 | 叫车", receiverName: "收货人，负责人申请时填", receiverPhone: "收货电话，负责人申请时填", verdict: "③ 财务结论：同意 | 先发 | 不同意（先发 = 款没到同意先发，不同意要写原因）", verdictById: "做这一步的人，当前登录账号", verdictAt: "那一刻，系统写", verdictReason: "③ 财务结论：同意 | 先发 | 不同意（先发 = 款没到同意先发，不同意要写原因）", owedAmount: "先发时写：欠多少、约定付款日、谁追", owedCurrency: "先发时写：欠多少、约定付款日、谁追", promisedPayAt: "先发时写：欠多少、约定付款日、谁追", chasedById: "做这一步的人，当前登录账号", arrangedById: "做这一步的人，当前登录账号", arrangedAt: "那一刻，系统写", pickupAt: "④ 发运叫好车 / 自提告诉生产：几点到、车辆说明、谁安排的", arrangeNote: "④ 发运叫好车 / 自提告诉生产：几点到、车辆说明、谁安排的", trackingNo: "物流单号；自提免填", withdrawnById: "做这一步的人，当前登录账号", withdrawnAt: "那一刻，系统写", withdrawReason: "出车前撤回：最近一次谁、什么时候、原因", shippedById: "做这一步的人，当前登录账号", shippedAt: "那一刻，系统写", signedById: "做这一步的人，当前登录账号", signedAt: "那一刻，系统写", cancelledById: "做这一步的人，当前登录账号", cancelledAt: "那一刻，系统写", cancelReason: "签收由负责人点", createdById: "做这一步的人，当前登录账号" },
+  EntShipment: { returnedAt: "客户退回那一刻，记退回时系统写、去掉退回时清空", returnedById: "谁记的退回，当前登录账号", returnReason: "退回原因，发货卡点「客户退回」时填", adminAsked: "请系统管理员代办，点的时候写", adminAskedById: "谁点的，当前登录账号", adminAskedAt: "那一刻，系统写", adminDoneById: "代办的系统管理员，当前登录账号", projectId: "挂哪个，建的时候定", seq: "这个项目的第几批，从 1 起", content: "这一批发什么，自由文字", status: "待备货 | 已备好 | 待放行 | 已放行 | 不同意 | 已安排 | 已发货 | 已签收 | 已取消", readyById: "做这一步的人，当前登录账号", readyAt: "那一刻，系统写", requestedById: "做这一步的人，当前登录账号", requestedAt: "那一刻，系统写", expectedAt: "② 负责人点「需要发货」：期望时间、自提 | 叫车", method: "② 负责人点「需要发货」：期望时间、自提 | 叫车", address: "② 负责人点「需要发货」：期望时间、自提 | 叫车", receiverName: "收货人，负责人申请时填", receiverPhone: "收货电话，负责人申请时填", verdict: "③ 财务结论：同意 | 先发 | 不同意（先发 = 款没到同意先发，不同意要写原因）", verdictById: "做这一步的人，当前登录账号", verdictAt: "那一刻，系统写", verdictReason: "③ 财务结论：同意 | 先发 | 不同意（先发 = 款没到同意先发，不同意要写原因）", owedAmount: "先发时写：欠多少、约定付款日、谁追", owedCurrency: "先发时写：欠多少、约定付款日、谁追", promisedPayAt: "先发时写：欠多少、约定付款日、谁追", chasedById: "做这一步的人，当前登录账号", arrangedById: "做这一步的人，当前登录账号", arrangedAt: "那一刻，系统写", pickupAt: "④ 发运叫好车 / 自提告诉生产：几点到、车辆说明、谁安排的", arrangeNote: "④ 发运叫好车 / 自提告诉生产：几点到、车辆说明、谁安排的", trackingNo: "物流单号；自提免填", withdrawnById: "做这一步的人，当前登录账号", withdrawnAt: "那一刻，系统写", withdrawReason: "出车前撤回：最近一次谁、什么时候、原因", shippedById: "做这一步的人，当前登录账号", shippedAt: "那一刻，系统写", signedById: "做这一步的人，当前登录账号", signedAt: "那一刻，系统写", cancelledById: "做这一步的人，当前登录账号", cancelledAt: "那一刻，系统写", cancelReason: "签收由负责人点", createdById: "做这一步的人，当前登录账号" },
   EntProjectContract: {
     projectId: "挂哪个项目，建的时候定", contractNo: "合同号，建的时候填（可空）", kind: "主合同 / 补充协议，建的时候选", amount: "金额，补充协议可正可负，建的时候填",
     currency: "币种，建的时候选", status: "生效 / 作废，作废时系统改", createdById: "谁建的，当前登录账号", voidedAt: "作废那一刻，系统写", voidedById: "谁作废的，当前登录账号",
@@ -1073,6 +1079,10 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
     },
   },
   Project: {
+    signOwnerId: {
+      写入方: ["src/lib/project/sign-owner.ts", "src/lib/enterprise-import/project-target.ts"],
+      说明: "签约负责人（迁移 20261228120000，T-1487）：进订单那一刻系统写当时的负责人，划出订单清空",
+    },
     poolPrevOwnerId: {
       写入方: ["src/lib/project/db.ts", "src/lib/enterprise/pool-prev-owner-backfill.ts"],
       说明: "最近一次放进公海时的原负责人（迁移 20261203220000，E-417 包 1）：和 pool-release 留痕同一笔事务写（project/db.ts 记放回人，导入、离职、客户连带都走它），出公海不清；老数据由 scripts/pool-prev-owner-backfill.ts 回填",

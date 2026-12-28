@@ -199,7 +199,7 @@ describe("回收站列表与恢复", () => {
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: 张三 } })).lastFollowAt).not.toBeNull();
   });
 
-  it("P-删-09 恢复项目归客户现负责人；客户在客户公海就拦", async () => {
+  it("P-删-09 恢复项目归删除前的负责人（T-1437）；客户在客户公海就拦", async () => {
     await 补二期();
     expect(await 删项目({ id: 老板, role: "ADMIN" }, 项目)).toMatchObject({ ok: true });
     // 删了以后客户转给销售经理
@@ -215,9 +215,8 @@ describe("回收站列表与恢复", () => {
     await prisma.customerPool.delete({ where: { customerId: 张三 } });
     expect(await 恢复({ id: 老板, role: "ADMIN" }, "Project", 项目)).toMatchObject({ ok: true });
     const p = await prisma.project.findUniqueOrThrow({ where: { id: 项目 } });
-    expect(p.ownerId).toBe(销售经理);
-    const 痕 = await prisma.projectNodeLog.findFirst({ where: { projectId: 项目, kind: "transfer" } });
-    expect(痕).toMatchObject({ fromOwnerId: 销售, toOwnerId: 销售经理 });
+    expect(p.ownerId).toBe(销售);
+    expect(await prisma.projectNodeLog.count({ where: { projectId: 项目, kind: "transfer" } })).toBe(0);
   });
 
   it("P-删-09 客户负责人没变：恢复后负责人照旧、不留转让痕", async () => {

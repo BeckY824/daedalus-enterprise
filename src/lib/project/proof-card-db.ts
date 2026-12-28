@@ -20,6 +20,8 @@ import { 核对话of, type 凭证卡数据, type 发票卡条, type 回款凭证
 import type { 合同项目 } from "./contracts-db";
 import { 发票识别开着 } from "./invoice-ocr-switch";
 import { 外贸项目 } from "./foreign-line";
+import { 到账截图开着 } from "./receipt-ocr-switch";
+import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 最近改金额们 } from "./invoice-change";
 
 type 项目 = 合同项目 & { id: string; currency: string; contractCurrency: string | null; invoicedAmount: number | null; settleStatus?: string | null };
@@ -71,6 +73,7 @@ export async function 凭证卡数据of(me: 谁 & { id: string }, org: 组织 | 
     项[r.id] = { 已确认: 回款已确认(r), 确认人: 名(r.confirmedById), 确认时刻: r.confirmedAt?.toISOString() ?? null, 凭证数: 数, 有效凭证数: 有效数, 没凭证: r.noProofKind, 欠凭证: 还欠凭证(r, 有效数), ...(重号.has(r.id) ? { 重号话: 重号.get(r.id) } : {}) };
   }
   const 平台单 = 财务板块开着() && !!(await prisma.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { platformOrder: true } }))?.platformOrder;
+  const 截图开 = 到账截图开着() && !(await 正在切换视图());
   return {
     发票卡: {
       ...(原因填写开着() ? { 原因门槛: await 读原因门槛() } : {}),
@@ -78,7 +81,7 @@ export async function 凭证卡数据of(me: 谁 & { id: string }, org: 组织 | 
       能写: 能写权 && 确认后放, 锁话: 能写权 && !确认后放 ? 结算确认后不能改发票话 : null,
       默认币, 识别开: 发票识别开着() && !(await 外贸项目(prisma, p.id)), 有有效发票: 口径.发票录金额 && 合.来源 === "发票", 结算已确认: p.settleStatus === "已确认", 我: { id: me.id, 系统管理员: 系管 },
     },
-    回款: { ...(原因填写开着() ? { 原因门槛: await 读原因门槛() } : {}), 各笔: 项, 能确认: 能确认回款(me, org, p), 能撤销: 能撤销回款确认(me, org, p), 能传: 能传回款凭证(me, org, p), 能管回款: 能改项目 || 能确认回款(me, org, p), 我: { id: me.id, 系统管理员: 系管 }, ...(平台单 ? { 平台单: true as const } : {}), ...(财务板块开着() ? { 板块: true as const } : {}) },
+    回款: { ...(原因填写开着() ? { 原因门槛: await 读原因门槛() } : {}), 各笔: 项, 能确认: 能确认回款(me, org, p), 能撤销: 能撤销回款确认(me, org, p), 能传: 能传回款凭证(me, org, p), 能管回款: 能改项目 || 能确认回款(me, org, p), 我: { id: me.id, 系统管理员: 系管 }, ...(平台单 ? { 平台单: true as const } : {}), ...(财务板块开着() ? { 板块: true as const } : {}), ...(截图开 ? { 到账截图: true as const } : {}) },
   };
 }
 

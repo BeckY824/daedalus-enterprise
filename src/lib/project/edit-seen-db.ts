@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器, 教练文字打码 } from "@/lib/enterprise/name-mask";
 import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 同组, type 看到值 } from "./edit-seen";
@@ -18,10 +18,12 @@ export async function 说撞车(
   me: { id: string }, projectId: string, 撞: { 键: string[]; 现: 看到值; 在公海: boolean }, 字段名: Record<string, string>,
 ): Promise<{ error: string; 撞: 撞了 }> {
   const 现: 看到值 = { ...撞.现 };
-  for (const k of ["remark", "painPoints", "dealDemand"]) if (typeof 现[k] === "string") 现[k] = 公海文字打码(现[k] as string, 撞.在公海);
-  if (typeof 现.name === "string") {
-    const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } });
-    现.name = (await 名字打码器(me.id)).名(公海名打码(现.name, 撞.在公海), p?.customerId);
+  const 文 = ["remark", "painPoints", "dealDemand"].filter((k) => typeof 现[k] === "string");
+  if (文.length || typeof 现.name === "string") {
+    const 客 = (await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } }))?.customerId, 打 = await 名字打码器(me.id);
+    // 备注、需求、痛点：公海的、教练看别人客户的都打，和项目页一样
+    for (const k of 文) 现[k] = 教练文字打码(打, 公海文字打码(现[k] as string, 撞.在公海), 客 ?? "");
+    if (typeof 现.name === "string") 现.name = 打.名(公海名打码(现.name, 撞.在公海), 客);
   }
   const 记 = await 看全部(() => prisma.auditLog.findMany({
     where: { entity: "Project", entityId: projectId, action: "update", summary: { startsWith: "编辑项目" } },

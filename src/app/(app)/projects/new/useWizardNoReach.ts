@@ -5,9 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { useNoReach } from "@/components/NoReachField";
 import { 附件of } from "@/lib/follow-attach-kind";
 import type { 没联系上须知 } from "@/lib/enterprise/no-reach-core";
+import { 现看到的版, 存后换版 } from "@/lib/project/next-step-ver";
 import { 项目沟通须知 } from "../actions";
 
 type 结果 = { ok: boolean; error?: string };
+/** 同事刚改过下一步的那句（T-1472） */
+const 撞上的 = (r: unknown) => (r && typeof r === "object" && "撞上话" in r && typeof r.撞上话 === "string" ? r.撞上话 : null);
 
 export function useWizardNoReach(x: {
   /** 只记到现有项目时选中的那个；别的路不给 */
@@ -25,6 +28,11 @@ export function useWizardNoReach(x: {
     void 项目沟通须知(项目id).then((r) => { if (!废) set问到({ id: 项目id, 须知: r.ok && r.能记 ? r.没联系上 ?? null : null }); }).catch(() => {});
     return () => { 废 = true; };
   }, [项目id, 有通话记录, 重问]);
+  // 选中那一刻项目上的下一步（T-1472，只有指纹）：存请求本身，选完马上点保存也等得到；没取到 = 不带，照旧
+  const 版请 = useRef<{ id: string; 版: Promise<string | null | undefined> } | null>(null);
+  useEffect(() => {
+    版请.current = 项目id ? { id: 项目id, 版: 项目沟通须知(项目id).then((r) => (r?.ok && r.能记 ? r.下一步版 : undefined)).catch(() => undefined) } : null;
+  }, [项目id]);
   const 顺 = useNoReach({
     键: 项目id ? "向导" : undefined, 须知: 有通话记录 && 问到 && 问到.id === 项目id ? 问到.须知 : null,
     重读: () => set重问((n) => n + 1), 有凭据: !!(附.录音通话 || 附.图片), 有通话记录, 下一步: x.下一步,
@@ -40,12 +48,14 @@ export function useWizardNoReach(x: {
   return {
     顺,
     /** 包住保存：带上选的；被拒的那句写在二选一 / 时间格下面了，回空串免得底栏再写一遍 */
-    async 记<T extends 结果>(写: (入参: ReturnType<typeof 顺.入参>) => Promise<T>): Promise<T> {
-      const r = await 写(顺.入参());
+    async 记<T extends 结果>(写: (入参: ReturnType<typeof 顺.入参>, 下一步版: string | undefined) => Promise<T>): Promise<T> {
+      const 请 = 版请.current, 页面的 = await 请?.版;
+      const r = await 写(顺.入参(), 请 ? 现看到的版(请.id, 页面的) : undefined);
+      if (请 && r.ok) 存后换版(请.id, 页面的, r);
       回来的.current = r;
       return !r.ok && 顺.收错(r.error) ? { ...r, error: "" } : r;
     },
     /** 记上以后要说的那几句；附件没传上（传话）就不说「先不转走」 */
-    好话: (传话: string | null) => [传话, 顺.回执(回来的.current, !传话)].filter(Boolean).join("；") || null,
+    好话: (传话: string | null) => [传话, 撞上的(回来的.current), 顺.回执(回来的.current, !传话)].filter(Boolean).join("；") || null,
   };
 }

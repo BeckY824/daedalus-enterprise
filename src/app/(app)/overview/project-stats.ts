@@ -10,7 +10,7 @@ import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 清订�
 import { bucketOf, 刻度们, type 粒度 } from "./data";
 import { 项目漏斗of, type 漏斗格 } from "./funnel";
 import { 不算补建, 不进统计, 历史分析来源, 留痕不算历史分析, 并条件 } from "@/lib/project/system-created";
-import { 批次条件, 读批次, 批次参数, 批次下拉项, type 批次筛 } from "@/lib/project/import-batch";
+import { 批次条件, type 批次筛 } from "@/lib/project/import-batch";
 import { 后售客户片段 } from "@/lib/project/after-sale";
 import { 合计金额, 本位币份, 待核算数, 合计金额列of, 按展示金额分组, 展示外币条件, 带合同行的外币个数, 订单展示金额含来源, 无合同单条件of, 结算金额列, 订单取结算条件, type 带别币金额 } from "@/lib/project/order-amount";
 import { 多合同开着 } from "@/lib/project/contracts-switch";
@@ -21,7 +21,7 @@ import { 线索流失细分详, 细分候选行 } from "@/lib/enterprise/lost-sp
 import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
 import { 隐藏潜客培育开着 } from "@/lib/project/first-node-db";
 import { 在跟口径, 统计起算条件 } from "@/lib/enterprise/stats-start"; import { 限线公海数 } from "@/lib/enterprise/pool-open-count";
-import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats"; import { 订单落段, 按签约日落, 并入老订单 } from "@/lib/project/sign-date-db";
+import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats"; import { 订单落段, 按签约日落, 并入老订单 } from "@/lib/project/sign-date-db"; import { 签约归谁 } from "@/lib/project/sign-owner"; import { 签约取数, 签约算这些人的 } from "@/lib/project/sign-stats-db";
 
 /**
  * 企业版只用项目时「数据」页的数（10-26 用户：「「数据」页改成按项目统计」，线索 / 商机 / 订单是项目的三大阶段）。
@@ -491,7 +491,7 @@ export function 加总一段(
  *   转商机 / 转订单：这一段里有一次从线索进商机 / 从商机进订单的节点变更（一个项目只数一次，来回改不重复算）
  *   成功交付 / 线索流失 / 丢单 / 异常状态：现在是这个结局、结束在这一段（closedAt）——后来又恢复了的不算
  *     「成功交付」这一格 = 订单走成的（企业版叫 交付结清，库里旧名也认，见 是交付），键名不改
- * 按人拆按项目现在的负责人，不是当时的。只看（P15）也按现在的负责人筛。
+ * 按人拆按项目现在的负责人，不是当时的。只看（P15）也按现在的负责人筛。只有转订单例外（T-1487）：算签约那天的负责人，之后怎么转都不变。
  * 批次（11-19，import-batch.ts）：只看 / 排掉某一批，新建、转商机 / 转订单、结局都只数这些项目；补建的照旧不进新建（选只看补建批次 = 0）
  * 后售培育（11-25，P-界面-65）：只有线索瀑布拆一行（后售那片，同 项目现在）；新建、走势、按人、漏斗不拆
  */
@@ -506,8 +506,10 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
   // 同 项目现在：按人看时公海里的不算在谁头上（线索瀑布除外，它要数退回公海的）
   const 负责 = 只看 === undefined ? {} : await 这些人的(只看);
   const 谁 = 只看 === undefined ? {} : { ownerId: 负责人是(只看), ...项目不在公海 };
+  const 签约谁 = 只看 === undefined ? undefined : 签约算这些人的(只看);
+  const 签 = 签约取数(只看 !== undefined);
   const 新条件 = 并条件({ createdAt: 段, ...负责, ...不算补建 }, 批, 起算);
-  const [新全, 变, 结原, 后售的, 流失] = await Promise.all([
+  const [新全, 转商机们, 转订单们, 结原, 后售的, 流失] = await Promise.all([
     prisma.project.findMany({
       where: 新条件,
       select: { id: true, ownerId: true, createdAt: true, phase: true, node: true, result: true, pooledAt: true },
@@ -515,13 +517,22 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
     // 历史分析回填约定不写节点变更；万一写了（留痕人 = 历史分析留痕人）、或项目是历史分析的，都不算转商机 / 转订单（system-created.ts）
     prisma.projectNodeLog.findMany({
       where: {
-        kind: "node", OR: [{ fromPhase: "线索", toPhase: "商机", at: 段 }, { fromPhase: "商机", toPhase: "订单", AND: [订单落段(段)] }],
+        kind: "node", fromPhase: "线索", toPhase: "商机", at: 段,
         userId: 留痕不算历史分析.userId,
         project: 并条件(留痕不算历史分析.project, 只看 === undefined ? undefined : 谁, 批, 起算),
       },
-      select: { projectId: true, fromPhase: true, at: true, project: { select: { ownerId: true, result: true, signDate: true } } },
+      select: { projectId: true, fromPhase: true, at: true, project: { select: { ownerId: true, signOwnerId: true, result: true, signDate: true } } },
       orderBy: { at: "asc" },
-    }).then((rs) => rs.map(按签约日落)).then((rs) => 并入老订单(rs, from, to, 并条件(只看 === undefined ? undefined : 谁, 批, 起算))), // 193：老订单补了签约日期也进转订单
+    }),
+    签.库.projectNodeLog.findMany({
+      where: {
+        kind: "node", fromPhase: "商机", toPhase: "订单", AND: [订单落段(段)],
+        userId: 留痕不算历史分析.userId,
+        project: 并条件(留痕不算历史分析.project, 签.没删, 签约谁, 批, 起算),
+      },
+      select: { projectId: true, fromPhase: true, at: true, project: { select: { ownerId: true, signOwnerId: true, result: true, signDate: true } } },
+      orderBy: { at: "asc" },
+    }).then((rs) => rs.map(按签约日落)).then((rs) => 并入老订单(rs, from, to, 并条件(签.没删, 签约谁, 批, 起算), 签.库)), // 193：老订单补了签约日期也进转订单
     // 结局按 closedAt 落段：历史分析回填的 closedAt 是当年的时间，不算（不然 2022–25 年各月凭空多出流失、丢单）
     prisma.project.findMany({ where: 并条件({ result: { not: null }, closedAt: 段, ...谁, ...不进统计 }, 批, 起算), select: { id: true, ownerId: true, result: true, closedAt: true, amountPending: true, ...合计金额列of(开) } }).then((rs) => 换合同合计(rs)), // T-1034：多合同开着取合同合计（一句，不逐行）；关着原样
     // 线索瀑布的后售培育那行（后售行名）：这一段新建的里落在 后售那片 的（线索 · 潜客培育这一格、有没有结局都算，同 项目现在），条件版一句取 id、不按行查
@@ -529,6 +540,7 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
     // 线索瀑布的流失拆项目合并 / 重复线索 / 判无效（P-界面-66，同 项目现在）
     流失去向们(新条件),
   ]);
+  const 变 = [...转商机们, ...转订单们];
   // E-1266：市场管理 / 渠道运营看的人：这一段结了的里公海的、下级建别人负责的，个数照算、交付金额记 0
   const 遮名单 = 看的人 ? await 新增金额遮名单(看的人) : null;
   const 遮们 = 遮名单 ? await 展开金额遮(遮名单, 结原.map((r) => r.id)) : null;
@@ -544,7 +556,7 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
     桶.set(label, b);
   };
   // 合计、按人、成交、外币读复盘口径层（一段合计）；走势图落桶是页面自己的事，这里只喂桶
-  const 留痕们 = 变.map((l) => ({ projectId: l.projectId, fromPhase: l.fromPhase ?? "", toPhase: l.fromPhase === "线索" ? "商机" : "订单", at: l.at, ownerId: l.project.ownerId, 现结局: l.project.result ?? null }));
+  const 留痕们 = 变.map((l) => ({ projectId: l.projectId, fromPhase: l.fromPhase ?? "", toPhase: l.fromPhase === "线索" ? "商机" : "订单", at: l.at, ownerId: l.fromPhase === "线索" ? l.project.ownerId : 签约归谁(l.project), 现结局: l.project.result ?? null }));
   const 层 = 一段合计(新全, 留痕们, 结 as 一段结局行[], 本位币, 只看 !== undefined);
   for (const p of 新) 进桶(p.createdAt, "新建");
   const 桶数过 = new Set<string>();
@@ -567,29 +579,6 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
     线索转商机: 线索转商机of(新),
     ...(隐藏培育 ? { 已含原潜客培育: true as const } : {}),
   };
-}
-
-/**
- * 数据页「导入批次」下拉的候选（11-19）：库里有项目的那些批次号，新的在前（批次号带日期，按字串倒排）。
- * 历史分析回填的、还算仅记录用的（X-147）不列：它们哪个数都不算（system-created.ts 不进统计），选了全是 0。
- * 962 条补建那批（x147-）推进出去的项目照列（推进后照常算，只是不算新建）
- */
-export async function 导入批次们(): Promise<string[]> {
-  const gs = await prisma.project.groupBy({ by: ["importBatch"], where: 并条件({ importBatch: { not: null } }, 不进统计) });
-  return gs.map((g) => g.importBatch).filter((b): b is string => !!b).sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
-}
-
-/**
- * 数据页这一次按哪一批数、摆不摆「导入批次」下拉（11-19）。
- * 只有看得到全部的人（看板的人 的 全看：总管理、管理员）才认地址栏 batch=、才摆下拉；主管、业务员带了 batch= 也当「全部」，数和不带一样。
- * 地址栏的批次库里没有（写错、那批删了）也当「全部」；库里一批都没有就不摆下拉
- */
-export async function 数据页批次(全看: boolean | undefined, 要的: unknown): Promise<{ 批: 批次筛 | null; 下拉?: { 选项: { value: string; label: string }[]; 当前: string } }> {
-  if (!全看) return { 批: null };
-  const 们 = await 导入批次们();
-  const 要 = 读批次(要的);
-  const 批 = 要 && 们.includes(要.批) ? 要 : null;
-  return { 批, 下拉: 们.length ? { 选项: 批次下拉项(们), 当前: 批次参数(批) } : undefined };
 }
 
 /** 填上名字；同名的带上邮箱分开，人已经删了的写「已不在的成员」 */

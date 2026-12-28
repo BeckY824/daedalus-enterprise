@@ -111,7 +111,7 @@ describe("M3 合并后单独合成过联系人，撤回合并", () => {
     expect(await raw.contact.findUniqueOrThrow({ where: { id: b1 } })).toMatchObject({ customerId: b, deletedAt: null, isPrimary: true });
   });
 
-  it("不连锁拆：B 来的人合进 A 的人之后，A 的人又合进 A 自家另一位——后一次不拆，号码留在原处记没还原", async () => {
+  it("不连锁拆：B 来的人合进 A 的人之后，A 的人又合进 A 自家另一位——后一次不拆，B 来的人按原样拿回号码，A 那位名下的不动并提示", async () => {
     const a = await 客户(乙.id);
     const b = await 客户(乙.id);
     const a1 = await 主联系人(a);
@@ -123,7 +123,13 @@ describe("M3 合并后单独合成过联系人，撤回合并", () => {
     const 连锁 = await 合成(a2, a1, 乙);
     const u = await 撤回合并(prisma, mergeId, 乙);
     expect(u).toMatchObject({ ok: true, 提示: "先拆开了 1 次联系人合成" });
-    expect((u as { 没还原: { id: string }[] }).没还原.filter((x) => x.id === m.id)).toHaveLength(1);
+    // T-1469 起号码跟着人走，不再按号码行单列；A 那边没拆的那位单列一行说明
+    expect((u as { 没还原: { id: string }[] }).没还原.filter((x) => x.id === m.id)).toHaveLength(0);
+    expect((u as { 没还原: object[] }).没还原).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: a1, 类: "号码", 原因: expect.stringContaining("他名下的号码没动") }),
+    ]));
+    expect(await raw.contact.findUniqueOrThrow({ where: { id: b1 } })).toMatchObject({ customerId: b, deletedAt: null });
+    expect((await raw.contactMethod.findMany({ where: { contactId: b1 } })).map((x) => [x.value, x.customerId])).toContainEqual(["13866667777", b]);
     expect((await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: 连锁 } })).status).toBe("已合并");
     expect(await raw.contactMethod.findUniqueOrThrow({ where: { id: m.id } })).toMatchObject({ contactId: a2, customerId: a });
   });
@@ -159,6 +165,7 @@ describe("M4 挂在挪过来的项目、联系人上的新行跟着回去", () =
     const f = await 沟通(a);
     await raw.followUpProject.create({ data: { followUpId: f.id, projectId: p, node: "x" } });
     const 只在A = await 沟通(a);
+    const 原电话 = (await raw.contact.findUniqueOrThrow({ where: { id: b1 } })).phone!;
     const 卡 = await raw.entBlocker.create({ data: { code: "BLK-1", projectId: p, customerId: a, phase: "商机", type: "轻度卡点", impact: "短期不影响", obstacle: "x", description: "x", dueDays: 3, dueAt: new Date(), creatorId: 乙.id } });
     const cm = await 号(a, b1, "13833334444");
     await raw.projectContact.create({ data: { projectId: p, contactId: a1 } });
@@ -168,7 +175,24 @@ describe("M4 挂在挪过来的项目、联系人上的新行跟着回去", () =
     expect((await raw.followUp.findUniqueOrThrow({ where: { id: 只在A.id } })).customerId).toBe(a);
     expect((await raw.entBlocker.findUniqueOrThrow({ where: { id: 卡.id } })).customerId).toBe(b);
     expect((await raw.contactMethod.findUniqueOrThrow({ where: { id: cm.id } })).customerId).toBe(b);
+    // 原来只写在电话格的号还在、还是主号（合并后才给他加的号不能把它顶掉）
+    expect((await raw.contact.findUniqueOrThrow({ where: { id: b1 } })).phone).toBe(原电话);
+    expect((await raw.contactMethod.findMany({ where: { contactId: b1 } })).map((x) => x.value).sort()).toEqual([原电话, "13833334444"].sort());
     expect(await raw.contactCustomer.findFirst({ where: { contactId: a1, customerId: b } })).toMatchObject({ note: 挂靠说明 });
+  });
+});
+
+describe("合成后给只有电话格的那位加号", () => {
+  it("撤回合成：留下那位原来的电话还是主号，后加的号留着，不报改过", async () => {
+    const a = await 客户(乙.id);
+    const a1 = await 主联系人(a);
+    const a2 = (await raw.contact.create({ data: { name: "a2", customerId: a } })).id;
+    const 原电话 = (await raw.contact.findUniqueOrThrow({ where: { id: a1 } })).phone!;
+    const mergeId = await 合成(a1, a2, 乙);
+    await 号(a, a1, "13822224444");
+    expect(await 撤回合并(prisma, mergeId, 乙)).toMatchObject({ ok: true, 没还原: [] });
+    expect((await raw.contact.findUniqueOrThrow({ where: { id: a1 } })).phone).toBe(原电话);
+    expect((await raw.contactMethod.findMany({ where: { contactId: a1 } })).map((x) => x.value).sort()).toEqual([原电话, "13822224444"].sort());
   });
 });
 
@@ -178,10 +202,11 @@ describe("M6 档案里的查重号码", () => {
     const b = await 客户(乙.id, { extra: { create: { whatsapp: "+8613900001111", email: "b@x.com", alibabaId: "ali-b" } } });
     const pv = await 合并预览(prisma, a, b, 乙);
     expect(pv.补空).toEqual(expect.arrayContaining(["WhatsApp", "阿里国际站买家 ID"]));
-    expect(pv.号格留下有值).toEqual(["邮箱"]);
+    expect(pv.号格留下有值).toEqual([]);
+    expect(pv.号两个都留?.map((x) => x.格)).toEqual(["邮箱"]);
     const mergeId = await 并成(a, b, 乙);
     expect(await raw.customerExtra.findUniqueOrThrow({ where: { customerId: a } })).toMatchObject({ whatsapp: "+8613900001111", email: "a@x.com", alibabaId: "ali-b" });
-    expect(await raw.customerExtra.findUniqueOrThrow({ where: { customerId: b } })).toMatchObject({ whatsapp: null, email: "b@x.com", alibabaId: null });
+    expect(await raw.customerExtra.findUniqueOrThrow({ where: { customerId: b } })).toMatchObject({ whatsapp: null, email: null, alibabaId: null });
     expect(await 撤回合并(prisma, mergeId, 乙)).toMatchObject({ ok: true, 没还原: [] });
     expect(await raw.customerExtra.findUniqueOrThrow({ where: { customerId: a } })).toMatchObject({ whatsapp: null, email: "a@x.com", alibabaId: null });
     expect(await raw.customerExtra.findUniqueOrThrow({ where: { customerId: b } })).toMatchObject({ whatsapp: "+8613900001111", email: "b@x.com", alibabaId: "ali-b" });

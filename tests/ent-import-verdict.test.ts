@@ -69,7 +69,7 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllEnvs(); 清能力缓存(); invalidateSettingsCache(); 忘掉企业版范围(); });
 
-describe("导入不改回终局判死的线索", () => {
+describe("[P-线索-09] 导入不改回终局判死的线索", () => {
   it.each(["市场复核", "总管理终判"] as const)("%s判死：导入改回被拦，试跑和写入都写原因，名称照写，再导仍提示", async (步) => {
     await 导([客户表(), 商机表("潜客培育")]);
     await 判死(步);

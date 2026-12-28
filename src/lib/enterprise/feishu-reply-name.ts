@@ -13,11 +13,14 @@ import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 候选按钮文们 } from "./customer-candidate-label";
 import { 读卡片态, 画卡, 更新卡, 项们of, 搜索页链接, 忙超时毫秒, type 卡片态, type 发卡依赖 } from "./feishu-card-flow";
+import { 挡提问 } from "./feishu-ask-judge";
 import { 判项目 } from "./feishu-project-pick";
+import { 选定后 } from "./feishu-two-customers";
 import { 回执客户名 } from "./feishu-receipt-names";
 import { 回执, type 回执发送 } from "./feishu-receipt";
 import type { 搜到客户 } from "./feishu-inbox";
 import { 认补拟, 后台补拟, type 补拟依赖 } from "./feishu-late-plan";
+import { 记原有 } from "./feishu-late-resched";
 import { 缺待办, 清别家补拟, 清别家补拟记, 并补拟 } from "./feishu-late-plan-state";
 
 export const 回复有效毫秒 = 30 * 60_000;
@@ -90,8 +93,8 @@ async function 找待选人卡(发送人号: string, 本行id: string, 现在: n
 }
 
 const 去记 = (态: 卡片态): 卡片态 => {
-  const { 项目: _p, 记到项目: _q, 记忆话: _r, ...余 } = 态;
-  void _p; void _q; void _r;
+  const { 项目: _p, 记到项目: _q, 记忆话: _r, 另一位: _s, ...余 } = 态;
+  void _p; void _q; void _r; void _s;
   return 余 as 卡片态;
 };
 
@@ -118,6 +121,8 @@ export async function 按回复认客户(入: { 行: { id: string; senderExterna
   // 这条短文字本身不存成跟进：落已忽略（现有状态），不再出卡。「改卡」那条路径要等卡改成功后再标（改卡出错要留下这条短句）
   const 标已忽略 = () => prisma.inboundCommunicationIngest.updateMany({ where: { id: 入.行.id, status: "processing" }, data: { status: "discarded" } });
   if (!找) await 标已忽略();
+  // 不带问号的问话（「某某最近怎样」）搜不到客户时和带问号一样回；放在搜索之后，搜得到的仍先认客户；选人卡不动
+  if (找 && !找.length && (await 挡提问(入.行.id, 入.行.senderExternalId, 词, 依.回执发))) return true;
   if (找 && !找.length) await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入.行.id, status: "processing" }, data: { status: "seen" } }); // 没找到客户的短句标「已看」，飞书消息页能看到
   if (!找) { await 回("这次没能查客户，请稍后再回一次或到系统里搜", true); return true; }
   if (!找.length) { await 回(没找到话(词)); return true; }
@@ -145,7 +150,9 @@ export async function 按回复认客户(入: { 行: { id: string; senderExterna
       客户id = 们[0].id;
       const 项目 = await 判项目(入.我, 客户id, 入.现在).catch(() => null);
       const 要点 = String((旧.卡 as { kind?: string; content?: string } | null | undefined)?.kind === "add_followup" ? ((旧.卡 as { content?: string }).content ?? "") : "");
-      新态 = { ...清别家补拟(去记(态), 客户id), 模式: "写前确认", 选版: 入.现在, 客户名: await 回执客户名(客户id).catch(() => 们[0].name), 要点: 要点 || 态.AI要点 || 态.要点, ...(项目 ? { 项目 } : {}), 记忆话: `按${回显(词)}认出` };
+      const 清 = 清别家补拟(去记(态), 客户id), 分 = await 选定后(卡.id, 客户id, 清.待办卡); // 图里说到两位客户：和点选一样只留这位的
+      新态 = { ...清, 待办卡: 分.待办卡, ...(分.另一位 ? { 另一位: true } : {}), 模式: "写前确认", 选版: 入.现在, 客户名: await 回执客户名(客户id).catch(() => 们[0].name), 要点: 分.内容 || 要点 || 态.AI要点 || 态.要点, ...(项目 ? { 项目 } : {}), 记忆话: `按${回显(词)}认出` };
+      新态.待办卡 = await 记原有(新态.待办卡, { 客户id, 我id: 入.我.id });
       新态.勾 = 项们of({ ...新态, 勾: undefined as never }).map((i) => i.键).concat(新态.去文字 ? [] : ["text"]);
       新草 = { ...旧, 补拟: 清别家补拟记(旧.补拟, 客户id), 候选: [客户id], 原因: "已认出客户，等你确认", 卡片态: 新态 };
     } else {

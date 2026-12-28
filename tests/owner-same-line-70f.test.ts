@@ -262,12 +262,12 @@ describe("8 回收站恢复项目：别线不跟客户走", () => {
     expect(后?.deletedAt).toBeNull();
     expect(后?.ownerId).toBe(外丙.id);
   });
-  it("同线的照旧跟客户现负责人走（对照）", async () => {
+  it("同线、原负责人在职：仍归原负责人，不跟客户走（对照，T-1437）", async () => {
     const c = await 客户(内乙.id, "内贸");
     const p = await 项目(c, 内甲.id, "内贸");
     await 删(p);
     await 以(系统, () => 恢复回收站("Project", p));
-    expect((await prisma.project.findUnique({ where: { id: p } }))?.ownerId).toBe(内乙.id);
+    expect((await prisma.project.findUnique({ where: { id: p } }))?.ownerId).toBe(内甲.id);
   });
   it("原负责人已停用 + 别线 + 线索阶段：进待分配，原因写在返回里", async () => {
     const c = await 客户(内乙.id, "内贸");

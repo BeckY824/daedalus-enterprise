@@ -8,6 +8,7 @@ import type { 老带值 } from "./wizard-t1214";
 
 /** 向导第一行下面多加的一行号码：kind = ContactMethod.kind（customer-v2.ts 内置号码种类） */
 export type 多的号 = { kind?: string; value: string };
+export type 名片记 = { 人: string; 公司?: string; 联系人?: string; 主号?: { 值: string; 类型?: string; 原类型?: string }; 号们: 多的号[] };
 export type 稿 = {
   /** 第一步那个号码。企业版下是选的那种号码（手机号 / 邮箱 / 微信 / 阿里国际站ID，类型值还是「旺旺ID」），不一定是电话 */
   phone: string;
@@ -52,6 +53,14 @@ export type 稿 = {
   /** 下一步时间（YYYY-MM-DD HH:mm，老草稿可能只有日期）：开了超时回收时才有这格、必填；老草稿里没有这格 */
   /** 节点：企业版首条沟通必选（跟进节点 = 项目落在线索阶段哪一步，最多到线索验证）；下一步 = 下一步计划（文字，企业版；开了超时回收时必填，11-05）；团队版没有 */
   跟进: { type: string; method?: string | null; content: string; occurredAt: string; 下一步时间?: string | null; 节点?: string; 下一步?: string | null };
+  /** 拍过名片、原图只在内存：刷新后从草稿回来要说一句（T-1457）；草稿不存图 */
+  拍过名片?: boolean;
+  /** 「粘贴聊天」框里的字（WizardPrefill.tsx） */
+  粘贴文?: string;
+  /** 名片 / 聊天截图往这张表单里填过什么、认出的是谁；换成另一张时照它撤 */
+  名片记?: 名片记;
+  /** 粘贴聊天填进来的：换成另一张名片时一起撤；聊天认不出姓名，判是不是另一个人时不看它 */
+  粘贴记?: 名片记;
   /** T-1214：发过一次才有；认出老客户时替人带上的值 */
   提交号?: string; 老带?: 老带值;
 };

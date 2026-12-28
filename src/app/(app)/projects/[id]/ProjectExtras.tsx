@@ -34,7 +34,7 @@ import type { 归哪份 } from "@/lib/project/finance-board/money";
 import { PayPartPick, PayPartTag } from "./finance/PayPart";
 import { 问同款回款再记, 没记话 } from "@/components/pay-dup-confirm";
 import { useReceiptShot } from "./finance/ReceiptShot";
-import { PayFxLine, PayFxSum } from "./PaymentFx"; import { 原因上限 } from "@/lib/project/payment-fx"; import { useLinkFocus, 指着 } from "@/lib/link-focus"; import { PayCheckState } from "./PayCheckState";
+import { PayFxLine, PayFxSum } from "./PaymentFx"; import { 原因上限 } from "@/lib/project/payment-fx"; import { useLinkFocus, 指着 } from "@/lib/link-focus"; import { PayCheckState } from "./PayCheckState"; import { 到账落点, 待我确认的回款 } from "./finance/pay-wait";
 import { PayProof, PayRevokeOnly } from "./PayProof";
 import { 回款凭证按钮, type 凭证卡数据, type 回款凭证数据 } from "@/lib/project/proof-card";
 import { 可选类型 } from "@/lib/project/attach-kind-rules";
@@ -272,6 +272,8 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
   const 卡名 = useCardName();
   const router = useRouter();
   useLinkFocus("project-payments-fold", projectId, (u) => 指着(u, "project-payments-fold")); // 财务待办「去补汇率」点进来
+  useLinkFocus(到账落点, projectId, (u) => 指着(u, 到账落点)); // 「财务办理」的「去确认」
+  const 首待 = 待我确认的回款(回款们, 凭证)[0]?.id;
   // 删 / 记只认这一个：能改项目的人，或服务端按「财务名单 + 凭证开着」算好的 能管回款；不放宽 能改（汇率、提示等别处仍只看 能改）
   const 管回款 = 能改 || !!凭证?.能管回款;
   const [问后果, 后果框] = useConsequence();
@@ -301,7 +303,7 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
   const [付款方, set付款方] = useState("");
   const [重号, set重号] = useState<string | null>(null);
   // 到账截图认金额（T-1182）：只给建议，点了才填；还要能记回款也能传凭证
-  const 截图 = useReceiptShot({ projectId, 开: 板块 && 管回款 && !!凭证?.能传, 数, set数, 币, set币, 日, set日 });
+  const 截图 = useReceiptShot({ projectId, 开: !!凭证?.到账截图 && 板块 && 管回款 && !!凭证.能传, 数, set数, 币, set币, 日, set日 });
   const 稿 = useFormDraft({ 键: `记回款:${projectId}`, 开: 板块 && 管回款, 值: { 框: 数 != null || 流水 || 付款方 ? { 数, 流水, 付款方, 币, 日, 手选 } : null }, 带回: ({ 框 }) => {
     if (框 === undefined) return;
     截图.丢();
@@ -376,10 +378,10 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
       <div className="proj-info-row pd-pay-sum"><span className="proj-info-k">当前回款</span>{合计字}{待确认 && <span className="muted pay-pending" data-testid="pay-pending">{钱字(`其中待确认 ${待确认}`)}</span>}{已退 && <span className="muted" data-testid="pay-refunded">　已退 {合计文字(按币种合计(已退, (x) => x.amount, (x) => x.currency))}</span>}</div>
       <PayFxSum 们={净.slice(0, 回款们.length) as 回款[]} />
       {回款们.map((x) => (
-        <div key={x.id} className="pd-pay-row">
+        <div key={x.id} id={x.id === 首待 ? 到账落点 : undefined} className="pd-pay-row">
           <span style={{ color: "var(--text-muted)" }}>{dayjs(x.paidAt).format("YYYY-MM-DD")}</span>
           <span>{金额(x.amount, x.currency)}</span><PayCheckState x={x} 确认行在={!!凭证} />
-          {管回款 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).删回款) && <Button type="link" size="small" danger onClick={() => void 问删(x)}>删除</Button>}
+          {管回款 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).删回款 ? <Button type="link" size="small" danger onClick={() => void 问删(x)}>删除</Button> : !凭证.能撤销 && <span className="muted" data-testid="pay-undo-hint">记错了，请找财务撤销确认</span>)}
           <PayFxLine x={x} 能改={!!汇率能改 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).改汇率)} />
           {归份 && <PayPartTag id={x.id} 归份={归份} />}
           {(x.receiptNo || x.payerName) && <div className="proj-one pay-receipt muted" style={满宽样} data-testid="pay-receipt">{[x.receiptNo && `流水号 ${x.receiptNo}`, x.payerName && `付款方 ${x.payerName}`].filter(Boolean).join(" · ")}</div>}

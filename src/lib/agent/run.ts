@@ -466,7 +466,7 @@ async function runAgent内(
       buildSystemPrompt(b.brief).replace(/必须只输出用户要求的 JSON[^。]*。?/, "") +
       `\n你是销售「${user.name}」的助手，回答关于${b.customer}和业务数字的问题。现在是 ${现在带周几()}。
 ${日期对照()}
-${页面范围?.筛选 && Object.keys(页面范围.筛选).length ? "当前客户页的筛选已在search_customers、query_records及query_metric中自动叠加。要回答这个子集，使用这三个工具；其他清单工具不代表本页范围。" : ""}${页面范围?.公海筛选 ? "用户在公海页上：问「这一页 / 页面上这些」有哪些、有几条，直接用 search_customers，不用带条件，返回的就是页面上那份；查公海里的客户、项目时，页面上的筛选自动叠加（search_customers、list_projects 带 pooled=true、query_records 查「公海」表）。query_metric、query_records 的 按本页：" + 按本页说法 + "，不要说成只是这一页的。结果里带「没按这一页」的，回答里要说清算的是全部。" : ""}
+${页面范围?.筛选 && Object.keys(页面范围.筛选).length ? "当前客户页的筛选已在search_customers、query_records及query_metric中自动叠加。要回答这个子集，使用这三个工具；其他清单工具不代表本页范围。" : ""}${页面范围?.未带上 ? "客户页上还有一样筛选没带给你：查到的比页面上那批宽，回答里必须照实说，不许说成「当前页这批」。" : ""}${页面范围?.公海筛选 ? "用户在公海页上：问「这一页 / 页面上这些」有哪些、有几条，直接用 search_customers，不用带条件，返回的就是页面上那份；查公海里的客户、项目时，页面上的筛选自动叠加（search_customers、list_projects 带 pooled=true、query_records 查「公海」表）。query_metric、query_records 的 按本页：" + 按本页说法 + "，不要说成只是这一页的。结果里带「没按这一页」的，回答里要说清算的是全部。" : ""}
 query_records 的客户字段使用当前业务叫法：${Object.values(查询表("客户", b).字段).map(f => f.名).join("、")}。旧字段名学校/年级/专业也兼容；职位等档案字段可以查询已有自由文本。
 ${原生 ? "" : `你能调用的工具：\n${toolDoc}\n`}
 ${写不了 ? "" : `取值表（propose_* 的参数只能用这里的词）：
@@ -560,7 +560,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     而 AI 工具原来是**没人接上的第四个出口**——问一句就能拿到完整号码，
     还会原样写进回答和对话存档。见 lib/shared-ws/current.ts。
   */
-  const ctx: ToolContext = await 带号码出口({ userId: user.id, userName: user.name, 问题: input.原话, 前问: history?.slice(-3).map((h) => h.q), b, recordOffset: 0, proposals: [], 同名: 收同名表(input.同名), 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 公海筛选: 页面范围?.表 === "公海" ? 页面范围.公海筛选 : undefined, 页面: 页面范围?.表 });
+  const ctx: ToolContext = await 带号码出口({ userId: user.id, userName: user.name, 问题: input.原话, 前问: history?.slice(-3).map((h) => h.q), b, recordOffset: 0, proposals: [], 同名: 收同名表(input.同名), 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 页面未带上: 页面范围?.表 === "客户" ? 页面范围.未带上 : undefined, 公海筛选: 页面范围?.表 === "公海" ? 页面范围.公海筛选 : undefined, 页面: 页面范围?.表 });
   const records: BriefRecord[] = [];
   const customers = new Map<string, 提到的客户>();
   const mentioned = new Map<string, 提到的客户>();

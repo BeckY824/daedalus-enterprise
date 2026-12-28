@@ -5,7 +5,7 @@ import { Button, Image, Spin, Upload, Tooltip } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import AttachImage from "@/components/AttachImage";
 import { DeleteOutlined, FileOutlined, InboxOutlined, InfoCircleOutlined, UploadOutlined, CheckOutlined, CloseOutlined } from "@/components/icons";
-import { 附件上限字节, 图片长边, 是图片, 每条最多, 读大小, 只收图片, 收的类型, 收所有文件, type 附件, type 归属 } from "@/lib/attachment-rules";
+import { 附件上限字节, 图片长边, 是图片, 每条最多, 读大小, 名片打不开话, 只收图片, 收的类型, 收所有文件, type 附件, type 归属 } from "@/lib/attachment-rules";
 import { 传附件, 归属查询, type 备好的 } from "@/lib/attachment-upload";
 import { 格里查不了话 } from "@/lib/project/attach-retry";
 import { 记下失败, 面板重试前查, type 失败记 } from "@/lib/project/attach-panel-retry";
@@ -307,7 +307,9 @@ export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = f
               <div className="att-pics">
                 {图们.map((a) => (
                   <div key={a.id} className="att-pic" data-testid="attachment-item" data-id={a.id} title={`${a.name} · ${读大小(a.size)}`}>
-                    {a.有文件 ? (
+                    {a.打不开 ? (
+                      <div className="att-missing" data-testid="attachment-blocked">{名片打不开话}</div>
+                    ) : a.有文件 ? (
                       <AttachImage id={a.id} 名={a.name} 边={96} />
                     ) : (
                       <div className="att-missing" data-testid="attachment-missing">文件不在这台电脑上</div>

@@ -13,11 +13,12 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import { 打得开项目 } from "./visible";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 发货停了 } from "./shipment-gate";
+import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 内容版本 } from "./content-version";
 
 const 岗位列 = {
   id: true, seq: true, content: true, status: true, readyAt: true, requestedAt: true, expectedAt: true, method: true, address: true, receiverName: true, receiverPhone: true,
-  arrangedAt: true, pickupAt: true, arrangeNote: true, trackingNo: true, shippedAt: true, signedAt: true,
+  arrangedAt: true, pickupAt: true, arrangeNote: true, trackingNo: true, shippedAt: true, shippedById: true, signedAt: true, returnedAt: true,
   project: { select: { phase: true, result: true, customer: { select: { name: true } } } },
 } satisfies Prisma.EntShipmentSelect;
 type 库 = Pick<Prisma.TransactionClient, "entShipment">;
@@ -31,14 +32,21 @@ const 待办条件 = (): Prisma.EntShipmentWhereInput => ({
 export const 在岗位待办里 = async (id: string, db: 库 = prisma): Promise<boolean> =>
   (await 看全部(() => db.entShipment.count({ where: { AND: [{ id }, 待办条件()] } }))) > 0;
 
+/** 「撤回已发货」给不给按钮（T-1386）：和 撤销已发货 判的同一套；有下一批挡着的点了回原话 */
+export const 能撤发货 = (x: { status: string; shippedById: string | null; returnedAt: Date | null }, p: { phase: string; result: string | null }, me: 谁, org: 组织 | null): boolean =>
+  x.status === "已发货" && !x.returnedAt && 能办("发运", me, org) && (x.shippedById === me.id || (!!org && 是系统管理员(me, org))) && !发货停了(p);
+
 /** 生产管理 / 发运的待办：不在名单里回空。「不同意」对岗位显示成「待放行」，不透出财务没放 */
 export async function 岗位发货单们(岗位: "生产" | "发运", me: 谁, org: 组织 | null, db: 库 = prisma) {
   if (!能办(岗位, me, org)) return [];
   const 行们 = await 看全部(() => db.entShipment.findMany({
     where: 待办条件(), select: 岗位列, orderBy: [{ expectedAt: { sort: "asc", nulls: "last" } }, { id: "asc" }],
   }));
-  // 离开订单阶段、标了异常结局的不再挂着（已发货的留着，等签收）
-  return 行们.filter((x) => x.status === "已发货" || !发货停了(x.project)).map(({ project, status, ...r }) => ({ ...r, status: status === "不同意" ? "待放行" : status, 客户: project.customer?.name ?? null, 版本: 内容版本(r) }));
+  // 离开订单阶段、标了异常结局的不再挂着（已发货的留着等签收；记了客户退回的签不了，也不挂）
+  return 行们.filter((x) => x.status === "已发货" ? !x.returnedAt : !发货停了(x.project)).map(({ project, status, shippedById, returnedAt, ...r }) => ({
+    ...r, status: status === "不同意" ? "待放行" : status, 客户: project.customer?.name ?? null, 版本: 内容版本(r),
+    可撤: 能撤发货({ status, shippedById, returnedAt }, project, me, org), // 点的人的 id 不带出去
+  }));
 }
 
 /** 一个项目的全套发货单：按调用人的读范围查得到项目才给；不能看金额的不给欠款那几项和放行原因 */

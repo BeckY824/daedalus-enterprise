@@ -32,6 +32,7 @@
     src/app/(app)/skill-score/page.tsx
     src/app/page.tsx
   库函数文件：
+    src/lib/agent/autofilled-note.ts
     src/lib/agent/coach-people.ts
     src/lib/agent/commission-unfixed.ts
     src/lib/agent/find-name.ts
@@ -151,7 +152,6 @@
     src/lib/project/commission-db.ts
     src/lib/project/commission-formula-db.ts
     src/lib/project/commission-offline.ts
-    src/lib/project/commission.ts
     src/lib/project/customer-list-projects.ts
     src/lib/project/customer-new-data.ts
     src/lib/project/db.ts

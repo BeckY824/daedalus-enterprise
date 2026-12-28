@@ -54,7 +54,10 @@ export async function 读发货进度(me: SessionUser, projectId: string, 现在
   // 补录过历史发货的：只看标记以后建的、没取消的单（分界同 shipment-gate），有就一直画五点
   const 分界 = 标记?.preShippedAt;
   const 单们 = 标记?.preShipped ? 全部单.filter((x) => x.status !== "已取消" && (!分界 || x.createdAt >= 分界)) : 全部单;
-  const 当 = [...单们].reverse().find((x) => x.status !== "已取消" && x.status !== "已签收") ?? 单们.at(-1);
+  // 客户退回的批次不占进度条；只剩退回的才画它
+  const 有效 = 单们.filter((x) => x.status !== "已取消");
+  const 没退 = 有效.filter((x) => !x.returnedAt);
+  const 当 = [...没退].reverse().find((x) => x.status !== "已签收") ?? 没退.at(-1) ?? 有效.at(-1) ?? 单们.at(-1);
   if (标记?.preShipped && !当) return { 补录: true };
   if (!当 || 当.status === "已取消") return null;
 
@@ -72,6 +75,7 @@ export async function 读发货进度(me: SessionUser, projectId: string, 现在
   const [当前, 谁] = 在等[s] ?? [null, ""];
   const 没同意 = s === "不同意";
   let 话 = 谁;
+  if (当.returnedAt) return { 批: 当.seq > 1 ? 当.seq : null, 亮, 当前: 4, 话: "客户已退回", 没同意: false, 原因: null };
   if (当前 !== null && !没同意) {
     const 起 =
       // 改过货退回重备的，从退回那一刻起算：库里没这个时间，取操作日志

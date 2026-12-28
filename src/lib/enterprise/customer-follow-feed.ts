@@ -10,6 +10,7 @@
  * 最后那一查用 看全部：关联项目的跟进挂在那个项目的主客户名下，限定层按客户滤会把我看得到的项目的记录也滤掉；
  * 项目 id 已经是上面滤过的，跟项目详情页「沟通」卡给的是同一批。
  */
+import { 沟通录音开着 } from "./follow-rec";
 import { 附件名公海码 } from "./pool-attach-name";
 import { 汇总按档收 } from "./pool-line-own-talk";
 import { 读沟通底 } from "./cooldown-talk-hide";
@@ -41,6 +42,7 @@ import { 分段查, 分片 } from "@/lib/sql-chunk";
 export type 可见法 = (ids: string[]) => Promise<Set<string>>;
 import { 我回避的公海项目, 不回避条件, 回避豁免 } from "@/lib/project/pool-owner";
 import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 下一步教练打码 } from "./next-step-coach-mask";
 import { 空值符 } from "@/lib/empty-value";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "@/app/(app)/customers/[id]/follow-history-query";
 import type { FollowUpRow } from "@/app/(app)/customers/[id]/types";
@@ -129,7 +131,7 @@ export type 售后客户格 = { 客户负责人: string | null; 客户在公海:
 export async function 跟进去处们(me: { id: string; role?: string }, customerId: string, 可见: 可见法 = 看得到的客户, 客?: 售后客户格): Promise<跟进去处[]> {
   const [org, 跳过] = await Promise.all([权限组织(), 视图中跳过()]);
   const 们 = await 看得到的项目们(me, customerId, false, 可见);
-  return 带记序(排去处(me, 们, org, await 售后去处(me, customerId, 们, org, 客), 跳过, await 下一步公海客户们(们)), 们);
+  return 带记序(await 下一步教练打码(me.id, 排去处(me, 们, org, await 售后去处(me, customerId, 们, org, 客), 跳过, await 下一步公海客户们(们)), 们), 们);
 }
 
 /** 只在能记的在推项目（权限已判）里排名次，列表本身的先后不动；不到两个不用排，也就不查沟通 */
@@ -253,7 +255,7 @@ export async function 客户页沟通两样(me: { id: string; role?: string }, c
   const 可见项目 = new Set<string>([...名表.keys(), ...本人售后.keys()]);
   const [{ 页: 汇总, 没收回 }, 去处们] = await Promise.all([
     汇总一页带收回(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me, 客?.客户在公海),
-    下一步公海客户们(菜单).then((公海们) => 带记序(排去处(me, 菜单, org, 售后, 跳过, 公海们), 菜单)),
+    下一步公海客户们(菜单).then(async (公海们) => 带记序(await 下一步教练打码(me.id, 排去处(me, 菜单, org, 售后, 跳过, 公海们), 菜单), 菜单)),
   ]);
   return [汇总, 去处们, 可见项目, 没收回 ? { 人: me.id, 项目: new Set(名表.keys()) } : undefined];
 }
@@ -575,6 +577,7 @@ async function 汇总一页内(customerId: string, 项目们: Map<string, string
     沟通标记们(页),
   ]);
   const 可改到 = new Map(限时候选.filter((f) => !系统的.has(f.id)).map((f) => [f.id, 本人可改到(f.createdAt).toISOString()]));
+  const 录音开 = await 沟通录音开着();
   return {
     rows: 页.map((f) => {
       const pid = 项目of(f);
@@ -586,7 +589,7 @@ async function 汇总一页内(customerId: string, 项目们: Map<string, string
       return {
         ...行, opportunity: f.customerId === customerId ? 行.opportunity : null, 项目: pid ? { id: pid, 名: 项目们.get(pid) ?? 本人们.get(pid) ?? "" } : null, ...(pid ? { node: f.projectNode!.node } : {}),
         ...(改过的.has(f.id) ? { 已修改: true } : {}), ...标记字段(标, f.id), ...(附?.length ? { 附件: 附 } : {}),
-        ...(本人 ? { 本人售后: true as const } : {}), ...(可改到.has(f.id) ? { 本人可改到: 可改到.get(f.id)! } : {}),
+        ...(本人 ? { 本人售后: true as const } : {}), ...(录音开 && f.ownerId === 我?.id ? { 可挂录音: true as const } : {}), ...(可改到.has(f.id) ? { 本人可改到: 可改到.get(f.id)! } : {}),
       };
     }),
     hasMore: rows.length > 汇总每页, 记在哪: new Map(页.map((f) => [f.id, f.customerId])), 没收回: 挂.没收回,

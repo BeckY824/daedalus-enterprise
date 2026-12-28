@@ -9,6 +9,9 @@ import { CheckBar, 第几行 } from "./import-steps";
  */
 export type 合计 = { 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里?: number; 撞已有?: 撞已有[]; 没进?: 撞已有[]; 名称待核?: 撞已有[] };
 
+/** 撞上已有客户的行里，负责人真收到提醒的那几行写一句（T-1433） */
+export const 标已提醒 = (撞?: 撞已有[], 行号?: number[]) => 撞?.map((x) => (行号?.includes(x.行号) ? { ...x, 原因: `${x.原因}，已提醒负责人` } : x));
+
 /** 没进来的行先列 200 行，其余只写总数 */
 const 没进先列 = 200;
 export function 没进明细({ 行, 粘贴 = false }: { 行: 撞已有[]; 粘贴?: boolean }) {

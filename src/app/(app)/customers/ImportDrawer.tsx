@@ -12,7 +12,7 @@ import { 预览导入, 分段导入, 暂存导入表, 撤销批次, type 预览,
 import { 粘成表格, 猜列建议, 导入认列状态 } from "./ai";
 import { 外贸精简, type BusinessConfig } from "@/lib/business-config";
 import { 页脚, 粘贴面板, 对列, 复核, 确认, 按处置, 回收站提示, 撞已有清单 } from "./import-steps";
-import { 没进清单, 名称待核清单, type 合计 } from "./import-not-in";
+import { 没进清单, 名称待核清单, 标已提醒, type 合计 } from "./import-not-in";
 import { SchemeBar } from "@/components/SchemeC";
 import { clearJob, runJob } from "@/lib/ai-jobs";
 import { 出错原话 } from "@/lib/stale-deploy";
@@ -466,7 +466,7 @@ export default function ImportDrawer({
         };
         set进度({ 已: 续.起, 共, 起点, 起时, ...合 });
         if (r.下一个 === null) {
-          set结果({ ...r, 回收站里: 合.回收站里, 撞已有: 合.撞已有, 没进: 合.没进, 名称待核: 合.名称待核 });
+          set结果({ ...r, 回收站里: 合.回收站里, 撞已有: 标已提醒(合.撞已有, r.已提醒行), 没进: 合.没进, 名称待核: 合.名称待核 });
           set进度(null);
           set步(4);
           onDone();

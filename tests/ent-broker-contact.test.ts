@@ -149,12 +149,12 @@ describe("联系人软删 / 合成（审修 1）", () => {
     expect(await 当前()).toBe(主联系人);
     const r = await 读(负责人);
     expect(r.ok && r.值.显示 && r.值.当前?.name).toBe("联系人甲");
-    expect(await 看已删(() => prisma.$transaction((tx) => 拆开一对(tx, JSON.stringify(明), 主联系人, 客户联系人)))).toEqual([]);
+    expect(await 看已删(() => prisma.$transaction((tx) => 拆开一对(tx, { id: "", at: 固定, detail: JSON.stringify(明), intoId: 主联系人, fromId: 客户联系人 })))).toEqual([]);
     expect(await 当前()).toBe(客户联系人);
     // 合成后被改成别人：撤回不动它，记进没还原
     await prisma.$transaction((tx) => 合成一对(tx, 留, 并, 固定)).then(async (明2) => {
       await prisma.project.update({ where: { id: 项目 }, data: { brokerContactId: null } });
-      const 没 = await 看已删(() => prisma.$transaction((tx) => 拆开一对(tx, JSON.stringify(明2), 主联系人, 客户联系人)));
+      const 没 = await 看已删(() => prisma.$transaction((tx) => 拆开一对(tx, { id: "", at: 固定, detail: JSON.stringify(明2), intoId: 主联系人, fromId: 客户联系人 })));
       expect(没.map((x) => x.类)).toContain("项目居间费承接联系人");
       expect(await 当前()).toBeNull();
     });

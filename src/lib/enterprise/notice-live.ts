@@ -11,6 +11,7 @@ import { calendarDay } from "@/lib/schedule-date";
 import { dayjs } from "@/lib/utils";
 import { 合并行键前缀, 到期计划了结, 到期下一步了结 } from "./due-notice";
 import { 到期记号键前缀 } from "./notify";
+import { 财务合并行式, 财务要办的提醒 } from "@/lib/project/finance-board/remind-live";
 import { 删除申请状态 } from "./delete-request-core";
 import { 异议待裁定, 异议待手工退回 } from "./objection-core";
 import { 入组申请状态, 申请已过期 } from "@/lib/project/db";
@@ -20,8 +21,10 @@ import { 已回复的, 回复提醒时刻, 回复提前分钟 } from "./reply-no
 import { 分堆, 认在等的, 回执窗毫秒, 申请动作, 驳回动作 } from "./restore-request";
 import { 状态 as 划转状态 } from "./legacy-transfer";
 import { 待核取消们 } from "@/lib/project/finance-board/cancel-pending";
+import { 平台待核取消们, 待确认退货们 } from "@/lib/project/finance-board/platform-todo";
 import { 能办 } from "./finance-people";
 import { 读组织 } from "./org";
+import { 能判待判定 } from "@/lib/project/commission-db";
 import { 在职负责人或上级 } from "./org-core";
 import { 能处理 } from "./share-confirm-who";
 import { 关着办不了, 财务关着话 } from "./finance-off";
@@ -63,6 +66,8 @@ const 键式: readonly (readonly [string, RegExp])[] = [
   ["平台到账", /^plat-pay:([^:]+)$/],
   ["结算", /^settle-todo:([^:]+):\d+$/],
   ["取消", /^cancel-todo:([^:]+):\d+$/],
+  ["平台取消", /^plat-cancel:([^:]+):\d+$/],
+  ["退货", /^plat-return:([^:]+):\d+$/],
   ["合同", /^contract-change:([^:]+):(待审|待重审):\d+$/],
   ["主题", /^coach-topic:([^:]+):(?:发起|追问)(?::|$)/], // 关闭、回复只看
   // 分配类：编号那段是一批 id（逗号分开）
@@ -134,7 +139,10 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   const 组 = new Map<string, 条[]>();
   const 旧到期: (到期条 & { 消息: string })[] = [];
   const 合并: { 消息: string; 日: string }[] = [];
+  const 财务合并: { 消息: string; 日: string }[] = [];
   for (const r of 底) {
+    const 财 = 财务合并行式.exec(r.dedupeKey);
+    if (财) { 财务合并.push({ 消息: r.id, 日: 财[1] }); continue; }
     if (r.dedupeKey.startsWith(合并行键前缀)) { 合并.push({ 消息: r.id, 日: r.dedupeKey.slice(合并行键前缀.length) }); continue; }
     const 到 = 解到期(r.dedupeKey);
     if (到) { 旧到期.push({ ...到, 消息: r.id }); continue; }
@@ -190,6 +198,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   const 项目ids = [...new Set([...分项目ids, ...件们("超时", "指定回复", "底价", "汇率", "待判定", "提成底价"), ...条们("验证").filter((x) => 销售步.includes(x.二)).map((x) => x.件), ...[...旧到期].filter((x) => x.型 === "next").map((x) => x.id), ...件们("安排回客户").flatMap((id) => 一("takeover", id)?.s ?? [])])];
   const 项目们 = new Map(await 读项目们(项目ids));
   await 判到期(me.id, 旧到期, 合并, 出, 现在, 项目们);
+  for (const id of await 财务要办的提醒(me, 财务合并)) 出[id] = 要办;
 
   const 单 = (事: string, t: string, 待: string, 话: Record<string, string> = {}) => 判(事, (x) => {
     const 批 = 状(t, x.件);
@@ -242,6 +251,14 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     const 等 = new Set(await 看全部(() => 待核取消们()));
     判("取消", (x) => (等.has(x.件) ? 要办 : 已办("已处理")));
   }
+  if (组.has("平台取消")) {
+    const 等 = new Set(await 看全部(() => 平台待核取消们()));
+    判("平台取消", (x) => (等.has(x.件) ? 要办 : 已办("已处理")));
+  }
+  if (组.has("退货")) {
+    const 等 = new Set((await 看全部(() => 待确认退货们())).map((r) => r.id));
+    判("退货", (x) => (等.has(x.件) ? 要办 : 已办("已处理")));
+  }
   if (组.has("合同")) {
     // 待重审那条发起人、负责人也收得到：只有能办财务、又不是发起人的算要办
     const 财 = 能办("财务", me, await 读组织());
@@ -293,7 +310,13 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     const p = 项目们.get(x.件);
     return p && !p.pooledAt ? 要办 : 已办("已处理");
   });
-  判("待判定", (x) => { const p = 项目们.get(x.件); return p?.commissionOfflinePendingAt && !p.commissionOfflineSettledAt ? 要办 : 已办(p ? "已判定" : "已处理"); });
+  // 待判定：还没判也要这个人现在还能判才算要办（T-1486：以前发给销售管理的那些不再挂着）
+  const 判定org = 件们("待判定").length ? await 读组织() : null;
+  判("待判定", (x) => {
+    const p = 项目们.get(x.件);
+    if (!p?.commissionOfflinePendingAt || p.commissionOfflineSettledAt) return 已办(p ? "已判定" : "已处理");
+    return 能判待判定(me, 判定org) ? 要办 : 已办("不由你判");
+  });
   判("提成底价", (x) => {
     const c = 一("com", x.件);
     if (c && (c.s != null || c.x != null)) return 已办("已填");

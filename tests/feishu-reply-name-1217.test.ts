@@ -130,6 +130,31 @@ describe("回一句客户名：没配 / 配了机器人应用都通", () => {
     expect(态?.要点).toContain("还有 2 位");
     expect(态?.要点).toContain("请写全一点");
   });
+  it("有选人卡时不带问号的问话（客户名最近怎样）：回提问那句，不回「没找到」，选人卡还能用", async () => {
+    await 建客户("编造公司甲");
+    await 建客户("编造公司名字特别长的那一家");
+    const 卡 = await 选人卡();
+    for (const 话 of ["编造公司甲最近怎样", "编造公司名字特别长的那一家最近怎样"]) {
+      回们.length = 0;
+      const { 行 } = await 回复(话);
+      expect(行.status).toBe("discarded");
+      expect(回们.join()).toContain("这里只记沟通，查数请到系统里问 X³");
+      expect(回们.join()).not.toContain("没找到");
+      const { r, 态 } = await 读卡(卡.id);
+      expect(r.status).toBe("draft");
+      expect(态?.模式).toBe("选人");
+    }
+    await 回复("编造公司甲");
+    expect((await 读卡(卡.id)).态?.模式).toBe("写前确认");
+  });
+  it("客户名本身带「现在怎样」：搜得到的先认客户；对不上任何客户的问话照旧回「没找到」", async () => {
+    await 建客户("编造公司现在怎样");
+    const 卡 = await 选人卡();
+    await 回复("查无此人最近怎样");
+    expect(回们.join()).toContain("没找到「查无此人最近怎样」");
+    await 回复("编造公司现在怎样");
+    expect((await 读卡(卡.id)).态?.模式).toBe("写前确认");
+  });
   it("一位都没有：回「没找到」，不新建客户，卡不动", async () => {
     const 卡 = await 选人卡();
     const 前 = await prisma.customer.count();

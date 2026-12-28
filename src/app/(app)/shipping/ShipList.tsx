@@ -1,5 +1,6 @@
 "use client";
 /** 生产管理、发运的发货待办（T-1056）。只摆服务端给岗位的那几格；能办什么按服务端给的 备 / 运 两个标志 */
+import { 收件串 } from "@/lib/project/finance-board/receiver-key";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -9,7 +10,7 @@ import { useFormDraft } from "@/components/FormDraft";
 import { 给人看的错 } from "@/lib/action-error";
 import { 没说原因 } from "@/lib/confirm-result";
 import { showUndo } from "@/components/UndoBar";
-import { 货已备好动作, 撤销备好动作, 安排发车动作, 点已发货动作 } from "../projects/[id]/finance/shipment-actions";
+import { 货已备好动作, 撤销备好动作, 安排发车动作, 点已发货动作, 撤销已发货动作 } from "../projects/[id]/finance/shipment-actions";
 
 export type 待办行 = {
   id: string; 版本: string; status: string; 客户: string | null; content: string | null; 期望日: string | null; method: string | null;
@@ -17,6 +18,8 @@ export type 待办行 = {
   /** 北京时间 YYYY-MM-DDTHH:mm */
   到车: string | null;
   trackingNo: string | null; arrangeNote: string | null;
+  /** 已发货没签收、这个人能撤（T-1386），服务端算好 */
+  可撤: boolean;
 };
 type 回 = { ok: boolean; error?: string; 提示?: string; 还差?: string[]; 原单号?: string; 安排版本?: string };
 type 办 = (id: string, fn: () => Promise<回>, 存好?: () => void) => Promise<回 | null>;
@@ -88,6 +91,9 @@ export default function ShipList({ 行们, 备, 运 }: { 行们: 待办行[]; �
       {别的.map((x) => (
         <div key={x.id} className="slist-row">
           <单行 x={x} 带状态 />
+          {!看 && x.可撤 && <div className="slist-acts">
+            <Button loading={忙 === x.id} disabled={!!忙} onClick={() => void 办事(x.id, () => 撤销已发货动作(x.id))}>撤回已发货</Button>
+          </div>}
           {说(x.id)}
         </div>
       ))}
@@ -108,6 +114,7 @@ function 单行({ x, 带状态 }: { x: 待办行; 带状态?: boolean }) {
 
 /** 叫车：填到车时间、单号 → 安排；发出点已发货（单号填了可以直接点）。自提：只看到车时间、点已发货 */
 function ShipForm({ x, 忙, 办事, 看 }: { x: 待办行; 忙: string | null; 办事: 办; 看: boolean }) {
+  const router = useRouter();
   // 只记人改过的格：没碰过的跟着刷新后的数走，发货时也不把旧单号写回去
   const [改, set改] = useState<{ 到车?: string; 单号?: string; 备注?: string }>({});
   const [看过安排, set看过安排] = useState<string | null>(null);
@@ -116,8 +123,11 @@ function ShipForm({ x, 忙, 办事, 看 }: { x: 待办行; 忙: string | null; �
   const [看过单号, set看过单号] = useState<string | null>(null);
   const 存好 = () => { 稿.存好了(); set改({}); set看过安排(null); set看过单号(null); };
   const 发走 = async () => {
-    const r = await 办事(x.id, () => 点已发货动作(x.id, { trackingNo: 改.单号, ...(看过单号 ? { overwrite: true, 看过单号 } : {}) }), 存好);
+    const r = await 办事(x.id, () => 点已发货动作(x.id, { trackingNo: 改.单号, 看过收件: 收件串(x), ...(看过单号 ? { overwrite: true, 看过单号 } : {}) }), 存好);
     if (r && !r.ok && r.原单号) set看过单号(r.原单号);
+    if (!r?.ok) return;
+    // 撤回带的那句（应收日、物流没动）要让人看到：走撤销条「撤成了一部分」那一档
+    showUndo({ 话: `已标为发货「${x.客户 ?? "—"}」`, 撤销: async () => { const 回 = await 撤销已发货动作(x.id); router.refresh(); return 回.ok && 回.提示 ? { ...回, 有没撤成: true } : 回; } });
   };
   const 发货钮 = (
     <Button type={x.method === "自提" || x.status === "已安排" ? "primary" : "default"} disabled={!!忙} onClick={() => void 发走()}>{看过单号 ? "确认用我填的单号发货" : "已发货"}</Button>

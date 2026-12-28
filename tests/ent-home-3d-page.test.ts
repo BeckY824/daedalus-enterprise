@@ -153,6 +153,6 @@ describe("点卡进客户列表：3 天筛选跟着 filters 走", () => {
       expect(document.cookie).toContain("customers-view=board");
     } finally { vi.unstubAllGlobals(); }
     const 源 = (await import("node:fs")).readFileSync("src/app/(app)/customers/CustomersView.tsx", "utf8");
-    expect(源).toContain('换客户页看法(v === "看板" ? "board" : "list", router, v === "看板" ? ["recycleWithin"] : [])');
+    expect(源).toContain('换客户页看法(v === "看板" ? "board" : "list", router, v === "看板" ? ["recycleWithin", "namePending"] : [])');
   });
 });

@@ -336,7 +336,7 @@ async function 剧本开() {
   const 记沟通 = await 要("app/(app)/projects/actions", "记项目沟通Action", "D-34");
   const 预览 = await 要("app/(app)/projects/actions", "预览超时回收", "D-34");
   const 持有数 = await 要("lib/project/db", "持有数", "D-35");
-  const 停用清点 = await 要("app/(app)/settings/actions", "停用清点", "D-36");
+  const 停用清点 = await 要("app/(app)/settings/member-status-actions", "停用清点", "D-36");
   const 发起全部交给 = await 要("app/(app)/projects/handover/actions", "交接全部", "B7-2");
   const 确认交接 = await 要("app/(app)/customers/handover-actions", "确认交接", "11-13 离职交接要接手人确认");
   // 11-13 起离职交接交了只是发起，接手人确认了才转：发起 + 接手人确认一起做
@@ -525,7 +525,7 @@ async function 剧本开() {
     expect([p.pooledAt, 公.名[p.ownerId]]).toEqual([null, "外销4"]);
   });
   await 查("D5-批量离职", async () => {
-    await 要("app/(app)/settings/actions", "批量停用", "D-36");
+    await 要("app/(app)/settings/member-status-actions", "批量停用", "D-36");
   });
   拨到("2026-01-30 23:59");
   await 查("D5-当晚还没收", async () => expect(await 在公海("P6")).toBe(false));

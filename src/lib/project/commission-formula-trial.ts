@@ -7,7 +7,7 @@ import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 看全部 } from "@/lib/team-scope";
 import { 待固定的项目 } from "./commission-autofix";
 import { 两位 } from "./commission";
-import { 能配每人提成比例, 算固定, 事务里负责人的口径 } from "./commission-db";
+import { 能配每人提成比例, 算固定, 事务里负责人的口径, 可配的人, 读按人提成比例 } from "./commission-db";
 import { 公式问题, 系统项名, 规整公式, type 公式, type 公式取值 } from "./commission-formula";
 import { 取公式取值, 读公式费用项们 } from "./commission-formula-calc";
 import { 就绪 } from "./commission-formula-db";
@@ -31,7 +31,7 @@ export async function 读公式试算(me: { id: string; role: string }, userId: 
   const org = await 读组织();
   if (!能配每人提成比例(me, org)) return { ok: false, error: "没有权限改提成公式" };
   if (!每人选口径开着()) return { ok: false, error: "「每人选结算口径」没开，先打开再配公式" };
-  if (typeof userId !== "string" || !org.成员.has(userId)) return { ok: false, error: "有人已经不在组织里了（离职或停用），刷新看看" };
+  if (typeof userId !== "string" || !(await 可配的人(prisma, org, userId, await 读按人提成比例()))) return { ok: false, error: "有人已经不在组织里了（离职或停用），刷新看看" };
   return 看全部(async () => {
     const 费用们 = await 读公式费用项们(prisma);
     const 问题 = 公式 === undefined ? null : 公式问题(公式, 费用们);

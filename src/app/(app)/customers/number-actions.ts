@@ -23,7 +23,7 @@ import { 记查询, 号码撞别组, 名字撞别组 } from "@/lib/enterprise/sc
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
 import { 名键 } from "@/lib/enterprise-import/clean";
 import { 验号码, 查重提示, 二次新建放行 } from "@/lib/enterprise/contact-format";
-import { 记撞号确认, 窗内同号已推 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 记撞号确认, 窗内同号已推, 是本人名下, 本人不能点是话 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 是无台账凭据, 验无台账凭据, 记否 } from "@/lib/enterprise/dedup-off-pass";
 import { 分类撞客户 } from "@/lib/enterprise/dupe-ledger";
 import { 能力 } from "@/lib/capability";
@@ -82,7 +82,8 @@ async function 查号码内核(类型: string, 值: string, 记: boolean, 入口
   const 结论 = await 企业号码查重(prisma, 号, me.id, 我);
   const 协同 = 结论.状态 !== "首次录入" ? await 同号协同情况(号, me.id) : null;
   // 撞了有人在跟的：露出负责人 + 记撞号台账（问同事撞的本机没这位客户，号码撞上 回 null）
-  const 挂靠 = 结论.状态 === "重复" ? await 号码撞上(me.id, 我, 号, "拦截", 入口) : null;
+  // 「我的通讯录已有」也要出卡：撞上自己名下的，写明理由能另建（T-1438）
+  const 挂靠 = 结论.状态 === "重复" || 结论.状态 === "我的通讯录已有" ? await 号码撞上(me.id, 我, 号, "拦截", 入口) : null;
   const 市场可领 = 结论.状态 === "公海待捞" && await 查重可领(me.id, 号);
   const 销售可领 = 结论.状态 === "公海待捞" ? await 查重可领销售(me.id, 号) : null;
   // 不能领公海的角色（和服务端 领取 同一把尺 能领公海）撞上普通公海客户：界面不摆「去领取」，改说找销售或销售管理
@@ -182,13 +183,15 @@ export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?
       return { ok: false, error: await 没存上话(行.customerId, r.提示) };
     }
     for (const p of ["/customers", "/projects", "/leads"]) revalidatePath(p);
+    // 客户已处理、沟通没写成：按出错显示，不当办好（不退回选择）
+    if (r.没写成) return { ok: false, error: r.提示 };
     return { ok: true, 提示: r.提示 };
   } catch (e) { return 不在了(e); }
 }
 
 /**
  * 确认重复咨询 · 关着 dedup-trace（试验田）的那一路：凭据由服务端签、绑本人、24 小时内；凭据不够用，服务端再判一遍这位客户现在还用不用点
- * （进了公海 / 成了本人名下 / 我已在他的项目组 = 不用点）。是 → 走重复咨询分支（和开着时同一个）；否 → 理由必填，记在本人签名 cookie 里放行。两路都不写台账
+ * （进了公海 / 我已在他的项目组 = 不用点；本人名下的只收「不是」，T-1438）。是 → 走重复咨询分支（和开着时同一个）；否 → 理由必填，记在本人签名 cookie 里放行。两路都不写台账
  */
 async function 确认无台账(me: { id: string; name: string }, 凭据: string, 是: boolean, 理由: string | undefined, 材料: { 渠道?: string | null; 联系人?: string | null; 原文?: string | null } | undefined, 现在: Date = new Date()): Promise<{ ok: true; 提示: string; 可新建?: true } | { ok: false; error: string }> {
   if (能力("dedup-trace")) return { ok: false, error: "这条撞号记录不在了，请重新查重" };
@@ -197,7 +200,8 @@ async function 确认无台账(me: { id: string; name: string }, 凭据: string,
   const 写理由 = (理由 ?? "").trim();
   if (!是 && 是名字键(p.kt)) return { ok: false, error: 同名不能选不是话 };
   if (!是 && !写理由) return { ok: false, error: "选「不是重复咨询」要写清「不是同一客户」的理由" };
-  if (!(await 分类撞客户(prisma, me.id, [p.c])).需点.length) return { ok: false, error: "这位客户现在不用确认（已在公海、在你名下或你已在他的项目组里），请重新查重" };
+  if (!(await 分类撞客户(prisma, me.id, [p.c])).需点.length) return { ok: false, error: "这位客户现在不用确认（已在公海或你已在他的项目组里），请重新查重" };
+  if (是 && (await 是本人名下(p.c, me.id))) return { ok: false, error: 本人不能点是话 };
   const 料 = 是 ? await 补联系人(规整材料(材料), p.c, p.kt, p.kv) : 规整材料(材料);
   if (是 && p.e === 入口建档向导) {
     const 缺 = 录入材料缺的(料);
@@ -213,6 +217,7 @@ async function 确认无台账(me: { id: string; name: string }, 凭据: string,
   const r = await 走重复咨询分支({ id: me.id, name: me.name }, p.c, `查重（${p.kt}）`, 现在, { ...料, 号码: p.kv, 撞键: { 类型: p.kt, 值: p.kv } });
   if (!r.已推) return { ok: false, error: await 没存上话(p.c, r.提示) };
   for (const x of ["/customers", "/projects", "/leads"]) revalidatePath(x);
+  if (r.没写成) return { ok: false, error: r.提示 };
   return { ok: true, 提示: r.提示 };
 }
 

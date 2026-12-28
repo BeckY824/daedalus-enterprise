@@ -9,6 +9,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 可选项, 字典定义 } from "@/lib/enterprise/dict";
 import { 读渠道分期统计, 取渠道底, 读客户数们 } from "@/lib/enterprise/channel-stats-db";
 import { 读看板底数, 读公海底数 } from "@/lib/enterprise/channel-dash-db";
+import { 读创成底 } from "@/lib/enterprise/creator-deals-db";
 import { 读市场身份 } from "@/lib/enterprise/market-view-db";
 import { 读日期段, 日期段界 } from "@/lib/custom-date-range";
 import { 自定义 } from "@/lib/enterprise/channel-dash";
@@ -18,7 +19,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 读主渠道们 } from "@/lib/enterprise/channel-main";
 import { 读策略, 沿用主渠道属性, 渠道不进分组统计 } from "@/lib/enterprise/channel-main-core";
 import "./chan-kpi-cards.css";
-import "./chan-drawer.css";
+import "./chan-drawer.css"; import "./creator-deals.css";
 import "./chan-cell-cards.css";
 import "./chan-default-cols.css"; import { 名字打码页 } from "@/lib/enterprise/name-mask";
 
@@ -73,7 +74,7 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
   const 渠道ids = 统计渠道们.map((c) => c.id);
   // 项目、投入、名单落点只读一趟，列表统计和看板共用（11-18 提速：原来两边各读一遍，渠道页比别的页慢一截）
   const 底 = 取渠道底(渠道ids, me);
-  const [统计, 看板底数, 创建人们, 属性选项, 客户数, 投入笔数, 挂项目, 能录, 能管, 公海底数, 圈里的人, 主渠道们, 策略选项] = await Promise.all([
+  const [统计, 看板底数, 创建人们, 属性选项, 客户数, 投入笔数, 挂项目, 能录, 能管, 公海底数, 圈里的人, 主渠道们, 策略选项, 创成] = await Promise.all([
     // 带上是谁在看：每个数点进项目列表能看到几条（名单），对不上的抽屉里写一句
     // 列表统计跟看板时间段（2D）：同一趟取数按 本月 / 本季 / 全部（带了自定义再加那一段）各算一份，界面跟看板的档换
     读渠道分期统计(统计渠道们, new Date(), 区间, me, 底),
@@ -100,6 +101,7 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
     市场?.视角 === "市场管理" ? prisma.user.findMany({ where: { id: { in: 市场.圈 } }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
     企业版() ? 读主渠道们() : Promise.resolve([]),
     企业版() ? 可选项("channelStrategy") : Promise.resolve([] as string[]),
+    企业版() ? 读创成底(渠道ids, new Date(), 区间, me, 底) : Promise.resolve(null),
   ]);
   const 创建人 = new Map(创建人们.map((u) => [u.id, u.name]));
   const 投入数 = new Map(投入笔数.map((x) => [x.channelId, x._count._all]));
@@ -118,6 +120,7 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
       能管={能管}
       看板底数={看板底数}
       看板段={段}
+      创成={创成}
       主渠道们={主渠道们}
       两层={企业版()}
       策略选项={策略选项}

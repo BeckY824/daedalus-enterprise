@@ -34,7 +34,7 @@ const 样式 = () => 读全局样式() + fs.readFileSync(path.resolve("src/app/(
 type W = typeof globalThis & { __calls?: unknown[][]; __render: (p: object) => void };
 const T0 = 1_900_000_000_000;
 const 日 = (n: number) => 北京日(T0 + n * 86_400_000);
-const 凭证 = (板块: boolean) => ({ 各笔: {}, 能确认: false, 能撤销: false, 能传: true, 能管回款: true, 我: { id: "me", 系统管理员: false }, ...(板块 ? { 板块: true } : {}) });
+const 凭证 = (板块: boolean) => ({ 各笔: {}, 能确认: false, 能撤销: false, 能传: true, 能管回款: true, 我: { id: "me", 系统管理员: false }, ...(板块 ? { 板块: true } : {}), 到账截图: true });
 const 图 = { name: "shot.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4, 5, 6, 7, 8]) };
 
 async function open(回: object | object[], 板块 = true, 开 = true) {

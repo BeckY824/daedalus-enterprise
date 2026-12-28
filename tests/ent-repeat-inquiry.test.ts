@@ -1065,6 +1065,8 @@ describe("三态照现状（E-213 第一节 1）：出口 C 的四样动静都�
     await 三态夜扫();
     expect((await prisma.entCustomerClock.findUniqueOrThrow({ where: { customerId: c.id } })).state).toBe("沉睡");
     await prisma.entCustomerStateLog.create({ data: { customerId: c.id, fromState: "沉睡", toState: "沉睡", via: "本人", reason: "还在跟", holdDays: 30, userId: 外贸甲.id, at: 那天(20) } });
+    // 出口 C 只收回名下有线索阶段项目的沉睡客户（T-1468）；这里量的是「照建新线索」那条路，旧项目放到商机阶段
+    await prisma.project.update({ where: { id: c.旧 }, data: { phase: "商机", node: "方案报价", updatedAt: 那天(120) } });
     return c;
   }
 

@@ -46,7 +46,7 @@ const 提交of = (d: 草稿) => ({ contractNo: d.号.trim() || null, kind: d.kin
 const 期望of = (c: 合同卡条) => ({ contractNo: c.contractNo, kind: c.kind, amount: c.amount, currency: c.currency, status: c.status });
 
 function 表单({ 值, 改, 能存, 做, 取消, 说明, 存字, 合同币, 拦话, 币话 }: { 值: 草稿; 改: (d: 草稿, 选了币?: boolean) => void; 能存: boolean; 做: () => Promise<{ ok: boolean; error?: string } | void>; 取消: () => void; 说明: boolean; 存字: string; 合同币: string[]; 拦话?: string | null; 币话?: string | null }) {
-  const 缺 = 值.数 == null || 值.数 === 0 || 金额认不出(值.数);
+  const 缺 = 值.数 == null || (值.数 === 0 && 值.kind !== "补充协议") || 金额认不出(值.数);
   // 减少只能用合同里有的币种；原来选的不在里面就换成主币种，数清掉，不让旧数字换了单位还留着
   const 只列 = 值.kind === "补充协议" && 值.减 && 合同币.length > 0;
   const 收币 = (d: 草稿): 草稿 => (d.减 && d.币 && 合同币.length && !合同币.includes(d.币) ? { ...d, 币: 合同币[0], 数: null } : d);
@@ -61,7 +61,7 @@ function 表单({ 值, 改, 能存, 做, 取消, 说明, 存字, 合同币, 拦�
       </div>
       <div className="pc-form-row">
         {值.kind === "补充协议" && <Select aria-label="增减" value={值.减 ? "减" : "增"} options={[{ value: "增", label: "+ 增加" }, { value: "减", label: "− 减少" }]} onChange={(v: string) => 改(收币({ ...值, 减: v === "减" }))} />}
-        <AmountInput 原因在格下 aria-label="合同金额" min={0.01} max={1e12} precision={2} placeholder="合同金额" currency={值.币} value={值.数} onChange={(v) => 改({ ...值, 数: v })} />
+        <AmountInput 原因在格下 aria-label="合同金额" min={值.kind === "补充协议" ? 0 : 0.01} max={1e12} precision={2} placeholder={值.kind === "补充协议" ? "不改金额就填 0" : "合同金额"} currency={值.币} value={值.数} onChange={(v) => 改({ ...值, 数: v })} />
         <Select aria-label="合同币种" showSearch optionFilterProp="label" placeholder="选币种" value={值.币 || undefined} options={币项} onSelect={(v: string) => 改({ ...值, 币: v }, true)} />
       </div>
       {币话 && <div role="status" className="cocr-warn" data-testid="contract-cur-why">{币话}</div>}

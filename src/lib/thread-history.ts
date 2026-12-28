@@ -31,11 +31,13 @@ export type 历史消息 = {
   createdAt: string;
   /** 当时下面带过确认卡（服务端 读对话 判，只有企业版给，T-0774） */
   带过卡?: boolean;
+  /** 当时的建客户卡后来写成了的（服务端按卡号认，T-1449） */
+  已写入?: { href?: string; 话?: string }[];
 };
 
 /** research：这一轮是背调（lib/research），回答画成背调卡而不是一段字 */
 /** 直写：首页粘贴直写（lib/agent/direct-write.ts）认出唯一客户、开关开着时这张卡的 id，卡片据此自动走一遍自己的确认；不存历史 */
-export type AgentAnswer = Omit<AgentResult, "steps"> & { research?: 背调状态; 直写?: string; /** 翻回来的旧回答当时带过确认卡：卡不还原，下面写一行「已失效」（T-0774） */ 卡已失效?: boolean; /** 这一答中途停了，正文只是半截（T-1219） */ 停了?: boolean };
+export type AgentAnswer = Omit<AgentResult, "steps"> & { research?: 背调状态; 直写?: string; /** 翻回来的旧回答当时带过确认卡：卡不还原，下面写一行「已失效」（T-0774） */ 卡已失效?: boolean; 已写入?: { href?: string; 话?: string }[]; /** 这一答中途停了，正文只是半截（T-1219） */ 停了?: boolean };
 
 /** 一条对话，读出来的样子。首页由服务端传进来，面板点开时自己去要 */
 export type 会话 = { id: string; title: string; messages: 历史消息[] };
@@ -86,6 +88,7 @@ export function 历史成屏(messages: 历史消息[]): { turns: Turn[]; jobs: {
           ...(typeof refs.写不了 === "string" ? { 写不了: refs.写不了 } : {}),
           ...(refs.拒了写 === true ? { 拒了写: true } : {}),
           ...(a.带过卡 ? { 卡已失效: true } : {}),
+          ...(a.已写入 ? { 已写入: a.已写入 } : {}),
           ...(refs.停了 === true ? { 停了: true } : {}),
         },
       },

@@ -28,7 +28,7 @@ const 财务板块写这段 = 全进程上下文<财务段>("财务板块写");
 export const 财务板块表 = new Set(["EntProjectFinance", "EntPriceLog", "EntRefund", "EntContractChange", "EntPaymentStage", "EntPaymentAlloc", "EntInvoiceRequest", "EntCustomerBilling", "EntPlatformSettle", "EntPlatformSettleItem", "EntPlatformReceipt", "EntShipment"]);
 /** 发货单上各岗位只改自己那几步：能改的列、能改成的状态。发货申请是负责人建的，谁在这一段里都不能新建、不能删 */
 const 发货段: Record<财务段["岗位"], { 列: readonly string[]; 状态: readonly string[] }> = {
-  财务: { 列: ["status", "verdict", "verdictById", "verdictAt", "verdictReason", "owedAmount", "owedCurrency", "promisedPayAt", "chasedById", "adminDoneById"], 状态: ["已放行", "不同意"] },
+  财务: { 列: ["status", "verdict", "verdictById", "verdictAt", "verdictReason", "owedAmount", "owedCurrency", "promisedPayAt", "chasedById", "adminDoneById", "withdrawnById", "withdrawnAt", "withdrawReason", "arrangedById", "arrangedAt", "pickupAt", "arrangeNote", "trackingNo"], 状态: ["已放行", "不同意", "已备好"] }, // 已备好 和后面几列：财务撤回放行（T-1429）
   生产: { 列: ["status", "readyById", "readyAt", "adminDoneById"], 状态: ["已备好", "待备货"] }, // 待备货：当场撤销备好（T-1194）
   发运: { 列: ["status", "arrangedById", "arrangedAt", "pickupAt", "arrangeNote", "trackingNo", "shippedById", "shippedAt", "adminDoneById"], 状态: ["已安排", "已发货"] },
 };

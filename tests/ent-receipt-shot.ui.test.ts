@@ -34,7 +34,7 @@ const 样式 = () => 读全局样式() + fs.readFileSync(path.resolve("src/app/(
 type W = typeof globalThis & { __calls?: unknown[][]; __render: (p: object) => void };
 const T0 = 1_900_000_000_000;
 const 日 = (n: number) => 北京日(T0 + n * 86_400_000);
-const 凭证 = (板块: boolean) => ({ 各笔: {}, 能确认: false, 能撤销: false, 能传: true, 能管回款: true, 我: { id: "me", 系统管理员: false }, ...(板块 ? { 板块: true } : {}) });
+const 凭证 = (板块: boolean) => ({ 各笔: {}, 能确认: false, 能撤销: false, 能传: true, 能管回款: true, 我: { id: "me", 系统管理员: false }, ...(板块 ? { 板块: true } : {}), 到账截图: true });
 const 图 = { name: "shot.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4, 5, 6, 7, 8]) };
 
 async function open(回: object | object[], 板块 = true, 开 = true) {
@@ -280,4 +280,16 @@ it("开关关着（接口 404）或板块关着：没有入口", async () => {
     expect(await page.locator('[data-testid="receipt-file"]').count()).toBe(0);
     await page.close();
   }
+});
+
+it("开关没随页面带下来：不发请求、不摆入口", async () => {
+  const { page } = await open(美());
+  await page.getByTestId("receipt-file").waitFor({ state: "attached" });
+  const 发了: string[] = [];
+  page.on("request", (r) => { if (r.url().includes("/api/receipt-ocr")) 发了.push(r.url()); });
+  await page.evaluate((p) => (window as unknown as W).__render(p as object), { projectId: "p2", 回款们: [], 能改: true, 默认: "CNY", 凭证: { ...凭证(true), 到账截图: undefined } });
+  await page.waitForTimeout(300);
+  expect(发了).toEqual([]);
+  expect(await page.getByTestId("receipt-file").count()).toBe(0);
+  await page.close();
 });

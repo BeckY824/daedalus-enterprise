@@ -125,7 +125,8 @@ it.each(["恢复按钮", "编辑框"])("T-039 %s：控制面恢复失败时业�
   const { runWithTenant } = await import("@/lib/tenant/context");
   const { prisma } = await import("@/lib/prisma");
   const { control } = await import("@/lib/tenant/control");
-  const { saveUser, deactivateUser, reactivateUser } = await import("@/app/(app)/settings/actions");
+  const { saveUser, deactivateUser } = await import("@/app/(app)/settings/actions");
+  const { reactivateUser } = await import("@/app/(app)/settings/member-status-actions");
   const tag = entry === "恢复按钮" ? "button" : "edit";
   const account = await createAccount({ target: { kind: "email", value: `owner-fail-${tag}@example.com` }, password: "abcd1234", name: "QA老板" });
   const ws = await createWorkspace({ name: `QA恢复失败-${tag}`, account });
@@ -160,7 +161,7 @@ it("T-039 缺失控制面账号映射时不虚假恢复成员", async () => {
   const { createWorkspace } = await import("@/lib/tenant/workspaces");
   const { runWithTenant } = await import("@/lib/tenant/context");
   const { prisma } = await import("@/lib/prisma");
-  const { reactivateUser } = await import("@/app/(app)/settings/actions");
+  const { reactivateUser } = await import("@/app/(app)/settings/member-status-actions");
   const account = await createAccount({ target: { kind: "email", value: "owner-no-link@example.com" }, password: "abcd1234", name: "QA老板" });
   const ws = await createWorkspace({ name: "QA缺少映射", account });
   await runWithTenant({ workspaceId: ws.id, slug: ws.slug, dbFile: ws.dbFile, role: "OWNER", writable: true }, async () => {

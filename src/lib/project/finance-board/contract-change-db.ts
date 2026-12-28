@@ -17,7 +17,7 @@ import { 财务收件 } from "./finance-send";
 import { 能编辑项目, 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 合同写, 凭证写, 看全部 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/enterprise/org-core";
-import { 签订合同已完成, 连带提示, 丢了, 丢单话 } from "./change-guard";
+import { 钱没变, 签订合同已完成, 连带提示, 丢了, 丢单话 } from "./change-guard";
 import { 多合同开着 } from "../contracts-switch";
 import { 能看合同, type 合同操作人 } from "../contracts-db";
 import { 规整合同, 合计合同, 取项目合同金额, 两位, 变成混币, 减款混币话 } from "../contracts";
@@ -221,7 +221,7 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
   const 名 = 规整文件名(x.文件.name);
   const 超 = 超限说明(名, x.文件.字节.byteLength);
   if (超) return 拒(超);
-  let 知: 知会 | undefined, 项目号 = "", 标记: 加回标记 = {};
+  let 知: 知会 | undefined, 项目号 = "", 标记: 加回标记 = {}, 没改钱 = false;
   // 看不到项目的财务按单办：段里读全，合计按全部合同算；只认财务已同意、还没传的这一份，公海单不办
   const 单号 = await 看全部(() => 变更的项目(changeId));
   const 盲 = !!单号 && 能办("财务", me, org) && (await 看不到(单号));
@@ -264,8 +264,10 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
       else await tx.entProjectContract.update({ where: { id: c.contractId! }, data: { amount: c.newAmount!, currency: c.newCurrency!, ...(c.contractNo ? { contractNo: c.contractNo } : {}) } });
       if (合同号 !== c.contractId) await tx.entContractChange.update({ where: { id: c.id }, data: { contractId: 合同号 } });
       // 应收变了，之前财务点过的「收齐」不作数，要重新点
-      await tx.entProjectFinance.updateMany({ where: { projectId: p.id }, data: { actualSettledById: null, actualSettledAt: null, actualSettledNote: null } });
-      提示 = await 连带提示(tx, p.id, 原, 合计合同(await 合同们of(), p));
+      const 现 = 合计合同(await 合同们of(), p);
+      没改钱 = 钱没变(原, 现);
+      if (!没改钱) await tx.entProjectFinance.updateMany({ where: { projectId: p.id }, data: { actualSettledById: null, actualSettledAt: null, actualSettledNote: null } });
+      提示 = await 连带提示(tx, p.id, 原, 现);
       // 提示里带算出来的金额，不给看不到项目的人
       if (盲 && 提示.length) 提示 = [看不全提示];
     }
@@ -278,7 +280,7 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
     知 = 知of(p, c.byUserId);
     return { ok: true, id: c.id, status: 到, 提示 };
   }))));
-  if (结.ok && 结.status === "已生效") await 调平付款阶段(me, 项目号, 标记);
+  if (结.ok && 结.status === "已生效" && !没改钱) await 调平付款阶段(me, 项目号, 标记);
   if (结.ok && 结.status === "待重审") await 通知变更(org, 结.id, 结.status, 知!, 现在);
   return 结;
 }

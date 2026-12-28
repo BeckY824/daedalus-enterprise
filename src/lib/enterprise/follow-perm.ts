@@ -10,6 +10,7 @@
  *
  * 不是企业版一律 true：团队版 / 桌面端还按原来的规矩（同事的客户只读那条）。
  */
+import { 能力 } from "@/lib/capability";
 import { 是同事名下的, 公海事项锁话 } from "./colleague-item";
 import { cache } from "react";
 import { 企业版 } from "./switch";
@@ -17,7 +18,7 @@ import { 权限组织, type 组织 } from "./org";
 import { 是系统管理员, 能删除, 有业务角色, 只读角色, 只读话of, 没设业务角色, 能改客户, 只看的人, 只看某人话, 只看某人要改话, 只看换话 } from "./permissions";
 import { defaultClient, prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 限定的我, 看全部 } from "@/lib/team-scope";
+import { 限定的我, 看全部, 只读客户 } from "@/lib/team-scope";
 import { 能往项目记沟通, 能记售后回访 } from "@/lib/project/follow-needs-project";
 import { 是交付 } from "@/lib/project/stage-dict";
 import { 看得到的客户 } from "@/lib/project/db";
@@ -29,6 +30,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 
 export const 不能改沟通话 = "沟通记录只有管理（销售管理、市场管理、总管理）能改";
+export const 看不到客户改不了话 = "你看不到这位客户，改不了这条沟通";
 export const 不能删沟通话 = "沟通记录只有管理（销售管理、市场管理、总管理）或系统管理员能删";
 
 type 谁 = { id: string; role: string };
@@ -220,6 +222,16 @@ export async function 能改这条沟通(me: 谁, f: { customerId: string; id?: 
   return 能改沟通of(me, await 沟通负责人们(f.customerId, f.id), await 权限组织());
 }
 
+/**
+ * 这条沟通改不成是不是因为看不到客户（T-1466）：本来能改（身为负责人的管理），只是限定层不给这条。
+ * 只在已经决定拒了以后用来挑话，不放行；不是这种情形回 false，调用方照原话说
+ */
+export async function 看不到客户改不了(me: 谁, followUpId: string, customerId?: string): Promise<boolean> {
+  if (!能力("follow-perm") || (await prisma.followUp.count({ where: { id: followUpId } }))) return false;
+  const f = await 看全部(() => prisma.followUp.findFirst({ where: { id: followUpId, customerId, deletedAt: null }, select: { customerId: true } }));
+  return !!f && 能改这条沟通(me, { customerId: f.customerId, id: followUpId });
+}
+
 /** 能不能删这条沟通（服务端用）：不给 f = 页面级（这位客户 / 项目下的沟通），按客户负责人判；不是企业版 true */
 export async function 能删沟通(me: 谁, f: { customerId: string; id?: string }): Promise<boolean> {
   if (!企业版()) return true;
@@ -239,6 +251,25 @@ export async function 页面能改沟通(me: 谁, customerId: string, 已取?: �
 export async function 页面能删沟通(me: 谁, customerId: string, 已取?: 已取客户): Promise<boolean> {
   if (!企业版()) return true;
   return 能删沟通of(me, 已取 ? await 沟通负责人们(customerId, undefined, 已取) : await 页面客户沟通负责人们(customerId), await 权限组织());
+}
+
+/**
+ * 项目页一页沟通里，整页给了「修改」「删除」、但这一条服务端会拒的（T-1455）：每条按它自己记在哪位客户判，同 改项目沟通 / 删项目沟通
+ * （看不到那位客户 = 限定层读不到、只读客户、能改沟通of / 能删沟通of）。一句批量查，不随条数涨；整页本来就不给的（开 = false）不查。
+ * 本人 30 分钟内能改另走「本人可改到」，不看这里
+ */
+export async function 改删不了的沟通们(me: 谁, ids: readonly string[], 项目负责人: string, org: 组织 | null, 开 = true): Promise<Map<string, { 改不了?: true; 删不了?: true }>> {
+  const 挡 = new Map<string, { 改不了?: true; 删不了?: true }>();
+  if (!开 || !ids.length || !能力("follow-perm")) return 挡;
+  const 看得到的 = await 分段查([...ids], (段) => prisma.followUp.findMany({ where: { id: { in: 段 } }, select: { id: true, customer: { select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } } } }));
+  const 客 = new Map(看得到的.map((f) => [f.id, f.customer]));
+  for (const id of ids) {
+    const c = 客.get(id);
+    const 负责人们 = !c || (await 只读客户(defaultClient, c)) ? null : [c.pool ? null : c.salesOwnerId, 项目负责人];
+    const 改不了 = !负责人们 || !能改沟通of(me, 负责人们, org), 删不了 = !负责人们 || !能删沟通of(me, 负责人们, org);
+    if (改不了 || 删不了) 挡.set(id, { ...(改不了 ? { 改不了: true as const } : {}), ...(删不了 ? { 删不了: true as const } : {}) });
+  }
+  return 挡;
 }
 
 export const 没业务角色话 = "你还没有业务角色，不能改数据，请找总管理设置";

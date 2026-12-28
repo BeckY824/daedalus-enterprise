@@ -25,6 +25,21 @@ export function 滚到并闪(el: HTMLElement | null | undefined, 位: ScrollLogi
   闪一下(el);
 }
 
+/** 落点在收着的折叠壳里（或自己就是）：由外到内都展开。返回展开过没有 */
+export function 展开外层(el: HTMLElement): boolean {
+  const 壳们: HTMLElement[] = [];
+  for (let x = el.closest<HTMLElement>(".proj-fold.is-closed"); x; x = x.parentElement?.closest<HTMLElement>(".proj-fold.is-closed") ?? null) 壳们.unshift(x);
+  壳们.forEach((x) => x.querySelector<HTMLButtonElement>(":scope > .proj-fold-btn")?.click());
+  return 壳们.length > 0;
+}
+
+/** 先展开外层再滚过去；展开有动画，放完再滚一次才落得准 */
+export function 展开并滚(el: HTMLElement, 位: ScrollLogicalPosition): void {
+  const 滚 = () => el.scrollIntoView?.({ block: 位, behavior: 滚法() });
+  if (展开外层(el)) window.setTimeout(滚, 350);
+  滚();
+}
+
 export const 行选 = (id: string) => {
   const v = CSS.escape(id);
   return `tr[data-row-key="${v}"], .dl-card[data-row-key="${v}"], [data-card-id="${v}"]`;

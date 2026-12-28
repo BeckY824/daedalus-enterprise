@@ -5,7 +5,8 @@
  */
 import { 展开金额遮 } from "@/lib/project/amount-mask";
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "./prisma";
+import { prisma, defaultClient } from "./prisma";
+import { 可以照数的人, 其中看不到的, 已转行键, 已转行名 } from "@/lib/project/sign-stats-db";
 import { 签约归属人 } from "./contract-owner";
 import { 只算有效 } from "./enterprise/meaningless-dup";
 import { 带币种, 签约币种, 签约金额 } from "./money-db";
@@ -24,12 +25,14 @@ import { 换合同合计 } from "@/lib/project/contracts-db";
 import { beijingDay } from "@/lib/business-clock";
 import { 订单落段, 还在订单, 按签约日落, 老订单落段, 老订单当留痕 } from "@/lib/project/sign-date";
 import { 统计起算条件, 统计起算客户条件, 统计起算沟通条件 } from "./enterprise/stats-start";
+import { 签约记着是 } from "@/lib/project/sign-owner";
 
 /** 签约单数 / 金额的组成明细（E-1302/E-1303）：企业版按项目取数时顺手填，给「这个数怎么来的」用 */
 export type 签约组成笔 = {
   projectId: string; 项目名: string; customerId: string; ownerId: string; pooledAt: Date | null;
   进订单日: string; /** 填了签约日期 = 它（北京日），没填 = null（那时「进订单日」就是第一次进订单那天） */ 签约日期: string | null; /** 不给钱的（只因创建人看得到）为 null */ 金额: number | null; 币种: string | null; /** 多份合同里别的币种（金额 / 币种 是主币种那份）；没有不给 */ 别币?: { 币种: string; 数: number }[];
   预计成交: string | null; 签订日期: string | null; /** 金额待核（T-0955）：只有金额指标、给钱的才标 */ 待核?: true;
+  /** 签约负责人（T-1487），没记的为 null */ 签约负责人: string | null; /** 签约算看的人这边、单笔金额不给，合计里算了 */ 只进合计?: true;
 };
 export type 签约组成 = {
   /** 填了 = 走的是企业版按项目口径 */
@@ -45,6 +48,10 @@ export type 签约组成 = {
   没登记签订日期: number;
   /** 188：组成里项目上还没填「签约日期」、按第一次进订单那天算的笔数（笔们里 签约日期 为 null 的） */
   没填签约日期?: number;
+  /** 总笔数里已转给同事、看的人看不到的单：只进笔数和合计，不在笔们里（T-1487） */
+  看不到的单数?: number;
+  /** 带了客户筛选时没算进来的这种单数 */
+  没算的已转单数?: number;
   笔们: 签约组成笔[];
 };
 
@@ -191,7 +198,8 @@ export function 每项目取第一次<T>(行们: readonly T[], idOf: (x: T) => s
  *   签约单数 / 金额（contract_count / contract_amount）：这一段里从商机进订单的项目（ProjectNodeLog 商机 → 订单，
  *     同数据页「转订单」、首页「本月赢单」），一个项目只数一次、按第一次进订单的时间落段；金额取项目金额，按币种分行不换汇。
  *     历史分析回填的项目、回填留痕人写的留痕都不算（留痕不算历史分析，同数据页）
- * 按销售 = 项目现在的负责人（同数据页按人）；在公海的记「未填/未分配」。按渠道 / 线索来源 = 项目来源，没填的退回客户来源（渠道统计同一条）。
+ * 按销售：线索看项目现在的负责人，签约看签约那天的负责人（T-1487，没记的老单用现在的）；没人负责、在公海的记「未填/未分配」。
+ * 本人和下级签的单转走后看不到了，单数和合计照算，不进组成明细。按渠道 / 线索来源 = 项目来源，没填的退回客户来源（渠道统计同一条）。
  * customerWhere（客户页带过来的筛选）按项目的客户筛
  */
 async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成, 项目起算?: Prisma.ProjectWhereInput, 带键?: boolean): Promise<ResultRow[]> {
@@ -200,7 +208,7 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
   const 开 = 结算开着();
   const 客户筛 = customerWhere ? { customer: { is: customerWhere } } : undefined;
   const 项目选 = {
-    id: true, name: true, customerId: true, remark: true, expectedDealAt: true, signDate: true, ownerId: true, pooledAt: true, phase: true, result: true, amount: true, currency: true, amountPending: true,
+    id: true, name: true, customerId: true, remark: true, expectedDealAt: true, signDate: true, ownerId: true, signOwnerId: true, pooledAt: true, phase: true, result: true, amount: true, currency: true, amountPending: true,
     ...(开 ? { ...合计金额列of(true) } : {}),
     channel: { select: { id: true, name: true, main: { select: { category: true } } } },
     customer: { select: { channel: { select: { id: true, name: true, main: { select: { category: true } } } } } },
@@ -233,32 +241,50 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
     return rateRows(shaped.map((s) => ({ key: s.key, label: s.label, created: 1, converted: s.converted })), { byMonth });
   }
 
+  /** 签约算谁的：记了签约负责人用它（进了公海也算），没记的用现在的负责人、在公海的不算谁的 */
+  const 签约人 = (p: { signOwnerId: string | null; ownerId: string; pooledAt: Date | null }) => p.signOwnerId ?? (p.pooledAt ? null : p.ownerId);
   // 188：这一单算哪天 = 签约日期，没填 = 第一次进订单那天（lib/project/sign-date.ts 唯一出口）；有签约日期的按它落段、其余照旧按留痕时刻
   const 落段 = dateWhere("at", spec).at;
-  const 留痕们 = (await prisma.projectNodeLog.findMany({
+  const 取变 = async (库: typeof prisma, 只要: Prisma.ProjectWhereInput | undefined) => {
+  const 留痕们 = (await 库.projectNodeLog.findMany({
     where: {
       kind: "node", fromPhase: "商机", toPhase: "订单", AND: [落段 ? 订单落段(落段) : 还在订单],
       userId: 留痕不算历史分析.userId,
-      project: 并条件(留痕不算历史分析.project, 客户筛, 项目起算),
+      project: 并条件(留痕不算历史分析.project, 只要),
     },
     select: { at: true, project: { select: 项目选 } },
     orderBy: { at: "asc" },
   })).map(按签约日落);
   // 193：老订单（现在在订单、没有商机→订单留痕、填了签约日期）补了日期也算，落在签约日期那天；一个项目只数一次（它没有留痕，不会重复）
-  const 老 = await prisma.project.findMany({ where: 并条件(老订单落段(落段 ?? {}), 客户筛, 项目起算), select: 项目选 });
-  const 变 = [...留痕们, ...老.map((p) => ({ at: 老订单当留痕(p).at, project: p }))].sort((a, b) => a.at.getTime() - b.at.getTime());
+  const 老 = await 库.project.findMany({ where: 并条件(老订单落段(落段 ?? {}), 只要), select: 项目选 });
+  return [...留痕们, ...老.map((p) => ({ at: 老订单当留痕(p).at, project: p }))];
+  };
+  const 见的 = await 取变(prisma, 并条件(客户筛, 项目起算));
+  // T-1487：本人和下级签的、已转给同事看不到的单照数。范围只认 可以照数的人，问别人的不补
+  const 照数 = new Set(await 可以照数的人(spec.ownerIds));
+  const 候选 = 照数.size ? await 取变(defaultClient, 并条件({ ...签约记着是([...照数]), deletedAt: null }, (await 统计起算条件()) ?? undefined)) : [];
+  const 藏着 = 候选.length ? await 其中看不到的(候选.map((l) => l.project.id), 项目起算) : new Set<string>();
+  // 带着客户筛选时认不出它合不合筛选条件，不补，只报有几单
+  if (组成 && customerWhere && 藏着.size) 组成.没算的已转单数 = 藏着.size;
+  const 变 = [...见的, ...(customerWhere ? [] : 候选.filter((l) => 藏着.has(l.project.id)))].sort((a, b) => a.at.getTime() - b.at.getTime());
   // 一个项目只数一次，按这一段里第一次进订单落（同数据页 转订单）
   // 金额不算的项目（E-846：只因创建人看得到的，钱不给）：签约金额把这批排除；签约单数照算
   // 现在结局是「异常状态」的项目（纠纷取消 / 项目停滞 / 作废）签约金额也不算（M-状态-04，同 project-stats.ts / channel-stats.ts 的 result !== "异常状态"）；
   // 签约单数照旧（记录进过订单就数一次），改回进程后金额照算
   const 金额遮们 = 金额不算的项目 ? await 展开金额遮(金额不算的项目, 变.map((l) => l.project.id)) : 金额不算的项目; // E-1266：名单里的「全公海」记号展开成这批里在公海的
   const 归谁 = spec.ownerIds ? new Set(spec.ownerIds) : null; // 指定了负责人：总数、组成、拆分都只算他名下的（公海里的不算他的）
-  const 全单们 = 按渠道分组时去历史(spec.groupBy, 每项目取第一次(变, (l) => l.project.id), (l) => 项目渠道(l.project)).filter((l) => !归谁 || (归谁.has(l.project.ownerId) && !l.project.pooledAt));
-  const 单们 = 全单们.filter((l) => !(spec.metric === "contract_amount" && (金额遮们?.has(l.project.id) || l.project.result === "异常状态")));
-  const 名 = await 名们(单们.map((l) => l.project.ownerId));
+  const 全单们 = 按渠道分组时去历史(spec.groupBy, 每项目取第一次(变, (l) => l.project.id), (l) => 项目渠道(l.project)).filter((l) => !归谁 || 归谁.has(签约人(l.project) ?? ""));
+  // 签约算本人或下级的，单笔不给看金额也计进合计
+  const 不计钱 = (p: { id: string; signOwnerId: string | null }) => !!金额遮们?.has(p.id) && !(p.signOwnerId && 照数.has(p.signOwnerId));
+  const 单们 = 全单们.filter((l) => !(spec.metric === "contract_amount" && (不计钱(l.project) || l.project.result === "异常状态")));
+  const 名 = await 名们(单们.flatMap((l) => 签约人(l.project) ?? []));
+  const 签约维度 = (p: (typeof 单们)[number]["project"]) => {
+    const 人 = 签约人(p), 拆 = 藏着.has(p.id) ? { id: 已转行键, label: 已转行名 } : 维度(p, 名).channel;
+    return { sales: 人 ? { id: 人, label: 名.get(人) ?? "已不在的成员" } : null, channel: 拆, source: 拆 };
+  };
   const 金额 = spec.metric === "contract_amount";
   // T-1034：多合同开着，合同金额取生效合同的合计（一句，不逐行），别的币种各进各的；关着原样、不查库
-  const 换过 = new Map(金额 && 开 ? (await 换合同合计(单们.map((l) => l.project as unknown as 带金额的项目 & { id: string }))).map((p) => [p.id, p as 带别币金额] as const) : []);
+  const 换过 = new Map(金额 && 开 ? (await Promise.all([false, true].map((藏) => 换合同合计(单们.filter((l) => 藏着.has(l.project.id) === 藏).map((l) => l.project as unknown as 带金额的项目 & { id: string }), 藏 ? defaultClient : prisma)))).flat().map((p) => [p.id, p as 带别币金额] as const) : []);
   const 钱行of = (p: (typeof 单们)[number]["project"]) => 换过.get(p.id) ?? (p as unknown as 带别币金额);
   const 钱of = (p: (typeof 单们)[number]["project"]) => (开 ? 合计金额(钱行of(p), true) : { 数: p.amount, 币种: p.currency });
   const 别币of = (p: (typeof 单们)[number]["project"]) => (开 ? 计入别币(钱行of(p), true) : []);
@@ -268,13 +294,14 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
     组成.金额口径 = 开 ? "结算优先" : "预计成交金额";
     组成.总笔数 = 单们.length;
     组成.不计金额笔数 = 全单们.length - 单们.length;
-    组成.金额被遮笔数 = 金额 ? 全单们.filter((l) => 金额遮们?.has(l.project.id) && l.project.result !== "异常状态").length : 0;
-    组成.笔们 = 单们.map((l) => {
+    组成.金额被遮笔数 = 金额 ? 全单们.filter((l) => 不计钱(l.project) && l.project.result !== "异常状态").length : 0;
+    组成.看不到的单数 = 单们.filter((l) => 藏着.has(l.project.id)).length;
+    组成.笔们 = 单们.filter((l) => !藏着.has(l.project.id)).map((l) => {
       const p = l.project;
       const 给钱 = 金额 && !金额遮们?.has(p.id);
       const 钱 = 给钱 ? 钱of(p) : null;
       return {
-        projectId: p.id, 项目名: p.name, customerId: p.customerId, ownerId: p.ownerId, pooledAt: p.pooledAt,
+        projectId: p.id, 项目名: p.name, customerId: p.customerId, ownerId: p.ownerId, pooledAt: p.pooledAt, 签约负责人: p.signOwnerId, ...(金额 && !给钱 ? { 只进合计: true as const } : {}),
         进订单日: dayjs(l.at).format("YYYY-MM-DD"), 签约日期: p.signDate ? beijingDay(p.signDate) : null, 金额: 钱 ? 钱.数 : null, 币种: 钱 ? 钱.币种 : null, ...(给钱 && 别币of(p).length ? { 别币: 别币of(p) } : {}),
         预计成交: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 签订日期: 备注签订日期(p.remark), ...(给钱 && 待核算数(p as unknown as 带金额的项目 & { amountPending?: boolean }, 开) ? { 待核: true as const } : {}),
       };
@@ -284,7 +311,7 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
   }
   return sumRows(
     单们.flatMap((l) => {
-      const k = keyOf(spec.groupBy, l.at, 维度(l.project, 名));
+      const k = keyOf(spec.groupBy, l.at, 签约维度(l.project));
       if (!金额) return [{ ...k, value: 1 }];
       return [钱of(l.project), ...别币of(l.project)].map(({ 数, 币种: 币 }) => ({ key: `${k.key}|${币}`, label: 多币 ? `${k.label}（${币}）` : k.label, value: 数, currency: 币 }));
     }),

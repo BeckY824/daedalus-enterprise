@@ -135,7 +135,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
           {t.能判待判定 && (
             <Space size={4} className="pd-cm-pending-act">
               <Button type="link" size="small" disabled={忙} onClick={() => void 问后果({ 题: "记为提成已线下结清？", 后果: [{ 标: "之后", 级: "警", 话: "确认后不在系统计提" }], 是: "线下已结清", 危: false, 做: () => 跑给按钮(跑, () => 判项目提成待判定(projectId, "线下"), "已记为线下已结清") })}>线下已结清</Button>
-              <Button type="link" size="small" disabled={忙} onClick={() => void 问后果({ 题: "按系统规则算提成？", 后果: [{ 标: "之后", 级: "警", 话: t.导入不计 ? "导入单不计提成" : "底价已填的，当场固定实际提成" }], 是: "系统算", 危: false, 做: () => 跑给按钮(跑, () => 判项目提成待判定(projectId, "系统算"), "已按系统算") })}>系统算</Button>
+              <Button type="link" size="small" disabled={忙} onClick={() => void 问后果({ 题: "按系统规则算提成？", 后果: [{ 标: "之后", 级: "警", 话: t.导入不计 ? "导入单不计提成" : 结算开 ? "结算已确认、底价已填的，当场固定；没齐的，补齐后再固定" : "底价已填的，当场固定实际提成；没填的，补齐后再固定" }], 是: "系统算", 危: false, 做: () => 跑给按钮(跑, () => 判项目提成待判定(projectId, "系统算"), "已按系统算") })}>系统算</Button>
             </Space>
           )}
         </div>

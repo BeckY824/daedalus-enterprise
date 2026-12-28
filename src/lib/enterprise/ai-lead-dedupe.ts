@@ -23,7 +23,7 @@ import { 查重提示 } from "./contact-format";
 import { 全公司查号, 撞号结论, 首条撞的, 问同事撞没撞, 回收站撞没撞 } from "./contact-dedupe";
 import { notify } from "./notify";
 import { 同号再次录入, 我刚领取新建, type 录入信息 } from "./same-number-collab";
-import { 已批准二次新建可放行 } from "./repeat-inquiry-v1";
+import { 已批准二次新建可放行, 撞的都点过否, 点过不是的客户 } from "./repeat-inquiry-v1";
 import { 查重可领, 查重可领销售, 查重可恢复 } from "./dedupe-claim";
 import { 退回公海AI话 } from "./pool-rules";
 import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "./repeat-inquiry";
@@ -49,7 +49,7 @@ export async function AI建档查重(号们: 认出的号[], 我: { id: string; 
 export async function AI建档查重详(号们: 认出的号[], 我: { id: string; name: string }, 录入?: 录入信息): Promise<{ 话: string; 回收站?: 认出的号; 公海?: 认出的号; 公海销售?: 认出的号 & { 客户id: string }; 公海去?: string; 同事?: 认出的号 & 出口C按钮; 无效?: 认出的号; 在推?: number; 后售?: true; 挂靠?: 撞号露出 } | null> {
   const 读 = await 读的我(defaultClient);
   for (const 号 of 号们) {
-    const ids = await 全公司查号(prisma, 号.类型, 号.值, 号.键);
+    let ids = await 全公司查号(prisma, 号.类型, 号.值, 号.键);
     if (!ids.length) {
       const 回收站 = await 回收站撞没撞(prisma, 号);
       if (回收站) return { 话: 回收站.提示, 回收站: 号 };
@@ -57,6 +57,10 @@ export async function AI建档查重详(号们: 认出的号[], 我: { id: strin
       if (那边?.撞) return { 话: 查重提示.AI建档重复(那边.撞.salesOwnerName) };
       continue;
     }
+    // 点过「不是」+ 理由的（T-1438），含批准过的二次新建：都点过（或批准放行）= 放行；只点过一部分的跳过它们，出下一位的卡
+    if (await 撞的都点过否(prisma, 我.id, ids, 号.值)) continue;
+    const 点过 = await 点过不是的客户(prisma, 我.id, ids, 号.值);
+    if (ids.some((id) => !点过.has(id))) ids = ids.filter((id) => !点过.has(id));
     const 结论 = await 撞号结论(prisma, ids, 我.id, 读);
     // 卡上录的内容也接同号协同（写进现有项目、发邀请、通知）；回 AI 卡的话照 10-27 定的原文，协同已经通知过就不再响铃
     const 协同 = 录入 ? await 同号再次录入(我, 号, 录入) : null;
@@ -84,6 +88,12 @@ export async function AI建档查重详(号们: 认出的号[], 我: { id: strin
       const 能领 = 能领公海(我, await 权限组织());
       const 去 = 公海查重链接(结论.撞);
       return { 话: 公海提示按能领(结论.提示, 能领), ...(去 ? { 公海去: 去 } : {}), ...带上 };
+    }
+    // 撞上自己名下的：同 同事名下 能写明理由另建（T-1438），批准过二次新建照样放行，否则卡上带确认卡
+    if (结论.状态 === "我的通讯录已有") {
+      const 挑 = await 首条撞的(prisma, ids);
+      const 露 = 挑 && ["手机号", "邮箱", "微信", "旺旺ID"].includes(号.类型) ? await 撞上客户(我.id, 读, 号.类型 as 撞号键类型, 号.值, 挑.id, 协同?.走 ? "写进现有项目" : "拦截") : null;
+      return { 话: 结论.提示, ...(露 && !协同?.走 ? { 挂靠: 露 } : {}), ...带上 };
     }
     if (结论.状态 !== "重复") return { 话: 结论.提示, ...带上 };
     // E-850 / E-1158 ②：本人对这个号已批准二次新建、且撞到的不是待分配 / 本人名下 / 公海 / 同组 = 放行，AI 卡照常新建（同其他入口，共用这一个判定，不另写一份）；

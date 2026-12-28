@@ -97,6 +97,7 @@ const 方框: Record<string, string> = {
   "styles/19-shell-1207.css :is(.wmod, .set-sec) .dl-card": "白模块里的列表行，只有行间细线",
   "styles/14-cust-detail-d.css .proj-wrap .bk-list:not(.is-col) > .bk-card": "列表行，只有行间分隔线",
   "styles/14-cust-detail-d.css .proj-amount-card .proj-info-row": "列表行，只有行间分隔线",
+  "styles/28-plain.css :is(.amt-price, .fin-block > .ant-card-body) > .ant-card": "嵌在外层卡里的内层：无框无底，卡和卡之间只有细线",
   "styles/19-shell-1207.css .proj-stage-nodes > .proj-stage-exit": "贴在阶段条右端的遮底，无框",
 };
 const 短 = (s: string) => s.replace(/(^| )(:root)+(:not\(#_\))? /, "$1");

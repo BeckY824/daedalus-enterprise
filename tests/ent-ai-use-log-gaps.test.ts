@@ -8,14 +8,15 @@
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-const 假 = vi.hoisted(() => ({ 人: null as null | { accountId: string; 名字?: string } }));
+const 假 = vi.hoisted(() => ({ 人: null as null | { accountId: string; 名字?: string }, 超时: [] as unknown[] }));
 vi.mock("@/lib/card-scan/server/auth", async (原) => ({
   ...(await 原<typeof import("@/lib/card-scan/server/auth")>()),
   认扫名片的人: async () => 假.人,
 }));
-vi.mock("@/lib/card-scan/server/ai-call", () => ({
+vi.mock("@/lib/card-scan/server/ai-call", async (原) => ({
+  ...(await 原<typeof import("@/lib/card-scan/server/ai-call")>()),
   用哪个模型整理: async () => ({ baseUrl: "http://x", apiKey: "k", model: "m" }),
-  AI整理名片: async () => null,
+  AI整理名片: async (_行: unknown, _业: unknown, 设: { 超时?: number }) => { 假.超时.push(设.超时); return null; },
 }));
 vi.mock("@/lib/llm", async (原) => ({
   ...(await 原<typeof import("@/lib/llm")>()),
@@ -27,6 +28,7 @@ import { resetDb } from "./reset";
 import { AI_FEATURES, aiUsageThisMonth } from "@/lib/ai-usage";
 import { 处理 } from "@/lib/mcp/rpc";
 import { AI补清洗, AI清洗, 模拟清洗 } from "@/lib/enterprise-import/ai-clean";
+import { 超时毫秒 } from "@/lib/card-scan/server/ai-call";
 import { POST as 名片整理 } from "@/app/api/mobile/scan/ai/route";
 import type { 映射, 原始记录 } from "@/lib/enterprise-import/types";
 
@@ -60,6 +62,19 @@ describe("名片整理", () => {
     expect(行[0].summary).toContain("2 行");
     expect(行[0].summary).not.toContain("王建国");
     expect(行[0].summary).not.toContain("13800138000");
+  });
+
+  it("企业版等模型 20 秒，网页那头等得更久；别的版本还是 8 秒（T-1453）", async () => {
+    假.超时 = [];
+    假.人 = { accountId: 我.id, 名字: 我.name };
+    await 名片整理(请求());
+    假.人 = { accountId: "cloud-acc" };
+    await 名片整理(请求());
+    expect(假.超时).toEqual([20_000, undefined]);
+    expect(超时毫秒).toBe(8_000);
+    const { readFileSync } = await import("node:fs");
+    const 网页 = /设\.毫秒 \?\? ([\d_]+)/.exec(readFileSync("src/lib/card-scan/cloud.ts", "utf8").split("function 服务器整理")[1])![1];
+    expect(Number(网页.replace(/_/g, ""))).toBeGreaterThan(20_000);
   });
 
   it("托管版的云端账号（不带名字）不往这个库记", async () => {

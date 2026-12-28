@@ -224,6 +224,20 @@ describe("走一遍", () => {
     expect((await 单(id)).status).toBe("待放行");
   });
 
+  it("填写框开着点再提（T-1444）：新地址一起存进去再送财务；改了货就回生产重备；填错了不送", async () => {
+    await 开(true);
+    const id = await 到待放行();
+    const 退 = () => 放行(id, { verdict: "不同意", reason: "地址不对" });
+    expect((await 退()).ok).toBe(true);
+    expect(await 以(销售, () => 货.改完再提(销售, id, 表单({ address: "新的编造地址" }), T0))).toEqual({ ok: true });
+    expect(await 单(id)).toMatchObject({ status: "待放行", address: "新的编造地址", verdict: null });
+    expect((await 退()).ok).toBe(true);
+    expect((await 以(销售, () => 货.改完再提(销售, id, 表单({ address: "" }), T0))).ok).toBe(false);
+    expect(await 单(id)).toMatchObject({ status: "不同意", address: "新的编造地址" });
+    expect(await 以(销售, () => 货.改完再提(销售, id, 表单({ content: "换了一批货" }), T0))).toEqual({ ok: true, 提示: "改的已存。货还要生产备好，备好后自动送财务" });
+    expect(await 单(id)).toMatchObject({ status: "待备货", content: "换了一批货" });
+  });
+
   it.each([["同意", {}], ["先发", { owedAmount: 100, owedCurrency: "CNY", promisedDay: 北京日(T0) }]])("%s不存「不同意的原因」", async (verdict, 补) => {
     await 开(true);
     const id = await 到待放行();
@@ -354,6 +368,32 @@ describe("定稿二-9 次序", () => {
     await setSetting(指定人键, { 生产: [], 发运: [] }); 刷(); 忘掉企业版范围(); await 载入能力开关();
     await 走进备货();
     expect((await 通知(管)).map((n) => n.title).join()).toContain("请备货");
+    const { body } = await prisma.entNotice.findFirstOrThrow({ where: { userId: 管.id, title: { contains: "请备货" } } });
+    expect(body).toContain("「生产管理名单」还没有设人，所以先发给系统管理员");
+    expect(body).toContain("特殊职责");
+  });
+
+  it("请代办写的是有人请代办，不说名单没设人；发运名单里的系统管理员收备货通知，写生产名单没设人", async () => {
+    await 开(true);
+    await setSetting(指定人键, { 生产: [], 发运: [管.id] }); 刷(); 忘掉企业版范围(); await 载入能力开关();
+    await 走进备货();
+    const 文 = async (含: string) => (await prisma.entNotice.findFirstOrThrow({ where: { userId: 管.id, title: { contains: 含 } } })).body;
+    expect(await 文("请备货")).toContain("「生产管理名单」还没有设人");
+    const id = await 申请好();
+    expect(await 以(销售, () => 货.请代办(销售, id, T0))).toMatchObject({ ok: true });
+    expect(await 文("请您代办")).toBe("有人在项目页点了「请系统管理员代办」。请到「发货待办」处理。");
+  });
+
+  it.each([["没填名称的写编号", "", 29158, "客户 NO.29158"], ["只有简称的写简称", "", null, "客户「编造简称」"], ["名称是号码的写编号", "13900001234", 29159, "客户 NO.29159"]] as const)("标题不留空引号：%s", async (_n, name, no, 叫) => {
+    await 开(true);
+    const { customerId } = await 看全部(() => prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { customerId: true } }));
+    await 看全部(() => prisma.customer.update({ where: { id: customerId }, data: { name, customerNo: no, shortName: no ? null : "编造简称" } }));
+    await 走进备货();
+    const 一 = (await 通知(生产)).map((n) => n.title);
+    expect(一).toEqual([`${叫}有一单进了生产备货，请备货`]);
+    expect((await prisma.entNotice.findFirstOrThrow({ where: { userId: 生产.id } })).body).toBe("请到「发货待办」处理。");
+    await 申请好();
+    for (const n of await 通知(生产)) expect(n.title).toMatch(new RegExp(`^${叫.replace(".", "\\.")}有一单`));
   });
 
   it("系统自动建、没人动过的单不算财务记录；动过就算", async () => {

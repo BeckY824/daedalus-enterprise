@@ -245,8 +245,22 @@ describe("下一步时间", () => {
     expect((await 打开({})).rows.filter((r) => r.星).map((r) => r.name)).toEqual(["客2", "客1", "客0"]);
   });
 
-  const 项目 = (i: number, data: { nextStepAt?: Date; result?: string; deletedAt?: Date }) =>
+  const 项目 = (i: number, data: { nextStepAt?: Date; nextStepText?: string; result?: string; deletedAt?: Date }) =>
     prisma.project.create({ data: { name: "项", customerId: c[i], ownerId: 甲.id, creatorId: 甲.id, ...data } });
+
+  it("写了下一步、没填时间：带「有话」，记在写了的那个项目上；填了时间的、只有空格的不带", async () => {
+    await 点亮(甲, 1); // 0、2 开头就点亮了
+    await 项目(0, {});
+    const 写了 = await 项目(0, { nextStepText: "寄样品" });
+    await 项目(0, {});
+    await 项目(1, { nextStepText: "寄样品", nextStepAt: 时(3) });
+    await 项目(2, { nextStepText: "  " });
+    const 按名 = Object.fromEntries((await 打开({ star: "1" })).rows.map((r) => [r.name, r.下一步]));
+    expect(按名.客0).toMatchObject({ projectId: 写了.id, at: null, 有话: true });
+    expect(按名.客1).not.toHaveProperty("有话");
+    expect(按名.客2).toMatchObject({ at: null });
+    expect(按名.客2).not.toHaveProperty("有话");
+  });
 
   it("star=1 时给进行中项目最早一条；没填给空标记；没有进行中项目给不标；没选 star 不带这一格", async () => {
     await 点亮(甲, 1);
@@ -259,5 +273,109 @@ describe("下一步时间", () => {
     const 按名 = Object.fromEntries((await 打开({ star: "1" })).rows.map((r) => [r.name, r.下一步]));
     expect(按名).toEqual({ 客0: { projectId: 早.id, at: 时(10).toISOString(), 墙钟: 下一步墙钟(时(10)), 能改: expect.any(Boolean) }, 客2: { projectId: 空.id, at: null, 墙钟: null, 能改: expect.any(Boolean) }, 客1: null });
     for (const sp of [{}, { starTop: "1" }] as Record<string, string>[]) expect((await 打开(sp)).rows.every((r) => !("下一步" in r))).toBe(true);
+  });
+});
+
+describe("只看星标：写了下一步没填时间的排最前（T-1495）", () => {
+  const 建项目 = (i: number, data: { nextStepText?: string; nextStepAt?: Date; result?: string; deletedAt?: Date; pooledAt?: Date } = {}) =>
+    prisma.project.create({ data: { name: "项", customerId: c[i], ownerId: 甲.id, creatorId: 甲.id, ...data } });
+  const 补客户 = async (到: number) => {
+    for (let i = c.length; i < 到; i++) c.push((await prisma.customer.create({ data: { name: `客${i}`, salesOwnerId: 甲.id, phone: `137${String(i).padStart(8, "0")}`, createdAt: 时(i) } })).id);
+  };
+  const 全点亮 = async (谁: 人) => {
+    await prisma.customerStar.deleteMany({ where: { userId: 谁.id } });
+    for (let i = 0; i < c.length; i++) await 点亮(谁, i);
+  };
+  const 取页 = (sp: Record<string, string>, 页 = 1, 谁: 人 = 甲) => 当(谁, async () => (await 客户列表取页(sp))!(页));
+  const 默认 = ["客9", "客8", "客7", "客6", "客5", "客4", "客3", "客2", "客1", "客0"];
+  const 排前后 = ["客9", "客5", "客0", "客8", "客7", "客6", "客4", "客3", "客2", "客1"];
+  const 造情况 = async () => {
+    await 补客户(10);
+    await 建项目(0, { nextStepText: "回访" });
+    await 建项目(1, { nextStepText: "回访", nextStepAt: 时(20) });
+    await 建项目(2, { nextStepText: " \u3000\n " });
+    await 建项目(3, { nextStepText: "回访" });
+    await 建项目(3, { nextStepAt: 时(20) });
+    await 建项目(4);
+    await 建项目(5, { nextStepText: "回访" });
+    await 建项目(5);
+    await 建项目(6, { nextStepText: "回访", result: "丢单" });
+    await 建项目(7, { nextStepText: "回访", deletedAt: 时(1) });
+    await 建项目(8, { nextStepText: "回访", pooledAt: 时(1) });
+    await 建项目(9, { nextStepText: "回访" });
+    await 建项目(9, { nextStepAt: 时(20), result: "丢单" });
+  };
+  const 查 = async (sp: Record<string, string>, 序: string[], 谁: 人 = 甲) => {
+    const p = await 打开(sp, 谁);
+    expect([sp, 名们(p)]).toEqual([sp, 序]);
+    expect(p.total).toBe(序.length);
+    expect([sp, (await 取页(sp, 1, 谁)).ids]).toEqual([sp, p.rows.map((r) => r.id)]);
+  };
+
+  it("排前的只认进行中、我能看的项目；两段内部照默认次序；关键词、总数、上下位一致", async () => {
+    await 造情况();
+    await 全点亮(甲);
+    await 查({ star: "1" }, 排前后);
+    await 查({ star: "1", keyword: "客" }, 排前后);
+  });
+
+  it("没星标、选了排序、星标排前：次序不变；导出次序不变", async () => {
+    await 造情况();
+    await 全点亮(甲);
+    await 查({}, 默认);
+    await 查({ starTop: "1" }, 默认);
+    await 查({ star: "1", starTop: "1" }, 默认);
+    await 查({ star: "1", sort: "created-desc" }, 默认);
+    await 查({ star: "1", sort: "created-asc" }, [...默认].reverse());
+    for (const sort of ["amount-desc", "node-asc", "in-desc"]) {
+      const p = await 打开({ star: "1", sort });
+      expect([sort, 名们(p)]).toEqual([sort, 名们(await 打开({ sort }))]);
+      expect((await 取页({ star: "1", sort })).ids).toEqual(p.rows.map((r) => r.id));
+    }
+    const 总 = await 造人("zong", "director");
+    忘掉企业版范围();
+    await 全点亮(总);
+    const 导 = await 当(总, () => 导出客户({ star: "1" }));
+    expect(导.ok ? 导.rows.map((r) => r.name) : 导).toEqual(默认);
+  });
+
+  it("按人：看得到项目的才排前；看不到的照默认；切换视图次序同样", async () => {
+    await 造情况();
+    const 总 = await 造人("zong", "director");
+    const 管 = await 造人("guan", "sales_mgr");
+    const 教 = await 造人("jiao", "coach");
+    const 乙 = await 造人("yi", "sales");
+    await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 管.id } }); // 甲是「管」的下属，管看得到
+    忘掉企业版范围();
+    for (const u of [甲, 总, 管, 教, 乙]) await 全点亮(u);
+    await 查({ star: "1" }, 排前后, 总);
+    await 查({ star: "1" }, [], 乙); // 别的销售看不到甲的客户，点过星也不出
+    for (const u of [管, 教]) {
+      const 行们 = (await 打开({ star: "1" }, u)).rows;
+      expect(行们.length, u.name).toBe(10);
+      // 这一行带得出下一步 = 这人看得到它的项目，和排前同一口径
+      const 前 = ["客9", "客5", "客0"].filter((n) => 行们.find((r) => r.name === n)?.下一步);
+      await 查({ star: "1" }, [...前, ...默认.filter((n) => !前.includes(n))], u);
+    }
+    mocks.视图中 = true;
+    await 查({ star: "1" }, 排前后);
+  });
+
+  it("跨页：第一段排完才到第二段，页码越界钳到末页", async () => {
+    await 补客户(25);
+    // 单数号的 12 位缺时间
+    for (let i = 1; i < 25; i += 2) await 建项目(i, { nextStepText: "回访" });
+    await 全点亮(甲);
+    const 全 = Array.from({ length: 25 }, (_, i) => 24 - i);
+    const 序 = [...全.filter((i) => i % 2), ...全.filter((i) => !(i % 2))];
+    for (const [页, 实页] of [[1, 1], [2, 2], [3, 3], [9, 3]]) {
+      const sp = { star: "1", pageSize: "10", page: String(页) };
+      const 期 = 序.slice((实页 - 1) * 10, 实页 * 10);
+      const p = await 打开(sp);
+      expect([页, 名们(p)]).toEqual([页, 期.map((i) => `客${i}`)]);
+      expect(p.total).toBe(25);
+      const 取 = await 取页(sp, 页);
+      expect([页, 取.ids, 取.page, 取.还有下页]).toEqual([页, 期.map((i) => c[i]), 实页, 实页 < 3]);
+    }
   });
 });

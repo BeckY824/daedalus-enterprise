@@ -14,10 +14,10 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 字段权限of, 改不了的话 } from "@/lib/enterprise/field-perm";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 默认异常类别id } from "../db";
+import { 订单取消了, 平台取消对一下, 平台退货对一下 } from "./platform-todo";
 import { 财务板块开着 } from "./switch";
 import { 按身份写, 接拒 } from "./write"; import { 办批次的单 } from "./platform-claim";
-import { 平台到账待办, 平台批对一下, 取消对一下 } from "./todo-notice";
+import { 平台到账待办, 平台批对一下, 取消对一下 } from "./todo-notice"; import { 取消后对一下 } from "./cancel-tell";
 import { 批次作废不能确认话, 期初选项们 } from "./states";
 import { 分, 元, 批到账of, 期初分, 平台结转, 平台合计, type 平台批, type 平台单 } from "./money";
 import { 取新老单时刻 } from "./order-age-db";
@@ -79,7 +79,7 @@ export async function 标平台单(me: 操作人, projectId: string, 是: boolea
   const { p, org } = 头;
   // 启用前的老单照旧归历史未核，不看回款
   const 新单 = !!是 && !是老单((await 取新老单时刻([p.id])).get(p.id)!);
-  return 头.写(() => 查完再写(async (tx) => {
+  const 果 = await 头.写(() => 查完再写(async (tx) => {
     if (是 && !(await 还归他(tx, me, p.id, org))) return 拒(别人先点话);
     if (!是 && (await 在批(tx, p.id))) return 拒(进批锁话);
     if (新单 && !(await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { platformOrder: true } }))?.platformOrder) {
@@ -93,6 +93,8 @@ export async function 标平台单(me: 操作人, projectId: string, 是: boolea
     await 记(tx, me, "Project", p.id, "platform-mark", `${是 ? "标为平台单" : "取消了平台单标记"}（${p.name}）`);
     return 好;
   }));
+  if (果.ok && !是) await 平台取消对一下(p.id);
+  return 果;
 }
 
 export async function 填订单金额(me: 操作人, projectId: string, x: { amount?: unknown; currency?: unknown; 看到金额?: unknown; 看到币种?: unknown }): Promise<结果> {
@@ -134,17 +136,16 @@ const 取消时没填额话 = "这单取消时没填平台订单金额：先改�
 
 /** 整单退：负责人已把订单转成异常状态（纠纷取消 / 作废），财务确认留下多少（没约定 = 空）。确认后从批次里减 */
 export async function 确认平台单取消(me: 操作人, projectId: string, x: { keep?: unknown; currency?: unknown; 清掉?: unknown }, 现在: Date = new Date()): Promise<结果> {
-  const 头 = await 单开头(me, projectId, "财务");
+  const 头 = await 单开头(me, projectId, "财务", true); // 打不开项目的财务从待办面板办
   if (!头.ok) return 头;
   const { p } = 头;
   const keep = 留下(x?.keep);
   if (keep === undefined) return 拒(留下不对话);
   if (x?.keep === 0 && x.清掉 !== true) return 拒(零要确认话);
-  const 类: readonly string[] = [默认异常类别id["纠纷取消"], 默认异常类别id["作废"]];
   const 果 = await 头.写(() => 查完再写(async (tx) => {
     // 在事务里读项目：负责人可能刚改回进行中
     const 现 = await 找项目(tx, p.id);
-    if (现?.result !== "异常状态" || !类.includes(现.exceptionCategoryId ?? "")) return 拒("负责人先把订单转成「异常状态」里的纠纷取消或作废");
+    if (!订单取消了(现)) return 拒("负责人先把订单转成「异常状态」里的纠纷取消或作废");
     const f = await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { platformOrder: true, orderAmount: true, orderCurrency: true, cancelStatus: true } });
     if (!f?.platformOrder) return 拒("这一单不是平台单");
     if (f.cancelStatus === "已核") return 拒(别人先点话);
@@ -156,7 +157,7 @@ export async function 确认平台单取消(me: 操作人, projectId: string, x:
     await 记(tx, me, "Project", p.id, "platform-cancel", `确认了平台单取消（${p.name}）`);
     return 好;
   }));
-  if (果.ok) await 取消对一下(p.id);
+  if (果.ok) await 平台取消对一下(p.id).then(() => 取消对一下(p.id)).then(() => 取消后对一下(p.id, 现在));
   return 果;
 }
 
@@ -169,7 +170,7 @@ export async function 改平台单留下金额(me: 操作人, projectId: string,
   if (keep === undefined) return 拒(留下不对话);
   // 清成没有、改成一分不留（0）都要明说
   if (!keep && x?.清掉 !== true) return 拒(清掉要确认话);
-  return 头.写(() => 查完再写(async (tx) => {
+  const 果 = await 头.写(() => 查完再写(async (tx) => {
     const f = await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { orderAmount: true, orderCurrency: true, cancelStatus: true, cancelKeepAmount: true } });
     if (f?.cancelStatus !== "已核") return 拒("这一单还没核过取消");
     if (await 看全部(() => 算进了(tx, p.id))) return 拒("这单已算进有确认到账的结算批次，要改请先撤到账");
@@ -183,6 +184,8 @@ export async function 改平台单留下金额(me: 操作人, projectId: string,
     await 记(tx, me, "Project", p.id, "platform-cancel-keep", `改了平台单取消后留下的金额（${p.name}）`);
     return 好;
   }));
+  if (果.ok) await 取消后对一下(p.id);
+  return 果;
 }
 
 /* ───────── 批次（财务） ───────── */
@@ -351,14 +354,16 @@ export async function 填退货(me: 操作人, settleId: string, projectId: stri
     await 记(tx, me, "Project", p.id, "platform-return", `填了平台单退货（${p.name}）`);
     return 好;
   });
-  return 财 ? 按身份写("财务", me, org, 做, [p.id]).catch(接拒) : 做();
+  const 果 = await (财 ? 按身份写("财务", me, org, 做, [p.id]).catch(接拒) : 做());
+  if (果.ok) await 平台退货对一下(String(settleId ?? ""), p.id, { byId: me.id, 现在: new Date() });
+  return 果;
 }
 
 export async function 确认退货(me: 操作人, settleId: string, projectId: string, 看到的: number, 现在: Date = new Date()): Promise<结果> {
   const 头 = await 单开头(me, projectId, "财务", true);
   if (!头.ok) return 头;
   const { p } = 头;
-  return 头.写(() => 查完再写(async (tx) => {
+  const 果 = await 头.写(() => 查完再写(async (tx) => {
     const it = await tx.entPlatformSettleItem.findUnique({ where: { settleId_projectId: { settleId: String(settleId ?? ""), projectId: p.id } }, include: { settle: { select: { status: true } } } });
     if (!it || it.returnAmount == null) return 拒("没有要确认的退货");
     if (it.settle.status === "已作废") return 拒(作废批次话);
@@ -368,6 +373,8 @@ export async function 确认退货(me: 操作人, settleId: string, projectId: s
     await 记(tx, me, "Project", p.id, "platform-return-ok", `确认了平台单退货（${p.name}）`);
     return 好;
   }));
+  if (果.ok) await 平台退货对一下(String(settleId ?? ""), p.id);
+  return 果;
 }
 
 /* ───────── 到账：逐次登记、确认、作废 ───────── */

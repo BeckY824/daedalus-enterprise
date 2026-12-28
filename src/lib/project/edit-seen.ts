@@ -41,6 +41,15 @@ export function 页面现值(p: 页面项目): 看到值 {
   };
 }
 
+/** 就地改存过、页面还没刷新回来的那几格 */
+export type 刚存的 = { 页上: object; 值: object };
+/** 就地改备注、需求、痛点这几格文字：带上页面看到的，别人刚改过就不写（打码的旧页面也不会把星号存进库）。刚存过还没刷新的认刚存的 */
+export function 文字格看到的(patch: object, p: Pick<页面项目, "remark" | "成交钱" | "项目新字段">, 刚存: 刚存的 | null): { 看到的?: 看到值 } {
+  const 现 = { remark: p.remark, ...p.成交钱, ...p.项目新字段, ...(刚存?.页上 === p ? 刚存.值 : {}) } as 看到值;
+  const 键 = ["remark", "painPoints", "dealDemand"].filter((k) => k in patch && 现[k] !== undefined);
+  return 键.length ? { 看到的: Object.fromEntries(键.map((k) => [k, 现[k]])) } : {};
+}
+
 export const 旧页面话 = "这个页面是旧版本，这次没保存（怕盖掉别人刚改的）。刷新页面后再改一次";
 
 /** 旧版编辑框的整份提交：六样齐着来、又没带「看到的」，分不出哪格是本人改的 */

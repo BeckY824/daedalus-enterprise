@@ -3,7 +3,7 @@ import { 负责人显示名 } from "@/lib/pool";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { dayjs } from "@/lib/utils";
-import { 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, type 号码出口 } from "@/lib/enterprise/phone-mask";
+import { 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, type 号码出口, type 微信出口 } from "@/lib/enterprise/phone-mask";
 import { 带币种, 签约金额, 签约合计, 签约币种 } from "@/lib/money-db";
 import { 客户关键词条件, 客户关键词SQL, 客户id集合, 客户号码条件, 号码藏着, 搜索词 } from "@/lib/search-keyword";
 import { 读的我, 有市场只读, 现在的公海回避, 现在的条线建的客户, 现在的创建人客户, 现在的组员客户, 现在的组员本人, 看全部 } from "@/lib/team-scope";
@@ -25,7 +25,7 @@ import { 三态筛选条件, 三态界面开着 } from "@/lib/enterprise/tri-sta
 import { 是三态筛选值 } from "@/lib/enterprise/tri-state-label";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core"; import { 星SQL, 星筛选, type 星条件键 } from "@/lib/customer-star-filter";
 import { 是客户范围 } from "@/lib/enterprise/customer-scope"; import { 待跟客户ids } from "@/lib/enterprise/customer-due";
-import { 仅项目筛选口径 as 登记的条件 } from "@/lib/enterprise/project-only-customers";
+import { 仅项目筛选口径 as 登记的条件 } from "@/lib/enterprise/project-only-customers"; import { 待补名条件 } from "@/lib/enterprise/name-todo";
 import { 看得到的范围SQL } from "@/lib/scope-sql";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 组员客户编号, 并入留下客户 } from "@/lib/enterprise/visibility";
@@ -88,7 +88,7 @@ export type 客户条件 = 星条件键 & {
   triState?: string;
   /** 「超过 N 天没跟进」（员工反馈 1I，11-16，提醒的临时替代）：正整数天数，口径见 久未跟进条件 */
   idleDays?: string;
-  recycleWithin?: string; // 「3 天内回公海」（首页卡点进来，1215A-16）：只认首页卡那个天数，口径见 recycle-within.ts；客户回收没开时不认（当没筛）
+  namePending?: string; recycleWithin?: string; // 「名称待补」开头（值「1」，T-1457）；3 天内回公海（1215A-16，口径见 recycle-within.ts，回收没开当没筛）
   /**
    * 「范围」（客户 11-18 第 12 题，lib/enterprise/customer-scope.ts）：mine 我负责的 / joined 我参与的 / visible 我可见的（= 不收窄）。
    * 这里只认地址上写明的值、不补默认——默认看角色，客户页（page.tsx）、看板列底（board-actions.ts）先补好再传；企业版才认
@@ -300,7 +300,7 @@ export async function 客户筛选条件(
   // 公海按业务线（1212A-64b）：公海页签（pool=1）和只看星标（全星）里别线公海客户整行不出，列表、看板、导出同走这份条件。开关关着、不限线的人 = null，条件逐字不变
   const 别线收 = sp.pool === "1" || 带公海 ? await 公海页签非别线条件(userId) : null;
   const 条件: Prisma.CustomerWhereInput = {
-    AND: [keyword, ...(await 星筛选(sp, userId)), ...(别线收 ? [别线收] : []), ...(范围 ? [范围] : []), ...(久未跟进 ? [久未跟进] : []), ...(将回公海 ? [将回公海] : []), ...(国家 ? [国家] : []), ...(按项目 ? [按项目] : []), ...(三态 ? [三态] : []), ...(本批 ? [客户id集合(本批.map(r => r.customerId))] : []), ...(等级 ? [等级] : []), ...(部门 ? [部门] : []), ...(建于 ? [{ createdAt: 建于 }] : []), ...(号码 ? [号码] : []), ...(来源 ? [来源] : []), ...(状态 ? [状态] : []), ...(档案 ? [档案] : [])],
+    AND: [keyword, ...(await 星筛选(sp, userId)), ...(别线收 ? [别线收] : []), ...(范围 ? [范围] : []), ...(久未跟进 ? [久未跟进] : []), ...(将回公海 ? [将回公海] : []), ...(sp.namePending === "1" ? [待补名条件] : []), ...(国家 ? [国家] : []), ...(按项目 ? [按项目] : []), ...(三态 ? [三态] : []), ...(本批 ? [客户id集合(本批.map(r => r.customerId))] : []), ...(等级 ? [等级] : []), ...(部门 ? [部门] : []), ...(建于 ? [{ createdAt: 建于 }] : []), ...(号码 ? [号码] : []), ...(来源 ? [来源] : []), ...(状态 ? [状态] : []), ...(档案 ? [档案] : [])],
     ...(sp.grade ? { grade: sp.grade } : {}),
     ...(sp.followStatus ? { followStatus: sp.followStatus } : {}),
     ...(sp.decisionStatus ? { decisionStatus: sp.decisionStatus } : {}),
@@ -506,7 +506,7 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
   if (sp.triState && 是三态筛选值(sp.triState) && (await 三态界面开着())) return null;
   // 「我参与的」要按项目组员挑客户、只看星标要带公海里的（客户筛选条件 的 全星），裸 SQL 不另写一份，走老路
   if (((sp.scope === "joined" || sp.scope === "due") && 企业版()) || (sp.star === "1" && sp.pool !== "1")) return null;
-  if (sp.phase || sp.node || sp.batch || sp.level || sp.dept || sp.createdWithin || sp.directOf || sp.country || sp.source || 创建时间段(sp.createdFrom, sp.createdTo) || 搜索词(sp.phone) || 久未跟进天数(sp.idleDays) || sp.recycleWithin || sp.xf) return null;
+  if (sp.phase || sp.node || sp.batch || sp.level || sp.dept || sp.createdWithin || sp.directOf || sp.country || sp.source || 创建时间段(sp.createdFrom, sp.createdTo) || 搜索词(sp.phone) || 久未跟进天数(sp.idleDays) || sp.recycleWithin || sp.namePending || sp.xf) return null;
   // 项目名另比同老路（客户筛选条件）：只比我能看的项目
   const kw = await 客户关键词SQL(sp.keyword, false, undefined, 项目名另比(() => 按谁算项目()));
   if (!kw) return null;
@@ -673,14 +673,14 @@ export type 客户行 = ReturnType<typeof 成客户行>;
  * 所以要藏的号在这里就打好码，浏览器拿不到原号：
  *   - 号码脱敏器（销售教练、字段权限里电话「看不到」的角色）照旧，见 成客户行 的 号；
  *   - 公海里的客户照旧打码（用户 11-20 定「不显示」）：电话和 WhatsApp 都是号码，都打；领到手、不在公海了才显示完整号码。
- * 导出不走这里（导出口径另说，见 export-action.ts）
- */
-export function 成列表行(r: 取到的行, 号: (p: string) => string): 客户行 {
+ * 导出也走这里（见 export-action.ts） */
+export function 成列表行(r: 取到的行, 号: (p: string) => string, 微?: 微信出口): 客户行 {
+  const 打微 = (行: 客户行): 客户行 => (微 ? { ...行, colWechat: 微(行.colWechat), extra: { ...行.extra, wechat: 微(行.extra.wechat) } } : 行); // 微信两格过微信出口（T-1421），导出的行也从这里出
   // 公海里的客户（E-628 三）：号码在服务端打公海码（手机前 3 后 4、座机只留区号），微信、邮箱只留前 2 位，领回才看全；
   // 藏的角色照旧先藏（公海脱敏 藏优先）。成客户行 里电话、WhatsApp 都过传进去的 号，所以这里换一个公海的出口就行
-  if (!r.pool) return 成客户行(r, 号);
+  if (!r.pool) return 打微(成客户行(r, 号));
   const 公 = 公海脱敏(号 as 号码出口, true) as (p: string) => string;
-  const 行 = 成客户行(r, 公);
+  const 行 = 打微(成客户行(r, 公));
   const 字 = 公海脱敏文字(true);
   // 备注里写的号码也打公海码；名字整串是号码的按公海名打码，正常名字不动
   return {

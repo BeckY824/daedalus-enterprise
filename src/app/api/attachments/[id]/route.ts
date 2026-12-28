@@ -10,7 +10,8 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 附件文件, 删附件, 确保文件 } from "@/lib/attachments";
 import { 纪要原文给人看 } from "@/lib/enterprise/follow-rec-saved";
-import { 是附件编号, 是图片, 是音频, 纪要原文分类, 读大小 } from "@/lib/attachment-rules";
+import { 是附件编号, 是图片, 是音频, 纪要原文分类, 读大小, 名片打不开话 } from "@/lib/attachment-rules";
+import { 打不开的名片 } from "@/lib/enterprise/card-photo-mask";
 import { 解析范围 } from "@/app/ocr-files/[...path]/route";
 import { 认附件父记录, 认凭证附件 } from "../access";
 import { 认凭证挂件, 凭证所在 } from "@/lib/project/proof-db";
@@ -55,6 +56,8 @@ async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Respo
   }
   if ("错" in r) return new Response(r.错, { status: r.状态 });
   const { a } = r;
+  // 名片原图：看的人电话打码就不给（P-教练-05）；在 304 之前判，旧缓存也拿不到
+  if ((await 打不开的名片(我.id, [a.id])).size) return new Response(名片打不开话, { status: 403 });
   const 图 = 是图片(a.mime);
   // ?download：页面上「下载」那个链接要存成文件，不在浏览器里打开
   const 原样 = 图 || (!!a.followUpId && 是音频(a.mime));

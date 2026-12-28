@@ -7,6 +7,8 @@ export type ToolContext = {
   userId: string;
   userName: string;
   页面筛选?: 页面客户筛选;
+  /** 客户页上还有一样筛选没带上：范围话里要照实说 */
+  页面未带上?: boolean;
   /** 程序直答问回款（payment-direct.ts）时接走算合计用到的料 */
   收回款?: (料: import("./payment-totals").回款料) => void;
   /** 公海页上的筛选（T-0828，pool-page-scope.ts 认）；空对象 = 人在公海页、没筛 */

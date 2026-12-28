@@ -74,7 +74,7 @@ const 查项目一段 = (ids: string[]) => prisma.project.findMany({
 });
 
 /** 公海里的项目，要判原负责人回避的：项目 id → 最近一次放公海时的负责人（没有这条痕 = 不在表里，退回项目上的 ownerId，同 项目页去向）。不用判（回避关、豁免、没有公海项目）= null */
-async function 公海上一任(me: 谁, 行们: { id: string; ownerId: string }[]): Promise<Map<string, string> | null> {
+export async function 公海上一任(me: 谁, 行们: { id: string; ownerId: string }[]): Promise<Map<string, string> | null> {
   if (!行们.length || !原负责人回避() || (await 回避豁免(me))) return null;
   // 认 Project.poolPrevOwnerId（E-417 包 2），带 90 天冷却；空列的老数据退回项目上的 ownerId（同 项目页、领项目：项目回避人含老数据）
   return 项目回避人们含老数据(prisma, 行们);
