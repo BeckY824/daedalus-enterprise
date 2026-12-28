@@ -35,7 +35,7 @@ import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "./
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 读市场身份, 读市场并入项目, 读市场停用建, 读本人并入项目, 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
-import { 市场项目条件, 本人放回的公海项目, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
+import { 市场项目条件, 本人放回的公海项目, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view"; import { 读冷却天数, 名单天数 } from "@/lib/enterprise/return-cooldown-setting";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 历史负责人们, 不回避条件, 回避豁免, 回避下靠创建人豁免, 上一任放回人, 原负责人回避 } from "./pool-owner";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
@@ -339,7 +339,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   // 企业版「收回次数」：从留痕里数；按次数筛只在企业版的项目公海里生效
   const 收回筛 = 企 && sp.pool === "1" ? 收回次数筛(sp.recycled) : "";
   // 点首页卡进来的含公海项目（下面不加「不在公海」）：别线公海项目只给名，不按卡的条件列出来（T-1153）
-  const 卡别线 = 企 && 卡 && sp.pool !== "1" ? await 非别线项目条件(me.id) : null;
+  const 卡别线 = 企 && 卡 && sp.pool !== "1" ? await 非别线项目条件(me.id) : null; const 放回天数 = 放回读 ? await 读冷却天数() : undefined;
   const 并且: Prisma.ProjectWhereInput[] = [
     ...(卡别线 ? [卡别线] : []),
     ...(建于 ? [{ createdAt: 建于, ...(sp.onlyNew === "1" ? 不算补建 : {}) }] : []),
@@ -372,7 +372,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     ...阶进.where,
     // 按客户的字段筛：客户不露的不列（和按客户名搜同一条，不然拿筛选试得出同事公海客户挂着哪些项目）
     ...(客户 ? [按客户(客户)] : []),
-    ...(市场 ? [市场项目条件(me.id, 市场.圈, 创建人, 并入项目, !!放回读, 停用建)] : []),
+    ...(市场 ? [市场项目条件(me.id, 市场.圈, 创建人, 并入项目, !!放回读, 停用建, 放回天数)] : []),
     // 公海里同事客户的项目：不露客户名；按客户名搜也不该搜出它（否则等于拿名字试出来）。搜索词的 OR 放进 AND 里，不和别的 OR 打架
     // 关键词拆词（23D，同客户列表 2F：拆搜索词）：全角空格、多个空格归一，按空格、括号、逗号、顿号拆开，每个词都要中，
     // 各词可以一个中项目名、一个中客户名；像号码、客户编号、网址的整串不拆。全半角写法：库里存全角字母、人也敲全角的照旧中
@@ -391,7 +391,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     ...(typeof sp.ownerId === "string" && sp.ownerId ? { ownerId: sp.ownerId } : {}),
     // 企业版公海只有一处（/pool）：默认列表不列公海项目，不然同一个项目两边都有；团队版公海项目照旧混在列表里，页上有「在公海」标。
     // 点首页卡进来的不加：哪些算由卡的条件定（「本月新增」不管在不在推，含公海），和卡上的数对得上
-    ...(sp.pool === "1" ? { ...项目在公海 } : 企 && !卡 ? (放回读 ? { OR: [{ ...项目不在公海 }, 本人放回的公海项目(me.id)] } : { ...项目不在公海 }) : {}),
+    ...(sp.pool === "1" ? { ...项目在公海 } : 企 && !卡 ? (放回读 ? { OR: [{ ...项目不在公海 }, 本人放回的公海项目(me.id, 放回天数)] } : { ...项目不在公海 }) : {}),
     ...(并且.length || 回避条件 || 交接挡 ? { AND: [...并且, ...(回避条件 ? [回避条件] : []), ...(交接挡 ? [交接挡] : [])] } : {}),
   };
   return { where, 词, 企, 规则, 今, 卡, 阶进, 市场, 创建人, 来源, 来源们, 级别筛, 标签筛, 来源筛, 号码, 收回筛, 批, 待分配筛中, 待分配 };
@@ -758,9 +758,9 @@ async function 部门市场无市场角色转向行(me: Parameters<typeof 能看
 export async function 仅创建人ids(me: { id: string }, _where?: Prisma.ProjectWhereInput): Promise<Set<string>> {
   if (!企业版()) return new Set();
   // E-1266：市场管理 / 渠道运营看到的公海项目、市场管理看下级建的别人负责的项目，金额也不给、合计不算（amount-mask.ts，同一个名单一起返回）
-  const 新增 = await 新增金额遮名单(me);
+  const 新增 = await 新增金额遮名单(me); const 天 = await 读冷却天数(); 名单天数.set(新增, 天);
   const 候选 = await prisma.project.findMany({
-    where: { creatorId: me.id, ownerId: { not: me.id }, OR: [{ ...项目不在公海 }, 本人放回的公海项目(me.id)] }, // 公海里本人放回的（E-857）也在内；不带列表筛选（宽词名单会很长）：多出来的 id 在 in / NOT 里无害
+    where: { creatorId: me.id, ownerId: { not: me.id }, OR: [{ ...项目不在公海 }, 本人放回的公海项目(me.id, 天)] }, // 公海里本人放回的（E-857）也在内；不带列表筛选（宽词名单会很长）：多出来的 id 在 in / NOT 里无害
     select: { id: true, poolPrevOwnerId: true, ...权限项目选, members: { select: { userId: true, inviteStatus: true } } },
   });
   if (!候选.length) return 新增;
@@ -776,7 +776,7 @@ export function 仅创建人条件(me: { id: string }, 仅: ReadonlySet<string>)
   // 名单里的记号（公海全遮、每位下级一条）逐条进库条件，不列 id、不设上限（E-1266）；其余 id 照旧
   const ids = [...仅].filter((x) => !x.startsWith("*"));
   const 新增条 = 新增金额遮条件(仅);
-  const 其余: Prisma.ProjectWhereInput = ids.length <= 900 ? { id: { in: ids } } : { creatorId: me.id, ownerId: { not: me.id }, OR: [{ ...项目不在公海 }, 本人放回的公海项目(me.id)] };
+  const 其余: Prisma.ProjectWhereInput = ids.length <= 900 ? { id: { in: ids } } : { creatorId: me.id, ownerId: { not: me.id }, OR: [{ ...项目不在公海 }, 本人放回的公海项目(me.id, 名单天数.has(仅) ? 名单天数.get(仅) : null)] };
   return 新增条 ? { OR: [新增条, 其余] } : 其余;
 }
 

@@ -58,7 +58,7 @@ import { 系统 } from "@/lib/project/timeout";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 忘掉企业版范围 } from "./visibility";
 import { recordAudit } from "@/lib/audit";
-import { getSetting, setSetting } from "@/lib/settings";
+import { getSetting, setSetting } from "@/lib/settings"; import { 短句键们, 挂短句 } from "./short-judge";
 import { 记回收 } from "./recycle-cap"; import { 超时录音收起通知 } from "./coach-rec-notice";
 import { 不是同号留痕SQL } from "./same-number-mark";
 import { beijingDay } from "@/lib/business-clock";
@@ -316,7 +316,7 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
  * 二期（P-沟通-16 ②）：同时读敷衍短句词表（敷衍词键），挂在返回的数组上（判定词表.敷衍），
  * 所有把它递给 有内容的沟通 / 无效沟通原因of 的地方（拨钟、额度、提示）一起认，不用改签名
  */
-export const 判定词表键们: readonly string[] = [占位词键, 敷衍词键, 二期起键, 整词起键, 首条起键, 首条字数键, 首条词数键];
+export const 判定词表键们: readonly string[] = [占位词键, 敷衍词键, 二期起键, 整词起键, 首条起键, 首条字数键, 首条词数键, ...短句键们];
 export async function 读占位词(db: Pick<Prisma.TransactionClient, "setting"> = prisma): Promise<判定词表> {
   return 按行造词表(await 分段查(判定词表键们, (段) => db.setting.findMany({ where: { key: { in: 段 } }, select: { key: true, value: true } })));
 }
@@ -348,7 +348,7 @@ export function 按行造词表(行们: readonly { key: string; value: string }[
     if (!行) return 默认;
     try { const n = Number(JSON.parse(行.value)); return Number.isInteger(n) && n >= 1 && n <= 200 ? n : 默认; } catch { return 默认; }
   };
-  const 首起 = 读时刻(首条起键);
+  const 首起 = 读时刻(首条起键); 挂短句(表, 行们); // 首条起；T-1384 短句
   return Object.defineProperty(表, "首条", { value: 首起 ? { 起: 首起, 字: 数(首条字数键, 首条默认字数), 词: 数(首条词数键, 首条默认词数) } : null, enumerable: false });
 }
 
@@ -784,7 +784,7 @@ export async function 存沟通后重算三态(customerId: string | readonly (st
   try {
     const ids = [...new Set((Array.isArray(customerId) ? customerId : [customerId]).filter((x): x is string => typeof x === "string" && !!x))];
     if (!ids.length) return;
-    const 规则 = await 生效组织规则();
+    await (await import("./meaningless-dup")).重记短句连续(ids); const 规则 = await 生效组织规则();
     if (!(await 三态开着(规则))) return;
     const org = await 读组织();
     const 今天 = beijingDay(现在);

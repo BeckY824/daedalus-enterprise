@@ -5,6 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
+import { 连着才刷新 } from "@/lib/refresh-online";
 import { Button, Checkbox, Input } from "antd";
 import { 给人看的错 } from "@/lib/action-error";
 import { 没说原因 } from "@/lib/confirm-result";
@@ -26,6 +27,7 @@ export default function PreShippedList({ 单们 }: { 单们: 可点的单[] }) {
     set忙(true);
     set话(null);
     set没成({});
+    let 抛: unknown;
     try {
       const r = await 批量开通前已发货动作(选, 日 || undefined);
       const 错 = r.filter((x) => !x.ok);
@@ -33,10 +35,11 @@ export default function PreShippedList({ 单们 }: { 单们: 可点的单[] }) {
       set勾(错.map((x) => x.id));
       set话(`办好 ${r.length - 错.length} 个${错.length ? `，${错.length} 个没办成` : ""}`);
     } catch (e) {
+      抛 = e;
       set话(给人看的错(e, 没说原因, "保存"));
     } finally {
       set忙(false);
-      router.refresh();
+      连着才刷新(router, 抛);
     }
   };
 

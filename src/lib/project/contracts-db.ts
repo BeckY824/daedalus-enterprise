@@ -25,9 +25,10 @@ import { 查低价 } from "./finance-board/price-db";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 多合同开着 } from "./contracts-switch";
 import { 调平付款阶段, 后来签过加款, type 加回标记 } from "./finance-board/stage-db";
-import { 要走改合同, 拒补话, 是补零, 取消不补零, 记补零 } from "./finance-board/change-guard";
+import { 要走改合同, 拒补话, 是补零, 取消不补零, 记补零, 零单补录话 } from "./finance-board/change-guard";
 import { 公式补齐补固定 } from "./commission-formula-autofix";
 import { 刚有人改过话 } from "./contract-card";
+import { 查同款合同, 同款合同话, type 同款合同 } from "./contract-dup";
 import { 别币种们, 合计合同, 取项目合同金额, 规整合同, 两位, 变成混币, 减款混币话, type 合同行, type 合同金额 } from "./contracts";
 
 export type 合同操作人 = 谁 & { name: string };
@@ -149,7 +150,7 @@ export async function 列合同(me: 谁, projectId: string): Promise<合同列�
 
 // ---------------------------------------------------------------- 写
 
-type 写结果 = { ok: true; id: string; projectId: string; 合计: 合同金额 } | 错;
+type 写结果 = { ok: true; id: string; projectId: string; 合计: 合同金额 } | (错 & { 同款?: 同款合同 });
 
 async function 开头(): Promise<错 | { org: 组织 | null }> {
   if (!多合同开着()) return 拒(多合同关着话);
@@ -180,16 +181,16 @@ async function 低价拦(tx: Parameters<typeof 查低价>[0] & { entProjectContr
   return 话 ? 拒(话) : null;
 }
 
-async function 旁路拦(tx: { entProjectContract: typeof prisma.entProjectContract }, p: Parameters<typeof 要走改合同>[0] & Parameters<typeof 合计合同>[1] & { id: string; result: string | null }, 改成: (原: 合同行[]) => 合同行[], 补零 = false): Promise<错 | null> {
+async function 旁路拦(tx: { entProjectContract: typeof prisma.entProjectContract }, p: Parameters<typeof 要走改合同>[0] & Parameters<typeof 合计合同>[1] & { id: string; result: string | null }, 改成: (原: 合同行[]) => 合同行[], 补零 = false, 可补的单 = false): Promise<错 | null> {
   const 原: 合同行[] = await tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   const 前 = 合计合同(原, p), 后 = 合计合同(改成(原), p);
   if (变成混币(前, 后)) return 拒(减款混币话);
   if (补零 && !原.length) return null;
-  return 要走改合同(p, 前, 后) ? 拒(拒补话(p, 后.数)) : null;
+  return 要走改合同(p, 前, 后) ? 拒(可补的单 && !原.length ? 零单补录话 : 拒补话(p, 后.数)) : null;
 }
 
-/** 建一份合同（主合同 / 补充协议） */
-export async function 建合同(me: 合同操作人, projectId: string, x: unknown): Promise<写结果> {
+/** 建一份合同（主合同 / 补充协议）。照记 = 点过「照录」时带回的那几份同款合同 id（contract-dup.ts） */
+export async function 建合同(me: 合同操作人, projectId: string, x: unknown, 照记?: unknown): Promise<写结果> {
   const 头 = await 开头();
   if ("ok" in 头) return 头;
   const 好 = 规整合同(x);
@@ -199,11 +200,14 @@ export async function 建合同(me: 合同操作人, projectId: string, x: unkno
     if (!p || p.deletedAt) return 拒(项目不在话);
     if (!能写合同(me, 头.org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能写合同话);
     // 合同金额 0、没有合同记录的已签单：发起变更不认 0，负责人和系统管理员直接建第一份（同项目页直接改）
-    const 补零 = ((!p.pooledAt && p.ownerId === me.id) || (!!头.org && 是系统管理员(me, 头.org))) && 是补零(p, { contractAmount: 好.amount }) && !(await 取消不补零(tx, p));
-    const 拦 = await 旁路拦(tx, p, (原) => [...原, { ...好, status: "生效", id: "", projectId: p.id }], 补零);
+    const 可补的单 = 是补零(p, { contractAmount: 好.amount }) && !(await 取消不补零(tx, p));
+    const 补零 = ((!p.pooledAt && p.ownerId === me.id) || (!!头.org && 是系统管理员(me, 头.org))) && 可补的单;
+    const 拦 = await 旁路拦(tx, p, (原) => [...原, { ...好, status: "生效", id: "", projectId: p.id }], 补零, 可补的单);
     if (拦) return 拦;
     const 低 = await 低价拦(tx, p, (原) => [...原, { ...好, status: "生效", id: "", projectId: p.id }]);
     if (低) return 低;
+    const 同款 = await 查同款合同(tx, p.id, 好, 照记);
+    if (同款) return { ok: false as const, error: 同款合同话(同款), 同款 };
     const c = await tx.entProjectContract.create({ data: { projectId: p.id, ...好, createdById: me.id } });
     await 记日志(tx, me, "contract-create", p.id, p.name, `录了一份${好.kind}`, { 合同: c.id, ...好 });
     // 走到这里的补零要么放行、要么本来就不拦（有合同记录的已被上面挡掉）

@@ -221,7 +221,7 @@ describe("审后修复", () => {
     await 填底价(p.id, 5000);
     const r = await Promise.all([填底价后推进(乙, p.id), 填底价后推进(乙, p.id)]);
     expect(await 在哪(p.id)).toBe("成交推进");
-    expect(r.flat()).toEqual(["成交推进"]);
+    expect(r.flatMap((x) => x.自动推到 ?? [])).toEqual(["成交推进"]);
     expect(await prisma.projectNodeLog.count({ where: { projectId: p.id } })).toBe(1);
   });
   it("市场管理当负责人（不能填底价）：不叫他找自己，写找系统管理员；存底价照旧被拒", async () => {

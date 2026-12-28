@@ -56,6 +56,7 @@ import FilterSelect from "@/components/FilterSelect"; const 没展开: string[] 
 import FilterChip from "@/components/kit/FilterChip";
 import PoolRatingChip, { 认领评级筛选项 } from "@/components/PoolRatingChip";
 import { 快捷说明, 公海回收站, 快捷叫法 } from "./pool-words";
+import { useLateCounts, type 公海计数 } from "./late-counts";
 
 type Props = {
   /** 1212A-70c：服务端动作，分配框打开时取这批对象同线能接的人（page 传下来；没给 = 不筛） */
@@ -122,7 +123,7 @@ type Props = {
   /** 分配给谁（能分配时才有） */
   users: 可选成员[];
   /** 选人框用（P-界面-43）：每位候选的部门（空 = 没分部门）、当前持有 / 上限（上限没开或不限 = null） */
-  候选信息?: Record<string, { 组: string; 组序?: number; 持有: number | null; 上限: number | null }>;
+  候选信息?: Record<string, { 组: string; 组序?: number; 持有: number | null; 上限: number | null; /** 接手人不在我的管理范围，分过去撤不了 */ 撤不了?: boolean }>;
   /** 标无效时选的原因（P-界面-42，字典「无效原因」启用项）；空 = 不问 */
   无效原因选项?: string[];
   /** 持有上限开着、我不是不限：手上几个（同 超上限 的口径） / 上限几个；没开为 null */
@@ -146,48 +147,6 @@ type Props = {
   转走预览?: (ids: string[]) => Promise<转走项目预览>;
 };
 
-/**
- * 页脚计数（UI-1208g 三.4）：只有客户行「共 N 位客户」；混着项目行「共 N 行（客户 X 位、项目 Y 个）」。数字都千分位，没有多余的中点或冒号
- * （原来是「N 位客户」「N 行：客户 X 位、项目 Y 个」，缺「共」，数字不分位）
- */
-type 公海计数 = {
-  总数: number;
-  分项: { 客户: number; 项目: number };
-  快捷数: Record<快捷, number>;
-  属性数: Record<公海属性 | "全部", number>;
-  隐藏历史数: number;
-  号码不全数?: number;
-  本线数?: number;
-  别线数?: number;
-};
-type 一组 = { 态: "等" | "到" | "败"; 值?: 公海计数 };
-type 计数态 = { 池: 一组; 总: 一组 };
-type 到的类型 = { p: Promise<公海计数 | null>; 键?: { 池: string; 总: string }; 态: "到" | "败"; 值?: 公海计数 };
-/**
- * 后到的数：到之前「等」（页面留固定宽空格）、取失败「败」（写「没取到」）；没给 计数 = 数在 props 里，不走这里。
- * 换了新 Promise 时按两把键各自判：键没变（保存后刷新、换排序、翻页）旧数留着，到了再换；键变了才回到「等」。
- * 池组 = 四个池的数、被隐藏数；总组 = 总数、入池方式的数、号码不全、本线 / 别线（见 Props.计数键）
- */
-function useLateCounts(p: Promise<公海计数 | null> | undefined, 键: { 池: string; 总: string } | undefined): 计数态 {
-  const [到的, set到的] = useState<到的类型 | null>(null);
-  const 池键 = 键?.池, 总键 = 键?.总;
-  useEffect(() => {
-    if (!p) return;
-    let 还在 = true;
-    const 键们 = 池键 === undefined || 总键 === undefined ? undefined : { 池: 池键, 总: 总键 };
-    p.then((v) => 还在 && set到的(v ? { p, 键: 键们, 态: "到", 值: v } : { p, 键: 键们, 态: "败" }), () => 还在 && set到的({ p, 键: 键们, 态: "败" }));
-    return () => {
-      还在 = false;
-    };
-  }, [p, 池键, 总键]);
-  if (!p) return { 池: { 态: "到" }, 总: { 态: "到" } };
-  const 判 = (组: "池" | "总"): 一组 => {
-    if (到的?.p === p) return { 态: 到的.态, 值: 到的.值 };
-    const 现 = 组 === "池" ? 池键 : 总键;
-    return 到的 && 到的.值 && 现 !== undefined && 到的.键?.[组] === 现 ? { 态: "到", 值: 到的.值 } : { 态: "等" };
-  };
-  return { 池: 判("池"), 总: 判("总") };
-}
 const 空快捷数 = {} as Record<快捷, number>;
 const 空属性数 = {} as Record<公海属性 | "全部", number>;
 
@@ -604,6 +563,10 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
   const 待办说法 = (名: string) => (公海规则.换负责人带待办 ? (带待办 ? `原负责人没做完的待办、跟进计划一起转给 ${名}` : "原负责人没做完的待办、跟进计划不转") : "");
   const 不全数 = (们: 公海行[]) => (三态开 ? 们.filter((r) => r.号码不全).length : 0);
 
+  /** 分完能不能撤（同 撤不了标记）：只有客户那一半受管理范围限制；勾里有项目行时项目照旧能撤，只说客户 */
+  const 撤不了话 = (们: 公海行[], 给: string) => (候选信息[给]?.撤不了 && 们.some((r) => r.种 === "客户")
+    ? `TA 不在你的管理范围，${们.some((r) => r.种 === "项目") ? "客户" : ""}分完撤不了，要收回请让对方退回或找总管理` : "");
+
   /** 批量分配：选人框选好人 → 后果框（P-界面-40 批量分配走后果框）→ 分；成了清掉勾选、给撤销条 */
   async function 批分(们: 公海行[], 给: string, 名: string, 完?: () => void) {
     const 盒: { r?: Extract<动手结果, { ok: true }>; 挡?: { 话: string; 们: 公海行[]; 几位: number } } = {};
@@ -615,7 +578,7 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
         { 标: "换负责人", 话: `这 ${们.length} 个归 ${名} 负责，${名} 会收到通知`, 级: "警" },
         ...(待办 ? [{ 标: "待办", 话: 待办 }] : []),
         ...(不全 ? [{ 标: "号码不全", 话: `其中 ${不全} 位客户号码不全，分出去后记得补全`, 级: "警" as const }] : []),
-        { 标: "之后", 话: "分完 8 秒内可撤销" },
+        { 标: "之后", 话: 撤不了话(们, 给) || "分完 8 秒内可撤销" },
       ],
       是: "分配",
       危: false,
@@ -1253,12 +1216,13 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
       />
       {后果框}
       <PoolAssignPicker
+        单个={选人?.们.length === 1}
         open={!!选人}
         题={选人 ? (选人.们.length === 1 && !选人.批 ? `把「${行名(选人.们[0])}」分配给` : `把 ${选人.们.length} 个分配给`) : ""}
         人们={分给谁.map((o) => ({ ...o, ...候选信息[o.value] }))}
         取同线可选={取同线可选}
         批={选人?.批}
-        后果={(名) => [`${名} 会收到通知`, 待办说法(名), 选人 && 不全数(选人.们) ? "号码不全，分出去后记得补全" : "", 选人?.批 ? "" : "8 秒内可撤销"].filter(Boolean).join(" · ")}
+        后果={(名, id) => [`${名} 会收到通知`, 待办说法(名), 选人 && 不全数(选人.们) ? "号码不全，分出去后记得补全" : "", 选人?.批 ? "" : 撤不了话(选人?.们 ?? [], id) || "8 秒内可撤销"].filter(Boolean).join(" · ")}
         做={async (id, 名) => {
           const 这次 = 选人;
           if (!这次) return;

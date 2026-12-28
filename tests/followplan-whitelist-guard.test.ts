@@ -17,6 +17,7 @@ const 白名单 = new Set<string>([
   "src/app/(app)/customers/[id]/restricted.ts",
   "src/app/(app)/customers/actions.ts",
   "src/app/(app)/dashboard/page.tsx",
+  "src/app/(app)/customers/[id]/todo-project-actions.ts", // 只读这一条计划现在挂在哪个项目（T-1360），不判有没有下一步
   "src/app/(app)/demo-data.ts",
   "src/app/(app)/follow-ups/plans/load.ts",
   "src/lib/agent/query.ts",
@@ -32,6 +33,7 @@ const 白名单 = new Set<string>([
   "src/lib/enterprise/objection-judge.ts",
   "src/lib/enterprise/offboard-handover.ts",
   "src/lib/enterprise/plan-project-guard.ts",
+  "src/lib/enterprise/prebrief-push.ts", // 见面提醒只认计划的「方式」是见面、线上会议（T-0738）；项目下一步没有方式这一格，认不出是不是见面
   "src/lib/enterprise/project-attached.ts", // 只把计划的所属客户跟着项目改（T-0767 / T-0775），不判有没有下一步
   "src/lib/enterprise/project-merge.ts",
   "src/lib/enterprise/project-merge-words.ts", // project-merge 挪出来的叫法表：followPlan 只是字典键，不读写
@@ -41,6 +43,7 @@ const 白名单 = new Set<string>([
   "src/lib/overdue.ts",
   "src/lib/page-version.ts",
   "src/lib/plans-page.ts",
+  "src/lib/project/after-sale-plan.ts", // 只给交付结清的项目建一条售后回访（T-1381），项目已结束、没有下一步可看
   "src/lib/project/carry-tasks.ts",
   "src/lib/project/db.ts",
   "src/lib/project/mql.ts",

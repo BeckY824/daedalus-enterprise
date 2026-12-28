@@ -8,11 +8,12 @@
  * - --dry 只打印符合的条数和项目 id，库不动；--dry 逐行标「早有 / 将新记」；正式写事务提交后逐行打印「项目 id 新记 / 早有」
  * - 重跑不重复：和进订单时同一个 key（commission-base-price:项目 id），已有的原样跳过
  * - 占位负责人（待分配）、公海里、已删、负责人停用的不发
- * 规矩在 src/lib/project/commission-db.ts 的 补发补底价提醒（有单测）。正式库先备份、先报再写。
+ * 规矩在 src/lib/project/commission-baseprice-resend.ts 的 补发补底价提醒（有单测）。正式库先备份、先报再写。
  */
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 补发补底价提醒, 补底价键 } from "@/lib/project/commission-db";
+import { 补底价键 } from "@/lib/project/commission-db";
+import { 补发补底价提醒 } from "@/lib/project/commission-baseprice-resend";
 
 async function main() {
   if (!企业版()) {

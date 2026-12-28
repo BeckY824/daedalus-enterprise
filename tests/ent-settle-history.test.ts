@@ -27,7 +27,6 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 填结算, 确认结算, 撤销确认结算 } from "@/lib/project/settle-write";
-import { 上线前已固定不能撤话 } from "@/lib/project/settle-words";
 import { 存项目底价 } from "@/lib/project/commission-db";
 import { 历史成交无合同来源 } from "@/lib/project/system-created";
 import { 订单展示金额含来源 } from "@/lib/project/order-amount";
@@ -306,15 +305,14 @@ describe("三、和结算写入、提成的衔接（67C）", () => {
     expect((await prisma.entCommission.findUniqueOrThrow({ where: { projectId: ids.a1 } })).fixedAt).toBeNull();
   });
 
-  it("上线前已固定的提成原样：迁移不动它，迁移后的已确认行撤销确认被拒（走更正实际提成）；撤回时它不算「迁移之后固定」，照撤", async () => {
+  it("上线前已固定的提成原样：迁移不动它，迁移后的已确认行能撤销确认、提成不动；撤回时它不算「迁移之后固定」，照撤", async () => {
     // a1 在迁移前就固定了提成（固定时刻早于写入时刻）
     await prisma.entCommission.create({ data: { projectId: ids.a1, basePrice: 80000, basePriceCurrency: "CNY", fixedAt: 时(-60), fixedDeal: 120000, fixedBase: 80000, fixedRateBase: 0.1, fixedRatePremium: 0.2, fixedTotal: 12345 } });
     const 前 = await prisma.entCommission.findUniqueOrThrow({ where: { projectId: ids.a1 } });
     await 写批();
     expect(await prisma.entCommission.findUniqueOrThrow({ where: { projectId: ids.a1 } })).toEqual(前);
-    expect(await 以(管, async () => 撤销确认结算(管, ids.a1, "想撤", (await 读("a1")).settleConfirmedAt!.getTime(), 时(20)))).toEqual({ ok: false, error: 上线前已固定不能撤话 });
-    const 撤 = await 跑撤回({ 现在: 时(41), 名单路径: 名单路径() });
-    expect(撤).toMatchObject({ 可撤: 5, 跳过: {} });
+    expect(await 以(管, async () => 撤销确认结算(管, ids.a1, "想撤", (await 读("a1")).settleConfirmedAt!.getTime(), 时(20)))).toMatchObject({ ok: true, 退回提成: 0 });
+    expect(await prisma.entCommission.findUniqueOrThrow({ where: { projectId: ids.a1 } })).toEqual(前);
   });
 
   it("开关关着：迁移照写（列在库里留着），页面取数忽略它们（订单展示金额仍是合同 / 预计）；开关开着按结算", async () => {

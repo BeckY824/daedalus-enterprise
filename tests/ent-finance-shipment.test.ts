@@ -198,6 +198,22 @@ describe("走一遍", () => {
     expect((await 单(id)).adminDoneById).toBe(管.id);
   });
 
+  it("请代办点成功：回提示「已请系统管理员代办」", async () => {
+    await 开(true);
+    const id = await 申请好();
+    expect(await 以(销售, () => 货.请代办(销售, id, T0))).toEqual({ ok: true, 提示: "已请系统管理员代办" });
+    expect((await 单(id)).adminAsked).toBe(true);
+  });
+
+  it("请代办时没有在职系统管理员：拒，没写库", async () => {
+    await 开(true);
+    const id = await 申请好();
+    await prisma.user.update({ where: { id: 管.id }, data: { active: false } });
+    刷(); 忘掉企业版范围(); await 载入能力开关();
+    expect(await 以(销售, () => 货.请代办(销售, id, T0))).toEqual({ ok: false, error: "现在没有在职的系统管理员，请不到人代办" });
+    expect((await 单(id)).adminAsked).toBe(false);
+  });
+
   it("同时点放行只成一个；不同意写原因、能再提", async () => {
     await 开(true);
     const id = await 到待放行();

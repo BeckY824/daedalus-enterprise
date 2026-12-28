@@ -14,7 +14,8 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 改项目节点 } from "@/lib/project/node-write";
-import { 补发补底价提醒, 补底价键, 读底价提示, 读项目提成, 存项目底价 } from "@/lib/project/commission-db";
+import { 补底价键, 读底价提示, 读项目提成, 存项目底价 } from "@/lib/project/commission-db";
+import { 补发补底价提醒 } from "@/lib/project/commission-baseprice-resend";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 改项目, 读项目, 建项目 } from "@/lib/enterprise-import/project-target";
 
@@ -62,10 +63,10 @@ describe("进订单没底价：提醒负责人，不拦", () => {
     expect(await 提醒们(有)).toHaveLength(0);
   });
 
-  it("导入进订单没底价：1 条；同一项目再进（退出又进 / 重跑）不重复", async () => {
+  it("导入进订单没底价：导入单不计提成、不催（T-1143）；之后手动再进 1 条", async () => {
     const id = await 项目();
     await prisma.$transaction(async (tx) => 改项目(tx, id, { stage: "生产备货", status: "OPEN" }, (await 读项目(tx, id))!, "2026-11-29T03:00:00.000Z", 乙));
-    expect(await 提醒们(id)).toHaveLength(1);
+    expect(await 提醒们(id)).toHaveLength(0);
     await raw.project.update({ where: { id }, data: { phase: "商机", node: "方案报价" } });
     await 手动进订单(id);
     expect(await 提醒们(id)).toHaveLength(1);
@@ -142,14 +143,15 @@ describe("项目头部的没填底价标记：谁能打开项目谁看得到，�
 describe("导入新建订单阶段项目 / 填底价 / 撤回", () => {
   const 建 = (ownerId: string | null) =>
     prisma.$transaction((tx) => 建项目(tx, { name: `导入${++序}`, customerId: 客户, stage: "生产备货", status: "OPEN", ownerId }, "2026-11-29T03:00:00.000Z", undefined, 乙));
-  it("建项目直接落订单：有负责人没底价 1 条；没负责人进公海 0 条", async () => {
+  it("建项目直接落订单是导入单：有没有负责人都不催（T-1143）", async () => {
     const 有 = await 建(乙);
-    expect(await 提醒们(有)).toHaveLength(1);
+    expect(await 提醒们(有)).toHaveLength(0);
     const 无 = await 建(null);
     expect(await 提醒们(无)).toHaveLength(0);
   });
   it("负责人填上底价：提醒标已读", async () => {
-    const id = await 建(乙);
+    const id = await 项目();
+    await 手动进订单(id);
     expect((await 提醒们(id))[0].readAt).toBeNull();
     await raw.entMember.create({ data: { userId: 乙, bizRole: "sales" } });
     const r = await 存项目底价({ id: 乙, role: "SALES" } as never, id, 5000);

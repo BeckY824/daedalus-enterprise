@@ -53,6 +53,7 @@ import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 全公司查号 } from "@/lib/enterprise/contact-dedupe";
 import type { Prisma } from "@/generated/prisma";
 import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";
+import { 记卡记号 } from "@/lib/enterprise/ai-card-once";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 带客户编号 } from "@/lib/customer-no";
@@ -158,7 +159,12 @@ export async function saveLead(input: {
       detail: { 名称: data.name, 来源: data.source, 状态: data.status, 联系人: data.contact, 电话: data.phone },
     });
   } else {
-    const l = await prisma.lead.create({ data });
+    // T-1361：AI 建客户卡的记号和线索同一事务
+    const l = await prisma.$transaction(async (tx) => {
+      const l = await tx.lead.create({ data });
+      await 记卡记号(tx, user.id, { 记录: l.id, 客户: "", 种类: "线索" });
+      return l;
+    });
     新id = l.id;
     await recordAudit({
       user, action: "create", entity: "Lead", entityId: l.id,

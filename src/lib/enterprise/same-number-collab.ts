@@ -20,6 +20,7 @@
  * 号码比对只用 contact-dedupe（全公司查号 / 首条撞的），入口一律调这里，不自己判。
  * 幂等：同人、同客户、同号 10 分钟内只记一次（重复点、两处入口先后撞到都算一次）。写在同一个事务里；通知、留痕在事务外，不抛。
  */
+import { 告诉等确认的接手人 } from "./repeat-handover-notice";
 import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 看得到, 读的我, 只读身份中, 只读错误 } from "@/lib/team-scope";
@@ -34,6 +35,7 @@ import { notify } from "./notify";
 import { 通知里的客户名 } from "./notice-mask";
 import { 全称或显名, 客户引 } from "./customer-title";
 import { 名字打码器 } from "./name-mask";
+import { 名字号打码 } from "@/lib/name-phone";
 import { 主渠道入口前缀, 是主渠道入口 } from "./channel-main-core";
 import { 读组织 } from "./org";
 import { 没设业务角色, 只看的人 } from "./permissions";
@@ -181,8 +183,8 @@ async function 现有来源们(db: 库, customerId: string, 项目渠道: string
 
 function 拼内容(号: 验好的号, 谁: string, 入口: string, 来源: string, 现有: string[], 内容: string | null | undefined) {
   const 不同 = !!来源 && 来源 !== "其他" && 现有.length > 0 && !现有.includes(来源);
-  const 行们 = [`同号再次录入：${谁} 录入（${号.类型} ${号.值}，来源：${来源 || "未填"}，入口：${入口}）`];
-  if (不同) 行们.push(`现有来源：${现有.join("、")}，来源不同，重点关注`);
+  const 行们 = [`同号再次录入：${谁} 录入（${号.类型} ${号.值}，来源：${名字号打码(来源) || "未填"}，入口：${入口}）`]; // 渠道名可能就是手机号：写进正文时打码（T-1258），比对仍用原名
+  if (不同) 行们.push(`现有来源：${现有.map(名字号打码).join("、")}，来源不同，重点关注`);
   const 正文 = (内容 ?? "").trim().slice(0, 内容上限);
   if (正文) 行们.push(正文);
   return { 不同, 标题: 不同 ? 重点标题 : 同号标题, 内容: 行们.join("\n") };
@@ -190,8 +192,8 @@ function 拼内容(号: 验好的号, 谁: string, 入口: string, 来源: strin
 
 /** 同号再次录入的通知正文：谁、来源、入口，有没有附内容；不带号码、不带原文 */
 function 通知正文(谁: string, 入口: string, 来源: string, 不同的现有来源: string[], 有内容: boolean, 有项目: boolean): string {
-  const 行们 = [`同号再次录入：${谁} 录入（来源：${来源 || "未填"}，入口：${入口}）`];
-  if (不同的现有来源.length) 行们.push(`现有来源：${不同的现有来源.join("、")}，来源不同，重点关注`);
+  const 行们 = [`同号再次录入：${谁} 录入（来源：${名字号打码(来源) || "未填"}，入口：${入口}）`];
+  if (不同的现有来源.length) 行们.push(`现有来源：${不同的现有来源.map(名字号打码).join("、")}，来源不同，重点关注`);
   行们.push(`${有内容 ? "录入的内容" : "这次录入"}已写进${有项目 ? "项目" : "客户"}沟通记录，打开去沟通记录看`);
   return 行们.join("\n");
 }
@@ -243,6 +245,7 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
       const 材料 = { 渠道: 来源 || null, 原文: 录入.内容 ?? null, 撞键: { 类型: 号.类型, 值: 号.值 } };
       const 行 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, customerId: 首条.id, repeatChoice: null }, orderBy: { createdAt: "desc" }, select: { id: true } });
       const 话 = 接不了 ? await 接不了转手动指定({ id: 我.id, name: 我.name }, 首条.id, 录入.入口, new Date(), 材料) : null;
+      if (话) await 告诉等确认的接手人(我, 首条.id, new Date(), [材料.渠道, 录入.内容, 号.值]); // T-1320：没走分支的这支也告诉接手人，有没有在推项目都告诉
       // 话空 = 客户在转让交接中：有在推项目的照原来推；没有的、停用的往下照旧
       const r = 话 ? { 已推: true, 提示: 话, 走了: "手动指定" } : 项目 && 找.走 ? await 走重复咨询分支({ id: 我.id, name: 我.name }, 首条.id, 录入.入口, new Date(), 材料) : { 已推: false, 提示: "", 走了: "" };
       // 没推出去（没有可推的人）：不回「走: true」，免得这条录入整条消失，往下走原来的同号记录路径
@@ -322,6 +325,7 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   const 反馈 = 拼反馈(负责人名, 自己负责, !!项目, 记.邀请, 看得见 ? (await 名字打码器(我.id)).名(全称或显名(首条), 首条.id) : null, !!待分配, 自动分配);
 
   if (!记.已记过) {
+    if (可走v1 && !项目) await 告诉等确认的接手人(我, 首条.id, now, [来源, 录入.内容, 号.值]); // T-1320：没有在推项目、等接手确认的
     // 待分配（X-87）：链到那条待分配线索，能分配的人从那里分；建的人只是占位，不发
     const 链接 = 待分配 ? `/projects/${待分配.id}` : 项目 ? `/projects/${项目.id}` : `/customers/${首条.id}`;
     // 自动分配过的：原项目负责人、客户负责人已由 重复咨询遇沉睡自动分配 另发过，这里只告诉新项目负责人这次录了什么
@@ -384,7 +388,7 @@ export async function 同号只记备注(
   const 入口文字 = 入口.endsWith("导出") ? 入口.replace(/导出$/, "导入") : `${入口}导入`;
   const 拼 = 拼内容(号, 谁, 入口文字, 来源, 真来源 ? await 现有来源们(tx, customerId, 项目.channel?.name) : [], null);
   const 已有 = await tx.followUp.findFirst({
-    where: { customerId, title: { startsWith: 同号标题 }, AND: [{ content: { contains: 号.值 } }, { content: { contains: `来源：${来源}，` } }], deletedAt: null },
+    where: { customerId, title: { startsWith: 同号标题 }, AND: [{ content: { contains: 号.值 } }, { OR: [来源, 名字号打码(来源)].map((s) => ({ content: { contains: `来源：${s}，` } })) }], deletedAt: null },
     select: { id: true },
   });
   if (已有) return null;
@@ -396,7 +400,7 @@ export async function 同号只记备注(
   return f.id;
 }
 
-export type 同号提醒 = { id: string; 谁: string; 何时: Date; 重点: boolean; 摘要: string };
+export type 同号提醒 = { id: string; /** 打码要认的客户 */ customerId: string; 谁: string; 何时: Date; 重点: boolean; 摘要: string };
 
 /**
  * 项目详情顶上那条提醒要的：最近几次同号再次录入（首行写着谁、什么号、什么来源；第二行是来源不同的说明）。
@@ -407,7 +411,7 @@ export async function 同号提醒们(projectId: string | readonly string[]): Pr
   const 们 = await 看全部(() =>
     prisma.followUpProject.findMany({
       where: { projectId: typeof projectId === "string" ? projectId : { in: [...projectId] }, node: 同号节点, followUp: { deletedAt: null } },
-      select: { followUp: { select: { id: true, title: true, content: true, occurredAt: true, owner: { select: { name: true } } } } },
+      select: { followUp: { select: { id: true, customerId: true, title: true, content: true, occurredAt: true, owner: { select: { name: true } } } } },
       orderBy: { followUp: { occurredAt: "desc" } },
       take: 5,
     }),
@@ -415,6 +419,6 @@ export async function 同号提醒们(projectId: string | readonly string[]): Pr
   return 们.map(({ followUp: f }) => {
     const 重点 = f.title === 重点标题;
     const [首行 = "", 次行 = ""] = f.content.split("\n");
-    return { id: f.id, 谁: f.owner.name, 何时: f.occurredAt, 重点, 摘要: 重点 ? `${首行}；${次行}` : 首行 };
+    return { id: f.id, customerId: f.customerId, 谁: f.owner.name, 何时: f.occurredAt, 重点, 摘要: 重点 ? `${首行}；${次行}` : 首行 };
   });
 }

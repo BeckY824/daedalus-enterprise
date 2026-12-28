@@ -23,8 +23,7 @@ import type { 字段名, 字段规格 } from "./fields";
 import { 规整外贸格, 认国家 } from "../customer-extra";
 import { 企业清微信 } from "../enterprise/contact-format";
 import { 规整表头 } from "./fields";
-import { 拼全称 } from "../enterprise/channel-stats";
-import { 历史渠道报错 } from "../enterprise/channel-main-core";
+import { 渠道格全称, 渠道问题, type 停用排布 } from "./channel-cell";
 
 /**
  * 自家「导出」写出来、导入不收的那几列：系统算出来的数（签约 / 订单合计、按推荐链算的渠道归属、商机订单上的图片张数），不是人填的。
@@ -177,7 +176,7 @@ export function 认枚举(v: string, values: readonly string[], 显示名?: Read
   return null;
 }
 
-export type 排布 = {
+export type 排布 = 停用排布 & {
   表头: string[];
   数据: string[][];
   /**
@@ -281,7 +280,7 @@ export function 摊开(p: 排布): 一行[] {
         }
         return;
       }
-      if (字段 === "channelName" && 子渠道列 >= 0) v = 拼全称(v, 格值(子渠道列));
+      if (字段 === "channelName") v = 渠道格全称(v, 子渠道列 >= 0 ? 格值(子渠道列) : null, p.改过, 列);
 
       if (字段 === "phone" || 字段 === "whatsapp") {
         // 「@xxx」账号名（用户 12-23）：不写进去、列进原因；同一格里的手机号照常往下认
@@ -361,14 +360,9 @@ export function 摊开(p: 排布): 一行[] {
         而「来源」是它的别名，人表里的「来源」多半写「官网 / 展会 / 转介绍」，渠道表里存的却是人名，
         于是整列悄悄没了（2026-10-02 排查）。调用方给了库里的渠道名单就当场对。
       */
-      if (字段 === "channelName" && p.历史渠道?.has(v)) {
-        问题.push({ 列, 字段, 原值: v, 说法: `${历史渠道报错(v)}，这一格留空，原文并进备注`, 严重: "用默认" });
-        落默认的列.add(列);
-        if (子渠道列 >= 0) 落默认的列.add(子渠道列);
-        return;
-      }
-      if (字段 === "channelName" && p.认得的渠道 && !p.认得的渠道.has(v)) {
-        问题.push({ 列, 字段, 原值: v, 说法: `库里没有叫「${v}」的渠道，这一格留空，原文并进备注`, 严重: "用默认" });
+      const 渠道问 = 字段 === "channelName" ? 渠道问题(v, p) : null;
+      if (渠道问) {
+        问题.push({ 列, 字段, 原值: v, ...渠道问 });
         落默认的列.add(列);
         if (子渠道列 >= 0) 落默认的列.add(子渠道列);
         return;

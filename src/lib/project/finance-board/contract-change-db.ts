@@ -193,7 +193,8 @@ export async function 审变更(me: 合同操作人, changeId: string, x: { 同�
     if (!c || c.project.deletedAt) return 拒("这份变更已经不在了，刷新看看");
     if (!(能办("财务", me, org) || 是系统管理员(me, org)) || !能看合同(me, org, 看项目(c.project))) return 拒(不能审话);
     if (c.byUserId === me.id) return 拒(不能审自己话);
-    if (丢了(c.project)) return 拒(丢单话);
+    // 丢单的只拦同意：以前卡住的旧单要能「不同意」收掉（T-1395）
+    if (x.同意 && 丢了(c.project)) return 拒(丢单话);
     // 待重审认的是签回金额，会再变、状态不变：同意时带页面上看到的数
     if (x.同意 && c.status === "待重审" && (x.看到的钱?.金额 !== c.newAmount || x.看到的钱?.币种 !== c.newCurrency)) return 拒(金额改过话);
     if (x.同意) {

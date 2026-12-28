@@ -6,6 +6,7 @@ import type { Prisma, Project } from "@/generated/prisma";
 import { 分档卡在哪, 事务里负责人的口径 } from "./commission-db";
 import { 公式卡在哪 } from "./commission-formula-calc";
 import { 有效底价 } from "./commission";
+import { 是导入单不计 } from "./commission-import-skip";
 import { 公式补齐了话, 没固定原因 } from "./settle-words";
 
 const 异常结局 = "异常状态";
@@ -17,6 +18,7 @@ export async function 没固定的原因(tx: Prisma.TransactionClient, p: Pick<P
   if (p.result === 异常结局) return 没固定原因.异常;
   if (p.commissionOfflineSettledAt) return 没固定原因.线下结清;
   if (p.commissionOfflinePendingAt) return 没固定原因.待判定;
+  if (await 是导入单不计(tx, p.id)) return 没固定原因.导入单;
   // 结算金额口径（负责人选了结算金额）不用底价：没固定只可能是比例没配，不报「没底价」
   const { 口径, 公式 = null } = await 事务里负责人的口径(tx, p.ownerId);
   if (口径 === "公式") {

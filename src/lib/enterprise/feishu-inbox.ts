@@ -209,6 +209,9 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
   }));
 }
 
+/** 交给浏览器前、打完码后调：客户 / 项目 / 候选拷成普通对象，丢掉 记客户 挂的不可枚举编号（T-1339） */
+export const 行拷平 = (r: 入站行): 入站行 => ({ ...r, 客户: r.客户 && { ...r.客户 }, 项目: r.项目 && { ...r.项目 }, 候选: r.候选.map((x) => ({ ...x })) });
+
 /** 能看的条目（含看得见的客户 / 项目名）。开关关着返回空，不查库 */
 export async function 待确认列表(me: 当前人, 现在: number = Date.now()): Promise<入站行[]> {
   if (!飞书直写开着()) return [];
@@ -371,7 +374,7 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
     // 占位后重读草稿再组正文：读草稿到占位之间别处（再总结等）写进去的总结不丢
     const 占后 = (await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } }))?.draftJson;
     if (占后) { 草稿读 = 读草稿(占后) ?? 草稿读; 草稿 = { 文: 草稿读?.文 || 没读出写入话, 卡: 草稿读?.文 ? 草稿读.卡 : null }; }
-    const 卡 = 草稿.卡 && 草稿.卡.kind === "add_followup" ? ({ ...草稿.卡, customerId: 客户.id, customerName: 客户.name, projectId: 项目id || undefined, 现值: undefined, contactId: undefined, contactName: undefined } as typeof 草稿.卡) : 兜底卡(草稿读?.文 ? 按总结文组(草稿读.总结, 草稿.文) : 草稿.文, 客户.id, 客户.name, 项目id || undefined);
+    const 卡 = 草稿.卡 && 草稿.卡.kind === "add_followup" ? ({ ...草稿.卡, customerId: 客户.id, customerName: 客户.name, projectId: 项目id || undefined, 现值: undefined, contactId: undefined, contactName: undefined } as typeof 草稿.卡) : 兜底卡(草稿读?.文 ? 按总结文组(草稿读.总结, 草稿.文) : 草稿.文, 客户.id, 客户.name, 项目id || undefined, 行.receivedAt);
     const 写 = await 写入记号.run({ 入站id: id, 用户id: me.id, 令: 占.令 }, async () => (await (写卡 ?? (async (c) => (await import("@/app/(app)/dashboard/apply")).applyProposal(c)))(卡)));
     if (写.ok && 写.撤销?.kind === "add_followup") {
       // 标已写入：只认这一次的令号（编号在写跟进的事务里已按令号记上；换过令号 / 已被别的一次接走 = 改到 0 行，什么都不动，读现状回话）

@@ -27,11 +27,13 @@ describe("设置项注册表 守门", () => {
   /** 动态 data-set-id（值不是字面量）的白名单：文件 + 锚前缀。该文件里要能找到带引号的字面锚；别处不许再有动态锚 */
   const 动态锚白名单: { 文件: string; 前缀: string[] }[] = [
     { 文件: "AuditTab.tsx", 前缀: ["audit.", "exports."] },
+    // 接入命令的复制钮（T-1247 两块共用）：锚由外面写死传进来（ai.mcp / profile.mcp），两个都在各自文件里有字面量
+    { 文件: "McpCommands.tsx", 前缀: [] },
     { 文件: "seg/BizOptions.tsx", 前缀: ["business."] },
     // 企业选项每一类一个锚（dict.<种类>，E-1026）：模板写法，种类由 字典种类们 生成；每类都能搜到见 tests/ent-dict-search.test.ts
     { 文件: "seg/EntDictSeg.tsx", 前缀: ["dict."] },
     // 组织规则每条一个锚（org.rule.<规则 key 末段>，挂在每条规则的外层 div 上，12-09 3703）：地图写成字面量，见 seg/OrgRules.tsx 的 规则锚
-    { 文件: "seg/OrgRules.tsx", 前缀: ["org.rule.org_scope", "org.rule.lead_assign", "org.rule.field_perm", "org.rule.market_review", "org.rule.reply_overdue", "org.rule.quiet_hours", "org.rule.lead_giveup", "org.rule.block_meaningless", "org.rule.wa_need_phone", "org.rule.weekend_clock", "org.rule.share_confirm", "org.rule.return_judge"] },
+    { 文件: "seg/OrgRules.tsx", 前缀: ["org.rule.org_scope", "org.rule.lead_assign", "org.rule.field_perm", "org.rule.market_review", "org.rule.reply_overdue", "org.rule.quiet_hours", "org.rule.lead_giveup", "org.rule.block_meaningless", "org.rule.short_judge", "org.rule.wa_need_phone", "org.rule.weekend_clock", "org.rule.share_confirm", "org.rule.return_judge", "org.rule.no_reach"] },
   ];
 
   it("① 注册表每条的锚都能在组件源码里找到；动态锚只许白名单里的文件", () => {

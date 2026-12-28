@@ -359,7 +359,7 @@ function CustomerFormInner({
   const 存上了 = useRef(false);
   // 服务端拒绝：对得上哪一格就写在那格下面、对不上写在按钮上方一行，保存键的字不变（1215A-25）
   const 拒 = useFormReject(form, 客户字段对照);
-  const [撞挂靠, set撞挂靠] = useState<撞号露出 | null>(null);
+  const [撞挂靠, set撞挂靠] = useState<撞号露出 | null>(null); Form.useWatch("remark", form); // T-1274：改备注时确认卡上「只带前 2000 字」跟着变
   const [成话, set成话] = useState<{ 话: string; 错?: boolean } | null>(null);
   const 挂靠条 = useScrollErr<HTMLDivElement>(撞挂靠?.撞号id ?? 撞挂靠);
   const 成话条 = useScrollErr<HTMLDivElement>(成话?.错 ? 成话.话 : null);

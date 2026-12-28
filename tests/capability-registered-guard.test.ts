@@ -16,8 +16,6 @@ const 不登记: Readonly<Record<string, string>> = {
   "policy-table": "内部调试用：新旧两套权限判定的切换，结果逐格对拍一致，不是卖给客户的功能；按授权模式恒关 = 走旧判定",
   "ai-rate-limit": "AI 限流落库，运维用；授权文件有效才走，直读开关值、不看启用清单（ai-quota-db.ts）",
   "home-paste-confirm-first": "跟着粘贴直写走，直读开关值、不过授权",
-  "home-paste-autofill": "同上，没设 = 开",
-  "home-paste-autoadvance": "同上，没设 = 开",
 };
 const 动态参数: Readonly<Record<string, string>> = {
   "src/app/(app)/settings/scene-pack-actions.ts:k": "先查过在能力表里",

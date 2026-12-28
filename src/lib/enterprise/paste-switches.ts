@@ -7,13 +7,13 @@
  */
 import { 结算底价名 } from "@/lib/project/settle-names";
 
-export type 粘贴开关键 = "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "feishu_notice_card" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "finance_board" | "receipt_ocr" | "contract_ocr" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
+export type 粘贴开关键 = "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "feishu_notice_card" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "finance_board" | "receipt_ocr" | "contract_ocr" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "receive_calendar" | "prebrief_push" | "auto_assign" | "bulk_transfer" | "lead_quota";
 
 export const 粘贴开关们: readonly { k: 粘贴开关键; 键: string; 名: string; 默认: boolean }[] = [
   { k: "paste_direct_write", 键: "home-paste-direct-write", 名: "粘贴聊天自动写跟进", 默认: false },
   { k: "paste_confirm_first", 键: "home-paste-confirm-first", 名: "写入前确认", 默认: false },
-  { k: "paste_autofill", 键: "home-paste-autofill", 名: "自动填入字段", 默认: true },
-  { k: "paste_autoadvance", 键: "home-paste-autoadvance", 名: "自动推进", 默认: true },
+  { k: "paste_autofill", 键: "home-paste-autofill", 名: "自动填入字段（付费）", 默认: true },
+  { k: "paste_autoadvance", 键: "home-paste-autoadvance", 名: "自动推进（付费）", 默认: true },
   // 飞书入站总入口（现状放行新增白名单，P-全局-18）：没设 = 关，显式 true 才开（lib/enterprise/feishu-events.ts 飞书直写开着）
   { k: "feishu_inbound", 键: "feishu-inbound", 名: "飞书消息直写（总入口）", 默认: false },
   { k: "feishu_notice_card", 键: "feishu-notice-card", 名: "飞书提醒带按钮", 默认: false },
@@ -44,6 +44,8 @@ export const 粘贴开关们: readonly { k: 粘贴开关键; 键: string; 名: s
   { k: "dedup_trace_card", 键: "dedup-trace-card", 名: "查重留痕卡", 默认: false },
   // 接收日历（T-0423，E-1414 / E-1416 选 A）：库里是能力开关键 enterprise.cap.receive-calendar，没设 = 关，显式 true 才开（新功能开着；要过授权）
   { k: "receive_calendar", 键: "receive-calendar", 名: "接收日历（付费）", 默认: false },
+  // 见客户前 1 小时提醒（T-0738）：库里是能力开关键 enterprise.cap.prebrief-push，没设 = 关，显式 true 才开（新功能开着；要过授权）
+  { k: "prebrief_push", 键: "prebrief-push", 名: "见面提醒（付费）", 默认: false },
   // 自动分配（T-0577，E-1412 第 4 条）：库里是能力开关键 enterprise.cap.auto-assign，二阶段前已有：没设 = 开，显式 false 才关（auto-assign-on.ts；要过授权）
   { k: "auto_assign", 键: "auto-assign", 名: "自动分配（付费）", 默认: true },
   // 批量转让、每人每月限额（T-0813，E-1412）：同自动分配，没设 = 开，显式 false 才关（paid-assign.ts；要过授权）

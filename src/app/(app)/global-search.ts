@@ -96,7 +96,7 @@ async function 全局搜索未打码(关键词: string): Promise<全局搜索结
   if (!词 || 词.length < 2) return 空;
   // 设置那一组：身份判定同设置页（设置范围of）；全局搜索只在企业版项目模式开着时挂，项目模式按开着算
   const 范围 = 设置范围of(me, await 权限组织(), true);
-  const 设置 = 全局设置命中(词, 范围, true, 生效能力of(), 结算开着(), new Set(await 不渲染设置项(true, 范围.可看 && !范围.只读)));
+  const 设置 = 全局设置命中(词, 范围, true, 生效能力of(), 结算开着(), new Set(await 不渲染设置项(true, 范围.可看 && !范围.只读, me.id)));
   const [客户条件, 藏号, 市场] = await Promise.all([客户关键词条件(词, true, me.id), 号码藏着(me.id), 读市场身份(me.id)]);
   // 项目、联系人两组也按拆开的词比，每个词都要中（2F，同客户那一组 客户关键词条件）
   const 词们 = 拆搜索词(词);

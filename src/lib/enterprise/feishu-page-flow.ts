@@ -21,7 +21,7 @@ import { 读未变跟进, 撤这条 } from "./feishu-undo-core";
 import { 去项目, 记到哪个项目, 已变动话, type 回调依赖 } from "./feishu-card-action";
 import { 先补取旧原件, 画卡, 存态, 存态持锁, 抢忙详, 更新卡, 挂附件或记失败, 读卡片态, 展开勾, 去忙, type 发卡依赖 } from "./feishu-card-flow";
 import { 飞书直写开着 } from "./feishu-events";
-import { 卡片刚记的能撤, 卡片撤销过时话 } from "./follow-perm";
+import { 卡片刚记的能撤, 飞书撤销过时话 } from "./follow-perm";
 import { 清暂存, 暂存根 } from "./feishu-attach";
 import { 未计入判, 没读出未计入话, 现状算有效, 重算未计入话 } from "./feishu-short-raw";
 import { 短沟通话, 超时短沟通话, type 无效沟通原因 } from "./tri-state-quota";
@@ -166,7 +166,7 @@ export async function 页上撤销(me: SessionUser, id: string, 依赖: 页撤�
     }
     if (!卡片刚记的能撤(me, f, new Date(现在))) {
       await 放();
-      return { ok: false, error: 卡片撤销过时话, 不可再撤: true };
+      return { ok: false, error: 飞书撤销过时话, 不可再撤: true };
     }
     const 撤 = await 撤这条(id, 态, 行, me, 依赖.撤销);
     if ("败" in 撤) {
@@ -177,7 +177,7 @@ export async function 页上撤销(me: SessionUser, id: string, 依赖: 页撤�
     await 存态持锁(id, 新, 忙主).catch(() => false);
     await 更新卡(新, 画卡(新), 依赖.卡 ?? {}).catch((e: unknown) => console.warn(`[feishu-page-flow] 撤销后改卡没做完 id=${id} ${e instanceof Error ? e.message : ""}`));
     await recordAudit({ user: me, action: "update", entity: "InboundCommunicationIngest", entityId: id, summary: "飞书消息页点「撤销这条跟进」：已处理", detail: { 来源: "飞书消息页", act: "undo" } }).catch(() => null);
-    return { ok: true, message: "已撤销这条跟进" };
+    return { ok: true, message: 撤.态.撤后话 ? `已撤销这条跟进。${撤.态.撤后话}` : "已撤销这条跟进" };
   } catch (e) {
     await 放();
     console.warn(`[feishu-page-flow] 页上撤销出错 id=${id} ${e instanceof Error ? e.message : ""}`);

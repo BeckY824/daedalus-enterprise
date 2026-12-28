@@ -28,7 +28,7 @@ import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 
 export async function 线索建项目(
-  tx: Pick<Prisma.TransactionClient, "contact" | "project" | "projectNodeLog" | "followUp" | "followUpProject" | "entProjectNote" | "customer" | "setting" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending" | "entFollowJudgeNote" | "attachment">,
+  tx: Pick<Prisma.TransactionClient, "contact" | "project" | "projectNodeLog" | "followUp" | "followUpProject" | "entProjectNote" | "customer" | "setting" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending" | "entFollowJudgeNote" | "entNoReach" | "attachment">,
   a: {
     线索名: string; leadId: string; customerId: string; ownerId: string; creatorId: string; /** 节点日志首行记录人和首条沟通责任人；不传取 creatorId（导入拆分时 creatorId 是客户创建人，这里仍传负责人 ?? 操作人） */ 记录人Id?: string; 跟进?: 规整好的沟通; 联系人Id?: string | null; /** 首条那句话记成项目进程（人点的）；没有联系人的不传也记进程 */ 记进程?: boolean;
     /** 分配方式（11-18 复盘第 5 类，潜客培育必填清单要看它）：线索转化按谁建给谁（建给谁的分配方式），导入按原表那一行（导入分配方式） */

@@ -9,6 +9,7 @@ import { recordAudit } from "@/lib/audit";
 import { 记项目进程 } from "@/lib/project/process-note";
 import { 默认进程类型 } from "@/lib/project/process-note-words";
 import { 联系人总闸 } from "./follow-contact-gate";
+import { 名字打码器 } from "./name-mask";
 import { 已记进程话 } from "./follow-contact-gate-words";
 import { 读草稿 } from "./feishu-direct";
 import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
@@ -30,7 +31,10 @@ export async function 要问联系人(我: SessionUser, 入站id: string, 客户
   if (!联系人们.length && !项目们.length) return null;
   // 卡上已经点过项目的，记进程只给那一个
   const 进程的 = 项目id && 项目们.some((p) => p.id === 项目id) ? 项目们.filter((p) => p.id === 项目id) : 项目们.slice(0, 进程项目上限);
-  return { 联系人: { 客户id, 项们: 联系人们.slice(0, 联系人上限), 进程项目们: 进程的, ...(项目id ? { 项目id } : {}) }, 话: 判.error, draftJson: 行.draftJson };
+  // 按钮上的字按看的人打（T-1193）：点了按编号办
+  const 打 = await 名字打码器(我.id);
+  const 打过 = (们: { id: string; name: string }[]) => 们.map((x) => ({ ...x, name: 打.名(x.name, 客户id) }));
+  return { 联系人: { 客户id, 项们: 打过(联系人们.slice(0, 联系人上限)), 进程项目们: 打过(进程的), ...(项目id ? { 项目id } : {}) }, 话: 判.error, draftJson: 行.draftJson };
 }
 
 const 进程正文 = (态: Pick<卡片态, "要点" | "条">) => {
@@ -39,7 +43,7 @@ const 进程正文 = (态: Pick<卡片态, "要点" | "条">) => {
 };
 
 /** 卡上和飞书消息页记进程共用：先占行再写，连点两下只记一条；入站行标「已看」（原文和附件还在飞书消息页，不丢） */
-async function 记成进程(我: SessionUser, 入站id: string, 项: { id: string; name: string }, 内容: string, 来处: string): Promise<{ ok: true } | { ok: false; error: string }> {
+async function 记成进程(我: SessionUser, 入站id: string, 项: { id: string }, 内容: string, 来处: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const 占 = await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft" }, data: { status: "seen" } });
   if (!占.count) return { ok: false, error: "这条消息刚刚处理过了" };
   const r = await 记项目进程(我, 项.id, { kind: 默认进程类型, content: 内容.slice(0, 5000) }).catch(() => ({ ok: false as const, error: "没记上，请稍后再点" }));
@@ -47,7 +51,9 @@ async function 记成进程(我: SessionUser, 入站id: string, 项: { id: strin
     await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "seen" }, data: { status: "draft" } });
     return { ok: false, error: r.error };
   }
-  await recordAudit({ user: 我, action: "create", entity: "EntProjectNote", entityId: r.id, summary: `在项目「${项.name}」记了一条项目进程（${来处}）` }).catch(() => null);
+  // 按钮上的名字可能打过码：审计按编号取原名
+  const 原 = await prisma.project.findUnique({ where: { id: 项.id }, select: { name: true } }).catch(() => null);
+  await recordAudit({ user: 我, action: "create", entity: "EntProjectNote", entityId: r.id, summary: `在项目「${原?.name ?? ""}」记了一条项目进程（${来处}）` }).catch(() => null);
   return { ok: true };
 }
 

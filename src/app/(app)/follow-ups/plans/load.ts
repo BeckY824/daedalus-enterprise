@@ -18,6 +18,7 @@ import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 名下事项够不着 } from "@/lib/enterprise/follow-perm";
 import { 带回访去处 } from "@/lib/project/after-sale-plan-link";
+import { 带项目字, 项目字们 } from "@/lib/enterprise/todo-project";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
@@ -114,7 +115,11 @@ async function 取计划页属性未打码(me: Awaited<ReturnType<typeof require
   // 回访计划（E-283 第 3 条）：核得过的带 回访去，行上的客户名点了去那个交付结清项目（lib/project/after-sale-plan-link.ts）
   // 同事挂在别线公海项目上的计划（T-0803）：行和条数不变，主题不给
   const 别线计划 = await 别线计划们(me, [...plans, ...teamPlans]);
-  const 计划们 = (await 带回访去处(me, plans)).map((p) => (别线计划.has(p.id) ? { ...p, subject: 别线内容不显示 } : p));
+  const 计划们 = (await 带回访去处(me, await 带项目字(me, plans))).map((p) => (别线计划.has(p.id) ? { ...p, subject: 别线内容不显示 } : p));
+
+  // T-1360：做完的也带项目名；计划、待办各查一次
+  const 做完计划字 = await 项目字们(me, [...teamPlans, ...myPlans]);
+  const 做完待办字 = await 项目字们(me, [...teamTasks, ...myTasks]);
 
   return {
     meId: me.id,
@@ -127,7 +132,7 @@ async function 取计划页属性未打码(me: Awaited<ReturnType<typeof require
     全员: sp.scope === "all",
     只看我的: sp.scope === "mine",
     plans: 计划们,
-    tasks,
+    tasks: await 带项目字(me, tasks),
     项目下一步,
     ...(项目轻 ? { 项目轻 } : {}),
     ...(项目总数 !== undefined && 项目总数 > 项目行数 ? { 项目下一步总数: 项目总数 } : {}),
@@ -141,6 +146,7 @@ async function 取计划页属性未打码(me: Awaited<ReturnType<typeof require
           kind: "plan" as const,
           标题: 别线计划.has(p.id) ? 别线内容不显示 : p.subject,
           方式: p.method,
+          ...(做完计划字.has(p.id) ? { 项目: 做完计划字.get(p.id)! } : {}),
           计划时间: scheduleValue(p.plannedAt, p.plannedOn)!,
           完成时间: p.doneAt?.toISOString() ?? null,
           customerId: p.customer.id,
@@ -153,6 +159,7 @@ async function 取计划页属性未打码(me: Awaited<ReturnType<typeof require
           kind: "task" as const,
           标题: t.title,
           方式: undefined,
+          ...(做完待办字.has(t.id) ? { 项目: 做完待办字.get(t.id)! } : {}),
           计划时间: scheduleValue(t.dueAt, t.dueOn),
           完成时间: t.doneAt?.toISOString() ?? null,
           customerId: t.customer.id,

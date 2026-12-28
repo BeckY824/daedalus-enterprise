@@ -8,7 +8,9 @@ import { 看别人时收 } from "@/components/ViewAsContext";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Checkbox, Input, Modal, Popconfirm, Radio, Select } from "antd";
+import { 连着才刷新 } from "@/lib/refresh-online";
+import { Button, Checkbox, Input, Modal, Radio, Select } from "antd";
+import { useConsequence } from "@/components/ConsequenceDialog";
 import EmptyBlock from "@/components/EmptyBlock";
 import { LinkPending } from "@/components/NavProgress";
 import { useFormDraft } from "@/components/FormDraft";
@@ -52,7 +54,7 @@ function 行({ x, 错, 勾, 子, 下, 选中, 打开字 = "打开", 看 }: { 看
       <span className="ftd-days">{x.天 === 0 ? "刚到" : `等 ${x.天} 天`}</span>
       <span className="ftd-acts">
         {子}
-        <Link href={x.链}>{打开字}<LinkPending /></Link>
+        {x.链 && <Link href={x.链}>{打开字}<LinkPending /></Link>}
       </span>
       {错 && <span role="alert" className="ftd-err">{错}</span>}
     </li>
@@ -96,6 +98,7 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
   const [选, set选] = useState<无凭证原因 | null>(null);
   const [面板, set面板] = useState<{ 类: 面板类; 行: 待办行 } | null>(null);
   const [办掉, set办掉] = useState<string[]>([]);
+  const [问后果, 后果框] = useConsequence();
   const 稿 = useFormDraft({ 键: 退 ? `财务待办退回:${退.类}:${退.行.id}` : null, 开: !!退, 值: { 原因 }, 带回: (v) => set原因(v.原因 ?? "") });
   if (!数据) return null;
 
@@ -113,15 +116,15 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
     }
     set忙(id);
     set错们((m) => ({ ...m, [id]: "" }));
-    let r: 结果;
-    try { r = await 动(); } catch (e) { r = { ok: false, error: 给人看的错(e, 没说原因, "保存") }; }
+    let r: 结果, 抛: unknown;
+    try { r = await 动(); } catch (e) { 抛 = e; r = { ok: false, error: 给人看的错(e, 没说原因, "保存") }; }
     set忙(null);
     if (!r.ok) set错们((m) => ({ ...m, [id]: r.error ?? "没办成" }));
     else {
       set办掉((a) => [...a, id]);
       set面板((p) => (p?.行.id === id ? (下 ? { 类: p.类, 行: 下 } : null) : p));
     }
-    router.refresh();
+    连着才刷新(router, 抛);
     return r;
   };
 
@@ -137,6 +140,7 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
   const 确认退 = (x: 待办行) => 做(x.id, () => 确认退款(x.id, { 金额: x.金额, 币种: x.币种 }));
   const 同意合同 = (x: 合同行) => 做(x.id, () => 审变更Action(x.projectId, x.id, { 同意: true, 看到的: x.看到的, 看到的钱: { 金额: x.金额, 币种: x.币种 } }));
   const 关退 = () => { set退(null); set原因(""); set退错(null); set哪张(null); };
+  const 退字 = 退?.类 === "合同" ? "不同意" : "退回"; // 合同变更叫「不同意」，和项目页一处叫法（T-1423）
   const 到账退 = 退?.类 === "到账" ? (退.行 as 到账行) : null;
   const 交退回 = async () => {
     if (!退 || !原因.trim()) return;
@@ -155,16 +159,18 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
   const 批量 = async () => {
     set忙("批量");
     set放回(null);
+    let 抛: unknown;
     const 名 = new Map(要放.map((x) => [x.id, `${x.客户 ?? "—"} · ${x.项目}`]));
     try {
       const r = await 批量放行动作(要放.map((x) => ({ id: x.id, version: x.版本 }))) as (结果 & { id: string })[];
       set放回(r.map((y) => ({ 名: 名.get(y.id) ?? "—", ok: y.ok, error: y.error })));
       set勾的([]);
     } catch (e) {
+      抛 = e;
       set放回([{ 名: "批量放行", ok: false, error: 给人看的错(e, 没说原因, "保存") }]);
     }
     set忙(null);
-    router.refresh();
+    连着才刷新(router, 抛);
   };
 
   const 数们: [待办类, number][] = [
@@ -172,14 +178,15 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
     ["开票", 数据.开票.length], ["取消", 数据.取消.length], ["结算", 数据.结算.length],
   ];
   const 有 = 数们.filter(([, n]) => n > 0);
-  const 在场 = new Set([...数据.放行, ...数据.到账, ...数据.退款, ...数据.合同].map((x) => x.id));
+  const 在场 = new Set([...数据.放行, ...数据.到账, ...数据.退款, ...数据.合同, ...数据.取消, ...数据.结算].map((x) => x.id));
   const 走了的 = Object.entries(错们).filter(([id, e]) => e && !在场.has(id));
   // 按 id 找；刷新后找不到：办失败的留在原条，别的取第一条
   const 面板行 = 面板 && (全行(面板.类).find((x) => x.id === 面板.行.id && !办掉.includes(x.id))
     ?? (错们[面板.行.id] ? 面板.行 : 队of(面板.类)[0]));
   // 换成了别的一条就记新编号；这一类办空了就真关掉，之后来的新条目不自己弹
   if (面板 && 面板行?.id !== 面板.行.id) set面板(面板行 ? { 类: 面板.类, 行: 面板行 } : null);
-  const 面板退 = 面板行 && (面板.类 !== "到账" || (面板行 as 到账行).凭证.length > 0) ? () => { 关退(); set退({ 类: 面板!.类, 行: 面板行 }); } : undefined;
+  const 退类 = 面板 && 面板.类 !== "取消" && 面板.类 !== "结算" ? 面板.类 : null;
+  const 面板退 = 面板行 && 退类 && (退类 !== "到账" || (面板行 as 到账行).凭证.length > 0) ? () => { 关退(); set退({ 类: 退类, 行: 面板行 }); } : undefined;
   const 放开 = 数据.放行.find((x) => x.id === 开着) ?? null;
   const 放错走了 = 放错 && !数据.放行.some((x) => x.id === 放错.id) ? 放错.话 : null;
 
@@ -202,9 +209,8 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
 
       <节 类="放行" 数={数据.放行.length} 头={能放们.length > 0 && (
         <>
-          <Popconfirm title={`放行 ${要放.length} 单发货？`} description={<放行清单 单们={要放} />} okText="放行" cancelText="再想想" onConfirm={批量} disabled={!要放.length}>
-            <Button type="primary" size="small" loading={忙 === "批量"} disabled={!!忙 || !要放.length}>{要放.length ? `放行所选（${要放.length}）` : "先勾要放行的单"}</Button>
-          </Popconfirm>
+          <Button type="primary" size="small" loading={忙 === "批量"} disabled={!!忙 || !要放.length}
+            onClick={() => void 问后果({ 题: `放行 ${要放.length} 单发货？`, 后果: [], 补充: <放行清单 单们={要放} />, 是: "放行", 否: "再想想", 危: false, 做: 批量 })}>{要放.length ? `放行所选（${要放.length}）` : "先勾要放行的单"}</Button>
           {要放.length < 能放们.length && <Button size="small" type="text" disabled={!!忙} onClick={() => set勾的(能放们.map((x) => x.id))}>勾上全部款齐的（{能放们.length} 单）</Button>}
         </>
       )}>
@@ -240,9 +246,8 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
           <行 key={x.id} x={x} 错={错们[x.id]} 看={() => 看("退款", x)}
             子={x.能办 && (
               <>
-                <Popconfirm title={`确认退款 ${钱(x.金额, x.币种)}？`} okText="确认退款" cancelText="再想想" onConfirm={() => 确认退(x)}>
-                  <Button size="small" type="primary" ghost loading={忙 === x.id} disabled={!!忙}>确认</Button>
-                </Popconfirm>
+                <Button size="small" type="primary" ghost loading={忙 === x.id} disabled={!!忙}
+                  onClick={() => void 问后果({ 题: `确认退款 ${钱(x.金额, x.币种)}？`, 后果: [], 是: "确认退款", 否: "再想想", 危: false, 做: () => 确认退(x) })}>确认</Button>
                 <Button size="small" type="text" disabled={!!忙} onClick={() => { 关退(); set退({ 类: "退款", 行: x }); }}>退回</Button>
               </>
             )} />
@@ -252,13 +257,14 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
       <节 类="合同" 数={数据.合同.length}>
         {数据.合同.map((x) => (
           <行 key={x.id} x={x} 错={错们[x.id]} 看={() => 看("合同", x)}
-            下={x.自己提 && <span className="ftd-sub ftd-wrap">您发起的，要另一位审</span>}
+            下={(x.自己提 || x.丢单) && <span className="ftd-sub ftd-wrap">{x.自己提 ? "您发起的，要另一位审" : "项目已丢单，只能不同意"}</span>}
             子={x.能办 && (
               <>
-                <Popconfirm title="同意这次合同变更？" okText="同意" cancelText="再想想" onConfirm={() => 同意合同(x)}>
-                  <Button size="small" type="primary" ghost loading={忙 === x.id} disabled={!!忙}>同意</Button>
-                </Popconfirm>
-                <Button size="small" type="text" disabled={!!忙} onClick={() => { 关退(); set退({ 类: "合同", 行: x }); }}>退回</Button>
+                {!x.丢单 && (
+                  <Button size="small" type="primary" ghost loading={忙 === x.id} disabled={!!忙}
+                    onClick={() => void 问后果({ 题: "同意这次合同变更？", 后果: [], 是: "同意", 否: "再想想", 危: false, 做: () => 同意合同(x) })}>同意</Button>
+                )}
+                <Button size="small" type="text" disabled={!!忙} onClick={() => { 关退(); set退({ 类: "合同", 行: x }); }}>不同意</Button>
               </>
             )} />
         ))}
@@ -266,14 +272,26 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
 
       {数据.开票.length > 0 && <div id="ftd-开票"><InvoiceAskList 行={数据.开票} /></div>}
 
-      <节 类="取消" 数={数据.取消.length}>{数据.取消.map((x) => <行 key={x.id} x={x} 子={null} />)}</节>
-      <节 类="结算" 数={数据.结算.length}>{数据.结算.map((x) => <行 key={x.id} x={x} 子={null} />)}</节>
+      <节 类="取消" 数={数据.取消.length}>
+        {数据.取消.map((x) => (
+          <行 key={x.id} x={x} 错={错们[x.id]} 看={() => 看("取消", x)}
+            子={x.能办 && <Button size="small" type="primary" ghost loading={忙 === x.id} disabled={!!忙} onClick={() => 看("取消", x)}>办理</Button>} />
+        ))}
+      </节>
+      <节 类="结算" 数={数据.结算.length}>
+        {数据.结算.map((x) => (
+          <行 key={x.id} x={x} 错={错们[x.id]} 看={x.能办 ? () => 看("结算", x) : undefined}
+            子={x.能办 && <Button size="small" type="primary" ghost disabled={!!忙} onClick={() => 看("结算", x)}>办理</Button>} />
+        ))}
+      </节>
 
       {面板 && 面板行 && (
-        <TodoDrawer 类={面板.类} x={面板行} 剩={队of(面板.类).length} 忙={!!忙} 错={错们[面板行.id]} on关={() => set面板(null)} 退回={面板退}
+        <TodoDrawer 类={面板.类} x={面板行} 剩={队of(面板.类).length} 忙={!!忙} 错={错们[面板行.id]} on关={() => set面板(null)} 退回={面板退} 办取消={(动) => 做(面板行.id, 动)}
+          结算走={() => void 做(面板行.id, async () => ({ ok: true }))} 结算留={(话) => set错们((m) => ({ ...m, [面板行.id]: 话 }))}
           确认={(y) => (面板.类 === "到账" ? 确认到账(y as 到账行) : 面板.类 === "退款" ? 确认退(y) : 同意合同(y as 合同行))} />
       )}
 
+      {后果框}
       <Modal open={!!放开} title={放开 ? `放行发货 · ${放开.项目}` : ""} footer={null} onCancel={() => set开着(null)} destroyOnClose>
         {放开 && (
           <>
@@ -284,10 +302,10 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
         )}
       </Modal>
 
-      <Modal open={!!退} title={退 ? `退回 · ${退.行.项目}` : ""} okText="退回" cancelText="取消" confirmLoading={!!退 && 忙 === 退.行.id} okButtonProps={{ disabled: !原因.trim() }} onOk={() => void 交退回()} onCancel={() => { 稿.丢掉(); 关退(); }}>
+      <Modal open={!!退} title={退 ? `${退字} · ${退.行.项目}` : ""} okText={退字} cancelText="取消" confirmLoading={!!退 && 忙 === 退.行.id} okButtonProps={{ disabled: !原因.trim() }} onOk={() => void 交退回()} onCancel={() => { 稿.丢掉(); 关退(); }}>
         {稿.提示}
         {到账退 && 到账退.凭证.length > 1 && <Select aria-label="退回哪个凭证" className="ftd-full" value={哪张 ?? 到账退.凭证[0].id} options={到账退.凭证.map((a) => ({ value: a.id, label: a.name }))} onChange={set哪张} />}
-        <Input.TextArea aria-label="退回原因" rows={3} maxLength={到账退 ? 其他原因上限 : 200} placeholder="退回原因（必填）" value={原因} onChange={(e) => { set原因(e.target.value); set退错(null); }} />
+        <Input.TextArea aria-label={`${退字}原因`} rows={3} maxLength={到账退 ? 其他原因上限 : 200} placeholder={`${退字}原因（必填）`} value={原因} onChange={(e) => { set原因(e.target.value); set退错(null); }} />
         {退错 && <p role="alert" className="ftd-err">{退错}</p>}
       </Modal>
 
@@ -301,4 +319,4 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
 }
 
 /** 看别人视角时收起写入钮，看的内容不变 */
-export default 看别人时收(Todo, ({ 数据 }) => ({ 数据: 数据 && { ...数据, 放行: 数据.放行.map(不能办), 底价: 数据.底价.map(不能办), 到账: 数据.到账.map(不能办), 退款: 数据.退款.map(不能办), 合同: 数据.合同.map(不能办) } }));
+export default 看别人时收(Todo, ({ 数据 }) => ({ 数据: 数据 && { ...数据, 放行: 数据.放行.map(不能办), 底价: 数据.底价.map(不能办), 到账: 数据.到账.map(不能办), 退款: 数据.退款.map(不能办), 合同: 数据.合同.map(不能办), 取消: 数据.取消.map(不能办), 结算: 数据.结算.map(不能办) } }));

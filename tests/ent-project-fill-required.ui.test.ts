@@ -11,7 +11,7 @@ const plugin: Plugin = { name: "fill-required-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新&&window.__刷新()},push(){},prefetch(){}});");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `
-    const 记=(名,项,改)=>{(window.__存||=[]).push([名,改]);if(window.__抛)throw new Error('unexpected response');const 错=(window.__错||{})[项];if(错)return{ok:false,error:错};return{ok:true,...(window.__自动推到?{自动推到:window.__自动推到}:{})}};
+    const 记=(名,项,改)=>{(window.__存||=[]).push([名,改]);if(window.__抛)throw new Error('unexpected response');const 错=(window.__错||{})[项];if(错)return{ok:false,error:错};return{ok:true,...(window.__自动推到?{自动推到:window.__自动推到}:{}),...(window.__原约?{原约:window.__原约}:{})}};
     export const 编辑项目=async(id,全)=>{const {看到的,...净}=全;(window.__项看到的||=[]).push(看到的);const 改=看到的&&Object.keys(看到的).join()===Object.keys(净).join()?净:{...全,看到的对不上:true};return 记('项目',Object.keys(改)[0],改)},改项目画像Action=async(id,改)=>记('画像',Object.keys(改)[0],改),勾项目交付=async(id,项)=>记('交付',项,项),补填项目底价=async(id,数,币,看到的)=>{(window.__底价币||=[]).push(币);(window.__底价看到的||=[]).push(看到的??null);return 记('底价','底价',数)};`));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -34,7 +34,7 @@ beforeAll(async () => {
       window.__重开=()=>set开(true);
       if(!开)return <div id='关了'>框关了</div>;
       return <Modal open title='完成节点' footer={null} width={520} onCancel={()=>set开(false)}><ProjectFillRequired p={p} 联系人们={联系人们} 能就地改={能就地改} 改不了话='只有项目负责人能改，其他人只能看' 现在在='线索 · 潜客培育' 能推进={能推进} 完成到字='下一节点：线索验证'
-        忙={false} on完成={()=>{window.__推=(window.__推||0)+1;set开(false)}} on关={()=>set开(false)} on去={(x)=>{window.__去=x;set开(false)}} 读草稿={()=>草稿留着.current[p.id]} 留草稿={(d)=>{草稿留着.current[p.id]=d}}/></Modal>;
+        忙={false} on完成={()=>{window.__推=(window.__推||0)+1;set开(false)}} on关={()=>set开(false)} on去={(x)=>{window.__去=x;set开(false)}} on清约={(x)=>{(window.__清约||=[]).push(x)}} 读草稿={()=>草稿留着.current[p.id]} 留草稿={(d)=>{草稿留着.current[p.id]=d}}/></Modal>;
     }
     const root=createRoot(document.getElementById('root'));
     window.__开=(x)=>root.render(<ConfigProvider locale={zhCN}><App><壳 key={window.__k=(window.__k||0)+1} {...x}/></App></ConfigProvider>);
@@ -44,8 +44,10 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 type W = Record<string, unknown> & { __开: (x: unknown) => void };
+const 现在 = 1_949_767_200_000; // 浏览器钟钉死
 async function 开(x: Record<string, unknown>, width = 1366, height = 900) {
   const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000);
+  await page.clock.setFixedTime(现在);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://proj.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://proj.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
@@ -433,6 +435,44 @@ describe("完成节点框：一窗填完", () => {
     await page.close();
   }, 60_000);
 
+  // 页面 = 打开框时页面上的约（几天后）；服务端 = 这次推进真正清掉的那份（推前.下一步时间）。话只认服务端的
+  it.each([
+    ["页面开着时同事改了约：说改后的日子", true, 7, 9],
+    ["页面打开时没约、后来才约的：出提示", true, null, 9],
+    ["页面和服务端一致：框关掉后出一句，写最后到的那格", true, 7, 7],
+    ["页面打开时有约、后来别处取消了：不出", true, 7, null],
+    ["原约已经过去：不出", true, null, -2],
+    ["约只有日期（库里是北京零点）：只说日期", true, 7, 7, true],
+    ["不是企业版不清约：不出", false, 7, 7],
+  ] as const)("框里自动推进（T-1315）%s", async (_, 企业版, 页面, 服务端, 只日期?: boolean) => {
+    const 那天 = (几天: number) => {
+      const t = new Date(现在 + 几天 * 86_400_000);
+      const 日 = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+      return { 日, 叫: `${t.getFullYear() === new Date(现在).getFullYear() ? "" : `${t.getFullYear()} 年 `}${t.getMonth() + 1} 月 ${t.getDate()} 日${只日期 ? "" : " 10:00"}` };
+    };
+    const { page } = await 开({ 还差: ["金额"], p: { 企业版, ...(页面 === null ? {} : { nextStepAt: 那天(页面).日, nextStepShow: `${那天(页面).日} 10:00` }) } });
+    // 北京 10:00；只有日期的是北京零点（前一天 16:00Z）
+    await page.evaluate((原约) => Object.assign(window, { __自动推到: ["线索验证", "需求确认"], __原约: 原约 }), 服务端 === null ? null : 只日期 ? new Date(`${那天(服务端).日}T00:00:00+08:00`).toISOString() : `${那天(服务端).日}T02:00:00.000Z`);
+    await page.getByRole("spinbutton", { name: "金额" }).fill("5");
+    await 主按钮(page).click();
+    await page.locator("#关了").waitFor();
+    const 出 = 企业版 && 服务端 !== null && 服务端 > 0;
+    expect(await 窗口变量(page, "__清约")).toEqual(出 ? [`已推进到 需求确认；原来约的 ${那天(服务端).叫} 已清掉，记得再约`] : undefined);
+    await page.close();
+  }, 60_000);
+
+  it("补了但没推进（还差别的）：不出清约那句", async () => {
+    const 明年 = `${new Date(现在).getFullYear() + 1}-01-01 10:00`;
+    const { page } = await 开({ 还差: ["金额", "合同附件"], p: { 企业版: true, nextStepShow: 明年 } });
+    await page.getByRole("spinbutton", { name: "金额" }).fill("5");
+    await page.getByRole("button", { name: "先保存已填的" }).click();
+    await expect.poll(async () => (await 窗口变量<unknown[]>(page, "__存"))?.length).toBe(1);
+    await page.keyboard.press("Escape");
+    await page.locator("#关了").waitFor();
+    expect(await 窗口变量(page, "__清约")).toBeUndefined();
+    await page.close();
+  }, 60_000);
+
   it("存完系统里还差（别人同时改了）：留窗说清楚，不推", async () => {
     const { page } = await 开({ 还差: ["金额"] });
     await page.evaluate(() => { (window as unknown as Record<string, unknown>).__刷新后还差 = ["金额"]; });
@@ -497,6 +537,22 @@ describe("完成节点框：一窗填完", () => {
     await 主按钮(page).click();
     await page.locator("#关了").waitFor();
     expect(await 窗口变量(page, "__存")).toEqual([["项目", { stockStatus: "已备货" }], ["项目", { logisticsStatus: "已送达" }]]);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
+  it("390 宽、「已备货」手上点不了（T-1414）：下拉里灰着点不动，旁边写现在该谁办，不溢出", async () => {
+    const 话 = "要负责人先点「撤回」，再点「再提」";
+    const { page, errors } = await 开({ 还差: ["已备货"], p: { 备货物流: { 备货状态: null, 备货选项: [{ value: "生产中", label: "生产中" }, { value: "已备货", label: "已备货", disabled: true }], 备货去哪: 话, 物流状态: { 值: null, 选项: ["待发货"] }, 物流单号: null } } }, 390, 760);
+    await page.locator(".stock-where", { hasText: 话 }).waitFor();
+    await page.getByRole("combobox", { name: "已备货" }).click();
+    const 项 = page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "已备货" });
+    await 项.waitFor();
+    expect(await 项.getAttribute("class")).toContain("ant-select-item-option-disabled");
+    await page.keyboard.press("Escape");
+    const 量 = await 量溢出(page);
+    expect(量.出框).toEqual([]);
+    expect(量.页面横滚).toBe(false);
     expect(errors).toEqual([]);
     await page.close();
   }, 60_000);

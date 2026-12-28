@@ -12,7 +12,7 @@ import path from "node:path";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
-vi.mock("@/lib/enterprise/feishu-inbox", () => ({ 待确认列表: async () => [] }));
+vi.mock("@/lib/enterprise/feishu-inbox", () => ({ 待确认列表: async () => [], 行拷平: (r: unknown) => r }));
 vi.mock("@/app/(app)/feishu-inbox/FeishuInboxView", () => ({ default: () => null }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
@@ -56,17 +56,23 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); 清能力缓存(); });
 
 describe("设置页显示四开关和默认值", () => {
-  it("文案表有五项、挂在同一组（四个粘贴开关 + 飞书总入口），默认值对：关 / 关 / 开 / 开 / 关；后两个的父是自动写跟进", () => {
+  it("文案表有五项、挂在同一组（四个粘贴开关 + 飞书总入口），默认值对：关 / 关 / 开 / 开 / 关；后两个是付费项、单独拨", () => {
     const 四 = 开关表.filter((s) => s.g === "paste");
-    expect(四.map((s) => [s.名, s.默认])).toEqual([["粘贴聊天自动写跟进", false], ["写入前确认", false], ["自动填入字段", true], ["自动推进", true], ["飞书消息直写（总入口）", false]]);
+    expect(四.map((s) => [s.名, s.默认])).toEqual([["粘贴聊天自动写跟进", false], ["写入前确认", false], ["自动填入字段（付费）", true], ["自动推进（付费）", true], ["飞书消息直写（总入口）", false]]);
     expect(开关of.feishu_inbound.parent).toBeUndefined();
-    expect(开关of.paste_autofill.parent).toBe("paste_direct_write");
-    expect(开关of.paste_autoadvance.parent).toBe("paste_direct_write");
+    expect(开关of.paste_autofill.parent).toBeUndefined();
+    // T-0814：两项现在首页粘贴、飞书转发、手动记沟通三处都用，说明里不能再写成要先开「粘贴聊天自动写跟进」
+    for (const k of ["paste_autofill", "paste_autoadvance"] as const) {
+      const 项 = 开关of[k];
+      expect(`${项.what}${项.when}${项.off}`).not.toContain("自动写跟进");
+      expect(项.what).toContain("首页粘贴、飞书转发、手动记沟通");
+    }
+    expect(开关of.paste_autoadvance.parent).toBeUndefined();
     expect(开关of.paste_direct_write.parent).toBeUndefined();
     expect(开关of.paste_confirm_first.parent).toBeUndefined();
   });
   it("键和业务代码里读的常量一致", () => {
-    expect(粘贴开关们.map((x) => x.键)).toEqual([直写功能键, 写前确认键, 自动填入键, 自动推进键, "feishu-inbound", "feishu-notice-card", "script-library", "recording-star", "finance-mgmt", "multi-contract", "invoice-ocr", "payment-fx", "settle-pick", "settle-base-off", "finance-board", "receipt-ocr", "contract-ocr", "attach-usage", "onboarding-guide", "dedup-trace-card", "receive-calendar", "auto-assign", "bulk-transfer", "lead-quota"]);
+    expect(粘贴开关们.map((x) => x.键)).toEqual([直写功能键, 写前确认键, 自动填入键, 自动推进键, "feishu-inbound", "feishu-notice-card", "script-library", "recording-star", "finance-mgmt", "multi-contract", "invoice-ocr", "payment-fx", "settle-pick", "settle-base-off", "finance-board", "receipt-ocr", "contract-ocr", "attach-usage", "onboarding-guide", "dedup-trace-card", "receive-calendar", "prebrief-push", "auto-assign", "bulk-transfer", "lead-quota"]);
   });
   it("库里什么都没设：直写关、确认关、自动填入开、自动推进开（和业务读法一致）", async () => {
     expect(await 值()).toMatchObject({ paste_direct_write: false, paste_confirm_first: false, paste_autofill: true, paste_autoadvance: true });

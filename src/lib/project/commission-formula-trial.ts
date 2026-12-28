@@ -11,13 +11,13 @@ import { 能配每人提成比例, 算固定, 事务里负责人的口径 } from
 import { 公式问题, 系统项名, 规整公式, type 公式, type 公式取值 } from "./commission-formula";
 import { 取公式取值, 读公式费用项们 } from "./commission-formula-calc";
 import { 就绪 } from "./commission-formula-db";
-import { 订单展示金额, 订单金额列of, 结算状态值 } from "./order-amount";
+import { 订单展示金额含来源, 订单金额列of, 结算状态值 } from "./order-amount";
 import { 项目不在公海 } from "./pool-cond";
 import { 每人选口径开着 } from "./settle-pick-switch";
 import { 结算开着 } from "./settle-switch";
 
 export const 试算项目上限 = 20, 会固定上限 = 200;
-export type 试算项目 = { id: string; 名: string; 阶段: string; /** 直接交给 算公式；费用是所有能挑的费用项 */ 取值: 公式取值; /** 没填的项叫什么（居间费、费用项没填按 0 算，别的没填算不出） */ 缺: string[] };
+export type 试算项目 = { id: string; 名: string; 阶段: string; /** 直接交给 算公式；费用是所有能挑的费用项 */ 取值: 公式取值; /** 结算还没确认时，「结算金额」这一格的数是从哪来的 */ 结算注?: string; /** 没填的项叫什么（居间费、费用项没填按 0 算，别的没填算不出） */ 缺: string[] };
 export type 会固定数 = {
   /** false = 他的公式本来就齐，这次改了不会当场固定，等下次确认结算；条数、合计是 0 */ 当场: boolean;
   条数: number; /** 按币种分开加 */ 合计: { 币种: string; 数: number }[]; /** 待固定的超过上限、没数进来的个数 */ 没数到: number;
@@ -43,12 +43,17 @@ export async function 读公式试算(me: { id: string; role: string }, userId: 
     ]);
     const 项目们: 试算项目[] = [];
     for (const p of 们) {
-      const 取值 = await 取公式取值(prisma, null, { id: p.id, phase: p.phase, 成交: 订单展示金额(p, 开), 底价行: p.entCommission });
+      // 财务填了结算金额、还没确认的：试算就按填的那个数（确认后也是按它固定），不拿合同、预计的数冒充
+      const 结 = p as typeof p & { settleStatus?: string | null; settleAmount?: number | null }; // 结算关着时没取这两格
+      const 待确认 = 开 && p.phase === "订单" && 结.settleStatus === 结算状态值.待确认 && !!结.settleAmount;
+      const 成交 = 订单展示金额含来源(待确认 ? { ...p, settleStatus: 结算状态值.已确认 } : p, 开);
+      const 结算注 = 待确认 ? "还没确认" : { 结算: undefined, 合同: "结算金额没填，先用合同金额", 预计: "结算金额没填，先用预计成交金额" }[成交.来源];
+      const 取值 = await 取公式取值(prisma, null, { id: p.id, phase: p.phase, 成交, 底价行: p.entCommission });
       const 缺 = [
         ...(取值.结算金额 && 取值.结算金额 > 0 ? [] : [系统项名("结算金额")]), ...(取值.底价.值 && 取值.底价.值 > 0 ? [] : [系统项名("底价")]),
         ...(["合同金额", "可开票金额", "居间费"] as const).filter((k) => 取值[k].值 == null), ...[...取值.费用.values()].filter((v) => v.值 == null).map((v) => v.名),
       ];
-      项目们.push({ id: p.id, 名: p.name, 阶段: p.phase, 取值, 缺 });
+      项目们.push({ id: p.id, 名: p.name, 阶段: p.phase, 取值, ...(结算注 ? { 结算注 } : {}), 缺 });
     }
     return { ok: true as const, 项目们, 没列出: 共 - 们.length, ...(公式 === undefined ? {} : { 会固定: await 数会固定(userId, 规整公式(公式)!, 费用们) }) };
   });

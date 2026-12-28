@@ -21,7 +21,7 @@ import ReasonChips, { 原因成句, 原因缺话 } from "@/components/ReasonChip
 import { InfoTip } from "@/components/SchemeC";
 import { useFormReject, type 字段对照 } from "@/lib/form-reject";
 import { 币种选项, 金额 } from "@/lib/currency";
-import { 发票号码提示, 发票号码软提示, 发票号码要填话, 整张票金额要填话, 同号要核对话, 金额刚被改过话, 整张刚被改过话, 整张票变了, 改额叫法, 规整发票号码, 自动对申请, type 已录项 } from "@/lib/project/proof-rules";
+import { 发票号码提示, 发票号码软提示, 发票号码要填话, 整张票金额要填话, 同号要核对话, 作废过还录红字话, 重开后红字话, 金额刚被改过话, 整张刚被改过话, 整张票变了, 改额叫法, 规整发票号码, 自动对申请, type 已录项 } from "@/lib/project/proof-rules";
 import { 发票排序, 发票金额字, 开票日字, 发票行按钮, 发票作废原因选项, 发票改金额原因选项, 原因其他设定, 改金额字, 发票卡落点, type 发票卡条, type 发票卡数据 } from "@/lib/project/proof-card";
 import { useLinkFocus } from "@/lib/link-focus";
 import { useCardName } from "./card-names";
@@ -62,7 +62,7 @@ const 提交of = (d: 草稿, 录金额: boolean, 标记?: string) => ({
   ...(标记 != null ? { crossChecked: 标记 } : {}),
   ...(d.红 ? { red: true } : {}),
 });
-type 提交结果 = { ok: boolean; error?: string; 提醒?: string; 需核对?: 已录项[]; 核对指纹?: string };
+type 提交结果 = { ok: boolean; /** 问一句，照记再交就存 */ 要问?: boolean; error?: string; 提醒?: string; 需核对?: 已录项[]; 核对指纹?: string };
 /** 核对针对的是哪一份填写：号码、金额、币种、单数、整张金额任一变了，核对作废、回到普通保存键 */
 const 核对键of = (d: 草稿) => JSON.stringify([d.号.trim(), d.数, d.币, d.多单 ? d.单数 : null, d.多单 ? d.整张 : null]);
 /** 发票表单不是 antd Form、没有可挂红字的格：被拒的原因一律写在保存键上方一行（form-reject 的「对不上任何格」那条路），不再浮在键上盖住勾选行（小账 9） */
@@ -83,7 +83,7 @@ const 改额原因of = (叫: string) => ({ 选项: 发票改金额原因选项, 
 type 原值 = { 数: number | null; 币: string; 号: string | null; 整: number | null };
 const 已录行字 = (x: 已录项) => `「${x.订单名}」${x.在回收站 ? "（在回收站）" : ""}${x.在公海 ? "（在公海）" : ""} · 登记人 ${x.登记人}`;
 
-function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别用, 默认币, 换文件, 带入, 原额, 能红, 申请们, 门槛, 草稿键, 项目 }: { 项目?: string; /** 原因填写开着（T-1041）：改金额的原因直接写 */ 门槛?: 原因门槛; 草稿键?: string; /** 新增时给财务：在途的开票申请 */ 申请们?: 可对申请[]; /** 财务板块开着：摆「红字发票」勾选 */ 能红?: boolean; 值: 草稿; 改: (d: 草稿) => void; /** 改已有发票才给 */ 原额?: 原值; 做: (标记?: string, 改额因?: string) => Promise<提交结果>; 取消: () => void; 录金额: boolean; 存字: string; /** 新增时才有「上传发票自动填」；改已有发票不摆 */ 识别用?: boolean; 默认币?: string; 换文件?: (f: File | null) => void; /** 从「上传附件」带来的发票文件：打开表单就送去识别（只送一次） */ 带入?: File | null }) {
+function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别用, 默认币, 换文件, 带入, 原额, 能红, 申请们, 门槛, 草稿键, 项目 }: { 项目?: string; /** 原因填写开着（T-1041）：改金额的原因直接写 */ 门槛?: 原因门槛; 草稿键?: string; /** 新增时给财务：在途的开票申请 */ 申请们?: 可对申请[]; /** 财务板块开着：摆「红字发票」勾选 */ 能红?: boolean; 值: 草稿; 改: (d: 草稿) => void; /** 改已有发票才给 */ 原额?: 原值; 做: (标记?: string, 改额因?: string, 照记?: boolean) => Promise<提交结果>; 取消: () => void; 录金额: boolean; 存字: string; /** 新增时才有「上传发票自动填」；改已有发票不摆 */ 识别用?: boolean; 默认币?: string; 换文件?: (f: File | null) => void; /** 从「上传附件」带来的发票文件：打开表单就送去识别（只送一次） */ 带入?: File | null }) {
   const 拒 = useFormReject(无格表, 无格对照);
   const 识 = useInvoiceOcr({ 项目, 值, 改值, 默认币: 默认币 ?? 值.币, 录金额, 换文件, 整理: (前, 后) => 自动对(前, 后, 申请们) });
   const 已带入 = useRef(false);
@@ -108,15 +108,20 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别�
   const [核对状态, set核对] = useState<{ 清单: 已录项[]; 指纹: string; 键: string } | null>(null);
   // 填写一变核对就作废（算出来的，不靠副作用清）：回到普通保存键，再存一次会重新拿清单和指纹
   const 核对 = 核对状态 && 核对状态.键 === 核对键of(值) ? 核对状态 : null;
-  const 存 = async (标记?: string) => {
+  const [红问状态, set红问] = useState<{ 话: string; 键: string } | null>(null);
+  const 红问 = 红问状态 && 红问状态.键 === 核对键of(值) ? 红问状态 : null;
+  const 存 = async (标记?: string, 照记?: boolean) => {
     const 键 = 核对键of(值);
-    const r = await 做(标记, 要原因 ? (门槛 ? 规整手填原因(因写) : 原因成句(改额原因, 因选, 因写) ?? undefined) : undefined);
+    const r = await 做(标记, 要原因 ? (门槛 ? 规整手填原因(因写) : 原因成句(改额原因, 因选, 因写) ?? undefined) : undefined, 照记);
     if (r.ok) 收草稿.current?.();
-    if (!r.ok && r.需核对?.length && r.核对指纹) {
+    if (!r.ok && r.要问 && r.error) {
+      拒.清();
+      set红问({ 话: r.error, 键 });
+    } else if (!r.ok && r.需核对?.length && r.核对指纹) {
       // 清单换成服务端此刻最新的；又被同一句「要核对」拦下不重复报错（旧的原因也收掉，红字只留这次的）
       拒.清();
       set核对({ 清单: r.需核对, 指纹: r.核对指纹, 键 });
-    } else if (r.ok) { set核对(null); 拒.清(); }
+    } else if (r.ok) { set核对(null); set红问(null); 拒.清(); }
     else if (r.error && !r.error.startsWith(同号要核对话)) 拒.落(r.error);
     return r;
   };
@@ -136,7 +141,7 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别�
       {能红 && 录金额 && (
         <div className="pi-multi">
           <Checkbox aria-label="红字发票" checked={红} onChange={(e) => 改(e.target.checked ? { ...值, 红: true, 多单: false, 单数: null, 整张: null } : { ...值, 红: false })}>红字发票</Checkbox>
-          <InfoTip text="冲减已开的发票用：金额填负数，号码用红字发票自己的号码。" />
+          <InfoTip text="冲减已开的发票用：金额填负数，号码用红字发票自己的号码。原票已经作废的，不用再录红字。" />
         </div>
       )}
       {!红 && <div className="pi-multi">
@@ -161,9 +166,15 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别�
         </div>
       )}
       {!核对 && 拒.总错行}
+      {红问 && (
+        <div className="pi-cross" role="status" data-testid="invoice-red-ask">
+          <span>{红问.话}</span>
+          <SaveButton disabled={缺} 做={() => 存(undefined, true)} 已保存="已保存" 原因在别处={拒.原因在别处} data-testid="invoice-red-confirm">照记</SaveButton>
+        </div>
+      )}
       <div className="pi-form-acts">
         <Button onClick={取消}>取消</Button>
-        {!核对 && <SaveButton disabled={缺} 做={() => 存()} 已保存="已保存" 原因在别处={(原因) => 原因 === 同号要核对话 || 原因.startsWith(同号要核对话) || 拒.原因在别处(原因)}>{存字}</SaveButton>}
+        {!核对 && !红问 && <SaveButton disabled={缺} 做={() => 存()} 已保存="已保存" 原因在别处={(原因) => 原因 === 作废过还录红字话 || 原因 === 重开后红字话 || 原因 === 同号要核对话 || 原因.startsWith(同号要核对话) || 拒.原因在别处(原因)}>{存字}</SaveButton>}
         {缺 && <span className="muted pi-miss" role="status" data-testid="invoice-missing">还差：{还差.join("；")}</span>}
       </div>
     </div>
@@ -265,6 +276,7 @@ export function ProjectInvoiceCard({ 数据, 开票 }: { 数据: 发票卡数据
     return () => clearTimeout(t);
   }, [待录数, 新, 改中, 数据.能写, 数据.projectId, 数据.默认币]);
   async function 问作废(i: 发票卡条) {
+    let 照记 = false;
     await 问后果({
       题: "作废这张发票",
       补充: <b className="num pi-void-info">{[i.发票号码 ? `发票号码 ${i.发票号码}` : null, 录 ? 发票金额字(i) : null, 开票日字(i.invoiceDate)].filter((x): x is string => !!x).map((x, k) => <span key={k} className="pi-void-seg">{x}</span>)}</b>,
@@ -277,7 +289,12 @@ export function ProjectInvoiceCard({ 数据, 开票 }: { 数据: 发票卡数据
         ? { 填写: { 叫: "作废原因", 门槛: 数据.原因门槛, 来源: "发票作废" as const, 提示: `写清哪里开错了、接下来怎么处理，至少 ${数据.原因门槛.字} 个字`, 草稿键: `发票作废:${i.id}` } }
         : { 原因: { 选项: 发票作废原因选项, 叫: "作废原因", 其他: 原因其他设定 } }),
       是: "作废发票",
-      做: async (原因) => 收(await 作废发票Action(i.id, 原因 ?? "")),
+      做: async (原因) => {
+        const r: 提交结果 = await 收(await 作废发票Action(i.id, 原因 ?? "", 照记));
+        if (r.ok || !r.要问) return r;
+        照记 = true;
+        return { ...r, error: `${r.error}要作废就再点一次「作废发票」。` };
+      },
     });
   }
 
@@ -295,8 +312,8 @@ export function ProjectInvoiceCard({ 数据, 开票 }: { 数据: 发票卡数据
       {排好.map((i) => {
         const 钮 = 发票行按钮(数据.能写, i.已作废, 数据.结算已确认);
         if (改中?.id === i.id) {
-          return <div key={i.id} className="pi-row is-editing"><InvoiceForm 值={改中.值} 改={(v) => set改中({ ...改中, 值: v })} 原额={改中.原} 门槛={数据.原因门槛} 草稿键={`改发票金额:${i.id}`} 录金额={录} 能红={数据.红字} 存字="保存" 做={async (标记, 因) => {
-            const r = await 收(await 改发票Action(i.id, { ...提交of(改中.值, 录, 标记), ...(录 ? { prevAmount: 改中.原.数, prevCurrency: 改中.原.币, prevInvoiceTotal: 改中.原.整 } : {}), ...(因 ? { amountReason: 因 } : {}) }));
+          return <div key={i.id} className="pi-row is-editing"><InvoiceForm 值={改中.值} 改={(v) => set改中({ ...改中, 值: v })} 原额={改中.原} 门槛={数据.原因门槛} 草稿键={`改发票金额:${i.id}`} 录金额={录} 能红={数据.红字} 存字="保存" 做={async (标记, 因, 照记) => {
+            const r = await 收(await 改发票Action(i.id, { ...提交of(改中.值, 录, 标记), ...(录 ? { prevAmount: 改中.原.数, prevCurrency: 改中.原.币, prevInvoiceTotal: 改中.原.整 } : {}), ...(因 ? { amountReason: 因 } : {}), ...(照记 ? { redChecked: true } : {}) }));
             // 存成就关（同新增）：留着的话旧金额和原因都过期了，再存会误报「刚被别人改过」
             if (r.ok) set改中((c) => (c?.id === i.id ? null : c));
             return r;
@@ -337,9 +354,9 @@ export function ProjectInvoiceCard({ 数据, 开票 }: { 数据: 发票卡数据
       {数据.能写 && !新 && !改中 && <Button className="pi-add" data-testid="invoice-add" onClick={() => { 选的文件.current = null; set新(新草稿(数据.默认币)); }}>新增发票</Button>}
       {数据.能写 && 新 && (
         <InvoiceForm 项目={数据.projectId} 申请们={可对} 值={新} 改={set新} 录金额={录} 能红={数据.红字} 存字="保存" 识别用={数据.识别开} 默认币={数据.默认币} 带入={数据.识别开 ? 带入 : null} 换文件={(f) => { 选的文件.current = f; }}
-          做={async (标记) => {
+          做={async (标记, _因, 照记) => {
             const 文件 = 选的文件.current;
-            const r = await 收(await 建发票Action(数据.projectId, 提交of(新, 录, 标记)));
+            const r = await 收(await 建发票Action(数据.projectId, { ...提交of(新, 录, 标记), ...(照记 ? { redChecked: true } : {}) }));
             if (r.ok) {
               const id = (r as { id?: string }).id;
               选的文件.current = null; set带入(null); set新(null);

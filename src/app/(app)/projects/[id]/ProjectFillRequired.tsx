@@ -18,6 +18,7 @@ import { dayjs } from "@/lib/utils";
 import { 企业客户级别, 企业级别说明 } from "@/lib/enterprise/customer-v2";
 import { 未选占位, 不填项, 去不填, 去多选不填 } from "@/lib/enterprise/dict-kinds";
 import { 必填叫法, 去掉宽的, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/project/required";
+import { 清掉约话 } from "@/components/OldAppointment";
 import { 财务等待话 } from "@/lib/project/finance-required";
 import { 项目名上限 } from "@/lib/project/wizard";
 import { 成交需求上限 } from "@/lib/project/profile-rules";
@@ -32,6 +33,7 @@ import { 没推话, 到别处话 } from "./fill-advance";
 import type { 项目详情 } from "./ProjectDetail";
 import type { 联系人 } from "./ProjectTeam";
 import { useFormDraft } from "@/components/FormDraft";
+import StockWhere from "./StockWhere";
 import { 页面现值, type 看到值 } from "@/lib/project/edit-seen";
 import { 少动, 滚法 } from "@/lib/reduced-motion";
 import { 滚到并闪 } from "@/lib/flash";
@@ -123,7 +125,7 @@ export function 定位到附件格(项: string): boolean {
  * 「完成节点」框（M-节点-05/09，11-03 一窗填完）：还差的必填直接摆输入，控件和页面上编辑这一项时一样；
  * 点一个按钮存齐并推进。存的逻辑在 lib/project/required-fill.ts，校验、权限都在原来的 action 里
  */
-export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了话, 现在在, 能推进, 完成不了, 完成到字, 交付还差, 忙, on完成, on关, on去, 读草稿, 留草稿, 主钮字 = "保存并完成节点", on没推, 拦关 }: {
+export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了话, 现在在, 能推进, 完成不了, 完成到字, 交付还差, 忙, on完成, on关, on去, 读草稿, 留草稿, 主钮字 = "保存并完成节点", on没推, 拦关, on清约 }: {
   p: 项目详情;
   联系人们: 联系人[];
   能就地改: boolean;
@@ -150,8 +152,20 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   on没推?: (在: string, 整句?: string) => void;
   /** 外层点框外要收时先问一声（T-1076）：回 true = 有没存的字，别收（框里写一句怎么存）。Esc、「取消」不问 */
   拦关?: Ref<(() => boolean) | null>;
+  /** 框里存着存着自动推进、把没到期的约清了（T-1315）：框关掉时把这句交给页面，在框外说 */
+  on清约?: (话: string) => void;
 }) {
   const router = useRouter();
+  // 连过几格只记最后到的那格；原约用服务端回的那份（这次推进真正清掉的），页面上的可能早被别人改过
+  const 清约 = useRef<{ 到: string; 约: string } | null>(null);
+  const 报清约 = useRef(on清约);
+  useEffect(() => { 报清约.current = on清约; });
+  const 说清约 = () => {
+    const x = 清约.current;
+    清约.current = null;
+    if (x) 报清约.current?.(`已推进到 ${x.到}；${清掉约话(x.约)}`);
+  };
+  useEffect(() => () => 说清约(), []); // eslint-disable-line react-hooks/exhaustive-deps -- 只在框没了时说一次，读的都是 ref
   const [草稿, set草稿] = useState<草稿们>(() => 读草稿() ?? {});
   const [已存, set已存] = useState<string[]>([]);
   const [失败, set失败] = useState<Partial<Record<string, string>>>({});
@@ -301,6 +315,10 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     // 自动推进写在框里那行（role=status），不弹顶部提示；关窗的话推进后的进程就在页面上
     const 推到话 = 果.自动推到.length ? `必填齐了，自动推进到 ${果.自动推到.join(" → ")}` : "";
     const 接着 = 存完怎么走(果, 想);
+    const 到了 = 果.自动推到.at(-1);
+    const 约 = p.企业版 && 清掉约话(果.原约) ? 果.原约 : 清约.current?.约;
+    if (到了 && 约) 清约.current = { 到: 到了, 约 };
+    if (框没了.current) 说清约(); // 存的途中框先关了
     const 失败几项 = Object.keys(果.失败).length;
     if (失败几项) set话([`${失败几项} 项没存上，看对应那一格的原因；其它的已存好，填的内容都在`, 推到话].filter(Boolean).join("；"));
     else if (接着 === "留窗") set话([推到话 || "已保存", "剩下的填好再完成节点"].join("，"));
@@ -349,7 +367,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
       case "标签":
         return <Select aria-label={名} style={满宽} allowClear placeholder={未选占位} value={字 || undefined} options={[不填项, ...(p.项目标签?.选项 ?? []).map((x) => ({ value: x, label: x }))]} onChange={(x?: string) => 改(k, 去不填(x))} />;
       case "备货":
-        return <Select aria-label={名} style={满宽} allowClear value={字 || undefined} placeholder={未选占位} options={[不填项, ...(p.备货物流?.备货选项 ?? 种子下拉(备货状态们))]} onChange={(x?: string) => 改(k, 去不填(x))} />;
+        return <><Select aria-label={名} style={满宽} allowClear value={字 || undefined} placeholder={未选占位} options={[不填项, ...(p.备货物流?.备货选项 ?? 种子下拉(备货状态们))]} onChange={(x?: string) => 改(k, 去不填(x))} /><StockWhere 话={p.备货物流?.备货去哪} /></>;
       case "物流":
         return <Select aria-label={名} style={满宽} allowClear value={字 || undefined} placeholder={未选占位} options={[不填项, ...(p.备货物流?.物流状态.选项 ?? []).map((x) => ({ value: x, label: x }))]} onChange={(x?: string) => 改(k, 去不填(x))} />;
       case "单号":

@@ -13,8 +13,8 @@ import { 指定人们 } from "@/lib/enterprise/finance-people";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import { 挂后台推 } from "@/lib/enterprise/notify";
-import { 推通知们 } from "@/lib/enterprise/feishu-push";
-import { 节点序号 } from "../nodes";
+import { 推送卡住分钟, 推通知们 } from "@/lib/enterprise/feishu-push";
+import { 节点序号, 是往前推 } from "../nodes";
 import { 企业版字典 } from "../stage-dict";
 import { 已备货的备货状态 } from "../proj-fields";
 import { 财务板块开着 } from "./switch";
@@ -23,14 +23,15 @@ import { 有财务记录的自动建单人 as 自动建单人 } from "./has-reco
 
 /**
  * 调用方的事务提交了才推飞书：库只有一条连接，这笔空事务要排到调用方那笔结束后才开得起来。
+ * 等到那几行会被收成「失败」的时刻为止（T-1206：原来只等 30 秒，大批量的事务一慢就没人推了）。
  * 回滚了的那几行不在库里，推通知们 查不到、什么都不发
  */
-const 提交后推 = (ids: readonly string[]) => prisma.$transaction(async () => {}, { maxWait: 30_000 })
+const 提交后推 = (ids: readonly string[]) => prisma.$transaction(async () => {}, { maxWait: 推送卡住分钟 * 60_000 })
   .then(() => 推通知们(ids))
   .catch((e: unknown) => console.warn("[发货] 通知没推出：", e instanceof Error ? e.name : "未知错误"));
 
 export async function 进生产备货建发货单(tx: Prisma.TransactionClient, projectId: string, 从: { phase: string; node: string }, 到: { phase: string; node: string; result: string | null }): Promise<void> {
-  if (!财务板块开着() || 到.result || 到.phase !== 备货位.phase || 到.node !== 备货位.node || 节点序号(从, 企业版字典) >= 节点序号(备货位, 企业版字典) || (await 视图中跳过())) return;
+  if (!财务板块开着() || 到.result || 到.phase !== 备货位.phase || 到.node !== 备货位.node || (节点序号(从, 企业版字典) >= 节点序号(备货位, 企业版字典) && !是往前推(到, 从, 企业版字典)) || (await 视图中跳过())) return;
   await 系统写(() => 看全部(async () => {
     // 有在走的、或已经发过签收过的（退回来重走不再建空单，真要再发由负责人点「需要发货」）
     if (await tx.entShipment.count({ where: { projectId, status: { not: "已取消" } } })) return;

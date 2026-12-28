@@ -33,6 +33,8 @@ import { 开始视图 } from "@/app/(app)/view-as-actions";
 import { 确认取消, 改留下金额, 取消话 } from "@/lib/project/finance-board/cancel-db";
 import { 退回订单确认 } from "@/lib/project/finance-board/contract-extra-db";
 import { 退回开通前已发货 } from "@/lib/project/finance-board/shipment-db";
+import { 读待办详情 } from "@/lib/project/finance-board/todo-detail";
+import { 待核取消们 } from "@/lib/project/finance-board/cancel-pending";
 import { 发起变更, 审变更, 传签好件 } from "@/lib/project/finance-board/contract-change-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -137,6 +139,37 @@ describe("看不到项目的财务按单办", () => {
     expect(提示).toHaveLength(1);
     expect(提示[0]).not.toMatch(/\d/);
     expect((await defaultClient.entProjectContract.findUnique({ where: { id: 合同id } }))!.amount).toBe(80);
+  });
+});
+
+describe("待办「确认取消」面板（T-1283）", () => {
+  const 读 = (u: 人) => 以(u, () => 读待办详情(u, "取消", 项目id));
+  const 应给 = { ok: true, 现: { 金额: 250, 币种: "CNY" } };
+  it("看得到的财务：读得到、能办", async () => {
+    await 取消项目();
+    expect(await 读(财务)).toMatchObject(应给);
+    expect(await 以(财务, () => 确认取消(财务, 项目id, { keep: 100 }, 现在))).toMatchObject({ ok: true });
+  });
+  it("看不到客户的财务：办这一单时看到底价，办完仍看不到项目", async () => {
+    await 取消项目();
+    expect(await 读(外财)).toMatchObject(应给);
+    expect(await 以(外财, () => 确认取消(外财, 项目id, { keep: 100 }, 现在))).toMatchObject({ ok: true });
+    expect(await 读(外财)).toMatchObject({ ok: false });
+    expect(await 以(外财, async () => await prisma.project.count({ where: { id: 项目id } }))).toBe(0);
+  });
+  it("已进公海的待核取消单：还在待办里，说领回后再核，不说处理过", async () => {
+    await 取消项目();
+    await defaultClient.project.update({ where: { id: 项目id }, data: { pooledAt: 现在 } });
+    expect(await 待核取消们()).toContain(项目id);
+    expect(await 读(外财)).toEqual({ ok: false, error: "客户已进公海，领回后再核" });
+  });
+  it("别人先办掉了：再读、再办都说已处理", async () => {
+    await 取消项目();
+    expect(await 读(外财)).toMatchObject(应给);
+    expect(await 以(财务, () => 确认取消(财务, 项目id, { keep: 100 }, 现在))).toMatchObject({ ok: true });
+    expect(await 读(外财)).toEqual({ ok: false, error: "这一条已经处理过了，刷新看看" });
+    expect(await 以(外财, () => 确认取消(外财, 项目id, { keep: 80 }, 现在))).toMatchObject({ ok: false });
+    expect(await 财行()).toMatchObject({ cancelKeepAmount: 100, cancelById: 财务.id });
   });
 });
 

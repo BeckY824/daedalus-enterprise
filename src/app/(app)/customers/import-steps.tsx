@@ -13,7 +13,7 @@ import { 样例行数 } from "@/lib/jev/columns";
 import type { 预览, 导入方案, 撞已有 } from "./import-actions";
 import { 外贸精简, type BusinessConfig } from "@/lib/business-config";
 import AiWait from "@/components/AiWait";
-import { AiRemaining, useAiOutOfCredits } from "@/components/AiCost"; import { AI用完话 } from "@/lib/disabled-why";
+import { AiRemaining, useAiOutOfCredits } from "@/components/AiCost"; import { AI用完话 } from "@/lib/disabled-why"; import { 改成项, 短号项 } from "./import-extras";
 
 /**
  * 报第几行时怎么说（审查 D15）。行号按文件那条路算（1 是表头，第一条数据是 2，人照着去 Excel 里找）；
@@ -530,14 +530,14 @@ export function 复核({
               title: "改成",
               width: 160,
               render: (_: unknown, r: 预览["待复核"][number]) => {
-                const f = 规格.get(r.字段);
+                const f = 改成项(规格.get(r.字段), r, 看.可选渠道);
                 if (f?.kind !== "enum") return <Typography.Text type="secondary" style={{ fontSize: 12 }}>回 Excel 里改</Typography.Text>;
                 return (
                   <Select
                     style={{ width: "100%" }}
                     size="small"
                     allowClear
-                    placeholder="用默认值"
+                    {...f.样}
                     value={改过[改动键(r.列, r.原值)]}
                     options={(f.values ?? []).map((v) => ({ value: v, label: v }))}
                     onChange={(v) => {
@@ -690,7 +690,7 @@ export function 确认({
 
       {看.新建被拦 && <CheckBar kind="err" 项={[{ key: "新建被拦", 标题: `有 ${看.新建被拦.行} 行是新增，因你的接收关着或被暂停，不会建`, 详情: <span>{看.新建被拦.话}。补空 / 跳过的行照常处理。</span> }]} />}
       {/* 黄色核对项（回收站、疑似重名）同时命中时聚合成 1 条摘要 */}
-      <CheckBar 项={[回收站项({ 几行: 回收, 行号们: 看.回收站行号, 粘贴, b }), 疑似重名项({ 像: 看.疑似重名, 粘贴, b })].filter((x): x is 核对项 => !!x)} />
+      <CheckBar 项={[回收站项({ 几行: 回收, 行号们: 看.回收站行号, 粘贴, b }), 疑似重名项({ 像: 看.疑似重名, 粘贴, b }), 短号项({ 几行: 看.短号 ?? 0, 行号们: 看.短号行号, 粘贴 })].filter((x): x is 核对项 => !!x)} />
       <撞已有清单 撞={看.撞已有} 共={看.跳过 - 回收} 粘贴={粘贴} b={b} />
 
       {已有 > 0 && 补空题 && (<>

@@ -99,6 +99,8 @@ afterAll(async () => { await prisma.$disconnect(); });
 const 列 = ["看合同卡", "看发票卡", "看凭证确认", "看汇率", "列合同", "列发票", "列凭证", "列确认", "写合同", "写发票", "传凭证", "确认", "撤销", "手填汇率", "重取汇率", "下载附件"] as const;
 const 无网 = { fetchImpl: (async () => { throw new Error("offline"); }) as never };
 
+/** 每个角色录的金额不同：同额的第二份会先问「像是重复的」（T-1392） */
+let 合同额 = 10;
 async function 跑一行(u: 人): Promise<Record<(typeof 列)[number], boolean>> {
   const 详 = await 以(u, () => 读项目详情({ ...u } as never, pid));
   const p = 详.种 === "有" ? (详.props as { p: Record<string, unknown> }).p : null;
@@ -115,7 +117,7 @@ async function 跑一行(u: 人): Promise<Record<(typeof 列)[number], boolean>>
   const 款 = await 新回款(); const 传款 = await 新回款(); const 确认款 = await 新回款(); const 撤销款 = await 新回款({ confirmedById: 系管.id, confirmedAt: new Date(T0) }); const 填款 = await 新外币回款(); const 取款 = await 新外币回款();
   r.列凭证 = !!(await 他(() => 列凭证附件(u, { paymentId: 款.id }))).ok;
   r.列确认 = !!(await 他(() => 列回款确认(u, pid))).ok;
-  r.写合同 = !!(await 他(() => 建合同(u, pid, { kind: "补充协议", amount: 10, currency: "CNY" }))).ok;
+  r.写合同 = !!(await 他(() => 建合同(u, pid, { kind: "补充协议", amount: (合同额 += 1), currency: "CNY" }))).ok;
   r.写发票 = !!(await 他(() => 建发票(u, pid, { amount: 10, currency: "CNY", invoiceDate: 某日, invoiceNo: `P${u.id}` }))).ok;
   r.传凭证 = !!(await 他(() => 传凭证附件(u, { paymentId: 传款.id }, { name: "b.png", mime: "image/png", 字节: PNG }))).ok;
   r.确认 = !!(await 他(() => 确认回款(u, 确认款.id, undefined, "cash"))).ok;

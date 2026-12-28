@@ -9,8 +9,11 @@ import type { EntProjectPayment } from "@/generated/prisma";
 import { 分段查 } from "../sql-chunk";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
+import { beijingDay, beijingWallIso } from "../business-clock";
+import { 记卡记号 } from "@/lib/enterprise/ai-card-once";
+import { 回款额 } from "@/lib/enterprise/ai-card-after";
 import { parseDateInput } from "../date-input";
-import { 是币种, 按币种合计, type 币种合计 } from "../currency";
+import { 是币种, 币种名, 按币种合计, type 币种合计 } from "../currency";
 import { 字段权限of, 改不了的话 } from "@/lib/enterprise/field-perm";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 生效组织规则 } from "./org-rules-store";
@@ -19,7 +22,9 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 结算开着 } from "./settle-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 回款汇率列of, 到账日变了重取, 日字, 空列, type 回款汇率列 } from "./payment-fx-db";
-import { 回款汇率可改 } from "./payment-fx";
+import { 回款汇率可改, 规整手填, 手填来源, 月日 } from "./payment-fx";
+import { 能看合同 } from "./contracts-db";
+import { 能填结算, 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 回款已确认, 已确认锁住话 } from "./proof-rules";
 import { 财务能管回款 } from "./proof-db";
 import { 凭证开着 } from "./proof-switch";
@@ -46,7 +51,7 @@ export type 回款 = {
   /** 只在财务板块和财务确认（凭证开着）都开着时带：这笔经财务确认过没有 */
   财务看过?: boolean;
 };
-export type 回款提交 = { paidAt: string; currency: string; amount: number; /** 只有老单启用后又加了新的才用 */ part?: 归哪份; /** 财务板块开着才认（回单流水号、付款方，可空） */ receiptNo?: string; payerName?: string; /** 点过「照记」：已经看过的那几笔同款回款的 id（payment-dup.ts） */ 照记?: string[] };
+export type 回款提交 = { paidAt: string; currency: string; amount: number; /** 只有老单启用后又加了新的才用 */ part?: 归哪份; /** 财务板块开着才认（回单流水号、付款方，可空） */ receiptNo?: string; payerName?: string; /** 点过「照记」：已经看过的那几笔同款回款的 id（payment-dup.ts） */ 照记?: string[]; /** 取不到汇率时有手填权限的人一起交（T-1138） */ fxRate?: number; fxReason?: string };
 
 /** 一笔最多记到这么大（防手滑多打几个 0 以外，也防 Float 失真） */
 export const 单笔上限 = 1e12;
@@ -105,7 +110,7 @@ const 不在 = { ok: false as const, error: "这个项目已经不在了，刷�
 const 管不了 = (p: { pooledAt: Date | null }) => ({ ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : "只有项目负责人、老板或主管能记回款" });
 
 type 写结果 =
-  | { ok: false; error: string }
+  | { ok: false; error: string; 缺汇率?: true }
   | { ok: true; name: string; customerId: string; 笔: { paidAt: Date; currency: string; amount: number }; 自动推到?: string[]; 汇率待补?: boolean; 归?: 归哪份 };
 
 /** 取汇率用的「款到日」：优先用提交上来的 YYYY-MM-DD 原串，否则按业务时区把存的那天格式化 */
@@ -114,8 +119,22 @@ function 输入日(x: unknown, paidAt: Date): string {
   return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : 日字(paidAt);
 }
 
+/** 今天（北京日）的中间价还没公布，不是出错 */
+const 还没公布 = (原因: string | undefined, 日: string, deps?: { now?: () => Date }) => 原因 === "not_yet" && 日 === beijingDay(deps?.now?.() ?? new Date());
+const 还没公布话 = "今天的汇率还没公布，一般北京时间 9:15 以后";
+const 取不到汇率话 = (币: string, 日: string, 原因?: string, deps?: { now?: () => Date }) => 还没公布(原因, 日, deps) ? 还没公布话 : `取不到 ${月日(日)}${币种名(币)}的汇率`;
+const 缺汇率话 = (币: string, 日: string, 能手填: boolean, 原因?: string, deps?: { now?: () => Date }) => {
+  const 请人 = `急的话请${凭证开着() ? "财务或系统管理员" : "系统管理员"}记这笔并手填汇率`;
+  const 自己 = "到项目页回款卡手填汇率和原因后记这笔";
+  // 过了 9:15（含）还取不到：可能只是晚了几分钟，也可能放假不公布。这行会留到隔天，写具体日期不写「今天」
+  const 过点 = beijingWallIso(deps?.now?.() ?? new Date()).slice(11, 16) >= "09:15";
+  return 还没公布(原因, 日, deps)
+    ? `${过点 ? `${月日(日)}的汇率还没取到，过一会儿再试；放假不公布的话明天再记，到账日照实填${月日(日)}` : `${还没公布话}，公布后再记`}；这笔没有存。${能手填 ? `急用可${自己}` : 请人}`
+    : `${取不到汇率话(币, 日)}，这笔没有存。请稍后再记一次；${能手填 ? `或${自己}` : 请人}`;
+};
+
 /** 记一笔回款 */
-export async function 记回款(me: 谁, projectId: string, x: unknown): Promise<写结果 & { id?: string; 提醒?: string; 同款?: 同款回款 }> {
+export async function 记回款(me: 谁, projectId: string, x: unknown, deps?: Parameters<typeof 回款汇率列of>[2]): Promise<写结果 & { id?: string; 提醒?: string; 同款?: 同款回款 }> {
   const org = await 权限组织();
   const 好 = 规整回款(x);
   if ("error" in 好) return { ok: false, error: 好.error };
@@ -124,8 +143,8 @@ export async function 记回款(me: 谁, projectId: string, x: unknown): Promise
   if (挡 && !凭证开着()) return { ok: false, error: 挡 };
   const 规则 = await 生效组织规则();
   const 状态开 = await 客户状态自动();
-  // 外币：款到日取汇率，在事务外取（失败 / 超时不挡保存，那笔存成「汇率待补」）；关着财务管理 / 人民币：一句不多查
-  const 汇率 = await 回款汇率列of(好.currency, 输入日(x, 好.paidAt));
+  // 外币：款到日取汇率，在事务外取（取不到：财务板块开着时不让存（T-1138），关着时存成「汇率待补」）；关着财务管理 / 人民币：一句不多查
+  const 汇率 = await 回款汇率列of(好.currency, 输入日(x, 好.paidAt), deps);
   const 老 = await 归份要看老单(String(projectId ?? ""));
   // 凭证写：财务名单里的人（只读管理员）经 财务能管回款 记回款时，只放回款 / 发票 / 附件三张表；能管项目的人走原来的路，不受影响
   const 结果 = await 凭证写(() => 查完再写(async (tx) => {
@@ -138,13 +157,25 @@ export async function 记回款(me: 谁, projectId: string, x: unknown): Promise
     const 选法 = await 归份选法of(tx, p.id, 老);
     const 归 = 选法 ? 认归份((x as { part?: unknown }).part) ?? 选法.默认 : undefined;
     if (归 === null) return { ok: false as const, error: 要选话 };
-    const 同款 = await 查同款回款(tx, p.id, 好, (x as { 照记?: unknown }).照记);
+    // 财务板块开着：缺汇率不许提交（T-1138，EV-164）；有手填权限的可以同时交汇率和原因
+    let 手填: { rate: number; reason: string } | null = null;
+    if (汇率.待补 && 财务板块开着()) {
+      const 能手填 = (能填结算(me, org) || 是系统管理员(me, org)) && await tx.projectMember.findMany({ where: { projectId: p.id, inviteStatus: "JOINED" }, select: { userId: true } }).then((m) => 能看合同(me, org, { ...p, 已加入: m.map((x) => x.userId) }));
+      const 交 = x as { fxRate?: unknown; fxReason?: unknown };
+      if (!能手填 || 交.fxRate === undefined) return { ok: false as const, error: 缺汇率话(好.currency, 输入日(x, 好.paidAt), 能手填, 汇率.原因, deps), 缺汇率: true as const };
+      const 规整 = 规整手填(交.fxRate, 交.fxReason);
+      if ("error" in 规整) return { ok: false as const, error: 规整.error, 缺汇率: true as const };
+      手填 = 规整;
+    }
+    const 同款 = await 查同款回款(tx, me, org, p, 好, (x as { 照记?: unknown }).照记);
     if (同款) return { ok: false as const, error: 同款话(同款), 同款 };
-    const r = await tx.entProjectPayment.create({ data: { projectId: p.id, ...好, userId: me.id, ...汇率.列, ...(归 ? { part: 归 } : {}), ...回款附加(x) } });
+    const r = await tx.entProjectPayment.create({ data: { projectId: p.id, ...好, userId: me.id, ...汇率.列, ...(手填 ? { fxRate: 手填.rate, fxSource: 手填来源, fxManual: true, fxManualReason: 手填.reason } : {}), ...(归 ? { part: 归 } : {}), ...回款附加(x) } });
+    if (手填) await tx.auditLog.create({ data: { userId: me.id, userName: (me as { name?: string }).name ?? "", action: "payment-fx-manual", entity: "Project", entityId: p.id, summary: `手填了一笔回款的汇率：1 ${好.currency} = ${手填.rate} 元（${p.name}）`, detail: JSON.stringify({ 回款: r.id, 币种: 好.currency, 改后: { fxRate: 手填.rate }, 原因: 手填.reason }) } });
+    await 记卡记号(tx, me.id, { 记录: r.id, 客户: p.customerId, 项目: p.id, 种类: "回款", 额: 回款额(r) }); // AI 卡只落一次（T-1361）
     // 财务名单的人只记回款这一行，不替负责人推进节点
     const 推进 = 负责 ? await 按必填推进(tx, 规则, me, p.id) : [];
     if (推进.length) await 跟着项目重算(tx, 状态开, [p.customerId]);
-    return { ok: true as const, id: r.id, name: p.name, customerId: p.customerId, 笔: 好, ...(归 ? { 归 } : {}), ...带推进(推进), ...(汇率.待补 ? { 汇率待补: true } : {}) };
+    return { ok: true as const, id: r.id, name: p.name, customerId: p.customerId, 笔: 好, ...(归 ? { 归 } : {}), ...带推进(推进), ...(汇率.待补 && !手填 ? { 汇率待补: true } : {}) };
   }));
   if (!结果.ok || !结果.id) return 结果;
   await 通知到账(me.id, String(projectId), 结果.id);
@@ -192,7 +223,7 @@ export async function 合同附件后推进(me: 谁, projectId: string): Promise
 
 /**
  * 改一笔回款的到账日（金额第二刀 C 单；A 单起回款「只加删不改」，这是唯一允许改的一格，只给「财务管理」开着时用，关着拒）：
- * 非人民币、没手填过的按新日期重取汇率（取数在事务外，取不到存成「汇率待补」）；手填过的保留手填；已确认的拒改。权限同记回款。
+ * 非人民币、没手填过的按新日期重取汇率（取数在事务外，取不到：财务板块开着时不改，关着存成「汇率待补」）；手填过的保留手填；已确认的拒改。权限同记回款。
  * 目前没有界面入口（B 单确认流程接上时再决定放哪），服务端先备好。
  */
 export async function 改回款到账日(me: 谁, paymentId: string, 新日: unknown, deps?: Parameters<typeof 到账日变了重取>[2]): Promise<写结果 & { projectId?: string; 汇率待补?: boolean }> {
@@ -207,6 +238,7 @@ export async function 改回款到账日(me: 谁, paymentId: string, 新日: unk
   const 锁 = 回款汇率可改({ ...先, confirmedAt: 先.confirmedAt });
   if (!锁.ok && 先.currency !== "CNY") return { ok: false, error: 锁.error };
   const 汇率 = await 到账日变了重取(先, 日字(好.paidAt), deps);
+  if (汇率.待补 && 财务板块开着()) return { ok: false, error: `${取不到汇率话(先.currency, 日字(好.paidAt), 汇率.原因, deps)}，到账日没有改。请稍后再试` };
   return 查完再写(async (tx) => {
     const r = await tx.entProjectPayment.findUnique({ where: { id: 先.id }, include: { project: true } });
     if (!r) return { ok: false as const, error: "这笔回款已经不在了，刷新看看" };
@@ -234,8 +266,9 @@ export async function 核对改回款(me: 谁 & { name: string }, paymentId: str
   const 好 = 规整回款({ paidAt: 改.paidAt ?? 先.paidAt.toISOString(), currency: 改.currency ?? 先.currency, amount: 改.amount ?? 先.amount });
   if ("error" in 好) return { ok: false, error: 好.error };
   const 换币 = 好.currency !== 先.currency, 换日 = 日字(好.paidAt) !== 日字(先.paidAt);
-  let 汇: { 列: Partial<回款汇率列>; 待补: boolean } = { 列: 换币 ? 空列 : {}, 待补: false };
+  let 汇: { 列: Partial<回款汇率列>; 待补: boolean; 原因?: string } = { 列: 换币 ? 空列 : {}, 待补: false };
   if (回款汇率开着() && 好.currency !== "CNY" && !选项.另填汇率 && (换币 || (换日 && !先.fxManual))) 汇 = await 回款汇率列of(好.currency, 日字(好.paidAt), 选项.deps);
+  if (汇.待补 && 财务板块开着()) return { ok: false, error: `${取不到汇率话(好.currency, 日字(好.paidAt), 汇.原因, 选项.deps)}，这笔没有改。请稍后再导，或在核对表这一行填上汇率` };
   return 凭证写(() => 查完再写((tx) => 看全部(async () => {
     const r = await tx.entProjectPayment.findUnique({ where: { id: 先.id }, include: { project: { select: { id: true, name: true, deletedAt: true } } } });
     if (!r) return { ok: false as const, error: "这笔回款已经不在了，刷新看看" };

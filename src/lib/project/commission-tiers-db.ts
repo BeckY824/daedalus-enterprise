@@ -6,7 +6,7 @@ import { 默认币种 } from "@/lib/currency";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 回款汇率开着 } from "./payment-fx-switch";
-import { 溢价分档问题, 算提成, 算溢价, 算结算金额提成, type 有效比例, type 提成算式, type 单设比例, type 溢价档 } from "./commission";
+import { 提成负责人, 溢价分档问题, 算提成, 算溢价, 算结算金额提成, type 有效比例, type 提成算式, type 单设比例, type 溢价档 } from "./commission";
 import { 读公式快照 } from "./commission-formula";
 
 /** 要不要拿汇率比档：分了档、外币、溢价大于 0 才要；别的（单一比例、人民币、没溢价）缺汇率也照旧出数、照旧固定 */
@@ -53,7 +53,7 @@ export function 固定行算式合计(c: 固定列): number | null {
 
 /** 撤销确认、退出订单时清掉固定值：两处共用，加列只改这里 */
 export const 清固定列 = {
-  fixedAt: null, fixedDeal: null, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: null,
+  fixedAt: null, fixedOwnerId: null, fixedShares: null, fixedDeal: null, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: null,
   fixedMode: null, fixedRateAmount: null, fixedCurrency: null, fixedPremiumTiers: null, fixedTierFxRate: null, fixedFormula: null,
 } as const;
 
@@ -81,9 +81,9 @@ export type 提成项目数 = Record<string, { 没固定: number; 已固定: num
 export async function 提成项目数(): Promise<提成项目数> {
   const 们 = await 看全部(() => prisma.project.findMany({
     where: { deletedAt: null, commissionOfflineSettledAt: null, commissionOfflinePendingAt: null, entCommission: { is: { OR: [{ fixedAt: { not: null } }, { basePrice: { gt: 0 } }] } } },
-    select: { ownerId: true, result: true, entCommission: { select: { fixedAt: true } } },
+    select: { ownerId: true, result: true, entCommission: { select: { fixedAt: true, fixedOwnerId: true } } },
   }));
   const 出: 提成项目数 = {};
-  for (const p of 们) if (p.entCommission?.fixedAt || p.result !== "异常状态") (出[p.ownerId] ??= { 没固定: 0, 已固定: 0 })[p.entCommission?.fixedAt ? "已固定" : "没固定"]++;
+  for (const p of 们) if (p.entCommission?.fixedAt || p.result !== "异常状态") (出[提成负责人(p.ownerId, p.entCommission)] ??= { 没固定: 0, 已固定: 0 })[p.entCommission?.fixedAt ? "已固定" : "没固定"]++;
   return 出;
 }

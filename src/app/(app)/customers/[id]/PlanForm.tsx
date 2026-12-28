@@ -20,6 +20,7 @@ import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import { 给人看的错 } from "@/lib/action-error";
 import { useFormReject, type 字段对照 } from "@/lib/form-reject";
+import TodoProjectField from "./TodoProjectField";
 import QuickDays from "@/components/QuickDays";
 
 /** 服务端拒绝对到哪一格：只认开头几个字；对不上的（没权限、别人改过、已删）写在按钮上方 */
@@ -44,6 +45,7 @@ export default function PlanForm({
   record,
   默认天数 = 3,
   有WhatsApp = false,
+  默认项目,
 }: {
   open: boolean;
   onClose: () => void;
@@ -59,6 +61,7 @@ export default function PlanForm({
   默认天数?: number;
   /** 给定的这位档案里填了 WhatsApp 号：新建时方式默认 WhatsApp（2026-10-17 PR26 手测）。挑人时看挑中那位的 */
   有WhatsApp?: boolean;
+  默认项目?: string;
 }) {
   const [form] = Form.useForm();
   const router = useRouter();
@@ -67,6 +70,7 @@ export default function PlanForm({
   const hasTime = Form.useWatch("hasTime", form) ?? true;
   const 计划时间 = Form.useWatch("plannedAt", form);
   const 挑人 = !customerId;
+  const 挑中的 = Form.useWatch("customerId", form) as string | undefined;
   /** 挑中那位的近况（上次跟进、欠着的计划）。关框时清掉，下次打开不带着上一位 */
   const [近况, set近况] = useState<客户近况 | null>(null);
   /**
@@ -94,6 +98,7 @@ export default function PlanForm({
   /** 挑中一位：方式人没碰过的，跟着这一位有没有 WhatsApp 号走 */
   function 换人(v: 客户近况 | null) {
     set近况(v);
+    form.resetFields(["tagProjectId"]);
     if (!record && !人改过方式.current) form.setFieldsValue({ method: v?.有WhatsApp ? "WhatsApp" : "电话沟通" });
   }
 
@@ -167,6 +172,7 @@ export default function PlanForm({
       plannedAt: v.hasTime ? v.plannedAt.toISOString() : v.plannedAt.format("YYYY-MM-DD"),
       plannedHasTime: !record || record.plannedHasTime != null || form.isFieldTouched("hasTime") || form.isFieldTouched("plannedAt") ? Boolean(v.hasTime) : undefined,
       method: v.method,
+      tagProjectId: v.tagProjectId,
     });
     // 这位客户在别处被删了、打开之后这条又变过了（J-105）之类：原因写在按钮上方，框留着；页面数据刷成最新，关框重开就是新的那一版
     if (!res.ok) {
@@ -209,6 +215,7 @@ export default function PlanForm({
         <Form.Item name="subject" label="跟进主题" rules={[requiredText("请填写跟进主题")]}>
           <Input placeholder="如：跟进预算审批进度" />
         </Form.Item>
+        <TodoProjectField form={form} open={open} customerId={customerId ?? 挑中的} 种="plan" 记录id={record?.id} 默认项目={默认项目} />
         <Form.Item name="hasTime" valuePropName="checked"><Checkbox>指定钟点并到点提醒</Checkbox></Form.Item>
         {record && record.plannedHasTime == null && !isCalendarDate(record.plannedAt) && <Typography.Paragraph type="secondary">旧记录未保存是否选了钟点；只改其他内容会保留原提醒方式，请核对后重新选择日期或钟点。</Typography.Paragraph>}
         <Form.Item

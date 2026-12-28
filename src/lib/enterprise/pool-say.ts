@@ -9,7 +9,7 @@ import { 查重提示, 是号码类型 } from "./contact-format";
 import { 查重可领 } from "./dedupe-claim";
 import { 权限组织 } from "./org";
 import { 能领公海, type 谁 } from "./permissions";
-import { 原负责人冷却天数 } from "./pool-cooldown";
+import { 读冷却天数 } from "./return-cooldown-setting";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 按进公海记录定来由, 退回叫法 } from "./pool-rules";
@@ -50,9 +50,10 @@ export const 回避分配话 = async (projectId: string, 我id: string): Promise
 /** 批量领取回执里回避的那几位各自那一句（T-1085）：按客户公海那一行是谁动的手说，上级代退、超时收的不说成他放的。一批一次查 */
 export async function 领回避话们(customerIds: readonly string[], 我id: string): Promise<Record<string, string>> {
   const 行们 = await 看全部(() => 分段查([...customerIds], (段) => prisma.customerPool.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true, userId: true, reason: true } })));
+  const 天 = await 读冷却天数();
   return Object.fromEntries(行们.map((行) => {
     const 来由 = 按进公海记录定来由(行.userId, 行.reason, 我id);
-    return [行.customerId, `这家客户${来由 ? 退回叫法(来由) : "是你放回公海的"}，${原负责人冷却天数} 天内领不回来`];
+    return [行.customerId, `这家客户${来由 ? 退回叫法(来由) : "是你放回公海的"}，${天 === null ? "" : `${天} 天内`}领不回来`];
   }));
 }
 

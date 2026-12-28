@@ -279,7 +279,7 @@ describe("别处跟着", () => {
     const 款 = await prisma.entProjectPayment.findFirstOrThrow({ where: { projectId: p } });
     expect(await 以(财务, () => 确认回款(财务, 款.id, new Date(T0), "platform"))).toMatchObject({ ok: true });
     const q = await 项目("编造普通单");
-    await 以(销售, () => 记回款(q, { paidAt: 今, currency: "CNY", amount: 1 }));
+    await 以(销售, () => 记回款(q, { paidAt: 今, currency: "CNY", amount: 2 }));
     const 普 = await prisma.entProjectPayment.findFirstOrThrow({ where: { projectId: q } });
     expect(await 以(财务, () => 确认回款(财务, 普.id, new Date(T0), "platform"))).toMatchObject({ ok: false });
     const { 凭证卡数据of } = await import("@/lib/project/proof-card-db");
@@ -338,7 +338,7 @@ const 插队 = async <A, B>(先读的: () => Promise<A>, 插进来的: () => Pro
 const 批行 = (id: string) => prisma.entPlatformSettle.findUniqueOrThrow({ where: { id } });
 const 单行 = (projectId: string) => prisma.entProjectFinance.findUniqueOrThrow({ where: { projectId } });
 const 转异常 = async (id: string) => { await prisma.project.update({ where: { id }, data: { result: "异常状态", exceptionCategoryId: "dispute-cancel" } }); 忘掉企业版范围(); };
-const 记一笔 = async (id: string) => { await 成(以(销售, () => 记回款(id, { paidAt: 今, currency: "CNY", amount: 1 }))); return prisma.entProjectPayment.findFirstOrThrow({ where: { projectId: id } }); };
+const 记一笔 = async (id: string, amount = 1) => { await 成(以(销售, () => 记回款(id, { paidAt: 今, currency: "CNY", amount }))); return prisma.entProjectPayment.findFirstOrThrow({ where: { projectId: id } }); };
 const 话带 = (s: string) => ({ ok: false, error: expect.stringContaining(s) });
 
 describe("审查一轮", () => {
@@ -426,7 +426,7 @@ describe("审查一轮", () => {
     await prisma.entProjectPayment.update({ where: { id: 款.id }, data: { confirmedById: 财务.id, confirmedAt: new Date(T0) } });
     expect(await 以(销售, () => 动.标平台单Action(id, true))).toEqual({ ok: false, error: "这单已有确认到账，先请系统管理员撤销确认再标" });
     const 老 = await 项目("编造老单", { signDate: new Date(T0 - 10 * 天) });
-    await 记一笔(老);
+    await 记一笔(老, 2); // 同客户同金额会先问一句（T-1390）
     await 成(以(销售, () => 动.标平台单Action(老, true)));
   });
   it("财务能改留下金额并留日志；进了有确认到账的批次不能改；别人不能改", async () => {

@@ -1,0 +1,55 @@
+"use client";
+
+/**
+ * T-0814：记完沟通系统直接填了画像空项的回执（ProfileSuggestHost 画）。不自动收，点 × 才关。
+ * 没推进的可「撤回这几项」（服务端只退还等于新值的格）；推进了的这里不能撤，说清去哪退
+ */
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { CloseOutlined } from "@/components/icons";
+import { useViewAs } from "@/components/ViewAsContext";
+import type { 已填回执 } from "@/lib/project/follow-autofill";
+
+export default function ProfileFilledReceipt({ 回执, 关 }: { 回执: 已填回执; 关: () => void }) {
+  const router = useRouter();
+  const 视图中 = useViewAs();
+  const [态, set态] = useState<"可撤" | "撤中" | "已撤">("可撤");
+  const [话, set话] = useState("");
+
+  async function 撤() {
+    if (!回执.撤销) return;
+    set态("撤中");
+    set话("");
+    try {
+      const { undoProposal } = await import("@/app/(app)/dashboard/apply");
+      const r = await undoProposal(回执.撤销);
+      if (!r.ok) { set话(r.error); set态("可撤"); return; }
+      set态("已撤");
+      if (r.没退?.length) set话(`${r.没退.map((x) => x.名).join("、")}：写入后又改过，没退`);
+      router.refresh();
+    } catch {
+      set话("没撤销成功，可以再点一次");
+      set态("可撤");
+    }
+  }
+
+  return (
+    <div className="prop prop-done pfr-card" data-testid="profile-filled-receipt" role="status">
+      <div className="profile-suggest-one-bar">
+        <button type="button" className="profile-suggest-one-close" aria-label="收起这条回执" onClick={关}><CloseOutlined aria-hidden /></button>
+      </div>
+      <div className="pfr-body">
+        <div className="prop-done-t">{`已填进项目「${回执.项目名}」`}</div>
+        <ul className="prop-done-items">
+          {回执.画像项.map((x) => <li key={x.键} className="prop-done-item">{`${x.名}：${x.新文}`}</li>)}
+        </ul>
+        {回执.推进 && <div className="prop-done-push">{`项目已推到 ${回执.推进}，这一步不能在这里撤，要退回请到项目页节点卡的「更多」`}</div>}
+        {回执.节点变了 && <div className="muted">节点刚变过，这次只填字段、没有推进</div>}
+        {回执.撤销 && !视图中 && (态 === "已撤"
+          ? <div className="muted" data-testid="profile-filled-undone">已撤回</div>
+          : <button type="button" className="cli-link" disabled={态 === "撤中"} onClick={() => void 撤()}>撤回这几项</button>)}
+        {话 && <div className="prop-err" role="alert">{话}</div>}
+      </div>
+    </div>
+  );
+}

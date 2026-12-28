@@ -9,6 +9,7 @@ import { 取详情 } from "@/lib/plans-page";
 import { 带回访去处 } from "@/lib/project/after-sale-plan-link";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 取项目行 } from "./project-rows";
+import { 带项目字 } from "@/lib/enterprise/todo-project";
 import { 名字打过码 } from "@/lib/enterprise/name-mask";
 
 /**
@@ -27,7 +28,7 @@ async function 补计划详情未打码(keys: string[]) {
   const 别线计划 = await 别线计划们(me, r.plans); // 同整页（T-0803）
   // 项目下一步点「再看」缺的行（T-1071）
   const 项目ids = 企业版() ? keys.filter((k) => k.startsWith("project:")).map((k) => k.slice("project:".length)) : [];
-  return { ...r, plans: (await 带回访去处(me, r.plans)).map((p) => (别线计划.has(p.id) ? { ...p, subject: 别线内容不显示 } : p)), ...(项目ids.length ? { 项目下一步: await 取项目行(me, 项目ids) } : {}) };
+  return { tasks: await 带项目字(me, r.tasks), plans: (await 带回访去处(me, await 带项目字(me, r.plans))).map((p) => (别线计划.has(p.id) ? { ...p, subject: 别线内容不显示 } : p)), ...(项目ids.length ? { 项目下一步: await 取项目行(me, 项目ids) } : {}) };
 }
 
 export async function 补计划详情(...a: Parameters<typeof 补计划详情未打码>): ReturnType<typeof 补计划详情未打码> {

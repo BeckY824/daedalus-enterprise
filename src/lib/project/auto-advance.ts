@@ -7,7 +7,7 @@ import { prisma } from "../prisma";
 import { recordAudit, type Actor } from "../audit";
 import { getBusiness } from "../business";
 import { 企业版 } from "../enterprise/switch";
-import { 客户项目按必填推进, 按必填推进, 能改节点 } from "./db";
+import { 客户项目按必填推进, 按必填推进详, 带推进, 能改节点 } from "./db";
 import { 查完再写 } from "../check-then-write";
 import { 权限组织 } from "../enterprise/org";
 import { 项目变了重算 } from "../enterprise/cust-status-auto-db";
@@ -33,30 +33,30 @@ export async function 记这个项目的自动推进(me: Actor, projectId: strin
 }
 
 /**
- * 填上项目底价之后（T-0610）：这个节点配了「底价」、必填齐了、我能改节点，就和存别的必填一样往前推一格；回推到哪（没推 = 空）。
+ * 填上项目底价之后（T-0610）：这个节点配了「底价」、必填齐了、我能改节点，就和存别的必填一样往前推一格；回推到哪、清掉的原约（没推 = 空对象）。
  * 节点没配底价的不推（存底价和原来一样）。出错不影响已经存好的底价
  */
-export async function 填底价后推进(me: Actor & { role: string }, projectId: string): Promise<string[]> {
+export async function 填底价后推进(me: Actor & { role: string }, projectId: string): Promise<ReturnType<typeof 带推进>> {
   try {
     const 规则 = await 生效组织规则();
     // 哪个节点都没配底价：一句项目都不查
-    if (!Object.keys(规则.节点推进.必填).some((n) => 节点必填(规则, n).includes("底价"))) return [];
+    if (!Object.keys(规则.节点推进.必填).some((n) => 节点必填(规则, n).includes("底价"))) return {};
     const 读 = (db: Pick<typeof prisma, "project">) => db.project.findUnique({ where: { id: projectId }, select: { node: true, ownerId: true, pooledAt: true, customerId: true } });
     const p = await 读(prisma);
-    if (!p || !节点必填(规则, p.node).includes("底价")) return [];
+    if (!p || !节点必填(规则, p.node).includes("底价")) return {};
     const org = await 权限组织();
     // 事务里重读再判：排队时别的保存已经推过一格（节点变了）、换了负责人、进了公海的，这次不推
-    const 到 = await 查完再写(async (tx) => {
+    const { 到, 推前 } = await 查完再写(async (tx) => {
       const 现 = await 读(tx as typeof prisma);
-      return 现 && 现.node === p.node && 能改节点(me, 现, org) ? 按必填推进(tx, 规则, me, projectId) : [];
+      return 现 && 现.node === p.node && 能改节点(me, 现, org) ? 按必填推进详(tx, 规则, me, projectId) : { 到: [], 推前: undefined };
     });
-    if (!到.length) return [];
+    if (!到.length) return {};
     await 项目变了重算([p.customerId]);
     await 记这个项目的自动推进(me, projectId, 到);
-    return 到;
+    return 带推进(到, 推前);
   } catch (e) {
     console.error("[节点必填] 填底价之后推项目失败", e);
-    return [];
+    return {};
   }
 }
 
@@ -65,7 +65,7 @@ export async function 填底价后推进(me: Actor & { role: string }, projectId
  * 新建的 = 这一次刚建的项目（建档、客户页新建项目、线索转化）：指定给了别人也照推（客户项目按必填推进）。
  * 不是企业版、项目模式没开：直接回，不查库。出错不影响客户那边已经存好的
  */
-export async function 客户存了推项目(me: Actor, customerId: string | null | undefined, opt: { 新建的?: string } = {}): Promise<自动推进了[]> {
+export async function 客户存了推项目(me: Actor, customerId: string | null | undefined, opt: { 新建的?: string; 沟通?: string } = {}): Promise<自动推进了[]> {
   if (!customerId || !企业版()) return [];
   try {
     if ((await getBusiness()).projectMode !== true) return [];

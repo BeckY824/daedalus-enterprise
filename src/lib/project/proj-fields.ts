@@ -126,7 +126,7 @@ export function 合同状态显示(存的: string | null | undefined): 合同状
 }
 
 /** 下拉一行：value 是存的值，label 是显示名（4.1 起合同状态、备货状态的显示名能在字典里改） */
-export type 状态下拉行 = { value: string; label: string };
+export type 状态下拉行 = { value: string; label: string; disabled?: boolean };
 /** 没带字典选项时（老路径、测试）用的种子下拉：值 = 名字 */
 export const 种子下拉 = (xs: readonly string[]): 状态下拉行[] => xs.map((x) => ({ value: x, label: x }));
 /** 存的值 → 显示名；没带选项或认不出就原样 */

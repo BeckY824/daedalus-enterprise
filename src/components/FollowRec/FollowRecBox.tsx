@@ -57,7 +57,9 @@ function useDraftSave(id: string | undefined, 内容: string, 已存: string | u
     return () => clearTimeout(t);
   }, [id, 内容, 已存, 存]);
   useEffect(() => () => void 存(), [存]);
-  return 错;
+  /** 还没发出去的那份不要了（重试识别：别拿人写的字盖掉新认出来的） */
+  const 弃 = useCallback(() => { 待.current = null; }, []);
+  return { 错, 弃 };
 }
 
 /** 「保存已传的」没直接保存、要人选：声音会少多少。能再试 = 本机还有片（或没读出来）；有已传 = 服务器上有能保存的 */
@@ -147,16 +149,30 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
   }, [在整理, 读, 刷]);
 
   const 选中 = 草稿们.find((d) => d.id === 录音id);
-  const 存错 = useDraftSave(选中 ? 录音id : undefined, 内容, 选中?.确认?.要点);
+  const { 错: 存错, 弃: 弃存 } = useDraftSave(选中 ? 录音id : undefined, 内容, 选中?.确认?.要点);
   // 选中的（点「填进下面」，或从通知进来的）：草稿一读到就填一次
   const 填r = useRef(填);
   useEffect(() => { 填r.current = 填; });
   const 填过 = useRef<string | null>(null);
+  // T-1426 选着的那条点了重试：先放开（不往它上面存字），认好了框里还空着才重新选上、自动填；写了字就留给「填进下面」
+  const 重试过 = useRef<string | null>(null); // 重试出来的要点不在草稿带回的字里
+  const 等重试 = useRef<{ id: string; 旧: typeof 读 } | null>(null);
+  useEffect(() => {
+    const x = 等重试.current;
+    if (!x || 读 === x.旧) return;
+    const d = 读?.口?.草稿们.find((y) => y.id === x.id);
+    if (d?.status === "转写中" || d?.status === "整理中") return;
+    等重试.current = null;
+    if (!d || 录音id) return;
+    if (d.status === "整理失败") 填过.current = d.id;
+    else if (内容.trim()) return;
+    选录音(d.id);
+  }, [读, 录音id, 内容, 选录音]);
   useEffect(() => {
     if (!选中?.确认 || 填过.current === 选中.id) return;
     填过.current = 选中.id;
     // 草稿带回来的：要点已经在带回的字里（人可能改过），不再填
-    if (选中.确认.要点 && 选中.id !== 带?.id) 填r.current(选中.确认.要点);
+    if (选中.确认.要点 && (选中.id !== 带?.id || 重试过.current === 选中.id)) 填r.current(选中.确认.要点);
   }, [选中, 带?.id]);
 
   const 都不能 = 不能录 ?? 口?.不能;
@@ -189,6 +205,7 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
     const 错 = 删 && d.status === "上传中" && (await 别窗在录(d.id)) ? 别窗在录话 : await 叫(`/api/coach-rec/${d.id}/${步}`, 删 ? { 只删草稿: true } : undefined);
     set忙(null);
     if (错) set话({ 坏: true, 文: 错 });
+    else if (步 === "retry" && d.id === 录音id) { 弃存(); 等重试.current = { id: d.id, 旧: 读 }; 重试过.current = d.id; 填过.current = null; 选录音(null); }
     else if (删 && d.id === 录音id) 选录音(null);
     刷();
   };
@@ -261,7 +278,7 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
         const 问着 = d.status === "上传中" && 问?.id === d.id ? 问 : null;
         return (
           <div key={d.id} className="crec-pending" data-testid="follow-rec-draft" data-status={d.status}>
-            <div className="crec-pending-h"><span className="crec-file-name">{d.文件名 ?? "现场录音"}</span><span className="crec-hint">{选着 ? "会随这条沟通一起保存" : d.status}</span></div>
+            <div className="crec-pending-h"><span className="crec-file-name">{d.文件名 ?? "现场录音"}</span><span className="crec-hint">{!选着 ? d.status : d.status === "转写中" || d.status === "整理中" ? "还在识别，识别好才能一起保存" : "会随这条沟通一起保存"}</span></div>
             {d.错 && <div className="crec-warn" role="alert">{d.错}</div>}
             {选着 && d.确认?.转写 && <details><summary>看转写文字</summary><pre className="crec-transcript-t">{d.确认.转写}</pre></details>}
             {选着 && !d.确认?.要点 && <div className="crec-hint">请在下面的沟通内容里自己写</div>}

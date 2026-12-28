@@ -10,5 +10,8 @@ export function 附件of(文件们: readonly File[]): 沟通附件 {
   const 出: 沟通附件 = {};
   // 贴纪要的原文（T-0519）只留存：不算带了附件（内容不能靠它空着），单记一格给服务端挑提示
   for (const f of 文件们) if (文件类型(f) === 纪要原文分类) 出.纪要原文 = true; else 出[附件认法({ mime: f.type || 猜音频类型(f.name) || "", tag: 文件类型(f) === "普通" ? null : 文件类型(f) })] = true;
+  // 录到录音就是接通了，不用问（T-1372）
+  const 是录音 = (f: File) => (f.type || 猜音频类型(f.name) || "").toLowerCase().startsWith("audio/");
+  if (文件们.some((f) => 文件类型(f) === "通话记录") && !文件们.some(是录音)) 出.通话记录 = true;
   return 出;
 }

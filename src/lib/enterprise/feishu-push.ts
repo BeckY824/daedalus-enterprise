@@ -24,7 +24,7 @@ import { getSetting } from "@/lib/settings";
 import { multiTenant } from "@/lib/tenant/context";
 import { 读连接配置 } from "@/lib/enterprise-import/adapter";
 import { 正在切换视图 } from "./view-as";
-import { 通知文字打码 } from "./notice-mask";
+import { 通知文字打码 } from "./notice-mask"; import { 按收件人打通知 } from "./name-mask";
 import { 通知显示 } from "./notice-display";
 import { 推送队列, 本进程每秒, type 排队条, type 队列设置 } from "./feishu-queue";
 import { 读机器人配置 } from "./feishu-bot";
@@ -267,7 +267,7 @@ async function 推一条(c: 推送凭据, 收: string, r: 行): Promise<void> {
   const 抢 = await prisma.entNotice.updateMany({ where: { id: r.id, feishuStatus: "待推" }, data: { feishuStatus: "推送中" } });
   if (抢.count !== 1) return;
   try {
-    const 显 = 通知显示(r); // 只有挂靠类 kind 才换文字，别的种类原样
+    const 显 = 通知显示((await 按收件人打通知(r.userId, [r]))[0]); // 只有挂靠类 kind 才换文字，别的种类原样
     const m = { 标题: 通知文字打码(显.title), 正文: 通知文字打码(显.body), 链接: 完整链接(r.link), uuid: r.id };
     await 发卡或文(c, 收, m, await 发前拼卡(r.userId, [r.id], m, false));
     await prisma.entNotice.update({ where: { id: r.id }, data: { feishuStatus: "已推", feishuError: null, feishuAt: new Date() } });
@@ -364,7 +364,8 @@ export async function 推汇总(userId: string, ids: readonly string[], m: { 标
         const 抢 = await prisma.entNotice.updateMany({ where: { id: { in: 待 }, feishuStatus: "待推" }, data: { feishuStatus: "推送中" } });
         if (抢.count < 1) return;
         try {
-          const 文 = { 标题: 通知文字打码(m.标题), 正文: 通知文字打码(m.正文), 链接: 完整链接(m.链接), uuid };
+          const [打后] = await 按收件人打通知(userId, [{ title: m.标题, body: m.正文 }]); // 汇总里不止一位客户，不带链接：纯教练一律打
+          const 文 = { 标题: 通知文字打码(打后.title), 正文: 通知文字打码(打后.body), 链接: 完整链接(m.链接), uuid };
           await 发卡或文(c, 收, 文, await 发前拼卡(userId, 待, 文, true));
           await prisma.entNotice.updateMany({ where: { id: { in: 待 }, feishuStatus: "推送中" }, data: { feishuStatus: "已推", feishuError: `${汇总记号}（共 ${待.length} 条）`, feishuAt: new Date() } });
         } catch (e) {

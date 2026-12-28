@@ -23,7 +23,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 规整发票号码, 本项目同号话, 同号没声明话, 同号超整张话, 同号声明不能改话, 同号要核对话, 确认后发票附件不能删话 } from "@/lib/project/proof-rules";
+import { 规整发票号码, 本项目同号话, 同号没声明话, 同号没声明回收站话, 同号超整张话, 同号声明不能改话, 同号要核对话, 确认后发票附件不能删话 } from "@/lib/project/proof-rules";
 import { 口径, 列发票, 建发票, 改发票, 作废发票, 传凭证附件, 删凭证附件, 列凭证附件 } from "@/lib/project/proof-db";
 import { 读开票页 } from "@/lib/project/invoice-list";
 import { 改可开票金额 } from "@/lib/project/invoice-adjust";
@@ -125,11 +125,12 @@ describe("2 作废光之后，可开票金额能改", () => {
 });
 
 describe("3 回收站里的订单也占号码", () => {
-  it("没声明的票：订单进回收站后，别的订单录同号 = 同号没声明话 + 写明订单在回收站（不再是「刚有人先录」）", async () => {
+  it("没声明的票：订单进回收站后，别的订单录同号 = 先恢复订单再作废（T-1409）+ 写明订单在回收站（不再是「刚有人先录」）", async () => {
     expect((await 录(项目甲, "G1")).ok).toBe(true);
     await 进回收站(项目甲);
     const r = await 录(项目乙, "G1");
-    expect(r).toMatchObject({ ok: false, error: expect.stringContaining(同号没声明话) });
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining(同号没声明回收站话) });
+    expect((r as { error: string }).error).toContain("先请系统管理员恢复这个订单，再作废");
     expect((r as { error: string }).error).toContain(名(项目甲));
     expect((r as { error: string }).error).toContain("回收站");
     expect(await 全部(项目乙)).toBe(0);

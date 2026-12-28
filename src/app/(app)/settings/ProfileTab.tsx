@@ -11,6 +11,7 @@ import { avatarColor, initial, AVATAR_TEXT } from "@/lib/utils";
 import { 改我的资料 } from "./actions";
 import ReceiveBlock, { type 接收档 } from "./ReceiveBlock";
 import MyAiUsage from "./MyAiUsage";
+import McpKeyBlock from "./McpKeyBlock";
 import type { 我的用量 } from "@/lib/enterprise/my-ai-usage";
 import { useDirtyMark } from "@/lib/settings-dirty";
 
@@ -94,6 +95,7 @@ export default function ProfileTab({ me, 接收设置 = null, 接收档 = null, 
         </Form.Item>
         <CardSave><SaveButton disabled={改了 ? false : undefined} 做={保存}>保存</SaveButton></CardSave>
       </Form>
+      <McpKeyBlock />
       {接收设置 && <ReceiveBlock 初值={接收设置} 档={接收档} />}
       {AI用量 && <MyAiUsage 用量={AI用量} />}
     </div>

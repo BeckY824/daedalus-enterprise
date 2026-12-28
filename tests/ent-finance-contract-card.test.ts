@@ -62,10 +62,11 @@ describe("合同变更卡", () => {
     expect((await 读卡(财务))!.变更们[0]).toMatchObject({ 能审: true });
     expect(await 读卡(旁人)).toBeUndefined();
   });
-  it("丢单：在走的写明先不处理、点不了审；多合同没开：写明要先打开", async () => {
+  it("丢单：在走的财务只能不同意、别人先不处理；多合同没开：写明要先打开", async () => {
     await 发(销售);
     await prisma.project.update({ where: { id: 项目id }, data: { result: "丢单" } });
-    expect((await 读卡(财务))!.变更们[0]).toMatchObject({ 停: "项目已丢单，先不处理", 能审: false });
+    expect((await 读卡(财务))!.变更们[0]).toMatchObject({ 停: "项目已丢单，只能不同意", 能审: true });
+    expect((await 读卡(销售))!.变更们[0]).toMatchObject({ 停: "项目已丢单，先不处理", 能审: false });
     await 开(true, false);
     expect(await 读卡(销售)).toMatchObject({ 缺多合同: true, 可发起: false });
   });

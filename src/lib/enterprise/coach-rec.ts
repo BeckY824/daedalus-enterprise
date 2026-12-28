@@ -14,6 +14,7 @@
 import { 能发主题, type 主题项目 } from "./coach-topic";
 import { 能看项目, 是教练, 是兼教练, type 谁 } from "./permissions";
 import { 文件名打码, 通知文字打码 } from "./notice-mask";
+import { 正文号打码 } from "./talk-mask";
 import { 认格式 } from "@/lib/mic-test-echo";
 import type { 组织 } from "./org-core";
 
@@ -106,7 +107,7 @@ export const 草稿提醒天 = 6;
 export const 音频保留天 = 180;
 /**
  * 草稿从哪一刻算：上传中看最后一次动（updatedAt：开始、接着录、传第一段的片都会改）；
- * 别的看进这个状态的时刻（endedAt：传完、丢段退回待提交、整理好了、整理失败时记）
+ * 别的看进这个状态的时刻（endedAt：传完、丢段退回待提交、整理好了、整理失败、点「稍后再发」存草稿时记）
  */
 export function 草稿起点(r: { status: string; endedAt: Date | null; updatedAt: Date }): Date {
   return r.status === "上传中" ? r.updatedAt : r.endedAt ?? r.updatedAt;
@@ -282,7 +283,7 @@ export function 给人看的文件名(name: string | null | undefined, me: 谁, 
  */
 export function 给人看的文字(s: string | null | undefined, me: 谁, org: 组织 | null, p?: { ownerId: string; 已加入?: readonly string[] } | null): string | null {
   if (!s) return s ?? null;
-  return 要打码(me, org, p) ? 通知文字打码(s) : s;
+  return 要打码(me, org, p) ? 正文号打码(通知文字打码(s)) : s; // 不带区号的座机、「加微」后面的账号只有正文规则认（T-1209 丙）
 }
 
 /** 原文件名规整：只留最后一段、去控制字符、最长 120 字（只是给人看的，不拿来拼路径） */

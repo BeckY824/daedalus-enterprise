@@ -34,9 +34,9 @@ import { 导入挡话 } from "@/lib/enterprise/import-perm";
 import { 只看某人话 } from "@/lib/enterprise/permissions";
 import { 可撤批数, 太早撤销话, type 批次 } from "./import-batch";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 在售渠道条件, 能落的主渠道入口, 落到渠道 } from "@/lib/enterprise/channel-main";
+import { 可选渠道条件, 能落的主渠道入口, 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是历史渠道 } from "@/lib/enterprise/channel-main-core";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删 } from "@/lib/enterprise/soft-delete-core"; import { 停用渠道名, 短号账, 停用与短号, type 停用与短号预览 } from "@/lib/import/stopped-channel";
 import { getBusiness } from "@/lib/business";
 import { resolveAttribution } from "@/lib/attribution";
 import { recordAudit } from "@/lib/audit";
@@ -63,7 +63,7 @@ import { 邮箱那一批, 微信那一批, 阿里那一批 } from "./import-rows
 /** 一次导入最多落多少条。和 parse.ts 的行数上限一致，服务端再收一道 */
 const 落库上限 = 10000;
 
-export type 预览 = {
+export type 预览 = 停用与短号预览 & {
   新建: number;
   补空: number;
   跳过: number;
@@ -190,13 +190,13 @@ async function 排好(方案: 导入方案, 查重: 导入查重索引 | null = 
   const 表 = 字段表(b, 企业版());
   // 来源渠道当场对库里的名单：对不上的预览里就标出来、原文并进备注，和落库是同一个结果
   const 用到渠道 = 方案.映射.includes("channelName");
-  const 库里渠道 = 用到渠道 ? await prisma.channel.findMany({ select: { name: true, main: { select: { category: true } } } }) : [];
+  const 库里渠道 = 用到渠道 ? await prisma.channel.findMany({ select: { name: true, active: true, main: { select: { category: true, active: true } } } }) : [];
   // 企业版里只有主渠道（没有子渠道）的也认：按主渠道名对，落库时在它下面建子渠道名留空的那条渠道（落库准备）
   const 认得的渠道 = 用到渠道 ? new Set([...库里渠道.map((c) => c.name), ...(企业版() ? (await 能落的主渠道入口()).keys() : [])]) : undefined;
   // 历史渠道（P-渠道-06）只承载历史客户：新导入的不落到上面，预览里说清（企业版才有主渠道分类）
   const 历史渠道 = 用到渠道 && 企业版() ? new Set(库里渠道.filter((c) => 是历史渠道(c.main?.category)).map((c) => c.name)) : undefined;
   // 企业版客户名称选填（11-19）：没有名称的行照导、落空串（同新建客户、企业导入）
-  const rows = 摊开({ ...方案, 字段表: 表, 认得的渠道, 历史渠道, 名称选填: 企业版() });
+  const rows = 摊开({ ...方案, 字段表: 表, 认得的渠道, 历史渠道, 停用渠道: 用到渠道 ? await 停用渠道名(库里渠道) : undefined, 名称选填: 企业版() });
   for (const r of rows) r.打码名 = 导入打码名话(r.值, 方案); // T-1099
   if (查重) {
     for (const r of rows) {
@@ -343,7 +343,7 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
 
   let 新建 = 0;
   let 回收站里 = 0;
-  const 回收站行号: number[] = [];
+  const 回收站行号: number[] = [], 短号 = 短号账();
   let 撞上 = 0;
   let 可补空 = 0;
   let 说不清 = 0;
@@ -380,7 +380,7 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
     } else {
       新建++;
       // 同号的行 排好 里已经并成一条，走到这里的同表像名行号都不同
-      if (查重) 记像名(r);
+      if (查重) { 记像名(r); 短号.记(r); }
     }
   }
 
@@ -418,7 +418,7 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
       进不了,
       回收站里,
       回收站行号,
-      合掉几行,
+      合掉几行, ...(await 停用与短号(短号, 归并)),
       // 拦行的排最前：那几格是真的让人进不来的
       待复核: [...归并.values()].sort((a, c) => (a.严重 === c.严重 ? c.几行 - a.几行 : a.严重 === "拦行" ? -1 : 1)),
       挡下,
@@ -447,7 +447,7 @@ async function 落库准备(行: 排好的行, me: Awaited<ReturnType<typeof req
   // 渠道名 → id。对不上的在 排好 里已经留空、并进备注、预览里标过了
   const 渠道名单 = [...new Set(行.map((r) => r.值.channelName).filter(Boolean) as string[])];
   const 渠道 = new Map(
-    (await prisma.channel.findMany({ where: { name: { in: 渠道名单 }, ...在售渠道条件 }, select: { id: true, name: true } })).map((c) => [c.name, c.id]),
+    (await prisma.channel.findMany({ where: { name: { in: 渠道名单 }, ...可选渠道条件 }, select: { id: true, name: true } })).map((c) => [c.name, c.id]),
   );
   // 表里写的是只有主渠道（没有子渠道）的主渠道名：这时才落成渠道（同一个主渠道只建一条）；落不成的照对不上留空
   if (企业版() && 渠道名单.some((n) => !渠道.has(n))) {

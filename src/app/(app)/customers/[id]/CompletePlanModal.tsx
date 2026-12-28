@@ -6,6 +6,7 @@ import { 提醒未计入 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
+import { 请画像建议 } from "@/lib/profile-suggest-event";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Input, Segmented, Button, Space, Typography, Select, App } from "antd";
@@ -272,6 +273,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
       if (!r.ok && 是缺手机号(r.error)) set没存上(r.error);
       问.收(r, contactId);
       if (!r.ok) return { ok: false, error: "error" in r && r.error ? r.error : "没保存上，请稍后重试" };
+      请画像建议(r.挂到 ?? "", r.id, true); // 记完补画像（T-1355）
       // 客户三态（C12）：这条不算有效沟通时给一句轻提示（照常保存，不拦）
       // 顺带把名下项目按必填推了一格：和短沟通那句一起说（不悄悄推，11-20）
       const 短 = [短沟通话of(r), 自动推进话of(r)].filter(Boolean).join("；") || undefined;
@@ -293,7 +295,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
     // 框里选好的下次跟进照排（T-0727：记成进程也不许悄悄丢下一步）
     if (下次日) {
       set忙(true);
-      const 排 = await savePlan({ customerId: plan.customerId, subject: 下次的主题(字.trim()), plannedAt: 下次日, method: 对得上的方式(类型, 方式) ?? FOLLOW_TYPE_MAP[类型]?.label ?? "电话沟通" })
+      const 排 = await savePlan({ customerId: plan.customerId, subject: 下次的主题(字.trim()), plannedAt: 下次日, method: 对得上的方式(类型, 方式) ?? FOLLOW_TYPE_MAP[类型]?.label ?? "电话沟通", tagProjectId: 挂的项目 ?? null, 项目带的: true })
         .catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "请稍后重试") }));
       set忙(false);
       if (排.ok) 下次计划id = 排.id;

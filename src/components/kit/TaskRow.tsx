@@ -1,6 +1,6 @@
 "use client";
 /** 清单行（待办、跟进计划、项目下一步、消息长一个样）：左圆圈（能完成）或图标（只能看），中间标题加粗、下一行「客户 · 方式」，右边时间，只有逾期的时间是红字 */
-import { type ReactNode } from "react";
+import { type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { Tooltip } from "antd";
 import { LinkPending } from "@/components/NavProgress";
@@ -14,7 +14,7 @@ export default function TaskRow({ 标题, 客户, 方式, 时间, 逾期, 完成
   时间?: { 短: ReactNode; 全?: string } | null;
   逾期?: boolean;
   /** 给了就画完成圆圈（防连点、撤销用 use完成） */
-  完成?: () => void;
+  完成?: (点: MouseEvent) => void;
   存着?: boolean;
   /** 只能看的图标；不给 完成 也不给 图标 = 左边不占位（切换视图中） */
   图标?: ReactNode;

@@ -2,6 +2,7 @@
 import { prisma } from "@/lib/prisma";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 凭证开着 } from "../proof-switch";
+import { 读组织规则 } from "../org-rules-store";
 import type { 财务步 } from "../finance-required";
 import { 财务板块开着 } from "./switch";
 import type { Prisma } from "@/generated/prisma";
@@ -43,11 +44,11 @@ export async function 两道拦怎么拦(步: 财务步): Promise<两道拦法> 
 /** 权限由调用方判（只给系统管理员），操作日志也由调用方记 */
 export const 设两道拦 = (步: 财务步, v: 两道拦法): Promise<void> => setSetting(两道拦键[步], v === "提醒" ? "提醒" : "照旧拦");
 
-/** 起作用 = false：「财务确认」没打开，这两步本来就不拦（哪一步 先看它），设置页要写明，不能写成照旧拦 */
-export type 设置页拦法 = { 起作用: boolean; 拦法: Record<财务步, 两道拦法>; 低价: 低价办法 };
+/** 起作用 = false（「财务确认」没打开）或 推进开 = false（节点推进没打开）：这两步本来就不拦（哪一步 先看这两样），设置页要写明，不能写成照旧拦 */
+export type 设置页拦法 = { 起作用: boolean; 推进开: boolean; 拦法: Record<财务步, 两道拦法>; 低价: 低价办法 };
 /** 设置页下发用：总开关关着 = {}，一格都不多带 */
 export async function 设置页两道拦(): Promise<{ 财务两道拦?: 设置页拦法 }> {
   if (!财务板块开着()) return {};
   const [首款到账, 交付结清] = await Promise.all([两道拦怎么拦("首款到账"), 两道拦怎么拦("交付结清")]);
-  return { 财务两道拦: { 起作用: 凭证开着(), 拦法: { 首款到账, 交付结清 }, 低价: await 读低价办法() } };
+  return { 财务两道拦: { 起作用: 凭证开着(), 推进开: (await 读组织规则()).节点推进.开, 拦法: { 首款到账, 交付结清 }, 低价: await 读低价办法() } };
 }

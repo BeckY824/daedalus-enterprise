@@ -38,9 +38,10 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import ContactForm from '@/app/(app)/customers/[id]/ContactForm';
     import ContactLinks from '@/app/(app)/customers/[id]/ContactLinks';
+    import { 我Provider } from '@/lib/me-client';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const root=createRoot(document.getElementById('root'));
-    const 壳=(x)=><ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>{x}</BusinessProvider></App></ConfigProvider>;
+    const 壳=(x)=><ConfigProvider locale={zhCN}><App><我Provider value={{id:'u1',name:'测试甲'}}><BusinessProvider value={DEFAULT_BUSINESS}>{x}</BusinessProvider></我Provider></App></ConfigProvider>;
     const 种类=[{名:'手机',kind:'phone',active:true},{名:'邮箱',kind:'email',active:true}];
     const 人={id:'c1',name:'王五',position:null,phone:null,email:null,wechat:null,isPrimary:false,remark:null,updatedAt:'2026-01-01T00:00:00.000Z'};
     window.__表单=()=>root.render(壳(<ContactForm open onClose={()=>{}} onSaved={()=>{window.__存好=1}} customerId='k0' record={null} 号码种类={种类}/>));
@@ -54,6 +55,8 @@ beforeAll(async () => {
       存法={async(x)=>{(window.__存=window.__存||[]).push(x);return {ok:false,error:'这个号码在回收站里的客户上，本次没保存，可以从回收站捞回',回收站:{类型:'phone',值:'13900000009'}}}}/>));
     // 联系人页「添加联系人」：不给 customerId，客户在表单里挑
     window.__联系人页=()=>root.render(壳(<ContactForm open onClose={()=>{}} onSaved={()=>{}} record={null} 号码种类={种类}/>));
+    window.__同名=(改)=>root.render(壳(<ContactForm open onClose={()=>{}} onSaved={()=>{}} customerId='k0' record={改||null} 号码种类={种类} 同名们={[人]} 改那位={(c)=>{window.__改=c;window.__同名(c)}}
+      存法={async(x)=>{(window.__存=window.__存||[]).push(x);return {ok:true,id:'n1'}}}/>));
     window.__非企业=()=>root.render(壳(<ContactForm open onClose={()=>{}} onSaved={()=>{}} customerId='k0' record={null}/>));
     window.__挂靠=()=>root.render(壳(<div style={{width:300}}>
       <div data-t='挂来的'><ContactLinks customerId='k0' 只读={false} c={{...人,挂靠:{linkId:'L1',note:'采购对接',主客户Id:'k1',主客户名:'主客户甲',主客户看得到:true,能改:false}}}/></div>
@@ -88,7 +91,7 @@ beforeAll(async () => {
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
-async function open(画: "__表单" | "__不能挂" | "__挂靠" | "__挂靠头" | "__合成灰" | "__主号" | "__新建" | "__编无名" | "__职务" | "__职务老" | "__非企业" | "__回收站" | "__联系人页", width = 1024) {
+async function open(画: "__表单" | "__不能挂" | "__挂靠" | "__挂靠头" | "__合成灰" | "__主号" | "__新建" | "__编无名" | "__职务" | "__职务老" | "__非企业" | "__回收站" | "__联系人页" | "__同名", width = 1024) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   await page.route("http://cv2.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://cv2.test"); await page.addStyleTag({ content: 读全局样式() });
@@ -536,4 +539,30 @@ it("T-1101 钮序：联系人挂靠的就地框一律取消在左、主钮在右
       await 钮.first().click();
     }
   } finally { await page.close(); }
+});
+
+it("T-1207 同名又没号码的再建一次：先问是不是同一位；是 = 不新建、改那一位；不是 = 照建", async () => {
+  for (const 答 of ["是同一位", "不是，另建一位"]) {
+    const page = await open("__同名");
+    try {
+      const 框 = page.getByRole("dialog").first();
+      await 框.locator("#name").fill("王五");
+      await 框.locator("#hobby").fill("钓鱼");
+      await 框.getByRole("button", { name: /保\s*存/ }).click();
+      await page.getByRole("button", { name: 答 }).waitFor();
+      expect(await page.locator(".ant-modal-confirm").innerText()).toContain("已有一位「王五」还没号码，是同一位吗？");
+      expect(await page.evaluate(() => (window as unknown as { __存?: unknown[] }).__存 ?? null)).toBeNull();
+      await page.getByRole("button", { name: 答 }).click();
+      await page.waitForFunction((是) => {
+        const w = window as unknown as { __存?: unknown[]; __改?: { id: string } };
+        return 是 ? w.__改?.id === "c1" && !w.__存 : w.__存?.length === 1;
+      }, 答 === "是同一位");
+      // 刚填的别的格一起带到那一位，不丢
+      if (答 === "是同一位") {
+        await page.waitForFunction(() => (document.querySelector("#hobby") as HTMLInputElement | null)?.value === "钓鱼");
+        // 换过去以后没存就关：草稿里也要有刚填的格
+        await page.waitForFunction(() => Object.keys(localStorage).some((k) => k.includes("编辑联系人:c1") && localStorage.getItem(k)!.includes("钓鱼")));
+      }
+    } finally { await page.close(); }
+  }
 });

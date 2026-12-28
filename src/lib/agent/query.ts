@@ -42,6 +42,7 @@ import { 同名们, 后售培育名 } from "../project/stage-dict"; import { 步
 import { 企业版 } from "../enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 项目画像项, 字典定义 } from "../enterprise/dict-kinds";
 import { 不算补建, 不进统计, 历史分析留痕人 } from "../project/system-created";
+import { 解JSON } from "./parse-json";
 
 /* ---------- 字段白名单 ---------- */
 
@@ -390,6 +391,7 @@ export const 表们 = {
     字段: 字段们({
       底价: { 列: "basePrice", 名: "底价", 型: "数字" },
       定格时间: { 列: "fixedAt", 名: "定格时间", 型: "日期" },
+      提成归属人: { 列: "fixedOwnerId", 名: "提成归属人（固定时的项目负责人，负责人那一份算给他，项目换人不变；按人统计已固定提成按这一列，不按项目现负责人；空 = 固定时没记，按项目现负责人）", 型: "人" },
       定格成交价: { 列: "fixedDeal", 名: "定格成交价", 型: "数字" },
       定格底价: { 列: "fixedBase", 名: "定格底价", 型: "数字" },
       基础提成比例: { 列: "fixedRateBase", 名: "基础提成比例", 型: "数字" },
@@ -740,12 +742,6 @@ function 换键(o: Record<string, unknown>, 表: Record<string, string>): Record
     if (!(新 in 出) || k === 新) 出[新] = v;
   }
   return 出;
-}
-function 解JSON(v: unknown): unknown {
-  if (typeof v !== "string") return v;
-  const t = v.trim();
-  if (!/^[[{]/.test(t)) return v;
-  try { return JSON.parse(t); } catch { return v; }
 }
 function 规整条件们(v: unknown): unknown[] {
   const x = 解JSON(v);

@@ -18,6 +18,8 @@ import { 改权限key } from "@/lib/enterprise/edit-perm";
 import { 系统管理员标记键 } from "@/lib/enterprise/org-core";
 import { saveChannel, deleteChannel, listChannelInvests, addChannelInvest, deleteChannelInvest } from "@/app/(app)/channels/actions";
 import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
+import { 渠道余额 } from "@/lib/enterprise/channel-stats";
+import { 北京时刻 } from "./helpers/beijing-date";
 
 let 老板: string;
 let 负责人: string;
@@ -103,7 +105,7 @@ describe("saveChannel 企业表单", () => {
 
 describe("渠道投入", () => {
   const 录 = (amount = 300, x: Partial<Parameters<typeof addChannelInvest>[0]> = {}) =>
-    addChannelInvest({ channelId: 渠道, amount, currency: "CNY", date: "2026-10-20", remark: "十月投流", ...x });
+    addChannelInvest({ channelId: 渠道, amount, currency: "CNY", date: "2015-10-20", remark: "十月投流", ...x });
 
   it("只有系统管理员（不设线的总管理）、市场管理能录（11-01 只认业务角色）；渠道负责人、销售管理、销售不能录但能看", async () => {
     expect((await 录(100)).ok).toBe(true);
@@ -161,14 +163,39 @@ describe("渠道投入", () => {
     expect(await 录(1, { channelId: "没有这个" })).toMatchObject({ ok: false, error: expect.stringMatching(/不在了/) });
     expect(await prisma.entChannelInvest.count()).toBe(0);
 
-    await 录(100.456, { date: "2026-10-01" });
-    await 录(200, { date: "2026-10-15", remark: "  " });
+    await 录(100.456, { date: "2015-10-01" });
+    await 录(200, { date: "2015-10-15", remark: "  " });
     const 看 = await listChannelInvests(渠道);
     if (!看.ok) throw new Error(看.error);
     expect(看.能录).toBe(true);
     expect(看.rows.map((r) => [r.amount, r.remark, r.userName])).toEqual([[200, null, "老板"], [100.46, "十月投流", "老板"]]);
     const 记 = await prisma.auditLog.findMany({ where: { entity: "Channel", entityId: 渠道 }, select: { summary: true } });
     expect(记.map((x) => x.summary)).toEqual(expect.arrayContaining(["给渠道「抖音|官方号」录入投入 CNY 200"]));
+  });
+
+  it("类型不选、老数据都算消耗；传别的值拒、不写库", async () => {
+    expect((await 录(100)).ok).toBe(true);
+    // 老数据：建行时没给 kind，库里默认就是消耗
+    await prisma.entChannelInvest.create({ data: { channelId: 渠道, amount: 50, date: 北京时刻("2015-10-20 00:00"), userId: 老板 } });
+    for (const kind of ["退款", ""]) expect(await 录(1, { kind })).toEqual({ ok: false, error: "投入类型只能是消耗或充值" });
+    const 看 = await listChannelInvests(渠道);
+    if (!看.ok) throw new Error(看.error);
+    expect(看.rows.map((r) => r.kind)).toEqual(["消耗", "消耗"]);
+    const 统 = (await 读渠道统计([{ id: 渠道, createdAt: 北京时刻("2015-10-01 00:00"), endDate: null }], 北京时刻("2015-10-29 12:00")))[渠道];
+    expect(统.当前投入).toEqual([{ 币种: "CNY", 合计: 150 }]);
+  });
+
+  it("选充值：不进当前投入和产出比，余额算得到，明细带「充值」", async () => {
+    await 录(400, { kind: "消耗" });
+    await 录(1000, { kind: "充值" });
+    const 客户 = await prisma.customer.create({ data: { name: "客户甲", phone: "13900000001", salesOwnerId: 销售, channelId: 渠道 } });
+    await prisma.project.create({ data: { customerId: 客户.id, name: "单子", phase: "订单", amount: 1000, currency: "CNY", ownerId: 销售, creatorId: 销售 } });
+    const 统 = (await 读渠道统计([{ id: 渠道, createdAt: 北京时刻("2015-10-01 00:00"), endDate: null }], 北京时刻("2015-10-29 12:00")))[渠道];
+    expect(统).toMatchObject({ 当前投入: [{ 币种: "CNY", 合计: 400 }], 产出比: 2.5 });
+    expect(渠道余额(await prisma.entChannelInvest.findMany({ where: { channelId: 渠道 } }))).toEqual([{ 币种: "CNY", 合计: 600 }]);
+    const 看 = await listChannelInvests(渠道);
+    if (!看.ok) throw new Error(看.error);
+    expect(看.rows.map((r) => [r.amount, r.kind]).sort()).toEqual([[1000, "充值"], [400, "消耗"]].sort());
   });
 
   it("删投入：按同样的人挡；删了留记录", async () => {
@@ -206,7 +233,7 @@ describe("渠道投入", () => {
     const 客户 = await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 销售, channelId: 渠道 } });
     await prisma.project.create({ data: { customerId: 客户.id, name: "单子", phase: "订单", amount: 1000, currency: "CNY", ownerId: 销售, creatorId: 销售 } });
     await prisma.project.create({ data: { customerId: 客户.id, name: "线索一", phase: "线索", ownerId: 销售, creatorId: 销售 } });
-    const 统 = (await 读渠道统计([{ id: 渠道, createdAt: new Date("2026-10-01T00:00:00"), endDate: null }], new Date("2026-10-29T12:00:00")))[渠道];
+    const 统 = (await 读渠道统计([{ id: 渠道, createdAt: 北京时刻("2015-10-01 00:00"), endDate: null }], 北京时刻("2015-10-29 12:00")))[渠道];
     expect(统).toMatchObject({ 关联线索: 1, 关联订单: 1, 关联项目: 2, 累计成交: [{ 币种: "CNY", 合计: 1000 }], 当前投入: [{ 币种: "CNY", 合计: 400 }], 产出比: 2.5, 累计运营天数: 28 });
   });
 });

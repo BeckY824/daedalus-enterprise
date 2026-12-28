@@ -414,8 +414,8 @@ export function 要带出单号(行们: readonly string[], 环: 窗里环境, �
   });
 }
 
-export type 存一项结果 = { ok: boolean; error?: string; 自动推到?: string[] };
-export type 依次保存结果 = { 已存: 必填项[]; 失败: Partial<Record<必填项, string>>; 自动推到: string[] };
+export type 存一项结果 = { ok: boolean; error?: string; 自动推到?: string[]; 原约?: string };
+export type 依次保存结果 = { 已存: 必填项[]; 失败: Partial<Record<必填项, string>>; 自动推到: string[]; 原约?: string };
 const 没存上 = "没存上，请稍后再试";
 
 /**
@@ -432,6 +432,7 @@ export async function 依次保存(项们: readonly 必填项[], 存一项: (k: 
       if (r.ok) {
         果.已存.push(k);
         if (r.自动推到?.length) 果.自动推到.push(...r.自动推到);
+        if (r.原约) 果.原约 ??= r.原约; // 第一次推进清掉的那份；后面存的没有，不盖
       } else 果.失败[k] = r.error ?? 没存上;
     } catch {
       果.失败[k] = (await 登录失效话()) ?? 没存上;

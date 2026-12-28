@@ -22,7 +22,7 @@ const 编号 = /^[A-Za-z0-9_-]{1,64}$/;
  * 新增子目录时补这里；tests/page-fresh.test.ts 扫 src/app/(app)/{customers,projects}/ 下的目录守着
  */
 export const 非详情子路径: Record<"customers" | "projects", readonly string[]> = {
-  customers: ["new", "dupes", "merge-requests"],
+  customers: ["new", "dupes", "merge-requests", "important-days"],
   projects: ["new", "attach", "handover", "cold", "pre-shipped"],
 };
 

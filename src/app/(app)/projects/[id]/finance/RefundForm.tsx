@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useBusyRefresh } from "@/lib/busy-refresh";
 import { Button, Input, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
+import { useConsequence } from "@/components/ConsequenceDialog";
+import { 问同款退款再记, 没登记话 } from "@/components/pay-dup-confirm";
 import { useFormDraft } from "@/components/FormDraft";
 import { 给人看的错 } from "@/lib/action-error";
 import { 没说原因 } from "@/lib/confirm-result";
@@ -19,6 +21,7 @@ function RefundForm({ projectId, 可退, 变更们, 草稿键, 关 }: { projectI
   const [错, set错] = useState<string | null>(null);
   const [忙, set忙, 刷新] = useBusyRefresh(false);
   const [成了, set成了] = useState(false);
+  const [问后果, 后果框] = useConsequence();
   // 成了不马上收框：刷新回来前页面还是旧的，收了就能再点一次
   useEffect(() => { if (成了 && !忙) 关(); }, [成了, 忙, 关]);
   const 稿 = useFormDraft({ 键: 草稿键, 值: 稿值, 带回: (v) => set稿值((d) => ({ ...d, ...v })) });
@@ -29,8 +32,10 @@ function RefundForm({ projectId, 可退, 变更们, 草稿键, 关 }: { projectI
     set忙(true);
     set错(null);
     try {
-      const r = await 发起退款Action(projectId, { paymentId: 选中!.paymentId, amount: 稿值.amount, currency: 选中!.currency, reason: 稿值.reason, contractChangeId: 稿值.contractChangeId });
-      if (r.ok) { 稿.存好了(); set成了(true); } else set错(r.error ?? 没说原因);
+      const 交 = { paymentId: 选中!.paymentId, amount: 稿值.amount, currency: 选中!.currency, reason: 稿值.reason, contractChangeId: 稿值.contractChangeId };
+      const r = await 问同款退款再记(问后果, (照记) => 发起退款Action(projectId, 照记 ? { ...交, 照记 } : 交));
+      if (!r) set错(没登记话);
+      else if (r.ok) { 稿.存好了(); set成了(true); } else set错(r.error ?? 没说原因);
       刷新();
     } catch (e) {
       set错(给人看的错(e, 没说原因, "保存"));
@@ -50,10 +55,11 @@ function RefundForm({ projectId, 可退, 变更们, 草稿键, 关 }: { projectI
           onChange={(v?: string) => 改({ contractChangeId: v ?? null })} options={变更们.map((c) => ({ value: c.id, label: c.名 }))} />
       )}
       <div className="rf-acts">
-        <Button type="primary" loading={忙} disabled={!选中 || 金额认不出(稿值.amount) || !稿值.amount || !稿值.reason.trim()} onClick={登记}>登记退款</Button>
         <Button onClick={() => { 稿.丢掉(); 关(); }}>返回</Button>
+        <Button type="primary" loading={忙} disabled={!选中 || 金额认不出(稿值.amount) || !稿值.amount || !稿值.reason.trim()} onClick={登记}>登记退款</Button>
       </div>
       {错 && <div role="alert" className="fin-err">{错}</div>}
+      {后果框}
     </div>
   );
 }

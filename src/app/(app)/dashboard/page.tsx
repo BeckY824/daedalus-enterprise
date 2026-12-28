@@ -1,17 +1,14 @@
 import { prisma } from "@/lib/prisma";
-import { 可选渠道条件, 主渠道入口们 } from "@/lib/enterprise/channel-main";
-import { 渠道触点们 } from "@/lib/enterprise/touchpoint";
 import { requireUser } from "@/lib/auth";
 import { 自动掉公海, 客户总数 } from "@/lib/pool-db";
 import { 公海超时收回 } from "@/lib/project/db";
 import { llmEnabled, listModelOptions } from "@/lib/llm";
-import { 唯一负责人, 负责人候选 } from "@/lib/owners";
-import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
-import { dayjs, 成员选项, 带暂停 } from "@/lib/utils";
-import { 暂停置灰话们除 } from "@/lib/enterprise/leave-manual-assign";
+import { 唯一负责人 } from "@/lib/owners";
+import { dayjs } from "@/lib/utils";
 import { getBusiness } from "@/lib/business";
 import { statusLabel, 外贸订单 } from "@/lib/business-config";
 import { loadWatchlistPage } from "@/lib/sentinel-data";
+import { 取新线索卡数据 } from "@/lib/enterprise/new-lead-card-data";
 import HomeChat, { type Suggestion } from "./HomeChat";
 import StartCard from "./StartCard";
 import { 读对话 } from "./threads";
@@ -32,7 +29,6 @@ import { 不能当负责人 } from "@/lib/owners";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import NoAiHome from "./NoAiHome";
 import VerifyInbox from "../projects/VerifyInbox";
-import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 数新线索, 数待分配 } from "@/lib/project/list";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
@@ -40,7 +36,7 @@ import { 我的跟进点阵 } from "./dots-actions";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 是管理层, 有业务角色, 被新建限角色拦, 角色不能新建话, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 是管理层, 有业务角色, 被新建限角色拦, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 我能放弃的 } from "@/lib/enterprise/lead-giveup";
 import GiveUpHomeTodo from "./GiveUpHomeTodo";
 import { 提醒话们 } from "./home-todo-text";
@@ -165,45 +161,16 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
     */
     // 企业版：卡上分配方式、项目负责人和「新建项目」同一套（11-04 用户：首页录入要和新建项目 / 新建客户一致）
     const 企 = 企业版();
-    const [models, 学员数, 线索数, myPlans, 没做完的待办, 卡, 渠道, 规则, 候选, 分配, 待办到期] = await Promise.all([
+    const [models, 学员数, 线索数, myPlans, 没做完的待办, 卡, 新线索, 待办到期] = await Promise.all([
       listModelOptions(),
       客户总数(),
       数新线索(),
       prisma.followPlan.count({ where: { ownerId: user.id, done: false } }),
       prisma.task.count({ where: { ownerId: user.id, done: false } }),
       数首页卡(user),
-      // 企业版里只有主渠道（没有子渠道）的也列：名字就是主渠道名，确认时落成子渠道名留空的那条渠道（apply.ts）
-      Promise.all([prisma.channel.findMany({ where: 可选渠道条件, select: { id: true, name: true } }), 企 ? 主渠道入口们() : []])
-        .then(([a, b]) => 名字打过码([...a, ...b.map((m) => ({ id: m.id, name: m.name }))].sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0)))), // 历史渠道（P-渠道-06）、主渠道停用了的子渠道（P-渠道-13）新数据不能选，AI 卡也不列
-      生效组织规则(),
-      企 ? 负责人候选() : null,
-      企 ? 新建分配方式数据(user) : null,
+      取新线索卡数据(user), // 和右侧面板同一份（T-1380）
       数本人到期(user.id),
     ]);
-    const 新建组织 = await 权限组织();
-    const 不能新建话 = 只看的人(新建组织, user.id) ? 只看某人话 : 被新建限角色拦(user, 新建组织) ? 角色不能新建话 : null;
-    // 卡上负责人下拉把暂停接收的人置灰写原因（T-0384；自己不灰）
-    const 暂停话们 = 企 ? await 暂停置灰话们除(user.id) : {};
-    const 新线索企业格 = 候选 && 分配
-      ? {
-          成员: 候选.some((u) => u.id === user.id) ? 成员选项(带暂停(候选, 暂停话们)) : [...成员选项(带暂停(候选, 暂停话们)), { value: user.id, label: user.name }],
-          分配方式们: 分配.分配方式们,
-          默认分配方式: 分配.默认分配方式,
-          是销售: 分配.是销售,
-          按区域: 分配.按区域,
-          本人线: 分配.本人线,
-          // 指定给自己 = 记在自己名下（服务端不查参与状态），也列
-          可指定: [...分配.可指定, user.id],
-          暂停可指定: 分配.暂停可指定,
-          指定候选表: 分配.指定候选表,
-          暂停候选表: 分配.暂停候选表,
-          我id: user.id,
-          // 市场判定（E-951）：开关开着的市场成员才有，卡上分配方式多摆「终止」（不再摆合不合格，Even 12-18）
-          ...(分配.市场判定 ? { 市场判定: true } : {}),
-          // 新建客户限角色开着、角色不够：新线索卡不让确认（1212A-71）
-          ...(不能新建话 ? { 不能新建: 不能新建话 } : {}),
-        }
-      : undefined;
     return (
       <HomeChat
         会话={对话}
@@ -228,9 +195,7 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
         提醒话们={话}
         待办数={myPlans + 没做完的待办}
         待办到期={待办到期}
-        渠道名们={[...渠道.map((c) => c.name), /* 渠道触点（P-渠道-08）也能选：主渠道留空、记触点（apply.ts） */ ...渠道触点们.filter((x) => !渠道.some((c) => c.name === x))]}
-        要下一步={规则.超时回收.开}
-        新线索企业={新线索企业格}
+        {...新线索}
         空库={学员数 === 0 && 线索数 === 0 && myPlans === 0 && 没做完的待办 === 0}
         指标卡={卡}
         点阵取={我的跟进点阵}

@@ -13,6 +13,7 @@ export type 评级展示 = { 级: 级; 分: number; 理由?: string; 依据: 依
 export function 评级卡({ 评级 }: { 评级: 评级展示 }) {
   return (
     <div className="pool-rate-card">
+      {评级.理由 && <div>{评级.理由}</div>}
       <div><b>{评级.分} 分</b>（满分 100）</div>
       {评级.依据.map((x, i) => (
         <div key={i}>{x.项}{x.项 === "封顶" ? "" : ` ${x.分} 分`}：{x.话}</div>
@@ -26,7 +27,7 @@ export function 评级卡({ 评级 }: { 评级: 评级展示 }) {
 /** 带理由：只有公海列表给；详情页头那一行不换行、超出就藏，摆整句会把「领取」挤没 */
 export default function PoolRatingChip({ 评级, 带理由 }: { 评级?: 评级展示; 带理由?: boolean }) {
   if (!评级) return null;
-  // 理由是算分时给的固定说法，不带金额、不引沟通原话；放不下省略号、悬停看全
+  // 理由是算分时给的固定说法，不带金额、不引沟通原话；列表里最多两行，小卡第一行也写
   return (
     <>
     <Popover content={<评级卡 评级={评级} />} trigger={["hover", "click"]} placement="bottomLeft">

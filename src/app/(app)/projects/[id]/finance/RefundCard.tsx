@@ -83,18 +83,18 @@ export default function RefundCard({ projectId, 数据 }: { projectId: string; �
           {稿.提示}
           <Input aria-label={原因框名[框.类]} placeholder={原因框名[框.类]} maxLength={200} value={稿值.reason} onChange={(e) => 改({ reason: e.target.value })} />
           <div className="rf-acts">
-            <Button type="primary" loading={忙 === r.id} disabled={!稿值.reason.trim()} onClick={() => 交原因(框.类, r.id)}>{框.类 === "撤销" ? "撤销确认" : 框.类}</Button>
             <Button onClick={收}>返回</Button>
+            <Button type="primary" loading={忙 === r.id} disabled={!稿值.reason.trim()} onClick={() => 交原因(框.类, r.id)}>{框.类 === "撤销" ? "撤销确认" : 框.类}</Button>
           </div>
         </div>
       ) : (
         !看 && (r.能确认 || r.能撤回 || r.能撤销) && (
           <div className="rf-acts">
-            {r.能确认 && <Button size="small" type="primary" loading={忙 === r.id} onClick={() => 办(r.id, () => 确认退款(r.id))}>确认退款 {金额(r.amount, r.currency)}</Button>}
             {r.能退回 && <Button size="small" onClick={() => 开({ 类: "退回", id: r.id })}>退回</Button>}
             {r.能作废 && <Button size="small" onClick={() => 开({ 类: "作废", id: r.id })}>作废</Button>}
             {r.能撤回 && <Button size="small" type="link" loading={忙 === r.id} onClick={() => 办(r.id, () => 撤回退款Action(r.id))}>撤回</Button>}
             {r.能撤销 && <Button size="small" onClick={() => 开({ 类: "撤销", id: r.id })}>撤销确认</Button>}
+            {r.能确认 && <Button size="small" type="primary" loading={忙 === r.id} onClick={() => 办(r.id, () => 确认退款(r.id))}>确认退款 {金额(r.amount, r.currency)}</Button>}
           </div>
         )
       )}
@@ -106,7 +106,7 @@ export default function RefundCard({ projectId, 数据 }: { projectId: string; �
     <Card size="small" title="退款" data-testid="refund-card">
       {取消 && (
         <div className="rf-item" data-testid="refund-cancel">
-          <div className="rf-line">{取消.已核 ? `订单已取消 · ${取消.留下 == null ? "没约定留下金额" : 取消.留下 === 0 ? "约定一分不留" : `留下 ${金额(取消.留下, 取消.币)}`}` : "待核取消"}</div>
+          <div className="rf-line">{取消.已核 ? `${取消.丢单 ? "项目已丢单" : "订单已取消"} · ${取消.留下 == null ? "没约定留下金额" : 取消.留下 === 0 ? "约定一分不留" : `留下 ${金额(取消.留下, 取消.币)}`}` : 取消.丢单 ? "项目已丢单 · 待核" : "待核取消"}</div>
           {框?.类 === "取消" ? (
             <div className="fin-ask-form" data-testid="refund-form">
               {稿.提示}
@@ -114,8 +114,8 @@ export default function RefundCard({ projectId, 数据 }: { projectId: string; �
               {取消.能确认 && <div className="muted">确认后这单应收只按留下的金额算；项目改回进行中就恢复</div>}
               {清问 && <div role="status">{稿值.amount == null ? "清掉后就是没约定留下金额，再点一次" : "这单一分不留，再点一次"}</div>}
               <div className="rf-acts">
-                <Button type="primary" loading={忙 === "取消"} disabled={金额认不出(稿值.amount)} onClick={交取消}>{取消.能确认 ? "确认取消" : "保存"}</Button>
                 <Button onClick={收}>返回</Button>
+                <Button type="primary" loading={忙 === "取消"} disabled={金额认不出(稿值.amount)} onClick={交取消}>{取消.能确认 ? "确认取消" : "保存"}</Button>
               </div>
             </div>
           ) : (

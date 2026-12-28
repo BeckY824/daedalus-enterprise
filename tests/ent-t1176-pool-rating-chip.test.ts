@@ -28,5 +28,6 @@ describe("认领评级章", () => {
     const t = 字(renderToStaticMarkup(createElement(评级卡, { 评级 })));
     for (const s of ["52 分", "能联系上 0 分：没有联系方式", "封顶：最高给到 B", "先核对", "只作参考"]) expect(t).toContain(s);
     expect(t).not.toContain("封顶 0 分");
+    expect(字(renderToStaticMarkup(createElement(评级卡, { 评级: { ...评级, 理由: "没有联系方式" } }))).startsWith("没有联系方式52 分")).toBe(true);
   });
 });

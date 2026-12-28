@@ -212,7 +212,7 @@ function 数件() {
     ["已作废的平台批次（作废也改不回）", 件(`SELECT COUNT(*) AS n FROM "EntPlatformSettle" WHERE "voidedAt" IS NOT NULL`)],
     ["已放行 / 已发出的发货单", 发货(`"status" IN ('已放行', '已安排', '已发货', '已签收')`)],
     ["已生效的改合同（项目金额已变）", 件(`SELECT COUNT(*) AS n FROM "EntContractChange" WHERE "status" = '已生效'`)],
-    ["发货带动过节点推进（次）", 件(`SELECT COUNT(*) AS n FROM "AuditLog" WHERE "entity" = 'Project' AND "action" = 'shipment-push'`)],
+    ["发货带动过节点推进（次）", 件(`SELECT COUNT(*) AS n FROM "AuditLog" WHERE "entity" = 'Project' AND "action" = 'shipment-push' AND instr("detail", '"到":') > 0`)],
     ["红字发票", 件(`SELECT COUNT(*) AS n FROM "EntProjectInvoice" WHERE "amount" < 0 AND "voidedAt" IS NULL`)],
     ["已确认退款", 件(`SELECT COUNT(*) AS n FROM "EntRefund" WHERE "status" = '已确认'`)],
     ["低价成交记录", 件(`SELECT COUNT(*) AS n FROM "EntPriceLog" WHERE "kind" = '低价'`)],

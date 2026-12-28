@@ -35,6 +35,7 @@ import { wouldLoseLastAdmin } from "./last-admin";
 import { recordAudit } from "@/lib/audit";
 import { 读令牌, 生成令牌, 撤销令牌 } from "@/lib/mcp/token";
 import { MCP地址 } from "@/lib/mcp/address";
+import { 停用删钥匙, 停用带钥匙话 } from "@/lib/mcp/ent-keys";
 import { multiTenant } from "@/lib/tenant/context";
 import { resolveCurrentTenant } from "@/lib/tenant/resolve";
 import { 配账号, 改密码 as 改控制面密码, 核对密码, 撤成员, 复成员, 是创建者 } from "@/lib/tenant/members";
@@ -396,6 +397,7 @@ export async function deactivateUser(id: string, transferToId: string, 方式: �
   const 记分配 = await 规则开着("线索分配");
   // 函数式事务：数组式在托管版的工作区代理下会抛错，而且抛之前已经写了（2026-10-02 排查 A3）。
   // 分拣也放在事务里：清点到写完之间有人改了负责人，不会漏转、错转。一个人名下一两百条，给足时间
+  let 删了钥匙 = false;
   const 转走了 = await prisma.$transaction(async (tx) => {
     const 分 = await 停用分拣(tx, id, 方式, 企业版());
     const 项目 = await 离职转给接手人(tx, 分, id, transferToId, me.id, 记分配);
@@ -403,6 +405,8 @@ export async function deactivateUser(id: string, transferToId: string, 方式: �
     // 企业版卡点：他手上没解决的转给接手人待接受；项目进了公海的回看板（跟着项目走）
     await 交接卡点(tx, id, transferToId, me.id, 分.进公海项目);
     await tx.user.update({ where: { id }, data: { active: false } });
+    // 停用就删掉 TA 的外部 AI 工具钥匙，重新启用要自己再生成（T-1029）
+    删了钥匙 = await 停用删钥匙(tx, id);
     const { 订单项目: _, ...记 } = 分;
     return { ...记, 项目 };
   }, { timeout: 30_000 });
@@ -422,7 +426,7 @@ export async function deactivateUser(id: string, transferToId: string, 方式: �
       `${转走了.客户.length} 位客户、${转走了.商机.length} 个进行中商机、${转走了.计划.length + 转走了.待办.length} 条没完成的计划和待办、` +
       `${转走了.线索.length} 条线索、${转走了.渠道.length} 个渠道` + (转走了.项目.length ? `、${转走了.项目.length} 个项目` : "") +
       (方式 === "公海" ? `；${进公海} 位客户退回公海` + (转走了.进公海项目.length ? `、${转走了.进公海项目.length} 个项目退回线索公海` : "") : "") +
-      "（历史业绩不动）",
+      "（历史业绩不动）" + (删了钥匙 ? 停用带钥匙话 : ""),
     // 转交时详情和开关加入前一字不差（差分测试逐字段比）；只有放进公海才多记方式和进公海的清单
     detail: 方式 === "公海"
       ? { userId: id, transferToId, 方式, 转走了 }
@@ -467,6 +471,7 @@ async function 离职原地不动(me: Awaited<ReturnType<typeof requireUser>>, i
     return { ok: false as const, error: "这位成员的离职交接还在等接手人确认：先在客户页「交接中」里撤回，再重新办" };
   }
   let 分: Awaited<ReturnType<typeof 停用分拣>>;
+  let 删了钥匙 = false;
   let 真停了 = false, 作废了: Awaited<ReturnType<typeof 停用作废转让>> = [];
   try {
     分 = await prisma.$transaction(async (tx) => {
@@ -477,6 +482,7 @@ async function 离职原地不动(me: Awaited<ReturnType<typeof requireUser>>, i
       // 带「还在职」条件改：连点两次、两人同时停用，只有真停掉的那次发通知、记日志
       真停了 = (await tx.user.updateMany({ where: { id, active: true }, data: { active: false } })).count === 1;
       作废了 = await 停用作废转让(tx, id, me.id);
+      if (真停了) 删了钥匙 = await 停用删钥匙(tx, id);
       if (原有 && !有人能管设置(await 读组织于(tx))) throw new 留一位系统管理员错(留一位系统管理员话);
       return 分;
     }, { timeout: 30_000, maxWait: 15_000 });
@@ -491,7 +497,7 @@ async function 离职原地不动(me: Awaited<ReturnType<typeof requireUser>>, i
   const 项目 = (await getBusiness()).projectMode === true ? 分.项目.length : 0;
   await recordAudit({
     user: me, action: "deactivate", entity: "User", entityId: id,
-    summary: `停用成员「${被停.name}」：名下 ${分.客户.length} 位客户` + (项目 ? `、${项目} 个项目` : "") + "原地不动（负责人仍是 TA），到「离职交接」里交给接手人" + (作废了.length ? `；${作废了.length} 笔没确认的转让作废` : ""),
+    summary: `停用成员「${被停.name}」：名下 ${分.客户.length} 位客户` + (项目 ? `、${项目} 个项目` : "") + "原地不动（负责人仍是 TA），到「离职交接」里交给接手人" + (作废了.length ? `；${作废了.length} 笔没确认的转让作废` : "") + (删了钥匙 ? 停用带钥匙话 : ""),
     detail: { userId: id, ...(作废了.length ? { 作废转让: 作废了.map((h) => h.id) } : {}), 原地不动: { 客户: 分.客户.length, 项目, 商机: 分.商机.length, 线索: 分.线索.length, 渠道: 分.渠道.length } },
   });
   await 旧转让作废通知(作废了, id, me.id);
@@ -914,7 +920,8 @@ export async function 查MCP接入(): Promise<{
   令牌: string | null;
 }> {
   const me = await requireUser();
-  const 可用 = !multiTenant();
+  // 企业版没有共用令牌了（T-1029，每人一把钥匙，见 mcp-actions.ts）
+  const 可用 = !multiTenant() && !企业版();
   if (!可用 || !(await 本机说了算(me))) return { 可用: false, 已开: false, 地址: "", 令牌: null };
   const t = await 读令牌();
   return { 可用: true, 已开: Boolean(t), 地址: MCP地址(), 令牌: t?.token ?? null };
@@ -924,6 +931,7 @@ export async function 开启MCP(): Promise<{ ok: true; 令牌: string; 地址: s
   const me = await requireUser();
   if (multiTenant()) return { ok: false, error: "托管版不提供 MCP 接口" };
   if (!(await 本机说了算(me))) return { ok: false, error: "只有管理员能开这个口子" };
+  if (企业版()) return { ok: false, error: "这个版本改成每人一把钥匙了：到「设置 → 个人资料 → 接外部 AI 工具」里生成" };
   const t = await 生成令牌(me.id);
   await recordAudit({ user: me, action: "update", entity: "Setting", entityId: "mcpToken", summary: "生成了 MCP 接入令牌（旧的同时作废）" });
   return { ok: true, 令牌: t.token, 地址: MCP地址() };
@@ -931,7 +939,7 @@ export async function 开启MCP(): Promise<{ ok: true; 令牌: string; 地址: s
 
 export async function 关闭MCP(): Promise<{ ok: boolean }> {
   const me = await requireUser();
-  if (multiTenant() || !(await 本机说了算(me))) return { ok: false };
+  if (multiTenant() || !(await 本机说了算(me)) || 企业版()) return { ok: false };
   await 撤销令牌();
   await recordAudit({ user: me, action: "update", entity: "Setting", entityId: "mcpToken", summary: "关掉了 MCP 接入（令牌已撤销）" });
   return { ok: true };

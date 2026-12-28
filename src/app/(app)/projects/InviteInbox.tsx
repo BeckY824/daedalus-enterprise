@@ -12,6 +12,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { 点开即读 } from "@/lib/enterprise/notice-seen";
 import { WhyOff } from "@/components/SchemeC";
+import { useFocusFlash } from "@/lib/use-focus-flash";
 
 const 名样式: React.CSSProperties = { flex: "1 1 240px", minWidth: 0 };
 const 灰字样式: React.CSSProperties = { color: "var(--text-muted)", marginLeft: 8 };
@@ -37,6 +38,7 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
   const [错, set错] = useState<Record<string, string>>({});
   const 记错 = (id: string, 话: string | null) => set错((m) => { const n = { ...m }; if (话) n[id] = 话; else delete n[id]; return n; });
   const [收起的, set收起的] = useState<ReadonlySet<string>>(() => new Set());
+  useFocusFlash((v) => (v.startsWith("invite:") ? `[data-focus="${CSS.escape(v)}"]` : null));
   const 摆着 = 邀请们.filter((r) => !收起的.has(r.id));
   const 申请摆着 = 申请们.filter((r) => !收起的.has(r.id));
   if (!摆着.length && !申请摆着.length) return null;
@@ -114,7 +116,7 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
     {!!摆着.length && (
     <Card title={`待我回的项目组邀请（${摆着.length}）`} size="small" className="wmod proj-inbox">
       {摆着.map((r) => (
-        <div key={r.id} className="proj-inbox-row">
+        <div key={r.id} data-focus={`invite:${r.projectId}`} className="proj-inbox-row">
           <span style={{ flex: "1 1 240px", minWidth: 0 }}>
             <b>{r.项目}</b>
             <span style={{ color: "var(--text-muted)", marginLeft: 8 }}>项目负责人 {r.负责人} · {r.邀请人} 邀请 · {fmtDate(r.createdAt)}</span>

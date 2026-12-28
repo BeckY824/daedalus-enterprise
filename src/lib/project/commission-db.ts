@@ -10,6 +10,7 @@
  * 不是企业版：每个动作直接拦、一行不写；读一律 null；赢单挂钩什么都不做
  */
 import { 只有总管理能改话 } from "./commission-rate-words";
+import { 是导入单不计 } from "./commission-import-skip";
 import { 底价名, 结算底价名 } from "./settle-names";
 import { randomUUID } from "node:crypto";
 import { 是币种, 金额 as 金额格式 } from "@/lib/currency";
@@ -34,7 +35,7 @@ import { 补固定名下, type 补固定条 } from "./commission-autofix";
 import { 格of, 读对象, 费用没填话, 公式没固定话, 底价视同, 按公式算, 读公式卡数, 读按人公式, 读某人公式, type 公式项目改, type 缺费项 } from "./commission-formula-calc";
 import { 公式引用, 看到的版本of, type 存的公式 } from "./commission-formula";
 import { 取档汇率, 固定行算式, 固定行算式合计, 清固定列, 写回按人设置 } from "./commission-tiers-db";
-import {
+import { 提成负责人, 读分配快照, 快照分配, 记分配快照, 固定提成币种,
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成, 底价对我隐藏 as 底价对我隐藏纯, 有效底价, 显示底价,
   看到的溢价对得上, 会冲掉公式, 提成公式键, 档一样, type 结算口径, type 结算金额实际, type 有效比例, type 提成算式,
@@ -64,6 +65,11 @@ export function 能配每人提成比例(me: 谁, org: 组织 | null): boolean {
  *  没设业务角色的 = 不能改（11-01 起不按账号角色推） */
 export function 能更正提成(me: 谁, org: 组织 | null): boolean {
   return !!org && !!org.成员.get(me.id)?.角色们.includes("director");
+}
+
+/** 改分配 = 能改提成；固定后项目换了人的，分的是原负责人那一份，新负责人不能动，只有总管理（T-1291） */
+export function 能改分配(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, org: 组织 | null, 归: string): boolean {
+  return 归 === p.ownerId ? 能改提成(me, p, org) : 能改提成比例(me, org);
 }
 
 /** 填 / 改项目底价：只有项目负责人（不在公海），老板、总管理员也不代填（10-26 定） */
@@ -101,8 +107,9 @@ export const 销售教练能看提成 = false;
 
 /** 看提成卡：能改的人、已进组的组员、负责人的直属 / 虚线上级、总管理和管理员（看全部，管理员只读，财务是只读管理员，T-0723 起同样看得到：E-1513 覆盖 E-593 / E-618 里「财务不看提成」那半）。
  *  11-01 起只认业务角色，账号是主管不再能看全部。销售教练按 销售教练能看提成（默认看不到） */
-export function 能看提成(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, 在组: ReadonlySet<string>, org: 组织 | null): boolean {
+export function 能看提成(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, 在组: ReadonlySet<string>, org: 组织 | null, /** 提成负责人()：固定时记下的那位和他的上级同样看得到（T-1291） */ 归: string = p.ownerId): boolean {
   if (!销售教练能看提成 && 是教练(me, org)) return false;
+  if (归 !== p.ownerId && (me.id === 归 || (!!org && (直属上级of(org, 归) === me.id || 虚线上级of(org, 归) === me.id)))) return true;
   if (能改提成(me, p, org) || me.id === p.ownerId || 在组.has(me.id) || 能看全部(me, org) || 只读按线(me, org) || 管理员看全部(me, org)) return true;
   return !!org && (直属上级of(org, p.ownerId) === me.id || 虚线上级of(org, p.ownerId) === me.id);
 }
@@ -439,7 +446,9 @@ export async function 更正实际提成(me: 谁, projectId: string, 金额: unk
     const 前 = c.fixedTotal;
     if (前 === 后) return { ok: true as const, 变了: false };
     // 不改 updatedById：它只记底价是谁填的（财务能写底价 靠它）；谁更正的在操作日志里
-    await tx.entCommission.update({ where: { projectId: p.id }, data: { fixedTotal: 后 } });
+    const 快 = 读分配快照(c);
+    const 照 = 快 && 快照分配(快);
+    await tx.entCommission.update({ where: { projectId: p.id }, data: { fixedTotal: 后, ...(快 && 照 ? { fixedShares: 记分配快照(后, 提成负责人(p.ownerId, c), 照.分, 照.在组) } : {}) } });
     return { ok: true as const, 变了: true, 前, 后, 原因: 说, name: p.name, customerId: p.customerId };
   });
 }
@@ -454,17 +463,21 @@ export async function 存提成分配(me: 谁, projectId: string, 分: 分配): 
   return 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目字段of() });
     if (!p) return 项目不在;
-    if (!能改提成(me, p, org)) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : "只有项目负责人或总管理能改提成分配" };
+    const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedOwnerId: true, fixedTotal: true, fixedShares: true } });
+    const 归 = 提成负责人(p.ownerId, c);
+    const 快 = 读分配快照(c), 照 = 快 && 快照分配(快);
+    if (!能改分配(me, p, org, 归)) return { ok: false as const, error: 归 !== p.ownerId ? "这单提成已固定、负责人换过，分配请总管理改" : p.pooledAt ? "这个项目在公海里，先领取再改" : "只有项目负责人或总管理能改提成分配" };
     if (!分 || typeof 分 !== "object" || Array.isArray(分)) return { ok: false as const, error: "分配的格式不对，刷新再试" };
-    if (Object.hasOwn(分, p.ownerId)) return { ok: false as const, error: "项目负责人自己不用分，剩下的都归项目负责人" };
+    if (Object.hasOwn(分, 归)) return { ok: false as const, error: "项目负责人自己不用分，剩下的都归项目负责人" };
     const 问题 = 分配问题(分);
     if (问题) return { ok: false as const, error: 问题 };
     const 后: 分配 = {};
     for (const [uid, v] of Object.entries(分)) if (v > 0) 后[uid] = 两位(v);
     const 在组 = new Set((await tx.projectMember.findMany({ where: { projectId: p.id, inviteStatus: "JOINED" }, select: { userId: true } })).map((m) => m.userId));
-    if (Object.keys(后).some((uid) => !在组.has(uid))) return { ok: false as const, error: "只能分给已经进组（同意了邀请）的组员，刷新看看" };
+    // 固定时就在分配里的人，退组了也还能留着、改他那份
+    if (Object.keys(后).some((uid) => !在组.has(uid) && !照?.在组.has(uid))) return { ok: false as const, error: "只能分给已经进组（同意了邀请）的组员，刷新看看" };
     const 旧 = await tx.entCommissionSplit.findMany({ where: { projectId: p.id } });
-    const 前: 分配 = Object.fromEntries(旧.map((s) => [s.userId, s.percent]));
+    const 前: 分配 = Object.fromEntries((照?.分 ?? 旧).map((s) => [s.userId, s.percent]));
     const 一样 = Object.keys(前).length === Object.keys(后).length && Object.entries(后).every(([uid, v]) => 前[uid] === v);
     if (一样) return { ok: true as const, 变了: false };
     await tx.entCommissionSplit.deleteMany({ where: { projectId: p.id, userId: { notIn: Object.keys(后) } } });
@@ -475,16 +488,17 @@ export async function 存提成分配(me: 谁, projectId: string, 分: 分配): 
         update: { percent, setById: me.id },
       });
     }
-    return { ok: true as const, 变了: true, 前, 后, name: p.name, customerId: p.customerId, ownerId: p.ownerId };
+    if (快 && c) await tx.entCommission.update({ where: { projectId: p.id }, data: { fixedShares: 记分配快照(c.fixedTotal, 归, Object.entries(后).map(([userId, percent]) => ({ userId, percent })), new Set(Object.keys(后))) } });
+    return { ok: true as const, 变了: true, 前, 后, name: p.name, customerId: p.customerId, ownerId: 归 };
   });
 }
 
 /** 预演用（核对表导入 T-0576）：当成结算已确认、按这几个数算。会取汇率 = 写入时会先自动取赢单日汇率的那个币种，缺汇率先当成取得到 */
 export type 固定假设 = { settleAmount: number | null; settleCurrency: string | null; basePrice: number | null; basePriceCurrency: string | null; 会取汇率?: string | null; 项目改?: 公式项目改 };
-type 固定列 = { fixedAt: Date; fixedDeal: number; fixedBase: number | null; fixedRateBase: number | null; fixedRatePremium: number | null; fixedTotal: number; fixedMode?: string; fixedRateAmount?: number | null; fixedCurrency?: string; fixedPremiumTiers: string | null; fixedTierFxRate: number | null; fixedFormula?: string };
+type 固定列 = { fixedAt: Date; fixedOwnerId: string; fixedDeal: number; fixedBase: number | null; fixedRateBase: number | null; fixedRatePremium: number | null; fixedTotal: number; fixedMode?: string; fixedRateAmount?: number | null; fixedCurrency?: string; fixedPremiumTiers: string | null; fixedTierFxRate: number | null; fixedFormula?: string };
 
 /** 此刻固定会写进去什么，不会固定就回原因。只读：固定实际提成 和核对表预演都走这里，不另写一份判断。试公式 = 保存前试算：当负责人已经按这条公式提成。人核过 = 财务确认结算、保存公式：公式用到的费用空着按 0；别的都是系统自己补，没人核对，空着就先不固定（T-0699） */
-export async function 算固定(tx: Prisma.TransactionClient, projectId: string, 此刻?: Date, 设?: 固定假设, 试公式?: 存的公式, 人核过 = !!试公式): Promise<{ 数据: 固定列; /** 公式用到、空着按 0 算的费用 */ 缺费?: 缺费项[] } | { 因: string }> {
+export async function 算固定(tx: Prisma.TransactionClient, projectId: string, 此刻?: Date, 设?: 固定假设, 试公式?: 存的公式, 人核过 = !!试公式, 这次是导入?: boolean): Promise<{ 数据: 固定列; /** 公式用到、空着按 0 算的费用 */ 缺费?: 缺费项[] } | { 因: string }> {
   const 有 = await tx.entCommission.findUnique({ where: { projectId } });
   if (有?.fixedAt) return { 因: 没固定原因.已固定 };
   const c = 设 ? 设 : 有;
@@ -501,6 +515,7 @@ export async function 算固定(tx: Prisma.TransactionClient, projectId: string,
   if (p.result === 异常结局) return { 因: 没固定原因.异常 };
   // 提成已线下结清（E-564，commission-offline.ts）：不在系统计提，底价照存、不固定；待判定（E-566）：结清时由销售管理选线下还是系统算，在那之前也不固定、不按默认比例算，底价照填
   if (p.commissionOfflineSettledAt || p.commissionOfflinePendingAt) return { 因: p.commissionOfflineSettledAt ? 没固定原因.线下结清 : 没固定原因.待判定 };
+  if (这次是导入 ?? await 是导入单不计(tx, projectId)) return { 因: 没固定原因.导入单 };
   // 成交金额 = 订单展示金额（合同金额优先，空才用金额；进订单这一刻项目已是订单阶段）
   const 成交 = 订单展示金额({ ...p, phase: "订单" }, 开);
   // 固定时刻不早于确认时刻：调用方的「现在」在排队写库之前就取了，补底价排在确认之后落库时它可能比确认时刻早几毫秒，撤销确认靠「固定时刻 >= 确认时刻」认「因这次确认才固定」，早了会被误当成上线前已固定
@@ -510,13 +525,13 @@ export async function 算固定(tx: Prisma.TransactionClient, projectId: string,
   if (口.口径 === "结算金额") {
     // 结算金额口径（T-0497）：成交金额 × 他的结算金额比例，不用底价；没配比例 / 成交金额没填 = 不固定（待配比例），配好后下次进来再固定
     const 算 = 算结算金额提成(成交.数, 口.结算金额比例);
-    return 算 ? { 数据: { fixedAt, fixedDeal: 算.成交金额, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: 算.合计, fixedMode: "结算金额", fixedRateAmount: 算.结算金额比例, fixedCurrency: 成交.币种, fixedPremiumTiers: null, fixedTierFxRate: null } } : { 因: 没固定原因.待配比例 };
+    return 算 ? { 数据: { fixedAt, fixedOwnerId: p.ownerId, fixedDeal: 算.成交金额, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: 算.合计, fixedMode: "结算金额", fixedRateAmount: 算.结算金额比例, fixedCurrency: 成交.币种, fixedPremiumTiers: null, fixedTierFxRate: null } } : { 因: 没固定原因.待配比例 };
   }
   if (口.口径 === "公式") {
     // 自定义公式（T-0699）：算不出就不固定、说原因，绝不落进下面两段算法；固定时把当时各项的值、比例、上下限、汇率存成快照
     const 算 = await 按公式算(tx, 口.公式 ?? null, { id: projectId, phase: "订单", 成交, 底价行: c, 会取汇率: 设?.会取汇率, 改: 设?.项目改 });
     if (!算.ok) return { 因: 公式没固定话(算) }; if (算.缺费 && !人核过) return { 因: 费用没填话(算.缺费) };
-    return { 数据: { fixedAt, fixedDeal: 成交.数, fixedBase: 公式引用(算.快照).用底价 ? 有效底价(c?.basePrice) : null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: 算.快照.合计, fixedMode: "公式", fixedRateAmount: null, fixedCurrency: 成交.币种, fixedPremiumTiers: null, fixedTierFxRate: null, fixedFormula: JSON.stringify(算.快照) }, ...(算.缺费 ? { 缺费: 算.缺费 } : {}) };
+    return { 数据: { fixedAt, fixedOwnerId: p.ownerId, fixedDeal: 成交.数, fixedBase: 公式引用(算.快照).用底价 ? 有效底价(c?.basePrice) : null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: 算.快照.合计, fixedMode: "公式", fixedRateAmount: null, fixedCurrency: 成交.币种, fixedPremiumTiers: null, fixedTierFxRate: null, fixedFormula: JSON.stringify(算.快照) }, ...(算.缺费 ? { 缺费: 算.缺费 } : {}) };
   }
   const 底价 = 有效底价(c?.basePrice); if (!c || 底价 == null) return { 因: 没固定原因.没底价 }; // 底价口径：这时才要底价（每人选开着、没底价的在这里退出）
   // 底价的币种和现在的成交币种不同（旧数据按金额币种填、合同币种另有；或填后改了合同币种）：不固定，提成卡提示按合同币种重填底价
@@ -527,13 +542,17 @@ export async function 算固定(tx: Prisma.TransactionClient, projectId: string,
   const 档汇率 = await 取档汇率(tx, { id: projectId, phase: "订单" }, 比例, 成交.币种, 成交.数, 底价) ?? (设?.会取汇率 === 成交.币种 ? 1 : null); // 1 只为判会不会固定，预演不用算出来的数
   const 算 = 算提成(成交.数, 底价, 比例, 档汇率);
   if (!算) return { 因: `缺 ${成交.币种} 的${没固定原因.缺赢单汇率.slice(1)}` };
-  return { 数据: { fixedAt, fixedDeal: 算.成交金额, fixedBase: 算.项目底价, fixedRateBase: 比例.底价比例, fixedRatePremium: 比例.溢价比例, fixedTotal: 算.合计, fixedPremiumTiers: 比例.溢价分档 ? JSON.stringify(比例.溢价分档) : null, fixedTierFxRate: 算.档汇率 ?? null } };
+  return { 数据: { fixedAt, fixedOwnerId: p.ownerId, fixedDeal: 算.成交金额, fixedBase: 算.项目底价, fixedRateBase: 比例.底价比例, fixedRatePremium: 比例.溢价比例, fixedTotal: 算.合计, fixedPremiumTiers: 比例.溢价分档 ? JSON.stringify(比例.溢价分档) : null, fixedTierFxRate: 算.档汇率 ?? null } };
 }
 /** 按此刻的成交金额、底价、比例（负责人单设的 → 业务线那一套）把实际提成固定下来。底价没填、已经固定过 → 不动，返回 false */
-export async function 固定实际提成(tx: Prisma.TransactionClient, projectId: string, 此刻?: Date, 人核过 = false): Promise<boolean> {
-  const r = await 算固定(tx, projectId, 此刻, undefined, undefined, 人核过);
-  if ("数据" in r) await tx.entCommission.upsert({ where: { projectId }, create: { projectId, ...r.数据 }, update: r.数据 });
-  return "数据" in r;
+export async function 固定实际提成(tx: Prisma.TransactionClient, projectId: string, 此刻?: Date, 人核过 = false, 这次是导入?: boolean): Promise<boolean> {
+  const r = await 算固定(tx, projectId, 此刻, undefined, undefined, 人核过, 这次是导入);
+  if (!("数据" in r)) return false;
+  const 分 = await tx.entCommissionSplit.findMany({ where: { projectId }, orderBy: { percent: "desc" } });
+  const 在组 = new Set((await tx.projectMember.findMany({ where: { projectId, inviteStatus: "JOINED" }, select: { userId: true } })).map((m) => m.userId));
+  const 数据 = { ...r.数据, fixedShares: 记分配快照(r.数据.fixedTotal, r.数据.fixedOwnerId, 分, 在组) };
+  await tx.entCommission.upsert({ where: { projectId }, create: { projectId, ...数据 }, update: 数据 });
+  return true;
 }
 
 /** 订单阶段结局「异常状态」：不算业绩、不算提成（E-789）。和 board.ts / channel-stats 同一个字串 */
@@ -559,12 +578,12 @@ function 补发文案(项目名: string, result: string | null): string {
  * 「财务管理」开着：负责人本人（填得了的）和财务名单每人一条，按人去重（E-1540 第 5 条）；不发本人 = 只在开着时管用，导入、存量补发传它，免得一次给本人刷一批。
  * 返回这个项目有没有新记（1 / 0；存量补发脚本用）
  */
-export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projectNodeLog" | "project" | "entCommission" | "entNotice" | "user" | "setting" | "entMember" | "entDept">, projectId: string, 选: { 补发?: boolean; 不发本人?: boolean } = {}): Promise<number> {
+export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projectNodeLog" | "project" | "entCommission" | "entNotice" | "user" | "setting" | "entMember" | "entDept">, projectId: string, 选: { 补发?: boolean; 不发本人?: boolean; 这次是导入?: boolean } = {}): Promise<number> {
   if (!企业版()) return 0;
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, awaitAssignAt: true, pooledAt: true, phase: true, deletedAt: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
   if (!p || p.phase !== "订单" || p.deletedAt || p.awaitAssignAt || p.pooledAt || !p.ownerId) return 0;
   // 异常状态（E-789）、线下结清 / 待判定（E-566）不计提成：不催；改回进程、撤标记、选了系统算再发（同一项目只发一次）
-  if (不催底价(p)) return 0;
+  if (不催底价(p) || (选.这次是导入 ?? await 是导入单不计(tx, projectId))) return 0;
   const u = await tx.user.findUnique({ where: { id: p.ownerId }, select: { active: true, role: true } });
   if (!u?.active) return 0;
   const c = await tx.entCommission.findUnique({ where: { projectId }, select: { basePrice: true, fixedAt: true } });
@@ -633,8 +652,8 @@ export async function 节点变了的提成(
   tx: Prisma.TransactionClient, projectId: string,
   从: { phase: string; node: string; result?: string | null }, 到: { phase: string; node: string; result?: string | null }, 操作人: { id: string },
   at?: Date,
-  /** 导入改项目进订单时传：补底价提醒不发负责人本人 */
-  提醒选: { 不发本人?: boolean } = {},
+  /** 不发本人：导入改项目进订单时传，补底价提醒不发负责人本人。这次是导入：进订单时节点记录还没写、读不得，调用方明确传是或否（否也要传，别读到上一次的记录）；同阶段不传，照记录判 */
+  提醒选: { 不发本人?: boolean; 这次是导入?: boolean } = {},
 ): Promise<void> {
   if (!企业版()) return;
   if (从.phase === 到.phase) {
@@ -647,7 +666,7 @@ export async function 节点变了的提成(
     return;
   }
   if (到.phase === "订单") {
-    await 固定实际提成(tx, projectId);
+    await 固定实际提成(tx, projectId, undefined, false, 提醒选.这次是导入);
     await 提醒补底价(tx, projectId, 提醒选);
   } else if (从.phase === "订单") {
     await 退出订单退结算确认(tx, projectId, 从, 到, 操作人, at);
@@ -731,7 +750,7 @@ export async function 读底价提示(
   me: 谁,
   p: { id: string; ownerId: string; pooledAt: Date | null; phase?: string; result?: string | null; commissionOfflineSettledAt?: Date | null; commissionOfflinePendingAt?: Date | null },
   org: 组织 | null,
-  db: Pick<Prisma.TransactionClient, "entCommission" | "setting" | "user">,
+  db: Pick<Prisma.TransactionClient, "entCommission" | "setting" | "user" | "projectNodeLog">,
 ): Promise<{ 能填: boolean; 本人?: true } | null> {
   // 异常状态（E-789）、线下结清 / 待判定（T-0750）不计提成：头部不标「没填底价」
   if (!企业版() || p.phase !== "订单" || 不催底价(p)) return null;
@@ -740,7 +759,7 @@ export async function 读底价提示(
   if (结算口径开关().每人选 && 口径 !== "底价") return null;
   if (按口径隐藏(me, p.ownerId, org, 口径)) return null;
   const c = await db.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, fixedAt: true } });
-  if (有效底价(c?.basePrice) != null || c?.fixedAt) return null;
+  if (有效底价(c?.basePrice) != null || c?.fixedAt || (await 是导入单不计(db, p.id))) return null;
   // 「财务管理」开着的订单：负责人本人去提成卡填（本人 = true），财务和系统管理员去结算卡补
   return { 能填: 不能写底价话(me, p, org, 口径) === null, ...(结算开着() && 本人填底价(me, p, org, 口径) ? { 本人: true as const } : {}) };
 }
@@ -758,24 +777,35 @@ export async function 读项目提成(
   const 在组 = new Set(在组ids);
   const 待判定 = !!p.commissionOfflinePendingAt && !p.commissionOfflineSettledAt;
   // 待判定的项目：销售管理（负责人所在线）要在提成卡上选，不在「能看提成」里的也让看
-  if (!能看提成(me, p, 在组, org) && !(待判定 && 能判待判定(me, p.ownerId, org))) return null;
-  const [c, 分, 三套, 按人] = await Promise.all([
-    db.entCommission.findUnique({ where: { projectId: p.id } }),
+  const c = await db.entCommission.findUnique({ where: { projectId: p.id } });
+  // 固定了的：比例、口径、谁看得到底价、分到每人都认固定时记下的那位（T-1291）；改、填那几样仍看现负责人
+  const 归 = 提成负责人(p.ownerId, c);
+  if (!能看提成(me, p, 在组, org, 归) && !(待判定 && 能判待判定(me, p.ownerId, org))) return null;
+  // 固定时记下的那位：停用了标出来；项目换过人，他可能已不在页面带的人名里，直接读账号
+  const 账号 = c?.fixedAt ? await db.user.findUnique({ where: { id: 归 }, select: { name: true, active: true } }) : null;
+  const 归人 = 账号 && (账号.active ? (归 !== p.ownerId ? 账号.name : null) : `${账号.name}（已停用）`);
+  // 固定时存了分配快照的：分给谁、几个百分点都认快照；退组、停用的人照列
+  const 快 = 读分配快照(c), 照 = 快 && 快照分配(快);
+  const 快人 = 照?.在组.size ? await db.user.findMany({ where: { id: { in: [...照.在组] } }, select: { id: true, name: true, active: true } }) : [];
+  const 别名 = new Map(快人.filter((u) => !u.active || !在组.has(u.id)).map((u) => [u.id, u.active ? u.name : `${u.name}（已停用）`]));
+  const 称 = (uid: string) => 别名.get(uid) ?? 叫(uid);
+  const [现分, 三套, 按人] = await Promise.all([
     db.entCommissionSplit.findMany({ where: { projectId: p.id }, orderBy: { percent: "desc" } }),
     读提成比例(),
     // 没给组织 = 认不出谁在职，单设的都不算（和业务线一样按不限）
     org ? 读按人提成比例(org) : ({} as 按人提成比例),
   ]);
-  const { 比例, 范围, 单设 } = 取提成比例(三套, 按人, p.ownerId, org?.成员.get(p.ownerId)?.line);
+  const 分 = 照?.分 ?? 现分, 分给 = 照?.在组 ?? 在组;
+  const { 比例, 范围, 单设 } = 取提成比例(三套, 按人, 归, org?.成员.get(归)?.line);
   // 结算口径（T-0497）：每人选没开 = 底价（一字不差）；开着 = 负责人自己选的（隐藏结算底价不改口径，T-0696）
-  const 口 = 取结算口径(按人, p.ownerId, 结算口径开关());
+  const 口 = 取结算口径(按人, 归, 结算口径开关());
   const 金额口径 = 口.口径 === "结算金额", 底价口径 = 口.口径 === "底价", 公式口径 = 口.口径 === "公式";
   // 公式用到底价 = 底价那几件事（藏不藏、谁填、催不催）视同按底价提成（T-0699）
-  const 公式 = 公式口径 ? await 读某人公式(db, p.ownerId) : null, 视同 = 底价视同(口.口径, 公式), 用底价 = 视同 === "底价";
+  const 公式 = 公式口径 ? await 读某人公式(db, 归) : null, 视同 = 底价视同(口.口径, 公式), 用底价 = 视同 === "底价";
   // 隐藏结算底价开着：只给财务、系统管理员和按底价提成的负责人本人（T-0696）
-  const 隐 = 按口径隐藏(me, p.ownerId, org, 视同);
+  const 隐 = 按口径隐藏(me, 归, org, 视同);
   // 按结算金额提成的比例同样只给负责人本人、财务、系统管理员（和「只给合计」一致）
-  const 藏比例 = 隐 && me.id !== p.ownerId;
+  const 藏比例 = 隐 && me.id !== 归;
   // 订单阶段由本人在提成卡上填：摆框要用的币种和「看到的」
   const 本人框 = 结算开着() && p.phase === "订单" && 本人填底价(me, p, org, 视同);
   const 记币 = 本人框 ? 底价要记的币(p) : null;
@@ -783,7 +813,9 @@ export async function 读项目提成(
   // 标了线下结清：不算预估、不显示实际，也不分到每人（不在系统计提）
   // 异常状态（E-789）：同线下结清，不算预估、不显示实际、不分到每人
   const 异常不计 = p.result === 异常结局;
-  const 不计 = 线下结清 || 待判定 || 异常不计;
+  // 导入单不计（T-1143）：订单阶段、没固定过的才认；固定过的照固定的给
+  const 导入单 = p.phase === "订单" && !c?.fixedAt && (await 是导入单不计(db, p.id));
+  const 不计 = 线下结清 || 待判定 || 异常不计 || 导入单;
   const 开 = 结算开着(); // 金额第一刀：提成卡的成交金额也走看板同一取法（结算 → 合同 → 预计）；关着不认结算三列，一字不变
   const 成交钱 = 订单展示金额含来源(p, 开);
   const 成交 = { 数: 成交钱.数, 币种: 成交钱.币种 };
@@ -796,7 +828,7 @@ export async function 读项目提成(
   const 预估 = 能预估 ? 算提成(成交.数, 有效底价(c?.basePrice), 比例, 档汇率) : null;
   const 要重填话 = !不计 && 用底价 && !隐 && 要重填 ? (记币 ? `底价是按 ${c?.basePriceCurrency || p.currency} 填的，现在按 ${记币} 记，请按 ${记币} 重填` : `底价是按 ${c?.basePriceCurrency || p.currency} 填的，现在成交币种是 ${成交.币种}，请按 ${成交.币种} 重填`) : null;
   // 公式口径的算式、预估、固定行、算不出的原因；看不全的人只有合计。不计提成的一样都不给
-  const 公 = 不计 ? undefined : await 读公式卡数(me, db, { id: p.id, phase: p.phase, 成交, 底价行: c, 公式口径, 公式, 隐, 一律看: 一律看得到底价(me, org), 本人: me.id === p.ownerId, 要重填话, 已确认: 开 && p.settleStatus === 结算状态值.已确认, 固定行: c });
+  const 公 = 不计 ? undefined : await 读公式卡数(me, db, { id: p.id, phase: p.phase, 成交, 底价行: c, 公式口径, 公式, 隐, 一律看: 一律看得到底价(me, org), 本人: me.id === 归, 要重填话, 已确认: 开 && p.settleStatus === 结算状态值.已确认, 固定行: c });
   // 溢价分档算不出来（T-0698）：说清卡在哪；藏底价的人不给（分没分档也不说）
   const 分档没数 = !能预估 || 隐 || 有效底价(c?.basePrice) == null ? null
     : 比例.分档坏 ? { 话: 分档坏话, 后: 分档坏后话 }
@@ -820,17 +852,18 @@ export async function 读项目提成(
         return { ...算, 合计, 比例: 当时.比例, 固定于: c.fixedAt!.toISOString(), ...(合计 !== 算.合计 ? { 按算式: 算.合计 } : {}) };
       })()
     : null;
-  const 每人 = (不计 ? [] : 分到每人(实际 ? 实际.合计 : 结算金额实际 ? 结算金额实际.合计 : 公?.实际 ? 公.实际.合计 : 金额口径 ? 结算金额预估?.合计 ?? null : 公式口径 ? 公?.预估?.合计 ?? null : 预估?.合计 ?? null, p.ownerId, 分, 在组)).map((x) => ({ ...x, name: 叫(x.userId) }));
+  const 每人 = (不计 ? [] : 分到每人(实际 ? 实际.合计 : 结算金额实际 ? 结算金额实际.合计 : 公?.实际 ? 公.实际.合计 : 金额口径 ? 结算金额预估?.合计 ?? null : 公式口径 ? 公?.预估?.合计 ?? null : 预估?.合计 ?? null, 归, 分, 分给)).map((x) => ({ ...x, name: 归人 && x.userId === 归 ? 归人 : 称(x.userId) }));
   return {
     // 「财务管理」开着：已固定的提成币种 = 当时固定用的底价币种（没记的老数据 = 项目币种），不跟着现在的成交币种走（确认结算后成交币种可能换成结算币种）；关着一律旧算法（跟成交币种）
     成交币种: 成交.币种, // 隐底价开着时按底价固定过的行（fixedMode 空）也是按固定时的底价币种固定的，不跟现在的成交币种走
-    币种: 公?.实际 ? c?.fixedCurrency || p.currency : 结算金额实际 && 开 ? (c?.fixedMode === "结算金额" ? c.fixedCurrency || p.currency : c?.basePriceCurrency || p.currency) : 实际 && 开 ? c?.basePriceCurrency || p.currency : 成交.币种, 成交金额: 成交.数, ...(开 ? { 成交来源: 成交钱.来源 } : {}), 项目底价: 隐 ? null : 显示底价(c), 比例: 隐 ? null : 比例, 范围, 单设: 隐 ? null : 单设, 预估: 隐 ? null : 预估, 实际, 每人,
+    币种: 公?.实际 || 结算金额实际 || 实际 ? 固定提成币种(c, p.currency, 成交.币种, 开) : 成交.币种, 成交金额: 成交.数, ...(开 ? { 成交来源: 成交钱.来源 } : {}), 项目底价: 隐 ? null : 显示底价(c), 比例: 隐 ? null : 比例, 范围, 单设: 隐 ? null : 单设, 预估: 隐 ? null : 预估, 实际, 每人,
     口径: 口.口径, 结算金额比例: 藏比例 ? null : 口.结算金额比例, 结算金额预估: 结算金额预估 && 藏比例 ? { ...结算金额预估, 结算金额比例: null } : 结算金额预估, 结算金额实际, ...(公 ? { 公式: 公 } : {}),
     ...(藏比例 && 口.结算金额比例 != null ? { 比例隐: true as const } : {}),
     // 藏底价的人：预估只给合计（明细带着底价、溢价、两段提成），比例、单设也不给
     ...(隐 ? { 隐底价: true as const, ...(金额口径 ? {} : { 预估合计: (公式口径 ? 公?.预估 : 预估)?.合计 ?? null }) } : {}),
     线下结清: 线下结清 ? { 时刻: p.commissionOfflineSettledAt!.toISOString() } : null,
     ...(异常不计 ? { 异常不计: true as const } : {}),
+    ...(导入单 ? { 导入不计: true as const } : {}),
     能标线下结清: 是系统管理员(me, org) && (线下结清 || !c?.fixedAt),
     待判定: 待判定 ? { 时刻: p.commissionOfflinePendingAt!.toISOString() } : null,
     // 只有结局已经是交付结清、销售管理 / 系统管理员才摆选项；销售只看得到提示
@@ -838,50 +871,13 @@ export async function 读项目提成(
     ...(要重填话 && !实际 && !公?.实际 ? { 提示: 要重填话 } : {}),
     ...(分档没数 && !实际 && !结算金额实际 && !公?.实际 ? { 分档没数 } : {}),
     ...(!不计 && 用底价 && !隐 && p.phase === "订单" && !c?.fixedAt && 有效底价(c?.basePrice) == null ? { 待补底价: true } : {}),
-    能改: 能改提成(me, p, org),
+    能改: 能改分配(me, p, org, 归),
+    ...(归 !== p.ownerId ? { 换过负责人: true as const } : {}),
     // 订单阶段：按底价提成的负责人本人在提成卡填；财务（和系统管理员）只补空的，在结算卡写
     能填底价: 不能写底价话(me, p, org, 视同, await 财务能写底价(db, p.ownerId, c, org)) === null,
     ...(记币 ? { 本人填: { 币: 记币, 看到的: { 结算币种: p.settleCurrency ?? null, 底价: 有效底价(c?.basePrice), 底价币种: 有效底价(c?.basePrice) == null ? null : c?.basePriceCurrency ?? null } } } : {}),
     能更正: (!!实际 || !!结算金额实际 || !!公?.实际) && 能更正提成(me, org),
-    组员: [...在组].filter((uid) => uid !== p.ownerId).map((uid) => ({ userId: uid, name: 叫(uid) })),
-    分配: Object.fromEntries(分.filter((s) => 在组.has(s.userId)).map((s) => [s.userId, s.percent])),
+    组员: [...new Set([...在组, ...(照?.在组 ?? [])])].filter((uid) => uid !== 归).map((uid) => ({ userId: uid, name: 称(uid) })),
+    分配: Object.fromEntries(分.filter((s) => 分给.has(s.userId)).map((s) => [s.userId, s.percent])),
   };
-}
-
-/**
- * 存量补发（E-534）：当前在订单阶段、没填底价、负责人在职、且在 since（含）之后进入订单阶段的项目，各给负责人补一条同样的提醒（同 key，重跑不重复）。
- * 进入订单的时刻：ProjectNodeLog.at 里 kind=node、toPhase=订单、fromPhase 不是订单 的最近一条；没有这类记录（导入时就在订单）按 Project.createdAt。
- * 写 = false 只数不写。逐个项目调 逐行（项目 id、是否新记），脚本拿去写日志；返回 { 符合, 新记, 来源 }（来源 = 按进入时刻出处分组的条数）
- */
-export async function 补发补底价提醒(
-  db: Prisma.TransactionClient, 写: boolean, since: Date, 逐行?: (projectId: string, 新记: boolean) => void,
-): Promise<{ 符合: number; 新记: number; 来源: { 节点记录: number; 创建时间: number } }> {
-  if (!(since instanceof Date) || Number.isNaN(since.getTime())) throw new Error("补发补底价提醒：since 必须是有效日期");
-  const 们 = await db.project.findMany({
-    where: { phase: "订单", deletedAt: null, pooledAt: null, awaitAssignAt: null, OR: [{ entCommission: null }, { entCommission: { is: { fixedAt: null, OR: [{ basePrice: null }, { basePrice: { lte: 0 } }] } } }] },
-    select: { id: true, ownerId: true, createdAt: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true }, orderBy: { id: "asc" },
-  });
-  const 在职 = new Set((await db.user.findMany({ where: { id: { in: [...new Set(们.map((x) => x.ownerId))] }, active: true }, select: { id: true } })).map((u) => u.id));
-  const 进订单 = new Map<string, Date>();
-  for (let i = 0; i < 们.length; i += 500) {
-    const 组 = await db.projectNodeLog.groupBy({
-      by: ["projectId"], _max: { at: true },
-      where: { projectId: { in: 们.slice(i, i + 500).map((x) => x.id) }, kind: "node", toPhase: "订单", OR: [{ fromPhase: null }, { fromPhase: { not: "订单" } }] },
-    });
-    for (const g of 组) if (g._max.at) 进订单.set(g.projectId, g._max.at);
-  }
-  let 符合 = 0, 新记 = 0;
-  const 来源 = { 节点记录: 0, 创建时间: 0 };
-  for (const x of 们) {
-    if (!在职.has(x.ownerId) || 不催底价(x)) continue;
-    const 记 = 进订单.get(x.id);
-    if ((记 ?? x.createdAt) < since) continue;
-    符合++;
-    if (记) 来源.节点记录++; else 来源.创建时间++;
-    if (!写) { 逐行?.(x.id, false); continue; }
-    const n = await 提醒补底价(db, x.id, { 补发: true, 不发本人: true });
-    新记 += n;
-    逐行?.(x.id, n > 0);
-  }
-  return { 符合, 新记, 来源 };
 }

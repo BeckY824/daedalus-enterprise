@@ -7,6 +7,7 @@ import { useSettingsNote } from "./InlineNote";
 import { 空值符 } from "@/lib/empty-value";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { 连着才刷新 } from "@/lib/refresh-online";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, InputNumber, Segmented, Switch, Tag } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
@@ -101,7 +102,7 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
       // 成了：草稿和新数据同一个过渡里换，新数据到了才一起显示。
       // 没成：配额格马上退回页面上的值（单格、错误提示就在旁边，退回后与页面一致、不留脏标记）；
       // 回收上限块是三项一起填的，保存失败要保留草稿和脏标记，别冲掉用户刚填的
-      if (ok) 开始刷新(() => { router.refresh(); 清(id); });
+      if (ok) 开始刷新(() => { 连着才刷新(router); 清(id); });
       else if (id !== "__cap") 清(id);
     }
     return ok ? { ok: true } : { ok: false, error: 因 };

@@ -14,7 +14,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
 import { 负责人候选, 公海分配候选 } from "@/lib/owners";
 import { 暂停置灰话们, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
-import { 取同线可选人, 取标签线数 } from "./pick-actions";
+import { 取同线可选人, 取标签线数, 取离职交接数 } from "./pick-actions";
 import { 可选渠道 } from "@/lib/options";
 import { 带常用 } from "@/lib/enterprise/channel-recent";
 import { 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
@@ -69,7 +69,7 @@ import type { SessionUser } from "@/lib/auth";
 import { 三态标们, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
 import { 即将逾期天数 } from "@/lib/project/home-cards";
 import { 批量可自动分配, 批量转让能用 } from "@/lib/enterprise/cust-auto-assign";
-import { 批量客户自动分配预看, 批量客户自动分配 } from "../leads/assign-actions"; import { 名字打码页 } from "@/lib/enterprise/name-mask";
+import { 批量客户自动分配预看, 批量客户自动分配 } from "../leads/assign-actions"; import { 名字打码页, 行备注打过码 } from "@/lib/enterprise/name-mask";
 import type { SP } from "./search-params";
 
 export const dynamic = "force-dynamic";
@@ -405,6 +405,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
     <CustomersView
       取同线可选人={企 ? 取同线可选人 : undefined}
       取标签线数={企 ? 取标签线数 : undefined}
+      取离职交接数={企 ? 取离职交接数 : undefined}
       交接条={企 ? <HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 候选={users} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), users)} 我={me.id} 待交接概况={待交接入口?.概况 ?? undefined} /> : undefined}
       待复核={组邀请 || 待复核们.length || 代判.还有 ? <>{组邀请 && <InviteInbox 邀请们={组邀请.邀请们} 申请们={组邀请.申请们} />}{(待复核们.length > 0 || 代判.还有) && <VerifyInbox 们={待复核们} 还有={代判.还有} />}</> : undefined}
       // 公海里的直接分给同事：只给管理员（团队版的老板）。业务员那边不摆（2026-10-20）
@@ -432,7 +433,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
       // P-公海-07：公海里不是我这条业务线的（销管、条线总管理），不摆「分配给…」；服务端 分配公海 另拦
       公海别线ids={公海别线ids}
       负责人只能自己={只给自己}
-      切星={切换收藏} 存下一步={改项目下一步时间} rows={await 带到期(范围 === "due", me.id, await 带删除标(me, 删权限org, await 带下一步(按项目 && sp.star === "1", me, await 带星(me.id, rows.map((r) => ({ ...成列表行(r, 号(r.id)), 转入时间: 转入时间们?.get(r.id)?.toISOString() ?? null }))))))}
+      切星={切换收藏} 存下一步={改项目下一步时间} rows={await 带到期(范围 === "due", me.id, await 带删除标(me, 删权限org, await 带下一步(按项目 && sp.star === "1", me, await 带星(me.id, await 行备注打过码(rows.map((r) => ({ ...成列表行(r, 号(r.id)), 转入时间: 转入时间们?.get(r.id)?.toISOString() ?? null })))))))}
       total={total}
       page={page}
       // 看板视图的 page 是看板翻项目用的（项目页自己纠正），不按客户总数改地址

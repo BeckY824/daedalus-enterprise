@@ -27,6 +27,7 @@ import { 无效要附件话, 需附件的无效原因 } from "@/lib/enterprise/i
 import { 读落笔底子, 画像落笔, 读现值, 同值 } from "@/lib/project/profile-suggest";
 import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 带事务内留痕 } from "@/lib/project/profile";
+import { 沟通落笔钩子, 自动记号, 确认记号 } from "@/lib/project/follow-autofill-mark";
 import { 取撤销现况, 取改过说明 } from "@/lib/project/profile-receipts";
 import { 推进状态话, 推进下一步, 项目管不了话, 合一句 } from "@/lib/project/profile-undo-hint";
 import { 合同锁列, 合同锁着 } from "@/lib/project/node-back";
@@ -53,14 +54,14 @@ export type 画像回执项 = { 键: string; 名: string; 旧文: string; 新文
 export type 项目卡落库 =
   /** 推进：这张卡写进去时顺带按必填把项目推了一格，推到哪（卡上落印下面那一行，不悄悄推，11-20） */
   /** 提示：这条沟通不算有效沟通的那句（E-259，已去掉「已保存。」）、项目沟通卡的卡点没发出去那句，卡上落印下面一行 */
-  | { ok: true; message: string; 撤销?: 项目卡撤销; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string; 未计入?: string; AI复核中?: true; /** 服务端回话里的真实结果（已送市场复核 / 已判无效，这条线索结束）：卡上「已写入」那行取它，不取预告 */ 结果话?: string }
+  | { ok: true; message: string; 撤销?: 项目卡撤销; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string; 未计入?: string; AI复核中?: true; /** 项目沟通卡新记了一条沟通（T-1355）：卡上确认后凭它请补画像建议；售后回访、记成项目进程的不带 */ 画像待补?: { 项目: string; 跟进: string }; /** 直接填的画像撤回号（带推进的没有撤销凭据，回执关掉时仍要认它） */ 号?: string; /** 等模型时节点变了，这次没顺带推进 */ 节点变了?: true; /** 服务端回话里的真实结果（已送市场复核 / 已判无效，这条线索结束）：卡上「已写入」那行取它，不取预告 */ 结果话?: string }
   | { ok: false; error: string; /** 回款重复记（payment-dup.ts）：卡上弹确认，带着这几笔再确认一次 */ 同款?: 同款回款 };
 
 const 话 = (r: unknown, 兜底 = "没写成"): string =>
   r && typeof r === "object" && "error" in r && typeof (r as { error: unknown }).error === "string" ? (r as { error: string }).error : 兜底;
 
-/** 来源：只进留痕（区分粘贴直写第二步自动填的）；不推进：这次补画像不顺带按必填推进（home-paste-autoadvance 显式关） */
-export type 做卡选项 = { 来源?: "粘贴直写"; 不推进?: boolean; 照记回款?: string[] };
+/** 来源：进留痕（区分粘贴直写第二步、记沟通后直接填的，两种都只补空）；不推进：这次补画像不顺带按必填推进（home-paste-autoadvance 显式关） */
+export type 做卡选项 = { 来源?: "粘贴直写" | "沟通自动填"; 不推进?: boolean; 照记回款?: string[]; /** 调模型前项目在哪（直接填的两条路带）：写入事务里读到的不一样，只填字段不推进 */ 原节点?: { phase: string; node: string | null } };
 
 export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig, 选项?: 做卡选项): Promise<项目卡落库> {
   // 卡上的值人能改、前端交回来的不可信：同一套校验从头收一遍
@@ -75,7 +76,7 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig,
   const done = await 分派(p, me, 选项);
   if (!done.ok) return { ok: false, error: (await 项目卡转走话(me, input as object)) ?? (await 客户卡转走话(me, input as object)) ?? done.error, ...(done.同款 ? { 同款: done.同款 } : {}) };
   // 线索判无效走的是送复核 / 当场结束（成了话），回执和操作记录都写它，不写「定结局」
-  const summary = `确认 AI 建议：${描述项目卡(p, done.成了话, true)}`;
+  const summary = `${选项?.来源 === "沟通自动填" ? "AI 按沟通自动填入" : "确认 AI 建议"}：${描述项目卡(p, done.成了话, true)}`;
   // 留痕单独兜：写已经成了，留痕失败不把回执变成「没写成」；没有留痕 = 撤回找不到凭据，照实标为不可撤（撤销凭据不给）
   let 留痕成 = true;
   try {
@@ -87,10 +88,10 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig,
   const 撤销 = 留痕成 ? done.撤销 : undefined;
   // 画像项：分派始终算出；原来只有可撤时才给卡片（卡上「退回」按钮凭它出），粘贴直写第二步要照实拼回执，带了来源就给
   const 给画像项 = done.画像项 && (撤销 || 选项?.来源);
-  return { ok: true, message: (done.成了话 ? summary.replace("确认 AI 建议：", "") : summary.replace("确认 AI 建议：", "已")) + (done.补话 ?? ""), ...(撤销 ? { 撤销 } : {}), ...(给画像项 ? { 画像项: done.画像项 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.提示 ? { 提示: done.提示 } : {}), ...(done.未计入 ? { 未计入: done.未计入 } : {}), ...(done.AI复核中 ? { AI复核中: true as const } : {}), ...(done.成了话 || p.kind === "project_node" ? { 结果话: summary.replace("确认 AI 建议：", "") } : {}) };
+  return { ok: true, message: (done.成了话 ? summary.replace("确认 AI 建议：", "") : summary.replace("确认 AI 建议：", "已")) + (done.补话 ?? ""), ...(撤销 ? { 撤销 } : {}), ...(给画像项 ? { 画像项: done.画像项 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.提示 ? { 提示: done.提示 } : {}), ...(done.未计入 ? { 未计入: done.未计入 } : {}), ...(done.AI复核中 ? { AI复核中: true as const } : {}), ...(选项?.来源 && done.号 ? { 号: done.号 } : {}), ...(done.画像待补 ? { 画像待补: done.画像待补 } : {}), ...(done.节点变了 ? { 节点变了: true as const } : {}), ...(done.成了话 || p.kind === "project_node" ? { 结果话: summary.replace("确认 AI 建议：", "") } : {}) };
 }
 
-type 分派结果 = { ok: true; 补话?: string; 撤销?: 项目卡撤销; 成了话?: string; /** 并进 ai_apply 留痕的 detail（补画像：旧值在这里，撤回凭它认） */ 留痕?: Record<string, unknown>; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string; 未计入?: string; AI复核中?: true } | { ok: false; error: string; 同款?: 同款回款 };
+type 分派结果 = { ok: true; 补话?: string; 撤销?: 项目卡撤销; 成了话?: string; /** 并进 ai_apply 留痕的 detail（补画像：旧值在这里，撤回凭它认） */ 留痕?: Record<string, unknown>; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string; 未计入?: string; AI复核中?: true; 号?: string; 节点变了?: true; 画像待补?: { 项目: string; 跟进: string } } | { ok: false; error: string; 同款?: 同款回款 };
 
 async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分派结果> {
   switch (p.kind) {
@@ -150,7 +151,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       const 短话 = 短沟通话of(结)?.replace(/^已保存。/u, "");
       // 卡点没发出去那句卡上也说（原来只进 message，卡上看不见）：和短沟通那句同一行提示（落印下面 prop-done-hint）
       const 卡上提示 = [没发话, 短话].filter(Boolean).join("；");
-      return { ok: true, 项目: p.targetId, 补话: 卡 + 没发 + (推进 ? `；${推进}` : "") + (短话 ? `；${短话}` : ""), ...(推进 ? { 推进: `${推进}（这张卡不能撤销，要退回去到项目页改进程）` } : {}), ...(卡上提示 ? { 提示: 卡上提示 } : {}), ...(未计入of(结) ? { 未计入: 未计入of(结) as string } : {}), ...("AI复核中" in 结 && 结.AI复核中 ? { AI复核中: true as const } : {}) };
+      return { ok: true, 项目: p.targetId, 补话: 卡 + 没发 + (推进 ? `；${推进}` : "") + (短话 ? `；${短话}` : ""), ...(推进 ? { 推进: `${推进}（这张卡不能撤销，要退回去到项目页改进程）` } : {}), ...(卡上提示 ? { 提示: 卡上提示 } : {}), ...(未计入of(结) ? { 未计入: 未计入of(结) as string } : {}), ...("AI复核中" in 结 && 结.AI复核中 ? { AI复核中: true as const } : {}), ...(!p.售后回访 && "followUpId" in 结 && 结.followUpId ? { 画像待补: { 项目: p.targetId, 跟进: 结.followUpId } } : {}) };
     }
     case "blocker_resolve": {
       const 卡点 = await prisma.entBlocker.findUnique({ where: { id: p.targetId }, select: { projectId: true } });
@@ -247,18 +248,34 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       if (!Object.keys(落.patch).length) return { ok: false, error: 落.没写.length ? `没有能写的项：${落.没写.join("；")}` : "没有勾上的项" };
       // 写入后的读回在写入事务里做（经事务内留痕回调、用 tx 读）：写完到读回之间别人改了，不会被记成我们写的
       const 回读盒: { 值: ReturnType<typeof 读现值> | null } = { 值: null };
-      // 粘贴直写第二步「只补空」在并发下也要成立：事务内再核一遍这些项此刻仍是空，被人填过就整次不写（第二步吞错 = 没补）
-      const 只补空期望 = 选项?.来源 === "粘贴直写" ? Object.fromEntries(Object.keys(落.patch).map((k) => [k, [] as string[]])) : undefined;
+      // 直接填的「只补空」在并发下也要成立：事务内再核一遍这些项此刻仍是空，被人填过就整次不写（调用方吞错 = 没补）
+      const 只补空期望 = 选项?.来源 ? Object.fromEntries(Object.keys(落.patch).map((k) => [k, [] as string[]])) : undefined;
+      const 号 = globalThis.crypto.randomUUID();
+      // 按沟通号查重、记记号、最多推一格（T-0814）；粘贴直写不走（它有自己的那一次）
+      const 钩 = 选项?.来源 === "粘贴直写" ? undefined : await 沟通落笔钩子(me, { 记号: 选项?.来源 ? 自动记号 : 确认记号, projectId: p.targetId, followUpId: p.followUpId, 号, 键们: Object.keys(落.patch), ...(选项?.来源 ? {} : { 底: 底.现值 }) });
+      // 等模型的十几秒里节点被人动过（往前、退回都算）：只填字段。在写入事务里核
+      const 原 = 选项?.原节点;
+      let 节点变了 = false;
+      const 前 = !原 && 钩 ? 钩.前 : async (tx: Parameters<NonNullable<typeof 钩>["前"]>[0]) => {
+        const 果 = (await 钩?.前(tx)) ?? {};
+        // 粘贴直写没有 钩：等模型时沟通被撤了也整次不写（T-1422）
+        if (!钩 && p.followUpId && !(await tx.$queryRaw<unknown[]>`SELECT 1 FROM "FollowUp" WHERE id = ${p.followUpId} AND "deletedAt" IS NULL`).length) return { 拒: "这条沟通已撤销，没有写入" };
+        const 现 = await tx.project.findUnique({ where: { id: p.targetId }, select: { phase: true, node: true } });
+        if (果.拒 || !原 || (现?.phase === 原.phase && 现?.node === 原.node)) return 果;
+        节点变了 = true;
+        return { ...果, 不推: true };
+      };
       const 结 = await 带事务内留痕(async (tx) => {
         const 回行 = await tx.project.findUnique({ where: { id: p.targetId }, select: Object.fromEntries(项目画像项.map((x) => [x.键, true])) });
         回读盒.值 = 回行 ? 读现值(回行 as unknown as Record<string, unknown>) : null;
-      }, () => 改项目画像Action(p.targetId, 落.patch), 只补空期望, 选项?.不推进 ? { 不推进: true } : undefined);
+      }, () => 改项目画像Action(p.targetId, 落.patch), 只补空期望, { ...(选项?.不推进 ? { 不推进: true } : {}), ...钩, 前 });
       if (!结.ok) return { ok: false, error: 话(结) };
+      // 一项都没真写（读现值到写入之间别人写成了一样的值）：不记第二条回执
+      if (!回读盒.值) return { ok: false, error: "这几项刚被写过了，刷新看看" };
       const 推到 = "自动推到" in 结 && Array.isArray(结.自动推到) ? 结.自动推到 : [];
       const 推 = 推到.length ? `；按规则自动推到了 ${推到.join("、")}` : "";
       const 推进 = 自动推进话of(结);
       // 每项的旧值 / 新值记进留痕（撤回凭这条认「现在仍是我写进去的值」再改回旧值）；写了自动推进就不给撤销（推不回去）
-      const 号 = globalThis.crypto.randomUUID();
       const 签 = await 签出卡负责(me.id, [p.targetId]).catch(() => ({})); // 这张卡只出给负责人；签名记进留痕，回执、操作记录、项目画像三处撤销都认它（T-0824）
       // 新值取写入后从库里读回的（字典规范化后和卡上勾的可能不是同一个字），撤回凭它核「现值仍是写进去的」
       const 回读 = 回读盒.值;
@@ -269,7 +286,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       const 撤销 = 推到.length || 推进 ? undefined : { kind: "project_profile" as const, customerId: p.customerId, projectId: p.targetId, 号 };
       const 画像项 = 写入.map((w) => ({ 键: w.键, 名: 画像项名(w.键), 旧文: w.旧.join("、") || "—", 新文: w.新.join("、") || "—" }));
       return {
-        ok: true, 项目: p.targetId, ...(撤销 ? { 撤销 } : {}), 画像项, 留痕: { 画像: { 号, 项目: p.targetId, 写入, 可撤: !!撤销, ...签 } },
+        ok: true, 项目: p.targetId, ...(撤销 ? { 撤销 } : {}), 号, ...(节点变了 ? { 节点变了: true as const } : {}), 画像项, 留痕: { 画像: { 号, 项目: p.targetId, 写入, 可撤: !!撤销, ...签 }, ...(选项?.来源 && p.followUpId ? { 沟通: p.followUpId } : {}) },
         补话: `（${落.写了.join("、")}${落.没写.length ? `；没写：${落.没写.join("；")}` : ""}）${推}`,
         ...(推进 ? { 推进: `${推进}（${推进状态话}。${推进下一步({ 合同锁: 属.合同锁, 能管: true, 负责人名: 属.负责人名, 自己负责: 属.自己负责, 能领: false, 自己放的: false })}）` } : 推到.length ? { 推进: `按规则自动推到了 ${推到.join("、")}（${推进状态话}。${推进下一步({ 合同锁: 属.合同锁, 能管: true, 负责人名: 属.负责人名, 自己负责: 属.自己负责, 能领: false, 自己放的: false })}）` } : {}),
       };
@@ -307,11 +324,11 @@ export type 撤回结果 = {
   没退: { 键: string; 名: string; 说明?: string }[];
   /** 这次写入的每一项现在都回到了旧值（卡可以回到「等你确认」） */
   全退: boolean;
-} | { ok: false; error: string; /** 结构化原因：卡按它标这一项的去向 */ 原因?: "改过" | "已退"; /** 原因 = 改过时，各项的下一步（键 → 一句） */ 说明?: Record<string, string> };
+} | { ok: false; error: string; /** 结构化原因：卡按它标这一项的去向 */ 原因?: "改过" | "已退"; /** 原因 = 改过时，各项的下一步（键 → 一句） */ 说明?: Record<string, string>; /** 整卡一项都退不了、因为又改过：是哪几项 */ 没退?: { 键: string; 名: string }[] };
 
-const 画像项名 = (键: string): string => { const 项 = 项目画像项.find((x) => x.键 === 键); return 项 ? 字典定义[项.种类].名 : 键; };
+export const 画像项名 = (键: string): string => { const 项 = 项目画像项.find((x) => x.键 === 键); return 项 ? 字典定义[项.种类].名 : 键; };
 
-export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: unknown }, 项们?: unknown): Promise<撤回结果> {
+export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: unknown }, 项们?: unknown, /** 写入后有人动过的项（键）：现值碰巧一样也不是这次填的，算改过（T-1422） */ 动过?: ReadonlySet<string>): Promise<撤回结果> {
   const 号 = typeof u?.号 === "string" && /^[0-9a-f-]{36}$/.test(u.号) ? u.号 : "";
   const projectId = String(u?.projectId ?? "");
   if (!号 || !projectId) return { ok: false, error: "这张卡不支持撤销" };
@@ -353,7 +370,7 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
     if (!键们.length || 键们.some((k) => !全部.some(({ w }) => w.键 === k))) return { ok: false, error: "要退回的项不在这次写入里" };
     要退 = 全部.filter(({ w }) => 键们.includes(w.键));
   }
-  const 在新 = ({ w, 项 }: (typeof 全部)[number]) => 同值(现[项!.键], w.新);
+  const 在新 = ({ w, 项 }: (typeof 全部)[number]) => !动过?.has(w.键) && 同值(现[项!.键], w.新);
   const 在旧 = ({ w, 项 }: (typeof 全部)[number]) => 同值(现[项!.键], w.旧);
   // 旧值和新值相同的项（不会有，落笔时丢了）按「在新」算，不会走到下面
   const 能退 = 要退.filter(在新);
@@ -364,7 +381,7 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
     if (改过.length) return { ok: false, error: `${画像项名(改过[0].w.键)}：这一项写入后又改过，不能退`, 原因: "改过", 说明: 改过说明 };
     if (!能退.length) return { ok: false, error: "这一项已经退回去过了", 原因: "已退" };
   } else if (!能退.length) {
-    return { ok: false, error: 改过.length ? `写入后这几项都又改过，不能退：${改过.map(({ w }) => 画像项名(w.键)).join("、")}` : "已经撤过了", 原因: 改过.length ? "改过" : "已退", ...(改过.length ? { 说明: 改过说明 } : {}) };
+    return { ok: false, error: 改过.length ? `写入后这几项都又改过，不能退：${改过.map(({ w }) => 画像项名(w.键)).join("、")}` : "已经撤过了", 原因: 改过.length ? "改过" : "已退", ...(改过.length ? { 说明: 改过说明, 没退: 改过.map(({ w }) => ({ 键: w.键, 名: 画像项名(w.键) })) } : {}) };
   }
   const patch: Record<string, string | string[] | null> = {};
   for (const { w, 项 } of 能退) patch[项!.键] = 项!.多选 ? w.旧 : w.旧[0] ?? null;

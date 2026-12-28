@@ -35,6 +35,8 @@ describe("最近访问的客户记录", () => {
     expect(详情页客户id("/customers/abc123")).toBe("abc123");
     expect(详情页客户id("/customers/abc123/")).toBe("abc123");
     expect(详情页客户id("/customers/dupes")).toBeNull();
+    expect(详情页客户id("/customers/merge-requests")).toBeNull();
+    expect(详情页客户id("/customers/important-days")).toBeNull();
     expect(详情页客户id("/customers")).toBeNull();
     expect(详情页客户id("/customers/abc/merge")).toBeNull();
     expect(详情页客户id(null)).toBeNull();

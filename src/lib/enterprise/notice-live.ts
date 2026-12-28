@@ -53,7 +53,8 @@ const 键式: readonly (readonly [string, RegExp])[] = [
   ["交接", /^handover:([^:]+):发起$/],
   ["合并", /^merge-req:([^:]+):收到$/], // 同意 / 结束 / 升级是结果和告知，只看
   ["共享", /^share-confirm:(?:ask|remind):([^:]+)/],
-  ["重复", /^repeat-todo(?:-remind)?:([^:]+)(?::\d+)?$/], // 超时默认协同那两条是结果，只看
+  ["重复", /^repeat-todo(?:-remind)?:([^:]+)(?::\d+)?$/], // 超时发负责人那条是结果，只看
+  ["安排回客户", /^repeat-todo-timeout:([^:]+):安排$/], // 不带「:安排」的是上线前的旧通知，保持只看
   ["邀请", /^invite:([^:]+):([^:]+):\d+$/],
   ["申请入组", /^apply:([^:]+):([^:]+):\d+$/],
   ["开票", /^invoice-ask:([^:]+)$/],
@@ -162,6 +163,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     { t: "approver", ids: 件们("合并"), id: "requestId", s: "status", from: "EntMergeApprover", 尾: { sql: `"requestId" IN (${问号(件们("合并").length)}) AND "userId" = ?`, 参: [me.id] } },
     { t: "share", ids: 件们("共享"), id: `c."projectId" || ''`, s: "c.state", by: `c."decidedById"`, x: `c."creatorId" || '|' || COALESCE(k."salesOwnerId", '')`, from: `EntShareConfirm c JOIN Customer k ON k."id" = c."customerId"`, 尾: { sql: `c."projectId" IN (${问号(件们("共享").length)})`, 参: [] } },
     { t: "repeat", ids: 件们("重复"), id: "id", s: "status", from: "EntRepeatTodo" },
+    { t: "takeover", ids: 件们("安排回客户"), id: "id", s: "projectId", x: "ownerId", from: "EntRepeatTodo" },
     { t: "invoice", ids: 件们("开票"), id: "id", s: "status", by: "handledById", from: "EntInvoiceRequest" },
     { t: "refund", ids: 件们("退款"), id: "id", s: "status", by: "confirmedById", from: "EntRefund" },
     { t: "pay", ids: 件们("到账"), id: "id", s: "confirmedAt", from: "EntProjectPayment" },
@@ -185,7 +187,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   const 一 = (t: string, id: string) => 状(t, id)[0];
 
   // 项目一句查完：分配、超时、指定回复、底价、提成、下一步到期都从这份认
-  const 项目ids = [...new Set([...分项目ids, ...件们("超时", "指定回复", "底价", "汇率", "待判定", "提成底价"), ...条们("验证").filter((x) => 销售步.includes(x.二)).map((x) => x.件), ...[...旧到期].filter((x) => x.型 === "next").map((x) => x.id)])];
+  const 项目ids = [...new Set([...分项目ids, ...件们("超时", "指定回复", "底价", "汇率", "待判定", "提成底价"), ...条们("验证").filter((x) => 销售步.includes(x.二)).map((x) => x.件), ...[...旧到期].filter((x) => x.型 === "next").map((x) => x.id), ...件们("安排回客户").flatMap((id) => 一("takeover", id)?.s ?? [])])];
   const 项目们 = new Map(await 读项目们(项目ids));
   await 判到期(me.id, 旧到期, 合并, 出, 现在, 项目们);
 
@@ -318,6 +320,12 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     const p = 项目们.get(x.件);
     if (p && 在走(p) && 回复提醒时刻(p)?.toISOString() === x.二) 问.push({ id: x.id, 项目: x.件, replyStartAt: p.replyStartAt, replyEndAt: p.replyEndAt });
   }
+  /** 安排回客户：待办那个项目；谁在上面记了有效沟通都算办了（上级可以安排别人去回） */
+  const 安排 = (x: 条) => { const r = 一("takeover", x.件); return { p: r?.s ? 项目们.get(r.s) : undefined, 原负责人: r?.x }; };
+  for (const x of 条们("安排回客户")) {
+    const { p } = 安排(x);
+    if (p && 在走(p)) 问.push({ id: x.id, 项目: p.id, 只认负责人: true, 谁记都算: true, ...从(x.建) });
+  }
   const 回了 = 问.length ? await 看全部(() => 已回复的(问)) : new Set<string>();
 
   /** 这个项目上，分给我这件事了结成什么；null = 还要办，undefined = 认不出 */
@@ -335,6 +343,12 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     // 键被截断、有认不出的（老线索等）：可能还有没办的
     if (x.件.length >= 键id最长 || s.includes(undefined)) return 只看;
     return 已办(s.every((y) => y === s[0]) ? s[0]! : "已处理");
+  });
+  判("安排回客户", (x) => {
+    const { p, 原负责人 } = 安排(x);
+    if (!p || p.deletedAt || p.result || p.pooledAt) return 已办("已处理");
+    if (p.ownerId !== 原负责人) return 已办("已转走");
+    return 回了.has(x.id) ? 已办("已沟通") : 要办;
   });
   判("超时", (x) => {
     if (x.二 !== me.id) return 只看; // 抄给上级的
@@ -373,11 +387,11 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   return 出;
 }
 
-type 项目行 = { id: string; ownerId: string; result: string | null; pooledAt: Date | null; nextStepAt: Date | null; awaitAssignAt: Date | null; replyStartAt: Date | null; replyEndAt: Date | null; commissionOfflinePendingAt: Date | null; commissionOfflineSettledAt: Date | null };
+type 项目行 = { id: string; ownerId: string; result: string | null; pooledAt: Date | null; deletedAt: Date | null; nextStepAt: Date | null; awaitAssignAt: Date | null; replyStartAt: Date | null; replyEndAt: Date | null; commissionOfflinePendingAt: Date | null; commissionOfflineSettledAt: Date | null };
 
 async function 读项目们(ids: string[]): Promise<[string, 项目行][]> {
   if (!ids.length) return [];
-  const 行 = await 看全部(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, result: true, pooledAt: true, nextStepAt: true, awaitAssignAt: true, replyStartAt: true, replyEndAt: true, commissionOfflinePendingAt: true, commissionOfflineSettledAt: true } })));
+  const 行 = await 看全部(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, result: true, pooledAt: true, deletedAt: true, nextStepAt: true, awaitAssignAt: true, replyStartAt: true, replyEndAt: true, commissionOfflinePendingAt: true, commissionOfflineSettledAt: true } })));
   return 行.map((p) => [p.id, p]);
 }
 

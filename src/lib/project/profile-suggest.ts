@@ -9,6 +9,8 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 授权允许 } from "@/lib/capability";
+import { 能力表 } from "@/lib/capability-data";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 字典定义, 项目画像项, type 项目画像键 } from "@/lib/enterprise/dict-kinds";
 import { 其他项 } from "@/lib/enterprise/dict-kinds";
@@ -49,6 +51,13 @@ export async function 读选项表(): Promise<选项表> {
 }
 
 export const 同值 = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join("\u0001") === [...b].sort().join("\u0001");
+
+const 去标点 = (s: string) => s.replace(/[\s\p{P}]/gu, "");
+/** 来源（原话）去掉空白和标点后在沟通原文里找得到才算数：直接写和据此推进只认这样的条（T-0814），找不到的留给人确认 */
+export const 原话在 = (原文: string, 来源?: string): boolean => {
+  const 句 = 去标点(来源 ?? "");
+  return !!句 && 去标点(原文).includes(句);
+};
 
 /**
  * 把模型回的东西整理成卡上的条：键不是画像 12 项的丢、值不在字典启用项里的丢、和现值一样的丢；
@@ -110,7 +119,7 @@ export function 画像落笔(条们: 画像条[], 现值: 现值表, 选项: 选
   return { patch: patch as 画像改动, 写了, 没写 };
 }
 
-function 提示词(沟通: string, 现值: 现值表, 选项: 选项表): string {
+function 提示词(沟通: string, 现值: 现值表, 选项: 选项表, 直填 = false): string {
   const 行 = 项目画像项.map((项) => `- ${项.键}（${字典定义[项.种类].名}，${项.多选 ? "多选" : "单选"}）现在：${现值[项.键].join("、") || "—"}；可选：${选项[项.键].join(" / ")}`).join("\n");
   return [
     "你在帮销售整理客户项目画像。下面是销售刚记的一条沟通和项目画像各项的现状。",
@@ -119,6 +128,7 @@ function 提示词(沟通: string, 现值: 现值表, 选项: 选项表): string
     "2. 现在是「—」的项：沟通说到了就补。现在已有值的项：只有沟通里明确说了相反的情况才出，并把 覆盖 写 true；否则不要出。",
     "3. 每条必须带 来源：沟通里支撑这条的原话（一句，不超过 60 字）。",
     "4. 需求类型是多选，值可以是列表；其余单选，值是一个字符串。",
+    ...(直填 ? ["5. 这次的值不经人确认直接写进项目，只给从原话里能直接看出来的：来源那一句单独拿出来就说的是这一项、这个值。要靠猜的不给：没说到的阶段和进度、没提到的金额和预算、按行业 / 客户类型 / 常理 / 语气推出来的、从另一件事推出来的（价格能接受不等于预算够，对方收到资料不等于有需求）。原话直接说了的照常给，不要漏。"] : []),
     '严格输出 JSON：{"建议":[{"键":"budgetLevel","值":"预算匹配","覆盖":false,"来源":"…"}]}；没有可补的就输出 {"建议":[]}。',
     "",
     "画像各项：",
@@ -135,10 +145,12 @@ type 取结果 = { 卡: Extract<项目卡, { kind: "project_profile" }> | null }
  * 沟通保存成功之后取建议。只给能改画像的人（项目负责人，同 改项目画像）；已忽略过这条沟通的不再出；
  * 任何一步出错 / 模型没开 / 没有可补的都回 { 卡: null }，不抛
  */
-export async function 取画像建议(me: { id: string; name: string; role: string }, projectId: string, followUpId: string): Promise<取结果> {
+export async function 取画像建议(me: { id: string; name: string; role: string }, projectId: string, followUpId: string, 直填 = false): Promise<取结果> {
   const 无: 取结果 = { 卡: null };
   try {
     if (!企业版() || !projectId || !followUpId) return 无;
+    // 付费项（T-0814）：授权不含不出卡。只看授权不看开关——管理员关了自动填入，建议卡照旧
+    if (!授权允许(能力表.自动填入)) return 无;
     const 项目 = await prisma.project.findFirst({ where: { id: projectId }, select: { id: true, name: true, ownerId: true, pooledAt: true, customerId: true, customer: { select: { name: true } }, ...画像列 } });
     if (!项目 || 项目.pooledAt) return 无;
     // 只给负责人本人出卡（系统管理员在别人项目上不出）；确认时的权限仍是 改项目画像 那套，不动
@@ -150,7 +162,7 @@ export async function 取画像建议(me: { id: string; name: string; role: stri
     if (!(await llmEnabled())) return 无;
     const 现值 = 读现值(项目 as unknown as Record<string, unknown>);
     const 选项 = await 读选项表();
-    const 回 = await 计量调用({ 入口: "ai-profile-suggest", 用户: me.id, 预估点数: () => 取预估点数("ai-profile-suggest") }, () => chatJSON(提示词(沟通.content, 现值, 选项), { timeoutMs: 等模型毫秒, 不重发: true }));
+    const 回 = await 计量调用({ 入口: "ai-profile-suggest", 用户: me.id, 预估点数: () => 取预估点数("ai-profile-suggest") }, () => chatJSON(提示词(沟通.content, 现值, 选项, 直填), { timeoutMs: 等模型毫秒, 不重发: true }));
     const 条们 = 整理建议(回, 现值, 选项);
     await recordAiUse(me, "profile", `AI 按沟通出补画像建议：${条们.length} 条`, 项目.customerId); // 摘要不记沟通原文、客户名
     if (!条们.length) return 无;

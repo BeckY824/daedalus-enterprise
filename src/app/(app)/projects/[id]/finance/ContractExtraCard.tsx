@@ -7,6 +7,7 @@
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { 连着才刷新 } from "@/lib/refresh-online";
 import { Button, Card, Input, Select, Switch, Typography } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import SaveButton from "@/components/SaveButton";
@@ -68,15 +69,17 @@ function Order表单({ projectId, 数据 }: { projectId: string; 数据: 合同�
     if (超) return set话(超);
     set话("");
     set传中(true);
+    let 抛: unknown;
     try {
       const q = new URLSearchParams({ projectId, name: f.name, tag: "其它" });
       const res = await fetch(`/api/attachments?${q}`, { method: "POST", headers: { "Content-Type": f.type || "application/octet-stream" }, body: f });
       if (!res.ok) set话(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "没传上去，请再试一次");
-    } catch {
+    } catch (e) {
+      抛 = e;
       set话("没传上去，请再试一次");
     }
     set传中(false);
-    router.refresh();
+    连着才刷新(router, 抛);
   }
   const 能交 = 值.amount != null && 值.amount >= 0 && !金额认不出(值.amount) && 数据.件们.length > 0 && !传中;
   return (

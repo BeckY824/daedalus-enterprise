@@ -10,6 +10,7 @@ import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 已记进程话 } from "@/lib/enterprise/follow-contact-gate-words";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { saveFollowUp } from "./actions";
+import { 请画像建议 } from "@/lib/profile-suggest-event";
 
 export function useQuickSave(x: {
   customerId: string;
@@ -49,6 +50,7 @@ export function useQuickSave(x: {
     }
     问.收(res, contactId);
     if (!res.ok) return void x.set速记话({ 话: res.error, 错: true });
+    请画像建议(res.挂到 ?? "", res.id, true); // 记完补画像（T-1355）：没挂项目时函数自己忽略
     x.存好了();
     x.setMemo("");
     // 记上了：领取了 / 不算有效沟通（客户三态 C12，照常保存不拦）写在速记框下面一行，不弹顶部提示

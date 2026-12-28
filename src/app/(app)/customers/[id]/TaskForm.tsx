@@ -10,6 +10,7 @@ import { Modal, Form, Input, Checkbox, Typography, Button } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { dayjs } from "@/lib/utils";
+import TodoProjectField from "./TodoProjectField";
 import { saveTask } from "./actions";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
@@ -28,11 +29,13 @@ export default function TaskForm({
   onSaved,
   customerId,
   record = null,
+  默认项目,
 }: {
   open: boolean;
   onClose: () => void;
   onSaved: () => void;
   customerId: string;
+  默认项目?: string;
   /** 给了就是编辑这一条（计划页「改」，2026-10-02 排查 3-4：原来待办建了就改不了） */
   /** updatedAt：编辑时的版本号（J-105），保存时交回去当闸门 */
   record?: { id: string; title: string; dueAt: string | null; dueHasTime?: boolean | null; updatedAt?: string } | null;
@@ -90,6 +93,7 @@ export default function TaskForm({
         版本: record?.updatedAt,
         customerId,
         title: v.title,
+        tagProjectId: v.tagProjectId,
         dueAt: v.dueAt ? v.hasTime ? v.dueAt.toISOString() : v.dueAt.format("YYYY-MM-DD") : null,
         dueHasTime: !record || record.dueHasTime != null || form.isFieldTouched("hasTime") || form.isFieldTouched("dueAt") ? Boolean(v.hasTime) : undefined,
       });
@@ -132,6 +136,7 @@ export default function TaskForm({
         <Form.Item name="title" className="draft-tag-item" label={<>待办内容{守.标}</>} rules={[requiredText("请填写待办内容")]}>
           <Input placeholder="如：跟进预算审批进度" />
         </Form.Item>
+        <TodoProjectField form={form} open={open} customerId={customerId} 种="task" 记录id={record?.id} 默认项目={默认项目} />
         <Form.Item name="hasTime" valuePropName="checked"><Checkbox>指定钟点并到点提醒</Checkbox></Form.Item>
         {record?.dueAt && record.dueHasTime == null && !isCalendarDate(record.dueAt) && <Typography.Paragraph type="secondary">旧记录未保存是否选了钟点；只改内容会保留原提醒方式，请核对后重新选择日期或钟点。</Typography.Paragraph>}
         <Form.Item name="dueAt" label="截止时间">

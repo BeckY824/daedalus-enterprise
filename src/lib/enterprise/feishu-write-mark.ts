@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 全进程上下文 } from "@/lib/process-als";
@@ -105,8 +106,9 @@ export async function 按编号认(me: { id: string }, id: string): Promise<认�
     }
     const 项 = await prisma.followUpProject.findFirst({ where: { followUpId: f.id }, select: { projectId: true, project: { select: { name: true } } } });
     await 补写入留痕(me, f.id, f.customer?.name ?? "");
+    const 打 = await 名字打码器(me.id); // 发送人电话是「藏」、同一条重复处理时，回执里的名字也打
     await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: f.id }, data: { status: "confirmed", customerId: f.customerId, projectId: null } });
-    return { 种: "认到", 看不到: false, 客户id: f.customerId, 客户名: 公海名打码(f.customer?.name ?? null, !!f.customer?.pool), 项目id: 项?.projectId ?? null, 项目名: 项?.project?.name ?? null };
+    return { 种: "认到", 看不到: false, 客户id: f.customerId, 客户名: 打.名(公海名打码(f.customer?.name ?? null, !!f.customer?.pool), f.customerId), 项目id: 项?.projectId ?? null, 项目名: 打.名(项?.project?.name ?? null, f.customerId) };
   } catch {
     return { 种: "查不了" };
   }

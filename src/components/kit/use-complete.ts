@@ -19,8 +19,10 @@ export function useComplete<T extends { id: string; 标题: string }>({ 勾, 成
   const [错, set错] = useState<Record<string, string>>({});
   // 慢的时候同一行点两下只发一次：ref 挡当下这一下，state 管置灰
   const 在存 = useRef(new Set<string>());
-  // 连点两下：头一下完成的那行一收走，下一行顶到手指下，第二下会把它也勾掉。0.4 秒内点到别的行不算
-  const 上次点 = useRef(-1000);
+  // 连点两下（或存得慢、等的时候又点一下）：那行一收走，下一行顶到手指下，这一下会把它也勾掉。
+  // 只挡「手指 / 鼠标没挪过（离上次落点 8 像素内）且行刚收走 0.4 秒内」；挪去点别的行一律算。键盘按的没有落点，不挡
+  const 上次落 = useRef<{ x: number; y: number } | null>(null);
+  const 上次收 = useRef(-1000);
   const [存着, set存着] = useState<ReadonlySet<string>>(() => new Set());
   const 记在存 = (id: string, 在: boolean) => {
     if (在) 在存.current.add(id);
@@ -29,15 +31,17 @@ export function useComplete<T extends { id: string; 标题: string }>({ 勾, 成
   };
   const 写 = (x: T, 完成: boolean) => 勾(x, 完成).catch((e): 结果 => ({ ok: false, error: 给人看的错(e, "没改成，再试一次") }));
 
-  async function 完成(x: T) {
-    const 现在 = performance.now(), 太近 = 现在 - 上次点.current < 400;
-    上次点.current = 现在;
-    if (太近 || 在存.current.has(x.id)) return;
+  async function 完成(x: T, 点?: { clientX: number; clientY: number; detail: number }) {
+    const 落 = 点?.detail ? { x: 点.clientX, y: 点.clientY } : null, 前 = 上次落.current;
+    上次落.current = 落;
+    const 没挪 = !!落 && !!前 && Math.hypot(落.x - 前.x, 落.y - 前.y) <= 8;
+    if ((没挪 && performance.now() - 上次收.current < 400) || 在存.current.has(x.id)) return;
     记在存(x.id, true);
     set错((m) => ({ ...m, [x.id]: "" }));
     const r = await 写(x, true);
     记在存(x.id, false);
     if (!r.ok) return set错((m) => ({ ...m, [x.id]: r.error || "没完成成，请再试一次" }));
+    上次收.current = performance.now();
     成了(x);
     showUndo({
       话: `已完成「${x.标题}」`,

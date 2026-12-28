@@ -28,6 +28,9 @@ import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 企业字典, 改字典项, 加字典项, 已签收认法, 已签收物流状态, 运输中认法 } from "@/lib/enterprise/dict";
 import { 带签约 } from "./sign-date-fixture";
 
+// 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）
+vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(1_949_767_200_000);
+
 const 开着 = (必填: Record<string, string[]>): 组织规则 => ({ ...默认组织规则, 节点推进: { 开: true, 必填 } });
 
 describe("已签收认法（纯函数）", () => {
@@ -317,6 +320,15 @@ describe("节点推进规则定稿（真库）", () => {
   });
 
   describe("⑦ 项目画像补齐最后一项也自动推（不只需求状态）", () => {
+    it("推进清掉了约：改项目、改画像都带回清掉的那份（T-1315）", async () => {
+      await setSetting("orgRules", 开着({ 痛点挖掘: ["痛点标注"], 方案敲定: ["预算能力"] }));
+      const 约 = new Date(Date.now() + 7 * 86_400_000);
+      const p = await 项目({ phase: "商机", node: "痛点挖掘", nextStepAt: 约 });
+      expect(await 改项目(乙, p.id, { painPoints: "排产慢" })).toMatchObject({ 自动推到: ["方案敲定"], 原约: 约.toISOString() });
+      await prisma.project.update({ where: { id: p.id }, data: { nextStepAt: 约 } });
+      expect(await 改项目画像(乙, p.id, { budgetLevel: "预算充足" })).toMatchObject({ 自动推到: ["成交推进"], 原约: 约.toISOString() });
+    });
+
     it("痛点挖掘配痛点标注 + 预算能力：先写痛点不推，画像选了预算能力推到方案敲定；同值再存不推、不连推", async () => {
       await setSetting("orgRules", 开着({ 痛点挖掘: ["痛点标注", "预算能力"], 方案敲定: ["决策链路"] }));
       const p = await 项目({ phase: "商机", node: "痛点挖掘", decisionChain: "多部门决策" });

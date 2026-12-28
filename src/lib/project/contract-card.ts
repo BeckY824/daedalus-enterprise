@@ -23,6 +23,8 @@ export type 合同卡数据 = {
   /** 生效合同按币种分行合计（不同币种不相加）；没有生效合同 = 空 */
   合计: { 币种: string; 数: number }[];
   能写: boolean;
+  /** 签约后改金额要走「发起变更」（T-1260）：有这项 = 新增 / 改 / 作废收起，只摆这一个钮；灰 = 不能点的原因，等 = 在走的那笔在等谁 */
+  变更?: { 可发起: boolean; 灰?: string; 等?: string };
   /** 原因填写开着（T-1041）：作废原因改手填，带门槛；没这项 = 照旧点选 */
   原因门槛?: 原因门槛;
   结算已确认: boolean;
@@ -31,6 +33,10 @@ export type 合同卡数据 = {
   /** 项目上登记的那一格（没有合同行时卡里说一句用） */
   项目格: { 数: number | null; 币: string | null };
 };
+
+/** 合同卡点「发起变更」→ 合同变更卡展开表单（两张卡各自懒载，走页面事件） */
+export const 发起变更事件 = "contract-change:start";
+export const 变更卡落点 = "contract-change-card";
 
 /** 生效的在前（按建的先后），作废的灰显排最后 */
 export function 合同排序<T extends { status: string; createdAt: string }>(们: readonly T[]): T[] {

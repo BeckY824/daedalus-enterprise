@@ -18,6 +18,20 @@ export async function 待核取消们(tx?: Prisma.TransactionClient, projectId?:
 }
 export const 是待核取消 = async (projectId: string, tx?: Prisma.TransactionClient): Promise<boolean> => (await 待核取消们(tx, projectId)).length > 0;
 
+/** 财务打开这一单能不能核：待办里的都能；丢单的不看什么时候丢的（启用前丢的不进待办，打开那单仍能核） */
+export async function 能核取消(projectId: string, tx?: Prisma.TransactionClient): Promise<boolean> {
+  if (await 是待核取消(projectId, tx)) return true;
+  const 行们 = await (tx ?? prisma).$queryRawUnsafe<行[]>(`${待核取消SQL} AND p."id" = ? AND p."result" = '丢单' AND p."deletedAt" IS NULL`, projectId);
+  return 行们.length > 0;
+}
+
+/** 这一单现在点丢单，要不要财务核留下多少：有任一笔回款才要（项目页终止进程框的那句话用）。核过的、平台单不算 */
+export async function 丢单要财务确认(projectId: string): Promise<boolean> {
+  const [行] = await prisma.$queryRawUnsafe<{ 有: unknown }[]>(`SELECT EXISTS (SELECT 1 FROM "EntProjectPayment" m WHERE m."projectId" = ?)
+    AND NOT EXISTS (SELECT 1 FROM "EntProjectFinance" f WHERE f."projectId" = ? AND (f."platformOrder" = 1 OR f."cancelStatus" = '已核')) AS "有"`, projectId, projectId);
+  return !!Number(行?.有);
+}
+
 /** 这一单现在转纠纷取消 / 作废，要不要财务确认留下多少（项目页终止进程框的那句话用）。核过的不算；平台单走平台单卡，一样要确认 */
 export async function 取消要财务确认(projectId: string): Promise<boolean> {
   const [行] = await prisma.$queryRawUnsafe<{ 平台: unknown; 有: unknown }[]>(`SELECT f."platformOrder" AS "平台", ${签过或有钱SQL} AS "有" FROM "Project" p

@@ -1,21 +1,22 @@
 /**
- * T-0532 保存后的 AI 复核任务：规则判软无效（凑字 / 敷衍短句 / 整词重复）的沟通，事务提交后交 AI 复核一次，存结论，再按新结论重判无效标记和三态钟。
+ * T-0532 保存后的 AI 复核任务：规则判软无效（凑字 / 敷衍短句 / 整词重复；开了短句送 AI 时加上太短）的沟通，事务提交后交 AI 复核一次，存结论，再按新结论重判无效标记和三态钟。
  * 为什么不在保存事务里调：AI 最长等几秒，不能占着库事务；保存先按规则判存下（无效标记照记），AI 回来再改。
  * 同一条沟通两人同时改：结论带正文指纹，以最后保存的正文为准（先发的 AI 回来指纹对不上，不算数）。
  */
 import { prisma } from "@/lib/prisma";
-import { AI复核原因们, type 无效沟通原因 } from "./tri-state-quota";
+import { 可送AI复核, 短句可送, type 无效沟通原因 } from "./tri-state-quota";
 import { 复核一条, 落AI复核, type 判官 } from "./ai-judge";
 import { 读占位词, 读沟通附件们, 存沟通后重算三态 } from "./tri-state-db";
 import { 记无效标记, 判一条 } from "./meaningless-dup";
+import { 没联系上的沟通 } from "./no-reach";
 import { AI可用, 当前模型名, 真判官 } from "./ai-judge-llm";
 
 export type 复核结果 = "已复核" | "不用复核" | "没找到" | "AI没开" | "已复核过" | "正文已改";
 export const 调度延迟毫秒 = 1500;
 export const 找不到重试 = { 次数: 3, 间隔毫秒: 2000 };
 
-/** 在 prisma 上跑一条：判官默认真判官；强制 = 已有结论也重判（指定编号的重判脚本用）；只看不写 = 空跑，不调 AI */
-export async function AI复核并重判(followUpId: string, 选: { 判官?: 判官; 超时?: number; 强制?: boolean; 空跑?: boolean } = {}): Promise<{ 结果: 复核结果; 原因?: 无效沟通原因 | null; 结论?: string }> {
+/** 在 prisma 上跑一条：判官默认真判官；强制 = 已有结论也重判（指定编号的重判脚本用）；只看不写 = 空跑，不调 AI；短句送AI 不传就看词表 */
+export async function AI复核并重判(followUpId: string, 选: { 判官?: 判官; 超时?: number; 强制?: boolean; 空跑?: boolean; 短句送AI?: boolean } = {}): Promise<{ 结果: 复核结果; 原因?: 无效沟通原因 | null; 结论?: string }> {
   if (!选.判官 && !(await AI可用())) return { 结果: "AI没开" };
   const f = await prisma.followUp.findUnique({
     where: { id: followUpId },
@@ -24,20 +25,24 @@ export async function AI复核并重判(followUpId: string, 选: { 判官?: 判�
   if (!f) return { 结果: "没找到" };
   const 词们 = await 读占位词(prisma);
   const 附件 = (await 读沟通附件们([followUpId], 词们)).get(followUpId);
-  if (附件?.AI复核 && !选.强制) return { 结果: "已复核过" };
   // 规则判（不带 AI 结论）：不是软判定的一律不送
   const { AI复核: _略, ...无AI附件 } = 附件 ?? {};
   const 原因 = 判一条(f, 词们, 无AI附件);
+  // 已有结论的不再送；例外：太短上次没看成（未复核），可以再送
+  if (附件?.AI复核 && !选.强制 && !(原因 === "太短" && 附件.AI复核 === "未复核")) return { 结果: "已复核过" };
   // 重复上一条是硬门槛：同一条又贴一遍，不送 AI（审后修 1）
   // 按飞书聊天原文判的（E-1374 纪要变长变短都不改结果）同样不送：纪要不能绕过原文
-  if (f.dup || 无AI附件.原文 !== undefined || !原因 || !AI复核原因们.includes(原因)) return { 结果: "不用复核", 原因 };
+  if (f.dup || 无AI附件.原文 !== undefined || !原因 || !可送AI复核(原因, f.content, 短句可送(词们, f.createdAt, 选.短句送AI ?? 词们.短句送AI))) return { 结果: "不用复核", 原因 };
+  // T-1372：按没联系上记的短句不送（只在「太短」时查）
+  if (原因 === "太短" && (await 没联系上的沟通([followUpId])).size) return { 结果: "不用复核", 原因 };
   if (选.空跑) return { 结果: "已复核", 原因, 结论: "空跑，没调 AI" };
   // 只送这条沟通自己的正文（总控定，审后修 6）：飞书聊天原文不送出去，哪怕规则是按原文判的
   const 正文 = f.content ?? "";
-  const 结论 = await 复核一条(正文, 选.判官 ?? 真判官, 选.超时);
+  const 结论 = await 复核一条(正文, 选.判官 ?? 真判官, 选.超时, 原因);
   // 等 AI 的几秒里正文可能被改：落结论前重读指纹，对不上就不写（改的那一下自己会重判并再请复核）
-  if (!(await 落AI复核(prisma, followUpId, 正文, 结论, 选.判官 ? null : await 当前模型名()))) return { 结果: "正文已改", 原因 };
-  await 记无效标记(prisma, followUpId);
+  if (!(await 落AI复核(prisma, followUpId, 正文, 结论, 选.判官 ? null : await 当前模型名(), 原因))) return { 结果: "正文已改", 原因 };
+  // 刚看完的不再请一次：太短的未复核可重送，不拦这里会一直转
+  await 记无效标记(prisma, followUpId, 词们, { 不请复核: true });
   await 存沟通后重算三态(f.customerId);
   return { 结果: "已复核", 原因, 结论 };
 }

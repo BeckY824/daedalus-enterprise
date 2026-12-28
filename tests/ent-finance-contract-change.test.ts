@@ -21,6 +21,10 @@ import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 项目附件入口 } from "@/app/api/attachments/access";
 import { 改项目 } from "@/lib/enterprise-import/project-target";
 import { 读财务待办 } from "@/lib/project/finance-board/board-todo";
+import { 填结算, 确认结算, 撤销确认结算 } from "@/lib/project/settle-write";
+import { 退多收 } from "@/lib/project/finance-board/stage-view-db";
+import { 读合同变更卡 } from "@/lib/project/finance-board/contract-change-read";
+import { 读组织 } from "@/lib/enterprise/org";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 财务: 人, 旁人: 人, 项目id = "";
@@ -322,5 +326,51 @@ describe("改合同：待重审的待办行看得到原申请数", () => {
     成(await 同意(r.id, "待重审", 110));
     成(await 传(r.id, 105));
     expect(await 行(r.id)).not.toHaveProperty("申请金额");
+  });
+});
+
+describe("提成早于结算确认就固定的老单（T-1388）", () => {
+  const 基 = 1_950_000_000_000; // 只当基准的毫秒时刻
+  const 时 = (分: number) => new Date(基 + 分 * 60_000);
+  const 读提成 = () => prisma.entCommission.findUniqueOrThrow({ where: { projectId: 项目id } });
+  const 早固定 = () => prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 50, basePriceCurrency: "CNY", fixedAt: 时(-600), fixedDeal: 100, fixedBase: 50, fixedTotal: 5 } });
+  const 确认 = async (分: number) => {
+    expect(await 以(财务, () => 填结算(财务, 项目id, { 结算金额: 90, 币种: "CNY" }, 时(分)))).toMatchObject({ ok: true });
+    expect(await 以(财务, () => 确认结算(财务, 项目id, { 结算金额: 90, 币种: "CNY", 底价: 50 }, 时(分 + 1)))).toMatchObject({ ok: true });
+  };
+  const 撤 = async (u: 人, 分: number) => {
+    const at = (await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).settleConfirmedAt!.getTime();
+    return 以(u, () => 撤销确认结算(u, 项目id, "合同要改", at, 时(分)));
+  };
+  const 造管 = async () => { const 管 = await 造人("adm", "SALES", "director"); 忘掉企业版范围(); return 管; };
+
+  it("管理员能撤结算确认，提成数和固定时刻不变；财务、负责人撤不了", async () => {
+    const 管 = await 造管(); await 早固定(); await 确认(1);
+    const 前 = await 读提成();
+    for (const u of [财务, 销售]) expect((await 撤(u, 3)).ok).toBe(false);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).settleStatus).toBe("已确认");
+    expect(await 撤(管, 4)).toMatchObject({ ok: true, 退回提成: 0 });
+    expect(await 读提成()).toEqual(前);
+  });
+  it("撤销后改合同、登记退款按新合同算多收、再确认结算：都走得通，提成不变", async () => {
+    const 管 = await 造管(); await 早固定();
+    await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: new Date(0), currency: "CNY", amount: 80, confirmedAt: new Date(0), confirmedById: 财务.id } });
+    await 确认(1);
+    const 前 = await 读提成();
+    expect(await 改(销售, 60)).toMatchObject({ ok: false, error: 先撤结算话 });
+    expect(await 撤(管, 3)).toMatchObject({ ok: true });
+    const r = 成(await 改(销售, 60));
+    成(await 以(财务, () => 审变更(财务, r.id, { 同意: true, 看到的: "待审" })));
+    成(await 以(销售, () => 传签好件(销售, r.id, { amount: 60, currency: "CNY", 文件: 件 })));
+    expect(await 以(财务, () => 退多收(财务, 项目id, "CNY", 时(5)))).toEqual({ ok: true });
+    expect(await prisma.entRefund.findMany({ where: { projectId: 项目id }, select: { amount: true } })).toEqual([{ amount: 20 }]);
+    await 确认(6);
+    expect(await 读提成()).toEqual(前);
+  });
+  it("负责人销售看得到合同变更卡", async () => {
+    成(await 改(销售, 120));
+    const 出 = await 以(销售, async () => 读合同变更卡({ me: 销售, org: await 读组织(), p: { id: 项目id } } as never));
+    expect(出?.变更们).toHaveLength(1);
+    expect(出?.可发起).toBe(true);
   });
 });

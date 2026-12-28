@@ -18,6 +18,7 @@ import { useCarryConfirm } from "@/app/(app)/customers/useCarryConfirm";
 import { 分配线索, 批量自动分配, 分配候选人, 我分出去的线索, 项目分配线, 分配带走的项目, type 分配候选人行, type 自动分配结果, type 批量自动分配结果 } from "./assign-actions";
 import type { 项目线 } from "@/lib/enterprise/assign-line";
 import type { 分出去的线索 } from "@/lib/enterprise/lead-assign";
+import { 标收回 } from "@/lib/enterprise/pool-back-say";
 import { 公海规则 } from "@/lib/enterprise/pool-rules";
 import { 转走项目说法 } from "@/lib/carry-over";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -222,7 +223,7 @@ export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: 
   const [人们, set人们] = useState<分配候选人行[] | null>(null);
   const [忙, set忙] = useState(false);
   // 新线索（项目）的业务线（只读）和能指派的人（正常参与、线对得上的销售）；undefined = 还在取，null = 取不到
-  const [项目线, set项目线] = useState<{ 线: 项目线; 可选: string[]; 无人话?: string; 市场转客户?: boolean; 原是市场成员?: boolean; 在公海?: boolean } | null | undefined>(undefined);
+  const [项目线, set项目线] = useState<{ 线: 项目线; 可选: string[]; 无人话?: string; 市场转客户?: boolean; 原是市场成员?: boolean; 在公海?: boolean; 放回过?: Record<string, string> } | null | undefined>(undefined);
   /**
    * 企业版 C-06：分的是新线索（项目）、且项目在公海里（出公海）才摆「待办一起转」的勾，默认勾、可以关（pool-rules.ts）；不在公海一律搬、不摆勾（P-转-53）。
    * 市场首次分给销售（X-18）不摆：待办、计划还归原负责人（P-转-10），服务端也不看这个勾；没取到之前不摆，免得闪一下
@@ -239,7 +240,7 @@ export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: 
   useEffect(() => {
     if (!lead || !名单好了 || form.getFieldValue("toUserId")) return;
     const 上次 = 读上次接手人();
-    if (上次 && 选项们.some((p) => p.userId === 上次 && !p.暂停话)) form.setFieldValue("toUserId", 上次);
+    if (上次 && !项目线?.放回过?.[上次] && 选项们.some((p) => p.userId === 上次 && !p.暂停话)) form.setFieldValue("toUserId", 上次);
     // 选项们 每次画都是新数组；看取回来的名单（每次打开重取、是新数组）——打开时先清空表单再取，取到那一下带一次就够
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lead, 名单好了, 人们, 项目线, form]);
@@ -335,10 +336,10 @@ export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: 
                     ? "这条线现在没有正常参与自动分配的销售：请总管理员在 设置 → 组织架构 里看参与状态和各条线的部门"
                     : "组织里还没有销售：先在 设置 → 组织架构 里排好"
             }
-            options={选项们
+            options={标收回(选项们
               .map((p) => (p.暂停话
               ? { value: p.userId, label: `${p.name}${p.line ? `（${p.line}）` : ""}（${p.暂停话}）`, disabled: true }
-              : { value: p.userId, label: `${p.name}${p.line ? `（${p.line}）` : ""}${不看配额 ? "" : ` · ${配额说法(p)}`}` }))}
+              : { value: p.userId, label: `${p.name}${p.line ? `（${p.line}）` : ""}${不看配额 ? "" : ` · ${配额说法(p)}`}` })), lead?.项目 ? 项目线?.放回过 : undefined, true)}
           />
         </Form.Item>
         {lead?.项目 ? (

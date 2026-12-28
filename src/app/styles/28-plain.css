@@ -53,3 +53,35 @@
 /* 能点的小字：墨色加粗，悬停才变蓝（--act 那一族里原来两样都没有的） */
 :root:root:root :is(.hist-more, .set-more > summary, .scp-link, .fo-no, .auth-link, .draft-hint-clear, .chan-dash-fun-pool, .chan-dash-fun-link, .chan-dash-top-more, .chan-fold, .list-xsel-btn, .plan-switch, .dock-float-peek-go, .ov-rc-log, .ov-rc-cancel, .inv-proof-btn, .qt-use, .msg-more, .cli-link, .btodo-col-more, .mrq-tg, .pipe-more, .legal-back, .legal-body a, .mrg-trash-into, .md-ent, .peek-go, .rbk-more-rows, .att-empty > .att-add, button.proj-miss-chip, .link-plain, .inv-mark) { font-weight: var(--fw-strong); }
 :root:root:root:root:root :is(.hist-more, .set-more > summary, .scp-link, .fo-no, .auth-link, .draft-hint-clear, .chan-dash-fun-pool, .chan-dash-fun-link, .chan-dash-top-more, .chan-fold, .list-xsel-btn, .plan-switch, .dock-float-peek-go, .ov-rc-log, .ov-rc-cancel, .inv-proof-btn, .qt-use, .msg-more, .cli-link, .btodo-col-more, .mrq-tg, .pipe-more, .legal-back, .legal-body a, .mrg-trash-into, .md-ent, .peek-go, .rbk-more-rows, .att-empty > .att-add, button.proj-miss-chip, .link-plain, .inv-mark):hover:not(:disabled) { color: var(--brand); }
+
+/* 1228-2：新组件的行内样式搬到这里（行内样式只减不增）。组件库自己的样式后加载，选择器前面叠两个 :root 才压得住 */
+.nr-col { margin-bottom: 12px; }
+.nr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nr-grid { display: grid; gap: 4px; }
+.nr-fill { width: 100%; }
+:root:root .nr-seg .ant-segmented-item-label { display: flex; align-items: center; justify-content: center; min-height: 44px; }
+:root:root .nr-check { min-height: 44px; align-items: center; }
+:root:root .nr-pick { width: 100%; min-height: 44px; }
+:root:root .rec-holder-line { --field-k: 6.5em; }
+.imp-page { max-width: 640px; }
+.imp-block { display: grid; gap: 12px; padding: 16px 20px; }
+.imp-muted { color: var(--muted); }
+.imp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.imp-name { width: 72px; }
+:root:root .imp-num { width: 64px; }
+:root:root .imp-input { width: 160px; }
+:root:root .imp-card { margin-top: 16px; }
+.imp-fill { width: 100%; }
+.mcp-switch { display: inline-flex; align-items: center; gap: 8px; }
+.mcp-person { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; }
+:root:root .mcp-key { font-size: var(--fs-note); }
+:root:root .arh-hint { font-size: var(--fs-note); }
+.pr-line { flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; }
+:root:root .pr-alt { margin-inline-start: 8px; }
+.pfr-card { overflow-wrap: anywhere; }
+.pfr-body { padding: 0 12px 10px; }
+.stock-where { color: var(--text-muted); font-size: var(--dt-aux, 12px); overflow-wrap: anywhere; padding-top: 2px; }
+.ant-select-dropdown .stock-where { padding: 4px 12px; }
+/* 当前回款「其中待确认」（T-1425）：放不下整段换到下一行，金额不断字 */
+:root:root:root .proj-info-row:has(> .pay-pending) { flex-wrap: wrap; row-gap: 0; }
+:root:root:root .proj-info-row > .pay-pending { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; word-break: keep-all; }

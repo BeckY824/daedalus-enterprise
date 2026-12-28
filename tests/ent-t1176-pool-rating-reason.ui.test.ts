@@ -37,7 +37,9 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-const 长理由 = "谈过场地预算，但最近一次说不需要，之后半年没有人跟进，先核对再认领";
+// 算分给得出的固定理由里最长的几种
+const 固定长理由 = ["谈过场地预算，最近一次说不需要", "谈过场地预算，两年多没人跟进", "有跟进记录，但没有联系方式", "没有跟进记录，先核对再认领", "资料太少，先补联系人"];
+const 超长 = "谈过场地预算，但最近一次说不需要，之后半年没有人跟进，先核对再认领，联系上以后把需求问清楚再写进记录里";
 
 const 量 = async (w: number, 理由: string) => {
   const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
@@ -53,7 +55,7 @@ const 量 = async (w: number, 理由: string) => {
       return {
         列: [...document.querySelectorAll("thead th")].map((th) => Math.round(th.getBoundingClientRect().width)),
         页溢出: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        理由: el ? { 全文: el.textContent, 宽: Math.round(r!.width), 高: r!.height, 出格: r!.right - box!.right, 截: el.scrollWidth > el.clientWidth } : null,
+        理由: el ? { 全文: el.textContent, 宽: Math.round(r!.width), 高: r!.height, 出格: r!.right - box!.right, 截: el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1 } : null,
       };
     });
     expect(errors).toEqual([]);
@@ -61,13 +63,15 @@ const 量 = async (w: number, 理由: string) => {
   } finally { await page.close(); }
 };
 
-it.each([1440, 1024, 390])("%ipx：理由一行省略号、全文在里面（悬停走全站截断提示），不撑宽别的列", async (w) => {
-  const 无 = await 量(w, ""), 有 = await 量(w, 长理由);
-  expect(有.列).toEqual(无.列);
-  expect(有.页溢出).toBe(无.页溢出);
-  expect(有.理由).toMatchObject({ 全文: 长理由, 截: true });
-  expect(有.理由!.宽).toBeGreaterThan(60);
-  expect(有.理由!.高).toBeLessThan(28);
-  expect(有.理由!.出格).toBeLessThanOrEqual(1);
-  console.log(w, JSON.stringify(有));
-});
+it.each([1440, 1024, 390])("%ipx：固定理由整句看得全（最多两行），再长才省略，不撑宽别的列", async (w) => {
+  const 无 = await 量(w, "");
+  for (const 理由 of [...固定长理由, 超长]) {
+    const 有 = await 量(w, 理由);
+    expect(有.列).toEqual(无.列);
+    expect(有.页溢出).toBe(无.页溢出);
+    expect(有.理由, 理由).toMatchObject({ 全文: 理由, 截: 理由 === 超长 });
+    expect(有.理由!.宽).toBeGreaterThan(60);
+    expect(有.理由!.高).toBeLessThan(48);
+    expect(有.理由!.出格).toBeLessThanOrEqual(1);
+  }
+}, 60_000);

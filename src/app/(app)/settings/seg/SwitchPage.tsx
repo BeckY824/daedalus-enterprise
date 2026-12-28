@@ -12,8 +12,8 @@ import { useDetailSwitches, type 明细源 } from "./DetailSwitches";
 /** 「功能开关」页的分段。开关和规则组件还是原来那两个，这里只决定摆在哪一段（漏摆有用例兜着） */
 export const 开关分段: readonly { 名: string; 规则: readonly 规则名[]; 开关: readonly 开关键[] }[] = [
   { 名: "成员与可见", 规则: ["按组织看客户", "字段权限", "共享确认"], 开关: ["coach_scope", "create_roles", "bulk_transfer", "onboarding_guide", "attach_usage"] },
-  { 名: "线索", 规则: ["线索分配", "主动放弃", "市场复核", "超时自动转", "免打扰", "周末白天计时", "退回前判断"], 开关: ["auto_assign", "lead_quota", "market_judge", "scan_detect", "repeat_sleep_assign", "dedup_trace_card", "stop_clock", "receive_calendar"] },
-  { 名: "跟进与沟通", 规则: ["无意义沟通拦", "WhatsApp要手机号"], 开关: ["script_library", "recording_star"] },
+  { 名: "线索", 规则: ["线索分配", "主动放弃", "市场复核", "超时自动转", "没联系上顺延", "免打扰", "周末白天计时", "退回前判断"], 开关: ["auto_assign", "lead_quota", "market_judge", "scan_detect", "repeat_sleep_assign", "dedup_trace_card", "stop_clock", "receive_calendar"] },
+  { 名: "跟进与沟通", 规则: ["无意义沟通拦", "短句AI看意思", "WhatsApp要手机号"], 开关: ["prebrief_push", "script_library", "recording_star"] },
   { 名: "财务", 规则: [], 开关: ["finance_mgmt", "finance_board", "receipt_ocr", "contract_ocr", "multi_contract", "invoice_ocr", "payment_fx", "settle_pick", "settle_base_off"] },
   { 名: "公海与项目", 规则: [], 开关: ["pending_claim_remind", "pool_by_line", "pool_rating"] },
   { 名: "AI", 规则: [], 开关: ["paste_direct_write", "paste_confirm_first", "paste_autofill", "paste_autoadvance"] },

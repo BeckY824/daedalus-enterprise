@@ -24,6 +24,7 @@ import { 没这项话 } from "@/lib/enterprise/lead-giveup-core";
 import { 规则, 规则开着, type 规则名 } from "@/lib/enterprise/rules";
 import { 超时转重新起算, 历史起算key, 历史进计时预估 } from "@/lib/enterprise/reply-overdue";
 import { 打开周末钟 } from "@/lib/enterprise/weekend-clock";
+import { 打开短句送AI } from "@/lib/enterprise/short-judge";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 起算时刻, 读统计起算日, 统计起算key } from "@/lib/enterprise/stats-start";
@@ -356,7 +357,9 @@ export async function 设规则(on: boolean, 名: 规则名 = "按组织看客�
     const 重新起算 = 名 === "超时自动转" && on && !(await 规则开着(名));
     // 「周末白天计时」从关拨到开：记下打开这一刻（1213A-69），打开以前已在计时、没提醒过的从这一刻起算，不一打开就收回积压的
     const 周末钟新开 = 名 === "周末白天计时" && on && !(await 规则开着(名));
-    if (周末钟新开) {
+    const 短句新开 = 名 === "短句AI看意思" && on && !(await 规则开着(名));
+    if (短句新开) await 打开短句送AI(接收现在()); // T-1384：时刻和开关同一事务写
+    else if (周末钟新开) {
       // 起点和开关同一个事务：起点写不进去开关仍关（提示没打开），不会出现「开着但起点是上一轮的旧值」
       try {
         await 打开周末钟(接收现在());

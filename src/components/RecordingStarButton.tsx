@@ -51,7 +51,12 @@ export default function RecordingStarButton({ attachmentId, children }: { attach
       <Tag data-testid="star-state">已提名，待确认</Tag>
       {状态.能撤销 && !视图中 && 状态.星id && <InlineConfirm 问="撤销这条提名？" 是="撤销" 中性 做={撤}><Button size="small" type="link" data-testid="star-withdraw-inline">撤销提名</Button></InlineConfirm>}
     </>
-  ) : 状态.状态 === "已确认" ? <Tag color="blue" data-testid="star-state">已加精</Tag> : 状态.状态 === "驳回" ? <Tag data-testid="star-state">提名未通过</Tag> : null;
+  ) : 状态.状态 === "已确认" ? <Tag color="blue" data-testid="star-state">已加精</Tag> : 状态.状态 === "驳回" ? (
+    <>
+      <Tag data-testid="star-state">提名未通过</Tag>
+      {状态.驳回理由 && <span className="muted" data-testid="star-reject-note">{状态.驳回理由 === "没写理由" ? 状态.驳回理由 : `理由：${状态.驳回理由}`}</span>}
+    </>
+  ) : null;
   // 有状态标的不再给「提名加精」
   return <>{框们}{children({ 提名: !旁 && 状态.能提名 && !视图中 ? 提 : null, 旁 })}</>;
 }

@@ -12,15 +12,19 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 记回款 } from "@/lib/project/payment-db";
+import { 看不见的同款话 } from "@/lib/project/payment-dup";
 import { 记回款 as 记回款动作 } from "@/app/(app)/projects/payment-actions";
 import { 做项目卡 } from "@/lib/agent/apply-project";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { getBusiness } from "@/lib/business";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 问同款回款再记 } from "@/components/pay-dup-confirm";
+import { 北京日 } from "./helpers/beijing-date";
 
 let 乙: { id: string; role: string }, 项目id: string, 客户id: string;
 const 一笔 = { paidAt: "2019-03-05", currency: "USD", amount: 1000 };
+const 隔 = (天: number) => 北京日(Date.parse(一笔.paidAt) + 天 * 86_400_000);
+const 另项目 = async (customerId: string, 主: string) => (await prisma.project.create({ data: { name: "编造项目二", customerId, ownerId: 主, creatorId: 主 } })).id;
 const 笔数 = () => prisma.entProjectPayment.count({ where: { projectId: 项目id } });
 type 回 = { ok: boolean; error?: string; 同款?: { ids: string[]; 笔: string[] } };
 
@@ -52,11 +56,37 @@ describe("服务端判重复", () => {
     expect(await 笔数()).toBe(2);
   });
 
-  it("金额、日期、币种任一不同，或在别的项目：不问", async () => {
+  it.each([1, 3, -3])("同项目隔 %i 天同额：先问，照记能存", async (差) => {
     await 记回款(乙, 项目id, 一笔);
-    for (const 改 of [{ amount: 1000.01 }, { paidAt: "2019-03-06" }, { currency: "EUR" }]) expect(await 记回款(乙, 项目id, { ...一笔, ...改 })).toMatchObject({ ok: true });
-    const 别 = (await prisma.project.create({ data: { name: "编造项目二", customerId: 客户id, ownerId: 乙.id, creatorId: 乙.id } })).id;
-    expect(await 记回款(乙, 别, 一笔)).toMatchObject({ ok: true });
+    const 改 = { ...一笔, paidAt: 隔(差) };
+    const 问 = (await 记回款(乙, 项目id, 改)) as 回;
+    expect(问.ok).toBe(false);
+    expect(问.同款!.笔[0]).toContain("2019-03-05");
+    expect(await 记回款(乙, 项目id, { ...改, 照记: 问.同款!.ids })).toMatchObject({ ok: true });
+  });
+
+  it("隔 4 天、隔 30 天（分期）、金额或币种不同、别的客户：不问", async () => {
+    await 记回款(乙, 项目id, 一笔);
+    for (const 改 of [{ paidAt: 隔(4) }, { paidAt: 隔(30) }, { amount: 1000.01 }, { currency: "EUR" }]) expect(await 记回款(乙, 项目id, { ...一笔, ...改 })).toMatchObject({ ok: true });
+    const 别客 = (await prisma.customer.create({ data: { name: "编造客户二", phone: "", salesOwnerId: 乙.id } })).id;
+    expect(await 记回款(乙, await 另项目(别客, 乙.id), 一笔)).toMatchObject({ ok: true });
+  });
+
+  it("同客户另一项目同额、看得见：先问，带项目名；照记能存", async () => {
+    await 记回款(乙, 项目id, 一笔);
+    const 别 = await 另项目(客户id, 乙.id);
+    const 问 = (await 记回款(乙, 别, { ...一笔, paidAt: 隔(2) })) as 回;
+    expect(问.同款!.笔[0]).toContain("项目「编造项目」");
+    expect(await 记回款(乙, 别, { ...一笔, paidAt: 隔(2), 照记: 问.同款!.ids })).toMatchObject({ ok: true });
+  });
+
+  it("另一项目看不见：先问，不带项目名、编号、记的人", async () => {
+    const 丙 = { id: (await prisma.user.create({ data: { email: "dup-bing", name: "编造销售丙", title: "", role: "SALES", password: "x" } })).id, role: "SALES" };
+    await prisma.entMember.create({ data: { userId: 丙.id, bizRole: "sales" } });
+    await 记回款(乙, 项目id, 一笔);
+    const 问 = (await 记回款(丙, await 另项目(客户id, 丙.id), 一笔)) as 回;
+    expect(问.同款!.笔).toEqual([看不见的同款话]);
+    expect(问.error).not.toMatch(/编造项目|编造销售乙|2019/);
   });
 
   it("两个人同时记同一笔：只写一笔，另一个被问", async () => {

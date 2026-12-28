@@ -59,6 +59,7 @@ import { 客户范围名, 客户范围说明, type 客户范围 } from "@/lib/en
 import { 列表不问归属 } from "@/lib/solo";
 import { 公海标签, type 客户页签归属 } from "@/lib/pool";
 import { 放进公海, 领取, 分配公海, 撤销公海, type 公海结果 } from "./pool-actions";
+import { 标收回 } from "@/lib/enterprise/pool-back-say";
 import { 原负责人不能领回提示, 并入无效说明, 领不回几句 } from "@/lib/enterprise/pool-rules";
 import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
@@ -331,9 +332,11 @@ type Props = {
   /** 企业版批量转给别人时可选的转让原因（字典「转让原因」）；选项空 = 不问（别的版本） */
   转让原因?: { 选项: string[]; 自己: string; 门槛?: import("@/lib/enterprise/reason-text").原因门槛 };
   /** 1212A-70c：服务端动作，转让框打开时取选中客户同线能接的人（page 传下来；没给 = 不筛） */
-  取同线可选人?: (范围: { 客户?: string[]; 项目?: string[] }) => Promise<{ 可选: string[] | null; 话: string | null }>;
+  取同线可选人?: (范围: { 客户?: string[]; 项目?: string[]; 公海?: boolean; 换人?: boolean }) => Promise<{ 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> }>;
   /** 1212A-70g：转让框跨页全选时取选中客户标的业务线各几位（企业版 page 传；没给 = 页外的当没标、不限，服务端拦） */
   取标签线数?: (客户ids: string[]) => Promise<{ 内贸: number; 外贸: number }>;
+  /** T-1277：转让框打开时问选中的客户里几位正在离职交接中（企业版 page 传） */
+  取离职交接数?: (客户ids: string[]) => Promise<number>;
   /**
    * 批量转让框里的「指定分配 / 自动分配」（客户 11-17，同客户详情的单个转让框）：页面判了是市场成员（市场管理、渠道运营）、
    * 规则「线索分配」开着、自动分配他能用，才递这两个服务端动作进来；不递 = 框和原来一样。
@@ -382,7 +385,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default 看别人时收(function CustomersView({
-  切星, 存下一步, rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 删除设定, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 新建挡话, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  切星, 存下一步, rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 删除设定, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 新建挡话, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 取离职交接数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context);
@@ -445,7 +448,14 @@ export default 看别人时收(function CustomersView({
   const [转让框, set转让框] = useState<{ ids: string[]; 清空: () => void } | null>(null);
   /** 转让框是懒块：第一次开才挂，挂上以后不卸（关的动画照放） */
   const [转让框挂过, set转让框挂过] = useState(false);
-  const 取同线可选 = useCallback(() => (取同线可选人 ? 取同线可选人({ 客户: 转让框?.ids ?? [] }) : Promise.resolve(null)), [取同线可选人, 转让框]);
+  /** 公海行菜单「分配给同事」的收回标明（T-1330）：展开这一行的菜单时取，和公海页选人框走同一条参数 */
+  const [行放回过, set行放回过] = useState<{ id: string; 值?: Record<string, string> } | null>(null);
+  const 取行放回过 = (id: string) => {
+    set行放回过({ id });
+    取同线可选人?.({ 客户: [id], 公海: true }).then((x) => set行放回过((现) => (现?.id === id ? { id, 值: x.放回过 } : 现)), () => {});
+  };
+  const 取同线可选 = useCallback(() => (取同线可选人 ? 取同线可选人({ 客户: 转让框?.ids ?? [], 换人: true }) : Promise.resolve(null)), [取同线可选人, 转让框]);
+  const 取离职数 = useMemo(() => (取离职交接数 && 转让框 ? () => 取离职交接数(转让框.ids) : undefined), [取离职交接数, 转让框]);
   const 转让标签分布 = useTransferLabelDist(转让框 ? 转让框.ids : null, rows, 企业, 取标签线数);
   const 取转走 = useCallback((人id: string) => 转走项目预览of(转让框?.ids ?? [], 人id, true), [转让框]);
   /**
@@ -1303,7 +1313,7 @@ export default 看别人时收(function CustomersView({
           // 老板直接分给某位同事（2026-10-20）：规矩同领取，只是领的人换成选中的那位
           ...(公海里 && 能分配公海 && !公海别线.has(r.id) && 成员选项(分给们).length ? [{
             key: "assign", label: "分配给同事",
-            children: 成员选项(分给们).map((o) => ({ key: `assign:${o.value}`, label: o.label, disabled: o.disabled, onClick: async () => 公海提示(await 分配公海([r.id], o.value), "分配", [r.id]) })),
+            children: 标收回(成员选项(分给们), 行放回过?.id === r.id ? 行放回过.值 : undefined, true).map((o) => ({ key: `assign:${o.value}`, label: o.label, disabled: o.disabled, onClick: async () => 公海提示(await 分配公海([r.id], o.value), "分配", [r.id]) })),
           }] : []),
           ...(视图中 ? [] : [{ key: "edit", label: "编辑", onClick: () => 去编辑(r) }]),
           // 先数清会一起删掉什么再问（排查 B1，见 useDeleteCustomers）；点了照旧弹后果确认框（P-界面-40）
@@ -1331,7 +1341,7 @@ export default 看别人时收(function CustomersView({
               )}
               {/* 菜单画在 body 上，但 React 事件照组件树冒泡到这一行：不拦住，点完就跟着进了记录页 */}
               {/* 展开时先把表单料拿起来（同「新建 ▾」），点「编辑」多半不用再等；还在取时这一行的按钮转圈、各行菜单都点不了（防连点） */}
-              {菜单.length > 0 && <Dropdown trigger={["click"]} disabled={!!编辑取中} onOpenChange={(开) => { 取领取闸().菜单动了(); if (开) { void 要表单料(false); 预取弹框(); } }} menu={{ items: 菜单, onClick: ({ domEvent }) => domEvent.stopPropagation() }}>
+              {菜单.length > 0 && <Dropdown trigger={["click"]} disabled={!!编辑取中} onOpenChange={(开) => { 取领取闸().菜单动了(); if (开) { void 要表单料(false); 预取弹框(); if (公海里 && 能分配公海) 取行放回过(r.id); } }} menu={{ items: 菜单, onClick: ({ domEvent }) => domEvent.stopPropagation() }}>
                 <Button className="row-act" aria-label={`更多操作 ${叫(r)}`} type="text" size="small" icon={<MoreOutlined />} loading={编辑取中 === r.id} />
               </Dropdown>}
             </Space>
@@ -1445,7 +1455,7 @@ export default 看别人时收(function CustomersView({
     // 1213A：勾的里有自己不能转的（虚线下属名下只读、不是上级也不在条线里）：按钮灰着、说清为什么，不等点了服务端才拦（放不了ids 同 能转让客户，公海里的不算）。写出：手机没有悬停，原因直接写在条里（P-界面-79）
     const 转不了数 = 企业 ? 选中行.filter((r) => !r.pool && 放不了.has(r.id)).length : 0;
     const 灰 = 转让待分配话 && 转让待分配ids.length && 选中行.some((r) => 转让待分配ids.includes(r.id)) ? 转让待分配话
-      : 转不了数 ? `选中的有 ${转不了数} 位不能由你转让：虚线下属名下的只能看，别的要负责人本人、直属上级、所在条线总管理或系统管理员来转。去掉${转不了数 > 1 ? "这几位" : "这位"}再试` : "";
+      : 转不了数 ? `选中的有 ${转不了数} 位不能由你转让：虚线下属名下的只能看，别的要负责人本人、直属上级、所在条线总管理或系统管理员来转；负责人已停用的走「离职交接」。去掉${转不了数 > 1 ? "这几位" : "这位"}再试` : "";
     return <><WhyOff why={灰}><Button size="small" icon={<UserSwitchOutlined />} disabled={!!灰}
       onClick={() => { set转让框挂过(true); set转让框({ ids: [...selected], 清空 }); }}>转让给同事</Button></WhyOff>{写出 && 灰 && <span className="list-sel-note" role="status">{灰}</span>}</>;
   };
@@ -1458,6 +1468,7 @@ export default 看别人时收(function CustomersView({
         题={`把 ${转让框?.ids.length ?? 0} 位${b.customer}转给`}
         人们={成员选项(带暂停(users, 手工退回放灰(暂停话们, 待退回异议人, 转让框?.ids ?? [])))}
         取同线可选={取同线可选}
+        取离职数={取离职数}
         标签分布={转让标签分布}
         取转走={取转走}
         // 要不要接手人确认（P-转-16）：不在这里猜，看 取转走 回来的「要确认」（服务端 转让走交接 同一个判定）

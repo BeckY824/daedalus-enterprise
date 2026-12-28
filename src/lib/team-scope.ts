@@ -52,9 +52,9 @@ import { 记一次写库 } from "./enterprise/pool-count-cache";
 import { 核对账放行 } from "./project/recon-scope";
 import { 为空或不是我, 创建人客户条件 } from "./enterprise/pool-prev-owner-where";
 import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
-import { 按人提成比例键, 提成公式键 } from "@/lib/project/commission";
 import type { 公海回避 } from "./enterprise/pool-avoid";
 import { 原因登记写这段 } from "./reason-write-scope";
+import { 是按人提成比例的写 } from "./commission-key-write";
 
 const 不限 = 全进程上下文<true>("看全部");
 
@@ -112,14 +112,15 @@ const 系统写这段 = 全进程上下文<true>("系统写");
 const 事务里 = 全进程上下文<true>("限定层事务里");
 /**
  * 这一段里的写是系统顺手做的（字典第一次读时建默认项这类），不算谁在改数据：企业版管理员（admin，只读）读页面时照样建得上。
- * 只给这种幂等的种子写用，用户动作别包
+ * 只给这种幂等的种子写用，用户动作别包（例外：ai-card-gate 自己记的占位和次数，T-1420）
  */
 export function 系统写<T>(fn: () => Promise<T>): Promise<T> {
   return 系统写这段.run(true, async () => await fn());
 }
 /** 管理员（admin）只读时，这几张表的写照样放：留痕、自己的 AI 对话、自己的账号（登录改密、改名；别人的账号在设置 action 里按 能改后台设置 拦）、铃铛通知（标已读，只改得到自己那几行）、
- *  撞号台账（查重撞了系统记一笔，也是留痕；11-10）、自己的界面偏好（T-0289，只有 pref-actions.ts 写，存谁的只认会话） */
-const 只读也能写 = new Set(["AuditLog", "AiConversation", "AiMessage", "AiProject", "User", "EntNotice", "EntDupeHit", "UserPref"]);
+ *  撞号台账（查重撞了系统记一笔，也是留痕；11-10）、自己的界面偏好（T-0289，只有 pref-actions.ts 写，存谁的只认会话）、
+ *  自己确认过的 AI 卡记号（T-1361：和回款同一事务写，只读的财务记回款不能因它整笔被拒） */
+const 只读也能写 = new Set(["AuditLog", "AiConversation", "AiMessage", "AiProject", "User", "EntNotice", "EntDupeHit", "UserPref", "EntAiCardOnce"]);
 /**
  * 切换视图的写拦：系统写这段**也拦**（11-12 起；原来放行，第一次读字典要建默认项）。
  * 页面渲染时顺手的种子写（字典、角色、异常类别）在切换视图时自己跳过、内存里给默认（dict.ts、project/db.ts；渠道页补主渠道 11-17 已拿掉，改在建渠道时挂），
@@ -193,11 +194,6 @@ const 恢复写这段 = 全进程上下文<true>("恢复写");
  */
 export function 恢复写<T>(fn: () => Promise<T>): Promise<T> {
   return 恢复写这段.run(true, async () => await fn());
-}
-/** 比例写 只放这两个键：where.key（和 upsert 的 create.key）都得是 按人提成比例键 或都是 提成公式键；没带键、带的是条件对象（in / startsWith 等）的写一律不放 */
-function 是按人提成比例的写(args: unknown): boolean {
-  const a = (args ?? {}) as { where?: { key?: unknown }; create?: { key?: unknown } };
-  return (a.where?.key === 按人提成比例键 || a.where?.key === 提成公式键) && (a.create === undefined || a.create.key === a.where.key);
 }
 async function 只读拦(db: PrismaClient, model?: string, args?: unknown): Promise<void> {
   if (系统写这段.getStore() || (model && 只读也能写.has(model))) return;
@@ -1051,7 +1047,7 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           // 企业版管理员（admin，11-01）：看全部、任何写都拒——客户、项目、线索、沟通、待办、卡点、设置、分配、删除、导入都走这里
           if (写操作.has(operation) && 企业版()) await 只读拦(db, model, 原参数);
           const 财务段 = 写操作.has(operation) ? 财务段中() : undefined;
-          if (财务段) 原参数 = 核财务板块写段(财务段, model, operation, 原参数, { 别的放行: 只读也能写.has(model) || (model === "EntReasonClass" && !!原因登记写这段.getStore()) || !!系统写这段.getStore() || 钱写放行(model) || (model === "EntProjectContract" && !!合同写这段.getStore()), 拒: () => { throw new 只读错误(段外话); }, 并限定 });
+          if (财务段) 原参数 = 核财务板块写段(财务段, model, operation, 原参数, { 别的放行: 只读也能写.has(model) || (model === "EntReasonClass" && !!原因登记写这段.getStore()) || !!系统写这段.getStore() || 钱写放行(model) || (model === "EntProjectContract" && !!合同写这段.getStore()) || 核对账放行(model), 拒: () => { throw new 只读错误(段外话); }, 并限定 });
           if (写操作.has(operation)) { const 教练状态 = 教练建这笔.getStore(); if (教练状态) 核教练建事务的写(model, operation, 原参数, 教练状态); }
           if (写操作.has(operation)) 改完推一下();
           // 写库版本前后各加一次（公海分组计数的短时缓存认它作废，enterprise/pool-count-cache.ts）：写着的时候开始读、读到旧数的那份也作废

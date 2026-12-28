@@ -54,7 +54,7 @@ const plugin: Plugin = { name: "swap-fuzz", setup(b) {
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
   stub(/dashboard\/candidates$/, "export const 取候选客户们=(id)=>window.__排('候选',{id});export const 取换人现值=(原,新)=>window.__排('现值',{原,id:新});");
   stub(/dashboard\/apply$/, "export const applyProposal=(p)=>window.__排('写',{p});export const undoProposal=async()=>({ok:true,全退:true});export const 记AI有用=async()=>({ok:true});");
-  stub(/card-scan\/originals$/, "export const 取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{};");
+  stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   for (const f of [/customers\/RescueKey$/, /projects\/new\/AttachEntry$/, /customers\/RestoreInvalidKey$/, /customers\/RepeatInquiryKey$/, /customers\/DedupeClaimKey$/, /(^|\/)SalesClaimKey$/]) stub(f, "export default function X(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

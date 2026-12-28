@@ -122,7 +122,7 @@ it("保存失败不传附件、草稿还在；成功后传一次；付款阶段�
   await page.getByText("合同附件已传上").waitFor();
   const 们 = await 调用(page);
   expect(们.filter((c) => c[0] === "传").length).toBe(1);
-  expect(们.filter((c) => c[0] === "建").at(-1)).toMatchObject(["建", "p1", { amount: { 值: 1000, 已确认: true } }, { 总金额: [1000], 币种: "CNY" }]);
+  expect(们.filter((c) => c[0] === "建").at(-1)!.slice(0, 4)).toMatchObject(["建", "p1", { amount: { 值: 1000, 已确认: true } }, { 总金额: [1000], 币种: "CNY" }]);
   await page.getByRole("button", { name: "填付款阶段" }).click();
   expect(await page.getByLabel("第 1 段名称").inputValue()).toBe("定金");
   await page.getByTestId("stage-form").getByRole("button", { name: /保\s*存/ }).click();

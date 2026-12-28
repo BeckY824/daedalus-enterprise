@@ -29,7 +29,7 @@ import type { 名片填法, 名片表单 } from "@/lib/card-scan/form";
 import type { 微信资料 } from "@/lib/card-scan/wechat";
 import { 错的话 } from "@/lib/card-scan/download";
 import { 走网页登录, 服务器预热 } from "@/lib/card-scan/cloud";
-import { 记下名片原图, 名片最多张, 刚建的, 这几张图, type 刚建的人 } from "@/lib/card-scan/originals";
+import { 记下名片原图, 标名片图, 名片最多张, 刚建的, 这几张图, type 刚建的人 } from "@/lib/card-scan/originals";
 import type { Proposal } from "@/lib/agent/proposals";
 import { WhyOff } from "@/components/SchemeC";
 
@@ -123,6 +123,7 @@ export default function CardScanKey({ 宽, 在跑, 渠道名们, on出卡, on存
         const 填 = 法.填;
         const 上一个 = 人们.at(-1);
         if (r.框数 && 像名片(填)) {
+          标名片图(f);
           // 同一张名片的另一面（同名或同公司）并进上一张，不另出卡
           if (上一个?.类 === "名片" && 同一人(上一个.法.填, 填)) { 上一个.图们.push(...待挂, f); 待挂 = []; continue; }
           人们.push({ 类: "名片", 法, 图们: [...待挂, f] });

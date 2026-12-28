@@ -22,6 +22,7 @@ import { 退回公海提示, 在公海短话 } from "@/lib/enterprise/pool-rules
 import { 公海查重链接 } from "@/lib/customer-no";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";
+import { 真回车 } from "@/lib/enter-key";
 import { useViewAs } from "@/components/ViewAsContext";
 
 /** 小框放不下：能翻就翻，左右放不下就整块挪进屏（放外面，每次渲染同一个对象） */
@@ -82,7 +83,7 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
             set号(e.target.value);
             set结果(null);
           }}
-          onPressEnter={() => void 查()}
+          onPressEnter={(e) => 真回车(e) && void 查()}
         />
         <WhyOff why={!号.trim() && "先填号码"} placement="topRight"><Button type="primary" loading={查中} disabled={!号.trim()} onClick={() => void 查()}>查</Button></WhyOff>
       </Space.Compact>

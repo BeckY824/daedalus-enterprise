@@ -35,7 +35,8 @@ import { 合计文字 } from "@/lib/currency";
 import { AI客户输入错误, AI文本输入错误 } from "@/lib/ai-input";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器, 备注打码 } from "@/lib/enterprise/name-mask";
+import { 正文号打码 } from "@/lib/enterprise/talk-mask";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
 import { 抹金额 } from "@/lib/ai-card-money";
@@ -240,7 +241,7 @@ async function 生成简报(input: {
   const 推荐人名 = 推荐人 ? 打名.名(公海名打码(推荐人.name, (await 在公海的客户们([推荐人.id])).has(推荐人.id)), 推荐人.id) : null;
   // 喂给模型和回给看的人的用打过码的这份；使用痕迹落库仍取 customer 原名
   const 看的 = 打名.深(customer, customer.id, 打名.全藏);
-  const followUps = 看的.followUps.map((f) => ({ ...f, title: 打(f.title), content: 打(f.content), source: f.source ? { ...f.source, text: 打(f.source.text) } : f.source }));
+  const followUps = 看的.followUps.map((f) => ({ ...f, title: 打(f.title), content: 打(f.content), source: f.source ? { ...f.source, text: 打(打名.纯教练 && f.ownerId !== 打名.纯教练 ? 正文号打码(f.source.text) : f.source.text) } : f.source }));
   const timeline = formatTimeline(followUps, { numbered: true });
   const question = input.question?.trim().slice(0, 200);
   const records: BriefRecord[] = followUps.map((f, i) => ({
@@ -283,7 +284,7 @@ ${外贸精简(b)
 已下单金额：${已签.length ? 已签话 : "还没有订单"}`
   : `推荐来源：${推荐人名 ?? 看的.channel?.name ?? "无记录"}
 预计签约：${customer.expectedSignOn ?? (customer.expectedSignAt ? dayjs(customer.expectedSignAt).format("YYYY-MM-DD") : "未定")}；已签约金额：${已签.length ? 已签话 : "未签约"}`}
-备注：${打(看的.remark) || "（无）"}
+备注：${备注打码(打名, 打(看的.remark), input.customerId) || "（无）"}
 
 【未完成的待办】
 ${taskLines}

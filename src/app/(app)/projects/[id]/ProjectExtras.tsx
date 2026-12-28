@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useCardName } from "./card-names";
 import { 计数题 } from "./ProjectFold";
 import { useRouter } from "next/navigation";
-import { Button, Card, Input, Select, Space } from "antd";
+import { Button, Card, Input, InputNumber, Select, Space } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
 import { WhyOff } from "@/components/SchemeC";
 import { 金额重填话 } from "@/lib/disabled-why";
@@ -20,7 +20,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { 未选占位, 不填项, 去不填, 去多选不填, type 项目画像键 } from "@/lib/enterprise/dict-kinds";
 import { 币种选项, 金额, 合计文字, 按币种合计, 默认币种, 是币种 } from "@/lib/currency";
 import { dayjs, fmtMonthDayTime } from "@/lib/utils";
-import { 减退款, type 已退款 } from "@/lib/project/payment-pct";
+import { 减退款, 待确认字, type 已退款 } from "@/lib/project/payment-pct"; import { 钱字 } from "./money-cell";
 import type { 回款 } from "@/lib/project/payment-db";
 import { 还应收, 回款少于应收, type 应收依据 } from "@/lib/project/payment-hint";
 import { 改项目画像Action, 撤回补画像Action } from "../actions";
@@ -34,7 +34,7 @@ import type { 归哪份 } from "@/lib/project/finance-board/money";
 import { PayPartPick, PayPartTag } from "./finance/PayPart";
 import { 问同款回款再记, 没记话 } from "@/components/pay-dup-confirm";
 import { useReceiptShot } from "./finance/ReceiptShot";
-import { PayFxLine, PayFxSum } from "./PaymentFx"; import { useLinkFocus, 指着 } from "@/lib/link-focus"; import { PayCheckState } from "./PayCheckState";
+import { PayFxLine, PayFxSum } from "./PaymentFx"; import { 原因上限 } from "@/lib/project/payment-fx"; import { useLinkFocus, 指着 } from "@/lib/link-focus"; import { PayCheckState } from "./PayCheckState";
 import { PayProof, PayRevokeOnly } from "./PayProof";
 import { 回款凭证按钮, type 凭证卡数据, type 回款凭证数据 } from "@/lib/project/proof-card";
 import { 可选类型 } from "@/lib/project/attach-kind-rules";
@@ -283,6 +283,18 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
   const 份 = 归份 ? 手选 ?? 归份.默认 : null;
   /** 自动推进了几步：记完在卡里就地说一句（不弹顶部提示） */
   const [推到, set推到] = useState<string[] | null>(null);
+  // 取不到汇率存不进（T-1138）：有手填权限的在这里填汇率和原因；手填的数只跟这一天这个币种，换了就清掉
+  const [缺率, set缺率] = useState<{ 日: string | null; 币: string } | null>(null);
+  const [手率, set手率] = useState<number | null>(null);
+  const [手因, set手因] = useState("");
+  const [换话, set换话] = useState<string | null>(null);
+  // 渲染中比对：下拉、日期框、截图「用这个」、草稿带回都走得到
+  if (缺率 && (缺率.日 !== 日 || 缺率.币 !== 币)) {
+    // 换成人民币不用汇率，不说；换成别的外币，框收起了，要再点一次记一笔才出来
+    if (手率 !== null || 手因) set换话(币 === 默认币种 ? null : `${[缺率.币 !== 币 && "币种", 缺率.日 !== 日 && "到账日"].filter(Boolean).join("和")}换了，汇率要重填${缺率.币 !== 币 ? "，再点一次「记一笔」" : ""}`);
+    set缺率(null); set手率(null); set手因("");
+  }
+  const 要手填 = !!汇率能改 && !!缺率;
   // 财务板块开着：回单流水号、付款方（可空）；流水号在别处用过，记完黄字提示、不拦
   const 板块 = !!凭证?.板块;
   const [流水, set流水] = useState("");
@@ -309,14 +321,18 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
   /** 记一笔（dt.pay）：成了 / 没成都写在按钮里（SaveButton），不弹顶部提示；自动推进了在卡里说一句 */
   async function 记() {
     if (!日 || !数 || !币) return { ok: false, error: "先填回款时间、币种和金额" };
-    const 交 = { paidAt: 日, currency: 币, amount: 数, ...(份 ? { part: 份 } : {}), ...(板块 ? { receiptNo: 流水, payerName: 付款方 } : {}) };
+    const 交 = { paidAt: 日, currency: 币, amount: 数, ...(份 ? { part: 份 } : {}), ...(板块 ? { receiptNo: 流水, payerName: 付款方 } : {}), ...(要手填 && 手率 ? { fxRate: 手率, fxReason: 手因 } : {}) };
     const r = await 问同款回款再记(问后果, (照记) => {
       if (照记) return 记回款(projectId, { ...交, 照记 });
       return 记回款(projectId, 交);
     });
     // 选了不记：列表可能是旧的（别人刚记的那笔还没出来），刷新一下；填的留着
     if (!r) { router.refresh(); return { ok: false, error: 没记话 }; }
-    if (!r.ok) { if (板块) router.refresh(); return r; }
+    if (!r.ok) { if ("缺汇率" in r && r.缺汇率) { set缺率({ 日, 币 }); set换话(null); } if (板块) router.refresh(); return r; }
+    set缺率(null);
+    set换话(null);
+    set手率(null);
+    set手因("");
     稿.存好了();
     if (r.id) await 截图.传(r.id);
     set重号("提醒" in r && r.提醒 ? r.提醒 : null);
@@ -348,6 +364,7 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
     });
   }
 
+  const 待确认 = 待确认字(回款们);
   const 合计字 = (
     <b className="pd-pay-total" style={{ overflowWrap: "anywhere" }}>{单币
       ? <CountUp 值={单币.合计} 记号={`pay:${projectId}:${单币.币种}`} 只滚变化 格式={(n) => 金额(Number.isInteger(单币.合计) ? Math.round(n) : Math.round(n * 100) / 100, 单币.币种)} />
@@ -356,7 +373,7 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
   return (
     <Card title={计数题(卡名("回款"), 回款们.length)}>
       {/* 卡片改进：「当前回款」和项目资料同一套字段行（标签 68 列、值离卡左 92） */}
-      <div className="proj-info-row pd-pay-sum"><span className="proj-info-k">当前回款</span>{合计字}{已退 && <span className="muted" data-testid="pay-refunded">　已退 {合计文字(按币种合计(已退, (x) => x.amount, (x) => x.currency))}</span>}</div>
+      <div className="proj-info-row pd-pay-sum"><span className="proj-info-k">当前回款</span>{合计字}{待确认 && <span className="muted pay-pending" data-testid="pay-pending">{钱字(`其中待确认 ${待确认}`)}</span>}{已退 && <span className="muted" data-testid="pay-refunded">　已退 {合计文字(按币种合计(已退, (x) => x.amount, (x) => x.currency))}</span>}</div>
       <PayFxSum 们={净.slice(0, 回款们.length) as 回款[]} />
       {回款们.map((x) => (
         <div key={x.id} className="pd-pay-row">
@@ -381,6 +398,13 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
           {板块 && <Input aria-label="付款方" placeholder="付款方" maxLength={100} style={流水样} value={付款方} onChange={(e) => set付款方(e.target.value)} />}
           <WhyOff why={金额认不出(数) ? 金额重填话 : !日 ? "先选回款时间" : !币 ? "先选币种" : !数 ? "先填回款金额，才能记" : !!归份 && !份 && "先选这笔收原来的还是收新加的"}><SaveButton disabled={!日 || !币 || !数 || 金额认不出(数) || (!!归份 && !份)} 做={记} 原因在别处={(因) => 因 === 没记话} 已保存="已记下">记一笔</SaveButton></WhyOff>
         </Space>
+      )}
+      {管回款 && 换话 && 币 !== 默认币种 && <div role="status" className="pay-short-hint">{换话}</div>}
+      {管回款 && 要手填 && (
+        <div className="pay-fx-form" data-testid="pay-fx-new">
+          <InputNumber aria-label="汇率（1 单位外币折多少人民币）" placeholder="1 单位外币折多少元" min={0.0001} max={1000} precision={6} controls={false} value={手率} onChange={(v) => set手率(typeof v === "number" ? v : null)} />
+          <Input aria-label="手填汇率的原因" placeholder="原因（必填）" maxLength={原因上限} value={手因} onChange={(e) => set手因(e.target.value)} />
+        </div>
       )}
       {截图.框}
       {能改 && 少了 && <div role="status" className="pay-short-hint">{少了}</div>}

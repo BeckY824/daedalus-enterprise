@@ -1,6 +1,7 @@
 "use client";
 
 /** 财务页「总览」（T-1056）：上面合计，下面 客户 → 合同（项目）→ 付款阶段。按钮显不显只认读法回的标志 */
+import { 真回车 } from "@/lib/enter-key";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -69,7 +70,7 @@ function OrderNoCell({ 单 }: { 单: 总览单 }) {
         open={开} onOpenChange={打开} trigger="click" placement="bottomLeft" destroyOnHidden
         content={
           <div className="fo-edit">
-            <Input autoFocus value={号} maxLength={订单号上限} aria-label="销售订单号" placeholder="销售订单号" onChange={(e) => set号(e.target.value)} onPressEnter={确定} />
+            <Input autoFocus value={号} maxLength={订单号上限} aria-label="销售订单号" placeholder="销售订单号" onChange={(e) => set号(e.target.value)} onPressEnter={(e) => 真回车(e) && 确定()} />
             {稿.提示}
             {错 && <div className="fo-err" role="alert">{错}</div>}
             <div className="fo-edit-foot">

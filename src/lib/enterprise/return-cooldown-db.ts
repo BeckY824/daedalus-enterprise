@@ -28,30 +28,19 @@
 import type { Prisma } from "@/generated/prisma";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { getSetting } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 import { 能力 } from "@/lib/capability";
 import { 原负责人回避 } from "@/lib/project/pool-owner";
 import { 项目在公海 } from "@/lib/project/pool-cond";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
 import { 冷却起点, 还在冷却 } from "./pool-cooldown";
+import { 读冷却设置 } from "./return-cooldown-setting";
+export { 读冷却设置 };
 import {
   导入入池理由,
-  冷却设置键, 解析冷却设置, 冷却挡, 客户留痕转事件, 项目留痕转事件, 补认导入入池,
+  冷却挡, 客户留痕转事件, 项目留痕转事件, 补认导入入池,
   type 冷却设置, type 冷却结果, type 收回事件,
 } from "./return-cooldown";
-
-/**
- * 读设置。事务里要读就传 db = tx：走事务自己的连接直接查那一行，不走 getSetting（缓存失效时它走全局 prisma，
- * 事务占着唯一连接会等到超时）。事务外不传，走缓存
- */
-export async function 读冷却设置(db?: Pick<Prisma.TransactionClient, "setting">): Promise<冷却设置> {
-  if (!db) return 解析冷却设置(await getSetting<unknown>(冷却设置键));
-  const 行 = await db.setting.findUnique({ where: { key: 冷却设置键 }, select: { value: true } });
-  let 值: unknown = null;
-  try { 值 = 行 ? JSON.parse(行.value) : null; } catch { 值 = null; }
-  return 解析冷却设置(值);
-}
 
 /** 一批客户各自的收回事件（没有的不在 Map 里）。包看全部：被收回的人本来就看不到这些客户，读留痕不能被可见范围挡住。只看人：只要从他手里收回的 */
 export async function 客户收回事件们(db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow">, 客户ids: readonly string[], 只看人?: string): Promise<Map<string, 收回事件[]>> {
@@ -81,7 +70,7 @@ export const 有收回痕SQL = (客户: string, 项目: string): string =>
   ` OR EXISTS (SELECT 1 FROM "ProjectNodeLog" n WHERE n."projectId" IN (${项目}) AND n."fromOwnerId" = ? AND n."kind" IN ('pool-release', 'transfer')))`;
 
 /**
- * 某人此刻还在 90 天回避期里的那几个（客户 / 项目 id）：看不看得到都用这一把尺——留痕认人，天数按北京自然日（pool-cooldown.ts，不读「冷却天数」设置）。
+ * 某人此刻还在 90 天回避期里的那几个（客户 / 项目 id）：看不看得到都用这一把尺——留痕认人，天数读「冷却天数」设置、按北京自然日（pool-cooldown.ts）。
  * 复盘、X³ 收正文（cooldown-talk-hide.ts）和创建人可见名单（回避期中的创建客户）共用
  */
 export function 回避期中的(事件们: ReadonlyMap<string, readonly 收回事件[]>, 人: string, 设置: 冷却设置, 现在: Date): string[] {
@@ -91,7 +80,7 @@ export function 回避期中的(事件们: ReadonlyMap<string, readonly 收回�
 export function 回避期起点(事件们: ReadonlyMap<string, readonly 收回事件[]>, 人: string, 设置: 冷却设置, 现在: Date): Map<string, number> {
   const 出 = new Map<string, number>();
   for (const [id, 们] of 事件们) for (const e of 们) {
-    if (e.人 === 人 && !e.已撤销 && (e.方式 !== "超时转走" || 设置.超时转走也记) && 还在冷却(e.at, 现在)) 出.set(id, Math.max(出.get(id) ?? 0, e.at.getTime()));
+    if (e.人 === 人 && !e.已撤销 && (e.方式 !== "超时转走" || 设置.超时转走也记) && 还在冷却(e.at, 现在, 设置.冷却天数)) 出.set(id, Math.max(出.get(id) ?? 0, e.at.getTime()));
   }
   return 出;
 }
@@ -239,8 +228,8 @@ type 冷客行 = { id: string; creatorId: string; customerId: string };
 
 async function 圈冷客项目(db: 冷客库, 人: string, 只看?: readonly string[], 缓存设置 = false): Promise<{ 冷: 冷客行[]; 误圈客户: string[]; 起点: Date; 超时也记: boolean }> {
   const 现在 = new Date();
-  const 起点 = 冷却起点(现在);
   const 设置 = await 读冷却设置(缓存设置 ? undefined : db);
+  const 起点 = 冷却起点(现在, 设置.冷却天数);
   const 超时也记 = 设置.超时转走也记;
   const 种类 = ["pool-release", ...(超时也记 ? ["overdue-assign"] : [])];
   const 查 = (段?: string[]) => {

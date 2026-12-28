@@ -39,7 +39,8 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 可选渠道 } from "@/lib/options";
-import { 可选渠道们 } from "@/lib/enterprise/channel-options";
+import { 可选渠道们, 渠道筛选选项 } from "@/lib/enterprise/channel-options";
+import { 名字打过码 } from "@/lib/enterprise/name-mask";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 认渠道值 } from "@/lib/enterprise/channel-main";
 import { 走重复咨询分支 } from "@/lib/enterprise/repeat-inquiry-v1-run";
@@ -249,12 +250,13 @@ describe("打码渠道名不进库、不丢渠道，报错不带完整号（T-12
     await raw.followUp.findMany({ where: { customerId: id }, select: { content: true } }),
     await raw.entDupeHit.findMany({ where: { customerId: id }, select: { unbuilt: true } }),
   ]);
-  it("负责人能接：沟通里存渠道全名", async () => {
+  it("负责人能接：沟通正文里的渠道名不存整号（T-1258）", async () => {
     const id = await 撞同事("13900000041");
     await 以("兼教练", () => applyProposal(卡("编造新甲", "13900000041", 码名)));
     const 出 = await 记下的(id);
-    expect(出).toContain(全名);
-    expect(出).not.toContain(码名);
+    // T-1258 起正文里的渠道名不再存整号（电话设为「藏」的人读正文不再打码）；渠道本身按编号挂着，名字没丢
+    expect(出).toContain(码名);
+    expect(出).not.toContain(全名);
   });
   it("负责人停用：待补建记的渠道有 id", async () => {
     const id = await 撞同事("13900000043"), ch = await 渠(全名);
@@ -292,5 +294,67 @@ describe("打码渠道名不进库、不丢渠道，报错不带完整号（T-12
     expect(兼).not.toContain("13811112222");
     expect(兼).not.toContain("13933334444");
     expect(await 报("总管")).toContain("编造平台|13811112222");
+  });
+});
+
+describe("兼教练看渠道全称按段打码（T-1382 二）", () => {
+  const 别 = 人.销售, 我 = 人.兼教练;
+  const 组 = [
+    { 主: "13955551111李", 子: "公众号", 主人: 我, 子人: 别 },
+    { 主: "官网甲", 子: "13955552222", 主人: 别, 子人: 我 },
+    { 主: "13955553333", 子: "13955554444", 主人: 我, 子人: 我 },
+    { 主: "13955555555", 子: "13955556666", 主人: 别, 子人: 别 },
+    { 主: "13955557777", 子: "13955558888", 主人: null, 子人: 我 },
+    { 主: "编造展会", 子: "无号", 主人: 别, 子人: 别 },
+  ];
+  const 号 = (主: string, 子: string) => `${主}|${子}`;
+  const 打 = (s: string) => s.replace(/(1\d{2})\d{4}(\d{4})/g, "$1****$2");
+  const 应 = [
+    "13955551111李|公众号",
+    "官网甲|13955552222",
+    "13955553333|13955554444",
+    "139****5555|139****6666",
+    "139****7777|13955558888",
+    "编造展会|无号",
+  ];
+  const ids: string[] = [];
+  beforeAll(async () => {
+    for (const g of 组) {
+      const m = await raw.entChannelMain.create({ data: { name: g.主, ownerId: g.主人 } });
+      ids.push((await raw.channel.create({ data: { name: 号(g.主, g.子), platform: g.主, mainId: m.id, attr: "线下", channelOwnerId: g.子人 } })).id);
+    }
+    const m = await raw.entChannelMain.create({ data: { name: "13955559999", ownerId: 我 } });
+    ids.push((await raw.channel.create({ data: { name: "13955559999", platform: "13955559999", mainId: m.id, attr: "线下", channelOwnerId: 别 } })).id);
+    await raw.channel.update({ where: { id: ids[0] }, data: { active: false } });
+  });
+  type 项 = { value: string; label: string };
+  const 筛 = (r: 谁) => 以(r, async () => new Map((await 名字打过码(await 渠道筛选选项() as 项[])).map((o) => [o.value, o.label])));
+
+  it("下拉、向导、渠道页：逐行各段按各自负责人", async () => {
+    const 向导 = new Map((await 以("兼教练", () => 可选渠道们(ids[0]))).map((c) => [c.id, c.name]));
+    const 选项 = await 筛("兼教练");
+    const 页 = await 以("兼教练", async () => 全文(await ChannelsPage()));
+    应.forEach((名, i) => {
+      expect(向导.get(ids[i])).toBe(名);
+      expect(选项.get(ids[i])).toBe(i === 0 ? `${名}（已停用）` : 名);
+      expect(页).toContain(`"name":"${名}"`);
+    });
+    expect(页).not.toContain("13955552222|");
+    for (const 漏 of ["13955555555", "13955556666", "13955557777"]) expect(页).not.toContain(漏);
+  });
+  it("单独那格主渠道：别人的主渠道、自己的子渠道也打", async () => {
+    const c = (await 以("兼教练", () => 可选渠道们())).find((x) => x.id === ids[4])!;
+    expect(c.platform).toBe("139****7777");
+  });
+  it("只有一段的照旧按那行负责人；主渠道归本人、还没建子渠道的入口给全号", async () => {
+    expect((await 筛("兼教练")).get(ids[6])).toBe("139****9999");
+    const m = await raw.entChannelMain.create({ data: { name: "13955551212", ownerId: 我 } });
+    const 向导 = await 以("兼教练", () => 可选渠道们());
+    expect(向导.find((c) => c.id === `main:${m.id}`)?.name).toBe("13955551212");
+  });
+  it("纯教练照整行、总管理和普通销售给全", async () => {
+    const 纯 = await 筛("教练");
+    expect(纯.get(ids[2])).toBe(打(号(组[2].主, 组[2].子)));
+    for (const r of ["总管", "销售"] as const) expect((await 筛(r)).get(ids[3])).toBe(号(组[3].主, 组[3].子));
   });
 });

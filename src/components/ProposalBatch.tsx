@@ -6,6 +6,7 @@ import { Checkbox } from "antd";
 import { CheckOutlined, CloseOutlined, RightOutlined } from "@/components/icons";
 import { motion } from "motion/react";
 import { useSwapStore } from "@/components/swap-store";
+import { 按日期近到远, 归改期 } from "@/lib/agent/plan-order";
 import { 批能确认, 行标 } from "@/lib/swap-state";
 import SwapBar from "@/components/SwapBar";
 import ProposalCard, { 自动分整句, type 卡况, type 卡句柄 } from "@/components/ProposalCard";
@@ -28,7 +29,7 @@ import { 真回车 } from "@/lib/enter-key";
  *
  * 卡片一直挂着（收起时只是藏起来）：草稿里改过的字段、记号恢复的状态都在卡里，卸掉就丢了。
  */
-export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截图, 自动确认卡id }: {
+export default function ProposalBatch({ proposals: 原卡, 记号前缀, 报, 对话截图, 自动确认卡id }: {
   proposals: Proposal[];
   记号前缀: string;
   /** 首页粘贴直写认出的那一张跟进卡的 id：只有它自己点确认，同一轮的待办卡等人点（和单卡时一样，按卡 id 认） */
@@ -38,9 +39,12 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
   对话截图?: File[];
 }) {
   const b = useBusiness();
+  const proposals = useMemo(() => 归改期(原卡), [原卡]); // 同一件下一步只让一张改日子（T-1418）
   /** 上一次「确认」里没写进去的项数：清单头下面就地说一句 */
   const [没写, set没写] = useState(0);
   const [跳过, set跳过] = useState(0);
+  /** 这次确认里被服务端退回、换了卡面等人再点的（T-1373）：说「要再看」，不说跳过 */
+  const [再看, set再看] = useState({ 记: 0, 看: 0, 留: 0 });
   const { 曲线, 时长 } = useMotionTheme();
   const 字段表 = 可改字段表(b);
   const 记号 = useCallback((p: Proposal) => `${记号前缀}:${p.id}`, [记号前缀]);
@@ -72,7 +76,13 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
   const 库 = useSwapStore(useMemo(() => proposals.map((p) => ({ id: p.id, kind: p.kind, customerId: p.customerId, 写: 建议结果(记号(p)) ?? undefined })), [proposals, 记号]));
   const { 状态: 换状态 } = 库;
   const 已占客户 = useRef(new Set<string>());
-  const 批 = useMemo(() => ({ 交句柄, 同换: 库, 已占客户 }), [交句柄, 库]);
+  const 已占项目 = useRef(new Map<string, string>());
+  const 批 = useMemo(() => {
+    const 计划卡 = new Set(proposals.filter((p) => p.kind === "add_plan").map((p) => p.id));
+    // 按现在写给哪位客户数（换过的按换后的），忽略掉的不算
+    const 同客多张 = (客户: string) => 库.读().卡们.filter((c) => 计划卡.has(c.id) && c.现 === 客户 && c.写 !== "denied").length > 1;
+    return { 交句柄, 同换: 库, 已占客户, 已占项目, 同客多张 };
+  }, [交句柄, 库, proposals]);
   const 收况 = useCallback((id: string, 况: 卡况) => {
     set况们((m) => ({ ...m, [id]: 况 }));
     报Ref.current?.(id, 况);
@@ -90,20 +100,26 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
 
   async function 确认() {
     if (!能确认) return;
-    const 这批 = 选中.slice();
+    const 这批 = 按日期近到远(选中, (p) => p); // 近的先写进项目下一步（T-1364）
     set忙("写入");
     批开始(); // 这批里不算有效的沟通攒着，写完一起弹一次（T-0460）
     /** 按 提交() 的返回值认失败的那几张：渲染时的状态这会儿还没更新，靠不住 */
     const 败: string[] = [];
     const 跳: string[] = []; // 人在卡上取消了（如终止确认点「再想想」）：不算没写进去
+    const 看: string[] = [];
+    const 停客 = new Set<string>(); // 这位客户有计划卡被退回：同批其余计划卡这次不写（T-1418）
+    const 留: string[] = [];
     try {
       // 逐张、按顺序：每张走它自己的 applyProposal，服务端每张各判一次权限
       for (const p of 这批) {
         const h = 句柄们.current.get(p.id);
         let 成 = false;
+        const 客 = 库.读().卡们.find((c) => c.id === p.id)?.现; // 换过人的卡按现在选的那位认
+        if (p.kind === "add_plan" && 客 && 停客.has(客)) { 留.push(p.id); continue; }
         try {
           const 果 = h ? await h.提交() : false;
           if (果 === "跳过") { 跳.push(p.id); continue; }
+          if (果 === "再看") { 看.push(p.id); if (p.kind === "add_plan" && 客) 停客.add(客); continue; }
           成 = !!果;
         } catch {
           成 = false; // 卡片自己已经接住并写了原因；这里兜底，后面的卡照样往下走
@@ -115,10 +131,11 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
       批结束();
     }
     // 没勾的不动：留着待确认，人可以接着勾、接着确认；只有点「全部忽略」才算忽略
-    set展开(new Set([...败, ...跳]));
+    set展开(new Set([...败, ...跳, ...看, ...留]));
     // 没写进去的几项：清单头下面就地写一句，原因各写在卡上（原型 g.notice：不弹顶部提示）
     set没写(败.length);
     set跳过(跳.length);
+    set再看({ 记: 这批.length - 败.length - 跳.length - 看.length - 留.length, 看: 看.length, 留: 留.length });
   }
 
   async function 撤销() {
@@ -187,6 +204,11 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
       {没写 > 0 && 有待 && (
         <div className="prop-err" role="alert">
           {没写} 项没写进去，原因写在卡上
+        </div>
+      )}
+      {再看.看 > 0 && 有待 && (
+        <div className="prop-err" role="status" data-testid="pbat-again">
+          记下 {再看.记} 张，{再看.看} 张要再看{再看.留 > 0 && `，同一客户另 ${再看.留} 张计划先没写`}
         </div>
       )}
       {跳过 > 0 && 有待 && (

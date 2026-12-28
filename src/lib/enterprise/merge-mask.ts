@@ -4,7 +4,7 @@
  */
 import type { 合并预览结果 } from "./customer-merge";
 import type { 合并申请预览结果 } from "./merge-request";
-import { 名字打码器, 名字打过码 } from "./name-mask";
+import { 名字打码器, 名字打过码, 备注打码 } from "./name-mask";
 
 export async function 合并预览打过码(p: 合并预览结果, 留下id: string, 并掉id: string): Promise<合并预览结果> {
   const 打 = await 名字打码器();
@@ -27,8 +27,8 @@ export async function 申请预览打过码(p: 合并申请预览结果, 留下i
 }
 
 /** 历史变更里的合并单：标题用的键是「从」「到」，整页打码认不出；认 = 留下那家（项目单 = 这个项目） */
-export async function 合并单打过码<T extends { 从: string; 到?: string | null }>(们: T[], 认: string): Promise<T[]> {
+export async function 合并单打过码<T extends { 从: string; 到?: string | null; 被并备注?: string }>(们: T[], 认: string): Promise<T[]> {
   const 打 = await 名字打码器();
   if (!打.要打) return 们;
-  return 打.深({ customerId: 认, d: 们.map((x) => ({ ...x, 从: 打.名(x.从, 认), ...(x.到 ? { 到: 打.名(x.到, 认) } : {}) })) }).d;
+  return 打.深({ customerId: 认, d: 们.map((x) => ({ ...x, 从: 打.名(x.从, 认), ...(x.到 ? { 到: 打.名(x.到, 认) } : {}), ...(x.被并备注 ? { 被并备注: 备注打码(打, x.被并备注, 认) } : {}) })) }).d;
 }

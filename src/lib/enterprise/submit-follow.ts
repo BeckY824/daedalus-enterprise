@@ -9,12 +9,12 @@ import { requireUser } from "@/lib/auth";
 import { 认记号, 读记下的, 事务里记, 记回执, 占号办, 不一样 } from "./submit-once";
 
 type 沟通上回 =
-  | { ok: true; id: string; 已认回: true; 待办id?: string; 下次计划id?: string; 领取了?: true; AI复核中?: true }
+  | { ok: true; id: string; 已认回: true; 待办id?: string; 下次计划id?: string; 领取了?: true; AI复核中?: true; 挂到?: string }
   | { ok: false; error: string };
 
 /** 客户上记沟通（saveFollowUp）：只有新记的认号。记 在业务那个事务里调，撞了同一号整笔回滚，再用 再认 拿先到那份的结果 */
-export async function 沟通认号(userId: string, x: { 提交号?: string; id?: string; customerId: string; type: string; title?: string | null; content: string; projectId?: string | null }) {
-  const m = x.id ? null : 认记号(userId, x.提交号, { 哪条: "记沟通", customerId: x.customerId, type: x.type, title: x.title, content: x.content, projectId: x.projectId });
+export async function 沟通认号(userId: string, x: { 提交号?: string; id?: string; customerId: string; type: string; title?: string | null; content: string; projectId?: string | null; 没联系上?: boolean; 再联系时间?: string | null; 已接通?: boolean }) {
+  const m = x.id ? null : 认记号(userId, x.提交号, { 哪条: "记沟通", customerId: x.customerId, type: x.type, title: x.title, content: x.content, projectId: x.projectId, 没联系上: x.没联系上, 再联系时间: x.再联系时间, 已接通: x.已接通 });
   const 再认 = async (): Promise<沟通上回 | null> => {
     const 上 = m ? await 读记下的(m) : null;
     if (!上) return null;

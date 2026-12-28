@@ -9,7 +9,7 @@ import type { 原因门槛 } from "@/lib/enterprise/reason-text";
 import type { 删除种类 } from "@/lib/enterprise/delete-request-core";
 import type { 提交结果 } from "@/lib/enterprise/delete-request";
 
-export type 删除设定 = { 门槛: 原因门槛; /** 现在交了也收不了（走申请的、直接删的都算）：开框前只说这句 */ 挡?: string; 申请?: (kind: 删除种类, ids: string[], 原因: string) => Promise<提交结果> };
+export type 删除设定 = { 门槛: 原因门槛; /** 现在交了也收不了（走申请的、直接删的都算）：开框前只说这句 */ 挡?: string; /** 公海冷却天数，null = 永久，不给按默认 */ 冷却天数?: number | null; 申请?: (kind: 删除种类, ids: string[], 原因: string) => Promise<提交结果> };
 type 问 = (p: 后果框参数) => Promise<boolean>;
 
 export const 删除原因格 = (设定: 删除设定, kind: 删除种类, ids: string[]): NonNullable<后果框参数["填写"]> =>
@@ -18,12 +18,13 @@ export const 删除原因格 = (设定: 删除设定, kind: 删除种类, ids: s
 /** 「申请删除」框：只写原因、不做选择；交成了另开一只框说下一步、列没提交上的 */
 export async function 问申请删除(问后果: 问, p: { 题: string; 设定: 删除设定; kind: 删除种类; ids: string[]; 跳过条?: 后果条[]; /** 其中没发出的录音（T-0889） */ 录音?: number; 交了?: () => void }): Promise<void> {
   const 提交 = p.设定.申请!;
+  const { 冷却天数: 天 = 90 } = p.设定;
   let 结果: Extract<提交结果, { ok: true }> | undefined;
   const 成了 = await 问后果({
     题: p.题,
     宽: 480,
     后果: [
-      { 标: "先想想", 话: "不想跟了请退回公海，退回后 90 天内自己领不回来；建错、重复、测试的，或实在要不到联系方式的，才申请删除" },
+      { 标: "先想想", 话: `不想跟了请退回公海，退回后${天 === null ? "" : ` ${天} 天内`}自己领不回来；建错、重复、测试的，或实在要不到联系方式的，才申请删除` },
       { 标: "之后", 话: "系统管理员同意后才删除，处理前照常跟进" },
       ...(p.录音 ? [{ 标: "录音", 级: "警" as const, 话: 申请删除录音话(p.录音) }] : []),
       ...(p.跳过条 ?? []),

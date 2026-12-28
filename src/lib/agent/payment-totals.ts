@@ -19,6 +19,8 @@ import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-m
 import { 记客户 } from "@/lib/enterprise/name-mask";
 import type { Prisma } from "@/generated/prisma";
 import type { AI口 } from "@/lib/enterprise/pool-line-gate";
+import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
+import { 项目客户挡 } from "./pool-line-filter";
 import { 金额看不到标记 } from "./records-reply";
 import type { 问到的 } from "./named-project";
 
@@ -42,10 +44,12 @@ export type 回款料 = { 问到?: 问到的; 计项目: Set<string>; 笔: 到�
 export const 按项目名查回款写法 = '。按项目名查回款这样写（「条件」里没有项目字段，走关联）：{"表":"项目回款","关联":{"路径":"项目回款.项目","条件":[{"字段":"项目名称","运算":"包含","值":"项目名"}]}}';
 
 /** @param 口 别线公海出口（where 进来前已套过，这里再套一次不改结果）@param 不计 回填：查到了、但不进合计的到账编号 → 列明细时逐笔标的话 @param 按日期 查询带「回款日期」条件 @param 另有条件 回款日期之外还有别的条件、关联或页面筛选 */
-export async function 回款合计(where: unknown, 本位币: string, 口: AI口, 不计: Map<string, string>, 按日期 = false, 另有条件 = false, 问到?: 问到的, 没筛名 = false, 收?: (料: 回款料) => void): Promise<Record<string, unknown>> {
+export async function 回款合计(where: unknown, 本位币: string, 口: AI口, 不计: Map<string, string>, 看的人: string, 按日期 = false, 另有条件 = false, 问到?: 问到的, 没筛名 = false, 收?: (料: 回款料) => void): Promise<Record<string, unknown>> {
   const 起算 = await 统计起算条件();
   const 折算 = 回款汇率开着() && 本位币 === "CNY";
-  const 条件 = 口.项目下的(where as Prisma.EntProjectPaymentWhereInput);
+  // 客户在别线公海、不是本人负责的项目整个不算（退款从到账往下取，同一个条件）：合计、分项滤掉还能拿总数倒推，所以在取到账处就去掉（T-1388；程序直答的「我的回款」也走这里）
+  const 非别线 = await 非别线公海客户条件(看的人);
+  const 条件: Prisma.EntProjectPaymentWhereInput = { AND: [口.项目下的(where as Prisma.EntProjectPaymentWhereInput), ...(非别线 ? [{ project: { is: 项目客户挡(非别线, 看的人) } }] : [])] };
   const [全部, 到账] = await Promise.all([
     prisma.entProjectPayment.findMany({ where: 条件, select: { id: true, projectId: true } }),
     prisma.entProjectPayment.findMany({

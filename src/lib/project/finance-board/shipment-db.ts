@@ -31,6 +31,7 @@ import { 记阶段事件, 老单吗 } from "./stage-db";
 import { 放行摆数, 放行摆数们, type 放行数 } from "./shipment-amounts";
 import { 发货表, 原状态, 提货方式们, 放行结论们, type 发货收, type 发货动作 } from "./states";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
+import { 读点前, 记点前 } from "./shipment-ready-before";
 
 export { 发货话, 写项目货, 放行摆数, 放行摆数们 };
 export type { 放行数 };
@@ -63,7 +64,7 @@ function 时间(v: unknown): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-const 记日志 = (tx: Pick<事务, "auditLog">, me: 发货操作人, p: 项目, 摘要: string, at?: Date) =>
+export const 记日志 = (tx: Pick<事务, "auditLog">, me: 发货操作人, p: 项目, 摘要: string, at?: Date) =>
   tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "shipment", entity: "Project", entityId: p.id, at, summary: `${摘要}（${p.name}）` } });
 
 // ---------------------------------------------------------------- 负责人：建、改、再提
@@ -99,7 +100,7 @@ async function 认收货人<T extends { receiverName: string }>(projectId: strin
 }
 
 /** 离开待放行（放行、不放行、撤回、取消、改货重备）：「等财务放行」那条办完了（T-1237） */
-const 放行办结 = (id: string) => 标这些已读({ 前缀: [`ship-ask:${id}:`] });
+export const 放行办结 = (id: string) => 标这些已读({ 前缀: [`ship-ask:${id}:`] });
 
 /** 进了待放行：告诉财务和系统管理员 */
 const 通知待放行 = async (收: readonly string[], p: 项目, id: string, at: Date) => {
@@ -288,6 +289,7 @@ export async function 请代办(me: 发货操作人, shipmentId: string, 现在:
   const 头 = await 我的单(me, shipmentId);
   if (!头.ok) return 头;
   const { 单, p, org } = 头;
+  if (!(await 收件(["管理员"], org, p)).length) return 拒("现在没有在职的系统管理员，请不到人代办");
   const r = await prisma.$transaction(async (tx) => {
     const 改好 = await 改单(tx, { 动作: "请代办", id: 单.id, me, 见: 单, data: { adminAsked: true, adminAskedById: me.id, adminAskedAt: 现在 } });
     if (!改好.ok) return 改好;
@@ -296,7 +298,7 @@ export async function 请代办(me: 发货操作人, shipmentId: string, 现在:
   });
   if (!r.ok) return r;
   await 给岗位(await 收件(r.分支.通知, org, p), p, `的发货单请您代办（现在：${单.status}）`, `ship-admin:${单.id}:${单.status}:${现在.getTime()}`);
-  return { ok: true };
+  return { ok: true, 提示: "已请系统管理员代办" };
 }
 
 /** 自提：负责人填到车时间 */
@@ -338,7 +340,7 @@ export async function 签收(me: 发货操作人, shipmentId: string, 现在: Da
 // ---------------------------------------------------------------- 生产、发运
 
 /** 名单里的人，或系统管理员代办（代办记在单上和日志里） */
-async function 岗位开头(岗位: "生产" | "发运", me: 发货操作人, shipmentId: unknown) {
+export async function 岗位开头(岗位: "生产" | "发运", me: 发货操作人, shipmentId: unknown) {
   const 头 = await 单开头(me, shipmentId);
   if (!头.ok) return 头;
   if (!能办(岗位, me, 头.org)) return 拒(`只有${岗位 === "生产" ? "生产管理" : "发运"}名单里的人或系统管理员能办这一步`);
@@ -356,10 +358,12 @@ export async function 货已备好(me: 发货操作人, shipmentId: string, vers
   if (version !== 内容版本(单)) return 拒(发货话.内容改过);
   const r = await 头.写(async (tx) => {
     const { content, method, address, receiverName, receiverPhone, expectedAt, requestedAt } = 单;
+    const 前 = await 读点前(tx, p.id);
     const 改好 = await 改单(tx, { 动作: "备好", id: 单.id, me, 见: 单, 条件: { content, method, address, receiverName, receiverPhone, expectedAt, requestedAt }, data: { readyById: me.id, readyAt: 现在, ...头.代办 } });
     if (!改好.ok) return 改好;
     await 写项目货(tx, p.id, { stockStatus: 已备货的备货状态 });
     await 记日志(tx, me, p, `点了货已备好${头.代话}`);
+    await 记点前(tx, me, p.id, 单.id, 前);
     return 改好;
   });
   if (!r.ok) return r;

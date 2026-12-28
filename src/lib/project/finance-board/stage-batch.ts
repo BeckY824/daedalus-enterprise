@@ -26,7 +26,7 @@ export async function 预读款项(projectIds: readonly string[]) {
   const [项目们, 财务, 合同, 段, 手改, 到账, 退款, 汇率, 变更, 时刻] = await Promise.all([
     分段查(ids, (s) => prisma.project.findMany({ where: { id: { in: s } }, select: { ...项目列, settleAmount: true, settleCurrency: true, settleStatus: true } })),
     分段查(ids, (s) => prisma.entProjectFinance.findMany({ where: { projectId: { in: s } } })),
-    分段查(ids, (s) => prisma.entProjectContract.findMany({ where: { projectId: { in: s }, status: "生效" } })),
+    分段查(ids, (s) => prisma.entProjectContract.findMany({ where: { projectId: { in: s } } })),
     分段查(ids, (s) => prisma.entPaymentStage.findMany({ where: { projectId: { in: s }, voidedAt: null }, orderBy: [{ sort: "asc" }, { id: "asc" }] })),
     分段查(ids, (s) => prisma.entPaymentAlloc.findMany({ where: { projectId: { in: s }, manual: true } })),
     分段查(ids, (s) => prisma.entProjectPayment.findMany({ where: { projectId: { in: s } }, orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }, { id: "asc" }] })),
@@ -41,7 +41,7 @@ export async function 预读款项(projectIds: readonly string[]) {
   const db = {
     project: { findUnique: async ({ where }: 参) => 项目.get(where.id!) ?? null },
     entProjectFinance: { findUnique: async ({ where }: 参) => 财(where)[0] ?? null },
-    entProjectContract: { findMany: async ({ where }: 参) => 同(where, { status: "生效" }) },
+    entProjectContract: { findMany: async ({ where }: 参) => 同(where) },
     entPaymentStage: {
       findMany: async ({ where }: 参) => 阶(where, { voidedAt: null }),
       count: async ({ where }: 参) => {

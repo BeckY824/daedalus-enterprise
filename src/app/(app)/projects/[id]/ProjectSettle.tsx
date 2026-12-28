@@ -9,16 +9,17 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { 连着才刷新, 断着网 } from "@/lib/refresh-online";
 import { App, Button, Input, InputNumber, Modal, Select, Tag } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { 币种选项, 金额 } from "@/lib/currency";
 import { 空值符 } from "@/lib/empty-value";
 import { fmtDateTime } from "@/lib/utils";
-import { 底价名, 撤销确认后果话, 默认结算币种 } from "@/lib/project/settle-names";
+import { 底价名, 撤销确认后果话, 早固定撤销话, 默认结算币种 } from "@/lib/project/settle-names";
 import { 有效底价 } from "@/lib/project/commission";
 import { 开票比字, 开票超可开票, 开票超可开票话, 填结算前端问题, 算式没看懂话, 底价预填, 底价重填话, 能补底价, 底价可写, 请本人重填话, 结算预填话, type 结算格 } from "@/lib/project/settle-view";
 import { 算算式 } from "@/lib/money-formula";
-import { 已确认过话, 原因上限 } from "@/lib/project/settle-words";
+import { 已确认过话, 已确认不能填话, 原因上限 } from "@/lib/project/settle-words";
 import { 已开票只读格 } from "./ProjectInvoiceCard";
 import { 发票卡落点 } from "@/lib/project/proof-card";
 import { 定位到模块 } from "./ProjectFillRequired";
@@ -49,7 +50,7 @@ const 算式行 = (对: 算式对 | null, 数: number | null | undefined, id: st
   return 原式 ? <span className="muted proj-settle-formula" data-testid={id}>算式：{原式}{原式.includes("%") ? "（百分号按除以 100 算）" : ""}</span> : null;
 };
 
-export default function ProjectSettle({ projectId, 结算, 打开请求, 发票只读, 中间行 }: { projectId: string; 结算: 结算格; 打开请求?: number; 发票只读?: boolean; /** 项目金额总览卡把定金 / 合同金额 / 居间费 / 可开票夹在结算状态和已开票金额之间；不传 = 原样 */ 中间行?: React.ReactNode }) {
+export default function ProjectSettle({ projectId, 结算, 打开请求, 发票只读, 中间行, 办完, 无跳转 }: { /** 财务待办面板里办：存完 / 确认完告诉外面；面板里没有发票卡可跳 */ 办完?: (果: { 确认了?: true; 没办成?: string }) => void; 无跳转?: boolean; projectId: string; 结算: 结算格; 打开请求?: number; 发票只读?: boolean; /** 项目金额总览卡把定金 / 合同金额 / 居间费 / 可开票夹在结算状态和已开票金额之间；不传 = 原样 */ 中间行?: React.ReactNode }) {
   const router = useRouter();
   const { message } = App.useApp();
   // 防重复点：ref 立刻锁（state 要等下一轮渲染），state 只管按钮转圈
@@ -58,7 +59,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
   const 跑 = async (名: "填" | "确认" | "撤销" | "补底价" | "改开票", 做: () => Promise<void>) => {
     if (锁.current) return;
     锁.current = true; set忙(名);
-    try { await 做(); } catch { message.error("没成功，请稍后再试"); router.refresh(); } finally { 锁.current = false; set忙(""); }
+    try { await 做(); } catch (e) { message.error(断着网(e) ? "没连上服务器，填的还在，连上网后再点一次" : "没成功，请稍后再试"); 连着才刷新(router, e); } finally { 锁.current = false; set忙(""); }
   };
 
   // 填结算框：每一格 undefined = 本人没动过，显示和提交都跟着页面最新的值（刷新后别人改的会带过来）；动过才用本人填的
@@ -111,20 +112,22 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
         : {}),
       ...(汇率值 != null ? { 汇率: { rate: 汇率值, reason: 汇率说 } } : {}),
     });
-    if (!r.ok) { if ("需手录汇率" in r && r.需手录汇率) set要手录(true); 出错(r.error, set填错); return; }
+    if (!r.ok) { if ("需手录汇率" in r && r.需手录汇率) set要手录(true); 办完?.(r.error === 已确认不能填话 ? { 没办成: r.error } : {}); 出错(r.error, set填错); return; }
     set填开(false);
     if (r.变了) message.success("已保存，等确认"); else message.info("和现在一样，没有变化");
     if ("汇率话" in r && r.汇率话) message.info(r.汇率话);
+    办完?.({});
     router.refresh();
   });
 
   const 确认 = () => void 跑("确认", async () => {
     // 带上页面此刻看到的结算金额、币种、底价，和弹框那句的核对码；对不上（别人刚改过 / 页面是旧的）：显示服务端原句，并刷新数据，让人看到新数再确认（不自动重试）
     const r = await 确认项目结算(projectId, { 结算金额: 结算.金额 ?? Number.NaN, 币种: 结算.币种 ?? "", 底价: 结算.底价?.值 ?? null, 底价币种: 结算.底价?.币种 ?? null, ...(结算.确认后提成?.核对码 ? { 核对码: 结算.确认后提成.核对码 } : {}) });
-    if (!r.ok) { message.error(r.error); router.refresh(); return; }
+    if (!r.ok) { message.error(r.error); 办完?.({ 没办成: r.error }); router.refresh(); return; }
     // 变了 为假 = 别人刚确认过：照实说，不弹成功
     if (!r.变了) message.info(已确认过话);
     else message.success(r.固定了提成 ? "已确认，提成已按它固定" : r.没固定原因 ? `已确认（${r.没固定原因}）` : "已确认");
+    办完?.(r.变了 ? { 确认了: true } : { 没办成: 已确认过话 });
     router.refresh();
   });
 
@@ -222,7 +225,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
       {结算.底价 && 行(底价名(true), 钱格(结算.底价.值, 结算.底价.币种), "proj-settle-base")}
       {行("结算状态", <span className="proj-one" data-testid="proj-settle-state">{状态字}{确认字 && <span className="proj-settle-by" data-tip={确认字}>{确认字}</span>}</span>)}
       {中间行}
-      {行("已开票金额", 发票只读 && 结算.已开票金额 != null ? <已开票只读格 金额字={金额(结算.已开票金额, 结算.已开票币种 ?? undefined)} 跳={() => 定位到模块(发票卡落点)} /> : 钱格(结算.已开票金额, 结算.已开票币种), "proj-settle-invoiced")}
+      {行("已开票金额", 发票只读 && !无跳转 && 结算.已开票金额 != null ? <已开票只读格 金额字={金额(结算.已开票金额, 结算.已开票币种 ?? undefined)} 跳={() => 定位到模块(发票卡落点)} /> : 钱格(结算.已开票金额, 结算.已开票币种), "proj-settle-invoiced")}
       {行("开票%", <span className="proj-one" data-testid="proj-settle-pct" data-tip={结算.开票比 == null && 结算.已开票金额 != null ? (结算.可开票金额 == null ? "可开票金额还没有（合同金额没填），不算开票%" : "可开票金额不大于 0，不算开票%") : undefined}>{结算.开票比 == null ? 空值符 : 开票比字(结算.开票比)}</span>)}
       {(结算.能填 || 结算.能撤销) && (
         <div className="proj-info-row proj-settle-acts" data-testid="proj-settle-actions">
@@ -288,7 +291,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
               这笔结算的确认刚变过（已刷新），请看清上面新的确认再撤销。<Button size="small" type="link" onClick={() => set撤看过(结算.确认于)} data-testid="proj-settle-revoke-seen">我看过了</Button>
             </p>
           )}
-          <p>撤销后结算回到「待确认」，各处金额回到按合同金额算。{撤销确认后果话}。</p>
+          <p>撤销后结算回到「待确认」，各处金额回到按合同金额算。{结算.提成早固定 ? 早固定撤销话 : 撤销确认后果话}。</p>
           <Input.TextArea aria-label="撤销原因" rows={3} maxLength={原因上限} placeholder="原因（必填），会记进操作记录" value={原因} onChange={(e) => set原因(e.target.value)} />
           {撤错 && <p role="alert" className="proj-settle-err">{撤错}</p>}
         </div>

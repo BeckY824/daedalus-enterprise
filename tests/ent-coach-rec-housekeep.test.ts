@@ -52,7 +52,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 录音进度, 录音点评开关键, 停用成员录音, 忘掉存储情况, 我的录音草稿, 没发出的录音数, 传完 as 传完库 } from "@/lib/enterprise/coach-rec-db";
+import { 录音进度, 录音点评开关键, 停用成员录音, 忘掉存储情况, 我的录音草稿, 没发出的录音数, 传完 as 传完库, 存录音草稿 } from "@/lib/enterprise/coach-rec-db";
 import { 删主题的录音文件 } from "@/lib/enterprise/coach-rec-read";
 import { 清理一轮 } from "@/lib/enterprise/coach-rec-housekeep";
 import { 还原收着的录音 } from "@/lib/enterprise/coach-rec-restore";
@@ -1147,5 +1147,100 @@ describe("提醒没记上、放回出错（T-0889 二次返修）", () => {
     await raw.$executeRawUnsafe(`DROP TRIGGER t_no`);
     expect(fs.existsSync(草.dir)).toBe(false);
     expect(await raw.setting.count({ where: { key: { startsWith: "enterprise.coachRec.restore:" } } })).toBe(0);
+  });
+});
+
+describe("放回出错后再停用启用；稍后再发重算 7 天（T-1201）", () => {
+  const 时 = 3600_000, 头 = "enterprise.coachRec.restore:";
+  const 设 = async (v: string) => { await raw.setting.upsert({ where: { key: "enterprise.coachRec.keepOld" }, update: { value: v }, create: { key: "enterprise.coachRec.keepOld", value: v } }); };
+  const 坏 = () => raw.$executeRawUnsafe(`CREATE TRIGGER t_no BEFORE UPDATE OF "remindedAt" ON "EntCoachRecording" BEGIN SELECT RAISE(ABORT, 'x'); END`);
+  const 好 = () => raw.$executeRawUnsafe(`DROP TRIGGER t_no`);
+  const 记号数 = () => raw.setting.count({ where: { key: { startsWith: 头 } } });
+  const 停 = async (t: number) => { await raw.user.update({ where: { id: 人.教练 }, data: { active: false } }); await 停用成员录音(人.教练, new Date(t)); };
+  const 启 = async (t: number) => { await raw.user.update({ where: { id: 人.教练 }, data: { active: true } }); return 还原收着的录音({ 停用人: 人.教练 }, t); };
+  const 到期提醒 = async (id: string) => (await 通知们()).filter((n) => n.dedupeKey?.startsWith(`coach-rec-expire-soon:${id}:`));
+
+  for (const 留 of ["0", "1"]) it(`启用时放回出错，满 1 天后再停用、启用一次：录音还在、放回来（keepOld=${留}）`, async () => {
+    await 开关(true);
+    if (留 === "1") await 设("1");
+    const 草 = await 一条({ status: "待提交", endedAt: new Date(定钟) });
+    await 停(定钟 + 时);
+    await 坏();
+    await 启(定钟 + 20 * 时);
+    for (let h = 21; h <= 26; h++) await 清理一轮({ 现在: 定钟 + h * 时 });
+    await 好();
+    await 停(定钟 + 26.2 * 时);
+    expect(await 启(定钟 + 26.4 * 时)).toEqual({});
+    await 清理一轮({ 现在: 定钟 + 27 * 时 });
+    expect((await 行(草.id)).status).toBe("待提交");
+    expect(fs.existsSync(草.dir)).toBe(true);
+  });
+
+  it("只出错一次：23.5 小时启用出错，马上又停用，24.1 小时再启用：放回来", async () => {
+    await 开关(true);
+    const 草 = await 一条({ status: "待提交", endedAt: new Date(定钟) });
+    await 停(定钟);
+    await 坏();
+    await 启(定钟 + 23.5 * 时);
+    await 好();
+    await 停(定钟 + 23.6 * 时);
+    await 启(定钟 + 24.1 * 时);
+    await 清理一轮({ 现在: 定钟 + 24.5 * 时 });
+    expect((await 行(草.id)).status).toBe("待提交");
+    expect(fs.existsSync(草.dir)).toBe(true);
+  });
+
+  it("再启用还是出错：记号不销、录音留着；满 7 天照删、记号销掉", async () => {
+    await 开关(true);
+    const 草 = await 一条({ status: "待提交", endedAt: new Date(定钟) });
+    await 停(定钟 + 时);
+    await 坏();
+    await 启(定钟 + 20 * 时);
+    await 停(定钟 + 30 * 时);
+    expect((await 启(定钟 + 31 * 时)).录音话).toContain("因系统出错");
+    await 清理一轮({ 现在: 定钟 + 6 * 天 });
+    expect(await 记号数()).toBe(1);
+    expect(fs.existsSync(草.dir)).toBe(true);
+    await 清理一轮({ 现在: 定钟 + 7 * 天 + 21 * 时 });
+    await 好();
+    expect(fs.existsSync(草.dir)).toBe(false);
+    expect(await 记号数()).toBe(0);
+  });
+
+  it("没有记号、收起满 1 天：照旧不放回", async () => {
+    await 开关(true);
+    const 草 = await 一条({ status: "待提交", endedAt: new Date(定钟) });
+    await 停(定钟);
+    expect((await 启(定钟 + 25 * 时)).录音话).toContain("收起超过 1 天");
+    expect((await 行(草.id)).status).toBe("已放弃");
+  });
+
+  const 存 = async (id: string, t: number) => { 拨钟(t); 当(人.教练); return 存录音草稿({ id: 人.教练, name: "x", role: "ADMIN" } as never, id, { title: "改过", body: "要点" }); };
+
+  it("稍后再发存过：7 天从存的时刻重算，旧提醒收掉、到点重新提醒；再存一次再重算、不重复提醒", async () => {
+    await 开关(true);
+    const 草 = await 一条({ status: "待确认", endedAt: new Date(定钟) });
+    expect(await 清理一轮({ 现在: 定钟 + 6 * 天 + 时 })).toMatchObject({ 提醒: 1 });
+    const 旧 = await 到期提醒(草.id);
+    expect((await 存(草.id, 定钟 + 6 * 天 + 2 * 时)).ok).toBe(true);
+    expect((await 行(草.id)).remindedAt).toBeNull();
+    expect(await 到期提醒(草.id)).toHaveLength(0);
+    expect((await 存(草.id, 定钟 + 6 * 天 + 3 * 时)).ok).toBe(true);
+    const 起 = 定钟 + 6 * 天 + 3 * 时;
+    expect(await 清理一轮({ 现在: 定钟 + 8 * 天 })).toMatchObject({ 提醒: 0, 到期: 0 });
+    expect(await 清理一轮({ 现在: 起 + 6 * 天 })).toMatchObject({ 提醒: 1, 到期: 0 });
+    const 新 = await 到期提醒(草.id);
+    expect(新).toHaveLength(1);
+    expect(新[0].id).not.toBe(旧[0].id);
+    expect(await 清理一轮({ 现在: 起 + 7 * 天 - 时 })).toMatchObject({ 到期: 0 });
+    expect(await 清理一轮({ 现在: 起 + 7 * 天 })).toMatchObject({ 到期: 1 });
+  });
+
+  it("存草稿时录音已经被清：回「找不到这条录音」，不报 500", async () => {
+    await 开关(true);
+    const 草 = await 一条({ status: "待确认", endedAt: new Date(定钟) });
+    await 清理一轮({ 现在: 定钟 + 6 * 天 + 时 });
+    await 清理一轮({ 现在: 定钟 + 7 * 天 + 时 });
+    expect(await 存(草.id, 定钟 + 7 * 天 + 2 * 时)).toMatchObject({ ok: false, error: "找不到这条录音" });
   });
 });

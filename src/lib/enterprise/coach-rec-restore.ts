@@ -2,7 +2,7 @@
  * 企业版录音点评 · 把系统收着的没发出录音放回去（T-0889）：撤销进公海、回收站恢复、重新启用成员时调。
  * 放回的条件：收起不到 1 天（停用清理时不限；改回来以后从那一刻起再算 1 天，T-1150）、文件还在、项目不在回收站也不在公海、录音人在职；不满足的不动（到点照删），回一句原因给操作的人。
  * 超时回收后领回项目不走这里（照现口径不还原）
- * 一条写库出错不停整批：记下来，清理每轮再试
+ * 一条写库出错不停整批：记下来，清理每轮再试；记着的再次撤销 / 恢复 / 启用时不按 1 天判过期、记号留着（T-1201）
  * 放回时旧的到期提醒一起收掉（同一事务）：员工重新收到一次提醒、再留满一天才删
  */
 import fs from "node:fs";
@@ -99,6 +99,10 @@ async function 放回(范围: 范围型, 现在: number): Promise<{ 录音话?: 
   // 读停用设置出错：不按时限卡（多放回一条不丢东西），不停整批
   const { 留旧, 改回 } = await 停用状态(现在).catch((e) => (报错("停用设置", e), { 留旧: true, 改回: 0 }));
   const 过期 = (删于: Date) => !留旧 && 现在 - Math.max(删于.getTime(), 改回) >= 放弃留存毫秒;
+  // 之前放回出错、还记着的（停用又启用又走到这里）：答应过留 7 天，不按 1 天判过期，记号留给 补放回收着的 收尾。读记号出错按都记着算
+  const 欠过 = await defaultClient.setting.findMany({ where: { key: { startsWith: 欠放键 } }, select: { key: true } })
+    .then((xs) => new Set(xs.map((x) => x.key.slice(欠放键.length))), (e) => (报错("放回记号", e), null));
+  const 记着 = (id: string) => !欠过 || 欠过.has(id);
   // 先把这一批该放的都记上，再一条条放：中途断了，剩下的清理接着放
   for (const r of 们) if (r.deletedAt && !过期(r.deletedAt)) await 记欠(r.id, 现在);
   const 没回: string[] = [];
@@ -107,10 +111,10 @@ async function 放回(范围: 范围型, 现在: number): Promise<{ 录音话?: 
     // 一条出错再试一次，还不行记下、接着放下一条
     for (let 次 = 0; 次 < 2; 次++) {
       try {
-        const 果 = await 放一条(r, 现在, 过期);
+        const 果 = await 放一条(r, 现在, 记着(r.id) ? () => false : 过期);
         if (typeof 果 === "string") {
           没回.push(果);
-          await 销欠(r.id);
+          if (!记着(r.id)) await 销欠(r.id);
         }
         break;
       } catch (e) {

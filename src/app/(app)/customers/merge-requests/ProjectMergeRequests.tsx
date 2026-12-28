@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { 连着才刷新 } from "@/lib/refresh-online";
 import { Alert, Button, Card, Input, Modal, Tag } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
 import InlineConfirm from "@/components/InlineConfirm";
@@ -58,11 +59,13 @@ export default function ProjectMergeRequests({ 等我, 我发起, 可作废 = []
     const { 种, 行 } = 开着;
     set忙(行.id);
     set框错(null);
+    let 抛: unknown;
+    const 断了 = (e: unknown) => { 抛 = e; return { ok: false as const, error: 网断话 }; };
     const r = 种 === "作废"
-      ? await 作废跨并申请单(行.id, 原因.trim()).catch(() => ({ ok: false as const, error: 网断话 }))
-      : await 处理跨并(行.id, 种, 种 === "拒绝" ? 原因.trim() : undefined).catch(() => ({ ok: false as const, error: 网断话 }));
+      ? await 作废跨并申请单(行.id, 原因.trim()).catch(断了)
+      : await 处理跨并(行.id, 种, 种 === "拒绝" ? 原因.trim() : undefined).catch(断了);
     set忙(null);
-    if (!r.ok) { set框错(r.error); router.refresh(); return; }
+    if (!r.ok) { set框错(r.error); 连着才刷新(router, 抛); return; }
     稿.存好了();
     set办了((m) => ({ ...m, [行.id]: 种 === "作废"
       ? { 行, 状态: "已失效", 话: `你已作废：${原因.trim()}（已通知发起人和确认人）`, 作废: true }

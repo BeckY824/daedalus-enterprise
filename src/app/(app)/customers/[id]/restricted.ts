@@ -27,6 +27,7 @@ import { 项目详情字典们 } from "../../projects/[id]/load";
 import type { 项目区数据 } from "./ProjectZone";
 import type { ContactRow } from "./types";
 import { 客户抬头, 抬头节点们 } from "@/lib/enterprise/customer-title";
+import { 项目字们 } from "@/lib/enterprise/todo-project";
 
 /** 我这几个项目上的一条沟通（只读，按项目摆） */
 export type 受限沟通 = { id: string; 项目: { id: string; 名: string }; occurredAt: string; type: string; method: string | null; content: string; who: string };
@@ -39,8 +40,8 @@ export type 受限客户详情 = {
   项目区: 项目区数据;
   沟通: 受限沟通[];
   待办: {
-    任务: { id: string; title: string; dueAt: string | null; dueHasTime: boolean | null; 接手自?: string }[];
-    计划: { id: string; subject: string; plannedAt: string | null; plannedHasTime: boolean | null; 接手自?: string }[];
+    任务: { id: string; 项目?: string; title: string; dueAt: string | null; dueHasTime: boolean | null; 接手自?: string }[];
+    计划: { id: string; 项目?: string; subject: string; plannedAt: string | null; plannedHasTime: boolean | null; 接手自?: string }[];
   };
   号码种类: { 名: string; kind: string; active: boolean }[];
   职务选项: string[];
@@ -93,11 +94,12 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
       select: { projectId: true, followUp: { select: { id: true, occurredAt: true, type: true, method: true, content: true, ownerId: true, customerId: true } } },
     })),
     // 待办：只我名下的（带限定，Task / FollowPlan 本来就按 ownerId 放给我）
-    prisma.task.findMany({ where: { customerId, ownerId: me.id, done: false }, orderBy: [{ dueAt: "asc" }, { id: "asc" }], take: 20, select: { id: true, title: true, dueAt: true, dueOn: true, dueHasTime: true, carriedFrom: true } }),
-    prisma.followPlan.findMany({ where: { customerId, ownerId: me.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20, select: { id: true, subject: true, plannedAt: true, plannedOn: true, plannedHasTime: true, carriedFrom: true } }),
+    prisma.task.findMany({ where: { customerId, ownerId: me.id, done: false }, orderBy: [{ dueAt: "asc" }, { id: "asc" }], take: 20, select: { id: true, tagProjectId: true, title: true, dueAt: true, dueOn: true, dueHasTime: true, carriedFrom: true } }),
+    prisma.followPlan.findMany({ where: { customerId, ownerId: me.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20, select: { id: true, tagProjectId: true, subject: true, plannedAt: true, plannedOn: true, plannedHasTime: true, carriedFrom: true } }),
     页面号码种类表().then((t) => t.map((x) => ({ 名: x.名, kind: x.kind, active: x.active }))),
     页面可选项("contactTitle"),
   ]);
+  const 项目话 = await 项目字们(me, [...任务, ...计划].map((x) => ({ id: x.id, customerId, tagProjectId: x.tagProjectId })));
   const 记的人 = new Map((await 看全部(() => prisma.user.findMany({ where: { id: { in: [...new Set(沟通行.map((r) => r.followUp.ownerId))] } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
 
   const 收 = await 冷却收起的沟通(me, 沟通行.map((r) => r.followUp)); // 本人回避期内的收正文，行照给（T-0804）
@@ -121,8 +123,8 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
       type: r.followUp.type, method: r.followUp.method, content: 收.has(r.followUp.id) ? 冷却内容不显示 : r.followUp.content, who: 记的人.get(r.followUp.ownerId) ?? "已不在的成员",
     })),
     待办: {
-      任务: 任务.map((t) => ({ id: t.id, title: t.title, dueAt: scheduleValue(t.dueAt, t.dueOn), dueHasTime: t.dueHasTime, ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}) })),
-      计划: 计划.map((p) => ({ id: p.id, subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) })),
+      任务: 任务.map((t) => ({ id: t.id, 项目: 项目话.get(t.id), title: t.title, dueAt: scheduleValue(t.dueAt, t.dueOn), dueHasTime: t.dueHasTime, ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}) })),
+      计划: 计划.map((p) => ({ id: p.id, 项目: 项目话.get(p.id), subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) })),
     },
     号码种类,
     职务选项,

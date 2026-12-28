@@ -7,6 +7,7 @@
  * 不是企业版一律什么都不做：列表回空，确认 / 撤回 / 拒收回错
  */
 import type { Prisma } from "@/generated/prisma";
+import { 离职会跳过, 离职说, 读个数, 列几位 } from "@/lib/enterprise/handover-will-skip";
 import { 客户冷却问题, 项目冷却问题, 名下冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -76,6 +77,8 @@ export type 交接行 = {
    * 离职交接交的是什么（11-13）：「N 位客户：甲、乙」/「1 个项目：X」/「全部：N 位客户、M 个项目…」，横幅和确认框直接用；转让为空
    */
   离职说: string;
+  /** T-1363：离职交接待确认、有客户已转走或进了公海（确认时会跳过） */
+  有会跳过?: boolean;
   createdAt: string;
   我能确认: boolean;
   我能撤回: boolean;
@@ -85,19 +88,6 @@ export type 交接行 = {
   /** 待确认；系统作废的申请移交 =「已作废（超 7 天未处理）」，只给发起人看、没有可点的（11-10） */
   状态: string;
 };
-
-const 列几位 = 10;
-
-function 读个数(s: string): Record<string, number> {
-  try {
-    const v = JSON.parse(s);
-    if (!v || typeof v !== "object") return {};
-    return Object.fromEntries(Object.entries(v).filter((e): e is [string, number] => typeof e[1] === "number"));
-  } catch {
-    return {};
-  }
-}
-
 
 /**
  * 每笔待确认的转让，确认那一刻会一起转来几个项目（「全部 N 个项目（同事在推的项目不随客户转）」那半句）。
@@ -191,7 +181,13 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
     // 转让：确认那一刻会一起转来的项目，按此刻的数据数（同 确认交接：还归原负责人、不在公海的才转）；同事在推的 12-22 起不随客户转、不再数（原 P-转-07、X-49）
     const { 句: 项目句, 还归 } = await 转让项目句(行.filter((h) => h.kind === "转让"));
     const 现名单 = (h: (typeof 行)[number]) => 还归.get(h.id) ?? 读ids(h.customerIds);
-    const 前几位 = 行.flatMap((h) => 现名单(h).slice(0, 列几位));
+    const 会跳 = await 离职会跳过(行.filter((h) => h.kind === "离职" && h.status === 待确认));
+    // 会跳过的排前面，前 10 位里看得到
+    const 列序 = (h: (typeof 行)[number]) => {
+      const 跳 = 会跳.get(h.id);
+      return 跳?.size ? [...跳.keys(), ...现名单(h).filter((id) => !跳.has(id))] : 现名单(h);
+    };
+    const 前几位 = 行.flatMap((h) => 列序(h).slice(0, 列几位));
     const 名 = new Map((await 分段查(前几位, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } }))).map((c) => [c.id, 打.名(公海名打码(客户显名(c), !!c.pool), c.id)]));
     // 离职单条交项目：项目名（看板上交的是挂在别人客户上的项目，接手人要知道是哪个）
     const 项目ids = 行.filter((h) => h.kind === "离职").flatMap((h) => 读ids(h.projectIds).slice(0, 列几位));
@@ -211,7 +207,8 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
             ? `确认后这些客户和名下的联系人、沟通记录、${项目句.get(h.id)}，都转到你名下；原负责人没做完的待办和计划不转过来，你也能看到。`
             : `确认后这些客户和名下的联系人、沟通记录、${项目句.get(h.id)}，连同原负责人没做完的待办和计划，都转到你名下。`,
         个数: 读个数(h.counts), 客户: ids.slice(0, 列几位).map((id) => 名.get(id)).filter((x): x is string => !!x), 客户总数: ids.length,
-        离职说: h.kind === "离职" ? 离职说(h, 名, 项目名) : "",
+        离职说: h.kind === "离职" ? 离职说(h, 名, 项目名, 列序(h), 会跳.get(h.id)) : "",
+        ...(会跳.get(h.id)?.size ? { 有会跳过: true } : {}),
         createdAt: h.createdAt.toISOString(),
         我能确认: 等 && h.toUserId === me.id, 我能撤回: 等 && (h.kind === "离职" ? 离职能管(h) : h.byUserId === me.id || 管 || 本线待生效.some((x) => x.id === h.id)), 要理由: 等 && h.kind === "转让" && h.byUserId !== me.id && !管,
         // 申请移交：发起人本人；离职交接：发起人或总管理（11-13）
@@ -228,18 +225,6 @@ function 离职确认说明(范围: ReturnType<typeof 离职范围of>): string {
   if (范围 === "客户") return "确认后这位客户和名下的联系人、沟通记录，连同原负责人自己负责的项目、没做完的待办和计划，都转到你名下；同事负责的项目负责人不变（待分配的一起转给你）。客户备注里会留一行交接记录。";
   if (范围 === "项目") return "确认后这个项目的负责人改成你，卡点认领跟着转；客户负责人不变。";
   return "确认后原负责人名下的客户（连同联系人、沟通记录、他自己负责的项目、没做完的待办和计划）、线索、渠道都转到你名下；同事负责的项目负责人不变（待分配的一起转给你）。客户备注里会留一行交接记录。";
-}
-
-/** 离职交接交的是什么：「1 位客户：甲」「1 个项目：X」「全部：3 位客户、2 个项目」 */
-function 离职说(h: { way: string | null; counts: string; customerIds: string; projectIds: string }, 客户名: Map<string, string>, 项目名: Map<string, string>): string {
-  const 范围 = 离职范围of(h.way);
-  const 列 = (ids: string[], 名: Map<string, string>) => {
-    const 们 = ids.slice(0, 列几位).map((id) => 名.get(id)).filter((x): x is string => !!x);
-    return 们.length ? `：${们.join("、")}${ids.length > 们.length ? ` 等 ${ids.length} 个` : ""}` : "";
-  };
-  if (范围 === "客户") { const ids = 读ids(h.customerIds); return `${ids.length} 位客户${列(ids, 客户名)}`; }
-  if (范围 === "项目") { const ids = 读ids(h.projectIds); return `${ids.length} 个项目${列(ids, 项目名)}`; }
-  return `全部（${离职段(读个数(h.counts)) || "名下剩下的"}）`;
 }
 
 /** 接手后落点（F-078）：最多前 3 位的 id 与名字 + 总数，横幅「已转到你名下：…」用 */

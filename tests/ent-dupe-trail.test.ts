@@ -8,7 +8,9 @@ import { createElement } from "react";
 import fs from "node:fs";
 import path from "node:path";
 
+const mocks = vi.hoisted(() => ({ 谁: "own" }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}, unstable_cache: (f: unknown) => f }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => ({ id: mocks.谁, role: "SALES" }) }));
 
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
@@ -19,6 +21,10 @@ import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 查重留痕卡开着, 能看留痕卡, 读留痕卡, 留痕卡条数 } from "@/lib/enterprise/dupe-trail";
 import DupeTrailCard from "@/app/(app)/customers/[id]/DupeTrailCard";
+import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 忘掉兼教练号码缓存 } from "@/lib/enterprise/coach-union-phone";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 规则 } from "@/lib/enterprise/rules";
 
 // 固定的钟（远期毫秒数）：UTC 05:06 = 北京 13:06
 const 钟 = new Date(3_792_287_160_000);
@@ -185,5 +191,26 @@ describe("页面接线（静态）", () => {
     const 取数 = fs.readFileSync(path.join(根, "src/lib/enterprise/dupe-trail.ts"), "utf8");
     expect(取数).not.toMatch(/\.(create|update|delete|upsert)\w*\(/);
     expect(取数).not.toMatch(/keyValue:\s*true/);
+  });
+});
+
+describe("结果里的渠道名按看的人打码（T-1312）", () => {
+  const 记 = (customerId: string, result: string) => prisma.entDupeHit.create({ data: { userId: "oth", keyType: "手机号", keyValue: "-", customerId, result, createdAt: 现(0) } });
+  it("兼教练的直属上级：别人的渠道号码打码，自己负责的渠道给全名", async () => {
+    const c = await 现场();
+    await prisma.entMember.update({ where: { userId: "mgr" }, data: { bizRole: "sales_mgr,coach" } });
+    await prisma.channel.create({ data: { name: "别人渠道13900001111", channelOwnerId: "oth" } });
+    await prisma.channel.create({ data: { name: "我的渠道13900002222", channelOwnerId: "mgr" } });
+    await 记(c.id, "写进现有项目：渠道 别人渠道13900001111");
+    await 记(c.id, "写进现有项目：渠道 我的渠道13900002222");
+    // 兼教练只在「按组织看客户」开着时才分得出别人的
+    await setSetting(规则.按组织看客户.key, true);
+    invalidateSettingsCache();
+    mocks.谁 = "mgr";
+    忘掉兼教练号码缓存();
+    const 话 = (await 以谁的身份("mgr", () => 读留痕卡(c.id))).近.map((r) => r.结果).join("|");
+    expect(话).toContain("写进现有项目：渠道 别人渠道139****1111");
+    expect(话).not.toContain("13900001111");
+    expect(话).toContain("我的渠道13900002222");
   });
 });

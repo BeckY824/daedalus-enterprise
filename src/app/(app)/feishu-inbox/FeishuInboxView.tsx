@@ -104,6 +104,11 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
   const [记中, 设记中] = useState("");
   // 点过「再记一次」的行和客户：接着选项目 / 联系人再写，不问第二遍
   const [定再记, 设定再记] = useState<Record<string, string>>({});
+  // 只有已交付项目的客户（T-1381）：行里列「记售后回访：项目」；定售后 = 点过的那个（接着选联系人还是它）
+  const [售后们, 设售后们] = useState<Record<string, { 客户: string; 项们: { id: string; 字: string }[] }>>({});
+  const [定售后, 设定售后] = useState<Record<string, { 客户: string; 项目: string }>>({});
+  const [去建, 设去建] = useState<Record<string, { 客户: string; 话: string }>>({});
+  const 去掉 = <T,>(旧: Record<string, T>, id: string) => { const { [id]: _w, ...余 } = 旧; void _w; return 余; };
   const 收问 = (id: string) => 设问人((旧) => { const { [id]: _z, ...余 } = 旧; void _z; return 余; });
   // 刚记过一样的一条：只问一句，不硬拦
   const 问再记 = (标题: string) => new Promise<boolean>((定) => void modal.confirm({
@@ -123,20 +128,34 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
     设本地((旧) => 旧.map((x) => (x.id === id ? (新行 ?? { ...x, 状态: "seen", 能挑: false }) : x)));
     return r;
   };
-  const 写 = (id: string, 点的人?: string, 再记?: boolean): void =>
+  const 写 = (id: string, 点的人?: string, 再记?: boolean, 点的售后?: string): void =>
     开始(async () => {
       const 客户 = 选[id] ?? "";
       const 要选 = 项目们[id]?.客户 === 客户 ? 项目们[id] : undefined;
+      const 售后项 = 点的售后 ?? (定售后[id]?.客户 === 客户 ? 定售后[id].项目 : undefined);
+      if (点的售后) 设定售后((旧) => ({ ...旧, [id]: { 客户, 项目: 点的售后 } }));
       const 人 = 点的人 ?? (定人[id]?.客户 === 客户 ? 定人[id].人 : undefined);
       const 要再记 = 再记 || 定再记[id] === 客户 || undefined;
       if (再记) 设定再记((旧) => ({ ...旧, [id]: 客户 }));
       if (点的人) 设定人((旧) => ({ ...旧, [id]: { 客户, 人: 点的人 } }));
-      const r = await 挑客户写入飞书入站(id, 客户, 要选 ? 选项目[id] : undefined, 人, 要再记).catch((e) => { message.error(动作出错话(e, "没写入，请稍后重试")); return null; });
+      const 项 = 售后项 ?? (要选 ? 选项目[id] : undefined);
+      const r = await (售后项 ? 挑客户写入飞书入站(id, 客户, 项, 人, 要再记, true) : 挑客户写入飞书入站(id, 客户, 项, 人, 要再记)).catch((e) => { message.error(动作出错话(e, "没写入，请稍后重试")); return null; });
       if (!r) return;
-      if (!r.ok && r.重复) return void 问再记(r.error).then((要) => { if (要) 写(id, 点的人, true); });
+      if (!r.ok && r.重复) return void 问再记(r.error).then((要) => { if (要) 写(id, 点的人, true, 售后项); });
       if (!r.ok && r.联系人) return void 设问人((旧) => ({ ...旧, [id]: r.联系人! }));
       // 点了联系人、别的原因没写进去：清单留着能再点
-      if (!点的人 || r.ok || r.项目们 || r.项目已变) 收问(id);
+      if (!点的人 || r.ok || r.项目们 || r.项目已变 || r.售后) 收问(id);
+      if (!r.ok) 设去建((旧) => (r.建项目 ? { ...旧, [id]: { 客户, 话: r.error } } : 去掉(旧, id)));
+      if (!r.ok && (r.售后 || r.项目已变)) {
+        // 换一份清单：原来点过的、下拉里选的都作废
+        设定售后((旧) => 去掉(旧, id));
+        设售后们((旧) => (r.售后 ? { ...旧, [id]: { 客户, 项们: r.售后.项们 } } : 去掉(旧, id)));
+      }
+      if (!r.ok && r.售后) {
+        设项目们((旧) => 去掉(旧, id));
+        设选项目((旧) => 去掉(旧, id));
+        return void message.warning(r.error);
+      }
       if (!r.ok && r.项目已变) {
         // 选的项目已经结束：这一次不写，下拉换成现在在推的（空了就去掉下拉，提示先建项目）
         设项目们((旧) => {
@@ -217,7 +236,19 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                         options={项目们[r.id].项们.map((p) => ({ value: p.id, label: p.阶段 ? `${p.name} · ${p.阶段}` : p.name }))}
                       />
                     ) : null}
-                    {挑得了(r) ? <div className="fi-ask"><RowAsk 出={问人[r.id]} 客户={选[r.id]} 项目={选项目[r.id]} 忙={忙} 忙了={(v) => 设记中(v ? r.id : "")} onPick={(人) => 写(r.id, 人)} 记进程={(客户, 项目) => 记进程(r.id, 客户, 项目)} /></div> : null}
+                    {挑得了(r) && 售后们[r.id] && 售后们[r.id].客户 === 选[r.id] ? (
+                      <div className="fi-ask fi-after">
+                        <div>这位客户只有已交付的项目</div>
+                        {售后们[r.id].项们.map((p) => <Button key={p.id} size="small" disabled={忙 || 记中 === r.id} onClick={() => 写(r.id, undefined, undefined, p.id)}>记售后回访：{p.字}</Button>)}
+                      </div>
+                    ) : null}
+                    {挑得了(r) && 去建[r.id] && 去建[r.id].客户 === 选[r.id] ? (
+                      <div className="fi-ask fi-after">
+                        <div>{去建[r.id].话}</div>
+                        <Link href={`/customers/${去建[r.id].客户}?建项目=1`}><Button size="small">去建项目</Button><LinkPending /></Link>
+                      </div>
+                    ) : null}
+                    {挑得了(r) ? <div className="fi-ask"><RowAsk 出={问人[r.id]} 客户={选[r.id]} 项目={定售后[r.id]?.客户 === 选[r.id] ? 定售后[r.id]?.项目 : 选项目[r.id]} 忙={忙} 忙了={(v) => 设记中(v ? r.id : "")} onPick={(人) => 写(r.id, 人)} 记进程={(客户, 项目) => 记进程(r.id, 客户, 项目)} /></div> : null}
                     {挑得了(r) ? null : r.客户 ? <Link href={`/customers/${r.客户.id}`}>{r.客户.name}<LinkPending /></Link> : "—"}
                     {r.项目 ? <> / <Link href={`/projects/${r.项目.id}`}>{r.项目.name}<LinkPending /></Link></> : null}
                   </td>
@@ -228,7 +259,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                     {r.能再总结 ? <><Button size="small" disabled={忙} onClick={() => 再总结(r.id)}>再总结一次</Button>{" "}</> : null}{" "}
                     <WhyOff why={r.状态 === "seen" ? "已经标过已看了" : r.状态 === "confirmed" && "已确认写入，不用再标"}><Button size="small" disabled={忙 || 记中 === r.id || r.状态 === "seen" || r.状态 === "confirmed"} onClick={() => 点(r.id, "已看")}>标为已看</Button></WhyOff>
                     <WhyOff why={r.状态 === "confirmed" && "已确认写入，不能忽略"}><Button size="small" disabled={忙 || 记中 === r.id || r.状态 === "confirmed"} onClick={() => 点(r.id, "忽略")}>忽略</Button></WhyOff>{" "}
-                    {挑得了(r) ? <WhyOff why={!选[r.id] ? "先挑客户" : 项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id] && "先选项目"}><Button size="small" type="primary" disabled={忙 || 记中 === r.id || !选[r.id] || (项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id])} onClick={() => 写(r.id)}>写入</Button></WhyOff> : null}
+                    {挑得了(r) ? <WhyOff why={!选[r.id] ? "先挑客户" : 售后们[r.id]?.客户 === 选[r.id] ? "请点「记售后回访」按钮" : 项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id] && "先选项目"}><Button size="small" type="primary" disabled={忙 || 记中 === r.id || !选[r.id] || 售后们[r.id]?.客户 === 选[r.id] || (项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id])} onClick={() => 写(r.id)}>写入</Button></WhyOff> : null}
                     </>}
                   </td>
                 </tr>

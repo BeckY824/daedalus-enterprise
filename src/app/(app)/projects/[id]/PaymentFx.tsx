@@ -23,7 +23,8 @@ const 有汇率字段 = (x: 回款): boolean => x.fxRate !== undefined;
 
 export function PayFxLine({ x, 能改 }: { x: 回款; 能改: boolean }) {
   const router = useRouter();
-  const [开, set开] = useState(false);
+  // 打开时记下那一刻的币种（null = 收着），保存时带上
+  const [开, set开] = useState<string | null>(null);
   const [率, set率] = useState<number | null>(null);
   const [因, set因] = useState("");
   if (!有汇率字段(x) || x.currency === "CNY") return null;
@@ -34,9 +35,9 @@ export function PayFxLine({ x, 能改 }: { x: 回款; 能改: boolean }) {
   const 汇率缺 = "error" in 填了 ? 填了.error : null;
   async function 存() {
     if (!率) return { ok: false, error: "先填汇率" };
-    const r = await 手填回款汇率(x.id, 率, 因);
+    const r = await 手填回款汇率(x.id, 率, 因, 开 ?? x.currency);
     if (!r.ok) return r;
-    set开(false);
+    set开(null);
     set率(null);
     set因("");
     router.refresh();
@@ -54,7 +55,7 @@ export function PayFxLine({ x, 能改 }: { x: 回款; 能改: boolean }) {
         {锁 && <span className="muted">　已确认</span>}
       </div>
       {能改 && !锁 && (
-        <Button type="link" size="small" onClick={() => set开(!开)}>{开 ? "收起" : 待补 ? "补汇率" : "改汇率"}</Button>
+        <Button type="link" size="small" onClick={() => set开(开 ? null : x.currency)}>{开 ? "收起" : 待补 ? "补汇率" : "改汇率"}</Button>
       )}
       {能改 && !锁 && 待补 && <SaveButton 做={重取} 已保存="已取到汇率">重取</SaveButton>}
       {能改 && !锁 && 开 && (

@@ -6,7 +6,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 钱同 } from "./invoice-change";
-import { 已录说明, 本项目同号话, 同号没声明话, 同号声明不能改话, 同号订单满话, 同号币种不同话, 同号超整张话, 同号要核对话, type 已录项 } from "./proof-rules";
+import { 已录说明, 本项目同号话, 同号没声明话, 同号没声明回收站话, 回收站先恢复话, 同号声明不能改话, 同号订单满话, 同号币种不同话, 同号超整张话, 同号要核对话, type 已录项 } from "./proof-rules";
 
 export type 号行 = { id: string; projectId: string; amount: number | null; currency: string; orderCount: number | null; invoiceTotal: number | null; noHead: number | null; 说: 已录项 };
 /**
@@ -65,8 +65,8 @@ export function 判号(他们: 号行[], projectId: string, 好: { invoiceNo: st
   const 说 = 已录说明(按订单清单(他们));
   if (是红字(好)) return { error: 红字同号话 + 说 };
   const 首 = 组首(他们);
-  if ((首.orderCount ?? 0) < 2) return { error: 同号没声明话 + 说 };
-  if (声明不一致(好, 首)) return { error: 同号声明不能改话 + 说 };
+  if ((首.orderCount ?? 0) < 2) return { error: (首.说.在回收站 ? 同号没声明回收站话 : 同号没声明话) + 说 };
+  if (声明不一致(好, 首)) return { error: 同号声明不能改话 + 说 + (他们.some((o) => o.说.在回收站) ? `。回收站里的订单，${回收站先恢复话}` : "") };
   const 单数 = new Set(他们.map((o) => o.projectId)).size;
   if (单数 + 1 > 首.orderCount!) return { error: 同号订单满话 + 说 };
   if (首.currency !== 好.currency) return { error: 同号币种不同话 + 说 };

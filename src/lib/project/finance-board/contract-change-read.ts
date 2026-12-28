@@ -75,15 +75,18 @@ export async function 读合同变更卡({ me, org, p: 行 }: 卡上下文): Pro
     const status = c.status as 变更状态;
     const 停 = !在走(status) ? undefined : p.deletedAt ? "项目已删，先不处理" : 丢了(p) ? "项目已丢单，先不处理" : undefined;
     const 合同 = 合同们.find((x) => x.id === c.contractId);
+    const 能审 = 开了 && 财 && c.byUserId !== me.id && (status === "待审" || status === "待重审") && (!停 || (!p.deletedAt && 丢了(p)));
     条.push({
-      id: c.id, kind: c.kind, status, 停,
+      id: c.id, kind: c.kind, status,
+      // 丢单前就卡住的旧单：能审的人只给「不同意」（T-1395）
+      停: 停 && 能审 ? "项目已丢单，只能不同意" : 停,
       合同名: 合同 ? `${合同.kind}${合同.contractNo ? ` ${合同.contractNo}` : ""}` : c.kind,
       旧: 钱(c.oldAmount, c.oldCurrency), 新: 钱(c.newAmount, c.newCurrency), 差: 差话(c), 原因: c.reason,
       发起人: 人.get(c.byUserId) ?? "", 发起时间: c.createdAt.getTime(),
       审人: c.reviewedById ? 人.get(c.reviewedById) : undefined, 审备注: c.reviewNote ?? undefined,
       签件们: 件.filter((a) => a.contractChangeId === c.id).map((a) => ({ id: a.id, name: a.name, 版: a.contractVersion, 谁: 人.get(a.userId ?? "") ?? "", 时间: a.createdAt.getTime() })),
       提示: 在走(status) && !停 ? await 连带提示(prisma, p.id, 现, 合计合同(改后合同们(合同们, c), p)) : [],
-      能审: 开了 && 财 && c.byUserId !== me.id && (status === "待审" || status === "待重审") && !停,
+      能审,
       能撤: 开了 && 在走(status) && !p.deletedAt && (me.id === c.byUserId || 是系统管理员(me, org)),
       能传: 开了 && status === "已同意" && !停 && p.settleStatus !== "已确认" && 能发起(me, p, org),
       新数: c.newAmount ?? undefined, 新币: c.newCurrency ?? undefined,

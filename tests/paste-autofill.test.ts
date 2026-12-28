@@ -32,7 +32,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => true, chatJSON: async () =
 vi.mock("@/lib/project/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
 vi.mock("@/lib/project/db", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
-  按必填推进: async () => { mocks.推进调用++; return mocks.推到; },
+  按必填推进详: async () => { mocks.推进调用++; return { 到: mocks.推到 }; },
 }));
 vi.mock("@/app/(app)/projects/actions", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
@@ -120,8 +120,8 @@ describe("两个开关三态（没设算开，与第一步默认关相反）", (
 describe("第一道开关跟着入口走", () => {
   let 还原授权: () => void = () => {};
   beforeEach(() => {
-    // 飞书入站是登记过的能力，要授权放行（按授权模式、启用功能里有它）；首页直写键未登记，不经授权
-    还原授权 = 注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["feishu-inbound"], 签发时间: "" } }));
+    // 飞书入站是登记过的能力，要授权放行（按授权模式、启用功能里有它）；首页直写键未登记，不经授权。自动填入 / 推进是付费项（T-0814），授权里也得含
+    还原授权 = 注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["feishu-inbound", 自动填入键, 自动推进键], 签发时间: "" } }));
   });
   afterEach(() => 还原授权());
   it("首页直写没设 + 飞书直写开着：入口飞书 → 第二步跑；入口首页 → 不跑", async () => {
@@ -143,7 +143,7 @@ describe("第一道开关跟着入口走", () => {
 describe("只补空、留痕、撤销", () => {
   it("已有值不动：现值有值的项，模型再明说覆盖也丢；只补原来为空的", async () => {
     await 改项目画像(乙, 项目id, { priceSense: "闻价止步" });
-    mocks.回 = { 建议: [{ 键: "budgetLevel", 值: "预算充足", 来源: "x" }, { 键: "priceSense", 值: "价格认可", 覆盖: true, 来源: "y" }] };
+    mocks.回 = { 建议: [{ 键: "budgetLevel", 值: "预算充足", 来源: "预算批下来了" }, { 键: "priceSense", 值: "价格认可", 覆盖: true, 来源: "价格也能接受" }] };
     const r = await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B });
     expect(r.画像项?.map((x) => x.键)).toEqual(["budgetLevel"]);
     expect(await 读()).toMatchObject({ budgetLevel: "预算充足", priceSense: "闻价止步" });
@@ -222,6 +222,23 @@ describe("权限与失败不影响跟进", () => {
     await prisma.followUpProject.deleteMany({ where: { followUpId: 沟通id } });
     expect(await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B })).toEqual({});
   });
+  it("原话只差标点照写；对不上的不写、回执点名", async () => {
+    mocks.回 = { 建议: [{ 键: "budgetLevel", 值: "预算充足", 来源: "预算，批下来了。" }, { 键: "priceSense", 值: "价格认可", 来源: "客户觉得很便宜" }] };
+    const r = await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B });
+    expect(r.画像项?.map((x) => x.键)).toEqual(["budgetLevel"]);
+    expect(r.话).toContain("在沟通原话里对不上");
+    expect(r.没填).toContain("在沟通原话里对不上，没自动填");
+    expect(await 读()).toMatchObject({ budgetLevel: "预算充足", priceSense: null });
+  });
+  it("全对不上：什么都不写、不推，只回一句话", async () => {
+    mocks.回 = { 建议: [{ 键: "budgetLevel", 值: "预算充足", 来源: "x" }] };
+    const r = await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B });
+    expect(r.话).toContain("没自动填");
+    expect(r.话).toContain("沟通已记下");
+    expect([r.没填, r.项目]).toEqual([r.话, 项目id]);
+    expect(r.画像项).toBeUndefined();
+    expect([(await 读()).budgetLevel, mocks.推进调用]).toEqual([null, 0]);
+  });
   it("模型给了字典外的值：不写；跟进仍在", async () => {
     mocks.回 = { 建议: [{ 键: "budgetLevel", 值: "预算爆表", 来源: "x" }] };
     expect(await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B })).toEqual({});
@@ -234,11 +251,11 @@ describe("apply.ts 只在直写写成后才接上", () => {
   it("来源=粘贴直写 + add_followup + 撤销凭据是跟进（真写成）才调第二步", () => {
     expect(源).toContain('r.ok && 选项?.来源 === "粘贴直写" && input?.kind === "add_followup" && r.撤销?.kind === "add_followup"');
   });
-  it("开关读法是 !== false（没设算开），不经授权层", () => {
+  it("开关读法走 能力()（付费项接授权，T-0814；没设算开），不是 新功能开着", () => {
     const s = fs.readFileSync(path.join(process.cwd(), "src/lib/agent/paste-autofill.ts"), "utf8");
-    expect(s).toContain("读能力开关(自动填入键) !== false");
-    expect(s).toContain("读能力开关(自动推进键) !== false");
-    // 两个自己的开关不经授权层；第一步直写开关另判（新功能开着，下面「服务端自己再判」）
+    expect(s).toContain("能力(能力表.自动填入)");
+    expect(s).toContain("能力(能力表.自动推进)");
+    // 新功能开着 是「没设 = 关」那套；没设算开的行为见上面「两个开关三态」
     expect(s).not.toContain("新功能开着(自动");
   });
   it("带自动填入出错不让已写成的跟进显示失败（apply.ts 兜住）", () => {

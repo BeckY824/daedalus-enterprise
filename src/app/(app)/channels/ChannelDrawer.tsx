@@ -8,7 +8,7 @@
  */
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Descriptions, Form, Input, Skeleton, Space, Tag, Tooltip } from "antd";
+import { Button, Descriptions, Form, Input, Segmented, Skeleton, Space, Tag, Tooltip } from "antd";
 import AmountInput, { 金额框挡住话, 金额认不出 } from "@/components/AmountInput";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@/components/icons";
 import type { Dayjs } from "dayjs";
@@ -151,6 +151,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
       currency: v.currency ?? b.currency,
       date: (v.date as Dayjs).format("YYYY-MM-DD"),
       remark: v.remark ?? null,
+      kind: v.kind,
     });
     if (!res.ok) return res;
     await 读();
@@ -309,7 +310,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
           className="chan-invest-form"
           // 浮层栈（K1-4）：录投入是抽屉里最上面一层，Esc 只收它、抽屉留着（焦点在不在表单里都一样，见上面 useEffect）
           style={{ margin: "8px 0 16px" }}
-          initialValues={{ currency: b.currency, date: dayjs() }}
+          initialValues={{ currency: b.currency, date: dayjs(), kind: "消耗" }}
         >
           <Space.Compact block>
             <Form.Item name="currency" noStyle>
@@ -338,6 +339,9 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
           <Form.Item label="投入日期" name="date" rules={[{ required: true, message: "请选择日期" }]} style={{ marginTop: 12 }}>
             <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
           </Form.Item>
+          <Form.Item label="类型" name="kind">
+            <Segmented aria-label="投入类型" options={["消耗", "充值"]} />
+          </Form.Item>
           <Form.Item label="备注" name="remark" rules={[{ max: 投入备注上限, message: `备注最多 ${投入备注上限} 个字` }]}>
             <Input placeholder="如：十月投流" maxLength={投入备注上限} />
           </Form.Item>
@@ -363,6 +367,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
             <li key={x.id}>
               <div className="chan-invest-main">
                 <span className="chan-num">{合计文字([{ 币种: x.currency, 合计: x.amount }], b.currency)}</span>
+                {x.kind === "充值" && <Tag className="nowrap">充值</Tag>}
                 <span className="muted nowrap">{fmtDate(x.date)}</span>
                 {x.userName && <span className="muted chan-invest-who" title={x.userName}>{x.userName} 录</span>}
                 {x.起算前 && <span className="muted nowrap" data-testid="chan-invest-before-start">起始时间之前，不计入合计</span>}

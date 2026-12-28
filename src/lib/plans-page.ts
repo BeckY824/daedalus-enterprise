@@ -51,6 +51,9 @@ export type 计划行 = {
   客户在公海?: boolean;
   /** 从谁手里接手带来的（原负责人姓名，E-597 四.3）；没换过人的没有这一格 */
   接手自?: string;
+  /** 挂的项目编号（T-1360）：服务端给页面前经 带项目字 换成 项目 */
+  tagProjectId?: string;
+  项目?: string;
   /** 售后回访顺手排的下次回访（E-283）：给哪个交付结清项目排的；普通计划没有这一格 */
   afterSaleProjectId?: string;
   /** 回访计划核得过时去哪（lib/project/after-sale-plan-link.ts 带回访去处，计划页才补） */
@@ -71,6 +74,8 @@ export type 待办行 = {
   客户在公海?: boolean;
   /** 从谁手里接手带来的（原负责人姓名，E-597 四.3）；没换过人的没有这一格 */
   接手自?: string;
+  tagProjectId?: string;
+  项目?: string;
 };
 
 /** 轻列表的一行：[key, 时间, 负责人在 负责人 里的下标]。先计划后待办，各按库里的顺序 */
@@ -101,6 +106,7 @@ const 成计划 = (p: Prisma.FollowPlanGetPayload<{ include: typeof 计划详情
   客户负责人id: p.customer.salesOwnerId,
   客户在公海: !!p.customer.pool,
   ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}),
+  ...(p.tagProjectId ? { tagProjectId: p.tagProjectId } : {}),
   ...(p.afterSaleProjectId ? { afterSaleProjectId: p.afterSaleProjectId } : {}),
 });
 
@@ -117,6 +123,7 @@ const 成待办 = (t: Prisma.TaskGetPayload<{ include: typeof 待办详情 }>): 
   客户负责人id: t.customer.salesOwnerId,
   客户在公海: !!t.customer.pool,
   ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}),
+  ...(t.tagProjectId ? { tagProjectId: t.tagProjectId } : {}),
 });
 
 /**

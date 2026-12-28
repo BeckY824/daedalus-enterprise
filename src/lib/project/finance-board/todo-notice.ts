@@ -51,7 +51,7 @@ export async function 节点财务待办(tx: Prisma.TransactionClient, projectId
     const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, settleStatus: true, closedAt: true } });
     if (!p) return;
     if (结清(到.result) && !结清(从.result) && p.settleStatus !== "已确认" && p.closedAt && p.closedAt >= 打开) [类, 话] = ["结算", "结清了，结算等确认"];
-    else if (到.result === "异常状态" && await 是待核取消(projectId, tx)) [类, 话] = ["取消", "取消了，等财务确认"];
+    else if ((到.result === "异常状态" || 到.result === "丢单") && await 是待核取消(projectId, tx)) [类, 话] = ["取消", 到.result === "丢单" ? "丢单了，收过的钱等财务核" : "取消了，等财务确认"];
     else return;
     const org = await 读组织于(tx);
     const dedupeKey = `${类 === "结算" ? "settle" : "cancel"}-todo:${projectId}:${现在.getTime()}`;

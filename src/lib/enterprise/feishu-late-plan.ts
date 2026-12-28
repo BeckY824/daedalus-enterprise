@@ -52,7 +52,7 @@ async function 拟(入站id: string, 客户id: string, 我: SessionUser, 依赖:
       // 文字转发没有日期分隔行：补上收到那天，相对日期按那天算
       const 是聊天包 = !!读卡片态(行.draftJson)?.条;
       const 带日 = 是聊天包 ? 文 : `—— ${时刻转北京墙钟(行.receivedAt)!.slice(0, 10)} ——\n${文}`;
-      const 客户 = { id: 客户id, 名: await 回执客户名(客户id).catch(() => "该客户") };
+      const 客户 = { id: 客户id, 名: await 回执客户名(客户id, true).catch(() => "该客户") };
       const 出 = await 限时((依赖.出卡 ?? 默认出卡)({ 文: 带日, 我, 客户, 围: true, ...(是聊天包 ? {} : { 转发: true }) }), 依赖.AI总限 ?? AI总限毫秒);
       if (出 && !出.写不了) 卡们 = 出.卡们.filter((c) => c.kind === "add_plan" && c.customerId === 客户id).map((c) => 记拟给(c, 客户id));
     }

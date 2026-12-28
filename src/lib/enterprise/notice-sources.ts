@@ -33,12 +33,12 @@ import { 离职交接链接 } from "./offboard-notice-link";
 import { 名单, 公海分给你文案, 公海分给你键头 } from "./notice-pool-assign";
 
 type 人 = { id: string; name: string };
-const 带池 = { ...显名列, pool: { select: { customerId: true } } };
-const 叫客 = (c: Parameters<typeof 客户显名>[0] & { pool?: unknown }) => 公海名打码(客户显名(c), !!c.pool);
+export const 带池 = { ...显名列, pool: { select: { customerId: true } } };
+export const 叫客 = (c: Parameters<typeof 客户显名>[0] & { pool?: unknown }) => 公海名打码(客户显名(c), !!c.pool);
 /** 刚放进公海的通知：传入的行可能还没带 pool，这件事本身就是在公海 */
 const 叫公海 = (c: Parameters<typeof 客户显名>[0]) => 号码型名打码(客户显名(c));
 
-async function 稳(名: string, 做: () => Promise<unknown>): Promise<void> {
+export async function 稳(名: string, 做: () => Promise<unknown>): Promise<void> {
   if (!企业版()) return;
   try {
     await 做();
@@ -519,7 +519,7 @@ export async function 邀请通知(me: 人, projectId: string, userId: string): 
       kind: "项目邀请",
       title: `${me.name} 邀请你加入项目「${p?.name ?? ""}」的项目组`,
       body: "同意以后才看得到这个项目。",
-      link: "/projects",
+      link: `/projects?focus=invite:${encodeURIComponent(projectId)}`, // 顶上那条邀请闪一下（T-1117）
       key: `invite:${projectId}:${userId}:${分钟()}`,
     });
   });

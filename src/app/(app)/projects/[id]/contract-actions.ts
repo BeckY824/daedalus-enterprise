@@ -35,7 +35,7 @@ function 取确认金额(a: unknown): number | null {
   return 数 === null ? null : Math.sign(o.值) * 数;
 }
 
-export async function 建合同Action(projectId: string, x: 建提交, 识别?: 识别记录) {
+export async function 建合同Action(projectId: string, x: 建提交, 识别?: 识别记录, 照记?: string[]) {
   try {
     const me = await requireUser();
     let amount = x?.amount as number | undefined;
@@ -49,7 +49,7 @@ export async function 建合同Action(projectId: string, x: 建提交, 识别?: 
       currency = 币.值;
     }
     const 交 = { ...x, amount, currency };
-    const r = await 建合同(me, projectId, 交);
+    const r = await 建合同(me, projectId, 交, 照记);
     if (r.ok) 刷新(r.projectId);
     // 识别出的值 → 存下的值、谁存的（T-1131，不加列）。记不上不翻已经存好的合同，免得人再点一次录成两份
     if (r.ok && 识别 && 合同识别开着()) {

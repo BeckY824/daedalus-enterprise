@@ -103,7 +103,7 @@ export function 不能处理离职(me: 谁, org: 组织): boolean {
 }
 
 /** 能收「等交接」的总管理（能改后台设置的系统管理员），条件同交接页的 能交接 */
-const 能办的总管理 = (org: 组织) => [...org.成员.keys()].filter((u) => !不能处理离职({ id: u }, org) && 能改后台设置({ id: u }, org));
+export const 能办的总管理 = (org: 组织) => [...org.成员.keys()].filter((u) => !不能处理离职({ id: u }, org) && 能改后台设置({ id: u }, org));
 
 const 待交接标题 = (名: string, 数: { 客户: number; 项目: number }) => `${名}已停用，名下 ${数.客户 ? `${数.客户} 位客户` : `${数.项目} 个项目`}等交接`;
 

@@ -6,6 +6,7 @@ import { 是同事名下的 } from "@/lib/enterprise/colleague-item";
 import { useListKeep } from "@/lib/list-keep";
 import { useBusinessTimeZone } from "@/lib/business-client";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useFocusFlash } from "@/lib/use-focus-flash";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Segmented, Space } from "antd";
@@ -56,6 +57,8 @@ export function 方式话(方式: string): string {
 
 type Plan = {
   id: string;
+  /** 选填项目的名字，看不到只写「有项目」（T-1360） */
+  项目?: string;
   subject: string;
   plannedAt: string;
   plannedHasTime?: boolean | null;
@@ -79,6 +82,8 @@ type Plan = {
 
 type Task = {
   id: string;
+  /** 选填项目的名字，看不到只写「有项目」（T-1360） */
+  项目?: string;
   title: string;
   dueAt: string | null;
   dueHasTime?: boolean | null;
@@ -101,6 +106,7 @@ export type 已完成 = {
   kind: "plan" | "task";
   标题: string;
   方式?: string;
+  项目?: string;
   计划时间: string | null;
   完成时间: string | null;
   customerId: string;
@@ -135,6 +141,7 @@ export type 事项 = {
   客户在公海?: boolean;
   回访去?: string;
   接手自?: string;
+  项目?: string;
 };
 
 /** 企业版：项目上填的下一步时间（page.tsx 只读取来；待取 = 分批时还没取详情），和计划按同一套时间分组。能改时点时刻直接改，否则纯文字 */
@@ -148,11 +155,13 @@ const 计划成事项 = (p: Plan): 事项 => ({
   customerId: p.customerId, customerName: p.customerName, 有WhatsApp: p.有WhatsApp, ownerId: p.ownerId, ownerName: p.ownerName, 客户负责人id: p.客户负责人id, 客户在公海: p.客户在公海,
   ...(p.回访去 ? { 回访去: p.回访去 } : {}),
   ...(p.接手自 ? { 接手自: p.接手自 } : {}),
+  ...(p.项目 ? { 项目: p.项目 } : {}),
 });
 const 待办成事项 = (t: Task): 事项 => ({
   key: `task:${t.id}`, kind: "task", id: t.id, 标题: t.title, 时间: t.dueAt, 明确钟点: t.dueHasTime, 版本: t.updatedAt,
   customerId: t.customerId, customerName: t.customerName, ownerId: t.ownerId, ownerName: t.ownerName, 客户负责人id: t.客户负责人id, 客户在公海: t.客户在公海,
   ...(t.接手自 ? { 接手自: t.接手自 } : {}),
+  ...(t.项目 ? { 项目: t.项目 } : {}),
 });
 
 /**
@@ -267,8 +276,9 @@ export default 看别人时收(function PlansView({
   // ?scope=mine 只管这一次进入：用户自己点了「我的 / 全部成员」就交还给记忆那份
   const [强制我的, set强制我的] = useState(只看我的 && !全员);
   // 抽屉里只看我的（全部成员、已完成在整页看）
-  const scope = 嵌入 || 强制我的 ? "我的" : 记的scope;
-  const setScope = (v: string | number) => { 换掉入口参数(); set强制我的(false); 记scope(v); };
+  const [强制全部, set强制全部] = useState(false); // 从通知点来看下属那条：这一次按「全部成员」摆
+  const scope = 嵌入 || 强制我的 ? "我的" : 强制全部 ? "全部成员" : 记的scope;
+  const setScope = (v: string | number) => { 换掉入口参数(); set强制我的(false); set强制全部(false); 记scope(v); };
   /**
    * 看待办还是看做完的。
    *
@@ -375,6 +385,20 @@ export default 看别人时收(function PlansView({
   const 根 = useRef<HTMLDivElement>(null);
   /** 这一页上新建过的：分批时排在第 N 条之后也一直摆着，不然亮完两秒就从眼前没了 */
   const [新建过, set新建过] = useState<string[]>([]);
+  /** 从到期提醒点来的那条（?focus=plan:…，T-1117）：这一次按「待办 · 全部」摆、分批时也留着它，记着的筛选不动 */
+  const [点名, set点名] = useState<string | null>(null);
+  useEffect(() => {
+    const 值 = 嵌入 ? null : new URLSearchParams(window.location.search).get("focus");
+    const 要 = 值?.startsWith("plan:") ? 值 : null;
+    if (要 === 点名) return;
+    set点名(要);
+    if (!要) return;
+    set新建过((v) => [...v, 要]);
+    set带来when("全部");
+    set带来看(true);
+    if (全部.some((x) => x.key === 要 && x.ownerId !== meId)) { set强制我的(false); set强制全部(true); }
+  });
+  useFocusFlash((v) => (!嵌入 && v === 点名 && 详.has(v) ? `[data-testid="${CSS.escape(v)}"]` : null));
   const 刚建到了 = 刚建 !== null && 详.has(刚建);
   useEffect(() => {
     if (!刚建到了) return;
@@ -547,13 +571,13 @@ export default 看别人时收(function PlansView({
                 标题={x.标题}
                 图标={<CheckCircleOutlined className="plans-done-ic" />}
                 客户={进不了.has(x.customerId) ? undefined : { href: `/customers/${x.customerId}`, 名: x.customerName }}
-                方式={[
+                方式={<>{[
                   ...(进不了.has(x.customerId) ? [x.customerName] : []),
                   x.方式 ? 方式话(x.方式) : x.kind === "plan" ? "跟进计划" : "待办",
                   ...(!只有我 && scope === "全部成员" ? [x.ownerName] : []),
                   // 原定什么时候做，和实际什么时候做完，是两件事——两个都留着
                   ...(x.计划时间 ? [`原定 ${fmtDateTime(x.计划时间)}`] : []),
-                ].join(" · ")}
+                ].join(" · ")}{x.项目 && <> · <span className="kit-row-proj" title={x.项目}>{x.项目}</span></>}</>}
                 时间={{ 短: x.完成时间 ? `${fmtDateTime(x.完成时间)} 完成` : "已完成 · 完成时间未记录" }}
               />
             ))}

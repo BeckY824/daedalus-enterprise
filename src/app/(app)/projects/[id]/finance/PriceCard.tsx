@@ -120,17 +120,17 @@ function Agree表单({ projectId, 币 }: { projectId: string; 币: string }) {
 }
 
 /** 比价用汇率：1 外币 = 几人民币。通知链过来（?bj=）的币种和这单对不上的币种先摆出空行 */
-function RateBlock({ projectId, 价币, 成交币, 汇率, 能填 }: { projectId: string; 价币: string | null; 成交币: string; 汇率: Record<string, number>; 能填: boolean }) {
+function RateBlock({ projectId, 价币, 成交币, 汇率, 赢单, 能填 }: { projectId: string; 价币: string | null; 成交币: string; 汇率: Record<string, number>; 赢单: Record<string, number>; 能填: boolean }) {
   const router = useRouter();
   const 链币 = useSyncExternalStore(() => () => {}, () => new URLSearchParams(window.location.search).get("bj") ?? "", () => "");
   const [改, set改] = useState<Record<string, number | null>>({});
   const 要 = 链币.split(",").filter((c) => /^[A-Z]{3}$/.test(c));
   const 对不上 = 价币 && 价币 !== 成交币 ? [价币, 成交币] : [];
   const 行 = [...new Set([...Object.keys(汇率), ...要, ...对不上, ...Object.keys(改)])].filter((c) => c !== 默认币种);
-  const 缺 = 要.filter((c) => c !== 默认币种 && !汇率[c]);
+  const 缺 = 要.filter((c) => c !== 默认币种 && !汇率[c] && !赢单[c]);
   if (!能填) return (
     <>
-      {Object.entries(汇率).map(([c, r]) => <div key={c} className="muted">比价用汇率：1 {c} = {r} 人民币</div>)}
+      {行.filter((c) => 赢单[c] ?? 汇率[c]).map((c) => <div key={c} className="muted">比价用汇率：1 {c} = {赢单[c] ?? 汇率[c]} 人民币{赢单[c] ? "（赢单登记的汇率）" : ""}</div>)}
       {缺.length > 0 && <div className="pc-form-row"><AskFinance projectId={projectId} 币种={缺} /></div>}
     </>
   );
@@ -138,7 +138,12 @@ function RateBlock({ projectId, 价币, 成交币, 汇率, 能填 }: { projectId
   return (
     <div className="pc-form" data-testid="price-rates">
       <div className="muted">比价用汇率 <InfoTip text="只用来和参考底价比，不进应收、回款、提成和报表。这单已登记赢单汇率的币种，以登记的为准。" /></div>
-      {行.map((c) => (
+      {行.map((c) => 赢单[c] ? (
+        <div key={c} className="pc-form-row pc-rate-row">
+          <span className="num">1 {c} = {赢单[c]} 人民币</span>
+          <span className="muted">赢单登记的汇率</span>
+        </div>
+      ) : (
         <div key={c} className="pc-form-row pc-rate-row">
           <span className="num">1 {c} =</span>
           <InputNumber aria-label={`${c} 比价用汇率`} min={0.000001} max={1e6} value={c in 改 ? 改[c] : 汇率[c] ?? null} onChange={(v) => set改({ ...改, [c]: v })} />
@@ -185,7 +190,7 @@ export default function PriceCard({ projectId, 数据 }: { projectId: string; �
         </div>
       ) : <div className="muted">{缺财务 ? "还没设财务，请在设置里加" : 能填 ? "还没填" : "还没填，等财务填参考底价"}</div>}
       {提示 && <div role="status" className="pc-note" data-testid="price-note">{提示}</div>}
-      {价 && <RateBlock projectId={projectId} 价币={价.currency} 成交币={数据.成交.currency} 汇率={数据.汇率} 能填={!看 && 能填} />}
+      {价 && <RateBlock projectId={projectId} 价币={价.currency} 成交币={数据.成交.currency} 汇率={数据.汇率} 赢单={数据.赢单汇率} 能填={!看 && 能填} />}
       {!看 && 能填 && <SetPrice表单 projectId={projectId} 价={价} />}
       {!看 && 价 && 办法 === "附同意可继续" && <Agree表单 projectId={projectId} 币={价.currency} />}
       {记录.length > 0 && (

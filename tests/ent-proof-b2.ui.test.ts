@@ -117,7 +117,7 @@ it("发票卡：新增带对参数；作废必须先选原因再确认", async (
     expect(await 确认键.isDisabled()).toBe(false);
     await 确认键.click();
     await page.waitForFunction(() => ((window as unknown as W).__calls ?? []).some((c) => c[0] === "作废"));
-    expect((await 调用(page)).find((c) => c[0] === "作废")).toEqual(["作废", "i1", "开错了"]);
+    expect((await 调用(page)).find((c) => c[0] === "作废")).toEqual(["作废", "i1", "开错了", false]);
   } finally { await page.close(); }
 });
 

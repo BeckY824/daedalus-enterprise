@@ -17,7 +17,7 @@ import { 预计金额名, 预计金额置灰原因 } from "@/lib/project/settle-
 import { 可开票币种 } from "@/lib/project/invoice-amount";
 import { 算式文字 } from "@/lib/project/fee-formula";
 import { 开票比字 } from "@/lib/project/settle-view";
-import { 回款比, 回款比没算话, 减退款 } from "@/lib/project/payment-pct";
+import { 回款比, 回款比没算话, 减退款, 待确认字 } from "@/lib/project/payment-pct";
 import type { 钱格值 } from "@/lib/project/inline-edit";
 import type { 已开票格 } from "@/lib/project/invoiced-words";
 import type { 项目详情 } from "./ProjectDetail";
@@ -172,6 +172,7 @@ export function 回款行(c: 金额格上下文, 带比 = false) {
   if (!p.企业版 || !p.成交钱 || p.钱不给 || !p.回款们) return null;
   const 们 = p.回款们;
   const 净 = 减退款(们, p.回款已退);
+  const 待确认 = 待确认字(们);
   const 比 = 带比 && 们.length ? 回款比(净, {
     结算: p.结算 ?? null,
     合同: { 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 },
@@ -181,6 +182,7 @@ export function 回款行(c: 金额格上下文, 带比 = false) {
     <div {...资料行()}>
       <span {...键}>当前回款</span>
       {们.length ? 钱字(合计文字(按币种合计(净, (x) => x.amount, (x) => x.currency))) : <span className="proj-one">{待填("当前回款")}</span>}
+      {待确认 && <span className="muted pay-pending" data-testid="proj-pay-pending">{钱字(`其中待确认 ${待确认}`)}</span>}
       {p.回款已退 && <span className="muted" data-testid="proj-pay-refunded">{钱字(`已退 ${合计文字(按币种合计(p.回款已退, (x) => x.amount, (x) => x.currency))}`)}</span>}
       {比 && (
         <span className="proj-pay-pct muted" data-testid="proj-pay-pct" data-tip={比.比 == null && 比.因 ? 回款比没算话[比.因] : "回款% = 当前回款 ÷ 已确认的结算金额（没有用合同金额）"}>{比.比 == null ? 空值符 : 开票比字(比.比)}</span>

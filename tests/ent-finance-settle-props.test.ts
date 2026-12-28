@@ -265,7 +265,11 @@ async function 清单() {
   忘掉企业版范围();
 }
 
-const 建 = (amount: number, currency: 币, kind = "补充协议") => 以(销售, () => 建合同(销售, 项目id, { kind, amount, currency }));
+const 建 = (amount: number, currency: 币, kind = "补充协议") => 以(销售, async () => {
+  const r = await 建合同(销售, 项目id, { kind, amount, currency });
+  // 随机单常碰出同额的两份：先问那一下等于人点「照录」（T-1392）
+  return !r.ok && "同款" in r && r.同款 ? 建合同(销售, 项目id, { kind, amount, currency }, r.同款.ids) : r;
+});
 const 废 = (id: string) => 以(销售, () => 作废合同(销售, id));
 const 存段 = async (行: { name: string; amount: number; currency: 币; beforeShip?: boolean }[]) => expect(await 以(销售, () => 存付款阶段(销售, 项目id, 行, { 现在: new Date(T0) }))).toEqual({ ok: true });
 const 到账入 = async (c: 币, amount: number, fx: number | null, i: number, part: string | null = null) => {

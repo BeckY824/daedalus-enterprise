@@ -645,7 +645,7 @@ describe("写沟通的调用点都接了存沟通后重算三态", () => {
     "lib/enterprise/repeat-inquiry-v1-run.ts#记沉睡材料": "重复咨询沉睡支把录入材料记成系统留痕（标题带「同号再次录入」前缀），客户同时已收回公海，不算有效沟通、不续三态钟（E-850）",
     "app/(app)/demo-data.ts#清除演示数据": "清演示数据，整批",
     "app/(app)/customers/import-actions.ts#撤这一批": "导入撤销，整批，夜扫补",
-    "app/(app)/customers/[id]/actions.ts#挂上": "联系人挂接沟通，只改 contactId，不改内容和日期",
+    "lib/enterprise/unassigned-attach.ts#挂上": "未归属的人挂回客户时把沟通接回去，只补 contactId，不改沟通内容和时间；三态不按联系人算",
     "app/(app)/customers/[id]/actions.ts#restoreContact": "恢复联系人时把沟通挂回去，只改 contactId",
     "lib/shared-ws/dataset.ts#灌演示数据": "桌面端示例数据，不跑三态",
     "lib/enterprise/legacy-cleanup.ts#清理老数据": "只把沟通从商机上解挂，不改内容和日期",

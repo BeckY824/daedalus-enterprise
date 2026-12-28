@@ -1,3 +1,4 @@
+import { 读项目话和联系人负责人, 页面待办计划 } from "./todo-page-data";
 import { 客户移交两样 } from "@/lib/enterprise/handover-waiting";
 import "./detail-1210.css"; import "../merge-soft.css"; import "../../projects/[id]/contract-card.css"; import "../../projects/[id]/timeline.css"; import "../../projects/[id]/proof-card.css"; import "../../projects/[id]/fee-card.css"; import "../../projects/[id]/finance/finance.css"; import "../../projects/[id]/finance/shipment.css"; import "../../projects/[id]/finance/PlatformCard.css"; import "../../projects/[id]/finance/RefundCard.css"; import "../../projects/[id]/finance/StageCard.css"; import "../../projects/[id]/finance/contract-ocr.css"; import "../../projects/[id]/finance/ShipSteps.css"; // 项目页会跳到这里显示同一套卡（T-0832）
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
@@ -11,7 +12,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db"; import { 读公海评级, 读领取评级 } from "@/lib/enterprise/pool-rating-read";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
-import { 读删除头 } from "../../delete-requests/setting"; import { 页面能改沟通, 页面能删沟通, 改客户挡of, 页面客户事项挡, 改不了事项的客户 } from "@/lib/enterprise/follow-perm";
+import { 读删除头 } from "../../delete-requests/setting"; import { 页面能改沟通, 页面能删沟通, 改客户挡of, 改客户挡, 页面客户事项挡, 改不了事项的客户 } from "@/lib/enterprise/follow-perm";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
 import { requireUser } from "@/lib/auth"; import CustomerDetail from "./CustomerDetail";
@@ -93,7 +94,7 @@ import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { AI写不了 } from "@/lib/agent/run";
 import { 别线客户页 } from "./pool-line-gate"; import { 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason"; import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import OutOfCoachScope from "../../projects/[id]/OutOfCoachScope";
-import { 客户在教练范围外 } from "@/lib/enterprise/coach-scope-notice"; import { 名字打码页, 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 客户在教练范围外 } from "@/lib/enterprise/coach-scope-notice"; import { 名字打码页, 名字打码器, 备注打码 } from "@/lib/enterprise/name-mask";
 import { 转让框料 } from "./transfer-box-data"; import { 页面计步, 页面看钟, 记页面慢步 } from "@/lib/customer-page-timing";
 
 export const dynamic = "force-dynamic";
@@ -118,7 +119,7 @@ export default 名字打码页(async function CustomerDetailPage({
   const 客户起 = 页面看钟(); const customer = await prisma.customer.findUnique({
     where: { id },
     include: {
-      salesOwner: { select: { id: true, name: true } },
+      salesOwner: { select: { id: true, name: true, active: true } },
       channelOwner: { select: { id: true, name: true } },
       channel: { select: { id: true, name: true } },
       referrerCustomer: { select: { id: true, name: true } },
@@ -358,12 +359,13 @@ export default 名字打码页(async function CustomerDetailPage({
   const 看不到的项目 = await 计("同事项目标签", 同事项目标签们(customer.id, 看不到的ids));
   // E-1011：只是这位客户上某个项目的负责人（不是客户负责人）也只能动自己名下的待办、计划，别人的（含客户负责人的）只能看
   const 我是项目负责人 = 企 && !customer.pool && !我是客户负责人 && !我是系统管理员 && !!(await 计("我是项目负责人", 看全部(() => prisma.project.findFirst({ where: { customerId: customer.id, ownerId: me.id, pooledAt: null }, select: { id: true } }))));
-  const { 事项挡话, 事项锁改删 } = 企 ? await 计("改联系人权限", 页面客户事项挡(me, customer, 组织, 项目行P)) : { 事项挡话: null, 事项锁改删: false }; const 主客户改不了 = await 改不了事项的客户(me, 挂来的.filter((x) => x.主客户.能改).map((x) => x.主客户.id)); // T-1263：挂来的联系人编辑笔同 saveContact
+  const { 事项挡话, 事项锁改删 } = 企 ? await 计("改联系人权限", 页面客户事项挡(me, customer, 组织, 项目行P)) : { 事项挡话: null, 事项锁改删: false }; const 主客户改不了 = await 改不了事项的客户(me, 挂来的.filter((x) => x.主客户.能改).map((x) => x.主客户.id)); const 联系人资格 = 企 && !customer.pool ? { 删: 能删除(me, 组织, customer.salesOwnerId), 附件: !改客户挡of(me, { salesOwnerId: customer.salesOwnerId, 在公海: false }, 组织), 主客户附件改不了: (await Promise.all([...new Set(挂来的.map((x) => x.主客户.id))].map(async (id) => ((await 改客户挡(me, id)) ? id : "")))).filter(Boolean) } : null; // T-1263：挂来的联系人编辑笔同 saveContact；T-1271：联系人资格 同 删除挡、改附件挡
   const 只动自己的 = 我是客户负责人 || 我是项目负责人 || (!!事项挡话 && !在公海); // 公海另有下面的锁和那句话
   // 公海客户上的待办、计划，不管谁名下、什么角色都不给勾 / 改 / 删（服务端 客户事项挡 一律「先领取再改」，两边同一句）
   const 公海锁 = <T extends { 可操作?: boolean; 标签?: string | null }>(x: T): T => (企 && 在公海 ? { ...x, 可操作: false, 标签: x.标签 ?? 公海事项锁话 } : x);
   const 标过的计划 = 企 ? 标计划归属(customer.plans, me.id, 我是系统管理员, 归属人们, 看不到的项目).map(公海锁)[0] : null;
   const 标过的待办计划 = 待办计划 ? (企 ? 标计划归属(待办计划, me.id, 我是系统管理员, 归属人们, 看不到的项目).map(公海锁) : 待办计划.map((p) => ({ ...p, 他人: false, 可操作: true, 标签: null }))) : undefined;
+  const { 项目话, 负责人 } = await 读项目话和联系人负责人(me, customer, 企, [...customer.tasks, ...customer.plans, ...(全待办计划 ?? [])]); // 客户已过可见判定
   // 号码类的几种（手机、座机、WhatsApp、传真）和电话一样过脱敏器；微信、邮箱、旺旺：藏的角色照旧，公海里只留前 2 位（联系方式脱敏）
   const 打 = await 计("名字打码器", 名字打码器());
   const 联系人一行 = (c: (typeof customer.contacts)[number], 主在公海 = false) => {
@@ -378,7 +380,7 @@ export default 名字打码页(async function CustomerDetailPage({
     email: 字(c.email),
     wechat: 字(c.wechat),
     isPrimary: c.isPrimary,
-    remark: 公海文字打码(c.remark, 在公海 || 主在公海),
+    remark: 备注打码(打, 公海文字打码(c.remark, 在公海 || 主在公海), c.customerId),
     updatedAt: c.updatedAt.toISOString(),
     ...(企
       ? {
@@ -499,7 +501,7 @@ export default 名字打码页(async function CustomerDetailPage({
       })() : null}
       待办挡话={企 && 只看的人(组织, me.id) ? 只看某人要改话 : undefined}
       // D-52、T-1263：新增 / 编辑联系人、挂靠那几项跟 saveContact / 挂到客户 的 客户事项挡 同一口径，点之前就收起
-      能改联系人={!事项挡话}
+      能改联系人={!事项挡话} 联系人资格={联系人资格}
       // 摆不摆可点的「领取」（含无效客户灰着的领取和「要先恢复」那句）：和服务端 领取 同一把尺（能领公海：市管、渠运、项目组员、只看某人的都不摆，审查 29A）
       能领={!企 || 能领公海(me, 组织)}
       // 公海回收站里的无效客户：系统管理员、回收站副手在详情页也能「恢复」（同公海列表 P-界面-44）；设了业务线的副手只恢复本线的（P-公海-07，服务端另拦）
@@ -556,7 +558,7 @@ export default 名字打码页(async function CustomerDetailPage({
         touchpoint: customer.touchpoint,
         expectedSignAt: scheduleValue(customer.expectedSignAt, customer.expectedSignOn),
         lastFollowAt: customer.lastFollowAt?.toISOString() ?? null,
-        remark: 公海文字打码(customer.remark, 在公海),
+        remark: 备注打码(打, 公海文字打码(customer.remark, 在公海), customer.id),
         referrerCustomerId: customer.referrerCustomerId,
         channelId: customer.channelId,
     channelName: customer.channel?.name ?? null,
@@ -576,7 +578,7 @@ export default 名字打码页(async function CustomerDetailPage({
         updatedAt: customer.updatedAt.toISOString(),
       }}
       contacts={[
-        ...customer.contacts.map((c) => ({ ...联系人一行(c), ...(另挂[c.id] ? { 另挂: 另挂[c.id] } : {}) })),
+        ...customer.contacts.map((c) => ({ ...联系人一行(c), ...(负责人 ? { 联系人负责人: 负责人 } : {}), ...(另挂[c.id] ? { 另挂: 另挂[c.id] } : {}) })),
         // 挂来的：主要联系人说的是主客户那边的，在这位客户上不算
         ...挂来的.map((x) => ({
           ...联系人一行(x.contact, 挂来主在公海.has(x.主客户.id)),
@@ -593,6 +595,7 @@ export default 名字打码页(async function CustomerDetailPage({
       }))}
       tasks={customer.tasks.map((t) => ({
         id: t.id,
+        项目: 项目话.get(t.id),
         title: 公海文字打码(t.title, 在公海),
         dueAt: scheduleValue(t.dueAt, t.dueOn),
         dueHasTime: t.dueHasTime,
@@ -607,6 +610,7 @@ export default 名字打码页(async function CustomerDetailPage({
         customer.plans[0]
           ? {
               id: customer.plans[0].id,
+              项目: 项目话.get(customer.plans[0].id),
               subject: 遮主题.has(customer.plans[0].id) ? 别线内容不显示 : 公海文字打码(customer.plans[0].subject, 在公海),
               plannedAt: scheduleValue(customer.plans[0].plannedAt, customer.plans[0].plannedOn)!,
               plannedHasTime: customer.plans[0].plannedHasTime,
@@ -627,11 +631,7 @@ export default 名字打码页(async function CustomerDetailPage({
       转让原因={转让选项 ? { 选项: 转让选项, 自己: me.id, ...(原因填写开着() ? { 门槛: await 页面原因门槛() } : {}) } : undefined}
       // 待办里的跟进计划（P14 第 2 条）：这位客户所有没完成的（含项目判输时排的「潜客培育」），不止最早那一条
       同事待办数={同事待办数}
-      待办计划={标过的待办计划
-        ? 标过的待办计划
-            .map((p) => ({ id: p.id, subject: 遮主题.has(p.id) ? 别线内容不显示 : 公海文字打码(p.subject, 在公海), plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}), 他人: p.他人, 可操作: p.可操作, 标签: p.标签 }))
-            .sort((a, b) => (a.plannedAt ?? "").localeCompare(b.plannedAt ?? ""))
-        : undefined}
+      待办计划={页面待办计划(标过的待办计划, 项目话, 遮主题, 在公海)}
     />
   );
 });

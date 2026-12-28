@@ -28,6 +28,7 @@ import { 节点所在阶段 } from "./project-values";
 import { 撤培育计划 } from "../project/nurture-plan";
 import { 改项目节点 } from "../project/node-write";
 import { 撤回导入放回无效 } from "../project/lead-verify-reopen";
+import { 导入进订单记号, 是导入单不计 } from "../project/commission-import-skip";
 import { 取消改回拦 } from "../project/finance-board/cancel-revert";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
@@ -184,7 +185,7 @@ export async function 建项目(tx: Tx, v: 值表, 现在: string, 业务线?: s
     },
     select: { id: true },
   });
-  await tx.projectNodeLog.create({ data: { projectId: p.id, userId: 记谁, toPhase: 位.phase, toNode: 位.node, toResult: 位.result } });
+  await tx.projectNodeLog.create({ data: { projectId: p.id, userId: 记谁, toPhase: 位.phase, toNode: 位.node, toResult: 位.result, ...(位.phase === "订单" ? { reason: 导入进订单记号 } : {}) } });
   // 导入的历史项目已经过了「生产备货」的：放行、标「历史补录」（T-1056），财务能退回
   if (财务板块开着() && (节点序号(位, 企业版字典) > 节点序号({ phase: "订单", node: "生产备货" }, 企业版字典) || (!!位.result && 是交付(位.result))))
     await tx.entProjectFinance.create({ data: { projectId: p.id, preShipped: true, preShippedById: 导入补录人, preShippedAt: new Date(现在) } });
@@ -255,7 +256,7 @@ export async function 跳过位置格(
  * 改项目的这几格；节点或结局变了记一条节点日志（谁改的记负责人）。
  * 2C 第 3 批（11-29）拆两次写：负责人 / 公海 / 待分配那几列 + 普通字段先单独写（负责人只经 换负责人 写、pooledAt），
  * 再调收口 改项目节点（node-write.ts）写节点 / 结局——不经「另写」传禁列。收口补上两处联动，口径同手动（E-527 Even 11-29「两处都一致」）：
- * 进订单当场固定实际提成（只有已有提成行、填过底价的才固定）；线索流失改回进行中作废没用掉的待补（已用掉的不回收）。
+ * 进订单当场固定实际提成（手动那条路；导入进订单的单不计提成，T-1143 记节点记号、固定门拦下）；线索流失改回进行中作废没用掉的待补（已用掉的不回收）。
  * 还有一处副作用（r3 审查必改 1，总控定保留）：导入把项目改出订单会清掉已固定的实际提成，再进订单按当时的比例重算——同手动那支兜底，
  * 撤回「改进订单」的导入后才不会剩一条没赢单却有实际提成的记录。
  * 撤回导入时作废的待补不复原（线索流失改回 → 撤回 → 结局回到线索流失，待补仍是作废）：与撤培育计划撤回不重建同一种刻意不对称。
@@ -333,13 +334,16 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
   if (节点变了) {
     // 收口：写节点 / 结局 → 提成（进订单固定）→ 撤培育计划（导入把项目从潜客培育改走、或在潜客培育上落线索流失；整批撤回导入时计划不会重建，硬删的）→ 线索流失改回作废补位 → 留痕
     // 操作日志记导入的人，没给记负责人；节点日志的 userId 记新负责人（没换就记原负责人 / 创建人）
+    // T-1143：经导入改进订单的记一笔，不固定提成。撤回 / 恢复是还原：照上一次进订单时是不是导入单，手动单带回订单照原来算
+    const 进订单 = 原.phase !== "订单" && 新.phase === "订单";
+    const 记导入 = 进订单 && (!(放行换客户 || 改回撤前) || (await 是导入单不计(tx, id)));
     await 改项目节点(tx, {
       projectId: id,
       从: { phase: 原.phase, node: 原节点, result: 原结局 },
       到: 新,
       操作人: { id: 操作人 || 记谁 },
       另写: {},
-      留痕: { userId: 记谁 },
+      留痕: { userId: 记谁, ...(记导入 ? { reason: 导入进订单记号 } : {}) },
       不提醒点评人: true, // F-072：导入批量改数据不是人推进
       补底价不发本人: true,
       不建发货单: true,

@@ -1045,7 +1045,7 @@ describe("取建议、确认落库（真库）", () => {
 describe("入口接线（源码扫描）", () => {
   const 读 = (f: string) => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
   it("项目详情、客户页选了项目的沟通保存成功后发信号；售后回访不发；布局里只挂一份 Host", () => {
-    expect(读("src/app/(app)/projects/[id]/ProjectDetail.tsx")).toMatch(/if \(!售后\) 请画像建议\(p\.id, r\.followUpId\)/);
+    expect(读("src/app/(app)/projects/[id]/ProjectDetail.tsx")).toMatch(/if \(!售后\) \{? ?请画像建议\(p\.id, r\.followUpId\)/);
     expect(读("src/app/(app)/customers/[id]/FollowUpForm.tsx")).toMatch(/请画像建议\(v\.projectId, r\.followUpId\)/);
     expect(读("src/app/(app)/layout.tsx").match(/<ProfileSuggestLazy \/>/g)).toHaveLength(1);
   });

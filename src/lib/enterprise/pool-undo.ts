@@ -16,8 +16,8 @@ import { 还负责人 } from "@/lib/project/owner-write";
 import { 再关项目待办 } from "@/lib/project/carry-tasks";
 import { 进出公海重算 } from "./cust-status-auto-db";
 import { 还项目公海捞取 } from "./pool-way";
-import { prisma } from "@/lib/prisma";
-import { 看全部 } from "@/lib/team-scope";
+import { defaultClient, prisma } from "@/lib/prisma";
+import { 看全部, 限定的我 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 
 /**
@@ -32,6 +32,15 @@ export async function 撤不了标记(给: { id: string; name: string }, 客户�
   if (项.some((p) => !客.includes(p.customerId))) return {};
   const 见 = await 分段查(客, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 给.id, pool: null }, select: { id: true } }));
   return 见.length ? {} : { 撤不了: `撤不了：${给.name}不在你的管理范围，要收回请让对方退回公海，或找总管理` };
+}
+
+/** 分配确认框用：这些接手人里谁不在操作人的管理范围内（分过去撤不了，口径同上面 撤不了标记 查的那个范围）；总管理不限 = 空 */
+export async function 撤不了的接手人(ids: string[]): Promise<Set<string>> {
+  // 用不带限定的那个：带限定的 prisma 每句都先问范围，范围没缓存时会等自己、永远不回
+  const 我 = await 限定的我(defaultClient);
+  if (我 === null) return new Set();
+  const 圈 = new Set(typeof 我 === "string" ? [我] : 我);
+  return new Set(ids.filter((id) => !圈.has(id)));
 }
 
 export async function 撤回项目公海(tx: Prisma.TransactionClient, projectId: string, 现: string, 操作人: string): Promise<boolean> {

@@ -14,7 +14,7 @@ const 动作 = ["确认退款", "作废退款单", "撤销退款确认", "发起
 const 假件: Plugin = { name: "stub", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){return window.__刷?.()??new Promise((r)=>setTimeout(r,80))}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
-  stub(/refund-actions$/, 动作.map((n) => `export const ${n}=async(...a)=>{(window.__调||=[]).push('${n}');return {ok:true}};`).join(""));
+  stub(/refund-actions$/, 动作.map((n) => `export const ${n}=async(...a)=>{(window.__调||=[]).push('${n}');(window.__参||=[]).push(a);return window.__回?.shift()??{ok:true}};`).join(""));
   b.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData as string, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -53,6 +53,26 @@ const 钮都够高 = async (p: Page, 选: string) => {
   for (const h of 高) expect(h).toBeGreaterThanOrEqual(44);
 };
 const 调 = (p: Page) => p.evaluate(() => (window as unknown as { __调?: string[] }).__调 ?? []);
+
+const 左到右 = (l: import("playwright").Locator) => l.locator(".ant-btn").evaluateAll((els) => els.map((e) => ({ r: e.getBoundingClientRect(), 字: e.textContent!.replace(/\s/g, "") })).sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left).map((x) => x.字));
+
+describe("钮序", () => {
+  it("次钮在左、主钮在右：单行操作、原因框、确认取消框、登记框", async () => {
+    const p = await 页(数({ 退款们: [条("r1")] }), 1280);
+    const 行 = p.locator(".rf-acts").filter({ has: p.getByRole("button", { name: /^作\s?废$/ }) });
+    expect(await 左到右(行)).toEqual(["退回", "作废", "撤回", expect.stringMatching(/^确认退款/)]);
+    await 行.getByRole("button", { name: /^作\s?废$/ }).click();
+    expect(await 左到右(p.locator(".rf-acts").filter({ has: p.getByRole("button", { name: /^返\s?回$/ }) }))).toEqual(["返回", "作废"]);
+    await p.getByRole("button", { name: /^返\s?回$/ }).click();
+    await p.getByRole("button", { name: "确认取消" }).click();
+    expect(await 左到右(p.getByTestId("refund-form").locator(".rf-acts"))).toEqual(["返回", "确认取消"]);
+    await p.close();
+    const q = await 页(数({ 取消: null }), 1280);
+    await q.getByRole("button", { name: "登记退款" }).click();
+    expect(await 左到右(q.getByTestId("refund-form").locator(".rf-acts"))).toEqual(["返回", "登记退款"]);
+    await q.close();
+  });
+});
 
 describe("390 宽", () => {
   it("不横滚、卡上的钮 ≥44、长原因时确认点得到", async () => {
@@ -139,6 +159,22 @@ describe("点完等新样子", () => {
     expect(await 调(p).then((x) => x.length)).toBe(1);
     await p.evaluate(() => (window as unknown as { __放: () => void }).__放());
     await expect.poll(() => p.getByTestId("refund-form").count()).toBe(0);
+    await p.close();
+  });
+});
+
+describe("同款退款（T-1310）", () => {
+  it.each([["照记", 2], ["不记了", 1]] as const)("弹框点「%s」", async (钮, 次) => {
+    const p = await 页(数({ 取消: null, 退款们: [] }), 390);
+    await p.evaluate(() => { (window as unknown as { __回: object[] }).__回 = [{ ok: false, error: "同款", 同款: { ids: ["r9"], 笔: ["甲 登记的那一张"] } }]; });
+    await p.getByRole("button", { name: "登记退款" }).click();
+    await p.getByLabel("退款金额").and(p.locator("input")).fill("100");
+    await p.getByRole("textbox", { name: "退款原因" }).fill("多付");
+    await p.getByRole("button", { name: "登记退款" }).click();
+    await p.getByRole("button", { name: new RegExp(`^${钮.split("").join(" ?")}$`) }).click();
+    await expect.poll(() => 调(p)).toHaveLength(次);
+    if (次 === 2) expect(await p.evaluate(() => (window as unknown as { __参: [string, { 照记?: string[] }][] }).__参[1][1].照记)).toEqual(["r9"]);
+    else await p.getByText("没有登记：这笔到账已经有同样金额的退款单在等，你选了不记").waitFor();
     await p.close();
   });
 });

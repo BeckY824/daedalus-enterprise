@@ -1,6 +1,6 @@
 "use server";
 
-import { 风格要求, 话术上限, type 起草风格 } from "@/lib/draft-style"; import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 风格要求, 话术上限, type 起草风格 } from "@/lib/draft-style"; import { 名字打码器, 名字打过码, 备注打码 } from "@/lib/enterprise/name-mask";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
@@ -78,7 +78,8 @@ async function 起草邀请(input: {
 
   // 推荐人在公海：名字整串是号码的按公海码打（E-628）
   const 推荐人在公海 = customer.referrerCustomer ? (await 在公海的客户们([customer.referrerCustomer.id])).has(customer.referrerCustomer.id) : false;
-  const origin = customer.referrerCustomer ? (await 名字打码器()).名(公海名打码(customer.referrerCustomer.name, 推荐人在公海), customer.referrerCustomer.id) : customer.channel?.name ?? null;
+  const origin = customer.referrerCustomer ? (await 名字打码器()).名(公海名打码(customer.referrerCustomer.name, 推荐人在公海), customer.referrerCustomer.id) : (customer.channel ? (await 名字打过码([customer.channel]))[0].name : null); // 渠道名里可能带整个手机号（T-1258）
+  customer.followUps = (await 名字打码器(user.id)).深(customer.followUps.map((f) => ({ ...f, customerId: input.customerId }))); // 同号留痕首行的整号按人打码（T-1406）
   const timeline = customer.followUps.length
     ? customer.followUps
         .map((f) => `- ${dayjs(f.occurredAt).format("MM-DD")} ${FOLLOW_TYPE_MAP[f.type]?.label ?? f.type}：${打(f.content).slice(0, 200)}`)
@@ -89,7 +90,7 @@ async function 起草邀请(input: {
 
 ${b.customer}：${(await 名字打码器()).名(公海名打码(全称或显名(customer), 公), input.customerId)}${customer.grade ? `（${customer.grade}）` : ""}，已签约
 ${origin ? `TA 自己当初也是「${origin}」介绍来的，可以自然地借这一点开口` : "TA 是自己找来的，没有推荐人"}
-备注：${(打(customer.remark) || "无").slice(0, 100)}
+备注：${(备注打码(await 名字打码器(), 打(customer.remark) ?? "", input.customerId) || "无").slice(0, 100)}
 最近的跟进记录（新→旧）：
 ${timeline}
 

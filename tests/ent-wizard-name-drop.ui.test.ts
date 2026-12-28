@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "ent-wizard-name-drop", setup(b) { 时间线动�
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){(window.__跳=window.__跳??[]).push(u)},replace(){}});export const usePathname=()=>'/customers';");
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
-  stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return {ok:true,customerId:'c1',projectId:'p1'}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return {ok:true,customerId:'c2',projectId:null}};export const 补填项目底价=async()=>({ok:true});");
+  stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return {ok:true,customerId:'c1',projectId:'p1'}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return {ok:true,customerId:'c2',projectId:null}};export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>{await new Promise(r=>setTimeout(r,window.__首等??800));return null};export const 推荐人候选=async()=>[];");
   stub(/(^|\/)number-actions$/, "export const 确认重复咨询=async()=>({ok:true,提示:'已记下'});export const 向导查号码=async(t,v)=>{await new Promise(r=>setTimeout(r,(window.__查次=(window.__查次||0)+1)===1?(window.__首等??800):(window.__后等??800)));return {ok:true,状态:'首次录入',提示:'首次录入',值:v,归属地:null}};export const 向导查客户名=async(名)=>{(window.__查名||=[]).push(名);await new Promise(r=>setTimeout(r,window.__名等??0));return {ok:true,撞:null}};export const 查号码=向导查号码;export const 查客户名=向导查客户名;export const 申请挂靠=async()=>({ok:true});export const 从回收站捞回=async()=>({ok:true});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
@@ -94,7 +94,7 @@ async function 填齐到建好(page: Page) {
 }
 
 it("点建好时查号等服务端：这期间打的客户名完整进提交", async () => {
-  const page = await 开(1280, { __开关: "锁开", __标题: "新线索", __市场: true, __本人线: "内贸", __首等: 3000 });
+  const page = await 开(1280, { __开关: "锁开", __标题: "新线索", __市场: true, __本人线: "内贸", __首等: 7000 });
   try {
     const 框 = await 填齐到建好(page);
     await 框.getByLabel("号码", { exact: true }).fill("13900000066"); // 不失焦：号码还没查过
@@ -103,7 +103,7 @@ it("点建好时查号等服务端：这期间打的客户名完整进提交", a
     await 名.click();
     await 名.press("End");
     await 名.pressSequentially("杭州公司", { delay: 100 });
-    await page.waitForFunction(() => (window as unknown as { __调?: unknown[] }).__调?.length, null, { timeout: 8000 });
+    await page.waitForFunction(() => (window as unknown as { __调?: unknown[] }).__调?.length, null, { timeout: 15000 });
     const 调 = await page.evaluate(() => (window as unknown as { __调: [string, { 客户: { name: string }; 联系人: { phone: string } }][] }).__调[0]);
     expect(调[1].客户.name).toBe("示例杭州公司");
     expect(调[1].联系人.phone).toBe("13900000066");
@@ -144,6 +144,27 @@ it("查名等待期间清空联系人职务，提交不该带回旧字", async (
     const x = await page.evaluate(() => (window as unknown as { __调: [string, { 联系人: { phone: string } }][] }).__调[0][1]);
     expect(await 框.getByLabel("联系人电话").inputValue().catch(() => "框已关")).not.toBe("13900000099");
     expect(x.联系人.phone).toBe("");
+  } finally { await page.close(); }
+});
+
+it("等查名这一阵把沟通内容删空：不提交、那一格标红；补上再连点两下只建一位", async () => {
+  const page = await 开(1280, { __开关: "锁开", __标题: "新线索", __市场: true, __本人线: "内贸", __首等: 100, __名等: 2000 });
+  try {
+    const 框 = await 填齐到建好(page);
+    await 框.getByLabel("号码", { exact: true }).fill("13900000066");
+    const 保存 = 框.getByRole("button", { name: /^(保\s?存|新建客户)$/ });
+    await 保存.click();
+    await page.waitForFunction(() => (window as unknown as { __查名?: string[] }).__查名?.length, null, { timeout: 8000 });
+    await 框.getByLabel("沟通内容").fill("");
+    await page.waitForTimeout(3500); // 查名回来之后
+    expect(await page.evaluate(() => (window as unknown as { __调?: unknown[] }).__调?.length ?? 0)).toBe(0);
+    expect(await 框.getByText("请填写这次沟通的内容").count()).toBe(1);
+    expect(await 框.getByLabel("沟通内容").evaluate((e) => e === document.activeElement)).toBe(true);
+    await 框.getByLabel("沟通内容").fill("示例沟通");
+    await 保存.dblclick();
+    await page.waitForFunction(() => (window as unknown as { __调?: unknown[] }).__调?.length, null, { timeout: 8000 });
+    await page.waitForTimeout(2500);
+    expect(await page.evaluate(() => (window as unknown as { __调: unknown[] }).__调.length)).toBe(1);
   } finally { await page.close(); }
 });
 

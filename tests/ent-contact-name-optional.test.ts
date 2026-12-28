@@ -74,3 +74,10 @@ describe("saveContact", () => {
     expect(await saveContact({ customerId: "x", name: "", isPrimary: false, phone: "13800001003" })).toEqual({ ok: false, error: "请填写联系人姓名" });
   });
 });
+
+describe("T-1207 还没要到号码", () => {
+  it("加联系人只填名字能建", async () => {
+    const customerId = await 建客户();
+    expect(await saveContact({ customerId, name: "周经理", isPrimary: false, 企业: { 号码们: [] } })).toMatchObject({ ok: true });
+  });
+});

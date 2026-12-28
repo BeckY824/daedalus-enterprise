@@ -46,9 +46,9 @@ beforeAll(async () => {
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'小李',email:'s2',role:'SALES',active:true}];
     const 行=(id,phone,pool)=>({id,name:'某某贸易有限公司'+id,phone,school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'跟进中',salesOwnerId:'me',salesOwnerName:'小王',createdAt:'2000-10-01T00:00:00.000Z',updatedAt:'2000-10-01T00:00:00.000Z',lastFollowAt:'2000-11-01T00:00:00.000Z',signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:'备注'.repeat(20),addrCountry:'中国',extra:{level:'A'},customerNo:Number(id.slice(1)),pool:pool?{reason:'超时回收'}:null});
     // 四行：c1 自己的（能改能删）、c2 别线 / 虚线下属的只读（不能转）、c3 本线非下属的只读但能转、c4 本线非下属的只读但能转
-    const rows=[行('c1','13800000001'),行('c2','13800000002'),行('c3','13800000003'),行('c4','13800000004')].map((r)=>({...r,pool:null}));
+    const rows=[行('c1','13800000001'),行('c2','13800000002'),行('c3','13800000003'),行('c4','13800000004')].map((r)=>({...r,pool:window.__公海行===r.id?{reason:'超时回收'}:null}));
     function Root(){
-      return <CustomersView rows={rows} total={4} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:'',node:''}} 客户数={4} 企业版 项目概况={{}} 项目看板 能分配公海={window.__能分配!==false} 只读ids={window.__只读||[]} 只读能转ids={window.__能转||[]}/>;
+      return <CustomersView rows={rows} total={4} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:'',node:''}} 客户数={4} 企业版 项目概况={{}} 项目看板 能分配公海={window.__能分配!==false} 只读ids={window.__只读||[]} 只读能转ids={window.__能转||[]} 取同线可选人={window.__公海行?async(范围)=>{(window.__取??=[]).push(范围);return{可选:null,话:null,放回过:{u2:'某客户'}}}:undefined}/>;
     }
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
       <Root/>
@@ -151,6 +151,22 @@ it("批量条提示：含本线非下属的只读行 → 说「含 N 位只能�
     expect(await 提示.innerText()).toBe("含 2 位只能转让的客户，其他操作先去掉这几位");
     await 框(page, "c4").uncheck();
     expect(await 提示.innerText()).toBe("含 1 位只能转让的客户，其他操作先去掉这几位");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("星标里的公海客户：行菜单「分配给同事」里刚被收回过的那位灰着、写原因（T-1330）", async () => {
+  const errors: string[] = [];
+  const page = await 新页(errors);
+  try {
+    await page.addInitScript(() => Object.assign(window, { __公海行: "c1" }));
+    await 开(page, [], []);
+    await page.locator("tr.ant-table-row").first().getByRole("button", { name: /更多操作/ }).click();
+    await page.getByRole("menuitem", { name: "分配给同事" }).hover();
+    const 项 = page.getByRole("menuitem", { name: /小李/ });
+    await 项.filter({ hasText: "刚从 TA 名下收回：某客户" }).waitFor();
+    expect(await 项.getAttribute("aria-disabled")).toBe("true");
+    expect(await page.evaluate(() => (window as unknown as { __取: unknown[] }).__取)).toEqual([{ 客户: ["c1"], 公海: true }]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

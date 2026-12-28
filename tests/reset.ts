@@ -27,6 +27,7 @@ async function 清空() {
   await prisma.entProjectNote.deleteMany(); // 项目进程（T-0727）
   await prisma.customerStar.deleteMany(); // 客户星标（T-0553）
   await prisma.userPref.deleteMany(); // 界面偏好（T-0289）：不挂外键，单独清
+  await prisma.entAiCardOnce.deleteMany(); // AI 卡只落一次（T-1361）：不挂外键
   await prisma.entPlatformSettle.deleteMany(); // 平台批次（T-1056）：不挂项目，单独清；单项、逐次到账随批次级联删
   await prisma.entCustomFeeField.deleteMany(); // 自定义费用字段（1217A-187）：值随字段 / 项目级联删
   await prisma.auditLog.deleteMany();
@@ -113,6 +114,7 @@ async function 清空() {
   await prisma.entReleaseCap.deleteMany();
   await prisma.entLegacyTransfer.deleteMany();
   await prisma.entReasonClass.deleteMany();
+  await prisma.entNoReach.deleteMany(); // 没联系上顺延（T-1372）：不建到沟通的外键，单独清
   await prisma.entDeleteRequest.deleteMany();
   await prisma.entMergeRequest.deleteMany();
   // 跨负责人项目合并申请（迁移 20261203210100-ent-project-merge-request）：不挂外键，单独清

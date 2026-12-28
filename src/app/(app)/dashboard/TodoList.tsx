@@ -81,8 +81,9 @@ export default function TodoList({ 开, 相关客户, 去了, 数到 }: { 开: b
         逾期={x.状态 === "逾期"}
         标题={x.标题}
         客户={{ href: `/customers/${x.customerId}`, 名: x.客户, 点: () => { if (x.kind === "plan") 点开即读("跟进计划", x.id); 去了(); } }}
+        方式={x.项目 && <span className="kit-row-proj">{x.项目}</span>}
         时间={时}
-        完成={!视图中 && x.能勾 ? () => void 完成(x) : undefined}
+        完成={!视图中 && x.能勾 ? (点) => void 完成(x, 点) : undefined}
         存着={存着.has(x.id)}
         图标={!视图中 && !x.能勾 ? <Tooltip title="到客户页里完成"><Link className="notice-ic" href={`/customers/${x.customerId}`} onClick={去了} aria-label="到客户页里完成">跟<LinkPending /></Link></Tooltip> : undefined}
         错={行错[x.id]}

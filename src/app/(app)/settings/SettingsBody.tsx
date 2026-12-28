@@ -36,6 +36,7 @@ import { 教练范围开关key, 教练范围名单key, 解教练范围名单 } f
 import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
 import { 新功能开着, 能力, 能力表, 授权允许 } from "@/lib/capability";
 import { 认豁免次数, 豁免次数key } from "@/lib/enterprise/lead-giveup-core";
+import { 认顺延次数, 顺延次数key } from "@/lib/enterprise/no-reach-core";
 import { 生效能力of } from "@/lib/enterprise/settings-effective-caps";
 import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
@@ -348,6 +349,7 @@ async function SettingsBody() {
   const { 起: 免打扰起, 止: 免打扰止 } = 规整免打扰(await getSetting<unknown>(免打扰key));
   const 免打扰时段 = { 起: 免打扰起, 止: 免打扰止 };
   const 每月豁免次数 = 认豁免次数(org && !只个人 ? await getSetting<unknown>(豁免次数key) : undefined);
+  const 顺延次数 = 认顺延次数(org && !只个人 ? await getSetting<unknown>(顺延次数key) : undefined);
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? await (async () => {
         // 同名的带邮箱：组织架构每人一行、上级下拉都靠这个分清两个王芳
@@ -382,6 +384,7 @@ async function SettingsBody() {
           没限额: !每人限额能用(),
           免打扰时段,
           豁免: { 可用: 授权允许(能力表.豁免), 次数: 每月豁免次数 },
+          顺延次数,
           功能开关,
           新建限角色待拦ids: 功能开关 ? 打开后不能新建的人们(org) : undefined,
           教练范围名单: 功能开关 ? 教练范围名单值 : undefined,
@@ -475,7 +478,7 @@ async function SettingsBody() {
     ? { ...(await 读本人接收(me.id)), 管理员暂停: !!(await 我的回收暂停(me.id)) }
     : null;
   const 接收档 = 接收设置 && (await 停表开着()) ? { 付费: 接收日历开着(), 今天: 北京日(接收现在()) } : null;
-  const 不渲染项 = await 不渲染设置项(企业版(), 可看 && !只读);
+  const 不渲染项 = await 不渲染设置项(企业版(), 可看 && !只读, me.id);
   return (
     <系统管理员提供 值={范围.身份 === "系统管理员"}>
     <SettingsView

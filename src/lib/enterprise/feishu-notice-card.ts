@@ -14,6 +14,7 @@
  *     归他本人 → 写客户名和主题，不写负责人（转过手的，存下的负责人就不对了）
  *     归他下属 → 只写条数（下属有 N 条待处理 / 下属的都处理完了）；带按钮的那一行另写「这条现在不归你」
  *     其余 → 只算进「其余 N 条到系统里看」
+ * - 同一条里的见面提醒（prebrief-push.ts）：还归他、看得到客户、没改期没取消的照写几点见谁，其余只算条数
  * - 客户给了别人、计划仍是本人的：网页也不让改期，只给「完成」
  */
 import { prisma } from "@/lib/prisma";
@@ -22,7 +23,7 @@ import { 新功能开着, 能力表 } from "@/lib/capability";
 import { calendarDay } from "@/lib/schedule-date";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import { 通知文字打码 } from "./notice-mask";
+import { 通知文字打码 } from "./notice-mask"; import { 按收件人打通知 } from "./name-mask";
 import { 通知显示, 通知种类显示 } from "./notice-display";
 import { 权限组织 } from "./org";
 import { 负责人和上级 } from "./org-core";
@@ -32,6 +33,8 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of, 结局叫法, type 阶段字典 } from "@/lib/project/stage-dict";
 import { 有放弃参数, 去放弃参数 } from "./lead-giveup-core";
 import { 纯, 说明, 文本, 头, 壳, 卡片字节上限, type 卡片 } from "./feishu-card";
+import { 列项 } from "./digest-round";
+import { 看得到的客户 } from "@/lib/project/db";
 
 /** 名单：登录账号数组，"*" = 全员 */
 export const 提醒按钮名单键 = "enterprise.feishu-notice-card.accounts";
@@ -92,10 +95,10 @@ function 本人态(p: 计划行 | undefined, 日: string): 态 {
   return { 种: p.done ? "已完成" : "可办" };
 }
 
-type 通知行 = { id: string; kind: string; title: string; body: string; dedupeKey: string };
+type 通知行 = { id: string; kind: string; title: string; body: string; dedupeKey: string; link?: string | null };
 type 我 = { id: string; role: string };
 type 卡行 = { id: string; 文: string; 态: 态; 日: string; 能改期: boolean };
-const 通知列 = { id: true, kind: true, title: true, body: true, dedupeKey: true } as const;
+const 通知列 = { id: true, kind: true, title: true, body: true, dedupeKey: true, link: true } as const;
 const 成文 = (r: 通知行) => {
   const 显 = 通知显示(r);
   return 通知文字打码([显.title, 显.body].filter((x) => x.trim()).join("\n")).slice(0, 300);
@@ -258,7 +261,7 @@ export async function 发前拼卡(userId: string, ids: readonly string[], m: { 
     if (!新功能开着(能力表.飞书提醒按钮) || !回调密钥()) return null;
     const 人 = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, email: true } });
     if (!人 || !(await 提醒按钮对他开着(人.email))) return null;
-    const 行们 = await 分段查([...ids], (段) => prisma.entNotice.findMany({ where: { id: { in: 段 }, userId }, select: 通知列 }));
+    const 行们 = await 按收件人打通知(userId, await 分段查([...ids], (段) => prisma.entNotice.findMany({ where: { id: { in: 段 }, userId }, select: 通知列 })));
     const 解 = 行们.flatMap((r) => { const k = 解计划键(r.dedupeKey); return k ? [{ r, k }] : []; });
     const 计划 = new Map((await 读计划们(解.map((x) => x.k.计划id))).filter((p) => 归他(p, 人.id)).map((p) => [p.id, p]));
     const 能改 = await 能改期的(人, [...计划.values()].filter((p) => !p.done));
@@ -275,12 +278,32 @@ export async function 发前拼卡(userId: string, ids: readonly string[], m: { 
   }
 }
 
-/** 重画时「同一条提醒里的其他通知」：本人的到期 / 逾期类列 列几条 条（标题加正文），下属的另起一句只写条数，别的种类同原混类汇总，只按种类写条数。回没列出来的到期类有几条 */
-function 其他通知文(别的: readonly 通知行[], 现: 出的字, 列几条: number): { 头文: string[]; 余: number } {
+/**
+ * 见面提醒此刻还能写出几点见谁的那几行（要在收件人身份里调）：计划还归他、他看得到客户、没办没删、时间没改。
+ * 字取通知行存下的标题，「1 小时后（11:00）」这类过了时的话换成钟点。回 通知行 id → 字
+ */
+async function 见面行文(userId: string, 行们: readonly 通知行[]): Promise<Map<string, string>> {
+  const 解 = 行们.flatMap((r) => { const m = /^prebrief:([^:]+):(\d+)$/.exec(r.dedupeKey); return m ? [{ r, id: m[1], 时: Number(m[2]) }] : []; });
+  if (!解.length) return new Map();
+  const 计划 = new Map((await 读计划们(解.map((x) => x.id))).filter((p) => 归他(p, userId) && !p.done).map((p) => [p.id, p]));
+  const 看得到 = await 看得到的客户([...计划.values()].map((p) => p.customerId));
+  return new Map(解.flatMap(({ r, id, 时 }): [string, string][] => {
+    const p = 计划.get(id);
+    return p && p.plannedAt.getTime() === 时 && 看得到.has(p.customerId) ? [[r.id, 通知文字打码(r.title.replace(/^[^（]*（(\d{2}:\d{2})）/, "$1 "))]] : [];
+  }));
+}
+
+/** 重画时「同一条提醒里的其他通知」：本人的到期 / 逾期类列 列几条 条（标题加正文），下属的另起一句只写条数，别的种类同原混类汇总，只按种类写条数（见面提醒能写的带上几点见谁）。回没列出来的到期类有几条 */
+function 其他通知文(别的: readonly 通知行[], 现: 出的字, 见面: ReadonlyMap<string, string>, 列几条: number): { 头文: string[]; 余: number } {
   const 列 = 现.列.slice(0, 列几条).map((文, i) => `${i + 1}. ${文}`);
   const 按种 = new Map<string, number>();
   for (const r of 别的) if (!解到期键(r.dedupeKey)) 按种.set(r.kind, (按种.get(r.kind) ?? 0) + 1);
-  const 数 = [...按种].map(([kind, n]) => `${通知种类显示(kind)} ${n} 条`);
+  const 见 = 别的.flatMap((r) => { const 名 = 见面.get(r.id); return 名 ? [{ kind: r.kind, rowId: r.id, 名 }] : []; });
+  const 数 = [...按种].map(([kind, n]) => {
+    const 条们 = 见.filter((x) => x.kind === kind);
+    const 剩 = n - 条们.length;
+    return `${通知种类显示(kind)} ${n} 条${条们.length ? `：${[...列项(条们), ...(剩 ? [`另 ${剩} 条到系统里看`] : [])].join("；")}` : ""}`;
+  });
   const 总 = 现.列.length + 现.余 + [...按种.values()].reduce((a, n) => a + n, 0);
   const 头文 = 列.length + 数.length ? [[`同一条提醒里的其他 ${总} 条：`, ...列, ...数].join("\n")] : [];
   return { 头文: 现.下属话 ? [...头文, 现.下属话] : 头文, 余: 现.列.length + 现.余 - 列.length };
@@ -294,19 +317,21 @@ function 其他通知文(别的: readonly 通知行[], 现: 出的字, 列几条
  */
 export async function 重画通知卡(谁: 我 & { name: string }, n: string, ns: readonly string[], 完整链接: (l: string | null) => string | null): Promise<卡片> {
   const userId = 谁.id;
-  const 本 = await prisma.entNotice.findFirst({ where: { id: n, userId }, select: { ...通知列, link: true, feishuAt: true, feishuError: true } });
+  const 本 = await prisma.entNotice.findFirst({ where: { id: n, userId }, select: { ...通知列, feishuAt: true, feishuError: true } });
   const 合的 = !!本?.feishuAt && !!本.feishuError?.startsWith(汇总记号);
   const 批 = 合的 ? await prisma.entNotice.findMany({ where: { userId, feishuAt: 本!.feishuAt, feishuError: 本!.feishuError }, select: 通知列, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }) : null;
   const 序 = [...new Set([...ns.slice(0, 卡上几条), n])].slice(0, 卡上几条 + 1);
-  const 源 = 批 ?? (await 分段查(序, (段) => prisma.entNotice.findMany({ where: { userId, id: { in: 段 } }, select: 通知列 })));
+  const 原源 = 批 ?? (await 分段查(序, (段) => prisma.entNotice.findMany({ where: { userId, id: { in: 段 } }, select: 通知列 })));
+  const 源 = await 按收件人打通知(userId, 原源);
   const 钮行 = 源.filter((r) => 序.includes(r.id) && 解计划键(r.dedupeKey)).sort((a, b) => 序.indexOf(a.id) - 序.indexOf(b.id));
   const 在卡 = new Set(钮行.map((r) => r.id));
-  const 别的 = (批 ?? []).filter((r) => !在卡.has(r.id));
+  const 别的 = (批 ? 源 : []).filter((r) => !在卡.has(r.id));
   const 现 = await 出字(谁, await 归类们(谁, [...钮行, ...别的], (r) => 在卡.has(r.id)));
   const 没事了 = 现.没事了 && 别的.every((r) => 解到期键(r.dedupeKey));
+  const 见面 = await 见面行文(userId, 别的);
   const 拼 = (列几条: number) => 画({
     标题: 合的 ? `跟进提醒（共 ${批!.length} 条）` : "跟进提醒",
-    ...其他通知文(别的, 现, 列几条), 行们: 现.行们,
+    ...其他通知文(别的, 现, 见面, 列几条), 行们: 现.行们,
     ns: 钮行.map((r) => r.id), // 这次进了其余的也带着：转回来时按钮还在
     链接: 没事了 ? null : 完整链接(合的 ? "/follow-ups/plans" : (本?.link ?? "/follow-ups/plans")),
   });

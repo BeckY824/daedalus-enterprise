@@ -3,11 +3,11 @@
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
-const 挡 = vi.hoisted(() => ({ 开: false }));
+const 挡 = vi.hoisted(() => ({ 开: false, 别线客: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/enterprise/pool-line-view", async (orig) => {
   const m = await orig<typeof import("@/lib/enterprise/pool-line-view")>();
-  return { ...m, 非别线公海项目条件: async (...a: Parameters<typeof m.非别线公海项目条件>) => (挡.开 ? { name: { not: "别线柏叶" } } : m.非别线公海项目条件(...a)) };
+  return { ...m, 别线公海只给名: async (...a: Parameters<typeof m.别线公海只给名>) => (挡.别线客 ? new Set(a[1]) : m.别线公海只给名(...a)), 非别线公海项目条件: async (...a: Parameters<typeof m.非别线公海项目条件>) => (挡.开 ? { name: { not: "别线柏叶" } } : m.非别线公海项目条件(...a)), 非别线公海客户条件: async (...a: Parameters<typeof m.非别线公海客户条件>) => (挡.别线客 ? { id: "别线的都不给" } : m.非别线公海客户条件(...a)) };
 });
 
 import { prisma } from "@/lib/prisma";
@@ -45,6 +45,7 @@ const 按名 = (字段: string, 值: string, 运算 = "包含") => ({ 表: "项�
 
 beforeEach(async () => {
   挡.开 = false;
+  挡.别线客 = false;
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb(); invalidateSettingsCache(); 忘掉企业版范围();
   for (const [k, bizRole, role] of [["sales", "sales", "SALES"], ["other", "sales", "SALES"], ["gm", "director", "ADMIN"], ["fin", "admin", "SALES"], ["mkt", "marketing_mgr", "SALES"], ["chan", "channel_ops", "SALES"], ["ops", "project_ops", "SALES"], ["smgr", "sales_mgr", "SALES"]] as const) {
@@ -509,5 +510,85 @@ describe("回款合计的项目个数和外币（T-1235）", () => {
     expect((d.回款合计 as 合).已回款).toContain("原币");
     expect((d.回款合计 as 合).口径).not.toContain("没计入");
     expect(文).not.toContain("¥0");
+  });
+});
+
+describe("查回款漏带客户名 / 项目名（T-1245）", () => {
+  /** 同一轮（同一个 ctx）连查两次 */
+  const 问查 = async (who: string, 问题: string, args: Record<string, unknown> = { 表: "项目回款" }) => {
+    invalidateSettingsCache(); 忘掉企业版范围();
+    const u = 人[who];
+    const ctx = { userId: u.id, userName: u.name, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, 问题 } as never;
+    const 一次 = () => 以谁的身份(u.id, async () => (await TOOLS.find((t) => t.name === "query_records")!.run(args, ctx)).data as Record<string, unknown>);
+    return { 首: await 一次(), 再: await 一次() };
+  };
+
+  it("点了客户或项目名、没带条件：不给数，让它带条件再查；带上就给", async () => {
+    await 造项目("青禾线", "编造甲公司", [1000]);
+    for (const [问题, 字段, 名] of [["编造甲公司回了多少款", "客户名称", "编造甲公司"], ["青禾线回款几笔", "项目名称", "青禾线"]]) {
+      const { 首 } = await 问查("gm", 问题);
+      expect(首.没给数).toContain(`「${字段}」包含「${名}」`);
+      expect(JSON.stringify(首)).not.toContain("1,000");
+      expect(首.总数).toBeUndefined();
+      const 带 = (await 问查("gm", 问题, 按名(字段, 名))).首;
+      expect([带.没给数, JSON.stringify(带).includes("1,000")]).toEqual([undefined, true]);
+    }
+  });
+
+  it("第二次还没带：放行", async () => {
+    await 造项目("青禾线", "编造甲公司", [1000]);
+    const { 首, 再 } = await 问查("gm", "编造甲公司回了多少款");
+    expect(首.没给数).toBeDefined();
+    expect([再.没给数, JSON.stringify(再).includes("1,000")]).toEqual([undefined, true]);
+  });
+
+  it("没提名字的总数：不退", async () => {
+    await 造项目("青禾线", "编造甲公司", [1000]);
+    expect((await 问查("gm", "这个月总共回款多少")).首.没给数).toBeUndefined();
+  });
+
+  it("撞上普通词、看不到的客户、公海打码的客户：不退，也不提这个名字", async () => {
+    await 造项目("总共", "本月回款", [5]);
+    await 造项目("青禾线", "编造甲公司", [1000]);
+    await 造项目("公海单", "编造乙公司", [700], { pooled: true });
+    const c = await prisma.customer.findFirstOrThrow({ where: { name: "编造乙公司" } });
+    await prisma.customerPool.create({ data: { customerId: c.id } as never });
+    for (const [who, 问题] of [["gm", "本月回款总共多少"], ["other", "编造甲公司回了多少款"], ["other", "青禾线回款多少"], ["gm", "编造乙公司回了多少款"]]) {
+      const { 首 } = await 问查(who, 问题);
+      expect([问题, 首.没给数]).toEqual([问题, undefined]);
+    }
+  });
+
+  it("说了两个客户只带了一个：照带了的查，不退", async () => {
+    await 造项目("青禾线", "编造甲公司", [1000]);
+    await 造项目("松石", "编造丙公司", [300]);
+    const { 首 } = await 问查("gm", "编造甲公司和编造丙公司回了多少款", 按名("客户名称", "编造甲公司"));
+    expect([首.没给数, JSON.stringify(首).includes("1,000")]).toEqual([undefined, true]);
+  });
+
+  it("教练看别人的客户，名字里的号码打码：退回的话不露全名", async () => {
+    const u = await prisma.user.create({ data: { email: "coach", name: "测试coach", title: "员", role: "ADMIN", password: "x" } });
+    await prisma.entMember.create({ data: { userId: u.id, bizRole: "coach" } });
+    人.coach = { id: u.id, name: u.name };
+    const 号 = "1".repeat(11);
+    await 造项目("青禾线", `编造丁${号}`, [1000]);
+    const { 首 } = await 问查("coach", `编造丁${号}回了多少款`);
+    expect(首.没给数).toBeDefined();
+    expect(JSON.stringify(首)).not.toContain(号);
+  });
+});
+
+describe("别线公海客户的退款行不给（T-1184）", () => {
+  it("客户在别线公海、项目不在：退款明细整段不带；本线照给", async () => {
+    await 写能力开关("finance-mgmt", true);
+    await 写能力开关("finance-board", true);
+    清能力缓存(); await 载入能力开关();
+    const p = await 造项目("青柏线", "编造戊公司", [1000]);
+    const 款 = await prisma.entProjectPayment.findFirstOrThrow({ where: { projectId: p.id } });
+    await prisma.entRefund.create({ data: { projectId: p.id, kind: "退多付", paymentId: 款.id, amount: 100, currency: "CNY", byUserId: 人.sales.id, status: "已确认", confirmedAt: 时(120) } });
+    await prisma.customerPool.create({ data: { customerId: p.customerId } });
+    expect((await 查("sales", 按名("项目名称", "青柏线"))).d.退款明细).toHaveLength(1);
+    挡.别线客 = true;
+    expect((await 查("gm", 按名("项目名称", "青柏线"))).d.退款明细).toBeUndefined(); // 本人负责的项目照算（T-1388），所以用别人看
   });
 });

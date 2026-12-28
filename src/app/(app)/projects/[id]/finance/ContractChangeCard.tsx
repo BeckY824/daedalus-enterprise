@@ -5,7 +5,7 @@
  * 写一半不丢：ChangeForm接草稿；没交成内容都留着。
  */
 import { 看别人时收 } from "@/components/ViewAsContext";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, Select } from "antd";
 import type { DefaultOptionType } from "antd/es/select";
@@ -15,6 +15,7 @@ import { 读缺汇率话 } from "@/lib/project/finance-board/price-words";
 import { 去价卡 } from "./PriceJump";
 import { useFormDraft } from "@/components/FormDraft";
 import { 币种选项 } from "@/lib/currency";
+import { 发起变更事件, 变更卡落点 } from "@/lib/project/contract-card";
 import { 附件上限字节, 超限说明, 读大小 } from "@/lib/attachment-rules";
 import type { 变更卡数据, 变更条 } from "@/lib/project/finance-board/contract-change-read";
 import { 发起变更Action, 撤回变更Action, 审变更Action } from "./contract-change-actions";
@@ -26,7 +27,8 @@ const 提示们 = ({ 话 }: { 话: string[] }) => <>{话.map((h) => <div key={h}
 
 function ChangeForm({ projectId, 数据, 完 }: { projectId: string; 数据: 变更卡数据; 完: (提示: string[]) => void }) {
   const [拦, set拦] = useState("");
-  const 接拦 = (x: string) => { if (!读缺汇率话(x)) return false; set拦(x); return true; };
+  // 被拦原因表单里留一行（T-1357），改了数、币种、种类或合同就收起；缺汇率那句带着按钮，只在这一行写、不再浮
+  const 接拦 = (x: string) => { set拦(x); return !!读缺汇率话(x); };
   const [kind, setKind] = useState("改金额");
   const [合同, set合同] = useState(数据.合同们[0]?.id ?? "");
   const [减, set减] = useState(false);
@@ -61,14 +63,14 @@ function ChangeForm({ projectId, 数据, 完 }: { projectId: string; 数据: 变
       {稿.提示}
       {数据.建议价 && <div className="pc-note">参考底价 {数据.建议价}</div>}
       <div className="pc-form-row">
-        <Select aria-label="变更种类" value={kind} options={["改金额", "补充协议", "作废"].map((k) => ({ value: k, label: k }))} onChange={(v: string) => { setKind(v); 收币(v, 减); }} />
-        {kind !== "补充协议" && <Select aria-label="改哪份合同" value={合同} options={数据.合同们.map((c) => ({ value: c.id, label: c.名 }))} onChange={(v: string) => { set合同(v); set币(数据.合同们.find((c) => c.id === v)?.币 ?? 币); }} />}
+        <Select aria-label="变更种类" value={kind} options={["改金额", "补充协议", "作废"].map((k) => ({ value: k, label: k }))} onChange={(v: string) => { set拦(""); setKind(v); 收币(v, 减); }} />
+        {kind !== "补充协议" && <Select aria-label="改哪份合同" value={合同} options={数据.合同们.map((c) => ({ value: c.id, label: c.名 }))} onChange={(v: string) => { set拦(""); set合同(v); set币(数据.合同们.find((c) => c.id === v)?.币 ?? 币); }} />}
       </div>
       {要钱 && (
         <div className="pc-form-row">
           {kind === "补充协议" && <Select aria-label="增减" value={减 ? "减" : "增"} options={[{ value: "增", label: "+ 增加" }, { value: "减", label: "− 减少" }]} onChange={(v: string) => { set减(v === "减"); 收币(kind, v === "减"); }} />}
-          <AmountInput 原因在格下 aria-label={kind === "补充协议" ? "增减金额" : "改后金额"} min={0.01} max={1e12} precision={2} placeholder={kind === "补充协议" ? "增减金额" : "改后金额"} currency={币} value={数} onChange={set数} />
-          <Select aria-label="币种" showSearch optionFilterProp="label" value={币} options={币项} onChange={set币} />
+          <AmountInput 原因在格下 aria-label={kind === "补充协议" ? "增减金额" : "改后金额"} min={0.01} max={1e12} precision={2} placeholder={kind === "补充协议" ? "增减金额" : "改后金额"} currency={币} value={数} onChange={(v) => { if (v !== 数) set拦(""); set数(v); }} />
+          <Select aria-label="币种" showSearch optionFilterProp="label" value={币} options={币项} onChange={(v: string) => { set拦(""); set币(v); }} />
         </div>
       )}
       <Input.TextArea aria-label="为什么改" placeholder="为什么改（必填）" maxLength={500} autoSize={{ minRows: 2 }} value={原因} onChange={(e) => set原因(e.target.value)} />
@@ -91,7 +93,8 @@ const 回 = (r: { ok: boolean; error?: string }) => ({ ok: r.ok, error: r.error 
 
 function ChangeRow({ projectId, c, 完, 撤了 }: { projectId: string; c: 变更条; 完: (提示: string[]) => void; 撤了: () => void }) {
   const [拦, set拦] = useState("");
-  const 接拦 = (x: string) => { if (!读缺汇率话(x)) return false; set拦(x); return true; };
+  // 被拦原因表单里留一行（T-1357），改了数、币种或文件就收起；缺汇率那句带着按钮，只在这一行写、不再浮
+  const 接拦 = (x: string) => { set拦(x); return !!读缺汇率话(x); };
   const [原因, set原因] = useState("");
   const [数, set数] = useState<number | null>(null);
   const [币, set币] = useState(c.新币 ?? "CNY");
@@ -113,7 +116,7 @@ function ChangeRow({ projectId, c, 完, 撤了 }: { projectId: string; c: 变更
   const 超 = 文件 ? 超限说明(文件.name, 文件.size) : null;
   return (
     <div className="pc-row" data-testid="change-row">
-      <div><b>{c.kind}</b> · {c.合同名} · {状态字[c.status] ?? c.status}</div>
+      <div><b>{c.kind}</b>{c.合同名 === c.kind || c.合同名.startsWith(`${c.kind} `) ? c.合同名.slice(c.kind.length) : ` · ${c.合同名}`} · {状态字[c.status] ?? c.status}</div>
       <div className="num">{c.旧 && <>{c.旧} → </>}{c.kind !== "作废" && c.kind !== "补充协议" ? c.新 : null}（{c.差}）</div>
       <div>{c.发起人} {时刻字(c.发起时间)} 发起：{c.原因}</div>
       {c.审人 && <div>{c.审人} 审过{c.审备注 ? `：${c.审备注}` : ""}</div>}
@@ -123,18 +126,18 @@ function ChangeRow({ projectId, c, 完, 撤了 }: { projectId: string; c: 变更
       {c.能审 && (
         <div className="pc-form-row">
           <Input aria-label="审核原因" placeholder="不同意要写原因" maxLength={500} value={原因} onChange={(e) => set原因(e.target.value)} />
-          <SaveButton 做={审(true)} 已保存="已同意">同意</SaveButton>
+          {!c.停 && <SaveButton 做={审(true)} 已保存="已同意">同意</SaveButton>}
           <SaveButton disabled={!原因.trim()} 做={审(false)} 已保存="已处理">不同意</SaveButton>
         </div>
       )}
       {c.能传 && (
         <div className="pc-form-row">
-          {要钱 && <AmountInput 原因在格下 aria-label="签好件上的金额" min={0} max={1e12} precision={2} placeholder="签好件上的金额" currency={币} value={数} onChange={set数} />}
-          {要钱 && <Select aria-label="签好件币种" showSearch optionFilterProp="label" value={币} options={币种选项()} onChange={set币} />}
+          {要钱 && <AmountInput 原因在格下 aria-label="签好件上的金额" min={0} max={1e12} precision={2} placeholder="签好件上的金额" currency={币} value={数} onChange={(v) => { if (v !== 数) set拦(""); set数(v); }} />}
+          {要钱 && <Select aria-label="签好件币种" showSearch optionFilterProp="label" value={币} options={币种选项()} onChange={(v: string) => { set拦(""); set币(v); }} />}
           {要钱 && <span className="pc-note pc-hint" data-testid="sign-amount-hint">{c.kind === "补充协议"
             ? `签好件上的金额：这份补充协议的金额（只填这次增减的数，不是合同总额）${(c.新数 ?? 0) < 0 ? "。这份是减少的，填正数，系统按减少记" : ""}`
             : "签好件上的金额：这份合同改后的总额（不是增减的数，也不含别的合同）"}</span>}
-          <input type="file" aria-label="签好件" onChange={(e) => set文件(e.target.files?.[0] ?? null)} />
+          <input type="file" aria-label="签好件" onChange={(e) => { set拦(""); set文件(e.target.files?.[0] ?? null); }} />
           <span className="pc-note">{超 ?? `单个文件最多 ${读大小(附件上限字节)}`}</span>
           <SaveButton disabled={!文件 || !!超 || (要钱 && (数 == null || 金额认不出(数)))} 原因在别处={接拦} 做={() => { set拦(""); return 传(); }} 已保存="已上传">传签好件</SaveButton>
         </div>
@@ -150,11 +153,16 @@ function ContractChangeCard({ projectId, 数据 }: { projectId: string; 数据: 
   const [开, set开] = useState(false);
   const [刚提示, set刚提示] = useState<string[]>([]);
   const 完 = (提示: string[]) => { set开(false); set刚提示(提示); router.refresh(); };
+  useEffect(() => {
+    const 开表 = (e: Event) => { if ((e as CustomEvent).detail === projectId) set开(true); };
+    window.addEventListener(发起变更事件, 开表);
+    return () => window.removeEventListener(发起变更事件, 开表);
+  }, [projectId]);
   // 撤回成了就按已撤回画、收掉按钮，不等整页重取（已撤回是终态，记着不会过时）
   const [撤过, set撤过] = useState<string[]>([]);
   const 变更们 = 数据.变更们.map((c): 变更条 => (撤过.includes(c.id) ? { ...c, status: "已撤回", 停: undefined, 提示: [], 能审: false, 能传: false, 能撤: false } : c));
   return (
-    <Card size="small" title="合同变更" data-testid="contract-change-card">
+    <Card id={变更卡落点} size="small" title="合同变更" data-testid="contract-change-card">
       {数据.缺多合同 && <div role="status" className="pc-note">要先在设置里打开「多合同」，才能走改合同</div>}
       {数据.不能发起话 && <div role="status" className="pc-note">{数据.不能发起话}</div>}
       <提示们 话={[...new Set([...刚提示, ...数据.提示])]} />

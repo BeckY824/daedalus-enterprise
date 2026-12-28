@@ -18,7 +18,8 @@ import type { Prisma } from "@/generated/prisma";
 import { 调平付款阶段 } from "./stage-db";
 import { 读应收 } from "./stage-receivable";
 import { 已取消项目, 登记话 } from "./refund-new";
-import { 是待核取消 } from "./cancel-pending";
+import { 能核取消 } from "./cancel-pending";
+import { 凭证开着 } from "../proof-switch";
 import { 退款话, type 退款操作人 } from "./refund-db";
 
 type 结果 = { ok: true; projectId: string } | { ok: false; error: string };
@@ -31,6 +32,7 @@ export const 取消话 = {
   零要确认: "留下 0 元等于这单一分不留，要清掉请再确认一次",
   清掉要确认: "填一下留下多少；要清成没有点「清掉」",
   超了: "留下的金额不能比订单金额大",
+  到账没确认: "还有没确认的到账，先确认或退回",
   没核过: "这一单还没核过取消",
   不用确认: "这一单不用确认取消；要退钱直接登记退款",
 } as const;
@@ -40,7 +42,7 @@ export type 取消入参 = { keep?: unknown; 清掉?: unknown; 看到留下?: un
 const 留下 = (v: unknown): number | null | undefined => (v == null ? null : v === 0 ? 0 : typeof v === "number" && Number.isFinite(v) && 分(v) > 0 ? 元(分(v)) : undefined);
 
 /** 这一单按 币 签了多少（分）：结算确认过的按结算金额；没有就生效合同合计，没录合同看合同金额那格；对不上币种 = null，不拿它卡 */
-async function 订单额分(tx: Prisma.TransactionClient, p: 项目合同格 & { id: string; currency: string; settleStatus: string | null; settleAmount: number | null; settleCurrency: string | null }, 币: string): Promise<number | null> {
+export async function 订单额分(tx: Prisma.TransactionClient, p: 项目合同格 & { id: string; currency: string; settleStatus: string | null; settleAmount: number | null; settleCurrency: string | null }, 币: string): Promise<number | null> {
   if (结算开着() && p.settleStatus === "已确认" && p.settleAmount != null) return (p.settleCurrency || p.currency) === 币 ? 分(p.settleAmount) : null;
   const 合同们 = await tx.entProjectContract.findMany({ where: { projectId: p.id, status: "生效" }, select: { amount: true, currency: true } });
   if (合同们.length) {
@@ -70,7 +72,9 @@ async function 改取消(me: 退款操作人, projectId: string, x: 取消入参
     if (f?.platformOrder) return 拒(取消话.平台单);
     if (首次 && !已取消项目(p)) return 拒(取消话.没取消);
     if (首次 && f?.cancelStatus === "已核") return 拒(登记话.别人先点);
-    if (首次 && !(await 是待核取消(id, tx))) return 拒(取消话.不用确认);
+    if (首次 && !(await 能核取消(id, tx))) return 拒(取消话.不用确认);
+    // 丢单：到账先确认或退回再核（「财务确认」没开时没人能点确认，不拦）
+    if (首次 && p.result === "丢单" && 凭证开着() && (await tx.entProjectPayment.count({ where: { projectId: id, confirmedAt: null } }))) return 拒(取消话.到账没确认);
     if (!首次) {
       if (f?.cancelStatus !== "已核") return 拒(取消话.没核过);
       const 看到 = x.看到留下;

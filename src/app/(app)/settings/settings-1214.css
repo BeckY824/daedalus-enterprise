@@ -5,7 +5,7 @@
 /* T-0264：「只看开关」改成一行：左字右 Switch，不再是一颗像目录项的按钮 */
 .set-only-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-width: 0; min-height: 36px; padding: 0 var(--s3); cursor: pointer; }
 .set-only-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--ink-soft); }
-.set-mini-sw { flex: none; position: relative; width: 28px; height: 16px; padding: 0; border: 0; border-radius: 8px; background: var(--toggle-off); cursor: pointer; transition: background-color var(--t-fast) var(--ease); }
+.set-mini-sw { flex: none; position: relative; width: 28px; height: 16px; padding: 0; border: 0; border-radius: var(--r-ctl); background: var(--toggle-off); cursor: pointer; transition: background-color var(--t-fast) var(--ease); }
 .set-mini-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--on-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18); transition: transform var(--t-fast) var(--ease); }
 .set-mini-sw[aria-checked="true"] { background: var(--brand); }
 .set-mini-sw[aria-checked="true"]::after { transform: translateX(12px); }

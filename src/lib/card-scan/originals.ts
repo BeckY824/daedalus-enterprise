@@ -17,7 +17,15 @@ export function 记下名片原图(卡id: string, 图们: File[]) {
   原图.set(卡id, 图们.slice(0, 名片最多张));
 }
 
+/** 认出是名片的那几张（T-1419）：传到联系人上时归「名片」格；同一批里的客户照片、微信截图不标，照旧算相册 */
+const 名片图 = new WeakSet<File>();
+export const 标名片图 = (f: File) => void 名片图.add(f);
+export const 图的分类 = (f: File) => (名片图.has(f) ? "名片" : null);
+
 /** 取走就删：同一张卡确认两次（服务端会拒）也不会把同几张图传两遍 */
+/** 只看有没有，不取走 */
+export const 有名片原图 = (卡id: string) => !!原图.get(卡id)?.length;
+
 export function 取走名片原图(卡id: string): File[] {
   const 图们 = 原图.get(卡id) ?? [];
   原图.delete(卡id);

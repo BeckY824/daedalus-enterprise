@@ -127,6 +127,13 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
     }, 0);
   }, [存, 登记号]);
 
+  /** 弹窗没关、换成另一条记录时调（先摆好那条的原值）：不经过打开动画，起始要自己记，不然编辑草稿一个字也存不下 */
+  const 重记起始 = useCallback(() => {
+    const v = { ...(form?.getFieldsValue(true) as Record<string, unknown> | undefined) };
+    for (const k of 不存键 ? 不存键.split("|") : []) delete v[k];
+    起始.current = v;
+  }, [form, 不存键]);
+
   /** 保存成功以后调：草稿清掉，关的时候不再问 */
   const 存好了 = useCallback(() => {
     改过.current = false;
@@ -222,6 +229,7 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
     弹窗: { mask: { closable: false }, onCancel: 要关, afterOpenChange: 开好了 },
     /** 接到 <Form onValuesChange> 上（已有的 onValuesChange 里也调一下）；表单外头的字（额外）变了也调 */
     改了,
+    重记起始,
     存好了,
     要关,
     /** 带回了草稿时框里那一行（摆在表单顶上）；没带回是 null */

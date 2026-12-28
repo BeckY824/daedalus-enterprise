@@ -1,5 +1,10 @@
 import { 列工具, 跑工具, 只用项目 } from "./tools";
 import { recordAiUse } from "@/lib/ai-usage";
+import { 企业版 } from "@/lib/enterprise/switch";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { AI范围注 } from "@/lib/enterprise/coach-scope";
+import { 能看全部, 兼读全部 } from "@/lib/enterprise/permissions";
+import { 占一次, 超限要记, 条数 } from "./ent-keys";
 
 /**
  * MCP 的 JSON-RPC 处理。传输那一层（HTTP）在 api/mcp/route.ts，这里只管消息。
@@ -12,6 +17,12 @@ import { recordAiUse } from "@/lib/ai-usage";
  * 而 SDK 会把一套传输、会话、能力协商的抽象带进桌面端的打包体积里。
  * 真到了要做 sampling / resources 那天再换不迟。
  */
+
+/** 这个人本来就看得到全公司（总管理、不收窄的教练等）：范围说明里不写「不代表全公司」 */
+async function 看得到全部(id: string): Promise<boolean> {
+  const org = await 权限组织();
+  return !!org && (能看全部({ id }, org) || 兼读全部({ id }, org));
+}
 
 /** 跟着客户端走：它报哪个版本我们就回哪个，认不出来的回我们支持的那个 */
 const 支持的协议 = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -34,7 +45,7 @@ export async function 处理(req: 请求, who: { id: string; name: string }, 版
         instructions:
           "这是一个 CRM 的只读接口：查客户、渠道、线索、商机、跟进记录和业务指标。" +
           "它写不了任何东西——要记一笔、改状态、排计划，请到 Daedalus CRM 里操作。" +
-          "数据在这台机器上，不经过我们的服务器。" +
+          (!企业版() ? "数据在这台机器上，不经过我们的服务器。" : (await 看得到全部(who.id)) ? "查到的是钥匙主人本人看得到的数据。" : "查到的只是钥匙主人本人看得到的数据，回答数量、金额、清单时要说明这一点，不要说成全公司的数。") +
           "结果里带「合计」的数，照抄、不要自己加减；合计覆盖哪些项，看结果里的「合计说明」。",
       });
     }
@@ -58,10 +69,21 @@ export async function 处理(req: 请求, who: { id: string; name: string }, 版
         留痕（批次 20d）：外部 agent 每调一次工具记一条 ai_use，记在令牌那个人名下。原来只记令牌生成和关闭，
         谁用 MCP 读了什么在操作日志里看不到。只记工具名和成没成，参数（可能带客户名、号码）不进日志——那张表全员可读
       */
-      const 记 = (成: boolean) => recordAiUse(who, "mcp", `MCP 调用：${name.slice(0, 40) || "(没给工具名)"}${成 ? "" : "（出错）"}`);
+      const 记 = (成: boolean, 尾 = "") => recordAiUse(who, "mcp", `MCP 调用：${name.slice(0, 40) || "(没给工具名)"}${尾}${成 ? "" : "（出错）"}`);
+      const 企 = 企业版(), 等 = 企 ? 占一次(who.id) : null;
+      if (等 !== null) {
+        if (超限要记(who.id)) await 记(false, "，超过每分钟次数上限");
+        return 结果(req.id, { content: [{ type: "text", text: `查得太频繁了，请 ${等} 秒后再试` }], isError: true });
+      }
       try {
-        const r = await 跑工具(name, args, who);
-        await 记(true);
+        const 原 = await 跑工具(name, args, who);
+        let r: typeof 原 & { 范围说明?: string } = 原;
+        if (企) {
+          const org = await 权限组织();
+          const 只一部分 = (await 看得到全部(who.id)) ? "" : "，不代表全公司";
+          r = { 范围说明: `按 ${who.name} 本人看得到的范围查的${只一部分}。${AI范围注(org, who.id) ?? ""}`, ...原 };
+        }
+        await 记(true, 企 ? `，${条数(原.data)} 条` : "");
         return 结果(req.id, {
           content: [{ type: "text", text: JSON.stringify(r, null, 1) }],
           structuredContent: r,

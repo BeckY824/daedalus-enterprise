@@ -68,10 +68,10 @@ async function 来源(读: 名字读, model: string, where: unknown, data: 行):
 
 /** 出 里独立的那几处打码样子：两边挨着数字的是别的号的一截，不算；样子自己以加号开头的前面挨着什么都行（2+97****5678） */
 const 找 = (t: string, 码: string) => [...t.matchAll(new RegExp(`${码.startsWith("+") ? "" : "(?<!\\d)"}${码.replace(/[*+]/g, "\\$&")}(?!\\d)`, "g"))].map((m) => m.index);
-/** 切开后每一段字：头一段只看最后一个字，末一段只看头一个字（前后加字不算挪），中间的看整段 */
+/** 切开后每一段字：头一段只看最后一个字，末一段只看头一个字（前后加字不算挪），中间的看整段、不计空格 */
 const 段字 = (t: string, 码: string) => {
   const 处 = 找(t, 码);
-  return [t.slice(0, 处[0]).trimEnd().slice(-1), ...处.slice(1).map((i, k) => t.slice(处[k] + 码.length, i).trim()), t.slice((处.at(-1) ?? 0) + 码.length).trimStart().slice(0, 1)];
+  return [t.slice(0, 处[0]).trimEnd().slice(-1), ...处.slice(1).map((i, k) => t.slice(处[k] + 码.length, i).replace(/\s/g, "")), t.slice((处.at(-1) ?? 0) + 码.length).trimStart().slice(0, 1)];
 };
 const 没挪 = (甲: string[], 乙: string[]) => 甲.length === 乙.length && 甲.every((x, i) => x === 乙[i] || ((i === 0 || i === 甲.length - 1) && (!x || !乙[i])));
 const 打过的 = (s: string) => [名字号打码(s), 公海名打码(s, true)];
@@ -84,6 +84,12 @@ const 打过的 = (s: string) => [名字号打码(s), 公海名打码(s, true)];
  */
 function 换回(值: string, 层: string[][], 必须认出 = true): string {
   const 存着 = (l: string[], t: string) => l.some((s) => s.includes(t));
+  /** 后面几层里有没有另一个号打码后也是这样：有就不能只凭「这一层只有一个号」认，前后的字也要对得上（T-1340 审查：不能存成别人的号） */
+  const 后面有别号 = (第几层: number, 码: string, 号: Set<string>) => {
+    let 有 = false;
+    for (const s of 层.slice(第几层 + 1).flat()) if (!有) 名字里逐个号码(s, (h) => { const 规 = 名字号规整(h); if (!号.has(规) && [maskPhone(规), 公海打码号(规)].includes(码)) 有 = true; return h; });
+    return 有;
+  };
   let 出 = 值;
   const 认不准 = new Set<string>();
   层.forEach((源, 第几层) => {
@@ -113,8 +119,9 @@ function 换回(值: string, 层: string[][], 必须认出 = true): string {
       if (认不准.has(码) || !处.length || 层.slice(0, 第几层).some((l) => 存着(l, 码))) continue;
       const 首 = 串[0].段;
       const 一串 = 串.every((x) => x.段.join("\n") === 首.join("\n")) && 首.length === 处.length;
-      const 认得 = !存着(源, 码) && (号.size === 1 || (一串 && 串.some((x) => 打过的(x.原).some((t) => 没挪(段字(t, 码), 段字(出, 码))))));
-      if (认得) 出 = 处.reduceRight((t, i, k) => t.slice(0, i) + (号.size === 1 ? 首[0] : 首[k]) + t.slice(i + 码.length), 出);
+      const 写 = 串.find((x) => x.段.length === 处.length)?.段 ?? []; // 同一号两种写法：处数对得上就各用各的
+      const 认得 = !存着(源, 码) && ((号.size === 1 && !后面有别号(第几层, 码, 号)) || (一串 && 串.some((x) => 打过的(x.原).some((t) => 没挪(段字(t, 码), 段字(值, 码))))));
+      if (认得) 出 = 处.reduceRight((t, i, k) => t.slice(0, i) + (写[k] ?? 首[0]) + t.slice(i + 码.length), 出);
       else if (第几层 === 0) throw new 打码名错误(值);
       else 认不准.add(码);
     }

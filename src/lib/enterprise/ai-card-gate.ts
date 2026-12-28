@@ -14,6 +14,8 @@
  */
 import { 查完再写 } from "@/lib/check-then-write";
 import { beijingDay } from "@/lib/business-clock";
+import { 系统写 } from "@/lib/team-scope";
+import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 每人每日次数, 次数用完话, 在生成中话, type AI卡种 } from "@/lib/ai-card-entry";
 
 /** 比最长的一次模型等待（等模型毫秒 60s / 速览 120s）再宽一点：超过这么久还占着的当作崩掉的残留 */
@@ -23,6 +25,9 @@ const 在途键 = (人: string, 种: AI卡种, 项目: string) => `ai-card-fligh
 const 在途键头 = (人: string) => `ai-card-flight|${人}|`;
 const 次数键 = (人: string) => `ai-card-day|${人}`;
 
+/** 占位和次数是系统自己记的账，不是这个人在改数据：纯教练、只读管理员看得到速览就该点得动（T-1420）。切换视图照样拦 */
+const 记账: typeof 查完再写 = async (fn, ...余) => ((await 正在切换视图()) ? 查完再写(fn, ...余) : 系统写(() => 查完再写(fn, ...余)));
+
 export type 占位结果 = { ok: true; 令牌: string } | { ok: false; error: string };
 
 /** 占在途：已有且没过期 → 拒（正在生成中）；否则占下，回令牌 */
@@ -30,7 +35,7 @@ export async function 占在途(人: string, 种: AI卡种, 项目: string, 现�
   const key = 在途键(人, 种, 项目);
   const 令牌 = globalThis.crypto.randomUUID();
   const 起 = 现在.getTime();
-  return 查完再写(async (tx) => {
+  return 记账(async (tx) => {
     // 顺手清：这个人名下已过期的在途占位（崩掉的残留，别的项目 / 别的种留下的）一并删，Setting 不会因崩溃残留越长越多
     const 旧们 = await tx.setting.findMany({ where: { key: { startsWith: 在途键头(人) } }, select: { key: true, value: true } });
     for (const r of 旧们) {
@@ -53,7 +58,7 @@ export async function 占在途(人: string, 种: AI卡种, 项目: string, 现�
 export async function 放在途(人: string, 种: AI卡种, 项目: string, 令牌: string): Promise<void> {
   const key = 在途键(人, 种, 项目);
   try {
-    await 查完再写(async (tx) => {
+    await 记账(async (tx) => {
       const 行 = await tx.setting.findUnique({ where: { key } });
       if (行 && 行.value.split("|")[1] === 令牌) await tx.setting.delete({ where: { key } });
     });
@@ -66,7 +71,7 @@ export async function 放在途(人: string, 种: AI卡种, 项目: string, 令�
 export async function 占今日次数(人: string, 现在: Date = new Date(), 上限: number = 每人每日次数): Promise<{ ok: true; 已用: number } | { ok: false; error: string }> {
   const key = 次数键(人);
   const 今天 = beijingDay(现在);
-  return 查完再写(async (tx) => {
+  return 记账(async (tx) => {
     const 行 = await tx.setting.findUnique({ where: { key } });
     const [日, 数] = 行 ? 行.value.split("|") : ["", "0"];
     const 已用 = 日 === 今天 ? Number(数) || 0 : 0;

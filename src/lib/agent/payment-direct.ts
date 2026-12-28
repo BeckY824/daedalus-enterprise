@@ -5,12 +5,18 @@
  * 比较只接「两位客户谁回款多」（T-1256），见 比两位。
  * 不说还差多少、应收多少；任何情况不写 0 元。
  */
+import { 分段查 } from "@/lib/sql-chunk";
 import dayjs from "dayjs";
 import { prisma } from "@/lib/prisma";
 import { 合计文字 } from "@/lib/currency";
 import { 要写东西 } from "./empty-answer";
+import { 看全部 } from "@/lib/team-scope";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 露客户条件 } from "@/lib/project/list";
+import { 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import type { Prisma } from "@/generated/prisma";
 import type { BusinessConfig } from "../business-config";
 import type { 提到的客户 } from "./run";
 import type { ToolContext } from "./tool-context";
@@ -25,9 +31,10 @@ const 套话 = /^(?:请问|请|麻烦|劳驾|帮我|帮忙|给我|替我|我想�
 const 总 = "(?:一共|总共|总计|累计|目前|现在|到现在|到目前为止|已经|已)*";
 const 问多少 = `${总}(?:(?:回了|收了|到账了?)多少(?:回款|款项|款|钱)?|(?:的)?回款(?:金额|总额|合计)?(?:了)?(?:是)?多少(?:钱)?|有回款(?:吗|么|没有?)|有没有回款|回款了(?:吗|么|没有?)|回过款(?:吗|么)|(?:有|回了)?(?:几笔|多少笔)(?:回款|款))`;
 const 问明细 = `${总}(?:的回款(?:明细|记录|情况)?|回款(?:明细|记录|情况))(?:是什么|有哪些|怎么样)?`;
-const 尾 = "[？?。！!\\s]*$";
+/** 句尾：语气词最多两个（「呢呀」），再跟标点 */
+const 尾 = "(?:呢|啊|呀|吗|吧|嘛|啦){0,2}[？?。！!\\s]*$";
 const 我问 = new RegExp(`^我(?:的)?${总}(?:(?:有)?(?:几笔|多少笔)回款|(?:回了|收了)多少(?:回款|款|钱)?|(?:的)?(?:总)?回款(?:总额|合计)?(?:是)?多少(?:钱)?|有多少回款)${尾}`);
-const 名问 = new RegExp(`^(.{2,40}?)(?:(${问多少})|(${问明细}))(?:呢)?${尾}`);
+const 名问 = new RegExp(`^(.{2,40}?)(?:(${问多少})|(${问明细}))${尾}`);
 /** 名字那一段里出现这些 = 问的不只是「这个名字回了多少款」 */
 const 不接 = /今天|昨天|前天|明天|本周|这周|上周|下周|本月|这个?月|上个?月|下个?月|月份|今年|去年|前年|明年|季度|半年|最近|近期|以来|之后|之前|以后|以前|期间|[0-9０-９一二三四五六七八九十]+\s*(?:月|年|号|日|天|周)|比|最多|最少|排名|哪|谁|为什么|为啥|怎么|是否|能不能|那个|这个|这些|那些|它|他|她|上面|刚才|其中|另一|别的|其他|其它|该|我|你|咱|大家|团队|同事|名下|负责|所有|全部|整体|各|每|[，,。；;？?！!、\n]|和|跟|与|及|还|另外|顺便|没|未|不|应收|欠|差|合同|订单|开票|发票|退款|预计|计划|催|跟进|登记|录入|提醒|确认|核对|对账|汇总|统计|导出|^[记删改加]|业务线|公海|内贸|外贸|线索|商机|渠道|(?:公司|部|组|区|类)$/;
 
@@ -128,7 +135,7 @@ function 退款行(data: 一组, 本位币: string): string {
 
 async function 我的(o: { userId: string; b: BusinessConfig }, 明细: boolean): Promise<string> {
   let 料: 回款料 | undefined;
-  const data = await 回款合计({ project: { is: { ownerId: o.userId } } }, o.b.currency, await 开AI口(o.userId), new Map(), false, true, undefined, false, (x) => { 料 = x; });
+  const data = await 回款合计({ project: { is: { ownerId: o.userId } } }, o.b.currency, await 开AI口(o.userId), new Map(), o.userId, false, true, undefined, false, (x) => { 料 = x; });
   const 组 = data.回款合计 as 一组, 笔们 = 料!.笔, 本位币 = o.b.currency;
   const 口径 = 另说(组.口径);
   if (!笔们.length && 料!.未折.length) return `您负责的项目${原币话(料!.未折, 本位币)}。${要列(明细, 料!.未折.length) ? `\n\n${逐笔(料!.未折, 本位币)}` : ""}${另句(去外币句(口径))}`;
@@ -184,25 +191,32 @@ async function 成文(x: 查到, 明细: boolean, userId: string, 本位币: str
   return 回(`${主}${数话(组, 笔们.length)}。${要列(明细, 笔们.length) ? `\n\n${逐笔(笔们, 本位币, "", 哪个)}` : ""}${退款行(data, 本位币)}${另句([...外币话(笔们, 本位币), ...口径])}`);
 }
 
-const 问比 = new RegExp(`^(.{5,80}?)(?:哪个|哪位|哪家|谁)(?:的)?(?:回款|回的款|回了(?:的)?款)(?:的)?(?:更)?(?:多|少)(?:一点|一些)?(?:呢|啊)?${尾}`);
+const 问比 = new RegExp(`^(.{5,80}?)(?:哪个|哪位|哪家|谁)(?:的)?(?:回款|回的款|回了(?:的)?款)(?:的)?(?:更)?(?:多|少)(?:一点|一些)?${尾}`);
 const 比一下 = new RegExp(`^(?:比较|对比|比)(?:一下|下)?(.{5,80}?)的回款(?:金额|情况)?${尾}`);
 
-type 一位 = { id: string; 查到: 查到 };
+type 一位 = { id: string; 归本人: boolean; 查到: 查到 };
 
 const 公司后缀 = /(?:集团)?(?:股份)?有限(?:责任)?公司$|集团$|公司$/;
 
 /** 比较只认完整客户名、简称，或去掉公司后缀的名字（只含其中几个字不认）：对到两位、对不上、这位的名字或任一项目的钱看不到 = null */
 async function 认客户(名: string, o: Parameters<typeof 查>[1]): Promise<一位 | null> {
   if (名.length < 2 || (await 是人或部门(名))) return null;
-  const select = { id: true, name: true, shortName: true } as const;
-  let 们 = await prisma.customer.findMany({ where: { OR: [{ name: 名 }, { shortName: 名 }] }, select, take: 2 });
-  if (!们.length) 们 = (await prisma.customer.findMany({ where: { OR: [{ name: { startsWith: 名 } }, { shortName: { startsWith: 名 } }] }, select }))
+  const select = { id: true, name: true, shortName: true, salesOwnerId: true } as const;
+  // 客户归同事、本人在下面有项目的也认（客户名项目页本来就给看，同 露客户；公海客户名要打码，不在内）
+  const 找 = async (where: Prisma.CustomerWhereInput) => {
+    const 看得到 = await prisma.customer.findMany({ where, select });
+    const 项目的 = (await prisma.project.findMany({ where: { ownerId: o.userId, ...项目不在公海, deletedAt: null, customer: { is: where } }, select: { customer: { select } } })).map((p) => p.customer);
+    const 藏 = await 在公海的客户们(项目的.map((c) => c.id));
+    return [...new Map([...看得到, ...项目的.filter((c) => !藏.has(c.id))].map((c) => [c.id, c])).values()];
+  };
+  let 们 = await 找({ OR: [{ name: 名 }, { shortName: 名 }] });
+  if (!们.length) 们 = (await 找({ OR: [{ name: { startsWith: 名 } }, { shortName: { startsWith: 名 } }] }))
     .filter((x) => [x.name, x.shortName].some((n) => n?.replace(公司后缀, "") === 名));
   if (们.length !== 1 || !们[0].name) return null;
   const c = 们[0], r = await 查([{ 字段: "客户名称", 值: c.name! }], o);
   const 问到 = r?.料.问到;
   if (!r || !问到 || 问到.没列 || !问到.项目们.every((p) => p.customerId === c.id && p.客户 && !p.钱看不到)) return null;
-  return { id: c.id, 查到: r };
+  return { id: c.id, 归本人: c.salesOwnerId === o.userId, 查到: r };
 }
 
 /** 名字里可能本来就带「和」「与」「跟」：整段就是一位客户、或者切得出不止一种，都不接 */
@@ -219,7 +233,8 @@ async function 认两位(段: string, o: Parameters<typeof 查>[1]): Promise<[�
 }
 
 /** 两位客户比回款：数就是单问一位时的那份合计。任一方有没计入合计的回款，只给数和口径、不比；一方没有回款记录不下结论。
- *  结论前固定带「按您看得到的项目算」，有没有看不到的项目都带 */
+ *  提问人全都看得到的不写口径前缀（T-1416）。别人结论前固定带「按您看得到的项目算」，有没有看不到的项目都带；真有看不到的，末尾再说一句，不报几个、不报名字和金额。
+ *  有一位客户不归本人、本人又不是什么都看得到的：只写「只按您看得到的项目算。」，有没有同事的项目不透出（T-1416） */
 async function 比两位(两: [一位, 一位], userId: string, 本位币: string): Promise<{ text: string; customers: 提到的客户[] }> {
   const 打 = await 名字打码器(userId);
   const 们 = 两.map((x) => {
@@ -247,7 +262,16 @@ async function 比两位(两: [一位, 一位], userId: string, 本位币: strin
     const [多, 少] = 差 > 0 ? [甲, 乙] : [乙, 甲];
     结 = 差 ? `客户「${多.名}」回款多，比客户「${少.名}」多 ${钱({ amount: Math.abs(差), currency: 本位币 }, 本位币)}。` : "两位回款一样多。";
   }
-  return { text: `${们.map((x) => x.行).join("\n")}\n\n按您看得到的项目算${结 ? `，${结}` : "。"}`, customers: 们.map((x) => ({ id: x.id, name: x.名, followStatus: "" })) };
+  const 行们 = 们.map((x) => x.行).join("\n");
+  const customers = 们.map((x) => ({ id: x.id, name: x.名, followStatus: "" }));
+  const 有看不到的范围 = await 露客户条件({ id: userId });
+  if (有看不到的范围 && 两.some((x) => !x.归本人)) return { text: `${行们}\n\n${结}只按您看得到的项目算。`, customers };
+  // 查到的项目之外、这两位名下还有不在公海的项目 = 按可见范围没给本人的
+  const 查到的 = 两.flatMap((x) => x.查到.料.问到!.项目们.map((p) => p.id));
+  const 口 = await 开AI口(userId);
+  const 有没算的 = await (await 看全部(() => 分段查(两.map((x) => x.id), (段) => prisma.project.findMany({ where: 口.项目({ customerId: { in: 段 }, deletedAt: null, ...项目不在公海 }), select: { id: true } })))).some((p) => !查到的.includes(p.id));
+  const 尾 = `${有看不到的范围 ? `按您看得到的项目算${结 ? `，${结}` : "。"}` : 结}${有没算的 ? "还有同事的项目没算在内。" : ""}`;
+  return { text: [行们, 尾].filter(Boolean).join("\n\n"), customers };
 }
 
 export async function 回款直答(o: { 问: string; user: { id: string; name: string }; b: BusinessConfig }): Promise<{ text: string; customers: 提到的客户[] } | null> {

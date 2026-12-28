@@ -54,12 +54,12 @@ export async function 记回款(projectId: string, x: 回款提交) {
 }
 
 /** 财务（和系统管理员）手填 / 补一笔回款的汇率，原因必填；已确认拒改。操作记录在 lib 里随事务写 */
-export async function 手填回款汇率(paymentId: string, rate: number, reason: string) {
+export async function 手填回款汇率(paymentId: string, rate: number, reason: string, currency?: string) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     // 企业版 / 开关都在 lib 里的 结算开着 判（新功能走 能力()，不再加 企业版() 调用）
-    const r = await 手填(me, paymentId, { rate, reason });
+    const r = await 手填(me, paymentId, { rate, reason, currency });
     if (!r.ok) return r;
     刷新项目(r.projectId);
     return { ok: true as const };

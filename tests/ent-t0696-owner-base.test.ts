@@ -23,7 +23,8 @@ import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 填数对不上话 } from "@/lib/project/settle-words";
 import { 能补底价 } from "@/lib/project/settle-view";
 import { 填结算, 确认结算, 撤销确认结算 } from "@/lib/project/settle-write";
-import { 存项目底价, 更正实际提成, 提醒补底价, 补发补底价提醒, 补底价键 } from "@/lib/project/commission-db";
+import { 存项目底价, 更正实际提成, 提醒补底价, 补底价键 } from "@/lib/project/commission-db";
+import { 补发补底价提醒 } from "@/lib/project/commission-baseprice-resend";
 import { 改节点 } from "@/lib/project/db";
 import { 建项目, 改项目 } from "@/lib/enterprise-import/project-target";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
@@ -270,17 +271,18 @@ describe("提醒", () => {
     expect(await 收件人()).toEqual([财务.id, 财二.id].sort());
   });
 
-  it("11 导入建 3 个订单、导入改进订单、补发脚本：本人 0 条，财务照收", async () => {
+  it("11 导入建 3 个订单、导入改进订单、补发脚本：导入单不计提成、谁都不催（T-1143）；手动订单补发本人 0 条，财务照收", async () => {
     const 现在 = 时(0).toISOString();
     const ids: string[] = [];
     for (let i = 0; i < 3; i++) ids.push(await prisma.$transaction((tx) => 建项目(tx, { name: `编造导入${i}`, customerId: 客户id, stage: "生产备货", status: "OPEN", ownerId: 甲.id }, 现在, undefined, 管.id)));
     const 商机 = (await prisma.project.create({ data: { name: "编造商机", customerId: 客户id, ownerId: 甲.id, creatorId: 甲.id, phase: "商机", node: "方案敲定", currency: "CNY" } })).id;
     await prisma.$transaction((tx) => 改项目(tx, 商机, { stage: "生产备货" }, { stage: "方案敲定", status: "OPEN" }, 现在, 管.id));
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 商机 } })).phase).toBe("订单");
-    for (const id of [...ids, 商机]) expect(await 收件人(id)).toEqual([财务.id, 财二.id].sort());
+    for (const id of [...ids, 商机]) expect(await 收件人(id)).toEqual([]);
     await prisma.entNotice.deleteMany();
     await prisma.$transaction((tx) => 补发补底价提醒(tx, true, new Date(0)));
     expect(await prisma.entNotice.count({ where: { userId: 甲.id } })).toBe(0);
-    expect(await prisma.entNotice.count({ where: { userId: 财务.id } })).toBe(5);
+    expect(await prisma.entNotice.count({ where: { userId: 财务.id } })).toBe(1);
+    expect(await 收件人()).toEqual([财务.id, 财二.id].sort());
   });
 });

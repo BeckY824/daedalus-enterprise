@@ -1,6 +1,7 @@
 /**
  * 财务确认取消之后，项目离开「异常状态」（改回进行中，或直接改成别的结局如交付结清；只换异常类别不算），通知按实际去向写：
  * 没进过确认过到账的批次 → 当场清掉取消标记和约定留下的金额、通知财务；进了 → 不许改回。
+ * 取消了、没约定留款、净收款为 0 的单另外不能改成「交付结清」（T-1290）。
  * 拦在各改节点入口回人话（改节点、历史划转、导入）；清在节点写入收口 改项目节点 里，入口漏拦时那里抛错整笔撤回。板块关着一个库也不读。
  */
 import type { Prisma } from "@/generated/prisma";
@@ -10,14 +11,20 @@ import { 财务板块开着 } from "./switch";
 import { 财务收件人们 } from "./recipients";
 import { 财务收件于 } from "./finance-send";
 import { 读组织于 } from "@/lib/enterprise/org";
-import { 字典of, 结局叫法 } from "../stage-dict";
+import { 字典of, 结局叫法, 是交付 } from "../stage-dict";
+import { 取消类别 } from "./states";
+import { 分 } from "./money";
 import { 规整组织规则 } from "../org-rules";
 
 const 异常 = "异常状态";
-type 读库 = Pick<Prisma.TransactionClient, "project" | "entProjectFinance" | "entPlatformSettleItem">;
+type 读库 = Pick<Prisma.TransactionClient, "project" | "entProjectFinance" | "entPlatformSettleItem" | "entProjectPayment" | "entRefund">;
+
+export const 取消退完话 = "这单已经取消、款也退完了，不能改成「交付结清」；取消的单留在异常状态就行";
+const 取消未收话 = "这单已经取消，系统里没有登记过到账，不能改成「交付结清」；要是点错了，先改回进行中再结清";
+const 取消待退话 = "这单已经取消，退款还在等确认，不能改成「交付结清」；取消的单留在异常状态就行";
 
 /** 取消已确认、又算进了有确认到账（没作废）的批次 → 那句话；别的 = null */
-export async function 算进了(db: Omit<读库, "project">, projectId: string): Promise<string | null> {
+export async function 算进了(db: Pick<读库, "entProjectFinance" | "entPlatformSettleItem">, projectId: string): Promise<string | null> {
   const f = await db.entProjectFinance.findUnique({ where: { projectId }, select: { cancelStatus: true } });
   if (f?.cancelStatus !== "已核") return null;
   const 项 = await db.entPlatformSettleItem.findFirst({
@@ -27,12 +34,41 @@ export async function 算进了(db: Omit<读库, "project">, projectId: string):
   return 项 ? `这单已算进结算批次 ${项.settle.batchNo || 项.settle.platform}，先请财务处理` : null;
 }
 
+/**
+ * 取消的单能不能交付结清（定稿 T-1290）：没约定留下金额（或 0）且净收款为 0 就拦，回那句话；别的 = null。
+ * 净收款 = 项目回款 − 退款（待确认的也按已退算），按币种各算，一分没收过也算 0。
+ * 平台单的到账记在批次上、不拆到单：批次里有确认过、没作废的到账就当收过钱，不拦。
+ */
+async function 取消结清话(db: 读库, projectId: string, f: { cancelKeepAmount: number | null } | null): Promise<string | null> {
+  if ((f?.cancelKeepAmount ?? 0) > 0) return null;
+  if (await db.entPlatformSettleItem.findFirst({ where: { projectId, settle: { status: { not: "已作废" }, receipts: { some: { confirmedAt: { not: null }, voidedAt: null } } } }, select: { id: true } })) return null;
+  const 收 = await db.entProjectPayment.findMany({ where: { projectId }, select: { amount: true, currency: true } });
+  const 退 = await db.entRefund.findMany({ where: { projectId, status: { in: ["待确认", "已确认"] } }, select: { amount: true, currency: true, status: true } });
+  const 净为零 = (扣: typeof 退) => {
+    const 剩 = new Map<string, number>();
+    for (const x of 收) 剩.set(x.currency, (剩.get(x.currency) ?? 0) + 分(x.amount));
+    for (const x of 扣) 剩.set(x.currency, (剩.get(x.currency) ?? 0) - 分(x.amount));
+    return [...剩.values()].every((n) => n <= 0);
+  };
+  if (!净为零(退)) return null;
+  if (!收.length) return 取消未收话;
+  return 净为零(退.filter((x) => x.status === "已确认")) ? 取消退完话 : 取消待退话;
+}
+
 /** 入口用：项目现在是异常状态、要改成别的结局（null = 进行中）时能不能改 */
 export async function 取消改回拦(db: 读库, projectId: string, 到结局: unknown): Promise<string | null> {
   if (!财务板块开着() || 到结局 === 异常) return null;
   return 看全部(async () => {
-    const p = await db.project.findUnique({ where: { id: projectId }, select: { result: true } });
-    return p?.result === 异常 ? 算进了(db, projectId) : null;
+    const p = await db.project.findUnique({ where: { id: projectId }, select: { result: true, exceptionCategoryId: true } });
+    if (p?.result !== 异常) return null;
+    if (typeof 到结局 === "string" && 是交付(到结局)) {
+      const f = await db.entProjectFinance.findUnique({ where: { projectId }, select: { cancelStatus: true, cancelKeepAmount: true } });
+      if (取消类别.includes(p.exceptionCategoryId ?? "") || f?.cancelStatus === "已核") {
+        const 话 = await 取消结清话(db, projectId, f);
+        if (话) return 话;
+      }
+    }
+    return 算进了(db, projectId);
   });
 }
 

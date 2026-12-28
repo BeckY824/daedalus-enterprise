@@ -19,12 +19,13 @@ import { 财务板块开着 } from "./switch";
 import { 启用时间 } from "./settings";
 import { 预读款项 } from "./stage-batch";
 import { 读钱 } from "./stage-db";
+import { 阶段话 } from "./stage-words";
 import { 算批次 } from "./platform-db";
 import { 分, 元, 应收of, 算一份, 合计们, 拆老单, 拆转抵, 冲抵, 平台合计, type 到账, type 退款, type 币额, type 一份结果, type 阶段 } from "./money";
 
 export type 额 = { 币种: string; 金额: number };
 export type 三数 = { 应收: number; 已收: number; 余额: number };
-export type 总览段 = { id: string; 名: string; 归: "原来的" | null; 币种: string; 金额: number | null; 百分比: number | null; 应收日: string; 到账: "已到" | "部分" | "未到"; 已冲: number; 开票: "已开" | "未开" | null };
+export type 总览段 = { id: string; 名: string; 归: "原来的" | null; 币种: string; 金额: number | null; 百分比: number | null; 应收日: string; 到账: "已到" | "部分" | "未到" | "合同已作废"; 已冲: number; 开票: "已开" | "未开" | null };
 export type 总览单 = {
   id: string; 名: string; 订单号: string; 能填单号: boolean;
   /** null = 没填金额（平台单也是 null，看 平台） */
@@ -67,21 +68,29 @@ const 签约条件 = [
   { entContracts: { some: { status: "生效" } } },
   { entFinance: { is: { OR: [{ platformOrder: true }, { orderConfirmAt: { not: null } }, { cancelStatus: { not: null } }] } } },
 ];
+/** 打开前就登记过回款、却没有签约痕迹的单；没丢的单才带。项目停滞不算丢（同 due-remind 停了） */
+const 旧款条件 = (打开: Date | null) => 打开 ? {
+  OR: [{ result: null }, { result: "异常状态", OR: [{ exceptionCategoryId: null }, { exceptionCategoryId: { notIn: ["dispute-cancel", "void"] } }] }],
+  entPayments: { some: { createdAt: { lt: 打开 } } },
+} : null;
+const 收单条件 = (旧款: ReturnType<typeof 旧款条件>) => ({ deletedAt: null, OR: [...签约条件, { entPayments: { some: { confirmedAt: { not: null } } } }, ...(旧款 ? [旧款] : [])] });
+/** 财务总览收不收这一单；提成卡「没到账」那行用同一个条件（T-1398） */
+export async function 总览收吗(projectId: string): Promise<boolean> {
+  const 条件 = 收单条件(旧款条件(await 启用时间()));
+  return (await 看全部(() => prisma.project.count({ where: { id: projectId, ...条件 } }))) > 0;
+}
+
 /**
  * 已签约：进了订单、交付结清、有签约日 / 合同生效、录过合同、平台单 / 订单确认 / 取消核定、收过确认的钱。
  * 另带上打开前就登记过回款、却没有签约痕迹的单（旧款单）：这些款不进财务待办，只在「历史未核」里找得到；已经丢单、纠纷取消、作废的不带（没有应收，回款在项目页看）
  */
 async function 读项目(打开: Date | null) {
-  const 旧款 = 打开 ? {
-    // 没丢的单；项目停滞不算丢（同 due-remind 停了）
-    OR: [{ result: null }, { result: "异常状态", OR: [{ exceptionCategoryId: null }, { exceptionCategoryId: { notIn: ["dispute-cancel", "void"] } }] }],
-    entPayments: { some: { createdAt: { lt: 打开 } } },
-  } : null;
+  const 旧款 = 旧款条件(打开);
   // 打开后又登记、确认过新款的，照原来的分法走（新款要进「启用后」）
   const 不算旧款单 = 打开 ? { OR: [...签约条件, { entPayments: { some: { createdAt: { gte: 打开 }, confirmedAt: { not: null } } } }] } : {};
   const [项目们, 旧款们, 签过们] = await 看全部(() => Promise.all([
     prisma.project.findMany({
-      where: { deletedAt: null, OR: [...签约条件, { entPayments: { some: { confirmedAt: { not: null } } } }, ...(旧款 ? [旧款] : [])] },
+      where: 收单条件(旧款),
       select: { id: true, name: true, customerId: true, currency: true, settleAmount: true, settleCurrency: true, settleStatus: true, ...合同格列, customer: { select: { name: true } } },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     }),
@@ -192,15 +201,16 @@ export async function 读财务总览(me: SessionUser): Promise<财务总览数�
       // 库里没记哪张发票对哪一段：整单开满 / 一张没开时各段才说得准
       const 全开 = !!出.应收?.length && 出.应收.every((r) => (票.find((x) => x.币种 === r.币种)?.金额 ?? 0) >= r.金额);
       出.段 = 段行.map((s) => {
-        const 额分 = 分(s.amount ?? 0), 冲 = 已冲.get(s.id) ?? 0, 欠 = Math.max(0, 额分 - 冲);
+        // 合同全作废、还没重签：各段照列，不算欠款（同项目页「合同已作废」）
+        const 废 = !!读到?.应收?.合同全废, 额分 = 分(s.amount ?? 0), 冲 = 已冲.get(s.id) ?? 0, 欠 = 废 ? 0 : Math.max(0, 额分 - 冲);
         const 率 = s.currency === 人民币 ? 1 : 赢单汇率[s.currency] ?? 0;
         if (s.retention) 质保 += Math.round(欠 * 率);
         else if (!s.beforeShip) 尾款 += Math.round(欠 * 率);
         return {
           id: s.id, 名: s.name, 归: 分份 && 归(s) === "原来的" ? "原来的" : null, 币种: s.currency, 金额: s.amount, 百分比: s.percent,
           应收日: s.dueAt ? beijingDay(s.dueAt) : s.triggerEvent && s.days != null ? `${s.triggerEvent}后 ${s.days} ${s.dayKind === "工作日" ? "个工作日" : "天"}` : "—",
-          到账: s.amount != null && 冲 >= 额分 ? "已到" : 冲 > 0 ? "部分" : "未到", 已冲: 元(冲),
-          开票: 全开 ? "已开" : 票.length ? null : "未开",
+          到账: s.amount != null && 冲 >= 额分 ? "已到" : 冲 > 0 ? "部分" : 废 ? 阶段话.合同已作废 : "未到", 已冲: 元(冲),
+          开票: 废 ? null : 全开 ? "已开" : 票.length ? null : "未开",
         };
       });
     }

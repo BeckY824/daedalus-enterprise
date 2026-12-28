@@ -39,7 +39,7 @@ import { 不算提交 } from "@/lib/stale-submit";
 import type { 名撞结论, 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import AttachEntry, { 我名下入口, 我名下几位 } from "./AttachEntry";
 import PoolSameNameEntry from "./PoolSameNameEntry";
-import { 并入企业查号, 并入联系人电话, 并进当前稿, 提交用稿 } from "./wizard-merge-phone";
+import { 并入企业查号, 并入联系人电话, 并进当前稿, 提交用稿, 取当前号们 } from "./wizard-merge-phone";
 import { 向导能选类型, 带进联系人, 号码类型叫法 } from "@/lib/enterprise/contact-format";
 import { 每人最多号码, 内置号码种类, 号码上限, 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
 import { 线索号码种类 } from "@/lib/agent/proposals";
@@ -51,7 +51,7 @@ import { 判定表单, type 提交结果, type 槽句柄 } from "./new-form-stat
 import PoolClaimSales, { 有要存的 } from "./slots/PoolClaimSales";
 import PoolClaimMarket from "./slots/PoolClaimMarket";
 import OwnCustomer from "./slots/OwnCustomer";
-import { 新提交号, 认出要带, 还原老带, 剩下的稿, 只记沟通时手填的, 剩下的项目, 记到现有项目, 记到哪个, 回复换话, 换提交号 } from "./wizard-t1214";
+import { 新提交号, 认出要带, 还原老带, 剩下的稿, 只记沟通时手填的, 剩下的项目, 记到现有项目, 记到哪个, 回复换话, 换提交号 } from "./wizard-t1214"; import { useWizardNoReach } from "./useWizardNoReach"; import { NoReachField } from "@/components/NoReachField";
 import { 建档向导, 建档只建客户 } from "../actions";
 import { 搜客户, type 可挑客户 } from "../../customers/[id]/pick";
 import { 给客户建项目, 领取并保存, 建项目带走的项目, 新项目分配数据 } from "../../customers/[id]/project-actions";
@@ -74,7 +74,7 @@ import { 滚法 } from "@/lib/reduced-motion";
 import { useScrollErr } from "@/lib/use-scroll-err";
 import type { 多的号, 稿 } from "./wizard-draft-type";
 import ReplyWindowInput from "@/components/ReplyWindowInput";
-import { 回复晚于回收, 北京墙钟转时刻, 认定时分配, 分配晚于回复 } from "@/lib/project/time-fields";
+import AssignReplyHint from "@/components/AssignReplyHint"; import { 回复晚于回收, 北京墙钟转时刻, 认定时分配, 分配晚于回复 } from "@/lib/project/time-fields";
 import ScheduleAssignInput from "@/components/ScheduleAssignInput";
 import { 判定格们 } from "@/components/MarketJudgeFields";
 import { 终止确认话 } from "@/lib/enterprise/market-judge-core";
@@ -86,7 +86,7 @@ import { useFollowJudge } from "@/components/useFollowJudge";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 全称提示, 全称像人名, 像人名提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
 import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text"; import { InfoTip, WhyOff } from "@/components/SchemeC";
-import QuickDays from "@/components/QuickDays";
+import QuickDays from "@/components/QuickDays"; import { 真回车 } from "@/lib/enter-key";
 import { useConsequence } from "@/components/ConsequenceDialog";
 const 草稿键 = "项目建档向导";
 const 时间格式 = "YYYY-MM-DD HH:mm";
@@ -154,11 +154,6 @@ const 只建分配们 = (企业: 企业建档) => (企业?.是市场 ? 新客户
 const 摆只建分配 = (带项目: boolean, 企业: 企业建档) => !带项目 && 只建分配们(企业).length > 0;
 /** 没开项目时「客户负责人」这一格摆不摆：摆了项目分配方式的只在指定分配时选；普通销售只能是自己，不摆 */
 const 摆客户负责人 = (d: 稿, 带项目: boolean, 企业: 企业建档) => (摆只建分配(带项目, 企业) ? d.只建分配?.方式 === 0 : !带项目 && !企业?.客户只给自己);
-/** 名字放行要核的本次提交号码（P-挂靠-06）：同服务端 向导号们（第一行 + 联系人电话 + 更多号码里的手机）；查名结果缓存也按它判「名对上」 */
-function 取当前号们(d: { 号码类型?: string | null; phone: string; 联系人: { phone?: string | null }; 更多号码?: { kind?: string; value?: string }[] | null }): string[] {
-  return [d.号码类型 === "手机号" || !d.号码类型 ? d.phone : null, d.联系人.phone, ...(d.更多号码 ?? []).filter((x) => x.kind === "phone").map((x) => x.value)].filter((x): x is string => typeof x === "string" && !!x.trim());
-}
-
 export function 空稿(ownerId: string, currency: string, 首类型: string): 稿 {
   return {
     phone: "",
@@ -643,7 +638,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 换号码 = () => {
     退老();
     if (老客户 && d.项目.name === 老客户.name.slice(0, 项目名上限)) 改("项目", { name: "" });
-    改("phone", "");
+    改("phone", ""); 改("联系人", 带进联系人(d.联系人, d.带过, "", "").改); 静改((o) => ({ ...o, 带过: {} }));
     set号认老(null); set只记现有(false); set老客户(null); set联系人Id(undefined); set企查(null); set已查(null); set领成话("");
     set带项目(开关 !== "关");
   };
@@ -771,7 +766,12 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       if (!(await 查名(查过名))) return 滚到("客户名");
     }
     const 现 = 提交用稿(dRef.current, 稿面);
-    if (现) void 提交(现); else 滚到("号码");
+    if (!现) return 滚到("号码");
+    if (市场判定要交 && 现.市场判定?.去向 === "终止" && d.市场判定?.去向 !== "终止" && !(await 确认终止())) return; // 等查号时才改成终止的
+    // 等查号、查名这阵删掉的必填，按屏幕上这一版再算一遍（T-1367）
+    const 缺 = 还差们(现, 带项目, 要下一步, 企业, false, false, false, 我?.id);
+    if (缺.length) return 滚到(缺[0].格);
+    void 提交(现);
   };
 
   /** 老客户新增项目：走客户页「新增项目」同一个服务端动作（限定层、同事只读、公海先领取、业务角色都在那里判） */
@@ -1001,8 +1001,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     </label>
   );
   const 有回复时间 = !!(d.项目.指定回复开始 || d.项目.指定回复结束);
-  const 只记沟通位 = !!认出的 && 只记现有, 记到项 = 记到哪个((老客户 && 老客户区域?.id === 老客户.id && 老客户区域.资料?.项目们) || [], 记到选);
-  const 回复格 = 企业 && 一格(null, <>指定回复时间<InfoTip text={只记沟通位 ? "选填，按北京时间：记到上面选的项目上" : 带项目 ? "选填，按北京时间：指定什么时候回复客户" : "选填，按北京时间；记在项目上，填了会打开「有项目」"} /></>, (
+  const 只记沟通位 = !!认出的 && 只记现有, 记到项 = 记到哪个((老客户 && 老客户区域?.id === 老客户.id && 老客户区域.资料?.项目们) || [], 记到选); const 接 = useWizardNoReach({ 项目id: 只记沟通位 ? 记到项?.id : undefined, 附件们, 下一步: { 读: () => d.跟进.下一步 ?? "", 写: (v) => 改("跟进", { 下一步: v }) } });
+  const 回复格 = 企业 && (<>{一格(null, <>指定回复时间<InfoTip text={只记沟通位 ? "选填，按北京时间：记到上面选的项目上" : 带项目 ? "选填，按北京时间：指定什么时候回复客户" : "选填，按北京时间；记在项目上，填了会打开「有项目」"} /></>, (
     <ReplyWindowInput
       栅格
       value={{ 开始: d.项目.指定回复开始 ?? null, 结束: d.项目.指定回复结束 ?? null }}
@@ -1012,7 +1012,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         if (!带项目 && !只记沟通位 && (v.开始 || v.结束)) set带项目(true);
       }}
     />
-  ), false, true, 只记沟通位 ? 回复换话(记到项, d.项目) : !带项目 && 有回复时间 ? "回复时间记在项目上：没开项目不存，填了会打开「有项目」" : undefined);
+  ), false, true, 只记沟通位 ? 回复换话(记到项, d.项目) : !带项目 && 有回复时间 ? "回复时间记在项目上：没开项目不存，填了会打开「有项目」" : undefined)}{!只记沟通位 && <div className="cr-wide"><AssignReplyHint 方式={带项目 ? d.项目.分配方式 : d.只建分配?.方式} ownerId={带项目 ? d.项目.ownerId : d.客户负责人 || undefined} 定时={带项目 ? d.项目.定时分配 : undefined} 已填={有回复时间} /></div>}</>);
   // 市场成员选自动分配（P-转-26，11-18）：业务线换成可改的「分配方向」，默认按 客户区域 → 项目所在地 → 电话 → 本人事业部；
   // 老客户的区域、电话由服务端算好（新项目分配数据），新客户按这一屏填的号现算；人改过就按改的
   const 老的 = 老客户 && 老客户区域?.id === 老客户.id ? 老客户区域 : null;
@@ -1163,8 +1163,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         ) : null}
         {认出的 && (
           <OwnCustomer ref={槽} 态={态} 客户id={认出的.id} 资料={老的?.资料} 项目id={记到项?.id} set选的={set记到选} 只记现有={只记现有} set只记现有={(v) => { set只记现有(v); set带项目(!v); set交错(""); }} 建项目={() => void 给老客户建(认出的)}
-            内容={d.跟进.content} 附件们={附件们} set交中={set交中} 办了={办了} 记好了={(pid, 话) => void 记现有好了(认出的.id, pid, 话)}
-            记沟通={async (pid) => { set已建好(null); const r = await 记到现有项目(取号(), pid, { ...d.跟进, method: 对得上的方式(d.跟进.type, d.跟进.method) }, 附件们.length ? 附件of(附件们) : undefined, 认出的.id, 企业 ? d.项目 : undefined, 记到项); 回复没记.current = (r.ok && "回复没记" in r && r.回复没记) || ""; if (!r.ok && "已建好" in r && r.已建好) set已建好(r.已建好); return r; }} />
+            内容={d.跟进.content} 附件们={附件们} set交中={set交中} 办了={办了} 记好了={(pid, 话) => void 记现有好了(认出的.id, pid, 接.好话(话))}
+            记沟通={async (pid) => { set已建好(null); const r = await 接.记((通) => 记到现有项目(取号(), pid, { ...d.跟进, method: 对得上的方式(d.跟进.type, d.跟进.method) }, 附件们.length ? 附件of(附件们) : undefined, 认出的.id, 企业 ? d.项目 : undefined, 记到项, 通)); 回复没记.current = (r.ok && "回复没记" in r && r.回复没记) || ""; if (!r.ok && "已建好" in r && r.已建好) set已建好(r.已建好); return r; }} />
         )}
         {不记们.length > 0 && <span className="cu-said cu-said-err" data-testid="wizard-unrecorded">已填的 {不记们.join("、")} 不会记到这位{b.customer}上</span>}
         {老客户 ? null : <div className="cr-grid" data-claim-only={!态.摆.客户资料 || undefined} data-recorded-only={市场槽 || undefined}>
@@ -1180,7 +1180,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
                 options={向导能选类型.map((t) => ({ value: t, label: 号码类型叫法(t) }))}
                 onChange={(v) => {
                   改("号码类型", v);
-                  set企查(null);
+                  set企查(null); set已查(null);
                   set领成话("");
                   // 换了类型：号码已经填了就照新类型再查一次
                   if (d.phone.trim()) void 查号({ ...d, 号码类型: v });
@@ -1195,12 +1195,12 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
                 onChange={(e) => {
                   改("phone", e.target.value);
                   // 号码清空：带进联系人那几格、人没动过的一起清，不然只剩名字也存不成草稿
-                  if (!e.target.value.trim()) 改("联系人", 带进联系人(d.联系人, d.带过, "", "").改);
+                  if (!e.target.value.trim()) { 改("联系人", 带进联系人(d.联系人, d.带过, "", "").改); 静改((o) => ({ ...o, 带过: {} })); }
                   set企查(null); set已查(null); // 改回同一个号也要重查，结论上面已经清了
                   set领成话("");
                 }}
                 onBlur={() => { if (d.phone.trim()) { if (!号查过) void 查号(); } else if (d.客户.name.trim() && !名对上 && !老客户) void 查名(); }}
-                onPressEnter={() => void 查号()}
+                onPressEnter={(e) => 真回车(e) && void 查号()}
               />
             </Space.Compact>
           ), true, true) : 一格("号码", `${b.customer}电话`, (
@@ -1214,7 +1214,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
                 set撞(null);
               }}
               onBlur={() => { if (d.phone.trim() && !号查过) void 查号(); }}
-              onPressEnter={() => void 查号()}
+              onPressEnter={(e) => 真回车(e) && void 查号()}
             />
           ), true, true)}
           {企业版 && 更多号码格}
@@ -1302,7 +1302,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               showIcon
               className="cr-wide cr-wrap"
               title={名查.提示}
-              description={"我名下" in 名查.撞 ? <div className="cr-gap">{能挑老客户 && 撞我?.同名们 ? <我名下几位 们={候选.filter((c) => 撞我.同名们!.includes(c.id))} 共={撞我.同名们.length} 记到={记到我名下} /> : <我名下入口 客户id={名查.撞.我名下.客户id} 记到={能挑老客户 ? () => 记到我名下(撞我!) : undefined} />}</div> : "公海同名" in 名查.撞 ? <PoolSameNameEntry key={名查.名} 结论={名查.撞.公海同名} 名={名查.名} 公司={d.客户.school.trim()} 渠道={d.客户.渠道 || null} 触点={d.客户.触点 || null} 附件们={附件们} /> : <AttachEntry key={名查.撞.撞.撞号id ?? 名查.名} 露出={名查.撞.撞} 取材料={取录入材料} 材料必填 选了不是={记放行} />}
+              description={"我名下" in 名查.撞 ? <div className="cr-gap">{能挑老客户 && 撞我?.同名们 ? <我名下几位 {...撞我.同名们} 记到={记到我名下} /> : <我名下入口 客户id={名查.撞.我名下.客户id} 记到={能挑老客户 ? () => 记到我名下(撞我!) : undefined} />}</div> : "公海同名" in 名查.撞 ? <PoolSameNameEntry key={名查.名} 结论={名查.撞.公海同名} 名={名查.名} 公司={d.客户.school.trim()} 渠道={d.客户.渠道 || null} 触点={d.客户.触点 || null} 附件们={附件们} /> : <AttachEntry key={名查.撞.撞.撞号id ?? 名查.名} 露出={名查.撞.撞} 取材料={取录入材料} 材料必填 选了不是={记放行} />}
             />
           )}
           {一格("联系人", "联系人姓名", <Input aria-label="联系人姓名" status={红("联系人")} value={d.联系人.name} onChange={(e) => 改("联系人", { name: e.target.value })} />, !企业)}
@@ -1458,7 +1458,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               onChange={(v) => v && 改("跟进", { occurredAt: v.format(时间格式) })}
             />
           ), true)}
-          {一格("内容", "沟通内容", <><Input.TextArea aria-label="沟通内容" status={红("内容")} rows={3} placeholder="这次聊了什么" value={d.跟进.content} onChange={(e) => 改("跟进", { content: e.target.value })} />{!红("内容") && <FollowMeaningLine 内容={d.跟进.content} 类型={d.跟进.type} 判定={判定} 附件={附件of(附件们)} 复制={市场复制} 只提示 说结果 />}</>, true, true)}
+          {一格("内容", "沟通内容", <><Input.TextArea aria-label="沟通内容" status={红("内容")} rows={3} placeholder="这次聊了什么" value={d.跟进.content} onChange={(e) => 改("跟进", { content: e.target.value })} />{!红("内容") && <FollowMeaningLine 内容={d.跟进.content} 类型={d.跟进.type} 判定={判定} 没联系上={接.顺.勾} 附件={附件of(附件们)} 复制={市场复制} 只提示 说结果 />}</>, true, true)}
           {企业 && 带项目 && 一格("节点", "当前进程", (
             <Select className="cr-full" aria-label="当前进程" status={红("节点")} value={d.跟进.节点} options={企业.节点们.slice(0, 企业.节点们.indexOf(有效线索节点) + 1 || undefined).map((n) => ({ value: n, label: 显示节点名(n, 后售中, 企业版字典) }))} onChange={(v) => 改("跟进", { 节点: v })} />
           ), true, false, `项目建在这一步，最多到「${有效线索节点}」`)}
@@ -1496,7 +1496,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
           {企业 && !(市场槽 && 态.槽 !== "市场领取") && (
             <div className="cr-field cr-wide" data-testid="wizard-attachments">
               <span className="cr-label">截图 / 附件</span>
-              <选沟通附件 文件们={附件们} on改={set附件们} disabled={领中 || 槽忙} />
+              <选沟通附件 文件们={附件们} on改={set附件们} disabled={领中 || 槽忙} />{接.顺.须知 && <NoReachField 顺={接.顺} />}
               <span className="cr-note">选填，截图、录音都行；建好后挂在这条首条沟通上，也可以直接粘贴截图</span>
             </div>
           )}

@@ -38,6 +38,7 @@ vi.mock("@/lib/telemetry/store", () => ({ 遥测开着: () => true, 写一条: (
 import { 盯夜扫任务, 记夜扫没跑, 重置夜扫连败 } from "@/lib/telemetry/job-error";
 import { 钟上未读抄送 } from "@/lib/enterprise/unread-cc";
 import { 钟上共享确认 } from "@/lib/enterprise/share-confirm";
+import { 钟上见面提醒 } from "@/lib/enterprise/prebrief-push";
 import { 钟上待补建提醒 } from "@/lib/enterprise/repeat-unbuilt-clock";
 import { 夜里分析链表, 忘掉链表分析记号 } from "@/lib/enterprise/reply-overdue-stats";
 import { 处理重推请求 } from "@/lib/enterprise/feishu-repush";
@@ -94,6 +95,9 @@ describe("T-0990 早退记没跑", () => {
     态.视图 = true;
     await 应没跑("共享确认", () => 钟上共享确认(白天));
     await 应没跑("待补建提醒", () => 钟上待补建提醒(白天));
+  });
+  it("见面提醒：开关没开", async () => {
+    await 应没跑("见面提醒", () => 钟上见面提醒(白天));
   });
 });
 

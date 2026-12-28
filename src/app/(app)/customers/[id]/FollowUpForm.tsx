@@ -20,7 +20,7 @@ import { DownOutlined, ThunderboltOutlined } from "@/components/icons";
 import { FOLLOW_TYPES, FOLLOW_RECORD_STATUSES, FOLLOW_TYPE_MAP, 跟进类型们 } from "@/lib/constants";
 import { dayjs, fmtDateTime } from "@/lib/utils";
 import { saveFollowUp, completePlan, saveTask, savePlan, 读同客户上一条 } from "./actions";
-import { 请画像建议 } from "@/lib/profile-suggest-event";
+import { 请画像建议 } from "@/lib/profile-suggest-event"; import { 请拒绝提示 } from "@/lib/enterprise/refusal-ai-client";
 import { 项目沟通须知, 记项目沟通Action, type 项目沟通须知结果 } from "../../projects/actions";
 import { 回公海文案, 回公海颜色, 预演回收日 } from "@/lib/enterprise/recycle-text";
 import { 下一步文字上限 } from "@/lib/project/project-fields";
@@ -41,7 +41,7 @@ import { 选沟通附件 } from "@/components/FollowAttachments";
 import { useFollowResend } from "@/components/FollowAttachResend";
 import { 短沟通话of, 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
-import { MeaningNote, 意义话of, 内容没动不说, 首条状态条, 首条状态条要出, 拦与状态同因 } from "@/components/FollowMeaningLine";
+import { MeaningNote, 意义话of, 内容没动不说, 首条状态条, 首条状态条要出, 拦与状态同因 } from "@/components/FollowMeaningLine"; import { 没联系上短句话 } from "@/lib/enterprise/tri-state-quota";
 import { 附件of, 只有原文话 } from "@/lib/follow-attach-kind";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
@@ -54,7 +54,7 @@ import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, �
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy"; import { 登录失效话 } from "@/lib/login-expired"; import { 认动作错, 给人看的错 } from "@/lib/action-error";
 import { 本人改沟通过时话, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
-import QuickDays from "@/components/QuickDays"; import { useFollowSubmit, type 后步 } from "@/components/use-follow-submit";
+import { NoReachField, useNoReach } from "@/components/NoReachField"; import QuickDays from "@/components/QuickDays"; import { useFollowSubmit, type 后步 } from "@/components/use-follow-submit";
 
 /**
  * 记沟通时顺手标的卡点（F-跟进-08）：类型「暂无卡点」= 不生成（11-01 答复 #5；服务端 沟通卡点 同一条规则）。
@@ -115,6 +115,7 @@ const 主区格 = new Set(["customerId", "projectId", "type", "initiator", "cont
 
 type Rec = {
   id?: string;
+  /** 写入时间（T-1384）：改已有的，框里那句按它判，和服务端一致 */ createdAt?: string | null;
   type?: string;
   /** 企业版沟通方式（10-31）：编辑时带上，下拉摆它 */
   method?: string | null;
@@ -276,16 +277,16 @@ export default function FollowUpForm({
     不是组员、项目在公海、类型是待办 / 提醒，都照旧走 saveFollowUp
   */
   const 要须知 = open && !!projects && !record?.id;
-  const [须知存, set须知存] = useState<{ id: string; r: 项目沟通须知结果 } | null>(null);
+  const [须知存, set须知存] = useState<{ id: string; r: 项目沟通须知结果 } | null>(null), [重读次, set重读次] = useState(0);
   useEffect(() => {
     if (!要须知 || !projectId) return;
     let 作废 = false;
     项目沟通须知(projectId).then(
       (r) => { if (!作废) set须知存({ id: projectId, r }); },
-      () => { if (!作废) set须知存({ id: projectId, r: { ok: false, error: "" } }); },
+      () => { if (!作废) set须知存((旧) => (旧?.id === projectId && 旧.r.ok ? 旧 : { id: projectId, r: { ok: false, error: "" } })); },
     );
     return () => { 作废 = true; };
-  }, [要须知, projectId]);
+  }, [要须知, projectId, 重读次]);
   const 须知r = 须知存 && 须知存.id === projectId ? 须知存.r : null;
   /** 还在问：先别让保存，免得走错路 */
   const 须知问着 = 要须知 && !!projectId && !须知r;
@@ -413,10 +414,11 @@ export default function FollowUpForm({
     set刚建(null);
     set更多开(null);
     set卡点(空卡点);
-    set附件们([]);
+    set附件们([]); 顺.清();
     set速记错(null); set存后(null);
     set停下看(false); 问联系人.清();
   }
+  const 顺 = useNoReach({ 键: projectId, 须知: !record?.id && 项目模式 ? 须知?.没联系上 : null, 重读: () => set重读次((n) => n + 1), 有凭据: !!录音.id || !!(附件of(附件们).录音通话 || 附件of(附件们).图片), 有通话记录: !录音.id && !!附件of(附件们).通话记录, 下一步: { 读: () => (form.getFieldValue("下一步") as string | undefined) ?? "", 写: (v) => { form.setFieldsValue({ 下一步: v }); 改了收错(); 记改(); } } });
   /*
     点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）。
     同一位客户的「新建跟进」是同一个弹窗；跟进页上挑人的，客户、联系人、商机不进草稿（下次重新挑）。
@@ -613,8 +615,8 @@ export default function FollowUpForm({
     if (有错.current) set停下看(true);
     else 做收尾();
   }
-  function 存后说(话们: { 话: string; 错?: boolean }[], 字 = "已记下") {
-    有错.current = 话们.some((x) => x.错);
+  function 存后说(话们: { 话: string; 错?: boolean; 留?: boolean }[], 字 = "已记下") {
+    有错.current = 话们.some((x) => x.错 || x.留);
     set存后(话们.length ? 话们 : null);
     set成了字(字);
   }
@@ -644,7 +646,7 @@ export default function FollowUpForm({
           // 原因只写在表单下方（下面 csq-err），保存键上不再浮同一句（SaveButton 原因在别处）
           return { ok: false, error: 锁 };
         }
-        拒.落(r.error);
+        if (!顺.收错(r.error)) 拒.落(r.error);
       }
       return r;
     } catch (error) {
@@ -817,7 +819,7 @@ export default function FollowUpForm({
     if (须知.卡点默认 && 卡点.type !== "暂无卡点" && !卡点.reasons.length) return { ok: false, error: 缺原因话 };
     // 标题、另选的联系人、状态、时长、参与人随这一次一起交（服务端 认沟通额外），不再事后拿 saveFollowUp 补——普通成员不能改沟通了（M-权限-09）
     const 参 = 沟通.带号({
-      录音id: 录音.id, type: v.type, method: 对得上的方式(v.type, v.method), initiator: v.initiator ?? null, content: v.content ?? "", occurredAt: v.occurredAt.toISOString(),
+      ...顺.入参(), 录音id: 录音.id, type: v.type, method: 对得上的方式(v.type, v.method), initiator: v.initiator ?? null, content: v.content ?? "", occurredAt: v.occurredAt.toISOString(),
       阶段: 须知.phase,
       下一步: v.下一步, 下一步时间: v.下一步时间 ? v.下一步时间.format("YYYY-MM-DD HH:mm") : null,
       额外: {
@@ -829,13 +831,14 @@ export default function FollowUpForm({
     if (!r.ok) return { ...r, error: "error" in r && r.error ? r.error : "没记上，请刷新后重试" };
     // 同项目详情的出口：沟通已存好，再异步请「补画像」建议卡（售后回访这条路不走这里）
     守.存好了(); 草稿停.current = true; if ("已认回" in r && !附件们.length) router.refresh(); // 沟通已记下：之后断网也不再记一遍
-    请画像建议(v.projectId, r.followUpId);
+    请画像建议(v.projectId, r.followUpId); 请拒绝提示(r.followUpId, v.content);
     const 没存上: string[] = [];
-    if (附件们.length && r.followUpId) await 传附件们(r.followUpId);
+    let 欠 = false;
+    if (附件们.length && r.followUpId) 欠 = await 传附件们(r.followUpId);
     else if (附件们.length) router.refresh();
     const 步们: 后步[] = 只读 ? [] : [
-      ...(extras?.tasks.filter((x) => x.checked) ?? []).map((t, i) => ({ 类: "待办", 做: () => saveTask({ customerId: 谁, title: t.title, dueAt: t.dueAt, 提交号: `${参.提交号}-t${i}` }) })),
-      ...(extras?.plan?.checked ? [{ 类: "下次计划", 做: ((p) => () => savePlan({ customerId: 谁, subject: p.subject, plannedAt: p.plannedAt, method: p.method, 提交号: `${参.提交号}-p` }))(extras.plan) }] : []),
+      ...(extras?.tasks.filter((x) => x.checked) ?? []).map((t, i) => ({ 类: "待办", 做: () => saveTask({ customerId: 谁, title: t.title, dueAt: t.dueAt, tagProjectId: v.projectId ?? null, 项目带的: true, 提交号: `${参.提交号}-t${i}` }) })),
+      ...(extras?.plan?.checked ? [{ 类: "下次计划", 做: ((p) => () => savePlan({ customerId: 谁, subject: p.subject, plannedAt: p.plannedAt, method: p.method, tagProjectId: v.projectId ?? null, 项目带的: true, 提交号: `${参.提交号}-p` }))(extras.plan) }] : []),
       ...(要收口 ? [{ 类: "完成计划", 做: () => completePlan(要收口.id) }] : []),
     ];
     return 沟通.做后步(步们, (没成) => {
@@ -844,7 +847,8 @@ export default function FollowUpForm({
     if (!只读 && (要收口 || extras?.tasks.some((x) => x.checked))) void window.desktopReminders?.刷新();
     resetAi(true);
     // 顺带的几件就地说在框里（不弹顶部提示）；有没成的（错）框停下来，看完点「知道了」
-    const 话们: { 话: string; 错?: boolean }[] = [];
+    const 话们: { 话: string; 错?: boolean; 留?: boolean }[] = [];
+    const 顺话 = 顺.回执(r, !欠); if (顺话) 话们.push({ 话: 顺话, 留: true });
     if (没存上.length) 话们.push({ 话: `沟通已记下，${没存上.join("、")}没存上，请到记录页补一下`, 错: true });
     if ("卡点" in r && r.卡点) 话们.push({ 话: `已生成卡点 ${r.卡点}` });
     if ("卡点没发" in r && r.卡点没发) 话们.push({ 话: `沟通记下了，卡点没生成：${r.卡点没发}`, 错: true });
@@ -868,12 +872,12 @@ export default function FollowUpForm({
     AI 解析过的同样只量框里最后的内容，同服务端
   */
   const 意义话 = record?.id && 内容没动不说({ 新内容: 内容, 旧内容: record.content, 旧类型: record.type, 新类型: type }) ? null
-    : 意义话of({ 内容, 类型: type, 标题: record?.title, 附件: 附件of(附件们) }, 判定);
+    : 意义话of({ 内容, 类型: type, 写入: record?.createdAt, 标题: record?.title, 附件: 附件of(附件们), 没联系上: 顺.勾 }, 判定); const 没通短 = 意义话 === 没联系上短句话;
   // E-843：新记的沟通下面再挂实时状态条（拦的那句 + 状态条并存）；改已有的不挂
   // E-843：状态条与固化逐字一致——新记一条沟通时问一次同客户上一条（打开 / 换客户），之后本地比
   const 复制 = useSameCustomerCopy(读同客户上一条, customerId, 内容, open && !record?.id);
-  const 同因 = !!意义话 && !record?.id && 拦与状态同因(内容, type, 判定, 附件of(附件们), record?.title, 复制);
-  const 状态条 = !record?.id && 首条状态条要出(内容, type, 附件of(附件们)) ? <首条状态条 内容={内容} 类型={type} 判定={判定} 附件={附件of(附件们)} 并存={!!意义话 && !同因} 同因拦={同因} 复制={复制} /> : null;
+  const 同因 = !没通短 && !!意义话 && !record?.id && 拦与状态同因(内容, type, 判定, 附件of(附件们), record?.title, 复制);
+  const 状态条 = !没通短 && !record?.id && 首条状态条要出(内容, type, 附件of(附件们)) ? <首条状态条 内容={内容} 类型={type} 判定={判定} 附件={附件of(附件们)} 并存={!!意义话 && !同因} 同因拦={同因} 复制={复制} /> : null;
   // K-03：新建沟通挂了附件（录音 / 聊天记录文件 / 截图）文字可空；没挂附件仍必填；服务端 saveFollowUp 同口径
   const 内容可空 = !record?.id && (附件们.some((f) => !是原文件(f)) || !!录音.id) && !不算沟通的类型.includes(type); const 内容缺话 = 附件们.some(是原文件) ? 只有原文话 : "请填写沟通内容";
   const 内容提示 = 意义话 || 状态条 ? <>{意义话 && !同因 && <MeaningNote 话={意义话} />}{状态条}</> : undefined;
@@ -993,7 +997,7 @@ export default function FollowUpForm({
       ] : [
         !是缺手机号(拒.总错) && 拒.总错行, 问联系人.框,
         <Button key="取消" onClick={关或收尾}>取消</Button>, 跳过 && <Button key="跳过" loading={跳着} onClick={跳过}>先不填，下一位</Button>,
-        <SaveButton key="存" 做={保存} disabled={须知问着 || !!不能改} title={不能改 ?? undefined} 已保存={成了字} 成了={存成了} 收错={收错} 原因在别处={(因) => 是没填好话(因) || 因 === 锁话.current || 拒.原因在别处(因)}>保存</SaveButton>,
+        <SaveButton key="存" 做={保存} disabled={须知问着 || !!不能改} title={不能改 ?? undefined} 已保存={成了字} 成了={存成了} 收错={收错} 原因在别处={(因) => 是没填好话(因) || 顺.是时间错(因) || 因 === 锁话.current || 拒.原因在别处(因)}>保存</SaveButton>,
       ]}
       width={640}
       destroyOnHidden
@@ -1083,6 +1087,7 @@ export default function FollowUpForm({
               </Form.Item>
             </Col>
             </>)}
+            {顺.须知 && <Col span={24} className="nr-col"><NoReachField 顺={顺} /></Col>}
             <Col span={24}>
               <Form.Item label="截图 / 录音" extra="可不传，保存后挂在这条沟通上；也可以直接粘贴截图">
                 <选沟通附件 文件们={附件们} on改={(x) => { set附件们(x); 改了收错(); 记改(); if (form.getFieldError("content").length) window.setTimeout(() => void form.validateFields(["content"]).catch(() => {}), 0); }} />

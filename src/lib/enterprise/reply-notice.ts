@@ -33,6 +33,7 @@ import { 有内容的沟通, type 判定词表, type 沟通附件 } from "./tri-
 import { 同号节点 } from "./same-number-collab";
 import { 同号标题 } from "./same-number-mark";
 import { 读占位词, 分段查, 读沟通附件们 } from "./tri-state-db";
+import { 没联系上的沟通 } from "./no-reach";
 export { 读沟通附件们 };
 import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
 import { 北京墙钟转时刻, 时刻转北京墙钟, 指定回复文字, 短时刻, 截止钟点话 } from "@/lib/project/time-fields";
@@ -115,7 +116,7 @@ export function 是有效沟通(
  * 且按 是有效沟通 判（跟进任务 / 提醒、同号标题也不算，和按分配、之前跟过同一套）；
  * 本文件自己的提醒、首页待办不传，照旧谁记的都算、只排同号节点和建档首条（withProjectCreate，客户口径：建档首条无论字数一律不算已跟进）
  */
-export async function 已回复的(们: readonly (两格 & { id: string; ownerId?: string; 项目?: string; 只认负责人?: boolean })[], 只认负责人 = false): Promise<Set<string>> {
+export async function 已回复的(们: readonly (两格 & { id: string; ownerId?: string; 项目?: string; 只认负责人?: boolean; /** 按有效沟通判，但谁记的都算 */ 谁记都算?: boolean })[], 只认负责人 = false): Promise<Set<string>> {
   if (!们.length) return new Set();
   const 最早 = new Date(Math.min(...们.map((p) => 回复提醒时刻(p)!.getTime())));
   const [挂的, 词] = await Promise.all([
@@ -125,14 +126,14 @@ export async function 已回复的(们: readonly (两格 & { id: string; ownerId
     })),
     读占位词(),
   ]);
-  const 附件们 = await 读沟通附件们(挂的.map((f) => f.followUp.id), 词);
+  const [附件们, 没通] = await Promise.all([读沟通附件们(挂的.map((f) => f.followUp.id), 词), 没联系上的沟通(挂的.map((f) => f.followUp.id))]);
   // node 的否定放内存滤：大 IN 带否定 Prisma 6 拆不开、报 P2029
   return new Set(们.filter((p) => {
     const 提 = 回复提醒时刻(p)!.getTime();
     const 严 = p.只认负责人 ?? 只认负责人;
     return 挂的.some((f) => f.projectId === (p.项目 ?? p.id) && f.node !== 同号节点 && f.followUp.createdAt.getTime() >= 提
       && (严
-        ? !!p.ownerId && f.followUp.ownerId === p.ownerId && 是有效沟通({ ...f.followUp, 附件: 附件们.get(f.followUp.id) }, f.node, 词)
+        ? (p.谁记都算 || (!!p.ownerId && f.followUp.ownerId === p.ownerId)) && !没通.has(f.followUp.id) && 是有效沟通({ ...f.followUp, 附件: 附件们.get(f.followUp.id) }, f.node, 词)
         : 有内容的沟通(f.followUp.content, { 占位词: 词, 重复上一条: !!f.followUp.dup, 写入: f.followUp.createdAt, 附件: 附件们.get(f.followUp.id) })));
   }).map((p) => p.id));
 }

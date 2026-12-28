@@ -7,7 +7,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 节点序号, 字典of, 是阶段, 本套位置, 同名们, type 位置 } from "./nodes";
+import { 节点序号, 是往前推, 字典of, 是阶段, 本套位置, 同名们, type 位置 } from "./nodes";
 import type { 组织规则 } from "./org-rules";
 import { 必填叫法 } from "./required";
 
@@ -51,7 +51,7 @@ export async function 企业版推进关(tx: Prisma.TransactionClient, p: 位置
   // 有结局的改回到后面的节点也照拦（11-03 A5-1）；结局本身不归这里管（到.result 有值不算往前推）
   if (!企业版() || 到.result) return null;
   const 字典 = 字典of(true);
-  if (节点序号(到, 字典) <= 节点序号(p, 字典)) return null;
+  if (!是往前推(到, p, 字典)) return null;
   // 库里存着旧名的项目（企业版 10-31 改名）先对到新名；沟通挂的节点新旧名都算
   const 节 = 本套位置(p, 字典).node;
   if (规则?.阶段.前两节点要沟通 && 要沟通的节点().includes(节)) {

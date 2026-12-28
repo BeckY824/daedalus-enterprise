@@ -16,21 +16,23 @@ type Tx = Prisma.TransactionClient;
 
 export const 项目列 = { id: true, name: true, ownerId: true, pooledAt: true, deletedAt: true, phase: true, node: true, signDate: true, currency: true, ...合同格列 } as const;
 
-/** 这一单现在该收多少（按币种）和取自哪；行们 null = 没填；"平台单" = 不分阶段 */
+/** 这一单现在该收多少（按币种）和取自哪；行们 null = 没填；"平台单" = 不分阶段。合同全废 = 有过合同行、一份生效的都没有：应收按 0（T-1289） */
 export async function 读应收(tx: Tx, projectId: string, 不算结算 = false, 不算减款 = false) {
   const 结算开 = 结算开着() && !不算结算;
-  const [p, f, 全合同] = await Promise.all([
+  const [p, f, 合同行] = await Promise.all([
     tx.project.findUnique({ where: { id: projectId }, select: { currency: true, ...合同格列, ...(结算开 ? { settleAmount: true, settleCurrency: true, settleStatus: true } : {}) } }),
     tx.entProjectFinance.findUnique({ where: { projectId } }),
-    多合同开着() ? tx.entProjectContract.findMany({ where: { projectId, status: "生效" }, select: { amount: true, currency: true } }) : Promise.resolve([]),
+    多合同开着() ? tx.entProjectContract.findMany({ where: { projectId }, select: { amount: true, currency: true, status: true } }) : Promise.resolve([]),
   ]);
   if (!p) return null;
   if (f?.platformOrder) return "平台单";
+  const 全合同 = 合同行.filter((c) => c.status === "生效");
   const 合同们 = 不算减款 ? 全合同.filter((c) => c.amount >= 0) : 全合同;
   const s = p as { settleAmount?: number | null; settleCurrency?: string | null; settleStatus?: string | null };
   const 格 = 取项目合同金额(p).数;
   // 原币们 = 结算前这一单是按哪些币签的
-  const 原币们 = 合同们.length ? 合同们.map((c) => c.currency) : 格 == null ? [] : [合同格币种(p)];
+  const 签过 = 全合同.length ? 合同们 : 合同行; // 全作废：按作废掉的那几种币
+  const 原币们 = 签过.length ? 签过.map((c) => c.currency) : 格 == null ? [] : [合同格币种(p)];
   const 算 = 应收of({
     取消: f?.cancelStatus ? { 已核: f.cancelStatus === "已核", 留下分: f.cancelKeepAmount == null ? null : 分(f.cancelKeepAmount), 币种: f.cancelKeepCurrency || 合同格币种(p) } : null,
     结算: 结算开 && s.settleStatus === "已确认" ? { 已确认: true, 金额分: s.settleAmount == null ? null : 分(s.settleAmount), 币种: s.settleCurrency || p.currency } : null,
@@ -38,9 +40,12 @@ export async function 读应收(tx: Tx, projectId: string, 不算结算 = false,
     项目合同金额: 格 == null ? null : { 金额分: 分(格), 币种: 合同格币种(p) },
     订单确认: f?.orderConfirmAt && f.orderAmount != null ? { 金额分: 分(f.orderAmount), 币种: f.orderCurrency || p.currency } : null,
   });
+  // 合同作废到重签之间不回落到项目上那格；取消已核、结算已确认的照它们的数
+  const 合同全废 = !!合同行.length && !全合同.length && 算.来源 !== "取消" && 算.来源 !== "结算";
+  if (合同全废) return { 原币们, 来源: "合同" as const, 混: false, 合同全废, 减币们: new Set<string>(), 行们: [...new Set(原币们)].map((币种) => ({ 币种, 分: 0 })) };
   // 唯一一处规整负数应收：减款和合同不是一种币的旧单当「算不出」并带 混 标记；只剩减款的按 0
   const 数们 = 算.行们?.map((x) => x.分) ?? [], 混 = 减款混币(数们);
-  return { 原币们, 来源: 算.来源, 混, 减币们: new Set(全合同.filter((c) => c.amount < 0).map((c) => c.currency)), 行们: 混 ? null : 算.行们?.map((x) => ({ 币种: x.币种, 分: Math.max(0, x.分) })) ?? null };
+  return { 原币们, 来源: 算.来源, 混, 合同全废, 减币们: new Set(全合同.filter((c) => c.amount < 0).map((c) => c.currency)), 行们: 混 ? null : 算.行们?.map((x) => ({ 币种: x.币种, 分: Math.max(0, x.分) })) ?? null };
 }
 
 /** 老单（开通前赢单）。一单定了就不再变，进事务前取 */
@@ -58,7 +63,7 @@ export async function 启用后(tx: Tx, projectId: string, 应收: Exclude<Await
   const 份 = 拆老单({ 应收: 应收.行们, 来源: 应收.来源, 变更们, 到账们: [], 退款们: [], 已取消: 应收.来源 === "取消", 赢单汇率: Object.fromEntries(汇.map((x) => [x.currency, x.rate])) });
   const 历史 = 份.历史未核.应收 ?? [];
   // 原来没填金额：整单数全是打开后加出来的（从没减过、原来那份算出来是 0）。不当 0，原来那份的多收不算
-  const 原没填 = 应收.来源 !== "结算" && 应收.来源 !== "取消" && 历史.every((r) => !r.分) && !变更们.some((r) => r.分 < 0);
+  const 原没填 = !应收.合同全废 && 应收.来源 !== "结算" && 应收.来源 !== "取消" && 历史.every((r) => !r.分) && !变更们.some((r) => r.分 < 0);
   return { 原没填, 历史, 行们: 份.段应收.filter((r) => r.分 > 0), 结币: 应收.来源 === "结算" ? 应收.行们![0].币种 : null, 加过: 变.some((c) => (c.newAmount ?? 0) > (c.oldAmount ?? 0)), 缺汇率: 份.缺汇率.filter((币) => 币 !== "CNY" && !汇.some((x) => x.currency === 币 && x.rate)) };
 }
 

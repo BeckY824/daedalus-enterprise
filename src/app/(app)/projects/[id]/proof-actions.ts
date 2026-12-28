@@ -23,7 +23,7 @@ function 刷新(projectId: string) {
   revalidatePath("/invoicing");
 }
 
-type 发票提交 = { amount?: number | null; currency?: string; invoiceDate?: string | null; invoiceNo?: string; orderCount?: number | null; invoiceTotal?: number | null; red?: boolean; crossChecked?: string; /** 财务板块开着：对上哪张开票申请 */ askId?: string; /** 只有改发票用：改金额的原因、打开表单时看到的旧金额 */ amountReason?: string; prevAmount?: number | null; prevCurrency?: string; prevInvoiceTotal?: number | null };
+type 发票提交 = { amount?: number | null; currency?: string; invoiceDate?: string | null; invoiceNo?: string; orderCount?: number | null; invoiceTotal?: number | null; red?: boolean; crossChecked?: string; /** 问过「原票已作废」之后照记 */ redChecked?: boolean; /** 财务板块开着：对上哪张开票申请 */ askId?: string; /** 只有改发票用：改金额的原因、打开表单时看到的旧金额 */ amountReason?: string; prevAmount?: number | null; prevCurrency?: string; prevInvoiceTotal?: number | null };
 const 原因of = (x: unknown) => (typeof x === "string" ? x.trim().slice(0, 撤销原因上限) : "");
 
 export async function 建发票Action(projectId: string, x: 发票提交) {
@@ -44,12 +44,12 @@ export async function 改发票Action(invoiceId: string, x: 发票提交) {
   } catch (e) { return 不在了(e); }
 }
 
-export async function 作废发票Action(invoiceId: string, 原因: string) {
+export async function 作废发票Action(invoiceId: string, 原因: string, 照记?: boolean) {
   try {
     const me = await requireUser();
     const 因 = 原因of(原因);
     if (!因) return { ok: false as const, error: 作废要原因话 };
-    const r = await 作废发票(me, invoiceId, 因, new Date(), true);
+    const r = await 作废发票(me, invoiceId, 因, new Date(), true, 照记 === true);
     if (r.ok) 刷新(r.projectId);
     return r.ok ? { ok: true as const, ...(r.提醒 ? { 提醒: r.提醒 } : {}) } : r;
   } catch (e) { return 不在了(e); }

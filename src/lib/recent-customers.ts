@@ -31,5 +31,5 @@ export function 记最近客户(store: 存, userId: string, customerId: string):
 export function 详情页客户id(pathname: string | null): string | null {
   const m = /^\/customers\/([^/]+)\/?$/.exec(pathname ?? "");
   if (!m) return null;
-  return ["dupes", "new", "import"].includes(m[1]) ? null : m[1];
+  return ["dupes", "new", "import", "merge-requests", "important-days"].includes(m[1]) ? null : m[1];
 }

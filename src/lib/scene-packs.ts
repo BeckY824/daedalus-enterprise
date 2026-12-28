@@ -34,11 +34,13 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   lead_giveup: 值(false, true, true), // E-827：强管控也开，同协同档（Even 12-04 认）
   market_review: 值(false, true, true),
   block_meaningless: 值(false, true, true),
+  short_judge: 值(undefined, undefined, undefined), // 由人单独打开，不进场景包（T-1384）
   wa_need_phone: 值(undefined, undefined, undefined), // 到日子由人打开，不进场景包
   quiet_hours: 值(true, true, true),
   weekend_clock: 值(undefined, undefined, undefined), // 上线前先告诉 Even、通知全员，再单独打开，不进场景包（1213A-69）
   share_confirm: 值(undefined, undefined, undefined), // 上线前先告诉 Even、通知全员，再单独打开，不进场景包（1213A-H10）
   return_judge: 值(undefined, undefined, undefined), // Even 定默认不启用、启用前按她定的做，不进场景包（T-0853）
+  no_reach: 值(undefined, undefined, undefined), // 默认关、由人单独打开，不进场景包（T-1372）
   node_advance: 值(false, true, true), // 范围见下面 包节点范围
   first_two: 值(false, false, true),
   hide_nurture: 值(undefined, undefined, undefined), // 要开之前先发清单给 Even、确认后才挪，客户亲手开
@@ -71,6 +73,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   attach_usage: 值(undefined, undefined, undefined), // 附件占比：新功能，系统管理员只读统计，不入包
   onboarding_guide: 值(undefined, undefined, undefined), // 场景引导：新功能，客户亲手开，不入包
   dedup_trace_card: 值(undefined, undefined, undefined), // 查重留痕卡：新功能，客户亲手开，不入包
+  prebrief_push: 值(undefined, undefined, undefined), // 见面提醒（付费，T-0738）：新功能，上线由总控写开关，不入包
   stop_clock: 值(undefined, undefined, undefined), // 按人停表总开关：新功能，上线由系统管理员在设置里手开（T-0701），不入包
   receive_calendar: 值(undefined, undefined, undefined), // 接收日历（付费）：新功能，上线由总控写开关，不入包
   auto_assign: 值(undefined, undefined, undefined), // 自动分配（付费）：能力键 auto-assign 本来就在包的能力那一半里，开关这一半不重复写

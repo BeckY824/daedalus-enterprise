@@ -4,6 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser, 岗位登录人 } from "@/lib/auth";
 import * as 库 from "@/lib/project/finance-board/shipment-db";
+import { 撤销备好 } from "@/lib/project/finance-board/shipment-unready";
 
 async function 做<T>(projectId: string | null, fn: (me: 库.发货操作人) => Promise<T>, 认人 = requireUser): Promise<T> {
   const r = await fn(await 认人());
@@ -25,6 +26,7 @@ export async function 请代办动作(projectId: string, id: string) { return �
 export async function 填自提时间动作(projectId: string, id: string, x: { pickupAt: string; note?: string }) { return 做(projectId, (me) => 库.填自提时间(me, id, x)); }
 export async function 签收动作(projectId: string, id: string) { return 做(projectId, (me) => 库.签收(me, id)); }
 export async function 货已备好动作(id: string, version: string) { return 做(null, (me) => 库.货已备好(me, id, version), 岗位也认); }
+export async function 撤销备好动作(id: string, version: string) { return 做(null, (me) => 撤销备好(me, id, version), 岗位也认); }
 export async function 安排发车动作(id: string, x: { pickupAt: string; note?: string; trackingNo?: string; overwrite?: boolean; 看过安排?: string }) { return 做(null, (me) => 库.安排发运(me, id, x), 岗位也认); }
 export async function 点已发货动作(id: string, x: { trackingNo?: string; overwrite?: boolean; 看过单号?: string }) { return 做(null, (me) => 库.点已发货(me, id, x), 岗位也认); }
 export async function 放行摆数动作(projectId: string) { return 库.放行摆数(await requireUser(), projectId); }

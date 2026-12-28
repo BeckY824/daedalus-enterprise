@@ -48,6 +48,8 @@ export const 同步表 = [
 export const 不同步表 = [
   // 公海认领评级（T-1176）：企业版一台服务器，算出来的和领取时的留底都不同步
   "CustomerPoolRating", "CustomerPoolRatingClaim",
+  // AI 建议卡只落一次的记号（T-1361）：企业版一台服务器
+  "EntAiCardOnce",
   "AiConversation", "AiMessage", "AiProject", "ImportBatch", "ImportRow", "WorkspaceAccount",
   // 客户编号计数（11-17 客户抬头 PR-1，迁移 147）：企业版一台服务器上发号，不走团队同步
   "CustomerNoSeq",
@@ -158,6 +160,8 @@ export const 不同步表 = [
   "EntLegacyTransfer",
   // 手填原因的类别（T-1041，迁移 20261224100000）：同上；归类和确认只在这台服务器上做
   "EntReasonClass",
+  // 首次跟进「没联系上」记录（T-1372，迁移 20261227100000）：同上；计时只在这台服务器上
+  "EntNoReach",
   // 删除申请（T-1025，迁移 20261224110000）：同上；只在这台服务器上处理
   "EntDeleteRequest",
   // 项目进程（T-0727）：随项目模式先只在本机
@@ -260,6 +264,8 @@ export const 指向人的列: [string, string][] = [
   ["EntBlockerLog", "toUserId"],
   // 企业版站内通知（2026-11-01）：不建外键
   ["EntNotice", "userId"],
+  // AI 建议卡只落一次库的记号（T-1361）：不建外键
+  ["EntAiCardOnce", "userId"],
   // 企业版撞号台账（2026-11-10）：查询人、命中负责人，不建外键
   ["EntDupeHit", "userId"],
   ["EntDupeHit", "ownerId"],
@@ -389,6 +395,7 @@ export const 指向人的列: [string, string][] = [
   ["EntLeadQuota", "setById"],
   // 企业版提成（2026-10-26）：不建外键
   ["EntCommission", "updatedById"],
+  ["EntCommission", "fixedOwnerId"],
   ["EntCommissionSplit", "userId"],
   ["EntCommissionSplit", "setById"],
   // 企业版「交接中」（2026-10-26）：不建外键
@@ -437,6 +444,8 @@ export const 指向人的列: [string, string][] = [
   // 手填原因的类别（T-1041）：写原因的人、改类别的人；不建外键
   ["EntReasonClass", "authorId"],
   ["EntReasonClass", "editedById"],
+  // 没联系上记录（T-1372）：记的时候的负责人；不建外键
+  ["EntNoReach", "ownerId"],
   // 删除申请（T-1025）：申请人、处理的人；不建外键
   ["EntProjectNote", "ownerId"],
   ["EntDeleteRequest", "byUserId"],

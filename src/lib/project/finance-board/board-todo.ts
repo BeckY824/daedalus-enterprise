@@ -18,15 +18,20 @@ import { 启用时间 } from "./settings";
 import { 待核取消们 } from "./cancel-pending";
 import { 财务板块开着 } from "./switch";
 import { 发货停了 } from "./shipment-gate";
+import { 丢了 } from "./change-guard";
 import { 放行摆数们, type 放行数 } from "./shipment-db";
 import { 内容版本 } from "./content-version";
 import { 待填底价们 } from "./price-ask";
+import { 结算开着 } from "@/lib/project/settle-switch";
 import { 打得开项目的, 改直达链接们 } from "../customer-detail-direct";
 import { 能填参考底价 } from "./price-rules";
 import { 合同格列, 合同格币种, type 项目合同格 } from "@/lib/project/order-amount";
 import { 取项目合同金额 } from "@/lib/project/contracts";
 import { 读待开申请们, type 待开行 } from "./invoice-ask-db";
 import { 变更状态们, 退款状态们, 发货状态们, type 变更状态 } from "./states";
+
+/** 打开以后点了结清、结算还没确认的；清单和面板共用 */
+export const 待结算条件 = (打开: Date) => ({ deletedAt: null, result: { in: ["交付结清", "成功交付"] }, closedAt: { gte: 打开 }, OR: [{ settleStatus: null }, { settleStatus: { not: "已确认" } }] });
 
 export const 待办类们 = ["放行", "底价", "到账", "退款", "合同", "开票", "取消", "结算"] as const;
 export type 待办类 = (typeof 待办类们)[number];
@@ -53,7 +58,7 @@ export type 待办行 = {
 export type 放行行 = 待办行 & { projectId: string; 版本: string; 期望日: string | null; 数: 放行数 | null; 默认追款人: string; 默认币: string };
 export type 到账行 = 待办行 & { 付款方: string | null; 到账日: string; 凭证: { id: string; name: string }[]; 凭证退回过: boolean; 平台单: boolean; 汇率待补?: boolean; 补汇率链?: string };
 /** 申请金额 / 申请币种：只有待重审（金额 是签回的数）且存了原申请数才带 */
-export type 合同行 = 待办行 & { projectId: string; 看到的: 变更状态; 自己提: boolean; 种类?: string; 申请金额?: number | null; 申请币种?: string | null };
+export type 合同行 = 待办行 & { projectId: string; 看到的: 变更状态; 自己提: boolean; 丢单?: true; 种类?: string; 申请金额?: number | null; 申请币种?: string | null };
 
 export type 财务待办数据 = {
   放行: 放行行[];
@@ -100,7 +105,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
       // 打开以后点了结清、结算还没确认的（不分新老单）；打开前就结清的不列
       打开
         ? prisma.project.findMany({
-          where: { deletedAt: null, result: { in: ["交付结清", "成功交付"] }, closedAt: { gte: 打开 }, OR: [{ settleStatus: null }, { settleStatus: { not: "已确认" } }] },
+          where: 待结算条件(打开),
           select: { id: true, ...项目选.select, closedAt: true, settleStatus: true, settleAmount: true, settleCurrency: true, settleById: true },
         })
         : [],
@@ -176,18 +181,26 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
         ...(重审 && r.askedAmount !== null && { 申请金额: r.askedAmount, 申请币种: r.askedCurrency ?? r.oldCurrency }),
         提人: 谁提(r.byUserId), 天: 天数(起, 现在), 附注: [重审 ? "签回金额不同" : r.kind, r.reason].filter(Boolean).join(" · "),
         看到的: r.status as 变更状态, 能办: r.byUserId !== me.id, 自己提: r.byUserId === me.id, 种类: r.kind,
+        ...(丢了(r.project) && { 丢单: true as const }),
       };
     })).map(({ 起: _, ...r }): 合同行 => r);
 
+    // 打不开项目的不摆「打开」；办这一单走面板（公海单办不了）
+    const 开得了 = new Set<string>();
+    for (const p of 取消们) if ((await 照限定(() => 打得开项目的([me.id], p.id))).has(me.id)) 开得了.add(p.id);
     const 取消 = 早的在前(取消们.map((p) => {
       const 起 = p.closedAt ?? 现在;
-      return { 起: 起.getTime(), id: p.id, ...头(p.id, p), ...合同钱(p), 提人: 谁提(p.ownerId), 天: 天数(起, 现在), 能办: false };
+      return { 起: 起.getTime(), id: p.id, ...头(p.id, p), ...(!开得了.has(p.id) && { 链: "" }), ...合同钱(p), 提人: 谁提(p.ownerId), 天: 天数(起, 现在), 能办: !p.pooledAt };
     })).map(({ 起: _, ...r }): 待办行 => r);
 
+    // 打得开项目的照旧从项目页办（入口和字不变）；打不开的在面板里办
+    const 能开 = new Set<string>();
+    for (const p of 结清们) if ((await 照限定(() => 打得开项目的([me.id], p.id))).has(me.id)) 能开.add(p.id);
     const 结算 = 早的在前(结清们.map((p) => ({
       起: p.closedAt!.getTime(), id: p.id, ...头(p.id, p),
       ...(p.settleAmount != null ? { 金额: p.settleAmount, 币种: p.settleCurrency ?? p.currency } : 合同钱(p)),
-      提人: 谁提(p.settleById ?? p.ownerId), 天: 天数(p.closedAt!, 现在), 附注: p.settleStatus === "待确认" ? "结算等确认" : "还没填结算金额", 能办: false,
+      提人: 谁提(p.settleById ?? p.ownerId), 天: 天数(p.closedAt!, 现在), 附注: p.settleStatus === "待确认" ? "结算等确认" : "还没填结算金额",
+      ...(!能开.has(p.id) && { 链: "" }), 能办: !能开.has(p.id) && !p.pooledAt && 结算开着(),
     }))).map(({ 起: _, ...r }): 待办行 => r);
 
     return {

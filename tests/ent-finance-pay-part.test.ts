@@ -84,10 +84,11 @@ describe("登记回款选收哪一样", () => {
   });
 
   it("新单、没加过钱的老单、总开关关着：不分，part 不写", async () => {
+    let 额 = 100; // 每轮不同金额：同客户相近几天同金额会先问一句（T-1390）
     for (const 造 of [() => 造单({ 老: false }), () => 造单({ 加: 0 }), async () => { await 造单(); await 开(false); }]) {
       await 造();
       expect(await 归份()).toBeNull();
-      expect(await 记(100, "新加的")).toMatchObject({ ok: true });
+      expect(await 记(额++, "新加的")).toMatchObject({ ok: true });
       expect(await 归们()).toEqual([null]);
     }
   });

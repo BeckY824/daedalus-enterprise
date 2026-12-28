@@ -19,7 +19,7 @@ type 一条 = { 话: ReactNode; 调: 调; 序: number };
 /** 成功停 2.4 秒、出错 / 提醒停 6 秒；出错带 留着 = 不自己收，点 × 才收（附件没传上） */
 const 停 = { 成: 2400, 错: 6000, 提醒: 6000 } as const;
 
-export type 就地回执 = { success: (话: ReactNode) => void; error: (话: ReactNode, 留着?: boolean) => void; warning: (话: ReactNode) => void; info: (话: ReactNode) => void };
+export type 就地回执 = { success: (话: ReactNode) => void; error: (话: ReactNode, 留着?: boolean) => void; warning: (话: ReactNode, 留着?: boolean) => void; info: (话: ReactNode) => void };
 
 export function useDetailNote(projectId?: string): [就地回执, ReactNode] {
   const [条, set条] = useState<一条 | null>(null);
@@ -36,7 +36,7 @@ export function useDetailNote(projectId?: string): [就地回执, ReactNode] {
   const api = useMemo(() => ({
     success: (话: ReactNode) => 说(话, "成"),
     error: (话: ReactNode, 留着?: boolean) => 说(话, "错", 留着),
-    warning: (话: ReactNode) => 说(话, "提醒"),
+    warning: (话: ReactNode, 留着?: boolean) => 说(话, "提醒", 留着),
     info: (话: ReactNode) => 说(话, "提醒"),
   }), [说]);
   const 节点 = 条 ? (

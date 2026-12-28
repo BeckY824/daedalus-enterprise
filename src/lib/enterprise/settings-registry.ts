@@ -10,6 +10,7 @@ import { 字典种类们, 字典定义 } from "./dict-kinds";
 import { 规则, 规则名们, 规则名话, 规则说明话, type 规则名 } from "./rules-table";
 import { 开关表, type 开关定义 } from "./switch-table";
 import { 规则别名 } from "./settings-rule-alias";
+export { 接收日历项ids, 本版不渲染项 } from "./settings-hidden-items";
 
 export type 设置项 = {
   id: string;
@@ -72,6 +73,7 @@ const 原表: readonly 设置项[] = [
   ...规则设置项们,
   {"id":"profile.name","段":"profile","名":"名字","别名":["姓名","昵称"],"说明":"改自己的显示名","类型":"字段","锚":"profile.name"},
   {"id":"profile.title","段":"profile","名":"职位","别名":["岗位"],"说明":"职位由系统管理员改","类型":"字段","锚":"seg.profile"},
+  {"id":"profile.mcp","段":"profile","名":"接外部 AI 工具","别名":["MCP","钥匙","令牌","Claude","Codex"],"说明":"生成、撤销自己的钥匙","类型":"按钮","锚":"profile.mcp","企业版专属":true},
   {"id":"profile.receive","段":"profile","名":"接收新线索","别名":["接收设置","暂停接收","不接收","本人开关"],"说明":"关了不再分给你，也不能自己去公海领","类型":"开关","锚":"profile.receive","企业版专属":true},
   {"id":"profile.receive_weekend","段":"profile","名":"周末、节假日也接收","别名":["接收设置","周末","节假日","休息日"],"说明":"默认接收；关了周末、节假日不分给你","类型":"开关","锚":"profile.receive_weekend","企业版专属":true},
   {"id":"profile.receive_night","段":"profile","名":"夜间也接收","别名":["接收设置","夜间接收","接收日历"],"说明":"付费档：开 = 夜间也接收、照常计时；关 = 夜间停表（起止以管理员那边的夜间设置为准）","类型":"开关","锚":"profile.receive_night","企业版专属":true},
@@ -96,7 +98,7 @@ const 原表: readonly 设置项[] = [
   {"id":"ai.test","段":"ai","名":"测试连接","别名":["试连"],"说明":"测试 AI 是否通","类型":"按钮","锚":"ai.test"},
   {"id":"ai.balance_low","段":"ai","名":"AI 余额提醒","别名":["余额","积分","充值","提醒"],"说明":"AI 账户余额低于多少积分时提醒","类型":"数字","锚":"ai.balance_low","企业版专属":true},
   {"id":"ai.import_clean","段":"ai","名":"导入 AI 清洗","别名":["让","AI","认一下","认列"],"说明":"导入时让 AI 认表头","类型":"开关","锚":"ai.import_clean"},
-  {"id":"ai.mcp","段":"ai","名":"MCP 接入令牌","别名":["让别的","agent","连进来","令牌"],"说明":"生成、重新生成、关掉接入令牌","类型":"按钮","锚":"ai.mcp"},
+  {"id":"ai.mcp","段":"ai","名":"MCP 接入令牌","别名":["让别的","agent","连进来","令牌"],"说明":"生成、关掉接入令牌；企业版开关、勾人、撤钥匙","类型":"按钮","锚":"ai.mcp"},
   {"id":"ai.usage_report","段":"ai","名":"每人每次 AI 用量","别名":["用量","token","明细","点数"],"说明":"最近 14 天每人每次的 AI 用量表","类型":"表格","锚":"ai.usage_report"},
   {"id":"ai.coach_review","段":"ai","名":"教练点评","别名":["销售教练","点评"],"说明":"AI 点评开关","类型":"开关","锚":"ai.coach_review","企业版专属":true},
   {"id":"asr.switch","段":"ai","名":"录音点评","别名":["录音转文字","腾讯云","语音转文字"],"说明":"录音交给腾讯云转文字","类型":"开关","锚":"asr.switch","企业版专属":true},
@@ -123,6 +125,9 @@ const 原表: readonly 设置项[] = [
   {"id":"business.holiday_date","段":"business","名":"放假日期","别名":["日期","加入"],"说明":"选日期加入","类型":"字段","锚":"business.holiday_date","企业版专属":true,"也在段":["rules"]},
   {"id":"business.holiday_kind","段":"business","名":"放假或补班","别名":["休息","上班"],"说明":"选放假还是补班","类型":"选项","锚":"business.holiday_kind","企业版专属":true,"也在段":["rules"]},
   {"id":"business.holiday_note","段":"business","名":"放假说明","别名":["备注"],"说明":"说明可不写","类型":"字段","锚":"business.holiday_note","企业版专属":true,"也在段":["rules"]},
+  {"id":"business.important_days","段":"business","名":"重要日子提醒","别名":["生日","节假日提醒","祝福","自定义日期"],"说明":"节假日和生日前提醒","类型":"卡片","锚":"business.important_days","企业版专属":true},
+  {"id":"business.important_days_on","段":"business","名":"重要日子提醒总开关","别名":["生日提醒","节日提醒"],"说明":"打开后才发；默认关","类型":"开关","锚":"business.important_days_on","企业版专属":true},
+  {"id":"business.important_days_item","段":"business","名":"重要日子提前几天","别名":["提前天数","联系人生日","自定义日期"],"说明":"每个节日和日期各设提前几天","类型":"字段","锚":"business.important_days_item","企业版专属":true},
   {"id":"business.star_confirmers","段":"business","名":"录音加精确认人","别名":["录音","加精","确认人","话术库","提名"],"说明":"谁能确认录音加精、写成话术","类型":"卡片","锚":"business.star_confirmers","企业版专属":true,"需能力":["script-library","recording-star"]},
   {"id":"business.coach_desk","段":"business","名":"销售管理工作台开关","别名":["教练台","带人","销售管理工作台","主管工作台","教练"],"说明":"打开后销售管理看得到「我带的人」要不要教练；默认关","类型":"开关","锚":"business.coach_desk","企业版专属":true},
   {"id":"business.coach_desk_no_contact_on","段":"business","名":"销售管理工作台触发：没沟通","别名":["教练台","触发条件","没沟通","沟通间隔"],"说明":"7 天没沟通这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_no_contact_on","企业版专属":true},
@@ -145,6 +150,7 @@ const 原表: readonly 设置项[] = [
   {"id":"business.act.skillscorecard4","段":"business","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮（能力打分参与方）","类型":"按钮","锚":"business.act.skillscorecard4","需能力":["skill-score"]},
   {"id":"org.rule.switch","段":"org","名":"组织规则开关","别名":["规则"],"说明":"每条组织规则一个开关","类型":"开关","锚":"org.rule.switch"},
   {"id":"org.rule.lead_giveup_monthly","段":"org","名":"每人每月豁免次数","别名":["豁免","次数","放弃"],"说明":"豁免开着时，每人每月能用几次（1–10）","类型":"输入框","锚":"org.rule.lead_giveup_monthly"},
+  {"id":"org.rule.no_reach_max","段":"org","名":"没联系上顺延次数上限","别名":["没联系上","顺延","次数"],"说明":"首次跟进没联系上最多顺延几次（1–5）","类型":"输入框","锚":"org.rule.no_reach_max"},
   {"id":"org.rule.quiet_hours_start","段":"org","名":"免打扰开始","别名":["免打扰时段","夜间时段","夜里几点开始"],"说明":"夜里从几点起不发超时提醒、不计超时","类型":"下拉","锚":"org.rule.quiet_hours_start"},
   {"id":"org.rule.quiet_hours_end","段":"org","名":"免打扰结束","别名":["免打扰时段","夜间时段","早上几点发提醒","每日汇总时间"],"说明":"早上几点起恢复提醒，每日汇总也在这个时刻发","类型":"下拉","锚":"org.rule.quiet_hours_end"},
   {"id":"org.rule.no_quota","段":"org","名":"不设配额","别名":["配额","不限额"],"说明":"线索分配下不设配额","类型":"开关","锚":"org.rule.no_quota","需能力":["lead-quota"]},
@@ -158,8 +164,8 @@ const 原表: readonly 设置项[] = [
   {"id":"org.switch.coach_scope","段":"org","名":"销售教练只看被设的人","别名":["教练","销售教练","范围","收窄","带哪些人","名单","看全部"],"说明":"开着：给每位销售教练设带哪些人，设了名单的教练只看名单里的人负责的客户和项目，没设的一位也看不到；关着和现在一样","类型":"开关","锚":"org.switch.coach_scope","企业版专属":true},
   {"id":"org.switch.paste_direct_write","段":"org","名":"粘贴聊天自动写跟进","别名":["粘贴","聊天","直写","自动写跟进","首页","微信","聊天记录"],"说明":"首页粘贴聊天认得出客户时直接写成跟进","类型":"开关","锚":"org.switch.paste_direct_write","企业版专属":true},
   {"id":"org.switch.paste_confirm_first","段":"org","名":"写入前确认","别名":["确认卡","先确认","粘贴","直写"],"说明":"粘贴聊天先出确认卡再写","类型":"开关","锚":"org.switch.paste_confirm_first","企业版专属":true},
-  {"id":"org.switch.paste_autofill","段":"org","名":"自动填入字段","别名":["自动填入","项目画像","补画像","字段","只补空"],"说明":"自动写跟进后把聊天里说到的画像字段补进空格","类型":"开关","锚":"org.switch.paste_autofill","企业版专属":true},
-  {"id":"org.switch.paste_autoadvance","段":"org","名":"自动推进","别名":["推进","进程","必填","补画像"],"说明":"自动填入补齐必填后按规则往前推一格","类型":"开关","锚":"org.switch.paste_autoadvance","企业版专属":true},
+  {"id":"org.switch.paste_autofill","段":"org","名":"自动填入字段（付费）","别名":["自动填入","项目画像","补画像","字段","只补空"],"说明":"首页粘贴、飞书转发、手动记沟通后，说到的画像字段填进空格","类型":"开关","锚":"org.switch.paste_autofill","企业版专属":true},
+  {"id":"org.switch.paste_autoadvance","段":"org","名":"自动推进（付费）","别名":["推进","进程","必填","补画像"],"说明":"首页粘贴、飞书转发、手动记沟通后，必填填齐就往前推一格","类型":"开关","锚":"org.switch.paste_autoadvance","企业版专属":true},
   {"id":"org.switch.feishu_inbound","段":"org","名":"飞书消息直写（总入口）","别名":["飞书","消息","直写","入站","机器人","待挑","待确认"],"说明":"飞书消息进待挑页，挑客户后再写","类型":"开关","锚":"org.switch.feishu_inbound","企业版专属":true},
   {"id":"org.switch.script_library","段":"org","名":"话术库","别名":["话术","话术库","场景","首次联系","价格异议","催回复","复购","教练"],"说明":"左栏话术库入口和页面，默认关","类型":"开关","锚":"org.switch.script_library","企业版专属":true},
   {"id":"org.switch.feishu_notice_card","段":"org","名":"飞书提醒带按钮","别名":["飞书","提醒","按钮","卡片","完成","顺延","跟进计划"],"说明":"名单里的人在飞书的跟进到期、逾期提醒上直接点完成或顺延，默认关","类型":"开关","锚":"org.switch.feishu_notice_card","企业版专属":true},
@@ -178,6 +184,7 @@ const 原表: readonly 设置项[] = [
   {"id":"org.switch.dedup_trace_card","段":"org","名":"查重留痕卡","别名":["查重","留痕","重复","客户详情"],"说明":"客户详情多一张只读的查重留痕卡，默认关","类型":"开关","锚":"org.switch.dedup_trace_card","企业版专属":true},
   {"id":"org.switch.stop_clock","段":"org","名":"按人停表","别名":["停表","按人","接收设置","夜间","周末","节假日","请假","暂停计时","超时提醒","转人"],"说明":"按每个人的接收设置停表：他不接收的时段、关掉接收新线索时，分线索、提醒、转人、作废的计时暂停；默认关","类型":"开关","锚":"org.switch.stop_clock","企业版专属":true},
   {"id":"org.switch.receive_calendar","段":"org","名":"接收日历（付费）","别名":["接收","日历","请假","点亮","夜间","周末","节假日","付费","停表"],"说明":"接收设置里多出日历、请假和夜间 / 周末 / 节假日三个时段开关，默认关","类型":"开关","锚":"org.switch.receive_calendar","企业版专属":true},
+  {"id":"org.switch.prebrief_push","段":"org","名":"见面提醒（付费）","别名":["见面","拜访","会前","1小时","跟进计划","战前速览","付费"],"说明":"见面类跟进计划开始前 1 小时提醒本人，没填几点的不发，默认关","类型":"开关","锚":"org.switch.prebrief_push","企业版专属":true},
   {"id":"org.switch.auto_assign","段":"org","名":"自动分配（付费）","别名":["自动分配","指定分配","分配方式","挑人","付费"],"说明":"由系统挑人分线索，关着只能指定分配，默认开","类型":"开关","锚":"org.switch.auto_assign","企业版专属":true},
   {"id":"org.switch.bulk_transfer","段":"org","名":"批量转让（付费）","别名":["批量转让","勾选","一起转","转让给同事","付费"],"说明":"客户列表勾几位一起转，关着只能一位一位转，默认开","类型":"开关","锚":"org.switch.bulk_transfer","企业版专属":true},
   {"id":"org.switch.lead_quota","段":"org","名":"每人每月限额（付费）","别名":["配额","限额","每月","满额","付费"],"说明":"每人每月分几条线索的上限，关着不设上限，默认开","类型":"开关","锚":"org.switch.lead_quota","企业版专属":true},
@@ -370,6 +377,12 @@ const 原表: readonly 设置项[] = [
   {"id":"ai.act.aisettingstab2","段":"ai","名":"删掉这把 Key","别名":[],"说明":"「删掉这把 Key」按钮","类型":"按钮","锚":"ai.act.aisettingstab2"},
   {"id":"ai.act.aisettingstab3","段":"ai","名":"关掉接入","别名":[],"说明":"「关掉接入」按钮","类型":"按钮","锚":"ai.act.aisettingstab3"},
   {"id":"ai.act.aisettingstab4","段":"ai","名":"生成接入令牌","别名":[],"说明":"「生成接入令牌」按钮","类型":"按钮","锚":"ai.act.aisettingstab4"},
+  {"id":"ai.mcp.who","段":"ai","名":"谁能接外部 AI 工具","别名":["开通","MCP","勾人"],"说明":"勾上的人才能生成自己的钥匙","类型":"选项","锚":"ai.mcp.who","企业版专属":true},
+  {"id":"ai.act.mcprevoke","段":"ai","名":"撤销钥匙","别名":[],"说明":"「撤销钥匙」按钮","类型":"按钮","锚":"ai.act.mcprevoke","企业版专属":true},
+  {"id":"profile.act.mcpmake","段":"profile","名":"生成钥匙","别名":[],"说明":"「生成钥匙」按钮","类型":"按钮","锚":"profile.act.mcpmake","企业版专属":true},
+  {"id":"profile.act.mcpremake","段":"profile","名":"重新生成","别名":[],"说明":"「重新生成」按钮","类型":"按钮","锚":"profile.act.mcpremake","企业版专属":true},
+  {"id":"profile.act.mcprevoke","段":"profile","名":"撤销钥匙","别名":[],"说明":"「撤销钥匙」按钮","类型":"按钮","锚":"profile.act.mcprevoke","企业版专属":true},
+  {"id":"profile.act.mcphide","段":"profile","名":"记好了，收起","别名":[],"说明":"「记好了，收起」按钮","类型":"按钮","锚":"profile.act.mcphide","企业版专属":true},
   {"id":"business.act.businesssettingstab1","段":"business","名":"放弃","别名":[],"说明":"「放弃」按钮","类型":"按钮","锚":"business.act.businesssettingstab1"},
   {"id":"business.act.businesssettingstab2","段":"business","名":"恢复默认","别名":[],"说明":"「恢复默认」按钮","类型":"按钮","锚":"business.act.businesssettingstab2"},
   {"id":"enterprise.act.enterpriseimportreport1","段":"enterprise","名":"下载对照表","别名":[],"说明":"「下载对照表」按钮","类型":"按钮","锚":"enterprise.act.enterpriseimportreport1"},
@@ -457,7 +470,7 @@ const 开关对应项: Partial<Record<string, string>> = {
   market_judge: "org.switch.market_judge", pool_by_line: "org.switch.pool_by_line", pool_rating: "org.switch.pool_rating", create_roles: "org.switch.create_roles", coach_scope: "org.switch.coach_scope",
   paste_direct_write: "org.switch.paste_direct_write", paste_confirm_first: "org.switch.paste_confirm_first", paste_autofill: "org.switch.paste_autofill",
   paste_autoadvance: "org.switch.paste_autoadvance", feishu_inbound: "org.switch.feishu_inbound", feishu_notice_card: "org.switch.feishu_notice_card", script_library: "org.switch.script_library",
-  recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt", multi_contract: "org.switch.multi_contract", invoice_ocr: "org.switch.invoice_ocr", payment_fx: "org.switch.payment_fx", finance_board: "org.switch.finance_board", receipt_ocr: "org.switch.receipt_ocr", contract_ocr: "org.switch.contract_ocr", settle_pick: "org.switch.settle_pick", settle_base_off: "org.switch.settle_base_off", attach_usage: "org.switch.attach_usage", onboarding_guide: "org.switch.onboarding_guide", dedup_trace_card: "org.switch.dedup_trace_card", receive_calendar: "org.switch.receive_calendar", auto_assign: "org.switch.auto_assign", bulk_transfer: "org.switch.bulk_transfer", lead_quota: "org.switch.lead_quota", stop_clock: "org.switch.stop_clock",
+  recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt", multi_contract: "org.switch.multi_contract", invoice_ocr: "org.switch.invoice_ocr", payment_fx: "org.switch.payment_fx", finance_board: "org.switch.finance_board", receipt_ocr: "org.switch.receipt_ocr", contract_ocr: "org.switch.contract_ocr", settle_pick: "org.switch.settle_pick", settle_base_off: "org.switch.settle_base_off", attach_usage: "org.switch.attach_usage", onboarding_guide: "org.switch.onboarding_guide", dedup_trace_card: "org.switch.dedup_trace_card", receive_calendar: "org.switch.receive_calendar", prebrief_push: "org.switch.prebrief_push", auto_assign: "org.switch.auto_assign", bulk_transfer: "org.switch.bulk_transfer", lead_quota: "org.switch.lead_quota", stop_clock: "org.switch.stop_clock",
   node_advance: "project.advance.switch", first_two: "project.stage.talk", hide_nurture: "project.stage.hide_nurture",
   push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch",
   tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch", follow_rec: "asr.follow",
@@ -513,22 +526,6 @@ const 只读灰掉段: readonly string[] = ["ai", "business"];
 export const 通用按钮名: readonly string[] = ["取消", "保存", "确定", "确认", "删除", "关闭", "提交", "返回", "编辑", "添加", "新增", "重试", "恢复", "刷新", "知道了", "清空", "重置", "再读一次"];
 
 /** 只开关：只留 类型 = 开关 的项（搜索框旁的「只看开关」筛选，12-07）；词为空时列出全部开关 */
-/** 接收日历里的项（默认收着，搜到 / 带 # 指过来要先展开）；付费项 receive-calendar 关着时整块不渲染 */
-export const 接收日历项ids: readonly string[] = ["profile.receive_night", "profile.receive_cal_weekend", "profile.receive_holiday", "profile.receive_leave_on", "profile.receive_leave_from", "profile.receive_leave_to"];
-
-/**
- * 本版这一页不渲染的项（T-1120）：登记不删，只是别让人搜到。条件和各卡的渲染条件一一对应：
- * 按人停表开着 → 旧的「周末、节假日也接收」那一行不出；接收日历没开 → 日历里的项不出（停表关着时日历也不出）；
- * 导入认列用不了 → AI 接入页那一块不出；企业版没有表单里的「项目模式」开关
- */
-export function 本版不渲染项(条件: { 企业版: boolean; 停表开: boolean; 接收日历开: boolean; 认列可用: boolean }): string[] {
-  return [
-    ...(条件.停表开 ? ["profile.receive_weekend"] : []),
-    ...(条件.停表开 && 条件.接收日历开 ? [] : 接收日历项ids),
-    ...(条件.认列可用 ? [] : ["ai.import_clean"]),
-    ...(条件.企业版 ? ["business.project_mode"] : []),
-  ];
-}
 
 export type 搜设置选项 = {
   /** 本版不渲染的项 id（本版不渲染项 算）；不传 = 不滤 */

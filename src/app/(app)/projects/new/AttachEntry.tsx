@@ -13,7 +13,7 @@ import { Button, Input, Space } from "antd";
 import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
 import type { 撞号露出, 负责人露出 } from "@/lib/enterprise/dupe-ledger";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 录入材料缺的, 材料没填话 } from "@/lib/enterprise/repeat-material";
+import { 录入材料缺的, 材料没填话, 原文上限, 原文超长 } from "@/lib/enterprise/repeat-material";
 import { WhyOff } from "@/components/SchemeC";
 import { 重复咨询去向话 } from "./new-form-state";
 
@@ -31,7 +31,7 @@ export function 我名下入口({ 客户id, 记到 }: { 客户id: string; 记到
   );
 }
 
-/** 名下同名的不止一位：一位一行让人自己选，不替人指到最早那位。们 = 搜得到的几位（带公司、号码），共 = 一共几位 */
+/** 名下同名的不止一位：一位一行让人自己选，不替人指到最早那位。们 = 查重带回的前 20 位（带公司、号码），共 = 一共几位 */
 export function 我名下几位({ 们, 共, 记到 }: { 们: { id: string; name: string; 附注: string | null }[]; 共: number; 记到: (c: { 客户id: string; 客户名: string }) => void }) {
   return (
     <Space orientation="vertical" size={8} data-testid="attach-mine-many">
@@ -39,7 +39,7 @@ export function 我名下几位({ 们, 共, 记到 }: { 们: { id: string; name:
       {们.map((c) => (
         <Space key={c.id} size={8} wrap>
           <Button size="small" onClick={() => 记到({ 客户id: c.id, 客户名: c.name })}>记到这位</Button>
-          <Link href={`/customers/${c.id}`}>{c.附注 || "没有公司和号码"}<LinkPending /></Link>
+          <Link href={`/customers/${c.id}`}>{c.附注 || "打开看这位"}<LinkPending /></Link>
         </Space>
       ))}
       {共 > 们.length && <span className="cr-hint">还有 {共 - 们.length} 位没列出来，请到客户列表里搜</span>}
@@ -93,6 +93,7 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料, �
   // 建档向导：点「是」会带走哪几样写在卡上，联系人姓名、备注填了才写
   const 现填 = 材料必填 ? 取材料?.() : undefined;
   const 带走 = 现填 && ["渠道", 现填.联系人?.trim() && "联系人姓名", "沟通内容", ...(现填.备注 ?? [])].filter(Boolean).join("、");
+  const 超长 = !已选 && 原文超长(取材料?.().原文);
   return (
     <div data-testid="repeat-confirm-card" style={{ marginTop: 8 }}>
       <div style={{ overflowWrap: "anywhere" }}>
@@ -104,6 +105,7 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料, �
         <WhyOff why={已选 && "已经选过了"}><Button size="small" className="cr-choice" aria-pressed={已选 === "确认重复咨询"} data-testid="repeat-yes" disabled={!!已选} loading={忙} onClick={() => void 交(true)}>是，重复咨询</Button></WhyOff>
       </Space>
       {!已选 && <div className="muted">{重复咨询去向话(露出.客户状态)}{带走 ? `。点「是」会带上${带走}，其余格子不带` : ""}</div>}
+      {超长 && <div className="muted" data-testid="repeat-cut">要带的内容超过 {原文上限} 字，点「是」只带前 {原文上限} 字</div>}
       {选否 && !已选 && (
         <Space size={8} wrap>
           <Input size="small" data-testid="repeat-reason" maxLength={500} placeholder="不是同一客户的理由（必填）" value={理由} onChange={(e) => set理由(e.target.value)} />

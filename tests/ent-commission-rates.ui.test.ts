@@ -26,7 +26,7 @@ const plugin: Plugin = { name: "rates-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/blocker-actions$/, `const f=${空跑};export const 存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
-  stub(/\/projects\/actions$|\/ent-dict-actions$|\/nurture-hide-actions$|\/commission-actions$/, `const f=${空跑};export const 读挪动清单=async()=>({ok:false}),确认挪动潜客培育=async()=>({ok:false}),加组员角色=f,改组员角色=f,加项目异常类别=f,改项目异常类别=f,改组织规则=f,预览超时回收=async()=>({ok:true,项目:[]}),改提成比例=async x=>{window.__存=x;return{ok:true,变了:true}},改按人提成比例=async x=>{window.__按人=x;return{ok:true,变了:true}},加企业选项=f,改企业选项=f,存分配谁能用=f;export const 补填项目底价=async()=>({ok:true});`);
+  stub(/\/projects\/actions$|\/ent-dict-actions$|\/nurture-hide-actions$|\/commission-actions$/, `const f=${空跑};export const 读挪动清单=async()=>({ok:false}),确认挪动潜客培育=async()=>({ok:false}),加组员角色=f,改组员角色=f,加项目异常类别=f,改项目异常类别=f,改组织规则=f,预览超时回收=async()=>({ok:true,项目:[]}),改提成比例=async x=>{window.__存=x;return{ok:true,变了:true}},改按人提成比例=async x=>{window.__按人=x;return window.__回按人??{ok:true,变了:true}},加企业选项=f,改企业选项=f,存分配谁能用=f;export const 补填项目底价=async()=>({ok:true});`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -461,5 +461,55 @@ it.each([1280, 390])("分档表在 %i 宽不横向撑出；长名字、六档也
     expect(await 表.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     expect(await 表.locator("input:not(:disabled)").count(), "只有算例能填").toBe(1);
     expect(await 表.getByRole("button", { name: /加一档|改回|删除/ }).count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+/** 「已单设 N 人」（T-1341 二）：改一个人、点保存，记下卡头数字出现过的每个值（页面还没重取，看的是存完当场算的） */
+async function 改后数(人: string, 值: string, 回?: object) {
+  const x = await open(true, 1366, "none", true);
+  if (回) await x.page.evaluate((r) => Reflect.set(window, "__回按人", r), 回);
+  await x.page.evaluate(() => {
+    const 见: string[] = []; Reflect.set(window, "__见", 见);
+    const 记 = () => { const n = document.body.innerText.match(/已单设 (\d+) 人/)?.[1] ?? "0"; if (见.at(-1) !== n) 见.push(n); };
+    记(); new MutationObserver(记).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  const 格 = x.按人卡.getByLabel(`${人} 底价提成比例`);
+  await 格.fill(值); await 格.blur();
+  await x.按人卡.getByRole("button", { name: /保\s*存/ }).click();
+  await x.page.waitForFunction(() => Reflect.get(window, "__按人"));
+  await x.page.waitForTimeout(300);
+  return { ...x, 见: () => x.page.evaluate(() => Reflect.get(window, "__见") as string[]) };
+}
+
+it("已单设人数：给没单设的人单设，存完加 1，中途不多不少", async () => {
+  const { page, errors, 见 } = await 改后数("李四", "3");
+  try {
+    expect(await 见()).toEqual(["1", "2"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("已单设人数：改已单设的人，数不变", async () => {
+  const { page, errors, 见 } = await 改后数("张三", "6");
+  try {
+    expect(await 见()).toEqual(["1"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("已单设人数：存失败，数不动，写明没存上", async () => {
+  const { page, errors, 见 } = await 改后数("李四", "3", { ok: false, error: "这次没存上" });
+  try {
+    await page.getByText("这次没存上").first().waitFor();
+    expect(await 见()).toEqual(["1"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("已单设人数：清掉某人的单设，存完当场减 1", async () => {
+  const { page, errors, 见 } = await 改后数("张三", "");
+  try {
+    expect(await 见()).toEqual(["1", "0"]);
+    expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

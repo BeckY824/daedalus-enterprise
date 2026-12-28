@@ -9,18 +9,19 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 读聊天原文们, 是聊天原文附件, 真读字节, type 读字节 } from "./feishu-raw-judge";
 import { 读AI复核们 } from "./ai-judge";
+import { 压短句连续, type 认真行 } from "./short-streak";
 import { 分段查, 读占位词 } from "./tri-state-db";
 import { 有内容的沟通, 附件认法, type 判定词表, type 沟通附件 } from "./tri-state-quota";
 
 /** 入站行没传（旧调用方的窄 db）就用全局 prisma 读：入站原文是早已提交的数据，不受事务影响 */
-type 库 = Pick<Prisma.TransactionClient, "attachment"> & Partial<Pick<Prisma.TransactionClient, "entFollowAiJudge" | "entCoachRecording">> & Partial<Pick<Prisma.TransactionClient, "inboundCommunicationIngest">>;
+type 库 = Pick<Prisma.TransactionClient, "attachment"> & Partial<Pick<Prisma.TransactionClient, "entFollowAiJudge" | "entCoachRecording" | "followUp">> & Partial<Pick<Prisma.TransactionClient, "inboundCommunicationIngest">>;
 
 const 入站原文 = (draftJson: string | null): string => {
   try { const t = JSON.parse(draftJson ?? "null") as { 文?: unknown; 总结?: unknown } | null; return typeof t?.总结 === "string" && typeof t.文 === "string" ? t.文 : ""; } catch { return ""; }
 };
 
 /** E-843：这些沟通带什么附件（录音 / 通话记录 = audio 类、图片）+ 聊天原文。附件是保存后才传的，所以计时链每次判有效都现查。db 默认全局 prisma；事务里要传事务的 db（E-864） */
-export async function 读沟通附件们(ids: readonly string[], 词: 判定词表, db: 库 = prisma, 读: 读字节 = 真读字节): Promise<Map<string, 沟通附件>> {
+export async function 读沟通附件们(ids: readonly string[], 词: 判定词表, db: 库 = prisma, 读: 读字节 = 真读字节, 原样 = false): Promise<Map<string, 沟通附件>> {
   const 出 = new Map<string, 沟通附件>();
   if (!ids.length) return 出;
   const 全 = [...new Set(ids)];
@@ -47,7 +48,9 @@ export async function 读沟通附件们(ids: readonly string[], 词: 判定词�
   for (const [id, 文] of 入站文) { const x = 出.get(id) ?? {}; x.原文 = 文; delete x.原文读不到; 出.set(id, x); }
   for (const [id, 文] of 原文们) { const x = 出.get(id); if (x) { x.原文 = 文; delete x.原文读不到; } } // 空文件 = 原文 ""：没内容，不算有效
   // T-0532：规则判凑字 / 敷衍的 AI 复核结论（正文指纹对得上才算）；窄 db 没带这张表就用全局 prisma
-  for (const [id, 结] of await 读AI复核们(全, { entFollowAiJudge: (db.entFollowAiJudge ?? prisma.entFollowAiJudge) as never })) 出.set(id, { ...出.get(id), AI复核: 结 });
+  const 认真们: 认真行[] = [];
+  for (const [id, 结] of await 读AI复核们(全, { entFollowAiJudge: (db.entFollowAiJudge ?? prisma.entFollowAiJudge) as never }, (f) => 认真们.push(f))) 出.set(id, { ...出.get(id), AI复核: 结 });
+  if (!原样) await 压短句连续(出, 认真们, 词, db, (们) => 读沟通附件们(们, 词, db, 读, true));
   for (const [id, x] of [...出]) if (!Object.keys(x).length) 出.delete(id);
   return 出;
 }

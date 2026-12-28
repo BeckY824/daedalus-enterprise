@@ -19,7 +19,9 @@ import type { 用量行 } from "@/lib/enterprise/credit-usage-report";
 import AiUsageReport from "./AiUsageReport";
 import AiBalanceLowCard from "./AiBalanceLowCard";
 import { PROVIDERS, 认服务商 } from "@/lib/providers";
-import { MCP令牌变量, MCP接入命令 } from "@/lib/mcp/commands";
+import { MCP接入命令 } from "@/lib/mcp/commands";
+import McpCommands from "./McpCommands";
+import McpAdminBlock from "./McpAdminBlock";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { useFlip } from "./use-flip";
@@ -346,7 +348,7 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
       {/* 录音点评的语音转文字（11-22 PR4）：只有企业版有 */}
       {企业版 && <AsrCard />}
 
-      <McpBlock />
+      {企业版 ? <McpAdminBlock /> : <McpBlock />}
 
       {llm.source !== null && (
         <div style={{ marginTop: 24 }}>
@@ -436,21 +438,6 @@ function AssistBlock({ 企业版 }: { 企业版: boolean }) {
   );
 }
 
-function McpCmd({ 命令, 多行 = false }: { 命令: string; 多行?: boolean }) {
-  const 复制 = useCopy();
-  return (
-    <div className="mcp-cmd">
-      <code style={多行 ? { whiteSpace: "pre" } : undefined}>{命令}</code>
-      <Button data-set-id="ai.mcp"
-        size="small"
-        onClick={() => void 复制(命令, "命令已复制，去终端里粘贴执行", "复制不了，手动选中拷贝吧")}
-      >
-        复制
-      </Button>
-    </div>
-  );
-}
-
 /**
  * 让别的 agent 连进来（MCP）。
  *
@@ -517,22 +504,7 @@ function McpBlock() {
 
       {状态.已开 && 命令 ? (
         <>
-          <div className="mcp-cmd-k">Claude Code</div>
-          <McpCmd 命令={命令.claude} />
-          <p className="mcp-hint">粘到终端里执行一次就接上了。</p>
-          <div className="mcp-cmd-k">Codex</div>
-          {命令.codex.map((c) => <McpCmd key={c} 命令={c} />)}
-          <p className="mcp-hint">
-            两行按顺序执行。Codex 每次启动都从 <code>{MCP令牌变量}</code> 这个环境变量读令牌，第一行只管当前这个终端窗口；
-            想一直有效，{是Windows
-              ? <>改用 <code>setx {MCP令牌变量} &quot;令牌&quot;</code>，之后新开的窗口都有。</>
-              : <>把第一行加进 <code>~/.zshrc</code>。</>}
-          </p>
-          <p className="mcp-hint">
-            用 ChatGPT / Codex 桌面应用、不开终端的：把下面这段加到{" "}
-            <code>{是Windows ? "%USERPROFILE%\\.codex\\config.toml" : "~/.codex/config.toml"}</code> 末尾，重开应用。令牌直接写在这段里，不用设变量。
-          </p>
-          <McpCmd 命令={命令.codex配置} 多行 />
+          <McpCommands 命令={命令} 是Windows={是Windows} setId="ai.mcp" />
           <p className="mcp-hint">这把令牌等于这个库的只读钥匙，别贴到公开的地方；重新生成会让旧的立刻失效。</p>
           <Space wrap>
             {/* 重新生成令牌（原型 st.mcp，P-界面-40 原地确认）：原来直接执行；就地问一次，写明旧令牌立即作废 */}

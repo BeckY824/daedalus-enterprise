@@ -2,6 +2,7 @@
 
 import { 收同名表, 出同名 } from "@/lib/enterprise/same-name";
 import { 名字打码器, 认不出也打 } from "@/lib/enterprise/name-mask";
+import { 正文号打码 } from "@/lib/enterprise/talk-mask";
 import { prisma } from "@/lib/prisma";
 import { 名字打码还原 } from "@/lib/name-phone";
 import { requireUser } from "@/lib/auth";
@@ -224,6 +225,13 @@ export async function 读对话(id: string): Promise<{ id: string; title: string
   }, null, 打.全藏);
   // 步骤明细和当场那份一致（库里存的就是当场给这个人看的）：步骤不带客户编号，再打一遍会把本人名下的也打了；电话整个是「藏」的人照打
   if (!打.全藏) 出.messages = 出.messages.map((m, i) => ({ ...m, steps: 解析(c.messages[i].steps) }));
+  // 纯教练：以前落库的回答和步骤里可能还有沟通原文带的座机、微信号，回放时打掉（库里不动）；自己问的原话照旧（T-1209 丙）
+  if (打.纯教练) {
+    // 站内链接和编号先摘出来：编号里碰巧有「vx…」会被当成微信号，打了就点不开（带 7 位以上连号的照打，免得夹着号码混过去）
+    const 打字 = (v: string) => v.split(/((?:\/[a-z-]+)+\/[\w-]{20,}|(?<![\w-])c[a-z0-9]{24}(?![\w-]))/).map((x, i) => (i % 2 && !/\d{7}/.test(x) ? x : 正文号打码(x))).join("");
+    const 打串 = (k: string, v: unknown) => (typeof v === "string" && !/^(?:href|url|去)$|id$/i.test(k) ? 打字(v) : v);
+    出.messages = 出.messages.map((m) => (m.role === "user" ? m : { ...m, text: 打字(m.text), steps: m.steps && JSON.parse(JSON.stringify(m.steps, 打串)) }));
+  }
   return 出;
 }
 

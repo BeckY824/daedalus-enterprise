@@ -55,7 +55,10 @@ afterEach(() => { vi.useRealTimers(); 开票列表财务.delete(财务.id); vi.u
 afterAll(async () => { await prisma.$disconnect(); });
 
 const 记 = async (u: 人, pid: string, 更多: Record<string, unknown> = {}) => {
-  const r = await 以(u, () => 记回款(u, pid, { paidAt: 日(0), currency: "CNY", amount: 100, ...更多 }));
+  const 填 = { paidAt: 日(0), currency: "CNY", amount: 100, ...更多 };
+  let r = await 以(u, () => 记回款(u, pid, 填));
+  // 同额先问（T-1390）不是这里要测的：照记
+  if (!r.ok && "同款" in r && r.同款) { const ids = r.同款.ids; r = await 以(u, () => 记回款(u, pid, { ...填, 照记: ids })); }
   if (!r.ok) throw new Error(r.error);
   return r;
 };
@@ -247,4 +250,95 @@ describe("抬头和金额自动对到申请", () => {
     expect(自动对申请(们, { 抬头: "编造抬头（甲）", 数: 301, 币: "CNY" })).toEqual({ 几张: 0 });
     expect(自动对申请(们, { 抬头: "", 数: 300, 币: "CNY" })).toEqual({ 几张: 0 });
   });
+});
+
+// ---------------------------------------------------------------- 作废和红字只做一样（T-1396）
+const 红 = (pid: string, 额 = -300, 更多: Record<string, unknown> = {}) => 以(财务, () => 建发票(财务, pid, { amount: 额, red: true, currency: "CNY", invoiceDate: 日(1), invoiceNo: "HZ001", ...更多 }));
+const 合计 = async (pid: string) => (await prisma.entProjectInvoice.aggregate({ where: { projectId: pid, voidedAt: null }, _sum: { amount: true } }))._sum.amount ?? 0;
+const 直废 = (id: string, 照记: boolean) => 以(财务, () => 作废发票(财务, id, "其他原因：开错了", new Date(T0), false, 照记));
+const 照记日志 = (action: string, 字: string) => prisma.auditLog.count({ where: { action, summary: { contains: 字 } } });
+const 要问话 = { ok: false, 要问: true };
+
+it("T-1396 原票有效：录红字、再录重开都不问，合计对", async () => {
+  await 录(甲);
+  expect(await 红(甲)).toMatchObject({ ok: true });
+  await 录(甲, { invoiceNo: "BZ002" });
+  expect(await 合计(甲)).toBe(300);
+  expect(await 照记日志("invoice-create", "照记红字")).toBe(0);
+});
+
+it("T-1396 原票作废再录红字：先问，照记能存并进日志；只录重开合计对", async () => {
+  await 废(await 录(甲));
+  expect(await 红(甲)).toMatchObject({ ...要问话, error: "这张票已经作废，再记红字会多减一次，还要录吗？" });
+  expect(await 合计(甲)).toBe(0);
+  await 录(乙, { invoiceNo: "BZ003" });
+  await 废((await prisma.entProjectInvoice.findFirstOrThrow({ where: { projectId: 乙 } })).id);
+  await 录(乙, { invoiceNo: "BZ004" });
+  expect(await 合计(乙)).toBe(300);
+  expect(await 红(甲, -300, { redChecked: true })).toMatchObject({ ok: true });
+  expect(await 照记日志("invoice-create", "照记红字")).toBe(1);
+});
+
+it("T-1396 先录红字再作废原票：作废前先问，照记能作废", async () => {
+  const 原 = await 录(甲);
+  expect(await 红(甲)).toMatchObject({ ok: true });
+  expect(await 直废(原, false)).toMatchObject(要问话);
+  expect((await 票(原)).voidedAt).toBeNull();
+  expect(await 直废(原, true)).toMatchObject({ ok: true });
+  expect((await 票(原)).voidedAt).toBeTruthy();
+  expect(await 照记日志("invoice-void", "照记作废")).toBe(1);
+});
+
+it("T-1396 原票作废、已重开，再录红字也先问：点不记合计仍是重开那张的数，照记能存", async () => {
+  await 废(await 录(甲));
+  await 录(甲, { invoiceNo: "BZ002" });
+  expect(await 红(甲)).toMatchObject({ ...要问话, error: "有一张同额的票已经作废，这笔红字要是冲它的，会再减一次，确认要记吗？" });
+  expect(await 合计(甲)).toBe(300);
+  expect(await 红(甲, -300, { redChecked: true })).toMatchObject({ ok: true });
+  expect(await 合计(甲)).toBe(0);
+});
+
+it("T-1396 一张票分几个订单：录红字按本订单那一行比", async () => {
+  const a = await 录(甲, { orderCount: 2, invoiceTotal: 500 });
+  await 录(乙, { amount: 200 });
+  expect(await 废(a)).toMatchObject({ ok: true });
+  expect(await 红(甲)).toMatchObject(要问话);
+  expect(await 红(乙, -200, { invoiceNo: "HZ002" })).toMatchObject(要问话);
+  expect(await 红(甲, -500, { invoiceNo: "HZ003" })).toMatchObject({ ok: true });
+});
+it("T-1396 一张票分几个订单：另一单那一行被红冲过，作废也先问", async () => {
+  const a = await 录(甲, { orderCount: 2, invoiceTotal: 500 });
+  const b = await 录(乙, { amount: 200 });
+  expect(await 红(乙, -200)).toMatchObject({ ok: true });
+  expect(await 直废(a, false)).toMatchObject(要问话);
+  expect([(await 票(a)).voidedAt, (await 票(b)).voidedAt]).toEqual([null, null]);
+  expect(await 直废(a, true)).toMatchObject({ ok: true });
+  expect((await 票(b)).voidedAt).toBeTruthy();
+  expect(await 照记日志("invoice-void", "照记作废")).toBe(1);
+});
+
+it("T-1396 币种不同、部分红冲：不问，照存", async () => {
+  await 废(await 录(甲));
+  expect(await 红(甲, -300, { currency: "USD" })).toMatchObject({ ok: true });
+  expect(await 红(甲, -100, { invoiceNo: "HZ002" })).toMatchObject({ ok: true });
+  const 原 = await 录(乙, { invoiceNo: "BZ002" });
+  expect(await 红(乙, -100, { invoiceNo: "HZ003" })).toMatchObject({ ok: true });
+  expect(await 直废(原, false)).toMatchObject({ ok: true });
+});
+
+it("T-1396 改成红字、改红字金额也先问；只改日期号码不问", async () => {
+  await 废(await 录(甲));
+  const 改 = (id: string, x: Record<string, unknown>) => 以(财务, () => 改发票(财务, id, { currency: "CNY", invoiceDate: 日(1), amountReason: "金额录错了", prevCurrency: "CNY", ...x }));
+  const 蓝 = await 录(甲, { invoiceNo: "BZ002", amount: 500 });
+  const 变红 = { amount: -300, red: true, invoiceNo: "BZ002", prevAmount: 500 };
+  expect(await 改(蓝, 变红)).toMatchObject(要问话);
+  expect((await 票(蓝)).amount).toBe(500);
+  expect(await 改(蓝, { ...变红, redChecked: true })).toMatchObject({ ok: true });
+  expect(await 改(蓝, { amount: -300, red: true, invoiceNo: "BZ005", invoiceDate: 日(2), prevAmount: -300 })).toMatchObject({ ok: true });
+  const r = await 红(甲, -100);
+  if (!r.ok) throw new Error(r.error);
+  const 加额 = { amount: -300, red: true, invoiceNo: "HZ001", prevAmount: -100 };
+  expect(await 改(r.id, 加额)).toMatchObject(要问话);
+  expect(await 改(r.id, { ...加额, redChecked: true })).toMatchObject({ ok: true });
+  expect(await 照记日志("invoice-update", "照记红字")).toBe(2);
 });

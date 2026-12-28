@@ -192,6 +192,14 @@ describe("确认新线索卡", () => {
     expect(跟进.content).toBe("在首页对话里新建的线索，渠道触点：公司资源");
   });
 
+  it("来源渠道名带手机号：首条跟进里打码（T-1258）", async () => {
+    当(乙);
+    await prisma.channel.create({ data: { name: "TikTok｜13900001234", channelOwnerId: 老板.id } });
+    expect(await applyProposal(线索卡({ id: "p-hm", name: "星河丙", phone: "13700005679", source: "tiktok" }) as never)).toMatchObject({ ok: true });
+    const 跟进 = await prisma.followUp.findFirstOrThrow({ where: { customer: { name: "星河丙" } } });
+    expect(跟进.content).toBe("在首页对话里新建的线索，渠道：TikTok｜139****1234");
+  });
+
   it("只用项目：来源只写平台名，竖线前前缀唯一就认；前缀对上多个不猜，报错列候选", async () => {
     当(乙);
     await prisma.channel.createMany({ data: ["TikTok｜示例号", "Facebook｜品牌A", "Facebook｜品牌a"].map((name) => ({ name, channelOwnerId: 老板.id })) });
