@@ -1,8 +1,7 @@
 /** 项目推进卡上要服务端先算好带进去的提示（project-tools.ts 出 project_node 卡用） */
 import { prisma } from "../prisma";
 import { 算判无效预告 } from "../project/lead-verify-terminate";
-import { 结清会清取消金额 } from "../project/finance-board/cancel-revert";
-import { 取消前没发批数, 取消要财务确认 } from "../project/finance-board/cancel-pending";
+import { 包口 } from "@/packs/agent-slots";
 import { 财务板块开着 } from "../project/finance-board/switch";
 import { 取消类别 } from "../project/finance-board/states";
 
@@ -14,13 +13,13 @@ export async function 推进卡提示(能: readonly 一条[], 类行: readonly {
   for (const x of 能) if (x.认.ok && x.认.到.result === "线索流失") 预告of.set(x.p.id, await 算判无效预告(x.p));
   // 取消过的单改回进程 / 改别的结局：和项目页同一个条件（actions.ts 看板推进预检）
   const 清额 = new Set<string>();
-  for (const x of 能) if (x.认.ok && (x.p.result === "异常状态" || x.p.result === "丢单") && x.认.到.result !== x.p.result && await 结清会清取消金额(prisma, x.p.id)) 清额.add(x.p.id);
+  for (const x of 能) if (x.认.ok && (x.p.result === "异常状态" || x.p.result === "丢单") && x.认.到.result !== x.p.result && await 包口.结清会清取消金额(prisma, x.p.id)) 清额.add(x.p.id);
   // 进异常状态、要财务确认留下多少的：和项目页终止框同一个判断
   const 待核 = new Set<string>();
-  for (const x of 能) if (财务板块开着() && x.认.ok && x.认.到.result === "异常状态" && await 取消要财务确认(x.p.id)) 待核.add(x.p.id);
+  for (const x of 能) if (财务板块开着() && x.认.ok && x.认.到.result === "异常状态" && await 包口.取消要财务确认(x.p.id)) 待核.add(x.p.id);
   // 还有没发出的货：同一个框里那句「还有 N 批没发出」
   const 没发 = new Map<string, number>();
-  for (const x of 能) if (x.认.ok && x.认.到.result === "异常状态") 没发.set(x.p.id, await 取消前没发批数(x.p.id));
+  for (const x of 能) if (x.认.ok && x.认.到.result === "异常状态") 没发.set(x.p.id, await 包口.取消前没发批数(x.p.id));
   const 待核类 = 类行.filter((c) => 取消类别.includes(c.id)).map((c) => c.name);
   return {
     // 清取消金额 每个候选都写明真假：卡上换一个候选时盖掉上一个的

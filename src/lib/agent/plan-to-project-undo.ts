@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 退一笔, 指纹, type 退不了 } from "@/lib/enterprise/feishu-late-resched-undo";
+import { 退一笔, 指纹, type 退不了 } from "@/lib/enterprise/follow-next-step";
 import { 删本卡记号 } from "@/lib/enterprise/ai-card-once";
 import { 卡片撤销窗口分钟, 卡片撤销过时话 } from "@/lib/enterprise/follow-perm";
 import { 计划内容列, 计划版of } from "@/lib/project/clash-plan";
