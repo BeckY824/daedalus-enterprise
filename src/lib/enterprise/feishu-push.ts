@@ -28,7 +28,7 @@ import { 通知文字打码 } from "./notice-mask"; import { 按收件人打通�
 import { 通知显示 } from "./notice-display";
 import { 推送队列, 本进程每秒, type 排队条, type 队列设置 } from "./feishu-queue";
 import { 读机器人配置 } from "./feishu-bot";
-import { 推送先后, 发货待办通知种类 } from "./notice-kinds";
+import { 推送先后, 发货待办通知种类, 推送卡住分钟 } from "./notice-kinds";
 import { 是岗位账号 } from "./finance-people";
 import { 发前拼卡, 汇总记号 } from "./feishu-notice-card";
 import { 有放弃参数, 去放弃参数 } from "./lead-giveup-core";
@@ -386,7 +386,7 @@ export async function 推汇总(userId: string, ids: readonly string[], m: { 标
 /* ───────────────────────── 卡住的行 ───────────────────────── */
 
 /** 「待推 / 推送中」超过这么久还没落定 = 进程在推的中途重启了、或那一批读库出错整批没推 */
-export const 推送卡住分钟 = 10;
+export { 推送卡住分钟 };
 export const 推送卡住话 = "推送中断（服务重启或这一批出错），没推出去；不重试，站内通知照旧在";
 let 上次收拾 = 0;
 

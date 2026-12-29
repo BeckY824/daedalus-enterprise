@@ -194,7 +194,9 @@
         "lib/project/review-tabs",
         "lib/project/eff-talk"
       ],
-      "除外": ["lib/project/board-search.ts"]
+      "除外": [
+        "lib/review/",
+        "lib/project/review-extras.ts","lib/project/board-search.ts"]
     }
   }
 }

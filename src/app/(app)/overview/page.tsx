@@ -26,7 +26,7 @@ import { 看板的人 } from "@/lib/project/board-member";
 import { 复盘待办of, 复盘看板of } from "@/lib/project/board-todos-db";
 import { 读页签, 读卡, 读页码, 读布局 } from "@/lib/project/board-todos";
 import { 读卡点看板筛, 读沟通段, 读沟通方式, 读沟通档, 读主题范围, 读主题状态 } from "@/lib/project/review-tabs";
-import { 复盘主题of } from "@/lib/enterprise/coach-topic-db";
+import { 复盘主题of } from "@/lib/enterprise/review-topics";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 将回公海of, 缺沟通of, 复盘概况of, 客户分布of, 按人异常of, 超时未跟项目of } from "@/lib/project/review-extras-db";
 import { 复盘沟通of, 复盘点阵of } from "@/lib/project/review-tabs-db";
