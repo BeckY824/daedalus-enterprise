@@ -26,6 +26,7 @@ import { 能看合同, type 合同操作人 } from "../contracts-db";
 import { 规整合同, 合计合同, 取项目合同金额, 两位, 变成混币, 减款混币话 } from "../contracts";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 财务板块开着 } from "./switch";
+import { 不能发起话, 先撤结算话 } from "../contract-words";
 import { 调平付款阶段, 后来签过加款, type 加回标记 } from "./stage-db";
 import { 查低价 } from "./price-db";
 import { 按身份写, 按单办, 看不到 } from "./write";
@@ -34,11 +35,10 @@ import { 能走, 变更走向, 变更种类们, 金额改过话, type 变更状�
 import { 发项目通知 } from "./owner-notify";
 
 export const 没开话 = "改合同还没打开";
-export const 不能发起话 = "只有项目负责人或财务能发起合同变更";
+export { 不能发起话, 先撤结算话 };
 export const 不能审话 = "只有财务（财务发起的由另一位财务或系统管理员）能审";
 export const 不能审自己话 = "自己发起的不能自己审";
 export const 已有在走话 = "这份合同已经有一份变更在走，要改先撤回";
-export const 先撤结算话 = "这一单结算已经确认了，先请系统管理员撤销结算确认，再发起变更";
 export const 没签完话 = "「签订合同」还没完成，直接改合同就行，不用发起变更";
 export const 被抢话 = "刚有人处理过这一份，刷新看看";
 

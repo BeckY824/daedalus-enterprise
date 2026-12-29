@@ -91,7 +91,12 @@
         "lib/project/finance-board/people.ts",
         "lib/project/finance-board/visible.ts",
         "lib/project/recon-scope.ts",
-        "lib/project/invoice-amount.ts"
+        "lib/project/invoice-amount.ts",
+        "lib/project/finance-board/required-slots.ts",
+        "lib/project/finance-board/gate-rules.ts",
+        "lib/project/finance-board/cents.ts",
+        "lib/project/proof-card.ts",
+        "lib/project/proof-rules.ts"
       ]
     },
     "教练": {

@@ -44,7 +44,7 @@ function 引用(们: readonly 文件[]): [string, string][] {
 }
 
 /** 装配层：专门把各包接到底座上，引谁都行；它引出去的不算块和块、包和包的引用。底座里能引它的只有下面这几个文件 */
-const 装配表们 = ["src/packs/agent-ports.ts", "src/packs/agent-slots.ts", "src/packs/assembly.ts", "src/packs/guards.ts", "src/packs/node-steps.ts", "src/packs/project-steps.ts", "src/packs/push.ts", "src/packs/recording-gate.ts"];
+const 装配表们 = ["src/packs/agent-ports.ts", "src/packs/agent-slots.ts", "src/packs/assembly.ts", "src/packs/contract-steps.ts", "src/packs/guards.ts", "src/packs/node-steps.ts", "src/packs/project-steps.ts", "src/packs/push.ts", "src/packs/recording-gate.ts"];
 const 可引装配表的底座 = [
   "src/lib/agent/apply-project.ts",
   "src/lib/agent/follow-board.ts",
@@ -58,11 +58,16 @@ const 可引装配表的底座 = [
   "src/lib/enterprise-import/revert.ts",
   "src/lib/enterprise/digest-round.ts",
   "src/lib/enterprise/notice-live.ts",
+  "src/lib/enterprise/notice-recall.ts",
+  "src/lib/enterprise/notice-sources.ts",
   "src/lib/enterprise/notify.ts",
+  "src/lib/enterprise/objection-judge.ts",
   "src/lib/enterprise/project-merge.ts",
   "src/lib/enterprise/recording/rec.ts",
   "src/lib/enterprise/reply-overdue.ts",
   "src/lib/enterprise/unread-cc.ts",
+  "src/lib/project/contract-card-change.ts",
+  "src/lib/project/contracts-db.ts",
   "src/lib/project/db.ts",
   "src/lib/project/nightly.ts",
   "src/lib/project/node-back-gate.ts",

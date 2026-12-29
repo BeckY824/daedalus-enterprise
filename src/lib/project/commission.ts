@@ -16,6 +16,7 @@
  * 读写在 commission-db.ts
  */
 import type { 公式快照 } from "./commission-formula";
+import type { 口径开关 } from "@/lib/pack-slots";
 import { 结算底价名, 原底价名 } from "./settle-names";
 import type { 未到账 } from "./finance-board/commission-unpaid";
 export { 按人提成比例键, 提成公式键 } from "./rate-keys";
@@ -209,8 +210,7 @@ export function 取提成比例(
   return { 比例, 范围, 单设: 底 != null && 设了溢 ? "全部" : 底 != null || 设了溢 ? "部分" : null };
 }
 
-/** 两个开关此刻的状态（调用方用 结算口径开关() 取；纯函数里只收布尔，好测） */
-export type 口径开关 = { 每人选: boolean; 隐底价: boolean };
+export type { 口径开关 };
 
 /**
  * 某个负责人此刻按哪个口径结算（T-0497；T-0696 起隐藏结算底价不再强制口径）。顺序：
