@@ -33,7 +33,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {ProjectInvoiceCard} from '@/app/(app)/projects/[id]/ProjectInvoiceCard';
     import {ProjectContractsCard} from '@/app/(app)/projects/[id]/ProjectContractsCard';
-    import {ProjectPaymentsCard} from '@/app/(app)/projects/[id]/ProjectExtras';
+    import {ProjectPaymentsCard} from '@/app/(app)/projects/[id]/finance/PaymentsCard';
     import ContractChangeCard from '@/app/(app)/projects/[id]/finance/ContractChangeCard';
     const root=createRoot(document.getElementById('root'));
     window.__render=(kind,props)=>root.render(<ConfigProvider locale={zhCN}><App><div id="card" style={{maxWidth:640}}>{kind==='both'?<><ProjectContractsCard 数据={props.合同}/><ContractChangeCard projectId="p1" 数据={props.变更}/></>:kind==='chg'?<ContractChangeCard {...props}/>:kind==='inv'?<ProjectInvoiceCard {...props}/>:kind==='con'?<ProjectContractsCard {...props}/>:<ProjectPaymentsCard {...props}/>}</div></App></ConfigProvider>);
