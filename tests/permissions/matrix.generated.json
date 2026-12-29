@@ -97,6 +97,8 @@
       "src/app/(app)/projects/attach/unbuilt-actions.ts": [],
       "src/app/(app)/projects/blocker-actions.ts": [],
       "src/app/(app)/projects/board-actions.ts": [],
+      "src/app/(app)/projects/bulk-release-actions.ts": [],
+      "src/app/(app)/projects/bulk-transfer-actions.ts": [],
       "src/app/(app)/projects/cold-choice-actions.ts": [],
       "src/app/(app)/projects/commission-actions.ts": [],
       "src/app/(app)/projects/commission-formula-actions.ts": [],
@@ -408,7 +410,7 @@
       "src/lib/project/commission-offline.ts": "4852af89e1812b31",
       "src/lib/project/customer-list-projects.ts": "632dae22d5c32b3c",
       "src/lib/project/customer-new-data.ts": "4e957b0e52f27717",
-      "src/lib/project/db.ts": "c29fb34c1f51bfae",
+      "src/lib/project/db.ts": "28a5180756464769",
       "src/lib/project/eff-talk.ts": "25f6131530b4a9f1",
       "src/lib/project/fee-algo.ts": "cb6c89e5febf3bd2",
       "src/lib/project/fee-fields-admin.ts": "978f0545ba7f6eee",
@@ -454,7 +456,7 @@
       "src/lib/tenant/sync-relay.ts": "6aa25a141b259486",
       "src/lib/tenant/team-dept.ts": "9a6d6e65a7e7a1b3",
       "src/lib/tenant/test-accounts.ts": "c1992f9e67cd9c74",
-      "tests/permissions/matrix-args.ts": "38546663ad61d385"
+      "tests/permissions/matrix-args.ts": "8e652709a2ceb9dd"
     }
   },
   "动作": {
@@ -925,6 +927,7 @@
     "动作 app/(app)/projects/[id]/finance/shipment-actions.ts#撤销备好动作": {"测试ID":"perm:动作 app/(app)/projects/[id]/finance/shipment-actions.ts#撤销备好动作","文件":"src/app/(app)/projects/[id]/finance/shipment-actions.ts","未登录":"401","销售":"403","市场":"403","经理":"403","老板":"400","只读管理员":"403","渠道运营":"403","条线总管理":"403","管理员兼销售":"403","管理员兼销售管理设线":"403","管理员兼教练":"403","管理员兼销售只看某人":"403","400原因":{"老板":"参数错"}},
     "动作 app/(app)/projects/[id]/finance/shipment-actions.ts#撤销已发货动作": {"测试ID":"perm:动作 app/(app)/projects/[id]/finance/shipment-actions.ts#撤销已发货动作","文件":"src/app/(app)/projects/[id]/finance/shipment-actions.ts","未登录":"401","销售":"403","市场":"403","经理":"403","老板":"400","只读管理员":"403","渠道运营":"403","条线总管理":"403","管理员兼销售":"403","管理员兼销售管理设线":"403","管理员兼教练":"403","管理员兼销售只看某人":"403","400原因":{"老板":"参数错"}},
     "动作 app/(app)/projects/[id]/finance/shipment-actions.ts#改发货申请动作": {"测试ID":"perm:动作 app/(app)/projects/[id]/finance/shipment-actions.ts#改发货申请动作","文件":"src/app/(app)/projects/[id]/finance/shipment-actions.ts","未登录":"401","销售":"400","市场":"403","经理":"403","老板":"403","只读管理员":"403","渠道运营":"403","条线总管理":"403","管理员兼销售":"403","管理员兼销售管理设线":"403","管理员兼教练":"403","管理员兼销售只看某人":"403","400原因":{"销售":"参数错"}},
+    "动作 app/(app)/projects/[id]/finance/shipment-actions.ts#改备货状态动作": {"测试ID":"perm:动作 app/(app)/projects/[id]/finance/shipment-actions.ts#改备货状态动作","文件":"src/app/(app)/projects/[id]/finance/shipment-actions.ts","未登录":"401","销售":"403","市场":"403","经理":"403","老板":"400","只读管理员":"403","渠道运营":"403","条线总管理":"403","管理员兼销售":"403","管理员兼销售管理设线":"403","管理员兼教练":"403","管理员兼销售只看某人":"403","400原因":{"老板":"参数错"}},
     "动作 app/(app)/projects/[id]/finance/shipment-actions.ts#改完再提动作": {"测试ID":"perm:动作 app/(app)/projects/[id]/finance/shipment-actions.ts#改完再提动作","文件":"src/app/(app)/projects/[id]/finance/shipment-actions.ts","未登录":"401","销售":"400","市场":"403","经理":"403","老板":"403","只读管理员":"403","渠道运营":"403","条线总管理":"403","管理员兼销售":"403","管理员兼销售管理设线":"403","管理员兼教练":"403","管理员兼销售只看某人":"403","400原因":{"销售":"参数错"}},
     "动作 app/(app)/projects/[id]/finance/shipment-actions.ts#放行发货动作": {"测试ID":"perm:动作 app/(app)/projects/[id]/finance/shipment-actions.ts#放行发货动作","文件":"src/app/(app)/projects/[id]/finance/shipment-actions.ts","未登录":"401","销售":"403","市场":"403","经理":"403","老板":"400","只读管理员":"403","渠道运营":"403","条线总管理":"403","管理员兼销售":"403","管理员兼销售管理设线":"403","管理员兼教练":"403","管理员兼销售只看某人":"403","400原因":{"老板":"参数错"}},
     "动作 app/(app)/projects/[id]/finance/shipment-actions.ts#放行摆数动作": {"测试ID":"perm:动作 app/(app)/projects/[id]/finance/shipment-actions.ts#放行摆数动作","文件":"src/app/(app)/projects/[id]/finance/shipment-actions.ts","未登录":"401","销售":"放行","市场":"放行","经理":"放行","老板":"放行","只读管理员":"放行","渠道运营":"放行","条线总管理":"放行","管理员兼销售":"放行","管理员兼销售管理设线":"放行","管理员兼教练":"放行","管理员兼销售只看某人":"放行"},
@@ -1024,6 +1027,10 @@
     "动作 app/(app)/projects/blocker-actions.ts#认领卡点Action": {"测试ID":"perm:动作 app/(app)/projects/blocker-actions.ts#认领卡点Action","文件":"src/app/(app)/projects/blocker-actions.ts","未登录":"401","销售":"400","市场":"400","经理":"400","老板":"400","只读管理员":"400","渠道运营":"400","条线总管理":"400","管理员兼销售":"400","管理员兼销售管理设线":"400","管理员兼教练":"400","管理员兼销售只看某人":"403","400原因":{"销售":"参数错","市场":"参数错","经理":"参数错","老板":"参数错","只读管理员":"参数错","渠道运营":"参数错","条线总管理":"参数错","管理员兼销售":"参数错","管理员兼销售管理设线":"参数错","管理员兼教练":"参数错"}},
     "动作 app/(app)/projects/board-actions.ts#再看项目页一列": {"测试ID":"perm:动作 app/(app)/projects/board-actions.ts#再看项目页一列","文件":"src/app/(app)/projects/board-actions.ts","未登录":"401","销售":"400","市场":"400","经理":"400","老板":"400","只读管理员":"400","渠道运营":"400","条线总管理":"400","管理员兼销售":"400","管理员兼销售管理设线":"400","管理员兼教练":"400","管理员兼销售只看某人":"400","400原因":{"销售":"参数错","市场":"参数错","经理":"参数错","老板":"参数错","只读管理员":"参数错","渠道运营":"参数错","条线总管理":"参数错","管理员兼销售":"参数错","管理员兼销售管理设线":"参数错","管理员兼教练":"参数错","管理员兼销售只看某人":"参数错"}},
     "动作 app/(app)/projects/board-actions.ts#项目标签筛选项": {"测试ID":"perm:动作 app/(app)/projects/board-actions.ts#项目标签筛选项","文件":"src/app/(app)/projects/board-actions.ts","未登录":"401","销售":"放行","市场":"放行","经理":"放行","老板":"放行","只读管理员":"放行","渠道运营":"放行","条线总管理":"放行","管理员兼销售":"放行","管理员兼销售管理设线":"放行","管理员兼教练":"放行","管理员兼销售只看某人":"放行"},
+    "动作 app/(app)/projects/bulk-release-actions.ts#批量放回项目公海": {"测试ID":"perm:动作 app/(app)/projects/bulk-release-actions.ts#批量放回项目公海","文件":"src/app/(app)/projects/bulk-release-actions.ts","未登录":"401","销售":"放行","市场":"放行","经理":"放行","老板":"放行","只读管理员":"放行","渠道运营":"放行","条线总管理":"放行","管理员兼销售":"放行","管理员兼销售管理设线":"放行","管理员兼教练":"放行","管理员兼销售只看某人":"放行"},
+    "动作 app/(app)/projects/bulk-release-actions.ts#批量项目退回预告": {"测试ID":"perm:动作 app/(app)/projects/bulk-release-actions.ts#批量项目退回预告","文件":"src/app/(app)/projects/bulk-release-actions.ts","未登录":"401","销售":"放行","市场":"放行","经理":"放行","老板":"放行","只读管理员":"放行","渠道运营":"放行","条线总管理":"放行","管理员兼销售":"放行","管理员兼销售管理设线":"放行","管理员兼教练":"放行","管理员兼销售只看某人":"放行"},
+    "动作 app/(app)/projects/bulk-transfer-actions.ts#取批量接手置灰": {"测试ID":"perm:动作 app/(app)/projects/bulk-transfer-actions.ts#取批量接手置灰","文件":"src/app/(app)/projects/bulk-transfer-actions.ts","未登录":"401","销售":"放行","市场":"放行","经理":"放行","老板":"放行","只读管理员":"放行","渠道运营":"放行","条线总管理":"放行","管理员兼销售":"放行","管理员兼销售管理设线":"放行","管理员兼教练":"放行","管理员兼销售只看某人":"放行"},
+    "动作 app/(app)/projects/bulk-transfer-actions.ts#批量转让项目": {"测试ID":"perm:动作 app/(app)/projects/bulk-transfer-actions.ts#批量转让项目","文件":"src/app/(app)/projects/bulk-transfer-actions.ts","未登录":"401","销售":"放行","市场":"放行","经理":"放行","老板":"放行","只读管理员":"放行","渠道运营":"放行","条线总管理":"放行","管理员兼销售":"放行","管理员兼销售管理设线":"放行","管理员兼教练":"放行","管理员兼销售只看某人":"放行"},
     "动作 app/(app)/projects/cold-choice-actions.ts#冷项目三选一": {"测试ID":"perm:动作 app/(app)/projects/cold-choice-actions.ts#冷项目三选一","文件":"src/app/(app)/projects/cold-choice-actions.ts","未登录":"401","销售":"404","市场":"404","经理":"404","老板":"404","只读管理员":"404","渠道运营":"404","条线总管理":"404","管理员兼销售":"404","管理员兼销售管理设线":"404","管理员兼教练":"404","管理员兼销售只看某人":"404"},
     "动作 app/(app)/projects/commission-actions.ts#存提成分配": {"测试ID":"perm:动作 app/(app)/projects/commission-actions.ts#存提成分配","文件":"src/app/(app)/projects/commission-actions.ts","未登录":"401","销售":"400","市场":"400","经理":"400","老板":"400","只读管理员":"400","渠道运营":"400","条线总管理":"400","管理员兼销售":"400","管理员兼销售管理设线":"400","管理员兼教练":"400","管理员兼销售只看某人":"400","400原因":{"销售":"参数错","市场":"参数错","经理":"参数错","老板":"参数错","只读管理员":"参数错","渠道运营":"参数错","条线总管理":"参数错","管理员兼销售":"参数错","管理员兼销售管理设线":"参数错","管理员兼教练":"参数错","管理员兼销售只看某人":"参数错"}},
     "动作 app/(app)/projects/commission-actions.ts#存项目底价": {"测试ID":"perm:动作 app/(app)/projects/commission-actions.ts#存项目底价","文件":"src/app/(app)/projects/commission-actions.ts","未登录":"401","销售":"放行","市场":"400","经理":"400","老板":"400","只读管理员":"400","渠道运营":"400","条线总管理":"400","管理员兼销售":"400","管理员兼销售管理设线":"400","管理员兼教练":"400","管理员兼销售只看某人":"400","400原因":{"市场":"参数错","经理":"参数错","老板":"参数错","只读管理员":"参数错","渠道运营":"参数错","条线总管理":"参数错","管理员兼销售":"参数错","管理员兼销售管理设线":"参数错","管理员兼教练":"参数错","管理员兼销售只看某人":"参数错"}},
