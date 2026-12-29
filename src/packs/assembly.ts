@@ -8,10 +8,10 @@ import { 收拾卡住的推送 } from "@/lib/enterprise/feishu-push";
 import { 处理重推请求 } from "@/lib/enterprise/feishu-repush";
 import { 财务通知判 } from "@/lib/project/finance-board/notice-judge";
 import { 钟上财务提醒 } from "@/lib/project/finance-board/due-remind";
+import { 装着 } from "./installed";
 import type { 包名, 夜间任务, 夜间位置, 通知判 } from "@/lib/pack-slots";
 
-/** 这个包装没装。现在恒为真；装机清单的格式定了以后接上 */
-export const 装着: (包: 包名) => boolean = () => true;
+export { 装着 };
 
 /** 同一位置内按这里的先后跑 */
 const 夜间任务表: readonly 夜间任务[] = [

@@ -1,4 +1,6 @@
-/** 包挂到底座上的插口（解耦，T-1704）：底座这边只写类型，不引任何包。谁挂在哪个插口上写在 src/packs/assembly.ts */
+/** 包挂到底座上的插口（解耦，T-1704）：底座这边只写类型，不引任何包。谁挂在哪个插口上写在 src/packs/assembly.ts、guards.ts */
+
+import type { Prisma } from "@/generated/prisma";
 
 export type 包名 = "财务" | "教练" | "飞书" | "渠道" | "看板";
 
@@ -61,4 +63,27 @@ export type 通知判 = {
   判: (料: 判料) => Promise<void>;
   /** 全部判完以后再过一遍 */
   收尾?: (底: readonly { id: string; dedupeKey: string; kind: string }[], 出: Record<string, 消息现况>) => void;
+};
+
+/** 合并、撤回、重导前拦检查插在哪一处，和那一处递给检查的料（先后是调用处的次序） */
+export type 拦料 = {
+  删前财务记录: Record<string, never>;
+  删前已开票: { invoiced?: boolean | null; invoicedAmount?: number | null };
+  改结局: { status: unknown };
+  导入过备货: { 原: { phase: string; node: string }; 到: { phase: string; node: string }; 点交付: boolean };
+};
+export type 拦位置 = keyof 拦料;
+
+/** 回拦的那句话；不拦回 null */
+export type 拦检查<位 extends 拦位置 = 拦位置> = {
+  包: 包名;
+  查: (tx: Prisma.TransactionClient, 项目id: string, 料: 拦料[位]) => Promise<string | null>;
+};
+
+export type 钱库 = Pick<Prisma.TransactionClient, "entProjectPayment" | "entCommission" | "entCommissionSplit" | "entProjectContract" | "entProjectInvoice" | "entProjectFeeValue" | "project">;
+
+/** 合并前数项目上挂的钱（条数，不是话） */
+export type 合并数钱项 = {
+  包: 包名;
+  数: (db: 钱库, 项目id: string) => Promise<{ 回款: number; 提成: number; 合同?: number; 发票?: number; 费用?: number; 财务?: number }>;
 };
