@@ -41,7 +41,6 @@
   "lib/(根) ↔ lib/enterprise": 134,
   "lib/(根) ↔ lib/project": 55,
   "lib/(根) ↔ lib/research": 7,
-  "lib/(根) ↔ lib/review": 1,
   "lib/(根) ↔ lib/sync": 5,
   "lib/(根) ↔ lib/telemetry": 3,
   "lib/(根) ↔ lib/tenant": 18,
