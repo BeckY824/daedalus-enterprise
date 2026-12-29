@@ -3,6 +3,7 @@ import { 单开头, 我的单, 记日志, 放行办结, 补记签收, 规整, ty
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部, 系统写 } from "@/lib/team-scope";
+import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 重算发货应收 } from "./stage-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -59,7 +60,7 @@ async function 撤单(me: 发货操作人, shipmentId: string, 动作: "撤回�
   if (!r.ok) return r;
   await 放行办结(单.id);
   await 退完重算(r.客户);
-  if (动作 === "取消") await 系统写(() => 看全部(() => 重算发货应收(me, p.id))); // 后面的批往前顶了号
+  if (动作 === "取消" && !(await 视图中跳过())) await 系统写(() => 看全部(() => 重算发货应收(me, p.id))); // 后面的批往前顶了号
   if (r.补签) await 当场推进(me, p.id, 单.id);
   if (r.分支.通知.length) await 给岗位(await 收件(r.分支.通知, org, p), p, 话, 岗位键(key), r.分支.通知);
   if (财) await 给负责人([p.ownerId].filter((id) => id !== me.id), p, "的发货放行财务撤回了", key, `原因：${财务原因}`);

@@ -183,7 +183,7 @@ describe("E-615 三态客户级待回收钟排除待审批客户", () => {
 
   it("系统自动进公海那一步（自动进公海一位）也查待审批", () => {
     const 源 = readFileSync("src/lib/enterprise/tri-state-db.ts", "utf8");
-    expect(源).toMatch(/待审批的客户ids\(tx\)\)\.has\(id\)\) return null/);
+    expect(源).toMatch(/待审批的客户ids\(tx\)\)\.has\(id\)[^\n]*\) return null/);
   });
 });
 

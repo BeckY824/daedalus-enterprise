@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Input } from "antd";
 import { 提交分错线Action, 能报分错线Action } from "@/app/(app)/line-fixes/actions";
+import { useViewAs } from "@/components/ViewAsContext";
 import type { 可报, 结果 } from "@/lib/enterprise/line-fix";
 
 export type 分错线入口 = 可报 & { 提交: (理由: string) => Promise<结果> };
@@ -14,6 +15,7 @@ export function useLineFix(open: boolean, 口: 分错线入口 | null | undefine
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
   const 锁 = useRef(false);
+  const 视图中 = useViewAs();
   const [上次开, set上次开] = useState(open);
   if (open !== 上次开) {
     set上次开(open);
@@ -37,7 +39,7 @@ export function useLineFix(open: boolean, 口: 分错线入口 | null | undefine
     }
     return null;
   }
-  const 摆 = !!口 && (口.能 || !!口.原因);
+  const 摆 = !视图中 && !!口 && (口.能 || !!口.原因);
   return { 摆, 中: 摆 && !!口?.能 && 种 === "分错", 口, 种, set种, 理由, set理由: (v: string) => { set理由(v); set错(""); }, 忙, 错, 交 };
 }
 

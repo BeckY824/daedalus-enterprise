@@ -28,6 +28,7 @@ WITH reg("feature", "switch") AS (VALUES
   ('page-pool', NULL),
   ('page-pool-approvals', NULL),
   ('page-leads', NULL),
+  ('page-line-fixes', NULL),
   ('page-plans', NULL),
   ('page-overview', NULL),
   ('page-channels', NULL),

@@ -182,12 +182,26 @@ describe("同意", () => {
     expect(await 以(市场, () => 同意分错线(市场, id, 过(5)))).toMatchObject({ ok: true });
     expect(await 待补(内甲)).toBe(0);
   });
+  it("按配额分、对方都没填配额或都分满：提示不叫人去手动分", async () => {
+    await setSetting(不设配额key, false); invalidateSettingsCache();
+    const x = await 造客(内甲);
+    const id = await 报(x.c);
+    const 没填 = await 以(市场, () => 同意分错线(市场, id, 过(5)));
+    expect(没填).toMatchObject({ ok: false, error: expect.stringContaining("没填配额") });
+    for (const u of [外甲, 外乙]) await raw.entLeadQuota.create({ data: { userId: u.id, quota: 0, setById: 管.id } });
+    const 满 = await 以(市场, () => 同意分错线(市场, id, 过(9)));
+    expect(满).toMatchObject({ ok: false, error: expect.stringContaining("都已满额，没有能接的人，找他们的上级调配额。申请还在") });
+    expect(JSON.stringify([没填, 满])).not.toMatch(/手动|线索留在/);
+    expect(await 态(id)).toBe("待确认");
+  });
   it("外贸没有能接的人：线改回、申请还在、不补；有人了再点就成", async () => {
     const x = await 造客(内甲);
     const id = await 报(x.c);
     const 前 = await raw.project.findUniqueOrThrow({ where: { id: x.p }, select: { bizLine: true, assignDir: true } });
     await 外贸没人();
-    expect(await 以(市场, () => 同意分错线(市场, id, 过(5)))).toMatchObject({ ok: false, error: expect.stringContaining("申请还在") });
+    const 没分 = await 以(市场, () => 同意分错线(市场, id, 过(5)));
+    expect(没分).toMatchObject({ ok: false, error: expect.stringContaining("申请还在") });
+    expect(JSON.stringify(没分)).not.toMatch(/手动指派|新线索/);
     expect(await 现(x)).toEqual({ 客线: "内贸", 项线: "内贸", 客主: 内甲.id, 项主: 内甲.id });
     expect(await raw.project.findUniqueOrThrow({ where: { id: x.p }, select: { bizLine: true, assignDir: true } })).toEqual(前);
     expect([await 态(id), await 待补(内甲)]).toEqual(["待确认", 0]);
@@ -327,6 +341,19 @@ describe("退回和作废", () => {
     expect(await 作废失效分错线(过(5))).toBe(3);
     expect(await Promise.all(号.map(态))).toEqual(["已作废", "已作废", "已作废", "待确认"]);
     expect(await 通知(内甲)).toHaveLength(3);
+  });
+  it("等确认时又建了项目、项目挪到了别的客户：作废，线一条不改；多出来的项目删了的不算", async () => {
+    const 多 = await 造客(内甲), 挪 = await 造客(内甲), 删了 = await 造客(内甲), 别家 = await 造客(外甲);
+    const 号 = [await 报(多.c), await 报(挪.c), await 报(删了.c)];
+    const 又建 = (customerId: string, deletedAt: Date | null) => raw.project.create({ data: { name: "编造新项目", customerId, ownerId: 内甲.id, creatorId: 内甲.id, bizLine: "内贸", phase: "线索", node: "线索验证", deletedAt } });
+    await 又建(多.c, null);
+    await 又建(删了.c, T0);
+    await raw.project.update({ where: { id: 挪.p }, data: { customerId: 别家.c } });
+    expect(await 以(市场, () => 同意分错线(市场, 号[0], 过(5)))).toMatchObject({ ok: false, error: expect.stringContaining("客户名下的项目变了") });
+    expect(await 作废失效分错线(过(5))).toBe(1);
+    expect(await Promise.all(号.map(态))).toEqual(["已作废", "已作废", "待确认"]);
+    expect(await 现(多)).toMatchObject({ 客线: "内贸", 项线: "内贸", 项主: 内甲.id });
+    expect(await 现(挪)).toMatchObject({ 客线: "内贸", 项线: "内贸", 项主: 内甲.id });
   });
   it("同意那一刻才发现变了：作废，不分配", async () => {
     const x = await 造客(内甲);

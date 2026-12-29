@@ -27,7 +27,7 @@ export default function LineFixesView({ 行们 }: { 行们: 分错线行[] }) {
               <span className="obj-full">{r.编号 ? `NO.${r.编号} · ` : ""}{r.现线} → {r.去线} · {r.理由}</span>
               <span className="obj-full obj-mut">{`${r.提交人} 提交于 ${smartTime(new Date(r.提交时刻).toISOString())}`}</span>
             </div>
-            {r.能处理 && (
+            {r.能处理 && 处理.能办 && (
               <div className="obj-btns">
                 <Button type="primary" onClick={() => 处理.同意(r)}>同意</Button>
                 <Button onClick={() => 处理.退回(r)}>退回</Button>

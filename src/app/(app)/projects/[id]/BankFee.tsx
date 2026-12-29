@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { Button, InputNumber } from "antd";
 import { 金额 } from "@/lib/currency";
 import { 记手续费Action } from "./proof-actions";
+import { useViewAs } from "./view-only";
 
-export function BankFee({ paymentId, 币种, 现, 能记 }: { paymentId: string; 币种: string; 现: number | null; 能记: boolean }) {
+export function BankFee({ paymentId, 币种, 现, 能记: 可记 }: { paymentId: string; 币种: string; 现: number | null; 能记: boolean }) {
   const router = useRouter();
+  const 能记 = !useViewAs() && 可记;
   const [开, set开] = useState(false);
   const [数, set数] = useState<number | null>(null);
   const [忙, set忙] = useState(false);

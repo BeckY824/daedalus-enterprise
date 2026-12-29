@@ -156,7 +156,7 @@ describe("撤回", () => {
 
     const r = await 撤回一批(id, 我);
     expect(r).toMatchObject({ 删掉: 3, 留下数: 2 });
-    expect(r.留下.map((x) => x.原因)).toEqual([expect.stringContaining("名下已经有"), expect.stringContaining("名下已经有")]);
+    expect(r.留下.map((x) => x.原因)).toEqual([expect.stringContaining("名下还有没撤掉的"), expect.stringContaining("名下还有没撤掉的")]);
     expect(await prisma.followUp.count()).toBe(1);
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c1.id } })).lastFollowAt).toEqual(new Date(Date.parse("2025-01-01T00:00:00+08:00") + 8 * 3_600_000));
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c2.id } })).lastFollowAt).toBeNull();

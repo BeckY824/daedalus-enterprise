@@ -28,6 +28,7 @@ import { 待审批的客户ids } from "./release-cap";
 import { 删除申请状态 } from "./delete-request-core";
 import { 分配方式叫法 } from "./dict";
 import { notify } from "./notify";
+import { 挑不到原因 } from "./await-assign-core"; // 去掉「可以手动指派」「或者手动分」：等确认时别处也分不了
 import { 分错线办结 } from "./notice-settle";
 import { 分错线状态 as 状态, 分错线页, 分错线开着, 另一条线 } from "./line-fix-core";
 
@@ -149,19 +150,21 @@ export async function 退回分错线(me: 人, id: string, note: unknown, 现在
 class 拦下 extends Error {}
 
 /** 对象还是不是提交时那样：回作废原因，没变回 null */
-function 变了话(r: EntLineFix, c: { salesOwnerId: string | null; bizLine: string | null; deletedAt: Date | null; pool: object | null } | null, p: { ownerId: string; bizLine: string | null; pooledAt: Date | null; deletedAt: Date | null; result: string | null; phase: string } | null, 该在 = r.fromLine): string | null {
+function 变了话(r: EntLineFix, c: { salesOwnerId: string | null; bizLine: string | null; deletedAt: Date | null; pool: object | null } | null, p: { customerId: string; ownerId: string; bizLine: string | null; pooledAt: Date | null; deletedAt: Date | null; result: string | null; phase: string } | null, 几个: number, 该在 = r.fromLine): string | null {
   if (!c || c.deletedAt || !p || p.deletedAt) return "客户或项目已经删除";
   if (c.pool || p.pooledAt) return "客户已经进了公海";
+  if (p.customerId !== r.customerId || 几个 !== 1) return "客户名下的项目变了"; // 等确认时又建了项目、或项目挪到了别的客户
   if (c.salesOwnerId !== r.byUserId || p.ownerId !== r.byUserId) return "已经换了负责人";
   if (c.bizLine !== 该在 || (p.bizLine && p.bizLine !== 该在)) return "业务线已经改过";
   if (p.result !== null || (p.phase !== "线索" && p.phase !== "商机")) return "项目已经往后走了";
   return null;
 }
 const 客列 = { salesOwnerId: true, bizLine: true, deletedAt: true, pool: { select: { customerId: true } } } as const;
-const 项列 = { ownerId: true, bizLine: true, assignDir: true, pooledAt: true, deletedAt: true, result: true, phase: true, name: true, awaitAssignAt: true } as const;
+const 项列 = { customerId: true, ownerId: true, bizLine: true, assignDir: true, pooledAt: true, deletedAt: true, result: true, phase: true, name: true, awaitAssignAt: true } as const;
 const 读现状 = (db: 库 | typeof prisma, r: EntLineFix) => 看全部(async () => ({
   c: await db.customer.findUnique({ where: { id: r.customerId }, select: 客列 }),
   p: await db.project.findUnique({ where: { id: r.projectId }, select: 项列 }),
+  几个: await db.project.count({ where: { customerId: r.customerId, deletedAt: null } }),
 }));
 
 /** 这条项目是不是这次系统按新线从原负责人手里分出去的：回接手人 */
@@ -172,8 +175,8 @@ async function 这次分给(db: 库 | typeof prisma, r: EntLineFix, 系统号: s
 
 /** 改线：客户、项目、分配方向一起改；原来的方向记在 note，退线时还原 */
 const 改线 = (r: EntLineFix, 现在: Date) => 看全部(() => 查完再写(async (tx) => {
-  const { c, p } = await 读现状(tx, r);
-  const 变 = 变了话(r, c, p);
+  const { c, p, 几个 } = await 读现状(tx, r);
+  const 变 = 变了话(r, c, p, 几个);
   if (变) throw new 拦下(变);
   await tx.customer.update({ where: { id: r.customerId }, data: { bizLine: r.toLine } });
   await tx.project.update({ where: { id: r.projectId }, data: { bizLine: r.toLine, ...(p!.assignDir === r.fromLine ? { assignDir: r.toLine } : {}) } });
@@ -202,7 +205,7 @@ async function 收尾(r: EntLineFix, 新: string, 系统号: string, me: 人, �
   return 看全部(() => 查完再写(async (tx) => {
     const { c, p } = await 读现状(tx, r);
     let 动过 = false;
-    if (!c || c.deletedAt || c.pool || !p || p.ownerId !== 新 || (c.salesOwnerId !== r.byUserId && c.salesOwnerId !== 新)) 动过 = true;
+    if (!c || c.deletedAt || c.pool || !p || p.customerId !== r.customerId || p.ownerId !== 新 || (c.salesOwnerId !== r.byUserId && c.salesOwnerId !== 新)) 动过 = true;
     // 分出去以后又被转手、删除、放回的：客户和待办不再碰，名额照补、申请照样落定
     if (!动过 && c!.salesOwnerId === r.byUserId) await 转客户给销售(tx, r.customerId, r.byUserId, 新, 系统号, way);
     if (!动过) await 换负责人待办(tx, { id: r.projectId, customerId: r.customerId, name: p!.name, pooledAt: p!.pooledAt }, r.byUserId, 新, true, 现在);
@@ -231,8 +234,8 @@ export async function 同意分错线(me: 人, id: string, 现在: Date): Promis
       if (!r.note) await 改线(r, 现在);
       else {
         // 上次断在改线之后：接着分之前再核一遍没人动过，不从别人手里分走
-        const { c, p } = await 读现状(prisma, r);
-        const 变 = 变了话(r, c, p, r.toLine);
+        const { c, p, 几个 } = await 读现状(prisma, r);
+        const 变 = 变了话(r, c, p, 几个, r.toLine);
         if (变) throw new 拦下(变);
       }
       const [{ 定时分出去 }, { 定时分配令牌 }] = await Promise.all([import("@/app/(app)/leads/assign-actions"), import("./scheduled-assign-token")]);
@@ -245,7 +248,7 @@ export async function 同意分错线(me: 人, id: string, 现在: Date): Promis
       新 = await 这次分给(prisma, r, 系统操作人.id);
       if (!新) {
         await 退线(r, 现在);
-        return { ok: false, error: `${r.toLine}现在没有分出去：${错 || "没有能接的人"}。申请还在，稍后再点同意` };
+        return { ok: false, error: `${r.toLine}现在没有分出去：${挑不到原因(错).replace(/：线索留在原处/, "").replace(/，或者手动分/, "") || "没有能接的人"}。申请还在，稍后再点同意` };
       }
     }
     const { 补了 } = await 收尾(r, 新, 系统操作人.id, me, 现在);
@@ -278,8 +281,8 @@ export async function 作废失效分错线(现在: Date): Promise<number> {
   if (!org) return 0;
   let n = 0;
   for (const r of 们) {
-    const { c, p } = await 读现状(prisma, r);
-    const 因 = 变了话(r, c, p) ?? (org.成员.has(r.byUserId) ? null : "提交的人已停用");
+    const { c, p, 几个 } = await 读现状(prisma, r);
+    const 因 = 变了话(r, c, p, 几个) ?? (org.成员.has(r.byUserId) ? null : "提交的人已停用");
     if (!因 || !(await 抢(r.id, 状态.待, { status: 状态.作废, note: 因, decidedAt: 现在, updatedAt: 现在 }))) continue;
     n++;
     await notify([r.byUserId], { kind: "分错业务线", title: `客户「${r.customerName}」的分错业务线申请已作废`, body: `${因}，不用再等确认`, link: null, key: `line-fix-done:${r.id}` });

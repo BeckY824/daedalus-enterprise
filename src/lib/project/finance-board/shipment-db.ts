@@ -327,7 +327,7 @@ export async function 签收(me: 发货操作人, shipmentId: string, 现在: Da
     return { ok: true as const };
   });
   if (!r.ok) return r;
-  await 系统写(() => 看全部(() => 重算发货应收(me, p.id))); // 签收的是负责人，不一定写得了付款阶段
+  if (!(await 视图中跳过())) await 系统写(() => 看全部(() => 重算发货应收(me, p.id))); // 签收的是负责人，不一定写得了付款阶段
   return { ok: true, ...(await 当场推进(me, p.id, 单.id)) };
 }
 

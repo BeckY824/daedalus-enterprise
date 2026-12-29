@@ -29,7 +29,9 @@ export function 回款百分比(回款们: ReadonlyArray<{ amount: number; curre
   const 真 = 有钱.reduce((s, x) => s + x.amount, 0), 费 = 有钱.reduce((s, x) => s + (x.amount > 0 ? x.bankFee ?? 0 : 0), 0);
   const 合计 = Math.max(真, Math.min(分母.数, 真 + 费));
   if (!Number.isFinite(合计)) return { 比: null, 因: "没有分母" };
-  return { 比: Math.round((合计 / 分母.数) * 1000) / 10, 因: null };
+  const 比 = Math.round((合计 / 分母.数) * 1000) / 10;
+  // 还差一点没收齐的不进位成 100%（差半分以上才算没齐）
+  return { 比: 比 === 100 && 分母.数 - 合计 >= 0.005 ? 99.9 : 比, 因: null };
 }
 
 export const 回款比没算话: Record<NonNullable<回款百分比结果["因"]>, string> = {

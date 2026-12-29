@@ -427,6 +427,7 @@ describe("守卫：登记表和调用处一一对应", () => {
       "merge-request-void:Customer", "merge-reject:Customer", "merge-request-withdraw:Customer",
       "project-merge-request-void:Project", "project-merge-request-reject:Project", "project-merge-request-withdraw:Project",
       "update:Customer", "update:Project", "over-cap:持有上限超出",
+      "line-fix:Customer", "line-fix-approve:Customer", "line-fix-reject:Customer", "line-fix-withdraw:Customer", "payment-bank-fee:Project",
     ];
     for (const x of 变量传入) 对.add(x);
     return 对;

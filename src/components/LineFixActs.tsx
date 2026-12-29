@@ -4,12 +4,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { App, Input, Modal } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
+import { useViewAs } from "@/components/ViewAsContext";
 import { 同意分错线Action, 退回分错线Action } from "@/app/(app)/line-fixes/actions";
 
 export type 处理对象 = { id: string; 现线?: string; 去线: string; 提交人: string; 客户名?: string };
 
 export function useLineFixActs(收: (id: string) => void = () => {}) {
   const router = useRouter();
+  const 视图中 = useViewAs();
   const { message } = App.useApp();
   const [问后果, 框] = useConsequence();
   const [退, set退] = useState<处理对象 | null>(null);
@@ -50,6 +52,7 @@ export function useLineFixActs(收: (id: string) => void = () => {}) {
   }
 
   return {
+    /** 看别人时不摆同意、退回 */ 能办: !视图中,
     同意,
     退回: (r: 处理对象) => { set退(r); set理由(""); set错(""); },
     框: (
