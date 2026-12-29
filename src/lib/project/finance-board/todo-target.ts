@@ -6,6 +6,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import type { SessionUser } from "@/lib/auth";
 import { 待办类们, type 待办类, type 财务待办数据 } from "./board-todo";
 import { 打得开项目 } from "./visible";
+import { 没价话 } from "./price-db";
 
 export function 认待办目标(数据: 财务待办数据 | null, todo: string | undefined): { 类: 待办类; id: string; 在: boolean; 页: number } | null {
   const [类, id] = (todo ?? "").split(":");
@@ -80,6 +81,9 @@ export async function 说办不了(me: SessionUser, 数据: 财务待办数据 |
     if (!p || !(await 打得开项目(me, await 读组织(), r.项目号))) return 没有;
     if (p.deletedAt) return { 话: 回收站话 };
     if (r.办) return { 话: 办完话 };
-    return p.result === "异常状态" ? { 话: 异常话, 去: `/projects/${encodeURIComponent(r.项目号)}` } : { 话: 不用办话 };
+    if (p.result === "异常状态") return { 话: 异常话, 去: `/projects/${encodeURIComponent(r.项目号)}` };
+    // 底价通知：说得清为什么现在不用填的，原句后面补一句（T-1712）；不带金额
+    const 因 = 类 === "底价" ? (await 没价话(r.项目号, p.result, true)).话 : undefined;
+    return { 话: 因 ? `${不用办话}。${因}` : 不用办话 };
   }));
 }

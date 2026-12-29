@@ -36,6 +36,7 @@ import { 总管理of } from "./attach-approval";
 import { 系统管理员们 } from "./tri-state-people";
 import { 系统写沟通挂哪个项目 } from "@/lib/project/follow-needs-project";
 import { 重复办结 } from "@/lib/enterprise/notice-settle";
+import { 二次新建已转审批话 } from "@/lib/enterprise/contact-format";
 
 export type 客户状态 = "活跃" | "沉睡" | "即将回收" | "公海";
 export type 撞号确认结果 = "确认重复咨询" | "填理由新建";
@@ -417,7 +418,7 @@ export async function 二次新建挡号码(我: { id: string; name: string }, �
     if (!提.approverId) continue; // 无审批人（没上级、没总管理、没别的系统管理员）：不拦，已记「无审批人，自动放行」，继续走新建
     const 这张 = await prisma.entRepeatCreateGate.findUnique({ where: { id: 提.id }, select: { userId: true, numberValue: true, createdAt: true } });
     const [被拒] = 这张 ? await 上次被拒话([这张]) : [];
-    return `同一号码 30 天内已经新建过一次，这是第二次新建：已转你的直属上级审批（24 小时没处理会转给总管理），批准后会通知你重新提交${被拒 ? `。${被拒}` : ""}`;
+    return `同一号码 30 天内已经新建过一次，${二次新建已转审批话}（24 小时没处理会转给总管理），批准后会通知你重新提交${被拒 ? `。${被拒}` : ""}`;
   }
   return null;
 }

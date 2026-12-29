@@ -9,7 +9,7 @@
  *   - 看提成卡：上面这些人 + 已进组的组员 + 管理员（只读）+ 负责人的直属上级、虚线上级
  * 不是企业版：每个动作直接拦、一行不写；读一律 null；赢单挂钩什么都不做
  */
-import { 只有总管理能改话 } from "./commission-rate-words";
+import { 补底价键 } from "./rate-keys"; import { 只有总管理能改话 } from "./commission-rate-words";
 import { 是导入单不计 } from "./commission-import-skip";
 import { 底价名, 结算底价名 } from "./settle-names";
 import { randomUUID } from "node:crypto";
@@ -576,7 +576,7 @@ export const 不催底价 = (p: { result?: string | null; commissionOfflineSettl
 
 export const 补底价通知种类 = "提成";
 
-export const 补底价键 = (projectId: string) => `commission-base-price:${projectId}`;
+export { 补底价键 };
 
 /** 存量补发的文案分两类（E-564）：没结局 = 还没填底价；交付结清 = 已结清只差底价；别的结局照没结局那句。进订单时实时发的那条不走这里 */
 function 补发文案(项目名: string, result: string | null): string {

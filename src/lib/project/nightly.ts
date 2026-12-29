@@ -38,9 +38,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海超时收回明细, type 超时收回明细 } from "./db";
 import { 系统 } from "./timeout";
 import { 每天清一次 } from "@/lib/enterprise/soft-delete";
-import { 每天清飞书暂存 } from "@/lib/enterprise/feishu-card-flow";
 import { 钟上到期提醒明细, type 到期提醒明细 } from "@/lib/enterprise/due-notice";
-import { 钟上财务提醒 } from "@/lib/project/finance-board/due-remind";
 import { 作废失效分错线, 钟上分错线提醒 } from "@/lib/enterprise/line-fix";
 import { 作废失效申请 } from "@/lib/enterprise/delete-request";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
@@ -64,8 +62,6 @@ import { 钟上验证时限 } from "./lead-verify-timeout";
 import { 验证待办跟人 } from "@/lib/enterprise/notice-sources";
 import { 钟上特殊裁定月通知 } from "@/lib/enterprise/objection-judge";
 import { 钟上待裁提醒, 钟上手工退回提醒 } from "@/lib/enterprise/objection-remind";
-import { 收拾卡住的推送 } from "@/lib/enterprise/feishu-push";
-import { 处理重推请求 } from "@/lib/enterprise/feishu-repush";
 import { 钟上扫过期合并申请 } from "@/lib/enterprise/merge-request";
 import { 盯夜扫任务, 记夜扫没跑, 开夜扫一遍, 收夜扫一遍 } from "@/lib/telemetry/job-error";
 import { 钟上扫过期跨并申请 } from "@/lib/enterprise/project-merge-request";
@@ -73,6 +69,8 @@ import { 钟上余额提醒 } from "@/lib/enterprise/ai-balance-low";
 import { 钟上归原因 } from "@/lib/enterprise/reason-class-run";
 import { dayjs } from "../utils";
 import { 钟上重要日子提醒 } from "@/lib/enterprise/important-days";
+import { 夜间任务在, 装着 } from "@/packs/assembly";
+import type { 包名, 夜间位置 } from "@/lib/pack-slots";
 
 export const 夜扫时刻 = { 时: 0, 分: 5 } as const;
 
@@ -137,13 +135,18 @@ export function 夜扫在跑(): Promise<void> | undefined {
  * 起钟（instrumentation.ts 调；开发时热更新重复调只起一个）。起钟时马上跑一遍，把服务停着时漏的补上，之后每分钟一遍。
  * 先等 = 启动时那几件只做一次的老数据活：SQLite 只有一个写锁，起钟那遍等它们做完再跑，别抢锁；最多等一个间隔（原来第一遍也是这时候来）
  */
-export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): void {
+export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>, 装: (包: 包名) => boolean = 装着): void {
   if (!企业版() || g.__entNightlyTimer) return;
   /** 一遍：几样活各管各的，一样出错不拦别的。启动 = 起钟那一遍（一定写日志） */
   const 跑一遍 = (启动: boolean) => {
     const 现在 = new Date();
     const r: 一遍明细 = { 超时: null, 回收站: null, 到期: null };
     开夜扫一遍();
+    // 功能包挂在这个位置上的活（src/packs/assembly.ts）：一件接一件，各记各的名、各兜各的错；包没装就没有
+    const 包的活 = (位置: 夜间位置) => () => 夜间任务在(位置, 装).reduce(
+      (前, t) => 前.then(() => 盯夜扫任务(t.名, () => t.跑(现在))).then(() => undefined, (e) => console.error(t.出错话, e)),
+      Promise.resolve(),
+    );
     return 盯夜扫任务("超时回收", () => 夜里扫超时明细(现在))
       .then((x) => { r.超时 = x ?? { 收回: 0, 将回收提醒: 0, 上次扫: null, 漏扫天数: 0, 补提醒: 0 }; })
       .then(() => undefined, (e) => console.error("[超时回收] 夜里扫的时候出错，下一分钟再试", e))
@@ -166,9 +169,7 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       // 功能使用计数 180 天清理（1215A-15）：一天一次，北京 00:05 后、避开备份窗口
       .then(() => 盯夜扫任务("使用计数清理", () => 钟上清使用计数(现在)))
       .then(() => undefined, (e) => console.error("[使用计数] 180 天清理出错，下一遍再试", e))
-      // 飞书转来的微信附件暂存：满 7 天没挑 / 已处理的清掉，一天一遍（沿用这个钟，不新造定时）
-      .then(() => 盯夜扫任务("飞书暂存清理", () => 每天清飞书暂存(现在)))
-      .then(() => undefined, (e) => console.error("[飞书暂存] 清理出错，下一遍再试", e))
+      .then(包的活("回收站清理前"))
       // 回收站到期清理：和超时回收各管各的，一边出错不拦另一边
       .then(() => 盯夜扫任务("回收站清理", () => (过了夜扫时刻(现在) ? 每天清一次(现在) : (记夜扫没跑("回收站清理"), null))))
       .then((清) => { r.回收站 = 清 ? Object.values(清).reduce((a, b) => a + b, 0) : 0; })
@@ -177,9 +178,7 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       .then(() => 盯夜扫任务("到期提醒", () => 钟上到期提醒明细(现在)))
       .then((x) => { r.到期 = x; })
       .then(() => undefined, (e) => console.error("[到期提醒] 出错，下一遍再试", e))
-      // 财务板块提醒（T-1056）：付款到期、催验收、没人处理；总开关关着什么都不查
-      .then(() => 盯夜扫任务("财务提醒", () => 钟上财务提醒(现在)))
-      .then(() => undefined, (e) => console.error("[财务提醒] 出错，下一遍再试", e))
+      .then(包的活("到期提醒后"))
       // 待认领提醒（E-885，开关默认关）：北京 08:30 起一天一遍，进这一轮的飞书汇总；自己按开关和水位判
       .then(() => 盯夜扫任务("待认领提醒", () => 钟上待认领提醒(现在)))
       .then(() => undefined, (e) => console.error("[待认领提醒] 出错，下一遍再试", e))
@@ -248,10 +247,7 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       // 跨负责人项目合并申请 5 个工作日没确认的记「已失效」（E-380）
       .then(() => 盯夜扫任务("跨并申请扫过期", () => 钟上扫过期跨并申请(现在)))
       .then(() => undefined, (e) => console.error("[跨负责人项目合并] 扫过期出错，下一遍再试", e))
-      // 飞书推送卡在「待推 / 推送中」的（进程重启、批次出错）记成失败，不重推（M-公海-33）；每 10 分钟最多一次
-      .then(() => 盯夜扫任务("飞书推送", () => 收拾卡住的推送(现在))) // 本轮的行 createdAt 不早于 tick 开始，原本就不会被收拾（E-496）
-      .then(() => undefined, (e) => console.error("[飞书推送] 收拾卡住的行出错，下一遍再试", e))
-      .then(() => 盯夜扫任务("飞书补推", () => 处理重推请求(现在))).then(() => undefined, (e) => console.error("[飞书补推] 出错", e)) // 一次性运维口：Setting ent.feishuRepush
+      .then(包的活("一遍末尾"))
       .then(() => { if (启动 || 补了停机的(r)) console.log(补跑日志行(r, 启动)); })
       .finally(() => 收夜扫一遍(启动));
   };

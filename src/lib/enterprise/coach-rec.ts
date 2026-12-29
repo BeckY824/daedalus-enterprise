@@ -17,6 +17,8 @@ import { 文件名打码, 通知文字打码 } from "./notice-mask";
 import { 正文号打码 } from "./talk-mask";
 import { 认格式 } from "@/lib/mic-test-echo";
 import type { 组织 } from "./org-core";
+import { 草稿保留天, 自动删头, 自动删话 } from "./rec-words";
+export { 草稿保留天, 自动删头, 没发出条件, 自动删话, 是录音编号, 录音叫法 } from "./rec-words";
 
 /** 一片最多 5MB：低于 proxy 缓冲的 10MB 截断线，手机网络上一片也不容易超时 */
 export const 片上限字节 = 5 * 1024 * 1024;
@@ -100,8 +102,6 @@ const 处理中状态: readonly 录音状态[] = ["转写中", "整理中"];
 
 /* ── PR6 清理（coach-rec-housekeep.ts 每小时一轮） ── */
 const 天毫秒 = 24 * 60 * 60 * 1000;
-/** 没发出的草稿（上传中 / 待提交 / 待确认 / 整理失败）放满几天自动删；前一天提醒 */
-export const 草稿保留天 = 7;
 export const 草稿提醒天 = 6;
 /** 音频放几天（从录的那天算）：到期删音频文件，转写、主题要点留着 */
 export const 音频保留天 = 180;
@@ -123,17 +123,8 @@ export const 草稿到期给人看 = (r: 草稿行, 现在: number): Date | null
 export const 草稿该提醒 = (r: 草稿行, 现在: number): boolean => !草稿提醒过(r) && 现在 - 草稿起点(r).getTime() >= 草稿提醒天 * 天毫秒;
 /** 没提醒过的一律不删（先提醒、满一天再删） */
 export const 草稿该删 = (r: 草稿行, 现在: number): boolean => 草稿提醒过(r) && 现在 >= 草稿到期(r).getTime();
-/** 系统自动删的（到期、项目进公海 / 回收站、成员停用）：error 带这个头，清理一轮删完文件按它给录的人发通知 */
-export const 自动删头 = "【自动删除】";
 /** 项目进公海 / 回收站、成员停用而放弃的：文件留这么久才删，这期间撤销、恢复、重新启用能原样回来（T-0889） */
 export const 放弃留存毫秒 = 24 * 60 * 60 * 1000;
-/** 「没发出、还在的」录音：进公海 / 回收站 / 停用时收起的、确认框里数的，是同一批 */
-export const 没发出条件 = { status: { notIn: ["已发出", "已放弃"] as string[] }, deletedAt: null };
-export const 自动删话 = {
-  到期: `没发出的草稿放满 ${草稿保留天} 天，已自动删除`,
-  项目没了: "项目进了公海或被删除，没发出的录音已自动删除",
-  停用: "成员停用，没发出的录音已自动删除",
-} as const;
 /** 点评的容量闸（沟通的另算，见 coach-rec-storage.ts）：录音目录扣掉沟通那部分超过 5GB 或者磁盘剩不到 3GB 就不让开始新的录音 / 传文件；磁盘剩不到 1GB 连正在传的片也不收 */
 export const 录音目录上限字节 = 5 * 1024 ** 3;
 export const 磁盘至少剩字节 = 3 * 1024 ** 3;
@@ -166,8 +157,6 @@ export const 格式类型: Record<录音格式, string> = {
 };
 export const 是录音格式 = (x: unknown): x is 录音格式 => typeof x === "string" && Object.hasOwn(格式类型, x);
 
-/** 录音编号（cuid）：只有这样的才拿去拼路径 */
-export const 是录音编号 = (x: unknown): x is string => typeof x === "string" && /^[a-z0-9]{20,32}$/.test(x);
 /** 段号 1..段数上限、片号 0..每段片数上限-1，都只收纯数字 */
 export function 读段片(seg: unknown, seq: unknown): { 段: number; 片: number } | null {
   if (typeof seg !== "string" || typeof seq !== "string" || !/^\d{1,3}$/.test(seg) || !/^\d{1,4}$/.test(seq)) return null;
@@ -181,8 +170,6 @@ export function 读段片(seg: unknown, seq: unknown): { 段: number; 片: numbe
 export const 录音用途 = ["点评", "沟通"] as const;
 /** 查库时只要这几种用途的条件：两种都要 = 不加条件；一种都没有 = 查不到任何行（不能变成全查） */
 export const 用途条件 = (用途们: readonly string[]): { purpose?: string } => (录音用途.every((x) => 用途们.includes(x)) ? {} : { purpose: 用途们[0] ?? "" });
-/** 通知里怎么叫 */
-export const 录音叫法 = (r: { purpose?: string }) => (r.purpose === "沟通" ? "沟通录音" : "录音点评");
 export type 录音用途 = (typeof 录音用途)[number];
 export type 录音行 = { purpose?: string; authorId: string; status: string; projectId: string; deletedAt?: Date | null; audioPurgedAt?: Date | null; error?: string | null };
 

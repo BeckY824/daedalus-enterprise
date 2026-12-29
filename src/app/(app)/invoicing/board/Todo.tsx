@@ -27,6 +27,7 @@ import { 审变更Action } from "../../projects/[id]/finance/contract-change-act
 import { 批量放行动作 } from "../../projects/[id]/finance/shipment-actions";
 import ShipRelease from "../../projects/[id]/finance/ShipRelease";
 import TodoDrawer from "./TodoDrawer";
+import { 同意后果 } from "./agree-consequence";
 import ReasonWrite, { 填写缺话 } from "@/components/ReasonWrite";
 import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
 import { 规整手填原因 } from "@/lib/enterprise/reason-text";
@@ -105,6 +106,7 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
   const [办掉, set办掉] = useState<string[]>([]);
   const 列 = useRef<HTMLDivElement>(null);
   const [问后果, 后果框] = useConsequence();
+  const 取着后果 = useRef(false);
   const 原因门槛 = useReasonGate();
   const 稿 = useFormDraft({ 键: 退 ? `财务待办退回:${退.类}:${退.行.id}` : null, 开: !!退, 值: { 原因 }, 带回: (v) => set原因(v.原因 ?? "") });
   if (!数据) return null;
@@ -146,6 +148,16 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
 
   const 确认退 = (x: 待办行) => 做(x.id, () => 确认退款(x.id, { 金额: x.金额, 币种: x.币种 }));
   const 同意合同 = (x: 合同行) => 做(x.id, () => 审变更Action(x.projectId, x.id, { 同意: true, 看到的: x.看到的, 看到的钱: { 金额: x.金额, 币种: x.币种 } }));
+  // 忙 要等下一帧才灰按钮，连点靠 ref 挡
+  const 问同意 = async (x: 合同行) => {
+    if (取着后果.current) return;
+    取着后果.current = true;
+    set忙(x.id);
+    const 后果 = await 同意后果(x.id);
+    取着后果.current = false;
+    set忙(null);
+    void 问后果({ 题: "同意这次合同变更？", 后果, 是: "同意", 否: "再想想", 危: false, 做: () => 同意合同(x) });
+  };
   const 关退 = () => { set退(null); set原因(""); set退错(null); set哪张(null); };
   const 退字 = 退?.类 === "合同" ? "不同意" : "退回"; // 合同变更叫「不同意」，和项目页一处叫法（T-1423）
   const 到账退 = 退?.类 === "到账" ? (退.行 as 到账行) : null;
@@ -276,7 +288,7 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
               <>
                 {!x.丢单 && (
                   <Button size="small" type="primary" ghost loading={忙 === x.id} disabled={!!忙}
-                    onClick={() => void 问后果({ 题: "同意这次合同变更？", 后果: [], 是: "同意", 否: "再想想", 危: false, 做: () => 同意合同(x) })}>同意</Button>
+                    onClick={() => void 问同意(x)}>同意</Button>
                 )}
                 <Button size="small" type="text" disabled={!!忙} onClick={() => { 关退(); set退({ 类: "合同", 行: x }); }}>不同意</Button>
               </>

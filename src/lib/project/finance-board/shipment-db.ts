@@ -26,7 +26,7 @@ import { 按身份写, 按单办, 看不到, 看不到项目话 } from "./write"
 import { 当场推进, 记推过, 强退备货, 退完重算, 记放行时已过, type 推进结果 } from "./shipment-push";
 import { 发货停了, 放行依据, 还要备货, 过了备货, 备货位, 查真发过, 读备着的货, 记备着的货 } from "./shipment-gate";
 import { 改单, 清备货, 补备着的货, 写项目货, 结清了, 发货话, 项目列, type 项目 } from "./shipment-write";
-import { 岗位人, 发, 给岗位, 岗位键, 收件, 给负责人 } from "./shipment-notify";
+import { 岗位人, 发, 给岗位, 给叫车岗位, 岗位键, 收件, 给负责人 } from "./shipment-notify";
 import { 收件串 } from "./receiver-key";
 import { 在岗位待办里 } from "./shipment-read";
 import { 重算发货应收, 老单吗 } from "./stage-db";
@@ -483,7 +483,8 @@ export async function 放行发货(me: 发货操作人, shipmentId: string, x: �
     return { ok: true };
   }
   await 给负责人(负责边, p, verdict === "先发" ? "财务同意先发货，款要追" : "财务同意发货了", key);
-  await 给岗位(await 收件(r.分支.通知.filter((x) => x === "生产" || x === "发运"), org, p), p, 单.method === "叫车" ? "可以发货了，请叫车" : "可以发货了，等自提时间", 岗位键(key), r.分支.通知.filter((x) => x === "生产" || x === "发运"));
+  const 岗 = r.分支.通知.filter((x) => x === "生产" || x === "发运"), 岗收 = await 收件(岗, org, p);
+  await (单.method === "叫车" ? 给叫车岗位(岗收, p, 岗位键(key), 岗) : 给岗位(岗收, p, "可以发货了，等自提时间", 岗位键(key), 岗));
   return { ok: true, ...(await 当场推进(me, p.id, 单.id)) };
 }
 

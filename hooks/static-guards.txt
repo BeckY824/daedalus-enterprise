@@ -4,6 +4,7 @@
 # 它们会 import 业务代码、部分连测试库，依赖图选不中新增项；本机 repo-guards.sh 与推送前钩子、CI 相关单测一并固定跑。单个超过 1 分钟的不放（如 ent-settings-search-every-item.ui 三个宽度约 17 分钟）；
 # 界面用例（.ui.）是 ci-related-tests 的依赖图例子，不放这里，放 hooks/repo-guards-extra.txt（只本机 repo-guards.sh 读）
 tests/audit-labels.test.ts
+tests/block-boundary.test.ts
 tests/ci-workflow-shards.test.ts
 tests/click-buttons.test.ts
 tests/client-no-server-deps.test.ts
