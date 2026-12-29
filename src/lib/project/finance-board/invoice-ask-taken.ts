@@ -13,6 +13,7 @@ import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 到卡, 开票申请落点 } from "@/lib/project/proof-card";
 import { 财务板块开着 } from "./switch";
 import { 还等重提的 } from "./invoice-ask-again";
+import { 告诉接手人要传签好件, 收回接手签好件 } from "./change-sign-taken";
 
 export const 接手退回开票键头 = "invoice-ask-taken:";
 const 最多列 = 5;
@@ -32,6 +33,7 @@ async function 等重提的(接手人: string, 给: { 客户?: readonly string[]
 
 export async function 告诉接手人退回的开票(接手人: string, 给: { 客户?: readonly string[]; 项目?: readonly string[] }, 现在: Date = new Date()): Promise<void> {
   if (!接手人 || !财务板块开着()) return;
+  await 告诉接手人要传签好件(接手人, 给, 现在); // 同一批接手的另一件活（T-1716）
   try {
     await 看全部(async () => {
       const u = await prisma.user.findUnique({ where: { id: 接手人 }, select: { active: true, email: true } });
@@ -55,6 +57,7 @@ export async function 告诉接手人退回的开票(接手人: string, 给: { �
 
 /** 撤销转让后：没读的那条里有项目不归他了就删掉，剩下还归他的重新发一条（个数、正文、链接都按剩下的）；读过的不动 */
 export async function 收回接手退回开票(接手人: string): Promise<void> {
+  await 收回接手签好件(接手人);
   try {
     const 们 = await prisma.entNotice.findMany({ where: { userId: 接手人, readAt: null, dedupeKey: { startsWith: 接手退回开票键头 } }, select: { id: true, dedupeKey: true } });
     if (!们.length) return;

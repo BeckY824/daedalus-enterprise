@@ -30,6 +30,7 @@ import { 能判待判定 } from "@/lib/project/commission-db";
 import { 在职负责人或上级, 是系统管理员of } from "./org-core";
 import { 能处理 } from "./share-confirm-who";
 import { 已取消项目 } from "@/lib/project/finance-board/states";
+import { 丢了 } from "@/lib/project/finance-board/change-guard";
 import { 关着办不了, 财务关着话 } from "./finance-off";
 import { 审批发运现况, 审批发运键式 } from "./notice-live-ship";
 import { 交接指定现况, 交接指定键式 } from "./notice-live-hand";
@@ -78,7 +79,7 @@ const 键式: readonly (readonly [string, RegExp])[] = [
   ["取消", /^cancel-todo:([^:]+):\d+$/],
   ["平台取消", /^plat-cancel:([^:]+):\d+$/],
   ["退货", /^plat-return:([^:]+):\d+$/],
-  ["合同", /^contract-change:([^:]+):(待审|待重审):\d+$/],
+  ["合同", /^contract-change:([^:]+):(待审|待重审|已同意):\d+(?::接手)?$/],
   ["主题", /^coach-topic:([^:]+):(?:发起|追问)(?::|$)/], // 关闭、回复只看
   // 分配类：编号那段是一批 id（逗号分开）
   ["分项目", /^assign:(?:auto|manual):([^:]+):/],
@@ -195,7 +196,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     { t: "pay", ids: 件们("到账"), id: `r."id" || ''`, s: "r.confirmedAt", from: `EntProjectPayment r JOIN Project p ON p."id" = r."projectId"`, 尾: { sql: `r."id" IN (${问号(件们("到账").length)}) AND p."deletedAt" IS NULL`, 参: [] } },
     { t: "plat", ids: 件们("平台到账"), id: `r."id" || ''`, s: "r.confirmedAt", x: "r.voidedAt", by: "s.status", from: `EntPlatformReceipt r JOIN EntPlatformSettle s ON s.id = r.settleId`, 尾: { sql: `r."id" IN (${问号(件们("平台到账").length)})`, 参: [] } },
     { t: "settle", ids: 件们("结算"), id: "id", s: "settleStatus", x: "result", from: "Project", 尾: { sql: `"id" IN (${问号(件们("结算").length)}) AND "deletedAt" IS NULL`, 参: [] } },
-    { t: "change", ids: 件们("合同"), id: `r."id" || ''`, s: "r.status", by: "r.byUserId", from: `EntContractChange r JOIN Project p ON p."id" = r."projectId"`, 尾: { sql: `r."id" IN (${问号(件们("合同").length)}) AND p."deletedAt" IS NULL`, 参: [] } },
+    { t: "change", ids: 件们("合同"), id: `r."id" || ''`, s: "r.status", by: "r.byUserId", x: `r."projectId"`, from: `EntContractChange r JOIN Project p ON p."id" = r."projectId"`, 尾: { sql: `r."id" IN (${问号(件们("合同").length)}) AND p."deletedAt" IS NULL`, 参: [] } },
     { t: "member", ids: 员项目, id: `"projectId" || '|' || "userId"`, s: "inviteStatus", by: `(SELECT p."deletedAt" FROM Project p WHERE p."id" = ProjectMember."projectId")`, x: "createdAt", from: "ProjectMember", 尾: { sql: `"projectId" IN (${问号(员项目.length)}) AND "userId" IN (${问号(员人.length)})`, 参: 员人 } },
     { t: "coach", ids: 件们("主题"), id: `t."id" || ''`, s: "t.status", by: "p.ownerId", x: "t.deletedAt", from: `EntCoachTopic t JOIN Project p ON p."id" = t."projectId"`, 尾: { sql: `t."id" IN (${问号(件们("主题").length)})`, 参: [] } },
     { t: "giveup", ids: 分项目ids.length || 组.has("超时") ? [...分项目ids, ...件们("超时")] : [], id: "projectId", s: "userId", from: "EntLeadGiveUp", 尾: { sql: `"projectId" IN (${问号(分项目ids.length + 件们("超时").length)}) AND "userId" = ?`, 参: [me.id] } },
@@ -214,7 +215,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   const 一 = (t: string, id: string) => 状(t, id)[0];
 
   // 项目一句查完：分配、超时、指定回复、底价、提成、下一步到期都从这份认
-  const 项目ids = [...new Set([...分项目ids, ...件们("超时", "指定回复", "底价", "汇率", "待判定", "提成底价"), ...条们("验证").filter((x) => 销售步.includes(x.二)).map((x) => x.件), ...[...旧到期].filter((x) => x.型 === "next").map((x) => x.id), ...件们("安排回客户").flatMap((id) => 一("takeover", id)?.s ?? []), ...件们("开票退回").flatMap((id) => 一("askback", id)?.s ?? []), ...批们("接手开票")])];
+  const 项目ids = [...new Set([...分项目ids, ...件们("超时", "指定回复", "底价", "汇率", "待判定", "提成底价"), ...条们("验证").filter((x) => 销售步.includes(x.二)).map((x) => x.件), ...[...旧到期].filter((x) => x.型 === "next").map((x) => x.id), ...件们("安排回客户").flatMap((id) => 一("takeover", id)?.s ?? []), ...件们("开票退回").flatMap((id) => 一("askback", id)?.s ?? []), ...批们("接手开票"), ...件们("合同").flatMap((id) => 一("change", id)?.x ?? [])])];
   const 项目们 = new Map(await 读项目们(项目ids));
   await 判到期(me.id, 旧到期, 合并, 出, 现在, 项目们);
   for (const id of await 财务要办的提醒(me, 财务合并)) 出[id] = 要办;
@@ -311,7 +312,15 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   if (组.has("合同")) {
     // 待重审那条发起人、负责人也收得到：只有能办财务、又不是发起人的算要办
     const 财 = 能办("财务", me, await 读组织());
-    判("合同", (x) => { const r = 一("change", x.件); return r?.s !== x.二 ? 已办("已处理") : 财 && r.by !== me.id ? 要办 : 只看; });
+    // 同意了还没传签好件：现任负责人要办（T-1716），丢单、取消的收掉；换手来回收过几条只认最新那条
+    const 合同最新 = 最新的("合同", (x) => x.件);
+    判("合同", (x) => {
+      const r = 一("change", x.件);
+      if (r?.s !== x.二) return 已办("已处理");
+      if (x.二 !== "已同意") return 财 && r.by !== me.id ? 要办 : 只看;
+      const p = 项目们.get(r.x ?? "");
+      return !p || 丢了(p) || 已取消项目(p) ? 已办("已处理") : p.ownerId === me.id && 合同最新(x) ? 要办 : 只看;
+    });
   }
 
   // 邀请只有被邀请人自己要办
@@ -490,11 +499,11 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   return 出;
 }
 
-type 项目行 = { id: string; ownerId: string; result: string | null; pooledAt: Date | null; deletedAt: Date | null; nextStepAt: Date | null; awaitAssignAt: Date | null; replyStartAt: Date | null; replyEndAt: Date | null; commissionOfflinePendingAt: Date | null; commissionOfflineSettledAt: Date | null };
+type 项目行 = { id: string; ownerId: string; result: string | null; exceptionCategoryId: string | null; pooledAt: Date | null; deletedAt: Date | null; nextStepAt: Date | null; awaitAssignAt: Date | null; replyStartAt: Date | null; replyEndAt: Date | null; commissionOfflinePendingAt: Date | null; commissionOfflineSettledAt: Date | null };
 
 async function 读项目们(ids: string[]): Promise<[string, 项目行][]> {
   if (!ids.length) return [];
-  const 行 = await 看全部(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, result: true, pooledAt: true, deletedAt: true, nextStepAt: true, awaitAssignAt: true, replyStartAt: true, replyEndAt: true, commissionOfflinePendingAt: true, commissionOfflineSettledAt: true } })));
+  const 行 = await 看全部(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, result: true, exceptionCategoryId: true, pooledAt: true, deletedAt: true, nextStepAt: true, awaitAssignAt: true, replyStartAt: true, replyEndAt: true, commissionOfflinePendingAt: true, commissionOfflineSettledAt: true } })));
   return 行.map((p) => [p.id, p]);
 }
 
