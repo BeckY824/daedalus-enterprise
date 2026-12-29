@@ -142,7 +142,7 @@ export default function RefundCard({ projectId, 数据 }: { projectId: string; �
       {数据.退款们.map(单行)}
       {!取消 && !数据.退款们.length && !(数据.能登记 && 数据.可退.length) && <div className="muted">—</div>}
       {数据.能登记 && 数据.可退.length > 0 && 框?.类 !== "登记" && Object.entries(数据.合同付足 ?? {}).map(([币, x]) => <div className="muted rf-line" key={币}>{付足话(x, 币)}</div>)}
-      {数据.能登记 && !数据.缺 && !数据.可退.length && !数据.退款们.length && <div className="muted rf-line">没有多收，不用退</div>}
+      {数据.能登记 && !数据.缺 && !数据.可退.length && !数据.退款们.length && <div className="muted rf-line">现在没有多收，不用退</div>}
       {数据.能登记 && 数据.缺 && <div className="muted rf-line" data-tip={数据.缺}>{数据.缺}</div>}
       {框?.类 === "登记" ? <RefundForm projectId={projectId} 可退={数据.可退} 合同付足={数据.合同付足} 变更们={数据.变更们} 草稿键={`退款登记:${projectId}`} 关={() => set框(null)} />
         : !看 && 数据.能登记 && 数据.可退.length > 0 && <div className="rf-acts"><Button size="small" onClick={() => 开({ 类: "登记" })}>登记退款</Button></div>}

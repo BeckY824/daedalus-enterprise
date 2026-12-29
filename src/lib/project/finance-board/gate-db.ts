@@ -5,10 +5,11 @@ import { 换合同合计 } from "../contracts-db";
 import { 订单展示金额含来源, 订单金额列of } from "@/lib/project/order-amount";
 import { 结算开着 } from "../settle-switch";
 import { 方案敲定老单 } from "./order-age-db";
+import { 底价情况, 免参考底价 } from "./price-relief";
 import { type 财务必填数据 } from "./required-slots";
 import { 外贸项目 } from "../foreign-line";
 
-export type 免查读库 = Pick<Prisma.TransactionClient, "entProjectFinance" | "entPaymentStage" | "project" | "entProjectContract" | "entShipment" | "projectNodeLog" | "setting" | "entMember">;
+export type 免查读库 = Pick<Prisma.TransactionClient, "entProjectFinance" | "entPaymentStage" | "project" | "entProjectContract" | "entShipment" | "projectNodeLog" | "setting" | "entMember" | "entDictItem">;
 
 /** 关着 = {}（展开后和原来一样）。没有那一行、没有付款阶段都当「没有」，不放过 */
 export async function 读财务必填(tx: 免查读库, projectId: string): Promise<{ 财务?: 财务必填数据 }> {
@@ -24,8 +25,11 @@ export async function 读财务必填(tx: 免查读库, projectId: string): Prom
   const 有建议价 = 财务?.suggestedPrice != null;
   const 外贸 = await 外贸项目(tx, projectId);
   // 打开前就停在方案敲定的单：没填建议成交价不拦，项目页另出提醒
-  const 只提醒 = !有建议价 && await 方案敲定老单(projectId, tx);
-  return { 财务: { 财务, 段们, 全款, 外贸, 有建议价, ...(只提醒 ? { 建议价只提醒: true } : {}), 订单确认: !!财务?.orderConfirmAt, 自提: 发货单?.method === "自提" } };
+  // 历史项目和标品根本不要参考底价（T-1683），不算「只提醒」：照常自动推
+  const 情 = 有建议价 ? null : await 底价情况(projectId, tx);
+  const 免价 = !!情 && 免参考底价(情);
+  const 只提醒 = !有建议价 && !免价 && await 方案敲定老单(projectId, tx);
+  return { 财务: { 财务, 段们, 全款, 外贸, 有建议价, ...(只提醒 ? { 建议价只提醒: true } : {}), ...(免价 ? { 建议价免: true } : {}), 订单确认: !!财务?.orderConfirmAt, 自提: 发货单?.method === "自提" } };
 }
 
 /** 这一单按订单该收多少（lib/project/order-amount.ts 的口径：结算已确认认结算金额，否则合同金额，多份合同取合计）。只有预计金额、或合同有多个币种 = 不知道 */

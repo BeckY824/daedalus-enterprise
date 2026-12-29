@@ -339,7 +339,7 @@ describe("待办与审批界面的数据和键", () => {
     expect((await 以谁的身份(教练.id, () => 审二次新建申请(g.id, true))).ok).toBe(false);
     const 审人 = await prisma.user.findUniqueOrThrow({ where: { id: 审 } });
     mocks.user = { id: 审人.id, name: 审人.name, email: 审人.email, role: "SALES" };
-    expect((await 以谁的身份(审, () => 审二次新建申请(g.id, false))).ok).toBe(true);
+    expect((await 以谁的身份(审, () => 审二次新建申请(g.id, false, "编的原因"))).ok).toBe(true);
     expect((await prisma.entRepeatCreateGate.findUniqueOrThrow({ where: { id: g.id } })).status).toBe("已拒绝");
   });
 });

@@ -40,6 +40,9 @@ function 串(v: unknown): string {
   return JSON.stringify(v, (_, x) => (typeof x === "number" && Number.isNaN(x) ? "\u0000NaN" : x)) ?? "";
 }
 
+/** 焦点已经落在这一格外面的某个东西上（落空、在页面底上的不算） */
+const 在别处 = (格: HTMLElement | null) => { const 活 = document.activeElement; return !!活 && 活 !== document.body && !格?.contains(活); };
+
 /**
  * 留草稿用的值：一格里认不出的金额（NaN）换回打开时的值——JSON 存不了 NaN，存成 null 带回再保存就把原金额清掉了（审查 11-20）。
  * 认不出的那几个字本来就要人重敲，草稿里只留别的（比如改过的币种）
@@ -143,7 +146,8 @@ export default function ProjectInlineField<T>({ 名, 值, 显示, 编辑器, 存
   useEffect(() => {
     if (!开着 && 回焦.current) {
       回焦.current = false;
-      笔.current?.focus();
+      // 存的时候人已经点到别的格去了，不抢回来（T-1678）。点过去的那一下焦点还没落稳，等一拍再看
+      window.setTimeout(() => { if (!在别处(null)) 笔.current?.focus(); }, 0);
     }
   }, [开着]);
 
@@ -164,6 +168,7 @@ export default function ProjectInlineField<T>({ 名, 值, 显示, 编辑器, 存
   useEffect(() => {
     if (忙 || !开着 || 错后回焦 === 回过焦.current) return;
     回过焦.current = 错后回焦;
+    if (在别处(编辑格.current)) return;
     编辑格.current?.querySelector<HTMLElement>("input:not([disabled]), textarea:not([disabled]), [role=combobox]")?.focus();
   }, [忙, 开着, 错后回焦]);
 

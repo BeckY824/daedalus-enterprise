@@ -112,6 +112,21 @@ describe.each([1280, 390])("财务办理（T-1482）宽 %i", (宽) => {
   }, 60_000);
 });
 
+// T-1677：合同作废后多收的钱还没登记退，收着谁也看不到；已有等确认的退款单就照上次收展
+it.each([["没登记", [], undefined, true], ["按合同付足", [], { CNY: { 额: 40, 还多: false } }, false], ["付足了还多", [], { CNY: { 额: 40, 还多: true } }, true], ["有等确认的", [{ id: "r1", kind: "退多付", amount: 40, currency: "CNY", reason: "", status: "待确认", returnReason: null, 到账日: null, 能确认: false, 能作废: false, 能退回: false, 能撤回: false, 能撤销: false }], undefined, false]] as const)("多收的钱没人登记退就直接展开：%s", async (_名, 退款们, 合同付足, 开) => {
+  const { page, errors } = await open();
+  try {
+    const 退款 = { 退款们, 能登记: true, 可退: [{ paymentId: "k1", 到账日: "2000-10-01", 到账额: 40, 付款方: null, currency: "CNY", max: 40, 转抵: false }], 缺: null, 变更们: [], 取消: null, 合同付足 };
+    await 摆好(page, { 能改: true, p: { 结算, 回款们: [], 财务板块: { 卡: { 退款 } } } });
+    await page.locator("#project-finance").waitFor();
+    const 钮 = page.getByTestId("refund-card").getByRole("button", { name: "登记退款" });
+    if (开) await 钮.waitFor();
+    expect(await page.locator("#project-finance > .proj-fold-btn").getAttribute("aria-expanded")).toBe(String(开));
+    expect(await page.getByTestId("finance-block-n").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
 it("纯教练、创建人只读：没有卡就不画「财务办理」；总览卡不摆时参考底价单独一块", async () => {
   const { page, errors } = await open();
   try {

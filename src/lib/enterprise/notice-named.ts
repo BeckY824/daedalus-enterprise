@@ -40,16 +40,21 @@ export async function 线索清单(行们: readonly 目标[], 公海 = false): P
   };
 }
 
+/** 再次新建申请内容里的客户名：建档向导交 { 客户: {…} }，手工建档最外层就是客户。全称空用简称；都没有、内容被截断读不出 = null */
+export function 申请内容里的客户名(payload: string | null): string | null {
+  type 客 = { name?: unknown; shortName?: unknown };
+  try {
+    const p = JSON.parse(payload || "{}") as (客 & { 客户?: 客 }) | null;
+    const c = p?.客户 ?? p;
+    return [c?.name, c?.shortName].map((x) => (typeof x === "string" ? x.trim() : "")).find(Boolean) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** 再次新建审批的正文：申请人填的客户名（没带过来就不写）和申请时刻；不写号码 */
 export function 再建正文(payload: string | null, 时刻: Date): string {
-  let 名 = "";
-  try {
-    const p = JSON.parse(payload || "{}") as { name?: unknown; 客户?: { name?: unknown } };
-    const n = p?.客户?.name ?? p?.name;
-    if (typeof n === "string") 名 = n.trim();
-  } catch {
-    // payload 超长被截断时解不开：当没带名字
-  }
+  const 名 = 申请内容里的客户名(payload);
   return [名 ? `客户：${通知里的客户名({ name: 名 })}` : "", `申请时间：${北京时刻话(时刻)}`].filter(Boolean).join("；");
 }
 

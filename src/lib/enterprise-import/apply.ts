@@ -1341,7 +1341,6 @@ export async function 开现场(批次Id: string, 源: 来源, m: 映射, 用户
     补培育: await 企业版只用项目(),
   };
 }
-
 /** 正式导入前定这批的业务线（企业版必选）：只能定还没开始写的批次 */
 export async function 定这批业务线(批次Id: string, 业务线: string): Promise<void> {
   if (!是项目线(业务线)) throw new 导入业务拒绝("业务线只能选内贸、外贸或暂不分配");
@@ -1352,7 +1351,11 @@ export async function 定这批业务线(批次Id: string, 业务线: string): P
   if (!m) throw new 导入业务拒绝("这一批没有字段映射，请重新试跑");
   await prisma.entImportBatch.updateMany({ where: { id: 批次Id, status: "preview" }, data: { mapping: J({ ...m, 业务线 }) } });
 }
-
+/** T-1682：同来源有一批撤回 / 恢复没做完时的拒绝话；没有 = null */
+export async function 在撤话(source: string): Promise<string | null> {
+  const 旧 = await prisma.entImportBatch.findFirst({ where: { source, status: { in: ["reverting", "restoring"] } }, select: { status: true } });
+  return 旧 && (旧.status === "restoring" ? "上一批还在恢复，先点『接着恢复』做完再导" : "上一批还在撤回，先点『接着撤回』做完再导");
+}
 /**
  * 把一批写进去（或接着写）。preview / applying 才写；写完一趟时间到了就返回，完了 = false 时再调一次。
  * 用户 = 点「正式导入」的人（同步时是开同步的那位），记进操作日志
@@ -1365,9 +1368,12 @@ export async function 写一批(批次Id: string, 用户: Actor, opts: { 段长�
     const 先看 = 解<映射 | null>(批.mapping, null);
     if (先看?.项目 && !是项目线(先看.业务线)) throw new 导入业务拒绝("先选这批的业务线（内贸 / 外贸 / 暂不分配）再正式导入");
   }
-  if (批.status === "preview") await prisma.entImportBatch.updateMany({ where: { id: 批次Id, status: "preview" }, data: { status: "applying" } });
-  else if (批.status !== "applying") return 结果(批次Id);
-
+  if (批.status === "preview") {
+    const 占 = await prisma.entImportBatch.updateMany({ where: { id: 批次Id, status: "preview" }, data: { status: "applying" } });
+    // T-1682：判完到这里之间别人可能点了撤回 / 恢复，占上之后再查一次，有就退回去
+    const 话 = 占.count ? await 在撤话(批.source) : null;
+    if (话) { await prisma.entImportBatch.updateMany({ where: { id: 批次Id, status: "applying" }, data: { status: "preview" } }); throw new 导入业务拒绝(话); }
+  } else if (批.status !== "applying") return 结果(批次Id);
   const 计划 = 解<待写[]>(批.plan, []);
   const m = 解<映射 | null>(批.mapping, null);
   if (!m) throw new 导入业务拒绝("这一批没有字段映射，请重新试跑");
@@ -1375,7 +1381,6 @@ export async function 写一批(批次Id: string, 用户: Actor, opts: { 段长�
   现.不接收 = await 不接收的负责人们(计划.slice(批.cursor).map((w) => (w.实体 === "customer" ? String(w.值.salesOwnerId ?? "") : w.实体 === "contact" || w.实体 === "followup" ? null : String(w.值.ownerId ?? ""))));
   const 失败们 = 解<失败明细[]>(批.note, []);
   await 落主渠道来源(计划.slice(批.cursor), 用户);
-
   // 每次调用至少写一趟，再看时间：段长再短也不会原地踏步
   const 截止 = 开始 + (opts.段长毫秒 ?? 段长());
   let 游标 = 批.cursor;
@@ -1411,11 +1416,9 @@ export async function 写一批(批次Id: string, 用户: Actor, opts: { 段长�
     if (!(e instanceof 让位)) throw e;
     return 结果(批次Id);
   }
-
   if (游标 >= 计划.length) await 收尾(批次Id, 用户);
   return 结果(批次Id);
 }
-
 /** 一个小事务写几条：游标和计数一起进，对不上（别处在写、或已撤回）就整趟让出来 */
 async function 一趟(现: 现场, 段: 待写[], 起: number): Promise<void> {
   await 查完再写((tx) =>
@@ -1449,7 +1452,6 @@ export class 演太久 extends Error {
     super(`演了 ${秒} 秒才到第 ${已演} / ${共} 条，怕挡住别人写库先停了`);
   }
 }
-
 /**
  * 试跑时把整份计划按正式导入的写法真写一遍再整个回滚，数出每类会新建 / 更新 / 跳过 / 冲突 / 写不进几条。
  * 光看清洗分类猜不准：「更新」写的时候可能是冲突（我们这边也改过）、也可能是跳过（补空没空可补），
@@ -1505,7 +1507,6 @@ function 原因(e: unknown): string {
   // Prisma 的报错很长，留最后一行就够认出是什么
   return `写库出错：${msg.trim().split("\n").pop()?.slice(0, 200) ?? ""}`;
 }
-
 /** 写完：出了公海的零项目客户补潜客培育，给碰过的客户补「最近跟进」，项目动过的客户重算客户状态，批次记 done，记操作日志 */
 async function 收尾(批次Id: string, 用户: Actor): Promise<void> {
   // 企业版客户电话落主联系人（E-260）：整批行都写完再落（同一批的联系人行已经建好，补到他身上，不另建一位）；
@@ -1541,7 +1542,6 @@ async function 收尾(批次Id: string, 用户: Actor): Promise<void> {
   });
   for (const p of ["/customers", "/leads", "/projects", "/dashboard"]) revalidatePath(p);
 }
-
 /**
  * 企业版客户状态跟着项目算（cust-status-auto-db.ts）：这一批建了 / 改了项目（含线索落的项目），项目现在挂的客户和改之前挂的客户都重算。
  * 只导客户、没碰项目的客户不动（导进来的客户状态原样留着）
