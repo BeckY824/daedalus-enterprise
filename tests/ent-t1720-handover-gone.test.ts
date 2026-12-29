@@ -21,8 +21,8 @@ async function 建人(email: string) {
 }
 const 建笔 = (x: { status: string; 建: number; 了?: number; to?: string; kind?: string }) =>
   raw.entHandover.create({ data: { kind: x.kind ?? "转让", fromUserId: 甲, toUserId: x.to ?? 我, byUserId: 甲, status: x.status, createdAt: 刻(x.建), doneAt: x.了 === undefined ? null : 刻(x.了) } });
-const 消息 = (userId: string, id: string) =>
-  raw.entNotice.create({ data: { userId, kind: "客户移交", title: "移交申请", body: "", dedupeKey: `handover:${id}:发起` } });
+const 消息 = (userId: string, id: string, 时 = 1) =>
+  raw.entNotice.create({ data: { userId, kind: "客户移交", title: "移交申请", body: "", dedupeKey: `handover:${id}:发起`, createdAt: 刻(时) } });
 
 beforeEach(async () => {
   await resetDb();
@@ -43,10 +43,27 @@ describe("最近移交结局", () => {
     }
   });
 
-  it("几笔都了结了：按了结时刻取最近一笔，不按发起时刻", async () => {
-    await 建笔({ status: "已确认", 建: 1, 了: 9 });
-    await 建笔({ status: "已撤回", 建: 5, 了: 6 });
-    expect(await 最近移交结局()).toBe("已确认");
+  it("先发的后来才接受、最近发的已撤回：说最近发的那笔（没有消息的老行同样按发起时刻）", async () => {
+    const 早 = await 建笔({ status: "已确认", 建: 1, 了: 9 });
+    const 晚 = await 建笔({ status: "已撤回", 建: 5, 了: 6 });
+    expect(await 最近移交结局()).toBe("已撤回");
+    await 消息(我, 早.id, 1);
+    await 消息(我, 晚.id, 5);
+    expect(await 最近移交结局()).toBe("已撤回");
+  });
+
+  it("早先接受过一笔，最近一笔改给了别人、对方还没确认：说已改给别人", async () => {
+    const 早 = await 建笔({ status: "已确认", 建: 1, 了: 2 });
+    const 晚 = await 建笔({ status: "待确认", 建: 5, to: 乙 });
+    await 消息(我, 早.id, 1);
+    await 消息(我, 晚.id, 5);
+    expect(await 最近移交结局()).toBe("已改给别人");
+  });
+
+  it("消息指到的那笔已经不在了：退回按发给我的取", async () => {
+    await 建笔({ status: "已撤回", 建: 1, 了: 2 });
+    await 消息(我, "没有这笔", 5);
+    expect(await 最近移交结局()).toBe("已撤回");
   });
 
   it("发给过我、后来改给别人：说已改给别人", async () => {

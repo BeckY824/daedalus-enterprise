@@ -21,7 +21,8 @@ export default function HandoverPendingLazy(p: Omit<ComponentProps<typeof Handov
   const 要说 = 直达 && !p.等我确认.length;
   // 同一页里再点一次消息（参数重新出现）照样再说
   if (要说 && 落空 === "没有") set落空("要说");
-  if (!直达 && 落空 === "知道了") set落空("没有");
+  // 又来了等我确认的：这句作废，办完新的那笔不再冒出来
+  if (落空 !== "没有" && (p.等我确认.length || (!直达 && 落空 === "知道了"))) set落空("没有");
   return (
     <>
       {落空 === "要说" && !p.等我确认.length && <HandoverGone 关={() => set落空("知道了")} />}
