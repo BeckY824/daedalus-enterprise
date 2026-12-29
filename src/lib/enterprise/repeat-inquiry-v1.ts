@@ -26,6 +26,7 @@ import { 读组织 } from "./org";
 import { notify } from "./notify";
 import { 客户名尾, 再建正文 } from "./notice-named";
 import { 通知文字打码 } from "./notice-mask";
+import { 上次被拒话, 拒绝原因上限 } from "./repeat-reject";
 import { 直属上级of } from "./org-core";
 import { 验号码 } from "./contact-format";
 import { 全公司查号 } from "./contact-dedupe";
@@ -414,7 +415,9 @@ export async function 二次新建挡号码(我: { id: string; name: string }, �
     if (!判.拦) continue;
     const 提 = await 提二次新建审批(我, v, 判.上次, 内容);
     if (!提.approverId) continue; // 无审批人（没上级、没总管理、没别的系统管理员）：不拦，已记「无审批人，自动放行」，继续走新建
-    return "同一号码 30 天内已经新建过一次，这是第二次新建：已转你的直属上级审批（24 小时没处理会转给总管理），批准后会通知你重新提交";
+    const 这张 = await prisma.entRepeatCreateGate.findUnique({ where: { id: 提.id }, select: { userId: true, numberValue: true, createdAt: true } });
+    const [被拒] = 这张 ? await 上次被拒话([这张]) : [];
+    return `同一号码 30 天内已经新建过一次，这是第二次新建：已转你的直属上级审批（24 小时没处理会转给总管理），批准后会通知你重新提交${被拒 ? `。${被拒}` : ""}`;
   }
   return null;
 }
@@ -448,12 +451,15 @@ export async function 提二次新建审批(新建人: { id: string; name: strin
   return { id: g.id, approverId: 上级 };
 }
 
-/** 审批人（或到点后的总管理）批准 / 拒绝 */
-export async function 审二次新建(me: { id: string }, gateId: string, 批: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
-  const n = await prisma.entRepeatCreateGate.updateMany({ where: { id: gateId, approverId: me.id, status: "待审批" }, data: { status: 批 ? "已批准" : "已拒绝", decidedById: me.id, decidedAt: new Date() } });
+/** 审批人（或到点后的总管理）批准 / 拒绝；拒绝要写原因（和状态同一条写入，后到的人盖不掉） */
+export async function 审二次新建(me: { id: string }, gateId: string, 批: boolean, 原因?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const 因 = 批 ? null : (原因 ?? "").trim();
+  if (因 === "") return { ok: false, error: "请写拒绝原因" };
+  if (因 && 因.length > 拒绝原因上限) return { ok: false, error: `原因最多 ${拒绝原因上限} 字` };
+  const n = await prisma.entRepeatCreateGate.updateMany({ where: { id: gateId, approverId: me.id, status: "待审批" }, data: { status: 批 ? "已批准" : "已拒绝", rejectReason: 因, decidedById: me.id, decidedAt: new Date() } });
   if (!n.count) return { ok: false, error: "这条审批不是给你的，或已经处理过了" };
   const g = await prisma.entRepeatCreateGate.findUnique({ where: { id: gateId }, select: { userId: true, payload: true, createdAt: true } });
-  if (g) await notify([g.userId], { kind: "重复咨询", title: `30 天内再次新建同一号码的申请${批 ? "已批准，可以重新提交新建" : "被拒绝"}`, body: 再建正文(g.payload, g.createdAt), link: 批 ? "/customers?new=1" : "/projects", key: `repeat-create-gate-done:${gateId}` });
+  if (g) await notify([g.userId], { kind: "重复咨询", title: `30 天内再次新建同一号码的申请${批 ? "已批准，可以重新提交新建" : "被拒绝"}`, body: `${再建正文(g.payload, g.createdAt)}${因 ? `；原因：${通知文字打码(因)}` : ""}`, link: 批 ? "/customers?new=1" : "/projects", key: `repeat-create-gate-done:${gateId}` });
   return { ok: true };
 }
 

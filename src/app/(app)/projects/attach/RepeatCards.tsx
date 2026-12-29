@@ -8,6 +8,7 @@ import { Button, Card, Grid, Select, Space, Tag } from "antd";
 import CardTable from "./CardTable";
 import type { ColumnsType } from "antd/es/table";
 import InlineConfirm from "@/components/InlineConfirm";
+import RejectReason from "./RejectReason";
 import { fmtDateTime } from "@/lib/utils";
 import type { 重复咨询栏, 重复咨询待办行, 二次新建审批行 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 选待办, 审二次新建申请 } from "./repeat-actions";
@@ -80,16 +81,14 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
     { title: "申请人", dataIndex: "申请人", width: 110, ...省略, render: (v: string, r) => <>{v}{r.转来的 && <Tag className="rc-tag-gap">超时转来</Tag>}</> },
     { title: "号码", dataIndex: "号码", width: 150, ...省略 },
     { title: "新客户名", dataIndex: "新客户名", width: 160 },
-    { title: "不是同一客户的理由", dataIndex: "理由", width: 200 },
+    { title: "不是同一客户的理由", dataIndex: "理由", width: 200, render: (v: string, r) => <>{v}{r.上次被拒 && <div>{r.上次被拒}</div>}</> },
     { title: "上次新建", dataIndex: "上次新建", width: 150, render: 时刻 },
     { title: "提交时间", dataIndex: "提交时间", width: 150, render: 时刻 },
     {
       title: "", key: "op", hidden: 视图中, width: 300, fixed: 固定右, render: (_, r) => (
         <div className="ls-at-op">
           <Space size={4}>
-            <InlineConfirm 问="对方这次不能新建" 是="拒绝" 中性 做={() => 跑(r.id, null, null, () => 审二次新建申请(r.id, false))}>
-              <Button size="small" disabled={!!忙 && 忙 !== r.id}>拒绝</Button>
-            </InlineConfirm>
+            <RejectReason 禁={!!忙 && 忙 !== r.id} 忙={忙 === r.id} 做={(因) => void 跑(r.id, null, null, () => 审二次新建申请(r.id, false, 因))} />
             <InlineConfirm 问="对方可以重新提交新建" 是="批准" 中性 做={() => 跑(r.id, null, null, () => 审二次新建申请(r.id, true))}>
               <Button size="small" type="primary" disabled={!!忙 && 忙 !== r.id}>批准</Button>
             </InlineConfirm>

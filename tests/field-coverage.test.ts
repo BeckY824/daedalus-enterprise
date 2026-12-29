@@ -996,7 +996,7 @@ const 派生: Record<string, Record<string, string>> = {
   EntRepeatCreateGate: {
     numberValue: "撞的号码，系统写", userId: "新建人，当前登录账号", payload: "要新建的内容，系统写", prevAt: "这个号码上一次新建的时刻，系统算",
     approverId: "审批人（新建人的直属上级，24 小时没处理转总管理），系统算", status: "待审批 / 已批准 / 已拒绝：审批人点，系统写",
-    escalatedAt: "转总管理的时刻，系统写", decidedById: "点批准 / 拒绝的人，当前登录账号", decidedAt: "点的时刻，系统写", createdAt: "系统写",
+    escalatedAt: "转总管理的时刻，系统写", decidedById: "点批准 / 拒绝的人，当前登录账号", decidedAt: "点的时刻，系统写", rejectReason: "拒绝原因，审批人点拒绝时填", createdAt: "系统写",
   },
   EntMergeApprover: {
     requestId: "哪张申请，发起时系统写", request: "关系字段", userId: "要谁同意，系统按两家负责人和同事项目负责人算", why: "凭什么要他同意，系统写",
