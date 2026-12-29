@@ -37,6 +37,15 @@ function 引用(们: readonly 文件[]): [string, string][] {
   );
 }
 
+/** 装配层：专门把各包接到底座上，引谁都行；它引出去的不算块和块、包和包的引用。底座里能引它的只有下面这几个文件 */
+const 装配表 = "src/packs/assembly.ts";
+const 可引装配表的底座 = ["src/lib/project/nightly.ts"];
+
+/** 底座里（不算 src/app、src/components）引了装配表的文件；包里的文件也算，包不许引它 */
+export function 引装配表的(们: readonly 文件[]): string[] {
+  return [...new Set(引用(们).filter(([路径, 到]) => (到 === 装配表 || `${到}.ts` === 装配表) && !/^src\/(app|components)\//.test(路径)).map(([路径]) => 路径))].sort();
+}
+
 type 包表 = Record<string, { 匹配: string[]; 除外: string[] }>;
 
 /** 文件归哪几个包；匹配、除外写的是 src 下路径的前缀或整条路径。空 = 底座（src/app、src/components 下的算装配） */
@@ -59,6 +68,7 @@ export function 越包(们: readonly 文件[], 表: 包表): Record<string, numb
   const 有 = new Set(们.map((x) => x.路径));
   const 数 = new Map<string, number>();
   for (const [路径, 到] of 引用(们)) {
+    if (路径 === 装配表) continue;
     const 实 = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].map((e) => 到 + e).find((p) => 有.has(p));
     const 它 = 实 && 归包(实, 表)[0];
     if (!它) continue;
@@ -72,6 +82,7 @@ export function 越包(们: readonly 文件[], 表: 包表): Record<string, numb
 export function 互相引用(们: readonly 文件[]): Record<string, number> {
   const 数 = new Map<string, number>();
   for (const [路径, 到] of 引用(们)) {
+    if (路径 === 装配表) continue;
     const 我 = 归块(路径);
     const 它 = 归块(目录们.has(到) ? `${到}/index` : 到);
     if (它 !== 我) 数.set(`${我} → ${它}`, (数.get(`${我} → ${它}`) ?? 0) + 1);
@@ -137,6 +148,14 @@ describe("底座和包的界线（归属表 tests/pack-map.json）", () => {
     expect(d.新的, "原来没有这个方向的引用：底座不引包、包不引别的包，把共用的那段挪到底座，或由装配层传进来").toEqual([]);
     expect(d.多了, "这个方向的引用又多了").toEqual([]);
     expect(d.少了, "拆掉了几处，跑一次 BLOCK_BOUNDARY_WRITE=1 把 tests/pack-boundary-baseline.json 调小").toEqual([]);
+  });
+
+  it("装配表只有名单里的底座文件能引；它引出去的不算越界", () => {
+    expect(引装配表的(全部("src")), "底座要接功能包，走 src/lib/pack-slots 的插口；不许随手引装配表").toEqual(可引装配表的底座);
+    const 多一个 = [{ 路径: "src/lib/底/c.ts", 正文: 'import { a } from "@/packs/assembly";' }, { 路径: "src/app/页/page.tsx", 正文: 'import { a } from "@/packs/assembly";' }];
+    expect(引装配表的(多一个)).toEqual(["src/lib/底/c.ts"]);
+    const 接线 = [{ 路径: 装配表, 正文: 'import { a } from "@/lib/甲/a";' }, { 路径: "src/lib/甲/a.ts", 正文: "" }];
+    expect(越包(接线, { 甲: { 匹配: ["lib/甲/"], 除外: [] } })).toEqual({});
   });
 
   const 表: 包表 = { 甲: { 匹配: ["lib/甲/"], 除外: ["lib/甲/switch.ts"] }, 乙: { 匹配: ["lib/乙/", "app/乙/"], 除外: [] } };

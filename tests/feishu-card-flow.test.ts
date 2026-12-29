@@ -317,8 +317,8 @@ describe("夜扫清暂存", () => {
     expect(读暂存清单(新待挑, 根)).toEqual([]);
   });
   it("挂在现有夜扫上（源码守卫）", () => {
-    const 夜 = fs.readFileSync(path.resolve(__dirname, "../src/lib/project/nightly.ts"), "utf8");
-    expect(夜).toContain("每天清飞书暂存");
+    const 表 = fs.readFileSync(path.resolve(__dirname, "../src/packs/assembly.ts"), "utf8");
+    expect(表).toContain("每天清飞书暂存(现在)");
   });
 });
 
