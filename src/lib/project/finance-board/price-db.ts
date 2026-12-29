@@ -120,7 +120,7 @@ async function 没价话(projectId: string, result: string | null, 看得到价:
   const 情 = await 底价情况(projectId, prisma);
   if (情?.类 === "标品") return { 话: "标品不用填参考底价" };
   if (情?.历史) return result ? {} : { 话: "老项目，交付结清前由财务补上" };
-  return 看得到价 && 情?.类 === "没选" && !result ? { 话: "先选需求类型；选的是标品就不用填" } : {};
+  return 看得到价 && 情?.类 === "没选" && !result ? { 话: "等负责人选好需求类型；选的是标品就不用填" } : {};
 }
 
 /** 卡片用。关着、项目看不到 = null；看不了价的人只拿到「已附同意」一个是否 */

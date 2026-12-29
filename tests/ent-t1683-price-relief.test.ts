@@ -98,7 +98,13 @@ describe("方案敲定", () => {
     expect(await 待办()).toEqual([]);
     await 改({ node: "成交推进" }); await 走进();
     expect(await 催()).toBe(0);
+    const 点通知 = () => 以(财务, async () => (await import("@/lib/project/finance-board/todo-detail")).读待办详情(财务 as never, "底价", 项目id));
+    const 等选 = "等负责人选好需求类型；选的是标品就不用填";
+    expect(await 点通知()).toEqual({ ok: false, error: 等选 });
+    const { 读建议价 } = await import("@/lib/project/finance-board/price-db");
+    expect(await 以(财务, () => 读建议价(财务 as never, 项目id))).toMatchObject({ 话: 等选, 能填: true });
     await 需求("硬件定制"); expect(await 待办()).toEqual([项目id]);
+    expect(await 点通知()).toMatchObject({ ok: true });
     await 改({ productNeeds: null });
     expect(await 推走()).toMatchObject({ ok: false, error: expect.stringContaining("先选需求类型；选的是标品就不用等财务") });
   });

@@ -3878,6 +3878,8 @@ describe("完成节点：补齐必填后点一次就推进", () => {
       await 窗.locator(`[data-required="${名}"]`).getByRole("combobox").click();
       await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").getByTitle(项, { exact: true }).click();
     }
+    // 机器慢时 Playwright 点还在动的选项会重试、顺手把整页滚走（人点不会）：滚回来再找
+    await page.evaluate(() => scrollTo(0, 0));
     // 多选下拉选完还开着：像人一样点框里下拉没盖住的地方收起（手机上它朝上弹、盖住标题，就点下面那排钮的空处）。
     // 不能按 Tab：antd 多选开着时 Tab = 勾 / 去掉高亮那一项，刚选的会被去掉、「保存并推进」灰着
     const 找空处 = () => 窗.evaluate((框) => {
