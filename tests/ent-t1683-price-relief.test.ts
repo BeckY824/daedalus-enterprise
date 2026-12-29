@@ -94,8 +94,13 @@ describe("方案敲定", () => {
     await 改({ node: "成交推进" }); await 走进();
     expect(await 催()).toBe(1);
   });
-  it("新项目、没选产品需求：拦，先叫人选", async () => {
-    expect(await 推走()).toMatchObject({ ok: false, error: expect.stringContaining("先选产品需求；选的是标品就不用等财务") });
+  it("新项目、没选产品需求：拦，先叫人选；没选之前不进财务待办、不催，选成定制就进", async () => {
+    expect(await 待办()).toEqual([]);
+    await 改({ node: "成交推进" }); await 走进();
+    expect(await 催()).toBe(0);
+    await 需求("硬件定制"); expect(await 待办()).toEqual([项目id]);
+    await 改({ productNeeds: null });
+    expect(await 推走()).toMatchObject({ ok: false, error: expect.stringContaining("先选需求类型；选的是标品就不用等财务") });
   });
   it("标品改非标、再改回来：待办当场跟着变，已填的价留着", async () => {
     await 需求("内容标品"); expect(await 待办()).toEqual([]);
@@ -143,7 +148,7 @@ describe("交付结清", () => {
   });
   it("历史、没选产品需求：要，话里说可以先选；选成标品就不要了", async () => {
     await 改({ importBatch: "编造批次" });
-    expect(await 底价项()).toEqual(["参考底价（没选产品需求的，先选；是标品就不用填）"]);
+    expect(await 底价项()).toEqual(["参考底价（没选需求类型的，先选；是标品就不用填）"]);
     await 需求("硬件标品"); expect(await 底价项()).toEqual([]);
   });
   it("新项目：标品、非标结清都不因为参考底价拦", async () => {

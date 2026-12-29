@@ -115,10 +115,12 @@ export type 建议价页 =
       记录: { id: string; kind: string; moment: string | null; price: number | null; currency: string | null; quotedBy: string | null; dealAmount: number | null; reason: string | null; createdAt: string; 图: string[] }[];
     };
 
-async function 没价话(projectId: string, result: string | null): Promise<{ 话?: string }> {
+/** 看得到价 = 给负责人和财务看的，多说一句先选需求类型；看不到价的人不因为这句多出一张卡 */
+async function 没价话(projectId: string, result: string | null, 看得到价: boolean): Promise<{ 话?: string }> {
   const 情 = await 底价情况(projectId, prisma);
   if (情?.类 === "标品") return { 话: "标品不用填参考底价" };
-  return 情?.历史 && !result ? { 话: "老项目，交付结清前由财务补上" } : {};
+  if (情?.历史) return result ? {} : { 话: "老项目，交付结清前由财务补上" };
+  return 看得到价 && 情?.类 === "没选" && !result ? { 话: "先选需求类型；选的是标品就不用填" } : {};
 }
 
 /** 卡片用。关着、项目看不到 = null；看不了价的人只拿到「已附同意」一个是否 */
@@ -132,7 +134,7 @@ export async function 读建议价(me: 谁, projectId: string): Promise<建议�
   if (!能看建议价(me, p, org) || !读出?.全) {
     // 只查有没有价，数不下发
     const 有价 = await 看全部(() => prisma.entProjectFinance.count({ where: { projectId, suggestedPrice: { not: null } } }));
-    return { 能看: false, 已附同意: !!读出?.已附同意, ...(有价 ? {} : await 没价话(projectId, p.result)) };
+    return { 能看: false, 已附同意: !!读出?.已附同意, ...(有价 ? {} : await 没价话(projectId, p.result, false)) };
   }
   const [f, 办法] = await Promise.all([
     看全部(() => prisma.entProjectFinance.findUnique({ where: { projectId }, select: { suggestedPrice: true, suggestedCurrency: true, quotedBy: true, compareRates: true } })),
@@ -141,7 +143,7 @@ export async function 读建议价(me: 谁, projectId: string): Promise<建议�
   const 价 = f?.suggestedPrice != null && f.suggestedCurrency ? { price: f.suggestedPrice, currency: f.suggestedCurrency, quotedBy: f.quotedBy ?? "" } : null;
   const r = 价 && p.amount > 0 ? await 看全部(() => 比一下(prisma, projectId, 单笔(p.amount, p.currency))) : null;
   return {
-    ...(价 ? {} : await 没价话(projectId, p.result)),
+    ...(价 ? {} : await 没价话(projectId, p.result, true)),
     能看: true, 汇率: 读比价汇率(f?.compareRates), 赢单汇率: await 赢单汇率们(prisma, projectId), 能填: 能填参考底价(me, org), 缺财务: 没设财务(org), 价, 成交: { amount: p.amount, currency: p.currency }, 办法,
     提示: r?.结果 === "币种不同" ? r.话 : r?.结果 === "低" ? r.拦 : null,
     记录: 读出.记录们.map(({ byUserId: _, createdAt, 截图, ...x }) => ({ ...x, createdAt: createdAt.toISOString(), 图: 截图 })).reverse(),

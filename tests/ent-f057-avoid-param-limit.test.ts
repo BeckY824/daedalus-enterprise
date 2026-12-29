@@ -171,7 +171,10 @@ describe.each([5, 150, 1500])("F-057 回避 %i 个公海项目", (N) => {
 describe("F-057 早先放过、最后一次是别人放的（原来的「例外」）：按列写，不再宽挡 / 窄算", () => {
   const 例外数 = 130; // 早先乙放、后来丙放回：最后不是乙（> 名单上限 100）
   const 自己数 = 120; // 只有乙放过
+  afterEach(() => { vi.useRealTimers(); });
   it("不回避条件：回避的挡住、最后一次是别人放的照样放出来；是我放回的公海项目条件：只含最后一次是我放的", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(时刻(0).getTime() + 3 * 86400000));
     await resetDb();
     invalidateSettingsCache();
     忘掉企业版范围();

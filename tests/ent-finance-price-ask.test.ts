@@ -81,7 +81,7 @@ beforeEach(async () => {
   await setSetting(规则.按组织看客户.key, true);
   await setSetting(可标已开票键, [财务.id]);
   const c = await prisma.customer.create({ data: { name: "编造客户一", phone: "13800000001", salesOwnerId: 销售.id } });
-  项目id = (await prisma.project.create({ data: { name: "编造项目甲", customerId: c.id, ownerId: 销售.id, creatorId: 销售.id, phase: "商机", node: "成交推进", amount: 120000, currency: "CNY" } })).id;
+  项目id = (await prisma.project.create({ data: { name: "编造项目甲", customerId: c.id, ownerId: 销售.id, creatorId: 销售.id, phase: "商机", node: "成交推进", amount: 120000, currency: "CNY", productNeeds: JSON.stringify(["硬件定制"]) } })).id;
   刷(); 忘掉企业版范围(); mocks.user = { ...管 };
 });
 afterEach(async () => {

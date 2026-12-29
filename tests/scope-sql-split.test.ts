@@ -5,7 +5,7 @@
  * 项目组员、原负责人回避（负责人是他的公海客户 + 占位负责人名单）、没设角色、停用、没认出人；
  * 按组织看客户开 / 关 × 有没有项目组员（含组员名单过上限退回子查询）。用拷出来的一份库、显式单连接，不碰共用的测试库。
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -40,6 +40,8 @@ const 负责人们 = [经理, 小王, 小张, 小赵, 外人, 渠运, 市员, �
 const 编号: string[] = [];
 const 外人的: string[] = [];
 
+const 日 = (d: number, h = 0) => new Date(Date.UTC(2026, 9, d, h));
+
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
   delete process.env.DESKTOP_LOCAL;
@@ -69,7 +71,6 @@ beforeAll(async () => {
       { userId: 停用, bizRole: "sales" },
     ],
   });
-  const 日 = (d: number, h = 0) => new Date(Date.UTC(2026, 9, d, h));
   const 类 = ["PHONE", "MEETING", "VISIT", "OTHER"];
   for (let i = 0; i < 负责人们.length * 9; i++) {
     const o = 负责人们[i % 负责人们.length];
@@ -107,7 +108,13 @@ beforeAll(async () => {
   await 回填放回人列(raw); // 直接塞公海行 / 留痕的造数，补两列（回避只认 poolPrevOwnerId，E-417 包 2）
 });
 
-beforeEach(() => 忘掉企业版范围());
+beforeEach(() => {
+  // 回避只管进公海 90 天内的：「现在」固定在种子日子后不久，别随真实时间滑出去
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(日(20).getTime());
+  忘掉企业版范围();
+});
+afterEach(() => { vi.useRealTimers(); });
 
 afterAll(async () => {
   delete process.env.CRM_ENTERPRISE;

@@ -3882,7 +3882,7 @@ describe("完成节点：补齐必填后点一次就推进", () => {
     // 不能按 Tab：antd 多选开着时 Tab = 勾 / 去掉高亮那一项，刚选的会被去掉、「保存并推进」灰着
     const 找空处 = () => 窗.evaluate((框) => {
       const r = 框.getBoundingClientRect();
-      for (let y = r.top + 6; y < Math.min(r.bottom, innerHeight); y += 6) for (let x = r.left + 6; x < r.right; x += 24) {
+      for (let y = r.top + 6; y < Math.min(r.bottom, innerHeight); y += 3) for (let x = r.left + 3; x < r.right; x += 8) {
         const e = document.elementFromPoint(x, y);
         if (e && 框.contains(e) && !e.closest("a, button, input, label, li[tabindex] .ant-select, .ant-select, [role=button]")) return { x, y };
       }
