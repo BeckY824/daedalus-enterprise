@@ -5,6 +5,7 @@
  */
 import { 装着 } from "./installed";
 import { prisma } from "@/lib/prisma";
+import { 分段写 } from "@/lib/sql-chunk";
 import { 推通知们 as 飞书推几条, 推汇总 as 飞书推汇总, 飞书推送开着 } from "@/lib/enterprise/feishu-push";
 import type { 包名, 外推, 汇总消息 } from "@/lib/pack-slots";
 
@@ -26,7 +27,8 @@ async function 挨个推(ids: readonly string[], 推: (路: 外推) => Promise<v
   const 路们 = 表.filter((x) => 装(x.包));
   if (!路们.length) {
     try {
-      await prisma.entNotice.updateMany({ where: { id: { in: [...ids] }, feishuStatus: "待推" }, data: { feishuStatus: "没推", feishuError: "飞书推送没开", feishuAt: new Date() } });
+      const data = { feishuStatus: "没推", feishuError: "飞书推送没开", feishuAt: new Date() };
+      await 分段写(ids, (段) => prisma.entNotice.updateMany({ where: { id: { in: 段 }, feishuStatus: "待推" }, data }));
     } catch (e) {
       console.warn("[外推] 没装外推，记「没推」时出错：", e instanceof Error ? e.message : e);
     }
