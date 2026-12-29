@@ -157,6 +157,7 @@ describe("验算表里平台那几行", () => {
   });
   it("老平台单没进批次留历史未核，不在平台合计里；进批那刻才改在这里算", async () => {
     const p = await 平台单(10, "CNY", "编造老单", { signDate: new Date(T0 - 10 * 天) });
+    await 打开前标(p);
     expect(await 合计()).toEqual([]);
     const 收 = 应收of({ 平台单: { 订单分: 分(10), 币种: "CNY", 减去分: 0 } });
     const 两 = 拆老单({ 应收: 收.行们, 来源: 收.来源, 变更们: [], 到账们: [], 退款们: [], 已取消: false });
@@ -169,6 +170,40 @@ describe("验算表里平台那几行", () => {
     await 平台单(10); const 美 = await 平台单(7, "USD");
     expect((await 合计()).map((x) => x.应收)).toEqual(expect.arrayContaining([10, 7]));
     expect(await 以(财务, () => 动.建批次Action({ platform: "编造平台甲", currency: "CNY", projectIds: [美] }))).toMatchObject({ ok: false, error: expect.stringContaining("一种币") });
+  });
+});
+
+const 打开前标 = (id: string) => prisma.entProjectFinance.update({ where: { projectId: id }, data: { platformAt: new Date(T0 - 2 * 天) } });
+
+describe("打开板块后才标的老平台单（T-1686）", () => {
+  const 老单 = (额: number, 补: Record<string, unknown> = {}) => 平台单(额, "CNY", `编造老单${额}`, { signDate: new Date(T0 - 10 * 天), ...补 });
+  const 没进 = async () => (await 以(财务, () => 动.读平台总账Action()))!.没进批次.map((x) => x.projectId);
+
+  it("列得出、能建批次、能加进批次；进过批次不重复出现", async () => {
+    const a = await 老单(10), c = await 老单(8);
+    expect((await 没进()).sort()).toEqual([a, c].sort());
+    const b = await 建批([a]);
+    expect(await 没进()).toEqual([c]);
+    await 成(以(财务, () => 动.加订单Action(b.id, [c])));
+    expect(await 没进()).toEqual([]);
+    expect((await 看到(b.id)).单数).toBe(2);
+  });
+  it("打开前就标的不列", async () => {
+    const p = await 老单(10);
+    await 打开前标(p);
+    expect(await 没进()).toEqual([]);
+  });
+  it("打开后标、但已交付结清的照列", async () => {
+    const p = await 项目("编造结清老单", { signDate: new Date(T0 - 10 * 天), phase: "订单", result: "交付结清" });
+    await prisma.entProjectPayment.create({ data: { projectId: p, amount: 10, currency: "CNY", paidAt: new Date(T0 - 5 * 天), userId: 销售.id, confirmedAt: new Date(T0 - 5 * 天), confirmedById: 财务.id } });
+    await 成(以(销售, () => 动.标平台单Action(p, true)));
+    expect(await 没进()).toEqual([p]);
+  });
+  it("取消标记后消失", async () => {
+    const p = await 老单(10);
+    expect(await 没进()).toEqual([p]);
+    await 成(以(财务, () => 动.标平台单Action(p, false)));
+    expect(await 没进()).toEqual([]);
   });
 });
 

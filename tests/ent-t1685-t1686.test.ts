@@ -88,3 +88,20 @@ describe("T-1685 拒绝原因", () => {
     expect((await 读重复咨询栏(批人)).待审[0].上次被拒).toBe("");
   });
 });
+
+describe("审批卡的新客户名和理由（T-1680 审后）", () => {
+  const 卡 = async () => (await 读重复咨询栏(批人)).待审[0];
+
+  it("手工建档交的内容最外层就是客户：审批卡和通知都写那个名字", async () => {
+    await 二次新建挡号码(申, [号], { name: "编的新客户" });
+    expect((await 卡()).新客户名).toBe("编的新客户");
+    expect((await prisma.entNotice.findFirstOrThrow({ where: { userId: 批人.id } })).body).toContain("编的新客户");
+  });
+
+  it("待审批时又提交一次：理由只取这张申请提交前的，不旧名字配新理由", async () => {
+    await 二次新建挡号码(申, [号], { name: "编的旧名" });
+    await prisma.entDupeHit.create({ data: { userId: 申.id, keyType: "手机号", keyValue: 号, customerId: (await prisma.customer.findFirstOrThrow()).id, repeatChoice: "填理由新建", repeatReason: "编的新理由", createdAt: new Date(Date.now() + 天) } });
+    await 二次新建挡号码(申, [号], { name: "编的新名" });
+    expect([(await 卡()).新客户名, (await 卡()).理由]).toEqual(["编的旧名", "编的理由"]);
+  });
+});
