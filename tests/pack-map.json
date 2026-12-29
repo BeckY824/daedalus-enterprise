@@ -29,7 +29,6 @@
         "lib/project/fee-values.ts",
         "lib/project/rate-input.ts",
         "lib/enterprise/notice-live-money.ts",
-        "lib/enterprise/notice-settle.ts",
         "lib/invoice-ocr/",
         "lib/local-ocr/receipt.ts",
         "lib/agent/commission-",

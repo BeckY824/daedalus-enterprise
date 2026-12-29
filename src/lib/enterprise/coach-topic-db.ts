@@ -31,7 +31,7 @@ import { 录音点评开着, 录音可用, 我的录音草稿, 没开放话, typ
 import { 删主题的录音文件 } from "./coach-rec-read";
 import { 能听原声, 给人看的文字 } from "./coach-rec";
 import { 夹页, 复盘列表每页, type 主题范围, type 主题状态筛, type 复盘主题 } from "@/lib/project/review-tabs";
-import { 主题办结 } from "@/lib/enterprise/notice-settle";
+import { 主题办结 } from "@/lib/enterprise/coach-topic-settle";
 
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 

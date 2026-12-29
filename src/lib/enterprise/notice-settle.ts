@@ -16,7 +16,7 @@ import { 消息现况们, 查状态, 放回批段, 放回还等 } from "./notice
 
 export type 消息匹配 = { 键?: readonly string[]; 前缀?: readonly string[]; 人?: string };
 
-async function 不连累(做: () => Promise<unknown>): Promise<void> {
+export async function 不连累(做: () => Promise<unknown>): Promise<void> {
   if (!企业版()) return;
   try {
     await 做();
@@ -42,11 +42,6 @@ export async function 恢复未读(键: readonly string[]): Promise<void> {
   if (!键.length) return;
   await 不连累(() => 分段写(键, (段) => prisma.entNotice.updateMany({ where: { readAt: { not: null }, dedupeKey: { in: 段 } }, data: { readAt: null } })));
 }
-/** 撤销退款确认 / 撤销结算把单恢复成待确认 */
-export const 退款恢复 = (ids: readonly string[]) => 恢复未读(ids.map((x) => `refund-new:${x}`));
-/** 发票作废，开票申请回到待开 */
-export const 开票恢复 = (ids: readonly string[]) => 恢复未读(ids.map((x) => `invoice-ask:${x}`));
-
 export const 邀请办结 = (项目: string, 人: string) => 标这些已读({ 前缀: [`invite:${项目}:${人}:`], 人 });
 export const 入组办结 = (项目: string, 申请人: string) => 标这些已读({ 前缀: [`apply:${项目}:${申请人}:`] });
 /** 办掉的行按批找：整批没有待审批的了才标（消息挂在首行上，批里哪一行的键都试） */
@@ -59,13 +54,6 @@ export async function 放回办结(ids: readonly string[]): Promise<void> {
   });
 }
 export const 划转办结 = (ids: readonly string[]) => 标这些已读({ 键: ids.map((x) => `legacy-transfer:${x}`) });
-export const 开票办结 = (id: string) => 标这些已读({ 键: [`invoice-ask:${id}`] });
-/** 重提了：这个项目以前退回的那几条（T-1557） */
-export const 退回开票办结 = (项目: string) => 不连累(async () => {
-  const 们 = await prisma.entInvoiceRequest.findMany({ where: { projectId: 项目, status: "已退回" }, select: { id: true } });
-  await 标这些已读({ 键: 们.map((x) => `invoice-ask-return:${x.id}`) });
-});
-export const 退款办结 = (id: string) => 标这些已读({ 键: [`refund-new:${id}`] });
 export const 重复办结 = (id: string) => 标这些已读({ 键: [`repeat-todo:${id}`], 前缀: [`repeat-todo-remind:${id}:`] });
 /** 裁定：催裁定的那些。手工退回做完：连「请系统管理员手工退回」一起 */
 export const 异议办结 = (ids: readonly string[], 含手工 = false) => 标这些已读({
@@ -74,8 +62,6 @@ export const 异议办结 = (ids: readonly string[], 含手工 = false) => 标�
 });
 /** 合并申请：给了人 = 他自己同意了；没给 = 整张结束。只标「要你同意」那条，升级、结束是告知不动 */
 export const 合并办结 = (id: string, 人?: string) => 标这些已读({ 键: [`merge-req:${id}:收到`], 人 });
-/** 只标要他回的（发起、追问）；关闭、回复等本人看 */
-export const 主题办结 = (主题: string, 人: string) => 标这些已读({ 键: [`coach-topic:${主题}:发起`], 前缀: [`coach-topic:${主题}:发起:`, `coach-topic:${主题}:追问:`], 人 });
 /** 分给我的这条线索处理掉了（豁免） */
 export const 线索办结 = (项目: string, 人: string) => 标这些已读({ 前缀: [`assign:auto:${项目}:`, `assign:manual:${项目}:`, `project-assign:${项目}:`], 人 });
 export const 认领办结 = (项目: string) => 标这些已读({ 前缀: [`verify:${项目}:销售认领:`] });

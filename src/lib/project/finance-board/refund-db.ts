@@ -21,7 +21,7 @@ import { 按单办, 看不到项目话, 公海话 } from "./write";
 import { 老单吗, 重冲付款阶段 } from "./stage-db";
 import { 读能退, 缺话 } from "./stage-view-db";
 import { 原到账编号 } from "./money";
-import { 退款办结, 退款恢复 } from "@/lib/enterprise/notice-settle";
+import { 退款办结, 退款恢复 } from "@/lib/project/finance-board/notice-settle-finance";
 import { 发项目通知 } from "./owner-notify";
 import { 告诉收到过的人 } from "./told-correction";
 import { 取消后对一下 } from "./cancel-tell";
