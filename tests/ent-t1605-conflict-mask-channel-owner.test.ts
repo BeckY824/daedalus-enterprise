@@ -54,6 +54,7 @@ afterAll(async () => {
 const 客 = (name: string) => prisma.customer.findFirstOrThrow({ where: { name } });
 const 冲突 = (entity: string, targetId: string, fields: object, name: string, localDeleted = false) =>
   prisma.entConflict.create({ data: { source: "excel", entity, externalId: `X-${targetId}-${entity}`, targetId, localDeleted, fields: JSON.stringify(fields), incoming: JSON.stringify({ 实体: entity, 外部ID: "X", 指纹: "f", 值: { name } }) } });
+const 删的时刻 = new Date(1_700_000_000_000);
 const 三 = (a: string, b: string, c: string) => ({ 原系统: a, 我们: b, 上次: c });
 
 describe("甲：冲突列表按公海打码", () => {
@@ -135,6 +136,14 @@ describe("甲：冲突列表按公海打码", () => {
     expect(日志.detail).not.toContain("13900000013");
     // 一笔都没定成时返回的也打码
     expect(JSON.stringify((await 定冲突([旧.id], "保留我们", 我)).没定)).not.toContain("13900000013");
+  });
+
+  it("公海客户记下冲突后进了回收站（公海那行也没了）：沟通标题里的号照样打码", async () => {
+    const 公 = await prisma.customer.create({ data: { name: "虚构公海客户", phone: "", salesOwnerId: 张伟, followStatus: "待跟进", deletedAt: 删的时刻 } });
+    const f = await prisma.followUp.create({ data: { customerId: 公.id, ownerId: 张伟, type: "PHONE", title: "回电 13900000014", content: "虚构" } });
+    const x = await 冲突("followup", f.id, { title: 三("回电 13900000015", "回电 13900000014", "") }, "回电 13900000014");
+    expect(JSON.stringify((await 列冲突()).条目)).not.toMatch(/1390000001[45]/);
+    expect(JSON.stringify((await 定冲突([x.id], "采用原系统", 我)).没定)).not.toMatch(/1390000001[45]/);
   });
 
   it("打了码之后点「用原系统的」，库里写进完整原值", async () => {

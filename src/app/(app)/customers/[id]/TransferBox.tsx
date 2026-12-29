@@ -10,6 +10,7 @@
  *   - 同一种客户（给了 定向，P-转-26 11-18）：「指定」也先定方向——摆方向格（默认同自动那份顺序、可改），下拉只列这个方向能接的人
  */
 import ReasonWrite from "@/components/ReasonWrite";
+import { useLineFix, LineFixKinds, LineFixForm, type 分错线入口 } from "@/components/LineFixPick";
 import { useFormDraft } from "@/components/FormDraft";
 import { 手填原因缺话, 规整手填原因, type 原因门槛 } from "@/lib/enterprise/reason-text";
 import { 指定选项 } from "@/lib/enterprise/designate-options";
@@ -55,6 +56,8 @@ export default function TransferBox({
   做,
   自动,
   最近,
+  分错线,
+  同事不给 = null,
   onClose,
 }: {
   open: boolean;
@@ -90,6 +93,10 @@ export default function TransferBox({
   };
   /** 这位客户最近一次沟通，只作参考（原因仍由人写）。调用方给的是详情页上这个人看得到的那份，看不到就没有、整行不出 */
   最近?: { occurredAt: string; ownerName: string; content: string; title: string } | null;
+  /** T-0435：分错业务线；没给 = 不摆 */
+  分错线?: 分错线入口 | null;
+  /** 转给同事这会儿用不了的原因（只为报分错业务线开的框） */
+  同事不给?: string | null;
   onClose: () => void;
 }) {
   const [谁, set谁] = useState<string | undefined>();
@@ -160,7 +167,15 @@ export default function TransferBox({
   /** 「一起转」那格：还在取 / 取到了 */
   const 取到了 = 自动中 ? !!自动预览 : !!预览 && 预览.谁 === 谁;
 
+  const 错线 = useLineFix(open, 分错线);
+  async function 发错线() {
+    const 话 = await 错线.交();
+    if (话) set发出(话);
+  }
+  const 关着忙 = 忙 || 错线.忙;
+
   async function 发() {
+    if (同事不给) return;
     const o = 列的候选.find((x) => x.value === 谁);
     if (!能发 || (!自动中 && !o)) return;
     set忙(true);
@@ -184,8 +199,8 @@ export default function TransferBox({
       open={open}
       title={`客户转让 · ${客户名}`}
       width={480}
-      onCancel={() => { if (!忙) onClose(); }}
-      maskClosable={!忙}
+      onCancel={() => { if (!关着忙) onClose(); }}
+      maskClosable={!关着忙}
       destroyOnHidden
       className="csq cd-transfer"
       footer={
@@ -194,8 +209,8 @@ export default function TransferBox({
             <Button type="primary" onClick={onClose}>知道了</Button>
           ) : (
             <>
-              <Button onClick={onClose} disabled={忙}>取消</Button>
-              <WhyOff why={灰因} placement="topRight"><Button type="primary" loading={忙} disabled={!能发 && !忙} onClick={() => void 发()}>{自动中 ? "自动分配" : 要申请 ? "发起转让" : "转让"}</Button></WhyOff>
+              <Button onClick={onClose} disabled={关着忙}>取消</Button>
+              {错线.中 ? <Button type="primary" loading={错线.忙} disabled={!错线.理由.trim()} onClick={() => void 发错线()}>{错线.忙 ? "提交中" : "提交确认"}</Button> : <WhyOff why={灰因} placement="topRight"><Button type="primary" loading={忙} disabled={(!能发 && !忙) || !!同事不给} onClick={() => void 发()}>{自动中 ? "自动分配" : 要申请 ? "发起转让" : "转让"}</Button></WhyOff>}
             </>
           )}
         </div>
@@ -205,6 +220,9 @@ export default function TransferBox({
         <div role="status" className="cd-transfer-sent">{发出}</div>
       ) : (
         <div className="cd-transfer-body">
+          <LineFixKinds 态={错线} 停={关着忙} />
+          {错线.中 ? <LineFixForm 态={错线} 停={错线.忙} /> : <>
+          {同事不给 && <div className="cd-transfer-mut" data-testid="transfer-colleague-off">{同事不给}</div>}
           {提醒 && <div className="csq-err" role="note" data-testid="transfer-offboard-note">{提醒}</div>}
           {自动 && (
             <div className="cd-transfer-row">
@@ -364,6 +382,7 @@ export default function TransferBox({
               : 要申请 ? `接手人确认后生效，之前仍在你名下；${作废天数} 天不确认自动作废` : "转了马上换负责人，几秒内可以撤销"}
           </div>
           {错 && <div ref={错条} className="csq-err" role="alert">{错}<失效复制钮 话={错} /></div>}
+          </>}
         </div>
       )}
     </Modal>

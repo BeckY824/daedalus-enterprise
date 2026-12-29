@@ -107,7 +107,9 @@ export async function 挡记错(入: { 行: { id: string; senderExternalId: stri
     const 待办 = 态 ? 待办还在话(态) : "";
     if (待办) 话 += `。${待办}`;
   }
-  话 += 没记这句(文);
+  // 前半句可能已经带句号（待办还在话）
+  const 尾 = 没记这句(文);
+  话 = 尾 ? 话.replace(/。$/, "") + 尾 : 话;
   await prisma.inboundCommunicationIngest.updateMany({ where: { id: 行.id, status: "processing" }, data: { status: "discarded" } });
   await 回执(行.id, 行.senderExternalId, 话, { 发: 入.发 });
   return true;

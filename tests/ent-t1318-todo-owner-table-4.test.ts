@@ -13,6 +13,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
+import { 客户移交两样 } from "@/lib/enterprise/handover-waiting";
 import { 北京时刻 } from "./helpers/beijing-date";
 
 const T0 = 北京时刻("2001-02-03 10:00").getTime();
@@ -186,5 +187,24 @@ describe("项目进回收站：结算、退款、合同变更、开票申请、�
     expect((await 看()).filter((v) => v === "要办")).toEqual([]);
     await prisma.$executeRawUnsafe(`UPDATE "Project" SET "deletedAt" = NULL WHERE "id" = ?`, x.p);
     expect(await 看()).toEqual(前);
+  });
+
+  it("T-1646：拒了再申请入组、退回再结清，只有最新那条要办，旧的不冒回来", async () => {
+    const x = await 单子({ node: "交付结清", result: "交付结清" });
+    const 组员 = await prisma.projectMember.create({ data: { projectId: x.p, userId: 乙.id, inviteStatus: 入组申请状态, createdAt: 刻(50) } });
+    const 申 = [await 发(甲, `apply:${x.p}:${乙.id}:1`, 2), await 发(甲, `apply:${x.p}:${乙.id}:2`, 50)];
+    const 结 = [await 发(财, `settle-todo:${x.p}:1`, 2), await 发(财, `settle-todo:${x.p}:2`, 50)];
+    const 看 = async (u: 人, 们: { id: string }[]) => { 忘掉企业版范围(); const r = await 消息现况们(u, 们, 刻(60)); return 们.map((n) => r[n.id].态); };
+    expect(await 看(甲, 申)).toEqual(["已办", "要办"]);
+    expect(await 看(财, 结)).toEqual(["已办", "要办"]);
+    await prisma.projectMember.update({ where: { id: 组员.id }, data: { inviteStatus: "JOINED" } });
+    expect(await 看(甲, 申)).toEqual(["已办", "已办"]);
+  });
+
+  it("T-1588：移交等确认那一行，发起人和系统管理员都拿得到，别人拿不到", async () => {
+    const x = await 单子();
+    const h = await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 甲.id, toUserId: 乙.id, byUserId: 甲.id, status: "待确认", customerIds: JSON.stringify([x.c]) } });
+    const 拿 = async (u: 人, 系统管理员 = false) => (await 客户移交两样(x.c, u.id, null, 系统管理员)).移交中?.id ?? null;
+    expect([await 拿(甲), await 拿(管, true), await 拿(市)]).toEqual([h.id, h.id, null]);
   });
 });

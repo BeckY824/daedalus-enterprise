@@ -84,3 +84,15 @@ it("要接手人动手的几处消息都指到带参数的地址", () => {
   expect(读("offboard-void.ts")).toContain("h.余 ? 待我接手链接");
   expect(读("handover-expire.ts")).toContain("给接手人 ? 待我接手链接");
 });
+
+it("同事自己转来的、主管转来的：接受之前都看得到完整的转让原因，长的换行不截断", async () => {
+  const 长 = "客户总部搬到外省，后面都由那边的采购对接，那边归你负责，".repeat(4);
+  const { page, errors } = await 开("/customers?handover=1", [{ ...行("h1"), 发起人: "甲", 自己的: true, reason: 长 }, 行("h2"), { ...行("h3"), reason: null }]);
+  const 因 = page.getByTestId("cu-ho-why-h1");
+  await expect.poll(() => 因.textContent()).toBe(`转让原因：${长}`);
+  expect(await 因.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).whiteSpace !== "nowrap")).toBe(true);
+  expect(await page.getByTestId("cu-ho-why-h2").textContent()).toBe("转让原因：区域调整");
+  expect(await page.getByTestId("cu-ho-why-h3").count()).toBe(0);
+  expect(errors).toEqual([]);
+  await page.close();
+});

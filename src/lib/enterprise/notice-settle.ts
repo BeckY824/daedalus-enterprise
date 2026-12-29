@@ -92,6 +92,17 @@ export async function 删除办结(): Promise<void> {
   });
 }
 
+/** 分错业务线：处理完（同意、退回、撤回、作废）的，催确认的在所有人那里都标已读（T-0435） */
+export async function 分错线办结(): Promise<void> {
+  await 不连累(async () => {
+    const 未读 = await prisma.entNotice.findMany({ where: { readAt: null, OR: [{ dedupeKey: { startsWith: "line-fix:" } }, { dedupeKey: { startsWith: "line-fix-remind:" } }] }, select: { dedupeKey: true } });
+    if (!未读.length) return;
+    const 号 = (k: string) => k.slice(k.indexOf(":") + 1);
+    const 还等 = new Set((await 分段查([...new Set(未读.map((r) => 号(r.dedupeKey)))], (段) => prisma.entLineFix.findMany({ where: { id: { in: 段 }, OR: [{ status: "待确认" }, { status: "处理中" }] }, select: { id: true } }))).map((r) => r.id));
+    await 标这些已读({ 键: [...new Set(未读.map((r) => r.dedupeKey))].filter((k) => !还等.has(号(k))) });
+  });
+}
+
 /** 共享确认：这个项目没有待确认的了，催确认的全标；还有别人没确认，只标办的这位 */
 export async function 共享办结(项目: string, 人?: string): Promise<void> {
   await 不连累(async () => {

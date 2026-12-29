@@ -29,7 +29,7 @@ import { 付足话 } from "./contract-paid-words";
 type 段 = 付款阶段卡数据["段们"][number];
 type 行 = {
   key: string; id?: string; name: string; amount: number | null; percent: number | null; currency?: string;
-  triggerEvent: string | null; days: number | null; dayKind: string | null; dueDate: string; retention: boolean; beforeShip: boolean;
+  triggerEvent: string | null; days: number | null; dayKind: string | null; shipBatch?: number | null; dueDate: string; retention: boolean; beforeShip: boolean;
   /** 带初值时天数认到了、工作日还是自然日没分清：空着等人选，不按默认补 */
   待选天?: boolean;
 };
@@ -48,15 +48,16 @@ export function 带初值打开付款阶段(projectId: string, 行们: 带来的
 /** 录的是比例就交比例，不然交金额（服务端按这个记） */
 const 成行 = (s: 段): 行 => ({
   key: s.id, id: s.id, name: s.name, amount: s.percent == null ? s.amount : null, percent: s.percent, currency: s.currency,
-  triggerEvent: s.triggerEvent, days: s.days, dayKind: s.dayKind, dueDate: s.手填日 ? s.dueDate ?? "" : "", retention: s.retention, beforeShip: s.beforeShip,
+  triggerEvent: s.triggerEvent, days: s.days, dayKind: s.dayKind, shipBatch: s.shipBatch, dueDate: s.手填日 ? s.dueDate ?? "" : "", retention: s.retention, beforeShip: s.beforeShip,
 });
 const 空行 = (): 行 => ({ key: `新${Math.random().toString(36).slice(2)}`, name: "", amount: null, percent: null, triggerEvent: null, days: null, dayKind: null, dueDate: "", retention: false, beforeShip: false });
 const 成输入 = ({ key: _, 待选天: _待选, dueDate, ...x }: 行): 阶段输入 => ({ ...x, dueDate: dueDate || null });
 const 改了日期 = (x: 行, s: 段 | undefined) => !!s && (() => {
   const 原 = 成行(s);
-  return x.triggerEvent !== 原.triggerEvent || x.days !== 原.days || x.dayKind !== 原.dayKind || x.dueDate !== 原.dueDate;
+  return x.triggerEvent !== 原.triggerEvent || x.days !== 原.days || x.dayKind !== 原.dayKind || (x.shipBatch ?? null) !== (原.shipBatch ?? null) || x.dueDate !== 原.dueDate;
 })();
-const 触发话 = (s: 段) => [s.triggerEvent ?? "—", s.days != null ? `后 ${s.days} 天（${s.dayKind ?? "自然日"}）` : ""].join("");
+const 带批 = (t: string | null) => t === "发货" || t === "签收";
+const 触发话 = (s: 段) => [带批(s.triggerEvent) ? `${s.shipBatch ? `第 ${s.shipBatch} 批` : "最后一批"}${s.triggerEvent}` : s.triggerEvent ?? "—", s.days != null ? `后 ${s.days} 天（${s.dayKind ?? "自然日"}）` : ""].join("");
 const 到账话 = { 到齐: "已到齐", 部分: "部分到账", 没到: "没到账" } as const;
 const 开票话 = { 已开: "已开票", 部分开: "部分开票", 没开: "没开票" } as const;
 /** 一行头：名字太长只省名字，后面几格不截，放不下就换行 */
@@ -117,7 +118,8 @@ function Stage表({ projectId, 数据, 关, 初 }: { projectId: string; 数据: 
             <AmountInput 原因在格下 aria-label={`第 ${i + 1} 段金额`} placeholder="金额" min={0} precision={2} currency={x.currency ?? 数据.币们[0]?.币种 ?? "CNY"} value={x.amount} onChange={(v) => 改(x.key, { amount: v, ...(v != null ? { percent: null } : {}) })} />
             <InputNumber aria-label={`第 ${i + 1} 段比例`} placeholder="或比例" suffix="%" min={0} max={100} value={x.percent} onChange={(v) => 改(x.key, { percent: v, ...(v != null ? { amount: null } : {}) })} />
             {数据.币们.length > 1 && <Select className="stg-wide" aria-label={`第 ${i + 1} 段币种`} placeholder="币种" value={x.currency} options={数据.币们.map((b) => ({ value: b.币种, label: 币种名(b.币种) }))} onChange={(v: string) => 改(x.key, { currency: v })} />}
-            <Select aria-label={`第 ${i + 1} 段触发事件`} placeholder="触发事件" allowClear value={x.triggerEvent ?? undefined} options={阶段触发们.map((v) => ({ value: v, label: v }))} onChange={(v?: string) => 改(x.key, { triggerEvent: v ?? null })} />
+            <Select aria-label={`第 ${i + 1} 段触发事件`} placeholder="触发事件" allowClear value={x.triggerEvent ?? undefined} options={阶段触发们.map((v) => ({ value: v, label: v }))} onChange={(v?: string) => 改(x.key, { triggerEvent: v ?? null, ...(带批(v ?? null) ? {} : { shipBatch: null }) })} />
+            {带批(x.triggerEvent) && <InputNumber aria-label={`第 ${i + 1} 段第几批`} placeholder="最后一批" prefix="第几批" min={1} max={999} precision={0} value={x.shipBatch} onChange={(v) => 改(x.key, { shipBatch: v })} />}
             <DatePicker prefix="应收日" placeholder="年-月-日" format="YYYY-MM-DD" aria-label={`第 ${i + 1} 段应收日`} value={x.dueDate ? businessDayjs(x.dueDate) : null} onChange={(d) => 改(x.key, { dueDate: d ? d.format("YYYY-MM-DD") : "" })} />
             <InputNumber aria-label={`第 ${i + 1} 段天数`} placeholder="几天" prefix="事件后" suffix="天" min={0} max={3650} precision={0} value={x.days} onChange={(v) => 改(x.key, { days: v, dayKind: x.dayKind ?? (v == null || x.待选天 ? null : "自然日") })} />
             <Select aria-label={`第 ${i + 1} 段天数算法`} placeholder="哪种天" value={x.dayKind ?? (x.待选天 ? undefined : "自然日")} options={天数算法们.map((v) => ({ value: v, label: v }))} onChange={(v: string) => 改(x.key, { dayKind: v })} />
@@ -213,7 +215,7 @@ function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶
           {段们.map((s) => (
             <div className="stg-item" key={s.id}>
               <行头 名={s.name} 格={[`${金额(s.amount, s.currency)}${s.percent != null ? `（${s.percent}%）` : ""}`, s.到账 ? 到账话[s.到账] : "—", ...(数据.旧开票 ? [] : [s.开票 ? 开票话[s.开票] : "开票 —"])]} />
-              <div className="stg-line muted">{[`应收 ${s.dueDate ?? "—"}`, `已冲 ${金额(s.已冲, s.currency)}`, 触发话(s), s.beforeShip && "发货前要收", s.retention && "质保金"].filter(Boolean).join(" · ")}</div>
+              <div className="stg-line muted">{[`应收 ${s.dueDate ?? "—"}`, `已冲 ${金额(s.手续费 ? Math.round((s.已冲 - s.手续费) * 100) / 100 : s.已冲, s.currency)}`, s.手续费 && `手续费 ${金额(s.手续费, s.currency)}`, 触发话(s), s.beforeShip && "发货前要收", s.retention && "质保金"].filter(Boolean).join(" · ")}</div>
             </div>
           ))}
           {!段们.length && (

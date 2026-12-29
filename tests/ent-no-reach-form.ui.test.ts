@@ -68,7 +68,7 @@ afterAll(async () => { await browser?.close(); });
 const 现在 = (Math.floor(Date.now() / 86400e3) + 1) * 86400e3 + 2 * 3600e3;
 const 默认 = new Date(现在 + 3 * 3600e3).toISOString();
 const 须知 = (x: object = {}) => ({ 上限: 2, 已用: 0, 默认, 最晚: new Date(现在 + 86400e3 * 2).toISOString(), ...x });
-const 京 = (iso: string) => new Date(Date.parse(iso) + 8 * 3600e3).toISOString().slice(5, 16).replace("T", " ");
+const 京 = (iso: string) => new Date(Date.parse(iso) + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
 const 回须知 = (没联系上?: object) => ({ ok: true, 能记: true, phase: "线索", 要下一步: false, 回收预演: null, contactId: "k1", 卡点默认: null, 卡点原因们: [], 组员记: false, ...(没联系上 ? { 没联系上 } : {}) });
 const 图 = { name: "通话截图.png", mimeType: "image/png", buffer: Buffer.from("png") };
 
@@ -131,7 +131,7 @@ it("三下存上：勾、附截图、记下；回执写到几点", async () => {
     await 勾(page).check();
     await page.locator(".follow-modal input[type=file]").last().setInputFiles(图);
     await 记下(page);
-    await page.getByText(`先不转走，到 ${京(默认)}`).waitFor();
+    await page.getByText(`先不转走，到 ${京(默认).slice(5)}`).waitFor();
     expect((await 记的(page))[0][1]).toMatchObject({ 没联系上: true, 再联系时间: 默认 });
   } finally { await context.close(); }
 }, 30_000);
@@ -174,7 +174,7 @@ it("客户页记沟通框：同一块，两个字段一起交，回执写在框�
     await 勾(page).check();
     await page.locator(".ant-modal input[type=file]").last().setInputFiles(图);
     await page.locator(".ant-modal-footer .save-btn").click();
-    await page.getByText(`先不转走，到 ${京(默认)}`).waitFor();
+    await page.getByText(`先不转走，到 ${京(默认).slice(5)}`).waitFor();
     expect((await 记的(page))[0][1]).toMatchObject({ 没联系上: true, 再联系时间: 默认, 下一步: "再联系客户" });
   } finally { await context.close(); }
 }, 30_000);

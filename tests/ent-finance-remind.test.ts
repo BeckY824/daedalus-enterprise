@@ -324,9 +324,9 @@ describe("验收事件和发货、验收起算", () => {
     expect(await 存付款阶段(我(), 项目id, [{ name: "尾款", amount: 1000, triggerEvent, days: 3 }], { 原因: "编造原因" })).toEqual({ ok: true });
     return prisma.entPaymentStage.findFirstOrThrow({ where: { projectId: 项目id, voidedAt: null } });
   };
-  it("发过货以后才补发货起算的段：按最早一张发货单", async () => {
+  it("发过货以后才补发货起算的段：按最后一批发货（E-1703）", async () => {
     for (const [seq, n] of [[1, 2], [2, 0]]) await prisma.entShipment.create({ data: { projectId: 项目id, seq, status: "已签收", shippedAt: 第(n) } });
-    expect((await 存段("发货")).dueAt).toEqual(零点(3));
+    expect((await 存段("发货")).dueAt).toEqual(零点(5));
   });
   it("验收过以后才补验收起算的段：有验收通过时间按它", async () => {
     await prisma.project.update({ where: { id: 项目id }, data: { acceptancePassed: true, acceptancePassedAt: 第(2) } });

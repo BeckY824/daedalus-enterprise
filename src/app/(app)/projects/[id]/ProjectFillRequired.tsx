@@ -203,18 +203,20 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   };
   /*
     关了框再回来靠 ProjectDetail 内存里那份（读草稿 / 留草稿）；刷新、发版后内存没了，打过的字靠本机草稿带回（复盘第 1 类）。
-    存文字格和多选（需求类型，T-1597；带回时剔掉现在已经没有的选项）：金额、地址这些结构值隔几天再带回不稳，重选一下
+    存文字格、多选（需求类型，T-1597；带回时剔掉现在已经没有的选项）和省市区县（T-1647）；金额连着币种，隔几天再带回不稳，重填一下
   */
-  const 能存 = (x: unknown): x is string | string[] => typeof x === "string" || (Array.isArray(x) && x.every((y) => typeof y === "string"));
-  const 字们: Record<string, string | string[] | null> = {}, 起始: typeof 字们 = {};
+  const 是地址 = (x: unknown): x is 地址草稿 => !!x && typeof x === "object" && !Array.isArray(x) && "addrProvince" in x && Object.values(x).every((y) => y == null || typeof y === "string");
+  const 能存 = (x: unknown): x is string | string[] | 地址草稿 => typeof x === "string" || (Array.isArray(x) && x.every((y) => typeof y === "string")) || 是地址(x);
+  const 字们: Record<string, string | string[] | 地址草稿 | null> = {}, 起始: typeof 字们 = {};
   for (const k of 缺) {
     const [x, 原] = [值(k as 必填项), 初始草稿(k as 必填项, p)];
     if (能存(x)) 字们[k] = x;
     if (原 === null || 能存(原)) 起始[k] = 原; // 空着的也要记，不然「清空」清不掉
   }
-  const 剔 = (k: string, x: string | string[]) => {
-    if (typeof x === "string") return x;
-    const 有 = [...(p.画像?.项们.find((y) => y.键 === "productNeeds")?.选项 ?? []), ...(起始[k] ?? [])];
+  const 剔 = (k: string, x: string | string[] | 地址草稿) => {
+    if (!Array.isArray(x)) return x;
+    const 原 = 起始[k];
+    const 有 = [...(p.画像?.项们.find((y) => y.键 === "productNeeds")?.选项 ?? []), ...(Array.isArray(原) ? 原 : [])];
     const 留 = x.filter((y) => 有.includes(y));
     return x.length && !留.length ? undefined : 留;
   };

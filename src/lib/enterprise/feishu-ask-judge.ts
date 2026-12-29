@@ -4,6 +4,7 @@
  * 拿不准的一律当沟通：客户原话常是问句（「能不能便宜点？」「什么时候发货？」），问号结尾不算数。
  */
 import { prisma } from "@/lib/prisma";
+import { 分段查 } from "../sql-chunk";
 import { 回执, type 回执发送 } from "./feishu-receipt";
 
 export const 提问回话 = "这里只记沟通，查数请到系统里问 X³";
@@ -43,12 +44,18 @@ export async function 挡提问(id: string, openId: string, 文: string, 发?: �
 }
 
 export const 两位客户话 = "这条提到两位客户，请分开发";
+/** 半截名字也会对上两位（人其实只说了一位），所以把对上的列出来，两种情况都说怎么办 */
+export const 对上几位话 = (名们: string[]) =>
+  `这条对得上${名们.length === 2 ? "两" : ` ${名们.length} `}位客户：${名们.slice(0, 5).map((x) => `「${x}」`).join("")}${名们.length > 5 ? "等" : ""}。只记一位请写全客户名再发；都要记请分开发`;
 
 /** 一条里说到两位客户：不记、请分开发。同一位的简称 / 全名 / 联系人认出来是同一个编号，不算 */
 export async function 挡两位客户(id: string, openId: string, 卡们: { kind: string; customerId?: unknown }[], 发?: 回执发送): Promise<boolean> {
-  const 客 = new Set(卡们.filter((c) => c.kind === "add_followup" || c.kind === "add_plan").map((c) => c.customerId).filter(Boolean));
+  const 客 = new Set(卡们.filter((c) => c.kind === "add_followup" || c.kind === "add_plan").map((c) => c.customerId).filter((x): x is string => typeof x === "string" && !!x));
   if (客.size < 2) return false;
   await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing" }, data: { status: "discarded" } });
-  await 回执(id, openId, 两位客户话, { 发 });
+  const ids = [...客];
+  // 按发送人自己的可见范围查（调用方已经以本人身份跑）；有一位看不到就不列名
+  const 名们 = (await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { name: true } }))).map((x) => x.name).sort();
+  await 回执(id, openId, 名们.length === ids.length ? 对上几位话(名们) : 两位客户话, { 发 });
   return true;
 }

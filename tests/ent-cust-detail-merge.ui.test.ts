@@ -2513,7 +2513,7 @@ it("[T-1040] 「更多操作 ▾」客户组最后「删除客户」：服务端
     await page.evaluate(() => Object.assign(window, { __清点: { 跟进: 1, 计划和待办: 0, 签约: 0, 签约金额: [], 联系人: 1, 线索: 0, 进回收站: true, 保留天数: 12, 项目: 0 }, __删回: { ok: true, deleted: 1 } }));
     await 菜单.getByRole("menuitem", { name: `删除${叫}` }).click();
     const 框 = page.getByRole("dialog");
-    await expect.poll(() => 框.innerText()).toMatch(new RegExp(`删除${叫}「客户A」[\\s\\S]*12 天内在 设置 → 回收站 恢复`));
+    await expect.poll(() => 框.innerText()).toMatch(new RegExp(`删除${叫}「客户A」[\\s\\S]*12 天内系统管理员可以在 设置 → 回收站 恢复`));
     await 框.getByRole("button", { name: /^删\s?除$/ }).click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __删客户?: unknown }).__删客户)).toEqual([["a"]]);
     expect(await page.evaluate(() => (window as unknown as { __换?: string }).__换), "回客户列表，后退不回到已删的页").toBe("/customers");

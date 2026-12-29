@@ -19,13 +19,15 @@ export function 选回款分母(结算: 回款分母 | null | undefined, 合同:
 
 export type 回款百分比结果 = { 比: number | null; 因: "没有回款" | "没有分母" | "币种不同" | "结算币种没填" | null };
 
-export function 回款百分比(回款们: ReadonlyArray<{ amount: number; currency: string }>, 分母: 回款分母): 回款百分比结果 {
+export function 回款百分比(回款们: ReadonlyArray<{ amount: number; currency: string; bankFee?: number }>, 分母: 回款分母): 回款百分比结果 {
   if (!回款们.length) return { 比: null, 因: "没有回款" };
   if (分母.数 == null || !Number.isFinite(分母.数) || 分母.数 <= 0 || !分母.币) return { 比: null, 因: "没有分母" };
   // 退到 0 的外币行不参与（先付错币种、全退、换币种重付）；全部退到 0 时合计 0，照写 0%
   const 有钱 = 回款们.filter((x) => x.amount !== 0 || x.currency === 分母.币);
   if (有钱.some((x) => x.currency !== 分母.币)) return { 比: null, 因: "币种不同" };
-  const 合计 = 有钱.reduce((s, x) => s + x.amount, 0);
+  // 银行手续费按收到算（T-1638），只补到收满为止；退光的那笔不算
+  const 真 = 有钱.reduce((s, x) => s + x.amount, 0), 费 = 有钱.reduce((s, x) => s + (x.amount > 0 ? x.bankFee ?? 0 : 0), 0);
+  const 合计 = Math.max(真, Math.min(分母.数, 真 + 费));
   if (!Number.isFinite(合计)) return { 比: null, 因: "没有分母" };
   return { 比: Math.round((合计 / 分母.数) * 1000) / 10, 因: null };
 }
@@ -65,7 +67,7 @@ export function 回款分母of(入: 回款比入参): { 数: number | null; 币:
   return { 数: 展.数, 币: 展.币种, 因: null };
 }
 
-export function 回款比(回款们: ReadonlyArray<{ amount: number; currency: string }>, 入: 回款比入参): 回款百分比结果 {
+export function 回款比(回款们: ReadonlyArray<{ amount: number; currency: string; bankFee?: number }>, 入: 回款比入参): 回款百分比结果 {
   if (!回款们.length) return { 比: null, 因: "没有回款" };
   const 母 = 回款分母of(入);
   if (母.因) return { 比: null, 因: 母.因 };

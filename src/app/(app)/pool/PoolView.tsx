@@ -155,6 +155,7 @@ const 号码不全说明 = "到期自动收回时查过联系方式：一个号�
 
 /** 项目行操作列里的短说法（整句「项目不能单独领提示」在悬停里） */
 const 项目不能单独领短说 = "要连客户一起领";
+const 行内短话 = (因: string) => (因 === 项目不能单独领提示 ? 项目不能单独领短说 : 因.startsWith("你已持有 ") ? "到持有上限了" : 因);
 
 /** 客户池并成一行的里面有别线的项目：勾这一行分配时先不带它们（服务端混了别线的整批拦，P-公海-07） */
 const 别线不分 = "不是你这条业务线的项目，分不了";
@@ -782,7 +783,7 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
               <span className="nowrap muted" title={fmtDateTime(c.入池时间)}>{smartTime(c.入池时间)}</span>
               <span className="pool-sub-act">
                 {操作(c, 因, 更多(c))}
-                {因 && !只读 && !可恢复(c) && <span className="muted clamp pool-sub-why" title={因}>{因 === 项目不能单独领提示 ? 项目不能单独领短说 : 因}</span>}
+                {因 && !只读 && !可恢复(c) && <span className="muted clamp pool-sub-why" title={因}>{行内短话(因)}</span>}
                 {行下(c)}
               </span>
             </div>
@@ -834,7 +835,7 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
       <div className="pool-op" data-no-tip>
         {操作(r, 因, 菜单, true)}
         {/* 操作列窄：长的那句（项目不能单独领）行内写短的、整句放悬停里；回收站「标了无效…」那句折行写完，不被表格右边裁掉（原型 pool.bin） */}
-        {因 && !只读 && !可恢复(r) && !走的[r.id] && <span className="muted pool-op-why" title={因}>{因 === 项目不能单独领提示 ? 项目不能单独领短说 : 因}</span>}
+        {因 && !只读 && !可恢复(r) && !走的[r.id] && <span className="muted pool-op-why" title={因}>{行内短话(因)}</span>}
       </div>
     );
   };

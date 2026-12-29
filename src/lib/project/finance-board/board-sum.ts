@@ -3,6 +3,7 @@
  * 钱一律用 money.ts 算（应收of / 算一份 / 合计们 / 拆老单 / 冲抵 / 平台合计），这里只批量取数、分栏。
  * 应收直接走项目页的 读钱（stage-db.ts 读应收，含负数、混币的规整），数据用 预读款项 一批读好；出去的金额是元。
  */
+import { 起算叫法 } from "./ship-due";
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -21,6 +22,7 @@ import { 预读款项 } from "./stage-batch";
 import { 读钱 } from "./stage-db";
 import { 阶段话 } from "./stage-words";
 import { 算批次 } from "./platform-db";
+import { 手续费抵 } from "./bank-fee";
 import { 分, 元, 应收of, 算一份, 合计们, 拆老单, 拆转抵, 冲抵, 平台合计, type 到账, type 退款, type 币额, type 一份结果, type 阶段 } from "./money";
 
 export type 额 = { 币种: string; 金额: number };
@@ -33,6 +35,8 @@ export type 总览单 = {
   /** 老单：启用后 / 历史未核 各自的应收（null = 没填） */
   老: { 启用后: 额[]; 历史未核: 额[] | null } | null;
   缺汇率: string[];
+  /** 财务记的银行手续费，补掉了多少余额（T-1638）；有才带 */
+  手续费?: 额[];
   /** 这单要点收齐（别的币种顶过），余额是折好的人民币 */
   余额折人民币?: boolean;
   /** 要点收齐但人民币那份折不出（缺汇率、没填金额）：余额不写 */
@@ -158,7 +162,7 @@ export async function 读财务总览(me: SessionUser): Promise<财务总览数�
     const 赢单汇率 = Object.fromEntries(汇们.map((x) => [x.currency, x.rate]));
     const 款们 = await 预.db.entProjectPayment.findMany(本项);
     const 退们 = (await 预.db.entRefund.findMany(本项)).filter((r) => r.status === "已确认");
-    const 原到: 到账[] = 款们.map((r) => ({ id: r.id, 金额分: 分(r.amount), 币种: r.currency, 汇率: r.fxRate, 已确认: !!r.confirmedAt, 时刻: r.paidAt.getTime(), 归: r.part === "新加的" ? "新加的" : "原来的", 转抵分: 分(r.offsetAmount ?? 0) }));
+    const 原到: 到账[] = 款们.map((r) => ({ id: r.id, 金额分: 分(r.amount), 币种: r.currency, 汇率: r.fxRate, 已确认: !!r.confirmedAt, 时刻: r.paidAt.getTime(), 归: r.part === "新加的" ? "新加的" : "原来的", 转抵分: 分(r.offsetAmount ?? 0), ...(r.bankFee ? { 费分: 分(r.bankFee) } : {}) }));
     const 原退: 退款[] = 退们.map((r) => ({ paymentId: r.paymentId, 金额分: 分(r.amount), 币种: r.currency, 已确认: true }));
     const { 到账们, 退款们 } = 老 ? 拆转抵(原到, 原退) : { 到账们: 原到, 退款们: 原退 };
     const 读到 = f?.platformOrder ? null : await 读钱(预.db, p.id, 老);
@@ -192,6 +196,8 @@ export async function 读财务总览(me: SessionUser): Promise<财务总览数�
     按币.push(...币行);
     出.已收 = 合额(币行.map((r) => ({ 币种: r.币种, 分: r.已收 })));
     出.余额 = 合额(币行.map((r) => ({ 币种: r.币种, 分: r.余额 })));
+    const 费 = 合额(本单.flatMap((x) => x.手续费 ?? []));
+    if (费.length) 出.手续费 = 费;
     出.缺汇率 = [...new Set(本单.flatMap((x) => x.缺汇率))];
     // 要点收齐（到账币种合同里没有等）：按币的余额没有意义（money.ts），看人民币那份；缺汇率折不出就不写（T-1611）
     if (本单.some((x) => x.要点收齐)) {
@@ -210,7 +216,7 @@ export async function 读财务总览(me: SessionUser): Promise<财务总览数�
       const 换 = (s: (typeof 段行)[number]): 阶段 => ({ id: s.id, 序: s.sort, 金额分: 分(s.amount ?? 0), 币种: s.currency, 发货前要收: s.beforeShip, 质保金: s.retention });
       const 归 = (s: { part: string | null }) => (s.part === "新加的" ? "新加的" : "原来的");
       const 组们 = 分份 ? (["原来的", "新加的"] as const).map((g) => ({ 段: 段行.filter((s) => 归(s) === g), 到: 到账们.filter((x) => x.归 === g) })) : [{ 段: 段行, 到: 到账们 }];
-      const 已冲 = new Map(组们.flatMap((g) => [...new Set(g.段.map((s) => s.currency))].flatMap((币) => [...冲抵(g.段.filter((s) => s.currency === 币).map(换), g.到.filter((x) => x.币种 === 币), 退款们, 手改).每段])));
+      const 已冲 = new Map(组们.flatMap((g) => [...new Set(g.段.map((s) => s.currency))].flatMap((币) => { const 阶 = g.段.filter((s) => s.currency === 币).map(换), 款 = g.到.filter((x) => x.币种 === 币); return [...手续费抵(阶, 冲抵(阶, 款, 退款们, 手改).每段, 款, 退款们)]; })));
       // 库里没记哪张发票对哪一段：整单开满 / 一张没开时各段才说得准
       const 全开 = !!出.应收?.length && 出.应收.every((r) => (票.find((x) => x.币种 === r.币种)?.金额 ?? 0) >= r.金额);
       出.段 = 段行.map((s) => {
@@ -221,7 +227,7 @@ export async function 读财务总览(me: SessionUser): Promise<财务总览数�
         else if (!s.beforeShip) 尾款 += Math.round(欠 * 率);
         return {
           id: s.id, 名: s.name, 归: 分份 && 归(s) === "原来的" ? "原来的" : null, 币种: s.currency, 金额: s.amount, 百分比: s.percent,
-          应收日: s.dueAt ? beijingDay(s.dueAt) : s.triggerEvent && s.days != null ? `${s.triggerEvent}后 ${s.days} ${s.dayKind === "工作日" ? "个工作日" : "天"}` : "—",
+          应收日: s.dueAt ? beijingDay(s.dueAt) : s.triggerEvent && s.days != null ? `${起算叫法(s.triggerEvent, s.shipBatch)}后 ${s.days} ${s.dayKind === "工作日" ? "个工作日" : "天"}` : "—",
           到账: s.amount != null && 冲 >= 额分 ? "已到" : 冲 > 0 ? "部分" : 废 ? 阶段话.合同已作废 : "未到", 已冲: 元(冲),
           开票: 废 ? null : 全开 ? "已开" : 票.length ? null : "未开",
         };

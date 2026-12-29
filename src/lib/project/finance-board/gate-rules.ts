@@ -16,7 +16,7 @@ export type 免查数据 = {
   外贸?: boolean;
 };
 
-const 发货后的事件: readonly (string | null)[] = ["发货", "验收"];
+const 发货后的事件: readonly (string | null)[] = ["发货", "签收", "验收"];
 /** 这几段加起来是不是全款：比例都填了且合计 100%，或金额都填了、和合同同一种币且合计等于合同总额。哪样都没填全 = 不是 */
 function 够全款(段们: 免查数据["段们"], 全款: 免查数据["全款"]): boolean {
   if (段们.every((x) => x.percent != null) && Math.round(段们.reduce((s, x) => s + x.percent!, 0) * 100) === 100_00) return true;

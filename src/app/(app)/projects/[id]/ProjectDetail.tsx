@@ -105,7 +105,7 @@ import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/n
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
 import { 预告话 as 预告话of, 项目退回说明, 领回话 } from "@/lib/enterprise/release-cap-words"; import ReturnJudgeField, { 能退回了, 收判断选项, 是判无效, type 单条判断 } from "./ReturnJudgeField"; import { 删除录音话, 退回项目录音话 } from "@/lib/enterprise/rec-pending-words";
-import { 问删项目, type 删除设定 } from "@/components/DeleteAsk"; import DeletePendingLine, { type 在途删除 } from "@/components/DeletePendingLine"; import { 改项目节点 } from "../sign-date-prompt"; import { 推前预检, 静默问财务 } from "./advance-precheck"; import { 财务等待话 } from "@/lib/project/finance-required"; import { useFillAdvance, 没推报错, 带已存, 取消推话, 补填首焦点 } from "./fill-advance"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 项目沟通须知, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
+import { 问删项目, type 删除设定 } from "@/components/DeleteAsk"; import DeletePendingLine, { type 在途删除 } from "@/components/DeletePendingLine"; import { 改项目节点 } from "../sign-date-prompt"; import { 推前预检, 静默问财务 } from "./advance-precheck"; import { 财务等待话 } from "@/lib/project/finance-required"; import { useFillAdvance, 没推报错, 带已存, 取消推话, 补填首焦点, 滚到联系人, 点的是补联系方式 } from "./fill-advance"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 项目沟通须知, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
 import { 下一步时刻 } from "@/components/NextStepTimeButton";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
@@ -437,7 +437,7 @@ function 删除说明(n: 项目详情["删前清点"], 客户叫法: string, 进
   // 企业版（P9）：删了进回收站，留痕、项目组原样留着，恢复时一起回来
   if (进回收站) return (
     <div style={{ maxWidth: 320 }}>
-      <div>删了进回收站，30 天内可在 设置 → 回收站 恢复。</div>
+      <div>删了进回收站，30 天内可以请系统管理员恢复。</div>
       <div>一起收起来：{删.join("、")}，恢复时原样回来；沟通记录本身留在{客户叫法}下</div>
     </div>
   );
@@ -1343,6 +1343,7 @@ export default 看别人时收(function ProjectDetail({
   /** dt.stage 补填小框（挂在「完成节点」上的 Popover 里）：M-节点-05/09 先查这个节点的必填（占位值不算填了），缺了当场填（11-03 一窗填完），
    * 齐了写能推到哪。缺着谁都推不了（客户 11-19 定稿）。Esc 收起；打开时焦点落到第一格 */
   const 关补填并回钮 = () => { 关头部框(); window.requestAnimationFrame(() => 完成钮.current?.focus({ preventScroll: true })); };
+  const 去补联系方式 = (e: React.MouseEvent) => { if (!嵌入 || !点的是补联系方式(e)) return; set头部框(null); 补填接着.去补("主联系人"); 滚到联系人(p.必填?.缺联系方式?.id); };
   const 完成补填框 = () => 圈住补填(
     <div
       className="pd-fill-pop-body"
@@ -1350,7 +1351,7 @@ export default 看别人时收(function ProjectDetail({
       aria-label={`完成节点 · ${显项目名}`}
       ref={补填首焦点}
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); 关补填并回钮(); } }}
-      onClick={(e) => { if (嵌入 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && (e.target as Element).closest("a[href*='#field-']")) { set头部框(null); 补填接着.去补((e.target as Element).closest<HTMLElement>("[data-required]")?.dataset.required); } }} // 人已在客户页：框不收，焦点圈会把焦点从那一格抢回来
+      onClickCapture={去补联系方式} onClick={(e) => { if (嵌入 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && (e.target as Element).closest("a[href*='#field-']")) { set头部框(null); 补填接着.去补((e.target as Element).closest<HTMLElement>("[data-required]")?.dataset.required); } }} // 人已在客户页：框不收，焦点圈会把焦点从那一格抢回来
     >
       <div className="pd-fill-pop-t">完成节点 · {显项目名}</div>
       <ProjectFillRequired

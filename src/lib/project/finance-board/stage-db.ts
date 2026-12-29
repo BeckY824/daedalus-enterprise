@@ -28,6 +28,7 @@ import { 项目列, 读应收, 老单吗, 启用后, 换到账, 换退款, 读�
 
 export { 项目列, 老单吗, 两份欠款, 欠着, 换退款 } from "./stage-receivable";
 import { 阶段话 } from "./stage-words";
+import { 是发货起算, 起算时刻, 读批次, 到齐的段, 段已收, 重算发货应收在 } from "./ship-due";
 import { 冲抵串 } from "./alloc-seen";
 export { 阶段话 };
 
@@ -70,7 +71,7 @@ export const 调过的组 = (段们: readonly 段行[]) => new Set(段们.filter
 /** 打开编辑时看到的段们长什么样：只认人能改的内容（到没到、应收日跟着事件走的不算）。调过的组比例本来就不显示，也不算进来 */
 export function 段版本(段们: readonly 段行[]): string {
   const 调过 = 调过的组(段们);
-  return JSON.stringify(段们.map((s) => [s.id, s.name, s.amount, 调过.has(组键(s.part, s.currency)) ? null : s.percent, s.currency, s.triggerEvent, s.days, s.dayKind, s.dueManual ? s.dueAt?.getTime() : null, s.retention, s.beforeShip]));
+  return JSON.stringify(段们.map((s) => [s.id, s.name, s.amount, 调过.has(组键(s.part, s.currency)) ? null : s.percent, s.currency, s.triggerEvent, s.days, s.dayKind, s.shipBatch, s.dueManual ? s.dueAt?.getTime() : null, s.retention, s.beforeShip]));
 }
 
 /** 段归哪份：part 空 = 原来的 */
@@ -130,14 +131,12 @@ export function 算应收日(eventAt: Date, days: number | null, dayKind: string
 /** 有效发票：没作废、不是红字（金额为负） */
 const 有效票 = (projectId: string) => ({ projectId, voidedAt: null, OR: [{ amount: null }, { amount: { gte: 0 } }] });
 
-/** 存阶段时已经发生过的事件：签约看项目签约时间，开票看最早一张没作废的发票，发货看最早一张真发过的发货单，验收看 accept-day.ts 验收时刻 */
+/** 存阶段时已经发生过的事件：签约看项目签约时间，开票看最早一张没作废的发票（发货、签收见 ship-due.ts），验收看 accept-day.ts 验收时刻 */
 async function 已发生(tx: Tx, p: { id: string; signDate: Date | null }): Promise<Map<string, Date>> {
   const 出 = new Map<string, Date>();
   if (p.signDate) 出.set("签约", p.signDate);
   const 票 = await tx.entProjectInvoice.findFirst({ where: 有效票(p.id), orderBy: [{ invoiceDate: "asc" }, { createdAt: "asc" }], select: { invoiceDate: true, createdAt: true } });
   if (票) 出.set("开票", 票.invoiceDate ?? 票.createdAt);
-  const 货 = await tx.entShipment.findFirst({ where: { projectId: p.id, shippedAt: { not: null } }, orderBy: { shippedAt: "asc" }, select: { shippedAt: true } });
-  if (货) 出.set("发货", 货.shippedAt!);
   const 验 = await 验收时刻(tx, p.id);
   if (验) 出.set("验收", 验);
   return 出;
@@ -362,12 +361,15 @@ export async function 还原结算前(tx: Tx, me: 谁, projectId: string, 老: b
 
 /** 按冲在段上的到账分：全 = 收齐了，部分 = 收了一些；没到账的不在里面 */
 async function 到账情况(tx: Tx, projectId: string, 段们: readonly 段行[]): Promise<Map<string, "全" | "部分">> {
-  const 收 = new Map<string, number>();
-  for (const a of await tx.entPaymentAlloc.findMany({ where: { projectId }, select: { stageId: true, amount: true } })) 收.set(a.stageId, (收.get(a.stageId) ?? 0) + 分(a.amount));
+  const 收 = await 段已收(tx, projectId);
   return new Map(段们.filter((s) => (收.get(s.id) ?? 0) > 0).map((s) => [s.id, 分(s.amount ?? 0) > 0 && 收.get(s.id)! >= 分(s.amount ?? 0) ? "全" : "部分"]));
 }
 
-/** 事件发生（发货、验收、签约、开票）以后调：还没记过这个事件的段写 eventAt，没手填过应收日的跟着算出来 */
+export async function 重算发货应收(me: 谁, projectId: string): Promise<void> {
+  if (财务板块开着()) await 不连累(() => 带写(me, projectId, (tx) => 重算发货应收在(tx, projectId)));
+}
+
+/** 事件发生（验收、签约、开票）以后调：还没记过这个事件的段写 eventAt，没手填过应收日的跟着算出来 */
 export async function 记阶段事件(me: 谁, projectId: string, 事件: (typeof 阶段触发们)[number], 时刻: Date): Promise<void> {
   if (!财务板块开着()) return;
   await 不连累(() => 带写(me, projectId, (tx) => 记阶段事件在(tx, projectId, 事件, 时刻)));
@@ -450,7 +452,7 @@ export async function 记签约事件(me: 谁, projectId: string): Promise<void>
 /** 一行 = 一段。dueDate 是手填的应收日（YYYY-MM-DD），不填就按事件算 */
 export type 阶段输入 = {
   id?: string; name: string; percent?: number | null; amount?: number | null; currency?: string;
-  triggerEvent?: string | null; days?: number | null; dayKind?: string | null; dueDate?: string | null;
+  triggerEvent?: string | null; days?: number | null; dayKind?: string | null; dueDate?: string | null; shipBatch?: number | null;
   retention?: boolean; beforeShip?: boolean;
 };
 
@@ -499,7 +501,7 @@ export async function 存付款阶段(me: 阶段操作人, projectId: string, �
       const 原段 = 分份 && x.id && 归of(x.id) !== "新加的" ? 旧表.get(x.id) : null; // 原来那份的段：只给比例的不按新应收重算
       const 币 = x.currency || 原段?.currency || (应收.find((r) => r.分 > 0) ?? 应收[0])?.币种 || p.currency, 全 = 应收.find((r) => r.币种 === 币)?.分 ?? 0;
       const 数 = x.amount != null ? 分(x.amount) : 原段 ? 分(原段.amount ?? 0) : x.percent != null ? Math.round((全 * x.percent) / 100) : NaN;
-      if (!x.name?.trim() || !Number.isFinite(数) || 数 < 0 || (x.id && !旧表.has(x.id)) || (x.triggerEvent && !(阶段触发们 as readonly string[]).includes(x.triggerEvent)) || (x.dayKind && !(天数算法们 as readonly string[]).includes(x.dayKind)) || (x.days != null && (!Number.isInteger(x.days) || x.days < 0 || x.days > 3650)) || (x.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(x.dueDate))) return 拒(阶段话.每段);
+      if (!x.name?.trim() || !Number.isFinite(数) || 数 < 0 || (x.id && !旧表.has(x.id)) || (x.triggerEvent && !(阶段触发们 as readonly string[]).includes(x.triggerEvent)) || (x.dayKind && !(天数算法们 as readonly string[]).includes(x.dayKind)) || (x.days != null && (!Number.isInteger(x.days) || x.days < 0 || x.days > 3650)) || (x.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(x.dueDate)) || (x.shipBatch != null && (!Number.isInteger(x.shipBatch) || x.shipBatch < 1 || x.shipBatch > 999))) return 拒(阶段话.每段);
       好.push({ 币, 分: 数, 行: x });
     }
     const 要核 = 好.filter((h) => !分份 || 归of(h.行.id) === "新加的");
@@ -513,7 +515,7 @@ export async function 存付款阶段(me: 阶段操作人, projectId: string, �
       if (和 !== 全) return 拒(`各段合计 ${钱话(和, 币)}，应收 ${钱话(全, 币)}，${和 < 全 ? "还差" : "多了"} ${钱话(Math.abs(全 - 和), 币)}${为什么}`);
     }
     const 签完 = p.phase === "订单" || 是首款节点(p.node);
-    const 发生 = await 已发生(tx, p);
+    const 发生 = await 已发生(tx, p), 批们 = await 读批次(tx, p.id), 到齐 = await 到齐的段(tx, p.id, 旧), 冲过 = new Set((await tx.entPaymentAlloc.findMany({ where: { projectId: p.id }, select: { stageId: true } })).map((a) => a.stageId));
     const 写: { id?: string; data: Omit<Prisma.EntPaymentStageUncheckedCreateInput, "projectId">; 延?: { delayedFrom: Date | null; delayReason: string } }[] = [];
     // 同一份同一币种的金额一个没动（只改名字、日期）= 录的数留着；动了 = 这一组按现在填的重新记
     const 动过 = new Set<string>(), 调过 = 调过的组(旧);
@@ -526,14 +528,15 @@ export async function 存付款阶段(me: 阶段操作人, projectId: string, �
       const baseAmount = 前 && !动过.has(组键(归of(x.id), 币)) ? 底of(前) : 元(数);
       const 清记录 = !前 || 动过.has(组键(归of(x.id), 币)) || 记录断.has(组键(归of(x.id), 币));
       const triggerEvent = x.triggerEvent || null, days = x.days ?? null, dayKind = x.dayKind || null;
-      const eventAt = 前 && 前.triggerEvent === triggerEvent ? 前.eventAt ?? 发生.get(triggerEvent ?? "") ?? null : 发生.get(triggerEvent ?? "") ?? null;
+      const shipBatch = 是发货起算(triggerEvent) ? x.shipBatch ?? null : null, 同起算 = !!前 && 前.triggerEvent === triggerEvent && 前.shipBatch === shipBatch;
+      const eventAt = 是发货起算(triggerEvent) ? (同起算 && 到齐.has(前!.id) ? 前!.eventAt : 起算时刻(批们, triggerEvent, shipBatch) ?? (同起算 && 冲过.has(前!.id) ? 前!.eventAt : null)) : 前 && 前.triggerEvent === triggerEvent ? 前.eventAt ?? 发生.get(triggerEvent ?? "") ?? null : 发生.get(triggerEvent ?? "") ?? null;
       const dueAt = x.dueDate ? new Date(`${x.dueDate}T00:00:00+08:00`) : eventAt ? 算应收日(eventAt, days, dayKind) : null;
-      const 改了日期 = !!前 && (前.triggerEvent !== triggerEvent || 前.days !== days || 前.dayKind !== dayKind || (前.dueManual || !!x.dueDate) && 前.dueAt?.getTime() !== dueAt?.getTime());
+      const 改了日期 = !!前 && (前.triggerEvent !== triggerEvent || 前.days !== days || 前.dayKind !== dayKind || 前.shipBatch !== shipBatch || (前.dueManual || !!x.dueDate) && 前.dueAt?.getTime() !== dueAt?.getTime());
       if (改了日期 && 签完 && !原因) return 拒(阶段话.要原因);
       写.push({
         id: x.id,
         // 调过的段页面拿到的比例是空的，只改名字、日期再存回来：录的比例不丢
-        data: { sort: i + 1, name: x.name.trim(), percent: x.amount == null ? x.percent ?? null : 前 && !动过.has(组键(归of(x.id), 币)) && 调过.has(组键(归of(x.id), 币)) ? 前.percent : null, amount: 元(数), baseAmount, ...(清记录 ? { preCutAmount: null } : {}), currency: 币, part: 归of(x.id), triggerEvent, days, dayKind, eventAt, dueAt, dueManual: !!x.dueDate, retention: !!x.retention, beforeShip: !!x.beforeShip, updatedById: me.id },
+        data: { sort: i + 1, name: x.name.trim(), percent: x.amount == null ? x.percent ?? null : 前 && !动过.has(组键(归of(x.id), 币)) && 调过.has(组键(归of(x.id), 币)) ? 前.percent : null, amount: 元(数), baseAmount, ...(清记录 ? { preCutAmount: null } : {}), currency: 币, part: 归of(x.id), triggerEvent, days, dayKind, shipBatch, eventAt, dueAt, dueManual: !!x.dueDate, retention: !!x.retention, beforeShip: !!x.beforeShip, updatedById: me.id },
         ...(改了日期 && 签完 ? { 延: { delayedFrom: 前!.dueAt, delayReason: 原因 } } : {}),
       });
     }

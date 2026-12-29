@@ -37,7 +37,7 @@ export const 缺项叫法 = {
 } as const;
 
 export type 财务数据 = {
-  回款们: ReadonlyArray<{ /** 有已退时要带：退款按它找原到账 */ id?: string; amount: number; currency: string; confirmed: boolean; /** 款到日汇率（1 单位外币折人民币）；人民币不用 */ fxRate?: number | null }>;
+  回款们: ReadonlyArray<{ /** 有已退时要带：退款按它找原到账 */ id?: string; amount: number; currency: string; confirmed: boolean; /** 银行手续费（外币，T-1638）：只在判收齐时补上 */ fee?: number; /** 款到日汇率（1 单位外币折人民币）；人民币不用 */ fxRate?: number | null }>;
   结算: { 状态: string | null; 金额: number | null; 币种: string | null };
   合同: { 数: number | null; 币: string | null };
   /** 分母币种（合同 / 结算金额的币种）折人民币的率：赢单日汇率那套；人民币不用传，没录 = null / 不传 */
@@ -57,12 +57,13 @@ export function 首款还差(d: Pick<财务数据, "回款们">): string[] {
   return d.回款们.some((r) => r.confirmed) ? [] : [缺项叫法.首款确认];
 }
 
-/** 回款收齐用的那几笔：已确认的回款，减掉各自名下已确认的退款、去掉退光的行。退光了 = 没收齐，取消单也一样 */
+/** 回款收齐用的那几笔：已确认的回款，减掉各自名下已确认的退款、去掉退光的行，再补上银行手续费。退光了 = 没收齐，取消单也一样 */
 function 收齐回款(d: Pick<财务数据, "回款们" | "已退">): 财务数据["回款们"] {
   const 确 = d.回款们.filter((x) => x.confirmed);
-  if (!d.已退?.length) return 确;
+  const 加费 = (们: 财务数据["回款们"]) => 们.map((x) => (x.fee ? { ...x, amount: Math.round((x.amount + x.fee) * 100) / 100 } : x));
+  if (!d.已退?.length) return 加费(确);
   const 退 = d.已退.filter((r) => 确.some((x) => x.id === 原到账编号(r.paymentId)));
-  return (减退款(确.map((x) => ({ ...x, id: x.id ?? "" })), 退) as 财务数据["回款们"]).filter((x) => x.amount > 0);
+  return 加费((减退款(确.map((x) => ({ ...x, id: x.id ?? "" })), 退) as 财务数据["回款们"]).filter((x) => x.amount > 0));
 }
 
 /**

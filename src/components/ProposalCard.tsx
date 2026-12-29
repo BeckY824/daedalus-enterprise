@@ -827,7 +827,7 @@ function Card({
               <DatePicker
                 size="small"
                 showTime={{ format: "HH:mm" }}
-                format="MM-DD HH:mm"
+                format={["YYYY-MM-DD HH:mm", "MM-DD HH:mm"]}
                 allowClear={false}
                 value={dayjs(draft.occurredAt)}
                 onChange={(d) => d && setDraft({ ...draft, occurredAt: d.toISOString() })}
@@ -882,7 +882,7 @@ function Card({
               <DatePicker
                 size="small"
                 showTime={!isCalendarDate(draft.plannedAt) && { format: "HH:mm" }}
-                format={isCalendarDate(draft.plannedAt) ? "MM-DD" : "MM-DD HH:mm"}
+                format={isCalendarDate(draft.plannedAt) ? ["YYYY-MM-DD", "MM-DD"] : ["YYYY-MM-DD HH:mm", "MM-DD HH:mm"]}
                 allowClear={false}
                 placeholder="选个时间"
                 value={draft.plannedAt ? dayjs(draft.plannedAt) : null}

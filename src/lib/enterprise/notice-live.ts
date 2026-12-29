@@ -56,6 +56,7 @@ const 解到期 = (k: string): 到期条 | null => {
 const 键式: readonly (readonly [string, RegExp])[] = [
   ["放回", /^release-cap:([^:]+)$/],
   ["删除", /^delete-request:([^:]+)$/],
+  ["分错线", /^line-fix(?:-remind)?:([^:]+)$/],
   ["划转", /^legacy-transfer:([^:]+)$/],
   ["异议", /^objection(?:-remind)?:([^:]+)(?::\d+)?$/],
   ["手退", /^objection-hand:([^:]+)$/],
@@ -178,6 +179,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     放回批段(件们("放回")),
     { t: "relgone", ids: 件们("放回"), id: `a."id" || ''`, s: `b."id"`, from: `EntReleaseCap a JOIN EntReleaseCap b ON b."userId" = a."userId" AND b."kind" = a."kind" AND b."createdAt" = a."createdAt" LEFT JOIN Project p ON b."kind" = 'project' AND p."id" = b."targetId" LEFT JOIN Customer c ON b."kind" = 'customer' AND c."id" = b."targetId"`, 尾: { sql: `a."id" IN (${问号(件们("放回").length)}) AND (p."deletedAt" IS NOT NULL OR c."deletedAt" IS NOT NULL)`, 参: [] } },
     { t: "delete", ids: 件们("删除"), id: "batchId", s: "status", by: "decidedById", from: "EntDeleteRequest" },
+    { t: "linefix", ids: 件们("分错线"), id: "id", s: "status", by: "decidedById", from: "EntLineFix" },
     { t: "legacy", ids: 件们("划转"), id: "id", s: "status", by: "decidedById", from: "EntLegacyTransfer" },
     { t: "objection", ids: 件们("异议", "手退"), id: "id", s: "status", from: "EntTransferObjection" },
     { t: "handover", ids: 件们("交接"), id: "id", s: "status", by: "doneById", x: "toUserId", from: "EntHandover" },
@@ -236,6 +238,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     return 按状态({ status: 裁[0].s ?? "", by }, "待审批", me.id, { 已批准: "已同意", 已驳回: "已退回", 已作废: "已作废" });
   });
   单("删除", "delete", 删除申请状态.待, { [删除申请状态.同意]: "已同意", [删除申请状态.拒绝]: "已退回", [删除申请状态.撤回]: "已撤回" });
+  单("分错线", "linefix", "待确认", { 已同意: "已同意", 已退回: "已退回", 已撤回: "已撤回", 已作废: "已作废" });
   单("划转", "legacy", 划转状态.待, { [划转状态.生效]: "已同意", [划转状态.驳回]: "已退回", [划转状态.撤回]: "已撤回", [划转状态.作废]: "已作废" });
   单("异议", "objection", 异议待裁定);
   单("手退", "objection", 异议待手工退回); // 裁定撤回、等系统管理员手工退回：退回做完才算办了
@@ -285,7 +288,14 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   单("退款", "refund", "待确认");
   判("到账", (x) => { const r = 一("pay", x.件); return r && r.s == null ? 要办 : 已办(r ? "已确认" : "已处理"); });
   判("平台到账", (x) => { const r = 一("plat", x.件); return r && r.s == null && r.x == null && r.by !== "已作废" ? 要办 : 已办(r?.s != null ? "已确认" : "已作废"); });
-  判("结算", (x) => { const r = 一("settle", x.件); return r?.s === "已确认" ? 已办("已确认") : r?.x === "交付结清" || r?.x === "成功交付" ? 要办 : 已办("已处理"); });
+  // 退回再结清、拒了再申请（T-1646）：同一件事只有最新那条要办，旧的不跟着冒回来。只在手上这批行里比，同「邀请」
+  const 最新的 = (组名: string, 键of: (x: 条) => string) => {
+    const m = new Map<string, 条>();
+    for (const x of 条们(组名)) { const 前 = m.get(键of(x)); if (!前 || x.建 >= 前.建) m.set(键of(x), x); }
+    return (x: 条) => m.get(键of(x)) === x;
+  };
+  const 结算最新 = 最新的("结算", (x) => x.件), 申请最新 = 最新的("申请入组", (x) => `${x.件}|${x.二}`);
+  判("结算", (x) => { if (!结算最新(x)) return 已办("已处理"); const r = 一("settle", x.件); return r?.s === "已确认" ? 已办("已确认") : r?.x === "交付结清" || r?.x === "成功交付" ? 要办 : 已办("已处理"); });
   if (组.has("取消")) {
     const 等 = new Set(await 看全部(() => 待核取消们()));
     判("取消", (x) => (等.has(x.件) ? 要办 : 已办("已处理")));
@@ -317,6 +327,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     出[x.id] = !m || (m.s === "INVITED" && (m.by || (最新邀请.has(`${x.件}|${x.二}`) && 最新邀请.get(`${x.件}|${x.二}`) !== x))) ? 已办("已处理") : m.s === "INVITED" ? 要办 : 已办(m.s === "JOINED" ? "已接受" : "已处理");
   }
   判("申请入组", (x) => {
+    if (!申请最新(x)) return 已办("已处理");
     const m = 一("member", `${x.件}|${x.二}`);
     if (!m || m.by) return 已办("已处理"); // by = 项目进回收站的时刻（T-1318）
     if (m.s !== 入组申请状态) return 已办(m.s === "JOINED" ? "已接受" : "已处理");

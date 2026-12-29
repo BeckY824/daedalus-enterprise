@@ -154,8 +154,9 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
   useEffect(() => { 选到?.(选中 ?? null); }, [选中?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const { 错: 存错, 弃: 弃存 } = useDraftSave(选中 ? 录音id : undefined, 内容, 选中?.确认?.要点);
   // 选中的（点「填进下面」，或从通知进来的）：草稿一读到就填一次
-  const 填r = useRef(填);
-  useEffect(() => { 填r.current = 填; });
+  const 填r = useRef(填), 内容r = useRef(内容);
+  useEffect(() => { 填r.current = 填; 内容r.current = 内容; });
+  const 曾填 = useRef(new Set<string>()); // 填过又拿掉、再选回来：改过的字里还留着纪要的句子就不再接一份（T-1610）
   const 填过 = useRef<string | null>(null);
   // T-1426 选着的那条点了重试：先放开（不往它上面存字），认好了框里还空着才重新选上、自动填；写了字就留给「填进下面」
   const 重试过 = useRef<string | null>(null); // 重试出来的要点不在草稿带回的字里
@@ -175,7 +176,11 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
     if (!选中?.确认 || 填过.current === 选中.id) return;
     填过.current = 选中.id;
     // 草稿带回来的：要点已经在带回的字里（人可能改过），不再填
-    if (选中.确认.要点 && (选中.id !== 带?.id || 重试过.current === 选中.id)) 填r.current(选中.确认.要点);
+    const { id, 确认: { 要点 } } = 选中;
+    if (!要点 || (id === 带?.id && 重试过.current !== id)) return;
+    if (曾填.current.has(id) && 要点.split("\n").some((句) => 句.trim().length > 5 && 内容r.current.includes(句.trim()))) return;
+    曾填.current.add(id);
+    填r.current(要点);
   }, [选中, 带?.id]);
 
   const 都不能 = 不能录 ?? 口?.不能;
@@ -208,7 +213,7 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
     const 错 = 删 && d.status === "上传中" && (await 别窗在录(d.id)) ? 别窗在录话 : await 叫(`/api/coach-rec/${d.id}/${步}`, 删 ? { 只删草稿: true } : undefined);
     set忙(null);
     if (错) set话({ 坏: true, 文: 错 });
-    else if (步 === "retry" && d.id === 录音id) { 弃存(); 等重试.current = { id: d.id, 旧: 读 }; 重试过.current = d.id; 填过.current = null; 选录音(null); }
+    else if (步 === "retry" && d.id === 录音id) { 弃存(); 等重试.current = { id: d.id, 旧: 读 }; 重试过.current = d.id; 曾填.current.delete(d.id); 填过.current = null; 选录音(null); }
     else if (删 && d.id === 录音id) 选录音(null);
     刷();
   };
@@ -305,7 +310,7 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
       {在整理 && <div className="crec-hint">整理好会通知你，可以先关掉这个窗口</div>}
       {存错 && <div className="crec-warn" role="alert">改的字没存进录音草稿：{存错}</div>}
       {话 && <div className={话.坏 ? "crec-warn" : "crec-hint"} role={话.坏 ? "alert" : "status"}>{话.文}</div>}
-      {传 && projectId && <CoachRecUploadModal 用途="沟通" projectId={projectId} 项目名={项目名} 续={传.续} 可提交 关={() => { set传(null); 刷(); }} />}
+      {传 && projectId && <CoachRecUploadModal 用途="沟通" projectId={projectId} 项目名={项目名} 续={传.续} 已有={草稿们} 可提交 关={() => { set传(null); 刷(); }} />}
     </div>
   );
 }

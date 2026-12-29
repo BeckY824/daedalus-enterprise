@@ -197,13 +197,15 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
               <span className="cu-ho-who">{`「${h.发起人}」→ 你`}</span>
               {名单(h)}
               <span className="cu-ho-desc">
-                {是申请(h) ? "申请移交，你接受后才生效" : h.kind === "离职" ? `${范围(h, true)}${h.reason ? `（${h.reason}）` : ""}` : h.reason ? `转让原因：${h.reason}` : ""}
+                {是申请(h) ? "申请移交，你接受后才生效" : h.kind === "离职" ? `${范围(h, true)}${h.reason ? `（${h.reason}）` : ""}` : ""}
               </span>
               {接了.has(h.id) ? <span className="cu-ho-done cu-ho-acts" role="status"><CheckOutlined aria-hidden /> {是申请(h) ? "已接受" : "已接手"}</span> : 视图中 ? null : <span className="sc-bar-act cu-ho-acts">
                 <Button size="small" type="text" disabled={忙 === h.id} onClick={() => { set错((e) => ({ ...e, [h.id]: "" })); set拒(h); }}>{是申请(h) ? "拒绝" : "拒收"}</Button>
                 <Button size="small" type="primary" loading={忙 === h.id} onClick={() => void 办(h, "确认")}>{是申请(h) ? "接受" : "确认接手"}</Button>
               </span>}
               {留着的.includes(h) && <SchemeAct 次 ariaLabel="收起" onClick={() => set接了((m) => { const n = new Map(m); n.delete(h.id); return n; })}><CloseOutlined aria-hidden /></SchemeAct>}
+              {/* 转让的原因单独一行写全：接手人点接受前要看得到（一行省略会截掉） */}
+              {h.kind === "转让" && h.reason && <div className="sc-panel-names sc-panel-full" data-testid={`cu-ho-why-${h.id}`}>{`转让原因：${h.reason}`}</div>}
               {名单展开(h)}
               <div className="sc-panel-full">
                 <span className="sc-bar-sub sc-bar-sub-flush">{是申请(h) ? "你接受后才转到你名下；不接受不生效，客户还在原负责人名下。" : h.kind === "离职" ? `你确认后才转到你名下；${h.有会跳过 ? "标了「确认时会跳过」的这次不动，其余的" : ""}确认前还在离职成员名下，你的列表里看不到。` : "确认前这些客户还在原负责人名下，你的客户列表里看不到。"}</span>

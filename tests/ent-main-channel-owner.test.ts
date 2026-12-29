@@ -10,6 +10,7 @@
  * - 统计 / 筛选：按主渠道看时，一个子渠道都没有的主渠道也出一行（子渠道数 0），按自己的负责人、属性、名字、状态筛；
  *   子渠道自己没填属性的沿用主渠道的，属性筛选和「按属性分布」跟着算进去
  */
+import { 北京时刻 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -28,6 +29,8 @@ import { 读主渠道们 } from "@/lib/enterprise/channel-main";
 import { resolveAttribution } from "@/lib/attribution";
 import { 按主渠道汇总, 只有主渠道的, 沿用主渠道属性, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
 import { 筛渠道, 环形of } from "@/lib/enterprise/channel-dash";
+import { 列表行, 删不了 } from "@/app/(app)/channels/list-rows";
+import { 读回收站用量 } from "@/lib/enterprise/channel-stats-db";
 
 let 老板: string;
 let 甲: string;
@@ -225,5 +228,45 @@ describe("统计 / 筛选把只有主渠道的算进去（纯函数）", () => {
     expect(筛渠道(们, { kw: "", attr: "公域引流", ownerId: "", active: "" }).map((r) => r.id)).toEqual(["a"]);
     const 期 = (线索: number) => ({ 线索 }) as Parameters<typeof 环形of>[1][string];
     expect(环形of(们, { a: 期(3), b: 期(1), e: 期(2) }, false)).toEqual({ 按: "属性", 段: [{ 名: "公域引流", 数: 3 }, { 名: "主动自拓", 数: 2 }, { 名: "个人自拓", 数: 1 }] });
+  });
+});
+
+describe("按主渠道看：负责人、状态按显示的那一格筛（T-1599）", () => {
+  const 行 = (name: string, mainId: string | null, x: Partial<{ channelOwnerId: string; active: boolean; 主停用: boolean }> = {}) =>
+    ({ name, platform: null, attr: null, remark: null, mainId, channelOwnerId: "乙", active: true, ...x });
+  const 主行 = (id: string, ownerId: string | null, active = true) => ({ id, name: id, active, ownerId, ownerName: ownerId, attr: null }) as unknown as 主渠道行;
+  const 主们 = [主行("有主", "甲"), 主行("没设", null), 主行("停了", "甲", false)];
+  const 行们 = [
+    行("a", "有主"), 行("b", "有主", { active: false }),
+    行("c", "没设", { channelOwnerId: "甲", active: false }),
+    行("d", "停了", { channelOwnerId: "甲", 主停用: true }),
+  ];
+  const 名 = (f: { ownerId?: string; active?: string }, 按主: boolean) =>
+    列表行(行们, 主们, { kw: "", attr: "", ownerId: "", active: "", ...f }, 按主).map((r) => r.name);
+
+  it("主渠道负责人甲、子渠道乙：筛甲在，并进这一行的子渠道一个不少；筛乙不在，子渠道视图在", () => {
+    expect(名({ ownerId: "甲" }, true)).toEqual(["a", "b", "d"]);
+    expect(名({ ownerId: "乙" }, true)).toEqual([]);
+    expect(名({ ownerId: "乙" }, false)).toEqual(["a", "b"]);
+  });
+  it("状态按主渠道的：停了的主渠道两种看法筛「启用」都不出；启用着的主渠道底下子渠道全停也算启用", () => {
+    expect(名({ active: "on" }, true)).toEqual(["a", "b", "c"]);
+    expect(名({ active: "on" }, false)).toEqual(["a"]);
+    expect(名({ active: "off" }, true)).toEqual(["d"]);
+  });
+});
+
+describe("删不了的渠道先灰着（T-1623）", () => {
+  it("只有回收站里的用着：灰，写明还有几个", () => {
+    expect(删不了({ 回收客户数: 2, 回收项目数: 1 }, "客户")).toBe("回收站里还有 2 名客户、1 个项目用着，不能删；不用了就停用");
+    expect(删不了({}, "客户")).toBeNull();
+  });
+  it("读回收站用量：按渠道分组数，来源和归属同一个只算一位；没删的不算", async () => {
+    const 渠 = (await prisma.channel.create({ data: { name: "渠", channelOwnerId: 甲 } })).id;
+    const 客 = (name: string, deletedAt: Date | null) =>
+      prisma.customer.create({ data: { name, phone: name, salesOwnerId: 甲, channelId: 渠, attributionChannelId: 渠, channelOwnerId: 甲, deletedAt } });
+    await 客("删了", 北京时刻("2001-02-03 10:00"));
+    await 客("在的", null);
+    expect((await 读回收站用量()).客户.get(渠)).toBe(1);
   });
 });

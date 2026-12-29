@@ -2085,6 +2085,8 @@ model EntProjectPayment {
   receiptNo     String?
   payerName     String?
   backfill      Boolean  @default(false)
+  /// 银行扣的手续费（外币，和 currency 同币种；空 = 没有，T-1638）：只用来判收齐，不算到账
+  bankFee       Float?
   /// 老单的这笔收的是哪份：新加的 | 原来的；空 = 原来的（新单不用填）。迁移 101500
   part          String?
   /// 新加的那份多收了、财务选转抵原来的：这笔里有多少算收原来的（同币种，原行金额和归属不改）；空 = 没转；撤销确认时清。迁移 104300
@@ -2369,6 +2371,8 @@ model EntPaymentStage {
   /// 事件发生的时刻、算出（或手填）的应收日；null = 还没到
   eventAt       DateTime?
   dueAt         DateTime?
+  /// 发货 / 签收起算时按第几批；空 = 最后一批（T-1637）
+  shipBatch     Int?
   /// 应收日是人手填的：事件再变不重算
   dueManual     Boolean   @default(false)
   /// 是不是质保金
@@ -2576,6 +2580,8 @@ model EntShipment {
   /// ② 负责人点「需要发货」：期望时间、自提 | 叫车
   requestedById  String?
   requestedAt    DateTime?
+  /// 交付以后才提的（补发）：交付改回也不算新的一批
+  afterClose     Boolean   @default(false)
   expectedAt     DateTime?
   method         String?
   address        String?
@@ -4053,6 +4059,35 @@ model EntDeleteRequest {
   @@index([status, createdAt])
   @@index([byUserId, status])
   @@index([kind, targetId, status])
+}
+
+/// 分错业务线申请（T-0435，迁移 20261229100000）：客户负责人提交，市场管理确认后改线、重新分配。不建外键
+model EntLineFix {
+  id           String    @id @default(cuid())
+  customerId   String
+  /// 提交时客户名下唯一在跟的项目
+  projectId    String
+  customerName String
+  fromLine     String
+  toLine       String
+  /// 提交人 = 提交时的客户负责人
+  byUserId     String
+  reason       String
+  /// 待确认 / 已同意 / 已退回 / 已撤回 / 已作废
+  status       String    @default("待确认")
+  /// 退回理由 / 作废原因
+  note         String?
+  decidedById  String?
+  decidedAt    DateTime?
+  /// 同意后分到的接手人
+  toUserId     String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now()) @updatedAt
+
+  /// 另有一条只对待确认生效的唯一索引 EntLineFix_customer_pending_uq(customerId) WHERE status = 待确认，只在迁移里
+  @@index([status, createdAt])
+  @@index([customerId, status])
+  @@index([projectId, status])
 }
 
 /// 项目进程（T-0727，E-1519）：没有对接联系人的内部会议 / 准备 / 调查 / 下一步。不是沟通：计时、有效跟进、回收都不读它（迁移 20261224130100）

@@ -1,5 +1,5 @@
 import { 读项目话和联系人负责人, 页面待办计划 } from "./todo-page-data";
-import { 客户移交两样 } from "@/lib/enterprise/handover-waiting";
+import { 客户移交两样 } from "@/lib/enterprise/handover-waiting"; import { 能报分错线, 客户的分错线 } from "@/lib/enterprise/line-fix";
 import "./detail-1210.css"; import "../merge-soft.css"; import "../../projects/[id]/contract-card.css"; import "../../projects/[id]/timeline.css"; import "../../projects/[id]/proof-card.css"; import "../../projects/[id]/fee-card.css"; import "../../projects/[id]/finance/finance.css"; import "../../projects/[id]/finance/shipment.css"; import "../../projects/[id]/finance/PlatformCard.css"; import "../../projects/[id]/finance/RefundCard.css"; import "../../projects/[id]/finance/StageCard.css"; import "../../projects/[id]/finance/contract-ocr.css"; import "../../projects/[id]/finance/ShipSteps.css"; // 项目页会跳到这里显示同一套卡（T-0832）
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
@@ -402,7 +402,7 @@ export default 名字打码页(async function CustomerDetailPage({
   const 仅创建 = 只读 === "全" ? (await 计("仅创建人", 仅创建人看得到的(defaultClient, [customer.id]))).size > 0 : false;
   // 1213A：条线总管理名下本线非下属的客户整页只读但能转让（只算一次：入口、只读话、横幅共用）
   const 只读能转 = 企 && 只读 === "全" && (await 计("本线能转", 本线能转的(me, [customer.id]))).has(customer.id); const 删入口 = 企 && !只读 && 详情能删客户(me, 组织, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }); const { 不出删除, ...删除头 } = 企 ? await 计("删除头", 读删除头(me, 组织, "customer", customer.id)) : { 删除设定: null, 不出删除: false };
-  return (
+  const [可报分错线, 在途分错线] = 企 ? await Promise.all([能报分错线(me, customer.id), 客户的分错线(me, customer.id)]) : [null, null];   return (
     <CustomerDetail
       key={customer.id}
       存下一步={改项目下一步时间}
@@ -447,7 +447,7 @@ export default 名字打码页(async function CustomerDetailPage({
       转让不给话={企 && !customer.pool && !me.视图由 ? 转让置灰话(me, customer.salesOwnerId, 组织) : null}
       // 负责人本人转自己的 = 申请移交（X4）；市场成员手里的转给销售照旧直接转（P-转-17），按钮不改说法，结果按服务端回的
       // 市场成员手里的客户分给销售是分配（P-转-17），不拦：和服务端 转让挡 同口径（接手人是销售时），这里按客户在不在市场手里判
-      {...(企 && !me.视图由 ? await 客户移交两样(id, me.id, !customer.pool && customer.salesOwnerId && (只读能转 || 能管公海(me, 组织) || (customer.salesOwnerId === me.id && 能转出自己的(me, 组织))) ? customer.salesOwnerId : null) : {})}
+      {...(企 && !me.视图由 ? await 客户移交两样(id, me.id, !customer.pool && customer.salesOwnerId && (只读能转 || 能管公海(me, 组织) || (customer.salesOwnerId === me.id && 能转出自己的(me, 组织))) ? customer.salesOwnerId : null, 是系统管理员(me, 组织)) : {})}
       转让待分配话={企 && !客户在市场手里(组织!, { salesOwnerId: customer.salesOwnerId, pool: null }) && 占位 ? 待分配不能转让 : null}
       转让要申请={
         企 && !customer.pool && !!customer.salesOwnerId && customer.salesOwnerId === me.id && 转自己客户要申请(me, 组织)
@@ -513,7 +513,7 @@ export default 名字打码页(async function CustomerDetailPage({
       // 兼教练已入组的同事客户：页面只读，但「新建项目」入口要有（1212A）；只读管理员、纯教练、未入组在 能给客户建项目 / 教练可建项目 两头已挡
       仅看可建项目={企 && !!只读 && 教练建项目 && 能给客户建项目(me, 组织, false)}
       能改沟通={可改沟通}
-      能删沟通={可删沟通} {...删除头}
+      能删沟通={可删沟通} {...删除头} 可报分错线={可报分错线} 在途分错线={在途分错线}
       能删客户={删入口 && !不出删除}
       客户状态选项={客户状态选项}
       // 客户状态按字典项上色；项目模式开着按项目自动算（10-30，lib/enterprise/cust-status-auto-db.ts），章只读

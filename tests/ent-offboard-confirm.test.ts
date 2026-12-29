@@ -316,7 +316,8 @@ describe("接手人确认：才真转", () => {
     expect((await prisma.channel.findUniqueOrThrow({ where: { id: d.ch.id } })).channelOwnerId).toBe(接手);
     expect(await 备注(d.c.id)).toContain("离职交接：原负责人 leaver → 接手人 taker（操作人 mgr）");
     expect(await 读离职交接({ id: 上级, role: "SALES" })).toEqual([]);
-    expect(await prisma.auditLog.findFirst({ where: { action: "handover", summary: { contains: "确认接手离职成员" } } })).not.toBeNull();
+    const 日志 = await prisma.auditLog.findFirstOrThrow({ where: { action: "handover", summary: { contains: "确认接手离职成员" } } });
+    expect(JSON.stringify(日志)).toContain("渠道甲"); // 只写编号认不出是哪条（T-1613）
   });
 
   it("全部交给：发起之后他名下又多了一位，确认时按那时候重新分拣，一起转", async () => {

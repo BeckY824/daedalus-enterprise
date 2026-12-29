@@ -124,3 +124,19 @@
 @media (max-width: 767px) { .ship-stop .sc-act { min-height: var(--hit-touch); } }
 /* T-1572：改分配时「提成已固定」那句 */
 .split-fixed-tell { margin-top: 4px; color: var(--text-muted); }
+/* T-1623：属性和「停用（主渠道已停用）」摆不下时换行 */
+.chan-attr { flex-wrap: wrap; }
+
+/* 分错业务线（T-0435） */
+.lfx-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lfx-form { display: flex; flex-direction: column; gap: 8px; }
+.lfx-lines { font-weight: var(--fw-strong); color: var(--text); }
+.lfx-line, .lfx-row { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .lfx-chip, .lfx-line .ant-btn, .lfx-row .ant-btn { min-height: 44px; }
+}
+
+/* T-1638：回款行上的银行手续费 */
+.pay-fee { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; font-size: var(--fs-note); }
+.pay-fee-in { width: 150px; }
+.pay-fee-tip { flex-basis: 100%; }

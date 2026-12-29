@@ -257,9 +257,9 @@ describe("已交付的补发", () => {
     成(await 签(id));
     expect(await 账()).toEqual(前);
   });
-  it("交付前两批，交付后撤第一批：应收日改到第二批", async () => {
-    await 建段(); const 一 = await 发于(T0); await 发于(后(1)); await 交付(); expect(await 应收日()).toBe(T0.getTime());
-    await 撤(一); expect(await 应收日()).toBe(后(1).getTime());
+  it("交付前两批：应收日按最后一批（E-1703），撤第二批退回第一批", async () => {
+    await 建段(); const 一 = await 发于(T0); const 二 = await 发于(后(1)); await 交付(); expect(await 应收日()).toBe(后(1).getTime());
+    await 撤(二); expect(await 应收日()).toBe(T0.getTime());
   });
   it("交付后补发一批，撤第一批：应收日改到补发那批", async () => {
     await 建段(); const 一 = await 发于(T0); await 交付(); await 发于(后(2));
@@ -273,7 +273,7 @@ describe("已交付的补发", () => {
     await 建段(); const 一 = await 发于(T0); await 发于(后(1)); await 交付();
     await 看全部(() => 系统写(() => prisma.entPaymentStage.updateMany({ where: { projectId: 项目id }, data: { dueManual: true, dueAt: 后(9) } })));
     await 撤(一);
-    expect(await 看全部(() => prisma.entPaymentStage.findFirstOrThrow())).toMatchObject({ eventAt: T0, dueAt: 后(9) });
+    expect(await 看全部(() => prisma.entPaymentStage.findFirstOrThrow())).toMatchObject({ eventAt: 后(1), dueAt: 后(9) });
   });
   it("第一批退回、没撤：应收日不动", async () => {
     await 建段(); const 一 = await 发于(T0); await 交付(); 成(await 退(一)); await 发于(后(2));
@@ -315,7 +315,7 @@ describe("已交付的单撤了再发记应收日，进度条跳过退回批次�
     await 建段({ name: "手改段" }); await 建段({ name: "收齐段", amount: 1000 }); await 建段();
     const 一 = await 发于(T0); await 交付(); await 冲("收齐段", 1000);
     await 看全部(() => 系统写(() => prisma.entPaymentStage.updateMany({ where: { name: "手改段" }, data: { dueManual: true, dueAt: 后(9) } })));
-    const 读 = async () => (await Promise.all(["手改段", "收齐段"].map(段))).map((x) => ({ ...x, updatedAt: null }));
+    const 读 = async () => (await Promise.all(["手改段", "收齐段"].map(段))).map((x) => ({ ...x, updatedAt: null, ...(x.dueManual ? { eventAt: null } : {}) })); // 手填的守住应收日，起算那天照跟发货走
     const 前 = await 读();
     await 撤(一); 成(await 重发(一, 后(3)));
     expect(await 读()).toEqual(前);

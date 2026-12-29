@@ -136,7 +136,8 @@ it("8：卡上换日子，那句跟着变；换项目后不再说改期", async 
   await 格.click();
   await 格.fill("03-25 10:00");
   await 格.press("Enter");
-  // 输入框只收月日，年份由控件补（可能带年份写全），只认改到那天
+  // 打月日、打全年份都收，框里显示一律带年份（T-1648）
+  expect(await 格.inputValue()).toMatch(/^\d{4}-03-25 10:00$/);
   await page.getByTestId("plan-resched-line").getByText(/改到 (\d{4}-)?03-25/).waitFor();
   await page.locator(".prop-f").filter({ hasText: "写到项目" }).locator(".ant-select").click();
   await page.locator(".ant-select-item-option").getByText("乙项目").click();

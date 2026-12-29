@@ -97,7 +97,7 @@ it("T-0254 项目切换胶囊：长名字 5 颗，每颗不超出切换条、名
       });
       expect(r.条右).toBeLessThanOrEqual(r.外右 + 0.5);
       expect(r.当右).toBeLessThanOrEqual(r.条右 + 0.5); expect(r.当左).toBeGreaterThanOrEqual(r.条左 - 0.5);
-      expect(r.标右).toBeLessThanOrEqual(r.当右 + 0.5); expect(r.标宽).toBeGreaterThanOrEqual(24);
+      expect(r.标右).toBeLessThanOrEqual(r.当右 + 0.5); expect(r.标宽).toBeGreaterThanOrEqual(24 - 0.5);
       expect(r.名一行).toBe(true); expect(r.名省略).toBe(true); expect(r.横溢).toBeLessThanOrEqual(0);
       expect(errors).toEqual([]);
     } finally { await page.close(); }

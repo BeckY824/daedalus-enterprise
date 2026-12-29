@@ -15,7 +15,7 @@ import { 读备着的货, 记备着的货 } from "./shipment-gate";
 import { 退回推进, 退完重算 } from "./shipment-push";
 import { 给负责人, 收件 } from "./shipment-notify";
 import { 发前们, 追原, 货同 } from "./shipment-ship-before";
-import { 记阶段事件在 } from "./stage-db";
+import { 重算发货应收在 } from "./ship-due";
 import { 财务板块开着 } from "./switch";
 import type { Prisma } from "@/generated/prisma";
 
@@ -26,15 +26,13 @@ export const 撤发话 = {
 } as const;
 const 先取消 = (seq: number | null) => `先取消${seq === null ? "后提的那" : `第 ${seq} `}批，再撤这一批`;
 
-/** 撤回「已发货」（T-1386）：清这次记出来的应收日，还有别批在外的按最早那批重记。手填过、到账冲在上面的不动，回 false */
-async function 撤发货事件在(tx: Prisma.TransactionClient, projectId: string, 发于: Date, 别批最早: Date | null): Promise<boolean> {
+/** 撤回「已发货」（T-1386）：发货起算的应收日按剩下的批次重算。手填过、到账冲在上面的不动，回 false */
+async function 撤发货事件在(tx: Prisma.TransactionClient, projectId: string, 发于: Date): Promise<boolean> {
   if (!财务板块开着()) return true;
-  const 记的 = { projectId, triggerEvent: "发货", eventAt: 发于 };
   // 调用方在发运的写段里，碰不到阶段表：照 stage-db 写快照 换成只限这一个项目的财务段
   return 财务板块写("财务", [projectId], async () => {
-    await tx.entPaymentStage.updateMany({ where: { ...记的, dueManual: false, allocs: { none: {} } }, data: { eventAt: null, dueAt: null } });
-    const 留着 = await tx.entPaymentStage.count({ where: 记的 });
-    if (别批最早) await 记阶段事件在(tx, projectId, "发货", 别批最早);
+    const 留着 = await tx.entPaymentStage.count({ where: { projectId, voidedAt: null, triggerEvent: "发货", eventAt: 发于, OR: [{ dueManual: true }, { allocs: { some: {} } }] } });
+    await 重算发货应收在(tx, projectId, true);
     return !留着;
   });
 }
@@ -79,8 +77,8 @@ export async function 撤销已发货(me: 发货操作人, shipmentId: string, �
         else 话.push(发货话.物流改过);
         if (这?.备着 && !(await 读备着的货(tx, p.id))) await 记备着的货(tx, me, p.id, 这.备着);
       }
-      // 应收日＝还在外的批次里最早的发货日（交付前后一样，退回的也算发出过）；发运看不到项目，由系统写
-      if (shippedAt && !(await 系统写(() => 看全部(() => 撤发货事件在(tx, p.id, shippedAt, 别批[0]?.shippedAt ?? null))))) 话.push(撤发话.应收没动);
+      // 应收日按批次重算（ship-due.ts）；发运看不到项目，由系统写
+      if (shippedAt && !(await 系统写(() => 看全部(() => 撤发货事件在(tx, p.id, shippedAt))))) 话.push(撤发话.应收没动);
       const 客户 = await 退回推进(tx, me, p.id, `shipped:${单.id}`);
       await 记日志(tx, me, p, `撤回了已发货${代 ? "（系统管理员代办）" : ""}`);
       return { ok: true as const, 客户, 话 };

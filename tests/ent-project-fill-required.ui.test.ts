@@ -519,6 +519,32 @@ describe("完成节点框：一窗填完", () => {
     await page.close();
   }, 60_000);
 
+  it("T-1647：省、市、区县打了没存，整页重来还在；清空后不再带回", async () => {
+    const { page, errors } = await 开({ 还差: ["痛点标注", "项目所在地"] });
+    const 行 = page.locator('[data-required="项目所在地"]');
+    const 格们 = () => 行.locator("input").evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value).join("|"));
+    await 行.waitFor();
+    const 字格 = 行.locator('input:not([role="combobox"]):not([readonly])');
+    const 下拉 = 行.locator('input[role="combobox"]');
+    const 几 = await 字格.count();
+    if (几) await 字格.first().fill("编造省");
+    else { await 下拉.nth(1).click(); await page.keyboard.type("浙江"); await page.keyboard.press("Enter"); }
+    const 前 = `${await 行.innerText()}#${await 格们()}`;
+    expect(前).toMatch(/编造省|浙江/);
+    const 再来 = async () => {
+      await page.goto("http://proj.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+      await page.evaluate((a) => (window as unknown as W).__开(a), { 还差: ["痛点标注", "项目所在地"] });
+      await 行.waitFor();
+    };
+    await 再来();
+    await expect.poll(async () => `${await 行.innerText()}#${await 格们()}`).toMatch(/编造省|浙江/);
+    await page.locator(".draft-hint-clear").click();
+    await 再来();
+    expect(`${await 行.innerText()}#${await 格们()}`).not.toMatch(/编造省|浙江/);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
   it("窗外项：不摆控件、不给一键完成，给入口；已填的可以先存，回来草稿还在", async () => {
     const { page } = await 开({ 还差: ["金额", "合同附件", "回款", "下一步时间", "线索验证结果", "来源"] });
     await page.getByRole("spinbutton", { name: "金额" }).fill("88");

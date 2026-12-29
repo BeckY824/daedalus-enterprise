@@ -47,7 +47,7 @@ export type 回款 = {
   fxRate?: number | null; fxRateDay?: string | null; fxSource?: string | null; fxManual?: boolean; fxManualReason?: string | null;
   confirmedById?: string | null; confirmedAt?: string | null;
   /** 只在财务板块开着、且填了才有 */
-  receiptNo?: string; payerName?: string;
+  receiptNo?: string; payerName?: string; /** 银行扣的手续费（同币种） */ bankFee?: number;
   /** 只在财务板块和财务确认（凭证开着）都开着时带：这笔经财务确认过没有 */
   财务看过?: boolean;
 };
@@ -102,7 +102,7 @@ async function 回款转of() {
     id: r.id, paidAt: r.paidAt.toISOString(), currency: r.currency, amount: r.amount, userId: r.userId, createdAt: r.createdAt.toISOString(),
     ...(汇率开 ? { fxRate: r.fxRate, fxRateDay: r.fxRateDay, fxSource: r.fxSource, fxManual: r.fxManual, fxManualReason: r.fxManualReason } : {}),
     ...(开 ? { confirmedById: r.confirmedById, confirmedAt: r.confirmedAt?.toISOString() ?? null } : {}),
-    ...(要确认 && (r.confirmedAt || 启用后登记(r.createdAt, 打开)) ? { 财务看过: !!r.confirmedAt } : {}), ...(板块 && r.receiptNo ? { receiptNo: r.receiptNo } : {}), ...(板块 && r.payerName ? { payerName: r.payerName } : {}),
+    ...(要确认 && (r.confirmedAt || 启用后登记(r.createdAt, 打开)) ? { 财务看过: !!r.confirmedAt } : {}), ...(板块 && r.receiptNo ? { receiptNo: r.receiptNo } : {}), ...(板块 && r.payerName ? { payerName: r.payerName } : {}), ...(板块 && r.bankFee ? { bankFee: r.bankFee } : {}),
   });
 }
 

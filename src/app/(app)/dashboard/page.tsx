@@ -47,6 +47,8 @@ import { 待我审的划转行 } from "../projects/legacy-transfer-slot";
 import LegacyTransferHomeTodo from "./LegacyTransferHomeTodo";
 import ShareConfirmHomeTodo from "./ShareConfirmHomeTodo";
 import DeleteRequestHomeTodo from "./DeleteRequestHomeTodo";
+import LineFixHomeTodo from "./LineFixHomeTodo";
+import { 待确认的分错线 } from "@/lib/enterprise/line-fix";
 import { 读删除待办 } from "../delete-requests/load";
 import { 我要处理的待确认 } from "@/lib/enterprise/share-confirm";
 import { 名下超上限的人 } from "@/lib/enterprise/cap-over-mark";
@@ -129,10 +131,11 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
   // 历史留存项目的划转申请等我审（T-0219）：没有 = 不画
   const 划转们 = await 待我审的划转行(user, await 权限组织());
   // 删除申请等我处理（T-1025）：开关关着、看不到处理页 = 空、不画
+  const 错线数 = (await 权限组织())?.成员.get(user.id)?.角色们.includes("marketing_mgr") ? await 待确认的分错线(user).then((x) => (x ?? []).filter((r) => r.能处理).length, (e) => { console.error("[分错业务线] 首页待办没读出来", e); return 0; }) : 0;
   const 删除们 = await 读删除待办(user, await 权限组织(), new Date()).catch((e) => { console.error("[删除申请] 首页待办没读出来", e); return []; });
   // 名下「名称待补」的客户（T-1457）：按正在看的这个人现数，读不出来不挡首页
   const 待补 = 能力("dashboard") ? await 数待补名(user.id).catch((e) => { console.error("[名称待补] 首页没数出来", e); return 0; }) : 0;
-  const 放弃条 = 企业版() ? <><DeleteRequestHomeTodo 们={删除们} /><LegacyTransferHomeTodo 们={划转们} /><ShareConfirmHomeTodo 们={共享待确认们} /><GiveUpHomeTodo 们={能放弃们} /><NameTodoHomeTodo 数={待补} 去={待补名列表} /></> : undefined;
+  const 放弃条 = 企业版() ? <><LineFixHomeTodo 数={错线数} /><DeleteRequestHomeTodo 们={删除们} /><LegacyTransferHomeTodo 们={划转们} /><ShareConfirmHomeTodo 们={共享待确认们} /><GiveUpHomeTodo 们={能放弃们} /><NameTodoHomeTodo 数={待补} 去={待补名列表} /></> : undefined;
   // 首页一行「名下 N 人超持有上限」（客户 11-29）：能管公海的管理角色才有，只读查询，读不出来不挡首页
   const 回收暂停 = await 我的回收暂停(user.id).catch((e) => { console.error("[回收次数] 首页提示没读出来", e); return null; });
   // 首页接收状态小框（T-0423）：按人停表总开关开着、且能接收线索的人才有；回收满暂停另有红点那一行，不重复画

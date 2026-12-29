@@ -48,6 +48,8 @@ export const 离职交接夹具 = {
 export const 公海夹具 = { 客户: "c_perm_pool", 分给: "p_mgr" } as const;
 /** 删除申请（T-1025）：待申请 = 给「申请删除」用的干净客户；申请 = 销售（p_sales）对另一位客户交的一条待处理申请。只在删除申请、原因类别两类入口前后种 / 清 */
 export const 删除夹具 = { 待申请: "c_perm_del", 已申请: "c_perm_delreq", 申请: "dr_perm" } as const;
+/** 分错业务线（T-0435）：销售名下两位内贸客户各 1 个项目，一位没报过、一位在等确认 */
+export const 错线夹具 = { 没报: "c_perm_lfx", 已报: "c_perm_lfxreq", 申请: "lfx_perm" } as const;
 /** 原因类别（T-1041）：两个判无效项目，各一条「待确认」的重复线索归类；写原因的人一个是销售、一个是管理员自己 */
 export const 类别原文 = "测试无效原因：和已有项目是同一个需求";
 export const 类别夹具 = [
@@ -68,6 +70,8 @@ const L = "动作 app/(app)/leads/assign-actions.ts#";
 const DR = "动作 app/(app)/delete-requests/actions.ts#";
 const PN = "动作 app/(app)/projects/process-actions.ts#";
 const RC = "动作 app/(app)/reason-class-actions.ts#";
+const LF = "动作 app/(app)/line-fixes/actions.ts#";
+const 分错线开 = { [`${能力键前缀}${能力表.分错业务线}`]: true };
 const 删除申请开 = { [`${能力键前缀}${能力表.删除申请}`]: true };
 const 原因填写开 = { [`${能力键前缀}${能力表.原因填写}`]: true };
 const 类别用例 = (...改成: string[]) => 类别夹具.map((c) => ({ name: c.name, args: [{ 来源: "判无效", sourceId: c.项目, hash: 指纹(类别原文) }, ...改成] }));
@@ -218,6 +222,11 @@ export const 入参表: Record<string, 入参条目> = {
   [`${R}加关联客户Action`]: [项, 关联客户夹具.加, []],
   [`${R}解除关联客户Action`]: [项, 关联客户夹具.解],
   [`${C}deleteCustomers`]: [[客]],
+  [`${LF}能报分错线Action`]: { args: [错线夹具.没报], settings: 分错线开 },
+  [`${LF}提交分错线Action`]: { args: [错线夹具.没报, "客户主要做出口，应该归外贸来跟"], settings: 分错线开 },
+  [`${LF}撤回分错线Action`]: { args: [错线夹具.申请], settings: 分错线开 },
+  [`${LF}同意分错线Action`]: { args: [错线夹具.申请], settings: 分错线开 },
+  [`${LF}退回分错线Action`]: { args: [错线夹具.申请, "测试退回"], settings: 分错线开 },
   // 删除申请（T-1025）：开关开着、库里有一条销售交的待处理申请（夹具见 删除夹具），同意 / 拒绝 / 撤回才分得出身份
   [`${DR}申请删除`]: { args: ["customer", [删除夹具.待申请], "测试客户重复建了两次需要删掉一个"], settings: 删除申请开 },
   [`${DR}撤回我的删除申请`]: { args: [删除夹具.申请], settings: 删除申请开 },

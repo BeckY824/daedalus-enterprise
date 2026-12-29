@@ -4,11 +4,12 @@
  */
 import { 原到账编号, 转抵尾 } from "./origin-no";
 import { 整, 分 } from "./cents";
+import { 手续费合, 手续费抵 } from "./bank-fee";
 
 export type 币额 = { 币种: string; 分: number };
 export type 归哪份 = "新加的" | "原来的";
 /** 汇率 = 到账那天 1 单位折多少人民币；人民币不用给。归：收新加的 / 收原来的，只有老单用，空 = 原来的 */
-export type 到账 = { id: string; 金额分: number; 币种: string; 汇率: number | null; 已确认: boolean; 时刻: number; 归?: 归哪份 | null; 转抵分?: number };
+export type 到账 = { id: string; 金额分: number; 币种: string; 汇率: number | null; 已确认: boolean; 时刻: number; 归?: 归哪份 | null; 转抵分?: number; /** 银行扣的手续费，同币种：只补「还差」，不算到账（bank-fee.ts） */ 费分?: number };
 /** 金额记正数；币种同它退的那笔到账 */
 export type 退款 = { paymentId: string; 金额分: number; 币种: string; 已确认: boolean };
 /** 只传有效的段（没作废的） */
@@ -63,6 +64,8 @@ export type 一份结果 = {
   缺汇率: string[];
   /** 到账币种合同里没有、合同几种币而客户拿一种多付去顶另一种、或一种币的补充协议减另一种币：折人民币比，由财务点是否收齐 */
   要点收齐: boolean;
+  /** 手续费补掉的余额，有才带（逐币种原币） */
+  手续费?: 币额[];
 };
 /** 一单（老单是其中一份）的应收、已收、余额、预收 / 待退、汇率差。平台单不走这里，走 平台合计 */
 export function 算一份(x: { 应收: readonly 币额[] | null; 到账们: readonly 到账[]; 退款们: readonly 退款[]; 赢单汇率: Readonly<Record<string, number | null | undefined>>; 点收齐?: boolean }): 一份结果 {
@@ -73,15 +76,16 @@ export function 算一份(x: { 应收: readonly 币额[] | null; 到账们: read
   const 已 = 按币种加(净);
   const 币们 = [...new Set([...收.map((r) => r.币种), ...x.到账们.map((p) => p.币种), ...已.map((r) => r.币种)])];
   const 取 = (行们: 币额[], 币: string) => 行们.find((r) => r.币种 === 币)?.分 ?? 0;
+  const 费of = (币: string) => 手续费合(x.到账们, x.退款们, 币);
   const 按币 = 币们.map((币种) => {
     const 应收 = 取(收, 币种), 已收 = 取(已, 币种);
-    return { 币种, 应收, 已收, 余额: Math.max(0, 应收 - 已收), 预收: 没填 ? 0 : Math.max(0, 已收 - 应收), 待确认: 加(x.到账们.filter((p) => !p.已确认 && p.币种 === 币种).map((p) => p.金额分)) };
+    return { 币种, 应收, 已收, 余额: Math.max(0, 应收 - 已收 - 费of(币种)), 预收: 没填 ? 0 : Math.max(0, 已收 - 应收), 待确认: 加(x.到账们.filter((p) => !p.已确认 && p.币种 === 币种).map((p) => p.金额分)) };
   });
   // 应收几种币有正有负（补充协议用另一种币减钱）：分币种看会又欠又多收，一样折人民币比
   const 有减 = 收.some((r) => r.分 > 0) && 收.some((r) => r.分 < 0);
   // 拆老单 会给两份都带上应收 0 的币种行：0 不算「合同里有这种币」，不然那笔到账哪边都没扣（T-1611）
   const 要点收齐 = 有减 || 收.some((r) => r.分 !== 0) && (已.some((r) => r.分 !== 0 && !收.some((s) => s.币种 === r.币种 && s.分 !== 0))
-    || (按币.some((r) => r.应收 > 0 && r.已收 > r.应收) && 按币.some((r) => r.应收 > r.已收)));
+    || (按币.some((r) => r.应收 > 0 && r.已收 > r.应收) && 按币.some((r) => r.余额 > 0)));
 
   const 缺 = new Set<string>();
   const 折算 = (数: number, 币: string, 汇率: number | null | undefined): number => {
@@ -92,10 +96,14 @@ export function 算一份(x: { 应收: readonly 币额[] | null; 到账们: read
   };
   const 赢 = (数: number, 币: string) => 折算(数, 币, x.赢单汇率[币]);
   const 合 = 加(收.map((r) => 赢(r.分, r.币种))), 应收 = 要点收齐 ? Math.max(0, 合) : 合, 已收 = 加(净.map((r) => 折算(r.分, r.币种, r.汇率)));
+  // 手续费折人民币用同一笔到账的汇率；只算真补掉的那部分，汇率差里不混进手续费
+  const 补 = 没填 ? [] : 按币.flatMap((r) => { const 费 = 费of(r.币种), 抵 = Math.min(费, Math.max(0, r.应收 - r.已收)); return 费 ? [{ 币种: r.币种, 费, 抵 }] : []; });
+  const 费折 = (币: string) => 加(确.filter((p) => p.币种 === 币 && p.费分 && 手续费合([p], x.退款们, 币)).map((p) => 折算(p.费分!, 币, p.汇率)));
   const 差 = 应收 - 已收;
-  const 余额 = 要点收齐 ? (x.点收齐 ? 0 : Math.max(0, 差)) : 加(按币.map((r) => 赢(r.余额, r.币种)));
+  const 抵 = 要点收齐 ? Math.min(Math.max(0, 差), 加(补.map((r) => 费折(r.币种)))) : 加(补.map((r) => 整((费折(r.币种) * r.抵) / r.费)));
+  const 余额 = 要点收齐 ? (x.点收齐 ? 0 : Math.max(0, 差 - 抵)) : 加(按币.map((r) => 赢(r.余额, r.币种)));
   const 预收 = 要点收齐 ? (x.点收齐 ? 0 : Math.max(0, -差)) : 加(按币.map((r) => 赢(r.预收, r.币种)));
-  return { 按币, 没填, 人民币: 没填 || 缺.size ? null : { 应收, 已收, 余额, 预收, 汇率差: 差 - 余额 + 预收 }, 缺汇率: [...缺], 要点收齐 };
+  return { 按币, 没填, 人民币: 没填 || 缺.size ? null : { 应收, 已收, 余额, 预收, 汇率差: 差 - 抵 - 余额 + 预收 }, 缺汇率: [...缺], 要点收齐, ...(补.some((r) => r.抵) && !要点收齐 ? { 手续费: 补.filter((r) => r.抵).map((r) => ({ 币种: r.币种, 分: r.抵 })) } : {}) };
 }
 
 /** 客户合计、总数：各单直接加，不拿预收抵别的单；没填金额、缺汇率的不进合计，回几份没算进 */
@@ -183,7 +191,7 @@ export function 按底调到应收(阶段们: readonly (阶段 & { 底分: numbe
   const { 段们, 还要加 } = 阶段调到应收(阶段们.map((s) => ({ ...s, 金额分: s.底分 })), 新应收分);
   let 剩 = 还要加;
   if (剩) {
-    const 现收 = 冲抵(阶段们, 到账们, 退款们).每段;
+    const 现收 = 手续费抵(阶段们, 冲抵(阶段们, 到账们, 退款们).每段, 到账们, 退款们);
     const 留 = (能留: (原: 阶段 & { 底分: number }) => number) => {
       for (const s of 段们) {
         const 原 = 阶段们.find((x) => x.id === s.id)!, 数 = Math.max(0, Math.min(剩, 原.底分 + 能留(原) - s.金额分));
@@ -194,7 +202,7 @@ export function 按底调到应收(阶段们: readonly (阶段 & { 底分: numbe
     留((原) => 原.金额分 - 原.底分);
   }
   if (剩) {
-    const 收 = 冲抵(段们, 到账们, 退款们).每段;
+    const 收 = 手续费抵(段们, 冲抵(段们, 到账们, 退款们).每段, 到账们, 退款们);
     let 段 = [...段们].reverse().find((s) => (收.get(s.id) ?? 0) < s.金额分 || !s.金额分);
     const 末 = [...段们].sort((a, b) => a.序 - b.序).at(-1);
     if (!段 && 末 && 末.金额分 > 阶段们.find((x) => x.id === 末.id)!.底分) {
@@ -342,7 +350,9 @@ export function 拆转抵(到账们: readonly 到账[], 退款们: readonly 退�
   for (const p of 到账们) {
     const 转 = p.归 === "新加的" && p.已确认 ? Math.min(p.转抵分 ?? 0, p.金额分) : 0;
     if (!转) { 款.push(p); continue; }
-    款.push({ ...p, 金额分: p.金额分 - 转 }, { ...p, id: p.id + 转抵尾, 归: "原来的", 金额分: 转, 转抵分: 0 });
+    // 手续费只跟一边走：留着的那部分；整笔转走了跟着转
+    const 全转 = 转 === p.金额分, 费 = p.费分 ? [全转 ? 0 : p.费分, 全转 ? p.费分 : 0] : null;
+    款.push({ ...p, 金额分: p.金额分 - 转, ...(费 ? { 费分: 费[0] } : {}) }, { ...p, id: p.id + 转抵尾, 归: "原来的", 金额分: 转, 转抵分: 0, ...(费 ? { 费分: 费[1] } : {}) });
     let 剩 = p.金额分 - 转;
     for (const [i, r] of 退.entries()) {
       if (r.paymentId !== p.id || !r.已确认) continue;

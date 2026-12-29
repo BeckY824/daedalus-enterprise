@@ -77,7 +77,7 @@ function ShipRelease({ projectId, 单, 数: 给的数, 追款人们, 默认追�
         <div key={x.币种} className="ship-line" data-testid="ship-release-money">
           {x.发货前应收 === null
             ? <>{钱("合同总额", x.合同总额, x.币种)} · {钱("已收", x.已收, x.币种)}</>
-            : <>{钱("发货前应收", x.发货前应收, x.币种)} · {钱("已收", x.已收, x.币种)} · {钱("还差", x.还差, x.币种)}</>}
+            : <>{钱("发货前应收", x.发货前应收, x.币种)} · {钱("已收", x.已收, x.币种)}{x.手续费 ? <> · {钱("银行手续费", x.手续费, x.币种)}</> : null} · {钱("还差", x.还差, x.币种)}</>}
         </div>
       ))}
       {数?.不自动判 && <div className="muted ship-line">不自动判：{数.不自动判}</div>}

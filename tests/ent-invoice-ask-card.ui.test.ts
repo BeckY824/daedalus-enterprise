@@ -112,6 +112,12 @@ describe("退回后重提带回填过的（T-1513）", () => {
     for (const 字 of ['"title":"编造抬头"', '"taxNo":"TAX1"', '"billingInfo":"编造资料"', '"invoiceKind":"专票"', '"taxRate":9', '"amount":1234', '"currency":"USD"', '"note":"改过的备注"', '"payerName":"编造付款方"']) expect(交).toContain(字);
     await p.close();
   });
+  it("最近一条是自己撤回的：一样全带回（T-1618）", async () => {
+    const p = await 开表单([条({ status: "已撤回" })]);
+    const 交 = await 提的(p);
+    for (const 字 of ['"amount":1234', '"currency":"USD"', '"note":"编造备注"', '"payerName":"编造付款方"']) expect(交).toContain(字);
+    await p.close();
+  });
   it("最近一条开好了（更早那条退回过）：金额空着", async () => {
     const p = await 开表单([条({ id: "b", status: "已开" }), 条({})]);
     expect(await p.getByLabel("开票金额").inputValue()).toBe("");

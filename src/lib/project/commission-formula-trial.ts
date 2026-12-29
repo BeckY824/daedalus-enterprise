@@ -8,9 +8,9 @@ import { 看全部 } from "@/lib/team-scope";
 import { 待固定的项目 } from "./commission-autofix";
 import { 两位 } from "./commission";
 import { 能配每人提成比例, 算固定, 事务里负责人的口径, 可配的人, 读按人提成比例 } from "./commission-db";
-import { 公式问题, 系统项名, 规整公式, type 公式, type 公式取值 } from "./commission-formula";
+import { 公式问题, 系统项名, 规整公式, type 公式, type 公式取值, type 存的公式 } from "./commission-formula";
 import { 取公式取值, 读公式费用项们 } from "./commission-formula-calc";
-import { 就绪 } from "./commission-formula-db";
+import { 就绪, 旧公式算不出的 } from "./commission-formula-db";
 import { 订单展示金额含来源, 订单金额列of, 结算状态值 } from "./order-amount";
 import { 项目不在公海 } from "./pool-cond";
 import { 每人选口径开着 } from "./settle-pick-switch";
@@ -19,7 +19,7 @@ import { 结算开着 } from "./settle-switch";
 export const 试算项目上限 = 20, 会固定上限 = 200;
 export type 试算项目 = { id: string; 名: string; 阶段: string; /** 直接交给 算公式；费用是所有能挑的费用项 */ 取值: 公式取值; /** 结算还没确认时，「结算金额」这一格的数是从哪来的 */ 结算注?: string; /** 没填的项叫什么（居间费、费用项没填按 0 算，别的没填算不出） */ 缺: string[] };
 export type 会固定数 = {
-  /** false = 他的公式本来就齐，这次改了不会当场固定，等下次确认结算；条数、合计是 0 */ 当场: boolean;
+  /** false = 他的公式本来就齐、也没有原来算不出的单，这次改了不会当场固定，等下次确认结算；条数、合计是 0 */ 当场: boolean;
   条数: number; /** 按币种分开加 */ 合计: { 币种: string; 数: number }[]; /** 待固定的超过上限、没数进来的个数 */ 没数到: number;
 };
 export type 公式试算数 = { ok: true; 项目们: 试算项目[]; /** 超过上限没列出的个数 */ 没列出: number; 会固定?: 会固定数 };
@@ -62,8 +62,8 @@ export async function 读公式试算(me: { id: string; role: string }, userId: 
 /** 和保存时补固定同一批项目、同一个判断（算固定），只是不写 */
 async function 数会固定(userId: string, f: 公式, 费用们: Parameters<typeof 就绪>[1]): Promise<会固定数> {
   const 口 = await 事务里负责人的口径(prisma, userId);
-  if (口.口径 === "公式" && 就绪(口.公式 ?? null, 费用们)) return { 当场: false, 条数: 0, 合计: [], 没数到: 0 };
-  const 待 = await 待固定的项目(prisma, userId, { settleStatus: 结算状态值.已确认 }), 合 = new Map<string, number>();
+  const 已配 = 口.口径 === "公式" && 就绪(口.公式 ?? null, 费用们);
+  const 待 = 已配 ? await 旧公式算不出的(prisma, userId, 口.公式 as 存的公式) : await 待固定的项目(prisma, userId, { settleStatus: 结算状态值.已确认 }), 合 = new Map<string, number>();
   let 条数 = 0;
   for (const p of 待.slice(0, 会固定上限)) {
     const r = await 算固定(prisma, p.id, undefined, undefined, { 版本: 1, ...f });
@@ -72,5 +72,6 @@ async function 数会固定(userId: string, f: 公式, 费用们: Parameters<typ
     const 币 = r.数据.fixedCurrency ?? "CNY";
     合.set(币, 两位((合.get(币) ?? 0) + r.数据.fixedTotal));
   }
+  if (已配 && !条数) return { 当场: false, 条数: 0, 合计: [], 没数到: 0 };
   return { 当场: true, 条数, 合计: [...合].map(([币种, 数]) => ({ 币种, 数 })), 没数到: Math.max(0, 待.length - 会固定上限) };
 }

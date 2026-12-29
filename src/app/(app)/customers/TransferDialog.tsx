@@ -22,6 +22,7 @@ import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-
 import { hasVisibleText } from "@/lib/form-validation";
 import { 原因缺话 } from "@/components/ReasonChips";
 import { WhyOff } from "@/components/SchemeC";
+import { LineFixForm, LineFixKinds, useLineFixFor } from "@/components/LineFixPick";
 import { 转让缺话 } from "@/lib/disabled-why";
 import { 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
@@ -74,6 +75,7 @@ export default function TransferDialog({
   取同线可选,
   标签分布,
   取离职数,
+  分错客户,
 }: {
   open: boolean;
   onClose: (成了: boolean) => void;
@@ -113,6 +115,8 @@ export default function TransferDialog({
   标签分布?: 标签分布;
   /** T-1277：打开时问一次选中的里几位正在离职交接中；0 / 取不到 = 不说 */
   取离职数?: () => Promise<number>;
+  /** 只选了一位时给：能报「分错业务线」就多那一项（T-0435） */
+  分错客户?: string | null;
   自动?: { 预看: () => Promise<自动预看 | null>; 做: (原因: string | null) => Promise<自动结果> };
 }) {
   const 默认 = () => 固定人?.value;
@@ -141,6 +145,7 @@ export default function TransferDialog({
   const [同线, set同线] = useState<{ 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> } | null | undefined>(undefined);
 
   const [离职数, set离职数] = useState(0);
+  const [报了, set报了] = useState<string | null>(null);
 
   // 每次打开从头来（同后果框）：渲染时比上一次的 open
   const [上次开, set上次开] = useState(open);
@@ -162,7 +167,13 @@ export default function TransferDialog({
       set刚开(true);
       set同线(undefined);
       set离职数(0);
+      set报了(null);
     }
+  }
+  const 错线 = useLineFixFor(open, 分错客户);
+  async function 报错线() {
+    const 话 = await 错线.交();
+    if (话) set报了(话);
   }
 
   useEffect(() => {
@@ -294,8 +305,9 @@ export default function TransferDialog({
     稿.存好了(); // 转成了才删草稿；被挡回来原因还在
     onClose(true);
   }
+  const 忙着 = 忙 || 错线.忙;
   const 取消 = () => {
-    if (!忙) onClose(!!分完);
+    if (!忙着) onClose(!!分完 || !!报了);
   };
 
   return (
@@ -304,31 +316,31 @@ export default function TransferDialog({
       onCancel={取消}
       title={题}
       width={480}
-      maskClosable={!忙}
-      keyboard={!忙}
+      maskClosable={!忙着}
+      keyboard={!忙着}
       closable={false}
       destroyOnHidden
       className={`csq cu-tr${刚开 ? " cu-tr-fresh" : ""}`}
       footer={
         <div className="csq-foot">
-          {分完 ? (
+          {分完 || 报了 ? (
             <Button type="primary" onClick={() => onClose(true)}>
               知道了
             </Button>
           ) : (
             <>
-              <Button onClick={取消} disabled={忙}>
+              <Button onClick={取消} disabled={忙着}>
                 取消
               </Button>
-              <WhyOff why={灰因} placement="topRight"><Button type="primary" loading={忙} disabled={!能转 && !忙} onClick={() => void 转()}>
+              {错线.中 ? <Button type="primary" loading={错线.忙} disabled={!错线.理由.trim()} onClick={() => void 报错线()}>{错线.忙 ? "提交中" : "提交确认"}</Button> : <WhyOff why={灰因} placement="topRight"><Button type="primary" loading={忙} disabled={!能转 && !忙} onClick={() => void 转()}>
                 {自动中 ? `自动分配 ${预看!.可} 位` : 是字 ?? (名 ? `转给${名}` : "转让")}
-              </Button></WhyOff>
+              </Button></WhyOff>}
             </>
           )}
         </div>
       }
     >
-      {分完 ? (
+      {报了 ? <div role="status" className="cu-tr-done">{报了}</div> : 分完 ? (
         <div role="status" className="cu-tr-done">
           <ul className="csq-list">
             <li className="csq-row">
@@ -353,6 +365,8 @@ export default function TransferDialog({
         </div>
       ) : (
         <>
+          <LineFixKinds 态={错线} 停={忙着} />
+          {错线.中 ? <LineFixForm 态={错线} 停={错线.忙} /> : <>
           {离职数 > 0 && (
             <div className="cu-tr-who" data-testid="transfer-offboard"><span className="muted">其中 {离职数} 位正在离职交接中</span></div>
           )}
@@ -552,6 +566,7 @@ export default function TransferDialog({
               )}
             </div>
           )}
+          </>}
         </>
       )}
     </Modal>

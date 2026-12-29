@@ -15,6 +15,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const 不留草稿: Record<string, string> = {
+  "src/components/LineFixActs.tsx": "分错业务线的退回理由：一句话（200 字内）；没退成不关框、字还在，同转让异议理由",
+  "src/components/LineFixPick.tsx": "转让框里报分错业务线的一句理由（200 字内）；没提交成不关框、字还在，丢了重写一句",
   "src/app/(app)/projects/[id]/TalkRow.tsx": "沟通正文就地改的那一格：从项目详情挪出来，行为没变（改的是已存的字，没存上框不关、字还在）",
   "src/app/(app)/projects/[id]/ReasonBoxes.tsx": "终止 / 丢单框里关着手写开关时的补充说明：从项目详情挪出来、原来就每次打开清空；手写开着时走 ReasonWrite，自带草稿",
   "src/app/(app)/delete-requests/DeleteRequestsView.tsx": "删除申请的拒绝理由框：一句话（200 字内）、点拒绝就发出去；丢了重写一句，不值得留草稿",

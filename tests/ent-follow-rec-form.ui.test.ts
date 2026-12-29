@@ -206,6 +206,28 @@ it("贴纪要整理后关掉再开、直接保存：原文照样发到附件接�
     await 保存键(page).click(); await expect.poll(() => 记).toEqual([["POST", "甲的原文"]]); await expect.poll(() => 本机(page, "沟通纪要")).toBe("");
   } finally { await page.close(); }
 }, 30_000);
+it("填过、改了字，拿掉录音再填：不再接一份原纪要；清空了再填才重新填（T-1610）", async () => {
+  const 要点 = "谈了什么：交期和包装\n下一步：周五发样品";
+  const { page } = await open(开口({ 草稿们: [条({ 确认: { 主题: "", 要点, 转写: "你好" } })] }));
+  const 内容 = page.getByLabel("沟通内容", { exact: true });
+  try {
+    await 开弹窗(page); await 钮(page, "填进下面").click(); await expect.poll(() => 内容.inputValue()).toBe(要点);
+    const 改过 = "谈了什么：交期和包装\n下一步：下周一发样品";
+    await 内容.fill(改过); await 钮(page, "不带这条录音").click(); await 钮(page, "填进下面").click();
+    await page.getByText("会随这条沟通一起保存").waitFor(); expect(await 内容.inputValue()).toBe(改过);
+    await 钮(page, "不带这条录音").click(); await 内容.fill(""); await 钮(page, "填进下面").click();
+    await expect.poll(() => 内容.inputValue()).toBe(要点);
+  } finally { await page.close(); }
+}, 30_000);
+it("传录音选到已经传过的同一个文件：说一句，照样能传；别的文件不说（T-1610）", async () => {
+  const { page } = await open(开口({ 草稿们: [条({ sourceKind: "上传", 文件名: "编造录音.m4a", 总字节: 5, 确认: { 主题: "", 要点: "谈了什么：交期", 转写: null } })] }));
+  try {
+    await 开弹窗(page); await 钮(page, "传录音").click();
+    const 选 = (name: string) => page.getByLabel("选录音文件").setInputFiles({ name, mimeType: "audio/mp4", buffer: Buffer.from("12345") });
+    await 选("编造录音.m4a"); await page.getByTestId("crec-same-file").waitFor(); expect(await page.getByTestId("crec-start").isDisabled()).toBe(false);
+    await 选("另一段.m4a"); await expect.poll(() => page.getByTestId("crec-same-file").count()).toBe(0);
+  } finally { await page.close(); }
+}, 30_000);
 it.each(["还在", "没了", "换人"] as const)("选了录音、改了字，关掉再开直接保存，录音%s", async (况) => {
   const 口 = 开口({ 草稿们: [条({ 确认: { 主题: "", 要点: "谈了什么：交期", 转写: "你好" } })] });
   const { page } = await open(口);

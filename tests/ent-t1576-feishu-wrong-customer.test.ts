@@ -122,6 +122,9 @@ describe("回「记错了」", () => {
     回们.length = 0; await prisma.inboundCommunicationIngest.deleteMany();
     await 写过(2, { 待办: true });
     expect((await 收("记错了")).话).toContain("前面记下的待办还留着");
+    const 带尾 = (await 收("记错了，客户要的是200件不是100件")).话;
+    expect(带尾).toContain("请到系统里改。您刚发的");
+    expect(带尾).not.toContain("。。");
   });
   it("30 分钟内没写过、别人写的、带大段沟通、说的是别的错：照旧", async () => {
     await 写过(31);
