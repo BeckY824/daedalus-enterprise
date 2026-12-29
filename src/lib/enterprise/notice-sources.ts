@@ -29,7 +29,7 @@ import { 异议期天数, 异议链接 } from "./objection-core";
 import { 客户显名, 客户引, 显名列 } from "./customer-title";
 import { 公海名打码 } from "./phone-mask";
 import { 号码型名打码, 引号里的号码型名 } from "@/lib/pool-phone-mask";
-import { 草稿保留天, 录音叫法 } from "./coach-rec"; import { 页面停用清理 } from "./coach-rec-keep-old";
+import { 草稿保留天, 录音叫法 } from "./rec-words"; import { 页面停用清理 } from "./coach-rec-keep-old";
 import { businessDayjs } from "@/lib/business-clock";
 import { 离职交接链接 } from "./offboard-notice-link";
 import { 待我接手链接 } from "./handover-link";

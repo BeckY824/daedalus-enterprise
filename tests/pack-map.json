@@ -32,7 +32,6 @@
         "lib/enterprise/notice-settle.ts",
         "lib/invoice-ocr/",
         "lib/local-ocr/receipt.ts",
-        "lib/commission-key-write.ts",
         "lib/agent/commission-",
         "lib/agent/payment-",
         "app/(app)/invoicing/",

@@ -13,7 +13,7 @@ import { 公海规则, 进公海关待办尾 } from "@/lib/enterprise/pool-rules
 import { 看全部, 主题写 } from "@/lib/team-scope";
 import { 为空或不是我 } from "@/lib/enterprise/pool-prev-owner-where";
 import { 冷却起点, 还在冷却 } from "@/lib/enterprise/pool-cooldown";
-import { 自动删头, 自动删话, 没发出条件 } from "@/lib/enterprise/coach-rec";
+import { 自动删头, 自动删话, 没发出条件 } from "@/lib/enterprise/rec-words";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 创建人只读看, 是兼管理员, 能看全部, 只读按线, type 权限项目, type 谁 } from "@/lib/enterprise/permissions";
 import { 在推项目条件 } from "./active";
