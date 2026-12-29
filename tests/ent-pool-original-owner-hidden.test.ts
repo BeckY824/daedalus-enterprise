@@ -291,7 +291,7 @@ describe("原负责人退到公海后看不到", () => {
     const 导 = await 导入的(乙.id);
     忘掉企业版范围();
     for (const id of [p, 导.p]) {
-      expect(await 以谁的身份(乙.id, () => 领取公海项目(乙, id))).toEqual({ ok: false, error: "原负责人不能领回" });
+      expect(await 以谁的身份(乙.id, () => 领取公海项目(乙, id))).toEqual({ ok: false, error: "还在冷却期，原负责人暂时不能领回" });
       expect((await raw.project.findUnique({ where: { id }, select: { pooledAt: true } }))?.pooledAt).not.toBeNull();
     }
   });

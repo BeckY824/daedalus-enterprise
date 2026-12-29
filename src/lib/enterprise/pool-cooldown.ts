@@ -17,7 +17,12 @@ function 天序号(at: Date): number {
 /** 进公海时刻 at 在 现在 这一刻是否还在冷却里（拦）。at 为空（没记时刻）按还在冷却算，保持原先的拦 */
 export function 还在冷却(at: Date | null | undefined, 现在: Date = new Date(), 天数: number | null = 原负责人冷却天数): boolean {
   if (!at || 天数 === null) return true; // null = 永久
-  return 天序号(现在) - 天序号(at) < 天数;
+  return 冷却剩余天数(at, 现在, 天数) > 0;
+}
+
+/** 还要几天（北京自然日）；<= 0 = 已满。冷却挡（return-cooldown.ts）的剩余天数也用它 */
+export function 冷却剩余天数(at: Date, 现在: Date, 天数: number): number {
+  return 天数 - (天序号(现在) - 天序号(at));
 }
 
 /**

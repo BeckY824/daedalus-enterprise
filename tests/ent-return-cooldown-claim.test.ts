@@ -108,6 +108,23 @@ describe("领取客户（本人领，经上级 = false）", () => {
     expect((await 以(甲, () => 领取([d]))).ok).toBe(true);
     expect(await 负责人of(d)).toBe(甲.id);
   });
+  it("满天数那天：看得到就领得了（昨天下午收回、天数 1，过了北京 0 点）", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Math.floor((Date.now() + 8 * 3600_000) / 天) * 天 - 8 * 3600_000 + 60_000);
+      await setSetting(冷却设置键, { 冷却天数: 1 });
+      invalidateSettingsCache();
+      const c = await 公海客户(甲.id);
+      await raw.customerPool.updateMany({ where: { customerId: c }, data: { at: 前(9 / 24) } });
+      await raw.customer.update({ where: { id: c }, data: { salesOwnerId: 乙.id } }); // 进公海后挂占位负责人
+      await 收回客户(c, 甲.id, 9 / 24, 甲.id);
+      await 回填放回人列(raw);
+      expect(await 以(甲, () => 领取([c]))).toMatchObject({ ok: true });
+      expect(await 负责人of(c)).toBe(甲.id);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("上级也挡关了，本人领照挡（领取不算上级）；一批里挡一个、其余照领", async () => {
     await setSetting(冷却设置键, { 上级也挡: false });
     invalidateSettingsCache();
