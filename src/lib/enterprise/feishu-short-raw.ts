@@ -3,7 +3,7 @@
  * 二期三条（凑字 / 敷衍短句 / 重复上一条 / 整词重复）之外，「太短 / 占位词」原本不弹，飞书转来的聊天要弹，并说清「聊天原文不足 N 个字」。
  * 页上弹窗（页上挑客户写入）与飞书卡上那一句（选客户写入、直写成功）共用 未计入判；网页表单不走这里。不看真实今天。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读占位词, 读沟通附件们 } from "./tri-state-db";
 import { 短沟通提示 } from "./tri-state-detail";
@@ -20,6 +20,8 @@ async function 没读出不算有效(跟进id: string): Promise<boolean> {
 }
 import type { 卡片态 } from "./feishu-card-flow";
 import { 没读出占位句 } from "./feishu-raw-note";
+
+const prisma = 包库("飞书");
 
 /** 有聊天原文、按原文判「太短 / 占位词」、且去掉说话人后不够门槛 = 原文不足的门槛字数；否则 null */
 export async function 原文不足字数(跟进id: string): Promise<number | null> {

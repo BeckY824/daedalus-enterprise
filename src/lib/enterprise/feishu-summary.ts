@@ -125,7 +125,7 @@ export function 总结提示(聊天: string, 我方?: 我方信息 | null): stri
 async function 取我方(我: { id: string; name: string }): Promise<我方信息 | null> {
   try {
     if (!我.name) return null;
-    const { prisma } = await import("@/lib/prisma");
+    const prisma = (await import("@/lib/pack-db")).包库("飞书");
     const 号 = (await prisma.user.findUnique({ where: { id: 我.id }, select: { feishuOpenId: true } }))?.feishuOpenId ?? "";
     const { 推我方昵称含两人 } = await import("./feishu-who");
     return { 姓名: 我.name, 昵称们: [...(await 推我方昵称含两人(号).catch(() => new Set<string>()))] };

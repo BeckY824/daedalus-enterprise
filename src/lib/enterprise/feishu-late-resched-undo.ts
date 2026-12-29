@@ -2,13 +2,15 @@
  * 「改成这个日子」的撤回（T-1461）：点改时记改前、改后；撤销这条沟通时，下一步还是改后那个日子、事没变，才退回改前
  * （跟进里跟着挪的下次时间一起退）。中间被人改过、项目已不归我改：不动，只提醒。退回不受「不能早于今天」限制。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 指纹, 退一笔 } from "@/lib/enterprise/follow-next-step";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { recordAudit } from "@/lib/audit";
 import { 空值符 } from "@/lib/empty-value";
 import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+
+const prisma = 包库("飞书");
 
 /** 事指纹：卡片态里不存事情原文（里面可能有金额） */
 export type 改日记 = { 项目: string; 事指纹: string; 改前: string; 改后: string; 沟通?: string; 日志?: string };

@@ -12,7 +12,7 @@ import { 过期的, 挂过期话 } from "./feishu-todo-past";
 import { 另一位话, 原文有别人, 是文字文件 } from "./feishu-two-customers";
 import { 分段查 } from "@/lib/sql-chunk";
 import { randomUUID } from "node:crypto";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import type { SessionUser } from "@/lib/auth";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 附件上限字节, 每条最多, 读大小 } from "@/lib/attachment-rules";
@@ -31,6 +31,9 @@ import { 显示原因 } from "./feishu-raw-note";
 export type 附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null; 附件id?: string | null; /** 暂存大小（字节） */ 大小?: number };
 import type { 选联系人 } from "./feishu-contact-pick";
 import { 已记进程话 } from "./follow-contact-gate-words";
+
+const prisma = 包库("飞书");
+
 export type 卡片态 = {
   模式: "已写入" | "写前确认" | "选人";
   消息号: string | null;

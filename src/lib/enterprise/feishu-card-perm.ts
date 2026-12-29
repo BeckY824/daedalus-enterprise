@@ -1,7 +1,9 @@
 /** 飞书卡片「按勾选更新」动手前的权限 / 时限核对（只读不动） */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import type { SessionUser } from "@/lib/auth";
 import { 能改这条沟通, 本人限时改挡, 看不到客户改不了, 看不到客户改不了话, 不能改沟通话 } from "./follow-perm";
+
+const prisma = 包库("飞书");
 
 export async function 真能删附件(附件id: string, 跟进id: string): Promise<string | null> {
   const { 认附件父记录 } = await import("@/app/api/attachments/access");

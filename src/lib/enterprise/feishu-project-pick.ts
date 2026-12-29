@@ -12,9 +12,12 @@ import { 看不到客户话 } from "@/lib/project/follow-needs-project-text";
 import { 这人公海记沟通话 } from "./pool-follow-reason";
 import { 权限组织 } from "./org";
 import { 只读角色, 只读话of, 能给客户建项目 } from "./permissions";
-import { prisma, defaultClient } from "@/lib/prisma";
+import { 包库, 包库不限范围 } from "@/lib/pack-db";
 import { 看全部, 同事的客户, 教练可建项目 } from "@/lib/team-scope";
 import { 名字打码器 } from "./name-mask";
+
+const prisma = 包库("飞书");
+const defaultClient = 包库不限范围("飞书");
 
 export const 项目按钮上限 = 5;
 /** 项目选择的有效期：出卡后超过它，按钮作废，请到系统里选 */

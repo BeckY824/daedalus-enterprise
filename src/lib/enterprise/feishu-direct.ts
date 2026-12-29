@@ -10,7 +10,7 @@
  */
 import { 飞书记过话 } from "./chat-segment";
 import { 重算未计入话 } from "./feishu-short-raw"; import { 出总结, 带我方, 总结文of, 按总结文组, type 总结依赖, type 总结结果 } from "./feishu-summary";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { getBusiness } from "@/lib/business";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
 import { 读成员, 认发送人, 取UnionId, 记成员id, 读行成员id, 读行甲号, 盖成员id, 成员键, type 认人依赖 } from "./feishu-identity";
@@ -96,7 +96,7 @@ export type 依赖 = {
 };
 
 import { 候选按钮文们 } from "./customer-candidate-label"; import { 直写预写原因, 二字名点到的本人客户, 合并候选, 没列出话, 标上次选的, 建档邻近的本人客户, 标建档, 建档理由话 } from "./feishu-pick-hints"; import { 认记住的客户, 记忆确认卡候选全 } from "./feishu-remember"; import { 按回复认客户 } from "./feishu-reply-name"; import { 半截名候选 } from "./feishu-half-name"; import { 挡记错 } from "./feishu-wrong-customer"; import { 认全名 } from "./feishu-full-name"; import { 挡提问, 挡两位客户 } from "./feishu-ask-judge";
-
+const prisma = 包库("飞书");
 export { 读成员 };
 
 /** 代发送人写一张跟进卡：和首页卡片确认同一条链（applyProposal），身份是发送人 */

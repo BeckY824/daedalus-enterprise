@@ -13,7 +13,7 @@
  *  - 其余给候选（最多 5 位）：本人负责 → 同事 → 公海；同档里完全同名在前、包含在后。
  * 一律走带范围的 prisma：看不到的客户不露、不当候选。纯查询，不写库，不看日期。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 号码藏着, 客户名或整号 } from "@/lib/search-keyword";
@@ -24,6 +24,8 @@ import type { Prisma } from "@/generated/prisma";
 import { 非别线公海客户条件, 别线公海客户们 } from "./pool-line-view";
 import { 市场不分线 } from "./pool-line-search";
 import type { 微信条 } from "./wechat-zip";
+
+const prisma = 包库("飞书");
 
 /** 昵称规整（展示 / 搜索用）：去表情、首尾空白，中间空白并成一个空格，NFC */
 const 饰们 = /[\p{Extended_Pictographic}\u200B-\u200D\u2060\uFEFF\uFE0F\u{1F3FB}-\u{1F3FF}\u{1F1E6}-\u{1F1FF}]/gu;

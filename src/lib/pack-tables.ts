@@ -24,4 +24,9 @@ export const 包表 = {
     ],
     也写: [],
   },
+  飞书: {
+    自己的: ["inboundCommunicationIngest"],
+    只看: ["auditLog", "customer", "entFollowUpMeta", "entProjectNote", "followPlan", "followUpProject", "project"],
+    也写: ["attachment", "entNotice", "followUp", "setting", "user"],
+  },
 } as const satisfies Record<string, 声明>;

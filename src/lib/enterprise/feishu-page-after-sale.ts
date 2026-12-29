@@ -5,13 +5,15 @@
 import type { SessionUser } from "@/lib/auth";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import type { Proposal } from "@/lib/agent/proposals";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 可记沟通项目们 } from "@/lib/project/follow-needs-project";
 import { 企业版 } from "./switch";
 import { 取本人判, 是本人的, type 挑客户结果 } from "./feishu-inbox";
 import { 项目钮字 } from "./feishu-card";
 import { 判项目, 飞书记不了话 } from "./feishu-project-pick";
 import { 套写卡, 售后项目变了话 } from "./feishu-after-sale";
+
+const prisma = 包库("飞书");
 
 export const 页上只有交付话 = "这位客户只有已交付的项目，点下面的项目记售后回访";
 
