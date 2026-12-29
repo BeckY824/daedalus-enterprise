@@ -16,7 +16,6 @@
         "lib/project/proof-",
         "lib/project/base-price",
         "lib/project/red-zero",
-        "lib/project/order-amount.ts",
         "lib/project/order-fx",
         "lib/project/bank-fee-db.ts",
         "lib/project/receipt-ocr-switch.ts",
@@ -29,7 +28,6 @@
         "lib/project/fee-settings.ts",
         "lib/project/fee-values.ts",
         "lib/project/rate-input.ts",
-        "lib/enterprise/finance-people",
         "lib/enterprise/notice-live-money.ts",
         "lib/enterprise/notice-settle.ts",
         "lib/invoice-ocr/",
@@ -65,7 +63,10 @@
         "app/api/invoicing/",
         "app/api/invoice/",
         "app/api/receipt-ocr/",
-        "app/api/proof-attachments/"
+        "app/api/proof-attachments/",
+        "app/(app)/projects/[id]/fee-actions.ts",
+        "app/(app)/settings/fee-actions.ts",
+        "lib/project/other-fee-migrate.ts"
       ],
       "除外": [
         "lib/project/settle-switch.ts",
@@ -85,7 +86,13 @@
         "lib/project/receipt-ocr-switch.ts",
         "lib/project/settle-pick-switch.ts",
         "lib/project/finance-board/stage-words.ts",
-        "app/(app)/projects/[id]/finance/contract-paid-words.ts"
+        "app/(app)/projects/[id]/finance/contract-paid-words.ts",
+        "lib/project/finance-board/write-scopes.ts",
+        "lib/project/finance-board/post-scope.ts",
+        "lib/project/finance-board/people.ts",
+        "lib/project/finance-board/visible.ts",
+        "lib/project/recon-scope.ts",
+        "lib/project/invoice-amount.ts"
       ]
     },
     "教练": {
@@ -135,7 +142,12 @@
         "app/(app)/settings/FeishuConnectCard.tsx",
         "app/(app)/settings/FeishuPushSwitch.tsx"
       ],
-      "除外": []
+      "除外": [
+        "lib/enterprise/feishu-paste-day.ts",
+        "lib/enterprise/feishu-summary-date.ts",
+        "lib/enterprise/feishu-raw-judge.ts",
+        "lib/enterprise/feishu-raw-note.ts"
+      ]
     },
     "渠道": {
       "匹配": [
@@ -145,7 +157,13 @@
         "app/(app)/channels/",
         "app/(app)/@pane/channels/"
       ],
-      "除外": ["lib/enterprise/creator-market.ts", "lib/enterprise/channel-main-core.ts", "lib/enterprise/channel-main.ts"]
+      "除外": [
+        "lib/enterprise/creator-market.ts",
+        "lib/enterprise/channel-main-core.ts",
+        "lib/enterprise/channel-main.ts",
+        "lib/enterprise/channel-options.ts",
+        "lib/enterprise/channel-mask.ts"
+      ]
     },
     "看板": {
       "匹配": [
@@ -153,7 +171,6 @@
         "app/(app)/reports/",
         "app/(app)/@pane/overview/",
         "lib/review/",
-        "lib/project/board-member.ts",
         "lib/project/board-project-next-db.ts",
         "lib/project/board-search.ts",
         "lib/project/board-todos",
