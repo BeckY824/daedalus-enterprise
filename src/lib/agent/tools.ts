@@ -8,13 +8,11 @@
  */
 import { 记沟通卡称呼, 签出卡负责, 签出卡项目 } from "@/lib/enterprise/own-project-follow"; import { 核日子, 原话那天 } from "./plan-week-check"; import { 并同事计划, 卡序 } from "./plan-batch-dup"; import { 核改期 } from "./plan-reschedule"; import { 标默认钟点 } from "./plan-keep-clock"; import { 注出处 } from "./plan-date-said";
 import { 有效类别们, 待归纳类 } from "@/lib/enterprise/reason-class-read";
-import { 刷新其他费用迁出镜像 } from "@/lib/project/fee-algo";
 import { 合同金额说明, 已开票金额说明 } from "./query-contract-note"; import { 按合计查, 进库规格, 按合计的表 } from "./query-contract-sum";
 import { 状态条件换值, 状态现名 } from "./status-dict-names";
 import { 新客户卡尾 } from "@/lib/ai-feedback";
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
 import { 换合同合计, 合同金额们of } from "@/lib/project/contracts-db";
-import { 换开票字, 平台单账 } from "@/lib/project/finance-board/platform-show";
 import { 别币种们 } from "@/lib/project/contracts";
 import { 多合同开着 } from "@/lib/project/contracts-switch";
 import { 待核旁注, 待核角标说明 } from "@/lib/project/amount-pending-words"; import { 订单展示金额含来源, 合计金额, 待核算数, 是无合同单, 结算金额列, 合计金额列of } from "@/lib/project/order-amount";
@@ -38,10 +36,9 @@ import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
 import { 渠道汇总 } from "../attribution";
 import { 企业版只用项目 } from "../enterprise/project-only";
-import { 项目渠道签约表, 币额文字, 币额排序数 } from "./channel-signed";
 import { 带币种, 签约币种, 签约金额, 签约合计 } from "../money-db";
 import { 合计文字 } from "../currency";
-import { 指标合计, 渠道合计行 } from "./answer-totals";
+import { 指标合计, 渠道合计行, 币额文字, 币额排序数 } from "./answer-totals";
 import { 客户来源线索 } from "../customer-lead-origin";
 import { 将回公海的客户们 } from "@/lib/project/home-cards-db";
 import { 即将逾期天数 } from "@/lib/project/home-cards";
@@ -64,7 +61,7 @@ import { 现值选取, 现值打码 } from "./current-values"; import { 理备�
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 取AI项目下一步, 项目下一步合起来 } from "../project/next-step-ai";
 import { prisma, defaultClient } from "../prisma";
-import { 放得下的回答, 没按项目筛, 数没登记签订日期, 订单金额合计, 数被遮订单, 被遮前置, 合计说明按列出, 空则异常说明, 带待核话, 金额看不到标记, 金额看不到工具说明, 金额看不到合计说明, 签约金额看不到话 } from "./records-reply";
+import { 放得下的回答, 按项目名查回款写法, 没按项目筛, 数没登记签订日期, 订单金额合计, 数被遮订单, 被遮前置, 合计说明按列出, 空则异常说明, 带待核话, 金额看不到标记, 金额看不到工具说明, 金额看不到合计说明, 签约金额看不到话 } from "./records-reply";
 export { 工具结果字数上限 } from "./records-reply";
 import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP, LEAD_STATUSES, 是待办类型, 待办走计划话 } from "../constants";
@@ -96,7 +93,7 @@ import { 权限组织 } from "../enterprise/org"; import { 上级看的自动填
 import { 教练查询收窄, 教练用户where, 部门含下级们, 上级名遮, 业务角色名们, 名册范围话, 人员收窄where, list_users说明, 查无此同事, 成员状态字, 离职摘要话 } from "./coach-people";
 import { 空过期的下一步, 默认已过话 } from "./default-clock";
 import { buildProposal, 默认填到客户, describeProposal, missingFields, type Proposal, type ProposalKind } from "./proposals";
-import { 红冲清零号们 } from "@/lib/project/red-zero"; import { 项目写工具 } from "./project-tools";
+import { 项目写工具 } from "./project-tools";
 import { explain_system_usage } from "./usage-tool"; import { 包口 } from "@/packs/agent-slots";
 import { 常用沟通方式of } from "../follow-habit-db";
 import { 日期区间, 区间条件 } from "./tool-dates";
@@ -106,7 +103,7 @@ const 创建人钱列 = new Set(["amount", "contractAmount", "depositAmount", "b
 /** 带项目钱的表：回款、提成、提成分配（只因创建人看得到的项目不出行） */
 const 创建人钱表 = new Set(["项目回款", "提成", "提成分配"]);
 
-import { 回款合计, 按项目名查回款写法 } from "./payment-totals"; import { 去项目二字, 换着认, 问到的项目, 漏带名字 } from "./named-project"; import { 各关联 } from "./name-conditions"; import type { ToolContext } from "./tool-context"; import { 读数工具套打码, 名字打码器, 备注打码, 记客户, 记不打, 记写的人, 沟通打码 } from "@/lib/enterprise/name-mask"; import { 打码处搜不出, 查表打码处搜不出, 查表拒原文, 查表备注堵 } from "@/lib/enterprise/talk-search"; import { 补线索阶段项目, 分组计数, 比项目名 } from "./same-name-read";
+import { 回款合计 } from "./payment-totals"; import { 去项目二字, 换着认, 问到的项目, 漏带名字 } from "./named-project"; import { 各关联 } from "./name-conditions"; import type { ToolContext } from "./tool-context"; import { 读数工具套打码, 名字打码器, 备注打码, 记客户, 记不打, 记写的人, 沟通打码 } from "@/lib/enterprise/name-mask"; import { 打码处搜不出, 查表打码处搜不出, 查表拒原文, 查表备注堵 } from "@/lib/enterprise/talk-search"; import { 补线索阶段项目, 分组计数, 比项目名 } from "./same-name-read";
 export type { ToolContext } from "./tool-context";
 import { 外贸说法 } from "./prompt-words";
 import { 用到电话 } from "./query-uses-phone";
@@ -827,7 +824,7 @@ export const TOOLS: Tool[] = [
         T-0642：企业版只用项目时合同表是空的（c2 实测各渠道都是 0），签约额和 query_metric 同一个取数函数（channel-signed.ts → runQuery 按项目签约口径、按渠道分组）；
         两位小数、按币种分开、遮金额 / 异常状态 / 起算日都跟 query_metric 一样。别的版本照旧按合同表。
       */
-      const 项目签约 = (await 企业版只用项目()) ? await 项目渠道签约表(ctx.b, ctx.userId) : null;
+      const 项目签约 = (await 企业版只用项目()) ? await 包口.渠道签约(ctx.b, ctx.userId) : null;
       const 渠道签约额 = (id: string) => (项目签约 ? 币额文字(项目签约.get(id)) : 汇总[id].chainMoney.length ? 合计文字(汇总[id].chainMoney) : 0);
       const 签约排序数 = (id: string) => (项目签约 ? 币额排序数(项目签约.get(id)) : 汇总[id].chainAmount);
       const 总数 = 排序 ? rows.length : await prisma.channel.count({ where });
@@ -1264,7 +1261,7 @@ export const TOOLS: Tool[] = [
         校验失败**不抛异常**，而是当成一次正常的工具结果返回错误说明：抛出去的话 run.ts 只会记一句「工具出错」，
         模型看不到哪儿错了；而这些错误信息全是「没有『意向高』这个取值，只能是：…」这种照着改一次就对的话。
       */
-      await 刷新其他费用迁出镜像(); // 其他费用迁成自定义字段后，项目表不再给这一列（与页面同数；同步的字段表读镜像，T-0499）
+      await 包口.刷新费用镜像(); // 其他费用迁成自定义字段后，项目表不再给这一列（与页面同数；同步的字段表读镜像，T-0499）
       let 规格;
       try {
         规格 = 校验规格(args, ctx.b, { 只用项目: 只用项目(ctx.b) });
@@ -1300,7 +1297,7 @@ export const TOOLS: Tool[] = [
 
       // 条件里写的是人名 / 部门名，库里存的是 id：先查一次库对上。重名的都算；先精确后模糊（「小王」对不上全名时按包含找），都对不上就照实说，不瞎猜
       const 名字 = 用到的名字(规格, ctx.b);
-      const 映射: 名映射 = { ...(各关联(规格).length ? await 认人条件({ id: ctx.userId }) : {}), 人: new Map(), 部门: new Map(), 创建人: new Map(), 开票清零: JSON.stringify(规格).includes("已开票金额") ? await 红冲清零号们(defaultClient) : [] };
+      const 映射: 名映射 = { ...(各关联(规格).length ? await 认人条件({ id: ctx.userId }) : {}), 人: new Map(), 部门: new Map(), 创建人: new Map(), 开票清零: JSON.stringify(规格).includes("已开票金额") ? await 包口.红冲清零号们(defaultClient) : [] };
       const 人名 = 用到的人名分用(规格, ctx.b); // 是企业版 上面读过：版本本次查询只读一次，下面回款合计也用它
       // 「节点」比后售培育 / 潜客培育时先取好后售条件（query.ts 名映射.后售）
       if (是企业版 && 用到后售培育(规格, ctx.b)) 映射.后售 = await 后售条件();
@@ -1341,7 +1338,7 @@ export const TOOLS: Tool[] = [
 
       const 口 = await 开AI口(ctx.userId), 页 = await 按本页范围(ctx, args, { 规格, b: ctx.b }), 页面条件 = 页?.客户, 跟口 = 查表口径(ctx, 规格, (f) => 认字段("跟进记录", f, ctx.b)), 客收 = 页 ? undefined : 查客户表口径(ctx, 规格.表, 规格.表 === "客户" && 规格.条件.some((c) => 认字段("客户", c.字段, ctx.b).列 === "salesOwnerId" && !(["等于", "属于"].includes(c.运算) && [c.值].flat().every((v) => v === ctx.userName)))); // 别线公海项目的统一出口（T-0803）；页面上的筛选
       const 话 = `${页?.话 ?? ""}${说人话(原规格, ctx.b)}${跟口.话}${客收 ? "（只算我负责的，不含公海）" : 规格.表 === "客户" && 企业版() && !页 && (规格.只计数 || 规格.分组) ? "（不含公海）" : ""}${合同金额说明(规格, ctx.b)}${已开票金额说明(规格, ctx.b)}`;
-      const 入库 = 进库规格(规格, ctx.b); const compiled = 编译(await 状态条件换值(入库), ctx.b, 映射), 账 = 平台单账(入库, ctx.b), 底where = 账 ? 编译(await 状态条件换值(账.底), ctx.b, 映射).where : compiled.where; // 平台单开票、到账记在批次上（T-1056）；按合同合计查时金额条件不进库
+      const 入库 = 进库规格(规格, ctx.b); const compiled = 编译(await 状态条件换值(入库), ctx.b, 映射), 账 = 包口.平台单账(入库, ctx.b), 底where = 账 ? 编译(await 状态条件换值(账.底), ctx.b, 映射).where : compiled.where; // 平台单开票、到账记在批次上（T-1056）；按合同合计查时金额条件不进库
       const { orderBy, take } = compiled;
       let where = 教练.叠.length || 客收 ? { AND: [底where, ...教练.叠, ...(客收 ? [客收] : [])] } : 底where;
       if (页) {
@@ -1570,7 +1567,7 @@ export const TOOLS: Tool[] = [
         }
       }
       // 查项目表：「已开票金额」在发票合计生效时换成发票合计（金额第二刀 M）；平台单的开票记在结算批次上，别让 AI 答成「没开票」（T-1056）。关着不查库
-      if (规格.表 === "项目") await 换开票字(rows);
+      if (规格.表 === "项目") await 包口.换开票字(rows);
       // E-1266：记号名单（公海 / 下级建别人负责）按这批行展开成具体 id，下面订单金额与清钱列共用同一份
       const 遮们 = 仅创.size && 规格.表 === "项目" ? await 展开金额遮(仅创, rows.map((r) => String(r.id))) : 仅创;
       if (行加订单金额) {

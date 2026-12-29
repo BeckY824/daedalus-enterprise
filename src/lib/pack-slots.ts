@@ -4,6 +4,9 @@ import type { Prisma } from "@/generated/prisma";
 
 export type 包名 = "财务" | "教练" | "飞书" | "渠道" | "看板";
 
+/** 一个渠道在一个币种上的签约额（AI 查询工具的渠道口） */
+export type 渠道币额 = { 币种: string; 合计: number };
+
 /** 夜间任务插在钟上那一遍的哪个位置（先后就是这里写的次序，位置在 project/nightly.ts 里） */
 export type 夜间位置 = "回收站清理前" | "到期提醒后" | "一遍末尾";
 
