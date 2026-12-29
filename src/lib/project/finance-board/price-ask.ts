@@ -32,7 +32,7 @@ const 价格子链 = (id: string) => `/projects/${encodeURIComponent(id)}?card=$
 
 /**
  * 停在尾款结算、有人点结清被必填拦下过的单 → 最早一次的时间。认拦截记录，不认财务收到的通知：换了财务、当时没财务也找得到（T-1683）。
- * 没点过的不列：停着的老单多，不催财务一单单补。不看当时缺什么（十几分钟内再拦不重记），现在还要不要由下面判
+ * 没点过的不列：停着的老单多，不催财务一单单补。不看当时缺什么（10 分钟内再拦不重记），现在还要不要由下面判
  */
 async function 结清被拦过的(): Promise<Map<string, Date>> {
   const 们 = await 分段查(同名们("尾款结算"), (段) => 看全部(() => prisma.entRequiredBlock.findMany({ where: { node: { in: 段 } }, orderBy: { at: "desc" }, select: { projectId: true, at: true } })));
@@ -57,8 +57,8 @@ export async function 待填底价们(me: 谁, org: 组织) {
   const 老 = await 方案敲定老单们(没填.map((p) => p.id), prisma);
   const 情 = await 底价情况们(没填, prisma);
   const 结算价有了 = new Set((await 分段查(没填.filter((p) => 拦过.has(p.id)).map((p) => p.id), (段) => 看全部(() => prisma.entCommission.findMany({ where: { projectId: { in: 段 }, basePrice: { not: null } }, select: { projectId: true } })))).map((x) => x.projectId));
-  // 停在尾款结算的只认老项目；没选产品需求的先等负责人选，不列给财务
-  const 新 = 没填.filter((p) => { const x = 情.get(p.id)!; return 尾款名们.includes(p.node) ? 结清要底价(x) && x.类 !== "没选" && !结算价有了.has(p.id) : !老.has(p.id) && !免参考底价(x); });
+  // 停在尾款结算的只认老项目；没选需求类型的先等负责人选，两处都不列给财务
+  const 新 = 没填.filter((p) => { const x = 情.get(p.id)!; if (x.类 === "没选") return false; return 尾款名们.includes(p.node) ? 结清要底价(x) && !结算价有了.has(p.id) : !老.has(p.id) && !免参考底价(x); });
   const 范围内 = new Set((await 分段查(新.map((p) => p.id), (段) => 照限定(() => prisma.project.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true } })))).map((p) => p.id));
   const 交接 = await 读离职交接批(org, me.id, 新);
   const 列 = 新.filter((p) => 范围内.has(p.id) && 能看项目(me, { ...带已加入(p), 离职交接自: 交接.get(p.id) ?? [] }, org));
@@ -77,7 +77,7 @@ export async function 进方案敲定问财务(tx: Prisma.TransactionClient, pro
     const f = await tx.entProjectFinance.findUnique({ where: { projectId }, select: { suggestedPrice: true } });
     if (f?.suggestedPrice != null || await 方案敲定老单(projectId, tx)) return;
     const 情 = await 底价情况(projectId, tx);
-    if (情 && 免参考底价(情)) return;
+    if (情 && (免参考底价(情) || 情.类 === "没选")) return; // 没选需求类型的先等负责人选；选成定制后财务待办里就有
     const dedupeKey = `price-need:${projectId}`;
     const org = await 读组织于(tx);
     const 链 = 价格子链(projectId);

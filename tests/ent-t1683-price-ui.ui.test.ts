@@ -52,7 +52,7 @@ const 不横滚 = async (page: Page) => expect(await page.evaluate(() => ({
 
 it("没选产品需求：框里当场能选，不出「请财务填」；选上后能保存并完成", async () => {
   const { page, errors } = await 开("没选");
-  await page.getByText("先选产品需求；选的是标品就不用等财务").waitFor();
+  await page.getByText("先选需求类型；选的是标品就不用等财务").waitFor();
   expect(await page.getByRole("button", { name: "请财务填" }).count()).toBe(0);
   const 主钮 = page.getByRole("button", { name: "保存并完成节点" });
   expect(await 主钮.isDisabled()).toBe(true);

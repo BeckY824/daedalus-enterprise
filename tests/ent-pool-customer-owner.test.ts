@@ -90,6 +90,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   忘掉企业版范围();
 });
@@ -125,6 +126,9 @@ describe("部署空档：老数据（回填过列）照样认", () => {
   it("负责人还是原负责人的老公海客户：他领不回、灰按钮，别人领得到；领走后他记进历史", async () => {
     const c = await 客户(甲.id);
     await 老数据进公海(c, 甲.id);
+    // 回避 90 天：「现在」固定在进公海后 5 天，别随真实时间到期
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime((await prisma.customerPool.findUniqueOrThrow({ where: { customerId: c } })).at.getTime() + 5 * 86400000);
     expect(await 我放出去的公海客户([{ id: c, 在公海: true, salesOwnerId: 甲.id }], 甲.id)).toEqual([c]);
     expect((await 以(甲, () => 领取([c]))).ok).toBe(false);
     expect((await 以(丙, () => 领取([c]))).ok).toBe(true);
