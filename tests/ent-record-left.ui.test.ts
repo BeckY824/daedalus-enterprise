@@ -422,7 +422,7 @@ it("负责人本人发起（转让要申请）：框标题照样叫「客户转�
     await 框.getByRole("combobox", { name: "转给谁" }).click();
     await page.locator(".ant-select-item-option").filter({ hasText: "同事乙" }).click();
     expect(await 框.getByRole("radio", { name: "客户要求" }).count()).toBe(1);
-    expect(await 框.getByRole("button", { name: /^发起转让$/ }).isDisabled()).toBe(false);
+    await expect.poll(() => 框.getByRole("button", { name: /^发起转让$/ }).isDisabled(), { timeout: 5000 }).toBe(false);
     // 不再接力第二个框
     expect(await page.locator(".ant-modal-confirm").count()).toBe(0);
     // 11-15 PR7a 那版「下一步 → 第二个框（TransferDialog）」的检查：详情页已改成一个框（dt.transfer），同样的话在上面一个框里核过；TransferDialog 在客户列表的用例照留

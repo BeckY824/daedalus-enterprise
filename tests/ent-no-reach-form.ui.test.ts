@@ -32,7 +32,7 @@ const plugin: Plugin = { name: "no-reach-form", setup(b) {
   stub(/customers\/\[id\]\/ai$/, `export const parseFollowUpDraft=async()=>({ok:false,error:"未启用"});`);
   stub(/^\.\.\/relate-actions$/, `const f=${空跑};export const 加关联客户Action=f,改客户身份Action=f,解除关联客户Action=f,加关联联系人Action=f,改联系人角色立场Action=f,解除关联联系人Action=f,搜项目联系人=async()=>[];`);
   stub(/^\.\.\/\.\.\/favorites$/, `export const 切换项目收藏=async()=>({ok:true,收藏了:true});`);
-  stub(/^\.\.\/\.\.\/projects\/actions$/, `export const 项目沟通须知=async()=>window.__须知,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fk'}};`);
+  stub(/^\.\.\/\.\.\/projects\/actions$/, `export const 项目沟通须知=async()=>{await window.__须知等;return window.__须知},记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fk'}};`);
   // 两处都写 ./actions：客户页的和 projects/sign-date-prompt.tsx 的，按谁引的分开
   b.onResolve({ filter: /^\.\/actions$/ }, a => { const 客 = a.importer.includes("/customers/"); return { path: 客 ? "客户动作" : "项目动作", namespace: "fixture", pluginData: 补全动作桩(客 ? "src/app/(app)/customers/[id]/actions.ts" : "src/app/(app)/projects/actions.ts", 客 ? "export const saveFollowUp=async()=>{await window.__放行;return{ok:true,id:'fs'}};" : "") }; });
   stub(/^\.\/ai$/, `export const parseFollowUpDraft=async()=>({ok:false,error:"未启用"});`);
@@ -91,6 +91,7 @@ const 客户框 = async (page: Page) => {
   await page.locator(".ant-modal-footer .save-btn").waitFor();
   await page.locator(".ant-form-item", { hasText: "关联项目" }).locator(".ant-select").click();
   await page.locator(".ant-select-item-option", { hasText: "甲项目" }).click();
+  await page.locator(".ant-modal .ant-form-item", { hasText: "关联项目" }).locator(".ant-select", { hasText: "甲项目" }).waitFor(); // 点中了再往下走
 };
 const 勾 = (page: Page) => page.getByRole("checkbox", { name: "没联系上" });
 const 记的 = (page: Page) => page.evaluate(() => (Reflect.get(window, "__记沟通") ?? []) as [string, Record<string, unknown>, ...unknown[]][]);
@@ -186,6 +187,21 @@ const 附记录 = async (page: Page, 框: string) => {
   await page.locator(".ant-select-item-option", { hasText: "通话记录" }).click();
 };
 const 二选一 = (page: Page) => page.getByRole("radiogroup", { name: "这通电话" });
+
+it("客户页：打字打到一半表单换成项目那一套，光标留在原处，后半句照样进去（T-1660）", async () => {
+  const { page, context } = await open(undefined);
+  try {
+    await page.evaluate(() => Reflect.set(window, "__须知等", new Promise((r) => Reflect.set(window, "__须知放", r))));
+    await 客户框(page);
+    const 内容 = page.locator(".ant-modal").getByRole("textbox", { name: /沟通内容/ }), 下一步 = page.locator(".ant-modal").getByRole("textbox", { name: "下一步计划" });
+    await 内容.click(); await page.keyboard.type("客户说先寄");
+    expect(await 下一步.count()).toBe(0);
+    await page.evaluate(() => (Reflect.get(window, "__须知放") as () => void)());
+    await 下一步.waitFor();
+    await page.keyboard.type("样品");
+    expect(await 内容.inputValue()).toBe("客户说先寄样品");
+  } finally { await context.close(); }
+}, 30_000);
 
 it("附了通话记录才问；没选存不了、字和附件留着；两边同步只留一个", async () => {
   const { page, context } = await open(须知());

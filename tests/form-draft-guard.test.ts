@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const 不留草稿: Record<string, string> = {
+  "src/components/HandoverTextArea.tsx": "只是一格输入框（换样子时接光标），不是表单；用它的跟进框 FollowUpForm 自己接了草稿",
   "src/components/LineFixActs.tsx": "分错业务线的退回理由：一句话（200 字内）；没退成不关框、字还在，同转让异议理由",
   "src/components/LineFixPick.tsx": "转让框里报分错业务线的一句理由（200 字内）；没提交成不关框、字还在，丢了重写一句",
   "src/app/(app)/projects/[id]/TalkRow.tsx": "沟通正文就地改的那一格：从项目详情挪出来，行为没变（改的是已存的字，没存上框不关、字还在）",

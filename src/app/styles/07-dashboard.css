@@ -165,6 +165,7 @@
 /* 删回款卡「删除」那格：删了不能恢复，日期、金额、项目名整句折行看全（不截，11-20 审查） */
 .prop-f-wrap { white-space: normal; overflow-wrap: anywhere; word-break: normal; }
 .prop-f > .ant-input, .prop-f > .ant-select, .prop-f > .ant-picker, .prop-f > .amount-text { min-width: 0; max-width: 100%; }
+.prop-f > .ant-picker.prop-f-time { min-width: 172px; } /* 手机上不许把时间框挤到看不见年月（T-1648） */
 .prop-f-block { flex-basis: 100%; align-items: flex-start; }
 .prop-f-block > .prop-f-src.is-open { white-space: normal; overflow-wrap: anywhere; } /* 补画像来源句触屏点开看全文（平时一行省略） */
 .prop-f-block > *:last-child { flex: 1; }

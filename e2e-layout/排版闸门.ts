@@ -310,6 +310,8 @@ export function 排版闸门(宽: (typeof 宽们)[number]) {
         await 去(page, p.址, 摆, p.存, p.饼);
         for (const [比例, 段] of [[0, "顶"], [1, "底"]] as const) {
           await 滚到(page, 比例);
+          // 表格还在转圈时量，转着的圈会算成伸出几像素（T-1666）：等圈没了再量，等不到照量
+          await expect(page.locator(".ant-spin-spinning:visible")).toHaveCount(0, { timeout: 8_000 }).catch(() => undefined);
           // 浮窗开着的顶上那屏：正文从它底下过是设计如此，盖没盖页头 / 左栏另用 浮窗遮挡 量；滚到底照通用规则量
           const 浮窗顶屏 = 摆 === "AI栏常驻" && 段 === "顶" && (await page.locator(".dock-float:not(.is-min)").count()) > 0;
           const 问题 = 浮窗顶屏

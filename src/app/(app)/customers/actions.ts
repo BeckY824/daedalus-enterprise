@@ -1641,7 +1641,7 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   // 转客户带走了同事的项目（待分配的、在推的）：事务提交了才告诉这位同事（P-转-19）
   if (同事待分配.length) await 同事待分配随客户通知(me.id, salesOwnerId, 同事待分配, 异议?.项目);
   await 改负责人通知(me, 转成了.map((c) => ({ customerId: c.id, 旧: c.salesOwnerId })), salesOwnerId, 异议?.客户);
-  await 分给你通知(me, salesOwnerId, 转成了.map((c) => c.id), undefined, 留下);
+  await 分给你通知(me, salesOwnerId, 转成了.map((c) => c.id), undefined, 留下, 说明 || (reason ?? ""));
   // 市场管理改分销售名下的（11-19）：原负责人上面 改负责人通知 已经说了，这里只补他的直属上级
   await 市场改分通知(me, 转成了.map((c) => ({ 原: c.salesOwnerId, 新: salesOwnerId, customerId: c.id })), { 原负责人另有通知: true });
   // 12-22 逐项选：没勾的同事项目原负责人收一条「客户负责人换了，你的项目不变」；负责人本人还在等确认的申请作废并通知两边

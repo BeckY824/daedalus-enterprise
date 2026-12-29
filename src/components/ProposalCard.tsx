@@ -5,7 +5,7 @@ import ReceiveOffNotice from "@/components/ReceiveOffNotice"; import AttachEntry
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
 import { 选择器取值 } from "@/lib/project/next-step-time";
-import DatePicker from "@/components/BusinessDatePicker";
+import DatePicker, { PastDatePicker } from "@/components/BusinessDatePicker";
 import OptionInput from "@/components/OptionInput";
 import Shortcut from "./Shortcut"; import AssignReplyHint from "./AssignReplyHint";
 import { 判定格们 } from "@/components/MarketJudgeFields";
@@ -824,7 +824,7 @@ function Card({
               /><NeedPhoneHint 话={err} customerId={跟进客户} projectId={draft.projectId} />
             </Field>
             <Field label="时间">
-              <DatePicker
+              <PastDatePicker className="prop-f-time"
                 size="small"
                 showTime={{ format: "HH:mm" }}
                 format={["YYYY-MM-DD HH:mm", "MM-DD HH:mm"]}
@@ -879,7 +879,7 @@ function Card({
         {draft.kind === "add_plan" && (
           <>
             <Field label="时间">
-              <DatePicker
+              <DatePicker className="prop-f-time"
                 size="small"
                 showTime={!isCalendarDate(draft.plannedAt) && { format: "HH:mm" }}
                 format={isCalendarDate(draft.plannedAt) ? ["YYYY-MM-DD", "MM-DD"] : ["YYYY-MM-DD HH:mm", "MM-DD HH:mm"]}

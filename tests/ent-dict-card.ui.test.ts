@@ -74,6 +74,31 @@ it("切换种类、加选项、停用；375 宽不横向撑出", async () => {
   await page.close();
 });
 
+it("T-1671 改名时写明老数据不跟着变；不在改名时不写", async () => {
+  const page = await browser.newPage({ viewport: { width: 375, height: 800 } });
+  await page.route("http://dict.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://dict.test");
+  await page.addScriptTag({ content: bundle });
+  await page.getByText("回收原因", { exact: true }).click();
+  await page.getByText("企业选项 · 回收原因").waitFor();
+  const 话 = page.getByText("已经选了旧名的不会跟着变");
+  expect(await 话.count()).toBe(0);
+  await page.locator(".dict-row").filter({ hasText: "其他" }).getByRole("button", { name: /改\s*名/ }).click();
+  await 话.waitFor();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.getByRole("button", { name: /取\s*消/ }).click();
+  await 话.waitFor({ state: "detached" });
+  // 号码类型、客户状态改名会带到老数据上，不写这句
+  for (const 类 of ["号码类型", "客户状态"]) {
+    await page.getByText(类, { exact: true }).first().click();
+    await page.getByText(`企业选项 · ${类}`).waitFor();
+    await page.locator(".dict-row").getByRole("button", { name: /改\s*名/ }).first().click();
+    await page.getByLabel(/的新名字$/).waitFor();
+    expect(await 话.count(), 类).toBe(0);
+  }
+  await page.close();
+});
+
 it("原型 st.dict：停用一行在等回包时只灰这一行，别的行照常能停用、能加新的（不锁整页签）", async () => {
   const page = await browser.newPage({ viewport: { width: 1024, height: 800 } });
   await page.route("http://dict.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));

@@ -71,7 +71,8 @@ it("主渠道停了、子渠道自己开着：列表写已停用、压淡；⋯ 
   try {
     const 门店 = 列表行(page, "门店甲");
     expect(await 门店.getAttribute("class")).toContain("row-off");
-    expect(await 门店.locator(".chan-tags").innerText()).toContain("已停用");
+    // 写在名字下面那行：1024～1599 渠道属性列收起时也看得见（T-1654）
+    expect(await 门店.locator(".chan-sub").innerText()).toContain("停用（主渠道已停用）");
     expect(await 列表行(page, "抖音|官方号").getAttribute("class")).not.toContain("row-off");
     expect(await 列表行(page, "抖音|官方号").innerText()).not.toContain("已停用");
 

@@ -229,6 +229,20 @@ it("回款行：「看凭证（N）」按全部凭证个数（含被退回的）
   } finally { await page.close(); }
 });
 
+it("T-1638 银行手续费：结算确认后不给「记」和「改」，记过的数照样看得到；折人民币那行小字 390 宽换行、不被切", async () => {
+  const 款 = (结算已确认: boolean, bankFee: number | null) => ({ ...回款卡(凭证({ 板块: true })), 结算已确认, 回款们: [{ ...回款们[1], currency: "USD", bankFee, fxRate: 7, fxRateDay: 刻(5), fxSource: "测试", fxManual: false, fxManualReason: null }] });
+  for (const [锁, 费, 钮] of [[false, null, 1], [true, null, 0], [true, 25, 0], [false, 25, 1]] as const) {
+    const { page, errors } = await open(390, "pay", 款(锁, 费));
+    try {
+      await page.getByTestId("pay-fx-sum").waitFor();
+      expect(await page.getByTestId("pay-fee-open").count(), `${锁}/${费}`).toBe(钮);
+      expect(await page.getByTestId("pay-fee-now").count()).toBe(费 == null ? 0 : 1);
+      expect(await page.locator(".pay-fx-sum .pay-fx-line").evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
 it("财务确认：服务端回「请选现金或后补」时直接弹选择框（不只显示一行红字），选了再带选项确认", async () => {
   const { page } = await open(1280, "pay", 回款卡(凭证()));
   try {
