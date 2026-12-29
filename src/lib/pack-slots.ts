@@ -87,3 +87,14 @@ export type 合并数钱项 = {
   包: 包名;
   数: (db: 钱库, 项目id: string) => Promise<{ 回款: number; 提成: number; 合同?: number; 发票?: number; 费用?: number; 财务?: number }>;
 };
+
+/** 汇总推送合成的那一条消息 */
+export type 汇总消息 = { 标题: string; 正文: string; 链接: string | null };
+
+/** 站内通知往外推的一条路（飞书）。两个推都从不抛，结果写回通知行自己。挂在哪写在 src/packs/push.ts */
+export type 外推 = {
+  包: 包名;
+  开着: () => Promise<boolean>;
+  推几条: (ids: readonly string[]) => Promise<void>;
+  推汇总: (userId: string, ids: readonly string[], m: 汇总消息, 种类?: string) => Promise<void>;
+};

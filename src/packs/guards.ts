@@ -44,6 +44,10 @@ export async function 过拦<位 extends 拦位置>(位: 位, tx: Parameters<拦
 
 /** 合并前数项目上的钱；没装管钱的包全记 0 */
 export async function 合并数钱(db: 钱库, 项目id: string, 装: (包: 包名) => boolean = 装着): ReturnType<合并数钱项["数"]> {
-  const 项 = 合并数钱表.find((x) => 装(x.包));
-  return 项 ? 项.数(db, 项目id) : { 回款: 0, 提成: 0, 合同: 0, 发票: 0, 费用: 0 };
+  const 和: Awaited<ReturnType<合并数钱项["数"]>> = { 回款: 0, 提成: 0, 合同: 0, 发票: 0, 费用: 0 };
+  for (const 项 of 合并数钱表) {
+    if (!装(项.包)) continue;
+    for (const [键, 数] of Object.entries(await 项.数(db, 项目id)) as [keyof typeof 和, number][]) 和[键] = (和[键] ?? 0) + 数;
+  }
+  return 和;
 }

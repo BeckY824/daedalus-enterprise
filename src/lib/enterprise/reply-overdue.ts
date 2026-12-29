@@ -135,7 +135,7 @@ import { 指定回复文字, 短时刻, 客户在谁名下话, 截止钟点话 }
 import { 超时转出 } from "@/app/(app)/leads/assign-actions";
 import { notify, 挂后台推 } from "./notify";
 import { 记没人接, 发没人接 } from "./reply-overdue-stuck";
-import { 推通知们, 推汇总 } from "./feishu-push";
+import { 推通知们, 推汇总 } from "@/packs/push";
 import { 通知文字打码 } from "./notice-mask";
 import { 分配通知, 分配后估算推送, 带放弃链接 } from "./notice-sources"; import { 客户话账本, type 客户话条 } from "./reply-overdue-customer-line";
 import { 企业版 } from "./switch";

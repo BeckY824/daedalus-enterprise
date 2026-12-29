@@ -13,9 +13,6 @@ import { hasVisibleText } from "@/lib/form-validation";
 import { 发票录金额, 凭证谁能传, 确认后财务能改已开票, type 凭证上传口径 } from "./voucher-defaults";
 export { 发票录金额, 凭证谁能传, 确认后财务能改已开票, type 凭证上传口径 } from "./voucher-defaults";
 
-
-
-
 /** ② 的判断：身份三个布尔 → 能不能传。系统管理员两种口径都能；负责人只在 A 口径能；财务两种口径都能 */
 export function 能传凭证口径(身份: { 系统管理员: boolean; 负责人: boolean; 财务: boolean }, 口径: 凭证上传口径 = 凭证谁能传): boolean {
   if (身份.系统管理员 || 身份.财务) return true;

@@ -12,7 +12,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 推通知们 } from "@/lib/enterprise/feishu-push";
+import { 推通知们 } from "@/packs/push";
 import { 通知文字打码 } from "./notice-mask";
 import { 市场进不了详情的 } from "./market-view-db";
 import { 分段查 } from "@/lib/sql-chunk";
