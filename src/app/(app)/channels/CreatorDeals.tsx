@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { 合计文字 } from "@/lib/currency";
-import { 按币种合计 } from "@/lib/review/metrics";
+import { 按币种合计 } from "@/lib/money-sum";
 import { beijingDay } from "@/lib/business-clock";
 import type { 档 } from "@/lib/enterprise/channel-dash";
 import { 人名, 算创成表, type 创成底, type 创成行 } from "@/lib/enterprise/creator-deals";
