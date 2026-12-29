@@ -50,7 +50,6 @@ const 可引装配表的底座 = [
   "src/lib/agent/follow-board.ts",
   "src/lib/agent/paste-autofill.ts",
   "src/lib/agent/project-node-hints.ts",
-  "src/lib/agent/project-tools.ts",
   "src/lib/agent/query.ts",
   "src/lib/agent/run.ts",
   "src/lib/agent/tools.ts",
