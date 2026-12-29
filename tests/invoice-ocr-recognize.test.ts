@@ -6,9 +6,10 @@ import { describe, expect, it, vi, beforeEach, beforeAll } from "vitest";
 import { 备好解析线程 } from "./helpers/invoice-pdf-worker";
 import sharp from "sharp";
 import { NextResponse } from "next/server";
-import { 识别发票, 认文件类型 } from "@/lib/invoice-ocr/recognize";
+import { 识别发票 } from "@/lib/invoice-ocr/recognize";
+import { 认文件类型 } from "@/lib/file-ocr/file-type";
 import { 处理发票识别, 重置并发, 最大字节, type 处理依赖 } from "@/lib/invoice-ocr/handle";
-import { 开PDF, 最多页, 解析占着吗 } from "@/lib/invoice-ocr/pdf";
+import { 开PDF, 最多页, 解析占着吗 } from "@/lib/file-ocr/pdf";
 
 /** 手拼 PDF：每页一个内容流；图页再带一张 JPEG */
 function 拼PDF(页们: { 字?: string[]; jpeg?: Uint8Array; w?: number; h?: number }[]): Uint8Array {
@@ -188,7 +189,7 @@ describe("守卫：发票内容不出本机", () => {
   it("识别代码和接口不引 ai-call、不 fetch、不写盘、不打日志", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
-    const 文件们 = ["src/lib/invoice-ocr/fields.ts", "src/lib/invoice-ocr/pdf.ts", "src/lib/invoice-ocr/pdf-worker.ts", "src/lib/invoice-ocr/recognize.ts", "src/lib/invoice-ocr/handle.ts", "src/app/api/invoice/ocr/route.ts"];
+    const 文件们 = ["src/lib/invoice-ocr/fields.ts", "src/lib/file-ocr/pdf.ts", "src/lib/file-ocr/pdf-worker.ts", "src/lib/file-ocr/blocks.ts", "src/lib/file-ocr/currency.ts", "src/lib/file-ocr/daxie.ts", "src/lib/file-ocr/file-type.ts", "src/lib/invoice-ocr/recognize.ts", "src/lib/invoice-ocr/handle.ts", "src/app/api/invoice/ocr/route.ts"];
     for (const f of 文件们) {
       const 码 = fs.readFileSync(path.join(process.cwd(), f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").replace(/console\.error\(`发票解析线程起不来：\$\{[^`]*`\)/, ""); // 唯一允许的一行：解析线程起不来时记错误名（不带文件内容）
       expect(码, f).not.toMatch(/ai-call|\bfetch\s*\(|writeFile|appendFile|console\.|https?:\/\//);

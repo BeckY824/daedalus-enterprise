@@ -5,9 +5,9 @@
  * 文字先过 NFKC（全角冒号、￥、全角数字归一）再匹配。认不出的字段给 null，由财务手填，不猜。
  * 识别出来只是预填：金额、号码对不对由财务核对后自己点保存。
  */
-
-/** 一块文字和它的位置（y 向下为正；OCR 的框、PDF 文字层的块都先转成这个） */
-export type 文字块 = { text: string; x: number; y: number; h: number; /** 框宽；只有 OCR 的框给，PDF 文字层不给 */ w?: number };
+import { 分行, type 文字块 } from "@/lib/file-ocr/blocks";
+import { 币种线索 } from "@/lib/file-ocr/currency";
+import { 大写字, 大写成数 } from "@/lib/file-ocr/daxie";
 
 export type 发票字段 = {
   发票号码: string | null;
@@ -22,43 +22,6 @@ export type 发票字段 = {
 };
 
 export const 空字段 = (): 发票字段 => ({ 发票号码: null, 发票代码: null, 金额: null, 币种: null, 开票日期: null, 购方名: null });
-
-/** 文字块 → 一行一行的文字：y 相近的算一行，行内按 x 排，块之间隔一个空格 */
-export function 成行(块们: 文字块[]): string[] {
-  return 分行(块们).map((r) => r.map((b) => b.text.trim()).join(" "));
-}
-
-/** 同 成行，但留着每行里的块（认购方要用块的位置） */
-export function 分行(块们: 文字块[]): 文字块[][] {
-  const 好 = 块们.filter((b) => typeof b.text === "string" && b.text.trim() && Number.isFinite(b.x) && Number.isFinite(b.y));
-  if (!好.length) return [];
-  const 中高 = [...好.map((b) => (Number.isFinite(b.h) && b.h > 0 ? b.h : 10))].sort((a, b) => a - b)[Math.floor(好.length / 2)];
-  const 排 = [...好].sort((a, b) => a.y + a.h / 2 - (b.y + b.h / 2));
-  const 行们: { cy: number; 块: 文字块[] }[] = [];
-  for (const b of 排) {
-    const cy = b.y + (b.h || 中高) / 2;
-    const 末 = 行们.at(-1);
-    if (末 && Math.abs(cy - 末.cy) <= 中高 * 0.6) {
-      末.块.push(b);
-      末.cy = (末.cy * (末.块.length - 1) + cy) / 末.块.length;
-    } else 行们.push({ cy, 块: [b] });
-  }
-  return 行们.map((r) => r.块.sort((a, b) => a.x - b.x));
-}
-
-/** OCR 框（四个角点）→ 文字块。点可以是 [x,y] 或 {x,y}；认不出形状的丢掉 */
-export function 框转块(项们: { poly?: unknown; text?: unknown }[]): 文字块[] {
-  const 出: 文字块[] = [];
-  for (const it of 项们) {
-    if (typeof it.text !== "string" || !Array.isArray(it.poly)) continue;
-    const 点们 = it.poly.map((p: unknown) => (Array.isArray(p) ? { x: Number(p[0]), y: Number(p[1]) } : { x: Number((p as { x?: unknown })?.x), y: Number((p as { y?: unknown })?.y) }));
-    if (!点们.length || 点们.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) continue;
-    const xs = 点们.map((p) => p.x);
-    const ys = 点们.map((p) => p.y);
-    出.push({ text: it.text, x: Math.min(...xs), y: Math.min(...ys), h: Math.max(...ys) - Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) });
-  }
-  return 出;
-}
 
 // ---- 字段规则表 ----------------------------------------------------------------------------
 const 币符 = "[¥$€£]";
@@ -200,15 +163,6 @@ export function 像有两张票(行们: string[]): boolean {
   return new Set(认号们(归一(行们.join("\n")).slice(0, 20_000)).map((x) => x.toUpperCase())).size > 1;
 }
 
-/** 币种线索：词都带词边界（不在英文单词里面认）。¥ 单算（日元也用 ¥，有「日元 / JPY」字样的先认） */
-export const 币种线索: { 码: string; 词: RegExp }[] = [
-  { 码: "USD", 词: /(?<![A-Za-z])(?:USD|US\$)(?![A-Za-z])|美元|美金/ },
-  { 码: "EUR", 词: /(?<![A-Za-z])EUR(?![A-Za-z])|€|欧元/ },
-  { 码: "GBP", 词: /(?<![A-Za-z])GBP(?![A-Za-z])|£|英镑/ },
-  { 码: "HKD", 词: /(?<![A-Za-z])(?:HKD|HK\$)(?![A-Za-z])|港币|港元/ },
-  { 码: "JPY", 词: /(?<![A-Za-z])JPY(?![A-Za-z])|日元|日圆/ },
-  { 码: "CNY", 词: /(?<![A-Za-z])(?:CNY|RMB)(?![A-Za-z])|人民币/ },
-];
 /** 表外币种（不在上面那几种里）：认到就给空，不硬套成别的币 */
 const 表外币种 = /(?<![A-Za-z])(?:AUD|CAD|SGD|NZD|CHF|KRW|THB|MYR|INR|IDR|PHP|VND|TWD|AED|SAR|RUB|BRL|MXN|ZAR|SEK|NOK|DKK|PLN|TRY|A\$|C\$|S\$|NT\$)(?![A-Za-z])|澳元|加元|新加坡元|新元|韩元|泰铢|卢布|新台币/;
 /** 没有币种字样但有「价税合计」这类中国税票字样的，按人民币（总控已定保留） */
@@ -301,47 +255,6 @@ function 金额(文: string): { 值: number | null; 行: string; 中文: boolean
 }
 
 // ---- 大写金额核对（T-0789）-------------------------------------------------------------------
-const 大写数字: Record<string, number> = {};
-["零〇", "壹壱一", "贰貳弍二", "叁參叄参三", "肆四", "伍五", "陆陸六", "柒七", "捌八", "玖九"].forEach((们, n) => { for (const c of 们) 大写数字[c] = n; });
-const 位 = `[${Object.keys(大写数字).filter((c) => 大写数字[c]).join("")}]`;
-const 零 = "[零〇]?";
-const 段规则 = new RegExp(`^(?:(${位})[仟千])?${零}(?:(${位})[佰百])?${零}(?:(${位})?[拾十])?${零}(${位})?$`);
-const 角分规则 = new RegExp(`^[零〇]?(?:(${位}|[零〇])角)?[零〇]?(?:(${位}|[零〇])分)?[整正]?$`);
-const 大写字 = `[${Object.keys(大写数字).join("")}仟千佰百拾十万萬亿億圆圓元园角分整正]`;
-
-/** 万以内的一段；「拾」前面没有数字只许在 开头（拾万圆）。读不准 null */
-function 段数(s: string, 开头: boolean): number | null {
-  const m = 段规则.exec(s);
-  if (!s || !m || (/[拾十]/.test(s) && !m[3] && !(开头 && /^[拾十]/.test(s)))) return null;
-  const n = (x: string | undefined) => (x ? 大写数字[x] : 0);
-  return n(m[1]) * 1000 + n(m[2]) * 100 + (/[拾十]/.test(s) ? (m[3] ? n(m[3]) : 1) * 10 : 0) + n(m[4]);
-}
-
-/** 「贰万叁仟圆柒角捌分」→ 23000.78。整串都读得准才给数；缺字、认坏一个字、0 都给 null（不拿半截数去比） */
-export function 大写成数(原: string): number | null {
-  const s = 原.normalize("NFKC").replace(/\s/g, "").replace(/^人民币/, "").replace(/萬/g, "万").replace(/億/g, "亿").replace(/[圓元园]/g, "圆");
-  const 圆 = s.indexOf("圆");
-  const 整数 = 圆 < 0 ? "" : s.slice(0, 圆);
-  const 零头 = s.slice(圆 + 1);
-  if (圆 === 0 || (圆 < 0 && !/[角分]/.test(s))) return null;
-  let 共 = 0;
-  if (整数) {
-    const m = /^(?:([^亿万]+)亿)?(?:([^亿万]+)万)?([^亿万]*)$/.exec(整数);
-    if (!m) return null;
-    const 段们 = [m[1], m[2], m[3] || undefined];
-    const 头 = 段们.findIndex((x) => x !== undefined);
-    for (const [i, x] of 段们.entries()) {
-      const n = x === undefined ? 0 : 段数(x, i === 头);
-      if (n === null) return null;
-      共 += n * [1e8, 1e4, 1][i];
-    }
-  }
-  const 尾 = 角分规则.exec(零头);
-  if (!尾) return null;
-  const 分 = Math.round(共 * 100) + (尾[1] ? 大写数字[尾[1]] : 0) * 10 + (尾[2] ? 大写数字[尾[2]] : 0);
-  return 分 > 0 ? 分 / 100 : null;
-}
-
 const 大写串 = new RegExp(`^${大写字}(?:[ \\t]*${大写字})*`);
 /** 一段文字开头的大写金额：后面紧跟着别的汉字（「小写」除外）= 中间有字认坏了，不算 */
 function 开头大写(s: string): number | null {

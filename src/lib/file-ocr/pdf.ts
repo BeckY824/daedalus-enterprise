@@ -11,7 +11,7 @@
  */
 import { Worker, type WorkerOptions } from "node:worker_threads";
 import path from "node:path";
-import type { 文字块 } from "./fields";
+import type { 文字块 } from "./blocks";
 
 export const 最多页 = 5;
 export const 解析限时毫秒 = 10_000;

@@ -6,21 +6,10 @@
  *
  * 发票内容只在本进程内存里走：不发任何外部模型、不落盘、不打日志。认不出的字段留 null，不挡录入。
  */
-import { 成行, 框转块, 认出了, 认字段, 金额核对提示, 像有两张票, 空字段, type 发票字段 } from "./fields";
-import { 开PDF, 发票文件错 } from "./pdf";
-
-export type 文件类型 = "pdf" | "jpeg" | "png" | "webp";
-
-/** 按文件头认类型（不信文件名和 Content-Type）；认不出返回 null */
-export function 认文件类型(b: Uint8Array): 文件类型 | null {
-  const 头 = (...x: number[]) => x.every((v, i) => b[i] === v);
-  if (b.length < 12) return null;
-  if (头(0x25, 0x50, 0x44, 0x46)) return "pdf";
-  if (头(0xff, 0xd8, 0xff)) return "jpeg";
-  if (头(0x89, 0x50, 0x4e, 0x47)) return "png";
-  if (头(0x52, 0x49, 0x46, 0x46) && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "webp";
-  return null;
-}
+import { 认出了, 认字段, 金额核对提示, 像有两张票, 空字段, type 发票字段 } from "./fields";
+import { 成行, 框转块 } from "@/lib/file-ocr/blocks";
+import { 认文件类型 } from "@/lib/file-ocr/file-type";
+import { 开PDF, 发票文件错 } from "@/lib/file-ocr/pdf";
 
 export type 识别结果 = {
   来源: "文字层" | "图片识别" | "没认出";

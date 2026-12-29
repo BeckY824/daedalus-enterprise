@@ -6,7 +6,7 @@ import zlib from "node:zlib";
 export async function 备好解析线程(): Promise<string> {
   const 出 = path.join(process.cwd(), "node_modules/.cache/invoice-pdf-worker/pdf-worker.mjs");
   await build({
-    entryPoints: [path.join(process.cwd(), "src/lib/invoice-ocr/pdf-worker.ts")],
+    entryPoints: [path.join(process.cwd(), "src/lib/file-ocr/pdf-worker.ts")],
     outfile: 出, bundle: true, format: "esm", platform: "node", target: "node22", minify: true, legalComments: "none", logLevel: "error",
     external: ["sharp"],
     banner: { js: 'import { createRequire as __r } from "node:module"; import { fileURLToPath as __p } from "node:url"; const require = __r(import.meta.url); const __filename = __p(import.meta.url); const __dirname = __p(new URL(".", import.meta.url));' },

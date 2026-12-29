@@ -8,7 +8,8 @@
  * 只预填，不写库；发票内容不发任何外部模型、不落盘、不打日志。
  */
 import { NextResponse } from "next/server";
-import { 识别发票, 认文件类型, 没认出话, type 识别依赖 } from "./recognize";
+import { 识别发票, 没认出话, type 识别依赖 } from "./recognize";
+import { 认文件类型 } from "@/lib/file-ocr/file-type";
 import { 空字段 } from "./fields";
 import { 外贸不识别话 } from "@/lib/project/foreign-line";
 

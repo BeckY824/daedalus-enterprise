@@ -3,8 +3,8 @@
  * 图只在本进程内存里走：不发任何外部模型、不落盘、不打日志。认不出 / 忙 / 图坏了都交给调用方按「没认出」处理（行们 = null）。
  */
 import { NextResponse } from "next/server";
-import { 认文件类型 } from "@/lib/invoice-ocr/recognize";
-import { 成行, 框转块 } from "@/lib/invoice-ocr/fields";
+import { 认文件类型 } from "@/lib/file-ocr/file-type";
+import { 成行, 框转块 } from "@/lib/file-ocr/blocks";
 
 export const 识图最大字节 = 5 * 1024 * 1024;
 const 同时上限 = 2;

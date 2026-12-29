@@ -4,15 +4,15 @@
  * body = 合同文件原始字节（图片 / PDF）。200 { ok, 来源, 页数, 认了页数, 总金额, 币种, 合同号, 阶段, 提示?, 忙? }
  * 只回建议、不写库；合同内容只在本进程内存里走：不发任何外部模型、不落盘、不打日志。
  *
- * PDF 解析借发票那套（invoice-ocr/pdf.ts）：最多认前 20 页；有文字层的页直接取字，没有的（扫描页）逐页取图逐页认。
+ * PDF 解析借发票那套（file-ocr/pdf.ts）：最多认前 20 页；有文字层的页直接取字，没有的（扫描页）逐页取图逐页认。
  * 解析线程每个进程只有 1 个（发票也要用），所以每取一页图开一次、取完就关，识图时不占着。
  * 内存：一份合同手里同时只留一页的图。时间：整份有总时限，到点把已认到的页给出来。认不到的页要在 提示 里说出来。
  */
 import { NextResponse } from "next/server";
-import { 认文件类型 } from "@/lib/invoice-ocr/recognize";
+import { 认文件类型 } from "@/lib/file-ocr/file-type";
 import { 外贸不识别话 } from "@/lib/project/foreign-line";
-import { 成行, 框转块, type 文字块 } from "@/lib/invoice-ocr/fields";
-import { 开PDF, 发票文件错, 解析限时毫秒, 内存线字节 } from "@/lib/invoice-ocr/pdf";
+import { 成行, 框转块, type 文字块 } from "@/lib/file-ocr/blocks";
+import { 开PDF, 发票文件错, 解析限时毫秒, 内存线字节 } from "@/lib/file-ocr/pdf";
 import { 认合同, 空认到, type 合同认到, type 合同页 } from "./fields";
 
 /** 只合同放到 10 MB（发票、到账截图仍是 5 MB）。别再往上调：带切换视图票的请求 proxy 只缓冲 10 MB（view-as-gate.ts） */
