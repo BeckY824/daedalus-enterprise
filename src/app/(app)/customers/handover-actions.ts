@@ -9,7 +9,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 离职会跳过, 离职说, 读个数, 列几位 } from "@/lib/enterprise/handover-will-skip";
 import { 客户冷却问题, 项目冷却问题, 名下冷却问题 } from "@/lib/enterprise/return-cooldown-db";
-import { 告诉接手人退回的开票 } from "@/lib/project/finance-board/invoice-ask-taken";
+import { 客户历史口 } from "@/packs/customer-history";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
@@ -349,7 +349,7 @@ export async function 确认交接(id: string): Promise<结果> {
     // 随客户带走了在职同事待分配的项目：事务提交了告诉这位同事（E-339）
     if (r.同事待分配.length) await 尽力("带走待分配通知", () => 离职带走待分配通知(h.fromUserId, me.id, r.同事待分配));
     await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", undefined, r.客户, { 段: r.段, 跳过: r.跳过 }));
-    await 告诉接手人退回的开票(me.id, r);
+    await 客户历史口.告诉接手人退回的开票(me.id, r);
     刷新();
     try { revalidatePath("/projects/handover"); } catch (e) { console.error("[确认交接] 刷新缓存失败（客户已转成，只记日志）", e); }
     const 说 = r.段 ? `已接手 ${r.段}` : "这笔交接里的都在交接期间已被处理（退回公海、换了人或结束了），没有转到你名下";
@@ -392,7 +392,7 @@ export async function 确认交接(id: string): Promise<结果> {
       detail: { 交接: h.id, userId: h.fromUserId, transferToId: me.id, 方式, 客户: 分.客户, 商机: 分.商机, 待办: 分.待办, 计划: 分.计划, 线索: 分.线索, 渠道: 分.渠道, 项目, 进公海客户: 分.进公海客户, 进公海项目: 分.进公海项目 },
     }));
     await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", undefined, 分.客户));
-    await 告诉接手人退回的开票(me.id, { 客户: 分.客户, 项目 });
+    await 客户历史口.告诉接手人退回的开票(me.id, { 客户: 分.客户, 项目 });
     刷新();
     return { ok: true, 客户: 分.客户.length, ...(await 尽力读名单(分.客户, 项目)) };
   }
@@ -451,7 +451,7 @@ export async function 确认交接(id: string): Promise<结果> {
     detail: { 交接: h.id, ids: 转成了, salesOwnerId: me.id, 原负责人: 转成了.map((id) => ({ id, salesOwnerId: h.fromUserId })), 带走: 数, 带过来: 记下 },
   }));
   await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", 留下, 转成了));
-  await 告诉接手人退回的开票(me.id, { 客户: 转成了 });
+  await 客户历史口.告诉接手人退回的开票(me.id, { 客户: 转成了 });
   刷新();
   return { ok: true, 客户: 转成了.length, ...(await 尽力读名单(转成了)), ...(await 少转了(me.id, [...去掉, ...名单], 转成了)) };
 }
