@@ -1,14 +1,15 @@
 "use client";
 
-import type { ComponentProps } from "react";
-import { DatePicker } from "antd";
+import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
+import { DatePicker, Tooltip } from "antd";
 import type { Dayjs } from "dayjs";
 import dayjsGenerateConfig from "@rc-component/picker/generate/dayjs";
 import { businessDayjs, businessTimeZone } from "@/lib/business-clock";
 import { 补近年 } from "@/lib/nearest-year";
+import { 判手打, type 手打规矩 } from "@/lib/typed-date";
 
 /** 日期面板的今天/此刻及键盘输入也使用业务时区，防止与页面分组、服务端保存不同日。 */
-const 造 = (往: "以后" | "以前") => DatePicker.generatePicker<Dayjs>({
+const 配 = (往: "以后" | "以前"): typeof dayjsGenerateConfig => ({
   ...dayjsGenerateConfig,
   getNow: () => businessDayjs(),
   getFixedDate: value => businessDayjs(dayjsGenerateConfig.getFixedDate(value).format("YYYY-MM-DD")),
@@ -30,7 +31,8 @@ const 造 = (往: "以后" | "以前") => DatePicker.generatePicker<Dayjs>({
     },
   },
 });
-const BusinessDatePicker = 造("以后");
+const 以后配 = 配("以后"), 以前配 = 配("以前");
+const BusinessDatePicker = DatePicker.generatePicker<Dayjs>(以后配);
 
 /** 范围弹层整块留在视口里：框在矮屏中间时上下翻都放不下，再往回挪（盖住框的一部分，好过点不到）。比视口还高的弹层另在样式里限高、自己滚。间隙 offset 归零：组件往回挪时会把它多算一次，正好出屏 4px */
 const 范围原件 = BusinessDatePicker.RangePicker;
@@ -42,11 +44,54 @@ BusinessDatePicker.RangePicker = function 范围框(props: ComponentProps<typeof
 } as typeof 范围原件;
 /* 单个日期框：手机上面板宽 330，框在屏中间时左右翻都放不下（验收日期左边出屏 70、签约日期右边出屏 51），再横着挪回屏里；竖着也一样（回复时间在屏中部时面板顶出屏 135，点不到年月）；放得下时照旧和框左对齐。用处自带 popupAlign（签约日期往下让出按钮）时合在一起，不丢横挪。offset 归零同范围框：往回挪时它被多算一次，上下出屏 4px（T-1298） */
 const 横挪: ComponentProps<typeof BusinessDatePicker>["popupAlign"] = { offset: [0, 0], overflow: { adjustX: 1, adjustY: 1, shiftX: true, shiftY: true } };
-const 日期框 = Object.assign(
-  function 日期框(props: ComponentProps<typeof BusinessDatePicker>) { return <BusinessDatePicker {...props} popupAlign={{ ...横挪, ...props.popupAlign }} />; },
-  BusinessDatePicker,
-) as unknown as typeof BusinessDatePicker;
+type 单框参 = ComponentProps<typeof BusinessDatePicker>;
+/**
+ * 手打的字不悄悄丢（T-1678）：原件带钟点时，打完有效的时间直接点别处，字就没了；打了选不了的日子、认不出的写法，也是不声不响变回原样。
+ * 这里在离开那一刻看一眼打的字：有效就收下（和按 Tab、回车一样），收不下的在框边写明原因。按 Esc 是自己不要了，不管。
+ */
+function withTyped(Raw: typeof BusinessDatePicker, 读: typeof dayjsGenerateConfig) {
+  return function TypedDatePicker(props: 单框参) {
+    const 打过 = useRef(false);
+    const [话, set话] = useState<string | null>(null);
+    const [第几个, set第几个] = useState(0);
+    useEffect(() => {
+      if (!话) return;
+      const t = setTimeout(() => set话(null), 8000);
+      return () => clearTimeout(t);
+    }, [话]);
+    const 收: 单框参["onChange"] = (d, 字) => { 打过.current = false; set话(null); props.onChange?.(d, 字); };
+    const 判 = (e: { target: EventTarget }) => 判手打((e.target as HTMLInputElement).value ?? "", props as 手打规矩, (字, 式) => 读.locale.parse("zh_CN", 字, 式), businessDayjs());
+    return (
+      <Tooltip open={!!话} title={<span role="alert">{话}</span>}>
+        <Raw
+          key={第几个}
+          {...props}
+          popupAlign={{ ...横挪, ...props.popupAlign }}
+          onChange={收}
+          onKeyDown={(e: KeyboardEvent<HTMLElement>, 拦: () => void) => {
+            if (e.key === "Escape") 打过.current = false;
+            else if ((e.key === "Enter" || e.key === "Tab") && 打过.current) { const 果 = 判(e); if (果 && "话" in 果) set话(果.话); }
+            else if (e.key.length === 1 || e.key === "Backspace" || e.key === "Process") { 打过.current = true; set话(null); }
+            props.onKeyDown?.(e, 拦);
+          }}
+          onBlur={(e, 况) => {
+            const 去 = e.relatedTarget as Element | null;
+            if (打过.current && !去?.closest?.(".ant-picker-dropdown")) {
+              打过.current = false;
+              const 果 = 判(e);
+              // 只有日期的框，有效的原件自己会收；带钟点的它不收，这里收
+              if (果 && "收" in 果 && props.showTime) 收(果.收, 果.字);
+              // 换一个新框：原件会把没收下的字留在框里，看着像存上了
+              else if (果 && "话" in 果) { set话(果.话); set第几个((n) => n + 1); }
+            }
+            props.onBlur?.(e, 况);
+          }}
+        />
+      </Tooltip>
+    );
+  };
+}
+const 日期框 = Object.assign(withTyped(BusinessDatePicker, 以后配), BusinessDatePicker) as unknown as typeof BusinessDatePicker;
 /** 记「发生时间」的日期框：手打月日不写年份时往回认（默认的往后认，给约下次用） */
-const 往前件 = 造("以前");
-export const PastDatePicker = function 往前日期框(props: ComponentProps<typeof 往前件>) { return <往前件 {...props} popupAlign={{ ...横挪, ...props.popupAlign }} />; } as unknown as typeof BusinessDatePicker;
+export const PastDatePicker = withTyped(DatePicker.generatePicker<Dayjs>(以前配), 以前配) as unknown as typeof BusinessDatePicker;
 export default 日期框;
