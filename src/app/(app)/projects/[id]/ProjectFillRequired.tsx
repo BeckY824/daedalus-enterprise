@@ -1,7 +1,7 @@
 "use client";
 
-import { 去价卡 } from "./finance/PriceJump";
-import AskFinance from "./finance/AskFinance";
+import { 去价卡 } from "@/packs/price-cards";
+import AskFinance from "@/packs/ask-finance-card";
 import { 空显 } from "@/lib/empty-value";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, useTransition, type CSSProperties, type Ref } from "react";
 import { flushSync } from "react-dom";

@@ -14,16 +14,23 @@ import CoachDeskCard from "@/app/(app)/settings/CoachDeskCard";
 import SkillScoreCard from "@/app/(app)/settings/SkillScoreCard";
 import FeishuConnectCard from "@/app/(app)/settings/FeishuConnectCard";
 import FeishuPushSwitch from "@/app/(app)/settings/FeishuPushSwitch";
+import FeeAlgoCard from "@/components/FeeAlgoCard";
 import type { 包名 } from "@/lib/pack-slots";
 
 export type { 财务提成比例 } from "@/app/(app)/settings/FinanceRatesTab";
 export type { 指定人卡数据 } from "@/app/(app)/settings/seg/FinancePeople";
 export type { 费用设置数据 } from "@/lib/project/fee-settings";
+export type { 设置页拦法 } from "@/lib/project/finance-board/settings";
+export type { 三套提成比例, 提成范围, 按人提成比例 } from "@/lib/project/commission";
+export type { 公式设置 } from "@/lib/project/commission-formula-words";
 
 export function 设置卡口of(装: (包: 包名) => boolean = 装着) {
   return {
     FinanceRatesTab: function FinanceRatesTab壳(props: ComponentProps<typeof FinanceRatesTab>) {
       return 装("财务") ? <FinanceRatesTab {...props} /> : null;
+    },
+    FeeAlgoCard: function FeeAlgoCard壳(props: ComponentProps<typeof FeeAlgoCard>) {
+      return 装("财务") ? <FeeAlgoCard {...props} /> : null;
     },
     InvoiceMarkersCard: function InvoiceMarkersCard壳(props: ComponentProps<typeof InvoiceMarkersCard>) {
       return 装("财务") ? <InvoiceMarkersCard {...props} /> : null;

@@ -7,7 +7,7 @@
  */
 import { CheckOutlined, CloseOutlined } from "@/components/icons";
 import 失效复制钮 from "@/components/LoginExpiredCopy";
-import { 去价卡 } from "./finance/PriceJump";
+import { 去价卡 } from "@/packs/price-cards";
 import { 读缺汇率话 } from "@/lib/project/finance-board/price-words";
 export { 登录失效话 } from "@/lib/login-expired";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

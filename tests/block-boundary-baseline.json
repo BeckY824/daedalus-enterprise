@@ -26,7 +26,7 @@
   "app/overview ↔ app/reports": 1,
   "app/projects ↔ app/settings": 3,
   "app/projects ↔ app/shipping": 1,
-  "app/projects ↔ components": 10,
+  "app/projects ↔ components": 9,
   "app/projects ↔ lib/agent": 1,
   "app/projects ↔ lib/enterprise": 2,
   "app/projects ↔ lib/project": 2,

@@ -2,7 +2,7 @@
 
 import { 定项目 } from "@/lib/enterprise/todo-project";
 import { 自己负责的项目, 自己项目上我记的 } from "@/lib/enterprise/own-project-follow"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
-import { 记入站编号 } from "@/lib/enterprise/feishu-write-mark";
+import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 带卡记号, 记卡记号 } from "@/lib/enterprise/ai-card-once";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { hasVisibleText } from "@/lib/form-validation";
@@ -476,7 +476,7 @@ export async function saveFollowUp(input: FollowUpInput) {
       } else {
         const sourceText = input.sourceText?.trim().slice(0, SOURCE_TEXT_MAX);
         id = (await tx.followUp.create({ data: { ...data, ownerId: user.id, afterSale: 售后, source: sourceText ? { create: { text: sourceText } } : undefined } })).id;
-        await 记入站编号(tx, user.id, id); // 飞书消息写成的跟进：同一个事务里把编号记到入站行（挑客户写入 放了记号才动；平时什么都不做）
+        await 服务端零散口.记入站编号(tx, user.id, id); // 飞书消息写成的跟进：同一个事务里把编号记到入站行（挑客户写入 放了记号才动；平时什么都不做）
         await 记卡记号(tx, user.id, { 记录: id, 客户: input.customerId, ...(挂到 ? { 项目: 挂到 } : {}) }); // AI 卡只落一次（T-1361）
         // 二期（P-沟通-16 ③）：和自己上一条 24 小时内一字不差的记标记（放行能存，不拨钟、不重置额度）
         await 顺延?.落(tx, id); await 记重复标记(tx, id);

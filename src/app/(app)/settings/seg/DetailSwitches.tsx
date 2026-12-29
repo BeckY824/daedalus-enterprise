@@ -10,7 +10,7 @@ import { 开关of, type 开关键 } from "@/lib/enterprise/switch-table";
 import type { 项目设置 } from "../ProjectSettingsTab";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { useTriSwitch, type 客户回收设置 } from "../RecycleTab";
-import { useFeishuPush } from "../FeishuPushSwitch";
+import { useFeishuPush } from "@/packs/feishu-push-hook";
 import { useSyncSwitches } from "../OrgSyncCard";
 import { useAsrSwitch } from "../AsrCard";
 import { useSettingsNote } from "../InlineNote";

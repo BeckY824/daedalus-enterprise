@@ -15,7 +15,8 @@ import { prisma } from "@/lib/prisma"; import { 分段查 } from "@/lib/sql-chun
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 我的通知, 未读通知数, 铃铛最新时间, 标通知已读, 补标已读, 全部通知已读, 通知种类数, type 通知行 } from "@/lib/enterprise/notify";
-import { 飞书推送开着, 飞书推送开关键, 推送凭据 } from "@/lib/enterprise/feishu-push";
+import { 服务端零散口 } from "@/packs/misc-server-steps";
+import { 飞书推送开关键 } from "@/lib/settings-pack-words";
 import { 我能放弃的, 放弃链接项目, type 豁免次 } from "@/lib/enterprise/lead-giveup";
 import { 改直达链接们 } from "@/lib/project/customer-detail-direct";
 import { 申请通知种类, 还在等的申请通知, 驳回恢复申请 as 驳回恢复申请内核, type 驳回结果 } from "@/lib/enterprise/restore-request";
@@ -192,7 +193,7 @@ async function 能改推送(meId: string): Promise<boolean> {
 export async function 读飞书推送(): Promise<飞书推送概况 | null> {
   if (!企业版()) return null;
   const me = await requireUser();
-  const [开, 能改, 凭据] = await Promise.all([飞书推送开着(), 能改推送(me.id), 推送凭据()]);
+  const [开, 能改, 凭据] = await Promise.all([服务端零散口.飞书推送开着(), 能改推送(me.id), 服务端零散口.推送凭据()]);
   return { 开, 能改, 配了应用: 凭据 !== null, 配了地址: !!process.env.ENT_PUBLIC_URL?.trim() };
 }
 
@@ -200,7 +201,7 @@ export async function 设飞书推送(开: boolean): Promise<{ ok: true; 概况:
   if (!企业版()) return { ok: false, error: "只有企业版能用" };
   const me = await requireUser();
   if (!(await 能改推送(me.id))) return { ok: false, error: "只有总管理员能改飞书推送" };
-  if (开 === (await 飞书推送开着())) return { ok: true, 概况: (await 读飞书推送())! };
+  if (开 === (await 服务端零散口.飞书推送开着())) return { ok: true, 概况: (await 读飞书推送())! };
   await setSetting(飞书推送开关键, 开 === true);
   await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 飞书推送开关键, summary: `${开 ? "打开" : "关掉"}飞书推送` });
   revalidatePath("/settings");

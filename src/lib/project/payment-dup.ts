@@ -13,7 +13,8 @@ import { 看全部 } from "../team-scope";
 import { 能看项目, 创建人只读看, 权限项目选, 带已加入, type 谁 } from "../enterprise/permissions";
 import type { 组织 } from "../enterprise/org";
 
-export type 同款回款 = { ids: string[]; 笔: string[] };
+import type { 同款回款 } from "./payment-dup-type";
+export type { 同款回款 };
 
 export const 同款话 = (x: 同款回款) => `同样金额的回款可能已经记过：${x.笔.join("；")}。`;
 export const 看不见的同款话 = "这位客户的另一个项目也有一笔同样金额的到账";

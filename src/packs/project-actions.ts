@@ -5,6 +5,7 @@ import { 填结算, 确认结算, 撤销确认结算, 改已开票金额 } from 
 import { 清看到的 } from "@/lib/project/settle-view";
 import { 标提成已线下结清, 判待判定提成 } from "@/lib/project/commission-offline";
 import { 存项目底价 } from "@/app/(app)/projects/commission-actions";
+import { 删回款 } from "@/app/(app)/projects/payment-actions";
 import { 只提醒话 } from "@/lib/project/finance-required-db";
 import { 结清会清取消金额 } from "@/lib/project/finance-board/cancel-revert";
 import type { 包名 } from "@/lib/pack-slots";
@@ -16,6 +17,7 @@ export function 项目动作口of(装: (包: 包名) => boolean = 装着) {
   const 没开通 = () => ({ ok: false as const, error: "没有开通财务" });
   return {
     勾已开票: async (...参: Parameters<typeof 勾已开票>) => (装("财务") ? 勾已开票(...参) : 没开通()),
+    删回款: async (...参: Parameters<typeof 删回款>) => (装("财务") ? 删回款(...参) : 没开通()),
     填结算: async (...参: Parameters<typeof 填结算>) => (装("财务") ? 填结算(...参) : 没开通()),
     确认结算: async (...参: Parameters<typeof 确认结算>) => (装("财务") ? 确认结算(...参) : 没开通()),
     撤销确认结算: async (...参: Parameters<typeof 撤销确认结算>) => (装("财务") ? 撤销确认结算(...参) : 没开通()),

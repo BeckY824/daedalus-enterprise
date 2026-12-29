@@ -50,7 +50,7 @@ import { 按名字找负责人 } from "@/lib/owners";
 import { 是项目卡, type 项目卡 } from "@/lib/agent/project-proposals";
 import { 做项目卡, 撤回画像卡 } from "@/lib/agent/apply-project"; import { 退这条自动填的 } from "@/lib/project/undo-followup-autofill";
 import { 粘贴直写后续 } from "@/lib/agent/paste-autofill";
-import { 删回款 } from "../projects/payment-actions";
+import { 项目动作口 } from "@/packs/project-actions";
 import { 换人核对 } from "@/lib/enterprise/customer-lookalike";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
@@ -110,7 +110,7 @@ export type ApplyResult = { ok: true; message: string; 撤销?: 撤销凭据; /*
   /** 粘贴直写第二步自动补进项目画像的（E-1084）：每项旧文 → 新文；可撤 = 操作记录里能逐项退回（带推进的退不了） */
   /** 原话对不上、没自动填的项：卡上单独一行，链到项目画像 */
   没填?: { 话: string; 项目: string };
-  自动填入?: { 项目: string; 画像项: { 键: string; 名: string; 旧文: string; 新文: string }[]; 可撤: boolean; 撤销?: 撤销凭据 } } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 公海去?: string; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出; 名称确认?: string; /** add_followup 没联系人被总闸拦下（T-0727） */ 缺联系人?: import("@/lib/enterprise/follow-contact-gate-words").缺联系人; /** add_plan 改期对不上：没写，卡换上这份新标记再确认一次（T-1373） */ 改下一步?: import("@/lib/agent/plan-to-project").改下一步标记; 同款?: import("@/lib/project/payment-dup").同款回款 };
+  自动填入?: { 项目: string; 画像项: { 键: string; 名: string; 旧文: string; 新文: string }[]; 可撤: boolean; 撤销?: 撤销凭据 } } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 公海去?: string; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出; 名称确认?: string; /** add_followup 没联系人被总闸拦下（T-0727） */ 缺联系人?: import("@/lib/enterprise/follow-contact-gate-words").缺联系人; /** add_plan 改期对不上：没写，卡换上这份新标记再确认一次（T-1373） */ 改下一步?: import("@/lib/agent/plan-to-project").改下一步标记; 同款?: import("@/lib/project/payment-dup-type").同款回款 };
 
 /**
  * 确认一张 AI 建议卡，把它真的写进去。
@@ -287,7 +287,7 @@ async function 确认一次(input: Proposal, me: Awaited<ReturnType<typeof requi
     记跟进卡就记成两条。按「谁 + 卡的内容」认（飞书消息写入的再带消息编号），10 分钟内同样的一张算同一张。
     **一进来就占位**（两次几乎同时到时，后到的那次也看得见），没做成就把位让出来
   */
-  const 卡键 = (await import("@/lib/enterprise/feishu-card-key")).卡键of(me.id, input); // 从飞书消息写入的带上消息编号（1217e）
+  const 卡键 = (await import("@/packs/misc-server-steps")).服务端零散口.卡键of(me.id, input); // 从飞书消息写入的带上消息编号（1217e）
   const 上次 = 确认过的卡.get(卡键);
   if (!卡写记号.getStore() && 上次 && Date.now() - 上次 < 卡记多久) {
     const 前 = 改期结果.get(卡键);
@@ -686,7 +686,7 @@ export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<
     // 只删这个项目下的那一笔：凭据里的 id 对不上项目就不动；删走 删回款（权限、留痕都在里面）
     const 笔 = await prisma.entProjectPayment.findFirst({ where: { id: String(u.id), projectId: String(u.projectId ?? "") }, select: { id: true, project: { select: { name: true } } } });
     if (!笔) return { ok: false, error: (await 撤销转走话(me, u)) ?? "那笔回款已经不在了，可能已被删掉" };
-    const 删 = await 删回款(笔.id);
+    const 删 = await 项目动作口.删回款(笔.id);
     if (!删.ok) return { ok: false, error: (await 撤销转走话(me, u)) ?? ("error" in 删 && typeof 删.error === "string" ? 删.error : "没删成") };
     await 删卡记号(me.id, 笔.id);
     放掉凭据(me.id, u);

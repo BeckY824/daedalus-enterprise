@@ -23,8 +23,8 @@ import { useCardName } from "./card-names";
 import { ContractNoForm } from "./ContractNoForm";
 import { 计数题 } from "./ProjectFold";
 import { 定位到模块 } from "./ProjectFillRequired";
-import { 去价卡 } from "./finance/PriceJump";
-import { useContractOcr } from "./finance/ContractOcr";
+import { 去价卡 } from "@/packs/price-cards";
+import { useContractOcr } from "@/packs/contract-ocr";
 import { 建合同Action, 改合同Action, 作废合同Action } from "./contract-actions";
 
 export const 合同卡落点 = "project-contracts-fold";

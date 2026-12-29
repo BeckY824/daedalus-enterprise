@@ -64,7 +64,7 @@ describe("服务端口", () => {
 });
 
 describe("卡口", () => {
-  const 名们 = ["FinanceRatesTab", "InvoiceMarkersCard", "FinancePeopleCard", "FinanceGateMode", "ImportUnfixed", "RatesCard", "PerUserRatesCard", "RecordingStarCard", "CoachDeskCard", "SkillScoreCard", "FeishuConnectCard", "FeishuPushSwitch"];
+  const 名们 = ["FinanceRatesTab", "FeeAlgoCard", "InvoiceMarkersCard", "FinancePeopleCard", "FinanceGateMode", "ImportUnfixed", "RatesCard", "PerUserRatesCard", "RecordingStarCard", "CoachDeskCard", "SkillScoreCard", "FeishuConnectCard", "FeishuPushSwitch"];
   type 卡 = Record<string, (props: object) => ReactElement<{ 记: number }> | null>;
   it("没装渲染为空", () => {
     const 口 = 设置卡口of(关) as unknown as 卡;

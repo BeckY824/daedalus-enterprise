@@ -10,7 +10,7 @@ import { 附件上限字节, 读大小, type 附件 } from "@/lib/attachment-rul
 import { 未选占位, 不填项, 去不填, 去多选不填, type 项目画像键 } from "@/lib/enterprise/dict-kinds";
 import { 金额 } from "@/lib/currency";
 import { dayjs, fmtMonthDayTime } from "@/lib/utils";
-import type { 回款 } from "@/lib/project/payment-db";
+import type { 回款 } from "@/packs/project-cards";
 import { 改项目画像Action, 撤回补画像Action } from "../actions";
 import ProfileUndoList from "@/components/ProfileUndoList";
 import type { 项去向 } from "@/lib/project/profile-receipts";

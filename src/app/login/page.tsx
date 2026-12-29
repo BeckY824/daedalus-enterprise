@@ -8,7 +8,7 @@ import { 自助注册已关闭 } from "@/lib/tenant/signup-policy";
 import { 企业版门口 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import DemoLogin from "./DemoLogin";
-import { 飞书登录凭据, type 飞书登录失败 } from "@/lib/enterprise/feishu-login";
+import { 服务端零散口, type 飞书登录失败 } from "@/packs/misc-server-steps";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读授权 } from "@/lib/license";
 import { 登录页页脚 } from "@/lib/license-view";
@@ -53,7 +53,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       自部署  —— 管理员在设置里建的成员，登录名是 admin、zhangsan 这样的用户名
     写死一个的话，另一半人会对着一个填不进去的框反复试。
   */
-  const 有飞书 = (await 飞书登录凭据()) !== null;
+  const 有飞书 = (await 服务端零散口.飞书登录凭据()) !== null;
   /*
     在飞书里点通知进来的（11-06）：本来就是飞书身份，不用再多按一下「用飞书登录」，直接走授权，回到那一页。
     只在带 next 时：退出登录后回到的 /login 不带 next，不会被自动登回去；

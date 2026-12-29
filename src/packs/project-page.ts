@@ -14,6 +14,7 @@ import { 列回款, 列已退 } from "@/lib/project/payment-db";
 import { 已开票格of, 已开票了, 开票按金额开着, 费用口径of } from "@/lib/project/invoiced";
 import { 改写已开票列 } from "@/lib/project/proof-db";
 import { 凭证卡数据of, 撤销确认入口of } from "@/lib/project/proof-card-db";
+import { 待判定改由谁办 } from "@/lib/project/commission-offline";
 import type { 包名 } from "@/lib/pack-slots";
 
 export function 项目页口of(装: (包: 包名) => boolean = 装着) {
@@ -42,6 +43,7 @@ export function 项目页口of(装: (包: 包名) => boolean = 装着) {
     费用口径of: (...参: Parameters<typeof 费用口径of>) => (装("财务") ? 费用口径of(...参) : { 居间费: true, 其他费用: true }),
     改写已开票列: <T extends Parameters<typeof 改写已开票列>[0][number]>(行们: T[]) => (装("财务") ? 改写已开票列(行们) : Promise.resolve<(T & { 已开币种?: string | null })[]>(行们)),
     凭证卡数据of: async (...参: Parameters<typeof 凭证卡数据of>) => (装("财务") ? 凭证卡数据of(...参) : null),
+    待判定改由谁办: async (...参: Parameters<typeof 待判定改由谁办>) => (装("财务") ? 待判定改由谁办(...参) : null),
     撤销确认入口of: async (...参: Parameters<typeof 撤销确认入口of>) => (装("财务") ? 撤销确认入口of(...参) : null),
   };
 }
