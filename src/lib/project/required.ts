@@ -18,7 +18,7 @@ import { 团队版字典, 企业版字典, 企业版旧名换新名, 同名们, 
 import type { 组织规则 } from "./org-rules";
 import { 生效的合同状态, 是备货状态, 已备货的备货状态, 默认已签收 } from "./proj-fields";
 import { 财务必填项们, 财务加的齐了, 财务免了, 加固定必填, 有固定必填, type 财务必填数据 } from "./finance-board/required-slots";
-import { 项目算哪个渠道 } from "../enterprise/channel-stats";
+import { 项目算哪个渠道 } from "../enterprise/channel-name";
 
 /**
  * 项目来源算不算有值——节点必填（齐了）、项目页那一格（load.ts）同一个判断（11-20：原来页面跟客户来源显示有值、必填只认项目自己选的，两边打架）。

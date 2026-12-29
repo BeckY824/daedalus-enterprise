@@ -1,7 +1,7 @@
 /**
  * 来源渠道那一格的判定（T-1393 从 plan.ts 旁边抽出来）。纯函数：plan.ts 也进浏览器包，这里不读库。
  */
-import { 拼全称 } from "../enterprise/channel-stats";
+import { 拼全称 } from "../enterprise/channel-name";
 import { 历史渠道报错 } from "../enterprise/channel-main-core";
 import { 改动键 } from "./plan";
 

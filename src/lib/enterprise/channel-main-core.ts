@@ -9,7 +9,8 @@
  * - 子渠道命名：平台账号类写账号名，展会写「年份+展会名」，单一入口留空（表单里的提示）。
  * - 运营策略（Channel.strategies）：字典 channelStrategy 里多选，存 JSON 数组。
  */
-import { 拆来源, 合并统计, type 渠道统计 } from "@/lib/enterprise/channel-stats";
+import { 拆来源 } from "@/lib/enterprise/channel-name";
+import { 合并统计, type 渠道统计 } from "@/lib/enterprise/channel-stats";
 
 /** 主渠道名最多几个字（全称上限 80 里要给子渠道留地方） */
 export const 主渠道名上限 = 40;

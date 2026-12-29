@@ -17,7 +17,7 @@ import { sumRows, rateRows, bucketMonth, 备注签订日期, type QuerySpec, typ
 import type { BusinessConfig } from "./business-config";
 import { statusLabel } from "./business-config";
 import { 企业版只用项目 } from "./enterprise/project-only";
-import { 项目算哪个渠道 } from "./enterprise/channel-stats";
+import { 项目算哪个渠道 } from "./enterprise/channel-name";
 import { 渠道不进分组统计 } from "./enterprise/channel-main-core";
 import { 不算补建, 留痕不算历史分析, 并条件 } from "./project/system-created";
 import { 合计金额, 合计金额列of, 计入别币, 待核算数, type 带别币金额, type 带金额的项目 } from "@/lib/project/order-amount";
