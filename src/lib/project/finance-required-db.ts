@@ -40,7 +40,7 @@ export function 哪一步(规则: 组织规则, p: { createdAt: Date | string; n
   return null;
 }
 
-type 读库 = Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice" | "entProjectFx" | "entProjectContract" | "entRefund" | "projectNodeLog" | "project" | "auditLog" | "entLegacyTransfer"> & 免查读库;
+type 读库 = Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice" | "entProjectFx" | "entProjectContract" | "entRefund" | "projectNodeLog" | "project" | "auditLog" | "entLegacyTransfer" | "entCommission"> & 免查读库;
 
 export async function 读财务数据(tx: 读库, p: 项目行): Promise<财务数据> {
   // 合同金额：多合同开着时和总览卡同一份（改写合同列）；关着原样
@@ -81,7 +81,8 @@ export async function 财务步还差(tx: 读库, 规则: 组织规则, p: 项�
   const 缺 = 财务还差(步, 数, 免);
   // 历史项目：首款只提醒；交付结清缺哪样都硬拦，不看「两道拦」设置（E-1718「必须要财务把该填的填、该审的审好」，T-1683）
   const 情 = 财务板块开着() && (缺.length || 步 === "交付结清") ? await 底价情况(p.id, tx) : null;
-  const 缺价 = 步 === "交付结清" && !!情 && 结清要底价(情) && !免?.有建议价;
+  // 填了结算底价就等于有参考底价，不用写两遍（E-1718「参考底价就等于结算底价」）
+  const 缺价 = 步 === "交付结清" && !!情 && 结清要底价(情) && !免?.有建议价 && (await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true } }))?.basePrice == null;
   if (缺价) 缺.push(情?.类 === "没选" ? 缺项叫法.参考底价没选 : 缺项叫法.参考底价);
   if (!缺.length) return null;
   if (情?.历史) return 步 === "首款到账" ? { 步, 缺, 只提醒: true, 老单: true } : { 步, 缺, 只提醒: false };

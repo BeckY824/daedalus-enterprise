@@ -134,6 +134,12 @@ describe("交付结清", () => {
     await 改({ createdAt: T0 });
     expect((await 结清差())!.只提醒).toBe(true);
   });
+  it("填了结算底价就算有参考底价，不用写两遍", async () => {
+    await 改({ createdAt: 早 }); await 需求("硬件定制");
+    expect(await 底价项()).toEqual(["参考底价"]);
+    await 看全部(() => prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 90000, basePriceCurrency: "CNY" } as never }));
+    expect(await 底价项()).toEqual([]);
+  });
   it("历史、没选产品需求：要，话里说可以先选；选成标品就不要了", async () => {
     await 改({ importBatch: "编造批次" });
     expect(await 底价项()).toEqual(["参考底价（没选产品需求的，先选；是标品就不用填）"]);
