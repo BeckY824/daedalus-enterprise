@@ -1,4 +1,5 @@
 /** 装机清单（T-1704）：CRM_PACKS_OFF 列出没装的包；不设 = 全装 */
+import { 企业版根目录 } from "@/lib/enterprise/nav";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { SignJWT } from "jose";
@@ -112,5 +113,15 @@ describe("页面地址", () => {
     expect((await 代理(await 请求("/channels", true))).status).toBe(200);
     设("");
     expect((await 代理(await 请求("/invoicing", true))).status).toBe(200);
+  });
+});
+
+describe("入口跟着收", () => {
+  it("左栏：没装的包那一项不出；装着一项不少、次序不变", () => {
+    const 键 = () => 企业版根目录("客户", "财务", true, true, true, true).map((x) => x.key);
+    设("");
+    expect(键()).toEqual(["/dashboard", "/customers", "/pool", "/overview", "/channels", "/invoicing", "/shipping", "/coach-desk", "/skill-score", "/script-library"]);
+    设("看板,渠道,财务");
+    expect(键()).toEqual(["/dashboard", "/customers", "/pool", "/coach-desk", "/skill-score", "/script-library"]);
   });
 });

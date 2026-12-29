@@ -14,6 +14,7 @@
  */
 
 /** P7 统一公海（10-29）；之前指客户页的公海页签 /customers?pool=1 */
+import { 页面没装 } from "@/lib/pack-keys";
 export const 公海入口 = "/pool";
 
 export type 根目录图 = "首页" | "复盘" | "渠道" | "公海" | "客户" | "项目" | "开票" | "教练台" | "能力矩阵" | "话术" | "发货";
@@ -56,7 +57,7 @@ export function 企业版根目录(客户叫法: string, 有开票: boolean | "�
     ...(有教练台 ? [{ key: 教练台入口, label: "教练台", 图: "教练台" as const, 区: 台 }] : []),
     ...(有能力矩阵 ? [{ key: 能力矩阵入口, label: "能力矩阵", 图: "能力矩阵" as const, 区: 台 }] : []),
     ...(有话术库 ? [{ key: 话术库入口, label: "话术库", 图: "话术" as const, 区: 台 }] : []),
-  ];
+  ].filter((x) => !页面没装(x.key));
 }
 
 const 在 = (pathname: string, k: string) => pathname === k || pathname.startsWith(k + "/");

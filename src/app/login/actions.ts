@@ -1,5 +1,7 @@
 "use server";
 
+import { 包没装 } from "@/lib/packs-off";
+import { 是岗位账号 } from "@/lib/enterprise/finance-people";
 import { 是历史创建人账号 } from "@/lib/pool";
 import { 哈希密码, 核对密码串, 要升级 } from "@/lib/password";
 import { headers } from "next/headers";
@@ -101,6 +103,8 @@ export async function login(email: string, password: string): Promise<LoginResul
     keys.forEach(([k, 上限]) => 记一次失败(k, Date.now(), 上限));
     return { ok: false, error: 密码登录拒绝话 };
   }
+  // 只有发货待办一页的岗位账号，财务包没装时没地方可去：说清，不让登进去又被退出来（T-1704）
+  if (包没装("财务") && (await 是岗位账号(user.id))) return { ok: false, error: "这个账号只能用发货待办，这个版本没有开通" };
   // 老的 bcrypt 串趁这次对上换成 scrypt；只认库里还是这一串时才换，别盖掉同一刻刚改的新密码
   if (要升级(user.password)) {
     await prisma.user.updateMany({ where: { id: user.id, password: user.password }, data: { password: await 哈希密码(password) } });

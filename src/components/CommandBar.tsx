@@ -1,5 +1,6 @@
 "use client";
 
+import { 页面没装 } from "@/lib/pack-keys";
 import { 项目视图地址 } from "@/lib/enterprise/project-view";
 import { useModifierKey } from "./Shortcut";
 import { 交给首页问 } from "@/lib/home-ask";
@@ -69,7 +70,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
   useEffect(() => { if (open) 记一次使用("global-search"); }, [open]);
 
   const 页面 = useMemo(
-    () => 企业版项目
+    () => (企业版项目
       ? [
           // 企业版项目模式（10-29）：先是左栏那几个根目录，同一个顺序（lib/enterprise/nav.ts）；
           // 不进左栏的新线索、联系人、跟进照样搜得到，路由都在。
@@ -96,7 +97,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
       ...(b.projectMode ? [{ 名: "项目", 去: "/projects", 说明: "线索、商机、订单三个阶段" }] : []),
       { 名: "跟进计划", 去: "/follow-ups/plans", 说明: "排好还没做的" },
       { 名: "设置", 去: "/settings", 说明: "账号、密码、AI 接入、业务配置" },
-        ],
+        ]).filter((x) => !页面没装(x.去.split("?")[0])), // 没装的包（T-1704）搜不到它的页
     [b, 企业版项目],
   );
 

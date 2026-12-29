@@ -1,5 +1,6 @@
 "use client";
 
+import { 页面没装 } from "@/lib/pack-keys";
 import { 记下停用清理 } from "@/lib/enterprise/rec-pending-words";
 import { cloneElement, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
@@ -344,7 +345,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
             { key: "/leads", icon: <ShareAltOutlined />, label: "线索", 组: "更多" },
             { key: "/contacts", icon: <ContactsOutlined />, label: "联系人", 组: "更多" },
             { key: "/channels", icon: <DeploymentUnitOutlined />, label: "渠道", 组: "更多" },
-          ],
+          ].filter((x) => !页面没装(x.key)),
     [b.customer, b.projectMode, 企业版项目, 有开票入口, 有发货待办, 有教练台入口, 有能力矩阵入口, 有话术库入口],
   );
 
