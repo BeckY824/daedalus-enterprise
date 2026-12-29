@@ -35,6 +35,7 @@
 :root:root .kit-row-title { flex: 1; min-width: 0; font-weight: var(--fw-strong); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 767px) { :root:root .kit-row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; } }
 :root:root .kit-row-go { color: inherit; font-weight: inherit; text-decoration: none; }
+@media (min-width: 768px) { :root:root .kit-row-go { display: block; overflow: hidden; text-overflow: ellipsis; } } /* 链接自己截断，不比那一行宽 */
 :root:root .kit-row-meta a.kit-row-same { color: var(--text-muted); }
 /* 同一项目连着几条：打头那条名字用正文色，后几条的「写淡」才分得出来；单条的下一行照旧是淡字 */
 :root:root .kit-row:has(+ .kit-row .kit-row-same) .kit-row-meta a:not(.kit-row-same) { color: var(--ink); }

@@ -80,6 +80,7 @@ const 量 = (page: Page, 范围: string) => page.evaluate((范围) => {
     if (!r.width || !r.height) return [];
     const x = r.left + Math.min(r.width / 2, 40), cy = r.top + r.height / 2;
     const 中 = (y: number) => { const h = document.elementFromPoint(x, y); return !!h && (h === e || e.contains(h)); };
+    if (e.matches("a[tabindex='-1']") && (document.elementFromPoint(x, cy)?.closest("a") as HTMLAnchorElement | null)?.href === (e as HTMLAnchorElement).href) return []; // 标题和下面的客户名去同一处，落在谁身上都一样
     if (!中(cy)) return [{ 名: e.getAttribute("aria-label") ?? e.textContent!.trim(), 盒高: Math.round(r.height), 可点高: 0, 被盖: "正中" }];
     let 上 = 0, 下 = 0;
     while (上 < 60 && 中(cy - 上 - 1)) 上++;

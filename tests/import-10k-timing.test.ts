@@ -114,7 +114,7 @@ describe("D-16 计时", () => {
 
   it("已有 1 万再导 3000（一半是老客户，按电话认）：1 分钟内", async () => {
     await 灌一万(false);
-    const 数据 = Array.from({ length: 3000 }, (_, i) => [`客户${i}`, i % 2 ? `138${String(i * 3).padStart(8, "0")}` : `137${String(i).padStart(8, "0")}`, "某校", ""]);
+    const 数据 = Array.from({ length: 3000 }, (_, i) => [`客户${i}`, i % 2 ? `138${String(i * 3).padStart(8, "0")}` : `137${String(i + 1).padStart(8, "0")}`, "某校", ""]);
     const r = await 抽屉导(["姓名", "手机号", "学校", "备注"], 数据, "补空", DEFAULT_BUSINESS);
     expect(r.末).toMatchObject({ 新建: 1500, 补空: 1500, 进不了: 0, 共: 3000 });
     expect(await prisma.customer.count()).toBe(11500);

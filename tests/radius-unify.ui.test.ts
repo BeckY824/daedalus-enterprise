@@ -57,7 +57,7 @@ const 圆 = (page: Page, sel: string) => page.locator(sel).evaluateAll((els) => 
 const 键 = ".ant-btn:not(.ant-btn-circle):not(.ant-btn-text):not(.ant-btn-link)";
 const 控件 = ":is(.ant-input-outlined:not(.ant-input-affix-wrapper *), .ant-input-number, .ant-select, .ant-picker)";
 
-for (const 深 of [false, true]) it(`按键胶囊、框类控件 10，标签胶囊、弹框 16、提示条 10，勾选框不跟着变圆（${深 ? "深" : "浅"}色）`, async () => {
+for (const 深 of [false, true]) it(`按键胶囊、框类控件 10，标签不带圆角、弹框 16、提示条 10，勾选框不跟着变圆（${深 ? "深" : "浅"}色）`, async () => {
   const page = await 开("控件", 深);
   for (const s of ["small", "middle"]) {
     expect(await page.locator(`[data-size=${s}] > ${键}`).count(), s).toBe(2);
@@ -65,7 +65,7 @@ for (const 深 of [false, true]) it(`按键胶囊、框类控件 10，标签胶�
     expect(await page.locator(`[data-size=${s}] > ${控件}`).count(), s).toBe(5);
     expect(await 圆(page, `[data-size=${s}] > ${控件}`), s).toEqual(["10px"]);
   }
-  expect(await 圆(page, "main > .ant-tag")).toEqual(["999px"]);
+  expect(await 圆(page, "main > .ant-tag")).toEqual(["0px"]); // 标签没底没框，圆角归零，免得裁切时切掉末字（T-1625）
   expect(await 圆(page, ".ant-modal-container")).toEqual(["16px"]);
   expect(await 圆(page, ".ant-alert")).toEqual(["10px"]);
   expect(await 圆(page, ".ant-checkbox")).toEqual(["4px"]);

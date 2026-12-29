@@ -100,7 +100,7 @@ describe("M-导入-29 旧导入抽屉查重（企业版）", () => {
     const 我 = await 总管();
     await 已有(我.id);
     process.env.IMPORT_SEGMENT_MS = "1";
-    const 数据 = Array.from({ length: 450 }, (_, i) => [`批内客户${i}`, `136${String(i).padStart(8, "0")}`, "", "", ""]);
+    const 数据 = Array.from({ length: 450 }, (_, i) => [`批内客户${i}`, `136${String(i + 1).padStart(8, "0")}`, "", "", ""]);
     数据[300] = ["acme trading", "8888-0300", "", "", ""]; // 号不到 10 位、没号可比，同名算重复
     const 号 = "dedup-001";
     expect(await 暂存导入表(号, { 起: 0, 数据 }, { 表头, 共: 数据.length })).toMatchObject({ ok: true });
