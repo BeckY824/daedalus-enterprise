@@ -17,8 +17,11 @@ describe("RepeatCards 一步选", () => {
     expect(源).toMatch(/成了 && <div role="status" className="cu-said wmod wmod-bar">/);
   });
   it("二次新建批准 / 拒绝仍是两步确认", () => {
-    expect((源.match(/<InlineConfirm/g) ?? []).length).toBe(2);
+    expect((源.match(/<InlineConfirm/g) ?? []).length).toBe(1);
     expect(源).toMatch(/是="批准"/);
-    expect(源).toMatch(/是="拒绝"/);
+    // 拒绝改成就地原因框（T-1685）：点「拒绝」只展开，框里的确认键才提交
+    expect(源).toMatch(/<RejectReason [^>]*审二次新建申请\(r\.id, false, 因\)/);
+    const 框 = readFileSync("src/app/(app)/projects/attach/RejectReason.tsx", "utf8");
+    expect(框).toMatch(/if \(!开\) return <Button size="small" disabled=\{禁\} onClick=\{\(\) => set开\(true\)\}>拒绝<\/Button>;/);
   });
 });
