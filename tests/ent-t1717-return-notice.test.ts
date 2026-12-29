@@ -4,9 +4,9 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const 坏 = vi.hoisted(() => ({ on: false }));
-vi.mock("@/lib/project/finance-board/visible", async (orig) => {
-  const m = await orig<typeof import("@/lib/project/finance-board/visible")>();
-  return { ...m, 打得开的: (async (...a: Parameters<typeof m.打得开的>) => { if (坏.on) throw new Error("编造的发送故障"); return m.打得开的(...a); }) as typeof m.打得开的 };
+vi.mock("@/lib/project/finance-board/owner-notify", async (orig) => {
+  const m = await orig<typeof import("@/lib/project/finance-board/owner-notify")>();
+  return { ...m, 发项目通知: (async (...a: Parameters<typeof m.发项目通知>) => { if (坏.on) throw new Error("编造的发送故障"); return m.发项目通知(...a); }) as typeof m.发项目通知 };
 });
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), requireUser: async () => null, getCurrentUser: async () => null }));
 vi.mock("next-auth", () => ({ default: () => ({ handlers: {}, signIn: () => {}, signOut: () => {}, auth: async () => null }) }));
@@ -23,6 +23,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 看全部 } from "@/lib/team-scope";
+import { 读组织 } from "@/lib/enterprise/org";
+import { 能看发货待办 } from "@/lib/enterprise/finance-people";
 import { 客户退回 } from "@/lib/project/finance-board/shipment-return";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -65,11 +67,11 @@ afterEach(async () => { await 等通知推完(); vi.unstubAllEnvs(); });
 afterAll(() => prisma.$disconnect());
 
 describe("记客户退回发给生产、发运", () => {
-  it("两份名单各一条：写批次和原因、不写金额、落到发货卡", async () => {
+  it("两份名单各一条：写批次和原因、不写金额、落到发货页", async () => {
     await 成(退(await 建单(1)));
     const 们 = await 条();
     expect(们.map((n) => n.userId).sort()).toEqual(ids(生产, 发运));
-    for (const n of 们) expect(n).toMatchObject({ title: "客户「编造客户一」把货退回来了", body: "第 1 批，原因：客户拒收。", link: `/projects/${项目id}?card=project-shipment#project-shipment`, kind: "发货待办" });
+    for (const n of 们) expect(n).toMatchObject({ title: "客户「编造客户一」把货退回来了", body: "第 1 批，原因：客户拒收。", link: "/shipping", kind: "发货待办" });
   });
   it("一人兼生产和发运：只一条", async () => {
     await 名单([生产], [生产]);
@@ -89,10 +91,26 @@ describe("记客户退回发给生产、发运", () => {
     expect(们[0].body).toContain("「生产管理名单」和「发运名单」还没有设人，所以先发给系统管理员");
     expect(们[0].body).toContain("特殊职责");
   });
-  it("名单里打不开这个项目的人：不发", async () => {
+  it("名单里打不开这个项目的人：照发", async () => {
     await 名单([生产, 别的销售], [发运]);
     await 成(退(await 建单(1)));
-    expect(await 收的()).toEqual(ids(生产, 发运));
+    expect(await 收的()).toEqual(ids(生产, 别的销售, 发运));
+  });
+  it("岗位账号（没有业务角色）在名单里：收得到，链接的发货页进得去；记错了也告诉到", async () => {
+    const u = await prisma.user.create({ data: { email: "g1@x", name: "测试仓库甲", title: "", role: "SALES", password: "x" } });
+    const 岗: 人 = { id: u.id, name: "测试仓库甲", email: "g1@x", role: "SALES", title: "", avatar: null };
+    await 名单([岗], [发运]);
+    const id = await 建单(1);
+    await 成(退(id));
+    expect(await 收的()).toEqual(ids(岗, 发运));
+    expect((await 条()).every((n) => n.link === "/shipping")).toBe(true);
+    expect(能看发货待办(岗, await 读组织())).toBe(true);
+    await prisma.entNotice.updateMany({ where: { userId: 岗.id }, data: { readAt: 后(1) } });
+    await 成(退(id, null, 销售, 后(2)));
+    expect((await 条()).map((n) => [n.userId, n.title, n.link])).toEqual([
+      [岗.id, "客户「编造客户一」把货退回来了", "/shipping"],
+      [岗.id, "刚才那条客户退回记错了，不用收货", "/shipping"],
+    ]);
   });
   it("第二批退回：另一条，写第 2 批，第一批那条还在", async () => {
     await 名单([生产], [生产]);
@@ -104,10 +122,10 @@ describe("记客户退回发给生产、发运", () => {
     expect((await 退(await 建单(1, "待备货"))).ok).toBe(false);
     const id = await 建单(2);
     expect((await 退(id, "  ")).ok).toBe(false);
-    const 原 = prisma.$transaction.bind(prisma);
-    const 替 = vi.spyOn(prisma, "$transaction").mockImplementation((async () => { throw new Error("编造的存库故障"); }) as typeof 原);
-    await expect(退(id)).rejects.toThrow();
-    替.mockRestore();
+    // 让库自己拒绝写入：不替换 prisma.$transaction（prisma 是代理，替换再还原会改到底层客户端上）
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER t1717_fail BEFORE UPDATE ON "EntShipment" BEGIN SELECT RAISE(ABORT, 'fail'); END`);
+    try { await expect(退(id)).rejects.toThrow(); }
+    finally { await prisma.$executeRawUnsafe("DROP TRIGGER t1717_fail"); }
     expect(await 条()).toHaveLength(0);
   });
   it("发通知出错：退回照样记成", async () => {
