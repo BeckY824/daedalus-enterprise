@@ -940,9 +940,9 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       // 只写刚建的这位客户名下的联系人：放开范围（建档向导指定给了别人时，客户在 接着 里已转走、我这儿只读）
       if (企业版() && 落号) await 看全部(() => 号码记到主联系人(tx, { 刚建的: created.id }, 落号, 确认了.includes(created.name) ? null : created.name, me.id)); // 确认过是单位的不拆人名（T-0724）
       // M-公海-14：企业版项目模式下新客户至少带 1 个潜客培育项目（向导已建了项目的不补；老数据不补）
-      const 补的 = 要补潜客培育(企业版(), b.projectMode) ? await 补潜客培育(tx, { customerId: created.id, 客户名: 全称或显名(created), ownerId: created.salesOwnerId, creatorId: me.id }) : null;
+      const 补的 = 要补潜客培育(企业版(), b.projectMode) ? await 看全部(() => 补潜客培育(tx, { customerId: created.id, 客户名: 全称或显名(created), ownerId: created.salesOwnerId, creatorId: me.id })) : null; // 看全部：客户指给别人后我看不到了，按我的范围数是 0 会多建一个（T-1675）
       // 选了项目分配方式：落在客户自带的潜客培育上（只建客户那条路是 接着 建的，这里补的是 null，按客户找回那一个）
-      const 潜客培育 = 补的 ?? (新分配 ? (await tx.project.findFirst({ where: { customerId: created.id }, orderBy: { createdAt: "asc" }, select: { id: true } }))?.id ?? null : null);
+      const 潜客培育 = 补的 ?? (新分配 ? (await 看全部(() => tx.project.findFirst({ where: { customerId: created.id }, orderBy: { createdAt: "asc" }, select: { id: true } })))?.id ?? null : null);
       if (新分配) {
         if (!潜客培育) throw new Error("新客户没有潜客培育项目，项目分配方式没处落");
         await 落新客户分配(tx, 新分配, { me, customerId: created.id, projectId: 潜客培育, 客户线: created.bizLine ?? null, 规则: 分配规则 });

@@ -6,6 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { notify } from "./notify";
 import { 通知里的客户名, 通知里的项目名 } from "./notice-mask";
 
@@ -23,7 +24,7 @@ export async function 恢复回来通知(me: { id: string; name: string }, t: "C
     if (行.主 && 在职.has(行.主)) await notify([行.主], { kind: "回收", title: `${me.name} 从回收站恢复了${行.叫}，${换了负责人 ? "现在" : "仍"}由你负责`, link: t === "Customer" ? `/customers/${id}` : `/projects/${id}`, key: 键 });
     // 申请删除的人已经不负责它了：告诉一声，不给链接（可能打不开）
     if (申请 && 申请.byUserId !== 行.主 && 在职.has(申请.byUserId)) await notify([申请.byUserId], { kind: "回收", title: `你申请删除的${行.叫}已从回收站恢复`, link: null, key: 键 });
-    const 项目们 = await 看全部(() => 分段查([...回来的项目], (段) => prisma.project.findMany({ where: { id: { in: 段 }, pooledAt: null, awaitAssignAt: null }, select: { id: true, name: true, ownerId: true, customer: { select: 客列 } } })));
+    const 项目们 = await 看全部(() => 分段查([...回来的项目], (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...项目不在公海, awaitAssignAt: null }, select: { id: true, name: true, ownerId: true, customer: { select: 客列 } } })));
     const 项目主 = new Set((await 分段查([...new Set(项目们.map((p) => p.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true } }))).map((u) => u.id));
     const 按人 = new Map<string, typeof 项目们>();
     for (const p of 项目们) if (p.ownerId !== me.id && p.ownerId !== 行.主 && 项目主.has(p.ownerId)) 按人.set(p.ownerId, [...(按人.get(p.ownerId) ?? []), p]);
