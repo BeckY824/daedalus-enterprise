@@ -13,13 +13,15 @@ import { 回款分母of, 减退款, type 已退款 } from "./payment-pct";
 import { 原到账编号 } from "./finance-board/money";
 import { 折人民币 } from "./payment-fx";
 import { 默认币种 } from "@/lib/currency";
+import { 财务等待话, 没人接话 } from "./wait-words";
+export { 财务等待话 };
 import { 首款节点, 是首款节点 } from "./first-pay-node";
 import { 首款不要回款, 不查开票, 平台结清点了, type 免查数据 } from "./finance-board/gate-rules";
 
 // 单拎在 first-pay-node.ts：节点必填的纯规则只要这一句，不把这份连同凭证换算带进首屏
 export { 首款节点, 是首款节点 };
-export type 财务步 = "首款到账" | "交付结清";
-
+import type { 财务步 } from "./wait-words";
+export type { 财务步 };
 
 /** 缺项的叫法（拦截记录、提示、通知共用） */
 export const 缺项叫法 = {
@@ -110,12 +112,6 @@ export function 财务还差(步: 财务步, d: 财务数据, 免?: 免查数据
   if (平台 != null) return [...结清还差(d).filter((x) => x === 缺项叫法.结算确认), ...(平台 ? [] : [缺项叫法.平台结清])];
   return 结清还差(免 && 不查开票(免) ? { ...d, 已开票: true } : d);
 }
-
-/** 页面上「还差财务项、在等谁」那句（项目页黄条、完成节点补填框共用） */
-const 没人接话 = (w: { 没人能打开?: true }) => (w.没人能打开 ? "没有能打开这单的财务，请系统管理员看一下财务名单" : "财务名单里还没有人，请系统管理员在设置里加");
-
-export const 财务等待话 = (w: { 步: 财务步; 缺: readonly string[]; 等谁: readonly string[]; 没人能打开?: true }): string =>
-  `${w.步 === "首款到账" ? "往下走" : "点交付结清"}还差财务项：${w.缺.join("、")}；${w.等谁.length ? `在等财务名单里的${w.等谁.join("、")}` : 没人接话(w)}`;
 
 /** 只提醒时页面上那句：能往下走，写清还差什么、在等谁；老单只写还差什么，不写等谁 */
 export const 财务提醒话 = (w: { 步: 财务步; 缺: readonly string[]; 等谁: readonly string[]; 老单?: true; 没人能打开?: true }): string =>
