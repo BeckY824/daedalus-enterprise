@@ -5,8 +5,10 @@
 import { requireUser } from "@/lib/auth";
 import { 读教练台设置 as 读, 设教练台开关 as 设开关, 设触发配置 as 设配置, type 教练台设置概况 } from "@/lib/enterprise/coach-desk-config";
 import type { 触发配置 } from "@/lib/enterprise/coach-desk-rules";
+import { 包没装 } from "@/lib/packs-off";
 
 export async function 读教练台设置(): Promise<教练台设置概况 | null> {
+  if (包没装("教练")) return null;
   return 读(await requireUser());
 }
 export async function 设教练台开关(开: boolean) {

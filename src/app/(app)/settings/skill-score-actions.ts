@@ -5,8 +5,10 @@
 import { requireUser } from "@/lib/auth";
 import { 读打分设置 as 读, 设打分开关 as 设开关, 设公司权重 as 设公司, 设个人权重 as 设个人, 设参与方 as 设参与, type 打分设置概况, type 参与基准 } from "@/lib/enterprise/skill-score-db";
 import type { 参与方, 权重 } from "@/lib/enterprise/skill-score-rules";
+import { 包没装 } from "@/lib/packs-off";
 
 export async function 读打分设置(): Promise<打分设置概况 | null> {
+  if (包没装("教练")) return null;
   return 读(await requireUser());
 }
 export async function 设打分开关(开: boolean) {

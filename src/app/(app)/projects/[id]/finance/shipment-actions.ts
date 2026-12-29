@@ -8,6 +8,7 @@ import { 接拒 } from "@/lib/project/finance-board/write";
 import { 撤销备好 } from "@/lib/project/finance-board/shipment-unready";
 import { 撤销已发货 } from "@/lib/project/finance-board/shipment-unship";
 import { 客户退回 } from "@/lib/project/finance-board/shipment-return";
+import { 包没装 } from "@/lib/packs-off";
 
 async function 做<T>(projectId: string | null, fn: (me: 库.发货操作人) => Promise<T>, 认人 = requireUser): Promise<T> {
   const r = await fn(await 认人());
@@ -37,9 +38,9 @@ export async function 撤销备好动作(id: string, version: string) { return �
 export async function 安排发车动作(id: string, x: { pickupAt: string; note?: string; trackingNo?: string; overwrite?: boolean; 看过安排?: string }) { return 做(null, (me) => 库.安排发运(me, id, x), 岗位也认); }
 export async function 点已发货动作(id: string, x: { trackingNo?: string; overwrite?: boolean; 看过单号?: string; 看过收件?: string }) { return 做(null, (me) => 库.点已发货(me, id, x), 岗位也认); }
 export async function 撤销已发货动作(id: string, projectId?: string) { return 做(projectId ?? null, (me) => 撤销已发货(me, id), 岗位也认); }
-export async function 放行摆数动作(projectId: string) { return 库.放行摆数(await requireUser(), projectId); }
+export async function 放行摆数动作(projectId: string) { if (包没装("财务")) return null; return 库.放行摆数(await requireUser(), projectId); }
 export async function 放行发货动作(projectId: string, id: string, x: 库.放行表单) { return 做(projectId, (me) => 库.放行发货(me, id, x)); }
-export async function 批量放行动作(单们: { id: string; version: string }[]) { return 做(null, (me) => 库.批量放行(me, 单们)); }
+export async function 批量放行动作(单们: { id: string; version: string }[]) { if (包没装("财务")) return []; return 做(null, (me) => 库.批量放行(me, 单们)); }
 export async function 开通前已发货动作(projectId: string, 大概日期?: string) { return 做(projectId, (me) => 库.开通前已发货(me, projectId, 大概日期)); }
-export async function 批量开通前已发货动作(ids: string[], 大概日期?: string) { return 做(null, (me) => 库.批量开通前已发货(me, ids, new Date(), 大概日期)); }
+export async function 批量开通前已发货动作(ids: string[], 大概日期?: string) { if (包没装("财务")) return []; return 做(null, (me) => 库.批量开通前已发货(me, ids, new Date(), 大概日期)); }
 export async function 退回开通前已发货动作(projectId: string, 原因: string) { return 做(projectId, (me) => 库.退回开通前已发货(me, projectId, 原因)); }

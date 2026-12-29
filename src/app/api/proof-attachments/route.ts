@@ -5,6 +5,7 @@ import { 读体 } from "@/lib/attachment-body";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
 import { 传凭证附件 } from "@/lib/project/proof-db";
 import { 凭证不收说明 } from "@/lib/project/proof-card";
+import { 包没装 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -19,6 +20,7 @@ const 不存 = { "Cache-Control": "no-store" };
 const 编号 = (s: string | null): s is string => !!s && /^[\w-]{1,64}$/.test(s);
 
 export async function POST(req: Request) {
+  if (包没装("财务")) return new Response(null, { status: 404 });
   const 我 = await getCurrentUser();
   if (!我) return NextResponse.json({ error: "请先登录" }, { status: 401, headers: 不存 });
   const 拒 = await 视图拒绝响应();

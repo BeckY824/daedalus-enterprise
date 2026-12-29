@@ -24,3 +24,6 @@ export function 没装的(): ReadonlySet<包名> {
   if (缓存?.原 !== 原) 缓存 = { 原, 没装: 读没装(原).没装 };
   return 缓存.没装;
 }
+
+/** 这个包没装。包里的动作、接口开头用它拒（不引装配表） */
+export const 包没装 = (包: 包名): boolean => 没装的().has(包);

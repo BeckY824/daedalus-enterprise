@@ -11,6 +11,7 @@ import { 页上再总结, type 再总结结果 } from "@/lib/enterprise/feishu-r
 import { 页上处理入站, 页上挑客户写入, 页上撤销, type 页撤结果 } from "@/lib/enterprise/feishu-page-flow";
 import { 页上认售后, 页上可建项目, type 页售后 } from "@/lib/enterprise/feishu-page-after-sale";
 import { 页上问联系人, 页上记进程, 刚记过一样的沟通, 刚记过一样的话, type 选联系人 } from "@/lib/enterprise/feishu-contact-pick"; import { 名字打过码, 按客户打过码 } from "@/lib/enterprise/name-mask";
+import { 包没装 } from "@/lib/packs-off";
 
 export async function 处理飞书入站(id: string, 动作: 入站动作): Promise<入站动作结果> {
   const me = await requireUser();
@@ -70,12 +71,14 @@ export async function 撤销飞书入站(id: string): Promise<页撤结果> {
 }
 
 export async function 搜飞书挑客户(q: string): Promise<{ id: string; name: string; 编号?: string; 归属?: "我的" | "同事" | "公海" }[]> {
+  if (包没装("飞书")) return [];
   const me = await requireUser();
   return 名字打过码(await 搜客户(q, me)); // T-1099
 }
 
 /** 「再总结一次」：当时没总结出来的重出；已写入的走改正文的版本闸门，连点只跑一次 */
 export async function 再总结飞书入站(id: string): Promise<再总结结果> {
+  if (包没装("飞书")) return { ok: false, error: "这个版本没有开通飞书" };
   const me = await requireUser();
   if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
   const r = await 页上再总结(me, id);

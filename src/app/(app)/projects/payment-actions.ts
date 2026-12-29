@@ -16,6 +16,7 @@ import { 记回款 as 记, 删回款 as 删, type 回款提交 } from "@/lib/pro
 import { 手填回款汇率 as 手填, 重取回款汇率 as 重取 } from "@/lib/project/payment-fx-db";
 import { 录赢单汇率 as 录赢单, 重取赢单汇率 as 重取赢单 } from "@/lib/project/order-fx-db";
 import { 记自动推进 } from "@/lib/project/auto-advance";
+import { 包没装 } from "@/lib/packs-off";
 
 const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
 const 不是企业版 = { ok: false as const, error: "回款是企业版的功能" };
@@ -35,6 +36,7 @@ const 日 = (d: Date) => dayjs(d).format("YYYY-MM-DD");
 
 /** 记一笔回款：时间、币种、金额都必填 */
 export async function 记回款(projectId: string, x: 回款提交) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
@@ -104,6 +106,7 @@ export async function 重取赢单日汇率(projectId: string) {
 
 /** 删一笔回款（记错了删掉重记） */
 export async function 删回款(paymentId: string) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;

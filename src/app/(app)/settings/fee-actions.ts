@@ -11,6 +11,7 @@ import { 存算法设置, 加费用字段, 改费用字段, 停启费用字段, 
 import { 停用影响, 算法改动影响, type 影响数 } from "@/lib/project/fee-impact";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 包没装 } from "@/lib/packs-off";
 
 type 入 = { name?: unknown; fillRoles?: unknown; viewRoles?: unknown };
 async function 做<T extends { ok: boolean }>(f: (me: Awaited<ReturnType<typeof requireUser>>) => Promise<T>): Promise<T | { ok: false; error: string }> {
@@ -28,6 +29,7 @@ export async function 停启费用字段Action(id: string, 启用: boolean) { re
 export async function 排序费用字段Action(顺序: string[]) { return 做((me) => 排序费用字段(me, 顺序)); }
 /** 停用前问一下会影响几个项目（只读；不是系统管理员 / 关着也只回数，写操作自己再拦）；不数已删的、手改过的，币种不同的另给 */
 export async function 停用影响Action(id: string): Promise<({ ok: true } & 影响数) | { ok: false; error: string }> {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     if (!能改后台设置(me, await 权限组织())) return { ok: false, error: "只有能改组织设置的人才能改费用字段" };
@@ -36,6 +38,7 @@ export async function 停用影响Action(id: string): Promise<({ ok: true } & �
 }
 /** 改算法 / 改勾选保存前问一下：这样存会让几个项目的可开票金额变（只读，不写库） */
 export async function 算法影响Action(v: unknown): Promise<({ ok: true } & 影响数) | { ok: false; error: string }> {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     if (!能改后台设置(me, await 权限组织())) return { ok: false, error: "只有能改组织设置的人才能改可开票算法" };

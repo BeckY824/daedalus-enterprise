@@ -8,10 +8,12 @@
 import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
 import { 发主题, 回复主题, 关闭主题, 删主题 } from "@/lib/enterprise/coach-topic-db";
+import { 包没装 } from "@/lib/packs-off";
 
 type 结果 = { ok: true } | { ok: false; error: string };
 
 export async function 发主题动作(projectId: string, 输入: { title?: unknown; body?: unknown }): Promise<结果> {
+  if (包没装("教练")) return { ok: false, error: "这个版本没有开通教练" };
   try {
     const me = await requireUser();
     // 只取这两格：填写人不从前端来
@@ -23,6 +25,7 @@ export async function 发主题动作(projectId: string, 输入: { title?: unkno
 }
 
 export async function 回复主题动作(topicId: string, body: unknown): Promise<结果 & { 提示?: string }> {
+  if (包没装("教练")) return { ok: false, error: "这个版本没有开通教练" };
   try {
     const r = await 回复主题(await requireUser(), topicId, body);
     return r.ok ? { ok: true, 提示: r.提示 } : r;
@@ -32,6 +35,7 @@ export async function 回复主题动作(topicId: string, body: unknown): Promis
 }
 
 export async function 关闭主题动作(topicId: string): Promise<结果> {
+  if (包没装("教练")) return { ok: false, error: "这个版本没有开通教练" };
   try {
     return await 关闭主题(await requireUser(), topicId);
   } catch (e) {
@@ -40,6 +44,7 @@ export async function 关闭主题动作(topicId: string): Promise<结果> {
 }
 
 export async function 删主题动作(topicId: string): Promise<结果> {
+  if (包没装("教练")) return { ok: false, error: "这个版本没有开通教练" };
   try {
     return await 删主题(await requireUser(), topicId);
   } catch (e) {

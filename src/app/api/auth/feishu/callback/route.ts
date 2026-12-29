@@ -5,6 +5,7 @@ import { createSession } from "@/lib/auth";
 import { 飞书登录凭据, 换飞书身份, 认飞书用户, 对外地址, 回调路径, 飞书登录出错 } from "@/lib/enterprise/feishu-login";
 import { 站内路径 } from "@/lib/safe-next";
 import { 状态Cookie, 状态Cookie选项, 去处Cookie } from "../state";
+import { 包没装 } from "@/lib/packs-off";
 
 /**
  * 飞书授权完回到这里：核 state → 用 code 换飞书身份 → 认成 CRM 账号 → 发会话进首页。
@@ -12,6 +13,7 @@ import { 状态Cookie, 状态Cookie选项, 去处Cookie } from "../state";
  * 入口存了 next 的：成功回那一页，失败把 next 带回登录页，再点一次还能回去。
  */
 export async function GET(request: NextRequest) {
+  if (包没装("飞书")) return new NextResponse(null, { status: 404 });
   const q = request.nextUrl.searchParams;
   const store = await cookies();
   const 存的 = store.get(状态Cookie)?.value ?? "";

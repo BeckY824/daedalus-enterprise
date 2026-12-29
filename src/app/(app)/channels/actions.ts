@@ -25,6 +25,7 @@ import { 读漏斗名单, type 漏斗名单参数, type 漏斗名单行 } from "
 import { 主渠道名上限, 写策略, 读策略, 子渠道名, 拆主子 } from "@/lib/enterprise/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 规整币种, 是币种 } from "@/lib/currency";
+import { 包没装 } from "@/lib/packs-off";
 
 /**
  * 成功时回传渠道 id（新建是新 id，编辑是原 id）。
@@ -64,6 +65,7 @@ export async function saveChannel(input: {
   endDate?: string | null;
   active?: boolean;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
@@ -222,6 +224,7 @@ export async function saveChannel(input: {
 }
 
 export async function toggleChannel(id: string, active: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
@@ -249,6 +252,7 @@ export async function toggleChannel(id: string, active: boolean): Promise<{ ok: 
 }
 
 export async function deleteChannel(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
@@ -317,6 +321,7 @@ export async function saveMainChannel(input: {
   ownerId?: string | null;
   attr?: string | null;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
@@ -417,6 +422,7 @@ export async function saveMainChannel(input: {
 
 /** 停用 / 启用主渠道：停用后新建渠道选不到它，已挂的子渠道和客户都不动 */
 export async function toggleMainChannel(id: string, active: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
@@ -438,6 +444,7 @@ export async function toggleMainChannel(id: string, active: boolean): Promise<{ 
  * 下面还挂着渠道的不删（客户、项目、投入都挂在子渠道上，外键 SetNull 会让它们悄悄脱离主渠道），先删或改挂子渠道
  */
 export async function deleteMainChannel(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
@@ -473,6 +480,7 @@ async function 挡投入(me: { id: string; role: string }, channelId: string): P
 
 /** 渠道详情抽屉里的投入记录，新的在前。谁都能看（列表上的投入合计本来就人人看得到）；能不能录一并带回去，不能录的带那句为什么 */
 export async function listChannelInvests(channelId: string): Promise<{ ok: true; rows: 投入行[]; 能录: boolean; 不能录因?: string } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   if (typeof channelId !== "string" || !channelId) return { ok: false, error: "缺渠道" };
   const 查 = await 挡投入(me, channelId);
@@ -493,6 +501,7 @@ export async function listChannelInvests(channelId: string): Promise<{ ok: true;
 const 投入备注上限 = 200;
 
 export async function addChannelInvest(input: { channelId: string; amount: number; currency?: string | null; date: string; remark?: string | null; /** 消耗 / 充值，不填 = 消耗 */ kind?: string | null }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   if (!input || typeof input.channelId !== "string" || !input.channelId) return { ok: false, error: "缺渠道" };
   const 查 = await 挡投入(me, input.channelId);
@@ -521,6 +530,7 @@ export async function addChannelInvest(input: { channelId: string; amount: numbe
 }
 
 export async function deleteChannelInvest(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   if (typeof id !== "string" || !id) return { ok: false, error: "缺投入记录" };
   const r = await prisma.entChannelInvest.findUnique({ where: { id } });
@@ -549,5 +559,6 @@ function 撞的是名字(e: unknown): boolean {
 
 /** 漏斗「商机」「订单」点开的名单（T-1096）；进渠道页就能看，列谁按看的人收（channel-funnel-list.ts） */
 export async function listChannelFunnel(input: 漏斗名单参数): Promise<漏斗名单行[]> {
+  if (包没装("渠道")) return [];
   return 读漏斗名单(await requireUser(), input);
 }
