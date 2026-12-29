@@ -11,12 +11,18 @@ vi.mock("@/lib/project/finance-board/shipment-gate", () => 造("发货堵改", "
 vi.mock("@/lib/project/finance-board/change-guard", () => 造("项目钱要走改合同", "是补零", "是新填", "取消不补零", "记补零"));
 vi.mock("@/lib/project/finance-board/gate-db", () => 造("读财务必填"));
 vi.mock("@/lib/project/finance-required-db", () => 造("财务步还差", "财务拦下"));
-vi.mock("@/lib/project/commission-offline", () => 造("待判定结清提醒"));
+vi.mock("@/lib/project/commission-offline", () => 造("待判定结清提醒", "补底价提醒标已读"));
 vi.mock("@/lib/project/finance-board/stage-db", () => 造("记签约事件", "调平付款阶段"));
-vi.mock("@/lib/project/finance-board/accept-day", () => 造("验收勾选事件在"));
+vi.mock("@/lib/project/finance-board/accept-day", () => 造("验收勾选事件在", "对齐验收在"));
 vi.mock("@/lib/project/fee-algo", () => 造("其他费用已迁出"));
 vi.mock("@/lib/project/commission-formula-autofix", () => 造("公式补齐补固定"));
-vi.mock("@/lib/project/commission-db", () => 造("分到人补底价提醒"));
+vi.mock("@/lib/project/commission-db", () => 造("分到人补底价提醒", "提醒补底价", "一律看得到底价"));
+vi.mock("@/lib/project/commission-import-skip", () => 造("是导入单不计"));
+vi.mock("@/lib/project/finance-board/has-records", () => 造("记历史补录放行"));
+vi.mock("@/lib/project/fee-values", () => 造("读可见费用日志页带扫到", "看得到金额"));
+vi.mock("@/lib/project/base-price-log-mask", () => 造("遮日志底价"));
+vi.mock("@/lib/project/payment-db", () => 造("合同附件后推进"));
+vi.mock("@/lib/project/order-fx-db", () => 造("进订单补取"));
 vi.mock("@/lib/project/base-price-required", () => 造("读底价格", "缺必填话"));
 
 type 任意口 = Record<string, (...参: unknown[]) => unknown>;
@@ -25,9 +31,12 @@ const 做完 = undefined;
 const 没装回: Record<string, unknown> = {
   结局带往前话: null, 取消改回拦: null, 发货堵走: null, 发货堵改: null, 推进低价话: null, 改项目低价话: null, 财务拦下: null, 财务步还差: null,
   缺必填话: "「签订合同」还差必填：；补齐再推",
-  读财务必填: {}, 读底价格: { 填了: false, 不要: false },
+  读财务必填: {}, 读底价格: { 填了: false, 不要: true },
   项目钱要走改合同: null, 是补零: false, 是新填: false, 取消不补零: false, 记补零: null, 其他费用已迁出: false,
   待判定结清提醒: 做完, 记签约事件: 做完, 调平付款阶段: 做完, 验收勾选事件在: 做完, 公式补齐补固定: null, 分到人补底价提醒: 做完, 手清备货: 做完,
+  是导入单不计: false, 提醒补底价: 0, 记历史补录放行: 做完, 一律看得到底价: false, 读可见费用日志页带扫到: null, 看得到金额: null,
+  补底价提醒标已读: 做完, 合同附件后推进: [], 对齐验收在: 做完, 进订单补取: 做完,
+  遮日志底价: "照样遮",
 };
 
 describe("项目口", () => {
@@ -39,6 +48,11 @@ describe("项目口", () => {
   it("没装财务：回空值，不调包里代码", async () => {
     const 口 = 项目口of(() => false) as unknown as 任意口;
     for (const [名, 值] of Object.entries(没装回)) {
+      if (名 === "遮日志底价") {
+        假.get(名)!.mockReturnValueOnce("遮过");
+        expect(await 口[名](...参.slice(0, 3)), 名).toBe("遮过");
+        continue;
+      }
       expect(await 口[名](...参), 名).toEqual(值);
       expect(假.get(名), 名).not.toHaveBeenCalled();
     }
@@ -49,13 +63,14 @@ describe("项目口", () => {
     const 口 = 项目口of(装) as unknown as 任意口;
     for (const 名 of Object.keys(没装回)) {
       const f = 假.get(名)!;
+      const 这次 = 名 === "遮日志底价" ? 参.slice(0, 3) : 参;
       f.mockReturnValueOnce("回");
-      const 回 = await 口[名](...参);
-      expect(f, 名).toHaveBeenLastCalledWith(...参);
+      const 回 = await 口[名](...这次);
+      expect(f, 名).toHaveBeenLastCalledWith(...这次);
       if (没装回[名] !== 做完) expect(回, 名).toBe("回");
       const 错 = new Error(名);
       f.mockImplementationOnce(() => { throw 错; });
-      await expect((async () => 口[名](...参))(), 名).rejects.toBe(错);
+      await expect((async () => 口[名](...这次))(), 名).rejects.toBe(错);
     }
     expect(装).toHaveBeenCalledWith("财务");
   });

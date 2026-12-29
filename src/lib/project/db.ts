@@ -14,7 +14,7 @@ import { 售后回访主题, 下次回访日期不对话, 下次回访早于今�
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { parseScheduleDate, calendarDay, type ScheduleDate } from "@/lib/schedule-date";
 import { 留下被顶的, type 被顶的下一步 } from "./next-step-clash";
-import { 项目退回前查联系方式, 退回号码种类表, 退回微信撞号, 退回写回微信, 记退回写回, type 微信写回痕 } from "@/lib/enterprise/return-contact-check"; import { 进订单补取 } from "./order-fx-db";
+import { 项目退回前查联系方式, 退回号码种类表, 退回微信撞号, 退回写回微信, 记退回写回, type 微信写回痕 } from "@/lib/enterprise/return-contact-check";
 import { Prisma, type Project } from "@/generated/prisma";
 import { prisma, defaultClient } from "../prisma";
 import { 分片, 分段查 } from "../sql-chunk";
@@ -581,7 +581,7 @@ export async function 改节点(
   if (!结.ok && 发财务提醒) 结.error = (await 步("发财务提醒", 发财务提醒)) ?? 结.error; else if (结.ok && 结.变了 && 推成提醒) await 步("发财务提醒", 推成提醒 as () => Promise<string | null>);
   const 要提醒 = 待判定提醒 as { id: string; name: string; ownerId: string; pendingAt: Date } | null;
   if (结.ok && 结.变了 && 要提醒) await 步("发待判定提醒", () => 项目口.待判定结清提醒(要提醒));
-  if (结.ok && 归类号) 请归原因([归类号]); if (结.ok && 结.变了 && 刚进订单) void 进订单补取(projectId); if (结.ok && 刚进订单) await 项目口.记签约事件(me, projectId); return 结; // 补取不等结果，不拖慢推进
+  if (结.ok && 归类号) 请归原因([归类号]); if (结.ok && 结.变了 && 刚进订单) void 项目口.进订单补取(projectId); if (结.ok && 刚进订单) await 项目口.记签约事件(me, projectId); return 结; // 补取不等结果，不拖慢推进
 }
 
 /**

@@ -20,7 +20,7 @@ import { 重算客户分配, 编码还原 } from "@/lib/enterprise/assign-write"
 import { 同事待分配随客户通知, type 留下的活, type 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 停用的同事 } from "@/lib/offboard-db";
 import { 换负责人, 还负责人 } from "@/lib/project/owner-write";
-import { 分到人补底价提醒 } from "@/lib/project/commission-db";
+import { 项目口 } from "@/packs/project-steps";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask"; import { 名字打码器 } from "@/lib/enterprise/name-mask"; import type { 名字打码器 as 打码器 } from "@/lib/enterprise/name-mask";
@@ -622,7 +622,7 @@ export async function 带走公海项目(tx: Prisma.TransactionClient, customerI
   const ids = 们.map((p) => p.id);
   if (归属) for (const p of 们) 归属.set(p.id, p.customerId); // 整批版（带走一批）要知道每个项目是哪位客户的
   await tx.project.updateMany({ where: { id: { in: ids } }, data: { ...换负责人(新), pooledAt: null, nextStepAt: null, nextStepText: null } });
-  await 分到人补底价提醒(tx, ids); // E-797
+  await 项目口.分到人补底价提醒(tx, ids); // E-797
   // 公海里的项目 ownerId 是空的（企业版进公海清负责人）：从谁 记留痕里的历史负责人
   const 原 = await 历史负责人们(tx, ids);
   const 痕: Map<string, string | null> = new Map();

@@ -10,7 +10,7 @@
  */
 import { 别处补过 } from "./revert-attached";
 import { 当时的签约人 } from "@/lib/project/sign-owner";
-import { 导入补录人 } from "@/lib/project/finance-board/has-records";
+import { 项目口 } from "@/packs/project-steps";
 import { 过拦 } from "@/packs/guards";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
@@ -28,15 +28,13 @@ import { 节点所在阶段 } from "./project-values";
 import { 撤培育计划 } from "../project/nurture-plan";
 import { 改项目节点 } from "../project/node-write";
 import { 撤回导入放回无效 } from "../project/lead-verify-reopen";
-import { 导入进订单记号, 是导入单不计 } from "../project/commission-import-skip";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
 import { 项目变了 } from "../enterprise/assign-write";
 import { 进过订单 } from "../enterprise/legacy-transfer";
 import { 签约日期开着 } from "../project/sign-date-on";
 import { 项目附属改客户 } from "../enterprise/project-attached";
-import { 提醒补底价, 分到人补底价提醒 } from "../project/commission-db";
-import { 导入撤回填过结算话, 填过结算 } from "../project/settle-words";
+import { 导入撤回填过结算话, 导入进订单记号, 填过结算 } from "../project/settle-words";
 import { 结算开着 } from "../project/settle-switch";
 import { 合同格键们, 合同格要跳过 } from "./contract-cell-skip"; import { 判死改不了 } from "./verdict-skip";
 import { 合同id前缀 } from "../project/contract-seed";
@@ -188,11 +186,11 @@ export async function 建项目(tx: Tx, v: 值表, 现在: string, 业务线?: s
   await tx.projectNodeLog.create({ data: { projectId: p.id, userId: 记谁, toPhase: 位.phase, toNode: 位.node, toResult: 位.result, ...(位.phase === "订单" ? { reason: 导入进订单记号 } : {}) } });
   // 导入的历史项目已经过了「生产备货」的：放行、标「历史补录」（T-1056），财务能退回
   if (财务板块开着() && (节点序号(位, 企业版字典) > 节点序号({ phase: "订单", node: "生产备货" }, 企业版字典) || (!!位.result && 是交付(位.result))))
-    await tx.entProjectFinance.create({ data: { projectId: p.id, preShipped: true, preShippedById: 导入补录人, preShippedAt: new Date(现在) } });
+    await 项目口.记历史补录放行(tx, p.id, 现在);
   await 项目变了(tx as Prisma.TransactionClient, [String(v.customerId)]); // 1213A-B4：批量导入走 收集后重算（apply.ts 一趟），这里只登记
   if (!负责人) await 无主项目进公海(tx, p.id, 记谁, 现在);
   // 直接建在订单阶段不经 改项目节点：这里补一条「没底价进订单」提醒（无主进公海的 提醒补底价 自己判掉）
-  if (位.phase === "订单") await 提醒补底价(tx, p.id, { 不发本人: true });
+  if (位.phase === "订单") await 项目口.提醒补底价(tx, p.id, { 不发本人: true });
   return p.id;
 }
 
@@ -335,7 +333,7 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
     // 操作日志记导入的人，没给记负责人；节点日志的 userId 记新负责人（没换就记原负责人 / 创建人）
     // T-1143：经导入改进订单的记一笔，不固定提成。撤回 / 恢复是还原：照上一次进订单时是不是导入单，手动单带回订单照原来算
     const 进订单 = 原.phase !== "订单" && 新.phase === "订单";
-    const 记导入 = 进订单 && (!(放行换客户 || 改回撤前) || (await 是导入单不计(tx, id)));
+    const 记导入 = 进订单 && (!(放行换客户 || 改回撤前) || (await 项目口.是导入单不计(tx, id)));
     await 改项目节点(tx, {
       projectId: id,
       从: { phase: 原.phase, node: 原节点, result: 原结局 },
@@ -372,7 +370,7 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
     await 将回收提醒跟着换人(tx, 原, 原.ownerId, 新负责人);
   }
   // E-797 第 3 条：订单项目导入时分到（或换到）在职的人，没发过底价提醒就补发一次（每项目最多一次，去重键按项目）
-  if (有("ownerId") && 新负责人 !== 公海无负责人 && 新负责人 !== 原.ownerId) await 分到人补底价提醒(tx, [id]);
+  if (有("ownerId") && 新负责人 !== 公海无负责人 && 新负责人 !== 原.ownerId) await 项目口.分到人补底价提醒(tx, [id]);
 }
 
 /* ───────────────────────── 撤回用 ───────────────────────── */
