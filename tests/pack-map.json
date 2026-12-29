@@ -102,7 +102,6 @@
         "lib/enterprise/script-",
         "lib/enterprise/skill-score",
         "lib/enterprise/recording-star.ts",
-        "lib/enterprise/asr/",
         "lib/agent/coach-topic-tool.ts",
         "components/CoachRecorder/",
         "components/CoachRecStashSweep.tsx",
