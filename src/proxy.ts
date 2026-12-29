@@ -4,6 +4,7 @@ import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 企业版跳转 } from "@/lib/enterprise/web-paths";
 import { 站内路径 } from "@/lib/safe-next";
+import { 页面没装 } from "@/lib/pack-keys";
 import { 老项目页去处 } from "@/lib/enterprise/project-view";
 import { 视图只读话, 视图外部话, 视图失效话 } from "@/lib/enterprise/view-as-words";
 import { 用户头 } from "@/lib/request-log-header";
@@ -145,6 +146,9 @@ export async function proxy(request: NextRequest) {
     if (坏视图票) res.cookies.delete(视图票名);
     return res;
   }
+
+  // 装机清单里没装的包：它的页面当不存在（没登录的上面已经去登录页了）
+  if (valid && 页面没装(pathname)) return new NextResponse(null, { status: 404 });
 
   // 已登录时把登录/注册页弹回应用内。/forgot 不弹：
   //   /forgot —— 要允许「已登录的人也能给自己重置」：密码泄露了想立刻换掉，
