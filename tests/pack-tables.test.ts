@@ -12,6 +12,12 @@ const 引库 = /(?:\bfrom|\bimport\s*\(?|\brequire\s*\()\s*["'`](?:@\/lib\/prism
 /** 财务、飞书的基线：改少了就把数调小 */
 const 基线 = { 财务: 116, 飞书: 36 };
 
+/** 包的文件里不点名、由传进去的底座函数读的表 */
+const 经底座读: Record<string, readonly string[]> = {
+  渠道: ["entReasonClass"], // 有效类别们
+  看板: ["followPlan", "task"], // 计划页的 未完成轻列表、取详情
+};
+
 const 源 = readdirSync("src", { recursive: true, encoding: "utf8" })
   .map((p) => p.split(path.sep).join("/"))
   .filter((p) => /\.tsx?$/.test(p) && !p.startsWith("generated/"))
@@ -37,7 +43,7 @@ describe("包和表的界线", () => {
   it.each(包们)("%s 包声明了的表都用到了", (名) => {
     const 正文 = 包的文件(名).map((f) => f.正文).join("\n");
     const { 自己的, 只看, 也写 } = 包表[名];
-    const 没用到 = [...自己的, ...只看, ...也写].filter((表) => !new RegExp(String.raw`\.\s*${表}\s*\.\s*\w+`).test(正文));
+    const 没用到 = [...自己的, ...只看, ...也写].filter((表) => !经底座读[名]?.includes(表) && !new RegExp(String.raw`\.\s*${表}\s*\.\s*\w+`).test(正文));
     expect(没用到).toEqual([]);
   });
 

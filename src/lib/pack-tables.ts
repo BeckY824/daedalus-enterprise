@@ -8,7 +8,7 @@ type 声明 = { readonly 自己的: readonly 表名[]; readonly 只看: readonly
 export const 包表 = {
   渠道: {
     自己的: ["channel", "entChannelMain", "entChannelInvest"],
-    只看: ["customer", "project", "projectNodeLog", "user", "entTenure", "entLeadVerify"],
+    只看: ["customer", "project", "projectNodeLog", "user", "entTenure", "entLeadVerify", "entReasonClass"],
     也写: [],
   },
   教练: {
@@ -20,7 +20,7 @@ export const 包表 = {
     自己的: [],
     只看: [
       "attachment", "contact", "contactMethod", "contract", "customer", "entBlocker", "entBlockerReason", "entBlockerReasonLink",
-      "followUp", "followUpProject", "project", "projectContact", "projectCustomer", "projectNodeLog", "user",
+      "followPlan", "followUp", "followUpProject", "project", "projectContact", "projectCustomer", "projectNodeLog", "task", "user",
     ],
     也写: [],
   },

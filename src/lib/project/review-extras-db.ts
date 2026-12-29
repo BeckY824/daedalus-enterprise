@@ -3,7 +3,7 @@ import { 复盘在跟口径, 统计起算条件, 统计起算客户条件 } from
 import { 换合同合计 } from "./contracts-db";
 import { 多合同开着 } from "./contracts-switch";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
-import { 包库 } from "@/lib/pack-db";
+import { 包库带原始 } from "@/lib/pack-db";
 import { 未分类原因名 } from "@/lib/project/blocker-rules";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 展开金额遮, 新增金额遮名单 } from "./amount-mask";
@@ -34,7 +34,7 @@ import {
   type 按人异常, type 回收提醒, type 预警行, type 缺沟通, type 卡点分布, type 复盘概况, type 客户分布,
 } from "./review-extras";
 
-const prisma = 包库("看板");
+const prisma = 包库带原始("看板");
 
 /**
  * 复盘页 11-01 版式融合多出来的几块取数（口径在 review-extras.ts）。

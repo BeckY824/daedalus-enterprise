@@ -1539,7 +1539,7 @@ export async function 补回收起点留痕(rows: readonly { id: string }[], db:
     return { ...r, logs, 回收跟进: 换.has(r.customerId) ? 换.get(r.customerId)! : r.customer.lastFollowAt ?? null };
   });
 }
-type 留痕库 = Pick<Prisma.TransactionClient, "projectNodeLog" | "$queryRawUnsafe">;
+type 留痕库 = { projectNodeLog: Pick<Prisma.TransactionClient["projectNodeLog"], "groupBy" | "findMany"> } & Pick<Prisma.TransactionClient, "$queryRawUnsafe">;
 
 /** SQLite 回来的 MAX(时间)：Prisma 存成毫秒数（reminders-db.ts 一句数 同口径），回来是 number / bigint；万一是字符串也认 */
 const 转时间 = (v: unknown): Date | null => {

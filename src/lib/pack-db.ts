@@ -21,6 +21,10 @@ export function 包库<P extends 包>(_包: P): 包库型<P> {
 export function 包库不限范围<P extends 包>(_包: P): 包库型<P> {
   return defaultClient;
 }
+/** 底座函数要整个客户端（按可见范围认人那几个）：只在调用处当参数传，不拿来写查询 */
+export function 整库不限范围(_包: 包): PrismaClient {
+  return defaultClient;
+}
 export function 包库带原始<P extends 包>(_包: P): 包库型<P> & 原始 {
   return prisma;
 }
