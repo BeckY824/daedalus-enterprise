@@ -17,7 +17,7 @@ import { 查完再写 } from "@/lib/check-then-write"; import { hasVisibleText }
 import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 能力 } from "@/lib/capability";
 import { 读否记忆 } from "./dedup-off-pass";
 import { 读未建线索 } from "./unbuilt-record";
@@ -109,7 +109,7 @@ export async function 已批准二次新建的客户(db: Pick<typeof prisma, "en
 }
 /** 本人 24 小时内（手上有这个号还没用过的二次新建批准时：连同为那次申请写的，即申请前 24 小时起的）点过「不是」（填理由新建）且点时的键对得上（号码规整后比 / 调用方给函数自己比）的客户；出卡循环跳过它们、撞的都点过否 判它们已点（E-850 审查必改） */
 export async function 点过不是的客户(db: Pick<typeof prisma, "entDupeHit">, 我id: string, ids: readonly string[], 号值?: string | ((键值: string) => boolean)): Promise<Set<string>> {
-  if (!企业版() || !ids.length) return new Set();
+  if (!有规矩("查重合并") || !ids.length) return new Set();
   // 审批可能过了 24 小时才批：批准还没用过时，为这次申请写的理由在批准有效期内继续算数
   const 批 = typeof 号值 === "string" && 号值 ? await 未用的批准(db as typeof prisma, 我id, ids, 号值) : null;
   const 起 = new Date(Math.min(Date.now(), 批 ? 批.申请于.getTime() : Date.now()) - 否放行小时 * 3600_000);
@@ -136,7 +136,7 @@ export async function 点过不是的客户(db: Pick<typeof prisma, "entDupeHit"
  * 才算待分配（X-87）；理由：老表单一直按这个判，新表单跟它一致，不改老表单已有行为。ids 空 = 没撞 = false。
  */
 export async function 已批准二次新建可放行(db: Pick<typeof prisma, "entRepeatCreateGate" | "customer" | "user" | "project">, 我id: string, ids: readonly string[], 号值: string, 现在: Date = new Date()): Promise<boolean> {
-  if (!企业版() || !ids.length || !号值) return false;
+  if (!有规矩("查重合并") || !ids.length || !号值) return false;
   const 批于 = await 最近批准时刻(db, 我id, 号值, 现在);
   if (!批于) return false;
   if ((await 分段查([...ids], (段) => 看全部(async () => db.customer.findMany({ where: { id: { in: 段 }, OR: [{ createdAt: { gt: 批于 } }, { salesOwnerId: 我id }] }, select: { id: true } })))).length) return false;
@@ -153,7 +153,7 @@ export async function 已批准二次新建可放行(db: Pick<typeof prisma, "en
   return !待.some(Boolean);
 }
 export async function 撞的都点过否(db: Pick<typeof prisma, "entDupeHit" | "entRepeatCreateGate" | "customer" | "user" | "project">, 我id: string, ids: readonly string[], 号值?: string | ((键值: string) => boolean)): Promise<boolean> {
-  if (!企业版() || !ids.length) return false;
+  if (!有规矩("查重合并") || !ids.length) return false;
   const { 分类撞客户 } = await import("./dupe-ledger");
   const { 需点: 要点, 绕不过 } = await 分类撞客户(db, 我id, ids);
   if (绕不过.length || !要点.length) return false;
@@ -266,7 +266,7 @@ export async function 窗内同号已推(我id: string, customerId: string, 号�
  * 同一项目已有没选的待办：照常写这次的沟通，只是不新建待办；没有可挂的项目（projectId 空）：沟通记到客户上，不建待办，直接通知负责人
  */
 export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触发: false } | { 触发: true; 重复: boolean; todoId: string | null; followUpId: string; 挂项目?: { id: string; name: string } | null }> {
-  if (!企业版() || 参.我.id === 参.ownerId) return { 触发: false };
+  if (!有规矩("查重合并") || 参.我.id === 参.ownerId) return { 触发: false };
   const 现在 = 参.现在 ?? new Date();
   const 内容 = [`来源：重复咨询`, 参.渠道 ? `渠道：${名字号打码(参.渠道)}` : null, 参.联系人 ? `联系人：${参.联系人}` : null, 参.原文?.trim() ? `原文：${参.原文.trim().slice(0, 原文上限)}` : null, `录入人：${参.我.name}`, 参.号码 ? 查重键行(参.号码) : null, `时间：${北京时刻话(现在)}`].filter(Boolean).join("\n");
   const 记 = await 看全部(() => 查完再写(async (tx) => {
@@ -358,7 +358,7 @@ export async function 选重复咨询待办(me: { id: string }, todoId: string, 
 /** 钟上每分钟一次：没选的待办每 30 分钟提醒一次；满 90 分钟把负责人的直属上级（没有就总管理）加为项目组员、待办标「超时默认协同」，
  *  并给他放一条要处理「安排谁回客户」；什么时候算办完见 notice-live.ts「安排回客户」 */
 export async function 扫重复咨询待办(现在: Date = new Date()): Promise<{ 提醒: number; 超时: number }> {
-  if (!企业版()) return { 提醒: 0, 超时: 0 };
+  if (!有规矩("查重合并")) return { 提醒: 0, 超时: 0 };
   const 待们 = await prisma.entRepeatTodo.findMany({ where: { status: "待选" } });
   if (!待们.length) return { 提醒: 0, 超时: 0 };
   const org = await 读组织();

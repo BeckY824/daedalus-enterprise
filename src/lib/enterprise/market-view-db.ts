@@ -9,7 +9,7 @@ import { 看已删 } from "./soft-delete-core";
 import { 能看项目, 权限项目选, 带已加入, 有, 能看全部, 兼读全部, 市场管理看的下级, 看得到的全部下级 } from "./permissions";
 import { 隔级才看得到 } from "./cross-level-view";
 export { 隔级才看得到 }; // 项目详情 load.ts 从这里取，和 被遮项目们 同一判定
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "./org";
 import { 读市场成员们 } from "./market-db";
 import { 初判代判者, 能市场复核, 市场复核要读的, 是市场成员of, 管理员类别们of, 实线下属, type 组织 } from "./org-core";
@@ -23,7 +23,7 @@ export type 市场身份 = { 视角: 市场视角; 圈: string[]; org: 组织; �
 
 /** 这个人在项目页 / 渠道看板算哪种市场视角；不是企业版、不是市场角色 = null */
 export const 读市场身份 = cache(async (我: string): Promise<市场身份 | null> => {
-  if (!企业版()) return null;
+  if (!有规矩("渠道")) return null;
   const org = await 读组织();
   const 成员集 = await 读市场成员们(org);
   const 视角 = 市场视角of(org, 我, 成员集);
@@ -50,7 +50,7 @@ export const 读本人并入项目 = cache(async (我: string): Promise<string[]
 
 /** 是不是按部门认的市场成员、没有市场角色（P-看-17 / X-165，market-view.ts 部门市场无市场角色）；不是企业版 = false */
 export async function 是部门市场无市场角色(我: string): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("渠道")) return false;
   const org = await 读组织();
   return 部门市场无市场角色(org, 我, await 读市场成员们(org));
 }
@@ -125,7 +125,7 @@ export async function 市场进不了详情的(我: string, projectIds: string[]
  */
 type 被遮身份 = { 种: "市场"; org: 组织; 成员集: Set<string>; 圈: string[] } | { 种: "部门"; org: 组织 } | { 种: "兼"; org: 组织 };
 const 读被遮身份 = cache(async (我: string): Promise<被遮身份 | null> => {
-  if (!企业版()) return null;
+  if (!有规矩("渠道")) return null;
   const org = await 读组织();
   const 成员集 = await 读市场成员们(org);
   const 视角 = 市场视角of(org, 我, 成员集);
@@ -225,7 +225,7 @@ export async function 被遮的沟通们(我: { id: string; role?: string | null
  * 对自己（市场管理含直属下级）创建的客户，返回允许全看客户名下沟通和项目历史的创建人集合；不是市场成员 = null。
  */
 export const 市场可全看创建人们 = cache(async (我: string): Promise<Set<string> | null> => {
-  if (!企业版()) return null;
+  if (!有规矩("渠道")) return null;
   const org = await 读组织();
   if (!是市场成员of(org, 我)) return null;
   const 们 = new Set([我]);

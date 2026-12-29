@@ -5,7 +5,7 @@ import { recordAudit } from "@/lib/audit";
 import { 查完再写 } from "@/lib/check-then-write";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 不在了 } from "@/lib/not-there";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 免打扰key, 免打扰开关key, 旧免打扰key, 免打扰时段问题, 时段话, 规整免打扰, 设免打扰, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
@@ -24,7 +24,7 @@ function 认时段原文(raw: string | undefined): 免打扰时段 {
  * 改之前就在计时的线索连换下来的那份一起避开（记下旧免打扰），不会比提醒里写明的更早收回
  */
 export async function 设免打扰时段(时段: 免打扰时段, 基于: 免打扰时段): Promise<{ ok: true; 提示?: string; 值?: 免打扰时段 } | { ok: false; error: string }> {
-  if (!企业版()) return { ok: false, error: "只有企业版能用" };
+  if (!有规矩("线索分配")) return { ok: false, error: "只有企业版能用" };
   const me = await requireUser();
   if (!能改后台设置(me, await 权限组织())) return { ok: false, error: "只有总管理能改免打扰时段" };
   const 错 = 免打扰时段问题(时段);

@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 
 /**
@@ -10,7 +10,7 @@ import { 无负责人占位邮箱 } from "@/lib/pool";
  * 在写事务里调要传 db = tx（T-1064）：只读通道关着时主连接只有一个，走外面的 prisma 会自己等自己
  */
 export async function 离职负责人找谁(ownerId: string | null | undefined, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<string | null> {
-  if (!企业版() || !ownerId) return null;
+  if (!有规矩("权限") || !ownerId) return null;
   const u = await db.user.findUnique({
     where: { id: ownerId },
     select: { active: true, email: true },

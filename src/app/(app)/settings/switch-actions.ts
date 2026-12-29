@@ -8,7 +8,7 @@
  */
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进设置 } from "@/lib/enterprise/permissions";
 import { 规则, 规则名们 } from "@/lib/enterprise/rules-table";
@@ -58,7 +58,7 @@ const 不给 = (): 拒 => ({ ok: false, status: 403, error: "只有总管理能�
 /** 先认人：企业版、能进设置（系统管理员、没勾不管设置）；不然回拒绝 */
 async function 认人(): Promise<{ me: Awaited<ReturnType<typeof requireUser>> } | 拒> {
   const me = await requireUser();
-  if (!企业版()) return { ok: false, status: 404, error: "当前账号不能修改这个开关" };
+  if (!有规矩("设置")) return { ok: false, status: 404, error: "当前账号不能修改这个开关" };
   if (!能进设置(me, await 权限组织())) return 不给();
   return { me };
 }

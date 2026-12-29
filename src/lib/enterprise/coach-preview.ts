@@ -1,4 +1,4 @@
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 能力们, 默认公司权重 } from "./skill-score-rules";
 
 /**
@@ -8,7 +8,7 @@ import { 能力们, 默认公司权重 } from "./skill-score-rules";
  * 预览只有样子：示例数据写在下面，不读库、不写库、不建表、不进 AI。
  */
 export function 教练预览开着(): boolean {
-  return 企业版() && process.env.CRM_COACH_PREVIEW === "1";
+  return 有规矩("教练") && process.env.CRM_COACH_PREVIEW === "1";
 }
 
 export type 教练块键 = "bench" | "rec" | "lib" | "matrix";

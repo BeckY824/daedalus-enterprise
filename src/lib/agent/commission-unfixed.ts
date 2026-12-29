@@ -5,7 +5,7 @@ import type { 没算出来说明 } from "@/lib/pack-slots";
 import { 看得到的项目号 } from "./records-reply";
 import { prisma, defaultClient } from "../prisma";
 import { 限定的我 } from "../team-scope";
-import { 企业版 } from "../enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "../enterprise/org";
 import { 公海名打码 } from "../enterprise/phone-mask";
 import { 分段查 } from "../sql-chunk";
@@ -41,7 +41,7 @@ export async function 钱表收到项目(userId: string, 提成表: boolean): Pr
   const 我 = await 限定的我(defaultClient);
   const 本人 = 提成表 ? await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } }) : null;
   // 企业版提成一律按 能看提成 过（11-01 只认业务角色，账号管理员不再整张放行）；别的版本照旧老板看全部
-  if (我 === null && !(企业版() || 本人?.role !== "ADMIN")) return { ids: null, 看得到提成: [] };
+  if (我 === null && !(有规矩("财务") || 本人?.role !== "ADMIN")) return { ids: null, 看得到提成: [] };
   const 口 = await 开AI口(userId); // 别线公海项目的钱不给（T-0803）
   const 项目们 = await prisma.project.findMany({ where: 口.项目(), select: { id: true, ownerId: true, pooledAt: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true, entCommission: { select: { fixedMode: true, fixedAt: true, fixedOwnerId: true, fixedShares: true } } } });
   let 看得到 = 项目们;
@@ -87,7 +87,7 @@ function 问到的项目(where: Record<string, unknown>): Prisma.ProjectWhereInp
  * where = 编译出来的那份；另排 = 只因创建人看得到的项目这类要排掉的条件。没有要说的 = null
  */
 export async function 没算出来的提成(userId: string, 看得到提成: string[], where: Record<string, unknown>, 点了项目: boolean, 另排?: Prisma.ProjectWhereInput): Promise<没算出来说明 | null> {
-  if (!企业版() || !看得到提成.length) return null;
+  if (!有规矩("财务") || !看得到提成.length) return null;
   const 范围: Prisma.ProjectWhereInput[] = [
     ...问到的项目(where), ...(另排 ? [另排] : []),
     点了项目 ? { OR: [{ phase: "订单" }, { result: null }] } : { phase: "订单" },

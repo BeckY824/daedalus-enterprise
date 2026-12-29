@@ -5,10 +5,10 @@
  * 守卫：tests/contact-main-link-guard.test.ts，新增 contact.create 入口漏写会红。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 as 联系人挂靠开着 } from "./switch"; // 挂靠行只在企业版写
+import { 有规矩 } from "@/lib/house-rules"; // 挂靠行只在企业版写
 
 export async function 记主客户挂靠(tx: Pick<Prisma.TransactionClient, "contactCustomer">, contactId: string, customerId: string): Promise<void> {
-  if (!联系人挂靠开着()) return;
+  if (!有规矩("客户")) return;
   await tx.contactCustomer.upsert({ where: { contactId_customerId: { contactId, customerId } }, create: { contactId, customerId }, update: {} });
 }
 

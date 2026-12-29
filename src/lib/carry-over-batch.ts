@@ -3,7 +3,7 @@
  * 批量转 2000 位客户原来逐位各查各写，一个事务 3.8 万句、本机 12 秒、CI 36 秒，离 30 秒事务上限太近；这里一段 400 位一起读、一起写。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 卡点随项目换人, 挪认领, 转让接手理由 } from "@/lib/project/blocker";
 import { 重复待办随项目换人 } from "@/lib/enterprise/repeat-todo-owner";
@@ -29,7 +29,7 @@ export type 转项目行 = { id: string; name: string; customerId: string; owner
  */
 export async function 转这些项目(tx: Prisma.TransactionClient, 们: 转项目行[], 新: string, 操作人: string, 卡点跟着 = true, 痕说明: string | null = null): Promise<string[]> {
   if (!们.length) return [];
-  const 企 = 企业版();
+  const 企 = 有规矩("移交");
   const ids = 们.map((p) => p.id);
   for (const 段 of 分片(ids, 400)) await tx.project.updateMany({ where: { id: { in: 段 } }, data: { ...换负责人(新), ...(企 ? {} : { nextStepAt: null, nextStepText: null }) } });
   await 项目口.分到人补底价提醒(tx, ids); // E-797：订单项目新分到在职的人补发一次底价提醒（每项目最多一次）

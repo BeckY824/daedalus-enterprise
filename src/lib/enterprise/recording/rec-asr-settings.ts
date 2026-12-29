@@ -16,7 +16,7 @@ import { recordAudit, type Actor } from "@/lib/audit";
 import { getSetting, setSetting } from "@/lib/settings";
 import { defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
-import { 企业版 } from "../switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 能力 } from "@/lib/capability";
 import { 权限组织 } from "../org";
 import { 能改后台设置 } from "../permissions";
@@ -86,7 +86,7 @@ async function 概况of(me: 人): Promise<转写设置概况> {
 export const 不给看话 = "只有系统管理员能看语音转文字设置";
 /** 看状态：系统管理员拿概况；别的人回 403（界面不画这一块）；不是企业版回 null */
 export async function 读转写设置(me: 人): Promise<转写设置概况 | { ok: false; status: 403; error: string } | null> {
-  if (!企业版()) return null;
+  if (!有规矩("教练")) return null;
   if (!(await 能看(me))) return { ok: false, status: 403, error: 不给看话 };
   return 概况of(me);
 }
@@ -107,7 +107,7 @@ export async function 设沟通录音保留天(me: 人, 天: unknown, 确认段�
 
 /** 点评、沟通录音两个开关同一套：谁能改、打开前要什么、写设置、留痕 */
 async function 设开关(me: 人, 开: boolean, 键: string, 现开着: () => Promise<boolean>, 名: string, 要录音模块 = false): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "只有企业版能用" };
+  if (!有规矩("教练")) return { ok: false, error: "只有企业版能用" };
   if (开 && 要录音模块 && !能力("coach-recording") && (await 能改(me))) return { ok: false, error: "录音功能模块关着，先打开模块" };
   if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能改（切换视图时不能改）" };
   if (开 === (await 现开着())) return { ok: true, 概况: await 概况of(me) };
@@ -133,7 +133,7 @@ export async function 设沟通录音开关(me: 人, 开: boolean): Promise<结�
  * 走现有转写队列（状态改回「转写中」，转写钟接着做，同重试整理）；不新造队列。只在服务端判：能改后台设置、非切换视图、录音点评开着且通道配好
  */
 export async function 重试转写失败(me: 人): Promise<{ ok: true; 重试了: number; 跳过: number; 概况: 转写设置概况 } | { ok: false; error: string }> {
-  if (!企业版()) return { ok: false, error: "只有企业版能用" };
+  if (!有规矩("教练")) return { ok: false, error: "只有企业版能用" };
   if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能重试（切换视图时不能重试）" };
   const 用途们 = await 开着的用途();
   if (!用途们.length) return { ok: false, error: "录音点评还没打开" };
@@ -161,7 +161,7 @@ export async function 重试转写失败(me: 人): Promise<{ ok: true; 重试了
 }
 
 export async function 设大文件交法(me: 人, 交法: unknown): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "只有企业版能用" };
+  if (!有规矩("教练")) return { ok: false, error: "只有企业版能用" };
   if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能改（切换视图时不能改）" };
   if (!(大文件交法们 as readonly unknown[]).includes(交法)) return { ok: false, error: "没有这种交法" };
   if (交法 !== (await 读大文件交法())) {
@@ -197,7 +197,7 @@ async function 试一条路(通道: 转写通道, 音频: 交的音频, 等毫�
 
 /** 测试连接：两条路同时测，结果存起来（设置卡上显示「上次测试」）。opt 只给测试缩短等待 */
 export async function 测转写连接(me: 人, opt: { 等毫秒?: number; 间隔?: number } = {}): Promise<{ ok: true; 结果: 测试结果; 概况: 转写设置概况 } | { ok: false; error: string }> {
-  if (!企业版()) return { ok: false, error: "只有企业版能用" };
+  if (!有规矩("教练")) return { ok: false, error: "只有企业版能用" };
   if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能测（切换视图时不能测）" };
   const 通道 = await 选通道();
   if (!通道) return { ok: false, error: "服务器还没配腾讯云密钥（或者解不开），测不了" };

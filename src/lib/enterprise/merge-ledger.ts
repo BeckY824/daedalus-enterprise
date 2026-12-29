@@ -15,7 +15,7 @@ import type { PrismaClient } from "@/generated/prisma";
 import { 客户编号文字 } from "@/lib/customer-no";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
 import { 是系统管理员 } from "./permissions";
 import { 客户显名, 显名列 } from "./customer-title";
@@ -102,12 +102,12 @@ const 规整 = (s: string) => s.replace(/\s+/g, "").toLowerCase();
 const 客户idOf = (m: { kind: string; intoId: string }, 明: 明细) => (m.kind === 客户单 ? m.intoId : 字(明.客户));
 
 export async function 能看合并台账(me: 合并人): Promise<boolean> {
-  return 企业版() && 是系统管理员(me, await 权限组织());
+  return 有规矩("查重合并") && 是系统管理员(me, await 权限组织());
 }
 
 /** 列表和导出共用：按合并时间倒序，起止含两端；词按名字筛（名字在明细 JSON 里、客户名要现查，查完在这里筛） */
 export async function 读合并台账(db: 库, me: 合并人, 条件: 台账条件 | null | undefined): Promise<结果<{ 行们: 台账行[]; 截断: boolean }>> {
-  if (!企业版()) return { ok: false, error: "只有企业版有合并台账" };
+  if (!有规矩("查重合并")) return { ok: false, error: "只有企业版有合并台账" };
   if (!(await 能看合并台账(me))) return { ok: false, error: 只有系统管理员能看台账 };
   const 段 = 创建时间段(日(条件?.起) ?? undefined, 日(条件?.止) ?? undefined);
   const 词 = 规整(字(条件?.词)).slice(0, 60);

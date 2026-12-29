@@ -30,7 +30,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 露客户, 看得到的客户, 能改项目下一步时间 } from "@/lib/project/db";
 import { 能往项目记沟通, 能记售后回访, 售后客户, 按最近在跟排, 最近在跟们 } from "@/lib/project/follow-needs-project";
 import { 是交付 } from "@/lib/project/stage-dict";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 客户名下交付结清 } from "@/lib/project/after-sale";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
@@ -151,7 +151,7 @@ async function 带记序(去处: 跟进去处[], 项目们: { 行: 项目行 }[]
  */
 async function 售后去处(me: { id: string; role?: string }, customerId: string, 们: { 行: 项目行; 主: boolean }[], org: Awaited<ReturnType<typeof 权限组织>>, 给的?: 售后客户格): Promise<{ 能记: Set<string>; 补: 跟进去处[] }> {
   const 空 = { 能记: new Set<string>(), 补: [] };
-  if (!企业版() || !org) return 空;
+  if (!有规矩("跟进") || !org) return 空;
   const 交付 = 们.filter((x) => x.主 && 是交付(x.行.result));
   const 客 = 给的 ?? (交付.length ? await 售后客户(customerId) : null);
   if (!客 || 客.客户在公海) return 空;
@@ -181,7 +181,7 @@ async function 补进来的售后项目(me: { id: string; role?: string }, custo
  * 给了 客 就不再查客户那一句（客户页渲染手上有）
  */
 async function 本人售后项目(me: { id: string; role?: string }, customerId: string, 有: Set<string>, 给的?: 售后客户格): Promise<Map<string, string>> {
-  if (!企业版()) return new Map();
+  if (!有规矩("跟进")) return new Map();
   const [org, 客] = await Promise.all([权限组织(), 给的 ?? 售后客户(customerId)]);
   return new Map((await 补进来的售后项目(me, customerId, 有, org, 客)).map((p) => [p.id, p.name]));
 }

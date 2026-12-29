@@ -22,7 +22,7 @@ describe("7.2 引导视频", () => {
   it("引导卡只在 取引导视频 有值时才渲染入口，且不新增企业版 / 日期判断", () => {
     const s = readFileSync("src/components/guide/GuideCard.tsx", "utf8");
     expect(s).toMatch(/视频 && \(/);
-    expect(s).not.toMatch(/企业版\(\)|new Date|Date\.now/);
-    expect(readFileSync("src/lib/enterprise/guide-video.ts", "utf8")).not.toMatch(/企业版\(\)|new Date|Date\.now|20\d\d-\d\d-\d\d/);
+    expect(s).not.toMatch(/(?:企业版|有规矩)\(|new Date|Date\.now/);
+    expect(readFileSync("src/lib/enterprise/guide-video.ts", "utf8")).not.toMatch(/(?:企业版|有规矩)\(|new Date|Date\.now|20\d\d-\d\d-\d\d/);
   });
 });

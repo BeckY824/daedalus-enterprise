@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 金额 } from "@/lib/currency";
 import { dayjs } from "@/lib/utils";
 import { 记回款 as 记, 删回款 as 删, type 回款提交 } from "@/lib/project/payment-db";
@@ -38,7 +38,7 @@ export async function 记回款(projectId: string, x: 回款提交) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return 不是企业版;
+    if (!有规矩("财务")) return 不是企业版;
     const r = await 记(me, projectId, x);
     if (!r.ok) return r;
     await recordAudit({
@@ -107,7 +107,7 @@ export async function 删回款(paymentId: string) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return 不是企业版;
+    if (!有规矩("财务")) return 不是企业版;
     const r = await 删(me, paymentId);
     if (!r.ok) return r;
     await recordAudit({

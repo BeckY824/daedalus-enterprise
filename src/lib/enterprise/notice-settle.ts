@@ -7,7 +7,7 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { 分段查, 分段写 } from "@/lib/sql-chunk";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 合并行键前缀, 到期下一步了结 } from "./due-notice";
 import { calendarDay } from "@/lib/schedule-date";
 import { 看全部 } from "@/lib/team-scope";
@@ -17,7 +17,7 @@ import { 消息现况们, 查状态, 放回批段, 放回还等 } from "./notice
 export type 消息匹配 = { 键?: readonly string[]; 前缀?: readonly string[]; 人?: string };
 
 export async function 不连累(做: () => Promise<unknown>): Promise<void> {
-  if (!企业版()) return;
+  if (!有规矩("通知")) return;
   try {
     await 做();
   } catch (e) {

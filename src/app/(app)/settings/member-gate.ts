@@ -1,7 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { multiTenant } from "@/lib/tenant/context";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, 直属上级of, 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置, 是总管理, 只读角色 } from "@/lib/enterprise/permissions";
 
@@ -14,7 +14,7 @@ export function 托管版(): boolean {
 
 /** 能改设置：企业版只认业务角色（QA #9，11-01）= 总管理 director，勾了「不管设置」的不行；管理员 admin 能进来看、不能改。别的版本照旧账号 ADMIN */
 export async function 能改设置(me: { id: string; role: string }): Promise<boolean> {
-  if (企业版()) return 能改后台设置(me, await 权限组织());
+  if (有规矩("权限")) return 能改后台设置(me, await 权限组织());
   return me.role === "ADMIN";
 }
 
@@ -31,7 +31,7 @@ export async function requireAdmin() {
  * 11-03 起直属上级这一条不再跟「按组织看客户」开关走：办离职只是停用，名下数据原地不动，不多给谁看什么
  */
 export async function 能办离职(id: string) {
-  if (!企业版()) return requireAdmin();
+  if (!有规矩("权限")) return requireAdmin();
   const me = await requireUser();
   const org = await 权限组织();
   if (能改后台设置(me, org)) return requireAdmin();

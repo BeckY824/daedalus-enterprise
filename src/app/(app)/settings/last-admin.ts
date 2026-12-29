@@ -1,6 +1,6 @@
 /** 从 actions.ts 搬出（T-1056，只为它不再变长） */
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, 能管设置of, 有人能管设置 } from "@/lib/enterprise/org";
 
 /**
@@ -13,7 +13,7 @@ import { 读组织, 能管设置of, 有人能管设置 } from "@/lib/enterprise/
 export async function wouldLoseLastAdmin(targetId: string): Promise<boolean> {
   // 企业版只认业务角色（11-03 C4-6）：看的是能管设置的系统管理员（在职、是系统管理员——含设了线带标记的，P-判定-06——没勾「不管设置」），
   // 同组织架构页 org-actions.ts 的「还有总管」；账号 ADMIN 在企业版不多出权限，原来只看它，种子总管理是 SALES 就拦不住
-  if (企业版()) {
+  if (有规矩("权限")) {
     const org = await 读组织();
     return 能管设置of(org, targetId) && !有人能管设置(org, targetId);
   }

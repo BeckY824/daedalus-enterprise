@@ -17,7 +17,7 @@ import { recordAudit } from "@/lib/audit";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能管公海, 能恢复 } from "@/lib/enterprise/permissions";
 import { getBusiness } from "@/lib/business";
-import { 企业版 } from "@/lib/enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
+import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 看全部, 恢复写, 只读错误 } from "@/lib/team-scope";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 查完再写, 连着出错 } from "@/lib/check-then-write";
@@ -56,7 +56,7 @@ export type 没撤完的 = { 项目: string[]; 客户: string[] };
 const 只企业版项目模式 = { ok: false as const, error: "统一公海只在企业版项目模式里有" };
 
 async function 开着(): Promise<boolean> {
-  return 企业版() && (await getBusiness()).projectMode === true;
+  return 有规矩("公海") && (await getBusiness()).projectMode === true;
 }
 
 /** 参数规整：只认字符串 id，去重，最多 500 个（一页最多 100 行，留余量给以后批量） */
@@ -226,9 +226,9 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
   if (别线) return { ok: false, error: 别线 };
   const 规则 = await 生效组织规则();
   // 客户在客户公海里的会整包换客户负责人（P-公海-10）、客户还在市场手里的整体给这位销售（P-公海-11）：事务外先钉住老签约（没缺的就不写）
-  if (企业版()) await 钉住老签约();
-  const way = 企业版() ? await 分配方式叫法(0) : "";
-  const 查额 = 企业版() && !(await 不设配额开着()); // 恢复过的客户整包出公海计本月已分、查满额（E-666 七），设置事务外读好
+  if (有规矩("公海")) await 钉住老签约();
+  const way = 有规矩("公海") ? await 分配方式叫法(0) : "";
+  const 查额 = 有规矩("公海") && !(await 不设配额开着()); // 恢复过的客户整包出公海计本月已分、查满额（E-666 七），设置事务外读好
   const 冷却 = await 读冷却设置(); // E-926：冷却设置事务前读好
   await 刷新公司自定日(); // 恢复分配事务里记 slot 用同步取时段，公司日历事务前读好（restore-count.ts）
   // 一个事务分完（M-公海-18，11-10 用户定）：分不了的（被人领走、已结束、验证中……）各说各的原因、不拦别的；

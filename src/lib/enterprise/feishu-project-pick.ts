@@ -6,7 +6,7 @@
  * 不看真实今天：现在由调用方传。
  */
 import type { SessionUser } from "@/lib/auth";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 可记沟通项目们, 定沟通挂哪个项目, 沟通都不能记话 } from "@/lib/project/follow-needs-project";
 import { 看不到客户话 } from "@/lib/project/follow-needs-project-text";
 import { 这人公海记沟通话 } from "./pool-follow-reason";
@@ -43,7 +43,7 @@ export async function 飞书记不了话(我: { id: string; role?: string }, 客
 
 /** 这位客户上记沟通挂哪个项目：非企业版 / 取不到 = null（卡上不多说，照旧）。必须在发送人身份下调 */
 export async function 判项目(我: SessionUser, 客户id: string, 现在: number): Promise<项目判 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("飞书")) return null;
   const 们 = await 可记沟通项目们(我, 客户id);
   if (们.可记.length === 1) return { 种: "单个", 项目名: (await 名字打码器(我.id)).名(们.可记[0].name, 客户id), 项目id: 们.可记[0].id, 出卡于: 现在 };
   // 一个在推的都记不了、有能记售后回访的交付结清项目：只有 1 个也要人点，不自动挂（T-1381）

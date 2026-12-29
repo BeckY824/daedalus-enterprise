@@ -13,7 +13,7 @@ import { 收聊天文件, 改写粘贴聊天 } from "@/lib/ask-chat-file";
 import { 收公海页面筛选, 收客户页面筛选 } from "@/lib/ai-page-filters";
 import { AI文本输入错误 } from "@/lib/ai-input";
 import { 背调一次 } from "@/lib/research/stream";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { missingFields } from "@/lib/agent/proposals";
@@ -132,7 +132,7 @@ export async function POST(req: Request) {
               // 到进了计量模式（授权有效）才算：c2 没授权时不读设置、不扫名片卡
               const 名片免费 = async () => {
                 const 名片业务 = await getBusiness();
-                return 企业版() && 名片业务.projectMode === true && (Array.isArray(body.cards) ? 收名片卡们(body.cards, 名片业务) : 收名片卡们([body.card], 名片业务)).length > 0;
+                return 有规矩("麦麦") && 名片业务.projectMode === true && (Array.isArray(body.cards) ? 收名片卡们(body.cards, 名片业务) : 收名片卡们([body.card], 名片业务)).length > 0;
               };
               return 计量回执(
                 计量调用(
@@ -149,7 +149,7 @@ export async function POST(req: Request) {
                 只认企业版只用项目的家：别的版本带了 card 也照普通问题走。
                 2026-11-01：一次几张图（名片、微信截图）认出几个人 → cards 带几张；words 是销售发图时打的那句话，当数据进提示词
               */
-              const 企 = 企业版(), 卡们 = !企 || b.projectMode !== true ? [] : Array.isArray(body.cards) ? 收名片卡们(body.cards, b) : 收名片卡们([body.card], b);
+              const 企 = 有规矩("麦麦"), 卡们 = !企 || b.projectMode !== true ? [] : Array.isArray(body.cards) ? 收名片卡们(body.cards, b) : 收名片卡们([body.card], b);
               const 话 = typeof body.words === "string" ? body.words.trim().slice(0, 300) : "";
               const 名片 = 卡们.length ? 卡们 : null;
               const files = 名片 ? undefined : 收文件(body.files);

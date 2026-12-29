@@ -7,7 +7,7 @@
  *   - 看得到的项目才能切（读范围找不到回「不在了」）；不是企业版不开
  */
 import { 查完再写 } from "@/lib/check-then-write";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 是系统管理员, 只读角色, 只看的人, type 谁 } from "@/lib/enterprise/permissions";
@@ -30,7 +30,7 @@ type 结果 = { ok: true; 变了: boolean } | { ok: false; error: string };
 
 /** 标 / 取消「金额待核」：权限在这里判（服务端），界面只是不摆按钮；改项目和写操作日志同一个事务，日志没写上整笔回滚 */
 export async function 切金额待核(me: 谁 & { name: string }, projectId: string, 待核: boolean, 现在: Date = new Date()): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "金额待核只在企业版有" };
+  if (!有规矩("财务")) return { ok: false, error: "金额待核只在企业版有" };
   await 视图写拦("Project.amountPending");
   const org = await 权限组织();
   if (!能切金额待核(me, org)) return { ok: false, error: 待核话.不能切 };

@@ -18,7 +18,7 @@
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织, type 组织 } from "./org";
 import { 能删除, 是系统管理员, 只读角色, 只看的人 } from "./permissions";
 import { 交接中的客户, 离职交接中的项目 } from "./handover-db";
@@ -52,7 +52,7 @@ const 找负责人 = async (p: 项目行) => (p.awaitAssignAt || p.pooledAt ? �
 const 有值 = (v: unknown) => v !== null && v !== undefined && v !== "";
 
 async function 拦的原因(db: Tx | 库, p: 项目行 | null, 原: 客户行 | null, 目标: 客户行 | null, me: 合并人, org: 组织 | null, 现在: Date): Promise<string[]> {
-  if (!企业版()) return ["只有企业版能给项目换客户"];
+  if (!有规矩("移交")) return ["只有企业版能给项目换客户"];
   if (!p) return ["项目不存在或已删除，刷新看看"];
   if (!原 || !目标) return ["客户不存在或已删除，刷新看看"];
   if (原.id === 目标.id) return ["项目已经在这位客户名下，请选另一位客户"];
@@ -226,7 +226,7 @@ export const 撤销换客户秒 = 60;
  * 各再收一条「撤销了」（系统管理员代换后撤销，审查第二单）
  */
 export async function 撤销换客户(db: 库, logId: string, me: 合并人, 现在: Date = new Date()): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "只有企业版能给项目换客户" };
+  if (!有规矩("移交")) return { ok: false, error: "只有企业版能给项目换客户" };
   const org = await 权限组织();
   const 开 = await 客户状态自动();
   let 两家: [string, string] | null = null;

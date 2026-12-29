@@ -7,7 +7,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 没设业务角色, 只读角色, 只读话of } from "@/lib/enterprise/permissions";
 import { 选重复咨询待办, 审二次新建 } from "@/lib/enterprise/repeat-inquiry-v1";
@@ -18,7 +18,7 @@ type 结果 = { ok: true } | { ok: false; error: string };
 
 async function 进门() {
   const me = await requireUser();
-  if (!企业版()) return { 过: false as const, 错: "企业版才有重复咨询待办" };
+  if (!有规矩("查重合并")) return { 过: false as const, 错: "企业版才有重复咨询待办" };
   const org = await 权限组织();
   if (!org || 没设业务角色(org, me.id)) return { 过: false as const, 错: "你还没有业务角色，不能改数据，请找总管理设置" };
   if (只读角色(me, org)) return { 过: false as const, 错: 只读话of(me, org) };

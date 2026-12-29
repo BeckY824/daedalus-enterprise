@@ -1,7 +1,7 @@
 import { 名字打码页 } from "@/lib/enterprise/name-mask";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 只读角色, 只看的人, 只看某人话, 是教练 } from "@/lib/enterprise/permissions";
 import { 等我同意的合并申请, 我发起的合并申请, 等我确认的跨并申请, 我发起的跨并申请, 待确认的跨并申请们 } from "../merge-actions";
@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
  */
 async function MergeRequestsPage() {
   const me = await requireUser();
-  if (!企业版()) notFound();
+  if (!有规矩("查重合并")) notFound();
   const org = await 权限组织();
   if (!org) notFound();
   const 只读原因 = 只读角色(me, org) ? (是教练(me, org) ? 教练只读话 : 只读管理员话) : 只看的人(org, me.id) ? 只看某人话 : null;

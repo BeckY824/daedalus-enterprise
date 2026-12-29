@@ -17,7 +17,7 @@ import { 按区域分配of, type 分配方向 } from "./customer-region";
 import { 客户在市场手里 } from "./market-transfer";
 import { 暂不分配项目of } from "./cust-auto-assign";
 import { 客户默认分配方向 } from "./assign-direction-db";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 规则开着 } from "./rules";
 import { 挡分配方式 } from "./dict";
 import { 管理指定不限of, type 组织 } from "./org-core";
@@ -56,14 +56,14 @@ export async function 指定方向暂停灰显表(org: 组织): Promise<指定�
  * 对不上 = 回原因（新建方向不符话）；对得上 / 不用核 = null
  */
 export async function 新建指定方向挡(me: { id: string }, org: 组织, 负责人: string, 方向: string | null | undefined): Promise<string | null> {
-  if (!企业版() || 负责人 === me.id || !按区域分配of(org, me.id) || 管理指定不限of(org, me.id)) return null;
+  if (!有规矩("线索分配") || 负责人 === me.id || !按区域分配of(org, me.id) || 管理指定不限of(org, me.id)) return null;
   if (方向 !== "内贸" && 方向 !== "外贸") return null;
   return 按方向挑(await 指定方向候选表(org), 方向).includes(负责人) ? null : 新建方向不符话(方向);
 }
 
 /** 新线索向导「指定分配」负责人下拉按方向筛要的那张表：市场成员（不兼管理）才给，别人 = null（不按方向筛） */
 export async function 新建指定候选表(me: { id: string }, org: 组织): Promise<指定候选表 | null> {
-  return 企业版() && 按区域分配of(org, me.id) && !管理指定不限of(org, me.id) ? 指定方向候选表(org) : null;
+  return 有规矩("线索分配") && 按区域分配of(org, me.id) && !管理指定不限of(org, me.id) ? 指定方向候选表(org) : null;
 }
 
 /**
@@ -71,7 +71,7 @@ export async function 新建指定候选表(me: { id: string }, org: 组织): Pr
  * 且是「市场分配」（规则「线索分配」开着、自动分配方式可用，同 cust-auto-assign.ts 市场分配指定挡）。要 = 回那个项目 id
  */
 export async function 要按方向指定(me: { id: string; role: string }, org: 组织, c: { id: string; salesOwnerId: string; bizLine: string | null; pool: { customerId: string } | null }): Promise<string | null> {
-  if (!企业版() || !按区域分配of(org, me.id) || 管理指定不限of(org, me.id) || !客户在市场手里(org, c)) return null;
+  if (!有规矩("线索分配") || !按区域分配of(org, me.id) || 管理指定不限of(org, me.id) || !客户在市场手里(org, c)) return null;
   if (!(await 规则开着("线索分配")) || (await 挡分配方式(me, 1, true))) return null;
   return 暂不分配项目of(c);
 }

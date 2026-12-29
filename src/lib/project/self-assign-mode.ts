@@ -7,7 +7,7 @@
  * 事务里调（传 tx），只读；一次事务里要判很多条的传 记 复用（同一个建的人只读一遍组织）。服务端用，别在客户端 import
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 市场部门key, 市场成员key, 市场成员们, 规整市场部门 } from "@/lib/enterprise/market";
 import { 算市场 } from "@/lib/enterprise/assign-line";
@@ -32,7 +32,7 @@ export async function 建给自己的分配方式(db: 库, 建的人: string, �
   const 有 = 记?.get(建的人);
   if (有) return 有;
   let 出: string = 系统分配方式.个人自持;
-  if (企业版()) {
+  if (有规矩("线索分配")) {
     const org = await 读组织于(db);
     const 部门市场 = 市场成员们(org, await 读设的(db, 市场部门key), await 读设的(db, 市场成员key)).has(建的人);
     if (算市场(org.成员.get(建的人)?.角色们 ?? [], 部门市场)) 出 = await 分配方式叫法(3, db);

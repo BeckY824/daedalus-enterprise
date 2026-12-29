@@ -7,7 +7,7 @@ import { 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 读项目列表, 数待分配 } from "@/lib/project/list";
 import { 待分配筛 } from "@/lib/enterprise/await-assign-core";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 读组织, 权限组织 } from "@/lib/enterprise/org";
 import { 能管公海, 能新建 } from "@/lib/enterprise/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why";
@@ -42,9 +42,9 @@ async function 项目页未打码(me: SessionUser, 原: 项目页参数, 客户�
   // 地址栏 → 条件：和看板列底「再看」同一份（page-query.ts）
   const { sp, hl } = 项目页筛选(原);
   // 企业版：项目公海统一在 /pool（P7），?pool=1 的老链接（含页签、带 recycled 收回次数筛的）转过去，关键词带上
-  if (企业版() && sp.pool === "1") redirect(sp.keyword ? `/pool?${new URLSearchParams({ keyword: sp.keyword })}` : "/pool");
+  if (有规矩("项目") && sp.pool === "1") redirect(sp.keyword ? `/pool?${new URLSearchParams({ keyword: sp.keyword })}` : "/pool");
   // 企业版阶段筛到「线索」：分配入口也摆在项目列表（11-01 会议 §5），谁能分照新线索页（leads/page.tsx）同一个口径
-  const 筛线索 = 企业版() && sp.phase === "线索";
+  const 筛线索 = 有规矩("项目") && sp.phase === "线索";
   const 线索分配开着 = 筛线索 && (await 规则开着("线索分配"));
   const 能自动分配 = 线索分配开着 && 能分配(await 读组织(), me);
   /*
@@ -74,7 +74,7 @@ async function 项目页未打码(me: SessionUser, 原: 项目页参数, 客户�
   }
   const 赢单注 = 没填 ? <><UnsignedDateNote n={没填.没算} 暂按={没填.暂按} 链接={没填链接} />{转走 > 0 && <p className="chart-tip">{看不到的签约话(转走)}</p>}</> : null;
   const 三态点 = 客户页 ? await 看板口.看板三态点([...d.行, ...Object.values(d.每列 ?? {}).flat()]) : undefined;
-  return <ProjectsView 我id={me.id} 新建挡话={只看新建挡话(await 权限组织(), me.id)} 三态点={三态点} {...d} 存下一步={改项目下一步时间} 列={看板分列(d.行, 企业版() ? 字典of(true, d.出口叫法) : undefined, sp.phase, d.看板合计, d.每列)} 线索分配开着={线索分配开着} 能自动分配={能自动分配} 没开通自动={!自动分配能用()} 能分公海客户项目={能自动分配 && 能管公海(me, await 读组织())} 待交接={企业版() && !客户页 ? await 离职交接入口(me) : null} 高亮={typeof hl === "string" && hl ? hl : undefined} 客户页={!!客户页} 基址={落在?.基址} 标题={落在?.标题} 换回客户列表={!!落在?.换回客户列表} 项目视图={!!落在?.项目视图} 待分配={待分配} 能新建客户={!!落在?.能新建客户} 顶条={赢单注 ? (落在?.顶条 ? <>{落在.顶条}{赢单注}</> : 赢单注) : 落在?.顶条} 能新建={落在?.换回客户列表 ? !!落在.能新建客户 : 客户页 ? undefined : 能新建(me, await 权限组织())} />;
+  return <ProjectsView 我id={me.id} 新建挡话={只看新建挡话(await 权限组织(), me.id)} 三态点={三态点} {...d} 存下一步={改项目下一步时间} 列={看板分列(d.行, 有规矩("项目") ? 字典of(true, d.出口叫法) : undefined, sp.phase, d.看板合计, d.每列)} 线索分配开着={线索分配开着} 能自动分配={能自动分配} 没开通自动={!自动分配能用()} 能分公海客户项目={能自动分配 && 能管公海(me, await 读组织())} 待交接={有规矩("项目") && !客户页 ? await 离职交接入口(me) : null} 高亮={typeof hl === "string" && hl ? hl : undefined} 客户页={!!客户页} 基址={落在?.基址} 标题={落在?.标题} 换回客户列表={!!落在?.换回客户列表} 项目视图={!!落在?.项目视图} 待分配={待分配} 能新建客户={!!落在?.能新建客户} 顶条={赢单注 ? (落在?.顶条 ? <>{落在.顶条}{赢单注}</> : 赢单注) : 落在?.顶条} 能新建={落在?.换回客户列表 ? !!落在.能新建客户 : 客户页 ? undefined : 能新建(me, await 权限组织())} />;
 }
 
 export async function 项目页(...a: Parameters<typeof 项目页未打码>): ReturnType<typeof 项目页未打码> {

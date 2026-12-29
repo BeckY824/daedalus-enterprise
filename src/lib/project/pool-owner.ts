@@ -8,7 +8,7 @@
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import type { Prisma } from "@/generated/prisma";
 import { 请求内记住 } from "@/lib/request-memo";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 公海规则, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 看全部, 主题写 } from "@/lib/team-scope";
 import { 为空或不是我 } from "@/lib/enterprise/pool-prev-owner-where";
@@ -29,7 +29,7 @@ export const 公海无负责人 = "";
 
 /** 企业版、且规则要进公海清负责人 */
 export function 进公海清负责人(): boolean {
-  return 企业版() && 公海规则.进公海清负责人;
+  return 有规矩("公海") && 公海规则.进公海清负责人;
 }
 
 /** 项目进公海时 ownerId 改成什么：清负责人就是空串，不然照旧留着原来那位 */
@@ -47,7 +47,7 @@ type 组员快照 = { userId: string; roleId: string | null; inviteStatus: strin
  * 清之前把组员记进操作日志（一个项目一行，清组员快照），撤销放进公海时按它还原（撤回清掉的组员）
  */
 export async function 进公海清组员(tx: Pick<Prisma.TransactionClient, "projectMember" | "auditLog" | "user">, projectIds: string[], 操作人: string): Promise<void> {
-  if (!企业版() || !projectIds.length) return;
+  if (!有规矩("公海") || !projectIds.length) return;
   for (let i = 0; i < projectIds.length; i += 一批id数) {
     const 这批 = projectIds.slice(i, i + 一批id数);
     const 们 = await 看全部(() => tx.projectMember.findMany({ where: { projectId: { in: 这批 } }, select: { projectId: true, userId: true, roleId: true, inviteStatus: true, invitedById: true } }));
@@ -78,7 +78,7 @@ export const 进公海关主题动作 = "pool-close";
  * 撤销放进公海不重开（关了就关了，发起人要接着说就再发一条）。不是企业版不动
  */
 export async function 进公海关主题(tx: Pick<Prisma.TransactionClient, "entCoachTopic" | "entCoachRecording" | "auditLog" | "user">, projectIds: string[], 操作人: string, at: Date = new Date()): Promise<void> {
-  if (!企业版() || !projectIds.length) return;
+  if (!有规矩("公海") || !projectIds.length) return;
   await 放弃没发出的录音(tx, projectIds, at);
   if (!进公海自动关) return;
   for (let i = 0; i < projectIds.length; i += 一批id数) {
@@ -98,7 +98,7 @@ export async function 进公海关主题(tx: Pick<Prisma.TransactionClient, "ent
  * 删文件、给录的人发通知由清理一轮（rec-housekeep.ts）接着做。不看开关（关着也可能留着以前的草稿）
  */
 export async function 放弃没发出的录音(tx: Pick<Prisma.TransactionClient, "entCoachRecording">, projectIds: string[], at: Date = new Date()): Promise<void> {
-  if (!企业版() || !projectIds.length) return;
+  if (!有规矩("公海") || !projectIds.length) return;
   for (let i = 0; i < projectIds.length; i += 一批id数) {
     const 们 = await tx.entCoachRecording.findMany({
       where: { projectId: { in: projectIds.slice(i, i + 一批id数) }, ...没发出条件 },
@@ -119,7 +119,7 @@ export async function 放弃没发出的录音(tx: Pick<Prisma.TransactionClient
  * 已停用的、还回去的负责人自己不再进组；快照读不出来就不还。调用方在事务里、看全部 里调
  */
 export async function 还原清掉的组员(tx: Pick<Prisma.TransactionClient, "projectMember" | "auditLog" | "user">, projectId: string, 放回时间: Date, 负责人: string): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("公海")) return 0;
   const 快照行 = await tx.auditLog.findFirst({ where: { entity: "Project", entityId: projectId, action: 清组员快照, at: { gte: 放回时间 } }, orderBy: { at: "desc" }, select: { detail: true } });
   if (!快照行?.detail) return 0;
   let 组员: 组员快照[];
@@ -139,7 +139,7 @@ export async function 还原清掉的组员(tx: Pick<Prisma.TransactionClient, "
 
 /** 企业版、且规则不让历史负责人看公海里的这个项目 */
 export function 原负责人回避(): boolean {
-  return 企业版() && !公海规则.原负责人看得到公海项目;
+  return 有规矩("公海") && !公海规则.原负责人看得到公海项目;
 }
 
 type 读痕 = Pick<Prisma.TransactionClient, "projectNodeLog">;
@@ -259,7 +259,7 @@ export async function 进公海关待办(
   /** 客户整体进公海那一路传：客户随后自己关客户上的普通待办（进公海关客户待办），这里只关这个项目的 */
   只关点名 = false,
 ): Promise<number> {
-  if (!企业版() || !公海规则.进公海关原负责人待办 || !原) return 0;
+  if (!有规矩("公海") || !公海规则.进公海关原负责人待办 || !原) return 0;
   return 看全部(async () => {
     const c = await tx.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
     const 别的在推 = await tx.project.count({ where: { customerId: p.customerId, ownerId: 原, id: { not: p.id }, deletedAt: null, ...在推项目条件 } });

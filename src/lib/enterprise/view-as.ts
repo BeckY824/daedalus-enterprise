@@ -39,7 +39,7 @@ import { cache } from "react";
 import { SignJWT, jwtVerify } from "jose";
 import { readSecret } from "@/lib/secret";
 import { 全进程上下文 } from "@/lib/process-als";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图外部话, 视图只读话, 视图失效话 } from "./view-as-words";
 import { 是系统管理员of, type 组织 } from "./org-core";
 
@@ -54,7 +54,7 @@ export type 视图 = { 由: string; 谁: string };
 
 /** 这个部署开没开切换视图：企业版、而且没有 CRM_ENT_VIEW_AS=0（默认开）。关着时下面所有判断都当没有票 */
 export function 切换视图开着(): boolean {
-  return 企业版() && process.env.CRM_ENT_VIEW_AS !== "0";
+  return 有规矩("权限") && process.env.CRM_ENT_VIEW_AS !== "0";
 }
 
 /** 切换期间所有写被拒时那一句（code 同 lib/team-scope.ts 只读错误，not-there.ts 不在了() 原样回给界面） */

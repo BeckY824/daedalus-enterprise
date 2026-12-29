@@ -31,7 +31,7 @@ import type { Prisma } from "@/generated/prisma";
 import type { 规整好的沟通 } from "@/lib/project/wizard";
 import { 持有上限起点, 写前核上限, 整批或不做 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
 import { 是系统管理员of, 管理员类别们of, type 组织 } from "./org-core";
 import { 能分配线索, 不能当负责人话, 只读角色, 只读话of, 能看项目, 权限项目选, 带已加入 } from "./permissions";
@@ -156,7 +156,7 @@ async function 认存下的渠道(渠道: 未建线索记录["渠道"], 操作�
 /** 页面那一栏的数据（挂靠申请页 page.tsx 调）：看不到 = 管 null；市场同事自己交的另给一份 */
 export async function 读待补建栏(me: Pick<SessionUser, "id"> & { role?: string | null }): Promise<待补建栏> {
   const 空: 待补建栏 = { 管: null, 我交的: [] };
-  if (!企业版()) return 空;
+  if (!有规矩("查重合并")) return 空;
   const org = await 权限组织();
   if (!org) return 空;
   const 管人 = 是待补建管理人(org, me.id);
@@ -270,7 +270,7 @@ async function 写处理(tx: Pick<Prisma.TransactionClient, "entDupeHit">, a: �
 
 /** 门：企业版、有组织、不是只读角色 */
 async function 门(me: SessionUser): Promise<{ org: 组织 } | { ok: false; error: string }> {
-  if (!企业版()) return { ok: false, error: "企业版才有重复咨询待补建" };
+  if (!有规矩("查重合并")) return { ok: false, error: "企业版才有重复咨询待补建" };
   const org = await 权限组织();
   if (!org) return { ok: false, error: 不能处理待补建话 };
   if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };

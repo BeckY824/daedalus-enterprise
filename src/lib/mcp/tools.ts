@@ -3,7 +3,7 @@ import { 带号码出口 } from "@/lib/agent/tool-context";
 import { 只读SCHEMAS, type Schema } from "@/lib/agent/schemas";
 import { getBusiness } from "@/lib/business";
 import { 只用项目不给 } from "@/lib/agent/run";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 /**
  * 把 agent 的工具箱翻译成 MCP 的形。
@@ -38,7 +38,7 @@ export const MCP_TOOL_NAMES = Object.keys(只读SCHEMAS);
 
 /** 企业版只用项目时，老表的列表工具（线索、商机、合同）也不开出去：和应用里的 agent 同一张表（agent/run.ts） */
 export async function 只用项目(): Promise<boolean> {
-  return 企业版() && (await getBusiness()).projectMode === true;
+  return 有规矩("对外接口") && (await getBusiness()).projectMode === true;
 }
 const 开给 = (name: string, 只用: boolean) => MCP_TOOL_NAMES.includes(name) && !(只用 && 只用项目不给.includes(name));
 
@@ -60,7 +60,7 @@ export function 列工具(只用 = false): McpTool[] {
  */
 export async function 跑工具(name: string, args: Record<string, unknown>, who: { id: string; name: string }) {
   const b = await getBusiness();
-  if (!开给(name, 企业版() && b.projectMode === true)) throw new Error(`没有这个工具：${name}`);
+  if (!开给(name, 有规矩("对外接口") && b.projectMode === true)) throw new Error(`没有这个工具：${name}`);
   const tool = TOOL_MAP.get(name);
   if (!tool) throw new Error(`没有这个工具：${name}`);
   // 脱敏器同样要给（见 agent/run.ts 那段）：MCP 是第五个出口，别再漏一个。

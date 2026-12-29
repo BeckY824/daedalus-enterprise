@@ -8,7 +8,7 @@
  * 不是企业版一律不管（个人版、团队版照旧谁都能导入导出、新建时随便选负责人）。
  * 服务端动作和页面都从这里取，别各写一份。
  */
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 管理员类别, 权限组织 } from "./org";
 import { 是总管理, 只看的人, 只看某人话 } from "./permissions";
 
@@ -20,13 +20,13 @@ export async function 最高管理(me: 谁): Promise<boolean> {
 }
 
 export async function 能导入导出(me: 谁): Promise<boolean> {
-  return !企业版() || (await 最高管理(me));
+  return !有规矩("权限") || (await 最高管理(me));
 }
 
 /** 导入（含撤销导入）挡在哪，能 = null：先过 能导入导出；设了「只看某人」的只能看，不能导入（T-0929）。导出不归这里，照 能导入导出 */
 export async function 导入挡话(me: 谁): Promise<string | null> {
   if (!(await 能导入导出(me))) return 不能导入导出;
-  return 企业版() && 只看的人(await 权限组织(), me.id) ? 只看某人话 : null;
+  return 有规矩("权限") && 只看的人(await 权限组织(), me.id) ? 只看某人话 : null;
 }
 
 export async function 能导入(me: 谁): Promise<boolean> {
@@ -34,7 +34,7 @@ export async function 能导入(me: 谁): Promise<boolean> {
 }
 
 export async function 新建只给自己(me: 谁): Promise<boolean> {
-  return 企业版() && (await 管理员类别(me.id)) === null;
+  return 有规矩("权限") && (await 管理员类别(me.id)) === null;
 }
 
 export const 不能导入导出 = "导入、导出只有总管理能用";

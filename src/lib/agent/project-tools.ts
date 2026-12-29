@@ -38,7 +38,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 在推项目条件 } from "../project/active";
 import { 按最近在跟排, 最近在跟们, 能往项目记沟通, 能记售后回访, 售后客户 } from "../project/follow-needs-project";
 import { 是交付, 同名们 } from "../project/stage-dict";
-import { 企业版 } from "../enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 非别线公海客户条件 } from "../enterprise/pool-line-view"; import { 去默认钟点, 默认已过话 } from "./default-clock"; import { 开AI口 } from "../enterprise/pool-line-gate";
 import { 沟通不是组员话 } from "../project/follow-needs-project-text";
 import { 本轮点名 } from "./project-named";
@@ -78,7 +78,7 @@ export async function 找项目(ctx: ToolContext, a: Record<string, unknown>, �
     企业版记沟通、找到的都已结束但没有交付结清的（丢单、线索流失……）：补半句交付结清的可以记售后回访（11-25 复审 S4），免得以为结束了的一概记不了
   */
   const 交付话 = (全: 项目行[]) => {
-    if (!企业版()) return "";
+    if (!有规矩("麦麦")) return "";
     if (!全.some((p) => 是交付(p.result))) return 要卡点 ? "" : "；交付结清的可以记售后回访";
     return 要卡点 ? "；交付结清的不能加卡点，只能记售后回访（propose_project_followup）" : "；交付结清的只能记售后回访";
   };
@@ -498,7 +498,7 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
     售后回访（11-25，E-283，入口清单 #25）：只记沟通（不加卡点）时，交付结清的项目也进候选——我能在上面记售后回访的（同 能记售后回访），
     卡上带 售后回访: true（锁着标记、不要下一步），确认时 记项目沟通Action 带上标记
   */
-  const 带售后 = !要卡点 && 企业版();
+  const 带售后 = !要卡点 && 有规矩("麦麦");
   const 候选条件: Prisma.ProjectWhereInput = 带售后 ? { OR: [在推项目条件, { result: { in: 同名们("交付结清") } }] } : 在推项目条件;
   // 多取一些：排序、筛权限都在截断之前，最近改过的几个不能把最近在跟的挤出去
   const 找 = await 找项目(ctx, a, 候选条件, 要卡点, 候选上限 * 5);

@@ -14,7 +14,7 @@ import { 离职段 } from "./handover-db";
 import { 这条记了补位 } from "./invalid-makeup";
 import { 验证标题, 补验证待办 } from "./notice-verify-owner";
 import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 初判代判者, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "./org";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 公海入口 } from "./nav";
 import { 能改后台设置, 只读角色, 是销售角色 } from "./permissions";
@@ -42,7 +42,7 @@ export const 叫客 = (c: Parameters<typeof 客户显名>[0] & { pool?: unknown 
 const 叫公海 = (c: Parameters<typeof 客户显名>[0]) => 号码型名打码(客户显名(c));
 
 export async function 稳(名: string, 做: () => Promise<unknown>): Promise<void> {
-  if (!企业版()) return;
+  if (!有规矩("通知")) return;
   try {
     await 做();
   } catch (e) {

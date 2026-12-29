@@ -1,6 +1,6 @@
 import { PrismaClient } from "@/generated/prisma";
 import { 加上限定 } from "./team-scope";
-import { 企业版 } from "./enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 带等锁 } from "./sqlite-url";
 import { 日志档, 藏值 } from "./prisma-log-mask";
 
@@ -54,7 +54,7 @@ export class 只读通道错误 extends Error {
 
 /** 开着没：企业版、没写 CRM_READ_POOL=0、连的是本机 SQLite 文件。每次调用现读，改环境变量马上生效 */
 export function 读通道开着(): boolean {
-  if (!企业版() || process.env.CRM_READ_POOL === "0") return false;
+  if (!有规矩("权限") || process.env.CRM_READ_POOL === "0") return false;
   if (process.env.DESKTOP_LOCAL === "1" || process.env.MULTI_TENANT === "1") return false;
   return !!process.env.DATABASE_URL?.startsWith("file:");
 }

@@ -20,7 +20,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, 权限组织 } from "./org";
 import { 直属上级of, type 组织 } from "./org-core";
 import { notify } from "./notify";
@@ -104,7 +104,7 @@ export type 我的挂靠 = {
 
 /** 我申请过的（每条申请一行；同一客户重复点的不算） */
 export async function 我的挂靠申请(me: 谁): Promise<我的挂靠[]> {
-  if (!企业版()) return [];
+  if (!有规矩("客户")) return [];
   const 行们 = await prisma.entDupeHit.findMany({
     where: { ...申请, userId: me.id, status: { in: ["待处理", "已批准", "已拒绝", 挂靠进公海状态, 挂靠已取消状态] } },
     orderBy: { actionAt: "desc" },
@@ -133,7 +133,7 @@ export async function 我的挂靠申请(me: 谁): Promise<我的挂靠[]> {
  * 只发在职成员；客户名同「我的挂靠申请」：按客户名撞上的才写名字，按号码撞上的写撞的号码（打码）
  */
 export async function 进公海挂靠通知(customerIds: readonly string[]): Promise<void> {
-  if (!企业版() || !customerIds.length) return;
+  if (!有规矩("客户") || !customerIds.length) return;
   const 关的 = await prisma.entDupeHit.findMany({
     where: { ...申请, customerId: { in: [...new Set(customerIds)] }, status: 挂靠进公海状态, decidedAt: { gte: new Date(Date.now() - 小时毫秒) } },
     select: { id: true, userId: true, customerId: true, keyType: true, keyValue: true },
@@ -184,7 +184,7 @@ export function 挂靠下一位审批人(org: 组织, 现审批人: string | nul
  * 条件写（只认还待处理的），重跑不重复；超时转上级停了。回新关了几条
  */
 export async function 关闭未审完挂靠(): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("客户")) return 0;
   try {
     if (await 视图中跳过()) { 记夜扫没跑("挂靠审批"); return 0; }
     const 行们 = await prisma.entDupeHit.findMany({ where: { ...申请, status: "待处理" }, orderBy: { actionAt: "asc" }, take: 500 });
@@ -215,7 +215,7 @@ export async function 关闭未审完挂靠(): Promise<number> {
 
 /** 批准后申请人点开的只读卡（P-看-13）：只认申请人本人、已批准、客户没进公海没删。不让看 = null */
 export async function 读挂靠只读卡(me: 谁, 撞号id: string): Promise<客户只读卡 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("客户")) return null;
   const 行 = await prisma.entDupeHit.findUnique({ where: { id: 撞号id } });
   if (!行 || 行.userId !== me.id || 行.action !== 申请.action || 行.status !== "已批准") return null;
   // E-850：从批准时刻起按有效天数（默认 90，读配置）失效，到期不再开卡

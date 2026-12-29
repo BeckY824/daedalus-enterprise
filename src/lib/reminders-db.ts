@@ -4,7 +4,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读的我 } from "@/lib/team-scope";
 import { 今天界线, type 提醒项 } from "@/lib/reminders";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 在看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 进行中有下一步 } from "@/lib/project/next-step-time";
 
@@ -118,7 +118,7 @@ export async function 数角标(ownerId: string, 带通知: boolean, now = new D
 async function 一句数(ownerId: string, now: Date, 带通知: boolean): Promise<{ 逾期: number; 今天: number; 项目: number; 通知未读: number | undefined }> {
   const { 今天开始, 明天开始, 今天串 } = 今天界线(now);
   // 软删那层（enterprise/soft-delete-core.ts 去掉已删）：计划、待办挂的客户没进回收站。不是企业版、或在 看已删() 里，原来也不加
-  const 数项目 = 企业版();
+  const 数项目 = 有规矩("跟进");
   const 未删 = (表: string) => (数项目 && !在看已删() ? ` JOIN "Customer" c ON c.id = ${表}."customerId" AND c."deletedAt" IS NULL` : "");
   // Prisma 在 SQLite 里把 DateTime 存成毫秒数：参数也给毫秒数。空串的日历日当没有（同 算提醒()）
   const 开 = 今天开始.getTime(), 明 = 明天开始.getTime();
@@ -156,7 +156,7 @@ export async function 照数(ownerId: string, now: Date): Promise<{ 逾期: numb
   const { 今天开始, 明天开始 } = 今天界线(now);
   const 到期 = await 数本人到期(ownerId, now);
   // 项目下一步（T-0560）：和 一句数 同口径；带限定的 prisma 自己补范围与软删
-  const [e, f] = 企业版()
+  const [e, f] = 有规矩("跟进")
     ? await Promise.all([
         prisma.project.count({ where: { ...进行中有下一步, ownerId, customer: { pool: { is: null } }, nextStepAt: { lt: 今天开始 } } }),
         prisma.project.count({ where: { ...进行中有下一步, ownerId, customer: { pool: { is: null } }, nextStepAt: { gte: 今天开始, lt: 明天开始 } } }),

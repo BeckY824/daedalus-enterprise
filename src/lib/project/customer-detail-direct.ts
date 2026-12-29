@@ -1,7 +1,7 @@
 import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "../team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/enterprise/permissions";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
@@ -26,7 +26,7 @@ export const 项目页地址 = (id: string): string => `/projects/${encodeURICom
 export async function 项目链接们(me: 谁, ids: readonly (string | null | undefined)[]): Promise<Map<string, string>> {
   const 们 = [...new Set(ids.filter((x): x is string => !!x))];
   const 原 = new Map(们.map((id) => [id, 项目页地址(id)]));
-  if (!企业版() || !们.length) return 原;
+  if (!有规矩("项目") || !们.length) return 原;
   // 分段查（F-057）：公海页把「客户池并成一行」的客户名下全部项目都带进来，一位客户挂上千个项目时整串 in 过 SQLite 参数上限；
   // 带着限定层的否定条件（回避的公海项目 notIn、软删）Prisma 拆不了批，报 P2029，所以自己一段一段查
   const 行: Awaited<ReturnType<typeof 查项目一段>> = [];

@@ -15,7 +15,7 @@ import { 项目按必填走, 按必填走, 豁免节点必填, 节点推进管, 
 import { 是导入项目 } from "@/lib/project/imported-db";
 import { 负责人候选 } from "@/lib/owners";
 import { 对象的线, 只留同线 } from "@/lib/enterprise/owner-same-line-core";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们, 审批人看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view";
 import { 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
@@ -135,7 +135,7 @@ export type 项目详情载入 =
  * 详情 能看项目 只认业务角色、不过的——同样转到这一行，不落 404（兼销管按下属口径能进的照常进）（客户页带 hl 时给他画同一套项目页，customers/page.tsx）
  */
 async function 市场去向(me: SessionUser, p: 权限项目 & { id: string; name: string; ownerId: string; creatorId: string; pooledAt: Date | null }, 已加入: string[]): Promise<{ 种: "无" } | { 种: "转向"; 到: string } | null> {
-  if (!企业版()) return null;
+  if (!有规矩("项目")) return null;
   if (!(await 市场进不了详情(me.id, p.id, { ownerId: p.ownerId, pooledAt: p.pooledAt, creatorId: p.creatorId, 已加入 }))) {
     // 先按项目本身筛（自己建的、分给别人、没进组、不在公海，同 部门市场无市场角色该转向 前半），绝大多数打开不多读市场成员设置
     // 自己建的项目被合并走后留下的那个（并入名单里）也算自己建的，点进去同样转回列表那行
@@ -164,7 +164,7 @@ async function 市场去向(me: SessionUser, p: 权限项目 & { id: string; nam
  * 看得到客户（= 露 且 客户入口 详情）= 跳客户页项目页签；看不到客户的（只读卡、只露名字）= 留在项目页读整份
  */
 export async function 项目页去向(me: SessionUser, id: string): Promise<{ 种: "无" } | { 种: "转向"; 到: string } | { 种: "客户页"; 到: string } | { 种: "留" }> {
-  if (!企业版()) return { 种: "留" };
+  if (!有规矩("项目")) return { 种: "留" };
   const p = await prisma.project.findUnique({
     where: { id },
     // 能看项目 要的列同一份（权限项目选，含待分配本线放开 P-转-42 那几格）
@@ -230,7 +230,7 @@ async function 合同状态格(存: string | null) {
 }
 async function 备货物流格(p: { stockStatus: string | null; logisticsStatus: string | null; trackingNo: string | null }) {
   // 物流状态的选项和「已签收」认法用同一份行（页面字典，和客户页项目区预读的是一份）：不另查一句（客户详情查询条数上限）
-  const 行们 = 企业版() ? await 页面字典("projLogistics") : [];
+  const 行们 = 有规矩("项目") ? await 页面字典("projLogistics") : [];
   const 签收 = 已签收认法(行们);
   const 启用 = 可选名们(行们).filter((x) => x !== 其他项);
   const v = p.logisticsStatus;
@@ -293,7 +293,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     },
   });
   if (!p) return { 种: "无" };
-  if (企业版()) 预读页面字典(项目详情字典们);
+  if (有规矩("项目")) 预读页面字典(项目详情字典们);
   // 11-01 只认业务角色（lib/enterprise/permissions.ts）：企业版 org 一定读；没设业务角色的什么都看不到
   const org = await 权限组织();
   const 已加入 = p.members.filter((m) => m.inviteStatus === "JOINED").map((m) => m.userId);
@@ -303,11 +303,11 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 市场 = await 市场去向(me, p, 已加入);
   if (市场) return 市场;
   // 数据层（lib/team-scope.ts 看得到的项目）在「按组织看客户」开着时已经筛过；关着也按业务角色再挡一遍
-  if (企业版() && !能看项目(me, { ...p, 已加入, 离职交接自: await 读离职交接自(org, me.id, p) }, org)) return { 种: "无" };
+  if (有规矩("项目") && !能看项目(me, { ...p, 已加入, 离职交接自: await 读离职交接自(org, me.id, p) }, org)) return { 种: "无" };
   // 项目创建人只读视图（E-846）：只靠「自己建的」才进得来；不能改、不能转，看不到底价 / 金额 / 提成 / 客户名下别的项目 / 客户负责人和级别
   // 公海里本人放回的（E-857）：按公海可见范围他本来被回避挡着、靠创建人豁免才看得到的，同样走只读视图（金额、合同金额、可开票金额、必填差都不露）
-  const 放回人0 = 企业版() && p.pooledAt ? await 项目回避人含老数据(prisma, p) : null;
-  const 创建只读 = 企业版() && 创建人只读看(me, { ...p, 已加入 }, org, await 回避下靠创建人豁免(me, { pooledAt: p.pooledAt, creatorId: p.creatorId }, 放回人0));
+  const 放回人0 = 有规矩("项目") && p.pooledAt ? await 项目回避人含老数据(prisma, p) : null;
+  const 创建只读 = 有规矩("项目") && 创建人只读看(me, { ...p, 已加入 }, org, await 回避下靠创建人豁免(me, { pooledAt: p.pooledAt, creatorId: p.creatorId }, 放回人0));
   const 能改 = !创建只读 && 能管项目(me, p, org);
   const 有权转 = !创建只读 && 能转让项目(me, p, org), 客户拦 = 有权转 && !p.pooledAt ? 客户在公海项目不能转话(p.customer) : null, 能转 = 有权转 && !客户拦; // 客户拦：客户在公海，转给谁都被拒，灰着写服务端那句（T-0762）
   // 1213A：转让入口摆着的人（能管公海：销管、总管理）里转不了的（负责人是他的虚线下属 / 不在他管的线里）：按钮灰着、悬停说为什么，不等点了才报错（服务端 能转让项目 同一个判定照拦）
@@ -329,7 +329,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 合同后 = 钱遮 ? { contractAmount: p.contractAmount, contractCurrency: p.contractCurrency, currency: p.currency } : (await 改写合同列([{ id: p.id, contractAmount: p.contractAmount, contractCurrency: p.contractCurrency, currency: p.currency }]))[0]; // 钱遮 = 钱已清空，不去合同表取（多合同开着时合同表的数不能漏给遮着的人）
   // 客户那一格点了去哪（E①）：看得到客户 = 客户详情；只负责项目的人和实线上级 = 只读卡；只露名字的（比如虚线上级）= 文字，不链到一个报「没有找到」的页。
   // 创建人只读视图（E-846）也走只读卡的范围（客户资料、联系人姓名和职务，不给负责人 / 级别 / 状态）；公海项目 / 公海客户不开。露 的含义不变，只读卡不改限定层
-  const 客户入口 = !企业版() || (!创建只读 && 看得到客户.has(p.customerId)) ? "详情" as const
+  const 客户入口 = !有规矩("项目") || (!创建只读 && 看得到客户.has(p.customerId)) ? "详情" as const
     : (await 只读卡放行(me, { ...p, 已加入, 客户在公海: !!p.customer.pool }, org)) ? "只读卡" as const : "文字" as const;
   const [候选, 在职, 联系人们, 角色们, 类别们, 放回过, 规则, 概况] = await Promise.all([
     负责人候选(),
@@ -338,7 +338,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     角色字典(),
     异常类别字典(),
     // 历史负责人（企业版才显示）：放回过公海的人。单独查，不受上面节点变更只取 200 行的限
-    !企业版() ? [] : prisma.projectNodeLog.findMany({ where: { projectId: p.id, kind: "pool-release" }, orderBy: { at: "desc" }, select: { fromOwnerId: true, userId: true, reason: true } }),
+    !有规矩("项目") ? [] : prisma.projectNodeLog.findMany({ where: { projectId: p.id, kind: "pool-release" }, orderBy: { at: "desc" }, select: { fromOwnerId: true, userId: true, reason: true } }),
     生效组织规则(),
     不取留痕 ? 留痕概况(p.id, me.id) : null,
   ]);
@@ -352,7 +352,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 来源线索 = !p.sourceLeadId || !露资料 ? null
     : await prisma.lead.findUnique({ where: { id: p.sourceLeadId }, select: { name: true, convertedAt: true } }).then((l) => ({ name: l?.name ?? null, convertedAt: l?.convertedAt ? dayjs(l.convertedAt).format("YYYY-MM-DD") : null }));
   const 公海 = !!p.pooledAt;
-  const 企业 = 企业版();
+  const 企业 = 有规矩("项目");
   const 迁出其他费用 = 企业 && (await 项目页口.其他费用已迁出());
   // 领取跟服务端 领公海项目准备 同一把尺：能新建和领取 且 能领公海（渠道运营、市场管理、教练不摆、不灰）
   const 能领 = !企业 || (能新建和领取(me, org) && 能领公海(me, org));
@@ -654,11 +654,11 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ...(能记沟通 && !能改 && 露资料 && ((await 只读客户(defaultClient, p.customer)) || (await 客户事项挡(me, p.customerId))) ? { 联系人加不了: true as const } : {}), 可改沟通, 可删沟通, ...(本人候选.size ? { 服务器现在: 现在.toISOString() } : {}), 必填, ...财务挂, ...(导入订单豁免 ? { 导入订单豁免: true as const } : {}), 不给推, 不给推谁能推, 交付只在尾款, ...(结清拦 ? { 结清拦 } : {}), 能改节点: 节点能改, ...(企业 && !占位 && !公海 && 能改节点(me, p, org) && !改不了的话(权限!, ["商机阶段"]) ? { 可退到: 上一步节点(现, 字典, 规则.阶段.隐藏潜客培育 === true, 合同后) ?? undefined } : {}), ...(企业 && p.customer.pool ? { 客户在公海: true } : {}), 能转让: 能转, ...(转让不给 ? { 转让不给 } : {}),
     // 转给谁以后自己还看得到（11-03 A5-3）：总管理、上级转给下属照样能看，提示不说「看不到」，转完也不跳回列表。
     // 按转完的样子算：转让走 换负责人，同时清待分配（owner-write.ts）——不清的话本线管理靠「待分配放开」看得到，会误算成转给圈外的人也还能看（#392 审查）
-    ...(企业版() && 能转 && org && 原负责人在市场手里(org, p.ownerId) ? { 原是市场成员: true } : {}),
+    ...(有规矩("项目") && 能转 && org && 原负责人在市场手里(org, p.ownerId) ? { 原是市场成员: true } : {}),
     // 自己是创建人（E-846）：转给谁都还能只读看，不逐人列（逐个列 = 把全员 id 摆进受限详情页数据，哨兵不放行），只给一个「都能看」
-    ...(企业版() && 能转 && p.creatorId === me.id && 创建人算市场成员(org, me.id) ? { 转后都能看: true } : {}),
+    ...(有规矩("项目") && 能转 && p.creatorId === me.id && 创建人算市场成员(org, me.id) ? { 转后都能看: true } : {}),
     ...(钱遮 ? { 钱不给: true as const } : {}),
-    ...(企业版() && 能转 && !(p.creatorId === me.id && 创建人算市场成员(org, me.id)) ? { 转后还能看: 候选.filter((c) => 能看项目(me, { ...p, ...换负责人(c.id), 已加入 }, org)).map((c) => c.id) } : {}),
+    ...(有规矩("项目") && 能转 && !(p.creatorId === me.id && 创建人算市场成员(org, me.id)) ? { 转后还能看: 候选.filter((c) => 能看项目(me, { ...p, ...换负责人(c.id), 已加入 }, org)).map((c) => c.id) } : {}),
     能放公海: !公海 && 能放回公海(me, p, org) && (能进公海的阶段 as readonly string[]).includes(p.phase) && !(企业 && p.result), // 已结束的不能单独放回（X-70）
     // 企业版删项目：项目负责人本人或系统管理员（V3.5.1，进回收站）；别的版本照旧按 能改
     能删: 企业 ? 删入口 && !删除头.不出删除 : 能改, 删除设定: 删除头.删除设定, 在途删除: 删除头.在途删除,

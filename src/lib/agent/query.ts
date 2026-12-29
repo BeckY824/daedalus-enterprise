@@ -39,7 +39,7 @@ import {
   FOLLOW_RECORD_STATUSES,
 } from "../constants";
 import { 同名们, 后售培育名 } from "../project/stage-dict"; import { 步存名们, 步存名含, 步认不出话 } from "../project/lead-verify-words";
-import { 企业版 } from "../enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
+import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 项目画像项, 字典定义 } from "../enterprise/dict-kinds";
 import { 不算补建, 不进统计, 历史分析留痕人 } from "../project/system-created";
 import { 解JSON } from "./parse-json";
@@ -431,7 +431,7 @@ export type 表名 = keyof typeof 表们;
 export function 查询表(表: 表名, b?: BusinessConfig): { 模型: string; 名: string; 主键?: string; 字段: Record<string, 字段> } {
   const original = 表们[表];
   // T-0617：企业版「同事」表不给「系统角色」列（账号权限档 ADMIN / MANAGER / SALES 不是业务角色，模型拿它数「销售有几个人」会答成 41）；人数、角色一律走「组织成员」表的业务角色
-  const 企 = 企业版();
+  const 企 = 有规矩("麦麦");
   if (表 === "同事" && 企) { const { 角色: _系统角色, ...除角色 } = 表们.同事.字段; return { ...表们.同事, 字段: 除角色 }; }
   // T-0497：「隐藏结算底价」开着（销售底价关）= 提成表不给底价、定格底价和两个按底价算的比例（开关值走进程内缓存，同步读）
   if (表 === "提成" && 隐底价开着()) {
@@ -580,7 +580,7 @@ export function 认字段(表: 表名, v: unknown, b?: BusinessConfig): 字段 {
   const 组 = 字段同义组.find((g) => g.some((w) => w.toLowerCase() === s.toLowerCase()));
   const 同义 = 组 ? 对得上(组) : null;
   if (同义) return 同义;
-  const 企 = 企业版();
+  const 企 = 有规矩("麦麦");
   if (表 === "客户" && 企 && 组?.includes("电话"))
     throw 错(`企业版${表定义.名}没有电话，号码都记在联系人上：改查「联系人」表的「电话」，要${表定义.名}就带上关联「联系人.客户」`);
   if (表 === "同事" && 企 && /角色|权限|role/i.test(s))
@@ -1018,7 +1018,7 @@ function 条件成where(表: 表名, c: 条件, b?: BusinessConfig, 映射?: 名
         ] };
       }
       // 公海客户的号码型名字只认整号（E-772）。不在公海照旧包含；公海那一半的 id 由调用方按 用到的公海名字 取好。
-      if (企业版() && ((表 === "客户" && (列 === "name" || 列 === "shortName")) || (表 === "项目" && 列 === "name"))) {
+      if (有规矩("麦麦") && ((表 === "客户" && (列 === "name" || 列 === "shortName")) || (表 === "项目" && 列 === "name"))) {
         const 例外 = 映射?.公海名字?.get(公海名字键(表, 列, v)) ?? { 排除: [], 并入: [] };
         return { OR: [{ [列]: { contains: v }, ...排除id们(例外.排除) }, ...并入id们(例外.并入)] };
       }

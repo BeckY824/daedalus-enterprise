@@ -8,7 +8,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 import { 客户显名, 显名列 } from "./customer-title";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
@@ -16,7 +16,7 @@ type 库 = Prisma.TransactionClient | typeof prisma;
 
 /** 在公海里：回客户名，调用方拼提示；不在公海、客户不在了、不是企业版：回 null */
 export async function 公海客户要先领取(db: 库, customerId: string): Promise<{ 客户名: string } | null> {
-  if (!企业版()) return null;
+  if (!有规矩("公海")) return null;
   const 行 = await db.customerPool.findUnique({ where: { customerId }, select: { customer: { select: 显名列 } } });
   return 行 ? { 客户名: 号码型名打码(客户显名(行.customer)) } : null;
 }

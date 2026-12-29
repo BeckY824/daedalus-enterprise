@@ -17,7 +17,7 @@ import { 开票叫财务Provider } from "@/components/BackToList";
 import { businessTimeZone } from "@/lib/business-clock";
 import { 本地模式, 归属对不上, 读 as 读云端凭据 } from "@/lib/desktop/cloud";
 import { multiTenant } from "@/lib/tenant/context";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 手机底栏开关 } from "@/lib/enterprise/mobile-tabs";
 import ProfileSuggestLazy from "@/components/ProfileSuggestLazy";
@@ -118,7 +118,7 @@ export default async function AppLayout({
     只要几个数：在库里数（数角标，口径同 算提醒），企业版铃铛上的未读通知数一起数（以别人视图看时不摆），一句 SQL。
     数不出来（库锁着之类）只少一个角标，不把整页拖成错误页：记一笔，按 0 摆
   */
-  const 带通知 = 企业版() && !user.视图由;
+  const 带通知 = 有规矩("首页和外壳") && !user.视图由;
   /* Next 自己的控制流（动态渲染退出、重定向等）先原样抛回去，不当成「数不出来」吞掉（next/navigation unstable_rethrow） */
   const 角标 = 数角标(user.id, 带通知).catch((e: unknown) => {
     unstable_rethrow(e);
@@ -130,7 +130,7 @@ export default async function AppLayout({
     左栏「客户」右边的灰数（lib/pool-db.ts 客户总数）。企业版左栏不摆这个数（AppShell 10-30），也就不数：
     客户页要的页签数在客户页自己数（同一次渲染 cache() 只数一遍，谁先叫谁数）。别的版本照旧数、同样不等
   */
-  const 是企业版 = 企业版();
+  const 是企业版 = 有规矩("首页和外壳");
   const 客户数 = 是企业版
     ? undefined
     : 客户总数().catch((e: unknown) => {
@@ -236,12 +236,12 @@ export default async function AppLayout({
       <AiMeterProvider 初值={AI计次}>
       <原因手写Provider 门槛={是企业版 && 原因填写开着() ? await 读原因门槛() : null}>
       <ReceiveOffProvider 关着={await 自建会被拦(user.id)} 我={user.id} 话={await 自建提前话(user.id)}>
-      <ResearchEntryProvider value={背调有入口(process.env, 有AI) && (!企业版() || (await 客户背调开着() && 能首页背调(user, await 权限组织())))}>
+      <ResearchEntryProvider value={背调有入口(process.env, 有AI) && (!有规矩("首页和外壳") || (await 客户背调开着() && 能首页背调(user, await 权限组织())))}>
       {/* 记沟通时客户没有在推项目：「建一个培育项目」的两个动作（T-0763） */}
       <QuickNurtureProvider value={企项目 ? { 能建: 能一键建培育, 建: 一键建培育项目 } : null}>
       <条线范围Provider value={条线名}>
       <能导入Provider value={await 能导入(user)}>
-      <自动分配关Provider value={企业版() && !自动分配能用()}>
+      <自动分配关Provider value={有规矩("首页和外壳") && !自动分配能用()}>
       <列表默认列Provider value={列表默认列}>
       <UserPrefProvider value={偏好 && { 人: user.id, 视图中: !!正在视图, 值: 偏好, 存: 存我的偏好, 改常用: 改我的常用筛选 }}>
       <AppShell
@@ -293,16 +293,16 @@ export default async function AppLayout({
       {引导props && <GuideCard {...引导props} />}
       {弹接收提示 && <ReceiveNotice />}
       {/* 沟通保存后的「补画像」建议卡（D2）：项目详情、客户页记沟通都发信号，这里接、浮在右下；只企业版只用项目时挂 */}
-      {企业版() && business.projectMode === true && <ProfileSuggestLazy />}
+      {有规矩("首页和外壳") && business.projectMode === true && <ProfileSuggestLazy />}
       {/* 发过版了、这一页还是老的：顶上提示刷新（lib/stale-deploy.ts）。编号是这一次渲染时的，客户端只认第一次拿到的 */}
       <UpdateBanner 载入时={本次构建号()} />
       {/* 先出缓存、后台更新（PR-D）：切到客户 / 项目详情时问「变了没」，变了才后台刷新；客户列表走 60 秒兜底 */}
       <PageFreshness />
       {带通知 && <NoticeSeenListener />}
       {/* 录音面板挂在壳上（T-0905）：项目进公海、换项目，页面上那颗钮没了，没另存的录音还在 */}
-      {企业版() && <RecPanelHost 人={user.id} />}
+      {有规矩("首页和外壳") && <RecPanelHost 人={user.id} />}
       {/* 整页「打开」功能计数（15b-2）：企业版、非切换视图才记 */}
-      {企业版() && !user.视图由 && <PageOpenCount 人={user.id} />}
+      {有规矩("首页和外壳") && !user.视图由 && <PageOpenCount 人={user.id} />}
       {/* 企业版运行记录（28-⑤）：浏览器里没人接住的错报给服务器，每天出摘要（lib/telemetry/、scripts/telemetry-daily.mjs） */}
       {遥测开着() && <ErrorReporter />}
       </QuickNurtureProvider>

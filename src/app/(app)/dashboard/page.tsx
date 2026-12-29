@@ -19,7 +19,7 @@ import { 带币种, 签约合计 } from "@/lib/money-db";
 import { 数提醒, 数本人到期 } from "@/lib/reminders-db";
 import { 今天要跟句 } from "@/lib/follow-sentence";
 import { multiTenant } from "@/lib/tenant/context";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 标题产品名 } from "@/lib/enterprise/brand";
 import { 外壳口 } from "@/packs/shell-entries";
 import { 待回复客户of } from "@/lib/enterprise/reply-notice";
@@ -65,7 +65,7 @@ const 自己服务器 = () => !multiTenant();
 /** 首页摆不摆新建：角色被限、设了「只看某人」（T-0929）都不摆 */
 const 新建拦 = (user: { id: string; role: string }, org: Awaited<ReturnType<typeof 权限组织>>) => 被新建限角色拦(user, org) || !!只看的人(org, user.id);
 const 只看挡 = async (user: { id: string }) => (只看的人(await 权限组织(), user.id) ? 只看某人话 : undefined);
-const 去导入 = async (user: { id: string; role: string }) => 企业版() && !multiTenant() && (await 能导入导出(user));
+const 去导入 = async (user: { id: string; role: string }) => 有规矩("首页和外壳") && !multiTenant() && (await 能导入导出(user));
 /** 企业版首页输入框底下的示例：点了只填进输入框（kind "fill"），不直接发、不扣次数 */
 const 业务员示例: Suggestion[] = [
   { label: "今天该跟谁", question: "今天该跟谁", kind: "fill" },
@@ -103,22 +103,22 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
   const sp0 = await searchParams;
   const 对话 = sp0.c ? await 读对话(sp0.c) : null;
   // 企业版首页置顶「新分到你的线索，可以放弃（豁免）」（11-21）：只查本人、一批判（lead-giveup.ts 我能放弃的）；先发出去，和下面几样待办一起等（它从不抛）
-  const 能放弃P = 企业版() ? 我能放弃的(user) : Promise.resolve([]);
+  const 能放弃P = 有规矩("首页和外壳") ? 我能放弃的(user) : Promise.resolve([]);
   // 企业版首页待办「待分配新线索 N 条」（11-21，替原来一事一张的黄色大卡）：能分配的人按能分的业务线现数，和 /leads?f=await-assign 同一个条件；读不出来不挡首页
-  const 待分配 = 企业版() ? await 数待分配(user).catch((e) => { console.error("[待分配] 首页没数出来", e); return null; }) : null;
+  const 待分配 = 有规矩("首页和外壳") ? await 数待分配(user).catch((e) => { console.error("[待分配] 首页没数出来", e); return null; }) : null;
   // 企业版首页待办「待回复主题」（11-17，教练主题）：我负责的项目上等我回的
-  const 待回复主题原 = 企业版() ? await 外壳口.待回复主题of(user.id) : null;
+  const 待回复主题原 = 有规矩("首页和外壳") ? await 外壳口.待回复主题of(user.id) : null;
   // 企业版首页待办「待回复客户」（11-17，指定回复时间）：客户要求的联系时间快到了、还没记沟通的
-  const 待回复客户原 = 企业版() ? await 待回复客户of(user.id) : null;
+  const 待回复客户原 = 有规矩("首页和外壳") ? await 待回复客户of(user.id) : null;
   // 企业版首页一行「自动分配：前面约 N 条轮到你」（11-18）：参加自动分配的销售才有，首页加载时现算；算不出来不挡首页
-  const 轮到 = 企业版() ? await 我的轮到(await 读组织(), user.id).catch((e) => { console.error("[快轮到] 首页没算出来", e); return null; }) : null;
+  const 轮到 = 有规矩("首页和外壳") ? await 我的轮到(await 读组织(), user.id).catch((e) => { console.error("[快轮到] 首页没算出来", e); return null; }) : null;
   // 企业版首页待办「待我复核」（审核 11-18 节点 P2-3，P-线索-02 / 03）：和项目列表、客户页同一份数据（能拍板的人）；读不出来不挡首页
-  const [待复核原, 代判] = 企业版() ? await Promise.all([待我复核的(user).catch((e) => { console.error("[待我复核] 首页没读出来", e); return []; }), 我能代判的稳(user)]) : [[], { 们: [], 还有: false }];
+  const [待复核原, 代判] = 有规矩("首页和外壳") ? await Promise.all([待我复核的(user).catch((e) => { console.error("[待我复核] 首页没读出来", e); return []; }), 我能代判的稳(user)]) : [[], { 们: [], 还有: false }];
   const 待复核们 = 并代判(待复核原, 代判);
   const 待复核 = 待复核们.length || 代判.还有 ? <VerifyInbox 们={待复核们} 还有={代判.还有} 首页 /> : undefined;
   // 首页待办里去项目的（待回复主题 / 客户、新分到你的线索）：直接给项目页会跳去的地址，一次算（跳转优化 PR-A：不经过重定向那段空白；待复核的 待我复核的 自己带着）
   const 能放弃原 = await 能放弃P;
-  const 直达 = 企业版() ? await 项目链接们(user, [待回复主题原?.最早?.projectId, 待回复客户原?.最早?.projectId, ...能放弃原.map((x) => x.projectId)]).catch((e) => { console.error("[首页待办] 项目直达地址没算出来，照旧去项目页", e); return new Map<string, string>(); }) : new Map<string, string>();
+  const 直达 = 有规矩("首页和外壳") ? await 项目链接们(user, [待回复主题原?.最早?.projectId, 待回复客户原?.最早?.projectId, ...能放弃原.map((x) => x.projectId)]).catch((e) => { console.error("[首页待办] 项目直达地址没算出来，照旧去项目页", e); return new Map<string, string>(); }) : new Map<string, string>();
   const 给 = <T extends { projectId: string }>(x: T): T & { 项目去?: string } => (直达.has(x.projectId) ? { ...x, 项目去: 直达.get(x.projectId) } : x);
   const 待回复主题 = 待回复主题原?.最早 ? { ...待回复主题原, 最早: 给(待回复主题原.最早) } : 待回复主题原;
   const 待回复客户 = 待回复客户原?.最早 ? { ...待回复客户原, 最早: 给(待回复客户原.最早) } : 待回复客户原;
@@ -135,12 +135,12 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
   const 删除们 = await 读删除待办(user, await 权限组织(), new Date()).catch((e) => { console.error("[删除申请] 首页待办没读出来", e); return []; });
   // 名下「名称待补」的客户（T-1457）：按正在看的这个人现数，读不出来不挡首页
   const 待补 = 能力("dashboard") ? await 数待补名(user.id).catch((e) => { console.error("[名称待补] 首页没数出来", e); return 0; }) : 0;
-  const 放弃条 = 企业版() ? <><LineFixHomeTodo 数={错线数} /><DeleteRequestHomeTodo 们={删除们} /><LegacyTransferHomeTodo 们={划转们} /><ShareConfirmHomeTodo 们={共享待确认们} /><GiveUpHomeTodo 们={能放弃们} /><NameTodoHomeTodo 数={待补} 去={待补名列表} /></> : undefined;
+  const 放弃条 = 有规矩("首页和外壳") ? <><LineFixHomeTodo 数={错线数} /><DeleteRequestHomeTodo 们={删除们} /><LegacyTransferHomeTodo 们={划转们} /><ShareConfirmHomeTodo 们={共享待确认们} /><GiveUpHomeTodo 们={能放弃们} /><NameTodoHomeTodo 数={待补} 去={待补名列表} /></> : undefined;
   // 首页一行「名下 N 人超持有上限」（客户 11-29）：能管公海的管理角色才有，只读查询，读不出来不挡首页
   const 回收暂停 = await 我的回收暂停(user.id).catch((e) => { console.error("[回收次数] 首页提示没读出来", e); return null; });
   // 首页接收状态小框（T-0423）：按人停表总开关开着、且能接收线索的人才有；回收满暂停另有红点那一行，不重复画
   const 接收状态 = !回收暂停 && !(await 不能当负责人(user.id)) ? await 我的接收状态(user.id, new Date()).catch((e) => { console.error("[接收状态] 首页没读出来", e); return null; }) : null;
-  const 超上限们 = 企业版() ? await 名下超上限的人(user).catch((e) => { console.error("[超上限标记] 首页没读出来", e); return []; }) : [];
+  const 超上限们 = 有规矩("首页和外壳") ? await 名下超上限的人(user).catch((e) => { console.error("[超上限标记] 首页没读出来", e); return []; }) : [];
   // 提醒 ≥ 2 段收成一条摘要条（T-1092）
   const 话 = 提醒话们({ 删除: 删除们.length, 划转: 划转们.length, 共享: 共享待确认们.length, 放弃: 能放弃们.length, 待分配, 主题: 待回复主题, 客户: 待回复客户, 复核: 待复核们.length, 超上限: 超上限们.length, 待补 });
   // 企业版项目：首页是对话 + 右侧四张指标卡（10-29 首页改版），其余数据在「复盘」页
@@ -154,11 +154,11 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
     const 学员数 = await 客户总数();
     if (学员数 === 0 && (await 数线索(只用项目)) === 0) {
       // StartCard 自带那句「欢迎使用 <产品名>」，这里不再叠一个页头
-      return <StartCard 自己服务器={自己服务器()} 去导入={await 去导入(user)} 只看挡话={await 只看挡(user)} 企业版={企业版()} 能新建={!新建拦(user, await 权限组织())} 产品名={标题产品名() ?? undefined} />;
+      return <StartCard 自己服务器={自己服务器()} 去导入={await 去导入(user)} 只看挡话={await 只看挡(user)} 企业版={有规矩("首页和外壳")} 能新建={!新建拦(user, await 权限组织())} 产品名={标题产品名() ?? undefined} />;
     }
     // 老的数据看板（Board / DashboardView）10-28 删了：企业版只用项目，没配 AI 的首页一律是这一屏
     // 「去设置里配 AI」那个按钮：能改后台设置的人才摆（企业版 = 总管理，11-01 只认业务角色）
-    return <NoAiHome 企业版={企业版()} 管理员={企业版() ? 能改后台设置(user, await 权限组织()) : user.role === "ADMIN"} 能新建={!新建拦(user, await 权限组织())} 找谁={企业版() ? "总管理" : "管理员"} 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 轮到={轮到} 待复核={待复核} 放弃条={放弃条} 超上限们={超上限们} 回收暂停={回收暂停} 接收状态={接收状态} 提醒话们={话} />;
+    return <NoAiHome 企业版={有规矩("首页和外壳")} 管理员={有规矩("首页和外壳") ? 能改后台设置(user, await 权限组织()) : user.role === "ADMIN"} 能新建={!新建拦(user, await 权限组织())} 找谁={有规矩("首页和外壳") ? "总管理" : "管理员"} 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 轮到={轮到} 待复核={待复核} 放弃条={放弃条} 超上限们={超上限们} 回收暂停={回收暂停} 接收状态={接收状态} 提醒话们={话} />;
   }
 
   if (只用项目) {
@@ -168,7 +168,7 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
       空库判断要的几个 count、新线索卡要的渠道名和「下一步必填」
     */
     // 企业版：卡上分配方式、项目负责人和「新建项目」同一套（11-04 用户：首页录入要和新建项目 / 新建客户一致）
-    const 企 = 企业版();
+    const 企 = 有规矩("首页和外壳");
     const [models, 学员数, 线索数, myPlans, 没做完的待办, 卡, 新线索, 待办到期] = await Promise.all([
       listModelOptions(),
       客户总数(),
@@ -308,7 +308,7 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
       /* 一条业务数据都没有：首页换成一张「开始」卡，不摆信号也不摆指标 */
       自己服务器={自己服务器()}
       去导入={await 去导入(user)} 只看挡话={await 只看挡(user)}
-      企业版={企业版()}
+      企业版={有规矩("首页和外壳")}
       能新建={!新建拦(user, await 权限组织())}
       产品名={标题产品名() ?? undefined}
       空库={学员数 === 0 && 线索数 === 0 && mine.total === 0 && myPlans === 0 && 没做完的待办 === 0}

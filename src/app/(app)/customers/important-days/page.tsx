@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 名字打码页 } from "@/lib/enterprise/name-mask";
 import { 通知里的客户名 } from "@/lib/enterprise/notice-mask";
 import { 过生日的 } from "@/lib/enterprise/important-days";
@@ -15,7 +15,7 @@ const 列 = (v: string | string[] | undefined) => (v === undefined ? [] : [v].fl
 /** 重要日子提醒点进来的页（T-0754）：联系人按看的人现在名下的客户现查，转走的、进公海的不露名 */
 async function ImportantDaysPage({ searchParams }: { searchParams: Promise<{ e?: string | string[]; b?: string | string[] }> }) {
   const me = await requireUser();
-  if (!企业版()) notFound();
+  if (!有规矩("导入")) notFound();
   const q = await searchParams;
   const 事们 = 列(q.e).flatMap((x) => (是日期(x.slice(0, 10)) && x[10] === "_" ? [{ 日: x.slice(0, 10), 名: x.slice(11, 41) }] : []));
   const 日们 = 列(q.b).filter(是日期);

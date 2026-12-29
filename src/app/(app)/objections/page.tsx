@@ -2,7 +2,7 @@ import { 名字打码页 } from "@/lib/enterprise/name-mask";
 import { notFound } from "next/navigation";
 import { beijingWallIso } from "@/lib/business-clock";
 import { requireUser } from "@/lib/auth";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 我的异议 } from "@/lib/enterprise/objection";
 import { 异议期天数, 异议理由上限, 裁定说明上限 } from "@/lib/enterprise/objection-core";
 import { 待我裁定, 待手工退回们, 全部待裁定, 特殊裁定台账 } from "@/lib/enterprise/objection-judge";
@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
  */
 async function ObjectionsPage({ searchParams }: { searchParams: Promise<{ o?: string; j?: string; tab?: string; month?: string }> }) {
   const me = await requireUser();
-  if (!企业版()) notFound();
+  if (!有规矩("教练")) notFound();
   const { o, j, tab, month } = await searchParams;
   const { 能提, 已提 } = await 我的异议(me.id);
   const 待裁 = await 待我裁定(me.id);

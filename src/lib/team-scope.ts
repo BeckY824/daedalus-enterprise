@@ -42,7 +42,7 @@ import { Prisma, type PrismaClient } from "@/generated/prisma";
 import { 读 as 读云端凭据 } from "./desktop/cloud";
 import { 团队身份id } from "./desktop/me";
 import { 互看可加, 范围父表 } from "./sync/scope-policy";
-import { 企业版 } from "./enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 打码名把关, 带着事务 } from "./enterprise/name-restore"; import { 分片 } from "./sql-chunk";
 import { 去掉已删, 去掉待确认, 在看已删 } from "./enterprise/soft-delete-core";
 import { 市场相关客户 } from "./enterprise/market";
@@ -215,7 +215,7 @@ async function 只读拦(db: PrismaClient, model?: string, args?: unknown): Prom
  * 不是企业版网页（桌面端、团队版）没有这个角色
  */
 async function 只读的话(db: PrismaClient): Promise<string | undefined> {
-  if (process.env.DESKTOP_LOCAL === "1" || !企业版()) return undefined;
+  if (process.env.DESKTOP_LOCAL === "1" || !有规矩("权限")) return undefined;
   return (await (await import("./enterprise/visibility")).企业版范围(db))?.只读;
 }
 
@@ -518,7 +518,7 @@ export async function 只读身份中(db: PrismaClient): Promise<boolean> {
 export async function 现在的限定(db: PrismaClient): Promise<限定> {
   if (不限.getStore()) return 不限定;
   if (process.env.DESKTOP_LOCAL !== "1") {
-    if (!企业版()) return 不限定;
+    if (!有规矩("权限")) return 不限定;
     return (await (await import("./enterprise/visibility")).企业版范围(db)) ?? 不限定;
   }
   // 文件丢失不能等缓存到期，更不能把「认不出我」解释成老板。
@@ -604,7 +604,7 @@ export const 组员的客户 = (我: string | { in: string[] }) => ({ projects: 
  * 公海这条留着给「公海」页签；个人列表、「我的客户」另外排掉公海（customers/query.ts）
  */
 export const 可见客户 = (我: 谁, 不在公海 = false): Record<string, unknown> => {
-  const 或: Record<string, unknown>[] = [{ salesOwnerId: 等于(我) }, ...(企业版() ? [] : [{ channelOwnerId: 等于(我) }]), ...(不在公海 ? [] : [{ pool: { isNot: null } }])];
+  const 或: Record<string, unknown>[] = [{ salesOwnerId: 等于(我) }, ...(有规矩("权限") ? [] : [{ channelOwnerId: 等于(我) }]), ...(不在公海 ? [] : [{ pool: { isNot: null } }])];
   return 或.length === 1 ? 或[0] : { OR: 或 };
 };
 
@@ -628,7 +628,7 @@ export function 限在非公海(w: unknown): boolean {
 export function 看得到(c: { salesOwnerId: string | null; channelOwnerId?: string | null; pool?: unknown }, 我: 谁 | null): boolean {
   if (!我) return true;
   const 是 = (x: string | null | undefined) => !!x && (typeof 我 === "string" ? x === 我 : 我.includes(x));
-  return 是(c.salesOwnerId) || (!企业版() && 是(c.channelOwnerId)) || !!c.pool;
+  return 是(c.salesOwnerId) || (!有规矩("权限") && 是(c.channelOwnerId)) || !!c.pool;
 }
 
 /**
@@ -669,10 +669,10 @@ export function 限定条件(model: string, 谁们: 谁, 互看读 = false, 市�
   const 按人: Record<string, unknown>[] = 市场?.length || 停用建?.length ? [可见客户(谁们, 去公海), 市场相关客户(市场 ?? [], 市场并入, 停用建)] : [可见客户(谁们, 去公海)];
   // 企业版项目组员（V3.5.1）：加入的项目级联——读时项目挂的客户（和下面的联系人、沟通……）跟着看得到；写照旧只按 我（不传 组员）。
   // 名单是算好的编号；过上限（null）退回子查询；空名单不加
-  if (企业版() && 组员 === null) 按人.push(组员的客户(组员人));
-  else if (企业版() && 组员?.length) 按人.push({ id: { in: 组员 } });
+  if (有规矩("权限") && 组员 === null) 按人.push(组员的客户(组员人));
+  else if (有规矩("权限") && 组员?.length) 按人.push({ id: { in: 组员 } });
   // 条线总管理（P-看-18）：名下有本线建的项目的客户，只读；名单过上限退回关联子查询
-  if (企业版() && 条线建的) {
+  if (有规矩("权限") && 条线建的) {
     if (条线建的.客户 === null) 按人.push(条线建的.客户条件);
     else if (条线建的.客户.length) 按人.push({ id: { in: 条线建的.客户 } });
   }
@@ -682,7 +682,7 @@ export function 限定条件(model: string, 谁们: 谁, 互看读 = false, 市�
   const 避项 = 回避 ? 回避项目条件(回避) : null;
   const 客户 = 避客 ? { AND: [原客户, 避客] } : 原客户;
   // 创建人只读（E-602）：只并进客户、联系人、客户档案这几张；沟通、计划、线索、合同不放开（创建人不看别人的过程数据）。创建的客户不在公海、不是回避的，不过 避客
-  const 创建段 = 企业版() && 创建人客户 ? (创建人客户.名单 === null ? 创建人客户条件(创建人客户) : 创建人客户.名单.length ? { id: { in: 创建人客户.名单 } } : null) : null;
+  const 创建段 = 有规矩("权限") && 创建人客户 ? (创建人客户.名单 === null ? 创建人客户条件(创建人客户) : 创建人客户.名单.length ? { id: { in: 创建人客户.名单 } } : null) : null;
   const 带创建 = 创建段 ? { OR: [客户, 创建段] } : 客户;
   // 卡点那一支「看得到这位客户的」：教练那部分只按项目的负责人判（负责人在名单里的项目另有 ownerId 那支），名单里的人的客户不再连带放开别的项目上的卡点
   const 卡点客户 = () => (去教练 ? 限定条件("Customer", 去教练, 互看读, 市场, 按线, 回避, 组员, 市场全看, false, undefined, 本人, 条线建的, 市场并入, 市场并入项目, 停用建, 创建人客户, 读创建人) ?? 带创建 : 带创建);
@@ -844,7 +844,7 @@ export function 只回避条件(model: string, 避: 公海回避, 不在公海 =
 function 看得到的项目(我: string | { in: string[] }, 客户: Record<string, unknown>, 市场?: readonly string[], 按线?: 按线读, 避项?: Record<string, unknown> | null, 市场全看?: readonly string[], 待分配放开?: Record<string, unknown>, 组员人: string | { in: string[] } = 我, 条线建的?: 条线建的读, 并入项目?: readonly string[], 停用建?: readonly string[], 读创建人 = false, 教练?: { 名单: readonly string[]; 加: readonly string[]; 减: readonly string[] }) {
   // 自己建的（E-846，不分角色）只在读里有：写（改、删）不带，创建人只读
   if (按线) return { OR: [项目在公海, { members: { some: { userId: 按线.本人, inviteStatus: "JOINED" } } }, 按线.项目, ...(读创建人 ? [{ creatorId: 组员人 }] : [])] };
-  if (企业版()) {
+  if (有规矩("权限")) {
     // 11-01 只认业务角色（lib/enterprise/permissions.ts 能看项目）：企业版项目不再跟客户走——
     // 负责人是自己（或实线 / 虚线下属，范围已按业务线筛过）、在公海、自己点了同意进的组（只认本人，11-24 ②：下属进组的同 详情不露）；市场成员看自己负责的、
     // 自己建的且负责人不为空（不在公海）的项目（只读，11-04 用户定：市场成员 = 自身为创建人且负责人不为空的数据）。
@@ -1018,34 +1018,34 @@ export function 加上限定(db: PrismaClient): PrismaClient {
       // 裸 SQL 绕得过模型层：切换视图期间 $executeRaw* 一律拒，$queryRaw* 原文会写库的也拒（M-权限-08）
       // 管理员（admin）只读也在这一层拦（只读拦）
       async $executeRaw({ args, query }) {
-        if (企业版()) await 视图拦("$executeRaw");
-        if (企业版()) await 只读拦(db);
+        if (有规矩("权限")) await 视图拦("$executeRaw");
+        if (有规矩("权限")) await 只读拦(db);
         return 写着(() => query(args));
       },
       async $executeRawUnsafe({ args, query }) {
-        if (企业版()) await 视图拦("$executeRawUnsafe");
-        if (企业版()) await 只读拦(db);
+        if (有规矩("权限")) await 视图拦("$executeRawUnsafe");
+        if (有规矩("权限")) await 只读拦(db);
         return 写着(() => query(args));
       },
       async $queryRaw({ args, query }) {
         const 写 = 会写库的SQL(原文SQL(args));
-        if (企业版() && 写) await 视图拦("$queryRaw");
-        if (企业版() && 写) await 只读拦(db);
+        if (有规矩("权限") && 写) await 视图拦("$queryRaw");
+        if (有规矩("权限") && 写) await 只读拦(db);
         return 写 ? 写着(() => query(args)) : query(args);
       },
       async $queryRawUnsafe({ args, query }) {
         const 写 = 会写库的SQL(原文SQL(args));
-        if (企业版() && 写) await 视图拦("$queryRawUnsafe");
-        if (企业版() && 写) await 只读拦(db);
+        if (有规矩("权限") && 写) await 视图拦("$queryRawUnsafe");
+        if (有规矩("权限") && 写) await 只读拦(db);
         return 写 ? 写着(() => query(args)) : query(args);
       },
       $allModels: {
         async $allOperations({ model, operation, args: 交来的, query }) {
           let 原参数 = await 打码名把关(db, !!事务里.getStore(), 看全部, model, operation, 交来的); // 打了码的名字不落库（T-1099）
           // 企业版切换视图（M-权限-08）：总管理员以别人的视图查看期间，服务端一律只读
-          if (写操作.has(operation) && 企业版()) await 视图拦(`${model}.${operation}`);
+          if (写操作.has(operation) && 有规矩("权限")) await 视图拦(`${model}.${operation}`);
           // 企业版管理员（admin，11-01）：看全部、任何写都拒——客户、项目、线索、沟通、待办、卡点、设置、分配、删除、导入都走这里
-          if (写操作.has(operation) && 企业版()) await 只读拦(db, model, 原参数);
+          if (写操作.has(operation) && 有规矩("权限")) await 只读拦(db, model, 原参数);
           const 财务段 = 写操作.has(operation) ? 财务段中() : undefined;
           if (财务段) 原参数 = 核财务板块写段(财务段, model, operation, 原参数, { 别的放行: 只读也能写.has(model) || (model === "EntReasonClass" && !!原因登记写这段.getStore()) || !!系统写这段.getStore() || 钱写放行(model) || (model === "EntProjectContract" && !!合同写这段.getStore()) || 核对账放行(model), 拒: () => { throw new 只读错误(段外话); }, 并限定 });
           if (写操作.has(operation)) { const 教练状态 = 教练建这笔.getStore(); if (教练状态) 核教练建事务的写(model, operation, 原参数, 教练状态); }
@@ -1053,7 +1053,7 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           // 写库版本前后各加一次（公海分组计数的短时缓存认它作废，enterprise/pool-count-cache.ts）：写着的时候开始读、读到旧数的那份也作废
           if (写操作.has(operation)) 记一次写库(model);
           // 企业版软删（P9）：回收站里的统一滤掉，比业务员范围先算（老板也看不到删了的，除非在 看已删() 里）
-          const args = (企业版() ? (!在看已删() ? 去掉已删(model, operation, 原参数) : 去掉待确认(model, operation, 原参数)) : 原参数) as typeof 原参数;
+          const args = (有规矩("权限") ? (!在看已删() ? 去掉已删(model, operation, 原参数) : 去掉待确认(model, operation, 原参数)) : 原参数) as typeof 原参数;
           const { 我, 互看, 别人的, 虚线客户, 教练, 教练已入组客户, 读, 全拦, 话, 线索全看, 线索圈, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 停用建, 创建人客户, 创建人读, 教练名单, 教练结项, 全空 } = await 现在的限定(db);
           if (全空) {
             const a = 限定关联(model, (args ?? {}) as 查询参数, 全空条件);

@@ -15,7 +15,6 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { dayjs } from "@/lib/utils";
 import { 客户筛选条件, 在看子集 } from "@/app/(app)/customers/query";
-import { 企业版 } from "../enterprise/switch";
 import { 范围身份 } from "../enterprise/customer-scope-server";
 import { 生效客户范围 } from "../enterprise/customer-scope";
 import { 读公海页筛, 公海页读参 } from "@/app/(app)/pool/filters";

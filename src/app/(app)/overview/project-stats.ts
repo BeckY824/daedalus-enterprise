@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { 成员选项 } from "@/lib/utils";
 import { 一段合计, 线索瀑布, 现状转商机数 } from "@/lib/review/metrics";
 import { 阶段们, 字典of, 本套位置, 结局们of, 是交付, type 阶段, type 阶段字典 } from "@/lib/project/nodes";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 是我放回的公海项目条件 } from "@/lib/project/pool-owner"; import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 import type { Prisma } from "@/generated/prisma";
 import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 清订单展示钱 } from "@/lib/project/amount-mask";
@@ -247,7 +247,7 @@ function 后售分组(行们: readonly 后售行[], 开: boolean) {
 export const 项目现在 = (...a: Parameters<typeof 项目现在内>): ReturnType<typeof 项目现在内> => 统计按未收窄范围算(() => 项目现在内(...a));
 async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: 批次筛 | null, 看的人?: { id: string }): Promise<项目现在> {
   const 开 = 结算开着(); // 金额第一刀：关着一切照旧
-  const 字典 = 字典of(企业版());
+  const 字典 = 字典of(有规矩("看板"));
   const 隐藏培育 = await 隐藏潜客培育开着();
   const 谁的 = 只看 === undefined ? undefined : await 这些人的(只看);
   // 导入批次（11-19，import-batch.ts）：只看 / 排掉某一批，所有项目的数都套上；不给 = 全部，和原来一样
@@ -498,7 +498,7 @@ export function 加总一段(
 export const 项目一段 = (...a: Parameters<typeof 项目一段内>): ReturnType<typeof 项目一段内> => 统计按未收窄范围算(() => 项目一段内(...a));
 async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: string, 只看?: 只看谁, 批次?: 批次筛 | null, 看的人?: { id: string }): Promise<项目一段> {
   const 开 = 结算开着(); // 金额第一刀：关着一切照旧
-  const 字典 = 字典of(企业版());
+  const 字典 = 字典of(有规矩("看板"));
   const 隐藏培育 = await 隐藏潜客培育开着();
   const 批 = 批次条件(批次);
   const 起算 = await 统计起算条件();

@@ -16,7 +16,7 @@ import { prisma, defaultClient } from "@/lib/prisma"; import { 页面停用清�
 import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { getSetting } from "@/lib/settings";
-import { 企业版 } from "../switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 系统 } from "@/lib/project/timeout";
 import { 读组织 } from "../org";
 import { 权限项目选, type 谁 } from "../permissions";
@@ -48,7 +48,7 @@ import { ffmpeg自检 } from "../asr/ffmpeg"; import { 本人删收着的 } from
 export const 录音点评开关键 = "enterprise.coachRec.on";
 /** 开 / 关 / 不是企业版（F-071：开关关着时库里的草稿还能保存、删掉，所以要分开「关」和「不是企业版」） */
 export async function 录音点评状态(): Promise<"开" | "关" | "无"> {
-  if (!企业版()) return "无";
+  if (!有规矩("教练")) return "无";
   return (await getSetting<boolean>(录音点评开关键)) === true ? "开" : "关";
 }
 export async function 录音点评开着(): Promise<boolean> {
@@ -629,7 +629,7 @@ export async function 我的录音草稿(me: 谁, projectId: string, 用途: "�
 
 /** 停用清点（停用确认框）：这个人还有几条没发出的录音点评（停用时 停用成员录音 会放弃的那些，口径同一份）。不看开关 */
 export async function 没发出的录音数(userId: string): Promise<number> {
-  if (!企业版() || !userId) return 0;
+  if (!有规矩("教练") || !userId) return 0;
   return defaultClient.entCoachRecording.count({ where: { authorId: userId, ...没发出条件 } });
 }
 
@@ -638,7 +638,7 @@ export async function 没发出的录音数(userId: string): Promise<number> {
  * 文件留 1 天（重新启用能原样回来，T-0889），到点清理一轮删、留痕。不看开关（开关关着也有可能留着以前的草稿）。回放弃了几条
  */
 export async function 停用成员录音(userId: string, 现在: Date = new Date()): Promise<number> {
-  if (!企业版() || !userId) return 0;
+  if (!有规矩("教练") || !userId) return 0;
   const 们 = await defaultClient.entCoachRecording.findMany({
     where: { authorId: userId, ...没发出条件 },
     select: { id: true, status: true, error: true },

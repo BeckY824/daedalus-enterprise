@@ -4,7 +4,7 @@
  */
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 企业版范围 } from "@/lib/enterprise/visibility";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -26,12 +26,12 @@ export const 签约算这些人的 = (人: 人们): Prisma.ProjectWhereInput => 
 
 /** 按人数签约用的连接和它要补的条件（不收范围的连接不会自动去掉已删的） */
 export function 签约取数(按人: boolean): { 库: typeof prisma; 没删: Prisma.ProjectWhereInput } {
-  return 按人 && 企业版() ? { 库: defaultClient, 没删: { deletedAt: null } } : { 库: prisma, 没删: {} };
+  return 按人 && 有规矩("看板") ? { 库: defaultClient, 没删: { deletedAt: null } } : { 库: prisma, 没删: {} };
 }
 
 /** 本月赢单名单里：签约算这些人的、已转给同事、看的人看不到的单数（只给数） */
 export async function 看不到的签约单数(人: 人们, 段: Prisma.DateTimeFilter, 另加: Prisma.ProjectWhereInput[] = []): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("看板")) return 0;
   const where: Prisma.ProjectWhereInput = { AND: [项目订单落段(段), 签约记着是(列(人)), 项目不在公海, { deletedAt: null }, ...另加] };
   const [全, 看得到] = await Promise.all([defaultClient.project.count({ where }), prisma.project.count({ where })]);
   return Math.max(0, 全 - 看得到);
@@ -39,7 +39,7 @@ export async function 看不到的签约单数(人: 人们, 段: Prisma.DateTime
 
 /** 问数时哪些人的签约可以照数（含看不到的单）：和数据页「能看谁」同一份名单（本人、下级，含虚线和停用前归 TA 管的）；问的是别人、或本来就不限定范围的，一个都没有 */
 export async function 可以照数的人(指定?: readonly string[] | null): Promise<string[]> {
-  if (!企业版()) return [];
+  if (!有规矩("看板")) return [];
   const 范围 = await 企业版范围(defaultClient);
   if (!范围) return [];
   // 数据页不限人的（兼教练看全部）不跟着放开，只按本人和下级

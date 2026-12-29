@@ -11,7 +11,7 @@ import { 后售项目们 } from "./after-sale";
 import { 阶段进程条件 } from "./list";
 import { 客户id集合, 包含模式, type 另比一词 } from "@/lib/search-keyword";
 import { 名字数字串, 名整号SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 
@@ -146,7 +146,7 @@ export function 设项目名候选先取(n: number) { 候选先取 = n; }
  * 只有企业版有项目；别的版本返回 undefined（不另比）。取我：给了 userId（AI 助手经 MCP）按那个人，不给 = 当前登录的人
  */
 export function 项目名另比(取我: () => Promise<谁 | null>): 另比一词 | undefined {
-  if (!企业版()) return undefined;
+  if (!有规矩("项目")) return undefined;
   let 我: Promise<谁 | null> | undefined;
   // 能看项目 要的列照 权限项目列 拼（含待分配本线放开那几格，P-转-42），不另写一份。
   // 这里把字段名直接当列名用：权限项目列 只能放 schema 里没有 @map 的字段（有 @map 的库里列名和字段名不同，裸 SQL 会报找不到列）；

@@ -27,7 +27,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 重复咨询转出 } from "@/app/(app)/leads/assign-actions";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "./org";
 import { notify } from "./notify";
 import { 分配通知 } from "./notice-sources";
@@ -134,7 +134,7 @@ type 判结果 = { ok: true; 项目: 要换的项目 } | { ok: false; 原因: st
 /** 判这次能不能换、换哪个项目（只读；主函数和出口 C 框的预告共用）。待分配 = 目标是占位的待分配线索 */
 export async function 判能换(参: { 我id: string; 客户: 客户参; 待分配?: boolean; 现在?: Date; 不判接不了?: boolean }): Promise<判结果> {
   const { 我id, 客户, 待分配, 现在, 不判接不了 } = 参;
-  if (!企业版()) return { ok: false, 原因: "没开企业版" };
+  if (!有规矩("查重合并")) return { ok: false, 原因: "没开企业版" };
   if (!(await 重复咨询沉睡开着())) return { ok: false, 原因: "开关关着" };
   if (待分配) return { ok: false, 原因: "待分配的线索" };
   if (录入人不触发(我id, "", 客户.salesOwnerId)) return { ok: false, 原因: "录入人是客户负责人" };

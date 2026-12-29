@@ -19,7 +19,7 @@ import { 看全部, 只读错误 } from "@/lib/team-scope";
 import { 名字打码器, 点名打过码 } from "@/lib/enterprise/name-mask";
 import { 去掉过的, 少转了 } from "@/lib/enterprise/handover-missed";
 import { 待分配转让不能生效, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard-db";
@@ -146,7 +146,7 @@ async function 转让项目句(行: { id: string; fromUserId: string; toUserId: 
  */
 export async function 待确认的交接(): Promise<{ 等我确认: 交接行[]; 我发起的: 交接行[] }> {
   const me = await requireUser();
-  if (!企业版()) return { 等我确认: [], 我发起的: [] };
+  if (!有规矩("移交")) return { 等我确认: [], 我发起的: [] };
   // 看全部还没确认的：总管理（11-01 只认业务角色，同 能撤回别人的交接）
   const 管 = await 能撤回别人的交接(me);
   const org = await 权限组织();
@@ -285,7 +285,7 @@ async function 读原负责人名(id: string): Promise<string> {
  */
 export async function 确认交接(id: string): Promise<结果> {
   const me = await requireUser();
-  if (!企业版() || typeof id !== "string" || !id) return { ok: false, error: 已处理 };
+  if (!有规矩("移交") || typeof id !== "string" || !id) return { ok: false, error: 已处理 };
   const h = await 看全部(() => prisma.entHandover.findUnique({ where: { id } }));
   if (!h || h.status !== 待确认) return { ok: false, error: 已处理 };
   if (h.toUserId !== me.id) return { ok: false, error: "只有接手人自己能确认" };
@@ -502,7 +502,7 @@ export async function 拒收交接(id: string, 原因: string): Promise<结果> 
  */
 export async function 改接手人(id: string, toUserId: string): Promise<结果> {
   const me = await requireUser();
-  if (!企业版() || typeof id !== "string" || !id || typeof toUserId !== "string" || !toUserId) return { ok: false, error: 已处理 };
+  if (!有规矩("移交") || typeof id !== "string" || !id || typeof toUserId !== "string" || !toUserId) return { ok: false, error: 已处理 };
   const h = await 看全部(() => prisma.entHandover.findUnique({ where: { id } }));
   if (!h || h.status !== 待确认) return { ok: false, error: 已处理 };
   const 离职 = h.kind === "离职";
@@ -564,7 +564,7 @@ async function 了结一笔(
   线撤?: { 理由: string },
   拒因?: string,
 ): Promise<结果> {
-  if (!企业版() || typeof id !== "string" || !id) return { ok: false, error: 已处理 };
+  if (!有规矩("移交") || typeof id !== "string" || !id) return { ok: false, error: 已处理 };
   const h = await 看全部(() => prisma.entHandover.findUnique({ where: { id } }));
   if (!h || h.status !== 待确认) return { ok: false, error: 已处理 };
   const 话 = await 不能(h);

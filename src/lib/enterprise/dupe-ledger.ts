@@ -13,7 +13,7 @@
 import { 自动分配能用 } from "./auto-assign-on";
 import { 是待补名 } from "./customer-name-rule";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 能力 } from "@/lib/capability";
 import { 看全部, 看得到, type 谁 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -185,7 +185,7 @@ export async function 记未建线索(
  * 或这一次没写成 = 走 记未建线索 再补一行。返回存了待补建的台账行 id；都没写成 = null（调用方让人知道，不能悄悄丢）
  */
 export async function 没建记台账(我: string, 读的我: 谁 | null, 号: 验好的号, customerId: string, ownerId: string, 记录: 未建线索记录): Promise<string | null> {
-  if (企业版() && ["手机号", "邮箱", "微信", "旺旺ID"].includes(号.类型)) {
+  if (有规矩("查重合并") && ["手机号", "邮箱", "微信", "旺旺ID"].includes(号.类型)) {
     const r = await 撞上客户记(我, 读的我, 号.类型 as 撞号键类型, 号.值, customerId, 没人接结果(记录.没建原因), 记录);
     if (r.行?.未建记上) return r.行.id;
   }
@@ -348,7 +348,7 @@ async function 撞上客户记(
   我: string, 读的我: 谁 | null, 键类型: 撞号键类型, 键值: string, customerId: string, 结果: Exclude<撞号结果, "同组提示">, 未建?: 未建线索记录, 入口?: string,
 ): Promise<{ 露: 撞号露出 | null; 行: { id: string; 未建记上: boolean } | null }> {
   const 无 = { 露: null, 行: null };
-  if (!企业版()) return 无;
+  if (!有规矩("查重合并")) return 无;
   const c = await 看全部(() => prisma.customer.findUnique({
     where: { id: customerId },
     select: { id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } },
@@ -385,7 +385,7 @@ async function 撞上客户记(
 
 /** 号码撞了（查号结论「重复」）：认首条（同 撞号结论），露出 + 记台账 */
 export async function 号码撞上(我: string, 读的我: 谁 | null, 号: 验好的号, 结果: Exclude<撞号结果, "同组提示"> = "拦截", 入口?: string): Promise<撞号露出 | null> {
-  if (!企业版() || !["手机号", "邮箱", "微信", "旺旺ID"].includes(号.类型)) return null;
+  if (!有规矩("查重合并") || !["手机号", "邮箱", "微信", "旺旺ID"].includes(号.类型)) return null;
   // 本人已点过「不是」的跳过，出下一位的卡（E-850 审查必改）
   const ids = await 全公司查号(prisma, 号.类型, 号.值, 号.键);
   const 点过 = await 点过不是的客户(prisma, 我, ids, 号.值);
@@ -445,7 +445,7 @@ async function 名查重候选(db: 名库, 名k: string, 公k: string): Promise<
  * 或对上填了的公司（school 列）；一个字的名键不比（撞得太多）。不碰台账、不看谁能看谁，只读；db 可传事务。排除 排除id（编辑 / 事务里不排除自己时不传）
  */
 export async function 同名客户们(db: 名库, 名: string | null | undefined, 公司?: string | null, 排除id?: string): Promise<(名查重行 & { 按: "客户名" | "公司名" })[]> {
-  if (!企业版()) return [];
+  if (!有规矩("查重合并")) return [];
   // 「名称待补」是占位名，不参与同名（T-0724）
   const 名k = 是待补名(名) ? "" : 名键(名 ?? "");
   const 公k = 是待补名(公司) ? "" : 名键(公司 ?? "");
@@ -477,7 +477,7 @@ async function 同名几位(读的我: 谁 | null, 们: readonly 名查重行[])
  *   撞了好几位认建档最早的，先认我名下的。「号们」形参留着只为老调用不改：批准过的二次新建不再放行同名。
  */
 export async function 客户名查重(我: string, 读的我: 谁 | null, 名: string, 公司?: string | null, 入口?: string, _号们?: readonly (string | null | undefined)[]): Promise<名撞结论 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("查重合并")) return null;
   const 命中 = await 同名客户们(prisma, 名, 公司);
   if (!命中.length) return null;
   const 我的们 = 命中.filter((c) => !c.inPool && c.salesOwnerId === 我), 我的 = 我的们[0];
@@ -539,6 +539,6 @@ export type 挂靠结果 = { ok: true; 提示: string } | { ok: false; error: st
  * 函数留着只为旧页面还没刷新的人点到时有一句人话；存量申请由钟上关掉（attach-approval.ts 关闭未审完挂靠），已批准的只读卡 90 天失效
  */
 export async function 申请挂靠(_我: { id: string; name: string }, _撞号id: string): Promise<挂靠结果> {
-  if (!企业版()) return { ok: false, error: "企业版才有申请查看这家客户" };
+  if (!有规矩("查重合并")) return { ok: false, error: "企业版才有申请查看这家客户" };
   return { ok: false, error: "申请查看这家客户已取消：撞到已有客户，请在撞号提示里选「这次是不是重复咨询」" };
 }

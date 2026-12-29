@@ -9,12 +9,12 @@ import { 看全部 } from "../team-scope";
 import { 分段查, 分片 } from "../sql-chunk";
 import { 名字打码器 } from "./name-mask";
 import { 有联系方式们 } from "./contact-has";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 算评级, 评级版本, type 评级信号, type 评级结果 } from "./pool-rating";
 
 export const 公海评级开关key = "enterprise.pool_rating.on";
 export async function 公海评级开着(): Promise<boolean> {
-  return 企业版() && (await getSetting<boolean>(公海评级开关key)) === true;
+  return 有规矩("公海") && (await getSetting<boolean>(公海评级开关key)) === true;
 }
 
 /** 名字对这个人要打码的公海客户：评级当「未评」，不进按评级的排序、筛选、计数 */

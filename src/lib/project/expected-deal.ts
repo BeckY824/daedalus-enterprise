@@ -8,7 +8,7 @@
  */
 import { prisma } from "../prisma";
 import { getSetting, setSetting } from "../settings";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 
 export const 回填记号键 = "projectExpectedDealBackfilled";
@@ -17,7 +17,7 @@ const g = globalThis as unknown as { __entExpectedDealBackfill?: Promise<number>
 
 /** 回填一遍，返回搬了几个项目。不是企业版、或已经做过：什么都不做 */
 export async function 回填预计成交(): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("财务")) return 0;
   if (await getSetting<boolean>(回填记号键)) return 0;
   const 客户们 = await prisma.customer.findMany({
     where: { expectedSignAt: { not: null }, projects: { some: { result: null } } },

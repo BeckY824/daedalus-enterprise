@@ -138,7 +138,7 @@ import { 记没人接, 发没人接 } from "./reply-overdue-stuck";
 import { 推通知们, 推汇总 } from "@/packs/push";
 import { 通知文字打码 } from "./notice-mask";
 import { 分配通知, 分配后估算推送, 带放弃链接 } from "./notice-sources"; import { 客户话账本, type 客户话条 } from "./reply-overdue-customer-line";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "./view-as";
 import { 客户有未裁定异议, 读全部待裁定行, 挡着项目的异议 } from "./objection-guard";
 import type { 待裁定行 } from "./objection-guard";
@@ -762,7 +762,7 @@ export type 超时时限 = { 种: "超时" | "转走"; 截止: Date | null };
  */
 export async function 超时时限们(们: readonly { id: string; 接手于: Date }[], 现在: Date = new Date()): Promise<Map<string, 超时时限>> {
   const 结果 = new Map<string, 超时时限>();
-  if (!们.length || !企业版() || !(await 超时自动转开着())) return 结果;
+  if (!们.length || !有规矩("跟进") || !(await 超时自动转开着())) return 结果;
   await 刷新公司自定日();
   const 接手of = new Map(们.map((x) => [x.id, x.接手于]));
   const 待审批集 = new Set(await 待审批的项目ids(prisma)); // E-615：待审批放回的线索退出超时计时，首页也不倒计
@@ -961,7 +961,7 @@ export async function 手动转出过的人(projectId: string): Promise<string[]
  * 开关开着、分配基准（同 链上的：超时转、放弃转那几行跳过）算得出、且不早于生效时刻。只读、看全部
  */
 export async function 会按超时计时(projectId: string, 现在: Date = new Date()): Promise<boolean> {
-  if (!企业版() || !(await 超时自动转开着())) return false;
+  if (!有规矩("跟进") || !(await 超时自动转开着())) return false;
   await 刷新公司自定日();
   return 看全部(async () => {
     const p = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true, ownerId: true, creatorId: true, customerId: true, createdAt: true } });
@@ -991,7 +991,7 @@ export async function 起链截止们(projectIds: readonly string[], 现在: Dat
   const ids = [...new Set(projectIds)];
   if (!ids.length) return 结果;
   try {
-    if (!企业版() || !(await 超时自动转开着())) return 结果;
+    if (!有规矩("跟进") || !(await 超时自动转开着())) return 结果;
     await 看全部(async () => {
       const 行们全 = (await 分段查(ids, (段) => prisma.project.findMany({
         where: { id: { in: 段 } },
@@ -1047,7 +1047,7 @@ function 记没转成(projectId: string, 为什么: string) {
 /** 扫一遍，回各做了几样。从不抛 */
 export async function 超时转扫一遍(现在: Date = new Date()): Promise<超时转明细> {
   const 明细: 超时转明细 = { 提醒: 0, 转出: 0, 没转成: 0, 停: 0 };
-  if (!企业版()) return 明细;
+  if (!有规矩("跟进")) return 明细;
   await 刷新公司自定日();
   try {
     // 休息日整天不扫，除非组织规则「周末白天计时」开着（1213A-69：开着的人休息日白天照常计时，谁计谁不计由 走一步 按人判）
@@ -1431,7 +1431,7 @@ async function 无效沟通话of(p: 链项目, since: Date, 现在: Date): Promi
  */
 export async function 超时短沟通提示(followUpId: string | null | undefined, 现在: Date = new Date(), 附件摘要?: 沟通附件): Promise<无效沟通原因 | null> {
   try {
-    if (!followUpId || typeof followUpId !== "string" || !企业版() || !(await 超时自动转开着())) return null;
+    if (!followUpId || typeof followUpId !== "string" || !有规矩("跟进") || !(await 超时自动转开着())) return null;
     return await 看全部(async () => {
       const f = await prisma.followUp.findUnique({
         where: { id: followUpId },
@@ -1703,7 +1703,7 @@ export async function 客户随线索(projectId: string, customerId: string, 原
  * 回 XXX 的名字；不用提示 = null
  */
 export async function 客户在谁名下(p: { id: string; ownerId: string; customer: { salesOwnerId: string; pool: unknown } }): Promise<string | null> {
-  if (!企业版() || !p.ownerId || p.customer.pool || p.customer.salesOwnerId === p.ownerId) return null;
+  if (!有规矩("跟进") || !p.ownerId || p.customer.pool || p.customer.salesOwnerId === p.ownerId) return null;
   const [链, 放弃] = await Promise.all([
     prisma.entReplyOverdue.findUnique({ where: { projectId: p.id }, select: { transfers: true } }),
     prisma.entLeadGiveUp.findFirst({ where: { projectId: p.id, toUserId: p.ownerId }, select: { id: true } }),
@@ -1791,7 +1791,7 @@ export async function 我超时未跟进的(userId: string): Promise<我超时�
 export async function 我超时未跟进们(userIds: readonly string[]): Promise<Map<string, 我超时的[]>> {
   const 出 = new Map<string, 我超时的[]>();
   const 人们 = [...new Set(userIds)];
-  if (!人们.length || !企业版() || !(await 超时自动转开着())) return 出;
+  if (!人们.length || !有规矩("跟进") || !(await 超时自动转开着())) return 出;
   await 刷新公司自定日();
   // 生效时刻以前起的链不标（下一遍扫会停掉；扫之前那一分钟也别标出来）
   const 现在 = new Date();
@@ -1867,7 +1867,7 @@ export async function 我超时未跟进们(userIds: readonly string[]): Promise
  */
 export async function 附件落库后重算停表(followUpId: string, 现在: Date = new Date(), 恢复 = false): Promise<boolean> {
   try {
-    if (!企业版() || !(await 超时自动转开着())) return false;
+    if (!有规矩("跟进") || !(await 超时自动转开着())) return false;
     const 词 = await 读占位词();
     if (!词.首条) return false;
     return await 看全部(async () => {

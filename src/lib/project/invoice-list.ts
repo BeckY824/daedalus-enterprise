@@ -14,7 +14,7 @@ import { 改写合同列 } from "./contracts-db";
 import { 改写已开票列 } from "./proof-db";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进开票名单, 取消已开票不给, 能标已开票, type 谁 } from "@/lib/enterprise/permissions";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -98,7 +98,7 @@ export function 读页码(v: unknown, 默认: number): number {
 
 /** 这个人能不能用开票列表（页面、导航、接口同一处判） */
 export async function 能用开票列表(me: 谁): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("财务")) return false;
   return 能进开票名单(me.id, await 权限组织());
 }
 
@@ -152,7 +152,7 @@ export async function 读开票页(
   q: { 状态?: string; 关键词?: string; from?: string; to?: string; page?: unknown; pageSize?: unknown },
   现在: Date = new Date(),
 ): Promise<开票页> {
-  if (!企业版()) return { ok: false, status: 403, error: 没权限话 };
+  if (!有规矩("财务")) return { ok: false, status: 403, error: 没权限话 };
   const org = await 权限组织();
   if (!能进开票名单(me.id, org)) return { ok: false, status: 403, error: 没权限话 };
   const 按 = 开票按金额开着();

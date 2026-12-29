@@ -12,7 +12,7 @@
  * 可见范围照旧由限定层管（同列表、同分配弹窗 分前看），这里只收窄，不放宽
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "./org";
 import { 规则开着 } from "./rules";
 import { 能分配线索, 是系统管理员, type 谁 } from "./permissions";
@@ -22,7 +22,7 @@ import { 本线待分配条件 } from "./await-assign-open";
 
 /** 我能看的待分配新线索的条件；null = 我没有这一行（不画、新线索页筛出来是空的） */
 export async function 待分配范围(me: 谁, 预读?: { org?: 组织; 开着?: boolean }): Promise<Prisma.ProjectWhereInput | null> {
-  if (!企业版()) return null;
+  if (!有规矩("线索分配")) return null;
   const org = 预读?.org ?? (await 读组织());
   const 开着 = 预读?.开着 ?? (await 规则开着("线索分配"));
   if (!开着) return 是系统管理员(me, org) ? 待分配在等 : null;

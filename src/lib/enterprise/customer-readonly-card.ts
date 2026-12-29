@@ -15,7 +15,7 @@ import { 读离职交接自 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 号码脱敏器按客户, 微信类, 微信脱敏器 } from "@/lib/enterprise/phone-mask";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
 import { 直属上级of, type 组织 } from "./org-core";
 import { 能看项目, 权限项目选, 带已加入, type 权限项目, type 谁 } from "./permissions";
@@ -62,7 +62,7 @@ export async function 只读卡放行(
   p: 权限项目 & { id: string; pooledAt?: Date | null; 已加入?: readonly string[]; 客户在公海: boolean },
   org: 组织 | null,
 ): Promise<boolean> {
-  if (!企业版() || !org || p.pooledAt || p.客户在公海) return false;
+  if (!有规矩("权限") || !org || p.pooledAt || p.客户在公海) return false;
   // 创建人（E-846）看自己建的项目：客户部分照只读卡的范围（客户资料、联系人姓名和职务，不给负责人、级别、状态）
   if (p.ownerId !== me.id && 直属上级of(org, p.ownerId) !== me.id && !(p.creatorId && p.creatorId === me.id)) return false;
   if (!能看项目(me, p.离职交接自 ? p : { ...p, 离职交接自: await 读离职交接自(org, me.id, { id: p.id, creatorId: p.creatorId ?? null }) }, org)) return false;
@@ -71,7 +71,7 @@ export async function 只读卡放行(
 
 /** 读卡：不让看 = null。只在项目详情里点开时调 */
 export async function 读客户只读卡(me: 谁, projectId: string): Promise<客户只读卡 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("权限")) return null;
   const p = await prisma.project.findFirst({
     where: { id: projectId },
     select: {

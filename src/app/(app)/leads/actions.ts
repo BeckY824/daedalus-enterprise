@@ -30,7 +30,7 @@ import { LEAD_STATUSES } from "@/lib/constants";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { getBusiness } from "@/lib/business";
 import { 线索转档案 } from "@/lib/lead-convert";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
 import { 公海线索先领取话 } from "@/lib/enterprise/pool-rules";
 import { 公海客户要先领取 } from "@/lib/enterprise/pool-customer-guard";
@@ -138,7 +138,7 @@ export async function saveLead(input: {
   const 不给 = input.id && !原 ? null : await 改负责人不给(user, 原?.ownerId ?? user.id, data.ownerId);
   if (不给) return { ok: false as const, error: 不给 };
   // 企业版新建：号码已在有人跟的客户上 = 同号再次录入，来源和备注写进现有项目、不另建线索；公海、占位、停用的照常建
-  if (企业版() && !input.id) {
+  if (有规矩("线索分配") && !input.id) {
     for (const 号 of [验号码("手机号", data.phone ?? ""), 验号码("邮箱", data.email ?? "")]) {
       if (!号.ok) continue;
       const 协同 = await 同号再次录入(user, 号, { 入口: "新建线索", 来源: data.source, 内容: data.remark });
@@ -202,7 +202,7 @@ export async function deleteLeads(ids: string[]) {
  * 首条跟进必带（10-26 验收 #13），和建档向导同一套规整：开了超时回收要填下一步时间，没开时选填
  */
 async function 转项目前查(b: { projectMode?: boolean }, me: { id: string }, ownerId: string, 跟进: 向导跟进 | undefined, 号: { phone: string | null; customerId?: string }): Promise<null | { 建: true; 跟进: 规整好的沟通; 联系人Id?: string | null; 记进程?: boolean } | { error: string; 缺手机号?: true; 缺联系人?: 缺联系人 }> {
-  if (!企业版() || b.projectMode !== true) return null;
+  if (!有规矩("线索分配") || b.projectMode !== true) return null;
   if (!跟进 || typeof 跟进 !== "object") return { error: "转成项目要记一条首条跟进：这次和对方聊了什么" };
   const 规则 = await 生效组织规则();
   const 要下一步 = 规则.超时回收.开;
@@ -281,7 +281,7 @@ export async function convertLead(id: string, 跟进?: 向导跟进, 确认?: �
   const lead = await prisma.lead.findUnique({ where: { id } });
   if (!lead) return { ok: false as const, error: "线索不存在" };
   if (lead.customerId) return { ok: false as const, error: "该线索已转化" };
-  const 是企业版 = 企业版();
+  const 是企业版 = 有规矩("线索分配");
   // E-1033：企业版新建客户名称必填，线索转化建客户也一样；项目模式关着也挡，放在任何写库之前
   if (是企业版 && !hasVisibleText(lead.name)) return { ok: false as const, error: 新建客户名必填话 };
   // T-0724：线索名就是要建的客户名，按三档判；落在拦的先改线索名
@@ -343,8 +343,8 @@ export async function convertLead(id: string, 跟进?: 向导跟进, 确认?: �
           : 能并
           ? `${phone ? "电话" : "邮箱"}已经是${b.customer}「${客户名}」（${在公海 ? "在公海里" : `负责人：${负责人}`}）的${依据}，可以把这条线索并到这位${b.customer}，不用另建档案`
           : 看得到(dup, 读我)
-          ? `${phone ? "电话" : "邮箱"}已经是同事 ${负责人} 的${b.customer}「${客户名}」的${依据}。同事的${b.customer}只能看，并不过去：可以把线索负责人改成 ${负责人} 由他来并，或者请${企业版() ? "总管理" : "老板"}并`
-          : `${phone ? "电话" : "邮箱"}已经是同事 ${负责人} 名下一位${b.customer}的${依据}。你看不到这位${b.customer}，并不过去：可以把线索负责人改成 ${负责人} 由他来并，或者请${企业版() ? "总管理" : "老板"}并`,
+          ? `${phone ? "电话" : "邮箱"}已经是同事 ${负责人} 的${b.customer}「${客户名}」的${依据}。同事的${b.customer}只能看，并不过去：可以把线索负责人改成 ${负责人} 由他来并，或者请${有规矩("线索分配") ? "总管理" : "老板"}并`
+          : `${phone ? "电话" : "邮箱"}已经是同事 ${负责人} 名下一位${b.customer}的${依据}。你看不到这位${b.customer}，并不过去：可以把线索负责人改成 ${负责人} 由他来并，或者请${有规矩("线索分配") ? "总管理" : "老板"}并`,
         撞号: { 客户名: 能并 ? 客户名 : null, 负责人, customerId: 能并 ? dup.id : null, 能并, ...(在公海 ? { 在公海 } : {}), ...(先领取 ? { 先领取 } : {}) } satisfies 线索撞号,
       };
     }
@@ -371,7 +371,7 @@ export async function convertLead(id: string, 跟进?: 向导跟进, 确认?: �
       企业版客户没有电话（E-260，客户「客户没有电话这一说法」）：客户主表电话存空串，号记在主要联系人上；
       线索没写联系人、带着号的也建一位主要联系人，姓名按客户名拆（同老线索转项目 lead-to-project.ts）。企业版只用项目时这条路挡着，项目模式关着才走得到
     */
-    const 企 = 企业版();
+    const 企 = 有规矩("线索分配");
     const 建联系人 = Boolean(lead.contact?.trim()) || (企 && Boolean(phone || lead.email?.trim()));
     const 联系人名 = lead.contact?.trim() || (确认了 ? "" : 客户名拆人名(档案.name));
     const customer = await tx.customer.create({
@@ -403,7 +403,7 @@ export async function convertLead(id: string, 跟进?: 向导跟进, 确认?: �
     });
     // 企业版联系人附件：线索上的名片原图跟到新建的联系人上（线索没写联系人就只留在线索上，导出按客户照样数得到）
     if (customer.contacts[0]) await 记主客户挂靠(tx, customer.contacts[0].id, customer.id); // 主客户挂靠行（T-0445）
-    if (企业版() && customer.contacts[0]) await 线索附件转给联系人(tx, id, customer.contacts[0].id);
+    if (有规矩("线索分配") && customer.contacts[0]) await 线索附件转给联系人(tx, id, customer.contacts[0].id);
 
     // 外贸模版：来源、邮箱进客户的外贸档案（2026-10-05）。规整不过（邮箱格式怪）就不带那一格，原文还在线索上
     if (b.template === "trade") {
@@ -449,7 +449,7 @@ export async function mergeLeadInto(leadId: string, customerId: string, 跟进?:
   if (!lead) return { ok: false, error: "线索不存在" };
   if (lead.customerId || lead.status === "已转化") return { ok: false, error: "该线索已转化" };
   const customer = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
-  if (!customer) return { ok: false, error: `你看不到这位${b.customer}，并不过去：请找负责人或${企业版() ? "总管理" : "老板"}` };
+  if (!customer) return { ok: false, error: `你看不到这位${b.customer}，并不过去：请找负责人或${有规矩("线索分配") ? "总管理" : "老板"}` };
   // 同事的客户：看得到也不能并（并 = 改那位客户），同 convertLead 的 能并 口径，事务前先给能看懂的话
   if (!看得到(customer, await 限定的我(defaultClient))) return { ok: false, error: `这位${b.customer}是同事在跟的，并不过去：可以把线索负责人改成那位同事由他来并，或者请管理者并` };
   // P-公海-08（11-09 X-40）：客户在客户公海里不能并，先领取——并了会在公海客户名下建出有负责人的项目。
@@ -458,7 +458,7 @@ export async function mergeLeadInto(leadId: string, customerId: string, 跟进?:
   const 邮箱 = 线索认人邮箱(lead, b.template === "trade");
   const 电话 = 查电话(lead.phone, { 必填: true });
   // 企业版按联系人号码比（E-260，同 convertLead 的 企业线索撞的）：并的那位得是转客户时撞上的那位
-  const 条件 = 企业版() && (邮箱 || 电话.ok)
+  const 条件 = 有规矩("线索分配") && (邮箱 || 电话.ok)
     ? await 企业线索撞的(prisma, 邮箱 ? "" : (电话.ok ? 电话.phone : ""), 邮箱)
     : 邮箱 ? await 同邮箱条件(prisma, 邮箱) : 电话.ok ? await 同号条件(prisma, 电话.phone, await 分机留存起()) : null;
   const 对得上 = 条件 !== null && (await prisma.customer.count({ where: { AND: [{ id: customerId }, 条件] } })) > 0;
@@ -479,7 +479,7 @@ export async function mergeLeadInto(leadId: string, customerId: string, 跟进?:
     });
     if (!gate.count) return null;
     // 企业版联系人附件：线索上的名片原图挂到那位客户的联系人上——电话 / 邮箱对得上的那位，没有就关键联系人，再没有就最早那位
-    if (企业版()) {
+    if (有规矩("线索分配")) {
       const 号 = 电话.ok ? 电话.phone : null;
       const 认人 = [...(号 ? [{ phone: 号 }] : []), ...(邮箱 ? [{ email: 邮箱 }] : [])];
       const 人 = (认人.length ? await tx.contact.findFirst({ where: { customerId, OR: 认人 }, select: { id: true } }) : null)

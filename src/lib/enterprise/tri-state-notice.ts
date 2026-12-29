@@ -41,7 +41,7 @@ import { 催停用前上级 } from "./handover-superior-nudge";
 import { 找条线总管理, 找直属上级, 本人在职, 系统管理员们 } from "./tri-state-people";
 import { 停用收件人, 能办交接的 } from "./tri-state-stopped";
 import { 在一轮里, 记或发, 列项, 按rowId改家数和名, type 一轮, type 汇总种 } from "./digest-round";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 公海规则 } from "./pool-rules";
 import { 原负责人冷却天数 } from "./pool-cooldown";
 import { 读冷却天数 } from "./return-cooldown-setting";
@@ -177,7 +177,7 @@ export const 交接兜底水位键 = "entHandoverStuckDay";
 export async function 钟上交接挂起兜底(现在: Date = new Date()): Promise<number | null> {
   await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
   if (!过了三态提醒时刻(现在)) { 记夜扫没跑("交接兜底"); return null; }
-  if (!企业版() || (await getBusiness()).projectMode !== true) { 记夜扫没跑("交接兜底"); return null; }
+  if (!有规矩("权限") || (await getBusiness()).projectMode !== true) { 记夜扫没跑("交接兜底"); return null; }
   const 今天 = beijingDay(现在);
   if ((await getSetting<string>(交接兜底水位键)) === 今天) return null;
   const n = await 看全部(async () => 交接挂起兜底(await 读组织(), 今天));

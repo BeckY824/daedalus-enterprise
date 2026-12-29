@@ -14,7 +14,7 @@ import { 字典of } from "@/lib/project/stage-dict";
 import { BUSINESS_KEY, mergeBusiness, 企业版锁定, 企业版默认业务 } from "@/lib/business-config";
 import { beijingDay } from "@/lib/business-clock";
 import { 换负责人归零, type 换负责人记录, type 换负责人方式 } from "./tri-state";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 
 /**
@@ -66,7 +66,7 @@ const 解 = (行: { value: string } | null): unknown => {
  * 没在跑回 null
  */
 export async function 事务里三态规则(tx: Pick<Prisma.TransactionClient, "setting">): Promise<组织规则 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("权限")) return null;
   const 业务 = 企业版锁定(企业版默认业务(mergeBusiness(解(await tx.setting.findUnique({ where: { key: BUSINESS_KEY }, select: { value: true } })) as never)));
   if (业务.projectMode !== true) return null;
   const 规则 = 规整组织规则(解(await tx.setting.findUnique({ where: { key: "orgRules" }, select: { value: true } })), 字典of(true));
@@ -86,7 +86,7 @@ export async function 当下归零(
 ): Promise<Map<string, boolean>> {
   const 出 = new Map<string, boolean>();
   const 方式 = 换人方式[kind];
-  if (!企业版() || (方式 !== "转让" && 方式 !== "离职交接") || !customerIds.length) return 出;
+  if (!有规矩("权限") || (方式 !== "转让" && 方式 !== "离职交接") || !customerIds.length) return 出;
   const 规则 = await 事务里三态规则(tx);
   if (!规则) return 出;
   // 合并客户挪来的（B 的）转让不算 A 的转让次数（同 收三态客户，merge-moved-logs.ts）

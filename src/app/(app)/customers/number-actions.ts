@@ -18,7 +18,7 @@ import type { 退回来由 } from "@/lib/enterprise/pool-rules";
 import { 查重捞回, 回收站叫法 } from "@/lib/enterprise/soft-delete";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 读的我 } from "@/lib/team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 记查询, 号码撞别组, 名字撞别组 } from "@/lib/enterprise/scan-query";
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
 import { 恢复回来通知 } from "@/lib/enterprise/notice-restored";
@@ -76,7 +76,7 @@ export async function 向导查号码(类型: string, 值: string): Promise<查�
  */
 async function 查号码内核(类型: string, 值: string, 记: boolean, 入口?: string): Promise<查号码结果> {
   const me = await requireUser();
-  if (!企业版()) return { ok: false, 状态: "没开", 提示: "企业版才有号码类型" };
+  if (!有规矩("客户")) return { ok: false, 状态: "没开", 提示: "企业版才有号码类型" };
   const 号 = 验号码(类型, 值);
   if (!号.ok) return { ok: false, 状态: 号.状态, 提示: 号.提示 };
   const 我 = await 读的我(defaultClient);
@@ -119,7 +119,7 @@ export async function 向导查客户名(名: string, 公司?: string | null, �
 async function 查客户名内核(名: string, 公司: string | null | undefined, 入口?: string, 号们?: readonly string[]): Promise<查客户名结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return { ok: true, 撞: null };
+    if (!有规矩("客户")) return { ok: true, 撞: null };
     const r = await 客户名查重(me.id, await 读的我(defaultClient), 名, 公司, 入口, Array.isArray(号们) ? 号们.filter((x) => typeof x === "string").slice(0, 20) : undefined);
     // 扫库检测：向导查客户名记一笔（连公司名一起查只算一次，键只用名字的 名键，公司不进指纹；名键不够 2 个字不记）；不 await
     const 键 = 名键(名);
@@ -135,7 +135,7 @@ async function 查客户名内核(名: string, 公司: string | null | undefined
 export async function 申请挂靠(撞号id: string): Promise<{ ok: true; 提示: string } | { ok: false; error: string }> {
   try {
     const me = await requireUser();
-    if (!企业版()) return { ok: false, error: "企业版才有申请查看这家客户" };
+    if (!有规矩("客户")) return { ok: false, error: "企业版才有申请查看这家客户" };
     const org = await 权限组织();
     if (!org || 没设业务角色(org, me.id)) return { ok: false, error: "你还没有业务角色，不能改数据，请找总管理设置" };
     if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };
@@ -150,7 +150,7 @@ export async function 申请挂靠(撞号id: string): Promise<{ ok: true; 提示
 export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?: string, 材料?: { 渠道?: string | null; 联系人?: string | null; 原文?: string | null }, _来源?: "建档向导"): Promise<{ ok: true; 提示: string; 可新建?: true } | { ok: false; error: string }> {
   try {
     const me = await requireUser();
-    if (!企业版()) return { ok: false, error: "企业版才有重复咨询确认" };
+    if (!有规矩("客户")) return { ok: false, error: "企业版才有重复咨询确认" };
     const org = await 权限组织();
     if (!org || 没设业务角色(org, me.id)) return { ok: false, error: "你还没有业务角色，不能改数据，请找总管理设置" };
     if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };
@@ -235,7 +235,7 @@ const 已不在话 = "这个号码已不在回收站里了（可能刚被别人�
 export async function 从回收站捞回(类型: string, 值: string): Promise<捞回结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return { ok: false, error: "回收站只在企业版里有" };
+    if (!有规矩("客户")) return { ok: false, error: "回收站只在企业版里有" };
     const org = await 权限组织();
     if (!org || 没设业务角色(org, me.id)) return { ok: false, error: "你还没有业务角色，不能改数据，请找总管理设置" };
     if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };
@@ -276,7 +276,7 @@ export type 恢复无效结果 = { ok: true; 提示: string; 查: 查号码结�
 export async function 恢复无效并重查(类型: string, 值: string): Promise<恢复无效结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return { ok: false, error: "企业版才有无效客户" };
+    if (!有规矩("客户")) return { ok: false, error: "企业版才有无效客户" };
     const 号 = 验号码(类型, 值);
     if (!号.ok) return { ok: false, error: 号.提示 };
     const id = await 查重可恢复(me, 号);
@@ -306,7 +306,7 @@ export async function 恢复无效并重查(类型: string, 值: string): Promis
 export async function 申请恢复无效号码的客户(类型: string, 值: string): Promise<申请结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return { ok: false, error: "企业版才有无效客户" };
+    if (!有规矩("客户")) return { ok: false, error: "企业版才有无效客户" };
     const 号 = 验号码(类型, 值);
     if (!号.ok) return { ok: false, error: 号.提示 };
     return await 申请恢复无效客户(me, 号);

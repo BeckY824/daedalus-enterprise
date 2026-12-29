@@ -12,7 +12,7 @@
  */
 import type { PrismaClient } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { notify } from "./notify";
 import { 到期话, 等待工作日 } from "./merge-request";
 import { beijingWallIso } from "@/lib/business-clock";
@@ -27,7 +27,7 @@ const 北京时刻 = (d: Date) => beijingWallIso(d).slice(0, 16).replace("T", " 
 const 读JSON = <T,>(v: string, 缺: T): T => { try { return JSON.parse(v) as T; } catch { return 缺; } };
 
 export async function 跨并通知(db: PrismaClient, requestId: string, 事: 跨并事件, 谁: 合并人 | null, 原因 = ""): Promise<void> {
-  if (!企业版()) return;
+  if (!有规矩("查重合并")) return;
   try {
     const r = await 看全部(() => db.entProjectMergeRequest.findUnique({ where: { id: requestId } }));
     if (!r) return;

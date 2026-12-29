@@ -12,7 +12,7 @@ import type { Prisma } from "@/generated/prisma"; import { 名字打码器 } fro
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 同事的客户 } from "@/lib/team-scope";
 import { getSetting, setSetting } from "@/lib/settings";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 企业字典, 页面字典 } from "./dict";
 import { 号码归属地 } from "./phone-region";
 import { 认号码种类, 验一行号码, 老三格, 内置号码种类, 已去掉的号码种类, 自定种类前缀, 每人最多号码, 另一头, 联系人号查重键, type 号码种类 } from "./customer-v2";
@@ -29,7 +29,7 @@ const g = globalThis as unknown as { __entLevelD2C?: Promise<number> };
 
 /** 改一遍，返回改了几位。不是企业版、或已经改过：什么都不做 */
 export async function 级别D改C(): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("客户")) return 0;
   if (await getSetting<boolean>(级别改过记号键)) return 0;
   // 老库里 D 也可能存成小写（规整外贸档案 认等级 之前的导入），一起改
   const r = await prisma.customerExtra.updateMany({ where: { level: { in: ["D", "d"] } }, data: { level: "C" } });
@@ -58,7 +58,7 @@ const g2 = globalThis as unknown as { __entContactLinkFill?: Promise<number> };
  * 客户页联系人卡本来就按「主客户是这位 或 挂到这位」两头查，少这一行不影响显示
  */
 export async function 联系人挂靠回填(): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("客户")) return 0;
   return prisma.$executeRawUnsafe(
     `INSERT OR IGNORE INTO "ContactCustomer" ("id", "contactId", "customerId", "createdAt")
      SELECT 'cc' || lower(hex(randomblob(12))), c."id", c."customerId", c."createdAt" FROM "Contact" c
@@ -80,7 +80,7 @@ export function 联系人挂靠回填一次(): Promise<number> {
 
 /** 号码类型字典的全部项（停用的也在：老号还用着那一类，照样认、照样显示）。active = 下拉里还能新选 */
 export async function 号码种类表(读 = 企业字典): Promise<(号码种类 & { active: boolean })[]> {
-  if (!企业版()) return 内置号码种类.flatMap((x, i) => (已去掉的号码种类.has(x.kind) ? [] : [{ 名: 内置号码叫法(i), kind: x.kind, 验: x.验, active: true }]));
+  if (!有规矩("客户")) return 内置号码种类.flatMap((x, i) => (已去掉的号码种类.has(x.kind) ? [] : [{ 名: 内置号码叫法(i), kind: x.kind, 验: x.验, active: true }]));
   // 去掉的两类（WhatsApp / Telegram）：库里字典行迁移前还启用着，这里一律按停用给（不能再新选；老行还认得、显示老叫法）
   return (await 读("contactKind")).map((项) => { const 种 = 认号码种类(项); return { ...种, active: 项.active && !已去掉的号码种类.has(种.kind) }; });
 }
@@ -199,7 +199,7 @@ export type 关联一行 = {
  * 关联表不在限定层里，另一头的名字用 看全部 取；看不看得到另算一次
  */
 export async function 关联客户们(customerId: string): Promise<关联一行[]> {
-  if (!企业版()) return [];
+  if (!有规矩("客户")) return [];
   if (!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } }))) return [];
   const 行们 = await 看全部(() => prisma.entCustomerLink.findMany({
     where: { OR: [{ customerId }, { otherId: customerId }] },
@@ -237,7 +237,7 @@ export type 挂来的联系人 = {
  * 主客户能不能改另算：编辑联系人、换主客户只在主客户那一头能改时摆
  */
 export async function 客户的联系人们(customerId: string): Promise<挂来的联系人[]> {
-  if (!企业版()) return [];
+  if (!有规矩("客户")) return [];
   if (!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } }))) return [];
   const 行们 = await 看全部(() => prisma.contactCustomer.findMany({
     where: { customerId, contact: { customerId: { not: customerId } } },
@@ -269,7 +269,7 @@ export async function 客户的联系人们(customerId: string): Promise<挂来�
  * 看不到的客户只给名字
  */
 export async function 联系人另挂(contactIds: string[]): Promise<Record<string, { id: string; name: string; 看得到: boolean }[]>> {
-  if (!企业版() || !contactIds.length) return {};
+  if (!有规矩("客户") || !contactIds.length) return {};
   const 行们 = await 看全部(() => prisma.contactCustomer.findMany({
     where: { contactId: { in: contactIds } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],

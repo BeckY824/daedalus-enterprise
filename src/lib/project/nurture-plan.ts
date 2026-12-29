@@ -13,7 +13,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 同名们 } from "./stage-dict";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 分段查 } from "@/lib/sql-chunk";
 
 /** 撤培育计划要的几张表（事务里的完整 tx 也行；市场分配那头的 tx 是 Pick 出来的，放宽到这几张） */
@@ -88,6 +88,6 @@ export async function 撤培育计划们(tx: 撤用库, me: { id: string }, proj
 
 /** 一批项目进公海 / 进回收站：各自撤培育计划（企业版才撤）；返回撤了几条 */
 export async function 项目们撤培育计划(tx: 撤用库, me: { id: string }, projectIds: readonly string[]): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("跟进")) return 0;
   return 撤培育计划们(tx, me, projectIds);
 }

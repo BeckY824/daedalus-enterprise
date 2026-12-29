@@ -6,7 +6,7 @@
 import { businessDayjs } from "./business-clock";
 import { prisma } from "./prisma";
 import { recordAudit, type Actor } from "./audit";
-import { 企业版 } from "./enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 export const AI_FEATURES = {
   parse: "跟进速记",
@@ -42,7 +42,7 @@ const 用过才列: ReadonlySet<AiFeature> = new Set<AiFeature>(["asr", "coachSu
 
 /** 企业版把「简报」叫「智能总结」（10-27 会议：「将简报功能名称改为智能总结」）；只在服务端读开关 */
 export function 简报名(): string {
-  return 企业版() ? "智能总结" : "简报";
+  return 有规矩("麦麦") ? "智能总结" : "简报";
 }
 
 export async function recordAiUse(user: Actor, feature: AiFeature, summary: string, entityId?: string | null) {
@@ -63,7 +63,7 @@ export async function aiUsageThisMonth(now = new Date()): Promise<AiUsage> {
   const map = new Map(rows.map((r) => [r.entityId, r._count._all]));
   // 录音转写按秒：只有企业版有，没转过就不查
   let 转写秒 = 0;
-  if (企业版() && map.get("asr")) {
+  if (有规矩("麦麦") && map.get("asr")) {
     for (const r of await prisma.auditLog.findMany({ where: { action: "ai_use", entityId: "asr", at: { gte: start } }, select: { detail: true } })) {
       try {
         const 秒 = Number((JSON.parse(r.detail ?? "{}") as { 秒?: unknown }).秒);
@@ -75,6 +75,6 @@ export async function aiUsageThisMonth(now = new Date()): Promise<AiUsage> {
   }
   return (Object.keys(AI_FEATURES) as AiFeature[])
     // 录音转写：只企业版、本月转过才列（开关关着 / 没用过时设置页和现在一样，PR4 审查；同设置页对 invite 的做法）；录音点评整理（PR5）、会前简报、复盘卡、历史问为什么（T-0765）同样
-    .filter((f) => !用过才列.has(f) || (企业版() && (map.get(f) ?? 0) > 0))
-    .map((f) => ({ feature: f, label: f === "brief" && 企业版() ? "智能总结" : AI_FEATURES[f], count: map.get(f) ?? 0, ...(f === "asr" ? { 秒: 转写秒 } : {}) }));
+    .filter((f) => !用过才列.has(f) || (有规矩("麦麦") && (map.get(f) ?? 0) > 0))
+    .map((f) => ({ feature: f, label: f === "brief" && 有规矩("麦麦") ? "智能总结" : AI_FEATURES[f], count: map.get(f) ?? 0, ...(f === "asr" ? { 秒: 转写秒 } : {}) }));
 }

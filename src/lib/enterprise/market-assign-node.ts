@@ -15,7 +15,7 @@
  * 调用点只加一两行，判定和落库都在这里（11-18：几个热修分支也在改 assign-actions.ts / projects/actions.ts，收在一处方便合并）。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 是市场成员of, type 组织 } from "./org-core";
 import { 是销售角色 } from "./permissions";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -57,7 +57,7 @@ export async function 市场分配进线索验证(
   tx: Pick<Prisma.TransactionClient, "project" | "projectNodeLog"> & 撤用库,
   ids: readonly (string | null | undefined)[], 接手人: string, 操作人: string,
 ): Promise<string[]> {
-  if (!企业版()) return [];
+  if (!有规矩("渠道")) return [];
   const 们 = [...new Set(ids.filter((x): x is string => !!x))];
   if (!们.length) return [];
   // 整段看全部：项目在接手人（同事）名下，操作人（市场成员）的限定写碰不到——按组织看客户开着时 updateMany 一行没改、节点变更却记上了
@@ -89,7 +89,7 @@ export async function 市场分配进线索验证(
 export async function 新客户项目进线索验证(
   tx: Pick<Prisma.TransactionClient, "project" | "projectNodeLog"> & 撤用库, customerId: string, 接手人: string, 操作人: string,
 ): Promise<string[]> {
-  if (!企业版()) return [];
+  if (!有规矩("渠道")) return [];
   const ps = await tx.project.findMany({ where: { customerId, creatorId: 操作人 }, select: { id: true } });
   return 市场分配进线索验证(tx, ps.map((p) => p.id), 接手人, 操作人);
 }
@@ -104,7 +104,7 @@ export async function 推回潜客培育(
   tx: Pick<Prisma.TransactionClient, "project" | "projectNodeLog">,
   ids: readonly string[] | undefined, 接手人: string, 选项: { 不早于?: Date; 操作人?: string } = {},
 ): Promise<string[]> {
-  if (!企业版() || !ids?.length) return [];
+  if (!有规矩("渠道") || !ids?.length) return [];
   const 们 = [...new Set(ids.filter((x) => typeof x === "string" && x))];
   if (!们.length) return [];
   // 一次撤销一批客户（批量转移、推节点攒在一起）可超过 500：按 500 一段全量查，不再截断静默丢后面的

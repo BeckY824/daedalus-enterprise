@@ -8,7 +8,7 @@ import { 企业级别 } from "@/lib/enterprise/customer-v2";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 同事的客户, 看全部, 教练可建项目 } from "@/lib/team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 没设业务角色, 只读角色 } from "@/lib/enterprise/permissions";
@@ -53,7 +53,7 @@ export const 教练建只自己话 = "在同事的客户下建项目，只能自
 export async function 取新项目分配数据(customerId: string): Promise<新项目分配数据 | null> {
   try {
     const me = await requireUser();
-    if (!企业版() || (await getBusiness()).projectMode !== true) return null;
+    if (!有规矩("项目") || (await getBusiness()).projectMode !== true) return null;
     const 客户 = await prisma.customer.findUnique({ where: { id: String(customerId ?? "") }, select: { bizLine: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, channelId: true, salesOwnerId: true, extra: { select: { level: true } } } });
     if (!客户) return null;
     // 别线公海客户只给名（P-公海-21）：线、地址、渠道、电话认出的线都不给；公海客户本来就要先领取才能建项目
@@ -82,7 +82,7 @@ export async function 取建项目带走的项目(customerId: string, 项目: { 
   const 不弹: 转走项目预览 = { 项目数: 0, 项目: [] };
   const me = await requireUser();
   try {
-    if (!企业版() || (await getBusiness()).projectMode !== true || typeof customerId !== "string" || !项目 || typeof 项目 !== "object") return 不弹;
+    if (!有规矩("项目") || (await getBusiness()).projectMode !== true || typeof customerId !== "string" || !项目 || typeof 项目 !== "object") return 不弹;
     if (!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) || ((await 同事的客户(defaultClient, customerId)) && !(await 教练可建项目(defaultClient, customerId)))) return 不弹;
     const org = await 权限组织();
     if (!org || 没设业务角色(org, me.id) || 只读角色(me, org)) return 不弹;

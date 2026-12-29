@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { getSetting } from "@/lib/settings";
 import { beijingDay } from "@/lib/business-clock";
 import { readSecret } from "@/lib/secret";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import type { 撞号露出, 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 
 export const 扫库检测开关key = "enterprise.scan4.on";
@@ -61,7 +61,7 @@ export function 记查询(userId: string, 键类型: 查询键类型, 键: strin
 
 async function 写一笔(userId: string, 键类型: 查询键类型, 键: string, 撞上: boolean, 现在: Date): Promise<void> {
   try {
-    if (!企业版() || !键 || !(await 扫库检测开着())) return;
+    if (!有规矩("首页和外壳") || !键 || !(await 扫库检测开着())) return;
     const day = beijingDay(现在);
     const keyHash = 键指纹(键类型, 键);
     await prisma.$executeRaw`INSERT INTO "EntScanQuery" ("id", "userId", "day", "keyType", "keyHash", "hit", "createdAt")

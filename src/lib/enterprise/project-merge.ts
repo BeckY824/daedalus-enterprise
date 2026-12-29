@@ -22,7 +22,7 @@ import { 类叫 } from "./project-merge-words";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 字段权限of } from "./field-perm";
 import { 权限组织, type 组织 } from "./org";
 import { 是系统管理员, 只读角色, 只看的人 } from "./permissions";
@@ -183,7 +183,7 @@ export async function 撤回过的跨并对(db: Tx | 库, a: string, b: string):
 }
 
 export async function 拦的原因(db: Tx | 库, A: 项目行 | null, B: 项目行 | null, me: 合并人, org: 组织 | null, 交给: "市场复核" | "总管理终判", 跨: 跨并信息 | null = null): Promise<string[]> {
-  if (!企业版()) return ["只有企业版能合并项目"];
+  if (!有规矩("查重合并")) return ["只有企业版能合并项目"];
   if (!A || !B) return ["项目不存在或已删除，刷新看看"];
   if (A.id === B.id) return ["不能和自己合并，请选另一个项目"];
   if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return ["你只能看，不能合并项目"];
@@ -322,7 +322,7 @@ export const 灰着列的上限 = 20;
  */
 export async function 能并进的项目(db: 库, 并掉id: string, me: 合并人): Promise<并进候选们> {
   const 无: 并进候选们 = { 列: [], 灰共: 0 };
-  if (!企业版()) return 无;
+  if (!有规矩("查重合并")) return 无;
   const B = await 读项目(db, 并掉id);
   if (!B || B.pooledAt || B.result) return 无;
   const org = await 权限组织();
@@ -708,7 +708,7 @@ const 改过话 = "合并之后被改过（换了项目或删了）";
  * 留下的项目转给了别人：只有系统管理员能撤。客户在转让交接中、两个项目有在离职交接里的不让撤（同第一批）
  */
 export async function 撤回项目合并(db: 库, mergeId: string, me: 合并人, 现在: Date = new Date()): Promise<结果<撤回项目合并完>> {
-  if (!企业版()) return { ok: false, error: "只有企业版能撤回合并" };
+  if (!有规矩("查重合并")) return { ok: false, error: "只有企业版能撤回合并" };
   const org = await 权限组织();
   const 开 = await 客户状态自动();
   let 客户: string | null = null;
@@ -920,7 +920,7 @@ function 不能撤因of(
 
 /** 这个项目相关的项目合并单（并进来的、并出去的），能撤 按服务端撤回的拦法预判（服务端照样再判） */
 export async function 项目的合并单(db: 库, projectId: string, me: 合并人, 现在: Date = new Date()): Promise<项目合并单一条[]> {
-  if (!企业版()) return [];
+  if (!有规矩("查重合并")) return [];
   const org = await 权限组织();
   const 管 = 是系统管理员(me, org);
   const 能写 = !!org && !只读角色(me, org) && !只看的人(org, me.id);

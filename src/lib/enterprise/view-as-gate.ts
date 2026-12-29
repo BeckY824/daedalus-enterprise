@@ -8,7 +8,7 @@
  * proxy 那一层连不了库，不核真身还是不是管理员——只会多拒、不会多放。只依赖 jose 和请求本身，proxy 里引得进来
  */
 import { jwtVerify } from "jose";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 type 请求 = { method: string; nextUrl: { pathname: string }; cookies: { get(name: string): { value: string } | undefined } };
 
@@ -25,7 +25,7 @@ const 只读方法 = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** 这个请求的视图票：没带（或开关关着、不是企业版）null，有效 "有效"，带着但验不过 "坏" */
 export async function 视图票判(request: 请求, 钥: Uint8Array): Promise<"有效" | "坏" | null> {
-  if (!企业版() || process.env.CRM_ENT_VIEW_AS === "0") return null;
+  if (!有规矩("权限") || process.env.CRM_ENT_VIEW_AS === "0") return null;
   const 票 = request.cookies.get(视图票名)?.value;
   if (!票) return null;
   const 会话票 = request.cookies.get(会话票名)?.value;

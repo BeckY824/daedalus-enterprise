@@ -7,7 +7,7 @@
 import { dayjs } from "../utils";
 import { prisma } from "../prisma";
 import { parseDateInput } from "../date-input";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 改节点, 隐藏潜客培育不能进 } from "./db";
 import { 有效线索节点 } from "./stage-gates";
 import { 生效组织规则 } from "./org-rules-store";
@@ -22,7 +22,7 @@ export const MQL不合格去 = "潜客培育";
 export async function 判MQL(
   me: 谁, projectId: string, 合格: boolean, 下一步时间?: string | null, now: Date = new Date(), 计划内容?: string | null,
 ): Promise<({ ok: true; 自动推到?: string[] } | { ok: false; error: string })> {
-  if (!企业版()) return { ok: false, error: "MQL 判定只在企业版有" };
+  if (!有规矩("线索分配")) return { ok: false, error: "MQL 判定只在企业版有" };
   const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, phase: true, node: true, result: true, customerId: true, ownerId: true } });
   if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
   if (p.result || p.phase !== "线索" || p.node !== 有效线索节点) return { ok: false, error: `只有停在「${有效线索节点}」的项目能判 MQL` };

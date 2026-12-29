@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 管理员类别们of, type 组织 } from "./org-core";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { notify } from "./notify";
 import { 记或发, 列项, type 汇总种 } from "./digest-round";
 import { 规则开着 } from "./rules";
@@ -68,7 +68,7 @@ export const 待分配汇总种: 汇总种 = {
 
 /** 满额（铃铛 + 飞书）：线索名是这一次点击里因都已满额没分出去的那几条；空的不发，不是企业版不发 */
 export async function 发满额提醒(org: 组织, 线索: string[], 谁点的: string): Promise<void> {
-  if (!企业版()) return;
+  if (!有规矩("线索分配")) return;
   const 收件人 = 满额提醒收件人(org);
   if (!线索.length || !收件人.length) return;
   await notify(收件人, {
@@ -85,7 +85,7 @@ export async function 发满额提醒(org: 组织, 线索: string[], 谁点的: 
  * 各人首页那一行数得到这批里哪几条（list.ts 待分配看得到的）。回 人 → 项目 id；数不到的不发
  */
 export async function 待分配提醒收件人(org: 组织, projectIds: readonly string[]): Promise<Map<string, string[]>> {
-  if (!企业版() || !projectIds.length) return new Map();
+  if (!有规矩("线索分配") || !projectIds.length) return new Map();
   const 开着 = await 规则开着("线索分配");
   const 候选: string[] = [];
   for (const id of org.成员.keys()) if (await 待分配范围({ id }, { org, 开着 })) 候选.push(id);
@@ -100,7 +100,7 @@ export async function 待分配提醒收件人(org: 组织, projectIds: readonly
  * 提醒能分配的人（收件人见 待分配提醒收件人）。一次点击（单条或批量）一人一条；各人只列自己数得到的那几条
  */
 export async function 发待分配提醒(org: 组织, 线索: readonly { id: string; 名: string }[], 谁建的: string, 为什么原话: string, 今 = new Date()): Promise<void> {
-  if (!企业版() || !线索.length) return;
+  if (!有规矩("线索分配") || !线索.length) return;
   const 谁看得到 = await 待分配提醒收件人(org, 线索.map((x) => x.id));
   // 为什么只要原因本身：挑不到人回的那句带着「这条新线索留在原处，可以手动指派」，和后面「线索留在新线索」矛盾（11-21）
   const 为什么 = 为什么原话 ? 挑不到原因(为什么原话) : "";

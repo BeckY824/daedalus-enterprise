@@ -5,7 +5,7 @@ import { 交接跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 补来源 } from "@/lib/customer-extra-db";
 
 import { 钉住老签约 } from "@/lib/contract-owner";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 停用成员录音 } from "@/lib/enterprise/recording/rec-db"; 
 
 import { beijingDay } from "@/lib/business-clock";
@@ -118,7 +118,7 @@ export async function saveUser(input: {
     if (!Array.isArray(input.业务角色) || !input.业务角色.every((r) => typeof r === "string")) return { ok: false, error: "成员信息不完整或格式不正确" };
     const 传 = input.业务角色.map((r) => r.trim()).filter(Boolean);
     if (传.length) {
-      if (!企业版() || 托管版()) return { ok: false, error: "这个版本没有业务角色" };
+      if (!有规矩("设置") || 托管版()) return { ok: false, error: "这个版本没有业务角色" };
       if (input.id) return { ok: false, error: "改业务角色请到「组织架构」里改" };
       if (!传.every(是业务角色)) return { ok: false, error: "没有这个角色" };
       新角色们 = 拆角色(传.join(","));
@@ -146,7 +146,7 @@ export async function saveUser(input: {
   if (input.password && input.password.length < MIN_PASSWORD) {
     return { ok: false as const, error: `密码至少 ${MIN_PASSWORD} 位` };
   }
-  if (input.id && ((!企业版() && input.role !== "ADMIN") || !input.active) && (await wouldLoseLastAdmin(input.id))) {
+  if (input.id && ((!有规矩("设置") && input.role !== "ADMIN") || !input.active) && (await wouldLoseLastAdmin(input.id))) {
     return {
       ok: false as const,
       error: "这是系统里最后一个管理员，不能停用或降级，否则将无人可以管理成员。请先指定另一位管理员。",
@@ -315,9 +315,9 @@ export async function saveUser(input: {
  */
 export async function deactivateUser(id: string, transferToId: string, 方式: 停用方式 = "转交") {
   const me = await 能办离职(id);
-  if (企业版()) return 离职原地不动(me, id, 方式);
+  if (有规矩("设置")) return 离职原地不动(me, id, 方式);
   if (!停用方式们.includes(方式)) return { ok: false as const, error: "交接方式不对，刷新再试" };
-  if (方式 === "公海" && !企业版()) return { ok: false as const, error: "退回公海交接是企业版的功能" };
+  if (方式 === "公海" && !有规矩("设置")) return { ok: false as const, error: "退回公海交接是企业版的功能" };
   // 必须在业务库转交、停用之前拒绝，不能写到一半才发现永久 OWNER 身份丢失。
   if (托管版()) {
     const t = await resolveCurrentTenant();
@@ -347,13 +347,13 @@ export async function deactivateUser(id: string, transferToId: string, 方式: �
   if (await wouldLoseLastAdmin(id)) {
     return {
       ok: false as const,
-      error: 企业版()
+      error: 有规矩("设置")
         ? "这是最后一位能管设置的总管理，停用后就没人能管成员、改角色了。请先在组织架构里给另一位设上总管理。"
         : "这是系统里最后一个管理员，停用后将无人可以管理成员。请先指定另一位管理员。",
     };
   }
   // 企业版「交接中」：上一次离职交接还没确认，不能再交给第二个人（先撤回再办）
-  if (企业版() && (await 离职交接中(id))) {
+  if (有规矩("设置") && (await 离职交接中(id))) {
     return { ok: false as const, error: "这位成员的离职交接还在等接手人确认：先在客户页「交接中」里撤回，再重新办" };
   }
 
@@ -374,7 +374,7 @@ export async function deactivateUser(id: string, transferToId: string, 方式: �
   // 分拣也放在事务里：清点到写完之间有人改了负责人，不会漏转、错转。一个人名下一两百条，给足时间
   let 删了钥匙 = false;
   const 转走了 = await prisma.$transaction(async (tx) => {
-    const 分 = await 停用分拣(tx, id, 方式, 企业版());
+    const 分 = await 停用分拣(tx, id, 方式, 有规矩("设置"));
     const 项目 = await 离职转给接手人(tx, 分, id, transferToId, me.id, 记分配);
     await 离职放进公海(tx, 分, me.id);
     // 企业版卡点：他手上没解决的转给接手人待接受；项目进了公海的回看板（跟着项目走）
@@ -557,7 +557,7 @@ export async function 改我的资料(input: { name: string; title?: string }) {
 export async function 改我的接收设置(input: { 接收?: boolean; 周末假日接收?: boolean }) {
   const me = await requireUser();
   if (await 正在切换视图()) return { ok: false as const, error: new 视图只读错误().message };
-  if (!企业版()) return { ok: false as const, error: "这个版本没有接收设置" };
+  if (!有规矩("设置")) return { ok: false as const, error: "这个版本没有接收设置" };
   const 新: { 接收?: boolean; 周末假日接收?: boolean } = {};
   if (typeof input?.接收 === "boolean") 新.接收 = input.接收;
   if (typeof input?.周末假日接收 === "boolean") 新.周末假日接收 = input.周末假日接收;
@@ -755,7 +755,7 @@ export async function testLlmSettings(input: { baseUrl: string; model: string; a
 export async function saveBusinessSettings(cfg: BusinessConfig, 看到的?: BusinessConfig) {
   const me = await requireAdmin();
   // 企业版先锁住（模版、项目模式、公海天数不认表单的），改了哪几项、补不补来源都按锁过的算
-  const 规整 = (x: BusinessConfig) => (企业版() ? 企业版锁定(mergeBusiness(x)) : mergeBusiness(x));
+  const 规整 = (x: BusinessConfig) => (有规矩("设置") ? 企业版锁定(mergeBusiness(x)) : mergeBusiness(x));
   const 叫法错 = (x: BusinessConfig): string | null => Object.values(状态名问题(x))[0] ?? Object.values(阶段名问题(x))[0] ?? null;
   const 我 = 规整(cfg);
   const 错 = 叫法错(我);
@@ -810,7 +810,7 @@ export async function 查MCP接入(): Promise<{
 }> {
   const me = await requireUser();
   // 企业版没有共用令牌了（T-1029，每人一把钥匙，见 mcp-actions.ts）
-  const 可用 = !multiTenant() && !企业版();
+  const 可用 = !multiTenant() && !有规矩("设置");
   if (!可用 || !(await 本机说了算(me))) return { 可用: false, 已开: false, 地址: "", 令牌: null };
   const t = await 读令牌();
   return { 可用: true, 已开: Boolean(t), 地址: MCP地址(), 令牌: t?.token ?? null };
@@ -820,7 +820,7 @@ export async function 开启MCP(): Promise<{ ok: true; 令牌: string; 地址: s
   const me = await requireUser();
   if (multiTenant()) return { ok: false, error: "托管版不提供 MCP 接口" };
   if (!(await 本机说了算(me))) return { ok: false, error: "只有管理员能开这个口子" };
-  if (企业版()) return { ok: false, error: "这个版本改成每人一把钥匙了：到「设置 → 个人资料 → 接外部 AI 工具」里生成" };
+  if (有规矩("设置")) return { ok: false, error: "这个版本改成每人一把钥匙了：到「设置 → 个人资料 → 接外部 AI 工具」里生成" };
   const t = await 生成令牌(me.id);
   await recordAudit({ user: me, action: "update", entity: "Setting", entityId: "mcpToken", summary: "生成了 MCP 接入令牌（旧的同时作废）" });
   return { ok: true, 令牌: t.token, 地址: MCP地址() };
@@ -828,7 +828,7 @@ export async function 开启MCP(): Promise<{ ok: true; 令牌: string; 地址: s
 
 export async function 关闭MCP(): Promise<{ ok: boolean }> {
   const me = await requireUser();
-  if (multiTenant() || !(await 本机说了算(me)) || 企业版()) return { ok: false };
+  if (multiTenant() || !(await 本机说了算(me)) || 有规矩("设置")) return { ok: false };
   await 撤销令牌();
   await recordAudit({ user: me, action: "update", entity: "Setting", entityId: "mcpToken", summary: "关掉了 MCP 接入（令牌已撤销）" });
   return { ok: true };
@@ -863,7 +863,7 @@ export async function 设自动判断开关(开: boolean): Promise<void> {
  */
 export async function 找总管理开通(项: string): Promise<{ ok: true; 发给: string[] } | { ok: false; error: string }> {
   const me = await requireUser();
-  if (!企业版()) return { ok: false, error: "这个版本没有这项" };
+  if (!有规矩("设置")) return { ok: false, error: "这个版本没有这项" };
   const { 锁着的规则 } = await import("@/lib/enterprise/settings-scope");
   const 那项 = 锁着的规则.find((x) => x.key === 项);
   if (!那项) return { ok: false, error: "没有这一项设置" };
@@ -891,13 +891,13 @@ async function 是系统管理员(me: { id: string; role: string }): Promise<boo
 
 export async function 查客户背调开关(): Promise<{ 可用: boolean; 已开: boolean }> {
   const me = await requireUser();
-  if (!企业版() || !(await 是系统管理员(me))) return { 可用: false, 已开: false };
+  if (!有规矩("设置") || !(await 是系统管理员(me))) return { 可用: false, 已开: false };
   return { 可用: true, 已开: await 客户背调开着() };
 }
 
 export async function 设客户背调开关(开: boolean): Promise<void> {
   const me = await requireUser();
-  if (!企业版() || !(await 是系统管理员(me))) throw new Error("只有系统管理员能改");
+  if (!有规矩("设置") || !(await 是系统管理员(me))) throw new Error("只有系统管理员能改");
   if (typeof 开 !== "boolean") throw new Error("开关只能开或关");
   await 设客户背调(开);
   revalidatePath("/", "layout");

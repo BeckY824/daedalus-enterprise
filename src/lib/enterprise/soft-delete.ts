@@ -19,7 +19,7 @@ import { 看全部, 恢复写 } from "../team-scope";
 import { 分段写, 分段查, 分片 } from "../sql-chunk";
 import { 项目们撤培育计划 } from "../project/nurture-plan";
 import { 系统 } from "../project/timeout";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
 import { 能删除, 能删一些, 能真删, 能恢复 } from "./permissions";
 import { 不能彻底删话, 算留住, 被留住, 留住候选 } from "./confirmed-payment-guard";
@@ -52,18 +52,18 @@ type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 /** 删除走软删吗：企业版就是 */
 export function 软删开着(): boolean {
-  return 企业版();
+  return 有规矩("回收站");
 }
 
 /** 看回收站、恢复：系统管理员、回收站副手（V3.5.1） */
 export async function 能管回收站(me: 谁): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("回收站")) return false;
   return 能恢复(me, await 权限组织());
 }
 
 /** 彻底删除：只有系统管理员（V3.5.1） */
 export async function 能彻底删除(me: 谁): Promise<boolean> {
-  return 企业版() && 能真删(me, await 权限组织());
+  return 有规矩("回收站") && 能真删(me, await 权限组织());
 }
 
 /** 企业版删除（客户、联系人、项目、线索进回收站或真删）被拦时那一句 */
@@ -74,7 +74,7 @@ export const 只有总管理能删话 = "只有负责人本人或系统管理员
  * 不是企业版不拦（照旧按各自的范围）
  */
 export async function 删除挡(me: 谁, 负责人们?: readonly (string | null | undefined)[]): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("回收站")) return null;
   const org = await 权限组织();
   if (!负责人们) return 能删一些(me, org) ? null : 只有总管理能删话;
   return 负责人们.every((x) => 能删除(me, org, x)) ? null : 只有总管理能删话;
@@ -82,7 +82,7 @@ export async function 删除挡(me: 谁, 负责人们?: readonly (string | null 
 
 /** 没有回收站、删了就真没了的（线索、商机）：企业版只给系统管理员（V3.5.1 真删只给系统管理员） */
 export async function 真删挡(me: 谁): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("回收站")) return null;
   return 能真删(me, await 权限组织()) ? null : "这类记录没有回收站，只有系统管理员能删除";
 }
 
@@ -151,7 +151,7 @@ async function 恢复一条(t: 软删表名, id: string, 操作人 = ""): Promis
 /** 恢复那笔提交之后才办的后续（负责人去向、潜客培育、三态重算）；这些都不会让恢复失败。查重捞回整批提交后逐条调 */
 async function 恢复后续(t: 软删表名, id: string, { 删于, ...r }: { ok: true; 连带: number; customerId: string | null; 留原负责人?: string; 进了待分配?: true; 换了负责人?: true; 删于?: Date; 回来的项目?: string[] }, 操作人 = ""): Promise<结果<恢复了>> {
   let 停用负责人: 恢复了["停用负责人"];
-  const 企业恢复客户 = t === "Customer" && 企业版();
+  const 企业恢复客户 = t === "Customer" && 有规矩("回收站");
   if (企业恢复客户) {
     // P-删-06：原负责人已停用 → 清空负责人进客户公海（例外留在他名下）。恢复那笔提交了再办，pool-link 引着 project/db、project/db 引着本文件，按需取
     const { 恢复后停用负责人去向 } = await import("./restore-inactive-owner");
@@ -179,7 +179,7 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?
   // 客户状态跟着项目算：项目回来了（单条或随客户连带）要重算，开关事务外读
   const 状态开 = (t === "Customer" || t === "Project") && (await 客户状态自动());
   // P-删-09：企业版单条恢复项目，删除前的负责人已停用才归客户现负责人（T-1437；project/db 引着本文件，转让痕按需取，免得互相引用）
-  const 项目跟客户 = t === "Project" && 企业版();
+  const 项目跟客户 = t === "Project" && 有规矩("回收站");
   const { 记转让 } = 项目跟客户 ? await import("../project/db") : { 记转让: null };
   // 1212A-70f：组织事务外读好（事务里读会占着唯一连接），恢复项目时判「跟客户现负责人」会不会让项目落到别线负责人名下
   const 线组织 = 项目跟客户 ? await 权限组织() : null;
@@ -237,7 +237,7 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?
     }
     if (t === "Customer" || t === "Contact") await 只留一个关键(tx, customerId, t === "Contact" ? id : null);
     // E-260：回收站里的客户没经过数据脚本，客户电话、客户本身的号码行这会儿落到主联系人，客户电话清空（同一笔事务，审查 4b）
-    if (t === "Customer" && 企业版()) await 捞回客户号落主联系人(tx, customerId);
+    if (t === "Customer" && 有规矩("回收站")) await 捞回客户号落主联系人(tx, customerId);
     if (t === "Customer" || t === "FollowUp") await 重算最近跟进(tx, customerId);
     await 跟着项目重算(tx, 状态开, [customerId]);
     if (t === "Customer" || t === "Project") await 项目变了(tx, [customerId]); // 1213A-B4：恢复时按库里当时状态重算客户分配方式
@@ -335,7 +335,7 @@ async function 清孤儿行(tx: Tx) {
 export type 并入了 = { mergeId: string; 去: { id: string; 名: string } };
 export async function 并入了哪(db: Pick<Tx, "entCustomerMerge" | "customer" | "contact">, t: 软删表名, ids: string[]): Promise<Map<string, 并入了>> {
   const out = new Map<string, 并入了>();
-  if ((t !== "Customer" && t !== "Contact") || !ids.length || !企业版()) return out;
+  if ((t !== "Customer" && t !== "Contact") || !ids.length || !有规矩("回收站")) return out;
   const 单们 = await db.entCustomerMerge.findMany({ where: { kind: t === "Customer" ? "客户" : "联系人", fromId: { in: ids }, status: "已合并" }, orderBy: { at: "desc" }, select: { id: true, fromId: true, intoId: true } });
   if (!单们.length) return out;
   const 到 = [...new Set(单们.map((x) => x.intoId))];
@@ -394,7 +394,7 @@ async function 叫什么(tx: Tx, t: 软删表名, id: string): Promise<string> {
 export async function 清过期(现在: Date = new Date()): Promise<Record<软删表名, number>> {
   const 线 = 截止(现在);
   const 数 = { FollowUp: 0, Contact: 0, Project: 0, Customer: 0 } as Record<软删表名, number>;
-  if (!企业版()) return 数;
+  if (!有规矩("回收站")) return 数;
   await 看全部(() => 看已删(() => prisma.$transaction(async (tx) => {
     // 先算要留的，再删（审后 3）：有已确认回款的客户 / 项目整户留在回收站——它们的联系人、沟通、同批进回收站的别的项目、附件一起留，
     // 否则客户和项目留着、名下东西被清空，还原后是一张空壳。没有已确认回款的照旧清
@@ -448,7 +448,7 @@ const g = globalThis as unknown as { __entTrashPurgedDay?: string; __entTrashFai
 export const 清理失败重试间隔毫秒 = 30 * 60_000;
 /** 夜扫的钟每分钟调一次：同一天只清一遍（服务器重启后再清一遍也无妨，清过的就没了） */
 export async function 每天清一次(现在: Date = new Date()): Promise<Record<软删表名, number> | null> {
-  if (!企业版()) return null;
+  if (!有规矩("回收站")) return null;
   const 天 = dayjs(现在).format("YYYY-MM-DD");
   if (g.__entTrashPurgedDay === 天) return null;
   if (g.__entTrashFailedAt !== undefined && 现在.getTime() - g.__entTrashFailedAt < 清理失败重试间隔毫秒) {
@@ -572,6 +572,6 @@ export async function 回收站列表(me: 谁, 现在: Date = new Date()): Promi
 
 /** 撤销刚删的那一条（界面上「撤销」）：企业版软删的行还在，清掉 deletedAt 就回来了。不在回收站里返回 false，调用方照老办法建回来 */
 export async function 撤销软删(t: Exclude<软删表名, "Customer">, id: string): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("回收站")) return false;
   return 看已删(async () => (await 表(prisma as unknown as Tx, t).updateMany({ where: { id, deletedAt: { not: null } }, data: { deletedAt: null } })).count > 0);
 }

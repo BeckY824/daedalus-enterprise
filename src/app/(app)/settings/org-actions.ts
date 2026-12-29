@@ -19,7 +19,7 @@ import { requireUser, type SessionUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 授权允许, 能力表 } from "@/lib/capability";
 import { 没这项话 } from "@/lib/enterprise/lead-giveup-core";
 import { 规则, 规则开着, type 规则名 } from "@/lib/enterprise/rules";
@@ -57,7 +57,7 @@ function 改完了() {
 
 /** 能改组织架构、业务角色、规则的人（11-01 只认业务角色）：总管理 director，勾了「不管设置」的不行；管理员 admin 只读。不能改返回 null */
 async function 能改的人() {
-  if (!企业版()) return null;
+  if (!有规矩("权限")) return null;
   const me = await requireUser();
   return 能改后台设置(me, await 权限组织()) ? { me } : null;
 }
@@ -477,7 +477,7 @@ export async function 预估历史起算(日期: string): Promise<{ ok: true; �
 
 /** 「后台设置谁能改」里管的那几样（字段权限表等）：企业版，再按表查；能改给 me，不能改给那句话 */
 async function 能改这项(项: 设置项名): Promise<{ me: SessionUser } | { error: string }> {
-  if (!企业版()) return { error: "这是企业版组织架构里的设置" };
+  if (!有规矩("权限")) return { error: "这是企业版组织架构里的设置" };
   const me = await requireUser();
   const 挡 = await 挡改设置(me, 项);
   return 挡 ? { error: `${设置项[项].名}${挡}` } : { me };

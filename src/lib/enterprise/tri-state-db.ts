@@ -30,7 +30,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑, 记夜扫结果 } from "@/lib/telemetry/job-error";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { getBusiness } from "@/lib/business";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
@@ -592,7 +592,7 @@ export async function 写钟(db: 库, c: 三态客户, r: Extract<三态结果, 
 
 /** 三态在不在跑：企业版、项目模式开着、组织规则里三态开着 */
 export async function 三态开着(规则?: 组织规则): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("权限")) return false;
   if ((await getBusiness()).projectMode !== true) return false;
   return (规则 ?? (await 生效组织规则())).三态.开;
 }

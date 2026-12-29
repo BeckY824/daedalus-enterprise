@@ -138,7 +138,7 @@ describe("非阻断与开关（验收 6 / 9）", () => {
     const s = 读("src/lib/enterprise/guide.ts");
     expect(s).toMatch(/新功能开着\(引导开关key\)/);
     expect(s).toMatch(/引导开关key = 能力表\.场景引导/);
-    expect(s).not.toMatch(/企业版\(|as 能力key/);
+    expect(s).not.toMatch(/(?:企业版|有规矩)\(|as 能力key/);
     expect(能力表.场景引导).toBe("onboarding-guide");
     expect(二阶段前已有).not.toContain("onboarding-guide");
     expect(能力来源["onboarding-guide"]).toBe("新增");

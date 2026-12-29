@@ -6,7 +6,7 @@
  */
 import { requireUser } from "@/lib/auth";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 像的客户们 } from "@/lib/enterprise/customer-lookalike";
 import { 候选按钮文们 } from "@/lib/enterprise/customer-candidate-label";
 import { 换人核对 } from "@/lib/enterprise/customer-lookalike";
@@ -18,7 +18,7 @@ export type 候选客户们 = { 本人: string; 候选: { id: string; 文: strin
 
 export async function 取候选客户们(客户id: string): Promise<候选客户们 | null> {
   const 我 = await requireUser();
-  if (!企业版() || typeof 客户id !== "string" || !客户id) return null;
+  if (!有规矩("首页和外壳") || typeof 客户id !== "string" || !客户id) return null;
   const ids = await 像的客户们(客户id);
   if (!ids.length) return null; // 没重名：卡上照旧，不多一步
   const 文们 = await 候选按钮文们([客户id, ...ids], 我);
@@ -34,7 +34,7 @@ export async function 取候选客户们(客户id: string): Promise<候选客户
 export type 换人现值结果 = { 值: Record<string, string> } | { 话: string } | null;
 export async function 取换人现值(原: string, 新: string): Promise<换人现值结果> {
   const 我 = await requireUser();
-  if (!企业版() || typeof 原 !== "string" || typeof 新 !== "string" || !原 || !新) return null;
+  if (!有规矩("首页和外壳") || typeof 原 !== "string" || typeof 新 !== "string" || !原 || !新) return null;
   if (await 换人核对(原, 新)) return null;
   const 公海 = await 在公海的客户们([新]);
   if (公海.has(新)) {

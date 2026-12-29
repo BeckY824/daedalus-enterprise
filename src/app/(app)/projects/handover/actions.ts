@@ -11,7 +11,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 待确认 } from "@/lib/enterprise/handover-db";
 import { type 交接对象, 交接挡, 能交接, 离职交接留别线数, 平均接手人们, 发起交一位客户, 发起交一个项目, 发起全部交给, 发起平均交给 } from "@/lib/enterprise/offboard-handover";
 import { 整理线筛选 as 整理筛选, 筛了 as 筛选了, type 线筛选 as 交接筛选 } from "@/lib/enterprise/handover-line-filter";
@@ -28,7 +28,7 @@ const 刷新 = () => {
 };
 
 async function 先挡(fromId: string, toId: string, 对象?: 交接对象) {
-  if (!企业版()) throw new Error("FORBIDDEN");
+  if (!有规矩("移交")) throw new Error("FORBIDDEN");
   const me = await requireUser();
   const 话 = await 交接挡(me, fromId, toId, 对象);
   if (话 === "FORBIDDEN") throw new Error("FORBIDDEN");
@@ -90,7 +90,7 @@ export async function 交接全部(fromId: string, toId: string, 筛选?: 交接
  * 只有 1 位接手人 = 全部交给。排除 = 页面上已经单独选了接手人的客户 id，不参与平均；筛选 = 国家 / 省 / 市 / 区 / 级别条件（只传条件、服务端自己重算名单），筛了只平均筛出的
  */
 export async function 交接平均(fromId: string, toIds: string[], 排除: string[] = [], 筛选?: 交接筛选): Promise<结果 & { 分?: { 接手人: string; 客户数: number }[] }> {
-  if (!企业版()) throw new Error("FORBIDDEN");
+  if (!有规矩("移交")) throw new Error("FORBIDDEN");
   await 先挡(fromId, Array.isArray(toIds) && typeof toIds[0] === "string" ? toIds[0] : "", { 平均: true }); // 先认人、先挡没资格的，再校验参数（权限表：未登录 401、非交接人 403）
   if (!Array.isArray(toIds) || !toIds.length || toIds.some((x) => typeof x !== "string" || !x)) return { ok: false, error: "先选接手人" };
   const 们 = [...new Set(toIds)];

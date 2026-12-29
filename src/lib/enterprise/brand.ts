@@ -1,5 +1,5 @@
 import { 读授权 } from "@/lib/license";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 /**
  * 企业版的产品名（2026-10-27）。私有部署给客户用，界面上显示客户自己定的名字，
@@ -12,7 +12,7 @@ export function 自定产品名(): string | null {
 }
 
 function 读企业版名(): { 产品名: string | null } | null {
-  if (!企业版()) return null;
+  if (!有规矩("部署")) return null;
   const 名 = process.env.CRM_PRODUCT_NAME?.trim();
   return { 产品名: 名 ? 名.slice(0, 40) : null };
 }

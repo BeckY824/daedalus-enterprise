@@ -74,7 +74,7 @@ import { 还待分配状态, 算市场转客户 } from "@/lib/enterprise/market-
 import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公海前负责人, 取转让留痕 } from "@/lib/owner-log-db";
 import { 已经转走话 } from "@/lib/enterprise/already-moved";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 能力 } from "@/lib/capability";
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
@@ -268,7 +268,7 @@ export async function checkDuplicate(phone: string, excludeId?: string): Promise
     企业版客户没有电话（E-260）：客户电话格不再存号，新建弹窗电话失焦按联系人号码查（全公司查号：联系人电话格、号码几行、跨类型），
     撞到的说法同保存时（撞号结论：看得到的说是谁，看不到的只说负责人）。格式不对的不查（保存时会拦）。审查 6
   */
-  if (企业版()) {
+  if (有规矩("客户")) {
     const 验 = 验客户电话(phone);
     if (!验.ok || !验.值) return null;
     const ids = await 全公司查号(prisma, "手机号", 验.值, 验.键, excludeId);
@@ -330,7 +330,7 @@ export type SaveCustomerResult =
 const 客户名称上限 = 200;
 const 客户备注上限 = 2000;
 function 企业版客户太长(叫法: string, 交: { name?: string | null; remark?: string | null }, 原: { name: string; remark: string | null } | null): string | null {
-  if (!企业版()) return null;
+  if (!有规矩("客户")) return null;
   const 名 = 交.name?.trim() ?? "";
   if (交.name != null && 名 !== (原?.name ?? "") && 名.length > 客户名称上限) return `${叫法}名称最多 ${客户名称上限} 个字`;
   const 备 = 交.remark?.trim() ?? "";
@@ -396,7 +396,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   // 企业版客户全称：11-19 曾选填，12-08 起页面上新建必填（E-1033，见下）；编辑时老空名客户照旧存空串，显示走抬头 / 客户显名（lib/enterprise/customer-title.ts）
   // E-1033（12-08 Even「客户名改成新建时必填，页面上新建不填不让保存；导入可以留空」）：页面上新建（没带 id）空名拒，服务端为准；
   // 编辑（带 id）仍可空着（已有空名客户不强制补）。导入不走这里（import-actions / enterprise-import 各自的落库）
-  if (企业版()) {
+  if (有规矩("客户")) {
     input = { ...input, name: hasVisibleText(input.name) ? input.name : "" };
   }
   else if (!hasVisibleText(input.name)) return { ok: false, error: "请填写姓名" };
@@ -404,7 +404,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   const labels = customerFieldLabels(b);
   // 项目分配方式（市场成员新建客户，11-18）：只在新建、项目模式（客户自带潜客培育）时认；谁能用、选项对不对在下面 认新客户分配
   const 交了项目分配 = input.项目分配 !== undefined && input.项目分配 !== null;
-  if (交了项目分配 && (input.id || !要补潜客培育(企业版(), b.projectMode))) return { ok: false, error: "项目分配方式只在新建客户时选" };
+  if (交了项目分配 && (input.id || !要补潜客培育(有规矩("客户"), b.projectMode))) return { ok: false, error: "项目分配方式只在新建客户时选" };
 
   const 改前 = input.id ? await prisma.customer.findUnique({ where: { id: input.id } }) : null;
   const 交简称 = input.企业资料?.shortName;
@@ -422,9 +422,9 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   if (改挡) return { ok: false, error: 改挡 };
   // E-1033：权限挡一律先于参数校验，新建空名在所有权限挡之后、任何写库之前拦（服务端为准）
   // 审查建议（T-0307）：编辑时只有「原来就是空名」的老客户可以留空，原来有名字的不许清空（读原值比对）
-  if (企业版() && !hasVisibleText(input.name) && (!input.id || hasVisibleText(改前?.name))) return { ok: false, error: 新建客户名必填话 };
+  if (有规矩("客户") && !hasVisibleText(input.name) && (!input.id || hasVisibleText(改前?.name))) return { ok: false, error: 新建客户名必填话 };
   // T-0724（E-1540 第 7 题）：名称、简称分三档判，动了才判；改名同样不许撞同名。在任何查重之前（查重会写撞号台账）
-  const 核名 = 企业版() ? await 核存的客户名(input, 改前, 接着联系人名们(接着)) : null;
+  const 核名 = 有规矩("客户") ? await 核存的客户名(input, 改前, 接着联系人名们(接着)) : null;
   if (核名 && !核名.ok) return 核名;
   if (核名) input = 核名.input;
   const 确认了 = 核名?.确认了 ?? [];
@@ -440,10 +440,10 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     if (转挡) return { ok: false, error: 转挡 };
     // 12-22：换负责人只走「转让」（要填原因、逐项选同事项目）。按库里现值判：提交值和库里现值不同就是换人，不看 base 里写的是什么
     // （base 是客户端交上来的，伪造成和提交值一样就能绕过必填原因）
-    if (企业版()) return { ok: false, error: 换负责人请用转让话 };
+    if (有规矩("客户")) return { ok: false, error: 换负责人请用转让话 };
   }
   // 来源选的是「只有主渠道」的占位（没有子渠道的主渠道）：先落成子渠道名留空的那条渠道，后面一律按真的渠道 id 走（channel-main.ts 落到渠道）
-  if (企业版() && 是主渠道入口(input.channelId)) {
+  if (有规矩("客户") && 是主渠道入口(input.channelId)) {
     const 落 = await 落到渠道(input.channelId, me);
     if (!落.ok) return { ok: false, error: 落.error };
     input = { ...input, channelId: 落.id };
@@ -459,7 +459,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     撞了照对方系统的提示原文挡下。选的是手机号就当电话用（下面电话那套照走）；选别的类型的，这位可以没有电话。
     开关关着这段整个不走：交了 企业号码 也不看，电话照旧必填
   */
-  const 企号 = 企业版() && !改前 && input.企业号码 ? 验号码(input.企业号码.类型, input.企业号码.值) : null;
+  const 企号 = 有规矩("客户") && !改前 && input.企业号码 ? 验号码(input.企业号码.类型, input.企业号码.值) : null;
   if (企号 && !企号.ok) return { ok: false, error: 企号.提示 };
   if (企号) {
     const 结论 = await 企业号码查重(prisma, 企号, me.id, await 读的我(defaultClient));
@@ -476,7 +476,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     企业版客户没有电话这一说法（E-260，11-24）：号码一律在联系人上。编辑时客户电话这一格不认交来的（照库里原样，不写），
     新建时交来的号（企业号码、电话格）只拿来验格式、查重，建好记到主联系人身上（primary-contact-number.ts），客户主表电话存空串
   */
-  const 交的电话 = 企业版() && 改前 ? 改前.phone : 企号?.ok && 企号.类型 === "手机号" ? 企号.值 : input.phone;
+  const 交的电话 = 有规矩("客户") && 改前 ? 改前.phone : 企号?.ok && 企号.类型 === "手机号" ? 企号.值 : input.phone;
 
   /*
     电话：和导入、表单同一条规矩（lib/phone.ts）。新建必填；编辑时原来有号码的不许清空，
@@ -516,8 +516,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     企业版（11-17 员工反馈）：新建时交来的号和建档向导、联系人表单同一套手机号规矩（验客户电话：带字母汉字整格拒、国内 1[3-9] 开头 11 位、国外 + 8–15 位）。
     编辑时客户电话一律照库里原样、不验不写（E-260 客户没有电话，就地改、清空电话、号码几行升电话那几条路都删了）
   */
-  const 企电话 = 企业版() && !改前 ? 验客户电话(原号) : null;
-  const 电话 = 改前 && (企业版() || 原号 === 改前.phone)
+  const 企电话 = 有规矩("客户") && !改前 ? 验客户电话(原号) : null;
+  const 电话 = 改前 && (有规矩("客户") || 原号 === 改前.phone)
     ? { ok: true as const, phone: 改前.phone }
     : 企电话
       ? 企电话.ok
@@ -536,7 +536,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   }
 
   // 企业版老表单没选号码类型（不带 企业号码）：填的号挨个问一遍，撞到有人在跟的同样进项目组协同，别的落回下面的查重
-  if (企业版() && !改前 && !input.企业号码) {
+  if (有规矩("客户") && !改前 && !input.企业号码) {
     const 这些号 = [验号码("手机号", phone ?? ""), 验号码("邮箱", 交的邮箱), 验号码("微信", 交的微信), 验号码("旺旺ID", 交的阿里)];
     for (const 号 of 这些号) {
       if (!号.ok) continue;
@@ -548,7 +548,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   // 本次提交的号码（二次新建挡、名字放行 / 名字查重共用一组；P-挂靠-06）
   const 提交号们: (string | null)[] = [企号?.ok ? 企号.值 : null, 企电话?.ok ? 企电话.值 : null, phone, ...接着号们(接着)];
   // E-850：手工建档也接二次新建挡（同一号码 30 天内第二次新建 → 转直属上级审批）；只拦新建，编辑不走
-  if (企业版() && !改前) {
+  if (有规矩("客户") && !改前) {
     const 话 = await 二次新建挡号码(me, 提交号们, input);
     if (话) return { ok: false, error: 话 };
   }
@@ -626,7 +626,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     撞的是自己名下的只说「你名下已有」；公海、没负责人的同名 T-0704 起也拦（见下面 客户名查重）。第一期不做强录。编辑不查（改名不算新建）
   */
   // T-0704（E-1513）：同名一律不能新建（在谁名下、公海、别线都拦；「不是同一个客户」放行路已关）。所有新建入口都经这一处；建档事务里再复查一次（并发）
-  const 名撞 = 企业版() && !改前 ? await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school, 入口) : null;
+  const 名撞 = 有规矩("客户") && !改前 ? await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school, 入口) : null;
   if (名撞) return { ok: false, error: 名撞说法(名撞, b.customer), 撞号: 名撞 };
 
   // 推荐链不能成环。只挡「推荐人是自己」不够：A→B→A 两步就能绕过去
@@ -648,46 +648,46 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     客户状态跟着项目自动算（10-30，lib/enterprise/cust-status-auto-db.ts，企业版 + 项目模式）：表单交来的不认。
     新建先空着（建档向导建好项目后同一笔事务里算），编辑不进 data（不写、不比对、不留痕）
   */
-  const 状态自动 = 企业版() && (await 客户状态自动());
-  const 企客状态 = 状态自动 ? (改前 ? null : { 值: null }) : 企业版() ? await 定客户状态(input.custStatus, 改前?.custStatus ?? null, !改前) : null;
+  const 状态自动 = 有规矩("客户") && (await 客户状态自动());
+  const 企客状态 = 状态自动 ? (改前 ? null : { 值: null }) : 有规矩("客户") ? await 定客户状态(input.custStatus, 改前?.custStatus ?? null, !改前) : null;
   if (企客状态 && "error" in 企客状态) return { ok: false, error: 企客状态.error };
   /*
     企业版来源只认渠道（2026-10-28）：原来有渠道的不许清空；换了渠道，新渠道得是启用中的。
     新建走建档向导，那边已经必选渠道；别的入口（AI 建档、找客）没渠道的照旧放行
   */
-  if (企业版() && 改前 && 改前.channelId && !input.channelId && !input.referrerCustomerId) {
+  if (有规矩("客户") && 改前 && 改前.channelId && !input.channelId && !input.referrerCustomerId) {
     return { ok: false, error: "请选择渠道" };
   }
   /*
     渠道触点（P-渠道-08）：只认公司资源 / 客户介绍；不交 = 照原样。原来有渠道或触点的，编辑后两样都空拦下（主渠道和触点至少填一个）。
     新建的「至少一个」由表单和建档向导管，别的入口（AI 建档、找客）照旧放行
   */
-  const 交的触点 = 企业版() && input.touchpoint !== undefined ? 认渠道触点(input.touchpoint) : undefined;
-  if (企业版() && input.touchpoint !== undefined && 交的触点 === undefined) {
+  const 交的触点 = 有规矩("客户") && input.touchpoint !== undefined ? 认渠道触点(input.touchpoint) : undefined;
+  if (有规矩("客户") && input.touchpoint !== undefined && 交的触点 === undefined) {
     return { ok: false, error: `渠道触点只能是 ${渠道触点们.join(" / ")}` };
   }
   /*
     触点也是来源（P-删-03，11-10）：公司资源 / 客户介绍这两类的来源记在触点上，和主渠道一样建好就锁——
     原来空着的可以补一次，有值的不许换、不许清（系统管理员也一样）；不交 = 照原样
   */
-  if (企业版() && 改前?.touchpoint && 交的触点 !== undefined && 交的触点 !== 改前.touchpoint) {
+  if (有规矩("客户") && 改前?.touchpoint && 交的触点 !== undefined && 交的触点 !== 改前.touchpoint) {
     return { ok: false, error: "客户来源（渠道触点）记的是第一次的来源，建好之后不能改" };
   }
   const 存后触点 = 交的触点 !== undefined ? 交的触点 : (改前?.touchpoint ?? null);
   /*
     交了推荐人的，主渠道由推荐链顶算（同上面「请选择渠道」那条）；算完换掉 / 清空来源的由后面来源锁的最后一道拦
   */
-  if (企业版() && 改前 && (改前.channelId || 改前.touchpoint) && !input.channelId && !存后触点 && !input.referrerCustomerId) {
+  if (有规矩("客户") && 改前 && (改前.channelId || 改前.touchpoint) && !input.channelId && !存后触点 && !input.referrerCustomerId) {
     return { ok: false, error: "请选择渠道或渠道触点" };
   }
   /*
     客户来源 = 第一次的渠道（定稿 P5 第 22 条：「客户来源只记第一个渠道，之后不变」）：原来有渠道的，换成别的渠道不收。
     后来又从别的渠道来的，记在项目的来源上（P6），客户这一格不跟着变
   */
-  if (企业版() && 改前?.channelId && input.channelId && input.channelId !== 改前.channelId) {
+  if (有规矩("客户") && 改前?.channelId && input.channelId && input.channelId !== 改前.channelId) {
     return { ok: false, error: "客户来源记的是第一次带来的渠道，建好之后不能改" };
   }
-  if (企业版() && input.channelId && input.channelId !== 改前?.channelId) {
+  if (有规矩("客户") && input.channelId && input.channelId !== 改前?.channelId) {
     // 停用按 渠道启用（P-渠道-13）：主渠道停了的子渠道同样不收，和来源下拉不列它一个口径
     const 渠道 = await prisma.channel.findUnique({ where: { id: input.channelId }, select: { active: true, main: { select: { active: true } } } });
     if (!渠道 || !渠道启用(渠道)) return { ok: false, error: "这个渠道不存在或已停用，请换一个" };
@@ -706,7 +706,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     企业版客户级别只剩 S / A / B / C（定稿 P5 第 23 条）：还是存 CustomerExtra.level，但不走外贸那套 A–D 的校验，
     先在这里按企业版的四档认好，再并回档案
   */
-  const 企 = 企业版(), 企级别 = 企 && 交的档案原 && 交的档案原.level !== undefined ? 认企业级别(交的档案原.level) : undefined;
+  const 企 = 有规矩("客户"), 企级别 = 企 && 交的档案原 && 交的档案原.level !== undefined ? 认企业级别(交的档案原.level) : undefined;
   if (企 && 交的档案原 && 交的档案原.level !== undefined && 企级别 === undefined) return { ok: false, error: "客户级别只能是 S / A / B / C" };
   const 交的档案 = 企 && 交的档案原 && 交的档案原.level !== undefined ? { ...交的档案原, level: undefined } : 交的档案原;
   const 档案原 = 规整外贸档案(交的档案 ? { ...交的档案, ...(交的档案.country !== undefined ? { country: 认国家(交的档案.country) } : {}) } : null);
@@ -717,7 +717,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   const 占 = 改前 && 企 ? await 档案号撞着(prisma, 改前.id, 档原, 档案.data, me.id, await 读的我(defaultClient)) : null;
   if (占) return { ok: false, error: await 撞着话(占, me.id) };
 
-  const 企资料结果 = 企业版() && input.企业资料 ? await 规整企业资料(input.企业资料, 改前) : null;
+  const 企资料结果 = 有规矩("客户") && input.企业资料 ? await 规整企业资料(input.企业资料, 改前) : null;
   if (企资料结果 && !企资料结果.ok) return { ok: false, error: 企资料结果.error };
   const 企资料 = 企资料结果?.值 ?? {};
   /*
@@ -725,7 +725,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     编辑只在交了这一格时看——交上来是空的就拦（清空、或老客户本来空着在编辑框里保存，都要补上）。
     没交这一格的（就地改别的格、列表行打开的编辑框、别的入口）不看：存量空着的不因此存不了别的格
   */
-  if (企业版() && !企资料.bizLine && (!改前 || input.企业资料?.bizLine !== undefined)) return { ok: false, error: 客户业务线必填 };
+  if (有规矩("客户") && !企资料.bizLine && (!改前 || input.企业资料?.bizLine !== undefined)) return { ok: false, error: 客户业务线必填 };
 
   /**
    * 归属字段什么时候重算。
@@ -756,12 +756,12 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   /*
     有触点、没交渠道的（公司资源 / 客户介绍，P-渠道-08）：主渠道留空，不从介绍人那边继承渠道；介绍人、渠道负责人照推荐链算
   */
-  if (企业版() && 存后触点 && !input.channelId && 推荐链变了) attribution.channelId = null;
+  if (有规矩("客户") && 存后触点 && !input.channelId && 推荐链变了) attribution.channelId = null;
   /*
     来源锁的最后一道（P-删-03，11-10）：上面只比了交来的 channelId；换推荐人时 channelId 是推荐链顶端算出来的，
     原来有来源的客户换个推荐人（或推荐链顶没渠道）就会把来源换掉 / 清空。算完再比一次，有值就不许变（系统管理员也一样）
   */
-  if (企业版() && 改前?.channelId && attribution.channelId !== 改前.channelId) {
+  if (有规矩("客户") && 改前?.channelId && attribution.channelId !== 改前.channelId) {
     return { ok: false, error: "客户来源记的是第一次带来的渠道，建好之后不能改" };
   }
   // 显式指定压过推荐链：登记错误的单个订正走这里。null 表示清掉手工值、按推荐链重算
@@ -833,7 +833,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   const data = {
     name: input.name.trim(),
     // 企业版新建不写客户电话（E-260）：号码在下面建客户的事务里记到主联系人；编辑时 phone 就是库里原样
-    phone: 企业版() && !改前 ? "" : phone,
+    phone: 有规矩("客户") && !改前 ? "" : phone,
     school: input.school?.trim() || null,
     grade: input.grade || null,
     major: input.major?.trim() || null,
@@ -896,7 +896,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     const 记自持 = await 建档记自持(me, salesOwnerId);
     // 市场成员建档直接给销售（新建客户页、只建客户）：带的潜客培育项目进线索验证（审核 11-18）；建档向导先落在我名下、转客户时再推
     // 选了项目分配方式、指定给销售算市场转客户的：先建在自己名下（这里是 false），由 落新客户分配 → 转客户给销售 推节点
-    const 建给销售 = 企业版() && salesOwnerId !== me.id && 算市场建给销售((await 权限组织())!, me.id, salesOwnerId);
+    const 建给销售 = 有规矩("客户") && salesOwnerId !== me.id && 算市场建给销售((await 权限组织())!, me.id, salesOwnerId);
     // 指定给销售算市场转客户：事务里核接手人的持有上限（同建档向导）
     const 分配规则 = 新分配?.转客户 ? await 生效组织规则() : null;
     const 企验号 = 企电话?.ok && 企电话.值 ? 企电话 : null;
@@ -938,9 +938,9 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       */
       const 落号 = 事务里查的号;
       // 只写刚建的这位客户名下的联系人：放开范围（建档向导指定给了别人时，客户在 接着 里已转走、我这儿只读）
-      if (企业版() && 落号) await 看全部(() => 号码记到主联系人(tx, { 刚建的: created.id }, 落号, 确认了.includes(created.name) ? null : created.name, me.id)); // 确认过是单位的不拆人名（T-0724）
+      if (有规矩("客户") && 落号) await 看全部(() => 号码记到主联系人(tx, { 刚建的: created.id }, 落号, 确认了.includes(created.name) ? null : created.name, me.id)); // 确认过是单位的不拆人名（T-0724）
       // M-公海-14：企业版项目模式下新客户至少带 1 个潜客培育项目（向导已建了项目的不补；老数据不补）
-      const 补的 = 要补潜客培育(企业版(), b.projectMode) ? await 看全部(() => 补潜客培育(tx, { customerId: created.id, 客户名: 全称或显名(created), ownerId: created.salesOwnerId, creatorId: me.id })) : null; // 看全部：客户指给别人后我看不到了，按我的范围数是 0 会多建一个（T-1675）
+      const 补的 = 要补潜客培育(有规矩("客户"), b.projectMode) ? await 看全部(() => 补潜客培育(tx, { customerId: created.id, 客户名: 全称或显名(created), ownerId: created.salesOwnerId, creatorId: me.id })) : null; // 看全部：客户指给别人后我看不到了，按我的范围数是 0 会多建一个（T-1675）
       // 选了项目分配方式：落在客户自带的潜客培育上（只建客户那条路是 接着 建的，这里补的是 null，按客户找回那一个）
       const 潜客培育 = 补的 ?? (新分配 ? (await 看全部(() => tx.project.findFirst({ where: { customerId: created.id }, orderBy: { createdAt: "asc" }, select: { id: true } })))?.id ?? null : null);
       if (新分配) {
@@ -1029,7 +1029,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   // 留痕要对比前后值；改前 在上面算归属时已经取过一份
   // 换负责人的记录、名下的活跟着走，和改负责人写在同一个事务里（11-18 复盘第 5 类：原来改完另开事务带活，中间断了就有负责人换了、记录没写的）。
   // 市场转客户要的组织在事务外读（事务里读组织会等到超时）
-  const 换人org = 换人 && !交接给 && 企业版() ? await 权限组织() : null;
+  const 换人org = 换人 && !交接给 && 有规矩("客户") ? await 权限组织() : null;
   const 写档 = 企 && 档案号动了(档原, 档案.data) ? await 备写档案(档案.data, me.id) : null; // 动了号的：档案和主表同一笔事务，撞了整笔回滚
   type 写结果 = { count: number; 带?: Awaited<ReturnType<typeof 带走并记下在事务里>>; 档?: 档改; 错?: string };
   const 写主表 = async (where: Prisma.CustomerWhereInput & { id: string }, 改原: Record<string, unknown>, 旧负责人: string | null): Promise<写结果> => {
@@ -1108,7 +1108,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       可快照里那格是列表行给的（主联系人的号，见 query.ts 客户电话），和库里客户电话那格（空串 / 老数据的号）对不上，
       两边一比都算「动了联系电话」，两人先后存不同的格也被拦成「两边都动了：联系电话」。企业版这格不进并发比对
     */
-    const 比 = (from: Record<string, unknown>, to: Record<string, unknown>) => diffKeys(from, to).filter((k) => !(企业版() && k === "phone"));
+    const 比 = (from: Record<string, unknown>, to: Record<string, unknown>) => diffKeys(from, to).filter((k) => !(有规矩("客户") && k === "phone"));
     const theirs = 比(baseRow, currentRow);
     const 改了推荐链 = 比(baseRow, data).some((k) => (REFERRER_KEYS as readonly string[]).includes(k));
     /*
@@ -1189,7 +1189,7 @@ function revalidateCustomer(id?: string) {
 
 /** 企业版系统管理员删客户不看同事的项目（P-删-05 例外，P-判定-03） */
 async function 删同事项目也行(me: { id: string; role?: string | null }): Promise<boolean> {
-  return 企业版() && 是系统管理员(me, await 权限组织());
+  return 有规矩("客户") && 是系统管理员(me, await 权限组织());
 }
 
 /** 要删的客户各自的负责人（看不到的不在里面，后面照旧按范围挡） */
@@ -1432,7 +1432,7 @@ export type BulkResult =
  */
 export async function 转走项目预览of(ids: string[], 新负责人?: string, 转让框 = false): Promise<转走项目预览> {
   const me = await requireUser();
-  if (!企业版()) return { 项目数: 0, 项目: [] };
+  if (!有规矩("客户")) return { 项目数: 0, 项目: [] };
   // 不传 = 转给自己（公海领取）；空串 = 还没挑人（客户转让框的自动分配）
   const 新 = 新负责人 ?? me.id;
   if (!Array.isArray(ids) || typeof 新 !== "string") return { 项目数: 0, 项目: [] };
@@ -1473,7 +1473,7 @@ async function 同事在推清单(customerId: string, 新: string): Promise<同�
  * 调用方已判过 转让走交接 = null；全是自己的 / 本来就归接手人的不算
  */
 async function 直转要说明(me: { id: string }, 新: string, ids: string[]): Promise<boolean> {
-  if (!企业版() || !ids.length) return false;
+  if (!有规矩("客户") || !ids.length) return false;
   if (await 都是市场转销售(ids, 新)) return false;
   // 分段（带 notIn 否定，Prisma 拆不了批；一位销售名下上千个客户整串 in 会 P2029）：任一段有别人的就够了
   return 看全部(async () => {
@@ -1493,7 +1493,7 @@ const 只有管理能转让话 = "只能转出自己的或直属下属的客户�
  * 公海里的给能管公海的。看全部查：限定层会把看不到的滤掉，查漏了就放过去了
  */
 async function 转让挡(me: Awaited<ReturnType<typeof requireUser>>, ids: string[], 接手人?: string): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("客户")) return null;
   const org = await 权限组织();
   const 们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: ids } }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
   if (!们.every((c) => 能转让客户(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, org))) return (await 已经转走话(me, ids)) ?? 只有管理能转让话;
@@ -1506,7 +1506,7 @@ async function 转让挡(me: Awaited<ReturnType<typeof requireUser>>, ids: strin
 
 /** 市场成员指定分配要按方向（见 lib/enterprise/assign-direction-pick.ts）；方向交来的不认识直接拒 */
 async function 指定方向挡(me: Awaited<ReturnType<typeof requireUser>>, ids: string[], 接手人: string, 方向: unknown): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("客户")) return null;
   const 认 = 认分配方向(方向);
   if (!认.ok) return 认.error;
   const org = await 权限组织();
@@ -1696,7 +1696,7 @@ async function 接待分配核上限(tx: Pick<Prisma.TransactionClient, "custome
  */
 async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: string, 逐项?: 逐项选项, 本线放行: ReadonlyMap<string, string> = new Map(), 已知移交: readonly 等确认的申请[] = []) {
   const 规则 = await 生效组织规则();
-  const org = 企业版() ? await 权限组织() : null;
+  const org = 有规矩("客户") ? await 权限组织() : null;
   return 整批或不做(() => 查完再写(async (tx) => {
     // 先记下每位原来归谁：他们没做完的活要跟着走（排查 B3）。
     // 客户状态也记下：一起带出线索公海的项目会让它重算（带走公海项目），记到那几行 pool-claim 上，撤销时原样还回（cust-status-undo.ts）
@@ -1750,7 +1750,7 @@ async function 接待分配超上限(ids: string[], 新: string): Promise<string
  * 开关「交接要确认」11-13 已从规则表拿掉（离职那头也早不读了）
  */
 async function 转让走交接(me: { id: string; role: string }, to: string, ids: string[]): Promise<"申请" | null> {
-  if (to === me.id || !企业版()) return null;
+  if (to === me.id || !有规矩("客户")) return null;
   if (await 都是市场转销售(ids, to)) return null;
   if (转自己客户要申请(me, await 权限组织())) {
     const 自己的 = await prisma.customer.count({ where: { id: { in: ids }, salesOwnerId: me.id, pool: { is: null } } });
@@ -1764,7 +1764,7 @@ async function 转让走交接(me: { id: string; role: string }, to: string, ids
  * 走交接那条路不用这个：发起转让交接 自己跳过已在路上的
  */
 async function 移交中挡(ids: string[], to: string): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("客户")) return null;
   // 本来就归接手人的不算换人，不拦
   const 要换 = (await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: to } }, select: { id: true } }))).map((c) => c.id);
   // 12-22 异议：要换人的客户（或名下项目）有没裁定的转让异议，裁定前不能再转（判定页 #20）
@@ -1778,7 +1778,7 @@ async function 移交中挡(ids: string[], to: string): Promise<string | null> {
 
 /** 换负责人前（当场换、发起交接都问）：要换人的客户名下有验证中的线索就整批拦（X-77，同 移交中挡 只看真要换的） */
 async function 验证中挡(ids: string[], to: string): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("客户")) return null;
   // 带「不等于」的 IN 过 999 位 Prisma 拆不了批（跨页全选一次最多 2000 位）：每段 500 位查
   const 要换 = (await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: to } }, select: { id: true } }))).map((c) => c.id);
   return 客户有验证中线索(prisma, 要换);
@@ -1856,7 +1856,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   const 去重 = [...new Map(原值.map((x) => [x.id, x])).values()];
   const ids = 去重.map((x) => x.id);
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, missing: 0 };
-  const 严 = 企业版();
+  const 严 = 有规矩("客户");
   // 上千位一起撤：下面几处 IN 都按段查，不然过 999 个参数报错
   const 看得到 = new Set((await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true } }))).map((c) => c.id));
   const 还归他 = new Set((await 分段查(ids, (段) => 看全部(() => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, select: { id: true } })))).map((c) => c.id));
@@ -2043,7 +2043,7 @@ export async function bulkFollowStatus(ids: string[], followStatus: string): Pro
   const 挡 = await 挡字段(me.id, ["跟进状态"]);
   if (挡) return { ok: false, error: 挡 };
   // 企业版跟进状态是客户详情，只给负责人改（11-02）；勾了一位不归自己的就整批不改，免得改一半
-  for (const id of 企业版() ? ids : []) {
+  for (const id of 有规矩("客户") ? ids : []) {
     const 改挡 = await 改客户挡(me, id);
     if (改挡) return { ok: false, error: 改挡 };
   }
@@ -2413,7 +2413,7 @@ export type PatchableKey = (typeof PATCHABLE)[number];
 export async function patchCustomer(id: string, key: PatchableKey, value: string | null, 确认?: 确认单位名): Promise<{ ok: true; 值?: string | null; 带走?: 带走数; 交接中?: number; 交接已在路上?: number; 申请移交?: boolean } | 名称挡> {
   const me = await requireUser();
   const b = await getBusiness();
-  if (!PATCHABLE.includes(key) || (企业版才有的格.includes(key) && !企业版())) return { ok: false, error: "这个字段不能在这里改" };
+  if (!PATCHABLE.includes(key) || (企业版才有的格.includes(key) && !有规矩("客户"))) return { ok: false, error: "这个字段不能在这里改" };
   // 团队互看：同事的客户读得到、改不了（lib/team-scope.ts），外贸档案那几格也一样
   // 改负责人这一格：条线总管理对本线非下属的客户不说「只能看」（企业版换人一律走转让框，后面照拦、提示「请用转让」）；转不了的照旧说只读
   const 本线转 = key === "salesOwnerId" && (await 本线能转的(me, [id])).has(id);
@@ -2425,7 +2425,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
   const 归属挡 = key === "salesOwnerId" ? await 转让挡(me, [id], value ?? undefined) ?? await 公海挡([id]) : await 改客户挡(me, id);
   if (归属挡) return { ok: false, error: 归属挡 };
   // 12-22：行内改负责人旁路关掉，换人一律走「转让」（原因必填、同事项目逐项选）；没换的不拦
-  if (企业版() && key === "salesOwnerId" && 进来时负责人 !== undefined && value !== 进来时负责人) return { ok: false, error: 换负责人请用转让话 };
+  if (有规矩("客户") && key === "salesOwnerId" && 进来时负责人 !== undefined && value !== 进来时负责人) return { ok: false, error: 换负责人请用转让话 };
   const 挡 = 客户列字段[key] ? await 挡字段(me.id, [客户列字段[key]]) : null;
   if (挡) return { ok: false, error: 挡 };
   // 动到归属的几格（负责人、渠道负责人、来源、推荐人）之前先钉住老签约（排查 X1 / 复查 R）
@@ -2444,7 +2444,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
   if ((外贸键 as readonly string[]).includes(key)) {
     const k = key as keyof 外贸档案;
     // 企业版客户级别只有 S / A / B / C（定稿 P5 第 23 条），不走外贸那套 A–D
-    const 企业级 = 企业版() && k === "level";
+    const 企业级 = 有规矩("客户") && k === "level";
     const 企级 = 企业级 ? 认企业级别(v) : null;
     if (企业级 && 企级 === undefined) return { ok: false, error: "客户级别只能是 S / A / B / C" };
     const r: { ok: true; v: string | null } | { ok: false; error: string } = 企业级 ? { ok: true, v: 企级 ?? null } : 规整外贸格(k, k === "country" ? 认国家(v) : v);
@@ -2481,7 +2481,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     data.decisionStatus = v;
   } else if (key === "custStatus") {
     // 客户状态只有企业版有（字典 custStatus）；开关关着不收
-    if (!企业版()) return { ok: false, error: "这个字段不能在这里改" };
+    if (!有规矩("客户")) return { ok: false, error: "这个字段不能在这里改" };
     if (await 客户状态自动()) return { ok: false, error: "客户状态按项目自动算，不能手改" };
     const 原 = await prisma.customer.findUnique({ where: { id }, select: { custStatus: true } });
     if (!原) return { ok: false, error: `这条${b.customer}已被删除` };
@@ -2531,16 +2531,16 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
       规矩同 saveCustomer 编辑：长度按 企业版客户太长；T-0724 起动了名字先按三档判、再查同名（改名不能绕开「同名不能新建」）。
       11-19 起全称选填（同 saveCustomer）：清空照存空串，资料卡、列表按抬头 / 客户显名兜底；非企业版照旧不许清空
     */
-    if (!企业版() && !hasVisibleText(v)) return { ok: false, error: `请填写${b.customer}全称` };
+    if (!有规矩("客户") && !hasVisibleText(v)) return { ok: false, error: `请填写${b.customer}全称` };
     const 原 = await prisma.customer.findUnique({ where: { id }, select: { name: true, remark: true } });
     if (!原) return { ok: false, error: `这条${b.customer}已被删除` };
     const 名 = hasVisibleText(v) ? (v as string).trim() : "";
-    if (名 === 原.name || (企业版() && 名 && 名 === 原.name.trim())) return { ok: true, 值: 原.name };
+    if (名 === 原.name || (有规矩("客户") && 名 && 名 === 原.name.trim())) return { ok: true, 值: 原.name };
     // T-0353（E-1033 同口径）：原来有名字的不许清空，明确提示；原本就空名的老客户不受影响（名 === 原.name 已先放行）
-    if (企业版() && !名 && hasVisibleText(原.name)) return { ok: false, error: 新建客户名必填话 };
+    if (有规矩("客户") && !名 && hasVisibleText(原.name)) return { ok: false, error: 新建客户名必填话 };
     const 太长 = 企业版客户太长(b.customer, { name: 名 }, 原);
     if (太长) return { ok: false, error: 太长 };
-    if (企业版() && 名) {
+    if (有规矩("客户") && 名) {
       const 名挡 = await 核改的名(id, 名, 确认);
       if (名挡) return 名挡;
       改名自 = 原.name;
@@ -2579,7 +2579,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     data.customerAttr = v || null;
   } else if (key === "phone") {
     // 企业版客户没有电话（E-260，客户「客户没有电话这一说法」）：号码一律记在联系人上，客户详情不再摆电话格，这里也不认
-    if (企业版()) return { ok: false, error: `${b.customer}没有电话，号码请记在联系人上` };
+    if (有规矩("客户")) return { ok: false, error: `${b.customer}没有电话，号码请记在联系人上` };
     /*
       电话：和 saveCustomer 编辑时同一条规矩——打码的样子认回原号；原样没动的不规整、不查重；
       原来有号码的不许清空；换了号先查本机（看全部，同事名下的也比），再问服务端同事那边有没有
@@ -2625,7 +2625,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     */
     if ((before as { salesOwnerId?: string }).salesOwnerId !== 进来时负责人) return { ok: false, error: 负责人刚被改过 };
     // 换负责人的记录、名下的活跟着走，和改负责人同一个事务（11-18 复盘第 5 类：原来改完另开事务带活）；组织事务外读
-    const 换人org = 企业版() ? await 权限组织() : null;
+    const 换人org = 有规矩("客户") ? await 权限组织() : null;
     const 改 = await 查完再写(async (tx) => {
       // 1212A-70f：判线和写入在同一个事务里（事务外那道只是提前报错）；组织事务外读好
       const 跨线 = 换人org && 进来时负责人 !== data.salesOwnerId ? await 客户跨线问题(data.salesOwnerId as string, [id], tx, 换人org) : null;
@@ -2681,7 +2681,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
 export async function patchCustomerRegion(id: string, 址: Partial<客户地址>): Promise<{ ok: true } | { ok: false; error: string }> {
   const me = await requireUser();
   const b = await getBusiness();
-  if (!企业版()) return { ok: false, error: "这个字段不能在这里改" };
+  if (!有规矩("客户")) return { ok: false, error: "这个字段不能在这里改" };
   if (await 同事的客户(defaultClient, id)) return { ok: false, error: await 只读话(defaultClient) };
   const 挡 = await 改客户挡(me, id);
   if (挡) return { ok: false, error: 挡 };
@@ -2739,7 +2739,7 @@ export async function 取全部客户ids(条件: 客户条件): Promise<{ ok: tr
   let 只读 = 0;
   let 无权 = 0;
   // 企业版再按转让权限剔：无权转的、已在移交中的（转的时候会整批拒），和只读一样先剔掉，条上说清剔了几位；转的时候照旧逐条判兜底
-  const org = 企业版() ? await 权限组织() : null;
+  const org = 有规矩("客户") ? await 权限组织() : null;
   let 尾: string | undefined;
   for (;;) {
     const 段 = await prisma.customer.findMany({
@@ -2757,7 +2757,7 @@ export async function 取全部客户ids(条件: 客户条件): Promise<{ ok: tr
     const 虚 = new Set(只读段.filter((id) => !本线.has(id)));
     只读 += 虚.size;
     let 可转 = 段ids.filter((id) => !虚.has(id));
-    if (企业版() && 可转.length) {
+    if (有规矩("客户") && 可转.length) {
       const 们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: 可转 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } }));
       const 中 = await 交接中的客户(可转);
       const 能 = new Set(们.filter((c) => 能转让客户(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, org) && !中.has(c.id)).map((c) => c.id));

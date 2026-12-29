@@ -32,7 +32,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
 import { 客户编号文字 } from "@/lib/customer-no";
 import { 重复线索名们 } from "./cust-status-auto-db";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
 import { 是市场成员of, 角色们算市场成员, 是系统管理员of, 管理员类别们of, 直属上级of, 离职直属上级, type 组织 } from "./org-core";
 import { 系统管理员们 } from "./tri-state-people";
@@ -122,7 +122,7 @@ export type 出口C目标 = {
 
 /** 发起人这一关：企业版项目模式、市场成员 */
 export async function 出口C发起人问题(org: 组织 | null, meId: string): Promise<string | null> {
-  if (!企业版() || (await getBusiness()).projectMode !== true) return "在同事名下新建线索只在企业版项目模式里有";
+  if (!有规矩("查重合并") || (await getBusiness()).projectMode !== true) return "在同事名下新建线索只在企业版项目模式里有";
   // 本来是市场成员、只因设了「只看某人」才不算的：说真正原因（T-0929）
   if (org && 只看的人(org, meId) && 角色们算市场成员(org.成员.get(meId)?.角色们 ?? [])) return 只看某人话;
   if (!org || !是市场成员of(org, meId)) return 不是市场成员出口C话;
@@ -251,7 +251,7 @@ export async function 出口C按钮给不给(meId: string, 号: 验好的号): P
  */
 export async function 撞号在推个数(meId: string, 号: 验好的号, 已撞?: readonly string[]): Promise<number | null> {
   try {
-    if (!企业版()) return null;
+    if (!有规矩("查重合并")) return null;
     const org = await 权限组织();
     if (!org || !是市场成员of(org, meId)) return null;
     const 挑 = await 首条撞的(prisma, [...(已撞 ?? (await 全公司查号(prisma, 号.类型, 号.值, 号.键)))]);

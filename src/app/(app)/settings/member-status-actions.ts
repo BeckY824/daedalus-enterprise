@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 没发出的录音数 } from "@/lib/enterprise/recording/rec-db";
 import { 记没数出 } from "@/lib/enterprise/recording/rec-count";
 import { 还原收着的录音 } from "@/lib/enterprise/recording/rec-restore";
@@ -30,7 +30,7 @@ const 批量停用上限 = 200;
  * 先看每个人都办得了再动手，不会停到一半才发现有人没权限；单个人失败（比如接手人刚好在里面）记下来接着办别人
  */
 export async function 批量停用(ids: string[], transferToId: string, 方式: 停用方式 = "转交") {
-  if (!企业版()) {
+  if (!有规矩("权限")) {
     await requireAdmin();
     return { ok: false as const, error: "批量离职是企业版的功能" };
   }
@@ -61,7 +61,7 @@ export async function 批量停用(ids: string[], transferToId: string, 方式: 
 export async function 停用清点(id: string) {
   await 能办离职(id);
   if (typeof id !== "string" || !id) return { ok: false as const, error: "这个成员已不存在，请刷新重试" };
-  if (!企业版()) return { ok: false as const, error: "离职交接是企业版的功能" };
+  if (!有规矩("权限")) return { ok: false as const, error: "离职交接是企业版的功能" };
   // 11-03 C4-4：只剩「原地不动」一种，清点的是停用后还留在他名下、要到离职交接里交的；没开项目模式不数项目
   const 分 = await 停用分拣(prisma, id, "转交", true);
   const 项目模式 = (await getBusiness()).projectMode === true;
@@ -87,7 +87,7 @@ export async function reactivateUser(id: string, 入职日?: string) {
   let 段: Awaited<ReturnType<typeof 真恢复>>;
   // 企业版「交接中」：人回来了，还没确认的离职交接都撤回（不然接手人之后一确认，在职的人名下的东西被转走）；撤了的合成一条告诉每位接手人（11-13）
   const 撤了: { id: string; toUserId: string }[] = [];
-  if (企业版()) {
+  if (有规矩("权限")) {
     for (let 在交接 = await 离职交接中(id); 在交接; 在交接 = await 离职交接中(id)) {
       if (!(await 了结(prisma, 在交接.id, "已撤回", me))) break;
       撤了.push({ id: 在交接.id, toUserId: 在交接.toUserId });
@@ -118,7 +118,7 @@ export async function reactivateUser(id: string, 入职日?: string) {
   }
   if (!段) return { ok: true as const };
   // 企业版：停用时系统管理员标记不摘，复职回来还是系统管理员，留痕里说一句（P-判定-06）
-  const 仍是系管 = 企业版() && 是系统管理员of(await 读组织于(prisma), id);
+  const 仍是系管 = 有规矩("权限") && 是系统管理员of(await 读组织于(prisma), id);
   await recordAudit({
     user: me, action: "reactivate", entity: "User", entityId: id,
     summary: `恢复成员「${u.name}」${仍是系管 ? "，复职，仍是系统管理员" : ""}`,

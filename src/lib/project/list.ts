@@ -18,7 +18,7 @@ import { 合计金额, 待核算数, 是无合同单, 按展示金额分组含�
 import { 结算开着 } from "./settle-switch";
 import { 多合同开着 } from "./contracts-switch";
 import { 换合同合计 } from "./contracts-db";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { SQL_每段, 分片, 分段查 } from "@/lib/sql-chunk";
 import { 生效组织规则 } from "./org-rules-store";
 import { dayjs } from "@/lib/utils";
@@ -173,7 +173,7 @@ export async function 阶段进程条件(sp: { phase?: string; node?: string; op
   const 们 = [...new Map(读多选(sp.node).map((v) => 认进程(v, 字典)).filter((x) => x !== null).map((x) => [x.进程, x])).values()];
   const 段 = 或起来(await Promise.all(们.map(async ({ 进程, 类 }): Promise<Prisma.ProjectWhereInput> =>
     类 === "后售" ? await 后售条件()
-    : 类 === "节点" && 进程 === "潜客培育" && 企业版() ? await 潜客不含后售条件()
+    : 类 === "节点" && 进程 === "潜客培育" && 有规矩("项目") ? await 潜客不含后售条件()
     : 类 === "结局" ? { result: { in: 同名们(进程) } } : { node: { in: 同名们(进程) }, result: null })));
   if (段) where.push(段);
   return { 阶段, 进程: 写多选(们.map((x) => x.进程)), where };
@@ -269,7 +269,7 @@ export async function 认人条件(me: { id: string }): Promise<{ 露客户: Pri
  */
 async function 列表条件(me: { id: string; role: string } & Parameters<typeof 回避豁免>[0], sp: 项目筛选, 只看阶段?: 阶段) {
   const 词 = 搜索词(sp.keyword);
-  const 企 = 企业版();
+  const 企 = 有规矩("项目");
   const 规则 = 企 ? await 生效组织规则() : null;
   const 今 = new Date();
   const 历史待补条件 = 企 && sp.histTodo === "1" ? await 历史待补列表条件() : null;
@@ -426,7 +426,7 @@ async function 编号对客户(词们: string[]): Promise<Map<string, string>> {
  * 点进去的行数 = 这里的条数。没资格（待分配范围 为 null）、一条都没有 = null，不画
  */
 export async function 数待分配(me: Parameters<typeof 列表条件>[0]): Promise<待分配数 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("项目")) return null;
   // 先问有没有资格（只读组织、开关，不查库）：没资格的（销售最多）不跑整套 列表条件（市场身份、公海回避那几句）。首页是压测盯着的页
   if (!(await 待分配范围(me))) return null;
   const c = await 列表条件(me, { f: 待分配筛 }, "线索");
@@ -447,7 +447,7 @@ export async function 数待分配(me: Parameters<typeof 列表条件>[0]): Prom
  */
 export async function 待分配看得到的(人们: readonly string[], projectIds: readonly string[]): Promise<Map<string, string[]>> {
   const 出 = new Map<string, string[]>();
-  if (!企业版() || !人们.length || !projectIds.length) return 出;
+  if (!有规矩("项目") || !人们.length || !projectIds.length) return 出;
   const { 以谁的身份 } = await import("@/lib/enterprise/visibility");
   const users = await 看全部(() => prisma.user.findMany({ where: { id: { in: [...人们] }, active: true }, select: { id: true, role: true, name: true } }));
   for (const u of users) {
@@ -762,7 +762,7 @@ async function 部门市场无市场角色转向行(me: Parameters<typeof 能看
  * 先按库筛出「我建的、别人负责的、不在公海」候选，再逐条过 创建人只读看（有别的路径能看的不算）；非企业版 / 没候选 = 空
  */
 export async function 仅创建人ids(me: { id: string }, _where?: Prisma.ProjectWhereInput): Promise<Set<string>> {
-  if (!企业版()) return new Set();
+  if (!有规矩("项目")) return new Set();
   // E-1266：市场管理 / 渠道运营看到的公海项目、市场管理看下级建的别人负责的项目，金额也不给、合计不算（amount-mask.ts，同一个名单一起返回）
   const 新增 = await 新增金额遮名单(me); const 天 = await 读冷却天数(); 名单天数.set(新增, 天);
   const 候选 = await prisma.project.findMany({
@@ -934,7 +934,7 @@ async function 读项目列表内(
   // 企业版超时回收：先收再列，列表里看到的就是收完的样子。切换视图和这一遍一起问（公海超时收回自己也会问一次），结果传给拼行，行拼完不再多等
   const [, 列表跳过] = await Promise.all([
     公海超时收回(me).catch((e) => console.error("[超时回收] 扫的时候出错，这次先不收", e)),
-    企业版() ? 视图中跳过() : Promise.resolve(false),
+    有规矩("项目") ? 视图中跳过() : Promise.resolve(false),
   ]);
   await 回填一次();
   const 条件 = await 列表条件(me, sp, 只看阶段);
@@ -1213,7 +1213,7 @@ export function 公海名单候选(f: 公海名单筛): Prisma.ProjectWhereInput
     ...(f.open === "1" && !渠道们.length && !建于 && !批 ? [不进统计] : []),
   ];
   if (!并.length) return null;
-  return { AND: [...并, ...(f.phase || f.open ? 阶段条件({ phase: f.phase, open: f.open }, 字典of(企业版())).where : [])] };
+  return { AND: [...并, ...(f.phase || f.open ? 阶段条件({ phase: f.phase, open: f.open }, 字典of(有规矩("项目"))).where : [])] };
 }
 
 /**
@@ -1248,7 +1248,7 @@ export type 名单项目 = {
  */
 async function 读名单项目未打码(me: { id: string; role?: string }, 字典: 阶段字典): Promise<{ rows: 名单项目[]; 取到上限: boolean }> {
   // 市场视角：名单和项目页同一圈，但「只看进度」的那些点不进详情，名单里就不列（market-view.ts）
-  const 市场 = 企业版() ? await 读市场身份(me.id) : null;
+  const 市场 = 有规矩("项目") ? await 读市场身份(me.id) : null;
   // 公海项目不进名单（企业版公海只在 /pool，和项目页默认列表一样）；历史负责人回避的都在公海里，也就不用另外排
   const where = 市场 ? { AND: [{ ...项目不在公海 }, 市场项目条件(me.id, 市场.圈), { OR: [{ ownerId: { in: 市场.圈 } }, { members: { some: { userId: me.id, inviteStatus: "JOINED" } } }] }] } : { ...项目不在公海 };
   const 取一批 = (批: number) => prisma.project.findMany({
@@ -1268,7 +1268,7 @@ async function 读名单项目未打码(me: { id: string; role?: string }, 字�
   // （P-看-02 销售看自己负责的 + 公海；P-看-12 同客户下同事的项目看不到）
   // 先筛后截（11-24 审查后改）：原来取前 项目上限 个再筛，筛掉的占了名额，后面本该看到的补不上来（实测 500 → 493）。
   // 改成按同一排序一批 项目上限 个往后取，筛后够数或取完就停；最多取 名单最多批 批（扫 2000 行封顶），筛不够也不再往后翻
-  const org = 企业版() ? await 权限组织() : null;
+  const org = 有规矩("项目") ? await 权限组织() : null;
   type 行 = Awaited<ReturnType<typeof 取一批>>[number];
   const 进得去: 行[] = [];
   let 后面还有 = false;
@@ -1282,7 +1282,7 @@ async function 读名单项目未打码(me: { id: string; role?: string }, 字�
   const 列 = 进得去.slice(0, 项目上限);
   // 后售培育（P-界面-63）：名单这一批一次判完（后售项目们），进程那格写后售培育
   const [可见, 后售们] = await Promise.all([看得到的客户(列.map((r) => r.customerId)), org ? 后售项目们(列) : Promise.resolve(new Set<string>())]);
-  const 最近ids = 列.flatMap((r) => (企业版() && r.followUps[0] ? [r.followUps[0].followUp.id] : [])); const 被遮 = 最近ids.length ? await 被遮的沟通们(me, 最近ids) : new Set<string>(); const 档 = await 沟通给看档(me, 最近ids.length ? 列.flatMap((r) => (r.followUps[0] ? [{ ...r.followUps[0].followUp, customerId: r.customerId }] : [])) : [], undefined, new Set(列.filter((r) => r.customer.pool).map((r) => r.customerId))); // 「最近一句」按项目详情同一判定遮（被遮的沟通们：隔级建的、市场视角进不了详情的项目上别人记的）：一批取完，不逐行查
+  const 最近ids = 列.flatMap((r) => (有规矩("项目") && r.followUps[0] ? [r.followUps[0].followUp.id] : [])); const 被遮 = 最近ids.length ? await 被遮的沟通们(me, 最近ids) : new Set<string>(); const 档 = await 沟通给看档(me, 最近ids.length ? 列.flatMap((r) => (r.followUps[0] ? [{ ...r.followUps[0].followUp, customerId: r.customerId }] : [])) : [], undefined, new Set(列.filter((r) => r.customer.pool).map((r) => r.customerId))); // 「最近一句」按项目详情同一判定遮（被遮的沟通们：隔级建的、市场视角进不了详情的项目上别人记的）：一批取完，不逐行查
   return {
     // 筛后超了上限被截掉，或封顶时后面还没取完：提示「这里只有最近改过的 N 个」（N = 筛后列出的条数）
     取到上限: 进得去.length > 项目上限 || 后面还有,

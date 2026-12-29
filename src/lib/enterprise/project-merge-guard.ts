@@ -8,7 +8,7 @@
  * 过了 30 天不能撤，也就不再拦（规划「合并之后 30 天内的保护」，我方定）。不是企业版一律不拦
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 回收站保留天数 } from "./soft-delete-core";
 
 import { 项目单, 单已合并 } from "./merge-kinds";
@@ -40,7 +40,7 @@ function 留下名of(detail: string): string {
  */
 export async function 项目合并单们(db: 读单, projectIds: readonly string[], 现在: Date = new Date()): Promise<Map<string, 在合并单里 & { 我是: "被并" | "留下" }>> {
   const 出 = new Map<string, 在合并单里 & { 我是: "被并" | "留下" }>();
-  if (!企业版() || !projectIds.length) return 出;
+  if (!有规矩("查重合并") || !projectIds.length) return 出;
   const ids = [...new Set(projectIds)];
   const 们 = await db.entCustomerMerge.findMany({
     where: { kind: 项目单, status: 单已合并, at: { gte: 期限起(现在) }, OR: [{ fromId: { in: ids } }, { intoId: { in: ids } }] },
@@ -93,7 +93,7 @@ export const 对照已随合并话 = (留下名: string) =>
  * 先用 detail 文本含这个 id 粗筛（cuid 不会撞），再解开明细核一遍。不是企业版 null
  */
 export async function 对照被项目合并改指(db: 读单, refId: string): Promise<{ 留下名: string } | null> {
-  if (!企业版() || !refId) return null;
+  if (!有规矩("查重合并") || !refId) return null;
   const 们 = await db.entCustomerMerge.findMany({
     where: { kind: 项目单, status: 单已合并, detail: { contains: refId } },
     orderBy: { at: "desc" },

@@ -7,7 +7,7 @@
  * 他主表的电话格有值就用它，没有就用他号码几行里第一个号码类（手机、座机、WhatsApp、传真），邮箱 / 微信 / 旺旺不算电话。
  * 纯函数，不碰库：查询那头用 主联系人号码选 带上这几格。
  */
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 /** 号码类的几种（同客户详情页 打码种类：这几种过脱敏器） */
 export const 号码类种类: ReadonlySet<string> = new Set(["phone", "landline", "whatsapp", "fax"]);
@@ -48,7 +48,7 @@ export function 主联系人联系方式(联系人们: readonly 带号的联系�
 
 /** 客户的「电话」：企业版取主联系人的第一个号（客户没有电话），别的版本照旧客户电话那格。打码由调用方套 */
 export function 客户电话(r: { phone: string | null; contacts?: readonly 带号的联系人[] | null }): string {
-  return 企业版() ? 主联系人电话(r.contacts) : (r.phone ?? "");
+  return 有规矩("客户") ? 主联系人电话(r.contacts) : (r.phone ?? "");
 }
 
 /**

@@ -5,7 +5,7 @@
  * 不看「写入前确认」（那是粘贴聊天入口的开关）。
  */
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 做项目卡, type 项目卡撤销, type 画像回执项 } from "@/lib/agent/apply-project";
 import { 自动填入开着, 自动推进开着 } from "@/lib/agent/paste-autofill";
@@ -25,7 +25,7 @@ export type 补画像结果 = { 卡: 画像卡 | null; 已填?: 已填回执 };
 
 /** 能直接写时回沟通原文，否则 null：授权含且开关开、本人刚记的沟通（不是售后回访）、挂在本人负责且不在公海的这个项目上 */
 async function 能直接写(me: 我, projectId: string, followUpId: string, 收到: number): Promise<string | null> {
-  if (!企业版() || !projectId || !followUpId || !自动填入开着() || (await 视图中跳过())) return null;
+  if (!有规矩("跟进") || !projectId || !followUpId || !自动填入开着() || (await 视图中跳过())) return null;
   const 沟通 = await prisma.followUp.findFirst({
     where: { id: followUpId, ownerId: me.id, afterSale: false, createdAt: { gte: new Date(收到 - 直写时限毫秒) }, projectNode: { projectId, project: { ownerId: me.id, ...项目不在公海 } } },
     select: { content: true },

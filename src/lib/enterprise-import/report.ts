@@ -24,7 +24,7 @@ import { 联系人号查重键 } from "@/lib/enterprise/customer-v2";
 import { 成记录, 拆联系人, 拆出的客户ID列, type 读出的表 } from "./excel";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 可选项, 分配方式五值名 } from "@/lib/enterprise/dict";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 导入业务拒绝 } from "./refuse";
 import { 能落的主渠道入口 } from "@/lib/enterprise/channel-main";
 import { 猜映射, 客户类型留空提醒, 汇总客户类型留空, 说明键, 值对照, 值叫法, 值说法, 进备注, type 建议器, type 成员, type 表概要 } from "./mapping";
@@ -107,7 +107,7 @@ export async function 读本地索引(源: 来源): Promise<本地索引> {
       prisma.contactMethod.findMany({ where: { kind: { in: ["phone", "landline", "whatsapp"] } }, select: { customerId: true, value: true } }),
     ]),
   );
-  const 是企业版 = 企业版();
+  const 是企业版 = 有规矩("导入");
   const 索引: 本地索引 = {
     引用: new Map(),
     指纹: new Map(),
@@ -131,9 +131,9 @@ export async function 读本地索引(源: 来源): Promise<本地索引> {
   for (const c of 客户们) {
     加(索引.客户名, 名键(c.name), c.id);
     // 企业版客户没有电话（E-260）：整串比的客户号改取联系人的电话（主表 + 子表手机号），同一位客户同一个键只记一次
-    if (c.phone && !企业版()) 加(索引.客户号, 号键(c.phone), c.id);
+    if (c.phone && !有规矩("导入")) 加(索引.客户号, 号键(c.phone), c.id);
   }
-  if (企业版()) {
+  if (有规矩("导入")) {
     const 看得见 = new Set(客户们.map((c) => c.id));
     const 记过 = new Set<string>();
     const 加号 = (v: string | null, customerId: string) => {
@@ -164,7 +164,7 @@ export async function 读本地索引(源: 来源): Promise<本地索引> {
   // 只算看得见的客户（删了进回收站的不算撞）
   索引.归档号 = 归档号索引(new Set(客户们.map((c) => c.id)), [
     // 企业版客户没有电话（E-260）：不比客户电话格
-    ...(企业版() ? [] : 客户们.map((c) => ({ v: c.phone, customerId: c.id }))),
+    ...(有规矩("导入") ? [] : 客户们.map((c) => ({ v: c.phone, customerId: c.id }))),
     ...客户WA.map((x) => ({ v: x.whatsapp, customerId: x.customerId })),
     ...联系人们.map((c) => ({ v: c.phone, customerId: c.customerId })),
     ...归档子表号.map((x) => ({ v: x.value, customerId: x.customerId })),

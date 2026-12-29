@@ -4,7 +4,7 @@
  * 项目合并只收线索阶段的，这一列恒空，不用管。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 分片 } from "@/lib/sql-chunk";
 
@@ -29,7 +29,7 @@ export function 签约记着是(人们: readonly string[]): Prisma.ProjectWhereI
 
 /** 进订单时该记谁：在公海里、没负责人、挂占位账号的不记（空着，以后按现在的负责人算） */
 export async function 当时的签约人(tx: Pick<Prisma.TransactionClient, "user">, p: { ownerId: string; pooledAt?: Date | null }): Promise<string | null> {
-  if (!企业版() || !p.ownerId || p.pooledAt) return null;
+  if (!有规矩("看板") || !p.ownerId || p.pooledAt) return null;
   const u = await tx.user.findUnique({ where: { id: p.ownerId }, select: { email: true } });
   return u?.email === 无负责人占位邮箱 ? null : p.ownerId;
 }
@@ -38,7 +38,7 @@ export async function 当时的签约人(tx: Pick<Prisma.TransactionClient, "use
 export async function 换阶段签约人(
   tx: Pick<Prisma.TransactionClient, "user" | "project">, projectId: string, 从: { phase: string }, 到: { phase: string },
 ): Promise<{ signOwnerId?: string | null }> {
-  if (!企业版() || (从.phase === "订单") === (到.phase === "订单")) return {};
+  if (!有规矩("看板") || (从.phase === "订单") === (到.phase === "订单")) return {};
   if (到.phase !== "订单") return { signOwnerId: null };
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { ownerId: true, pooledAt: true } });
   return { signOwnerId: p ? await 当时的签约人(tx, p) : null };

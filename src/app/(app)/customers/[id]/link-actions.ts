@@ -14,7 +14,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 看全部, 同事的客户, 只读话 } from "@/lib/team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 不在了 } from "@/lib/not-there";
 import { 关联对, 关联说明上限 } from "@/lib/enterprise/customer-v2";
 import { 改客户挡 } from "@/lib/enterprise/follow-perm";
@@ -51,7 +51,7 @@ async function 能改(me: Awaited<ReturnType<typeof requireUser>>, id: string): 
 export async function 关联客户(customerId: string, otherId: string, note?: string | null): Promise<结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return { ok: false, error: "这个版本没有关联客户" };
+    if (!有规矩("客户")) return { ok: false, error: "这个版本没有关联客户" };
     if (typeof customerId !== "string" || typeof otherId !== "string") return { ok: false, error: "请选一位客户" };
     const 对 = 关联对(customerId, otherId);
     if (!对) return { ok: false, error: "不能关联客户自己" };
@@ -98,7 +98,7 @@ async function 取一行(me: Awaited<ReturnType<typeof requireUser>>, linkId: st
 export async function 改关联说明(linkId: string, 从: string, note: string | null): Promise<结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return { ok: false, error: "这个版本没有关联客户" };
+    if (!有规矩("客户")) return { ok: false, error: "这个版本没有关联客户" };
     const 说 = 规整说明(note);
     if (!说.ok) return 说;
     const r = await 取一行(me, linkId, 从);
@@ -120,7 +120,7 @@ export async function 改关联说明(linkId: string, 从: string, note: string 
 export async function 取消关联(linkId: string, 从: string): Promise<结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return { ok: false, error: "这个版本没有关联客户" };
+    if (!有规矩("客户")) return { ok: false, error: "这个版本没有关联客户" };
     const r = await 取一行(me, linkId, 从);
     if (!r.ok) return r;
     await 看全部(() => prisma.entCustomerLink.deleteMany({ where: { id: linkId } }));

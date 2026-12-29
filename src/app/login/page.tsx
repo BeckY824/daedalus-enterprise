@@ -9,7 +9,7 @@ import { 企业版门口 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import DemoLogin from "./DemoLogin";
 import { 服务端零散口, type 飞书登录失败 } from "@/packs/misc-server-steps";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读授权 } from "@/lib/license";
 import { 登录页页脚 } from "@/lib/license-view";
 import { 站内路径, 飞书登录地址 } from "@/lib/safe-next";
@@ -62,7 +62,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (有飞书 && 去处 && !reason && admin !== "1" && 在飞书里((await headers()).get("user-agent") ?? "")) redirect(飞书登录地址(去处));
   const 飞书没成 = typeof reason === "string" && reason.startsWith("feishu-") ? 飞书原因[reason.slice(7) as 飞书登录失败] : undefined;
   /* 商业版页脚：只企业版且非托管才有（与「居中」同条件）；只原样显示授权文件里的有效期，不比较、不变色、不拦登录（2.2 口径） */
-  const 居中卡 = 企业版() && !multiTenant();
+  const 居中卡 = 有规矩("部署") && !multiTenant();
   const 页脚 = 登录页页脚(居中卡, 读授权);
   return (
     <LoginForm

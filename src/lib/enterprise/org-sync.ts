@@ -24,7 +24,7 @@ import { prisma } from "@/lib/prisma";
 import { encryptSecret, getSetting, invalidateSettingsCache, maskSecret } from "@/lib/settings";
 import { 合着存设置 } from "@/lib/settings-merge-save";
 import { recordAudit, type Actor } from "@/lib/audit";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 占锁 } from "@/lib/proc-lock";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 换上级补划转通知 } from "@/lib/enterprise/superior-change-notice";
@@ -256,7 +256,7 @@ export type 通讯录一次结果 = { 结果: 通讯录结果类别; 话: string
 const 在同步 = new Set<通讯录来源>();
 
 export async function 同步通讯录(源: 通讯录来源, opts: { 用户?: Actor; 现在?: Date } = {}): Promise<通讯录一次结果> {
-  if (!企业版()) return { 结果: "跳过", 话: "不是企业版", 报告: [] };
+  if (!有规矩("权限")) return { 结果: "跳过", 话: "不是企业版", 报告: [] };
   if (在同步.has(源)) return { 结果: "跳过", 话: "上一次还没同步完", 报告: [] };
   // 多进程（11-16）：跨进程锁，钟在 1 号进程同步时别的进程上点「立即同步」不叠（写组织架构的事务最长 120 秒，叠了就撞写锁）
   const 占 = 占锁(`org-sync-${源}`, { 附: { 谁: opts.用户?.name || "定时同步" } });
@@ -613,7 +613,7 @@ export function 通讯录到点了(s: 通讯录设置, 现在: Date): boolean {
 
 /** 定时钟（enterprise-import/sync.ts 的 定时扫一遍）每 5 分钟调一次：开着、到点了的来源同步一次 */
 export async function 定时同步通讯录(现在 = new Date()): Promise<void> {
-  if (!企业版()) return;
+  if (!有规矩("权限")) return;
   for (const 源 of 通讯录来源们) {
     try {
       if (通讯录到点了(await 读通讯录设置(源), 现在)) await 同步通讯录(源, { 现在 });

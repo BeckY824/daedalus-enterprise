@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { 客户页看法键 } from "@/lib/customers-view-pref";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
 import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
@@ -79,7 +79,7 @@ async function 记的看法(): Promise<string | undefined> {
 /** 客户列表（/customers）第 p 页的 id：条件、范围默认、排序都照 customers/page.tsx */
 export async function 客户列表取页(raw: Record<string, string>): Promise<((p: number) => Promise<一页>) | null> {
   const b = await getBusiness();
-  const 企 = 企业版();
+  const 企 = 有规矩("客户");
   // 企业版项目模式 ?pool=1 列表页会转去 /pool，不是这张表
   if (企 && b.projectMode && raw.pool === "1") return null;
   const me = await requireUser();

@@ -4,7 +4,7 @@
  * 表单走 follow-method-actions.ts 我常用的沟通方式（当前登录的人）；AI 记沟通卡在服务端按 ctx.userId 调这里（11-18）
  */
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 挑常用方式, 看最近几条, type 一条方式 } from "@/lib/follow-habit";
 
@@ -15,7 +15,7 @@ export async function 常用沟通方式of(userId: string): Promise<一条方式
     take: 看最近几条,
     select: { type: true, method: true },
   });
-  if (!企业版()) return 挑常用方式(们);
+  if (!有规矩("跟进")) return 挑常用方式(们);
   const 启用 = new Set(await 可选项("followMethod"));
   return 挑常用方式(们, (x) => !!x.method && 启用.has(x.method));
 }

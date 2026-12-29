@@ -5,7 +5,7 @@
  * 再并上这一列的节点条件；列键白名单、偏移 / 条数有上限都在 读看板一列 里。切换视图（只读预览）里照样能用（不写库）
  */
 import { requireUser } from "@/lib/auth";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { getBusiness } from "@/lib/business";
 import { 读看板一列, 每列条数 } from "@/lib/project/list";
 import type { 项目行 } from "@/lib/project/board";
@@ -36,7 +36,7 @@ export type 再看结果 = { ok: true; 行: 项目行[]; 总: number; 三态点?
  */
 export async function 再看一列(地址栏: unknown, 列: unknown, 偏移: unknown, 条数: unknown = 每列条数): Promise<再看结果> {
   const me = await requireUser();
-  if (!企业版() || !(await getBusiness()).projectMode) return { ok: false, error: "项目看板没开" };
+  if (!有规矩("客户") || !(await getBusiness()).projectMode) return { ok: false, error: "项目看板没开" };
   if (typeof 地址栏 !== "string" || typeof 列 !== "string" || typeof 偏移 !== "number" || typeof 条数 !== "number") return { ok: false, error: "参数不对" };
   // 查询串里的值都是字符串；同名参数出现两次及以上直接拒（首屏那头会收成数组、当没筛，两边口径对不上）
   const 值 = new Map<string, string>();

@@ -14,7 +14,7 @@
 import { 建留下判 } from "@/lib/project/carry-stay";
 import { 去掉合并挪来的 } from "@/lib/enterprise/merge-moved-logs";
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 公海规则, 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 是将回收提醒 } from "./timeout";
 import { 看全部 } from "@/lib/team-scope";
@@ -40,7 +40,7 @@ export type 搬走的 = { 待办: string[]; 计划: string[]; 原标: Record<str
 
 /** 界面上出不出「待办一起转」这个勾 */
 export function 换人带待办开着(): boolean {
-  return 企业版() && 公海规则.换负责人带待办;
+  return 有规矩("移交") && 公海规则.换负责人带待办;
 }
 
 /** 入口收到的勾：true / false 照用，没传（老界面）按默认勾 */

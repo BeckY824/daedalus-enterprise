@@ -16,7 +16,7 @@ import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 凭票认首条沟通 } from "@/lib/enterprise/first-follow-ticket";
 import { 首条附件票头 } from "@/lib/attachment-rules";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 正在切换视图, 视图拒绝响应 } from "@/lib/enterprise/view-as";
 import { 是附件分类, 是项目附件分类, 算必填的项目附件分类 } from "@/lib/enterprise/customer-v2";
 import { 项目口 } from "@/packs/project-steps";
@@ -42,7 +42,7 @@ export const runtime = "nodejs";
 /** 这次请求认的分类：企业版、挂在联系人上是 名片 / 相册 之一，挂在项目上是 合同 / 方案 / 验收报告 / 其它 之一；否则 null。带了认不出的值 → 错 */
 function 读分类(q: URLSearchParams, 挂在: object): { 值: string | null } | { 错: string } {
   const t = q.get("tag");
-  if (!t || !企业版()) return { 值: null };
+  if (!t || !有规矩("权限")) return { 值: null };
   // 线索上的附件不分格，只记认出来的名片：转成联系人以后还认得出
   if ("leadId" in 挂在) return { 值: t === "名片" ? t : null };
   if ("contactId" in 挂在) return 是附件分类(t) ? { 值: t } : { 错: "附件分类不对" };

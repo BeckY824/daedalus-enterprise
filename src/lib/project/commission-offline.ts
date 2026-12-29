@@ -10,7 +10,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
@@ -49,7 +49,7 @@ export const 补底价提醒标已读 = (tx: Pick<Prisma.TransactionClient, "ent
 
 /** 标 / 撤销「提成已线下结清」。权限、已固定拦截、操作日志都在这里（服务端） */
 export async function 标提成已线下结清(me: 谁 & { name: string }, projectId: string, 标: boolean, 现在: Date = new Date()): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "提成是企业版的功能" };
+  if (!有规矩("财务")) return { ok: false, error: "提成是企业版的功能" };
   await 视图写拦("Project.commissionOffline");
   const org = await 权限组织();
   if (!是系统管理员(me, org)) return { ok: false, error: 只有系统管理员能标话 };
@@ -110,7 +110,7 @@ export async function 待判定结清提醒(p: { id: string; name: string; owner
  * 不是这种情况（没收过提醒、已经判过、自己就能判）回 null，页面照原样
  */
 export async function 待判定改由谁办(meId: string, projectId: string): Promise<string[] | null> {
-  if (!企业版()) return null;
+  if (!有规矩("财务")) return null;
   const 收过 = await prisma.entNotice.findFirst({ where: { userId: meId, dedupeKey: { startsWith: `commission-pending:${projectId}:` } }, select: { id: true } });
   if (!收过) return null;
   const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true, deletedAt: true, commissionOfflinePendingAt: true, commissionOfflineSettledAt: true } }));
@@ -129,7 +129,7 @@ export const 已判过话 = "这个项目已经不是「提成待判定」了，
 const 结果说法 = (选: 判定选择, 哪些: string, 财务: boolean) => `${财务 ? "财务确认" : ""}${哪些}提成${选 === "线下" ? "已在线下结清，不在系统计提" : "按系统规则算"}。`;
 
 export async function 判待判定提成(me: 谁 & { name: string }, projectId: string, 选: 判定选择, 现在: Date = new Date(), /** 批量：通知不在这里发，交回给调用方合并（T-1488） */ 收判了?: (p: 判了项目) => void): Promise<结果 & { 固定了?: boolean; 提示?: string }> {
-  if (!企业版()) return { ok: false, error: "提成是企业版的功能" };
+  if (!有规矩("财务")) return { ok: false, error: "提成是企业版的功能" };
   if (选 !== "线下" && 选 !== "系统算") return { ok: false, error: "请选「线下已结清」或「系统算」" };
   await 视图写拦("Project.commissionPending");
   const org = await 权限组织();

@@ -11,7 +11,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 存项目底价 as 存底价, 存提成分配 as 存分配, 改提成比例 as 改比例, 改按人提成比例 as 改按人, 更正实际提成 as 更正 } from "@/lib/project/commission-db";
 import { 提醒改了分配, 提醒更正了合计 } from "@/lib/project/commission-split-tell";
@@ -41,7 +41,7 @@ export async function 存项目底价(projectId: string, 底价: number | null, 
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return 不是企业版;
+    if (!有规矩("财务")) return 不是企业版;
     // 1218A T-0507：数是按算式算的，服务端再算一遍；对不上拒。原式只进操作日志的明细（摘要里已有底价数，不再多露）
     const 核 = 核对算式(算式, 底价, "底价", 1e12);
     if ("话" in 核) return { ok: false as const, error: 核.话 };
@@ -66,7 +66,7 @@ export async function 更正实际提成(projectId: string, 金额: number | nul
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return 不是企业版;
+    if (!有规矩("财务")) return 不是企业版;
     const r = await 更正(me, projectId, 金额, 原因);
     if (r.ok && r.变了) {
       await recordAudit({
@@ -86,7 +86,7 @@ export async function 存提成分配(projectId: string, 分: 分配) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return 不是企业版;
+    if (!有规矩("财务")) return 不是企业版;
     const r = await 存分配(me, projectId, 分);
     if (r.ok && r.变了) {
       const 后 = r.后 ?? {};
@@ -111,7 +111,7 @@ export async function 改提成比例(input: 三套提成提交) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return 不是企业版;
+    if (!有规矩("财务")) return 不是企业版;
     const r = await 改比例(me, input);
     if (r.ok && r.变了) {
       await recordAudit({
@@ -145,7 +145,7 @@ export async function 改按人提成比例(input: 按人提成提交) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return 不是企业版;
+    if (!有规矩("财务")) return 不是企业版;
     const r = await 改按人(me, input ?? {});
     if (r.ok && r.变了) {
       const 名 = new Map((await 看全部(() => prisma.user.findMany({ where: { id: { in: r.改了.map((x) => x.userId) } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));

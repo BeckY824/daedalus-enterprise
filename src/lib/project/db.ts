@@ -35,7 +35,7 @@ import { 持有上限of, 负责人可推, type 组织规则 } from "./org-rules"
 import { 企业版推进关, 记沟通阶段问题, 记沟通标记, 有效线索节点, 缺本节点沟通, 要读底价, 发货撤回理由 } from "./stage-gates";
 import { 记必填拦截, type 拦截入口, type 拦截种类 } from "./required-block";
 import { 等复核拦, 复核判死拦, 验证中不能改派, 进公海清验证 } from "./lead-verify-guard";
-import { 企业版 } from "@/lib/enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
+import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 收掉没清的联系人 } from "./edit-contact";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 同号标题问题, 不是同号留痕SQL } from "@/lib/enterprise/same-number-mark";
@@ -147,7 +147,7 @@ export function 能改项目下一步时间(
  * 能改组员（换角色、移出、拉人）：能管项目的人；企业版公海里的项目再加上系统管理员（X-72、P-组员-01，公海项目没负责人、能管项目都是 false）
  */
 export function 能改组员(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, org: 组织 | null): boolean {
-  return 能管项目(me, p, org) || (企业版() && !!p.pooledAt && 是系统管理员(me, org));
+  return 能管项目(me, p, org) || (有规矩("项目") && !!p.pooledAt && 是系统管理员(me, org));
 }
 /**
  * 能往项目组里加人（V3.5.1）：能管项目的人；企业版再加上已进组的项目组员（project_ops，不是负责人也能拉人），公海里的不算。
@@ -155,7 +155,7 @@ export function 能改组员(me: 谁, p: { ownerId: string; pooledAt?: Date | nu
  */
 export function 能加组员(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, org: 组织 | null, 我在组里: boolean): boolean {
   if (能改组员(me, p, org)) return true;
-  return 企业版() && !!org && 我在组里 && !p.pooledAt && 有业务角色(me, org, "project_ops") && !只读角色(me, org) && !只看的人(org, me.id);
+  return 有规矩("项目") && !!org && 我在组里 && !p.pooledAt && 有业务角色(me, org, "project_ops") && !只读角色(me, org) && !只看的人(org, me.id);
 }
 /** 节点这一块和别的内容一个口径（11-01 起直属上级、总管理不再代推，C2） */
 export const 能改节点 = 能管项目;
@@ -192,7 +192,7 @@ export function 往前推不给(me: 谁, ownerId: string, org: 组织 | null, �
 
 /** 企业版「仅上级推」：没在公海、我是负责人的直属上级（只读角色：纯教练、只读管理员不算，不顺延）→ 这一步能往前推（只往前推，改节点里另拦往后退、点结局） */
 export function 上级只推(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, 推的组织: 组织 | null, 规则: 组织规则): boolean {
-  return 企业版() && !!推的组织 && !负责人可推(规则) && !p.pooledAt && 直属上级of(推的组织, p.ownerId) === me.id && !只看的人(推的组织, me.id) && !只读角色(me, 推的组织);
+  return 有规矩("项目") && !!推的组织 && !负责人可推(规则) && !p.pooledAt && 直属上级of(推的组织, p.ownerId) === me.id && !只看的人(推的组织, me.id) && !只读角色(me, 推的组织);
 }
 
 /**
@@ -225,7 +225,7 @@ export async function 角色字典(db: Prisma.TransactionClient = prisma) {
   const 有 = await db.projectRole.findMany({ orderBy: [{ sort: "asc" }, { createdAt: "asc" }] });
   if (有.length) return 有;
   // 两个窗口同时第一次读：按名字 upsert，后到的那个什么都不改
-  const 种子: [string, string][] = 企业版()
+  const 种子: [string, string][] = 有规矩("项目")
     ? 企业版默认角色们.map((n) => [企业版默认角色id[n], n])
     : 默认角色们.map((n) => [默认角色id[n], n]);
   // 切换视图（只读预览）：不落库，内存里给默认的
@@ -425,7 +425,7 @@ export async function 改节点(
     // 「仅上级推」开着（企业版组织规则）：负责人自己推不动，直属上级只给往前推这一步，别的照旧只给负责人（11-01 闭环）
     const 本人市场终 = 市场终 && p.ownerId === me.id && !p.pooledAt;
     const 上级代推 = !代 && !本人市场终 && !能改节点(me, p, org) && 上级只推(me, p, 推的组织, 规则);
-    if (!代 && !本人市场终 && !能改节点(me, p, org) && !上级代推) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? 只有负责人改进程 : "只有项目负责人、老板或主管能改进程" };
+    if (!代 && !本人市场终 && !能改节点(me, p, org) && !上级代推) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 有规矩("项目") ? 只有负责人改进程 : "只有项目负责人、老板或主管能改进程" };
     // 待分配期间占着负责人一格的建的人不能推进、退回、点结局（P-转-21、X-68）：节点、结局都不给动，字段照改
     if (!本人市场终 && 待分配占位(me, p)) return { ok: false as const, error: 待分配不能动 };
     // 合并客户第二批 2a：被并掉的项目 30 天内不能重启、改结局（要动先撤回合并，免得撤回对不上；project-merge-guard.ts）。
@@ -434,14 +434,14 @@ export async function 改节点(
     if (已并入) return { ok: false as const, error: 已并入 };
     // 企业版有结局的改回进程：客户在公海就拦（项目页 / 客户页交付结清页签的「改回进程」按客户判公海藏掉，load.ts 客户在公海）。
     // 包 看全部：原负责人看不到公海里的这位客户（回避），限定着查不到公海那一行
-    if (企业版() && p.result && !到.result && p.customerId) {
+    if (有规矩("项目") && p.result && !到.result && p.customerId) {
       const 在公海 = await 步("查客户在公海", () => 看全部(() => tx.customerPool.findUnique({ where: { customerId: p.customerId! }, select: { customerId: true } })));
       if (在公海) return { ok: false as const, error: 客户在公海不能改回话 };
     }
     // 企业版线索验证（P12）在等复核 / 等销售处理：别从这里绕过去（lead-verify.ts 带 验证放行 进来）
     const 等着 = 选项?.验证放行 ? null : await 步("等复核拦", () => 等复核拦(tx, p.id));
     if (等着) return { ok: false as const, error: 等着 };
-    const 是企业版 = 企业版(), 字典 = 字典of(是企业版, 是企业版 ? 规则.阶段.出口叫法 : null);
+    const 是企业版 = 有规矩("项目"), 字典 = 字典of(是企业版, 是企业版 ? 规则.阶段.出口叫法 : null);
     // 旧客户端交上来的旧名（企业版 验收交付、成功交付）按新名存；库里存着旧名的项目也先对到新名再比变没变（企业版 10-31 改名）
     到 = 本套位置({ ...到, result: 到.result || null }, 字典);
     const result = 到.result || null;
@@ -453,12 +453,12 @@ export async function 改节点(
       }
     }
     // 企业版点交付结清：验收认「验收通过」勾或项目附件「验收报告」里有一份（M-必填-11），数一下那一格
-    const 有验收报告 = 企业版() && !!result && 是交付(result) && !p.acceptancePassed
+    const 有验收报告 = 有规矩("项目") && !!result && 是交付(result) && !p.acceptancePassed
       ? (await 步("数验收报告", () => tx.attachment.count({ where: { projectId: p.id, tag: "验收报告", priceLogId: null } }))) > 0
       : false;
     // 交付结清只在尾款结算（客户 11-19 定稿）：跟「节点推进」开关一起生效（11-19 定；节点推进管 = 开着、且这个项目在管的范围里）；
     // 项目页 load.ts 交付只在尾款 用同一个判断
-    const 问题 = 改节点问题({ ...到, result }, { ...p, 有验收报告 }, 异常, 企业版(), 字典, 企业版() && 节点推进管(规则, p));
+    const 问题 = 改节点问题({ ...到, result }, { ...p, 有验收报告 }, 异常, 有规矩("项目"), 字典, 有规矩("项目") && 节点推进管(规则, p));
     if (问题) return { ok: false as const, error: 问题 };
     // 隐藏潜客培育（M-节点-12 ④）：开着时手动改节点 / 回退都不能进潜客培育（判 MQL 不合格、手动退回等都走这里）；撤销（带 是撤销）还原原位不拦
     if (规则.阶段.隐藏潜客培育 === true && !result && 到.phase === "线索" && 同名们(到.node).includes("潜客培育") && !(现.phase === "线索" && 现.node === 到.node) && !选项?.是撤销) {
@@ -533,7 +533,7 @@ export async function 改节点(
       备注 = (异常?.备注 ?? "").trim().slice(0, 原因上限) || null;
     }
     // 线索流失、丢单的原因只记在节点变更里，项目上的 exceptionReason 是异常状态专用
-    const 原因 = 企业版() && 要写原因(result) ? (异常?.备注 ?? "").trim().slice(0, 原因上限) || null : 备注;
+    const 原因 = 有规矩("项目") && 要写原因(result) ? (异常?.备注 ?? "").trim().slice(0, 原因上限) || null : 备注;
     if (现.phase === 到.phase && 现.node === 到.node && 现.result === result && p.exceptionCategoryId === 类别 && (p.exceptionReason ?? null) === 备注) {
       return { ok: true as const, 变了: false };
     }
@@ -547,7 +547,7 @@ export async function 改节点(
     // 只认往回退、且是能改节点的人自己撤（11-20 复审）：「仅上级推」时直属上级代推只许往前推，带 期望在 + 任意下一步往前推
     // 会把下属项目的下一步写成上级传的；往前推、上级代推带来的一律不认，照旧清掉
     let 撤了 = 0; // 撤了几条自动培育计划（撤销条据此提示「计划不随撤销恢复」）
-    const 清下一步 = 企业版() && (到.phase !== 现.phase || 到.node !== 现.node); 刚进订单 = 到.phase === "订单" && 现.phase !== "订单"; // 刚进订单那一次才补取汇率
+    const 清下一步 = 有规矩("项目") && (到.phase !== 现.phase || 到.node !== 现.node); 刚进订单 = 到.phase === "订单" && 现.phase !== "订单"; // 刚进订单那一次才补取汇率
     const 往回 = !result && !现.result && 节点序号(到, 字典) < 节点序号(p, 字典);
     const 恢 = 选项?.期望在 && 往回 && !上级代推 && 选项.恢复下一步 && typeof 选项.恢复下一步 === "object" ? 选项.恢复下一步 : null;
     const 恢时 = 恢 && typeof 恢.时间 === "string" && 恢.时间 ? new Date(恢.时间) : null;
@@ -571,7 +571,7 @@ export async function 改节点(
     }));
     if (选项?.手写原因 && result && result !== 现.result) 归类号 = await 登结束原因(tx, 选项.手写原因, p.id, result, me.id);
     // 提成「待判定」的项目推到交付结清：事务提交后提醒财务（E-566；只在这里记，提交后发）
-    if (企业版() && result && 是交付(result) && !(现.result && 是交付(现.result)) && p.commissionOfflinePendingAt && !p.commissionOfflineSettledAt) {
+    if (有规矩("项目") && result && 是交付(result) && !(现.result && 是交付(现.result)) && p.commissionOfflinePendingAt && !p.commissionOfflineSettledAt) {
       待判定提醒 = { id: p.id, name: p.name, ownerId: p.ownerId, pendingAt: p.commissionOfflinePendingAt };
     }
     // 原 = 改之前在哪、下一步是什么：撤销条按它回去（不按页面上可能过时的那份，11-20 审查）
@@ -593,7 +593,7 @@ export async function 终止进程(
   me: 谁, projectId: string, 附?: { categoryId?: string | null; 备注?: string | null },
   选项?: { 同事务?: (tx: Prisma.TransactionClient) => Promise<{ ok: false; error: string } | null>; 市场判定终止?: boolean; 手写原因?: 手写结束原因 },
 ): Promise<结果 & { 变了?: boolean; 到?: 位置 }> {
-  if (!企业版()) return { ok: false, error: "终止进程只在企业版有" };
+  if (!有规矩("项目")) return { ok: false, error: "终止进程只在企业版有" };
   const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { phase: true, node: true, result: true } });
   if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
   if (p.result) return { ok: false, error: "项目已经有结局了，不用再终止" };
@@ -620,7 +620,7 @@ export async function 勾交付(me: 谁, projectId: string, 项: 交付项, 勾:
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (!能管项目(me, p, org)) return { ok: false as const, error: 只看换话(org, me.id, "只有项目负责人能勾") };
     if (p[项] === 勾) return { ok: true as const, 变了: false };
-    if (!勾 && 是交付(p.result)) return { ok: false as const, error: `已经${结局叫法(p.result!, 字典of(企业版()))}了；要取消「${交付项们[项]}」，先把进程改回去` };
+    if (!勾 && 是交付(p.result)) return { ok: false as const, error: `已经${结局叫法(p.result!, 字典of(有规矩("项目")))}了；要取消「${交付项们[项]}」，先把进程改回去` };
     const 今 = new Date(), 谁勾 = 项 === "balanceSettled" ? { balanceSettledById: 勾 ? me.id : null, balanceSettledAt: 勾 ? new Date() : null } : { acceptancePassedById: 勾 ? me.id : null, acceptancePassedAt: 勾 ? 今 : null };
     await tx.project.update({ where: { id: p.id }, data: { [项]: 勾, ...谁勾 } }); if (项 === "acceptancePassed") await 项目口.验收勾选事件在(tx, p, 勾); // 「验收后 N 天」的段算应收日（T-1056、T-1157）
     const { 到: 推进, 推前 } = await 按必填推进详(tx, 规则, me, p.id);
@@ -641,7 +641,7 @@ export const 项目不能删提示 = "只有项目负责人本人或系统管理
 export async function 删项目(me: 谁, projectId: string, 原因?: string): Promise<结果 & { name?: string; customerId?: string; ownerId?: string; 作废的?: 作废行[]; 原因?: string | null; 待归?: string[] }> {
   const 状态开 = await 客户状态自动();
   const org = await 权限组织();
-  if (企业版()) {
+  if (有规矩("项目")) {
     if (!能删一些(me, org)) return { ok: false, error: 项目不能删提示 };
     const 门槛 = await 直接删门槛();
     return 查完再写(async (tx) => {
@@ -736,7 +736,7 @@ export function 转让痕(
   at?: Date,
 ) {
   // 节点、结局写新名（企业版 10-31 改名：库里存着旧名的项目按 本套位置 对上）
-  const 现 = 本套位置(p, 字典of(企业版()));
+  const 现 = 本套位置(p, 字典of(有规矩("项目")));
   return {
     projectId: p.id, userId: 操作人, kind, fromOwnerId: 从, toOwnerId: 到, reason, ...(at ? { at } : {}),
     fromPhase: 现.phase, fromNode: 现.node, fromResult: 现.result ?? null,
@@ -770,7 +770,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
   patch = 要改;
   patch = await 收掉没清的联系人(me, projectId, patch);
   // 项目来源补的是「只有主渠道」的占位：先看这人改不改得了这个项目，再落成子渠道名留空的那条渠道（channel-main.ts 落到渠道，在事务外）
-  if (企业版() && 是主渠道入口(patch.channelId)) {
+  if (有规矩("项目") && 是主渠道入口(patch.channelId)) {
     const 现 = await prisma.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!现) return { ok: false, error: "这个项目已经不在了，刷新看看" };
     if (!能管项目(me, 现, await 权限组织())) return { ok: false, error: 现.pooledAt ? "这个项目在公海里，先领取再改" : 只看换话(await 权限组织(), me.id, "只有项目负责人能改") };
@@ -780,9 +780,9 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     patch = { ...patch, channelId: 落.id };
   }
   // 项目标签、物流状态（企业版）：对字典要读库，放在事务外（同 改项目画像）
-  const 标签 = 企业版() && patch.projTag !== undefined ? await 字典格改成(String(projectId ?? ""), "projTag", patch.projTag) : null;
+  const 标签 = 有规矩("项目") && patch.projTag !== undefined ? await 字典格改成(String(projectId ?? ""), "projTag", patch.projTag) : null;
   if (标签 && !标签.ok) return 标签;
-  const 物流 = 企业版() && patch.logisticsStatus !== undefined ? await 字典格改成(String(projectId ?? ""), "logisticsStatus", patch.logisticsStatus) : null;
+  const 物流 = 有规矩("项目") && patch.logisticsStatus !== undefined ? await 字典格改成(String(projectId ?? ""), "logisticsStatus", patch.logisticsStatus) : null;
   if (物流 && !物流.ok) return 物流;
   const org = await 权限组织();
   // 1213A-small4 审后修 1：条线总管理转「本线、非下属」的项目——写范围只有自己和实线下属，限定层会滤掉这一行。先用 看全部 读一眼，
@@ -818,7 +818,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     const 能改 = 能管项目(me, p, org);
     const 能转 = 能转让项目(me, p, org);
     // 指定回复时间（11-17）：定时 / 待分配期间录入人也能改（方案「谁能改」；市场管理当负责人也不能编辑 P-判定-02 不因此放开别的格）
-    const 录入人改回复 = 企业版() && !!p.awaitAssignAt && !p.pooledAt && p.creatorId === me.id;
+    const 录入人改回复 = 有规矩("项目") && !!p.awaitAssignAt && !p.pooledAt && p.creatorId === me.id;
     if (!能改 && !能转 && !录入人改回复) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 只看换话(org, me.id, "只有项目负责人能改") };
     // 只校验、只写这次传了的格子（11-02 就地改）：老项目名称、备注超长或带首尾空白，改别的格子不报错，也不被顺手规整掉
     const 传 = 传了的(patch);
@@ -848,17 +848,17 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
       const 渠道 = await tx.channel.findUnique({ where: { id: 来源 }, select: { active: true, main: { select: { active: true } } } });
       if (!渠道 || !渠道启用(渠道)) return { ok: false as const, error: "项目来源这个渠道不存在或已停用，换一个" };
     }
-    const 位置 = 企业版() ? 项目级别和地址改成(patch, p) : null;
+    const 位置 = 有规矩("项目") ? 项目级别和地址改成(patch, p) : null;
     if (位置 && !位置.ok) return { ok: false as const, error: 位置.error };
-    const 钱 = 企业版() ? 项目成交钱改成(patch, p, { 其他费用已迁出: patch.otherFee !== undefined && (await 项目口.其他费用已迁出(tx)) }) : null; // 其他费用迁成自定义字段后这一列不再收新值（T-0499）；只在这次真带了这一列时才查，事务里用 tx 读标记
+    const 钱 = 有规矩("项目") ? 项目成交钱改成(patch, p, { 其他费用已迁出: patch.otherFee !== undefined && (await 项目口.其他费用已迁出(tx)) }) : null; // 其他费用迁成自定义字段后这一列不再收新值（T-0499）；只在这次真带了这一列时才查，事务里用 tx 读标记
     if (钱 && !钱.ok) return { ok: false as const, error: 钱.error }; const 可补零 = ((!p.pooledAt && p.ownerId === me.id) || (!!org && 是系统管理员(me, org))) && !(await 项目口.取消不补零(tx, p)), 补零 = !!钱?.ok && 可补零 && 项目口.是补零(p, 钱.值); const 挡改 = 钱?.ok ? 项目口.项目钱要走改合同(p, 钱.值, patch.contractAmount !== undefined || patch.contractCurrency !== undefined, 可补零) : null; if (挡改) return { ok: false as const, error: 挡改 };
-    const 新字段 = 企业版() ? 项目新字段改成(patch, p, patch.contractStatus === undefined ? undefined : 状态可存(await 读状态选项("contractStatus", tx), p.contractStatus)) : null;
+    const 新字段 = 有规矩("项目") ? 项目新字段改成(patch, p, patch.contractStatus === undefined ? undefined : 状态可存(await 读状态选项("contractStatus", tx), p.contractStatus)) : null;
     if (新字段 && !新字段.ok) return { ok: false as const, error: 新字段.error };
     // 备货状态、物流单号（迁移 154，客户 11-19）：传了才比，规矩见 proj-fields.ts 备货单号改成
-    const 备货 = 企业版() ? 备货单号改成(patch, p, patch.stockStatus === undefined ? undefined : 状态可存(await 读状态选项("stockStatus", tx), p.stockStatus)) : null;
+    const 备货 = 有规矩("项目") ? 备货单号改成(patch, p, patch.stockStatus === undefined ? undefined : 状态可存(await 读状态选项("stockStatus", tx), p.stockStatus)) : null;
     if (备货 && !备货.ok) return { ok: false as const, error: 备货.error };
     // 业务线（11-02，企业版）：传了才比；三选一，不给清空。改了只换线，不重新自动分配（所在地给的建议由界面提示、人点了才改）
-    const 改线 = 企业版() && patch.业务线 !== undefined;
+    const 改线 = 有规矩("项目") && patch.业务线 !== undefined;
     const 线 = 改线 ? 认业务线(patch.业务线) : null;
     if (改线 && 线 === undefined) return { ok: false as const, error: 业务线不认得 };
     if (改线 && !线) return { ok: false as const, error: 业务线必填 };
@@ -868,7 +868,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
       if (改成别) return { ok: false as const, error: 改成别 };
     }
     // 指定回复时间（11-17，企业版）：传了哪格改哪格，没传的照库里的；两格一起校验（结束不早于开始）
-    const 改回复 = 企业版() && (patch.指定回复开始 !== undefined || patch.指定回复结束 !== undefined);
+    const 改回复 = 有规矩("项目") && (patch.指定回复开始 !== undefined || patch.指定回复结束 !== undefined);
     const 回复 = 改回复
       ? 规整指定回复(patch.指定回复开始 !== undefined ? patch.指定回复开始 : 时刻转北京墙钟(p.replyStartAt), patch.指定回复结束 !== undefined ? patch.指定回复结束 : 时刻转北京墙钟(p.replyEndAt))
       : null;
@@ -902,7 +902,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     const 低 = await 项目口.改项目低价话(tx, p.id, 变了, 新, p); if (低) return { ok: false as const, error: 低 }; const 货 = await 项目口.发货堵改(tx, p, 变了, 新); if (货) return { ok: false as const, error: 货 }; // 建议成交价、发货堵旁路（T-1056）
     // 物流状态「运输中」时物流单号必填（客户原话「当物流状态变为运输中时必填」）：这次动了物流状态或单号才判，
     // 改完是运输中（按默认项 dict-projLogistics-1 认，改了名也认）且单号空就拒；就地改、编辑框、完成节点框、ProjectTeam 都走这里
-    if (企业版() && (变了.includes("logisticsStatus") || 变了.includes("trackingNo"))) {
+    if (有规矩("项目") && (变了.includes("logisticsStatus") || 变了.includes("trackingNo"))) {
       const 状态 = 物流?.ok ? 物流.值 : p.logisticsStatus;
       const 单号 = 备货?.ok ? 备货.值.trackingNo : p.trackingNo;
       if (状态 && !单号) {
@@ -915,7 +915,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
       // 客户在客户公海里的，项目随整包，不能转出去（M-公海-06、X-13）；放在事务里，弹框开着时客户刚进公海也拦。线索公海（客户不在公海）照转。
       // 标了无效的先拦、话说准（M-权限-03、X-42，同 领取项目 / 分配公海项目 的「c.pool && c.poolInvalidAt」）：
       // 不随 领项目带走单项目客户 开关放行，能管公海的人也不能经改项目把无效客户的项目分出去
-      const 客 = 企业版() ? await 看全部(() => tx.customer.findUnique({ where: { id: p.customerId }, select: { poolInvalidAt: true, pool: { select: { customerId: true } } } })) : null;
+      const 客 = 有规矩("项目") ? await 看全部(() => tx.customer.findUnique({ where: { id: p.customerId }, select: { poolInvalidAt: true, pool: { select: { customerId: true } } } })) : null;
       const 客户拦 = 客户在公海项目不能转话(客);
       if (客户拦) return { ok: false as const, error: 客户拦 };
       // 公海里的项目改负责人 = 公海分配：销管、条线总管理只能分本业务线的（P-公海-07；能转让项目 按负责人判线，公海里负责人清空了判不出）
@@ -935,7 +935,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     }
     // 换了人：企业版下一步（时间 + 文字）跟着项目走、不清（11-03 A2-3）；超时回收照样从接手那天重新算（转让留痕），
     // 下一步时间不影响回收日（11-18 起只提醒、不收回）。不是企业版照旧清掉
-    await tx.project.update({ where: { id: p.id }, data: { ...新, ...(日变了 ? { expectedDealAt: 日 } : {}), ...(回复改了.length && 回复?.ok ? 回复.值 : {}), ...(换人 && !企业版() ? { nextStepAt: null, nextStepText: null } : {}), ...(换人 && p.pooledAt ? { pooledAt: null } : {}), ...(换人 ? 换负责人(新.ownerId) : {}) } }); if (变了.includes("stockStatus")) await 项目口.手清备货(tx, me, p.id, p.stockStatus, 新.stockStatus); if (变了.some((k) => k === "contractAmount" || k === "contractCurrency" || k === "brokerFee" || k === "otherFee")) await 项目口.公式补齐补固定(tx, me, p.id, "改项目金额"); // 备着的货跟着作废（T-1056）；改了钱按公式补固定（T-0699）
+    await tx.project.update({ where: { id: p.id }, data: { ...新, ...(日变了 ? { expectedDealAt: 日 } : {}), ...(回复改了.length && 回复?.ok ? 回复.值 : {}), ...(换人 && !有规矩("项目") ? { nextStepAt: null, nextStepText: null } : {}), ...(换人 && p.pooledAt ? { pooledAt: null } : {}), ...(换人 ? 换负责人(新.ownerId) : {}) } }); if (变了.includes("stockStatus")) await 项目口.手清备货(tx, me, p.id, p.stockStatus, 新.stockStatus); if (变了.some((k) => k === "contractAmount" || k === "contractCurrency" || k === "brokerFee" || k === "otherFee")) await 项目口.公式补齐补固定(tx, me, p.id, "改项目金额"); // 备着的货跟着作废（T-1056）；改了钱按公式补固定（T-0699）
     // 公海里的项目 ownerId 是空的（企业版进公海清负责人）：从谁 记留痕里的历史负责人
     if (换人) {
       const 原 = p.pooledAt ? (await 历史负责人(tx, p.id)) ?? (p.ownerId || null) : p.ownerId;
@@ -944,7 +944,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
       // 原负责人的待办和跟进计划（C-06、E-544、E-566）：一律搬给新负责人、不给勾；碰了几条写进这行留痕
       // 原项目负责人是市场成员（渠运 / 市场管理，兼任销售的按销售算，不看客户归谁）：市场成员自己的待办、计划不搬不关（P-转-10）
       // 动态引：market-transfer → carry-over-db → 本文件
-      const 市场手里 = 企业版() && !!org && (await import("@/lib/enterprise/market-transfer")).原负责人在市场手里(org, 原);
+      const 市场手里 = 有规矩("项目") && !!org && (await import("@/lib/enterprise/market-transfer")).原负责人在市场手里(org, 原);
       const 带 = 市场手里 ? undefined : true;
       const 几条 = await 换负责人待办(tx, p, 原, 新.ownerId, 带, undefined, undefined, me.id);
       // 没碰待办（开关关着、原负责人是市场成员）记「手动转让」：超时未跟进自动转靠原因认手动转让（carry-tasks.ts 待办痕头）
@@ -1007,7 +1007,7 @@ function 传了的(patch: 编辑项目改动): 编辑项目改动 {
  * 不是企业版界面上没有这格，传了也不动
  */
 function 预计成交日(v: string | null | undefined, 原: Date | null): Date | null | undefined {
-  if (v === undefined || !企业版()) return 原;
+  if (v === undefined || !有规矩("项目")) return 原;
   if (v === null || (typeof v === "string" && !v.trim())) return null;
   return parseDateInput(v) ?? undefined;
 }
@@ -1020,7 +1020,7 @@ function 预计成交日(v: string | null | undefined, 原: Date | null): Date |
 export const 项目来源不能改 = "项目来源记的是这一单从哪个渠道来，建好之后不能改";
 export const 项目来源不能清空 = "项目来源建好之后不能清空";
 function 项目来源改成(v: string | null | undefined, 原: string | null): string | null {
-  if (v === undefined || !企业版()) return 原;
+  if (v === undefined || !有规矩("项目")) return 原;
   return (typeof v === "string" && v.trim()) || null;
 }
 
@@ -1070,7 +1070,7 @@ export async function 超上限(
   userId: string,
   p: 持有判定项目,
 ): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("项目")) return null;
   if (!(await 算一个持有含待认领(db, p))) return null;
   return 超上限n(db, 规则, userId, 1);
 }
@@ -1115,7 +1115,7 @@ export async function 超上限n(
   userId: string,
   进: number,
 ): Promise<string | null> {
-  if (!企业版() || 进 <= 0) return null;
+  if (!有规矩("项目") || 进 <= 0) return null;
   const 上限 = 持有上限of(规则, userId);
   if (上限 === null) return null;
   const 有 = await 持有数(db, userId);
@@ -1141,7 +1141,7 @@ export class 整批超上限 extends Error {
 export async function 持有上限起点(
   db: Pick<Prisma.TransactionClient, "project">, 规则: 组织规则, userId: string,
 ): Promise<{ userId: string; 上限: number; 有: number } | null> {
-  if (!企业版()) return null;
+  if (!有规矩("项目")) return null;
   const 上限 = 持有上限of(规则, userId);
   if (上限 === null) return null;
   return { userId, 上限, 有: await 持有数(db, userId) };
@@ -1219,7 +1219,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
   const reason = 选.值 ? `${回收原因前缀}${选.值}` : null;
   const org = await 权限组织();
   // M-公海-15（11-05 用户）：手动退回先查联系方式；建项目向导「公海捞取」（分配放行）不是退回，不查
-  const 号码表 = 企业版() && !选项?.分配放行 ? await 退回号码种类表() : null;
+  const 号码表 = 有规矩("项目") && !选项?.分配放行 ? await 退回号码种类表() : null;
   const 额度上限 = !选项?.分配放行 && !选项?.跳过限额 ? await 每日上限() : 0; // 事务里不再另走连接读设置（非企业版时 占额度们 自己放行，不看这个数）
   const 判断闸 = await 备单条判断(选项?.分配放行 || 选项?.验证放行 || 选项?.三选一 ? { 没问过: true } : 选项?.判断); // 不问的三处见 备单条判断
   let 写回痕: 微信写回痕[] = [], 客户也进了: string | null = null, 挂起: { 审批人: string[]; 行id: string } | null = null, 归类号: string[] = [], 进于: Date | undefined;
@@ -1232,9 +1232,9 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     if (!(能进公海的阶段 as readonly string[]).includes(p.phase)) return { ok: false as const, error: "订单阶段的项目不能退回公海" };
     if (选项?.三选一) { const 错 = await 三选一放回复核(tx, me.id, p.id, 选项.三选一); if (错) return { ok: false as const, error: 错 }; }
     // 已结束的项目（有结局）不能单独放回公海（X-70、P-公海-02）；客户整体进公海时连带进去的不在这里（M-公海-02）
-    if (企业版() && p.result) return { ok: false as const, error: `这个项目已经结束（${p.result}），不能单独退回公海` };
+    if (有规矩("项目") && p.result) return { ok: false as const, error: `这个项目已经结束（${p.result}），不能单独退回公海` };
     // 客户正在转让交接中（11-03 完成度 C3-2）：项目跟着客户走，这时放了，接手人确认后拿不到。别人发起的交接也算
-    if (企业版() && (await 看全部(() => 交接中的客户([p.customerId], tx))).size) return { ok: false as const, error: "这个项目的客户正在转让交接中，先撤回交接再退回公海" };
+    if (有规矩("项目") && (await 看全部(() => 交接中的客户([p.customerId], tx))).size) return { ok: false as const, error: "这个项目的客户正在转让交接中，先撤回交接再退回公海" };
     const 等错线 = 选项?.分配放行 ? null : await 等确认的分错线(tx, [p.customerId]); if (等错线) return { ok: false as const, error: `${等错线}，不能退回公海` };
     if (号码表) {
       const 错 = await 看全部(() => 项目退回前查联系方式(tx, p.id, 号码表)) ?? (await 退回微信撞号(tx, [p.customerId])).get(p.customerId);
@@ -1245,7 +1245,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     const 核 = 判断闸(p); if (!核.ok) return 核;
     // E-612：单人单日放回公海超 20 条，第 21 条起挂待直属上级审批（计数、挂起和下面的放回同一笔事务）。
     // 向导「公海捞取」不是退回、批准后照申请人再放（跳过限额）不走这里
-    if (企业版() && !选项?.分配放行 && !选项?.跳过限额) {
+    if (有规矩("项目") && !选项?.分配放行 && !选项?.跳过限额) {
       const 额 = await 占额度们(tx, me, org, "project", [p.id], { reason: 选.值 ? 选.值 : null, opts: 带手写标(选项?.验证放行 ? { 验证放行: true } : 核.opts, !!选.手写), 上限: 额度上限 });
       if (!额.ok) return { ok: false as const, error: 额.error };
       if (额.已挂着.length) return { ok: false as const, error: 额度话.已在审批 };
@@ -1274,7 +1274,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     // 进了公海不再算在推：客户状态按剩下的项目重算（cust-status-auto-db.ts 进出公海重算）
     await 进出公海重算(tx, [p.customerId]);
     // 企业版统一公海（P7，迁移 080）：客户累计主动退回 +1（超时回收、离职交接不走这里，不算）。裸 SQL 不顶 updatedAt
-    if (企业版()) await tx.$executeRaw(Prisma.sql`UPDATE "Customer" SET "poolReturns" = "poolReturns" + 1 WHERE "id" = ${p.customerId}`);
+    if (有规矩("项目")) await tx.$executeRaw(Prisma.sql`UPDATE "Customer" SET "poolReturns" = "poolReturns" + 1 WHERE "id" = ${p.customerId}`);
     return { ok: true as const, ...(核.判断 ? { 线索判断: 核.判断 } : {}) };
   });
   // 挂了待审批：线索还在他名下，什么都没动；事务提交了再通知审批人
@@ -1386,11 +1386,11 @@ type 同事待分配们 = Awaited<ReturnType<typeof import("@/lib/enterprise/mar
 export async function 领公海项目准备(me: 谁, projectIds: string[], 带待办?: boolean): Promise<{ ok: true; 上下文: 领项目上下文 } | { ok: false; error: string }> {
   // 没设业务角色的不能领（11-03 用户定）：权限只认业务角色。分配（别人分给他）不走这里
   // 停用的人业务角色已清，先说停用，话才准
-  if (企业版() && 没设业务角色(await 权限组织(), me.id)) return { ok: false, error: (await 在职(prisma, me.id)) ? 没业务角色不能领话 : "账号已停用" };
+  if (有规矩("项目") && 没设业务角色(await 权限组织(), me.id)) return { ok: false, error: (await 在职(prisma, me.id)) ? 没业务角色不能领话 : "账号已停用" };
   // 只读管理员先说只读（11-03 B2-1：原来落到「项目不能单独领」，同领客户 pool-actions 领取）
-  if (企业版() && 只读角色(me, await 权限组织())) return { ok: false, error: 只读话of(me, await 权限组织()) };
+  if (有规矩("项目") && 只读角色(me, await 权限组织())) return { ok: false, error: 只读话of(me, await 权限组织()) };
   // 角色不领公海的（市管、渠运、项目组员、只看某人的，V3.5.1）
-  if (企业版() && !能领公海(me, await 权限组织())) return { ok: false, error: 不能领公海话 };
+  if (有规矩("项目") && !能领公海(me, await 权限组织())) return { ok: false, error: 不能领公海话 };
   // 公海按业务线开着：只能领本线的公海项目（P-公海-21；关着不拦）
   {
     const 别线领 = await (await import("@/lib/enterprise/pool-line-guard")).公海领取按线拦(prisma, me, await 权限组织(), { 项目: projectIds.map((x) => String(x ?? "")).filter(Boolean) });
@@ -1398,7 +1398,7 @@ export async function 领公海项目准备(me: 谁, projectIds: string[], 带�
   }
   const 规则 = await 生效组织规则();
   // 动态引：market-transfer → carry-over-db → 本文件
-  const 市场 = 企业版() ? await import("@/lib/enterprise/market-transfer") : null;
+  const 市场 = 有规矩("项目") ? await import("@/lib/enterprise/market-transfer") : null;
   const org = 市场 ? await 权限组织() : null;
   if (市场 && org) {
     let 钉 = false;
@@ -1428,20 +1428,20 @@ export async function 领一个公海项目(
     const 真 = await 看全部(() => tx.project.findUnique({ where: { id }, select: { id: true, pooledAt: true, customerId: true } }));
     if (!真) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     // 还在公海、只是我看不到：是我放回的（原负责人回避），话说准（11-03 完成度 B4-3）
-    if (真.pooledAt && 企业版() && !公海规则.原负责人能领回 && (await 项目回避人(tx, id)) === me.id) return { ok: false as const, error: 原负责人不能领回提示 };
+    if (真.pooledAt && 有规矩("项目") && !公海规则.原负责人能领回 && (await 项目回避人(tx, id)) === me.id) return { ok: false as const, error: 原负责人不能领回提示 };
     // 所在客户还在我的冷却里，这个项目我看不到（T-0975）：说还差几天，不说成被人领走
     const 冷 = 真.pooledAt ? 上下文.冷却话?.get(id) : undefined;
     if (冷) return { ok: false as const, error: 冷 };
     // 客户还在公海、是我放回的（冷却话只管已经离开公海的客户）：一样看不到，别说成被人领走了
-    if (真.pooledAt && 企业版() && !公海规则.原负责人能领回 && (await 公海客户放回人们(tx, [me.id], [真.customerId])).size) { const 天 = await 读冷却天数(tx); return { ok: false as const, error: `这个项目的客户是你放回公海的，${天 === null ? "" : `${天} 天内`}领不回来` }; }
+    if (真.pooledAt && 有规矩("项目") && !公海规则.原负责人能领回 && (await 公海客户放回人们(tx, [me.id], [真.customerId])).size) { const 天 = await 读冷却天数(tx); return { ok: false as const, error: `这个项目的客户是你放回公海的，${天 === null ? "" : `${天} 天内`}领不回来` }; }
     return 领走了;
   }
   if (!p.pooledAt) return 领走了;
   if (!(await 在职(tx, me.id))) return { ok: false as const, error: "账号已停用" };
   // 已结束的项目不能单独领（X-70、P-公海-02）：老数据里已在公海、又有结局的，要领走客户整包
-  if (企业版() && p.result) return { ok: false as const, error: `这个项目已经结束（${p.result}），不能单独领取` };
+  if (有规矩("项目") && p.result) return { ok: false as const, error: `这个项目已经结束（${p.result}），不能单独领取` };
   // 企业版统一公海（P7，迁移 079）：客户在客户公海里且标了无效，项目也领不了
-  if (企业版()) {
+  if (有规矩("项目")) {
     const c = await 看全部(() => tx.customer.findUnique({ where: { id: p.customerId }, select: { poolInvalidAt: true, pool: { select: { customerId: true } } } }));
     if (c?.pool && c.poolInvalidAt) return { ok: false as const, error: "这位客户已标成无效客户，领不了，要系统管理员先恢复" };
   }
@@ -1451,7 +1451,7 @@ export async function 领一个公海项目(
   const 原 = 列 ?? (p.ownerId || null); // 列没记的老数据照旧按 ownerId 认
   // E-978：拦的判定带 90 天冷却（满 90 天原负责人能领回）；留痕 / 卡点交接仍认上面的原列（不受冷却）。和项目页同一个函数（原列非空用回避人，否则 ownerId）
   const 拦 = 回避人of({ poolPrevOwnerId: 列, pooledAt: p.pooledAt }, p.ownerId, await 读冷却天数(tx));
-  if (me.id === 拦 && !(企业版() && 公海规则.原负责人能领回)) return { ok: false as const, error: 企业版() ? 原负责人不能领回提示 : "自己放回公海的项目不能自己领回" };
+  if (me.id === 拦 && !(有规矩("项目") && 公海规则.原负责人能领回)) return { ok: false as const, error: 有规矩("项目") ? 原负责人不能领回提示 : "自己放回公海的项目不能自己领回" };
   // E-926 二：公海转回冷却（被系统收回 / 放回公海的，90 天内谁领都回不到原负责人）
   const 冷却话 = 上下文.冷却话?.get(id);
   if (冷却话) return { ok: false as const, error: 冷却话 };
@@ -1596,14 +1596,14 @@ export async function 回收认的最近跟进(customerId: string, lastFollowAt:
  * 外贸那套一个节点都没单设 = 线不影响天数，不查库，返回 null；不是企业版也 null
  */
 export async function 超时成员线(规则: 组织规则): Promise<成员线查 | null> {
-  if (!企业版() || !Object.keys(规则.超时回收.外贸节点天数 ?? {}).length) return null;
+  if (!有规矩("项目") || !Object.keys(规则.超时回收.外贸节点天数 ?? {}).length) return null;
   const 们 = await prisma.entMember.findMany({ select: { userId: true, line: true } });
   return new Map(们.map((m) => [m.userId, { line: m.line }]));
 }
 
 /** 超时按哪条线的天数算：企业版 = 项目业务线（填了按填的，老项目按负责人的线，再没有 = 内贸）；别的版本不分线 */
 export function 超时线(p: { bizLine?: string | null; ownerId?: string | null }, 成员?: 成员线查 | null): string | null {
-  return 企业版() ? 项目业务线(p, 成员) : null;
+  return 有规矩("项目") ? 项目业务线(p, 成员) : null;
 }
 
 /**
@@ -1614,7 +1614,7 @@ export function 超时线(p: { bizLine?: string | null; ownerId?: string | null 
 export function 项目回收日(规则: 组织规则, p: 待查项目, 成员?: 成员线查 | null): string | null {
   if (p.customer.pool) return null;
   // 客户最近跟进不算售后回访（E-318，补回收起点留痕 换好的 回收跟进；类型上要求一定过了 补回收起点留痕）
-  return 超时回收日(规则, p, 超时起点(p.createdAt, p.logs[0]?.at, p.回收跟进), 字典of(企业版()), 超时线(p, 成员));
+  return 超时回收日(规则, p, 超时起点(p.createdAt, p.logs[0]?.at, p.回收跟进), 字典of(有规矩("项目")), 超时线(p, 成员));
 }
 
 function 超时了(规则: 组织规则, p: 待查项目, 今: Date, 成员: 成员线查 | null): boolean {
@@ -1628,13 +1628,13 @@ async function 超时的项目(规则: 组织规则, 今: Date, 成员: 成员�
 
 /** 验证中（等复核 / 等销售……）的线索不收、也不发「明天收回」、不算即将逾期（X-78 → M-线索-02，三态上线前的过渡期）。不是企业版 {} */
 export function 验证中不收(): Prisma.ProjectWhereInput {
-  return 企业版() ? { NOT: { entLeadVerify: { is: { pending: { not: null } } } } } : {};
+  return 有规矩("项目") ? { NOT: { entLeadVerify: { is: { pending: { not: null } } } } } : {};
 }
 
 /** 按这份规则会被收回的项目（不管哪天收） */
 async function 会收的项目(规则: 组织规则, 成员: 成员线查 | null, ownerId?: string, 今: Date = new Date()): Promise<待查项目[]> {
   const 节点 = [...new Set([...Object.keys(规则.超时回收.节点天数), ...Object.keys(规则.超时回收.外贸节点天数 ?? {})])];
-  const 有默认 = !!字典of(企业版()).默认超时天数;
+  const 有默认 = !!字典of(有规矩("项目")).默认超时天数;
   if (!超时回收在跑(规则) || (!节点.length && !有默认)) return [];
   const 挂 = await 待审批的项目ids(prisma); // E-615：待审批放回的线索退出超时回收
   const 们 = await 补回收起点留痕(await prisma.project.findMany({
@@ -1646,7 +1646,7 @@ async function 会收的项目(规则: 组织规则, 成员: 成员线查 | null
     select: 算超时要的,
   }), prisma, 今);
   // 客户在申请移交 / 转让交接里、还没确认的：名下项目不收（X-38 → P-转-05，挂到对方确认为止），也不发「明天收回」提醒
-  const 中 = 企业版() && 们.length ? await 交接中的客户([...new Set(们.map((p) => p.customerId))]) : new Set<string>();
+  const 中 = 有规矩("项目") && 们.length ? await 交接中的客户([...new Set(们.map((p) => p.customerId))]) : new Set<string>();
   return 们.filter((p) => !中.has(p.customerId) && !!项目回收日(规则, p, 成员));
 }
 
@@ -1696,7 +1696,7 @@ export const 补提醒说明 = "（服务停过，这条提醒晚了，宽限一
 
 export async function 公海超时收回明细(me: { id: string; name: string }, 今: Date = new Date()): Promise<超时收回明细> {
   // 总管理员切换视图（只读预览，M-权限-08）期间、管理员（admin，只读）打开页面时不扫：渲染时顺手写库会被拒
-  if (企业版() && ((await 视图中跳过()) || (await 只读身份中(defaultClient)))) { 记夜扫没跑("超时回收"); return 没扫(); }
+  if (有规矩("项目") && ((await 视图中跳过()) || (await 只读身份中(defaultClient)))) { 记夜扫没跑("超时回收"); return 没扫(); }
   return 看全部(() => 按规则收回(me, 今));
 }
 
@@ -1724,7 +1724,7 @@ async function 按规则收回(me: { id: string; name: string }, 今: Date): Pro
   const 客户也进了 = new Set<string>();
   for (const p of 们) {
     // 这一轮「回收前一天」提醒发过没有（收回、勾掉时标题会接一句，所以按开头找）：正常那条 dueOn = 回收日前一天，补发那条 dueOn = 补发当天
-    const 节点名 = 本套名(p.node, 字典of(企业版()));
+    const 节点名 = 本套名(p.node, 字典of(有规矩("项目")));
     const 回收日 = 项目回收日(规则, p, 成员);
     const 提醒过 = 回收日
       ? await prisma.task.findFirst({
@@ -1756,7 +1756,7 @@ async function 按规则收回(me: { id: string; name: string }, 今: Date): Pro
       const 现0 = await tx.project.findUnique({ where: { id: p.id }, select: 算超时要的 });
       const 现 = 现0 && (await 补回收起点留痕([现0], tx, 今))[0];
       if (!现 || 现.ownerId !== p.ownerId || !超时了(规则, 现, 今, 成员)) return false;
-      if (企业版() && (await 交接中的客户([p.customerId], tx)).size) return false;
+      if (有规矩("项目") && (await 交接中的客户([p.customerId], tx)).size) return false;
       if (await 验证中不能改派(tx, p.id)) return false; // 查完到写之间刚提交了验证（X-78）
       await tx.project.update({ where: { id: p.id }, data: { ...换负责人(进公海后负责人(p.ownerId)), pooledAt: 今, nextStepAt: null, nextStepText: null } });
       await 进公海清组员(tx, [p.id], 系统.id);
@@ -1772,7 +1772,7 @@ async function 按规则收回(me: { id: string; name: string }, 今: Date): Pro
       await 进出公海重算(tx, [p.customerId]);
       await tx.task.create({
         data: {
-          title: `项目「${p.name}」在「${本套名(p.node, 字典of(企业版()))}」超过处理时长没跟进，${收回提醒尾}`,
+          title: `项目「${p.name}」在「${本套名(p.node, 字典of(有规矩("项目")))}」超过处理时长没跟进，${收回提醒尾}`,
           dueAt: 今, dueOn: dayjs(今).format("YYYY-MM-DD"), dueHasTime: false,
           customerId: p.customerId, ownerId: p.ownerId,
         },
@@ -1783,7 +1783,7 @@ async function 按规则收回(me: { id: string; name: string }, 今: Date): Pro
     if (收) await 记回收(p.ownerId, "超时", `node:${p.id}:${今.getTime()}`, 今); // E-926
     if (收) {
       const 发给 = await 查收件人(p.ownerId); await 超时回收录音通知(p, 客户也进了.has(p.customerId), 今);
-      await 记或发(发给.人们, 回收种, p.name, { kind: "回收", title: `项目「${p.name}」在「${本套名(p.node, 字典of(企业版()))}」超过处理时长没跟进，${收回提醒尾}`, body: 发给.说明, link: "/projects", key: `recall:${p.id}:${今天}` });
+      await 记或发(发给.人们, 回收种, p.name, { kind: "回收", title: `项目「${p.name}」在「${本套名(p.node, 字典of(有规矩("项目")))}」超过处理时长没跟进，${收回提醒尾}`, body: 发给.说明, link: "/projects", key: `recall:${p.id}:${今天}` });
     }
   }
   if (客户也进了.size) await 进公海挂靠通知了([...客户也进了]);
@@ -1810,7 +1810,7 @@ async function 提醒明天收(规则: 组织规则, 今: Date, 成员: 成员�
   for (const p of 候选) {
     const 日 = 项目回收日(规则, p, 成员);
     if (!日 || 已超时(日, 今) || !即将回收(日, 今)) continue;
-    const title = 将回收提醒(p.name, 本套名(p.node, 字典of(企业版())), 日);
+    const title = 将回收提醒(p.name, 本套名(p.node, 字典of(有规矩("项目"))), 日);
     // 查和建在同一笔写事务里（审核 11-18 通知 P2-5）：「今天扫过」的记号整遍扫完才写，首页、项目列表、公海页在几个进程里同时触发时，
     // 原来先查再建会各建一条
     const 建了 = await 查完再写(async (tx) => {
@@ -1854,7 +1854,7 @@ export async function 记项目沟通(
     用 tx 读这一刻的客户负责人、项目负责人；排不了的不拦这条回访，回 下次没排 一句；排得了才认日期（日历日、不早于今天），日期不对整条不记。
     日期在这里先解析好，事务里只按挡的结果取用
   */
-  const 带了下次 = 企业版() && input.售后回访 === true && typeof input.下次回访 === "string" && !!input.下次回访.trim();
+  const 带了下次 = 有规矩("项目") && input.售后回访 === true && typeof input.下次回访 === "string" && !!input.下次回访.trim();
   let 下次日期: ScheduleDate | { error: string } | null = null;
   if (带了下次) {
     const t = parseScheduleDate(input.下次回访!.trim(), undefined, false);
@@ -1869,11 +1869,11 @@ export async function 记项目沟通(
       售后回访放开了客户负责人（11-25），所以限定层没给的再按 id 取全、只认交付结清的（下面 核售后回访 再核人），别的照旧说不在了
     */
     const 取 = () => tx.project.findUnique({ where: { id: String(projectId ?? "") } });
-    const p = (await 取()) ?? (企业版() ? await 看全部(取).then((x) => (x && 是交付(x.result) ? x : null)) : null);
+    const p = (await 取()) ?? (有规矩("项目") ? await 看全部(取).then((x) => (x && 是交付(x.result) ? x : null)) : null);
     if (!p) return { ok: false as const, error: (org ? await 记时转走话(tx, me.id, String(projectId ?? "")) : null) ?? "这个项目已经不在了，刷新看看" };
-    if (p.pooledAt) return { ok: false as const, error: 企业版() ? 沟通项目在公海话 : "这个项目在公海里，先领取再记" };
+    if (p.pooledAt) return { ok: false as const, error: 有规矩("项目") ? 沟通项目在公海话 : "这个项目在公海里，先领取再记" };
     // 售后回访（11-25）：交付结清的项目只认标了售后回访的，谁能记按客户判公海（交付结清项目的 pooledAt 永远空）
-    const 售后 = 企业版() && 是交付(p.result);
+    const 售后 = 有规矩("项目") && 是交付(p.result);
     /** 下次回访排不了的那句（事务里按这一刻的负责人核，见上） */
     let 下次挡: string | null = null;
     if (售后) {
@@ -1886,8 +1886,8 @@ export async function 记项目沟通(
       }
     }
     // 沟通必须挂在推项目（11-17 客户定）：已结束的项目不再记沟通
-    if (企业版() && p.result && !售后) return { ok: false as const, error: 沟通项目已结束话 };
-    if (企业版() && !售后 && input.售后回访 === true) return { ok: false as const, error: 售后只在交付结清话 };
+    if (有规矩("项目") && p.result && !售后) return { ok: false as const, error: 沟通项目已结束话 };
+    if (有规矩("项目") && !售后 && input.售后回访 === true) return { ok: false as const, error: 售后只在交付结清话 };
     // 待分配期间占着负责人一格的建的人只能看和改字段，不能记沟通（P-转-21、29M）
     if (!售后 && 待分配占位(me, p)) return { ok: false as const, error: 待分配不能动 };
     const 能管 = 能管项目(me, p, org);
@@ -1895,8 +1895,8 @@ export async function 记项目沟通(
       const 组员 = await tx.projectMember.findUnique({ where: { projectId_userId: { projectId: p.id, userId: me.id } }, select: { inviteStatus: true } });
       // 企业版（11-17 客户定，改 11-01 规则 6）：已进组的项目组员也能把沟通记到别人名下的项目上，记录上是谁记的就是谁，负责人不变
       // 设了「只看某人」的进了组也只能看（P-看-19 只放开看），说只读那句
-      if (企业版() && 只看的人(org, me.id)) return { ok: false as const, error: 只看某人话 };
-      if (企业版() && !能往项目记沟通(me, p, org, 组员?.inviteStatus)) return { ok: false as const, error: 沟通不是组员话 };
+      if (有规矩("项目") && 只看的人(org, me.id)) return { ok: false as const, error: 只看某人话 };
+      if (有规矩("项目") && !能往项目记沟通(me, p, org, 组员?.inviteStatus)) return { ok: false as const, error: 沟通不是组员话 };
       if (组员?.inviteStatus !== "JOINED") return { ok: false as const, error: "只有项目负责人、项目组成员、老板或主管能记沟通" };
     }
     if (opt.无意义) return { ok: false as const, error: opt.无意义, 无意义: true as const };
@@ -1905,13 +1905,13 @@ export async function 记项目沟通(
       记在「只能看」里，在下面新建沟通会被拦），这一笔按全部写：只写这条沟通和它连带的几样（挂项目、编号、标记、项目下一步、客户最近跟进和跟着算的状态），
       客户资料、项目负责人不动
     */
-    const 写 = 企业版() && !能管 ? <T,>(f: () => Promise<T>) => 看全部(f) : <T,>(f: () => Promise<T>) => f();
+    const 写 = 有规矩("项目") && !能管 ? <T,>(f: () => Promise<T>) => 看全部(f) : <T,>(f: () => Promise<T>) => f();
     return 写(async () => {
       /*
         组员记（11-19 客户答复；P-沟通-04「只能新记沟通」）：下一步是项目上的格、归负责人管——组员交来的下一步不认、不要求，
         不写项目的下一步文字 / 时间，也不跑按必填推进
       */
-      const 组员记 = 企业版() && !能管;
+      const 组员记 = 有规矩("项目") && !能管;
       // 售后回访同组员记：下一步不认、不要求，不写项目，不推进（项目已有结局）
       const 不写项目 = 组员记 || 售后;
       // 仅记录用的不回收时不强制（X-147 待定 6，timeout.ts 记沟通要下一步时间）
@@ -1928,7 +1928,7 @@ export async function 记项目沟通(
         data: { type: 好.type, method: 好.method, initiator: 好.initiator, content: 好.content, occurredAt: 好.occurredAt, title: 额外.title, status: 额外.status, duration: 额外.duration, participants: 额外.participants, customerId: p.customerId, contactId: 联.contactId, ownerId: me.id, afterSale: 售后 },
       });
       // 挂的节点写新名（库里存着旧名的企业版项目按 本套名 对上）
-      await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId: p.id, node: 本套名(p.node, 字典of(企业版())) } });
+      await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId: p.id, node: 本套名(p.node, 字典of(有规矩("项目"))) } });
       await 点评后有进展(tx, { projectId: p.id, 谁: me.id, 事件: { 种: "跟进" }, 现在: now }); // F-072
       await 记沟通编号(tx, 跟进.id, p.id, 好.nextStepAt, now);
       await 记卡记号(tx, me.id, { 记录: 跟进.id, 客户: p.customerId, 项目: p.id }); // AI 卡只落一次（T-1361）
@@ -1999,7 +1999,7 @@ async function 认沟通额外(
  * 名下还在推的项目照 勾掉将回收提醒 再算一遍：回收日推到明天以后的，那条「再不跟进」的提醒跟着勾掉（同项目上记沟通）
  */
 export async function 客户跟进后勾掉将回收提醒(customerId: string, now: Date = new Date()): Promise<void> {
-  if (!企业版()) return;
+  if (!有规矩("项目")) return;
   const 规则 = await 生效组织规则();
   const 们 = await 看全部(() => prisma.project.findMany({ where: { customerId, pooledAt: null, result: null }, select: { id: true, name: true, node: true, ownerId: true, customerId: true } }));
   if (!们.length) return;
@@ -2012,7 +2012,7 @@ export async function 客户跟进后勾掉将回收提醒(customerId: string, n
  * 换负责人（11-03 A2-3）也调：将回收提醒跟着换人 把提醒交给新负责人、记完转让痕以后按新负责人再算一遍
  */
 export async function 勾掉将回收提醒(tx: Prisma.TransactionClient, 规则: 组织规则, p: { id: string; name: string; node: string; ownerId: string; customerId: string }, now: Date): Promise<void> {
-  if (!企业版()) return;
+  if (!有规矩("项目")) return;
   const 现0 = await 看全部(() => tx.project.findUnique({ where: { id: p.id }, select: 算超时要的 }));
   const 现 = 现0 && (await 补回收起点留痕([现0], tx, now))[0];
   // 没填业务线的按负责人的线算天数（同 超时成员线；外贸没单设天数时不查。事务里用 tx 读，审核 11-18 统计 P2-1）
@@ -2033,7 +2033,7 @@ export async function 勾掉将回收提醒(tx: Prisma.TransactionClient, 规则
  * 回收日还在不在明天以内，调用方记完转让痕以后用 勾掉将回收提醒 再算（事务里读不了规则的，如 转项目，只交不算）
  */
 export async function 将回收提醒跟着换人(tx: Prisma.TransactionClient, p: { name: string; node: string; customerId: string }, 原: string | null, 新: string): Promise<number> {
-  if (!企业版() || !原 || 原 === 新) return 0;
+  if (!有规矩("项目") || !原 || 原 === 新) return 0;
   const r = await 看全部(() => tx.task.updateMany({
     where: { ownerId: 原, customerId: p.customerId, done: false, OR: 同名们(p.node).map((n) => ({ title: { startsWith: 将回收提醒头(p.name, n) } })) },
     data: { ownerId: 新 },
@@ -2062,7 +2062,7 @@ export async function 加组员(me: 谁, projectId: string, userId: string, role
     if (!(await 在职(tx, uid))) return { ok: false as const, error: "这位成员不存在或已停用" };
     const 角色 = await 可用角色(tx, roleId);
     if (typeof 角色 === "object" && 角色) return 角色;
-    const 发邀请 = 企业版() && uid !== me.id;
+    const 发邀请 = 有规矩("项目") && uid !== me.id;
     const 有 = await tx.projectMember.findUnique({ where: { projectId_userId: { projectId: p.id, userId: uid } } });
     if (有 && 发邀请 && 有.inviteStatus === "DECLINED") {
       await tx.projectMember.update({ where: { id: 有.id }, data: { roleId: 角色, inviteStatus: "INVITED", invitedById: me.id } });
@@ -2122,7 +2122,7 @@ export type 待回邀请 = { id: string; projectId: string; 项目: string; 负�
 
 /** 企业版：等我回的项目组邀请（只带项目名、负责人、谁邀的、角色，项目里的东西同意了才看得到） */
 export async function 待我回的邀请(me: 谁): Promise<待回邀请[]> {
-  if (!企业版()) return [];
+  if (!有规矩("项目")) return [];
   const rows = await 看全部(() => prisma.projectMember.findMany({
     where: { userId: me.id, inviteStatus: "INVITED" },
     select: { id: true, projectId: true, invitedById: true, createdAt: true, role: { select: { name: true } }, project: { select: { name: true, ownerId: true } } },
@@ -2407,7 +2407,7 @@ async function 往前进来的(tx: Prisma.TransactionClient, p: { id: string; ph
   });
   const 上次 = 们[0];
   if (!上次?.fromPhase || !上次.fromNode) return true;
-  const 字典 = 字典of(企业版());
+  const 字典 = 字典of(有规矩("项目"));
   return 是往前推(p, { phase: 上次.fromPhase, node: 上次.fromNode }, 字典);
 }
 
@@ -2428,12 +2428,12 @@ export async function 自动推得到(tx: Prisma.TransactionClient, 规则: 组�
   // 线索在等复核 / 复核有结果在等销售处理（EntLeadVerify.pending 不空）：改节点那边被「等复核拦」，这里也不自动推（潜客培育等复核时补齐必填节点不动）；
   // 撤回、接受复核之后 pending 清了，照常推。项目页「存一下会自动推」提示共用本函数，一起对
   if (await 等复核拦(tx, p.id)) return null;
-  const 下 = 下一步(p, 字典of(企业版()));
+  const 下 = 下一步(p, 字典of(有规矩("项目")));
   if (!下) return null;
-  if (!字典of(企业版()).节点们[下.phase].includes(本套名(p.node, 字典of(企业版())))&& 下.phase === p.phase) return null; // 停在别阶段节点上的不自动推，等人点（T-1375）
+  if (!字典of(有规矩("项目")).节点们[下.phase].includes(本套名(p.node, 字典of(有规矩("项目"))))&& 下.phase === p.phase) return null; // 停在别阶段节点上的不自动推，等人点（T-1375）
   // [待客户定 A] 下一格换了阶段（线索→商机、商机→订单）不自动推：企业版跨阶段退不回去（nodes.ts 改节点问题），停在本格，
   // 等人点「完成节点」（项目页、看板都先弹确认）；项目页提示「必填齐了，点「完成节点」进商机 / 订单」。同阶段内照旧自动推一格
-  if (企业版() && 下.phase !== p.phase) return null;
+  if (有规矩("项目") && 下.phase !== p.phase) return null;
   // 退回来的节点不推（退回一般是要重做）
   if (!(await 往前进来的(tx, p)) || (await 项目口.发货堵走(tx, p, 下)) || (await 项目口.推进低价话(tx, p, 下))) return null;
   // 财务项没齐不自动推（T-0573）：和手动推同一个判断，只读不发提醒
@@ -2471,7 +2471,7 @@ export async function 按必填推进详(tx: Prisma.TransactionClient, 规则: �
   const 下 = await 自动推得到(tx, 规则, me, p);
   if (!下) return { 到: [] };
   // 推到下一个节点：带过去的下一步不算新节点的（不然新节点配了下一步必填就直接齐了），清掉，老值记进这行节点变更
-  const 自 = 本套位置({ phase: p.phase, node: p.node, result: null }, 字典of(企业版()));
+  const 自 = 本套位置({ phase: p.phase, node: p.node, result: null }, 字典of(有规矩("项目")));
   // 写项目 + 提成 + 撤培育计划（只认离开培育）+ 留痕走收口（2C）；客户状态重算这里不做：函数里没有 状态开，调用方各自补（第 2 批再并）
   await 改项目节点(tx, {
     projectId: p.id,
@@ -2499,11 +2499,11 @@ export async function 客户项目按必填推进(me: { id: string; name?: strin
   // 范围是「只管开启之后新建的」时，生效时刻之前建的存量项目不查（按必填推进 里也会再挡一遍）；默认「全部」都查（客户 11-19 最新口径）
   const 起 = 只管新建之后(规则);
   const 们 = await prisma.project.findMany({ where: { customerId, pooledAt: null, result: null, node: { in: [...new Set(配了的.flatMap(同名们))] }, ...(起 ? { createdAt: { gte: new Date(起) } } : {}) }, select: { id: true, name: true, ownerId: true, pooledAt: true } });
-  const org = 企业版() && 们.length ? await 权限组织() : null;
+  const org = 有规矩("项目") && 们.length ? await 权限组织() : null;
   const 推了: { id: string; name: string; 到: string[] }[] = [];
   for (const { ownerId, pooledAt, ...p } of 们) {
     // 企业版只认业务角色、不看账号 role（Actor 不带 role 时补空）
-    if (企业版() && p.id !== opt.新建的 && !能改节点({ ...me, role: me.role ?? "" }, { ownerId, pooledAt }, org)) continue;
+    if (有规矩("项目") && p.id !== opt.新建的 && !能改节点({ ...me, role: me.role ?? "" }, { ownerId, pooledAt }, org)) continue;
     const 到 = await 查完再写(async (tx) => {
       const 到 = await 按必填推进(tx, 规则, me, p.id);
       if (到.length && opt.沟通) await 记推记号(tx, me, opt.沟通, p.id);

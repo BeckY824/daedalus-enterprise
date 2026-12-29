@@ -10,7 +10,7 @@ import "./cust-default-cols.css";
 import VerifyInbox from "../projects/VerifyInbox";
 import HandoverPending from "./HandoverPendingLazy"; import { Fragment } from "react"; import LandingNote from "@/components/LandingNote";
 import { 待确认的交接 } from "./handover-actions";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
 import { 负责人候选, 公海分配候选 } from "@/lib/owners";
 import { 暂停置灰话们, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
@@ -109,8 +109,8 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
   };
   const pageSize = Math.min(100, Math.max(10, 正整数(sp.pageSize, 20)));
   // 企业版项目模式：公海统一在 /pool（P7），老链接 ?pool=1 转过去，关键词带上
-  if (企业版() && b.projectMode && sp.pool === "1") redirect(sp.keyword ? `/pool?${new URLSearchParams({ keyword: sp.keyword })}` : "/pool");
-  const 回老线索页 = 企业版() && !b.projectMode ? 老线索页去处(sp) : null;
+  if (有规矩("客户") && b.projectMode && sp.pool === "1") redirect(sp.keyword ? `/pool?${new URLSearchParams({ keyword: sp.keyword })}` : "/pool");
+  const 回老线索页 = 有规矩("客户") && !b.projectMode ? 老线索页去处(sp) : null;
   if (回老线索页) redirect(回老线索页);
   const 金额可排 = await 金额能排(me.id); // 金额字段藏着的人不认金额排序（改地址也排不出来，T-0158）
   const sort = 金额可排 && (sp.sort === "amount-asc" || sp.sort === "amount-desc") ? sp.sort : "";
@@ -130,12 +130,12 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
     （P-界面-05 范围 / 默认列 / 列锁定 / 创建人筛选、P-看-06 点不进、P-界面-11 被挡转来的 q / hl 高亮），照搬、不增不减：
     同一个 项目页 画法，地址落在 /customers。新建客户、导入、子集这几个客户页自己的入口照旧画客户页
   */
-  const 市场角色 = 企业版() && b.projectMode && !!(await 读市场身份(me.id));
+  const 市场角色 = 有规矩("客户") && b.projectMode && !!(await 读市场身份(me.id));
   // 按部门认的市场成员、没有市场角色（P-看-17，用户 11-24；X-165 扩到不论兼什么业务角色）：市场视角不认他，客户页照他业务角色那套；只有被挡在项目详情外转来的（带 hl，
   // projects/[id]/load.ts 市场去向）给同一套项目页，搜上项目名、高亮那一行，不落在不认 q / hl 的客户列表上
-  const 被挡转来 = 企业版() && b.projectMode && !市场角色 && !!sp.hl && (await 是部门市场无市场角色(me.id));
+  const 被挡转来 = 有规矩("客户") && b.projectMode && !市场角色 && !!sp.hl && (await 是部门市场无市场角色(me.id));
   // 「项目」视图（T-1214，原 /projects、/leads）：同一个 项目页 画法、同一个 sp，可见范围和老页一条不差。项目的筛选里有「导入批次」，所以不看 在看子集
-  const 要项目视图 = sp.view === 项目视图参数.值 && 企业版() && !!b.projectMode && !sp.new && !sp.import;
+  const 要项目视图 = sp.view === 项目视图参数.值 && 有规矩("客户") && !!b.projectMode && !sp.new && !sp.import;
   if (((市场角色 || 被挡转来) && !sp.new && !sp.import && !在看子集(sp)) || ((市场角色 || 被挡转来) && 要项目视图)) {
     // 两个视图（用户 11-12「按第 1 种做」，12-08 B2 改默认列表）：列表 = 原来的客户列表；我分出去的 = 地址带 view=out，或被挡转来的（带 hl）。
     // 不再看 cookie 记的看法：地址就是视图，刷新、前进后退、发给同事都落在同一边；不带 view 一律是客户列表（含 ?scope=mine 那种入口）
@@ -166,7 +166,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
     「范围」（客户 11-18 第 12 题）：我负责的 / 我参与的 / 我可见的（有可见范围项 的人）。有这一项的默认它；
     别人默认我负责的（列表总数 = 设置里他的客户数），名下 0 位的默认我参与的；补好的值写回 sp，列表、看板、导出（filters.scope）都按它。子集（导入这一批、本月新增、直接推荐）不按范围筛
   */
-  const 范围组织 = 企业版() && b.projectMode ? await 权限组织() : null;
+  const 范围组织 = 有规矩("客户") && b.projectMode ? await 权限组织() : null;
   const { 有可见项, 名下空 } = await 范围身份(me, 范围组织);
   const 范围 = 范围组织 && !在看子集(sp) ? 生效客户范围(sp.scope, 有可见项, 名下空) : undefined;
   sp = 规整多选条件({ ...sp, scope: 范围 }); // 可多选的几项只留认得的值：列表、回显、全选同一份（T-0795）
@@ -181,7 +181,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
   const 页签数P = 子集 ? Promise.resolve(null) : 客户页签数();
   // 中间那两步先抛了的话，这条别成「没人接的拒绝」；它自己出错照样在下面 Promise.all 里抛
   页签数P.catch(() => {});
-  const 企 = 企业版(), 编号排序 = 企 && (sp.sort === "no-asc" || sp.sort === "no-desc") ? sp.sort : "", 节点排序 = 企 && b.projectMode && (sp.sort === "node-asc" || sp.sort === "node-desc") ? sp.sort : ""; // 编号列只有企业版有（T-0158）、当前节点列只有项目模式有（1214A-sort2）
+  const 企 = 有规矩("客户"), 编号排序 = 企 && (sp.sort === "no-asc" || sp.sort === "no-desc") ? sp.sort : "", 节点排序 = 企 && b.projectMode && (sp.sort === "node-asc" || sp.sort === "node-desc") ? sp.sort : ""; // 编号列只有企业版有（T-0158）、当前节点列只有项目模式有（1214A-sort2）
   /** 按转入时间排（12-09，企业版）：in-asc / in-desc，负责人最近一次变成现在这位的时间；新转入的在最前 */
   const 转入排序 = 企 && (sp.sort === "in-asc" || sp.sort === "in-desc") ? sp.sort : "";
   /** 企业版项目模式：客户表格多「当前节点」「项目数」两列和「阶段」「进程」两个筛选（第 3 批） */

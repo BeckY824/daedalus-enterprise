@@ -30,7 +30,7 @@ import { recordAudit } from "@/lib/audit";
 import { 转项目, 不跟着转的提醒 } from "@/lib/carry-over-db";
 import { 换负责人待办, 待办痕, 手动转让痕, 接上待办痕, 跟着客户痕 } from "@/lib/project/carry-tasks";
 import { 记换负责人 } from "@/lib/owner-log-db";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 看已删 } from "./soft-delete-core";
 import { notify } from "./notify";
 import { 异议通知 } from "./objection-notify";
@@ -216,7 +216,7 @@ async function 填行(行们: EntTransferObjection[], 看退回: boolean, 我?: 
 
 /** 待我裁定：待裁定且按当前组织重算后裁定人里有我（停用、调岗的不算；最早提的在前）。系统管理员兜底的看「全部待裁定」 */
 export async function 待我裁定(userId: string): Promise<待裁定行[]> {
-  if (!企业版()) return [];
+  if (!有规矩("教练")) return [];
   const 行们 = await prisma.entTransferObjection.findMany({ where: { status: 异议待裁定 }, orderBy: [{ submittedAt: "asc" }, { id: "asc" }], take: 500 });
   const 现裁 = await 重算裁定人们(行们);
   return 填行(行们.filter((r) => 现裁.get(r.id)?.ids.includes(userId)).slice(0, 200), true, userId);
@@ -224,7 +224,7 @@ export async function 待我裁定(userId: string): Promise<待裁定行[]> {
 
 /** 全部待裁定：只给系统管理员看（调用方判断身份）；最早提的在前 */
 export async function 全部待裁定(userId: string, 已评?: readonly 待裁定行[]): Promise<待裁定行[]> {
-  if (!企业版()) return [];
+  if (!有规矩("教练")) return [];
   const org = await 读组织();
   if (!系统管理员们(org).includes(userId)) return [];
   const 行们 = await prisma.entTransferObjection.findMany({ where: { status: 异议待裁定 }, orderBy: [{ submittedAt: "asc" }, { id: "asc" }], take: 200 });
@@ -233,7 +233,7 @@ export async function 全部待裁定(userId: string, 已评?: readonly 待裁�
 
 /** 待手工退回：只给系统管理员看（调用方判断身份）；最早裁定的在前 */
 export async function 待手工退回们(): Promise<待裁定行[]> {
-  if (!企业版()) return [];
+  if (!有规矩("教练")) return [];
   const 行们 = await prisma.entTransferObjection.findMany({ where: { status: 异议待手工退回 }, orderBy: [{ judgedAt: "asc" }, { id: "asc" }], take: 200 });
   const 出 = await 填行(行们, true);
   return 出;
@@ -278,7 +278,7 @@ export async function 本月特殊裁定条数(月: string): Promise<number> {
  * 不另存标记列：judgedById 等于 operatorUserId / toOwnerId 就是「本人裁定」，在 JS 里比（不用字段引用，见 是本人裁定），时间回北京时间字符串。
  */
 export async function 特殊裁定台账(userId: string, 月?: string | null): Promise<特殊裁定行[]> {
-  if (!企业版()) return [];
+  if (!有规矩("教练")) return [];
   const org = await 读组织();
   if (!org || !系统管理员们(org).includes(userId)) return [];
   const 时间 = typeof 月 === "string" ? 月区间(月) : null;
@@ -325,7 +325,7 @@ export function 本人裁定标注(是发起人: boolean, 是接手人: boolean,
  */
 export const 特殊裁定月通知水位键 = "entObjSpecialMonthNotice";
 export async function 钟上特殊裁定月通知(现在: Date = new Date()): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("教练")) return 0;
   const 墙 = beijingWallIso(现在);
   await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
   if (!过了早间提醒时刻(现在)) { 记夜扫没跑("特殊裁定月通知"); return 0; } // 每天都卡 08:30（1 日、错过后 2 日起补发都一样，不落夜间免打扰）
@@ -362,7 +362,7 @@ export type 裁定结果 = { ok: true; 结果: "维持" | "撤回" | "待手工�
  * 裁定：只有裁定人本人；说明必填 ≤200 字；无默认（决定必须是 维持 / 撤回）；同一条只能裁一次（并发只成一次）
  */
 export async function 裁定(me: { id: string; name: string; role?: string }, id: unknown, 决定: unknown, 说明: unknown, 现在: Date = new Date()): Promise<裁定结果> {
-  if (!企业版()) return { ok: false, error: "这个功能只有企业版有" };
+  if (!有规矩("教练")) return { ok: false, error: "这个功能只有企业版有" };
   if (typeof id !== "string" || !id) return { ok: false, error: "没找到这条异议" };
   if (决定 !== "维持" && 决定 !== "撤回") return { ok: false, error: "请选择维持或撤回" };
   const 话 = typeof 说明 === "string" ? 说明.trim() : "";
@@ -570,7 +570,7 @@ const 去掉异议这组 = (n: 撤回通知要 | null, 行: EntTransferObjection
 
 /** 系统管理员手工退回做完：写留痕、状态变「已退回」、通知各方。手工退回本身在别处做（改项目负责人 / 转让客户），这里只记「做完了」 */
 export async function 标记已手工退回(me: { id: string; name: string; role?: string }, id: unknown, 说明: unknown, 现在: Date = new Date()): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!企业版()) return { ok: false, error: "这个功能只有企业版有" };
+  if (!有规矩("教练")) return { ok: false, error: "这个功能只有企业版有" };
   if (typeof id !== "string" || !id) return { ok: false, error: "没找到这条异议" };
   const org = await 读组织();
   if (!org || !系统管理员们(org).includes(me.id)) return { ok: false, error: "只有系统管理员能记手工退回" };

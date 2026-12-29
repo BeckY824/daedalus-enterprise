@@ -7,7 +7,7 @@
  * 模型走仓库已有的中转站客户端，失败 / 超时退回模板句。
  */
 import { requireUser } from "@/lib/auth";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -37,7 +37,7 @@ const 客户种 = new Set(["assign", "market-assign", "claim", "pool-assign", "d
 
 export async function 问为什么(customerId: string) {
   const me = await requireUser();
-  if (!企业版()) return 不在;
+  if (!有规矩("客户")) return 不在;
   if (typeof customerId !== "string" || !customerId || customerId.length > 256) return 不在;
   const c = await 看得到的客户(customerId);
   if (!c) return 不在;

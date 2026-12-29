@@ -7,7 +7,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "./org";
 import { 通知里的客户名, 通知文字打码 } from "./notice-mask";
 import { 申请内容里的客户名 } from "./notice-named";
@@ -24,7 +24,7 @@ export type 重复咨询栏 = { 待办: 重复咨询待办行[]; 候选: { id: s
 export const 空栏: 重复咨询栏 = { 待办: [], 候选: [], 待审: [] };
 
 export async function 读重复咨询栏(me: { id: string }): Promise<重复咨询栏> {
-  if (!企业版()) return 空栏;
+  if (!有规矩("查重合并")) return 空栏;
   const [待们, 审们] = await Promise.all([
     prisma.entRepeatTodo.findMany({ where: { ownerId: me.id, status: "待选" }, orderBy: { createdAt: "asc" }, take: 100 }),
     prisma.entRepeatCreateGate.findMany({ where: { approverId: me.id, status: "待审批" }, orderBy: { createdAt: "asc" }, take: 100 }),

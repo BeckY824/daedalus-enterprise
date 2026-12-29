@@ -2,7 +2,7 @@
  * 切换视图（M-权限-08，lib/enterprise/view-as.ts）在账号菜单里的那张名单：按业务角色分组列出全部在职的人（同演示换人的分组），
  * 总管理员先挑角色组、再挑组里的人。只有总管理员拿得到；演示部署（CRM_DEMO_SWITCH=1）那边已经有「切换身份」，这里不再给一张。
  */
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 演示切换, 分组演示名单, type 演示组 } from "./demo-switch";
 import { 能切换视图, 能被看, 切换视图开着 } from "./view-as";
 import { multiTenant } from "@/lib/tenant/context";
@@ -21,7 +21,7 @@ export async function 视图身份说明(userId: string): Promise<string> {
 
 /** 这个部署有没有切换视图：企业版、自部署（不是托管版、不是桌面端） */
 export function 有切换视图(): boolean {
-  return 企业版() && 切换视图开着() && !multiTenant() && !本地模式();
+  return 有规矩("权限") && 切换视图开着() && !multiTenant() && !本地模式();
 }
 
 /**

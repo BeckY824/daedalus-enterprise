@@ -13,7 +13,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 分段写 } from "@/lib/sql-chunk";
 import { 归一分配落库 } from "./assign-five-db";
 import { 客户分配叫法, 客户分配序号 } from "./dict";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "./org";
 import { 读市场成员们 } from "./market-db";
 import { 是销售角色 } from "./assign-line";
@@ -31,7 +31,7 @@ export type 出公海原值 = { id: string; 值: string; 分?: string | null };
  * 同新建线索默认个人自持那一句，X-93）。事务外调（读组织）
  */
 export async function 建档记自持(me: { id: string }, 负责人: string): Promise<boolean> {
-  if (!企业版() || 负责人 !== me.id) return false;
+  if (!有规矩("线索分配") || 负责人 !== me.id) return false;
   const org = await 读组织();
   return 是销售角色(org.成员.get(me.id)?.角色们 ?? [], (await 读市场成员们(org)).has(me.id));
 }
@@ -41,7 +41,7 @@ const 锁定标记 = (i: 客户分配序号): string | null => (i === 客户分�
 
 /** 客户分配为空才补（指定分配、个人自持）：补上了回 true。不是企业版 / 这一项停用了不写 */
 export async function 补客户分配(db: 库, customerId: string, i: 客户分配序号): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("线索分配")) return false;
   const 叫法 = await 客户分配叫法(i, db);
   if (!叫法) return false;
   const 空分配 = { OR: [{ assignWay: null }, { assignWay: "" }] };
@@ -59,7 +59,7 @@ export async function 补客户分配(db: 库, customerId: string, i: 客户分�
  * 客户出客户公海归销售：写「公海捞取」，原来有值也盖掉。回写之前的值（撤销按它还）；没写（不是企业版、停用了、本来就是它）回 undefined
  */
 export async function 写公海捞取(db: 库, customerId: string, 记?: 记历史): Promise<{ 原: string | null } | undefined> {
-  if (!企业版()) return undefined;
+  if (!有规矩("线索分配")) return undefined;
   const 叫法 = await 客户分配叫法(客户分配序号.公海捞取, db);
   if (!叫法) return undefined;
   const c = await db.customer.findUnique({ where: { id: customerId }, select: { assignWay: true, assignLock: true } });
@@ -78,7 +78,7 @@ export async function 写公海捞取(db: 库, customerId: string, 记?: 记历�
 
 /** 撤销市场转给销售：这几位补上的「指定分配」还成空（这一格被人改过的不动） */
 export async function 还补的客户分配(db: 库, customerIds: unknown, 只在: string[]): Promise<void> {
-  if (!企业版() || !Array.isArray(customerIds)) return;
+  if (!有规矩("线索分配") || !Array.isArray(customerIds)) return;
   const ids = customerIds.filter((x): x is string => typeof x === "string" && 只在.includes(x));
   if (!ids.length) return;
   const 叫法 = await 客户分配叫法(客户分配序号.指定分配, db);
@@ -91,7 +91,7 @@ export async function 还补的客户分配(db: 库, customerIds: unknown, 只�
  * 没带（老页面）、带的不认得、这一格已被人改过都不动
  */
 export async function 还公海捞取前的客户分配(db: 库, customerId: string, 原: unknown, 记?: 记历史): Promise<void> {
-  if (!企业版() || 原 === undefined) return;
+  if (!有规矩("线索分配") || 原 === undefined) return;
   if (原 !== null && typeof 原 !== "string") return;
   // 带回来的若是旧三值（部署前领取、迁移前撤销）：先转五值再还，免得把旧值写回库；五值连曾用名都认（T-0710），归不进的不还
   const 归 = await 归一分配落库(原, db);

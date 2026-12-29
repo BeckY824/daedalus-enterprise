@@ -21,7 +21,7 @@
  *   - 导入时直接挂占位账号进客户公海的客户（enterprise-import/apply.ts 无主客户入池）没有换负责人记录；原系统的「前负责人」
  *     由数据脚本补记成同样一行 pool-release（操作人 = 系统，时间 = 进公海那一刻），判定不另读导入原文（tests/ent-pool-import-prev-owner.test.ts）
  */
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 export const 公海规则 = {
   /**
@@ -98,7 +98,7 @@ export const 客户在公海找销管提示 = "这位客户在客户公海里，
  * 销售管理、总管理指定分配 / 从公海分配这种项目时整包出公海（P-公海-10，客户整包出公海），由调用方先判，不走这里
  */
 export function 拦客户公海里的项目(客户在公海: boolean): boolean {
-  return 企业版() && 客户在公海 && !公海规则.领项目带走单项目客户;
+  return 有规矩("公海") && 客户在公海 && !公海规则.领项目带走单项目客户;
 }
 
 /**
@@ -106,13 +106,13 @@ export function 拦客户公海里的项目(客户在公海: boolean): boolean {
  * 服务端 改项目 和项目转让按钮置灰（projects/[id]/load.ts）共用这一处（T-0762）
  */
 export function 客户在公海项目不能转话(客: { poolInvalidAt: Date | null; pool: unknown } | null): string | null {
-  if (!企业版() || !客?.pool) return null;
+  if (!有规矩("公海") || !客?.pool) return null;
   return 客.poolInvalidAt ? 无效客户项目不能转提示 : 拦客户公海里的项目(true) ? 客户在公海项目不单领提示 : null;
 }
 
 /** 企业版、且规则不让单独领项目 */
 export function 拦单独领项目(): boolean {
-  return 企业版() && !公海规则.项目能单独领;
+  return 有规矩("公海") && !公海规则.项目能单独领;
 }
 
 /** 领取接口拒原负责人时回的话（两级公海同一句） */
@@ -170,5 +170,5 @@ export const 公海线索先领取话 = "这位客户在公海里，先领取再
 
 /** 企业版、且规则不让原负责人领回：两级公海都拦。不是企业版回 false，照原来的规矩（客户能自己领回、项目不能），由调用方处理 */
 export function 拦原负责人(): boolean {
-  return 企业版() && !公海规则.原负责人能领回;
+  return 有规矩("公海") && !公海规则.原负责人能领回;
 }

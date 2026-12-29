@@ -3,7 +3,7 @@ import "../merge-soft.css";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 是系统管理员, 只读角色, 只看的人, 只看某人话, 只读话of, 能领公海 } from "@/lib/enterprise/permissions";
 import { 疑似重复页, 已标的对, 清单空页 } from "@/lib/enterprise/dupe-groups";
@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
  */
 async function DupesPage({ searchParams }: { searchParams: Promise<{ page?: string; tab?: string }> }) {
   const [me, sp] = await Promise.all([requireUser(), searchParams]);
-  if (!企业版()) notFound();
+  if (!有规矩("查重合并")) notFound();
   const org = await 权限组织();
   if (!org) notFound();
   const 只读原因 = 只读角色(me, org) ? 只读话of(me, org) : 只看的人(org, me.id) ? 只看某人话 : null;

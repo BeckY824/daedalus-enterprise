@@ -12,7 +12,7 @@ import { 名字打码器 } from "./name-mask";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 异议通知 } from "./objection-notify";
 import { 读组织 } from "./org";
 import { 客户显名, 显名列 } from "./customer-title";
@@ -39,7 +39,7 @@ const 空入口 = (): 异议入口们 => ({ 客户: new Map(), 项目: new Map()
  */
 export async function 记转让异议入口(操作人: { id: string; name: string }, 新: string, 转成: readonly { customerId: string; 旧: string }[], 在推条们: readonly 同事待分配条[]): Promise<异议入口们> {
   const 出 = 空入口();
-  if (!企业版()) return 出;
+  if (!有规矩("教练")) return 出;
   try {
     const 旧of = new Map(转成.map((c) => [c.customerId, c.旧]));
     const 在推们 = 在推条们.filter((x) => x.在推 && 旧of.has(x.customerId));
@@ -97,7 +97,7 @@ export async function 记项目合并异议入口(
   tx: Pick<Prisma.TransactionClient, "entTransferObjection" | "user">,
   p: { mergeId: string; A: { id: string; name: string | null; customerId: string; ownerId: string | null }; B: { id: string; name: string | null; ownerId: string | null }; 生效人: string; 发起人: string; 现在: Date },
 ): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("教练")) return null;
   const 原 = p.B.ownerId;
   if (!原 || !p.A.ownerId || 原 === p.A.ownerId || 原 === p.生效人 || 原 === p.发起人) return null;
   const 在职 = (await tx.user.findUnique({ where: { id: 原 }, select: { active: true } }))?.active === true;
@@ -207,7 +207,7 @@ export type 提异议结果 = { ok: true; 裁定人: string[]; 角色: string } 
 
 /** 提异议：理由必填 ≤200 字、30 天内、同一条只能提一次；提交时算裁定人并通知他们 */
 export async function 提异议(me: { id: string; name: string }, id: unknown, 理由: unknown, 现在: Date = new Date()): Promise<提异议结果> {
-  if (!企业版()) return { ok: false, error: "这个功能只有企业版有" };
+  if (!有规矩("教练")) return { ok: false, error: "这个功能只有企业版有" };
   if (typeof id !== "string" || !id) return { ok: false, error: "没找到这条异议入口" };
   const 话 = typeof 理由 === "string" ? 理由.trim() : "";
   if (!话) return { ok: false, error: "请写异议理由" };

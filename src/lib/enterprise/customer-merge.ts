@@ -24,7 +24,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 人名们 } from "./merge-user-names";
 import { 客户单, 联系人单, 项目单, 单已合并, 单已撤回 } from "./merge-kinds";
 import { 看已删, 回收站保留天数 } from "./soft-delete-core";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
 import { 能删除, 是系统管理员, 只读角色, 只看的人 } from "./permissions";
 import type { 组织 } from "./org";
@@ -161,7 +161,7 @@ async function 离职交接拦(db: Pick<Tx, "entHandover" | "project">, 两家: 
  * 那家的交接中、离职交接、标了无效统一说 并掉看不到话、不点名原因也不报名字；业务线不同只说「两家业务线不同」、不列值
  */
 async function 拦的原因(db: Tx | 库, A: 客户行 | null, B: 客户行 | null, me: 合并人, org: 组织 | null, 按申请 = false, 并掉看不到 = false): Promise<string[]> {
-  if (!企业版()) return ["只有企业版能合并客户"];
+  if (!有规矩("查重合并")) return ["只有企业版能合并客户"];
   if (!A || !B) return ["客户不存在或已删除，刷新看看"];
   if (A.id === B.id) return ["不能和自己合并，请选另一位客户"];
   if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return ["你只能看，不能合并客户"];
@@ -766,7 +766,7 @@ export function 并入后去处(intoId: string, fromId: string, sp: Record<strin
 
 /** A 页顶上那句「NO.xxxxx「B」已并入这位客户」：merged 参数对得上一张没撤回、并进 A 的合并单才给；对不上给 null */
 export async function 并入提示(db: 库, 留下id: string, merged: string | null | undefined): Promise<string | null> {
-  if (!merged || !企业版()) return null;
+  if (!merged || !有规矩("查重合并")) return null;
   const m = await db.entCustomerMerge.findFirst({ where: { kind: 客户单, fromId: merged, intoId: 留下id, status: 单已合并 }, orderBy: { at: "desc" }, select: { fromName: true, fromNo: true } });
   if (!m) return null;
   const 编号 = 客户编号文字(m.fromNo);
@@ -782,7 +782,7 @@ export async function 并入提示(db: 库, 留下id: string, merged: string | n
 export async function 项目来历(
   db: 库, projectId: string, customerId: string, 看得到原客户: (id: string) => Promise<boolean>,
 ): Promise<{ 话: string; 怎么来: "合并客户" | "项目换客户"; at: string } | null> {
-  if (!企业版()) return null;
+  if (!有规矩("查重合并")) return null;
   // 一句 SQL 取两样（客户详情一次打开的查询条数有上限，tests/ent-cust-detail-queries.test.ts）：
   // 并进这位客户、明细里这个项目是挪过来的合并单；这个项目最近的换客户日志。动作名走参数（同 history-data.ts 那句的讲究）
   const 行们 = await 看全部(() => db.$queryRawUnsafe<{ k: string; at: bigint | number | string | Date; fromId: string | null; fromName: string | null; fromNo: bigint | number | null; detail: string | null }[]>(
@@ -844,7 +844,7 @@ export async function 并入去向们(db: 库, customerIds: string[]): Promise<M
  * 在 看已删 里跑（同执行合并、撤回合成）：回收站里的沟通、已删项目的主联系人和项目联系人、卡点、附件也跟着挪
  */
 export async function 合成联系人(db: 库, 留id: string, 并id: string, me: 合并人, 现在: Date = new Date()): Promise<结果<{ mergeId: string }>> {
-  if (!企业版()) return { ok: false, error: "只有企业版能合成联系人" };
+  if (!有规矩("查重合并")) return { ok: false, error: "只有企业版能合成联系人" };
   if (留id === 并id) return { ok: false, error: "请选另一位联系人" };
   const org = await 权限组织();
   try {
@@ -894,7 +894,7 @@ export async function 合成联系人(db: 库, 留id: string, 并id: string, me:
  * 撤回提交后：B 的原负责人已停用的，同从回收站恢复（P-删-06 恢复后停用负责人去向）；B 回来不判持有上限（撤回是还原，不算新领）
  */
 export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现在: Date = new Date()): Promise<结果<撤回完>> {
-  if (!企业版()) return { ok: false, error: "只有企业版能撤回合并" };
+  if (!有规矩("查重合并")) return { ok: false, error: "只有企业版能撤回合并" };
   const 看单 = await db.entCustomerMerge.findUnique({ where: { id: mergeId }, select: { kind: true } });
   if (看单?.kind === 联系人单) return 撤回合成(db, mergeId, me, 现在);
   // 第二批 2a：项目单走 project-merge.ts（按需取：它引着这个文件）

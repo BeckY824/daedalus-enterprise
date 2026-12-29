@@ -65,7 +65,7 @@ describe("页面", () => {
   it("只个人 = 企业版且进不了设置；只个人时不取项目模式、组织架构，成员和日志给空", async () => {
     const body = await readFile("src/app/(app)/settings/SettingsBody.tsx", "utf8");
     // 只个人按登录身份算（P-界面-46，settings-scope.ts，各身份见 ent-settings-by-identity.test.ts）：只读管理员看得见、改不了，不再只个人
-    expect(body).toContain("const 范围 = 设置范围of(me, 权限org, 企业版());");
+    expect(body).toContain('const 范围 = 设置范围of(me, 权限org, 有规矩("设置"));');
     expect(body).toContain("只读={只读}");
     expect(body).toContain("const 项目设置底读 = business.projectMode && !只个人");
     expect(body).toMatch(/const 组织架构: 组织架构 \| null = org && 开关 && 字段权限 && 改权限 && !只个人/);

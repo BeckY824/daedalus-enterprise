@@ -11,7 +11,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "./view-as";
 import type { EntDictItem, Prisma } from "@/generated/prisma";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 旧占位词 } from "@/lib/empty-value";
 import { 挡改设置 } from "./edit-perm";
 import { 去撤掉的, 字典种类们, 字典定义, 项目画像项, 选项名上限, 其他项, 其他前缀, 拆其他, 其他没写好, 是已撤回收原因, 已撤回收原因话, 是保留回收原因, 保留回收原因话, 字典项释义, 默认号of, 默认序号of, type 字典种类 } from "./dict-kinds";
@@ -234,14 +234,14 @@ async function 补换顺序(kind: 字典种类, db: Prisma.TransactionClient) {
 
 /** 全部几类一次读出，设置页用；不是企业版 = null */
 export async function 全部企业字典() {
-  if (!企业版()) return null;
+  if (!有规矩("设置")) return null;
   const 各类 = await Promise.all(字典种类们.map(async (k) => [k, await 企业字典(k)] as const));
   return Object.fromEntries(各类) as Record<字典种类, EntDictItem[]>;
 }
 
 /** 下拉里能选的名字（停用的不出）；不是企业版 = 空 */
 export async function 可选项(kind: 字典种类): Promise<string[]> {
-  if (!企业版()) return [];
+  if (!有规矩("设置")) return [];
   return (await 企业字典(kind)).filter(能选).map((x) => x.name).filter((n) => !(kind === "recycle" && (是已撤回收原因(n) || 是保留回收原因(n))));
 }
 
@@ -318,7 +318,7 @@ async function 批量读字典(kinds: readonly 字典种类[]): Promise<Map<字�
 }
 /** 同 可选项，走 页面字典 */
 export const 页面可选项 = cache(async (kind: 字典种类): Promise<string[]> => {
-  if (!企业版()) return [];
+  if (!有规矩("设置")) return [];
   const 名们 = 可选名们(await 页面字典(kind));
   return kind === "recycle" ? 名们.filter((n) => !是已撤回收原因(n) && !是保留回收原因(n)) : 名们;
 });
@@ -332,7 +332,7 @@ export function 可选名们(行们: readonly EntDictItem[]): string[] {
  * 按默认 id 认（字典项释义），所以管理员改了名的还带着原释义，自己加的没有。界面只拿得到名字，所以按名字给
  */
 export const 页面释义 = cache(async (kind: 字典种类): Promise<Record<string, string>> => {
-  if (!企业版() || !字典定义[kind].释义) return {};
+  if (!有规矩("设置") || !字典定义[kind].释义) return {};
   const 表: Record<string, string> = {};
   for (const x of await 页面字典(kind)) {
     const 释 = 字典项释义(kind, x.id);
@@ -351,7 +351,7 @@ export const 页面客户释义 = cache(async (): Promise<{ 状态: Record<strin
  * 在事务外调（读设置别进事务，会等到超时）。
  */
 export async function 选的原因(kind: 字典种类, v: unknown): Promise<{ ok: true; 值: string | null } | { ok: false; error: string }> {
-  if (!企业版()) return { ok: true, 值: null };
+  if (!有规矩("设置")) return { ok: true, 值: null };
   const n = typeof v === "string" ? v.trim() : "";
   if (!n) return { ok: true, 值: null };
   if (kind === "recycle" && 是已撤回收原因(n)) return { ok: false, error: 已撤回收原因话 };
@@ -477,7 +477,7 @@ export async function 运输中物流状态(db: Pick<Prisma.TransactionClient, "
 
 /** 分配方式谁能用（assign-use.ts）：没存 = 默认；不是企业版 = 空 */
 export async function 读分配谁能用(): Promise<分配谁能用配置> {
-  if (!企业版()) return {};
+  if (!有规矩("设置")) return {};
   const { getSetting } = await import("@/lib/settings");
   return 规整分配谁能用(await getSetting<unknown>(分配谁能用key));
 }
@@ -492,7 +492,7 @@ const 自动分配关着 = async (i: 分配方式序号) => i === 1 && !(await �
 
 /** 不看付费：只问「这次是不是市场分配」的地方传（指定分配的限人、定方向照旧，和自动分配买没买无关，T-0577） */
 export async function 挡分配方式(me: { id: string; role: string }, i: 分配方式序号, 不看付费?: true): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("设置")) return null;
   const id = 默认id("assign", i);
   const [org, 配置] = await Promise.all([读组织(), 读分配谁能用()]);
   if (能用分配方式(org, me, id, 配置)) return (await 自动分配关着(i)) ? 线索分配没开话() : i === 1 && !不看付费 && !自动分配能用() ? 自动分配没开通话 : null;
@@ -503,7 +503,7 @@ export async function 挡分配方式(me: { id: string; role: string }, i: 分�
 
 /** 建档向导的「分配方式」下拉：默认五项里这个人能用、还启用着的，按字典顺序；不是企业版 = 空 */
 export async function 我能用的分配方式(me: { id: string; role: string }): Promise<{ i: 分配方式序号; 名: string }[]> {
-  if (!企业版()) return [];
+  if (!有规矩("设置")) return [];
   const [项们, org, 配置, 分配开着] = await Promise.all([企业字典("assign"), 读组织(), 读分配谁能用(), 规则开着("线索分配")]);
   const 出: { i: 分配方式序号; 名: string }[] = [];
   for (const x of 项们) {
@@ -527,7 +527,7 @@ export async function 改分配谁能用(me: { id: string; role: string }, 配�
 }
 
 async function 挡(me: { id: string; role: string }, kind: unknown): Promise<string | null> {
-  if (!企业版()) return "企业版才有这项设置";
+  if (!有规矩("设置")) return "企业版才有这项设置";
   if (!是种类(kind)) return "没有这类选项";
   const 挡住 = await 挡改设置(me, "字典");
   return 挡住 && `${字典定义[kind].名}${挡住}`;
@@ -603,7 +603,7 @@ export async function 改字典项(me: { id: string; role: string }, id: string,
  * 没选方式：任务、提醒没有方式；别的按 type 补一个（从旧入口、AI 速记来的）。不是企业版：method 不写
  */
 export async function 定沟通方式(method: unknown, type: string, 原方式?: string | null): Promise<{ ok: true; method?: string | null; type: string } | { ok: false; error: string }> {
-  if (!企业版()) return { ok: true, type };
+  if (!有规矩("设置")) return { ok: true, type };
   if (type === "TASK" || type === "REMIND") return { ok: true, method: null, type };
   const n = typeof method === "string" ? method.trim() : "";
   if (!n) {
@@ -629,7 +629,7 @@ export const 默认发起主体 = "我方发起";
  * 选了：得是启用着的；改已有的、和原来一样的不查（原来那项后来停用了照样能存）
  */
 export async function 定发起主体(v: unknown, type: string, 原: { 有: boolean; 值?: string | null } = { 有: false }): Promise<{ ok: true; initiator?: string | null } | { ok: false; error: string }> {
-  if (!企业版()) return { ok: true };
+  if (!有规矩("设置")) return { ok: true };
   if (type === "TASK" || type === "REMIND") return { ok: true, initiator: null };
   const n = typeof v === "string" ? v.trim() : "";
   if (!n) return 原.有 ? { ok: true } : { ok: true, initiator: 默认发起主体 };
@@ -644,7 +644,7 @@ export async function 定发起主体(v: unknown, type: string, 原: { 有: bool
  */
 export async function 认跟进方式<T extends { type: string; method?: string | null; initiator?: string | null }>(f: T): Promise<T | { error: string }> {
   if (!f || typeof f !== "object") return f;
-  if (!企业版()) return f.initiator == null ? f : { ...f, initiator: null };
+  if (!有规矩("设置")) return f.initiator == null ? f : { ...f, initiator: null };
   const r = await 定沟通方式(f.method, f.type);
   if (!r.ok) return { error: r.error };
   const 发起 = await 定发起主体(f.initiator, r.type);

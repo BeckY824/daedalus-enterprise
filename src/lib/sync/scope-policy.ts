@@ -6,7 +6,7 @@ import type { 改动 } from "./local";
 // 从 canon 取、不从 crypto 取：这个文件手机端（浏览器）也要用，不能牵进 node:crypto
 import { 规范串 } from "./canon";
 // 只读 process.env、不牵 node 模块：浏览器里永远是「关」（企业版不走手机端同步，见下面 企业版附件父表）
-import { 企业版 } from "../enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 export const 范围字段: Record<string, readonly string[]> = {
   User: [], Setting: [], Channel: [],
   Customer: ["salesOwnerId", "channelOwnerId"],
@@ -45,10 +45,10 @@ const 企业版附件字段 = ["leadId", "contactId"] as const;
 const 附件父表 = 范围父表.Attachment;
 Object.defineProperty(范围父表, "Attachment", {
   enumerable: true,
-  get: () => (企业版() ? { ...附件父表, leadId: "Lead", contactId: "Contact" } : 附件父表),
+  get: () => (有规矩("部署") ? { ...附件父表, leadId: "Lead", contactId: "Contact" } : 附件父表),
 });
 /** 这张表的元数据带哪些键：企业版的附件多 leadId / contactId（只在有值时带，挂商机的老附件元数据不变） */
-export const 范围字段之 = (t: string): readonly string[] => (t === "Attachment" && 企业版() ? [...范围字段[t], ...企业版附件字段] : 范围字段[t] ?? []);
+export const 范围字段之 = (t: string): readonly string[] => (t === "Attachment" && 有规矩("部署") ? [...范围字段[t], ...企业版附件字段] : 范围字段[t] ?? []);
 export type 范围元数据 = Pick<改动, "t" | "k" | "o" | "h"> & { fields: Record<string, string | null> };
 /** delSeq：把它删成现在这样的那一包的批次号（deleted 时才有意义；2026-10-14 起记，之前建的索引没有） */
 export type 范围索引 = { t: string; k: string; fields: Record<string, string | null>; clocks: Record<string, string>; deleted: boolean; clock: string; routeSeq: number; delSeq?: number };

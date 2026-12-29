@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 重算客户分配 } from "./assign-write";
 import { 客户冷却问题, 项目冷却问题, 读冷却设置, 读项目冷却底 } from "./return-cooldown-db";
 import type { 冷却设置 } from "./return-cooldown";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import type { 组织 } from "@/lib/enterprise/org";
 import { 记转让 } from "@/lib/project/db";
 import { 单项目客户跟着领, 客户整包出公海, type 整包出公海 } from "@/lib/enterprise/pool-link";
@@ -71,13 +71,13 @@ export async function 在事务里分公海项目们(
       if (!p) return "这个项目已经不在了";
       if (!p.pooledAt) return "已经被人领走了";
       // 已结束的项目不能单独分（X-70、P-公海-02，同 领取公海项目）：老数据里已在公海又有结局的，要分走客户整包
-      if (企业版() && p.result) return `这个项目已经结束（${p.result}），不能单独分配`;
+      if (有规矩("公海") && p.result) return `这个项目已经结束（${p.result}），不能单独分配`;
       // 验证中不能改派（X-77）：进公海时验证已清（老数据可能还挂着），挂着的先撤回验证
       const 验 = await 验证中不能改派(tx, id);
       if (验) return 验;
       const c = await tx.customer.findUnique({ where: { id: p.customerId }, select: { poolInvalidAt: true, pool: { select: { customerId: true } } } });
       if (c?.pool && c.poolInvalidAt) return "客户标了无效，要系统管理员先恢复";
-      const 出整包 = 企业版() && !!c?.pool;
+      const 出整包 = 有规矩("公海") && !!c?.pool;
       // E-926 二：公海转回冷却（先回收暂停——调用方已查——再冷却；分配是上级操作，经上级 = true）。整包出公海时客户一并按客户名单挡
       const 冷却满 = (await 项目冷却问题([id], 给, 操作人, undefined, true, tx, 冷设置, 冷却底)) ?? (出整包 ? await 客户冷却问题([p.customerId], 给, 操作人, undefined, true, tx, 冷设置) : null);
       if (冷却满) return 冷却满;

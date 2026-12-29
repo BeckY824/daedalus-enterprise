@@ -70,7 +70,7 @@ import { 冷项目新口径开着 } from "@/lib/enterprise/cold-days";
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff"; import { 回复留痕 } from "@/lib/project/reply-audit";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 规则表of, type 看到的规则 } from "@/lib/project/org-rules-merge"; import { 合着存组织规则, 试算组织规则 } from "@/lib/project/org-rules-save";
-import { 企业版 } from "@/lib/enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
+import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 不能新建项目话, 只看换话 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
@@ -189,7 +189,7 @@ export async function 建档向导(输入: 建档向导输入) {
     if (二次) return 二次;
     // 企业版分配方式（A7，10-27）：只能用分配方式字典里这个人能用、还启用着的那几种（assign-use.ts）。
     // 指定分配 = 负责人是选的那位；另外四种都先建在我名下，自动分配建好后按自动分配转出去、公海捞取建好后放进项目公海
-    const 分配 = 企业版() ? await 定分配方式(me, 输入.项目) : null;
+    const 分配 = 有规矩("项目") ? await 定分配方式(me, 输入.项目) : null;
     if (分配 && "error" in 分配) return { ok: false as const, error: 分配.error };
     // 指定分配时间（11-17 PR3）：选了「指定时间」= 先建在我名下待分配（定时），到点再分；指定分配的接手人就是选的负责人
     const 定时 = 分配 && 输入.项目 ? 认新建定时(分配, 输入.项目.定时分配, 输入.项目.ownerId) : null;
@@ -204,7 +204,7 @@ export async function 建档向导(输入: 建档向导输入) {
       ? { ...输入, 客户: { ...输入.客户, salesOwnerId: me.id }, 项目: { ...输入.项目, ownerId: me.id } }
       : 输入;
     // 来源选的是「只有主渠道」的占位（没有子渠道的主渠道）：先落成子渠道名留空的那条渠道，后面一律按真的渠道 id 走（channel-main.ts 落到渠道）
-    if (企业版()) {
+    if (有规矩("项目")) {
       const 客源 = await 落到渠道(input.客户.channelId ? String(input.客户.channelId) : null, me);
       if (!客源.ok) return { ok: false as const, error: 客源.error };
       const 项源 = await 落到渠道(input.项目?.channelId ? String(input.项目.channelId) : null, me);
@@ -220,7 +220,7 @@ export async function 建档向导(输入: 建档向导输入) {
     const 认 = input.跟进 ? await 认跟进方式(input.跟进) : input.跟进;
     if (认 && "error" in 认) return { ok: false as const, error: 认.error };
     const 带方式 = 认 ? { ...input, 跟进: 认 } : input;
-    const 好 = 规整向导(me, 要下一步 || 企业版() || !带方式.跟进 ? 带方式 : { ...带方式, 跟进: { ...带方式.跟进, 下一步时间: null } }, new Date(), 要下一步, 企业版());
+    const 好 = 规整向导(me, 要下一步 || 有规矩("项目") || !带方式.跟进 ? 带方式 : { ...带方式, 跟进: { ...带方式.跟进, 下一步时间: null } }, new Date(), 要下一步, 有规矩("项目"));
     if ("error" in 好) return { ok: false as const, error: 好.error };
     // 市场判定（E-951）：开关开着、操作人是市场成员才要；合格配指定 / 自动，不合格配暂不分配 + 下一步（培育）或暂不分配 + 原因（终止）
     const 市场判 = await 市场判定闸(me, 输入.项目?.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!好.跟进.nextStepText, 指定给自己: 输入.项目?.分配方式 === 0 && 分配?.i === 3 });
@@ -232,7 +232,7 @@ export async function 建档向导(输入: 建档向导输入) {
     /** 自动分配、人没手选分配方向：项目线是按地址 / 电话自动定的（不是创建人选的） */
     let 自动定线 = false;
     // 企业版新建线索要选渠道或渠道触点（10-26：直接选渠道，不是来源类型；P-渠道-08 起触点也算）
-    if (企业版()) {
+    if (有规矩("项目")) {
       if (是占位值(String(input.客户.name ?? ""))) return { ok: false as const, error: 占位名提示("客户名称") };
       // 渠道和渠道触点至少一个（P-渠道-08）：公司资源 / 客户介绍来的主渠道留空、选触点
       const 触点 = 认渠道触点(input.客户.touchpoint);
@@ -292,7 +292,7 @@ export async function 建档向导(输入: 建档向导输入) {
       if (到点不行) return { ok: false as const, error: 到点不行 };
     }
     // 「指定分配 + 指定时间」先建在我名下、到点给 定时.接手人：业务线定好了，同样先核方向（P-转-26，11-20 审查）
-    if (企业版() && 定时?.接手人) {
+    if (有规矩("项目") && 定时?.接手人) {
       const 方向不符 = await 新建指定方向挡(me, await 读组织(), 定时.接手人, 好.企业?.业务线);
       if (方向不符) return { ok: false as const, error: 方向不符 };
       const 跨线 = await 新建跨线问题(me.id, 定时.接手人, 好.企业?.业务线); // 1212A-70：不跨业务线当负责人（指定时间的接手人）
@@ -307,7 +307,7 @@ export async function 建档向导(输入: 建档向导输入) {
     if (好.项目.ownerId !== me.id) {
       // 企业版指定分配给别人：和分配线索同一条（11-03 A2-1）——只能给销售 / 销售管理；业务线这里不比；
       // 参与状态要「正常」（11-18 第 8 题 B，和新线索列表「分配」一致：暂停、禁止的不能被指定）
-      if (企业版()) {
+      if (有规矩("项目")) {
         const org = await 读组织();
         const 问题 = (await 指定问题(org, 好.项目.ownerId)) ?? (await 指定满额问题(好.项目.ownerId));
         if (问题) return { ok: false as const, error: 问题 };
@@ -327,7 +327,7 @@ export async function 建档向导(输入: 建档向导输入) {
       和第一步选了号码类型的那个号同一套；事务里再比一次（查完再写），建好后记进联系方式子表、挂在这位联系人上。
       开关关着不走：联系人的号和原来一样不查
     */
-    const 企 = 企业版();
+    const 企 = 有规矩("项目");
     const 第一步 = 企 && input.客户.企业号码 ? 验号码(input.客户.企业号码.类型, input.客户.企业号码.值) : null;
     const 联号 = 企 ? 验联系人号码(好.联系人, 第一步?.ok ? 第一步 : null) : [];
     if ("error" in 联号) return { ok: false as const, error: 联号.error };
@@ -441,12 +441,12 @@ export async function 建档向导(输入: 建档向导输入) {
     const 分了 = 终止话 || (市场判.判?.结论 === 判不合格 && 市场判.判.去向 === "终止") ? { ...分了0, 提示: 合成建档提示(市场判.判, 终止话, 分了0?.提示) } : 分了0;
     // contactId：名片原图存到这位联系人的附件上（企业版才有联系人附件；开关关着返回和原来逐字段一样）
     // 首条沟通的截图 / 附件（11-18）：建好这一刻签票给录入人，浏览器凭票接着传（建好就分走了也传得上）
-    const 附件票 = 企业版() && 输入.要传附件 === true && 建了.followUpId ? { followUpId: 建了.followUpId, 票: await 签首条附件票(me.id, 建了.followUpId) } : null;
+    const 附件票 = 有规矩("项目") && 输入.要传附件 === true && 建了.followUpId ? { followUpId: 建了.followUpId, 票: await 签首条附件票(me.id, 建了.followUpId) } : null;
     // 去：整页建档建好了去哪——项目页会跳去客户页的直接给那个地址（跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白）；不跳的不带
-    const 去 = 企业版() && !分了?.转走 ? (await 项目链接们(me, [建了.projectId!])).get(建了.projectId!) : undefined;
+    const 去 = 有规矩("项目") && !分了?.转走 ? (await 项目链接们(me, [建了.projectId!])).get(建了.projectId!) : undefined;
     // 建档成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链按首条有效 30 / 60 / 90，钟点服务端算好（跨 22:00 / 周末 / 节假日写顺延后的）；指定给别人 / 自动分配走了的不写
     const 起话 = 企 && !分了?.转走 ? await 起链话([建了.projectId!]) : null;
-    return { ok: true as const, customerId: r.id, projectId: 建了.projectId!, ...(企业版() ? { contactId: 建了.contactId ?? null } : {}), ...(分了 ?? {}), ...(起话 ? { 提示: [分了?.提示, 起话].filter(Boolean).join("；") } : {}), ...(附件票 ? { 附件票 } : {}), ...(去 && !去.startsWith("/projects/") ? { 去 } : {}), ...(await 首条未计入(建了.followUpId, 规整附件摘要(输入.附件摘要))) };
+    return { ok: true as const, customerId: r.id, projectId: 建了.projectId!, ...(有规矩("项目") ? { contactId: 建了.contactId ?? null } : {}), ...(分了 ?? {}), ...(起话 ? { 提示: [分了?.提示, 起话].filter(Boolean).join("；") } : {}), ...(附件票 ? { 附件票 } : {}), ...(去 && !去.startsWith("/projects/") ? { 去 } : {}), ...(await 首条未计入(建了.followUpId, 规整附件摘要(输入.附件摘要))) };
   } catch (e) { return 不在了(e); }
 }
 
@@ -474,7 +474,7 @@ async function 建档前挡(me: Awaited<ReturnType<typeof requireUser>>, 输入:
   const 客户 = 输入 && typeof 输入 === "object" ? (输入 as { 客户?: unknown }).客户 : null;
   if (!客户 || typeof 客户 !== "object") return { ok: false as const, error: "建档信息不完整，请从头再走一遍" };
   // 页面上「新建」「新线索」不摆，这里再拦
-  const 企 = 企业版();
+  const 企 = 有规矩("项目");
   const 新建挡 = 企 ? 不能新建项目话(me, await 权限组织()) : null;
   if (新建挡) return { ok: false as const, error: 新建挡 };
   // E-1033：页面上新建客户名称必填，建档向导 / 只建客户一律在最前面挡（后面各步不留半截；saveCustomer 落库也拦）
@@ -528,7 +528,7 @@ async function 记别的号行(tx: Prisma.TransactionClient, customerId: string,
 }
 
 async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输入: 只建客户输入) {
-  const 企 = 企业版();
+  const 企 = 有规矩("项目");
   let 客户 = 输入.客户;
   if (企) {
     const 客源 = await 落到渠道(客户.channelId ? String(客户.channelId) : null, me);
@@ -683,7 +683,7 @@ export async function 改项目节点(projectId: string, 到: 位置, 异常?: {
     const r = await 改节点(me, projectId, 到, 异, { 回原: true, 看到在: 记从, 入口: 认入口(入口), ...(签约日期 ? { 签约日期: String(签约日期) } : {}), ...(因.核附件原因 ? { 同事务: 附件钩子(projectId, 因.核附件原因, me.id, 异常?.凭证) } : {}), ...(因.手写原因 ? { 手写原因: 因.手写原因 } : {}), ...(期望在 ? { 期望在, 是撤销: 撤?.是撤销 === true, 恢复下一步: 撤?.下一步 ?? null } : {}) });
     if (r.ok && r.变了) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, signDate: true, exceptionCategory: { select: { name: true } } } }); const 签 = 到.phase === "订单" && p?.signDate ? beijingDay(p.signDate) : null; // 232：进订单这一步的签约日期也进日志
-      const 类别 = 到.result === "异常状态" ? p?.exceptionCategory?.name ?? null : null, 企 = 企业版();
+      const 类别 = 到.result === "异常状态" ? p?.exceptionCategory?.name ?? null : null, 企 = 有规矩("项目");
       await recordAudit({
         user: me, action: "update", entity: "Project", entityId: projectId,
         summary: `项目「${p?.name ?? ""}」改到 ${到.phase}·${到.node}${到.result ? `（${到.result}${类别 ? `：${类别}` : ""}）` : ""}${签 ? `，签约日期 ${签}` : ""}${期望在 && !到.result && !期望在.result && 节点序号(期望在, 字典of(企)) > 节点序号(到, 字典of(企)) ? "（退回）" : ""}`,
@@ -746,9 +746,9 @@ export async function 看板推进预检(projectId: string, 到: 位置, 入口:
     const 推的组织 = await 直属才推(org);
     const 自己能 = 能改节点(me, p, org);
     if (!自己能 && !上级只推(me, p, 推的组织, 规则)) {
-      return { ok: false, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? 只有负责人改进程 : "只有项目负责人、老板或主管能改进程" };
+      return { ok: false, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 有规矩("项目") ? 只有负责人改进程 : "只有项目负责人、老板或主管能改进程" };
     }
-    const 是企业版 = 企业版(), 字典 = 字典of(是企业版, 是企业版 ? 规则.阶段.出口叫法 : null);
+    const 是企业版 = 有规矩("项目"), 字典 = 字典of(是企业版, 是企业版 ? 规则.阶段.出口叫法 : null);
     // 旧名（企业版 10-31 改名）先对到新名：记的节点和 改节点、记完成节点被拦 一样是新名，同一节点不记两行、统计不拆两名
     const 现 = 本套位置(p, 字典);
     const 去 = 本套位置({ ...到, result: null }, 字典);
@@ -807,7 +807,7 @@ export async function 记完成节点被拦(projectId: string): Promise<void> {
   // 认人放在 try 外：没登录照常抛（按未登录处理）
   const me = await requireUser();
   try {
-    if (!企业版() || !(await 开着())) return;
+    if (!有规矩("项目") || !(await 开着())) return;
     const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p || p.pooledAt || p.result || p.deletedAt) return;
     const [规则, org] = await Promise.all([生效组织规则(), 权限组织()]);
@@ -888,7 +888,7 @@ export async function 放回项目公海(projectId: string, 原因?: string | nu
     if (r.ok) {
       // 放回之后他自己看不到这个项目了（原负责人回避，11-03），留痕要的名字绕开限定读
       const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, pooledAt: true, customer: { select: { pool: { select: { at: true } } } } } }));
-      const 选了 = 企业版() && typeof 原因 === "string" && 原因.trim() ? 原因.trim() : null;
+      const 选了 = 有规矩("项目") && typeof 原因 === "string" && 原因.trim() ? 原因.trim() : null;
       await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `把项目「${p?.name ?? ""}」${退放()}线索公海${选了 ? `（${选了}）` : ""}`, ...(选了 || "线索判断" in r ? { detail: { ...(选了 ? { 回收原因: 选了 } : {}), ...("线索判断" in r ? { 线索判断: r.线索判断 } : {}) } } : {}) });
       刷新项目(projectId, p?.customerId);
       // P-公海-03：别人放的，告诉原负责人一声（自己放自己的不发）
@@ -914,7 +914,7 @@ export async function 领取项目(projectId: string, 带待办?: boolean) {
       await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `从线索公海领取项目「${p?.name ?? ""}」` });
       刷新项目(projectId, p?.customerId);
       // 领取成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自己从公海领的也按首条 30 / 60 / 90
-      const 话 = 企业版() ? await 起链话([projectId]) : null;
+      const 话 = 有规矩("项目") ? await 起链话([projectId]) : null;
       if (话) return { ...r, 提示: 话 };
     }
     return r;
@@ -1167,7 +1167,7 @@ export async function 忽略画像建议Action(projectId: string, followUpId: st
 export async function 取恢复回执Action(projectId: string): Promise<恢复回执[]> {
   const me = await requireUser();
   try {
-    if (!企业版()) return [];
+    if (!有规矩("项目")) return [];
     const id = String(projectId ?? "");
     const 项目 = await prisma.project.findFirst({ where: { id }, select: { ownerId: true, pooledAt: true } });
     if (!项目 || !能管项目(me, 项目, await 权限组织())) return [];
@@ -1181,7 +1181,7 @@ export async function 取恢复回执Action(projectId: string): Promise<恢复�
 export async function 取补画像撤销态Action(审计号: string): Promise<补画像撤销态 | null> {
   const me = await requireUser();
   try {
-    if (!企业版()) return null;
+    if (!有规矩("项目")) return null;
     return await 取撤销态(me, String(审计号 ?? ""));
   } catch {
     return null;
@@ -1202,7 +1202,7 @@ export async function 判MQLAction(projectId: string, 合格: boolean, 下一步
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return { ok: false as const, error: "MQL 判定只在企业版有" };
+    if (!有规矩("项目")) return { ok: false as const, error: "MQL 判定只在企业版有" };
     const r = await 判MQL(me, projectId, 合格 === true, 下一步时间 ?? null, new Date(), 计划内容 ?? null);
     if (r.ok) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });
@@ -1222,7 +1222,7 @@ async function 验证一步(projectId: string, 说法: (项目: string) => strin
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return { ok: false as const, error: "线索验证只在企业版有" };
+    if (!有规矩("项目")) return { ok: false as const, error: "线索验证只在企业版有" };
     const r = await 做(me);
     if (r.ok) {
       const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } }));
@@ -1302,7 +1302,7 @@ export async function 加项目组员(projectId: string, userId: string, roleId?
     if (!(await 开着())) return 没开;
     const r = await 加组员(me, projectId, userId, roleId);
     if (r.ok) {
-      const 邀请 = 企业版() && userId !== me.id && !r.批申请于;
+      const 邀请 = 有规矩("项目") && userId !== me.id && !r.批申请于;
       if (r.批申请于) {
         // 负责人拉申请人 = 批准入组申请：留痕、通知同批申请一样发「通过了」，不发「邀请」
         await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: projectId, summary: `批准${await 组员说法(projectId, userId)}加入` });
@@ -1323,7 +1323,7 @@ export async function 回项目邀请(memberId: string, 同意: boolean) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return { ok: false as const, error: "项目组邀请是企业版的功能" };
+    if (!有规矩("项目")) return { ok: false as const, error: "项目组邀请是企业版的功能" };
     const r = await 回邀请(me, memberId, 同意 === true);
     if (r.ok && r.projectId) {
       await 邀请办结(r.projectId, me.id);
@@ -1443,7 +1443,7 @@ export async function 改组织规则(改: 规则改动, 看到的?: 看到的�
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return { ok: false as const, error: "组织规则是企业版的功能" };
+    if (!有规矩("项目")) return { ok: false as const, error: "组织规则是企业版的功能" };
     const 挡 = await 挡组织规则(me, 改);
     if (挡) return { ok: false as const, error: 挡 };
     const 存了 = await 合着存组织规则(await 算规则参(me, 改, 看到的));
@@ -1466,7 +1466,7 @@ export async function 预览超时回收(改: 规则改动, 看到的?: 看到�
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return { ok: false as const, error: "组织规则是企业版的功能" };
+    if (!有规矩("项目")) return { ok: false as const, error: "组织规则是企业版的功能" };
     const 挡 = await 挡组织规则(me, 改);
     if (挡) return { ok: false as const, error: 挡 };
     const 算 = await 试算组织规则(await 算规则参(me, 改, 看到的));
@@ -1484,7 +1484,7 @@ export async function 预览客户回收(改: 规则改动) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return { ok: false as const, error: "组织规则是企业版的功能" };
+    if (!有规矩("项目")) return { ok: false as const, error: "组织规则是企业版的功能" };
     if (改?.三态 === undefined) return { ok: false as const, error: "没有要改的客户回收设置" };
     const 挡 = await 挡组织规则(me, 改);
     if (挡) return { ok: false as const, error: 挡 };
@@ -1519,7 +1519,7 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return { ok: false as const, error: "在项目上记沟通是企业版的功能，请去客户页记" };
+    if (!有规矩("项目")) return { ok: false as const, error: "在项目上记沟通是企业版的功能，请去客户页记" };
     const 别家 = await 记到别家挡(projectId, 客户页); if (别家) return { ok: false as const, error: 别家 };
     /*
       无意义沟通不能保存（F-052，开关默认开）：判为无意义整条不存、卡点也不发（lib/enterprise/meaningless-follow.ts）。
@@ -1598,7 +1598,7 @@ export type 项目沟通须知结果 =
 export async function 项目沟通须知(projectId: string): Promise<项目沟通须知结果> {
   try {
     const me = await requireUser();
-    if (!(await 开着()) || !企业版() || typeof projectId !== "string" || !projectId) return { ok: true, 能记: false };
+    if (!(await 开着()) || !有规矩("项目") || typeof projectId !== "string" || !projectId) return { ok: true, 能记: false };
     const 取 = () => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, ownerId: true, pooledAt: true, awaitAssignAt: true, phase: true, node: true, result: true, nextStepAt: true, nextStepText: true, createdAt: true, customerId: true, contactId: true, bizLine: true, source: true } });
     // 客户负责人不一定看得到别人负责的项目（企业版项目不跟客户走）：限定层没给的只认交付结清的（售后回访，下面再核人），同 记项目沟通
     const p = (await 取()) ?? await 看全部(取).then((x) => (x && 是交付(x.result) ? x : null));
@@ -1661,7 +1661,7 @@ async function 项目上的沟通(projectId: string, followUpId: string, 本人?
   if (!c) return { ok: false as const, error: "这位客户已经不在了，刷新看看" };
   const 只读档 = await 只读客户(defaultClient, c);
   // 改（给了 本人）：自己 30 分钟内记的这条，客户对我只读（项目组员）也先放过去，saveFollowUp 里 本人限时改挡 再核（11-19）
-  const 我记 = 本人 && 企业版() ? 本人 : null; if (只读档 === "全" && !(我记 && 本人限时可改of(我记, f))) return { ok: false as const, error: 我记 && (await 本人过时了(我记, f)) ? 本人改沟通过时话 : await 只读话(defaultClient) };
+  const 我记 = 本人 && 有规矩("项目") ? 本人 : null; if (只读档 === "全" && !(我记 && 本人限时可改of(我记, f))) return { ok: false as const, error: 我记 && (await 本人过时了(我记, f)) ? 本人改沟通过时话 : await 只读话(defaultClient) };
   if (只读档 === "加跟进") return { ok: false as const, error: "这是同事的客户：只能新加沟通，改、删已有的请找负责人" };
   return { ok: true as const, f };
 }
@@ -1687,7 +1687,7 @@ export async function 改项目沟通(projectId: string, followUpId: string, inp
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return { ok: false as const, error: "在项目上改沟通是企业版的功能，请去客户页改" };
+    if (!有规矩("项目")) return { ok: false as const, error: "在项目上改沟通是企业版的功能，请去客户页改" };
     if (!input || typeof input !== "object") return { ok: false as const, error: "沟通信息格式不正确" };
     await 视图写拦("FollowUp.update"); const 查 = await 项目上的沟通(projectId, followUpId, me); // 切换视图先说只读，不去认这条在不在（T-0821）
     if (!查.ok) return 查;
@@ -1755,7 +1755,7 @@ export async function 改项目下一步时间(projectId: string, 新墙钟: str
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return { ok: false, error: "改项目下一步时间是企业版的功能" };
+    if (!有规矩("项目")) return { ok: false, error: "改项目下一步时间是企业版的功能" };
     if (typeof projectId !== "string" || !projectId) return { ok: false, error: "这个项目已经不在了，刷新看看" };
     const 新 = 北京墙钟转时刻(新墙钟);
     if (!新) return { ok: false, error: "下一步时间格式不对，请选日期和时刻" };
@@ -1799,7 +1799,7 @@ export async function 删项目沟通(projectId: string, followUpId: string) {
   try {
     await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return { ok: false as const, error: "在项目上删沟通是企业版的功能，请去客户页删" };
+    if (!有规矩("项目")) return { ok: false as const, error: "在项目上删沟通是企业版的功能，请去客户页删" };
     await 视图写拦("FollowUp.update"); const 查 = await 项目上的沟通(projectId, followUpId);
     if (!查.ok) return 查;
     const r = await deleteFollowUp(followUpId, 查.f.customerId);
@@ -1819,7 +1819,7 @@ export async function 读项目客户上一条(projectId: string, 内容: string
     if (typeof projectId !== "string" || !projectId) return { ok: false, error: "要记哪个项目？" };
     const 取 = () => prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true, result: true } });
     // 客户负责人看不到自己客户名下别人负责的交付结清项目（限定层）：没给的再按 id 取全、只认交付结清的，同 记项目沟通（售后回访）
-    const p = (await 取()) ?? (企业版() ? await 看全部(取).then((x) => (x && 是交付(x.result) ? x : null)) : null);
+    const p = (await 取()) ?? (有规矩("项目") ? await 看全部(取).then((x) => (x && 是交付(x.result) ? x : null)) : null);
     if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
     return await 读客户复制上一条(me, p.customerId, 内容, projectId);
   } catch (e) { return 不在了(e); }

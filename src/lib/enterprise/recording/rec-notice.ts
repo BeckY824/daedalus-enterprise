@@ -1,7 +1,7 @@
 /** 企业版录音点评 · 系统把项目收进公海时给录音的人发通知（超时回收、到期自动进公海、重复咨询收回；T-0889） */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Prisma } from "@/generated/prisma";
-import { 企业版 } from "../switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { defaultClient } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -48,7 +48,7 @@ export async function 人退回录音通知(操作人: string, projectIds: reado
   const 攒 = 攒着.getStore();
   if (攒) { 攒.set(操作人, new Set([...(攒.get(操作人) ?? []), ...projectIds])); return; }
   try {
-    if (!企业版() || !projectIds.length) return;
+    if (!有规矩("教练") || !projectIds.length) return;
     const 录 = await 分段查([...projectIds], (段) => defaultClient.entCoachRecording.findMany({ where: { projectId: { in: 段 }, authorId: { not: 操作人 }, heldStatus: { not: null }, audioPurgedAt: null }, select: { id: true, authorId: true, projectId: true, deletedAt: true } }));
     if (!录.length) return;
     const 项目 = new Map((await 看全部(() => 分段查([...new Set(录.map((r) => r.projectId))], (段) => defaultClient.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, pooledAt: true, customer: { select: { pool: { select: { customerId: true } } } } } })))).map((p) => [p.id, p]));

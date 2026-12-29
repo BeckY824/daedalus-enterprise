@@ -18,7 +18,7 @@
 import { 项目口 } from "@/packs/project-steps";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 直属上级of, 是系统管理员of, type 组织 } from "./org-core";
 import { 是系统管理员, type 谁 } from "./permissions";
 import { 找审批人 } from "./release-cap";
@@ -65,7 +65,7 @@ export const 话 = {
 } as const;
 
 /** 只在企业版可用（不是企业版 org 也是空） */
-const 能用 = (org: 组织 | null): org is 组织 => !!org && 企业版();
+const 能用 = (org: 组织 | null): org is 组织 => !!org && 有规矩("移交");
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 

@@ -6,7 +6,7 @@ import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult, 撤销凭据 } from "@/app/(app)/dashboard/apply";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import type { 记下的卡 } from "./ai-card-once";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 给人看的错 } from "@/lib/action-error";
 import { 记的还在, 补发卡点, 记过删了话, 记过改了话, 补分配, 项目在我名下 } from "./ai-card-after";
 
@@ -50,7 +50,7 @@ export async function 已记下(me: Awaited<ReturnType<typeof requireUser>>, p: 
   const 记话 = 上.摘要 === 摘要 ? "已记下" : 改了话;
   const 话 = 补 ? `${记话}；${补}` : 记话;
   // 第一次的回包丢了，名片原图还在页面里：带上去处让卡补传（传过的已从内存取走，不会重；传不上卡上会说）。T-1369
-  const 附件去处 = p.kind !== "add_lead" ? undefined : 上.联系人 ? { contactId: 上.联系人 } : 上.种类 === "线索" && 企业版() ? { leadId: 上.记录 } : undefined;
+  const 附件去处 = p.kind !== "add_lead" ? undefined : 上.联系人 ? { contactId: 上.联系人 } : 上.种类 === "线索" && 有规矩("麦麦") ? { leadId: 上.记录 } : undefined;
   return { ok: true, message: 话, 结果话: 话, ...(补 ? { 提示: 补 } : {}), ...(上.撤销 ? { 撤销: 上.撤销 as 撤销凭据 } : {}), ...(项目 ? { 项目 } : {}), ...(附件去处 ? { 附件去处 } : {}), ...(await 查看直达(me, p, 项目).catch(() => ({}))) };
 }
 

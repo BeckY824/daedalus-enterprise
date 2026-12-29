@@ -14,7 +14,7 @@
  *   - AI 只能查（agent/query.ts 项目.已开票），不能代勾；导入不开这一列；不做批量勾
  */
 import { 查完再写 } from "@/lib/check-then-write";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能标已开票, 可标已开票的人, 在财务名单, 取消已开票不给, type 谁 } from "@/lib/enterprise/permissions";
@@ -60,7 +60,7 @@ const 时刻字 = (d: Date) => fmtDateTime(d);
  * 改项目和写操作日志在同一个事务里：日志没写上整笔回滚（留痕是客户要的「进台账」，不能只改不记）
  */
 export async function 勾已开票(me: 谁 & { name: string }, projectId: string, 勾: boolean, 现在: Date = new Date(), 全部订单 = false, 恢复 = false): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "已开票只在企业版有" };
+  if (!有规矩("财务")) return { ok: false, error: "已开票只在企业版有" };
   // 去勾选（金额第二刀 D）开着：已开票改按已开票金额算，不再有勾 / 取消；旧列不写
   if (开票按金额开着()) return { ok: false, error: "已开票状态现在按已开票金额算，不再勾选；请填已开票金额" };
   await 视图写拦("Project.invoice");

@@ -7,7 +7,7 @@
  * 只收 tx，不自己开事务。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 作废补位 } from "@/lib/enterprise/invalid-makeup";
 import { 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
@@ -74,7 +74,7 @@ export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项�
   // 项目离开潜客培育：判 MQL 不合格时系统自动建、还没完成的培育计划一起撤（E-396）
   // 在潜客培育上终止进程（落线索流失等结局，节点不动）也算：项目不会再培育了（E-396 客户口径）。撤销条 / 撤销不恢复计划
   let 撤了 = 0;
-  const 企 = 企业版();
+  const 企 = 有规矩("项目");
   if (企 && (离开了潜客培育(从.node, 到.node) || (!!到.result && 从.result !== 到.result && 在潜客培育(到.node)))) 撤了 = await 步("撤培育计划", () => 撤培育计划(tx, 入.操作人, projectId));
   // 判无效的线索被恢复（线索流失 → 回到进行中）：判无效时记的待补没用掉的作废（invalid-makeup.ts，11-20），已用掉的不回收
   if (企 && 从.result === "线索流失" && 到.result !== "线索流失") await 步("作废补位", () => 作废补位(tx, projectId));
@@ -129,7 +129,7 @@ export async function 批量改项目节点(tx: Pick<Prisma.TransactionClient, "
     })),
   });
   // 离开潜客培育：判 MQL 不合格自动建的培育计划一起撤（E-396）
-  if (企业版() && 离开了潜客培育(从.node, 到节点)) for (const projectId of ids) await 撤培育计划(tx, { id: 操作人 }, projectId);
+  if (有规矩("项目") && 离开了潜客培育(从.node, 到节点)) for (const projectId of ids) await 撤培育计划(tx, { id: 操作人 }, projectId);
   // F-072：同上，节点往前推进才提醒各项目的点评人。调用方传的是整个事务（这里的类型只收窄到用到的几张表），没有教练主题表的桩跳过
   if (节点序号({ phase: 从.phase, node: 到节点 }, 企业版字典) > 节点序号(从, 企业版字典) && "entCoachTopic" in tx) {
     const full = tx as unknown as Prisma.TransactionClient;

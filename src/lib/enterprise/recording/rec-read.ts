@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { defaultClient } from "@/lib/prisma";
-import { 企业版 } from "../switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "../org";
 import { 能听原声, 格式类型, 是录音格式, 是录音编号 } from "./rec";
 import { 段文件, 录音根, 认录音文件, 文件大小, 删录音文件 } from "./rec-store";
@@ -64,7 +64,7 @@ export async function 取给转写(id: string): Promise<{ 文件: string; 类型
 
 /** 系统管理员删主题（PR6，coach-topic-db.ts 删主题 调）：这个主题的录音文件删掉、记 audioPurgedAt（行留着）。不看开关。回删了几条 */
 export async function 删主题的录音文件(topicId: string): Promise<number> {
-  if (!企业版() || !topicId) return 0;
+  if (!有规矩("教练") || !topicId) return 0;
   const 们 = await defaultClient.entCoachRecording.findMany({ where: { topicId, audioPurgedAt: null }, select: { id: true, createdAt: true } });
   let 数 = 0;
   for (const r of 们) {
