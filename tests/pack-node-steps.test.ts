@@ -4,8 +4,9 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const 记 = vi.hoisted(() => ({ 调: [] as string[], 炸: "", 提成前: { 算定于: new Date(0), 线下结清于: null }, 收到: null as unknown }));
-const 假 = vi.hoisted(() => (名: string) => vi.fn(async () => { 记.调.push(名); if (记.炸 === 名) throw new Error(`炸在${名}`); }));
+const 记 = vi.hoisted(() => ({ 调: [] as string[], 炸: "", 提成前: { 算定于: new Date(0), 线下结清于: null }, 收到: null as unknown, 参: {} as Record<string, unknown[]>, 步名: [] as string[] }));
+const 假 = vi.hoisted(() => (名: string) => vi.fn(async (...参: unknown[]) => { 记.参[名] = 参; 记.调.push(名); if (记.炸 === 名) throw new Error(`炸在${名}`); }));
+vi.mock("@/lib/project/step-timing", () => ({ 计步: (名: string, _id: string, 做: () => unknown) => { 记.步名.push(名.replace("改项目节点·", "")); return 做(); } }));
 vi.mock("@/lib/project/commission-db", () => ({ 节点变了的提成: 假("提成") }));
 vi.mock("@/lib/project/commission-import-skip", () => ({ 导入进订单记号: "导入进订单" }));
 vi.mock("@/lib/project/finance-board/cancel-revert", () => ({ 改回清取消: 假("清平台取消") }));
@@ -38,7 +39,7 @@ const 走 = async (l: 节点走动料, 装?: () => boolean) => {
   return 名们;
 };
 
-beforeEach(() => { 记.调 = []; 记.炸 = ""; 记.收到 = null; });
+beforeEach(() => { 记.调 = []; 记.炸 = ""; 记.收到 = null; 记.参 = {}; 记.步名 = []; });
 
 describe("节点走动插口", () => {
   it("丢单改成别的结局、改回进行中：步的次序和改前一样", async () => {
@@ -82,5 +83,42 @@ describe("改项目节点里某一步抛错", () => {
     }))).rejects.toThrow("炸在问参考底价");
     expect((await raw.project.findUniqueOrThrow({ where: { id: 项.id } })).node).toBe("签订合同");
     expect(await raw.projectNodeLog.count({ where: { projectId: 项.id } })).toBe(0);
+  });
+});
+
+describe("改项目节点走一整趟", () => {
+  it("底座步和财务步合起来的次序不变；五个开关和「原已取消」传到了财务函数", async () => {
+    vi.stubEnv("CRM_ENTERPRISE", "1");
+    await resetDb();
+    const 人 = await raw.user.create({ data: { email: "jia", name: "甲", title: "", role: "SALES", password: "x" } });
+    const 客 = await raw.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 人.id } });
+    const 项 = await raw.project.create({ data: { name: "项目甲", customerId: 客.id, ownerId: 人.id, creatorId: 人.id, phase: "商机", node: "潜客培育" } });
+    type 点 = { phase: string; node: string; result: string | null };
+    const 走一趟 = async (从: 点, 到: 点, 开关: object = {}) => {
+      记.步名 = []; 记.参 = {};
+      await raw.$transaction((tx) => 改项目节点(tx, {
+        projectId: 项.id, 从, 到, 操作人: 人, 另写: {}, 留痕: { userId: 人.id }, 状态重算: { 开: true, 客户ids: [客.id] }, ...开关,
+      }));
+      return 记.步名;
+    };
+    const 培育: 点 = { phase: "商机", node: "潜客培育", result: null }, 流失: 点 = { ...培育, result: "线索流失" };
+    const 签: 点 = { phase: "商机", node: "签订合同", result: null }, 产: 点 = { phase: "订单", node: "生产备货", result: null };
+
+    expect(await 走一趟(培育, 流失, { 点出来的: true })).toEqual([]);
+    expect(记.参["财务待办"][6 - 1]).toBe(true);
+    expect(记.参["叫停发货"][2]).toBe(false);
+    expect(await 走一趟(流失, 培育)).toEqual([]);
+    expect(记.参["财务待办"][5]).toBe(false);
+    expect(await 走一趟(签, 产, { 导入不固定: true, 补底价不发本人: true })).toEqual([]);
+    expect(记.参["提成"][6]).toMatchObject({ 不固定: true, 不发本人: true });
+    expect(记.调).toContain("发货建单");
+    记.调 = [];
+    await 走一趟(签, 产, { 不建发货单: true, 不登记汇率: true });
+    expect(记.参["提成"][6]).toMatchObject({ 不固定: undefined, 不发本人: undefined });
+    expect(记.参["发货建单"]).toBeUndefined();
+    expect(记.参["登记赢单汇率"]).toBeUndefined();
+    await 走一趟({ ...签, result: "丢单" }, { ...签, result: "异常状态" });
+    expect(记.参["叫停发货"][2]).toBe(true);
+    vi.unstubAllEnvs();
   });
 });

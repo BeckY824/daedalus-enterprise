@@ -7,7 +7,7 @@
  * 找人找项目都走带团队范围的 prisma（看不到的找不到）；公海里同事客户的项目不露客户名（和 list_projects 一个规矩）。
  * 找到不止一个不猜：全放进 候选，人在卡上挑。
  */
-import { 能力 } from "@/lib/capability"; import { 金额遮的项目ids } from "@/lib/project/amount-mask"; import { 包口 } from "@/packs/agent-slots";
+import { 能力 } from "@/lib/capability"; import { 金额遮的项目ids } from "@/lib/project/amount-mask"; import { 端口 } from "@/packs/agent-ports";
 import type { Tool, ToolContext, ToolResult } from "./tools";
 import { 认英文键 } from "./arg-keys"; import { 删除原因原话 } from "./delete-reason"; import { 删除申请开着 } from "../enterprise/delete-request-core"; import { 是系统管理员 } from "../enterprise/permissions";
 import { prisma } from "../prisma";
@@ -149,7 +149,7 @@ async function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客: { id: string; 
   if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } }; if (r.proposal.kind === "project_followup" && str(args.下一步时间) && 卡上实情(r.proposal).还缺.includes("下一步时间")) 补话 += 默认已过话;
   const 签 = await 签出卡负责(ctx.userId, [args.projectId, args.targetId, ...候.flatMap((c) => [c.id, c.补?.projectId])], kind === "contact_update" || kind === "customer_delete" ? [客户.id, ...候.map((c) => c.补?.customerId)] : []); // 先签好再摆卡：签名查库出错时不留半张
   记.add(键); 出过.set(ctx.proposals, 记);
-  ctx.proposals.push({ ...r.proposal, ...(现值 ? { 现值: 打现值(现值, 认) } : {}), ...(kind === "lead_verify" && args.步 === "销售认领" && args.targetId ? { 录音: await 包口.将收起的录音数([str(args.targetId)]) } : {}), ...(kind === "customer_delete" && args.targetId ? { 录音: await 包口.删客户录音数([客户.id]) } : {}), ...(kind === "customer_delete" && 删除申请开着() && !是系统管理员({ id: ctx.userId }, await 权限组织()) ? { 走申请: true } : {}), ...签 });
+  ctx.proposals.push({ ...r.proposal, ...(现值 ? { 现值: 打现值(现值, 认) } : {}), ...(kind === "lead_verify" && args.步 === "销售认领" && args.targetId ? { 录音: await 端口.将收起的录音数([str(args.targetId)]) } : {}), ...(kind === "customer_delete" && args.targetId ? { 录音: await 端口.删客户录音数([客户.id]) } : {}), ...(kind === "customer_delete" && 删除申请开着() && !是系统管理员({ id: ctx.userId }, await 权限组织()) ? { 走申请: true } : {}), ...签 });
   const { 还缺: miss, 话: 实情话 } = 卡上实情(r.proposal as 项目卡); // 模型只看得到 data：填了什么、还缺什么得写在 note 里，不然它自己编
   const 挑 = 候.length ? `找到 ${候.length} 个，卡上让人挑` : "";
   /*
@@ -398,7 +398,7 @@ export const 项目写工具: Tool[] = ([
       }
       return 出卡(ctx, "lead_verify", { id: "", name: "" }, {
         ...共, targetId: "", targetName: "", 步: "",
-        候选: await Promise.all(候们.map(async (c): Promise<候选> => ({ id: c.id, 名: c.名, 说明: c.我能 ? c.说明 : `${c.说明}（你现在不能做这一步）`, 补: { ...c.客户, projectId: c.id, 步: c.步, ...(c.步 === "销售认领" ? { 录音: await 包口.将收起的录音数([c.id]) } : {}) } }))),
+        候选: await Promise.all(候们.map(async (c): Promise<候选> => ({ id: c.id, 名: c.名, 说明: c.我能 ? c.说明 : `${c.说明}（你现在不能做这一步）`, 补: { ...c.客户, projectId: c.id, 步: c.步, ...(c.步 === "销售认领" ? { 录音: await 端口.将收起的录音数([c.id]) } : {}) } }))),
       });
     },
   },
@@ -466,7 +466,7 @@ export const 项目写工具: Tool[] = ([
       }
       return 出卡(ctx, "customer_delete", { id: "", name: "" }, {
         targetId: "", targetName: "", reason: a.reason, ...因.带,
-        候选: await Promise.all(前.map(async (c): Promise<候选> => ({ id: c.id, 名: 叫of(c), 说明: `${c._count.projects} 个项目`, 补: { customerId: c.id, customerName: 叫of(c), 录音: await 包口.删客户录音数([c.id]) } }))),
+        候选: await Promise.all(前.map(async (c): Promise<候选> => ({ id: c.id, 名: 叫of(c), 说明: `${c._count.projects} 个项目`, 补: { customerId: c.id, customerName: 叫of(c), 录音: await 端口.删客户录音数([c.id]) } }))),
       });
     },
   },

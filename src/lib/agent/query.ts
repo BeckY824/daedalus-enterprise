@@ -1,5 +1,5 @@
 import { 分片 } from "@/lib/sql-chunk"; import { 认名称条件, 各关联, 项目下的客户关联 } from "./name-conditions";
-import { 包口 } from "@/packs/agent-slots";
+import { 端口 } from "@/packs/agent-ports";
 import { 隐底价开着 } from "@/lib/project/settle-pick-switch";
 import { 非历史创建人账号 } from "@/lib/pool";
 import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-exception";
@@ -438,7 +438,7 @@ export function 查询表(表: 表名, b?: BusinessConfig): { 模型: string; �
     const { 底价: _底价, 定格底价: _定格底价, 基础提成比例: _基础, 溢价提成比例: _溢价, 溢价分档: _分档, 结算金额提成比例: _结算比例, ...除底价 } = 表们.提成.字段;
     return { ...表们.提成, 字段: 除底价 };
   }
-  if (表 !== "客户") return 表 === "项目" ? { ...original, 字段: 包口.项目字段按开票开关(original.字段) } : original;
+  if (表 !== "客户") return 表 === "项目" ? { ...original, 字段: 端口.项目字段按开票开关(original.字段) } : original;
   // 企业版客户没有电话（E-260，客户「客户没有电话这一说法」）：客户表不开「电话」，号码都在联系人表上（认字段 另给一句指路）
   const { 电话: _电话, ...除电话 } = 表们.客户.字段;
   const 开的: Record<string, 字段> = 企 ? 除电话 : 表们.客户.字段;
@@ -1025,7 +1025,7 @@ function 条件成where(表: 表名, c: 条件, b?: BusinessConfig, 映射?: 名
       return { [列]: { contains: v } };
     }
     case "等于":
-      return 列 === "invoicedAmount" && Number(c.值) === 0 ? 包口.开票条件().没开(映射?.开票清零) : { [列]: c.值 }; // 等于 0 = 没开过票，和开票页同一把尺
+      return 列 === "invoicedAmount" && Number(c.值) === 0 ? 端口.开票条件().没开(映射?.开票清零) : { [列]: c.值 }; // 等于 0 = 没开过票，和开票页同一把尺
     case "不等于":
       return { [列]: { not: c.值 } };
     case "属于":

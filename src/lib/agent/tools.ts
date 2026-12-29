@@ -823,11 +823,12 @@ export const TOOLS: Tool[] = [
         T-0642：企业版只用项目时合同表是空的（c2 实测各渠道都是 0），签约额和 query_metric 同一个取数函数（channel-signed.ts → runQuery 按项目签约口径、按渠道分组）；
         两位小数、按币种分开、遮金额 / 异常状态 / 起算日都跟 query_metric 一样。别的版本照旧按合同表。
       */
-      const 项目签约 = (await 企业版只用项目()) ? await 包口.渠道签约(ctx.b, ctx.userId) : null;
-      const 渠道签约额 = (id: string) => (项目签约 ? 币额文字(项目签约.get(id)) : 汇总[id].chainMoney.length ? 合计文字(汇总[id].chainMoney) : 0);
+      const 只项目 = await 企业版只用项目(), 项目签约 = 只项目 ? await 包口.渠道签约(ctx.b, ctx.userId) : null;
+      const 看不到签约 = 只项目 && !项目签约 ? "这家没装渠道，看不到各渠道签约额（不是 0）" : null; if (看不到签约 && 排序 === "签约额") return { summary: 看不到签约, data: { error: 看不到签约 } };
+      const 渠道签约额 = (id: string) => (看不到签约 ?? (项目签约 ? 币额文字(项目签约.get(id)) : 汇总[id].chainMoney.length ? 合计文字(汇总[id].chainMoney) : 0));
       const 签约排序数 = (id: string) => (项目签约 ? 币额排序数(项目签约.get(id)) : 汇总[id].chainAmount);
       const 总数 = 排序 ? rows.length : await prisma.channel.count({ where });
-      const 有签约数 = 排序 ? (项目签约 ? rows.filter((c) => 项目签约.has(c.id)).length : rows.filter((c) => 汇总[c.id].chainMoney.length).length) : 项目签约 ? (await prisma.channel.findMany({ where, select: { id: true } })).filter((c) => 项目签约.has(c.id)).length : null;
+      const 有签约数 = 看不到签约 ? null : 排序 ? (项目签约 ? rows.filter((c) => 项目签约.has(c.id)).length : rows.filter((c) => 汇总[c.id].chainMoney.length).length) : 项目签约 ? (await prisma.channel.findMany({ where, select: { id: true } })).filter((c) => 项目签约.has(c.id)).length : null;
       if (排序) {
         const 值 = (c: (typeof rows)[number]) => (渠道不进分组统计(c) ? -1 : 排序 === "签约额" ? 签约排序数(c.id) : 汇总[c.id].chainCustomers);
         rows.sort((a, b) => 值(b) - 值(a));
@@ -836,8 +837,9 @@ export const TOOLS: Tool[] = [
       // 合计行：签约额同上面各行（项目模式吃项目签约表，和 query_metric contract_amount 同数）；说明里的 N 是实际合进去的个数
       const 参与们 = rows.filter((c) => !渠道不进分组统计(c));
       const 合计行们 = [渠道合计行(参与们.map((c) => ({ 直接带来: 汇总[c.id].directCustomers, 连转介绍一共: 汇总[c.id].chainCustomers, 币种合计: 项目签约 ? 项目签约.get(c.id) ?? [] : 汇总[c.id].chainMoney })), 总数 > rows.length ? { 前: rows.length, 共: 总数, 历史: rows.length - 参与们.length } : null)].filter((x) => x !== null);
+      if (看不到签约) for (const 行 of 合计行们) if (行) 行.这条链的签约额 = 看不到签约;
       return {
-        summary: `${rows.length} 个渠道${总数 > rows.length ? `（共 ${总数} 个，${排序 ? `按${排序}排的前 ${rows.length} 个` : "这里只列最近建档的 50 个；问「哪个渠道签约 / 客户最多」必须传 sortBy=签约额 或 客户数，不然会漏"}）` : ""}${有签约数 === null ? "" : `；有签约的渠道共 ${有签约数} 个`}${项目签约 && (await 开AI口(ctx.userId)).收着 ? `。${别线项目不算说明}` : ""}`,
+        summary: `${rows.length} 个渠道${总数 > rows.length ? `（共 ${总数} 个，${排序 ? `按${排序}排的前 ${rows.length} 个` : "这里只列最近建档的 50 个；问「哪个渠道签约 / 客户最多」必须传 sortBy=签约额 或 客户数，不然会漏"}）` : ""}${有签约数 === null ? "" : `；有签约的渠道共 ${有签约数} 个`}${项目签约 && (await 开AI口(ctx.userId)).收着 ? `。${别线项目不算说明}` : ""}${看不到签约 ? `。${看不到签约}` : ""}`,
         data: [...rows.map((c) => 渠道不进分组统计(c)
           // 历史渠道（E-1186）：只承载历史客户，不给客户数 / 签约额、不参与排名
           ? 记客户({ 名称: c.name, 渠道负责人: c.channelOwner?.name ?? "未指定", 备注: "历史专用：不统计客户数和签约额，不参与渠道排名", 电话: 号(c.phone ?? null), 状态: 渠道启用(c) ? "在用" : "已停用", 历史专用: true }, c.id)
@@ -1391,7 +1393,7 @@ export const TOOLS: Tool[] = [
       // 回款、线索验证、提成这几张表手动收到「看得到的项目」上，提成再按 能看提成 过；还没固定的另附一段说清卡在哪（T-0756，commission-unfixed.ts）
       let 没算出来: 没算出来说明 | null = null, 本人提成: 本人提成说明 | null = null, 看提成: string[] | null = null; const 漏 = await 漏带名字(规格, ctx, 口, !!页); if (漏) return 漏;
       if (["项目回款", "线索验证", "提成", "提成分配"].includes(规格.表)) {
-        const 圈 = await 包口.钱表收到项目(ctx.userId, 规格.表 === "提成" || 规格.表 === "提成分配"); if (圈.拒) return { summary: 圈.拒, data: { error: 圈.拒 } };
+        const 圈 = await 包口.钱表收到项目(ctx.userId, 规格.表 === "提成" || 规格.表 === "提成分配", 规格.表 === "项目回款"); if (圈.拒) return { summary: 圈.拒, data: { error: 圈.拒 } };
         没算出来 = await 包口.没算出来的提成(ctx.userId, 圈.看得到提成, compiled.where, !!规格.关联, { AND: [...(仅创.size ? [{ NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] : []), 口.项目()] });
         if (规格.表 === "提成" || 规格.表 === "提成分配") 看提成 = 圈.看得到提成; if (规格.表 === "提成分配" && 圈.不在快照) where = { AND: [where, { NOT: { OR: 圈.不在快照 } }] };
         const 圈到 = 规格.表 === "线索验证" ? await 圈里有验证的(圈.ids, 规格.条件.some((c) => c.运算 !== "为空" && 认字段("线索验证", c.字段, ctx.b).列 === "pending")) : 圈.ids && { projectId: { in: 圈.ids } }; if (圈到) where = { AND: [where, 圈到] }; // 问待谁处理的和页面同一把判断（T-0897）
