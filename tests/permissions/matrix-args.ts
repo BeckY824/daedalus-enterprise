@@ -246,7 +246,7 @@ export const 入参表: Record<string, 入参条目> = {
       { name: "离职交接别线上级发起", args: [离职交接夹具.别线.id, "测试原因"] },
     ],
   },
-  "app/(app)/customers/handover-gone-actions.ts#最近移交结局": () => [],
+  "动作 app/(app)/customers/handover-gone-actions.ts#最近移交结局": [],
   [`${H}撤回交接`]: {
     cases: [
       { name: "本人发起的申请移交", args: [交接夹具.id] },
