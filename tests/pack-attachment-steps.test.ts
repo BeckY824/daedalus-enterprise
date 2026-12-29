@@ -42,7 +42,7 @@ describe("装着时", () => {
       h[n].mockReturnValue(n);
       const 回 = await 口[n]("甲", "乙", "丙");
       expect(回, n).toBe(n === "删验收报告行" ? undefined : n);
-      expect(h[n].mock.calls[0].slice(0, 2), n).toEqual(["甲", "乙"]);
+      expect(h[n].mock.calls[0].slice(0, 2), n).toEqual(n === "凭证所在" ? ["甲"] : ["甲", "乙"]);
     }
   });
   it("错误原样抛", async () => {
