@@ -9,6 +9,8 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import 基线们 from "./block-boundary-baseline.json";
+import 包基线们 from "./pack-boundary-baseline.json";
+import 归属表 from "./pack-map.json";
 
 const 基线: Record<string, number> = 基线们;
 
@@ -25,17 +27,54 @@ export function 归块(p: string): string {
   return q.length > 2 ? q[1] : "(根)";
 }
 
+/** 一处引用 = [引的文件, 被引的 src/ 路径（照写的，可能不带扩展名）] */
+function 引用(们: readonly 文件[]): [string, string][] {
+  return 们.flatMap(({ 路径, 正文 }) =>
+    [...正文.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']([^"']+)["']/g)].flatMap((m): [string, string][] => {
+      const 到 = m[1].startsWith("@/") ? `src/${m[1].slice(2)}` : m[1].startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(路径), m[1])) : null;
+      return 到?.startsWith("src/") ? [[路径, 到]] : [];
+    }),
+  );
+}
+
+type 包表 = Record<string, { 匹配: string[]; 除外: string[] }>;
+
+/** 文件归哪几个包；匹配、除外写的是 src 下路径的前缀或整条路径。空 = 底座（src/app、src/components 下的算装配） */
+export function 归包(p: string, 表: 包表): string[] {
+  const q = p.slice("src/".length);
+  return Object.keys(表).filter((n) => 表[n].匹配.some((x) => q.startsWith(x)) && !表[n].除外.some((x) => q.startsWith(x)));
+}
+
+/** 表和代码对不上的：匹配、除外里没有对应文件的条目，和同时归两个包的文件 */
+export function 表的错(路径们: readonly string[], 表: 包表): string[] {
+  const 空的 = Object.entries(表).flatMap(([n, v]) =>
+    [...v.匹配, ...v.除外].filter((x) => !路径们.some((p) => p.startsWith(`src/${x}`))).map((x) => `${n}：没有 src/${x}`),
+  );
+  const 重的 = 路径们.filter((p) => 归包(p, 表).length > 1).map((p) => `${p}：同时归 ${归包(p, 表).join("、")}`);
+  return [...空的, ...重的];
+}
+
+/** 「底座 → 包」「包 → 别的包」各几处。装配层引包、包引底座不算 */
+export function 越包(们: readonly 文件[], 表: 包表): Record<string, number> {
+  const 有 = new Set(们.map((x) => x.路径));
+  const 数 = new Map<string, number>();
+  for (const [路径, 到] of 引用(们)) {
+    const 实 = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].map((e) => 到 + e).find((p) => 有.has(p));
+    const 它 = 实 && 归包(实, 表)[0];
+    if (!它) continue;
+    const 我 = 归包(路径, 表)[0] ?? (/^src\/(app|components)\//.test(路径) ? null : "底座");
+    if (我 && 我 !== 它) 数.set(`${我} → ${它}`, (数.get(`${我} → ${它}`) ?? 0) + 1);
+  }
+  return Object.fromEntries([...数].sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
 /** 每对互相引用的块 → 引用少的那个方向有几处。只数 import … from、export … from、import("…") 里写死的路径 */
 export function 互相引用(们: readonly 文件[]): Record<string, number> {
   const 数 = new Map<string, number>();
-  for (const { 路径, 正文 } of 们) {
+  for (const [路径, 到] of 引用(们)) {
     const 我 = 归块(路径);
-    for (const m of 正文.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']([^"']+)["']/g)) {
-      const 到 = m[1].startsWith("@/") ? `src/${m[1].slice(2)}` : m[1].startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(路径), m[1])) : null;
-      if (!到?.startsWith("src/")) continue;
-      const 它 = 归块(目录们.has(到) ? `${到}/index` : 到);
-      if (它 !== 我) 数.set(`${我} → ${它}`, (数.get(`${我} → ${它}`) ?? 0) + 1);
-    }
+    const 它 = 归块(目录们.has(到) ? `${到}/index` : 到);
+    if (它 !== 我) 数.set(`${我} → ${它}`, (数.get(`${我} → ${它}`) ?? 0) + 1);
   }
   const 出: Record<string, number> = {};
   for (const [k, n] of 数) {
@@ -85,5 +124,47 @@ describe("块和块的界线", () => {
     expect(差({ x: 2 }, { x: 1 }).多了).toEqual(["x：1 → 2"]);
     expect(差({}, { x: 1 }).少了).toEqual(["x：1 → 0"]);
     expect(互相引用([f("src/lib/甲/a.ts", "@/lib/乙/b"), { 路径: "src/lib/乙/b.ts", 正文: 'const x = await import("@/lib/甲/a");' }])).toEqual({ "lib/乙 ↔ lib/甲": 1 });
+  });
+});
+
+describe("底座和包的界线（归属表 tests/pack-map.json）", () => {
+  it("归属表对得上代码；底座引包、包引别的包只减不增", () => {
+    const 们 = 全部("src");
+    expect(表的错(们.map((x) => x.路径), 归属表.包), "tests/pack-map.json 和代码对不上：文件搬走、改名要改表；一个文件只能归一个包").toEqual([]);
+    const 现 = 越包(们, 归属表.包);
+    if (process.env.BLOCK_BOUNDARY_WRITE === "1") return writeFileSync("tests/pack-boundary-baseline.json", JSON.stringify(现, null, 2) + "\n");
+    const d = 差(现, 包基线们);
+    expect(d.新的, "原来没有这个方向的引用：底座不引包、包不引别的包，把共用的那段挪到底座，或由装配层传进来").toEqual([]);
+    expect(d.多了, "这个方向的引用又多了").toEqual([]);
+    expect(d.少了, "拆掉了几处，跑一次 BLOCK_BOUNDARY_WRITE=1 把 tests/pack-boundary-baseline.json 调小").toEqual([]);
+  });
+
+  const 表: 包表 = { 甲: { 匹配: ["lib/甲/"], 除外: ["lib/甲/switch.ts"] }, 乙: { 匹配: ["lib/乙/", "app/乙/"], 除外: [] } };
+  const f = (路径: string, ...到: string[]): 文件 => ({ 路径, 正文: 到.map((x) => `import { a } from "${x}";`).join("\n") });
+  const 甲 = f("src/lib/甲/a.ts");
+  const 乙 = f("src/lib/乙/b.ts");
+  const 开关 = f("src/lib/甲/switch.ts");
+  const 全 = [甲.路径, 乙.路径, 开关.路径, "src/app/乙/page.tsx"];
+
+  it("甲包引乙包、底座单向引包，新增一处都红", () => {
+    const 包引包 = 越包([f(甲.路径, "@/lib/乙/b"), 乙], 表);
+    expect(差(包引包, {}).新的).toEqual(["甲 → 乙"]);
+    const 一处 = 越包([f("src/lib/底/c.ts", "../甲/a"), 甲], 表);
+    expect(差(一处, {}).新的).toEqual(["底座 → 甲"]);
+    const 两处 = 越包([f("src/lib/底/c.ts", "../甲/a", "@/lib/甲/a"), 甲], 表);
+    expect(差(两处, 一处).多了).toEqual(["底座 → 甲：1 → 2"]);
+  });
+
+  it("装配层引包、包引底座、底座引除外的开关，不算", () => {
+    const 装配 = [f("src/app/页/page.tsx", "@/lib/甲/a"), f("src/components/壳.tsx", "@/lib/乙/b"), 甲, 乙];
+    expect(越包(装配, 表)).toEqual({});
+    expect(越包([f(甲.路径, "@/lib/底/c"), f("src/lib/底/c.ts", "@/lib/甲/switch"), 开关], 表)).toEqual({});
+  });
+
+  it("少了没调小基线要红；表里写了没有的路径、一个文件归两个包也红", () => {
+    expect(差({}, { "底座 → 甲": 1 }).少了).toEqual(["底座 → 甲：1 → 0"]);
+    expect(表的错(全, 表)).toEqual([]);
+    expect(表的错(全, { ...表, 丙: { 匹配: ["lib/没有/"], 除外: [] } })).toEqual(["丙：没有 src/lib/没有/"]);
+    expect(表的错(全, { ...表, 丙: { 匹配: ["lib/甲/a.ts"], 除外: [] } })).toEqual(["src/lib/甲/a.ts：同时归 甲、丙"]);
   });
 });
