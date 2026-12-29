@@ -117,7 +117,7 @@ export type 建议价页 =
     };
 
 /** 看得到价 = 给负责人和财务看的，多说一句先选需求类型；看不到价的人不因为这句多出一张卡 */
-async function 没价话(projectId: string, result: string | null, 看得到价: boolean): Promise<{ 话?: string }> {
+export async function 没价话(projectId: string, result: string | null, 看得到价: boolean): Promise<{ 话?: string }> {
   const 情 = await 底价情况(projectId, prisma);
   if (情?.类 === "标品") return { 话: "标品不用填参考底价" };
   if (情?.历史) return result ? {} : { 话: "老项目，交付结清前由财务补上" };

@@ -41,7 +41,7 @@ import QuickInput from "./quick-input"; import { 打字把手 } from "./quick-ha
 import 本人另建 from "./OwnNotSame";
 import PoolSameNameEntry from "./PoolSameNameEntry";
 import { 并入企业查号, 并入联系人电话, 并进当前稿, 提交用稿, 取当前号们 } from "./wizard-merge-phone"; import { 跟名写稿, 跟全, 跟着客户名, 撤跟名, 待补全名, 重跟 } from "./wizard-name";
-import { 向导能选类型, 带进联系人, 号码类型叫法 } from "@/lib/enterprise/contact-format";
+import { 向导能选类型, 带进联系人, 号码类型叫法, 二次新建已转审批话 } from "@/lib/enterprise/contact-format";
 import { 每人最多号码, 内置号码种类, 号码上限, 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
 import { 线索号码种类 } from "@/lib/agent/proposals";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
@@ -441,6 +441,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   // 服务端拒绝对得上哪一格：红字写在那格下面（同点保存缺项的红字）、滚过去聚焦，不再只写在底栏上面；对不上的仍写底栏上面一行（1215A-25）。改任何一格就收
   const [格拒, set格拒] = useState<{ 格: 格; 话: string } | null>(null);
   // 保存时按邮箱 / 微信 / 阿里 ID 撞上同事客户（外贸模板）：错误下面摆同一个「申请挂靠」（F-060）
+  const [转审批号, set转审批号] = useState(""); // 转了二次新建审批的那个号（查过键）
   const [交错挂靠, set交错挂靠] = useState<撞号露出 | null>(null);
   /**
    * 建完的那句结果（自动分给谁 / 没分出去为什么 / 同号已写进现有项目），不弹顶部提示：写在底栏上面（role=status）。
@@ -651,7 +652,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 几位 = 能挑老客户 && !老客户 && 号查过 && 企查?.ok && 企查.状态 === "我的通讯录已有" ? 企查.撞?.名下 : undefined;
   // 手选的老客户不走判定（键照旧「保存」）
   const 态 = 判定表单({
-    查: 企查, 查过: 号查过, 查中, 号: d.phone, 老客户: 认出的, 只记现有, 领过: 领成话 || null, 放行: 号放行, 叫法: b.customer, 可挑: 能挑老客户,
+    查: 企查, 查过: 号查过, 查中, 号: d.phone, 老客户: 认出的, 只记现有, 领过: 领成话 || null, 放行: 号放行, 已转审批: 转审批号 === 查过键(d, 企业版), 叫法: b.customer, 可挑: 能挑老客户,
     只有名字: 能挑老客户 && !老客户 && hasVisibleText(d.客户.name) && 名对上 && !名查?.撞 && !取当前号们(d).length,
   });
   // 整页向导进不了老客户模式、团队版走原来的提示
@@ -722,6 +723,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
 
   /** 服务端拒绝落到格：对得上摆着的那一格就写在格下面并滚过去；对不上写底栏上面一行（话一字不改） */
   const 落交错 = (原因: string) => {
+    if (原因.includes(二次新建已转审批话)) set转审批号(查过键(dRef.current, 企业版));
     const 名 = 是缺手机号(原因) ? null : 找字段(原因, 向导字段对照, (n) => !!document.querySelector(`[data-ge="${n[0] === "号码类型" ? "号码" : n[0]}"]`));
     if (!名) return void set交错(原因);
     set交错("");
