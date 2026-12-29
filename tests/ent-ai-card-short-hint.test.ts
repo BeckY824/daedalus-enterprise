@@ -49,14 +49,14 @@ describe("短沟通 / 卡点没发那句交到卡上", () => {
   it("项目沟通卡：apply-project.ts 把 短话 作为 提示 交回、做项目卡透传", () => {
     const s = 读("src/lib/agent/apply-project.ts");
     // 卡点没发出去那句也进 提示（卡上看得见，不只在 message 里）
-    expect(s).toContain('const 卡上提示 = [没发话, 短话].filter(Boolean).join("；");');
+    expect(s).toContain('const 卡上提示 = [撞, 没发话, 短话].filter(Boolean).join("；");');
     expect(s).toMatch(/\.\.\.\(卡上提示 \? \{ 提示: 卡上提示 \} : \{\}\)/);
     expect(s).toMatch(/\.\.\.\(done\.提示 \? \{ 提示: done\.提示 \} : \{\}\)/);
   });
 
   it("ProposalCard：回执记下 提示，落印下面按 落印行们 出行", () => {
     const s = 读("src/components/ProposalCard.tsx");
-    expect(s).toMatch(/\.\.\.\(r\.提示 \? \{ 提示: r\.提示 \} : \{\}\)/);
+    expect(s).toMatch(/\.\.\.\(r\.提示 \? \{ 提示: r\.提示 \} : /);
     expect(s).toContain("落印行们(落印).map(");
     expect(s).not.toMatch(/落印\?\.推进 &&/);
   });

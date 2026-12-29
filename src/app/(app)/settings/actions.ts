@@ -6,21 +6,23 @@ import { 补来源 } from "@/lib/customer-extra-db";
 
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 停用成员录音, 没发出的录音数 } from "@/lib/enterprise/coach-rec-db"; import { 记没数出 } from "@/lib/enterprise/coach-rec-count";
-import { 还原收着的录音 } from "@/lib/enterprise/coach-rec-restore";
+import { 停用成员录音 } from "@/lib/enterprise/coach-rec-db"; 
+
 import { beijingDay } from "@/lib/business-clock";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 解绑飞书 } from "@/lib/enterprise/feishu-login";
-import { 读组织, 直属上级of, 权限组织, 是系统管理员of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 拆角色, 合角色 } from "@/lib/enterprise/org";
+import { 读组织, 权限组织, 是系统管理员of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 拆角色, 合角色 } from "@/lib/enterprise/org";
 import { 是业务角色, 角色名, 角色组合问题, type 业务角色 } from "@/lib/sync/dept-policy";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 能改后台设置, 是总管理, 只读角色 } from "@/lib/enterprise/permissions";
+import { 停用记离职, 恢复开段 } from "@/lib/enterprise/tenure-db";
+
+
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard-db";
-import { 停用会作废的转让, 停用作废转让, 旧转让作废通知, 停用待交接通知 } from "@/lib/enterprise/offboard-void";
+import { 停用作废转让, 旧转让作废通知, 停用待交接通知 } from "@/lib/enterprise/offboard-void";
 import { 离职转给接手人, 离职放进公海 } from "@/lib/offboard-move";
-import { 离职交接中, 了结 } from "@/lib/enterprise/handover-db";
-import { 恢复启用撤回交接通知 } from "@/lib/enterprise/notice-sources";
+import { 离职交接中 } from "@/lib/enterprise/handover-db";
+
 import { 交接卡点 } from "@/lib/project/blocker";
 import { 哈希密码, 核对密码串 } from "@/lib/password";
 import { revalidatePath } from "next/cache";
@@ -30,6 +32,7 @@ import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { 存本人接收, 读本人接收, 记新成员待提示 } from "@/lib/enterprise/receive-self";
 import { requireUser, 岗位登录人 } from "@/lib/auth";
+import { 托管版, 能改设置, requireAdmin, 能办离职 } from "./member-gate";
 import { ROLES } from "@/lib/constants";
 import { wouldLoseLastAdmin } from "./last-admin";
 import { recordAudit } from "@/lib/audit";
@@ -62,40 +65,6 @@ const 用户名格式 = /^[a-z0-9._-]{2,32}$/;
 
 /** 命中同名在职成员时回传，供界面弹窗让人确认 */
 export type NameDuplicate = { name: string; email: string; title: string };
-
-/** 这个部署是不是托管版。托管版的「能不能登录」由控制面说了算，见 lib/tenant/members.ts */
-function 托管版(): boolean {
-  return multiTenant();
-}
-
-/** 能改设置：企业版只认业务角色（QA #9，11-01）= 总管理 director，勾了「不管设置」的不行；管理员 admin 能进来看、不能改。别的版本照旧账号 ADMIN */
-async function 能改设置(me: { id: string; role: string }): Promise<boolean> {
-  if (企业版()) return 能改后台设置(me, await 权限组织());
-  return me.role === "ADMIN";
-}
-
-/** 设置页的所有写操作都要过这里 */
-async function requireAdmin() {
-  const me = await requireUser();
-  if (!(await 能改设置(me))) throw new Error("FORBIDDEN");
-  return me;
-}
-
-/**
- * 谁能给这个人办离职（停用、停用前清点）：管理员；企业版 = 系统管理员 + 他明确填了的直属上级（D-36，11-03 B7-2）。
- * 上级不能停用总管理。不是企业版和原来一样，只认管理员。
- * 11-03 起直属上级这一条不再跟「按组织看客户」开关走：办离职只是停用，名下数据原地不动，不多给谁看什么
- */
-async function 能办离职(id: string) {
-  if (!企业版()) return requireAdmin();
-  const me = await requireUser();
-  const org = await 权限组织();
-  if (能改后台设置(me, org)) return requireAdmin();
-  // 11-01 只认业务角色：上级不能停用总管理（原来看账号 ADMIN）；管理员 admin 只读，当了上级也不能办
-  const 有人 = typeof id === "string" && id ? await prisma.user.count({ where: { id } }) : 0;
-  if (有人 && org && !是总管理({ id, role: "" }, org) && !只读角色(me, org) && 直属上级of(await 读组织(), id) === me.id) return me;
-  throw new Error("FORBIDDEN");
-}
 
 export async function saveUser(input: {
   id?: string;
@@ -250,6 +219,8 @@ export async function saveUser(input: {
       */
       try {
         await prisma.$transaction(async (tx) => {
+          // 恢复也在这里开新段（T-1477）；带「还停着」条件抢一次，两人同时恢复只开一段
+          if (恢复 && (await tx.user.updateMany({ where: { id: input.id, active: false }, data: { active: true } })).count) await 恢复开段(tx, input.id!, me.id);
           await tx.user.update({ where: { id: input.id }, data: 可改 });
           if (恢复 && link && t) await 复成员(link.accountId, t.workspaceId, input.role);
         });
@@ -261,11 +232,15 @@ export async function saveUser(input: {
       const occupied = await prisma.user.findUnique({ where: { email: base.email }, select: { id: true } });
       if (occupied && occupied.id !== input.id) return { ok: false, error: "该登录用户名已被占用" };
       try {
-        await prisma.user.update({
+        const 新密码 = input.password ? await 哈希密码(input.password) : null;
+        await prisma.$transaction(async (tx) => {
+          if (!之前.active && input.active && (await tx.user.updateMany({ where: { id: input.id, active: false }, data: { active: true } })).count) await 恢复开段(tx, input.id!, me.id); // T-1477
+          await tx.user.update({
           where: { id: input.id },
           // 重置了密码：记下改密时刻，这个人别的设备上的旧会话随之作废（lib/auth.ts getSessionUser）
-          data: input.password ? { ...base, password: await 哈希密码(input.password), passwordChangedAt: new Date() } : base,
-        });
+          data: 新密码 ? { ...base, password: 新密码, passwordChangedAt: new Date() } : base,
+          });
+        }, { maxWait: 15_000, timeout: 20_000 });
         // 给自己重置的：当场续一张新票，别把自己也踢下线
         if (input.password && input.id === me.id) await createSession(me.id);
       } catch (error) {
@@ -404,7 +379,8 @@ export async function deactivateUser(id: string, transferToId: string, 方式: �
     await 离职放进公海(tx, 分, me.id);
     // 企业版卡点：他手上没解决的转给接手人待接受；项目进了公海的回看板（跟着项目走）
     await 交接卡点(tx, id, transferToId, me.id, 分.进公海项目);
-    await tx.user.update({ where: { id }, data: { active: false } });
+    const 真停 = (await tx.user.updateMany({ where: { id, active: true }, data: { active: false } })).count === 1;
+    if (真停) await 停用记离职(tx, id, me.id); // T-1477
     // 停用就删掉 TA 的外部 AI 工具钥匙，重新启用要自己再生成（T-1029）
     删了钥匙 = await 停用删钥匙(tx, id);
     const { 订单项目: _, ...记 } = 分;
@@ -481,6 +457,7 @@ async function 离职原地不动(me: Awaited<ReturnType<typeof requireUser>>, i
       await 交接卡点(tx, id, null, me.id, []);
       // 带「还在职」条件改：连点两次、两人同时停用，只有真停掉的那次发通知、记日志
       真停了 = (await tx.user.updateMany({ where: { id, active: true }, data: { active: false } })).count === 1;
+      if (真停了) await 停用记离职(tx, id, me.id); // T-1477：和停用同一笔，停用回滚离职日也不留
       作废了 = await 停用作废转让(tx, id, me.id);
       if (真停了) 删了钥匙 = await 停用删钥匙(tx, id);
       if (原有 && !有人能管设置(await 读组织于(tx))) throw new 留一位系统管理员错(留一位系统管理员话);
@@ -511,96 +488,6 @@ async function 撤托管成员(id: string) {
   const t = await resolveCurrentTenant();
   const link = await prisma.workspaceAccount.findFirst({ where: { userId: id } });
   if (t && link) await 撤成员(link.accountId, t.workspaceId);
-}
-
-/** 一次最多停用多少人：和离职交接「200 条一次做完」同一个量 */
-const 批量停用上限 = 200;
-
-/**
- * 批量离职（企业版 D-36）：同一个接手人、同一种交接方式，一个个停用，各自一笔事务。
- * 先看每个人都办得了再动手，不会停到一半才发现有人没权限；单个人失败（比如接手人刚好在里面）记下来接着办别人
- */
-export async function 批量停用(ids: string[], transferToId: string, 方式: 停用方式 = "转交") {
-  if (!企业版()) {
-    await requireAdmin();
-    return { ok: false as const, error: "批量离职是企业版的功能" };
-  }
-  const 们 = Array.isArray(ids) ? [...new Set(ids.filter((x) => typeof x === "string" && x))] : [];
-  if (!们.length) return { ok: false as const, error: "先选要停用的成员" };
-  if (们.length > 批量停用上限) return { ok: false as const, error: `一次最多停用 ${批量停用上限} 人` };
-  // 企业版 11-03 起办离职不选接手人（名下原地不动，到离职交接里交），这一条只防老调用传进来的
-  if (transferToId && 们.includes(transferToId)) return { ok: false as const, error: "接手人不能在要停用的人里" };
-  for (const id of 们) await 能办离职(id);
-  const 失败: { id: string; error: string }[] = [];
-  let 交接中 = 0;
-  for (const id of 们) {
-    const r = await deactivateUser(id, transferToId, 方式).catch((e) => {
-      console.error("批量停用失败：", id, e);
-      return { ok: false as const, error: "停用没成功，刷新再试" };
-    });
-    if (!r.ok) 失败.push({ id, error: r.error });
-    else if ("交接中" in r) 交接中++;
-  }
-  // 交接中只在有的时候给（规则关着、不是企业版时返回值和原来一样）
-  return { ok: true as const, 停了: 们.length - 失败.length, 失败, ...(交接中 ? { 交接中 } : {}) };
-}
-
-/**
- * 停用前清点（离职对话框用，企业版才有）：停用后有多少客户、项目原地留在他名下，和停用时同一套分法（停用分拣）。
- * 只是数个数，真停用时在事务里重新分。不是企业版对话框照原来的说，不来清点
- */
-export async function 停用清点(id: string) {
-  await 能办离职(id);
-  if (typeof id !== "string" || !id) return { ok: false as const, error: "这个成员已不存在，请刷新重试" };
-  if (!企业版()) return { ok: false as const, error: "离职交接是企业版的功能" };
-  // 11-03 C4-4：只剩「原地不动」一种，清点的是停用后还留在他名下、要到离职交接里交的；没开项目模式不数项目
-  const 分 = await 停用分拣(prisma, id, "转交", true);
-  const 项目模式 = (await getBusiness()).projectMode === true;
-  // 没发出的录音点评（录音点评跟进 11-22）：停用时自动删掉，确认框里有才提一句
-  const 录音 = await 没发出的录音数(id).catch(记没数出);
-  return { ok: true as const, 原地: { 客户: 分.客户.length, 项目: 项目模式 ? 分.项目.length : 0 }, 录音, 作废转让: await 停用会作废的转让(id) };
-}
-
-export async function reactivateUser(id: string) {
-  const me = await requireAdmin();
-  const u = typeof id === "string" && id ? await prisma.user.findUnique({ where: { id } }) : null;
-  if (!u) return { ok: false as const, error: "这个成员已不存在，请刷新重试" };
-  if (u.active) return { ok: true as const };
-  if (是历史创建人账号(u.email)) return { ok: false as const, error: 历史创建人话 };
-  // 企业版「交接中」：人回来了，还没确认的离职交接都撤回（不然接手人之后一确认，在职的人名下的东西被转走）；撤了的合成一条告诉每位接手人（11-13）
-  const 撤了: { id: string; toUserId: string }[] = [];
-  if (企业版()) {
-    for (let 在交接 = await 离职交接中(id); 在交接; 在交接 = await 离职交接中(id)) {
-      if (!(await 了结(prisma, 在交接.id, "已撤回", me))) break;
-      撤了.push({ id: 在交接.id, toUserId: 在交接.toUserId });
-    }
-  }
-  // 托管版：停用时撤掉的成员资格要加回来，否则他登录会被告知「没有工作区」
-  if (托管版()) {
-    const t = await resolveCurrentTenant();
-    const link = await prisma.workspaceAccount.findFirst({ where: { userId: id } });
-    if (!t || !link) return { ok: false as const, error: "无法恢复成员的登录资格，请刷新重试或联系管理员" };
-    try {
-      await prisma.$transaction(async (tx) => {
-        await tx.user.update({ where: { id }, data: { active: true } });
-        await 复成员(link.accountId, t.workspaceId, u.role);
-      });
-    } catch (error) {
-      console.error("恢复托管成员失败：", error);
-      return { ok: false as const, error: "成员恢复失败，仍保持停用，请稍后重试" };
-    }
-  } else {
-    await prisma.user.update({ where: { id }, data: { active: true } });
-  }
-  // 企业版：停用时系统管理员标记不摘，复职回来还是系统管理员，留痕里说一句（P-判定-06）
-  const 仍是系管 = 企业版() && 是系统管理员of(await 读组织于(prisma), id);
-  await recordAudit({
-    user: me, action: "reactivate", entity: "User", entityId: id,
-    summary: `恢复成员「${u.name}」${仍是系管 ? "，复职，仍是系统管理员" : ""}`,
-  });
-  if (撤了.length) await 恢复启用撤回交接通知(me, u.name, 撤了);
-  revalidatePath("/settings");
-  return { ok: true as const, ...(await 还原收着的录音({ 停用人: id })) };
 }
 
 /**

@@ -35,3 +35,10 @@
 .ftd-done { padding: 10px 14px; background: var(--fin-card); border-radius: var(--r-card); box-shadow: var(--fp-shadow); margin-bottom: 12px; }
 .ftd-flash { animation: ftd-flash 0.6s ease-in-out 3; }
 @keyframes ftd-flash { 50% { background: var(--sel-bg); } }
+/* 老订单提成待定（T-1488）：行尾三个钮要宽一点；底栏在流里吸底，滚到头不盖最后一行 */
+.ftd-old { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 120px) 80px 96px 232px; }
+.ftd-acts > * { white-space: nowrap; }
+.ftd-bar { position: sticky; bottom: var(--bnav-h, 0px); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 10px 14px; background: var(--pop-bg); border-radius: var(--r-card); box-shadow: var(--shadow-pop); }
+@media (max-width: 767px) {
+  .ftd-old { grid-template-columns: 24px minmax(0, 1fr) auto; }
+}

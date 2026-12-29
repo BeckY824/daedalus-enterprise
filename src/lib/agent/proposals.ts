@@ -108,6 +108,8 @@ type Base = {
   换自?: string;
   /** T-1361：服务端出卡时发的随机编号，确认时当「卡号」交回；老卡没有 */
   卡号?: string;
+  /** T-1431：原话段号和「刚记过」那句，服务端出卡时给 */
+  段号?: string; 记过?: string;
 };
 
 export type Proposal =
@@ -123,7 +125,7 @@ export type Proposal =
       /** 联系方式几行（类型 + 号码，企业版，11-17 员工反馈「只能填电话」）；没有 = 老卡，按 phone / 微信 / 邮箱 / WhatsApp 几格算（线索号码行） */
       联系方式?: 线索联系方式[] }
       & 线索卡多的格 & 线索建档格)
-  | (Base & { kind: "update_customer"; changes: 一处改动[] })
+  | (Base & { kind: "update_customer"; changes: 一处改动[]; /** 出卡时服务端给（E-1603）：企业版换负责人只走「客户转让」，换负责人那一项这张卡不写，先说清去客户转让 */ 换人须转让?: boolean })
   /** 老对话存档里的商机卡：建议工具 propose_opportunity 2026-11-11 已删，不再生成；卡片只认出来、显示成不可用（dashboard/apply.ts 也拦） */
   | (Base & { kind: "add_opportunity"; name?: string })
   | (Base & { kind: "add_contract"; amount: number; currency?: string; signedAt: string; remark: string })
@@ -529,7 +531,7 @@ export function buildProposal(
       ...(新号们 ? { 联系方式: 新号们 } : {}),
       source: src.value,
       status: st.value,
-      remark: str(args.remark, 500),
+      remark: str(args.remark, 2000),
       ...(下一步.at ? { nextAt: 下一步.at } : {}),
       ...多的格,
       ...收线索建档格(args),

@@ -7,7 +7,7 @@
  * 找人找项目都走带团队范围的 prisma（看不到的找不到）；公海里同事客户的项目不露客户名（和 list_projects 一个规矩）。
  * 找到不止一个不猜：全放进 候选，人在卡上挑。
  */
-import { 金额遮的项目ids } from "@/lib/project/amount-mask"; import { 删客户录音数, 将收起的录音数 } from "@/lib/enterprise/coach-rec-count";
+import { 能力 } from "@/lib/capability"; import { 金额遮的项目ids } from "@/lib/project/amount-mask"; import { 删客户录音数, 将收起的录音数 } from "@/lib/enterprise/coach-rec-count";
 import type { Tool, ToolContext, ToolResult } from "./tools";
 import { 认英文键 } from "./arg-keys"; import { 删除原因原话 } from "./delete-reason"; import { 删除申请开着 } from "../enterprise/delete-request-core"; import { 是系统管理员 } from "../enterprise/permissions";
 import { prisma } from "../prisma";
@@ -21,7 +21,7 @@ import { 认金额, 金额字带币 } from "../money-input";
 import { 在潜客培育, 潜客不出卡话, 有等着判的, 读线索验证, 待我复核的 } from "../project/lead-verify";
 import { 推进卡提示 } from "./project-node-hints";
 import { 隐藏潜客培育开着 } from "../project/first-node-db";
-import { 可选项 } from "../enterprise/dict";
+import { 可选项 } from "../enterprise/dict"; import { 下一步版of } from "../enterprise/follow-next-step";
 import { 收手写 } from "../enterprise/reason-write";
 import { 读原因门槛 } from "../enterprise/reason-text-db";
 import { buildProposal, describeProposal } from "./proposals";
@@ -32,7 +32,7 @@ import { 可选原因们, 发卡点判断 } from "../project/blocker";
 import { dayjs } from "../utils";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
-import { 名字打码器 as 取打码器, type 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器 as 取打码器, 教练文字打码, type 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 项目关键词条件, 客户名或整号 } from "@/lib/search-keyword";
 import type { Prisma } from "@/generated/prisma";
 import { 在推项目条件 } from "../project/active";
@@ -45,8 +45,8 @@ import { 本轮点名 } from "./project-named";
 export { 本轮点名 } from "./project-named";
 const str = (v: unknown, max = 60) => (typeof v === "string" ? v.trim().slice(0, max) : typeof v === "number" ? String(v) : "");
 const 候选上限 = 10; // 一次最多给人挑几个
-const 项目列 = { id: true, name: true, customerId: true, ownerId: true, creatorId: true, pooledAt: true, awaitAssignAt: true, phase: true, node: true, result: true, source: true, signDate: true, updatedAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
-type 项目行 = { id: string; name: string; customerId: string; ownerId: string; creatorId: string; pooledAt: Date | null; awaitAssignAt: Date | null; phase: string; node: string; result: string | null; source: string | null; signDate?: Date | null; updatedAt: Date; customer: { id: string; name: string; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null } };
+const 项目列 = { id: true, name: true, customerId: true, ownerId: true, creatorId: true, pooledAt: true, awaitAssignAt: true, phase: true, node: true, result: true, source: true, signDate: true, updatedAt: true, nextStepText: true, nextStepAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
+type 项目行 = { id: string; name: string; customerId: string; ownerId: string; creatorId: string; pooledAt: Date | null; awaitAssignAt: Date | null; phase: string; node: string; result: string | null; source: string | null; signDate?: Date | null; updatedAt: Date; nextStepText: string | null; nextStepAt: Date | null; customer: { id: string; name: string; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null } };
 const 显项目名 = (p: 项目行) => 公海名打码(p.name, !!p.customer.pool);
 const 打项目名 = (打: 名字打码器, p: 项目行) => 打.名(显项目名(p), p.customerId);
 const 显客户 = (c: 项目行["customer"]) => 公海名打码(客户显名(c), !!c.pool);
@@ -131,7 +131,7 @@ async function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客: { id: string; 
   const 客户 = { id: 客.id, name: 打.名(客.name, 客.id) };
   const 认 = 客.id || String(原参.projectId || 原参.targetId || ""); // 待我复核并进来的线索没带客户编号，按项目认人
   // 「现在是什么」也下发到浏览器：联系人卡除生日外每格都过，别的卡只过名称和备注（金额这类数字不认作号码）
-  const 核 = 核沟通日子(原参, kind, ctx.问题, 原参.日期依据); 原参 = 核.卡; if (核.注) 补话 += `${核.注}。`; const 打现值 = (值: Record<string, string>, cid: string) => Object.fromEntries(Object.entries(值).map(([k, v]) => [k, (kind === "contact_update" && k !== "birthday") || /name|remark|名|备注/i.test(k) ? 打.名(v, cid) : v])); // 打码前先按原话核日子（T-1417）
+  const 核 = 核沟通日子(原参, kind, ctx.问题, 原参.日期依据); 原参 = 核.卡; if (核.注) 补话 += `${核.注}。`; const 打现值 = (值: Record<string, string>, cid: string) => Object.fromEntries(Object.entries(值).map(([k, v]) => [k, kind === "contact_update" && k === "remark" ? 打.名(教练文字打码(打, v, cid), cid) : (kind === "contact_update" && k !== "birthday") || /name|remark|名|备注/i.test(k) ? 打.名(v, cid) : v])); // 打码前先按原话核日子（T-1417）
   const args: Record<string, unknown> = !打.要打 ? 原参 : {
     ...原参,
     ...(typeof 原参.targetName === "string" ? { targetName: 打.名(原参.targetName, 认) } : {}),
@@ -146,7 +146,7 @@ async function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客: { id: string; 
   if (记.has(键)) return { summary: "已经提过了", data: { note: "这张建议卡已经给出，不要重复提" } };
   const 序 = `${kind}-${ctx.proposals.length}-${str(args.targetId) || "pick"}`;
   const r = buildProposal(序, kind, 客户, args, ctx.b);
-  if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } };
+  if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } }; if (r.proposal.kind === "project_followup" && str(args.下一步时间) && 卡上实情(r.proposal).还缺.includes("下一步时间")) 补话 += "08:30 今天已经过了，卡上下一步时间空着、让人补；回答里照实说，别说已定在 08:30。";
   const 签 = await 签出卡负责(ctx.userId, [args.projectId, args.targetId, ...候.flatMap((c) => [c.id, c.补?.projectId])], kind === "contact_update" || kind === "customer_delete" ? [客户.id, ...候.map((c) => c.补?.customerId)] : []); // 先签好再摆卡：签名查库出错时不留半张
   记.add(键); 出过.set(ctx.proposals, 记);
   ctx.proposals.push({ ...r.proposal, ...(现值 ? { 现值: 打现值(现值, 认) } : {}), ...(kind === "lead_verify" && args.步 === "销售认领" && args.targetId ? { 录音: await 将收起的录音数([str(args.targetId)]) } : {}), ...(kind === "customer_delete" && args.targetId ? { 录音: await 删客户录音数([客户.id]) } : {}), ...(kind === "customer_delete" && 删除申请开着() && !是系统管理员({ id: ctx.userId }, await 权限组织()) ? { 走申请: true } : {}), ...签 });
@@ -575,8 +575,8 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
   // 售后回访：候选里有交付结清的就每个都明写 true / false（同 组员记：人在候选里换一个时，补 合进卡里会盖掉上一个的）；交付结清的不要下一步
   const 有售后 = 行们.some((p) => 是交付(p.result));
   const 指 = 指向(行们, 找.露, (p) => (是交付(p.result)
-    ? { 组员记: 组员记(p), 售后回访: true }
-    : { ...(要时间(p) ? { 要时间: true } : {}), 组员记: 组员记(p), ...(有售后 ? { 售后回访: false } : {}) }), 要挑);
+    ? { 组员记: 组员记(p), 售后回访: true, 下一步版: "" }
+    : { ...(要时间(p) ? { 要时间: true } : {}), 组员记: 组员记(p), 下一步版: 能力("project") && !组员记(p) ? 下一步版of(p.id, p) : "", ...(有售后 ? { 售后回访: false } : {}) }), 要挑);
   // 11-19：卡点不再有标题、卡在哪儿；阻碍原因必填，卡上给设置里启用的原因当下拉（也能现打）
   const 原因可选们 = 要卡点 ? await 可选原因们() : [];
   // 不在字典里的原因：卡上标「新增·待审核」，返回里也告诉模型，让它照实说
@@ -585,7 +585,7 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
     + 新原因说明(新的);
   return 出卡(ctx, "project_followup", 指.客户, {
     ...指.args,
-    type: a.type, content: str(a.content, 2000), 下一步: a.下一步, 下一步时间: a.下一步时间, 日期依据: a.日期依据,
+    type: a.type, content: str(a.content, 2000), 下一步: a.下一步, 下一步时间: str(a.下一步时间, 40).replace(/[ T]08:30(:00)?$/, "") /* 模型替人补的默认钟点当没说（T-1445） */, 日期依据: a.日期依据,
     要卡点, 卡点类型: 要卡点 ? a.卡点类型 : "", 影响等级: 要卡点 ? a.影响等级 : "", 阻碍原因: 要卡点 ? a.阻碍原因 : [],
     ...(要卡点 ? { 原因可选们 } : {}),
     reason: a.reason,

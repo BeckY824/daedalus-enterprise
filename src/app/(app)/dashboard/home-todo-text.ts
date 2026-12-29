@@ -28,7 +28,7 @@ export function 要汇总(待分配: 待分配数 | null | undefined, 主题: �
 }
 
 /** 首页提醒摘要条的各段话（T-1092）：和各提醒行「没数据不画」同一批数，全用首页本来就读好的，不另查 */
-export function 提醒话们(x: { 删除: number; 划转: number; 共享: number; 放弃: number; 待分配: 待分配数 | null | undefined; 主题: 待回复主题数 | null | undefined; 客户: 待回复客户数 | null | undefined; 复核: number; 超上限: number }): string[] {
+export function 提醒话们(x: { 删除: number; 划转: number; 共享: number; 放弃: number; 待分配: 待分配数 | null | undefined; 主题: 待回复主题数 | null | undefined; 客户: 待回复客户数 | null | undefined; 复核: number; 超上限: number; 待补?: number }): string[] {
   const 段 = (n: number, 话: string) => (n > 0 ? [话] : []);
   return [
     ...段(x.删除, `删除申请 ${x.删除} 条`),
@@ -38,5 +38,6 @@ export function 提醒话们(x: { 删除: number; 划转: number; 共享: number
     ...待办话们(x.待分配, x.主题, x.客户),
     ...段(x.复核, `待复核的线索 ${x.复核} 条`),
     ...段(x.超上限, `名下 ${x.超上限} 人超持有上限`),
+    ...段(x.待补 ?? 0, `客户名称待补 ${x.待补} 位`),
   ];
 }

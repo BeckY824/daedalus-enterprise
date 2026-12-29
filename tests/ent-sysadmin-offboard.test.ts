@@ -14,7 +14,8 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { deactivateUser, reactivateUser } from "@/app/(app)/settings/actions";
+import { deactivateUser } from "@/app/(app)/settings/actions";
+import { reactivateUser } from "@/app/(app)/settings/member-status-actions";
 import { 系统管理员标记键 } from "@/lib/enterprise/org";
 
 let 甲: string;

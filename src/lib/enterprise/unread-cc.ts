@@ -31,7 +31,10 @@ import { 北京日, 是工作日, 刷新公司自定日 } from "./cn-workday";
 import { 在夜里, 在夜里时段, 超时自动转开着, 超时通知种类 } from "./reply-overdue";
 import { 读周末钟, 他休息日照常 } from "./weekend-clock";
 import { 推通知们, 推汇总 } from "./feishu-push";
-import { 挂后台推, notify } from "./notify";
+import { 挂后台推 } from "./notify";
+import { 按能开发 } from "./notice-open";
+import { 通知里的客户名, 通知里的项目名 } from "./notice-mask";
+import { 看得到这些项目 } from "./notice-sources";
 
 export const 抄送通知种类 = "超时抄送";
 export const 未读抄送分钟 = 15;
@@ -112,15 +115,15 @@ export async function 扫未读抄送(现在: Date = new Date()): Promise<抄送
       if (!旧 || r.createdAt.getTime() > 旧.t || (r.createdAt.getTime() === 旧.t && r.id > 旧.id)) 最新提醒.set(k, { id: r.id, t: r.createdAt.getTime() });
     }
     const 项目ids = [...new Set([...新提醒.map((n) => 项目idOf(n.dedupeKey, 提醒键前缀)), ...新收回.map((n) => 项目idOf(n.dedupeKey, 收回键前缀))].filter(Boolean))];
-    const 项目们 = new Map((await 分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, ownerId: true } }))).map((p) => [p.id, p]));
+    const 项目们 = new Map((await 分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, ownerId: true, customer: { select: { id: true, name: true, shortName: true, customerNo: true } } } }))).map((p) => [p.id, p]));
     const 链们 = new Map((await 分段查(项目ids, (段) => prisma.entReplyOverdue.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, stoppedAt: true, holderId: true } }))).map((c) => [c.projectId, c]));
     const 人名 = new Map((await 分段查([...new Set([...新提醒, ...新收回].map((n) => n.userId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
     const 上级of = (id: string): string | null => 直属上级of(org, id) ?? (org.成员.has(id) ? null : 离职直属上级(org, id));
 
     const 收齐 = new Map<string, string[]>(); // 上级 → 这一遍新记的行 id（飞书按人合成）
-    const 记 = async (上级: string, 原: { id: string }, 键: string, title: string, body: string, link: string | null): Promise<boolean> => {
+    const 记 = async (上级: string, 原: { id: string }, 键: string, title: string, body: string, link: string | null, 找谁?: { id: string; name: string | undefined }): Promise<boolean> => {
       const 新记ids: string[] = [];
-      await notify([上级], { kind: 抄送通知种类, title, body, link, key: 键, 不推飞书: true, 新记ids });
+      await 按能开发([上级], { kind: 抄送通知种类, title, body, link, key: 键, 不推飞书: true, 新记ids }, 找谁);
       if (!新记ids[0]) return false; // 键已有（别的进程刚抄过）：不算、不推
       收齐.set(上级, [...(收齐.get(上级) ?? []), 新记ids[0]]);
       return true;
@@ -130,8 +133,10 @@ export async function 扫未读抄送(现在: Date = new Date()): Promise<抄送
       const p = 项目们.get(项目idOf(n.dedupeKey, 收回键前缀));
       const 上 = 上级of(n.userId);
       if (!上) { 明细.没人可抄++; continue; }
-      const 名 = p?.name ?? "线索";
-      if (await 记(上, n, 收回告知键(n.id), `超时收回：${名}`, `${人名.get(n.userId) ?? "原负责人"} 名下的这条线索因超时一直没记有效沟通，系统已自动收回、分给了其他成员，告知你。`, null)) 明细.收回告知++;
+      const 看得到 = p ? (await 看得到这些项目(上, [p.id])).has(p.id) : false; // 看得到才写是哪位客户、带链接
+      const 名 = 通知里的项目名(p?.name, 看得到 ? p?.customer : null);
+      const 客户话 = 看得到 ? `客户：${通知里的客户名(p!.customer)}。` : "";
+      if (await 记(上, n, 收回告知键(n.id), `超时收回：${名}`, `${人名.get(n.userId) ?? "原负责人"} 名下的这条线索因超时一直没记有效沟通，系统已自动收回、分给了其他成员，告知你。${客户话}`, 看得到 ? `/projects/${encodeURIComponent(p!.id)}` : null)) 明细.收回告知++;
     }
     // 同一条项目在这条提醒之后（含同一刻）有过收回 = 提醒已被收回覆盖
     const 收回于 = new Map<string, number>();
@@ -145,7 +150,7 @@ export async function 扫未读抄送(现在: Date = new Date()): Promise<抄送
       if (最新提醒.get(`${pid}|${n.userId}`)?.id !== n.id) { 明细.已失效++; continue; } // 有更新的提醒，只抄最新那条
       const 上 = 上级of(n.userId);
       if (!上) { 明细.没人可抄++; continue; }
-      if (await 记(上, n, 提醒抄送键(n.id), `超时提醒未读：${p.name}`, `${人名.get(n.userId) ?? "负责人"} 收到的超时未跟进提醒已 ${未读抄送分钟} 分钟没读，这条线索还没记有效沟通，抄送给你。`, `/projects/${encodeURIComponent(pid)}`)) 明细.抄送++;
+      if (await 记(上, n, 提醒抄送键(n.id), `超时提醒未读：${通知里的项目名(p.name, p.customer)}`, `${人名.get(n.userId) ?? "负责人"} 收到的超时未跟进提醒已 ${未读抄送分钟} 分钟没读，这条线索还没记有效沟通，抄送给你。`, `/projects/${encodeURIComponent(pid)}`, { id: n.userId, name: 人名.get(n.userId) })) 明细.抄送++;
     }
     for (const [上, ids] of 收齐) {
       if (ids.length === 1) 挂后台推(推通知们(ids));

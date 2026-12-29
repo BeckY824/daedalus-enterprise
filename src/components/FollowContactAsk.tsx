@@ -85,9 +85,10 @@ export function useContactAsk(a: {
   return { 缺, 忙, 错, 起, 收, 清, 续 };
 }
 
-export default function FollowContactAsk({ 问, customerId, 提交号, content, occurredAt, disabled, onPick, onNoted, 记进程: 另记, 建时记进程, 拦进程, 附, 记法, 卡号 }: {
+export default function FollowContactAsk({ 问, customerId, 提交号, content, occurredAt, disabled, onPick, onNoted, 记进程: 另记, 建时记进程, 拦进程, 附, 记法, 卡号, 段号 }: {
   /** AI 卡编号（T-1361） */
   卡号?: string;
+  段号?: string;
   问: ReturnType<typeof useContactAsk>;
   customerId: string;
   /** 给函数 = 点的那一下才取（大表单边改边存） */
@@ -127,7 +128,7 @@ export default function FollowContactAsk({ 问, customerId, 提交号, content, 
     void 续("进程", async () => {
       const 正文 = 进程正文((typeof content === "function" ? content() : content).trim(), 附);
       const 时 = typeof occurredAt === "function" ? occurredAt() : occurredAt;
-      const r: { ok: boolean; error?: string } = await (另记 ? 另记(项目id) : 记项目进程Action(项目id, { kind: 类型, content: 正文, ...(卡号 ? { 卡号 } : {}), ...(时 ? { occurredAt: 时 } : {}), ...(提交号 ? { 提交号: 提交号([项目id, 类型, 正文, 时?.slice(0, 16)]) } : {}) }));
+      const r: { ok: boolean; error?: string } = await (另记 ? 另记(项目id) : 记项目进程Action(项目id, { kind: 类型, content: 正文, ...(卡号 ? { 卡号 } : {}), ...(段号 ? { 段号 } : {}), ...(时 ? { occurredAt: 时 } : {}), ...(提交号 ? { 提交号: 提交号([项目id, 类型, 正文, 时?.slice(0, 16)]) } : {}) }));
       if (!r.ok) return { ok: false, error: r.error ?? "没记上，请稍后重试" };
       await onNoted();
     });

@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 能导入导出, 不能导入导出 } from "@/lib/enterprise/import-perm";
-import { 号码脱敏器按客户, 公海脱敏, 公海文字打码, 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 公海脱敏, 公海文字打码, 公海名打码, 微信脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 客户筛选条件, 认得的条件, 客户行字段, 成列表行, type 客户条件, type 客户行 } from "./query";
 import { 负责人候选 } from "@/lib/owners";
 import type { 跟进导出行 } from "./export-table";
@@ -116,6 +116,7 @@ async function 导出客户未打码(条件: 客户条件): Promise<
   const where = await 导出筛选(条件);
   if (!where) return { ok: false, error: 条件认不出 };
   const 全部 = await prisma.customer.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 导出上限 + 1, select: { ...客户行不带联系人, createdAt: true } });
+  const 微 = await 微信脱敏器();
   const 按 = await 号码脱敏器按客户(全部.map((c) => c.id)); // 只因市场下级建过项目才看得到的客户号码一律藏（T-0527）
   const rows = await 补主联系人(全部.slice(0, 导出上限));
   /*
@@ -164,7 +165,7 @@ async function 导出客户未打码(条件: 客户条件): Promise<
     }));
   const 附件 = await 客户附件个数(prisma, rows.map((r) => r.id), 企业版());
   await 记导出(条件, rows.length, 跟进.length, rows.map((r) => r.id));
-  return { ok: true, rows: await 行备注打过码(rows.map((r) => ({ ...成列表行(r, 按(r.id)), 附件数: 附件.get(r.id) ?? null }))), 跟进, 截断了: 全部.length > 导出上限, 跟进截断了: 跟进行.length > 跟进上限 };
+  return { ok: true, rows: await 行备注打过码(rows.map((r) => ({ ...成列表行(r, 按(r.id), 微(r.id)), 附件数: 附件.get(r.id) ?? null }))), 跟进, 截断了: 全部.length > 导出上限, 跟进截断了: 跟进行.length > 跟进上限 };
 }
 
 
@@ -292,10 +293,10 @@ async function 读一批(条件: 客户条件, 截止: Date, 类别: "客户" | 
   if (类别 === "客户") {
     const all = await 取范围(们, 客户每批 + 1, (where) => prisma.customer.findMany({ where: { AND: [where, ...(游标 ? [{ id: { gt: 游标 } }] : [])] }, orderBy: { id: "asc" }, take: 客户每批 + 1, select: 客户行不带联系人 }));
     const rows = await 补主联系人(all.slice(0, 客户每批));
-    const 按 = await 号码脱敏器按客户(rows.map((r) => r.id));
+    const 按 = await 号码脱敏器按客户(rows.map((r) => r.id)), 微 = await 微信脱敏器();
     const 附件 = await 客户附件个数(prisma, rows.map((r) => r.id), 企业版());
     await 让一让();
-    const values = await 名字打过码(await 行备注打过码(await 分段映射(rows, (r) => ({ ...成列表行(r, 按(r.id)), 附件数: 附件.get(r.id) ?? null }))));
+    const values = await 名字打过码(await 行备注打过码(await 分段映射(rows, (r) => ({ ...成列表行(r, 按(r.id), 微(r.id)), 附件数: 附件.get(r.id) ?? null }))));
     return { 类别: "客户" as const, rows: values, 指纹: await 分段指纹(values), 游标: all.length > 客户每批 ? rows.at(-1)!.id : null };
   }
   const all = await 取范围(们, 跟进每批 + 1, (where) => prisma.followUp.findMany({

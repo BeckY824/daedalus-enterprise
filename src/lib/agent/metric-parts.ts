@@ -21,6 +21,7 @@ import { 数未填签约日期 } from "../project/home-cards-db";
 import { 统计起算条件, 读统计起算日 } from "../enterprise/stats-start";
 import { 起算说明话 } from "../enterprise/stats-start-pure";
 import type { 签约组成 } from "../report-run";
+import { 已转行键, 看不到的签约话 } from "../project/sign-stats-db";
 import { 教练用户where } from "./coach-people";
 import type { QuerySpec } from "../report-query";
 
@@ -67,6 +68,7 @@ export async function 签约组成回答(全组成: 签约组成, 金额: boolea
   const 别客 = 想看 && 谁 ? await 别线公海只给名(谁.我, 全组成.笔们.map((x) => x.customerId)) : new Set<string>();
   const 是别线 = (x: { customerId: string }) => 别客.has(x.customerId);
   const 组成 = { ...全组成, 笔们: 全组成.笔们.filter((x) => !是别线(x) || (x.ownerId === 谁?.我 && !x.pooledAt)) };
+  const 藏 = 全组成.看不到的单数 ?? 0;
   const 没列 = 全组成.笔们.length - 组成.笔们.length;
   // 两种币不混排：先列笔数最多的币种，同一币种内金额从大到小（USD 的 1500 和 CNY 的 1000 不能比大小）
   const 币数 = new Map<string, number>();
@@ -81,19 +83,21 @@ export async function 签约组成回答(全组成: 签约组成, 金额: boolea
   const 看 = 想看 ? await 看得到的客户(列.map((x) => x.customerId)) : null;
   const 客户们 = 想看 ? await 分段查([...new Set(列.map((x) => x.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } })) : [];
   const 客户名们 = new Map(客户们.map((c) => [c.id, c]));
-  const 人名们 = 想看 ? new Map((await 分段查([...new Set(列.map((x) => x.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name])) : null;
+  const 人名们 = 想看 ? new Map((await 分段查([...new Set(列.flatMap((x) => [x.ownerId, x.签约负责人 ?? x.ownerId]))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name])) : null;
   const 别线笔数 = 列.filter(是别线).length;
   return {
     口径: 签约口径说明(组成.金额口径 ?? "预计成交金额"),
     ...(谁?.负责人名 ? { 负责人: 谁.负责人名, ...(组成.总笔数 === 0 && 组成.不计金额笔数 === 0 ? { 负责人说明: "看不到（权限）：按这个负责人没查到你看得到的订单，他名下这段时间没有进订单的单，或这些单你没有权限看；回答第一句说「看不到」，不要先报 0 元 / 0 单，也不是金额为 0；不要说成他没有业绩；他若已离职（账号停用）历史单仍可查，照说「已离职」，不要说查不到" } : {}) } : {}),
     总笔数: 组成.总笔数,
     项目上没填签约日期的笔数: 组成.没填签约日期 ?? 0,
-    没填签约日期的说明: 组成.没填签约日期 ? `其中 ${组成.没填签约日期} 单暂按进订单那天算（还没填签约日期）；要补上请对应的负责人在项目详情里填「签约日期」` : "进了订单的这些单都填了签约日期",
+    没填签约日期的说明: 组成.没填签约日期 ? `其中 ${组成.没填签约日期} 单暂按进订单那天算（还没填签约日期）；要补上请对应的负责人在项目详情里填「签约日期」` : 藏 ? "你看得到的这些单都填了签约日期" : "进了订单的这些单都填了签约日期",
+    ...(藏 ? { 已转给同事的单说明: `总笔数里${看不到的签约话(藏).replace(/^另有/, "有")}；笔数和金额合计已经算上，只报数，不要猜是哪几单` } : {}),
+    ...(全组成.没算的已转单数 ? { 没算进来的单: "另有已转给同事的单没算进来（带着客户筛选，看不到它们合不合条件）" } : {}),
     没算进业绩的笔数: 没算,
     没算进业绩的说明: 没算 ? `另有 ${没算} 单（你看得到的订单阶段老订单，导入时就在订单、没有进订单记录）没填签约日期，${没算} 单没算进业绩；填了签约日期才会算，不分时间段${起算话}` : "订单阶段的老订单都已填签约日期，没有漏算的",
     ...(起算话 ? { 起算说明: 起算话.replace(/^；/, "") } : {}),
     订单备注没登记签订日期的笔数: 组成.没登记签订日期,
-    订单备注登记了签订日期的笔数: 组成.总笔数 - 组成.没登记签订日期,
+    订单备注登记了签订日期的笔数: 组成.总笔数 - 藏 - 组成.没登记签订日期,
     ...(金额 && 待核数of(全组成) ? { 金额待核说明: 带待核话("上面的签约金额合计", 待核数of(全组成)) } : {}),
     ...(金额 && 组成.金额被遮笔数 ? { 金额看不到的说明: 签约金额看不到话(组成.金额被遮笔数) } : {}),
     ...(金额 && 组成.不计金额笔数 ? { 进了订单但金额不计的笔数: 组成.不计金额笔数, 不计原因: "结局是异常状态，或只因创建人看得到（不给金额）" } : {}),
@@ -110,9 +114,10 @@ export async function 签约组成回答(全组成: 签约组成, 金额: boolea
               项目,
               客户: 客名,
               负责人: x.pooledAt ? "公海" : 人名们!.get(x.ownerId) ?? "已不在的成员",
+              ...(x.签约负责人 && (x.pooledAt || x.签约负责人 !== x.ownerId) ? { 签约那天的负责人: 人名们!.get(x.签约负责人) ?? "已不在的成员" } : {}),
               算在哪天: x.进订单日,
               签约日期: x.签约日期 ?? "还没填（暂按点进订单那天算）",
-              ...(金额 ? { 金额: x.金额, 币种: x.币种, ...(x.别币?.length ? { 其他币种金额: x.别币 } : {}), ...(x.待核 ? { 金额待核: 待核角标说明 } : {}) } : {}),
+              ...(金额 ? { 金额: x.金额, 币种: x.币种, ...(x.别币?.length ? { 其他币种金额: x.别币 } : {}), ...(x.待核 ? { 金额待核: 待核角标说明 } : {}), ...(x.只进合计 ? { 金额说明: "已转给同事，单笔金额不给你看；合计里算了" } : {}) } : {}),
               预计成交日期: x.预计成交,
               订单备注签订日期: x.签订日期 ?? "没登记",
             };
@@ -133,21 +138,21 @@ export async function 签约组成回答(全组成: 签约组成, 金额: boolea
  * 「未填/未分配」不是一个人 / 渠道：不算进个数、不占 12 个的位置，有就列出来，说成「N 个，另有未分配一行」。
  * 话里只说个数、不说行数（行数和个数不一样时）：两个总数摆在一起模型会念错。
  */
-export function 只列一部分<R extends { label: string; key?: string; currency?: string }>(带键行: R[], 按月: boolean, 认: (行: Omit<R, "key">, 键: string) => Omit<R, "key"> = (行) => 行): { shown: Omit<R, "key">[]; truncation: string | null; 共几个: number; 列几个: number; 未分行: number; 行数话: string } {
+export function 只列一部分<R extends { label: string; key?: string; currency?: string }>(带键行: R[], 按月: boolean, 认: (行: Omit<R, "key">, 键: string) => Omit<R, "key"> = (行) => 行): { shown: Omit<R, "key">[]; truncation: string | null; 共几个: number; 列几个: number; 未分行: number; 已转行: number; 行数话: string } {
   const 谁 = (r: R, i: number) => (按月 ? r.label.slice(0, 7) : r.key === undefined ? `#${i}` : r.currency ? r.key.slice(0, r.key.lastIndexOf("|")) : r.key);
   const 键们 = 带键行.map(谁);
-  const 是未分 = (k: string) => !按月 && k === "__none__";
+  const 是未分 = (k: string) => !按月 && (k === "__none__" || k === 已转行键); // 已转给同事的单也不是一个渠道
   const 组们 = [...new Set(键们)].filter((k) => !是未分(k));
   const 列组 = new Set(按月 ? 组们.slice(-12) : 组们.slice(0, 12));
   const 去键 = (行: R): Omit<R, "key"> => { const { key, ...r } = 行, 键 = key ?? (行 as R & { 组键?: string }).组键; return 键 === undefined ? r : 认(r, 键); };
   const shown = 带键行.filter((_, i) => 列组.has(键们[i]) || 是未分(键们[i])).map(去键);
   const 总 = 带键行.length;
   const 共 = 组们.length, 列 = 列组.size;
-  const 未分行 = 键们.filter(是未分).length;
-  const 数 = { shown, 共几个: 共, 列几个: 列, 未分行 };
+  const 未分行 = 键们.filter(是未分).length, 已转行 = 键们.filter((k) => k === 已转行键).length;
+  const 数 = { shown, 共几个: 共, 列几个: 列, 未分行, 已转行 };
   // 不分组（键是 __all__）的几行只是几种币，不说「几个」
   const 分币 = !按月 && 共 < 总 - 未分行 && 组们[0] !== "__all__";
-  const 另 = 未分配话(未分行);
+  const 另 = 未分配话(未分行, 已转行);
   const 说个数 = 分币 || 未分行 > 0;
   const 行数 = !说个数 ? `${总} 行` : 共 ? `${共} 个${分币 ? "（同一个有几种币就分成几行）" : ""}${另}` : 另.slice(3);
   if (总 <= shown.length) return { ...数, truncation: null, 行数话: 行数 };

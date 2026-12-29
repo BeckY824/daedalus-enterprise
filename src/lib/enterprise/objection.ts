@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "./switch";
-import { notify } from "./notify";
+import { 异议通知 } from "./objection-notify";
 import { 读组织 } from "./org";
 import { 客户显名, 显名列 } from "./customer-title";
 import { 公海名打码, 在公海的客户们 } from "./phone-mask";
@@ -244,7 +244,7 @@ export async function 提异议(me: { id: string; name: string }, id: unknown, �
   const 明细 = { 异议: 行.id, 换负责人记录: 行.ownerLogId, 合并单: 行.mergeId, 对象: 行.targetKey, 理由: 话, 裁定人: 裁.ids, ...(裁.本人发起 ? { 本人发起: true } : {}), ...(裁.本人接手 ? { 本人接手: true } : {}) };
   if (合并类) await 记合并异议留痕(me, 行, "objection", 摘要, 明细);
   else await recordAudit({ user: me, action: "assign", entity: "Customer", entityId: 行.customerId, summary: 摘要, detail: 明细 }).catch((e) => console.warn("[异议] 留痕没写上：", e));
-  await notify(人们.filter((u) => 裁.ids.includes(u.id) && u.active).map((u) => u.id), {
+  await 异议通知(行, 人们.filter((u) => 裁.ids.includes(u.id) && u.active).map((u) => u.id), {
     kind: "异议",
     title: 合并类
       ? `${me.name} 对${对象叫(行.kind)}「${行.targetName}」的合并提了异议，请你裁定（${名.get(行.operatorUserId) ?? ""} 并入了 ${名.get(行.toOwnerId) ?? ""} 的项目）`

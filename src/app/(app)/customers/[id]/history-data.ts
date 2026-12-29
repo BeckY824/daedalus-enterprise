@@ -41,6 +41,7 @@ import { 企业版字典, 本套位置 } from "@/lib/project/nodes";
 import { 节点字 } from "@/lib/project/customer-list-projects";
 import { 动作叫法 } from "@/lib/project/blocker-rules";
 import { 逐个号码, 号码数字 } from "@/lib/enterprise/notice-mask";
+import type { 微信出口 } from "@/lib/enterprise/phone-mask";
 import { 公海打码文字, 号码类种类 } from "@/lib/pool-phone-mask";
 import { 号码种类表, 种类叫法 } from "@/lib/enterprise/customer-v2-db";
 import { 认放回 } from "../../projects/[id]/load";
@@ -86,7 +87,8 @@ const 状态记SQL = `NOT (s."fromState" IS NOT NULL AND s."fromState" = s."toSt
 /* ============================ 号码打码 ============================ */
 
 /** 号码脱敏器 回的那个函数（电话没设「藏」= 原样返回） */
-export type 号码器 = (<T extends string | null>(p: T) => T) & { 在公海?: boolean };
+export type 号码器 = (<T extends string | null>(p: T) => T) & { 在公海?: boolean; 微?: { 出: 微信出口; 叫法: string } };
+const 微信字段 = /微信|wechat/i;
 /** 公海客户的历史里，微信、邮箱、旺旺这类非号码字段（字段名认这个）原值新值过 公海打码文字（前 2 位） */
 const 公海文字字段 = /微信|邮箱|旺旺|wechat|email/i;
 const 联系号码字段 = /联系号码$/;
@@ -114,13 +116,17 @@ function 文字打码(s: string, 号: 号码器): string {
 }
 
 const 事件打码 = (e: 历史事件, 号: 号码器): 历史事件 => ({ ...e, 文: 文字打码(e.文, 号), 谁: 文字打码(e.谁, 号), 因: e.因.map((x) => 文字打码(x, 号)) });
-/** 联系号码一格：「手机 138…；微信 wxid；邮箱 a@b」按「；」切段，号码类的段走原来的号码打码，其余整段值前 2 位 */
+/** 联系号码一格：「手机 138…；微信 wxid；邮箱 a@b」按「；」切段，微信段过 号.微（同联系方式页，T-1421）；其余号码类的段走号码打码，公海里非号码的段整段值前 2 位 */
 function 联系号码打码(s: string, 号: 号码器, 号码叫法: ReadonlySet<string>): string {
   return s.split("；").map((段) => {
     const i = 段.indexOf(" ");
     if (i <= 0) return 文字打码(段, 号);
     const 叫法 = 段.slice(0, i);
-    return 号码叫法.has(叫法) ? 文字打码(段, 号) : `${叫法} ${公海打码文字(段.slice(i + 1))}`;
+    if (号.微 && (叫法 === 号.微.叫法 || 微信字段.test(叫法))) {
+      const 出 = 号.微.出(段.slice(i + 1));
+      return `${叫法} ${号.在公海 ? 公海打码文字(出) : 出}`;
+    }
+    return !号.在公海 || 号码叫法.has(叫法) ? 文字打码(段, 号) : `${叫法} ${公海打码文字(段.slice(i + 1))}`;
   }).join("；");
 }
 const 建档打码 = (g: 建档格 | null, 号: 号码器): 建档格 | null => (g ? { ...g, 行们: g.行们.map((r) => ({ ...r, 值: 文字打码(r.值, 号) })) } : null);
@@ -139,8 +145,9 @@ function 改动行们(detail: string | null, 号: 号码器, 在公海 = !!号.�
       const 字段 = o.字段 as string;
       const 值 = (v: unknown) => {
         if (v == null || v === "" || v === "（空）") return "（空）";
-        if (在公海 && 联系号码字段.test(字段)) return 联系号码打码(String(v), 号, 号码叫法);
+        if (联系号码字段.test(字段)) return 联系号码打码(String(v), 号, 号码叫法);
         if (在公海 && 公海文字字段.test(字段)) return 公海打码文字(String(v));
+        if (号.微 && 微信字段.test(字段)) return 号.微.出(String(v));
         return 号码字段.test(字段) ? 文字打码(String(v), 号) : String(v);
       };
       return [`${o.字段}：${值(o.原值)} → ${值(o.新值)}`];

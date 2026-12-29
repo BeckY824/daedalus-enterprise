@@ -59,7 +59,7 @@ import { 发卡点判断, 能发卡点 } from "@/lib/project/blocker";
 import { 字典of } from "@/lib/project/nodes";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 本轮点名 } from "@/lib/agent/project-tools";
-import { 北京日期 } from "./helpers/beijing-date";
+import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 乙: 人, 丙: 人;
@@ -500,6 +500,72 @@ describe("沟通 + 卡点：客户没有联系人（T-0727）", () => {
     expect(await prisma.followUp.count()).toBe(0);
     expect(await prisma.entBlocker.count()).toBe(0);
     expect(await prisma.entProjectNote.count({ where: { projectId: 项目id } })).toBe(1);
+  });
+
+  it("晚上说「改到今天」没说几点：负责人的卡时间空着让人补，明天 08:30、说了别的钟点照旧；组员的卡没这一格，不叫人补（T-1445）", async () => {
+    const 今 = 北京日期(), 明 = 北京日期(1);
+    const 记 = (t: string) => ({ projectId: 项目id, content: "电话聊了报价", 下一步: "发报价", 下一步时间: t, reason: "人说的" });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(北京时刻(`${今} 23:20`));
+      for (const t of [今, `${今} 08:30`, `${今}T08:30:00`]) {
+        const { r, 卡 } = await 出("propose_project_followup", 记(t), 乙);
+        expect(卡).toMatchObject({ 下一步时间: "", 要时间: true });
+        expect(JSON.stringify(r)).toContain("让人补");
+      }
+      for (const t of [`${明} 08:30`, `${今} 10:00`]) expect((await 出("propose_project_followup", 记(t), 乙)).卡).toMatchObject({ 下一步时间: t });
+      await prisma.projectMember.create({ data: { projectId: 项目id, userId: 丙.id, inviteStatus: "JOINED" } });
+      const 组 = await 出("propose_project_followup", 记(今), 丙);
+      expect(组.卡).toMatchObject({ 组员记: true });
+      expect(JSON.stringify(组.r)).not.toContain("让人补");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  describe("晚上说「改到今天」：几个项目要挑、售后回访、真写库（T-1445 复审）", () => {
+    const 今 = 北京日期(), 明 = 北京日期(1);
+    const 记 = { projectId: "", content: "电话聊了报价方案细节", 下一步: "发报价", 下一步时间: 今, reason: "人说的" };
+    const 二期 = () => prisma.project.create({ data: { name: "云帆二期", customerId: 客户id, ownerId: 乙.id, creatorId: 乙.id, phase: "线索", node: "潜客培育" } });
+    beforeEach(() => { 记.projectId = 项目id; vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(北京时刻(`${今} 23:20`)); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("组员、两个项目要挑：卡上没有时间格，不叫人补", async () => {
+      const 二 = await 二期();
+      for (const projectId of [项目id, 二.id]) await prisma.projectMember.create({ data: { projectId, userId: 丙.id, inviteStatus: "JOINED" } });
+      const { r, 卡 } = await 出("propose_project_followup", 记, 丙);
+      expect(卡!.候选!.map((c) => c.补?.组员记)).toEqual([true, true]);
+      expect(JSON.stringify(r)).not.toContain("让人补");
+    });
+    it("售后回访：不叫人补", async () => {
+      await prisma.project.update({ where: { id: 项目id }, data: { phase: "交付", node: "项目交付", result: "交付结清" } });
+      const { r, 卡 } = await 出("propose_project_followup", 记, 乙);
+      expect(卡).toMatchObject({ 售后回访: true });
+      expect(JSON.stringify(r)).not.toContain("让人补");
+    });
+    it("负责人、两个项目要挑：仍叫人补，挑完缺的就是时间", async () => {
+      await 二期();
+      const { r, 卡 } = await 出("propose_project_followup", 记, 乙);
+      expect(卡!.候选!.length).toBe(2);
+      expect(JSON.stringify(r)).toContain("让人补");
+      const c = 卡!.候选![0];
+      expect(missingFields({ ...卡!, targetId: c.id, targetName: c.名, ...(c.补 ?? {}) } as Proposal)).toEqual(["下一步时间"]);
+    });
+    it("空着确认被拒、什么都没写；补上时间后写进项目的就是补的那个", async () => {
+      await 造联系人(客户id);
+      const { 卡 } = await 出("propose_project_followup", 记, 乙);
+      const 取 = () => prisma.project.findUniqueOrThrow({ where: { id: 项目id } });
+      const 前 = await 取();
+      const 拒 = await 确认(卡!, 乙);
+      expect(拒).toMatchObject({ ok: false });
+      expect(JSON.stringify(拒)).toContain("下一步时间");
+      expect((await 取()).nextStepAt).toEqual(前.nextStepAt);
+      expect(await prisma.followUp.count()).toBe(0);
+      expect(await 确认({ ...卡!, 下一步时间: `${明} 10:00` } as Proposal, 乙)).toMatchObject({ ok: true });
+      const 后 = await 取();
+      expect(后.nextStepAt?.getTime()).toBe(北京时刻(`${明} 10:00`).getTime());
+      expect(后.nextStepText).toBe("发报价");
+    });
   });
 
   it("出卡以后才加上联系人：确认时按最新的算，照常记沟通、发卡点", async () => {

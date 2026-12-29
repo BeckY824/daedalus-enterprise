@@ -332,21 +332,23 @@ describe("待确认取消：待办、卡、两个脚本一个口径", () => {
     for (const 财行 of ["待核", "已核", "平台"] as const) await 造("打开后", "合同", 财行);
     const 要 = 格.filter((x) => x.要).map((x) => x.id).sort();
     expect(要).toHaveLength(11);
-    expect((await 待办()).sort()).toEqual(要);
+    // T-1441 / T-1442：平台那一格在待办里（点开办在平台单卡）、两个开关脚本也一起数，不看启用时间；退款卡只算普通单
+    const 平台格 = 格.find((x) => x.名.endsWith("·平台"))!.id;
+    expect((await 待办()).sort()).toEqual([...要, 平台格].sort());
     for (const x of 格) expect(!!(await 以(财务, () => 读退款卡(财务 as never, x.id)))?.取消?.能确认, x.名).toBe(x.要);
-    expect(脚本数()).toEqual([要.length, 要.length]);
+    expect(脚本数()).toEqual([要.length + 1, 要.length + 1]);
     // 打开前取消的老单：直接打确认动作也拒
     项目id = 格.find((x) => x.名 === "打开前·合同·无")!.id;
     expect(await 以(财务, () => 动.确认取消Action(项目id, { keep: null }))).toEqual({ ok: false, error: 取消话.不用确认 });
     // 回收站里的：待办和两个脚本都不算
     await prisma.project.update({ where: { id: 要[0] }, data: { deletedAt: new Date(T0) } });
-    expect((await 待办()).length).toBe(要.length - 1);
-    expect(脚本数()).toEqual([要.length - 1, 要.length - 1]);
-    // 没记过启用时间 = 一件都没有
+    expect((await 待办()).length).toBe(要.length - 1 + 1);
+    expect(脚本数()).toEqual([要.length - 1 + 1, 要.length - 1 + 1]);
+    // 没记过启用时间 = 普通单一件都没有，只剩平台那一格
     await prisma.setting.delete({ where: { key: "enterprise.finance_board_since" } });
     invalidateSettingsCache();
-    expect(await 待办()).toEqual([]);
-    expect(脚本数()).toEqual([0, 0]);
+    expect(await 待办()).toEqual([平台格]);
+    expect(脚本数()).toEqual([1, 1]);
   });
   it("确认后、改回进行中后都从待办消失", async () => {
     await 取消项目();

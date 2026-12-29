@@ -71,7 +71,7 @@ export function 逐项选块({ 预览, 选, 改, 忙 }: { 预览: 转走项目�
   );
 }
 
-export function 说明框({ 预览, 值, 改, 忙, onEnter }: { 预览: 转走项目预览 | null | undefined; 值: string; 改: (s: string) => void; 忙: boolean; onEnter?: () => void }) {
+export function 说明框({ 预览, 值, 改, 忙, onEnter, 缺 }: { 缺?: string | null; 预览: 转走项目预览 | null | undefined; 值: string; 改: (s: string) => void; 忙: boolean; onEnter?: () => void }) {
   if (!预览?.要说明) return null;
   return (
     <div data-testid="transfer-why" className="ti-why">
@@ -88,6 +88,7 @@ export function 说明框({ 预览, 值, 改, 忙, onEnter }: { 预览: 转走�
         onChange={(e) => 改(e.target.value)}
         onPressEnter={(e) => { if (真回车(e) && (e.ctrlKey || e.metaKey)) onEnter?.(); }}
       />
+      {缺 && <div className="cd-transfer-mut">{缺}</div>}
       {预览.最近跟进 !== undefined && <div className="cd-transfer-mut">{自动带上话(预览)}</div>}
     </div>
   );

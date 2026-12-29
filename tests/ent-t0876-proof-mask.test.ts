@@ -75,7 +75,7 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 
-describe("市场看不到的沟通，当凭证也看不到", () => {
+describe("[P-线索-10] 市场看不到的沟通，当凭证也看不到", () => {
   it("别人建的客户、线索已在销售手里：渠运、市管沟通图打不开，凭证也打不开、列表不出", async () => {
     const x = await 造(甲, 甲, 甲, [渠运, 市管]);
     for (const u of [渠运, 市管]) {

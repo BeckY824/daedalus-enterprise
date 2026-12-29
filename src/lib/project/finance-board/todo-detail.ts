@@ -21,6 +21,7 @@ import { 改后合同们 } from "./contract-change-db";
 import { 变更状态们, 退款状态们, type 变更状态 } from "./states";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 是待核取消 } from "./cancel-pending";
+import { 平台待核取消们, 读待确认退货 } from "./platform-todo";
 import { 订单额分 } from "./cancel-db";
 import { 读应收 } from "./stage-receivable";
 import { 改写合同列, 套合同合计 } from "@/lib/project/contracts-db";
@@ -28,9 +29,12 @@ import { 改写已开票列 } from "../proof-db";
 import { 结算格of, 确认后提成取 } from "../settle-card";
 import { 读算法包 } from "../fee-algo";
 import { 待结算条件 } from "./board-todo";
+import { 待填底价们 } from "./price-ask";
+import { 读建议价, type 建议价页 } from "./price-db";
+import { 打得开项目 } from "./visible";
 import type { 结算格 } from "../settle-view";
 
-export type 面板类 = "到账" | "退款" | "合同" | "取消" | "结算";
+export type 面板类 = "到账" | "退款" | "合同" | "取消" | "退货" | "结算" | "底价";
 /** 注 = 文件名后面那一小句：传的日期 / 第几版 */
 export type 原件 = { id: string; name: string; mime: string; 注?: string };
 /** 应收 / 已收 / 还差 是 null = 请核（异币种、换了币种结算、没分段等，不折算） */
@@ -42,7 +46,7 @@ export type 退款账 = { 原到账: number; 已退: number; 还剩: number };
 export type 合计们 = { 原: 合同金额["分币种"]; 后: 合同金额["分币种"] };
 export type 待办详情 =
   /** 现 = 点开这一刻的金额和币种（合同连状态）；多出 = 到账超出各付款阶段的钱 */
-  | { ok: true; 现: { 金额: number | null; 币种: string | null; 看到的?: 变更状态 }; 多出: number | null; 原件叫: string; 原件: 原件[]; 段: 段数[]; 付款方: string | null; 到账日: string | null; 流水号: string | null; 重号: string | null; 原因: string | null; 种类?: string; 合计?: 合计们; 退款账?: 退款账 | null; 已收?: 合同金额["分币种"]; 结算?: 结算格; 发票只读?: boolean }
+  | { 底价?: { 页: 建议价页; 方案: { id: string; name: string }[] }; ok: true; 现: { 金额: number | null; 币种: string | null; 看到的?: 变更状态 }; 多出: number | null; 原件叫: string; 原件: 原件[]; 段: 段数[]; 付款方: string | null; 到账日: string | null; 流水号: string | null; 重号: string | null; 原因: string | null; 种类?: string; 合计?: 合计们; 退款账?: 退款账 | null; 已收?: 合同金额["分币种"]; 结算?: 结算格; 发票只读?: boolean }
   | { ok: false; error: string };
 
 const 办过: 待办详情 = { ok: false, error: "这一条已经处理过了，刷新看看" };
@@ -167,10 +171,21 @@ export async function 读待办详情(me: SessionUser, 类: 面板类, id: strin
       const 原 = 原到账编号(f.paymentId), r = await 读回款(原);
       return { ok: true, ...空, 原件: [], ...(r ? await 款信息(r) : {}), 现: { 金额: f.amount, 币种: f.currency }, 原件叫: "退的那笔到账的凭证", 段: await 退款段(me, f.projectId, 原), 原因: f.reason, 退款账: r ? await 退完(f, r) : null };
     }
+    if (类 === "退货") {
+      const r = await 读待确认退货(号);
+      if (!r) return 办过;
+      return { ok: true, ...空, 现: { 金额: r.returnAmount, 币种: r.settle.currency }, 原件叫: "", 原件: [], 段: [] };
+    }
     if (类 === "取消") {
       const p = await prisma.project.findUnique({ where: { id: 号 }, select: { id: true, deletedAt: true, pooledAt: true, currency: true, settleStatus: true, settleAmount: true, settleCurrency: true, ...合同格列 } });
-      if (!p || p.deletedAt || !(await 是待核取消(号))) return 办过;
+      const 平台 = (await 平台待核取消们(号)).length > 0;
+      if (!p || p.deletedAt || !(平台 || (await 是待核取消(号)))) return 办过;
       if (p.pooledAt) return 在公海;
+      if (平台) {
+        const f = await prisma.entProjectFinance.findUnique({ where: { projectId: 号 }, select: { orderAmount: true, orderCurrency: true } });
+        const 已收 = ((await 付款情况(me, 号))?.按币 ?? []).map((b) => ({ 币种: b.币种, 数: b.已收 }));
+        return { ok: true, ...空, 现: { 金额: f?.orderAmount ?? null, 币种: f?.orderCurrency ?? p.currency }, 原件叫: "", 原件: [], 段: [], 已收 };
+      }
       // 币种和上限跟 cancel-db 确认取消时用的是同一套
       const 原 = await 读应收(prisma, 号), 行 = 原 === "平台单" ? null : 原?.行们;
       const 币 = (行?.length === 1 ? 行[0].币种 : null) || 合同格币种(p);
@@ -192,6 +207,20 @@ export async function 读待办详情(me: SessionUser, 类: 面板类, id: strin
       const 结算 = await 结算格of(me, await 读组织(), 行, 叫, false, prisma, await 读算法包([p.id]), undefined, undefined, 确认后提成取(me));
       if (!结算) return 办过;
       return { ok: true, ...空, 现: { 金额: 结算.金额, 币种: 结算.币种 }, 原件叫: "", 原件: [], 段: [], 结算, 发票只读: (行 as { 已开币种?: string | null }).已开币种 != null };
+    }
+    if (类 === "底价") {
+      // 清单列谁就开给谁：判断用清单那一个函数（丢单、公海、填过的它都不列）；前面几问只为把拒的原因说清，话里不带数
+      const org = (await 读组织())!;
+      if (!(await 打得开项目(me, org, 号))) return { ok: false, error: "这个项目您打不开" };
+      const p = await prisma.project.findUnique({ where: { id: 号 }, select: { deletedAt: true, pooledAt: true } });
+      if (!p || p.deletedAt) return 办过;
+      if (p.pooledAt) return 在公海;
+      const 页 = await 读建议价(me, 号);
+      if (!页?.能看 || !页.能填) return { ok: false, error: "只有财务能填参考底价" };
+      if (页.价) return { ok: false, error: "已经填过了，刷新看看" };
+      if (!(await 待填底价们(me, org)).some((x) => x.id === 号)) return 办过;
+      const 方案 = await prisma.attachment.findMany({ where: { projectId: 号, tag: "方案", returnedAt: null }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } });
+      return { ok: true, ...空, 现: { 金额: 页.成交.amount, 币种: 页.成交.currency }, 原件叫: "", 原件: [], 段: [], 底价: { 页, 方案 } };
     }
     if (类 !== "合同") return 办过;
     const c = await prisma.entContractChange.findUnique({ where: { id: 号 }, include: { project: { select: { deletedAt: true, currency: true, ...合同格列 } } } });

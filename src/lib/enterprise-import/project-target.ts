@@ -8,6 +8,7 @@
  *   - 原系统的节点名先认 2.0 的节点和结局，再认新版的叫法（旧名 表，草案，待对方确认）
  * 导入只认原系统：节点可以往回走（包括已转商机的退回线索），这一点和手动改节点不同；异常状态导进来没有类别。
  */
+import { 当时的签约人 } from "@/lib/project/sign-owner";
 import { 有财务记录, 导入补录人 } from "@/lib/project/finance-board/has-records";
 import { 发货堵走 } from "@/lib/project/finance-board/shipment-gate";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
@@ -166,6 +167,7 @@ export async function 建项目(tx: Tx, v: 值表, 现在: string, 业务线?: s
       name: String(v.name),
       customerId: String(v.customerId),
       ownerId,
+      ...(位.phase === "订单" ? { signOwnerId: await 当时的签约人(tx, { ownerId }) } : {}), // T-1487
       creatorId: 记谁,
       amount: Number(v.amount ?? 0),
       phase: 位.phase,
@@ -279,7 +281,7 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
   if ("customerId" in 改动 && !放行换客户) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => k !== "customerId")) as 值表;
   const 有 = (k: string) => k in 改动;
   // 导入 / 同步直接把结局写成交付结清时，不发「提成待判定」提醒（E-566）：提醒只在 lib/project/db.ts 改节点（人在界面上推到交付结清）那一处发，
-  // 批量写进来的结清项目不逐个打扰销售管理；已打待判定的项目导入后需要判定，由销售管理在提成卡上选，或按 AI 项目表「提成待判定」列自己查
+  // 批量写进来的结清项目不逐个打扰销售管理；已打待判定的项目导入后需要判定，由财务在提成卡上选，或按 AI 项目表「提成待判定」列自己查
   const 原 = await tx.project.findUnique({ where: { id }, select: { name: true, remark: true, customerId: true, phase: true, node: true, result: true, closedAt: true, ownerId: true, creatorId: true, pooledAt: true } });
   if (!原) throw new 写不进("项目不在了");
   // 导出表里公海客户的备注是打码样子，再导回来：没动的换回原文，动过还带码的不写。撤回导入是还原库里存过的，不判
@@ -346,6 +348,7 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
       留痕: { userId: 记谁, ...(记导入 ? { reason: 导入进订单记号 } : {}) },
       不提醒点评人: true, // F-072：导入批量改数据不是人推进
       补底价不发本人: true,
+      导入不固定: true,
       不建发货单: true,
     });
     if (撤回导入 && !原结局 && 新.result === "线索流失") await 撤回导入放回无效(tx, id); // T-0885

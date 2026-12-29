@@ -489,7 +489,7 @@ export function 看板一屏(渠道们: readonly 看板渠道[], 底: Record<str
 
 export { 不算新建, 新建项目数 };
 
-/** ownerId = 项目「现在」的负责人（页面用 project.ownerId），不是留痕当时的操作人（userId）；调用方别传成 userId */
+/** ownerId：转商机 = 项目「现在」的负责人；转订单 = 签约归谁（sign-owner.ts，T-1487）。都不是留痕当时的操作人（userId），调用方别传成 userId */
 export type 留痕 = { projectId: string; fromPhase: string; toPhase: string; at: Date; ownerId: string; 现结局?: string | null; /** 项目现在在哪个阶段（T-0219）：划出订单的不再算转订单；不给 = 调用方已按 订单落段 筛过 */ 现阶段?: string };
 
 /**

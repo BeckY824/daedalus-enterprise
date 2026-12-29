@@ -17,6 +17,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { 过了早间提醒时刻 } from "./morning-notice-time";
 import { 企业版 } from "./switch";
 import { notify } from "./notify";
+import { 异议通知 } from "./objection-notify";
 import { 读组织 } from "./org";
 import { 系统管理员们 } from "./tri-state-people";
 import { 重算裁定人们 } from "./objection";
@@ -92,8 +93,8 @@ export async function 钟上待裁提醒(现在: Date = new Date()): Promise<num
         key: `objection-remind:${r.id}:${第}`,
       };
       // 裁定人落「待我裁定」并高亮这一条；只是系统管理员的落「全部待裁定」并高亮
-      if (裁定人.length) 发了 += await notify(裁定人, { ...内容, link: `/objections?j=${r.id}` });
-      if (只管理员.length) 发了 += await notify(只管理员, { ...内容, link: `/objections?tab=all&j=${r.id}` });
+      if (裁定人.length) 发了 += await 异议通知(r, 裁定人, { ...内容, link: `/objections?j=${r.id}` });
+      if (只管理员.length) 发了 += await 异议通知(r, 只管理员, { ...内容, link: `/objections?tab=all&j=${r.id}` });
     }
   }
   await setSetting(待裁提醒水位键, 今天);
@@ -116,7 +117,7 @@ export async function 钟上手工退回提醒(现在: Date = new Date()): Promi
     const 管理员们 = await 在职系统管理员们();
     if (管理员们.length) {
       const 列 = 到点.slice(0, 5).map((r) => `${话of(r)}`).join("、") + (到点.length > 5 ? ` 等 ${到点.length} 条` : "");
-      发了 = await notify(管理员们, {
+      发了 = await 异议通知(到点, 管理员们, {
         kind: "异议", title: `${到点.length} 条待手工退回超过 ${手工退回提醒工作日} 个工作日没处理`,
         body: `${列}。裁定撤回后需要系统管理员手工退回并点「已手工退回」${到点.some((r) => r.kind === 合并异议类) ? "；合并类点「撤回合并并结案」，系统会先核能不能撤，撤不了会写明原因" : ""}`,
         link: 到点.length === 1 ? `/objections?tab=hand&j=${到点[0].id}` : "/objections?tab=hand", key: `objection-manual-return:${今天}`,

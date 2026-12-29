@@ -274,7 +274,7 @@ export const 建议SCHEMAS: Record<string, Schema> = {
     type: "object",
     properties: {
       id: 串("客户 id"),
-      changes: { type: "object", description: "只写要改的项" },
+      changes: { type: "object", description: "只写要改的项；remark（备注）只给要加的那句，服务端接在旧备注后面，人明说改成 / 清空才给整段" },
       reason: 串(理由),
     },
     required: ["id", "changes", "reason"],

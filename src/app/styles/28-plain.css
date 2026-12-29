@@ -85,3 +85,38 @@
 /* 当前回款「其中待确认」（T-1425）：放不下整段换到下一行，金额不断字 */
 :root:root:root .proj-info-row:has(> .pay-pending) { flex-wrap: wrap; row-gap: 0; }
 :root:root:root .proj-info-row > .pay-pending { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; word-break: keep-all; }
+/* T-1457：客户名下面的「暂时不知道」 */
+.cr-unknown { align-self: flex-start; padding-inline: 0; }
+/* T-1457：底栏「还差 N 项」点了跳到缺的格；手机键盘弹出时底栏抬到键盘上面（--kb-lift 见 useKeyboardLift） */
+.cr-miss-go { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+@media (max-width: 767px) {
+  .cr-miss-go { min-height: var(--hit-touch); }
+  :root:root:root:root:root[style*="--kb-lift"] .ant-modal-container:has(.cr-foot) .ant-modal-body { margin-bottom: calc(var(--cr-foot-h) + var(--kb-lift)); }
+  :root:root:root:root:root[style*="--kb-lift"] .ant-modal-container .cr-foot { bottom: var(--kb-lift); }
+}
+/* 新建客户弹窗最上面「粘贴聊天」「拍名片」（T-1457） */
+.cr-prefill { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.cr-prefill-keys { display: flex; flex-wrap: wrap; gap: 8px; }
+/* T-1457：手机建档先只露必填和已填的格，其余收进「更多信息」（WizardMore.tsx） */
+.cr-grid .cr-field[data-fold] { display: none; }
+/* T-1482：参考底价摆在「项目金额总览」里，压平它自带的卡框；「财务办理」里各张卡一条细线隔开 */
+:root:root:root :is(.amt-price, .fin-block > .ant-card-body) > .ant-card { background: none; border: 0; border-radius: 0; box-shadow: none; }
+:root:root:root .amt-price { grid-column: 1 / -1; min-width: 0; }
+:root:root:root :is(.amt-price, .fin-block > .ant-card-body) > .ant-card > :is(.ant-card-head, .ant-card-body) { padding-inline: 0; border-bottom: 0; }
+:root:root:root .fin-block > .ant-card-body > :is(.ant-card, div) + :is(.ant-card, div) { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.fin-block-n { margin-inline-start: 8px; font-size: var(--fs-note); font-weight: var(--fw-regular); color: var(--text-muted); }
+.fin-block-pay { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+/* T-1477：成员「入职日期」；T-1483：按人比例里的停用标 */
+.tenure-restore { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.tenure-restore > span:first-child { flex: none; }
+.member-tenure { margin-top: 12px; }
+.member-tenure-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.member-tenure-row > span:first-child { flex: none; width: 88px; }
+.member-tenure-row .ant-input { width: 160px; }
+.member-tenure .member-tenure-note { font-size: var(--fs-min); }
+.member-tenure-back { margin-top: 4px; }
+.rate-who { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; }
+.rate-who > .ant-tag { flex: none; margin-inline-end: 0; }
+/* T-1506：发货待办页顶上的「先停下」 */
+.ship-stop { margin-top: 12px; overflow-wrap: anywhere; }
+@media (max-width: 767px) { .ship-stop .sc-act { min-height: var(--hit-touch); } }

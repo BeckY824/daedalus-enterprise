@@ -28,7 +28,8 @@ import { prisma } from "@/lib/prisma";
 import { beijingDay } from "@/lib/business-clock";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 项目现在, 项目一段, 导入批次们 } from "../src/app/(app)/overview/project-stats";
+import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
+import { 导入批次们 } from "../src/app/(app)/overview/import-batches";
 import {
   仅记录用来源, 仅记录用的, 是仅记录用, 不进统计, 不算补建, 来源字, 历史分析来源, 是补建, 是仅记录用补建,
 } from "@/lib/project/system-created";

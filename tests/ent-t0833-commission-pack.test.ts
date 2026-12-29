@@ -175,8 +175,8 @@ describe("T-0823 按结算金额提成的人停用后：保留自己的口径和
     expect(await 行()).toEqual(前);
     await prisma.entCommission.updateMany({ data: { fixedAt: null, fixedTotal: null, fixedMode: null } });
     await 写能力开关("settle-pick", undefined);
-    // 70,000 × 2% + 30,000 × 30%；停用的人自己配的 3% 从前就不算
-    expect(await 卡(管)).toMatchObject({ 口径: "底价", 预估: { 合计: 10400 } });
+    // 70,000 × 3% + 30,000 × 30%；停用的人自己配的 3% 照样算（T-1479 改旧口径，原来是 10400）
+    expect(await 卡(管)).toMatchObject({ 口径: "底价", 预估: { 合计: 11100 } });
   });
   it("按公式的人停用后同样按自己的公式", async () => {
     await 选公式("结算金额");

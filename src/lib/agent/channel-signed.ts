@@ -8,6 +8,7 @@ import { runQuery } from "../report-run";
 import { 开AI口 } from "../enterprise/pool-line-gate";
 import { 仅创建人ids } from "../project/list";
 import { 合计文字 } from "../currency";
+import { 已转行键 } from "../project/sign-stats-db";
 
 export type 渠道币额 = { 币种: string; 合计: number };
 
@@ -18,7 +19,7 @@ export async function 项目渠道签约表(b: BusinessConfig, userId: string): 
   const 表 = new Map<string, 渠道币额[]>();
   for (const r of rows) {
     const id = (r.key ?? "").split("|")[0];
-    if (!id) continue;
+    if (!id || id === 已转行键) continue; // 已转给同事的单不属于哪个渠道
     表.set(id, [...(表.get(id) ?? []), { 币种: r.currency ?? "CNY", 合计: Math.round(r.value * 100) / 100 }]);
   }
   return 表;

@@ -362,9 +362,10 @@ describe("出口 C 遇沉睡客户", () => {
     expect(await prisma.project.count({ where: { source: "repeat-inquiry" } })).toBe(0);
     expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
     expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.候选.id);
-    // 沟通记到项目上，记录人仍是市场成员
+    // 沟通记到项目上，归接手人，正文留录入人（E-850 / E-853）
     const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: x.客户.id } });
-    expect(f).toMatchObject({ ownerId: x.市场.id });
+    expect(f).toMatchObject({ ownerId: x.候选.id });
+    expect(f.content).toContain("录入人：小丙");
     expect(f.title.startsWith("同号再次录入")).toBe(true);
     expect(f.content).toContain("老客户来电问新一期报价");
     expect(await prisma.followUpProject.findFirst({ where: { followUpId: f.id } })).toMatchObject({ projectId: x.项目.id, node: 同号节点 });
@@ -385,17 +386,17 @@ describe("出口 C 遇沉睡客户", () => {
     expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(1);
   });
 
-  it("沉睡但开关关着：出口 C 原样新建「重复咨询」线索", async () => {
+  it("沉睡、旧开关关着：出口 C 照样预告、收回重分，不新建线索（E-850 / E-853）", async () => {
     const x = await 出口场();
     await 沉睡着();
     当(x.市场);
     const 框 = await 出口C框数据("手机号", 号码);
-    expect(框.ok && 框.沉睡预告).toBeUndefined();
+    expect(框.ok && 框.沉睡预告).toBe(出口C沉睡预告话);
     const r = await 交(x.市场, x.渠道2);
-    expect(r).toMatchObject({ ok: true, 负责人: "小甲" });
-    expect(r.ok && "没建" in r).toBe(false);
-    expect(await 项目数(x.客户.id)).toBe(2);
-    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+    expect(r).toMatchObject({ ok: true, 没建: true });
+    expect(await 项目数(x.客户.id)).toBe(1);
+    expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
+    expect((await 客户of(x.客户.id)).salesOwnerId).toBe(x.候选.id);
   });
 
   it("开关开着但客户活跃（未触发）：原出口 C 流程，无预告", async () => {
@@ -412,7 +413,7 @@ describe("出口 C 遇沉睡客户", () => {
     expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
   });
 
-  it("挑不到人：退回原出口 C 流程（新建线索），另通知销售管理和系统管理员", async () => {
+  it("挑不到人：留在公海等分配、不新建线索，通知原负责人和录入人（E-850 / E-853）", async () => {
     const x = await 出口场();
     await 开开关();
     await 沉睡着();
@@ -420,10 +421,15 @@ describe("出口 C 遇沉睡客户", () => {
     await setSetting(自动分配不参与key, { [x.候选.id]: "禁止", [x.销管.id]: "禁止", [x.总管.id]: "禁止" });
     invalidateSettingsCache();
     const r = await 交(x.市场, x.渠道2);
-    expect(r).toMatchObject({ ok: true, 负责人: "小甲" });
-    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
-    expect(await prisma.project.count({ where: { source: "repeat-inquiry" } })).toBe(1);
-    expect((await 通知们(x.销管.id)).filter((n) => n.title.includes("挑不到人"))).toHaveLength(1);
+    expect(r).toMatchObject({ ok: true, 没建: true });
+    expect((await 项目of(x.项目.id)).ownerId).toBe("");
+    expect((await 客户of(x.客户.id)).salesOwnerId).not.toBe(x.负责人.id);
+    expect(await 项目数(x.客户.id)).toBe(1);
+    expect(await prisma.project.count({ where: { source: "repeat-inquiry" } })).toBe(0);
+    expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(1);
+    for (const u of [x.负责人.id, x.市场.id]) expect((await 通知们(u)).filter((n) => n.title.includes("暂没分出去"))).toHaveLength(1);
+    // 没人接就通知能分配的人：销售管理、系统管理员各一条
+    for (const u of [x.销管.id, x.总管.id]) expect((await 通知们(u)).filter((n) => n.title.includes("在公海等分配"))).toHaveLength(1);
   });
 
   it("A 口径：客户跟着换负责人的，沉睡计时归零、回到正常跟进；之后再有人重复咨询照旧并到现负责人（不再按旧计时换）", async () => {
@@ -479,7 +485,7 @@ describe("出口 C 遇沉睡客户", () => {
     expect(await prisma.contactCustomer.count({ where: { customerId: x.客户.id, contact: { name: "编的新人" } } })).toBe(1);
     const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: x.客户.id } });
     expect(f.content).toContain("渠道：小红书|笔记");
-    expect(f.content).toContain("新对接人：编的新人（采购）");
+    expect(f.content).toContain("联系人：编的新人（采购）");
     const 撞 = await prisma.entDupeHit.findMany({ where: { userId: x.市场.id } });
     expect(撞.some((h) => h.result.includes("小红书|笔记"))).toBe(true);
   });
@@ -509,7 +515,7 @@ describe("出口 C 遇沉睡客户", () => {
     expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
   });
 
-  it("两人同时交：只换一次、名额只 1 条，后到的不建线索", async () => {
+  it("两人同时交：只收回一次、名额只 1 条，后到的报错、不建线索", async () => {
     const x = await 出口场();
     const 市场2 = await 造人("mkt2", "小庚", "channel_ops", null);
     await 开开关();
@@ -520,13 +526,17 @@ describe("出口 C 遇沉睡客户", () => {
       以谁的身份(市场2.id, () => 出口C建线索("手机号", 号码, { ...沟通 }, { 渠道: x.渠道2, 对接人: { 撞上的: true } })),
     ]);
     await 等通知推完();
-    expect(a).toMatchObject({ ok: true });
-    expect(b).toMatchObject({ ok: true });
+    const 成 = [a, b].filter((r) => r.ok);
+    const 败 = [a, b].filter((r) => !r.ok);
+    expect(成).toHaveLength(1);
+    expect(成[0]).toMatchObject({ 没建: true });
+    expect(败).toHaveLength(1);
+    expect(败[0]).toMatchObject({ error: expect.any(String) });
     expect(await 项目数(x.客户.id)).toBe(1);
     expect(await prisma.project.count({ where: { source: "repeat-inquiry" } })).toBe(0);
     expect(await prisma.entLeadAssign.count({ where: { projectId: x.项目.id } })).toBe(1);
     expect((await 项目of(x.项目.id)).ownerId).toBe(x.候选.id);
-    expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(2);
+    expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(1);
   });
 });
 
@@ -665,7 +675,7 @@ describe("E-706 第 4 单（审查必改 1 + 建议 3 条）", () => {
     忘掉企业版范围();
   };
 
-  it("必改 1：判不出线（项目无 flowLine、负责人无事业部）：出口 C 框不预告换人，真交时照原流程新建线索，通知销售管理和系统管理员写「判不出线」", async () => {
+  it("必改 1：判不出线（项目无 flowLine、负责人无事业部）：出口 C 沉睡照样预告、收回公海；判不出线没人可分，留公海、不新建（E-850 / E-853）", async () => {
     const x = await 现场();
     const 渠道2 = await prisma.channel.create({ data: { name: "小红书|笔记", channelOwnerId: x.市场.id } });
     await 开开关();
@@ -673,21 +683,22 @@ describe("E-706 第 4 单（审查必改 1 + 建议 3 条）", () => {
     await 去掉线(x);
     当(x.市场);
     const 框 = await 出口C框数据("手机号", 号码);
-    expect(框.ok && 框.沉睡预告).toBeUndefined();
+    expect(框.ok && 框.沉睡预告).toBe(出口C沉睡预告话);
     忘掉企业版范围();
     const r = await 出口C建线索("手机号", 号码, { type: "PHONE", content: "老客户来电问新一期报价", occurredAt: "2026-11-20 10:00" }, { 渠道: 渠道2.id, 对接人: { 撞上的: true } });
     忘掉企业版范围();
     await 等通知推完();
-    expect(r).toMatchObject({ ok: true });
-    expect((r as { 没建?: boolean }).没建).toBeFalsy();
-    expect((await 项目of(x.项目.id)).ownerId).toBe(x.负责人.id);
+    expect(r).toMatchObject({ ok: true, 没建: true });
+    expect((r as { 提示?: string }).提示).toContain("留在公海等分配");
+    expect((await 项目of(x.项目.id)).ownerId).toBe("");
     expect(await prisma.entLeadAssign.count({ where: { projectId: x.项目.id } })).toBe(0);
-    expect(await prisma.project.count({ where: { source: "repeat-inquiry" } })).toBe(1);
-    const 管 = (await 通知们(x.销管.id)).filter((n) => n.title.includes("判不出线"));
-    const 系 = (await 通知们(x.总管.id)).filter((n) => n.title.includes("判不出线"));
-    expect(管).toHaveLength(1);
-    expect(系).toHaveLength(1);
-    expect(管[0].body).not.toContain(号码);
+    expect(await prisma.project.count({ where: { source: "repeat-inquiry" } })).toBe(0);
+    const 原 = (await 通知们(x.负责人.id)).filter((n) => n.title.includes("暂没分出去"));
+    expect(原).toHaveLength(1);
+    expect(原[0].body).toContain("判不出");
+    expect(原[0].body).not.toContain(号码);
+    expect(原[0].body).not.toContain("留在原负责人手上");
+    expect((await 通知们(x.销管.id)).filter((n) => n.title.includes("在公海等分配"))).toHaveLength(1);
   });
 
   it("必改 1：判不出线时同号再次录入也照旧并到现负责人（不算已触发没换）", async () => {

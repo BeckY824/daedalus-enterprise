@@ -19,7 +19,7 @@ const plugin: Plugin = { name: "t0605-assign-line", setup(b) {
   stub(/customers\/number-actions$/, 补全动作桩("src/app/(app)/customers/number-actions.ts", "export const 向导查号码=async(_,号)=>({ok:true,状态:'首次录入',提示:'首次录入',值:号});", "async()=>null"));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "", "async()=>null"));
   stub(/dashboard\/apply$/, 补全动作桩("src/app/(app)/dashboard/apply.ts"));
-  stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{};");
+  stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{},标名片图=()=>{},记下名片原图=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}export const 负责人说法=()=>'',我名下入口=()=>null;");
   stub(/customers\/(RescueKey|RestoreInvalidKey|RepeatInquiryKey|DedupeClaimKey)$/, "export default function R(){return null}");

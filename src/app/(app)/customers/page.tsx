@@ -17,7 +17,7 @@ import { 暂停置灰话们, 只留候选的暂停话, 手工退回放行们 } f
 import { 取同线可选人, 取标签线数, 取离职交接数 } from "./pick-actions";
 import { 可选渠道 } from "@/lib/options";
 import { 带常用 } from "@/lib/enterprise/channel-recent";
-import { 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 微信脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 离职交接概况 } from "@/lib/enterprise/offboard-handover";
 import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 疑似重复页 } from "@/lib/enterprise/dupe-groups"; import { llmEnabled } from "@/lib/llm";
@@ -62,7 +62,7 @@ import { 我的组邀请 } from "@/lib/project/my-invites";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 客户页看板首屏条件 } from "./board-query";
-import { 仅项目一小块 } from "./project-only-block"; import { 星回显 } from "@/lib/customer-star-filter"; import { 星前行, 带下一步, 带星 } from "@/lib/customer-star-list"; import { 切换收藏 } from "../favorites"; import { 改项目下一步时间 } from "../projects/actions";
+import { 仅项目一小块 } from "./project-only-block"; import { 星回显 } from "@/lib/customer-star-filter"; import { 星前行, 带下一步, 带星, 缺时间要排前, 缺时间前行 } from "@/lib/customer-star-list"; import { 切换收藏 } from "../favorites"; import { 改项目下一步时间 } from "../projects/actions";
 import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import type { SessionUser } from "@/lib/auth";
@@ -196,7 +196,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
   // 市场角色的看板是上面那套（我分出去的），走到这里的市场角色都是列表
   // 首页「3 天内回公海」卡点进来（recycleWithin=3，1215A-16）：值有效、客户回收开着才算数；这时一律走客户列表（卡的数是客户数，看板里是项目），不改用户存的看法
   const 回收天内 = sp.recycleWithin === String(即将逾期天数) && (await 三态界面开着());
-  const 看板视图 = 按项目 && !子集 && !市场角色 && !回收天内 && (await 记的看法()) === "board";
+  const 看板视图 = 按项目 && !子集 && !市场角色 && !回收天内 && sp.namePending !== "1" && (await 记的看法()) === "board";
   const 看板P = 看板视图 ? 看板体(me, sp) : null;
   看板P?.catch(() => {});
   // 这两样和总数互不相干，先起（原来总数、公海兜底之后才一个个 await）；出错照样在下面 await 时抛
@@ -263,7 +263,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
   // 这一页的行和页面上别的几样互不依赖，一次并起来取（10-29 提速：原来行取完以后再一个个 await，十来次往返串着）
   const [号藏, 删权限org] = await Promise.all([号码藏着P, 删权限orgP]);
   const 能按号码筛 = !号藏;
-  const 行P = 看板视图 ? Promise.resolve([]) : 快 ? 按序取客户行(快.ids) : 范围 === "due" && !慢路 && sp.star !== "1" ? 待跟排序ids(me.id, where!, sp).then((ids) => 按排好的ids取行(where!, ids.slice((page - 1) * pageSize, page * pageSize))) : sp.starTop === "1" ? 星前行(where!, sort || 转入排序 || 节点排序 || 等级排序 || 跟进排序 || 创建排序 || 编号排序, sortCurrency, me, page, pageSize) : sort ? 客户金额分页(where!, sort, sortCurrency, page, pageSize) : 转入排序 ? 客户转入分页(where!, 转入排序, page, pageSize) : 节点排序 ? 客户节点分页(me, where!, 节点排序, page, pageSize) : prisma.customer.findMany({
+  const 行P = 看板视图 ? Promise.resolve([]) : 快 ? 按序取客户行(快.ids) : 范围 === "due" && !慢路 && sp.star !== "1" ? 待跟排序ids(me.id, where!, sp).then((ids) => 按排好的ids取行(where!, ids.slice((page - 1) * pageSize, page * pageSize))) : sp.starTop === "1" ? 星前行(where!, sort || 转入排序 || 节点排序 || 等级排序 || 跟进排序 || 创建排序 || 编号排序, sortCurrency, me, page, pageSize) : 缺时间要排前(按项目, sp) ? 缺时间前行(where!, me, page, pageSize) : sort ? 客户金额分页(where!, sort, sortCurrency, page, pageSize) : 转入排序 ? 客户转入分页(where!, 转入排序, page, pageSize) : 节点排序 ? 客户节点分页(me, where!, 节点排序, page, pageSize) : prisma.customer.findMany({
       where: where!,
       // 顺序和详情页「上一条 / 下一条」同一份（query.ts 客户排序；金额的上面另走）
       orderBy: 客户排序(等级排序 || 跟进排序 || 创建排序 || 编号排序) as Prisma.CustomerOrderByWithRelationInput[],
@@ -401,6 +401,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
 
   // 「待我复核」：上面 Promise.all 里一起取的
   const 待复核们 = 并代判(待复核原, 代判);
+  const 微 = await 微信脱敏器(me.id);
   const 视图 = (
     <CustomersView
       取同线可选人={企 ? 取同线可选人 : undefined}
@@ -433,7 +434,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
       // P-公海-07：公海里不是我这条业务线的（销管、条线总管理），不摆「分配给…」；服务端 分配公海 另拦
       公海别线ids={公海别线ids}
       负责人只能自己={只给自己}
-      切星={切换收藏} 存下一步={改项目下一步时间} rows={await 带到期(范围 === "due", me.id, await 带删除标(me, 删权限org, await 带下一步(按项目 && sp.star === "1", me, await 带星(me.id, await 行备注打过码(rows.map((r) => ({ ...成列表行(r, 号(r.id)), 转入时间: 转入时间们?.get(r.id)?.toISOString() ?? null })))))))}
+      切星={切换收藏} 存下一步={改项目下一步时间} rows={await 带到期(范围 === "due", me.id, await 带删除标(me, 删权限org, await 带下一步(按项目 && sp.star === "1", me, await 带星(me.id, await 行备注打过码(rows.map((r) => ({ ...成列表行(r, 号(r.id), 微(r.id)), 转入时间: 转入时间们?.get(r.id)?.toISOString() ?? null })))))))}
       total={total}
       page={page}
       // 看板视图的 page 是看板翻项目用的（项目页自己纠正），不按客户总数改地址
@@ -486,6 +487,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
         ...(三态开 && !看板视图 ? { triState: sp.triState ?? "" } : {}),
         // 3 天内回公海（1215A-16）：只在值有效、客户回收开着时给，翻页 / 排序 / 每页条数 / 导出 / 跨页全选都用这份 filters，带着才不会丢
         ...(回收天内 ? { recycleWithin: sp.recycleWithin } : {}),
+        ...(sp.namePending === "1" ? { namePending: "1" } : {}),
         // 企业版才有客户状态这一格（10-28）；别的版本 filters 和原来一样
         ...(企 ? { custStatus: sp.custStatus ?? "", customerType: sp.customerType ?? "", archiveTier: sp.archiveTier ?? "", channelId: sp.channelId ?? "", idleDays: sp.idleDays ?? "" } : {}),
       }}

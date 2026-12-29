@@ -3,6 +3,8 @@
 /**
  * 客户页沟通时间线里要单独摆的两样：汇总条（「这位客户全部」，条目本体和项目页「本项目」同一个组件 TalkRow）、查看原文。
  */
+import { useRouter } from "next/navigation";
+import AttachPending from "@/components/FollowRec/AttachPending";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Tag, Typography } from "antd";
@@ -47,6 +49,7 @@ export function SummaryTalk({ f, index, onEdit, 项目地址 }: { f: FollowUpRow
   const { 曲线, 时长, 间隔 } = useMotionTheme();
   // 切换视图（看别人视角）时不摆：服务端 saveFollowUp 也拦（同 FollowAttachments 藏传 / 删）
   const 视图中 = useViewAs();
+  const router = useRouter();
   const 本人能改 = useOwnEditUntil(f.本人售后 && !视图中 ? f.本人可改到 : undefined);
   const 有附注 = !!(f.duration || f.contactName || f.contactId || f.participants || f.dueAt);
   return (
@@ -56,13 +59,14 @@ export function SummaryTalk({ f, index, onEdit, 项目地址 }: { f: FollowUpRow
           锚="fu-"
           f={{
             id: f.id, type: f.type, method: f.method, initiator: f.initiator, content: f.content, occurredAt: f.occurredAt, 写入: f.createdAt, who: f.ownerName, node: f.node,
-            售后回访: f.afterSale, 已修改: f.已修改, 未计入: f.未计入, AI算有效: f.AI算有效, 本人可改到: f.本人可改到,
+            售后回访: f.afterSale, 已修改: f.已修改, 未计入: f.未计入, AI算有效: f.AI算有效, 本人可改到: f.本人可改到, 可挂录音: f.可挂录音,
             // 沟通上的截图、录音（F-047）：只看、下载；本人记的售后回访这里能传
             附件: f.附件?.length || f.本人售后 ? f.附件 ?? [] : undefined,
           }}
           标题={f.title}
           状态={f.status !== "已完成" && <Tag color={FOLLOW_RECORD_STATUS_COLOR[f.status] ?? "default"} className="rec-sum-status">{f.status}</Tag>}
-          原文={<SourceText 文={f.sourceText} />}
+          // 客户页录音存完沟通才识别好的：本人那条上给「挂到这条」（T-1427）；本人售后那批附件区里自带
+          原文={<><SourceText 文={f.sourceText} />{!视图中 && !f.本人售后 && f.可挂录音 && <AttachPending followUpId={f.id} on挂上={router.refresh} />}</>}
           // 本人记的售后回访、挂在我进不去的交付结清项目上（11-25）：项目名不做链接
           项目={f.项目 && (f.本人售后
             ? <span className="rec-sum-proj">项目：{f.项目.名}</span>
@@ -70,7 +74,7 @@ export function SummaryTalk({ f, index, onEdit, 项目地址 }: { f: FollowUpRow
           附注={有附注 && (
             <div className="rec-tl-meta">
               {f.duration ? <span>时长 {duration(f.duration)}</span> : null}
-              {(f.contactName || f.contactId) && <span>{空显(f.contactName)}{f.contactPosition ? `（${f.contactPosition}）` : ""}</span>}
+              {(f.contactName || f.contactId) && <span>{f.contactGone ? "原联系人（已删除）" : 空显(f.contactName)}{f.contactPosition ? `（${f.contactPosition}）` : ""}</span>}
               {f.participants && <span>参与人：{f.participants}</span>}
               {f.dueAt && <span>截止 {fmtDateTime(f.dueAt)}</span>}
             </div>

@@ -65,11 +65,23 @@ export function 去格式(值: string): string {
  * 这个人对这个号码有没有「已批准」的二次新建申请（E-850 r3：批准即放行）：限本人、同号规整键（加空格、+86 一样）、
  * 批准时刻在 30 天内（同 判二次新建 的有效期）；驳回 / 待审批不算，别人的批准不算
  */
-export async function 有已批准二次新建(db: Pick<typeof prisma, "entRepeatCreateGate">, 我id: string, 号值: string, 现在: Date = new Date()): Promise<boolean> {
-  if (!能力("dedup-trace") || !号值) return false;
+export async function 最近批准时刻(db: Pick<typeof prisma, "entRepeatCreateGate">, 我id: string, 号值: string, 现在: Date = new Date()): Promise<Date | null> {
+  if (!能力("dedup-trace") || !号值) return null;
   const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
-  const g = await db.entRepeatCreateGate.findFirst({ where: { userId: 我id, numberValue: 规整号码值(号值), status: "已批准", decidedAt: { gte: 起 } }, select: { id: true } });
-  return !!g;
+  const g = await db.entRepeatCreateGate.findFirst({ where: { userId: 我id, numberValue: 规整号码值(号值), status: "已批准", decidedAt: { gte: 起 } }, orderBy: { decidedAt: "desc" }, select: { decidedAt: true } });
+  return g?.decidedAt ?? null;
+}
+/**
+ * 本人对这个号有「还没用过」的批准（批准有效期内、批准后撞到的客户里没有新建的）：回批准时刻、申请时刻；没有 / 已用过 = null
+ */
+export async function 未用的批准(db: Pick<typeof prisma, "entRepeatCreateGate" | "customer">, 我id: string, ids: readonly string[], 号值: string, 现在: Date = new Date()): Promise<{ 批于: Date; 申请于: Date } | null> {
+  if (!能力("dedup-trace") || !号值 || !ids.length) return null;
+  const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
+  const g = await db.entRepeatCreateGate.findFirst({ where: { userId: 我id, numberValue: 规整号码值(号值), status: "已批准", decidedAt: { gte: 起 } }, orderBy: { decidedAt: "desc" }, select: { decidedAt: true, createdAt: true } });
+  if (!g?.decidedAt) return null;
+  const 批于 = g.decidedAt;
+  const 用过 = await 分段查([...ids], (段) => 看全部(async () => db.customer.findMany({ where: { id: { in: 段 }, createdAt: { gt: 批于 } }, select: { id: true } })));
+  return 用过.length ? null : { 批于, 申请于: g.createdAt };
 }
 /**
  * 本人已批准的二次新建（30 天内）所对应的客户 id（P-挂靠-06）：批准是对「这个号码、这位客户」的许可，名字查重撞上这几位时放行。
@@ -82,17 +94,23 @@ export async function 已批准二次新建的客户(db: Pick<typeof prisma, "en
   const 号 = [...new Set((提交号们 ?? []).filter((x): x is string => typeof x === "string" && /\d{5,}/.test(x.replace(/[\s-]/g, ""))).map(规整号码值))];
   if (!号.length) return ids;
   const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
-  const 批们 = await 分段查(号, (段) => db.entRepeatCreateGate.findMany({ where: { userId: 我id, status: "已批准", decidedAt: { gte: 起 }, numberValue: { in: 段 } }, select: { numberValue: true } }));
-  for (const v of new Set(批们.map((g) => g.numberValue))) {
+  const 批们 = await 分段查(号, (段) => db.entRepeatCreateGate.findMany({ where: { userId: 我id, status: "已批准", decidedAt: { gte: 起 }, numberValue: { in: 段 } }, select: { numberValue: true, decidedAt: true }, orderBy: { decidedAt: "asc" } }));
+  // 同号取最晚一次批准
+  for (const [v, 批于] of new Map(批们.map((g) => [g.numberValue, g.decidedAt!]))) {
     const 验 = 验号码("手机号", v);
-    for (const id of await 全公司查号(db, "手机号", 验.ok ? 验.值 : v, 验.ok ? 验.键 : "")) ids.add(id);
+    const 撞 = await 全公司查号(db, "手机号", 验.ok ? 验.值 : v, 验.ok ? 验.键 : "");
+    // 批准只管批准那一刻已有的客户（E-876）
+    for (const c of await 分段查(撞, (段) => 看全部(async () => db.customer.findMany({ where: { id: { in: 段 }, createdAt: { lte: 批于 } }, select: { id: true } })))) ids.add(c.id);
   }
   return ids;
 }
-/** 本人 24 小时内点过「不是」（填理由新建）且点时的键对得上（号码规整后比 / 调用方给函数自己比）的客户；出卡循环跳过它们、撞的都点过否 判它们已点（E-850 审查必改） */
+/** 本人 24 小时内（手上有这个号还没用过的二次新建批准时：连同为那次申请写的，即申请前 24 小时起的）点过「不是」（填理由新建）且点时的键对得上（号码规整后比 / 调用方给函数自己比）的客户；出卡循环跳过它们、撞的都点过否 判它们已点（E-850 审查必改） */
 export async function 点过不是的客户(db: Pick<typeof prisma, "entDupeHit">, 我id: string, ids: readonly string[], 号值?: string | ((键值: string) => boolean)): Promise<Set<string>> {
   if (!企业版() || !ids.length) return new Set();
-  const 行们 = await 分段查([...ids], (段) => db.entDupeHit.findMany({ where: { userId: 我id, customerId: { in: 段 }, repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 否放行小时 * 3600_000) } }, select: { customerId: true, keyValue: true } }));
+  // 审批可能过了 24 小时才批：批准还没用过时，为这次申请写的理由在批准有效期内继续算数
+  const 批 = typeof 号值 === "string" && 号值 ? await 未用的批准(db as typeof prisma, 我id, ids, 号值) : null;
+  const 起 = new Date(Math.min(Date.now(), 批 ? 批.申请于.getTime() : Date.now()) - 否放行小时 * 3600_000);
+  const 行们 = await 分段查([...ids], (段) => db.entDupeHit.findMany({ where: { userId: 我id, customerId: { in: 段 }, repeatChoice: "填理由新建", createdAt: { gte: 起 } }, select: { customerId: true, keyValue: true } }));
   // 绑号码：给了号码就只认点「否」时撞的是同一个号码（规整后比），换号不放行
   // 号值给函数 = 调用方自己比（客户名按名键比，见 dupe-ledger 名撞放行）
   const 好 = typeof 号值 === "string" && 号值 ? 去格式(号值) : null;
@@ -108,13 +126,17 @@ export async function 点过不是的客户(db: Pick<typeof prisma, "entDupeHit"
 }
 /**
  * 已批准的二次新建能不能放行（P-挂靠-06「批准只对这个号码、这位客户」，P-挂靠-01、P-公海-12）：所有入口（新旧表单、向导、新建线索、首页 AI 建档、手机）、
- * 保存前预检、事务内复查都调这一个，不各写一份。放行 = 本人对这个号码有 30 天内已批准申请，且撞到的客户都是「有真人在跟、不是本人名下、不在公海、
+ * 保存前预检、事务内复查都调这一个，不各写一份。批准只管批准那一刻已有的客户：撞到的里有批准之后才建的（含本人刚建的那位）= 不放行（E-876）；
+ * 有本人名下的也不在这里放行，要本人写理由（撞的都点过否，T-1438）。
+ * 放行 = 本人对这个号码有 30 天内已批准申请，且撞到的客户都是「有真人在跟、不在公海、
  * 我不在项目组、不是待分配」的。待分配口径取 同号协同 找目标 的那种（老表单原行为）：客户没有真人在跟的活项目、且被一条待分配线索占着负责人一格，
  * 才算待分配（X-87）；理由：老表单一直按这个判，新表单跟它一致，不改老表单已有行为。ids 空 = 没撞 = false。
  */
 export async function 已批准二次新建可放行(db: Pick<typeof prisma, "entRepeatCreateGate" | "customer" | "user" | "project">, 我id: string, ids: readonly string[], 号值: string, 现在: Date = new Date()): Promise<boolean> {
   if (!企业版() || !ids.length || !号值) return false;
-  if (!(await 有已批准二次新建(db, 我id, 号值, 现在))) return false;
+  const 批于 = await 最近批准时刻(db, 我id, 号值, 现在);
+  if (!批于) return false;
+  if ((await 分段查([...ids], (段) => 看全部(async () => db.customer.findMany({ where: { id: { in: 段 }, OR: [{ createdAt: { gt: 批于 } }, { salesOwnerId: 我id }] }, select: { id: true } })))).length) return false;
   const { 分类撞客户 } = await import("./dupe-ledger");
   const { 需点, 绕不过 } = await 分类撞客户(db, 我id, ids);
   if (绕不过.length || !需点.length) return false;
@@ -132,10 +154,10 @@ export async function 撞的都点过否(db: Pick<typeof prisma, "entDupeHit" | 
   const { 分类撞客户 } = await import("./dupe-ledger");
   const { 需点: 要点, 绕不过 } = await 分类撞客户(db, 我id, ids);
   if (绕不过.length || !要点.length) return false;
-  // 本人已批准的二次新建申请（同号）：批准即放行，口径全入口共用 已批准二次新建可放行（含本人名下 / 公海 / 同组 / 待分配排除）
+  // 本人已批准的二次新建申请（同号）：批准即放行，口径全入口共用 已批准二次新建可放行（含公海 / 同组 / 待分配排除）
   if (typeof 号值 === "string" && 号值 && (await 已批准二次新建可放行(db, 我id, ids, 号值))) return true;
   // 只要求「会出卡」的那几位点过（无负责人 / 占位负责人且不在公海的免点；与 撞上客户 同一个判断）。
-  // 撞到公海 / 本人名下 / 同组的客户，点过别人的「不是」绕不过去：直接 false（走原来的拦截 / 同组提示 / 公海领取），不能因为点过 B 就把本人 / 公海 A 建成重复客户
+  // 撞到公海 / 同组的客户，点过别人的「不是」绕不过去：直接 false（走原来的拦截 / 同组提示 / 公海领取），不能因为点过 B 就把公海 A 建成重复客户
   const 有 = await 点过不是的客户(db, 我id, 要点, 号值);
   return 要点.every((id) => 有.has(id));
 }
@@ -150,6 +172,13 @@ export const 沉睡支算名额key = "enterprise.repeat_inquiry.sleep_assign_cou
 export async function 沉睡支算名额(): Promise<boolean> {
   // E-855 定：沉睡重复咨询收回公海后自动分发计进接手人「本月已分」；读不到设置按 true（显式存 false 才不计）
   return (await getSetting<boolean>(沉睡支算名额key)) !== false;
+}
+
+/** 撞上自己名下的（T-1438）：点「是」会走沉睡支把自己的客户收回公海，记撞号确认、确认无台账两处都拒收 */
+export const 本人不能点是话 = "这位客户就在你名下，直接打开他记一笔；不是同一家就写明理由另建";
+export async function 是本人名下(customerId: string, 我id: string): Promise<boolean> {
+  const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true } }));
+  return c?.salesOwnerId === 我id;
 }
 
 /** 客户当前状态（撞号确认卡写在「当前状态」里的那四个）；不计三态的（成交、没开三态）按活跃 */
@@ -194,6 +223,7 @@ export async function 记撞号确认(hitId: string, userId: string, 是重复�
   if (行.repeatChoice) return { ok: false, error: await 过了(行.repeatChoice) };
   if (现在.getTime() - 行.createdAt.getTime() > 撞号确认有效小时 * 3600_000) return { ok: false, error: "这条撞号记录已过期，请重新查重" };
   if ((await 客户当前状态(行.customerId, 现在)) === "公海") return { ok: false, error: "这位客户已在公海，不用确认，按公海领取 / 分配走" };
+  if (是重复咨询 && (await 是本人名下(行.customerId, userId))) return { ok: false, error: 本人不能点是话 };
   const n = await prisma.entDupeHit.updateMany({
     where: { id: hitId, userId, repeatChoice: null },
     data: { repeatChoice: 是重复咨询 ? "确认重复咨询" : "填理由新建", repeatReason: 是重复咨询 ? null : 写理由.slice(0, 500) },
@@ -387,9 +417,12 @@ export async function 判二次新建(号码值原: string, 新建人: string, �
   const 号码值 = 规整号码值(号码值原);
   const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
   // 上一次新建 = 同号码的联系人所在客户下最近建的项目（不含已删）；每个号码一条记录靠联系人的 phone
-  const 上 = await 看全部(() => prisma.project.findFirst({ where: { deletedAt: null, createdAt: { gte: 起 }, customer: { OR: 同号写法(号码值).flatMap((phone) => [{ phone }, { contacts: { some: { phone } } }]) } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }));
+  const 同号客户 = { OR: 同号写法(号码值).flatMap((phone) => [{ phone }, { contacts: { some: { phone } } }]) };
+  const 上 = await 看全部(() => prisma.project.findFirst({ where: { deletedAt: null, createdAt: { gte: 起 }, customer: 同号客户 }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }));
   if (!上) return { 拦: false };
-  const 批 = await prisma.entRepeatCreateGate.findFirst({ where: { numberValue: 号码值, userId: 新建人, status: "已批准", decidedAt: { gte: 起 } }, select: { id: true } });
+  const 批于 = await 最近批准时刻(prisma, 新建人, 号码值, 现在);
+  // 批准之后已经建过新客户 = 这张批准用过了（E-876），再建照没批准过的转上级
+  const 批 = 批于 && !(await 看全部(() => prisma.customer.findFirst({ where: { ...同号客户, createdAt: { gt: 批于 } }, select: { id: true } })));
   return 批 ? { 拦: false } : { 拦: true, 上次: 上.createdAt };
 }
 

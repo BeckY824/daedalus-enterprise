@@ -23,8 +23,8 @@ export default function ProjectQuickChips({ 存 = false, f, 套, 进程们, 负�
   待认领提醒开: boolean;
   渠道: readonly { value: string; label: string }[];
   /** 取过的项目标签候选；没取过 = null */
-  标签项: readonly string[] | null;
-  取到标签: (项: string[]) => void;
+  标签项: { 启用: string[]; 停用: string[] } | null;
+  取到标签: (项: { 启用: string[]; 停用: string[] }) => void;
 }) {
   const 块 = 存 ? SaveChip : QuickChips;
   return (
@@ -34,13 +34,13 @@ export default function ProjectQuickChips({ 存 = false, f, 套, 进程们, 负�
         ...(创建人 ? { creator: 认选项(创建人.map((u) => u.id)) } : {}),
         ...(摆待认领 ? { pc: 认选项(待认领筛选项of(待认领提醒开).map((o) => o.value)) } : {}),
         channelId: 认选项(渠道.map((x) => x.value)), level: 认选项([...级别选项().map((o) => o.value), 未分级]),
-        projTag: 标签项 ? 认选项([...标签项, 未填标签]) : 都认, source: 认选项([重复咨询来源, 仅记录用来源, 历史成交无合同来源]), createdFrom: 都认, createdTo: 都认,
+        projTag: 标签项 ? 认选项([...标签项.启用, ...标签项.停用, 未填标签]) : 都认, source: 认选项([重复咨询来源, 仅记录用来源, 历史成交无合同来源]), createdFrom: 都认, createdTo: 都认,
       }}
       先取={async (x) => {
         if (!x.projTag || 标签项) return null;
         const 取到 = await 项目标签筛选项();
         取到标签(取到);
-        return { projTag: 认选项([...取到, 未填标签]) };
+        return { projTag: 认选项([...取到.启用, ...取到.停用, 未填标签]) };
       }} />
   );
 }

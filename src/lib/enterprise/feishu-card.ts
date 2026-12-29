@@ -8,6 +8,9 @@
  * 写入钮例外多带两样：清单版本 v（出卡时刻）和项目标识 p，只用来和库里卡片态比对「点的是不是现在这张卡」，对不上就不写；写哪个项目永远取库里卡片态，不取回调。
  * 未验证（没连真飞书）：checker / form 的字段名和表单回调结构按公开资料写，见交回。
  */
+import { 过期行话, 过期没列话 } from "./feishu-todo-past";
+import { 改期两头 } from "@/lib/agent/plan-resched-ends";
+import { 原有话, type 原有记 } from "./feishu-late-resched-words";
 import { 直写没开话 } from "./feishu-receipt-text";
 import type { 项目判 } from "./feishu-project-pick";
 import type { 选联系人 } from "./feishu-contact-pick";
@@ -94,14 +97,22 @@ export function 勾选项们(x: {
 }
 
 /** 拟好的待办：日期和内容写在卡上、按钮上方，点之前看得到（T-1233） */
-export type 待办项 = { subject: string; plannedAt: string };
-function 待办行(项们: 待办项[] | undefined): object[] {
-  return (项们 ?? []).slice(0, 5).map(({ subject, plannedAt }) => {
+export type 待办项 = { subject: string; plannedAt: string; projectId?: string; 改下一步?: { 项目: string; 事: string; 时: string; 另记?: boolean }; 原有?: 原有记; 序?: number; 过期日?: string };
+/** 有钮 = 已写入卡：对上原来一条的，这里给「改成这个日子」「另记一条」（带 原有 的排在 5 条之外也要列，不然没处点） */
+function 待办行(项们: 待办项[] | undefined, 有钮 = false): object[] {
+  const 没列 = 过期没列话(项们 ?? [], 5, 有钮);
+  return [...(项们 ?? []).filter((x, k) => k < 5 || x.原有).flatMap(({ subject, plannedAt: 时, projectId, 改下一步: 标, 原有: 原, 序, 过期日 }) => {
+    const 过 = !时 && !!过期日, plannedAt = 过 ? 过期日! : 时, 原有 = 过 ? undefined : 原;
+    const 两头 = 标?.时 && !标.另记 && (!projectId || projectId === 标.项目) ? 改期两头(标.时, plannedAt) : null;
+    const 改期 = 两头 ? `（把${标!.事 ? `「${截(标!.事, 40)}」` : "原来约的"}从 ${两头[0]} 改到 ${两头[1]}）` : "";
     // 只写了日期的照字面；带时刻的换成北京日
     const 毫 = Date.parse(plannedAt);
     const 日 = !Number.isFinite(毫) ? "" : new Date(/^\d{4}-\d{2}-\d{2}$/.test(plannedAt) ? 毫 : 毫 + 8 * 3600_000).toISOString();
-    return 文本(日 ? `待办：${日.slice(5, 10)}（周${"日一二三四五六"[new Date(日.slice(0, 10)).getUTCDay()]}）${截(subject, 60)}` : `待办：（没写日期，请到系统里补）${截(subject, 60)}`);
-  });
+    const 行 = 文本(日 ? `待办：${日.slice(5, 10)}（周${"日一二三四五六"[new Date(日.slice(0, 10)).getUTCDay()]}）${截(subject, 60)}${改期}${过 ? 过期行话(有钮) : ""}` : `待办：（没写日期，请到系统里补）${截(subject, 60)}`);
+    if (!原有) return [行];
+    const 钮 = (act: string, 字: string) => ({ tag: "button", type: "default", text: 纯(字), behaviors: 回调({ act, i: 序 }) });
+    return [行, 文本(原有话(原有, plannedAt)), ...(有钮 ? [...(原有.变了 ? [] : [钮("move", "改成这个日子")]), 钮("todo", "另记一条")] : [])];
+  }), ...(没列 ? [文本(没列)] : [])];
 }
 const 语音行 = (v?: { 段数: number; 总秒: number }) => (v && v.段数 > 0 ? [说明(`有 ${v.段数} 段语音（共 ${v.总秒} 秒）微信没有导出声音，要记的请打字补一句。`)] : []);
 
@@ -136,7 +147,7 @@ function 控长(造: (要点上限: number) => 卡片): 卡片 {
 export const 头 = (template: string, title: string) => ({ template, title: 纯(title) });
 export const 壳 = (header: object, elements: object[]): 卡片 => ({ schema: "2.0", config: { update_multi: true }, header, body: { elements } });
 
-export function 卡_已写入(x: { 客户名: string; 记到项目?: string; 未计入话?: string; 已填话?: string; 没填?: { 话: string; 链接: string | null }; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 待办?: 待办项[]; 没存?: { 名: string; 原因: string }[]; /** 挂附件那一步整个抛错：有几个附件没挂上 */ 没挂数?: number; /** 聊天原文.txt 已存附件 */ 原文已存?: boolean; /** 正文是「没总结出来」：给「再总结一次」钮 */ 可再总结?: boolean }): 卡片 {
+export function 卡_已写入(x: { 客户名: string; 记到项目?: string; 未计入话?: string; 已记话?: string; 已填话?: string; 没填?: { 话: string; 链接: string | null }; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 待办?: 待办项[]; 没存?: { 名: string; 原因: string }[]; /** 挂附件那一步整个抛错：有几个附件没挂上 */ 没挂数?: number; /** 聊天原文.txt 已存附件 */ 原文已存?: boolean; /** 正文是「没总结出来」：给「再总结一次」钮 */ 可再总结?: boolean }): 卡片 {
   return 控长((上限) => 造已写入(x, 上限));
 }
 function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number): 卡片 {
@@ -145,6 +156,7 @@ function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number)
     文本(`客户：${x.客户名}`),
     ...(x.记到项目 ? [文本(`记到项目：${x.记到项目}`)] : []),
     ...(x.未计入话 ? [文本(x.未计入话)] : []),
+    ...(x.已记话 ? [文本(x.已记话)] : []),
     ...(x.已填话 ? [文本(x.已填话)] : []),
     ...(x.没填 ? [文本(x.没填.话)] : []),
     ...(x.没填?.链接 ? [{ tag: "button", type: "default", text: 纯("去项目画像里填"), behaviors: [{ type: "open_url", default_url: x.没填.链接 }] }] : []),
@@ -158,7 +170,7 @@ function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number)
     ...(x.原文已存 ? [说明("聊天原文已存附件。")] : []),
     ...(x.可再总结 ? [再总结钮] : []),
     ...语音行(x.语音),
-    ...待办行(x.待办),
+    ...待办行(x.待办, true),
     ...(x.有待办卡 ? [{ tag: "button", type: "default", text: 纯("记下这条待办"), behaviors: 回调({ act: "todo" }) }] : []),
     { tag: "button", type: "danger", text: 纯("撤销这条跟进"), behaviors: 回调({ act: "undo" }) },
     说明("不想留的取消勾选后点「按勾选更新」；全不勾 = 撤销这条跟进。"),

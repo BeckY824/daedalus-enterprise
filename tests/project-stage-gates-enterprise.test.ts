@@ -320,7 +320,8 @@ describe("企业版三大阶段的门", () => {
         expect(await 终止进程(乙, a.id, { 备注: "不要了" })).toMatchObject({ ok: true });
         expect(await 删项目(乙, b.id)).toMatchObject({ ok: true });
         expect(await 放回公海(乙, c.id)).toMatchObject({ ok: true });
-        expect(await 剩()).toEqual(["人手加的", "发版前的"]);
+        // 标了丢单那个项目的计划随丢单关掉（T-1436），行还在、不是撤培育计划删的
+        expect(await 剩()).toEqual(["人手加的", "发版前的（项目丢单，自动关闭）"]);
         expect(await 日志数()).toBe(3);
       });
 

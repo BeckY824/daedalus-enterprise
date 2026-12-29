@@ -11,21 +11,22 @@ export const 合计照抄规则 =
 
 const 凑整 = (n: number) => Math.round(n * 100) / 100;
 
-/** 「，另有未分配一行」；没有这种行 = 空串 */
-export function 未分配话(行数: number): string {
-  return !行数 ? "" : `，另有未分配${行数 === 1 ? "一" : ` ${行数} `}行`;
+/** 「，另有未分配一行」；没有这种行 = 空串。行数含「已转给同事的单」那几行（已转行），分开说 */
+export function 未分配话(行数: number, 已转行 = 0): string {
+  const 句 = (名: string, n: number) => (!n ? "" : `，另有${名}${n === 1 ? "一" : ` ${n} `}行`);
+  return 句("未分配", 行数 - 已转行) + 句("已转给同事的单", 已转行);
 }
 
 /**
  * query_metric 的合计。总个数 / 只列个数 按人、渠道数（只列一部分 数好的），不是行数：两种币的同一个人占两行，未分配的不算一个（T-0858）。
  * 只对「各行相加就是总数」的指标（金额、笔数、人数、次数）给；转化率、只有一行的不给
  */
-export function 指标合计(metric: string, rows: { value: number; currency?: string; label?: string }[], 总个数: number, 只列个数: number, 按月 = false, 分组 = true, 未分行 = 0): Record<string, unknown> | null {
+export function 指标合计(metric: string, rows: { value: number; currency?: string; label?: string }[], 总个数: number, 只列个数: number, 按月 = false, 分组 = true, 未分行 = 0, 已转行 = 0): Record<string, unknown> | null {
   if (metric === "lead_conversion" || rows.length < 2) return null;
   const 列不全 = 总个数 > 只列个数;
   const 分币 = !按月 && 分组 && rows.length - 未分行 > 总个数; // 同一个按币种占了几行
   const 说个数 = 分币 || 未分行 > 0; // 行数和个数不一样：只说个数
-  const 另 = 未分配话(未分行);
+  const 另 = 未分配话(未分行, 已转行);
   // 按月只列最近 12 个月（metric-parts.ts 只列一部分），要说月数、不是行数
   const 月们 = 按月 ? [...new Set(rows.map((r) => (r.label ?? "").slice(0, 7)))].sort() : [];
   const 月数 = 月们.length;
@@ -38,7 +39,7 @@ export function 指标合计(metric: string, rows: { value: number; currency?: s
     : !说个数
       ? `系统按全部 ${rows.length} 行加好的，回答里的合计照抄，不要自己加${列不全 ? `（上面只列了 ${只列个数} 行，合计覆盖全部 ${总个数} 个，包括没列出的；回答里必须写明「共 ${总个数} 个，只列了前 ${只列个数} 个」）` : ""}`
       : !总个数
-        ? "系统把未分配的各行加好的，回答里的合计照抄，不要自己加"
+        ? `系统把${已转行 >= 未分行 ? "已转给同事的单" : 已转行 ? "未分配和已转给同事的单" : "未分配的"}各行加好的，回答里的合计照抄，不要自己加`
         : `系统按全部 ${总个数} 个${另}加好的，回答里的合计照抄，不要自己加${列不全 ? `（上面只列了前 ${只列个数} 个${另}，合计覆盖全部 ${总个数} 个${另}，包括没列出的；回答里必须写明「共 ${总个数} 个，只列了前 ${只列个数} 个${另}」）` : ""}${分币 ? "；同一个有几种币就分成几行，个数不按行数说" : ""}；要说个数就说「共 ${总个数} 个${另}」${未分行 ? "，未分配的不算一个" : ""}`;
   const 数目 = !列不全 ? {} : 按月
     ? { 合计范围: `${起止}，有数据的 ${月数} 个月`, 列出范围: `${列起止}，有数据的最近 ${列月} 个月`, 共几个月: 月数, 已列几个月: 列月 }

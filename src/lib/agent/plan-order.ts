@@ -11,7 +11,7 @@ export function 按日期近到远<T>(们: readonly T[], 卡of: (x: T) => { kind
 /** 卡上的改期标记只收三样都是字的（另记只认 true）；认不认由服务端写入时和库里核（plan-to-project） */
 export function 改期标记(v: unknown) {
   const x = v as { 项目?: unknown; 事?: unknown; 时?: unknown } | null | undefined;
-  return typeof x?.项目 === "string" && typeof x.事 === "string" && typeof x.时 === "string" ? { 改下一步: { 项目: x.项目.slice(0, 64), 事: x.事.slice(0, 200), 时: x.时.slice(0, 40), ...((x as { 另记?: unknown }).另记 === true ? { 另记: true } : {}) } } : {};
+  return typeof x?.项目 === "string" && typeof x.事 === "string" && typeof x.时 === "string" ? { 改下一步: { 项目: x.项目.slice(0, 64), 事: x.事.slice(0, 200), 时: x.时.slice(0, 40), ...((x as { 另记?: unknown }).另记 === true ? { 另记: true } : {}), ...((x as { 只换日子?: unknown }).只换日子 === true ? { 只换日子: true } : {}) } } : {};
 }
 
 type 归卡 = { kind: string; customerId?: string; projectId?: string; subject?: string; 改下一步?: { 项目: string; 事: string; 时: string; 另记?: boolean } };

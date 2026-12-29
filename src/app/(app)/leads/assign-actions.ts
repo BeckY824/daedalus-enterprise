@@ -1087,7 +1087,7 @@ export async function 客户自动分配(customerId: string, 原因?: string | n
     // 先认人再看参数：不是市场成员的直接拒（权限表按这一格记 403）
     if (!按区域分配of(org, me.id)) return { ok: false, error: 不是市场话 };
     if (typeof customerId !== "string" || !customerId) return { ok: false, error: "要分哪一位客户？刷新看看" };
-    const 选 = (await 收可不填原因(原因, "转让")) ?? (await 选的原因("transfer", 原因));
+    const 选 = (await 收可不填原因(原因, "转让", true)) ?? (await 选的原因("transfer", 原因));
     if (!选.ok) return 选;
     // 分配方向（11-18）：框里改过才交，只认内贸 / 外贸；没交按默认顺序现算
     const 向 = 认分配方向(方向);
@@ -1174,7 +1174,7 @@ async function 批量客户自动分配内(customerIds: string[], 原因?: strin
     const 勾 = 认勾的客户(customerIds);
     if (!勾.ok) return 勾;
     if (勾.ids.length > 1 && !(await 批量转让写时能用(prisma))) return { ok: false, error: 没开通批量转让话 }; // T-0813
-    const 选 = (await 收可不填原因(原因, "转让")) ?? (await 选的原因("transfer", 原因));
+    const 选 = (await 收可不填原因(原因, "转让", true)) ?? (await 选的原因("transfer", 原因));
     if (!选.ok) return 选;
     // 结果表里叫这位（11-19 客户名称选填：没全称按简称 → 客户编号叫）
     const 打 = await 名字打码器(); // T-1099

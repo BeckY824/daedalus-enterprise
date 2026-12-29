@@ -1334,6 +1334,8 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     await prisma.project.update({ where: { id: a.id }, data: { ownerId: 乙.id } });
     await 记换人(a.id, 甲.id, 甲.id, 乙.id, 京(`${距基准(0)} 10:10`), "transfer", "从回收站恢复，跟客户现负责人");
     expect(await 手动转出过的人(a.id)).not.toContain(甲.id);
+    await 记换人(a.id, 甲.id, 甲.id, 乙.id, 京(`${距基准(0)} 10:15`), "transfer", "撤回合并，回到合并前的负责人");
+    expect(await 手动转出过的人(a.id)).not.toContain(甲.id);
     await 记换人(a.id, 乙.id, 乙.id, 丙.id, 京(`${距基准(0)} 10:20`), "transfer", "手动转让");
     expect(await 手动转出过的人(a.id)).toContain(乙.id);
     expect(await 手动转出过的人(a.id)).not.toContain(甲.id);

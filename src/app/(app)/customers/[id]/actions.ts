@@ -3,7 +3,7 @@
 import { 定项目 } from "@/lib/enterprise/todo-project";
 import { 自己负责的项目, 自己项目上我记的 } from "@/lib/enterprise/own-project-follow"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
 import { 记入站编号 } from "@/lib/enterprise/feishu-write-mark";
-import { 记卡记号 } from "@/lib/enterprise/ai-card-once";
+import { 带卡记号, 记卡记号 } from "@/lib/enterprise/ai-card-once";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { hasVisibleText } from "@/lib/form-validation";
 
@@ -27,7 +27,7 @@ import { 权限组织 } from "@/lib/enterprise/org"; import { 只看写挡话 } 
 import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules"; import { 这人公海记沟通话, 记沟通卡没项目话, 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
-import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
+import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 看不到客户改不了, 看不到客户改不了话, 不能改沟通话, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 删沟通带走下一步 } from "@/lib/enterprise/follow-next-step";
 import { 卡点脱离沟通 } from "@/lib/project/blocker"; import { 在推项目条件 } from "@/lib/project/active";
@@ -254,12 +254,12 @@ export async function saveFollowUp(input: FollowUpInput) {
       const 选 = { customerId: true, ownerId: true, createdAt: true, type: true, title: true, content: true, participants: true } as const;
       const 限定给的 = await prisma.followUp.findUnique({ where: { id: input.id }, select: 选 });
       const 原那条 = 限定给的 ?? (await 看全部(() => prisma.followUp.findFirst({ where: { id: input.id!, ownerId: user.id }, select: 选 })));
-      if (!原那条 || 原那条.customerId !== input.customerId) return { ok: false as const, error: "这条跟进已经不在了，刷新看看" };
+      if (!原那条 || 原那条.customerId !== input.customerId) return { ok: false as const, error: !原那条 && (await 看不到客户改不了(user, input.id, input.customerId)) ? 看不到客户改不了话 : "这条跟进已经不在了，刷新看看" };
       原标题 = 原那条.title; const 收着 = await 收起的不能改(user, { id: input.id, ...原那条 }); if (收着) return { ok: false as const, error: 收着 };
       // 限定层没给的（只负责项目、看不到客户）：身为负责人的管理也只按本人 30 分钟判（T-0808）
       if (!限定给的 || !(await 能改这条沟通(user, { customerId: 原那条.customerId, id: input.id }))) {
         const 挡 = await 本人限时改挡(user, { id: input.id, ...原那条 });
-        if (挡) return { ok: false as const, error: 挡 };
+        if (挡) return { ok: false as const, error: 挡 === 不能改沟通话 && (await 看不到客户改不了(user, input.id)) ? 看不到客户改不了话 : 挡 };
         本人限时 = true;
       }
       // 待办 / 提醒、导入建的、系统留痕不算本人记的（本人限时适用）
@@ -338,20 +338,22 @@ export async function saveFollowUp(input: FollowUpInput) {
       const 挡 = await 同事项目计划挡(user, extra.完成计划);
       if (挡) return { ok: false as const, error: 挡 };
     }
+    // 企业版沟通方式（10-31）：选的方式对出 type；改已有的、方式没变的不查停用
+    const 读原 = () => prisma.followUp.findUnique({ where: { id: input.id! }, select: { customerId: true, contactId: true, opportunityId: true, method: true, initiator: true, type: true, ownerId: true, createdAt: true, projectNode: { select: { projectId: true } } } });
+    const 原 = input.id ? await (本人改只读的 || 自己项目 ? 看全部(读原) : 读原()) : null;
+    // 换客户后沟通跟着项目走、联系人 / 商机还是原客户的：和库里原值一样就不查（只认库里的）
+    const 没换 = (格: "contactId" | "opportunityId") => 原?.customerId === input.customerId && 原[格] === input[格];
     // 挂的联系人、商机要是这位客户名下的（审核 11-18 权限 P2-7）：别的客户的联系人挂不上来；企业版挂靠到这位客户的联系人也算
     // 自己项目 改已有的：联系人、商机原样带回来（换了的由 限时改越界 拒），这个人看不到联系人，不在这里查
     const 原样带回 = !!自己项目 && !!input.id;
-    if (!原样带回 && input.contactId && typeof input.contactId === "string") {
+    if (!原样带回 && input.contactId && !没换("contactId") && typeof input.contactId === "string") {
       const 联系人在 = await prisma.contact.count({ where: { id: input.contactId, OR: [{ customerId: input.customerId }, ...(企业版() ? [{ customerLinks: { some: { customerId: input.customerId } } }] : [])] } });
       if (!联系人在) return { ok: false as const, error: "选的联系人不是这位客户的，请重新选择" };
     }
-    if (!原样带回 && input.opportunityId && typeof input.opportunityId === "string") {
+    if (!原样带回 && input.opportunityId && !没换("opportunityId") && typeof input.opportunityId === "string") {
       const 商机在 = await prisma.opportunity.count({ where: { id: input.opportunityId, customerId: input.customerId } });
       if (!商机在) return { ok: false as const, error: "选的商机不是这位客户的，请重新选择" };
     }
-    // 企业版沟通方式（10-31）：选的方式对出 type；改已有的、方式没变的不查停用
-    const 读原 = () => prisma.followUp.findUnique({ where: { id: input.id! }, select: { method: true, initiator: true, type: true, ownerId: true, createdAt: true, projectNode: { select: { projectId: true } } } });
-    const 原 = input.id ? await (本人改只读的 || 自己项目 ? 看全部(读原) : 读原()) : null;
     const 方式 = await 定沟通方式(input.method, input.type, 原?.method);
     if (!方式.ok) return 方式;
     // 组员来记只认沟通：选的方式对出来是待办 / 提醒的照旧只读
@@ -822,7 +824,7 @@ export async function savePlan(input: {
         await 计划恢复([input.id]); // 改回提醒过的那天 = 撤回改期
       }
     } else {
-      const pl = await 建一次(user.id, input.提交号, { 哪条: "计划", ...data }, (db) => db.followPlan.create({ data: { ...data, ownerId: user.id } })); if (!pl.ok) return pl;
+      const pl = await 建一次(user.id, input.提交号, { 哪条: "计划", ...data }, (db) => db === (prisma as unknown) ? 带卡记号(user.id, (tx) => tx.followPlan.create({ data: { ...data, ownerId: user.id } }), (行) => ({ 记录: 行.id, 客户: input.customerId, 种类: "计划" })) : db.followPlan.create({ data: { ...data, ownerId: user.id } })); if (!pl.ok) return pl;
       id = pl.id;
       if (!pl.已有) await recordAudit({ user, action: "create", entity: "FollowPlan", entityId: pl.id, summary: `给${姓名}排了跟进计划（${说}）`, detail: data });
     }
@@ -1041,7 +1043,7 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
       打了码给人看的号（共享试用区、字段权限里电话「看不到」的角色）原样交回来：认回原号再验（同 联系人电话 的 认回打码号）。
       子表里还没有行的老联系人，号码几行是拿老三格拼的，电话也从联系人表认回
     */
-    const 原号们 = [...(原?.contactMethods ?? []), ...(原?.phone ? [{ kind: "phone", value: 原.phone }] : [])];
+    const 原号们 = [...(原?.contactMethods ?? []), ...(原?.phone ? [{ kind: "phone", value: 原.phone }] : []), ...(原?.wechat && !原.contactMethods.length ? [{ kind: "wechat", value: 原.wechat }] : [])];
     let 打码对不上 = false;
     const 用过 = new Map<string, number>();
     const 交的号们 = 是企业版 && input.企业 && Array.isArray(input.企业.号码们)

@@ -10,7 +10,6 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 指定人们 } from "@/lib/enterprise/finance-people";
-import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import { 挂后台推 } from "@/lib/enterprise/notify";
 import { 推送卡住分钟, 推通知们 } from "@/lib/enterprise/feishu-push";
@@ -19,6 +18,7 @@ import { 企业版字典 } from "../stage-dict";
 import { 已备货的备货状态 } from "../proj-fields";
 import { 财务板块开着 } from "./switch";
 import { 备货位, 还要备货 } from "./shipment-gate";
+import { 发货叫客户, 发货正文 } from "./shipment-notify";
 import { 有财务记录的自动建单人 as 自动建单人 } from "./has-records";
 
 /**
@@ -35,7 +35,7 @@ export async function 进生产备货建发货单(tx: Prisma.TransactionClient, 
   await 系统写(() => 看全部(async () => {
     // 有在走的、或已经发过签收过的（退回来重走不再建空单，真要再发由负责人点「需要发货」）
     if (await tx.entShipment.count({ where: { projectId, status: { not: "已取消" } } })) return;
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { stockStatus: true, customer: { select: { name: true } } } });
+    const p = await tx.project.findUnique({ where: { id: projectId }, select: { stockStatus: true, customer: { select: { id: true, name: true, shortName: true, customerNo: true } } } });
     if (!p) return;
     const 末 = await tx.entShipment.findFirst({ where: { projectId }, orderBy: { seq: "desc" }, select: { seq: true } });
     const 备了 = !(await 还要备货(tx, projectId, null));
@@ -52,7 +52,7 @@ export async function 进生产备货建发货单(tx: Prisma.TransactionClient, 
       const id = randomUUID();
       const r = await tx.entNotice.upsert({
         where: { userId_dedupeKey: { userId, dedupeKey } }, update: {}, select: { id: true },
-        create: { id, userId, dedupeKey, kind: 发货待办通知种类, title: 通知文字打码(`客户「${p.customer?.name ?? ""}」有一单进了生产备货，请备货`), body: "请到「发货待办」处理。", link: "/shipping" },
+        create: { id, userId, dedupeKey, kind: 发货待办通知种类, title: `${发货叫客户(p.customer)}有一单进了生产备货，请备货`, body: 发货正文(userId, org, ["生产"]), link: "/shipping" },
       });
       if (r.id === id) 新的.push(id);
     }

@@ -14,6 +14,7 @@ import { 能往项目记沟通, 核售后回访, 沟通项目在公海话, 沟�
 import { 售后回访主题, 下次回访日期不对话, 下次回访早于今天话 } from "./follow-needs-project-text";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { parseScheduleDate, calendarDay, type ScheduleDate } from "@/lib/schedule-date";
+import { 留下被顶的, type 被顶的下一步 } from "./next-step-clash";
 import { 项目退回前查联系方式, 退回号码种类表, 退回微信撞号, 退回写回微信, 记退回写回, type 微信写回痕 } from "@/lib/enterprise/return-contact-check"; import { 进订单补取 } from "./order-fx-db";
 import { Prisma, type Project } from "@/generated/prisma";
 import { prisma, defaultClient } from "../prisma";
@@ -418,7 +419,7 @@ export async function 改节点(
   });
   const 代 = !!选项?.系统代推;
   const 市场终 = !!选项?.市场判定终止;
-  // 提成「待判定」的项目推到交付结清：事务提交后提醒销售管理（E-566，commission-offline.ts 待判定结清提醒）。查完再写可能重跑，每轮先清
+  // 提成「待判定」的项目推到交付结清：事务提交后提醒财务（E-566，commission-offline.ts 待判定结清提醒）。查完再写可能重跑，每轮先清
   let 待判定提醒: { id: string; name: string; ownerId: string; pendingAt: Date } | null = null; let 刚进订单 = false;
   // 财务项没齐被拦：事务回滚后提醒财务名单里的人（T-0573）
   let 归类号: string | null = null; let 财务提醒: (() => Promise<string | null>) | null = null, 推成提醒: (() => Promise<string | null>) | null = null; // 推成提醒：两道拦设成只提醒时，推成了才发
@@ -574,7 +575,7 @@ export async function 改节点(
       状态重算: { 开: 状态开, 客户ids: [p.customerId] },
     }));
     if (选项?.手写原因 && result && result !== 现.result) 归类号 = await 登结束原因(tx, 选项.手写原因, p.id, result, me.id);
-    // 提成「待判定」的项目推到交付结清：事务提交后提醒销售管理（E-566；只在这里记，提交后发）
+    // 提成「待判定」的项目推到交付结清：事务提交后提醒财务（E-566；只在这里记，提交后发）
     if (企业版() && result && 是交付(result) && !(现.result && 是交付(现.result)) && p.commissionOfflinePendingAt && !p.commissionOfflineSettledAt) {
       待判定提醒 = { id: p.id, name: p.name, ownerId: p.ownerId, pendingAt: p.commissionOfflinePendingAt };
     }
@@ -1846,7 +1847,7 @@ export async function 记项目沟通(
   me: 谁, projectId: string, input: 向导跟进, now: Date = new Date(),
   /** 无意义：调用方判好的无意义沟通那句（F-052，meaningless-follow.ts 沟通无意义挡）；核完项目、权限后才拦（那几句更准） */
   opt: { 要下一步文字?: boolean; 无意义?: string | null; /** 这条带了待传附件（K-03）：文字可空 */ 带附件?: boolean; /** 和这条沟通同一个事务里跟着写（T-1372 没联系上） */ 同事务?: (tx: Prisma.TransactionClient, followUpId: string) => Promise<void> } = {},
-): Promise<结果 & { followUpId?: string; 自动推到?: string[]; 推前?: 推前; 写了下一步?: boolean; /** 这条写到项目上的下一步（调用方记进日志，删这条时认，T-0788） */ 带出?: { nextStepText: string | null; nextStepAt: Date | null }; 无意义?: true; 售后回访?: true; 缺联系人?: 缺联系人 } & 下次回访结果> {
+): Promise<结果 & { followUpId?: string; 自动推到?: string[]; 推前?: 推前; 写了下一步?: boolean; /** 这条写到项目上的下一步（调用方记进日志，删这条时认，T-0788） */ 带出?: { nextStepText: string | null; nextStepAt: Date | null }; /** 写的时候顶下了同事刚改的那件（T-1472） */ 顶下?: 被顶的下一步; 无意义?: true; 售后回访?: true; 缺联系人?: 缺联系人 } & 下次回访结果> {
   if (!input || typeof input !== "object") return { ok: false, error: "要记什么？" };
   const 认 = await 认跟进方式(input);
   if ("error" in 认) return { ok: false, error: 认.error };
@@ -1943,6 +1944,7 @@ export async function 记项目沟通(
       if (!c?.lastFollowAt || c.lastFollowAt < 好.occurredAt) await 看全部(() => tx.customer.update({ where: { id: p.customerId }, data: { lastFollowAt: 好.occurredAt } }));
       await 清历史隐藏标记(tx, p.customerId); // 补填旧日期的沟通不推进 lastFollowAt，也要清
       // 下一步：写了文字就文字 + 时间一起换（时间可空，空就清掉上一次的时间）；老入口只给时间，照旧只改时间、文字不动
+      const 顶下 = 好.nextStepText && !售后 ? await 留下被顶的(tx, me, p.id, input.下一步版, { nextStepText: 好.nextStepText, nextStepAt: 好.nextStepAt }, now) : null; // 同事刚改的那件留成计划（T-1472）
       if (好.nextStepText && !售后) await tx.project.update({ where: { id: p.id }, data: { nextStepText: 好.nextStepText, nextStepAt: 好.nextStepAt } });
       else if (好.nextStepAt && !售后) await tx.project.update({ where: { id: p.id }, data: { nextStepAt: 好.nextStepAt } });
       // 这次写了下一步：自动推进不清它（按必填推进详 留下一步，11-20 审查）；推前 回给前端，撤销回到这一格、带回这份下一步
@@ -1958,7 +1960,7 @@ export async function 记项目沟通(
         return { 下次计划id: 计划.id, 下次回访: 下次时间!.on!, 下次计划主题: 计划.subject };
       }) : {};
       // 写了项目上的下一步（文字或时间）：调用方在「记了一条沟通」日志里打标记，30 分钟内改这条时下一步才跟着改（follow-perm 下一步跟着改of）
-      return { ok: true as const, followUpId: 跟进.id, 写了下一步, ...(写了下一步 ? { 带出: { nextStepText: 好.nextStepText, nextStepAt: 好.nextStepAt } } : {}), ...带推进(推.到), ...(推.推前 ? { 推前: 推.推前 } : {}), ...(售后 ? { 售后回访: true as const } : {}), ...下次 };
+      return { ok: true as const, followUpId: 跟进.id, 写了下一步, ...(写了下一步 ? { 带出: { nextStepText: 好.nextStepText, nextStepAt: 好.nextStepAt } } : {}), ...(顶下 ? { 顶下 } : {}), ...带推进(推.到), ...(推.推前 ? { 推前: 推.推前 } : {}), ...(售后 ? { 售后回访: true as const } : {}), ...下次 };
     });
   });
 }

@@ -19,7 +19,7 @@ beforeAll(async () => {
     window.__render=(p)=>{
       if(p.我名)users[0].name=p.我名;
       const 键='chips:'+(p.页??'customers');window.__库=p.胶囊??[];
-      window.__act=(名)=>名==='项目标签筛选项'?new Promise(r=>{window.__放=()=>r(['标签甲'])}):{ok:true};
+      window.__act=(名)=>名==='项目标签筛选项'?new Promise(r=>{window.__放=()=>r({启用:['标签甲'],停用:[]})}):{ok:true};
       const 改常用=async(页,操作)=>{const r=改胶囊(页,window.__库,操作,()=>'新'+(++n));if(r.ok)window.__库=r.值;return r.ok?r:{...r,值:window.__库}};
       (window.__root??=createRoot(document.getElementById('root'))).render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
         <UserPrefProvider value={{人:'me',视图中:false,值:{[键]:window.__库},存:async()=>({ok:true,值:null}),改常用}}>

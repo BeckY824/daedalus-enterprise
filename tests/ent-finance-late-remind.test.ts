@@ -17,6 +17,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 北京日, 公司自定日key, 刷新公司自定日, 设公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 财务提醒扫一遍, 发货过期起算键 } from "@/lib/project/finance-board/due-remind";
+import { 消息现况们 } from "@/lib/enterprise/notice-live";
 
 const T0 = 1_900_000_000_000, 时 = 3_600_000, 天 = 24 * 时;
 /** T0 + n 天的北京 10:46 */
@@ -120,6 +121,21 @@ describe("发出满 7 天没签收", () => {
   });
 });
 
+describe("记了客户退回的批次", () => {
+  it("满 7 天不催签收", async () => {
+    await 单({ status: "已发货", shippedAt: 第(1), returnedAt: 第(2), returnReason: "编造" });
+    await 扫(7, 8, 9);
+    expect(await 数("sign-late")).toEqual([0, 0, 0, 0]);
+  });
+  it("去掉退回又照催", async () => {
+    const s = await 单({ status: "已发货", shippedAt: 第(1), returnedAt: 第(2), returnReason: "编造" });
+    await 扫(8);
+    await prisma.entShipment.update({ where: { id: s.id }, data: { returnedAt: null, returnReason: null } });
+    await 扫(9);
+    expect(await 数("sign-late")).toEqual([0, 0, 1, 0]);
+  });
+});
+
 describe("上线时积压的旧单", () => {
   it("该提醒的日子在起算之前的不发，之后的照发", async () => {
     await 单({ expectedAt: 零点(2) });
@@ -131,5 +147,69 @@ describe("上线时积压的旧单", () => {
     await 单({ projectId: await 建项目("编造订单辛"), expectedAt: 零点(15) });
     await 扫(16);
     expect(await 数("ship-late")).toEqual([1, 0, 1, 0]);
+  });
+});
+
+describe("T-1467：正文说清等谁办，要财务动手的进「要处理」", () => {
+  const 迟到行 = (userId: string) => prisma.entNotice.findFirstOrThrow({ where: { userId, dedupeKey: { startsWith: "fin-remind:" } } });
+  const 现况 = async (userId: string) => { const r = await 迟到行(userId); return (await 消息现况们({ id: userId, role: "SALES" }, [r], 第(11)))[r.id].态; };
+  it.each([
+    ["待备货", "等生产备货"], ["已备好", "等负责人提交发货"], ["待放行", "等财务放行"], ["已放行", "等发运安排发货"], ["已安排", "等发运发货"],
+  ])("%s：%s", async (status, 话) => {
+    await 单({ expectedAt: 零点(10), status });
+    await 扫(11);
+    expect((await 迟到行(销售)).body).toBe(`预计发货日 ${北京日(第(10))}，现在是「${status}」，${话}`);
+  });
+  it("待放行：财务要处理，负责人只看；放行后财务那条退出", async () => {
+    const s = await 单({ expectedAt: 零点(10), status: "待放行" });
+    await 扫(11);
+    expect(await 现况(财务)).toBe("要办");
+    expect(await 现况(销售)).toBe("只看");
+    await prisma.entShipment.update({ where: { id: s.id }, data: { status: "已放行" } });
+    expect(await 现况(财务)).toBe("只看");
+  });
+  it.each([
+    ["丢单", { result: "丢单" }], ["退回商机", { phase: "商机", node: "方案报价" }], ["进公海", { pooledAt: 第(11) }],
+  ])("提醒后项目%s：财务那条退出", async (_名, data) => {
+    await 单({ expectedAt: 零点(10), status: "待放行" });
+    await 扫(11);
+    expect(await 现况(财务)).toBe("要办");
+    await prisma.project.update({ where: { id: 项目id }, data });
+    expect(await 现况(财务)).not.toBe("要办");
+  });
+  it("提醒后订单取消等财务核：财务那条退出", async () => {
+    await 单({ expectedAt: 零点(10), status: "待放行" });
+    await 扫(11);
+    await prisma.entProjectFinance.upsert({ where: { projectId: 项目id }, create: { projectId: 项目id, cancelStatus: "待确认" }, update: { cancelStatus: "待确认" } });
+    expect(await 现况(财务)).not.toBe("要办");
+  });
+  it("提醒后预计发货日改到以后：旧那条退出；再过期只有新的一条要办，放行后都退", async () => {
+    const s = await 单({ expectedAt: 零点(10), status: "待放行" });
+    await 扫(11);
+    await prisma.entShipment.update({ where: { id: s.id }, data: { expectedAt: 零点(16) } });
+    expect(await 现况(财务)).toBe("只看");
+    await 扫(17);
+    const 全 = async () => {
+      const 行 = await prisma.entNotice.findMany({ where: { userId: 财务, dedupeKey: { startsWith: "fin-remind:" } }, orderBy: { createdAt: "asc" } });
+      const 态 = await 消息现况们({ id: 财务, role: "SALES" }, 行, 第(17));
+      return 行.map((r) => 态[r.id].态);
+    };
+    expect(await 全()).toEqual(["只看", "要办"]);
+    await prisma.entShipment.update({ where: { id: s.id }, data: { status: "已放行" } });
+    expect(await 全()).toEqual(["只看", "只看"]);
+  });
+  it("不用财务动手的步骤：生产、负责人都只看", async () => {
+    await 单({ expectedAt: 零点(10), status: "待备货" });
+    await 扫(11);
+    expect(await 现况(生产)).toBe("只看");
+    expect(await 现况(销售)).toBe("只看");
+  });
+  it("提醒后才推进到待放行：财务自己负责的项目进要处理", async () => {
+    await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 财务 } });
+    const s = await 单({ expectedAt: 零点(10), status: "待备货" });
+    await 扫(11);
+    expect(await 现况(财务)).toBe("只看");
+    await prisma.entShipment.update({ where: { id: s.id }, data: { status: "待放行" } });
+    expect(await 现况(财务)).toBe("要办");
   });
 });

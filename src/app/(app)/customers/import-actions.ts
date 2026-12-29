@@ -43,11 +43,11 @@ import { recordAudit } from "@/lib/audit";
 import { 唯一负责人 } from "@/lib/owners"; import { 导入新建被拦话 } from "@/lib/enterprise/receive-create"; import { 预览新建被拦 } from "@/lib/enterprise/receive-create-ui";
 import { 字段表, type 字段名 } from "@/lib/import/fields";
 import { 摊开, 并重复行, 添行, type 排布 } from "@/lib/import/plan";
-import { 认人表, 分机留存起, 同号条件, 这一批同号的 } from "@/lib/phone-dedupe";
+import { 认人表, 分机留存起, 同号条件, 这一批同号的 } from "@/lib/phone-dedupe"; import { 提醒撞上的负责人 } from "@/lib/enterprise-import/tell-owner";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 收块, 取暂存, type 一块 } from "@/lib/import/staging";
 import { 名键, 公司名键, 归档号键, 撞已有客户 } from "@/lib/enterprise-import/clean";
-import { 读导入查重索引, 读回收站号键, type 导入查重索引 } from "@/lib/enterprise-import/dedup";
+import { 读导入查重索引, 读回收站号键, 撞几家话, 只在回收站, type 导入查重索引 } from "@/lib/enterprise-import/dedup";
 import { 带客户编号 } from "@/lib/customer-no"; import { 导入打码名话 } from "@/lib/enterprise/name-restore";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
@@ -130,8 +130,8 @@ function 认这行<T>(
   return email ? t.邮表.认(email) : wechat ? t.微表.认(wechat) : t.阿表.认(alibabaId ?? "");
 }
 
-function 撞号名(索引: 导入查重索引, r: { 值: { name?: string; phone?: string; whatsapp?: string }; 另号?: string[] }): string | null {
-  return 撞已有客户(索引, r.值.name ?? "", [r.值.phone, r.值.whatsapp, ...(r.另号 ?? [])]);
+function 撞号名(索引: 导入查重索引, r: { 值: { name?: string; phone?: string; whatsapp?: string }; 另号?: string[]; 同格号?: string[] }): string | null {
+  return 撞几家话(索引, r.值.phone, r.同格号) ?? 撞已有客户(索引, r.值.name ?? "", [r.值.phone, r.值.whatsapp, ...(r.另号 ?? [])]);
 }
 
 export type 导入方案 = Omit<排布, "字段表"> & {
@@ -261,8 +261,8 @@ async function 导入匹配(行: ReturnType<typeof 摊开>, 查重: 导入查重
   */
   const 回收站号 = 企业版() ? await 读回收站号键() : null;
   /** 在用的认不到的这一行，号码在不在回收站里 */
-  const 在回收站 = (r: { 值: { phone?: string; email?: string; wechat?: string; alibabaId?: string } }): boolean => {
-    const { phone } = r.值;
+  const 在回收站 = (r: { 值: { phone?: string; email?: string; wechat?: string; alibabaId?: string }; 同格号?: string[]; 撞已有?: string }): boolean => {
+    const { phone } = r.值; if (!r.撞已有 && r.同格号?.some((v) => 只在回收站(v, 回收站号, 查重?.归档号))) return true;
     if (phone && 只认长号 && !归档号键(phone)) return false;
     if (phone && 回收站号) {
       const k = 归档号键(phone);
@@ -435,7 +435,7 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
 }
 
 /** 回收站里 = 号码撞上回收站里那位、没新建的几条（已算在 跳过 里） */
-export type 导入结果 = { ok: true; batchId: string; 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 撞已有?: 撞已有[]; 没进?: 撞已有[]; /** 照常导进来、名字要看一眼的行（企业版 T-0850） */ 名称待核?: 撞已有[] } | { ok: false; error: string };
+export type 导入结果 = { ok: true; batchId: string; 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 撞已有?: 撞已有[]; 没进?: 撞已有[]; /** 照常导进来、名字要看一眼的行（企业版 T-0850） */ 名称待核?: 撞已有[]; /** 撞上同事客户、负责人这次收到提醒的行号（T-1433） */ 已提醒行?: number[] } | { ok: false; error: string };
 
 type 排好的行 = Awaited<ReturnType<typeof 排好>>["行"];
 /** 查重：企业版的查重索引（M-导入-29），不是企业版 null */
@@ -707,7 +707,7 @@ export async function 执行导入(原方案: 导入方案, fileName: string): P
   const { 撞已有: 撞了, 没进, 名核, ...n } = await 落这些行({ ...准备, batchId: batch.id, 重复行: 方案.重复行, 查重 }, 行);
   await prisma.importBatch.update({ where: { id: batch.id }, data: { created: n.新建, updated: n.补空, skipped: n.跳过, failed: n.进不了 } });
   await 记一笔(me, b.customer, batch.id, fileName, n);
-  return { ok: true, batchId: batch.id, ...n, ...(查重 ? { 撞已有: 撞了 } : {}), ...(查重 && 没进.length ? { 没进 } : {}), ...(await 名称待核结果(名核)) };
+  return { ok: true, batchId: batch.id, ...(await 提醒撞上的负责人({ 行, 查重, batchId: batch.id, 操作人: me.id })), ...n, ...(查重 ? { 撞已有: 撞了 } : {}), ...(查重 && 没进.length ? { 没进 } : {}), ...(await 名称待核结果(名核)) };
 }
 
 /**
@@ -719,7 +719,7 @@ const 每片 = 200;
 
 export type 分段结果 =
   /** 回收站里只数这一趟的（批次上不存这个数），抽屉逐趟加起来；其余几项是整批累计 */
-  | { ok: true; batchId: string; 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 下一个: number | null; 共: number; 撞已有?: 撞已有[]; 没进?: 撞已有[]; 名称待核?: 撞已有[] }
+  | { ok: true; batchId: string; 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 下一个: number | null; 共: number; 撞已有?: 撞已有[]; 没进?: 撞已有[]; 名称待核?: 撞已有[]; 已提醒行?: number[] }
   | { ok: false; error: string; 重送?: true };
 
 /**
@@ -788,7 +788,7 @@ export async function 分段导入(原方案: 导入方案, fileName: string, �
   const 合计 = { 新建, 补空, 跳过: 批.skipped, 进不了: 批.failed };
   const 完了 = i >= 行.length;
   if (完了) await 记一笔(me, b.customer, batchId, fileName, 合计);
-  return { ok: true, batchId, ...合计, 回收站里, ...(查重 ? { 撞已有: 撞了 } : {}), ...(查重 && 没进.length ? { 没进 } : {}), ...(await 名称待核结果(名核)), 下一个: 完了 ? null : i, 共: 行.length };
+  return { ok: true, batchId, ...(await 提醒撞上的负责人({ 行, 查重: 完了 ? 查重 : null, batchId, 操作人: me.id })), ...合计, 回收站里, ...(查重 ? { 撞已有: 撞了 } : {}), ...(查重 && 没进.length ? { 没进 } : {}), ...(await 名称待核结果(名核)), 下一个: 完了 ? null : i, 共: 行.length };
 }
 
 /**

@@ -180,8 +180,8 @@ it("[3703 实操 11-21] 放弃成了、首页重拉后列表变空（本月次�
 
 it("[3703 实操 11-21] 首页（dashboard/page.tsx）企业版一直挂置顶条、不按条数挂：不然放弃成了重拉后组件被卸掉、提示一闪就没", () => {
   const 首页 = readFileSync(path.resolve("src/app/(app)/dashboard/page.tsx"), "utf8");
-  expect(首页).toMatch(/放弃条 = 企业版\(\) \? <><DeleteRequestHomeTodo 们=\{删除们\} \/><LegacyTransferHomeTodo 们=\{划转们\} \/><ShareConfirmHomeTodo 们=\{共享待确认们\} \/><GiveUpHomeTodo 们=\{能放弃们\} \/><\/> : undefined/);
-  expect(首页).not.toMatch(/(能放弃们|共享待确认们|划转们)\.length \?/);
+  expect(首页).toMatch(/放弃条 = 企业版\(\) \? <><DeleteRequestHomeTodo 们=\{删除们\} \/><LegacyTransferHomeTodo 们=\{划转们\} \/><ShareConfirmHomeTodo 们=\{共享待确认们\} \/><GiveUpHomeTodo 们=\{能放弃们\} \/><NameTodoHomeTodo 数=\{待补\} 去=\{待补名列表\} \/><\/> : undefined/);
+  expect(首页).not.toMatch(/(能放弃们|共享待确认们|划转们)\.length \?|待补 (\?|&&)/);
 });
 
 it("390：只有 1 条时名字折行写全、不省略，两颗按钮换到下一行同排靠右、在视口内且点击区 ≥32", async () => {

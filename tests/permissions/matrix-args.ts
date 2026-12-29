@@ -112,7 +112,10 @@ export type 入参条目 = unknown[] | { args?: unknown[]; settings?: Record<str
 export const 入参表: Record<string, 入参条目> = {
   // 待办右侧面板（只读）和改验收日期：财务开关开着才走得到权限判断；日期用固定的过去日
   "动作 app/(app)/invoicing/board/todo-detail-actions.ts#读待办详情Action": 财("到账", "perm_none"),
+  "动作 app/(app)/invoicing/board/pending-judge-actions.ts#读老订单提成待定Action": 财(1),
+  "动作 app/(app)/invoicing/board/pending-judge-actions.ts#批量判项目提成待判定": 财(["perm_none"], "线下"),
   "动作 app/(app)/projects/[id]/finance/accept-day-actions.ts#改验收日期Action": 财(项, "2000-01-03"),
+  "动作 app/(app)/shipping/stop-actions.ts#知道停下了动作": ["ntc_none"],
   [`${FS}需要发货动作`]: 财(项, 发货单),
   [`${FS}只存货动作`]: 财(项, { content: "测试", address: "测试" }),
   ["动作 app/(app)/projects/[id]/finance/contract-extra-actions.ts#设无定金Action"]: 财(项, true),
@@ -129,7 +132,9 @@ export const 入参表: Record<string, 入参条目> = {
   ["动作 app/(app)/invoicing/board/order-no-actions.ts#存销售订单号Action"]: 财(项, "测试单号", ""),
   [`${FS}改发货申请动作`]: 财(项, 单号, 发货单),
   [`${FS}再提发货动作`]: 财(项, 单号),
+  [`${FS}改完再提动作`]: 财(项, 单号, 发货单),
   [`${FS}撤回发货动作`]: 财(项, 单号, "测试"),
+  [`${FS}财务撤回放行动作`]: 财(项, 单号, "测试"),
   [`${FS}取消发货动作`]: 财(项, 单号, "测试"),
   [`${FS}请代办动作`]: 财(项, 单号),
   [`${FS}填自提时间动作`]: 财(项, 单号, { pickupAt: "不填" }),
@@ -138,6 +143,8 @@ export const 入参表: Record<string, 入参条目> = {
   [`${FS}撤销备好动作`]: 财(单号, ""),
   [`${FS}安排发车动作`]: 财(单号, { pickupAt: "不填" }),
   [`${FS}点已发货动作`]: 财(单号, {}),
+  [`${FS}撤销已发货动作`]: 财(单号),
+  [`${FS}客户退回动作`]: 财(项, 单号, "编造原因"),
   [`${FS}放行摆数动作`]: 财(项),
   [`${FS}放行发货动作`]: 财(项, 单号, { verdict: "同意" }),
   [`${FS}批量放行动作`]: 财([{ id: 单号, version: "" }]),
@@ -182,6 +189,8 @@ export const 入参表: Record<string, 入参条目> = {
   [`${FP}存比价汇率Action`]: 财(项, [{ 币种: "USD", 率: 7, 原: null }]),
   "动作 app/(app)/settings/finance-gate-actions.ts#设低价办法动作": 财("一律不能低于"),
   "动作 app/(app)/settings/finance-gate-actions.ts#设提醒天数Action": 财("到期", 7),
+  "动作 app/(app)/settings/tenure-actions.ts#改入职日期Action": ["perm_none", "2000-01-03"],
+  "动作 app/(app)/settings/tenure-actions.ts#就用恢复那天Action": ["perm_none"],
   "动作 app/(app)/settings/org-actions.ts#设指定人": 财("生产", []),
   /* 项目进程（T-0727）：记 = 谁能在这个项目记沟通；改 = 只给记的人（夹具那条是销售记的） */
   [`${PN}记项目进程Action`]: [夹具.项目, { kind: "下一步", content: "测试" }],

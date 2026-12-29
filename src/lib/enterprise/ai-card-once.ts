@@ -6,12 +6,13 @@
 import type { 分配方向 } from "./customer-region";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma";
 import { 全进程上下文 } from "@/lib/process-als";
 
-type 卡记号 = { 用户id: string; key: string; 摘要: string };
+type 卡记号 = { 用户id: string; key: string; 摘要: string; /** 原话段号（T-1431） */ 段号?: string };
 export const 卡写记号 = 全进程上下文<卡记号>("AI卡记号");
 /** 记录 = 写成的那条记录的 id（包 1 记号里叫「跟进」，读时认回来）；进程 = 记成的是项目进程；种类不带 = 沟通；额 = 回款记下时的币种和金额 */
-export type 写到 = { 记录: string; 客户: string; 项目?: string; 进程?: boolean; 种类?: "回款" | "项目" | "线索"; 额?: string; /** 建客户卡建出的主要联系人（T-1369）：回包丢了再点，凭它补传名片原图 */ 联系人?: string; /** 建客户卡：建好后还要走的分配（自动 / 公海 / 定时） */ 分配?: 待分 };
+export type 写到 = { 记录: string; 客户: string; 项目?: string; 进程?: boolean; 种类?: "回款" | "项目" | "线索" | "计划" | "改档"; 额?: string; /** 建客户卡建出的主要联系人（T-1369）：回包丢了再点，凭它补传名片原图 */ 联系人?: string; /** 建客户卡：建好后还要走的分配（自动 / 公海 / 定时） */ 分配?: 待分 };
 export type 待分 = { i: number; 名: string; 项目名: string; 业务线: string | null; 定时: { at: string; 接手人: string | null } | null; 方向?: 分配方向 };
 
 /** 这次建项目有没有要走的分配；没有（指定 / 自持 / 暂不分配）不带 */
@@ -19,7 +20,7 @@ export function 带分配<方 extends 待分["方向"]>(分配: { i: number; 名
   if (!分配 || !(分配.i === 1 || 分配.i === 2 || 定时)) return {};
   return { 分配: { i: 分配.i, 名: 分配.名, 项目名, 业务线: 业务线 ?? null, 定时: 定时 ? { at: 定时.at.toISOString(), 接手人: 定时.接手人 } : null, ...(方向 ? { 方向 } : {}) } };
 }
-export type 记下的卡 = 写到 & { 摘要: string; /** 整张卡走完后补记：撤销凭据 */ 撤销?: unknown };
+export type 记下的卡 = 写到 & { 段号?: string; 摘要: string; /** 整张卡走完后补记：撤销凭据 */ 撤销?: unknown };
 
 export const 卡摘要 = (卡: object): string => createHash("sha256").update(JSON.stringify({ ...卡, 现值: undefined })).digest("hex");
 
@@ -28,8 +29,22 @@ type 记事务 = { entAiCardOnce: { create: (a: { data: { userId: string; key: s
 export async function 记卡记号(tx: 记事务, 用户id: string, 到: 写到): Promise<void> {
   const 记 = 卡写记号.getStore();
   if (!记 || 记.用户id !== 用户id) return;
-  await tx.entAiCardOnce.create({ data: { userId: 用户id, key: 记.key, result: JSON.stringify({ ...到, 摘要: 记.摘要 } satisfies 记下的卡), at: new Date() } });
+  await tx.entAiCardOnce.create({ data: { userId: 用户id, key: 记.key, result: JSON.stringify({ ...到, 摘要: 记.摘要, ...(记.段号 ? { 段号: 记.段号 } : {}) } satisfies 记下的卡), at: new Date() } });
 }
+
+/** 原来不开事务的单笔写：带卡号时包一个事务、和记号一起成；没带卡号照原样写 */
+export function 带卡记号<T>(用户id: string, 写: (db: Prisma.TransactionClient) => Promise<T>, 到: (行: T) => 写到): Promise<T> {
+  if (!卡写记号.getStore()) return 写(prisma);
+  return prisma.$transaction(async (tx) => {
+    const 行 = await 写(tx);
+    await 记卡记号(tx, 用户id, 到(行));
+    return 行;
+  });
+}
+/** 同一张卡顺带写的第二笔不再记号（撞唯一键会被回滚） */
+export const 第二笔 = <T>(是: unknown, 做: () => T): T => (是 ? 卡写记号.exit(做) : 做());
+/** 改状态卡的记号按「客户 + 哪一格」认，撤销时照着删 */
+export const 状态记录 = (客户: string, 格: string) => `状态:${客户}:${格}`;
 
 /** 分配走完单独记一步（步号 2）；记不上只是再点时会照库里的现状再核一次 */
 export async function 记分配完(用户id: string, key: string | undefined = 卡写记号.getStore()?.key): Promise<void> {
@@ -59,6 +74,11 @@ export async function 补卡撤销(userId: string, key: string, 撤销: unknown)
 /** 撤销成功：同一张卡能重新写 */
 export async function 删卡记号(userId: string, 记录id: string): Promise<void> {
   await prisma.entAiCardOnce.deleteMany({ where: { userId, OR: ["记录", "跟进"].map((格) => ({ result: { contains: `"${格}":${JSON.stringify(记录id)}` } })) } });
+}
+
+/** 只删这一张卡的记号（T-1463：记号的记录是项目，按记录删会连同项目的别的卡一起删） */
+export async function 删本卡记号(userId: string, key: string): Promise<void> {
+  await prisma.entAiCardOnce.deleteMany({ where: { userId, key } });
 }
 
 /** 出卡时发一个随机编号，跟着这张卡走；重新出的卡是新号 */

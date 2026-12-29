@@ -51,8 +51,41 @@ export async function 星前行(where: Prisma.CustomerWhereInput, sort: string |
   return ids.length ? 按排好的ids取行(where, ids) : [];
 }
 
-/** projectId = 要改下一步时间的那个项目；at null = 有进行中项目但都没填 */
-export type 下一步 = { projectId: string; at: string | null; 墙钟: string | null; 能改: boolean };
+/**
+ * 只看星标、按项目看、地址上没选排序、也没开星标排前：缺下一步时间的排最前（T-1495）。
+ * sp 要地址上原样的那份：看不到金额的人点了金额排序也算选了
+ */
+export const 缺时间要排前 = (按项目: boolean, sp: { star?: string; starTop?: string; sort?: string }) => 按项目 && sp.star === "1" && sp.starTop !== "1" && !sp.sort;
+
+/**
+ * 默认次序的全部 id，分两段、段内次序不动：我能看的进行中项目（口径同 带下一步）写了下一步、且都没填时间的客户在前。
+ * 列表页和详情页上下位共用
+ */
+export async function 缺时间靠前ids(me: 谁, where: Prisma.CustomerWhereInput): Promise<string[]> {
+  const ids = (await prisma.customer.findMany({ where, orderBy: 客户排序(undefined) as Prisma.CustomerOrderByWithRelationInput[], select: { id: true } })).map((r) => r.id);
+  const 们 = await 分段查(ids, (段) => 我能看的项目们(me, { customerId: { in: 段 }, result: null, deletedAt: null }));
+  const 详 = new Map(
+    (await 分段查(们.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, nextStepAt: true, nextStepText: true } })))
+      .map((p) => [p.id, p]),
+  );
+  const 写了 = new Set<string>(), 有时间 = new Set<string>();
+  for (const p of 们) {
+    const x = 详.get(p.id);
+    if (x?.nextStepAt) 有时间.add(p.customerId);
+    else if (x?.nextStepText?.trim()) 写了.add(p.customerId);
+  }
+  const 前 = (id: string) => 写了.has(id) && !有时间.has(id);
+  return [...ids.filter(前), ...ids.filter((id) => !前(id))];
+}
+
+/** 列表页这种看法这一页的行 */
+export async function 缺时间前行(where: Prisma.CustomerWhereInput, me: 谁, page: number, pageSize: number) {
+  const ids = (await 缺时间靠前ids(me, where)).slice((page - 1) * pageSize, page * pageSize);
+  return ids.length ? 按排好的ids取行(where, ids) : [];
+}
+
+/** projectId = 要改下一步时间的那个项目；at null = 有进行中项目但都没填时间；有话 = 写了下一步、只是没填时间 */
+export type 下一步 = { projectId: string; at: string | null; 墙钟: string | null; 能改: boolean; 有话?: true };
 
 /** 这一页每行本人点没点亮 */
 export async function 带星<T extends { id: string }>(userId: string, rows: T[]): Promise<(T & { 星: boolean })[]> {
@@ -68,13 +101,13 @@ export async function 带星<T extends { id: string }>(userId: string, rows: T[]
 
 /**
  * star=1 时给每行补「下一步时间」：我能看的、进行中（不在公海、没删、没结局）的项目里最早一条；
- * 都没填给 at null（记在最近有动静的那个项目上）；没有进行中项目给 null（不标）。开 = false 原样返回，一句不查
+ * 都没填给 at null（先记在写了下一步的那个项目上，都没写就记最近有动静的）；没有进行中项目给 null（不标）。开 = false 原样返回，一句不查
  */
 export async function 带下一步<T extends { id: string }>(开: boolean, me: 谁, rows: T[]): Promise<(T & { 下一步?: 下一步 | null })[]> {
   if (!开 || !rows.length) return rows;
   const 们 = await 分段查(rows.map((r) => r.id), (段) => 我能看的项目们(me, { customerId: { in: 段 }, result: null, deletedAt: null }));
   const 详 = new Map(
-    (await 分段查(们.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, nextStepAt: true, ownerId: true, pooledAt: true } })))
+    (await 分段查(们.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, nextStepAt: true, nextStepText: true, ownerId: true, pooledAt: true } })))
       .map((p) => [p.id, p]),
   );
   const [跳过, org] = await Promise.all([视图中跳过(), 权限组织()]);
@@ -84,7 +117,8 @@ export async function 带下一步<T extends { id: string }>(开: boolean, me: �
     const x = 详.get(p.id);
     const at = x?.nextStepAt?.toISOString() ?? null;
     const 现 = 出.get(p.customerId);
-    if (!现 || (at && (!现.at || at < 现.at))) 出.set(p.customerId, { projectId: p.id, at, 墙钟: 下一步墙钟(x?.nextStepAt), 能改: !跳过 && !!x && 能改项目下一步时间(me, { ownerId: x.ownerId, pooledAt: x.pooledAt, result: null }, org) });
+    const 有话 = !at && !!x?.nextStepText?.trim();
+    if (!现 || (at && (!现.at || at < 现.at)) || (有话 && !现.at && !现.有话)) 出.set(p.customerId, { projectId: p.id, at, ...(有话 ? { 有话: true as const } : {}), 墙钟: 下一步墙钟(x?.nextStepAt), 能改: !跳过 && !!x && 能改项目下一步时间(me, { ownerId: x.ownerId, pooledAt: x.pooledAt, result: null }, org) });
   }
   return rows.map((r) => ({ ...r, 下一步: 出.get(r.id) ?? null }));
 }

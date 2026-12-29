@@ -134,6 +134,8 @@ export function 是附件编号(id: unknown): id is string {
 export const 沟通附件本人删分钟 = 30;
 
 export type 附件 = {
+  /** 名片原图：看的人电话打码，不给打开 */
+  打不开?: boolean;
   id: string;
   name: string;
   mime: string;
@@ -176,3 +178,6 @@ export function 合并附件<T extends { id: string }>(服务端: readonly T[], 
   const 有 = new Set(服务端.map((a) => a.id));
   return [...服务端, ...新传.filter((a) => !有.has(a.id))].filter((a) => !删了.includes(a.id));
 }
+
+/** 名片原图不给打开时说的话（lib/enterprise/card-photo-mask.ts） */
+export const 名片打不开话 = "名片上有完整号码，你看到的号码是打码的，所以这张图打不开";

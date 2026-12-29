@@ -14,6 +14,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 北京日 } from "./helpers/beijing-date";
 
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "ai-status-boundaries", setup(b) {
@@ -26,7 +27,7 @@ const plugin: Plugin = { name: "ai-status-boundaries", setup(b) {
   // F-052：AI 项目沟通卡（ProjectProposalFields）自己取无意义沟通开关；回 null 按默认（开着）
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
   stub(/dashboard\/candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
-  stub(/dashboard\/apply$/, "export const applyProposal=async p=>{if(window.__抛===p.id)throw new Error('断网');(window.__交||=[]).push(p);return{ok:true,撤销:{kind:'add_followup',customerId:'c',id:p.id}}};export const undoProposal=async u=>{if(window.__抛===u.id)throw new Error('断网');(window.__撤||=[]).push(u.id);return{ok:true}};export const 记AI有用=async()=>({ok:true});");
+  stub(/dashboard\/apply$/, "export const applyProposal=async p=>{if(window.__抛===p.id)throw new Error(window.__抛话||'断网');(window.__交||=[]).push(p);return{ok:true,撤销:{kind:'add_followup',customerId:'c',id:p.id}}};export const undoProposal=async u=>{if(window.__抛===u.id)throw new Error('断网');(window.__撤||=[]).push(u.id);return{ok:true}};export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
@@ -249,7 +250,7 @@ it("≥2 张卡合并确认：只写勾上的；没勾的仍待确认、还能�
   expect(await 确认.isDisabled()).toBe(true); // 一项都没勾
   // 撤销只撤已写入的那两张，没写过的那张不碰
   await page.getByRole("button", { name: "撤销", exact: true }).click();
-  await expect.poll(() => w.撤()).toEqual(["a", "c"]);
+  await expect.poll(() => w.撤()).toEqual(["c", "a"]); // T-1463：后写的先撤
   await expect.poll(() => page.locator(".pbat-h-t").innerText()).toBe("待确认 3 项");
   // 再勾上它，单独确认
   await page.locator(".pbat-li").nth(0).locator(".ant-checkbox-input").uncheck();
@@ -280,7 +281,7 @@ it("提交抛错（断网）：清单不锁死，后面的卡照写；只展开�
   expect(await page.locator(".pbat-card:visible").count()).toBe(1);
   expect(await page.locator(".pbat-card:visible .prop-err").innerText()).toContain("没写进去：断网");
   // g.notice：没写进去的几项就地说在清单头下面，不弹顶部提示
-  expect(await page.locator(".pbat > [role=alert]").innerText()).toBe("1 项没写进去，原因写在卡上");
+  expect(await page.locator(".pbat > [role=alert]").innerText()).toBe("有 1 项没确认写成，原因写在卡上");
   expect(await page.locator(".ant-message-notice").count()).toBe(0);
   await w.抛(null);
   await 确认.click();
@@ -289,7 +290,7 @@ it("提交抛错（断网）：清单不锁死，后面的卡照写；只展开�
   // 撤销抛错：也不锁死
   await w.抛("a");
   await page.getByRole("button", { name: "撤销", exact: true }).click();
-  await expect.poll(() => w.撤()).toEqual(["b", "c"]);
+  await expect.poll(() => w.撤()).toEqual(["c", "b"]); // T-1463：后写的先撤
   expect(await page.getByRole("button", { name: /撤销/ }).first().isEnabled()).toBe(true);
   // 撤成的不弹「已撤销」顶部提示；没撤成的那张回执摊开，原因写在它那一行上
   await expect.poll(() => page.locator(".prop-done [role=alert]").innerText()).toContain("没撤销成功");
@@ -313,6 +314,75 @@ it("单张卡提交抛错：回到可重试、卡上写原因", async () => {
   await page.locator(".prop-done").waitFor();
   expect(await w.交()).toEqual(["a"]);
   await page.close();
+});
+
+const 没回应话 = "没收到回应，可能已经写进去了；再点一次不会重复记";
+const 带号卡: [string, Record<string, unknown>][] = [
+  ["记客户沟通", { kind: "add_followup", customerId: "c1", customerName: "甲", type: "PHONE", content: "聊了报价" }],
+  ["记项目沟通", { kind: "project_followup", customerId: "", customerName: "", targetId: "pj1", targetName: "某项目", type: "PHONE", content: "客户确认了交期和数量，约好周内回复报价细节", 下一步: "周内回复报价细节", 下一步时间: "", 要时间: false }],
+  ["记回款", { kind: "payment_add", targetId: "pj1", targetName: "某项目", customerId: "c1", customerName: "甲", paidAt: 北京日(起), currency: "USD", amount: 1000 }],
+  ["建客户", { ...线索("x") }],
+];
+const 抛成 = (page: Page, 话: string) => page.evaluate((话) => { (window as unknown as { __抛话: string }).__抛话 = 话; }, 话);
+
+for (const [名, 卡] of 带号卡) it(`带卡号的${名}卡断网：说可能已经写进去了，再点显示已写入（T-1445）`, async () => {
+  const { page } = await open();
+  const w = 窗(page);
+  await page.evaluate((p) => (window as unknown as 窗).__card(p), { ...卡, id: "a", reason: "x", 卡号: "k-a" });
+  await page.locator(".prop-ok").waitFor();
+  await w.抛("a");
+  await 抛成(page, "Failed to fetch");
+  await page.locator(".prop-ok").click();
+  await expect.poll(() => page.locator(".prop-err", { hasText: "没收到回应" }).allInnerTexts()).toEqual([没回应话]);
+  expect(await page.locator(".prop-err", { hasText: "没写进去" }).count()).toBe(0);
+  await w.抛(null);
+  await page.locator(".prop-ok").click();
+  await page.locator(".prop-done").waitFor();
+  expect(await w.交()).toEqual(["a"]);
+  await page.close();
+});
+
+for (const 话 of ["An unexpected response was received from the server.", "Connection closed."]) it(`带卡号的建客户卡回包是「${话}」：说可能已经写进去了，再点显示已写入（T-1449）`, async () => {
+  const { page } = await open();
+  const w = 窗(page);
+  await page.evaluate((p) => (window as unknown as 窗).__card(p), { ...线索("x"), id: "a", reason: "x", 卡号: "k-a" });
+  await page.locator(".prop-ok").waitFor();
+  await w.抛("a");
+  await 抛成(page, 话);
+  await page.locator(".prop-ok").click();
+  await expect.poll(() => page.locator(".prop-err", { hasText: "没收到回应" }).allInnerTexts()).toEqual([没回应话]);
+  await w.抛(null);
+  await page.locator(".prop-ok").click();
+  await page.locator(".prop-done").waitFor();
+  expect(await w.交()).toEqual(["a"]);
+  await page.close();
+});
+
+it("带卡号的建客户卡碰上旧版本动作：不说可能已经写进去了（T-1449）", async () => {
+  const { page } = await open();
+  const w = 窗(page);
+  await page.evaluate((p) => (window as unknown as 窗).__card(p), { ...线索("x"), id: "a", reason: "x", 卡号: "k-a" });
+  await page.locator(".prop-ok").waitFor();
+  await w.抛("a");
+  await 抛成(page, 'Server Action "abc" was not found on the server.');
+  await page.locator(".prop-ok").click();
+  await expect.poll(() => page.locator(".prop-err").innerText()).toContain("没写进去：页面已更新");
+  expect(await page.locator(".prop-err", { hasText: "可能已经写进去" }).count()).toBe(0);
+  await page.close();
+});
+
+it("服务器拒了照旧「没写进去：原因」；没带卡号的卡断网也照旧（T-1445）", async () => {
+  for (const [话, 卡号, 要] of [["没有权限", "k-a", "没写进去：没有权限"], ["Failed to fetch", undefined, "没写进去：网络断了"]] as const) {
+    const { page } = await open();
+    const w = 窗(page);
+    await page.evaluate((p) => (window as unknown as 窗).__card(p), { ...带号卡[0][1], id: "a", reason: "x", 卡号 });
+    await page.locator(".prop-ok").waitFor();
+    await w.抛("a");
+    await 抛成(page, 话);
+    await page.locator(".prop-ok").click();
+    await expect.poll(() => page.locator(".prop-err").innerText()).toContain(要);
+    await page.close();
+  }
 });
 
 it("只有 1 张卡保持原样；自动分配不弹框，后果整句写在屏上（不靠 title），清单里也是", async () => {

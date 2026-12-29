@@ -144,7 +144,7 @@ import type { 待裁定行 } from "./objection-guard";
 import { 已回复的, 是有效沟通, 读沟通附件们, 不是沟通的类型, 回复提醒时刻 } from "./reply-notice";
 import { 没联系上的沟通, 有效顺延们, 还算顺延, 记顺延提醒, 顺延停表, 结束顺延, 作废出圈的顺延, type 顺延行 } from "./no-reach";
 import { 超时汇总文, 汇总转时, 转出汇总文 } from "./reply-overdue-digest";
-import { 读试过, 本轮排除 } from "./reply-overdue-tried";
+import { 读试过, 本轮排除 } from "./reply-overdue-tried"; import { 停用超时账, type 停用收法 } from "./reply-overdue-stopped";
 export { 超时汇总文, 汇总转时, 转出汇总文, 汇总列几个 } from "./reply-overdue-digest";
 import { 并附件, type 沟通附件, 无效沟通原因of, 无效原因话, 有效沟通最少字数, type 无效沟通原因 } from "./tri-state-quota";
 import { 系统操作人 } from "./scheduled-assign";
@@ -952,7 +952,7 @@ export async function 放弃过的人(projectId: string): Promise<string[]> {
 export async function 手动转出过的人(projectId: string): Promise<string[]> {
   const 行 = await prisma.projectNodeLog.findMany({ where: { projectId, kind: "transfer", fromOwnerId: { not: null } }, select: { userId: true, fromOwnerId: true, reason: true } });
   // 回收站恢复跟客户现负责人写的转让痕（soft-delete.ts）是系统跟着换人，不是本人手动转出
-  return [...new Set(行.filter((r) => r.fromOwnerId && r.userId === r.fromOwnerId && !r.reason?.startsWith("从回收站恢复")).map((r) => r.fromOwnerId as string))];
+  return [...new Set(行.filter((r) => r.fromOwnerId && r.userId === r.fromOwnerId && !/^(从回收站恢复|撤回合并)/.test(r.reason ?? "")).map((r) => r.fromOwnerId as string))];
 }
 
 /**
@@ -1087,6 +1087,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
         收回: (人, x) => void 收回齐.set(人, [...(收回齐.get(人) ?? []), x]),
         分到: (人, x) => void 分到齐.set(人, [...(分到齐.get(人) ?? []), x]),
       };
+      const 停账 = await 停用超时账(org, 排好, 超时通知种类, 现在);
       const 发这位 = async (人: string) => {
         const 条们 = 收齐.get(人);
         收齐.delete(人);
@@ -1099,7 +1100,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
         for (let i = 0; i < 排好.length; i++) {
           const p = 排好[i];
           try {
-            await 走一步(p, 回了.has(p.id), 现在, 明细, org, 转满们, 转次数, (x) => 收齐.set(p.ownerId, [...(收齐.get(p.ownerId) ?? []), x]), { ...收转出, 记回收: 回收账.收(p) }, 待裁定们, 并等, 钟, 停起, 顺延们.get(p.id), 顺延开);
+            await 走一步(p, 回了.has(p.id), 现在, 明细, org, 转满们, 转次数, Object.assign((x: 提醒条) => void 收齐.set(p.ownerId, [...(收齐.get(p.ownerId) ?? []), x]), { 停用: 停账.收法(p) }), { ...收转出, 记回收: 回收账.收(p) }, 待裁定们, 并等, 钟, 停起, 顺延们.get(p.id), 顺延开);
           } catch (e) {
             明细.没转成++;
             失败++;
@@ -1111,6 +1112,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
       } finally {
         await 回收账.走完(); for (const 人 of new Set([...收齐.keys(), ...收回齐.keys()])) await 发这位(人);
         for (const [人, 条们] of [...分到齐]) await 发转出汇总("分到", 人, 条们);
+        await 停账.发();
         // E-493：逐条分配时没推「快轮到」，整遍扫完、「分到」汇总发完后只算一次（每位候选人最多 1 条，门槛和去重键照旧）；看这一遍转成过没有，不看站内通知记没记上
         if (明细.转出 > 0) await 分配后估算推送();
       }
@@ -1467,7 +1469,7 @@ export async function 超时短沟通提示(followUpId: string | null | undefine
  * 正文注明，去重键带上它（同一位、同一计时起点的第一次提醒已经用过不带它的键）。
  * 这次提醒 + 30 分钟又落在不执行时段的（停机补跑到 21:45 才发等），正文写明下一个工作日再提醒一次、几点前没记才转
  */
-async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, 现在: Date, 分来 = true, 转出时刻: Date, 再 = false, 收飞书?: (x: 提醒条) => void, 满 = false, 已转 = 0, 老规则 = false, 重计于: Date | null = null, 晨 = false, 起算时?: Date, 约于?: Date) {
+async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, 现在: Date, 分来 = true, 转出时刻: Date, 再 = false, 收飞书?: ((x: 提醒条) => void) & { 停用?: 停用收法 }, 满 = false, 已转 = 0, 老规则 = false, 重计于: Date | null = null, 晨 = false, 起算时?: Date, 约于?: Date) {
   const 次话 = 超时次数话(已转);
   // 约了回复时间的照旧（E-848 第三条）：转出落在不执行时段的，写顺延重新计时、下一个工作日再提醒一次
   const 安排 = 老规则 ? 在途算(since, () => 超时转出安排(现在)) : null;
@@ -1489,6 +1491,8 @@ async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, �
   const 本人记 = `${本人记话}${有效沟通标准话(await 规则开着("无意义沟通拦"))}`;
   // 传了 收飞书：站内照旧逐条记，飞书不在这里发，把新记的行交给 发超时汇总 按负责人合成（E-489）；没传 = 老样子逐条推
   const 新记ids: string[] = [];
+  const 键 = `reply-overdue:${p.id}:${p.ownerId}:${since.toISOString()}${老规则 ? (重计于 ? `:重计:${重计于.toISOString()}` : "") : 再 ? ":再" : ""}${晨 ? ":晨" : ""}`;
+  if (收飞书?.停用) return 收飞书.停用(键, !分来 ? "不会自动转走" : 安排?.种 === "再提醒" ? `顺延到 ${短时刻(安排.重计于, 现在)} 重新计时` : `${转时} 前没记有效沟通会自动收回、分给其他成员`);
   await notify([p.ownerId], {
     kind: 超时通知种类,
     ...(收飞书 ? { 不推飞书: true, 新记ids } : {}),
@@ -1496,7 +1500,7 @@ async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, �
     body: 分来 ? `${头}。${无效话}${重计话}${本人记}，${再提醒话}请在 ${转时} 前记录一条有效沟通，没记这条线索会自动收回、分给其他成员${次话}` : `${头}。${无效话}${本人记}。${满 ? 转满话 : 自留超时话}`,
     // 发这一刻他还能放弃（11-21）：带 ?giveup=1，飞书、铃铛多一个「放弃（豁免）」
     link: await 带放弃链接(p.ownerId, p.id, `/projects/${encodeURIComponent(p.id)}`, 现在),
-    key: `reply-overdue:${p.id}:${p.ownerId}:${since.toISOString()}${老规则 ? (重计于 ? `:重计:${重计于.toISOString()}` : "") : 再 ? ":再" : ""}${晨 ? ":晨" : ""}`,
+    key: 键,
   });
   // 去重键挡掉的（这条早提醒过）没有新行，不进汇总
   if (收飞书 && 新记ids[0]) 收飞书({ rowId: 新记ids[0], name: p.name, since, 转: !分来 ? (满 ? "满" : "自留") : 老规则 ? (安排!.种 === "再提醒" ? "再提醒" : "转") : 再 ? "再提醒" : "转", 次: 已转 + 1, 截止: 转出时刻, ...(约于 ? { 约: true } : {}) });

@@ -39,8 +39,8 @@ export async function 存签约日期(me: 谁, projectId: string, 输入: unknow
 }
 
 /** 193：「商机→订单」留痕之外，把老订单（没有这条留痕、填了签约日期）也按签约日期并进来，按时间排好；其余条件（谁、批次、起算）由调用方给 */
-export async function 并入老订单<T extends { at: Date }>(留痕们: T[], from: Date, to: Date, 其余: Prisma.ProjectWhereInput): Promise<T[]> {
-  const 老 = await prisma.project.findMany({ where: { AND: [老订单落段({ gte: from, lte: to }), 其余] }, select: { id: true, ownerId: true, result: true, signDate: true } });
-  const 补 = 老.map((p) => { const l = 老订单当留痕(p); return { projectId: l.projectId, fromPhase: l.fromPhase, at: l.at, project: { ownerId: p.ownerId, result: p.result, signDate: p.signDate } }; });
+export async function 并入老订单<T extends { at: Date }>(留痕们: T[], from: Date, to: Date, 其余: Prisma.ProjectWhereInput, 库: typeof prisma = prisma): Promise<T[]> {
+  const 老 = await 库.project.findMany({ where: { AND: [老订单落段({ gte: from, lte: to }), 其余] }, select: { id: true, ownerId: true, signOwnerId: true, result: true, signDate: true } });
+  const 补 = 老.map((p) => { const l = 老订单当留痕(p); return { projectId: l.projectId, fromPhase: l.fromPhase, at: l.at, project: { ownerId: p.ownerId, signOwnerId: p.signOwnerId, result: p.result, signDate: p.signDate } }; });
   return [...留痕们, ...(补 as unknown as T[])].sort((a, b) => a.at.getTime() - b.at.getTime());
 }

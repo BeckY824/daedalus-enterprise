@@ -13,7 +13,7 @@ export async function 读建议价Action(projectId: string) {
   return 读建议价(await requireUser(), String(projectId ?? ""));
 }
 
-export async function 存建议价Action(projectId: string, x: { price: number | null; currency: string; quotedBy: string }) {
+export async function 存建议价Action(projectId: string, x: { price: number | null; currency: string; quotedBy: string; 看到的?: { price: number; currency: string; quotedBy: string } | null }): Promise<{ ok: true } | { ok: false; error: string; 刚填?: { price: number; currency: string; quotedBy: string } | null }> {
   try {
     const r = await 存建议价(await requireUser(), projectId, x);
     if (r.ok) revalidatePath(`/projects/${projectId}`);

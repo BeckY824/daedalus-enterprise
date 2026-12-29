@@ -35,7 +35,11 @@ const 根 = path.resolve(__dirname, "..");
 //  - X³ 6（agent/coach-topic-tool.ts、commission-own-fixed.ts、plan-reschedule.ts 各 1，run.ts 2，enterprise/ai-card-seen.ts 1）
 //  - 待办和线索 7（enterprise/assign-reply-hint.ts、feishu-page-after-sale.ts、new-lead-card-data.ts、unassigned-attach.ts 各 1，todo-project.ts 2，project/reclaim-recipients.ts 1）
 //  - 导入停用渠道 2（import/stopped-channel.ts）；项目 3（project/db.ts、follow-autofill.ts、follow-push-mark.ts 各 1）
-const 基线 = 1159;
+// 1228 再下一版净 +14，语义都是「企业版才有的页面、接口或规则」、无对应能力 key：
+//  - 入职日期 4（channels/page.tsx、settings/SettingsBody.tsx、settings/tenure-actions.ts、enterprise/phone-mask.ts 各 1）；成员停用恢复从 settings/actions.ts 搬去 member-gate.ts、member-status-actions.ts，不增
+//  - 签约负责人 5（project/sign-owner.ts 2、sign-stats-db.ts 3）；待判定提成 3（commission-offline.ts 1、finance-board/pending-judge.ts 2）
+//  - 名片打码 2（enterprise/card-photo-mask.ts）；转客户原因 1（dashboard/apply.ts）；上级看自动填 1（agent/autofilled-note.ts）；agent/tools.ts 1；另 dupe-say.ts、node-write.ts 各 −1
+const 基线 = 1173;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/capability.ts"]);
 
 function 源文件(目录: string): string[] {

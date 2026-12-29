@@ -8,21 +8,24 @@
 import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { getBusiness } from "@/lib/business";
-import { 读看板一列, 每列条数 } from "@/lib/project/list";
+import { 读看板一列, 列表在用标签, 每列条数 } from "@/lib/project/list";
 import type { 项目行 } from "@/lib/project/board";
 import { 电话筛选失效, 筛选变了话 } from "@/lib/enterprise/stale-phone-filter";
 import { 项目页筛选 } from "./page-query";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 其他项 } from "@/lib/enterprise/dict-kinds";
+import { 补停用字 } from "@/lib/enterprise/old-options";
 
 /**
- * 项目列表「项目标签」筛选的候选（F-项目-14）：字典 projTag 里启用着的（「其他」要另写一句，筛选里不摆）。
+ * 项目列表「项目标签」筛选的候选（F-项目-14）：启用 = 字典 projTag 里启用着的（「其他」要另写一句，筛选里不摆）；
+ * 停用 = 停用或改名前的字、我看得到的项目还用着的（T-1504）。
  * 点开下拉才取，不放进首屏（/projects 首屏查询条数钉在 tests/ent-customer-list-queries.test.ts）。只读；企业版、项目模式开着才给
  */
-export async function 项目标签筛选项(): Promise<string[]> {
-  await requireUser();
-  if (!企业版() || !(await getBusiness()).projectMode) return [];
-  return (await 可选项("projTag")).filter((x) => x !== 其他项);
+export async function 项目标签筛选项(): Promise<{ 启用: string[]; 停用: string[] }> {
+  const me = await requireUser();
+  if (!企业版() || !(await getBusiness()).projectMode) return { 启用: [], 停用: [] };
+  const [启用, 用着的] = await Promise.all([可选项("projTag"), 列表在用标签(me)]);
+  return { 启用: 启用.filter((x) => x !== 其他项), 停用: 补停用字(用着的, 启用) };
 }
 
 export type 项目页再看结果 = { ok: true; 行: 项目行[]; 总: number } | { ok: false; error: string };

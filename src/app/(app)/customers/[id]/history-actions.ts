@@ -10,16 +10,17 @@ import { 历史备注打过码, 按客户打过码 } from "@/lib/enterprise/name
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
-import { 号码脱敏器按客户, 公海脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 公海脱敏, 在公海的客户们, 微信脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码种类表, 种类叫法 } from "@/lib/enterprise/customer-v2-db";
 
 /** 历史变更里的号码（资料修改的原值 / 新值、理由里像号码的串）：公海客户的按公海码打（E-628 三），不在公海同客户页 */
 async function 历史号出口(userId: string, customerId: string) {
-  const [按客户, 在公海] = await Promise.all([号码脱敏器按客户([customerId], userId), 在公海的客户们([customerId])]);
+  const [按客户, 在公海, 微, 种类表] = await Promise.all([号码脱敏器按客户([customerId], userId), 在公海的客户们([customerId]), 微信脱敏器(userId), 号码种类表()]);
   const 号 = 按客户(customerId);
   const 公 = 在公海.has(customerId);
   const 出 = 公海脱敏(号, 公);
   // 带上「在公海」交给历史页：微信、邮箱、联系号码里的非号码也要按公海打（号码器本身只会打号码）
-  return Object.assign(<T extends string | null>(p: T): T => 出(p), { 在公海: 公 });
+  return Object.assign(<T extends string | null>(p: T): T => 出(p), { 在公海: 公, 微: { 出: 微(customerId), 叫法: 种类叫法(种类表, "wechat") } });
 }
 import { 我看得到的费用字段ids } from "@/lib/project/fee-values";
 import { 看得到的客户, 客户历史页, 客户页可看项目, 历史项目们, 项目历史页, 项目结算可见 } from "./history-data";

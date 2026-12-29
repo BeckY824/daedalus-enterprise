@@ -26,7 +26,7 @@ import { 已立项天数 } from "./project-fields";
 import { 回填一次 } from "./expected-deal";
 import { 数收回次数, 合收回次数, 收回次数筛 } from "./recycle-count";
 import { 认首页卡, 首页卡条件, 即将逾期, 即将逾期紧筛 } from "./home-cards";
-import { 首页卡的人, 暂未跟进负责人们 } from "./home-cards-db";
+import { 首页卡的人, 暂未跟进负责人们 } from "./home-cards-db"; import { 签约圈 } from "./sign-stats-db";
 import { 字典of, 阶段与进程, 阶段们, 同名们, 归阶段的结局, type 阶段字典 } from "./stage-dict";
 import { 本套位置 } from "./nodes";
 import { 后售条件, 潜客不含后售条件, 后售项目们 } from "./after-sale";
@@ -280,7 +280,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 卡 = 规则 ? 认首页卡(sp.f) : "";
   // 点卡进来的，和卡上的数同一圈（首页卡范围：按负责人，最下级只看自己，上级看自己 + 下属，总管理 / 管理员全看），数对得上
   const 卡的人 = 卡 ? await 首页卡的人(me) : undefined;
-  const 卡的圈: Prisma.ProjectWhereInput | undefined = 卡的人 ? { ownerId: { in: [...卡的人] } } : undefined;
+  const 卡的圈: Prisma.ProjectWhereInput | undefined = 卡的人 ? (卡 === "month-won" ? 签约圈(卡的人) : { ownerId: { in: [...卡的人] } }) : undefined;
   // 暂未跟进按负责人一路一路筛（只认现负责人记的沟通，home-cards.ts），和卡上的数同一批负责人
   const 卡负责人们 = 卡 === "no-follow" ? await 暂未跟进负责人们(卡的人) : undefined;
   // 首页待办「待分配新线索」点进来（11-21）：和那一行的条数同一个条件（数待分配 也走这里）；没资格看 = 一条不列
@@ -365,7 +365,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     ...(级别筛 ? [{ level: 级别筛 === 未分级 ? null : 级别筛 }] : []),
     ...(标签筛 ? [{ projTag: 标签筛 === 未填标签 ? null : 标签筛 }] : []),
     ...(来源筛 ? [{ source: 来源筛 }] : []),
-    ...(卡 && 规则 ? [首页卡条件(卡, 规则, 字典of(企), 今, 卡负责人们), ...(卡的圈 ? [卡的圈] : [])] : []),
+    ...(卡 && 规则 ? [首页卡条件(卡, 规则, 字典of(企), 今, 卡负责人们), ...(卡的圈 ? [卡的圈] : []), ...(卡 === "month-won" && typeof sp.ownerId === "string" && sp.ownerId ? [签约圈(sp.ownerId)] : [])] : []),
     // 3 天内回公海：粗筛之外再加紧筛（同首页卡的数，tests/ent-due-soon-prefilter.test.ts 两种筛对拍），候选少取一些；剩下的取回逐个算
     ...(卡 === "due-soon" && 规则 ? [即将逾期紧筛(规则, 字典of(企), 今) ?? { id: { in: [] } }] : []),
     ...(待分配筛中 ? [待分配 ?? { id: { in: [] } }] : []),
@@ -388,13 +388,19 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 交接挡 = await 离职交接不放行条件(me);
   const where: Prisma.ProjectWhereInput = {
     ...(只看阶段 ? { phase: 只看阶段 } : {}),
-    ...(typeof sp.ownerId === "string" && sp.ownerId ? { ownerId: sp.ownerId } : {}),
+    ...(typeof sp.ownerId === "string" && sp.ownerId && 卡 !== "month-won" ? { ownerId: sp.ownerId } : {}),
     // 企业版公海只有一处（/pool）：默认列表不列公海项目，不然同一个项目两边都有；团队版公海项目照旧混在列表里，页上有「在公海」标。
     // 点首页卡进来的不加：哪些算由卡的条件定（「本月新增」不管在不在推，含公海），和卡上的数对得上
     ...(sp.pool === "1" ? { ...项目在公海 } : 企 && !卡 ? (放回读 ? { OR: [{ ...项目不在公海 }, 本人放回的公海项目(me.id, 放回天数)] } : { ...项目不在公海 }) : {}),
     ...(并且.length || 回避条件 || 交接挡 ? { AND: [...并且, ...(回避条件 ? [回避条件] : []), ...(交接挡 ? [交接挡] : [])] } : {}),
   };
   return { where, 词, 企, 规则, 今, 卡, 阶进, 市场, 创建人, 来源, 来源们, 级别筛, 标签筛, 来源筛, 号码, 收回筛, 批, 待分配筛中, 待分配 };
+}
+
+/** 这个人项目列表看得到的项目里用着的项目标签（T-1504 筛选补停用字）：条件同列表，一句 groupBy */
+export async function 列表在用标签(me: Parameters<typeof 列表条件>[0]): Promise<(string | null)[]> {
+  const { where } = await 列表条件(me, {});
+  return (await prisma.project.groupBy({ by: ["projTag"], where: { AND: [where, { projTag: { not: null } }] } })).map((r) => r.projTag);
 }
 
 /** 全局搜索「看全部」落到项目页时列表实际用的 where（T-0491）：直接取 列表条件 那一份，全局搜索数「超」不另写关键词比法 */

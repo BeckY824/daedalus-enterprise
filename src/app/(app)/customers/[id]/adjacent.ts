@@ -23,7 +23,7 @@ import { 规整币种 } from "@/lib/currency";
 import { 金额能排 } from "@/lib/enterprise/amount-sort-gate";
 import { 客户节点排序ids } from "@/lib/project/customer-node-sort";
 import { 客户筛选条件, 客户排序, 金额排序ids, 转入排序ids, 在看子集, 关键词分页, type 客户条件 } from "../query";
-import { 星前分页, 星靠前 } from "@/lib/customer-star-list";
+import { 星前分页, 星靠前, 缺时间要排前, 缺时间靠前ids } from "@/lib/customer-star-list";
 import { 待跟排序ids } from "@/lib/enterprise/customer-due-list";
 
 export type 相邻一位 = { id: string; page: number };
@@ -107,6 +107,16 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
   // 条件只在用到时拼：关键词快路接住了就不跑 客户筛选条件（它里头的 客户关键词条件 先对全表跑一遍不限范围的 GLOB，10 万客户搜一次 1.6–1.9 s）
   let whereP: ReturnType<typeof 客户筛选条件> | null = null;
   const 条件 = () => (whereP ??= 客户筛选条件(sp));
+  // 只看星标缺下一步时间的排前（同列表页，认地址上原样的排序）
+  if (缺时间要排前(企 && !!b.projectMode, raw)) {
+    let 全部: Promise<string[]> | null = null;
+    return async (p) => {
+      全部 ??= 条件().then((where) => 缺时间靠前ids(me, where));
+      const ids = await 全部;
+      const page = 钳(p, ids.length);
+      return { ids: ids.slice((page - 1) * pageSize, page * pageSize), 还有下页: ids.length > page * pageSize, page };
+    };
+  }
   if ("转入" in 序) {
     let 全部: Promise<string[]> | null = null;
     return async (p) => {

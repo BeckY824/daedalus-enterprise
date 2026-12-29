@@ -11,8 +11,10 @@ import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project"; import { 带沟通录音, 并待存录音 } from "@/lib/enterprise/follow-rec"; import { 记到别家挡 } from "../customers/[id]/follow-other-customer";
-import { 本人限时可改of, 本人过时了, 本人改沟通过时话, 下一步跟着改of, 改沟通时顺带, 下一步没同步话 } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 带出下一步 } from "@/lib/enterprise/follow-next-step";
+import { 本人限时可改of, 本人过时了, 本人改沟通过时话, 下一步跟着改of, 改沟通时顺带, 下一步没同步话, 看不到客户改不了, 看不到客户改不了话 } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
+import { 带出下一步, 下一步版of } from "@/lib/enterprise/follow-next-step";
+import { 留记of, 改前留下同事的, type 被顶的下一步 } from "@/lib/project/next-step-clash";
+import { 撞上话 } from "@/lib/project/next-step-clash-note";
 import { 写过下一步, 写了下一步标记 } from "@/lib/enterprise/follow-edited";
 import { revalidatePath } from "next/cache";
 import { 读项目详情 } from "./[id]/load";
@@ -972,7 +974,7 @@ export async function 标项目提成已线下结清(projectId: string, 标: boo
 }
 
 /**
- * 「提成待判定」的项目结清后，销售管理 / 系统管理员在提成卡上选「线下已结清」或「系统算」（E-566，lib/project/commission-offline.ts 判待判定提成）：
+ * 「提成待判定」的项目结清后，财务 / 系统管理员在提成卡上选「线下已结清」或「系统算」（E-566，lib/project/commission-offline.ts 判待判定提成）：
  * 权限、结局、操作日志、系统算时当场固定都在那里，这里只管登录、开关、刷新
  */
 export async function 判项目提成待判定(projectId: string, 选: 判定选择) {
@@ -1537,6 +1539,7 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
       if (拦) return { ok: false as const, error: `卡点：${拦}` };
     }
     const r = await 带沟通录音(me, projectId, input?.录音id, () => 记项目沟通(me, projectId, input, new Date(), { 同事务: 顺延?.落, 要下一步文字: true, 无意义, 带附件: 附 !== undefined && !不算沟通的类型.includes(input?.type) }));
+    let 撞上: string | undefined, 新版: string | undefined;
     let 卡点结果: { 卡点?: string; 卡点没发?: string } = {};
     if (r.ok && 要发 && r.followUpId) {
       const b = await 发布卡点(me, r.followUpId, 要发);
@@ -1548,14 +1551,17 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
     }
     if (r.ok) {
       // 售后回访的客户负责人不一定看得到这个项目（企业版项目不跟客户走）：按 id 取全，三态重算要客户 id
-      const 取 = () => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });
+      const 取 = () => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, nextStepText: true, nextStepAt: true } });
       const p = r.售后回访 ? await 看全部(取) : await 取();
       await recordAudit({
         user: me, action: "create", entity: "FollowUp", entityId: r.followUpId,
         summary: r.售后回访 ? `在交付结清的项目「${p?.name ?? ""}」上记了一条售后回访` : `在项目「${p?.name ?? ""}」上记了一条沟通（${input.阶段 ?? ""}阶段）${顺延?.尾 ?? ""}`,
         // 这条写了项目上的下一步：打标记（30 分钟内改这条时下一步才跟着改，follow-edited.ts 写过下一步）
-        ...(r.写了下一步 ? { detail: { ...写了下一步标记, ...带出下一步(projectId, r.带出, r.followUpId) } } : {}),
+        ...(r.写了下一步 ? { detail: { ...写了下一步标记, ...带出下一步(projectId, r.带出, r.followUpId, 留记of(r.顶下)) } } : {}),
       });
+      if (r.顶下?.计划) await recordAudit({ user: me, action: "create", entity: "FollowPlan", entityId: r.顶下.计划.id, summary: `在项目「${p?.name ?? ""}」上记沟通时，原来的下一步另记成跟进计划` });
+      撞上 = p ? await 撞上话(me, p.customerId, projectId, r.顶下).catch(() => "项目下一步刚被同事改过，原来那件请到跟进计划里看") : undefined;
+      if (p && typeof input.下一步版 === "string") 新版 = 下一步版of(projectId, p); // 页面没刷新就再记一条时用（next-step-ver.ts）
       // 下次回访（E-283）：和回访同一个事务排上的计划，另记一条（同客户页 saveFollowUp 顺手排计划）
       if (r.下次计划id) await recordAudit({ user: me, action: "create", entity: "FollowPlan", entityId: r.下次计划id, summary: `在交付结清的项目「${p?.name ?? ""}」上排了下次回访（${r.下次回访 ?? ""} ${r.下次计划主题 ?? ""}）` });
       await 记这个项目的自动推进(me, projectId, r.自动推到);
@@ -1567,7 +1573,7 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
     // 不然按客户三态（C12，三态关着不查库）。两句只出一句，超时那句为准
     const 超时短沟通 = r.ok ? await 超时短沟通提示(r.followUpId, new Date(), 规整附件摘要(附件摘要)) : null;
     const 短沟通 = r.ok && !超时短沟通 ? await 短沟通提示(r.followUpId, 规整附件摘要(附件摘要)).catch(() => null) : null;
-    return r.ok ? { ok: true as const, followUpId: r.followUpId, ...顺延?.回(), ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}), ...(r.推前 ? { 推前: r.推前 } : {}), ...卡点结果, ...(超时短沟通 ? { 超时短沟通 } : {}), ...(短沟通 ? { 短沟通 } : {}), ...(r.ok ? await AI复核中带(r.followUpId) : {}),
+    return r.ok ? { ok: true as const, followUpId: r.followUpId, ...顺延?.回(), ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}), ...(r.推前 ? { 推前: r.推前 } : {}), ...(撞上 ? { 撞上话: 撞上 } : {}), ...(新版 ? { 下一步版: 新版 } : {}), ...卡点结果, ...(超时短沟通 ? { 超时短沟通 } : {}), ...(短沟通 ? { 短沟通 } : {}), ...(r.ok ? await AI复核中带(r.followUpId) : {}),
       ...(r.下次计划id ? { 下次计划id: r.下次计划id, 下次回访: r.下次回访 } : {}), ...(r.下次没排 ? { 下次没排: r.下次没排 } : {}) } : r;
   } catch (e) { return 不在了(e); }
 }
@@ -1576,7 +1582,7 @@ export type 项目沟通须知结果 =
   /** 卡点默认：能发卡点才给（F-跟进-08，表单摆卡点那一块）；null = 不摆 */
   | { ok: true; 能记: true; phase: string; 要下一步: boolean; 回收预演: 回收预演底子 | null; contactId: string | null; 卡点默认: 卡点默认 | null; 卡点原因们: string[];
     /** 记的人是组员（不是能改项目的人，11-19 客户答复）：下一步是负责人的格，表单不摆下一步、服务端也不写 */
-    组员记: boolean; /** 摆「没联系上」（T-1372），不给 = 不摆 */ 没联系上?: 没联系上须知; /** 项目上现在约的下一步（北京墙钟）；组员记、售后回访不给 */ 原约?: string | null;
+    组员记: boolean; /** 摆「没联系上」（T-1372），不给 = 不摆 */ 没联系上?: 没联系上须知; /** 项目上现在约的下一步（北京墙钟）；组员记、售后回访不给 */ 原约?: string | null; /** 现在的下一步（T-1472，只有指纹），记的时候原样带回；组员记、售后回访不给 */ 下一步版?: string;
     /**
      * 交付结清的项目（11-25 售后回访）：这条只能记售后回访——表单锁着「售后回访」标、保存带 售后回访: true，
      * 不摆下一步和卡点（要下一步 false、回收预演 null、卡点默认 null），下一步换成「下次回访（选填）」走客户跟进计划
@@ -1594,7 +1600,7 @@ export async function 项目沟通须知(projectId: string): Promise<项目沟�
   try {
     const me = await requireUser();
     if (!(await 开着()) || !企业版() || typeof projectId !== "string" || !projectId) return { ok: true, 能记: false };
-    const 取 = () => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, ownerId: true, pooledAt: true, awaitAssignAt: true, phase: true, node: true, result: true, nextStepAt: true, createdAt: true, customerId: true, contactId: true, bizLine: true, source: true } });
+    const 取 = () => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, ownerId: true, pooledAt: true, awaitAssignAt: true, phase: true, node: true, result: true, nextStepAt: true, nextStepText: true, createdAt: true, customerId: true, contactId: true, bizLine: true, source: true } });
     // 客户负责人不一定看得到别人负责的项目（企业版项目不跟客户走）：限定层没给的只认交付结清的（售后回访，下面再核人），同 记项目沟通
     const p = (await 取()) ?? await 看全部(取).then((x) => (x && 是交付(x.result) ? x : null));
     if (!p || p.pooledAt) return { ok: true, 能记: false };
@@ -1631,7 +1637,7 @@ export async function 项目沟通须知(projectId: string): Promise<项目沟�
     const 能发 = await 能发卡点(me, p.id);
     const 卡点默认 = 能发 ? await 读卡点默认() : null;
     const 卡点原因们 = 能发 ? await 可选原因们() : [];
-    return { ok: true, 能记: true, phase: p.phase, 要下一步, 回收预演, contactId: p.contactId ?? null, 卡点默认, 卡点原因们, 组员记, 原约: 组员记 ? null : 下一步墙钟(p.nextStepAt), 没联系上: (await 读没联系上(me.id, p.id)) ?? undefined };
+    return { ok: true, 能记: true, phase: p.phase, 要下一步, 回收预演, contactId: p.contactId ?? null, 卡点默认, 卡点原因们, 组员记, 原约: 组员记 ? null : 下一步墙钟(p.nextStepAt), ...(组员记 ? {} : { 下一步版: 下一步版of(p.id, p) }), 没联系上: (await 读没联系上(me.id, p.id)) ?? undefined };
   } catch (e) { return 不在了(e); }
 }
 
@@ -1650,6 +1656,7 @@ async function 项目上的沟通(projectId: string, followUpId: string, 本人?
     const 我的 = await 看全部(() => prisma.followUp.findFirst({ where: { id: followUpId, ownerId: 本人.id, deletedAt: null } }));
     if (我的 && (await 自己负责的项目(本人, 我的.customerId, projectId))) return { ok: true as const, f: 我的 };
   }
+  if (!f && 本人 && (await 看不到客户改不了(本人, followUpId))) return { ok: false as const, error: 看不到客户改不了话 };
   if (!f) return { ok: false as const, error: "这条沟通已经不在了（可能在别处删了），刷新看看" };
   const c = await prisma.customer.findUnique({ where: { id: f.customerId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
   if (!c) return { ok: false as const, error: "这位客户已经不在了，刷新看看" };
@@ -1704,12 +1711,13 @@ export async function 改项目沟通(projectId: string, followUpId: string, inp
       资格 = { 写过: await 写过下一步(f.id), 能管: 能管项目(me, p, await 权限组织()) };
     }
     /** 事务里判下来：下一步没跟着改（资格丢了）就回一句提示；改了就记下留痕的料，存上后再写日志 */
-    const 下一步结果: { 丢了: boolean; 痕: 下一步痕 | null } = { 丢了: false, 痕: null };
+    const 下一步结果: { 丢了: boolean; 痕: 下一步痕 | null; 顶下?: 被顶的下一步 | null } = { 丢了: false, 痕: null };
     const 顺带 = async (tx: Prisma.TransactionClient) => {
       if (!新下一步 || !资格) return;
       const p = await 看全部(() => tx.project.findUnique({ where: { id: projectId }, select: { ownerId: true, pooledAt: true, result: true } }));
       const 成 = !!p && 下一步跟着改of(me, f, { ownerId: p.ownerId, 最近一条id: await 项目最近一条沟通(projectId, tx), 能管: 资格.能管 && !p.pooledAt && !p.result, 写过下一步: 资格.写过 });
       if (!成) { 下一步结果.丢了 = true; return; }
+      下一步结果.顶下 = await 改前留下同事的(tx, me, projectId, f.id, 新下一步, new Date());
       下一步结果.痕 = await 改沟通的下一步(tx, projectId, f.id, 新下一步);
     };
     const r = await 改沟通时顺带(f.id, 顺带, () => saveFollowUp({
@@ -1724,10 +1732,11 @@ export async function 改项目沟通(projectId: string, followUpId: string, inp
     if (痕) await recordAudit({
       user: me, action: "update", entity: "FollowUp", entityId: f.id,
       summary: `改了沟通：项目「${痕.项目}」上的一条沟通，改了${痕.改了.join("、")}（记录人本人提交后 30 分钟内修改，项目上的下一步跟着改）`,
-      detail: { 项目: 痕.项目, 改了: 痕.改了, 本人限时改: true, 原下一步: 痕.原下一步, 原下一步时间: 痕.原下一步时间, ...带出下一步(projectId, 新下一步 && { nextStepText: 新下一步.文字, nextStepAt: 新下一步.时间 }, f.id) },
+      detail: { 项目: 痕.项目, 改了: 痕.改了, 本人限时改: true, 原下一步: 痕.原下一步, 原下一步时间: 痕.原下一步时间, ...带出下一步(projectId, 新下一步 && { nextStepText: 新下一步.文字, nextStepAt: 新下一步.时间 }, f.id, 留记of(下一步结果.顶下)) },
     });
+    const 另记 = 下一步结果.顶下?.计划; if (另记) await recordAudit({ user: me, action: "create", entity: "FollowPlan", entityId: 另记.id, summary: `改项目「${痕?.项目 ?? ""}」上的沟通时，同事写的下一步另记成跟进计划` });
     刷新项目(projectId, f.customerId);
-    return { ok: true as const, ...(下一步结果.丢了 ? { 提示: 下一步没同步话 } : {}) };
+    return { ok: true as const, ...(下一步结果.丢了 ? { 提示: 下一步没同步话 } : 另记 ? { 提示: "同事写的那件下一步已另记成跟进计划" } : {}) };
   } catch (e) { return 不在了(e); }
 }
 

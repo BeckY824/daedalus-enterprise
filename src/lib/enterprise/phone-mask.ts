@@ -12,6 +12,7 @@ import { 看全部 } from "@/lib/team-scope";
  * （原在 lib/shared-ws/current.ts，连同网页共享试用区那一半打码；企业版没有共享区，那一半随之去掉。）
  */
 import { 字段权限of } from "./field-perm";
+import { 按教练字段 } from "./field-perm-table";
 import { 企业版 } from "./switch";
 import { maskPhone } from "@/lib/utils";
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -25,6 +26,28 @@ export async function 兼教练放行号码(userId?: string): Promise<import("./
     try { id = (await (await import("@/lib/auth")).getCurrentUser())?.id; } catch (e) { if (e && typeof e === "object" && "digest" in e) throw e; return null; }
   }
   return (await import("./coach-union-phone")).兼教练可见号码(id);
+}
+
+export type 微信出口 = <T extends string | null | undefined>(p: T) => T;
+
+/**
+ * 微信号的出口（T-1421）：返回 (客户id) => 出口。纯教练一律只留前 2 位；兼教练只有别的角色看得到的客户看全（没挂客户的也打码）；别的角色原样。
+ * 和公海码叠着用不会打两遍（公海打码文字 见 * 就原样）。不传 userId 按 cookie 认人。
+ */
+export async function 微信脱敏器(userId?: string): Promise<(customerId: string | null | undefined) => 微信出口> {
+  const 原样: 微信出口 = (p) => p;
+  const 打: 微信出口 = <T extends string | null | undefined>(p: T): T => (p ? (公海打码文字(p) as T) : p);
+  if (!企业版()) return () => 原样;
+  let id = userId;
+  if (id === undefined) {
+    try { id = (await (await import("@/lib/auth")).getCurrentUser())?.id; } catch (e) { if (e && typeof e === "object" && "digest" in e) throw e; return () => 原样; }
+  }
+  if (!id) return () => 原样;
+  const 角色们 = (await (await import("./org")).读组织()).成员.get(id)?.角色们;
+  if (角色们 && 按教练字段(角色们)) return () => 打;
+  const 放行 = await 兼教练放行号码(id);
+  if (!放行) return () => 原样;
+  return (cid) => (cid && 放行.客户(cid) ? 原样 : 打);
 }
 
 export async function 号码脱敏器(userId?: string): Promise<<T extends string | null>(p: T) => T> {
@@ -85,9 +108,16 @@ export function 公海脱敏文字(在公海: boolean): <T extends string | null
   return <T extends string | null | undefined>(p: T): T => (在公海 && p ? (公海打码文字(p) as T) : p);
 }
 
+/** 微信，或设置里自己加的、叫法带「微信」的类型（如「企业微信」）：打码同一把尺 */
+export const 微信类 = (kind: string): boolean => kind === "wechat" || (kind.startsWith("custom:") && kind.includes("微信"));
+
 /** 联系方式子表一行（kind + value）出口：号码类走 号（含藏，公海里再打公海码），非号码类公海里打前 2 位 */
-export function 联系方式脱敏(号: (p: string | null) => string | null, 在公海: boolean): (kind: string, value: string) => string {
-  return (kind, value) => (号码类种类.has(kind) ? 公海脱敏(号, 在公海, kind)(value) : 在公海 ? 公海打码文字(value) : value);
+export function 联系方式脱敏(号: (p: string | null) => string | null, 在公海: boolean, 微?: 微信出口): (kind: string, value: string) => string {
+  return (kind, value) => {
+    if (号码类种类.has(kind)) return 公海脱敏(号, 在公海, kind)(value);
+    const 出 = 微信类(kind) && 微 ? 微(value) : value;
+    return 在公海 ? 公海打码文字(出) : 出;
+  };
 }
 
 /**

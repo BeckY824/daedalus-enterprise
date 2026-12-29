@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { LinkPending } from "@/components/NavProgress";
 import { Button, Form, Grid, Row as 栅, Select } from "antd";
 import { useViewAs, ViewOnlyArea } from "@/components/ViewAsContext";
 import { SchemeBar, WhyOff } from "@/components/SchemeC";
@@ -17,6 +18,7 @@ import BizRoleSelect from "../BizRoleSelect";
 import { 设成员, 设只看某人, type 成员改动 } from "../org-actions";
 import type { 组织架构 } from "../OrgTab";
 import type { Row } from "../MembersTab";
+import MemberTenure from "./MemberTenure";
 import { useMemberAccount, MemberFields, MemberFeishu, type 账号环境 } from "./MemberAccount";
 import type { OrgCtx } from "./org-shared";
 
@@ -105,10 +107,16 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
       if (变了.dottedManagerId) 改.dottedManagerId = 草.dottedManagerId;
       const r = Object.keys(改).length ? await 设成员(id, 改) : ({ ok: true } as { ok: true; 提示?: string });
       if (!r.ok && r.要确认) {
+        const { 名下 } = r;
+        const 只名下 = 名下?.话 === r.要确认;
         void 问后果({
-          题: "你将不再是系统管理员",
-          后果: [{ 标: "收回", 级: "危", 话: r.要确认 }],
-          是: "确定改",
+          题: 只名下 ? `改「${名字}」的业务角色` : "你将不再是系统管理员",
+          后果: [
+            ...(只名下 ? [] : [{ 标: "收回", 级: "危" as const, 话: r.要确认 }]),
+            ...(名下 ? [{ 标: "名下", 级: "警" as const, 话: <>{名下.话}{名下.去处 && <> <Link href={名下.去处.链接} target="_blank">{名下.去处.字}<LinkPending /></Link></>}</> }] : []),
+          ],
+          危: !只名下,
+          是: 只名下 ? "仍要改" : "确定改",
           做: async () => {
             const again = await 设成员(id, 改, true);
             if (!again.ok) return again;
@@ -189,8 +197,10 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
             <栅><MemberFields editing={行} 账号={账号} 用邮箱登录={环境.用邮箱登录} 按业务角色={环境.按业务角色} span={24} /></栅>
           </Form>
           <MemberFeishu editing={行} 就地={就地} />
+          <MemberTenure editing={行} isAdmin 就地={就地} />
         </section>
       )}
+      {!环境.isAdmin && <MemberTenure editing={行} isAdmin={false} 就地={就地} />}
       {(组织人 || (新 && 能动)) && (
         <div className="member-drawer-form wmod kit-mod">
           <h4>归属</h4>

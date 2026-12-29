@@ -23,6 +23,7 @@ const plugin: Plugin = { name: "todo-drawer", setup(b) {
   stub(/(^|\/)commission-actions$/, `${rec}export const 存项目底价=rec('存底价');`);
   stub(/(^|\/)payment-actions$/, `${rec}export const 录赢单日汇率=rec('录汇率'),重取赢单日汇率=rec('取汇率');`);
   stub(/(^|\/)refund-actions$/, `${rec}export const 确认退款=rec('退款'),退回退款Action=rec('退回'),确认取消Action=rec('取消');`);
+  stub(/(^|\/)platform-actions$/, `${rec}export const 确认退货Action=rec('退货'),确认平台单取消Action=rec('平台取消');`);
   stub(/(^|\/)contract-change-actions$/, `${rec}export const 审变更Action=rec('合同');`);
   stub(/(^|\/)shipment-actions$/, "export const 批量放行动作=async()=>[];");
   stub(/todo-detail-actions$/, "export const 读待办详情Action=async(类,id)=>{await new Promise(r=>setTimeout(r,150));return {ok:true,原件叫:'到账凭证',原件:[],段:[{段:'首款',币种:'CNY',应收:5000,已收:0,还差:5000}],付款方:'编造付款方',到账日:'D',流水号:null,重号:null,原因:null,...((window.__详||{})[id]||{})}};");
@@ -46,7 +47,7 @@ const 行 = (id: string, n: number, 证 = true) => ({
   id, projectId: `p-${id}`, 客户: "编造客户", 项目: `编造项目${id}`, 金额: n, 币种: "CNY", 提人: "测试销售甲", 天: 1, 链: "/x", 能办: true,
   付款方: "编造付款方", 到账日: "D", 凭证: 证 ? [{ id: `f-${id}`, name: "回单.png" }] : [], 凭证退回过: false, 平台单: false,
 });
-const 数据 = (到账: object[]) => ({ 放行: [], 底价: [], 到账, 退款: [], 合同: [], 开票: [], 取消: [], 结算: [], 追款人们: [] });
+const 数据 = (到账: object[]) => ({ 放行: [], 底价: [], 到账, 退款: [], 合同: [], 开票: [], 取消: [], 退货: [], 结算: [], 追款人们: [] });
 type W = typeof globalThis & { __calls?: unknown[][]; __回?: Record<string, unknown>; __render: (d: object) => void };
 async function open(width: number, 到账: object[]) {
   const page = await browser.newPage({ viewport: { width, height: 800 } }); page.setDefaultTimeout(5000);
@@ -378,6 +379,23 @@ it("结算：别人先确认了，列表里这一行没了也停在本条、写�
   await 面板(page).getByText("已由 测试财务乙 确认过了").waitFor();
   await 面板(page).getByText("编造项目甲").waitFor();
   expect((await 调用(page)).map((c) => c[0])).toEqual(["确认结算"]);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("平台单取消和退货：面板点得成、连点各发一次，已收那行指去结算批次（T-1441）", async () => {
+  const { page, errors } = await open(1280, []);
+  const 空详 = { 段: [], 原件叫: "", 现: { 金额: 300, 币种: "CNY" }, 已收: [] };
+  await page.evaluate((v) => { (window as unknown as { __详: object }).__详 = v; }, { p1: 空详, 乙: 空详 });
+  await 重画(page, { ...数据([]), 取消: [{ ...行("甲", 300), id: "p1", projectId: "p1", 平台单: true, 链: "" }], 退货: [{ ...行("乙", 300), 批: "b1", 平台单: true, 链: "" }] });
+  await 点行(page, "乙");
+  await 面板(page).getByRole("button", { name: "确认退货 300 人民币" }).dblclick();
+  await expect.poll(async () => (await 调用(page)).filter((c) => c[0] === "退货").length).toBe(1);
+  await 面板(page).waitFor({ state: "hidden" });
+  await 点行(page, "甲");
+  await expect.poll(() => 面板(page).innerText()).toContain("平台单的到账看结算批次");
+  await 面板(page).getByRole("button", { name: "确认取消" }).dblclick();
+  await expect.poll(async () => (await 调用(page)).filter((c) => c[0] === "平台取消").length).toBe(1);
   expect(errors).toEqual([]);
   await page.close();
 });

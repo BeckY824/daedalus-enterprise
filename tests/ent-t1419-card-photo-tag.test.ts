@@ -23,10 +23,10 @@ describe("名片原图的分类", () => {
     await 存名片原图("c-a", { contactId: "c1" }, vi.fn(), vi.fn());
     expect(传了()).toEqual([["product.jpg", null], ["card.jpg", "名片"]]);
   });
-  it("只建了线索：照原样挂线索，不带分类", async () => {
+  it("只建了线索：挂线索，名片照样记上分类（打码的人靠它挡住原图）", async () => {
     备("c-b");
     await 存名片原图("c-b", { leadId: "l1" }, vi.fn(), vi.fn());
     expect(传附件.mock.calls[0][0]).toEqual({ leadId: "l1" });
-    expect(传了()).toEqual([["product.jpg", null], ["card.jpg", null]]);
+    expect(传了()).toEqual([["product.jpg", null], ["card.jpg", "名片"]]);
   });
 });

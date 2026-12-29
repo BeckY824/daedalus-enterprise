@@ -17,6 +17,7 @@ import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 冷项目新口径开着, 冷项目新口径说明 } from "@/lib/enterprise/cold-days";
+import { 成员入职们 } from "@/lib/enterprise/tenure-db";
 import { 读本人接收 } from "@/lib/enterprise/receive-self";
 import { 停表开着 } from "@/lib/enterprise/stop-clock-settings";
 import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
@@ -479,6 +480,8 @@ async function SettingsBody() {
     : null;
   const 接收档 = 接收设置 && (await 停表开着()) ? { 付费: 接收日历开着(), 今天: 北京日(接收现在()) } : null;
   const 不渲染项 = await 不渲染设置项(企业版(), 可看 && !只读, me.id);
+  // T-1477：入职日期、上次离职日
+  const 入职们 = 企业版() && !只个人 ? await 成员入职们(users) : null;
   return (
     <系统管理员提供 值={范围.身份 === "系统管理员"}>
     <SettingsView
@@ -554,6 +557,7 @@ async function SettingsBody() {
         ...(月上限们 ? { 月上限: 月上限们[u.id] ?? null } : {}),
         // 只下发布尔（已绑 / 未绑），不下发 open_id；没接飞书的部署（没配飞书应用、也没人绑过）整列不下发，成员表不出「飞书」列
         ...(飞书开着 ? { 飞书已绑: !!u.feishuOpenId } : {}),
+        ...入职们?.get(u.id),
         ...(无效数们 ? { 无效跟进数: 无效数们.get(u.id) ?? 0 } : {}),
       }))}
     />

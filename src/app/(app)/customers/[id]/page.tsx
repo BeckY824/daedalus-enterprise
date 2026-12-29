@@ -40,7 +40,7 @@ import { 负责人候选 } from "@/lib/owners";
 import { 暂停置灰话们, 暂停可指定的人, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
 import { 可选渠道 } from "@/lib/options"; import { llmEnabled } from "@/lib/llm";
 import { 读最近背调 } from "@/lib/research/latest";
-import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, 联系方式脱敏, 在公海的客户们, 藏全部号 } from "@/lib/enterprise/phone-mask"; import { 仅市管建项目看得到的 } from "@/lib/enterprise/market-built-scope";
+import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, 联系方式脱敏, 在公海的客户们, 藏全部号, 微信脱敏器 } from "@/lib/enterprise/phone-mask"; import { 仅市管建项目看得到的 } from "@/lib/enterprise/market-built-scope";
 import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db"; import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db"; import { 分段查 } from "@/lib/sql-chunk";
@@ -73,7 +73,7 @@ import { 系统管理员们 } from "@/lib/enterprise/tri-state-people";
 import { 驳回恢复申请 } from "@/app/(app)/notice-actions";
 import { 可指定的人 } from "@/lib/enterprise/assign-eta";
 import { 客户自动分配 } from "../../leads/assign-actions";
-import { 联系人分类附件数 } from "@/lib/attachments";
+import { 联系人分类附件数 } from "@/lib/attachments"; import { 标名片打不开 } from "@/lib/enterprise/card-photo-mask";
 import { 关联客户们, 页面号码种类表, 联系人号码们, 客户的联系人们, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
 import { 页面分配方式五值, 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/enterprise/dict";
 import { 客户状态色表 } from "@/lib/enterprise/cust-status-color";
@@ -206,7 +206,7 @@ export default 名字打码页(async function CustomerDetailPage({
   const 沟通两样P = 只项目 ? 客户页沟通两样(me, customer.id, 页面看得到的客户, { 客户负责人: customer.salesOwnerId, 客户在公海: !!customer.pool }) : null; 沟通两样P?.catch(() => undefined);
   const 项目区P = 项目们P ? 项目们P.then((ps) => 读项目区(me, customer.id, ps, sp.project ?? null, { 问新建沟通: true, 没收回问过: 沟通两样P?.then((x) => x[3], () => undefined), 客户负责人: 企 && !customer.pool && customer.salesOwnerId === me.id })) : Promise.resolve(null);
   const aiP = llmEnabled();
-  const 分类附件P = 企 ? 全部联系人idP.then((ids) => 联系人分类附件数(defaultClient, ids)) : null; // 联系人附件只数一遍：每人总数 = 名片 + 相册（别的标签都归在相册）
+  const 分类附件P = 企 ? 全部联系人idP.then((ids) => 联系人分类附件数(defaultClient, ids).then((各) => 标名片打不开(me.id, 各))) : null; // 联系人附件只数一遍：每人总数 = 名片 + 相册（别的标签都归在相册）
   // 待办计划那 20 条：下面「只项目几样」和「归属人们」共用同一次查询（归属人取这 20 条的 ownerId，不另查一遍）
   const 待办计划P = 只项目 ? prisma.followPlan.findMany({ where: { customerId: customer.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20 }) : null;
   const [
@@ -367,9 +367,9 @@ export default 名字打码页(async function CustomerDetailPage({
   const 标过的待办计划 = 待办计划 ? (企 ? 标计划归属(待办计划, me.id, 我是系统管理员, 归属人们, 看不到的项目).map(公海锁) : 待办计划.map((p) => ({ ...p, 他人: false, 可操作: true, 标签: null }))) : undefined;
   const { 项目话, 负责人 } = await 读项目话和联系人负责人(me, customer, 企, [...customer.tasks, ...customer.plans, ...(全待办计划 ?? [])]); // 客户已过可见判定
   // 号码类的几种（手机、座机、WhatsApp、传真）和电话一样过脱敏器；微信、邮箱、旺旺：藏的角色照旧，公海里只留前 2 位（联系方式脱敏）
-  const 打 = await 计("名字打码器", 名字打码器());
+  const 打 = await 计("名字打码器", 名字打码器()), 微 = await 微信脱敏器(me.id); // 微：微信栏对教练打码（T-1421）
   const 联系人一行 = (c: (typeof customer.contacts)[number], 主在公海 = false) => {
-    const 出 = 联系方式脱敏(号藏, 在公海 || 主在公海);
+    const 出 = 联系方式脱敏(号藏, 在公海 || 主在公海, 微(c.customerId));
     const 字 = 公海脱敏文字(在公海 || 主在公海);
     const 电 = 公海脱敏(号藏, 在公海 || 主在公海);
     return {
@@ -378,7 +378,7 @@ export default 名字打码页(async function CustomerDetailPage({
     position: c.position,
     phone: 电(c.phone),
     email: 字(c.email),
-    wechat: 字(c.wechat),
+    wechat: 字(微(c.customerId)(c.wechat)),
     isPrimary: c.isPrimary,
     remark: 备注打码(打, 公海文字打码(c.remark, 在公海 || 主在公海), c.customerId),
     updatedAt: c.updatedAt.toISOString(),
@@ -574,7 +574,7 @@ export default 名字打码页(async function CustomerDetailPage({
         pool: customer.pool ? { reason: customer.pool.reason, ...(企 && customer.poolInvalidAt ? { 无效: true, 无效凭证: 凭证们 } : {}), ...(企 && await 计("领取按线拦", 领取会按线拦(me, customer.id)) ? { 别线: true } : {}), ...(企 && await 计("分出后只能销售", 客户分出后只能销售(me.id, [customer.id], prisma, 组织, true)) ? { 不能当负责人: true } : {}) } : null,
         ...(企 && 凭证们.length ? { 无效凭证: 凭证们 } : {}),
         // WhatsApp 也是号码：共享试用区和电话一样打码
-        extra: (() => { const x = 取档案(customer.extra); return { ...x, whatsapp: x.whatsapp && 号(x.whatsapp), wechat: 文字(x.wechat), email: 文字(x.email), alibabaId: 文字(x.alibabaId) }; })(),
+        extra: (() => { const x = 取档案(customer.extra); return { ...x, whatsapp: x.whatsapp && 号(x.whatsapp), wechat: 文字(微(customer.id)(x.wechat)), email: 文字(x.email), alibabaId: 文字(x.alibabaId) }; })(),
         updatedAt: customer.updatedAt.toISOString(),
       }}
       contacts={[

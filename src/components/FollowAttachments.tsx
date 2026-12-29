@@ -12,6 +12,7 @@ import { 传附件 } from "@/lib/attachment-upload";
 import { usePasteUpload, 粘贴标记 } from "@/lib/paste-upload";
 import { useViewAs } from "@/components/ViewAsContext";
 import FollowRecording from "@/components/FollowRecording";
+import AttachPending from "@/components/FollowRec/AttachPending";
 import RecordingStarButton from "@/components/RecordingStarButton";
 import AudioPlayer from "@/components/AudioPlayer";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
@@ -30,7 +31,7 @@ import { useHeldFiles } from "@/components/FormDraft";
  * 粘贴截图（11-17）：焦点在这块或这条沟通里（data-paste-scope，含改沟通内容的文本框，剪贴板里没文字时）Ctrl+V / ⌘V，
  * 走和点选同一个 传一个（lib/paste-upload.ts）
  */
-export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 能传参, on变了 }: { followUpId: string; 附件: 附件[]; 能传: boolean; on变了?: () => void }) {
+export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 能传参, 可挂, on变了 }: { followUpId: string; 附件: 附件[]; 能传: boolean; 可挂?: boolean; on变了?: () => void }) {
   /** 就地提示（g.save）：传不上、删不掉的原因写在这一块里，不弹顶部提示；不自己收（T-0759：传大文件时人不盯着，几秒就收等于没说），点 ×、再传或再删才收。一批里几个没传上的都列 */
   const [错, set错] = useState<string[]>([]);
   const 说错 = (话: string) => set错((x) => (x.includes(话) ? x : [...x, 话]));
@@ -157,6 +158,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
         </div>
       ))}
       {录音们.map((a) => <FollowRecording key={a.id} 录={a} 删={能删(a) && { 问: 删问(a), 做: () => 删(a) }} 删钮={删钮(a)} />)}
+      {能传 && 可挂 && <AttachPending followUpId={followUpId} on挂上={on变了} />}
       {能传 && (
         <div className="follow-att-add">
           {/* 传着时灰掉（重复点不会多传一遍）；同一次选的多个文件照样都传 */}

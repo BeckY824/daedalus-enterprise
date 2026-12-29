@@ -8,7 +8,7 @@ import { 多合同开着 } from "../contracts-switch";
 import { 财务板块开着 } from "./switch";
 import { 是老单 } from "./order-age";
 import { 取新老单时刻 } from "./order-age-db";
-import { 取项目合同金额, 减款混币 } from "../contracts";
+import { 取项目合同金额, 减款混币, 有钱的生效 } from "../contracts";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 分, 应收of, 拆老单, 算一份, 拆转抵, type 币额, type 到账, type 退款 } from "./money";
 
@@ -26,12 +26,12 @@ export async function 读应收(tx: Tx, projectId: string, 不算结算 = false,
   ]);
   if (!p) return null;
   if (f?.platformOrder) return "平台单";
-  const 全合同 = 合同行.filter((c) => c.status === "生效");
+  const 全合同 = 有钱的生效(合同行);
   const 合同们 = 不算减款 ? 全合同.filter((c) => c.amount >= 0) : 全合同;
   const s = p as { settleAmount?: number | null; settleCurrency?: string | null; settleStatus?: string | null };
   const 格 = 取项目合同金额(p).数;
   // 原币们 = 结算前这一单是按哪些币签的
-  const 签过 = 全合同.length ? 合同们 : 合同行; // 全作废：按作废掉的那几种币
+  const 签过 = 全合同.length ? 合同们 : 合同行.filter((c) => c.amount !== 0); // 全作废：按作废掉的那几种币
   const 原币们 = 签过.length ? 签过.map((c) => c.currency) : 格 == null ? [] : [合同格币种(p)];
   const 算 = 应收of({
     取消: f?.cancelStatus ? { 已核: f.cancelStatus === "已核", 留下分: f.cancelKeepAmount == null ? null : 分(f.cancelKeepAmount), 币种: f.cancelKeepCurrency || 合同格币种(p) } : null,

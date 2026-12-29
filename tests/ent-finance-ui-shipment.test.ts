@@ -111,6 +111,19 @@ describe("发货卡读出的按钮", () => {
   });
 });
 
+describe("放行后的按钮（T-1429）", () => {
+  it.each(["已放行", "已安排"])("%s：只有财务有「撤回放行」，负责人能改", async (status) => {
+    await 开(true);
+    await 记启用时间(new Date(1000));
+    const id = await 到待放行();
+    await 看全部(() => prisma.entShipment.update({ where: { id }, data: { status } }));
+    expect(await 能的(财务)).toContain("财务撤回");
+    expect(await 能的(销售)).toContain("改");
+    expect(await 能的(销售)).not.toContain("财务撤回");
+    for (const u of [生产, 别的销售]) expect((await 读(u))?.能.财务撤回 ?? false).toBe(false);
+  });
+});
+
 describe("财务退回开通前已发货：原因两边都看得到", () => {
   const 回到备货 = () => 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { phase: "订单", node: "生产备货" } }));
   const 标 = () => 以(销售, () => 动.开通前已发货动作(项目id));
@@ -196,5 +209,56 @@ describe("总开关关着", () => {
     expect(await 读(销售)).toBeNull();
     expect(await 读(财务)).toBeNull();
     expect((await 以(销售, () => 动.需要发货动作(项目id, 表单()))).ok).toBe(false);
+  });
+});
+
+describe("第一批发出去，签收前能提第二批（T-1387）", () => {
+  const 单 = (id: string) => prisma.entShipment.findUniqueOrThrow({ where: { id } });
+  const 物流 = async () => (await 看全部(() => prisma.project.findUniqueOrThrow({ where: { id: 项目id } }))).logisticsStatus;
+  const 批 = async (seq: number, status: string, 补: object = {}) => (await prisma.entShipment.create({ data: { projectId: 项目id, seq, status, method: "叫车", content: `第${seq}批货`, address: "编造地址", receiverName: "收货甲", receiverPhone: "13800000009", requestedById: 销售.id, requestedAt: T0, createdById: 销售.id, createdAt: T0, ...(status === "已发货" ? { shippedAt: T0 } : {}), ...补 } as never })).id;
+  beforeEach(async () => {
+    await 开(true);
+    await 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { node: "物流运输", stockStatus: "已备货", logisticsStatus: "运输中" } }));
+  });
+
+  it("第一批已发货：能提第二批，也还能签第一批", async () => {
+    const 一 = await 批(1, "已发货");
+    expect(await 能的(销售)).toEqual(expect.arrayContaining(["提", "签收"]));
+    const r = await 以(销售, () => 动.需要发货动作(项目id, 表单()));
+    expect(r).toMatchObject({ ok: true });
+    expect(await prisma.entShipment.count({ where: { projectId: 项目id } })).toBe(2);
+    expect((await 单(一)).status).toBe("已发货");
+    const d = (await 读(销售))!;
+    expect(d.单们.find((x) => x.id === d.当前)!.seq).toBe(2);
+    expect(d.能.签收).toBe(true);
+    expect(d.能.提).toBe(false);
+  });
+  it.each(["待备货", "待放行", "已安排"])("第一批还在 %s：照旧不能另提", async (态) => {
+    await 批(1, 态);
+    expect(await 能的(销售)).not.toContain("提");
+    expect((await 以(销售, () => 动.需要发货动作(项目id, 表单()))).ok).toBe(false);
+    expect(await prisma.entShipment.count({ where: { projectId: 项目id } })).toBe(1);
+  });
+  it("两批都发出：先签哪批都行；没签完项目不算签收，签完才算", async () => {
+    const 一 = await 批(1, "已发货"), 二 = await 批(2, "已发货");
+    expect(await 以(销售, () => 动.签收动作(项目id, 二))).toMatchObject({ ok: true });
+    expect((await 单(一)).status).toBe("已发货");
+    expect(await 物流()).toBe("运输中");
+    expect((await 读(销售))!.能.签收).toBe(true);
+    expect(await 以(销售, () => 动.签收动作(项目id, 一))).toMatchObject({ ok: true });
+    expect(await 物流()).toBe("已签收");
+  });
+  it("签了第一批、第二批又取消：项目补成已签收", async () => {
+    const 一 = await 批(1, "已发货"), 二 = await 批(2, "待备货");
+    expect(await 以(销售, () => 动.签收动作(项目id, 一))).toMatchObject({ ok: true });
+    expect(await 物流()).toBe("运输中");
+    expect(await 以(销售, () => 动.取消发货动作(项目id, 二, "不发了"))).toMatchObject({ ok: true });
+    expect(await 物流()).toBe("已签收");
+  });
+  it("第一批还没签、第二批取消：项目仍在运输中", async () => {
+    await 批(1, "已发货"); const 二 = await 批(2, "待备货");
+    expect(await 以(销售, () => 动.取消发货动作(项目id, 二, "不发了"))).toMatchObject({ ok: true });
+    expect(await 物流()).toBe("运输中");
+    expect(await 能的(销售)).toEqual(expect.arrayContaining(["提", "签收"]));
   });
 });

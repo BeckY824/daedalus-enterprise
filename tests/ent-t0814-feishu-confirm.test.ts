@@ -138,6 +138,17 @@ describe("确认写入后补画像", () => {
     expect([mocks.模型次数, 末.终, 末.已填话, await 预算()]).toEqual([1, "撤销", undefined, null]);
     expect(JSON.stringify(更新们.at(-1))).not.toContain("已填进");
   });
+  it("画像还没补完就点「记下这条待办」：补完重画后待办回执还在（T-1460）", async () => {
+    const 行 = await 草稿行("写前确认");
+    const 待办 = { id: "p1", kind: "add_plan", customerId: 客户, customerName: "x", subject: "寄样品", plannedAt: "", reason: "r" } as unknown as Proposal;
+    await 存态(行.id, { ...(await 态(行.id)), 待办卡: [待办] });
+    mocks.等模型时 = async () => { mocks.等模型时 = undefined; await 跑(点(行.消息号, "todo")); };
+    await 跑(点(行.消息号, "write"));
+    const 末卡 = JSON.stringify(更新们.at(-1));
+    expect(末卡).toContain("已填进项目「编的项目」");
+    expect(末卡.split("已记下 1 条待办").length - 1).toBe(1);
+    expect(更新们.map((c) => JSON.stringify(c).split("已记下 1 条待办").length - 1).filter((n) => n > 1)).toEqual([]);
+  });
   it("等模型时又点了别的、比补画像晚收尾：「已填进」那句还在", async () => {
     const 行 = await 草稿行("写前确认");
     mocks.等模型时 = async () => { await 存态(行.id, { ...(await 态(行.id)), 忙: 1, 忙主: "另一次点击" }); };

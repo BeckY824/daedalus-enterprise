@@ -19,7 +19,7 @@ const plugin: Plugin = { name: "ent-wizard-name-drop", setup(b) { 时间线动�
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return {ok:true,customerId:'c1',projectId:'p1'}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return {ok:true,customerId:'c2',projectId:null}};export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>{await new Promise(r=>setTimeout(r,window.__首等??800));return null};export const 推荐人候选=async()=>[];");
-  stub(/(^|\/)number-actions$/, "export const 确认重复咨询=async()=>({ok:true,提示:'已记下'});export const 向导查号码=async(t,v)=>{await new Promise(r=>setTimeout(r,(window.__查次=(window.__查次||0)+1)===1?(window.__首等??800):(window.__后等??800)));return {ok:true,状态:'首次录入',提示:'首次录入',值:v,归属地:null}};export const 向导查客户名=async(名)=>{(window.__查名||=[]).push(名);await new Promise(r=>setTimeout(r,window.__名等??0));return {ok:true,撞:null}};export const 查号码=向导查号码;export const 查客户名=向导查客户名;export const 申请挂靠=async()=>({ok:true});export const 从回收站捞回=async()=>({ok:true});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
+  stub(/(^|\/)number-actions$/, "export const 确认重复咨询=async()=>({ok:true,提示:'已记下'});export const 向导查号码=async(t,v)=>{while(window.__扣住)await new Promise(r=>setTimeout(r,50));await new Promise(r=>setTimeout(r,(window.__查次=(window.__查次||0)+1)===1?(window.__首等??800):(window.__后等??800)));return {ok:true,状态:'首次录入',提示:'首次录入',值:v,归属地:null}};export const 向导查客户名=async(名)=>{(window.__查名||=[]).push(名);await new Promise(r=>setTimeout(r,window.__名等??0));return {ok:true,撞:null}};export const 查号码=向导查号码;export const 查客户名=向导查客户名;export const 申请挂靠=async()=>({ok:true});export const 从回收站捞回=async()=>({ok:true});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
   stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
@@ -94,7 +94,7 @@ async function 填齐到建好(page: Page) {
 }
 
 it("点建好时查号等服务端：这期间打的客户名完整进提交", async () => {
-  const page = await 开(1280, { __开关: "锁开", __标题: "新线索", __市场: true, __本人线: "内贸", __首等: 7000 });
+  const page = await 开(1280, { __开关: "锁开", __标题: "新线索", __市场: true, __本人线: "内贸", __首等: 100, __扣住: true });
   try {
     const 框 = await 填齐到建好(page);
     await 框.getByLabel("号码", { exact: true }).fill("13900000066"); // 不失焦：号码还没查过
@@ -103,6 +103,9 @@ it("点建好时查号等服务端：这期间打的客户名完整进提交", a
     await 名.click();
     await 名.press("End");
     await 名.pressSequentially("杭州公司", { delay: 100 });
+    // 字打完才放查号回来：不拿固定秒数赌机器快慢
+    expect(await page.evaluate(() => (window as unknown as { __调?: unknown[] }).__调?.length ?? 0)).toBe(0);
+    await page.evaluate(() => { (window as unknown as { __扣住: boolean }).__扣住 = false; });
     await page.waitForFunction(() => (window as unknown as { __调?: unknown[] }).__调?.length, null, { timeout: 15000 });
     const 调 = await page.evaluate(() => (window as unknown as { __调: [string, { 客户: { name: string }; 联系人: { phone: string } }][] }).__调[0]);
     expect(调[1].客户.name).toBe("示例杭州公司");

@@ -23,7 +23,7 @@ import { 角色名 } from "@/lib/sync/dept-policy";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 拆角色, 直属上级of } from "./org-core";
 import { 读组织 } from "./org";
-import { notify } from "./notify";
+import { 按能开发 } from "./notice-open";
 import { 通知里的客户名, 撞的写法 } from "./notice-mask";
 import { 全称或显名 } from "./customer-title";
 import { 离职负责人找谁 } from "./departed-owner";
@@ -78,6 +78,8 @@ export type 撞号露出 = {
   二次新建已批准?: true;
   /** 撞上的号码就是这位客户已有的号：点「是」联系人姓名免填（T-1266） */
   联系人免填?: true;
+  /** 撞上的是本人名下的客户（T-1438，只有号码类键出这张卡）：只能打开老客户或写明理由另建，没有「是，重复咨询」 */
+  本人?: true;
 };
 
 /** 「小甲 · 销售成员 · 在职」 */
@@ -246,7 +248,9 @@ async function 记撞号(d: 台账行, 未建?: 未建线索记录): Promise<{ i
  */
 async function 看预警(行id: string, d: 台账行): Promise<void> {
   const 起 = new Date(Date.now() - 撞号预警.天数 * 86_400_000);
-  const 不同组 = { customerId: d.customerId, sameGroup: false, createdAt: { gte: 起 }, NOT: [{ result: "新建线索" }, { result: { startsWith: 没人接前缀 } }] };
+  // 自己撞自己名下的（T-1438，写明理由另建那条）：不算试探，不给自己和上级发
+  if (d.ownerId === d.userId) return;
+  const 不同组 = { customerId: d.customerId, userId: { not: d.ownerId }, sameGroup: false, createdAt: { gte: 起 }, NOT: [{ result: "新建线索" }, { result: { startsWith: 没人接前缀 } }] };
   const [org, 客户, 查的人] = await Promise.all([
     读组织(),
     看全部(() => prisma.customer.findUnique({ where: { id: d.customerId }, select: { id: true, name: true, shortName: true, customerNo: true } })),
@@ -260,7 +264,7 @@ async function 看预警(行id: string, d: 台账行): Promise<void> {
   if (我查几次 >= 撞号预警.第一档次数 && org.成员.has(d.ownerId)) {
     const 发过 = await prisma.entDupeHit.findFirst({ where: { ...不同组, userId: d.userId, id: { not: 行id }, warnTier: { in: [1, 3] } }, select: { id: true } });
     if (!发过) {
-      const n = await notify([d.ownerId], {
+      const n = await 按能开发([d.ownerId], {
         kind: "撞号预警",
         title: `撞号预警：${查的人?.name ?? "同事"} ${撞号预警.天数} 天内第 ${我查几次} 次撞上你负责的客户「${客户名}」`,
         // 撞上的号码打码（P-转-12 提醒里不带手机号，审核 11-18 P1-2）
@@ -278,19 +282,19 @@ async function 看预警(行id: string, d: 台账行): Promise<void> {
     if (上级 && !发过) {
       const 名们 = await prisma.user.findMany({ where: { id: { in: [d.ownerId, ...们.map((r) => r.userId)] } }, select: { id: true, name: true } });
       const 名 = new Map(名们.map((u) => [u.id, u.name]));
-      const n = await notify([上级], {
+      const n = await 按能开发([上级], {
         kind: "撞号预警",
         title: `撞号预警：${撞号预警.天数} 天内 ${们.length} 个人撞上 ${名.get(d.ownerId) ?? "下属"} 负责的客户「${客户名}」`,
         body: `撞上的人：${们.map((r) => 名.get(r.userId) ?? "同事").join("、")}。第二档预警：同一位客户 ${撞号预警.天数} 天内被 ${撞号预警.第二档人数} 个不同的人撞上`,
         link, key: `撞号预警2:${行id}`,
-      });
+      }, { id: d.ownerId, name: 名.get(d.ownerId) });
       if (n) 位 |= 2;
     }
   }
   if (位) await prisma.entDupeHit.update({ where: { id: 行id }, data: { warnTier: 位 } });
 }
 
-/** 撞上客户 不出卡的头三条：公海 / 没负责人 / 我自己名下的 */
+/** 撞上客户 不出卡的头三条（号码类撞上本人名下的另算，T-1438）：公海 / 没负责人 / 我自己名下的 */
 function 不出卡(c: { pool: unknown; salesOwnerId: string | null }, 我: string): boolean {
   return !!c.pool || !c.salesOwnerId || c.salesOwnerId === 我;
 }
@@ -306,26 +310,27 @@ export async function 需点不是的(
 }
 
 /**
- * 撞上的客户分类（E-850 审查必改 6）：需点 = 会出卡、要本人点「不是」的；绕不过 = 公海 / 本人名下 / 同组（点过别人的「不是」不能放行它们：
- * 同号同事 B 点过 + 本人 / 公海 / 同组客户 A 也撞上，仍要拦）；其余（无负责人 / 占位负责人、不在公海）= 免点
+ * 撞上的客户分类（E-850 审查必改 6）：需点 = 会出卡、要本人点「不是」的；本人名下的也要本人点「不是」（T-1438，不按同组算）；绕不过 = 公海 / 同组（点过别人的「不是」不能放行它们：
+ * 同号同事 B 点过 + 公海 / 同组客户 A 也撞上，仍要拦）；其余（无负责人 / 占位负责人、不在公海）= 免点
  */
 export async function 分类撞客户(
   db: Pick<typeof prisma, "customer" | "user" | "project">, 我: string, ids: readonly string[],
 ): Promise<{ 需点: string[]; 绕不过: string[] }> {
   if (!ids.length) return { 需点: [], 绕不过: [] };
   const cs = await 分段查([...ids], (段) => 看全部(async () => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } })));
-  const 公海或本人 = cs.filter((c) => !!c.pool || (!!c.salesOwnerId && c.salesOwnerId === 我)).map((c) => c.id);
+  const 公海 = cs.filter((c) => !!c.pool).map((c) => c.id);
+  const 本人 = cs.filter((c) => !c.pool && c.salesOwnerId === 我).map((c) => c.id);
   const 有主 = cs.filter((c) => !不出卡(c, 我));
-  if (!有主.length) return { 需点: [], 绕不过: 公海或本人 };
+  if (!有主.length) return { 需点: 本人, 绕不过: 公海 };
   const 主们 = [...new Set(有主.map((c) => c.salesOwnerId!))];
   const 人 = await 分段查(主们, (段) => db.user.findMany({ where: { id: { in: 段 } }, select: { id: true, email: true } }));
   const 好人 = new Set(人.filter((u) => u.email !== 无负责人占位邮箱).map((u) => u.id));
   const 候选 = 有主.filter((c) => 好人.has(c.salesOwnerId!));
-  if (!候选.length) return { 需点: [], 绕不过: 公海或本人 };
+  if (!候选.length) return { 需点: 本人, 绕不过: 公海 };
   const 条件 = { OR: [{ ownerId: 我 }, { members: { some: { userId: 我, inviteStatus: "JOINED" as const } } }] };
   const 组 = await 分段查(候选.map((c) => c.id), (段) => 看全部(async () => db.project.findMany({ where: { customerId: { in: 段 }, ...条件 }, select: { customerId: true } })));
   const 同组们 = new Set(组.map((p) => p.customerId));
-  return { 需点: 候选.filter((c) => !同组们.has(c.id)).map((c) => c.id), 绕不过: [...公海或本人, ...候选.filter((c) => 同组们.has(c.id)).map((c) => c.id)] };
+  return { 需点: [...本人, ...候选.filter((c) => !同组们.has(c.id)).map((c) => c.id)], 绕不过: [...公海, ...候选.filter((c) => 同组们.has(c.id)).map((c) => c.id)] };
 }
 
 /**
@@ -348,10 +353,12 @@ async function 撞上客户记(
     where: { id: customerId },
     select: { id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } },
   }));
-  if (!c || 不出卡(c, 我)) return 无;
+  // 本人名下只有号码类撞号出卡记台账（写明理由另建，T-1438）；同名一律不能新建（T-0704），名字键照旧不出
+  const 本人 = !!c && !c.pool && c.salesOwnerId === 我 && ["手机号", "邮箱", "微信", "旺旺ID"].includes(键类型);
+  if (!c || (!本人 && 不出卡(c, 我))) return 无;
   const 负责人 = await 露出负责人(c.salesOwnerId!);
   if (!负责人) return 无;
-  const 组 = await 同组(c.id, 我);
+  const 组 = 本人 ? null : await 同组(c.id, 我);
   const 行 = await 记撞号({
     userId: 我, keyType: 键类型, keyValue: 键值.slice(0, 200), customerId: c.id, ownerId: c.salesOwnerId,
     sameGroup: !!组, result: 组 ? "同组提示" : 结果, ...(入口 ? { entry: 入口 } : {}),
@@ -366,9 +373,10 @@ async function 撞上客户记(
     // 查重提示里叫 全称或显名（11-19 口径：按公司名撞上、对方没全称时叫出显名，不出空白）
     客户名: 看得见 || 键类型 === "客户名" ? (await 名字打码器(我)).名(全称或显名(c), c.id) : null,
     负责人,
+    ...(本人 ? { 本人: true as const } : {}),
     ...(组 ? { 同组: 组 } : {}),
     ...(!组 && ["手机号", "邮箱", "微信", "旺旺ID"].includes(键类型) && (await (await import("./repeat-inquiry-v1")).已批准二次新建可放行(prisma, 我, [c.id], 键值)) ? { 二次新建已批准: true as const } : {}),
-    ...(!组 && (await (await import("./repeat-contact")).号码对得上客户(c.id, 键类型, 键值)) ? { 联系人免填: true as const } : {}),
+    ...(!组 && !本人 && (await (await import("./repeat-contact")).号码对得上客户(c.id, 键类型, 键值)) ? { 联系人免填: true as const } : {}),
     ...(行?.action === "申请挂靠" ? { 已申请: true as const } : {}),
     ...(组 ? {} : { 客户状态: await (await import("./repeat-inquiry-v1")).客户当前状态(c.id).catch(() => "活跃" as const) }),
   };

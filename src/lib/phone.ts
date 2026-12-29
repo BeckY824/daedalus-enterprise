@@ -202,6 +202,21 @@ export function 粘字母电话挪微信(v: string): { phone?: string; wechat: s
   return { wechat: 去前缀(t) };
 }
 
+/**
+ * 一格里写的几个号（10 位以上的才算，T-1448）。逗号、顿号、斜杠、换行分开的照拆；空格只在两边各自都够一个整号、
+ * 或认得出两个大陆手机号时才拆——「+1 415 555 0132」「138 0000 1111」是一个号
+ */
+export function 格里的号(v: string): string[] {
+  const 够长 = (x: string) => x.replace(/\D/g, "").length >= 10;
+  return 全角数字转半角(v).split(/[,，;；/／、\n]+/).flatMap((段) => {
+    if (号码粘着字母(段)) return [];
+    const 空段 = 段.trim().split(/\s+/);
+    if (空段.length > 1 && 空段.every(够长)) return 空段;
+    const 手机 = 段.replace(/[\-()（）－—–‐‑‒―]/g, "").match(/(?<!\d)1[3-9]\d{9}(?!\d)/g);
+    return 手机 && 手机.length > 1 ? 手机 : [段];
+  }).map(规整手机号).filter((x) => 够长(x) && !是占位号(x)); // 占位假号（十一个 1）谁都可能填，不拿来认人
+}
+
 /** 录入电话 拦下时的两句话（线索、渠道表单和 AI 卡上看到的就是这句） */
 export const 电话夹字母话 = "电话里夹着字母，像微信号或账号，本次没保存：电话格只填号码，微信号写进备注";
 export const 电话带字话 = "电话里除了号码还有别的字（或不止一个号），本次没保存：电话格只填一个号码，说明和另一个号写进备注";

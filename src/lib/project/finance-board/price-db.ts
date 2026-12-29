@@ -6,7 +6,7 @@ import type { Prisma, PrismaClient } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 读低价办法 } from "./settings";
 import { 看全部, 凭证写 } from "@/lib/team-scope";
-import { 是币种, 默认币种 } from "@/lib/currency";
+import { 是币种, 默认币种, 金额 } from "@/lib/currency";
 import { 读组织 } from "@/lib/enterprise/org";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
@@ -43,7 +43,7 @@ async function 赢单汇率们(db: Pick<比价库, "entProjectFx">, projectId: s
 }
 
 /** 这单能用的汇率（1 外币 = 几人民币）：赢单汇率优先，没有才用财务填的比价用汇率 */
-async function 汇率表(db: 比价库, projectId: string): Promise<Map<string, number>> {
+export async function 汇率表(db: 比价库, projectId: string): Promise<Map<string, number>> {
   const f = await db.entProjectFinance.findUnique({ where: { projectId }, select: { compareRates: true } });
   const 率 = new Map(Object.entries(读比价汇率(f?.compareRates)));
   for (const [币, r] of Object.entries(await 赢单汇率们(db, projectId))) 率.set(币, r);
@@ -58,7 +58,7 @@ function 缺哪些(钱: 钱们, 到: string, 率: Map<string, number>): string[]
 }
 
 /** 折到参考底价的币种；缺一个汇率就折不了 = null */
-function 折算(钱: 钱们, 到: string, 率: Map<string, number>): number | null {
+export function 折算(钱: 钱们, 到: string, 率: Map<string, number>): number | null {
   if (缺哪些(钱, 到, 率).length) return null;
   if (钱.every((x) => x.币种 === 到)) return 钱.reduce((n, x) => n + x.数, 0);
   return Math.round(钱.reduce((n, x) => n + (x.币种 === 到 ? x.数 : (x.数 * 率.get(x.币种)!) / 率.get(到)!), 0) * 100) / 100;
@@ -136,7 +136,9 @@ export async function 读建议价(me: 谁, projectId: string): Promise<建议�
   };
 }
 
-type 结果 = { ok: true } | { ok: false; error: string };
+type 价值 = { price: number; currency: string };
+/** 刚填 = 库里现在的价（null = 被清空了）；只在带了旧值且对不上时回，能填的人才走得到 */
+type 结果 = { ok: true } | { ok: false; error: string; 刚填?: (价值 & { quotedBy: string }) | null };
 const 拒 = (error: string): 结果 => ({ ok: false, error });
 type 操作人 = 谁 & { name: string };
 
@@ -156,7 +158,7 @@ const 记日志 = (tx: Pick<Prisma.TransactionClient, "auditLog">, me: 操作人
 
 const 正数 = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null);
 
-export async function 存建议价(me: 操作人, projectId: string, x: { price?: unknown; currency?: unknown; quotedBy?: unknown }, 现在: Date = new Date()): Promise<结果> {
+export async function 存建议价(me: 操作人, projectId: string, x: { price?: unknown; currency?: unknown; quotedBy?: unknown; /** 页面打开时看到的价和谁报的；不传不核对 */ 看到的?: (价值 & { quotedBy: string }) | null }, 现在: Date = new Date()): Promise<结果> {
   const 头 = await 开头(me, projectId);
   if ("ok" in 头) return 头;
   // 只有财务名单里的人能填能改；项目负责人、系统管理员只能看（E-1630 第 2 条）
@@ -171,6 +173,11 @@ export async function 存建议价(me: 操作人, projectId: string, x: { price?
   const r = await 头.写(() => prisma.$transaction(async (tx) => {
     const 旧 = await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { suggestedPrice: true, suggestedCurrency: true, quotedBy: true } });
     if (旧 && 旧.suggestedPrice === price && 旧.suggestedCurrency === currency && 旧.quotedBy === quotedBy) return { ok: true as const };
+    if (x.看到的 !== undefined) {
+      const 现 = 旧?.suggestedPrice != null && 旧.suggestedCurrency ? { price: 旧.suggestedPrice, currency: 旧.suggestedCurrency, quotedBy: 旧.quotedBy ?? "" } : null;
+      if ((现?.price ?? null) !== (x.看到的?.price ?? null) || (现?.currency ?? null) !== (x.看到的?.currency ?? null) || (现?.quotedBy ?? null) !== (x.看到的?.quotedBy ?? null))
+        return { ok: false as const, error: 现 ? `刚有人填了 ${金额(现.price, 现.currency)}（${现.quotedBy || "没写谁"}报的），要不要换成你的` : "刚才看到的价被清空了，要不要填上你的", 刚填: 现 };
+    }
     const 值 = { suggestedPrice: price, suggestedCurrency: currency, quotedBy, priceById: me.id, priceAt: 现在 };
     await tx.entProjectFinance.upsert({ where: { projectId: p.id }, create: { projectId: p.id, ...值 }, update: 值 });
     await tx.entPriceLog.create({ data: { projectId: p.id, kind: "改价", price, currency, quotedBy, byUserId: me.id, createdAt: 现在 } });

@@ -229,3 +229,28 @@ describe("付款阶段卡 390 宽", () => {
     await p.close();
   });
 });
+
+describe("合同已付足的话（T-1440）", () => {
+  const 多 = (还多: boolean) => ({ ...数, 币们: [{ 币种: "CNY", 多收: { 金额: 200, 折算: null }, 合同付足: { 额: 100, 还多 } }] });
+  it("多收行和退款卡都写一句，登记框顶上写要退再登记，按钮照常能点", async () => {
+    const 合同付足 = { CNY: { 额: 100, 还多: false } };
+    const p = await 页({ ...多(false), 退款: { 可退, 变更们: [], 合同付足 } }, { ...退卡, 能登记: true, 可退, 合同付足 });
+    expect(await p.getByText("合同已付足，不是客户多付", { exact: true }).count()).toBe(2);
+    await p.getByTestId("stage-surplus").getByRole("button", { name: /退\s*款/ }).click();
+    await p.getByTestId("stage-refund").getByText("合同已付足，不是客户多付，确定要退再登记").waitFor();
+    await p.locator(".rf-acts button:not(.ant-btn-primary)", { hasText: "登记退款" }).click();
+    expect(await p.getByText("合同已付足，不是客户多付，确定要退再登记").count()).toBe(2);
+    await p.close();
+  });
+  it("付得比合同还多：写明其中多少是合同付足", async () => {
+    const p = await 页(多(true));
+    await p.getByTestId("stage-surplus").getByText(/其中 .*100.* 是合同已付足，不是客户多付/).waitFor();
+    await p.close();
+  });
+  it("没付足：不写", async () => {
+    const p = await 页({ ...数, 币们: [{ 币种: "CNY", 多收: { 金额: 200, 折算: null } }] });
+    await p.getByTestId("stage-surplus").waitFor();
+    expect(await p.getByText(/合同已付足/).count()).toBe(0);
+    await p.close();
+  });
+});

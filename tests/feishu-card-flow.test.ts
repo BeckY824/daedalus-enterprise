@@ -130,6 +130,7 @@ describe("出卡分支", () => {
     const 后 = await 行of(行.id);
     expect(后).toMatchObject({ status: "confirmed", customerId: b.id, followUpId: "fu_1" });
     expect(读卡片态(后.draftJson)).toMatchObject({ 模式: "已写入", 客户名: "同名公司" });
+    expect(读草稿(后.draftJson)?.文).toContain("同名公司报价"); // 写成后正文还在，「刚记过」靠它比（T-1431）
   });
 
   it("唯一直写 + 待办卡：卡片出了就不发文字；发卡失败退回文字回执，且回执提到待办卡没写", async () => {
@@ -152,6 +153,7 @@ describe("出卡分支", () => {
     expect(话[0]).toContain("另有 1 张待办卡没有自动写入");
     // 发卡失败时状态里仍记着卡片态（消息号为空），暂存的附件已按「已写入」挂过
     expect(读卡片态((await 行of(行.id)).draftJson)).toMatchObject({ 模式: "已写入", 消息号: null });
+    expect(读草稿((await 行of(行.id)).draftJson)?.文).toContain("星河贸易有限公司报价"); // 直写写成后正文也还在（T-1431）
   });
 
   it("发卡成功：已写入卡带客户名、待办按钮，状态记消息号；只发这一张卡", async () => {

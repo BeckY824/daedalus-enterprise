@@ -12,6 +12,7 @@ import { 带已加入, 权限项目选, type 谁 } from "./permissions";
 import { 沟通生效时刻SQL } from "./tri-state-quota";
 import { 转时刻 } from "./tri-state-db";
 import { 公海名打码, 公海文字打码 } from "./phone-mask";
+import { 教练文字打码法 } from "./name-mask";
 import { 教练台开着, 读触发配置 } from "./coach-desk-config";
 import { 能看教练台, 我带的人, type 带人来源 } from "./coach-desk";
 import { 判项目, type 命中, type 触发配置, type 卡点事实, type 主题事实, type 项目事实 } from "./coach-desk-rules";
@@ -33,7 +34,7 @@ export type 教练台数据 = { 行们: 教练台行[]; 配置: 触发配置; �
 
 const 在推条件 = { result: null, pooledAt: null, deletedAt: null } as const;
 const 最多项目 = 3000;
-const 项目列 = { id: true, name: true, node: true, createdAt: true, nextStepAt: true, nextStepText: true, customer: { select: { pool: { select: { customerId: true } } } }, ...权限项目选 } as const;
+const 项目列 = { id: true, name: true, node: true, createdAt: true, nextStepAt: true, nextStepText: true, customerId: true, customer: { select: { pool: { select: { customerId: true } } } }, ...权限项目选 } as const;
 const 卡点列 = { projectId: true, title: true, description: true, type: true, impact: true, dueAt: true, createdAt: true } as const;
 
 /** 开关关着 / 没资格 = null（调用方回 404）；不是企业版也是 null */
@@ -45,9 +46,12 @@ export async function 读教练台(me: 谁 & { name?: string }, 现在: Date = n
   const 人们 = 我带的人(me, org);
   if (!人们.length) return { 行们: [], 配置, 取数时刻: 现在.toISOString() };
 
-  const 项目库 = (await 分段查(人们.map((x) => x.id), (段) => prisma.project.findMany({ where: { ownerId: { in: 段 }, ...在推条件 }, select: 项目列 }))).slice(0, 最多项目)
+  const 查到 = (await 分段查(人们.map((x) => x.id), (段) => prisma.project.findMany({ where: { ownerId: { in: 段 }, ...在推条件 }, select: 项目列 }))).slice(0, 最多项目);
+  // 下一步手写的号码、微信号：教练看别人客户的按人打（下面的行、项目、命中理由都从这份取）
+  const 教练码 = await 教练文字打码法(查到.map((p) => p.nextStepText), me.id);
+  const 项目库 = 查到
     // 客户在公海（项目可以还在负责人手里）：项目名、下一步打码；卡点、教练主题的标题在下面取到时就打，命中理由里带的也就是打过的
-    .map((p) => ({ ...p, name: 公海名打码(p.name, !!p.customer.pool), nextStepText: 公海文字打码(p.nextStepText, !!p.customer.pool) }));
+    .map((p) => ({ ...p, name: 公海名打码(p.name, !!p.customer.pool), nextStepText: 教练码(公海文字打码(p.nextStepText, !!p.customer.pool), p.customerId) }));
   const 客户在公海 = new Set(项目库.filter((p) => p.customer.pool).map((p) => p.id));
   const ids = 项目库.map((p) => p.id);
   const 名 = new Map((await 分段查(人们.map((x) => x.id), (段) => defaultClient.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));

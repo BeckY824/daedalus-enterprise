@@ -25,7 +25,8 @@ import { 交接中的客户, 离职交接中的项目 } from "./handover-db";
 import { 跟着项目重算, 客户状态自动 } from "./cust-status-auto-db";
 import { 项目变了 } from "./assign-write";
 import { 存沟通后重算三态 } from "./tri-state-db";
-import { notify } from "./notify";
+import { 按能开发, 没负责人找 } from "./notice-open";
+import { prisma } from "@/lib/prisma";
 import { 通知里的客户名 } from "./notice-mask";
 import { 客户编号文字 } from "@/lib/customer-no";
 import { 忘掉企业版范围 } from "./visibility";
@@ -41,10 +42,13 @@ type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 export const 换客户通知种类 = "项目换客户";
 export { 挂靠说明 };
 
-const 项目列 = { id: true, name: true, customerId: true, ownerId: true, result: true, pooledAt: true, phase: true, contactId: true, repeatOfCustomerId: true, repeatSeq: true } satisfies Prisma.ProjectSelect;
+const 项目列 = { id: true, name: true, customerId: true, ownerId: true, result: true, pooledAt: true, awaitAssignAt: true, phase: true, contactId: true, repeatOfCustomerId: true, repeatSeq: true } satisfies Prisma.ProjectSelect;
 type 项目行 = Prisma.ProjectGetPayload<{ select: typeof 项目列 }>;
 
 const 名 = (c: 客户行) => 通知里的客户名(c);
+const 人名 = async (id: string) => (await prisma.user.findUnique({ where: { id }, select: { name: true } }))?.name;
+/** 通知里打不开的人找谁：待分配、公海上挂着的不是真负责人 */
+const 找负责人 = async (p: 项目行) => (p.awaitAssignAt || p.pooledAt ? 没负责人找 : { id: p.ownerId, name: await 人名(p.ownerId) });
 const 有值 = (v: unknown) => v !== null && v !== undefined && v !== "";
 
 async function 拦的原因(db: Tx | 库, p: 项目行 | null, 原: 客户行 | null, 目标: 客户行 | null, me: 合并人, org: 组织 | null, 现在: Date): Promise<string[]> {
@@ -136,13 +140,13 @@ export async function 项目换客户(db: 库, projectId: string, 目标id: stri
   if (要) {
     await 存沟通后重算三态([要.原.id, 要.目标.id], 现在).catch((e) => console.warn("[项目换客户] 三态没重算上：", e instanceof Error ? e.message : e));
     // 系统管理员代换时：项目负责人、两位客户负责人不是操作人本人的各一条（同合并客户第六节第 3 条，我方加的）
-    await notify([要.p.ownerId, 要.原.salesOwnerId, 要.目标.salesOwnerId].filter((u) => u && u !== me.id), {
+    await 按能开发([要.p.ownerId, 要.原.salesOwnerId, 要.目标.salesOwnerId].filter((u) => u && u !== me.id), {
       kind: 换客户通知种类,
       title: `项目「${要.p.name}」换到了「${名(要.目标)}」`,
       body: `${me.name}把项目「${要.p.name}」从「${名(要.原)}」${客户编号文字(要.原.customerNo) ?? ""}换到了「${名(要.目标)}」${客户编号文字(要.目标.customerNo) ?? ""}，沟通、附件、项目联系人跟着项目走，负责人不变。`,
       link: `/customers/${要.目标.id}?project=${要.p.id}`,
       key: `project-move:${要.p.id}:${要.目标.id}:${Date.now()}`,
-    });
+    }, await 找负责人(要.p));
   }
   return { ok: true, ...r! };
 }
@@ -272,13 +276,13 @@ export async function 撤销换客户(db: 库, logId: string, me: 合并人, 现
   if (两家) await 存沟通后重算三态(两家, 现在).catch((e) => console.warn("[撤销换客户] 三态没重算上：", e instanceof Error ? e.message : e));
   const 要 = 通知要 as { p: 项目行; 原: 客户行; 现: 客户行 } | null;
   if (要) {
-    await notify([要.p.ownerId, 要.原.salesOwnerId, 要.现.salesOwnerId].filter((u) => u && u !== me.id), {
+    await 按能开发([要.p.ownerId, 要.原.salesOwnerId, 要.现.salesOwnerId].filter((u) => u && u !== me.id), {
       kind: 换客户通知种类,
       title: `撤销了：项目「${要.p.name}」回到「${名(要.原)}」`,
       body: `${me.name}撤销了刚才的项目换客户，项目「${要.p.name}」从「${名(要.现)}」回到了「${名(要.原)}」${客户编号文字(要.原.customerNo) ?? ""}，沟通、卡点跟着回去，负责人不变。`,
       link: `/customers/${要.原.id}?project=${要.p.id}`,
       key: `project-move-undo:${要.p.id}:${logId}`,
-    });
+    }, await 找负责人(要.p));
   }
   return { ok: true };
 }

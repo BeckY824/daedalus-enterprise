@@ -5,6 +5,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部, 凭证写 } from "@/lib/team-scope";
 import { 列附件, 存附件, 清孤儿 } from "@/lib/attachments";
+import { 打不开的名片 } from "@/lib/enterprise/card-photo-mask";
 import { 附件上限字节, 每条最多, 超限说明, 规整文件名, 读大小, 不收说明, 是沟通附件类型, 纪要原文分类, 原文功能已关话, 收所有文件, 猜音频类型 } from "@/lib/attachment-rules";
 import { 读归属, 认父记录, 签好件看不了 } from "./access";
 import { 读体 } from "@/lib/attachment-body";
@@ -42,6 +43,8 @@ export const runtime = "nodejs";
 function 读分类(q: URLSearchParams, 挂在: object): { 值: string | null } | { 错: string } {
   const t = q.get("tag");
   if (!t || !企业版()) return { 值: null };
+  // 线索上的附件不分格，只记认出来的名片：转成联系人以后还认得出
+  if ("leadId" in 挂在) return { 值: t === "名片" ? t : null };
   if ("contactId" in 挂在) return 是附件分类(t) ? { 值: t } : { 错: "附件分类不对" };
   if ("projectId" in 挂在) return 是项目附件分类(t) ? { 值: t } : { 错: "附件分类不对" };
   if ("followUpId" in 挂在) return t === "普通" ? { 值: null } : 是沟通附件类型(t) || t === 纪要原文分类 ? { 值: t } : { 错: "附件类型不对" };
@@ -63,7 +66,9 @@ export async function GET(req: Request) {
   if ("错" in 分类) return NextResponse.json({ error: 分类.错 }, { status: 400 });
   // 项目附件里的改合同签好件：看不了合同的人列表里没有
   const 列哪些 = "projectId" in 挂在 && (await 签好件看不了(挂在.projectId)) ? { ...挂在, contractChangeId: null } : 挂在;
-  return NextResponse.json({ 附件: 附件名公海码(await 列附件(prisma, 列哪些, undefined, 分类.值, 父.只本人传的), !!父.只本人传的 || (await 附件客户在公海("settleId" in 挂在 || "settleReceiptId" in 挂在 ? {} : 挂在))) }, { headers: 不存 });
+  const 列 = 附件名公海码(await 列附件(prisma, 列哪些, undefined, 分类.值, 父.只本人传的), !!父.只本人传的 || (await 附件客户在公海("settleId" in 挂在 || "settleReceiptId" in 挂在 ? {} : 挂在)));
+  const 挡 = "contactId" in 挂在 || "leadId" in 挂在 ? await 打不开的名片(我.id, 列.map((a) => a.id)) : null;
+  return NextResponse.json({ 附件: 挡?.size ? 列.map((a) => (挡.has(a.id) ? { ...a, 打不开: true } : a)) : 列 }, { headers: 不存 });
 }
 
 const 整数 = (s: string | null) => {

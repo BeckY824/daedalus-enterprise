@@ -109,11 +109,11 @@ describe("二、纯计算", () => {
     expect(合计合同([], { contractAmount: null, contractCurrency: null, currency: "CNY" })).toMatchObject({ 数: null, 币种: null });
     expect(合计合同([行("主合同", 300, "CNY", "作废")], 项目)).toMatchObject({ 数: 0, 来源: "合同表", 生效份数: 0, 作废份数: 1 });
   });
-  it("两位小数；规整：类型、金额（主合同 > 0、补充协议可负、都不能 0）、币种、合同号", () => {
+  it("两位小数；规整：类型、金额（主合同 > 0、补充协议可负可 0）、币种、合同号", () => {
     expect(合计合同([行("主合同", 0.1), 行("补充协议", 0.2)], 项目).数).toBe(0.3);
     expect(规整合同({ amount: 5, currency: "CNY" })).toEqual({ contractNo: null, kind: "主合同", amount: 5, currency: "CNY" });
     expect(规整合同({ kind: "补充协议", amount: -5.456, currency: "USD", contractNo: " A-1 " })).toEqual({ contractNo: "A-1", kind: "补充协议", amount: -5.46, currency: "USD" });
-    for (const x of [{ kind: "别的", amount: 1, currency: "CNY" }, { amount: 0, currency: "CNY" }, { kind: "补充协议", amount: 0, currency: "CNY" }, { amount: -1, currency: "CNY" }, { amount: Number.NaN, currency: "CNY" }, { amount: 1, currency: "ZZ" }, { amount: 1, currency: "CNY", contractNo: "x".repeat(61) }, null]) {
+    for (const x of [{ kind: "别的", amount: 1, currency: "CNY" }, { amount: 0, currency: "CNY" }, { amount: -1, currency: "CNY" }, { amount: Number.NaN, currency: "CNY" }, { amount: 1, currency: "ZZ" }, { amount: 1, currency: "CNY", contractNo: "x".repeat(61) }, null]) {
       expect(规整合同(x), JSON.stringify(x)).toHaveProperty("error");
     }
   });

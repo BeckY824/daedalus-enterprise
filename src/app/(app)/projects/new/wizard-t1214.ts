@@ -98,7 +98,7 @@ export function 回复换话(原: 回复原值 | undefined, 新: 回复格子): 
 }
 
 /** 「只记到现有项目」：阶段、要不要下一步按选中项目的记沟通须知（同记沟通框），带提交号写 */
-export async function 记到现有项目(号: string, projectId: string, 跟进: 稿["跟进"], 附件摘要: Parameters<typeof 记项目沟通一次>[4], 客户id: string, 回复?: 回复格子, 原回复?: 回复原值, /** 「接通了 / 没接通」选的（T-1383） */ 接通?: { 没联系上?: boolean; 再联系时间?: string; 已接通?: boolean }): Promise<(Awaited<ReturnType<typeof 记项目沟通一次>> | { ok: false; error: string }) & { 回复没记?: string }> {
+export async function 记到现有项目(号: string, projectId: string, 跟进: 稿["跟进"], 附件摘要: Parameters<typeof 记项目沟通一次>[4], 客户id: string, 回复?: 回复格子, 原回复?: 回复原值, /** 「接通了 / 没接通」选的（T-1383） */ 接通?: { 没联系上?: boolean; 再联系时间?: string; 已接通?: boolean }, /** 选中项目那一刻的下一步（T-1472），不能用下面现取的 */ 下一步版?: string): Promise<(Awaited<ReturnType<typeof 记项目沟通一次>> | { ok: false; error: string }) & { 回复没记?: string }> {
   const 须 = await 项目动作.项目沟通须知(projectId);
   if (!须.ok) return { ok: false as const, error: 须.error };
   if (!须.能记) return { ok: false as const, error: "这个项目现在记不了沟通，换一个项目" };
@@ -107,7 +107,7 @@ export async function 记到现有项目(号: string, projectId: string, 跟进:
   const r = await 记项目沟通一次(号, projectId, {
     type: 跟进.type, method: 跟进.method, content: 跟进.content, occurredAt: 跟进.occurredAt,
     阶段: 须.phase, 下一步, 下一步时间: 下一步 ? 跟进.下一步时间 ?? null : null,
-    ...接通,
+    ...接通, ...(下一步版 ? { 下一步版 } : {}),
   }, undefined, 附件摘要, 客户id);
   const 写 = 回复 ? 回复怎么写(原回复, 回复) : null;
   if (!r.ok || !写) return r;

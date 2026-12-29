@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { 搜索词, 号码藏着, 联系人号码微信条件, 散联系人号码条件, 客户名或整号 } from "@/lib/search-keyword";
 import ContactsView from "./ContactsView";
 import type { Prisma } from "@/generated/prisma";
-import { 公海文字打码, 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 公海文字打码, 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海名打码, 在公海的客户们, 微信脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 负责人候选 } from "@/lib/owners";
 import { 号码种类表, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
@@ -51,7 +51,7 @@ async function ContactsPage({
 
   // 未归属保留原客户名，搜索它不会重新关联已删除的客户，也不会扩大账号可见范围。
   const 散的where: Prisma.UnassignedContactWhereInput = 词
-    ? { OR: [{ name: { contains: 词 } }, ...号码条件, { wechat: { contains: 词 } }, { fromCustomerName: { contains: 词 } }] }
+    ? { OR: [{ name: { contains: 词 } }, ...号码条件, ...(藏号 ? [] : [{ wechat: { contains: 词 } }]), { fromCustomerName: { contains: 词 } }] }
     : {};
 
   const [总数, rows, 散的总数, 散的, firstCustomer, users] = await Promise.all([
@@ -75,6 +75,7 @@ async function ContactsPage({
   ]);
   const 按 = await 号码脱敏器按客户(rows.map((c) => c.customer.id)); // 联系人所属客户若只因市场下级建过项目才看得到，号码一律藏（T-0527）
   const 号 = 按(null); // 未归属联系人没有客户
+  const 微 = await 微信脱敏器();
   // 公海客户名下的联系人：号码、微信、邮箱在服务端打公海码（E-628 三）
   const 公海们 = 企业版() ? await 在公海的客户们(rows.map((c) => c.customer.id)) : new Set<string>();
   // 企业版联系人挂多位客户（P13）：所属客户后面摆 +N，鼠标停上去看另外挂在哪几位（开关关着给空）
@@ -115,7 +116,7 @@ async function ContactsPage({
         position: c.position,
         phone: 公海脱敏(按(c.customer.id), 公海们.has(c.customer.id))(c.phone),
         email: 公海脱敏文字(公海们.has(c.customer.id))(c.email),
-        wechat: 公海脱敏文字(公海们.has(c.customer.id))(c.wechat),
+        wechat: 公海脱敏文字(公海们.has(c.customer.id))(微(c.customer.id)(c.wechat)),
         isPrimary: c.isPrimary,
         fromCustomerId: null as string | null,
         wasPrimary: null as boolean | null,
@@ -139,7 +140,7 @@ async function ContactsPage({
           position: u.position,
           phone: 号(u.phone),
           email: u.email,
-          wechat: u.wechat,
+          wechat: 微(null)(u.wechat),
           isPrimary: false,
           fromCustomerId: u.fromCustomerId,
           wasPrimary: u.wasPrimary,

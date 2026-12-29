@@ -15,7 +15,7 @@ import { PlusOutlined } from "@/components/icons";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "@/lib/constants";
 import { dayjs, 成员选项, 带暂停, 独自一人, 可选成员 } from "@/lib/utils";
 import { useMe, 默认负责人 } from "@/lib/me-client";
-import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
+import { FullnameHint, RemarkAttachEntry } from "./form-watch-bits";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import { saveCustomer, checkDuplicate, 推荐人候选, type DuplicateHit, type SaveConflict } from "./actions";
 import { saveChannel } from "../channels/actions";
@@ -41,7 +41,7 @@ import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import { 渠道触点们, 客户介绍触点 } from "@/lib/enterprise/touchpoint";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useScrollErr } from "@/lib/use-scroll-err";
-import { 全称提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
+import { 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
 
 export type CustomerRow = {
@@ -251,9 +251,6 @@ function CustomerFormInner({
   const [referrerType, setReferrerType] = useState<"channel" | "customer" | "none">(推荐方式(editing));
   /** 企业版渠道触点（P-渠道-08）：选了客户介绍才出「介绍人客户」（P-渠道-09），那时才取客户名单 */
   const 触点 = Form.useWatch("touchpoint", form) as string | null | undefined;
-  /** 全称那格下面的灰字（PR-7 摘来）：没填 → 列表上怎么显示；像人名 → 提醒写单位名称，不拦保存（P-抬头-13 / 16） */
-  const 填的全称 = Form.useWatch("name", form) as string | undefined;
-  const 全称灰字 = 企业 ? 全称提示(填的全称, !editing) : null;
   const 选了客户介绍 = 企业 && 触点 === 客户介绍触点;
   const 推荐人 = useReferrerCandidates(
     (!外贸 && !企业) || 选了客户介绍,
@@ -359,7 +356,7 @@ function CustomerFormInner({
   const 存上了 = useRef(false);
   // 服务端拒绝：对得上哪一格就写在那格下面、对不上写在按钮上方一行，保存键的字不变（1215A-25）
   const 拒 = useFormReject(form, 客户字段对照);
-  const [撞挂靠, set撞挂靠] = useState<撞号露出 | null>(null); Form.useWatch("remark", form); // T-1274：改备注时确认卡上「只带前 2000 字」跟着变
+  const [撞挂靠, set撞挂靠] = useState<撞号露出 | null>(null);
   const [成话, set成话] = useState<{ 话: string; 错?: boolean } | null>(null);
   const 挂靠条 = useScrollErr<HTMLDivElement>(撞挂靠?.撞号id ?? 撞挂靠);
   const 成话条 = useScrollErr<HTMLDivElement>(成话?.错 ? 成话.话 : null);
@@ -527,7 +524,7 @@ function CustomerFormInner({
       width={760}
       destroyOnHidden
     >
-      {撞挂靠 && <div ref={挂靠条} className="prop-err-act"><AttachEntry key={撞挂靠.撞号id ?? "attach"} 露出={撞挂靠} 取材料={() => ({ 原文: form.getFieldValue("remark") ?? null })} /></div>}
+      {撞挂靠 && <div ref={挂靠条} className="prop-err-act"><RemarkAttachEntry key={撞挂靠.撞号id ?? "attach"} form={form} 露出={撞挂靠} /></div>}
       {成话 && <div ref={成话条} className={成话.错 ? "csq-err" : "rec-plan-said"} role={成话.错 ? "alert" : "status"}>{成话.话}</div>}
       {守.提示}
       <Form
@@ -618,7 +615,7 @@ function CustomerFormInner({
               rules={企业 ? (editing && !editing.name?.trim() ? undefined : [requiredText(新建客户名必填话)]) : [requiredText("请输入姓名")]}
               extra={企业 ? <>
                 <div className="cr-hint" data-testid="name-unit-hint">{客户名写单位话}</div>
-                {全称灰字 ? <span className="fullname-hint" data-testid="fullname-hint" title={全称灰字}>{全称灰字}</span> : null}
+                <FullnameHint form={form} 新建={!editing} />
               </> : undefined}
             >
               <Input placeholder={企业 ? (editing ? "单位名称" : 名称框提示) : "如：张三"} maxLength={企业 ? 200 : undefined} />

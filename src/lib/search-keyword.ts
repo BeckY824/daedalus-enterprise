@@ -248,15 +248,15 @@ export function 子表号码联系人SQL(公海: "池外" | "池内", n = 1): st
 
 /**
  * 联系人号码子表里的微信号（12-02）：老 Contact.wechat 只存一个，子表里多出来的微信号搜索框原来比不到。按文字比 value（不是号码，不过号键），
- * 只算联系人没删的；微信行很少（c2 28 行），走 kind 索引前缀，不另建索引。只给搜索框（客户列表关键词）用，微信不是电话，电话「藏」着也照搜
+ * 只算联系人没删的；微信行很少（c2 28 行），走 kind 索引前缀，不另建索引。只给搜索框（客户列表关键词）用。电话「藏」着的人不比微信（T-1421，微信栏对他打码，能按片段搜就能试出号）：含微信 = false 时只认邮箱、旺旺
  */
-const 联系人子表微信子查询 = (取: "customerId" | "contactId", 公海: "池外" | "池内" | null = null) => {
+const 联系人子表微信子查询 = (取: "customerId" | "contactId", 公海: "池外" | "池内" | null = null, 含微信 = true) => {
   const 池列 = 取 === "contactId" ? 'mt."customerId"' : 'm."customerId"'; // 取联系人（全局搜索联系人组、联系人页）：只比挂在联系人身上的微信，按联系人所属客户判公海（同 子表号取）
   const 池句 = 公海 === "池外" ? ` AND ${池外SQL(池列)}` : 公海 === "池内" ? ` AND ${池内SQL(池列)}` : "";
   if (取 === "contactId") return `SELECT m."contactId" FROM "ContactMethod" m CROSS JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind = 'wechat' AND m.value GLOB ?${池句}`;
   // 取客户（客户列表搜索框，F-058 补全 1213A）：文字类号再认邮箱、旺旺，并认「客户本身的号」（contactId 空，系统一直算活的行，见 primary-contact-number 活的行）；
   // 联系人删进回收站的不算。LEFT JOIN 仍以子表在外层，走 (kind, numberKey) 索引按 kind 取
-  return `SELECT m."customerId" FROM "ContactMethod" m LEFT JOIN "Contact" mt ON mt.id = m."contactId" WHERE m.kind IN ('wechat', 'email', 'wangwang') AND (m."contactId" IS NULL OR mt."deletedAt" IS NULL) AND m.value GLOB ?${池句}`;
+  return `SELECT m."customerId" FROM "ContactMethod" m LEFT JOIN "Contact" mt ON mt.id = m."contactId" WHERE m.kind IN (${含微信 ? "'wechat', " : ""}'email', 'wangwang') AND (m."contactId" IS NULL OR mt."deletedAt" IS NULL) AND m.value GLOB ?${池句}`;
 };
 
 /** 全局搜索「联系人」组、联系人页用（同一句子表微信 SQL，取联系人 id）：子表里有这个微信的联系人，联系人没删的才算。公海客户名下只认整串相等（防片段试探，E-628 三），不在公海包含 */
@@ -383,10 +383,10 @@ function 联系人句们(o: { k: string; phone: string | null; pattern: string; 
     片.push({ sql: "t.phone GLOB ?", values: [pattern] }, { sql: "t.phone GLOB ?", values: [phonePattern] });
     if (phone) 片.push({ sql: 联系人号键SQL(), values: [phonePattern] });
   }
-  if (全) 片.push({ sql: "t.email GLOB ?", values: [pattern] }, { sql: "t.wechat GLOB ?", values: [pattern] });
+  if (全) 片.push({ sql: "t.email GLOB ?", values: [pattern] }, ...(比号 ? [{ sql: "t.wechat GLOB ?", values: [pattern] }] : []));
   const 整: 条[] = [];
   if (比号 && 键们.length) 整.push({ sql: 联系人号键整SQL(键们.length), values: 键们 });
-  if (全) { const e = 整串模式(k, true); 整.push({ sql: "t.email GLOB ?", values: [e] }, { sql: "t.wechat GLOB ?", values: [e] }); }
+  if (全) { const e = 整串模式(k, true); 整.push({ sql: "t.email GLOB ?", values: [e] }, ...(比号 ? [{ sql: "t.wechat GLOB ?", values: [e] }] : [])); }
   // 池外片段包含、池内整串相等合成一次 Contact 扫描：GLOB 写在前，池判断只对 GLOB 中了的行点查
   const 两路: 条[] = [];
   // 姓名不分公海，也并进同一次扫描
@@ -394,10 +394,10 @@ function 联系人句们(o: { k: string; phone: string | null; pattern: string; 
   if (片.length) 两路.push({ sql: `((${片.map((x) => x.sql).join(" OR ")}) AND ${池外SQL('t."customerId"')})`, values: 片.flatMap((x) => x.values) });
   if (整.length) 两路.push({ sql: `((${整.map((x) => x.sql).join(" OR ")}) AND ${池内SQL('t."customerId"')})`, values: 整.flatMap((x) => x.values) });
   if (两路.length) 出.push({ sql: `c.id IN (SELECT t."customerId" FROM "Contact" t WHERE ${活} AND (${两路.map((x) => x.sql).join(" OR ")}))`, values: 两路.flatMap((x) => x.values) });
-  // 联系人号码子表里的微信号（12-02）：微信不是电话，电话「藏」着也照搜；公海客户名下整串相等，其余包含
+  // 联系人号码子表里的微信号（12-02）：电话「藏」着的不比微信，只比邮箱、旺旺；公海客户名下整串相等，其余包含
   if (全) {
-    出.push({ sql: `c.id IN (${联系人子表微信子查询("customerId", "池外")})`, values: [pattern] });
-    出.push({ sql: `c.id IN (${联系人子表微信子查询("customerId", "池内")})`, values: [整串模式(k, true)] });
+    出.push({ sql: `c.id IN (${联系人子表微信子查询("customerId", "池外", 比号)})`, values: [pattern] });
+    出.push({ sql: `c.id IN (${联系人子表微信子查询("customerId", "池内", 比号)})`, values: [整串模式(k, true)] });
   }
   if (比号 && phone) {
     出.push({ sql: 联系人子表号SQL(true, true), values: [phonePattern] });
@@ -472,14 +472,14 @@ async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean, 不
       // 扩展资料：国家、阿里号、官网照旧；WhatsApp、邮箱、微信按公海拆开
       parts.push(`c.id IN (SELECT s.cid FROM "CustomerExtraSearch" s WHERE "CustomerExtraSearch" MATCH ?)`);
       values.push(匹配式([[["country", "alibabaId"], k], [["website"], 站]]));
-      const 片: [readonly string[], string][] = [[["email", "wechat"], k]];
+      const 片: [readonly string[], string][] = [[藏号 ? ["email"] : ["email", "wechat"], k]];
       if (!藏号) { 片.push([["whatsapp"], k], [["whatsapp"], phone ?? k]); if (phone) 片.push([["phoneKey"], phone]); }
       parts.push(`c.id IN (SELECT s.cid FROM "CustomerExtraSearch" s WHERE "CustomerExtraSearch" MATCH ? AND ${池外SQL("s.cid")})`); values.push(匹配式(片));
       // 公海：整串相等。MATCH 先按包含筛出候选，再逐列整串比（trigram 是包含，相等一定包含，不漏）
       const e = 整串模式(k, true);
-      const 整比 = [`s.email GLOB ?`, `s.wechat GLOB ?`, ...(藏号 ? [] : [`s.whatsapp GLOB ?`, ...(键们.length ? [`s."phoneKey" IN (${占位们(键们.length)})`] : [])])];
-      const 整值 = [e, e, ...(藏号 ? [] : [e, ...键们])];
-      const 整匹: [readonly string[], string][] = [[["email", "wechat", ...(藏号 ? [] : ["whatsapp"])], k]];
+      const 整比 = [`s.email GLOB ?`, ...(藏号 ? [] : [`s.wechat GLOB ?`, `s.whatsapp GLOB ?`, ...(键们.length ? [`s."phoneKey" IN (${占位们(键们.length)})`] : [])])];
+      const 整值 = [e, ...(藏号 ? [] : [e, e, ...键们])];
+      const 整匹: [readonly string[], string][] = [[["email", ...(藏号 ? [] : ["wechat", "whatsapp"])], k]];
       if (!藏号 && 键们.length) 整匹.push([["phoneKey"], phone!]);
       parts.push(`c.id IN (SELECT s.cid FROM "CustomerExtraSearch" s WHERE "CustomerExtraSearch" MATCH ? AND (${整比.join(" OR ")}) AND ${池内SQL("s.cid")})`);
       values.push(匹配式(整匹), ...整值);
@@ -504,19 +504,19 @@ async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean, 不
   }
   if (onlyPicker && 比联系人电话) for (const w of 联系人句们({ k, phone, pattern, phonePattern, 比号: true, 全: false })) { parts.push(w.sql); values.push(...w.values); }
   if (!onlyPicker) {
-    // 电话藏着时 WhatsApp、联系人电话两列不进条件（Y27）
+    // 电话藏着时 WhatsApp、联系人电话两列不进条件（Y27），微信同样（T-1421）
     // 像号码的（11-11）：WhatsApp、联系人电话也按号键（去空格、横杠、括号、+）比，库里带格式存的老号照样搜得到
     // 两张子表（原来还有订单号，订单表 2026-10-29 删了）用不相关的 IN 子查询：SQLite 各扫一遍、记成一张表，每个客户只查表。
     // 原来写 EXISTS（按 customerId 相关），没被本表列命中的每个客户都要回子表各查一次；
     // 10 万客户一次搜索 ~50 ms → ~26 ms，带扩展资料/联系人的库 ~140 → ~60 ms。customerId 两张表都非空，结果和 EXISTS 一样（2026-10-26）
     parts.push(`c.id IN (SELECT e."customerId" FROM "CustomerExtra" e WHERE e.country GLOB ? OR e.website GLOB ? OR e."alibabaId" GLOB ?)`);
     values.push(pattern, sitePattern, pattern);
-    const 片 = ["e.email GLOB ?", "e.wechat GLOB ?", ...(藏号 ? [] : ["e.whatsapp GLOB ?", "e.whatsapp GLOB ?", ...(phone ? [`${号键SQL("e.whatsapp")} GLOB ?`] : [])])];
-    const 片值 = [pattern, pattern, ...(藏号 ? [] : [pattern, phonePattern, ...(phone ? [phonePattern] : [])])];
+    const 片 = ["e.email GLOB ?", ...(藏号 ? [] : ["e.wechat GLOB ?", "e.whatsapp GLOB ?", "e.whatsapp GLOB ?", ...(phone ? [`${号键SQL("e.whatsapp")} GLOB ?`] : [])])];
+    const 片值 = [pattern, ...(藏号 ? [] : [pattern, pattern, phonePattern, ...(phone ? [phonePattern] : [])])];
     parts.push(`c.id IN (SELECT e."customerId" FROM "CustomerExtra" e WHERE ${池外SQL('e."customerId"')} AND (${片.join(" OR ")}))`); values.push(...片值);
     const e = 整串模式(k, true);
-    const 整 = ["e.email GLOB ?", "e.wechat GLOB ?", ...(藏号 ? [] : ["e.whatsapp GLOB ?", ...(键们.length ? [`${号键SQL("e.whatsapp")} IN (${占位们(键们.length)})`] : [])])];
-    const 整值 = [e, e, ...(藏号 ? [] : [e, ...键们])];
+    const 整 = ["e.email GLOB ?", ...(藏号 ? [] : ["e.wechat GLOB ?", "e.whatsapp GLOB ?", ...(键们.length ? [`${号键SQL("e.whatsapp")} IN (${占位们(键们.length)})`] : [])])];
+    const 整值 = [e, ...(藏号 ? [] : [e, e, ...键们])];
     parts.push(`c.id IN (SELECT e."customerId" FROM "CustomerExtra" e WHERE ${池内SQL('e."customerId"')} AND (${整.join(" OR ")}))`); values.push(...整值);
     // 回收站里的联系人（企业版软删，P9）不算命中；不是企业版 deletedAt 一直是空
     for (const w of 联系人句们({ k, phone, pattern, phonePattern, 比号: !藏号, 全: true })) { parts.push(w.sql); values.push(...w.values); }
@@ -597,26 +597,26 @@ export async function 项目关键词条件(词: string): Promise<Prisma.Project
 
 /**
  * 联系人列表 / 全局搜索（Prisma 写法）里联系人电话、微信、号码子表怎么比：所属客户不在公海 = 包含；在公海 = 整号 / 整串相等（见 整号键们）。
- * 比号 = true 时再比子表手机 / WhatsApp / 座机（子表号码联系人ids，走号键表达式索引）。比号 = false（电话藏着的人）只比微信。返回的是 OR 的几项，调用方并进自己的 OR
+ * 比号 = true 时再比子表手机 / WhatsApp / 座机（子表号码联系人ids，走号键表达式索引）。比号 = false（电话藏着的人）号码、微信都不比，返回空（T-1421）。返回的是 OR 的几项，调用方并进自己的 OR
  */
 export const 联系人号码微信条件 = (w: string, 比号: boolean): Promise<Prisma.ContactWhereInput[]> => 按市管仅(() => 联系人号码微信条件本体(w, 比号));
 async function 联系人号码微信条件本体(w: string, 比号: boolean): Promise<Prisma.ContactWhereInput[]> {
-  const phone = 号码片段(w);
+  if (!比号) return []; const phone = 号码片段(w);
   // 公海那一半不能用 Prisma 的 in / equals：库里存 +86 / +1 带格式的老号要按号键比，微信大小写不同也要整串认；先 raw SQL 取联系人 id 再 id in 交回
   const [ids0, 子表微, 子表号, 主电话] = await Promise.all([
-    公海联系人整号命中(w, 比号 ? ["phone", "wechat"] : ["wechat"]),
+    公海联系人整号命中(w, ["phone", "wechat"]),
     子表微信联系人ids(w),
-    // 子表手机 / WhatsApp / 座机（12-02 1.1）。电话藏着不比号。公海整号、其余包含，都在 子表号码联系人ids 里
-    比号 ? 子表号码联系人ids(w) : Promise.resolve([] as string[]),
-    // 主电话格按号键比（12-06 B1-4 实操）：库里存「021-5550-0001」带横线，搜框的号码片段是纯数字，Prisma contains 比不上。电话藏着不比
-    比号 ? 联系人主电话号键ids(w) : Promise.resolve([] as string[]),
+    // 子表手机 / WhatsApp / 座机（12-02 1.1）。公海整号、其余包含，都在 子表号码联系人ids 里
+    子表号码联系人ids(w),
+    // 主电话格按号键比（12-06 B1-4 实操）：库里存「021-5550-0001」带横线，搜框的号码片段是纯数字，Prisma contains 比不上
+    联系人主电话号键ids(w),
   ]);
   const ids = [...new Set([...ids0, ...子表微, ...子表号, ...主电话])];
   const 段们: Prisma.ContactWhereInput[] = [];
   for (const 段 of 分片(ids)) 段们.push({ id: { in: 段 } });
   return [
     // 像号码的词主电话走上面的号键 id；不像号码的（带字母等）仍按原文包含
-    { customer: { pool: null }, OR: [...(比号 && !phone ? [{ phone: { contains: w } }] : []), { wechat: { contains: w } }] },
+    { customer: { pool: null }, OR: [...(!phone ? [{ phone: { contains: w } }] : []), { wechat: { contains: w } }] },
     ...段们,
   ];
 }

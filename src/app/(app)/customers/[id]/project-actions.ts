@@ -250,7 +250,9 @@ export async function 领取并保存(输入: 领取并保存输入): Promise<�
 export async function 记项目沟通一次(提交号: string, ...参: Parameters<typeof 记项目沟通Action>): Promise<Awaited<ReturnType<typeof 记项目沟通Action>> | 改过了> {
   const me = await requireUser();
   const [projectId, input, 卡点, 附件摘要] = 参;
-  const 记号 = 认记号(me.id, 提交号, { 哪条: "记现有", projectId, input, 卡点, 附件摘要 });
+  // 下一步版（T-1472）不算内容：重试时版可能已经变了，还是同一条
+  const { 下一步版: _版, ...内容 } = input;
+  const 记号 = 认记号(me.id, 提交号, { 哪条: "记现有", projectId, input: 内容, 卡点, 附件摘要 });
   if (!记号) return 记项目沟通Action(...参);
   return 占号办(记号, projectId, () => 记项目沟通Action(...参));
 }

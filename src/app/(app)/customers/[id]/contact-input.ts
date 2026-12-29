@@ -3,6 +3,7 @@
  * 仅项目联系人动作（project-only-contact-actions.ts）共用一份，校验口径一处改。"use server" 文件只能导出异步函数，所以放这里
  */
 import { 认回打码号 } from "@/lib/phone";
+import { 公海打码文字 } from "@/lib/pool-phone-mask";
 import { 企业清微信 } from "@/lib/enterprise/contact-format";
 import { 是占位号, 占位号提示 } from "@/lib/placeholder-phone";
 import { 性别们, 爱好上限, 联系人地址上限, 认生日, 验一行号码, type 号码种类 } from "@/lib/enterprise/customer-v2";
@@ -49,12 +50,14 @@ export function 未归属联系人电话(交回: string | null | undefined, 原:
 
 /** 原微信 = 编辑前那格：一字没动的照原样留着（只交老三格的入口不写号码子表，单收拾这一格两边会对不上） */
 export function 规整(input: 联系人字段, 原微信?: string | null) {
+  // 表单交回打码样子的微信号（兼教练改没挂客户的联系人，T-1421）认回原号，不把原号冲掉
+  const 微 = 原微信 && input.wechat?.trim() === 公海打码文字(原微信) ? 原微信 : input.wechat;
   return {
     name: (input.name ?? "").trim(),
     position: input.position || null,
     phone: input.phone || null,
     email: input.email || null,
-    wechat: (input.wechat?.trim() !== 原微信?.trim() ? 企业清微信(input.wechat).值 : input.wechat) || null,
+    wechat: (微?.trim() !== 原微信?.trim() ? 企业清微信(微).值 : 微) || null,
     remark: input.remark || null,
   };
 }

@@ -14,6 +14,8 @@ let browser: Browser, 包: string;
 const 桩: Plugin = { name: "t0929-import", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>'/settings';export const useSearchParams=()=>new URLSearchParams();");
+  stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
+  stub(/import-unfixed-actions$/, "export const 导入没固定名单=async()=>null;");
   stub(/enterprise-import-actions$/, 补全动作桩("src/app/(app)/settings/enterprise-import-actions.ts", "export const 企业版导入概况=async()=>window.__概况;export const 冲突列表=async()=>({总数:0,条目:[]});"));
   stub(/customers\/import-actions$/, 补全动作桩("src/app/(app)/customers/import-actions.ts", "export const 最近批次=async()=>window.__批次;"));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

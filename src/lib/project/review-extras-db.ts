@@ -27,6 +27,7 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 财务板块开着 } from "./finance-board/switch";
+import { 凭证开着 } from "@/lib/project/proof-switch";
 type 谁 = { id: string; role: string };
 import {
   负责人条件, 回收条们, 按负责人数, 按节点数, 排卡点分布, 排客户分布, 算回款, 预警最多, 缺沟通最多,
@@ -192,6 +193,7 @@ export async function 复盘概况of(
       待回款: 回款.待回款,
       外币项目: 回款.外币项目,
       ...(回款.减了退款 ? { 减了退款: true as const } : {}),
+      ...(财务板块开着() && 凭证开着() ? { 含没确认的: true as const } : {}),
       ...(折算 ? { 回款折算: true as const, 无率笔数: 回款.无率笔数 ?? 0 } : {}),
       将回公海: 超时回收在跑(规则) ? 回公海.提醒.总数 : null,
       ...(回公海.提醒.接管 ? { 回收接管: true as const } : {}),

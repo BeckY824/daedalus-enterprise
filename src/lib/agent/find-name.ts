@@ -25,7 +25,7 @@ import { 按市管仅, 池内SQL, 池外SQL } from "@/lib/search-pool-sql";
 import { 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
-import { 公海脱敏, 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 公海脱敏, 公海名打码, 微信脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 公海打码文字, 名字数字串 } from "@/lib/pool-phone-mask";
 import { 别线公海只给名, 别线公海客户条件, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
@@ -184,17 +184,18 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
       怎么查: `list_channels（keyword="${q}"）`,
     });
   const 联系人可给 = 联系人.filter((c) => !别线.has(c.customerId)).slice(0, 每表最多);
+  const 微 = await 微信脱敏器(法.我);
   if (联系人可给.length || 散的.length)
     out.push({
       表: "联系人",
       条数: 联系人可给.length + 散的.length,
       记录: [
         // 带上所属客户的 id：人问的多半是「这个人是哪家的、谁在跟」，拿它直接 get_customer（批次 20a 跨联系人查）
-        ...联系人可给.map((c) => ({ 姓名: 打.名(c.name, c.customerId), 电话: 公海脱敏(法.按客户?.(c.customerId) ?? 号, !!c.customer?.pool)(c.phone), 职位: c.position ?? null, 微信: !!c.customer?.pool && c.wechat ? 公海打码文字(c.wechat) : c.wechat ?? null, 属于: c.customer ? 打.名(公海名打码(客户显名(c.customer), !!c.customer.pool), c.customerId) : null, 客户id: c.customerId })),
+        ...联系人可给.map((c) => ({ 姓名: 打.名(c.name, c.customerId), 电话: 公海脱敏(法.按客户?.(c.customerId) ?? 号, !!c.customer?.pool)(c.phone), 职位: c.position ?? null, 微信: !!c.customer?.pool && c.wechat ? 公海打码文字(微(c.customerId)(c.wechat)) : 微(c.customerId)(c.wechat) ?? null, 属于: c.customer ? 打.名(公海名打码(客户显名(c.customer), !!c.customer.pool), c.customerId) : null, 客户id: c.customerId })),
         ...散的.map((c) => {
           const 客 = c.fromCustomerId ?? 说不清;
           return 记客户({
-            姓名: 打.名(c.name, 客), 电话: 号(c.phone), 职位: c.position ?? null, 微信: c.wechat ?? null,
+            姓名: 打.名(c.name, 客), 电话: 号(c.phone), 职位: c.position ?? null, 微信: 微(null)(c.wechat) ?? null,
             属于: c.fromCustomerName ? `未归属（原来在${打.名(c.fromCustomerName, 客)}下面）` : "未归属",
           }, 客);
         }),

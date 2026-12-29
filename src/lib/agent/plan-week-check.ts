@@ -10,6 +10,8 @@ import { 解析相对日期 } from "./plan-relative-date";
 import { 去过期日子, 在旧聊天里 } from "./past-day";
 import { 像粘贴的聊天 } from "./direct-write";
 import { 聊天日们 } from "@/lib/enterprise/feishu-summary-date";
+import { 按收到日换算 } from "@/lib/enterprise/feishu-paste-day";
+import { 按句核, 唯一那天 } from "./plan-said-day";
 
 // 「上周三」「每周二」「一周三次」不算
 const 相对词 = /(?<![上每一两几整个\d])(?:(?:下个?){1,2}|本|这个?)?(?:周|星期|礼拜)[一二三四五六日天]|今天|明天|后天/g;
@@ -41,8 +43,8 @@ const 几号周 = (字: string) => (/\d/.test(字) ? "一二三四五六日"[Num
 /** 一句话里别的时间说法：宽着认，多认只是少改一次 */
 const 时间说法 = /周|星期|礼拜|[今明昨][天儿早晚日年]|后[天儿]|现在|马上|立刻|立即|赶紧|回头|待会|等会|刚|稍后|早|晚|夜|上午|下午|中午|午[前后]|傍晚|[上下]班|月|年|节|号|日|天|元旦|圣诞|除夕|\d\s*[/.\-]\s*\d/;
 const 钟点 = /(?:早上|上午|中午|下午|傍晚|晚上)?(?:\d{1,2}|[一二两三四五六七八九十]{1,3})(?:[:：]\d{2}|点(?:半|整|钟|一刻|三刻|[一二三四五]?十?[一二三四五六七八九]?分?|\d{1,2}分?)?)/g;
-/** 先后、快慢、以前约过的：多半另有一个日子在话里，不动 */
-const 另有先后 = /先|前|后|就|快|会儿|一下子|上[次回]|那[次天]|当时|原[来定]|本来/;
+/** 先后、快慢、以前约过的：多半另有一个日子在话里，不动。称呼「先生」不算先后（「先生产」算） */
+const 另有先后 = /先(?!生(?!产))|前|后|就|快|会儿|一下子|上[次回]|那[次天]|当时|原[来定]|本来/;
 /** 「下周」后面直接说做什么（或就此打住）的，才算没说哪天 */
 const 下周做什么 = /^(?:内|里|之内|以内)?(?:$|[，。；！？,;!?|]|去|来|找|约|再|见|拜访|跟进|给|打电话|寄|发|到(?!底)|安排|过去|过来|谈|聊|上门|开会|送|出差|出方案|做|带)/;
 
@@ -117,13 +119,21 @@ export function 核沟通日子<T extends object>(卡: T, kind: unknown, 原话:
   return { 卡: 改后 as T, ...(注们.length ? { 注: 注们.join("；") } : {}) };
 }
 
+const 认 = { 相对词, 时间说法, 另有先后, 钟点 };
+/** 旧聊天、写了具体日期、间隔说法都不归按句核；没写日期的粘贴聊天按今天收到算（同 按收到日换算） */
+const 能按句核 = (原话: string | undefined, 现在: Date): 原话 is string =>
+  !!原话 && !在旧聊天里() && !聊天日们(原话).length && !具体日期.test(原话) && !间隔说法.test(原话) && (!像粘贴的聊天(原话) || 按收到日换算(原话, 现在) !== 原话);
+
+/** 原话只有一处日子说法、别无时间说法时应是哪天（同一件事出了两张日子不同的，留这一张） */
+export const 原话那天 = (原话: string | undefined, 现在 = new Date()): string | null => (能按句核(原话, 现在) ? 唯一那天(原话, 现在, 认) : null);
+
 /** 计划卡：依据能判的按依据，判不了的（undefined）照原话核周几 */
 function 按依据改计划<T extends object>(卡: T, 原话: string | undefined, 现在: Date, 依据: unknown): { 卡: T; 注?: string } | undefined {
   const { kind, plannedAt } = 卡 as { kind?: unknown; plannedAt?: unknown };
   if (kind !== "add_plan" || typeof plannedAt !== "string" || !plannedAt) return;
   const 只日 = /^\d{4}-\d{2}-\d{2}$/.test(plannedAt);
   const 给的 = 只日 ? plannedAt : 时刻转北京墙钟(new Date(plannedAt))?.slice(0, 10);
-  const 该是 = 给的 ? 按依据核(给的, 依据, 原话, 现在) : undefined;
+  const 该是 = 给的 ? (能按句核(原话, 现在) ? 按句核(给的, (卡 as { subject?: unknown }).subject, 依据, 原话!, 现在, 认) : undefined) ?? 按依据核(给的, 依据, 原话, 现在) : undefined;
   if (该是 === undefined) return;
   if (该是 === 给的) return { 卡 };
   if (!该是) return { 卡: { ...卡, plannedAt: "" }, 注: 没说哪天 };

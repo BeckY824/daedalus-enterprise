@@ -216,7 +216,7 @@ describe("重复咨询：按真会落库的那条线判；开关关着都不拦"
     return c;
   };
 
-  it("沉睡换人：客户负责人内贸、现有线索外贸：拦，人没换；关着照换", async () => {
+  it("沉睡换人：客户负责人内贸、现有线索外贸：拦，人没换；关着照收回，两边不同线留公海等分配", async () => {
     const c = await 沉睡客户({ flowLine: "外贸" });
     await 设线(甲, "内贸");
     const 谁 = async () => (await prisma.project.findUniqueOrThrow({ where: { id: c.项目 } })).ownerId;
@@ -226,17 +226,18 @@ describe("重复咨询：按真会落库的那条线判；开关关着都不拦"
     expect(await prisma.entNotice.count()).toBe(通知数);
     await 关开关();
     expect(await 交()).toMatchObject({ ok: true, 没建: true });
-    expect(await 谁()).toBe(乙.id);
+    // 收回照走；客户跟原负责人算内贸、线索是外贸，两边不同线不硬分（1212A-70f）：留公海，能分配的人收到通知（T-1468）
+    const p = await prisma.project.findUniqueOrThrow({ where: { id: c.项目 }, select: { pooledAt: true } });
+    expect(p.pooledAt).not.toBeNull();
+    expect(await prisma.entNotice.count({ where: { userId: 总管.id, title: { contains: "在公海等分配" } } })).toBe(1);
   });
 
-  for (const bizLine of ["内贸", "暂不分配"]) it(`沉睡换人挑不到人、改走新建外贸线索（现有线索${bizLine}）：没号就拦、一条通知不发；有号照旧通知`, async () => {
+  for (const bizLine of ["内贸", "暂不分配"]) it(`沉睡换人挑不到人、留公海不新建（现有线索${bizLine}，走内贸）：没号不拦、沟通记上（E-850 / E-853）`, async () => {
     const c = await 沉睡客户({ bizLine, flowLine: "内贸" });
-    await 拦下(市场, 交);
-    expect(await prisma.entNotice.count()).toBe(0);
-    await prisma.contactMethod.create({ data: { customerId: c.id, contactId: c.联系人, kind: "phone", value: "+1 415 555 2671", numberKey: "14155552671", formatStatus: "ok" } });
-    expect(await 交()).toMatchObject({ ok: true });
-    expect(await 新建的(c.id)).toMatchObject({ bizLine: "外贸" });
-    expect(await prisma.entNotice.count({ where: { userId: 总管.id, title: { startsWith: "重复咨询触发自动分配但挑不到人" } } })).toBe(1);
+    expect(await 以(市场, 交)).toMatchObject({ ok: true, 没建: true });
+    expect(await 新建的(c.id)).toBeNull();
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: c.项目 } })).ownerId).toBe("");
+    expect(await prisma.followUp.count({ where: { customerId: c.id } })).toBe(1);
   });
 
   describe("负责人接不了、交上级指定", () => {

@@ -126,12 +126,22 @@ describe("财务待办里就地办结算", () => {
     expect(await 填项目结算(项目id, { 看到的: { ...空看到, 结算金额: 240, 币种: "CNY", 底价: 100, 底价币种: "CNY" }, 结算金额: 300, 币种: "CNY" } as never).catch(() => ({ ok: false }))).toMatchObject({ ok: false });
     expect(await 项()).toMatchObject({ settleStatus: "待确认", settleAmount: 240 });
   });
-  it("看得到客户的财务：入口和字不变（有「打开」链，没有「办理」）", async () => {
+  // E-1686：原来看得到客户的财务只有「打开」，跳到项目页找不到在哪办；改成也给面板，「打开」链留着
+  it("看得到客户的财务：也能就地办，「打开」链还在；面板读得到、确认得成", async () => {
     const 看得到 = (await 以(管, () => 读财务待办(管, 现在)))!.结算;
     expect(看得到).toHaveLength(1);
     expect(看得到[0].链).not.toBe("");
-    expect(看得到[0].能办).toBe(false);
+    expect(看得到[0].能办).toBe(true);
+    expect(await 读(管)).toMatchObject({ ok: true });
     const 看不到 = (await 以(外财, () => 读财务待办(外财, 现在)))!.结算;
     expect(看不到[0]).toMatchObject({ 链: "", 能办: true });
+    expect(await 填(管)).toMatchObject({ ok: true });
+    expect(await 确认(管)).toMatchObject({ ok: true });
+    expect((await 以(管, () => 读财务待办(管, 现在)))!.结算).toHaveLength(0);
+  });
+  it("看得到客户的财务，客户在公海：不给办", async () => {
+    await defaultClient.project.update({ where: { id: 项目id }, data: { pooledAt: 现在 } });
+    for (const x of (await 以(管, () => 读财务待办(管, 现在)))!.结算) expect(x.能办).toBe(false);
+    expect(await 读(管)).toMatchObject({ ok: false });
   });
 });

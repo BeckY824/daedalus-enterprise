@@ -12,6 +12,17 @@ const 虚词 = /客户|公司|项目|产品|沟通|确认|安排|时间|跟进|�
 
 /** 名字们：客户名、联系人名，两边都有也不算对上 */
 export function 是同一件事(原: string, 新: string, 名字们: readonly string[] = []): boolean {
+  const [甲, 乙] = 实词们(原, 新, 名字们);
+  return !甲.size || !乙.size || [...甲].some((x) => 乙.has(x));
+}
+
+/** 严的一头（T-1461 服务端自己补标记用）：两边都有实词、且对得上才算，比不出来的不算 */
+export function 实词对得上(原: string, 新: string, 名字们: readonly string[] = []): boolean {
+  const [甲, 乙] = 实词们(原, 新, 名字们);
+  return [...甲].some((x) => 乙.has(x));
+}
+
+function 实词们(原: string, 新: string, 名字们: readonly string[]): [Set<string>, Set<string>] {
   const 拆 = (话: string) => {
     let s = 话.normalize("NFKC");
     for (const n of 名字们) if (n.trim().length > 1) s = s.replaceAll(n.trim(), " ");
@@ -20,6 +31,5 @@ export function 是同一件事(原: string, 新: string, 名字们: readonly st
     const 段 = s.replace(/【..】/g, " ").replace(虚词, " ").match(/[\p{L}]+/gu) ?? [];
     return new Set([...类, ...段.flatMap((x) => Array.from({ length: Math.max(0, x.length - 1) }, (_, i) => x.slice(i, i + 2).toLowerCase()))]);
   };
-  const 甲 = 拆(原), 乙 = 拆(新);
-  return !甲.size || !乙.size || [...甲].some((x) => 乙.has(x));
+  return [拆(原), 拆(新)];
 }

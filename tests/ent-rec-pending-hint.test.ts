@@ -11,7 +11,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 停用清点 } from "@/app/(app)/settings/actions";
+import { 停用清点 } from "@/app/(app)/settings/member-status-actions";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";

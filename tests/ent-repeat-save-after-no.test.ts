@@ -138,10 +138,17 @@ describe("新建客户保存：点过「不是」后不再被事务内同号检�
     await 等通知推完();
   });
   it("已批准二次新建：整号放行建成（含只在电话格带号的同事客户）", async () => {
-    await 建乙();
-    await prisma.entRepeatCreateGate.create({ data: { numberValue: 号码, userId: 录入人, payload: "{}", prevAt: new Date(Date.now() - 864e5), approverId: null, status: "已批准", decidedAt: new Date(Date.now() - 36e5) } });
+    const 乙 = await 建乙(); // 批准要晚于乙建档：批准只管批准时已有的客户（T-1438）
+    await prisma.entRepeatCreateGate.create({ data: { numberValue: 号码, userId: 录入人, payload: "{}", prevAt: 乙.createdAt, approverId: null, status: "已批准", decidedAt: new Date(乙.createdAt.getTime() + 1) } });
     expect(await 保存(交新())).toMatchObject({ ok: true });
     expect(await prisma.customer.count({ where: { name: "编的新客户" } })).toBe(1);
+    await 等通知推完();
+  });
+  it("批准之后同事才建的客户：旧批准不管它，照样拦下", async () => {
+    const 乙 = await 建乙();
+    await prisma.entRepeatCreateGate.create({ data: { numberValue: 号码, userId: 录入人, payload: "{}", prevAt: 乙.createdAt, approverId: null, status: "已批准", decidedAt: new Date(乙.createdAt.getTime() - 1) } });
+    expect(await 保存(交新())).toMatchObject({ ok: false });
+    expect(await prisma.customer.count({ where: { name: "编的新客户" } })).toBe(0);
     await 等通知推完();
   });
 });

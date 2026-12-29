@@ -33,6 +33,7 @@ const 接了 = /统计起算条件\(|统计起算客户条件\(|统计起算沟�
 const 不截: Record<string, string> = {
   "src/lib/enterprise/reply-overdue-stats.ts": "超时未回复提醒的内部计数（提醒动作，数的是提醒表行数，不是业务统计）",
   "src/lib/enterprise/repeat-inquiry-v1-board.ts": "重复咨询待选 / 待审批：待办提醒，数 = 要办的件数，不截",
+  "src/app/(app)/overview/import-batches.ts": "只列库里有哪些导入批次给下拉用，不显示数",
   "src/lib/enterprise/coach-scope-stats.ts": "只给统计包一层「按未收窄范围算」的权限壳，自己不数数",
 };
 

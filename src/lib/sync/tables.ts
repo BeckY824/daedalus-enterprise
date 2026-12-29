@@ -50,6 +50,8 @@ export const 不同步表 = [
   "CustomerPoolRating", "CustomerPoolRatingClaim",
   // AI 建议卡只落一次的记号（T-1361）：企业版一台服务器
   "EntAiCardOnce",
+  // 成员在职分段（T-1477）：企业版一台服务器
+  "EntTenure",
   "AiConversation", "AiMessage", "AiProject", "ImportBatch", "ImportRow", "WorkspaceAccount",
   // 客户编号计数（11-17 客户抬头 PR-1，迁移 147）：企业版一台服务器上发号，不走团队同步
   "CustomerNoSeq",
@@ -266,6 +268,9 @@ export const 指向人的列: [string, string][] = [
   ["EntNotice", "userId"],
   // AI 建议卡只落一次库的记号（T-1361）：不建外键
   ["EntAiCardOnce", "userId"],
+  // 成员在职分段（T-1477）：谁的、谁改的；不建外键
+  ["EntTenure", "userId"],
+  ["EntTenure", "byUserId"],
   // 企业版撞号台账（2026-11-10）：查询人、命中负责人，不建外键
   ["EntDupeHit", "userId"],
   ["EntDupeHit", "ownerId"],
@@ -356,6 +361,7 @@ export const 指向人的列: [string, string][] = [
   ["EntShipment", "withdrawnById"],
   ["EntShipment", "shippedById"],
   ["EntShipment", "signedById"],
+  ["EntShipment", "returnedById"],
   ["EntShipment", "cancelledById"],
   ["EntShipment", "createdById"],
   ["EntShareConfirm", "creatorId"],

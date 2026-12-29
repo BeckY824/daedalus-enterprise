@@ -42,7 +42,7 @@ async function 记日志(tx: Pick<Prisma.TransactionClient, "auditLog">, me: 写
 export async function 外币们(tx: 币库, projectId: string): Promise<string[]> {
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { currency: true, contractCurrency: true, settleCurrency: true } });
   if (!p) return [];
-  const 行 = await tx.entProjectContract.findMany({ where: { projectId, status: "生效" }, select: { currency: true } });
+  const 行 = await tx.entProjectContract.findMany({ where: { projectId, status: "生效", amount: { not: 0 } }, select: { currency: true } });
   return [...new Set([p.contractCurrency || p.currency, p.settleCurrency, ...行.map((x) => x.currency || p.currency)].filter((c): c is string => !!c && c !== 默认币种))].sort();
 }
 

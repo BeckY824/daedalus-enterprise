@@ -34,6 +34,9 @@ export async function 记的还在(上: 记下的卡): Promise<boolean> {
       if (!p || p.deletedAt || p.customerId !== 上.客户 || !p.customer || p.customer.deletedAt) return false;
       return 上.分配?.i === 2 || (!p.pooledAt && !p.customer.pool);
     }
+    if (上.种类 === "改档") return !!(await prisma.customer.findUnique({ where: { id: 上.客户 }, select: { id: true } }));
+    // 计划卡、改期卡：记的是客户计划或项目下一步所在的项目
+    if (上.种类 === "计划") return !!(await prisma.followPlan.findUnique({ where: { id: 上.记录 }, select: { id: true } })) || !!(await prisma.project.findFirst({ where: { id: 上.记录, deletedAt: null }, select: { id: true } }));
     if (上.进程) return !!(await prisma.entProjectNote.findUnique({ where: { id: 上.记录 }, select: { id: true } }));
     const 行 = await prisma.followUp.findUnique({ where: { id: 上.记录 }, select: { deletedAt: true } });
     return !!行 && !行.deletedAt;

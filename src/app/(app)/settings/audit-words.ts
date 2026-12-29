@@ -1,6 +1,8 @@
 /** 操作日志里的动作叫法（第二份）：财务、公海、申请、导入、看别人。新加一个动作就来补一行，tests/audit-words.test.ts 会查 */
 export const 更多动作叫法: Record<string, string> = {
   "acceptance-date": "改验收日期",
+  "tenure-start": "改入职日期",
+  "recording-attach": "挂上录音",
   "contract-create": "录合同",
   "contract-update": "改合同",
   "contract-void": "作废合同",
@@ -60,6 +62,7 @@ export const 更多动作叫法: Record<string, string> = {
   "pool-invalid": "标公海客户无效",
   "pool-restore": "恢复公海客户",
   "pool-todo-reopen": "带回待办",
+  "lost-todo-close": "丢单关待办",
   "delete-request": "申请删除",
   "delete-request-reject": "拒绝删除申请",
   "delete-request-withdraw": "撤回删除申请",
@@ -93,6 +96,7 @@ export const 更多动作叫法: Record<string, string> = {
   "shipment-push": "发货节点记录",
   "shipment-stock": "备着的货变动",
   "shipment-ready-before": "点「货已备好」前的备货状态",
+  "shipment-shipped-before": "点「已发货」时带出去的货",
   "view-as": "看别人的视角",
   "view-as-exit": "退出看别人",
   "view-as-blocked": "看别人时想改、被拦",

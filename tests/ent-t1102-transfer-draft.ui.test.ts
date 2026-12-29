@@ -1,5 +1,5 @@
 /**
- * T-1102 返修：转让原因两种框（可不写 / 直接转必填）共用同一份草稿，按客户＋本人账号分开。
+ * T-1102 返修：转让原因两种框（选人前那格 / 直接转那格，都必填，T-1490）共用同一份草稿，按客户＋本人账号分开。
  * 换框、关窗、出错都留着，转成后清掉，不带到别的客户、别的账号。
  */
 import { 读全局样式 } from "./css-read";
@@ -47,7 +47,7 @@ const 关 = async (page: Page) => {
 const 转 = (page: Page) => page.locator(".csq-foot .ant-btn-primary").click();
 const 草 = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes("转让:")).length);
 const 必填 = (page: Page) => page.locator("#transfer-why-input");
-const 可不写 = (page: Page) => page.getByRole("textbox", { name: /可不写/ });
+const 选人前 = (page: Page) => page.getByRole("textbox", { name: /转让原因（必填）/ });
 const 直接 = { 要说明: true, 项目数: 0, 项目: [], 最近跟进: null };
 const 字 = "客户换了对接区域";
 const 门槛 = { 字: 4, 词: 1 };
@@ -66,15 +66,15 @@ describe("转让原因草稿：两种框共用一份", () => {
     });
   }
 
-  it("先写可不写的原因再选人：换框字还在；改过后转成，旧句子不留", async () => {
+  it("先写原因再选人：换框字还在；改过后转成，旧句子不留", async () => {
     const p = await 开(); const 参 = { 预览: 直接, 门槛 };
     try {
-      await 调(p, "__单", 参); await 可不写(p).fill(字); await 选人(p);
+      await 调(p, "__单", 参); await 选人前(p).fill(字); await 选人(p);
       await expect.poll(() => 必填(p).inputValue()).toBe(字);
       await 必填(p).fill("另写一句原因"); await 转(p); await p.getByRole("dialog").waitFor({ state: "hidden" });
       await expect.poll(() => 草(p)).toBe(0);
       await 调(p, "__单", 参);
-      expect(await 可不写(p).inputValue()).toBe("");
+      expect(await 选人前(p).inputValue()).toBe("");
     } finally { await p.close(); }
   });
 
@@ -85,7 +85,7 @@ describe("转让原因草稿：两种框共用一份", () => {
       await p.getByRole("alert").filter({ hasText: "服务端不让转" }).waitFor();
       expect(await 必填(p).inputValue()).toBe(字);
       await 关(p); await 调(p, "__单", 参);
-      await expect.poll(() => 可不写(p).inputValue()).toBe(字);
+      await expect.poll(() => 选人前(p).inputValue()).toBe(字);
     } finally { await p.close(); }
   });
 

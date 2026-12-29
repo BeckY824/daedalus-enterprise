@@ -21,6 +21,8 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
 import { 号码脱敏器按客户全集 } from "@/lib/enterprise/phone-mask";
 import { 发卡号 } from "@/lib/enterprise/ai-card-once";
+import { 带段号 } from "@/lib/enterprise/chat-segment";
+import { 网页问话 } from "@/lib/enterprise/feishu-paste-day";
 import { 判直写, 像粘贴的聊天, 没认出话, 直写功能键 } from "@/lib/agent/direct-write";
 import { 新功能开着 } from "@/lib/capability";
 import { 计量调用, 计量回执, 取预估点数 } from "@/lib/enterprise/credit-meter";
@@ -146,7 +148,7 @@ export async function POST(req: Request) {
                 只认企业版只用项目的家：别的版本带了 card 也照普通问题走。
                 2026-11-01：一次几张图（名片、微信截图）认出几个人 → cards 带几张；words 是销售发图时打的那句话，当数据进提示词
               */
-              const 卡们 = !企业版() || b.projectMode !== true ? [] : Array.isArray(body.cards) ? 收名片卡们(body.cards, b) : 收名片卡们([body.card], b);
+              const 企 = 企业版(), 卡们 = !企 || b.projectMode !== true ? [] : Array.isArray(body.cards) ? 收名片卡们(body.cards, b) : 收名片卡们([body.card], b);
               const 话 = typeof body.words === "string" ? body.words.trim().slice(0, 300) : "";
               const 名片 = 卡们.length ? 卡们 : null;
               const files = 名片 ? undefined : 收文件(body.files);
@@ -155,7 +157,7 @@ export async function POST(req: Request) {
                     const 要下一步 = (await 生效组织规则()).超时回收.开;
                     return 名片提示词(名片, 名片.map((p) => missingFields(p, b, { 只用项目: true, 要下一步 })), 话);
                   })()
-                : 拼文件(question.trim().slice(0, 问题上限), files);
+                : 拼文件(企 ? 网页问话(question.trim().slice(0, 问题上限), body.发出于) : question.trim().slice(0, 问题上限), files);
               // 当前页的上下文。浏览器来的，收一道长度；空串当没给。
               // 上限从 300 放到 1200：现在还带着这一页上列着的名字（最多 50 个）
               const 页面 = !名片 && typeof body.pageContext === "string" ? body.pageContext.trim().slice(0, 1200) : "";
@@ -186,7 +188,7 @@ export async function POST(req: Request) {
               const 补话 = 直 && !直.直写 && 像粘贴的聊天(原话) && 想记跟进 && r.proposals.length === 0 ? `\n\n${没认出话}` : "";
               return {
                 ok: true as const,
-                answer: { text: r.text + 补话, ...(直?.直写 ? { 直写: 直.卡id } : {}), records: r.records, customers: r.customers, ...(r.同名 ? { 同名: r.同名 } : {}), proposals: r.写不了 ? [] : (名片 ?? r.proposals).map(发卡号), ...(r.写不了 ? { 写不了: r.写不了 } : {}), ...(r.拒了写 ? { 拒了写: true } : {}) },
+                answer: { text: r.text + 补话, ...(直?.直写 ? { 直写: 直.卡id } : {}), records: r.records, customers: r.customers, ...(r.同名 ? { 同名: r.同名 } : {}), proposals: r.写不了 ? [] : (await 带段号(名片 ?? r.proposals, user.id, 名片 ? undefined : 拼文件(question, files))).map(发卡号), ...(r.写不了 ? { 写不了: r.写不了 } : {}), ...(r.拒了写 ? { 拒了写: true } : {}) },
               };
                   },
                 ),
@@ -263,5 +265,5 @@ function 收页面范围(v: unknown): 页面范围 | undefined {
   }
   const 公海筛选 = 表 === "公海" && o.公海筛选 !== undefined ? 收公海页面筛选(o.公海筛选) : undefined;
   if (公海筛选 === null) throw new Error("页面筛选格式不正确");
-  return { 表, 工具, 参数, 名字, ...(筛选 ? { 筛选 } : {}), ...(公海筛选 ? { 公海筛选 } : {}) };
+  return { 表, 工具, 参数, 名字, ...(筛选 ? { 筛选 } : {}), ...(o.未带上 === true && 表 === "客户" ? { 未带上: true } : {}), ...(公海筛选 ? { 公海筛选 } : {}) };
 }

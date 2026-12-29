@@ -259,7 +259,7 @@ export async function 读开票卡(me: 谁, projectId: string): Promise<开票�
     const [f, 项, 合同们, 单们, 资料, 票, 收] = await Promise.all([
       prisma.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { invoiceWish: true, cancelStatus: true, cancelKeepAmount: true } }),
       prisma.project.findUnique({ where: { id: p.id }, select: { result: true, currency: true, ...合同格列 } }),
-      prisma.entProjectContract.findMany({ where: { projectId: p.id, status: "生效" }, select: { amount: true, currency: true } }),
+      prisma.entProjectContract.findMany({ where: { projectId: p.id, status: "生效", amount: { not: 0 } }, select: { amount: true, currency: true } }),
       prisma.entInvoiceRequest.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
       prisma.entCustomerBilling.findMany({ where: { customerId: p.customerId }, orderBy: [{ lastUsedAt: "desc" }] }),
       prisma.entProjectInvoice.findMany({ where: { projectId: p.id, voidedAt: null }, select: { id: true, amount: true, currency: true } }),

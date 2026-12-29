@@ -5,6 +5,7 @@
  *   - 开关打开前就挂着的，从打开那一刻起算（启用时间），不在打开当天一次轰过去；打开前登记的回款一直不催（老单不补资料）
  *   - 五类现在都是财务办；财务名单空着直接给系统管理员
  *   - 提醒里只有单子名和等了几天，不带金额
+ *   - 回款凭证被退回、还没补（T-1456，proof-returned.ts）：改催负责人补传，从退回起算，满 2 个再告诉直属上级（没有就系统管理员）；在公海没有负责人，满 1 个告诉系统管理员一次。补传后转回催财务，从补传起算
  */
 import { prisma } from "@/lib/prisma";
 import { 北京日, 下一天, 是工作日 } from "@/lib/enterprise/cn-workday";
@@ -16,8 +17,9 @@ import type { 提醒条 } from "./due-remind";
 import type { 组织 } from "@/lib/enterprise/org";
 import { 按财务页分 } from "./invoicing-link";
 import { 能看的财务 } from "./finance-send";
+import { 退回过的回款, 跟单人们, 上级或管理员 } from "./proof-returned";
 
-type 待办 = { id: string; 起: Date; 名: string; link: string; /** 财务自己发起的由另一位财务点 */ 发起人?: string; /** 一单的事：财务先过「能看项目」；整批回款没有 */ 项目?: string };
+type 待办 = { id: string; 起: Date; 名: string; link: string; /** 财务自己发起的由另一位财务点 */ 发起人?: string; /** 一单的事：财务先过「能看项目」；整批回款没有 */ 项目?: string; /** 进去重键：哪种起算 */ 种?: "退回" | "补传"; /** 凭证退回没补：催这位负责人，不催财务 */ 补证?: string; /** 退回没补、单子在公海：没有负责人，告诉系统管理员 */ 公海?: true };
 
 const 项目名 = { project: { select: { name: true } } } as const;
 const 活着 = { project: { deletedAt: null } } as const;
@@ -35,12 +37,16 @@ export const 待办取数: Readonly<Record<"开票申请" | "到账" | "退款" 
     话: "到账等确认",
     取: async (打开) => {
       // 「财务确认」没开就没人能点确认
-      const 回款 = 凭证开着() ? await prisma.entProjectPayment.findMany({ where: { confirmedAt: null, createdAt: { gte: 打开 }, ...活着 }, select: { id: true, projectId: true, createdAt: true, ...项目名 } }) : [];
+      const 回款 = 凭证开着() ? await prisma.entProjectPayment.findMany({ where: { confirmedAt: null, createdAt: { gte: 打开 }, ...活着 }, select: { id: true, projectId: true, createdAt: true, confirmedAt: true, project: { select: { name: true, ownerId: true, pooledAt: true } } } }) : [];
+      const 凭证 = await 退回过的回款(回款);
       const 批款 = await prisma.entPlatformReceipt.findMany({
         where: { confirmedAt: null, voidedAt: null, settle: { voidedAt: null } }, select: { id: true, createdAt: true, settle: { select: { platform: true, batchNo: true } } },
       });
       return [
-        ...回款.map((r) => ({ id: r.id, 起: r.createdAt, 名: r.project.name, link: 项目页(r.projectId), 项目: r.projectId })),
+        ...回款.map((r) => {
+          const 况 = 凭证.get(r.id);
+          return { id: r.id, 起: 况?.起 ?? r.createdAt, 名: r.project.name, link: 项目页(r.projectId), 项目: r.projectId, 种: 况?.种, 补证: 况?.种 === "退回" ? r.project.ownerId : undefined, 公海: 况?.种 === "退回" && r.project.pooledAt ? true : undefined };
+        }),
         ...批款.map((r) => ({ id: r.id, 起: r.createdAt, 名: [r.settle.platform, r.settle.batchNo].filter(Boolean).join(" "), link: "/invoicing" })),
       ];
     },
@@ -87,8 +93,21 @@ export async function 等处理条们(人: { 财务: readonly string[]; 管: rea
       for (const t of await 取(打开)) {
         const n = 整工作日(北京日(t.起 > 打开 ? t.起 : 打开), 今);
         if (n < 1) continue;
+        const 键 = `wait:${类}:${t.id}:${t.种 ? `${t.种}:` : ""}${北京日(t.起)}`;
+        if (t.公海) {
+          出.push({ key: `${键}:公海`, 人们: 人.管, 标题: `付款凭证被退回还没补：${t.名}`, 正文: "项目在公海，请先安排负责人", link: t.link, projectId: t.项目 });
+          continue;
+        }
+        if (t.补证) {
+          if (!org) continue;
+          const 二 = n >= 2 ? 上级或管理员(org, t.补证) : [];
+          const 条 = { 标题: `付款凭证被财务退回，请补传：${t.名}`, link: t.link, projectId: t.项目 };
+          出.push({ ...条, key: `${键}:1`, 人们: 跟单人们(org, t.补证).filter((u) => !二.includes(u)), 正文: `已等 ${n >= 2 ? "2 个以上" : "1 个"}工作日` });
+          if (二.length) 出.push({ ...条, 标题: `付款凭证被财务退回，请提醒负责人补传：${t.名}`, key: `${键}:2`, 人们: 二, 正文: "已等 2 个工作日还没补传" });
+          continue;
+        }
         const 办 = (t.项目 ? await 能看的财务(org, 人.财务, t.项目) : 人.财务).filter((u) => u !== t.发起人);
-        const 基 = { key: `wait:${类}:${t.id}:${北京日(t.起)}`, 标题: `${话}：${t.名}`, link: t.link };
+        const 基 = { key: 键, 标题: `${话}：${t.名}`, link: t.link };
         // 第一次扫到就已经满 2 个的：管理员只收「没人处理」那一条
         const 一 = 办.length ? (n >= 2 ? 办.filter((u) => !人.管.includes(u)) : 办) : n >= 2 ? [] : 人.管;
         // 进得了财务页的直达对应页签（开票申请在开票页签，其余在待办页签）

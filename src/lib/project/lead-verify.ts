@@ -280,6 +280,11 @@ export async function 核无效原因(v: unknown, customerId: string, 凭证: un
 
 export type 初判 = "有效" | "无效" | "还需培育";
 
+/** 底层规则 28：这个项目看不到、这一步又不归我判的，和编号不存在回同一句，阶段、等哪一步都不说（在各步最前面判） */
+export const 看不到 = { ok: false as const, error: "这个项目已经不在了，或者你看不到它" };
+const 不该知道 = async (me: 谁, 步: 验证步, p: Parameters<typeof 能拍板>[2] & { id: string }, org: 组织) =>
+  !能拍板(me, 步, p, org) && !(await prisma.project.count({ where: { id: p.id } }));
+
 /** 1. 销售初判 */
 export async function 销售初判(
   me: 谁, projectId: string, 判: 初判,
@@ -290,7 +295,7 @@ export async function 销售初判(
   if (判 !== "有效" && 判 !== "无效" && 判 !== "还需培育") return { ok: false, error: "请选有效、无效或还需培育" };
   const { p, v, org, 待, 已并入 } = await 读当前(projectId);
   const 读 = 快照(v);
-  if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
+  if (!p || (await 不该知道(me, "销售初判", p, org))) return 看不到;
   if (已并入) return { ok: false, error: 已并入 };
   // F-079 / E-1290：线索停在潜客培育也能直接判无效（销售建的当场结束，其余送复核；只判无效，不查节点必填 / 有效沟通，节点不动，交复核）；别的判法、别的线索仍只在线索验证
   const 潜客 = 在潜客培育(p);
@@ -331,7 +336,7 @@ export async function 销售初判(
 async function 核复核(me: 谁, projectId: string, 步: "市场复核" | "总管理终判") {
   if (!企业版()) return 开不了;
   const { p, v, org, 待, 已并入 } = await 读当前(projectId);
-  if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+  if (!p || (await 不该知道(me, 步, p, org))) return 看不到;
   if (已并入) return { ok: false as const, error: 已并入 };
   if (待 !== 步) return { ok: false as const, error: 待 ? `这条线索现在等的是${步叫法[待] ?? 待}，不是${步叫法[步]}` : "这条线索没在等复核，刷新看看" };
   if (!在验证或潜客(p)) return 作废;
@@ -365,7 +370,7 @@ export async function 总管理终判(me: 谁, projectId: string, 有效: boolea
 async function 核销售(me: 谁, projectId: string, 步: "销售终验" | "销售认领") {
   if (!企业版()) return 开不了;
   const { p, v, org, 待, 已并入 } = await 读当前(projectId);
-  if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+  if (!p || (await 不该知道(me, 步, p, org))) return 看不到;
   if (已并入) return { ok: false as const, error: 已并入 };
   if (待 !== 步) return { ok: false as const, error: 待 ? `这条线索现在等的是${步叫法[待] ?? 待}` : "这条线索没在等你处理，刷新看看" };
   if (!在验证或潜客(p)) return 作废;
@@ -484,7 +489,8 @@ export async function 撤回验证(me: 谁, projectId: string): Promise<结果> 
 }
 async function 撤回这条(me: 谁, projectId: string): Promise<结果> {
   const { p, v, org, 待, 已并入 } = await 读当前(projectId);
-  if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
+  // 规则 28：资格先判、可见后判（提交验证的人转手后看不到项目也要能撤）；回收站的照旧数得到（在 看已删 里）
+  if (!p || (!能撤回(me, v, org) && !(await prisma.project.count({ where: { id: p.id } })))) return 看不到;
   if (已并入) return { ok: false, error: 已并入 };
   if (!v?.pending || !待) return { ok: false, error: "这条线索没在验证中，不用撤回，刷新看看" };
   if (!能撤回(me, v, org)) return { ok: false, error: "只有提交验证的人或系统管理员能撤回验证" };

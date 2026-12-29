@@ -30,12 +30,13 @@ export async function 沟通认号(userId: string, x: { 提交号?: string; id?:
 
 /** 项目上记沟通：阶段、录音编号不是人填的（关框重开阶段可能变了），不比；发生时间比到分钟 */
 export async function 带号记沟通<R extends { ok: boolean }>(
-  input: { 提交号?: string; 阶段?: string; 录音id?: string; occurredAt?: string } | undefined,
+  input: { 提交号?: string; 阶段?: string; 录音id?: string; occurredAt?: string; 下一步版?: string } | undefined,
   projectId: string, 其余: unknown, 做: () => Promise<R>,
 ) {
   if (!input?.提交号) return 做();
   const me = await requireUser();
-  const { 提交号, 阶段: _阶段, 录音id: _录音, occurredAt, ...内容 } = input;
+  // 下一步版（T-1472）不算内容：第一次其实存成了，重试时页面拿到的版已经变了，还是同一条
+  const { 提交号, 阶段: _阶段, 录音id: _录音, 下一步版: _版, occurredAt, ...内容 } = input;
   const m = 认记号(me.id, 提交号, { 哪条: "记沟通项目", projectId, 内容, 时: String(occurredAt).slice(0, 16), 其余 });
   return m ? 占号办(m, projectId, 做) : 做();
 }

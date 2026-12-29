@@ -25,7 +25,7 @@ const 操作日志名: Record<string, string> = {
   "audit-payment": "登记回款", "audit-settle": "结算处理", "audit-settle-migrate": "结算数据搬迁", "audit-contract": "合同增改", "audit-contract-seed": "合同数据补录",
   "audit-contract-ocr": "按识别结果录合同", "audit-acceptance-date": "改验收日期",
   "audit-invoice": "开票处理", "audit-commission-offline": "提成线下发放标记", "audit-amount-pending": "金额待定标记", "audit-update-entcommission": "修改提成",
-  "audit-credit-zero": "点数清零", "audit-recording-upload": "上传录音", "audit-recording-delete": "删除录音", "audit-update-entcoachrecording": "修改录音点评",
+  "audit-credit-zero": "点数清零", "audit-recording-upload": "上传录音", "audit-recording-attach": "挂上录音", "audit-recording-delete": "删除录音", "audit-update-entcoachrecording": "修改录音点评",
   "audit-create-recording-star": "录音加精", "audit-update-entrecordingstar": "修改录音加精", "audit-coach-topic": "教练主题", "audit-skill-score": "能力打分",
   "audit-create-entscript": "新建话术", "audit-update-entscript": "修改话术", "audit-delete-entscript": "删除话术", "audit-script-scene": "话术场景维护",
   "audit-import-customer": "导入客户", "audit-import-undo": "撤销导入", "audit-export": "导出数据", "audit-trash": "回收站恢复 / 彻底删除", "audit-delete-other": "删除其他记录",

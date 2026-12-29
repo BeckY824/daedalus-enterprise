@@ -40,7 +40,7 @@ export function 下一步列<T extends 行>(开: boolean, 存?: 存下一步时�
     render: (_, r) =>
       r.下一步 ? (
         <span onClick={(e) => e.stopPropagation()}>
-          <NextStepTimeButton key={`${r.下一步.projectId} ${r.下一步.墙钟}`} projectId={r.下一步.projectId} 墙钟={r.下一步.墙钟} 能改={r.下一步.能改} 存={存} 空字={<span className="cust-next-none">没排下一步</span>} />
+          <NextStepTimeButton key={`${r.下一步.projectId} ${r.下一步.墙钟}`} projectId={r.下一步.projectId} 墙钟={r.下一步.墙钟} 能改={r.下一步.能改} 存={存} 空字={<span className="cust-next-none">{r.下一步.有话 ? "没填时间" : "没排下一步"}</span>} />
         </span>
       ) : null,
   }];

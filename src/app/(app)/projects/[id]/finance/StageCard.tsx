@@ -7,6 +7,7 @@
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { useEffect, useRef, useState } from "react";
 import { useBusyRefresh, useCloseWhenFresh } from "@/lib/busy-refresh";
+import { 展开并滚 } from "@/lib/flash";
 import { Button, Card, Checkbox, ConfigProvider, Input, InputNumber, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -21,6 +22,7 @@ import type { 阶段输入 } from "@/lib/project/finance-board/stage-db";
 import { 存付款阶段Action, 改冲抵Action } from "./stage-actions";
 import { 转抵多收 } from "./surplus-actions";
 import RefundForm from "./RefundForm";
+import { 付足话 } from "./contract-paid-words";
 
 type 段 = 付款阶段卡数据["段们"][number];
 type 行 = {
@@ -192,7 +194,7 @@ function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶
       const 话 = !数据.能改 ? "你不能改付款阶段" : 段们.length ? "已有付款阶段，请自己核对" : 编 ? "付款阶段正在编辑，先保存或取消" : null;
       set带话(话);
       if (!话) { set初(行们); set编(true); }
-      卡.current?.scrollIntoView?.({ block: "nearest" });
+      if (卡.current) 展开并滚(卡.current, "nearest");
     });
     return () => { 接口们.delete(projectId); };
   }, [projectId, 数据.能改, 段们.length, 编]);
@@ -231,17 +233,18 @@ function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶
       {数据.币们.map((b) => (b.多收 || 问退?.币 === b.币种 || 错?.处 === `抵${b.币种}`) && (
         <div className="stg-part" key={b.币种} data-testid="stage-surplus">
           {b.多收 && <div className="stg-line">多收 {金额(b.多收.金额, b.币种)}{b.多收.折算 && `（折 ${金额(b.多收.折算.金额, b.多收.折算.币种)}）`} · 待财务处理</div>}
+          {b.合同付足 && <div className="stg-line muted">{付足话(b.合同付足, b.币种)}</div>}
           {数据.能选多收 && (() => {
             const 可退 = 数据.退款?.可退.filter((x) => x.currency === b.币种) ?? [];
             const 单 = 问退?.币 === b.币种 ? (可退.length ? { 可退, 变更们: 数据.退款!.变更们 } : 问退) : null;
             return 单 ? (
               <div data-testid="stage-refund">
-                <RefundForm projectId={projectId} 可退={单.可退} 变更们={单.变更们} 草稿键={`退款登记:${projectId}:${b.币种}`} 关={() => set问退(null)} />
+                <RefundForm projectId={projectId} 可退={单.可退} 合同付足={数据.退款?.合同付足} 变更们={单.变更们} 草稿键={`退款登记:${projectId}:${b.币种}`} 关={() => set问退(null)} />
               </div>
             ) : b.多收 && (
               <div className="stg-acts">
                 <Button size="small" loading={忙 === `抵${b.币种}`} onClick={() => 办(`抵${b.币种}`, () => 转抵多收(projectId, b.币种))}>转去抵原来的</Button>
-                {可退.length > 0 && <Button size="small" onClick={() => { set错(null); set问退({ 币: b.币种, 可退, 变更们: 数据.退款!.变更们 }); }}>退款</Button>}
+                {可退.length > 0 && <Button size="small" onClick={() => { set错(null); set问退({ 币: b.币种, 可退, 变更们: 数据.退款!.变更们, 合同付足: 数据.退款!.合同付足 }); }}>退款</Button>}
               </div>
             );
           })()}

@@ -12,6 +12,7 @@ import { cancelStream, type StreamJob } from "@/lib/ai-stream";
 import { subscribe as 订阅屏, 待落轮次, 丢掉离屏, 认落, 认领对话, 当前归属, 撤认, type Turn, type 归属, type 落库参数 } from "@/lib/home-thread";
 import type { AgentAnswer } from "@/lib/thread-history";
 import { 落一轮 } from "./threads";
+import { 记带卡 } from "@/lib/ai-card-refs";
 
 type 落完 = { scope: string; conversationId: string; /** 那条对话现在还开在这一屏上 */ 在屏: boolean };
 const 听着 = new Set<(x: 落完) => void>();
@@ -118,8 +119,8 @@ function 扫() {
         // 只读标记（HC-2b）也存下：翻回这段对话，带锁那行和「不给写的追问」照旧
         ...(job.value?.answer?.写不了 ? { 写不了: job.value.answer.写不了 } : {}),
         ...(job.value?.answer?.拒了写 ? { 拒了写: true } : {}),
-        // 只记「带过卡」，不存卡：翻回来在下面写一行已失效（T-0774）
-        ...(job.value?.answer?.proposals?.length ? { 带卡: true } : {}),
+        // 只记「带过卡」，不存卡：翻回来在下面写一行已失效（T-0774）；建客户卡另记卡号（T-1449）
+        ...记带卡(job.value?.answer?.proposals),
       },
       标题前缀: 参?.标题前缀,
       // 新建那条对话时记下「在哪一页问的」。标题前缀是给人看的，这个才是键

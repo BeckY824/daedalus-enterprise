@@ -4,7 +4,10 @@
 import { revalidatePath } from "next/cache";
 import { requireUser, 岗位登录人 } from "@/lib/auth";
 import * as 库 from "@/lib/project/finance-board/shipment-db";
+import { 接拒 } from "@/lib/project/finance-board/write";
 import { 撤销备好 } from "@/lib/project/finance-board/shipment-unready";
+import { 撤销已发货 } from "@/lib/project/finance-board/shipment-unship";
+import { 客户退回 } from "@/lib/project/finance-board/shipment-return";
 
 async function 做<T>(projectId: string | null, fn: (me: 库.发货操作人) => Promise<T>, 认人 = requireUser): Promise<T> {
   const r = await fn(await 认人());
@@ -20,15 +23,20 @@ export async function 需要发货动作(projectId: string, x: 库.发货表单)
 export async function 只存货动作(projectId: string, x: { content?: string; address?: string }) { return 做(projectId, (me) => 库.只存货(me, projectId, x)); }
 export async function 改发货申请动作(projectId: string, id: string, x: 库.发货表单) { return 做(projectId, (me) => 库.改发货申请(me, id, x)); }
 export async function 再提发货动作(projectId: string, id: string) { return 做(projectId, (me) => 库.再提发货(me, id)); }
+export async function 改完再提动作(projectId: string, id: string, x: 库.发货表单) { return 做(projectId, (me) => 库.改完再提(me, id, x)); }
 export async function 撤回发货动作(projectId: string, id: string, 原因: string) { return 做(projectId, (me) => 库.撤回发货(me, id, 原因)); }
+export async function 财务撤回放行动作(projectId: string, id: string, 原因: string) { return 做(projectId, (me) => 库.财务撤回放行(me, id, 原因).catch(接拒)); }
 export async function 取消发货动作(projectId: string, id: string, 原因: string) { return 做(projectId, (me) => 库.取消发货(me, id, 原因)); }
 export async function 请代办动作(projectId: string, id: string) { return 做(projectId, (me) => 库.请代办(me, id)); }
 export async function 填自提时间动作(projectId: string, id: string, x: { pickupAt: string; note?: string }) { return 做(projectId, (me) => 库.填自提时间(me, id, x)); }
 export async function 签收动作(projectId: string, id: string) { return 做(projectId, (me) => 库.签收(me, id)); }
+/** 原因给 null = 去掉记错的那一笔 */
+export async function 客户退回动作(projectId: string, id: string, 原因: string | null) { return 做(projectId, (me) => 客户退回(me, id, 原因)); }
 export async function 货已备好动作(id: string, version: string) { return 做(null, (me) => 库.货已备好(me, id, version), 岗位也认); }
 export async function 撤销备好动作(id: string, version: string) { return 做(null, (me) => 撤销备好(me, id, version), 岗位也认); }
 export async function 安排发车动作(id: string, x: { pickupAt: string; note?: string; trackingNo?: string; overwrite?: boolean; 看过安排?: string }) { return 做(null, (me) => 库.安排发运(me, id, x), 岗位也认); }
-export async function 点已发货动作(id: string, x: { trackingNo?: string; overwrite?: boolean; 看过单号?: string }) { return 做(null, (me) => 库.点已发货(me, id, x), 岗位也认); }
+export async function 点已发货动作(id: string, x: { trackingNo?: string; overwrite?: boolean; 看过单号?: string; 看过收件?: string }) { return 做(null, (me) => 库.点已发货(me, id, x), 岗位也认); }
+export async function 撤销已发货动作(id: string, projectId?: string) { return 做(projectId ?? null, (me) => 撤销已发货(me, id), 岗位也认); }
 export async function 放行摆数动作(projectId: string) { return 库.放行摆数(await requireUser(), projectId); }
 export async function 放行发货动作(projectId: string, id: string, x: 库.放行表单) { return 做(projectId, (me) => 库.放行发货(me, id, x)); }
 export async function 批量放行动作(单们: { id: string; version: string }[]) { return 做(null, (me) => 库.批量放行(me, 单们)); }

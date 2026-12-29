@@ -13,8 +13,8 @@ export async function 存名片原图(卡id: string, 去处: 附件去处, set�
   const 挂在 = "contactId" in 去处 ? { contactId: 去处.contactId } : { leadId: 去处.leadId };
   const 错: string[] = [];
   for (const f of 图们) {
-    // 分类只有联系人附件认（线索上的附件不分格）
-    const r = await 传附件(挂在, f, "contactId" in 去处 ? 图的分类(f) : null);
+    // 线索上的附件不分格，名片照样记上（转成联系人后归「名片」格）
+    const r = await 传附件(挂在, f, 图的分类(f));
     if (!r.ok) 错.push(r.error);
   }
   const 到哪补 = "contactId" in 去处 ? "到客户的联系人上点「附件」补传" : "到线索页编辑这条线索补传";

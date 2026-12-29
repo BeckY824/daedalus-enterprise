@@ -10,6 +10,7 @@ import { Button, Card, Image, Input, InputNumber, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import SaveButton from "@/components/SaveButton";
 import { InfoTip } from "@/components/SchemeC";
+import { 连着才刷新 } from "@/lib/refresh-online";
 import { useFormDraft } from "@/components/FormDraft";
 import { usePasteUpload, 粘贴标记 } from "@/lib/paste-upload";
 import { 币种选项, 金额, 默认币种 } from "@/lib/currency";
@@ -23,13 +24,17 @@ import { 存建议价Action, 存比价汇率Action } from "./price-actions";
 
 type 全页 = Extract<建议价页, { 能看: true }>;
 
-function SetPrice表单({ projectId, 价 }: { projectId: string; 价: 全页["价"] }) {
+/** 无跳转 = 摆在财务待办面板里：打开就是表单，存成调 办完 */
+function SetPrice表单({ projectId, 价, 成交币, 无跳转, 办完 }: { projectId: string; 价: 全页["价"]; 成交币: string; 无跳转?: boolean; 办完?: () => void }) {
   const router = useRouter();
-  const 起 = { price: 价?.price ?? null, currency: 价?.currency ?? 默认币种, quotedBy: 价?.quotedBy ?? "" };
+  const 起 = { price: 价?.price ?? null, currency: 价?.currency ?? 成交币, quotedBy: 价?.quotedBy ?? "" };
   const [值, set值] = useState<{ price: number | null; currency: string; quotedBy: string }>(起);
-  const [开, set开] = useState(false);
+  const [开, set开] = useState(!!无跳转);
+  // 打开表单那一刻看到的价；别人改过时换成他的，再点一次才盖
+  const [看到, set看到] = useState(价);
+  const [刚变, set刚变] = useState(false);
   const 草 = useFormDraft({ 键: `建议成交价:${projectId}`, 开, 值, 带回: (v) => set值((x) => ({ ...x, ...v })) });
-  if (!开) return <Button size="small" onClick={() => { set值(起); set开(true); }}>{价 ? "改价" : "填参考底价"}</Button>;
+  if (!开) return <Button size="small" onClick={() => { set值(起); set看到(价); set刚变(false); set开(true); }}>{价 ? "改价" : "填参考底价"}</Button>;
   const 能存 = 值.price != null && 值.price > 0 && !金额认不出(值.price) && !!值.quotedBy.trim();
   return (
     <div className="pc-form" data-testid="price-form">
@@ -43,14 +48,15 @@ function SetPrice表单({ projectId, 价 }: { projectId: string; 价: 全页["�
         <SaveButton
           disabled={!能存}
           做={async () => {
-            const r = await 存建议价Action(projectId, 值);
-            if (r.ok) { 草.存好了(); set开(false); router.refresh(); }
+            const r = await 存建议价Action(projectId, { ...值, 看到的: 看到 && { price: 看到.price, currency: 看到.currency, quotedBy: 看到.quotedBy ?? "" } });
+            if (r.ok) { 草.存好了(); if (办完) 办完(); else { set开(false); 连着才刷新(router); } }
+            else if ("刚填" in r && r.刚填 !== undefined) { set看到(r.刚填); set刚变(true); }
             return r;
           }}
         >
-          保存
+          {刚变 ? "换成我的" : "保存"}
         </SaveButton>
-        <Button onClick={() => { 草.丢掉(); set开(false); }}>取消</Button>
+        {!无跳转 && <Button onClick={() => { 草.丢掉(); set开(false); }}>取消</Button>}
       </div>
     </div>
   );
@@ -165,7 +171,7 @@ function RateBlock({ projectId, 价币, 成交币, 汇率, 赢单, 能填 }: { p
   );
 }
 
-export default function PriceCard({ projectId, 数据 }: { projectId: string; 数据: 建议价页 }) {
+export default function PriceCard({ projectId, 数据, 无跳转, 办完 }: { projectId: string; 数据: 建议价页; 无跳转?: boolean; 办完?: () => void }) {
   const 看 = useViewAs();
   // 通知、链接点进来带 #project-price、?card= 或 ?bj=（服务端跳转丢了锚点时只剩后两样）
   useLinkFocus(建议价落点, projectId, (u) => 指着(u, 建议价落点) || u.searchParams.has("bj"));
@@ -191,7 +197,7 @@ export default function PriceCard({ projectId, 数据 }: { projectId: string; �
       ) : <div className="muted">{缺财务 ? "还没设财务，请在设置里加" : 能填 ? "还没填" : "还没填，等财务填参考底价"}</div>}
       {提示 && <div role="status" className="pc-note" data-testid="price-note">{提示}</div>}
       {价 && <RateBlock projectId={projectId} 价币={价.currency} 成交币={数据.成交.currency} 汇率={数据.汇率} 赢单={数据.赢单汇率} 能填={!看 && 能填} />}
-      {!看 && 能填 && <SetPrice表单 projectId={projectId} 价={价} />}
+      {!看 && 能填 && <SetPrice表单 projectId={projectId} 价={价} 成交币={数据.成交.currency} 无跳转={无跳转} 办完={办完} />}
       {!看 && 价 && 办法 === "附同意可继续" && <Agree表单 projectId={projectId} 币={价.currency} />}
       {记录.length > 0 && (
         <div data-testid="price-logs">

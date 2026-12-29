@@ -31,6 +31,7 @@ import {
   type 撤回一段结果,
 } from "./enterprise-import-actions";
 import EnterpriseImportReport from "./EnterpriseImportReport";
+import ImportUnfixed from "./ImportUnfixed";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { useSettingsNote } from "./InlineNote"; import { useFlip } from "./use-flip";
@@ -316,7 +317,7 @@ export default function EnterpriseImportTab() {
             <UploadPane 写挡={概况.写挡话} on出报告={(id, r) => { 打开报告(id, r); void 载入(); }} />
           ),
         },
-        { key: "batches", label: "批次", children: 批次表 },
+        { key: "batches", label: "批次", children: <><ImportUnfixed 刷新键={概况} />{批次表}</> },
         {
           key: "conflicts",
           label: 概况.待定冲突 ? `冲突（${概况.待定冲突}）` : "冲突",

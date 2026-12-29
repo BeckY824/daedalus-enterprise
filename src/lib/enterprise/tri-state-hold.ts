@@ -28,6 +28,7 @@ import { 不是同号留痕 } from "./same-number-mark";
 import { 定沟通方式, 定发起主体 } from "./dict";
 import { 能继续持有三态, 能代选三态, 能裁决三态, 能总管理继续持有三态, type 谁 } from "./permissions";
 import { notify } from "./notify";
+import { 按能开发, 没负责人找 } from "./notice-open";
 import { 系统写沟通挂哪个项目 } from "@/lib/project/follow-needs-project";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 通知里的客户名 } from "./notice-mask";
@@ -225,15 +226,16 @@ export async function 让同事结束项目动作(me: 我, customerId: string, �
     await tx.entCustomerStateLog.create({
       data: { customerId, fromState: "待回收", toState: "待回收", userId: me.id, via: 留痕方式.总管理裁决, reason: `${让同事结束项目}（${查.c.同事们.length} 位同事）`, at: 现在 },
     });
-    return { ok: true as const, 同事们: 查.c.同事们, 名: 通知里的客户名(查.c) };
+    return { ok: true as const, 同事们: 查.c.同事们, 负责人: 查.c.salesOwnerId, 名: 通知里的客户名(查.c) };
   }));
   if (!结果.ok) return 结果;
   // M-公海-33 飞书只推三级提醒链和系统管理员：同事不在链上，只记站内
-  const n = await notify(结果.同事们, {
+  const 负责人 = 结果.负责人 ? await prisma.user.findUnique({ where: { id: 结果.负责人 }, select: { id: true, name: true } }) : null;
+  const n = await 按能开发(结果.同事们, {
     不推飞书: true,
     kind: "三态", title: `「${结果.名}」到期该回公海，因你负责的项目进入暂缓待收`, body: `${me.name} 请你结束这位客户名下你负责、还没结束的项目`,
     link: `/customers/${customerId}`, key: `tri-end-colleague:${customerId}:${备.今天}`,
-  });
+  }, 负责人 ?? 没负责人找);
   return { ok: true, 通知了: n };
 }
 

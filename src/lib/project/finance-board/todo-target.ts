@@ -57,6 +57,10 @@ const 查记录: Record<待办类, (id: string) => Promise<记录>> = {
     const p = await prisma.project.findUnique({ where: { id }, select: { result: true } });
     return p && { 项目号: id, 办: p.result === "异常状态" };
   },
+  退货: async (id) => {
+    const r = await prisma.entPlatformSettleItem.findUnique({ where: { id }, select: { projectId: true, returnConfirmedAt: true } });
+    return r && { 项目号: r.projectId, 办: !!r.returnConfirmedAt };
+  },
   结算: async (id) => {
     const p = await prisma.project.findUnique({ where: { id }, select: { settleStatus: true } });
     return p && { 项目号: id, 办: p.settleStatus === "已确认" };

@@ -82,6 +82,8 @@ const 详情 = async (page: Page, x: object = {}, 能改 = true) => {
 const 格 = (page: Page, 名: string) => page.locator(`[data-inline-field="${名}"]`);
 const 笔 = (page: Page, 名: string) => page.getByRole("button", { name: `改${名}`, exact: true });
 const 编辑记录 = (page: Page) => page.evaluate(() => (window as unknown as 窗).__编辑 as unknown[][] | undefined);
+/** 上面造数里 基.remark 的原值：改备注要把它当「看到的」一起交（别人刚改过就不盖） */
+const 原备注 = "备注" + "很长的一段正文没有换行".repeat(40);
 const 全部入口 = ["级别", "金额", "定金金额", "合同金额", "合同状态", "需求描述", "痛点标注", "预计成交日期", "备注", "沟通内容"];
 
 it("能改的人：项目卡各格、沟通正文都有入口；项目卡右上那颗编辑项目还在", async () => {
@@ -141,7 +143,7 @@ it("改备注：不跳页；⌘↵ 存；只交这一格；存完马上显示新
     await 框.press("Control+Enter");
     await page.getByText("新的备注").waitFor();
     expect(page.url()).toBe(url);
-    expect(await 编辑记录(page)).toEqual([["p1", { remark: "新的备注" }]]);
+    expect(await 编辑记录(page)).toEqual([["p1", { remark: "新的备注", 看到的: { remark: 原备注 } }]]);
     expect(await 格(page, "备注").locator(".proj-inline-val").innerText()).toBe("新的备注");
     // dt.field：存上了值旁边一个 ✓（读屏读「备注已保存」），停一下淡掉
     expect(await 见过对勾(page)).toBe(true);
@@ -254,7 +256,7 @@ it("多行框里普通回车是换行、不提交；存着时连按不重复存"
       for (let i = 0; i < 3; i++) t.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
     });
     await page.getByText("第二行").waitFor();
-    expect(await 编辑记录(page)).toEqual([["p1", { remark: "第一行\n第二行" }]]);
+    expect(await 编辑记录(page)).toEqual([["p1", { remark: "第一行\n第二行", 看到的: { remark: 原备注 } }]]);
   } finally { await page.close(); }
 });
 

@@ -6,17 +6,19 @@ import { useViewAs } from "@/components/ViewAsContext";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { useFormDraft } from "@/components/FormDraft";
 import { 确认取消Action } from "../../projects/[id]/finance/refund-actions";
+import { 确认平台单取消Action } from "../../projects/[id]/finance/platform-actions";
 
 export type 办取消 = (动: () => Promise<{ ok: boolean; error?: string }>) => Promise<{ ok: boolean }>;
 
-export default function TodoCancel({ projectId, 币, 忙, 办 }: { projectId: string; 币: string; 忙: boolean; 办: 办取消 }) {
+export default function TodoCancel({ projectId, 平台单, 币, 忙, 办 }: { projectId: string; 平台单?: boolean; 币: string; 忙: boolean; 办: 办取消 }) {
   const 视图中 = useViewAs();
   const [额, set额] = useState<number | null>(null);
   const [清问, set清问] = useState(false);
   const 稿 = useFormDraft({ 键: `财务待办取消:${projectId}`, 值: { 额 }, 带回: (v) => set额(v.额 ?? null) });
   const 交 = async () => {
     if (额 === 0 && !清问) return set清问(true);
-    const r = await 办(() => 确认取消Action(projectId, { keep: 额, ...(额 === 0 && { 清掉: true }) }));
+    const x = { keep: 额, ...(额 === 0 && { 清掉: true }) };
+    const r = await 办(() => (平台单 ? 确认平台单取消Action(projectId, { ...x, currency: 币 }) : 确认取消Action(projectId, x)));
     if (r.ok) 稿.存好了();
   };
   if (视图中) return null;

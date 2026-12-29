@@ -3,6 +3,7 @@
  * 规矩照 platform-db 的 确认平台单取消；平台单走那一套，这里拒。改回进行中由 cancel-revert.ts 清。
  */
 import { 取消对一下 } from "./todo-notice";
+import { 取消后对一下 } from "./cancel-tell";
 import { 查完再写 } from "@/lib/check-then-write";
 import { prisma } from "@/lib/prisma";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -27,7 +28,7 @@ const 拒 = (error: string) => ({ ok: false as const, error });
 export const 取消话 = {
   只财务: "只有财务和系统管理员能确认取消",
   没取消: "负责人先把订单转成「异常状态」里的纠纷取消或作废",
-  平台单: "平台单在平台单卡上确认取消",
+  平台单: "平台单在「财务办理」里的平台单上确认取消",
   金额不对: "留下的金额不能小于 0；没约定就空着",
   零要确认: "留下 0 元等于这单一分不留，要清掉请再确认一次",
   清掉要确认: "填一下留下多少；要清成没有点「清掉」",
@@ -44,7 +45,7 @@ const 留下 = (v: unknown): number | null | undefined => (v == null ? null : v 
 /** 这一单按 币 签了多少（分）：结算确认过的按结算金额；没有就生效合同合计，没录合同看合同金额那格；对不上币种 = null，不拿它卡 */
 export async function 订单额分(tx: Prisma.TransactionClient, p: 项目合同格 & { id: string; currency: string; settleStatus: string | null; settleAmount: number | null; settleCurrency: string | null }, 币: string): Promise<number | null> {
   if (结算开着() && p.settleStatus === "已确认" && p.settleAmount != null) return (p.settleCurrency || p.currency) === 币 ? 分(p.settleAmount) : null;
-  const 合同们 = await tx.entProjectContract.findMany({ where: { projectId: p.id, status: "生效" }, select: { amount: true, currency: true } });
+  const 合同们 = await tx.entProjectContract.findMany({ where: { projectId: p.id, status: "生效", amount: { not: 0 } }, select: { amount: true, currency: true } });
   if (合同们.length) {
     const 同 = 合同们.filter((c) => c.currency === 币);
     return 同.length ? 同.reduce((n, c) => n + 分(c.amount), 0) : null;
@@ -95,6 +96,7 @@ async function 改取消(me: 退款操作人, projectId: string, x: 取消入参
   })));
   if (r.ok) await 调平付款阶段(me, id);
   if (r.ok) await 取消对一下(id);
+  if (r.ok) await 取消后对一下(id, 现在);
   return r;
 }
 

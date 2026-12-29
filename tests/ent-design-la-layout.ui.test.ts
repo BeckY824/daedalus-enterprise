@@ -23,6 +23,7 @@ const 列表桩: Plugin = { name: "design-la-boundaries", setup(b) { 时间线�
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
+  stub(/^\.\/board-actions$/, "export const 再看一列=async()=>({ok:true,行:[],总:0}),客户停用筛选项=async()=>({custStatus:[],customerType:[]});");
   stub(/^\.\/ImportDrawer$/, "export default function D({open}){return <div data-testid='import-drawer' data-open={String(open)}/>}");
   stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   // 导出：window.__导出放 拿到放行的钩子（看导出中那一行），放了回一个结果（看导完那一句）
@@ -59,7 +60,7 @@ const 市场桩: Plugin = { name: "design-la-market", setup(b) { 时间线动作
   stub(/new\/wizard-actions$/, "export const 取建档数据=async()=>({users:[],要下一步:false,企业:null});");
   stub(/new\/ProjectWizard$/, "export const 建档弹窗=()=>null;");
   stub(/customers\/board-actions$/, "export const 再看一列=async()=>({ok:true,行:[],总:0});");
-  stub(/^\.\/board-actions$/, "export const 再看项目页一列=async()=>({ok:true,行:[],总:0});export const 项目标签筛选项=async()=>[];");
+  stub(/^\.\/board-actions$/, "export const 再看项目页一列=async()=>({ok:true,行:[],总:0});export const 项目标签筛选项=async()=>({启用:[],停用:[]});");
   stub(/^next\/dynamic$/, "export default function d(){return function D(){return null}}");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

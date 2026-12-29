@@ -13,7 +13,7 @@ import type { 财务待办数据 } from "@/lib/project/finance-board/board-todo"
 const 变更 = (id: string, 种类: string, 金额: number) => ({
   id, projectId: id, 客户: "编造客户", 项目: `编造项目${id}`, 链: "#", 金额, 币种: "CNY", 原金额: 880000, 原币种: "CNY", 提人: "销售甲", 天: 0, 看到的: "待审" as never, 能办: true, 自己提: false, 种类,
 });
-const 画待办 = (合同: ReturnType<typeof 变更>[]) => renderToStaticMarkup(createElement(Todo, { 数据: { 放行: [], 底价: [], 到账: [], 退款: [], 合同, 开票: [], 取消: [], 结算: [], 追款人们: [] } as 财务待办数据 }));
+const 画待办 = (合同: ReturnType<typeof 变更>[]) => renderToStaticMarkup(createElement(Todo, { 数据: { 放行: [], 底价: [], 到账: [], 退款: [], 合同, 开票: [], 取消: [], 退货: [], 结算: [], 追款人们: [] } as 财务待办数据 }));
 const 钱格 = (html: string) => [...html.matchAll(/<span class="ftd-money">(.*?)<\/span>/g)].map((m) => m[1].replace(/\s/g, ""));
 
 describe("待办列表的补充协议", () => {

@@ -25,7 +25,7 @@ const plugin: Plugin = { name: "paste-auto-confirm", setup(b) {
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>window.__可选?.判定??null;", "async()=>null"));
   stub(/dashboard\/candidates$/, "export const 取候选客户们=()=>window.__候选悬?new Promise(()=>{}):window.__候选败?Promise.reject(new Error('x')):Promise.resolve(null);export const 取换人现值=async()=>null;");
   stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交次=(window.__交次||0)+1;(window.__交过=window.__交过||[]).push(p.kind);window.__选项=o;if(window.__慢){await new Promise(r=>setTimeout(r,window.__慢))}if(window.__败){return{ok:false,error:'没写进去'}};return{ok:true,message:'ok',撤销:{kind:'add_followup',customerId:'c1',id:'f1'}}};export const undoProposal=async()=>({ok:true,全退:true});export const 记AI有用=async()=>({ok:true});");
-  stub(/card-scan\/originals$/, "export const 图的分类=()=>null,有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
+  stub(/card-scan\/originals$/, "export const 有名片原图=()=>false,取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{},图的分类=()=>undefined;");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
   stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
@@ -44,7 +44,7 @@ beforeAll(async () => {
     const root=createRoot(document.getElementById('root'));
     const 卡=(id)=>({id,kind:'add_followup',customerId:'c1',customerName:'某某贸易有限公司',reason:'x',...(window.__号?{卡号:window.__号}:{}),type:'PHONE',title:'',content:'电话聊了报价',occurredAt:new Date().toISOString()});
     const 包=(x)=><ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className="cli-col">{x}</div></BusinessProvider></App></ConfigProvider>;
-    window.__render=(自动=true)=>root.render(包(<ProposalCard proposal={卡('p1')} 记号="home:t1:p1" 自动确认={自动}/>));
+    window.__render=(自动=true)=>root.render(包(<ProposalCard proposal={{...卡('p1'),...(window.__记过?{记过:window.__记过}:{})}} 记号="home:t1:p1" 自动确认={自动}/>));
     window.__批=()=>root.render(包(<ProposalBatch proposals={[卡('p1'),卡('p2')]} 记号前缀="home:t2"/>));
     const 待办=(id)=>({id,kind:'add_plan',customerId:'c1',customerName:'某某贸易有限公司',reason:'x',subject:'回访',plannedAt:new Date(946861200000).toISOString(),method:'电话'});
     window.__批直写=()=>root.render(包(<ProposalBatch proposals={[待办('p0'),卡('p1')]} 记号前缀="home:t3" 自动确认卡id="p1"/>));
@@ -203,3 +203,16 @@ it("卡上带服务端发的编号时，确认把它当「卡号」交回", asyn
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 30_000);
+
+it("带「已经记过」的卡：直写开着也不自动确认，留给人点（T-1431）", async () => {
+  const { page, errors } = await open(一个项目, { __记过: "这段 10:00 已经记过，再点会再记一条" });
+  try {
+    await 渲(page);
+    await page.getByTestId("chat-seen").waitFor(); await 等一下(page);
+    expect(await 次(page)).toBe(0);
+    await page.locator(".prop-ok").click();
+    await page.getByRole("button", { name: "撤销" }).waitFor();
+    expect(await 次(page)).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

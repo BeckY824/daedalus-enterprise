@@ -17,6 +17,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { useBusiness } from "@/lib/business-client";
 import type { 离职待交接, 交接客户, 交接项目, 等确认 } from "@/lib/enterprise/offboard-handover";
 import * as 成员动作 from "../../settings/actions"; import { 停用录音后果 } from "@/lib/enterprise/rec-pending-words"; import { 停用转让后果 } from "@/lib/enterprise/offboard-void-words";
+import { 停用清点 } from "../../settings/member-status-actions";
 import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
 import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均, 交接前留别线 } from "./actions";
 import { useAvgStay } from "./useAvgStay";
@@ -519,7 +520,7 @@ function OffboardReport({ 下属 }: { 下属: 人[] }) {
         <WhyOff why={!谁 && "先选要办离职的成员"}><Button
           danger
           disabled={!谁}
-          onClick={async () => { const 清 = await 成员动作.停用清点(谁).catch(() => null); const 录音 = 清?.ok ? 清.录音 : 0; void 问后果({
+          onClick={async () => { const 清 = await 停用清点(谁).catch(() => null); const 录音 = 清?.ok ? 清.录音 : 0; void 问后果({
             题: `停用成员「${名}」`,
             后果: [
               { 标: "登不了", 级: "警", 话: "停用后 TA 登录不了" },

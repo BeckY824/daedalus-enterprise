@@ -190,7 +190,7 @@ describe("作废合同原因手填", () => {
 describe("转让原因手填", () => {
   // 客户是内贸线，接手人要同线才转得过去
   beforeEach(async () => { await prisma.entMember.update({ where: { userId: 别的销售.id }, data: { line: "内贸" } }); 忘掉企业版范围(); });
-  // 负责人本人转 = 申请移交：不问「直转说明」，只看可不写的转让原因
+  // 负责人本人转 = 申请移交：不问「直转说明」，只看转让原因
   const 转 = (原因: string | null) => 以(销售, () => assignSalesOwner([客户甲], 别的销售.id, 原因));
   it("开关开着：写了但不够字拒；够了记进操作记录、登待归纳", async () => {
     await 开填写();
@@ -198,9 +198,9 @@ describe("转让原因手填", () => {
     expect(await 转(长句)).toMatchObject({ ok: true });
     await 核日志原因("转让", 客户甲, "assign");
   });
-  it("开关开着：不写照样能转，不登类别行", async () => {
+  it("开关开着：不写拒，不登类别行（E-1603 转客户必填）", async () => {
     await 开填写();
-    expect(await 转(null)).toMatchObject({ ok: true });
+    expect(await 转(null)).toMatchObject({ ok: false });
     expect(await 日志行("转让")).toHaveLength(0);
   });
   it("开关关着：只认字典里的项，不登类别行", async () => {

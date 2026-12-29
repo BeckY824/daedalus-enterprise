@@ -170,7 +170,7 @@ describe("清理一轮", () => {
     expect(fs.existsSync(dir)).toBe(true);
   });
 
-  it("草稿：满 6 天提醒一次（不顶 updatedAt、不重发），满 7 天自动删、删文件、通知、留痕记「系统」；上传中按最后一次动算", async () => {
+  it("[P-教练-33] 草稿：满 6 天提醒一次（不顶 updatedAt、不重发），满 7 天自动删、删文件、通知、留痕记「系统」；上传中按最后一次动算", async () => {
     await 开关(true);
     const 现在 = Date.now();
     const 提 = await 一条({ status: "待确认", endedAt: new Date(现在 - 6 * 天 - 60_000) });
@@ -208,7 +208,7 @@ describe("清理一轮", () => {
     expect(await 通知们(人.教练)).toHaveLength(3);
   });
 
-  it("T-0871：没提醒过的不直接删——先提醒（通知写再留一天的时刻），满一天才删；差 1 毫秒不删", async () => {
+  it("[P-教练-33] T-0871：没提醒过的不直接删——先提醒（通知写再留一天的时刻），满一天才删；差 1 毫秒不删", async () => {
     await 开关(true);
     const 现在 = 定钟;
     const x = await 一条({ status: "待提交", endedAt: new Date(现在 - 9 * 天) }); // 服务停过几天：早过了 7 天，一次没提醒
@@ -254,7 +254,7 @@ describe("清理一轮", () => {
     expect(await 清理一轮({ 现在: 新起 + 7 * 天 })).toMatchObject({ 提醒: 0, 到期: 1 });
   });
 
-  it("没发出的：项目在公海 / 进了回收站 → 自动删 + 通知；录的人停用 → 删、不通知；已发出不动", async () => {
+  it("[P-教练-33] 没发出的：项目在公海 / 进了回收站 → 自动删 + 通知；录的人停用 → 删、不通知；已发出不动", async () => {
     await 开关(true);
     const 公海项目 = (await raw.project.create({ data: { name: "公海项目", customerId: 客户, ownerId: 人.甲, creatorId: 人.甲, phase: "线索", node: "线索验证", pooledAt: new Date() } })).id;
     const 回收项目 = (await raw.project.create({ data: { name: "回收项目", customerId: 客户, ownerId: 人.甲, creatorId: 人.甲, phase: "线索", node: "线索验证", deletedAt: new Date() } })).id;

@@ -1,7 +1,7 @@
 /**
  * 企业版提成比例按人单设（10-28 用户「以销售个人为单位」）。Setting entCommissionRatesByUser 存 JSON，不加字段、不加迁移。
  * 钉的是：取比例的顺序 = 负责人自己单设的 → 他业务线那一套 → 默认 2% / 30%，单设一项另一项跟业务线；
- * 读写都规整（坏的、负的、超 100、三位小数那项不算）；离职（停用）的人的单设不算；只有总管理能改（11-01 起只认业务角色），改了进操作记录；
+ * 读写都规整（坏的、负的、超 100、三位小数那项不算）；离职（停用）的人的单设照样算（T-1479 改口径）；只有总管理能改（11-01 起只认业务角色），改了进操作记录；
  * 只交改了的人、别人原样；算提成、项目提成卡、赢单固定三处一个顺序；开关关着照旧。
  */
 import { 金额 } from "@/lib/currency";
@@ -23,6 +23,7 @@ import { resetDb } from "./reset";
 import { 存项目底价, 改提成比例, 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
 import { 读项目提成, 读按人提成比例, 节点变了的提成 } from "@/lib/project/commission-db";
 import { 改节点 } from "@/lib/project/db";
+import { 读按人提成数据 } from "@/lib/project/commission-formula-settings";
 import { 规整按人提成比例, 按人提成比例问题, 取提成比例, 默认提成比例, 算提成 } from "@/lib/project/commission";
 import { 读组织 } from "@/lib/enterprise/org";
 import { invalidateSettingsCache } from "@/lib/settings";
@@ -115,10 +116,6 @@ describe("纯函数", () => {
     })).toEqual({ a: { 底价比例: 5 }, c: { 溢价比例: 20 }, f: { 底价比例: 0, 溢价比例: 100 } });
   });
 
-  it("规整给了在职：不在职的人整条不算", () => {
-    expect(规整按人提成比例({ a: { 底价比例: 5 }, 走了: { 底价比例: 6 } }, (uid) => uid === "a")).toEqual({ a: { 底价比例: 5 } });
-  });
-
   it("交上来的检查：null = 跟业务线可以；超范围、三位小数报是谁；格式不对拦", () => {
     expect(按人提成比例问题({ a: { 底价比例: null, 溢价比例: 12.5 } })).toBeNull();
     expect(按人提成比例问题({ a: { 底价比例: 101, 溢价比例: null } }, () => "乙")).toBe("乙：底价提成比例要在 0% 到 100% 之间");
@@ -185,28 +182,46 @@ describe("三处一个顺序：项目提成卡、算提成、赢单固定", () =
 });
 
 describe("离职（停用）的人", () => {
-  it("单设还在库里但不算：卡片、赢单固定都按业务线（默认 2% / 30%）；读出来也没有他", async () => {
+  it("设置名单：停用的只列单设过的，标停用、排最后（T-1483）", async () => {
+    await 改按人提成比例({ [乙]: { 底价比例: 1 } });
+    await prisma.user.updateMany({ where: { id: { in: [乙, 丙] } }, data: { active: false } });
+    invalidateSettingsCache();
+    const users = await prisma.user.findMany({ orderBy: { createdAt: "asc" } });
+    const boss = users.find((u) => u.role === "ADMIN" && u.active)!;
+    const { 人们 } = await 读按人提成数据(boss, await 读组织(), users);
+    expect(人们.at(-1)).toMatchObject({ id: 乙, 停用: true });
+    expect(人们.filter((u) => u.停用).map((u) => u.id)).toEqual([乙]);
+    expect(人们.some((u) => u.id === 丙)).toBe(false);
+  });
+
+  // T-1479 改旧口径：原来停用后退回业务线
+  it("单设照样算：卡片、赢单固定都按本人的；读出来也有他", async () => {
     await 改按人提成比例({ [乙]: { 底价比例: 1, 溢价比例: 10 } });
     await prisma.user.update({ where: { id: 乙 }, data: { active: false } });
     invalidateSettingsCache();
     expect(await 存的()).toEqual({ [乙]: { 底价比例: 1, 溢价比例: 10 } });
-    expect(await 读按人提成比例(await 读组织())).toEqual({});
+    expect(await 读按人提成比例()).toEqual({ [乙]: { 底价比例: 1, 溢价比例: 10 } });
     const t = (await 卡())!;
-    expect([t.比例, t.单设, t.预估?.合计]).toEqual([默认提成比例, null, 8000]);
+    expect([t.比例, t.单设, t.预估?.合计]).toEqual([{ 底价比例: 1, 溢价比例: 10 }, "全部", 3000]);
     // 停用的人没有业务角色，自己推不了节点（11-01）；这里直接走赢单那一步的提成挂钩
     await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "商机", node: "首款支付" }, { phase: "订单", node: "生产备货" }, { id: 乙 }));
-    expect(await 固定()).toMatchObject({ fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 8000 });
+    expect(await 固定()).toMatchObject({ fixedRateBase: 1, fixedRatePremium: 10, fixedTotal: 3000 });
   });
 
-  it("给不在组织里的人单设：拦，不写；去掉他的单设可以", async () => {
+  it("停用且单设过的能改、能清（T-1483）；清掉后、没这个人单设：拦，不写", async () => {
     await 改按人提成比例({ [乙]: { 底价比例: 1, 溢价比例: 10 } });
     await prisma.user.update({ where: { id: 乙 }, data: { active: false } });
-    expect(await 改按人提成比例({ [乙]: { 底价比例: 5, 溢价比例: null } })).toMatchObject({ ok: false, error: expect.stringContaining("不在组织里") });
+    // T-1483 改旧口径：原来停用后只能清、不能改
+    expect(await 改按人提成比例({ [乙]: { 底价比例: 5, 溢价比例: null } })).toEqual({ ok: true, 变了: true });
     expect(await 改按人提成比例({ 没这个人: { 底价比例: 5, 溢价比例: null } })).toMatchObject({ ok: false, error: expect.stringContaining("不在组织里") });
-    expect(await 存的()).toEqual({ [乙]: { 底价比例: 1, 溢价比例: 10 } });
-    expect(await 改按人提成比例({ [乙]: { 底价比例: null, 溢价比例: null } })).toEqual({ ok: true, 变了: true });
-    expect(await 存的()).toEqual({});
-    expect((await 记录()).at(-1)?.summary).toBe("按人提成比例：乙 底价 1% → 跟业务线，溢价 10% → 跟业务线");
+    expect(await 存的()).toEqual({ [乙]: { 底价比例: 5 } });
+    // 别人的保存不冲掉没列出 / 没交的停用同事
+    expect(await 改按人提成比例({ [丙]: { 底价比例: 2 } })).toEqual({ ok: true, 变了: true });
+    expect(await 存的()).toEqual({ [乙]: { 底价比例: 5 }, [丙]: { 底价比例: 2 } });
+    expect(await 改按人提成比例({ [乙]: { 底价比例: null } })).toEqual({ ok: true, 变了: true });
+    expect(await 存的()).toEqual({ [丙]: { 底价比例: 2 } });
+    expect((await 记录()).at(-1)?.summary).toBe("按人提成比例：乙 底价 5% → 跟业务线");
+    expect(await 改按人提成比例({ [乙]: { 底价比例: 3 } })).toMatchObject({ ok: false, error: expect.stringContaining("不在组织里") });
   });
 });
 

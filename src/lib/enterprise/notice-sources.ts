@@ -9,7 +9,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { notify, type 通知 } from "./notify";
-import { 记或发, 列项, 简种, type 汇总种 } from "./digest-round";
+import { 按能开发, 没负责人找 } from "./notice-open"; import { 记或发, 列项, 简种, type 汇总种 } from "./digest-round";
 import { 离职段 } from "./handover-db";
 import { 这条记了补位 } from "./invalid-makeup";
 import { 验证标题, 补验证待办 } from "./notice-verify-owner";
@@ -450,14 +450,14 @@ export async function 验证待办通知(me: 人, projectId: string): Promise<vo
       where: { userId: { in: 收 }, kind: "线索验证", readAt: null, dedupeKey: { startsWith: 前缀 } },
       select: { userId: true },
     })).map((n) => n.userId));
-    await notify(收.filter((id) => id !== me.id && !没读的.has(id)), {
+    await 按能开发(收.filter((id) => id !== me.id && !没读的.has(id)), {
       kind: "线索验证",
       title: 验证标题[步](p.name),
       body: `${me.name} 刚处理了这条线索${说明 ? `：${说明}` : "。"}`,
       // 复核、终判的人多半打不开销售的项目详情：去项目页顶上的「待复核的线索」
       link: 销售步 ? `/projects/${p.id}` : "/projects",
       key: `verify:${projectId}:${步}:${v.updatedAt.getTime()}`,
-    });
+    }, (await prisma.user.findUnique({ where: { id: p.ownerId }, select: { id: true, name: true } })) ?? 没负责人找);
   });
 }
 
@@ -557,18 +557,18 @@ export async function 卡点发布通知(me: 人, code: string | undefined): Pro
     const [b, org] = await 看全部(() => Promise.all([
       prisma.entBlocker.findUnique({
         where: { code },
-        select: { code: true, projectId: true, title: true, type: true, description: true, reasons: 原因名带, project: { select: { name: true, ownerId: true } } },
+        select: { code: true, projectId: true, title: true, type: true, description: true, reasons: 原因名带, project: { select: { name: true, ownerId: true, pooledAt: true, awaitAssignAt: true } } },
       }),
       读组织(),
     ]));
     if (!b) return;
-    await notify(负责人和上级(org, b.project.ownerId, me.id), {
+    // 公海、待分配项目上的负责人只是占着的人，不叫人去找他
+    const 负责人 = b.project.pooledAt || b.project.awaitAssignAt ? null : await prisma.user.findUnique({ where: { id: b.project.ownerId }, select: { name: true } });
+    await 按能开发(负责人和上级(org, b.project.ownerId, me.id), {
       kind: "卡点",
-      title: `${me.name} 发布了卡点 ${b.code}`,
-      body: `项目「${b.project.name}」· ${通知卡点名(b).slice(0, 200)}`,
-      link: `/projects/${b.projectId}`,
-      key: `blocker-new:${b.code}`,
-    });
+      title: `${me.name} 发布了卡点 ${b.code}`, body: `项目「${b.project.name}」· ${通知卡点名(b).slice(0, 200)}`,
+      link: `/projects/${b.projectId}`, key: `blocker-new:${b.code}`,
+    }, 负责人 ? { id: b.project.ownerId, name: 负责人.name } : 没负责人找);
   });
 }
 
@@ -704,7 +704,7 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
 }
 
 /**
- * 离职的人恢复启用，他所有没确认的离职交接都撤回了（settings/actions.ts reactivateUser）：每位接手人合成一条
+ * 离职的人恢复启用，他所有没确认的离职交接都撤回了（settings/member-status-actions.ts reactivateUser）：每位接手人合成一条
  * 「X 已恢复启用，交给你的 N 笔交接已撤回」，不逐笔发；他们那几条「等你确认」标已读。点的人自己是接手人的不发
  */
 export async function 恢复启用撤回交接通知(me: 人, 回来的: string, 撤了: readonly { id: string; toUserId: string }[]): Promise<void> {

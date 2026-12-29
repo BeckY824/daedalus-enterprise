@@ -132,9 +132,13 @@ export async function 服务器认(
 
 /**
  * 请服务器上的模型整理一张（app/api/mobile/scan/ai）。只传认出的文字行，不传照片。
- * 回的是模型的原样回答（调用方用 验AI回答 再验一遍）；不给用、超时（默认 9 秒，服务器那头 8 秒）、出错一律 null
+ * 回的是模型的原样回答（调用方用 验AI回答 再验一遍）；不给用、超时（默认 22 秒，服务器那头 8 秒、企业版 20 秒）、出错一律 null
  */
+let 没整理因: "没答上来" | "太快" | "" = "";
+/** 上一次 服务器整理 回 null 是为什么："没答上来" = 真去问了、超时或回的不能用；没配模型、断网、不给用都是 ""（再传一次也没用） */
+export const 没整理的原因 = () => 没整理因;
 export async function 服务器整理(行们: 名片行[], 行业们: readonly string[], 设: { 抓?: typeof fetch; 毫秒?: number } = {}): Promise<unknown> {
+  没整理因 = "";
   if (!有身份() || 不整理 || (typeof navigator !== "undefined" && navigator.onLine === false)) return null;
   try {
     const r = await (设.抓 ?? fetch)("/api/mobile/scan/ai", {
@@ -142,12 +146,15 @@ export async function 服务器整理(行们: 名片行[], 行业们: readonly s
       headers: { ...认证头(), "Content-Type": "application/json" },
       body: JSON.stringify({ 行们, 行业们 }),
       cache: "no-store",
-      signal: AbortSignal.timeout(设.毫秒 ?? 9_000),
+      signal: AbortSignal.timeout(设.毫秒 ?? 22_000),
     });
     if (不给用(r.status)) { 不整理 = true; return null; }
-    if (!r.ok) return null;
-    return ((await r.json()) as { 答?: unknown }).答 ?? null;
-  } catch {
+    if (!r.ok) { 没整理因 = r.status === 429 ? "太快" : "没答上来"; return null; }
+    const 答 = ((await r.json()) as { 答?: unknown }).答 ?? null;
+    if (!答) 没整理因 = "没答上来";
+    return 答;
+  } catch (e) {
+    if (e instanceof Error && e.name === "TimeoutError") 没整理因 = "没答上来";
     return null;
   }
 }

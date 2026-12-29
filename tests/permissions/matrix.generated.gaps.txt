@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 31 个，库函数 / 动作辅助文件 166 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 31 个，库函数 / 动作辅助文件 167 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -32,6 +32,7 @@
     src/app/(app)/skill-score/page.tsx
     src/app/page.tsx
   库函数文件：
+    src/lib/agent/autofilled-note.ts
     src/lib/agent/coach-people.ts
     src/lib/agent/commission-unfixed.ts
     src/lib/agent/find-name.ts
@@ -122,6 +123,7 @@
     src/lib/enterprise/repeat-inquiry-v1-board.ts
     src/lib/enterprise/repeat-inquiry.ts
     src/lib/enterprise/reply-overdue.ts
+    src/lib/enterprise/role-change-holdings.ts
     src/lib/enterprise/rules-table.ts
     src/lib/enterprise/same-number-collab.ts
     src/lib/enterprise/scheduled-assign.ts
@@ -151,7 +153,6 @@
     src/lib/project/commission-db.ts
     src/lib/project/commission-formula-db.ts
     src/lib/project/commission-offline.ts
-    src/lib/project/commission.ts
     src/lib/project/customer-list-projects.ts
     src/lib/project/customer-new-data.ts
     src/lib/project/db.ts

@@ -74,7 +74,7 @@ export default function TransferBox({
   作废天数: number;
   /** 字典「转让原因」；空 = 不问原因 */
   原因选项: readonly string[];
-  /** 原因填写开着（T-1041）：原因直接写（仍可不写），带门槛；没给 = 照旧点选 */
+  /** 原因填写开着（T-1041）：原因直接写（必填），带门槛；没给 = 照旧点选 */
   门槛?: 原因门槛;
   草稿键?: string;
   取预览: (接手人: string) => Promise<转走项目预览 | null | undefined>;
@@ -94,7 +94,7 @@ export default function TransferBox({
 }) {
   const [谁, set谁] = useState<string | undefined>();
   const [预览, set预览] = useState<{ 谁: string; 说: ReturnType<typeof 转走项目说法>; 原?: 转走项目预览 | null; 没取到?: boolean } | null>(null);
-  /** 12-22 逐项选：同事在推的项目各选保留 / 随转，默认全保留；上级直接转必填的原因和可不写那格是同一个 写（T-1102：换框字不丢） */
+  /** 12-22 逐项选：同事在推的项目各选保留 / 随转，默认全保留；上级直接转必填的原因和选人前那格是同一个 写（T-1102：换框字不丢） */
   const [逐项, set逐项] = useState<逐项选择>({});
   const [选, set选] = useState<string | null>(null);
   const [写, set写] = useState("");
@@ -149,7 +149,7 @@ export default function TransferBox({
   const 说明预览: 转走项目预览 | null | undefined = 没取到 ? { 项目数: 0, 项目: [], 要说明: true } : 预览?.原;
   const 最近话 = 最近 ? `你看得到的最近跟进 ${smartTime(最近.occurredAt)} ${最近.ownerName}：${(最近.content.trim() || 最近.title).split("\n")[0]}` : null;
   const 重复次数 = !自动中 && 预览 && 预览.谁 === 谁 ? 预览.原?.重复咨询 : undefined;
-  const 手填缺 = 门槛 && !要说明 && 规整手填原因(写) ? 手填原因缺话(写, 门槛, "转让") : null;
+  const 手填缺 = 门槛 ? 手填原因缺话(写, 门槛, "转让") : null;
   const 原因齐 = 门槛 ? !手填缺 : !选 || 选 !== 其他项 || hasVisibleText(写);
   /** 接手人选好了、预览没回来：原因区只显示加载态，预览说了算是单选还是必填输入框（已选 / 已填的留着） */
   const 等预览 = !自动中 && !!谁 && !(!!预览 && 预览.谁 === 谁);
@@ -313,7 +313,7 @@ export default function TransferBox({
           {要说明 && (
             <div className="cd-transfer-row">
               <span className="cd-transfer-k">原因</span>
-              <div className="cd-transfer-v">{稿.提示}<说明框 预览={最近话 && 说明预览 ? { ...说明预览, 最近跟进: undefined } : 说明预览} 值={写} 改={(v) => { set写(v); set错(""); }} 忙={忙} onEnter={() => void 发()} /></div>
+              <div className="cd-transfer-v">{稿.提示}<说明框 缺={手填缺} 预览={最近话 && 说明预览 ? { ...说明预览, 最近跟进: undefined } : 说明预览} 值={写} 改={(v) => { set写(v); set错(""); }} 忙={忙} onEnter={() => void 发()} /></div>
             </div>
           )}
           {!自动中 && 谁 && 预览 && 预览.谁 === 谁 && !预览.原?.要说明 && !预览.没取到 && 要申请 && (
@@ -334,7 +334,7 @@ export default function TransferBox({
               <div className="cd-transfer-v">
                 {稿.提示}
                 <ReasonWrite 写={写} disabled={忙} on写={(v) => { set写(v); set错(""); }}
-                  填写={{ 叫: "转让原因（可不写）", 门槛, 来源: "转让", 可不写: true, 提示: `可不写；要写就写清为什么转，至少 ${门槛.字} 个字`, 草稿键: null /* 草稿由本框的 useFormDraft 留（稿），这里不另存 */ }} />
+                  填写={{ 叫: "转让原因（必填）", 门槛, 来源: "转让", 提示: `写清为什么转，至少 ${门槛.字} 个字`, 草稿键: null /* 草稿由本框的 useFormDraft 留（稿），这里不另存 */ }} />
               </div>
             </div>
           )}

@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "ent-pool-claim-sales", setup(b) { 时间线动�
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新??0)+1},push(u){(window.__跳=window.__跳??[]).push(u)},replace(){}});export const usePathname=()=>'/customers';");
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
-  stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return window.__回??{ok:true,customerId:'c1',projectId:'p1'}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return window.__回只客户??{ok:true,customerId:'c2',projectId:null}};export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async(id)=>({ok:true,能记:true,phase:'线索',要下一步:true});");
+  stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return window.__回??{ok:true,customerId:'c1',projectId:'p1'}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return window.__回只客户??{ok:true,customerId:'c2',projectId:null}};export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async(id)=>{await window.__版挡;return {ok:true,能记:true,phase:'线索',要下一步:true,下一步版:window.__版}};");
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async(w)=>{(window.__调||=[]).push(['搜客户',w]);return [{id:'c9',name:'华东展具',附注:'138****5678'}]};");
   stub(/same-number-actions$/, "export const 同号协同录入=async()=>({ok:true});");
@@ -23,7 +23,7 @@ const plugin: Plugin = { name: "ent-pool-claim-sales", setup(b) { 时间线动�
   stub(/(^|\/)number-actions$/, 补全动作桩("src/app/(app)/customers/number-actions.ts", "export const 向导查号码=async(t,v)=>(await window.__查停,v==='13800000003'?{ok:true,状态:'首次录入',提示:'',值:v,撞:null,归属地:null}:{ok:true,状态:window.__我的?'我的通讯录已有':'公海待捞',提示:'这个号码的客户在公海',值:v,撞:{id:'c7',name:'示例贸易',school:null,salesOwnerName:'无负责人',createdAt:null},归属地:null,...(window.__我的?{}:{销售可领:'c7'})});export const 查号码=向导查号码;export const 向导查客户名=async()=>({ok:true,撞:null});export const 查客户名=向导查客户名;"));
   // __领回 换领取的返回；__领抛 = 断网（值 'done' = 服务端其实领成了）
   stub(/(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", "export const 领取=async(...a)=>{(window.__调||=[]).push(['领取',...a]);await new Promise(r=>setTimeout(r,window.__领慢??200));if(window.__领抛){if(window.__领抛==='done')window.__我的=true;window.__领抛=null;throw new Error('网络断了')}return window.__领回??{ok:true,updated:1}};"));
-  stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "const 认=(x)=>{const 上=(window.__号||={})[x.提交号];if(!上)return null;const {提交号,照建,要传附件,...容}=x;return 上.容===JSON.stringify(容)?{ok:true,projectId:上.id,已认回:true}:{ok:false,error:'刚才那次已经建好了，这次改的没存',已建好:{projectId:上.id,customerId:x.customerId}}};const 记下=(x,id)=>{const {提交号,照建,要传附件,...容}=x;(window.__号||={})[提交号]={id,容:JSON.stringify(容)}};export const 领取并保存=async(x)=>{(window.__调||=[]).push(['领取并保存',x]);await new Promise(r=>setTimeout(r,window.__领慢??200));const 旧=认(x);if(旧)return 旧.ok?{...旧,customerId:x.customerId,客户名:'示例贸易'}:旧;if(window.__建抛){window.__建抛=false;throw new Error('网络断了')}const e=window.__并回;if(e){window.__并回=null;return e}const 库=window.__库||=[];const id='np'+(9+库.length);库.push({id,name:x.项目?.name??'',at:0});记下(x,id);if(window.__丢回包){window.__丢回包=false;throw new Error('网络断了')}return {ok:true,projectId:id,customerId:x.customerId,客户名:'示例贸易',followUpId:'f1'}};export const 记项目沟通一次=async(号,pid,input,a,b,c)=>{(window.__调||=[]).push(['记项目沟通一次',号,pid,input]);if(window.__记挡){window.__记挡=false;return {ok:false,error:'刚才那次已建好，这次改的没存',已建好:{projectId:'p7',customerId:'c7'}}}return {ok:true,followUpId:'f2'}};export const 给客户建项目=async(x)=>{(window.__调||=[]).push(['给客户建项目',x]);const 旧=认(x);if(旧)return 旧;if(window.__建抛){window.__建抛=false;throw new Error('网络断了')}const r=window.__建回;window.__建回=null;if(r)return r;const 库=window.__库||=[];const 同=库.filter(p=>p.name===x.项目.name).at(-1);if(x.照建===false&&同)return {ok:false,同名项目:true,error:'已有同名项目：'+同.name+'。还要建就再点一次',同名:{id:同.id,我建的:true,建了毫秒:同.at}};const id='np'+(9+库.length);库.push({id,name:x.项目.name,at:0});记下(x,id);if(window.__丢回包){window.__丢回包=false;throw new Error('网络断了')}return {ok:true,projectId:id}};export const 新项目分配数据=async()=>(await window.__分停,{分配方式们:[],默认分配方式:0,是销售:true,客户业务线:'内贸',客户区域线:null,客户有地址:false,资料:{级别:null,联系人:null,最近沟通:null,项目们:[{id:'p7',name:'在推项目'}]}});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});"));
+  stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "const 认=(x)=>{const 上=(window.__号||={})[x.提交号];if(!上)return null;const {提交号,照建,要传附件,...容}=x;return 上.容===JSON.stringify(容)?{ok:true,projectId:上.id,已认回:true}:{ok:false,error:'刚才那次已经建好了，这次改的没存',已建好:{projectId:上.id,customerId:x.customerId}}};const 记下=(x,id)=>{const {提交号,照建,要传附件,...容}=x;(window.__号||={})[提交号]={id,容:JSON.stringify(容)}};export const 领取并保存=async(x)=>{(window.__调||=[]).push(['领取并保存',x]);await new Promise(r=>setTimeout(r,window.__领慢??200));const 旧=认(x);if(旧)return 旧.ok?{...旧,customerId:x.customerId,客户名:'示例贸易'}:旧;if(window.__建抛){window.__建抛=false;throw new Error('网络断了')}const e=window.__并回;if(e){window.__并回=null;return e}const 库=window.__库||=[];const id='np'+(9+库.length);库.push({id,name:x.项目?.name??'',at:0});记下(x,id);if(window.__丢回包){window.__丢回包=false;throw new Error('网络断了')}return {ok:true,projectId:id,customerId:x.customerId,客户名:'示例贸易',followUpId:'f1'}};export const 记项目沟通一次=async(号,pid,input,a,b,c)=>{(window.__调||=[]).push(['记项目沟通一次',号,pid,input]);if(window.__记挡){window.__记挡=false;return {ok:false,error:'刚才那次已建好，这次改的没存',已建好:{projectId:'p7',customerId:'c7'}}}return {ok:true,followUpId:'f2',...window.__记回}};export const 给客户建项目=async(x)=>{(window.__调||=[]).push(['给客户建项目',x]);const 旧=认(x);if(旧)return 旧;if(window.__建抛){window.__建抛=false;throw new Error('网络断了')}const r=window.__建回;window.__建回=null;if(r)return r;const 库=window.__库||=[];const 同=库.filter(p=>p.name===x.项目.name).at(-1);if(x.照建===false&&同)return {ok:false,同名项目:true,error:'已有同名项目：'+同.name+'。还要建就再点一次',同名:{id:同.id,我建的:true,建了毫秒:同.at}};const id='np'+(9+库.length);库.push({id,name:x.项目.name,at:0});记下(x,id);if(window.__丢回包){window.__丢回包=false;throw new Error('网络断了')}return {ok:true,projectId:id}};export const 新项目分配数据=async()=>(await window.__分停,{分配方式们:[],默认分配方式:0,是销售:true,客户业务线:'内贸',客户区域线:null,客户有地址:false,资料:{级别:null,联系人:null,最近沟通:null,项目们:[{id:'p7',name:'在推项目'}]}});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});"));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -354,5 +354,26 @@ it("390：节头一行；没存成，主键不顶到弹窗右边", async () => {
     const 键右 = await 框.locator(".cr-foot button.ant-btn-primary").evaluate((b) => b.getBoundingClientRect().right);
     const 脚右 = await 框.locator(".cr-foot").evaluate((f) => f.getBoundingClientRect().right - parseFloat(getComputedStyle(f).paddingRight));
     expect(键右).toBeLessThanOrEqual(脚右 + 0.5);
+  } finally { await page.close(); }
+});
+
+it("只记到现有项目，版还没取回来就点保存：等它回来再带上；撞上同事改过的那句显示出来（T-1472）", async () => {
+  const { page, 框 } = await 开({ __我的: true });
+  try {
+    await page.evaluate(() => {
+      const w = window as unknown as Record<string, unknown>;
+      w.__版挡 = new Promise<void>((r) => { w.__放版 = r; });
+      w.__版 = "版甲";
+      w.__记回 = { 撞上话: "项目下一步刚被 同事 改过" };
+    });
+    await 框.getByRole("button", { name: "只记到现有项目" }).click();
+    await 框.getByLabel("沟通内容").fill("电话回访");
+    await 框.getByLabel("下一步计划").fill("发报价单");
+    await 键(框, "只记这次沟通").click();
+    expect(await 调(page, "记项目沟通一次")).toHaveLength(0);
+    await page.evaluate(() => (window as unknown as { __放版: () => void }).__放版());
+    await page.getByText("项目下一步刚被 同事 改过").first().waitFor();
+    const [[, , , 交]] = await 调(page, "记项目沟通一次");
+    expect(交).toMatchObject({ 下一步版: "版甲" });
   } finally { await page.close(); }
 });

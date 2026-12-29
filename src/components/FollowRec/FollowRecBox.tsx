@@ -102,7 +102,7 @@ async function 保存已传(d: 录音给界面, 账号: string, 项目: string, 
   } finally { 放(); }
 }
 
-export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id, 选录音, 内容, 填, 纪要, 带 }: {
+export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id, 选录音, 内容, 填, 纪要, 带, 选到 }: {
   projectId: string | null; 项目名: string;
   /** 这个表单上录不了的原因（贴纪要也一起灰） */
   不能录?: string | null;
@@ -110,6 +110,8 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
   填: (文: string) => void;
   /** useFollowRec 的 纪要：贴的原文，跟着这一条沟通走 */
   纪要: 贴的原文;
+  /** 选中的录音变了（T-1427：发生时间默认录音那一刻） */
+  选到?: (d: 录音给界面 | null) => void;
   /** useFollowRec 的 带：选中的录音是草稿带回来的，要核还在不在 */
   带?: 带回录音;
 }) {
@@ -149,6 +151,7 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
   }, [在整理, 读, 刷]);
 
   const 选中 = 草稿们.find((d) => d.id === 录音id);
+  useEffect(() => { 选到?.(选中 ?? null); }, [选中?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const { 错: 存错, 弃: 弃存 } = useDraftSave(选中 ? 录音id : undefined, 内容, 选中?.确认?.要点);
   // 选中的（点「填进下面」，或从通知进来的）：草稿一读到就填一次
   const 填r = useRef(填);

@@ -1,4 +1,5 @@
 import dayjs from "dayjs";
+import { 带卡记号 } from "@/lib/enterprise/ai-card-once";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
@@ -27,7 +28,8 @@ export async function 记回访计划(me: SessionUser, p: { customerId: string; 
   if (!时间?.at) return { ok: false, error: "计划时间格式不正确" };
   const 头 = 售后回访主题(项.name), 事 = p.subject.trim();
   if (!事) return { ok: false, error: "请填写跟进主题" };
-  const 行 = await prisma.followPlan.create({ data: { subject: 事.startsWith(头) ? 事 : `${头} · ${事}`, plannedAt: 时间.at, plannedOn: 时间.on, plannedHasTime: 时间.hasTime, method: p.method, customerId: p.customerId, ownerId: me.id, afterSaleProjectId: 项目id } });
+  const 定于 = 时间.at;
+  const 行 = await 带卡记号(me.id, (db) => db.followPlan.create({ data: { subject: 事.startsWith(头) ? 事 : `${头} · ${事}`, plannedAt: 定于, plannedOn: 时间.on, plannedHasTime: 时间.hasTime, method: p.method, customerId: p.customerId, ownerId: me.id, afterSaleProjectId: 项目id } }), (r) => ({ 记录: r.id, 客户: p.customerId, 项目: 项目id, 种类: "计划" }));
   await recordAudit({ user: me, action: "create", entity: "FollowPlan", entityId: 行.id, summary: `给${全称或显名(项.customer)}排了跟进计划（${dayjs(行.plannedAt).format("YYYY-MM-DD")} ${行.method}·${行.subject}）` });
   return { ok: true };
 }

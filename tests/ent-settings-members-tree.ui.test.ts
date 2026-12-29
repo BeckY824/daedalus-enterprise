@@ -387,3 +387,21 @@ describe("窄屏", () => {
     });
   }
 });
+
+describe("批量里改到名下还有东西的人（T-1503）", () => {
+  it("说清是谁、有什么、去哪改，不说成改自己的", async () => {
+    const { page, errors } = await 开();
+    try {
+      await page.evaluate(() => { const 话 = "销售甲名下还有 2 位客户。建议先转走再改。"; (window as unknown as { __act: (n: string) => unknown }).__act = (n) => (n === "设成员" ? { ok: false, error: "要你确认一下", 要确认: 话, 名下: { 话 } } : { ok: true }); });
+      await page.locator(".member-table tr.ant-table-row").filter({ has: page.getByRole("button", { name: "打开 销售甲 的详情" }) }).locator("input[type=checkbox]").check();
+      await 选项(page, "member.batch.dept", "外贸一组");
+      await page.getByRole("button", { name: "确定改" }).click();
+      const 条 = page.locator('.set-note[data-tone="提醒"]');
+      await 条.waitFor();
+      const t = await 条.innerText();
+      expect(t).toContain("销售甲名下还有 2 位客户。建议先转走再改。仍要改请打开他的详情");
+      expect(t).not.toContain("改自己的");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+});

@@ -37,9 +37,10 @@ beforeAll(async () => {
     const 比例={内贸:{底价比例:2,溢价比例:30},外贸:{底价比例:3,溢价比例:40},不限:{底价比例:2,溢价比例:30}};
     const 长名='欧阳超级无敌长名字销售同学（华东大区第三组）zhangsan.very.long.email@example.com';
     const 按人提成={人们:[{id:'u1',name:'张三',范围:'内贸'},{id:'u2',name:长名,范围:'外贸'},{id:'u3',name:'李四',范围:'不限'}],比例:{u1:{底价比例:5}}};
+    const 有停用={人们:[...按人提成.人们,{id:'u4',name:长名+'乙',范围:'内贸',停用:true}],比例:{u1:{底价比例:5},u4:{底价比例:7}}};
     // T-0745：配着「每人选结算口径」的那一态；换比例 = 别人存过之后页面刷新拿到的新值
     const 选口径={人们:按人提成.人们,比例:{u1:{底价比例:5},u3:{口径:'结算金额',结算金额比例:4}},开关:{每人选:true,隐底价:false}};
-    window.__render=({能改,宽,按人,财务开,选,换比例,换三套})=>root.render(<App><div style={{maxWidth:宽,padding:16}}><Settings 成员={[]} value={{角色们:[],类别们:[],组织规则:null,持有:{},企业选项:null,卡点默认:默认卡点默认,财务管理开:!!财务开,提成比例:换三套??比例,能改提成比例:能改,按人提成:按人?{...(选?{...选口径,开关:{每人选:true,隐底价:选==="隐"}}:按人提成),...(换比例?{比例:换比例}:{})}:null,挡:{字典:null,持有上限:null,节点时限:null,必填字段:null,阶段规则:null}}}/></div></App>);
+    window.__render=({能改,宽,按人,财务开,选,换比例,换三套,停,停设})=>root.render(<App><div style={{maxWidth:宽,padding:16}}><Settings 成员={[]} value={{角色们:[],类别们:[],组织规则:null,持有:{},企业选项:null,卡点默认:默认卡点默认,财务管理开:!!财务开,提成比例:换三套??比例,能改提成比例:能改,按人提成:停?(停设?{...有停用,开关:{每人选:true,隐底价:false},比例:{...有停用.比例,u4:停设}}:有停用):按人?{...(选?{...选口径,开关:{每人选:true,隐底价:选==="隐"}}:按人提成),...(换比例?{比例:换比例}:{})}:null,挡:{字典:null,持有上限:null,节点时限:null,必填字段:null,阶段规则:null}}}/></div></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -510,6 +511,38 @@ it("已单设人数：清掉某人的单设，存完当场减 1", async () => {
   const { page, errors, 见 } = await 改后数("张三", "");
   try {
     expect(await 见()).toEqual(["1", "0"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([["结算金额", { 口径: "结算金额", 结算金额比例: 4 }], ["公式", { 口径: "公式" }]] as const)("停用同事是%s口径：说明写先换口径，不写清掉就行（T-1483）", async (_n, 设) => {
+  const { page, errors, 按人卡 } = await open(true, 1280, "none", true);
+  try {
+    await page.evaluate((x) => (window as unknown as { __render: (x: unknown) => void }).__render({ 能改: true, 宽: "none", 按人: true, 停: true, 停设: x }), 设);
+    await 按人卡.getByText("已停用").waitFor();
+    const 字 = await 按人卡.innerText();
+    expect(字).toMatch(/口径换成「按.+」、比例留空并保存后，按内贸业务线的比例算，之后不能再单独设/);
+    expect(字).not.toContain("清掉单独设置并保存后");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([1280, 390])("停用同事（T-1483）%ipx：排最后带「已停用」和说明，能改能清，长名字不溢出", async (w) => {
+  const { page, errors, 按人卡 } = await open(true, w, "none", true);
+  try {
+    await page.evaluate(() => (window as unknown as { __render: (x: unknown) => void }).__render({ 能改: true, 宽: "none", 按人: true, 停: true }));
+    await 按人卡.getByText("已停用").waitFor();
+    const 名们 = await 按人卡.locator("span[title]").evaluateAll((els) => els.map((e) => e.getAttribute("title")));
+    expect(名们.at(-1)).toContain("乙");
+    expect(await 按人卡.innerText()).toContain("清掉单独设置并保存后，按内贸业务线的比例算，之后不能再单独设");
+    const 格 = 按人卡.getByLabel(/乙 底价提成比例/);
+    expect(Number(await 格.inputValue())).toBe(7);
+    await 格.fill(""); await 格.blur();
+    await 按人卡.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => !!(window as unknown as { __按人?: unknown }).__按人);
+    expect(await page.evaluate(() => (window as unknown as { __按人: unknown }).__按人)).toEqual({ u4: { 底价比例: null } });
+    expect(await 按人卡.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

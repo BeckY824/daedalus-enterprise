@@ -65,7 +65,7 @@ it("批量里一张终止点「再想想」：不提交、卡上写已取消终�
     await page.getByLabel("确认终止这条线索「远航贸易」？").getByRole("button", { name: "确认终止" }).click();
     await page.getByText("已取消终止，没写").first().waitFor();
     await page.getByText("1 项已跳过").waitFor();
-    expect(await page.getByText("项没写进去，原因写在卡上").count()).toBe(0);
+    expect(await page.getByText("项没确认写成，原因写在卡上").count()).toBe(0);
     expect(await page.evaluate(() => Reflect.get(window, "__交"))).toEqual(["远航贸易"]);
     expect(errs).toEqual([]);
   } finally { await page.close(); }

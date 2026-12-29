@@ -30,7 +30,8 @@ const 留痕 = (projectId: string) => prisma.projectNodeLog.create({ data: { pro
 const 顶条 = async (sp: Record<string, string>) => {
   const { 项目页 } = await import("@/app/(app)/projects/board-page");
   const el = (await 以(管, () => 项目页(管 as never, { f: "month-won", ...sp } as never))) as { props: { 顶条?: { props?: { n?: number; 暂按?: number; 链接?: { ss?: boolean } } } | null } };
-  return el.props.顶条?.props ?? null;
+  // 顶条 = 说明＋「签约的单已转走看不到」那句，取前面的说明
+    return ([(el.props.顶条?.props as { children?: unknown } | undefined)?.children].flat()[0] as { props?: { n?: number; 暂按?: number; 链接?: { ss?: boolean } } } | undefined)?.props ?? null;
 };
 
 beforeEach(async () => {

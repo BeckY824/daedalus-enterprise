@@ -33,7 +33,6 @@ const 清单: { 文件: string; 函数: string; 类: 类; 须含: RegExp[]; 为�
   { 文件: "lib/enterprise/same-number-collab.ts", 函数: "同号再次录入", 类: "系统豁免", 须含: [], 为什么: "同号再次录入系统自动留的记录（规则里写明不受限），有项目就挂" },
   { 文件: "lib/enterprise/same-number-collab.ts", 函数: "同号只记备注", 类: "系统豁免", 须含: [/followUpProject\.create\(/], 为什么: "导入撞同号：只在已有项目上记一笔醒目备注，挑不到项目就不记" },
   { 文件: "lib/enterprise/tri-state-hold.ts", 函数: "继续持有", 类: "系统写入模式", 须含: [/followUpProject\.create\(/, /系统写沟通挂哪个项目\(/], 为什么: "E-726 上级代选「我还在跟」必须同时填的有效沟通：代选事务里自己判有效，挂项目走系统写入模式（几个挂最近在跟的），0 个才记在客户上" },
-  { 文件: "app/(app)/customers/repeat-inquiry-actions.ts", 函数: "沉睡换人", 类: "系统豁免", 须含: [/followUpProject\.create\(/], 为什么: "E-706 出口 C 遇沉睡客户：不新建线索，沟通记成同号再次录入系统留痕，挂在换人后的那条线索上" },
   { 文件: "lib/shared-ws/dataset.ts", 函数: "灌演示数据", 类: "系统豁免", 须含: [], 为什么: "共享工作区的演示数据（团队版网页演示），不走企业版" },
 ];
 
@@ -66,7 +65,6 @@ describe("新建沟通都走守门或写明理由（复盘第 5 类）", () => {
   it("系统豁免白名单只有这几处（新加一处要改这里，逼着有人看一眼它为什么能不经判定函数）", () => {
     const 豁免 = 清单.filter((x) => x.类 === "系统豁免").map((x) => `${x.文件}#${x.函数}`).sort();
     expect(豁免).toEqual([
-      "app/(app)/customers/repeat-inquiry-actions.ts#沉睡换人",
       "lib/enterprise/same-number-collab.ts#同号只记备注",
       "lib/enterprise/same-number-collab.ts#同号再次录入",
       "lib/shared-ws/dataset.ts#灌演示数据",

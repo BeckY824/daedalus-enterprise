@@ -27,7 +27,7 @@ import { 下一步文字上限 } from "@/lib/project/project-fields";
 import { parseFollowUpDraft } from "./ai"; import { useContactAskBox } from "./useContactAskBox"; import { 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸精简 } from "@/lib/business-config";
-import AiWait from "@/components/AiWait"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, 并内容, 纪要下一步 } from "@/components/FollowRec/use-follow-rec"; import { 是原文件 } from "@/components/FollowRec/pending-original";
+import AiWait from "@/components/AiWait"; import { useRecTime } from "@/components/FollowRec/use-rec-time"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, 并内容, 纪要下一步 } from "@/components/FollowRec/use-follow-rec"; import { 是原文件 } from "@/components/FollowRec/pending-original";
 import AiCost, { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
 import { clearJob, runJob } from "@/lib/ai-jobs";
 import { statusLabel } from "@/lib/business-config";
@@ -46,7 +46,7 @@ import { 附件of, 只有原文话 } from "@/lib/follow-attach-kind";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
-import { 自动推进话of } from "@/lib/project/auto-advance-text"; import { 原约提示, 清掉约话, useAdopted约 } from "@/components/OldAppointment";
+import { 自动推进话of } from "@/lib/project/auto-advance-text"; import { 现看到的版, 存后换版 } from "@/lib/project/next-step-ver"; import { 原约提示, 清掉约话, useAdopted约 } from "@/components/OldAppointment";
 import { 顺排附带, type 顺排选 } from "@/lib/follow-next-plan";
 import { AI计划行, 顺排下次跟进 } from "./NextPlanPick";
 import QuickNurture, { 建好话, type 建好的培育 } from "@/components/QuickNurture";
@@ -129,7 +129,9 @@ type Rec = {
   dueAt?: string | null;
   dueHasTime?: boolean | null;
   contactId?: string | null;
+  contactName?: string | null;
   opportunityId?: string | null;
+  opportunity?: { name: string } | null;
   participants?: string | null;
   /** 编辑时的版本号（J-105）：保存时交回去当闸门 */
   updatedAt?: string;
@@ -361,6 +363,11 @@ export default function FollowUpForm({
   const customerId = 给定客户 ?? 近况?.id;
   const contacts = 给定联系人 ?? 近况?.contacts ?? [];
   const opportunities = 给定商机 ?? 近况?.opportunities ?? [];
+  // 换过客户的老沟通，原联系人 / 商机不在这位客户的下拉里：补一项显名字（不补会显成编号），原样存回
+  const 联系人项 = contacts.map((c) => ({ value: c.id, label: c.position ? `${空显(c.name)}（${c.position}）` : 空显(c.name) }));
+  if (record?.contactId && !contacts.some((c) => c.id === record.contactId)) 联系人项.push({ value: record.contactId, label: 空显(record.contactName ?? "原联系人") });
+  const 商机项 = opportunities.map((o) => ({ value: o.id, label: o.name }));
+  if (record?.opportunityId && !opportunities.some((o) => o.id === record.opportunityId)) 商机项.push({ value: record.opportunityId, label: record.opportunity?.name ?? "原商机" });
   // 外贸「关联商机 / 订单」里订单那一组（跟进挂订单）2026-10-29 随订单表一起删了，只挂商机
   /** 新建默认挂的项目：只有一个能记的在推项目才自动挂它；几个要人选，不猜（11-17 沟通必须挂项目） */
   const 默认项目 = 只记售后 ? (售后项目?.length === 1 ? 售后项目[0].id : undefined) : projects?.length === 1 ? projects[0].id : undefined;
@@ -385,7 +392,7 @@ export default function FollowUpForm({
     if (!record?.id && !record?.type && !人改过类型.current) form.setFieldsValue(默认方式(v?.有WhatsApp));
   }
 
-  const 沟通 = useFollowSubmit(); const [aiText, setAiText] = useState(""); const 录音 = useFollowRec(projectId, { 有框: !record?.id && !不算沟通的类型.includes(type), 开: open && !record?.id, 入口: `新建跟进:${给定客户 ?? "挑人"}:${record?.type ?? ""}${initialAiText ? ":速记" : ""}`, 附件: { 们: 附件们, 改: set附件们 } });
+  const 沟通 = useFollowSubmit(); const 录时 = useRecTime(form); const [aiText, setAiText] = useState(""); const 录音 = useFollowRec(projectId, { 有框: !record?.id && !不算沟通的类型.includes(type), 开: open && !record?.id, 入口: `新建跟进:${给定客户 ?? "挑人"}:${record?.type ?? ""}${initialAiText ? ":速记" : ""}`, 附件: { 们: 附件们, 改: set附件们 } });
   /** 这一次解析走到哪儿了：null = 没解析过；有「起」没结果 = 跑着 */
   const [解析, set解析] = useState<{ 起: number; 结果?: string; 出错?: string } | null>(null);
   const aiLoading = Boolean(解析 && !解析.结果 && !解析.出错);
@@ -570,7 +577,7 @@ export default function FollowUpForm({
         ...(record?.type ? { type: record.type } : 默认方式(有WhatsApp)),
         initiator: 主体们?.includes(默认发起主体) ? 默认发起主体 : undefined,
         status: "已完成", dueHasTime: true,
-        occurredAt: dayjs(),
+        occurredAt: 录时.默认时刻(),
         projectId: 默认项目,
         ...(初内容 ? { content: 初内容 } : {}),
         // P-界面-34（原型 dt.follow）：下一步时间默认 3 天后，可改可清
@@ -827,10 +834,10 @@ export default function FollowUpForm({
         durationMinutes: v.durationMinutes ?? null, participants: v.participants ?? null,
       },
     }, [v.projectId, 卡点, 附件们.map((f) => [f.name, f.size])]);
-    const r = await 记项目沟通Action(v.projectId, 参, 须知.卡点默认 ? 卡点 : undefined, 附件们.length ? 附件of(附件们) : undefined, 谁);
+    const r = await 记项目沟通Action(v.projectId, { ...参, 下一步版: 现看到的版(v.projectId, 须知.下一步版) }, 须知.卡点默认 ? 卡点 : undefined, 附件们.length ? 附件of(附件们) : undefined, 谁);
     if (!r.ok) return { ...r, error: "error" in r && r.error ? r.error : "没记上，请刷新后重试" };
     // 同项目详情的出口：沟通已存好，再异步请「补画像」建议卡（售后回访这条路不走这里）
-    守.存好了(); 草稿停.current = true; if ("已认回" in r && !附件们.length) router.refresh(); // 沟通已记下：之后断网也不再记一遍
+    存后换版(v.projectId, 须知.下一步版, r); 守.存好了(); 草稿停.current = true; if ("已认回" in r && !附件们.length) router.refresh(); // 沟通已记下：之后断网也不再记一遍
     请画像建议(v.projectId, r.followUpId); 请拒绝提示(r.followUpId, v.content);
     const 没存上: string[] = [];
     let 欠 = false;
@@ -848,7 +855,7 @@ export default function FollowUpForm({
     resetAi(true);
     // 顺带的几件就地说在框里（不弹顶部提示）；有没成的（错）框停下来，看完点「知道了」
     const 话们: { 话: string; 错?: boolean; 留?: boolean }[] = [];
-    const 顺话 = 顺.回执(r, !欠); if (顺话) 话们.push({ 话: 顺话, 留: true });
+    const 顺话 = 顺.回执(r, !欠); if (顺话) 话们.push({ 话: 顺话, 留: true }); if ("撞上话" in r && r.撞上话) 话们.push({ 话: r.撞上话, 留: true });
     if (没存上.length) 话们.push({ 话: `沟通已记下，${没存上.join("、")}没存上，请到记录页补一下`, 错: true });
     if ("卡点" in r && r.卡点) 话们.push({ 话: `已生成卡点 ${r.卡点}` });
     if ("卡点没发" in r && r.卡点没发) 话们.push({ 话: `沟通记下了，卡点没生成：${r.卡点没发}`, 错: true });
@@ -981,7 +988,7 @@ export default function FollowUpForm({
       </Button>
     </div>
     {速记错 && <div role="alert" className="csq-err">{速记错}</div>}
-    {AI已用完 && <AiRemaining />}{要须知 && !record?.id && !停下看 && <div className="frec-slot" hidden={type === "TASK" || type === "REMIND"}><FollowRecBox projectId={projectId ?? null} 项目名={projects?.find((x) => x.id === projectId)?.name ?? ""} 纪要={录音.纪要} 录音id={录音.id} 带={录音.带} 选录音={(x) => { 录音.选(x); if (守.暂存了) 记改(); }} 内容={内容 ?? ""} 不能录={售后模式 ? "售后回访要录音、贴纪要，请到项目里记" : null}
+    {AI已用完 && <AiRemaining />}{要须知 && !record?.id && !停下看 && <div className="frec-slot" hidden={type === "TASK" || type === "REMIND"}><FollowRecBox 选到={录时.选到} projectId={projectId ?? null} 项目名={projects?.find((x) => x.id === projectId)?.name ?? ""} 纪要={录音.纪要} 录音id={录音.id} 带={录音.带} 选录音={(x) => { 录音.选(x); if (守.暂存了) 记改(); }} 内容={内容 ?? ""} 不能录={售后模式 ? "售后回访要录音、贴纪要，请到项目里记" : null}
       填={(文) => { form.setFieldsValue({ content: 并内容(form.getFieldValue("content") ?? "", 文), ...(form.getFieldValue("下一步")?.trim() ? {} : { 下一步: 纪要下一步(文) }) }); if (录音.开完了()) 记改(); }} /></div>}</div>
   );
 
@@ -1027,7 +1034,7 @@ export default function FollowUpForm({
                 <Select
                   allowClear
                   placeholder="选择商机"
-                  options={opportunities.map((o) => ({ value: o.id, label: o.name }))}
+                  options={商机项}
                 />
               </Form.Item>
             </Col>}
@@ -1110,7 +1117,7 @@ export default function FollowUpForm({
                     </Form.Item>
                   </Col>
                   <Col span={12}>
-                    <Form.Item name="occurredAt" label="发生时间" rules={[{ required: true }]}>
+                    <Form.Item name="occurredAt" label="发生时间" rules={[{ required: true }]} extra={录时.提示}>
                       <DatePicker showTime maxDate={dayjs().endOf("day")} format="YYYY-MM-DD HH:mm" style={{ width: "100%" }} />
                     </Form.Item>
                   </Col>
@@ -1127,10 +1134,7 @@ export default function FollowUpForm({
                       <Select
                         allowClear
                         placeholder="选择联系人"
-                        options={contacts.map((c) => ({
-                          value: c.id,
-                          label: c.position ? `${空显(c.name)}（${c.position}）` : 空显(c.name),
-                        }))}
+                        options={联系人项}
                       />
                     </Form.Item>
                   </Col>
@@ -1177,7 +1181,7 @@ export default function FollowUpForm({
               </Form.Item>
             </Col>
             <Col span={主体格 ? 12 : 8}>
-              <Form.Item name="occurredAt" label="发生时间" rules={[{ required: true }]}>
+              <Form.Item name="occurredAt" label="发生时间" rules={[{ required: true }]} extra={录时.提示}>
                 <DatePicker showTime maxDate={dayjs().endOf("day")} format="YYYY-MM-DD HH:mm" style={{ width: "100%" }} />
               </Form.Item>
             </Col>
@@ -1199,10 +1203,7 @@ export default function FollowUpForm({
                 <Select
                   allowClear
                   placeholder="选择联系人"
-                  options={contacts.map((c) => ({
-                    value: c.id,
-                    label: c.position ? `${空显(c.name)}（${c.position}）` : 空显(c.name),
-                  }))}
+                  options={联系人项}
                 />
               </Form.Item>
             </Col>
@@ -1215,7 +1216,7 @@ export default function FollowUpForm({
                 <Select
                   allowClear
                   placeholder="选择商机"
-                  options={opportunities.map((o) => ({ value: o.id, label: o.name }))}
+                  options={商机项}
                 />
               </Form.Item>
             </Col>}

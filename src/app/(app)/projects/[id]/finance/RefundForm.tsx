@@ -13,10 +13,11 @@ import { 没说原因 } from "@/lib/confirm-result";
 import { 金额 } from "@/lib/currency";
 import type { 退款卡数据 } from "@/lib/project/finance-board/refund-card";
 import { 发起退款Action } from "./refund-actions";
+import { 付足话 } from "./contract-paid-words";
 
 type 稿值型 = { paymentId: string | null; amount: number | null; reason: string; contractChangeId: string | null };
 
-function RefundForm({ projectId, 可退, 变更们, 草稿键, 关 }: { projectId: string; 可退: 退款卡数据["可退"]; 变更们: 退款卡数据["变更们"]; 草稿键: string; 关: () => void }) {
+function RefundForm({ projectId, 可退, 合同付足, 变更们, 草稿键, 关 }: { projectId: string; 可退: 退款卡数据["可退"]; 合同付足?: 退款卡数据["合同付足"]; 变更们: 退款卡数据["变更们"]; 草稿键: string; 关: () => void }) {
   const [稿值, set稿值] = useState<稿值型>(() => ({ paymentId: 可退.length === 1 ? 可退[0].paymentId : null, amount: null, reason: "", contractChangeId: 变更们[0]?.id ?? null }));
   const [错, set错] = useState<string | null>(null);
   const [忙, set忙, 刷新] = useBusyRefresh(false);
@@ -27,6 +28,7 @@ function RefundForm({ projectId, 可退, 变更们, 草稿键, 关 }: { projectI
   const 稿 = useFormDraft({ 键: 草稿键, 值: 稿值, 带回: (v) => set稿值((d) => ({ ...d, ...v })) });
   const 改 = (v: Partial<稿值型>) => { set错(null); set稿值((d) => ({ ...d, ...v })); };
   const 选中 = 可退.find((r) => r.paymentId === 稿值.paymentId);
+  const 付足币 = (选中 ? [选中] : 可退).map((r) => r.currency).find((c) => 合同付足?.[c]);
   /** 成了、新样子出来才收框；没成：原话摆在按的地方、填的不动。两样都刷新数据 */
   const 登记 = async () => {
     set忙(true);
@@ -46,6 +48,7 @@ function RefundForm({ projectId, 可退, 变更们, 草稿键, 关 }: { projectI
   return (
     <div className="fin-ask-form" data-testid="refund-form">
       {稿.提示}
+      {付足币 && <div className="stg-line muted">{付足话(合同付足![付足币], 付足币)}，确定要退再登记</div>}
       <Select aria-label="退哪笔到账" placeholder="退哪笔到账" className="fin-wide" value={稿值.paymentId ?? undefined} onChange={(v: string) => 改({ paymentId: v })}
         options={可退.map((r) => ({ value: r.paymentId, label: `可退 ${金额(r.max, r.currency)} · ${r.到账日} 到账 ${金额(r.到账额, r.currency)}${r.转抵 ? " 里转抵过来的" : ""}${r.付款方 ? ` · ${r.付款方}` : ""}` }))} />
       <AmountInput 原因在格下 aria-label="退款金额" placeholder="退款金额" min={0} precision={2} className="fin-wide" currency={选中?.currency} value={稿值.amount} onChange={(v) => 改({ amount: v })} />

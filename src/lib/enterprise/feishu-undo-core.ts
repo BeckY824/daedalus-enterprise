@@ -6,6 +6,7 @@
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import type { 卡片态, 抢到 } from "./feishu-card-flow";
+import { 退改日, 没退回话 } from "./feishu-late-resched-undo";
 
 export type 撤依赖 = (我: SessionUser, 跟进: { customerId: string; id: string }) => Promise<{ ok: true; 另说?: string } | { ok: false; error: string }>;
 
@@ -33,5 +34,7 @@ export async function 撤这条(入站id: string, 态: 卡片态, 行: 抢到["�
     另说 = await (await import("@/lib/project/undo-followup-autofill")).退这条自动填的(我, 行.followUpId!);
   }
   await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "confirmed" }, data: { status: "discarded" } });
+  // T-1461：点过「改成这个日子」的，下一步日子跟着退；被人改过的不动，只提醒
+  if (态.改日?.length && !(await 退改日(我, 态.改日))) 另说 = [另说, 没退回话].filter(Boolean).join("；");
   return { 态: { ...态, 终: "撤销", ...(另说 ? { 撤后话: 另说 } : {}) } };
 }

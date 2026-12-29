@@ -12,6 +12,7 @@ import { 能力 } from "@/lib/capability";
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
 import { 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 恢复后下一步空着 } from "@/lib/enterprise/follow-next-step";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
 import {
   回收站列表, 恢复, 彻底删除, 能管回收站, 能彻底删除, 回收站叫法, 软删表,
@@ -54,7 +55,7 @@ export async function 恢复回收站(t: 软删表名, id: string) {
       const 名 = await 名字(t, id);
       if (org) await 发待分配提醒(org, [{ id, 名 }], me.name, r.留原负责人 ?? "").catch((e) => console.error("[待分配提醒] 没发出去", e));
     }
-    const 说明 = [r.留原负责人, r.录音话].filter(Boolean).join("；");
+    const 说明 = [r.留原负责人, r.录音话, t === "FollowUp" && (await 恢复后下一步空着(id).catch((e) => { console.error("[恢复沟通] 查下一步没成", e); return false; })) ? "项目的下一步没有带回，请重新填" : null].filter(Boolean).join("；");
     return { ok: true as const, 连带: r.连带, ...(说明 ? { 说明 } : {}) };
   } catch (e) { return 不在了(e); }
 }

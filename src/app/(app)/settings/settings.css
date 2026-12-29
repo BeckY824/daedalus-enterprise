@@ -14,7 +14,7 @@
   单栏（正文区不到 720 / 手机）照原样上下排、整层一起滚，见下面两段。
   padding 3px + margin -3px：目录变成滚动区后会裁掉键盘焦点框（outline-offset 2px），给框留出位置、位置不变
 */
-.set-nav { max-height: calc(100vh - 2 * var(--s4)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 3px; margin: -3px; }
+:where(.set) .set-nav { max-height: calc(100vh - 2 * var(--s4)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 3px; margin: -3px; }
 
 /*
   一页连续（12-07 用户：设置不再弹框，所有板块连续排在一页，点左栏滚到该段，往下滚左栏高亮跟着变）。
@@ -40,27 +40,27 @@
 
 @container (max-width: 720px) {
   .set { grid-template-columns: minmax(0, 1fr); --set-nav-h: 50px; }
-  .set-nav { box-sizing: border-box; height: var(--set-nav-h); position: sticky; top: var(--m-top-h, 0px); z-index: 5; max-height: none; flex-direction: row; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden; margin: 0 0 var(--s3, 12px); padding: 6px 3px; background: var(--bg, var(--panel)); border-bottom: 1px solid var(--line); -webkit-overflow-scrolling: touch; }
-  .set-nav-g { display: contents; }
-  .set-nav-g + .set-nav-g { margin-top: 0; }
-  .set-nav-h, .set-nav-i span { display: none; }
-  .set-nav-i { width: auto; flex: none; white-space: nowrap; min-height: 36px; }
+  :where(.set) .set-nav { box-sizing: border-box; height: var(--set-nav-h); position: sticky; top: var(--m-top-h, 0px); z-index: 5; max-height: none; flex-direction: row; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden; margin: 0 0 var(--s3, 12px); padding: 6px 3px; background: var(--bg, var(--panel)); border-bottom: 1px solid var(--line); -webkit-overflow-scrolling: touch; }
+  :where(.set) .set-nav-g { display: contents; }
+  :where(.set) .set-nav-g + .set-nav-g { margin-top: 0; }
+  :where(.set) .set-nav-h, :where(.set) .set-nav-i span { display: none; }
+  :where(.set) .set-nav-i { width: auto; flex: none; white-space: nowrap; min-height: 36px; }
   .set-search { width: 140px; flex: none; margin-bottom: 0; }
   .set-sec { scroll-margin-top: calc(var(--m-top-h, 0px) + 64px); }
 }
 @media (max-width: 767px) {
   .set { --set-nav-h: 58px; }
-  .set-nav { box-sizing: border-box; height: var(--set-nav-h); position: sticky; top: var(--m-top-h, 0px); z-index: 5; max-height: none; flex-direction: row; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden; margin: 0 0 var(--s3, 12px); padding: 6px 3px; background: var(--bg, var(--panel)); border-bottom: 1px solid var(--line); }
-  .set-nav-g { display: contents; }
-  .set-nav-g + .set-nav-g { margin-top: 0; }
-  .set-nav-h, .set-nav-i span { display: none; }
-  .set-nav-i { width: auto; flex: none; white-space: nowrap; min-height: 44px; }
+  :where(.set) .set-nav { box-sizing: border-box; height: var(--set-nav-h); position: sticky; top: var(--m-top-h, 0px); z-index: 5; max-height: none; flex-direction: row; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden; margin: 0 0 var(--s3, 12px); padding: 6px 3px; background: var(--bg, var(--panel)); border-bottom: 1px solid var(--line); }
+  :where(.set) .set-nav-g { display: contents; }
+  :where(.set) .set-nav-g + .set-nav-g { margin-top: 0; }
+  :where(.set) .set-nav-h, :where(.set) .set-nav-i span { display: none; }
+  :where(.set) .set-nav-i { width: auto; flex: none; white-space: nowrap; min-height: 44px; }
   .set-search { width: 140px; flex: none; margin-bottom: 0; }
   .set-sec { scroll-margin-top: calc(var(--m-top-h, 0px) + 64px); }
   /* T-0908：右边还有页签时右沿渐隐，滑到头就没有（lib/edge-more.ts 挂 data-more-right）。
      不用 mask：这条吸顶，遮掉底色会透出下面的正文；改盖一层渐到底色的，深浅色都跟着变量走。
      贴右沿（-3px 抵掉条的内边距）；左边距 = 自己的宽 + 一个 gap，出不出现都不改可滑的长度 */
-  .set-nav[data-more-right]::after { content: ""; position: sticky; right: -3px; z-index: 1; flex: none; align-self: stretch; width: var(--edge-fade); margin-left: calc(-6px - var(--edge-fade)); background: linear-gradient(to right, transparent, var(--bg, var(--panel))); pointer-events: none; }
+  :where(.set) .set-nav[data-more-right]::after { content: ""; position: sticky; right: -3px; z-index: 1; flex: none; align-self: stretch; width: var(--edge-fade); margin-left: calc(-6px - var(--edge-fade)); background: linear-gradient(to right, transparent, var(--bg, var(--panel))); pointer-events: none; }
 }
 
 /* ---- PR9 设置按身份（P-界面-46）：我能做什么、全公司规则、只读提示、搜索直达亮一下 ---- */
@@ -309,7 +309,7 @@ html:has(.set-savebar), .set-body:has(> .set-savebar) { scroll-padding-bottom: 9
 /* T-1100 第二栏白色圆角面板，不描边，靠页面灰底和圆角分开（两栏时；窄屏横排的吸顶标签照旧） */
 @media (min-width: 768px) {
   @container not (max-width: 720px) {
-    .set-nav { box-sizing: border-box; margin: 0; padding: var(--s3) var(--s2); background: var(--panel); border-radius: var(--r-mod); box-shadow: var(--shadow-card); }
+    :where(.set) .set-nav { box-sizing: border-box; margin: 0; padding: var(--s3) var(--s2); background: var(--panel); border-radius: var(--r-mod); box-shadow: var(--shadow-card); }
   }
 }
 /* T-1100 段头右侧的凭据自检状态 */

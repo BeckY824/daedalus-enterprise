@@ -1183,6 +1183,8 @@ model Project {
   expectedDealAt       DateTime?
   /// 签约日期（企业版，188）：北京日、存当天 00:00 北京时刻，可空。业绩 / 业绩榜 / 数据页签约 / 首页赢单 / 渠道成交额「这一单算哪天」= 它，没填退回第一次进订单那天（lib/project/sign-date.ts 唯一出口）；推进到订单时必填
   signDate             DateTime?
+  /// 签约负责人（企业版，T-1487，迁移 20261228120000）：进订单那一刻的负责人，之后转手、进出公海、丢单改回都不变；划出订单清空，再进重写。空 = 按现在的负责人算（lib/project/sign-owner.ts 唯一读法）。节点收口、导入建项目写
+  signOwnerId          String?
   /// 项目来源（企业版，迁移 077）：这个项目是哪个渠道带来的，存渠道 id，界面写渠道全称。
   /// 客户来源（Customer.channelId）记第一次的渠道、不再改；每个项目各记各的。新建项目时默认带客户来源、建档时可另选；建好有值就锁（不能换、不能清空），空着的可补一次（P-删-03）。
   /// 渠道统计按它算；老项目没填的退回去用客户来源（lib/enterprise/channel-stats.ts 项目算哪个渠道）
@@ -2603,6 +2605,10 @@ model EntShipment {
   /// 物流单号；自提免填
   trackingNo     String?
   /// 出车前撤回：最近一次谁、什么时候、原因
+  /// 客户退回只记一笔（T-1386-五）：单子状态不变
+  returnedAt     DateTime?
+  returnedById   String?
+  returnReason   String?
   withdrawnById  String?
   withdrawnAt    DateTime?
   withdrawReason String?
@@ -4067,4 +4073,17 @@ model EntProjectNote {
   editedAt   DateTime?
 
   @@index([projectId])
+}
+
+/// 成员在职分段（T-1477）：一段在职一行。startAt 空 = 没填（全部都算），endAt 空 = 还在职。不建外键
+model EntTenure {
+  id        String    @id @default(cuid())
+  userId    String
+  startAt   DateTime?
+  endAt     DateTime?
+  byUserId  String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([userId])
 }

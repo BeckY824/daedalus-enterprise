@@ -65,7 +65,7 @@ export async function 名单落点(渠道ids: string[], 看的人?: { id: string
 export type 渠道底 = Awaited<ReturnType<typeof 取渠道底>>;
 export const 取渠道底 = (...a: Parameters<typeof 取渠道底内>): ReturnType<typeof 取渠道底内> => 统计按未收窄范围算(() => 取渠道底内(...a));
 async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) {
-  if (渠道ids.length === 0) return { 行: [], 落点: null, 投入们: [], 起算前有投入: new Set<string>(), 待认领们: new Set<string>(), 判开: false, 判们: new Map<string, "合格" | "不合格">() };
+  if (渠道ids.length === 0) return { 行: [], 落点: null, 投入们: [], 起算前有投入: new Set<string>(), 待认领们: new Set<string>(), 遮了: new Set<string>(), 判开: false, 判们: new Map<string, "合格" | "不合格">() };
   // 起算日读的是进程内缓存的设置（settings.ts），不多一句查询
   const 起算 = await 统计起算条件();
   // 投入也按投入日期截（同一个起算日，北京 0 点起算）；没设 = 原样。投入整表读一趟，在内存里分：起算日之前的不进合计，但记下哪些渠道有这类投入（产出比说明要区分）
@@ -95,9 +95,11 @@ async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) 
   const 行 = await 换合同合计(行0);
   for (const p of 行) p.logs.sort((a, b) => a.at.getTime() - b.at.getTime());
   // E-1266：市场管理 / 渠道运营看的人：公海里的、下级建别人负责的项目，金额、合同金额清零（单数照算）；销售管理等不变，两张图共用这一份
+  // 金额清成 0 的那些记下来：要分清「遮了」和「真是 0」的地方用（T-1477 创建人成交表）
+  const 遮了 = new Set<string>();
   if (看的人) {
     const org = await 权限组织();
-    if (金额遮角色(org, 看的人.id)) for (const p of 行) if (项目金额遮(看的人, org, { ownerId: p.ownerId, creatorId: p.creatorId, pooledAt: p.pooledAt, 已加入: p.members.map((m) => m.userId) })) Object.assign(p, 清订单展示钱, { 别币: [] });
+    if (金额遮角色(org, 看的人.id)) for (const p of 行) if (项目金额遮(看的人, org, { ownerId: p.ownerId, creatorId: p.creatorId, pooledAt: p.pooledAt, 已加入: p.members.map((m) => m.userId) })) { 遮了.add(p.id); Object.assign(p, 清订单展示钱, { 别币: [] }); }
   }
   // 待认领（E-564）不进统计，单列个数：只有补建批次 / 标了待认领的行才再查一趟（待认领的ids，已含「还在走」限定），大多数渠道不多查；点进去才对得上列表上带小标的那几个
   // IN 一段不超过 400 个（SQLite 变量上限 999）：补建批次的行可能上千
@@ -108,7 +110,7 @@ async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) 
   // 列表和看板共用这一份：同一批项目（已删、被并掉的不在 行 里，判定行不挪、也就不进分子分母，同 SQL 有效率）
   const 判开 = await 市场判定开着();
   const 判们: Map<string, "合格" | "不合格"> = 判开 ? await 读市场判定们(行.filter((p) => !待认领们.has(p.id)).map((p) => p.id)) : new Map();
-  return { 行, 落点, 投入们, 起算前有投入: new Set(起算前投入.map((x) => x.channelId)), 待认领们, 判开, 判们 };
+  return { 行, 落点, 投入们, 起算前有投入: new Set(起算前投入.map((x) => x.channelId)), 待认领们, 遮了, 判开, 判们 };
 }
 
 function 统计项目们({ 行, 落点, 待认领们, 判开, 判们 }: 渠道底): 统计用项目[] {

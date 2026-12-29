@@ -90,6 +90,19 @@ describe("给已有客户加项目，选了指定时间", () => {
         .toEqual({ salesOwnerId: 谁.id, projects: [{ ownerId: 谁.id, creatorId: 内渠.id }] });
     }
   });
+  it("同一位客户两条分给不同的人：先到点的把客户带走，另一条也归 TA，告诉录入人；再扫不重发（T-1510）", async () => {
+    const 乙 = await 造人("n-s2", "SALES", "sales", "内贸");
+    const id = await 造客("客两条", 内渠, "内贸");
+    for (const [name, 谁] of [["第一条", 内销], ["第二条", 乙]] as const) 成(await 加(内渠, id, { name, 分配方式: 0, ownerId: 谁.id, 业务线: "内贸", 定时分配: 定时() }));
+    await 到点();
+    await 到点();
+    const 归 = (await prisma.project.findMany({ where: { customerId: id } })).map((p) => p.ownerId);
+    expect(new Set(归).size).toBe(1);
+    const 条 = await prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: "sched-moved:" } } });
+    expect(条.map((n) => n.userId)).toEqual([内渠.id]);
+    expect(条[0].title).toContain("定时分配没按原定的人分");
+    expect(条[0].body).toMatch(/不再执行/);
+  });
 });
 
 describe("别的建法同一套", () => {

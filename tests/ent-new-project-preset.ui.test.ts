@@ -229,6 +229,7 @@ for (const w of [1280, 390]) {
       await page.keyboard.press("Escape");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await 填沟通(page);
+      if (w < 600) await 框.getByRole("button", { name: "更多信息" }).click(); // 手机只先露必填，这一步的下一步不是必填（T-1457）
       await 框.getByLabel("下一步计划").fill("回访");
       await 建好键(page).click();
       await expect.poll(async () => (await 窗of(page)).建).not.toBeNull();

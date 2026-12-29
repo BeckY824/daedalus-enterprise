@@ -17,6 +17,8 @@ const 桩值: Record<string, string> = {
   企业版导入概况: "async()=>({写挡话:null,批次们:[],待定冲突:0,成员们:[],全部成员名:{},合法值们:{},同步:[],快照们:[]})",
 };
 const 桩: Plugin = { name: "t0913-fail", setup(b) {
+  b.onResolve({ filter: /^next\/link$/ }, () => ({ path: "link", namespace: "stub-link" }));
+  b.onLoad({ filter: /.*/, namespace: "stub-link" }, () => ({ contents: "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}", loader: "jsx", resolveDir: process.cwd() }));
   b.onResolve({ filter: /^next\/navigation$/ }, (a) => ({ path: a.path, namespace: "stub" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>'/x';export const useSearchParams=()=>new URLSearchParams();", loader: "js" }));
   b.onLoad({ filter: /[\\/]src[\\/].*\.tsx?$/ }, (a) => {

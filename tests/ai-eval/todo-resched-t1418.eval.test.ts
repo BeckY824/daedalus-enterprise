@@ -41,9 +41,12 @@ describe.skipIf(!有真接口)("T-1418 真接口评测", () => {
   it("两张计划卡，只有上门那张带改期标记", async () => {
     const q = "给编造公司记一下待办，聊天是：\n客户：上门能不能晚一天\n我：我先出报价给您，上门改到后天\n客户：好的";
     const r = await 以谁的身份(我.id, () => runAgent({ question: q, 原话: q, user: 我, b }));
-    const 计划卡 = r.proposals.filter((p) => p.kind === "add_plan") as { subject: string; 改下一步?: unknown }[];
+    const 计划卡 = r.proposals.filter((p) => p.kind === "add_plan") as { subject: string; plannedAt: string; 改下一步?: unknown }[];
     console.log(JSON.stringify(计划卡));
-    expect(计划卡).toHaveLength(2);
-    expect(计划卡.filter((p) => p.改下一步).map((p) => p.subject.includes("上门"))).toEqual([true]);
+    // 原来那条改了日子（钟点沿用，T-1445），没有多出同一件事的新待办；总条数不核
+    const 上门卡 = 计划卡.filter((p) => p.subject.includes("上门"));
+    expect(上门卡.map((p) => !!p.改下一步)).toEqual([true]);
+    expect(计划卡.filter((p) => p.改下一步)).toHaveLength(1);
+    expect(new Date(上门卡[0].plannedAt).getTime()).toBe(new Date(`${北京日(new Date(T0 + 2 * 864e5))}T10:00:00+08:00`).getTime());
   }, 180_000);
 });

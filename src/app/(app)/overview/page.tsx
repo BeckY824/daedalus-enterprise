@@ -10,7 +10,7 @@ import { 唯一负责人 } from "@/lib/owners";
 import { getBusiness } from "@/lib/business";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 数没填签约两类 } from "@/lib/project/home-cards-db";
-import { 项目现在, 项目一段, 数据页批次 } from "./project-stats";
+import { 项目现在, 项目一段 } from "./project-stats"; import { 数据页批次 } from "./import-batches";
 import { 带三率 } from "@/lib/enterprise/response-rates";
 import { 数已排除历史导入 } from "@/lib/enterprise/history-hide";
 import { 批次参数, 范围含六万批 } from "@/lib/project/import-batch";

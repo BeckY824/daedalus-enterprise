@@ -38,7 +38,7 @@ const 子密钥 = (): Buffer => createHash("sha256").update(`scan4-key:${process
 export const 键指纹 = (键类型: 查询键类型, 键: string): string => createHmac("sha256", 子密钥()).update(`${键类型}|${键}`, "utf8").digest("hex");
 
 /** 号码侧：撞上 = 露出里有负责人且不同组（撞自己名下、公海 撞上客户 本来就回 null） */
-export const 号码撞别组 = (挂靠: 撞号露出 | null): boolean => !!挂靠 && !挂靠.同组;
+export const 号码撞别组 = (挂靠: 撞号露出 | null): boolean => !!挂靠 && !挂靠.同组 && !挂靠.本人;
 /** 名字侧：{ 撞 } 且不同组；{ 我名下 } 或 null 不算 */
 export const 名字撞别组 = (r: 名撞结论 | null): boolean => !!r && "撞" in r && !r.撞.同组;
 

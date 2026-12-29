@@ -55,7 +55,7 @@ const 补号种类: readonly 号码种类[] = [
  *   - 都过不了（乱填的字、打了码的）→ 照原样记成手机一类，状态照实写 验号码 的结果（格式错误 / 无法识别），查重键算不出就空着（空键不拿来比）。
  * 老数据原样留着：占位号放过（同回访核对、编辑框原有行的口径）
  */
-function 补的那行(原: string): { kind: string; value: string; numberKey: string; formatStatus: string; region: string | null } {
+export function 补的那行(原: string): { kind: string; value: string; numberKey: string; formatStatus: string; region: string | null } {
   for (const 种 of 补号种类) {
     const r = 验一行号码(种, 原, { 放过占位: true });
     if (r.ok) return { kind: 种.kind, value: r.值, numberKey: r.键, formatStatus: "ok", region: 种.kind === 默认号种类 ? 号码归属地("手机号", r.值)?.文字 ?? null : null };

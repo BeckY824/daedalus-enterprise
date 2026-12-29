@@ -6,6 +6,7 @@
 import { CommentOutlined, MoreOutlined } from "@/components/icons";
 import { Button, Dropdown, Input, Tag } from "antd";
 import FollowAttachments from "@/components/FollowAttachments";
+import AttachPending from "@/components/FollowRec/AttachPending";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { 沟通判定标 } from "@/components/NotCountedTag";
 import { FOLLOW_TYPE_ICON } from "@/components/ui";
@@ -132,7 +133,8 @@ export default function TalkRow({ f, 锚 = "follow-", 标题, 状态, 项目, �
         />
       </div>
       {原文}
-      {f.附件 && <FollowAttachments followUpId={f.id} 附件={f.附件} 能传={能传附件} on变了={附件变了} />}
+      {f.附件 && <FollowAttachments followUpId={f.id} 附件={f.附件} 能传={能传附件} 可挂={f.可挂录音} on变了={附件变了} />}
+      {!f.附件 && 能传附件 && f.可挂录音 && <AttachPending followUpId={f.id} on挂上={附件变了} />}
       {项目 && <div>{项目}</div>}
       {附注}
       {删问 && <删沟通条 忙={忙} 取消={取消删} 删={删} />}

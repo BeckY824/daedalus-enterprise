@@ -162,13 +162,13 @@ describe("搜索框按号码", () => {
     expect(弹窗).toEqual([]);
   });
 
-  it("微信（子表里的）：电话「藏」着的人照样搜得到——微信不是电话；先证明这个角色真搜得到客户（对照），再断言微信", async () => {
+  it("微信（子表里的）：销售搜得到；电话「藏」着的教练搜不到（微信栏对 TA 打码，能搜就能试出号，T-1421）；先证明这个角色真搜得到客户（对照）", async () => {
+    for (const k of ["WxSub_Cai9", "wxsub_cai9"]) expect(await 名们(销售, { keyword: k }), k).toEqual(["C子表"]);
+    expect(await 名们(销售, { keyword: "wx_gone_d" })).toEqual([]);
     await prisma.customer.updateMany({ data: { salesOwnerId: 藏号的 } });
     // 对照：这个角色按名字搜得到，说明角色、范围、数据都设对了，下面的空 / 非空才有意义
     expect(await 名们(藏号的, { keyword: "C子表" })).toEqual(["C子表"]);
-    expect(await 名们(藏号的, { keyword: "WxSub_Cai9" })).toEqual(["C子表"]);
-    expect(await 名们(藏号的, { keyword: "wxsub_cai9" })).toEqual(["C子表"]);
-    expect(await 名们(藏号的, { keyword: "wx_gone_d" })).toEqual([]);
+    for (const k of ["WxSub_Cai9", "wxsub_cai9", "wx_gone_d"]) expect(await 名们(藏号的, { keyword: k }), k).toEqual([]);
     // 同一个角色按座机、手机号仍搜不到（藏着）
     expect(await 名们(藏号的, { keyword: "88889999" })).toEqual([]);
   });

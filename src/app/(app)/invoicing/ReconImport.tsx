@@ -9,6 +9,7 @@ import { 出错原话 } from "@/lib/stale-deploy";
 import type { 批次行, 核对预览, 确认结果, 预览格 } from "@/lib/project/recon-page";
 import type { 写结果, 撤结果 } from "@/lib/project/recon-batch";
 import { 写核对表一段, 撤核对表一段 } from "./recon-actions";
+import ImportUnfixed from "../settings/ImportUnfixed";
 import { useHeldFiles } from "@/components/FormDraft";
 import { 导入图标 } from "@/components/IoIcons";
 
@@ -201,6 +202,7 @@ export default function ReconImport({ 批次们, 还有更早 }: { 批次们: �
           <div aria-live="polite">
             <p className="recon-sum">{步.果?.完了 ? <>写完了：写成 <b>{数(步.果.写成步)}</b> 步，没写成 <b>{数(步.果.没写.length)}</b> 步{步.果.固定了 > 0 && `；固定提成 ${数(步.果.固定了)} 单`}。</>
               : 忙 ? <>正在写入 {步.果 ? `${数(步.果.写成步 + 步.果.没写.length)} / ${数(步.果.总步)} 步` : "…"}。现在离开也不会丢，回来能接着写。</> : "还没写完，已写的都记着。返回后可以接着写，或整批撤回。"}</p>
+            {步.果?.完了 && <ImportUnfixed />}
             {步.果 && <没写条 数们={步.果.另没写} sub="是哪些、为什么，见下面" />}
             <ReconList 警 题={`有 ${数(步.果?.红字们.length ?? 0)} 张红字对应的原票已作废`} 们={步.果?.红字们 ?? []} 画={(x) => <><div>{x.订单}</div><div className="recon-note">发票号码 {x.号码}</div></>} />
             <ReconList 警 题="没写成的" 们={步.果?.没写 ?? []} 画={(x) => <><div>{位字(x)}：{x.字段.join("、")}</div><div className="recon-note">{x.因}</div></>} />

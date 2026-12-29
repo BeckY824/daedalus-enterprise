@@ -253,4 +253,16 @@ describe("服务器整理（手机这头）", () => {
     expect(await 云.服务器整理(行们, TRADE, { 抓: 好 })).toEqual({ 公司: [[0]] });
     expect(await 云.服务器整理(行们, TRADE, { 抓: vi.fn(async () => { throw new TypeError("断网"); }) })).toBeNull();
   });
+
+  it("没整理的原因：超时、模型没答上来才让再传；没配模型、断网不说；限次说太快（T-1453）", async () => {
+    云.设识别令牌("dk_team");
+    const 因 = async (抓: () => Promise<Response>) => { await 云.服务器整理(行们, TRADE, { 抓: vi.fn(抓) }); return 云.没整理的原因(); };
+    expect(await 因(async () => new Response(JSON.stringify({ 答: null })))).toBe("没答上来");
+    expect(await 因(async () => new Response("", { status: 429 }))).toBe("太快");
+    expect(await 因(async () => { throw new TypeError("断网"); })).toBe("");
+    expect(await 因(async () => { throw new DOMException("超时", "TimeoutError"); })).toBe("没答上来");
+    expect(await 因(async () => new Response(JSON.stringify({ 答: { 公司: [[0]] } })))).toBe("");
+    expect(await 因(async () => new Response("", { status: 404 }))).toBe("");
+    expect(await 因(async () => new Response("", { status: 500 }))).toBe(""); // 404 之后不再问
+  });
 });

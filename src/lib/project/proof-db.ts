@@ -38,6 +38,7 @@ import { 能看凭证, 能写发票, 能传回款凭证, 能确认回款, 能撤
 import { 凭证开着, 口径, 发票合计生效, 财务板块开着 } from "./proof-switch";
 import { 重冲付款阶段, 记阶段事件, 重算开票事件, 老单吗 } from "./finance-board/stage-db";
 import { 原件拿得到 } from "./finance-board/invoice-file";
+import { 提醒撤了到账 } from "./finance-board/shipment-unpaid";
 import { 撤销后理退款, 有已确认退款, 退款话, 通知作废 } from "./finance-board/refund-db";
 import { 结算开着 } from "./settle-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
@@ -52,7 +53,7 @@ import { 按身份写 } from "./finance-board/write";
 import { 对申请话, 对上申请, 退回待开, 通知开好了 } from "./finance-board/invoice-ask-db";
 import { 开票恢复 } from "@/lib/enterprise/notice-settle";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 通知到账, 发票附加, 同号别行们, 整张动不了话, 作废要报的项目 } from "./finance-board/proof-extra";
+import { 通知到账, 发票附加, 同号别行们, 整张动不了话, 作废要报的项目 } from "./finance-board/proof-extra"; import { 取消后对一下 } from "./finance-board/cancel-tell";
 import { 红字要问, 红字问话, 作废要问, 红冲过还作废话,
   规整发票, 已开票合计of, 回款已确认, 确认后能改发票, 撤销原因上限,
   规整原因, 其他原因前缀, 外币没汇率不能确认话, 凭证关着话, 不能看凭证话, 不能传凭证话, 只有财务传凭证话, 不能写发票话, 不能确认回款话, 不能撤销回款确认话, 撤销要原因话, 原因太长话, 作废要原因话, 发票已作废话,
@@ -188,7 +189,7 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
     return { ok: true as const, id: i.id, projectId: p.id, 合计: 合, ...(await 超开提醒(tx, 项, 合)) };
   })).catch((e) => { if (撞同号(e)) return 拒(同号先到话); throw e; });
   // 记开票事件：两条写路成了都记
-  const 记事件 = async (r: 发票写结果) => { if (r.ok && !是红字({ amount: Number((x as { amount?: unknown } | null)?.amount) })) await 记阶段事件(me, r.projectId, "开票", 规整开票日(x) ?? new Date()); return r; };
+  const 记事件 = async (r: 发票写结果) => { if (r.ok) await 取消后对一下(r.projectId); if (r.ok && !是红字({ amount: Number((x as { amount?: unknown } | null)?.amount) })) await 记阶段事件(me, r.projectId, "开票", 规整开票日(x) ?? new Date()); return r; };
   if (!申请号) return 记事件(await 写());
   if (!能办("财务", me, h.org)) return 拒(只财务对话);
   const r = await 按身份写("财务", me, h.org, 写, [String(projectId ?? "")]);
@@ -264,7 +265,7 @@ export async function 改发票(me: 凭证操作人, invoiceId: string, x: unkno
   请归原因(待归);
   // 开票日变了、红蓝互改了，由开票起算的应收日跟着重算（和作废后同一个函数，手填的不动）；红改蓝等于这时才开了票
   if (r.ok && 红蓝变了 === "转蓝") await 记阶段事件(me, r.projectId, "开票", 蓝票日 ?? new Date());
-  if (r.ok && (改了开票日 || 红蓝变了)) await 重算开票事件(me, r.projectId);
+  if (r.ok && (改了开票日 || 红蓝变了)) await 重算开票事件(me, r.projectId); if (r.ok) await 取消后对一下(r.projectId);
   return r;
 }
 
@@ -326,7 +327,7 @@ export async function 作废发票(me: 凭证操作人, invoiceId: string, 原�
   }));
   const 做 = async () => { const r = await 写(); 请归原因(待归); return r; };
   // 由发票起算的应收日跟着清掉或改按剩下的发票
-  const 重算 = async (r: 发票写结果 & { 涉及?: string[] }) => { if (r.ok) await 开票恢复(待开回来了); if (r.ok) for (const id of r.涉及 ?? []) await 重算开票事件(me, id); return r; };
+  const 重算 = async (r: 发票写结果 & { 涉及?: string[] }) => { if (r.ok) await 开票恢复(待开回来了); if (r.ok) for (const id of r.涉及 ?? []) await 重算开票事件(me, id).then(() => 取消后对一下(id)); return r; };
   // 只读管理员身份的财务要在财务写段里才改得动开票申请
   if (!财务板块开着() || !能办("财务", me, h.org)) return 重算(await 做());
   // 财务写段里改删只认报上来的项目（分给几单的每一单都要报；回收站里的不报，里面会整张拒）
@@ -573,7 +574,7 @@ export async function 确认回款(me: 凭证操作人, paymentId: string, 现�
     const 现 = await tx.entProjectPayment.findUnique({ where: { id: r.id }, select: { confirmedById: true, confirmedAt: true } });
     return { ok: true as const, paymentId: r.id, projectId: p.id, 变了: 赢, 确认人: 现?.confirmedById ?? null, 确认时刻: 现?.confirmedAt?.toISOString() ?? null };
   })));
-  if (果.ok && 果.变了) await 通知到账(me.id, 果.projectId, 果.paymentId);
+  if (果.ok && 果.变了) await 通知到账(me.id, 果.projectId, 果.paymentId).then(() => 取消后对一下(果.projectId, 现在));
   return 果;
 }
 
@@ -596,6 +597,7 @@ export async function 撤销回款确认(me: 凭证操作人, paymentId: string,
   const 板块 = 财务板块开着(), 哪单 = 板块 ? await prisma.entProjectPayment.findUnique({ where: { id: String(paymentId ?? "") }, select: { projectId: true } }) : null;
   const 老 = 哪单 ? await 老单吗(哪单.projectId) : false;
   let 盖不住: string[] = [];
+  let 原确认: Date | null = null;
   const 果 = await 冲完(me, 凭证写(() => 查完再写(async (tx) => {
     const r = await tx.entProjectPayment.findUnique({ where: { id: String(paymentId ?? "") }, include: { project: { select: 项目选 } } });
     if (!r) return 拒(回款不在话);
@@ -607,6 +609,7 @@ export async function 撤销回款确认(me: 凭证操作人, paymentId: string,
     if (板块 && await 有已确认退款(tx, r.projectId, r.id)) return 拒(退款话.已退过);
     const 赢 = await 条件撤销(tx, r.id, 板块);
     if (!赢) return 拒(没确认不能撤销话);
+    原确认 = r.confirmedAt;
     if (板块) 盖不住 = await 撤销后理退款(tx, me, p, r.id, 老, 现在);
     const 志 = await 记日志(tx, me, "payment-revoke", p, "撤销了一笔回款确认", { 回款: r.id, 原因: 说, 改前: { 确认人: r.confirmedById, 确认时刻: r.confirmedAt?.toISOString() ?? null, 没凭证: r.noProofKind } }, 现在);
     if (手填) 待归.push(await 记原因待归(tx, { 来源: "撤销回款", sourceId: `${r.id}:${志}`, 原文: 说, authorId: me.id }));
@@ -615,6 +618,7 @@ export async function 撤销回款确认(me: 凭证操作人, paymentId: string,
   请归原因(待归);
   if (果.ok) await 恢复未读([`pay-confirm:${果.paymentId}`]);
   if (果.ok && 盖不住.length) await 通知作废(果.projectId, 盖不住);
+  if (果.ok && 原确认) await 提醒撤了到账(me.id, 果.projectId, 果.paymentId, 原确认);
   return 果;
 }
 

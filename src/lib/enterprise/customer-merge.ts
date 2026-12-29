@@ -14,10 +14,11 @@
  * （项目公海里的不算同事的，同 P-删-05 的口径）；系统管理员可代并。合并不成组：项目负责人、组员都不动（E-280 一.2）。
  * 第二批（合并申请、并进另一个项目）用同一张合并单：kind / parentId / approvals / status 留了口子，这里不写。
  */
+import { 还项目负责人 } from "./merge-owner-return";
 import { 客户有未裁定异议 } from "./objection-guard"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
-import { 看全部, 照限定 } from "@/lib/team-scope";
+import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { beijingDay } from "@/lib/business-clock";
 import { 人名们 } from "./merge-user-names";
@@ -34,18 +35,21 @@ import { 合并后客户分配, 项目变了 } from "./assign-write";
 import { 归一分配落库 } from "./assign-five-db";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { 不是同号留痕 } from "./same-number-mark";
-import { notify } from "./notify";
+import { 按能开发 } from "./notice-open";
 import { 通知里的客户名 } from "./notice-mask";
 import { 客户编号文字 } from "@/lib/customer-no";
 import { 同事项目几个话 } from "@/lib/carry-over";
-import { 忘掉企业版范围, 以谁的身份 } from "./visibility";
+import { 忘掉企业版范围 } from "./visibility";
 import { 合成一对, 拆开一对, 类叫 } from "./contact-merge";
 import { 挂靠联系人不能合成 } from "./merge-hints";
 import { 号码脱敏器按客户, 联系方式脱敏, 在公海的客户们 } from "./phone-mask";
 import { 撞上别的写入 } from "@/lib/check-then-write";
+import { 档案号格, 号记给谁, 要另记的号, 两个号都留, type 号留 } from "./merge-keep-numbers";
+import { 拍原样, 还原合并号码, type 合并原样 } from "./merge-undo-numbers";
 import { 序号撞了 } from "./repeat-inquiry";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 分段, 随留下的 } from "./merge-undo-stay";
 import { 项目附属改客户 } from "./project-attached";
 import { 谁建档更早, 取早要改的, 要查关联记录, type 谁早, type 取早值, type 取早项 } from "./merge-earliest";
 
@@ -220,7 +224,6 @@ const 补空档案格 = ["country", "website", "level"] as const;
  * （同 contact-merge.ts 对「并」那位老号码列的处理：免得回收站里的 B 撞号、查重捞回把 B 捞回来），撤回时换回去；
  * A 不空的 B 的不动，预览里列出「随被并那家进回收站」（审查第二单 M6）
  */
-const 档案号格 = ["whatsapp", "wechat", "email", "alibabaId"] as const;
 const 格叫法: Record<string, string> = {
   shortName: "客户简称", customerType: "客户类型", customerAttr: "客户属性", bizLine: "业务线", 地址: "客户地址", remark: "备注",
   country: "国家 / 地区", website: "官网", level: "客户等级",
@@ -241,7 +244,7 @@ function 算补空(A: 客户行, B: 客户行): 补空 {
 }
 const 补空叫法 = (s: 补空) =>
   [...new Set([...Object.keys(s.客户).map((k) => ((地址格 as readonly string[]).includes(k) ? "地址" : k)), ...Object.keys(s.档案), ...Object.keys(s.档案号 ?? {})])].map((k) => 格叫法[k]);
-/** 两家档案里查重号码都有、又不一样的格：留下那家的不动，被并那家的值随它进回收站（预览列出） */
+/** 两家档案里查重号码都有、又不一样的格：两个都留（merge-keep-numbers）；两家都没有联系人时被并那家的值随它进回收站（预览列出） */
 const 号格留下有值 = (A: 客户行, B: 客户行) => 档案号格.filter((k) => 有值(A.extra?.[k]) && 有值(B.extra?.[k]) && A.extra![k] !== B.extra![k]).map((k) => 格叫法[k]);
 
 /* ───────────────────────── 预览 ───────────────────────── */
@@ -262,8 +265,10 @@ export type 合并预览结果 = {
   取早?: { 不同: string[]; 按: 谁早; 取: { 格: string; 值: string }[] };
   /** 留下那家空着、要用被并那家补上的格（叫法） */
   补空: string[];
-  /** 档案里的查重号码两家都有：留下那家的不动，被并那家的值随它进回收站（叫法） */
+  /** 档案里的查重号码两家都有、两家又都没有联系人：留下那家的不动，被并那家的值随它进回收站（叫法） */
   号格留下有值: string[];
+  /** 不同的查重号码两个都留：哪一格、另记到哪位联系人（哪一家的）名下 */
+  号两个都留?: { 格: string; 记到: string; 记到id: string; 方: "留下" | "并掉" }[];
   /** 两家的联系人（勾「是同一个人」用；号码照看的人的打码规则） */
   联系人们: { 留下: 预览联系人[]; 并掉: 预览联系人[] };
 };
@@ -352,7 +357,9 @@ export async function 合并预览(db: 库, 留下id: string, 并掉id: string, 
   const 不同项 = (Object.keys(取早值之(A)) as 取早项[]).filter((k) => k !== "客户分配" && 取早值之(A)[k] !== 取早值之(B)[k]); // 客户分配不取早（1213A-B4）
   const 显示 = (k: 取早项, c: 客户行) => (k === "创建人" ? 人.get(c.creator?.userId ?? "") ?? "" : k === "来源渠道" ? c.channel?.name ?? "" : k === "渠道触点" ? c.touchpoint ?? "" : c.assignWay ?? "");
   const 取早 = 不同项.length ? { 不同: 不同项 as string[], 按: 早, 取: 不同项.map((k) => ({ 格: k as string, 值: 显示(k, k in 取们 ? B : A) })) } : undefined;
-  return { 能并: 原因.length === 0, 原因, 并排, 条数: await 数条数(db, B.id), 要勾选: 来源或创建人不同(A, B), ...(取早 ? { 取早 } : {}), 补空: 补空叫法(算补空(A, B)), 号格留下有值: 号格留下有值(A, B), 联系人们 };
+  const 记给 = 原因.length ? null : await 号记给谁(db, A.id, B.id);
+  const 号两个都留 = 记给 ? (await 要另记的号(db, A, B)).filter((x) => x.行).map((x) => ({ 格: 格叫法[x.格], 记到: 记给.name, 记到id: 记给.id, 方: 记给.方 })) : [];
+  return { 能并: 原因.length === 0, 原因, 并排, 条数: await 数条数(db, B.id), 要勾选: 来源或创建人不同(A, B), ...(取早 ? { 取早 } : {}), 补空: 补空叫法(算补空(A, B)), 号格留下有值: 记给 ? [] : 号格留下有值(A, B), 号两个都留, 联系人们 };
 }
 
 /* ───────────────────────── 合并单明细 ───────────────────────── */
@@ -365,7 +372,7 @@ const 改指表 = [
   ["contactCustomer", "customerId"], ["projectCustomer", "customerId"], ["entDupeHit", "customerId"],
   ["entInvalidProof", "customerId"], ["entCustomerResearch", "customerId"], ["entCustomerBilling", "customerId"],
 ] as const;
-type 改指表名 = (typeof 改指表)[number][0];
+export type 改指表名 = (typeof 改指表)[number][0];
 const 改指键 = (t: string, 列: string) => `${t}.${列}`;
 
 type 合并明细 = {
@@ -378,7 +385,7 @@ type 合并明细 = {
   /** 联系人一组：主客户、关键标 */
   联系人: { id: string; 去关键: boolean }[];
   /** 项目一组：所属客户；补的来源；重复咨询原始客户和序号 */
-  项目: { id: string; 挪客户: boolean; 补来源?: string; 重复?: { 原序: number | null; 新序: number | null } }[];
+  项目: { id: string; 挪客户: boolean; /** 合并前的项目负责人，撤回时还回去；老合并单没有 */ 原负责人?: string; 补来源?: string; 重复?: { 原序: number | null; 新序: number | null } }[];
   /** A 自己指着 B 的推荐人 / 业绩归属，改成了空 */
   A自指: { referrer: boolean; attribution: boolean };
   /** 去重删掉的整行，撤回时建回 */
@@ -393,11 +400,13 @@ type 合并明细 = {
   退回次数: number;
   /** 两家都在公海（系统管理员并）：合并台账靠它把这张客户合并单列进去（P-合并-07） */
   公海?: true;
+  /** 两家不同的查重号码另记的那几行（T-1469）。老合并单没有这一项 */
+  号留?: 号留[];
+  /** 牵涉到的联系人合并前的号码原样（T-1469）：撤回照它还原，不靠行 id。老合并单没有这一项 */
+  号原样?: 合并原样;
   /** A 有备注、B 也有（不一样）：A 的照旧，B 的记在这里可查（合并单列表读得出） */
   被并备注?: string;
 };
-
-const 分段 = <T,>(xs: readonly T[], n = 400): T[][] => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
 type 通用表 = {
   findMany(a: { where: object; select: object }): Promise<Record<string, unknown>[]>;
@@ -455,6 +464,13 @@ export async function 执行合并(db: 库, 留下id: string, 并掉id: string, 
           if (对不上) throw new 拦下(对不上);
           // 先读好每对两位当时的样子（关键标、主客户），挪完再合成
           const 两位 = new Map((await tx.contact.findMany({ where: { id: { in: 对们.flatMap((x) => [x.留, x.并]) } }, select: { id: true, name: true, customerId: true, isPrimary: true, deletedAt: true } })).map((c) => [c.id, c]));
+          const 记给 = await 号记给谁(tx, A!.id, B!.id); // 挪之前选：挪完被并那家的关键标可能去掉了
+          const B人们 = (await tx.contact.findMany({ where: { customerId: B!.id }, select: { id: true } })).map((c) => c.id);
+          const 牵涉 = new Set([...B人们, ...对们.flatMap((x) => [x.留, x.并]), ...(记给 ? [记给.id] : [])]);
+          const 号原样: 合并原样 = {
+            人: await 拍原样(tx, [...牵涉]),
+            无主: (await tx.contactMethod.findMany({ where: { customerId: B!.id }, select: { id: true, contactId: true } })).filter((x) => !x.contactId || !牵涉.has(x.contactId)).map((x) => x.id),
+          };
           const 结 = await 挪(tx, A!, B!, me, 现在, 开);
           if (opt.申请) await tx.entCustomerMerge.update({ where: { id: 结.mergeId }, data: { approvals: opt.申请.经过 } });
           for (const x of 对们) {
@@ -468,6 +484,9 @@ export async function 执行合并(db: 库, 留下id: string, 并掉id: string, 
             });
           }
           结.合成 = 对们.length;
+          const 记 = 记给 ? await 两个号都留(tx, A!, B!, 对们.find((x) => x.并 === 记给.id)?.留 ?? 记给.id, 现在) : [];
+          const 单 = await tx.entCustomerMerge.findUniqueOrThrow({ where: { id: 结.mergeId }, select: { detail: true } });
+          await tx.entCustomerMerge.update({ where: { id: 结.mergeId }, data: { detail: JSON.stringify({ ...(JSON.parse(单.detail) as 合并明细), 号原样, ...(记.length ? { 号留: 记 } : {}) }) } });
           通知要 = { A: A!, B: B! };
           return 结;
         }, 合并事务选项),
@@ -515,9 +534,9 @@ async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Da
 
   // 项目：所属客户改 A；来源空着的补 B 的主渠道；重复咨询原始客户是 B 的改指 A、有序号的接在 A 最大号后面
   //（查重领取建的序号空着、不占号——只出口 C 记号（8bb2bffa）：只改原始客户，序号照旧空）
-  const 项目们 = await tx.project.findMany({ where: { customerId: B.id }, select: { id: true, channelId: true } });
+  const 项目们 = await tx.project.findMany({ where: { customerId: B.id }, select: { id: true, channelId: true, ownerId: true, awaitAssignAt: true, pooledAt: true } });
   for (const 段 of 分段(项目们.map((p) => p.id))) await tx.project.updateMany({ where: { id: { in: 段 } }, data: { customerId: A.id } });
-  const 明项目 = new Map<string, 合并明细["项目"][number]>(项目们.map((p) => [p.id, { id: p.id, 挪客户: true }]));
+  const 明项目 = new Map<string, 合并明细["项目"][number]>(项目们.map((p) => [p.id, { id: p.id, 挪客户: true, ...(p.awaitAssignAt || p.pooledAt ? {} : { 原负责人: p.ownerId }) }])); // 待分配、在公海的那一格不是真负责人，不记
   if (B.channelId)
     for (const p of 项目们.filter((p) => !p.channelId)) {
       await tx.project.update({ where: { id: p.id }, data: { channelId: B.channelId } });
@@ -678,44 +697,6 @@ async function 带回新挂的(tx: Tx, A: string, B: string, 项目们: string[]
 }
 
 /**
- * 撤回合并「只改一格」时随整组留下的联系人 / 项目留在原处的行（id → 原因）：
- *   - 号码、联系人挂靠：contactId 是留下的联系人
- *   - 沟通：经 FollowUpProject 挂在留下的项目上；没挂项目、contactId 是留下的联系人
- *   - 卡点、客户终止凭证：projectId 是留下的项目
- *   - 跟进计划：培育（projectId）/ 售后回访（afterSaleProjectId）给留下的项目排的，做没做完都算（T-0775）
- */
-async function 随留下的(tx: Tx, t: 改指表名, ids: string[], 留人: ReadonlySet<string>, 留项目: ReadonlySet<string>): Promise<Map<string, string>> {
-  const 随 = new Map<string, string>();
-  if (!ids.length) return 随;
-  const 人们 = [...留人];
-  const 项目们 = [...留项目];
-  if (t === "followPlan" && 项目们.length)
-    for (const r of await 分段查(ids, (段) => tx.followPlan.findMany({ where: { id: { in: 段 } }, select: { id: true, projectId: true, afterSaleProjectId: true, tagProjectId: true } })))
-      if ((r.projectId || r.afterSaleProjectId ? [r.projectId, r.afterSaleProjectId] : [r.tagProjectId]).some((p) => p && 留项目.has(p))) 随.set(r.id, "随项目留在原处");
-  if (t === "task" && 项目们.length)
-    for (const r of await 分段查(ids, (段) => tx.task.findMany({ where: { id: { in: 段 } }, select: { id: true, tagProjectId: true } })))
-      if (r.tagProjectId && 留项目.has(r.tagProjectId)) 随.set(r.id, "随项目留在原处");
-  for (const 段 of 分段(ids)) {
-    if ((t === "contactMethod" || t === "contactCustomer") && 人们.length) {
-      const 行 = t === "contactMethod"
-        ? await tx.contactMethod.findMany({ where: { id: { in: 段 }, contactId: { in: 人们 } }, select: { id: true } })
-        : await tx.contactCustomer.findMany({ where: { id: { in: 段 }, contactId: { in: 人们 } }, select: { id: true } });
-      for (const r of 行) 随.set(r.id, "随联系人留在原处");
-    }
-    // 只挂在留下的联系人身上、没挂项目的沟通跟着人留下（挂了项目的跟项目走：项目回 B 就回 B）
-    if (t === "followUp" && 人们.length)
-      for (const r of await tx.followUp.findMany({ where: { id: { in: 段 }, contactId: { in: 人们 }, projectNode: { is: null } }, select: { id: true } })) 随.set(r.id, "随联系人留在原处");
-    if (t === "followUp" && 项目们.length)
-      for (const r of await tx.followUpProject.findMany({ where: { followUpId: { in: 段 }, projectId: { in: 项目们 } }, select: { followUpId: true } })) 随.set(r.followUpId, "随项目留在原处");
-    if (t === "entBlocker" && 项目们.length)
-      for (const r of await tx.entBlocker.findMany({ where: { id: { in: 段 }, projectId: { in: 项目们 } }, select: { id: true } })) 随.set(r.id, "随项目留在原处");
-    if (t === "entInvalidProof" && 项目们.length)
-      for (const r of await tx.entInvalidProof.findMany({ where: { id: { in: 段 }, projectId: { in: 项目们 } }, select: { id: true } })) 随.set(r.id, "随项目留在原处");
-  }
-  return 随;
-}
-
-/**
  * 撤回合并后人回了 B、项目留在 A（合并后在 A 上新建的、或被改过整组留下的），项目的主联系人 / 项目联系人是回了 B 的人：
  * 照 带回新挂的 反着做，给这几位挂靠到 A（已挂着的跳过）
  */
@@ -746,28 +727,14 @@ export async function 重算最近跟进(tx: Tx, customerId: string) {
  */
 async function 合并后通知({ A, B }: { A: 客户行; B: 客户行 }, me: 合并人, 已另通知: readonly string[] = [], 另补: readonly string[] = []): Promise<void> {
   const 收 = [...new Set([B.creator?.userId, B.channelOwnerId || B.channel?.channelOwnerId, A.salesOwnerId, B.salesOwnerId, ...另补])].filter((u): u is string => !!u && u !== me.id && !已另通知.includes(u));
-  // 链接只给打得开的人（E-575）：留下那家对收件人不可见（例如在公海、他不在圈里）就只发文字，不带链接，免得点进去「没有找到这条记录」
-  const 能开 = new Set<string>();
-  for (const u of 收) if (await 看得到留下客户(u, A.id)) 能开.add(u);
   const 内容 = {
     kind: 合并通知种类,
     title: `「${名(B)}」已并入「${名(A)}」`,
     body: `${me.name}把「${名(B)}」${客户编号文字(B.customerNo) ?? ""}并进了「${名(A)}」${客户编号文字(A.customerNo) ?? ""}，联系人、项目、沟通都已挪过去；${撤回期限天数} 天内可整单撤回。`,
     key: `merge:${B.id}:${A.id}:${Date.now()}`,
   };
-  await notify(收.filter((u) => 能开.has(u)), { ...内容, link: `/customers/${A.id}` });
-  await notify(收.filter((u) => !能开.has(u)), 内容);
-}
-
-/** 这位按他自己的范围看不看得到留下的客户（走带限定的客户端，限定层说了算）；没判成当看不到、通知不带链接 */
-async function 看得到留下客户(userId: string, 客户id: string): Promise<boolean> {
-  try {
-    const 行 = await 照限定(() => 以谁的身份(userId, () => prisma.customer.findFirst({ where: { id: 客户id }, select: { id: true } })));
-    return !!行;
-  } catch (e) {
-    console.warn("[合并客户] 通知收件人可见没判成，不带链接：", e instanceof Error ? e.message : e);
-    return false;
-  }
+  // 链接只给打得开的人（E-575）：留下那家对收件人不可见就只发文字，免得点进去「没有找到这条记录」
+  await 按能开发(收, { ...内容, link: `/customers/${A.id}` });
 }
 
 /* ───────────────────────── 撤回 ───────────────────────── */
@@ -988,7 +955,7 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
             for (const x of 们) if (在A.has(x.intoId)) 单独们.set(x.id, x);
           }
           for (const 子 of [...单独们.values()].sort((x, y) => y.at.getTime() - x.at.getTime() || (y.id < x.id ? -1 : 1))) {
-            const 留 = await 拆开一对(tx, 子.detail, 子.intoId, 子.fromId);
+            const 留 = await 拆开一对(tx, 子);
             结.push(...留);
             await tx.entCustomerMerge.update({ where: { id: 子.id }, data: { status: 单已撤回, undoneAt: 现在, undoneById: me.id, undoLeft: 留.length ? JSON.stringify({ 没还原: 留 }) : null } });
             await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "merge-undo", entity: "Contact", entityId: 子.intoId, at: 现在, summary: `撤回合并客户时先拆开合成：「${子.fromName}」已拆回`, detail: JSON.stringify({ mergeId: 子.id, 随: m.id, 没还原: 留 }) } });
@@ -996,12 +963,14 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
           }
           // 合并时勾的「是同一个人」：先拆开（「并」那位回来、还挂在 A 名下），下面再随联系人一起挪回 B
           for (const 子 of await tx.entCustomerMerge.findMany({ where: { parentId: m.id, kind: 联系人单, status: 单已合并 } })) {
-            结.push(...(await 拆开一对(tx, 子.detail, 子.intoId, 子.fromId)));
+            结.push(...(await 拆开一对(tx, 子)));
             await tx.entCustomerMerge.update({ where: { id: 子.id }, data: { status: 单已撤回, undoneAt: 现在, undoneById: me.id } });
           }
           // 拆开合成时没能回到原来那位的号码 / 沟通（之后又合成到别人身上了，不连锁拆）：留在原处，挪回时也不改客户，免得号码挂 A 的人、记 B 的账
           const 拆没回 = new Set(结.map((x) => x.id));
-          结.push(...(await 挪回(tx, m.detail, A.id, B.id, A.poolReturns, m.at, 拆没回)));
+          // 拆合成时说过的号码（同一位、同一句）不再说一遍
+          const 说过 = new Set(结.filter((x) => x.类 === "号码").map((x) => `${x.id}|${x.原因}`));
+          结.push(...(await 挪回(tx, m, A.id, B.id, A.poolReturns, me.id, 拆没回)).filter((x) => x.类 !== "号码" || !说过.has(`${x.id}|${x.原因}`)));
           await tx.customer.update({ where: { id: B.id }, data: { deletedAt: null } });
           await 重算最近跟进(tx, A.id);
           await 重算最近跟进(tx, B.id);
@@ -1098,7 +1067,7 @@ async function 撤回合成(db: 库, mergeId: string, me: 合并人, 现在: Dat
           if (!是系统管理员(me, org) && (!主 || 主.pool || 主.salesOwnerId !== me.id)) throw new 拦下(`${主 ? `「${名(主)}」` : "客户"}现在不归你负责，请找系统管理员撤回`);
           // 拦法同撤回合并：客户在转让交接中不让撤（P-删-10）
           if (主 && (await 交接中的客户([主.id], tx)).has(主.id)) throw new 拦下(`「${名(主)}」正在转让交接中，等接手人确认或撤回交接后再撤回合成`);
-          const 留 = await 拆开一对(tx, m.detail, m.intoId, m.fromId);
+          const 留 = await 拆开一对(tx, m);
           await tx.entCustomerMerge.update({ where: { id: m.id }, data: { status: 单已撤回, undoneAt: 现在, undoneById: me.id, undoLeft: 存没还原(留) } });
           await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "merge-undo", entity: "Contact", entityId: m.intoId, at: 现在, summary: `撤回合成联系人：「${并.name}」已拆回${留.length ? `；${留.length} 条之后被改过，留在原处` : ""}`, detail: JSON.stringify({ mergeId: m.id, 没还原: 留 }) } });
           return 留;
@@ -1115,8 +1084,8 @@ async function 撤回合成(db: 库, mergeId: string, me: 合并人, 现在: Dat
   }
 }
 
-async function 挪回(tx: Tx, 原文: string, A: string, B: string, A退回: number, 合并时刻: Date, 拆没回: ReadonlySet<string> = new Set()): Promise<没还原[]> {
-  const 明 = JSON.parse(原文) as 合并明细;
+async function 挪回(tx: Tx, 单: { id: string; at: Date; detail: string }, A: string, B: string, A退回: number, 操作人: string, 拆没回: ReadonlySet<string> = new Set()): Promise<没还原[]> {
+  const 明 = JSON.parse(单.detail) as 合并明细;
   const 留: 没还原[] = [];
   const 留下 = (类: string, ids: string[], 原因: string) => ids.forEach((id) => 留.push({ 类, id, 原因 }));
   const 改过话 = "合并之后被改过（换了客户或删了）";
@@ -1149,7 +1118,7 @@ async function 挪回(tx: Tx, 原文: string, A: string, B: string, A退回: num
       }
     }
     if (p.挪客户) 回了项目.push(p.id);
-    // undefined = 这一格不动；负责人不在里面（撤回不动负责人）
+    // undefined = 这一格不动；负责人在下面单独还
     await tx.project.update({
       where: { id: p.id },
       data: {
@@ -1159,10 +1128,15 @@ async function 挪回(tx: Tx, 原文: string, A: string, B: string, A退回: num
         repeatSeq: p.重复 ? p.重复.原序 : undefined,
       },
     });
+    if (p.挪客户 && p.原负责人) await 还项目负责人(tx, p.id, p.原负责人, 操作人, 留下);
   }
   // 只改一格的
-  for (const [键, 全] of Object.entries(明.改指)) {
+  for (const [键, 记的] of Object.entries(明.改指)) {
     const [t, 列] = 键.split(".") as [改指表名, string];
+    // 联系人名下的号码下面按原样还原；这里只管没挂在这几位名下的，和人已彻底删除、号还在的
+    const 全 = t === "contactMethod" && 明.号原样
+      ? [...new Set([...明.号原样.无主, ...(await 分段查(记的, (段) => tx.contactMethod.findMany({ where: { id: { in: 段 }, contactId: null }, select: { id: true } }))).map((r) => r.id)])]
+      : 记的;
     // 号码、沟通跟着联系人走：拆开合成时没回到原来那位的（已记没还原）不动
     const 拆后 = t === "contactMethod" || t === "followUp" ? 全.filter((id) => !拆没回.has(id)) : 全;
     // 随整组留下的联系人 / 项目留在原处的（同 拆没回）：不改，记没还原
@@ -1177,8 +1151,15 @@ async function 挪回(tx: Tx, 原文: string, A: string, B: string, A退回: num
       留下(类叫(键), 段.filter((id) => !在.has(id)), "已彻底删除");
     }
   }
-  await 带回新挂的(tx, A, B, 回了项目, 回了人, 合并时刻);
+  await 带回新挂的(tx, A, B, 回了项目, 回了人, 单.at);
   await 留下项目挂回来的人(tx, A, 回了人);
+  if (明.号原样) 留.push(...(await 还原合并号码(tx, 单, A, B, 明.号原样, 明.号留 ?? [], 明.补空.档案号)));
+  // 另记过的号写回被并那家空着的格
+  if (明.号留?.length) {
+    const 现B = await tx.customerExtra.findUnique({ where: { customerId: B }, select: { whatsapp: true, wechat: true, email: true, alibabaId: true } }) as Record<string, string | null> | null;
+    const 写 = Object.fromEntries(明.号留.filter((x) => !现B?.[x.格]?.trim()).map((x) => [x.格, x.原值]));
+    if (Object.keys(写).length) await tx.customerExtra.upsert({ where: { customerId: B }, create: { customerId: B, ...写 }, update: 写 });
+  }
   if (明.A自指.referrer) await tx.customer.updateMany({ where: { id: A, referrerCustomerId: null }, data: { referrerCustomerId: B } });
   if (明.A自指.attribution) await tx.customer.updateMany({ where: { id: A, attributionCustomerId: null }, data: { attributionCustomerId: B } });
   for (const 段 of 分段(明.对照)) await tx.entExternalRef.updateMany({ where: { id: { in: 段 }, targetId: A }, data: { targetId: B } });

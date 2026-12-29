@@ -369,7 +369,7 @@ export async function 整理一轮(opt: { 整理?: typeof AI整理; 现在?: num
     select: { id: true, purpose: true, projectId: true, authorId: true, transcript: true, speakers: true, asrTaskId: true, asrSubmittedAt: true, endedAt: true, interrupts: true },
   });
   if (!r) return 0;
-  if (!r.transcript) {
+  if (r.transcript === null) {
     await 失败(r, "转写结果不在了，点「重试整理」重新转写", "整理中");
     return 1;
   }

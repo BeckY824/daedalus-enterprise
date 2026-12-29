@@ -9,7 +9,7 @@ const plugin: Plugin = { name: "stub", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fx", pluginData: code }));
   stub(/^next\/navigation$/, "const r={refresh(){return window.__刷?.()},push(){},prefetch(){}};export const useRouter=()=>r;export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
   stub(/\.css$/, "");
-  stub(/shipment-actions$/, "export const 撤销备好动作=async()=>({ok:true});export const 放行摆数动作=async()=>null;export const 放行发货动作=async(...a)=>{(window.__调||=[]).push(a[2]);return {ok:true}};");
+  stub(/shipment-actions$/, "const f=async()=>({ok:true});export const 撤销备好动作=f,撤销已发货动作=f,改完再提动作=f,财务撤回放行动作=f,客户退回动作=f;export const 放行摆数动作=async()=>null;export const 放行发货动作=async(...a)=>{(window.__调||=[]).push(a[2]);return {ok:true}};");
   b.onLoad({ filter: /.*/, namespace: "fx" }, (a) => ({ contents: a.pluginData as string, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

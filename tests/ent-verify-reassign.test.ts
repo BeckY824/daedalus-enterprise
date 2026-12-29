@@ -133,6 +133,7 @@ describe("X-77 分配公海项目、回收站恢复", () => {
     await 挂验证(p);
     await prisma.customer.update({ where: { id: c }, data: { salesOwnerId: 接手.id } });
     await prisma.project.update({ where: { id: p }, data: { deletedAt: new Date() } });
+    await prisma.user.update({ where: { id: 销售.id }, data: { active: false } }); // T-1437：原负责人停用了才换人
     const r = await 恢复(老板, "Project", p);
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("撤回验证") });
     expect((await 看已删(() => prisma.project.findUniqueOrThrow({ where: { id: p } }))).deletedAt).not.toBeNull();

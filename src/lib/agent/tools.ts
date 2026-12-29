@@ -6,7 +6,7 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
-import { 记沟通卡称呼, 签出卡负责, 签出卡项目 } from "@/lib/enterprise/own-project-follow"; import { 核日子 } from "./plan-week-check"; import { 核改期 } from "./plan-reschedule"; import { 注出处 } from "./plan-date-said";
+import { 记沟通卡称呼, 签出卡负责, 签出卡项目 } from "@/lib/enterprise/own-project-follow"; import { 核日子, 原话那天 } from "./plan-week-check"; import { 并同事计划, 卡序 } from "./plan-batch-dup"; import { 核改期 } from "./plan-reschedule"; import { 注出处 } from "./plan-date-said";
 import { 有效类别们, 待归纳类 } from "@/lib/enterprise/reason-class-read";
 import { 刷新其他费用迁出镜像 } from "@/lib/project/fee-algo";
 import { 合同金额说明, 已开票金额说明 } from "./query-contract-note"; import { 按合计查, 进库规格, 按合计的表 } from "./query-contract-sum";
@@ -22,7 +22,7 @@ import { 结算开着 } from "@/lib/project/settle-switch"; import { 财务板�
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
 import { 负责人显示名 } from "@/lib/pool";
-import { 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
+import { 进公海关待办尾, 转让关待办尾, 丢单关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 隐藏历史客户条件, 数已排除历史导入 } from "@/lib/enterprise/history-hide";
 import { 不含已隐藏句 } from "@/lib/enterprise/history-hide-text";
 import type { Prisma } from "@/generated/prisma";
@@ -53,14 +53,14 @@ import { 展开金额遮 } from "../project/amount-mask"; import { 客户材料�
 
 import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 来源字, 并条件, 人名显示 } from "../project/system-created";
 import { 企业版 } from "../enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
-import { 只算有效, 只算无效 } from "../enterprise/meaningless-dup";
+import { 成员表有效沟通, 只算无效 } from "../enterprise/meaningless-dup";
 import { 客户跟进可见条件, 跨客户跟进可见条件 } from "../enterprise/customer-follow-feed";
 import { 认渠道触点 } from "../enterprise/touchpoint";
 import { 主联系人号码选, 主联系人电话, 客户电话 } from "../enterprise/primary-contact-phone";
 import { 启用渠道条件 } from "../enterprise/channel-main";
 import { 渠道启用, 渠道不进分组统计 } from "../enterprise/channel-main-core";
 import { 无负责人占位邮箱, 非历史创建人账号 } from "../pool";
-import { 现值选取, 现值打码 } from "./current-values";
+import { 现值选取, 现值打码 } from "./current-values"; import { 理备注 } from "./remark-append";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 取AI项目下一步, 项目下一步合起来 } from "../project/next-step-ai";
 import { prisma, defaultClient } from "../prisma";
@@ -74,11 +74,11 @@ import { 读统计起算日, 统计起算客户条件, 统计起算条件, 统�
 import { 起算说明话, 起算时刻 } from "@/lib/enterprise/stats-start-pure";
 import { 签约组成回答, 待核数of, 指定负责人, 只列一部分, 看不到业绩的人 } from "./metric-parts";
 import { recapRange } from "./recap-range";
-import { 回顾按项目签约 } from "./recap-sign";
+import { 回顾按项目签约 } from "./recap-sign"; import { 回顾照数, 其中看不到, 看不到的原因, 已转沟通说明 } from "./recap-moved"; import { 看不到的签约话 } from "../project/sign-stats-db";
 import { METRICS, VALID_GROUPS, sanitizeQuerySpec, 指标显示, 维度显示 } from "../report-query";
 import { loadWatchlistPage } from "../sentinel-data";
 import { statusLabel, 外贸精简 } from "../business-config";
-import { 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "../enterprise/phone-mask";
+import { 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们, 微信脱敏器 } from "../enterprise/phone-mask";
 import { 公海打码文字, 号码型名打码, 名字数字串 } from "../pool-phone-mask"; import { 名字号打码 } from "@/lib/name-phone";
 import { 公海客户先领取说 } from "../enterprise/pool-customer-guard";
 import { 别线客户不算说明, 别线没找到说明, 按名字对上, type 按名 } from "./pool-line-note"; import { 别线公海只给名, 别线内容不显示, 非别线公海客户条件 } from "../enterprise/pool-line-view"; import { 按线找客户, 别线保底 } from "../enterprise/pool-line-search"; import { 开AI口, 别线项目不算说明 } from "../enterprise/pool-line-gate"; import { 项目不在公海 } from "../project/pool-cond"; import { 别线沟通给看, 收起话, 沟通给看档 } from "../enterprise/pool-line-scope"; import { 冷却内容不显示, 要判回避 } from "../enterprise/cooldown-talk-hide"; import { AI可读沟通, 别线计划们, 别线项目说明, 排掉遮主题的计划, 排掉这些行 } from "../enterprise/pool-line-ai"; import { 列项目只按名字, 查项目只按名字, 项目名关键词条件, 项目客户挡 } from "./pool-line-filter";
@@ -92,12 +92,10 @@ import { 限定的我, 现在的限定 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 钱表收到项目, 没算出来的提成, 旧零底价当没填, type 没算出来说明 } from "./commission-unfixed";
 import { 打不开的本人提成, 配提成币种, type 本人提成说明 } from "./commission-own-fixed";
-import { 权限组织 } from "../enterprise/org";
-import { 分组人数上限, 按部门汇总, 部门汇总说明 } from "./group-dept";
+import { 权限组织 } from "../enterprise/org"; import { 上级看的自动填 } from "./autofilled-note"; import { 分组人数上限, 按部门汇总, 部门汇总说明 } from "./group-dept";
 import { 教练查询收窄, 教练用户where, 部门含下级们, 上级名遮, 业务角色名们, 名册范围话, 人员收窄where, list_users说明, 查无此同事, 成员状态字, 离职摘要话 } from "./coach-people";
 import { buildProposal, 默认填到客户, describeProposal, missingFields, type Proposal, type ProposalKind } from "./proposals";
-import { 红冲清零号们 } from "@/lib/project/red-zero";
-import { 项目写工具 } from "./project-tools";
+import { 红冲清零号们 } from "@/lib/project/red-zero"; import { 项目写工具 } from "./project-tools";
 import { explain_system_usage } from "./usage-tool"; import { list_coach_topics } from "./coach-topic-tool";
 import { 常用沟通方式of } from "../follow-habit-db";
 import { 日期区间, 区间条件 } from "./tool-dates";
@@ -519,7 +517,7 @@ export const TOOLS: Tool[] = [
         return { summary: `${公海名打码(客户显名(c), true)}：别业务线的公海客户，只能看到客户名`, data: { id: c.id, name: 公海名打码(客户显名(c), true), 归属: "公海", 说明: "别业务线的公海客户，只给客户名；领取后才能看档案" }, records: [] };
       // 公海里的客户（E-628 三）：电话、WhatsApp 按公海码，微信、邮箱只留前 2 位，领回才看全
       const 号C = 公海脱敏(脱敏客户(ctx, c.id), !!c.pool);
-      const 字C = <T extends string | null | undefined>(v: T): T => (c.pool && v ? (公海打码文字(v) as T) : v);
+      const 字C = <T extends string | null | undefined>(v: T): T => (c.pool && v ? (公海打码文字(v) as T) : v); const 微 = (await 微信脱敏器(ctx.userId))(c.id), 微C = <T extends string | null | undefined>(v: T): T => 字C(微(v)); // T-1421
       // 自由文本（备注、沟通、转写、任务、计划、下一步）里写的号码也按公海码打；名字整串是号码的另走公海名打码
       let 金额遮 = false; const 文C = (v: string): string => 公海文字打码(金额遮 ? 抹金额(v) : v, !!c.pool), 打名 = await 名字打码器(ctx.userId); // 整句里的名字按各自的客户认（T-1099）
       const 不给条 = await 口.沟通遮了几条(c.id, 可见跟进), 别线计划 = await 别线计划们(我, c.plans), 取到条 = c.followUps.length; // 同事的计划不给；留下的别线沟通是自己写的，号码打码（T-0803）
@@ -579,13 +577,13 @@ export const TOOLS: Tool[] = [
         // 电话一定要给：不给的话模型会如实说「系统里没存电话」，
         // 然后建议人去补一条**本来就存在**的数据——比缺功能更伤，
         // 它是在向用户断言 CRM 丢了东西
-        profile: `${[c.school, c.grade, c.major].filter(Boolean).join(" / ") || "档案未填"}；${企业版() ? `电话（主联系人的，客户本身没有电话）${号C(主联系人电话(c.contacts)) || "未填"}` : `电话 ${号C(c.phone) || "未填"}`}；${外贸说法(c.extra && { ...c.extra, whatsapp: c.extra.whatsapp && 号C(c.extra.whatsapp), wechat: 字C(c.extra.wechat), email: 字C(c.extra.email) })}跟进状态「${statusLabel(b, c.followStatus)}」，决策状态「${statusLabel(b, c.decisionStatus)}」；负责人 ${负责人显示名(c.salesOwner.name)}；${
+        profile: `${[c.school, c.grade, c.major].filter(Boolean).join(" / ") || "档案未填"}；${企业版() ? `电话（主联系人的，客户本身没有电话）${号C(主联系人电话(c.contacts)) || "未填"}` : `电话 ${号C(c.phone) || "未填"}`}；${外贸说法(c.extra && { ...c.extra, whatsapp: c.extra.whatsapp && 号C(c.extra.whatsapp), wechat: 微C(c.extra.wechat), email: 字C(c.extra.email) })}跟进状态「${statusLabel(b, c.followStatus)}」，决策状态「${statusLabel(b, c.decisionStatus)}」；负责人 ${负责人显示名(c.salesOwner.name)}；${
           外贸精简(b)
             ? // 外贸模版（2026-10-05）：不说推荐来源、预计签约（界面上没有）；签约就叫订单（订单号那张表 2026-10-29 删了）
               `订单 ${c.contracts.length ? 抹已签(合计文字(签约合计(c.contracts))) : "无"}`
             : `推荐来源 ${打名.名(c.referrerCustomer?.name, c.referrerCustomer?.id) ?? c.channel?.name ?? "无"}；预计签约 ${c.expectedSignOn ?? (c.expectedSignAt ? dayjs(c.expectedSignAt).format("YYYY-MM-DD") : "未定")}；已签约 ${c.contracts.length ? 抹已签(合计文字(签约合计(c.contracts))) : "无"}`
         }；备注：${备注打码(打名, 文C(c.remark || ""), c.id) || "无"}`,
-        contacts: c.contacts.map((p) => `${打名.名(p.name, c.id)}${p.position ? `（${p.position}）` : ""}${p.isPrimary ? " 主要联系人" : ""}：${[p.phone && `电话 ${号C(p.phone)}`, p.wechat && `微信 ${字C(p.wechat)}`, p.email && `邮箱 ${字C(p.email)}`].filter(Boolean).join("、") || "没留联系方式"}`),
+        contacts: c.contacts.map((p) => `${打名.名(p.name, c.id)}${p.position ? `（${p.position}）` : ""}${p.isPrimary ? " 主要联系人" : ""}：${[p.phone && `电话 ${号C(p.phone)}`, p.wechat && `微信 ${微C(p.wechat)}`, p.email && `邮箱 ${字C(p.email)}`].filter(Boolean).join("、") || "没留联系方式"}`),
         openTasks: c.tasks.map((t) => `${文C(t.title)}${t.dueAt ? `（${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`),
         nextPlan: c.plans[0] ? `${dayjs(scheduleValue(c.plans[0].plannedAt, c.plans[0].plannedOn)).format(c.plans[0].plannedOn ? "MM-DD" : "MM-DD HH:mm")} ${c.plans[0].method}：${文C(c.plans[0].subject)}` : null,
         ...进?.段, ...(进 && c.followUps.length > 让.条数 ? { 沟通条数说明: `timeline 只列最近 ${让.条数} 条沟通` } : {}), timeline: timeline || (不给条 || 取到条 ? "" : "（从未跟进过）"), ...(取到条 > c.followUps.length ? { 回避说明: `另有 ${取到条 - c.followUps.length} 条跟进：${冷却内容不显示}；不是没跟进过` } : {}), ...(不给条 ? { 沟通说明: `另有 ${不给条} 条跟进记在别业务线的公海项目上，内容不显示；不是没跟进过` } : {}),
@@ -602,7 +600,7 @@ export const TOOLS: Tool[] = [
   {
     name: "query_metric",
     description: `查业务数字，只查已发生的事、不做预测。签约金额 / 单数（企业版）按项目的「签约日期」算，还没填的暂按点进订单那天；回答照结果里的「口径」「项目上没填签约日期的笔数」说，没填的要说清有几单、请负责人补填。问别组 / 别人的业绩，结果里没有这个人或带「负责人说明」时是「您看不到（权限）」：回答第一句就说「看不到」，不要先报「0 元 / 0 单」。各 metric 能用的 groupBy：${Object.entries(VALID_GROUPS).map(([m, g]) => `${m}: ${g.join("|") || "无"}`).join("; ")}。`,
-    args: '{"metric": "...", "groupBy": "..." 或 null, "from": null, "to": null, "listParts": true（可空；签约金额 / 单数追问「怎么来的」「是哪几笔」时给 true，列出组成这个数的那几笔）, "负责人": "某位同事的全名（可空；只看他一个人的签约数：总数和组成都只算他名下的；查不到 / 重名会说清）", "按本页": true（可空；' + 按本页说法 + '）}',
+    args: '{"metric": "...", "groupBy": "..." 或 null, "from": null, "to": null, "listParts": true（可空；签约金额 / 单数追问「怎么来的」「是哪几笔」时给 true，列出组成这个数的那几笔）, "负责人": "某位同事的全名（可空；问「我签了几单」就填用户本人的名字；只看他一个人的签约数：总数和组成都只算他名下的；查不到 / 重名会说清）", "按本页": true（可空；' + 按本页说法 + '）}',
     async run(args, ctx) {
       let spec;
       try {
@@ -621,7 +619,7 @@ export const TOOLS: Tool[] = [
       const 口 = await 开AI口(ctx.userId); // 别线公海项目不进笔数、金额、分组，不然换着时间、负责人问就试出来（T-0803）
       const 跟口 = 查数口径(ctx, spec.metric, spec.groupBy, spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null); const 客口 = await 客户数口径(ctx, spec, 页面条件); const rows = 补零行(await runQuery(spec, ctx.b, 客口.条件 ?? 页面条件, 企业版() && spec.metric === "contract_amount" ? await 仅创建人ids({ id: ctx.userId }) : undefined, 组成, true, 口.项目(交接挡 ?? {}), 口.沟通(跟口.条件)), !!客口.只我);
       if (spec.metric === "followups_count") await 记复盘数(ctx, spec.from, spec.to);
-      const { shown, truncation, 共几个, 列几个, 未分行, 行数话 } = 只列一部分(rows, spec.groupBy === "month", (行, 键) => (spec.groupBy === "sales" ? 记不打(行) : spec.groupBy === "channel" || spec.groupBy === "source" ? 记客户(行, 键.split("|")[0]) : 行)); // 分组名：同事不打、渠道按渠道认（T-1099）
+      const { shown, truncation, 共几个, 列几个, 未分行, 已转行, 行数话 } = 只列一部分(rows, spec.groupBy === "month", (行, 键) => (spec.groupBy === "sales" ? 记不打(行) : spec.groupBy === "channel" || spec.groupBy === "source" ? 记客户(行, 键.split("|")[0]) : 行)); // 分组名：同事不打、渠道按渠道认（T-1099）
       // 数据核算起始时间（228）：设了就在答话里说清「从哪天起算」，不设 = 不加这一句、逐字不变
       const 起算说明 = (await 统计起算条件()) ? 起算说明话(await 读统计起算日()) : "";
       // 指标名跟这家的叫法：外贸「签约金额」说「订单金额」（G.3 实测模型照抄成「这个月签了 2 单」）
@@ -629,7 +627,7 @@ export const TOOLS: Tool[] = [
       const 按项目 = 组成.按项目 === true && (spec.metric === "contract_amount" || spec.metric === "contract_count"), 组成列 = 按项目 ? await 签约组成回答(组成, spec.metric === "contract_amount", args.listParts === true || args.listParts === "true", { 我: ctx.userId, 负责人名: 指定.负责人名, 口 }) : {}; const 看不到 = await 看不到业绩的人(spec, 指定.负责人名);
       return {
         summary: `${"看不到业绩的人" in 看不到 ? "【另有同事的业绩您看不到，不是 0】" : ""}${"负责人说明" in 组成列 ? "【看不到（权限）：先说「看不到」，不是 0 元 / 0 单】" : ""}${页 ? 页.话.replace("；", " · ") : ""}${指标名}${跟口.话}${客口.话}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${行数话}${起算说明}${按项目 ? `；按签约日期算，还没填的暂按点进订单那天（其中 ${组成.没填签约日期 ?? 0} 单还没填，共 ${组成.总笔数} 笔）${待核数of(组成) ? `；${待核旁注(待核数of(组成))}` : ""}` : ""}${页?.隐话 ?? ""}`,
-        data: { ...没按本页(ctx, 页), ...跟口.说明, ...客口.说明, metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, ...(rows.length === 共几个 ? { 总行数: rows.length } : {}), ...(truncation ? { 说明: truncation } : {}), ...指标合计(spec.metric, rows, 共几个, 列几个, spec.groupBy === "month", !!spec.groupBy, 未分行), ...(起算说明 ? { 起算说明: 起算说明.replace(/^；/, "") } : {}), ...(口.收着 ? (spec.metric === "customers_count" ? { 别线客户说明: 别线客户不算说明 } : { 别线说明: 别线项目不算说明 }) : {}), ...组成列, ...看不到 },
+        data: { ...没按本页(ctx, 页), ...跟口.说明, ...客口.说明, ...已转沟通说明(组成), metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, ...(rows.length === 共几个 ? { 总行数: rows.length } : {}), ...(truncation ? { 说明: truncation } : {}), ...指标合计(spec.metric, rows, 共几个, 列几个, spec.groupBy === "month", !!spec.groupBy, 未分行, 已转行), ...(起算说明 ? { 起算说明: 起算说明.replace(/^；/, "") } : {}), ...(口.收着 ? (spec.metric === "customers_count" ? { 别线客户说明: 别线客户不算说明 } : { 别线说明: 别线项目不算说明 }) : {}), ...组成列, ...看不到 },
       };
     },
   },
@@ -665,7 +663,7 @@ export const TOOLS: Tool[] = [
       const 回顾起算 = await 统计起算客户条件();
       const 客户截 = 回顾起算 ? { customer: 回顾起算 } : {};
       const 沟通截 = await 统计起算沟通条件().then((c) => (c ? { AND: [c] } : {})); // 264-3：挂项目 / 没挂各按各的建档日
-      const 口 = await 开AI口(ctx.userId), 我的跟进 = 口.沟通({ ownerId: ctx.userId, occurredAt: 时间范围 }, { ...只算有效, ...沟通截 });
+      const 口 = await 开AI口(ctx.userId), 我的跟进 = 口.沟通({ ownerId: ctx.userId, occurredAt: 时间范围, AND: [成员表有效沟通] }, 沟通截);
       const 我的无效跟进 = 口.沟通({ ownerId: ctx.userId, occurredAt: 时间范围 }, { ...只算无效, ...沟通截 });
       const 我的签约 = { signedAt: 时间范围, ...客户截, OR: [{ owner: { is: { salesOwnerId: ctx.userId } } }, { owner: { is: null }, customer: { salesOwnerId: ctx.userId } }] };
       const 项目签约 = await 回顾按项目签约(ctx.userId, ctx.b, range);
@@ -682,19 +680,15 @@ export const TOOLS: Tool[] = [
       });
       const ids = [...new Set([...created.map(x => x.entityId), ...imported.map(x => x.customerId), ...convertedIds].filter((id): id is string => typeof id === "string"))];
       const 我新建的: Prisma.CustomerWhereInput = 回顾起算 ? { id: { in: ids }, AND: [{ createdAt: 时间范围 }, 回顾起算] } : { id: { in: ids }, createdAt: 时间范围 };
-      const [跟进笔数, 跟过的, 全部签约, 新建数, 无效笔数] = await Promise.all([
-        prisma.followUp.count({ where: 我的跟进 }),
-        prisma.followUp.groupBy({ by: ["customerId"], where: 我的跟进 }),
-        // 取行按币种合计（不换汇）：币种在 ContractMoney 上，aggregate 分不了
-        项目签约 ? Promise.resolve([]) : prisma.contract.findMany({ where: 我的签约, select: { amount: true, ...带币种.签约 } }),
-        prisma.customer.count({ where: 我新建的 }),
-        prisma.followUp.count({ where: 我的无效跟进 }),
-      ]);
+      // 客户转走后本人记的沟通、建的客户照数，看不到的只报几笔几位（T-1507）
+      const { 跟进笔数, 跟了几位, 新建数, 无效笔数, 看不到 } = await 回顾照数(ctx.userId, { 跟进: 我的跟进, 无效: 我的无效跟进, 新建: 我新建的 });
+      // 取行按币种合计（不换汇）：币种在 ContractMoney 上，aggregate 分不了
+      const 全部签约 = 项目签约 ? [] : await prisma.contract.findMany({ where: 我的签约, select: { amount: true, ...带币种.签约 } });
       const [跟进, 签约, 新建, 完成的计划] = await Promise.all([
         prisma.followUp.findMany({ where: 我的跟进, orderBy: { occurredAt: "desc" }, take: 50, select: { id: true, ownerId: true, customerId: true, type: true, title: true, content: true, occurredAt: true, customer: { select: { ...显名列, followStatus: true, pool: { select: { customerId: true } } } } } }),
         项目签约 ? Promise.resolve([]) : prisma.contract.findMany({ where: 我的签约, orderBy: { signedAt: "desc" }, take: 30, select: { customerId: true, amount: true, signedAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, ...带币种.签约 } }),
         prisma.customer.findMany({ where: 我新建的, orderBy: { createdAt: "desc" }, take: 30, select: { ...显名列, phone: true, contacts: 主联系人号码选, followStatus: true, createdAt: true, pool: { select: { customerId: true } } } }),
-        prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: 时间范围, ...客户截, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }] } }),
+        prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: 时间范围, ...客户截, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }, { subject: { endsWith: 丢单关待办尾 } }] } }),
       ]);
       // 别线公海客户只给名：现在的跟进状态、电话不给，本人写的沟通照给（T-1153）
       const 别线 = await 别线公海只给名(ctx.userId, [...跟进.filter((f) => f.customer.pool).map((f) => f.customerId), ...新建.filter((c) => c.pool).map((c) => c.id)]);
@@ -705,26 +699,27 @@ export const TOOLS: Tool[] = [
         if (有) 有.次数++;
         else 按人.set(k, 记客户({ 姓名: 公海名打码(客户显名(f.customer), !!f.customer.pool), 次数: 1, 最近: dayjs(f.occurredAt).format("MM-DD"), 最近聊了: 收起话(给看.get(f.id)) ?? 打.名(公海文字打码(f.title || f.content, !!f.customer.pool || !!给看.get(f.id)?.打码), f.customer.id).slice(0, 60), ...(别线.has(k) ? {} : { 跟进状态: statusLabel(ctx.b, f.customer.followStatus) }) }, k));
       }
-      const 完成时间未知 = await prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: null, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }] } });
+      const 完成时间未知 = await prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: null, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }, { subject: { endsWith: 丢单关待办尾 } }] } });
       const 金额 = 项目签约 ? 项目签约.金额文字 : 合计文字(签约合计(全部签约)), 签约数 = 项目签约 ? 项目签约.签约数 : 全部签约.length, 暂按 = 项目签约?.暂按数 ?? 0, 不计 = 项目签约?.不计金额数 ?? 0;
       const 签约明细 = 项目签约 ? 项目签约.签约行 : 签约.map((c) => 记客户({ 客户: 公海名打码(客户显名(c.customer), !!c.customer.pool), 金额: 签约金额(c), 币种: 签约币种(c), 签约日: dayjs(c.signedAt).format("YYYY-MM-DD") }, c.customerId));
       const 进 = await X读我的进程(ctx.userId, 时间范围); return {
         summary:
-          `${range.label}：跟了 ${跟过的.length} 位${ctx.b.customer}、${跟进笔数} 笔${无效笔数 ? "有效" : ""}记录${无效笔数 ? `（另有 ${无效笔数} 笔不算有效沟通）` : ""}` +
+          `${range.label}：跟了 ${跟了几位} 位${ctx.b.customer}、${跟进笔数} 笔${无效笔数 ? "有效" : ""}记录${其中看不到(看不到.跟进笔数, "笔")}${无效笔数 ? `（另有 ${无效笔数} 笔不算有效沟通）` : ""}` +
           `${签约数 ? `，签了 ${签约数} 单共 ${金额}${暂按 ? `（其中 ${暂按} 单还没填签约日期，暂按进订单那天算）` : ""}${不计 ? `（其中 ${不计} 单金额没算进去：结局是异常状态）` : ""}` : "，没有签约"}` +
-          `，可核实本人建档 ${新建数} 位${回顾起算 ? 起算说明话(await 读统计起算日()) : ""}${进 ? `；另记项目进程 ${进.话}（不算跟进）` : ""}`,
+          `，可核实本人建档 ${新建数} 位${其中看不到(看不到.新建数, "位")}${回顾起算 ? 起算说明话(await 读统计起算日()) : ""}${进 ? `；另记项目进程 ${进.话}（不算跟进）` : ""}`,
         data: {
           天数: n,
           范围: `${dayjs(range.from).format("YYYY-MM-DD HH:mm")} ~ ${dayjs(range.to).format("YYYY-MM-DD HH:mm")}`,
           建档口径: "按创建/线索新建转化操作人或导入人统计；缺建档记录的旧客户不推断当前负责人为建档人",
           ...(完成时间未知 ? { 完成时间未知的旧计划: 完成时间未知, 计划说明: "旧已完成计划没有可靠完成时间，未计入本期完成数" } : {}),
-          跟了几位: 跟过的.length,
+          跟了几位,
           跟进笔数, ...进?.段,
           跟进口径: "这里的跟进笔数 / 跟了几位只数你本人记的有效沟通（同事记在你项目上的不算；不算有效沟通的另列在无效跟进笔数）。复盘「沟通」页签数的是你负责的项目上谁记的都算，所以两边数字可能不同，回答时说清数的是哪一种",
           ...(无效笔数 ? { 无效跟进笔数: 无效笔数 } : {}),
-          ...(跟进笔数 > 跟进.length || 签约数 > 签约明细.length || 新建数 > 新建.length ? { 说明: "下面的明细只列了最近的一部分，数字以上面为准" } : {}),
+          ...(看不到.跟进笔数 || 看不到.新建数 ? { 看不到的说明: `跟进笔数里有 ${看不到.跟进笔数} 笔（${看不到.跟了几位} 位）、新建里有 ${看不到.新建数} 位现在看不到明细（${看不到的原因}）；数字已经算上，只报数，不要猜是谁` } : {}),
+          ...(跟进笔数 - 看不到.跟进笔数 > 跟进.length || 签约数 > 签约明细.length || 新建数 - 看不到.新建数 > 新建.length ? { 说明: "下面的明细只列了最近的一部分，数字以上面为准" } : {}),
           ...(暂按 ? { 项目上没填签约日期的笔数: 暂按, 没填签约日期的说明: `其中 ${暂按} 单暂按进订单那天算（还没填签约日期）；要补上请在项目详情里填「签约日期」` } : {}),
-          ...(不计 ? { 进了订单但金额不计的笔数: 不计, 不计原因: "结局是异常状态" } : {}), ...(项目签约 && 口.收着 ? { 别线说明: 别线项目不算说明 } : {}), ...(项目签约?.金额被遮数 ? { 金额看不到的说明: 签约金额看不到话(项目签约.金额被遮数) } : {}),
+          ...(不计 ? { 进了订单但金额不计的笔数: 不计, 不计原因: "结局是异常状态" } : {}), ...(项目签约 && 口.收着 ? { 别线说明: 别线项目不算说明 } : {}), ...(项目签约?.看不到数 ? { 已转给同事的单说明: 看不到的签约话(项目签约.看不到数) } : {}), ...(项目签约?.金额被遮数 ? { 金额看不到的说明: 签约金额看不到话(项目签约.金额被遮数) } : {}),
           完成的计划: 完成的计划,
           跟过的人: [...按人.values()],
           签约: 签约明细,
@@ -1001,7 +996,7 @@ export const TOOLS: Tool[] = [
       const 按名 = 口.收着 && 词 && Object.entries(args).every(([k, v]) => k === "keyword" || k === "pooled" || !v)
         ? { 词, 找到: 列.length + 只名的.length > 0 || (await prisma.project.count({ where: 口.项目({ AND: [{ OR: [await 项目名关键词条件(词), { customer: { is: await 客户名或整号(词) } }] }, ...(交接挡 ? [交接挡] : []), ...(await 非别线公海客户条件(ctx.userId).then((c) => (c ? [项目客户挡(c, ctx.userId)] : [])))] }) })) > 0 }
         : undefined;
-      for (const p of 列) if (p.nextStepText) (ctx.见过下一步 ??= new Set()).add(p.id);
+      const 自动填 = await 上级看的自动填(ctx.userId, 列.map((p) => p.id)); for (const p of 列) if (p.nextStepText) (ctx.见过下一步 ??= new Set()).add(p.id);
       const 进 = await X读进程(ctx.userId, 列.map((p) => ({ id: p.id, 名称: 公海名打码(p.name, !!p.customer.pool) }))); return {
         summary: `${数} 个项目（${阶段们.map((ph) => `${ph} ${个数(ph)}`).join("、")}）${数 + 回填 > 列.length ? `，列出最近改过的 ${列.length} 个` : ""}${回填 ? `；另有 ${回填} 个历史分析回填 / 仅记录用的项目（照列、不计入个数）` : ""}${排除话 ? `；${排除话}（回答丢单 / 流失时在答案末尾原样带上这一句）` : ""}${起算日 && 起算时 ? `${起算说明话(起算日)}；下面列出的项目不按起算日截，含建档在这天以前的` : ""}${进 ? `；列出的项目里有项目进程 ${进.话}（不算跟进）` : ""}`,
         ...(!页 && 口.收着 && 列项目只按名字(args) ? { 按名字列: true } : {}), ...(按名 ? { 按名 } : {}), data: {
@@ -1009,7 +1004,7 @@ export const TOOLS: Tool[] = [
           ...(排除话 ? { 已排除历史导入: 排除话 } : {}),
           总数: 数,
           各阶段: Object.fromEntries(阶段们.map((ph) => [ph, 个数(ph)])),
-          ...合计们, ...进?.段,
+          ...合计们, ...进?.段, ...(自动填.length ? { 系统自动填: 自动填 } : {}),
           ...(只名的.length ? { 别线说明: `末尾 ${只名的.length} 个是别业务线的公海项目，只给名字，不计入总数和合计；有没有结束也看不到，不要说成进行中` } : 口.收着 && args.pooled === true ? { 别线说明: 别线项目不算说明 } : {}),
           项目: [...列.map((p) => ({
             id: p.id,
@@ -1236,7 +1231,7 @@ export const TOOLS: Tool[] = [
   proposeTool(
     "propose_customer_update",
     "建议修改一位客户档案里的字段。负责人 / 渠道 / 推荐人给**名字**（salesOwnerName / channelName / referrerName），不要给 id，重名时会拒绝。",
-    '{"id": "客户 id", "changes": {"要改的字段名": "改成什么"}, "reason": "一句话：为什么"}',
+    '{"id": "客户 id", "changes": {"要改的字段名": "改成什么；备注 remark 只给要加的那句，服务端接在旧备注后面，人明说改成 / 清空才给整段"}, "reason": "一句话：为什么"}',
     "update_customer",
   ),
   proposeTool(
@@ -1281,7 +1276,7 @@ export const TOOLS: Tool[] = [
       const 教练 = await 教练查询收窄(ctx.userId, 规格, args.含停用 === true); let 原规格 = 规格; 规格 = await 去项目二字(教练.规格, ctx.userId); const 是企业版 = 企业版(), 认 = ctx.收回款 || !是企业版 ? undefined : await 换着认(规格, ctx.userId, ctx.b); if (认) [规格, 原规格] = [认.换(规格), 认.换(原规格)]; // 程序直答自己两样都试，不换； 部门含下级、业务角色整词匹配对所有角色；设了名单的销售教练另外限名单（T-0528 / T-0530，coach-people.ts）
       // 电话藏着的人不能按号码筛、排、分组（Y27）：号码打了码，按「电话包含 1234」一筛还是能试出是谁
       if (用到电话(规格, ctx.b) && (await 号码藏着(ctx.userId)))
-        return { summary: "电话对你不可见", data: { error: "你的字段权限里电话是隐藏的，不能按电话筛选、排序或分组。换别的字段查。" } };
+        return { summary: "电话对你不可见", data: { error: "你的字段权限里电话、微信是隐藏的，不能按电话、微信筛选、排序或分组。换别的字段查。" } };
 
       // 痛点标注、合同状态按字段权限可能是「藏」：结果里不给，也不能拿来筛、排、分组（同电话）
       const 藏列 = new Set<string>(); if (规格.表 === "跟进记录" && 规格.分组 && ["title", "content"].includes(认字段("跟进记录", 规格.分组, ctx.b).列) && (await 要判回避(await 读我(ctx.userId)))) return { summary: "沟通的标题、内容不能用来分组", data: { error: "沟通的标题、内容不能用来分组。换类型、状态、沟通方式、记录人分组，或直接列出明细。" } }; // 分组的键就是原文，会带出回避期内收起的（T-0804）
@@ -1430,7 +1425,7 @@ export const TOOLS: Tool[] = [
         : 规格.表 === "跟进记录" ? await 统计起算沟通条件()
         : ["联系人", "跟进计划", "任务", "商机", "签约"].includes(规格.表) ? await 统计起算客户条件().then((c) => (c ? { customer: { is: c } } : undefined))
         : undefined;
-      const 数的where00 = 数有效 ? { AND: [where, 只算有效] } : where;
+      const 数的where00 = 数有效 ? { AND: [where, 成员表有效沟通] } : where;
       const 数的where0 = 数起算 ? { AND: [数的where00, 数起算] } : 数的where00;
       const 数的where1 = 仅数别线 ? { AND: [数的where0, 规格.表 === "项目" ? { customer: { is: 仅数别线 } } : 仅数别线] } : 数的where0;
       const 平前where = where; // 「按名」找没找到按并平台单条件之前算：只对上平台单的不算没查到
@@ -1625,7 +1620,7 @@ export const TOOLS: Tool[] = [
       // 公海客户名下的文本列里写的号码也打公海码；名字整串是号码的走公海名打码，职务不动。按名字分组在上面单独打（范围含公海时）。
       const 字段型 = new Map(Object.values(表定义.字段 as Record<string, { 列: string; 型: string }>).map((f) => [f.列, f.型]));
       const 名字列 = new Set(["name", "shortName", "position"]);
-      const 打 = await 名字打码器(ctx.userId);
+      const 打 = await 名字打码器(ctx.userId), 微 = await 微信脱敏器(ctx.userId);
       const 打文字 = (r: Record<string, unknown>, k: string, x: unknown) =>
         typeof x === "string" && 字段型.get(k) === "文本" && !名字列.has(k) ? ((字: string, cid?: string) => (k === "remark" && (规格.表 === "客户" || 规格.表 === "联系人") ? 备注打码(打, 字, cid!) : 字))(打.名((行在公海(r) || 打码沟通?.get(String(r.id))?.打码) ? 公海文字打码(x, true) : x, 规格.表 === "渠道" ? undefined : String(规格.表 === "客户" ? r[主键] : r.customerId ?? (r.project as { customerId?: string } | undefined)?.customerId ?? r[主键])), String(规格.表 === "客户" ? r[主键] : r.customerId ?? r[主键])) : x; // 自由文字里的号按看的人去掉（T-1099）；渠道备注不带编号，自己的渠道也不放开
       // 开关「公海按业务线」开着：别线公海客户名下的联系人 / 跟进等行整行不回，客户表的行只留名字（P-公海-21）；关着 = 空集
@@ -1644,7 +1639,7 @@ export const TOOLS: Tool[] = [
             k === "subject" && 遮计划.has(String(r.id)) ? 别线内容不显示 : (k === "title" || k === "content") && 收起话(打码沟通?.get(String(r.id))) ? (k === "title" ? "" : 收起话(打码沟通?.get(String(r.id)))) : k === "project" ? 公海名打码((v as { name: string } | null)?.name ?? null, 行在公海(r))
               : k === "customer" ? (露(r) ? (v ? 公海名打码(客户显名(v as Parameters<typeof 客户显名>[0]), 行在公海(r)) : null) : "（客户对你不可见）")
               : (k === "name" || k === "shortName") && typeof v === "string" ? 公海名打码(v, 行在公海(r))
-              : 叫(k, v) ?? (是电话(k) && typeof v === "string" ? 公海脱敏(脱敏客户(ctx, String(规格.表 === "客户" ? r[主键] : r.customerId ?? "")), 行在公海(r))(v) : (k === "wechat" || k === "email") && typeof v === "string" && 行在公海(r) ? 公海打码文字(v) : 打文字(r, k, 日历列[k] && typeof r[日历列[k]] === "string" ? r[日历列[k]] : v instanceof Date ? dayjs(v).format("YYYY-MM-DD") : 显示(k, v))),
+              : 叫(k, v) ?? (是电话(k) && typeof v === "string" ? 公海脱敏(脱敏客户(ctx, String(规格.表 === "客户" ? r[主键] : r.customerId ?? "")), 行在公海(r))(v) : k === "wechat" && typeof v === "string" && (规格.表 === "客户" || 规格.表 === "联系人") ? ((x: string) => (行在公海(r) ? 公海打码文字(x) : x))(微(String(规格.表 === "客户" ? r[主键] : r.customerId ?? ""))(v)) : (k === "wechat" || k === "email") && typeof v === "string" && 行在公海(r) ? 公海打码文字(v) : 打文字(r, k, 日历列[k] && typeof r[日历列[k]] === "string" ? r[日历列[k]] : v instanceof Date ? dayjs(v).format("YYYY-MM-DD") : 显示(k, v))),
           ]),
         )) }, r), 规格.表 === "客户" ? r[主键] : r.customerId ?? (r.project as { customerId?: string } | undefined)?.customerId),
       );
@@ -1654,6 +1649,7 @@ export const TOOLS: Tool[] = [
         ? await (合 ? 合.订单合计 : 订单金额合计)(并条件(仅创.size ? { AND: [数的where as Prisma.ProjectWhereInput, { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] } : (数的where as Prisma.ProjectWhereInput), 不进统计), 条件只限异常(规格, ctx.b), 结算开着())
         : null;
       const 回 = 放得下的回答({ 截断另注: 页 || 各关联(规格).length || !关联们[`${规格.表}.项目`] ? {} : 没按项目筛, 话, 总数, 取到: rows.length + 只名的.length, 结果: [...结果, ...只名的.map((p) => ({ id: p.id, [中文.name]: 公海名打码(p.name, true), 说明: 别线项目说明 }))], 补一句, 前置: { ...额外可见, ...(别线们.size ? { 另有不回的: "别业务线公海客户名下的记录不在结果里" } : {}), ...(项目合计 ?? {}), ...(规格.表 === "项目" && 仅创.size ? await 被遮前置(并条件(数的where as Prisma.ProjectWhereInput, 不进统计), 仅创建人条件({ id: ctx.userId }, 仅创), 结算开着()) : {}) } }); // 被遮订单数按全量数、和订单金额合计同口径
+      const 自动填 = 规格.表 === "项目" ? await 上级看的自动填(ctx.userId, rows.map((r) => String(r.id))) : []; if (自动填.length) 回.data = { ...(回.data as object), 系统自动填: 自动填 };
       return 按名 ? { ...回, 按名 } : 回;
     },
   },
@@ -1662,7 +1658,7 @@ export const TOOLS: Tool[] = [
     "建议修改一个**渠道**（不是客户）的负责人 / 电话 / 备注，只影响之后由它新增的客户。" +
       "**直接提，不用先调 list_channels 核对渠道名**：名字差一点会自动对上，对不上卡片会说，人能在卡上改。" +
       "改某一位已有客户的渠道负责人用 propose_customer_update 的 channelOwnerName。",
-    '{"channelName": "渠道名称", "ownerName": "新的渠道负责人姓名，可空", "phone": "可空", "remark": "可空", "reason": "一句话：为什么"}',
+    '{"channelName": "渠道名称", "ownerName": "新的渠道负责人姓名，可空", "phone": "可空", "remark": "可空，只给要加的那句", "reason": "一句话：为什么"}',
     "update_channel",
     { needsCustomer: false },
   ),
@@ -1790,19 +1786,20 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
         if (习惯) a = { ...a, type: 习惯.type, ...(习惯.method ? { method: 习惯.method } : {}) };
       }
       const 要改 = a.改下一步 === true || a.改下一步 === "true"; // 改期标记只由服务端拼（T-1373）：模型只说是不是，给对象形式的一律丢掉
-      if (kind === "add_plan") a = { ...a, 改下一步: undefined };
+      if (kind === "add_plan") a = { ...a, 改下一步: undefined }; const 备 = 理备注(kind, a, 现值, ctx.问题); if ("回" in 备) return 备.回; a = 备.a; // 备注接在旧的后面（T-1497）
       // 市场判定（终止的去向 / 原因）只认人在卡上点的提交（apply.ts），模型这一路不收：不让大模型替人把线索终止
-      const r0 = buildProposal(`${kind}-${ctx.proposals.length}-${c.id || 新客户卡尾(c.name)}`, kind, c, { ...a, 市场判定: undefined }, ctx.b);
+      const r0 = buildProposal(`${kind}-${卡序(ctx.proposals)}-${c.id || 新客户卡尾(c.name)}`, kind, c, { ...a, 市场判定: undefined }, ctx.b);
       if (!r0.ok) return { summary: `建议不合法：${r0.error}`, data: { error: r0.error } };
       // 新线索卡：有国家 / 城市、模型没说填到哪 = 默认勾客户所在区域（外国城市同中国城市，11-18）
       const 过 = 核日子(默认填到客户(r0.proposal), ctx.问题, undefined, a.日期依据), r = { ...r0, proposal: 注出处(过.卡, ctx, a.日期依据) };
-      const 改 = kind === "add_plan" ? await 核改期(ctx, 要改, 过.卡, c.id) : null;
+      const 改 = kind === "add_plan" ? await 核改期(ctx, 要改, 过.卡, c.id, a.日期依据) : null;
       if (改 && "回" in 改) return 改.回;
-      ctx.proposals.push({ ...r.proposal, ...(改?.标 ? { 改下一步: 改.标 } : {}), ...(现值 ? { 现值 } : {}), ...(kind === "add_followup" && ctx.b.projectMode === true ? await 签出卡项目(ctx.userId, c.id) : {}), ...(await 签出卡负责(ctx.userId, [], [c.id])) });
-      const miss = missingFields(r.proposal, ctx.b);
+      const 卡上 = 改?.plannedAt === undefined ? r.proposal : { ...r.proposal, plannedAt: 改.plannedAt }, 时间注 = 改?.时间注 ?? 过.注; /* 改期沿用原钟点（T-1445） */ ctx.proposals.push({ ...卡上, ...(改?.标 ? { 改下一步: 改.标 } : {}), ...(现值 ? { 现值 } : {}), ...(卡上.kind === "update_customer" && 企业版() && 卡上.changes.some((x) => x.field === "salesOwnerName" && x.value !== 现值?.salesOwnerName) ? { 换人须转让: true } : {}), ...(kind === "add_followup" && ctx.b.projectMode === true ? await 签出卡项目(ctx.userId, c.id) : {}), ...(await 签出卡负责(ctx.userId, [], [c.id])) });
+      if (kind === "add_plan" && 并同事计划(ctx.proposals, 原话那天(ctx.问题), ctx.说改期)) return { summary: "已经提过了", data: { note: "这件事的建议卡已经给出，不要重复提" } };
+      const miss = missingFields(卡上, ctx.b);
       return {
-        summary: `建议：${describeProposal(r.proposal, ctx.b.customer, undefined, ctx.b)}${miss.length ? `（还差 ${miss.join("、")}）` : ""}`,
-        data: { ok: true, missing: miss, note: miss.length || 过.注 ? "建议卡已给出，留空的字段人会在卡片上补。不要再调同一个工具，也不要在回答里让人照格式打字" : "建议卡已给出，等人确认。不要再调同一个工具", ...(渠道提示 ? { 渠道名: 渠道提示 } : {}), ...(过.注 ? { 过期日子: 过.注 } : {}) },
+        summary: `建议：${describeProposal(卡上, ctx.b.customer, undefined, ctx.b)}${miss.length ? `（还差 ${miss.join("、")}）` : ""}`,
+        data: { ok: true, missing: miss, note: miss.length || 时间注 ? "建议卡已给出，留空的字段人会在卡片上补。不要再调同一个工具，也不要在回答里让人照格式打字" : "建议卡已给出，等人确认。不要再调同一个工具", ...(渠道提示 ? { 渠道名: 渠道提示 } : {}), ...(时间注 ? { [改?.时间注 ? "卡上时间" : "过期日子"]: 时间注 } : {}) },
       };
     },
   };

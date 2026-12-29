@@ -1143,7 +1143,7 @@ export default 看别人时收(function RecordView({
         <div className="rec-att2">
         {联系人分类附件数
           ? (["名片", "相册"] as const).map((分类) => (
-              <ContactAttachments key={分类} contactId={c.id} 名字={c.name} 起始个数={联系人分类附件数[c.id]?.[分类] ?? 0} 只读={附件只读(c)} 能删={公海删?.附件} 分类={分类} />
+              <ContactAttachments key={分类} contactId={c.id} 名字={c.name} 起始个数={联系人分类附件数[c.id]?.[分类] ?? 0} 只读={附件只读(c)} 能删={公海删?.附件} 分类={分类} 打不开={分类 === "名片" && 联系人分类附件数[c.id]?.名片打不开} />
             ))
           : 联系人附件数 && <ContactAttachments contactId={c.id} 名字={c.name} 起始个数={联系人附件数[c.id] ?? 0} 只读={附件只读(c)} 能删={公海删?.附件} />}
         </div>
@@ -2373,7 +2373,7 @@ function FollowItem({ f, showOwner, index, onEdit, onDelete, 可改 = true, 可�
         <SourceText 文={f.sourceText} />
         <div className="rec-tl-meta">
           {f.duration ? <span>时长 {duration(f.duration)}</span> : null}
-          {(f.contactName || f.contactId) && <span>{空显(f.contactName)}{f.contactPosition ? `（${f.contactPosition}）` : ""}</span>}
+          {(f.contactName || f.contactId) && <span>{f.contactGone ? "原联系人（已删除）" : 空显(f.contactName)}{f.contactPosition ? `（${f.contactPosition}）` : ""}</span>}
           {f.participants && <span>参与人：{f.participants}</span>}
           {f.dueAt && <span>截止 {fmtDateTime(f.dueAt)}</span>}
           {showOwner && <span style={{ marginLeft: "auto" }}>{f.ownerName}</span>}

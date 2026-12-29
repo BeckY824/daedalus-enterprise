@@ -176,8 +176,8 @@ async function 扫(s: 态) {
   const 旧通知 = new Set((await 全部通知()).map((n) => n.id));
   await 扫一遍();
   const 新发 = (await 全部通知()).filter((n) => !旧通知.has(n.id));
-  // 已知（T-1408 报总控）：停用的人名下线索还在计时，提醒 / 收回通知照发给他；见下面「现状」用例。修好后删掉这层过滤
-  核在职(新发.filter((n) => !(s.停用.has(n.userId) && n.dedupeKey.startsWith("reply-overdue"))));
+  // 收回通知（reply-overdue-out:）仍发给停用的原负责人（T-1452 没改）；超时提醒类一条都不该给停用的人
+  核在职(新发.filter((n) => !(s.停用.has(n.userId) && n.dedupeKey.startsWith("reply-overdue-out:"))));
   for (const x of 前) {
     const p = await 项目of(x.l.id);
     const 后 = p.ownerId, 次 = await 已自动转次数(x.l.id), 变了 = 后 !== x.主;
@@ -322,7 +322,7 @@ describe("超时自动转：随机核对", () => {
     expect(满后, "转满以后又扫过多遍").toBe(20);
   }, 120_000);
 
-  it("现状（待总控定是否算错）：停用的负责人仍收到超时提醒", async () => {
+  it("停用的负责人收不到超时提醒，改发别人", async () => {
     await 重置();
     const l = await 分配新线索(销售[0]);
     expect((await 当(管, () => deactivateUser(销售[0].id, ""))).ok).toBe(true);
@@ -332,7 +332,9 @@ describe("超时自动转：随机核对", () => {
     await 扫一遍();
     expect(l).toBeTruthy();
     const 发给停用的 = (await 全部通知()).filter((n) => !旧.has(n.id) && !n.user.active).map((n) => n.dedupeKey.split(":")[0]);
-    expect(发给停用的, "修好后这里改成空").toEqual(["reply-overdue"]);
+    expect(发给停用的).toEqual([]);
+    const 新 = (await 全部通知()).filter((n) => !旧.has(n.id) && n.dedupeKey.startsWith("reply-overdue:"));
+    expect(新.length).toBeGreaterThan(0);
   });
 
   it("核对函数喂坏输入会红", async () => {

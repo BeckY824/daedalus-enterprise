@@ -56,7 +56,7 @@ const 搜索门槛 = 8;
 export default function PerUserRatesCard({
   三套, 人们, 比例: 页比例, 开关, 项目数, 公式, 能改, 忙, 存,
 }: {
-  三套?: 三套提成比例; 人们: { id: string; name: string; 范围: 提成范围 }[]; 比例: 按人提成比例; 开关?: { 每人选: boolean; 隐底价: boolean };
+  三套?: 三套提成比例; 人们: { id: string; name: string; 范围: 提成范围; 停用?: true }[]; 比例: 按人提成比例; 开关?: { 每人选: boolean; 隐底价: boolean };
   /** 每人名下没固定 / 已固定的项目数：改分档、保存前给人看一眼影响 */ 项目数?: Record<string, { 没固定: number; 已固定: number }>;
   /** 每人存着的公式、费用项（T-0699）：只给能配的人；没给 = 不摆「按公式」 */ 公式?: 公式设置;
   能改: boolean; 忙: boolean; 存: 存法;
@@ -140,7 +140,7 @@ export default function PerUserRatesCard({
       extra={!能改 ? <span style={{ color: "var(--text-muted)" }}>{只有谁能改话}</span> : 单设数 > 0 && <span style={{ color: "var(--text-muted)" }}>已单设 {单设数} 人</span>}
     >
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
-        给某个销售单独定比例，{三套 ? "比上面按业务线的那一套优先；留空的那项跟他业务线的比例走（框里灰字就是现在用的）。" : "优先于业务线的比例；留空的那项跟他业务线的比例走。"}离职的人自动不算。改了以后，他还没赢单的项目按新比例预估；已经赢单的实际提成不变。
+        给某个销售单独定比例，{三套 ? "比上面按业务线的那一套优先；留空的那项跟他业务线的比例走（框里灰字就是现在用的）。" : "优先于业务线的比例；留空的那项跟他业务线的比例走。"}停用的人单独定的比例仍有效，用在还在 TA 名下、没固定提成的项目上。改了以后，他还没赢单的项目按新比例预估；已经赢单的实际提成不变。
       </div>
       {人们.length > 搜索门槛 && (
         <Input data-set-id="project.commission.find" allowClear placeholder="按名字找" aria-label="按名字找销售" style={{ maxWidth: 240, marginBottom: 12 }} value={找} onChange={(e) => set找(e.target.value)} />
@@ -164,11 +164,14 @@ export default function PerUserRatesCard({
             return (
               <div key={u.id}>
               <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
+                <span className="rate-who">
                 <span
                   title={u.name}
                   style={{ flex: "0 1 160px", minWidth: 0, maxWidth: 160, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
                 >
                   {u.name}
+                </span>
+                {u.停用 && <Tag>已停用</Tag>}
                 </span>
                 {选口径 && (
                   <span className="pu-inline">
@@ -200,6 +203,7 @@ export default function PerUserRatesCard({
                 )}
                 {按底价(u.id) && !档 && <span className="pu-muted">留空跟{u.范围}</span>}
                 {按公式(u.id) && !(能改 && 公式) && <span className="pu-muted">公式只有{谁能配比例}看得到</span>}
+                {u.停用 && <span className="pu-muted">{按金额(u.id) || 按公式(u.id) ? `口径换成「按${结算底价名}」、比例留空并保存后，按` : "清掉单独设置并保存后，按"}{u.范围}业务线的比例算，之后不能再单独设</span>}
               </div>
               {档 && <PerUserTiers 名={u.name} 档={档} 改={(x) => 改档(u.id, x)} 改回一个={() => 改溢价(u.id, { 溢价比例: 档[0].比例, 溢价分档: null })} 底价格={底价格} 底价说明={`留空跟${u.范围}`} 能改={能改} 碰了={() => set碰过(true)} />}
               {按公式(u.id) && 能改 && 公式 && (() => {

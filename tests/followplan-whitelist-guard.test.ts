@@ -20,15 +20,18 @@ const 白名单 = new Set<string>([
   "src/app/(app)/customers/[id]/todo-project-actions.ts", // 只读这一条计划现在挂在哪个项目（T-1360），不判有没有下一步
   "src/app/(app)/demo-data.ts",
   "src/app/(app)/follow-ups/plans/load.ts",
+  "src/lib/agent/plan-to-project-undo.ts", // 撤回写进项目下一步的计划卡：下一步本身经 下一步留痕 退回；followPlan 只按留痕 id 收掉本卡另记的那一条，不判有没有下一步
   "src/lib/agent/query.ts",
   "src/lib/agent/tools.ts",
   "src/lib/carry-over-batch.ts",
   "src/lib/carry-over-db.ts",
+  "src/lib/enterprise/ai-card-after.ts", // 只核 AI 卡记的那条记录还在不在（客户计划、项目两张表都查），不判有没有下一步
   "src/lib/enterprise/auto-assign-undo.ts",
   "src/lib/enterprise/contact-merge.ts",
   "src/lib/enterprise/customer-merge.ts",
   "src/lib/enterprise/due-notice.ts",
   "src/lib/enterprise/follow-perm.ts",
+  "src/lib/enterprise/merge-undo-stay.ts", // 从 customer-merge.ts 原样搬出（撤回合并时哪些行随整组留下），按计划挂的项目认归属，不判有没有下一步
   "src/lib/enterprise/notice-sources.ts",
   "src/lib/enterprise/objection-judge.ts",
   "src/lib/enterprise/offboard-handover.ts",
@@ -46,6 +49,7 @@ const 白名单 = new Set<string>([
   "src/lib/project/after-sale-plan.ts", // 只给交付结清的项目建一条售后回访（T-1381），项目已结束、没有下一步可看
   "src/lib/project/carry-tasks.ts",
   "src/lib/project/db.ts",
+  "src/lib/project/lost-tasks.ts",
   "src/lib/project/mql.ts",
   "src/lib/project/nurture-hide-move.ts",
   "src/lib/project/nurture-plan.ts",

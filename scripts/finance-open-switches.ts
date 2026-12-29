@@ -28,6 +28,7 @@ import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { 待核取消SQL, 挑待核取消 } from "../src/lib/project/finance-board/cancel-rule.mjs";
+import { 平台待核取消SQL, 平台待确认退货SQL } from "../src/lib/project/finance-board/platform-rule.mjs";
 
 /** 软链、硬链接都认得出 */
 const 同一文件 = (a: string, b: string) => { const x = statSync(a), y = statSync(b); return x.dev === y.dev && x.ino === y.ino; };
@@ -227,7 +228,8 @@ function 数件() {
     ["待确认的平台到账", 件(`SELECT COUNT(*) AS n FROM "EntPlatformReceipt" r JOIN "EntPlatformSettle" s ON s."id" = r."settleId" WHERE r."confirmedAt" IS NULL AND r."voidedAt" IS NULL AND s."voidedAt" IS NULL`), "财务确认或作废"],
     ["打开后记的、待确认的回款", 挂项目((条) => 起后("EntProjectPayment", "createdAt", 条), `"confirmedAt" IS NULL`), "财务确认"],
     ["打开后录的、待确认的发票", 挂项目((条) => 起后("EntProjectInvoice", "createdAt", 条), `"confirmedAt" IS NULL AND "voidedAt" IS NULL`), "财务确认或作废"],
-    ["待确认的订单取消", 取消件, "财务确认"],
+    ["待确认的订单取消", 取消件 + 全部(平台待核取消SQL).length, "财务确认"],
+    ["待确认的平台退货", 全部(平台待确认退货SQL).length, "财务确认"],
     [岗位名, 岗位账号数(), "系统管理员先停用（或给业务角色）：板块一关他们会当普通账号进全站"],
   ];
   const 业务表 = ["EntProjectFinance", "EntPriceLog", "EntRefund", "EntContractChange", "EntPaymentStage", "EntPaymentAlloc", "EntInvoiceRequest", "EntCustomerBilling", "EntPlatformSettle", "EntPlatformSettleItem", "EntPlatformReceipt", "EntShipment"];

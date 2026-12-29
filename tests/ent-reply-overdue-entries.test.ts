@@ -225,6 +225,7 @@ describe("不起算的入口", () => {
     const { c, p } = await 线索(乙.id);
     await prisma.$transaction((tx) => 看已删(() => 软删一条(tx, "Project", p)));
     await prisma.customer.update({ where: { id: c }, data: { salesOwnerId: 丙.id } });
+    await prisma.user.update({ where: { id: 乙.id }, data: { active: false } }); // T-1437：原负责人停用了才换人
     expect(await 恢复({ id: 老板.id, role: "ADMIN" }, "Project", p)).toMatchObject({ ok: true });
     expect(await 最近痕(p)).toMatchObject({ toOwnerId: 丙.id, reason: "从回收站恢复，跟客户现负责人" });
     expect(await 在链上(p)).toBe(false);

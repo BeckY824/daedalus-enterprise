@@ -1,3 +1,4 @@
+import { 能力 } from "@/lib/capability";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 自动掉公海, 客户总数 } from "@/lib/pool-db";
@@ -40,6 +41,8 @@ import { 能改后台设置, 是管理层, 有业务角色, 被新建限角色�
 import { 我能放弃的 } from "@/lib/enterprise/lead-giveup";
 import GiveUpHomeTodo from "./GiveUpHomeTodo";
 import { 提醒话们 } from "./home-todo-text";
+import NameTodoHomeTodo from "./NameTodoHomeTodo";
+import { 数待补名, 待补名列表 } from "@/lib/enterprise/name-todo";
 import { 待我审的划转行 } from "../projects/legacy-transfer-slot";
 import LegacyTransferHomeTodo from "./LegacyTransferHomeTodo";
 import ShareConfirmHomeTodo from "./ShareConfirmHomeTodo";
@@ -127,14 +130,16 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
   const 划转们 = await 待我审的划转行(user, await 权限组织());
   // 删除申请等我处理（T-1025）：开关关着、看不到处理页 = 空、不画
   const 删除们 = await 读删除待办(user, await 权限组织(), new Date()).catch((e) => { console.error("[删除申请] 首页待办没读出来", e); return []; });
-  const 放弃条 = 企业版() ? <><DeleteRequestHomeTodo 们={删除们} /><LegacyTransferHomeTodo 们={划转们} /><ShareConfirmHomeTodo 们={共享待确认们} /><GiveUpHomeTodo 们={能放弃们} /></> : undefined;
+  // 名下「名称待补」的客户（T-1457）：按正在看的这个人现数，读不出来不挡首页
+  const 待补 = 能力("dashboard") ? await 数待补名(user.id).catch((e) => { console.error("[名称待补] 首页没数出来", e); return 0; }) : 0;
+  const 放弃条 = 企业版() ? <><DeleteRequestHomeTodo 们={删除们} /><LegacyTransferHomeTodo 们={划转们} /><ShareConfirmHomeTodo 们={共享待确认们} /><GiveUpHomeTodo 们={能放弃们} /><NameTodoHomeTodo 数={待补} 去={待补名列表} /></> : undefined;
   // 首页一行「名下 N 人超持有上限」（客户 11-29）：能管公海的管理角色才有，只读查询，读不出来不挡首页
   const 回收暂停 = await 我的回收暂停(user.id).catch((e) => { console.error("[回收次数] 首页提示没读出来", e); return null; });
   // 首页接收状态小框（T-0423）：按人停表总开关开着、且能接收线索的人才有；回收满暂停另有红点那一行，不重复画
   const 接收状态 = !回收暂停 && !(await 不能当负责人(user.id)) ? await 我的接收状态(user.id, new Date()).catch((e) => { console.error("[接收状态] 首页没读出来", e); return null; }) : null;
   const 超上限们 = 企业版() ? await 名下超上限的人(user).catch((e) => { console.error("[超上限标记] 首页没读出来", e); return []; }) : [];
   // 提醒 ≥ 2 段收成一条摘要条（T-1092）
-  const 话 = 提醒话们({ 删除: 删除们.length, 划转: 划转们.length, 共享: 共享待确认们.length, 放弃: 能放弃们.length, 待分配, 主题: 待回复主题, 客户: 待回复客户, 复核: 待复核们.length, 超上限: 超上限们.length });
+  const 话 = 提醒话们({ 删除: 删除们.length, 划转: 划转们.length, 共享: 共享待确认们.length, 放弃: 能放弃们.length, 待分配, 主题: 待回复主题, 客户: 待回复客户, 复核: 待复核们.length, 超上限: 超上限们.length, 待补 });
   // 企业版项目：首页是对话 + 右侧四张指标卡（10-29 首页改版），其余数据在「复盘」页
   const 只用项目 = await 企业版只用项目();
   if (!(await llmEnabled())) {

@@ -6,6 +6,7 @@
  * 原文里已经没有那个号（别人刚改过、清空了）的打码段：客户在公海一律拒，不盖掉别人的字；不在公海的照存。
  */
 import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
+import { 正文号打码 } from "./talk-mask";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
@@ -40,9 +41,10 @@ function 像残码(交回: string, 原: string, 段们: string[]): boolean {
 export async function 公海码换回(交回: string, 原: string | null | undefined, 在公海: string | (() => Promise<boolean>)): Promise<string | null> {
   const 底 = 原 ?? "";
   if (!交回.includes("*") || 齐(交回) === 齐(底)) return 交回;
-  const 码 = 公海文字打码(底, true);
-  if (码 !== 底 && 齐(交回) === 齐(码)) return 底;
-  const 段们 = [...new Set(码.match(码段样) ?? [])].filter((k) => 几处(码, k) > 几处(底, k));
+  // 页面上两种打法：公海的、教练看别人客户的（多认带称呼的座机和微信号）
+  const 码们 = [公海文字打码(底, true), 正文号打码(底)];
+  if (码们.some((码) => 码 !== 底 && 齐(交回) === 齐(码))) return 底;
+  const 段们 = [...new Set(码们.flatMap((码) => (码.match(码段样) ?? []).filter((k) => 几处(码, k) > 几处(底, k))))];
   if (段们.some((k) => 交回.includes(k))) return null;
   // 对不上现在原文的打码段（原文刚被别人改过、清空了，旧页面交回来的）和残码：客户还在公海就一样拒；不在公海的可能是人自己写的星号，照存
   const 多出来的 = (交回.match(码段样) ?? []).some((k) => !底.includes(k));
@@ -75,14 +77,19 @@ export async function 沟通公海码换回<T extends { content: string; title?:
 
 /** 项目详情的线索验证：无效原因、说明里的号码打公海码（同客户页历史变更） */
 export function 验证公海打码(v: 线索验证 | null, 在公海: boolean): 线索验证 | null {
-  if (!v || !在公海) return v;
-  return { ...v, 无效原因: 公海文字打码(v.无效原因, true), 痕: v.痕.map((l) => ({ ...l, reason: 公海文字打码(l.reason, true), note: 公海文字打码(l.note, true) })) };
+  return v && 在公海 ? 验证逐格打(v, 公海打) : v;
 }
+type 打字 = <T extends string | null>(s: T) => T;
+const 公海打: 打字 = (s) => 公海文字打码(s, true);
+/** 手写的格子都在这里列；公海码、教练码（project-page-coach-mask.ts）共用 */
+export const 验证逐格打 = (v: 线索验证, 打: 打字): 线索验证 => ({ ...v, 无效原因: 打(v.无效原因), 痕: v.痕.map((l) => ({ ...l, reason: 打(l.reason), note: 打(l.note) })) });
 
 /** 卡点（项目详情、复盘卡点看板同一个出口 blocker.ts 成视图）：标题、阻碍原因、描述、求助、处理和流转说明里的号码打公海码（同客户页历史变更） */
 export function 卡点公海打码(k: 卡点视图, 在公海: boolean): 卡点视图 {
-  if (!在公海) return k;
-  const 打 = <T extends string | null>(s: T): T => 公海文字打码(s, true);
+  return 在公海 ? 卡点逐格打(k, 公海打) : k;
+}
+type 卡点字 = Pick<卡点视图, "title" | "原阻碍主体" | "description" | "resourceRequest" | "solution" | "result"> & { 原因们: { name: string }[]; 认领: { note: string | null }[]; 流转: { note: string | null }[] };
+export function 卡点逐格打<K extends 卡点字>(k: K, 打: 打字): K {
   // 阻碍原因可以自己打字，超长会截断：截剩半截的号码认不出是号码，7 位以上的连号也收起（标题是「类型 · 原因」拼的，同样收）
   const 打原因 = (s: string) => 打(s).replace(/\d{7,}/g, (n) => `${n.slice(0, 3)}****`);
   return {

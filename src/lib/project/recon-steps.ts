@@ -34,6 +34,7 @@ import { 已确认字, 确认写法, type 数据页 } from "./recon-sheet";
 import { 结算底价名 } from "./settle-names";
 import { 填结算, 改已开票金额, 确认结算 } from "./settle-write";
 import { 结算开着 } from "./settle-switch";
+import { 不提醒底价 } from "./finance-board/base-price-tell";
 
 export type 值 = string | number | boolean | null;
 export type 列值 = Record<string, 值>;
@@ -255,6 +256,10 @@ export async function 核对改项目钱(me: 操作人, projectId: string, 改: 
 
 /** 只调现成的写函数。它们自己的「看到的 / 期望」不再另传：核期 在同一个事务里比得更细 */
 export async function 写一步(me: 操作人, s: 步, 依据: string, deps?: Partial<FxDeps>): Promise<{ ok: boolean; error?: string }> {
+  return 不提醒底价(() => 做一步(me, s, 依据, deps));
+}
+
+async function 做一步(me: 操作人, s: 步, 依据: string, deps?: Partial<FxDeps>): Promise<{ ok: boolean; error?: string }> {
   const v = s.值, 号 = s.行编号, 现在 = new Date();
   switch (s.类) {
     case "合同": return 改合同(me, 号, v);

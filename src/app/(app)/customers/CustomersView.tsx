@@ -65,7 +65,7 @@ import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
 import { useCustomFilters } from "@/components/CustomFilters"; import CustomerQuickChips from "./CustomerQuickChips"; import CustomerSheetExtras from "./CustomerSheetExtras"; import { useQuickChips } from "@/lib/user-pref-client";
-import { 额外筛选项们 } from "@/components/extra-filter-items"; import { 多选属性 } from "@/components/multi-select"; import { 读多选 } from "@/lib/multi-value"; import { 选项个数 } from "@/lib/filter-search";
+import { 额外筛选项们 } from "@/components/extra-filter-items"; import { 多选属性 } from "@/components/multi-select"; import { 停用选项 } from "@/lib/enterprise/old-options"; import { useOldOptions } from "./useOldOptions"; import { 读多选 } from "@/lib/multi-value"; import { 选项个数 } from "@/lib/filter-search";
 import { 客户额外条目们 } from "./extra-filters"; import { 久未跟进顺带 } from "@/lib/quick-chips";
 import CurrencySelect from "@/components/CurrencySelect";
 import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
@@ -256,6 +256,7 @@ type Props = {
     phase?: string;
     node?: string;
     /** 「全部回收状态」（客户三态开着才给，P-界面-19 ①）：沉睡 / 待回收 / 暂缓回收中 / 不计时；不给 = 不摆这个筛选 */
+    namePending?: string;
     triState?: string; recycleWithin?: string; // recycleWithin = 首页「3 天内回公海」卡点进来（1215A-16），有值才给
     /** 「超过 N 天没跟进」（员工反馈 1I，企业版才有这一格）：天数 */
     idleDays?: string;
@@ -388,7 +389,7 @@ export default 看别人时收(function CustomersView({
   切星, 存下一步, rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 删除设定, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 新建挡话, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 取离职交接数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
-  const 要跟 = useContext(要跟Context);
+  const 要跟 = useContext(要跟Context); const { 停用筛选项, 取停用 } = useOldOptions();
   const 要跟数 = 要跟.逾期 + 要跟.今天;
   /** 看板卡进详情：等新页时顶上的条亮、点的那张卡先高亮（lib/nav-pending.ts，跳转优化 PR-A 审查补） */
   const 去页 = useNavGo();
@@ -774,14 +775,14 @@ export default 看别人时收(function CustomersView({
       ? [{
           键: "custStatus", 名: "客户状态", 宽: 140, 默认外露: true, 有值: !!f.custStatus,
           渲染: (style: CSSProperties) => (
-            <FilterSelect style={style} allowClear aria-label="客户状态"
+            <FilterSelect style={style} allowClear aria-label="客户状态" onOpenChange={(开) => { if (开) void 取停用(); }}
               /* 手机宽（390）这一格只有约 120 宽，「全部客户状态」会被截成「全部客户…」：手机上换成短写「全部状态」，
                  悬停看全写、读屏照 aria-label「客户状态」（globals.css .ph-short / .ph-full） */
               placeholder={<><span className="ph-full">全部客户状态</span><span className="ph-short" title="全部客户状态">全部状态</span></>}
               popupRender={(menu) => <>{下拉说明(字典定义.custStatus.说明)}{menu}</>} popupMatchSelectWidth={false}
               {...释义下拉(字典释义?.状态)}
-              {...多选属性(f.custStatus, (v) => apply({ custStatus: v }), 客户状态选项.length)}
-              options={[...new Set([...客户状态选项, ...读多选(f.custStatus)])].map((s) => ({ value: s, label: s }))} />
+              {...多选属性(f.custStatus, (v) => apply({ custStatus: v }), 客户状态选项.length + 停用筛选项.custStatus.length)}
+              options={[...new Set([...客户状态选项, ...停用筛选项.custStatus, ...读多选(f.custStatus)])].map((s) => (停用筛选项.custStatus.includes(s) ? 停用选项(s) : { value: s, label: s }))} />
           ),
         }]
       : [{
@@ -892,12 +893,12 @@ export default 看别人时收(function CustomersView({
         }, {
           键: "customerType", 名: "客户类型", 宽: 140, 默认外露: false, 有值: !!f.customerType,
           渲染: (style: CSSProperties) => (
-            <FilterSelect style={style} placeholder="全部客户类型" allowClear aria-label="客户类型"
+            <FilterSelect style={style} placeholder="全部客户类型" allowClear aria-label="客户类型" onOpenChange={(开) => { if (开) void 取停用(); }}
               popupRender={(menu) => <>{下拉说明(字典定义.custType.说明)}{menu}</>}
               popupMatchSelectWidth={false}
               {...释义下拉(字典释义?.类型)}
               value={f.customerType || undefined} onChange={(v) => apply({ customerType: v ?? "" })}
-              options={[...new Set([...客户类型选项, ...(有值(f.customerType) ? [f.customerType] : [])])].map((x) => ({ value: x, label: x }))} />
+              options={[...new Set([...客户类型选项, ...停用筛选项.customerType, ...(有值(f.customerType) ? [f.customerType] : [])])].map((x) => (停用筛选项.customerType.includes(x) ? 停用选项(x) : { value: x, label: x }))} />
           ),
         }, {
           // 归档档位（M-导入-23 / X-63）：归档导入来的客户按档位看；默认收着
@@ -988,7 +989,7 @@ export default 看别人时收(function CustomersView({
       : []),
     // 按字段类型筛（E-1095 第 3 条）：条目只给这个人看得到的字段，默认收着
     ...额外筛选项们(客户额外条目们({ 企业版: 企业, 看得到电话: 能按号码筛, 分配方式名们: 分配方式筛选名 }), f.xf ?? "", (xf) => apply({ xf })),
-  ], { 手机面板: true }); const 能存常用 = !!useQuickChips("customers")?.能改; const 常用筛 = 企业 && !空库 && { f, 套: (x: Record<string, string>) => apply(x), 客户范围, 进程们: 阶段们.flatMap((x) => 进程组(x).options.map((o) => o.value)), 外贸, b, 能按号码筛, 候选: { 状态: 客户状态选项, 类型: 客户类型选项, 旧职位, 分配方式: 分配方式筛选名, 来源: 渠道筛选项, 负责人: 胶囊负责人 ?? users.map((u) => u.id), 部门: 部门选项, 国家: 国家们 } };
+  ], { 手机面板: true }); const 能存常用 = !!useQuickChips("customers")?.能改; const 常用筛 = 企业 && !空库 && { f, 套: (x: Record<string, string>) => apply(x), 客户范围, 进程们: 阶段们.flatMap((x) => 进程组(x).options.map((o) => o.value)), 外贸, b, 能按号码筛, 取停用, 候选: { 状态: [...客户状态选项, ...停用筛选项.custStatus, ...读多选(f.custStatus)], 类型: [...客户类型选项, ...停用筛选项.customerType, ...(f.customerType ? [f.customerType] : [])], 旧职位, 分配方式: 分配方式筛选名, 来源: 渠道筛选项, 负责人: 胶囊负责人 ?? users.map((u) => u.id), 部门: 部门选项, 国家: 国家们 } };
   // 单格没填（含导入占位的 "-"）一律写「—」（11-01 用户定，lib/empty-value.ts）
   const 空 = <span className="muted">{空值符}</span>;
   const 外贸列: 列<CustomerRow>[] = [
@@ -1083,7 +1084,7 @@ export default 看别人时收(function CustomersView({
       改成固定摆，没填的写「—」（X-08 空值都采用「—」）。客户名里带的「｜国家」（M-导入-54 补名字）不拆，另问业务方
     */
     {
-      title: "国家", key: "addrCountry", ...(企业 ? { 默认态按宽收: "窄" as const } : {}), width: 宽(96, 84), 最小宽: 60, // 60 = 格内边距 6×2（cust-default-cols.css）+ 3 个汉字 48（正文 16px），正好：真实数据国家 2 字占 75%、3 字 5%、4 字 3.6%；3 字内放全，更长的省略号 + 悬停（1280 再宽就多出表内横滚，客户名列下限 100 是 UI-08 定的）（T-0255）
+      title: "国家", className: "cust-col", key: "addrCountry", ...(企业 ? { 默认态按宽收: "窄" as const } : {}), width: 宽(96, 84), 最小宽: 60, // 60 = 格内边距 6×2（cust-default-cols.css）+ 3 个汉字 48（正文 16px），正好：真实数据国家 2 字占 75%、3 字 5%、4 字 3.6%；3 字内放全，更长的省略号 + 悬停（1280 再宽就多出表内横滚，客户名列下限 100 是 UI-08 定的）（T-0255）
       render: (_: unknown, r: CustomerRow) => (有值(r.addrCountry) ? <span className="clamp-1" style={{ display: "block" }} title={r.addrCountry ?? ""}>{r.addrCountry}</span> : 空),
     },
     { title: "地址", key: "address", width: 180, 默认: false, render: (_: unknown, r) => { const t = 拼地址(r); return t ? <span title={t}>{t}</span> : 空; } },
@@ -1226,7 +1227,7 @@ export default 看别人时收(function CustomersView({
     ...(企业 ? 企业列 : 外贸 ? 外贸列 : []),
     ...(不问归属 ? [] : [{
       // 这一页有公海里的（「公海（原 X）」标签）照旧 140，三态开着也不收
-      title: "负责人", 列名: "负责人", key: "salesOwnerName", dataIndex: "salesOwnerName", width: 140, 判断宽: 138 /* 整块表外的玻璃卡有 1px 细边、框比原来窄 2（T-0909 的放不下判断跟着让 2） */, ...(rows.some((r) => r.pool) ? {} : { 最小宽: 92 }), // 92 = 格内边距 6×2 + 头像 24 + 间隙 8 + 3 个汉字 48 + 余量：真实数据负责人 2–3 字，放全；两列合计 152 = 原来 88 + 64，1280 表内横滚不增（T-0255）
+      title: "负责人", 列名: "负责人", className: "cust-col", key: "salesOwnerName", dataIndex: "salesOwnerName", width: 140, 判断宽: 138 /* 整块表外的玻璃卡有 1px 细边、框比原来窄 2（T-0909 的放不下判断跟着让 2） */, ...(rows.some((r) => r.pool) ? {} : { 最小宽: 92 }), // 92 = 格内边距 6×2 + 头像 24 + 间隙 8 + 3 个汉字 48 + 余量：真实数据负责人 2–3 字，放全；两列合计 152 = 原来 88 + 64，1280 表内横滚不增（T-0255）
       // 在公海里：写「公海（原 X）」——原负责人还挂着，但谁都能领
       render: (v: string, r: CustomerRow) => r.pool
         ? <Tag className="pool-tag" title={`${公海标签(v)} · ${r.pool.reason === "手动" ? (企业 ? "手动退回公海" : "手动放回公海") : 进公海理由显示(r.pool.reason)}`}>{公海标签(v)}</Tag>
@@ -1298,7 +1299,7 @@ export default 看别人时收(function CustomersView({
       // 一行只摆一个字按钮（领取），分配、编辑、删除收进「⋯」（交互规则 D，2026-10-30）；领不了的原因写在按钮下面，不靠悬停
       // 手机不钉（#381 实操）：只一颗「⋯」（56 宽）时手机宽不钉右，让出中间给号码列整列横滚进来（DataList 手机不钉）；
       // 这一页有公海行、多出「领取」（132 宽）时照旧钉右：领取是要一眼看得见的主按钮
-      title: "", key: "action", width: (有领取 ? 132 : 56) + (只到期 ? 76 : 0), 判断宽: (!不问归属 && 能新建和领取 && 能领 ? 132 : 56) + (只到期 ? 76 : 0), 常驻: true, fixed: "right", 手机不钉: !有领取, ...(企业 ? { 放不下靠前: "customerNo" } : {}), // 放不下时不钉（T-0909）：跟着「最近跟进」挪到前面，「领取」「⋯」都不用横滚就看得见
+      title: "", className: "cust-col", key: "action", width: (有领取 ? 132 : 56) + (只到期 ? 76 : 0), 判断宽: (!不问归属 && 能新建和领取 && 能领 ? 132 : 56) + (只到期 ? 76 : 0), 常驻: true, fixed: "right", 手机不钉: !有领取, ...(企业 ? { 放不下靠前: "customerNo" } : {}), // 放不下时不钉（T-0909）：跟着「最近跟进」挪到前面，「领取」「⋯」都不用横滚就看得见
       render: (_, r) => {
         // 虚线下属的客户：编辑、删除点了也会被拦，不摆按钮，直接说只能看
         if (只读的.has(r.id) || 角色只能看) {
@@ -1368,7 +1369,7 @@ export default 看别人时收(function CustomersView({
   const 换项目看法 = (v: "列表" | "看板") => {
     变形起点.current = 少动() ? null : 量变形起点(变形包.current);
     set换项目看法到(v);
-    换客户页看法(v === "看板" ? "board" : "list", router, v === "看板" ? ["recycleWithin"] : []);
+    换客户页看法(v === "看板" ? "board" : "list", router, v === "看板" ? ["recycleWithin", "namePending"] : []);
   };
   useLayoutEffect(() => {
     const 包 = 变形包.current;
@@ -1640,6 +1641,7 @@ export default 看别人时收(function CustomersView({
             )}
             {/* 从「数据」页那张卡走进来的：说清这是一个子集，并给一条回到全部的路 */}
             {本月新增 && <FilterChip className="list-chip" 清掉={() => apply({ createdWithin: "" })} 清掉话="清掉「本月新增」筛选">只看：本月新增</FilterChip>}
+            {f.namePending && <FilterChip className="list-chip" 清掉={() => apply({ namePending: "" })} 清掉话="清掉「名称待补」筛选">只看：名称待补</FilterChip>}
             {f.recycleWithin && <FilterChip className="list-chip" 清掉={() => apply({ recycleWithin: "" })} 清掉话="清掉「回公海」筛选">只看：{f.recycleWithin} 天内回公海的</FilterChip>}
             {直接推荐 && (
               <FilterChip className="list-chip" 清掉={() => apply({ directOf: "" })} 清掉话="清掉「直接带来的」筛选">

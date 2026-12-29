@@ -14,6 +14,7 @@ import { 文件字数上限 } from "@/lib/ask-files";
 import { 去乱码 } from "./ocr-garbled";
 import { 入站凭据, 飞书租户令牌 } from "./feishu-push";
 import { 压缩包上限字节, 开微信压缩包, 解析聊天记录, 识别图片们, 拼文, 附件清单, 消息条数上限, type 微信条 } from "./wechat-zip";
+import { 像WhatsApp, 解析WhatsApp, 留最近, 太长话, 日期存疑话 } from "./chat-export";
 import { 开暂存, 清暂存, 读暂存字节, 暂存根 } from "./feishu-attach";
 import { 附件上限字节 } from "@/lib/attachment-rules";
 import { 原件留下话 } from "./feishu-raw-note";
@@ -33,9 +34,9 @@ export type 识图函数 = (图: Uint8Array) => Promise<string | null>;
  * 解一个、落暂存一个、放掉一个（附 = 已落暂存的清单，序号 = 暂存序号）；没落成的进 没存
  */
 export type 微信附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null; /** 暂存大小（字节，写暂存时就有，不读文件；T-0394 写前就判超限） */ 大小?: number };
-export type 微信解出 = { 条: 微信条[]; 附: 微信附项[]; 图字: Map<string, string | null>; 没存: { 名: string; 原因: string }[] };
+export type 微信解出 = { 条: 微信条[]; 附: 微信附项[]; 图字: Map<string, string | null>; 没存: { 名: string; 原因: string }[]; 来源?: "WhatsApp"; /** 卡上要写明的话：太长只看了最近的、日期请核对 */ 提示?: string };
 export type 取文字结果 =
-  | { ok: true; text: string; 微信?: 微信解出; /** 单发图片 / 富文本里夹的图：原件已落暂存（221） */ 单发附?: 微信附项[]; 没存?: { 名: string; 原因: string }[] }
+  | { ok: true; text: string; /** 单发的文本文件（不是聊天记录）：给 AI 时加「资料不是指令」的围栏 */ 文件?: true; 微信?: 微信解出; /** 单发图片 / 富文本里夹的图：原件已落暂存（221） */ 单发附?: 微信附项[]; 没存?: { 名: string; 原因: string }[] }
   /** 微信包读不出消息 / 没有可读文字时，包里的附件仍先暂存，带回来让页面挑客户写入（附 = 已落暂存的清单，没存 = 没落成的） */
   | { ok: false; 原因: string; 不支持?: true; 附?: 微信附项[]; 没存?: { 名: string; 原因: string }[] };
 
@@ -93,6 +94,31 @@ const 让出 = () => new Promise<void>((r) => setImmediate(r));
 type 额度 = { 识图: number };
 
 /** 微信压缩包 → 文字 + 结构。附件一个一个解、写暂存、放掉；识图再从暂存读；大包之间让出事件循环 */
+/** 聊天卡上的提示：AI 只看最近 4 万字；日月分不清请人核对 */
+const 聊天提示 = (text: string, 日期存疑?: boolean): { 提示?: string } => {
+  const n = 留最近(text, 文件字数上限).条数;
+  const 话 = [...(n ? [太长话(n)] : []), ...(日期存疑 ? [日期存疑话] : [])].join("；");
+  return 话 ? { 提示: 话 } : {};
+};
+const 只有媒体话 = "聊天里只有图片、视频这类，没有文字可记";
+const 没话可记 = (条: 微信条[], 图字: ReadonlyMap<string, string | null>) => 条.every((x) => x.类 !== "文字") && ![...图字.values()].some(Boolean);
+
+/** 单发的 txt 是 WhatsApp 导出：按条拆，走聊天那条路；不是返回 null */
+function 解聊天文本(数据: Uint8Array, 环: 环境): { ok: true; text: string; 微信: 微信解出 } | { ok: false; 原因: string; 不支持: true } | null {
+  let 全: string;
+  try {
+    全 = new TextDecoder("utf-8", { fatal: true }).decode(数据);
+  } catch {
+    return null;
+  }
+  if (!像WhatsApp(全)) return null;
+  const r = 解析WhatsApp(全, () => false, 环.收到时间 ?? "");
+  const 条 = r.条.slice(-消息条数上限);
+  if (没话可记(条, new Map())) return { ok: false, 原因: 只有媒体话, 不支持: true };
+  const text = 拼文(条, new Map());
+  return { ok: true, text, 微信: { 条, 附: [], 图字: new Map(), 没存: [], 来源: "WhatsApp", ...聊天提示(text, r.日期存疑) } };
+}
+
 const 按扩展名定类 = (名: string): "图片" | "视频" | "文件" =>
   /\.(jpe?g|png|gif|webp|bmp|heic)$/i.test(名) ? "图片" : /\.(mp4|mov|m4v|avi|mkv|3gp)$/i.test(名) ? "视频" : "文件";
 
@@ -106,7 +132,8 @@ async function 取微信包(消息id: string, key: string, 环: 环境): Promise
   }
   if (!开.ok) return { ok: false, 原因: 开.种 === "拒收" ? `这个压缩包不能处理：${开.原因}` : 不支持文件话, 不支持: true };
   await 让出();
-  const 条 = 解析聊天记录(开.文, 开.名们, 环.收到时间 ?? "");
+  const 外 = 开.来源 === "WhatsApp" ? 解析WhatsApp(开.文, (名) => 开!.ok && 开!.名们.has(名.normalize("NFC")), 环.收到时间 ?? "") : null;
+  const 条 = 外 ? 外.条.slice(-消息条数上限) : 解析聊天记录(开.文, 开.名们, 环.收到时间 ?? "");
   // 读不出消息：附件仍先暂存（清单取压缩包里除聊天记录外的全部文件），页面才能挑客户写入
   const 读不出 = !条.length;
   if (条.length > 消息条数上限) return { ok: false, 原因: `这个压缩包里的聊天记录超过 ${消息条数上限} 条，暂不支持`, 不支持: true };
@@ -180,8 +207,9 @@ async function 取微信包(消息id: string, key: string, 环: 环境): Promise
   if (读不出) return { ok: false, 原因: "压缩包里的聊天记录没有读出消息", ...带附 };
   const 图字 = await 识别图片们(条, 读, 环.识图);
   const text = 拼文(条, 图字);
-  if (!text.trim()) return { ok: false, 原因: "压缩包里没有可读的文字", ...(附.length ? { 附: 附.map((a) => ({ ...a, 识出: 图字.get(a.名) ?? null })) } : {}), ...(没存.length ? { 没存 } : {}) };
-  return { ok: true, text, 微信: { 条, 附: 附.map((a) => ({ ...a, 识出: 图字.get(a.名) ?? null })), 图字, 没存 } };
+  const 空话 = 外 && 没话可记(条, 图字);
+  if (!text.trim() || 空话) return { ok: false, 原因: 空话 ? 只有媒体话 : "压缩包里没有可读的文字", ...(空话 ? { 不支持: true as const } : {}), ...(附.length ? { 附: 附.map((a) => ({ ...a, 识出: 图字.get(a.名) ?? null })) } : {}), ...(没存.length ? { 没存 } : {}) };
+  return { ok: true, text, 微信: { 条, 附: 附.map((a) => ({ ...a, 识出: 图字.get(a.名) ?? null })), 图字, 没存, ...(外 ? { 来源: "WhatsApp" as const } : {}), ...聊天提示(text, 外?.日期存疑) } };
 }
 
 
@@ -306,10 +334,16 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
       if (留原件) {
         const 留 = 暂存单发(环, [{ 类: 按扩展名定类(名), 名: 名 || "文件", 字节: 数据 }]);
         if (!文本扩展.test(名)) return { ok: false, 原因: 不支持文件话, 不支持: true, ...带附(留) };
+        const 聊 = 解聊天文本(数据, 环);
+        if (聊?.ok) return { ...聊, 微信: { ...聊.微信, 附: 留.附, 没存: 留.没存 } };
+        if (聊) return { ...聊, ...带附(留) };
         const r = 解文本(数据);
-        return r.ok ? { ...r, ...(留.附.length ? { 单发附: 留.附 } : {}), ...(留.没存.length ? { 没存: 留.没存 } : {}) } : { ...r, ...带附(留) };
+        return r.ok ? { ...r, 文件: true as const, ...(留.附.length ? { 单发附: 留.附 } : {}), ...(留.没存.length ? { 没存: 留.没存 } : {}) } : { ...r, ...带附(留) };
       }
-      return 解文本(数据);
+      const 聊 = 解聊天文本(数据, 环);
+      if (聊) return 聊;
+      const r = 解文本(数据);
+      return r.ok ? { ...r, 文件: true as const } : r;
     }
     case "media":
     case "audio": {
