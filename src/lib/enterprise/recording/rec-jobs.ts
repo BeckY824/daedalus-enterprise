@@ -30,7 +30,7 @@ import { 开着的用途 } from "./rec-db";
 import { 用途条件, 时长上限毫秒, 记坏段, 坏段话 } from "./rec";
 import { 录音根, 录音相对目录, 认录音文件, 只留规整件, 是规整件名 } from "./rec-store";
 import { 签取文件地址 } from "./rec-sign";
-import { 站点源 } from "../feishu-jsapi";
+import { 站点源 } from "../site-origin";
 import { 录音没整理成通知, 录音整理好了通知 } from "../notice-sources";
 import { AI整理, 没听清话, 回的不对错 } from "./rec-summary";
 import { AI沟通纪要, 沟通没听清话, 太长错 } from "../follow-rec-summary";

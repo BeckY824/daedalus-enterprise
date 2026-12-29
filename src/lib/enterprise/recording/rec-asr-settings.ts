@@ -29,7 +29,7 @@ import { 录音点评开关键, 录音点评开着, 录音可用, 开着的用�
 import { 样例编号头, 样例目录 } from "./rec-read";
 import { 大文件交法键, 大文件交法们, 读大文件交法, type 大文件交法 } from "./rec-jobs";
 import { 签取文件地址 } from "./rec-sign";
-import { 站点源 } from "../feishu-jsapi";
+import { 站点源 } from "../site-origin";
 import { 选通道, 通道密钥状态, 通道错, type 密钥状态, type 转写通道, type 交的音频 } from "../asr/channel";
 import { ffmpeg自检, 生成样例 } from "../asr/ffmpeg";
 

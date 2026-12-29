@@ -33,7 +33,7 @@ import { 读磁盘剩, 不让新录话 } from "./rec-storage"; export { 读存�
 import { 没声音话 } from "./rec-sound";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { 选通道 } from "../asr/channel";
-import { 主题标题上限, 主题内容上限, type 主题项目 } from "../coach-topic";
+import { 主题标题上限, 主题内容上限, type 主题项目 } from "../rec-words";
 
 /** 存草稿：主题、要点都能空（下次接着写），不超上限 */
 function 草稿输入问题(x: { title?: unknown; body?: unknown }): string | null {

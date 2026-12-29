@@ -79,17 +79,6 @@ export function 可签地址(raw: string | null, 本站源: string | null, 录�
   return raw.split("#")[0];
 }
 
-/** 站点公开地址（ENT_PUBLIC_URL）→ 源（协议 + 主机 + 端口）；没配、配错（不是 http(s) 地址）返回 null */
-export function 站点源(地址: string | null | undefined): string | null {
-  if (!地址 || !地址.trim()) return null;
-  try {
-    const u = new URL(地址.trim());
-    return u.protocol === "https:" || u.protocol === "http:" ? u.origin : null;
-  } catch {
-    return null;
-  }
-}
-
 export type JSAPI签名 = { appId: string; timestamp: number; nonceStr: string; signature: string };
 
 /** 没配飞书应用返回 null；飞书那边出错抛 签名出错（消息里只有 HTTP 状态和飞书的 code / msg，不带凭据） */
