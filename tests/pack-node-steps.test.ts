@@ -104,12 +104,12 @@ describe("改项目节点走一整趟", () => {
     const 培育: 点 = { phase: "商机", node: "潜客培育", result: null }, 流失: 点 = { ...培育, result: "线索流失" };
     const 签: 点 = { phase: "商机", node: "签订合同", result: null }, 产: 点 = { phase: "订单", node: "生产备货", result: null };
 
-    expect(await 走一趟(培育, 流失, { 点出来的: true })).toEqual([]);
-    expect(记.参["财务待办"][6 - 1]).toBe(true);
+    expect(await 走一趟(培育, 流失, { 点出来的: true })).toEqual(["签约负责人", "写项目", "读提成", "提成", "登记赢单汇率", "撤培育计划", "写节点变更", "丢单关活", "财务待办", "撤合同变更", "撤开票申请", "叫停发货", "提成取消提醒", "发货建单", "问参考底价", "重算客户状态"]);
+    expect(记.参["财务待办"][6]).toBe(true);
     expect(记.参["叫停发货"][2]).toBe(false);
-    expect(await 走一趟(流失, 培育)).toEqual([]);
-    expect(记.参["财务待办"][5]).toBe(false);
-    expect(await 走一趟(签, 产, { 导入不固定: true, 补底价不发本人: true })).toEqual([]);
+    expect(await 走一趟(流失, 培育)).toEqual(["签约负责人", "写项目", "提成", "登记赢单汇率", "作废补位", "还原线索验证", "接着发货", "写节点变更", "丢单带回活", "财务待办", "提成取消提醒", "发货建单", "问参考底价", "重算客户状态"]);
+    expect(记.参["财务待办"][6]).toBe(false);
+    expect(await 走一趟(签, 产, { 导入不固定: true, 补底价不发本人: true })).toEqual(["签约负责人", "写项目", "提成", "登记赢单汇率", "写节点变更", "财务待办", "发货建单", "问参考底价", "重算客户状态", "点评后有进展"]);
     expect(记.参["提成"][6]).toMatchObject({ 不固定: true, 不发本人: true });
     expect(记.调).toContain("发货建单");
     记.调 = [];
