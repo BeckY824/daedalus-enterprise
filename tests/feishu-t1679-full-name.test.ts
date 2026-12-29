@@ -168,4 +168,27 @@ describe("T-1679 本人一段话里写了客户全名：不管模型给没给都
     await 客(全名);
     没认到(await 收文(`小王 09:05\n${全名}的报价看了吗\n小李 09:06\n看了`, []));
   });
+  it("模型给了另一位真实客户：不改判，出选人卡，两位都在候选里", async () => {
+    const 甲 = await 客(全名);
+    const 乙 = await 客("编造公司青松乙股份");
+    const 结 = await 收文(`${全名}介绍来的青松，今天谈了价格`, [卡(乙.id, 乙.name)]);
+    没认到(结);
+    expect(结.草.候选).toEqual(expect.arrayContaining([甲.id, 乙.id]));
+    expect(结.草.卡?.customerId).toBe(乙.id);
+    expect(await prisma.followUp.count()).toBe(0);
+  });
+  it("本人的话以时:分结尾：照样认", async () => {
+    const c = await 客(全名);
+    await 认到(await 收文(`${全名}：今天电话沟通，约了明天 14:30`, []), c.id);
+  });
+  it("时:分在最后单独一行、前面是本人的话：照样认", async () => {
+    const c = await 客(全名);
+    await 认到(await 收文(`${全名}：今天电话沟通，下次见面\n约了明天 14:30`, []), c.id);
+  });
+  it("模型给同一客户两张跟进卡：要点都在", async () => {
+    const c = await 客(全名);
+    const 结 = await 收文(话们[1], [卡(c.id), { ...卡(c.id), id: "c2", content: "第二条要点" } as Proposal]);
+    await 认到(结, c.id);
+    expect((结.草.卡 as { content?: string }).content).toBe("要点\n第二条要点");
+  });
 });
