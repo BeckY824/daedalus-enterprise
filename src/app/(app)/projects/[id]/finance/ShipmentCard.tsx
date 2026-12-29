@@ -158,6 +158,7 @@ export default function ShipmentCard({ projectId, 数据 }: { projectId: string;
         <div className="fin-ask-form" data-testid="shipment-reason">
           {因稿.提示}
           <Input.TextArea aria-label={`${框.动}原因`} placeholder={`${框.动}原因`} maxLength={200} autoSize={{ minRows: 2, maxRows: 5 }} value={因} onChange={(e) => { set错(null); set因(e.target.value); }} />
+          {框.动 === "客户退回" && <div className="muted">这句会发给生产和发运，别写金额和电话</div>}
           <div className="ship-acts">
             <Button size="small" type="primary" loading={忙} disabled={!因.trim()} onClick={() => void 交原因(框.动, 框.id)}>确认{框.动}</Button>
             {取消钮(因稿.丢掉)}

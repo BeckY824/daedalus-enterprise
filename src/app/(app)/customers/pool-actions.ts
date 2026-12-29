@@ -1283,10 +1283,10 @@ export type 审批结果 = { ok: true; 批了: number; 没成: { id: string; 原
 const 驳回理由上限 = 200;
 
 /** 放回前预告：会有几条挂待上级审批、找谁批（release-cap.ts 算放回额度）；带 ids 再看要不要先做线索判断（T-0853，return-judge.ts） */
-export async function 放回额度预告(条数: number, ids?: string[]): Promise<放回额度 & { 线索判断?: 退回判断预告; 录音?: number }> {
+export async function 放回额度预告(条数: number, ids?: string[]): Promise<放回额度 & { 线索判断?: 退回判断预告; 录音?: number; 冷却天数: number | null }> {
   const me = await requireUser();
   const 判 = ids ? await 退回线索判断预告(me, ids, 放进公海一次最多, async (选, 们) => ((await 虚线只读挡(defaultClient, 选)) ? [] : (await 退回拦截(们)).能放)) : null;  const 录音 = Array.isArray(ids) ? await 退回预告录音数(me, ids.slice(0, 放进公海一次最多), async (们) => (await 退回拦截(们 as Parameters<typeof 退回拦截>[0])).能放) : 0;
-  return { ...(await 算放回额度(me, 条数, "customer", ids)), ...(判 ? { 线索判断: 判 } : {}), ...(录音 ? { 录音 } : {}) };
+  return { ...(await 算放回额度(me, 条数, "customer", ids)), 冷却天数: (await 读冷却设置()).冷却天数, ...(判 ? { 线索判断: 判 } : {}), ...(录音 ? { 录音 } : {}) };
 }
 
 /** 一批同申请人的行，一条条照申请人身份放回（跳过限额）。放不了的标「已作废」写原因 */

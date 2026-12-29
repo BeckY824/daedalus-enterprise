@@ -21,6 +21,7 @@ const plugin: Plugin = { name: "ent-t1574", setup(b) {
   stub(/^next\/dynamic$/, "import React from 'react';export default function d(f){const C=React.lazy(f);return (p)=><React.Suspense fallback={null}><C {...p}/></React.Suspense>}");
   stub(/handover-pick-actions$/, "export const 取改接手人候选=async()=>({ok:true,可选:null,话:null})");
   stub(/handover-actions$/, "const a=async()=>({ok:true,客户:0});export const 确认交接=a,撤回交接=a,拒收交接=a,改接手人=a;");
+  stub(/handover-gone-actions$/, "export const 最近移交结局=async()=>{window.__查=(window.__查||0)+1;return window.__结局??null}");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -40,13 +41,14 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(地址: string, 等我: unknown[]): Promise<{ page: Page; errors: string[] }> {
+async function 开(地址: string, 等我: unknown[], 结局?: string): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: 390, height: 700 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   // 条上面垫一屏别的东西：不滚的话确认钮看不到
   await page.route("http://ent.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><body style='margin:0'><div style='height:900px'></div><div id='root'></div><div style='height:900px'></div></body>" }));
   await page.goto(`http://ent.test${地址}`);
   await page.addScriptTag({ content: bundle });
+  if (结局) await page.evaluate((x) => { (window as unknown as { __结局: string }).__结局 = x; }, 结局);
   await page.evaluate((x) => (window as unknown as { __画: (x: unknown) => void }).__画(x), 等我);
   return { page, errors };
 }
@@ -95,4 +97,32 @@ it("同事自己转来的、主管转来的：接受之前都看得到完整的�
   expect(await page.getByTestId("cu-ho-why-h3").count()).toBe(0);
   expect(errors).toEqual([]);
   await page.close();
+});
+
+it("没有等我确认的（T-1720）：按结局各写各的、查不到用通用话；点「知道了」就没，390 宽不横滚；再点消息再说", async () => {
+  for (const [结局, 话] of [["已撤回", "已经撤回了"], ["已确认", "你已经接受了"], ["已拒收", "你已经拒绝了"], ["已作废", "已经作废了"], ["已改给别人", "已经改给别人了"], [undefined, "可能对方已撤回、你已经处理过，或者到期作废了"]] as const) {
+    const { page, errors } = await 开("/customers?handover=1", [], 结局);
+    const 条 = page.getByTestId("cu-handover-gone");
+    await 条.waitFor();
+    expect(await 条.textContent()).toContain("现在没有等你确认的移交");
+    expect(await 条.textContent()).toContain(话);
+    await expect.poll(() => new URL(page.url()).search).toBe("");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole("button", { name: "知道了" }).click();
+    await expect.poll(() => 条.count()).toBe(0);
+    await page.evaluate(() => window.history.pushState(null, "", "/customers?handover=1"));
+    await 条.waitFor();
+    expect(errors).toEqual([]);
+    await page.close();
+  }
+});
+
+it("不带参数、或还有等我确认的：不出这行话，也不查", async () => {
+  for (const [地址, 等我] of [["/customers", []], ["/customers?handover=1", [行("h1")]]] as const) {
+    const { page } = await 开(地址, [...等我]);
+    await page.waitForTimeout(500);
+    expect(await page.getByTestId("cu-handover-gone").count()).toBe(0);
+    expect(await page.evaluate(() => (window as unknown as { __查?: number }).__查 ?? 0)).toBe(0);
+    await page.close();
+  }
 });

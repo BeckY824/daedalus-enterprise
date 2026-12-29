@@ -774,7 +774,10 @@ async function 填了再查(page: Page, 号 = "13905712266") {
   const 号格 = 向导.getByLabel("号码", { exact: true });
   await 号格.fill("");
   await 向导.getByLabel("客户名称").fill("编造的甲公司");
-  await 向导.getByLabel("项目名称").fill("编造的项目");
+  // 项目名会跟着客户名走：等它跟上再填，不然机器慢时两段字接在一起
+  await expect.poll(() => 向导.getByLabel("项目名称").inputValue()).toBe("编造的甲公司");
+  // 填的那一下正好碰上重画，选中会丢、字接在后面：填完核一遍，不对就重填
+  await expect.poll(async () => { await 向导.getByLabel("项目名称").fill("编造的项目"); return 向导.getByLabel("项目名称").inputValue(); }).toBe("编造的项目");
   // 手机上非必填格收在「更多信息」里（T-1457），先点开
   const 更多 = 向导.getByRole("button", { name: "更多信息" });
   if (await 更多.isVisible()) await 更多.click();

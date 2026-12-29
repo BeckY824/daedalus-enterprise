@@ -2,6 +2,7 @@
  * T-0945 上级代下属退回公海、超出每日上限要审批的：申请人是上级，不能拿他和现负责人比，不然下一分钟的清理就把申请作废了。
  * 比的是提交那一刻的负责人（挂起时存进 opts.原负责人）；真走 代退 → 清理 → 驳回 / 批准，开着「按组织看客户」。
  */
+import { 填冷却天数, 操作步骤表 } from "@/lib/agent/howto";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -256,27 +257,43 @@ describe("T-0965 挂审批的话：本人退的说「你名下」，上级代退
 describe("T-0978 退回确认框说的是谁：本人说「你」，直属上级、总管理代退说原负责人", () => {
   const 框话 = async (看的人: 人) => {
     const c = await 客户(乙.id, "乙的客户"), p = await 项目(乙.id, c, "乙的项目");
-    const 归们 = [(await 以(看的人, () => 放回额度预告(1, [c]))).归, (await 以(看的人, () => 项目放回额度预告(p))).归];
+    const 预们 = [await 以(看的人, () => 放回额度预告(1, [c])), await 以(看的人, () => 项目放回额度预告(p))];
+    const 归们 = 预们.map((x) => x.归), 天 = 预们[0].冷却天数;
+    expect(预们.map((x) => x.冷却天数)).toEqual([90, 90]); // 没存设置 = 默认 90
     const 代 = 看的人.id === 乙.id ? undefined : 乙.name;
-    return { 归们, 客户: 领不回话(归们[0], 乙.name), 项目: 项目退回说明(代), 线索: 线索退回后果(代).map((x) => x.话).join(), 旧版: 领回话(代) };
+    return { 归们, 客户: 领不回话(归们[0], 乙.name, "它", 天), 项目: 项目退回说明(代, 天), 线索: 线索退回后果(代, 天).map((x) => x.话).join(), 旧版: 领回话(代) };
   };
+
+  it("X³ 步骤里的天数填得上：数字、永久都不留占位", () => {
+    expect(填冷却天数(操作步骤表, 7)).toContain("你自己 7 天内不能再领回来");
+    expect(填冷却天数(操作步骤表, null)).toContain("你自己不能再领回来");
+    for (const 天 of [7, null]) expect(填冷却天数(操作步骤表, 天)).not.toContain("{{");
+  });
+
+  it("天数跟着设置走；永久照旧话；预告没取到不说数", () => {
+    expect(领不回话(undefined, "", "它", 7)).toBe("你 7 天内不能再领回来，也看不到它；满 7 天还在公海的，可以再领");
+    expect(领不回话(undefined, "", "它", null)).toBe("你不能再领回来，也看不到它了");
+    expect(领不回话(undefined, "", "它")).toBe("你冷却期内不能再领回来，也看不到它");
+  });
 
   it("本人退", async () => {
     const 话 = await 框话(乙);
     expect(话.归们).toEqual([undefined, undefined]);
-    expect(话.客户).toBe("你不能再领回来，也看不到它了");
-    expect(话.项目).toContain("你作为原负责人不能再领回来");
+    expect(话.客户).toBe("你 90 天内不能再领回来，也看不到它；满 90 天还在公海的，可以再领");
+    expect(话.项目).toContain("你作为原负责人 90 天内不能再领回来");
     expect(话.项目).toContain("你在这个项目上没做完的待办");
-    expect(话.线索).toContain("你不能再领回来");
+    expect(话.线索).toContain("你 90 天内不能再领回来");
     expect(话.旧版).toContain("你自己不能再领回来");
   });
 
   it.each([["直属上级", () => 上级], ["总管理", () => 总管]] as const)("%s代退", async (_名, 谁) => {
     const 话 = await 框话(谁());
     expect(话.归们).toEqual(["原负责人", "原负责人"]);
-    expect(话.客户).toBe("原负责人 销售乙 不能再领回来，也看不到它了");
-    expect(话.项目).toContain("原负责人 销售乙 不能再领回来，也看不到它了；TA 会记成这个项目的历史负责人，TA 在这个项目上");
-    for (const t of [话.项目, 话.线索, 话.旧版]) { expect(t).toContain("原负责人 销售乙 不能再领回来"); expect(t).not.toContain("你"); }
+    expect(话.客户).toBe("原负责人 销售乙 90 天内不能再领回来，也看不到它；满 90 天还在公海的，可以再领");
+    expect(话.项目).toContain("原负责人 销售乙 90 天内不能再领回来，也看不到它；满 90 天还在公海的，可以再领；TA 会记成这个项目的历史负责人，TA 在这个项目上");
+    expect(话.旧版).toContain("原负责人 销售乙 不能再领回来");
+    for (const t of [话.项目, 话.线索]) expect(t).toContain("原负责人 销售乙 90 天内不能再领回来");
+    for (const t of [话.项目, 话.线索, 话.旧版]) { expect(t).not.toContain("你"); }
   });
 
   it("退不了的人拿编号来问，不说在不在别人名下", async () => {

@@ -20,6 +20,7 @@ import { 持有上限of } from "@/lib/project/org-rules";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import PoolView from "./PoolView";
+import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 转走项目预览of } from "../customers/actions";
 import { 读公海页筛, 公海计数键, 公海页读参, 按名单, type 公海页地址 } from "./filters";
@@ -122,6 +123,7 @@ async function 取数拼页(me: Awaited<ReturnType<typeof requireUser>>, sp: 公
       filters={能看小标 ? 筛 : { ...筛, poolTag: "" }}
       能看小标={能看小标}
       能看退回记录={退回记录范围(me, 权限org) !== null}
+      冷却天数={await 读冷却天数()}
       三态开={规则.三态.开}
       评级可筛={评级可筛}
       渠道筛选项={渠道筛选项}

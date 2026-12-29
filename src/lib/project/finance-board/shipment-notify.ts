@@ -12,6 +12,7 @@ import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import type { 项目 } from "./shipment-write";
 import { 发货卡落点, type 发货收 } from "./states";
 import { 发项目通知 } from "./owner-notify";
+import { prisma } from "@/lib/prisma";
 
 const 管理员们 = (org: 组织 | null) => [...(org?.成员.keys() ?? [])].filter((id) => 是系统管理员({ id, role: "" }, org!));
 /** 名单里此刻真办得了的（进名单后改成教练、设了「只看某人」的不算） */
@@ -69,3 +70,28 @@ export const 收件 = async (通知: readonly 发货收[], org: 组织 | null, p
 };
 export const 给负责人 = (收: readonly string[], p: 项目, 事: string, key: string, body = "请到项目页查看。") =>
   发(p, 收, { kind: "财务待办", title: `项目「${p.name}」${事}`, body, link: 到卡(p.id, 发货卡落点), key });
+
+type 退回单 = { id: string; seq: number | null };
+const 退回键 = (单: 退回单, 记于: Date) => `ship-returned:${单.id}:${记于.getTime()}`;
+const 批叫法 = (单: 退回单) => (单.seq ? `第 ${单.seq} 批` : "这一批");
+/** 记了客户退回（T-1717）：生产、发运两份名单里的人各一条，只看；记的人自己不发。和给岗位一样不按打不打得开项目过滤（岗位账号只看得到发货页），链接到发货页。键带记的时刻，去掉后重记照发 */
+export async function 告诉退回(我: string, 单: 退回单, p: 项目, 因: string, 记于: Date) {
+  try {
+    const org = await 读组织();
+    const 人 = [...new Set([...岗位人("生产", org), ...岗位人("发运", org)])].filter((id) => id !== 我);
+    for (const id of 人) {
+      const 代 = 代收因(id, org, ["生产", "发运"]);
+      const 话 = 代 ? `${代.名}${代.没设 ? "还没有设人" : "里现在没有能办的人"}，所以先发给系统管理员。${去哪设话}` : "";
+      await 发(p, [id], { kind: 发货待办通知种类, title: `${发货叫客户(p.customer)}把货退回来了`, body: `${批叫法(单)}，原因：${因.replace(/[\s。．.！!？?；;，,、…~～]+$/, "")}。${话}`, link: "/shipping", key: 退回键(单, 记于) });
+    }
+  } catch (e) { console.warn("[发货] 退回通知没发出：", e); }
+}
+/** 去掉客户退回（记错了）：没读、飞书也没推出去的删掉；读过的、飞书已推或正在推的收不回，再告诉一声不用收货 */
+export async function 告诉退回记错(我: string, 单: 退回单, p: 项目, 记于: Date, 现在: Date) {
+  try {
+    const dedupeKey = 退回键(单, 记于);
+    await prisma.entNotice.deleteMany({ where: { dedupeKey, readAt: null, feishuStatus: { notIn: ["已推", "推送中"] } } });
+    const 看过 = (await prisma.entNotice.findMany({ where: { dedupeKey }, select: { userId: true } })).map((n) => n.userId).filter((id) => id !== 我);
+    await 发(p, 看过, { kind: 发货待办通知种类, title: "刚才那条客户退回记错了，不用收货", body: `${发货叫客户(p.customer)}${批叫法(单)}。`, link: "/shipping", key: `ship-return-undone:${单.id}:${现在.getTime()}` });
+  } catch (e) { console.warn("[发货] 退回记错的通知没发出：", e); }
+}
