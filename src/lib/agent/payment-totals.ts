@@ -6,7 +6,7 @@ import dayjs from "dayjs";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 合计文字 } from "@/lib/currency";
-import { 算回款 } from "@/lib/project/review-extras";
+import { 算回款 } from "@/lib/project/payment-sum";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";

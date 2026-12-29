@@ -16,7 +16,7 @@ import { 按名单收窄算 } from "./coach-scope-stats";
 import { 公海名打码 } from "./phone-mask";
 import { 名字打码器 } from "./name-mask";
 import { 看板范围of } from "@/lib/project/board-member";
-import { 按币种合计 } from "@/lib/review/metrics";
+import { 按币种合计 } from "@/lib/money-sum";
 import { 读组织 } from "./org";
 import { 算不算个人, type 在职段 } from "./tenure";
 import { 其他同事id, type 创成单, type 创成合单, type 创成底 } from "./creator-deals";

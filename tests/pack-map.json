@@ -28,7 +28,6 @@
         "lib/project/fee-other-mirror.ts",
         "lib/project/fee-settings.ts",
         "lib/project/fee-values.ts",
-        "lib/project/rate-input.ts",
         "lib/enterprise/notice-live-money.ts",
         "lib/invoice-ocr/",
         "lib/local-ocr/receipt.ts",
@@ -94,7 +93,7 @@
         "lib/project/invoice-amount.ts",
         "lib/project/finance-board/required-slots.ts",
         "lib/project/finance-board/gate-rules.ts",
-        "lib/project/finance-board/cents.ts",
+        "lib/project/finance-board/cents.ts", "lib/project/finance-board/origin-no.ts",
         "lib/project/proof-card.ts",
         "lib/project/proof-rules.ts"
       ]

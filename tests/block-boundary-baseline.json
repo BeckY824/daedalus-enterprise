@@ -52,7 +52,7 @@
   "lib/enterprise ↔ lib/jev": 1,
   "lib/enterprise ↔ lib/mcp": 1,
   "lib/enterprise ↔ lib/project": 389,
-  "lib/enterprise ↔ lib/review": 4,
+  "lib/enterprise ↔ lib/review": 1,
   "lib/enterprise ↔ lib/sync": 1,
   "lib/enterprise ↔ lib/telemetry": 1,
   "lib/enterprise-import ↔ lib/import": 6

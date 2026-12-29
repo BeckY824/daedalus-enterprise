@@ -35,3 +35,10 @@ export function 渠道转化(项目们: readonly 阶段项目[]): { 线索转商
   }
   return { 线索转商机: 比(线索到商机, 线索起), 商机转订单: 比(商机到订单, 商机底) };
 }
+
+/** 转化率写成人话：null 写「—」；整数百分比，不到 1% 但不是 0 的写「<1%」 */
+export function 转化率字(r: number | null): string {
+  if (r == null) return "—";
+  if (r > 0 && r < 0.01) return "<1%";
+  return `${Math.round(r * 100)}%`;
+}

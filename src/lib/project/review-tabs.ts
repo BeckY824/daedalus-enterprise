@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma";
 import type { dayjs } from "@/lib/utils";
 import type { 看板筛选 } from "./blocker";
 import { 日期段界, type 日期段 } from "@/lib/custom-date-range";
+import { 复盘列表每页, 夹页, 主题范围们, 主题范围叫法, 读主题范围, 主题状态们, 读主题状态, type 主题范围, type 主题状态筛, type 复盘主题行, type 复盘主题 } from "./topic-list";
 
 /**
  * 企业版复盘页「卡点」「沟通」两个页签（P7 U-复盘-01，10-31）的规矩：地址栏怎么读、查哪些行。
@@ -16,7 +17,8 @@ import { 日期段界, type 日期段 } from "@/lib/custom-date-range";
  *        tab=talk   t=7|30|90|all|custom（最近几天，默认 all；custom 再带 tf= tt= 两个 YYYY-MM-DD，两头都算）  m=方式（FollowUp.type 的大类，不给 = 全部）  p=页码
  */
 
-export const 复盘列表每页 = 20;
+export { 复盘列表每页, 夹页, 主题范围们, 主题范围叫法, 读主题范围, 主题状态们, 读主题状态 };
+export type { 主题范围, 主题状态筛, 复盘主题行, 复盘主题 };
 
 /** 卡点看板的筛选在地址栏的样子（只认这几个键；值原样带给 卡点看板，类型 / 影响认不得的那边丢掉） */
 export type 卡点看板地址 = { bm?: string; bo?: string; br?: string; bt?: string; bi?: string; bp?: string };
@@ -46,11 +48,6 @@ export const 读沟通段 = (v?: string): 沟通段 => ((沟通段们 as readonl
 export const 沟通方式们 = ["PHONE", "MEETING", "VISIT", "EMAIL", "SMS", "WHATSAPP", "WECHAT", "OTHER"] as const;
 export type 沟通方式 = (typeof 沟通方式们)[number];
 export const 读沟通方式 = (v?: string): 沟通方式 | "" => ((沟通方式们 as readonly string[]).includes(v ?? "") ? (v as 沟通方式) : "");
-
-/** 页码超出最后一页时落到最后一页 */
-export function 夹页(页: number, 总数: number, 每页 = 复盘列表每页): number {
-  return Math.min(Math.max(1, 页), Math.max(1, Math.ceil(总数 / 每页)));
-}
 
 /**
  * 沟通页签查哪些：挂在项目节点上（项目没删）、这一圈负责的项目上的沟通，谁记的都算（11-03 C6-2 定：换负责人后前任记的沟通跟着项目走，
@@ -131,28 +128,3 @@ export const 沟通有效数 = (数: { 总数: number; 无效数?: number }): { 
 export const 沟通档们 = ["talk", "topic", "eff"] as const;
 export type 沟通档 = (typeof 沟通档们)[number];
 export const 读沟通档 = (v?: string): 沟通档 => (v === "topic" ? "topic" : v === "eff" ? "eff" : "talk");
-export const 主题范围们 = ["all", "mine", "wait"] as const;
-export type 主题范围 = (typeof 主题范围们)[number];
-export const 主题范围叫法: Record<主题范围, string> = { all: "全部", mine: "我发起的", wait: "待我回复" };
-export const 读主题范围 = (v?: string): 主题范围 => ((主题范围们 as readonly string[]).includes(v ?? "") ? (v as 主题范围) : "all");
-export const 主题状态们 = ["待回复", "已回复", "已关闭"] as const;
-export type 主题状态筛 = (typeof 主题状态们)[number];
-export const 读主题状态 = (v?: string): 主题状态筛 | "" => ((主题状态们 as readonly string[]).includes(v ?? "") ? (v as 主题状态筛) : "");
-
-export type 复盘主题行 = {
-  id: string;
-  /** 发起时刻 */
-  时间: string;
-  projectId: string;
-  项目: string;
-  /** 发起时项目在哪个节点 */
-  节点: string;
-  状态: 主题状态筛;
-  标题: string;
-  发起人: string;
-  身份: string;
-  回复数: number;
-  /** 点这一行去哪：项目页会跳去的最终地址（lib/project/customer-detail-direct.ts 项目链接们）；没给 = /projects/<id>，项目页自己判 */
-  项目去?: string;
-};
-export type 复盘主题 = { 总数: number; 页: number; 行: 复盘主题行[] };
