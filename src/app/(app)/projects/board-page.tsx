@@ -13,7 +13,7 @@ import { 读组织, 权限组织 } from "@/lib/enterprise/org";
 import { 能管公海, 能新建 } from "@/lib/enterprise/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why";
 import { 能分配 } from "@/lib/enterprise/lead-assign";
 import { 离职交接入口 } from "@/lib/enterprise/offboard-handover";
-import { 看板三态点 } from "@/lib/project/board-tri-dots";
+import { 看板口 } from "@/packs/board-steps";
 import UnsignedDateNote from "@/components/UnsignedDateNote";
 import { 数没填签约两类, 首页卡的人 } from "@/lib/project/home-cards-db";
 import { 读批次, 批次参数, 批次条件 } from "@/lib/project/import-batch";
@@ -73,7 +73,7 @@ async function 项目页未打码(me: SessionUser, 原: 项目页参数, 客户�
     没填链接 = { ...(typeof 人 === "string" ? { ownerId: 人 } : {}), ...(批 ? { batch: 批次参数(批) } : {}), ...(sp.ss === "1" && (await 读统计起算日()) ? { ss: true } : {}) };
   }
   const 赢单注 = 没填 ? <><UnsignedDateNote n={没填.没算} 暂按={没填.暂按} 链接={没填链接} />{转走 > 0 && <p className="chart-tip">{看不到的签约话(转走)}</p>}</> : null;
-  const 三态点 = 客户页 ? await 看板三态点([...d.行, ...Object.values(d.每列 ?? {}).flat()]) : undefined;
+  const 三态点 = 客户页 ? await 看板口.看板三态点([...d.行, ...Object.values(d.每列 ?? {}).flat()]) : undefined;
   return <ProjectsView 我id={me.id} 新建挡话={只看新建挡话(await 权限组织(), me.id)} 三态点={三态点} {...d} 存下一步={改项目下一步时间} 列={看板分列(d.行, 企业版() ? 字典of(true, d.出口叫法) : undefined, sp.phase, d.看板合计, d.每列)} 线索分配开着={线索分配开着} 能自动分配={能自动分配} 没开通自动={!自动分配能用()} 能分公海客户项目={能自动分配 && 能管公海(me, await 读组织())} 待交接={企业版() && !客户页 ? await 离职交接入口(me) : null} 高亮={typeof hl === "string" && hl ? hl : undefined} 客户页={!!客户页} 基址={落在?.基址} 标题={落在?.标题} 换回客户列表={!!落在?.换回客户列表} 项目视图={!!落在?.项目视图} 待分配={待分配} 能新建客户={!!落在?.能新建客户} 顶条={赢单注 ? (落在?.顶条 ? <>{落在.顶条}{赢单注}</> : 赢单注) : 落在?.顶条} 能新建={落在?.换回客户列表 ? !!落在.能新建客户 : 客户页 ? undefined : 能新建(me, await 权限组织())} />;
 }
 

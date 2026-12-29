@@ -7,7 +7,7 @@
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 可选渠道 } from "@/lib/options";
-import { 带常用 } from "@/lib/enterprise/channel-recent";
+import { 渠道口 } from "@/packs/channel-steps";
 import { 我可跨线分出, 我被限在的线 } from "@/lib/enterprise/owner-same-line-new";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 接手线成员 } from "@/lib/enterprise/owner-same-line-pick";
@@ -19,7 +19,7 @@ export type 客户页表单料 = { channels: { id: string; name: string; 常用�
 export async function 取客户页表单料(): Promise<客户页表单料> {
   const me = await requireUser();
   const b = await getBusiness();
-  const [channels, 建档] = await Promise.all([可选渠道().then((cs) => 带常用(cs, me.id)), b.projectMode ? 建档向导数据(me) : null]);
+  const [channels, 建档] = await Promise.all([可选渠道().then((cs) => 渠道口.带常用(cs, me.id)), b.projectMode ? 建档向导数据(me) : null]);
   return { channels, 建档 };
 }
 

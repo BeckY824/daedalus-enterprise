@@ -21,7 +21,7 @@ import { 今天要跟句 } from "@/lib/follow-sentence";
 import { multiTenant } from "@/lib/tenant/context";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 标题产品名 } from "@/lib/enterprise/brand";
-import { 待回复主题of } from "@/lib/enterprise/coach-topic-db";
+import { 外壳口 } from "@/packs/shell-entries";
 import { 待回复客户of } from "@/lib/enterprise/reply-notice";
 import { 我的轮到 } from "@/lib/enterprise/assign-eta";
 import { 我的回收暂停 } from "@/lib/enterprise/recycle-cap";
@@ -107,7 +107,7 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
   // 企业版首页待办「待分配新线索 N 条」（11-21，替原来一事一张的黄色大卡）：能分配的人按能分的业务线现数，和 /leads?f=await-assign 同一个条件；读不出来不挡首页
   const 待分配 = 企业版() ? await 数待分配(user).catch((e) => { console.error("[待分配] 首页没数出来", e); return null; }) : null;
   // 企业版首页待办「待回复主题」（11-17，教练主题）：我负责的项目上等我回的
-  const 待回复主题原 = 企业版() ? await 待回复主题of(user.id) : null;
+  const 待回复主题原 = 企业版() ? await 外壳口.待回复主题of(user.id) : null;
   // 企业版首页待办「待回复客户」（11-17，指定回复时间）：客户要求的联系时间快到了、还没记沟通的
   const 待回复客户原 = 企业版() ? await 待回复客户of(user.id) : null;
   // 企业版首页一行「自动分配：前面约 N 条轮到你」（11-18）：参加自动分配的销售才有，首页加载时现算；算不出来不挡首页

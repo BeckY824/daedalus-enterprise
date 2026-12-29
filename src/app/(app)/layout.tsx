@@ -4,13 +4,11 @@ import { redirect, unstable_rethrow } from "next/navigation";
 import { 读项目收藏 } from "@/lib/favorites";
 import { 客户总数 } from "@/lib/pool-db";
 import { headers } from "next/headers";
-import { getCurrentUser, 岗位登录人 } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { 能看发货待办 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import PostShell from "./shipping/PostShell";
-import { 能用开票列表 } from "@/lib/project/invoice-list";
-import { 教练台入口of } from "@/lib/enterprise/coach-desk-config";
-import { 能力矩阵入口of } from "@/lib/enterprise/skill-score-db";
+import { PostShell } from "@/packs/shell-cards";
+import { 外壳口 } from "@/packs/shell-entries";
 import AppShell from "@/components/AppShell";
 import { 数角标 } from "@/lib/reminders-db";
 import { getBusiness } from "@/lib/business";
@@ -56,8 +54,6 @@ import { 我的列表默认列 } from "@/lib/enterprise/list-cols";
 import { UserPrefProvider } from "@/lib/user-pref-client";
 import { 读账号偏好 } from "@/lib/user-pref-db";
 import { 存我的偏好, 改我的常用筛选 } from "./pref-actions";
-import { 能进话术库 } from "@/lib/enterprise/script-roles";
-import { 能进待确认 } from "@/lib/enterprise/recording-star";
 import { 在职成员名 } from "@/lib/enterprise/member-names";
 import { QuickNurtureProvider } from "@/components/QuickNurture";
 import { 一键建培育项目, 能一键建培育 } from "./customers/[id]/project-actions";
@@ -96,7 +92,7 @@ export default async function AppLayout({
   const user = await getCurrentUser();
   if (!user) {
     // 岗位账号（T-1056）：不出左栏、搜索、AI、铃铛，也不查它们的数；地址打到别的页时那一页自己跳回发货待办
-    const 岗 = await 岗位登录人();
+    const 岗 = await 外壳口.岗位登录人();
     if (岗) return <PostShell 名={岗.name}>{children}</PostShell>;
     redirect("/api/auth/logout");
   }
@@ -144,14 +140,14 @@ export default async function AppLayout({
       });
 
   // 财务和系统管理员左栏多一项「开票」（E-593）；别人没有这一项，地址直开也回首页
-  const 有开票入口 = 是企业版 && !user.视图由 && (await 能用开票列表(user)) && (财务板块开着() ? ("财务" as const) : true);
+  const 有开票入口 = 是企业版 && !user.视图由 && (await 外壳口.能用开票列表(user)) && (财务板块开着() ? ("财务" as const) : true);
   const 有发货待办 = 是企业版 && 财务板块开着() && 能看发货待办(user, await 权限组织());
   const 留旧录音 = 是企业版 && (await 页面停用清理());
-  const 有教练台入口 = await 教练台入口of(user);
-  const 有能力矩阵入口 = await 能力矩阵入口of(user);
+  const 有教练台入口 = await 外壳口.教练台入口of(user);
+  const 有能力矩阵入口 = await 外壳口.能力矩阵入口of(user);
   // 话术库（6.3）：功能开关开着才有左栏入口；关着时页面本身也是 404
   // 能进话术库的人，或只因勾了录音确认角色而要去「待确认」的人（左栏入口直达待确认，页面只给待确认）
-  const 有话术库入口 = 是企业版 && 新功能开着(能力表.话术库) && ((await 能进话术库(user, await 权限组织())) || (await 能进待确认(user, await 权限组织())));
+  const 有话术库入口 = 是企业版 && 新功能开着(能力表.话术库) && ((await 外壳口.能进话术库(user, await 权限组织())) || (await 外壳口.能进待确认(user, await 权限组织())));
   const 业务 = getBusiness();
   const 有AIP = llmEnabled();
   /*

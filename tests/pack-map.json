@@ -80,6 +80,7 @@
         "lib/project/other-fee-migrate.ts"
       ],
       "除外": [
+        "lib/project/payment-dup-type.ts",
         "lib/project/settle-switch.ts",
         "lib/project/settle-names.ts",
         "lib/project/settle-words.ts",
@@ -119,8 +120,6 @@
         "lib/enterprise/skill-score",
         "lib/enterprise/recording-star.ts",
         "lib/agent/coach-topic-tool.ts",
-        "components/CoachRecorder/",
-        "components/CoachRecStashSweep.tsx",
         "components/RecordingStarButton.tsx",
         "app/api/coach-rec/",
         "app/(app)/coach-desk/",
@@ -143,7 +142,7 @@
         "app/(app)/@pane/script-library/",
         "app/(app)/@pane/skill-score/"
       ],
-      "除外": []
+      "除外": ["app/(app)/projects/[id]/CoachRecUpload.tsx"]
     },
     "飞书": {
       "匹配": [
@@ -176,7 +175,8 @@
         "lib/enterprise/channel-main.ts",
         "lib/enterprise/channel-options.ts",
         "lib/enterprise/channel-mask.ts",
-        "lib/enterprise/channel-name.ts"
+        "lib/enterprise/channel-name.ts",
+        "lib/enterprise/channel-match.ts"
       ]
     },
     "看板": {
@@ -194,7 +194,7 @@
         "lib/project/review-tabs",
         "lib/project/eff-talk"
       ],
-      "除外": []
+      "除外": ["lib/project/board-search.ts"]
     }
   }
 }

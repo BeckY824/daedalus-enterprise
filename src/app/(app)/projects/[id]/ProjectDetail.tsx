@@ -115,8 +115,7 @@ import { 选沟通附件 as 选沟通附件框 } from "@/components/FollowAttach
 import { 附件of, 只有原文话 } from "@/lib/follow-attach-kind";
 import { ContactAttachmentsButton } from "../../customers/[id]/ContactAttachments";
 import type { 提成卡 } from "@/packs/project-cards";
-import type { 项目主题们 } from "@/lib/enterprise/coach-topic-db";
-import CoachTopics, { StartReviewButton } from "./CoachTopics";
+import { CoachTopics, StartReviewButton, type 项目主题们 } from "@/packs/coach-cards";
 import PaneToggle from "@/components/PaneToggle";
 import BackToList from "@/components/BackToList";
 import { ProjectContractsCard, 合同卡落点 } from "./ProjectContractsCard";
