@@ -9,8 +9,7 @@
  *   - 看提成卡：上面这些人 + 已进组的组员 + 管理员（只读）+ 负责人的直属上级、虚线上级
  * 不是企业版：每个动作直接拦、一行不写；读一律 null；赢单挂钩什么都不做
  */
-import { 补底价键 } from "./rate-keys";
-import { 只有总管理能改话 } from "./commission-rate-words";
+import { 补底价键 } from "./rate-keys"; import { 只有总管理能改话 } from "./commission-rate-words";
 import { 是导入单不计 } from "./commission-import-skip";
 import { 底价名, 结算底价名 } from "./settle-names";
 import { randomUUID } from "node:crypto";

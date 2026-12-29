@@ -17,8 +17,7 @@
  */
 import { 点名打过码 } from "./name-mask";
 import { 红冲清零号们 } from "@/lib/project/red-zero";
-import { 合并数钱 } from "@/packs/guards";
-import type { 钱库 } from "@/lib/pack-slots";
+import { 合并数钱 } from "@/packs/guards"; import type { 钱库 } from "@/lib/pack-slots";
 export const 钱 = (db: 钱库, projectId: string) => 合并数钱(db, projectId);
 import { 类叫 } from "./project-merge-words";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
