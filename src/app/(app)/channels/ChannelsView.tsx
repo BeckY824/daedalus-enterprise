@@ -31,7 +31,7 @@ import { useFormGuard } from "@/lib/form-guard";
 import Link from "next/link";
 import { RosterNote } from "./RosterNote"; import { 起算开Provider, 链起算of } from "./since-ctx";
 import { 拼全称, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 市场合格率, SQL有效率, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
-import { 转化率字 } from "../overview/funnel";
+import { 转化率字 } from "@/lib/project/stage-reach";
 import OptionInput from "@/components/OptionInput";
 import { 子渠道提示, 主渠道名上限, 渠道启用, 渠道状态文字, 是历史渠道, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
 import { 按主渠道汇总, 只有主渠道的, type 主渠道汇总 } from "@/lib/enterprise/channel-main-sum";
