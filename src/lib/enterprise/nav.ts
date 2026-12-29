@@ -46,7 +46,7 @@ export type 根目录 = {
  */
 export function 企业版根目录(客户叫法: string, 有开票: boolean | "财务" = false, 有话术库 = false, 有教练台 = false, 有能力矩阵 = false, 有发货待办 = false): 根目录[] {
   const 台 = "业务工作台" as const;
-  return [
+  const 全: 根目录[] = [
     { key: "/dashboard", label: "首页", 图: "首页" },
     { key: "/customers", label: 客户叫法, 图: "客户", 挂要跟: true },
     { key: 公海入口, label: "公海", 图: "公海" },
@@ -57,7 +57,8 @@ export function 企业版根目录(客户叫法: string, 有开票: boolean | "�
     ...(有教练台 ? [{ key: 教练台入口, label: "教练台", 图: "教练台" as const, 区: 台 }] : []),
     ...(有能力矩阵 ? [{ key: 能力矩阵入口, label: "能力矩阵", 图: "能力矩阵" as const, 区: 台 }] : []),
     ...(有话术库 ? [{ key: 话术库入口, label: "话术库", 图: "话术" as const, 区: 台 }] : []),
-  ].filter((x) => !页面没装(x.key));
+  ];
+  return 全.filter((x) => !页面没装(x.key));
 }
 
 const 在 = (pathname: string, k: string) => pathname === k || pathname.startsWith(k + "/");
