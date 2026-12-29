@@ -10,16 +10,8 @@
 import { parseDateInput } from "@/lib/date-input";
 import { 是币种 } from "@/lib/currency";
 import { hasVisibleText } from "@/lib/form-validation";
-
-/** ① A = 发票录金额（建 / 改发票要填金额、币种、开票日；已开票金额 = 有效发票按币种加总） */
-export const 发票录金额 = true;
-
-export type 凭证上传口径 = "负责人和财务" | "仅财务";
-/** ② A = 项目负责人和财务都能传回款凭证（系统管理员兜底，两种口径都能传） */
-export const 凭证谁能传: 凭证上传口径 = "负责人和财务";
-
-/** ③ A = 结算确认之后财务还能录 / 改 / 作废发票（开票常在确认之后分几次开）；系统管理员不受限 */
-export const 确认后财务能改已开票 = true;
+import { 发票录金额, 凭证谁能传, 确认后财务能改已开票, type 凭证上传口径 } from "./voucher-defaults";
+export { 发票录金额, 凭证谁能传, 确认后财务能改已开票, type 凭证上传口径 } from "./voucher-defaults";
 
 /** ② 的判断：身份三个布尔 → 能不能传。系统管理员两种口径都能；负责人只在 A 口径能；财务两种口径都能 */
 export function 能传凭证口径(身份: { 系统管理员: boolean; 负责人: boolean; 财务: boolean }, 口径: 凭证上传口径 = 凭证谁能传): boolean {

@@ -10,12 +10,10 @@
  */
 import { 别处补过 } from "./revert-attached";
 import { 当时的签约人 } from "@/lib/project/sign-owner";
-import { 有财务记录, 导入补录人 } from "@/lib/project/finance-board/has-records";
-import { 发货堵走 } from "@/lib/project/finance-board/shipment-gate";
+import { 导入补录人 } from "@/lib/project/finance-board/has-records";
+import { 过拦 } from "@/packs/guards";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
-import { 已开票了, 开票按金额开着 } from "@/lib/project/invoiced-state";
-import { 改写已开票列 } from "@/lib/project/proof-db";
 import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import type { Prisma } from "@/generated/prisma";
@@ -31,7 +29,6 @@ import { 撤培育计划 } from "../project/nurture-plan";
 import { 改项目节点 } from "../project/node-write";
 import { 撤回导入放回无效 } from "../project/lead-verify-reopen";
 import { 导入进订单记号, 是导入单不计 } from "../project/commission-import-skip";
-import { 取消改回拦 } from "../project/finance-board/cancel-revert";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
 import { 项目变了 } from "../enterprise/assign-write";
@@ -229,7 +226,7 @@ async function 导入发货拦(tx: Tx, id: string, stage: unknown, status: unkno
   if (!p) return false;
   const 原 = 本套名(p.node, 企业版字典), node = stage ? String(stage) : 原;
   const phase = 节点所在阶段(node);
-  return !!phase && !!(await 发货堵走(tx, { id, phase: p.phase, node: 原 }, { phase, node }, !!status && 是交付(String(status))));
+  return !!phase && !!(await 过拦("导入过备货", tx, id, { 原: { phase: p.phase, node: 原 }, 到: { phase, node }, 点交付: !!status && 是交付(String(status)) }));
 }
 
 type 格们 = Record<string, unknown>;
@@ -244,7 +241,7 @@ export async function 跳过位置格(
   const 判死 = 来的("stage") || 来的("status") ? await 判死改不了(tx, id, 来的("status") ?? m.新上次.status) : null;
   const 发货 = !判死 && (await 导入发货拦(tx, id, 来的("stage"), 来的("status")));
   // 取消过、又算进确认到账批次的单不改回（T-1056）
-  const 取消拦 = 来的("status") ? await 取消改回拦(tx, id, 来的("status")) : null;
+  const 取消拦 = 来的("status") ? await 过拦("改结局", tx, id, { status: 来的("status") }) : null;
   if (!判死 && !发货 && !取消拦 && !(await 进订单缺签约(tx, id, { stage: 来的("stage"), status: 来的("status") }))) return false;
   for (const k of 位置格们) {
     delete m.改动[k]; delete m.冲[k]; delete m.before[k];
@@ -276,7 +273,7 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
   // 兜底（调用方先用 跳过位置格 写说明）：以前进过订单、签约日期空着的不改进订单；复核 / 终判判死的不改回（撤回导入是还原，不拦）；别的格照写
   if ((await 进订单缺签约(tx, id, 改动)) || (!撤回导入 && ((await 判死改不了(tx, id, 改动.status)) || (await 导入发货拦(tx, id, 改动.stage, 改动.status))))) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => !(位置格们 as readonly string[]).includes(k))) as 值表;
   // 兜底：取消过、算进确认到账批次的不改回进行中（调用方先判好写说明，T-1056）
-  const 取消拦 = 改动.status ? await 取消改回拦(tx, id, 改动.status) : null; if (取消拦) throw new 写不进(取消拦);
+  const 取消拦 = 改动.status ? await 过拦("改结局", tx, id, { status: 改动.status }) : null; if (取消拦) throw new 写不进(取消拦);
   // T-0767：导入不改已有项目的所属客户（要换到项目上用「换客户」，那边有交接、业务线、公海、合并几道拦）。撤回 / 恢复老批次是还原，放行。
   // 调用方先判好写说明（apply.ts 对照、resolve.ts 定冲突），这里是兜底
   if ("customerId" in 改动 && !放行换客户) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => k !== "customerId")) as 值表;
@@ -426,7 +423,8 @@ export async function 项目挂件(tx: Tx, id: string, 批次Id: string): Promis
     if (其他 || !原样) return "项目下录过合同";
   }
   if (p._count.entInvoices) return "项目下录过发票";
-  if (await tx.project.count({ where: { id, ...有财务记录 } })) return "项目下有财务记录"; // 财务板块（T-1056）
+  const 记录话 = await 过拦("删前财务记录", tx, id, {});
+  if (记录话) return 记录话;
   if (p._count.entPayments) return "项目下有财务确认过的回款";
   if (await tx.entLeadAssign.findFirst({ where: { projectId: id }, select: { id: true } })) return "项目分配过";
   // 这一批没负责人直接进的公海（11-02）、之后没人动过，不算被接着用：只有那一条进公海留痕，没人领过、转过
@@ -436,9 +434,8 @@ export async function 项目挂件(tx: Tx, id: string, 批次Id: string): Promis
     !!p.contactId && !!(await tx.entImportRow.findFirst({ where: { batchId: 批次Id, entity: "contact", targetId: p.contactId, kind: "create" }, select: { id: true } }));
   if ((p.contactId && !自己的联系人) || p.nextStepAt || p.nextStepText || p.exceptionCategoryId) return "导入之后又补过项目（联系人、下一步、异常类别）";
   if (p.balanceSettled || p.acceptancePassed) return "项目勾过尾款结清或验收通过";
-  // 去勾选开着：读已开票金额 > 0（金额第二刀 D）；关着读旧勾选
-  const 按金额 = 开票按金额开着();
-  if (已开票了((await 改写已开票列([{ ...p, id }]))[0], 按金额)) return 按金额 ? "项目已有已开票金额" : "项目勾过已开票";
+  const 开票话 = await 过拦("删前已开票", tx, id, p);
+  if (开票话) return 开票话;
   // 财务填过的钱不能被撤回导入带走（金额第一刀）：删项目会把填过的结算（含待确认的）、已开票金额、固定的提成一起抹掉。不看开关：填过就是填过
   if (填过结算(p)) return 导入撤回填过结算话;
   return 别处补过(tx, "project", id); // 附件、关联的联系人和客户、费用、卡点、点评（T-1600）

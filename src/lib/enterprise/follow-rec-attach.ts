@@ -10,7 +10,7 @@ import { 沟通给看档 } from "./pool-line-scope";
 import { 主题写 } from "@/lib/team-scope";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { 不算沟通的类型 } from "./tri-state-quota";
-import { 是录音编号 } from "./coach-rec";
+import { 是录音编号 } from "./rec-words";
 import { 沟通录音开着, 沟通录音没开放话, 沟通录音变了话 } from "./follow-rec";
 import { 沟通录音变后重判 } from "./follow-rec-saved";
 import type { 谁 } from "./permissions";

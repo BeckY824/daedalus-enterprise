@@ -121,6 +121,29 @@ describe("方案敲定", () => {
   });
 });
 
+describe("点旧的底价通知（T-1712）", () => {
+  const 问 = () => 以(财务, async () => {
+    const { 读财务待办 } = await import("@/lib/project/finance-board/board-todo");
+    const { 说办不了 } = await import("@/lib/project/finance-board/todo-target");
+    return (await 说办不了(财务 as never, await 读财务待办(财务 as never, T0), `底价:${项目id}`)).话;
+  });
+  const 原句 = "这一条现在不用办了";
+  it.each([
+    ["新项目没选需求类型", {}, [], "。等负责人选好需求类型；选的是标品就不用填"],
+    ["标品", {}, ["常规标品"], "。标品不用填参考底价"],
+    ["老项目标品", { createdAt: 早 }, ["常规标品"], "。标品不用填参考底价"],
+    ["老项目没选需求类型、停在方案敲定", { createdAt: 早 }, [], "。老项目，交付结清前由财务补上"],
+    ["说不清原因（已往下走的非标）", { node: "成交推进" }, ["硬件定制"], ""],
+  ] as const)("%s", async (_名, 补, 需, 后句) => {
+    await 改(补); await 需求(...需);
+    expect(await 问()).toBe(原句 + 后句);
+  });
+  it("已填过价又往下走的：照旧说办完", async () => {
+    await 需求("硬件定制"); await 定价(); await 改({ node: "成交推进" });
+    expect(await 问()).toBe("这一条已经办完");
+  });
+});
+
 describe("首款到账", () => {
   it("历史项目：没确认也只提醒，不拦", async () => {
     await 改({ createdAt: 早 }); await 停在("订单", "首款到账");
