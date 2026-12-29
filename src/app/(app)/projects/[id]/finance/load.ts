@@ -32,7 +32,7 @@ const 读卡们 = {
   // 看不了价、也没附过同意的人不摆卡
   建议成交价: async (x: 卡上下文) => {
     const r = await 读建议价(x.me, x.p.id);
-    return r && (r.能看 || r.已附同意) ? r : null;
+    return r && (r.能看 || r.已附同意 || r.话) ? r : null;
   },
   // —— 合同变更 ——
   合同变更: 读合同变更卡,
@@ -62,8 +62,8 @@ export async function 读财务挂载(x: 卡上下文): Promise<{ 财务等待?:
   const 拦着 = 等 && !r?.只提醒 ? { 财务等待: 等 } : {};
   if (!财务板块开着()) return 拦着;
   const 卡 = (await Promise.all(Object.entries(读卡们 as Record<string, (x: 卡上下文) => Promise<object | null>>).map(async ([名, 读]) => [名, await 读(x)] as const))).filter(([, v]) => v);
-  const 价卡 = (卡.find(([名]) => 名 === "建议成交价")?.[1] ?? null) as { 能看: boolean; 价?: object | null } | null;
-  const 催价 = !x.p.result && !!价卡?.能看 && !价卡.价 && await 方案敲定老单(x.p.id, prisma);
+  const 价卡 = (卡.find(([名]) => 名 === "建议成交价")?.[1] ?? null) as { 能看: boolean; 价?: object | null; 话?: string } | null;
+  const 催价 = !x.p.result && !!价卡?.能看 && !价卡.价 && !价卡.话 && await 方案敲定老单(x.p.id, prisma);
   const 要核 = await 取消要财务确认(x.p.id);
   const 丢要核 = !x.p.result && await 丢单要财务确认(x.p.id);
   const 没发 = await 取消前没发批数(x.p.id);

@@ -179,6 +179,7 @@ export default function PriceCard({ projectId, 数据, 无跳转, 办完 }: { pr
     return (
       <Card size="small" title="参考底价" data-testid="price-card">
         <span>{数据.已附同意 ? "低于参考底价，已附同意" : "没有附过低价同意"}</span>
+        {数据.话 && <div className="muted">{数据.话}</div>}
       </Card>
     );
   }
@@ -194,7 +195,7 @@ export default function PriceCard({ projectId, 数据, 无跳转, 办完 }: { pr
           <b className="num">{金额(价.price, 价.currency)}</b>
           <span className="muted">　{价.quotedBy} 报的</span>
         </div>
-      ) : <div className="muted">{缺财务 ? "还没设财务，请系统管理员在设置里加" : 能填 ? "还没填" : "还没填，等财务填参考底价"}</div>}
+      ) : <div className="muted">{数据.话 ?? (缺财务 ? "还没设财务，请系统管理员在设置里加" : 能填 ? "还没填" : "还没填，等财务填参考底价")}</div>}
       {提示 && <div role="status" className="pc-note" data-testid="price-note">{提示}</div>}
       {价 && <RateBlock projectId={projectId} 价币={价.currency} 成交币={数据.成交.currency} 汇率={数据.汇率} 赢单={数据.赢单汇率} 能填={!看 && 能填} />}
       {!看 && 能填 && <SetPrice表单 projectId={projectId} 价={价} 成交币={数据.成交.currency} 无跳转={无跳转} 办完={办完} />}
