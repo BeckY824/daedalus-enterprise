@@ -29,7 +29,6 @@
         "lib/project/fee-settings.ts",
         "lib/project/fee-values.ts",
         "lib/project/rate-input.ts",
-        "lib/enterprise/finance-off.ts",
         "lib/enterprise/finance-people",
         "lib/enterprise/notice-live-money.ts",
         "lib/enterprise/notice-live-ship.ts",
@@ -96,7 +95,6 @@
         "lib/enterprise/coach-topic",
         "lib/enterprise/coach-desk",
         "lib/enterprise/coach-preview.ts",
-        "lib/enterprise/objection",
         "lib/enterprise/script-",
         "lib/enterprise/skill-score",
         "lib/enterprise/recording-star.ts",
@@ -148,7 +146,7 @@
         "app/(app)/channels/",
         "app/(app)/@pane/channels/"
       ],
-      "除外": []
+      "除外": ["lib/enterprise/creator-market.ts", "lib/enterprise/channel-main-core.ts", "lib/enterprise/channel-main.ts"]
     },
     "看板": {
       "匹配": [

@@ -60,6 +60,8 @@ import { 钟上待补建提醒 } from "@/lib/enterprise/repeat-unbuilt-clock";
 import { 夜里分析链表 } from "@/lib/enterprise/reply-overdue-stats";
 import { 钟上验证时限 } from "./lead-verify-timeout";
 import { 验证待办跟人 } from "@/lib/enterprise/notice-sources";
+import { 钟上特殊裁定月通知 } from "@/lib/enterprise/objection-judge";
+import { 钟上待裁提醒, 钟上手工退回提醒 } from "@/lib/enterprise/objection-remind";
 import { 钟上扫过期合并申请 } from "@/lib/enterprise/merge-request";
 import { 盯夜扫任务, 记夜扫没跑, 开夜扫一遍, 收夜扫一遍 } from "@/lib/telemetry/job-error";
 import { 钟上扫过期跨并申请 } from "@/lib/enterprise/project-merge-request";
@@ -215,7 +217,14 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>, �
       .then(() => 验证待办跟人())
       .then(() => 盯夜扫任务("验证时限", () => 钟上验证时限(现在)))
       .then(() => undefined, (e) => console.error("[验证时限] 出错，下一遍再试", e))
-      .then(包的活("验证时限后"))
+      // 特殊裁定台账月通知（E-436）：每月 1 日北京 08:30 后（早间提醒时刻；错过的补发每天也卡 08:30），上月有「本人裁定」才给系统管理员发一条，按月去重；自己不抛，这里再兜一道
+      .then(() => 盯夜扫任务("特殊裁定月通知", () => 钟上特殊裁定月通知(现在)))
+      .then(() => undefined, (e) => console.error("[特殊裁定月通知] 出错，下一遍再试", e))
+      // 转让异议两类提醒（E-436 二 / E-444 ⑦）：待裁定每满 5 个工作日提醒裁定人和系统管理员；待手工退回满 3 个工作日没处理提醒系统管理员；北京 08:30 后、一天
+      .then(() => 盯夜扫任务("异议待裁提醒", () => 钟上待裁提醒(现在)))
+      .then(() => undefined, (e) => console.error("[异议待裁提醒] 出错，下一遍再试", e))
+      .then(() => 盯夜扫任务("异议手工退回提醒", () => 钟上手工退回提醒(现在)))
+      .then(() => undefined, (e) => console.error("[异议手工退回提醒] 出错，下一遍再试", e))
       // 删除申请（T-1025）：对象转走、退公海、删了、申请人停用的作废并通知；没有待处理的就只多一次小查询
       .then(() => 盯夜扫任务("删除申请作废", () => 作废失效申请(现在)))
       .then(() => undefined, (e) => console.error("[删除申请作废] 出错，下一遍再试", e))

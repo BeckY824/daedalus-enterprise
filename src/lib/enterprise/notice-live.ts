@@ -19,6 +19,7 @@ import { 各人待认领数 } from "@/lib/project/pending-claim-db";
 import { 已回复的, 回复提醒时刻, 回复提前分钟 } from "./reply-notice";
 import { 分堆, 认在等的, 回执窗毫秒, 申请动作, 驳回动作 } from "./restore-request";
 import { 状态 as 划转状态 } from "./legacy-transfer";
+import { 异议待裁定, 异议待手工退回 } from "./objection-core";
 import { 读组织 } from "./org";
 import { 在职负责人或上级, 是系统管理员of } from "./org-core";
 import { 能处理 } from "./share-confirm-who";
@@ -40,6 +41,8 @@ const 键式: readonly (readonly [string, RegExp])[] = [
   ["删除", /^delete-request:([^:]+)$/],
   ["分错线", /^line-fix(?:-remind)?:([^:]+)$/],
   ["划转", /^legacy-transfer:([^:]+)$/],
+  ["异议", /^objection(?:-remind)?:([^:]+)(?::\d+)?$/],
+  ["手退", /^objection-hand:([^:]+)$/],
   ["交接", /^handover:([^:]+):发起$/],
   ["合并", /^merge-req:([^:]+):收到$/], // 同意 / 结束 / 升级是结果和告知，只看
   ["共享", /^share-confirm:(?:ask|remind):([^:]+)/],
@@ -141,6 +144,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     { t: "delete", ids: 件们("删除"), id: "batchId", s: "status", by: "decidedById", from: "EntDeleteRequest" },
     { t: "linefix", ids: 件们("分错线"), id: "id", s: "status", by: "decidedById", from: "EntLineFix" },
     { t: "legacy", ids: 件们("划转"), id: "id", s: "status", by: "decidedById", from: "EntLegacyTransfer" },
+    { t: "objection", ids: 件们("异议", "手退"), id: "id", s: "status", from: "EntTransferObjection" },
     { t: "handover", ids: 件们("交接"), id: "id", s: "status", by: "doneById", x: "toUserId", from: "EntHandover" },
     { t: "merge", ids: 件们("合并"), id: "id", s: "status", from: "EntMergeRequest" },
     { t: "approver", ids: 件们("合并"), id: "requestId", s: "status", from: "EntMergeApprover", 尾: { sql: `"requestId" IN (${问号(件们("合并").length)}) AND "userId" = ?`, 参: [me.id] } },
@@ -182,6 +186,8 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   单("删除", "delete", 删除申请状态.待, { [删除申请状态.同意]: "已同意", [删除申请状态.拒绝]: "已退回", [删除申请状态.撤回]: "已撤回" });
   单("分错线", "linefix", "待确认", { 已同意: "已同意", 已退回: "已退回", 已撤回: "已撤回", 已作废: "已作废" });
   单("划转", "legacy", 划转状态.待, { [划转状态.生效]: "已同意", [划转状态.驳回]: "已退回", [划转状态.撤回]: "已撤回", [划转状态.作废]: "已作废" });
+  单("异议", "objection", 异议待裁定);
+  单("手退", "objection", 异议待手工退回); // 裁定撤回、等系统管理员手工退回：退回做完才算办了
   单("交接", "handover", "待确认");
   // 确认前改了接手人用的还是同一笔交接：不再交给我的，我这条就算完
   for (const x of 条们("交接")) if (出[x.id].态 === "要办" && 一("handover", x.件)?.x !== me.id) 出[x.id] = 已办("已改给别人");
