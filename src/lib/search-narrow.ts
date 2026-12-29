@@ -23,6 +23,12 @@ export function 圈范围式(k: string, groups: ReadonlyMap<string, ReadonlySet<
 let 上限 = 5000;
 export function 设圈上限(n?: number) { 上限 = n ?? 5000; }
 export async function 圈得少(查: (sql: string, ...v: unknown[]) => PromiseLike<unknown>, 表: "CustomerSearch" | "CustomerExtraSearch", 式: string): Promise<boolean> {
-  const r = (await 查(`SELECT COUNT(*) AS n FROM (SELECT 1 FROM "${表}" WHERE "${表}" MATCH ? LIMIT ${上限 + 1})`, 式)) as { n: number | bigint }[];
-  return Number(r[0]?.n ?? 0) <= 上限;
+  // 数的那句出错就当圈不了、走原写法：圈只为快，不能让整次搜索跟着失败
+  try {
+    const r = (await 查(`SELECT COUNT(*) AS n FROM (SELECT 1 FROM "${表}" WHERE "${表}" MATCH ? LIMIT ${上限 + 1})`, 式)) as { n: number | bigint }[];
+    return Number(r[0]?.n ?? 0) <= 上限;
+  } catch (e) {
+    console.error("[search-narrow] 数命中出错，走原写法", e);
+    return false;
+  }
 }

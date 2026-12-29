@@ -5,13 +5,13 @@
  * 语义用例：两个字的中文（不走索引、照旧能搜）、三个字以上的中文、号码中间一段 / 后几位 / 带空格横杠括号 / +86、
  * 带大小写的字母（不走索引）、引号和 GLOB 通配符、只比名字学校（选客户弹窗）、手机号筛选、公海搜索、客户名查重的预筛
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { defaultClient as db, prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 客户关键词SQL, 客户号码SQL, 客户名索引式, 包含模式, 设三字索引, 三字可比, 名键必含字 } from "@/lib/search-keyword";
-import { 设圈上限 } from "@/lib/search-narrow";
+import { 圈得少, 设圈上限 } from "@/lib/search-narrow";
 import { 看成客户编号 as 客户编号 } from "@/lib/customer-no";
 import { 号键SQL } from "@/lib/phone-dedupe";
 import { 分组数SQL, 取一段SQL, type 客户行筛 } from "@/lib/enterprise/unified-pool-sql";
@@ -340,12 +340,32 @@ describe("带字母的词先用三字索引圈小范围（T-1476）", () => {
     await db.customer.deleteMany({ where: { id: { startsWith: "fts-z" } } });
   });
 
+  it("数命中那句出错：当圈不了，不往外抛", async () => {
+    const 记 = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await 圈得少(async () => { throw new Error("malformed"); }, "CustomerSearch", '"tra"')).toBe(false);
+      expect(记).toHaveBeenCalledTimes(1);
+    } finally {
+      记.mockRestore();
+    }
+  });
+
   it("圈出来超过上限走原写法；带空字符的词不进三字索引", async () => {
     设三字索引(true);
-    设圈上限(0);
-    expect((await 客户关键词SQL("trading"))!.sql).not.toContain('"CustomerSearch" MATCH');
-    设圈上限();
-    for (const k of ["tra\0ding", "华东\0测试"]) expect((await 客户关键词SQL(k))!.sql, JSON.stringify(k)).not.toContain("MATCH");
+    const 圈的 = (await 两边("trading")).新;
+    try {
+      设圈上限(0);
+      expect((await 客户关键词SQL("trading"))!.sql).not.toContain('"CustomerSearch" MATCH');
+      expect((await 两边("trading")).新).toEqual(圈的);
+    } finally {
+      设圈上限();
+    }
+    for (const k of ["tra\0ding", "华东\0测试"]) {
+      设三字索引(true);
+      expect((await 客户关键词SQL(k))!.sql, JSON.stringify(k)).not.toContain("MATCH");
+      const r = await 两边(k);
+      expect(r.新, JSON.stringify(k)).toEqual(r.旧);
+    }
     expect(三字可比("华东\0测")).toBe(false);
     设三字索引(undefined);
     expect((await 两边("trading")).新!.length).toBeGreaterThan(0);
