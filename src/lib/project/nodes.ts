@@ -16,7 +16,7 @@
  *     恢复 = 再改到某个节点（结局清掉），同样守上面的前后规矩
  */
 
-import { 阶段们, 结局们, 团队版字典, 结局叫法, 本套名, 结局们of, 是交付, type 阶段, type 结局, type 阶段字典 } from "./stage-dict";
+import { 阶段们, 结局们, 团队版字典, 企业版字典, 结局叫法, 本套名, 结局们of, 是交付, type 阶段, type 结局, type 阶段字典 } from "./stage-dict";
 
 export { 阶段们, 结局们, type 阶段, type 结局 };
 export {
@@ -244,6 +244,9 @@ export function 节点总数of(字典: 阶段字典): number {
 }
 
 export const 节点总数 = 节点总数of(团队版字典);
+
+/** 「签订合同」这一步完成没有（首份合同和这之前改金额都不算改合同） */
+export const 签订合同已完成 = (p: { phase: string; node: string }): boolean => 节点序号(p, 企业版字典) > 节点序号({ phase: "商机", node: "签订合同" }, 企业版字典);
 
 /** 项目丢了（丢单、线索流失） */
 export const 丢了 = (p: { result: string | null }) => p.result === "丢单" || p.result === "线索流失";

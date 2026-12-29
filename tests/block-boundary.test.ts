@@ -65,6 +65,7 @@ const 可引装配表的底座 = [
   "src/lib/enterprise/unread-cc.ts",
   "src/lib/project/db.ts",
   "src/lib/project/nightly.ts",
+  "src/lib/project/node-back-gate.ts",
   "src/lib/project/node-write.ts",
 ];
 const 是装配表 = (到: string) => 装配表们.includes(到) || 装配表们.includes(`${到}.ts`);

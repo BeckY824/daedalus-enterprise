@@ -96,6 +96,8 @@ export type 拦料 = {
   删前财务记录: Record<string, never>;
   删前已开票: { invoiced?: boolean | null; invoicedAmount?: number | null };
   改结局: { status: unknown };
+  /** p = 整个项目行；话 = 有账时回的那句 */
+  节点退回: { p: object; 话: string };
   导入过备货: { 原: { phase: string; node: string }; 到: { phase: string; node: string }; 点交付: boolean };
 };
 export type 拦位置 = keyof 拦料;

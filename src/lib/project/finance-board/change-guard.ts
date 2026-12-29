@@ -4,8 +4,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 金额 } from "@/lib/currency";
-import { 节点序号, 丢了 } from "../nodes";
-import { 企业版字典 } from "../stage-dict";
+import { 签订合同已完成, 丢了 } from "../nodes";
 import { 取项目合同金额, type 合同金额 } from "../contracts";
 import { 财务板块开着 } from "./switch";
 import { 只取合同格, type 项目合同格 } from "@/lib/project/order-amount";
@@ -19,9 +18,6 @@ export const AI改合同提示 = (): string => (财务板块开着() ? "\n- 「�
 export const 零单补录话 = "这一单原来是 0，请项目负责人或系统管理员补录";
 export const 丢单话 = "项目已经丢单，不能改合同";
 export { 丢了 };
-
-/** 「签订合同」这一步完成没有（首份合同和这之前改金额都不算改合同） */
-export const 签订合同已完成 = (p: { phase: string; node: string }): boolean => 节点序号(p, 企业版字典) > 节点序号({ phase: "商机", node: "签订合同" }, 企业版字典);
 
 const 一样 = (c: 合同金额) => JSON.stringify([c.币种, c.数, c.分币种.map((x) => `${x.币种} ${x.数}`).sort()]);
 /** 改前改后合同合计一分没变（0 元补充协议）：不用提醒、不作废「收齐」、不调付款阶段 */
