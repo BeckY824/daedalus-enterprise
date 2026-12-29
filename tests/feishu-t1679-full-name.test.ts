@@ -86,7 +86,7 @@ const 答们: Record<string, (id: string) => Proposal[]> = {
   给对: (id) => [卡(id)],
   给空: () => [],
   名带后缀: () => [卡("no-such-id", `${全名}有限公司`)],
-  只出待办: (id) => [{ id: "p1", kind: "add_plan", customerId: id, customerName: 全名, content: "发样品", plannedAt: "" } as unknown as Proposal],
+  只出待办: (id) => [{ id: "p1", kind: "add_plan", customerId: id, customerName: 全名, subject: "发样品", method: "", reason: "r", plannedAt: "" } as unknown as Proposal],
 };
 async function 收文(文: string, 卡们: Proposal[]) {
   const raw = JSON.stringify({ event: { message: { message_id: `om_t${++序}`, message_type: "text", content: JSON.stringify({ text: 文 }) } } });
@@ -124,7 +124,7 @@ describe("T-1679 本人一段话里写了客户全名：不管模型给没给都
   });
   it("第一条已写入后再发第二条，一样认得出", async () => {
     const c = await 客(全名);
-    await prisma.followUp.create({ data: { customerId: c.id, userId: 我, type: "WECHAT", content: 话们[0] } });
+    await prisma.followUp.create({ data: { customerId: c.id, ownerId: 我, type: "WECHAT", title: "", content: 话们[0] } });
     const 结 = await 收文(话们[1], []);
     expect(结.草.候选).toEqual([c.id]);
     expect(结.态?.模式).toBe("写前确认");
