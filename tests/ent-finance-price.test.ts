@@ -248,6 +248,8 @@ const 推 = () => 以(销售, () => 改节点(销售, 项目id, { phase: "商机
 describe("方案敲定必填建议成交价（不用配）", () => {
   it("开着：什么都没配也要；填了就齐；配着底价也不再拦底价；别的节点不加", async () => {
     await 开(true); await 方案项目();
+    // 非标单：没选产品需求时拦的话另一句（T-1683）
+    await 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { productNeeds: JSON.stringify(["硬件定制"]) } }));
     for (const r of [规({}), 规({ 方案敲定: ["底价"] })]) {
       await setSetting("orgRules", r); 刷(); await 载入能力开关();
       expect(节点推进生效(r)).toBe(true);
