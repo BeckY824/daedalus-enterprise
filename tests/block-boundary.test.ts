@@ -44,7 +44,7 @@ function 引用(们: readonly 文件[]): [string, string][] {
 }
 
 /** 装配层：专门把各包接到底座上，引谁都行；它引出去的不算块和块、包和包的引用。底座里能引它的只有下面这几个文件 */
-const 装配表们 = ["src/packs/agent-ports.ts", "src/packs/agent-slots.ts", "src/packs/assembly.ts", "src/packs/contract-steps.ts", "src/packs/guards.ts", "src/packs/misc-server-steps.ts", "src/packs/misc-steps.ts", "src/packs/node-steps.ts", "src/packs/project-steps.ts", "src/packs/push.ts", "src/packs/recording-gate.ts"];
+const 装配表们 = ["src/packs/agent-ports.ts", "src/packs/agent-slots.ts", "src/packs/assembly.ts", "src/packs/contract-steps.ts", "src/packs/guards.ts", "src/packs/misc-server-steps.ts", "src/packs/misc-steps.ts", "src/packs/node-steps.ts", "src/packs/project-page.ts", "src/packs/project-steps.ts", "src/packs/push.ts", "src/packs/recording-gate.ts"];
 const 可引装配表的底座 = [
   "src/lib/agent/apply-project.ts",
   "src/lib/agent/follow-board.ts",
@@ -111,6 +111,13 @@ export function 再导出登记表的(们: readonly 文件[]): string[] {
 
 type 包表 = Record<string, { 匹配: string[]; 除外: string[] }>;
 
+/** 页面层（src/app、src/components）里能引装配表的文件 */
+const 可引装配表的页面 = ["src/app/(app)/projects/[id]/load.ts"];
+const 是页面 = (路径: string) => /^src\/(app|components)\//.test(路径);
+export function 页面引装配表的(们: readonly 文件[]): string[] {
+  return [...new Set(引用(们).filter(([路径, 到]) => 是装配表(到) && 是页面(路径)).map(([路径]) => 路径))].sort();
+}
+
 /** 文件归哪几个包；匹配、除外写的是 src 下路径的前缀或整条路径。空 = 底座（src/app、src/components 下的算装配） */
 export function 归包(p: string, 表: 包表): string[] {
   const q = p.slice("src/".length);
@@ -126,7 +133,7 @@ export function 表的错(路径们: readonly string[], 表: 包表): string[] {
   return [...空的, ...重的];
 }
 
-/** 「底座 → 包」「包 → 别的包」各几处。装配层引包、包引底座不算 */
+/** 「底座 → 包」「页面 → 包」「包 → 别的包」各几处。装配层引包、包引底座不算 */
 export function 越包(们: readonly 文件[], 表: 包表): Record<string, number> {
   const 有 = new Set(们.map((x) => x.路径));
   const 数 = new Map<string, number>();
@@ -135,8 +142,8 @@ export function 越包(们: readonly 文件[], 表: 包表): Record<string, numb
     const 实 = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].map((e) => 到 + e).find((p) => 有.has(p));
     const 它 = 实 && 归包(实, 表)[0];
     if (!它) continue;
-    const 我 = 归包(路径, 表)[0] ?? (/^src\/(app|components)\//.test(路径) ? null : "底座");
-    if (我 && 我 !== 它) 数.set(`${我} → ${它}`, (数.get(`${我} → ${它}`) ?? 0) + 1);
+    const 我 = 归包(路径, 表)[0] ?? (是页面(路径) ? "页面" : "底座"); // 页面：不归任何包的 src/app、src/components
+    if (我 !== 它) 数.set(`${我} → ${它}`, (数.get(`${我} → ${它}`) ?? 0) + 1);
   }
   return Object.fromEntries([...数].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
@@ -221,6 +228,10 @@ describe("底座和包的界线（归属表 tests/pack-map.json）", () => {
     expect(越包(接线, { 甲: { 匹配: ["lib/甲/"], 除外: [] } })).toEqual({});
   });
 
+  it("页面层能引装配表的只有另一份名单", () => {
+    expect(页面引装配表的(全部("src"))).toEqual(可引装配表的页面);
+  });
+
   it("反引号动态 import、require、带注释的 import 也认得出", () => {
     const 段 = [
       "const a = await import(`@/packs/assembly`);",
@@ -263,9 +274,13 @@ describe("底座和包的界线（归属表 tests/pack-map.json）", () => {
     expect(差(两处, 一处).多了).toEqual(["底座 → 甲：1 → 2"]);
   });
 
-  it("装配层引包、包引底座、底座引除外的开关，不算", () => {
-    const 装配 = [f("src/app/页/page.tsx", "@/lib/甲/a"), f("src/components/壳.tsx", "@/lib/乙/b"), 甲, 乙];
-    expect(越包(装配, 表)).toEqual({});
+  it("页面引包按「页面」记，动态 import 也算", () => {
+    const 动态 = { 路径: "src/components/壳.tsx", 正文: 'const b = await import("@/lib/乙/b");' };
+    expect(越包([f("src/app/页/page.tsx", "@/lib/甲/a"), 动态, 甲, 乙], 表)).toEqual({ "页面 → 乙": 1, "页面 → 甲": 1 });
+  });
+
+  it("装配表引包、包引底座、底座引除外的开关，不算", () => {
+    expect(越包([f(装配表们[0], "@/lib/甲/a"), 甲], 表)).toEqual({});
     expect(越包([f(甲.路径, "@/lib/底/c"), f("src/lib/底/c.ts", "@/lib/甲/switch"), 开关], 表)).toEqual({});
   });
 
