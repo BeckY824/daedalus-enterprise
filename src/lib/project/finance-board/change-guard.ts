@@ -7,6 +7,7 @@ import { 金额 } from "@/lib/currency";
 import { 签订合同已完成, 丢了 } from "../nodes";
 import { 取项目合同金额, type 合同金额 } from "../contracts";
 import { 财务板块开着 } from "./switch";
+import { 零单补录话, 丢单话 } from "../contract-words";
 import { 只取合同格, type 项目合同格 } from "@/lib/project/order-amount";
 import { 算一份, 分, 元, type 到账, type 币额 } from "./money";
 
@@ -15,8 +16,7 @@ export const 要走改合同话 = "签订合同已经完成，改合同金额要
 export const AI改合同提示 = (): string => (财务板块开着() ? "\n- 「签订合同」完成以后，合同金额和币种你改不了，要请人到项目页走「发起变更」" : "");
 
 /** 原来 0 元、没有合同记录的单，改的人不能补录时回这句（发起变更不认 0） */
-export const 零单补录话 = "这一单原来是 0，请项目负责人或系统管理员补录";
-export const 丢单话 = "项目已经丢单，不能改合同";
+export { 零单补录话, 丢单话 };
 export { 丢了 };
 
 const 一样 = (c: 合同金额) => JSON.stringify([c.币种, c.数, c.分币种.map((x) => `${x.币种} ${x.数}`).sort()]);

@@ -50,7 +50,7 @@ import { 记合并异议留痕 } from "./objection";
 import { 客户状态自动 } from "./cust-status-auto-db";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { 事of, 合并异议类, 对象叫, 异议因撤回终止, 异议链接, 撤合并结案记号 } from "./objection-core";
-import { 收回接手退回开票 } from "@/lib/project/finance-board/invoice-ask-taken";
+import { 合同口 } from "@/packs/contract-steps";
 import { 异议办结 } from "@/lib/enterprise/notice-settle";
 import {
   异议待裁定, 异议已撤销, 异议维持, 异议撤回, 异议待手工退回, 异议已退回, 裁定说明上限, 不能自动退话, 算不能自动退, 能裁定, 台账条数上限, type 不能自动退类, type 裁定人结果,
@@ -495,7 +495,7 @@ async function 通知退回完(行: EntTransferObjection, 谁: string, 说明: s
   await 异议通知(行, [行.objectorUserId], { kind: "异议", title: `你对${话of(行)}的${事}异议已裁定：撤回，已退回给你`, body, link: 链, key: `objection-done:${行.id}:objector${方式 === "手工" ? ":hand" : ""}` });
   await 异议通知(行, [行.operatorUserId], { kind: "异议", title: `${异议人}对${话of(行)}的${事}异议已撤回，${头}`, body, link: 链, key: `objection-done:${行.id}:operator${方式 === "手工" ? ":hand" : ""}` });
   await 异议通知(行, [行.toOwnerId], { kind: "异议", title: `${头}，不再归你`, body, link: 链, key: `objection-done:${行.id}:taker${方式 === "手工" ? ":hand" : ""}` });
-  await 收回接手退回开票(行.toOwnerId);
+  await 合同口.收回接手退回开票(行.toOwnerId);
   if (c?.salesOwnerId && ![行.objectorUserId, 行.operatorUserId, 行.toOwnerId].includes(c.salesOwnerId)) await 异议通知(行, [c.salesOwnerId], { kind: "异议", title: `${头}（你是这位客户的负责人）`, body, link: 链, key: `objection-done:${行.id}:owner${方式 === "手工" ? ":hand" : ""}` });
 }
 

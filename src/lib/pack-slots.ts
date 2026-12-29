@@ -155,3 +155,9 @@ export type 节点步 = {
   当?: (料: 节点走动料) => boolean;
   做: (料: 节点走动料) => Promise<unknown>;
 };
+
+/** 合同改动后调付款阶段时带的记号（finance-board/stage-db.ts） */
+export type 加回标记 = { 加回?: boolean; 后有加款?: boolean };
+
+/** 两个结算开关此刻的状态（调用方用 结算口径开关() 取；纯函数里只收布尔，好测） */
+export type 口径开关 = { 每人选: boolean; 隐底价: boolean };

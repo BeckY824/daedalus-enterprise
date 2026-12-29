@@ -1,6 +1,6 @@
 import { 新功能开着 } from "@/lib/capability";
 import { 结算开着 } from "./settle-switch";
-import type { 口径开关 } from "./commission";
+import type { 口径开关 } from "@/lib/pack-slots";
 
 export const 每人选口径键 = "settle-pick";
 export const 隐底价键 = "settle-base-off";
