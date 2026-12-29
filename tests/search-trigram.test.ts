@@ -11,6 +11,7 @@ import path from "node:path";
 import { defaultClient as db, prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 客户关键词SQL, 客户号码SQL, 客户名索引式, 包含模式, 设三字索引, 三字可比, 名键必含字 } from "@/lib/search-keyword";
+import { 设圈上限 } from "@/lib/search-narrow";
 import { 看成客户编号 as 客户编号 } from "@/lib/customer-no";
 import { 号键SQL } from "@/lib/phone-dedupe";
 import { 分组数SQL, 取一段SQL, type 客户行筛 } from "@/lib/enterprise/unified-pool-sql";
@@ -321,6 +322,31 @@ describe("带字母的词先用三字索引圈小范围（T-1476）", () => {
     expect((await 客户关键词SQL("ab"))!.sql).not.toContain("MATCH");
     设三字索引(false);
     expect((await 客户关键词SQL("trading"))!.sql).not.toContain("MATCH");
+    设三字索引(undefined);
+    expect((await 两边("trading")).新!.length).toBeGreaterThan(0);
+  });
+
+  it("特殊字母、全角混写、通配符：圈上、有命中、和原写法一样", async () => {
+    const 样 = ["Dıyar", "\u212Aelvin", "Aſtra", "Straße", "Ｍixｅd Ｃase", "Wild*Card", "Why?Not", "Box[Set"];
+    for (const [i, name] of 样.entries()) await db.customer.create({ data: { id: `fts-z${i}`, name, phone: "", salesOwnerId: owner } });
+    const 词 = ["dıy", "\u212Ael", "kel", "aſt", "ast", "raße", "mixed", "ｍIxＥd", "ld*ca", "hy?no", "ox[se"];
+    for (const k of 词) {
+      设三字索引(true);
+      expect((await 客户关键词SQL(k))!.sql, k).toContain('"CustomerSearch" MATCH ?');
+      const r = await 两边(k);
+      expect(r.新!.length, k).toBeGreaterThan(0);
+      expect(r.新, k).toEqual(r.旧);
+    }
+    await db.customer.deleteMany({ where: { id: { startsWith: "fts-z" } } });
+  });
+
+  it("圈出来超过上限走原写法；带空字符的词不进三字索引", async () => {
+    设三字索引(true);
+    设圈上限(0);
+    expect((await 客户关键词SQL("trading"))!.sql).not.toContain('"CustomerSearch" MATCH');
+    设圈上限();
+    for (const k of ["tra\0ding", "华东\0测试"]) expect((await 客户关键词SQL(k))!.sql, JSON.stringify(k)).not.toContain("MATCH");
+    expect(三字可比("华东\0测")).toBe(false);
     设三字索引(undefined);
     expect((await 两边("trading")).新!.length).toBeGreaterThan(0);
   });

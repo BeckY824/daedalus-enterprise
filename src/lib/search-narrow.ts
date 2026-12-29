@@ -4,10 +4,10 @@ function 字写法(c: string, groups: ReadonlyMap<string, ReadonlySet<string>>):
   const v = [...(groups.get(c) ?? [c])];
   return /^[A-Za-z]$/.test(c) ? [...v, ...v.filter((x) => /^[A-Za-z]$/.test(x)).map((x) => String.fromCharCode(x.charCodeAt(0) + 0xfee0))] : v;
 }
-/** 圈范围的 MATCH 串；不足三个字、写法超上限返回 null（照旧整表 GLOB） */
+/** 圈范围的 MATCH 串；不足三个字、带空字符（MATCH 会报错）、写法超上限返回 null（照旧整表 GLOB） */
 export function 圈范围式(k: string, groups: ReadonlyMap<string, ReadonlySet<string>>): string | null {
   const 字 = [...k].map((c) => 字写法(c, groups));
-  if (字.length < 3 || !k.isWellFormed()) return null;
+  if (字.length < 3 || !k.isWellFormed() || k.includes("\0")) return null;
   let 起 = 0, 少 = Infinity;
   for (let i = 0; i + 3 <= 字.length; i++) {
     const n = 字[i].length * 字[i + 1].length * 字[i + 2].length;
@@ -17,4 +17,12 @@ export function 圈范围式(k: string, groups: ReadonlyMap<string, ReadonlySet<
   let 串 = [""];
   for (const v of 字.slice(起, 起 + 3)) 串 = 串.flatMap((a) => v.map((b) => a + b));
   return 串.map((x) => `"${x.replace(/"/g, '""')}"`).join(" OR ");
+}
+
+/* 几乎人人都有的词（com、ltd 这类）圈一遍再逐行核比整表扫慢：先数，超过上限走原写法。数到上限加一就停 */
+let 上限 = 5000;
+export function 设圈上限(n?: number) { 上限 = n ?? 5000; }
+export async function 圈得少(查: (sql: string, ...v: unknown[]) => PromiseLike<unknown>, 表: "CustomerSearch" | "CustomerExtraSearch", 式: string): Promise<boolean> {
+  const r = (await 查(`SELECT COUNT(*) AS n FROM (SELECT 1 FROM "${表}" WHERE "${表}" MATCH ? LIMIT ${上限 + 1})`, 式)) as { n: number | bigint }[];
+  return Number(r[0]?.n ?? 0) <= 上限;
 }

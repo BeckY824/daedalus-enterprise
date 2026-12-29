@@ -16,7 +16,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 看成客户编号 } from "./customer-no";
 import { 搜索词, 拆搜索词, 号码片段, 整号键们, 网址域名 } from "./search-terms";
 import { 名字数字串, 名整号SQL, 是号码名SQL } from "./pool-phone-mask";
-import { 圈范围式 } from "./search-narrow";
+import { 圈范围式, 圈得少 } from "./search-narrow";
 
 // 纯文本那几样挪到了 search-terms.ts（23D：统一公海的 筛排 在浏览器里也要拆词），这里原样再导出，老的 import 不用改
 export { 搜索词, 规整搜索词, 拆搜索词, 最多几个词, 号码片段, 整号键们, 网址域名, 含词, 全半角写法 } from "./search-terms";
@@ -111,7 +111,7 @@ export function 三字可比(s: string): boolean {
   const 字 = [...s];
   if (字.length < 3 || !s.isWellFormed()) return false;
   const groups = 大小写等价组();
-  return 字.every((c) => !groups.has(c));
+  return !s.includes("\0") && 字.every((c) => !groups.has(c));
 }
 
 /** 别的字小写后会变出来的字（「İ」小写是 i + U+0307 这类）。名键必含字 排掉它们 */
@@ -485,7 +485,11 @@ async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean, 不
     }
     return { sql: `(${parts.join(" OR ")})`, values, 走索引: true };
   }
-  const 圈 = !phone && !名数字 && 站 === k && (await 三字索引可用()) ? 圈范围式(k, 大小写等价组()) : null;
+  const 式 = !phone && !名数字 && 站 === k && (await 三字索引可用()) ? 圈范围式(k, 大小写等价组()) : null;
+  // 客户本表、扩展资料各数各的：哪张命中太多哪张走原写法
+  const 查 = (sql: string, ...v: unknown[]) => prisma.$queryRawUnsafe(sql, ...v);
+  const 圈 = 式 && (await 圈得少(查, "CustomerSearch", 式)) ? 式 : null;
+  const 圈扩 = 式 && !onlyPicker && (await 圈得少(查, "CustomerExtraSearch", 式)) ? 式 : null;
   // T-1476 圈小范围：号码、网址、名字数字串另有比法的词不圈。里层的表也叫 c
   // 简称在 GLOB 这条路上直接比本行那一格：反正整表在扫，多比一格几乎不花时间（简称多半是空的）
   let parts = fields.map(c => `c."${c}" GLOB ?`);
@@ -517,11 +521,11 @@ async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean, 不
     const 整值 = [e, ...(藏号 ? [] : [e, e, ...键们])];
     // 三路合成 CustomerExtra 一遍扫（T-1476）：GLOB 写在前，池判断只对 GLOB 中了的行点查
     const 扩 = `e.country GLOB ? OR e.website GLOB ? OR e."alibabaId" GLOB ? OR ((${片.join(" OR ")}) AND ${池外SQL('e."customerId"')}) OR ((${整.join(" OR ")}) AND ${池内SQL('e."customerId"')})`;
-    parts.push(`c.id IN (SELECT e."customerId" FROM "CustomerExtra" e WHERE ${圈 ? `e."customerId" IN (SELECT s.cid FROM "CustomerExtraSearch" s WHERE "CustomerExtraSearch" MATCH ?) AND ` : ""}(${扩}))`);
-    values.push(...(圈 ? [圈] : []), pattern, sitePattern, pattern, ...片值, ...整值);
+    parts.push(`c.id IN (SELECT e."customerId" FROM "CustomerExtra" e WHERE ${圈扩 ? `e."customerId" IN (SELECT s.cid FROM "CustomerExtraSearch" s WHERE "CustomerExtraSearch" MATCH ?) AND ` : ""}(${扩}))`);
+    values.push(...(圈扩 ? [圈扩] : []), pattern, sitePattern, pattern, ...片值, ...整值);
     for (const w of 联系人句们({ k, phone, pattern, phonePattern, 比号: !藏号, 全: true })) { parts.push(w.sql); values.push(...w.values); }
   }
-  return { sql: `(${parts.join(" OR ")})`, values, ...(圈 ? { 走索引: true as const } : {}) };
+  return { sql: `(${parts.join(" OR ")})`, values, ...(圈 || 圈扩 ? { 走索引: true as const } : {}) };
 }
 
 /** 仅内置列名参与SQL；值全部参数绑定。最终模型查询继续经过租户/业务员限定。 */
