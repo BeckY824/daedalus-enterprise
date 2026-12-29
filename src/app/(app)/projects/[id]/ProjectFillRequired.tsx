@@ -27,7 +27,7 @@ import { 成交需求上限 } from "@/lib/project/profile-rules";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, 生效的合同状态, 已备货的备货状态 } from "@/lib/project/proj-fields";
 import type { 钱格值 } from "@/lib/project/inline-edit";
 import {
-  归类, 客户格, 初始草稿, 草稿问题, 草稿是空的, 现值不算的话, 这项的改动, 算窗口状态, 依次保存, 底价现在的币, 底价跟着哪格, 底价填时的币, 存完怎么走, 按目录排, 要带出单号,
+  归类, 客户格, 初始草稿, 草稿问题, 草稿是空的, 现值不算的话, 这项的改动, 算窗口状态, 依次保存, 底价现在的币, 底价跟着哪格, 底价填时的币, 存完怎么走, 按目录排, 要带出单号, 要带出需求类型,
   type 地址草稿, 草稿值, 草稿们, 窗外去处, 窗里环境, 想怎么走, 填法,
 } from "@/lib/project/required-fill";
 import { 编辑项目, 改项目画像Action, 勾项目交付, 补填项目底价 } from "../actions";
@@ -200,7 +200,11 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     生效名: 状态名(p.项目新字段?.合同选项, 生效的合同状态) ?? undefined,
     已备货名: 状态名(p.备货物流?.备货选项, 已备货的备货状态) ?? undefined,
     联系人数: 联系人们.length,
+    没选需求: !!p.画像 && !p.画像.值.productNeeds?.length,
   };
+  // 参考底价先看产品需求：没选的把那一格带出来当场选（T-1683）
+  const 带需求: 必填项[] = 要带出需求类型(缺, 环, p, 已存) ? ["需求类型"] : [];
+  const 可填 = [...缺, ...带需求];
   /*
     关了框再回来靠 ProjectDetail 内存里那份（读草稿 / 留草稿）；刷新、发版后内存没了，打过的字靠本机草稿带回（复盘第 1 类）。
     存文字格、多选（需求类型，T-1597；带回时剔掉现在已经没有的选项）和省市区县（T-1647）；金额连着币种，隔几天再带回不稳，重填一下
@@ -208,7 +212,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   const 是地址 = (x: unknown): x is 地址草稿 => !!x && typeof x === "object" && !Array.isArray(x) && "addrProvince" in x && Object.values(x).every((y) => y == null || typeof y === "string");
   const 能存 = (x: unknown): x is string | string[] | 地址草稿 => typeof x === "string" || (Array.isArray(x) && x.every((y) => typeof y === "string")) || 是地址(x);
   const 字们: Record<string, string | string[] | 地址草稿 | null> = {}, 起始: typeof 字们 = {};
-  for (const k of 缺) {
+  for (const k of 可填) {
     const [x, 原] = [值(k as 必填项), 初始草稿(k as 必填项, p)];
     if (能存(x)) 字们[k] = x;
     if (原 === null || 能存(原)) 起始[k] = 原; // 空着的也要记，不然「清空」清不掉
@@ -232,7 +236,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   });
   // 存上的那几行留着打「已存上」，不然部分失败时人看不出哪些成了
   // 没存上的行也留着（别人刚填了，刷新后不算缺了）：原因和打的字还看得到
-  const 配的行 = 按目录排([...缺, ...已存, ...(Object.keys(失败) as 必填项[])]);
+  const 配的行 = 按目录排([...可填, ...已存, ...(Object.keys(失败) as 必填项[])]);
   // 节点只配了物流状态、没配物流单号：选了「运输中」而项目上单号空着，服务端会拒存——把单号格带出来一起填（审查 11-25）
   const 带出单号 = 要带出单号(配的行, 环, 值, p, 已存);
   const 行们 = 带出单号 ? 按目录排([...配的行, "物流单号"]) : 配的行;
@@ -242,7 +246,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
 
   const [拦过, set拦过] = useState(false);
   useImperativeHandle(拦关, () => () => {
-    const 没存 = 缺.some((k) => !已存.includes(k) && k in 草稿 && !草稿是空的(k as 必填项, 草稿[k as 必填项]));
+    const 没存 = 可填.some((k) => !已存.includes(k) && k in 草稿 && !草稿是空的(k as 必填项, 草稿[k as 必填项]));
     set拦过(没存);
     return 没存;
   });
@@ -404,7 +408,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
         {去 && 去 !== "客户" && 能去 && (首个去处.get(去) === 项
           ? <Button size="small" disabled={占着} onClick={() => on去(去, 项)}>{去处按钮[去]}</Button>
           : <span style={灰字}>点上面的「{去处按钮[去]}」一起补</span>)}
-        {去 === "建议价" && <AskFinance projectId={p.id} />}
+        {去 === "建议价" && !环.没选需求 && <AskFinance projectId={p.id} />}
       </div>
     );
   };
