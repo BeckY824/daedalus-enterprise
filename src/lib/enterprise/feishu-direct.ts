@@ -95,7 +95,7 @@ export type 依赖 = {
   认人?: 认人依赖;
 };
 
-import { 候选按钮文们 } from "./customer-candidate-label"; import { 直写预写原因, 二字名点到的本人客户, 合并候选, 没列出话, 标上次选的, 建档邻近的本人客户, 标建档, 建档理由话 } from "./feishu-pick-hints"; import { 认记住的客户, 记忆确认卡候选全 } from "./feishu-remember"; import { 按回复认客户 } from "./feishu-reply-name"; import { 半截名候选 } from "./feishu-half-name"; import { 挡记错 } from "./feishu-wrong-customer"; import { 挡提问, 挡两位客户 } from "./feishu-ask-judge";
+import { 候选按钮文们 } from "./customer-candidate-label"; import { 直写预写原因, 二字名点到的本人客户, 合并候选, 没列出话, 标上次选的, 建档邻近的本人客户, 标建档, 建档理由话 } from "./feishu-pick-hints"; import { 认记住的客户, 记忆确认卡候选全 } from "./feishu-remember"; import { 按回复认客户 } from "./feishu-reply-name"; import { 半截名候选 } from "./feishu-half-name"; import { 挡记错 } from "./feishu-wrong-customer"; import { 认全名 } from "./feishu-full-name"; import { 挡提问, 挡两位客户 } from "./feishu-ask-judge";
 
 export { 读成员 };
 
@@ -371,7 +371,7 @@ export async function 处理入站消息(
             if (!果.过) 判后 = { 状态: "多候选", 候选: [...new Set([...果.候选, ...判前.候选])].slice(0, 5) };
           }
         }
-        const 判前记 = 闸果 && !闸果.过 ? ({ 状态: "多候选", 候选: 闸果.候选 } as const) : 判后;
+        const 判前记 = await 认全名({ 判: 闸果 && !闸果.过 ? { 状态: "多候选", 候选: 闸果.候选 } : 判后, 出, 文: 取.text, 我, 纯文字: !定客户 && !取.微信 && !取.单发附?.length && !取.文件 });
         const 记 = await 认记住的客户({ 状态: 判前记.状态, 发送人号: 行.senderExternalId, 我: { id: 我.id, name: 我.name }, 条: 取.微信?.条 ?? null, 卡们: 出.卡们 }); // T-0520 乙
         const 判 = 记.认 ? ({ 状态: "要确认", 客户id: 记.认.客户id, 卡id: 记.认.卡id } as const) : 判前记;
         const 凭据: 写入凭据 | null = 闸果 && 闸果.过 ? { 种: "过闸", 闸: 闸果 } : null;

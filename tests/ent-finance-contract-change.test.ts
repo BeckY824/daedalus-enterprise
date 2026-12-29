@@ -25,6 +25,7 @@ import { 填结算, 确认结算, 撤销确认结算 } from "@/lib/project/settl
 import { 退多收 } from "@/lib/project/finance-board/stage-view-db";
 import { 读合同变更卡 } from "@/lib/project/finance-board/contract-change-read";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 读退款卡 } from "@/lib/project/finance-board/refund-card";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 财务: 人, 旁人: 人, 项目id = "";
@@ -162,6 +163,8 @@ describe("改合同", () => {
     expect(await 现额()).toEqual([]);
     expect((出 as { 提示?: string[] }).提示?.join()).toContain("退款");
     expect((await prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: "contract-change-after:" } } })).map((n) => n.title)).toEqual(["合同作废了，多收的钱要退：编造订单一"]);
+    // 生效后退款卡真能办：收的 40 都能登记退款，销售和财务都给入口
+    for (const u of [销售, 财务]) expect(await 以(u, () => 读退款卡(u, 项目id))).toMatchObject({ 能登记: true, 可退: [{ max: 40, currency: "CNY" }] });
   });
   it("改少了：提示退款、作废重开、提成差额；提成不动", async () => {
     await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: new Date(0), currency: "CNY", amount: 80, confirmedAt: new Date(0), confirmedById: 财务.id } });

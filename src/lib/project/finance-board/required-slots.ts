@@ -9,7 +9,7 @@ import { 同名们 } from "../stage-dict";
 import { 是首款节点 } from "../first-pay-node";
 import { 首款不要回款, type 免查数据 } from "./gate-rules";
 
-export type 财务必填数据 = 免查数据 & { 有建议价?: boolean; 建议价只提醒?: boolean; 自提?: boolean; 订单确认?: boolean };
+export type 财务必填数据 = 免查数据 & { 有建议价?: boolean; 建议价只提醒?: boolean; 建议价免?: boolean; 自提?: boolean; 订单确认?: boolean };
 
 export const 财务必填项们 = [
   // —— 建议成交价 ——
@@ -21,7 +21,7 @@ export type 财务必填项 = (typeof 财务必填项们)[number]["key"];
 
 const 判们: Record<财务必填项, (d: 财务必填数据) => boolean> = {
   // —— 建议成交价 ——
-  建议成交价: (d) => !!d.有建议价 || !!d.建议价只提醒,
+  建议成交价: (d) => !!d.有建议价 || !!d.建议价只提醒 || !!d.建议价免,
   // —— 平台单 ——
   // —— 发货 ——
 };

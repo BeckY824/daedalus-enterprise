@@ -7,7 +7,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 重新试跑, type 试跑报告, type 映射改动 } from "@/lib/enterprise-import/report";
 import { 等着写的, 提醒设置页撞上的 } from "@/lib/enterprise-import/hit-report";
-import { 写一批, 定这批业务线, type 写入结果 } from "@/lib/enterprise-import/apply";
+import { 写一批, 定这批业务线, 在撤话, type 写入结果 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批, 留下说法, type 撤回结果, type 留下明细 } from "@/lib/enterprise-import/revert";
 import { 失败上限, type 失败明细 } from "@/lib/enterprise-import/apply";
 import { 数没写格, type 没写格 } from "@/lib/enterprise-import/cell-skip";
@@ -222,6 +222,9 @@ export async function 丢掉试跑(批次Id: string): Promise<void> {
 /** 正式导入：写一段，界面看 完了 再接着调 */
 export async function 正式导入一段(批次Id: string, 业务线?: string): Promise<(写入结果 & { 没留批次?: true; 没写格?: 没写格 }) | 导入拒绝> {
   const me = await 要能导入();
+  // T-1682：同来源有一批撤回 / 恢复还没做完，新的一批（还没开始写的）不让导；写了一半的接着写不拦
+  const 撤话 = await 前一批在撤(批次Id);
+  if (撤话) return 拒了(撤话);
   return 业务拒绝转原因(async () => {
     // 企业版这批新建的落哪条业务线：第一段带上，存进映射，接着导入和之后的同步照它
     if (业务线) await 定这批业务线(批次Id, 业务线);
@@ -239,6 +242,11 @@ export async function 正式导入一段(批次Id: string, 业务线?: string): 
     }
     return 没写 ? { ...w, 没写格: 没写 } : w;
   });
+}
+
+async function 前一批在撤(批次Id: string): Promise<string | null> {
+  const b = await prisma.entImportBatch.findUnique({ where: { id: 批次Id }, select: { source: true, status: true } });
+  return b?.status === "preview" ? 在撤话(b.source) : null;
 }
 
 /**

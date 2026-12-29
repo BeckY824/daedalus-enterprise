@@ -25,7 +25,9 @@ import { 两道拦怎么拦 } from "./finance-board/settings";
 import { 两道拦老单 } from "./finance-board/order-age-db";
 import { 告管理员没财务, 发到了, 能看的财务 } from "./finance-board/finance-send";
 import { 到卡, 回款落点, 金额总览落点 } from "./proof-card";
-import { 财务还差, 财务拦话, 财务提醒话, 是首款节点, type 财务步, type 财务数据 } from "./finance-required";
+import { 建议价落点 } from "./finance-board/price-words";
+import { 底价情况, 结清要底价 } from "./finance-board/price-relief";
+import { 缺项叫法, 财务还差, 财务拦话, 财务提醒话, 是首款节点, type 财务步, type 财务数据 } from "./finance-required";
 
 type 项目行 = { id: string; name: string; createdAt: Date | string; ownerId?: string | null; node: string; settleStatus: string | null; settleAmount: number | null; settleCurrency: string | null; contractAmount: number | null; contractCurrency: string | null; invoicedAmount: number | null };
 
@@ -38,7 +40,7 @@ export function 哪一步(规则: 组织规则, p: { createdAt: Date | string; n
   return null;
 }
 
-type 读库 = Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice" | "entProjectFx" | "entProjectContract" | "entRefund" | "projectNodeLog" | "project" | "auditLog" | "entLegacyTransfer"> & 免查读库;
+type 读库 = Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice" | "entProjectFx" | "entProjectContract" | "entRefund" | "projectNodeLog" | "project" | "auditLog" | "entLegacyTransfer" | "entCommission"> & 免查读库;
 
 export async function 读财务数据(tx: 读库, p: 项目行): Promise<财务数据> {
   // 合同金额：多合同开着时和总览卡同一份（改写合同列）；关着原样
@@ -77,7 +79,13 @@ export async function 财务步还差(tx: 读库, 规则: 组织规则, p: 项�
   // 财务板块关着没有开票意向可选：外贸单结清直接不查已开票（T-1239）；开着的由 gate-rules 的 不查开票 认
   if (步 === "交付结清" && !免 && await 外贸项目(tx, p.id)) 数.已开票 = true;
   const 缺 = 财务还差(步, 数, 免);
+  // 历史项目：首款只提醒；交付结清缺哪样都硬拦，不看「两道拦」设置（E-1718「必须要财务把该填的填、该审的审好」，T-1683）
+  const 情 = 财务板块开着() && (缺.length || 步 === "交付结清") ? await 底价情况(p.id, tx) : null;
+  // 填了结算底价就等于有参考底价，不用写两遍（E-1718「参考底价就等于结算底价」）
+  const 缺价 = 步 === "交付结清" && !!情 && 结清要底价(情) && !免?.有建议价 && (await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true } }))?.basePrice == null;
+  if (缺价) 缺.push(情?.类 === "没选" ? 缺项叫法.参考底价没选 : 缺项叫法.参考底价);
   if (!缺.length) return null;
+  if (情?.历史) return 步 === "首款到账" ? { 步, 缺, 只提醒: true, 老单: true } : { 步, 缺, 只提醒: false };
   // 老单（打开前就到了这一步的）设置选哪个都不拦
   if (await 两道拦老单(p.id, tx)) return { 步, 缺, 只提醒: true, 老单: true };
   return { 步, 缺, 只提醒: (await 两道拦怎么拦(步)) === "提醒" };
@@ -113,7 +121,7 @@ export async function 拦的话与提醒(db: Pick<Prisma.TransactionClient, "use
       kind: "财务待办",
       title: 只提醒 ? `项目「${p.name}」已过${步}，财务还差：${缺.join("、")}` : `项目「${p.name}」${步 === "首款到账" ? "首款到账" : "交付结清"}在等财务：${缺.join("、")}`,
       body: 只提醒 ? "没有拦，项目已经往下走了，请到项目页补上。" : "这一步要财务处理完才能往下走，请到项目页处理。",
-      link: 到卡(p.id, 缺.some((x) => x.includes("回款")) ? 回款落点 : 金额总览落点),
+      link: 到卡(p.id, 缺.some((x) => x.includes("回款")) ? 回款落点 : 缺.length === 1 && 缺[0].startsWith(缺项叫法.参考底价) ? 建议价落点 : 金额总览落点),
       key: `${只提醒 ? "fin-remind" : "fin-req"}:${p.id}:${步}:${缺.join("|")}`,
       }) ? null : 说(`通知${没发出去话}`);
     },

@@ -3723,6 +3723,8 @@ model EntRepeatCreateGate {
   escalatedAt DateTime?
   decidedById String?
   decidedAt   DateTime?
+  /// 拒绝原因（T-1685，必填、最多 200 字；老记录为空）
+  rejectReason String?
   createdAt   DateTime  @default(now())
 
   @@index([numberValue, userId, status])

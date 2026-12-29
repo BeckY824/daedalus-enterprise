@@ -172,6 +172,8 @@ export type 窗里环境 = {
   生效名?: string;
   已备货名?: string;
   联系人数: number;
+  /** 项目上还没选产品需求：参考底价那行先叫人选（T-1683） */
+  没选需求?: boolean;
 };
 export type 行归类 =
   | { 类: "填"; 法: 窗里 }
@@ -181,7 +183,7 @@ export type 行归类 =
 export function 归类(项: string, 环: 窗里环境): 行归类 {
   if (!是必填项(项)) return { 类: "去", 去: null, 原因: "这一项这里填不了，请找管理员看一下" };
   const 法 = 填法表[项];
-  if (法.控件 === "窗外") return { 类: "去", 去: 法.去, 原因: 法.原因 };
+  if (法.控件 === "窗外") return { 类: "去", 去: 法.去, 原因: 项 === "建议成交价" && 环.没选需求 ? "先选需求类型；选的是标品就不用等财务" : 法.原因 };
   // 底价先看：填不了的话要说清找谁，不用笼统的「只有项目负责人能改」
   if (法.控件 === "底价") return 环.底价?.能填 ? { 类: "填", 法 } : { 类: "去", 去: null, 原因: 环.底价?.话 ?? "底价由项目负责人填" };
   if (!环.能就地改) return { 类: "去", 去: null, 原因: 环.改不了话 };
@@ -394,7 +396,9 @@ export function 算窗口状态(行们: readonly string[], 环: 窗里环境, �
     if (归类(k, 环).类 === "去" || !是必填项(k)) { 态.窗外们.push(k); continue; }
     (草稿问题(k, 草稿(k), 环) ? 态.没填好 : 态.待存).push(k);
   }
-  态.能一键完成 = 能推进 && 态.待存.length > 0 && !态.没填好.length && !态.窗外们.length;
+  // 参考底价要不要等财务看产品需求（标品不用）：这次正在存需求类型，就让人存，存完按服务端给的还差定推不推（T-1683）
+  const 不挡 = 态.窗外们.every((k) => k === "建议成交价" && 态.待存.includes("需求类型"));
+  态.能一键完成 = 能推进 && 态.待存.length > 0 && !态.没填好.length && 不挡;
   return 态;
 }
 
@@ -412,6 +416,12 @@ export function 要带出单号(行们: readonly string[], 环: 窗里环境, �
     if (归类(k, 环).类 !== "填" || 草稿问题(k, 草稿(k), 环)) return false;
     return 运输.includes(字(草稿(k)));
   });
+}
+
+/** 要不要把「需求类型」带进框里（T-1683）：差参考底价、项目上没选产品需求、这个人能当场选。标品与否不在这里判 */
+export function 要带出需求类型(行们: readonly string[], 环: 窗里环境, p: Pick<补齐项目, "画像">, 已存: readonly string[] = []): boolean {
+  if (!行们.includes("建议成交价") || 行们.includes("需求类型") || 已存.includes("需求类型")) return false;
+  return !!p.画像 && !p.画像.值.productNeeds?.length && 归类("需求类型", 环).类 === "填";
 }
 
 export type 存一项结果 = { ok: boolean; error?: string; 自动推到?: string[]; 原约?: string };

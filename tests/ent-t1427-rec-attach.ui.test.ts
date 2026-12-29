@@ -96,6 +96,9 @@ it("两行收掉一行，另一行切回页面时仍会查", async () => {
   await 行(page).nth(1).waitFor();
   await page.evaluate("window.__单()");
   await expect.poll(() => page.locator("#甲").count()).toBe(0);
+  // 刚摆出来时各查一次，等都发完再清：晚到的那一次会混进来（检查机上红过）
+  await expect.poll(() => 查.includes("b")).toBe(true);
+  await page.waitForTimeout(200);
   查.length = 0;
   await page.evaluate("window.dispatchEvent(new Event('focus'))");
   await expect.poll(() => 查).toEqual(["b"]);

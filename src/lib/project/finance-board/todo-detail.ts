@@ -221,7 +221,8 @@ export async function 读待办详情(me: SessionUser, 类: 面板类, id: strin
       const 页 = await 读建议价(me, 号);
       if (!页?.能看 || !页.能填) return { ok: false, error: "只有财务能填参考底价" };
       if (页.价) return { ok: false, error: "已经填过了，刷新看看" };
-      if (!(await 待填底价们(me, org)).some((x) => x.id === 号)) return 办过;
+      // 旧通知点进来、现在不用填的，说清为什么，别说成「处理过了」
+      if (!(await 待填底价们(me, org)).some((x) => x.id === 号)) return 页.话 ? { ok: false, error: 页.话 } : 办过;
       const 方案 = await prisma.attachment.findMany({ where: { projectId: 号, tag: "方案", returnedAt: null }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } });
       return { ok: true, ...空, 现: { 金额: 页.成交.amount, 币种: 页.成交.currency }, 原件叫: "", 原件: [], 段: [], 底价: { 页, 方案 } };
     }
