@@ -86,7 +86,7 @@ const 可引装配表的底座 = [
   "src/lib/project/node-write.ts",
   "src/lib/project/sign-date-db.ts",
 ];
-const 是装配表 = (到: string) => 装配表们.includes(到) || 装配表们.includes(`${到}.ts`);
+const 是装配表 = (到: string) => 装配表们.includes(到) || 装配表们.includes(`${到}.ts`) || 装配表们.includes(`${到}.tsx`);
 
 /** 底座里（不算 src/app、src/components）引了装配表的文件；包里的文件也算，包不许引它 */
 export function 引装配表的(们: readonly 文件[]): string[] {
