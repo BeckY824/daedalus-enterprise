@@ -446,11 +446,9 @@ async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean, 不
     values.push(匹配式([[["name"], k]]));
     if (名数字) {
       const 整 = 名整号SQL('x."name"', 名数字);
-      parts.push(`c.id IN (SELECT x.id FROM "Customer" x WHERE ${池内SQL("x.id")} AND ${整.sql})`);
-      values.push(...整.values);
+      parts.push(`c.id IN (SELECT x.id FROM "Customer" x WHERE ${池内SQL("x.id")} AND ${整.sql})`); values.push(...整.values);
     }
-    parts.push(简称包含SQL());
-    values.push(pattern);
+    parts.push(简称包含SQL()); values.push(pattern);
     if (名数字) {
       const 整 = 名整号SQL('x."shortName"', 名数字);
       parts.push(`c.rowid IN (SELECT x.rowid FROM "Customer" x WHERE x."shortName" IS NOT NULL AND ${池内SQL("x.id")} AND ${整.sql})`);
@@ -486,18 +484,16 @@ async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean, 不
     return { sql: `(${parts.join(" OR ")})`, values, 走索引: true };
   }
   const 式 = !phone && !名数字 && 站 === k && (await 三字索引可用()) ? 圈范围式(k, 大小写等价组()) : null;
-  // 客户本表、扩展资料各数各的：哪张命中太多哪张走原写法
+  // T-1476 圈小范围：号码、网址、名字数字串另有比法的词不圈；客户本表、扩展资料各数各的，哪张命中太多哪张走原写法。里层的表也叫 c
   const 查 = (sql: string, ...v: unknown[]) => prisma.$queryRawUnsafe(sql, ...v);
   const 圈 = 式 && (await 圈得少(查, "CustomerSearch", 式)) ? 式 : null;
   const 圈扩 = 式 && !onlyPicker && (await 圈得少(查, "CustomerExtraSearch", 式)) ? 式 : null;
-  // T-1476 圈小范围：号码、网址、名字数字串另有比法的词不圈。里层的表也叫 c
   // 简称在 GLOB 这条路上直接比本行那一格：反正整表在扫，多比一格几乎不花时间（简称多半是空的）
   let parts = fields.map(c => `c."${c}" GLOB ?`);
   let values = parts.map(() => pattern);
   for (const 列 of (圈 ? ["name"] : ["name", "shortName"]) as ("name" | "shortName")[]) {
     const 名 = 名字两路(`c."${列}"`, "c.id", pattern, k);
-    parts.push(名.sql);
-    values.push(...名.values);
+    parts.push(名.sql); values.push(...名.values);
   }
   if (比客户电话) {
     parts.push(`(c."phone" GLOB ? AND ${池外SQL("c.id")})`); values.push(phonePattern);

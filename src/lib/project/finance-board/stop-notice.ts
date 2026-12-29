@@ -1,16 +1,18 @@
 /** 发货待办页顶上的「取消了，先停下」（T-1506）、「又改回进行中，接着办」（T-1617）、「客户把货退回来了」和记错的更正（T-1717）：岗位账号没有铃铛，在这页看、在这页点知道了。只读、只标自己的 */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 import { 名字打码器, 认不出也打, 链接编号 } from "@/lib/enterprise/name-mask";
 
 const 停下头 = "ship-stop:", 接着头 = "ship-resume:", 退回头 = "ship-returned:", 记错头 = "ship-return-undone:";
-const 这几种 = { OR: [停下头, 接着头, 退回头, 记错头].map((头) => ({ dedupeKey: { startsWith: 头 } })) };
+const 头是 = (头: string) => ({ dedupeKey: { startsWith: 头 } });
+const 这几种 = { OR: [头是(停下头), 头是(接着头), 头是(退回头), 头是(记错头)] };
 
 /** 和这一批现在的样子对得上的：退回要还是记着的那次（飞书推过的旧条不删）；更正要现在没记着退回（去掉后又重记，旧更正不能接着说不用收货） */
 async function 对得上的(键们: string[]): Promise<Set<string>> {
   if (!键们.length) return new Set();
-  const 单们 = await 看全部(() => prisma.entShipment.findMany({ where: { id: { in: 键们.map((k) => k.split(":")[1]) } }, select: { id: true, returnedAt: true } }));
+  const 单们 = await 看全部(() => 分段查([...new Set(键们.map((k) => k.split(":")[1]))], (段) => prisma.entShipment.findMany({ where: { id: { in: 段 } }, select: { id: true, returnedAt: true } })));
   const 记着 = new Map(单们.map((x) => [x.id, x.returnedAt?.getTime()]));
   return new Set(键们.filter((k) => { const [, id, 时] = k.split(":"); const 现 = 记着.get(id); return k.startsWith(退回头) ? 现 != null && String(现) === 时 : 现 == null; }));
 }
