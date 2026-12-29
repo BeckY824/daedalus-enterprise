@@ -34,7 +34,7 @@ export default function StopNotices({ 行们 }: { 行们: { id: string; title: s
   };
 
   return 行们.filter((x) => !知道了.includes(x.id)).map((x) => (
-    <div key={x.id} className="ship-stop">
+    <div key={x.id} className="ship-stop sc-bar-multi">
       <SchemeBar kind={x.接着 ? "info" : "warn"} label={x.接着 ? "接着办" : "注意"} role={x.接着 ? "status" : "alert"} sub={错?.id === x.id ? <span className="slist-err">{错.字}</span> : undefined}
         actions={看 ? undefined : <SchemeAct disabled={!!忙} onClick={() => void 点(x.id)}>知道了</SchemeAct>}>{x.title}</SchemeBar>
     </div>

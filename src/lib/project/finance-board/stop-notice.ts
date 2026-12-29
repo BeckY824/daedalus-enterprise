@@ -7,11 +7,12 @@ import { 名字打码器, 认不出也打, 链接编号 } from "@/lib/enterprise
 const 停下头 = "ship-stop:", 接着头 = "ship-resume:", 退回头 = "ship-returned:", 记错头 = "ship-return-undone:";
 const 这几种 = { OR: [停下头, 接着头, 退回头, 记错头].map((头) => ({ dedupeKey: { startsWith: 头 } })) };
 
-/** 键里记的时刻还是这一批现在记着的那次，才算没去掉（飞书推过的旧条不删，页顶不能接着说退回来了） */
-async function 还退着的(键们: string[]): Promise<Set<string>> {
+/** 和这一批现在的样子对得上的：退回要还是记着的那次（飞书推过的旧条不删）；更正要现在没记着退回（去掉后又重记，旧更正不能接着说不用收货） */
+async function 对得上的(键们: string[]): Promise<Set<string>> {
   if (!键们.length) return new Set();
   const 单们 = await 看全部(() => prisma.entShipment.findMany({ where: { id: { in: 键们.map((k) => k.split(":")[1]) } }, select: { id: true, returnedAt: true } }));
-  return new Set(单们.flatMap((x) => (x.returnedAt ? [`${退回头}${x.id}:${x.returnedAt.getTime()}`] : [])));
+  const 记着 = new Map(单们.map((x) => [x.id, x.returnedAt?.getTime()]));
+  return new Set(键们.filter((k) => { const [, id, 时] = k.split(":"); const 现 = 记着.get(id); return k.startsWith(退回头) ? 现 != null && String(现) === 时 : 现 == null; }));
 }
 
 /** 自己还没读的：「先停下」要项目现在也还取消着；「接着办」没有作废（又取消了、进了回收站）就列，单子在下面的表里办。都和铃铛同一个判法。退回和更正是「只看」的，带上正文（第几批、原因） */
@@ -21,12 +22,12 @@ export async function 我的停下通知(me: { id: string; role: string }): Prom
     select: { id: true, title: true, body: true, link: true, dedupeKey: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
   if (!行们.length) return [];
-  const [现况, 打, 还退着] = await Promise.all([消息现况们(me, 行们), 名字打码器(me.id), 还退着的(行们.map((r) => r.dedupeKey).filter((k) => k.startsWith(退回头)))]);
+  const [现况, 打, 对得上] = await Promise.all([消息现况们(me, 行们), 名字打码器(me.id), 对得上的(行们.map((r) => r.dedupeKey).filter((k) => k.startsWith(退回头) || k.startsWith(记错头)))]);
   const 是 = (r: { dedupeKey: string }, 头: string) => r.dedupeKey.startsWith(头);
   const 列 = (r: (typeof 行们)[number]) => {
     const 态 = 现况[r.id]?.态;
-    if (是(r, 退回头)) return 还退着.has(r.dedupeKey);
-    return 态 === "要办" || (态 === "只看" && (是(r, 接着头) || 是(r, 记错头)));
+    if (是(r, 退回头) || 是(r, 记错头)) return 对得上.has(r.dedupeKey);
+    return 态 === "要办" || (态 === "只看" && 是(r, 接着头));
   };
   return 行们.filter(列).map((r) => {
     const 字 = 是(r, 退回头) || 是(r, 记错头) ? `${r.title}：${r.body}` : r.title;

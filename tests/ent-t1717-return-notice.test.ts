@@ -192,6 +192,18 @@ describe("去掉客户退回", () => {
     expect(们.map((n) => n.userId)).toEqual([生产.id, 生产.id]);
     expect(们.map((n) => n.title).sort()).toEqual(["刚才那条客户退回记错了，不用收货", "客户「编造客户一」把货退回来了"].sort());
   });
+  it("去掉后又重记，更正还没点：页顶只剩新的退回，不再说不用收货", async () => {
+    const 岗 = await 造岗位();
+    await 名单([岗], [岗]);
+    const id = await 建单(1);
+    await 成(退(id));
+    await 知道了(岗, (await 顶上(岗))[0].id);
+    await 成(退(id, null, 销售, 后(2)));
+    await 成(退(id, "又拒收了", 销售, 后(3)));
+    const 行 = await 顶上(岗);
+    expect(行).toHaveLength(1);
+    expect(行[0].title).toContain("又拒收了");
+  });
   it("去掉后又重新记：照常再发", async () => {
     await 名单([生产], [生产]);
     const id = await 建单(1);
