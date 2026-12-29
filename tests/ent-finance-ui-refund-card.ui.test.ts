@@ -128,7 +128,7 @@ describe("390 宽", () => {
   it("有到账没多收：一行短字、没有按钮", async () => {
     const p = await 页(数({ 退款们: [], 可退: [], 取消: null }), 390);
     const 卡 = p.getByTestId("refund-card");
-    expect(await 卡.innerText()).toContain("没有多收，不用退");
+    expect(await 卡.innerText()).toContain("现在没有多收，不用退");
     expect(await 卡.locator("button").count()).toBe(0);
     await 存图(p, "390-没多收");
     await p.close();
