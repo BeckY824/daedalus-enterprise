@@ -13,7 +13,7 @@ import { usePasteUpload, 粘贴标记 } from "@/lib/paste-upload";
 import { useViewAs } from "@/components/ViewAsContext";
 import FollowRecording from "@/components/FollowRecording";
 import AttachPending from "@/components/FollowRec/AttachPending";
-import RecordingStarButton from "@/components/RecordingStarButton";
+import { RecordingStarButton } from "@/packs/recording-star-card";
 import AudioPlayer from "@/components/AudioPlayer";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { useHeldFiles } from "@/components/FormDraft";

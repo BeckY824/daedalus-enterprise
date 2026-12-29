@@ -3,7 +3,7 @@
 import { requireUser } from "@/lib/auth";
 import { 新功能开着 } from "@/lib/capability";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
-import { 生成项目复盘卡, type 复盘结果 } from "@/lib/project/review-card";
+import { 看板口, type 复盘结果 } from "@/packs/board-steps";
 
 /**
  * 项目一键 AI 复盘卡。只读、不写业务表；界面入口是项目详情上已结束项目的「AI 复盘」（[id]/AiCardEntry.tsx，摆不摆由 load.ts 的 AI卡入口 与本动作同一判断算好）。
@@ -17,5 +17,5 @@ export async function 项目复盘卡Action(projectId: string): Promise<复盘�
   // 切换视图期间不花钱调模型（同战前速览）
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  return 生成项目复盘卡(String(projectId ?? ""), me.id);
+  return 看板口.生成项目复盘卡(String(projectId ?? ""), me.id);
 }

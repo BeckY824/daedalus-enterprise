@@ -45,7 +45,7 @@ import { 号码库类型, 库类型到号码类型 } from "@/lib/enterprise/cont
 import { 验联系人号码们 } from "@/lib/enterprise/customer-v2-db";
 import { 老三格 } from "@/lib/enterprise/customer-v2";
 import { 认出备注里的号码, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
-import { saveChannel } from "../channels/actions";
+import { 渠道口 } from "@/packs/channel-steps";
 import { 按名字找负责人 } from "@/lib/owners";
 import { 是项目卡, type 项目卡 } from "@/lib/agent/project-proposals";
 import { 做项目卡, 撤回画像卡 } from "@/lib/agent/apply-project"; import { 退这条自动填的 } from "@/lib/project/undo-followup-autofill";
@@ -258,7 +258,7 @@ async function 改渠道(p: { channelName: string; ownerName: string; phone: str
   const 注 = !新注 ? { 值: 旧注 } : 卡上有旧 ? { 值: 备注认回(新注, 旧注) } : 接备注(旧注, 新注);
   if ("错" in 注) return { ok: false, error: 注.错 };
   if ("值" in 注 && 注.值 === null) return { ok: false, error: 认不回话 };
-  const r = await saveChannel({
+  const r = await 渠道口.saveChannel({
     id: ch.id,
     name: ch.name,
     // 卡上的现值是打过码的（共享试用区）：交回来的若正是原号打码的样子，认回原号，不把星号写进库

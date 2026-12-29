@@ -11,7 +11,8 @@ import { SchemeAct, SchemeChip } from "@/components/SchemeC";
 import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
 import { 待办话们, 要汇总 } from "./home-todo-text";
 import AwaitAssignTodo from "../leads/AwaitAssignTodo";
-import CoachTopicTodo, { type 待回复主题数 } from "./CoachTopicTodo";
+import { CoachTopicTodo } from "@/packs/coach-todo-card";
+import type { 待回复主题数 } from "@/lib/enterprise/coach-todo-type";
 import ReplyDueTodo from "./ReplyDueTodo";
 import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
 

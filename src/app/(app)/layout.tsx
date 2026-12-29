@@ -4,7 +4,7 @@ import { redirect, unstable_rethrow } from "next/navigation";
 import { 读项目收藏 } from "@/lib/favorites";
 import { 客户总数 } from "@/lib/pool-db";
 import { headers } from "next/headers";
-import { getCurrentUser, 岗位登录人 } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { 能看发货待办 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { PostShell } from "@/packs/shell-cards";
@@ -92,7 +92,7 @@ export default async function AppLayout({
   const user = await getCurrentUser();
   if (!user) {
     // 岗位账号（T-1056）：不出左栏、搜索、AI、铃铛，也不查它们的数；地址打到别的页时那一页自己跳回发货待办
-    const 岗 = await 岗位登录人();
+    const 岗 = await 外壳口.岗位登录人();
     if (岗) return <PostShell 名={岗.name}>{children}</PostShell>;
     redirect("/api/auth/logout");
   }

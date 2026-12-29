@@ -44,7 +44,7 @@ function 引用(们: readonly 文件[]): [string, string][] {
 }
 
 /** 装配层：专门把各包接到底座上，引谁都行；它引出去的不算块和块、包和包的引用。底座里能引它的只有下面这几个文件 */
-const 装配表们 = ["src/packs/agent-ports.ts", "src/packs/agent-slots.ts", "src/packs/assembly.ts", "src/packs/contract-steps.ts", "src/packs/guards.ts", "src/packs/misc-server-steps.ts", "src/packs/misc-steps.ts", "src/packs/node-steps.ts", "src/packs/project-cards.tsx", "src/packs/project-page.ts", "src/packs/project-steps.ts", "src/packs/push.ts", "src/packs/recording-gate.ts", "src/packs/settings-cards.tsx", "src/packs/settings-server.ts", "src/packs/shell-cards.tsx", "src/packs/shell-entries.ts"];
+const 装配表们 = ["src/packs/agent-ports.ts", "src/packs/agent-slots.ts", "src/packs/assembly.ts", "src/packs/board-steps.ts", "src/packs/channel-steps.ts", "src/packs/coach-cards.tsx", "src/packs/coach-confirm-card.tsx", "src/packs/coach-todo-card.tsx", "src/packs/contract-steps.ts", "src/packs/guards.ts", "src/packs/misc-server-steps.ts", "src/packs/misc-steps.ts", "src/packs/node-steps.ts", "src/packs/project-cards.tsx", "src/packs/project-page.ts", "src/packs/project-steps.ts", "src/packs/push.ts", "src/packs/recording-gate.ts", "src/packs/recording-star-card.tsx", "src/packs/settings-cards.tsx", "src/packs/settings-server.ts", "src/packs/shell-cards.tsx", "src/packs/shell-entries.ts"];
 const 可引装配表的底座 = [
   "src/lib/agent/apply-project.ts",
   "src/lib/agent/follow-board.ts",
@@ -113,10 +113,21 @@ type 包表 = Record<string, { 匹配: string[]; 除外: string[] }>;
 
 /** 页面层（src/app、src/components）里能引装配表的文件 */
 const 可引装配表的页面 = [
+  "src/app/(app)/customers/[id]/CustomerDetail.tsx",
+  "src/app/(app)/customers/board-actions.ts",
+  "src/app/(app)/customers/form-data-action.ts",
+  "src/app/(app)/customers/page.tsx",
+  "src/app/(app)/dashboard/HomeTodoGroup.tsx",
+  "src/app/(app)/dashboard/apply.ts",
+  "src/app/(app)/dashboard/dots-actions.ts",
   "src/app/(app)/dashboard/page.tsx",
   "src/app/(app)/layout.tsx",
+  "src/app/(app)/projects/[id]/CoachRecUpload.tsx",
   "src/app/(app)/projects/[id]/ProjectDetail.tsx",
   "src/app/(app)/projects/[id]/load.ts",
+  "src/app/(app)/projects/board-page.tsx",
+  "src/app/(app)/projects/new/wizard-data.ts",
+  "src/app/(app)/projects/review-card-actions.ts",
   "src/app/(app)/settings/EnterpriseImportTab.tsx",
   "src/app/(app)/settings/OrgSyncCard.tsx",
   "src/app/(app)/settings/OrgTab.tsx",
@@ -129,6 +140,7 @@ const 可引装配表的页面 = [
   "src/app/(app)/settings/org-actions.ts",
   "src/app/(app)/settings/paste-switch-actions.ts",
   "src/app/(app)/settings/seg/FeatureSwitches.tsx",
+  "src/components/FollowAttachments.tsx",
 ];
 const 是页面 = (路径: string) => /^src\/(app|components)\//.test(路径);
 export function 页面引装配表的(们: readonly 文件[]): string[] {
