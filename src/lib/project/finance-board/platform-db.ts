@@ -21,7 +21,7 @@ import { 平台到账待办, 平台批对一下, 取消对一下 } from "./todo-
 import { 批次作废不能确认话, 期初选项们 } from "./states";
 import { 分, 元, 批到账of, 期初分, 平台结转, 平台合计, type 平台批, type 平台单 } from "./money";
 import { 取新老单时刻 } from "./order-age-db";
-import { 是老单 } from "./order-age";
+import { 是老单, 批次页列得出 } from "./order-age";
 import { 算进了 } from "./cancel-revert";
 import { beijingDay } from "@/lib/business-clock";
 import { 写订单金额, 没确认, 已核取消话 } from "./order-write";
@@ -551,12 +551,12 @@ export async function 算批次() {
   return { 批们, 入, 到, 钱, 算: new Map(平台结转(入).map((x) => [x.id, x])) };
 }
 
-/** 还没进批次的平台单：只算新单（老单进批次前在「历史未核」里，不重复） */
+/** 还没进批次的平台单：新单，加打开板块后才标的老单（打开前就标好的在「历史未核」里，不重复） */
 async function 没进批的单(进了: ReadonlySet<string>) {
-  const 全部 = await 看全部(() => prisma.entProjectFinance.findMany({ where: { platformOrder: true, project: { deletedAt: null } }, select: { ...单钱列, project: { select: { name: true } } } }));
+  const 全部 = await 看全部(() => prisma.entProjectFinance.findMany({ where: { platformOrder: true, project: { deletedAt: null } }, select: { ...单钱列, platformAt: true, project: { select: { name: true } } } }));
   const 剩 = 全部.filter((f) => !进了.has(f.projectId));
   const 时刻 = await 取新老单时刻(剩.map((f) => f.projectId));
-  return 剩.filter((f) => !是老单(时刻.get(f.projectId)!));
+  return 剩.filter((f) => 批次页列得出(时刻.get(f.projectId)!, f.platformAt));
 }
 
 /** 批次页：只给财务、系统管理员。金额都是元，币种分开，不折人民币 */
