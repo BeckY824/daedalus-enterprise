@@ -6,6 +6,7 @@ import { 装着 } from "./installed";
 import { 有财务记录 } from "@/lib/project/finance-board/has-records";
 import { 钱 } from "@/lib/project/finance-board/merge-money";
 import { 发货堵走 } from "@/lib/project/finance-board/shipment-gate";
+import { 读财务数据 } from "@/lib/project/finance-required-db";
 import { 取消改回拦 } from "@/lib/project/finance-board/cancel-revert";
 import { 已开票了, 开票按金额开着, 开票条件 } from "@/lib/project/invoiced-state";
 import { 改写已开票列 } from "@/lib/project/proof-db";
@@ -24,6 +25,15 @@ const 拦检查表: { readonly [位 in 拦位置]: readonly 拦检查<位>[] } =
       查: async (_tx, id, 料) => {
         const 按金额 = 开票按金额开着();
         return 已开票了((await 改写已开票列([{ ...料, id }]))[0], 按金额) ? (按金额 ? "项目已有已开票金额" : "项目勾过已开票") : null;
+      },
+    },
+  ],
+  节点退回: [
+    {
+      包: "财务",
+      查: async (tx, _id, { p, 话 }) => {
+        const 账 = await 读财务数据(tx, p as Parameters<typeof 读财务数据>[1]);
+        return 账.回款们.length || 账.已开票 ? 话 : null;
       },
     },
   ],

@@ -8,7 +8,7 @@ import { 改节点问题, 本套位置, 是阶段, type 位置 } from "./nodes";
 import { 同名们, 企业版字典, type 阶段字典 } from "./stage-dict";
 import { 取项目合同金额 } from "./contracts";
 import { 合同格列, type 项目合同格 } from "./order-amount";
-import { 签订合同已完成 } from "./finance-board/change-guard";
+import { 签订合同已完成 } from "./nodes";
 import { 财务板块开着 } from "./finance-board/switch";
 
 type 合同项目 = 项目合同格 & { currency: string };
