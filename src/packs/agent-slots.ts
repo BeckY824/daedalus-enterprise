@@ -9,8 +9,12 @@ import { 项目渠道签约表 } from "@/lib/agent/channel-signed";
 import { 刷新其他费用迁出镜像 } from "@/lib/project/fee-algo";
 import { 换开票字, 平台单账 } from "@/lib/project/finance-board/platform-show";
 import { 红冲清零号们 } from "@/lib/project/red-zero";
+import { 回款合计 } from "@/lib/agent/payment-totals";
 import type { Tool } from "@/lib/agent/tools";
 import type { 包名 } from "@/lib/pack-slots";
+
+/** 财务没装时顶替回款合计：不给数，也不能让模型说成没有回款 */
+const 看不到回款合计 = "这家没装财务，看不到回款合计（不是没有回款，不要说成没有回款或 0）";
 
 export function agent口(装: (包: 包名) => boolean = 装着) {
   return {
@@ -26,6 +30,8 @@ export function agent口(装: (包: 包名) => boolean = 装着) {
     平台单账: (...参: Parameters<typeof 平台单账>) => (装("财务") ? 平台单账(...参) : null),
     /** 红冲后可开票数清零的项目号；财务没装回 [] */
     红冲清零号们: async (...参: Parameters<typeof 红冲清零号们>): Promise<string[]> => (装("财务") ? 红冲清零号们(...参) : []),
+    /** 回款表附的合计；财务没装不给数，只给一句看不到 */
+    回款合计: async (...参: Parameters<typeof 回款合计>): Promise<Record<string, unknown>> => (装("财务") ? 回款合计(...参) : { 回款合计: 看不到回款合计 }),
   };
 }
 

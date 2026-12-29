@@ -103,7 +103,7 @@ const 创建人钱列 = new Set(["amount", "contractAmount", "depositAmount", "b
 /** 带项目钱的表：回款、提成、提成分配（只因创建人看得到的项目不出行） */
 const 创建人钱表 = new Set(["项目回款", "提成", "提成分配"]);
 
-import { 回款合计 } from "./payment-totals"; import { 去项目二字, 换着认, 问到的项目, 漏带名字 } from "./named-project"; import { 各关联 } from "./name-conditions"; import type { ToolContext } from "./tool-context"; import { 读数工具套打码, 名字打码器, 备注打码, 记客户, 记不打, 记写的人, 沟通打码 } from "@/lib/enterprise/name-mask"; import { 打码处搜不出, 查表打码处搜不出, 查表拒原文, 查表备注堵 } from "@/lib/enterprise/talk-search"; import { 补线索阶段项目, 分组计数, 比项目名 } from "./same-name-read";
+import { 去项目二字, 换着认, 问到的项目, 漏带名字 } from "./named-project"; import { 各关联 } from "./name-conditions"; import type { ToolContext } from "./tool-context"; import { 读数工具套打码, 名字打码器, 备注打码, 记客户, 记不打, 记写的人, 沟通打码 } from "@/lib/enterprise/name-mask"; import { 打码处搜不出, 查表打码处搜不出, 查表拒原文, 查表备注堵 } from "@/lib/enterprise/talk-search"; import { 补线索阶段项目, 分组计数, 比项目名 } from "./same-name-read";
 export type { ToolContext } from "./tool-context";
 import { 外贸说法 } from "./prompt-words";
 import { 用到电话 } from "./query-uses-phone";
@@ -1462,7 +1462,7 @@ export const TOOLS: Tool[] = [
         + (无效沟通数 ? `；另有 ${无效沟通数} 条不算有效沟通，没数进来` : "")
         + (平?.话 ?? "") + (数起算 ? `${起算说明话(await 读统计起算日())}${规格.分组 || 规格.只计数 ? "" : "（总数按起算日截；下面列出的行含起算日以前建档的）"}` : "");
       const 不计 = new Map<string, string>(); const 额外可见 = {
-        ...(是企业版 && 规格.表 === "项目回款" ? await 回款合计(where, ctx.b.currency, 口, 不计, ctx.userId, 规格.条件.some((c) => 认字段("项目回款", c.字段, ctx.b).列 === "paidAt"), !!规格.关联 || !!页 || 规格.条件.some((c) => 认字段("项目回款", c.字段, ctx.b).列 !== "paidAt"), await 问到的项目(规格, ctx.userId, ctx.b, 口, 仅创, 映射), !页, ctx.收回款) : {}), ...认?.说明, ...(规格.表 === "项目回款" && !页 && !各关联(规格).length ? 没按项目筛 : {}), ...没按本页(ctx, 页), ...(公页?.话 ? { 总数说明: `客户 ${总数} 位${公页.话}` } : {}), ...跟口.说明, ...(客收 && !总数 ? { 本人零位: 本人零位话(规格.条件.length > 0 || !!规格.关联, 数起算 ? 起算说明话(await 读统计起算日()) : "") } : !总数 && !页 && 企业版() && !本人提成 && !没算出来 ? 查表零位话(ctx.问题, 规格, 数起算 ? 起算说明话(await 读统计起算日()) : "") : {}), ...(教练.范围 ? { 范围: 教练.范围 } : {}),
+        ...(是企业版 && 规格.表 === "项目回款" ? await 包口.回款合计(where, ctx.b.currency, 口, 不计, ctx.userId, 规格.条件.some((c) => 认字段("项目回款", c.字段, ctx.b).列 === "paidAt"), !!规格.关联 || !!页 || 规格.条件.some((c) => 认字段("项目回款", c.字段, ctx.b).列 !== "paidAt"), await 问到的项目(规格, ctx.userId, ctx.b, 口, 仅创, 映射), !页, ctx.收回款) : {}), ...认?.说明, ...(规格.表 === "项目回款" && !页 && !各关联(规格).length ? 没按项目筛 : {}), ...没按本页(ctx, 页), ...(公页?.话 ? { 总数说明: `客户 ${总数} 位${公页.话}` } : {}), ...跟口.说明, ...(客收 && !总数 ? { 本人零位: 本人零位话(规格.条件.length > 0 || !!规格.关联, 数起算 ? 起算说明话(await 读统计起算日()) : "") } : !总数 && !页 && 企业版() && !本人提成 && !没算出来 ? 查表零位话(ctx.问题, 规格, 数起算 ? 起算说明话(await 读统计起算日()) : "") : {}), ...(教练.范围 ? { 范围: 教练.范围 } : {}),
         ...(排除话 ? { 已排除历史导入: 排除话 } : {}), ...(合 ? await 合.币种话(数的where) : {}),
         ...(没登记 ?? {}), ...平?.data,
         ...(没算出来 ? { 提成没算出来的项目: 没算出来 } : {}),

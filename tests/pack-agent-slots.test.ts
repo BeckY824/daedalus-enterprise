@@ -5,7 +5,8 @@ import { TOOLS } from "@/lib/agent/tools";
 import { agent口 } from "@/packs/agent-slots";
 
 // 包里的函数换成记次数的空壳，看没装时是不是一个都没调
-const 包里 = vi.hoisted(() => ({ 渠道签约: vi.fn(), 刷新: vi.fn(), 开票字: vi.fn(), 单账: vi.fn(), 红冲: vi.fn() }));
+const 包里 = vi.hoisted(() => ({ 渠道签约: vi.fn(), 刷新: vi.fn(), 开票字: vi.fn(), 单账: vi.fn(), 红冲: vi.fn(), 回款: vi.fn() }));
+vi.mock("@/lib/agent/payment-totals", async (原) => ({ ...(await 原<object>()), 回款合计: 包里.回款 }));
 vi.mock("@/lib/agent/channel-signed", async (原) => ({ ...(await 原<object>()), 项目渠道签约表: 包里.渠道签约 }));
 vi.mock("@/lib/project/fee-algo", async (原) => ({ ...(await 原<object>()), 刷新其他费用迁出镜像: 包里.刷新 }));
 vi.mock("@/lib/project/finance-board/platform-show", async (原) => ({ ...(await 原<object>()), 换开票字: 包里.开票字, 平台单账: 包里.单账 }));
@@ -33,8 +34,9 @@ describe("包没装", () => {
       await 口.换开票字([]),
       口.平台单账({} as never, undefined),
       await 口.红冲清零号们({} as never),
+      await 口.回款合计({}, "CNY", {} as never, new Map(), "u"),
     ];
-    expect(await 跑(agent口(() => false))).toEqual([null, undefined, undefined, null, []]);
+    expect(await 跑(agent口(() => false))).toEqual([null, undefined, undefined, null, [], { 回款合计: expect.stringContaining("看不到回款合计") }]);
     for (const f of Object.values(包里)) expect(f).not.toHaveBeenCalled();
     await 跑(agent口());
     for (const f of Object.values(包里)) expect(f).toHaveBeenCalledTimes(1);
