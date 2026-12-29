@@ -10,7 +10,7 @@ import type { 包名 } from "@/lib/pack-slots";
 export function 客户历史口of(装: (包: 包名) => boolean = 装着) {
   return {
     开票和结算动作们: (): readonly string[] => (装("财务") ? 开票和结算动作们 : []),
-    费用值动作: (): string | null => (装("财务") ? 费用值动作 : null),
+    费用值动作: (): string => (装("财务") ? 费用值动作 : ""),
     已开票历史文: (...参: Parameters<typeof 已开票历史文>) => (装("财务") ? 已开票历史文(...参) : { 文: "", 因: [] as string[] }),
     已开票明细人: (...参: Parameters<typeof 已开票明细人>) => (装("财务") ? 已开票明细人(...参) : []),
     提成负责人: (...参: Parameters<typeof 提成负责人>) => (装("财务") ? 提成负责人(...参) : 参[0]),

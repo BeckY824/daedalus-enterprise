@@ -31,7 +31,7 @@ describe("客户历史口", () => {
     const 值: Record<string, unknown> = {};
     for (const [名] of 件们) 值[名] = await 调(口, 名, ["负责人", null]);
     expect(值).toEqual({ 已开票历史文: { 文: "", 因: [] }, 已开票明细人: [], 提成负责人: "负责人", 能看提成: false, 底价对我隐藏: true, 我看得到的费用字段ids: [], 我看得到的费用字段集: new Set(), 告诉接手人退回的开票: undefined });
-    expect([口.开票和结算动作们(), 口.费用值动作()]).toEqual([[], null]);
+    expect([口.开票和结算动作们(), 口.费用值动作()]).toEqual([[], ""]);
     expect(调过).toEqual([]);
   });
 });

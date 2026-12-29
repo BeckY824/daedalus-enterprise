@@ -565,7 +565,7 @@ export async function 项目历史页(projectId: string, 号: 号码器, before?
       }),
     })),
     ...开票.map((a): 原 => ({
-      at: a.at, id: a.id, 人: a.action === "update" || a.action === 公海捞取历史动作 ? [a.userId] : [a.userId, ...已开票明细人(a.detail)],
+      at: a.at, id: a.id, 人: a.action === "update" || a.action === 公海捞取历史动作 ? [a.userId] : [a.userId, ...客户历史口.已开票明细人(a.detail)],
       做: (叫) => {
         // 放回留痕（pool-release-trace.ts，action=update、detail 里有「放回公海」那格）：摘要当正文，几格改动当灰字
         // 公海捞取记法（1215A-07，pool-way.ts）：摘要就是「分配方式：原 → 新（从公海领走）」，谁 = 领的 / 分的 / 撤的人
