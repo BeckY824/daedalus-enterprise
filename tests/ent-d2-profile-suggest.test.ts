@@ -886,6 +886,19 @@ describe("取建议、确认落库（真库）", () => {
           } finally { (公海规则 as { 原负责人看得到公海项目: boolean }).原负责人看得到公海项目 = 原; }
         });
 
+        it("自己放回公海、满冷却天数了：和别人一样写「领取后可…」，不说还在冷却期（T-1722）", async () => {
+          await 带推进();
+          const 审 = await 审号();
+          await 放公海(true);
+          await prisma.project.update({ where: { id: 项目id }, data: { poolPrevOwnerId: 乙.id, pooledAt: new Date(1) } }); // 很久以前放的
+          expect((await 取撤销态(我(), 审))!.指引.推进).toContain("项目在公海，领取（或分配）后可在项目画像里逐项直接改画像项");
+          expect(await 取撤销现况(我(), 项目id)).toMatchObject({ 自己放的: false, 能领: true });
+          const { setSetting } = await import("@/lib/settings");
+          await setSetting("enterprise.pool_return_cooldown", { 冷却天数: null });
+          try { expect(await 取撤销现况(我(), 项目id)).toMatchObject({ 自己放的: true, 能领: false }); } // 永久：一直不给领
+          finally { await setSetting("enterprise.pool_return_cooldown", { 冷却天数: 90 }); }
+        });
+
         it("4 越权：写入人看不到项目时不发谁和现值，只留「请找现在的负责人 某某」（负责人名可见、改它的人和现值不可见）；项目页能看的人照旧", async () => {
           // E-846：项目创建人永远能只读看自己建的项目；这里测「看不到」，先把创建人换成别人
           await prisma.project.update({ where: { id: 项目id }, data: { creatorId: (await 人("d2-ding")).id } });
