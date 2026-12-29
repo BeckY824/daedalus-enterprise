@@ -5,7 +5,8 @@
 import { 多合同开着 } from "../project/contracts-switch";
 import { 合同格有合同话 } from "../project/contract-card";
 import { 财务板块开着 } from "../project/finance-board/switch";
-import { 项目钱要走改合同, 要走改合同话 } from "../project/finance-board/change-guard";
+import { 项目口 } from "@/packs/project-steps";
+import { 要走改合同话 } from "../project/settle-words";
 
 export const 合同格键们 = ["contractAmount", "contractCurrency"] as const;
 type 项目行 = { phase: string; node: string; currency: string; contractAmount: number | null; contractCurrency: string | null };
@@ -20,7 +21,7 @@ async function 要走变更(tx: unknown, id: string, 值: Record<string, unknown
     contractAmount: "contractAmount" in 值 ? (值.contractAmount == null || 值.contractAmount === "" ? null : Number(值.contractAmount)) : p.contractAmount,
     contractCurrency: "contractCurrency" in 值 ? ((值.contractCurrency as string | null) || null) : p.contractCurrency,
   };
-  return 项目钱要走改合同(p, 后, true) !== null;
+  return 项目口.项目钱要走改合同(p, 后, true) !== null;
 }
 
 export async function 合同格要跳过(tx: unknown, id: string, 改动: Record<string, unknown>, 冲: Record<string, unknown>): Promise<boolean> {

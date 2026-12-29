@@ -35,8 +35,8 @@ const 不在话 = "这个项目已经不在了，刷新看看";
 
 type 结果 = { ok: true; 变了: boolean; customerId?: string } | { ok: false; error: string };
 
-export const 线下结清动作 = "commission-offline";
-export const 撤销线下结清动作 = "commission-offline-undo";
+import { 线下结清动作, 撤销线下结清动作 } from "./settle-words";
+export { 线下结清动作, 撤销线下结清动作 };
 import { 到卡, 提成落点 } from "./proof-card";
 import { 只有系统管理员能标话, 只有财务能判话 } from "./commission-offline-words";
 export { 线下结清文案, 只有系统管理员能标话, 待判定文案, 只有财务能判话 } from "./commission-offline-words";

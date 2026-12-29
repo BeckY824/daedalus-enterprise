@@ -170,3 +170,12 @@ export function 结算历史文(a: { action: string; detail: string | null }, �
   if (a.action === 改已开票动作) return { 文: "改已开票金额", 因: [...(d.原因 ? [`原因：${d.原因}`] : []), ...(看.金额 ? [`已开票金额 ${钱(前.已开票金额)} → ${钱(后.已开票金额)}`] : []), ...负责] };
   return { 文: "退出订单阶段，结算确认退回待确认", 因: ["再进订单要重新确认"] };
 }
+
+// 下面几个底座也要用（解耦 T-1707），原来定义它们的财务文件照旧转出
+export const 导入进订单记号 = "经导入进订单";
+export const 费用值动作 = "fee-field-value";
+export const 没看到话 = "这个项目不存在或当前账号无权查看，请刷新确认";
+export const 只能看话 = "这个项目只能看，不能改";
+export const 线下结清动作 = "commission-offline";
+export const 撤销线下结清动作 = "commission-offline-undo";
+export const 要走改合同话 = "签订合同已经完成，改合同金额要走「发起变更」（财务同意、传签好件后生效）";

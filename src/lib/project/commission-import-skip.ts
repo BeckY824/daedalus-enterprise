@@ -6,7 +6,8 @@
 import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 
-export const 导入进订单记号 = "经导入进订单";
+import { 导入进订单记号 } from "./settle-words";
+export { 导入进订单记号 };
 
 const 进订单的记录 = { kind: "node", toPhase: "订单", OR: [{ fromPhase: null }, { fromPhase: { not: "订单" } }] } satisfies Prisma.ProjectNodeLogWhereInput;
 const 新的在前 = [{ at: "desc" }, { id: "desc" }] satisfies Prisma.ProjectNodeLogOrderByWithRelationInput[];

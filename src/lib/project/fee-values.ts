@@ -22,12 +22,11 @@ import { 认币种, 默认币种, 金额 } from "@/lib/currency";
 import { 结算开着 } from "./settle-switch";
 import { 读费用字段们, 财务名单键, 费用不可填角色, type 费用字段行 } from "./fee-algo";
 
-export const 费用值动作 = "fee-field-value";
-export const 没看到话 = "这个项目不存在或当前账号无权查看，请刷新确认";
+import { 费用值动作, 没看到话, 只能看话 } from "./settle-words";
+export { 费用值动作, 没看到话, 只能看话 };
 export const 不能填话 = "你没有填这个费用字段的权限";
 const 金额上限 = 1e12;
 
-export const 只能看话 = "这个项目只能看，不能改";
 /** 只因停用下属才看得到的项目（负责人是停用下属 / 创建人是停用直属下属，T-0565）：同时去掉这两条路径后看不到（同 隔级才看得到 的判法） */
 const 只因停用下属才看得到 = (me: 谁, org: 组织 | null, p: 权限项目) => !!org && (停用下属的项目原上级可看(org, me.id, p.ownerId) || 是停用直属上级(org, me.id, p.creatorId)) && !能看项目(me, { ...p, ownerId: "", creatorId: 是停用直属上级(org, me.id, p.creatorId) ? null : p.creatorId }, org);
 

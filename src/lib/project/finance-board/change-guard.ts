@@ -10,7 +10,8 @@ import { 财务板块开着 } from "./switch";
 import { 只取合同格, type 项目合同格 } from "@/lib/project/order-amount";
 import { 算一份, 分, 元, type 到账, type 币额 } from "./money";
 
-export const 要走改合同话 = "签订合同已经完成，改合同金额要走「发起变更」（财务同意、传签好件后生效）";
+import { 要走改合同话 } from "../settle-words";
+export { 要走改合同话 };
 /** 首页 AI 的系统提示里加的一句；总开关关着是空串 */
 export const AI改合同提示 = (): string => (财务板块开着() ? "\n- 「签订合同」完成以后，合同金额和币种你改不了，要请人到项目页走「发起变更」" : "");
 
