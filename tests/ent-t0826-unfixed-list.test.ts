@@ -66,7 +66,7 @@ describe("导入后没固定名单（T-0826）", () => {
     expect((await prisma.entCommission.findUnique({ where: { projectId: id } }))?.fixedAt ?? null).toBeNull();
     const 单 = await 名单();
     expect(单!.们.map((x) => x.编号)).toEqual([id]);
-    expect(JSON.stringify(单)).not.toMatch(/560|800/);
+    expect(JSON.stringify(单).replaceAll(id, "")).not.toMatch(/560|800/); // 随机编号里会碰巧有 800
   });
 
   it.each([["开", true], ["关", false]])("导入把订单从异常状态改回正常：不固定提成，进名单（「每人选结算口径」%s）", async (_名, 每人选) => {
