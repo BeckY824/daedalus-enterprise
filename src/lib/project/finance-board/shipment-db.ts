@@ -29,7 +29,7 @@ import { 改单, 清备货, 补备着的货, 写项目货, 结清了, 发货话,
 import { 岗位人, 发, 给岗位, 岗位键, 收件, 给负责人 } from "./shipment-notify";
 import { 收件串 } from "./receiver-key";
 import { 在岗位待办里 } from "./shipment-read";
-import { 记阶段事件, 老单吗 } from "./stage-db";
+import { 重算发货应收, 老单吗 } from "./stage-db";
 import { 放行摆数, 放行摆数们, type 放行数 } from "./shipment-amounts";
 import { 发货表, 原状态, 提货方式们, 放行结论们, type 发货收, type 发货动作 } from "./states";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
@@ -130,7 +130,7 @@ export async function 需要发货(me: 发货操作人, projectId: string, x: �
   if (!判.ok) return 判;
   const 认 = await 认收货人(p.id, 判.值);
   if (!认.ok) return 认;
-  const 值 = { ...认.值, requestedById: me.id, requestedAt: 现在 };
+  const 值 = { ...认.值, requestedById: me.id, requestedAt: 现在, afterClose: !!p.closedAt };
   const r = await prisma.$transaction(async (tx) => {
     const 有 = await tx.entShipment.findFirst({ where: { projectId: p.id, status: 占着 } });
     const 末 = await tx.entShipment.findFirst({ where: { projectId: p.id }, orderBy: { seq: "desc" }, select: { seq: true, status: true, requestedAt: true } });
@@ -247,7 +247,7 @@ export async function 再提发货(me: 发货操作人, shipmentId: string, 现�
   if (!头.ok) return 头;
   const { 单, p, org } = 头;
   const r = await prisma.$transaction(async (tx) => {
-    const 改好 = await 改单(tx, { 动作: "再提", id: 单.id, me, 见: 单, data: { requestedById: me.id, requestedAt: 现在, ...没结论 } });
+    const 改好 = await 改单(tx, { 动作: "再提", id: 单.id, me, 见: 单, data: { requestedById: me.id, requestedAt: 现在, ...(p.closedAt ? { afterClose: true } : {}), ...没结论 } });
     if (!改好.ok) return 改好;
     await 记日志(tx, me, p, "再提了发货申请");
     return 改好;
@@ -327,7 +327,7 @@ export async function 签收(me: 发货操作人, shipmentId: string, 现在: Da
     return { ok: true as const };
   });
   if (!r.ok) return r;
-  if (单.shippedAt) await 记阶段事件(me, p.id, "发货", 单.shippedAt);
+  if (!(await 视图中跳过())) await 系统写(() => 看全部(() => 重算发货应收(me, p.id))); // 签收的是负责人，不一定写得了付款阶段
   return { ok: true, ...(await 当场推进(me, p.id, 单.id)) };
 }
 
@@ -426,7 +426,7 @@ export async function 点已发货(me: 发货操作人, shipmentId: string, x: {
   });
   if (r.ok && !(await 视图中跳过())) {
     // 发运看不到项目：阶段的应收日由系统记
-    await 系统写(() => 看全部(() => 记阶段事件(me, p.id, "发货", 现在)));
+    await 系统写(() => 看全部(() => 重算发货应收(me, p.id)));
     await 给负责人([p.ownerId], p, "发货了，收到后请点已签收", `ship-shipped:${单.id}:${现在.getTime()}`);
   }
   return r.ok ? { ok: true, ...给岗位看(await 当场推进(me, p.id, `shipped:${单.id}`)) } : r;

@@ -14,7 +14,7 @@ const plugin: Plugin = { name: "old-orders", setup(b) {
   stub(/ViewAsContext$/, "export const 看别人时收=(C,改)=>(p)=><C {...p} {...(window.__看别人?改(p):{})}/>;export const useViewAs=()=>null;");
   stub(/NavProgress$/, "export const LinkPending=()=>null;");
   stub(/(^|\/)ShipRelease$|InvoiceAskList$|TodoDrawer$/, "export default ()=>null;");
-  stub(/(proof|refund|contract-change|shipment|platform)-actions$/, "const f=async()=>({ok:true});export const 确认回款Action=f,退回凭证Action=f,确认退款=f,退回退款Action=f,审变更Action=f,批量放行动作=f,确认退货Action=f;");
+  stub(/(proof|refund|contract-change|shipment|platform)-actions$/, "const f=async()=>({ok:true});export const 记手续费Action=async()=>({ok:true}),确认回款Action=f,退回凭证Action=f,确认退款=f,退回退款Action=f,审变更Action=f,批量放行动作=f,确认退货Action=f;");
   stub(/pending-judge-actions$/, "export const 批量判项目提成待判定=async(ids,选)=>{(window.__calls||=[]).push([ids,选]);if(window.__断)throw new TypeError('Failed to fetch');return {ok:true,结果:ids.map(id=>({id,...((window.__回||{})[id]||{结果:'成了'})}))}};export const 读老订单提成待定Action=async(页)=>window.__页[页];");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

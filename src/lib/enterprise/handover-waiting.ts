@@ -1,4 +1,4 @@
-/** 客户详情上「移交给某某，等对方确认」（T-1217）：只给发起人本人看；状态和撤回还是移交那一套（EntHandover、撤回交接） */
+/** 客户详情上「移交给某某，等对方确认」（T-1217）：给发起人本人看，系统管理员也看得到、能撤回（T-1588：提示里叫人找的就是 TA）；状态和撤回还是移交那一套（EntHandover、撤回交接） */
 import { prisma } from "@/lib/prisma";
 import { 待确认, 离职盖住的客户 } from "./handover-db";
 
@@ -9,11 +9,11 @@ export type 移交等确认 = { id: string; 给: string; 位数: number };
  * 客户详情页的两句（企业版门在调用处）：我发起、还在等确认的移交（移交中），和这位客户正在离职交接时接手人的名字（离职等）。
  * 同一张表一句取回（客户详情查询条数有上限）；两个参数哪个给 null 就不查哪样
  */
-export async function 客户移交两样(客户id: string, 我: string | null, 负责人: string | null): Promise<{ 移交中: 移交等确认 | null; 离职等: string | null }> {
+export async function 客户移交两样(客户id: string, 我: string | null, 负责人: string | null, 看别人发起的 = false): Promise<{ 移交中: 移交等确认 | null; 离职等: string | null }> {
   if (!我 && !负责人) return { 移交中: null, 离职等: null };
   const 行 = await prisma.entHandover.findMany({
     where: { status: 待确认, OR: [
-      我 ? { kind: "转让", byUserId: 我, customerIds: { contains: JSON.stringify(客户id) } } : { id: { in: [] } },
+      我 ? { kind: "转让", ...(看别人发起的 ? {} : { byUserId: 我 }), customerIds: { contains: JSON.stringify(客户id) } } : { id: { in: [] } },
       负责人 ? { kind: "离职", fromUserId: 负责人 } : { id: { in: [] } },
     ] },
     orderBy: { createdAt: "asc" }, select: { id: true, kind: true, toUserId: true, way: true, customerIds: true },

@@ -33,14 +33,15 @@ import { RosterNote } from "./RosterNote"; import { 起算开Provider, 链起算
 import { 拼全称, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 市场合格率, SQL有效率, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
 import { 转化率字 } from "../overview/funnel";
 import OptionInput from "@/components/OptionInput";
-import { 子渠道提示, 主渠道名上限, 按主渠道汇总, 只有主渠道的, 渠道启用, 是历史渠道, type 主渠道行, type 主渠道汇总 } from "@/lib/enterprise/channel-main-core";
+import { 子渠道提示, 主渠道名上限, 按主渠道汇总, 只有主渠道的, 渠道启用, 渠道状态文字, 是历史渠道, type 主渠道行, type 主渠道汇总 } from "@/lib/enterprise/channel-main-core";
 import MainChannels, { MainChannelEdit, 主渠道编辑初值, type 主渠道编辑中 } from "./MainChannels";
 import ChannelDrawer from "./ChannelDrawer";
 import { 名字宽, 编辑初值 } from "./channel-form-init";
 import ChannelDash, { 百分, 时段字 } from "./ChannelDashBlock";
 import SaveButton from "@/components/SaveButton";
 import InlineConfirm, { 露出来 } from "@/components/InlineConfirm";
-import { 筛渠道, 看板时段, 周期们, 自定义, 档自地址, type 档, type 看板底数, type 看板公海 } from "@/lib/enterprise/channel-dash";
+import { 列表行, 删不了 } from "./list-rows";
+import { 看板时段, 周期们, 自定义, 档自地址, type 档, type 看板底数, type 看板公海 } from "@/lib/enterprise/channel-dash";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import FilterSelect from "@/components/FilterSelect";
@@ -204,10 +205,7 @@ function ChannelsView({
   /** 统计按两层看（P-渠道-01 附.5）：按子渠道一行（原样）/ 按主渠道并成一行；只有两层时才有这个切换 */
   const [按主看, set按主看] = useListKeep("list-keep:channels:by-main", false);
   // 只管列表：总览按全部渠道算（T-1179）
-  const rows = useMemo(() => {
-    const 筛过 = 筛渠道(全部行, { kw, attr, ownerId, active, creator });
-    return 主 ? 筛过.filter((r) => r.mainId === 主) : 筛过;
-  }, [全部行, kw, attr, ownerId, active, creator, 主]);
+  const rows = useMemo(() => 列表行(全部行, 主渠道们, { kw, attr, ownerId, active, creator, 主 }, 两层 && 按主看), [全部行, 主渠道们, kw, attr, ownerId, active, creator, 主, 两层, 按主看]);
   /** 每个主渠道下挂了几个渠道（主渠道管理里摆） */
   const 子渠道数 = useMemo(() => {
     const m = new Map<string, number>();
@@ -483,13 +481,8 @@ function ChannelsView({
   /** 渠道名一列的宽：按最长的名字估（名字宽），最窄 180、最宽 名字最宽 */
   const 名列宽 = Math.min(名字最宽, Math.max(180, ...全部行.map((r) => 名字宽(r.name))));
   /** 属性列：有停用的要并排放「属性 + 已停用」两个标签 */
-  const 属性列宽 = 全部行.some((r) => !启用着(r)) ? 148 : 96;
+  const 属性列宽 = 全部行.some((r) => r.主停用 && r.active) ? 164 : 全部行.some((r) => !启用着(r)) ? 148 : 96;
 
-  /** 行上「⋯ → 删除」变灰的原因（交互规则 A）：有关联数据的删不了，口径同 deleteChannel */
-  function 删不了(r: Row): string | null {
-    const 因 = [r.客户数 ? `名下有 ${r.客户数} 位${b.customer}` : "", r.投入数 ? `录过 ${r.投入数} 笔投入` : "", r.项目数 ? `是 ${r.项目数} 个项目的项目来源` : ""].filter(Boolean);
-    return 因.length ? `${因.join("、")}，不能删；不用了就停用` : null;
-  }
   /**
    * ch.toggle：停用在「⋯」那里就地确认一次（启用不问）；成了行原地变灰、属性列打「已停用」，亮一下，不弹顶部提示。
    * 没成：原因就地写在这一行的操作格里（行错），几秒后收。
@@ -534,12 +527,12 @@ function ChannelsView({
       },
     },
     {
-      title: "渠道属性", key: "attr", 默认态按宽收: true, dataIndex: "attr", width: 属性列宽, 最小宽: (属性列宽 > 100 ? 120 : 84) - (判开 ? 12 : 0),
+      title: "渠道属性", key: "attr", 默认态按宽收: true, dataIndex: "attr", width: 属性列宽, 最小宽: (属性列宽 > 148 ? 160 : 属性列宽 > 100 ? 120 : 84) - (判开 ? 12 : 0),
       render: (v: string, r) => (v || !启用着(r) ? (
-        <span className="chan-tags">
+        <span className="chan-tags chan-attr">
           {v && <Tag>{v}</Tag>}
           {/* 自己开着、主渠道停了：也写已停用，悬停说是主渠道停的（和「主渠道」里那一行对得上） */}
-          {!启用着(r) && (r.active ? <Tooltip title={`主渠道「${主名(r)}」已停用，下面的渠道一起选不到`}><Tag>已停用</Tag></Tooltip> : <Tag>已停用</Tag>)}
+          {!启用着(r) && (r.active ? <Tooltip title={`主渠道「${主名(r)}」已停用，下面的渠道一起选不到`}><Tag>{渠道状态文字(r)}</Tag></Tooltip> : <Tag>已停用</Tag>)}
         </span>
       ) : 无),
     },
@@ -587,7 +580,7 @@ function ChannelsView({
          删除（设计语言 C-A2，规则「确认」）：删了找不回来，红字 + 前面一条分隔线，确认方式不变（P-界面-40） */
       title: "", key: "act", width: 能录 ? 124 : 72, 常驻: true, fixed: "right" as const,
       render: (_: unknown, r: Row) => {
-        const 删因 = 删不了(r);
+        const 删因 = 删不了(r, b.customer);
         const 菜单: NonNullable<MenuProps["items"]> = [
           { key: "edit", label: "编辑", onClick: () => openForm(r) },
           r.主停用

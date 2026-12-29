@@ -211,13 +211,18 @@ export async function 撤回合并告知同意人(mergeId: string, me: { id: str
     const 项目ids = (s: string): string[] => { try { return (JSON.parse(s) as { id: string }[]).map((p) => p.id); } catch { return []; } };
     await 看全部(async () => {
       const 客户 = new Map((await prisma.customer.findMany({ where: { id: { in: [单.fromId, 单.intoId] } }, select: 显名列 })).map((c) => [c.id, 客户显名(c)]));
+      const 们 = 他们.map((a) => a.userId);
+      const { 打得开链接的 } = await import("./notice-open");
+      // 两家分开判：打不开的那家不写名字、不给链接；拆回来的（TA 当初同意并掉的）那家优先（同 告诉收过客户并入的）
+      const 开B = await 打得开链接的(们, `/customers/${单.fromId}`), 开A = await 打得开链接的(们, `/customers/${单.intoId}`);
       for (const a of 他们) {
+        const 见B = 开B.has(a.userId), 见A = 开A.has(a.userId);
         const ps = await 分段查(项目ids(a.projects), (段) => prisma.project.findMany({ where: { id: { in: 段 }, ownerId: a.userId }, select: { name: true, customer: { select: 显名列 } } }));
         await notify([a.userId], {
           kind: (await import("./merge-request")).合并申请通知种类,
-          title: `${me.name} 撤回了合并：「${客户.get(单.fromId) ?? ""}」已从「${客户.get(单.intoId) ?? ""}」拆回`,
+          title: `${me.name} 撤回了合并：${见B ? `「${客户.get(单.fromId) ?? ""}」` : "一位客户"}已从${见A ? `「${客户.get(单.intoId) ?? ""}」` : "另一位客户"}拆回`,
           body: ps.length ? ps.map((p) => `你的项目「${p.name}」回到客户「${客户显名(p.customer)}」`).join("；") : "两家客户已各归各。",
-          link: `/customers/${单.intoId}`,
+          link: 见B ? `/customers/${单.fromId}` : 见A ? `/customers/${单.intoId}` : null,
           key: `merge-undo:${mergeId}`,
         });
       }

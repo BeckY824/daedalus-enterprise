@@ -13,7 +13,9 @@
 import { createHash } from "node:crypto";
 import { 文件太大, 只导了前面的话, 读不出来的话, 解析CSV带行号, 成表, 解码CSV } from "../import/parse";
 import { 读xlsx各表 } from "../import/xlsx";
-import { 规整表头 } from "../import/fields";
+import { 字段表, 规整表头 } from "../import/fields";
+import { DEFAULT_BUSINESS } from "../business-config";
+import { 别名, 是系统列 } from "./mapping";
 import { 规整手机号 } from "../phone";
 import type { 原始记录, 实体, 列映射 } from "./types";
 
@@ -107,8 +109,18 @@ function 去重表头(头们: readonly string[]): string[] {
   });
 }
 
+/**
+ * 各类导入认得的列名合在一起，找表头用。只拿客户那份去认会认错：跟进表的列名（标题、跟进方式……）一个都不在里面，
+ * 第一行数据里「跟进方式」填的「电话」反倒在，那一行就被当成表头、悄悄少导一行
+ */
+let 列名集: Set<string> | null = null;
+function 认得的列名(h: string): boolean {
+  列名集 ??= new Set([...Object.values(别名).flatMap((表) => Object.values(表).flat()), ...字段表(DEFAULT_BUSINESS).flatMap((f) => f.别名)].map(规整表头).filter(Boolean));
+  return 列名集.has(规整表头(h)) || 是系统列(h);
+}
+
 function 成读出的表(名: string, 原: { rows: string[][]; 行号: number[] }): 读出的表 {
-  const t = 成表(原.rows, undefined, 原.行号);
+  const t = 成表(原.rows, 认得的列名, 原.行号);
   const 表头 = 去重表头(t.表头);
   // 整行空着的不算数据（导出文件末尾常带几行空行）
   const 行: string[][] = [];

@@ -21,6 +21,7 @@ const 档 = { max: new Set([767, 1199, 1439]), min: new Set([768, 1200, 1440]) }
 const 版面门槛: Record<string, string> = {
   "app/(app)/settings/settings-frame.css (min-width: 1000px)": "T-1106 设置页段名在左、内容在右，窄于 1000 上下排（单子定的版面门槛）",
   "app/styles/03-shell.css (max-width: 1213px)": "记录页名单放不下就收：左栏 220 + 名单 312 + 留白 52 + 两栏下限 630 = lib/roster.ts 名单门槛 1214（下面有一条测试对数）",
+  "app/styles/18-nav-mobile.css (max-width: 540px)": "手机竖着打字、键盘把页面顶矮时收底栏（T-1579）；手机横放宽过 540，底栏照常在，不是设备档",
   "app/styles/18-nav-mobile.css (max-width: 380px)": "手机顶栏放不下 logo 的门槛（360 宽：菜单 + AI 球 + 搜索 + 铃铛 + 日历 + 头像一行排不下）：只在 ≤380 收掉 logo，不是设备档",
   "app/styles/12-antd-skin.css (max-width: 575px)": "客户页页头两颗按钮各占一半只管手机竖屏（同 antd xs 576）：576–767 窄窗口按钮留在客户名一行右端（11-12 规矩），这是按钮放得下的门槛，不是设备档",
   "app/styles/14-cust-detail-d.css (max-width: 575px)": "客户页页头两颗按钮各占一半只管手机竖屏（同 antd xs 576）：576–767 窄窗口按钮留在客户名一行右端（11-12 规矩），这是按钮放得下的门槛，不是设备档",
@@ -123,6 +124,7 @@ const 容器门槛: Record<string, string> = {
   "(min-width: 1090px)": "同上，三栏起",
 };
 const 高度门槛: Record<string, string> = {
+  "(max-height: 500px)": "手机键盘弹出、页面剩不到 500 高：收起底栏，把地方让给输入框和发送钮（T-1579）",
   "(max-height: 820px)": "矮窗口（13 寸不全屏）弹框表单项间距 24 → 14",
   "(max-height: 1000px)": "T-1098 渠道看板第三排 / 进公海默认收成卡头：笔记本屏高 768–1000（1366×768、1440×900），首屏要看得到底表表头和前几行；820 盖不住 900 高，1080 高的屏不收",
 };

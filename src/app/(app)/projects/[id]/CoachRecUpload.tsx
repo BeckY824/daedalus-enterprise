@@ -63,7 +63,7 @@ type 阶段 = { k: "选" } | { k: "问换"; 旧: 录音给界面 } | { k: "传";
 /**
  * 传录音文件的框。续 = 从草稿条点进来、要接着传的那条（选的文件对不上就问换不换）
  */
-export function CoachRecUploadModal({ projectId, 用途, 项目名, 续, 可提交 = false, 关 }: { projectId: string; /** 不带 = 录音点评（T-0519） */ 用途?: "沟通"; 项目名: string; 续?: 录音给界面 | null; 可提交?: boolean; 关: () => void }) {
+export function CoachRecUploadModal({ projectId, 用途, 项目名, 续, 已有, 可提交 = false, 关 }: { projectId: string; /** 不带 = 录音点评（T-0519） */ 用途?: "沟通"; 项目名: string; 续?: 录音给界面 | null; /** 这个项目还没存的录音：选到同一个文件时说一句（T-1610） */ 已有?: 录音给界面[]; 可提交?: boolean; 关: () => void }) {
   const router = useRouter();
   const [文件, set文件] = useState<File | null>(null); const 记名 = 用途 ? `${projectId}:${用途}` : projectId;
   const [时长, set时长] = useState<number | null>(null);
@@ -242,6 +242,7 @@ export function CoachRecUploadModal({ projectId, 用途, 项目名, 续, 可提�
           <div className="crec-file" data-testid="crec-file-info">
             <div className="crec-file-name" title={文件名打码(文件.name)}>{文件名打码(文件.name)}</div>
             <div className="crec-hint">{读大小(文件.size)}{时长 !== null ? ` · 约 ${读时长(时长)}` : ""}{文件.size > 建议WiFi字节 ? ` · 约 ${读大小(文件.size)}，建议连 Wi-Fi` : ""}</div>
+            {阶.k === "选" && 已有?.some((d) => d.id !== 续?.id && d.status !== "上传中" && d.status !== "待提交" && 是这个文件(d, 文件)) && <div className="crec-warn" role="status" data-testid="crec-same-file">这个文件已经传过，在上面的录音里；再传会多出一条</div>}
           </div>
         )}
         {阶.k === "问换" && (

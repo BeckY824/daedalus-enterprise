@@ -61,7 +61,7 @@ export default function FieldPermCard({ ctx }: { ctx: OrgCtx }) {
   return (
       <Card title="字段权限" data-set-find="教练 销售教练 教练字段" extra={字段权限挡 && <span style={{ color: "var(--text-muted)" }}>{字段权限挡}</span>}>
         <p className="muted">
-          打开上面的「{规则.字段权限.名}」才生效。每格是这个角色对这个字段能做什么：能改、只能看；电话还能选看不到（页面、导出、AI 助手里都打码）。
+          打开上面的「{规则.字段权限.名}」才生效。每格是这个角色对这个字段能做什么：能改、只能看；电话还能选看不到（页面、导出、AI 助手里都打码；沟通正文里手写的号码只对销售教练打码）。
           没动过的格都是能改。总管理不受限。「用推荐表」填的是我们建议的默认（成交段渠道、市场只能看，项目组员只改备注），保存后再打开规则。
         </p>
         <div ref={量} className={`org-field-perm-wrap${能滚.放不下 ? " is-over" : ""}${能滚.右 ? " fade-r" : ""}`}>

@@ -4,6 +4,7 @@
  * 公海的动作（2026-10-03，0.46.15 第 6 块）：放进公海、领取、老板分配（2026-10-20）、撤销（每个动作的提示条上都有）。
  * 规矩在 lib/pool.ts、自动掉公海在 lib/pool-db.ts。
  */
+import { 等确认的分错线 } from "@/lib/enterprise/objection-guard";
 import { 客户冷却问题, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup"; import { 复制读法限频 } from "@/lib/enterprise/copy-hint";
 import { revalidatePath } from "next/cache";
@@ -230,6 +231,8 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
         if (!没变.length) return [];
         const 撞号 = [...(await 退回微信撞号(tx, 没变.map((c) => c.id))).values()][0]; // 拦截之后才撞上的
         if (撞号) { 额错 = 撞号; return []; }
+        const 等错线 = await 等确认的分错线(tx, 没变.map((c) => c.id)); // T-0435
+        if (等错线) { 额错 = `${等错线}，不能退回公海`; return []; }
         const 核 = await 判断闸(tx, 没变);
         if (!核.ok) { 额错 = 核.error; return []; }
         const 额 = 跳过限额 ? null : await 占额度们(tx, me, 组织, "customer", 没变.map((c) => c.id), { reason: 选.值 ?? null, 上限: 额度上限, opts: 带手写标(核.存, !!选.手写) });

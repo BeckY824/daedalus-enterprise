@@ -133,6 +133,7 @@ const 三态沉睡多查上限 = 16;
 // T-0532 审后修 8：同上（项目区那一句、沟通汇总那一句）+2，135 → 137，上限 = 实测 +0
 // T-0711 同上（最近在跟SQL 一句）+1，137 → 138，上限 = 实测 +0
 // T-0219：项目区多一句「历史留存划转」入口（legacy-transfer 项目页划转状态按项目主键读一次，能申请 / 能审的人才读），固定 +1、不随项目数涨：138 → 139；销售管理 120 → 121
+// T-0435：客户页多一句「有没有等确认的分错业务线」，固定 +1、不随项目数涨：销售管理 121 → 122
 const 节点推进线索上限 = 139;
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -195,7 +196,7 @@ describe("客户详情一次打开的查询条数", () => {
     const 经理 = await 造人("jl", "sales_mgr");
     await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 经理.id } });
     忘掉企业版范围(); invalidateSettingsCache();
-    for (const [谁, 上限] of [[甲, 客户详情查询上限], [经理, 121]] as const) {
+    for (const [谁, 上限] of [[甲, 客户详情查询上限], [经理, 122]] as const) {
       桩.手写开 = false;
       await 量(谁);
       const 关 = await 量(谁);
@@ -214,7 +215,7 @@ describe("客户详情一次打开的查询条数", () => {
     const 管 = await 造人("adm", "admin");
     忘掉企业版范围(); invalidateSettingsCache();
     // 各角色一次打开的条数（12-14 实测，上限 = 实测 +0）：销售 120、销售管理 118（117 + 录音断网续传找「我没传完的录音」1 句）、系统管理员 107
-    const 上限: Record<string, number> = { jia: 客户详情查询上限, jl: 121, adm: 109 };
+    const 上限: Record<string, number> = { jia: 客户详情查询上限, jl: 122, adm: 109 };
     for (const 谁 of [甲, 经理, 管]) {
       await 量(谁);
       const 热 = await 量(谁);

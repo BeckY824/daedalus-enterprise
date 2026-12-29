@@ -35,7 +35,7 @@ import { PayPartPick, PayPartTag } from "./finance/PayPart";
 import { 问同款回款再记, 没记话 } from "@/components/pay-dup-confirm";
 import { useReceiptShot } from "./finance/ReceiptShot";
 import { PayFxLine, PayFxSum } from "./PaymentFx"; import { 原因上限 } from "@/lib/project/payment-fx"; import { useLinkFocus, 指着 } from "@/lib/link-focus"; import { PayCheckState } from "./PayCheckState"; import { 到账落点, 待我确认的回款 } from "./finance/pay-wait";
-import { PayProof, PayRevokeOnly } from "./PayProof";
+import { PayProof, PayRevokeOnly } from "./PayProof"; import { BankFee } from "./BankFee";
 import { 回款凭证按钮, type 凭证卡数据, type 回款凭证数据 } from "@/lib/project/proof-card";
 import { 可选类型 } from "@/lib/project/attach-kind-rules";
 import { ProjectAttachUpload } from "./ProjectAttachUpload";
@@ -386,7 +386,8 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
           {归份 && <PayPartTag id={x.id} 归份={归份} />}
           {(x.receiptNo || x.payerName) && <div className="proj-one pay-receipt muted" style={满宽样} data-testid="pay-receipt">{[x.receiptNo && `流水号 ${x.receiptNo}`, x.payerName && `付款方 ${x.payerName}`].filter(Boolean).join(" · ")}</div>}
           {凭证?.各笔[x.id]?.重号话 && <div role="status" className="pay-short-hint" style={满宽样}>{凭证.各笔[x.id].重号话}</div>}
-          {凭证 && <PayProof paymentId={x.id} 有汇率={x.fxRate != null} projectId={projectId} 凭证={凭证} 金额字={金额(x.amount, x.currency)} 结算已确认={结算已确认} />}
+          {x.currency !== "CNY" && 凭证?.各笔[x.id]?.已确认 && <BankFee paymentId={x.id} 币种={x.currency} 现={x.bankFee ?? null} 能记={!!凭证.板块 && !凭证.平台单 && 凭证.能确认} />}
+          {凭证 && <PayProof 有手续费={!!x.bankFee} paymentId={x.id} 有汇率={x.fxRate != null} projectId={projectId} 凭证={凭证} 金额字={金额(x.amount, x.currency)} 结算已确认={结算已确认} />}
           {!凭证 && 撤销入口?.includes(x.id) && <PayRevokeOnly 结算已确认={结算已确认} 门槛={撤销门槛} paymentId={x.id} 金额字={金额(x.amount, x.currency)} />}
         </div>
       ))}

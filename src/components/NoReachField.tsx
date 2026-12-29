@@ -106,7 +106,7 @@ export function NoReachField({ 顺 }: { 顺: ReturnType<typeof useNoReach> }) {
           <DatePicker
             aria-label="再联系时间"
             showTime={{ format: "HH:mm" }}
-            format="MM-DD HH:mm"
+            format={["YYYY-MM-DD HH:mm", "MM-DD HH:mm"]}
             status={错 && 错 !== 请选接通话 ? "error" : undefined}
             className="nr-pick"
             value={时间}

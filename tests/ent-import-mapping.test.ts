@@ -319,6 +319,14 @@ describe("Excel 读表", () => {
   });
 
   it("只有表头、或整个文件是空的：读的时候直说（D7-10）", () => {
+    // 跟进表的列名不在客户那份叫法里，第一行数据的「跟进方式」填着「电话」：也不能把那一行当表头
+    const 跟 = 读文件({ 名: "跟进.csv", bytes: new TextEncoder().encode("记录ID,所属客户 ID,标题,内容,跟进方式,负责人\nF1,X1,题一,内一,电话,销售甲\nF2,X1,题二,内二,微信,销售甲\n") });
+    expect(跟.表头[2]).toBe("标题");
+    expect(跟.行.map((r) => r[0])).toEqual(["F1", "F2"]);
+    // 上面有一行大标题的照旧跳过
+    expect(读文件({ 名: "跟进.csv", bytes: new TextEncoder().encode("跟进导出,,\n标题,内容,跟进方式\n题一,内一,电话\n") }).行).toHaveLength(1);
+    // 上面那行说明自己也认得出一格（负责人）：取认得最多的那行当表头
+    expect(读文件({ 名: "跟进.csv", bytes: new TextEncoder().encode("负责人,销售甲,\n标题,内容,跟进方式\n题一,内一,电话\n") }).表头).toEqual(["标题", "内容", "跟进方式"]);
     const 头 = 读文件({ 名: "客户.csv", bytes: new TextEncoder().encode("客户名称,手机\n") });
     expect(头.行).toHaveLength(0);
     expect(头.提醒.join("")).toMatch(/只有表头，没有数据/);

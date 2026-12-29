@@ -99,7 +99,7 @@ test("删客户（批量 3 位）+ 撤销导入批次：叫「学员」时确认
       await expect(page.getByRole("dialog", { name: "删除 3 位学员" })).toBeVisible();
       await expect(框.getByRole("listitem").filter({ hasText: "会删" })).toContainText(名.join("、"));
       await expect(框.getByRole("listitem").filter({ hasText: "一起走" })).toContainText("2 位联系人、3 条沟通记录进回收站");
-      await expect(框.getByRole("listitem").filter({ hasText: "能恢复" })).toContainText("30 天内在 设置 → 回收站 恢复");
+      await expect(框.getByRole("listitem").filter({ hasText: "能恢复" })).toContainText("30 天内系统管理员可以在 设置 → 回收站 恢复");
     } else {
       await expect(框).toContainText(`确认删除 ${名.join("、")} 这 3 位学员？`);
       await expect(框).toContainText("会一起删掉：3 条跟进记录");

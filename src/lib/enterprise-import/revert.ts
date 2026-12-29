@@ -135,7 +135,7 @@ async function 还挂着(tx: Tx, e: 实体, id: string, 自己的对照: string 
     });
     if (!c) return null;
     if (c.referrals.length || c.attributedCustomers.length) return "他是别的客户的推荐人或业绩归属，删了那几位的归属会断";
-    if ([c.contacts, c.followUps, c.tasks, c.plans, c.opportunities, c.contracts, c.projects].some((x) => x.length)) return "名下已经有这一批以外的跟进、联系人、商机、任务或合同";
+    if ([c.contacts, c.followUps, c.tasks, c.plans, c.opportunities, c.contracts, c.projects].some((x) => x.length)) return "名下还有没撤掉的跟进、联系人、商机、任务或合同（后来加的，或这一批里改过、留下的）";
     if (c.lead) return "有线索转成了这位客户";
     if (c.claim) return "有人从公海领过他";
     // 导入时照来源挂上的渠道（渠道直接推荐：渠道 = 业绩归属渠道，负责人跟着渠道）不算人补的；后来改过归属渠道 / 渠道负责人的算

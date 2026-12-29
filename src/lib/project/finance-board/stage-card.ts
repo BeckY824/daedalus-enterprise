@@ -38,6 +38,7 @@ export async function 读付款阶段卡(me: SessionUser, projectId: string) {
   ]);
   const 财 = 能办("财务", me, org), 公海 = !!p.pooledAt; // 公海里的单先领取，卡上不给动钱的钮
   const 已冲 = new Map(情.按币.flatMap((b) => Object.entries(b.各段已冲)));
+  const 手续费 = new Map(情.按币.flatMap((b) => Object.entries(b.各段手续费 ?? {})));
   // 旧登记：从没录过发票、只手填过已开票金额（同 已开票合计of：录过又全作废算未开）。说不出是哪一段开的
   const 旧登记 = !票们.length && (p.invoicedAmount ?? 0) > 0 ? { 金额: p.invoicedAmount!, 币种: 合同格币种(p) } : null;
   const 开票 = 旧登记 ? new Map<string, null>() : 各段开票(情.段们, 票们.filter((t) => !t.voidedAt));
@@ -48,12 +49,14 @@ export async function 读付款阶段卡(me: SessionUser, projectId: string) {
     const 数 = 已冲.get(s.id) ?? 0, 额 = s.amount ?? 0;
     return {
       id: s.id, name: s.name, percent: s.percent, amount: 额, currency: s.currency, part: s.part,
-      triggerEvent: s.triggerEvent, days: s.days, dayKind: s.dayKind, dueDate: s.dueAt ? 北京日(s.dueAt) : null, 手填日: s.dueManual,
-      retention: s.retention, beforeShip: s.beforeShip, 已冲: 数, 开票: 开票.get(s.id) ?? null,
+      triggerEvent: s.triggerEvent, days: s.days, dayKind: s.dayKind, shipBatch: s.shipBatch, dueDate: s.dueAt ? 北京日(s.dueAt) : null, 手填日: s.dueManual,
+      retention: s.retention, beforeShip: s.beforeShip, 已冲: 数, ...(手续费.has(s.id) ? { 手续费: 手续费.get(s.id)! } : {}), 开票: 开票.get(s.id) ?? null,
       到账: !额 ? null : 数 >= 额 ? ("到齐" as const) : 数 > 0 ? ("部分" as const) : ("没到" as const),
     };
   });
-  const 分到 = 分到回款(情.段们, await 读钱(prisma as unknown as Prisma.TransactionClient, projectId, 老), 冲行们.filter((x) => x.manual), 已冲);
+  const 分到 = 分到回款(情.段们, await 读钱(prisma as unknown as Prisma.TransactionClient, projectId, 老), 冲行们.filter((x) => x.manual),
+    // 只分真到账的钱，手续费补的那部分不算哪笔回款冲来的
+    new Map([...已冲].map(([id, n]) => [id, 元(分(n) - 分(手续费.get(id) ?? 0))])));
   return {
     /** 保存时带回去对（别人改过就拒）；草稿也按这个认，段变过了旧草稿不带回 */
     版: 段版本(情.段们),

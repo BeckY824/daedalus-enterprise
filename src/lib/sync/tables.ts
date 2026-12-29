@@ -166,6 +166,8 @@ export const 不同步表 = [
   "EntNoReach",
   // 删除申请（T-1025，迁移 20261224110000）：同上；只在这台服务器上处理
   "EntDeleteRequest",
+  // 分错业务线申请（T-0435，迁移 20261229100000）：同上；只在这台服务器上处理
+  "EntLineFix",
   // 项目进程（T-0727）：随项目模式先只在本机
   "EntProjectNote",
   // 企业版客户背调（2026-11-12，migrations/183）：同上
@@ -456,6 +458,10 @@ export const 指向人的列: [string, string][] = [
   ["EntProjectNote", "ownerId"],
   ["EntDeleteRequest", "byUserId"],
   ["EntDeleteRequest", "decidedById"],
+  // 分错业务线（T-0435）：提交人、处理的人、接手人；不建外键
+  ["EntLineFix", "byUserId"],
+  ["EntLineFix", "decidedById"],
+  ["EntLineFix", "toUserId"],
   // 企业版客户背调（2026-11-12，migrations/183）：谁发起的，不建外键
   ["EntCustomerResearch", "createdById"],
   // 跨负责人项目合并申请（2026-11-28，迁移 20261203210100-ent-project-merge-request）：不建外键。confirmerIds 是 JSON 快照（确认人 id 在里面），不随改指走，确认时以现算 ∪ 存的为准

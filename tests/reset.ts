@@ -117,6 +117,7 @@ async function 清空() {
   await prisma.entReasonClass.deleteMany();
   await prisma.entNoReach.deleteMany(); // 没联系上顺延（T-1372）：不建到沟通的外键，单独清
   await prisma.entDeleteRequest.deleteMany();
+  await prisma.entLineFix.deleteMany();
   await prisma.entMergeRequest.deleteMany();
   // 跨负责人项目合并申请（迁移 20261203210100-ent-project-merge-request）：不挂外键，单独清
   await prisma.entProjectMergeRequest.deleteMany();

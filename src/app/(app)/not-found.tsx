@@ -11,7 +11,7 @@ export default async function NotFound() {
   return (
     <NavGone><StatePage
       标题="没有找到这条记录"
-      说明={`这条记录可能已删除、暂不可见，或链接中的编号不正确。回${b.customer}列表按名字搜一下。`}
+      说明={`这条记录可能已转给别人、已删除，或链接中的编号不正确。回${b.customer}列表按名字搜一下。`}
       动作={{ label: `回${b.customer}列表`, href: "/customers" }}
       次动作={{ label: "回首页", href: "/dashboard" }}
     /></NavGone>

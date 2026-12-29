@@ -99,7 +99,7 @@ import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, typ
 import { 进公海后负责人, 历史负责人, 项目放回人, 项目回避人, 回避人of, 进公海关待办, 一批id数, 进公海清组员, 进公海关主题 } from "./pool-owner";
 import { 收回提醒尾, 旧收回提醒尾 } from "./self-reminders";
 import { 卡点随项目换人, 公海领走接手理由, 转让接手理由, 移出组员接手理由 } from "./blocker";
-import { 项目有未裁定异议, 改回异议人记已退回, 手工退回放行手拨 } from "@/lib/enterprise/objection-guard";
+import { 项目有未裁定异议, 等确认的分错线, 改回异议人记已退回, 手工退回放行手拨 } from "@/lib/enterprise/objection-guard";
 import { 换负责人待办, 待办痕, 手动转让痕 } from "./carry-tasks";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 分到人补底价提醒 } from "@/lib/project/commission-db";
@@ -1240,6 +1240,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     if (企业版() && p.result) return { ok: false as const, error: `这个项目已经结束（${p.result}），不能单独退回公海` };
     // 客户正在转让交接中（11-03 完成度 C3-2）：项目跟着客户走，这时放了，接手人确认后拿不到。别人发起的交接也算
     if (企业版() && (await 看全部(() => 交接中的客户([p.customerId], tx))).size) return { ok: false as const, error: "这个项目的客户正在转让交接中，先撤回交接再退回公海" };
+    const 等错线 = 选项?.分配放行 ? null : await 等确认的分错线(tx, [p.customerId]); if (等错线) return { ok: false as const, error: `${等错线}，不能退回公海` };
     if (号码表) {
       const 错 = await 看全部(() => 项目退回前查联系方式(tx, p.id, 号码表)) ?? (await 退回微信撞号(tx, [p.customerId])).get(p.customerId);
       if (错) return { ok: false as const, error: 错 };

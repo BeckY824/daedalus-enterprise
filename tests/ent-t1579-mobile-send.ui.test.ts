@@ -49,7 +49,7 @@ it("390 宽有对话：没聚焦和页面变矮后聚焦，发送钮整颗露在
     try {
       if (h === 460) await page.locator("textarea").tap();
       const r = (await page.evaluate(量)) as 数;
-      expect(r.栏高).toBe(56);
+      expect(r.栏高, "键盘弹出、页面很矮时底栏收起（T-1648）").toBe(h === 460 ? 0 : 56);
       expect(r.顶).toBeGreaterThan(0);
       expect(r.底).toBeLessThanOrEqual(r.栏顶);
       expect(r.点到).toBe(true);

@@ -48,7 +48,7 @@ test("确认框列出会一起删掉的东西；有签约要先勾一下；联�
     // 企业版（P9）删了进回收站：照实说能恢复，签约不用另勾；联系人跟着客户一起进回收站
     // 11-15 起是后果框（原型 cu.delete）：「一起走」「能恢复」分条写在框里，删完框收起、不再弹顶部提示
     await expect(框.getByRole("listitem").filter({ hasText: "一起走" })).toContainText("1 位联系人、1 条沟通记录进回收站");
-    await expect(框.getByRole("listitem").filter({ hasText: "能恢复" })).toContainText("30 天内在 设置 → 回收站 恢复");
+    await expect(框.getByRole("listitem").filter({ hasText: "能恢复" })).toContainText("30 天内系统管理员可以在 设置 → 回收站 恢复");
     await 框.getByRole("button", { name: /删\s*除/ }).click();
     await expect(框).toBeHidden();
     await expect(page.locator("tr.ant-table-row", { hasText: "删除测试甲" })).toHaveCount(0);

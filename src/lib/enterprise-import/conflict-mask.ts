@@ -30,13 +30,16 @@ async function 所属客户(们: readonly 行[]): Promise<Map<string, string | n
 
 type 条 = { 名称: string; 字段: Record<string, Record<"原系统" | "我们" | "上次", unknown>>; 说明?: string };
 
-/** 每一行按不按公海打码：所属记录查不到（彻底删了、编号对不上）按公海算；查得到但没挂客户的线索不算 */
+/** 每一行按不按公海打码：所属记录查不到（彻底删了、编号对不上）、所属客户不在了（进了回收站）按公海算；查得到但没挂客户的线索不算 */
 async function 按公海(行们: readonly 行[]): Promise<boolean[]> {
   const 客户 = await 所属客户(行们);
-  const 公海 = await 在公海的客户们([...客户.values()].filter((x): x is string => !!x));
+  const ids = [...new Set([...客户.values()].filter((x): x is string => !!x))];
+  const 公海 = await 在公海的客户们(ids);
+  const 在 = new Set((await 看全部(() => 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true } })))).map((r) => r.id));
   return 行们.map((r) => {
     const 键 = `${r.entity}:${r.targetId}`;
-    return !客户.has(键) || 公海.has(客户.get(键) ?? "");
+    const 主 = 客户.get(键);
+    return !客户.has(键) || (!!主 && (公海.has(主) || !在.has(主)));
   });
 }
 

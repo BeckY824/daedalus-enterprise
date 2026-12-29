@@ -12,6 +12,7 @@ import { 分段写 } from "@/lib/sql-chunk";
 import { 凭证写 } from "@/lib/team-scope";
 import { 财务板块开着 } from "./switch";
 import { 按身份写, 看不到项目话, 公海话 } from "./write";
+import { 手续费抵 } from "./bank-fee";
 import { 分, 元, 冲抵, 款齐of, 整单款齐of, 算一份, 原到账编号, 一份多收, 摊到上限, type 到账, type 退款 } from "./money";
 import { 阶段话, 项目列, 读钱, 老单吗, 重算冲抵, 段查, 换段, 段归, 底of, 组键, 调过的组, 分组, 欠着, 结算段, 能改, 换退款, type 钱, type 阶段操作人 } from "./stage-db";
 
@@ -163,12 +164,19 @@ export async function 付款情况(me: 谁, projectId: string, 预?: { db: Tx; o
   const 按币 = 币们.map((币种) => {
     const 阶 = 段们.filter((s) => s.currency === 币种).map(换段);
     const 改的 = 手.map((a) => ({ paymentId: a.paymentId, stageId: a.stageId, 金额分: 分(a.amount) }));
-    const 冲 = { 每段: new Map(分组(段们.filter((s) => s.currency === 币种), 钱).flatMap((g) => [...冲抵(g.段们.map(换段), g.到账们.filter((x) => x.币种 === 币种), 钱.退款们, 改的).每段])) };
+    const 费段 = new Map<string, number>(); // 各段里有多少是银行手续费补的
+    const 冲 = { 每段: new Map(分组(段们.filter((s) => s.currency === 币种), 钱).flatMap((g) => {
+      const 段 = g.段们.map(换段), 款 = g.到账们.filter((x) => x.币种 === 币种), 真 = 冲抵(段, 款, 钱.退款们, 改的).每段;
+      const 抵后 = 手续费抵(段, 真, 款, 钱.退款们);
+      for (const [id, n] of 抵后) if (n > (真.get(id) ?? 0)) 费段.set(id, n - (真.get(id) ?? 0));
+      return [...抵后];
+    })) };
     for (const [id, n] of 冲.每段) 全冲.set(id, n);
     const 齐 = 换币 ? null : 款齐of(阶, 冲), 多 = 多收of(钱, 币种);
     return {
       币种, 合同总额: 总.find((r) => r.币种 === 币种) ? 元(总.find((r) => r.币种 === 币种)!.分) : null, 已收: 元(净收(币种)),
       发货前: 齐 ? { 应收: 元(齐.发货前应收), 已收: 元(齐.已收), 还差: 元(齐.还差), 款齐: 齐.款齐 } : null,
+      ...(费段.size ? { 各段手续费: Object.fromEntries([...费段].map(([id, n]) => [id, 元(n)])), 手续费: 元([...费段.values()].reduce((n, x) => n + x, 0)) } : {}),
       各段已冲: Object.fromEntries([...冲.每段].map(([id, n]) => [id, 元(n)])),
       多收: 多.多 ? { 金额: 元(多.多), 话: 阶段话.多收, ...(多.折算 != null ? { 折算: { 币种: 多.结币!, 金额: 元(多.折算) } } : {}) } : null,
     };

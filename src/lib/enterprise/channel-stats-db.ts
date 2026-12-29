@@ -12,6 +12,7 @@
  * 转化率要的「起步阶段」「到过阶段」从节点日志（kind = node）取：建项目那条（fromPhase 空）的 toPhase 是起步阶段，
  * 每条的 toPhase 都算到过；口径见 channel-stats.ts 的 算转化()。
  */
+import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 统计起算条件, 投入起算条件读 } from "./stats-start";
@@ -168,10 +169,10 @@ async function 读渠道分期统计内(渠道们: 统计用渠道[], 今天: Da
  * 每个渠道名下的客户数（渠道页「删除」项变灰用）：数全部客户（不按「按组织看客户」限定），来源和归属是同一个渠道的只算一位。
  * 旧写法把来源 / 归属不为空的客户逐行读出来在内存里数（4 万行转对象）；现在交给库按（来源，归属）分组数，只回几十行
  */
-export async function 读客户数们(): Promise<Map<string, number>> {
+export async function 读客户数们(限定: { deletedAt?: { not: null } } = {}): Promise<Map<string, number>> {
   const 组们 = await 看全部(() => prisma.customer.groupBy({
     by: ["channelId", "attributionChannelId"],
-    where: { OR: [{ channelId: { not: null } }, { attributionChannelId: { not: null } }] },
+    where: { ...限定, OR: [{ channelId: { not: null } }, { attributionChannelId: { not: null } }] },
     _count: { _all: true },
   }));
   const 数 = new Map<string, number>();
@@ -180,4 +181,13 @@ export async function 读客户数们(): Promise<Map<string, number>> {
     for (const id of new Set([g.channelId, g.attributionChannelId])) if (id) 数.set(id, (数.get(id) ?? 0) + g._count._all);
   }
   return 数;
+}
+
+/** 回收站里的客户、项目各占着哪些渠道（删除项变灰用，口径同 deleteChannel，T-1623） */
+export async function 读回收站用量(): Promise<{ 客户: Map<string, number>; 项目: Map<string, number> }> {
+  const [客户, 项目] = await 看已删(() => Promise.all([
+    读客户数们({ deletedAt: { not: null } }),
+    看全部(() => prisma.project.groupBy({ by: ["channelId"], where: { deletedAt: { not: null }, channelId: { not: null } }, _count: { _all: true } })),
+  ]));
+  return { 客户, 项目: new Map(项目.map((x) => [x.channelId!, x._count._all])) };
 }

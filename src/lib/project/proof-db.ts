@@ -72,11 +72,11 @@ const 核对标记of = (x: unknown): unknown => (x as { crossChecked?: unknown }
 
 export { 口径 };
 
-const 项目选 = { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, currency: true, contractCurrency: true, settleStatus: true, invoicedAmount: true, contractAmount: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } satisfies Prisma.ProjectSelect;
+export const 项目选 = { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, currency: true, contractCurrency: true, settleStatus: true, invoicedAmount: true, contractAmount: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } satisfies Prisma.ProjectSelect;
 type 项目行 = Prisma.ProjectGetPayload<{ select: typeof 项目选 }>;
-const 项目权限 = (p: 项目行): 合同项目 => ({ ...p, 已加入: p.members.map((m) => m.userId) });
+export const 项目权限 = (p: 项目行): 合同项目 => ({ ...p, 已加入: p.members.map((m) => m.userId) });
 
-async function 头(model: string): Promise<错 | { org: 组织 | null }> {
+export async function 头(model: string): Promise<错 | { org: 组织 | null }> {
   if (!凭证开着()) return 拒(凭证关着话);
   await 视图写拦(model);
   return { org: await 权限组织() };
@@ -95,7 +95,7 @@ async function 撤销头(model: string, me: 谁): Promise<错 | { org: 组织 | 
   return { org };
 }
 
-async function 记日志(tx: { auditLog: typeof prisma.auditLog }, me: 凭证操作人, action: string, p: { id: string; name: string }, 摘要: string, detail: unknown, at?: Date) {
+export async function 记日志(tx: { auditLog: typeof prisma.auditLog }, me: 凭证操作人, action: string, p: { id: string; name: string }, 摘要: string, detail: unknown, at?: Date) {
   return tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）`, detail: JSON.stringify(detail), ...(at ? { at } : {}) } }).then((行) => 行.id);
 }
 
@@ -526,7 +526,7 @@ export async function 退回凭证(me: 凭证操作人, attachmentId: string, �
 // ---------------------------------------------------------------- 财务确认回款
 
 /** 确认 / 撤销落库后重算冲到各付款阶段（T-1056）；重复确认重算结果一样，不会重复冲 */
-async function 冲完(me: 谁, 做: Promise<回款确认结果>): Promise<回款确认结果> {
+export async function 冲完(me: 谁, 做: Promise<回款确认结果>): Promise<回款确认结果> {
   const r = await 做;
   if (r.ok) await 重冲付款阶段(me, r.projectId);
   return r;
@@ -538,7 +538,7 @@ export async function 条件确认(db: Pick<PrismaClient, "entProjectPayment">, 
 }
 /** 撤销的原子一步：只有「已确认」的行会被改 */
 export async function 条件撤销(db: Pick<PrismaClient, "entProjectPayment">, paymentId: string, 清转抵 = false): Promise<boolean> {
-  return (await db.entProjectPayment.updateMany({ where: { id: paymentId, confirmedAt: { not: null } }, data: { confirmedById: null, confirmedAt: null, noProofKind: null, ...(清转抵 ? { offsetAmount: null } : {}) } })).count === 1;
+  return (await db.entProjectPayment.updateMany({ where: { id: paymentId, confirmedAt: { not: null } }, data: { confirmedById: null, confirmedAt: null, noProofKind: null, bankFee: null, ...(清转抵 ? { offsetAmount: null } : {}) } })).count === 1;
 }
 
 export type 回款确认结果 = { ok: true; paymentId: string; projectId: string; 变了: boolean; 确认人: string | null; 确认时刻: string | null } | 错;
@@ -614,7 +614,7 @@ export async function 撤销回款确认(me: 凭证操作人, paymentId: string,
     if (!赢) return 拒(没确认不能撤销话);
     原确认 = r.confirmedAt;
     if (板块) 盖不住 = await 撤销后理退款(tx, me, p, r.id, 老, 现在);
-    const 志 = await 记日志(tx, me, "payment-revoke", p, "撤销了一笔回款确认", { 回款: r.id, 原因: 说, 改前: { 确认人: r.confirmedById, 确认时刻: r.confirmedAt?.toISOString() ?? null, 没凭证: r.noProofKind } }, 现在);
+    const 志 = await 记日志(tx, me, "payment-revoke", p, "撤销了一笔回款确认", { 回款: r.id, 原因: 说, 改前: { 确认人: r.confirmedById, 确认时刻: r.confirmedAt?.toISOString() ?? null, 没凭证: r.noProofKind, ...(r.bankFee ? { 手续费: r.bankFee } : {}) } }, 现在);
     if (手填) 待归.push(await 记原因待归(tx, { 来源: "撤销回款", sourceId: `${r.id}:${志}`, 原文: 说, authorId: me.id }));
     return { ok: true as const, paymentId: r.id, projectId: p.id, 变了: true, 确认人: null, 确认时刻: null };
   })));

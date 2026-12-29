@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "amt-t2", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   const rec = `const rec=(n,d)=>async(...a)=>{(window.__calls||=[]).push([n,...a]);await new Promise(r=>setTimeout(r,150));return (window.__回&&window.__回[n])||d};`;
   stub(/(^|\/)proof-actions$/, `${rec}
-    export const 退回凭证Action=rec('退回',{ok:true}),建发票Action=rec('建发票',{ok:true,id:'n1'}),改发票Action=rec('改发票',{ok:true}),作废发票Action=rec('作废发票',{ok:true}),确认回款Action=rec('确认',{ok:true,变了:true}),撤销回款确认Action=rec('撤销',{ok:true}),删凭证Action=rec('删凭证',{ok:true}),列凭证Action=rec('列',{ok:true,能传:true,附件们:[{id:'f1',name:'一个名字特别特别特别长的回单扫描件文件名用来看折行不撑出卡片.pdf',mime:'application/pdf',size:10,删得了:true}]});`);
+    export const 退回凭证Action=rec('退回',{ok:true}),建发票Action=rec('建发票',{ok:true,id:'n1'}),改发票Action=rec('改发票',{ok:true}),作废发票Action=rec('作废发票',{ok:true}),记手续费Action=async()=>({ok:true}),确认回款Action=rec('确认',{ok:true,变了:true}),撤销回款确认Action=rec('撤销',{ok:true}),删凭证Action=rec('删凭证',{ok:true}),列凭证Action=rec('列',{ok:true,能传:true,附件们:[{id:'f1',name:'一个名字特别特别特别长的回单扫描件文件名用来看折行不撑出卡片.pdf',mime:'application/pdf',size:10,删得了:true}]});`);
   stub(/(^|\/)contract-actions$/, `${rec}
     export const 建合同Action=rec('建合同',{ok:true,id:'c9'}),改合同Action=rec('改合同',{ok:true}),作废合同Action=rec('作废合同',{ok:true});`);
   stub(/(^|\/)contract-change-actions$/, `${rec}

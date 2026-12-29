@@ -111,6 +111,8 @@ import { 少动 } from "@/lib/reduced-motion";
 import { 放进公海, 领取, 撤销公海, 退回原因选项 } from "../pool-actions";
 import { useDeleteCustomers } from "../useDeleteCustomers";
 import DeletePendingLine from "@/components/DeletePendingLine";
+import LineFixLine from "@/components/LineFixLine";
+import { 提交分错线Action } from "@/app/(app)/line-fixes/actions";
 import { 释义下拉宽 } from "@/components/DictNote";
 import { 客户编号显示 } from "@/lib/customer-no"; import { useListKeep } from "@/lib/list-keep";
 import { 客户抬头, 客户显名 } from "@/lib/enterprise/customer-title";
@@ -230,7 +232,7 @@ export default 看别人时收(function RecordView({
   能改联系人 = true, 联系人资格 = null, 待办挡话,
   能领 = true,
   能改沟通 = true,
-  能删沟通 = true, 删除设定, 在途删除,
+  能删沟通 = true, 删除设定, 在途删除, 可报分错线, 在途分错线,
   能删客户 = false,
   换负责人记录 = [], 认领评级,
   线撤 = null,
@@ -931,8 +933,10 @@ export default 看别人时收(function RecordView({
   const 能转让 = 去项目跟进 && (!只读 || 只读能转让) && 能转让客户 && !customer.pool && 转让候选全.length > 0;
   const 能退回公海 = 去项目跟进 && !只读 && !独自一人(users) && 能放公海 && !customer.pool;
   const 开客户转让 = () => set转让开(true);
+  /** T-0435：能报分错业务线时，没有能转的同事也要给得出入口 */
+  const 能报错线 = !!可报分错线?.能 && !视图中;
   /** 待分配期间占着负责人一格的建的人不能转让（P-转-21）：入口灰着，悬停写和记沟通灰掉同一句 */
-  const 摆转让 = 能转让 || (去项目跟进 && !customer.pool && !视图中 && !!转让不给话 && 转让候选全.length > 0), 转让灰 = 能转让 ? (移交中 ? `移交给「${移交中.给}」还在等确认，要改先撤回` : 转让待分配话 ?? 转让不给话) : 摆转让 ? 转让不给话 : null;
+  const 摆转让 = 能报错线 || 能转让 || (去项目跟进 && !customer.pool && !视图中 && !!转让不给话 && 转让候选全.length > 0), 转让灰原 = 能转让 ? (移交中 ? `移交给「${移交中.给}」还在等确认，要改先撤回` : 转让待分配话 ?? 转让不给话) : 摆转让 ? 转让不给话 : null, 转让灰 = 能报错线 ? null : 转让灰原;
   /** 「更多操作 ▾」里客户那一组（原「客户操作 ▾」，11-12 用户）：客户转让、客户退回公海，给不给照原来两颗按钮 */
   const 客户操作项: NonNullable<MenuProps["items"]> = [
     ...(摆转让 ? [{ key: "cust-transfer", disabled: !!转让灰, label: 两行("客户转让", 转让灰 ?? "客户换负责人，名下项目一起走"), onClick: 开客户转让 }] : []),
@@ -1483,6 +1487,7 @@ export default 看别人时收(function RecordView({
             </div>
           )}
           <DeletePendingLine 待={在途删除} />
+          <LineFixLine 待={在途分错线} />
         </div>
         <span className="rec-head-sp" style={{ flex: 1 }} />
         {/* 教练点评改版 PR1（11-21，原 11-12「AI / 项目操作 / 客户操作」三颗）：右端从左到右「发起点评 ▾」「更多操作 ▾」，「更多操作」永远在最右。
@@ -2163,7 +2168,7 @@ export default 看别人时收(function RecordView({
           if (saved) router.refresh();
         }}
       />
-      <TransferBox open={转让开} 最近={最近一条已发生的(followUps)} 客户名={叫这位} 候选={转让候选} 无候选话={转让同线?.话 ?? null} 放回过={转让同线?.放回过} 定向={指定定向} 标签线={认标签线(customer.bizLine, 企业)} 要申请={转让要申请} 提醒={离职等 ? `这位正在离职交接，转走后就不交给「${离职等}」了` : null} 作废天数={移交作废天数} 原因选项={转让原因?.选项 ?? []} 门槛={转让原因?.门槛} 草稿键={`转让:${customer.id}`} 取预览={取转走预览} 做={发转让} 自动={转让框自动} onClose={() => set转让开(false)} />
+      <TransferBox open={转让开} 最近={最近一条已发生的(followUps)} 客户名={叫这位} 候选={转让候选} 无候选话={转让同线?.话 ?? null} 放回过={转让同线?.放回过} 定向={指定定向} 标签线={认标签线(customer.bizLine, 企业)} 要申请={转让要申请} 提醒={离职等 ? `这位正在离职交接，转走后就不交给「${离职等}」了` : null} 作废天数={移交作废天数} 原因选项={转让原因?.选项 ?? []} 门槛={转让原因?.门槛} 草稿键={`转让:${customer.id}`} 取预览={取转走预览} 做={发转让} 自动={转让框自动} 分错线={可报分错线 && !视图中 ? { ...可报分错线, 提交: async (理由) => { const r = await 提交分错线Action(customer.id, 理由); if (r.ok) router.refresh(); return r; } } : null} 同事不给={能转让 ? 转让灰原 : 转让灰原 ?? "没有能转的同事"} onClose={() => set转让开(false)} />
       {头部框 && (
         <Modal open title={`${头部框 === "关联客户" && 去项目跟进 ? 客户详情左栏.关联 : 客户头部框叫法[头部框]} · ${叫这位}`} footer={null} width={头部框 === "转让" ? 480 : 640} onCancel={() => set头部框(null)}>
           {头部框 === "管理联系人" && (

@@ -35,6 +35,7 @@ import { 发货卡落点 } from "./states";
 import { 发货停了 } from "./shipment-gate";
 import { 岗位人, 代收因, 去哪设话 } from "./shipment-notify";
 import { 在走的项目, 停了, 项目列 } from "./still-going";
+import { 手续费抵 } from "./bank-fee";
 import { 分, 元, 冲抵, type 到账, type 退款 } from "./money";
 import { 等处理条们 } from "./waiting";
 import { 能看的财务 } from "./finance-send";
@@ -94,7 +95,7 @@ async function 阶段条们(org: 组织, 今: string): Promise<提醒条[]> {
     const 段 = 段们.filter((s) => s.projectId === p.id);
     // 登记了就算收过，不拿付过的钱去催人；打开后登记、还没确认的由「到账等确认」提醒财务（「财务确认」关着时也不会误催）。
     // 例外：凭证被退回、还没补的不算收过（T-1456），照催
-    const 款: (到账 & { 归: "新加的" | "原来的" })[] = 到们.filter((r) => r.projectId === p.id && 凭证.get(r.id)?.种 !== "退回").map((r) => ({ id: r.id, 金额分: 分(r.amount), 币种: r.currency, 汇率: r.fxRate, 已确认: true, 时刻: r.paidAt.getTime(), 归: r.part === "新加的" ? "新加的" : "原来的" }));
+    const 款: (到账 & { 归: "新加的" | "原来的" })[] = 到们.filter((r) => r.projectId === p.id && 凭证.get(r.id)?.种 !== "退回").map((r) => ({ id: r.id, 金额分: 分(r.amount), 币种: r.currency, 汇率: r.fxRate, 已确认: true, 时刻: r.paidAt.getTime(), 归: r.part === "新加的" ? "新加的" : "原来的", ...(r.bankFee ? { 费分: 分(r.bankFee) } : {}) }));
     const 退: 退款[] = 退们.filter((r) => r.projectId === p.id).map((r) => ({ paymentId: r.paymentId, 金额分: 分(r.amount), 币种: r.currency, 已确认: r.status === "已确认" }));
     const 手 = 手们.filter((a) => a.projectId === p.id).map((a) => ({ paymentId: a.paymentId, stageId: a.stageId, 金额分: 分(a.amount) }));
     // 老单分两份的（有「新加的」段）：原来的、新加的各冲各的，同 stage-db 分组
@@ -104,7 +105,8 @@ async function 阶段条们(org: 组织, 今: string): Promise<提醒条[]> {
       const 本 = 归 ? 段.filter((s) => (s.part === "新加的" ? "新加的" : "原来的") === 归) : 段;
       for (const 币 of new Set(本.map((s) => s.currency))) {
         const 阶 = 本.filter((s) => s.currency === 币).map((s) => ({ id: s.id, 序: s.sort, 金额分: 分(s.amount ?? 0), 币种: s.currency, 发货前要收: s.beforeShip, 质保金: s.retention }));
-        for (const [id, 数] of 冲抵(阶, 归 ? 款.filter((x) => x.归 === 归) : 款, 退, 手).每段) 已冲.set(id, 数);
+        const 本款 = 归 ? 款.filter((x) => x.归 === 归) : 款;
+        for (const [id, 数] of 手续费抵(阶, 冲抵(阶, 本款, 退, 手).每段, 本款, 退)) 已冲.set(id, 数);
       }
     }
     // 客户拿别的币种付过：这里冲不出欠多少，不写数，让财务核

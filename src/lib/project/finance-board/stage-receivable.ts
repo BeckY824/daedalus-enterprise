@@ -95,8 +95,8 @@ export function 欠着(x: { 应收: readonly 币额[] | null; 到账们: readonl
   return r.人民币 ? r.人民币.余额 > 0 : r.按币.some((b) => b.余额 > 0);
 }
 
-export const 换到账 = (r: { id: string; amount: number; currency: string; fxRate: number | null; confirmedAt: Date | null; paidAt: Date; part: string | null; offsetAmount: number | null }): 到账 =>
-  ({ id: r.id, 金额分: 分(r.amount), 币种: r.currency, 汇率: r.fxRate, 已确认: !!r.confirmedAt, 时刻: r.paidAt.getTime(), 归: r.part === "新加的" ? "新加的" : "原来的", 转抵分: 分(r.offsetAmount ?? 0) });
+export const 换到账 = (r: { id: string; amount: number; currency: string; fxRate: number | null; confirmedAt: Date | null; paidAt: Date; part: string | null; offsetAmount: number | null; bankFee?: number | null }): 到账 =>
+  ({ id: r.id, 金额分: 分(r.amount), 币种: r.currency, 汇率: r.fxRate, 已确认: !!r.confirmedAt, 时刻: r.paidAt.getTime(), 归: r.part === "新加的" ? "新加的" : "原来的", 转抵分: 分(r.offsetAmount ?? 0), ...(r.bankFee ? { 费分: 分(r.bankFee) } : {}) });
 export const 换退款 = (r: { paymentId: string; amount: number; currency: string; status: string }): 退款 => ({ paymentId: r.paymentId, 金额分: 分(r.amount), 币种: r.currency, 已确认: r.status === "已确认" });
 
 /** 打开以后生效的各次变更，拆成一加一减的币额。不算减款 = 负数的金额（只有减款是负的）当没有 */

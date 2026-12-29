@@ -43,7 +43,7 @@ export { 读沟通附件们, 补记首次有效 } from "./tri-state-attach";
 import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, 新尺子词表, 历史不算原因话, 无效沟通原因of, type 无效沟通原因, type 历史不算 as 历史不算型, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 二期起键, 整词起键, 首条起键, 首条字数键, 首条词数键, 首条默认字数, 首条默认词数, 规整占位词, type 判定词表, type 沟通附件, 附件认法, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "./tri-state-quota";
 import { 项目业务线 } from "./assign-line";
 import { 进公海理由句 } from "./tri-state-label";
-import { 读组织, type 组织 } from "./org";
+import { 等确认的分错线 } from "./objection-guard"; import { 读组织, type 组织 } from "./org";
 import { 读驻场暂缓, 客户在暂缓, 客户的暂缓段们, 驻场暂缓到期检查, 驻场暂缓开始检查, type 驻场暂缓存档 } from "./tri-state-onsite";
 import { 找直属上级, 本人在职 } from "./tri-state-people";
 import { 是市场角色, 是销售角色 } from "./permissions";
@@ -1024,7 +1024,7 @@ async function 自动进公海一位内(id: string, 规则: 组织规则, org: �
   return 查完再写(async (tx) => {
     const c = (await 收三态客户(tx, [id], 规则, org, 现在)).get(id);
     if (!c) return null;
-    if ((await 待审批的客户ids(tx)).has(id)) return null; // 待审批放回期间不被系统收走
+    if ((await 待审批的客户ids(tx)).has(id) || (await 等确认的分错线(tx, [id]))) return null; // 待审批放回、分错业务线等确认期间不被系统收走
     const r = 算三态(c.事实, 规则.三态, 今天);
     if (!r.计时 || r.状态 !== "该进公海" || r.被挡) return null;
     if ((await 交接挡住的(tx, [id])).size) return null;

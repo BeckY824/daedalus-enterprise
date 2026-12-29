@@ -170,6 +170,11 @@
      用下外边距让出底栏高。安全区已经算在 --bnav-h 里，内边距不再加一遍。键盘把页面顶矮时（安卓 / 飞书内置浏览器）底栏跟着上来，发送钮照样在它上面（T-1579） */
   :root:root .has-bottom-nav .cli-paper .cli-composer-sticky { margin-bottom: var(--bnav-h); padding-bottom: var(--s3); }
 }
+/* 键盘弹出把页面顶到很矮时收起底栏，把地方让给输入框和发送钮；键盘收起就回来（手机横放宽过 540，不受影响） */
+@media (max-width: 540px) and (max-height: 500px) {
+  .has-bottom-nav { --bnav-h: 0px; }
+  .has-bottom-nav .m-bottom-nav, .m-bottom-nav { display: none; }
+}
 /* AI 浮标在底栏上面（浮标挂在 Layout 里，兄弟选择器够得着 .has-bottom-nav 的子孙不行，所以用 :has） */
 @media (max-width: 767px) {
   body:has(.m-bottom-nav) .ai-fab { bottom: calc(var(--bnav-h) + 12px); }

@@ -139,6 +139,29 @@ describe("飞书里发提问", () => {
     expect(r.回执发.mock.calls[0]?.[1]).toMatchObject({ 正文: 两位客户话 });
   });
 
+  it("半截名字对上两位：列出是哪两位，说清只记一位怎么发", async () => {
+    await 建客("示例半截名科技甲");
+    await 建客("示例半截名科技乙");
+    const 们 = await prisma.customer.findMany({ select: { id: true } });
+    const r = await 发("示例半截名要报价", 们.map((x) => ({ kind: "add_followup", customerId: x.id })));
+    expect(r.行.status).toBe("discarded");
+    const 话 = r.回执发.mock.calls[0]?.[1].正文;
+    expect(话).toContain("「示例半截名科技甲」");
+    expect(话).toContain("「示例半截名科技乙」");
+    expect(话).toContain("请写全客户名");
+  });
+
+  it("其中一位不在自己看得到的范围：不列名字", async () => {
+    await prisma.entMember.updateMany({ data: { bizRole: "sales" } });
+    await prisma.setting.create({ data: { key: 规则.按组织看客户.key, value: "true" } });
+    const 他 = await prisma.user.create({ data: { email: "o2@t.local", name: "销售乙", role: "SALES", password: "x" } });
+    await 建客("示例半截名科技甲");
+    await 建客("示例半截名科技乙", "编某某", 他.id);
+    const 们 = await prisma.customer.findMany({ select: { id: true } });
+    const r = await 发("示例半截名要报价", 们.map((x) => ({ kind: "add_followup", customerId: x.id })));
+    expect(r.回执发.mock.calls[0]?.[1]).toMatchObject({ 正文: 两位客户话 });
+  });
+
   it("两个名字是同一位：照记", async () => {
     const r = await 发("见了示例甲，示例甲公司要报价", [{ kind: "add_followup", customerId: "c_a" }, { kind: "add_plan", customerId: "c_a" }]);
     expect(r.行.status).toBe("draft");

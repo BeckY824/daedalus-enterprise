@@ -209,7 +209,7 @@ describe("批量条", () => {
 it("390 批量条整条在底部导航上面，每颗都点得中、不出屏", async () => {
   const { page, errors } = await 开(390);
   try {
-    await page.setViewportSize({ width: 390, height: 360 }); // 表比屏长，条贴底
+    await page.setViewportSize({ width: 390, height: 520 }); // 表比屏长，条贴底；矮过 500 时底栏自己收起（键盘弹出，T-1579）
     await page.evaluate(() => {
       const 根 = document.getElementById("root")!;
       根.classList.add("has-bottom-nav");

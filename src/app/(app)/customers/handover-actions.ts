@@ -54,6 +54,7 @@ import { 客户有未裁定异议 } from "@/lib/enterprise/objection-guard";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 交接渠道名 } from "@/lib/enterprise/handover-channel-names";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 export type 交接行 = {
   id: string;
@@ -339,10 +340,11 @@ export async function 确认交接(id: string): Promise<结果> {
     }
     const r = 整批.值;
     const 从 = await 读原负责人名(h.fromUserId);
+    const 渠道名 = await 交接渠道名(r.分).catch(() => ({}));
     await 尽力("写审计", () => recordAudit({
       user: me, action: "handover", entity: "User", entityId: h.fromUserId,
       summary: `确认接手离职成员「${从}」的交接：${r.段 || "没有转成的"}` + (r.跳过 ? `（${r.跳过}在交接期间已退回公海、换了人或结束了，没转）` : "") + (r.留别线 ? `；${留别线话(r.留别线)}` : ""),
-      detail: { 留别线: r.留别线 ?? 0, 交接: h.id, way: h.way, from: h.fromUserId, to: me.id, 发起人: h.byUserId, 客户: r.客户, 项目: r.项目, 跳过: r.跳过, ...(r.分 ? { 待办: r.分.待办.length, 计划: r.分.计划.length, 线索: r.分.线索.length, 渠道: r.分.渠道.length, 主渠道: r.分.主渠道.length, 渠道清单: r.分.渠道, 主渠道清单: r.分.主渠道 } : {}) },
+      detail: { 留别线: r.留别线 ?? 0, 交接: h.id, way: h.way, from: h.fromUserId, to: me.id, 发起人: h.byUserId, 客户: r.客户, 项目: r.项目, 跳过: r.跳过, ...(r.分 ? { 待办: r.分.待办.length, 计划: r.分.计划.length, 线索: r.分.线索.length, 渠道: r.分.渠道.length, 主渠道: r.分.主渠道.length, 渠道清单: r.分.渠道, 主渠道清单: r.分.主渠道, ...渠道名 } : {}) },
     }));
     // 随客户带走了在职同事待分配的项目：事务提交了告诉这位同事（E-339）
     if (r.同事待分配.length) await 尽力("带走待分配通知", () => 离职带走待分配通知(h.fromUserId, me.id, r.同事待分配));

@@ -25,7 +25,7 @@ import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则, 规则开着 } from "@/lib/enterprise/rules"; import { 规则名话 } from "@/lib/enterprise/rules-table";
-import { 读组织, type 组织 } from "@/lib/enterprise/org";
+import { 等确认的分错线 } from "@/lib/enterprise/objection-guard"; import { 读组织, type 组织 } from "@/lib/enterprise/org";
 import { 能改后台设置, 只看的人, 是系统管理员, 是市场角色, 是销售角色, 能管公海, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
 import { 已被分配, 已被分配之后, 待分配已被分走 } from "@/lib/enterprise/assign-stale";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -97,7 +97,7 @@ import { 认勾的客户 } from "./batch-picked";
 import { 状态说法 } from "./participation-words";
 type 结果 = { ok: true } | { ok: false; error: string };
 /** 分哪一条：老的线索表，或者企业版「新线索」= 线索阶段的项目 */
-type 目标 = { leadId: string; projectId?: undefined } | { projectId: string; leadId?: undefined };
+type 目标 = { leadId: string; projectId?: undefined } | { projectId: string; leadId?: undefined; /** 分错业务线同意后系统改派（T-0435）：商机也能分，不被「等确认」那道闸拦 */ 分错线改派?: true };
 const 目标of = (x: { leadId?: unknown; projectId?: unknown }): 目标 | null =>
   typeof x.projectId === "string" && x.projectId ? { projectId: x.projectId } : typeof x.leadId === "string" && x.leadId ? { leadId: x.leadId } : null;
 const 没开 = (): { ok: false; error: string } => ({ ok: false, error: `规则「${规则名话("线索分配", !每人限额能用())}」没开：总管理在 设置 → 组织架构 里打开` });
@@ -350,7 +350,7 @@ async function 线索公海挡(me: SessionUser, org: 组织, projectId: string):
 type 定线法 = "不改" | { 方向: 线 | null };
 
 async function 分项目给(
-  me: SessionUser, org: 组织, input: { projectId: string; toUserId: string; 标准版转?: true; line: 线 | null; kind: 线索种类; way: string; 自动?: boolean; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 用补位?: 用补位; 定线?: 定线法; 月?: string; 时段: 分配时段; 同批?: 同批勾选; 跟着?: true },
+  me: SessionUser, org: 组织, input: { projectId: string; 分错线改派?: true; toUserId: string; 标准版转?: true; line: 线 | null; kind: 线索种类; way: string; 自动?: boolean; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 用补位?: 用补位; 定线?: 定线法; 月?: string; 时段: 分配时段; 同批?: 同批勾选; 跟着?: true },
 ): Promise<分给结果> {
   const p0 = await prisma.project.findFirst({ where: { id: input.projectId }, select: { id: true, name: true, customerId: true, awaitAssignAt: true } });
   if (!p0) return { ok: false, error: 项目不在 };
@@ -384,7 +384,8 @@ async function 分项目给(
     if (input.原负责人 !== undefined && (p.ownerId || null) !== input.原负责人) return 已被分配之后(tx, p, { me, org, p });
     // 界面看到的是「待分配」、现在已不是（别人刚分好，接手人没变也算）：不覆盖，说清现在在谁名下
     if (input.原待分配 === true && !p.awaitAssignAt && !p.pooledAt) return 已被分配之后(tx, p, { me, org, p });
-    if (p.phase !== "线索") return { ok: false, error: "已经转了商机，不用再分：去「项目」里转让负责人" };
+    if (p.phase !== "线索" && !(input.分错线改派 && p.phase === "商机")) return { ok: false, error: "已经转了商机，不用再分：去「项目」里转让负责人" };
+    const 等错线 = input.分错线改派 ? null : await 等确认的分错线(tx, [p.customerId]); if (等错线) return { ok: false, error: 等错线 };
     if (p.result) return { ok: false, error: `这条新线索已经${p.result}，不用再分` };
     // 验证中不能改派（X-77）：分前看查过一次，弹框开着时可能刚进验证，事务里再查
     const 验证中 = await 验证中不能改派(tx, p.id);
@@ -441,7 +442,7 @@ async function 分项目给(
     const 改线 = 分到线 && p.bizLine && 分到线 !== p.bizLine
       && (await 项目线是推的(p, (await tx.customer.findUnique({ where: { id: p.customerId }, select: { bizLine: true } }))?.bizLine, tx)) ? 分到线 : null;
     const 改 = await tx.project.updateMany({
-      where: { id: p.id, ownerId: p.ownerId, pooledAt: p.pooledAt, awaitAssignAt: p.awaitAssignAt, phase: "线索", result: null },
+      where: { id: p.id, ownerId: p.ownerId, pooledAt: p.pooledAt, awaitAssignAt: p.awaitAssignAt, phase: p.phase, result: null },
       data: { ...换负责人(input.toUserId), pooledAt: null, ...(改方式 ? { assignMode: input.way } : {}), ...(改线 ? { bizLine: 改线 } : {}) },
     });
     if (改.count !== 1) return 已被分配;
@@ -526,7 +527,7 @@ async function 分前看(
     // 客户公海里的项目跟客户走，不单独分（M-公海-06、X-13）；线索公海（客户不在公海）照分
     // 例外：销售管理 / 总管理指定分配，客户整包出公海（P-公海-10，见 分项目给）
     if (公海客户 !== "整包" && 拦客户公海里的项目(!!p.customer.pool)) return { ok: false, error: 公海客户拦的话(公海客户) };
-    if (p.phase !== "线索") return { ok: false, error: "已经转了商机，不用再分" };
+    if (p.phase !== "线索" && !(哪条.分错线改派 && p.phase === "商机")) return { ok: false, error: "已经转了商机，不用再分" };
     if (p.result) return { ok: false, error: `这条新线索已经${p.result}，不用再分` };
     const 验证中 = await 验证中不能改派(prisma, 哪条.projectId);
     if (验证中) return { ok: false, error: 验证中 };
@@ -933,10 +934,10 @@ async function 自动分给(
  * 指定分配（接手人有值）：照建档向导的指定分配口径查接手人（接手问题，业务线不比），查持有上限；市场首次分给销售客户随行（X-18）。
  * 自动分配（接手人空）：那时再挑人（当时的候选、参与状态）。成了照常发「分给你」，多一句 附。分不出去原样回原因，项目不动（还在待分配）
  */
-export async function 定时分出去(令牌: unknown, 谁: SessionUser, projectId: string, 接手人: string | null, 附: string): Promise<{ ok: true; 接手人: string } | { ok: false; error: string }> {
+export async function 定时分出去(令牌: unknown, 谁: SessionUser, projectId: string, 接手人: string | null, 附: string, 分错线改派?: true): Promise<{ ok: true; 接手人: string } | { ok: false; error: string }> {
   if (令牌 !== 定时分配令牌) return { ok: false, error: "不对外：只给后台定时任务用" };
   const org = await 读组织();
-  const 哪条 = { projectId };
+  const 哪条 = { projectId, 分错线改派 };
   if (接手人) {
     const 看 = await 分前看(哪条, org);
     if (!看.ok) return 看;

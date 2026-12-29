@@ -43,8 +43,8 @@ function InvoiceAskCard({ projectId, 数据 }: { projectId: string; 数据: 开�
   const 开表 = () => {
     const 上 = 数据.抬头们[0];
     set错(null);
-    // 最近一条是退回的：重提时原样带回，改要改的就行（T-1513）
-    const 退 = 数据.申请们[0]?.status === "已退回" ? 数据.申请们[0] : null;
+    // 最近一条是退回的、自己撤回的：重提时原样带回，改要改的就行（T-1513、T-1618）
+    const 退 = 数据.申请们[0] && ["已退回", "已撤回"].includes(数据.申请们[0].status) ? 数据.申请们[0] : null;
     if (退) return set草({ title: 退.title, taxNo: 退.taxNo ?? "", billingInfo: 退.billingInfo ?? "", invoiceKind: 退.invoiceKind, taxRate: 退.taxRate, amount: 退.amount, currency: 退.currency, note: 退.note ?? "", payerName: 退.payerName ?? "" });
     set草({ title: 上?.name ?? "", taxNo: 上?.taxNo ?? "", billingInfo: 上?.billingInfo ?? "", invoiceKind: 上?.invoiceKind ?? "普票", taxRate: 上?.taxRate ?? null, amount: null, currency: 数据.默认币, note: "", payerName: "" });
   };

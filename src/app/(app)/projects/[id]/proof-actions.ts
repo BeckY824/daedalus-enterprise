@@ -15,6 +15,7 @@ import { 不在了 } from "@/lib/not-there";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 建发票, 改发票, 作废发票, 确认回款, 撤销回款确认, 退回凭证, 列凭证附件, 删凭证附件, type 凭证挂在 } from "@/lib/project/proof-db";
+import { 记手续费 } from "@/lib/project/bank-fee-db";
 import { 作废要原因话, 撤销要原因话, 退回要原因话, 撤销原因上限 } from "@/lib/project/proof-rules";
 
 function 刷新(projectId: string) {
@@ -62,6 +63,16 @@ export async function 确认回款Action(paymentId: string, 无凭证选?: strin
     const r = await 确认回款(me, paymentId, new Date(), 无凭证选, 看到的);
     if (r.ok) 刷新(r.projectId);
     return r.ok ? { ok: true as const, 变了: r.变了 } : r;
+  } catch (e) { return 不在了(e); }
+}
+
+/** 外币到账的银行手续费；金额 null = 清掉，看到的 = 打开时记着的数 */
+export async function 记手续费Action(paymentId: string, 金额: number | null, 看到的: number | null) {
+  try {
+    const me = await requireUser();
+    const r = await 记手续费(me, paymentId, 金额, 看到的);
+    if (r.ok) 刷新(r.projectId);
+    return r.ok ? { ok: true as const } : r;
   } catch (e) { return 不在了(e); }
 }
 

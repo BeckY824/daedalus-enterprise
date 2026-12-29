@@ -10,6 +10,8 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 客户显名, 显名列 } from "./customer-title";
 import { 公海名打码 } from "./phone-mask";
+import { 名字打码器 } from "./name-mask";
+import { 名字号打码 } from "@/lib/name-phone";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "./org";
 import type { 组织 } from "./org-core";
@@ -21,6 +23,13 @@ type Db = Prisma.TransactionClient | typeof prisma;
 
 /** 话里点了名的那位客户（拦话出口按看的人打码用） */
 export type 点名 = { 字?: string; 编号?: string };
+
+/** 拦话是给正在操作的人看的：名字里带号码、他又不该看到这位客户的号，就打码（T-1343）。名字里没有号码的不多查；认不出是谁按打码给；在事务里不查是谁（会等主连接、卡住写入），一律打码 */
+async function 按看的人打名(名: string, 客户id: string, 事务里: boolean): Promise<string> {
+  const 打过 = 名字号打码(名);
+  if (打过 === 名 || 事务里) return 打过;
+  try { return (await 名字打码器()).名(名, 客户id); } catch { return 打过; }
+}
 
 /** 这批客户里和接手人不同线的；放行 = null。点名第一个问题的话 */
 /**
@@ -45,7 +54,11 @@ export async function 客户跨线问题(userId: string, customerIds: readonly s
     const 按方向 = 方向线 !== undefined && !c.pool && 本标 !== "内贸" && 本标 !== "外贸" && 本标 !== "暂不分配" && (占位 || (是市场角色(o, c.salesOwnerId) && !是销售角色(o, c.salesOwnerId)));
     const 话 = 同线话(按方向 ? 方向线 : 对象的线({ bizLine: 本标, ownerId: c.salesOwnerId, 在公海: !!c.pool, 公海前负责人们: c.ownerLogs.map((l) => l.fromOwnerId) }, o), 接, "客户");
     if (!话) continue;
-    if (第一话 === null) { 第一话 = 话; 第一名 = 公海名打码(客户显名(c), !!c.pool); if (点名) Object.assign(点名, { 字: 第一名, 编号: c.id }); }
+    if (第一话 === null) {
+      第一话 = 话; 第一名 = 公海名打码(客户显名(c), !!c.pool);
+      if (点名) Object.assign(点名, { 字: 第一名, 编号: c.id }); // 调的人自己按看的人打码
+      else 第一名 = await 按看的人打名(第一名, c.id, db !== prisma);
+    }
     不符++;
   }
   return 第一话 === null ? null : 批不符话(第一名, 第一话, 不符, 行们.length > 1 || customerIds.length > 1);

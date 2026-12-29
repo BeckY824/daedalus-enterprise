@@ -7,13 +7,23 @@
  * 不是企业版一律不拦。
  */
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
+import { 分错线拦话 } from "./line-fix-core";
 import { 企业版 } from "./switch";
 import { 合并异议类, 未落地状态们, 未裁定拦话, 异议待手工退回, 异议已退回 } from "./objection-core";
 import { 读组织, type 组织 } from "./org";
 import { 系统管理员们 } from "./tri-state-people";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 
-type 读 = Pick<Prisma.TransactionClient, "entTransferObjection">;
+type 读 = Pick<Prisma.TransactionClient, "entTransferObjection" | "entLineFix">;
+
+/** 报了分错业务线、还在等市场管理确认的（T-0435）：和待裁定的异议一样拦换人、合并、放回，超时也停着。处理中（正由系统改派）也算，同意那一次自己带放行 */
+const 没办完的线 = () => ({ OR: [{ status: "待确认" }, { status: "处理中" }] });
+/** 这几位里有没有报了分错业务线还没办完的；有 → 拦话。放回公海、分配、自动收回各处问这里（转让、合并走下面两道，一并带上） */
+export async function 等确认的分错线(db: Pick<Prisma.TransactionClient, "entLineFix">, customerIds: readonly string[]): Promise<string | null> {
+  if (!企业版()) return null;
+  for (const 段 of 分片([...new Set(customerIds)])) if (await db.entLineFix.findFirst({ where: { ...没办完的线(), customerId: { in: 段 } }, select: { id: true } })) return 分错线拦话;
+  return null;
+}
 
 /** 这几位客户里有没有挂着没裁定的异议（客户或其名下项目的都算）；有 → 拦话，没有 null */
 /** 「待裁定」那几个状态的 OR 条件（状态数组很短，不走 in:，也不占 in 的基线） */
@@ -26,17 +36,20 @@ export async function 客户有未裁定异议(db: 读, customerIds: readonly st
     const 行 = await db.entTransferObjection.findFirst({ where: { customerId: { in: 段 }, AND: [未落地条件()] }, select: { kind: true } });
     if (行) return 未裁定拦话(动作, 行.kind);
   }
-  return null;
+  return 等确认的分错线(db, customerIds);
 }
 
 export type 待裁定行 = { projectId: string | null; kind: string; customerId: string; toOwnerId: string; createdAt: Date; submittedAt?: Date | null };
 
 /** 一次读全部「待裁定」的异议行（超时转扫描开头读一遍、内存匹配，不用每个项目各查一次） */
 export async function 读全部待裁定行(db: 读): Promise<待裁定行[]> {
-  return db.entTransferObjection.findMany({
+  const 异议 = await db.entTransferObjection.findMany({
     where: 未落地条件(),
     select: { projectId: true, kind: true, customerId: true, toOwnerId: true, createdAt: true, submittedAt: true },
   });
+  // 分错业务线等确认的：当成「客户」那一类，负责人还是提交的那位才停他的钟
+  const 线 = await db.entLineFix.findMany({ where: 没办完的线(), select: { customerId: true, byUserId: true, createdAt: true } });
+  return [...异议, ...线.map((r) => ({ projectId: null, kind: "客户", customerId: r.customerId, toOwnerId: r.byUserId, createdAt: r.createdAt, submittedAt: r.createdAt }))];
 }
 
 /** 内存匹配：这个项目被哪几行待裁定的异议挡着（项目自己的，或所在客户的客户异议且项目就在那次转让的接手人手里） */
@@ -55,7 +68,7 @@ export async function 项目有未裁定异议(db: 读, 项目们: readonly { id
     ...(await 分段查([...new Set(项目们.map((p) => p.customerId))], (段) => db.entTransferObjection.findMany({ where: { kind: "客户", customerId: { in: 段 }, AND: [未落地条件()] }, select: 选 }))),
   ];
   const 挡 = 项目们.flatMap((p) => 挡着项目的异议(行们, p));
-  return 挡.length ? 未裁定拦话(动作, 挡.find((r) => r.kind === 合并异议类)?.kind) : null;
+  return 挡.length ? 未裁定拦话(动作, 挡.find((r) => r.kind === 合并异议类)?.kind) : 等确认的分错线(db, 项目们.map((p) => p.customerId));
 }
 
 type 写 = Pick<Prisma.TransactionClient, "entTransferObjection">;

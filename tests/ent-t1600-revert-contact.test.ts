@@ -40,7 +40,7 @@ async function 撤后留下(id: string, 原因: string) {
   const r = await 撤回一批(id, 我);
   expect(r).toMatchObject({ 完了: true, 删掉: 0, 留下数: 2 });
   expect(r.留下.find((x) => x.实体 === "contact")?.原因).toBe(原因);
-  expect(r.留下.find((x) => x.实体 === "customer")?.原因).toContain("名下已经有这一批以外的");
+  expect(r.留下.find((x) => x.实体 === "customer")?.原因).toContain("名下还有没撤掉的");
   expect(await prisma.customer.count({ where: { name: 甲名 } })).toBe(1);
   return 王();
 }

@@ -3,7 +3,7 @@
  * 客户详情「保存并推进」（T-0917）：先存字段再推进，存成了推没成要说清「已保存，没推进：原因」；
  * 填不了的项去别处补完，回来框自己再打开（已填的在 必填草稿 里）。推进条件、权限、校验都不在这里，照旧在原来的 action 里判
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { 滚法 } from "@/lib/reduced-motion";
 import { 有弹层 } from "@/lib/swap-guard";
 
@@ -94,4 +94,27 @@ export function 补填首焦点(el: HTMLElement | null) {
     }
     el.querySelector<HTMLElement>("[data-required] input:not([disabled]), [data-required] textarea:not([disabled]), button:not([disabled])")?.focus({ preventScroll: true });
   });
+}
+
+/**
+ * 人已在客户页时，框里「去客户页补联系方式」链到的就是这一页：点了没反应，框还盖着联系人的保存钮（T-1635）。
+ * 换成收框、滚到那位联系人的编辑钮，补完框自己再打开（去补）。带修饰键点（新标签页打开）照旧走链接。
+ * 要挂在捕获阶段：Next 的 Link 在自己的 onClick 里就跳了，冒泡到外层再拦已经晚（会切到客户的默认项目，框里填的字也丢）
+ */
+export function 点的是补联系方式(e: MouseEvent): boolean {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !(e.target as Element).closest("a[data-contact-fix]")) return false;
+  e.preventDefault();
+  return true;
+}
+/** 按编号找那一位。客户页只先露几位：收着就先展开再找；还找不到停在「展开其余」，不拿别人的编辑钮顶替（号码会补错人） */
+export function 滚到联系人(id?: string | null) {
+  const 那位 = () => [...document.querySelectorAll<HTMLElement>("[data-contact]")].find((x) => !!id && x.dataset.contact === id)?.querySelector<HTMLElement>(".rec-contact-edit") ?? null;
+  const 其余 = document.querySelector<HTMLElement>(".rec-contact-rest-btn");
+  if (!那位() && 其余?.getAttribute("aria-expanded") === "false") 其余.click();
+  // 等框收掉、展开的那几位画出来
+  window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+    const 钮 = 那位() ?? 其余;
+    钮?.scrollIntoView({ block: "center", behavior: 滚法() });
+    钮?.focus({ preventScroll: true });
+  }));
 }

@@ -82,7 +82,7 @@ beforeAll(async () => {
     /* D5：画像、附件、回款、提成、组员、无名联系人一起摆；x 盖 p，能改 = 能不能改项目 */
     window.__d5=(x,能改=true)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,画像,项目附件:{合同:0,方案:0,验收报告:0,其它:0,只读:!能改},沟通附件:[],...x}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
     window.__加载=()=>root.render(<CustomerLoading/>);
-    window.__找不到=()=>root.render(包(<StatePage 标题="没有找到这条记录" 说明="这条记录可能已删除、暂不可见，或链接中的编号不正确。回客户列表按名字搜一下。" 动作={{label:'回客户列表',href:'/customers'}}/>));
+    window.__找不到=()=>root.render(包(<StatePage 标题="没有找到这条记录" 说明="这条记录可能已转给别人、已删除，或链接中的编号不正确。回客户列表按名字搜一下。" 动作={{label:'回客户列表',href:'/customers'}}/>));
     window.__shell=(fab,x)=>root.render(包(<div className={fab?'shell has-ai-fab':'shell'}><nav className='rail' aria-label='主导航'/><ProjectRoster data={名单}/><main className='main app-content' style={{padding:'22px 26px'}}><div style={{maxWidth:1720,margin:'0 auto'}}>{x?<ProjectDetail {...详情(true).props} p={{...详情(true).props.p,...x}}/>:详情(true)}</div></main></div>));
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();

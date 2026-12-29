@@ -351,6 +351,19 @@ describe("设置页：选真实项目试算、存之前数会固定几个", () =
     expect(await 以(财务, () => 存提成公式(财务, { [甲.id]: { 公式: 底加溢(), 看到的: { 版本: null, 口径: "底价" } } }, 时(5)))).toMatchObject({ 补固定: [{ projectId: pid, 合计: 8900 }] });
     expect(await 以(财务, () => 读公式试算(财务, 甲.id, 不用底()))).toMatchObject({ 会固定: { 当场: false, 条数: 0 } });
   });
+  it("公式早配好、单子缺底价没固定：换成不用底价的公式，保存前说会固定 1 个、存完就固定；原公式算得出的那单不动（T-1633）", async () => {
+    await 选公式(底加溢());
+    const 一 = await 项();
+    const { id: 二 } = await prisma.project.create({ data: { name: "编造订单二", customerId: 客户id, ownerId: 甲.id, creatorId: 甲.id, phase: "订单", node: "生产备货", amount: 一.amount, currency: 一.currency, contractAmount: 一.contractAmount, contractCurrency: 一.contractCurrency, settleAmount: 一.settleAmount, settleCurrency: 一.settleCurrency, settleStatus: "已确认", settleConfirmedAt: 时(0) } });
+    await 改项({ settleStatus: "已确认", settleConfirmedAt: 时(0) });
+    await prisma.entCommission.create({ data: { projectId: 二, updatedById: 甲.id } }); // 没填底价
+    const r = await 以(财务, () => 读公式试算(财务, 甲.id, 不用底()));
+    expect(r).toMatchObject({ 会固定: { 当场: true, 条数: 1 } });
+    const 存 = await 以(财务, () => 存提成公式(财务, { [甲.id]: { 公式: 不用底(), 看到的: { 版本: 1, 口径: "公式" } } }, 时(5)));
+    expect(存).toMatchObject({ ok: true, 补固定: [{ projectId: 二 }] });
+    expect((await 行(二)).fixedAt).not.toBeNull();
+    expect((await 行()).fixedAt).toBeNull();
+  });
   it("销售、销售管理不给；切换视图不给；「每人选」没开不给；公式不对回那句话", async () => {
     for (const u of [甲, 销管]) expect(await 以(u, () => 读公式试算(u, 甲.id)), u.name).toEqual({ ok: false, error: "没有权限改提成公式" });
     mocks.视图 = true;

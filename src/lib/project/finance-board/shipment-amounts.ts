@@ -19,7 +19,7 @@ export type 放行数 = {
   提示: string | null;
   /** 改合同在新币种上加的款还欠多少，不影响款齐，照 话 写给财务看 */
   追加款欠: { 币种: string; 金额: number; 话: string }[];
-  按币: { 币种: string; 合同总额: number | null; 已收: number; 发货前应收: number | null; 还差: number | null }[];
+  按币: { 币种: string; 合同总额: number | null; 已收: number; 发货前应收: number | null; 还差: number | null; /** 财务记的银行手续费，补掉了多少还差；有才带 */ 手续费?: number }[];
 };
 
 /** 放行时摆的数，只从 stage-view-db 的 付款情况 取。看不了 = null */
@@ -56,6 +56,6 @@ function 摆(r: NonNullable<Awaited<ReturnType<typeof 付款情况>>>, 平台单
     不自动判: 齐 === null ? 原因 : null,
     提示: r.提示,
     追加款欠: r.追加款欠,
-    按币: r.按币.map((x) => ({ 币种: x.币种, 合同总额: x.合同总额, 已收: x.已收, 发货前应收: x.发货前?.应收 ?? null, 还差: x.发货前?.还差 ?? null })),
+    按币: r.按币.map((x) => ({ 币种: x.币种, 合同总额: x.合同总额, 已收: x.已收, 发货前应收: x.发货前?.应收 ?? null, 还差: x.发货前?.还差 ?? null, ...(x.手续费 ? { 手续费: x.手续费 } : {}) })),
   };
 }

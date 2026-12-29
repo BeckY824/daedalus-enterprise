@@ -32,6 +32,7 @@ import { 恢复回收站 } from "@/app/(app)/settings/trash-actions";
 import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 批分两次交话, 留别线话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 无负责人占位邮箱 } from "@/lib/pool";
+import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -305,5 +306,22 @@ describe("存量跨线客户：日常编辑、保存没改负责人的表单不�
     expect(改).toMatchObject({ ok: true });
     const 同 = await 以(系统, () => patchCustomer(c, "salesOwnerId", 外丙.id));
     expect(同).toMatchObject({ ok: true });
+  });
+});
+
+describe("拦话里点了名的客户，名字带号码时按看的人打码（T-1343）", () => {
+  it("教练看到打过码的；系统管理员看到原样；名字没号码的不变", async () => {
+    const 教练 = await 造人("coach", "SALES", "coach", null);
+    const 带号 = await 客户(内甲.id, "内贸"), 没号 = await 客户(内甲.id, "内贸");
+    await prisma.customer.update({ where: { id: 带号 }, data: { name: "编造公司13900001234" } });
+    const 话 = (u: 人, id: string) => 以(u, () => 客户跨线问题(外丙.id, [id]));
+    expect(await 话(系统, 带号)).toContain("编造公司13900001234");
+    const 教练的 = await 话(教练, 带号);
+    expect(教练的).toContain("编造公司");
+    expect(教练的).not.toContain("13900001234");
+    expect(await 话(教练, 没号)).toBe(await 话(系统, 没号));
+    // 事务里（占着主连接）：不去查是谁，直接打码；真去查会等到取连接超时
+    const 事务里 = await 以(教练, () => prisma.$transaction((tx) => 客户跨线问题(外丙.id, [带号], tx), { timeout: 3000 }));
+    expect(事务里).toBe(教练的);
   });
 });

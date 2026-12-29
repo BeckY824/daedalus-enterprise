@@ -49,6 +49,14 @@ describe("日志范围of", () => {
     expect(日志范围of({ id: "不认识" }, org, false)).toBeNull();
     expect(日志范围of({ id: "销管" }, null, false)).toBeNull();
   });
+  it.each(["sales_mgr,coach", "sales_mgr,sales,coach", "sales_mgr,admin"])("销管兼看得到全部的角色（%s）：还是自己 + 下属，不多不少", (bizRole) => {
+    const 兼 = 建组织(
+      ["兼", "下属", "孙", "别组"].map((id) => ({ id, role: "SALES", active: true })),
+      [m("兼", bizRole), m("下属", "sales", "兼"), m("孙", "sales", "下属"), m("别组", "sales")],
+      [],
+    );
+    expect((日志范围of({ id: "兼" }, 兼, false) as { 人们: string[] }).人们.sort()).toEqual(["下属", "兼", "孙"].sort());
+  });
 });
 
 describe("读操作日志 / 读必填拦截记录", () => {

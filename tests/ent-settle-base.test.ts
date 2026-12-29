@@ -325,6 +325,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/finance-board/cancel-revert.ts": "取消改回（T-1290）：确认过的到账减退款算净收款是不是 0，读的是回款表、退款表，不是项目金额",
     "src/lib/project/finance-board/invoice-room.ts": "开票申请上的「合同还能开」（T-1390）：合同列先过 改写合同列，再交给发票卡那套 开票分母含算法 算可开票金额，不自己取数",
     "src/lib/project/recon-red.ts": "误中：发票表的 amount，只用来认哪几张红字原票已作废（T-1396）",
+    "src/lib/project/finance-board/ship-due.ts": "发货起算的应收日（T-1637）：读到账冲抵表的 amount，只判这一段到齐没有，不是项目金额",
     "src/lib/project/finance-board/stage-db.ts": "付款阶段（T-1056）：读回款表这一笔的金额（改冲抵），不是项目金额，不展示合同金额",
   };
   const 命中 = /contractAmount|_sum: ?\{ ?(amount|contractAmount)|\bamount: true/;

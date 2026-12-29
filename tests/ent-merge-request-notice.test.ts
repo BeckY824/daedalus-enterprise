@@ -111,7 +111,11 @@ describe("七种通知：谁收、怎么说", () => {
     expect(丁收).toHaveLength(1);
     expect(丁收[0].title).toContain("撤回了合并");
     expect(丁收[0].body).toMatch(/^你的项目「.+」回到客户「.+」$/);
-    expect((await 收到(丙)).map((n) => n.title)).toEqual([丁收[0].title]);
+    // 链接给 TA 打得开的那家：拆回来的（丙当初同意并掉的）优先，不是留下的那家
+    const 丙收 = await 收到(丙);
+    expect(丙收).toHaveLength(1);
+    expect(丙收[0].title).toContain("撤回了合并");
+    expect(丙收[0].link).toBe(`/customers/${单.fromId}`);
   });
 
   it("收到申请 → 有人同意 → 已合并：每位同意人收到申请（写明身份、到期），发起人收同意进度，合并后人人一条；都链合并申请页、不带号码", async () => {
