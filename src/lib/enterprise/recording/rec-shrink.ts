@@ -1,6 +1,6 @@
 /**
  * 沟通录音转写成了以后压小（T-0519 单 2c）：16k（电话录音 8k 的照旧）单声道 AAC，≤24 kbps。点评录音不碰。
- * 转写钟（coach-rec-jobs.ts）每 5 秒拍一下，一次只压一条；有录音在排队转写、在整理就让路，压到一半来了新的要转也停下。
+ * 转写钟（rec-jobs.ts）每 5 秒拍一下，一次只压一条；有录音在排队转写、在整理就让路，压到一半来了新的要转也停下。
  *
  * 目录里的三个名字（都和 asr.* 错开）：
  *   asr-s.part  正在压的半截；开工先删、出错就删
@@ -18,10 +18,10 @@ import path from "node:path";
 import { Prisma } from "@/generated/prisma";
 import { defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
-import { 探, 读时长, ffmpeg自检 } from "./asr/ffmpeg";
-import { 开着的用途 } from "./coach-rec-db";
-import { 用途条件, 磁盘至少剩字节 } from "./coach-rec";
-import { 录音根, 录音目录, 认录音文件, 删录音文件, 写盘同步目录, 磁盘剩字节, 压缩件名 } from "./coach-rec-store";
+import { 探, 读时长, ffmpeg自检 } from "../asr/ffmpeg";
+import { 开着的用途 } from "./rec-db";
+import { 用途条件, 磁盘至少剩字节 } from "./rec";
+import { 录音根, 录音目录, 认录音文件, 删录音文件, 写盘同步目录, 磁盘剩字节, 压缩件名 } from "./rec-store";
 
 const 半截名 = "asr-s.part";
 const 记账名 = "asr-s.json";

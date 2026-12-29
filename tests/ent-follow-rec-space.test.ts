@@ -34,8 +34,8 @@ vi.mock("@/lib/enterprise/asr/ffmpeg", async (原) => ({ ...(await 原<object>()
 vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
 
 const 盘 = vi.hoisted(() => ({ 总: 0, 每条: new Map<string, number>(), 剩: 0 as number | null, 真量: false, 量过: 0 }));
-vi.mock("@/lib/enterprise/coach-rec-store", async (原) => {
-  const 真 = await 原<typeof import("@/lib/enterprise/coach-rec-store")>();
+vi.mock("@/lib/enterprise/recording/rec-store", async (原) => {
+  const 真 = await 原<typeof import("@/lib/enterprise/recording/rec-store")>();
   return { ...真, 磁盘剩字节: async () => 盘.剩, 目录字节: async (d: string) => (盘.量过++, 盘.真量 ? 真.目录字节(d) : d === 真.录音根() ? 盘.总 : 盘.每条.get(path.basename(d)) ?? 0) };
 });
 
@@ -43,14 +43,14 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { resetAiQuota } from "@/lib/ai-quota";
-import { 录音点评开关键, 开始录音, 接着录, 收一片, 读存储情况, 忘掉存储情况 } from "@/lib/enterprise/coach-rec-db";
-import { 存储满了话 } from "@/lib/enterprise/coach-rec";
-import { 不让新录话 } from "@/lib/enterprise/coach-rec-storage";
+import { 录音点评开关键, 开始录音, 接着录, 收一片, 读存储情况, 忘掉存储情况 } from "@/lib/enterprise/recording/rec-db";
+import { 存储满了话 } from "@/lib/enterprise/recording/rec";
+import { 不让新录话 } from "@/lib/enterprise/recording/rec-storage";
 import { 沟通录音开关键 } from "@/lib/enterprise/follow-rec";
 import { 沟通音频保留天键 } from "@/lib/enterprise/follow-rec-keep";
 import { 贴纪要整理 } from "@/lib/enterprise/follow-rec-paste";
-import { 清理一轮 } from "@/lib/enterprise/coach-rec-housekeep";
-import { 录音根, 录音目录 } from "@/lib/enterprise/coach-rec-store";
+import { 清理一轮 } from "@/lib/enterprise/recording/rec-housekeep";
+import { 录音根, 录音目录 } from "@/lib/enterprise/recording/rec-store";
 
 const 天 = 86_400_000;
 const 定钟 = 20_000 * 天;

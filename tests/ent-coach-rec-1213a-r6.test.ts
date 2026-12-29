@@ -47,12 +47,12 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";
-import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
+import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
-import { 录音根, 录音目录, 写片, 片读超时 } from "@/lib/enterprise/coach-rec-store";
+import { 录音根, 录音目录, 写片, 片读超时 } from "@/lib/enterprise/recording/rec-store";
 import { 占片位, 还片位 } from "@/app/api/coach-rec/common";
-import { 签取文件地址 } from "@/lib/enterprise/coach-rec-sign";
-import { 片上限字节, 文件上限字节 } from "@/lib/enterprise/coach-rec";
+import { 签取文件地址 } from "@/lib/enterprise/recording/rec-sign";
+import { 片上限字节, 文件上限字节 } from "@/lib/enterprise/recording/rec";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";
 import { PUT as 传片 } from "@/app/api/coach-rec/[id]/chunk/[seg]/[seq]/route";
 import { POST as 传完 } from "@/app/api/coach-rec/[id]/finish/route";
@@ -245,7 +245,7 @@ describe("1213A 第六轮：服务端说了算", () => {
 
   it("竞态：丢掉这段写库的条件带上号（判完之后、写库之前别的一次接手换了号 → 命中 0 行 → 409，不退回待提交、也不删片）", async () => {
     // 竞态窗口在「判号」与「写库」两行代码之间，行为上无法稳定复现：直接钉源码条件（号换了 → updateMany 命中 0 行 → 409 刷新）
-    const 源 = fs.readFileSync("src/lib/enterprise/coach-rec-db.ts", "utf8");
+    const 源 = fs.readFileSync("src/lib/enterprise/recording/rec-db.ts", "utf8");
     expect(源).toMatch(/updateMany\(\{ where: \{ id: r\.id, status: "上传中", deletedAt: null, segCount: r\.segCount, recToken: r\.recToken \}/);
   });
 

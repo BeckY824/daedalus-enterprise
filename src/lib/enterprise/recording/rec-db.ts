@@ -1,39 +1,39 @@
 /**
- * 企业版录音点评 · 录音的读写库 + 落盘（11-22，录音点评 PR2：录音存储与上传）。判定全在 coach-rec.ts，文件在 coach-rec-store.ts。
+ * 企业版录音点评 · 录音的读写库 + 落盘（11-22，录音点评 PR2：录音存储与上传）。判定全在 rec.ts，文件在 rec-store.ts。
  *
  * - 开关：录音点评开着()——Setting「enterprise.coachRec.on」存 JSON true 才算开，默认关。关着时接口全拒（404）、页面和现在一样。
  *   设置页「语音转文字」那块在 PR4 才有；PR2 合进 main 后随别的修复上 c2，入口也不出。
  * - 写只走 主题写()（lib/team-scope.ts 主题表 含 EntCoachRecording）：销售教练是只读角色，也要能传录音；切换视图照样拦。
- * - 读：项目用 defaultClient 取（不过限定、不滤回收站，冻结要看 deletedAt），每个入口先判（coach-rec.ts）。
+ * - 读：项目用 defaultClient 取（不过限定、不滤回收站，冻结要看 deletedAt），每个入口先判（rec.ts）。
  * - 留痕：开始、传完、放弃各一条；文件名里的号码在留痕里一律打码（文件名打码，连号码带日期的长串也认）。
  * - 传完同时只许一个（PR2 审查必修 1）：库里占位（上传中的行 endedAt 记上占位时刻，跨进程）+ 进程内按录音编号的锁；
  *   第二个请求不再拼一遍，直接回现状（拼好了回待提交，别的进程还在拼回 409「正在合成」）。占位期间不收新片。
  * - 不是沟通记录：不碰三态、冷项目、额度、下一步计划、节点（同主题，P-教练-10）。
- * - PR4（11-22）：提交整理 / 重试整理（待提交 / 整理失败 → 转写中，转写钟在 coach-rec-jobs.ts）；录音可用 = 开关 + 密钥 + ffmpeg 自检；
+ * - PR4（11-22）：提交整理 / 重试整理（待提交 / 整理失败 → 转写中，转写钟在 rec-jobs.ts）；录音可用 = 开关 + 密钥 + ffmpeg 自检；
  *   删掉文件以后记 audioPurgedAt；传完占位被别的请求接手时，原来那个请求不再删目录（重读一遍，真放弃了才删）。
  */
-import { prisma, defaultClient } from "@/lib/prisma"; import { 页面停用清理 } from "./coach-rec-keep-old";
+import { prisma, defaultClient } from "@/lib/prisma"; import { 页面停用清理 } from "./rec-keep-old";
 import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { getSetting } from "@/lib/settings";
-import { 企业版 } from "./switch";
+import { 企业版 } from "../switch";
 import { 系统 } from "@/lib/project/timeout";
-import { 读组织 } from "./org";
-import { 权限项目选, type 谁 } from "./permissions";
-import { 文件名打码, 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了 } from "./notice-mask";
-import { 正在切换视图 } from "./view-as"; import { 收掉到期提醒 } from "./coach-rec-notice";
-import { 项目给看档 } from "./pool-line-scope";
+import { 读组织 } from "../org";
+import { 权限项目选, type 谁 } from "../permissions";
+import { 文件名打码, 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了 } from "../notice-mask";
+import { 正在切换视图 } from "../view-as"; import { 收掉到期提醒 } from "./rec-notice";
+import { 项目给看档 } from "../pool-line-scope";
 import {
   不能开始话, 不能传片话, 能看录音进度, 不能放弃话, 能听原声, 给人看的文件名, 给人看的文字, 规整文件名, 开始输入问题, 片们问题,
   认录音格式, 片上限字节, 文件上限字节, 每人未完成上限, 草稿状态, 是录音格式, 是录音编号, 拼合占位毫秒,
   能补段, 认打断, 读打断们, 认令牌, type 打断,
-  type 录音状态, type 录音来源, 是停录因, 停录因, 草稿到期给人看, 坏段话, 自动删头, 自动删话, 收片磁盘至少剩字节, 没发出条件 } from "./coach-rec";
-import { 录音目录, 写片, 已收片, 删片, 删段片, 拼段, 段文件, 片段格式, 删录音文件, 读段令牌, 写段令牌, 片超限, 片读超时 } from "./coach-rec-store";
-import { 读磁盘剩, 不让新录话 } from "./coach-rec-storage"; export { 读存储情况, 忘掉存储情况, type 存储情况 } from "./coach-rec-storage"; // 容量闸（T-0519 拆出去）
-import { 没声音话 } from "./coach-rec-sound";
+  type 录音状态, type 录音来源, 是停录因, 停录因, 草稿到期给人看, 坏段话, 自动删头, 自动删话, 收片磁盘至少剩字节, 没发出条件 } from "./rec";
+import { 录音目录, 写片, 已收片, 删片, 删段片, 拼段, 段文件, 片段格式, 删录音文件, 读段令牌, 写段令牌, 片超限, 片读超时 } from "./rec-store";
+import { 读磁盘剩, 不让新录话 } from "./rec-storage"; export { 读存储情况, 忘掉存储情况, type 存储情况 } from "./rec-storage"; // 容量闸（T-0519 拆出去）
+import { 没声音话 } from "./rec-sound";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
-import { 选通道 } from "./asr/channel";
-import { 主题标题上限, 主题内容上限, type 主题项目 } from "./coach-topic";
+import { 选通道 } from "../asr/channel";
+import { 主题标题上限, 主题内容上限, type 主题项目 } from "../coach-topic";
 
 /** 存草稿：主题、要点都能空（下次接着写），不超上限 */
 function 草稿输入问题(x: { title?: unknown; body?: unknown }): string | null {
@@ -42,7 +42,7 @@ function 草稿输入问题(x: { title?: unknown; body?: unknown }): string | nu
   if (String(x.body ?? "").trim().length > 主题内容上限) return `要点最多 ${主题内容上限} 字`;
   return null;
 }
-import { ffmpeg自检 } from "./asr/ffmpeg"; import { 本人删收着的 } from "./coach-rec-restore"; import { 不能录沟通话, 沟通录音开着, 沟通录音没开放话 } from "./follow-rec"; import { 是已存沟通录音, 看已存录音, 删已存录音, type 已存录音给界面 } from "./follow-rec-saved";
+import { ffmpeg自检 } from "../asr/ffmpeg"; import { 本人删收着的 } from "./rec-restore"; import { 不能录沟通话, 沟通录音开着, 沟通录音没开放话 } from "../follow-rec"; import { 是已存沟通录音, 看已存录音, 删已存录音, type 已存录音给界面 } from "../follow-rec-saved";
 
 /** 开关的 Setting 键（PR4 设置页「语音转文字」拨的就是它；没有这一行 = 关） */
 export const 录音点评开关键 = "enterprise.coachRec.on";
@@ -411,7 +411,7 @@ async function 拼合一条(me: 人, r: 录音库行, p: { name: string }, 打�
 
 /** 第 从段…段数 段（各段自己的格式）时长加到 基 上；有一段读不出 = null；ffmpeg 不可用 = undefined（不动库里的） */
 async function 各段时长(r: 录音库行, 起: { 从段: number; 基: number }, 段数: number): Promise<number | null | undefined> {
-  const { ffmpeg自检, 读时长 } = await import("./asr/ffmpeg");
+  const { ffmpeg自检, 读时长 } = await import("../asr/ffmpeg");
   if (!(await ffmpeg自检()).ok) return undefined;
   let 合 = 起.基;
   for (let s = 起.从段; s <= 段数; s++) {
@@ -508,7 +508,7 @@ export async function 录音进度(me: 人, id: unknown): Promise<结果<{ 录�
 }
 
 /**
- * 提交整理（POST :id/submit，PR4）：只有录的人；待提交 → 转写中（排队，转写钟 coach-rec-jobs.ts 接着做）。
+ * 提交整理（POST :id/submit，PR4）：只有录的人；待提交 → 转写中（排队，转写钟 rec-jobs.ts 接着做）。
  * 还要录音点评能用（开关 + 密钥 + ffmpeg），而且现在仍能对这个项目发主题（开始以后丢了权限、项目进了公海的不能交）。
  * 已经交过（转写中、整理中）的当成功回现状（两个窗口、连点）
  */

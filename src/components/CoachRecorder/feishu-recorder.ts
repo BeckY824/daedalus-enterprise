@@ -9,7 +9,7 @@
  * 中途坏了（停的时候没给文件、readFile 失败、超时没回、录着出错）：这一页记下「原生录坏了」，之后 准备飞书录音 一律回 null、改走网页录，不再反复试原生（PR3 审查）。
  * 产品代码不带桩：测试在页面里注入假的 window.tt / window.h5sdk。
  */
-import type { 打断原因 } from "@/lib/enterprise/coach-rec";
+import type { 打断原因 } from "@/lib/enterprise/recording/rec";
 
 export const 飞书SDK地址 = "https://lf-scm-cn.feishucdn.com/lark/op/h5-js-sdk-1.5.44.js";
 /** 安卓 wav 16k 单声道约 32KB/秒（判网络慢用） */

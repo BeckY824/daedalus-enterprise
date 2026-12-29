@@ -13,7 +13,7 @@ import { 组织范围of } from "@/lib/enterprise/visibility";
 import { 能看提成 } from "@/lib/project/commission-db";
 import { 发起身份of } from "@/lib/enterprise/coach-topic";
 import { 去教练 } from "@/lib/enterprise/coach-union-phone";
-import { 要打码, 给人看的文件名, 给人看的文字 } from "@/lib/enterprise/coach-rec";
+import { 要打码, 给人看的文件名, 给人看的文字 } from "@/lib/enterprise/recording/rec";
 
 process.env.CRM_ENTERPRISE = "1";
 const 成 = (userId: string, bizRole: string, managerId: string | null = null) => ({ userId, deptId: null, bizRole, line: null, managerId, dottedManagerId: null });

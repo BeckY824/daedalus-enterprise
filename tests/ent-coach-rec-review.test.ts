@@ -1,5 +1,5 @@
 /**
- * 录音点评 PR5（11-22）：AI 整理（coach-rec-summary.ts、coach-rec-jobs.ts 整理一轮）、确认发出 / 稍后再发 / 重新整理、沟通卡上的录音点评。
+ * 录音点评 PR5（11-22）：AI 整理（rec-summary.ts、rec-jobs.ts 整理一轮）、确认发出 / 稍后再发 / 重新整理、沟通卡上的录音点评。
  *   - 整理：整理中 → 待确认（主题、要点）+「整理好了」通知（链接带 crec）+ 用量 coachSum；不到 50 字不调模型、提示没听清；模型出错 → 整理失败、转写留着
  *   - 三段 / 四段：多人且整段交的才要「对方的回应」，切段的不要
  *   - 重试整理：转写在的只再整理（不再转写）；待确认也能按转写重新整理；没转写的照旧从头转写
@@ -44,11 +44,11 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { resetAiQuota } from "@/lib/ai-quota";
-import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
+import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 读项目主题, 复盘主题of } from "@/lib/enterprise/coach-topic-db";
-import { 录音根 } from "@/lib/enterprise/coach-rec-store";
-import { 整理一轮, 清转写内存, 整理写失败等毫秒 } from "@/lib/enterprise/coach-rec-jobs";
-import { 正文字数, 认整理结果, 整理提示词, 要第四段, 没听清话, AI整理, 回的不对话, 回的不对错 } from "@/lib/enterprise/coach-rec-summary";
+import { 录音根 } from "@/lib/enterprise/recording/rec-store";
+import { 整理一轮, 清转写内存, 整理写失败等毫秒 } from "@/lib/enterprise/recording/rec-jobs";
+import { 正文字数, 认整理结果, 整理提示词, 要第四段, 没听清话, AI整理, 回的不对话, 回的不对错 } from "@/lib/enterprise/recording/rec-summary";
 import { 打码还原 } from "@/lib/enterprise/notice-mask";
 import { 清自检缓存 } from "@/lib/enterprise/asr/ffmpeg";
 import { POST as 重试 } from "@/app/api/coach-rec/[id]/retry/route";

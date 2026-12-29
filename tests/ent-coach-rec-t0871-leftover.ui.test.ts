@@ -40,7 +40,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
+import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 可选原因们 } from "@/lib/project/blocker";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 读全局样式 } from "./css-read";

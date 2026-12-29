@@ -8,7 +8,7 @@
  */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { readSecret } from "@/lib/secret";
-import { 是录音编号 } from "./coach-rec";
+import { 是录音编号 } from "./rec";
 
 export const 取文件有效秒 = 30 * 60;
 

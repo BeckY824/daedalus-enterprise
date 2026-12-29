@@ -16,7 +16,7 @@ import { 教练范围开关key } from "@/lib/enterprise/coach-scope";
 import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 停表开关key, 停表起key } from "@/lib/enterprise/stop-clock-settings";
-import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
+import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 市场判定开关key, 市场判定起点key } from "@/lib/enterprise/market-judge-core";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 默认组织规则 } from "@/lib/project/org-rules";

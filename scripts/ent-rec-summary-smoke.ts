@@ -5,7 +5,7 @@
  *   set -a; source ~/CRM/ent-demo-data/.llm-env; set +a; NODE_USE_ENV_PROXY=1 npx tsx scripts/ent-rec-summary-smoke.ts [次数=3]
  * 只在本机跑，不连 c2、不写库（直接 fetch 一次原始请求看 token，再走 AI整理 的真路径）。
  */
-import { 整理提示词 } from "@/lib/enterprise/coach-rec-summary";
+import { 整理提示词 } from "@/lib/enterprise/recording/rec-summary";
 
 const 编造句 = [
   "这个项目你们上周去见了对方的采购负责人，我想先听听你自己怎么复盘的。",
@@ -68,7 +68,7 @@ async function main() {
     }
   }
   // 真路径：走 AI整理（chatJSON，读 LLM_* 环境）
-  const { AI整理 } = await import("@/lib/enterprise/coach-rec-summary");
+  const { AI整理 } = await import("@/lib/enterprise/recording/rec-summary");
   for (let i = 0; i < 次; i++) {
     const r = await AI整理(转写, 2, false).then((x) => (x.可总结 ? `可总结 主题${x.主题.length}字 要点${x.要点.length}字` : "不可总结")).catch((e) => `失败：${e instanceof Error ? e.message.slice(0, 40) : e}`);
     console.log(`AI整理 真路径 第${i + 1}次：${r}`);

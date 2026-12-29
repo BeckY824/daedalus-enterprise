@@ -11,8 +11,8 @@ import { 结清会清取消金额 } from "@/lib/project/finance-board/cancel-rev
 import { 取消前没发批数, 取消要财务确认 } from "@/lib/project/finance-board/cancel-pending";
 import { 记回款, 删回款 } from "@/app/(app)/projects/payment-actions";
 import type { 同款回款 } from "@/lib/project/payment-dup";
-import { 录音点评开着 } from "@/lib/enterprise/coach-rec-db";
-import { 删客户录音数, 将收起的录音数 } from "@/lib/enterprise/coach-rec-count";
+import { 录音点评开着 } from "@/lib/enterprise/recording/rec-db";
+import { 删客户录音数, 将收起的录音数 } from "@/lib/enterprise/recording/rec-count";
 import { 复盘沟通of } from "@/lib/project/review-tabs-db";
 import { 沟通有效数 } from "@/lib/project/review-tabs";
 import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";

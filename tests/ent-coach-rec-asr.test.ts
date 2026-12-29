@@ -1,5 +1,5 @@
 /**
- * 录音点评 PR4（11-22）：转写队列（lib/enterprise/coach-rec-jobs.ts）、提交整理 / 重试整理接口、设置「语音转文字」、PR2 审查遗留的后端修。
+ * 录音点评 PR4（11-22）：转写队列（lib/enterprise/recording/rec-jobs.ts）、提交整理 / 重试整理接口、设置「语音转文字」、PR2 审查遗留的后端修。
  * 钉的是：
  *   - 开关关着：转写钟什么都不做；提交整理 404
  *   - 没配好（没密钥 / 没 ffmpeg）：客户页 可录 = false、提交整理 409；配好了（假通道）可录 = true
@@ -49,8 +49,8 @@ vi.mock("@/lib/prisma", async () => {
 const 授权桩 = vi.hoisted(() => ({ 状态: { 状态: "缺失", 原因: "x" } as unknown }));
 vi.mock("@/lib/license", async (原) => ({ ...(await 原<Record<string, unknown>>()), 读授权: () => 授权桩.状态 }));
 vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
-vi.mock("@/lib/enterprise/coach-rec-store", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/coach-rec-store")>();
+vi.mock("@/lib/enterprise/recording/rec-store", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/recording/rec-store")>();
   return { ...m, 拼段: async (...a: Parameters<typeof m.拼段>) => { if (钩.拼段前) await 钩.拼段前(); return m.拼段(...a); } };
 });
 // 切段中途坏掉：先切出一段半截再抛（核「残留的 asr-part-* 删掉」）
@@ -73,19 +73,19 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { resetAiQuota, consumeAiQuota, AI_LIMIT } from "@/lib/ai-quota";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
-import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
-import { 取给转写, 样例编号头, 样例目录 } from "@/lib/enterprise/coach-rec-read";
+import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
+import { 取给转写, 样例编号头, 样例目录 } from "@/lib/enterprise/recording/rec-read";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
-import { 录音根, 写片, 片读超时 } from "@/lib/enterprise/coach-rec-store";
-import { 转写一轮, 清转写内存, 大文件交法键, 读任务们, 拼全文, 整理一轮 } from "@/lib/enterprise/coach-rec-jobs";
-import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写连接, 重试转写失败, 上次测试键 } from "@/lib/enterprise/coach-rec-asr-settings";
+import { 录音根, 写片, 片读超时 } from "@/lib/enterprise/recording/rec-store";
+import { 转写一轮, 清转写内存, 大文件交法键, 读任务们, 拼全文, 整理一轮 } from "@/lib/enterprise/recording/rec-jobs";
+import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写连接, 重试转写失败, 上次测试键 } from "@/lib/enterprise/recording/rec-asr-settings";
 import { 通道错, 请求体上限字节, type 转写通道, type 提交输入, type 查询结果 } from "@/lib/enterprise/asr/channel";
 import { 腾讯云通道 } from "@/lib/enterprise/asr/tencent";
 import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 入账, 冻结, 结算 } from "@/lib/enterprise/credit";
 import { 改月上限 } from "@/lib/enterprise/credit-cap";
 import { 清自检缓存 } from "@/lib/enterprise/asr/ffmpeg";
-import { 签取文件地址 } from "@/lib/enterprise/coach-rec-sign";
+import { 签取文件地址 } from "@/lib/enterprise/recording/rec-sign";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";
 import { PUT as 传片 } from "@/app/api/coach-rec/[id]/chunk/[seg]/[seq]/route";
 import { POST as 传完 } from "@/app/api/coach-rec/[id]/finish/route";

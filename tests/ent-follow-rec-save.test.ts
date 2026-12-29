@@ -50,13 +50,13 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";
-import { 录音点评开关键, 我的录音草稿 } from "@/lib/enterprise/coach-rec-db";
+import { 录音点评开关键, 我的录音草稿 } from "@/lib/enterprise/recording/rec-db";
 import { 发录音点评 } from "@/lib/enterprise/coach-topic-db";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 附件of } from "@/lib/follow-attach-kind";
 import { 造原文件 } from "@/components/FollowRec/pending-original";
-import { 录音根 } from "@/lib/enterprise/coach-rec-store";
+import { 录音根 } from "@/lib/enterprise/recording/rec-store";
 import { POST as 传附 } from "@/app/api/attachments/route";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";
 import { PUT as 传片 } from "@/app/api/coach-rec/[id]/chunk/[seg]/[seq]/route";

@@ -132,7 +132,7 @@ async function 视图拦(动作: string): Promise<void> {
 const 主题写这段 = 全进程上下文<true>("主题写");
 /**
  * 教练主题的两张表（11-17）：只读角色（销售教练）也要能发主题、回复、关自己的。只认 主题写 包着的写。
- * 录音点评的录音表（11-22，迁移 162）同理：销售教练能传录音，判定在 lib/enterprise/coach-rec.ts，写在 coach-rec-db.ts 里包 主题写
+ * 录音点评的录音表（11-22，迁移 162）同理：销售教练能传录音，判定在 lib/enterprise/recording/rec.ts，写在 rec-db.ts 里包 主题写
  */
 const 主题表 = new Set(["EntCoachTopic", "EntCoachReply", "EntCoachRecording"]);
 /**

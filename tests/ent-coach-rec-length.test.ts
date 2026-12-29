@@ -37,7 +37,7 @@ afterEach(() => {
 
 describe("录音整理：长度限制（T-0693）", () => {
   it("首次请求关思考、预算 3000（原来 2000 且开着思考，思维链吃光额度）", async () => {
-    const { AI整理, 首次预算 } = await import("@/lib/enterprise/coach-rec-summary");
+    const { AI整理, 首次预算 } = await import("@/lib/enterprise/recording/rec-summary");
     const r = await AI整理(长转写, 2, false);
     expect(r).toMatchObject({ 可总结: true, 调了: true });
     expect(请求们).toHaveLength(1);
@@ -48,7 +48,7 @@ describe("录音整理：长度限制（T-0693）", () => {
 
   it("第一次 finish_reason=length：换更大预算再来一次，成了就不报错（在途的整理失败草稿「重试整理」走的就是这条）", async () => {
     回应们 = [{ finish_reason: "length", content: '{"可总结": true, "主题": "半截' }, { finish_reason: "length", content: '{"可总结": true, "主题": "半截' }];
-    const { AI整理, 重试预算 } = await import("@/lib/enterprise/coach-rec-summary");
+    const { AI整理, 重试预算 } = await import("@/lib/enterprise/recording/rec-summary");
     const r = await AI整理(长转写, 2, false);
     expect(r).toMatchObject({ 可总结: true, 调了: true });
     const 最后 = 请求们[请求们.length - 1];
@@ -60,7 +60,7 @@ describe("录音整理：长度限制（T-0693）", () => {
 
   it("两次都被截断：报错，话里不叫人缩短内容，带可重试的提示", async () => {
     回应们 = Array.from({ length: 6 }, () => ({ finish_reason: "length", content: "{" }));
-    const { AI整理 } = await import("@/lib/enterprise/coach-rec-summary");
+    const { AI整理 } = await import("@/lib/enterprise/recording/rec-summary");
     const { 是被截断 } = await import("@/lib/llm");
     const e = await AI整理(长转写, 2, false).catch((x) => x);
     expect(是被截断(e)).toBe(true);

@@ -27,9 +27,9 @@ import {
 import { 能看项目, 权限项目选, type 谁 } from "./permissions";
 import { 读离职交接自, 读离职交接批 } from "./offboard-trace";
 import { 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了, 通知文字打码 } from "./notice-mask";
-import { 录音点评开着, 录音可用, 我的录音草稿, 没开放话, type 录音给界面 } from "./coach-rec-db";
-import { 删主题的录音文件 } from "./coach-rec-read";
-import { 能听原声, 给人看的文字 } from "./coach-rec";
+import { 录音点评开着, 录音可用, 我的录音草稿, 没开放话, type 录音给界面 } from "./recording/rec-db";
+import { 删主题的录音文件 } from "./recording/rec-read";
+import { 能听原声, 给人看的文字 } from "./recording/rec";
 import { 夹页, 复盘列表每页, type 主题范围, type 主题状态筛, type 复盘主题 } from "@/lib/project/review-tabs";
 import { 主题办结 } from "@/lib/enterprise/coach-topic-settle";
 
@@ -80,7 +80,7 @@ export type 项目主题们 = {
   /** 当前登录的人（切换视图时没有）：这台设备上没传上去的录音按账号认，项目进了公海也要认得出（T-0871） */
   我?: string;
   /**
-   * 录音点评（11-22 PR2，lib/enterprise/coach-rec-db.ts）：开关开着、我能发时才有——「传录音文件」入口和我自己没传完 / 待提交的录音草稿。
+   * 录音点评（11-22 PR2，lib/enterprise/recording/rec-db.ts）：开关开着、我能发时才有——「传录音文件」入口和我自己没传完 / 待提交的录音草稿。
    * 开关关着 = 没有这一格，页面和原来一样。
    * 可录（PR4）= 录音可用（开关 + 密钥 + ffmpeg 自检）：false 时不出「传录音文件」、待提交卡「提交整理」灰着，已有的草稿照样显示
    */

@@ -1,5 +1,5 @@
 /**
- * 录音点评 PR2（11-22）：录音的纯判定（lib/enterprise/coach-rec.ts）和取文件签名（coach-rec-sign.ts）。不连库。
+ * 录音点评 PR2（11-22）：录音的纯判定（lib/enterprise/recording/rec.ts）和取文件签名（rec-sign.ts）。不连库。
  *   - 格式只认文件头（扩展名、浏览器报的类型不信）；caf、网页、可执行文件这类不收
  *   - 段号、片号、编号只收像样的
  *   - 片齐不齐：每段从 0 连着、段从 1 连着；传文件另核总字节
@@ -12,8 +12,8 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import {
   认录音格式, 读段片, 片们问题, 开始输入问题, 规整文件名, 是录音编号, 能传片, 能放弃录音, 不能放弃话, 能听原声, 能看录音进度, 给人看的文件名,
   文件上限字节, 每段片数上限, 段数上限, 选文件accept, 认打断, 读打断们, 能补段, 打断原因们,
-} from "@/lib/enterprise/coach-rec";
-import { 签取文件地址, 验取文件签名, 取文件有效秒 } from "@/lib/enterprise/coach-rec-sign";
+} from "@/lib/enterprise/recording/rec";
+import { 签取文件地址, 验取文件签名, 取文件有效秒 } from "@/lib/enterprise/recording/rec-sign";
 import { 文件名打码 } from "@/lib/enterprise/notice-mask";
 import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
 

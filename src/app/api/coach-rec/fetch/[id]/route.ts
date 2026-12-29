@@ -1,5 +1,5 @@
-import { 取给转写 } from "@/lib/enterprise/coach-rec-read";
-import { 验取文件签名 } from "@/lib/enterprise/coach-rec-sign";
+import { 取给转写 } from "@/lib/enterprise/recording/rec-read";
+import { 验取文件签名 } from "@/lib/enterprise/recording/rec-sign";
 import { 发文件 } from "../../common";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ type 参数 = { params: Promise<{ id: string }> };
 
 /**
  * 给腾讯云取录音文件（11-22 录音点评 PR2 建好，PR4 转写 >5MB 时才签出地址，方案 §4.3）：
- *   - 不认会话，只认签名（lib/enterprise/coach-rec-sign.ts：HMAC、30 分钟过期、只能下签名里这一条）
+ *   - 不认会话，只认签名（lib/enterprise/recording/rec-sign.ts：HMAC、30 分钟过期、只能下签名里这一条）
  *   - 还要这条正在转写（状态 = 转写中）、开关开着；任一不对一律 404，不分说哪一条不对
  *   - 不写库、不记签名串
  * src/proxy.ts 的公开名单里放了这个前缀（/api 平时不经 proxy；带着切换视图票进来时也不跳登录）

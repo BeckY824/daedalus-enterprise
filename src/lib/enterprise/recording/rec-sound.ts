@@ -5,7 +5,7 @@
  */
 import fsp from "node:fs/promises";
 import path from "node:path";
-import { 录音目录, 已收片, 读段令牌 } from "./coach-rec-store";
+import { 录音目录, 已收片, 读段令牌 } from "./rec-store";
 
 const mp4盒 = new Set(["ftyp", "styp", "moov", "moof", "mdat", "free", "skip", "wide", "sidx", "emsg", "uuid", "udta", "meta", "prft", "mfra"]);
 const 字 = (b: Buffer, 从: number, 长: number) => b.toString("latin1", 从, 从 + 长);

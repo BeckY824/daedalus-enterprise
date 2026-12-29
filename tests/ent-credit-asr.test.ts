@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 余额, 对账, 入账, 冻结 } from "@/lib/enterprise/credit";
 import { 转写点数, 清授权缓存, 点数配置键, 漏记统计, 清漏记统计 } from "@/lib/enterprise/credit-meter";
-import { 记转写计量, 转写请求号 } from "@/lib/enterprise/coach-rec-jobs";
+import { 记转写计量, 转写请求号 } from "@/lib/enterprise/recording/rec-jobs";
 import { 改月上限 } from "@/lib/enterprise/credit-cap";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import type { 授权状态 } from "@/lib/license";

@@ -29,7 +29,7 @@ import { 异议期天数, 异议链接 } from "./objection-core";
 import { 客户显名, 客户引, 显名列 } from "./customer-title";
 import { 公海名打码 } from "./phone-mask";
 import { 号码型名打码, 引号里的号码型名 } from "@/lib/pool-phone-mask";
-import { 草稿保留天, 录音叫法 } from "./rec-words"; import { 页面停用清理 } from "./coach-rec-keep-old";
+import { 草稿保留天, 录音叫法 } from "./rec-words"; import { 页面停用清理 } from "./recording/rec-keep-old";
 import { businessDayjs } from "@/lib/business-clock";
 import { 离职交接链接 } from "./offboard-notice-link";
 import { 待我接手链接 } from "./handover-link";
@@ -1071,7 +1071,7 @@ export async function 主题通知(me: 人, 事件: 主题事件, t: { id: strin
 /* ───────────────────────── 录音点评（11-22 PR4） ───────────────────────── */
 
 /**
- * 录音没整理成（coach-rec-jobs.ts 转写失败时调）：只发给录的人自己（铃铛 + 飞书，只推已绑定的）。
+ * 录音没整理成（rec-jobs.ts 转写失败时调）：只发给录的人自己（铃铛 + 飞书，只推已绑定的）。
  * 标题只写项目名，正文写为什么（给人看的那句，不带密钥、签名）和去哪重试；不带录音、转写内容、文件名（文件名里可能有号码）。
  * 键带时刻：同一条重试后又失败，各算一条
  */

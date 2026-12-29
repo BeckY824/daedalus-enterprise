@@ -18,7 +18,7 @@
  *   排队的（还没交）接着交；重试次数在内存里，重启后从头数（不自动重跑一串，最多多试 3 次）；整理中的（PR5）重启后再整理一次
  * 用量：转写成功记一条 ai_use（功能键 asr，「录音转写」，明细里带秒数），设置页按秒合计
  * 只留一份（PR6）：转写成了就删原始段（seg-NN.*）和片、切段临时件，留规整件 asr.*（audioPath 指着它）；之后再交（重新转写）直接用规整件。
- * 草稿起算（PR6）：进待确认、整理失败时记 endedAt（清掉 remindedAt），7 天没发出由 coach-rec-housekeep.ts 自动删。钟上每小时跑一轮清理
+ * 草稿起算（PR6）：进待确认、整理失败时记 endedAt（清掉 remindedAt），7 天没发出由 rec-housekeep.ts 自动删。钟上每小时跑一轮清理
  */
 import path from "node:path";
 import fsp from "node:fs/promises";
@@ -26,17 +26,17 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { getSetting } from "@/lib/settings";
-import { 开着的用途 } from "./coach-rec-db";
-import { 用途条件, 时长上限毫秒, 记坏段, 坏段话 } from "./coach-rec";
-import { 录音根, 录音相对目录, 认录音文件, 只留规整件, 是规整件名 } from "./coach-rec-store";
-import { 签取文件地址 } from "./coach-rec-sign";
-import { 站点源 } from "./feishu-jsapi";
-import { 录音没整理成通知, 录音整理好了通知 } from "./notice-sources";
-import { AI整理, 没听清话, 回的不对错 } from "./coach-rec-summary";
-import { AI沟通纪要, 沟通没听清话, 太长错 } from "./follow-rec-summary";
-import { 选通道, 通道错, 请求体上限字节, type 转写通道, type 转写句, type 交的音频 } from "./asr/channel";
-import { 规整, 全坏错, 切段, 采样档, ffmpeg自检, 读时长, type 规整结果 } from "./asr/ffmpeg";
-import { 清理一轮, 清理间隔毫秒 } from "./coach-rec-housekeep"; import { 拍压缩, 压缩让路 } from "./coach-rec-shrink";
+import { 开着的用途 } from "./rec-db";
+import { 用途条件, 时长上限毫秒, 记坏段, 坏段话 } from "./rec";
+import { 录音根, 录音相对目录, 认录音文件, 只留规整件, 是规整件名 } from "./rec-store";
+import { 签取文件地址 } from "./rec-sign";
+import { 站点源 } from "../feishu-jsapi";
+import { 录音没整理成通知, 录音整理好了通知 } from "../notice-sources";
+import { AI整理, 没听清话, 回的不对错 } from "./rec-summary";
+import { AI沟通纪要, 沟通没听清话, 太长错 } from "../follow-rec-summary";
+import { 选通道, 通道错, 请求体上限字节, type 转写通道, type 转写句, type 交的音频 } from "../asr/channel";
+import { 规整, 全坏错, 切段, 采样档, ffmpeg自检, 读时长, type 规整结果 } from "../asr/ffmpeg";
+import { 清理一轮, 清理间隔毫秒 } from "./rec-housekeep"; import { 拍压缩, 压缩让路 } from "./rec-shrink";
 import { 计量调用, 取预估点数, 转写点数, 点数不足错, 本月点数用完错, 转写前判月上限, 请求号错, 记漏记, type 计量参数 } from "@/lib/enterprise/credit-meter";
 
 /** 设置「大文件怎么交」（系统管理员在设置 → AI 接入 → 语音转文字里拨）：签名地址（默认）/ 切段 */
@@ -438,7 +438,7 @@ export async function 转写一轮(opt: { 现在?: number; 通道?: 转写通道
   return 数;
 }
 
-/** 起钟（instrumentation.ts 跑后台任务时调）：每 5 秒一轮，转写、整理两条线各自跑，上一轮没跑完就跳过这一轮；清理（PR6）每小时一轮；沟通录音压小（coach-rec-shrink.ts）自己管节拍 */
+/** 起钟（instrumentation.ts 跑后台任务时调）：每 5 秒一轮，转写、整理两条线各自跑，上一轮没跑完就跳过这一轮；清理（PR6）每小时一轮；沟通录音压小（rec-shrink.ts）自己管节拍 */
 export function 启动转写钟(间隔 = 钟间隔毫秒): void {
   if (存.钟) return;
   存.钟 = setInterval(() => { 拍压缩();

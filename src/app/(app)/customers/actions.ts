@@ -10,7 +10,7 @@ import { 批量冷却拦 } from "@/lib/enterprise/cooldown-blocked";
 import { 客户筛选条件, 认得的条件, type 客户条件 } from "./query";
 import { 新建只给自己 } from "@/lib/enterprise/import-perm";
 import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
-import { 软删开着, 回收站保留天数, 删除挡 } from "@/lib/enterprise/soft-delete"; import { 删客户录音数 } from "@/lib/enterprise/coach-rec-count";
+import { 软删开着, 回收站保留天数, 删除挡 } from "@/lib/enterprise/soft-delete"; import { 删客户录音数 } from "@/lib/enterprise/recording/rec-count";
 import { businessDayjs } from "@/lib/business-clock";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";

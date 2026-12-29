@@ -4,7 +4,7 @@
  */
 import { 夹带规则 } from "./feishu-summary";
 import { 计量调用, 取预估点数 } from "./credit-meter";
-import { 正文字数, 最少可总结字数, 首次预算, 重试预算, 回的不对话, 回的不对错 } from "./coach-rec-summary";
+import { 正文字数, 最少可总结字数, 首次预算, 重试预算, 回的不对话, 回的不对错 } from "./recording/rec-summary";
 
 export const 纪要字数上限 = 40_000;
 export const 太长话 = (什么: string) => `${什么}超过 40,000 字，AI 整理不了`;

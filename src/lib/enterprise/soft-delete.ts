@@ -28,7 +28,7 @@ import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
 import { 项目变了 } from "./assign-write";
 import { 卡点脱离沟通 } from "../project/blocker";
 import { 忘掉企业版范围 } from "./visibility";
-import { 还原收着的录音 } from "./coach-rec-restore"; import { 放弃没发出的录音 } from "../project/pool-owner";
+import { 还原收着的录音 } from "./recording/rec-restore"; import { 放弃没发出的录音 } from "../project/pool-owner";
 import { 回收站里查号, 回收站里带号的联系人, type 验好的号 } from "./contact-dedupe";
 import { 摘联系人号 } from "./contact-number-detach";
 import { 扫描没扫成告警, 扫描扫成了 } from "../upstream-alert";

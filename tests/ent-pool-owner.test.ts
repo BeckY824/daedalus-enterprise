@@ -234,7 +234,7 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
     await setSetting("business", { projectMode: true, poolDays: 30 });
     invalidateSettingsCache();
     const { 放进公海, 撤销公海 } = await import("@/app/(app)/customers/pool-actions");
-    const { 停用成员录音 } = await import("@/lib/enterprise/coach-rec-db");
+    const { 停用成员录音 } = await import("@/lib/enterprise/recording/rec-db");
     const { 放弃没发出的录音 } = await import("@/lib/project/pool-owner");
     const { 恢复 } = await import("@/lib/enterprise/soft-delete");
     const { reactivateUser } = await import("@/app/(app)/settings/member-status-actions");
