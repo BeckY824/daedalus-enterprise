@@ -2,6 +2,7 @@
  * T-0945 上级代下属退回公海、超出每日上限要审批的：申请人是上级，不能拿他和现负责人比，不然下一分钟的清理就把申请作废了。
  * 比的是提交那一刻的负责人（挂起时存进 opts.原负责人）；真走 代退 → 清理 → 驳回 / 批准，开着「按组织看客户」。
  */
+import { 填冷却天数, 操作步骤表 } from "@/lib/agent/howto";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -262,6 +263,12 @@ describe("T-0978 退回确认框说的是谁：本人说「你」，直属上级
     const 代 = 看的人.id === 乙.id ? undefined : 乙.name;
     return { 归们, 客户: 领不回话(归们[0], 乙.name, "它", 天), 项目: 项目退回说明(代, 天), 线索: 线索退回后果(代, 天).map((x) => x.话).join(), 旧版: 领回话(代) };
   };
+
+  it("X³ 步骤里的天数填得上：数字、永久都不留占位", () => {
+    expect(填冷却天数(操作步骤表, 7)).toContain("你自己 7 天内不能再领回来");
+    expect(填冷却天数(操作步骤表, null)).toContain("你自己不能再领回来");
+    for (const 天 of [7, null]) expect(填冷却天数(操作步骤表, 天)).not.toContain("{{");
+  });
 
   it("天数跟着设置走；永久照旧话；预告没取到不说数", () => {
     expect(领不回话(undefined, "", "它", 7)).toBe("你 7 天内不能再领回来，也看不到它；满 7 天还在公海的，可以再领");
