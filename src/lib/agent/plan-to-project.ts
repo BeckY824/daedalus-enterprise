@@ -6,7 +6,7 @@
  * 进行中 = 不在公海、没有结局。写权限同项目页改下一步（能改项目下一步时间：负责人本人且是业务角色）。
  * 时间一律按北京墙钟（D15），「现在」由调用方注入，不读宿主时区。只由 dashboard/apply.ts 的 add_plan 分支调。
  */
-import { 指纹 } from "@/lib/enterprise/feishu-late-resched-undo";
+import { 指纹 } from "@/lib/enterprise/follow-next-step";
 import { 记卡记号 } from "@/lib/enterprise/ai-card-once";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";

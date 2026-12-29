@@ -17,7 +17,7 @@ import { 扫库检测开着 } from "@/lib/enterprise/scan-query";
 import { 重复咨询沉睡开着 } from "@/lib/enterprise/repeat-sleep-switch";
 import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
 import { 外推开着 } from "@/packs/push";
-import { 录音点评开着 } from "@/lib/enterprise/coach-rec-db";
+import { 包口 } from "@/packs/agent-slots";
 import { 读通讯录设置 } from "@/lib/enterprise/org-sync";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 规整组织规则 } from "@/lib/project/org-rules";
@@ -45,7 +45,7 @@ export async function 读开关值们(): Promise<Partial<Record<开关键, boole
     读("pending_claim_remind", 待认领提醒开着),
     读("feishu_push", () => 外推开着()),
     读("sync_feishu", async () => !!(await 读通讯录设置("feishu")).开),
-    读("coach_rec", 录音点评开着),
+    读("coach_rec", 包口.录音点评开着),
     读("follow_rec", 沟通录音开着),
   ]);
   try {

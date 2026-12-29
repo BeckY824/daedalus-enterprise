@@ -19,6 +19,7 @@ import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-m
 import { 记客户 } from "@/lib/enterprise/name-mask";
 import type { Prisma } from "@/generated/prisma";
 import type { AI口 } from "@/lib/enterprise/pool-line-gate";
+import type { 回款料 } from "@/lib/pack-slots";
 import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 项目客户挡 } from "./pool-line-filter";
 import { 金额看不到标记 } from "./records-reply";
@@ -37,11 +38,7 @@ const 没对上话 = "没有对上您看得到的项目：可能名字不对或�
 const 全部的话 = "这是您能看到的、符合这次条件的全部项目合在一起的，没有按项目名或客户名筛，不是某一位客户、某一个项目的。问的是某一位客户或某个项目时，这个数不能用：带条件「客户名称」或「项目名称」再查一次";
 
 /** 程序直答（payment-direct.ts）要的：对上了哪些项目（其中哪些计入合计）、逐笔到账（外币没折算的单列）。合计仍只用返回值里算好的 */
-type 到账笔 = { projectId: string; paidAt: Date; amount: number; currency: string; 项目: string };
-export type 回款料 = { 问到?: 问到的; 计项目: Set<string>; 笔: 到账笔[]; 未折: 到账笔[] };
-
-/** 模型把回款查询写错时，跟着报错给它的正确写法 */
-export const 按项目名查回款写法 = '。按项目名查回款这样写（「条件」里没有项目字段，走关联）：{"表":"项目回款","关联":{"路径":"项目回款.项目","条件":[{"字段":"项目名称","运算":"包含","值":"项目名"}]}}';
+export type { 回款料 };
 
 /** @param 口 别线公海出口（where 进来前已套过，这里再套一次不改结果）@param 不计 回填：查到了、但不进合计的到账编号 → 列明细时逐笔标的话 @param 按日期 查询带「回款日期」条件 @param 另有条件 回款日期之外还有别的条件、关联或页面筛选 */
 export async function 回款合计(where: unknown, 本位币: string, 口: AI口, 不计: Map<string, string>, 看的人: string, 按日期 = false, 另有条件 = false, 问到?: 问到的, 没筛名 = false, 收?: (料: 回款料) => void): Promise<Record<string, unknown>> {
