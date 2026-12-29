@@ -523,6 +523,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 取号 = () => { const 号 = dRef.current.提交号 ?? 新提交号(); 静改((o) => ({ ...o, 提交号: 号 })); return 号; };
   const 查次 = useRef(0);
   const 点着 = useRef(false);
+  /** 按下那一刻主键写的字：失焦查名恰好回来会把「新建客户」换成「存为草稿」，松手时不能按新字办（T-1667） */
+  const 按下的字 = useRef<string | null>(null);
   const 槽 = useRef<槽句柄>(null);
   /** 查号码：能建 = 返回最新的稿（企业版首次录入会把号码带进联系人那一格）；撞了 / 格式不对 / 没查成 = null */
   const 查号 = async (稿面: 稿 = d): Promise<稿 | null> => {
@@ -650,7 +652,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   // 手选的老客户不走判定（键照旧「保存」）
   const 态 = 判定表单({
     查: 企查, 查过: 号查过, 查中, 号: d.phone, 老客户: 认出的, 只记现有, 领过: 领成话 || null, 放行: 号放行, 叫法: b.customer, 可挑: 能挑老客户,
-    只有名字: 能挑老客户 && !老客户 && !!d.客户.name.trim() && 名对上 && !名查?.撞 && !取当前号们(d).length,
+    只有名字: 能挑老客户 && !老客户 && hasVisibleText(d.客户.name) && 名对上 && !名查?.撞 && !取当前号们(d).length,
   });
   // 整页向导进不了老客户模式、团队版走原来的提示
   const 企态 = 企业版 && (!老客户 || 认出的);
@@ -736,17 +738,18 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 确认终止 = () => 问后果({ 题: "确认终止这条线索？", 后果: [{ 标: "之后", 级: "危", 话: 终止确认话 }], 是: "确认终止", 否: "再想想", 做: () => undefined });
 
   // 点「建好」：按钮不变灰；缺的格就地标红、滚到第一格。号码、客户名没查过的先查（离开输入框就查了，这里兜底）
-  const 点建好 = async () => {
+  const 点建好 = async (第几下 = 0) => {
     // 连点两下只认第一下
     if (交中 || 建好了 || 点着.current) return;
     点着.current = true;
-    try { await 办这一下(); } finally { 点着.current = false; }
+    const 按下 = 第几下 ? 按下的字.current : null; 按下的字.current = null; // 键盘触发（0）没有「按下」，按当前的字办
+    try { await 办这一下(按下, 第几下 > 1); } finally { 点着.current = false; }
   };
-  const 办这一下 = async () => {
+  const 办这一下 = async (按下: string | null, 连击: boolean) => {
     set显错(true);
     set格拒(null); set已建好(null);
     if (企业?.没角色) return;
-    if (企态 && 态.键字 === "存为草稿") return 离开();
+    if (企态 && 态.键字 === "存为草稿") return 连击 || (按下 && 按下 !== 键字) ? 滚到("号码") : 离开();
     // 领取类、只记到现有项目：走槽的提交，建档 / 建项目那几格的必填不拦
     if (领槽 || (认出的 && 只记现有)) { if (领槽 !== "销售领取" || !要存) set显错(false); return 槽.current?.提交(); }
     if (差们.length) return 滚到(差们[0].格);
@@ -1506,7 +1509,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
           <Button type="primary" autoFocus onClick={知道了}>{知道了字}</Button>
         ) : (
           <WhyOff why={建不了} placement="topRight">
-            <Button type="primary" disabled={!!建不了} loading={交中 && !建好了} icon={建好了 ? <CheckOutlined /> : undefined} onClick={() => void 点建好()}>
+            <Button type="primary" disabled={!!建不了} loading={交中 && !建好了} icon={建好了 ? <CheckOutlined /> : undefined} onPointerDown={() => { 按下的字.current = 键字; }} onClick={(e) => void 点建好(e.detail)}>
               {建好了 ? "已保存" : 键字}
             </Button>
           </WhyOff>

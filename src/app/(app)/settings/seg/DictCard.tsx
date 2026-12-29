@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { Button, Card, Input, Space, Tag, Tooltip } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 字典项, 结果 } from "./project-shared";
@@ -9,9 +9,11 @@ import { 真回车 } from "@/lib/enter-key";
 
 /** 一张字典卡：列出每一项，能改的人（看卡片右上角）改名、停用 / 启用、加新的；只停用不删，用过的照样认 */
 export default function DictCard({
-  title, 叫法, 用的说法, 新的提示, 说明, 停用说明, 锁死, 项们, 挡, 跑: 卡跑, 加, 改,
+  title, 叫法, 用的说法, 新的提示, 说明, 停用说明, 改名说明, 锁死, 项们, 挡, 跑: 卡跑, 加, 改,
 }: {
   title: string; 叫法: string; 用的说法: string; 新的提示: string; 说明: string; 停用说明: string;
+  /** 改名时写在格子下面：老数据跟不跟着变（T-1671），不给 = 不写 */
+  改名说明?: string;
   /** 固定几项的字典（分配方式，T-0725）：不给「加上」、不给「停用」，只留改名；已停用的存量项仍给「启用」（服务端 dict-lock.ts 同样拦） */
   锁死?: boolean;
   项们: 字典项[]; 挡: string | null;
@@ -51,7 +53,8 @@ export default function DictCard({
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>{说明}</div>
       {项们.length === 0 && <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>还没有{叫法}</div>}
       {项们.map((r) => (
-        <div key={r.id} className="dict-row" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0 }}>
+        <Fragment key={r.id}>
+        <div className="dict-row" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0 }}>
           {改名中?.id === r.id ? (
             <Space.Compact style={{ flex: "1 1 auto", minWidth: 0 }}>
               <Input data-set-id="project.dict_rename"
@@ -87,6 +90,8 @@ export default function DictCard({
             </>
           )}
         </div>
+        {改名中?.id === r.id && 改名说明 && <div className="fm-help">{改名说明}</div>}
+        </Fragment>
       ))}
       {!挡 && !锁死 && (
         <div className="set-dict-add">

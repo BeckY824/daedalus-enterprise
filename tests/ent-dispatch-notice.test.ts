@@ -152,7 +152,7 @@ describe("assignSalesOwner（直接换负责人）", () => {
   it("单条：接手人收一条，链客户详情", async () => {
     const c = await 客户("客户一", 运营);
     expect(await assignSalesOwner([c], 销售, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true });
-    expect(await 分配通知们()).toMatchObject([{ userId: 销售, link: `/customers/${c}` }]);
+    expect(await 分配通知们()).toMatchObject([{ userId: 销售, link: `/customers/${c}`, body: expect.stringContaining("转让原因：测试原因") }]); // T-1656
   });
 
   it("多条：只一条汇总，链列表", async () => {
@@ -393,6 +393,16 @@ describe("客户页新建项目", () => {
     expect(await 分配通知们()).toEqual([]);
     expect(await 建(c, { 分配方式: 1 })).toMatchObject({ ok: true });
     expect(await 分配通知们()).toEqual([]);
+  });
+});
+
+describe("直接转时写的原因（T-1656）", () => {
+  it("接手人的消息带原因，里面的手机号打码", async () => {
+    const c = await 客户("原因客户", 运营);
+    await 分给你通知(mocks.user, 销售, [c], undefined, [], "客户想换人对接，电话 13900000001");
+    const [n] = await 分配通知们();
+    expect(n.body).toContain("转让原因：客户想换人对接");
+    expect(n.body).not.toContain("13900000001");
   });
 });
 

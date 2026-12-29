@@ -940,9 +940,9 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       // 只写刚建的这位客户名下的联系人：放开范围（建档向导指定给了别人时，客户在 接着 里已转走、我这儿只读）
       if (企业版() && 落号) await 看全部(() => 号码记到主联系人(tx, { 刚建的: created.id }, 落号, 确认了.includes(created.name) ? null : created.name, me.id)); // 确认过是单位的不拆人名（T-0724）
       // M-公海-14：企业版项目模式下新客户至少带 1 个潜客培育项目（向导已建了项目的不补；老数据不补）
-      const 补的 = 要补潜客培育(企业版(), b.projectMode) ? await 补潜客培育(tx, { customerId: created.id, 客户名: 全称或显名(created), ownerId: created.salesOwnerId, creatorId: me.id }) : null;
+      const 补的 = 要补潜客培育(企业版(), b.projectMode) ? await 看全部(() => 补潜客培育(tx, { customerId: created.id, 客户名: 全称或显名(created), ownerId: created.salesOwnerId, creatorId: me.id })) : null; // 看全部：客户指给别人后我看不到了，按我的范围数是 0 会多建一个（T-1675）
       // 选了项目分配方式：落在客户自带的潜客培育上（只建客户那条路是 接着 建的，这里补的是 null，按客户找回那一个）
-      const 潜客培育 = 补的 ?? (新分配 ? (await tx.project.findFirst({ where: { customerId: created.id }, orderBy: { createdAt: "asc" }, select: { id: true } }))?.id ?? null : null);
+      const 潜客培育 = 补的 ?? (新分配 ? (await 看全部(() => tx.project.findFirst({ where: { customerId: created.id }, orderBy: { createdAt: "asc" }, select: { id: true } })))?.id ?? null : null);
       if (新分配) {
         if (!潜客培育) throw new Error("新客户没有潜客培育项目，项目分配方式没处落");
         await 落新客户分配(tx, 新分配, { me, customerId: created.id, projectId: 潜客培育, 客户线: created.bizLine ?? null, 规则: 分配规则 });
@@ -1641,7 +1641,7 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   // 转客户带走了同事的项目（待分配的、在推的）：事务提交了才告诉这位同事（P-转-19）
   if (同事待分配.length) await 同事待分配随客户通知(me.id, salesOwnerId, 同事待分配, 异议?.项目);
   await 改负责人通知(me, 转成了.map((c) => ({ customerId: c.id, 旧: c.salesOwnerId })), salesOwnerId, 异议?.客户);
-  await 分给你通知(me, salesOwnerId, 转成了.map((c) => c.id), undefined, 留下);
+  await 分给你通知(me, salesOwnerId, 转成了.map((c) => c.id), undefined, 留下, 说明 || (reason ?? ""));
   // 市场管理改分销售名下的（11-19）：原负责人上面 改负责人通知 已经说了，这里只补他的直属上级
   await 市场改分通知(me, 转成了.map((c) => ({ 原: c.salesOwnerId, 新: salesOwnerId, customerId: c.id })), { 原负责人另有通知: true });
   // 12-22 逐项选：没勾的同事项目原负责人收一条「客户负责人换了，你的项目不变」；负责人本人还在等确认的申请作废并通知两边
