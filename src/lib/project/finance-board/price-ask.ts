@@ -16,7 +16,6 @@ import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 同名们 } from "../stage-dict";
 import { 财务名单们 } from "../finance-required-db";
-import { 缺项叫法 } from "../finance-required";
 import { 财务板块开着 } from "./switch";
 import { 方案敲定老单, 方案敲定老单们 } from "./order-age-db";
 import { 没设财务 } from "./price-rules";
@@ -31,16 +30,13 @@ import { 发项目通知 } from "./owner-notify";
 
 const 价格子链 = (id: string) => `/projects/${encodeURIComponent(id)}?card=${建议价落点}#${建议价落点}`;
 
-/** 老项目点过「交付结清」、因为缺参考底价被拦下过的单（拦下时给财务发过 fin-req 通知）→ 最早一次的时间。没点过的不列：停着的老单多，不催财务一单单补（T-1683） */
-async function 结清被拦过的(me: 谁): Promise<Map<string, Date>> {
-  const 人们 = [...new Set([me.id, ...(await 财务名单们(prisma, await 读组织())).map((u) => u.id)])];
-  const 们 = await 分段查(人们, (段) => 看全部(() => prisma.entNotice.findMany({ where: { userId: { in: 段 }, dedupeKey: { startsWith: "fin-req:", contains: ":交付结清:" } }, select: { dedupeKey: true, createdAt: true } })));
-  const 出 = new Map<string, Date>();
-  for (const n of 们) {
-    const [, id, , 缺 = ""] = n.dedupeKey.split(":");
-    if (缺.includes(缺项叫法.参考底价) && !(出.get(id)! <= n.createdAt)) 出.set(id, n.createdAt);
-  }
-  return 出;
+/**
+ * 停在尾款结算、有人点结清被必填拦下过的单 → 最早一次的时间。认拦截记录，不认财务收到的通知：换了财务、当时没财务也找得到（T-1683）。
+ * 没点过的不列：停着的老单多，不催财务一单单补。不看当时缺什么（十几分钟内再拦不重记），现在还要不要由下面判
+ */
+async function 结清被拦过的(): Promise<Map<string, Date>> {
+  const 们 = await 分段查(同名们("尾款结算"), (段) => 看全部(() => prisma.entRequiredBlock.findMany({ where: { node: { in: 段 } }, orderBy: { at: "desc" }, select: { projectId: true, at: true } })));
+  return new Map(们.map((x) => [x.projectId, x.at]));
 }
 
 /**
@@ -50,7 +46,7 @@ async function 结清被拦过的(me: 谁): Promise<Map<string, Date>> {
 export async function 待填底价们(me: 谁, org: 组织) {
   const 名们 = 同名们("方案敲定");
   const 选 = { id: true, name: true, node: true, createdAt: true, currency: true, importBatch: true, importedAt: true, productNeeds: true, customer: { select: { name: true } }, ...权限项目选 } as const;
-  const 拦过 = await 结清被拦过的(me), 尾款名们 = 同名们("尾款结算");
+  const 拦过 = await 结清被拦过的(), 尾款名们 = 同名们("尾款结算");
   const 停着 = [
     ...await 看全部(() => prisma.project.findMany({ where: { deletedAt: null, ...项目不在公海, result: null, ...(名们.length ? { OR: 名们.map((n) => ({ node: n })) } : { id: { in: [] } }) }, select: 选 })),
     ...(await 分段查([...拦过.keys()], (段) => 看全部(() => prisma.project.findMany({ where: { id: { in: 段 }, deletedAt: null, ...项目不在公海, result: null }, select: 选 })))).filter((p) => 尾款名们.includes(p.node)),
@@ -60,9 +56,9 @@ export async function 待填底价们(me: 谁, org: 组织) {
   const 没填 = 停着.filter((p) => !填了.has(p.id));
   const 老 = await 方案敲定老单们(没填.map((p) => p.id), prisma);
   const 情 = await 底价情况们(没填, prisma);
-  const 有结算底价 = new Set((await 分段查(没填.filter((p) => 拦过.has(p.id)).map((p) => p.id), (段) => 看全部(() => prisma.entCommission.findMany({ where: { projectId: { in: 段 }, basePrice: { not: null } }, select: { projectId: true } })))).map((x) => x.projectId));
+  const 结算价有了 = new Set((await 分段查(没填.filter((p) => 拦过.has(p.id)).map((p) => p.id), (段) => 看全部(() => prisma.entCommission.findMany({ where: { projectId: { in: 段 }, basePrice: { not: null } }, select: { projectId: true } })))).map((x) => x.projectId));
   // 停在尾款结算的只认老项目；没选产品需求的先等负责人选，不列给财务
-  const 新 = 没填.filter((p) => { const x = 情.get(p.id)!; return 尾款名们.includes(p.node) ? 结清要底价(x) && x.类 !== "没选" && !有结算底价.has(p.id) : !老.has(p.id) && !免参考底价(x); });
+  const 新 = 没填.filter((p) => { const x = 情.get(p.id)!; return 尾款名们.includes(p.node) ? 结清要底价(x) && x.类 !== "没选" && !结算价有了.has(p.id) : !老.has(p.id) && !免参考底价(x); });
   const 范围内 = new Set((await 分段查(新.map((p) => p.id), (段) => 照限定(() => prisma.project.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true } })))).map((p) => p.id));
   const 交接 = await 读离职交接批(org, me.id, 新);
   const 列 = 新.filter((p) => 范围内.has(p.id) && 能看项目(me, { ...带已加入(p), 离职交接自: 交接.get(p.id) ?? [] }, org));

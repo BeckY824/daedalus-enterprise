@@ -166,11 +166,11 @@ describe("交付结清", () => {
     expect(await 待办()).toEqual([]);
     const 点 = () => 以(销售, () => 改节点(销售, 项目id, { phase: "订单", node: "尾款结算", result: "交付结清" }));
     expect(await 点()).toMatchObject({ ok: false });
-    // 通知由服务端动作在事务外发，这里照它的做法发一次
-    const { 拦的话与提醒 } = await import("@/lib/project/finance-required-db"), { 读组织 } = await import("@/lib/enterprise/org");
-    const 差 = (await 结清差())!;
-    expect(差.缺.length).toBeGreaterThan(1);
-    await (await 看全部(async () => 拦的话与提醒(prisma, await 读组织(), { id: 项目id, name: "编造项目甲" }, 差.步, 差.缺))).发提醒();
+    // 财务名单后来换了人：新来的也看得到（不靠当时发给谁的通知）
+    const 新财务 = await 造人("fin2", "测试财务乙", "SALES", "admin");
+    开票列表财务.add(新财务.id); await setSetting(可标已开票键, [新财务.id]); 刷(); await 载入能力开关(); 忘掉企业版范围();
+    expect(await 以(新财务, async () => (await (await import("@/lib/project/finance-board/board-todo")).读财务待办(新财务 as never, T0))!.底价.map((r) => r.id))).toEqual([项目id]);
+    开票列表财务.delete(新财务.id); await setSetting(可标已开票键, [财务.id]); 刷(); await 载入能力开关(); 忘掉企业版范围();
     expect(await 待办()).toEqual([项目id]);
     const { 读待办详情 } = await import("@/lib/project/finance-board/todo-detail");
     expect(await 以(财务, () => 读待办详情(财务 as never, "底价" as never, 项目id))).toMatchObject({ ok: true });
