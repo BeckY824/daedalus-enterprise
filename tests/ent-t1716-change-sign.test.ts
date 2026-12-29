@@ -2,6 +2,22 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string } }));
+const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>() }));
+vi.mock("@/generated/prisma", async (原) => {
+  const m = await 原<typeof import("@/generated/prisma")>();
+  class 记数Client extends m.PrismaClient {
+    async $disconnect() {
+      记.们.delete(this as never);
+      return super.$disconnect();
+    }
+    constructor(o: ConstructorParameters<typeof m.PrismaClient>[0] = {}) {
+      super({ ...o, log: [{ emit: "event", level: "query" }, ...((o?.log as never[]) ?? [])] } as never);
+      (this as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (记.开 && !是连接探测(e.query)) 记.句.push(e.query); });
+      记.们.add(this as never);
+    }
+  }
+  return { ...m, PrismaClient: 记数Client };
+});
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams(), redirect: (u: string) => { throw new Error(`redirect:${u}`); } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
@@ -9,6 +25,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 都等齐, 是连接探测 } from "./query-log";
 import { 补内贸线 } from "./helpers/seed-line";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -17,7 +34,6 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
 import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 发起变更, 审变更, 撤回变更, 传签好件 } from "@/lib/project/finance-board/contract-change-db";
 import { 告诉接手人要传签好件 } from "@/lib/project/finance-board/change-sign-taken";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
@@ -46,11 +62,8 @@ const 态 = async (u: 人) => {
   const 现 = await 以(u, () => 消息现况们(u, 行));
   return { 要办: 行.filter((n) => 现[n.id].态 === "要办").map((n) => n.dedupeKey.split(":")[2]), 全: 行.map((n) => 现[n.id].态) };
 };
-const 移交 = async () => {
-  await 以(甲, () => assignSalesOwner([客户id], 乙.id, null, undefined, { 说明: "测试原因" }));
-  const h = await prisma.entHandover.findFirstOrThrow();
-  return 成(await 以(乙, () => 确认交接(h.id))) as { ok: true; 带过来?: unknown };
-};
+/** 上级直接转：项目跟着走，撤销时按 带过来 还回去 */
+const 移交 = async () => 成(await 以(管, () => assignSalesOwner([客户id], 乙.id, null, undefined, { 说明: "测试原因" })) as { ok: true; 带过来?: unknown });
 
 beforeEach(async () => {
   await resetDb(); 刷();
@@ -117,7 +130,8 @@ describe("同意后签好后请上传", () => {
     const r = await 移交();
     expect((await 态(乙)).要办).toEqual(["已同意"]);
     expect((await 态(甲)).要办).toEqual([]);
-    expect(await 以(甲, () => 撤销改负责人([{ id: 客户id, 值: 甲.id }], 乙.id, r.带过来 as never))).toMatchObject({ ok: true });
+    expect(await 以(管, () => 撤销改负责人([{ id: 客户id, 值: 甲.id }], 乙.id, r.带过来 as never))).toMatchObject({ ok: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).ownerId).toBe(甲.id);
     expect((await 态(乙)).全).toEqual([]);
     expect((await 态(甲)).要办).toEqual(["已同意"]);
   });
@@ -128,8 +142,8 @@ describe("同意后签好后请上传", () => {
     expect((await 态(乙)).要办).toEqual(["已同意"]);
   });
   it("一次接几百个客户：合同变更只查一次库", async () => {
-    const 查 = vi.spyOn(prisma.entContractChange, "findMany");
-    await 告诉接手人要传签好件(乙.id, { 客户: Array.from({ length: 300 }, (_, i) => `编造${i}`) });
-    expect(查).toHaveBeenCalledTimes(1);
+    记.句 = []; 记.开 = true; await 都等齐(记.们, 记.句); 记.句 = [];
+    try { await 告诉接手人要传签好件(乙.id, { 客户: Array.from({ length: 300 }, (_, i) => `编造${i}`) }); await 都等齐(记.们, 记.句); } finally { 记.开 = false; }
+    expect(记.句.filter((x) => x.includes("EntContractChange"))).toHaveLength(1);
   });
 });

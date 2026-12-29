@@ -5,7 +5,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 分段查 } from "@/lib/sql-chunk";
+import { 分段写, 分段查 } from "@/lib/sql-chunk";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 按能开发 } from "@/lib/enterprise/notice-open";
 import { 显名列 } from "@/lib/enterprise/customer-title";
@@ -56,7 +56,7 @@ export async function 收回接手签好件(接手人: string): Promise<void> {
     const 指 = (k: string) => k.slice(键头.length).split(":")[0];
     const 还归他 = new Set((await 看全部(() => 分段查([...new Set(们.map((n) => 指(n.dedupeKey)))], (段) => prisma.entContractChange.findMany({ where: { id: { in: 段 }, project: { ownerId: 接手人 } }, select: { id: true } })))).map((c) => c.id));
     const 删 = 们.filter((n) => !还归他.has(指(n.dedupeKey))).map((n) => n.id);
-    if (删.length) await prisma.entNotice.deleteMany({ where: { id: { in: 删 }, readAt: null } });
+    await 分段写(删, (段) => prisma.entNotice.deleteMany({ where: { id: { in: 段 }, readAt: null } }));
   } catch (e) {
     console.warn("[接手签好件] 撤销后没收回：", e instanceof Error ? e.message : e);
   }
