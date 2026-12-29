@@ -153,7 +153,7 @@ describe("导入入口跟导入权限走", () => {
     expect(view).toContain("导入记录 = true,");
     // 两个导入段合成一段「导入」（T-1089）：有其一才摆这段，历次导入记录那一块仍只跟 导入记录 走
     expect(view).toMatch(/\.\.\.\(导入记录 \|\| 企业版导入 \? \[\{ key: "imports"/);
-    expect(view).toMatch(/\{导入记录 && <><h3 [^>]*>\{企业版导入 \? "从客户列表导入的记录" : "历次导入记录"\}<\/h3><ImportsTab 上面还有=\{企业版导入\} \/><\/>\}/);
+    expect(view).toMatch(/\{导入记录 && <><h3 [^>]*>\{企业版导入 \? "首页粘贴名单导入的记录" : "历次导入记录"\}<\/h3><ImportsTab 上面还有=\{企业版导入\} \/><\/>\}/);
     expect(view.match(/<ImportsTab /g)).toHaveLength(1);
   });
 
