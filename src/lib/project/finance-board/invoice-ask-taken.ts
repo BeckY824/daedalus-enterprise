@@ -31,9 +31,9 @@ async function 等重提的(接手人: string, 给: { 客户?: readonly string[]
   return [...await 还等重提的([...项.values()])].flatMap(([id, x]) => (x.byUserId === 接手人 ? [] : [{ p: 项.get(id)!, 原因: x.returnReason }]));
 }
 
-export async function 告诉接手人退回的开票(接手人: string, 给: { 客户?: readonly string[]; 项目?: readonly string[] }, 现在: Date = new Date()): Promise<void> {
+export async function 告诉接手人退回的开票(接手人: string, 给: { 客户?: readonly string[]; 项目?: readonly string[] }, 现在: Date = new Date(), 只开票 = false): Promise<void> {
   if (!接手人 || !财务板块开着()) return;
-  await 告诉接手人要传签好件(接手人, 给, 现在); // 同一批接手的另一件活（T-1716）
+  if (!只开票) await 告诉接手人要传签好件(接手人, 给, 现在); // 同一批接手的另一件活（T-1716）
   try {
     await 看全部(async () => {
       const u = await prisma.user.findUnique({ where: { id: 接手人 }, select: { active: true, email: true } });
@@ -71,7 +71,7 @@ export async function 收回接手退回开票(接手人: string): Promise<void>
       const { count } = await prisma.entNotice.deleteMany({ where: { id: n.id, readAt: null } });
       if (count) for (const id of ids) if (还归他.has(id)) 剩.add(id);
     }
-    if (剩.size) await 告诉接手人退回的开票(接手人, { 项目: [...剩] });
+    if (剩.size) await 告诉接手人退回的开票(接手人, { 项目: [...剩] }, undefined, true); // 签好件是一单一条，剩下的没删，不重发
   } catch (e) {
     console.warn("[接手退回开票] 撤销后没收回：", e instanceof Error ? e.message : e);
   }
