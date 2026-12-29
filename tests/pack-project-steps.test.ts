@@ -51,6 +51,7 @@ describe("项目口", () => {
       if (名 === "遮日志底价") {
         假.get(名)!.mockReturnValueOnce("遮过");
         expect(await 口[名](...参.slice(0, 3)), 名).toBe("遮过");
+        expect(假.get(名), "不认看的人，一律遮").toHaveBeenLastCalledWith({ id: "", role: "" }, 参[1], 参[2]);
         continue;
       }
       expect(await 口[名](...参), 名).toEqual(值);
