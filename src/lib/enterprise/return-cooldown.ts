@@ -14,6 +14,8 @@
  *
  * 设置（Setting 表，键 冷却设置键，后台可改；没存按默认）：冷却天数默认 90，留空 / 0 = 永久；上级也挡默认是；超时转走也记默认是；领客户时名下公海项目留公海默认是。
  */
+import { 还在冷却, 冷却剩余天数 } from "./pool-cooldown";
+
 export type 收回方式 = "自己放" | "系统收回" | "上级代放" | "超时转走";
 
 export type 收回事件 = {
@@ -65,9 +67,7 @@ export type 冷却对象 = {
   本人?: boolean;
 };
 
-export type 冷却结果 = { 原因: string; 收回时刻: Date; /** 还要几天（向上取整，至少 1）；永久 = null */ 剩余天数: number | null };
-
-const 毫秒一天 = 24 * 60 * 60 * 1000;
+export type 冷却结果 = { 原因: string; 收回时刻: Date; /** 还要几天（北京自然日，至少 1）；永久 = null */ 剩余天数: number | null };
 
 /**
  * 退回公海时说「原负责人领不回」的那一句，带天数的只在这里写（E-926 二、E-978⑤）。
@@ -97,7 +97,7 @@ export function 冷却提示(类: 冷却类, 剩余天数: number | null, 名?: 
 
 /**
  * 能不能把这个对象的负责人改成 新负责人id。挡住回 { 原因, 收回时刻 }，放行回 null。
- * 认 新负责人id 在名单里最近一次被收回的时刻：现在 < 收回 + 冷却天数 才挡；永久一直挡。
+ * 认 新负责人id 在名单里最近一次被收回的时刻：和看得到同一个判法（pool-cooldown.ts，北京自然日，第 N 天当天放行）；永久一直挡。
  * 收回时刻晚于 现在 的（时钟差）也挡。已撤销的、超时转走而设置里不记的不算。
  */
 export function 冷却挡(对象: 冷却对象, 新负责人id: string, 现在: Date, 设置: 冷却设置, 名?: string | null): 冷却结果 | null {
@@ -112,9 +112,8 @@ export function 冷却挡(对象: 冷却对象, 新负责人id: string, 现在: 
   if (!最近) return null;
   let 剩余天数: number | null = null;
   if (设置.冷却天数 !== null) {
-    const 到期 = 最近.at.getTime() + 设置.冷却天数 * 毫秒一天;
-    if (现在.getTime() >= 到期) return null;
-    剩余天数 = Math.max(1, Math.ceil((到期 - 现在.getTime()) / 毫秒一天));
+    if (!还在冷却(最近.at, 现在, 设置.冷却天数)) return null;
+    剩余天数 = 冷却剩余天数(最近.at, 现在, 设置.冷却天数);
   }
   return { 原因: 冷却提示(对象.类, 剩余天数, 名, 对象.本人 ? 最近.方式 : undefined), 收回时刻: 最近.at, 剩余天数 };
 }

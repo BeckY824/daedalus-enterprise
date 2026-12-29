@@ -144,7 +144,7 @@ describe("客户页记沟通", () => {
     expect(await 错()).toBe(先领取话);
     expect(await 卡错()).toBe("这位客户在公海：先到客户页点「领取」，领取后再记沟通；名下没有你的项目时，先用「新建项目」建一个");
     await prisma.customer.update({ where: { id: 客户 }, data: { poolPrevOwnerId: 我 } });
-    expect(await 错()).toBe("这位客户在公海：原负责人不能领回，等同事领取后由 TA 记沟通");
+    expect(await 错()).toBe("这位客户在公海：还在冷却期，原负责人暂时不能领回，等同事领取后由 TA 记沟通");
     await prisma.customer.update({ where: { id: 客户 }, data: { poolPrevOwnerId: null } });
     const 角色 = async (bizRole: string) => { await prisma.entMember.update({ where: { userId: 我 }, data: { bizRole } }); 忘掉企业版范围(); };
     await 角色("channel_ops");
