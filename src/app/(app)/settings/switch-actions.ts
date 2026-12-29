@@ -39,7 +39,7 @@ import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
 import { 停表开着, 停表开关key } from "@/lib/enterprise/stop-clock-settings";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
-import { 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
+import { 飞书推送开关键 } from "@/lib/settings-pack-words";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 沟通录音开关键 } from "@/lib/enterprise/follow-rec";
 import { 读转写设置 } from "@/lib/enterprise/recording/rec-asr-settings";

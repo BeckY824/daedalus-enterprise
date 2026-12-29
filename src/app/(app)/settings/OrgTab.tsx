@@ -23,10 +23,8 @@ import ListColsCard from "./seg/ListCols";
 import type { 列表默认列配置 } from "@/lib/enterprise/list-cols-table";
 import EditPermCard from "./seg/EditPerm";
 import TrashHelpersCard from "./seg/TrashHelpers";
-import InvoiceMarkersCard from "./seg/InvoiceMarkers";
-import FinancePeopleCard, { type 指定人卡数据 } from "./seg/FinancePeople";
+import { 设置卡口, type 指定人卡数据, type 费用设置数据 } from "@/packs/settings-cards";
 import FeeAlgoCard from "@/components/FeeAlgoCard";
-import type { 费用设置数据 } from "@/lib/project/fee-settings";
 import OrphanReviewerCard from "./seg/OrphanReviewer";
 import { useOrgShared } from "./seg/org-shared";
 
@@ -175,7 +173,7 @@ export default function OrgTab({ value, 段, 插槽, 明细 }: { value: 组织�
       {在("visibility") && <ListColsCard ctx={ctx} />}
       {在("editwho") && <EditPermCard ctx={ctx} />}
       {在("duties") && <TrashHelpersCard ctx={ctx} />}
-      {在("duties") && (value.财务指定人 ? <FinancePeopleCard ctx={ctx} 数据={value.财务指定人} /> : <InvoiceMarkersCard ctx={ctx} />)}
+      {在("duties") && (value.财务指定人 ? <设置卡口.FinancePeopleCard ctx={ctx} 数据={value.财务指定人} /> : <设置卡口.InvoiceMarkersCard ctx={ctx} />)}
       {在("commission") && value.费用设置 && <FeeAlgoCard 数据={value.费用设置} 能改={ctx.能改} />}
       {在("lead") && <OrphanReviewerCard ctx={ctx} />}
     </div>

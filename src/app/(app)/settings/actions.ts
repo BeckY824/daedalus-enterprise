@@ -10,7 +10,7 @@ import { 停用成员录音 } from "@/lib/enterprise/recording/rec-db";
 
 import { beijingDay } from "@/lib/business-clock";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
-import { 解绑飞书 } from "@/lib/enterprise/feishu-login";
+import { 设置口 } from "@/packs/settings-server";
 import { 读组织, 权限组织, 是系统管理员of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 拆角色, 合角色 } from "@/lib/enterprise/org";
 import { 是业务角色, 角色名, 角色组合问题, type 业务角色 } from "@/lib/sync/dept-policy";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -499,7 +499,7 @@ export async function 解绑飞书身份(id: string) {
   const u = typeof id === "string" && id ? await prisma.user.findUnique({ where: { id }, select: { name: true, feishuOpenId: true } }) : null;
   if (!u) return { ok: false as const, error: "这个成员已不存在，请刷新重试" };
   if (!u.feishuOpenId) return { ok: true as const };
-  await 解绑飞书(id);
+  await 设置口.解绑飞书(id);
   await recordAudit({
     user: me, action: "update", entity: "User", entityId: id,
     summary: `解绑成员「${u.name}」的飞书身份`,
