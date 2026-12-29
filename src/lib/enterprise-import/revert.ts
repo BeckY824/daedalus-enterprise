@@ -31,7 +31,7 @@ import { 规, type 值表 } from "./values";
 import { 不动, 移交留, 移交留下, 移交没恢复, 已并入未撤话, 项目已并入未撤话, 项目有并入未撤话, 留下名of, 解, 一致, 拣, 客户这批要换负责人, 项目该随客户不恢复, 项目已因移交留下, 项目改回跟客户, 项目没跟上话 } from "./revert-parts";
 import { 导入业务拒绝, 核对表批次话 } from "./refuse";
 import { 来源名, 实体名, 实体顺序, type 来源, type 实体 } from "./types";
-import { 判死不挪位置, 判死改不了 } from "./verdict-skip"; import { 取消改回拦 } from "../project/finance-board/cancel-revert"; import { 建回项目, 是项目, 项目快照, 项目挂件, 订单金额锁住, 进订单缺签约, 导入进订单缺签约话 } from "./project-target";
+import { 判死不挪位置, 判死改不了 } from "./verdict-skip"; import { 过拦 } from "@/packs/guards"; import { 建回项目, 是项目, 项目快照, 项目挂件, 订单金额锁住, 进订单缺签约, 导入进订单缺签约话 } from "./project-target";
 import { 导入撤回填过结算话, 导入撤回订单金额已锁话, 填过结算 } from "../project/settle-words";
 import { 合同格键们, 合同格要跳过, 合同格没写话 } from "./contract-cell-skip";
 import { 客户状态自动, 跟着项目重算 } from "../enterprise/cust-status-auto-db";
@@ -50,7 +50,7 @@ import { 要挂项目的类型 } from "../project/follow-needs-project-text";
 import { 企业版字典, 本套名 } from "../project/stage-dict";
 import { 不是同号留痕SQL } from "../enterprise/same-number-mark"; import { 企业版 } from "../enterprise/switch";
 import { 名下挂着移交, 撤回导入移交没了结话, 撤回导入项目随客户没撤话, 撤回导入客户随项目没撤话, 恢复导入移交没了结话, 恢复导入项目随客户没恢复话 } from "../enterprise/transfer-recheck";
-import { 补底价键 } from "../project/commission-db";
+import { 补底价键 } from "../project/rate-keys";
 import { 捞回客户号落主联系人 } from "../enterprise/restore-number-to-contact";
 import { 并入了哪 } from "../enterprise/soft-delete";
 import { 项目单 } from "../enterprise/project-merge-guard";
@@ -373,7 +373,7 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
     if (e === "opportunity" && "amount" in 回 && (await 是项目(tx, row.targetId)) && (await 订单金额锁住(tx, row.targetId))) throw new 不动(导入撤回订单金额已锁话);
     // 撤回会让项目第二次进订单、签约日期又空着（T-0219）：不半撤，整条留下并写明
     if (e === "opportunity" && (await 进订单缺签约(tx, row.targetId, 回))) throw new 不动(导入进订单缺签约话);
-    const 撤拦 = e === "opportunity" && 回.status ? await 取消改回拦(tx, row.targetId, 回.status) : null; if (撤拦) throw new 不动(撤拦); // T-1056
+    const 撤拦 = e === "opportunity" && 回.status ? await 过拦("改结局", tx, row.targetId, { status: 回.status }) : null; if (撤拦) throw new 不动(撤拦); // T-1056
     // 项目先撤、客户后撤：客户会因移交没了结留下的，同一负责人的项目这里就先留下，不拆成两个人（T-0933；恢复那边同一个判断）
     if (e === "opportunity" && (await 换负责人碰上移交(tx, e, row.targetId, 回, 现值)) && (await 客户这批要换负责人(tx, 批次Id, row.targetId, "原"))) throw new 移交留(撤回导入项目随客户没撤话);
     if (e === "customer" && "salesOwnerId" in 回 && 回.salesOwnerId !== 现值.salesOwnerId) {
@@ -473,7 +473,7 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
       }
       if (e === "opportunity" && "amount" in 写回 && (await 是项目(tx, t.targetId)) && (await 订单金额锁住(tx, t.targetId))) throw new 不动(导入撤回订单金额已锁话);
       if (e === "opportunity" && (await 进订单缺签约(tx, t.targetId, 写回))) throw new 不动(导入进订单缺签约话); // 同撤回那边（T-0219）
-      const 复拦 = e === "opportunity" && 写回.status ? await 取消改回拦(tx, t.targetId, 写回.status) : null; if (复拦) throw new 不动(复拦); // T-1056
+      const 复拦 = e === "opportunity" && 写回.status ? await 过拦("改结局", tx, t.targetId, { status: 写回.status }) : null; if (复拦) throw new 不动(复拦); // T-1056
       const 判死 = e === "opportunity" && !批?.撤回导入 && ("stage" in 写回 || "status" in 写回) ? await 判死改不了(tx, t.targetId, 写回.status ?? 解<值表>(存的对照?.written ?? null, {}).status) : null; if (判死) throw new 不动(判死); // T-0962：撤回之后被复核 / 终判判死的，恢复不改回；撤回途中项目改回来跟客户的是还原，不拦
       // 现负责人自己发起了移交、还没了结：恢复会把负责人换走，这一行不恢复（T-0926；和客户同一负责人的项目一起管，客户这批没换过负责人的项目照旧恢复 T-0935）
       if ((await 换负责人碰上移交(tx, e, t.targetId, 写回, 现值)) && (e === "customer" || (await 客户这批要换负责人(tx, row.batchId, t.targetId, "新")))) throw new 移交留(恢复导入移交没了结话);

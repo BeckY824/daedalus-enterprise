@@ -11,7 +11,7 @@ import { 带钩写 } from "@/lib/check-then-write";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
 import { 是交付 } from "@/lib/project/stage-dict";
 import { 能力 } from "@/lib/capability";
-import { 是录音编号 } from "./coach-rec";
+import { 是录音编号 } from "./rec-words";
 import { 沟通录音开关键 } from "./follow-rec-list";
 import type { 组织 } from "./org-core";
 import type { 谁 } from "./permissions";

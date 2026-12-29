@@ -10,7 +10,7 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { notify, 挂后台推, type 通知 } from "./notify";
-import { 推通知们, 推汇总 } from "./feishu-push";
+import { 推通知们, 推汇总 } from "@/packs/push";
 import { 推送先后 } from "./notice-kinds";
 import { 通知文字打码 } from "./notice-mask";
 

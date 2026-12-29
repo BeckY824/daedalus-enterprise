@@ -18,6 +18,7 @@
 import type { 公式快照 } from "./commission-formula";
 import { 结算底价名, 原底价名 } from "./settle-names";
 import type { 未到账 } from "./finance-board/commission-unpaid";
+export { 按人提成比例键, 提成公式键 } from "./rate-keys";
 
 export type 提成比例 = { 底价比例: number; 溢价比例: number };
 
@@ -114,20 +115,12 @@ export function 三套提成比例问题(v: unknown): string | null {
 }
 
 /**
- * 按人单设（10-28 用户「以销售个人为单位」）：管理员给某个人单独定 A / B，存 Setting（entCommissionRatesByUser），
- * userId → 单设的那几项。取比例的顺序：负责人单设的 → 负责人业务线那一套 → 默认 2% / 30%；
- * 只设了一项的，另一项跟业务线那一套。离职（不在组织里）的人的条目留在库里，读的时候不算
- */
-export const 按人提成比例键 = "entCommissionRatesByUser";
-/**
  * 每人选结算口径（T-0497，E-1149 b）：除了底价比例、溢价比例，每人还可存「口径」和「结算金额比例」。
  * 口径三选一：底价（默认 = 现状，没存 = 底价）、结算金额（整单一个比例：成交金额 × 结算金额比例）、公式（T-0699，只看公式，别的比例留着不读；公式另存 提成公式键）。「底价」不存。
  * 判口径一律写明是哪一种，不写「不是结算金额就当底价」
  */
 export const 结算口径们 = ["底价", "结算金额", "公式"] as const;
 export type 结算口径 = (typeof 结算口径们)[number];
-/** 每人的提成公式（T-0699）：userId → { 版本, 行, 下限, 上限 }；结构和校验在 commission-formula.ts，读写在 commission-formula-db.ts */
-export const 提成公式键 = "entCommissionFormulaByUser";
 /** 溢价分档坏 = 库里存了档位表但认不出：不退回业务线比例（会按错的比例发钱），标出来让人重配；只在读的时候有，不写库 */
 export type 单设比例 = Partial<提成比例> & { 口径?: "结算金额" | "公式"; 结算金额比例?: number; 溢价分档?: 溢价档[]; 溢价分档坏?: true };
 export type 按人提成比例 = Record<string, 单设比例>;
