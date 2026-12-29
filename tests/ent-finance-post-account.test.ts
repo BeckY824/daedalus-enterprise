@@ -135,7 +135,7 @@ describe("岗位账号", () => {
   it("整站外壳：岗位账号只套岗位壳，左栏、中栏都不出", async () => {
     await 登录(岗);
     const { default: AppLayout } = await import("@/app/(app)/layout");
-    const { default: PostShell } = await import("@/app/(app)/shipping/PostShell");
+    const { PostShell } = await import("@/packs/shell-cards");
     const 壳 = await AppLayout({ children: "正文", pane: "中栏", modal: null });
     expect(壳.type).toBe(PostShell);
     expect(壳.props).toEqual({ 名: 岗.name, children: "正文" });
