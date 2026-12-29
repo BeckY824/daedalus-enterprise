@@ -5,6 +5,7 @@
         "lib/project/finance-board/",
         "lib/project/finance-required",
         "lib/project/commission",
+        "lib/project/import-unfixed.ts",
         "lib/project/invoice",
         "lib/project/payment-db",
         "lib/project/payment-dup",
