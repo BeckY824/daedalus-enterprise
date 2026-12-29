@@ -45,7 +45,7 @@ import { parseDateInput } from "@/lib/date-input";
 import { 直属上级of, 权限组织, type 组织 } from "@/lib/enterprise/org";
 import { 占额度们, 每日上限, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap"; import { 归谁of, type 归谁 } from "@/lib/enterprise/release-cap-words";
 import { 三选一放回复核, type 三选一放回快照 } from "@/lib/enterprise/cold-choice-release"; import { 备单条判断, 记退回判断, type 退回判断来源, type 退回判断 } from "@/lib/enterprise/return-judge";
-import { beijingDay } from "@/lib/business-clock"; import { 进订单签约 } from "./sign-date"; import { 记签约事件 } from "./finance-board/stage-db"; import { 验收勾选事件在 } from "./finance-board/accept-day";
+import { beijingDay } from "@/lib/business-clock"; import { 进订单签约 } from "./sign-date";
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话, 只看换话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -78,13 +78,11 @@ import { 记沟通编号 } from "./followup-meta";
 import { 下一步文字上限 } from "./project-fields";
 import { 改项目节点 } from "./node-write";
 import { 记推记号 } from "./follow-push-mark";
-import { 待判定结清提醒 } from "./commission-offline";
 import { 公海规则, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海项目不能转话, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
 import { 单项目客户跟进公海, 单项目客户跟着领, 领项目连带超上限 } from "@/lib/enterprise/pool-link";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 字段权限of, 改不了的话, 项目列字段 } from "@/lib/enterprise/field-perm";
-import { 其他费用已迁出 } from "./fee-algo";
-import { 公式补齐补固定 } from "./commission-formula-autofix"; import { 项目级别和地址改成, 项目成交钱改成, 读产品需求, type 项目级别和地址, type 项目成交钱 } from "./profile-rules";
+import { 项目级别和地址改成, 项目成交钱改成, 读产品需求, type 项目级别和地址, type 项目成交钱 } from "./profile-rules";
 import { 读状态选项 } from "@/lib/enterprise/status-dict-read";
 import { 状态可存 } from "@/lib/enterprise/status-dict";
 import { 备货状态们, 项目新字段改成, 备货单号改成, 运输中要单号, type 项目新字段, type 备货单号 } from "./proj-fields";
@@ -92,7 +90,7 @@ import { 客户状态自动, 跟着项目重算, 项目变了重算, 进出公�
 import { 读客户状态, 项目的客户们, 原状态记到出公海痕 } from "@/lib/enterprise/cust-status-undo";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { notify } from "@/lib/enterprise/notify";
-import { 项目口 } from "@/packs/project-steps"; import { 手清备货 } from "./finance-board/shipment-gate";
+import { 项目口 } from "@/packs/project-steps";
 import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
 import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/enterprise/assign-line"; import { 超时回收录音通知, 人退回录音通知 } from "@/lib/enterprise/coach-rec-notice";
 import { 进公海后负责人, 历史负责人, 项目放回人, 项目回避人, 回避人of, 进公海关待办, 一批id数, 进公海清组员, 进公海关主题 } from "./pool-owner";
@@ -101,7 +99,6 @@ import { 卡点随项目换人, 公海领走接手理由, 转让接手理由, �
 import { 项目有未裁定异议, 等确认的分错线, 改回异议人记已退回, 手工退回放行手拨 } from "@/lib/enterprise/objection-guard";
 import { 换负责人待办, 待办痕, 手动转让痕 } from "./carry-tasks";
 import { 换负责人 } from "@/lib/project/owner-write";
-import { 分到人补底价提醒 } from "@/lib/project/commission-db";
 import { 结算开着 } from "./settle-switch";
 import { 合同格被占话 } from "./contract-card-db";
 import { 改写合同列 } from "./contracts-db";
@@ -583,8 +580,8 @@ export async function 改节点(
   const 发财务提醒 = 财务提醒 as (() => Promise<string | null>) | null;
   if (!结.ok && 发财务提醒) 结.error = (await 步("发财务提醒", 发财务提醒)) ?? 结.error; else if (结.ok && 结.变了 && 推成提醒) await 步("发财务提醒", 推成提醒 as () => Promise<string | null>);
   const 要提醒 = 待判定提醒 as { id: string; name: string; ownerId: string; pendingAt: Date } | null;
-  if (结.ok && 结.变了 && 要提醒) await 步("发待判定提醒", () => 待判定结清提醒(要提醒));
-  if (结.ok && 归类号) 请归原因([归类号]); if (结.ok && 结.变了 && 刚进订单) void 进订单补取(projectId); if (结.ok && 刚进订单) await 记签约事件(me, projectId); return 结; // 补取不等结果，不拖慢推进
+  if (结.ok && 结.变了 && 要提醒) await 步("发待判定提醒", () => 项目口.待判定结清提醒(要提醒));
+  if (结.ok && 归类号) 请归原因([归类号]); if (结.ok && 结.变了 && 刚进订单) void 进订单补取(projectId); if (结.ok && 刚进订单) await 项目口.记签约事件(me, projectId); return 结; // 补取不等结果，不拖慢推进
 }
 
 /**
@@ -625,7 +622,7 @@ export async function 勾交付(me: 谁, projectId: string, 项: 交付项, 勾:
     if (p[项] === 勾) return { ok: true as const, 变了: false };
     if (!勾 && 是交付(p.result)) return { ok: false as const, error: `已经${结局叫法(p.result!, 字典of(企业版()))}了；要取消「${交付项们[项]}」，先把进程改回去` };
     const 今 = new Date(), 谁勾 = 项 === "balanceSettled" ? { balanceSettledById: 勾 ? me.id : null, balanceSettledAt: 勾 ? new Date() : null } : { acceptancePassedById: 勾 ? me.id : null, acceptancePassedAt: 勾 ? 今 : null };
-    await tx.project.update({ where: { id: p.id }, data: { [项]: 勾, ...谁勾 } }); if (项 === "acceptancePassed") await 验收勾选事件在(tx, p, 勾); // 「验收后 N 天」的段算应收日（T-1056、T-1157）
+    await tx.project.update({ where: { id: p.id }, data: { [项]: 勾, ...谁勾 } }); if (项 === "acceptancePassed") await 项目口.验收勾选事件在(tx, p, 勾); // 「验收后 N 天」的段算应收日（T-1056、T-1157）
     const { 到: 推进, 推前 } = await 按必填推进详(tx, 规则, me, p.id);
     if (推进.length) await 跟着项目重算(tx, 状态开, [p.customerId]);
     return { ok: true as const, 变了: true, ...带推进(推进, 推前) };
@@ -853,7 +850,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     }
     const 位置 = 企业版() ? 项目级别和地址改成(patch, p) : null;
     if (位置 && !位置.ok) return { ok: false as const, error: 位置.error };
-    const 钱 = 企业版() ? 项目成交钱改成(patch, p, { 其他费用已迁出: patch.otherFee !== undefined && (await 其他费用已迁出(tx)) }) : null; // 其他费用迁成自定义字段后这一列不再收新值（T-0499）；只在这次真带了这一列时才查，事务里用 tx 读标记
+    const 钱 = 企业版() ? 项目成交钱改成(patch, p, { 其他费用已迁出: patch.otherFee !== undefined && (await 项目口.其他费用已迁出(tx)) }) : null; // 其他费用迁成自定义字段后这一列不再收新值（T-0499）；只在这次真带了这一列时才查，事务里用 tx 读标记
     if (钱 && !钱.ok) return { ok: false as const, error: 钱.error }; const 可补零 = ((!p.pooledAt && p.ownerId === me.id) || (!!org && 是系统管理员(me, org))) && !(await 项目口.取消不补零(tx, p)), 补零 = !!钱?.ok && 可补零 && 项目口.是补零(p, 钱.值); const 挡改 = 钱?.ok ? 项目口.项目钱要走改合同(p, 钱.值, patch.contractAmount !== undefined || patch.contractCurrency !== undefined, 可补零) : null; if (挡改) return { ok: false as const, error: 挡改 };
     const 新字段 = 企业版() ? 项目新字段改成(patch, p, patch.contractStatus === undefined ? undefined : 状态可存(await 读状态选项("contractStatus", tx), p.contractStatus)) : null;
     if (新字段 && !新字段.ok) return { ok: false as const, error: 新字段.error };
@@ -938,12 +935,12 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     }
     // 换了人：企业版下一步（时间 + 文字）跟着项目走、不清（11-03 A2-3）；超时回收照样从接手那天重新算（转让留痕），
     // 下一步时间不影响回收日（11-18 起只提醒、不收回）。不是企业版照旧清掉
-    await tx.project.update({ where: { id: p.id }, data: { ...新, ...(日变了 ? { expectedDealAt: 日 } : {}), ...(回复改了.length && 回复?.ok ? 回复.值 : {}), ...(换人 && !企业版() ? { nextStepAt: null, nextStepText: null } : {}), ...(换人 && p.pooledAt ? { pooledAt: null } : {}), ...(换人 ? 换负责人(新.ownerId) : {}) } }); if (变了.includes("stockStatus")) await 手清备货(tx, me, p.id, p.stockStatus, 新.stockStatus); if (变了.some((k) => k === "contractAmount" || k === "contractCurrency" || k === "brokerFee" || k === "otherFee")) await 公式补齐补固定(tx, me, p.id, "改项目金额"); // 备着的货跟着作废（T-1056）；改了钱按公式补固定（T-0699）
+    await tx.project.update({ where: { id: p.id }, data: { ...新, ...(日变了 ? { expectedDealAt: 日 } : {}), ...(回复改了.length && 回复?.ok ? 回复.值 : {}), ...(换人 && !企业版() ? { nextStepAt: null, nextStepText: null } : {}), ...(换人 && p.pooledAt ? { pooledAt: null } : {}), ...(换人 ? 换负责人(新.ownerId) : {}) } }); if (变了.includes("stockStatus")) await 项目口.手清备货(tx, me, p.id, p.stockStatus, 新.stockStatus); if (变了.some((k) => k === "contractAmount" || k === "contractCurrency" || k === "brokerFee" || k === "otherFee")) await 项目口.公式补齐补固定(tx, me, p.id, "改项目金额"); // 备着的货跟着作废（T-1056）；改了钱按公式补固定（T-0699）
     // 公海里的项目 ownerId 是空的（企业版进公海清负责人）：从谁 记留痕里的历史负责人
     if (换人) {
       const 原 = p.pooledAt ? (await 历史负责人(tx, p.id)) ?? (p.ownerId || null) : p.ownerId;
       await 将回收提醒跟着换人(tx, p, 原, 新.ownerId);
-      await 分到人补底价提醒(tx, [p.id]); // E-797：订单项目换到在职的人，没发过就补发一次底价提醒（每项目最多一次）
+      await 项目口.分到人补底价提醒(tx, [p.id]); // E-797：订单项目换到在职的人，没发过就补发一次底价提醒（每项目最多一次）
       // 原负责人的待办和跟进计划（C-06、E-544、E-566）：一律搬给新负责人、不给勾；碰了几条写进这行留痕
       // 原项目负责人是市场成员（渠运 / 市场管理，兼任销售的按销售算，不看客户归谁）：市场成员自己的待办、计划不搬不关（P-转-10）
       // 动态引：market-transfer → carry-over-db → 本文件
@@ -963,7 +960,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     return { ok: true as const, 变了, ...带推进(推进, 推前), ...(补零 || (钱?.ok && 项目口.是新填(p, 钱.值)) ? { 调阶段: true } : {}) };
   }));
   // 补零、新填合同金额以后应收变了：付款阶段照现有规则调平
-  if (结果.ok && "调阶段" in 结果) await (await import("./finance-board/stage-db")).调平付款阶段(me, String(projectId));
+  if (结果.ok && "调阶段" in 结果) await 项目口.调平付款阶段(me, String(projectId));
   // 12-22 审查 M1：自动记成「已退回」的，事务提交后补留痕和通知（同「已手工退回」按钮）
   if (自动退回.length && 结果.ok) {
     // 事务已提交：动态引入、查操作人名字、补留痕都在这一个 catch 里，出错只记日志、不往外抛
@@ -1473,7 +1470,7 @@ export async function 领一个公海项目(
   const 领非销售 = await 项目分出后只能销售(me.id, [p.id], tx, undefined, true);
   if (领非销售) return { ok: false as const, error: 领非销售 };
   await tx.project.update({ where: { id: p.id }, data: { ...换负责人(me.id), pooledAt: null } });
-  await 分到人补底价提醒(tx, [p.id]); // E-797
+  await 项目口.分到人补底价提醒(tx, [p.id]); // E-797
   // 进公海时关掉的那批待办（C-06）：勾着重新打开给我；市场转客户的待办计划还归市场（P-转-10），勾不算数
   const 带 = 转 ? undefined : 带待办;
   const 几条 = await 换负责人待办(tx, p, 原, me.id, 带);
