@@ -1,4 +1,4 @@
-import { 飞书登录凭据 } from "./feishu-login";
+import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 读组织 } from "./org";
 import { 是系统管理员 } from "./permissions";
 
@@ -18,7 +18,7 @@ const 运维号 = "admin";
  *   兼了别的业务角色的不放（兼总管理的按上面系统管理员的规矩判）。
  */
 export async function 能用密码登录(user: { id: string; email: string; role: string; feishuOpenId: string | null }): Promise<boolean> {
-  if ((await 飞书登录凭据()) === null) return true;
+  if ((await 服务端零散口.飞书登录凭据()) === null) return true;
   if (user.email === 运维号 && user.role === "ADMIN") return true;
   const org = await 读组织();
   if (是系统管理员(user, org)) return true;

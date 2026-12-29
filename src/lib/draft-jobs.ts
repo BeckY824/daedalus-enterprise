@@ -5,7 +5,7 @@ import { useCopy } from "@/lib/clipboard";
 import { runJob } from "@/lib/ai-jobs";
 import { useBusiness } from "@/lib/business-client";
 import { draftWakeup } from "@/app/(app)/dashboard/ai";
-import { draftInvite } from "@/app/(app)/channels/ai";
+import { 零散口 } from "@/packs/misc-steps";
 
 /**
  * 起草话术：首页对话里的客户行、记录页右栏、渠道页转介绍雷达，三处原来各写一份。
@@ -20,7 +20,7 @@ export const 草稿键 = (kind: 草稿类, customerId: string) => `draft:${kind}
 /** reason 只对唤醒话术有用：写从哪儿发起的 */
 export function 起草(kind: 草稿类, customerId: string, reason = "", 风格?: 起草风格) {
   runJob(草稿键(kind, customerId), async () => {
-    const res = kind === "wakeup" ? await draftWakeup({ customerId, reason, 风格 }) : await draftInvite({ customerId, 风格 });
+    const res = kind === "wakeup" ? await draftWakeup({ customerId, reason, 风格 }) : await 零散口.起草邀请({ customerId, 风格 });
     return res.ok ? { ok: true, value: res.message } : res;
   });
 }

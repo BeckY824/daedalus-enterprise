@@ -164,7 +164,8 @@
         "lib/enterprise/channel-main-core.ts",
         "lib/enterprise/channel-main.ts",
         "lib/enterprise/channel-options.ts",
-        "lib/enterprise/channel-mask.ts"
+        "lib/enterprise/channel-mask.ts",
+        "lib/enterprise/channel-name.ts"
       ]
     },
     "看板": {

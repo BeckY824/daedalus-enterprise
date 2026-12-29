@@ -13,7 +13,9 @@
  */
 import { 排卡点分布, 不催回款 } from "@/lib/project/review-extras";
 import { businessTimeZone } from "@/lib/business-clock";
-import type { 币种合计, 转化, 渠道统计, 统计用投入, 统计用渠道, 统计用项目 } from "@/lib/enterprise/channel-stats";
+import { 最远阶段, 渠道转化 } from "@/lib/project/stage-reach";
+import type { 转化 } from "@/lib/stat-types";
+import type { 币种合计, 渠道统计, 统计用投入, 统计用渠道, 统计用项目 } from "@/lib/enterprise/channel-stats";
 import type { 看板, 看板区间, 看板投入, 看板底数, 看板渠道, 看板项目, 周期, 档, 渠道期数 } from "@/lib/enterprise/channel-dash";
 import { 是历史未分店 } from "@/lib/enterprise/channel-main-core";
 import { 本位币份, 待核算数, type 带别币金额 } from "@/lib/project/order-amount";
@@ -100,37 +102,7 @@ export function 运营天数(创建: Date, 结束: Date | null, 今天: Date): n
   return Math.max(0, 第几天(结束 ?? 今天) - 第几天(创建));
 }
 
-const 阶段序: Record<string, number> = { 线索: 0, 商机: 1, 订单: 2 };
-const 序 = (阶段: string | null | undefined) => 阶段序[阶段 ?? ""] ?? 0;
-
-/** 眼下阶段和日志里到过的，取最远。同 channel-stats.ts 最远阶段 */
-export function 最远阶段(p: { phase: string; 到过阶段们?: string[] }): number {
-  return Math.max(序(p.phase), ...(p.到过阶段们 ?? []).map(序));
-}
-
-/**
- * 线索→商机 / 商机→订单。同 channel-stats.ts 算转化：
- * 补建的（老客户补的潜客培育，project/system-created.ts）两个率的分子分母都不进，同 X³、数据页按人（T-1521）；
- * 商机→订单的分子只数现在在订单的（划出订单的不算）；只数从「线索」起步的进线索→商机；导入时直接落在商机 / 订单的不进这一步的分母。
- */
-export function 渠道转化(项目们: readonly Pick<统计用项目, "phase" | "起步阶段" | "到过阶段们" | "补建">[]): { 线索转商机: 转化; 商机转订单: 转化 } {
-  const 比 = (分子: number, 分母: number): 转化 => ({ 分子, 分母, 比例: 分母 > 0 ? 分子 / 分母 : null });
-  let 线索起 = 0, 线索到商机 = 0, 商机底 = 0, 商机到订单 = 0;
-  for (const p of 项目们) {
-    if (p.补建) continue;
-    const 起 = 序(p.起步阶段 ?? "线索");
-    const 远 = Math.max(最远阶段(p), 起);
-    if (起 === 0) {
-      线索起++;
-      if (远 >= 1) 线索到商机++;
-    }
-    if (起 <= 1 && 远 >= 1) {
-      商机底++;
-      if (p.phase === "订单") 商机到订单++; // 现在在订单才算，和成交额同一口径（T-0219）
-    }
-  }
-  return { 线索转商机: 比(线索到商机, 线索起), 商机转订单: 比(商机到订单, 商机底) };
-}
+export { 最远阶段, 渠道转化 };
 
 /** 累计成交里待核的单数；0 不给这一项。同 成交待核数 */
 function 成交待核(们: readonly { amountPending?: boolean }[]): { 累计成交待核?: number } {

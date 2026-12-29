@@ -9,7 +9,7 @@
  * 转化 = 这一段新建、现在是本人负责的项目，按 渠道转化 的 线索转商机。
  */
 import { prisma } from "@/lib/prisma";
-import { 渠道转化 } from "@/lib/review/metrics";
+import { 渠道转化 } from "@/lib/project/stage-reach";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 不算补建, 不进统计, 并条件 } from "@/lib/project/system-created";
 import { 批次条件, type 批次筛 } from "@/lib/project/import-batch";

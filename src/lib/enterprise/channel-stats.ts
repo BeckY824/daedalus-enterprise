@@ -25,6 +25,7 @@
  * - 统计范围（10-30 B2）：数的是「我看得见的」项目——读库那边走 prisma 的范围扩展，和客户列表「按组织看客户」是同一套，
  *   老板、总管理员看全部，别人只数自己和下属的。这个文件只管算，不管范围。
  */
+import type { 转化 } from "../stat-types";
 import { 管理员类别们of, 是系统管理员of, type 组织 } from "./org-core";
 import { 项目在阶段, type 阶段字典 } from "../project/stage-dict";
 import {
@@ -54,16 +55,7 @@ export function 能管渠道(org: 组织, 我: { id: string; role: string }): bo
 }
 export const 不能管渠道 = "只有系统管理员、市场管理能新建、编辑、停用、删除渠道，别的角色只能看";
 
-/**
- * 项目算哪个渠道的（2026-10-29 定稿：客户来源记第一次的渠道、不再改，每个项目各记各的）：
- * - 项目自己填了来源（Project.channelId）→ 就算这个渠道，哪怕和客户来源不一样；
- * - 没填（P6 之前建的老项目，或建的时候客户也没来源）→ 退回去用客户来源；
- * - 两个都空 → null，不进任何渠道的统计。
- * 关联项目数、累计成交（成交数和金额）都按它分渠道。
- */
-export function 项目算哪个渠道(项目来源: string | null | undefined, 客户来源: string | null | undefined): string | null {
-  return 项目来源 || 客户来源 || null;
-}
+export { 项目算哪个渠道, 全称上限, 全称分隔, 拼全称, 拆来源 } from "./channel-name";
 
 /**
  * 产出比的平均值 / 最高值 / 最低值三列（10-29 P16 打开）：摆在「投入产出比」后面，抽屉统计里也有。
@@ -253,7 +245,7 @@ export function 名单差话(总数: number, 名单: { 列表: number; 公海: n
   return `项目列表里 ${段.列表} 条（另 ${另}）`;
 }
 
-export type 转化 = { 分子: number; 分母: number; 比例: number | null };
+export type { 转化 };
 
 /** 这个项目走到过的最远阶段（线索 < 商机 < 订单）：眼下的阶段和日志里到过的取最远，退回去的也算到过。算法在复盘口径层 review/metrics.ts */
 export const 最远阶段: (p: 统计用项目) => number = 层最远阶段;
@@ -401,25 +393,3 @@ export const 合并统计: (统计们: 渠道统计[]) => 渠道统计 = 合并�
  * 对方只说要这三个数，没说加权；要改加权只改这里
  */
 export const 产出比分布: (统计们: 渠道统计[]) => { 平均: number; 最高: number; 最低: number; 个数: number } | null = 产出比分布数;
-
-/** 渠道全称上限，和 name 原来的长度一样不设库约束，表单和导入都按这个挡 */
-export const 全称上限 = 80;
-export const 全称分隔 = "|";
-
-/** 渠道全称 =「渠道名称|来源」；来源和渠道名称一样时只写渠道名称 */
-export function 拼全称(渠道名称: string | null | undefined, 来源: string | null | undefined): string {
-  const a = (渠道名称 ?? "").trim();
-  const b = (来源 ?? "").trim();
-  if (!a) return b;
-  if (!b || a === b) return a;
-  return `${a}${全称分隔}${b}`;
-}
-
-/** 反过来：从全称里拆出来源（编辑老渠道时回填表单）。渠道名称对不上前缀就整段当来源 */
-export function 拆来源(全称: string, 渠道名称: string | null | undefined): string {
-  const a = (渠道名称 ?? "").trim();
-  if (!a) return 全称;
-  if (全称 === a) return a;
-  const 前缀 = `${a}${全称分隔}`;
-  return 全称.startsWith(前缀) ? 全称.slice(前缀.length) : 全称;
-}

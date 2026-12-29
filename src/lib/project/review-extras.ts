@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
+import type { 分布条 } from "@/lib/stat-types";
 import { 排原因行 } from "@/lib/project/blocker-rules";
 import { 原到账编号 } from "./finance-board/origin-no";
 import { 已取消项目 } from "./finance-board/states";
@@ -192,7 +193,7 @@ export function 算回款(
  *   - 全部国家：地图用。不截断、不含没填的
  * 业务线没填的仍单列、排最后
  */
-export type 分布条 = { 名: string; 数: number };
+export type { 分布条 };
 export type 客户分布 = { 总数: number; 按国家: 分布条[]; 全部国家: 分布条[]; 未填国家: number; 按业务线: 分布条[] };
 export const 国家最多 = 9;
 

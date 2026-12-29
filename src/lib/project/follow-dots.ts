@@ -1,5 +1,4 @@
-import { beijingDay } from "@/lib/business-clock";
-import { 周一of, 加天 } from "@/lib/project/eff-talk";
+import { beijingDay, 周一of, 加天 } from "@/lib/business-clock";
 
 /**
  * 跟进活跃点阵（T-1093）：把沟通的时刻按北京日归到最近 28 天（含今天）。

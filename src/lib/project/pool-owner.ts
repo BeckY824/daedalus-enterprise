@@ -17,7 +17,7 @@ import { 自动删头, 自动删话, 没发出条件 } from "@/lib/enterprise/re
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 创建人只读看, 是兼管理员, 能看全部, 只读按线, type 权限项目, type 谁 } from "@/lib/enterprise/permissions";
 import { 在推项目条件 } from "./active";
-import { 进公海自动关 } from "@/lib/enterprise/coach-topic";
+import { 进公海自动关 } from "@/lib/enterprise/rec-words";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 不跟着转的提醒 } from "./self-reminders";
 
