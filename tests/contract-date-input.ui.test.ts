@@ -46,6 +46,18 @@ it.each(['2026-13-40', '2026-02-29'])("B5 编辑订单无效日期 %s 不提交�
     await expect.poll(() => signedAt(page)).toBe('2028-02-29T05:00:00.000Z');
   } finally { await page.close(); }
 });
+it("B5 键盘打的无效日期也留在框里，改对后能保存", async () => {
+  const page = await open();
+  try {
+    const input = page.getByLabel('订单确认时间', { exact: true });
+    await input.click(); await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.type('2026-13-40'); await save(page);
+    await page.getByText('请输入有效日期（YYYY-MM-DD）', { exact: true }).waitFor();
+    expect(await input.inputValue()).toBe('2026-13-40');
+    expect(await page.evaluate(() => Reflect.get(window, '__saved'))).toBeUndefined();
+    await input.fill('2028-02-29'); await save(page);
+    await expect.poll(() => signedAt(page)).toBe('2028-02-29T05:00:00.000Z');
+  } finally { await page.close(); }
+});
 it.each([false, true])("新建通用签约／订单（外贸=%s）空文本不能沿用默认日期", async trade => {
   const page = await open({ trade, fresh: true, hosted: false });
   try {

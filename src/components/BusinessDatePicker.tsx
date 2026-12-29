@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
-import { DatePicker, Tooltip } from "antd";
+import { App, DatePicker, Tooltip } from "antd";
 import type { Dayjs } from "dayjs";
 import dayjsGenerateConfig from "@rc-component/picker/generate/dayjs";
 import { businessDayjs, businessTimeZone } from "@/lib/business-clock";
@@ -46,43 +46,69 @@ BusinessDatePicker.RangePicker = function 范围框(props: ComponentProps<typeof
 const 横挪: ComponentProps<typeof BusinessDatePicker>["popupAlign"] = { offset: [0, 0], overflow: { adjustX: 1, adjustY: 1, shiftX: true, shiftY: true } };
 type 单框参 = ComponentProps<typeof BusinessDatePicker>;
 /**
- * 手打的字不悄悄丢（T-1678）：原件带钟点时，打完有效的时间直接点别处，字就没了；打了选不了的日子、认不出的写法，也是不声不响变回原样。
+ * 手打的字不悄悄丢（T-1678）：原件带钟点时，打完有效的时间直接点别处，字就没了；面板常开、一离开就收起的格子也一样；
+ * 打了选不了的日子、认不出的写法，也是不声不响变回原样。
  * 这里在离开那一刻看一眼打的字：有效就收下（和按 Tab、回车一样），收不下的在框边写明原因。按 Esc 是自己不要了，不管。
+ * 自带 preserveInvalidOnBlur 的（合同日期）错字本来就留在框里、由表单校验说，整套不插手
  */
 function withTyped(Raw: typeof BusinessDatePicker, 读: typeof dayjsGenerateConfig) {
   return function TypedDatePicker(props: 单框参) {
+    const { message } = App.useApp();
     const 打过 = useRef(false);
+    /** 离开时这里已经交过的那个值：原件随后再交同一个就不重复交（有的格子一改就写库） */
+    const 刚收 = useRef<string | null>(null);
     const [话, set话] = useState<string | null>(null);
     const [第几个, set第几个] = useState(0);
+    const 没看到 = useRef<(() => void) | null>(null);
+    const 说 = (x: string) => { set话(x); 没看到.current = () => void message?.warning?.(x); };
+    const 不说了 = () => { set话(null); 没看到.current = null; };
     useEffect(() => {
       if (!话) return;
-      const t = setTimeout(() => set话(null), 8000);
+      const t = setTimeout(() => { set话(null); 没看到.current = null; }, 8000);
       return () => clearTimeout(t);
     }, [话]);
-    const 收: 单框参["onChange"] = (d, 字) => { 打过.current = false; set话(null); props.onChange?.(d, 字); };
+    // 说明刚写出来，格子或弹窗就收起来了：改在页顶说，不能跟着没了
+    useEffect(() => () => 没看到.current?.(), []);
+    const 串 = (d: Dayjs | null) => d?.format("YYYY-MM-DD HH:mm:ss") ?? "";
     const 判 = (e: { target: EventTarget }) => 判手打((e.target as HTMLInputElement).value ?? "", props as 手打规矩, (字, 式) => 读.locale.parse("zh_CN", 字, 式), businessDayjs());
+    const 管 = !props.preserveInvalidOnBlur;
     return (
       <Tooltip open={!!话} title={<span role="alert">{话}</span>}>
         <Raw
           key={第几个}
           {...props}
+          // 换上来的新框不再抢焦点：人已经点到别处了
+          autoFocus={第几个 ? false : props.autoFocus}
           popupAlign={{ ...横挪, ...props.popupAlign }}
-          onChange={收}
+          onChange={(d, 字) => {
+            const 重 = 刚收.current !== null && 刚收.current === 串(d as Dayjs | null);
+            刚收.current = null;
+            if (重) return;
+            打过.current = false;
+            不说了();
+            props.onChange?.(d, 字);
+          }}
+          onFocus={(e, 况) => { 刚收.current = null; props.onFocus?.(e, 况); }}
           onKeyDown={(e: KeyboardEvent<HTMLElement>, 拦: () => void) => {
             if (e.key === "Escape") 打过.current = false;
-            else if ((e.key === "Enter" || e.key === "Tab") && 打过.current) { const 果 = 判(e); if (果 && "话" in 果) set话(果.话); }
-            else if (e.key.length === 1 || e.key === "Backspace" || e.key === "Process") { 打过.current = true; set话(null); }
+            else if ((e.key === "Enter" || e.key === "Tab") && 打过.current && 管) { const 果 = 判(e); if (果 && "话" in 果) 说(果.话); }
+            else if (e.key.length === 1 || e.key === "Backspace" || e.key === "Delete" || e.key === "Process") { 打过.current = true; 刚收.current = null; 不说了(); }
             props.onKeyDown?.(e, 拦);
           }}
           onBlur={(e, 况) => {
             const 去 = e.relatedTarget as Element | null;
-            if (打过.current && !去?.closest?.(".ant-picker-dropdown")) {
+            if (管 && 打过.current && !去?.closest?.(".ant-picker-dropdown")) {
               打过.current = false;
               const 果 = 判(e);
-              // 只有日期的框，有效的原件自己会收；带钟点的它不收，这里收
-              if (果 && "收" in 果 && props.showTime) 收(果.收, 果.字);
-              // 换一个新框：原件会把没收下的字留在框里，看着像存上了
-              else if (果 && "话" in 果) { set话(果.话); set第几个((n) => n + 1); }
+              if (果 && "收" in 果) {
+                刚收.current = 串(果.收);
+                不说了();
+                props.onChange?.(果.收 as Parameters<NonNullable<单框参["onChange"]>>[0], 果.字);
+              } else if (果) {
+                说(果.话);
+                // 换一个新框：原件会把没收下的字留在框里，看着像存上了
+                if (props.open === undefined) set第几个((n) => n + 1);
+              }
             }
             props.onBlur?.(e, 况);
           }}
