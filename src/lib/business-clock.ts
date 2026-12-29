@@ -97,3 +97,12 @@ export function businessValueOf(value: string): number {
   // 业务钟：和 businessDayjs 拼同一个 UTC 串再减 8 小时 = 北京零点；本机钟：和 Dayjs 解析同一个写法 = 本机零点
   return businessTimeZone() ? Date.parse(`${value}T00:00:00Z`) - offsetMs : new Date(+day[1], +day[2] - 1, +day[3], 0, 0, 0, 0).getTime();
 }
+
+/** YYYY-MM-DD 加减几个日历日（纯日历运算，不碰时区） */
+export function 加天(day: string, n: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+const 星期几 = (day: string): number => new Date(`${day}T00:00:00Z`).getUTCDay();
+/** 这一瞬间所在的北京周的周一（YYYY-MM-DD） */
+export const 周一of = (at: Date): string => { const d = beijingDay(at); return 加天(d, -((星期几(d) + 6) % 7)); };
