@@ -82,16 +82,16 @@ export async function 告诉退回(我: string, 单: 退回单, p: 项目, 因: 
     for (const id of 人) {
       const 代 = 代收因(id, org, ["生产", "发运"]);
       const 话 = 代 ? `${代.名}${代.没设 ? "还没有设人" : "里现在没有能办的人"}，所以先发给系统管理员。${去哪设话}` : "";
-      await 发(p, [id], { kind: 发货待办通知种类, title: `${发货叫客户(p.customer)}把货退回来了`, body: `${批叫法(单)}，原因：${因}。${话}`, link: "/shipping", key: 退回键(单, 记于) });
+      await 发(p, [id], { kind: 发货待办通知种类, title: `${发货叫客户(p.customer)}把货退回来了`, body: `${批叫法(单)}，原因：${因.replace(/[\s。．.！!？?；;，,、…~～]+$/, "")}。${话}`, link: "/shipping", key: 退回键(单, 记于) });
     }
   } catch (e) { console.warn("[发货] 退回通知没发出：", e); }
 }
-/** 去掉客户退回（记错了）：没读的那条删掉，读过的再告诉一声不用收货 */
+/** 去掉客户退回（记错了）：没读、飞书也没推出去的删掉；读过的、飞书已推或正在推的收不回，再告诉一声不用收货 */
 export async function 告诉退回记错(我: string, 单: 退回单, p: 项目, 记于: Date, 现在: Date) {
   try {
     const dedupeKey = 退回键(单, 记于);
-    await prisma.entNotice.deleteMany({ where: { dedupeKey, readAt: null } });
-    const 读过 = (await prisma.entNotice.findMany({ where: { dedupeKey }, select: { userId: true } })).map((n) => n.userId).filter((id) => id !== 我);
-    await 发(p, 读过, { kind: 发货待办通知种类, title: "刚才那条客户退回记错了，不用收货", body: `${发货叫客户(p.customer)}${批叫法(单)}。`, link: "/shipping", key: `ship-return-undone:${单.id}:${现在.getTime()}` });
+    await prisma.entNotice.deleteMany({ where: { dedupeKey, readAt: null, feishuStatus: { notIn: ["已推", "推送中"] } } });
+    const 看过 = (await prisma.entNotice.findMany({ where: { dedupeKey }, select: { userId: true } })).map((n) => n.userId).filter((id) => id !== 我);
+    await 发(p, 看过, { kind: 发货待办通知种类, title: "刚才那条客户退回记错了，不用收货", body: `${发货叫客户(p.customer)}${批叫法(单)}。`, link: "/shipping", key: `ship-return-undone:${单.id}:${现在.getTime()}` });
   } catch (e) { console.warn("[发货] 退回记错的通知没发出：", e); }
 }

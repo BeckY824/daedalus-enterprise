@@ -4,11 +4,12 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const 坏 = vi.hoisted(() => ({ on: false }));
+const 登录 = vi.hoisted(() => ({ u: null as null | { id: string; role: string } }));
 vi.mock("@/lib/project/finance-board/owner-notify", async (orig) => {
   const m = await orig<typeof import("@/lib/project/finance-board/owner-notify")>();
   return { ...m, 发项目通知: (async (...a: Parameters<typeof m.发项目通知>) => { if (坏.on) throw new Error("编造的发送故障"); return m.发项目通知(...a); }) as typeof m.发项目通知 };
 });
-vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), requireUser: async () => null, getCurrentUser: async () => null }));
+vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), requireUser: async () => null, getCurrentUser: async () => null, 岗位登录人: async () => 登录.u }));
 vi.mock("next-auth", () => ({ default: () => ({ handlers: {}, signIn: () => {}, signOut: () => {}, auth: async () => null }) }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect:${u}`); } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -26,6 +27,8 @@ import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能看发货待办 } from "@/lib/enterprise/finance-people";
 import { 客户退回 } from "@/lib/project/finance-board/shipment-return";
+import { 我的停下通知 } from "@/lib/project/finance-board/stop-notice";
+import { 知道停下了动作 } from "@/app/(app)/shipping/stop-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 生产: 人, 发运: 人, 项目id: string;
@@ -46,6 +49,12 @@ const 成 = async (r: Promise<{ ok: boolean; error?: string }>) => { const x = a
 const 条 = () => prisma.entNotice.findMany({ where: { OR: [{ dedupeKey: { startsWith: "ship-returned:" } }, { dedupeKey: { startsWith: "ship-return-undone:" } }] }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
 const 收的 = async () => (await 条()).map((n) => n.userId).sort();
 const ids = (...us: 人[]) => us.map((u) => u.id).sort();
+const 顶上 = (u: 人) => 以谁的身份(u.id, () => 我的停下通知(u));
+const 知道了 = async (u: 人, id: string) => { 登录.u = u; expect(await 以谁的身份(u.id, () => 知道停下了动作(id))).toEqual({ ok: true }); };
+const 造岗位 = async (): Promise<人> => {
+  const u = await prisma.user.create({ data: { email: "g1@x", name: "测试仓库甲", title: "", role: "SALES", password: "x" } });
+  return { id: u.id, name: "测试仓库甲", email: "g1@x", role: "SALES", title: "", avatar: null };
+};
 
 beforeEach(async () => {
   await resetDb(); 刷(); 坏.on = false;
@@ -96,21 +105,34 @@ describe("记客户退回发给生产、发运", () => {
     await 成(退(await 建单(1)));
     expect(await 收的()).toEqual(ids(生产, 别的销售, 发运));
   });
-  it("岗位账号（没有业务角色）在名单里：收得到，链接的发货页进得去；记错了也告诉到", async () => {
-    const u = await prisma.user.create({ data: { email: "g1@x", name: "测试仓库甲", title: "", role: "SALES", password: "x" } });
-    const 岗: 人 = { id: u.id, name: "测试仓库甲", email: "g1@x", role: "SALES", title: "", avatar: null };
+  it.each(["已发货", "已签收"])("岗位账号（没有业务角色）%s后退回：发货页顶上看得到第几批和原因，点知道了消失", async (status) => {
+    const 岗 = await 造岗位();
     await 名单([岗], [发运]);
+    await 成(退(await 建单(1, status)));
+    expect(能看发货待办(岗, await 读组织())).toBe(true);
+    const 行 = await 顶上(岗);
+    expect(行).toMatchObject([{ title: "客户「编造客户一」把货退回来了：第 1 批，原因：客户拒收。", 接着: false }]);
+    await 知道了(岗, 行[0].id);
+    expect(await 顶上(岗)).toEqual([]);
+    expect((await 条()).find((n) => n.userId === 岗.id)!.readAt).not.toBeNull();
+  });
+  it("岗位账号点过知道了再去掉退回：顶上看得到更正、点得掉", async () => {
+    const 岗 = await 造岗位();
+    await 名单([岗], [岗]);
     const id = await 建单(1);
     await 成(退(id));
-    expect(await 收的()).toEqual(ids(岗, 发运));
-    expect((await 条()).every((n) => n.link === "/shipping")).toBe(true);
-    expect(能看发货待办(岗, await 读组织())).toBe(true);
-    await prisma.entNotice.updateMany({ where: { userId: 岗.id }, data: { readAt: 后(1) } });
+    await 知道了(岗, (await 顶上(岗))[0].id);
     await 成(退(id, null, 销售, 后(2)));
-    expect((await 条()).map((n) => [n.userId, n.title, n.link])).toEqual([
-      [岗.id, "客户「编造客户一」把货退回来了", "/shipping"],
-      [岗.id, "刚才那条客户退回记错了，不用收货", "/shipping"],
-    ]);
+    const 行 = await 顶上(岗);
+    expect(行).toMatchObject([{ title: "刚才那条客户退回记错了，不用收货：客户「编造客户一」第 1 批。" }]);
+    await 知道了(岗, 行[0].id);
+    expect(await 顶上(岗)).toEqual([]);
+  });
+  it("原因以标点结尾：正文只一个句号", async () => {
+    await 名单([生产], [生产]);
+    await 成(退(await 建单(1), "客户拒收。"));
+    await 成(退(await 建单(2), "型号不对！ ", 销售, 后(1)));
+    expect((await 条()).map((n) => n.body).sort()).toEqual(["第 1 批，原因：客户拒收。", "第 2 批，原因：型号不对。"]);
   });
   it("第二批退回：另一条，写第 2 批，第一批那条还在", async () => {
     await 名单([生产], [生产]);
@@ -143,6 +165,24 @@ describe("记客户退回发给生产、发运", () => {
 });
 
 describe("去掉客户退回", () => {
+  it.each(["已推", "推送中"])("飞书%s、没读：留着原条、发更正，页顶只剩更正", async (feishuStatus) => {
+    await 名单([生产], [生产]);
+    const id = await 建单(1);
+    await 成(退(id));
+    await 等通知推完();
+    await prisma.entNotice.updateMany({ data: { feishuStatus } });
+    await 成(退(id, null, 销售, 后(2)));
+    expect((await 条()).map((n) => n.title)).toEqual(["客户「编造客户一」把货退回来了", "刚才那条客户退回记错了，不用收货"]);
+    expect((await 顶上(生产)).map((x) => x.title)).toEqual(["刚才那条客户退回记错了，不用收货：客户「编造客户一」第 1 批。"]);
+  });
+  it("没读、也没推到飞书：只删不发", async () => {
+    const id = await 建单(1);
+    await 成(退(id));
+    await 等通知推完();
+    await prisma.entNotice.updateMany({ data: { feishuStatus: "没推" } });
+    await 成(退(id, null, 销售, 后(2)));
+    expect(await 条()).toHaveLength(0);
+  });
   it("没读的删掉；读过的再告诉一声", async () => {
     const id = await 建单(1);
     await 成(退(id));
