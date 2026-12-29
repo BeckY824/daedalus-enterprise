@@ -12,7 +12,7 @@ const plugin: Plugin = { name: "lead-verify-boundaries", setup(b) {
   const 记 = "(n)=>async(...a)=>{(window.__calls||(window.__calls=[])).push([n,...a]);return {ok:true}}";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  const 动作 = `const r=${记};export const 项目放回额度预告=async()=>null;export const 线索初判Action=r('初判'),市场复核Action=r('市场复核'),销售终验Action=r('销售终验'),总管理终判Action=r('总管理终判'),销售认领Action=r('销售认领'),撤回验证Action=r('撤回验证'),线索代判Action=r('代判');`;
+  const 动作 = `const r=${记};export const 项目放回额度预告=async()=>({冷却天数:90});export const 线索初判Action=r('初判'),市场复核Action=r('市场复核'),销售终验Action=r('销售终验'),总管理终判Action=r('总管理终判'),销售认领Action=r('销售认领'),撤回验证Action=r('撤回验证'),线索代判Action=r('代判');`;
   stub(/^\.\.\/actions$/, 动作);
   stub(/^\.\/actions$/, 动作);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -164,7 +164,7 @@ it("D04：「放回公海」是后果框——标题带项目名、后果分条�
     const 字 = await 框.innerText();
     expect(字).toContain("把「样例项目」退回线索公海");
     expect(字).toContain("领不回");
-    expect(字).toContain("你不能再领回来，也看不到这个项目了");
+    expect(字).toContain("你 90 天内不能再领回来，也看不到这个项目；满 90 天还在公海的，可以再领");
     expect(字).toContain("客户和客户负责人不动");
     expect(字).toContain("算你主动退回");
     expect(await page.locator(".ant-popover").filter({ hasText: "退回线索公海？" }).count()).toBe(0);

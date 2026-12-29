@@ -5,7 +5,7 @@
  * - 收件人看不到的数据（复核人看不到销售的项目）用 看全部 读名字；链接指向他确实能打开的页面
  * - 每个函数都吞掉所有错误：通知只是顺带的，任何一步出错都不能连累已经做成的分配、验证、交接
  */
-import { prisma, defaultClient } from "@/lib/prisma";
+import { prisma, defaultClient } from "@/lib/prisma"; import { 领不回冷却话 } from "./return-cooldown"; import { 读冷却天数 } from "./return-cooldown-setting";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { notify, type 通知 } from "./notify";
@@ -883,7 +883,7 @@ export async function 客户放回公海通知(me: 人, 客户们: readonly { id
         单条 ? "" : `客户：${名单(我的.map((c) => 叫公海(c)))}`,
         放回原因(原因),
         项目数 ? `你在${单条 ? "这位客户" : "这些客户"}上负责的 ${项目数} 个项目一起进了线索公海` : null,
-        `退回后你看不到${单条 ? "这位客户" : "这些客户"}，也不能自己领回`,
+        `退回后${领不回冷却话("你", await 读冷却天数(), 单条 ? "这位客户" : "这些客户")}`,
       ].reduce<string>((a, b) => 接一句(a, b ? `${b}。` : null), "");
       await 记或发([原], 放回公海种, 我的.map((c) => 叫公海(c)).join("、"), {
         kind: "回收",
@@ -935,7 +935,7 @@ export async function 项目放回公海通知(me: 人, projectId: string, 原�
     await notify([原], {
       kind: "回收",
       title: `${me.name} 把你名下的项目退回了线索公海：${公海名打码(p.name, !!p.customer.pool)}`,
-      body: [`客户：${叫客(p.customer)}`, 放回原因(原因), "退回后你看不到这个项目，也不能自己领回"].reduce<string>((a, b) => 接一句(a, b ? `${b}。` : null), ""),
+      body: [`客户：${叫客(p.customer)}`, 放回原因(原因), `退回后${领不回冷却话("你", await 读冷却天数(), "这个项目")}`].reduce<string>((a, b) => 接一句(a, b ? `${b}。` : null), ""),
       link: 客户还归他 ? `/customers/${p.customerId}` : null,
       key: `pool-return:project:${projectId}:${原}:${分钟()}`,
     });

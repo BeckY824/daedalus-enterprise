@@ -51,7 +51,7 @@ beforeAll(async () => {
     const 快捷数={超时回收:31234,首次退回:12000,二次退回:300,三次退回:20,多次退回:9,无效客户:2949};
     let root;
     window.__render=(o={})=>{root=root||createRoot(document.getElementById('root'));root.render(<ConfigProvider theme={themeConfig}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><TruncTip/>
-      <Pool 行={o.空?[]:o.入池老?行.map(r=>({...r,入池时间:行.find(x=>x.id==="c1").最后跟进})):行} 总数={o.空?0:67093} 当前页={1} pageSize={20} 快捷数={快捷数} 属性数={{全部:67093,线索池:54341,商机池:12719,订单池:33,客户池:0}} 截断={!!o.截断} 库里有={o.库里有??true}
+      <Pool 冷却天数={90} 行={o.空?[]:o.入池老?行.map(r=>({...r,入池时间:行.find(x=>x.id==="c1").最后跟进})):行} 总数={o.空?0:67093} 当前页={1} pageSize={20} 快捷数={快捷数} 属性数={{全部:67093,线索池:54341,商机池:12719,订单池:33,客户池:0}} 截断={!!o.截断} 库里有={o.库里有??true}
         filters={{keyword:o.keyword??'',attr:o.attr??'',quick:o.quick??'',sort:''}} 渠道筛选项={[]} 能标无效={!o.只读} 能恢复={!o.只读} 能分配={!o.只读} 只读={!!o.只读}
         users={[{id:'u1',name:'李想',email:'a'},{id:'u2',name:'周宁',email:'b'}]} 持有={o.持有===undefined?{有:9,上限:10}:o.持有}/>
     </BusinessProvider></App></ConfigProvider>);};
@@ -333,7 +333,7 @@ for (const w of [1024, 1366, 390, 375, 768, 1280]) {
       expect(await page.locator("tr[data-row-key='c0'] .pool-why").count()).toBe(0);
       const 后 = await 条.locator(".pool-why").innerText();
       expect(后).toContain("超时没跟进会收回公海");
-      expect(后).toContain("以后退回公海就不能再领回");
+      expect(后).toContain("以后退回公海 90 天内不能再领回来");
       // 整行宽：比任何一格都宽，不超出表框
       const 宽 = await 条.evaluate((el) => { const t = el.closest(".ant-table-container")!.getBoundingClientRect(); const r = el.getBoundingClientRect(); return { 条: r.width, 表: t.width, 右: r.right <= t.right + 1 }; });
       expect(宽.条).toBeGreaterThan(宽.表 * 0.8);
