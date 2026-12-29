@@ -248,6 +248,12 @@ describe("改合同：通知、版本号、上传上限", () => {
     expect(await 卡话()).toEqual([expect.stringMatching(/多收了 .*20.*要走退款/)]);
     await prisma.entContractChange.delete({ where: { id: 零.id } });
     const 款 = await prisma.entProjectPayment.findFirstOrThrow({ where: { projectId: 项目id } });
+    // 部分退款：登记没确认不减，确认了写还剩多少（T-1712）
+    const 半 = await prisma.entRefund.create({ data: { projectId: 项目id, kind: "多收退回", paymentId: 款.id, amount: 5, currency: "CNY", reason: "编造原因", status: "待确认", byUserId: 财务.id } });
+    expect(await 卡话()).toEqual([expect.stringMatching(/多收了 ¥ 20，要走退款/)]);
+    await prisma.entRefund.update({ where: { id: 半.id }, data: { status: "已确认" } });
+    expect(await 卡话()).toEqual([expect.stringMatching(/多收了 ¥ 15，要走退款/)]);
+    await prisma.entRefund.delete({ where: { id: 半.id } });
     const 退 = await prisma.entRefund.create({ data: { projectId: 项目id, kind: "多收退回", paymentId: 款.id, amount: 20, currency: "CNY", reason: "编造原因", status: "已确认", byUserId: 财务.id } });
     expect(await 卡话()).toEqual([]);
     await prisma.entRefund.delete({ where: { id: 退.id } });
