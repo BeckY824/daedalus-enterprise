@@ -39,7 +39,7 @@ describe("T-1685 拒绝原因", () => {
   it("拒绝必填、最多 200 字；不合格的不改状态", async () => {
     await 交();
     const g = await 待审();
-    expect(await 审二次新建(批人, g.id, false, "  ")).toEqual({ ok: false, error: "请写拒绝原因" });
+    for (const 空 of ["  ", "\u200b", "\u2060 "]) expect(await 审二次新建(批人, g.id, false, 空)).toEqual({ ok: false, error: "请写拒绝原因" });
     expect(await 审二次新建(批人, g.id, false, "长".repeat(201))).toEqual({ ok: false, error: "原因最多 200 字" });
     expect((await 待审()).id).toBe(g.id);
     expect(await 审二次新建(批人, g.id, false, "长".repeat(200))).toEqual({ ok: true });

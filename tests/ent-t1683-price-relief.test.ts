@@ -76,6 +76,7 @@ describe("方案敲定", () => {
   it.each([
     ["早于起算日的历史项目", { createdAt: 早 }, ["硬件定制"]],
     ["有导入批次的历史项目", { importBatch: "编造批次" }, ["硬件定制"]],
+    ["导入程序建的（只写了导入时间）", { importedAt: T0 }, ["硬件定制"]],
     ["没选产品需求的历史项目", { createdAt: 早 }, []],
     ["新项目、标品", {}, ["常规标品", "硬件标品"]],
   ] as const)("%s：不拦、不进待办、不通知", async (_名, 补, 需) => {
@@ -159,6 +160,27 @@ describe("交付结清", () => {
     await t.发提醒();
     const n = await 看全部(() => prisma.entNotice.findMany({ where: { userId: 财务.id, dedupeKey: { startsWith: "fin-req:" } } }));
     expect(n.some((x) => x.link?.includes("project-price"))).toBe(true);
+  });
+  it("结清因缺参考底价被拦过：进财务待办，点得开；没点过的不列；填了参考底价或结算底价就消失", async () => {
+    await 改({ importedAt: T0, balanceSettled: true, acceptancePassed: true }); await 需求("硬件定制");
+    expect(await 待办()).toEqual([]);
+    const 点 = () => 以(销售, () => 改节点(销售, 项目id, { phase: "订单", node: "尾款结算", result: "交付结清" }));
+    expect(await 点()).toMatchObject({ ok: false });
+    // 通知由服务端动作在事务外发，这里照它的做法发一次
+    const { 拦的话与提醒 } = await import("@/lib/project/finance-required-db"), { 读组织 } = await import("@/lib/enterprise/org");
+    const 差 = (await 结清差())!;
+    expect(差.缺.length).toBeGreaterThan(1);
+    await (await 看全部(async () => 拦的话与提醒(prisma, await 读组织(), { id: 项目id, name: "编造项目甲" }, 差.步, 差.缺))).发提醒();
+    expect(await 待办()).toEqual([项目id]);
+    const { 读待办详情 } = await import("@/lib/project/finance-board/todo-detail");
+    expect(await 以(财务, () => 读待办详情(财务 as never, "底价" as never, 项目id))).toMatchObject({ ok: true });
+    await 需求("常规标品"); expect(await 待办()).toEqual([]);
+    await 需求(); expect(await 待办()).toEqual([]);
+    await 需求("硬件定制"); expect(await 待办()).toEqual([项目id]);
+    await 看全部(() => prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 90000, basePriceCurrency: "CNY" } as never }));
+    expect(await 待办()).toEqual([]);
+    await 看全部(() => prisma.entCommission.deleteMany({ where: { projectId: 项目id } }));
+    await 定价(); expect(await 待办()).toEqual([]);
   });
   it("板块关着：不查底价", async () => {
     await 开(false); await 改({ createdAt: 早 }); await 需求("硬件定制");

@@ -13,7 +13,7 @@ import { createHmac } from "node:crypto";
 import { readSecretStrict } from "@/lib/secret";
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 看全部 } from "@/lib/team-scope";
-import { 查完再写 } from "@/lib/check-then-write";
+import { 查完再写 } from "@/lib/check-then-write"; import { hasVisibleText } from "@/lib/form-validation";
 import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
@@ -454,7 +454,7 @@ export async function 提二次新建审批(新建人: { id: string; name: strin
 /** 审批人（或到点后的总管理）批准 / 拒绝；拒绝要写原因（和状态同一条写入，后到的人盖不掉） */
 export async function 审二次新建(me: { id: string }, gateId: string, 批: boolean, 原因?: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const 因 = 批 ? null : (原因 ?? "").trim();
-  if (因 === "") return { ok: false, error: "请写拒绝原因" };
+  if (因 !== null && !hasVisibleText(因)) return { ok: false, error: "请写拒绝原因" };
   if (因 && 因.length > 拒绝原因上限) return { ok: false, error: `原因最多 ${拒绝原因上限} 字` };
   const n = await prisma.entRepeatCreateGate.updateMany({ where: { id: gateId, approverId: me.id, status: "待审批" }, data: { status: 批 ? "已批准" : "已拒绝", rejectReason: 因, decidedById: me.id, decidedAt: new Date() } });
   if (!n.count) return { ok: false, error: "这条审批不是给你的，或已经处理过了" };

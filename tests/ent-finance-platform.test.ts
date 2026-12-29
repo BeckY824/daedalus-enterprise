@@ -182,6 +182,7 @@ describe("打开板块后才标的老平台单（T-1686）", () => {
   it("列得出、能建批次、能加进批次；进过批次不重复出现", async () => {
     const a = await 老单(10), c = await 老单(8);
     expect((await 没进()).sort()).toEqual([a, c].sort());
+    expect(await 合计()).toEqual([]); // 进批次前仍在总览「历史未核」，这里不再算一遍
     const b = await 建批([a]);
     expect(await 没进()).toEqual([c]);
     await 成(以(财务, () => 动.加订单Action(b.id, [c])));

@@ -551,12 +551,12 @@ export async function 算批次() {
   return { 批们, 入, 到, 钱, 算: new Map(平台结转(入).map((x) => [x.id, x])) };
 }
 
-/** 还没进批次的平台单：新单，加打开板块后才标的老单（打开前就标好的在「历史未核」里，不重复） */
+/** 还没进批次的平台单：新单，加打开板块后才标的老单（带 老 标记，只列不算钱；打开前就标好的不列） */
 async function 没进批的单(进了: ReadonlySet<string>) {
   const 全部 = await 看全部(() => prisma.entProjectFinance.findMany({ where: { platformOrder: true, project: { deletedAt: null } }, select: { ...单钱列, platformAt: true, project: { select: { name: true } } } }));
   const 剩 = 全部.filter((f) => !进了.has(f.projectId));
   const 时刻 = await 取新老单时刻(剩.map((f) => f.projectId));
-  return 剩.filter((f) => 批次页列得出(时刻.get(f.projectId)!, f.platformAt));
+  return 剩.filter((f) => 批次页列得出(时刻.get(f.projectId)!, f.platformAt)).map((f) => ({ ...f, 老: 是老单(时刻.get(f.projectId)!) }));
 }
 
 /** 批次页：只给财务、系统管理员。金额都是元，币种分开，不折人民币 */
@@ -572,7 +572,8 @@ export async function 读平台总账(me: 谁) {
   const 两格 = (f: 单钱) => ({ 已取消: f?.cancelStatus === "已核", 留下: f?.cancelStatus === "已核" ? f.cancelKeepAmount : null });
   const 进了 = new Set(批们.filter((b) => b.status !== "已作废").flatMap((b) => b.items.map((i) => i.projectId)));
   const 没进 = await 没进批的单(进了);
-  const 有额 = 没进.filter((f) => f.orderAmount != null && f.orderCurrency);
+  // 老单进批次前仍算在总览「历史未核」，这里只列出来能选、不加进合计，免得同一单算两遍
+  const 有额 = 没进.filter((f) => !f.老 && f.orderAmount != null && f.orderCurrency);
   const 可元 = (n: number | null) => (n == null ? null : 元(n));
   return {
     批次: 批们.map((b) => {
