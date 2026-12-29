@@ -9,13 +9,14 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
-import { 通知里的客户名 } from "./notice-mask";
+import { 通知里的客户名, 通知文字打码 } from "./notice-mask";
+import { 规整号码值 } from "./repeat-inquiry-v1";
 import { 待补建数 } from "./repeat-unbuilt";
 import { 只读角色, type 谁 } from "./permissions";
 import type { 组织 } from "./org-core";
 
 export type 重复咨询待办行 = { id: string; 项目id: string; 客户名: string; 项目名: string; 收到时间: Date; 到期时间: Date; 触发人: string };
-export type 二次新建审批行 = { id: string; 申请人: string; 号码: string; 上次新建: Date; 提交时间: Date; 转来的: boolean };
+export type 二次新建审批行 = { id: string; 申请人: string; 号码: string; 上次新建: Date; 提交时间: Date; 转来的: boolean; 新客户名: string; 理由: string };
 export type 重复咨询栏 = { 待办: 重复咨询待办行[]; 候选: { id: string; name: string }[]; 待审: 二次新建审批行[] };
 
 export const 空栏: 重复咨询栏 = { 待办: [], 候选: [], 待审: [] };
@@ -33,6 +34,9 @@ export async function 读重复咨询栏(me: { id: string }): Promise<重复咨�
     看全部(() => 分段查([...new Set(待们.map((t) => t.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, shortName: true, customerNo: true } }))),
     看全部(() => 分段查(待们.map((t) => t.projectId), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))),
   ]);
+  // 批的是谁：新客户名在申请内容里；「不是同一客户」的理由取同一人、同一号码最近一条（整页一次取）
+  const 理由们 = await 看全部(() => 分段查([...new Set(审们.map((g) => g.userId))], (段) => prisma.entDupeHit.findMany({ where: { userId: { in: 段 }, keyType: "手机号", repeatChoice: "填理由新建" }, select: { userId: true, keyValue: true, repeatReason: true, createdAt: true } })));
+  const 理由表 = new Map(理由们.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).map((r) => [`${r.userId}|${规整号码值(r.keyValue)}`, r.repeatReason]));
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
   const 客 = new Map(客户们.map((c) => [c.id, 通知里的客户名(c)]));
   const 项 = new Map(项目们.map((p) => [p.id, p.name]));
@@ -47,8 +51,18 @@ export async function 读重复咨询栏(me: { id: string }): Promise<重复咨�
   return {
     待办: 待们.map((t) => ({ id: t.id, 项目id: t.projectId, 客户名: 客.get(t.customerId) ?? "", 项目名: 项.get(t.projectId) ?? "", 收到时间: t.createdAt, 到期时间: t.dueAt, 触发人: 名.get(t.triggerUserId) ?? "" })),
     候选,
-    待审: 审们.map((g) => ({ id: g.id, 申请人: 名.get(g.userId) ?? "", 号码: g.numberValue, 上次新建: g.prevAt, 提交时间: g.createdAt, 转来的: !!g.escalatedAt })),
+    待审: 审们.map((g) => ({ id: g.id, 申请人: 名.get(g.userId) ?? "", 号码: g.numberValue, 上次新建: g.prevAt, 提交时间: g.createdAt, 转来的: !!g.escalatedAt, 新客户名: 申请里的客户名(g.payload), 理由: 通知文字打码(理由表.get(`${g.userId}|${规整号码值(g.numberValue)}`)?.trim() || "没填") })),
   };
+}
+
+/** 申请内容里的新客户名（名字里的号码照通知那套遮）；老数据没有、内容被截断读不出来 = 没填 */
+function 申请里的客户名(payload: string): string {
+  try {
+    const c = (JSON.parse(payload) as { 客户?: { name?: string; shortName?: string } } | null)?.客户;
+    return c?.name?.trim() || c?.shortName?.trim() ? 通知里的客户名({ name: c.name, shortName: c.shortName }) : "没填";
+  } catch {
+    return "没填";
+  }
 }
 
 /**

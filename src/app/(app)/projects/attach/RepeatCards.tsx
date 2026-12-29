@@ -79,6 +79,8 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
   const 待审列: ColumnsType<二次新建审批行> = [
     { title: "申请人", dataIndex: "申请人", width: 110, ...省略, render: (v: string, r) => <>{v}{r.转来的 && <Tag className="rc-tag-gap">超时转来</Tag>}</> },
     { title: "号码", dataIndex: "号码", width: 150, ...省略 },
+    { title: "新客户名", dataIndex: "新客户名", width: 160 },
+    { title: "不是同一客户的理由", dataIndex: "理由", width: 200 },
     { title: "上次新建", dataIndex: "上次新建", width: 150, render: 时刻 },
     { title: "提交时间", dataIndex: "提交时间", width: 150, render: 时刻 },
     {
@@ -108,7 +110,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
       )}
       {!!栏.待审.length && (
         <Card title="同一号码 30 天内再次新建：等我审批" size="small" className="wmod">
-          <CardTable rowKey="id" 列={待审列} 行={栏.待审} 名="申请人" x={860} />
+          <CardTable rowKey="id" 列={待审列} 行={栏.待审} 名="申请人" x={1220} />
         </Card>
       )}
     </>
