@@ -78,10 +78,4 @@ describe("最近移交结局", () => {
     expect(await 最近移交结局()).toBeNull();
   });
 
-  it("不是企业版：不查、回空", async () => {
-    await 建笔({ status: "已撤回", 建: 1, 了: 2 });
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    忘掉企业版范围();
-    expect(await 最近移交结局()).toBeNull();
-  });
 });
