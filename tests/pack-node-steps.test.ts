@@ -72,8 +72,8 @@ describe("节点走动插口", () => {
 describe("改项目节点里某一步抛错", () => {
   it("整笔退回：节点没变、没留痕", async () => {
     await resetDb();
-    const 人 = await raw.user.create({ data: { username: "u1", name: "甲员工", passwordHash: "x" } });
-    const 客 = await raw.customer.create({ data: { name: "客户甲", ownerId: 人.id, creatorId: 人.id } });
+    const 人 = await raw.user.create({ data: { email: "jia", name: "甲", title: "", role: "SALES", password: "x" } });
+    const 客 = await raw.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 人.id } });
     const 项 = await raw.project.create({ data: { name: "项目甲", customerId: 客.id, ownerId: 人.id, creatorId: 人.id, phase: "商机", node: "签订合同" } });
     记.炸 = "问参考底价"; // 最后一步财务步
     await expect(raw.$transaction((tx) => 改项目节点(tx, {
