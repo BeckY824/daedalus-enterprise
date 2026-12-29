@@ -93,7 +93,7 @@ async function 收文(文: string, 卡们: Proposal[]) {
   const r = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `t1679-${序}`, senderExternalId: 号我, rawContent: raw, status: "pending" } });
   await 处理入站消息(r.id, {
     出卡: async () => ({ 卡们 }),
-    总结: async () => ({ 种: "失败" as const }),
+    总结: { 配了: async () => false },
     回执发: async () => {},
     卡: { 发卡: async () => `om_c${序}`, 更新卡: async () => {} },
   });
