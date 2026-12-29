@@ -439,7 +439,7 @@
       "src/lib/research/ent-store.ts": "7ed9663c02548a76",
       "src/lib/research/stream.ts": "804876c1784816ef",
       "src/lib/scope-sql.ts": "0da07ed31a38c85e",
-      "src/lib/search-keyword.ts": "42e39ea96209dc15",
+      "src/lib/search-keyword.ts": "0f75470f8a04a5cb",
       "src/lib/sync/client.ts": "5d4e057a0e7a47e6",
       "src/lib/sync/dept-policy.ts": "4ae16de991961efe",
       "src/lib/team-scope.ts": "7ad6debaa0161a87",
