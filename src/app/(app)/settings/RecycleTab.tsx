@@ -24,7 +24,7 @@ import type { 填错影响 } from "@/lib/enterprise/tri-state-onsite-past";
 import { 进公海最小, type 三态规则, type 三态天数 } from "@/lib/project/org-rules";
 import { 三态显示名 } from "@/lib/enterprise/tri-state-label";
 import { dayjs } from "@/lib/utils";
-import { 月日 } from "@/lib/project/payment-fx";
+import { 月日 } from "@/lib/settings-pack-words";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { showUndo } from "@/components/UndoBar";
 import { useDirtyMark } from "@/lib/settings-dirty";

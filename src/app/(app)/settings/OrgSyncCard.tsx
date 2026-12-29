@@ -8,8 +8,7 @@ import { fmtDateTime } from "@/lib/utils";
 import { HeadBadge, LastLine } from "./SegExtras";
 import { 部门最多层数 } from "@/lib/sync/dept-policy";
 import { 通讯录概况, 飞书表概况, 设通讯录同步, 立即同步通讯录, 设职务对照, 设通讯录凭据, 设通讯录间隔, type 通讯录一栏 } from "./org-actions";
-import FeishuConnectCard from "./FeishuConnectCard";
-import FeishuPushSwitch from "./FeishuPushSwitch";
+import { 设置卡口 } from "@/packs/settings-cards";
 import { createSharedRead } from "./seg/shared-read";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
@@ -178,8 +177,8 @@ export default function OrgSyncCard() {
                 </div>
               </div>
 
-              {s.源 === "feishu" && <FeishuConnectCard 草稿={草稿} 初始={表概况} />}
-              {s.源 === "feishu" && <FeishuPushSwitch 凭据齐了={s.凭据.齐了} />}
+              {s.源 === "feishu" && <设置卡口.FeishuConnectCard 草稿={草稿} 初始={表概况} />}
+              {s.源 === "feishu" && <设置卡口.FeishuPushSwitch 凭据齐了={s.凭据.齐了} />}
 
               <div style={{ marginTop: 12 }}>
                 <span className="muted">职务 → 业务角色（没对上的人，业务角色不动）</span>

@@ -34,7 +34,8 @@ import { 发前拼卡, 汇总记号 } from "./feishu-notice-card";
 import { 有放弃参数, 去放弃参数 } from "./lead-giveup-core";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 
-export const 飞书推送开关键 = "entFeishuPush";
+import { 飞书推送开关键 } from "@/lib/settings-pack-words";
+export { 飞书推送开关键 };
 const 默认基址 = "https://open.feishu.cn";
 /** 飞书说令牌不对 / 过期了：清缓存重拿一次 */
 const 令牌失效码 = new Set([99991661, 99991663, 99991668]);

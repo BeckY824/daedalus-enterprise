@@ -25,9 +25,7 @@ import AuditTab, { type AuditRow } from "./AuditTab";
 import type { 用量行 } from "@/lib/enterprise/credit-usage-report"; import type { 我的用量 } from "@/lib/enterprise/my-ai-usage";
 import AiSettingsTab, { type LlmView } from "./AiSettingsTab";
 import BusinessSettingsTab from "./BusinessSettingsTab";
-import RecordingStarCard from "./RecordingStarCard";
-import CoachDeskCard from "./CoachDeskCard";
-import SkillScoreCard from "./SkillScoreCard";
+import { 设置卡口, type 财务提成比例 } from "@/packs/settings-cards";
 import ImportsTab from "./ImportsTab";
 import EnterpriseImportTab from "./EnterpriseImportTab";
 import TrashTab from "./TrashTab";
@@ -35,7 +33,6 @@ import ProfileTab from "./ProfileTab";
 import KeymapTab from "./KeymapTab";
 import AppearanceTab from "./AppearanceTab";
 import ProjectSettingsTab, { type 项目设置 } from "./ProjectSettingsTab";
-import FinanceRatesTab, { type 财务提成比例 } from "./FinanceRatesTab";
 import EntDictSection, { AssignUseSection, type 企业选项块 } from "./EntDictSection";
 import OrgTab, { type 组织架构 } from "./OrgTab";
 import RecycleTab, { type 客户回收设置 } from "./RecycleTab";
@@ -271,7 +268,7 @@ export default function SettingsView({
     ] : []),
     ...(组织架构 && (组织架构.能改 || 组织架构.功能开关) ? [{ key: "feishu", label: "飞书通讯录与推送", children: <OrgTab value={组织架构} 段="feishu" /> }] : []),
     // AI 接入、业务配置全团队一份，只有老板（企业版：总管理）改；企业版管理员只读看，控件整栏灰掉（服务端 requireAdmin 另外拦）
-    ...(isAdmin ? [{ key: "ai", label: "AI 与录音点评", children: <><ConfigProvider componentDisabled={只读}><AiSettingsTab llm={llm} usage={aiUsage} 用量明细={用量明细} 企业版={企业版} />{企业版 && <RecordingStarCard />}{企业版 && <CoachDeskCard />}{企业版 && <SkillScoreCard />}</ConfigProvider>{组织架构 && <OrgTab value={组织架构} 段="ai" />}</> }] : []),
+    ...(isAdmin ? [{ key: "ai", label: "AI 与录音点评", children: <><ConfigProvider componentDisabled={只读}><AiSettingsTab llm={llm} usage={aiUsage} 用量明细={用量明细} 企业版={企业版} />{企业版 && <设置卡口.RecordingStarCard />}{企业版 && <设置卡口.CoachDeskCard />}{企业版 && <设置卡口.SkillScoreCard />}</ConfigProvider>{组织架构 && <OrgTab value={组织架构} 段="ai" />}</> }] : []),
     ...(isAdmin ? [{ key: "business", label: "业务基础", children: <ConfigProvider componentDisabled={只读}><BusinessSettingsTab value={business} 多人={users.filter((u) => u.active).length > 1} 企业版={企业版} />{企业版 && <ImportantDaysCard />}</ConfigProvider> }] : []),
     ...(项目设置 || 企业选项块 ? [{ key: "dicts", label: "下拉选项", children: <>{项目设置 && <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="dicts" />}{企业选项块 && <EntDictSection value={企业选项块} 分配在别处={!!组织架构} />}</> }] : []),
     ...(组织架构 ? [{ key: "lead", label: "线索分配", children: <OrgTab value={组织架构} 段="lead" 插槽={{ 分配方式: 企业选项块 && <AssignUseSection value={企业选项块} />, 节假日: 企业版 && <ConfigProvider componentDisabled={只读}><HolidayCard /></ConfigProvider> }} /> }] : []),
@@ -282,7 +279,7 @@ export default function SettingsView({
     ...(客户回收 ? [{ key: "comm", label: "沟通质量", children: <RecycleTab value={客户回收} 部分="词" /> }] : []),
     ...(项目设置 || 客户回收 ? [{ key: "recycle", label: "公海与回收", children: <>{客户回收 && <RecycleTab value={客户回收} 部分="回收" />}{项目设置 && <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="recycle" />}{组织架构 && <OrgTab value={组织架构} 段="recycle" />}</> }] : []),
     ...(项目设置?.提成比例 || 组织架构 ? [{ key: "commission", label: "提成与财务", children: <>{项目设置 && <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="commission" />}{组织架构 && <OrgTab value={组织架构} 段="commission" />}</> }] : []),
-    ...(财务提成比例 ? [{ key: "rates", label: "提成", children: <FinanceRatesTab value={财务提成比例} /> }] : []),
+    ...(财务提成比例 ? [{ key: "rates", label: "提成", children: <设置卡口.FinanceRatesTab value={财务提成比例} /> }] : []),
     // 「全公司规则」并进「我能做什么」下半（2-20）；只个人身份才摆，和原来一样
     ...(企业版 ? [{ key: "perm", label: "我能做什么", children: <><PermTab 身份名={身份名} 项们={我能做什么(我的角色, 身份, 条线, 没限额)} />{只个人 && <><RulesTab /><HolidayCard 去业务配置改 /></>}</> }] : []),
     ...(线索配额 ? [{ key: "quota", label: "线索分配", children: <LeadAssignCard rows={线索配额.行} 表外暂停们={线索配额.表外暂停们} 不限额={线索配额.不限额} /> }] : []),

@@ -44,8 +44,10 @@ import { 打得开项目, 还能追的 } from "./visible";
 import { 停用话 } from "./owner-notify";
 import { 退回过的回款, 跟单人们 } from "./proof-returned";
 
-export const 到期提前天数键 = "enterprise.finance_due_ahead_days";
-export const 催验收天数键 = "enterprise.finance_accept_days";
+import { 到期提前天数键 } from "@/lib/settings-pack-words";
+export { 到期提前天数键 };
+import { 催验收天数键 } from "@/lib/settings-pack-words";
+export { 催验收天数键 };
 const 默认提前 = 7, 默认催验收 = 15;
 const 天数 = async (键: string, 默认: number): Promise<number> => {
   const v = await getSetting<unknown>(键);

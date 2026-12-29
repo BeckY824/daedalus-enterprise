@@ -10,7 +10,7 @@ import { 设认领评级 } from "../pool-rating-switch-actions";
 import { 设新建限角色 } from "../create-roles-actions";
 import { 设教练范围开关, 设教练范围名单 } from "../coach-scope-actions";
 import { 设粘贴开关 } from "../paste-switch-actions";
-import FinanceGateMode from "./FinanceGateMode";
+import { 设置卡口 } from "@/packs/settings-cards";
 import { 设停表总开关 } from "../stop-clock-switch-actions";
 import { 角色名 } from "@/lib/sync/dept-policy";
 import { 能加进教练名单, 有销售角色们, 名单展开后人数 } from "@/lib/enterprise/coach-scope";
@@ -126,7 +126,7 @@ export default function FeatureSwitchesCard({ ctx, 只: 只摆, 裸, 只拨 }: {
               <LastLine k={p.键} 值={!!值[p.键]} />
               {打不开 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}，现在打不开</p>}
               {p.键 === "create_roles" && (只拨 ? <GoDetail 锚={p.锚} tab="lead" /> : <新建限角色名单 ctx={ctx} 开着={开着(p.键)} />)}
-              {p.键 === "finance_board" && (只拨 ? <GoDetail 锚={p.锚} tab="commission" /> : <FinanceGateMode ctx={ctx} 开着={开着(p.键)} />)}
+              {p.键 === "finance_board" && (只拨 ? <GoDetail 锚={p.锚} tab="commission" /> : <设置卡口.FinanceGateMode ctx={ctx} 开着={开着(p.键)} />)}
               {p.键 === "coach_scope" && (只拨 ? <GoDetail 锚={p.锚} tab="visibility" /> : <CoachScopeList ctx={ctx} 开着={开着(p.键)} />)}
               {不起作用 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}；现在开着不起作用，可以关掉</p>}
               {授权未含 && <p className="org-rule-say org-rule-lock" role="note" data-testid={p.键 === "receive_calendar" ? "feat-switch-receive-license-note" : p.键 === "auto_assign" ? "feat-switch-auto-assign-license-note" : p.键 === "paste_direct_write" ? "feat-switch-paste-license-note" : `${p.testid}-license-note`}>授权未含，不起作用（库里已开，授权文件没包含这个功能）</p>}
