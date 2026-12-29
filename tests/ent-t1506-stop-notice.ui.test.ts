@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
+import { 读全局样式 } from "./css-read";
 
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "stub", setup(b) {
@@ -43,6 +44,16 @@ it("点知道了：只少那一条；390 宽不溢出", async () => {
   await page.getByRole("button", { name: "知道了" }).first().click();
   await expect.poll(() => 条.count()).toBe(1);
   expect(await page.evaluate(() => (window as unknown as { __调: string[] }).__调)).toEqual(["a"]);
+  await page.close();
+});
+it("字长也看得全：375 宽换行，不截成一行（T-1717）", async () => {
+  const page = await 开();
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.addStyleTag({ content: 读全局样式() });
+  const 字 = page.locator(".ship-stop .sc-bar-text").nth(1);
+  const 量 = await 字.evaluate((el) => ({ 宽够: el.scrollWidth <= el.clientWidth, 高: el.getBoundingClientRect().height, 行: parseFloat(getComputedStyle(el).lineHeight), 换: getComputedStyle(el).whiteSpace }));
+  expect(量).toMatchObject({ 宽够: true, 换: "normal" });
+  expect(量.高).toBeGreaterThan(量.行 * 1.5);
   await page.close();
 });
 it("回包丢了：那条还在、说没成，再点一次就消失", async () => {

@@ -79,7 +79,7 @@ export default function ImportsTab({ 上面还有 }: { /** 同一页上面还有
   return (
     <>
       <Typography.Paragraph type="secondary" style={{ marginBottom: 14 }}>
-        每一次导入都是一个批次，整批可以撤销。撤销会删掉这一批新建的记录、还原这一批补上的空字段。导入之后你已经改过、或者已经有跟进记录的那几位会留着，撤销时会告诉你是哪几位。
+        {上面还有 ? "这里只列从客户列表导入的。" : ""}每一次导入都是一个批次，整批可以撤销。撤销会删掉这一批新建的记录、还原这一批补上的空字段。导入之后你已经改过、或者已经有跟进记录的那几位会留着，撤销时会告诉你是哪几位。
       </Typography.Paragraph>
       <LongTable 条={<>
         <Input.Search data-set-id="imports.search" aria-label="按文件名、导入人搜" className="ml-search" placeholder="文件名 / 导入人" allowClear value={词} onChange={(e) => { set词(e.target.value); set页(1); }} />
