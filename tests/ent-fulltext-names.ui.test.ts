@@ -91,10 +91,12 @@ for (const width of [1024, 1280, 1366]) {
       expect(i).toBeGreaterThanOrEqual(0);
       expect(量.表头[i + 1]).toBe("渠道属性");
       expect(量.名们.map((x) => x.文)).toEqual([长名, 无空格名, "短名"]);
-      // 所有格、表头都不折行，每一行一样高（只有一行字）
+      // 所有格、表头都不折行；没停用的行一样高（只有一行字），停用的那一行名字下面多一行小字，最多高 12（T-1654）
       expect(量.折行格).toEqual([]);
       expect(量.表头折行).toEqual([]);
-      for (const h of 量.行高) expect(Math.abs(h - 量.行高[0])).toBeLessThan(1);
+      expect(Math.abs(量.行高[2] - 量.行高[0])).toBeLessThan(1);
+      expect(量.行高[1] - 量.行高[0]).toBeGreaterThan(-1);
+      expect(量.行高[1] - 量.行高[0]).toBeLessThanOrEqual(12);
       for (const x of 量.名们) {
         expect(x.行数, x.文!).toBe(1);
         expect(x.省略, x.文!).toBe(true);
@@ -106,8 +108,8 @@ for (const width of [1024, 1280, 1366]) {
       expect(量.名们[0].截了).toBe(true);
       expect(量.名们[1].截了).toBe(true);
       expect(量.名们[2].截了).toBe(false);
-      // 属性标签在自己那一列，「个人自拓 + 已停用」并排一行、都在格里、点得中
-      expect(量.属性格.map((ts) => ts.map((t) => t.字))).toEqual([["公域引流"], ["个人自拓", "已停用"], ["公域引流"]]);
+      // 属性标签在自己那一列、都在格里、点得中；「已停用」写在名字下面，不在这一列（T-1654）
+      expect(量.属性格.map((ts) => ts.map((t) => t.字))).toEqual([["公域引流"], ["个人自拓"], ["公域引流"]]);
       for (const ts of 量.属性格) for (const t of ts) {
         expect(t.在格里, t.字!).toBe(true);
         expect(t.点中, t.字!).toBe(true);
