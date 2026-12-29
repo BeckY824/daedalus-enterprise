@@ -40,7 +40,8 @@ const 负责人们 = [经理, 小王, 小张, 小赵, 外人, 渠运, 市员, �
 const 编号: string[] = [];
 const 外人的: string[] = [];
 
-const 日 = (d: number, h = 0) => new Date(Date.UTC(2026, 9, d, h));
+/** 种子的基准日 0 点（UTC），第 d 天 h 点 */
+const 日 = (d: number, h = 0) => new Date(1790812800000 + (d - 1) * 86400000 + h * 3600000);
 
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
