@@ -417,7 +417,7 @@ describe("撤销", () => {
 
 describe("上万行", () => {
   it("一次导 10000 行：全进、预览数 = 实际数、撤销也撤得完", async () => {
-    const 行 = Array.from({ length: 10000 }, (_, i) => `客户${i},136${String(i).padStart(8, "0")}`);
+    const 行 = Array.from({ length: 10000 }, (_, i) => `客户${i},136${String(i + 1).padStart(8, "0")}`);
     const p = csv方案("姓名,手机号\n" + 行.join("\n"));
     const t0 = Date.now();
     const r = await 预览导入(p);

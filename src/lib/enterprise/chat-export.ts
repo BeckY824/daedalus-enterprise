@@ -16,6 +16,7 @@ const 时 = `(?:${午}\\s*)?(\\d{1,2}):(\\d{2})(?::\\d{2})?(?:\\s*${午})?`;
 const 苹果头 = new RegExp(`^\\[${日}[,，]?\\s*${时}\\]\\s?(.*)$`, "i");
 const 安卓头 = new RegExp(`^${日}[,，]?\\s*${时}\\s+[-–]\\s+(.*)$`, "i");
 const 认头 = (行: string) => 苹果头.exec(行) ?? 安卓头.exec(行);
+export const 是消息头 = (行: string): boolean => !!认头(净(行));
 
 /** 「名: 话」。只按半角冒号加空格（或行末冒号）切：名字里的全角冒号、没空格的冒号不切 */
 const 名话 = /^(.{1,80}?):(?: (.*))?$/;
@@ -69,6 +70,18 @@ function 定钟(时数: string, 分: string, 午字: string | undefined): string
   else if (/中午/.test(w) && h < 11) h += 12;
   else if ((/^a|凌晨|清晨|早上|上午/.test(w) || w === "晚上") && h === 12) h = 0;
   return `${两(h)}:${分}`;
+}
+
+/** 只把每条消息头上的日期时刻换成「年-月-日 时:分」，别的字、别的行一个不动（粘贴的聊天里可能夹着本人自己写的话） */
+export function 只改消息头日期(文: string, 收到时间: string): { 文: string; 日期存疑: boolean } {
+  const 行 = 文.split(/\r?\n/);
+  const 头们 = 行.map((l) => 认头(净(l)));
+  const { 序, 存疑 } = 定序(头们.filter((m): m is RegExpExecArray => !!m), 收到时间.slice(0, 10));
+  const 新 = 行.map((l, i) => {
+    const m = 头们[i];
+    return m ? `${定日期(m[1], m[2], m[3], 序)} ${定钟(m[5], m[6], m[4] ?? m[7])} - ${m[8]}` : l;
+  });
+  return { 文: 新.join("\n"), 日期存疑: 存疑 };
 }
 
 /** 名字是个号码（没存进通讯录的人）：只留尾号，免得被当成客户号码写进资料 */
@@ -132,6 +145,12 @@ export function 留最近(文: string, 上限: number): { 文: string; 条数?: 
 
 export const 太长话 = (n: number) => `聊天太长，只看了最近的 ${n} 条`;
 export const 日期存疑话 = "聊天里的日期分不清哪个是日、哪个是月，请核对日期";
+/** 飞书卡和首页回话共用的提示：只看了最近 上限 字以内的；日月分不清请人核对 */
+export const 聊天提示 = (文: string, 上限: number, 日期存疑?: boolean): { 提示?: string } => {
+  const n = 留最近(文, 上限).条数;
+  const 话 = [...(n ? [太长话(n)] : []), ...(日期存疑 ? [日期存疑话] : [])].join("；");
+  return 话 ? { 提示: 话 } : {};
+};
 
 /** 带上来的原始聊天文件超长：从某条消息头起留最近的部分。不是聊天记录返回 null（照旧留开头） */
 export function 原文留最近(文: string, 上限: number): string | null {

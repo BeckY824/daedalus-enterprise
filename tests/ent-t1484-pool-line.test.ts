@@ -71,17 +71,22 @@ beforeAll(async () => {
 afterAll(async () => { await raw.$disconnect(); fs.rmSync(临时.dir, { recursive: true, force: true }); });
 const 问 = async (id: string, 工具: string, 名: string, role = "SALES") => {
   const r = await 跑(id, 工具, 工具 === "list_projects" ? { keyword: 名 } : { 表: "项目", 条件: [{ 字段: "名称", 运算: "包含", 值: 名 }] }, role);
-  const d = r.data as { 系统自动填?: { 系统自动填了: string; 能不能改: string }[] };
+  const d = r.data as { 系统自动填?: { "这句原样带上（并说是哪个项目）": string }[] };
   return { 有项目: JSON.stringify(r.data).includes(名), 全: JSON.stringify(r.data), 填: d.系统自动填 };
 };
 describe("T-1484 别线公海", () => {
   it.each(["list_projects", "query_records"])("客户在别线公海：不带自动填；本线的项目照带（%s）", async (t) => {
     const x = await 问(销管, t, "探项甲");
     expect(x.有项目).toBe(true); expect(x.填).toBeUndefined();
-    expect((await 问(销管, t, "探项乙")).填?.[0].系统自动填了).toContain("预算充足");
+    expect((await 问(销管, t, "探项乙")).填?.[0]["这句原样带上（并说是哪个项目）"]).toContain("预算充足");
+  });
+  it("get_customer 同样：别线公海客户不带，本线带", async () => {
+    const 看 = async (项: string) => (await 跑(销管, "get_customer", { id: (await raw.project.findUniqueOrThrow({ where: { id: 项 } })).customerId }, "SALES")).data as { 系统自动填?: unknown[] } | undefined;
+    expect((await 看(别项))?.系统自动填).toBeUndefined();
+    expect((await 看(常项))?.系统自动填).toHaveLength(1);
   });
   it("「公海按业务线」关着：照旧带", async () => {
     await 设开关(false); 忘掉企业版范围();
-    expect((await 问(销管, "list_projects", "探项甲")).填?.[0].系统自动填了).toContain("预算充足");
+    expect((await 问(销管, "list_projects", "探项甲")).填?.[0]["这句原样带上（并说是哪个项目）"]).toContain("预算充足");
   });
 });

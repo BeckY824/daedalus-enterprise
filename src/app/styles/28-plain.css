@@ -11,7 +11,8 @@
    分量 0,6,0：垫 :root:root，压过 antd 运行时预设色那条 0,4,0 */
 :root:root .ant-tag.ant-tag.ant-tag:not(.ant-tag-solid, .ant-tag-disabled, .kit-chip) {
   --tag-dot: var(--text-faint);
-  padding: 0; border: 0; border-radius: var(--r-tag); background: none; color: var(--tag-fg);
+  /* 圆角归零、字尾留 2：没有底了还留胶囊圆角，开了裁切的标签（客户列表「当前节点」「客户状态」）字贴边，末字的角被圆角切掉，雅黑字面大、Windows 上最明显（T-1625） */
+  padding: 0 2px 0 0; border: 0; border-radius: 0; background: none; color: var(--tag-fg);
   font-size: var(--fs-min); font-weight: var(--fw-regular); line-height: var(--lh);
 }
 /* 带图标的标签用图标认，不再点圆点 */
@@ -65,6 +66,7 @@
 :root:root .rec-holder-line { --field-k: 6.5em; }
 .imp-page { max-width: 640px; }
 .imp-block { display: grid; gap: 12px; padding: 16px 20px; }
+.pc-clock-note { color: var(--muted); font-size: var(--fs-min); }
 .imp-muted { color: var(--muted); }
 .imp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .imp-name { width: 72px; }
@@ -120,3 +122,5 @@
 /* T-1506：发货待办页顶上的「先停下」 */
 .ship-stop { margin-top: 12px; overflow-wrap: anywhere; }
 @media (max-width: 767px) { .ship-stop .sc-act { min-height: var(--hit-touch); } }
+/* T-1572：改分配时「提成已固定」那句 */
+.split-fixed-tell { margin-top: 4px; color: var(--text-muted); }

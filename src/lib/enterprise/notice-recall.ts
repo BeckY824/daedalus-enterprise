@@ -6,10 +6,13 @@ import { prisma } from "@/lib/prisma";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 import { 公海名打码 } from "./phone-mask";
+import { notify } from "./notify";
+import { 通知里的客户名, 通知里的项目名 } from "./notice-mask";
+import { 收回接手退回开票 } from "@/lib/project/finance-board/invoice-ask-taken";
 import { 客户显名, 显名列 } from "./customer-title";
-import { 公海分给你文案, 公海分给你键头, 拆键尾, 拼键尾 } from "./notice-pool-assign";
+import { 名单, 公海分给你文案, 公海分给你键头, 拆键尾, 拼键尾 } from "./notice-pool-assign";
 
 /** 同 notice-sources.ts 的 稳：库错只记日志不抛（撤销主流程不能因为收通知失败而报错）；通知行只有企业版才有，非企业版自然查不到 */
 async function 稳收回(名: string, 做: () => Promise<unknown>): Promise<void> {
@@ -46,10 +49,10 @@ export async function 收回改负责人通知(原负责人: string, customerIds
 const 键id最长 = 400;
 
 /** 键里的 id 们是否都落在这次撤销的集合里；键被截断时最后一段按前缀比（集合里还没出现的、有一位对得上就算：候选都在这次撤销里，同一毫秒建的几位前缀会相同；误收另有「前面各位全对上」和「不早于转让时刻」挡着） */
-function 键id都在集里(键ids: string, 集: ReadonlySet<string>): boolean {
+function 键id都在集里(键ids: string, 集: ReadonlySet<string>, 最长 = 键id最长): boolean {
   const 段们 = 键ids.split(",").filter(Boolean);
   if (!段们.length) return false;
-  const 截了 = 键ids.length >= 键id最长;
+  const 截了 = 键ids.length >= 最长;
   const 末 = 截了 ? 段们[段们.length - 1] : "";
   const 整的 = 截了 && !集.has(末) ? 段们.slice(0, -1) : 段们;
   if (!整的.every((x) => 集.has(x))) return false;
@@ -101,13 +104,61 @@ export async function 收回撤销转让的通知(退了: readonly { id: string;
   for (const [原, 们] of 按原) await 收回改负责人通知(原, 们, 新负责人, 最早(们));
   const 全 = 退了.map((x) => x.id);
   await 收回市场改分通知(全, new Date(), 最早(全));
+  await 更正同事项目通知(全, 最早(全));
+  await 收回接手退回开票(新负责人);
+}
+
+/** notice-sources.ts 这两种键是 slice(0, 300) */
+const 同事键最长 = 300;
+/**
+ * 撤销转让后，同事那两种也跟着更正（T-1548）：「你的项目随客户给了某某」（键 awaiting-carry）、「负责人换成了某某，你的项目不变」（键 colleague-keep）。
+ * 没读的收掉；读过「给了别人」、项目现在又回到他名下的，告诉一声。只认键里的项目都在这几位客户名下、不早于被撤那次转让的
+ */
+async function 更正同事项目通知(customerIds: readonly string[], 自?: Date): Promise<void> {
+  await 稳收回("撤销后更正同事项目通知", async () => {
+    const 起 = 自 ?? new Date(Date.now() - 撤销时限毫秒);
+    const 们 = await prisma.entNotice.findMany({ where: { kind: "交接", createdAt: { gte: 起 }, OR: [{ dedupeKey: { startsWith: "awaiting-carry:" } }, { dedupeKey: { startsWith: "colleague-keep:" } }] }, select: { id: true, userId: true, dedupeKey: true, readAt: true } });
+    if (!们.length) return;
+    const 项 = await 看全部(() => 分段查([...customerIds], (段) => prisma.project.findMany({ where: { customerId: { in: 段 } }, select: { id: true, name: true, ownerId: true, customer: { select: 显名列 } } })));
+    const 表 = new Map(项.map((p) => [p.id, p]));
+    for (const n of 们) {
+      const [头, , 串 = ""] = n.dedupeKey.split(":");
+      if (!键id都在集里(串, new Set(表.keys()), 同事键最长)) continue;
+      const 截了 = 串.length >= 同事键最长;
+      // 键截断时末尾半截的按前缀认
+      const 指的 = [...new Set(串.split(",").flatMap((id) => { const p = 表.get(id) ?? (截了 ? 项.find((x) => x.id.startsWith(id)) : undefined); return p ? [p] : []; }))];
+      const 回 = 头 === "awaiting-carry" ? 指的.filter((p) => p.ownerId === n.userId) : [];
+      // 「给了某某」没读的：都回到他名下才收；接手方又转给别人、没还回来的留着，那是他唯一知道的地方
+      if (!n.readAt && 头 === "awaiting-carry" && 回.length < 指的.length) continue;
+      if (!n.readAt) { await prisma.entNotice.deleteMany({ where: { id: n.id, readAt: null } }); continue; }
+      if (!回.length) continue;
+      const 名们 = 回.map((p) => `「${通知里的项目名(p.name, p.customer)}」`);
+      await notify([n.userId], { kind: "交接", title: `转让撤销了，项目${名们.slice(0, 3).join("")}${名们.length > 3 ? (截了 ? " 等" : ` 等 ${名们.length} 个`) : ""}仍归你负责`, link: 回.length === 1 ? `/projects/${回[0].id}` : "/projects", key: `carry-undone:${n.id}` });
+    }
+  });
+}
+
+/** 接手人已经读过「公海分给你」，分配又撤了：真回到公海的那几个另发一条，免得还去跟（T-1550）。同一条通知、同一批只发一次 */
+async function 告诉读过的分配撤了(谁点的: { name: string }, 接手人: string, 对象: "客户" | "项目", 撤的: readonly string[], 原通知: string): Promise<void> {
+  if (!撤的.length) return;
+  const 回公海 = await 看全部(async () => 对象 === "客户"
+    ? (await 分段查([...撤的], (段) => prisma.customer.findMany({ where: { id: { in: 段 }, pool: { isNot: null } }, select: 显名列 }))).map((c) => ({ id: c.id, 名: 通知里的客户名(c) }))
+    : (await 分段查([...撤的], (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...项目在公海 }, select: { id: true, name: true, customer: { select: 显名列 } } }))).map((p) => ({ id: p.id, 名: 通知里的项目名(p.name, p.customer) })));
+  if (!回公海.length) return;
+  const n = 回公海.length, 名们 = 回公海.map((x) => x.名);
+  await notify([接手人], {
+    kind: "分配", link: "/pool",
+    title: n === 1 ? `${谁点的.name} 撤销了分配，${对象}「${名们[0]}」已回公海，不用跟了` : `${谁点的.name} 撤销了分配，${n} 个${对象}已回公海，不用跟了`,
+    body: n === 1 ? "" : 名单(名们),
+    key: `pool-assign-undone:${原通知}:${回公海.map((x) => x.id).sort().join(",").slice(0, 300)}`,
+  });
 }
 
 /**
  * 撤销公海分配后（T-0993）：接手人那条未读的「公海分给你」改成只列这批里现在还在他名下的（已转走、已撤回的不列），一个不剩就收回。
  * 键按 没撤完（再点一次只交这几个）拼，再点时认得出；没有要再点的，键不动。
  * 这批里不再点、但还在他名下的（移交没了结）记在键尾（拼键尾）：再点撤完后通知留着、只列他们，不让接手人以为没有了。
- * 一起给的 = 分配时跟着过来的公海项目、整包出公海的客户，正文那句「也一起给你了」按还在他名下的数。已读的不动、不重推，从不抛
+ * 一起给的 = 分配时跟着过来的公海项目、整包出公海的客户，正文那句「也一起给你了」按还在他名下的数。已读的那条不动，另告诉他撤了（T-1550），从不抛
  */
 export async function 改小公海分给你通知(谁点的: { name: string }, 接手人: string, 对象: "客户" | "项目", 这批: readonly string[], 没撤完: readonly string[], 一起给的: { 项目?: readonly string[]; 客户?: readonly string[] } = {}, 现在: Date = new Date()): Promise<void> {
   await 稳收回("撤销一部分后改小公海分给你通知", async () => {
@@ -117,7 +168,13 @@ export async function 改小公海分给你通知(谁点的: { name: string }, �
       where: { userId: 接手人, kind: "分配", createdAt: { gte: new Date(现在.getTime() - 撤销时限毫秒) }, dedupeKey: { startsWith: 公海分给你键头(对象, ids, 接手人) } },
       orderBy: { createdAt: "desc" }, select: { id: true, dedupeKey: true, readAt: true },
     });
-    if (!近?.dedupeKey || 近.readAt) return;
+    if (!近?.dedupeKey) return;
+    if (近.readAt) {
+      await 告诉读过的分配撤了(谁点的, 接手人, 对象, ids.filter((id) => !没撤完.includes(id)), 近.id);
+      // 再点一次只交没撤完的几个：键跟着改小，那次才认得出这条
+      if (没撤完.length) await prisma.entNotice.updateMany({ where: { id: 近.id }, data: { dedupeKey: 公海分给你键头(对象, 没撤完, 接手人) + 近.dedupeKey.slice(公海分给你键头(对象, ids, 接手人).length) } });
+      return;
+    }
     const 头 = 公海分给你键头(对象, ids, 接手人);
     const 上次 = 拆键尾(近.dedupeKey.slice(头.length));
     const 全 = [...new Set([...ids, ...上次.这批])];

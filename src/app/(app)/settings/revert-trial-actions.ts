@@ -1,8 +1,7 @@
 "use server";
 
 /**
- * 设置 → 项目：改必填清单前试算（C-05）、组织规则「改回上一版」（C-02）。
- * 试算只读：谁能改必填清单（后台设置谁能改·必填字段）谁能算，只数算的人自己看得到的项目。
+ * 设置 → 项目：组织规则「改回上一版」（C-02）。改必填清单前的试算在 api/settings/required-trial（不走 Server Action，免得保存排在它后面）。
  * 改回上一版：只有能改「必填字段」的人（同试算：系统管理员、没勾「不管设置」，服务端判）、项目模式开着才行；预览（差异 + 必填试算）和执行分两步，执行时再核一遍，回退本身留一行日志。
  * 回的只是 orgRules 这一个键（组织规则、必填清单、里面的开关）；别的 Setting 键日志没存旧值，不回（lib/project/org-rules-revert.ts）
  */
@@ -14,7 +13,7 @@ import { 挡改设置 } from "@/lib/enterprise/edit-perm";
 import { getBusiness } from "@/lib/business";
 import { 超时预览, 公海超时收回 } from "@/lib/project/db";
 import { 三态改天数预览, 三态开启预览 } from "@/lib/enterprise/tri-state-db";
-import { 合上改动, type 组织规则 } from "@/lib/project/org-rules";
+import type { 组织规则 } from "@/lib/project/org-rules";
 import { 读组织规则, 条件存组织规则 } from "@/lib/project/org-rules-store";
 import { 查完再写 } from "@/lib/check-then-write";
 import { invalidateSettingsCache } from "@/lib/settings";
@@ -46,21 +45,6 @@ async function 挡回退涉及的块(me: 我, 现在: 组织规则, 上一版: �
     if (挡) return 挡.replace(/能改$/, "能改回上一版");
   }
   return null;
-}
-
-export async function 试算必填Action(必填: Record<string, string[] | null>): Promise<{ ok: true; 结果: 试算结果 } | { ok: false; error: string }> {
-  const me = await requireUser();
-  try {
-    if (!企业版()) return { ok: false, error: "组织规则是企业版的功能" };
-    const 挡 = await 挡改设置(me, "必填字段");
-    if (挡) return { ok: false, error: `进程必填字段${挡}` };
-    const 旧 = await 读组织规则();
-    const 新 = 合上改动(旧, { 节点推进: { 必填 } });
-    if ("error" in 新) return { ok: false, error: 新.error };
-    return { ok: true, 结果: await 试算必填(旧, 新) };
-  } catch {
-    return { ok: false, error: "试算没算出来，请稍后再试" };
-  }
 }
 
 export type 回退预览 =

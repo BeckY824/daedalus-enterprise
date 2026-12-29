@@ -83,6 +83,11 @@ describe("三个入口：模型给明天，卡上是下周二", () => {
     expect(await 网页(话)).toEqual([天(8)]);
   });
   it("网页粘贴聊天", async () => expect(await 网页(聊天)).toEqual([天(8)]));
+  it.each([["", "14:00"], ["下午三点", undefined]])("出卡带默认钟点标记（T-1515，原话钟点「%s」）", async (钟, 标) => {
+    mocks.卡参 = { ...mocks.卡参, plannedAt: `${天(8)} 14:00` };
+    const r = await 默认出卡({ 文: `下周二${钟}给编造公司致电`, 我: mocks.user as unknown as SessionUser, 收到: new Date(周一) });
+    expect((r.卡们[0] as { 默认钟点?: string }).默认钟点).toBe(标);
+  });
 });
 
 describe("记成客户计划时挂哪个项目", () => {

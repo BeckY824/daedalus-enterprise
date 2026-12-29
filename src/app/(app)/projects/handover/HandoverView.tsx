@@ -334,10 +334,11 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   if (同线) for (const c of 参与) { const l = 同线.行线[`c:${c.id}`]; if (l) 参与线数[l]++; }
   const 参与两线 = 参与线数.内贸 > 0 && 参与线数.外贸 > 0;
   const 参与单线: 线名 | null = 参与两线 ? null : 参与线数.内贸 ? "内贸" : 参与线数.外贸 ? "外贸" : null;
-  const 接手们 = 平均候选.filter((u) => u.id !== p.id && !去掉.includes(u.id) && (!参与单线 || !同线 || 同线.线成员[参与单线].includes(u.id)));
+  const 同线候选 = 平均候选.filter((u) => !参与单线 || !同线 || 同线.线成员[参与单线].includes(u.id));
+  const 接手们 = 平均候选.filter((u) => u.id !== p.id && !u.暂停话 && !去掉.includes(u.id) && (!参与单线 || !同线 || 同线.线成员[参与单线].includes(u.id)));
   const 冷表 = new Map(Object.entries(冷却 ?? {}).map(([id, 人们]) => [id, new Set(人们)]));
   const { 分: 分到, 单列 } = 平均分配带冷却(参与.map((c) => ({ id: c.id, 级别: c.级别 })), 接手们.map((u) => u.id), 冷表);
-  const 无法平均 = 参与两线 ? 批分两次交话(参与线数.内贸, 参与线数.外贸) : 参与单线 && 平均候选.length > 0 && 接手们.length === 0 && 去掉.length === 0 ? 没同线可选话(参与单线) : 平均候选.length === 0 ? "TA 的直属上级名下没有具备承接资格的成员，没法平均移交" : 参与.length === 0 ? (筛着 ? "筛出的客户里没有可以平均移交的（筛选后没有客户，或都已单独指定、在等确认）" : "没有可以平均移交的（都已单独指定或在等确认）") : "";
+  const 无法平均 = 参与两线 ? 批分两次交话(参与线数.内贸, 参与线数.外贸) : 同线候选.length > 0 && 同线候选.every((u) => u.暂停话) ? `能分的人现在都接不了：${同线候选.map((u) => `${u.name}（${u.暂停话}）`).join("、")}` : 参与单线 && 平均候选.length > 0 && 接手们.length === 0 && 去掉.length === 0 ? 没同线可选话(参与单线) : 平均候选.length === 0 ? "TA 的直属上级名下没有具备承接资格的成员，没法平均移交" : 参与.length === 0 ? (筛着 ? "筛出的客户里没有可以平均移交的（筛选后没有客户，或都已单独指定、在等确认）" : "没有可以平均移交的（都已单独指定或在等确认）") : "";
   /** 单独选了接手人的客户 id：弹框判走不走整包、真发起传给服务端，同一份 */
   const 排除 = p.客户.filter((c) => 选了[`c:${c.id}`]).map((c) => c.id);
   const 整包交 = 平均走整包({ 接手数: 接手们.length, 单独指定数: 排除.length, 筛着, 在等笔数: p.单条等确认 });
@@ -480,14 +481,14 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
         <Typography.Paragraph className="ls-ho-avg-p">
           {平均说明({ 客户叫: b.customer, 接手名: 接手们.map((u) => u.name), 整包: 整包交, 参与: 参与.length, 单独指定, 单列: 单列.length, 项目模式, 筛着, 不动话, 客户以外 })}{平均留.话}
         </Typography.Paragraph>
-        <Collapse size="small" items={平均候选.filter((u) => !参与单线 || !同线 || 同线.线成员[参与单线].includes(u.id)).map((u) => {
-          const 勾 = !去掉.includes(u.id);
+        <Collapse size="small" items={同线候选.map((u) => {
+          const 勾 = !u.暂停话 && !去掉.includes(u.id);
           return {
             key: u.id,
             label: (
               <span className="ls-ho-avg-row">
-                <Checkbox checked={勾} onClick={(e) => e.stopPropagation()} onChange={(e) => set去掉((xs) => (e.target.checked ? xs.filter((x) => x !== u.id) : [...xs, u.id]))} style={{ marginRight: 8 }} />
-                {u.name}：{勾 ? 分到.get(u.id)?.length ?? 0 : 0} 位{b.customer}
+                <Checkbox checked={勾} disabled={!!u.暂停话} onClick={(e) => e.stopPropagation()} onChange={(e) => set去掉((xs) => (e.target.checked ? xs.filter((x) => x !== u.id) : [...xs, u.id]))} style={{ marginRight: 8 }} />
+                {u.name}{u.暂停话 ? `（${u.暂停话}）` : `：${勾 ? 分到.get(u.id)?.length ?? 0 : 0} 位${b.customer}`}
               </span>
             ),
             children: <div className="ls-ho-avg-list">{(勾 ? 分到.get(u.id) ?? [] : []).map((id) => { const c = 筛出.find((x) => x.id === id); return <div key={id} title={c?.name} style={省略}>{c?.级别 ? `${c.级别} · ` : ""}{c?.name}</div>; })}</div>,

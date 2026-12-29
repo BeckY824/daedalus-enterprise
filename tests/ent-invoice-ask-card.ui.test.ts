@@ -91,3 +91,62 @@ describe("表单上的「合同还能开」（T-1390）", () => {
     await p.close();
   });
 });
+
+describe("退回后重提带回填过的（T-1513）", () => {
+  const 条 = (补: object) => ({ id: "a", status: "已退回", title: "编造抬头", taxNo: "TAX1", billingInfo: "编造资料", invoiceKind: "专票", taxRate: 9, amount: 1234, currency: "USD", note: "编造备注", payerName: "编造付款方", returnReason: "编造", createdAt: "x", 票已作废: false, 提醒: [], ...补 });
+  const 开表单 = async (申请们: object[]) => {
+    const p = await 开(undefined, { 意向: "要票", 能提: true, 申请们 });
+    await p.getByRole("button", { name: "申请开票" }).click();
+    await p.getByTestId("invoice-ask-form").waitFor();
+    return p;
+  };
+  const 提的 = async (p: Page) => {
+    await p.getByRole("button", { name: /提\s*交/ }).click();
+    await p.waitForFunction(() => !!(window as unknown as { __提?: unknown }).__提);
+    return p.evaluate(() => JSON.stringify((window as unknown as { __提: unknown }).__提));
+  };
+  it("最近一条是退回的：全带回（外币不变），能改", async () => {
+    const p = await 开表单([条({})]);
+    await p.getByLabel("备注").fill("改过的备注");
+    const 交 = await 提的(p);
+    for (const 字 of ['"title":"编造抬头"', '"taxNo":"TAX1"', '"billingInfo":"编造资料"', '"invoiceKind":"专票"', '"taxRate":9', '"amount":1234', '"currency":"USD"', '"note":"改过的备注"', '"payerName":"编造付款方"']) expect(交).toContain(字);
+    await p.close();
+  });
+  it("最近一条开好了（更早那条退回过）：金额空着", async () => {
+    const p = await 开表单([条({ id: "b", status: "已开" }), 条({})]);
+    expect(await p.getByLabel("开票金额").inputValue()).toBe("");
+    expect(await p.getByLabel("备注").inputValue()).toBe("");
+    await p.close();
+  });
+});
+
+describe("提交、撤回后等新样子（T-1560）", () => {
+  const 一条 = { id: "a1", status: "待开", title: "编造抬头", taxNo: null, billingInfo: null, invoiceKind: "普票", taxRate: null, amount: 100, currency: "CNY", note: null, payerName: null, returnReason: null, 提醒: [], 票已作废: false };
+  const 放 = (p: Page) => p.evaluate(() => (window as unknown as { __放: () => void }).__放());
+  const 刷过 = (p: Page) => p.waitForFunction(() => !!(window as unknown as { __放?: unknown }).__放);
+  it.each([["头一次提", []], ["退回后重提", [{ ...一条, status: "已退回", returnReason: "编造的原因" }]]])("%s：一直写已提交，刷新回来了数据没变也不能再提", async (_, 申请们) => {
+    const p = await 开(undefined, { 意向: "要票", 能提: true, 申请们 });
+    await p.getByRole("button", { name: "申请开票" }).click();
+    await p.getByLabel("开票抬头").fill("编造抬头");
+    await p.getByLabel("开票金额").fill("100");
+    await p.getByRole("button", { name: /提\s*交/ }).click();
+    await 刷过(p);
+    await p.getByTestId("invoice-ask-sent").waitFor();
+    expect(await p.getByRole("button", { name: "申请开票" }).count()).toBe(0);
+    await 放(p);
+    await p.waitForTimeout(100);
+    expect(await p.getByTestId("invoice-ask-sent").count()).toBe(1);
+    expect(await p.getByRole("button", { name: "申请开票" }).count()).toBe(0);
+    await p.close();
+  });
+  it("撤回：写已撤回，点不动第二下", async () => {
+    const p = await 开(undefined, { 意向: "要票", 能撤: true, 申请们: [一条] });
+    await p.getByRole("button", { name: /撤\s*回/ }).click();
+    await 刷过(p);
+    await 放(p);
+    const 钮 = p.getByRole("button", { name: "已撤回" });
+    await 钮.waitFor();
+    expect(await 钮.isDisabled()).toBe(true);
+    await p.close();
+  });
+});

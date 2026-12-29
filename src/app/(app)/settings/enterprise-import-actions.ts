@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 重新试跑, type 试跑报告, type 映射改动 } from "@/lib/enterprise-import/report";
+import { 等着写的, 提醒设置页撞上的 } from "@/lib/enterprise-import/hit-report";
 import { 写一批, 定这批业务线, type 写入结果 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批, 留下说法, type 撤回结果, type 留下明细 } from "@/lib/enterprise-import/revert";
 import { 失败上限, type 失败明细 } from "@/lib/enterprise-import/apply";
@@ -96,7 +97,7 @@ export type 企业版概况 = {
   同步: { 来源: 来源; 名: string; 能同步: boolean; /** 接口凭据填齐了：没填齐拉全量的按钮灰着 */ 接好了: boolean; /** 做过一次正式导入（有认过的映射）：没做过开不了自动同步 */ 做过首次导入: boolean; 设置: 同步设置; 在同步: { 开始: string; 谁: string } | null }[];
   待定冲突: number;
   快照们: { id: string; 来源: 来源; 名: string; 条数: number; 人名: string; 时间: string }[];
-  成员们: { id: string; name: string }[];
+  成员们: { id: string; name: string; email: string }[];
   /** 已停用成员 id → 名字：映射里存着停用成员时，下拉按名字显示「（已停用）」，不露 id */
   全部成员名: Record<string, string>;
   /** 报告上改「原值 → 我们的值」时能选的（跟进方式存英文，说法是中文） */
@@ -164,7 +165,7 @@ export async function 企业版导入概况(): Promise<企业版概况> {
     同步,
     待定冲突,
     快照们: 快照们.map((s) => ({ id: s.id, 来源: s.来源, 名: 来源名[s.来源] ?? s.来源, 条数: s.条数, 人名: (s.人Id && 名.get(s.人Id)) || "", 时间: s.时间.toISOString() })),
-    成员们: 下拉候选.map((u) => ({ id: u.id, name: u.name })),
+    成员们: 下拉候选.map((u) => ({ id: u.id, name: u.name, email: u.email })),
     全部成员名: Object.fromEntries(成员们.filter((u) => !u.active).map((u) => [u.id, u.name])),
     合法值们: Object.fromEntries(
       (Object.keys(值对照) as 值对照名[]).map((名) => [名, 合法值(名, 项目).map((v) => ({ 值: v, 说法: 值说法(名, v) }))]),
@@ -172,18 +173,21 @@ export async function 企业版导入概况(): Promise<企业版概况> {
   };
 }
 
+/** 发给页面的报告去掉「撞上」：那份只给导完发提醒用，名单大时会很长 */
+const 给页面 = (报告: 试跑报告): 试跑报告 => ({ ...报告, 撞上: undefined });
+
 /** 打开一次试跑的报告（上传完、或者回头再看） */
 export async function 取试跑报告(批次Id: string): Promise<{ 状态: string; 报告: 试跑报告; 没写格: 没写格 } | null> {
   await 要管理员();
   const b = await prisma.entImportBatch.findUnique({ where: { id: 批次Id }, select: { status: true, report: true, note: true, failed: true } });
   const 报告 = 解<试跑报告 | null>(b?.report, null);
-  return b && 报告 ? { 状态: b.status, 报告, 没写格: 这批没写格(b) } : null;
+  return b && 报告 ? { 状态: b.status, 报告: 给页面(报告), 没写格: 这批没写格(b) } : null;
 }
 
 /** 在报告上改了映射：重新试跑（不再问 AI） */
 export async function 改映射重新试跑(批次Id: string, 改: 映射改动): Promise<试跑报告 | 导入拒绝> {
   const me = await 要能导入();
-  return 业务拒绝转原因(async () => (await 重新试跑(批次Id, 改, me.id)).报告);
+  return 业务拒绝转原因(async () => 给页面((await 重新试跑(批次Id, 改, me.id)).报告));
 }
 
 /** 对照表：报告里列、值、负责人怎么对的导成一张 CSV，给原系统那边的人填 */
@@ -204,7 +208,7 @@ export async function 填回对照表(批次Id: string, 表单: FormData): Promi
   if (!r) return 拒了("找不到这次试跑，请重新上传");
   const 读 = 读回对照表({ 名: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }, r.报告, await 负责人候选());
   return 业务拒绝转原因(async () => {
-    const 报告 = 读.改了 ? (await 重新试跑(批次Id, 读.改, me.id)).报告 : r.报告;
+    const 报告 = 读.改了 ? 给页面((await 重新试跑(批次Id, 读.改, me.id)).报告) : r.报告;
     return { 报告, 改了: 读.改了, 问题: 读.问题 };
   });
 }
@@ -221,7 +225,10 @@ export async function 正式导入一段(批次Id: string, 业务线?: string): 
   return 业务拒绝转原因(async () => {
     // 企业版这批新建的落哪条业务线：第一段带上，存进映射，接着导入和之后的同步照它
     if (业务线) await 定这批业务线(批次Id, 业务线);
+    const 要提醒 = await 等着写的(批次Id);
     const w = await 写一批(批次Id, { id: me.id, name: me.name });
+    // 撞上老客户的给负责人发一条（T-1554）；放在删空批次之前，整份都撞上的也要收到
+    if (要提醒 && w.完了) await 提醒设置页撞上的(批次Id, me.id);
     // 写完了才数：有几处没写进去，和批次列表同一份明细（T-0944）
     const 批 = w.完了 ? await prisma.entImportBatch.findUnique({ where: { id: 批次Id }, select: { note: true, failed: true } }) : null;
     const 没写 = 批 ? 这批没写格(批) : undefined;

@@ -2,7 +2,7 @@
  * 团队版项目模式 1a 的读写（2026-10-23，D-31）。取值规矩在 lib/project/nodes.ts，界面的写在 app/(app)/projects/actions.ts。
  * 这里不管登录、不管开关，只管「谁能改」和「改了留什么痕」，方便单测直接调。
  */
-import { 记卡记号 } from "@/lib/enterprise/ai-card-once";
+import { 记卡记号 } from "@/lib/enterprise/ai-card-once"; import { 记时转走话 } from "@/lib/enterprise/own-project-follow";
 import { 退回解锁拦 } from "./node-back-gate";
 import { 取消改回拦 } from "./finance-board/cancel-revert";
 import { 项目沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import type { 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 打码不能存话 } from "@/lib/enterprise/pool-mask-restore"; 
@@ -1874,7 +1874,7 @@ export async function 记项目沟通(
     */
     const 取 = () => tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     const p = (await 取()) ?? (企业版() ? await 看全部(取).then((x) => (x && 是交付(x.result) ? x : null)) : null);
-    if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+    if (!p) return { ok: false as const, error: (org ? await 记时转走话(tx, me.id, String(projectId ?? "")) : null) ?? "这个项目已经不在了，刷新看看" };
     if (p.pooledAt) return { ok: false as const, error: 企业版() ? 沟通项目在公海话 : "这个项目在公海里，先领取再记" };
     // 售后回访（11-25）：交付结清的项目只认标了售后回访的，谁能记按客户判公海（交付结清项目的 pooledAt 永远空）
     const 售后 = 企业版() && 是交付(p.result);

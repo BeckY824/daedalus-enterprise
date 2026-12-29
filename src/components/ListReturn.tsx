@@ -11,7 +11,7 @@
 import { useEffect, useRef, useMemo, useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRememberedLists } from "@/components/BackToList";
-import { 记来处 } from "@/lib/record-from";
+import { 记来处, 读来处 } from "@/lib/record-from";
 import LandingNote from "@/components/LandingNote";
 import { 底栏亮根 } from "@/lib/enterprise/mobile-tabs";
 import { 列表行已出现, 列表种of, 左栏列表种, 是详情页, 是记录页, 现在滚到, 滚回, 读滚动, 记地址, 记滚动, 记后退, 记进入, 归属, 去一次性, 记导航, 导航快照, 解析导航, 订阅地址, 左栏回来的根, 改最近, 记直达, 记进设置前, 进来的前一页, 记页位, 读页位, 内滚位, 改去, 没在加载, 来时是直达 } from "@/lib/list-return";
@@ -82,8 +82,10 @@ export function ListMemory({ 自然 = "" }: { 自然?: string }) {
     if (种 && 从哪来 && 从哪来 !== pathname && 是记录页(从哪来)) 等到就闪([new URLSearchParams(从哪址.split("?")[1]).get("project"), 从哪来.split("/")[2], 点的行.current]);
     if (!种 && !是记录页(pathname)) 点的行.current = "";
     const 老 = 种 ? 读滚动(种) : null;
+    // 财务页点进项目，再点页内「返回」（T-1560）：回到点进去时的那一处。浏览器后退照旧由浏览器自己还原
+    const 返回财务 = pathname === "/invoicing" && !退或刷 && !!从哪来 && 是记录页(从哪来) && 读来处(从哪来) === 净;
     const 目标 =
-      回根 && !自管滚动.has(pathname) ? 读页位(净)
+      (回根 && !自管滚动.has(pathname)) || 返回财务 ? 读页位(净)
       : 老 && 老.href === href && (是详情页(从哪来) || 后退) ? { y: 老.y, 内: [] }
       : null;
     let 取消: (() => void) | undefined;

@@ -31,14 +31,12 @@ import OtherCurrency from "@/components/OtherCurrency";
 import { 发票卡落点 } from "./ProjectInvoiceCard";
 import { 定位到模块 } from "./ProjectFillRequired";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
-import { 金额总览落点 } from "@/lib/project/proof-card";
+import { 回款落点, 金额总览落点, 提成落点 } from "@/lib/project/proof-card";
 import { 折人民币后缀, OrderFxDetail } from "./OrderFx";
 import { 钱编辑器, 钱字, 费编辑器, type 钱格存法 } from "./money-cell";
 
 /** 订单阶段预计成交金额置灰（金额第一刀·界面）：灰字、不可点，原因在悬停 */
 const 订单预计灰样: CSSProperties = { color: "var(--text-muted)" };
-const 提成落点 = "project-commission-fold";
-const 回款落点 = "project-payments-fold";
 
 /** 详情页交进来的现成东西（行样式、字段权限、存法都是详情页原来那份，这里不另造） */
 export type 金额格上下文 = {

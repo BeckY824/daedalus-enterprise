@@ -103,6 +103,34 @@ describe("改合同", () => {
     const 管发 = 成(await 改(管, 130));
     成(await 撤(管, 管发.id));
   });
+  it("前任发起、财务已同意，项目换了负责人：现任能撤、能重新发起，旁人不行；发起人停用也一样（T-1614）", async () => {
+    const 丙 = await 造人("s3", "SALES", "sales"); 忘掉企业版范围();
+    const 甲 = 成(await 改(销售, 120));
+    成(await 以(财务, () => 审变更(财务, 甲.id, { 同意: true, 看到的: "待审" })));
+    const 换给 = async (u: 人) => { const p = await prisma.project.update({ where: { id: 项目id }, data: { ownerId: u.id } }); await prisma.customer.update({ where: { id: p.customerId }, data: { salesOwnerId: u.id } }); 忘掉企业版范围(); };
+    const 能撤 = async (u: 人) => (await 以(u, async () => 读合同变更卡({ me: u, org: await 读组织(), p: { id: 项目id } } as never)))?.变更们.find((c) => c.status === "已同意")?.能撤;
+    await setSetting("enterprise.rule.org_scope", true); await 换给(旁人);
+    expect(await 能撤(旁人)).toBe(true);
+    expect((await 以(丙, () => 撤回变更(丙, 甲.id, "已同意"))).ok).toBe(false);
+    expect((await 以(财务, () => 撤回变更(财务, 甲.id, "已同意"))).ok).toBe(false);
+    成(await 以(旁人, () => 撤回变更(旁人, 甲.id, "已同意")));
+    const 乙 = 成(await 改(旁人, 130));
+    成(await 以(财务, () => 审变更(财务, 乙.id, { 同意: true, 看到的: "待审" })));
+    await prisma.user.update({ where: { id: 旁人.id }, data: { active: false } }); await 换给(丙);
+    expect(await 能撤(丙)).toBe(true);
+    成(await 以(丙, () => 撤回变更(丙, 乙.id, "已同意")));
+  });
+  it("财务同意过又撤回：没动手的那位收到「不用签了」；没同意过的撤回不发（T-1548）", async () => {
+    const 管 = await 造人("adm", "SALES", "director"); 忘掉企业版范围();
+    const 收 = (id: string) => prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: `contract-change:${id}:已撤回:` } } });
+    const 甲 = 成(await 改(销售, 120));
+    成(await 以(销售, () => 撤回变更(销售, 甲.id, "待审")));
+    expect(await 收(甲.id)).toHaveLength(0);
+    const 乙 = 成(await 改(销售, 130));
+    成(await 以(财务, () => 审变更(财务, 乙.id, { 同意: true, 看到的: "待审" })));
+    成(await 以(管, () => 撤回变更(管, 乙.id, "已同意")));
+    expect((await 收(乙.id)).map((n) => [n.userId, n.readAt])).toEqual([[销售.id, null]]);
+  });
   it("撤回和同意撞上只能成一个", async () => {
     const r = 成(await 改(销售, 120));
     const 两 = [await 以(销售, () => 撤回变更(销售, r.id, "待审")), await 以(财务, () => 审变更(财务, r.id, { 同意: true, 看到的: "待审" }))];
@@ -133,6 +161,7 @@ describe("改合同", () => {
     expect(出.status).toBe("已生效");
     expect(await 现额()).toEqual([]);
     expect((出 as { 提示?: string[] }).提示?.join()).toContain("退款");
+    expect((await prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: "contract-change-after:" } } })).map((n) => n.title)).toEqual(["合同作废了，多收的钱要退：编造订单一"]);
   });
   it("改少了：提示退款、作废重开、提成差额；提成不动", async () => {
     await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: new Date(0), currency: "CNY", amount: 80, confirmedAt: new Date(0), confirmedById: 财务.id } });
@@ -191,12 +220,41 @@ describe("改合同：通知、版本号、上传上限", () => {
     expect(await 收到()).toEqual([销售.id, 财务.id].sort());
     // 同一件事：进得了财务页的去财务页，进不了的链接不变
     expect(await 链(财务)).toEqual([财务页]);
-    expect(await 链(销售)).toEqual([`/projects/${项目id}`]);
+    expect(await 链(销售)).toEqual([`/projects/${项目id}?card=contract-change-card#contract-change-card`]);
     for (const n of await prisma.entNotice.findMany({ where: { kind: "合同变更" } })) expect(`${n.title}${JSON.stringify(n)}`).not.toMatch(/110\.00|120\.00|¥|CNY/);
     await 清通知();
     成(await 审(r.id, false, "待重审"));
     expect(await 收到()).toEqual([销售.id]);
   });
+  it("改少了、签回来生效：再告诉财务一次要跟着办什么，不带金额；没有要办的不发；财务自己传的不发给自己（T-1569）", async () => {
+    const 后 = () => prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: "contract-change-after:" } } });
+    const 甲 = 成(await 改(销售, 120));
+    成(await 审(甲.id, true)); 成(await 传(甲.id, 120));
+    expect(await 后()).toHaveLength(0);
+    await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: new Date(0), currency: "CNY", amount: 80, confirmedAt: new Date(0), confirmedById: 财务.id } });
+    const 乙 = 成(await 改(销售, 60));
+    成(await 审(乙.id, true));
+    expect(await 后()).toHaveLength(0);
+    成(await 传(乙.id, 60));
+    expect((await 后()).map((n) => [n.userId, n.title, n.link])).toEqual([[财务.id, "合同改好了，多收的钱要退：编造订单一", `/projects/${项目id}?card=contract-change-card#contract-change-card`]]);
+    // 点进来的卡上写着多收多少；退完就没了
+    const 卡话 = async () => (await 以(财务, async () => 读合同变更卡({ me: 财务, org: await 读组织(), p: await prisma.project.findUniqueOrThrow({ where: { id: 项目id } }) } as never)))!.提示;
+    expect(await 卡话()).toEqual([expect.stringMatching(/多收了 .*20.*要走退款/)]);
+    // 再签一份只改交期的 0 元补充协议：前一份没退的那句还在
+    const 零 = await prisma.entContractChange.create({ data: { projectId: 项目id, kind: "补充协议", status: "已生效", newAmount: 0, newCurrency: "CNY", reason: "编造原因", byUserId: 销售.id, effectiveAt: new Date(4_000_000_000_000) } });
+    expect(await 卡话()).toEqual([expect.stringMatching(/多收了 .*20.*要走退款/)]);
+    await prisma.entContractChange.delete({ where: { id: 零.id } });
+    const 款 = await prisma.entProjectPayment.findFirstOrThrow({ where: { projectId: 项目id } });
+    const 退 = await prisma.entRefund.create({ data: { projectId: 项目id, kind: "多收退回", paymentId: 款.id, amount: 20, currency: "CNY", reason: "编造原因", status: "已确认", byUserId: 财务.id } });
+    expect(await 卡话()).toEqual([]);
+    await prisma.entRefund.delete({ where: { id: 退.id } });
+    await 清通知();
+    const 丙 = 成(await 改(销售, 50));
+    成(await 审(丙.id, true));
+    成(await 以(财务, () => 传签好件(财务, 丙.id, { amount: 50, currency: "CNY", 文件: 件 })));
+    expect(await 后()).toHaveLength(0);
+  });
+
   it("关着：不发通知", async () => {
     await 开(false);
     await 改(销售, 120);

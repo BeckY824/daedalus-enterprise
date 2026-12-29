@@ -1256,7 +1256,7 @@ export default 看别人时收(function CustomersView({
 
     // 创建（入库）时间（11-11）：默认收在「列」里；点表头在全部筛选结果里排（服务端 sort=created-asc / created-desc），不点就是默认的新的在前
     {
-      title: "创建时间", key: "createdAt", dataIndex: "createdAt", width: 104, 默认: false,
+      title: "创建时间", key: "createdAt", dataIndex: "createdAt", width: 116, 默认: false,
       // 没点过别的排序时默认就是创建时间新的在前：箭头直接亮在降序上（一眼看得出当前序）；点一下 = 升序，再点回默认
       sorter: true,
       sortDirections: ["descend", "ascend"] as ("descend" | "ascend")[],

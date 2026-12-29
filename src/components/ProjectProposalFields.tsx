@@ -19,7 +19,7 @@ import { 性别们 } from "@/lib/enterprise/customer-v2";
 import ReasonWrite from "@/components/ReasonWrite";
 import { 手写设定 } from "@/components/ReasonWriteGate";
 import { 手写来源, 卡上摆, 能判, 联系人可改, 跨阶段提醒, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
-import { 清取消金额话, 留下待核话 } from "@/lib/project/finance-board/states";
+import { 叫停话, 清取消金额话, 留下待核话 } from "@/lib/project/finance-board/states";
 
 /**
  * 全页面 AI 的项目类建议卡（project-proposals.ts）在卡片上的那几格。
@@ -80,6 +80,7 @@ export default function ProjectProposalFields({ draft, setDraft, 没存上 }: { 
                 onChange={(v) => 设({ 异常类别: v })}
               />
               {draft.留下待核类别?.includes(draft.异常类别) && <span role="note" className="prop-f-v muted">{留下待核话}</span>}
+              {!!draft.叫停批数 && draft.叫停类别?.includes(draft.异常类别) && <span role="note" className="prop-f-v muted">{叫停话(draft.叫停批数)}</span>}
             </F>
           )}
           {摆.has("签约日期") && (

@@ -28,6 +28,8 @@ import { 导入移交没了结话 } from "../enterprise/transfer-recheck";
 import { 跳过合同格 } from "./contract-cell-skip";
 import { 导入分配方式已锁话 } from "../enterprise/assign-lock";
 import { 分段查 } from "../sql-chunk";
+import { 冲突打码, 没定打码 } from "./conflict-mask";
+import { 记当时负责人 } from "./channel-owner";
 import { 号占用, 占着的, 被占, 占上, 客户的号们, 号被占没加话, 补占着的名, 建回撞号话, 记另号, 拦联系人号, 拦客户号, 清号 } from "./wa-taken";
 
 export const 一次最多 = 200;
@@ -223,7 +225,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
             占上(号表, [...号们, String(v!.wechat ?? "")], 新id);
           }
           await tx.entExternalRef.update({ where: { id: ref.id }, data: { targetId: 新id, written: J(e === "customer" ? 记另号(v!, w.另号) : v), batchId: 批.id, ...(号没写 ? { fingerprint: 金额没写标记(w.指纹) } : {}) } });
-          await tx.entImportRow.create({ data: { batchId: 批.id, entity: e, externalId: c.externalId, targetId: 新id, kind: "create", written: J(库里样(e, v!)), refBefore: J(ref) } });
+          await tx.entImportRow.create({ data: { batchId: 批.id, entity: e, externalId: c.externalId, targetId: 新id, kind: "create", before: J(await 记当时负责人(tx, v!.channelId)), written: J(库里样(e, v!)), refBefore: J(ref) } });
           await 说明跟进随项目(tx, 现, w, v!);
           if (e === "followup" && v!.customerId) 碰过.add(String(v!.customerId));
           建了++;
@@ -321,6 +323,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
             continue;
           }
           // 换了客户负责人带走了哪些：记进这一行的 before，撤回按它原样带回
+          Object.assign(before, await 记当时负责人(tx, 改动.channelId));
           if (这批.换人带走) before[换人带走键] = J(这批.换人带走);
           // 采用原系统换了客户、项目跟着改挂的也记账（T-0668），撤回改得回来
           if (e === "followup" && "projectId" in 改动) { before.projectId ??= 现值!.projectId ?? null; 新上次.projectId = 改动.projectId; }
@@ -352,7 +355,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
       return 结果;
     }),
   );
-
+  r.没定 = await 没定打码(r.没定);
   if (r.批次Id) {
     await recordAudit({
       user: 用户,
@@ -394,7 +397,7 @@ export async function 列冲突(opts: { 状态?: string; 来源?: 来源; 跳过
   ]);
   return {
     总数,
-    条目: 们.map((c) => ({
+    条目: await 冲突打码(们, 们.map((c) => ({
       id: c.id,
       来源: c.source as 来源,
       实体: c.entity as 实体,
@@ -405,6 +408,6 @@ export async function 列冲突(opts: { 状态?: string; 来源?: 来源; 跳过
       ...拆说明(c.fields),
       状态: c.status,
       记下时间: c.createdAt,
-    })),
+    }))),
   };
 }

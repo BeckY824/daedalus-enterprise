@@ -97,7 +97,7 @@ describe("预览说的就是真正会发生的", () => {
   });
 
   it("有问题的格子按「列+原值」归并，一个写法只让人改一次", async () => {
-    const csv = "姓名,手机号,跟进状态\n" + Array.from({ length: 30 }, (_, i) => `张${i},1380000${String(i).padStart(4, "0")},已联系`).join("\n");
+    const csv = "姓名,手机号,跟进状态\n" + Array.from({ length: 30 }, (_, i) => `张${i},1380000${String(i + 1).padStart(4, "0")},已联系`).join("\n");
     const r = await 预览导入(方案(csv));
     if (!r.ok) throw new Error(r.error);
     expect(r.预览.待复核).toHaveLength(1);

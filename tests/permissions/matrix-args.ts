@@ -213,6 +213,7 @@ export const 入参表: Record<string, 入参条目> = {
   [`${CM}存项目底价`]: [项, 100],
   ["动作 app/(app)/projects/commission-formula-actions.ts#存提成公式"]: [{}],
   ["动作 app/(app)/projects/commission-formula-actions.ts#读公式试算"]: ["p_sales"],
+  ["动作 app/(app)/projects/commission-formula-actions.ts#公式没固定名单"]: ["p_sales"],
   [`${P}补填项目底价`]: [项, 100, "CNY"],
   [`${R}加关联客户Action`]: [项, 关联客户夹具.加, []],
   [`${R}解除关联客户Action`]: [项, 关联客户夹具.解],
@@ -231,9 +232,9 @@ export const 入参表: Record<string, 入参条目> = {
   [`${H}确认交接`]: [交接夹具.id],
   [`${H}拒收交接`]: {
     cases: [
-      { name: "本人发起的申请移交", args: [交接夹具.id] },
-      { name: "离职交接直属上级发起", args: [离职交接夹具.上级.id] },
-      { name: "离职交接别线上级发起", args: [离职交接夹具.别线.id] },
+      { name: "本人发起的申请移交", args: [交接夹具.id, "测试原因"] },
+      { name: "离职交接直属上级发起", args: [离职交接夹具.上级.id, "测试原因"] },
+      { name: "离职交接别线上级发起", args: [离职交接夹具.别线.id, "测试原因"] },
     ],
   },
   [`${H}撤回交接`]: {

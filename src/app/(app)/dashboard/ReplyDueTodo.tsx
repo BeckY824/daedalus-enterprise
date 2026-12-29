@@ -10,6 +10,7 @@
  * 设计语言 H-A（11-21，H-新13 / 新14）：量词写「N 条」、时间走 smartTime、时间挪到名字前面（窄屏名字长也不把时间挤掉）
  */
 import { RightOutlined } from "@/components/icons";
+import { 沟通卡落点 } from "@/lib/project/card-anchors";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -46,6 +47,7 @@ export default function ReplyDueTodo({ 数据 }: { 数据: 待回复客户数 | 
   const 起算 = 早.始 ? `${时} · ` : "";
   // 方案 C 单行条；手机（≤480）灰字说明不摆、整句进 ⓘ（电脑上 ⓘ 也在，说明照旧摆在行里）
   const 全文 = [剩 ? 主 : 时, 截止, 剩 ? 起算 + 后 : 后].filter(Boolean).join(" · ");
+  const 去 = 早.项目去 ?? `/projects/${encodeURIComponent(早.projectId)}`;
   return (
     <div className="home-cth-todo" role="status" data-testid="home-reply-due" data-pill="reply">
       <SchemeChip kind="warn">跟进</SchemeChip>
@@ -56,7 +58,7 @@ export default function ReplyDueTodo({ 数据 }: { 数据: 待回复客户数 | 
         <span className="home-cth-todo-s" title={`${时} · ${截止 ? `${截止} · ` : ""}${后}`}><span className="home-cth-todo-time">{时}</span> · {截止 ? <><span data-testid="home-reply-due-by">{截止}</span> · </> : null}{后}</span>
       )}
       <span className="home-reply-info"><InfoTip text={全文} suppressHydrationWarning /></span>
-      <Link className="link-strong home-cth-todo-a" href={早.项目去 ?? `/projects/${encodeURIComponent(早.projectId)}`}>去联系 <RightOutlined aria-hidden /><LinkPending /></Link>
+      <Link className="link-strong home-cth-todo-a" href={`${去}${去.includes("?") ? "&" : "?"}card=${沟通卡落点}#${沟通卡落点}`}>去联系 <RightOutlined aria-hidden /><LinkPending /></Link>
     </div>
   );
 }

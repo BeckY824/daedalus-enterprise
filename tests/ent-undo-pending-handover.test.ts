@@ -93,6 +93,16 @@ afterEach(async () => {
 });
 
 const 直接转回 = "再直接转回原负责人";
+it("发起移交后被改成只能看的：撤回说清找谁，不抛错；移交照旧等着，总管理能撤（T-1588）", async () => {
+  const c = await 建客户(乙); await 移交成(c);
+  const h = await raw.entHandover.findFirstOrThrow();
+  await raw.entMember.update({ where: { userId: 乙.id }, data: { bizRole: "admin" } });
+  忘掉企业版范围(); // 角色刚改，别用旧的
+  expect(await 以(乙, () => 撤回交接(h.id))).toEqual({ ok: false, error: "管理员只能看，不能改任何数据；这笔交接请找总管理或系统管理员撤回" });
+  expect(await 挂着(c)).toBe(1);
+  expect(await 以(总管, () => 撤回交接(h.id))).toMatchObject({ ok: true });
+});
+
 describe("上级撤销直接转", () => {
   it("一批里有一位新负责人已发起移交：整批不撤，移交照旧等确认", async () => {
     const a = await 建客户(甲), b = await 建客户(甲);

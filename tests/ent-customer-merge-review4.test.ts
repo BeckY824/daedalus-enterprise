@@ -18,6 +18,7 @@ vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<object>()), requireUser:
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 北京时刻 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
@@ -202,5 +203,18 @@ describe("撤回合并撞序号（同建议 5）", () => {
     expect(await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: m } })).toMatchObject({ status: "已合并" });
     expect((await raw.customer.findUniqueOrThrow({ where: { id: b } })).deletedAt).not.toBeNull();
     expect(await raw.auditLog.count({ where: { action: "merge-undo" } })).toBe(0);
+  });
+
+  it("项目上还没选的重复咨询待办跟着去留下那家，撤回合并原样回去；合并后在留下那家新来的不动", async () => {
+    const a = await 客户(乙.id), b = await 客户(乙.id), p = await 项目(乙.id, b), q = await 项目(乙.id, a);
+    const 待 = (customerId: string, projectId: string) => raw.entRepeatTodo.create({ data: { customerId, projectId, ownerId: 乙.id, triggerUserId: 丙.id, dueAt: 北京时刻("2001-03-05 10:00") } });
+    const 旧 = await 待(b, p), 选过 = await 待(b, p);
+    await raw.entRepeatTodo.update({ where: { id: 选过.id }, data: { status: "自己继续跟" } });
+    const m = await 并成(a, b, 乙);
+    const 归 = async (id: string) => (await raw.entRepeatTodo.findUniqueOrThrow({ where: { id } })).customerId;
+    expect([await 归(旧.id), await 归(选过.id)]).toEqual([a, a]);
+    const 新 = await 待(a, q);
+    expect(await 撤回合并(prisma, m, 乙)).toMatchObject({ ok: true });
+    expect([await 归(旧.id), await 归(选过.id), await 归(新.id)]).toEqual([b, b, a]);
   });
 });

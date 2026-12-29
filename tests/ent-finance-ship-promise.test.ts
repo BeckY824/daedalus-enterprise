@@ -13,8 +13,10 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 读发货卡 } from "@/lib/project/finance-board/shipment-card";
+import { 可标已开票键, 读组织 } from "@/lib/enterprise/org";
+import { 还能追的 } from "@/lib/project/finance-board/visible";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 财务提醒扫一遍 } from "@/lib/project/finance-board/due-remind";
@@ -148,6 +150,25 @@ describe("发给谁", () => {
     忘掉企业版范围();
     await 扫(10);
     expect(await 数(追, 财务)).toEqual([0, 1]);
+  });
+  it("项目换了负责人、原来那位打不开了：提醒现任，发货卡上也写现任；没换时照旧（T-1616）", async () => {
+    await prisma.entShipment.update({ where: { id: 单id }, data: { chasedById: 销售 } });
+    忘掉企业版范围();
+    await 扫(10);
+    const 新 = await 造人("s9", "SALES", "sales");
+    const 卡上 = async () => { 忘掉企业版范围(); return (await 以谁的身份(财务, () => 读发货卡({ id: 财务, name: "测试fin", email: "fin@x", role: "SALES", title: "", avatar: null } as never, 项目id)))!.单们.find((x) => x.id === 单id)!.追款人; };
+    expect(await 卡上()).toBe("测试s1");
+    expect(await 数(销售, 新, 财务)).toEqual([1, 0, 1]);
+    await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 新, creatorId: 新 } });
+    await prisma.customer.update({ where: { id: 客户id }, data: { salesOwnerId: 新 } });
+    忘掉企业版范围();
+    await 扫(17);
+    expect(await 数(销售, 新, 财务)).toEqual([1, 1, 2]);
+    const org = (await 读组织())!;
+    expect([...(await 还能追的(org, [{ id: "a", projectId: 项目id, chasedById: 销售 }, { id: "b", projectId: 项目id, chasedById: 新 }]))]).toEqual(["b"]);
+    expect(await 卡上()).toBe("测试s9");
+    await prisma.user.update({ where: { id: 新 }, data: { active: false } });
+    expect(await 卡上()).toBe("负责人的上级和系统管理员");
   });
   it("谁追离职了：改通知项目负责人", async () => {
     await prisma.user.update({ where: { id: 追 }, data: { active: false } });

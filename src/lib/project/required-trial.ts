@@ -14,6 +14,7 @@ import type { 组织规则 } from "./org-rules";
 export type 试算节点 = { 节点: string; 数: number };
 export type 试算项目 = { id: string; 名: string; 节点: string; 还差: string[] };
 export type 试算结果 = { 总数: number; 各节点: 试算节点[]; 前几条: 试算项目[]; 只算了: number | null; /** 只算了时：在推的共多少个 */ 共: number | null };
+export type 试算答 = { ok: true; 结果: 试算结果 } | { ok: false; error: string };
 
 /** 最多算多少个项目、名单给多少条 */
 export const 试算项目上限 = 3000;

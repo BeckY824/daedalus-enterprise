@@ -32,6 +32,12 @@ export function useUnfold(): () => void {
   return () => { if (折 && !折.摊开) 折.切(); };
 }
 
+/** 点的是这张卡自己的卡头，且不是里面的按钮、链接、输入框（弹层挂在 body 上，React 冒泡会过来，靠 contains 排掉） */
+function 点在卡头空处(点: Element, 壳: Element): boolean {
+  const 头 = 点.closest(".ant-card-head");
+  return !!头 && 壳.contains(头) && 头.closest(".proj-fold") === 壳 && !点.closest("button, a, input, textarea, select, label, [role=button], [role=menuitem], .ant-select");
+}
+
 export function ProjectFold({ id, 名, 开: 外开, set开: 外set开, 默认开 = true, 锁开 = false, 控制, 连体 = false, children }: {
   /** 落点 id（如 #project-follow）挂在这层壳上 */
   id?: string;
@@ -55,7 +61,12 @@ export function ProjectFold({ id, 名, 开: 外开, set开: 外set开, 默认开
   const 摊开 = 开 || 锁开;
   return (
     <折叠上下文.Provider value={{ 摊开, 锁开, 名, 控制, 切: () => set开(!开) }}>
-      <div id={id} className={`proj-fold${摊开 ? "" : " is-closed"}${连体 ? " has-split" : ""}${点过 ? " fold-anim" : ""}`}>
+      {/* 收着时点卡头空白处、标题也展开（T-1619：只有小箭头能点，看着像打不开）；点到卡头里的按钮、链接、输入框照旧各办各的。键盘走小箭头 */}
+      <div
+        id={id}
+        className={`proj-fold${摊开 ? "" : " is-closed"}${连体 ? " has-split" : ""}${点过 ? " fold-anim" : ""}`}
+        onClick={摊开 ? undefined : (e) => { if (!window.getSelection()?.toString() && 点在卡头空处(e.target as Element, e.currentTarget)) set开(true); /* 在标题上拖选文字不算点 */ }}
+      >
         {children}
         {!连体 && (
           <button

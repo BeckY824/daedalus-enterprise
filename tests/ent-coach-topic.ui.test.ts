@@ -29,7 +29,7 @@ const plugin: Plugin = { name: "coach-topic-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import CoachTopics,{StartReviewButton} from '@/app/(app)/projects/[id]/CoachTopics';
+    import CoachTopics,{StartReviewButton} from '@/app/(app)/projects/[id]/CoachTopics';import {ProjectFold} from '@/app/(app)/projects/[id]/ProjectFold';
     const root=createRoot(document.getElementById('root'));
     const 长名='销售教练'+'X'.repeat(50), 长项目='项目名很长'+'Y'.repeat(120), 长题='主题'+'很长'.repeat(19);
     const 长文='建议先问清预算'.repeat(30)+'Z'.repeat(200);
@@ -39,20 +39,21 @@ beforeAll(async () => {
     const 数据={们:[条('1','待回复',true),条('2','已回复',true),条('3','已关闭',false),条('4','已关闭',false,{关的人:'组长甲'})],能发:true,
       填写人:{id:'u1',name:长名,身份:'销售教练'},负责人:{id:'u2',name:'负责人'+'W'.repeat(40)},项目名:长项目,当前节点:'线索验证',待回复数:1,冻结:false};
     window.__render=(what)=>root.render(<App><div className="card-like" style={{maxWidth:'min(560px, calc(100vw - 32px))',margin:'0 auto',padding:16,border:'1px solid #ddd'}}>{
-      what==='form'?<StartReviewButton 数据={数据} projectId='p1'/>:<CoachTopics 数据={数据}/>
+      what==='focus'||what==='closed'?<><div style={{height:1600}}/><ProjectFold id='project-follow' 名='沟通' 连体><div className='ant-card'><div className='ant-card-body'><CoachTopics projectId='p1' 数据={what==='closed'?{...数据,们:数据.们.slice(2)}:数据}/></div></div></ProjectFold><div style={{height:900}}/></>:what==='form'?<StartReviewButton 数据={数据} projectId='p1'/>:<CoachTopics 数据={数据}/>
     }</div></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function open(what: "list" | "form", width = 1366) {
+async function open(what: "list" | "form" | "focus" | "closed", width = 1366, 尾 = "", 收着 = false) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   page.setDefaultTimeout(5000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://cth.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://cth.test");
+  if (收着) await page.addInitScript(() => localStorage.setItem("fold:project-follow", "false"));
+  await page.goto(`http://cth.test/${尾}`);
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((w) => (window as unknown as { __render: (x: string) => void }).__render(w), what);
@@ -199,3 +200,12 @@ for (const w of [1024, 1280, 1366]) {
     await f.page.close();
   });
 }
+
+it.each([["focus", false], ["closed", false], ["focus", true]] as const)("点评的消息点进来（T-1566）：390 宽停在点评那一段；只剩关了的、沟通卡收着的先展开（%s，收着 %s）", async (景, 收着) => {
+  const { page, errors } = await open(景, 390, "?card=coach-topics", 收着);
+  await page.waitForFunction(() => { const y = document.getElementById("coach-topics")!.getBoundingClientRect().top; return y > -5 && y < 300; });
+  expect(await page.locator('[data-testid="coach-topic"]').count()).toBe(2);
+  expect(await page.locator('[data-testid="coach-topic"]').first().isVisible()).toBe(true);
+  expect(errors).toEqual([]);
+  await page.close();
+}, 20_000);

@@ -18,7 +18,7 @@ import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 记回款 } from "@/lib/project/payment-db";
+import { 记回款, 删回款 } from "@/lib/project/payment-db";
 import { 确认回款, 建发票, 改发票, 作废发票 } from "@/lib/project/proof-db";
 import { 凭证卡数据of } from "@/lib/project/proof-card-db";
 import { 自动对申请 } from "@/lib/project/proof-rules";
@@ -94,6 +94,34 @@ describe("到账通知负责人", () => {
     const r = await 记(财务, 甲);
     await 确认(r.id!);
     expect(await 通知数()).toBe(0);
+  });
+});
+
+describe("记上了的回款又被删（T-1541）", () => {
+  const 删了的 = () => prisma.entNotice.findMany({ where: { userId: 销售.id, dedupeKey: { startsWith: "payment-deleted:" } } });
+  const 没读的记上 = () => prisma.entNotice.count({ where: { userId: 销售.id, dedupeKey: { startsWith: "payment-recorded:" }, readAt: null } });
+  it("财务记、财务删：负责人收一条，原来那条收掉", async () => {
+    const r = await 记(财务, 甲), 留 = await 记(财务, 甲, { amount: 200 });
+    expect(await 以(财务, () => 删回款(财务, r.id!))).toMatchObject({ ok: true });
+    const 们 = await 删了的();
+    expect(们.map((n) => [n.dedupeKey, n.link])).toEqual([[`payment-deleted:${r.id}`, `/projects/${甲}?card=project-amount#project-amount`]]);
+    expect(们[0].title).toContain("被删了");
+    expect(await 没读的记上()).toBe(1); // 另一笔的那条还在
+    expect(留.id).toBeTruthy();
+  });
+  it("自己删的、没告诉过的：不发", async () => {
+    const a = await 记(财务, 甲);
+    await 以(销售, () => 删回款(销售, a.id!));
+    const b = await 记(销售, 甲, { amount: 200 });
+    await 以(财务, () => 删回款(财务, b.id!));
+    expect(await 删了的()).toHaveLength(0);
+    expect(await 没读的记上()).toBe(0);
+  });
+  it("板块关着：不发", async () => {
+    const r = await 记(财务, 甲);
+    await 开(false);
+    await 以(财务, () => 删回款(财务, r.id!));
+    expect(await 删了的()).toHaveLength(0);
   });
 });
 
@@ -238,6 +266,24 @@ describe("票种和税点", () => {
     await 开(false);
     const a = await 录(甲, { invoiceKind: "专票", taxRate: 6 });
     expect(await 票(a)).toMatchObject({ invoiceKind: null, taxRate: null });
+  });
+});
+
+describe("说过开好了的发票又作废（T-1543）", () => {
+  const 收的 = (头: string) => prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: 头 } } });
+  it("申请的人收一条、写着原因，原来那条收掉；没有申请过的票作废不发；重复作废不重发", async () => {
+    const 单 = await prisma.entInvoiceRequest.create({ data: { projectId: 甲, title: "编造抬头", invoiceKind: "专票", taxRate: 13, amount: 300, currency: "CNY", byUserId: 销售.id, createdAt: new Date(T0) } });
+    const a = await 录(甲, { askId: 单.id });
+    expect((await 收的(`invoice-ask-done:${a}`)).map((n) => n.userId)).toEqual([销售.id]);
+    expect(await 废(a)).toMatchObject({ ok: true });
+    await 废(a);
+    const 们 = await 收的("invoice-voided:");
+    expect(们.map((n) => [n.userId, n.link])).toEqual([[销售.id, `/projects/${甲}?card=project-invoices-fold#project-invoices-fold`]]);
+    expect(们[0].body).toContain("原因：");
+    expect((await 收的(`invoice-ask-done:${a}`)).every((n) => n.readAt)).toBe(true);
+    const b = await 录(乙, { invoiceNo: "BZ077" });
+    await 废(b);
+    expect(await 收的("invoice-voided:")).toHaveLength(1);
   });
 });
 

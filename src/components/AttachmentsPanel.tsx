@@ -225,7 +225,7 @@ export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = f
       {小标题 !== undefined && (
         <div className="proj-att-h att-h-row">
           <span className="att-h-t">{小标题}</span>
-          {提示 && <Tooltip title={提示} trigger={["hover", "focus"]}><Button type="text" size="small" className="att-h-i" icon={<InfoCircleOutlined />} aria-label={提示} /></Tooltip>}
+          {提示 && !只读 && <Tooltip title={提示} trigger={["hover", "focus"]}><Button type="text" size="small" className="att-h-i" icon={<InfoCircleOutlined />} aria-label={提示} /></Tooltip>}
           {!只读 && (
             <span data-testid="attachment-upload" className="att-h-up-w">
             <Upload

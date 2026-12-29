@@ -323,6 +323,55 @@ describe("两条入口", () => {
     await prisma.entFollowUpMeta.create({ data: { followUpId: f.id, projectId: 项, code: "GT-1461", nextAt: new Date(at) } });
     return async () => (await prisma.entFollowUpMeta.findUniqueOrThrow({ where: { followUpId: f.id } })).nextAt?.toISOString();
   }
+  const 句 = "前面记下的待办还留着";
+  it("T-1530 改日子没写成再撤销：什么都没记，不该说", async () => {
+    const id = await 写好();
+    await prisma.project.update({ where: { id: 项 }, data: { nextStepText: "打电话", nextStepAt: new Date(刻(5)) } });
+    await 点("move", { i: 0 });
+    await 点撤销(id);
+    expect([(await 读(id)).终, await 计划数()]).toEqual(["撤销", 0]);
+    expect(态卡()).not.toContain(句);
+  });
+  it("T-1530 改日子成了再撤销：日子已退回，不该说", async () => {
+    const id = await 写好();
+    await 点("move", { i: 0 });
+    await 点撤销(id);
+    expect([(await 读(id)).终, await 下一步(), await 计划数()]).toEqual(["撤销", 刻(1, "14:00"), 0]);
+    expect(态卡()).not.toContain(句);
+  });
+  it("T-1530 另记一条再撤销：计划还在，要说", async () => {
+    const id = await 写好();
+    await 点("todo", { i: 0 });
+    await 点撤销(id);
+    expect([(await 读(id)).终, await 计划数()]).toEqual(["撤销", 1]);
+    expect(态卡()).toContain(句);
+  });
+  it("T-1530 记进项目下一步再撤销：下一步还在，要说", async () => {
+    await prisma.project.update({ where: { id: 项 }, data: { nextStepText: null, nextStepAt: null } });
+    const id = await 写好();
+    await 点("todo");
+    expect([await 下一步(), await 项目下一步()]).toEqual([刻(3), "寄样品"]);
+    await 点撤销(id);
+    expect([(await 读(id)).终, await 下一步(), await 项目下一步()]).toEqual(["撤销", 刻(3), "寄样品"]);
+    expect(态卡()).toContain(句);
+  });
+  const 网页撤 = async (id: string) => {
+    const { followUpId } = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
+    await prisma.followUp.update({ where: { id: followUpId! }, data: { createdAt: new Date(T0 - 30_000) } });
+    await prisma.auditLog.updateMany({ where: { action: "ai_apply", entityId: "add_followup" }, data: { at: new Date(T0 - 30_000) } });
+    await createSession(我);
+    const { 页上撤销 } = await import("@/lib/enterprise/feishu-page-flow");
+    const u = await prisma.user.findUniqueOrThrow({ where: { id: 我 } });
+    return 页上撤销(u as never, id, { 现在: () => T0, 卡: { 更新卡: async (_h: unknown, c: unknown) => void 更新们.push(JSON.stringify(c)) } as never });
+  };
+  for (const [动, 说] of [["todo", "前面记下的待办还留着"], ["move", ""]] as const) {
+    it(`T-1530 网页上撤销（${动}）：另记过的说待办还留着，只改过日子的不说`, async () => {
+      const id = await 写好();
+      await 点(动, { i: 0 });
+      const r = await 网页撤(id);
+      expect(r).toMatchObject({ ok: true, message: 说 ? expect.stringContaining(`已撤销这条跟进。${说}`) : "已撤销这条跟进" });
+    });
+  }
   for (const [名, 天] of [["原日子没到", 1], ["原日子已过期", -2]] as const) {
     it(`撤销沟通（${名}）：下一步和跟进里的下次时间退回改前`, async () => {
       const 原 = 刻(天, "14:00");

@@ -9,7 +9,7 @@
  */
 import { 读原有 } from "./feishu-late-resched";
 import { 过期的, 挂过期话 } from "./feishu-todo-past";
-import { 另一位话 } from "./feishu-two-customers";
+import { 另一位话, 原文有别人, 是文字文件 } from "./feishu-two-customers";
 import { 分段查 } from "@/lib/sql-chunk";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
@@ -56,6 +56,8 @@ export type 卡片态 = {
   没挂数?: number;
   /** 聊天原文.txt 已存成附件（不算进附件个数，卡上另写一句） */
   原文已存?: boolean;
+  /** T-1537：原文提到两位客户，聊天原文和文字文件没挂，卡上说明 */
+  原文未挂?: boolean;
   语音?: { 段数: number; 总秒: number };
   终?: "撤销" | "不是这位" | "忽略" | "已变动" | "进程";
   /** 撤这条时连带退自动填入的那句（T-1422） */
@@ -226,6 +228,9 @@ export const 剩待办卡 = (态: 卡片态): { 序: number; 卡: Proposal }[] =
 /** 选人卡底下「收到：…」：文字、图 / 文件各数各的（只有附件没有文字时不写「0 条聊天文字」） */
 export const 收到话 = (态: 卡片态): string => `收到：${[态.文字条数 > 0 ? `${态.文字条数} 条聊天文字` : "", 态.附.length ? `${态.附.length} 个附件` : ""].filter(Boolean).join("、") || "0 条聊天文字"}`;
 
+/** 撤销跟进不收走已记下的待办，说一声；「改成这个日子」撤销时会退回，不算（T-1530） */
+export const 待办还在话 = (态: 卡片态): string => ((态.已写待办?.length ?? 0) > (态.改日?.length ?? 0) ? "前面记下的待办还留着，不要的话请到系统里改。" : "");
+
 export function 画卡(态: 卡片态, 候选名们: string[] = [], 搜索链接: string | null = null): 卡片 {
   const 卡 = 挂另一位话(态, 挂没拟出话(态, 画本卡(态, 候选名们, 搜索链接)));
   if (态.终 || !态.聊天提示) return 卡;
@@ -240,12 +245,12 @@ function 挂另一位话(态: 卡片态, 卡: 卡片): 卡片 {
 function 画本卡(态: 卡片态, 候选名们: string[], 搜索链接: string | null): 卡片 {
   if (态.终 === "已变动") return 卡_结果({ 标题: "已变动", 色: "orange", 正文: "这条记录已经变动（被改过、已撤销或超过可撤的时间），请到系统里改。" });
   if (态.终 === "进程") return 卡_结果({ 标题: "已记为项目进程", 色: "grey", 正文: `「${态.客户名}」：${已记进程话}。附件没有带过去，原消息还在「飞书消息」页。` });
-  if (态.终) return 卡_结果({ 标题: 态.终 === "撤销" ? "已撤销这条跟进" : 态.终 === "忽略" ? "已忽略这条消息" : "好的，没有写入", 色: "grey", 正文: 态.终 === "撤销" ? `「${态.客户名}」的这条跟进已撤销。${态.撤后话 ? `\n${态.撤后话}` : ""}` : "没有写入。要记请到系统里操作。" });
+  if (态.终) return 卡_结果({ 标题: 态.终 === "撤销" ? "已撤销这条跟进" : 态.终 === "忽略" ? "已忽略这条消息" : "好的，没有写入", 色: "grey", 正文: 态.终 === "撤销" ? `「${态.客户名}」的这条跟进已撤销。${态.撤后话 ? `\n${态.撤后话}` : ""}${待办还在话(态) && `\n${待办还在话(态)}`}` : "没有写入。要记请到系统里操作。" });
   const 能记 = 态.待办卡.filter((c) => !过期的(c)).length, 待办话 = 能记 ? `（另拟了 ${能记} 张待办卡，不会自动写入）` : "";
   const 剩 = [...剩待办卡(态), ...态.待办卡.map((卡, 序) => ({ 卡, 序 })).filter((x) => 过期的(x.卡))].flatMap((x) => (x.卡.kind === "add_plan" ? [{ ...x.卡, 序: x.序 }] : []));
   if (态.模式 === "选人") return 卡_选客户({ 待办: 剩, 原因: 显示原因(态.要点, 态.附.length > 0) + 待办话 + (态.记过 ? `\n${态.记过}` : ""), 候选名们, 搜索链接, 收到: 收到话(态), 语音: 态.语音, 重名: 候选名们.length > 1, 版: 态.选版, 只记一位: 态.只记一位, AI要点: 态.AI要点, 没存: 态.没存, 可再总结: !!态.AI要点?.startsWith(没总结话) });
   if (态.模式 === "写前确认") return 卡_写前确认({ 待办: 剩, 版: 态.选版, 客户名: 态.客户名, 记忆话: [态.记忆话, 态.记过].filter(Boolean).join("\n") || undefined, 项目: 态.项目, 联系人: 态.联系人, 项目链接: 态.项目?.种 === "多个" && 态.项目.选.售后 ? 完整链接(`/customers/${态.项目.选.客户id}`) : 搜索链接, 建项目链接: 态.项目?.种 === "不能" && 态.项目.建客户 ? 完整链接(`/customers/${态.项目.建客户}?建项目=1`) : null, 要点: 态.要点 + 待办话, 项们: 项们of(态), 语音: 态.语音, 没存: 态.没存, 可再总结: 态.要点.startsWith(没总结话) });
-  return 挂过期话(卡_已写入({ 客户名: 态.客户名, 记到项目: 态.记到项目 ?? (态.项目?.种 === "单个" ? 态.项目.项目名 : undefined), 未计入话: 态.未计入话, 已记话: 态.已记话, 已填话: 态.已填话, 没填: 态.没填 && { 话: 态.没填.话, 链接: 完整链接(`/projects/${态.没填.项目}`) }, 要点: 态.要点, 项们: 项们of(态), 语音: 态.语音, 待办: 剩, 有待办卡: 剩待办卡(态).some((x) => !读原有(x.卡) && (x.卡.kind !== "add_plan" || !!x.卡.plannedAt)), 没存: 态.没存, 没挂数: 态.没挂数, 原文已存: 态.原文已存, 可再总结: 态.要点.startsWith(没总结话) }), 态.待办卡);
+  return 挂过期话(卡_已写入({ 客户名: 态.客户名, 记到项目: 态.记到项目 ?? (态.项目?.种 === "单个" ? 态.项目.项目名 : undefined), 未计入话: 态.未计入话, 已记话: 态.已记话, 已填话: 态.已填话, 没填: 态.没填 && { 话: 态.没填.话, 链接: 完整链接(`/projects/${态.没填.项目}`) }, 要点: 态.要点, 项们: 项们of(态), 语音: 态.语音, 待办: 剩, 有待办卡: 剩待办卡(态).some((x) => !读原有(x.卡) && (x.卡.kind !== "add_plan" || !!x.卡.plannedAt)), 没存: 态.没存, 没挂数: 态.没挂数, 原文已存: 态.原文已存, 原文未挂: 态.原文未挂, 可再总结: 态.要点.startsWith(没总结话) }), 态.待办卡);
 }
 
 /* ───────────────────────── 暂存附件、建初始态 ───────────────────────── */
@@ -349,7 +354,12 @@ export async function 挂附件并转已写入(入站id: string, 我: SessionUse
   // 上线前收到的单发图 / 文件：卡片态里没有附件，先按消息 id 补取再算「要挂」（取不到的进 没存，不假装有）
   态 = await 补取旧原件(入站id, 态, 根, 依赖).catch(() => 态);
   // 已经挂上的（有附件 id）不再挂：重复投递 / 连点不挂两份
-  const 要挂 = 态.附.filter((a) => !a.附件id && (要挂键 === null || 要挂键.has(键of(a.类, a.序号))));
+  const 勾了 = 态.附.filter((a) => !a.附件id && (要挂键 === null || 要挂键.has(键of(a.类, a.序号))));
+  // T-1537：原文提到两位客户时，整段原文和文字文件都不挂（看得到这位的同事会读到另一位的话）。读不到入站行就整步报错，不照挂
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
+  const 有别人 = 原文有别人(行?.draftJson);
+  const 要挂 = 有别人 ? 勾了.filter((a) => !是文字文件(a.名)) : 勾了;
+  let 原文未挂 = 要挂.length < 勾了.length;
   let 存了 = new Map<number, string>();
   const 没存 = [...态.没存];
   let 原文已存 = 态.原文已存 ?? false;
@@ -361,23 +371,24 @@ export async function 挂附件并转已写入(入站id: string, 我: SessionUse
   }
   // 聊天原文.txt 默认必挂（不受勾选影响）；挂不上写进卡片，原文仍留在入站行
   try {
-    const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
     const 原文 = (() => { try { return String((JSON.parse(行?.draftJson ?? "null") as { 文?: unknown } | null)?.文 ?? ""); } catch { return ""; } })();
     const 跟进 = 原文 ? await prisma.followUp.findUnique({ where: { id: 跟进id }, select: { content: true } }) : null;
     const 已有同名 = 原文 ? (await prisma.attachment.count({ where: { followUpId: 跟进id, name: 原文附件名 } })) > 0 : false;
-    const r = await 挂聊天原文({ followUpId: 跟进id, 原文, 正文: 跟进?.content ?? "", 已挂名们: 态.附.filter((a) => !!a.附件id || 存了.has(a.序号)).map((a) => a.名), 已有同名 }, await (依赖.挂依赖 ?? 真挂依赖)(我));
-    if (r.结果 === "没挂") 没存.push({ 名: 原文附件名, 原因: `${r.原因}（原文还留在飞书消息页，可到那里查看）` });
+    if (有别人 && 原文.trim() && !已有同名) 原文未挂 = true;
+    const r = 有别人 ? { 结果: "不用挂" as const } : await 挂聊天原文({ followUpId: 跟进id, 原文, 正文: 跟进?.content ?? "", 已挂名们: 态.附.filter((a) => !!a.附件id || 存了.has(a.序号)).map((a) => a.名), 已有同名 }, await (依赖.挂依赖 ?? 真挂依赖)(我));
+    if (r.结果 === "没挂") 没存.push({ 名: 原文附件名, 原因: `${r.原因}（原文在飞书聊天里，可看你发的原消息）` });
     else if (r.结果 === "挂了") { 原文已存 = true; await 挂后收尾(跟进id); }
     else if (已有同名) 原文已存 = true;
+    if (原文未挂) await 挂后收尾(跟进id); // 没挂也要重算停表、补记首次有效（按入站行里的原文判）
   } catch (e) {
-    没存.push({ 名: 原文附件名, 原因: "没挂上（原文还留在飞书消息页）" });
+    没存.push({ 名: 原文附件名, 原因: "没挂上（原文在飞书聊天里，可看你发的原消息）" });
     console.warn(`[feishu-card-flow] 挂聊天原文出错 ${e instanceof Error ? e.message : ""}`);
   }
   // 没勾的不挂（也就不留）：暂存清掉；已挂的记 id
   // 附件已挂好，清暂存出错只记日志（夜扫会再清），不能算成附件没挂上
   try { 清暂存(入站id, 根); } catch (e) { console.warn(`[feishu-card-flow] 清暂存出错 ${e instanceof Error ? e.message : ""}`); }
   const 附 = 态.附.filter((a) => 存了.has(a.序号) || 要挂.every((b) => b.序号 !== a.序号)).map((a) => ({ ...a, 附件id: 存了.get(a.序号) ?? a.附件id ?? null }));
-  const 新: 卡片态 = 定其余({ ...态, 模式: "已写入", 附: 附.filter((a) => a.附件id), 没存, ...(原文已存 ? { 原文已存 } : {}) });
+  const 新: 卡片态 = 定其余({ ...态, 模式: "已写入", 附: 附.filter((a) => a.附件id), 没存, ...(原文已存 ? { 原文已存 } : {}), ...(原文未挂 ? { 原文未挂 } : {}) });
   新.勾 = 项们of(新).map((i) => i.键);
   return 新;
 }

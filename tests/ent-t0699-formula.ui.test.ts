@@ -17,7 +17,8 @@ const 桩: Plugin = { name: "t0699u3", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){}});export const usePathname=()=>'/x';export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/commission-formula-actions$/, "export const 存提成公式=async x=>{(window.__公式??=[]).push(x);return window.__回??{ok:true,变了:true,补固定:1}};export const 读公式试算=async(id,f)=>{(window.__试过??=[]).push([id,f]);return window.__试回??window.__默认试()};");
+  stub(/^@\/components\/NavProgress$/, "export const LinkPending=()=>null;");
+  stub(/commission-formula-actions$/, "export const 公式没固定名单=async id=>{(window.__查名单??=[]).push(id);return window.__名单??{ok:true,单:null}};export const 存提成公式=async x=>{(window.__公式??=[]).push(x);return window.__回??{ok:true,变了:true,补固定:1}};export const 读公式试算=async(id,f)=>{(window.__试过??=[]).push([id,f]);return window.__试回??window.__默认试()};");
   stub(/commission-actions$/, "const f=async()=>({ok:true});export const 改按人提成比例=async x=>{(window.__按人??=[]).push(x);return window.__回按人??{ok:true,变了:true}};export const 存项目底价=f,存提成分配=f,更正实际提成=f;");
   stub(/(^|\/)\.\.\/actions$/, "const f=async()=>({ok:true});export const 标项目提成已线下结清=f,判项目提成待判定=f;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -353,3 +354,40 @@ it("提成卡：固定后换过负责人，标签写「固定时的负责人」�
   await page.getByRole("button", { name: "改分配" }).waitFor();
   expect(await page.getByText("分配请总管理改").count()).toBe(0);
 }, "__卡"));
+
+// T-1517：存好以后，他名下还有已确认、没固定的单要说一句
+const 改比例存 = async (page: Page) => {
+  await 画图(page, "__设", [{ 比例: { u1: { 口径: "公式" } }, 按人: "存着" }]);
+  await 填(page, "甲同学 第 1 行比例", "3");
+  await 试(page);
+  expect(await 取(page, "__查名单"), "还没存，不查名单").toBeNull();
+  await 存键(page).click();
+  await page.getByRole("button", { name: "确认保存" }).click();
+  await page.waitForFunction(() => Reflect.get(window, "__公式"));
+  await 画图(page, "__设", [{ 比例: { u1: { 口径: "公式" } }, 按人: { u1: { 版本: 4, 公式: { 版本: 4, 行: [{ 项们: [{ 项: "底价", 号: "+" }], 比例: 3 }, { 项们: [{ 项: "结算金额", 号: "+" }, { 项: "底价", 号: "-" }], 比例: 30 }], 下限: null, 上限: null } } } }]);
+  await page.getByText("已保存，当场固定了 1 笔").waitFor();
+};
+const 长名 = "编造订单".repeat(20) + "A".repeat(80);
+
+it("390 宽：固定了几笔和还剩几张两句都在，展开看得到单和原因、点得进去，长名字不撑宽", () => 用(async (page) => {
+  await page.evaluate((名) => { Reflect.set(window, "__名单", { ok: true, 单: { 共: 2, 们: [{ 编号: "p1", 项目: 名, 原因: "编造原因一" }, { 编号: "p2", 项目: "编造订单二", 原因: "编造原因二" }] } }); }, 长名);
+  await 改比例存(page);
+  await page.getByText("TA 还有 2 张已确认的单没固定").click();
+  const 块 = page.getByTestId("formula-unfixed");
+  expect(await 块.innerText()).toContain("编造原因二");
+  expect(await 块.getByRole("link", { name: /编造订单二/ }).getAttribute("href")).toBe("/projects/p2");
+  expect(await 取(page, "__查名单")).toEqual(["u1"]);
+  expect(await 不横滚(page)).toBe(true);
+}, "__设", [], 390));
+
+it("名单没读出来：公式已存照说，写没读出来，重试读到就换成名单；0 张不出那句", () => 用(async (page) => {
+  await page.evaluate(() => { Reflect.set(window, "__名单", { ok: false, error: "编造错误" }); });
+  await 改比例存(page);
+  await page.getByText("公式已存，但没固定的单的名单没读出来").waitFor();
+  await page.evaluate(() => { Reflect.set(window, "__名单", { ok: true, 单: null }); });
+  await page.getByRole("button", { name: "重试" }).click();
+  await page.getByTestId("formula-unfixed-err").waitFor({ state: "detached" });
+  await page.waitForFunction(() => (Reflect.get(window, "__查名单") as unknown[]).length === 2);
+  expect(await page.getByTestId("formula-unfixed").count()).toBe(0);
+  expect(await page.getByText("已保存，当场固定了 1 笔").count()).toBe(1);
+}, "__设"));

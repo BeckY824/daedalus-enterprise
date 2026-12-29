@@ -31,8 +31,8 @@ beforeAll(async () => {
       const 自画=({label,closable,onClose})=><Tag closable={closable} onClose={onClose} onMouseDown={(e)=>e.preventDefault()}>{label}</Tag>;
       function 设置(){const [f]=Form.useForm();const v=Form.useWatch([],f);return <div style={间}><Form form={f} initialValues={{grades:['甲','乙'],sources:['丙','丁'],industries:['戊','己']}}><BizOptions examples={{grades:['甲'],sources:['乙'],industries:['丙']}}/></Form><output id="form">{JSON.stringify(v)}</output></div>}
       window.__multi=()=>画(<div><设置/><多 id="multi" mode="multiple" allowClear/><多 id="reason" mode="tags" tagRender={自画} size="small"/></div>);
-      const 空={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0};
-      const 实={...空,线索:10,已判定:5,有效:3,商机:4,订单:2,起线索:10,起有效:3,起转商机:4,名单:{列表:6,公海:4,商机公海:0,订单公海:0}};
+      const 空={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0,起有效转商机:0};
+      const 实={...空,线索:10,已判定:5,有效:3,商机:4,订单:2,起线索:10,起有效:3,起转商机:4,起有效转商机:4,名单:{列表:6,公海:4,商机公海:0,订单公海:0}};
       const 渠道们=['c0','c1','c2'].map((id)=>({id,name:'渠道'+id,attr:null,channelOwnerName:'—',投入数:0}));
       const 份=Object.fromEntries(渠道们.map((c)=>[c.id,实]));
       window.__opened=[];

@@ -10,7 +10,7 @@ import { 结算底价名 } from "@/lib/project/settle-names";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { useSaved } from "@/lib/settings-draft";
 import { CardSave } from "../SaveBar";
-import { 指定人岗位们, 缺业务角色话, type 指定人岗位 } from "@/lib/enterprise/finance-people-core";
+import { 合名单, 指定人岗位们, 缺业务角色话, type 指定人岗位 } from "@/lib/enterprise/finance-people-core";
 import { 设指定人 } from "../org-actions";
 import type { OrgCtx } from "./org-shared";
 
@@ -52,8 +52,9 @@ function Row名单({ 岗位, ctx, 数据 }: { 岗位: 指定人岗位; ctx: OrgC
   const 能改 = ctx.能改 && 数据.能改;
   const [底, 记存] = useSaved(数据.名单[岗位]);
   const 页面 = JSON.stringify(底);
-  const [草稿, set草稿] = useState<{ 基于: string; 人: string[] } | null>(null);
-  const 人 = 草稿 && 草稿.基于 === 页面 ? 草稿.人 : 底;
+  // 草稿记着改的时候看到的那份：页面刷新带来别人的加减时，自己动过的留着、没动的跟新名单（T-1581）
+  const [草稿, set草稿] = useState<{ 看: string[]; 人: string[] } | null>(null);
+  const 人 = 草稿 ? 合名单(草稿.看, 草稿.人, 底) : 底;
   const 改了 = JSON.stringify(人) !== 页面;
   const 候选 = new Set(岗位 === "财务" ? 数据.财务候选 : 数据.可进);
   const 缺角色 = new Set(岗位 === "财务" ? 数据.财务缺角色 : []);
@@ -66,12 +67,13 @@ function Row名单({ 岗位, ctx, 数据 }: { 岗位: 指定人岗位; ctx: OrgC
   ));
   const 待补 = value.成员.filter((m) => 缺角色.has(m.id) && 已在.has(m.id)).map((m) => m.name);
   选项.push(...数据.停用.filter((u) => 人.includes(u.id)).map((u) => ({ value: u.id, name: u.name, label: `${u.name}（已停用）` })));
-  // 存成了：交出去的就是新底；途中又改了的草稿改挂到新底上，仍算没保存
+  // 存成了：服务端合出来的就是新底；途中又改了的草稿改挂到交出去的那份上，仍算没保存
   const 存草 = async () => {
-    const r = await 存(名[岗位], () => 设指定人(岗位, 人));
+    let 合出: string[] | undefined;
+    const r = await 存(名[岗位], async () => { const 回 = await 设指定人(岗位, 人, 底); 合出 = 回.名单; return 回; });
     if (r.ok) {
-      记存(人);
-      set草稿((x) => (x && x.人 !== 人 ? { ...x, 基于: JSON.stringify(人) } : null));
+      记存(合出 ?? 人);
+      set草稿((x) => (x && x !== 草稿 ? { 看: 人, 人: x.人 } : null));
     }
     return r;
   };
@@ -82,7 +84,7 @@ function Row名单({ 岗位, ctx, 数据 }: { 岗位: 指定人岗位; ctx: OrgC
       <p className="muted">{说明[岗位]}</p>
       <Select data-set-id="org.finance_people" mode="multiple" allowClear className="org-pick" aria-label={名[岗位]} disabled={!能改 || 忙(名[岗位])}
         placeholder="还没有人（系统管理员可以代办）" optionFilterProp="name"
-        value={人} onChange={(v: string[]) => set草稿({ 基于: 页面, 人: v })} options={选项} />
+        value={人} onChange={(v: string[]) => set草稿({ 看: 底, 人: v })} options={选项} />
       {待补.length > 0 && <p className="muted" role="alert">{待补.join("、")}还没有业务角色，财务权限不算数，只能进发货待办。先在成员里补上角色。</p>}
       {能改 && (
         <Space wrap className="org-save-row">

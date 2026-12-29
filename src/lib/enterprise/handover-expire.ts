@@ -18,11 +18,13 @@ import { 系统 } from "@/lib/project/timeout";
 import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
 import { 企业版 } from "./switch";
 import { notify } from "./notify";
+import { 交接客户名 } from "./handover-names";
 import { 视图中跳过 } from "./view-as";
 import { 待确认, 已作废, 读ids } from "./handover-db";
 
 import { 移交作废天数 } from "./handover-expire-days";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
+import { 待我接手链接 } from "./handover-link";
 
 export { 移交作废天数, 移交作废说法 } from "./handover-expire-days";
 const 一天毫秒 = 24 * 60 * 60_000;
@@ -39,7 +41,7 @@ export function 移交预告键(handoverId: string): string {
 /** E-496：同一人这一轮几笔移交到期预告 / 作废 → 飞书 1 条（站内逐笔照旧；预告和作废都有分两段） */
 const 预告汇总种: 汇总种 = {
   种: "预告", 类名: "移交申请即将作废", kind: "交接",
-  文: (条们) => ({ 标题: `${条们.length} 笔移交申请即将自动作废`, 正文: ["这几笔移交申请快到期了，到时还没处理就自动作废，请尽快处理：", ...列项(条们)].join("\n"), 链接: "/customers" }),
+  文: (条们) => ({ 标题: `${条们.length} 笔移交申请即将自动作废`, 正文: ["这几笔移交申请快到期了，到时还没处理就自动作废，请尽快处理：", ...列项(条们)].join("\n"), 链接: 条们.some((x) => x.附) ? 待我接手链接 : "/customers" }),
 };
 const 作废汇总种: 汇总种 = {
   种: "作废", 类名: "移交申请已作废", kind: "交接",
@@ -101,9 +103,9 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
             kind: "交接",
             title: 给接手人 ? `${发起人?.name ?? ""} 申请移交给你的${几位}${何时}，请尽快处理` : `你申请移交给 ${接手人?.name ?? ""} 的${几位}${何时}，请尽快处理`,
             body: 给接手人 ? "请确认接手或拒绝；到时还没处理，申请自动作废，客户留在原负责人名下。" : "对方还没确认。到时还没处理，申请自动作废，客户仍在你名下；也可以现在撤回，或改接手人。",
-            link: "/customers",
+            link: 给接手人 ? 待我接手链接 : "/customers",
             key: 预告键,
-          });
+          }, 1, 给接手人);
         }
         // 预告的时刻按这一遍的「现在」记（库里默认值是真实时钟）：作废要等它满 24 小时
         await prisma.entNotice.updateMany({ where: { dedupeKey: 预告键, userId: { in: 要预告.map((u) => u.id) } }, data: { createdAt: 现在 } });
@@ -130,7 +132,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
       if (接手人?.active && h.toUserId !== h.byUserId) {
         await notify([h.toUserId], {
           kind: "交接",
-          title: `${发起人?.name ?? ""} 申请移交给你的${几位}已因超过 ${移交作废天数} 天没处理自动作废`,
+          title: `${发起人?.name ?? ""} 申请移交给你的${几位}已因超过 ${移交作废天数} 天没处理自动作废${await 交接客户名(ids)}`,
           body: "不用再确认，客户仍在原负责人名下。",
           link: "/customers",
           key: `handover:${h.id}:作废:接手`,
@@ -139,7 +141,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
       if (发起人?.active) {
         await 轮.记([h.byUserId], 作废汇总种, `你移交给 ${接手人?.name ?? ""} 的${几位}`, {
           kind: "交接",
-          title: `你申请移交给 ${接手人?.name ?? ""} 的${几位}已作废`,
+          title: `你申请移交给 ${接手人?.name ?? ""} 的${几位}已作废${await 交接客户名(ids)}`,
           body: `因超过 ${移交作废天数} 天没处理，这笔移交申请已自动作废，客户仍在你名下；需要的话可以重新申请。`,
           link: "/customers",
           key: 移交作废键(h.id),

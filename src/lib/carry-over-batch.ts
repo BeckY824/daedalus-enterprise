@@ -6,6 +6,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 看全部 } from "@/lib/team-scope";
 import { 卡点随项目换人, 挪认领, 转让接手理由 } from "@/lib/project/blocker";
+import { 重复待办随项目换人 } from "@/lib/enterprise/repeat-todo-owner";
 import { 同名们 } from "@/lib/project/stage-dict";
 import { 将回收提醒跟着换人, 转让痕 } from "@/lib/project/db";
 import { 将回收提醒头, 是将回收提醒 } from "@/lib/project/timeout";
@@ -36,6 +37,8 @@ export async function 转这些项目(tx: Prisma.TransactionClient, 们: 转项�
   else if (企) await 将回收提醒们跟着换人(tx, 们, 新);
   await tx.projectNodeLog.createMany({ data: 们.map((p) => ({ ...转让痕(p, 操作人, p.ownerId, 新, "transfer", 痕说明), ...(痕说明 === 离职交接痕 ? { sysKind: 交接痕种类 } : {}) })) });
   if (卡点跟着 && 企) await 卡点随项目们换人(tx, 们.filter((p) => p.ownerId).map((p) => ({ id: p.id, 原: p.ownerId })), 新, 操作人, 转让接手理由);
+  // 离职「全部交给」卡点另外交接、不走上面那句：待选的重复咨询待办在这里跟过去（T-1585）
+  else if (企) for (const 段 of 分片(ids, 400)) await 看全部(() => 重复待办随项目换人(tx, { in: 段 }, 新));
   return ids;
 }
 
@@ -48,7 +51,7 @@ async function 卡点随项目们换人(tx: Prisma.TransactionClient, 们: reado
   if (们.length <= 1) { for (const p of 们) await 卡点随项目换人(tx, p.id, p.原, 新, 操作人, 理由); return; }
   const 按人 = new Map<string, string[]>();
   for (const p of 们) 按人.set(p.原, [...(按人.get(p.原) ?? []), p.id]);
-  for (const [原, ids] of 按人) for (const 段 of 分片(ids, 400)) await 看全部(() => 挪认领(tx, { projectId: { in: 段 } }, 原, 新, 操作人, "takeover", 理由));
+  for (const [原, ids] of 按人) for (const 段 of 分片(ids, 400)) await 看全部(async () => { await 重复待办随项目换人(tx, { in: 段 }, 新); await 挪认领(tx, { projectId: { in: 段 } }, 原, 新, 操作人, "takeover", 理由); });
 }
 
 /** 将回收提醒跟着换人 的整批版：这几个项目各自原负责人名下、同客户、没做完、标题以该项目将回收提醒头开头的待办一起给新负责人（结果同逐个项目各做一遍） */

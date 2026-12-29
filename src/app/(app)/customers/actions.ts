@@ -72,6 +72,7 @@ import { 客户有未裁定异议, 改回异议人记已退回, 手工退回放�
 import { 作废转让异议 } from "@/lib/enterprise/objection-void";
 import { 还待分配状态, 算市场转客户 } from "@/lib/enterprise/market-transfer";
 import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公海前负责人, 取转让留痕 } from "@/lib/owner-log-db";
+import { 已经转走话 } from "@/lib/enterprise/already-moved";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 能力 } from "@/lib/capability";
@@ -81,7 +82,7 @@ import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { 能转让客户, 是系统管理员, 转自己客户要申请, 被新建限角色拦, 角色不能新建话, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 改客户挡, 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
-import { 客户删除阻塞, 删客户内, 删除依赖错误 } from "@/lib/enterprise/customer-delete";
+import { 客户删除阻塞, 删客户内, 删除依赖错误 } from "@/lib/enterprise/customer-delete"; import { 客户被删通知 } from "@/lib/enterprise/customer-deleted-notice";
 import { 申请预检 } from "@/lib/enterprise/delete-request";
 import { 直接删核原因, 直接删登记, 通知申请作废, type 作废行 } from "@/lib/enterprise/delete-request-core";
 import { 请归原因 } from "@/lib/enterprise/reason-class-run";
@@ -1271,7 +1272,7 @@ export async function deleteCustomers(
       summary: `删除 ${删了} 名${b.customer}（进回收站，${回收站保留天数} 天内可恢复）：${删名单}`,
       detail: { 客户: 待删, 一起进回收站的: 清点, ...(核.原因 ? { 原因: 核.原因 } : {}) },
     });
-    请归原因(待归); await 通知申请作废(作废的);
+    请归原因(待归); await 通知申请作废(作废的); await 客户被删通知(me, 待删.map((c) => c.id), 现在);
     revalidateCustomer();
     revalidatePath("/contacts");
     revalidatePath("/projects");
@@ -1495,7 +1496,7 @@ async function 转让挡(me: Awaited<ReturnType<typeof requireUser>>, ids: strin
   if (!企业版()) return null;
   const org = await 权限组织();
   const 们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: ids } }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
-  if (!们.every((c) => 能转让客户(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, org))) return 只有管理能转让话;
+  if (!们.every((c) => 能转让客户(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, org))) return (await 已经转走话(me, ids)) ?? 只有管理能转让话;
   // 待分配期间占着负责人一格的建的人不能转让（P-转-21、29M，客户 E-584 第 3 项）：发起转让、直接转都拦；上级 / 系统管理员不是占位人，不受影响
   // 市场成员的客户分给销售（P-转-17、P-转-10）是分配不是转让、会清待分配标记，不拦；给了接手人才能判，没给（预览等）不拦只看谁能转
   if (接手人 && (await 都是市场转销售(ids, 接手人))) return null;
@@ -1974,6 +1975,7 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
   let 在跟进 = false;
   let 原人停用 = false;
   let 移交拦: string | null = null;
+  let 转让时刻: ReadonlyMap<string, Date> = new Map();
   const 成了 = await 看全部(() => 查完再写(async (tx) => {
     作废的待裁定.length = 0;
     在跟进 = false;
@@ -1991,7 +1993,7 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
     if (移交拦) return false;
     const 还在 = await tx.customer.updateMany({ where: { id: customerId, salesOwnerId: 判.接手方 }, data: { salesOwnerId: 判.原负责人 } });
     if (还在.count !== 1) return false;
-    await 删被撤的换负责人记录(tx, customerId, 判.原负责人, 判.接手方, me.id);
+    转让时刻 = await 删被撤的换负责人记录(tx, customerId, 判.原负责人, 判.接手方, me.id);
     // 带过来的活和项目也还给原负责人（M-公海-48：撤销 = 没发生过）；第三方拿不到浏览器清单，服务端按 carriedFrom / 转让痕重建
     const 带 = await 重建带走的(tx, customerId, 判.原负责人, 判.接手方, 判.转让时刻, 判.发起人);
     await 还带过来的活(tx, 带, customerId, 判.接手方, 判.原负责人);
@@ -2011,7 +2013,9 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
     summary: `条线总管理「${名.get(me.id) ?? me.id}」撤回了「${名.get(判.发起人) ?? 判.发起人}」发起的转让：负责人由「${名.get(判.接手方) ?? 判.接手方}」改回「${名.get(判.原负责人) ?? 判.原负责人}」，理由：${说明}`,
     detail: { ids: [customerId], 条线总管理撤回: true, 操作人身份: "条线总管理", 理由: 说明, 发起人: 判.发起人, 接手方: 判.接手方, 改回: 判.原负责人 },
   });
-  await notify([判.发起人, 判.接手方].filter((u) => u !== me.id), {
+  // 原负责人也告诉：发起的常是上级，不说他不知道客户回来了；他那条没读的「改给了别人」一并收掉（T-1548）
+  await 收回撤销转让的通知([{ id: customerId, salesOwnerId: 判.原负责人 }], 判.接手方, 转让时刻);
+  await notify([...new Set([判.发起人, 判.接手方, 判.原负责人])].filter((u) => u !== me.id), {
     kind: "交接", title: `转让被条线总管理撤回：${客?.name.trim() || (客 ? 通知里的客户名(客) : "客户")}`,
     body: `${名.get(me.id) ?? "条线总管理"} 撤回了这次转让（由 ${名.get(判.发起人) ?? "发起人"} 发起，接手方 ${名.get(判.接手方) ?? "接手方"}），客户已改回 ${名.get(判.原负责人) ?? "原负责人"}。理由：${说明}`,
     link: `/customers/${customerId}`, key: `line-withdraw:${customerId}:${判.记录id}`,

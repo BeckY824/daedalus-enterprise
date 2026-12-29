@@ -97,7 +97,8 @@ function 插回(新: 通知行[], 旧: 通知行[], 留: (r: 通知行) => boole
 /** 现判整体没判成：界面原样留着——手上和记着的要办行、现况都不丢（记着的要办行上次就是要办） */
 function 照旧(新: 消息页数据, 上: 消息页数据, v: 消息快照 | null): 消息页数据 {
   const 要办 = [...新.要办];
-  for (const r of [...上.要办, ...(v?.要办 ?? [])]) if (!新.现况[r.id] && !要办.some((x) => x.id === r.id)) 要办.push(r);
+  const 没了 = new Set(新.没了);
+  for (const r of [...上.要办, ...(v?.要办 ?? [])]) if (!没了.has(r.id) && !新.现况[r.id] && !要办.some((x) => x.id === r.id)) 要办.push(r);
   const 现况 = { ...新.现况 };
   for (const r of 要办) 现况[r.id] ??= 上.现况[r.id] ?? { 态: "要办" };
   for (const r of 新.行们) if (!现况[r.id] && 上.现况[r.id]) 现况[r.id] = 上.现况[r.id];
@@ -236,6 +237,11 @@ export function useMessagesPlace({ 根, 看, 数据, 展开的, 合并开, 结�
 
   /** 新数据摆上去之前过一下：该留的插回原位；页内重拉时顺手认住眼前的位置（不让新消息把它顶走） */
   const 合 = useCallback((来: 消息页数据): 消息页数据 => {
+    // 已经收回的通知（撤销转让等）不再当「刚才那条」插回去（T-1621）
+    if (来.没了?.length && 旧.current) {
+      const 没了 = new Set(来.没了), 在 = (x: 通知行) => !没了.has(x.id);
+      旧.current = { ...旧.current, 要办: 旧.current.要办.filter(在), 行们: 旧.current.行们.filter(在) };
+    }
     const 新 = 来.没判成 ? 照旧(来, 现.current.数据, 旧.current) : 来;
     const 有钮过 = new Set([现.current.数据, 旧.current].flatMap((d) => (d ? [...d.要办, ...d.行们] : []))
       .filter((x: 消息行) => x.放弃项目 || x.驳回客户 || x.原有钮).map((x) => x.id));
@@ -280,6 +286,9 @@ export function useMessagesPlace({ 根, 看, 数据, 展开的, 合并开, 结�
     };
   }, [根]);
 
+  /** 重拉时带给服务端：记着的行里哪些已经收回 */
+  const 记着的 = useCallback(() => [...new Set([...(旧.current?.要办 ?? []), ...(旧.current?.行们 ?? [])].map((x) => x.id))], []);
+
   const 拉到了 = useCallback(() => {
     拉过.current = true;
     if (还原.current) 还原.current.拉到 = true;
@@ -292,5 +301,5 @@ export function useMessagesPlace({ 根, 看, 数据, 展开的, 合并开, 结�
     留着.current = { 要办: new Set(), 行们: new Set() };
   }, [停还原]);
 
-  return { 进来, 合, 拉到了, 换类 };
+  return { 进来, 合, 记着的, 拉到了, 换类 };
 }

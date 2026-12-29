@@ -14,6 +14,7 @@ import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 看全部 } from "@/lib/team-scope";
 import { 存项目底价 as 存底价, 存提成分配 as 存分配, 改提成比例 as 改比例, 改按人提成比例 as 改按人, 更正实际提成 as 更正 } from "@/lib/project/commission-db";
+import { 提醒改了分配, 提醒更正了合计 } from "@/lib/project/commission-split-tell";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 底价名 } from "@/lib/project/settle-names";
 import { 填底价后推进 } from "@/lib/project/auto-advance";
@@ -74,6 +75,7 @@ export async function 更正实际提成(projectId: string, 金额: number | nul
         detail: { 实际提成: { 前: r.前 ?? null, 后: r.后 ?? null }, 原因: r.原因 ?? "" },
       });
       刷新项目(projectId, r.customerId);
+      if (r.固定的) await 提醒更正了合计(me.id, projectId, r.固定的);
     }
     return r.ok ? { ok: true as const, 变了: r.变了 } : r;
   } catch (e) { return 不在了(e); }
@@ -97,6 +99,7 @@ export async function 存提成分配(projectId: string, 分: 分配) {
         summary: `项目「${r.name ?? ""}」的提成分配：${说}`,
         detail: { 前: r.前 ?? {}, 后 },
       });
+      if (r.固定的) await 提醒改了分配(me.id, projectId, r.固定的);
       刷新项目(projectId, r.customerId);
     }
     return r.ok ? { ok: true as const, 变了: r.变了 } : r;

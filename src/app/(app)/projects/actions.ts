@@ -67,17 +67,18 @@ import { 切金额待核 } from "@/lib/project/amount-pending";
 import { 核无效原因附件, 要附件佐证, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
 import { 说撞车 } from "@/lib/project/edit-seen-db";
 import { 读必填数据, 有效沟通差of, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 申请入组, 批入组申请, 撤回入组申请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, 能改项目下一步时间, type 交付项 } from "@/lib/project/db";
-import { 合上改动, 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project/org-rules";
+import { 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project/org-rules";
 import { 冷项目新口径开着 } from "@/lib/enterprise/cold-days";
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff"; import { 回复留痕 } from "@/lib/project/reply-audit";
-import { 读组织规则, 生效组织规则, 存组织规则 } from "@/lib/project/org-rules-store";
+import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 规则表of, type 看到的规则 } from "@/lib/project/org-rules-merge"; import { 合着存组织规则, 试算组织规则 } from "@/lib/project/org-rules-save";
 import { 企业版 } from "@/lib/enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 不能新建项目话, 只看换话 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
 import { 是历史成交无合同 } from "@/lib/project/system-created";
 import { 补填留痕类 } from "@/lib/project/history-deal-fill";
-import { 挡改设置, 读改权限, 能改时限的节点, 挡时限改动, type 设置项名 } from "@/lib/enterprise/edit-perm";
+import { 挡改设置, 读改权限, 能改时限的节点, type 设置项名 } from "@/lib/enterprise/edit-perm";
 import { 读组织, 权限组织 } from "@/lib/enterprise/org";
 import { 新数据渠道不行, 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口 } from "@/lib/enterprise/channel-main-core";
@@ -1431,27 +1432,27 @@ async function 挡组织规则(me: { id: string; role: string }, 改: 规则改�
     const 挡 = await 挡改设置(me, 项);
     if (挡) return `${叫法}${挡}`;
   }
-  // 节点时限再按节点拆：销售管理 / 市场管理只能动自己那几个节点，开关只有老板、总管理员（edit-perm-table.ts 时限可改节点）
-  if (改?.超时回收 !== undefined && 企业版()) {
-    const [org, 配置, 现在] = await Promise.all([读组织(), 读改权限(), 读组织规则()]);
-    const 挡 = 挡时限改动(能改时限的节点(org, me, 配置), 现在.超时回收, 改.超时回收);
-    if (挡) return 挡;
-  }
   return null;
 }
 
-/** 企业版组织规则（持有上限等）：不是企业版改不了；谁能改见 挡组织规则，每条默认关（lib/project/org-rules.ts） */
-export async function 改组织规则(改: 规则改动) {
+/** 节点时限再按节点拆：销售管理 / 市场管理只能动自己那几个节点，开关只有老板、总管理员（edit-perm-table.ts 时限可改节点）；挡在 算组织规则 里，按合出来的实际改动判 */
+async function 算规则参(me: { id: string; role: string }, 改: 规则改动, 看到的?: 看到的规则) {
+  const [org, 配置] = await Promise.all([读组织(), 读改权限()]);
+  return { 改, 看到的, 范围: 能改时限的节点(org, me, 配置), 选项: { 冷新口径开: 冷项目新口径开着() } };
+}
+
+/** 企业版组织规则（持有上限等）：不是企业版改不了；谁能改见 挡组织规则，每条默认关（lib/project/org-rules.ts）。
+ *  看到的 = 页面打开时的那几张表：交了就按格合进最新的，同一格被别人改过就整笔不存（org-rules-merge.ts）；存成多回合出来的 表 */
+export async function 改组织规则(改: 规则改动, 看到的?: 看到的规则) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     if (!企业版()) return { ok: false as const, error: "组织规则是企业版的功能" };
     const 挡 = await 挡组织规则(me, 改);
     if (挡) return { ok: false as const, error: 挡 };
-    const 旧 = await 读组织规则();
-    const 新 = 合上改动(旧, 改, new Date(), { 冷新口径开: 冷项目新口径开着() });
-    if ("error" in 新) return { ok: false as const, error: 新.error };
-    await 存组织规则(新);
+    const 存了 = await 合着存组织规则(await 算规则参(me, 改, 看到的));
+    if ("error" in 存了) return { ok: false as const, error: 存了.error };
+    const { 旧, 新 } = 存了;
     // 摘要写「哪项从什么变成什么」（设置开关 N9，11-23）：原来按交了哪一块拼，改阶段开关时写成「往前推权限 X，改了 N 个阶段的结束状态叫法」；
     // 三态照旧用自己那套（每个天数都带改前 → 改后，M-公海-31）。detail 照旧存改后整份，开关总览拿相邻两行比
     const 说 = 改.三态 !== undefined ? 三态改动摘要(旧.三态, 新.三态) : 组织规则改动摘要(旧, 新);
@@ -1460,20 +1461,21 @@ export async function 改组织规则(改: 规则改动) {
     const 收回 = 改.超时回收 !== undefined ? await 公海超时收回(me) : 0;
     revalidatePath("/settings");
     if (收回) revalidatePath("/projects");
-    return { ok: true as const, 收回 };
+    return { ok: true as const, 收回, ...(看到的 && { 表: 规则表of(新) }) };
   } catch (e) { return 不在了(e); }
 }
 
 /** 老板保存超时回收设置前先看：按改完的规则，现在会有几个项目回到公海 */
-export async function 预览超时回收(改: 规则改动) {
+export async function 预览超时回收(改: 规则改动, 看到的?: 看到的规则) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     if (!企业版()) return { ok: false as const, error: "组织规则是企业版的功能" };
     const 挡 = await 挡组织规则(me, 改);
     if (挡) return { ok: false as const, error: 挡 };
-    const 新 = 合上改动(await 读组织规则(), 改, new Date(), { 冷新口径开: 冷项目新口径开着() });
-    if ("error" in 新) return { ok: false as const, error: 新.error };
+    const 算 = await 试算组织规则(await 算规则参(me, 改, 看到的));
+    if ("error" in 算) return { ok: false as const, error: 算.error };
+    const { 新 } = 算;
     return { ok: true as const, 个数: 新.超时回收.开 ? await 超时预览(新) : 0, 团队: !!读团队() };
   } catch (e) { return 不在了(e); }
 }
@@ -1490,8 +1492,9 @@ export async function 预览客户回收(改: 规则改动) {
     if (改?.三态 === undefined) return { ok: false as const, error: "没有要改的客户回收设置" };
     const 挡 = await 挡组织规则(me, 改);
     if (挡) return { ok: false as const, error: 挡 };
-    const 新 = 合上改动(await 读组织规则(), 改, new Date(), { 冷新口径开: 冷项目新口径开着() });
-    if ("error" in 新) return { ok: false as const, error: 新.error };
+    const 算 = await 试算组织规则(await 算规则参(me, 改));
+    if ("error" in 算) return { ok: false as const, error: 算.error };
+    const { 新 } = 算;
     return { ok: true as const, 预览: await 三态改天数预览(新.三态) };
   } catch (e) { return 不在了(e); }
 }

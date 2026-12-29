@@ -138,6 +138,16 @@ describe("财务待办详情", () => {
     expect(await 读(财务, "退款", f.id)).toMatchObject({ ok: true, 段: [{ 段: "首款", 应收: 3000, 已收: 3000, 还差: 0 }], 原件: [{ name: "回单.png" }] });
   });
 
+  it("合同：改到比已收的少，审之前就写多收多少；改多了不写（T-1569）", async () => {
+    const k = await prisma.entProjectContract.create({ data: { projectId: 项目id, amount: 10000, currency: "CNY" } });
+    await 回款(3000, { confirmedAt: T0, confirmedById: 财务.id });
+    const 变 = (newAmount: number) => prisma.entContractChange.create({ data: { projectId: 项目id, contractId: k.id, kind: "改金额", oldAmount: 10000, oldCurrency: "CNY", newAmount, newCurrency: "CNY", reason: "编造原因", byUserId: 销售.id } });
+    const 甲 = await 变(2000), 少 = await 读(财务, "合同", 甲.id);
+    await prisma.entContractChange.delete({ where: { id: 甲.id } }); // 一份合同同时只能有一条在办的变更
+    const 多 = await 读(财务, "合同", (await 变(12000)).id);
+    expect(少?.ok && 少.提示).toEqual([expect.stringMatching(/多收了 .*1,000.*要走退款/)]);
+    expect(多?.ok && 多.提示).toBeUndefined();
+  });
   it("合同：有签回件给签回件，没有给现在的合同件", async () => {
     const k = await prisma.entProjectContract.create({ data: { projectId: 项目id, amount: 10000, currency: "CNY" } });
     await 附件("原合同.pdf", { projectId: 项目id, contractId: k.id });

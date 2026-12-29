@@ -143,3 +143,11 @@ describe("ReplyDueTodo 有截止：写剩余时间，钟点在悬停", () => {
     expect(h).toContain("已超时");
   });
 });
+
+describe("ReplyDueTodo「去联系」停在沟通卡（T-1564）", () => {
+  const 出 = (项目去?: string) => renderToStaticMarkup(createElement(ReplyDueTodo, { 数据: { 条数: 1, 最早: { projectId: "p", name: "某项目", 时: "11-21 21:00 – 22:00", 项目去 } } }));
+  it("地址不带 ?project= 和带的都拼对", () => {
+    expect(出()).toContain('href="/projects/p?card=project-follow#project-follow"');
+    expect(出("/customers/c?project=p")).toContain('href="/customers/c?project=p&amp;card=project-follow#project-follow"');
+  });
+});

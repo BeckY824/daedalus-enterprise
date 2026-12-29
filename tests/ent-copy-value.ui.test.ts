@@ -31,6 +31,7 @@ beforeAll(async () => {
       <InlineField 空时横线 customerId='a' field='school' label='公司' value={'很长的公司名字'.repeat(4)}/>
     </aside></div>
     <div id='行' style={{width:190}} onClick={()=>{window.__行点了=true}}><CopyValue 种类='邮箱' 叫法='邮箱' value='a*b@example.com' style={{maxWidth:170}}/></div>
+    <div id='拨'>{['13900000001','0755-1390000转801','+86 139 0000 0002','+44 (0)20 7946 1000','139****0001','13900000001 / 13900000002'].map((v)=><CopyValue key={v} 可拨 叫法='手机' value={v}/>)}</div>
     <div id='占位'><CopyValue 叫法='电话' value='-'/></div>
     <div id='另写'><CopyValue 种类='邮箱' 叫法='负责人邮箱' value='owner@example.com' 文字='联系负责人：某某'/></div>
     </App>);`, resolveDir: process.cwd(), loader: "jsx" },
@@ -183,4 +184,19 @@ it("左栏窄：1024 / 1280 / 1366 号码、邮箱不打省略号（D3 · M3-a�
       await expect.poll(() => 浮.evaluate(e => e.classList.contains("is-on"))).toBe(false);
     } finally { await page.close(); }
   }
+});
+
+it("T-1539：手机宽，手机号 / 座机点了能拨；打码的、一格两个号的不给", async () => {
+  const page = await open("localhost", 记写入, 390);
+  try {
+    expect(await page.locator("#拨 a").evaluateAll((a) => a.map((x) => x.getAttribute("href")))).toEqual(["tel:13900000001", "tel:07551390000,801", "tel:+8613900000002", "tel:+442079461000"]);
+    expect(await page.locator("#拨 .copy-val-b").count()).toBe(5);
+  } finally { await page.close(); }
+});
+
+it("T-1539：电脑宽没有拨号链接", async () => {
+  const page = await open("localhost", 记写入, 1280);
+  try {
+    expect(await page.locator("a").count()).toBe(0);
+  } finally { await page.close(); }
 });

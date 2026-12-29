@@ -372,6 +372,51 @@ describe("阶段 4 ④⑤⑥：裁定", () => {
   });
 });
 
+describe("T-1546：撤回合并，收过「已并入」的人都再收一条，且只收一条", () => {
+  const 又回来了 = async (mergeId: string) => { await 等通知推完(); return (await raw.entNotice.findMany({ where: { dedupeKey: `merge-project-undone:${mergeId}` } })).map((n) => n.userId).sort(); };
+  /** 丙的项目由丁建、渠运管它的渠道：两位都收过「已并入」 */
+  const 并好 = async () => {
+    const c = await 客户(乙.id);
+    const ch = await raw.channel.create({ data: { name: "编造渠道", attr: "线上", platform: "编造平台", channelOwnerId: 渠运.id } as never });
+    const a = await 项目(乙.id, c), b = await 项目(丙.id, c, { creatorId: 丁.id, channelId: ch.id });
+    const r = await 直接并(a, b);
+    await 等通知推完();
+    return r;
+  };
+  it("裁定撤回：创建人、渠道负责人各一条；异议人、留下项目的负责人、撤的人不多收；同一张单另有别的异议也一样", async () => {
+    const { 行, mergeId } = await 并好();
+    await 提(行!.id);
+    const { id: _, ...抄 } = await raw.entTransferObjection.findUniqueOrThrow({ where: { id: 行!.id } });
+    await raw.entTransferObjection.create({ data: { ...抄, ownerLogId: "另一条", targetKey: "另一条", objectorUserId: 老板.id } });
+    expect(await 裁定(线总, 行!.id, "撤回", "不该并")).toMatchObject({ ok: true, 结果: "撤回" });
+    expect(await 又回来了(mergeId)).toEqual([丁.id, 渠运.id].sort());
+  });
+  it("手工退回：同样各一条", async () => {
+    const { a, 行, mergeId } = await 并好();
+    await 提(行!.id);
+    await raw.project.update({ where: { id: a }, data: { deletedAt: 周五下午 } });
+    expect(await 裁定(线总, 行!.id, "撤回", "不该并")).toMatchObject({ ok: true, 结果: "待手工退回" });
+    expect(await 又回来了(mergeId)).toEqual([]);
+    await raw.project.update({ where: { id: a }, data: { deletedAt: null } });
+    expect(await 标记已手工退回(老板, 行!.id, "已恢复，撤回合并")).toMatchObject({ ok: true });
+    expect(await 又回来了(mergeId)).toEqual([丁.id, 渠运.id].sort());
+  });
+  it("普通撤回：撤的人、原负责人不收这条，留下项目的负责人收；并、撤、再并、再撤时上一轮的人不带进来", async () => {
+    const { a, b, mergeId } = await 并好();
+    expect(await 撤回项目合并(prisma, mergeId, 销管)).toMatchObject({ ok: true });
+    expect(await 又回来了(mergeId)).toEqual([乙.id, 丁.id, 渠运.id].sort());
+    await raw.entNotice.updateMany({ where: { dedupeKey: { startsWith: "merge-project" } }, data: { createdAt: new Date(周五下午.getTime() - 天) } });
+    await raw.project.update({ where: { id: b }, data: { creatorId: 丙.id, channelId: null } });
+    vi.setSystemTime(new Date(周五下午.getTime() + 60_000));
+    // 撤回过的那对不能再直接并：把上一轮的单子状态挪开，只验「上一轮收过的人不带进来」
+    await raw.entCustomerMerge.update({ where: { id: mergeId }, data: { status: "已作废" } });
+    const 二 = await 直接并(a, b);
+    await 等通知推完();
+    expect(await 撤回项目合并(prisma, 二.mergeId, 销管)).toMatchObject({ ok: true });
+    expect(await 又回来了(二.mergeId)).toEqual([乙.id]);
+  });
+});
+
 describe("阶段 4 ⑦：E-484 第 3 条，撤回时终止异议", () => {
   it("确认人自己撤：待裁定 → 因撤回终止（有说明、不再进待办 / 提醒）；通知异议人只一条（并进撤回通知）、裁定人收作废", async () => {
     const { 行, mergeId } = await 直接并();

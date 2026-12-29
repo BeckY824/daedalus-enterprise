@@ -60,6 +60,11 @@ export async function 放回办结(ids: readonly string[]): Promise<void> {
 }
 export const 划转办结 = (ids: readonly string[]) => 标这些已读({ 键: ids.map((x) => `legacy-transfer:${x}`) });
 export const 开票办结 = (id: string) => 标这些已读({ 键: [`invoice-ask:${id}`] });
+/** 重提了：这个项目以前退回的那几条（T-1557） */
+export const 退回开票办结 = (项目: string) => 不连累(async () => {
+  const 们 = await prisma.entInvoiceRequest.findMany({ where: { projectId: 项目, status: "已退回" }, select: { id: true } });
+  await 标这些已读({ 键: 们.map((x) => `invoice-ask-return:${x.id}`) });
+});
 export const 退款办结 = (id: string) => 标这些已读({ 键: [`refund-new:${id}`] });
 export const 重复办结 = (id: string) => 标这些已读({ 键: [`repeat-todo:${id}`], 前缀: [`repeat-todo-remind:${id}:`] });
 /** 裁定：催裁定的那些。手工退回做完：连「请系统管理员手工退回」一起 */

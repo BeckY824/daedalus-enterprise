@@ -56,6 +56,18 @@ const 调 = (p: Page) => p.evaluate(() => (window as unknown as { __调?: string
 
 const 左到右 = (l: import("playwright").Locator) => l.locator(".ant-btn").evaluateAll((els) => els.map((e) => ({ r: e.getBoundingClientRect(), 字: e.textContent!.replace(/\s/g, "") })).sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left).map((x) => x.字));
 
+describe("状态字", () => {
+  it("财务作废的写「已作废」带原因，自己撤回的写「已撤回」（T-1530）", async () => {
+    const 收 = { status: "已撤回", 能确认: false, 能作废: false, 能退回: false, 能撤回: false };
+    const p = await 页(数({ 退款们: [条("r1", { ...收, returnReason: "编造：金额填错" }), 条("r2", 收)] }), 1280);
+    const 行 = await p.getByTestId("refund-card").innerText();
+    expect(行.match(/已作废/g)).toHaveLength(1);
+    expect(行).toContain("作废原因：编造：金额填错");
+    expect(行.match(/已撤回/g)).toHaveLength(1);
+    await p.close();
+  });
+});
+
 describe("钮序", () => {
   it("次钮在左、主钮在右：单行操作、原因框、确认取消框、登记框", async () => {
     const p = await 页(数({ 退款们: [条("r1")] }), 1280);
@@ -176,5 +188,26 @@ describe("同款退款（T-1310）", () => {
     if (次 === 2) expect(await p.evaluate(() => (window as unknown as { __参: [string, { 照记?: string[] }][] }).__参[1][1].照记)).toEqual(["r9"]);
     else await p.getByText("没有登记：这笔到账已经有同样金额的退款单在等，你选了不记").waitFor();
     await p.close();
+  });
+});
+
+describe("取消后发票比留下的多（T-1526）", () => {
+  const 取消 = (票?: { 张: number; 能去: boolean }) => 数({ 退款们: [], 取消: { 已核: true, 留下: 1000, 币: "CNY", 能确认: false, 能改: true, 票 } });
+  const 句 = "有 2 张发票没作废，金额超过留下的钱，请财务作废或开红字";
+  it("整句在卡上、390 宽能换行不横滚；看得到发票卡给链接", async () => {
+    const p = await 页(取消({ 张: 2, 能去: true }), 390);
+    expect(await p.getByTestId("refund-cancel-invoice").innerText()).toContain(句);
+    await 不横滚(p);
+    expect(await p.getByRole("button", { name: "去发票卡" }).count()).toBe(1);
+    await p.close();
+  });
+  it("看不到发票卡只写数；没有超出的不出那句", async () => {
+    const p = await 页(取消({ 张: 2, 能去: false }), 1280);
+    expect((await p.getByTestId("refund-cancel-invoice").innerText()).trim()).toBe(句);
+    expect(await p.getByRole("button", { name: "去发票卡" }).count()).toBe(0);
+    await p.close();
+    const q = await 页(取消(), 1280);
+    expect(await q.getByTestId("refund-cancel-invoice").count()).toBe(0);
+    await q.close();
   });
 });

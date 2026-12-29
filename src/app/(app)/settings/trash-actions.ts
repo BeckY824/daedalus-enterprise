@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { 不在了 } from "@/lib/not-there";
 import { 能力 } from "@/lib/capability";
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
+import { 恢复回来通知 } from "@/lib/enterprise/notice-restored";
 import { 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 恢复后下一步空着 } from "@/lib/enterprise/follow-next-step";
@@ -48,6 +49,7 @@ export async function 恢复回收站(t: 软删表名, id: string) {
     });
     // P-删-06：原负责人已停用，进了客户公海 / 例外留在他名下，告诉他的直属上级（没有就系统管理员）
     if (r.停用负责人) await 恢复到停用负责人通知(me, [{ id, ...r.停用负责人 }]);
+    if (t === "Customer" || t === "Project") await 恢复回来通知(me, t, id, !!r.换了负责人);
     刷新();
     // 恢复进了待分配（原负责人已停用 + 别线 + 线索阶段，1212A-70i）：提醒能分配的人，走现有「待分配」提醒，不另造
     if (r.进了待分配 && t === "Project") {

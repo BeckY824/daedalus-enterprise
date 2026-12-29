@@ -22,7 +22,7 @@ import { calendarDay } from "../schedule-date";
 import type { 字段名, 字段规格 } from "./fields";
 import { 规整外贸格, 认国家 } from "../customer-extra";
 import { 企业清微信 } from "../enterprise/contact-format";
-import { 规整表头 } from "./fields";
+import { 规整表头 } from "./fields"; import { 占位格, 占位原因, 占位WA格, 去占位, 同格真号, 整格占位 } from "./placeholder-cell";
 import { 渠道格全称, 渠道问题, type 停用排布 } from "./channel-cell";
 
 /**
@@ -295,9 +295,11 @@ export function 摊开(p: 排布): 一行[] {
           if (!有号) return;
           v = 拆名.余;
         }
+        const 占 = 字段 === "whatsapp" ? 占位WA格(v) : null;
+        if (占) { 问题.push({ 列, 字段, 原值: v, 说法: 占.说法, 严重: 占.严重 }); if (!占.全) 落默认的列.add(列); return; }
       }
       if (字段 === "phone") {
-        电话格号 = 格里的号(v);
+        电话格号 = 同格真号(v, 格里的号(v));
         /*
           号码和字母连着写（「sqin13800000011」「wxid_a138…」）：像微信号、账号，不截里面的数字当电话（11-17 复盘第 4 类，
           原来规整手机号截出 11 位存成电话、只在预览里一句「照收」）。
@@ -305,14 +307,14 @@ export function 摊开(p: 排布): 一行[] {
           格里另有一个纯号码的（「138… / sqin175…」）那个号照旧当电话
         */
         if (号码粘着字母(v)) {
-          const 拆 = 粘字母电话挪微信(v);
+          const 拆 = 粘字母电话挪微信(v); 拆.phone = 去占位(拆.phone, 电话格号[0], v);
           if (拆.phone) 值.phone = 拆.phone;
           电话里的微信 = 拆.wechat;
           问题.push({ 列, 字段, 原值: v, 说法: `电话「${v}」号码和字母连着写，像微信号或账号，没截里面的数字当电话；${拆.phone ? `号码按 ${拆.phone} 导入，` : ""}「${拆.wechat}」放进了微信，原文并进备注`, 严重: "照收" });
           落默认的列.add(列);
           return;
         }
-        const n = 规整手机号(v);
+        const 占 = 占位格(v, 规整手机号(v), 电话格号[0]), n = 占 ? 电话格号[0] ?? "" : 规整手机号(v); if (占) 问题.push({ 列, 字段, 原值: v, ...占 }); if (占 && !n) return void (整格占位(v) || 落默认的列.add(列));
         if (!像手机号(n)) {
           问题.push({ 列, 字段, 原值: v, 说法: v.includes("*") ? "这是打了码的号码，认不了人" : "这不像一个电话号码", 严重: "拦行" });
           return;
@@ -459,7 +461,7 @@ export function 摊开(p: 排布): 一行[] {
       const 像日期列 = /日期|时间|生日|日$/.test(头) && /^\d{5}(\.\d+)?$/.test(v);
       const d = 像日期列 ? 认日期(v) : null;
       const 写 = d ? calendarDay(d) : v;
-      捡回来.push(`${头}：${写}`); if (!字段 || 字段 === "phone") 捡回来.push(...另记的号(头, 写, !!字段, 值.phone)); // 第二个号另记固定一句，下次认得出（T-1450）
+      捡回来.push(`${头}：${写}`); if (!字段 || 字段 === "phone") 捡回来.push(...同格真号(写, 另记的号(头, 写, !!字段, 值.phone))); // 第二个号另记固定一句，下次认得出（T-1450）
     });
     if (捡回来.length > 0) {
       值.remark = 值.remark ? `${值.remark}\n${捡回来.join("\n")}` : 捡回来.join("\n");
@@ -470,9 +472,7 @@ export function 摊开(p: 排布): 一行[] {
       WhatsApp 本来就是一个手机号，同一位客户再导一次也按它认得出来
     */
     if (!值.phone && 值.whatsapp && !问题.some((q) => q.字段 === "phone" && q.严重 === "拦行")) {
-      const n = 规整手机号(值.whatsapp);
-      if (像手机号(n)) 值.phone = n;
-    }
+      const n = 规整手机号(值.whatsapp); if (像手机号(n)) 值.phone = n; }
     const 没对上 = (re: RegExp) => p.表头.flatMap((h, 列) => (!p.映射[列] && re.test(规整表头(h)) && (去名后.get(列) ?? r[列] ?? "").trim() ? [(去名后.get(列) ?? r[列] ?? "").trim()] : []));
     const 同格号 = [...new Set(电话格号)].filter((x) => x !== 值.phone), 另号 = [...new Set([...没对上(另号表头), ...WA多的号, ...同格号])];
     // 认人那两格。顺序要紧：先说没有手机号，再说姓名——手机号是认人的那一列
@@ -496,7 +496,7 @@ export function 摊开(p: 排布): 一行[] {
         : !外贸表 && !规格.has("contactName") && 没对上(WA列).some((v) => 像手机号(规整手机号(v))) ? 号在WA列话 : 去名后.size ? 要手机号话
         : 有座机
           ? `这一行只有座机（公司总机），不拿它认人；在表里补上联系人电话${外贸表 ? "、WhatsApp、邮箱、微信或阿里 ID" : ""}再导`
-          : 外贸表 ? "这一行没有电话、WhatsApp、邮箱、微信，也没有阿里 ID" : "这一行没有手机号";
+          : 占位原因(问题) ?? (外贸表 ? "这一行没有电话、WhatsApp、邮箱、微信，也没有阿里 ID" : "这一行没有手机号");
     } else if (!值.name && !p.名称选填) {
       进不了 = "这一行没有姓名";
     }

@@ -43,7 +43,7 @@ import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 读上一版 } from "@/lib/project/org-rules-revert";
-import { 试算必填Action, 预览回退Action, 回退上一版Action } from "./revert-trial-actions";
+import { 预览回退Action, 回退上一版Action } from "./revert-trial-actions";
 import { 导出必填拦截Action } from "./required-block-actions";
 import { 日志范围of } from "@/lib/enterprise/log-scope";
 import { 读操作日志页, 读必填拦截记录 } from "@/lib/enterprise/log-read";
@@ -489,7 +489,7 @@ async function SettingsBody() {
       接收档={接收档}
       不渲染项={不渲染项}
       财务提成比例={财务提成比例}
-      项目设置={项目设置 && { ...项目设置, ...(财务板块开着() && { 财务板块开: true }), 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 能配每人提成比例: !!项目设置.提成比例 && 能配每人提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
+      项目设置={项目设置 && { ...项目设置, ...(财务板块开着() && { 财务板块开: true }), 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 能配每人提成比例: !!项目设置.提成比例 && 能配每人提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版(), 回退: 回退卡 }}
       企业选项块={企业选项块}
       财务管理开={结算开着()}
       组织架构={组织架构}

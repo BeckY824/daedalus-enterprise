@@ -1,5 +1,5 @@
 /**
- * 有已确认回款的项目 / 客户不能彻底删（金额第二刀 E-1309 第 2 题选 A、E-1310：「手动和自动都不删」，删客户连带删项目也拦）。
+ * 有已确认回款、发过货或开过票（T-1615，下面各处「已确认回款」都含这两样）的项目 / 客户不能彻底删（金额第二刀 E-1309 第 2 题选 A、E-1310：「手动和自动都不删」，删客户连带删项目也拦）。
  * 「已确认」只看回款的确认时刻（EntProjectPayment.confirmedAt 非空），不拿结算状态凑。
  * 只拦「彻底」：移进回收站、从回收站还原都不受影响。已确认回款只有在财务管理 / 凭证开着时才会产生，所以开关一直关着的实例里这里永远查不到行 = 和以前一样。
  * 入口：回收站手动彻底删（soft-delete.ts 彻底删除）、30 天到期自动清（清过期）、不走回收站的真删客户（customers/actions.ts 搬走并删）。
@@ -11,23 +11,37 @@ import { 分段查 } from "../sql-chunk";
 import { 看已删 } from "./soft-delete-core";
 
 type Tx = Prisma.TransactionClient;
-export const 有已确认回款话 = "有已确认的回款，不能彻底删除";
+export const 有已确认回款话 = "已有回款、发货或开票记录，不能彻底删除";
 
-/** 这些项目里，有已确认回款的项目 id */
+/** 发出去的货、开出去的票同回款一样要留（T-1615）：只认已发货 / 已签收的发货单、没作废的发票。同样不看开关；作废的票不算 */
+const 发出 = { status: { in: ["已发货", "已签收"] } };
+const 有效票 = { voidedAt: null } as const;
+
+/** 这些项目里，有已确认回款、发过货或开过票的项目 id */
 export async function 有已确认回款的项目(db: Tx, projectIds: readonly string[]): Promise<Set<string>> {
   const 出 = new Set<string>();
   if (!projectIds.length) return 出;
-  for (const r of await 分段查([...new Set(projectIds)], (s) => 看全部(() => 看已删(() => db.entProjectPayment.findMany({ where: { projectId: { in: s }, confirmedAt: { not: null } }, select: { projectId: true } }))))) 出.add(r.projectId);
+  const ids = [...new Set(projectIds)], 选 = { projectId: true } as const;
+  const 行 = await 看全部(() => 看已删(async () => [
+    ...(await 分段查(ids, (段) => db.entProjectPayment.findMany({ where: { projectId: { in: 段 }, confirmedAt: { not: null } }, select: 选 }))),
+    ...(await 分段查(ids, (段) => db.entShipment.findMany({ where: { projectId: { in: 段 }, ...发出 }, select: 选 }))),
+    ...(await 分段查(ids, (段) => db.entProjectInvoice.findMany({ where: { projectId: { in: 段 }, ...有效票 }, select: 选 }))),
+  ]));
+  for (const r of 行) 出.add(r.projectId);
   return 出;
 }
 
-/** 这些客户里，名下（含回收站里的）有项目带已确认回款的客户 id：删客户连带删项目，一样拦 */
+/** 这些客户里，名下（含回收站里的）有上面那种项目的客户 id：删客户连带删项目，一样拦 */
 export async function 有已确认回款的客户(db: Tx, customerIds: readonly string[]): Promise<Set<string>> {
   const 出 = new Set<string>();
   if (!customerIds.length) return 出;
-  for (const r of await 分段查([...new Set(customerIds)], (s) => 看全部(() => 看已删(() => db.entProjectPayment.findMany({ where: { confirmedAt: { not: null }, project: { customerId: { in: s } } }, select: { project: { select: { customerId: true } } } }))))) {
-    if (r.project?.customerId) 出.add(r.project.customerId);
-  }
+  const ids = [...new Set(customerIds)], 选 = { project: { select: { customerId: true } } } as const;
+  const 行 = await 看全部(() => 看已删(async () => [
+    ...(await 分段查(ids, (段) => db.entProjectPayment.findMany({ where: { confirmedAt: { not: null }, project: { customerId: { in: 段 } } }, select: 选 }))),
+    ...(await 分段查(ids, (段) => db.entShipment.findMany({ where: { ...发出, project: { customerId: { in: 段 } } }, select: 选 }))),
+    ...(await 分段查(ids, (段) => db.entProjectInvoice.findMany({ where: { ...有效票, project: { customerId: { in: 段 } } }, select: 选 }))),
+  ]));
+  for (const r of 行) if (r.project?.customerId) 出.add(r.project.customerId);
   return 出;
 }
 
@@ -105,10 +119,13 @@ export function 被留住(l: 留住, x: { 客户?: { id: string; 也删了: bool
  * 只是候选，最终谁留由 算留住 判；一句 SQL，行数 = 回收站里带已确认回款的项目数（很小）
  */
 export async function 留住候选(db: Tx): Promise<{ 客户: string[]; 项目: { id: string; customerId: string }[] }> {
-  const 行 = await 看全部(() => 看已删(() => db.entProjectPayment.findMany({
-    where: { confirmedAt: { not: null }, OR: [{ project: { deletedAt: { not: null } } }, { project: { customer: { deletedAt: { not: null } } } }] },
-    select: { project: { select: { id: true, customerId: true, deletedAt: true, customer: { select: { deletedAt: true } } } } },
-  })));
+  const 在收 = { OR: [{ project: { deletedAt: { not: null } } }, { project: { customer: { deletedAt: { not: null } } } }] };
+  const 选 = { select: { project: { select: { id: true, customerId: true, deletedAt: true, customer: { select: { deletedAt: true } } } } } } as const;
+  const 行 = await 看全部(() => 看已删(async () => [
+    ...(await db.entProjectPayment.findMany({ where: { confirmedAt: { not: null }, ...在收 }, ...选 })),
+    ...(await db.entShipment.findMany({ where: { ...发出, ...在收 }, ...选 })),
+    ...(await db.entProjectInvoice.findMany({ where: { ...有效票, ...在收 }, ...选 })),
+  ]));
   const 批 = await 看全部(() => 看已删(() => db.entPlatformSettleItem.findMany({
     where: { settle: 没作废, OR: [{ project: { deletedAt: { not: null } } }, { project: { customer: { deletedAt: { not: null } } } }] },
     select: { project: { select: { id: true, customerId: true, deletedAt: true, customer: { select: { deletedAt: true } } } } },

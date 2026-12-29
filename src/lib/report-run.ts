@@ -3,6 +3,7 @@
  * 报表页的「问数据」和首页的 agent 工具共用。模型永远碰不到数据库，
  * 能查什么在 report-query.ts 里白纸黑字。
  */
+import { 最远阶段 } from "@/lib/review/metrics";
 import { 展开金额遮 } from "@/lib/project/amount-mask";
 import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "./prisma";
@@ -193,9 +194,9 @@ export function 项目起步阶段(logs: readonly { toPhase: string; at: Date }[
   return [...logs].sort((a, b) => a.at.getTime() - b.at.getTime())[0]?.toPhase ?? "线索";
 }
 
-/** 线索转化：现在已经进了商机 / 订单、且不是线索流失 */
-export function 线索已转(p: { phase: string; result: string | null }): boolean {
-  return p.phase !== "线索" && p.result !== "线索流失";
+/** 线索转化：到过商机 / 订单就算，后来退回线索也算，和数据页按负责人、渠道页两处的转化率同一条 */
+export function 线索已转(p: { phase: string; 到过阶段们?: string[] }): boolean {
+  return 最远阶段(p) >= 1;
 }
 
 /** 一个项目只数一次，按输入顺序留第一次出现的（输入已按时间从早到晚） */
@@ -208,7 +209,7 @@ export function 每项目取第一次<T>(行们: readonly T[], idOf: (x: T) => s
  * 企业版只用项目时，线索、签约四个指标按项目数（审核 11-18 统计 P1-2）。口径跟数据页（overview/project-stats.ts）、首页卡走：
  *   新增线索（leads_count）：这一段新建、从「线索」阶段起步的项目（建项目那条节点日志的 toPhase；没有日志的老项目当从线索起）。
  *     补建的、历史分析回填的不算（不算补建，同数据页「新建」）
- *   线索转化率（lead_conversion）：上面那批里现在已经进了商机 / 订单的（同数据页「线索转商机」：阶段不是线索、结局不是线索流失）
+ *   线索转化率（lead_conversion）：上面那批里到过商机 / 订单的，退回线索也算（同数据页按负责人的转化率、渠道页线索→商机）
  *   签约单数 / 金额（contract_count / contract_amount）：这一段里从商机进订单的项目（ProjectNodeLog 商机 → 订单，
  *     同数据页「转订单」、首页「本月赢单」），一个项目只数一次、按第一次进订单的时间落段；金额取项目金额，按币种分行不换汇。
  *     历史分析回填的项目、回填留痕人写的留痕都不算（留痕不算历史分析，同数据页）
@@ -242,14 +243,14 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
   if (spec.metric === "leads_count" || spec.metric === "lead_conversion") {
     const 们 = await prisma.project.findMany({
       where: 并条件(dateWhere("createdAt", spec), 不算补建, 客户筛, 项目起算),
-      select: { ...项目选, createdAt: true, logs: { where: { kind: "node", fromPhase: null }, select: { toPhase: true, at: true } } },
+      select: { ...项目选, createdAt: true, logs: { where: { kind: "node" }, select: { fromPhase: true, toPhase: true, at: true } } },
     });
     // 建项目那条日志的 toPhase = 起步阶段（channel-stats-db.ts 同一条）；没有的当从线索起
-    const 线索们 = 按渠道分组时去历史(spec.groupBy, 们.filter((p) => 项目起步阶段(p.logs) === "线索"), 项目渠道);
+    const 线索们 = 按渠道分组时去历史(spec.groupBy, 们.filter((p) => 项目起步阶段(p.logs.filter((l) => l.fromPhase === null)) === "线索"), 项目渠道);
     const 名 = await 名们(线索们.map((p) => p.ownerId));
     const shaped = 线索们.map((p) => ({
       ...keyOf(spec.groupBy, p.createdAt, 维度(p, 名)),
-      converted: 线索已转(p) ? 1 : 0,
+      converted: 线索已转({ phase: p.phase, 到过阶段们: p.logs.map((l) => l.toPhase) }) ? 1 : 0,
     }));
     if (spec.metric === "leads_count") return sumRows(shaped.map((s) => ({ key: s.key, label: s.label, value: 1 })), { byMonth });
     return rateRows(shaped.map((s) => ({ key: s.key, label: s.label, created: 1, converted: s.converted })), { byMonth });

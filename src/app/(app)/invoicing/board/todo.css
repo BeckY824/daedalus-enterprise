@@ -33,7 +33,10 @@
 .ftd-open { border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
 .ftd-open:focus-visible { background: var(--focus-tint); }
 .ftd-done { padding: 10px 14px; background: var(--fin-card); border-radius: var(--r-card); box-shadow: var(--fp-shadow); margin-bottom: 12px; }
-.ftd-flash { animation: ftd-flash 0.6s ease-in-out 3; }
+/* 「这一条已经办完」跟着吸顶：页面停在那一组时也看得见，那一组让出它的高 */
+.ftd-gone { position: sticky; top: calc(var(--m-top-h, 0px) + 8px); z-index: 4; background: var(--panel); }
+.ftd-gone ~ * [id^="ftd-"] { scroll-margin-top: calc(var(--m-top-h, 0px) + 72px); }
+[data-ftd-flash] { animation: ftd-flash 0.6s ease-in-out 3; }
 @keyframes ftd-flash { 50% { background: var(--sel-bg); } }
 /* 老订单提成待定（T-1488）：行尾三个钮要宽一点；底栏在流里吸底，滚到头不盖最后一行 */
 .ftd-old { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 120px) 80px 96px 232px; }

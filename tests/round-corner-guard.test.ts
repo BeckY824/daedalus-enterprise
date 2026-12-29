@@ -44,6 +44,7 @@ function 方的(规则们: 规则[]) {
 
 /** 该方的。键是「文件 选择器」去掉开头的 :root；改了选择器、补了圆角就从这里删掉 */
 const 方框: Record<string, string> = {
+  "styles/28-plain.css .ant-tag.ant-tag.ant-tag:not(.ant-tag-solid, .ant-tag-disabled, .kit-chip)": "标签没底没框，只有字：留圆角会在裁切时切掉末字的角（T-1625）",
   "styles/12-antd-skin.css .list-wmod .cust-ponly-list": "表格：和下面的客户表一样通到白卡两边",
   "(app)/overview/review-cards.css .data-shell-body .btodo-wrap > .btodo-strip": "纸面：数字条是一条，不套框",
   "(app)/overview/review-cards.css .data-shell-body .rtalk-bar > .fdots": "纸面：点阵和筛选一行，不套卡底",

@@ -198,6 +198,29 @@ describe("出卡后、点确认前状态被别人改了：以服务端为准", (
     expect(记.summary).not.toMatch(/会送市场复核|会送管理员/);
   });
 
+  it("推进卡：补齐必填后项目自己已经到了要去的那一步，再点确认收成办成、不再多推；到了别处才叫重新出卡（T-1587）", async () => {
+    const id = await 建("补齐自动推", { node: "潜客培育", creatorId: 乙.id });
+    const 卡 = (await 出("propose_project_node", { project: "补齐自动推", 目标: "下一步", reason: "人说推到下一步" }, 乙))! as Extract<项目卡, { kind: "project_node" }>;
+    expect(卡.到?.node).toBeTruthy();
+    await prisma.project.update({ where: { id }, data: { phase: 卡.到!.phase, node: 卡.到!.node } });
+    // 出卡后项目转给了别人，TA 留在项目组里还看得到，但改不了进程：照样拒，不记成办成
+    await prisma.project.update({ where: { id }, data: { ownerId: 市场.id } });
+    await prisma.projectMember.create({ data: { projectId: id, userId: 乙.id } });
+    忘掉企业版范围();
+    expect(await 以谁的身份(乙.id, () => prisma.project.findUnique({ where: { id }, select: { id: true } }))).not.toBeNull();
+    expect(await 确认({ ...卡, id: "c-改不了" }, 乙)).toMatchObject({ ok: false });
+    await prisma.project.update({ where: { id }, data: { ownerId: 乙.id } });
+    忘掉企业版范围();
+    expect(await prisma.auditLog.count({ where: { action: "ai_apply" } })).toBe(0);
+    const r = await 确认(卡, 乙);
+    expect(r).toMatchObject({ ok: true, message: expect.stringContaining("没有重复推"), 提示: expect.stringContaining("没有重复推") });
+    const 记 = await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply" } });
+    expect(记.summary).toContain("没有重复推"); expect(记.summary).not.toContain("推到");
+    expect(await prisma.project.findUniqueOrThrow({ where: { id } })).toMatchObject({ phase: 卡.到!.phase, node: 卡.到!.node, result: null });
+    await prisma.project.update({ where: { id }, data: { phase: "商机", node: "方案敲定" } });
+    expect(await 确认({ ...卡, id: "c-别处" }, 乙)).toMatchObject({ ok: false, error: expect.stringContaining("项目进程已经变了") });
+  });
+
   it("出卡后项目已被别人先推进了：服务端拒、原因写出来，项目不动、不留 ai_apply 记录", async () => {
     const id = await 建("被推走", {});
     const 卡 = (await 出("propose_project_node", 终止("被推走"), 乙))!;

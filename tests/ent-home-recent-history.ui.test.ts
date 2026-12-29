@@ -260,3 +260,24 @@ for (const 宽 of [1440, 1366, 390]) {
     }
   });
 }
+
+it.each([1440, 1024, 390])("最近看过（%i）：左右留白相等；它和三个选项的间距 = 三个选项和输入框的间距（T-1622）", async (宽) => {
+  for (const ids of [["k1", "k3"], ["k1", "k2", "k3", "k4", "k5"]]) {
+    const { page, errors, close } = await 开({ 宽, ids });
+    try {
+      await page.locator(".home-recent a:visible").first().waitFor();
+      const 量 = await page.evaluate(() => {
+        const 盒 = (e: Element) => e.getBoundingClientRect();
+        // 按字的行框量，不按可点区量：可点区比字高，量它会差几像素
+        const 字盒 = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+        const 框 = 盒(document.querySelector(".cli-frame .cli-input")!), 问们 = [...document.querySelectorAll(".cli-welcome-q .cli-q")].map(字盒);
+        const 签 = 字盒(document.querySelector(".home-recent-k")!), 客 = [...document.querySelectorAll(".home-recent-i")].filter((e) => 盒(e).width).at(-1)!.querySelector("span")!;
+        return { 左: 签.left - 框.left, 右: 框.right - 盒(客).right, 上: Math.min(...问们.map((x) => x.top)) - 框.bottom, 下: 签.top - Math.max(...问们.map((x) => x.bottom)) };
+      });
+      await 截(page, `T1622-${宽}-${ids.length}`);
+      expect(Math.abs(量.左 - 量.右), JSON.stringify(量)).toBeLessThanOrEqual(1);
+      expect(Math.abs(量.上 - 量.下), JSON.stringify(量)).toBeLessThanOrEqual(2.5); // 两行字号不同，行框高随系统字体差一两像素
+      expect(errors).toEqual([]);
+    } finally { await close(); }
+  }
+});

@@ -2,6 +2,7 @@
  * E-850 重复咨询 v1（lib/enterprise/repeat-inquiry-v1.ts）：确认卡结果记台账、活跃支（沟通 + 二选一待办 + 30 分钟提醒 + 90 分钟加直属上级，到此为止）、
  * 同号码 30 天内第二次新建拦下转直属上级、24 小时转总管理、沉睡支算名额设置默认值。数据全是编造的。
  */
+import { 北京时刻 } from "./helpers/beijing-date";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}, unstable_cache: (f: unknown) => f }));
@@ -19,6 +20,9 @@ import {
   记撞号确认, 活跃支重复咨询, 选重复咨询待办, 扫重复咨询待办, 判二次新建, 提二次新建审批, 审二次新建, 扫二次新建超时,
   撞的都点过否, 二次新建挡号码, 沉睡支算名额, 沉睡支算名额key, 客户当前状态, 超时分钟, 提醒间隔分钟,
 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 卡点随项目换人 } from "@/lib/project/blocker";
+import { 消息现况们 } from "@/lib/enterprise/notice-live";
+import { 转这些项目, 转项目要的列 } from "@/lib/carry-over-batch";
 
 const 分 = 60_000;
 async function 人(id: string, name: string, bizRole: string, managerId?: string) {
@@ -120,6 +124,8 @@ describe("活跃支", () => {
     const 首条 = await prisma.entNotice.findMany({ where: { userId: x.负责人.id, dedupeKey: { startsWith: "repeat-todo:" } } });
     expect(首条).toHaveLength(1);
     expect(首条[0].body).toContain("点这条通知");
+    expect(首条[0].title).toContain("编的客户"); // 写明是哪位客户，不带号码（T-1546）
+    expect(首条[0].title + 首条[0].body).not.toContain("13800138000");
     expect(首条[0].body).toContain("重复客户处理");
     expect(首条[0].body).not.toContain("项目 →");
     expect(首条[0].body).toContain("直属上级");
@@ -239,6 +245,7 @@ describe("活跃支", () => {
     expect(提醒条.length).toBeGreaterThan(0);
     for (const n of 提醒条) expect(n.body).toContain("客户页右上角点「重复客户处理」");
     for (const n of [...上条, ...主条, ...提醒条]) expect(n.body).not.toContain("项目 →");
+    for (const n of [...上条, ...主条, ...提醒条]) expect(n.title).toContain("编的客户");
     for (const n of [...上条, ...主条, ...提醒条]) expect(n.title + n.body).not.toContain("挂靠");
   });
 
@@ -253,6 +260,39 @@ describe("活跃支", () => {
     expect(await 选重复咨询待办(x.负责人, t.id, { 自己跟: true })).toEqual({ ok: false, error: "这条待办已经选过了" });
   });
 
+  it("没选之前项目换了负责人：待办跟着走、新负责人被提醒也能选，90 分钟照原来的钟算；原来那位不再要处理（T-1585）", async () => {
+    const x = await 现场();
+    const T = 北京时刻("2001-02-03 10:00");
+    await 触发(x, T);
+    const t = (await prisma.entRepeatTodo.findFirst())!;
+    const 首条 = await prisma.entNotice.findFirstOrThrow({ where: { userId: x.负责人.id, dedupeKey: { startsWith: "repeat-todo:" } } });
+    await prisma.project.update({ where: { id: x.项目.id }, data: { ownerId: x.乙.id } });
+    await prisma.$transaction((tx) => 卡点随项目换人(tx as never, x.项目.id, x.负责人.id, x.乙.id));
+    expect(await prisma.entRepeatTodo.findUnique({ where: { id: t.id } })).toMatchObject({ ownerId: x.乙.id, status: "待选", dueAt: t.dueAt });
+    expect((await prisma.entRepeatTodo.findUnique({ where: { id: t.id } }))!.nextRemindAt!.getTime()).not.toBe(t.nextRemindAt!.getTime()); // 下次提醒提到现在
+    expect((await 消息现况们({ id: x.负责人.id, role: "SALES" }, [首条]))[首条.id]).toMatchObject({ 态: "已办", 话: "已转给别人" });
+    await prisma.entRepeatTodo.update({ where: { id: t.id }, data: { nextRemindAt: T } });
+    expect(await 扫重复咨询待办(new Date(T.getTime() + 分))).toEqual({ 提醒: 1, 超时: 0 });
+    const 新的 = await prisma.entNotice.findFirstOrThrow({ where: { userId: x.乙.id, dedupeKey: { startsWith: "repeat-todo-remind:" } } });
+    expect((await 消息现况们({ id: x.乙.id, role: "SALES" }, [新的]))[新的.id]).toMatchObject({ 态: "要办" });
+    expect((await 选重复咨询待办(x.负责人, t.id, { 自己跟: true })).ok).toBe(false);
+    expect((await 选重复咨询待办(x.乙, t.id, { 自己跟: true })).ok).toBe(true);
+  });
+
+  it.each([["客户带几个项目转（卡点跟着）", true], ["离职全部交给（卡点另外交接）", false]])("整批换负责人：%s，待选的都跟过去，选过的不动（T-1585）", async (_名, 卡点跟着) => {
+    const x = await 现场();
+    const 又一个 = await prisma.project.create({ data: { name: "编的项目二", customerId: x.客户.id, ownerId: x.负责人.id, creatorId: x.负责人.id, phase: "线索", node: "线索验证" } });
+    await 触发(x, 北京时刻("2001-02-03 10:00"));
+    const t = (await prisma.entRepeatTodo.findFirstOrThrow());
+    const { id: _id, ...同 } = t;
+    const 二 = await prisma.entRepeatTodo.create({ data: { ...同, projectId: 又一个.id } });
+    const 选过 = await prisma.entRepeatTodo.create({ data: { ...同, projectId: 又一个.id, status: "自己继续跟" } });
+    const 们 = await prisma.project.findMany({ where: { id: { in: [x.项目.id, 又一个.id] } }, select: 转项目要的列 });
+    await prisma.$transaction((tx) => 转这些项目(tx as never, 们, x.乙.id, x.销管.id, 卡点跟着));
+    const 后 = new Map((await prisma.entRepeatTodo.findMany()).map((r) => [r.id, r.ownerId]));
+    expect([后.get(t.id), 后.get(二.id), 后.get(选过.id)]).toEqual([x.乙.id, x.乙.id, x.负责人.id]);
+  });
+
   it("负责人选「自己继续跟」/「邀请协同」后不再提醒、不再超时；只有负责人本人能选，选过不能再选", async () => {
     const x = await 现场();
     const T = new Date("2026-12-05T02:00:00Z");
@@ -262,6 +302,9 @@ describe("活跃支", () => {
     expect((await 选重复咨询待办(x.负责人, t.id, { 邀请: x.乙.id })).ok).toBe(true);
     expect(await prisma.projectMember.findFirst({ where: { projectId: x.项目.id, userId: x.乙.id } })).toMatchObject({ inviteStatus: "JOINED" });
     expect((await prisma.entRepeatTodo.findUnique({ where: { id: t.id } }))?.status).toBe("邀请协同");
+    // 直接加进组的：被请的人收到一条，点开就是那个项目（T-1584）
+    const 收 = await prisma.entNotice.findMany({ where: { userId: x.乙.id, dedupeKey: { startsWith: "repeat-joined:" } } });
+    expect(收).toMatchObject([{ title: expect.stringContaining("请你协同"), link: `/projects/${x.项目.id}` }]);
     expect((await 选重复咨询待办(x.负责人, t.id, { 自己跟: true })).ok).toBe(false);
     expect(await 扫重复咨询待办(new Date(T.getTime() + 200 * 分))).toEqual({ 提醒: 0, 超时: 0 });
   });
@@ -301,6 +344,18 @@ describe("同号码 30 天内第二次新建", () => {
     expect(await 扫二次新建超时(new Date(T.getTime() + 25 * 60 * 分))).toBe(1);
     expect((await prisma.entRepeatCreateGate.findUnique({ where: { id: g.id } }))?.approverId).toBe(总.id);
     expect(await 扫二次新建超时(new Date(T.getTime() + 60 * 60 * 分))).toBe(0);
+  });
+  it("审批通知写明是哪位客户和申请时间，不带号码；没填名字的只写时间（T-1546）", async () => {
+    const x = await 现场();
+    const T = 北京时刻("2001-02-03 10:00");
+    await 提二次新建审批(x.乙, "13800138000", T, { 客户: { name: "编造公司" } });
+    await 提二次新建审批(x.乙, "13700137000", T, {});
+    await 等通知推完();
+    const 文 = (await prisma.entNotice.findMany({ where: { userId: x.销管.id, body: { contains: "申请时间：" } } })).map((n) => n.title + n.body);
+    expect(文).toHaveLength(2);
+    expect(文.filter((t) => t.includes("客户：编造公司；"))).toHaveLength(1);
+    expect(文.filter((t) => t.includes("客户："))).toHaveLength(1);
+    for (const t of 文) expect(t).not.toMatch(/1[38]\d00137000|13800138000/);
   });
   it("超时升级同 dedup-trace 开关：关着不升级、开着照旧", async () => {
     const x = await 现场();

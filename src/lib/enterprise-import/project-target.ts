@@ -8,6 +8,7 @@
  *   - 原系统的节点名先认 2.0 的节点和结局，再认新版的叫法（旧名 表，草案，待对方确认）
  * 导入只认原系统：节点可以往回走（包括已转商机的退回线索），这一点和手动改节点不同；异常状态导进来没有类别。
  */
+import { 别处补过 } from "./revert-attached";
 import { 当时的签约人 } from "@/lib/project/sign-owner";
 import { 有财务记录, 导入补录人 } from "@/lib/project/finance-board/has-records";
 import { 发货堵走 } from "@/lib/project/finance-board/shipment-gate";
@@ -326,7 +327,6 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
     ...(有("depositCurrency") ? { depositCurrency: 串(改动.depositCurrency) } : {}),
     // 换了客户，原来选的联系人就不是这家的了
     ...(有("customerId") ? { customerId: String(改动.customerId), contactId: null } : {}),
-    ...(节点变了 && 新.result !== "异常状态" ? { exceptionCategoryId: null, exceptionReason: null } : {}),
     ...(要写closedAt ? { closedAt: 新closedAt } : {}),
     ...(进 ? { pooledAt: new Date(现在) } : {}),
     ...(出 ? { pooledAt: null } : {}),
@@ -344,7 +344,8 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
       从: { phase: 原.phase, node: 原节点, result: 原结局 },
       到: 新,
       操作人: { id: 操作人 || 记谁 },
-      另写: {},
+      // 和结局一次写掉：先清了类别，改项目节点就认不出原来是取消着的，会再叫停一次（T-1526）
+      另写: 新.result !== "异常状态" ? { exceptionCategoryId: null, exceptionReason: null } : {},
       留痕: { userId: 记谁, ...(记导入 ? { reason: 导入进订单记号 } : {}) },
       不提醒点评人: true, // F-072：导入批量改数据不是人推进
       补底价不发本人: true,
@@ -440,7 +441,7 @@ export async function 项目挂件(tx: Tx, id: string, 批次Id: string): Promis
   if (已开票了((await 改写已开票列([{ ...p, id }]))[0], 按金额)) return 按金额 ? "项目已有已开票金额" : "项目勾过已开票";
   // 财务填过的钱不能被撤回导入带走（金额第一刀）：删项目会把填过的结算（含待确认的）、已开票金额、固定的提成一起抹掉。不看开关：填过就是填过
   if (填过结算(p)) return 导入撤回填过结算话;
-  return null;
+  return 别处补过(tx, "project", id); // 附件、关联的联系人和客户、费用、卡点、点评（T-1600）
 }
 
 /** 撤回前存一份：项目本身 + 节点日志、项目进程（跟进挂项目那条跟着跟进存） */

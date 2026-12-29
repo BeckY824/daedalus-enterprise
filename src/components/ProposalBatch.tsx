@@ -17,6 +17,9 @@ import { 建议结果 } from "@/lib/ai-jobs";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 真回车 } from "@/lib/enter-key";
 
+/** 只有「换负责人」一格、企业版只能去客户页转让的卡：卡上办不了，不默认勾、也勾不上，免得挡住同批别的（T-1556） */
+const 卡上办不了 = (p: Proposal) => p.kind === "update_customer" && !!p.换人须转让 && p.changes.every((c) => c.field === "salesOwnerName");
+
 /**
  * 合并确认（2026-11-15）：同一轮回答出了 ≥2 张建议卡，收成一张「待确认 N 项」清单。
  *
@@ -58,7 +61,7 @@ export default function ProposalBatch({ proposals: 原卡, 记号前缀, 报, �
       }),
     ),
   );
-  const [勾, set勾] = useState<Set<string>>(() => new Set(proposals.map((p) => p.id)));
+  const [勾, set勾] = useState<Set<string>>(() => new Set(proposals.filter((p) => !卡上办不了(p)).map((p) => p.id)));
   const [展开, set展开] = useState<Set<string>>(() => new Set());
   const [看回执, set看回执] = useState(false);
   const [忙, set忙] = useState<"写入" | "撤销" | null>(null);
@@ -231,7 +234,7 @@ export default function ProposalBatch({ proposals: 原卡, 记号前缀, 报, �
               <div className="pbat-li">
                 <Checkbox
                   checked={勾.has(p.id)}
-                  disabled={!!忙}
+                  disabled={!!忙 || 卡上办不了(p)}
                   aria-label={`确认这一项：${摘要}`}
                   onChange={(e) =>
                     set勾((s) => {
@@ -247,7 +250,7 @@ export default function ProposalBatch({ proposals: 原卡, 记号前缀, 报, �
                 </span>
                 {(() => { const 标 = 行标(换状态, p.id); return 标.文 !== undefined && <span className="pbat-tag" data-testid="pbat-who">{标.没核对重名 ? `${标.文 || (p as { customerName?: string }).customerName || "这位客户"} · 没核对重名` : 标.文}</span>; })()}
                 {c?.后果 && <span className="pbat-tag pbat-tag-warn">确认后自动分出去</span>}
-                {c?.不可撤销 && <span className="pbat-tag pbat-tag-warn">不可撤销</span>}
+                {c?.不可撤销 && <span className="pbat-tag pbat-tag-warn">{p.kind !== "customer_delete" ? "不可撤销" : p.走申请 ? "要管理员同意" : "删后进回收站"}</span>}
                 {c && !c.能确认 && c.缺 && (
                   <span className="pbat-tag" title={c.缺}>
                     {c.缺}
@@ -267,7 +270,7 @@ export default function ProposalBatch({ proposals: 原卡, 记号前缀, 报, �
                     })
                   }
                 >
-                  {开 ? "收起" : "改"} <RightOutlined className={`pbat-chev${开 ? " is-open" : ""}`} />
+                  {开 ? "收起" : 卡上办不了(p) ? "看" : "改"} <RightOutlined className={`pbat-chev${开 ? " is-open" : ""}`} />
                 </button>
               </div>
             )}
@@ -288,7 +291,7 @@ export default function ProposalBatch({ proposals: 原卡, 记号前缀, 报, �
           {/* 后果整句写在屏上（不只放悬停）：⌘↵ 之前人就看得见 */}
           {选中后果.length > 0 && <span className="prop-consequence">{自动分整句(选中后果.length, true)}</span>}
           <span className="prop-note">
-            {选中.length === 0 ? "一项都没选" : 选中缺.length ? `${选中缺.length} 项还没填完，点「改」补上` : <Shortcut>没勾的留着待确认 · 确认前不会写入任何数据 · ⌘↵</Shortcut>}
+            {选中.length === 0 ? (待.every(卡上办不了) ? "这几项卡上办不了，请到客户页点「客户转让」" : "一项都没选") : 选中缺.length ? `${选中缺.length} 项还没填完，点「改」补上` : <Shortcut>没勾的留着待确认 · 确认前不会写入任何数据 · ⌘↵</Shortcut>}
           </span>
         </div>
       )}

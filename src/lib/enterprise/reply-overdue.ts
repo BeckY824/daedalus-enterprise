@@ -134,6 +134,7 @@ import { 历史待补的ids } from "@/lib/project/import-history-db";
 import { 指定回复文字, 短时刻, 客户在谁名下话, 截止钟点话 } from "@/lib/project/time-fields";
 import { 超时转出 } from "@/app/(app)/leads/assign-actions";
 import { notify, 挂后台推 } from "./notify";
+import { 记没人接, 发没人接 } from "./reply-overdue-stuck";
 import { 推通知们, 推汇总 } from "./feishu-push";
 import { 通知文字打码 } from "./notice-mask";
 import { 分配通知, 分配后估算推送, 带放弃链接 } from "./notice-sources"; import { 客户话账本, type 客户话条 } from "./reply-overdue-customer-line";
@@ -1117,7 +1118,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
         if (明细.转出 > 0) await 分配后估算推送();
       }
       try {
-        await 发转满汇总(转满们);
+        await 发没人接(org, 系统操作人, 超时通知种类, 现在).catch((e) => console.error("[超时自动转] 没人接提醒没发出去，下一遍再试", e)); await 发转满汇总(转满们);
       } catch (e) {
         console.error("[超时自动转] 转满提醒没发出去，下一遍再试", e);
       }
@@ -1639,6 +1640,7 @@ async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: n
   }
   if (!r.ok) {
     记没转成(p.id, r.error);
+    if (r.挑不到) 记没人接({ id: p.id, 名: p.name, ownerId: 原, since, 为什么: r.error });
     return false;
   }
   记过没转成.delete(p.id);

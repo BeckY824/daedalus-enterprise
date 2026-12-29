@@ -26,8 +26,8 @@ export async function 提醒关键部门名变动(源: string, 来源名: string
         发出 = await notify(管们, {
           kind: "部门改名",
           title: `${句}，线索按部门名分配会找不到它`,
-          body: `线索分配里「${丢.join("」「")}」是按部门名认的，名字对不上后这条兜底就失效了。请到设置 → 组织架构里核对部门名，需要的话联系我们一起调整`,
-          link: "/settings",
+          body: `线索分配里「${丢.join("」「")}」是按部门名认的，名字对不上后这条兜底就失效了。请到设置 → 成员与部门里核对部门名，需要的话联系我们一起调整`,
+          link: "/settings?tab=org",
           key: `org-sync-dept-rename:${v.deptId}:${v.旧名}>${v.新名 ?? ""}`,
         });
       }

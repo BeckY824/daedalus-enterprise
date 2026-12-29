@@ -22,6 +22,7 @@ import { 统计起算条件 } from "@/lib/enterprise/stats-start";
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
+import { 重复待办随项目换人 } from "@/lib/enterprise/repeat-todo-owner";
 import { 查完再写 } from "../check-then-write";
 import { 看已删 } from "../enterprise/soft-delete-core";
 import { 看全部, 系统写 } from "../team-scope";
@@ -581,7 +582,7 @@ export async function 卡点随项目换人(
   tx: Prisma.TransactionClient, projectId: string, 原负责人: string, 新负责人: string, 操作人: string = 新负责人, 理由: string = 公海领走接手理由,
 ): Promise<number> {
   if (!企业版() || !原负责人 || !新负责人) return 0;
-  return 看全部(() => 挪认领(tx, { projectId }, 原负责人, 新负责人, 操作人, "takeover", 理由));
+  return 看全部(async () => { await 重复待办随项目换人(tx, projectId, 新负责人); return 挪认领(tx, { projectId }, 原负责人, 新负责人, 操作人, "takeover", 理由); });
 }
 
 /* ───────────── 沟通删了卡点留着（B13） ───────────── */

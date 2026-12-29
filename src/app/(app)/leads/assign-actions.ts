@@ -35,7 +35,8 @@ import { 扫库检测开着, 扫库检测开关key } from "@/lib/enterprise/scan
 import { 恢复过要计数 } from "@/lib/enterprise/restore-count";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 分配方式叫法, 挡分配方式, 选的原因 } from "@/lib/enterprise/dict";
-import { 能自动分配客户, 不是市场话, 市场分配限指定 } from "@/lib/enterprise/cust-auto-assign";
+import { 能自动分配客户, 不是市场话, 不能转话, 市场分配限指定 } from "@/lib/enterprise/cust-auto-assign";
+import { 已经转走话 } from "@/lib/enterprise/already-moved";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 发满额提醒, 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
@@ -1094,9 +1095,10 @@ export async function 客户自动分配(customerId: string, 原因?: string | n
     if (!向.ok) return 向;
     // 按「我」限定着读：看不到的当不在
     const c = await prisma.customer.findFirst({ where: { id: customerId }, select: 看客户字段 });
-    if (!c) return { ok: false, error: 客户看不到话 };
+    if (!c) return { ok: false, error: (await 已经转走话(me, [customerId])) ?? 客户看不到话 };
     const r = await 自动分一位客户(me, org, c, 选.值, 向.线);
-    if (!r.ok) return r;
+    // T-1577：刚从我手里转走的说清楚；批量那条照旧
+    if (!r.ok) return r.error === 不能转话 ? { ok: false, error: (await 已经转走话(me, [c.id])) ?? r.error } : r;
     const { 通知条, ...外 } = r;
     await 分配通知(me, [通知条], true);
     revalidatePath("/customers");

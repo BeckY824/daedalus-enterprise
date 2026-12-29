@@ -46,7 +46,7 @@ import { 列出 as 列出设备, 吊销 as 吊销设备 } from "@/lib/tenant/dev
 import { isEmail } from "@/lib/tenant/accounts";
 import { createSession } from "@/lib/auth";
 import { saveLlmConfig, clearLlmConfig, resolveLlmConfigForTest, testLlm, type ModelOption } from "@/lib/llm";
-import { getBusiness, saveBusiness, mergeBusiness, 企业版锁定, 状态名问题, 阶段名问题, type BusinessConfig } from "@/lib/business";
+import { getBusiness, 合着存业务, mergeBusiness, 企业版锁定, 状态名问题, 阶段名问题, type BusinessConfig } from "@/lib/business";
 import { 是历史创建人账号, 历史创建人话 } from "@/lib/pool";
 import { 判断可用 } from "@/lib/jev/client";
 import { 自动判断开着, 设自动判断 } from "@/lib/jev/settings";
@@ -751,18 +751,20 @@ export async function testLlmSettings(input: { baseUrl: string; model: string; a
 
 /* ---------- 业务配置 ---------- */
 
-export async function saveBusinessSettings(cfg: BusinessConfig) {
+/** 看到的 = 表单打开时那份：别人刚改的项留着，两人改同一项改得不同就不存（T-1594）。值 = 真存下的 */
+export async function saveBusinessSettings(cfg: BusinessConfig, 看到的?: BusinessConfig) {
   const me = await requireAdmin();
   // 企业版先锁住（模版、项目模式、公海天数不认表单的），改了哪几项、补不补来源都按锁过的算
-  const merged = 企业版() ? 企业版锁定(mergeBusiness(cfg)) : mergeBusiness(cfg);
-  const 状态错误 = Object.values(状态名问题(merged))[0];
-  if (状态错误) return { ok: false as const, error: 状态错误 };
-  const 阶段错误 = Object.values(阶段名问题(merged))[0];
-  if (阶段错误) return { ok: false as const, error: 阶段错误 };
-  if (merged.customer.length > 6) return { ok: false as const, error: "核心名词请控制在 6 个字以内，它会出现在表头和按钮上" };
-  if (merged.brief.length > 500) return { ok: false as const, error: "业务简介请控制在 500 字以内" };
-  const before = await getBusiness();
-  await saveBusiness(merged);
+  const 规整 = (x: BusinessConfig) => (企业版() ? 企业版锁定(mergeBusiness(x)) : mergeBusiness(x));
+  const 叫法错 = (x: BusinessConfig): string | null => Object.values(状态名问题(x))[0] ?? Object.values(阶段名问题(x))[0] ?? null;
+  const 我 = 规整(cfg);
+  const 错 = 叫法错(我);
+  if (错) return { ok: false as const, error: 错 };
+  if (我.customer.length > 6) return { ok: false as const, error: "核心名词请控制在 6 个字以内，它会出现在表头和按钮上" };
+  if (我.brief.length > 500) return { ok: false as const, error: "业务简介请控制在 500 字以内" };
+  const 存 = await 合着存业务(我, 看到的 && 规整(看到的), ([k]) => BUSINESS_FIELD_LABELS[k as keyof BusinessConfig] ?? k, 叫法错);
+  if ("error" in 存) return { ok: false as const, error: 存.error };
+  const { 旧: before, 新: merged } = 存;
   const changed = (Object.keys(merged) as (keyof BusinessConfig)[]).filter(
     (k) => JSON.stringify(merged[k]) !== JSON.stringify(before[k]),
   );
@@ -777,7 +779,7 @@ export async function saveBusinessSettings(cfg: BusinessConfig) {
     await recordAudit({ user: me, action: "update", entity: "Customer", entityId: "business", summary: `切到外贸模版：${补了来源} 位${merged.customer}的来源从渠道 / 线索补进了外贸档案` });
   }
   revalidatePath("/", "layout");
-  return { ok: true as const, 补了来源 };
+  return { ok: true as const, 补了来源, ...(看到的 ? { 值: merged } : {}) };
 }
 
 const BUSINESS_FIELD_LABELS: Record<keyof BusinessConfig, string> = {

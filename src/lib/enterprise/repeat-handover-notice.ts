@@ -11,6 +11,7 @@ import { notify } from "./notify";
 import { 稳 } from "./notice-sources";
 import { 通知里的客户名 } from "./notice-mask";
 import { 待确认, 读ids, 离职盖住的客户 } from "./handover-db";
+import { 待我接手链接 } from "./handover-link";
 
 /** 这位现在看不看得到这位客户（同上，按他的身份查一遍；查不成按看不到算） */
 async function 看得到这位客户(userId: string, customerId: string): Promise<boolean> {
@@ -42,7 +43,8 @@ export async function 告诉等确认的接手人(我: { id: string; name: strin
           kind: "重复咨询",
           title: `有新咨询，确认接手后跟进：${叫}`,
           body: `${收 === h.toUserId ? "" : `接手人 ${接手?.name ?? ""} 还没确认；`}录入人：${我.name}；原文找录入人看`,
-          link: 看得到 ? `/customers/${c.id}` : "/customers",
+          // 「确认接手」只在客户列表的交接条里，客户页上没有：接手人看得到客户也送到那里
+          link: 收 === h.toUserId ? 待我接手链接 : 看得到 ? `/customers/${c.id}` : "/customers",
           key: `repeat-handover:${h.id}:${c.id}:${我.id}:${现在.toISOString().slice(0, 10)}:${指纹}`,
         });
       }

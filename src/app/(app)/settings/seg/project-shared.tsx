@@ -28,8 +28,7 @@ export const 含后售注样: CSSProperties = { fontWeight: 400, marginInlineSta
 export const 含后售注 = <span className="muted" style={含后售注样} title="客户名下已有订单阶段或交付结清的项目时，潜客培育显示成后售培育，配置同这一格">· 潜客培育含后售培育</span>;
 
 /**
- * 项目设置的几张卡分在几段里，忙按键在各段之间共用（持有上限、超时回收、节点推进、阶段存的是同一份组织规则，
- * 两段同时存后到的会盖掉先到的）
+ * 项目设置的几张卡分在几段里，忙按键在各段之间共用（持有上限、超时回收、节点推进、阶段存的是同一份组织规则）
  */
 let 忙表: Readonly<Record<string, number>> = {};
 const 听着 = new Set<() => void>();
@@ -51,13 +50,17 @@ export function useProjectCards() {
     记的是这一键还有几个在跑（字典卡几行同时停用 / 启用，不会一个先回来就把别的放开）
   */
   const [忙们, 记一笔] = useSharedBusy();
+  /** 组织规则没存上多半是别人刚改过同一格：也重取一次，点「放弃」才回得到最新值（T-1581）；动过的格各卡自己留着 */
+  const 没成也重取 = (键: string) => { if (键 === "组织规则") router.refresh(); };
 
   const 跑 = async (键: string, f: () => 结果, 成了?: string) => {
     记一笔(键, 1);
     try {
       const r = await f();
-      if (!r.ok) 就地.error(r.error ?? "没改成，请稍后再试");
-      else {
+      if (!r.ok) {
+        就地.error(r.error ?? "没改成，请稍后再试");
+        没成也重取(键);
+      } else {
         if (成了) 就地.success(成了);
         router.refresh();
       }
@@ -80,7 +83,7 @@ export function useProjectCards() {
         const 话 = typeof 成了 === "function" ? 成了(r) : 成了;
         if (话) 就地.success(话);
         router.refresh();
-      }
+      } else 没成也重取(键);
       return r;
     } catch (出错) {
       return { ok: false, error: 动作出错话(出错, "没改成，请稍后再试") };

@@ -5,6 +5,8 @@ import AskFinance from "./finance/AskFinance";
 import { 空显 } from "@/lib/empty-value";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, useTransition, type CSSProperties, type Ref } from "react";
 import { flushSync } from "react-dom";
+import { 定位到模块 } from "./locate-block";
+export { 定位到模块 };
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
@@ -43,23 +45,6 @@ import { 失效带字话, 失效话 } from "@/lib/login-expired";
 const 去处按钮: Record<窗外去处, string> = { 沟通: "新增沟通", 附件: "去项目附件", 回款: "去回款", 线索验证: "打开线索验证", 客户: "去客户页", 建议价: "去参考底价" };
 const 灰字: CSSProperties = { color: "var(--text-muted)", fontSize: "var(--dt-aux, 12px)", overflowWrap: "anywhere" };
 const 满宽: CSSProperties = { width: "100%" };
-
-/** 框外的落点：滚到那块模块（或模块里的一块），收起着的先展开 */
-export function 定位到模块(id: string) {
-  // 等框关掉（解除滚动锁）再滚
-  window.setTimeout(() => {
-    const 块 = document.getElementById(id);
-    if (!块) return;
-    // 落点可能是模块壳自己，也可能是壳里的一块（结算块在「项目金额总览」卡里）：都把收着的那层壳展开
-    const 壳 = 块.closest<HTMLElement>(".proj-fold.is-closed");
-    flushSync(() => 壳?.querySelector<HTMLButtonElement>(":scope > .proj-fold-btn")?.click());
-    const 滚 = () => 块.scrollIntoView({ block: "start", behavior: 滚法() });
-    滚();
-    // 落在壳里面的：展开动画放完再滚一次才落得准（同 开右栏格）
-    const 动画 = 壳 && 壳 !== 块 ? 壳.querySelector(":scope > .ant-card > .ant-card-body")?.getAnimations() ?? [] : [];
-    if (动画.length) void Promise.allSettled(动画.map((x) => x.finished)).then(滚);
-  }, 60);
-}
 
 /**
  * 右栏那一格就地进编辑（缺项小块点过去，T-0467）：格子在收着的卡里、或空行收在「展开没填的」里（OnlyFilled）时先展开——
@@ -218,18 +203,27 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   };
   /*
     关了框再回来靠 ProjectDetail 内存里那份（读草稿 / 留草稿）；刷新、发版后内存没了，打过的字靠本机草稿带回（复盘第 1 类）。
-    只存文字格（成交需求、痛点这类打的字）：下拉、金额、地址这些结构值隔几天再带回不稳，重选一下
+    存文字格和多选（需求类型，T-1597；带回时剔掉现在已经没有的选项）：金额、地址这些结构值隔几天再带回不稳，重选一下
   */
-  const 字们: Record<string, string> = {};
+  const 能存 = (x: unknown): x is string | string[] => typeof x === "string" || (Array.isArray(x) && x.every((y) => typeof y === "string"));
+  const 字们: Record<string, string | string[] | null> = {}, 起始: typeof 字们 = {};
   for (const k of 缺) {
-    const x = 值(k as 必填项);
-    if (typeof x === "string") 字们[k] = x;
+    const [x, 原] = [值(k as 必填项), 初始草稿(k as 必填项, p)];
+    if (能存(x)) 字们[k] = x;
+    if (原 === null || 能存(原)) 起始[k] = 原; // 空着的也要记，不然「清空」清不掉
   }
+  const 剔 = (k: string, x: string | string[]) => {
+    if (typeof x === "string") return x;
+    const 有 = [...(p.画像?.项们.find((y) => y.键 === "productNeeds")?.选项 ?? []), ...(起始[k] ?? [])];
+    const 留 = x.filter((y) => 有.includes(y));
+    return x.length && !留.length ? undefined : 留;
+  };
   const 稿 = useFormDraft({
     键: `完成节点:${p.id}`,
     值: 字们,
+    起始,
     带回: (v) => set草稿((o) => {
-      const 新: 草稿们 = { ...o, ...(Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === "string")) as 草稿们) };
+      const 新: 草稿们 = { ...o, ...(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x === null ? null : 能存(x) ? 剔(k, x) : undefined]).filter(([, x]) => x !== undefined)) as 草稿们) };
       留草稿(新);
       return 新;
     }),
@@ -416,7 +410,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   // 灰按钮要写为什么
   const 灰着话 = !缺.length || !能推进 || 态.能一键完成 ? null
     : 态.窗外们.length ? `${态.窗外们.map(必填叫法).join("、")} 这里填不了，处理完才能完成节点`
-    : 态.没填好.length ? `还没填好：${态.没填好.map(必填叫法).join("、")}`
+    : 态.没填好.length ? `还没填好：${态.没填好.map((k) => (k === "项目所在地" && 草稿是空的(k, 值(k)) ? `${必填叫法(k)}（选到省就行，国外的换国家）` : 必填叫法(k))).join("、")}`
     : null;
 
   return (

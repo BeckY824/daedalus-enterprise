@@ -29,7 +29,7 @@
  *
  * 不是企业版（这个仓库已不部署）按老规矩（账号角色）走，见 老；企业版里 org 传 null 一律拒。org 用 org.ts 的 权限组织() 读。
  */
-import { 开票列表财务, 在财务名单, 可标已开票的人, 财务的 } from "@/lib/project/finance-board/people";
+import { 开票列表财务, 在财务名单, 可标已开票的人, 是可标已开票的人, 财务的 } from "@/lib/project/finance-board/people";
 import { 创建人算市场成员 } from "./creator-market";
 import { 教练范围人们, 教练名单内项目 } from "./coach-scope";
 import { 销售角色们, 是只读角色们, 是兼教练们, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
@@ -567,7 +567,7 @@ export function 能进开票名单(id: string, org: 组织 | null): boolean {
  */
 export function 能标已开票(me: 谁, org: 组织 | null): boolean {
   if (老() || !org || (只读角色(me, org) && !只读的财务(me.id, org)) || 只看的人(org, me.id)) return false;
-  return 是系统管理员(me, org) || (可标已开票的人(org).includes(me.id) && 能进开票名单(me.id, org));
+  return 是系统管理员(me, org) || (是可标已开票的人(org, me.id) && 能进开票名单(me.id, org));
 }
 
 /**

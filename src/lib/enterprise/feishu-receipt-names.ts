@@ -43,13 +43,14 @@ export async function 本人私有客户(我id: string, 客户id: string): Promi
   return !(await 在公海的客户们([客户id]).catch(() => new Set<string>())).has(客户id);
 }
 
-/** 没有模型卡时兜底的一张微信沟通卡（挑客户后写）：内容 = 解出来的原文 */
+/** 没有模型卡时兜底的一张沟通卡（挑客户后写；方式默认微信，人自己打字明说打了电话的是手机通话，T-1576）：内容 = 解出来的原文 */
 export function 兜底卡(
   文: string,
   customerId: string,
   customerName: string,
   projectId?: string,
   收到?: Date,
+  方式: "PHONE" | "WECHAT" = "WECHAT",
 ): Proposal {
   return {
     id: "feishu-fallback",
@@ -57,7 +58,7 @@ export function 兜底卡(
     customerId,
     customerName,
     ...(projectId ? { projectId } : {}),
-    type: "WECHAT",
+    type: 方式,
     title: "",
     content: 文.slice(0, 2000),
     // 隔天才挑客户的记收到消息那天，不记点的那刻（T-1409）

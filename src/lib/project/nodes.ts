@@ -152,10 +152,8 @@ export function 改节点问题(
   if (!字典.跨阶段能退 && 是阶段(项目.phase) && 阶段们.indexOf(到.phase) < 阶段们.indexOf(项目.phase)) {
     return `项目已经进了${项目.phase}阶段，不能退回${到.phase}阶段`;
   }
-  if (节点序号(到, 字典) > 节点序号(项目, 字典) + (停在前阶段(项目, 字典) ? 0 : 1)) {
-    const 下 = 下一步({ phase: 项目.phase, node: 项目.node }, 字典);
-    return 下 ? `进程不能往前跳，只能先推到「${下.node}」` : "进程不能往前跳";
-  }
+  const 越 = 往前跳话(到, 项目, 字典);
+  if (越) return 越;
   const r = 到.result ?? null;
   if (r == null) return null;
   if (!是结局(r) || !结局们of(字典).includes(r)) return `没有「${r}」这个结局`;
@@ -207,6 +205,13 @@ export function 看板列(p: 位置): 看板列 {
   if (是交付(p.result)) return "成功交付";
   if (p.result === "线索流失" || p.result === "丢单") return "没成";
   return 是阶段(p.phase) ? p.phase : "线索";
+}
+
+/** 一次只能往前推一格：跳着推的回一句先推到哪；没跳 = null */
+export function 往前跳话(到: 位置, 项目: 位置, 字典: 阶段字典): string | null {
+  if (节点序号(到, 字典) <= 节点序号(项目, 字典) + (停在前阶段(项目, 字典) ? 0 : 1)) return null;
+  const 下 = 下一步({ phase: 项目.phase, node: 项目.node }, 字典);
+  return 下 ? `进程不能往前跳，只能先推到「${下.node}」` : "进程不能往前跳";
 }
 
 /** 当前节点是前面阶段的（订单停在「签订合同」，T-1375） */

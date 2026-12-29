@@ -387,3 +387,12 @@ describe("本人提成由程序算好、分币种合计（T-1415）", () => {
     expect((await 查(员, { 表, 条件: [...条("定格时间", "不早于", 上月), ...条("更新时间", "不晚于", 上月)] })).data.本人已固定提成).toBeUndefined();
   });
 });
+
+it("底价币：和这张卡写的币种一样就不带，不一样才带出底价自己的币种（T-1620）", async () => {
+  const 改底 = (basePriceCurrency: string | null) => prisma.entCommission.update({ where: { projectId: 项目id }, data: { basePriceCurrency } });
+  for (const [记, 要] of [["CNY", undefined], [null, undefined], ["USD", "USD"]] as const) {
+    await 改底(记);
+    const 看 = (await 卡(老板))!;
+    expect({ 币种: 看.币种, 底价: 看.项目底价, 底价币: 看.底价币 }, String(记)).toEqual({ 币种: "CNY", 底价: 100000, 底价币: 要 });
+  }
+});

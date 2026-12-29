@@ -33,11 +33,11 @@ function 等了几天(起: Date, 现在: Date): number {
 }
 const 晚的 = (...xs: (Date | null)[]) => xs.reduce((a, b) => (b && (!a || b > a) ? b : a), null);
 
-/** 这个项目最近一次「退回重新备货」（shipment-db 记的日志） */
+/** 这个项目最近一次「退回重新备货」（shipment-db 记的日志）。日志普通员工只读得到自己的，放开查、只拿时刻；看不看得到项目在 读发货进度 先判 */
 const 退回时间 = async (projectId: string): Promise<Date | null> =>
-  (await prisma.auditLog.findFirst({
+  (await 看全部(() => prisma.auditLog.findFirst({
     where: { entity: "Project", entityId: projectId, action: "shipment", summary: { contains: "退回重新备货" } }, orderBy: { at: "desc" }, select: { at: true },
-  }))?.at ?? null;
+  })))?.at ?? null;
 
 /** 每个状态停在第几点、在等谁 */
 const 在等: Record<string, [number, string]> = {

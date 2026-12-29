@@ -35,7 +35,7 @@ beforeAll(async () => {
     const 统=(i)=>({关联线索:1234+i,已流失:12,有效线索:199,已判定:200,市场判过:200,市场判合格:199,关联商机:234+i,关联订单:123+i,关联项目:1567+i,累计成交:[{币种:'CNY',合计:12345678+i}],累计成交待核:0,当前投入:[{币种:'CNY',合计:2345678+i}],产出比:5.26,产出比说明:null,累计运营天数:365,线索转商机:{分子:1,分母:40,比例:0.1234},商机转订单:{分子:0,分母:0,比例:null}});
     const 行=(i)=>({id:'c'+i,name:'渠道'+i+'某某跨境直播间合作渠道',phone:null,remark:null,active:true,attr:'公域引流',platform:'平台甲',mainId:'m1',strategies:[],endDate:null,createdAt:'2000-10-01T00:00:00.000Z',updatedAt:'2000-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:i%2?'u2':'me',channelOwnerName:i%2?'李四五':'小王',统计:统(i),客户数:0,投入数:0,项目数:0});
     const rows=Array.from({length:4},(_,i)=>行(i));
-    const 格=(i)=>({线索:1234+i,已判定:200,有效:199,市场判过:200,市场判合格:199,商机:234,订单:123,成交:[{币种:'CNY',合计:12345678}],投入:[{币种:'CNY',合计:2345678}],起线索:1234,起有效:199,起转商机:234});
+    const 格=(i)=>({线索:1234+i,已判定:200,有效:199,市场判过:200,市场判合格:199,商机:234,订单:123,成交:[{币种:'CNY',合计:12345678}],投入:[{币种:'CNY',合计:2345678}],起线索:1234,起有效:199,起转商机:234,起有效转商机:234});
     const 份=()=>Object.fromEntries(rows.map((r,i)=>[r.id,格(i)]));
     const 底数={本月:份(),本季:份(),全部:份(),市场判定开:true};
     const 壳=(x,管)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}><列表默认列Provider value={管||{}}>{x}</列表默认列Provider></我Provider></BusinessProvider></App></ConfigProvider>);

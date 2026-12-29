@@ -24,6 +24,7 @@ import { 外贸项目 } from "./foreign-line";
 import { 两道拦怎么拦 } from "./finance-board/settings";
 import { 两道拦老单 } from "./finance-board/order-age-db";
 import { 告管理员没财务, 发到了, 能看的财务 } from "./finance-board/finance-send";
+import { 到卡, 回款落点, 金额总览落点 } from "./proof-card";
 import { 财务还差, 财务拦话, 财务提醒话, 是首款节点, type 财务步, type 财务数据 } from "./finance-required";
 
 type 项目行 = { id: string; name: string; createdAt: Date | string; ownerId?: string | null; node: string; settleStatus: string | null; settleAmount: number | null; settleCurrency: string | null; contractAmount: number | null; contractCurrency: string | null; invoicedAmount: number | null };
@@ -112,7 +113,7 @@ export async function 拦的话与提醒(db: Pick<Prisma.TransactionClient, "use
       kind: "财务待办",
       title: 只提醒 ? `项目「${p.name}」已过${步}，财务还差：${缺.join("、")}` : `项目「${p.name}」${步 === "首款到账" ? "首款到账" : "交付结清"}在等财务：${缺.join("、")}`,
       body: 只提醒 ? "没有拦，项目已经往下走了，请到项目页补上。" : "这一步要财务处理完才能往下走，请到项目页处理。",
-      link: `/projects/${p.id}`,
+      link: 到卡(p.id, 缺.some((x) => x.includes("回款")) ? 回款落点 : 金额总览落点),
       key: `${只提醒 ? "fin-remind" : "fin-req"}:${p.id}:${步}:${缺.join("|")}`,
       }) ? null : 说(`通知${没发出去话}`);
     },

@@ -12,9 +12,9 @@ import { 财务关着话 } from "./notice-category";
 export { 财务关着话 };
 
 /** 去重键开头：开票、退款、平台到账、取消、发货、底价、没人能办财务的告知 */
-const 板块键头 = ["invoice-ask:", "invoice-ask-return:", "refund-new:", "refund-return:", "plat-pay:", "cancel-todo:", "ship-ask:", "ship-ready-ask:", "ship-admin:", "price-need:", "price-ask:", "price-rate:", "fin-none:"];
-/** 合同变更只收还等人审的两种，结果告知不收 */
-const 合同待 = [":待审:", ":待重审:"];
+const 板块键头 = ["invoice-ask:", "invoice-ask-return:", "invoice-ask-taken:", "refund-new:", "refund-return:", "refund-voided:", "plat-pay:", "cancel-todo:", "cancel-invoice:", "cancel-refund:", "contract-reupload:", "ship-ask:", "ship-ready-ask:", "ship-goods:", "ship-reready:", "ship-admin:", "ship-stop:", "ship-resume:", "price-need:", "price-ask:", "price-rate:", "fin-none:"];
+/** 开头对、中间还要带这几个字的：合同变更只收还等人审的两种；放行后只收告诉岗位「请叫车」的，告诉负责人的结果不收 */
+const 头带字 = [["contract-change:", ":待审:"], ["contract-change:", ":待重审:"], ["ship-verdict:", ":岗"]] as const;
 /** 财务催办（款项到期、催验收、发货临近、等处理）整类 */
 const 催办种类 = "财务提醒";
 
@@ -23,13 +23,13 @@ const 此刻键头 = () => [...板块键头, ...(凭证开着() ? [] : ["pay-con
 export function 关着办不了(r: { dedupeKey: string; kind?: string }): boolean {
   if (财务板块开着()) return false;
   const k = r.dedupeKey;
-  return r.kind === 催办种类 || 此刻键头().some((p) => k.startsWith(p)) || (k.startsWith("contract-change:") && 合同待.some((s) => k.includes(s)));
+  return r.kind === 催办种类 || 此刻键头().some((p) => k.startsWith(p)) || 头带字.some(([头, 字]) => k.startsWith(头) && k.includes(字));
 }
 
 const 条件们 = (): Prisma.EntNoticeWhereInput[] => [
   { kind: 催办种类 },
   ...此刻键头().map((p) => ({ dedupeKey: { startsWith: p } })),
-  ...合同待.map((s) => ({ AND: [{ dedupeKey: { startsWith: "contract-change:" } }, { dedupeKey: { contains: s } }] })),
+  ...头带字.map(([头, 字]) => ({ AND: [{ dedupeKey: { startsWith: 头 } }, { dedupeKey: { contains: 字 } }] })),
 ];
 /** 上面那条判定的查库写法：数未读时排掉 / 单独数出来。板块开着回 null */
 export const 办不了条件 = (们 = 条件们()): Prisma.EntNoticeWhereInput | null => {
@@ -42,6 +42,6 @@ export const 数得进红数 = (): Prisma.EntNoticeWhereInput => { const c = 办
 export function 数得进红数SQL(): { sql: string; 参: string[] } {
   if (财务板块开着()) return { sql: "", 参: [] };
   const 头 = 此刻键头();
-  const 段 = [`"kind" = ?`, ...头.map(() => `"dedupeKey" LIKE ?`), ...合同待.map(() => `"dedupeKey" LIKE ?`)];
-  return { sql: ` AND NOT (${段.join(" OR ")})`, 参: [催办种类, ...头.map((p) => `${p}%`), ...合同待.map((s) => `contract-change:%${s}%`)] };
+  const 段 = [`"kind" = ?`, ...头.map(() => `"dedupeKey" LIKE ?`), ...头带字.map(() => `"dedupeKey" LIKE ?`)];
+  return { sql: ` AND NOT (${段.join(" OR ")})`, 参: [催办种类, ...头.map((p) => `${p}%`), ...头带字.map(([头, 字]) => `${头}%${字}%`)] };
 }

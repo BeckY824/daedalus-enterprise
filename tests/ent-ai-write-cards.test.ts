@@ -181,9 +181,16 @@ describe("推进节点 / 定结局", () => {
   });
 
   it("跨阶段推（线索→商机、商机→订单）卡上带「进了 X 就退不回 Y」；同阶段、定结局不带", async () => {
+    // 还没走到线索最后一步就直接跳商机：越级，点了确认也必被拒，不出卡（T-1516）
+    const 原 = (await prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { node: true } })).node;
+    const 越 = await 出("propose_project_node", { project: "云帆一期", 目标: "痛点挖掘", reason: "人说聊到痛点了" });
+    expect(越.卡).toBeUndefined();
+    expect((越.r.data as { error: string }).error).toBeTruthy();
+    await prisma.project.update({ where: { id: 项目id }, data: { node: 字典of(true).节点们.线索.at(-1)! } });
     const 跨 = await 出("propose_project_node", { project: "云帆一期", 目标: "痛点挖掘", reason: "人说聊到痛点了" });
     expect(跨.卡).toMatchObject({ kind: "project_node", 到: { phase: "商机", node: "痛点挖掘" }, 从阶段: "线索" });
     expect(跨阶段提醒(跨.卡!)).toBe("进了商机就退不回线索");
+    await prisma.project.update({ where: { id: 项目id }, data: { node: 原 } });
     const 同 = await 出("propose_project_node", { project: "云帆一期", 目标: "下一步", reason: "往前推" });
     expect(同.卡).toMatchObject({ 到: { phase: "线索" } });
     expect(跨阶段提醒(同.卡!)).toBeNull();
@@ -238,7 +245,8 @@ describe("推进节点 / 定结局", () => {
   });
 
   it("目标 和 target 都给：以 目标 为准；两个都没有照旧报 目标 必填", async () => {
-    const { 卡 } = await 出("propose_project_node", { project: "云帆一期", 目标: "痛点挖掘", target: "下一步", reason: "往前推" });
+    await prisma.project.update({ where: { id: 项目id }, data: { node: 字典of(true).节点们.线索.at(-1)! } });
+    const { 卡 } = await 出("propose_project_node", { project: "云帆一期", 目标: "痛点挖掘", target: "终止", reason: "往前推" });
     expect(卡).toMatchObject({ 到: { phase: "商机", node: "痛点挖掘" } });
     const 空 = await 出("propose_project_node", { project: "云帆一期", reason: "往前推" });
     expect(空.卡).toBeUndefined();
@@ -518,6 +526,47 @@ describe("沟通 + 卡点：客户没有联系人（T-0727）", () => {
       const 组 = await 出("propose_project_followup", 记(今), 丙);
       expect(组.卡).toMatchObject({ 组员记: true });
       expect(JSON.stringify(组.r)).not.toContain("让人补");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("晚上建线索只说「今天」没说几点：下一步时间空着让人补；别的钟点、明天、没提的照旧；过点确认不清掉（T-1529）", async () => {
+    const 今 = 北京日期(), 明 = 北京日期(1);
+    const 话 = "08:30 今天已经过了";
+    const 记 = (nextAt?: string) => ({ name: "编造公司", reason: "人说的", ...(nextAt ? { nextAt } : {}) });
+    const 建 = { 只用项目: true, 要下一步: false };
+    const 缺时间 = (卡: unknown, b = 建) => missingFields(卡 as Proposal, undefined, b).includes("下一步时间");
+    const 重收 = (卡: unknown) => { const r = buildProposal("x", "add_lead", { id: "", name: "" }, 卡 as Record<string, unknown>, DEFAULT_BUSINESS); if (!r.ok) throw new Error(r.error); return r.proposal; };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(北京时刻(`${今} 23:20`));
+      for (const t of [今, `${今} 08:30`, `${今}T08:30:00`]) {
+        const { r, 卡 } = await 出("propose_lead", 记(t), 乙);
+        expect(卡).toMatchObject({ 要时间: true });
+        expect((卡 as { nextAt?: string }).nextAt).toBeUndefined();
+        expect(JSON.stringify(r)).toContain(话);
+        expect(缺时间(卡)).toBe(true);
+        expect(缺时间(卡, { ...建, 要下一步: true })).toBe(true);
+        expect(缺时间(重收(卡))).toBe(true);
+        expect(重收({ ...卡, nextAt: `${明} 09:00` })).toMatchObject({ nextAt: `${明} 09:00` });
+        expect(缺时间({ ...卡, nextAt: `${明} 09:00` })).toBe(false);
+        expect(missingFields(卡 as Proposal)).not.toContain("下一步时间"); // 卡上不摆这格
+      }
+      for (const [t, 得] of [[`${今} 10:00`, `${今} 10:00`], [明, `${明} 08:30`]]) {
+        const { r, 卡 } = await 出("propose_lead", 记(t), 乙);
+        expect(卡).toMatchObject({ nextAt: 得 });
+        expect(JSON.stringify(r)).not.toContain(话);
+      }
+      const 没提 = await 出("propose_lead", 记(), 乙);
+      expect(没提.卡).not.toHaveProperty("要时间");
+      expect(JSON.stringify(没提.r)).not.toContain(话);
+      expect(缺时间(没提.卡)).toBe(false);
+      vi.setSystemTime(北京时刻(`${今} 08:29`));
+      const 早 = (await 出("propose_lead", 记(今), 乙)).卡;
+      expect(早).toMatchObject({ nextAt: `${今} 08:30` });
+      vi.setSystemTime(北京时刻(`${今} 08:31`));
+      expect(重收(早)).toMatchObject({ nextAt: `${今} 08:30` });
     } finally {
       vi.useRealTimers();
     }

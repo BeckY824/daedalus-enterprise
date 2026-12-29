@@ -174,6 +174,28 @@ describe("X³ 项目卡记沟通", () => {
     expect(r).toMatchObject({ ok: true });
     expect(await 沟通们()).toMatchObject([{ contactId: 乙 }]);
   });
+  it("卡上带的联系人出卡后被删：还有别人就让人重选（剩一位、项目另设了别人也不替人换），一位不剩记成进程；卡上和确认一个口径（T-1583）", async () => {
+    const 甲 = await 联系人("王一"), 乙 = await 联系人("李二"), 丙 = await 联系人("赵三");
+    const p = await raw.project.create({ data: { name: "丙项目", customerId: 客户, ownerId: 负责人, creatorId: 负责人, phase: "商机", node: "明确需求", contactId: 乙 } });
+    const 删 = (id: string) => raw.contact.update({ where: { id }, data: { deletedAt: new Date(基) } });
+    const 卡上 = (选 = 甲) => 作为(() => 读联系人闸("", "PHONE", 选, p.id, true));
+    const 确认 = (选 = 甲, 补: Record<string, unknown> = {}) => 作为(() => applyProposal({ id: `c${++序}`, kind: "project_followup", customerId: 客户, customerName: "QA-甲公司", targetId: p.id, targetName: "丙项目", type: "PHONE", contactId: 选, content: 话(), 下一步: "周内回价", 下一步时间: `${很远} 09:00`, reason: "r", ...补 } as never));
+    await 删(甲);
+    expect(await 卡上()).toMatchObject({ ok: false, 缺联系人: { 联系人们: [{ id: 乙 }, { id: 丙 }] } });
+    expect(await 确认()).toMatchObject({ ok: false, error: expect.stringContaining("重新选一位") });
+    expect(await 确认(甲, { 售后回访: true })).toMatchObject({ ok: false, error: expect.stringContaining("重新选一位") });
+    await 删(丙);
+    expect(await 卡上()).toMatchObject({ ok: false, 缺联系人: { 联系人们: [{ id: 乙 }] } });
+    expect(await 确认()).toMatchObject({ ok: false });
+    expect(await 沟通们()).toHaveLength(0);
+    expect(await 卡上(乙)).toMatchObject({ ok: true, contactId: 乙 });
+    expect(await 确认(乙)).toMatchObject({ ok: true });
+    expect(await 沟通们()).toMatchObject([{ contactId: 乙 }]);
+    await 删(乙);
+    expect(await 卡上()).toMatchObject({ ok: false, 缺联系人: { 联系人们: [] } });
+    expect(await 确认()).toMatchObject({ ok: true, 提示: expect.stringContaining(记成进程提示) });
+    expect(await 沟通们()).toHaveLength(1);
+  });
 });
 
 describe("线索转项目首条", () => {

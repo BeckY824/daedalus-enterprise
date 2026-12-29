@@ -32,7 +32,7 @@ export default function EditPermCard({ ctx }: { ctx: OrgCtx }) {
   };
   // 存成了：交出去的就是新底；途中又改了的草稿改挂到新底上，仍算没保存
   const 存草 = async () => {
-    const r = await 存("改权限", () => 设改权限(改权限));
+    const r = await 存("改权限", () => 设改权限(改权限, 底));
     if (r.ok) {
       记存(改权限);
       set权限草稿((x) => (x && x.表 !== 改权限 ? { ...x, 基于: JSON.stringify(改权限) } : null));

@@ -272,3 +272,16 @@ describe("企业版推进 / 终止（P2）", () => {
     });
   });
 });
+
+describe("认目标：越级的不出卡（T-1516）", () => {
+  it("潜客培育直接说痛点挖掘：回先推到线索验证；推一格、往回退照旧", () => {
+    const 在 = { phase: "线索", node: "潜客培育", result: null };
+    expect(认目标("痛点挖掘", 在, 企业版字典)).toEqual({ ok: false, error: "进程不能往前跳，只能先推到「线索验证」" });
+    expect(认目标("线索验证", 在, 企业版字典)).toMatchObject({ ok: true });
+    // 按出口说的也一样：线索最后一个进程才能「已转商机」
+    const 出口 = 企业版字典.出口们.线索.find((o) => !o.结局)!.叫法;
+    expect(认目标(出口, 在, 企业版字典)).toMatchObject({ ok: false, error: "进程不能往前跳，只能先推到「线索验证」" });
+    expect(认目标(出口, { phase: "线索", node: 企业版字典.节点们.线索.at(-1)!, result: null }, 企业版字典)).toMatchObject({ ok: true, 到: { phase: "商机" } });
+    expect(认目标("潜客培育", { phase: "线索", node: "线索验证", result: null }, 企业版字典)).toMatchObject({ ok: true });
+  });
+});

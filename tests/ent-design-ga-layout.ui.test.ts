@@ -22,7 +22,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
 
 let browser: Browser, 包: string;
-type 参 = { attr?: string; quick?: string; keyword?: string; 空?: boolean; 库里有?: boolean; 持有?: { 有: number; 上限: number } | null; 截断?: boolean; 只读?: boolean };
+type 参 = { attr?: string; quick?: string; keyword?: string; 空?: boolean; 入池老?: boolean; 库里有?: boolean; 持有?: { 有: number; 上限: number } | null; 截断?: boolean; 只读?: boolean };
 
 beforeAll(async () => {
   const plugin: Plugin = { name: "design-ga", setup(b) {
@@ -51,7 +51,7 @@ beforeAll(async () => {
     const 快捷数={超时回收:31234,首次退回:12000,二次退回:300,三次退回:20,多次退回:9,无效客户:2949};
     let root;
     window.__render=(o={})=>{root=root||createRoot(document.getElementById('root'));root.render(<ConfigProvider theme={themeConfig}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><TruncTip/>
-      <Pool 行={o.空?[]:行} 总数={o.空?0:67093} 当前页={1} pageSize={20} 快捷数={快捷数} 属性数={{全部:67093,线索池:54341,商机池:12719,订单池:33,客户池:0}} 截断={!!o.截断} 库里有={o.库里有??true}
+      <Pool 行={o.空?[]:o.入池老?行.map(r=>({...r,入池时间:行.find(x=>x.id==="c1").最后跟进})):行} 总数={o.空?0:67093} 当前页={1} pageSize={20} 快捷数={快捷数} 属性数={{全部:67093,线索池:54341,商机池:12719,订单池:33,客户池:0}} 截断={!!o.截断} 库里有={o.库里有??true}
         filters={{keyword:o.keyword??'',attr:o.attr??'',quick:o.quick??'',sort:''}} 渠道筛选项={[]} 能标无效={!o.只读} 能恢复={!o.只读} 能分配={!o.只读} 只读={!!o.只读}
         users={[{id:'u1',name:'李想',email:'a'},{id:'u2',name:'周宁',email:'b'}]} 持有={o.持有===undefined?{有:9,上限:10}:o.持有}/>
     </BusinessProvider></App></ConfigProvider>);};
@@ -260,6 +260,23 @@ it("G3 / D15：1366 跨年最后跟进写全「2025 年 10 月 26 日」不截�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("T-1630：这一页入池时间都跨年时，1280 / 1366 / 1440 两列时间并成一列两行，年份写全不截、不横滚", async () => {
+  for (const w of [1024, 1280, 1366, 1440]) {
+    const { page, errors } = await 开(w, { 入池老: true });
+    try {
+      const 头 = (await page.locator("thead th").allInnerTexts()).map((x) => x.trim());
+      expect(头).toContain("入池 / 跟进"); expect(头).not.toContain("入池时间"); if (w > 1024) expect(头).toContain("当前进程");
+      const 格 = page.locator("tr[data-row-key='c1'] td.dl-col-时间");
+      expect((await 格.innerText()).split("\n").map((x) => x.trim())).toEqual(["2025 年 10 月 26 日", "2025 年 10 月 26 日"]);
+      // 右对齐的字往左溢出时 scrollWidth 看不出来，量字自己的左缘
+      const 余 = await 格.evaluate((el) => { const g = document.createRange(); g.selectNodeContents(el); return Math.round(g.getBoundingClientRect().left - el.getBoundingClientRect().left); });
+      expect(余, `宽 ${w} 左边还剩几像素`).toBeGreaterThanOrEqual(0);
+      expect(await page.locator(".ant-table-content, .ant-table-body").first().evaluate((el) => el.scrollWidth - el.clientWidth), `宽 ${w} 不横滚`).toBeLessThanOrEqual(1);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+}, 60_000);
 
 it("G3 / G-新4：1024 不摆「当前进程」，两列时间并成一列两行（跨年也不截），「入池原因」整列在表里看得见、不被钉住的操作列盖", async () => {
   const { page, errors } = await 开(1024);

@@ -2,6 +2,7 @@
  * 退款单的后半程（T-1074）：撤销回款确认时怎么办、确认、作废、撤销确认。建单在 stage-db.ts 的 退多收。
  * 确认只减实收、不动应收，原到账行不改；日志和给负责人的通知不写金额。总开关关着全部拒。
  */
+import { 到卡, 退款卡落点 } from "@/lib/project/proof-card";
 import { 金额改过话, type 看到的钱 } from "./states";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -15,12 +16,14 @@ import { notify } from "@/lib/enterprise/notify";
 import { 财务名单们 } from "../finance-required-db";
 import { 财务收件 } from "./finance-send";
 import { 财务板块开着 } from "./switch";
+import { 打得开的 } from "./visible";
 import { 按单办, 看不到项目话, 公海话 } from "./write";
 import { 老单吗, 重冲付款阶段 } from "./stage-db";
 import { 读能退, 缺话 } from "./stage-view-db";
 import { 原到账编号 } from "./money";
 import { 退款办结, 退款恢复 } from "@/lib/enterprise/notice-settle";
-import { 发项目通知, 停用话 } from "./owner-notify";
+import { 发项目通知 } from "./owner-notify";
+import { 告诉收到过的人 } from "./told-correction";
 import { 取消后对一下 } from "./cancel-tell";
 
 export const 退款话 = {
@@ -124,7 +127,7 @@ async function 发(收: () => Promise<(string | null)[]>, n: Parameters<typeof n
 export async function 通知作废(projectId: string, ids: readonly string[], 事: "撤销回款确认" | "结算确认" | "撤销结算" = "撤销回款确认"): Promise<void> {
   const org = await 权限组织();
   await 发(async () => 财务收件(org, (await 财务名单们(prisma, org)).map((u) => u.id), projectId), {
-    kind: "财务待办", title: "有待确认退款单被作废", body: `${事}后多收不够，退款单 ${ids.join("、")} ${事 === "撤销结算" ? "是作废状态" : "已作废"}，还要退的按现在的数重新登记。`, link: `/projects/${projectId}`, key: `refund-void:${事 === "撤销结算" ? "撤结:" : ""}${ids.join(",")}`,
+    kind: "财务待办", title: "有待确认退款单被作废", body: `${事}后多收不够，退款单 ${ids.join("、")} ${事 === "撤销结算" ? "是作废状态" : "已作废"}，还要退的按现在的数重新登记。`, link: 到卡(projectId, 退款卡落点), key: `refund-void:${事 === "撤销结算" ? "撤结:" : ""}${ids.join(",")}`,
   });
 }
 
@@ -170,7 +173,7 @@ export async function 确认退款(me: 退款操作人, refundId: string, 现在
     await 退款办结(单号);
     await 重冲付款阶段(me, r.projectId);
     await 取消后对一下(r.projectId, 现在);
-    await 发项目通知({ id: r.projectId, ownerId: 负责人 }, [负责人], { kind: "财务待办", title: (await 停用话(负责人)) ? `项目「${项目名}」有一笔退款已确认` : "你负责的项目有一笔退款已确认", body: "请到项目页查看。", link: `/projects/${r.projectId}`, key: `refund-confirm:${单号}:${现在.getTime()}` });
+    await 发项目通知({ id: r.projectId, ownerId: 负责人 }, [负责人], { kind: "财务待办", title: `项目「${项目名}」有一笔退款已确认`, body: "请到项目页查看。", link: 到卡(r.projectId, 退款卡落点), key: `refund-confirm:${单号}:${现在.getTime()}` });
   }
   return r;
 }
@@ -180,29 +183,42 @@ const 理原因 = (x: unknown): string | null => { const s = typeof x === "strin
 /** 作废待确认的退款单：财务和系统管理员 */
 export async function 作废退款单(me: 退款操作人, refundId: string, 原因: unknown, 现在: Date = new Date()): Promise<结果> {
   const 说 = 理原因(原因);
+  let 登记人 = "", 项目名 = "";
   const r = await 办(me, refundId, (org) => 能办("财务", me, org), 退款话.只财务作废, async (tx, 单, p) => {
+    登记人 = 单.byUserId; 项目名 = p.name;
     if (!说) return 退款话.要原因;
     if ((await tx.entRefund.updateMany({ where: { id: 单.id, projectId: p.id, status: "待确认" }, data: { status: "已撤回", returnReason: 说 } })).count !== 1) return 退款话.处理过;
     await 记日志(tx, me, "refund-void", p, "作废了一张待确认退款单", { 退款单: 单.id, 原因: 说 }, 现在);
     return null;
   });
-  if (r.ok) { await 退款办结(String(refundId)); await 取消后对一下(r.projectId, 现在); }
+  if (r.ok) {
+    await 退款办结(String(refundId));
+    await 取消后对一下(r.projectId, 现在);
+    // 和退回一样告诉登记的人（T-1626）；已经打不开这个项目的不带项目名和原因
+    const 登 = 登记人 !== me.id ? await prisma.user.findFirst({ where: { id: 登记人, active: true }, select: { id: true, name: true, role: true } }) : null;
+    const 带名 = !!登 && (await 打得开的(await 权限组织(), [登], r.projectId)).length > 0;
+    if (登) await 发(async () => [登.id], { kind: "财务待办", title: 带名 ? `项目「${项目名}」你登记的退款被财务作废` : "你登记的退款被财务作废", body: 带名 ? `原因：${说}。还要退的请重新登记。` : "这个项目现在由别人负责。", link: 带名 ? 到卡(r.projectId, 退款卡落点) : null, key: `refund-voided:${String(refundId)}` });
+  }
   return r;
 }
 
 /** 撤销退款确认：同撤销回款确认，只有系统管理员、原因必填；回到待确认 */
 export async function 撤销退款确认(me: 退款操作人, refundId: string, 原因: unknown, 现在: Date = new Date()): Promise<结果> {
   const 说 = 理原因(原因);
+  let 原确认 = 0, 项目名 = "";
   const r = await 办(me, refundId, (org) => 能撤销结算确认(me, org), 退款话.只管理员撤, async (tx, 单, p) => {
     if (!说) return 退款话.要原因;
     const 赢 = await tx.entRefund.updateMany({ where: { id: 单.id, projectId: p.id, status: "已确认" }, data: { status: "待确认", confirmedById: null, confirmedAt: null } });
     if (赢.count !== 1) return 退款话.没确认;
     await 记日志(tx, me, "refund-revoke", p, "撤销了一笔退款确认", { 退款单: 单.id, 原因: 说, 改前: { 确认人: 单.confirmedById, 确认时刻: 单.confirmedAt?.toISOString() ?? null } }, 现在);
+    原确认 = 单.confirmedAt?.getTime() ?? 0; 项目名 = p.name;
     return null;
   });
   if (r.ok) {
     await 退款恢复([String(refundId)]);
     await 重冲付款阶段(me, r.projectId);
+    // 告诉过「已确认」的人再告诉一声（T-1545）；键带确认那一刻，再确认、再撤各算各的
+    await 告诉收到过的人(`refund-confirm:${String(refundId)}:${原确认}`, r.projectId, me.id, { kind: "财务待办", title: `项目「${项目名}」有一笔退款的确认被撤销了`, body: `原因：${说}。这笔退款回到待财务确认，请到项目页查看。`, link: 到卡(r.projectId, 退款卡落点), key: `refund-unconfirm:${String(refundId)}:${原确认}` });
   }
   return r;
 }

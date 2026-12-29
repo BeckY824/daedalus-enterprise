@@ -3,6 +3,7 @@ import { 时段of } from "./assign-slot";
 import { 刷新公司自定日 } from "./cn-workday";
 import { 接收现在 } from "./receive-clock";
 import { 企业版 } from "./switch";
+import { 看全部 } from "@/lib/team-scope";
 import { 退回补位 } from "./invalid-makeup";
 import { 出公海前的入池时刻 } from "./pool-way";
 import { 本月已分, 配额of, 满了, 月份 } from "@/lib/enterprise/lead-assign";
@@ -18,12 +19,13 @@ export async function 恢复过要计数(db: Pick<Prisma.TransactionClient, "cus
   const 池 = await db.customerPool.findUnique({ where: { customerId }, select: { at: true } });
   if (!池) return false;
   // 不写 entity: "Customer"（这种动作只有客户行）：写了 SQLite 就改走 entity 索引、翻全部客户日志，不走 AuditLog_pool_restore_at_idx（T-0969）
-  const n = await db.auditLog.count({
+  // 恢复多半是别人（管理员）做的，普通员工读不到别人的日志：放开查，只回算不算（T-1531）
+  const n = await 看全部(() => db.auditLog.count({
     where: {
       action: "pool-restore", at: { gte: 池.at },
       OR: [{ entityId: customerId }, { detail: { contains: customerId } }],
     },
-  });
+  }));
   return n > 0;
 }
 

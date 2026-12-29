@@ -16,6 +16,8 @@ import { 读合同付足, type 付足 } from "./contract-paid";
 import { 读可退 } from "./stage-view-db";
 import { 是减款, 已取消项目 } from "./refund-new";
 import { 能核取消 } from "./cancel-pending";
+import { 发票超留下 } from "./cancel-tell";
+import { 凭证开着 } from "@/lib/project/proof-switch";
 import type { Prisma } from "@/generated/prisma";
 
 export type 退款条 = {
@@ -34,7 +36,7 @@ export type 退款卡数据 = {
   /** 按币种：这些钱里合同已付足的部分（不是客户多付） */
   合同付足?: Record<string, 付足>;
   变更们: { id: string; 名: string }[];
-  取消: null | { 丢单?: true; 已核: boolean; 留下: number | null; 币: string; 能确认: boolean; 能改: boolean };
+  取消: null | { 丢单?: true; 已核: boolean; 留下: number | null; 币: string; 能确认: boolean; 能改: boolean; /** 发票比留下的多：几张没作废；能去 = 页上有发票卡 */ 票?: { 张: number; 能去: boolean } };
 };
 
 export async function 读退款卡(me: SessionUser, projectId: string): Promise<退款卡数据 | null> {
@@ -85,6 +87,10 @@ export async function 读退款卡(me: SessionUser, projectId: string): Promise<
       币: (已核 ? f!.cancelKeepCurrency : 行?.length === 1 ? 行[0].币种 : null) || 合同格币种(p) || 默认币种,
       能确认: !已核 && 财 && !公海, 能改: 已核 && 财 && !公海,
     };
+    if (已核) {
+      const { 张 } = 发票超留下(p, f, await prisma.entProjectInvoice.findMany({ where: { projectId, voidedAt: null }, select: { currency: true, amount: true } }));
+      if (张) 取消.票 = { 张, 能去: 凭证开着() };
+    }
   }
   return { 退款们, 能登记: 能登记 && !取消?.能确认, 可退, ...(Object.keys(合同付足).length ? { 合同付足 } : {}), 缺: 可?.缺 ?? null, 变更们, 取消 };
 }

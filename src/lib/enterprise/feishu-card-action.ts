@@ -231,7 +231,7 @@ async function 核变动(点: 回调, 抢: 抢到, 我: SessionUser, 现在: num
   const 去附件们 = 态.附.filter((a) => a.附件id && 列内.has(键of(a.类, a.序号)) && !勾实.has(键of(a.类, a.序号))).map((a) => ({ 序号: a.序号, 类: a.类, 名: a.名, 附件id: a.附件id! }));
   const 去文字 = 键们.includes("text") && !勾.has("text");
   if (!去附件们.length && !去文字) return { 无变化: true };
-  const 要重出 = 去文字 || 去附件们.some((a) => a.类 === "图片" && !!态.附.find((x) => x.序号 === a.序号)?.识出);
+  const 要重出 = 去文字 || !!态.条 && 去附件们.some((a) => a.类 === "图片" && !!态.附.find((x) => x.序号 === a.序号)?.识出);
   // 先全部核过再动：删附件的权限 / 时限、改内容的权限 / 时限
   for (const a of 去附件们) {
     const 挡 = await (依赖.能删附件 ?? 真能删附件)(a.附件id, f.id);

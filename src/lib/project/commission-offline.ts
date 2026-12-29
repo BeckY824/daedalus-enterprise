@@ -37,6 +37,7 @@ type 结果 = { ok: true; 变了: boolean; customerId?: string } | { ok: false; 
 
 export const 线下结清动作 = "commission-offline";
 export const 撤销线下结清动作 = "commission-offline-undo";
+import { 到卡, 提成落点 } from "./proof-card";
 import { 只有系统管理员能标话, 只有财务能判话 } from "./commission-offline-words";
 export { 线下结清文案, 只有系统管理员能标话, 待判定文案, 只有财务能判话 } from "./commission-offline-words";
 export const 判待判定线下动作 = "commission-pending-offline";
@@ -97,7 +98,7 @@ export async function 待判定结清提醒(p: { id: string; name: string; owner
       kind: "提成待判定",
       title: `项目「${p.name}」已交付结清，请确认提成是线下已结清还是系统算`,
       body: "这个老订单当时标了「提成待判定」，现在结清了：请在项目的提成卡上选「线下已结清」或「系统算」。",
-      link: `/projects/${p.id}`,
+      link: 到卡(p.id, 提成落点),
       // 按项目 id + 这次打待判定的时刻去重：同一次标记下退回再结清只发一条；重新打标 / 合并带来新的待判定会再提醒
       key: `commission-pending:${p.id}:${p.pendingAt.getTime()}`,
     });

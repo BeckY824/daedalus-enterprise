@@ -61,7 +61,8 @@ const 桩: Plugin = { name: "t0699joint", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){}});export const usePathname=()=>'/x';export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   // 过桥只能传 JSON：费用那张 Map 拆成数组传，到这边再拼回来
-  stub(/commission-formula-actions$/, "export const 存提成公式=x=>window.__存真(x);export const 读公式试算=async(id,f)=>{const r=await window.__试真(id,f);return r.ok?{...r,项目们:r.项目们.map(p=>({...p,取值:{...p.取值,费用:new Map(p.取值.费用)}}))}:r};");
+  stub(/^@\/components\/NavProgress$/, "export const LinkPending=()=>null;");
+  stub(/commission-formula-actions$/, "export const 公式没固定名单=async id=>{(window.__查名单??=[]).push(id);return window.__名单??{ok:true,单:null}};export const 存提成公式=x=>window.__存真(x);export const 读公式试算=async(id,f)=>{const r=await window.__试真(id,f);return r.ok?{...r,项目们:r.项目们.map(p=>({...p,取值:{...p.取值,费用:new Map(p.取值.费用)}}))}:r};");
   stub(/commission-actions$/, "const f=async()=>({ok:true});export const 改按人提成比例=f,存项目底价=f,存提成分配=f,更正实际提成=f;");
   stub(/(^|\/)\.\.\/actions$/, "const f=async()=>({ok:true});export const 标项目提成已线下结清=f,判项目提成待判定=f;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

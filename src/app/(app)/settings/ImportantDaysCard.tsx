@@ -23,24 +23,25 @@ function DaysInput({ 念, 值, disabled, 改 }: { 念: string; 值: number; disa
 
 export default function ImportantDaysCard() {
   const [现状, set现状] = useState<重要日子现状 | null>(null);
-  const [草稿, set草稿] = useState<重要日子设置 | null>(null);
+  // 看 = 动手改时页面上的样子，存的时候带上，别人刚改的不盖掉（T-1594）
+  const [草稿, set草稿] = useState<{ 看: 重要日子设置; 表: 重要日子设置 } | null>(null);
   const 看别人 = useViewAs();
   const 取 = () => 读重要日子().then((x) => set现状(x?.ok && x.设置 ? x : null), () => set现状(null));
   useEffect(() => {
     void 取();
   }, []);
   if (!现状) return null;
-  const 设 = 草稿 ?? 现状.设置;
+  const 设 = 草稿?.表 ?? 现状.设置, 看到的 = 草稿?.看 ?? 现状.设置;
   const 能改 = 现状.能改 && !看别人;
-  const 改了 = !!草稿 && JSON.stringify(草稿) !== JSON.stringify(现状.设置);
-  const 改 = (x: Partial<重要日子设置>) => set草稿({ ...设, ...x });
+  const 改了 = !!草稿 && JSON.stringify(草稿.表) !== JSON.stringify(看到的);
+  const 改 = (x: Partial<重要日子设置>) => set草稿({ 看: 看到的, 表: { ...设, ...x } });
   const 改日 = (i: number, x: Partial<重要日子设置["自定义"][number]>) => 改({ 自定义: 设.自定义.map((c, j) => (j === i ? { ...c, ...x } : c)) });
   const 存 = async () => {
     try {
-      const r = await 存重要日子(设);
+      const r = await 存重要日子(设, 看到的);
       if (!r.ok) return r;
       await 取();
-      set草稿(null);
+      set草稿((x) => (x === 草稿 || !x ? null : { ...x, 看: 设 })); // 存的途中又改了的留着
       return r;
     } catch (e) {
       return { ok: false as const, error: 动作出错话(e, "没存成，请再试一次") };

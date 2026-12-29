@@ -298,7 +298,7 @@ describe("离职交接的几句提示", () => {
 
     const h = await 交(a.id, 接手);
     当(接手);
-    expect(await 拒收交接(h)).toMatchObject({ ok: true });
+    expect(await 拒收交接(h, "手上客户太多")).toMatchObject({ ok: true });
     卡 = await 看();
     expect(卡.拒收过).toEqual(["taker"]);
     const 行 = 卡.客户.find((c) => c.id === a.id)!;

@@ -73,7 +73,7 @@ it("主渠道表有「分类」列，排在主渠道后面；独立站=自有阵
   } finally { await page.close(); }
 });
 
-it("分类只显示：编辑弹窗里没有分类；编辑、拨开关存回去时原分类照带", async () => {
+it("分类只显示：编辑弹窗里没有分类；编辑、拨开关不交分类，库里原来的留着（T-1595）", async () => {
   const { page, errors } = await open();
   try {
     await 行格(page, "独立站").last().getByRole("button", { name: "编辑" }).click();
@@ -84,7 +84,7 @@ it("分类只显示：编辑弹窗里没有分类；编辑、拨开关存回去�
     await page.getByRole("switch", { name: "公司资源 支持自拓" }).click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __存?: unknown[] }).__存?.length ?? 0)).toBe(2);
     const 存 = await page.evaluate(() => (window as unknown as { __存: { id: string; category: string | null }[] }).__存);
-    expect(存.map((x) => [x.id, x.category])).toEqual([["m1", "自有阵地"], ["m2", "转介绍"]]);
+    expect(存.map((x) => [x.id, x.category])).toEqual([["m1", undefined], ["m2", undefined]]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

@@ -81,12 +81,12 @@ function 读凭证们(v: unknown): Record<string, string> {
 }
 
 const 撤恢复分钟 = 10;
-/** 原因手写开着时，「恢复」后点「撤销」不再问原因：这位客户最近一次标 / 恢复就是本人刚做的恢复才算；沿用恢复前那句原因 */
+/** 原因手写开着时，「恢复」后点「撤销」不再问原因：这位客户最近一次标 / 恢复就是本人刚做的恢复才算；沿用恢复前那句原因。别人标 / 恢复的也要数进来，放开查（T-1531） */
 async function 刚恢复的(userId: string, 客户: string): Promise<{ 原文: string | null } | null> {
-  const 近 = await prisma.auditLog.findFirst({ where: { action: { in: ["pool-restore", "pool-invalid"] }, entity: "Customer", entityId: 客户 }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { action: true, userId: true, at: true } });
+  const 近 = await 看全部(() => prisma.auditLog.findFirst({ where: { action: { in: ["pool-restore", "pool-invalid"] }, entity: "Customer", entityId: 客户 }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { action: true, userId: true, at: true } }));
   if (近?.action !== "pool-restore" || 近.userId !== userId || Date.now() - 近.at.getTime() > 撤恢复分钟 * 60_000) return null;
   const 号 = 公海标号(客户);
-  return { 原文: (await 来源登记.判无效!.读(prisma, [号])).get(号)?.原文 ?? null };
+  return { 原文: (await 看全部(() => 来源登记.判无效!.读(prisma, [号]))).get(号)?.原文 ?? null };
 }
 
 /**

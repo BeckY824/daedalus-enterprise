@@ -121,6 +121,16 @@ describe.each([["客户在公海", true, false, 码], ["都不在公海", false,
       expect(await 看(教练)).toBe(码文);
     }
   });
+  it("飞书的聊天原文.txt：和会议纪要原文同一把尺，教练看到的号码打码，负责人看原文；别的聊天记录文件照旧", async () => {
+    const { f } = await 造(false);
+    const 挂 = async (name: string) => { const a = await 存附件(prisma, { 挂在: { followUpId: f.id }, name, mime: "application/octet-stream", 字节: new TextEncoder().encode(文), userId: 负责, tag: "聊天记录" }); 存的.push(a.id); return a.id; };
+    const 原 = await 挂("聊天原文.txt"), 别 = await 挂("聊天记录.txt");
+    const 下 = async (人: string, id: string) => 用(人, async () => (await 取(new Request(`http://t/api/attachments/${id}`), { params: Promise.resolve({ id }) })).text());
+    expect(await 下(教练, 原)).toBe(码文);
+    expect(await 下(负责, 原)).toBe(文);
+    expect(await 下(教练, 别)).toBe(文);
+  });
+
   it("贴纪要的原文同一条沟通只留一份：同时传两次、之后再传都回同一份，文件还在", async () => {
     await 开录音();
     const { f } = await 造(false);

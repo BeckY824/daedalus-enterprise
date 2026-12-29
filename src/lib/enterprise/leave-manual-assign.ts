@@ -15,7 +15,7 @@ import { 权限组织 } from "./org";
 import { 能改后台设置 } from "./permissions";
 import type { 谁 } from "./permissions";
 import { 管理员暂停们, 管理员暂停种of } from "./receive-pause";
-import { 本人不接收原因 } from "./receive-self";
+import { 本人不接收原因, 读本人接收表, 认一人 } from "./receive-self";
 import { 接收现在 } from "./receive-clock";
 import { 负责人候选 } from "@/lib/owners";
 import type { 管理员暂停种 } from "./receive-pause";
@@ -74,10 +74,11 @@ export async function 人工指定闸(me: 谁, fromId: string, toId: string, 原
   return (await 管理员暂停种of(toId, 现在)) ? null : "这位现在没有被暂停，请直接在下拉里选";
 }
 
-/** 下拉置灰用：此刻被管理员暂停的人 → 灰字原因（和服务端「暂停接收」那道闸同一份名单）。不是企业版 = 空 */
+/** 下拉置灰用：此刻被管理员暂停的、本人关了接收的 → 灰字原因（服务端这两样不管谁办、哪种办法都拦，T-1561）；请假、休息日只拦一部分办法，不灰。不是企业版 = 空 */
 export async function 暂停置灰话们(现在: Date = 接收现在()): Promise<Record<string, string>> {
   if (!(await 权限组织())) return {};
   const 出: Record<string, string> = {};
+  for (const [id, 设] of Object.entries(await 读本人接收表())) if (!认一人(设).接收) 出[id] = "「接收新线索」关着";
   for (const [id, 种] of await 管理员暂停们(现在)) 出[id] = 暂停种话(种);
   return 出;
 }

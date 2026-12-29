@@ -14,7 +14,7 @@ import { 文件字数上限 } from "@/lib/ask-files";
 import { 去乱码 } from "./ocr-garbled";
 import { 入站凭据, 飞书租户令牌 } from "./feishu-push";
 import { 压缩包上限字节, 开微信压缩包, 解析聊天记录, 识别图片们, 拼文, 附件清单, 消息条数上限, type 微信条 } from "./wechat-zip";
-import { 像WhatsApp, 解析WhatsApp, 留最近, 太长话, 日期存疑话 } from "./chat-export";
+import { 像WhatsApp, 解析WhatsApp, 聊天提示 } from "./chat-export";
 import { 开暂存, 清暂存, 读暂存字节, 暂存根 } from "./feishu-attach";
 import { 附件上限字节 } from "@/lib/attachment-rules";
 import { 原件留下话 } from "./feishu-raw-note";
@@ -94,12 +94,6 @@ const 让出 = () => new Promise<void>((r) => setImmediate(r));
 type 额度 = { 识图: number };
 
 /** 微信压缩包 → 文字 + 结构。附件一个一个解、写暂存、放掉；识图再从暂存读；大包之间让出事件循环 */
-/** 聊天卡上的提示：AI 只看最近 4 万字；日月分不清请人核对 */
-const 聊天提示 = (text: string, 日期存疑?: boolean): { 提示?: string } => {
-  const n = 留最近(text, 文件字数上限).条数;
-  const 话 = [...(n ? [太长话(n)] : []), ...(日期存疑 ? [日期存疑话] : [])].join("；");
-  return 话 ? { 提示: 话 } : {};
-};
 const 只有媒体话 = "聊天里只有图片、视频这类，没有文字可记";
 const 没话可记 = (条: 微信条[], 图字: ReadonlyMap<string, string | null>) => 条.every((x) => x.类 !== "文字") && ![...图字.values()].some(Boolean);
 
@@ -116,7 +110,7 @@ function 解聊天文本(数据: Uint8Array, 环: 环境): { ok: true; text: str
   const 条 = r.条.slice(-消息条数上限);
   if (没话可记(条, new Map())) return { ok: false, 原因: 只有媒体话, 不支持: true };
   const text = 拼文(条, new Map());
-  return { ok: true, text, 微信: { 条, 附: [], 图字: new Map(), 没存: [], 来源: "WhatsApp", ...聊天提示(text, r.日期存疑) } };
+  return { ok: true, text, 微信: { 条, 附: [], 图字: new Map(), 没存: [], 来源: "WhatsApp", ...聊天提示(text, 文件字数上限, r.日期存疑) } };
 }
 
 const 按扩展名定类 = (名: string): "图片" | "视频" | "文件" =>
@@ -209,7 +203,7 @@ async function 取微信包(消息id: string, key: string, 环: 环境): Promise
   const text = 拼文(条, 图字);
   const 空话 = 外 && 没话可记(条, 图字);
   if (!text.trim() || 空话) return { ok: false, 原因: 空话 ? 只有媒体话 : "压缩包里没有可读的文字", ...(空话 ? { 不支持: true as const } : {}), ...(附.length ? { 附: 附.map((a) => ({ ...a, 识出: 图字.get(a.名) ?? null })) } : {}), ...(没存.length ? { 没存 } : {}) };
-  return { ok: true, text, 微信: { 条, 附: 附.map((a) => ({ ...a, 识出: 图字.get(a.名) ?? null })), 图字, 没存, ...(外 ? { 来源: "WhatsApp" as const } : {}), ...聊天提示(text, 外?.日期存疑) } };
+  return { ok: true, text, 微信: { 条, 附: 附.map((a) => ({ ...a, 识出: 图字.get(a.名) ?? null })), 图字, 没存, ...(外 ? { 来源: "WhatsApp" as const } : {}), ...聊天提示(text, 文件字数上限, 外?.日期存疑) } };
 }
 
 
@@ -217,7 +211,7 @@ async function 取微信包(消息id: string, key: string, 环: 环境): Promise
 
 const 图扩展 = (b: Uint8Array): string =>
   b[0] === 0x89 && b[1] === 0x50 ? "png" : b[0] === 0xff && b[1] === 0xd8 ? "jpg" : b[0] === 0x47 && b[1] === 0x49 ? "gif" : b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 ? "webp" : b[0] === 0x42 && b[1] === 0x4d ? "bmp" : "jpg";
-type 单发件 = { 类: "图片" | "视频" | "文件"; 名: string; 字节: Uint8Array };
+type 单发件 = { 类: "图片" | "视频" | "文件"; 名: string; 字节: Uint8Array; /** 单发图片读到的字，卡上那一项照它写（T-1511） */ 识出?: string };
 /** 一次把这条消息的原件全落暂存（同一入站重复处理先清旧的，不会叠两份）；暂存没配 = 不留。返回附项 + 没存成的原因 */
 export function 暂存单发(环: 环境, 件们: 单发件[]): { 附: 微信附项[]; 没存: { 名: string; 原因: string }[] } {
   const 附: 微信附项[] = [];
@@ -229,7 +223,7 @@ export function 暂存单发(环: 环境, 件们: 单发件[]): { 附: 微信附
     for (const x of 件们) {
       try {
         const 项 = 写.加({ ...x, 单发: true }); // 单发标记：挂附件时据此分得清（1217e）
-        附.push({ 序号: 项.序号, 类: x.类, 名: 项.名, 识出: null, 大小: 项.大小 });
+        附.push({ 序号: 项.序号, 类: x.类, 名: 项.名, 识出: x.识出 ?? null, 大小: 项.大小 });
       } catch (e) {
         console.warn("[feishu-extract] 单发原件暂存没成", e instanceof Error ? e.message : "");
         没存.push({ 名: x.名, 原因: "存盘失败" });
@@ -316,7 +310,7 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
       if (!图 && !额) return { ok: false, 原因: 没取下来话 };
       const 字 = 图 && 图.length <= 图片大小上限 ? 去乱码(await 环.识图(图).catch(() => null)) : null;
       // 单发的图：原图先落暂存（识不出字也留），挑了客户写入后挂附件。合并转发里的子图不留（额 有值）
-      const 留 = !额 && 图 ? 暂存单发(环, [{ 类: "图片", 名: `图片.${图扩展(图)}`, 字节: 图 }]) : null;
+      const 留 = !额 && 图 ? 暂存单发(环, [{ 类: "图片", 名: `图片.${图扩展(图)}`, 字节: 图, 识出: 字?.trim() || undefined }]) : null;
       return 字?.trim() ? { ok: true, text: 字.trim(), ...(留?.附.length ? { 单发附: 留.附 } : {}), ...(留?.没存.length ? { 没存: 留.没存 } : {}) } : { ok: false, 原因: 没认出图话, ...(留 ? 带附(留) : {}) }; // 单发图没认出字：原件留下了就用 带附 里的统一新句（后面的覆盖前面的 原因）；没留下照旧
     }
     case "file": {

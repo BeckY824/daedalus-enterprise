@@ -71,7 +71,7 @@ it("首页待办：没有不画；有就写条数、最早一条，链到那个�
   const 条 = page.getByTestId("home-coach-topics");
   expect(await 条.textContent()).toMatch(/^教练待回复主题 2 条最早 .* · 先问清预算去回复 $/);
   expect(await 条.locator(".anticon-right").count()).toBe(1);
-  expect(await 条.getByRole("link").getAttribute("href")).toBe("/projects/p%201");
+  expect(await 条.getByRole("link").getAttribute("href")).toBe("/projects/p%201?card=coach-topics#coach-topics");
   expect(errors).toEqual([]);
   await page.close();
 });

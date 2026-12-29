@@ -48,6 +48,7 @@ describe("启动注入授权读取", () => {
     expect(新功能开着("prebrief")).toBe(false);
     expect(能力("project")).toBe(true);
     fs.writeFileSync(process.env.ENT_LICENSE_PATH!, "不是 JSON");
+    await null; // 同一段同步代码里只看一次盘（T-1575），下一拍就现看
     expect(带缓存读授权().状态).toBe("格式错误");
     expect(新功能开着("prebrief")).toBe(false);
   });
@@ -69,6 +70,7 @@ describe("启动注入授权读取", () => {
     expect(带缓存读授权({ 公钥: 测试公钥 })).toBe(带缓存读授权({ 公钥: 测试公钥 }));
     // 改文件（大小变）→ 立刻重读
     fs.writeFileSync(process.env.ENT_LICENSE_PATH!, 签发授权(基({ 启用功能: ["review-card"], 客户: "改后" }), 测试私钥));
+    await null; // 同一段同步代码里只看一次盘（T-1575），下一拍就现看
     expect(能力("prebrief")).toBe(false);
     expect(能力("review-card")).toBe(true);
     // 删文件 → 缺失

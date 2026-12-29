@@ -34,9 +34,10 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import Todo from '@/app/(app)/invoicing/board/Todo';
     import TodoFocus from '@/app/(app)/invoicing/board/TodoFocus';
+    import {原因手写Provider} from '@/components/ReasonWriteGate';
     const root=createRoot(document.getElementById('root'));
     window.__render=(d)=>{const [类,id]=(new URLSearchParams(location.search).get('todo')||'').split(':');
-      root.render(<ConfigProvider locale={zhCN}><App>{id&&<TodoFocus 类={类} id={id} 在/>}<Todo 数据={d}/></App></ConfigProvider>);};
+      root.render(<ConfigProvider locale={zhCN}><App><原因手写Provider 门槛={window.__门槛??null}>{id&&<TodoFocus 类={类} id={id} 在/>}<Todo 数据={d}/></原因手写Provider></App></ConfigProvider>);};
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", loader: { ".css": "empty" }, alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -195,13 +196,14 @@ for (const [叫, 额, 币, 宽, 大字, 标, 钮, 后行] of [
     const { page, errors } = await open(宽, []);
     const 原 = [{ 币种: "CNY", 数: 10000 }];
     const 后 = 币 === "CNY" ? [{ 币种: "CNY", 数: 10000 + 额 }] : [...原, { 币种: 币, 数: 额 }];
-    await 改详(page, { 合: { 原件叫: "项目里的合同附件", 段: [], 原因: "编造原因", 种类: "补充协议", 合计: { 原, 后 }, 现: { 金额: 额, 币种: 币, 看到的: "待审" } } });
+    await 改详(page, { 合: { 原件叫: "项目里的合同附件", 段: [], 原因: "编造原因", 种类: "补充协议", 合计: { 原, 后 }, 现: { 金额: 额, 币种: 币, 看到的: "待审" }, 提示: ["编造提示：多收了要退"] } });
     await 重画(page, { ...数据([]), 合同: [{ ...补行(额), 币种: 币 }] });
     await 点行(page, "合");
     await 面板(page).locator(".ftd-dr-amt").getByText(大字).waitFor();
     await 面板(page).getByText(标, { exact: true }).waitFor();
     const 三 = (await 面板(page).locator(".ftd-dr-to .ftd-dr-kv").allTextContents());
     expect(三).toEqual(["原合同合计10,000 人民币", 后行.join(""), "变更原因编造原因"]);
+    expect(await 面板(page).locator(".ftd-dr-to .ftd-dr-over").allTextContents()).toEqual(["编造提示：多收了要退"]);
     const 全 = await 面板(page).innerText();
     for (const 错话 of ["请核", "改成", "改了"]) expect(全).not.toContain(错话);
     await 面板(page).getByRole("button", { name: 钮 }).click();
@@ -397,5 +399,81 @@ it("平台单取消和退货：面板点得成、连点各发一次，已收那�
   await 面板(page).getByRole("button", { name: "确认取消" }).dblclick();
   await expect.poll(async () => (await 调用(page)).filter((c) => c[0] === "平台取消").length).toBe(1);
   expect(errors).toEqual([]);
+  await page.close();
+});
+
+// 退回凭证的原因（T-1536）：开关开着和项目页同一格、边写边说；关着和改前一样
+const 开手写 = async (page: Page, d: object) => {
+  await page.evaluate((v) => { (window as unknown as { __门槛: object }).__门槛 = { 字: 10, 词: 5 }; (window as unknown as W).__render(v); }, d);
+};
+const 点退回 = (page: Page, id: string) => page.locator(`[data-testid="ftd-row"][data-id="${id}"]`).getByRole("button", { name: /^退\s*回$/ }).click();
+const 弹 = (page: Page) => page.getByRole("dialog");
+const 交钮 = (page: Page, n = /^退\s*回$/) => 弹(page).getByRole("button", { name: n });
+
+it.each([1280, 390])("%i 宽退回凭证、开关开：差几个字边写边说，够了才能交，交的是原话不带前缀", async (宽) => {
+  const 到账 = [行("甲", 5000)];
+  const { page, errors } = await open(宽, 到账);
+  await 开手写(page, 数据(到账));
+  await 点退回(page, "甲");
+  const 格 = 弹(page).getByRole("textbox", { name: "退回原因" });
+  await 格.fill("金额对不上呀");
+  await 弹(page).getByText("还差 4 个字", { exact: true }).waitFor();
+  expect(await 交钮(page).isDisabled()).toBe(true);
+  await 格.fill("one two three four five");
+  expect(await 弹(page).getByText(/还差/).count()).toBe(0);
+  expect(await 交钮(page).isDisabled()).toBe(false);
+  await 格.fill("字".repeat(201));
+  expect(await 格.inputValue()).toBe("字".repeat(200));
+  expect(await 交钮(page).isDisabled()).toBe(false);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await 弹(page).locator(".csq-why-tip").evaluate((e) => e.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
+  await 格.fill("回单上的金额和登记的对不上");
+  await 交钮(page).click();
+  await 弹(page).waitFor({ state: "hidden" });
+  expect(await 调用(page)).toEqual([["退回", "f-甲", "回单上的金额和登记的对不上"]]);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("退回凭证、开关开：写到一半刷新，草稿还在", async () => {
+  const 到账 = [行("甲", 5000)];
+  const { page } = await open(1280, 到账);
+  await 开手写(page, 数据(到账));
+  await 点退回(page, "甲");
+  await 弹(page).getByRole("textbox", { name: "退回原因" }).fill("金额对不上呀");
+  await page.waitForTimeout(600);
+  await page.reload(); await page.addScriptTag({ content: bundle });
+  await 开手写(page, 数据(到账));
+  await 点退回(page, "甲");
+  await expect.poll(() => 弹(page).getByRole("textbox", { name: "退回原因" }).inputValue()).toBe("金额对不上呀");
+  await page.close();
+});
+
+it("退回凭证、开关关：50 字上限、非空就能交、拼「其他原因：」", async () => {
+  const { page } = await open(1280, [行("甲", 5000)]);
+  await 点退回(page, "甲");
+  const 格 = 弹(page).getByRole("textbox", { name: "退回原因" });
+  expect(await 格.getAttribute("maxlength")).toBe("50");
+  await 格.fill("对不上");
+  expect(await 弹(page).getByText(/还差/).count()).toBe(0);
+  await 交钮(page).click();
+  await 弹(page).waitFor({ state: "hidden" });
+  expect(await 调用(page)).toEqual([["退回", "f-甲", "其他原因：对不上"]]);
+  await page.close();
+});
+
+it("开关开着：退回退款、不同意合同变更和改前一样，非空就能交", async () => {
+  const { page } = await open(1280, []);
+  await 开手写(page, { ...数据([]), 退款: [行("退", 100)], 合同: [行("合", 200)] });
+  for (const [id, 钮, 名, 话] of [["退", /^退\s*回$/, "退回原因", "退回"], ["合", /^不\s*同\s*意$/, "不同意原因", "不同意"]] as const) {
+    await page.locator(`[data-testid="ftd-row"][data-id="${id}"]`).getByRole("button", { name: 钮 }).click();
+    const 格 = 弹(page).getByRole("textbox", { name: 名 });
+    expect(await 格.getAttribute("maxlength"), 话).toBe("200");
+    await 格.fill("不对");
+    expect(await 弹(page).getByText(/还差/).count()).toBe(0);
+    await 交钮(page, 钮).click();
+    await 弹(page).waitFor({ state: "hidden" });
+  }
+  expect((await 调用(page)).map((c) => c[0])).toEqual(["退回", "合同"]);
   await page.close();
 });

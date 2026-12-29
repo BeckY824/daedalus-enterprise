@@ -588,3 +588,31 @@ it("关联客户卡收着时点「＋ 关联」：卡先展开，挑客户那一
     expect(errors).toEqual([]);
   } finally { await close(); }
 });
+
+it("卡片收着时点标题就展开；点卡头里的按钮照旧各办各的；开着点标题不收（T-1619）", async () => {
+  const { page, errors, close } = await 开(1280, { 单: true });
+  try {
+    const 卡 = page.locator(".cd-mid .proj-fold.has-split").first();
+    const 收展 = 卡.locator(".split-caret[aria-expanded]").first();
+    const 标题 = 卡.locator(".ant-card-head-title").first();
+    if (await 收展.getAttribute("aria-expanded") === "false") await 收展.click();
+    await expect.poll(() => 收展.getAttribute("aria-expanded")).toBe("true");
+    await 标题.click();
+    expect(await 收展.getAttribute("aria-expanded"), "开着点标题不收").toBe("true");
+    await 收展.click();
+    await expect.poll(() => 收展.getAttribute("aria-expanded"), { message: "小箭头收起只切一次" }).toBe("false");
+    const 盒 = (await 标题.boundingBox())!;
+    await page.mouse.move(盒.x + 2, 盒.y + 盒.height / 2); await page.mouse.down();
+    await page.mouse.move(盒.x + 40, 盒.y + 盒.height / 2, { steps: 5 }); await page.mouse.up();
+    expect(await page.evaluate(() => window.getSelection()?.toString().length ?? 0), "真的选上了字").toBeGreaterThan(0);
+    expect(await 收展.getAttribute("aria-expanded"), "拖选标题的字不展开").toBe("false");
+    await page.evaluate(() => window.getSelection()?.removeAllRanges());
+    await 标题.click();
+    await expect.poll(() => 收展.getAttribute("aria-expanded"), { message: "收着点标题展开" }).toBe("true");
+    expect(await 卡.locator(".ant-card-body").first().isVisible()).toBe(true);
+    await 收展.click();
+    await 收展.click();
+    await expect.poll(() => 收展.getAttribute("aria-expanded"), { message: "小箭头展开不会被卡头再切一次" }).toBe("true");
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});

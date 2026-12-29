@@ -21,6 +21,13 @@ const 入口 = `import React from 'react';import {createRoot} from 'react-dom/cl
     超时() {
       挂(<Timeout 规则={{开:false,节点天数:{},外贸节点天数:{},起算日:null}} 挡={null} 范围="全部" 忙={false} 跑={async (f) => (await 存(f)).ok}/>);
     },
+    刷新() {
+      let 换; const 规则 = (节点天数) => ({开:false,节点天数,外贸节点天数:{},起算日:null});
+      const 页 = () => { const [天, set] = React.useState({潜客培育:7,线索验证:5}); 换 = set;
+        return <Timeout 规则={规则(天)} 挡={null} 范围="全部" 忙={false} 跑={async (f) => (await 存(f)).ok}/>; };
+      window.__换=(天)=>换(天);
+      挂(React.createElement(页));
+    },
     比例() {
       挂(<Rates 人们={[{id:'u1',name:'周宁',范围:'内贸'}]} 比例={{}} 能改 忙={false} 存={存}/>);
     },
@@ -60,7 +67,7 @@ it("财务名单：浮条能放弃、能存；存失败留着写原因；卡上�
   await 失败开(page, false);
   await page.locator('[data-testid="set-savebar-save"][data-state="闲"]').click();
   await 条(page).waitFor({ state: "detached" });
-  expect((await 调用们(page)).filter((c) => c[0] === "设指定人").map((c) => c[1])).toEqual([["财务", ["u1", "u2"]]]);
+  expect((await 调用们(page)).filter((c) => c[0] === "设指定人").map((c) => c[1])).toEqual([["财务", ["u1", "u2"], ["u1"]]]);
 }), 60_000);
 
 it("超时回收：存失败浮条留着；存成功当场收", () => 走("超时", async (page) => {
@@ -87,4 +94,44 @@ it("按人比例：存失败浮条留着；存成功当场收，格里是刚存�
   await page.locator('.ant-card button[data-state="闲"]').click();
   await 条(page).waitFor({ state: "detached" });
   expect(await 格.inputValue()).toMatch(/^3(\.00)?$/);
+}), 60_000);
+
+it("页面刷新带来别人的改动：没动过的格跟着变、不冒没保存；动过的留着，存时交的是当时看到的", () => 走("刷新", async (page) => {
+  const 格 = (n: string) => page.getByLabel(`「${n}」的处理时长`, { exact: true });
+  const 换 = (天: Record<string, number>) => page.evaluate((x) => (window as unknown as { __换: (d: unknown) => void }).__换(x), 天);
+  await 换({ 潜客培育: 3, 线索验证: 5 });
+  await expect.poll(() => 格("潜客培育").inputValue()).toBe("3");
+  expect(await 条(page).count()).toBe(0);
+  await 格("线索验证").fill("9");
+  await 条(page).getByText("有 1 处").waitFor();
+  await 换({ 潜客培育: 4, 线索验证: 6 });
+  await expect.poll(() => 格("潜客培育").inputValue()).toBe("4");
+  expect(await 格("线索验证").inputValue()).toBe("9");
+  await page.locator('[data-set-id="project.act.projectsettingstab2"]').click();
+  await 条(page).waitFor({ state: "detached" });
+  const 交 = (await 调用们(page)).filter((c) => c[0] === "改组织规则").map((c) => c[1]);
+  expect(交).toEqual([[{ 超时回收: { 节点天数: { 潜客培育: 4, 线索验证: 9 }, 外贸节点天数: {} } }, { 节点天数: { 潜客培育: 4, 线索验证: 5 }, 外贸节点天数: {} }]]);
+}), 60_000);
+
+it("超时回收：同一格别人刚改过被拒，点放弃回到最新值，再改就存得上（交的看到的是新值）", () => 走("刷新", async (page) => {
+  const 格 = page.getByLabel("「线索验证」的处理时长", { exact: true });
+  const 钮 = page.locator('[data-set-id="project.act.projectsettingstab2"]');
+  const 换 = (天: Record<string, number>) => page.evaluate((x) => (window as unknown as { __换: (d: unknown) => void }).__换(x), 天);
+  await 换({ 潜客培育: 3, 线索验证: 5 });
+  await expect.poll(() => 格.inputValue()).toBe("5");
+  await 格.fill("9");
+  await 失败开(page, true);
+  await 钮.click();
+  await 条(page).getByText("有 1 处").waitFor();
+  await 换({ 潜客培育: 3, 线索验证: 7 }); // 被拒后重取回来的
+  expect(await 格.inputValue()).toBe("9");
+  await 失败开(page, false);
+  await page.getByTestId("seg-timeout-drop").click();
+  await expect.poll(() => 格.inputValue()).toBe("7");
+  await 条(page).waitFor({ state: "detached" });
+  await 格.fill("8");
+  await 钮.click();
+  await 条(page).waitFor({ state: "detached" });
+  const 末 = (await 调用们(page)).filter((c) => c[0] === "改组织规则").map((c) => c[1]).at(-1);
+  expect(末).toEqual([{ 超时回收: { 节点天数: { 潜客培育: 3, 线索验证: 8 }, 外贸节点天数: {} } }, { 节点天数: { 潜客培育: 3, 线索验证: 7 }, 外贸节点天数: {} }]);
 }), 60_000);

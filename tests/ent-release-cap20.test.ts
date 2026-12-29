@@ -210,6 +210,12 @@ describe("E-612 上级批准 / 驳回", () => {
     expect(await 以(上级, () => 批准放回([行.id]))).toMatchObject({ ok: false });
   });
 
+  it("等批期间那一项退回原因被停用：提交时核过了，照样批得过去", async () => {
+    const { a, 行 } = await 挂一条();
+    await raw.entDictItem.updateMany({ where: { kind: "recycle", name: await 原因() }, data: { active: false } });
+    expect(await 以(上级, () => 批准放回([行.id]))).toMatchObject({ ok: true, 批了: 1 });
+    expect(await 在公海(a)).toBe(true);
+  });
   it("驳回要理由：不写不行；驳回后线索留在他名下、申请人收到理由；批准过的不能再驳回", async () => {
     const { a, 行 } = await 挂一条();
     const 键 = [`release-cap:${行.id}`, "release-cap:别的单"];

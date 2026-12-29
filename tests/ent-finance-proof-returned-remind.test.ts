@@ -65,6 +65,7 @@ describe("凭证退回没补", () => {
     await 扫(1); expect(await 数(销售)).toBe(0);
     await 扫(2); await 扫(2);
     expect((await 记号(销售)).map((r) => r.title)).toEqual(["付款凭证被财务退回，请补传：订单1"]);
+    expect((await 记号(销售))[0].link).toContain("card=project-payments-fold");
     expect(await 数(上级)).toBe(0);
     await 扫(3); await 扫(4);
     expect([await 数(销售), await 数(上级), await 数(财务), await 数(管)]).toEqual([1, 1, 0, 0]);

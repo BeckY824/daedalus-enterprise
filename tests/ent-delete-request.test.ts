@@ -96,6 +96,19 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllEnvs(); 清能力缓存(); 忘掉企业版范围(); });
 
+it("同意删客户：一起进回收站的同事项目，告诉项目负责人；申请人不再多收一条（T-1604）", async () => {
+  const c = await 客户(乙);
+  const p = await 项目(c.id, 丙);
+  await raw.project.update({ where: { id: p.id }, data: { result: "丢单" } });
+  const [号] = await 交(乙, "customer", c.id);
+  await 以(管, () => 同意删除([号]));
+  expect(await 客删了(c.id)).toBe(true);
+  const 回收 = (人: 人) => raw.entNotice.findMany({ where: { userId: 人.id, kind: "回收" } });
+  expect((await 回收(丙)).map((n) => n.title)).toEqual([`管理甲 删除了你负责的项目「${p.name}」`]);
+  expect(await 回收(乙)).toEqual([]);
+  expect(await 通知们(乙)).toHaveLength(1);
+});
+
 describe("开关、走法、直接删", () => {
   it("开关三处登记、默认关；迁移可重复跑、只加，待处理唯一由库挡", async () => {
     expect(现状放行新增).toContain("delete-request");

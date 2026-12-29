@@ -171,7 +171,7 @@ async function 提醒一种(种: 提醒种, 记: { 原: string; 值: 提醒记�
   const 收 = [...org.成员.keys()].filter((id) => 能改后台设置({ id }, org));
   if (!收.length) return;
   const key = `${种.通知键}:${记.值.轮}`;
-  await notify(收, { kind: "录音", ...种.话(x), link: "/settings", key });
+  await notify(收, { kind: "录音", ...种.话(x), link: "/settings?tab=ai", key });
   const 到了 = await 分段查(收, (段) => prisma.entNotice.findMany({ where: { dedupeKey: key, userId: { in: 段 } }, select: { id: true } }));
   if (到了.length === 收.length) await 换提醒记录(种.记录键, 记.原, { ...记.值, 发了: true });
 }

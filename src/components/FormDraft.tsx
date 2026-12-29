@@ -60,6 +60,8 @@ export type 草稿选项<T extends Record<string, unknown>> = {
   开?: boolean;
   /** 现在各格的值（第一层是格子名） */
   值: T;
+  /** 没草稿时各格的样子。值 里已经带着外头留的草稿的（关了框再开）要给：不给就拿打开那一刻的当起始，什么都没改就把本机草稿清了（T-1597） */
+  起始?: T;
   /** 把草稿里的几格放回去（只给改过的那几格） */
   带回: (v: Partial<T>) => void;
   /** 人点了「清空」之后调：别处跟着这张表单留的草稿一起清 */
@@ -72,7 +74,7 @@ export type 草稿选项<T extends Record<string, unknown>> = {
   紧凑?: boolean;
 };
 
-export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = true, 值, 带回, on清空, 附件数 = 0, 算填过, 紧凑 = false }: 草稿选项<T>) {
+export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = true, 值, 起始, 带回, on清空, 附件数 = 0, 算填过, 紧凑 = false }: 草稿选项<T>) {
   const 我 = useMe();
   const 视图中 = useViewAs();
   const 全名 = 键 && !视图中 ? 草稿全名(我?.id, 键) : null; // 看别人时 我 是被看的人，他名下的草稿不读不写
@@ -83,10 +85,12 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
   // 带回 / 算填过 是每次渲染新给的函数：放进 ref，免得 effect 跟着它们重跑
   const 手 = useRef({ 带回, 算填过, on清空 });
   const 现值 = useRef(值);
+  const 底 = useRef(起始);
   // 提交后、下面两个 effect 之前更新（layout effect 先于普通 effect）
   useLayoutEffect(() => {
     手.current = { 带回, 算填过, on清空 };
     现值.current = 值;
+    底.current = 起始;
   });
 
   // 只挂了附件没写字的没有草稿，也要算进「刷新后要重新选」（话里只看有没有，和挑选块重复计无妨）
@@ -96,7 +100,7 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
   useEffect(() => {
     let 新: { 附件: number } | null = null;
     if (开 && 全名) {
-      起.current = 现值.current;
+      起.current = 底.current ?? 现值.current;
       停.current = false;
       const 稿 = 读一份(全名);
       if (稿 && Object.keys(稿.v).length && 有字(稿.v)) {

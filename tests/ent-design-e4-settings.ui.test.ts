@@ -110,16 +110,16 @@ for (const w of [1024, 390]) {
 }
 
 for (const w of [1280, 390]) {
-  it(`[小修2] 回收站 ${w}：有已确认回款的行「有已确认的回款，不会自动清」最多两行、第二行不孤字、不撑出表格；没回款的行仍写「还剩 N 天」`, async () => {
+  it(`[小修2] 回收站 ${w}：有已确认回款的行「已有交易记录，不会自动清」最多两行、第二行不孤字、不撑出表格；没回款的行仍写「还剩 N 天」`, async () => {
     const { page, errors } = await 开("回收站", w, true, false, true);
     try {
       const 行们 = page.locator(行选(w));
       // 「还剩 / 不会自动清」在删除时间那一格：电脑是第 2 列，手机是卡片里「删除时间」那一行
       const 时间 = (i: number) => (w < 768 ? 行们.nth(i).locator(".dl-card-extra", { hasText: "删除时间" }) : 行们.nth(i).locator("td").nth(1));
       const 句 = 时间(1).locator(".ant-typography").first();
-      expect((await 句.innerText()).replace(/\s+/g, "")).toBe("有已确认的回款，不会自动清");
+      expect((await 句.innerText()).replace(/\s+/g, "")).toBe("已有交易记录，不会自动清");
       const 量 = await 句.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); const 行 = new Set([...r.getClientRects()].map((x) => Math.round(x.top))); const 格 = el.closest("td, .dl-card-extra")!.getBoundingClientRect(); return { 行数: 行.size, 出格: Math.max(0, [...r.getClientRects()].reduce((m, x) => Math.max(m, x.right), 0) - 格.right) }; });
-      expect(await 句.locator("span").allInnerTexts()).toEqual(["有已确认的回款，", "不会自动清"]); // 只在两小句之间折，不从句中间断开、不孤字
+      expect(await 句.locator("span").allInnerTexts()).toEqual(["已有交易记录，", "不会自动清"]); // 只在两小句之间折，不从句中间断开、不孤字
       expect(await 句.locator("span").evaluateAll((els) => els.map((e) => e.getClientRects().length))).toEqual([1, 1]);
       expect(量.行数).toBeLessThanOrEqual(2);
       expect(量.出格).toBe(0);

@@ -57,7 +57,7 @@ export default function FollowDeleteBand({ 忙, 取消, 删 }: { 忙: boolean; �
       {...停住}
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); 收(); } }}
     >
-      <span className="pd-del-band-t">删了进回收站 30 天，系统管理员或回收站副手能恢复</span>
+      <span className="pd-del-band-t">删了进回收站 30 天，系统管理员或回收站副手能恢复；由它带出的下一步会一起清掉</span>
       <span className="pd-del-band-a">
         <Button size="small" autoFocus onClick={收} disabled={忙}>取消</Button>
         <Button size="small" type="primary" danger loading={忙} onClick={删}>确认删除</Button>

@@ -19,7 +19,7 @@ import type { 建议价页 } from "@/lib/project/finance-board/price-db";
 import { 超限说明, 每条最多, 收的类型, 是图片 } from "@/lib/attachment-rules";
 import AskFinance from "./AskFinance";
 import { 建议价落点 } from "@/lib/project/finance-board/price-words";
-import { useLinkFocus, 指着 } from "@/lib/link-focus";
+import { useLinkFocus, 指着, 落过的币 } from "@/lib/link-focus";
 import { 存建议价Action, 存比价汇率Action } from "./price-actions";
 
 type 全页 = Extract<建议价页, { 能看: true }>;
@@ -128,7 +128,7 @@ function Agree表单({ projectId, 币 }: { projectId: string; 币: string }) {
 /** 比价用汇率：1 外币 = 几人民币。通知链过来（?bj=）的币种和这单对不上的币种先摆出空行 */
 function RateBlock({ projectId, 价币, 成交币, 汇率, 赢单, 能填 }: { projectId: string; 价币: string | null; 成交币: string; 汇率: Record<string, number>; 赢单: Record<string, number>; 能填: boolean }) {
   const router = useRouter();
-  const 链币 = useSyncExternalStore(() => () => {}, () => new URLSearchParams(window.location.search).get("bj") ?? "", () => "");
+  const 链币 = useSyncExternalStore(() => () => {}, () => { const u = new URLSearchParams(window.location.search); return u.get("bj") ?? u.get(落过的币) ?? ""; }, () => "");
   const [改, set改] = useState<Record<string, number | null>>({});
   const 要 = 链币.split(",").filter((c) => /^[A-Z]{3}$/.test(c));
   const 对不上 = 价币 && 价币 !== 成交币 ? [价币, 成交币] : [];
@@ -194,7 +194,7 @@ export default function PriceCard({ projectId, 数据, 无跳转, 办完 }: { pr
           <b className="num">{金额(价.price, 价.currency)}</b>
           <span className="muted">　{价.quotedBy} 报的</span>
         </div>
-      ) : <div className="muted">{缺财务 ? "还没设财务，请在设置里加" : 能填 ? "还没填" : "还没填，等财务填参考底价"}</div>}
+      ) : <div className="muted">{缺财务 ? "还没设财务，请系统管理员在设置里加" : 能填 ? "还没填" : "还没填，等财务填参考底价"}</div>}
       {提示 && <div role="status" className="pc-note" data-testid="price-note">{提示}</div>}
       {价 && <RateBlock projectId={projectId} 价币={价.currency} 成交币={数据.成交.currency} 汇率={数据.汇率} 赢单={数据.赢单汇率} 能填={!看 && 能填} />}
       {!看 && 能填 && <SetPrice表单 projectId={projectId} 价={价} 成交币={数据.成交.currency} 无跳转={无跳转} 办完={办完} />}

@@ -11,7 +11,7 @@
  * report-run 企业版按项目 / overview/data.ts / review-extras），要同步改这里，守卫（tests/review-metrics.test.ts）会报差。
  * 4.3 C 起页面直接 import 这一层（页面函数是这里函数的同名别名，守卫 tests/review-metrics-parity.test.ts 对照改前拷贝）。
  */
-import { 排卡点分布 } from "@/lib/project/review-extras";
+import { 排卡点分布, 不催回款 } from "@/lib/project/review-extras";
 import { businessTimeZone } from "@/lib/business-clock";
 import type { 币种合计, 转化, 渠道统计, 统计用投入, 统计用渠道, 统计用项目 } from "@/lib/enterprise/channel-stats";
 import type { 看板, 看板区间, 看板投入, 看板底数, 看板渠道, 看板项目, 周期, 档, 渠道期数 } from "@/lib/enterprise/channel-dash";
@@ -20,6 +20,7 @@ import { 本位币份, 待核算数, type 带别币金额 } from "@/lib/project/
 import type { 组织规则 } from "@/lib/project/org-rules";
 import { 本套位置 } from "@/lib/project/nodes";
 import { 不算新建, 新建项目数 } from "./new-projects";
+import { 去补建数, 转化分母 } from "./dash-no-backfill";
 import { 节点超时天数, 超时回收在跑 } from "@/lib/project/timeout";
 import {
   字典of, 是交付, 项目在阶段, 本套名, 后售培育名,
@@ -109,12 +110,14 @@ export function 最远阶段(p: { phase: string; 到过阶段们?: string[] }): 
 
 /**
  * 线索→商机 / 商机→订单。同 channel-stats.ts 算转化：
+ * 补建的（老客户补的潜客培育，project/system-created.ts）两个率的分子分母都不进，同 X³、数据页按人（T-1521）；
  * 商机→订单的分子只数现在在订单的（划出订单的不算）；只数从「线索」起步的进线索→商机；导入时直接落在商机 / 订单的不进这一步的分母。
  */
-export function 渠道转化(项目们: readonly Pick<统计用项目, "phase" | "起步阶段" | "到过阶段们">[]): { 线索转商机: 转化; 商机转订单: 转化 } {
+export function 渠道转化(项目们: readonly Pick<统计用项目, "phase" | "起步阶段" | "到过阶段们" | "补建">[]): { 线索转商机: 转化; 商机转订单: 转化 } {
   const 比 = (分子: number, 分母: number): 转化 => ({ 分子, 分母, 比例: 分母 > 0 ? 分子 / 分母 : null });
   let 线索起 = 0, 线索到商机 = 0, 商机底 = 0, 商机到订单 = 0;
   for (const p of 项目们) {
+    if (p.补建) continue;
     const 起 = 序(p.起步阶段 ?? "线索");
     const 远 = Math.max(最远阶段(p), 起);
     if (起 === 0) {
@@ -316,19 +319,18 @@ export function 渠道分期数(
   return out;
 }
 
-const 判够占比 = 0.5;
 const 预警线索下限 = 30;
 const 预警最多 = 3;
 const 环最多 = 5;
 const 比 = (a: number, b: number) => (b > 0 ? a / b : null);
 
 function 空期(): 渠道期数 {
-  return { 线索: 0, 已流失: 0, 关联线索: 0, 已转: 0, 已判定: 0, 有效: 0, 商机: 0, 订单: 0, 成交: [], 投入: [], 起线索: 0, 起有效: 0, 起转商机: 0, 市场判过: 0, 市场判合格: 0 };
+  return { 线索: 0, 已流失: 0, 关联线索: 0, 已转: 0, 已判定: 0, 有效: 0, 商机: 0, 订单: 0, 成交: [], 投入: [], 起线索: 0, 起有效: 0, 起转商机: 0, 起有效转商机: 0, 市场判过: 0, 市场判合格: 0 };
 }
 
 /**
  * 渠道看板每个渠道 × 每个周期的底数。同 channel-dash.ts 算看板底数。
- * 总线索 = 这段时间新建的项目（全部 = 关联项目，补建也算）。投入按日期落入这一档，只加消耗。
+ * 总线索 = 这段时间新建的项目（全部 = 关联项目，补建也算）。每一档的两个转化率都不算补建（T-1521）。投入按日期落入这一档，只加消耗。
  */
 export function 看板底数(
   渠道ids: readonly string[],
@@ -350,21 +352,26 @@ export function 看板底数(
       const 格 = p.channelId ? 表[p.channelId] : undefined;
       if (!格) continue;
       const 线索起步 = (p.起步 ?? "线索") === "线索";
+      const 率不算 = !!p.补建; // 每一档都一样：个数、钱照数，只是不进两个转化率
       if ((期 === "全部" || !p.补建) && 在(p.createdAt)) {
         格.线索++;
+        if (率不算) 格.补建线索 = (格.补建线索 ?? 0) + 1;
         if (p.result === "线索流失") 格.已流失 = (格.已流失 ?? 0) + 1;
         else if (!p.result && p.phase === "线索") 格.关联线索 = (格.关联线索 ?? 0) + 1;
         else 格.已转 = (格.已转 ?? 0) + 1;
         if (格.名单 && p.名单) 格.名单[p.名单]++;
-        if (判定已落定(p.判定)) 格.已判定++;
-        if (p.判定 === "有效线索") 格.有效++;
+        if (判定已落定(p.判定)) { 格.已判定++; if (率不算) 格.补建已判定 = (格.补建已判定 ?? 0) + 1; }
+        if (p.判定 === "有效线索") { 格.有效++; if (率不算) 格.补建有效 = (格.补建有效 ?? 0) + 1; }
         if (p.市场判 === "合格" || p.市场判 === "不合格") {
           格.市场判过 = (格.市场判过 ?? 0) + 1;
           if (p.市场判 === "合格") 格.市场判合格 = (格.市场判合格 ?? 0) + 1;
         }
-        if (线索起步) {
+        if (线索起步 && !率不算) {
+          // 分子和分母是同一批人（T-1533）：这一档新建的里到过商机的，什么时候到的不限
+          const 到过 = 商机时间(p) !== null;
           格.起线索++;
-          if (p.判定 === "有效线索") 格.起有效++;
+          if (到过) 格.起转商机++;
+          if (p.判定 === "有效线索") { 格.起有效++; if (到过) 格.起有效转商机++; }
         }
       }
       if (在(商机时间(p))) {
@@ -372,11 +379,12 @@ export function 看板底数(
         if (格.名单 && p.名单 === "公海") 格.名单.商机公海++;
         // 两边都列不出的（null）记一笔：有它这一格的名单凑不齐，看板的数就不做成可点（T-1096）
         if (格.名单 && p.名单 === null) 格.名单.商机看不到 = (格.名单.商机看不到 ?? 0) + 1;
-        if (线索起步) 格.起转商机++;
+        if (率不算) 格.补建商机 = (格.补建商机 ?? 0) + 1;
       }
       const 进订单 = 订单时间(p);
       if (在(进订单)) {
         格.订单++;
+        if (率不算) 格.补建订单 = (格.补建订单 ?? 0) + 1;
         if (格.名单 && p.名单 === "公海") 格.名单.订单公海++;
         if (格.名单 && p.名单 === null) 格.名单.订单看不到 = (格.名单.订单看不到 ?? 0) + 1;
         if (进累计成交(p)) 成交行.set(p.channelId!, [...(成交行.get(p.channelId!) ?? []), p]);
@@ -418,9 +426,10 @@ export function 低效预警(
   const out: 看板["预警"] = [];
   for (const c of 渠道们) {
     const d = 底[c.id] ?? 空期();
-    if (d.线索 < 预警线索下限) continue;
-    const 有效率 = 比(d.有效, d.已判定);
-    const 转 = 比(d.起转商机, 分母 === "有效线索" ? d.起有效 : d.起线索);
+    const 真 = 去补建数([d]);
+    if (真.线索 < 预警线索下限) continue; // 门槛和有效率都不算系统补建的：40 条补建加 1 条真的不该报 0%（T-1521）
+    const 有效率 = 比(真.有效, 真.已判定);
+    const 转 = 分母 === "有效线索" ? 比(d.起有效转商机, d.起有效) : 比(d.起转商机, d.起线索);
     const 零 = 转 === 0;
     const 转低 = 零 || (全员.转商机 !== null && 转 !== null && 转 < 全员.转商机 / 2);
     const 效低 = 全员.有效率 !== null && 有效率 !== null && 有效率 < 全员.有效率 / 2;
@@ -443,22 +452,22 @@ export function 低效预警(
 function 预警一份(渠道们: readonly 看板渠道[], 底: Record<string, 渠道期数>): 看板["预警"] {
   const 在 = 渠道们.filter((c) => !是历史未分店(c.name));
   const 期 = 在.map((c) => 底[c.id] ?? 空期());
-  const 加 = (k: "已判定" | "有效" | "线索" | "起有效" | "起线索" | "起转商机") => 期.reduce((s, d) => s + (d[k] ?? 0), 0);
-  const 线索 = 加("线索"), 已判定数 = 加("已判定");
-  const 分母 = 已判定数 > 0 && 已判定数 >= 线索 * 判够占比 ? "有效线索" : "总线索";
-  return 低效预警(在, 底, { 有效率: 比(加("有效"), 已判定数), 转商机: 比(加("起转商机"), 加(分母 === "有效线索" ? "起有效" : "起线索")) }, 分母);
+  const 加 = (k: "起有效" | "起线索" | "起转商机" | "起有效转商机") => 期.reduce((s, d) => s + (d[k] ?? 0), 0);
+  const 真 = 去补建数(期);
+  const 分母 = 转化分母(真);
+  return 低效预警(在, 底, { 有效率: 比(真.有效, 真.已判定), 转商机: 分母 === "有效线索" ? 比(加("起有效转商机"), 加("起有效")) : 比(加("起转商机"), 加("起线索")) }, 分母);
 }
 
-/** 看板这一屏。同 channel-dash.ts 算看板。线索→商机的分母：已判定够一半改用有效线索，否则用从线索起步的总线索 */
+/** 看板这一屏。同 channel-dash.ts 算看板。线索→商机的分母：已判定够一半（两边都不算补建）改用有效线索，否则用从线索起步的总线索 */
 export function 看板一屏(渠道们: readonly 看板渠道[], 底: Record<string, 渠道期数>, 筛了负责人: boolean, 预警底?: Record<string, 渠道期数>): 看板 {
   const 期 = 渠道们.map((c) => 底[c.id] ?? 空期());
-  const 加 = (k: "线索" | "已流失" | "关联线索" | "已转" | "已判定" | "有效" | "商机" | "订单" | "起线索" | "起有效" | "起转商机" | "市场判过" | "市场判合格") => 期.reduce((s, d) => s + (d[k] ?? 0), 0);
+  const 加 = (k: "线索" | "已流失" | "关联线索" | "已转" | "已判定" | "有效" | "商机" | "订单" | "起线索" | "起有效" | "起转商机" | "起有效转商机" | "市场判过" | "市场判合格" | "补建商机" | "补建订单") => 期.reduce((s, d) => s + (d[k] ?? 0), 0);
   const 线索 = 加("线索"), 已流失 = 加("已流失"), 已判定数 = 加("已判定"), 有效 = 加("有效"), 商机 = 加("商机"), 订单 = 加("订单");
   const 成交 = 合币(期.map((d) => d.成交)), 成交待核 = 期.reduce((s, d) => s + (d.成交待核 ?? 0), 0);
   const 投入 = 合币(期.map((d) => d.投入));
   const 有效率 = 比(有效, 已判定数);
-  const 分母 = 已判定数 > 0 && 已判定数 >= 线索 * 判够占比 ? "有效线索" : "总线索";
-  const 转商机 = 比(加("起转商机"), 加(分母 === "有效线索" ? "起有效" : "起线索"));
+  const 分母 = 转化分母(去补建数(期));
+  const 转商机 = 分母 === "有效线索" ? 比(加("起有效转商机"), 加("起有效")) : 比(加("起转商机"), 加("起线索"));
   const 未录 = 渠道们.filter((c) => !c.投入数);
   const 带名单 = 期.some((d) => d.名单);
   const 名加 = (k: "列表" | "公海" | "商机公海" | "订单公海") => 期.reduce((s, d) => s + (d.名单?.[k] ?? 0), 0);
@@ -468,7 +477,7 @@ export function 看板一屏(渠道们: readonly 看板渠道[], 底: Record<str
     有效率,
     市场合格: 加("市场判合格"), 市场判过: 加("市场判过"), 市场合格率: 市场合格率({ 市场判过: 加("市场判过"), 市场判合格: 加("市场判合格") }),
     转商机: { 比例: 转商机, 分母 },
-    转订单: 比(订单, 商机),
+    转订单: 比(订单 - 加("补建订单"), 商机 - 加("补建商机")),
     ...产出比(成交, 投入),
     环: 环形(渠道们, 底, 筛了负责人),
     预警: 预警一份(渠道们, 预警底 ?? 底),
@@ -677,11 +686,11 @@ export function 一段合计(新全: readonly 一段项目[], 留痕们: readonl
 
 /**
  * 问数据「新增线索 / 线索转化率」按项目时的这批。同 report-run.ts 企业版按项目：
- * 排掉不算新建的，再只留从「线索」起步的（没有起步日志当线索）。转化 = 其中现在进了商机 / 订单且不是线索流失。
+ * 排掉不算新建的，再只留从「线索」起步的（没有起步日志当线索）。转化 = 其中到过商机 / 订单的，退回线索也算。
  */
-export function 问数据线索(项目们: readonly (一段项目 & { 起步阶段?: string | null })[]): { 新增: number; 已转: number } {
+export function 问数据线索(项目们: readonly (一段项目 & { 起步阶段?: string | null; 到过阶段们?: string[] })[]): { 新增: number; 已转: number } {
   const 线索们 = 项目们.filter((p) => !不算新建(p) && (p.起步阶段 ?? "线索") === "线索");
-  return { 新增: 线索们.length, 已转: 线索们.filter((p) => p.phase !== "线索" && p.result !== "线索流失").length };
+  return { 新增: 线索们.length, 已转: 线索们.filter((p) => 最远阶段(p) >= 1).length };
 }
 
 /**
@@ -743,15 +752,14 @@ export function 沟通条数(条们: readonly { 无效?: boolean }[]): { 总数:
  */
 export const 卡点分布 = 排卡点分布;
 
-const 不催回款的结局 = ["线索流失", "丢单"] as const;
-
-/** 已回款 / 待回款 / 外币项目。同 review-extras.ts 算回款：只合本位币，丢单和线索流失不算待回款 */
+/** 已回款 / 待回款 / 外币项目。同 review-extras.ts 算回款：只合本位币，不催回款的单（review-extras.ts 不催回款）不算待回款 */
 export function 回款(
   们: readonly {
     contractAmount: number | null;
     contractCurrency: string | null;
     currency?: string | null;
     result: string | null;
+    exceptionCategoryId?: string | null;
     entPayments: readonly { currency: string; amount: number; fxRate?: number | null }[];
     /** 多合同开着时合同合计里别的币种（金额第二刀 G）：本位币那份也要算待回款；关着没有 */
     别币?: readonly { 币种: string; 数: number }[];
@@ -784,7 +792,7 @@ export function 回款(
     if (有外币) 外币项目++;
     已回款 += 本币回;
     const 本币合同 = (p.contractAmount && 合同币 === 本位币 ? p.contractAmount : 0) + (p.别币 ?? []).filter((b) => b.币种 === 本位币).reduce((s, b) => s + b.数, 0);
-    if (本币合同 && !(不催回款的结局 as readonly string[]).includes(p.result ?? ""))
+    if (本币合同 && !不催回款(p))
       待回款 += Math.max(0, 本币合同 - 冲待回);
   }
   return 折算 && 本位币 === "CNY" ? { 已回款: Math.round(已回款 * 100) / 100, 待回款: Math.round(待回款 * 100) / 100, 外币项目, 无率笔数 } : { 已回款, 待回款, 外币项目 };

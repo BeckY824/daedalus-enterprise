@@ -50,7 +50,7 @@ const 画像 = (键: 单选画像键): 窗里 => ({ 控件: "画像单选", 键 
  * 窗外的几样：下一步、沟通只在记沟通时写；附件要传文件；回款是一笔一笔的；线索验证要走判定和复核；客户侧资料不是项目上的字段
  */
 /** 窗外去客户页的几项落在客户页哪一格（customers/[id] RecordView 认 #field-xxx：展开没填的、滚过去，11-03 A6-1） */
-export const 客户格: Partial<Record<必填项, string>> = { 分配方式: "assignWay" };
+export const 客户格: Partial<Record<必填项, string>> = { 分配方式: "assignWay", 国家: "addrCountry", 客户等级: "level", 联系方式: "numbers" };
 
 export const 填法表: Record<必填项, 填法> = {
   联系方式: 去客户("联系方式记在客户、联系人资料上"),

@@ -25,7 +25,7 @@ describe("单发图片留原件", () => {
     if (!r.ok) return;
     expect(r.text).toBe("报价单 3 万");
     expect(r.单发附).toHaveLength(1);
-    expect(r.单发附![0]).toMatchObject({ 类: "图片", 名: "图片.png", 识出: null });
+    expect(r.单发附![0]).toMatchObject({ 类: "图片", 名: "图片.png", 识出: "报价单 3 万" });
     expect(Array.from(读暂存字节(ID, 0, 根)!)).toEqual(Array.from(png));
     const d = 依赖();
     const 挂 = await 挂附件们("fu1", [0], ID, d, 根);

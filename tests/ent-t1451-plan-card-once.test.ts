@@ -95,10 +95,12 @@ describe("T-1451 计划卡、改期卡只落一次", () => {
     expect((await 点(c, 号("d"))).ok).toBe(true);
     expect(await 现()).toBe("对比中");
   });
-  it("同一轮两张内容一样的卡：各写各的", async () => {
+  it("同一轮两张内容一样的卡（同批多张）：各写各的；不是同一轮的只排一条（T-1578）", async () => {
     const c = 卡();
     expect((await 点(c, 号("e1"))).ok).toBe(true);
-    expect((await 点({ ...c, id: "另一张" }, 号("e2"))).ok).toBe(true);
+    expect((await 点({ ...c, id: "另一张" }, 号("e2"))).ok).toBe(false);
+    expect(await 计划数()).toBe(1);
+    expect((await 点({ ...c, id: "同轮另一张" }, { ...号("e3"), 同批多张: true } as never)).ok).toBe(true);
     expect(await 计划数()).toBe(2);
   });
   it("老对话里没卡号的卡：照旧，不记记号", async () => {

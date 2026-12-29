@@ -42,3 +42,7 @@
 /* 开票申请处理列表（T-1056） */
 .inv-asks { margin-bottom: 20px; }
 .inv-asks-h { margin: 0 0 8px; font-size: var(--fs-body); font-weight: var(--fw-strong); }
+/* 手机上一条一块（T-1560）：项目名、抬头很长时换行，不省略也不撑宽 */
+@media (max-width: 767px) {
+  :root:root .inv-asks :is(.dl-card-name, .dl-card-name > *, .dl-card-extra) { white-space: normal; overflow-wrap: anywhere; }
+}

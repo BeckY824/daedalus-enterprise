@@ -13,6 +13,7 @@ import PageBack from "@/components/PageBack";
 import { dayjs } from "@/lib/utils";
 import { 退回原因带判断 } from "@/lib/enterprise/return-judge-core";
 import { 批准放回, 驳回放回 } from "../../customers/pool-actions";
+import { 批准结果话 } from "./result-text";
 
 /** 「批准选中 / 驳回选中」灰着的原因（T-0456） */
 const 没勾话 = "先勾选要批的申请";
@@ -42,7 +43,7 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
     const r = await 批准放回(ids).catch(() => ({ ok: false as const, error: "没办成，网络可能断了，再点一次" }));
     set忙(false);
     if (!r.ok) return set话({ 型: "error", 字: r.error });
-    set话({ 型: r.没成.length ? "warning" : "success", 字: `已批准 ${r.批了} 条，已放进公海${r.没成.length ? `；${r.没成.length} 条没退成：${r.没成[0].原因}` : ""}` });
+    set话({ 型: r.没成.length ? "warning" : "success", 字: 批准结果话(r.批了, r.没成) });
     set选([]);
     router.refresh();
   };

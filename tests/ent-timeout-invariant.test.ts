@@ -12,20 +12,26 @@ vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
+import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
+import { 接收现在, 设接收时钟 } from "@/lib/enterprise/receive-clock";
+import { 写能力开关 } from "@/lib/capability-store";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 超时转扫一遍, 已自动转次数, 超时通知种类, 超时转生效key } from "@/lib/enterprise/reply-overdue";
+import { 超时转扫一遍, 已自动转次数, 超时通知种类, 超时转生效key, 不执行 } from "@/lib/enterprise/reply-overdue";
 import { 分配线索 } from "@/app/(app)/leads/assign-actions";
-import { 记项目沟通Action, 编辑项目, 放回项目公海 } from "@/app/(app)/projects/actions";
+import { 记项目沟通Action, 编辑项目, 放回项目公海, 领取项目 } from "@/app/(app)/projects/actions";
 import { 改我的接收设置, deactivateUser } from "@/app/(app)/settings/actions";
+import { 加请假, 设停表开关 } from "@/lib/enterprise/stop-clock-settings";
+import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 补内贸线 } from "./helpers/seed-line";
 
 /** 固定的起点（北京时间周三 10:00），和 ent-c2-journeys 用的是同一个瞬间 */
 const 起点 = 1_700_013_600_000;
+const 钉的 = 接收现在();
 const 分 = 60_000;
 const 组数 = Number(process.env.FUZZ_GROUPS) || 30;
 const 步数 = Number(process.env.FUZZ_STEPS) || 12;
@@ -154,6 +160,20 @@ function 核两遍(前: string, 后: string) {
   expect(后, "第二遍不多转不多发").toBe(前);
 }
 
+/** 夜里、休息日不提醒也不转；在公海的不提醒也不转 */
+function 核不该动(歇着: boolean, 在公海: boolean, 变了: boolean, 新提醒: number) {
+  if (歇着) expect([变了, 新提醒], "夜里和休息日不提醒也不转").toEqual([false, 0]);
+  if (在公海) expect([变了, 新提醒], "在公海的不提醒也不转").toEqual([false, 0]);
+}
+/** 每步之后：不在公海的线索，负责人是真有的人 */
+function 核有主(在公海: boolean, 主: string, 人们: ReadonlySet<string>) {
+  if (!在公海) expect(人们.has(主), "不在公海就有一位负责人").toBe(true);
+}
+async function 核都有主(s: 态) {
+  const 人们 = new Set([老板, 管, ...销售].map((u) => u.id));
+  for (const l of s.线索们) { const p = await 项目of(l.id); 核有主(!!p.pooledAt, p.ownerId, 人们); }
+}
+
 async function 全部通知() {
   const 在 = new Set((await prisma.user.findMany({ where: { active: true }, select: { id: true } })).map((u) => u.id));
   return (await prisma.entNotice.findMany({ select: { id: true, userId: true, dedupeKey: true } })).map((n) => ({ ...n, user: { active: 在.has(n.userId) } }));
@@ -182,6 +202,9 @@ async function 扫(s: 态) {
     const p = await 项目of(x.l.id);
     const 后 = p.ownerId, 次 = await 已自动转次数(x.l.id), 变了 = 后 !== x.主;
     核转次数(次, x.次, 变了);
+    // 约了回复时间落在夜里的，夜里照常（E-978 4A），不在这条里核
+    const 约了 = !!(x.p.replyEndAt ?? x.p.replyStartAt);
+    核不该动(!约了 && 不执行(现), !!x.p.pooledAt, 变了, 新发.filter((n) => n.dedupeKey.startsWith(`reply-overdue:${x.l.id}:`)).length);
     核停了(s.停.has(`${x.l.id}:${x.主}`), 变了, 新发.filter((n) => n.dedupeKey.startsWith(`reply-overdue:${x.l.id}:${x.主}:`)).length);
     核约定(x.p.replyEndAt ?? x.p.replyStartAt, 现, 变了);
     核客户(p.customer, x.客户主, x.主, 后);
@@ -267,6 +290,26 @@ async function 走一组(种子: number, s: 态) {
         const g = await 当(主, () => 放回项目公海(l.id, "其他：暂时跟不动"));
         await 对钟();
         记(s, "放回公海", `${主.name}放回公海`, g.ok && !("待审批" in g));
+      } else if (x < 0.58) {
+        const 海: 线索[] = [];
+        for (const k of s.线索们) if ((await 项目of(k.id)).pooledAt) 海.push(k);
+        const 谁 = 挑(销售.slice(0, 4).filter((u) => !s.停用.has(u.id)));
+        if (!海.length) continue;
+        const k = 挑(海);
+        const g = await 当(谁, () => 领取项目(k.id));
+        await 对钟();
+        记(s, "领取", `${谁.name}从公海领取`, g.ok);
+        if (g.ok) s.超时过.delete(k.id);
+      } else if (x < 0.61) {
+        if (!主) continue;
+        const g = await 当(老板, () => 记项目沟通Action(l.id, 沟通(有效话)));
+        await 对钟();
+        记(s, "旁人记", `老板在${主.name}的线索上记有效沟通`, g.ok);
+      } else if (x < 0.64) {
+        const m = 300 + Math.floor(r() * 600);
+        拨(m);
+        记(s, "跨夜", `过${m}分扫`, true);
+        await 扫(s);
       } else {
         const m = 10 + Math.floor(r() * 31);
         拨(m);
@@ -279,6 +322,7 @@ async function 走一组(种子: number, s: 态) {
           记(s, "连扫", "同一时刻再扫", true);
         }
       }
+      await 核都有主(s);
     }
   } catch (e) {
     throw new Error(`种子 ${种子}；动作：${s.动作们.join(" → ")}\n${e instanceof Error ? e.message : String(e)}`);
@@ -290,10 +334,10 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.stubEnv("CRM_ENTERPRISE", "1");
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
+afterEach(() => { 设接收时钟(() => 钉的); vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
-const 类们 = ["分配", "有效沟通", "无效沟通", "约时间", "手动转让", "暂停", "停用", "放回公海", "连扫", "自动转"];
+const 类们 = ["分配", "有效沟通", "无效沟通", "约时间", "手动转让", "暂停", "停用", "放回公海", "领取", "旁人记", "跨夜", "连扫", "自动转"];
 
 describe("超时自动转：随机核对", () => {
   it(`${组数} 组、每组 ${步数} 步，每步后不变量成立`, async () => {
@@ -337,6 +381,51 @@ describe("超时自动转：随机核对", () => {
     expect(新.length).toBeGreaterThan(0);
   });
 
+  const 提醒给 = async (id: string, 人: 人) => (await 全部通知()).filter((n) => n.userId === 人.id && n.dedupeKey.startsWith(`reply-overdue:${id}:`)).length;
+  const 过 = async (m: number) => { vi.setSystemTime(Date.now() + m * 分); await 扫一遍(); };
+
+  it("从公海领走：按领取那一刻重新计时，原负责人不再收提醒", async () => {
+    await 重置();
+    const [甲, 乙] = 销售, l = (await 分配新线索(甲))!;
+    await 过(20);
+    expect((await 当(甲, () => 放回项目公海(l.id, "其他：暂时跟不动"))).ok).toBe(true);
+    await 对钟();
+    await 过(40);
+    expect((await 当(乙, () => 领取项目(l.id))).ok).toBe(true);
+    await 对钟();
+    await 过(25);
+    expect([await 提醒给(l.id, 甲), await 提醒给(l.id, 乙)], "领取 25 分钟：都没提醒").toEqual([0, 0]);
+    await 过(6);
+    expect([await 提醒给(l.id, 甲), await 提醒给(l.id, 乙)], "领取 31 分钟：只提醒领的人").toEqual([0, 1]);
+  });
+
+  it("别人记的有效沟通不算：照常提醒、照常转", async () => {
+    await 重置();
+    const [甲] = 销售, l = (await 分配新线索(甲))!;
+    expect((await 当(老板, () => 记项目沟通Action(l.id, 沟通(有效话)))).ok).toBe(true);
+    await 对钟();
+    await 过(31);
+    expect(await 提醒给(l.id, 甲)).toBe(1);
+    await 过(31);
+    await 过(31);
+    expect((await 项目of(l.id)).ownerId).not.toBe(甲.id);
+  });
+
+  it("接收日历开着：请假的人不接手", async () => {
+    await 重置();
+    await 设停表开关(true, new Date());
+    // 接收日历关着时请假不挡分配（标准版），前提要开着
+    await 写能力开关("receive-calendar", true);
+    invalidateSettingsCache();
+    expect(接收日历开着()).toBe(true);
+    设接收时钟(null); // 全局钉在别的工作日（setup-receive-clock），这里要跟用例拨的钟走，请假那天才对得上
+    const [甲, 乙, 丙, 丁] = 销售, 日 = 北京日(new Date());
+    for (const u of [乙, 丙]) expect(await 加请假(u.id, 日, 日, new Date())).toBeNull();
+    const l = (await 分配新线索(甲))!;
+    for (let i = 0; i < 4; i++) await 过(31);
+    expect((await 项目of(l.id)).ownerId).toBe(丁.id);
+  });
+
   it("核对函数喂坏输入会红", async () => {
     expect(() => 核转次数(4, 3, true)).toThrow("最多自动转 3 次");
     expect(() => 核转次数(3, 3, true)).toThrow("转满以后");
@@ -349,6 +438,9 @@ describe("超时自动转：随机核对", () => {
     expect(() => 核通知([发("原", "reply-overdue-out:p:a"), 发("原", "reply-overdue-out:p:b")], "p", "原", "新")).toThrow("原负责人至多一条");
     expect(() => 核通知([发("新", "assign:auto:p:1"), 发("新", "assign:auto:p:2")], "p", "原", "新")).toThrow("接手人至多一条");
     expect(() => 核在职([发("原", "k", false)])).toThrow("收件人都在职");
+    expect(() => 核不该动(true, false, true, 0)).toThrow("夜里和休息日");
+    expect(() => 核不该动(false, true, false, 1)).toThrow("在公海的");
+    expect(() => 核有主(false, "没这人", new Set(["甲"]))).toThrow("有一位负责人");
     expect(() => 核两遍("a/0|", "b/1|")).toThrow("第二遍");
     await 重置();
     await expect(核接手人(销售[4].id, new Set())).rejects.toThrow("同一条业务线");

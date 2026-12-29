@@ -20,11 +20,11 @@ import { 记有用 } from "@/lib/ai-feedback";
 import { buildProposal, missingFields, summarizeApplied, 线索号码行, 线索卡地址, type Proposal, type 一处改动 } from "@/lib/agent/proposals"; import { 终止免下一步 } from "@/lib/enterprise/market-judge-entry";
 import { patchCustomer, saveCustomer, saveContract } from "../customers/actions";
 import { saveFollowUp, savePlan, deleteFollowUp } from "../customers/[id]/actions";
-import { 落计划卡, type 下一步撤记 } from "@/lib/agent/plan-to-project"; import { 撤下一步 } from "@/lib/agent/plan-to-project-undo"; import { 记回访计划 } from "@/lib/project/after-sale-plan";
+import { 落计划卡, 计划时间转下一步, type 下一步撤记 } from "@/lib/agent/plan-to-project"; import { 拦同刻, 要核标题 } from "@/lib/agent/plan-same-time"; import { 撤下一步 } from "@/lib/agent/plan-to-project-undo"; import { 记回访计划 } from "@/lib/project/after-sale-plan";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 短沟通话of, 未计入of } from "@/lib/enterprise/tri-state-quota";
 import { saveLead } from "../leads/actions";
-import { 卡写记号, 删卡记号, 第二笔, 状态记录 } from "@/lib/enterprise/ai-card-once";
+import { 卡写记号, 删卡记号, 第二笔, 状态记录, 本次卡号, 留痕带号, 撤键, 认卡号 } from "@/lib/enterprise/ai-card-once";
 import { 改期结果, 下一步样, 确认过的卡, 卡记多久, 记下确认过, 凭据对应卡, 凭据键, 放掉凭据, 查看直达 } from "@/lib/enterprise/ai-card-seen";
 import { 建档向导 } from "../projects/actions";
 import { 给客户建项目, type 给客户建项目输入 } from "../customers/[id]/project-actions";
@@ -67,7 +67,7 @@ export type 撤销凭据 = { /** 出卡时我负责的签名（T-0824）：撤�
    * to = 改回去的原值；改成 = 卡片当时改成的值（2026-10-04 J-172）。
    * 撤销前拿它和库里现在的值比：不一样就是确认之后有人（同事或自己）又改过，撤销不能盖掉那次改动
    */
-  | { kind: "set_status"; customerId: string; field: "followStatus" | "decisionStatus"; to: string; 改成: string }
+  | { kind: "set_status"; customerId: string; field: "followStatus" | "decisionStatus"; to: string; 改成: string; /** 确认那条留痕的号 */ 号?: string }
   /** 全页面 AI 记的一笔项目回款（删掉它）；记这笔时项目被自动推走了就不给（推不回去） */
   | { kind: "payment_add"; customerId: string; projectId: string; id: string }
   /** 补画像卡（D2）：各项旧值 / 新值在确认时记进 ai_apply 留痕，凭据只带那条的号；撤前核对现值仍是写进去的值。写了自动推进的不给 */
@@ -277,7 +277,8 @@ export async function 记AI有用(kind: string, 有用: boolean, 卡id: string):
 
 export async function applyProposal(input: Proposal, 选项?: 确认选项): Promise<ApplyResult> {
   const me = await requireUser();
-  return 按卡号认(input, me, 选项, 确认一次);
+  const 号 = 认卡号(选项?.卡号), 做 = () => 按卡号认(input, me, 选项, 确认一次);
+  return 号 ? 本次卡号.run(号, 做) : 做();
 }
 
 async function 确认一次(input: Proposal, me: Awaited<ReturnType<typeof requireUser>>, 选项?: 确认选项): Promise<ApplyResult> {
@@ -640,8 +641,8 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
     done = r.ok ? { ok: true, ...(提示 ? { 提示 } : {}), ...(推话 ? { 推进: `${推话}（撤销这条沟通不会把进程退回去）` } : {}), ...(短话 ? { 短话 } : {}), ...(未计入of(r) ? { 未计入: 未计入of(r) as string } : {}), ...(r.AI复核中 ? { AI复核中: true as const } : {}), ...(r.挂到 && !来源 ? { 画像待补: { 项目: r.挂到, 跟进: r.id } } : {}) } : { ok: false, error: r.error, ...(缺联系人of(r) ? { 缺联系人: 缺联系人of(r)! } : {}) };
     if (r.ok) 撤销 = { kind: "add_followup", customerId: p.customerId, id: r.id };
   } else if (p.kind === "add_plan") {
-    const 挂 = p.projectId || 同批项目 || 来源项目; // T-1360：客户计划上记出自哪个项目；说不清是哪个就不带，对不上不拦
-    done = 回访项目 ? await 记回访计划(me, p, 回访项目) : await 落计划卡(me, { ...p, projectId: p.projectId || 同批项目 }, 只用项目, (另) => 第二笔(另, () => savePlan({ customerId: p.customerId, subject: 另?.subject ?? p.subject, plannedAt: 另?.plannedAt ?? p.plannedAt, method: p.method, ...(另?.项目 ?? 挂 ? { tagProjectId: 另?.项目 ?? 挂, 项目带的: true } : {}) })), new Date(), 同批已占客户, 同批多张); if (done.ok && "撤记" in done) 下步 = done.撤记 as 下一步撤记; // 项目模式有进行中项目写项目下一步，否则照旧写客户计划（T-0563）；原来那件另记时挂它自己的项目
+    const 挂 = p.projectId || 同批项目 || 来源项目, 默认钟点 = (input as { 默认钟点?: string }).默认钟点; /* 重新校验会去掉这个记号 */ // T-1360：客户计划上记出自哪个项目；说不清是哪个就不带，对不上不拦
+    done = 回访项目 ? await 拦同刻(me, { 客户: p.customerId, 方式: p.method, 刻: 计划时间转下一步(p.plannedAt), 挂: 回访项目, 标题: 要核标题({ ...p, 默认钟点 }), 不拦: 同批多张 || 同批已占客户.includes(p.customerId) }, () => 记回访计划(me, p, 回访项目)) : await 落计划卡(me, { ...p, 默认钟点, projectId: p.projectId || 同批项目, 挂 }, 只用项目, (另) => 第二笔(另, () => savePlan({ customerId: p.customerId, subject: 另?.subject ?? p.subject, plannedAt: 另?.plannedAt ?? p.plannedAt, method: 另?.方式 ?? p.method, ...(另?.项目 ?? 挂 ? { tagProjectId: 另?.项目 ?? 挂, 项目带的: true } : {}) })), new Date(), 同批已占客户, 同批多张); if (done.ok && "撤记" in done) 下步 = done.撤记 as 下一步撤记; // 项目模式有进行中项目写项目下一步，否则照旧写客户计划（T-0563）；原来那件另记时挂它自己的项目
   } else if (p.kind === "add_lead") {
     const r = await saveLead({ name: p.name, contact: p.contact || null, phone: p.phone || null, source: p.source, status: p.status, remark: p.remark || null });
     done = !r.ok ? { ok: false, error: r.error } : { ok: true, ...(企业版() && r.id ? { 附件去处: { leadId: r.id } } : {}) };
@@ -653,9 +654,9 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
 
   const summary = summarizeApplied(c.name ? { ...写了, customerName: c.name } : 写了, b.customer, b);
   // 记跟进卡：把建出来的那条跟进 id 记进留痕，撤销时凭它认「这条是 AI 卡建的」（凭据是前端带回来的，多进程下内存里那张表也认不全）
-  const 留号 = await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: c.name || p.customerName, 理由: p.reason, 卡: p.id, ...(来源 ? { 来源 } : {}), ...(撤销?.kind === "add_followup" ? { 跟进: 撤销.id } : {}), ...(下步 ? { 下一步撤销: { ...下步, 时: Date.now(), 卡键: 卡写记号.getStore()?.key } } : {}) } });
+  const 留号 = await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: c.name || p.customerName, 理由: p.reason, 卡: p.id, ...留痕带号(撤销), ...(来源 ? { 来源 } : {}), ...(撤销?.kind === "add_followup" ? { 跟进: 撤销.id } : {}), ...(下步 ? { 下一步撤销: { ...下步, 时: Date.now(), 卡键: 卡写记号.getStore()?.key } } : {}) } });
   if (下步 && 留号 && p.kind === "add_plan") 撤销 = { kind: "next_step", customerId: p.customerId, projectId: 下步.项目, 号: 留号 };
-  // 回给卡上的那句按看的人打码；上面留痕照存原名（T-1099）
+  if (留号 && 撤销?.kind === "set_status") 撤销 = { ...撤销, 号: 留号 }; // 两次改成同一个值时认得出撤的是哪次（T-1559）；下面回给卡上的那句按看的人打码；上面留痕照存原名（T-1099）
   const 打 = await 名字打码器(me.id);
   const 回话 = 打.要打 && c.name ? summarizeApplied({ ...写了, customerName: 打.名(c.name, c.id) }, b.customer, b) : summary;
   const 话 = 回话.replace("确认 AI 建议：", "已") + (done.提示 ? `；${done.提示}` : "");
@@ -689,7 +690,7 @@ export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<
     if (!删.ok) return { ok: false, error: (await 撤销转走话(me, u)) ?? ("error" in 删 && typeof 删.error === "string" ? 删.error : "没删成") };
     await 删卡记号(me.id, 笔.id);
     放掉凭据(me.id, u);
-    await recordAudit({ user: me, action: "ai_undo", entity: "Ai", entityId: u.kind, summary: `撤销 AI 建议：项目「${笔.project?.name ?? ""}」的一笔回款` });
+    await recordAudit({ user: me, action: "ai_undo", entity: "Ai", entityId: u.kind, summary: `撤销 AI 建议：项目「${笔.project?.name ?? ""}」的一笔回款`, detail: { 撤: 撤键(u) } });
     return { ok: true };
   }
   if (u?.kind === "project_profile") {
@@ -738,6 +739,6 @@ export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<
     return { ok: false, error: "这张卡不支持撤销" };
   }
   放掉凭据(me.id, u);
-  await recordAudit({ user: me, action: "ai_undo", entity: "Ai", entityId: u.kind, summary: `撤销 AI 建议：${名.name}的${u.kind === "add_followup" ? "一条跟进" : "状态改动"}` });
+  await recordAudit({ user: me, action: "ai_undo", entity: "Ai", entityId: u.kind, summary: `撤销 AI 建议：${名.name}的${u.kind === "add_followup" ? "一条跟进" : "状态改动"}`, detail: { 撤: 撤键(u) } });
   return { ok: true, ...(另说 ? { 另说 } : {}) };
 }

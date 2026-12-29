@@ -2,6 +2,8 @@
  * 改合同（T-1056 方案二之 4）：发起 → 财务审 → 上传签好件生效。服务端专用，权限在这里判。
  * 状态只按 states.ts 的 变更走向 走，写库一律 updateMany 带原状态：改到 0 行 = 别人先点了。等审时合同行不动，金额照旧用原来的。
  */
+import { 变更卡落点 } from "@/lib/project/contract-card";
+import { 到卡 } from "@/lib/project/proof-card";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -17,7 +19,7 @@ import { 财务收件 } from "./finance-send";
 import { 能编辑项目, 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 合同写, 凭证写, 看全部 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/enterprise/org-core";
-import { 钱没变, 签订合同已完成, 连带提示, 丢了, 丢单话 } from "./change-guard";
+import { 钱没变, 签订合同已完成, 连带提示, 跟着办的事, 看不全提示, 丢了, 丢单话 } from "./change-guard";
 import { 多合同开着 } from "../contracts-switch";
 import { 能看合同, type 合同操作人 } from "../contracts-db";
 import { 规整合同, 合计合同, 取项目合同金额, 两位, 变成混币, 减款混币话 } from "../contracts";
@@ -26,6 +28,7 @@ import { 财务板块开着 } from "./switch";
 import { 调平付款阶段, 后来签过加款, type 加回标记 } from "./stage-db";
 import { 查低价 } from "./price-db";
 import { 按身份写, 按单办, 看不到 } from "./write";
+import { 打得开项目 } from "./visible";
 import { 能走, 变更走向, 变更种类们, 金额改过话, type 变更状态 } from "./states";
 import { 发项目通知 } from "./owner-notify";
 
@@ -40,7 +43,7 @@ export const 被抢话 = "刚有人处理过这一份，刷新看看";
 
 type 错 = { ok: false; error: string };
 const 拒 = (error: string): 错 => ({ ok: false, error });
-type 结果 = { ok: true; id: string; status: 变更状态; 提示?: string[] } | 错;
+type 结果 = { ok: true; id: string; status: 变更状态; 提示?: string[]; 作废?: true } | 错;
 
 export { 签订合同已完成, 丢了, 丢单话 };
 
@@ -84,7 +87,7 @@ async function 通知变更(org: 组织, id: string, 状态: 变更状态, 知: 
   // 财务先过「能看项目」；办这件事的两位照旧不筛
   const 财 = 发起 || 状态 === "待重审" ? await 财务收件(org, 指定人们("财务", org), 知.projectId, 现在) : [];
   const 收 = 发起 ? 财.filter((u) => u !== 知.byUserId) : 状态 === "待重审" ? [...new Set([...财, ...办的])] : 办的;
-  const n = { kind: "合同变更", title: `${话}：${知.name}`, link: `/projects/${知.projectId}`, key: `contract-change:${id}:${状态}:${现在.getTime()}` };
+  const n = { kind: "合同变更", title: `${话}：${知.name}`, link: 到卡(知.projectId, 变更卡落点), key: `contract-change:${id}:${状态}:${现在.getTime()}` };
   // 等财务审的两态：进得了财务页的直达待办页签；结果类通知照旧去项目页
   if (!发起 && 状态 !== "待重审") return void (await 发项目通知({ id: 知.projectId, ownerId: 知.ownerId }, 收, n));
   for (const 组 of 按财务页分(org, 收.filter((x): x is string => !!x), n.link, "待办", `合同:${id}`)) await 发项目通知({ id: 知.projectId, ownerId: 知.ownerId }, 组.人们, { ...n, link: 组.link });
@@ -161,21 +164,32 @@ async function 转(tx: Prisma.TransactionClient, c: { id: string; status: string
   return (await tx.entContractChange.updateMany({ where: { id: c.id, status: c.status }, data: { ...data, status: 到 } })).count === 1;
 }
 
-/** 撤回（没生效前都能撤）：只有发起人本人或系统管理员（财务要挡别人的用「拒绝」）。看到的状态 = 界面上那一刻的状态，对不上就是别人先处理了 */
+/** 发起变更的人停用了、打不开这个项目、或打得开但看不到合同（换了负责人）：TA 撤不了，同一份合同又不让再发起，所以现任负责人能撤（T-1614） */
+export const 发起人不在了 = async (db: Pick<Prisma.TransactionClient, "user" | "project" | "projectNodeLog">, org: 组织, p: 项目, byUserId: string): Promise<boolean> => {
+  const u = org.成员.has(byUserId) ? await db.user.findUnique({ where: { id: byUserId }, select: { id: true, role: true } }) : null;
+  return !u || !能看合同(u, org, 看项目(p)) || !(await 打得开项目(u, org, p.id, db));
+};
+
+/** 撤回（没生效前都能撤）：只有发起人本人或系统管理员（财务要挡别人的用「拒绝」）；发起人停用或打不开这个项目了，现任负责人也能撤（T-1614）。看到的状态 = 界面上那一刻的状态，对不上就是别人先处理了 */
 export async function 撤回变更(me: 合同操作人, changeId: string, 看到的: 变更状态, 现在: Date = new Date()): Promise<结果> {
   const 头 = await 开头();
   if ("ok" in 头) return 头;
   const org = 头.org;
+  let 白签: 知会 | null = null;
   const 果 = await 写新表(me, org, await 变更的项目(changeId), () => 查完再写(async (tx): Promise<结果> => {
     const c = await 取变更(tx, changeId);
     if (!c || c.project.deletedAt) return 拒("这份变更已经不在了，刷新看看");
     const p = c.project;
-    if (!能看合同(me, org, 看项目(p)) || !(me.id === c.byUserId || 是系统管理员(me, org))) return 拒("只有发起人或系统管理员能撤回");
+    if (!能看合同(me, org, 看项目(p)) || !(me.id === c.byUserId || 是系统管理员(me, org) || (me.id === p.ownerId && (await 发起人不在了(tx, org, p, c.byUserId))))) return 拒("只有发起人或系统管理员能撤回");
     if (c.status !== 看到的 || !(await 转(tx, c, "已撤回", { withdrawnById: me.id, withdrawnAt: 现在 }))) return 拒(被抢话);
     await 记日志(tx, me, "contract-change-withdraw", p, "撤回了合同变更", { 变更: c.id });
+    白签 = c.status === "已同意" ? 知of(p, c.byUserId) : null;
     return { ok: true, id: c.id, status: "已撤回" };
   }));
   if (果.ok) await 标这些已读({ 前缀: [`contract-change:${果.id}:`] });
+  // 财务同意过、发起人和负责人都收过「签好后请上传」：没动手的那位可能还在找客户签（T-1548）
+  const 知 = 白签 as 知会 | null;
+  if (果.ok && 知) await 发项目通知({ id: 知.projectId, ownerId: 知.ownerId }, [...new Set([知.byUserId, 知.ownerId])].filter((u) => u !== me.id), { kind: "合同变更", title: `合同变更已撤回，不用签了：${知.name}`, link: 到卡(知.projectId, 变更卡落点), key: `contract-change:${果.id}:已撤回:${现在.getTime()}` });
   return 果;
 }
 
@@ -212,7 +226,6 @@ export async function 审变更(me: 合同操作人, changeId: string, x: { 同�
   return 结;
 }
 
-const 看不全提示 = "改完以后有要跟着办的事（退款、发票或提成），请看得到这个项目的人核对";
 /** 上传签好件：签回的金额、币种和审过的一样就生效；不一样转待重审（签好件留着）。作废不用填金额 */
 export async function 传签好件(me: 合同操作人, changeId: string, x: { amount?: number; currency?: string; 文件: { name: string; mime: string; 字节: Uint8Array } }, 现在: Date = new Date()): Promise<结果> {
   const 头 = await 开头();
@@ -221,7 +234,7 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
   const 名 = 规整文件名(x.文件.name);
   const 超 = 超限说明(名, x.文件.字节.byteLength);
   if (超) return 拒(超);
-  let 知: 知会 | undefined, 项目号 = "", 标记: 加回标记 = {}, 没改钱 = false;
+  let 知: 知会 | undefined, 项目号 = "", 标记: 加回标记 = {}, 没改钱 = false, 要办: string[] = [];
   // 看不到项目的财务按单办：段里读全，合计按全部合同算；只认财务已同意、还没传的这一份，公海单不办
   const 单号 = await 看全部(() => 变更的项目(changeId));
   const 盲 = !!单号 && 能办("财务", me, org) && (await 看不到(单号));
@@ -268,6 +281,7 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
       没改钱 = 钱没变(原, 现);
       if (!没改钱) await tx.entProjectFinance.updateMany({ where: { projectId: p.id }, data: { actualSettledById: null, actualSettledAt: null, actualSettledNote: null } });
       提示 = await 连带提示(tx, p.id, 原, 现);
+      要办 = 跟着办的事(提示);
       // 提示里带算出来的金额，不给看不到项目的人
       if (盲 && 提示.length) 提示 = [看不全提示];
     }
@@ -278,9 +292,14 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
     await 存附件(tx as unknown as PrismaClient, { 挂在: { projectId: p.id, contractId: 合同号, contractVersion: 版, contractChangeId: c.id } as unknown as { projectId: string }, name: 名, mime: x.文件.mime, 字节: x.文件.字节, userId: me.id });
     await 记日志(tx, me, "contract-change-signed", p, 不同 ? "传了签好件，金额和审过的不同，回财务重审" : "传了签好件，合同变更生效", { 变更: c.id, 版, 金额: 签额, 币种: x.currency ?? null, ...(提示.length ? { 提示 } : {}) });
     知 = 知of(p, c.byUserId);
-    return { ok: true, id: c.id, status: 到, 提示 };
+    return { ok: true, id: c.id, status: 到, 提示, ...(c.kind === "作废" ? { 作废: true as const } : {}) };
   }))));
   if (结.ok && 结.status === "已生效" && !没改钱) await 调平付款阶段(me, 项目号, 标记);
   if (结.ok && 结.status === "待重审") await 通知变更(org, 结.id, 结.status, 知!, 现在);
+  // 生效以后要财务接着办的（多收、发票、提成）：审的时候看过，签回来生效隔了几天，再告诉一次（T-1569）；自己传的页面上当场写着
+  if (结.ok && 结.status === "已生效" && 要办.length) {
+    const 财 = (await 财务收件(org, 指定人们("财务", org), 知!.projectId, 现在)).filter((u) => u !== me.id);
+    if (财.length) await 发项目通知({ id: 知!.projectId, ownerId: 知!.ownerId }, 财, { kind: "合同变更", title: `${结.作废 ? "合同作废了" : "合同改好了"}，${要办.join("，")}：${知!.name}`, link: 到卡(知!.projectId, 变更卡落点), key: `contract-change-after:${结.id}` });
+  }
   return 结;
 }

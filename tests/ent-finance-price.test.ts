@@ -122,7 +122,7 @@ describe("存价和可见范围", () => {
     await 开(true); await 方案项目();
     开票列表财务.delete(财务.id); 刷(); 忘掉企业版范围();
     await setSetting("orgRules", 规({})); 刷(); await 载入能力开关();
-    const 话 = expect.stringContaining("还没设财务，请在设置里加");
+    const 话 = expect.stringContaining("还没设财务，请系统管理员在设置里加");
     expect(await 推()).toMatchObject({ ok: false, error: 话 });
     expect(await 以(管, () => 存建议价(管, 项目id, { price: 1, currency: "CNY", quotedBy: "x" }))).toEqual({ ok: false, error: 话 });
   });

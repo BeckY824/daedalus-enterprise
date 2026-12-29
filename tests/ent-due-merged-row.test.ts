@@ -35,7 +35,7 @@ vi.mock("@/lib/enterprise/view-as", async (原) => ({
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { resetDb } from "./reset";
-import { 到期提醒扫一遍, 忘掉到期提醒节流 } from "@/lib/enterprise/due-notice";
+import { 到期提醒扫一遍, 忘掉到期提醒节流, 只有下属的计划页 } from "@/lib/enterprise/due-notice";
 import { 等通知推完, 我的通知, 未读通知数, 标通知已读, 全部通知已读, 铃铛最新时间 } from "@/lib/enterprise/notify";
 import { 清飞书推送令牌 } from "@/lib/enterprise/feishu-push";
 import { 停夜扫 } from "@/lib/project/nightly";
@@ -134,6 +134,21 @@ describe("同一人同一天合成 1 行", () => {
     expect(行.body).toContain("5. ");
     expect(行.body).not.toContain("6. ");
     expect(行.body).toContain("等 7 条");
+  });
+
+  it("只有下属逾期、下属已停用：合并行也写明先交接，点开到「全部成员」的逾期；在职的不写（T-1604）", async () => {
+    await 上级是(乙);
+    await 昨天计划({ subject: "下属逾期" });
+    await 到期提醒扫一遍(今早);
+    expect((await 我的通知(乙))[0]).toMatchObject({ title: "你的下属有 1 条跟进已逾期", link: 只有下属的计划页 });
+    expect((await 我的通知(乙))[0].body).not.toContain("已停用");
+    expect((await 我的通知(甲))[0].link).toBe("/follow-ups/plans");
+    await prisma.user.update({ where: { id: 甲 }, data: { active: false } });
+    await prisma.entNotice.deleteMany({});
+    await 到期提醒扫一遍(今早);
+    const 行 = (await 我的通知(乙))[0];
+    expect(行.body).toMatch(/，已停用，到期日 /);
+    expect(行.body).toContain("先到「离职交接」交给接手人");
   });
 
   it("直属上级：自己的一段 + 下属逾期另起一段，不混；下属本人只有自己的", async () => {

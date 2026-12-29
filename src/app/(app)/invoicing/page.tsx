@@ -47,7 +47,7 @@ async function InvoicingPage({ searchParams }: { searchParams: Promise<{ status?
     return (
       <div className="wmod-page wmod-ctl">
         <PageHead title="财务" titleAside={<FinanceTabs 当前={页} />} />
-        {页 === "待办" && sp.todo && <TodoFocus key={sp.todo} {...(目标?.在 ? 目标 : { 在: false, ...(await 说办不了(me, 待办, sp.todo)) })} />}
+        {页 === "待办" && sp.todo && <TodoFocus key={sp.todo} {...(目标?.在 ? 目标 : { 类: 目标?.类, 在: false, ...(await 说办不了(me, 待办, sp.todo)) })} />}
         {页 === "待办" ? <Todo 数据={待办} /> : 页 === "总览" ? <Overview 数据={await 读财务总览(me)} /> : <Batches />}
       </div>
     );

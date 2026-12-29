@@ -2,6 +2,7 @@
  * 回款和发票写口多出来的几样（T-1056 界面-11）：到账通知负责人、回单流水号和付款方、流水号查重、
  * 发票的票种税点、一张发票分给几单。服务端专用。总开关由这里或调用方判，关着什么都不做。
  */
+import { 到卡, 金额总览落点 } from "@/lib/project/proof-card";
 import { 到账待办 } from "./todo-notice";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -12,6 +13,7 @@ import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 财务板块开着 } from "./switch";
 import { 发项目通知 } from "./owner-notify";
+import { 告诉收到过的人 } from "./told-correction";
 
 const 字 = (v: unknown, 长: number): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, 长) : null);
 const 跨单 = <T,>(fn: () => Promise<T>) => 看已删(() => 看全部(fn));
@@ -59,7 +61,13 @@ export async function 通知到账(byId: string, projectId: string, paymentId: s
   await 到账待办(byId, paymentId);
   const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true } }));
   if (!p?.ownerId || p.ownerId === byId) return;
-  await 发项目通知({ id: projectId, ownerId: p.ownerId }, [p.ownerId], { kind: "财务待办", title: `项目「${p.name}」有一笔回款记上了`, body: "请到项目页查看。", link: `/projects/${projectId}`, key: `payment-recorded:${paymentId}` });
+  await 发项目通知({ id: projectId, ownerId: p.ownerId }, [p.ownerId], { kind: "财务待办", title: `项目「${p.name}」有一笔回款记上了`, body: "请到项目页查看。", link: 到卡(projectId, 金额总览落点), key: `payment-recorded:${paymentId}` });
+}
+
+/** 告诉过「记上了」的那笔又被别人删了：再告诉一声（T-1541） */
+export async function 通知删了到账(byId: string, projectId: string, paymentId: string): Promise<void> {
+  const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true } }));
+  if (p) await 告诉收到过的人(`payment-recorded:${paymentId}`, projectId, byId, { kind: "财务待办", title: `项目「${p.name}」有一笔回款被删了`, body: "之前告诉过你记上了的一笔回款，已经被删掉，当前回款以项目页为准。", link: 到卡(projectId, 金额总览落点), key: `payment-deleted:${paymentId}` });
 }
 
 // ---------------------------------------------------------------- 发票

@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { 方案敲定老单 } from "@/lib/project/finance-board/order-age-db";
 import { 页面财务等待 } from "@/lib/project/finance-required-db";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 丢单要财务确认, 取消要财务确认 } from "@/lib/project/finance-board/cancel-pending";
+import { 丢单要财务确认, 取消要财务确认, 取消前没发批数 } from "@/lib/project/finance-board/cancel-pending";
 import { 读合同变更卡 } from "@/lib/project/finance-board/contract-change-read";
 import { 读建议价 } from "@/lib/project/finance-board/price-db";
 import { 读回款归份 } from "@/lib/project/finance-board/pay-part-db";
@@ -53,7 +53,7 @@ const 读卡们 = {
 } satisfies Record<string, (x: 卡上下文) => Promise<object | null>>;
 
 type 读法们 = typeof 读卡们;
-export type 财务板块数据 = { /** 看的人在财务名单里：合同、发票、回款提前，财务的事算他的待办（T-1482） */ 在财务名单?: true; /** 打开前就停在方案敲定、建议成交价还没填（看得见价的人才给） */ 建议价提醒?: true; /** 这单转纠纷取消 / 作废后要财务确认留下多少 */ 取消要核?: true; /** 这单点丢单后要财务核留下多少（有到账） */ 丢单要核?: true; /** 两道拦设成只提醒时，这一步还差什么 */ 提醒?: 等待; 卡: { [K in keyof 读法们]?: 读法们[K] extends (x: 卡上下文) => Promise<infer R> ? NonNullable<R> : never } };
+export type 财务板块数据 = { /** 看的人在财务名单里：合同、发票、回款提前，财务的事算他的待办（T-1482） */ 在财务名单?: true; /** 打开前就停在方案敲定、建议成交价还没填（看得见价的人才给） */ 建议价提醒?: true; /** 这单转纠纷取消 / 作废后要财务确认留下多少 */ 取消要核?: true; /** 还没发出的发货批数，0 不带（取消框里先说，T-1526） */ 没发批数?: number; /** 这单点丢单后要财务核留下多少（有到账） */ 丢单要核?: true; /** 两道拦设成只提醒时，这一步还差什么 */ 提醒?: 等待; 卡: { [K in keyof 读法们]?: 读法们[K] extends (x: 卡上下文) => Promise<infer R> ? NonNullable<R> : never } };
 
 /** 总开关关着：只有原来的 财务等待，不多查、不多带字段 */
 export async function 读财务挂载(x: 卡上下文): Promise<{ 财务等待?: 等待; 财务板块?: 财务板块数据 }> {
@@ -66,5 +66,6 @@ export async function 读财务挂载(x: 卡上下文): Promise<{ 财务等待?:
   const 催价 = !x.p.result && !!价卡?.能看 && !价卡.价 && await 方案敲定老单(x.p.id, prisma);
   const 要核 = await 取消要财务确认(x.p.id);
   const 丢要核 = !x.p.result && await 丢单要财务确认(x.p.id);
-  return { ...拦着, 财务板块: { ...(在财务名单(x.me.id, x.org) ? { 在财务名单: true as const } : {}), ...(要核 ? { 取消要核: true as const } : {}), ...(丢要核 ? { 丢单要核: true as const } : {}), ...(等 && r?.只提醒 ? { 提醒: 等 } : {}), ...(催价 ? { 建议价提醒: true as const } : {}), 卡: Object.fromEntries(卡) as 财务板块数据["卡"] } };
+  const 没发 = await 取消前没发批数(x.p.id);
+  return { ...拦着, 财务板块: { ...(没发 ? { 没发批数: 没发 } : {}), ...(在财务名单(x.me.id, x.org) ? { 在财务名单: true as const } : {}), ...(要核 ? { 取消要核: true as const } : {}), ...(丢要核 ? { 丢单要核: true as const } : {}), ...(等 && r?.只提醒 ? { 提醒: 等 } : {}), ...(催价 ? { 建议价提醒: true as const } : {}), 卡: Object.fromEntries(卡) as 财务板块数据["卡"] } };
 }

@@ -23,7 +23,7 @@
  * 企业版客户没有电话（E-260，11-24 客户「客户没有电话这一说法」）：客户主表电话存空串，原系统交来的客户电话落到主联系人（见 号码待补）。
  * 对照表里照旧记原系统的客户电话（三方比对靠它认原系统改没改号）；导入记录里客户那一行记库里真写的（电话空），撤回比对才对得上
  */
-import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
+import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line"; import { 留真号 } from "./mask-cells";
 import { 导入新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
 import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { revalidatePath } from "next/cache";
@@ -40,7 +40,7 @@ import { 客户名拆人名 } from "../enterprise/contact-name-from-customer";
 import { 验号码 } from "../enterprise/contact-format";
 import { 客户附加列, 客户新列, 联系人新列 } from "./clean";
 import { 外贸缺号话 } from "./wa-phone";
-import { 号占用, 号被占没加话, 号删过话, 写过的号键, 记另号, 被占, 占上, 拦联系人号, 拦客户号, type 占用表 } from "./wa-taken";
+import { 号占用, 号被占没加话, 号删过话, 写过的号键, 记另号, 被占, 占上, 拦联系人号, 拦客户号, type 占用表 } from "./wa-taken"; import { 联系人留下了 } from "./revert-contact";
 import { 客户类型未定 } from "./mapping";
 import { 成交钱键 as 项目成交钱列 } from "../project/profile-rules";
 import { 来源名, type 来源, type 实体, type 映射, type 待写 } from "./types";
@@ -66,7 +66,7 @@ import { 系统 } from "../project/timeout";
 import { 导入分配方式 } from "../project/proj-fields";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 企业版 } from "../enterprise/switch";
-import { 导入订单金额已锁话 } from "../project/settle-words";
+import { 导入订单金额已锁话 } from "../project/settle-words"; import { 记当时负责人 } from "./channel-owner";
 import { 导入移交没了结话 } from "../enterprise/transfer-recheck";
 import { 跳过合同格 } from "./contract-cell-skip";
 import { 导入分配方式已锁话 } from "../enterprise/assign-lock";
@@ -529,7 +529,7 @@ export type 改的批 = {
   /** 1213A-B4：这一笔是撤回 / 恢复在把导入写过的格子照原样写回：客户分配方式不再看锁（锁只拦「再导入」去盖锁定的值） */
   还原写?: true;
   /** 回填（T-0710）：客户分配方式归不进五种、这一格没写，调用方拿这句列进「留下」 */
-  分配留下?: string;
+  分配留下?: string; 渠道留下?: string;
   /** 撤回：合同金额那两格被拦住没改回（T-1056），这句列进「留下」 */
   合同没改回?: string;
 };
@@ -936,7 +936,7 @@ async function 新建(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
   await tx.entExternalRef.create({
     data: { source: 现.源, entity: w.实体, externalId: w.外部ID, targetId: id, fingerprint: 号没写 ? 金额没写标记(w.指纹) : w.指纹, written: J(记另号(v, w.另号)), raw: J(w.原始), batchId: 现.批次Id },
   });
-  await tx.entImportRow.create({ data: { batchId: 现.批次Id, entity: w.实体, externalId: w.外部ID, targetId: id, kind: "create", written: J(库里样(w.实体, v)) } });
+  await tx.entImportRow.create({ data: { batchId: 现.批次Id, entity: w.实体, externalId: w.外部ID, targetId: id, kind: "create", before: J(await 记当时负责人(tx, v.channelId)), written: J(库里样(w.实体, v)) } });
   await 说明跟进随项目(tx, 现, w, v);
   if (w.实体 === "customer") {
     await 无主客户进公海(tx, 现, id, v);
@@ -1040,7 +1040,7 @@ async function 记没处落的号(tx: Tx, 批次Id: string, customerId: string, 
 /** 整批撤回：落号时记进子表的那几个号摘掉（还挂在那位联系人身上、他电话格不是这个号的才摘）。联系人、客户那几类已经逐行退过 */
 export async function 撤回补的子表号(tx: Tx, 批次Id: string): Promise<void> {
   const 行们 = await tx.entImportRow.findMany({ where: { batchId: 批次Id, entity: 号码行, kind: "create", undo: null } });
-  for (const r of 行们) {
+  for (const r of 行们) { if (await 联系人留下了(tx, r.targetId, 批次Id)) continue;
     const 号 = 解<验好的号 | null>(r.written, null);
     if (号?.键) {
       const 人 = await tx.contact.findUnique({ where: { id: r.targetId }, select: { phone: true } });
@@ -1154,7 +1154,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
       const v = await 落值(tx, 现, w, 上次, 现值);
       const 冲: Record<string, { 原系统: 标量; 我们: 标量; 上次: 标量 }> = {};
       for (const k of 比对字段[w.实体]) {
-        if (只补的格.has(k) && !(k in v)) continue;
+        if ((只补的格.has(k) && !(k in v)) || (w.打码格?.includes(k) && 规(v[k]) === null)) continue; // 打码的号同样不碰（T-1509）
         const n = 规(v[k]);
         const l = 规(上次[k]);
         if (!同(n, l)) 冲[k] = { 原系统: n, 我们: 规(现值?.[k]), 上次: l };
@@ -1172,7 +1172,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     return "冲突";
   }
 
-  const v = await 落值(tx, 现, w, 上次, 现值);
+  const v = 留真号(await 落值(tx, 现, w, 上次, 现值), w, 现值, 上次);
   const 改动: 值表 = {};
   const before: 值表 = {};
   const 冲: Record<string, { 原系统: 标量; 我们: 标量; 上次: 标量 }> = {};
@@ -1197,7 +1197,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   };
   for (const k of 比对字段[w.实体]) {
     // 新几格 / 渠道：原系统这次没带就不碰（逐格留空，空值不算冲突）
-    if (只补的格.has(k) && !(k in v)) continue;
+    if ((只补的格.has(k) && !(k in v)) || (w.打码格?.includes(k) && 规(v[k]) === null)) continue; // 打码的号同样不碰（T-1509）
     // 沟通要挂项目、这次没认出项目（T-0668）：原系统没给过不算清空，现在挂着的（补建的、人改挂的）不比不改
     if (w.实体 === "followup" && k === "projectId" && 现.项目 && !v.projectId && 要挂项目的类型(String(v.type))) continue;
     // 客户全称（P-抬头-16）：原系统这次空着不带这一格，不拿空值清掉我们这边的全称，也不算冲突
@@ -1301,7 +1301,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   }
   if (Object.keys(改动).length) await 改(tx, w.实体, ref.targetId, 改动, 现值, 现.现在, 批);
   // 换了客户负责人带走了哪些：记进这一行的 before，撤回按它原样带回（不碰接手人原本就有的）
-  if (批.换人带走) before[换人带走键] = J(批.换人带走); if (w.实体 === "followup" && "projectId" in 改动) { before.projectId ??= 现值.projectId ?? null; 新上次.projectId = 改动.projectId; } // 改挂的也记账
+  Object.assign(before, await 记当时负责人(tx, 改动.channelId)); if (批.换人带走) before[换人带走键] = J(批.换人带走); if (w.实体 === "followup" && "projectId" in 改动) { before.projectId ??= 现值.projectId ?? null; 新上次.projectId = 改动.projectId; } // 改挂的也记账
   const 有冲突 = Object.keys(冲).length > 0;
   if (有冲突) await 记冲突(tx, 现, w, ref.targetId, 冲, false);
   await 记对照(w.实体 === "customer" ? 记另号(新上次, 写了的另号) : 新上次);

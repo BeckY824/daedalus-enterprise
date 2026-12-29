@@ -48,7 +48,7 @@ describe("进订单没底价：提醒负责人，不拦", () => {
     expect(await raw.project.findUniqueOrThrow({ where: { id } })).toMatchObject({ phase: "订单", node: "生产备货" });
     const 们 = await 提醒们(id);
     expect(们).toHaveLength(1);
-    expect(们[0]).toMatchObject({ userId: 乙, link: `/projects/${id}`, feishuStatus: "没推" });
+    expect(们[0]).toMatchObject({ userId: 乙, link: `/projects/${id}?card=project-commission-fold#project-commission-fold`, feishuStatus: "没推" });
     expect(们[0].title).toContain("已进订单，还没填项目底价，请补上");
   });
 

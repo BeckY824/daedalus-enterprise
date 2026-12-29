@@ -6,7 +6,7 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
-import { 记沟通卡称呼, 签出卡负责, 签出卡项目 } from "@/lib/enterprise/own-project-follow"; import { 核日子, 原话那天 } from "./plan-week-check"; import { 并同事计划, 卡序 } from "./plan-batch-dup"; import { 核改期 } from "./plan-reschedule"; import { 注出处 } from "./plan-date-said";
+import { 记沟通卡称呼, 签出卡负责, 签出卡项目 } from "@/lib/enterprise/own-project-follow"; import { 核日子, 原话那天 } from "./plan-week-check"; import { 并同事计划, 卡序 } from "./plan-batch-dup"; import { 核改期 } from "./plan-reschedule"; import { 标默认钟点 } from "./plan-keep-clock"; import { 注出处 } from "./plan-date-said";
 import { 有效类别们, 待归纳类 } from "@/lib/enterprise/reason-class-read";
 import { 刷新其他费用迁出镜像 } from "@/lib/project/fee-algo";
 import { 合同金额说明, 已开票金额说明 } from "./query-contract-note"; import { 按合计查, 进库规格, 按合计的表 } from "./query-contract-sum";
@@ -67,7 +67,7 @@ import { prisma, defaultClient } from "../prisma";
 import { 放得下的回答, 没按项目筛, 数没登记签订日期, 订单金额合计, 数被遮订单, 被遮前置, 合计说明按列出, 空则异常说明, 带待核话, 金额看不到标记, 金额看不到工具说明, 金额看不到合计说明, 签约金额看不到话 } from "./records-reply";
 export { 工具结果字数上限 } from "./records-reply";
 import { dayjs } from "../utils";
-import { FOLLOW_TYPE_MAP, LEAD_STATUSES } from "../constants";
+import { FOLLOW_TYPE_MAP, LEAD_STATUSES, 是待办类型, 待办走计划话 } from "../constants";
 import { formatTimeline } from "../ai-context"; import { X读进程, X读我的进程, 沟通让出 } from "./process-notes";
 import { runQuery, type 签约组成 } from "../report-run";
 import { 读统计起算日, 统计起算客户条件, 统计起算条件, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
@@ -94,6 +94,7 @@ import { 钱表收到项目, 没算出来的提成, 旧零底价当没填, type 
 import { 打不开的本人提成, 配提成币种, type 本人提成说明 } from "./commission-own-fixed";
 import { 权限组织 } from "../enterprise/org"; import { 上级看的自动填 } from "./autofilled-note"; import { 分组人数上限, 按部门汇总, 部门汇总说明 } from "./group-dept";
 import { 教练查询收窄, 教练用户where, 部门含下级们, 上级名遮, 业务角色名们, 名册范围话, 人员收窄where, list_users说明, 查无此同事, 成员状态字, 离职摘要话 } from "./coach-people";
+import { 空过期的下一步, 默认已过话 } from "./default-clock";
 import { buildProposal, 默认填到客户, describeProposal, missingFields, type Proposal, type ProposalKind } from "./proposals";
 import { 红冲清零号们 } from "@/lib/project/red-zero"; import { 项目写工具 } from "./project-tools";
 import { explain_system_usage } from "./usage-tool"; import { list_coach_topics } from "./coach-topic-tool";
@@ -109,6 +110,7 @@ import { 回款合计, 按项目名查回款写法 } from "./payment-totals"; im
 export type { ToolContext } from "./tool-context";
 import { 外贸说法 } from "./prompt-words";
 import { 用到电话 } from "./query-uses-phone";
+const 只用项目 = (b: BusinessConfig) => 企业版() && b.projectMode === true;
 export { proposalVocab } from "./prompt-words";
 
 const 丢单流失名们 = new Set([...同名们("线索流失"), ...同名们("丢单")]);
@@ -586,7 +588,7 @@ export const TOOLS: Tool[] = [
         contacts: c.contacts.map((p) => `${打名.名(p.name, c.id)}${p.position ? `（${p.position}）` : ""}${p.isPrimary ? " 主要联系人" : ""}：${[p.phone && `电话 ${号C(p.phone)}`, p.wechat && `微信 ${微C(p.wechat)}`, p.email && `邮箱 ${字C(p.email)}`].filter(Boolean).join("、") || "没留联系方式"}`),
         openTasks: c.tasks.map((t) => `${文C(t.title)}${t.dueAt ? `（${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`),
         nextPlan: c.plans[0] ? `${dayjs(scheduleValue(c.plans[0].plannedAt, c.plans[0].plannedOn)).format(c.plans[0].plannedOn ? "MM-DD" : "MM-DD HH:mm")} ${c.plans[0].method}：${文C(c.plans[0].subject)}` : null,
-        ...进?.段, ...(进 && c.followUps.length > 让.条数 ? { 沟通条数说明: `timeline 只列最近 ${让.条数} 条沟通` } : {}), timeline: timeline || (不给条 || 取到条 ? "" : "（从未跟进过）"), ...(取到条 > c.followUps.length ? { 回避说明: `另有 ${取到条 - c.followUps.length} 条跟进：${冷却内容不显示}；不是没跟进过` } : {}), ...(不给条 ? { 沟通说明: `另有 ${不给条} 条跟进记在别业务线的公海项目上，内容不显示；不是没跟进过` } : {}),
+        ...(await 上级看的自动填(ctx.userId, 项目行.map((p) => p.id)).then((x) => (x.length ? { 系统自动填: x } : {}))), ...进?.段, ...(进 && c.followUps.length > 让.条数 ? { 沟通条数说明: `timeline 只列最近 ${让.条数} 条沟通` } : {}), timeline: timeline || (不给条 || 取到条 ? "" : "（从未跟进过）"), ...(取到条 > c.followUps.length ? { 回避说明: `另有 ${取到条 - c.followUps.length} 条跟进：${冷却内容不显示}；不是没跟进过` } : {}), ...(不给条 ? { 沟通说明: `另有 ${不给条} 条跟进记在别业务线的公海项目上，内容不显示；不是没跟进过` } : {}),
         ...(只用项目 ? { 项目: [...项目, ...只名的.map((p) => ({ id: p.id, 名称: 公海名打码(p.name, true), 说明: 别线项目说明 }))], ...(项目行.length > 项目最多 ? { 项目说明: `只列最近动过的 ${项目最多} 个，更早的用 list_projects 按客户名查` } : {}) } : {}),
       };
       return {
@@ -1219,8 +1221,8 @@ export const TOOLS: Tool[] = [
     },
   },
   proposeTool("propose_status_change", "建议改一位客户的状态。", '{"id": "客户 id", "to": "新状态", "reason": "一句话：为什么"}', "set_status"),
-  proposeTool("propose_followup", "建议记一条跟进记录（比如人刚跟你口述了一次沟通）。", '{"id": "客户 id", "type": "电话沟通/线上会议/上门拜访/邮件沟通/短信沟通/WhatsApp/微信沟通/跟进任务/跟进提醒/其他记录", "title": "可选，一句话标题", "content": "这次聊了什么", "occurredAt": "可选，这次沟通已经发生的时间，YYYY-MM-DD HH:mm，不给就算刚刚；不是下次约的时间", "reason": "一句话：为什么"}', "add_followup"),
-  proposeTool("propose_plan", "建议排一次下次跟进计划。", '{"id": "客户 id", "subject": "下次谈什么", "plannedAt": "YYYY-MM-DD HH:mm", "method": "电话沟通/线上会议/上门拜访/邮件沟通/微信沟通", "改下一步": "可选 true/false，见参数说明", "reason": "一句话：为什么", "日期依据": "员工原话里说这次计划时间的那几个字，照抄；没说就不填"}', "add_plan"),
+  proposeTool("propose_followup", "建议记一条跟进记录（比如人刚跟你口述了一次沟通）。只记已经发生的；还没做的事（待办、提醒）用 propose_plan。", '{"id": "客户 id", "type": "电话沟通/线上会议/上门拜访/邮件沟通/短信沟通/WhatsApp/微信沟通/其他记录", "title": "可选，一句话标题", "content": "这次聊了什么：写成完整一句，照原话带上怎么联系的、对方说了什么", "occurredAt": "可选，这次沟通已经发生的时间，YYYY-MM-DD HH:mm，不给就算刚刚；不是下次约的时间", "reason": "一句话：为什么"}', "add_followup"),
+  proposeTool("propose_plan", "建议排一次下次跟进计划；人让你记待办、提醒也用它，没说日子 plannedAt 就留空，人在卡上选。", '{"id": "客户 id", "subject": "下次谈什么", "plannedAt": "YYYY-MM-DD HH:mm", "method": "电话沟通/线上会议/上门拜访/邮件沟通/微信沟通", "改下一步": "可选 true/false，见参数说明", "reason": "一句话：为什么", "日期依据": "员工原话里说这次计划时间的那几个字，照抄；没说就不填"}', "add_plan"),
   proposeTool(
     "propose_lead",
     "建议新建一条线索。只知道名字也要提，留空的字段人会在卡片上补。卡上有「分配方式」一格（指定分配 / 自动分配 / 暂不分配等，市场成员默认自动分配），还有负责人、分配方向、指定分配时间、指定回复时间：人说要自动分配、分给谁、定时分，告诉他在卡上选好再确认，不要说卡上没有对应的填写位置。",
@@ -1265,7 +1267,7 @@ export const TOOLS: Tool[] = [
       await 刷新其他费用迁出镜像(); // 其他费用迁成自定义字段后，项目表不再给这一列（与页面同数；同步的字段表读镜像，T-0499）
       let 规格;
       try {
-        规格 = 校验规格(args, ctx.b, { 只用项目: 企业版() && ctx.b.projectMode === true });
+        规格 = 校验规格(args, ctx.b, { 只用项目: 只用项目(ctx.b) });
       } catch (e) {
         // 错误原话就是改法（哪个字段 / 取值不对、能填什么）；再给一句怎么用它，模型照着改一次就对（批次 20b）
         return {
@@ -1776,14 +1778,15 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
           现值 = { phone: 号(渠道们[0].phone ?? ""), remark: 渠道们[0].remark ?? "" };
         }
       }
+      if (kind === "add_followup" && 是待办类型(a.type)) return { summary: "待办要排进计划", 待重调: true, data: { error: 待办走计划话 } }; // 记成跟进会写成「已完成」（T-1553）；要在去重前面
       // 同一个对象同一类提议只留一张，模型重复调用不会刷出一摞卡；下次计划另按哪一天分（两件不同日期的事各一张，T-1364），建出卡后再比
       if (kind !== "add_plan" && ctx.proposals.some((p) => p.kind === kind && p.customerId === c.id && (needsCustomer || p.customerName === c.name))) {
         return { summary: "已经提过了", data: { note: "这张建议卡已经给出，不要重复提" } };
       }
       // 记沟通卡：AI 没给类型时按这个人的习惯方式默认（11-18，同记沟通框 lib/follow-habit.ts）；没有记录照旧电话
-      if (kind === "add_followup" && !str(a.type, 20)) {
+      if ((kind === "add_followup" && !str(a.type, 20)) || (kind === "add_plan" && ctx.网页 && !str(a.method, 20))) {
         const 习惯 = await 常用沟通方式of(ctx.userId).catch(() => null);
-        if (习惯) a = { ...a, type: 习惯.type, ...(习惯.method ? { method: 习惯.method } : {}) };
+        if (习惯) a = kind === "add_plan" ? { ...a, method: 习惯.method || FOLLOW_TYPE_MAP[习惯.type]?.label } : { ...a, type: 习惯.type, ...(习惯.method ? { method: 习惯.method } : {}) };
       }
       const 要改 = a.改下一步 === true || a.改下一步 === "true"; // 改期标记只由服务端拼（T-1373）：模型只说是不是，给对象形式的一律丢掉
       if (kind === "add_plan") a = { ...a, 改下一步: undefined }; const 备 = 理备注(kind, a, 现值, ctx.问题); if ("回" in 备) return 备.回; a = 备.a; // 备注接在旧的后面（T-1497）
@@ -1791,15 +1794,15 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
       const r0 = buildProposal(`${kind}-${卡序(ctx.proposals)}-${c.id || 新客户卡尾(c.name)}`, kind, c, { ...a, 市场判定: undefined }, ctx.b);
       if (!r0.ok) return { summary: `建议不合法：${r0.error}`, data: { error: r0.error } };
       // 新线索卡：有国家 / 城市、模型没说填到哪 = 默认勾客户所在区域（外国城市同中国城市，11-18）
-      const 过 = 核日子(默认填到客户(r0.proposal), ctx.问题, undefined, a.日期依据), r = { ...r0, proposal: 注出处(过.卡, ctx, a.日期依据) };
+      const 过 = 核日子(默认填到客户(r0.proposal), ctx.问题, undefined, a.日期依据), 补钟 = kind === "add_lead" && 只用项目(ctx.b) ? 空过期的下一步(过.卡, a.nextAt) : 过.卡, r = { ...r0, proposal: 注出处(补钟, ctx, a.日期依据) };
       const 改 = kind === "add_plan" ? await 核改期(ctx, 要改, 过.卡, c.id, a.日期依据) : null;
       if (改 && "回" in 改) return 改.回;
-      const 卡上 = 改?.plannedAt === undefined ? r.proposal : { ...r.proposal, plannedAt: 改.plannedAt }, 时间注 = 改?.时间注 ?? 过.注; /* 改期沿用原钟点（T-1445） */ ctx.proposals.push({ ...卡上, ...(改?.标 ? { 改下一步: 改.标 } : {}), ...(现值 ? { 现值 } : {}), ...(卡上.kind === "update_customer" && 企业版() && 卡上.changes.some((x) => x.field === "salesOwnerName" && x.value !== 现值?.salesOwnerName) ? { 换人须转让: true } : {}), ...(kind === "add_followup" && ctx.b.projectMode === true ? await 签出卡项目(ctx.userId, c.id) : {}), ...(await 签出卡负责(ctx.userId, [], [c.id])) });
+      const 过点话 = 补钟 !== 过.卡 ? 默认已过话 : ""; const 卡上 = 改?.plannedAt === undefined ? r.proposal : { ...r.proposal, plannedAt: 改.plannedAt }, 时间注 = 改?.时间注 ?? 过.注; /* 改期沿用原钟点（T-1445） */ ctx.proposals.push({ ...卡上, ...(改?.标 ? { 改下一步: 改.标 } : 标默认钟点(卡上, ctx, a.日期依据)), ...(现值 ? { 现值 } : {}), ...(卡上.kind === "update_customer" && 企业版() && 卡上.changes.some((x) => x.field === "salesOwnerName" && x.value !== 现值?.salesOwnerName) ? { 换人须转让: true } : {}), ...(kind === "add_followup" && ctx.b.projectMode === true ? await 签出卡项目(ctx.userId, c.id) : {}), ...(await 签出卡负责(ctx.userId, [], [c.id])) });
       if (kind === "add_plan" && 并同事计划(ctx.proposals, 原话那天(ctx.问题), ctx.说改期)) return { summary: "已经提过了", data: { note: "这件事的建议卡已经给出，不要重复提" } };
-      const miss = missingFields(卡上, ctx.b);
+      const miss = [...missingFields(卡上, ctx.b), ...(过点话 ? ["下一步时间"] : [])];
       return {
         summary: `建议：${describeProposal(卡上, ctx.b.customer, undefined, ctx.b)}${miss.length ? `（还差 ${miss.join("、")}）` : ""}`,
-        data: { ok: true, missing: miss, note: miss.length || 时间注 ? "建议卡已给出，留空的字段人会在卡片上补。不要再调同一个工具，也不要在回答里让人照格式打字" : "建议卡已给出，等人确认。不要再调同一个工具", ...(渠道提示 ? { 渠道名: 渠道提示 } : {}), ...(时间注 ? { [改?.时间注 ? "卡上时间" : "过期日子"]: 时间注 } : {}) },
+        data: { ok: true, missing: miss, note: miss.length || 时间注 ? "建议卡已给出，留空的字段人会在卡片上补。不要再调同一个工具，也不要在回答里让人照格式打字" : "建议卡已给出，等人确认。不要再调同一个工具", ...(过点话 ? { 下一步时间: 过点话 } : {}), ...(渠道提示 ? { 渠道名: 渠道提示 } : {}), ...(时间注 ? { [改?.时间注 ? "卡上时间" : "过期日子"]: 时间注 } : {}) },
       };
     },
   };

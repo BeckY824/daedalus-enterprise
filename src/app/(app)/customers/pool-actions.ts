@@ -1367,7 +1367,7 @@ export async function 批准放回(ids: string[]): Promise<审批结果> {
   const 成集 = new Set(成);
   const 按人 = new Map<string, string[]>();
   for (const r of 要放) if (成集.has(r.id)) 按人.set(r.userId, [...(按人.get(r.userId) ?? []), r.id]);
-  for (const [人, rows] of 按人) await 通知申请人批准(人, rows.length, 门.me.name, rows[0]);
+  for (const [人, rows] of 按人) await 通知申请人批准(人, rows.length, 门.me.name, rows[0], 要放.filter((y) => rows.includes(y.id)));
   if (没成.length) await 通知没放成(门.me.name, 没成.map((x) => ({ ...要放.find((y) => y.id === x.id)!, 原因: x.原因 })));
   if (成.length) {
     await recordAudit({ user: 门.me, action: "release-cap-approve", entity: "Customer", entityId: null, summary: `批准 ${成.length} 条退回公海`, detail: { ids: 成, 没成 }, targets: { ids: await 看全部(() => 申请们的客户ids(prisma, 要放.filter((r) => 成集.has(r.id)))) } }); // 明细是申请号；清单记客户 id

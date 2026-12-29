@@ -36,6 +36,12 @@ export function NextStepTimeButton({
   className?: string;
 }) {
   const [现, set现] = useState(墙钟);
+  // T-1539：页面刷新带下来新时间（记完沟通）就跟着换；只在传入值变了时换，刚在这里改的不被旧值盖掉
+  const [原, set原] = useState(墙钟);
+  if (原 !== 墙钟) {
+    set原(墙钟);
+    set现(墙钟);
+  }
   const [开, set开] = useState(false);
   const [错, set错] = useState<string | null>(null);
   const [忙, set忙] = useState(false);

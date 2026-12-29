@@ -278,7 +278,7 @@ function 逾期首日(今: ReturnType<typeof dayjs>, 水位: string | null): Ret
 /** 汇总里最多列几个（最早到期的；同一客户只列一次） */
 export const 汇总列几个 = 5;
 const 汇总名字数 = 30;
-type 汇总条 = { rowId: string; 名: string; 日: string; 到期: boolean; 属主: string; /** 下属段才带：负责人名（铃铛合并行用；飞书汇总没读到名字时不写） */ 属主名?: string };
+type 汇总条 = { rowId: string; 名: string; 日: string; 到期: boolean; 属主: string; /** 下属段才带：负责人名（铃铛合并行用；飞书汇总没读到名字时不写） */ 属主名?: string; /** 负责人已停用（T-1604：铃铛合并行也写明先交接） */ 停用?: boolean };
 
 function 短名(s: string): string {
   const 字 = Array.from(通知文字打码(s.replace(/\s+/gu, " ").trim()));
@@ -296,7 +296,7 @@ function 列段(条们: readonly 汇总条[]): string[] {
   const 们 = [...早.entries()].sort((a, b) => (a[1].日 < b[1].日 ? -1 : a[1].日 > b[1].日 ? 1 : a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(0, 汇总列几个);
   return [
     `最早到期的 ${们.length} 个：`,
-    ...们.map(([名, x], i) => `${i + 1}. ${名}（${x.属主名 ? `${短名(x.属主名)}，` : ""}到期日 ${x.日}）`),
+    ...们.map(([名, x], i) => `${i + 1}. ${名}（${x.属主名 ? `${短名(x.属主名)}${x.停用 ? "，已停用" : ""}，` : ""}到期日 ${x.日}）`),
     ...(早.size > 们.length ? [`等 ${条们.length} 条`] : []),
   ];
 }
@@ -339,11 +339,13 @@ export function 铃铛合并文(本人: readonly 汇总条[], 下属: readonly �
     const M = 下属.length;
     const 人数 = new Set(下属.map((x) => x.属主)).size;
     标题 = 本人.length ? `${标题}；下属 ${M} 条已逾期` : `你的下属有 ${M} 条跟进已逾期`;
-    段们.push([`你的下属有 ${M} 条跟进已逾期、到现在还没完成（涉及 ${人数} 位）。`, ...列段(下属)].join("\n"));
+    段们.push([`你的下属有 ${M} 条跟进已逾期、到现在还没完成（涉及 ${人数} 位）。`, ...列段(下属), ...(下属.some((x) => x.停用) ? ["负责人已停用的，先到「离职交接」交给接手人，再由 TA 办。"] : [])].join("\n"));
   }
   return { 标题, 正文: 段们.join("\n\n") };
 }
 
+/** 铃铛合并行里只有下属的逾期时点开的地方：全部成员、逾期那一组 */
+export const 只有下属的计划页 = `/follow-ups/plans?scope=all&when=${encodeURIComponent("逾期")}`;
 export const 合并行键前缀 = "due-merged:";
 
 /** 到期 / 逾期那条说的事了结了没（铃铛合并行和消息现况 notice-live.ts 共用）：回了结的话，还没了结回 null */
@@ -396,13 +398,13 @@ async function 合并铃铛行(今天: 日范围): Promise<void> {
     const 源 = 源of(x);
     if (源 && 源.ownerId !== x.人) 属主们.add(源.ownerId);
   }
-  const 属主名表 = new Map((await 分段查([...属主们], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  const 属主名表 = new Map((await 分段查([...属主们], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, active: true } }))).map((u) => [u.id, u]));
   const 按人 = new Map<string, { 条们: (汇总条 & { 本人: boolean })[]; 最新: Date }>();
   for (const x of 解) {
     const 源 = 源of(x);
     if (!源) continue;
     const g = 按人.get(x.人) ?? { 条们: [], 最新: x.时刻 };
-    g.条们.push({ rowId: x.键, 名: 源.名, 日: x.日, 到期: x.到期, 属主: 源.ownerId, 本人: 源.ownerId === x.人, ...(源.ownerId !== x.人 ? { 属主名: 属主名表.get(源.ownerId) ?? "" } : {}) });
+    g.条们.push({ rowId: x.键, 名: 源.名, 日: x.日, 到期: x.到期, 属主: 源.ownerId, 本人: 源.ownerId === x.人, ...(源.ownerId !== x.人 ? { 属主名: 属主名表.get(源.ownerId)?.name ?? "", 停用: 属主名表.get(源.ownerId)?.active === false } : {}) });
     if (x.时刻 > g.最新) g.最新 = x.时刻;
     按人.set(x.人, g);
   }
@@ -417,6 +419,7 @@ async function 合并铃铛行(今天: 日范围): Promise<void> {
     const title = 通知文字打码(文.标题).slice(0, 200);
     const body = 通知文字打码(文.正文).slice(0, 2000);
     const kind = g.条们.some((x) => x.本人 && x.到期) ? "跟进到期" : "跟进逾期";
+    const link = g.条们.some((x) => x.本人) ? "/follow-ups/plans" : 只有下属的计划页; // 本人名下没有就别落在空的「我的」上（T-1604）
     try {
       const 旧 = 已有.get(人);
       if (!旧) {
@@ -424,18 +427,18 @@ async function 合并铃铛行(今天: 日范围): Promise<void> {
         // 唯一键 upsert：并发时别的扫描先建了就回它的行，落到下面「改」的路径；不撞唯一约束
         const r = await prisma.entNotice.upsert({
           where: { userId_dedupeKey: { userId: 人, dedupeKey: 键 } },
-          create: { id, userId: 人, kind, title, body, link: "/follow-ups/plans", dedupeKey: 键, createdAt: g.最新, feishuStatus: "没推", feishuError: "站内合并行不推（飞书走汇总）" },
+          create: { id, userId: 人, kind, title, body, link, dedupeKey: 键, createdAt: g.最新, feishuStatus: "没推", feishuError: "站内合并行不推（飞书走汇总）" },
           update: {},
           select: { id: true, createdAt: true },
         });
         if (r.id === id) continue;
-        await prisma.entNotice.update({ where: { id: r.id }, data: { kind, title, body, ...(g.最新 > r.createdAt ? { readAt: null, createdAt: g.最新 } : {}) } });
+        await prisma.entNotice.update({ where: { id: r.id }, data: { kind, title, body, link, ...(g.最新 > r.createdAt ? { readAt: null, createdAt: g.最新 } : {}) } });
       } else if (g.最新 > 旧.createdAt) {
-        await prisma.entNotice.update({ where: { id: 旧.id }, data: { kind, title, body, readAt: null, createdAt: g.最新 } });
+        await prisma.entNotice.update({ where: { id: 旧.id }, data: { kind, title, body, link, readAt: null, createdAt: g.最新 } });
       } else if (旧.readAt?.getTime() === 清空已读时刻.getTime()) {
-        await prisma.entNotice.update({ where: { id: 旧.id }, data: { kind, title, body, readAt: null } });
+        await prisma.entNotice.update({ where: { id: 旧.id }, data: { kind, title, body, link, readAt: null } });
       } else if (旧.title !== title || 旧.body !== body) {
-        await prisma.entNotice.update({ where: { id: 旧.id }, data: { kind, title, body } });
+        await prisma.entNotice.update({ where: { id: 旧.id }, data: { kind, title, body, link } });
       }
     } catch (e) {
       console.warn("[到期提醒] 铃铛合并行没写上，下一遍重算：", e instanceof Error ? e.message : e);

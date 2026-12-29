@@ -72,6 +72,9 @@ beforeAll(async () => {
     window.__计划=()=>画(<CompletePlanModal plan={{id:'pl1',subject:'回访',customerId:'c1',customerName:'编造客户',method:'电话沟通',有WhatsApp:false}} onClose={()=>{}} onDone={(r)=>{window.__完=r.kind}}/>);
     window.__预警=()=>画(<BoardTodos 数={{计数:{overdue:0,today:0,week:0,all:0},总数:0,页:1,行:[]}} 卡="all" 只看自己={false} 看全员={true}
       回收={{开:true,总数:1,条:[{阶段:'商机',节点:'明确需求',天数:30,数:1}]}} 回收项目={[{id:'p1',名:'编造项目',阶段:'商机',节点:'明确需求',回收日:'${很远}'}]}/>);
+    function 删人卡(){const [人,set人]=React.useState('k1');const [话,set话]=React.useState('');
+      return <><FollowCardContact 按项目 没存上={话} customerId="" type="PHONE" contactId={人} projectId="p1" content="聊了报价" onPick={(id)=>{window.__选了=id;set人(id)}} onNoted={()=>{}}/><button onClick={()=>set话('请重新选一位')}>确认</button></>;}
+    window.__删人卡=()=>画(<删人卡/>);
     window.__卡=(附)=>画(<FollowCardContact 按项目 customerId="" type="PHONE" projectId="p1" content="聊了报价" 附={附} onPick={()=>{}} onNoted={()=>{}} 记中={(忙)=>(window.__记中||=[]).push(忙)}/>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
@@ -232,6 +235,19 @@ describe("X³ 项目卡", () => {
       expect(await page.getByRole("link", { name: "去客户页加联系人" }).getAttribute("href")).toBe("/customers/c1");
       await page.evaluate(() => { (window as unknown as { __新: unknown }).__新 = { ok: true, contactId: "k1", 联系人名: "联系人甲", customerId: "c1" }; window.dispatchEvent(new Event("focus")); });
       await expect.poll(() => 话.textContent()).toBe("会记成沟通 · 联系人：联系人甲");
+    } finally { await page.close(); }
+  }, 30_000);
+});
+
+describe("X³ 项目卡：出卡后联系人被删（T-1583）", () => {
+  it("确认被拦：不刷新、不切窗口，卡上当场换成清单，点了别人就写会记给那位", async () => {
+    const page = await 开("__删人卡", `{读联系人闸:async(客,t,k)=>k==='k2'?{ok:true,contactId:'k2',联系人名:'联系人乙',customerId:'c1'}:window.__删了?{...window.__缺,缺联系人:{联系人们:[{id:'k2',name:'联系人乙'}],项目们:[]},customerId:'c1'}:{ok:true,contactId:'k1',联系人名:'联系人甲',customerId:'c1'}}`);
+    try {
+      await expect.poll(() => page.getByRole("note").textContent()).toContain("联系人甲");
+      await page.evaluate(() => { (window as unknown as { __删了: boolean }).__删了 = true; });
+      await page.getByRole("button", { name: /^确\s*认$/ }).click();
+      await page.getByRole("button", { name: "联系人乙" }).click();
+      await expect.poll(() => page.getByRole("note").textContent()).toBe("会记成沟通 · 联系人：联系人乙");
     } finally { await page.close(); }
   }, 30_000);
 });

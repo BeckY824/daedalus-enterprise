@@ -214,6 +214,7 @@ describe("「重复线索」确认和改类别的权限", () => {
     await 待确认的();
     const 通 = await raw.entNotice.findMany({ where: { kind: "重复线索确认" } });
     expect(通.map((x) => x.userId)).toEqual([上级.id]);
+    expect(通[0].title).toMatch(/^有一条无效原因可能是「重复线索」，待您确认：.+/); // 写明是哪条线索（T-1546）
   });
   it("逐角色：写的人、同事、旁组上级、只读管理员、教练都不能；直属上级、系统管理员能，并记操作日志", async () => {
     const a = await 待确认的();

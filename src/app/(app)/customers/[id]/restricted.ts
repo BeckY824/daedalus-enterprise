@@ -28,6 +28,8 @@ import type { 项目区数据 } from "./ProjectZone";
 import type { ContactRow } from "./types";
 import { 客户抬头, 抬头节点们 } from "@/lib/enterprise/customer-title";
 import { 项目字们 } from "@/lib/enterprise/todo-project";
+import { 转让置灰话 } from "@/lib/enterprise/transfer-why-off";
+import { 权限组织 } from "@/lib/enterprise/org";
 
 /** 我这几个项目上的一条沟通（只读，按项目摆） */
 export type 受限沟通 = { id: string; 项目: { id: string; 名: string }; occurredAt: string; type: string; method: string | null; content: string; who: string };
@@ -45,6 +47,8 @@ export type 受限客户详情 = {
   };
   号码种类: { 名: string; kind: string; active: boolean }[];
   职务选项: string[];
+  /** 客户转不了的原因（T-1102）：「更多操作」里灰着那项写这句；切视图看人时不给。只给这句话，不给负责人是谁 */
+  转让灰: string | null;
 };
 
 /** 号码类的几种过脱敏器，微信、邮箱这些照旧（同客户详情页联系人的口径） */
@@ -62,7 +66,7 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
 
   // 绕开限定层的读一律写明字段：客户本身看不到
   const [客户行, 项目行, 我建的, 号] = await Promise.all([
-    看全部(() => prisma.customer.findFirst({ where: { id: customerId, deletedAt: null }, select: { id: true, name: true, shortName: true, customerNo: true, customerType: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true } })),
+    看全部(() => prisma.customer.findFirst({ where: { id: customerId, deletedAt: null }, select: { id: true, salesOwnerId: true, name: true, shortName: true, customerNo: true, customerType: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true } })),
     看全部(() => prisma.project.findMany({
       where: { id: { in: 我的项目 }, customerId, ownerId: me.id, pooledAt: null },
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
@@ -129,6 +133,7 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
     },
     号码种类,
     职务选项,
+    转让灰: me.视图由 ? null : 转让置灰话(me, 客户行.salesOwnerId, await 权限组织()),
   };
 }
 

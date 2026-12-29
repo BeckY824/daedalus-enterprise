@@ -357,7 +357,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/report-run.ts": { 处: 2, 因: "签约表 contract.amount（团队版，不是项目金额）一处；企业版按项目的 select 里 amount 与 合计金额列of(开) 并列，开着时金额走统一取法（期间口径不变）" },
     "src/lib/project/board.ts": { 处: 1, 因: "卡片类型声明" },
     "src/lib/project/required-fill.ts": { 处: 3, 因: "必填判断（T-0610）：取底价币种时把合同金额交给 订单展示金额（只取币种）一处，另两处是「合同金额 / 金额填没填」的必填判断，不展示、不合计" },
-    "src/lib/project/finance-board/refund-card.ts": { 处: 1, 因: "登记退款选「退哪笔到账」：读的是那一笔到账自己的金额（EntProjectPayment.amount），用来认是哪一笔，不是合同或项目金额" },
+    "src/lib/project/finance-board/refund-card.ts": { 处: 2, 因: "登记退款选「退哪笔到账」：读的是那一笔到账自己的金额（EntProjectPayment.amount），用来认是哪一笔，不是合同或项目金额；另一处（T-1526）读发票表自己的 amount，交给 发票超留下 数取消后还有几张没作废，也不是合同金额" },
     "src/lib/project/payment-pct.ts": { 处: 1, 因: "总览卡回款%（12-16 审后）：把页面已有的合同金额 / 结算三列原样交给 订单展示金额含来源 取分母（口径同它），不自己取数" },
     "src/lib/review/metrics.ts": { 处: 4, 因: "（1214A amtFix 多一处：外币回款先冲同币种合同，要判项目有没有这个币种的合同）回款：应收 = 合同金额 − 已回款，是回款口径不是展示金额；第二刀回款凭证上线后再议是否改按结算（B 单定：第一刀不接，需总控 / Even 确认）" },
   };

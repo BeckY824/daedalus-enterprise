@@ -151,7 +151,7 @@ describe("消息不误标", () => {
       "objection-done:o1:objector", "objection-done:o1:operator", "objection-done:o1:taker", "objection-done:o1:owner", "objection-void:o1:judge", "objection-void:o1:objector",
       "handover:h1:落空", "handover:h1:作废:接手", "merge-req:m1:结束", "merge-req:m1:同意:u2", "merge-req:m1:升级", "xmerge:x1:结束",
       "share-confirm:ok:s1", "share-confirm:expire:s1", "repeat-todo-timeout:t1", "repeat-todo-timeout-owner:t1", "repeat-note:c1:u1:2001-03-05",
-      "apply-r:p1:u1:1:1", "price-done:p1:1", "price-rate-done:p1:1", "refund-confirm:f1:1", "refund-return:f1", "refund-void:f1", "restore-reject:L1", "restore-request-done:L1",
+      "apply-r:p1:u1:1:1", "price-done:p1:1", "price-rate-done:p1:1", "refund-confirm:f1:1", "refund-void:f1", "restore-reject:L1", "restore-request-done:L1",
       "coach-topic:c1:关闭", "coach-topic:c1:回复:h1", "verify:p1:判无效:1", "review-progress:p1:2001-03-05", "reply-overdue-out:p1:u1:1",
     ];
     const 剩一件 = [

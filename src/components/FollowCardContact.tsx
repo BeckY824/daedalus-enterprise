@@ -7,7 +7,9 @@ import { 进程记法话, 请设主联系人话, 选不了联系人话, type 进
 import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
 import { 不算提交 } from "@/lib/stale-submit";
 
-export default function FollowCardContact({ customerId, type, contactId, projectId, content, occurredAt, onPick, onNoted, 记中, 按项目, 附, 卡号, 段号 }: {
+export default function FollowCardContact({ customerId, type, contactId, projectId, content, occurredAt, onPick, onNoted, 记中, 按项目, 附, 卡号, 段号, 没存上 }: {
+  /** 确认被拦的话：有了就重取一次（出卡后联系人被删，当场换成清单让人选，不用刷新丢卡，T-1583） */
+  没存上?: string;
   /** AI 卡编号（T-1361）：记成进程也认同一张卡 */
   卡号?: string;
   段号?: string;
@@ -47,6 +49,11 @@ export default function FollowCardContact({ customerId, type, contactId, project
     window.addEventListener("focus", 再取);
     return () => window.removeEventListener("focus", 再取);
   }, [缺着]);
+  useEffect(() => {
+    if (!没存上) return;
+    const t = setTimeout(() => set重取((n) => n + 1), 0);
+    return () => clearTimeout(t);
+  }, [没存上]);
   if (!判 || 判的键 !== 键) return null;
   // 项目卡、客户一位联系人都没有：不用人选，确认就记进程（apply-project.ts）
   if (!判.ok && 按项目 && !判.缺联系人.联系人们.length && 判.缺联系人.项目们.length) return (

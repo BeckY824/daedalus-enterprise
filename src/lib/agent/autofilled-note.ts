@@ -17,7 +17,8 @@ import { 项目画像项 } from "@/lib/enterprise/dict-kinds";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 
-export type 自动填说明 = { 项目id: string; 系统自动填了: string; 能不能改: string };
+/** 哪天填了什么、能不能改并成一整句：分两个字段时模型常只说前半（T-1514）。键名就是对回答的要求 */
+export type 自动填说明 = { 项目id: string; "这句原样带上（并说是哪个项目）": string };
 
 /** 一次问得出几个项目才带；长名单不逐个说 */
 const 最多项目 = 5;
@@ -50,7 +51,7 @@ export async function 上级看的自动填(userId: string, 项目ids: string[])
   for (const p of 项目们) {
     const 现 = 读现值(p) as Record<string, string[]>;
     const 看过 = new Set<string>();
-    const 句: string[] = [];
+    const 按天 = new Map<string, string[]>();
     for (const 行 of 填) {
       const 画像 = (JSON.parse(行.detail ?? "null") as { 画像?: { 项目?: string; 写入?: { 键: string; 新: string[] }[] } } | null)?.画像;
       if (画像?.项目 !== p.id) continue;
@@ -59,10 +60,13 @@ export async function 上级看的自动填(userId: string, 项目ids: string[])
         if (看过.has(w.键)) continue;
         看过.add(w.键);
         if (!w.新.length || JSON.stringify(现[w.键]) !== JSON.stringify(w.新) || 后改.has(画像项名(w.键))) continue;
-        句.push(`${画像项名(w.键)}＝${w.新.join("、")}（${dayjs(行.at).format("YYYY-MM-DD")} 填）`);
+        const 天 = dayjs(行.at).format("MM-DD");
+        按天.set(天, [...(按天.get(天) ?? []), `${画像项名(w.键)}＝${w.新.join("、")}`]);
       }
     }
-    if (句.length) 出.push({ 项目id: p.id, 系统自动填了: 句.join("；"), 能不能改: !视图 && 能编辑项目(u, p, org) ? "不对可以改（在项目画像里改）" : "要改请负责人改" });
+    if (!按天.size) continue;
+    const 句 = [...按天].map(([天, 项]) => `系统 ${天} 自动填了：${项.join("、")}`).join("；");
+    出.push({ 项目id: p.id, "这句原样带上（并说是哪个项目）": `${句}（${!视图 && 能编辑项目(u, p, org) ? "不对可以改，在项目画像里改" : "要改请负责人改"}）` });
   }
   return 出;
 }

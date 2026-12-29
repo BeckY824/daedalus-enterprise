@@ -47,6 +47,7 @@ const 点表头 = async (w: number, sort: string, 列名: string): Promise<strin
   try {
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+    await page.clock.setFixedTime(1_800_000_000_000); // 同夹具里的「现在」：真实年份不同会把两列时间并成一列
     await page.goto("http://route.test/pool"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
     await page.evaluate((s) => (window as unknown as { __render: (s: string) => void }).__render(s), sort);
     await page.locator("thead th", { hasText: 列名 }).first().click();

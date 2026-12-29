@@ -814,7 +814,7 @@ describe("性质（走产品入口）", () => {
     expect(记.mock.calls.flat().map(String).join()).not.toContain("编造客户");
     记.mockRestore();
     const 们 = await 待核们();
-    expect(们.map((n) => ({ 人: n.userId, 类: n.kind, 链: n.link }))).toEqual(条 ? [{ 人: 财务.id, 类: "财务待办", 链: `/projects/${项目id}` }] : []);
+    expect(们.map((n) => ({ 人: n.userId, 类: n.kind, 链: n.link }))).toEqual(条 ? [{ 人: 财务.id, 类: "财务待办", 链: `/projects/${项目id}?card=project-stages#project-stages` }] : []);
   });
 
   type 步 = { 类: "加"; 额: number } | { 类: "款"; 额: number; 归: string | null } | { 类: "减"; 号: number; 额: number } | { 类: "撤"; 号: number; 法: "废" | "小" | "正"; 额: number };

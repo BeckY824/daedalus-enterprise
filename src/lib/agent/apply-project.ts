@@ -10,8 +10,10 @@
 import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
+import { 留痕带号 } from "@/lib/enterprise/ai-card-once";
 import type { BusinessConfig } from "@/lib/business-config";
 import { 看全部, 只读客户, 只读话 } from "@/lib/team-scope";
+import { 选的人删了 } from "@/lib/enterprise/follow-contact-gate";
 import { 客户卡转走话, 项目卡转走话, 撤销转走话, 签出卡负责 } from "@/lib/enterprise/own-project-follow";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of, 本套位置 } from "@/lib/project/nodes";
@@ -80,7 +82,7 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig,
   // 留痕单独兜：写已经成了，留痕失败不把回执变成「没写成」；没有留痕 = 撤回找不到凭据，照实标为不可撤（撤销凭据不给）
   let 留痕成 = true;
   try {
-    await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: p.targetName, 理由: p.reason, 卡: p.id, ...(选项?.来源 ? { 来源: 选项.来源 } : {}), ...(done.留痕 ?? {}), targetId: p.targetId, customerId: p.customerId } });
+    await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: p.targetName, 理由: p.reason, 卡: p.id, ...(选项?.来源 ? {} : 留痕带号(done.撤销)), ...(选项?.来源 ? { 来源: 选项.来源 } : {}), ...(done.留痕 ?? {}), targetId: p.targetId, customerId: p.customerId } });
   } catch (e) {
     留痕成 = false;
     console.warn("[做项目卡] 留痕失败（写入已成，回执标为不可撤）：", e instanceof Error ? e.message : e);
@@ -100,6 +102,13 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       const 项 = await prisma.project.findUnique({ where: { id: p.targetId }, select: { id: true, phase: true, node: true, result: true } });
       if (!项) return { ok: false, error: "这个项目已经不在了，或者你看不到它" };
       const 字典 = 字典of(true, (await 生效组织规则()).阶段.出口叫法);
+      // 卡被拒后去补齐必填，项目常自己推到了这一步：要的已经成了，收卡，不叫人重新出卡（再说一遍「下一步」会多推一格，T-1587）
+      if (!项.result && !p.到?.result && 同一落点(本套位置(项, 字典), p.到)) {
+        const 核 = await 改项目节点(p.targetId, p.到!, { categoryId: null, 备注: null }, { 期望在: p.到 }, "首页AI"); // 照样过权限那几道；位置没变就不写
+        if (!核.ok) return { ok: false, error: 话(核) };
+        const 说 = "项目刚才已经到这一步了，没有重复推";
+        return { ok: true, 项目: p.targetId, 成了话: `项目「${p.targetName}」已在 ${p.到!.phase}·${p.到!.node}，没有重复推`, 提示: 说 };
+      }
       const 认 = 认目标(p.目标, 本套位置(项, 字典), 字典);
       if (!认.ok) return 认;
       if (!同一落点(认.到, p.到)) return { ok: false, error: "项目进程已经变了，刷新后重新让 AI 出卡" };
@@ -120,9 +129,9 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       return { ok: true, 项目: p.targetId, 补话: 推, ...(推进 ? { 推进 } : {}), ...(成了话 ? { 成了话 } : {}) };
     }
     case "project_followup": {
-      const 项 = await prisma.project.findUnique({ where: { id: p.targetId }, select: { id: true, phase: true } });
+      const 项 = await prisma.project.findUnique({ where: { id: p.targetId }, select: { id: true, phase: true, name: true, customerId: true, result: true } });
       if (!项) return { ok: false, error: "这个项目已经不在了，或者你看不到它" };
-      const 结 = await 记项目沟通Action(
+      const 结 = (await 选的人删了(prisma, 项, p.type, p.contactId)) ?? await 记项目沟通Action(
         p.targetId,
         // 旧卡（11-19 前）带着卡点描述：接在沟通内容后面，不丢
         // 售后回访（11-25）：交付结清的项目只记这一条，不带阶段、下一步（服务端也不写项目任何一格）
@@ -304,7 +313,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       if (要原因 && !p.原因) return { ok: false, error: "现在删除客户要写原因：这张卡是之前出的，请重新说一遍要删哪位客户、为什么删" };
       if (要原因 && 删除走法(me, await 删除组织(), c.salesOwnerId) === "申请") {
         const 申 = await 申请删除("customer", [c.id], p.原因 ?? "");
-        return 申.ok ? { ok: true, 成了话: `已申请删除客户「${p.targetName}」`, 补话: "（还没有删，等系统管理员同意）" } : { ok: false, error: 申.error };
+        return 申.ok ? { ok: true, 成了话: `已申请删除客户「${p.targetName}」`, 补话: "（还没有删，等系统管理员同意）", 留痕: { 删除只是申请: true } } : { ok: false, error: 申.error };
       }
       const 结 = await deleteCustomers([c.id], 要原因 ? p.原因 : undefined);
       if (!结.ok) return { ok: false, error: 结.error };
@@ -407,7 +416,7 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
         userId: me.id, userName: me.name, action: "ai_undo", entity: "Ai", entityId: "project_profile", at: 现在,
         summary: `撤销 AI 建议：项目「${项目名}」补的画像（${逐项 ? "逐项退回" : "整卡撤销"}：${退了.map((x) => x.名).join("、")}）${没退.length ? `；没退：${没退.map((x) => x.名).join("、")}（写入后又改过）` : ""}`,
         detail: JSON.stringify({
-          号, 项目: projectId, 项目名, 撤销人: me.id, 撤销人名: me.name, 撤销于: 现在.toISOString(), 方式: 逐项 ? "逐项" : "整卡",
+          号, ...(退后全旧 ? { 全退: true } : {}), 项目: projectId, 项目名, 撤销人: me.id, 撤销人名: me.name, 撤销于: 现在.toISOString(), 方式: 逐项 ? "逐项" : "整卡",
           项们: 能退.map(({ w }) => ({ 键: w.键, 名: 画像项名(w.键), 从: 现[w.键 as keyof typeof 现], 退回: w.旧 })),
           ...(没退.length ? { 没退: 没退.map((x) => ({ 键: x.键, 名: x.名, 原因: "写入后又改过" })) } : {}),
         }),

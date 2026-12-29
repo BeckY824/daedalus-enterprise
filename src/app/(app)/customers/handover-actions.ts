@@ -9,12 +9,13 @@
 import type { Prisma } from "@/generated/prisma";
 import { 离职会跳过, 离职说, 读个数, 列几位 } from "@/lib/enterprise/handover-will-skip";
 import { 客户冷却问题, 项目冷却问题, 名下冷却问题 } from "@/lib/enterprise/return-cooldown-db";
+import { 告诉接手人退回的开票 } from "@/lib/project/finance-board/invoice-ask-taken";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 钉住老签约 } from "@/lib/contract-owner";
-import { 看全部 } from "@/lib/team-scope";
+import { 看全部, 只读错误 } from "@/lib/team-scope";
 import { 名字打码器, 点名打过码 } from "@/lib/enterprise/name-mask";
 import { 去掉过的, 少转了 } from "@/lib/enterprise/handover-missed";
 import { 待分配转让不能生效, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
@@ -34,6 +35,7 @@ import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 条线的线 } from "@/lib/enterprise/line-viewer";
+import { 拒绝原因上限 } from "./merge-request-words";
 import { 线撤交接不能, 本线停用成员, 理由上限 } from "@/lib/enterprise/line-withdraw";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
 import { 待确认, 已作废, 了结, 读ids, 能撤回别人的交接, 离职范围of, type 交接种类 } from "@/lib/enterprise/handover-db";
@@ -42,7 +44,7 @@ import { 公海分不给话 } from "@/lib/enterprise/permissions";
 import { 移交作废天数, 移交作废说法 } from "@/lib/enterprise/handover-expire";
 import { getBusiness } from "@/lib/business";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
-import { 交接通知, 同事待分配随客户通知, 离职带走待分配通知 } from "@/lib/enterprise/notice-sources";
+import { 交接通知, 同事待分配随客户通知, 离职带走待分配通知 } from "@/lib/enterprise/notice-sources"; import { 交接客户名 } from "@/lib/enterprise/handover-names";
 import { 不能当负责人 } from "@/lib/owners";
 import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { 本人不接收问题 } from "@/lib/enterprise/receive-self";
@@ -340,11 +342,12 @@ export async function 确认交接(id: string): Promise<结果> {
     await 尽力("写审计", () => recordAudit({
       user: me, action: "handover", entity: "User", entityId: h.fromUserId,
       summary: `确认接手离职成员「${从}」的交接：${r.段 || "没有转成的"}` + (r.跳过 ? `（${r.跳过}在交接期间已退回公海、换了人或结束了，没转）` : "") + (r.留别线 ? `；${留别线话(r.留别线)}` : ""),
-      detail: { 留别线: r.留别线 ?? 0, 交接: h.id, way: h.way, from: h.fromUserId, to: me.id, 发起人: h.byUserId, 客户: r.客户, 项目: r.项目, 跳过: r.跳过, ...(r.分 ? { 待办: r.分.待办.length, 计划: r.分.计划.length, 线索: r.分.线索.length, 渠道: r.分.渠道.length, 主渠道: r.分.主渠道.length } : {}) },
+      detail: { 留别线: r.留别线 ?? 0, 交接: h.id, way: h.way, from: h.fromUserId, to: me.id, 发起人: h.byUserId, 客户: r.客户, 项目: r.项目, 跳过: r.跳过, ...(r.分 ? { 待办: r.分.待办.length, 计划: r.分.计划.length, 线索: r.分.线索.length, 渠道: r.分.渠道.length, 主渠道: r.分.主渠道.length, 渠道清单: r.分.渠道, 主渠道清单: r.分.主渠道 } : {}) },
     }));
     // 随客户带走了在职同事待分配的项目：事务提交了告诉这位同事（E-339）
     if (r.同事待分配.length) await 尽力("带走待分配通知", () => 离职带走待分配通知(h.fromUserId, me.id, r.同事待分配));
     await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", undefined, r.客户, { 段: r.段, 跳过: r.跳过 }));
+    await 告诉接手人退回的开票(me.id, r);
     刷新();
     try { revalidatePath("/projects/handover"); } catch (e) { console.error("[确认交接] 刷新缓存失败（客户已转成，只记日志）", e); }
     const 说 = r.段 ? `已接手 ${r.段}` : "这笔交接里的都在交接期间已被处理（退回公海、换了人或结束了），没有转到你名下";
@@ -387,6 +390,7 @@ export async function 确认交接(id: string): Promise<结果> {
       detail: { 交接: h.id, userId: h.fromUserId, transferToId: me.id, 方式, 客户: 分.客户, 商机: 分.商机, 待办: 分.待办, 计划: 分.计划, 线索: 分.线索, 渠道: 分.渠道, 项目, 进公海客户: 分.进公海客户, 进公海项目: 分.进公海项目 },
     }));
     await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", undefined, 分.客户));
+    await 告诉接手人退回的开票(me.id, { 客户: 分.客户, 项目 });
     刷新();
     return { ok: true, 客户: 分.客户.length, ...(await 尽力读名单(分.客户, 项目)) };
   }
@@ -445,6 +449,7 @@ export async function 确认交接(id: string): Promise<结果> {
     detail: { 交接: h.id, ids: 转成了, salesOwnerId: me.id, 原负责人: 转成了.map((id) => ({ id, salesOwnerId: h.fromUserId })), 带走: 数, 带过来: 记下 },
   }));
   await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", 留下, 转成了));
+  await 告诉接手人退回的开票(me.id, { 客户: 转成了 });
   刷新();
   return { ok: true, 客户: 转成了.length, ...(await 尽力读名单(转成了)), ...(await 少转了(me.id, [...去掉, ...名单], 转成了)) };
 }
@@ -475,10 +480,15 @@ async function 离职不能管(me: Awaited<ReturnType<typeof requireUser>>, h: {
   return (await 能交接(me, h.fromUserId)) ? null : "你现在已经不管这位离职成员了（不是 TA 的直属上级），不能撤回；请找总管理";
 }
 
-/** 接手人拒收：同撤回，数据留在原负责人名下，发起人看操作日志知道被拒了 */
-export async function 拒收交接(id: string): Promise<结果> {
+/** 接手人拒收：同撤回，数据留在原负责人名下；原因必填（T-1565，同 E-428、E-1139），进操作日志和给发起人的通知。旧页面不带原因也走「请写拒绝原因」 */
+export async function 拒收交接(id: string, 原因: string): Promise<结果> {
   const me = await requireUser();
-  return 了结一笔(me, id, "已拒收", (h) => (h.toUserId === me.id ? null : "只有接手人自己能拒收"));
+  const 拒因 = typeof 原因 === "string" ? 原因.trim() : "";
+  return 了结一笔(me, id, "已拒收", (h) => {
+    if (h.toUserId !== me.id) return "只有接手人自己能拒收";
+    if (!拒因) return "请写拒绝原因";
+    return 拒因.length > 拒绝原因上限 ? `拒绝原因最多 ${拒绝原因上限} 字` : null;
+  }, undefined, 拒因);
 }
 
 /**
@@ -534,7 +544,7 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
   });
   // 原接手人：「等你确认」标已读，再说一句不用管了（key 带时间：来回改也每次都说）
   await prisma.entNotice.updateMany({ where: { userId: h.toUserId, dedupeKey: `handover:${h.id}:发起`, readAt: null }, data: { readAt: new Date() } });
-  await notify([h.toUserId], { kind: "交接", title: 离职 ? `${me.name} 把离职交接改给了别人，不用确认了` : `${me.name} 把移交申请改给了别人，不用确认了`, link: "/customers", key: `handover:${h.id}:改走:${Date.now()}` });
+  await notify([h.toUserId], { kind: "交接", title: (离职 ? `${me.name} 把离职交接改给了别人，不用确认了` : `${me.name} 把移交申请改给了别人，不用确认了`) + (await 交接客户名(读ids(h.customerIds))), link: "/customers", key: `handover:${h.id}:改走:${Date.now()}` });
   // 新接手人：改回以前收过「等你确认」的那位，把那条重新标未读（唯一键挡着不会再记一条）
   await prisma.entNotice.updateMany({ where: { userId: toUserId, dedupeKey: `handover:${h.id}:发起` }, data: { readAt: null } });
   await 交接通知(me, h.id, "发起");
@@ -550,30 +560,37 @@ async function 了结一笔(
   /** 能做 = null，不能 = 那句话 */
   不能: (h: { kind: string; byUserId: string; toUserId: string; fromUserId: string }) => string | null | Promise<string | null>,
   线撤?: { 理由: string },
+  拒因?: string,
 ): Promise<结果> {
   if (!企业版() || typeof id !== "string" || !id) return { ok: false, error: 已处理 };
   const h = await 看全部(() => prisma.entHandover.findUnique({ where: { id } }));
   if (!h || h.status !== 待确认) return { ok: false, error: 已处理 };
   const 话 = await 不能(h);
   if (话) return { ok: false, error: 话 };
-  if (!(await 看全部(() => 了结(prisma, h.id, 状态, me, !!线撤?.理由)))) return { ok: false, error: 已处理 };
+  try {
+    if (!(await 看全部(() => 了结(prisma, h.id, 状态, me, !!线撤?.理由)))) return { ok: false, error: 已处理 };
+  } catch (e) {
+    // 发起后被改成只能看的：说清找谁，别只报一个错误（T-1588）
+    if (e instanceof 只读错误) return { ok: false, error: `${e.message}；这笔交接请找总管理或系统管理员${状态 === "已撤回" ? "撤回" : "处理"}` };
+    throw e;
+  }
   const 人 = new Map((await prisma.user.findMany({ where: { id: { in: [h.fromUserId, h.toUserId] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   const n = 读ids(h.customerIds).length;
   await recordAudit({
     user: me, action: h.kind === "离职" ? "deactivate" : "assign", entity: h.kind === "离职" ? "User" : "Customer", entityId: h.kind === "离职" ? h.fromUserId : null,
     ...(h.kind === "离职" ? {} : { targets: { ids: 读ids(h.customerIds) } }),
     summary: `${状态 === "已撤回" ? "撤回" : "拒收"}了「${人.get(h.fromUserId) ?? h.fromUserId}」交给「${人.get(h.toUserId) ?? h.toUserId}」的${h.kind}交接（${h.kind === "离职" ? 离职段(读个数(h.counts)) || "名下剩下的" : `${n} 位客户`}），数据留在原负责人名下`,
-    detail: { 交接: h.id, kind: h.kind, 状态, fromUserId: h.fromUserId, toUserId: h.toUserId, 客户: 读ids(h.customerIds), ...(线撤?.理由 ? { 条线总管理撤回: true, 操作人身份: "条线总管理", 理由: 线撤.理由, 发起人: h.byUserId } : {}) },
+    detail: { 交接: h.id, kind: h.kind, 状态, fromUserId: h.fromUserId, toUserId: h.toUserId, 客户: 读ids(h.customerIds), ...(线撤?.理由 ? { 条线总管理撤回: true, 操作人身份: "条线总管理", 理由: 线撤.理由, 发起人: h.byUserId } : {}), ...(拒因 ? { 原因: 拒因 } : {}) },
   });
   if (线撤?.理由) {
     // 条线总管理撤回：发起人和接手方都收一条带理由的通知（不再另发通用的「已撤回」，免得接手方收两条）
     const 发 = (await prisma.user.findUnique({ where: { id: h.byUserId }, select: { name: true } }))?.name ?? "发起人";
     await notify([h.byUserId, h.toUserId].filter((u) => u !== me.id), {
-      kind: "交接", title: `转让交接被条线总管理撤回：${人.get(h.fromUserId) ?? "原负责人"} → ${人.get(h.toUserId) ?? "接手人"}`,
+      kind: "交接", title: `转让交接被条线总管理撤回：${人.get(h.fromUserId) ?? "原负责人"} → ${人.get(h.toUserId) ?? "接手人"}${await 交接客户名(读ids(h.customerIds))}`,
       body: `${me.name} 撤回了 ${发} 发起的这笔转让交接（${n} 位客户），客户仍归 ${人.get(h.fromUserId) ?? "原负责人"}。理由：${线撤.理由}`,
       link: "/customers", key: `line-withdraw-handover:${h.id}`,
     }).catch((e) => console.warn("[通知] 撤回交接没发出：", e));
-  } else await 交接通知(me, h.id, 状态);
+  } else await 交接通知(me, h.id, 状态, undefined, undefined, undefined, 拒因);
   刷新();
   revalidatePath("/projects/handover");
   return { ok: true, 客户: 0 };

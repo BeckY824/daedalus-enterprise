@@ -100,7 +100,7 @@ describe("开票申请", () => {
     expect(await 意向("不要票")).toMatchObject({ ok: false });
     expect(await 以(别的销售, () => 撤回开票申请(别的销售, 一))).toMatchObject({ ok: false });
     expect(await 以(销售, () => 撤回开票申请(销售, 一))).toEqual({ ok: true });
-    expect(await 以(销售, () => 撤回开票申请(销售, 一))).toEqual({ ok: false, error: 处理过话 });
+    expect(await 以(销售, () => 撤回开票申请(销售, 一))).toEqual({ ok: false, error: 处理过话("已撤回") });
     await 提好({ amount: 6000 });
     expect(await prisma.entCustomerBilling.count({ where: { customerId: 客户id, kind: "抬头" } })).toBe(1);
   });
@@ -156,7 +156,7 @@ describe("财务处理", () => {
     expect(await 申请(一)).toMatchObject({ status: "已开", invoiceId: 票id, handledById: 财务.id });
     expect(await 看全部(() => prisma.entProjectInvoice.findUnique({ where: { id: 票id } }))).toMatchObject({ invoiceKind: "专票", taxRate: 13 });
     expect((await 通知(销售)).map((x) => x.title).join()).toContain("开好了");
-    expect(await 录票(一, "A0002", 1)).toEqual({ ok: false, error: 处理过话 });
+    expect(await 录票(一, "A0002", 1)).toEqual({ ok: false, error: 处理过话("已开") });
     expect(await 看全部(() => prisma.entProjectInvoice.count())).toBe(1);
     expect(await 以(财务, () => 作废发票(财务, 票id, "开错了"))).toMatchObject({ ok: true });
     expect(await 申请(一)).toMatchObject({ status: "待开", invoiceId: null, handledById: null });
@@ -170,7 +170,7 @@ describe("财务处理", () => {
     expect(await 以(财务, () => 退回开票申请(财务, 一, "税号不对", T0))).toEqual({ ok: true });
     expect(await 申请(一)).toMatchObject({ status: "已退回", returnReason: "税号不对", handledById: 财务.id });
     expect((await 通知(销售)).map((x) => x.body).join()).toContain("税号不对");
-    expect(await 录票(一)).toEqual({ ok: false, error: 处理过话 });
+    expect(await 录票(一)).toEqual({ ok: false, error: 处理过话("已退回") });
     await 提好();
   });
 });

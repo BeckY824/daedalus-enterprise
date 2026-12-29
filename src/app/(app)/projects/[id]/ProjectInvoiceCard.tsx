@@ -23,7 +23,7 @@ import { useFormReject, type 字段对照 } from "@/lib/form-reject";
 import { 币种选项, 金额 } from "@/lib/currency";
 import { 发票号码提示, 发票号码软提示, 发票号码要填话, 整张票金额要填话, 同号要核对话, 作废过还录红字话, 重开后红字话, 金额刚被改过话, 整张刚被改过话, 整张票变了, 改额叫法, 规整发票号码, 自动对申请, type 已录项 } from "@/lib/project/proof-rules";
 import { 发票排序, 发票金额字, 开票日字, 发票行按钮, 发票作废原因选项, 发票改金额原因选项, 原因其他设定, 改金额字, 发票卡落点, type 发票卡条, type 发票卡数据 } from "@/lib/project/proof-card";
-import { useLinkFocus } from "@/lib/link-focus";
+import { useLinkFocus, 指着 } from "@/lib/link-focus";
 import { useCardName } from "./card-names";
 import { useInvoiceOcr, OcrBar, 格子 } from "./InvoiceOcr";
 import { 计数题 } from "./ProjectFold";
@@ -243,8 +243,9 @@ export function ProjectInvoiceCard({ 数据, 开票 }: { 数据: 发票卡数据
   const [没录话, set没录话] = useState<string | null>(null);
   // 从财务的处理列表、通知点「录发票」过来（?askId=）：打开新增表单、选好那张申请，滚到发票卡。已经开着表单的不盖掉填的
   const 要录的 = (u: URL) => (数据.能写 ? 可对?.find((x) => x.id === u.searchParams.get("askId")) : undefined);
-  useLinkFocus(发票卡落点, 数据.projectId, (u) => !!要录的(u), (来) => {
-    const a = 要录的(来)!;
+  useLinkFocus(发票卡落点, 数据.projectId, (u) => !!要录的(u) || 指着(u, 发票卡落点), (来) => {
+    const a = 要录的(来);
+    if (!a) return;
     set新((原) => 原 ?? 带申请(新草稿(数据.默认币), a));
     // 参数用掉就去掉：刷新、切页签回来不再自动打开。同页再点的，地址可能晚一步才换上，再清一次
     const 清 = () => {

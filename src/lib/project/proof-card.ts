@@ -9,13 +9,7 @@ import { 手填话, 其他原因项, 其他原因前缀, 其他原因上限 } fr
 /** 给原因框：末尾「其他原因」要写一句、必填、最多 50 字 */
 export const 原因其他设定 = { 项: 其他原因项, 前缀: 其他原因前缀, 上限: 其他原因上限 } as const;
 
-export const 发票卡落点 = "project-invoices-fold";
-/** 回款卡里第一笔等这个人确认的那一行 */
-export const 到账落点 = "project-pay-wait";
-/** 退款卡（登记退款、确认取消都在这张） */
-export const 退款卡落点 = "project-refund";
-/** 项目金额总览卡（填结算、确认结算在这张） */
-export const 金额总览落点 = "project-amount";
+export * from "./card-anchors";
 export const 发票作废原因选项 = ["开错了", "客户退票", "重新开具", "金额调整", 其他原因项] as const;
 /** 改发票金额的原因（T-0751，E-1492）：写法和作废原因一致 */
 export const 发票改金额原因选项 = ["金额录错了", "币种选错了", "和发票票面对不上", 其他原因项] as const;

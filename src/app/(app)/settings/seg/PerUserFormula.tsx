@@ -7,6 +7,7 @@ import AmountInput from "@/components/AmountInput";
 import SaveButton from "@/components/SaveButton";
 import { WhyOff } from "@/components/SchemeC";
 import RateInput from "./RateInput";
+import FormulaUnfixed from "./FormulaUnfixed";
 import { useFormulaTrial, 会固定话, 算式表, 试算块, type 试算结果, type 读试算 } from "./PerUserFormulaTrial";
 import type { 存结果 } from "./project-shared";
 import { 结算底价名 } from "@/lib/project/settle-names";
@@ -17,17 +18,17 @@ import { 公式白话, 公式转草稿, 公式项名, 底价溢价公式, 空公
  * 按人的提成公式（T-0699）：一行 =（项 加减 项 …）× 比例，几行相加，可设最低、最高提成；全用下拉和数字框拼，下面念一句白话。
  * 哪一行不对写在那一行下面；存之前要拿他的真实项目试算过（PerUserFormulaTrial.tsx），公式再改就要重新试算。和不分公式的那些格分开存：公式和「按公式」这个口径要同一笔写
  */
-export default function PerUserFormula({ 名, 式, 改, 坏, 费用们, 看不到, 可抄, 模板比例, 改过, 撤销, 忙, 读, 存 }: {
-  名: string; 式: 公式草稿; 改: (f: 公式草稿) => void;
+export default function PerUserFormula({ 人, 名, 式, 改, 坏, 费用们, 看不到, 可抄, 模板比例, 改过, 撤销, 忙, 读, 存 }: {
+  /** 这个人的账号 id */ 人: string; 名: string; 式: 公式草稿; 改: (f: 公式草稿) => void;
   /** 库里那份认不出来 */ 坏: boolean;
   费用们: readonly 公式费用项[]; /** 他自己看不到的费用项 id */ 看不到: readonly string[];
   可抄: readonly { id: string; name: string; 公式: 公式 }[]; 模板比例: { 底价: number | null; 溢价: number | null };
   改过: boolean; 撤销: () => void; 忙: boolean; 读: 读试算;
-  /** 补固定 = 存的那一下当场固定了几笔 */ 存: (f: 公式) => Promise<存结果 & { 补固定?: number }>;
+  /** 补固定 = 存的那一下当场固定了几笔 */ 存: (f: 公式) => Promise<存结果 & { 变了?: boolean; 补固定?: number }>;
 }) {
   const [碰过, set碰过] = useState(false); // 离开过一格：没填好的话从灰变红
   const [确认, set确认] = useState<{ 式: 公式; 果: 试算结果 } | null>(null); // 点保存那一刻记下来：存成之后页面刷新，框里不跟着变
-  const [存了, set存了] = useState<number | null>(null); // 刚存成的那一次固定了几笔；再改就收掉
+  const [存了, set存了] = useState<{ 固定: number; 变了: boolean; 第: number } | null>(null); // 刚存成的那一次固定了几笔、公式变没变；再改就收掉
   const 问题 = 草稿问题(式, 费用们);
   const 好 = 问题.首 ? null : 规整公式(式);
   const 试 = useFormulaTrial(好, 费用们, 读);
@@ -48,7 +49,7 @@ export default function PerUserFormula({ 名, 式, 改, 坏, 费用们, 看不�
   const 存下 = async () => {
     if (!确认) return;
     const r = await 存(确认.式);
-    if (r.ok) set存了(r.补固定 ?? 0);
+    if (r.ok) set存了((前) => ({ 固定: r.补固定 ?? 0, 变了: !!r.变了, 第: (前?.第 ?? 0) + 1 }));
     return r;
   };
   return (
@@ -104,8 +105,9 @@ export default function PerUserFormula({ 名, 式, 改, 坏, 费用们, 看不�
       <Space wrap className="pu-f-act">
         <WhyOff why={忙 ? null : 不能存} placement="topLeft"><Button data-set-id="project.commission.person_formula_save" type="primary" disabled={忙 || !!不能存} onClick={() => { if (好 && 试.结果) set确认({ 式: 好, 果: 试.结果 }); }}>保存公式</Button></WhyOff>
         {改过 && <Button data-set-id="project.act.projectsettingstab14" disabled={忙} onClick={() => { set碰过(false); 撤销(); }}>撤销改动</Button>}
-        {!改过 && 存了 != null && <span className="pu-muted" role="status">已保存，当场固定了 {存了} 笔</span>}
+        {!改过 && 存了 != null && <span className="pu-muted" role="status">已保存，当场固定了 {存了.固定} 笔</span>}
       </Space>
+      {!改过 && 存了?.变了 && <FormulaUnfixed key={存了.第} 人={人} />}
       <Modal
         open={!!确认} title={`保存${名}的提成公式`} onCancel={() => set确认(null)}
         footer={<Space><Button data-set-id="project.act.projectsettingstab14" onClick={() => set确认(null)}>取消</Button><SaveButton disabled={忙} 做={存下} 成了={() => set确认(null)}>确认保存</SaveButton></Space>}

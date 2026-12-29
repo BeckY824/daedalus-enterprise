@@ -277,8 +277,8 @@ export async function 查重领取记沟通(tx: Prisma.TransactionClient, 记的
     const p = await tx.project.findUnique({ where: { id: projectId }, select: { id: true, name: true, customerId: true, contactId: true, node: true, phase: true, pooledAt: true, result: true } });
     if (!p || p.pooledAt || p.result) throw new 查重领取作废("要挂沟通的项目刚被人动过（结束了或回了公海），这次没领");
     let contactId = 联系人 ?? p.contactId;
-    if (!contactId && !建项目带出) {
-      const 判 = await 项目沟通闸(tx, p, 好.type, null);
+    if (!建项目带出) { // 有编号也过闸：项目上设的那位可能已经删掉了（T-1583）
+      const 判 = await 项目沟通闸(tx, p, 好.type, contactId);
       if (!判.ok) {
         await 建时记进程(tx, { projectId: p.id, node: p.node, ownerId: 记的人, content: 好.content, occurredAt: 好.occurredAt });
         await 清历史隐藏标记(tx, p.customerId);

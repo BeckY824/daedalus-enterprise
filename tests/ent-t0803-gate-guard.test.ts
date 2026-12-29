@@ -22,6 +22,7 @@ const 例外: Record<string, [number, string]> = {
   "src/lib/agent/commission-own-fixed.ts": [4, "只取本人固定时负责或分到份的提成，回本人自己那份（固定时记着本人的、看得到的项目各查一次）；按这些 id 认只因建档看得到的；给已经过了口子的提成行补币种，只带币种"],
   "src/lib/agent/payment-direct.ts": [1, "只取本人负责、不在公海的项目挂的客户，用来认客户名"],
   "src/lib/agent/plan-reschedule.ts": [1, "认改期：在公海的、已结束的先去掉，只剩一个且自己能改下一步才回，文字按人打码、遮金额"],
+  "src/lib/agent/plan-same-time.ts": [1, "人点了确认、写库的同一事务里核对：只取这张卡要写进去的那个项目的下一步，时刻和标题都对上才说已经排过，能不能写由写入动作自己判"],
   "src/lib/agent/commission-unfixed.ts": [2, "只按过了口子的项目 id 取组员和提成分行，判提成给不给看、分行在不在快照里"],
   "src/lib/agent/recap-moved.ts": [3, "条件由 my_recap 用 口.沟通 拼好传进来、写死记录人是本人；这里只数几笔几位，不带出客户和内容（T-1507）"],
   "src/lib/agent/find-name.ts": [1, "裸 SQL 只按号码找联系人、渠道，不碰项目和跟进"],

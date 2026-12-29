@@ -133,6 +133,11 @@ export const FOLLOW_TYPE_MAP = Object.fromEntries(
   FOLLOW_TYPES.map((t) => [t.value, t]),
 ) as Record<string, (typeof FOLLOW_TYPES)[number]>;
 
+/** 「跟进任务 / 跟进提醒」是还没做的事，不是沟通；编码、中文叫法都认 */
+export const 是待办类型 = (v: unknown): boolean => ["TASK", "REMIND", "跟进任务", "跟进提醒"].includes(String(v ?? "").trim().toUpperCase());
+/** AI 把待办当沟通记时回给模型的话：记成沟通会写成「已完成」，首页待办里看不到（T-1553） */
+export const 待办走计划话 = "待办、提醒是还没做的事，改用 propose_plan：要做的事写进 subject，人没说日子 plannedAt 就留空，人在卡上选";
+
 /** 跟进方式的候选。计划表单里能选也能填，这里只是常用的几种 */
 export const FOLLOW_METHODS = [
   "电话沟通",

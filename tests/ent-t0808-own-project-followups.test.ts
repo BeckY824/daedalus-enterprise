@@ -47,7 +47,7 @@ import { defaultClient as raw, prisma } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
-import { 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
+import { 改项目沟通, 删项目沟通, 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { saveFollowUp, 沟通可选项目 } from "@/app/(app)/customers/[id]/actions";
 import { POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取 } from "@/app/api/attachments/[id]/route";
@@ -639,5 +639,24 @@ describe("原有行为", () => {
     expect(await 以(组员, () => applyProposal(卡()))).toMatchObject({ ok: true });
     expect(await 改(组员, 项, 组员记)).toMatchObject({ ok: true });
     expect(await 改(组员, 项, 我记)).toMatchObject({ ok: false });
+  });
+});
+
+describe("记沟通框开着时项目被转走（T-1562）", () => {
+  const 存 = (id: string, projectId = 项) => 以(id, () => 记项目沟通Action(projectId, { type: "PHONE", content: "电话里确认了样品数量和交期，下周给报价", occurredAt: 此刻.toISOString(), 下一步: "发报价单", 下一步时间: null } as never));
+  const 不在话 = "这个项目已经不在了，刷新看看";
+  it("原来是我负责的：说清转给别人了 / 进公海了，没记上；从没负责过的、删掉的照旧说不在了", async () => {
+    const 痕 = await raw.projectNodeLog.create({ data: { projectId: 项, userId: 老板, kind: "transfer", fromOwnerId: 我, toOwnerId: 客主, toPhase: "商机", toNode: 节点 } });
+    const 前 = await 条数();
+    await 动项({ ownerId: 客主 }, async () => {
+      expect(await 存(我)).toMatchObject({ ok: false, error: expect.stringContaining("已经转给别人了") });
+      expect(await 存(旁人)).toMatchObject({ ok: false, error: 不在话 });
+    }, { ownerId: 我 });
+    await raw.projectNodeLog.update({ where: { id: 痕.id }, data: { kind: "pool-release" } });
+    await 动项({ ownerId: 客主, pooledAt: 此刻 }, async () => { expect(await 存(我)).toMatchObject({ ok: false }); expect(await 条数()).toBe(前); }, { ownerId: 我, pooledAt: null });
+    await 动项({ ownerId: 客主, deletedAt: 此刻 }, async () => { expect(await 存(我)).toMatchObject({ ok: false, error: 不在话 }); }, { ownerId: 我, deletedAt: null });
+    expect(await 存(我, "没有这个项目")).toMatchObject({ ok: false, error: 不在话 });
+    expect(await 条数()).toBe(前);
+    await raw.projectNodeLog.delete({ where: { id: 痕.id } });
   });
 });

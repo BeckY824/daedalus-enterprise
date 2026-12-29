@@ -1,6 +1,7 @@
 "use client";
 
-import { useSaved, 存记 } from "@/lib/settings-draft";
+import { 存记 } from "@/lib/settings-draft";
+import { useCellDraft, 回表 } from "@/lib/three-way-draft";
 import { useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Segmented, Select, Space, Switch } from "antd";
@@ -12,7 +13,6 @@ import SaveButton from "@/components/SaveButton";
 import { CardSave } from "../SaveBar";
 import { 写xlsx } from "@/lib/xlsx-write";
 import type { 导出必填拦截Action } from "../required-block-actions";
-import type { 试算必填Action } from "../revert-trial-actions";
 import { RequiredTrialBar } from "../RevertTrial";
 import { dayjs } from "@/lib/utils";
 import { useBusinessTimeZone } from "@/lib/business-client";
@@ -28,7 +28,6 @@ import { useFlip } from "../use-flip";
 // 备货状态、物流状态（选了任一项就算）是旧的那一档，和「已备货」「已签收」同一列、互斥（客户 11-19 定稿，宽严互斥）
 const 财务项名 = new Set<string>(财务必填项们.map((x) => x.key));
 const 必填选项 = 必填项们.map((x) => ({ value: x.key, label: 是宽的(x.key) ? `${必填叫法(x.key)}（选了任一项就算·旧）` : 必填叫法(x.key), title: x.说明 }));
-const 同一份 = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** 总开关和它的后果框：原卡和「功能开关」页同一份 */
 export function useAdvanceSwitch({ 规则, 挡, 忙, 跑 }: {
@@ -62,18 +61,19 @@ export function useAdvanceSwitch({ 规则, 挡, 忙, 跑 }: {
 export default function AdvanceCard({
   规则, 挡, 导出, 试算, 忙, 跑, 存, 财务 = false,
 }: {
-  规则: 组织规则["节点推进"]; 挡: string | null; 导出?: typeof 导出必填拦截Action; 试算?: typeof 试算必填Action; 忙: boolean;
+  规则: 组织规则["节点推进"]; 挡: string | null; 导出?: typeof 导出必填拦截Action; 试算?: boolean; 忙: boolean;
   跑: (f: () => 结果, 成了?: string) => Promise<boolean>; 存: 存法;
   /** 财务板块开着：必填目录才列它加的项（T-1056） */
   财务?: boolean;
 }) {
-  const [必填, set必填] = useState<Record<string, string[]>>(规则.必填);
-  const [底, 记存] = useSaved(规则.必填);
-  const 改了 = 能配必填的节点.some((n) => !同一份(必填[n], 底[n]));
-  const 存必填 = () => 存记(() => 存(() => 改组织规则({ 节点推进: { 必填 } })), () => 记存(必填));
+  const { 值: 必填, 看到的, 改了, 改: set必填, 弃, 存成 } = useCellDraft<string[]>(规则.必填);
+  const 存必填 = () => {
+    let 表: ReturnType<typeof 回表>;
+    return 存记(async () => { const r = await 存(() => 改组织规则({ 节点推进: { 必填 } }, { 必填: 看到的 })); 表 = 回表(r); return r; }, () => 存成(必填, 表?.必填));
+  };
   useDirtyMark("seg-advance", 改了 ? 1 : 0, {
     名: "节点推进", 存: 存必填,
-    弃: () => set必填(底),
+    弃,
   });
   const 阶段们 = (["线索", "商机", "订单"] as const).map((阶段) => ({ 阶段, 节点: 节点们[阶段].filter((n) => 能配必填的节点.includes(n)) }));
   const 时区 = useBusinessTimeZone();
@@ -142,10 +142,10 @@ export default function AdvanceCard({
               ))}
             </div>
           ))}
-          {!挡 && 试算 && <RequiredTrialBar 必填={必填} 改了={改了} 试算={试算} />}
+          {!挡 && 试算 && <RequiredTrialBar 必填={必填} 改了={改了} />}
           {!挡 && (
             <Space wrap style={{ marginTop: 4 }}>
-              <Button data-set-id="project.act.projectsettingstab7" disabled={忙} onClick={() => set必填(Object.fromEntries(Object.entries(建议必填).map(([n, v]) => [本套节点名(n, 企业版字典), 财务 ? v.map((k) => (k === "底价" ? "建议成交价" as const : k)) : v])))}>用建议清单</Button>
+              <Button data-set-id="project.act.projectsettingstab7" disabled={忙} onClick={() => set必填(() => Object.fromEntries(Object.entries(建议必填).map(([n, v]) => [本套节点名(n, 企业版字典), 财务 ? v.map((k) => (k === "底价" ? "建议成交价" as const : k)) : v])))}>用建议清单</Button>
               <CardSave><WhyOff why={!改了 && 没改话}><SaveButton disabled={忙 || !改了} 做={存必填}>保存</SaveButton></WhyOff></CardSave>
             </Space>
           )}

@@ -129,7 +129,7 @@ beforeAll(async () => {
       if(当前&&o.项目改) 当前.p={...当前.p,...o.项目改,...(o.项目改.带画像?{画像:{项们:项目画像项.map(x=>({键:x.键,名:字典定义[x.种类].名,多选:x.多选,选项:[...字典定义[x.种类].默认]})),值:{}}}:{})};
       if(当前&&o.领不了) 当前.p={...当前.p,能领取:false,领取不给:'你是原负责人，不能领回'};
       // 教练点评改版 PR1：当前项目的教练主题（能发 = 服务端按 P-教练-11/12/13 算好的），按角色给；只读管理员看得到主题但不能发
-      if(当前&&o.点评!==undefined) 当前.教练主题={们:[],能发:o.点评,填写人:{id:'qa',name:'QA',身份:'销售教练'},负责人:{id:'u2',name:'同事乙'},项目名:当前.p.name,当前节点:'方案报价',待回复数:0,冻结:false};
+      if(当前&&o.点评!==undefined) 当前.教练主题={们:o.点评条?[{id:'t1',node:'方案报价',title:'编造点评',body:'编造内容',status:'待回复',createdAt:new Date(1700000000000).toISOString(),closedAt:null,作者:{id:'c1',name:'教练甲',身份:'销售教练'},关的人:null,回复们:[],能回:true,能关:false,能删:false}]:[],能发:o.点评,填写人:{id:'qa',name:'QA',身份:'销售教练'},负责人:{id:'u2',name:'同事乙'},项目名:当前.p.name,当前节点:'方案报价',待回复数:0,冻结:false};
       flushSync(()=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><div className='shell rail-mini'>{innerWidth>=768&&<nav className='rail' aria-label='主导航'/>}{innerWidth>=1214&&名单}<main className='main app-content' style={{padding:'22px 26px'}}><div>
         <切换视图Provider value={!!o.视图}><QuickNurtureProvider value={o.新建沟通?一键:null}>
         <CustomerDetail customer={{id:'a',extra:null,name:o.公司名||'客户A',phone:'13800138000',school:null,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'QA',signedAmount:0,updatedAt:'2026-01-01T02:00:00.000Z',pool:null}}
@@ -163,7 +163,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 对照?: object[]; 还有?: boolean; 删除设定?: object; 在途?: boolean; 在途项目?: boolean; 视图?: boolean; 能删客户?: boolean; 速览?: boolean; 能恢复?: boolean; 只看在推?: boolean; 公海?: { reason: string; 无效?: boolean; 别线?: boolean }; 领取?: { 能领?: boolean; 原负责人领不回?: boolean }; 都不能记?: boolean; 进来?: string; 只看某人?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 带标?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
+type 参 = { 点评条?: boolean; 对照?: object[]; 还有?: boolean; 删除设定?: object; 在途?: boolean; 在途项目?: boolean; 视图?: boolean; 能删客户?: boolean; 速览?: boolean; 能恢复?: boolean; 只看在推?: boolean; 公海?: { reason: string; 无效?: boolean; 别线?: boolean }; 领取?: { 能领?: boolean; 原负责人领不回?: boolean }; 都不能记?: boolean; 进来?: string; 只看某人?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 带标?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
 /** 右上角下拉（11-21 教练点评改版 PR1：「发起点评 ▾」「更多操作 ▾」；原 11-12「AI / 项目操作 / 客户操作」）：点开，返回菜单 */
 const 开菜单 = async (page: Page, 名: "更多操作" | "发起点评") => {
   await page.locator(".rec-head-acts").getByRole("button", { name: new RegExp(名) }).click();
@@ -994,6 +994,30 @@ it("地址上的 ?project= 读不出来、服务端换成了别的：地址改�
   } finally { await page.close(); }
 });
 
+it.each([1366, 390])("正看着「这位客户全部」，再点点评的消息：切回本项目、停在点评（T-1568）%ipx", async (w) => {
+  const { page, errors } = await 开(w, { 点评: false, 点评条: true });
+  try {
+    const 卡 = page.locator(".cd-comm");
+    await 卡.getByRole("button", { name: "这位客户全部" }).click();
+    expect(await page.locator("#coach-topics").count()).toBe(0);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("dl:link-focus", { detail: "/customers/a?project=p1&card=coach-topics#coach-topics" })));
+    await page.waitForFunction(() => { const y = document.getElementById("coach-topics")?.getBoundingClientRect().top; return y !== undefined && y > -5 && y < innerHeight - 40; });
+    expect(await 卡.getByRole("button", { name: "本项目" }).getAttribute("aria-pressed")).toBe("true");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([1366, 390])("首页「去联系」点进来：沟通卡收着先展开、停在沟通卡（T-1564）%ipx", async (w) => {
+  const { page, errors } = await 开(w);
+  try {
+    await page.locator(".cd-comm").getByRole("button", { name: "收起沟通记录" }).click();
+    await page.locator("#project-follow.is-closed").waitFor();
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("dl:link-focus", { detail: "/customers/a?project=p1&card=project-follow#project-follow" })));
+    await page.waitForFunction(() => { const e = document.getElementById("project-follow")!, y = e.getBoundingClientRect().top; return !e.classList.contains("is-closed") && y > -5 && y < innerHeight / 2; });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("地址上的项目看不了、换成默认项目：指着原项目卡片的 card、bj、askId、锚点一起去掉", async () => {
   const { page, errors } = await 开(1366, { 地址: "project=看不了的&card=project-shipment&bj=USD&askId=x&tab=2", hash: "#project-price" });
   try {
@@ -1150,7 +1174,8 @@ it("[D2 · M0-a K10] 1024 / 1280 / 1366：中栏、右栏各自滚——右栏�
       expect(前.右.溢, `宽 ${w}`).toBeGreaterThan(1000);
       expect(前.中.高, `宽 ${w} 中栏一扇窗 = 右栏一扇窗`).toBe(前.右.高);
       expect(Math.abs(前.进程卡顶 - 前.资料卡顶), `宽 ${w} 进程卡和项目资料顶边对齐（P-界面-22 ②）`).toBeLessThanOrEqual(1);
-      for (const k of ["中", "右", "左"] as const) expect(前[k].底留, `宽 ${w} ${k}栏底部留白`).toBeGreaterThanOrEqual(72);
+      for (const k of ["中", "右"] as const) expect(前[k].底留, `宽 ${w} ${k}栏底部留白`).toBeGreaterThanOrEqual(72);
+      expect(前.左.底留, `宽 ${w} 左栏碰不到右下的球，不留 72 的空滚（T-1624）`).toBeLessThan(72);
       await page.locator(".cd-side").evaluate(e => { e.scrollTop = e.scrollHeight; });
       await page.waitForTimeout(100);
       const 后 = await 量();
@@ -2622,6 +2647,44 @@ it("T-1107：390 完成节点小框里点「去客户页」（人已经在客户
   } finally { await page.close(); }
 });
 
+it("T-1542：完成节点小框里去客户资料补，补上后小框自己再打开；补之前不弹；国家那项也带着格子去", async () => {
+  const 缺两 = { 配了: ["分配方式", "国家"], 还差: ["分配方式", "国家"] };
+  const { page, errors } = await 开(390, { 项目改: { 必填: 缺两 } });
+  try {
+    const 框 = page.locator(".pd-fill-pop:visible");
+    await 展开缺项(page);
+    await page.locator(".proj-miss-chip", { hasText: "分配方式" }).click();
+    await 框.locator('[data-required="国家"] a[href$="#field-addrCountry"]').waitFor();
+    await 框.locator("a[href$='#field-assignWay']").click();
+    await 落到分配方式(page);
+    await 框.waitFor({ state: "hidden" });
+    await 画(page, { 项目改: { 必填: 缺两 } });
+    await page.waitForTimeout(700);
+    expect(await 框.count()).toBe(0);
+    await 画(page, { 项目改: { 必填: { ...缺两, 还差: ["国家"] } } });
+    await 框.waitFor();
+    expect(await 框.locator('[data-required="分配方式"]').count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("T-1542：缺联系方式，点「去客户页」落到同一页的联系人那块，不说「这一页上没有」；补上后小框自己再打开", async () => {
+  const 缺两 = { 配了: ["联系方式", "国家"], 还差: ["联系方式", "国家"] };
+  const { page, errors } = await 开(390, { 项目改: { 必填: 缺两 } });
+  try {
+    const 框 = page.locator(".pd-fill-pop:visible");
+    await 展开缺项(page);
+    await page.locator(".proj-miss-chip", { hasText: "联系方式" }).click();
+    await 框.locator("a[href$='#field-numbers']").click();
+    await 框.waitFor({ state: "hidden" });
+    await expect.poll(() => page.evaluate(() => { const r = document.getElementById("cust-contacts")!.getBoundingClientRect(); return r.height > 0 && r.top < innerHeight && r.bottom > 0; })).toBe(true);
+    expect(await page.locator("body").innerText()).not.toContain("这一页上没有要补的那一格");
+    await 画(page, { 项目改: { 必填: { ...缺两, 还差: ["国家"] } } });
+    await 框.waitFor();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("T-1430：390 点「还差 1 项」，没填的一起展开、缺的那格看得到；点卡名也一样（整行的点按层盖着小签，分不出点哪）", async () => {
   for (const 点缺 of [true, false]) {
     const { page, errors } = await 开(390, { 项目改: 缺分配方式 });
@@ -2664,3 +2727,19 @@ it("详情页各列：白模块左右露出的底一样宽、列缝 10；出条�
     }
   } finally { await browser.close(); browser = 原; }
 }, 120_000);
+
+it("左栏、中栏滚开一点：顶边渐隐，不齐齐切掉第一张卡；滚回顶上复原（T-1624）", async () => {
+  const { page, errors } = await 开(1440, {}, 700);
+  try {
+    for (const 栏 of [".rec > .rec-rail", ".cd-mid"]) {
+      const 罩 = () => page.locator(栏).first().evaluate((e) => getComputedStyle(e).maskImage || getComputedStyle(e).webkitMaskImage);
+      await page.locator(栏).first().evaluate((e) => { const d = document.createElement("div"); d.style.height = "1600px"; d.style.flex = "none"; e.append(d); });
+      expect(await 罩(), `${栏} 在顶上不罩`).toBe("none");
+      await page.locator(栏).first().evaluate((e) => { e.scrollTop = 18; });
+      await expect.poll(罩, { message: `${栏} 滚开就罩` }).toContain("linear-gradient");
+      await page.locator(栏).first().evaluate((e) => { e.scrollTop = 0; });
+      await expect.poll(罩, { message: `${栏} 回到顶上` }).toBe("none");
+    }
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

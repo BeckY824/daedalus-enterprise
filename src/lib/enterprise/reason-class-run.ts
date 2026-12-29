@@ -25,6 +25,7 @@ import { 归类上级, 是重复线索 } from "./reason-class-edit";
 import { 系统管理员们 } from "./tri-state-people";
 import { 回避的公海客户 } from "./pool-assign-avoid";
 import { 别线公海客户们 } from "./pool-line-view";
+import { 原因对象名尾 } from "./notice-named";
 import { 公海标号, 接上的来源, 来源登记, 类别名单, 类别状态, type 类别项 } from "./reason-class";
 import type { 原因来源 } from "./reason-text";
 
@@ -160,7 +161,7 @@ async function 通知待确认(来源: 原因来源, 行: 一段["行"], 现在:
   for (const [人, 们] of 按人) {
     await notify([人], {
       kind: "重复线索确认",
-      title: 们.length > 1 ? `${们.length} 条无效原因可能是「重复线索」，待您确认` : "有一条无效原因可能是「重复线索」，待您确认",
+      title: 们.length > 1 ? `${们.length} 条无效原因可能是「重复线索」，待您确认` : `有一条无效原因可能是「重复线索」，待您确认${await 原因对象名尾(来源登记[来源]?.对象(们[0].sourceId), 们[0].sourceId.startsWith(公海标号("")))}`,
       body: "确认前不按重复线索算。确认是重复，或改成别的类别。",
       link: 来源登记[来源]!.链接(们[0].sourceId),
       key: `reason-dup:${们[0].id}:${现在.getTime()}`,

@@ -10,10 +10,14 @@
    两栏并排时项目区自己不滚：提醒条、告示钉在顶上，中栏、右栏各占一扇窗（都是这一格的可见高度），顶边仍对齐（P-界面-22 ②）；
    右栏落到中栏下面（项目区 < 560）时照旧整块一起滚。最右那栏露细滚动条，中栏不露（11-01 同项目页）。
    左右各让 4px 再用负外边距收回：栏边是滚动框的裁切边，卡片的阴影不被切掉
-   M0-b：各滚动区底部至少留 --ai-safe（72），右下 AI 球不盖末行；浮标页的 --detail-tail（给浮窗输入框留的）更大时取大的 */
+   M0-b：各滚动区底部至少留 --ai-safe（72），右下 AI 球不盖末行；浮标页的 --detail-tail（给浮窗输入框留的）更大时取大的。左栏碰不到右下的球，只留 --s4，内容放得下就不滚（T-1624） */
 @media (min-width: 768px) {
   @container rec (min-width: 630px) {
-    :root:root .main .rec-page > .rec.rec-cd > .rec-rail:first-child { padding-bottom: max(var(--ai-safe), var(--detail-tail, 0px)); }
+    :root:root .main .rec-page > .rec.rec-cd > .rec-rail:first-child { padding-bottom: max(var(--s4), var(--detail-tail, 0px)); }
+    /* 跳到某一块时停在渐隐下面，卡头不被罩住 */
+    :root:root .main .rec-page > .rec.rec-cd :is(.rec-rail, .cd-mid) { scroll-padding-top: var(--edge-fade); }
+    /* 左栏、中栏藏了滚动条：滚开以后顶边渐隐，看得出上面还有（T-1624） */
+    :root:root .main .rec-page > .rec.rec-cd :is(.rec-rail, .cd-mid)[data-scrolled] { -webkit-mask-image: linear-gradient(to bottom, transparent 0, black var(--edge-fade)); mask-image: linear-gradient(to bottom, transparent 0, black var(--edge-fade)); }
     :root:root .main .rec-page > .rec.rec-cd > .rec-zone { padding-bottom: max(var(--ai-safe), var(--detail-tail, 0px)); }
     :root:root .main .rec-page > .rec.rec-cd > .rec-zone:has(> .cd-zb) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
     :root:root .main .rec-page > .rec.rec-cd > .rec-zone > .cd-zb { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding-bottom: max(var(--ai-safe), var(--detail-tail, 0px)); }
@@ -701,3 +705,7 @@ button.proj-miss-chip { color: var(--act); cursor: pointer; }
 :root:root:root .rec-page .rec-cg .att-add.ant-btn .anticon { margin-inline-start: -2px; }
 :root:root:root .rec-page .rec-rail-blocks .rec-empty { padding-inline: 0; margin-inline: 0; }
 :root:root:root:root:root .rec-page .ant-card { border-color: var(--glass-line); box-shadow: var(--glass-shadow); }
+/* T-1539 手机宽号码是拨号链接：点击区上下各撑 4px（再多会盖住相邻一行的号码），行高不变 */
+@media (max-width: 767px) {
+  :root:root .rec-page a.copy-val-t { padding: 4px 0; margin: -4px 0; min-width: var(--hit-touch); }
+}

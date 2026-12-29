@@ -130,14 +130,14 @@ export function 能回主题(me: 谁, t: 主题行, p: 主题项目, org: 组织
 
 /**
  * 关闭（Q7）：系统管理员；发起人（他还能对这个项目发主题，或他自己接手成了负责人——自己点评过的项目自己回不如直接关）；
- * 发起人停用 / 没了业务角色时，项目负责人也能关（发起人不在了负责人能关）。冻结了、关了、删了的不能关。
+ * 发起人停用 / 没了业务角色 / 已经看不到这个项目（换了带教教练，T-1609）时，项目负责人也能关（发起人不在了负责人能关）。冻结了、关了、删了的不能关。
  * 进公海自动关（进公海自动关），v1 不做超时提醒
  */
-export function 能关主题(me: 谁, t: 主题行, p: 主题项目, org: 组织 | null): boolean {
+export function 能关主题(me: 谁, t: 主题行, p: 主题项目, org: 组织 | null, 发起人看不到这个项目 = false): boolean {
   if (!org || t.deletedAt || t.status === "已关闭" || 冻结了(p)) return false;
   if (是系统管理员(me, org)) return true;
   if (t.authorId === me.id) return p.ownerId === me.id || 发起身份of(me, p, org) !== null;
-  return 发起人不在了负责人能关 && p.ownerId === me.id && 没设业务角色(org, t.authorId);
+  return 发起人不在了负责人能关 && p.ownerId === me.id && (没设业务角色(org, t.authorId) || 发起人看不到这个项目);
 }
 
 /** Q8：软删只有系统管理员；冻结了照样能删。第一版只打记号（主题进回收站 = false） */

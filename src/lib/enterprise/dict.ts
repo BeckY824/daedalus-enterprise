@@ -24,7 +24,7 @@ import { 方式对类型, 补的方式 } from "@/lib/follow-method";
 import { 默认已签收, 默认运输中 } from "@/lib/project/proj-fields";
 import { 是状态类 } from "./status-dict";
 import { 状态类改项, 加项挡 } from "./status-dict-write";
-import { 是锁死字典, 锁死加项话, 锁死停用话 } from "./dict-lock";
+import { 按名认的项话, 是锁死字典, 锁死加项话, 锁死停用话 } from "./dict-lock";
 
 export * from "./dict-kinds";
 export * from "./assign-use";
@@ -583,7 +583,7 @@ export async function 改字典项(me: { id: string; role: string }, id: string,
   if (patch.name !== undefined) {
     const n = 规整名(patch.name);
     if (typeof n !== "string") return { ok: false, ...n };
-    if (r.kind === "recycle" && 是保留回收原因(n)) return { ok: false, error: 保留回收原因话 };
+    if (r.kind === "recycle" && 是保留回收原因(n)) return { ok: false, error: 保留回收原因话 }; const 认名 = n !== r.name ? 按名认的项话(r.kind, r.name) : null; if (认名) return { ok: false, error: 认名 };
     if (n !== r.name && (await prisma.entDictItem.findUnique({ where: { kind_name: { kind: r.kind, name: n } } }))) {
       return { ok: false, error: `已经有「${n}」了` };
     }

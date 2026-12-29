@@ -145,7 +145,7 @@ describe("三、首款到账", () => {
     await 推首款(p.id); await 推首款(p.id); await 等通知推完();
     const 通知 = await prisma.entNotice.findMany({ where: { userId: 财务.id } });
     expect(通知.length).toBe(1);
-    expect(通知[0].link).toBe(`/projects/${p.id}`);
+    expect(通知[0].link).toBe(`/projects/${p.id}?card=project-payments-fold#project-payments-fold`);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).node).toBe("首款到账");
     expect(回款id).toBeTruthy();
   });

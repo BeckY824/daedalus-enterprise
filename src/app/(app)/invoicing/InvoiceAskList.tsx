@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Input, Modal } from "antd";
 import DataList, { type 列 } from "@/components/DataList";
+import { 全列手机卡 } from "@/components/DataListCards";
 import { 金额 } from "@/lib/currency";
 import { fmtDateTime } from "@/lib/utils";
 import { LinkPending } from "@/components/NavProgress";
@@ -49,7 +50,7 @@ export default function InvoiceAskList({ 行 }: { 行: 待开行[] }) {
     { title: "申请人", dataIndex: "申请人", width: 90, render: 空 },
     { title: "提交时间", dataIndex: "createdAt", width: 140, render: (v: string) => fmtDateTime(v) },
     ...(看 ? [] : [{
-      title: "操作", key: "操作", fixed: "right" as const, width: 150, render: (_: unknown, r: 待开行) => (
+      title: "操作", key: "act", fixed: "right" as const, width: 150, render: (_: unknown, r: 待开行) => (
         <>
           <Link href={`/projects/${r.projectId}?askId=${r.id}`}>录发票<LinkPending /></Link>
           <Button type="link" size="small" onClick={() => { 关(); set退(r); }}>退回</Button>
@@ -63,6 +64,7 @@ export default function InvoiceAskList({ 行 }: { 行: 待开行[] }) {
       {行.length === 0 ? <div className="muted">现在没有等着开的票。负责人在项目页提了开票申请，会列在这里。</div> : (
         <DataList<待开行>
           页="invoice-asks" 列={列们} 行={本页} 空库={false} 空态={{ title: "现在没有等着开的票", hint: "销售提交开票申请后会出现在这里。", demo: false }} 单行={false}
+          手机卡={全列手机卡(列们, { 名: "项目", 空不画: true })}
           分页={行.length > 10 ? { 当前页: 页, 每页: 10, 总数: 行.length, 翻页: set页 } : false}
         />
       )}

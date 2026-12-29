@@ -48,7 +48,7 @@ describe("待分配占位的订单：分到人补发一次，换负责人不重�
     await raw.$transaction((tx) => 转项目(tx, { id }, 丙, 乙));
     const 们 = await 提醒们(id);
     expect(们).toHaveLength(1);
-    expect(们[0]).toMatchObject({ userId: 丙, link: `/projects/${id}`, feishuStatus: "没推" });
+    expect(们[0]).toMatchObject({ userId: 丙, link: `/projects/${id}?card=project-commission-fold#project-commission-fold`, feishuStatus: "没推" });
     expect(们[0].title).toContain("还没填底价，请补上");
     expect(们[0].title).not.toContain("已进订单");
     await raw.$transaction((tx) => 转项目(tx, { id }, 丁, 丙));

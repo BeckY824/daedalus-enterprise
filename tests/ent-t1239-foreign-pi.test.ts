@@ -112,7 +112,7 @@ describe("入口：只提醒（默认设置；财务板块开着才有这一档�
   it("内贸提醒里有「已开票」，外贸单看板、点结清、给财务的通知都没有这句", async () => {
     await 开(true); await 设("提醒");
     const 内 = await 项目("内贸", 销售), 外 = await 项目("外贸", 销售);
-    const 通知 = async (id: string) => JSON.stringify(await prisma.entNotice.findMany({ where: { link: `/projects/${id}` }, select: { title: true } }));
+    const 通知 = async (id: string) => JSON.stringify(await prisma.entNotice.findMany({ where: { link: { startsWith: `/projects/${id}` } }, select: { title: true } }));
     expect(JSON.stringify(await 以(销售, () => 看板推进预检(内.id, 去 as never)))).toContain("已开票");
     expect(JSON.stringify(await 以(销售, () => 看板推进预检(外.id, 去 as never)))).not.toContain("已开票");
     expect(await 以(销售, () => 改节点(销售, 内.id, 去))).toMatchObject({ ok: true });

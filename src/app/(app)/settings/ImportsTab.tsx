@@ -26,7 +26,7 @@ const 最多批 = 1000;
  * 撤销的分寸和那一屏完全一致（同一个 server action）：
  * 新建的删掉、补上的还原，**导入之后被人动过的那几位留着并说清是哪几位**。
  */
-export default function ImportsTab() {
+export default function ImportsTab({ 上面还有 }: { /** 同一页上面还有一张企业版批次表：空着时说清那边导的不在这里（T-1552） */ 上面还有?: boolean }) {
   // 撤销没成的原因写在这一页签底部的就地小条（原型 g.notice，不弹顶部提示）；撤完的结果框留着（要读没动的是哪几位）
   const { modal } = App.useApp();
   const [问后果, 后果框] = useConsequence();
@@ -100,7 +100,7 @@ export default function ImportsTab() {
               </Button>
             </span>
           ) : 搜词 ? "没有匹配的批次" : (
-            "还没有导入过"
+            上面还有 ? "还没有从客户列表导入过。在上面导入的，记录和撤回也在上面那张表里" : "还没有导入过"
           ),
         }}
         /*
@@ -130,6 +130,7 @@ export default function ImportsTab() {
               <Typography.Text type="secondary" style={{ fontSize: 13 }}>
                 新建 {r.created} 条{r.updated ? `，补空 ${r.updated} 条` : ""}
                 {r.recordedRows > r.created + r.updated && <div>计数未完成，已记录 {r.recordedRows} 条写入，可撤销</div>}
+                {r.没导完 && <div>没导完。如果没人正在导，先撤销这一批，再把整张表重新导一次</div>}
               </Typography.Text>
             ),
           },
@@ -152,7 +153,7 @@ export default function ImportsTab() {
                       { 标: "会删掉", 级: "危", 话: r.recordedRows > r.created + r.updated
                         ? `这批计数未完成，将按 ${r.recordedRows} 条写入记录删除新建${叫法.customer}、还原补空字段`
                         : `这一批新建的 ${r.created} 位${叫法.customer}${r.updated ? `、还原 ${r.updated} 位补过空的` : ""}` },
-                      { 标: "不动", 话: "导入之后改过档案、记过跟进的那几位会留着" },
+                      { 标: "不动", 话: "导入之后改过档案、记过跟进、建了项目的那几位会留着" },
                     ],
                     是: "撤销", 否: "不了", 做: () => 撤(r),
                   })}>撤销</Button>

@@ -25,6 +25,7 @@ export default function TaskRow({ 标题, 客户, 方式, 时间, 逾期, 完成
   testid?: string;
 }) {
   const 字 = typeof 标题 === "string" ? 标题 : undefined;
+  // 标题和下面的客户名去同一处（T-1558：手机上点标题没反应，名字那行又太矮）；键盘只停一次，停在客户名上
   return (
     <li className="kit-row" data-testid={testid} data-state={state || undefined} data-over={逾期 || undefined}>
       {完成 ? (
@@ -38,7 +39,7 @@ export default function TaskRow({ 标题, 客户, 方式, 时间, 逾期, 完成
       ) : null}
       <div className="kit-row-main">
         <span className="kit-row-top">
-          <Tooltip title={字} mouseEnterDelay={0.6}><span className="kit-row-title">{标题}</span></Tooltip>
+          <Tooltip title={字} mouseEnterDelay={0.6}><span className="kit-row-title">{字 && 客户 ? <Link href={客户.href} onClick={客户.点} prefetch={false} tabIndex={-1} className="kit-row-go">{字}<LinkPending /></Link> : 标题}</span></Tooltip>
           {时间 && <time className="kit-row-when" title={时间.全}>{时间.短}</time>}
           {动作 && <span className="kit-row-act">{动作}</span>}
         </span>

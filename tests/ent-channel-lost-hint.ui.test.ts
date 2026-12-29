@@ -38,7 +38,7 @@ beforeAll(async () => {
     const 行=(id,name,全,全流,月,月流)=>({id,name,phone:null,remark:null,active:true,attr:'公域引流',platform:name,mainId:'m1',strategies:[],endDate:null,createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'u2',channelOwnerName:'小李',
       统计:统(全,全流),期统计:{本月:统(月,月流),本季:统(全,全流)}});
     const rows=[行('a',长名+'|账号一',41,12,7,3),行('b','账号二',0,1,0,0),行('c','短名',5,0,2,0)];
-    const 空期={线索:0,已流失:0,关联线索:0,已转:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0};
+    const 空期={线索:0,已流失:0,关联线索:0,已转:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0,起有效转商机:0};
     const 底数={本月:Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r.期统计.本月.关联项目,已流失:r.期统计.本月.已流失,关联线索:r.期统计.本月.关联线索}])),本季:Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r.统计.关联项目,已流失:r.统计.已流失,关联线索:r.统计.关联线索}])),全部:Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r.统计.关联项目,已流失:r.统计.已流失,关联线索:r.统计.关联线索}]))};
     const 关=location.hash==='#nolost';
     const 用=关?rows.map((r)=>({...r,统计:{...r.统计,已流失:0},期统计:{本月:{...r.期统计.本月,已流失:0},本季:{...r.期统计.本季,已流失:0}}})):rows;

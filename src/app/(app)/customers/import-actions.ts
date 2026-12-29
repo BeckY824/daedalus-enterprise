@@ -1,5 +1,5 @@
 "use server";
-import { parseSignDate } from "@/lib/schedule-date"; import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { parseSignDate } from "@/lib/schedule-date";
 import { 外贸导入字段 } from "@/lib/import/fields";
 import { 写外贸档案 } from "@/lib/customer-extra-db";
 import { 按阿里找, 按微信找, 按邮箱找, 同阿里条件, 同微信条件, 同邮箱条件, 邮箱认人表 } from "@/lib/email-dedupe";
@@ -33,6 +33,7 @@ import { requireUser } from "@/lib/auth";
 import { 导入挡话 } from "@/lib/enterprise/import-perm";
 import { 只看某人话 } from "@/lib/enterprise/permissions";
 import { 可撤批数, 太早撤销话, type 批次 } from "./import-batch";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 可选渠道条件, 能落的主渠道入口, 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是历史渠道 } from "@/lib/enterprise/channel-main-core";
@@ -44,18 +45,15 @@ import { 唯一负责人 } from "@/lib/owners"; import { 导入新建被拦话 }
 import { 字段表, type 字段名 } from "@/lib/import/fields";
 import { 摊开, 并重复行, 添行, type 排布 } from "@/lib/import/plan";
 import { 认人表, 分机留存起, 同号条件, 这一批同号的 } from "@/lib/phone-dedupe"; import { 提醒撞上的负责人 } from "@/lib/enterprise-import/tell-owner";
-import { 查完再写 } from "@/lib/check-then-write";
+import { 查完再写 } from "@/lib/check-then-write"; import { 撤这一批, 读批次, 导入联系人键, 导入联系人写后键, 同号备注行, 写前键, 档案前缀, 补空字段名单, type 撤批结果 } from "@/lib/import/undo-batch";
 import { 收块, 取暂存, type 一块 } from "@/lib/import/staging";
 import { 名键, 公司名键, 归档号键, 撞已有客户 } from "@/lib/enterprise-import/clean";
 import { 读导入查重索引, 读回收站号键, 撞几家话, 只在回收站, type 导入查重索引 } from "@/lib/enterprise-import/dedup";
 import { 带客户编号 } from "@/lib/customer-no"; import { 导入打码名话 } from "@/lib/enterprise/name-restore";
-import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 全公司查号, 记号码 } from "@/lib/enterprise/contact-dedupe";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 去联系人名渠道词, 原名备注 } from "@/lib/enterprise-import/contact-name";
-import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";
 import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link"; import { 判导入行, 名称待核结果, type 待核行 } from "@/lib/enterprise-import/name-list";
 import { 邮箱那一批, 微信那一批, 阿里那一批 } from "./import-rows";
@@ -147,8 +145,6 @@ export type 导入方案 = Omit<排布, "字段表"> & {
 /** 暂存没了（进程重启、放太久）：抽屉看到 重送 会把表重新送一遍再试，人感觉不到 */
 const 暂存过期 = { ok: false as const, error: "这份表要重新交给软件一次", 重送: true as const };
 
-/** ImportRow.kind：撞号记的那条备注，before 里存 followUpId，撤销时删掉 */
-const 同号备注行 = "same-number";
 
 /** 把暂存号换回整张表。没给暂存号就原样（测试、小表老调用） */
 function 补全(方案: 导入方案, userId: string): 导入方案 | null {
@@ -171,14 +167,8 @@ export async function 暂存导入表(号: string, 块: 一块, 头?: { 表头: 
   return r.ok || r.error !== "暂存过期" ? r : { ok: false, error: 暂存过期.error };
 }
 
-/** ImportRow.before 里记「补之前的 updatedAt」用的键。带 @ 的不是字段，撤销时不写回去（2026-10-04 J-052） */
-const 写前键 = "@写前";
 
-/** 补空时外贸档案那几格在 before 里的键前缀（撤销认它） */
-const 档案前缀 = "extra.";
 
-/** 「只补空字段」能碰的那几格。**故意不含推荐链和状态**，理由见文件头第 3 条。备注另有一条「添在后面」，见 执行导入 */
-const 补空字段名单 = ["school", "grade", "major", "expectedSignAt", "remark"] as const;
 
 /**
  * 查重 = 企业版查重索引（M-导入-29）：给了就照 #207 归档导入的次序——先一行一行和已有客户比（撞了的记在 撞已有 上、不参与合并），
@@ -652,20 +642,6 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
   return { 新建, 补空, 跳过, 进不了, 回收站里, 撞已有: 撞了, 没进, 名核 };
 }
 
-/** 企业版导入时一起建的主要联系人 id 记在 create 行的 before 里（11-19）。老批次、桌面端没有 */
-const 导入联系人键 = "导入联系人";
-/** 建好那一刻联系人的 updatedAt：撤销时比它，之后有人改过这位联系人就不当「导入建的、没动过」 */
-const 导入联系人写后键 = "导入联系人写后";
-function 导入建的联系人(before: string | null): { id: string; 写后: string } | null {
-  try {
-    const o = JSON.parse(before ?? "{}") as Record<string, unknown>;
-    const [id, 写后] = [o[导入联系人键], o[导入联系人写后键]];
-    return typeof id === "string" && typeof 写后 === "string" ? { id, 写后 } : null;
-  } catch {
-    return null;
-  }
-}
-
 async function 记一笔(me: Awaited<ReturnType<typeof requireUser>>, 客户叫法: string, batchId: string, fileName: string, n: Omit<几条, "回收站里" | "撞已有" | "没进" | "名核"> & { 回收站里?: number }) {
   await recordAudit({
     user: me,
@@ -816,6 +792,9 @@ export async function 最近批次(take = 10): Promise<批次[]> {
     ...批次清单(范围), take,
     include: { _count: { select: { rows: true } } },
   });
+  // 整张表写完才调 记一笔，所以没有完成日志 = 没导完（T-1596）。比库里最早一条操作记录还早的批次说不准（记录清过），不标
+  const 写完的 = new Set((await 看全部(() => 分段查(rows.map((r) => r.id), (段) => prisma.auditLog.findMany({ where: { action: "import", entity: "Customer", entityId: { in: 段 } }, select: { entityId: true } })))).map((x) => x.entityId));
+  const 最早 = await 看全部(() => prisma.auditLog.findFirst({ orderBy: { at: "asc" }, select: { at: true } }));
   return rows.map((r) => ({
     id: r.id,
     at: r.at.toISOString(),
@@ -825,18 +804,13 @@ export async function 最近批次(take = 10): Promise<批次[]> {
     updated: r.updated,
     recordedRows: r._count.rows,
     revertedAt: r.revertedAt?.toISOString() ?? null,
+    没导完: !r.revertedAt && !写完的.has(r.id) && !!最早 && r.at >= 最早.at,
     能撤: !范围 || 范围.撤.includes(r.userId),
     ...(挡 ? { 撤挡话: 挡 } : {}),
   }));
 }
 
-export type 撤销结果 =
-  | { ok: true; 删掉: number; 还原: number; 没动: { name: string; 原因: string }[] }
-  | { ok: false; error: string };
-
-function 读批次(batchId: string) {
-  return prisma.importBatch.findUnique({ where: { id: batchId }, include: { rows: true } });
-}
+export type 撤销结果 = 撤批结果;
 
 /**
  * 撤销一整批。
@@ -875,160 +849,11 @@ export async function 撤销批次(batchId: string): Promise<撤销结果> {
   const 占到 = await prisma.importBatch.updateMany({ where: { id: batchId, revertedAt: null }, data: { revertedAt: new Date() } });
   if (占到.count === 0) return { ok: false, error: "这一批已经撤销过了" };
   try {
-    return await 撤这一批(batch, me, b.customer);
+    const r = await 撤这一批(batch, me, b.customer);
+    if (!r.ok) await prisma.importBatch.updateMany({ where: { id: batchId }, data: { revertedAt: null } }); // 撤到一半停了，留着能接着撤
+    return r;
   } catch (e) {
     await prisma.importBatch.updateMany({ where: { id: batchId }, data: { revertedAt: null } });
     throw e;
   }
-}
-
-async function 撤这一批(
-  batch: NonNullable<Awaited<ReturnType<typeof 读批次>>>,
-  me: Awaited<ReturnType<typeof requireUser>>,
-  客户叫法: string,
-): Promise<撤销结果> {
-  const batchId = batch.id;
-  let 删掉 = 0;
-  let 还原 = 0;
-  const 没动: { name: string; 原因: string }[] = [];
-
-  /*
-    一批 500 行地查、能删的一批一起删（2026-10-06 大库实测：2 万位客户的库里一行一行查、一行一行删，
-    撤销 1 万行导入要 1～2 分钟，人以为卡死了）。判断规则一条没变，只是不再每一行单独跑一串查询
-  */
-  const 选 = {
-    id: true,
-    name: true,
-    // 客户名称选填（11-19）：没名的撤销说明里按简称 / 客户编号叫
-    shortName: true,
-    customerNo: true,
-    pool: { select: { customerId: true } },
-    updatedAt: true,
-    // 不写 _count：Prisma 会把跟进等整张表分组数一遍（T-0994）。各取一行按编号走索引，只为认有没有；联系人看下面取的两行
-    followUps: { select: { id: true }, take: 1 },
-    contracts: { select: { id: true }, take: 1 },
-    tasks: { select: { id: true }, take: 1 },
-    plans: { select: { id: true }, take: 1 },
-    projects: { where: { processNotes: { some: {} } }, select: { id: true }, take: 1 }, // 记过项目进程也算有人跟过：删客户会连带删项目
-    // 企业版导入时一起建的主要联系人（11-19）：撤销时核对名下联系人是不是恰好就是它、没改过
-    contacts: { select: { id: true, updatedAt: true }, take: 2 },
-    /*
-      被别人当推荐人、或是别人的业绩归属对象：删掉他，下游那几位的推荐人和归属会被外键悄悄置空。
-      手工删客户（deleteCustomers）早就拦了这种，撤销导入原来漏了（2026-10-01 排查 A7）
-    */
-    referrals: { select: { id: true, name: true, shortName: true, customerNo: true, pool: { select: { customerId: true } } }, take: 3 },
-    attributedCustomers: { select: { id: true, name: true, shortName: true, customerNo: true, pool: { select: { customerId: true } } }, take: 3 },
-  } as const;
-  for (let 起 = 0; 起 < batch.rows.length; 起 += 500) {
-    const 这批 = batch.rows.slice(起, 起 + 500);
-    const 客户们 = new Map((await prisma.customer.findMany({ where: { id: { in: 这批.map((r) => r.customerId) } }, select: 选 })).map((c) => [c.id, c]));
-    const 要删: string[] = [];
-    for (const row of 这批) {
-      const c = 客户们.get(row.customerId) ?? null;
-      // 已经被删了：撤销的目的达到了，不算「没动」
-      if (!c) continue;
-
-      if (row.kind === 同号备注行) {
-        const { followUpId } = JSON.parse(row.before ?? "{}") as { followUpId?: string };
-        if (followUpId) await prisma.followUp.deleteMany({ where: { id: followUpId } });
-        continue;
-      }
-
-      // 导入时一起建的主要联系人（企业版「联系人」列）不算挂件：撤销连客户一起删
-      // 名下联系人恰好只有导入建的那一位、而且没人改过，才不算挂件（审查 11-19：只看个数会放过「删了导入那位、另加了一位」）
-      const 带的联系人 = row.kind === "create" ? 导入建的联系人(row.before) : null;
-      const 只有导入那位 = !!带的联系人 && c.contacts.length === 1 && c.contacts[0].id === 带的联系人.id && c.contacts[0].updatedAt.toISOString() === 带的联系人.写后;
-      const 有挂件 = [c.followUps, c.contracts, c.tasks, c.plans, c.projects].some((x) => x.length) || c.contacts.length > (只有导入那位 ? 1 : 0);
-      const 打 = await 名字打码器(); const 叫这位 = (x: { id: string; name: string | null; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null }) => 打.名(公海名打码(客户显名(x), !!x.pool), x.id);
-      const 下游 = [...new Set([...c.referrals, ...c.attributedCustomers].map((x) => 叫这位(x)))];
-      /*
-        有 writtenAt 就精确比：写完那一刻的 updatedAt 和现在的不一样，就是之后有人改过。
-        老批次没有，照旧按批次时刻 + 2 秒（毫秒级的相等不能当「改过」：建完马上写 ImportRow，只差几毫秒）
-      */
-      const 被改过 = row.writtenAt
-        ? c.updatedAt.getTime() !== row.writtenAt.getTime()
-        : c.updatedAt.getTime() - batch.at.getTime() > 2000;
-
-      if (row.kind === "create") {
-        if (下游.length) {
-          没动.push({ name: 叫这位(c), 原因: `他是${下游.join("、")}的推荐人或业绩归属，删了他们的归属会断` });
-          continue;
-        }
-        if (有挂件) {
-          没动.push({ name: 叫这位(c), 原因: "名下已经有跟进记录或商机了" });
-          continue;
-        }
-        if (被改过) {
-          没动.push({ name: 叫这位(c), 原因: "导入之后又改过他的档案" });
-          continue;
-        }
-        // 名下项目有已确认的回款（删客户连带删项目）：不删、留下并写明（金额第二刀；关着开关查不到行 = 照旧）
-        const 挡 = await 不能彻底删话(prisma as never, "客户", [c.id]);
-        if (挡) {
-          没动.push({ name: 叫这位(c), 原因: 挡 });
-          continue;
-        }
-        // 这一批末尾一起删；查完到删之间被手工删了也算撤到了（deleteMany 不抛）
-        要删.push(c.id);
-        continue;
-      }
-
-      // update：把当时补进去的那几格还原成原来的样子（按定义全是空）
-      if (被改过) {
-        没动.push({ name: 叫这位(c), 原因: "导入之后又改过他的档案" });
-        continue;
-      }
-      let before: Record<string, unknown> = {};
-      try {
-        before = JSON.parse(row.before ?? "{}") as Record<string, unknown>;
-      } catch {
-        没动.push({ name: 叫这位(c), 原因: "这条的原值读不出来了" });
-        continue;
-      }
-      const data: Record<string, unknown> = {};
-      const 档案还原: Record<string, null> = {};
-      for (const [k, v] of Object.entries(before)) {
-        // 外贸档案补过的格子（2026-10-05）：补之前按定义是空的，还原成空
-        if (k.startsWith(档案前缀) && (外贸导入字段 as readonly string[]).includes(k.slice(档案前缀.length))) {
-          档案还原[k.slice(档案前缀.length)] = null;
-          continue;
-        }
-        // 只写回补空能碰的那几格：before 里还记着 写前键 这类不是字段的东西
-        if (!(补空字段名单 as readonly string[]).includes(k) && k !== "expectedSignOn") continue;
-        data[k] = k === "expectedSignAt" && v ? new Date(v as string) : (v ?? null);
-      }
-      if ("expectedSignAt" in data && !("expectedSignOn" in data)) data.expectedSignOn = null;
-      if (Object.keys(档案还原).length) await 写外贸档案(prisma, c.id, 档案还原, false);
-      if (Object.keys(data).length > 0) {
-        const 撤后 = await prisma.customer.update({ where: { id: c.id }, data, select: { updatedAt: true } });
-        /*
-          倒着撤（先 A 建、再 B 补，撤 B 再撤 A）：撤 B 这一写改了 updatedAt，A 那条的 writtenAt 就对不上了，
-          撤 A 时甲被当成「导入后改过」留下（2026-10-04 J-052）。
-          B 补之前的那一刻若正是另一批（还没撤的）写完的那一刻，说明 A 和 B 之间没人动过他——撤完 B 他回到了 A 写完的样子，
-          把那条的指纹挪到现在。A、B 之间有人手改过的，写前对不上任何一批，什么都不挪，照旧算改过
-        */
-        const 写前 = typeof before[写前键] === "string" ? new Date(before[写前键] as string) : null;
-        if (写前 && !isNaN(写前.getTime())) {
-          await prisma.importRow.updateMany({
-            where: { customerId: c.id, writtenAt: 写前, batchId: { not: batchId }, batch: { is: { revertedAt: null } } },
-            data: { writtenAt: 撤后.updatedAt },
-          });
-        }
-      }
-      还原++;
-    }
-    if (要删.length) 删掉 += (await prisma.customer.deleteMany({ where: { id: { in: 要删 } } })).count;
-  }
-
-  await recordAudit({
-    user: me,
-    action: "import-revert",
-    entity: "Customer",
-    entityId: batchId,
-    summary: `撤销「${batch.fileName}」那一批导入：删掉 ${删掉} 位${客户叫法}，还原 ${还原} 条${没动.length ? `，${没动.length} 条因为导入后被动过而保留` : ""}`,
-    detail: { batchId, 删掉, 还原, 没动 },
-  });
-  revalidatePath("/customers");
-  revalidatePath("/dashboard");
-  return { ok: true, 删掉, 还原, 没动 };
 }

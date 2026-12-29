@@ -10,7 +10,8 @@ import { 给人看的错 } from "@/lib/action-error";
 import { 没说原因 } from "@/lib/confirm-result";
 import { 金额 } from "@/lib/currency";
 import type { 退款卡数据, 退款条 } from "@/lib/project/finance-board/refund-card";
-import { 退款卡落点 } from "@/lib/project/proof-card";
+import { 发票卡落点, 退款卡落点 } from "@/lib/project/proof-card";
+import { 定位到模块 } from "../locate-block";
 import { useLinkFocus, 指着 } from "@/lib/link-focus";
 import RefundForm from "./RefundForm";
 import { 付足话 } from "./contract-paid-words";
@@ -79,9 +80,9 @@ export default function RefundCard({ projectId, 数据 }: { projectId: string; �
 
   const 单行 = (r: 退款条) => (
     <div key={r.id} className="rf-item" data-testid="refund-item">
-      <div className="rf-line">{金额(r.amount, r.currency)} · {r.kind} · {状态话[r.status] ?? r.status}</div>
+      <div className="rf-line">{金额(r.amount, r.currency)} · {r.kind} · {r.status === "已撤回" && r.returnReason ? "已作废" : 状态话[r.status] ?? r.status}</div>
       <div className="rf-line muted" data-tip={r.reason ?? undefined}>{r.到账日 ? `${r.到账日} 到账 · ` : ""}{r.reason || "—"}</div>
-      {r.returnReason && (r.status === "已退回" || r.status === "已撤回") && <div className="rf-line muted" data-tip={r.returnReason}>{r.status === "已退回" ? "退回原因" : "原因"}：{r.returnReason}</div>}
+      {r.returnReason && (r.status === "已退回" || r.status === "已撤回") && <div className="rf-line muted" data-tip={r.returnReason}>{r.status === "已退回" ? "退回原因" : "作废原因"}：{r.returnReason}</div>}
       {框 && "id" in 框 && 框.id === r.id ? (
         <div className="fin-ask-form" data-testid="refund-form">
           {稿.提示}
@@ -111,6 +112,12 @@ export default function RefundCard({ projectId, 数据 }: { projectId: string; �
       {取消 && (
         <div className="rf-item" data-testid="refund-cancel">
           <div className="rf-line">{取消.已核 ? `${取消.丢单 ? "项目已丢单" : "订单已取消"} · ${取消.留下 == null ? "没约定留下金额" : 取消.留下 === 0 ? "约定一分不留" : `留下 ${金额(取消.留下, 取消.币)}`}` : 取消.丢单 ? "项目已丢单 · 待核" : "待核取消"}</div>
+          {取消.票 && (
+            <div data-testid="refund-cancel-invoice">
+              有 {取消.票.张} 张发票没作废，金额超过留下的钱，请财务作废或开红字
+              {取消.票.能去 && <Button type="link" size="small" className="pi-jump" aria-label="去发票卡" onClick={() => 定位到模块(发票卡落点)}>发票卡</Button>}
+            </div>
+          )}
           {框?.类 === "取消" ? (
             <div className="fin-ask-form" data-testid="refund-form">
               {稿.提示}

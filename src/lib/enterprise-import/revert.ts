@@ -44,6 +44,7 @@ import { 公海名打码 } from "../enterprise/phone-mask";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 补待补的, 导入沟通挂潜客培育, 待收沟通补建, 收回沟通补建, 改记挂到, 客户在公海 } from "./nurture-rows";
 import { 培育留下话, 培育低价留下话, 沟通培育留下话, 沟通培育低价留下话, 沟通恢复客户在公海话, 带走对不上话, 沟通没对上项目话 } from "./left-text";
+import { 渠道被改过 } from "./channel-owner";
 export { 培育留下话, 培育低价留下话, 沟通培育留下话, 沟通培育低价留下话, 带走对不上话 };
 import { 要挂项目的类型 } from "../project/follow-needs-project-text";
 import { 企业版字典, 本套名 } from "../project/stage-dict";
@@ -56,6 +57,8 @@ import { 项目单 } from "../enterprise/project-merge-guard";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 建回挂靠 } from "../enterprise/contact-main-link";
 import { 一致吗, 项目会退回, 转不动 } from "./revert-followup-back";
+import { 联系人补过 } from "./revert-contact";
+import { 别处补过 } from "./revert-attached";
 import { 段占用, 恢复拦号, 恢复补的子表号, type 号查 } from "./revert-taken";
 
 type Tx = Prisma.TransactionClient;
@@ -97,7 +100,7 @@ const 有一行 = { select: { id: true }, take: 1 } as const;
  * 这一批新建的这条还能不能删：名下挂着别的记录、导入不碰的格子被人填过 → 不能，返回原因。
  * 这一批自己建的子记录这时已经先退掉了（倒着退），还挂着的就是外面的、或留下没撤的
  */
-async function 还挂着(tx: Tx, e: 实体, id: string, 自己的对照: string | null, 写过: 值表, 批次Id: string): Promise<string | null> {
+async function 还挂着(tx: Tx, e: 实体, id: string, 自己的对照: string | null, 写过: 值表, 批次Id: string, 原: 值表 = {}): Promise<string | null> {
   const 别的对照 = await tx.entExternalRef.count({ where: { entity: e, targetId: id, ...(自己的对照 ? { id: { not: 自己的对照 } } : {}) } });
   if (别的对照) return "原系统还有别的记录连着它（同号并入，或之后的同步连上的），先撤回那几条";
 
@@ -135,22 +138,21 @@ async function 还挂着(tx: Tx, e: 实体, id: string, 自己的对照: string 
     if ([c.contacts, c.followUps, c.tasks, c.plans, c.opportunities, c.contracts, c.projects].some((x) => x.length)) return "名下已经有这一批以外的跟进、联系人、商机、任务或合同";
     if (c.lead) return "有线索转成了这位客户";
     if (c.claim) return "有人从公海领过他";
-    // 导入时照来源挂上的渠道（渠道直接推荐：渠道 = 业绩归属渠道，负责人跟着渠道）不算人补的
-    const 自己挂的渠道 = !!c.channelId && 写过.channelId === c.channelId && c.attributionChannelId === c.channelId;
+    // 导入时照来源挂上的渠道（渠道直接推荐：渠道 = 业绩归属渠道，负责人跟着渠道）不算人补的；后来改过归属渠道 / 渠道负责人的算
+    const 自己挂的渠道 = !!c.channelId && 写过.channelId === c.channelId;
+    for (const 话 of 自己挂的渠道 ? [await 渠道被改过(tx, id, c.channelId!, 原)] : []) if (话) return 话;
     const 渠道那几格 = 自己挂的渠道 ? [] : [c.channelId, c.channelOwnerId, c.attributionChannelId];
-    const 填过 =
-      [c.school, c.grade, c.major, ...渠道那几格, c.referrerCustomerId, c.attributionCustomerId, c.expectedSignAt, c.expectedSignOn].some(
-        (v) => v !== null,
-      ) || c.decisionStatus !== "了解中";
-    return 填过 ? "导入之后又补过档案（院校、渠道、推荐人、决策状态等）" : null;
+    const 填过 = [c.school, c.grade, c.major, ...渠道那几格, c.referrerCustomerId, c.attributionCustomerId, c.expectedSignAt, c.expectedSignOn].some((v) => v !== null)
+      || c.decisionStatus !== "了解中";
+    return 填过 ? "导入之后又补过档案（院校、渠道、推荐人、决策状态等）" : 别处补过(tx, "customer", id);
   }
   if (e === "lead") {
     const l = await tx.lead.findUnique({ where: { id }, select: { customerId: true, convertedAt: true } });
-    return l && (l.customerId || l.convertedAt) ? "这条线索已经转成客户了" : null;
+    return l && (l.customerId || l.convertedAt) ? "这条线索已经转成客户了" : 别处补过(tx, "lead", id);
   }
   if (e === "contact") {
     const c = await tx.contact.findUnique({ where: { id }, select: { followUps: 有一行, projects: 有一行 } });
-    return c && (c.followUps.length || c.projects.length) ? "有这一批以外的跟进或项目挂在这位联系人上" : null;
+    return c && (c.followUps.length || c.projects.length ? "有这一批以外的跟进或项目挂在这位联系人上" : (await 联系人补过(tx, id, 写过, 批次Id)) ?? 别处补过(tx, "contact", id)); // 加过号、关联过项目、挂过别家（T-1600）
   }
   if (e === "opportunity") {
     const o = await tx.opportunity.findUnique({
@@ -184,7 +186,7 @@ async function 还挂着(tx: Tx, e: 实体, id: string, 自己的对照: string 
   const 自己挂的 = !!f.projectNode && 写过.projectId === f.projectNode.projectId;
   if (f.projectNode && !自己挂的) return "这条跟进挂到了项目的进程上";
   if (f.source) return "这条跟进有 AI 整理的原文";
-  return [f.duration, f.dueAt, f.dueOn, f.dueHasTime, f.participants, f.contactId].some((v) => v !== null) ? "导入之后又补过这条跟进（时长、提醒、联系人等）" : null;
+  return [f.duration, f.dueAt, f.dueOn, f.dueHasTime, f.participants, f.contactId].some((v) => v !== null) ? "导入之后又补过这条跟进（时长、提醒、联系人等）" : 别处补过(tx, "followup", id);
 }
 
 /** 删之前整条存下来：客户带外贸档案、录入人、公海那一格；商机带结单日期 */
@@ -338,7 +340,7 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
       return "无";
     }
     if (!(await 一致吗(tx, e, row.targetId, 现值, 写过))) throw new 不动("导入之后又改过");
-    const 拦 = await 还挂着(tx, e, row.targetId, 连着?.id ?? null, 写过, 批次Id);
+    const 拦 = await 还挂着(tx, e, row.targetId, 连着?.id ?? null, 写过, 批次Id, 解<值表>(row.before, {}));
     if (拦) throw new 不动(拦);
     await tx.entTrash.create({
       data: { batchId: 批次Id, entity: e, targetId: row.targetId, data: J(await 快照(tx, e, row.targetId)), ref: 连着 ? J(连着) : null, rowId: row.id },
@@ -389,6 +391,7 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
       for (const k of 合同格键们) delete 回[k];
       记键 = 键.filter((k) => !(合同格键们 as readonly string[]).includes(k));
     }
+    for (const 话 of e === "customer" && "channelId" in 回 && 现值.channelId ? [await 渠道被改过(tx, row.targetId, String(现值.channelId), 原)] : []) if (话) { delete 回.channelId; 记键 = 记键.filter((k) => k !== "channelId"); 这批.渠道留下 = 话; } // 三格整组留下
     这批.撤回导入 = true; // 1212A-70i：撤回是还原，改负责人不判跨业务线
     if (e === "followup") 这批.项目一起退 = (项目Id, 客户) => 项目会退回(tx, 源, 批次Id, 项目Id, 客户);
     await 改(tx, e, row.targetId, 回, 现值, new Date().toISOString(), 这批).catch(转不动);
@@ -600,6 +603,7 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
             if (批.撤掉培育) 加.培育撤 = (加.培育撤 ?? 0) + 批.撤掉培育;
             for (const { 名, 有低价 } of 批.留下培育 ?? []) 留.push({ 实体: "customer", 外部ID: row.externalId, 名称: 名, 原因: 有低价 ? 培育低价留下话 : 培育留下话 });
             if (批.合同没改回) 留.push({ 实体: "opportunity", 外部ID: row.externalId, 名称: await 名称(tx, "opportunity", row.targetId, 解(row.written, {})), 原因: `合同金额没改回：${批.合同没改回}` });
+            if (批.渠道留下) 留.push({ 实体: "customer", 外部ID: row.externalId, 名称: await 名称(tx, "customer", row.targetId, 解(row.written, {})), 原因: 批.渠道留下 });
             if (批.分配留下) 留.push({ 实体: "customer", 外部ID: row.externalId, 名称: await 名称(tx, "customer", row.targetId, 解(row.written, {})), 原因: 批.分配留下 });
           } catch (e) {
             if (!(e instanceof 不动)) throw e;

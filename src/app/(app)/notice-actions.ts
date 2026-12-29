@@ -11,7 +11,7 @@ import { recordAudit } from "@/lib/audit";
 import { setSetting } from "@/lib/settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 能力, 能力表 } from "@/lib/capability";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma"; import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 我的通知, 未读通知数, 铃铛最新时间, 标通知已读, 补标已读, 全部通知已读, 通知种类数, type 通知行 } from "@/lib/enterprise/notify";
@@ -86,7 +86,7 @@ const 每页 = 30;
 /** 「要处理」只判最近这么多条（不对几千条旧消息逐条判） */
 const 要办找几条 = 200;
 
-export async function 读消息页(问: { 看?: string; 页数?: number; 之后?: string } = {}): Promise<消息页数据> {
+export async function 读消息页(问: { 看?: string; 页数?: number; 之后?: string; /** 浏览器里记着的行：回「没了」里说哪些已经收回 */ 记着?: string[] } = {}): Promise<消息页数据> {
   const me = await requireUser();
   const 最近 = await 我的通知(me.id, 要办找几条, { 上限: 要办找几条 });
   const 近判 = await 判现况(me, 最近);
@@ -107,6 +107,10 @@ export async function 读消息页(问: { 看?: string; 页数?: number; 之后?
   const 旧判 = 旧.length ? await 判现况(me, 旧) : { 现况: {}, 补标: new Set<string>(), 没判成: undefined };
   const 装旧 = 旧.length ? (await 装通知(me, 旧)).map((r) => (旧判.补标.has(r.id) ? { ...r, read: true } : r)) : [];
   const 旧现况 = 静音不算要办(装旧, 旧判.现况);
+  // 撤销转让这类会把通知收回（删行）：浏览器记着的行里已经没有的要说出来，不然会当成「办完了」插回原位，点进去是空的（T-1621）
+  const 记着 = Array.isArray(问.记着) ? [...new Set(问.记着.filter((x) => typeof x === "string" && x.length <= 64))].slice(0, 1000) : [];
+  const 还在 = new Set((await 分段查(记着, (段) => prisma.entNotice.findMany({ where: { userId: me.id, id: { in: 段 } }, select: { id: true } }))).map((x) => x.id));
+  const 没了 = 记着.filter((x) => !还在.has(x));
   const 数 = await 通知种类数(me.id); // 补标之后再数，左栏的未读数才对得上
   const 按 = new Map([...装近, ...装旧].map((r) => [r.id, 通知显示(r)]));
   return {
@@ -116,12 +120,15 @@ export async function 读消息页(问: { 看?: string; 页数?: number; 之后?
     现况: { ...近现况, ...旧现况 },
     还有: 原行.length > 条,
     数,
+    ...(没了.length ? { 没了 } : {}),
     ...(近判.没判成 || 旧判.没判成 ? { 没判成: true as const } : {}),
   };
 }
 
 /** 消息页一次读的东西：当前这一类的一段列表、要处理的行、现况、各 kind 的总数和未读数 */
 export type 消息页数据 = { 看: 消息看; 行们: 通知行[]; 要办: 通知行[]; 现况: Record<string, 消息现况>; 还有: boolean; 数: { kind: string; 总: number; 未读: number }[];
+  /** 问的「记着」里已经收回（库里没有）的 */
+  没了?: string[];
   /** 现判抛错了：客户端留着原样，不写已处理、不收钮 */
   没判成?: true };
 

@@ -4,7 +4,7 @@
  *   批量删除 / 转让被服务端挡（权限）：原因写在框里、框不关，页面上没有任何「已删除 / 已转给」的成功说法；
  *   批量删除勾到别人的：不整批拦，框里写「跳过」谁，只把自己的交给服务端；
  *   转让三层合一：选人、一起转走的项目、生效（负责人本人 = 接手人确认后生效）、原因在一个框里；
- *   确认接手：不再弹确认，按钮原地变「✓ 已接手」；拒收仍要原地确认；
+ *   确认接手：不再弹确认，按钮原地变「✓ 已接手」；拒收开框写原因（T-1565）；
  *   1024 / 1280 / 1366 宽、超长客户名：框不撑出页面、确认键点得到。
  * 认元素用 role / 文字，不认 antd 内部类名。
  */
@@ -36,7 +36,7 @@ const 桩: Plugin = { name: "cust-list-confirm", setup(b) { 时间线动作桩(b
   stub(/^\.\.\/channels\/actions$/, `export const saveChannel=${空跑};`);
   stub(/^\.\/handover-actions$/, `
     const 记=(k)=>async(id)=>{(window.__调??=[]).push([k,id]);return window.__交接回??{ok:true,客户:3}};
-    export const 确认交接=记('确认'),拒收交接=记('拒收'),撤回交接=记('撤回'),改接手人=记('改');`);
+    export const 确认交接=记('确认'),拒收交接=async(id,因)=>{(window.__调??=[]).push(['拒收',id,因]);return window.__交接回??{ok:true,客户:0}},撤回交接=记('撤回'),改接手人=记('改');`);
   stub(/^(\.\/|\.\.\/)actions$/, `const f=${空跑};
     const 名='某某超长贸易进出口有限公司'.repeat(6);
     export const saveCustomer=f,checkDuplicate=async()=>null,推荐人候选=async()=>[],patchCustomer=f,bulkFollowStatus=f,撤销改负责人=f,saveChannel=f,供应商候选=async()=>[];
@@ -305,13 +305,14 @@ it("转让被服务端挡：原因写在框里，框不关，没有「已转给�
   } finally { await page.close(); }
 });
 
-it("确认接手：不再弹确认，按钮原地变「✓ 已接手」；拒收仍要原地确认，不确认不生效（1024 宽、超长名）", async () => {
+it("确认接手：不再弹确认，按钮原地变「✓ 已接手」；拒收先开框，取消不生效（1024 宽、超长名）", async () => {
   const { page, errors } = await 开(交接包, 1024, "button");
   try {
     await 点开交接面板(page);
     await page.getByRole("button", { name: /^拒\s?收$/ }).click();
     expect(await 调(page), "点一下拒收只是问，不生效").toEqual([]);
-    await page.getByRole("button", { name: /^取\s?消$/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /^取\s?消$/ }).click();
+    await expect.poll(() => page.getByRole("dialog").count()).toBe(0);
     expect(await 调(page)).toEqual([]);
     await page.getByRole("button", { name: /^确认接手$/ }).click();
     // 方案 C 横幅本身也是 role=status，认「已接手」那一格
@@ -323,6 +324,37 @@ it("确认接手：不再弹确认，按钮原地变「✓ 已接手」；拒收
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("T-1565 拒收写原因：空着、超长按钮灰；没办成框和字都留着；办成了带原因、框关上（1280 / 390）", async () => {
+  for (const w of [1280, 390]) {
+    const { page, errors } = await 开(交接包, w, "button");
+    try {
+      await 点开交接面板(page);
+      await page.getByRole("button", { name: /^拒\s?收$/ }).click();
+      const 框 = page.getByRole("dialog"), 钮 = 框.getByRole("button", { name: /拒\s?收$/ }), 字 = 框.getByLabel("拒绝原因");
+      await 字.waitFor();
+      expect(await 钮.isDisabled()).toBe(true);
+      await 钮.locator("xpath=..").hover();
+      await expect.poll(() => page.getByText("先写拒绝原因", { exact: true }).count()).toBeGreaterThan(0);
+      await 字.fill("   ");
+      expect(await 钮.isDisabled()).toBe(true);
+      await 字.fill("长".repeat(101));
+      expect(await 钮.isDisabled()).toBe(true);
+      expect(await 框.innerText()).toContain("超出 1 字");
+      await 字.fill(" 手上客户太多 ");
+      await page.evaluate(() => { Reflect.set(window, "__交接回", { ok: false, error: "没办成" }); });
+      await 钮.click();
+      await expect.poll(() => 框.getByRole("alert").innerText()).toBe("没办成");
+      expect(await 字.inputValue()).toBe(" 手上客户太多 ");
+      await page.evaluate(() => { Reflect.set(window, "__交接回", undefined); });
+      await 钮.click();
+      await expect.poll(() => page.getByRole("dialog").count()).toBe(0);
+      expect(await 调(page)).toEqual([["拒收", "h1", "手上客户太多"], ["拒收", "h1", "手上客户太多"]]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+}, 60_000);
 
 it("确认接手被挡：原因写在横幅里，按钮还在", async () => {
   const { page } = await 开(交接包, 1280, "button");
@@ -424,6 +456,9 @@ it("F-078 确认接手后落点：1 位写名字并链到客户页；多于 3 �
     expect(await page.getByRole("link", { name: /客户列表/ }).count(), "1 位不给列表入口").toBe(0);
     await page.evaluate(() => (window as unknown as { __重画: () => void }).__重画());
     await expect.poll(() => page.getByTestId("ho-landing").count()).toBe(1);
+    // 接下的那笔留着给人看，不再算进「等处理」（T-1547）
+    expect(await page.getByTestId("cu-handover-bar").innerText()).toContain("已接下 1 笔客户交接");
+    expect(await page.getByTestId("cu-handover-toggle").innerText()).not.toMatch(/处理|\(/);
     await page.getByRole("button", { name: "收起" }).click();
     await expect.poll(() => page.getByTestId("ho-landing").count()).toBe(0);
     expect(errors).toEqual([]);
