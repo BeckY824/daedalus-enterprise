@@ -100,12 +100,12 @@ function 全遮明细(s: string | null): string | null {
   try { return JSON.stringify(全遮(JSON.parse(s))); } catch { return 换数(s); }
 }
 
-/** 给人看操作日志的每个入口，取好行后都过这里。org 不传 = 真要遮时自己读 */
-export async function 遮日志底价<T extends 日志>(看的人: 谁, org: 组织 | null, 行们: T[]): Promise<T[]> {
-  const me = { ...看的人, role: 看的人.role ?? "" }; // 没有角色当什么都不是，照遮
-  if (一律看得到底价(me, org)) return 行们;
+/** 给人看操作日志的每个入口，取好行后都过这里（走 项目口）。org 不传 = 真要遮时自己读。一律遮 = 没装财务：不看是谁、不看开关，全遮 */
+export async function 遮日志底价<T extends 日志>(看的人: 谁, org: 组织 | null, 行们: T[], 一律遮 = false): Promise<T[]> {
+  const me = 一律遮 ? { id: "", role: "" } : { ...看的人, role: 看的人.role ?? "" }; // 没有角色当什么都不是，照遮
+  if (!一律遮 && 一律看得到底价(me, org)) return 行们;
   行们 = await 遮别人的提成(me, org, 行们);
-  if (!隐底价开着()) return 行们;
+  if (!一律遮 && !隐底价开着()) return 行们;
   const 带 = (r: 日志) => r.summary.startsWith(补汇率固定头) || 带底价.test(r.summary) || (!!r.detail && 带底价.test(r.detail));
   const 项目of = (r: 日志) => (r.entity === "Project" || r.entity === "EntCommission" ? r.entityId : null);
   const 中 = 行们.filter(带);
@@ -117,7 +117,7 @@ export async function 遮日志底价<T extends 日志>(看的人: 谁, org: 组
   return 行们.map((r) => {
     if (!带(r)) return r;
     const owner = 负责人.get(项目of(r) ?? "");
-    const 遮: 遮 = { 底价: owner === undefined || (藏.get(owner) ?? true), 结算比例: owner !== me.id };
+    const 遮: 遮 = 一律遮 ? { 底价: true, 结算比例: true } : { 底价: owner === undefined || (藏.get(owner) ?? true), 结算比例: owner !== me.id };
     return 遮.底价 || 遮.结算比例 ? { ...r, summary: 遮底价文字(遮.底价 && r.summary.startsWith(补汇率固定头) ? r.summary.slice(补汇率固定头.length) : r.summary, 遮), detail: 遮明细(r.detail, 遮) } : r;
   });
 }

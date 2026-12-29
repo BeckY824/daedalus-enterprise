@@ -51,7 +51,7 @@ describe("项目口", () => {
       if (名 === "遮日志底价") {
         假.get(名)!.mockReturnValueOnce("遮过");
         expect(await 口[名](...参.slice(0, 3)), 名).toBe("遮过");
-        expect(假.get(名), "不认看的人，一律遮").toHaveBeenLastCalledWith({ id: "", role: "" }, 参[1], 参[2]);
+        expect(假.get(名), "一律遮").toHaveBeenLastCalledWith(参[0], 参[1], 参[2], true);
         continue;
       }
       expect(await 口[名](...参), 名).toEqual(值);
@@ -67,7 +67,7 @@ describe("项目口", () => {
       const 这次 = 名 === "遮日志底价" ? 参.slice(0, 3) : 参;
       f.mockReturnValueOnce("回");
       const 回 = await 口[名](...这次);
-      expect(f, 名).toHaveBeenLastCalledWith(...这次);
+      expect(f, 名).toHaveBeenLastCalledWith(...这次, ...(名 === "遮日志底价" ? [false] : []));
       if (没装回[名] !== 做完) expect(回, 名).toBe("回");
       const 错 = new Error(名);
       f.mockImplementationOnce(() => { throw 错; });

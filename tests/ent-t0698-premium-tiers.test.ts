@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from "node:fs";
 /**
  * T-0698 溢价按金额分档、累进（Even E-1508 02、E-1513 第 5 条、E-1540 第 6 题）。
  * 口径：每一段只对落在那一段的钱计；外币按成交币种的赢单日汇率把档界折成原币再分段，提成仍是项目币种；
@@ -32,6 +33,7 @@ import { 读项目提成, 更正实际提成 } from "@/lib/project/commission-db
 import { 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
 import { 提成项目数 } from "@/lib/project/commission-tiers-db";
 import { 查询表, 认字段, 底价已隐藏话 } from "@/lib/agent/query";
+import { 项目口of } from "@/packs/project-steps";
 import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
 import { TOOLS } from "@/lib/agent/tools";
 import { 没固定原因 } from "@/lib/project/settle-words";
@@ -464,5 +466,21 @@ describe("五、隐藏结算底价开着", () => {
     const 文 = `${r.summary}${r.detail}`.replaceAll(甲.id, "甲");
     expect(文).toContain("已隐藏");
     expect(文).not.toMatch(/30|40|100,?000/);
+  });
+  it("没装财务：开关全关、全开，系统管理员和财务看到的旧底价都是「已隐藏」；装着照旧原样", async () => {
+    const 志 = [{ entity: "Project", entityId: "编造单", summary: "把结算底价从 81234 改成 95678", detail: JSON.stringify({ basePrice: 95678 }) }];
+    for (const 开 of [false, true]) {
+      await 写能力开关("settle-pick", 开); await 写能力开关("settle-base-off", 开);
+      for (const u of [管, 财务]) { // 管 = 总管理，就是 是系统管理员 认的那位
+        const [r] = await 以(u, async () => 项目口of(() => false).遮日志底价(u, await 权限组织(), 志));
+        expect(`${r.summary}${r.detail}`, `${u.name} ${开}`).not.toMatch(/81234|95678/);
+        expect(r.summary).toContain("已隐藏");
+        expect(await 以(u, async () => 项目口of(() => true).遮日志底价(u, await 权限组织(), 志))).toEqual(志);
+      }
+    }
+  });
+  it("看操作日志的入口都从项目口遮，不直接引遮的函数", () => {
+    const 直引 = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && readFileSync(`src/${f}`, "utf8").includes('from "@/lib/project/base-price-log-mask"'));
+    expect(直引).toEqual(["packs/project-steps.ts"]);
   });
 });

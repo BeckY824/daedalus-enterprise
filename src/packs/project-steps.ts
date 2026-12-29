@@ -55,8 +55,8 @@ export function 项目口of(装: (包: 包名) => boolean = 装着) {
     提醒补底价: async (...参: Parameters<typeof 提醒补底价>) => (装("财务") ? 提醒补底价(...参) : 0),
     记历史补录放行: async (...参: Parameters<typeof 记历史补录放行>) => void (装("财务") && (await 记历史补录放行(...参))),
     一律看得到底价: (...参: Parameters<typeof 一律看得到底价>) => (装("财务") ? 一律看得到底价(...参) : false),
-    /** 装没装都遮：没装财务时当成谁都不是来遮，财务和系统管理员也看不到旧底价 */
-    遮日志底价: <T extends Parameters<typeof 遮日志底价>[2][number]>(看的人: Parameters<typeof 遮日志底价>[0], org: Parameters<typeof 遮日志底价>[1], 行们: T[]) => 遮日志底价(装("财务") ? 看的人 : { id: "", role: "" }, org, 行们),
+    /** 装没装都遮：没装财务时不看是谁、不看开关，财务和系统管理员也看不到旧底价 */
+    遮日志底价: <T extends Parameters<typeof 遮日志底价>[2][number]>(看的人: Parameters<typeof 遮日志底价>[0], org: Parameters<typeof 遮日志底价>[1], 行们: T[]) => 遮日志底价(看的人, org, 行们, !装("财务")),
     读可见费用日志页带扫到: async (...参: Parameters<typeof 读可见费用日志页带扫到>) => (装("财务") ? 读可见费用日志页带扫到(...参) : null),
     看得到金额: async (...参: Parameters<typeof 看得到金额>) => (装("财务") ? 看得到金额(...参) : null),
     补底价提醒标已读: async (...参: Parameters<typeof 补底价提醒标已读>) => void (装("财务") && (await 补底价提醒标已读(...参))),
