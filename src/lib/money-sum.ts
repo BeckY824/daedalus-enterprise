@@ -1,5 +1,5 @@
 /** 按币种合计（从 review/metrics 挪出，T-1706）。纯函数。和 lib/currency 的同名函数口径不同（这里跳 0、两位小数、带别币），别混用 */
-import type { 币种合计 } from "@/lib/enterprise/channel-stats";
+import type { 币种合计 } from "@/lib/stat-types";
 
 const 分 = (x: number) => Math.round(x * 100) / 100;
 
