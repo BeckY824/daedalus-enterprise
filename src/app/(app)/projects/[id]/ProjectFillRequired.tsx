@@ -200,7 +200,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     生效名: 状态名(p.项目新字段?.合同选项, 生效的合同状态) ?? undefined,
     已备货名: 状态名(p.备货物流?.备货选项, 已备货的备货状态) ?? undefined,
     联系人数: 联系人们.length,
-    没选需求: !p.画像?.值.productNeeds?.length,
+    没选需求: !!p.画像 && !p.画像.值.productNeeds?.length,
   };
   // 参考底价先看产品需求：没选的把那一格带出来当场选（T-1683）
   const 带需求: 必填项[] = 要带出需求类型(缺, 环, p, 已存) ? ["需求类型"] : [];
@@ -408,7 +408,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
         {去 && 去 !== "客户" && 能去 && (首个去处.get(去) === 项
           ? <Button size="small" disabled={占着} onClick={() => on去(去, 项)}>{去处按钮[去]}</Button>
           : <span style={灰字}>点上面的「{去处按钮[去]}」一起补</span>)}
-        {去 === "建议价" && <AskFinance projectId={p.id} />}
+        {去 === "建议价" && !环.没选需求 && <AskFinance projectId={p.id} />}
       </div>
     );
   };
