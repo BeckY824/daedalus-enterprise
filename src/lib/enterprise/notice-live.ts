@@ -10,7 +10,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { calendarDay } from "@/lib/schedule-date";
 import { dayjs } from "@/lib/utils";
 import { 只留最新, type 包名, type 消息现况, type 状态行, type 段, type 项目行, type 现况条 as 条 } from "@/lib/pack-slots";
-import { 只看, 要办, 已办, 问号, 按状态, 单状态 } from "./notice-live-base";
+import { 只看, 要办, 已办, 问号, 按状态, 单状态, 交接去向 } from "./notice-live-base";
 import { 合并行键前缀, 到期计划了结, 到期下一步了结 } from "./due-notice";
 import { 到期记号键前缀 } from "./notify";
 import { 删除申请状态 } from "./delete-request-core";
@@ -190,7 +190,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   单("手退", "objection", 异议待手工退回); // 裁定撤回、等系统管理员手工退回：退回做完才算办了
   单("交接", "handover", "待确认");
   // 确认前改了接手人用的还是同一笔交接：不再交给我的，我这条就算完
-  for (const x of 条们("交接")) if (出[x.id].态 === "要办" && 一("handover", x.件)?.x !== me.id) 出[x.id] = 已办("已改给别人");
+  for (const x of 条们("交接")) if (出[x.id].态 === "要办" && 交接去向({ status: "待确认", to: 一("handover", x.件)?.x }, me.id) === "已改给别人") 出[x.id] = 已办("已改给别人");
   // 申请还在等别人、本人那行已经点过 = 他的事办了
   判("合并", (x) => {
     const r = 一("merge", x.件);
