@@ -1628,6 +1628,8 @@ describe("两页竞争转同一位客户：慢的一页怎么报", () => {
 
 describe("市场转销售：客户层三个入口的通知也写条数（P-转-10，口径同项目分配）", () => {
   const 句 = "客户上还有原负责人 2 条未完成待办、1 条未完成计划";
+  /** 直接转（不用确认）的那条先写转让原因（T-1656） */
+  const 因 = "转让原因：测试原因";
   /** 混批里组长转自己名下那一位：申请移交的说法 */
   const 申请那句 = "你确认后才转到你名下；不确认不生效，客户还在原负责人名下。";
   const 分配 = async (u: 人) => (await 通知们(u.id)).filter((n) => n.kind === "分配");
@@ -1651,7 +1653,7 @@ describe("市场转销售：客户层三个入口的通知也写条数（P-转-1
     await 以(市场, () => assignSalesOwner([c], 甲.id, null, undefined, { 说明: "测试原因" }));
     const [n, ...多] = await 分配(甲);
     expect(多).toEqual([]);
-    expect(n.body).toBe(句);
+    expect(n.body).toBe(`${因}。${句}`);
     expect(await 分配(市场)).toEqual([]);
   });
 
@@ -1661,7 +1663,7 @@ describe("市场转销售：客户层三个入口的通知也写条数（P-转-1
     await 以(市场, () => assignSalesOwner([a, b], 甲.id, null, undefined, { 说明: "测试原因" }));
     const [n] = await 分配(甲);
     const 名 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).name;
-    expect(n.body).toBe(`${await 名(a)}、${await 名(b)}。客户上还有原负责人 4 条未完成待办、2 条未完成计划`);
+    expect(n.body).toBe(`${await 名(a)}、${await 名(b)}。${因}。客户上还有原负责人 4 条未完成待办、2 条未完成计划`);
   });
 
   it("一批混着销售的客户：销售那位带走了，不算", async () => {
@@ -1675,13 +1677,13 @@ describe("市场转销售：客户层三个入口的通知也写条数（P-转-1
   it("客户页单字段改负责人", async () => {
     const c = await 市场带活();
     await 以(市场, () => assignSalesOwner([c], 甲.id, null, undefined, { 说明: "测试原因" }));
-    expect((await 分配(甲))[0].body).toBe(句);
+    expect((await 分配(甲))[0].body).toBe(`${因}。${句}`);
   });
 
   it("编辑表单改负责人（直接存）", async () => {
     const x = await 渠运带活();
     expect(await 存(x, 甲, x.r.updatedAt)).toMatchObject({ ok: true });
-    expect((await 分配(甲))[0].body).toBe(句);
+    expect((await 分配(甲))[0].body).toBe(`${因}。${句}`);
   });
 
   it("确认交接：接手人发起时那条就写，确认后发起人那条也写（按确认那刻数）", async () => {
@@ -1702,7 +1704,7 @@ describe("市场转销售：客户层三个入口的通知也写条数（P-转-1
     const c = await 客户(市场.id);
     await 待办(c, 市场.id, `某某${收回提醒尾}`);
     await 以(市场, () => assignSalesOwner([c], 甲.id, null, undefined, { 说明: "测试原因" }));
-    expect((await 分配(甲))[0].body).toBe("");
+    expect((await 分配(甲))[0].body).toBe(因);
     const d = await 客户(市场.id);
     await 混批走交接([d], 乙);
     expect((await 交接(乙)).map((n) => n.body).sort()).toEqual([申请那句, "确认之前这些客户还在原负责人名下，确认后才转到你名下。"].sort());

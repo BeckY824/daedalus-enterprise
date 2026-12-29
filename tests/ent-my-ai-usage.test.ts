@@ -179,6 +179,9 @@ describe("设置页给谁看什么", () => {
     const 销管 = await 建("销管", "sales_mgr");
     const 销 = await 建("销", "sales", 销管.id);
     for (const [人, 次] of [[管, 1], [销管, 2], [销, 3]] as const) for (let i = 0; i < 次; i++) await recordAiUse(人, "ask", "问");
+    // 记录和打开页面只隔几毫秒，数据库的钟偶尔比这边快 1 毫秒，最后一条会被当成还没发生：都挪早 1 秒
+    const { at } = await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_use" }, orderBy: { at: "asc" } });
+    await prisma.auditLog.updateMany({ where: { action: "ai_use" }, data: { at: new Date(at.getTime() - 1000) } });
     const 本月 = (p: Record<string, unknown>) => (p.我的AI用量 as 我的用量 | null)?.本月;
     const 销页 = await 开(销);
     expect(本月(销页)).toBe(3);
