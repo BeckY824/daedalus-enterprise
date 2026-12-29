@@ -776,6 +776,28 @@ describe("修审 2 一：撤回、取消、退回只看放行依据", () => {
   });
 });
 
+describe("放行后两个岗位收到的话（T-1714）", () => {
+  const 话 = async (u: 人) => (await 通知(u)).map((n) => n.title).filter((t) => t.includes("可以发货了")).map((t) => t.replace(/^客户「编造客户一」/, ""));
+  const 放一单 = async () => { await 开(true); expect(await 放行(await 到待放行())).toMatchObject({ ok: true }); };
+  it("发运请叫车，生产只知会", async () => {
+    await 放一单();
+    expect([await 话(发运), await 话(生产)]).toEqual([["可以发货了，请叫车"], ["可以发货了，发运会安排车"]]);
+  });
+  it("生产、发运是同一人：只一条叫车", async () => {
+    await setSetting(指定人键, { 生产: [生产.id], 发运: [生产.id] }); 刷();
+    await 放一单();
+    expect(await 话(生产)).toEqual(["可以发货了，请叫车"]);
+  });
+  it("没设名单、系统管理员代收：照旧请叫车", async () => {
+    await setSetting(指定人键, { 生产: [], 发运: [发运.id] }); 刷();
+    await 开(true);
+    const id = await 申请好();
+    expect(await 备好(id, 管)).toEqual({ ok: true });
+    expect(await 放行(id)).toMatchObject({ ok: true });
+    expect(await 话(管)).toEqual(["可以发货了，请叫车"]);
+  });
+});
+
 describe("修审 2 二：要不要重新备货", () => {
   it("撤回后直接再点「需要发货」：同内容直接待放行，改了货进待备货并通知生产", async () => {
     await 开(true);
@@ -787,7 +809,7 @@ describe("修审 2 二：要不要重新备货", () => {
     expect(await 单(id)).toMatchObject({ readyAt: null, readyById: null });
     expect((await 项()).stockStatus).toBeNull();
     // 放行、撤回放行过的单也各告诉生产一次（states.ts 发货表的通知列）
-    expect((await 通知(生产)).map((n) => n.title).sort()).toEqual(["可以发货了，请叫车", "有一单要发货，请备货", "有一单要发货，请备货", "的发货撤回了，先别出车"].map((t) => `客户「编造客户一」${t}`).sort());
+    expect((await 通知(生产)).map((n) => n.title).sort()).toEqual(["可以发货了，发运会安排车", "有一单要发货，请备货", "有一单要发货，请备货", "的发货撤回了，先别出车"].map((t) => `客户「编造客户一」${t}`).sort());
   });
   it("取消后重提：同内容直接待放行，改了货进待备货", async () => {
     await 开(true);

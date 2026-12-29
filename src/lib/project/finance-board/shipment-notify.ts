@@ -53,6 +53,14 @@ export const 给岗位 = async (收: readonly string[], p: 项目, 事: string, 
   for (const id of new Set(收)) { const 文 = 岗位们.includes("管理员") ? "有人在项目页点了「请系统管理员代办」。请到「发货待办」处理。" : 发货正文(id, org, 岗位们); 按正文.set(文, [...(按正文.get(文) ?? []), id]); }
   for (const [body, 们] of 按正文) await 发(p, 们, { kind: 发货待办通知种类, title: `${发货叫客户(p.customer)}${事}`, body, link: "/shipping", key });
 };
+/** 叫车的单放行后告诉岗位（T-1714）：发运请叫车；名单里的生产（不兼发运）只知会。系统管理员代收的照旧收叫车那条 */
+export async function 给叫车岗位(收: readonly string[], p: 项目, key: string, 岗位们: readonly 发货收[]) {
+  const org = await 读组织();
+  const 发运 = 岗位们.includes("发运") ? 岗位人("发运", org) : [];
+  const 生产 = new Set(能办的人("生产", org).filter((id) => !发运.includes(id)));
+  await 给岗位(收.filter((id) => !生产.has(id)), p, "可以发货了，请叫车", key, 岗位们);
+  await 给岗位(收.filter((id) => 生产.has(id)), p, "可以发货了，发运会安排车", key, 岗位们);
+}
 /** 通知谁照发货表那一格。财务那一份带客户名、项目名，先过「能看项目」 */
 export const 收件 = async (通知: readonly 发货收[], org: 组织 | null, p: 项目, 追款人?: string | null): Promise<string[]> => {
   const 财 = 通知.includes("财务") ? await 财务收件(org, 指定人们("财务", org), p.id) : [];
