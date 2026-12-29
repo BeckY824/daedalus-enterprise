@@ -31,7 +31,6 @@
         "lib/project/rate-input.ts",
         "lib/enterprise/finance-people",
         "lib/enterprise/notice-live-money.ts",
-        "lib/enterprise/notice-live-ship.ts",
         "lib/enterprise/notice-settle.ts",
         "lib/invoice-ocr/",
         "lib/local-ocr/receipt.ts",

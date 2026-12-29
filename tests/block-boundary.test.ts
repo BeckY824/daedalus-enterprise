@@ -27,11 +27,17 @@ export function 归块(p: string): string {
   return q.length > 2 ? q[1] : "(根)";
 }
 
+/** 词和引号之间可以隔空白、注释 */
+const 隔 = String.raw`(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)*`;
+/** 第 1 组：引号；第 2 组：反引号（只认 import()、require()，带 ${} 的认不出） */
+const 引用式 = new RegExp(String.raw`(?:\bfrom|\bimport(?:${隔}\()?|\brequire${隔}\()${隔}["']([^"']+)["']|\b(?:import|require)${隔}\(${隔}\x60([^\x60$]+)\x60`, "g");
+const 解 = (路径: string, 写的: string) => (写的.startsWith("@/") ? `src/${写的.slice(2)}` : 写的.startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(路径), 写的)) : null);
+
 /** 一处引用 = [引的文件, 被引的 src/ 路径（照写的，可能不带扩展名）] */
 function 引用(们: readonly 文件[]): [string, string][] {
   return 们.flatMap(({ 路径, 正文 }) =>
-    [...正文.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']([^"']+)["']/g)].flatMap((m): [string, string][] => {
-      const 到 = m[1].startsWith("@/") ? `src/${m[1].slice(2)}` : m[1].startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(路径), m[1])) : null;
+    [...正文.matchAll(引用式)].flatMap((m): [string, string][] => {
+      const 到 = 解(路径, m[1] ?? m[2]);
       return 到?.startsWith("src/") ? [[路径, 到]] : [];
     }),
   );
@@ -44,6 +50,22 @@ const 可引装配表的底座 = ["src/lib/enterprise/notice-live.ts", "src/lib/
 /** 底座里（不算 src/app、src/components）引了装配表的文件；包里的文件也算，包不许引它 */
 export function 引装配表的(们: readonly 文件[]): string[] {
   return [...new Set(引用(们).filter(([路径, 到]) => (到 === 装配表 || `${到}.ts` === 装配表) && !/^src\/(app|components)\//.test(路径)).map(([路径]) => 路径))].sort();
+}
+
+/** 装配层以外把登记表再导出去的文件（别人经它绕着拿，上一条就管不住了） */
+export function 再导出登记表的(们: readonly 文件[]): string[] {
+  const 是装配 = (路径: string, 写的: string) => { const 到 = 解(路径, 写的); return 到 === 装配表 || `${到}.ts` === 装配表; };
+  return 们.filter(({ 路径, 正文 }) => {
+    if (路径 === 装配表) return false;
+    const 净 = 正文.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, " ");
+    if ([...净.matchAll(/\bexport\s+(?:type\s+)?(?:\*(?:\s+as\s+\S+)?|\{[^}]*\})\s*from\s*["']([^"']+)["']/g)].some((m) => 是装配(路径, m[1]))) return true;
+    const 名们 = [...净.matchAll(/\b(?:import\s*(\*\s*as\s+[^\s;]+|\{[^}]*\})\s*from\s*|(?:const|let)\s*(\{[^}]*\}|[^\s=]+)\s*=\s*(?:await\s+import|require)\s*\(\s*)["'`]([^"'`]+)["'`]/g)]
+      .filter((m) => 是装配(路径, m[3]))
+      .flatMap((m) => (m[1] ?? m[2]).replace(/^\*\s*as\s+|[{}]/g, "").split(",").map((x) => x.trim().split(/\s+as\s+|\s*:\s*/).at(-1)!).filter(Boolean));
+    const 出口 = [...净.matchAll(/\bexport\s*\{([^}]*)\}(?!\s*from)|\bexport\s+default\s+([^\s;(]+)\s*;|\bexport\s+(?:const|let|var)\s+[^=;\n]+=\s*([^\s;(.[]+)\s*;/g)]
+      .flatMap((m) => (m[1] ?? m[2] ?? m[3]).split(",").map((x) => x.trim().split(/\s+as\s+/)[0]));
+    return 出口.some((x) => 名们.includes(x));
+  }).map((x) => x.路径).sort();
 }
 
 type 包表 = Record<string, { 匹配: string[]; 除外: string[] }>;
@@ -156,6 +178,32 @@ describe("底座和包的界线（归属表 tests/pack-map.json）", () => {
     expect(引装配表的(多一个)).toEqual(["src/lib/底/c.ts"]);
     const 接线 = [{ 路径: 装配表, 正文: 'import { a } from "@/lib/甲/a";' }, { 路径: "src/lib/甲/a.ts", 正文: "" }];
     expect(越包(接线, { 甲: { 匹配: ["lib/甲/"], 除外: [] } })).toEqual({});
+  });
+
+  it("反引号动态 import、require、带注释的 import 也认得出", () => {
+    const 段 = [
+      "const a = await import(`@/packs/assembly`);",
+      'const b = require("@/packs/assembly");',
+      'const c = await import(/* 晚点载 */ "@/packs/assembly");',
+      'const d = await import(\n  // 晚点载\n  "@/packs/assembly");',
+      'import { e } from /* 注 */ "@/packs/assembly";',
+    ];
+    const 们 = 段.map((正文, i) => ({ 路径: `src/lib/底/${i}.ts`, 正文 }));
+    expect(引装配表的(们)).toEqual(们.map((x) => x.路径));
+  });
+
+  it("除装配层外谁也不许再导出登记表", () => {
+    expect(再导出登记表的(全部("src"))).toEqual([]);
+    const 段 = [
+      'export { 通知判表 } from "@/packs/assembly";',
+      'export * from "../../packs/assembly";',
+      'import { 通知判表 } from "@/packs/assembly";\nexport { 通知判表 as 表 };',
+      'import { 通知判表 as 判们 } from "@/packs/assembly";\nexport const 表 = 判们;',
+      'const { 装着 } = await import("@/packs/assembly");\nexport default 装着;',
+    ];
+    const 们 = 段.map((正文, i) => ({ 路径: `src/lib/底/${i}.ts`, 正文 }));
+    expect(再导出登记表的(们)).toEqual(们.map((x) => x.路径));
+    expect(再导出登记表的([{ 路径: "src/lib/底/用.ts", 正文: 'import { 装着 } from "@/packs/assembly";\nexport const 行 = () => 装着("财务");' }])).toEqual([]);
   });
 
   const 表: 包表 = { 甲: { 匹配: ["lib/甲/"], 除外: ["lib/甲/switch.ts"] }, 乙: { 匹配: ["lib/乙/", "app/乙/"], 除外: [] } };

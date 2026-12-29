@@ -18,11 +18,14 @@ import { 还等重提的 } from "./invoice-ask-again";
 import { 退回凭证现况 } from "./proof-return-live";
 import { 已取消项目 } from "./states";
 import { 读比价汇率 } from "./price-words";
+import { 叫车接着办现况 } from "./notice-ship";
 
 const 在走 = (p?: 项目行) => !!p && !p.result && !p.pooledAt;
 const 真 = (v: string | null) => v === "1" || v === "true";
 
 const 键式: 通知判["键式"] = [
+  ["叫车", /^ship-verdict:([^:]+):(\d+):岗$/], // 不带「:岗」的是告诉负责人的结果
+  ["接着办", /^ship-resume:([^:]+):\d+$/],
   ["财务合并", 财务合并行式], // 按天合并的财务催办行，编号那段是哪一天
   ["开票", /^invoice-ask:([^:]+)$/],
   ["开票退回", /^invoice-ask-return:([^:]+)$/],
@@ -67,6 +70,7 @@ export const 财务通知判: 通知判 = {
   ],
   项目: ({ 件们, 批们, 一 }) => [...件们("底价", "汇率", "待判定", "提成底价"), ...件们("开票退回").flatMap((id) => 一("askback", id)?.s ?? []), ...批们("接手开票")],
   判: async ({ me, 条们, 件们, 组, 状, 一, 项目们, 出, 判 }) => {
+    for (const [id, 况] of await 叫车接着办现况(me, 条们)) 出[id] = 况;
     for (const id of await 财务要办的提醒(me, 条们("财务合并").map((x) => ({ 消息: x.id, 日: x.件 })))) 出[id] = 要办;
     const 单 = 单状态(判, 状, me.id);
   单("开票", "invoice", "待开", { 已开: "已开票", 已退回: "已退回", 已撤回: "已撤回" });
