@@ -166,6 +166,9 @@
   /* 不加 !important（抬 padding 盖不过行内 padding）：正文末尾放一块底栏高的空位，滚到底最后一行不被挡；AI 浮标那几条 padding 照旧叠在它上面 */
   .has-bottom-nav .app-content:not(:has(.cli-composer-sticky))::after { content: ""; display: block; flex: none; height: calc(var(--bnav-h) + var(--fab-pb, 0px)); }
   .has-bottom-nav .cli-composer-sticky { bottom: var(--bnav-h); }
+  /* 首页对话（.cli-paper）里输入条是 flex 列的最后一格、position: static（16-pool.css），上面那条 bottom 管不到它：
+     用下外边距让出底栏高。安全区已经算在 --bnav-h 里，内边距不再加一遍。键盘把页面顶矮时（安卓 / 飞书内置浏览器）底栏跟着上来，发送钮照样在它上面（T-1579） */
+  :root:root .has-bottom-nav .cli-paper .cli-composer-sticky { margin-bottom: var(--bnav-h); padding-bottom: var(--s3); }
 }
 /* AI 浮标在底栏上面（浮标挂在 Layout 里，兄弟选择器够得着 .has-bottom-nav 的子孙不行，所以用 :has） */
 @media (max-width: 767px) {

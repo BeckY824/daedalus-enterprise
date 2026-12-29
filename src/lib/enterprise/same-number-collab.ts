@@ -349,7 +349,7 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
         kind: "项目邀请",
         title: `你录入的号码已在 ${负责人名} 的项目里，系统邀请你加入项目组`,
         body: "同意以后才看得到这个项目。",
-        link: "/projects",
+        link: 项目 ? `/projects?focus=invite:${encodeURIComponent(项目.id)}` : "/projects",
         key: `same-number-invite:${记.followUpId}`,
       });
     }

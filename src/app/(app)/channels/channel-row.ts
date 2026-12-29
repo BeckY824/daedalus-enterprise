@@ -12,6 +12,8 @@ export type 渠道行 = {
   active: boolean;
   /** 渠道属性；老渠道可能没有 */
   attr: string | null;
+  /** attr 是沿用主渠道的，自己没填：编辑时换主渠道要跟着换（T-1595） */
+  属性沿用?: boolean;
   /** 渠道名称（企业版两层后 = 主渠道名）；老渠道可能没有 */
   platform: string | null;
   /** 挂在哪个主渠道下（企业版渠道两层，11-08）；11-17 前建、没挂上的老渠道是 null */

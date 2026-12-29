@@ -50,7 +50,8 @@ html:root:root[data-mode="dark"] .cli-frame .cli-input:has(textarea:focus) { bor
    框尾常驻一段同高的空位，名字回来了就顶替它：有没有它、回没回来，输入框都在原处 */
 :root:root .cli-empty .cli-ck .cli-frame:has(> .home-recent)::after { content: none; }
 .home-recent, :root:root .cli-empty .cli-ck .cli-frame::after { flex: none; height: calc(var(--ctl-h) + var(--s2)); }
-.home-recent-l { display: flex; align-items: center; gap: var(--s1); min-width: 0; padding-top: var(--s2); font-size: var(--fs-note); }
+/* 整行居中（T-1622 用户）：左边垫一份末位名字的内边距，字两头离框才一样远；上边距按字量：名字可点区比字高，留 --s1 时字离上面三个选项 = 选项离输入框（手机上移 1px，同理） */
+.home-recent-l { display: flex; justify-content: center; align-items: center; gap: var(--s1); min-width: 0; padding: var(--s1) 0 0 var(--s2); font-size: var(--fs-note); }
 .home-recent-k { flex: none; color: var(--text-muted); }
 /* 平分这一行、各自最宽到自己的字宽：短名字先放得下，多出来的给长名字，长的才省略 */
 .home-recent-i { flex: 1 1 0; min-width: 0; max-width: max-content; box-sizing: border-box; height: var(--ctl-h); line-height: var(--ctl-h); padding: 0 var(--s2); border-radius: var(--r-ctl); color: var(--ink-soft); text-decoration: none; }
@@ -60,7 +61,7 @@ html:root:root[data-mode="dark"] .cli-frame .cli-input:has(textarea:focus) { bor
   /* 回答下面的追问淡字 22 高：上下两条各让半个触控高、下面离操作钮一档，44 的可点区才不互相盖 */
   :root:root:root:root .cli-frame .cli-next { row-gap: calc(var(--hit-touch) / 2); margin-bottom: var(--s3); }
   .home-recent, :root:root .cli-empty .cli-ck .cli-frame::after { height: var(--hit-touch); }
-  .home-recent-l { padding-top: 0; }
+  .home-recent-l { padding: 0 0 0 var(--s1); margin-top: -1px; }
   .home-recent-i { height: var(--hit-touch); line-height: var(--hit-touch); padding: 0 var(--s1); }
   .home-recent-i > span { max-width: calc(8em - 2 * var(--s1)); }
   .home-recent-i:nth-of-type(n+4) { display: none; }

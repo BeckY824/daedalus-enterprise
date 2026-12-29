@@ -8,7 +8,7 @@ import { 能往项目记沟通 } from "@/lib/project/follow-needs-project";
 import { 公海名打码 } from "./phone-mask";
 import { 按客户打过码 } from "./name-mask";
 import { 权限组织 } from "./org";
-import { 联系人总闸, 项目沟通闸 } from "./follow-contact-gate";
+import { 联系人总闸, 选的人删了, 项目沟通闸 } from "./follow-contact-gate";
 
 export async function 读联系人闸(...a: Parameters<typeof 读联系人闸未打码>) {
   const 出 = await 读联系人闸未打码(...a);
@@ -24,6 +24,8 @@ async function 读联系人闸未打码(客户: string, type: string, contactId?
     ? await prisma.contact.findFirst({ where: { id: contactId, deletedAt: null, OR: [{ customerId }, { customerLinks: { some: { customerId } } }] }, select: { id: true, name: true } })
     : null;
   if (p) {
+    const 删了 = 选的 ? null : await 选的人删了(prisma, p, type, contactId);
+    if (删了) return { ...删了, customerId };
     const 认 = 选的?.id ?? p.contactId;
     const 判 = await 项目沟通闸(prisma, p, type, 认);
     if (!判.ok) return { ...判, customerId };

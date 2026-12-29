@@ -1,7 +1,7 @@
 "use client";
 
-import { useSaved, 存记 } from "@/lib/settings-draft";
-import { useState } from "react";
+import { 存记 } from "@/lib/settings-draft";
+import { useCellDraft, 回表 } from "@/lib/three-way-draft";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card, InputNumber, Space, Switch, Tag } from "antd";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
@@ -50,14 +50,24 @@ export default function HoldCapCard({
   规则: 组织规则["公海"]; 持有: Record<string, number>; 成员: { id: string; name: string }[];
   挡: string | null; 忙: boolean; 跑: (f: () => 结果, 成了?: string) => Promise<boolean>; 存: 存法;
 }) {
-  const [默认, set默认] = useState<number | null>(规则.默认上限);
-  const [每人, set每人] = useState<Record<string, number | null>>(规则.每人上限);
-  const [底, 记存] = useSaved<{ 默认上限: number | null; 每人上限: Record<string, number | null> }>({ 默认上限: 规则.默认上限, 每人上限: 规则.每人上限 });
-  const 改了 = 默认 !== 底.默认上限 || 成员.some((u) => (每人[u.id] ?? null) !== (底.每人上限[u.id] ?? null));
-  const 保存 = () => 存记(() => 存(() => 改组织规则({ 公海: { 默认上限: 默认 ?? undefined, 每人上限: 每人 } })), () => 记存({ 默认上限: 默认, 每人上限: 每人 }));
+  const 默认稿 = useCellDraft<number | null>({ 默认上限: 规则.默认上限 });
+  const 每人稿 = useCellDraft<number | null>(规则.每人上限);
+  const 默认 = 默认稿.值.默认上限 ?? null, 每人 = 每人稿.值;
+  const 改了 = 默认稿.改了 || 每人稿.改了;
+  const 保存 = () => {
+    let 表: ReturnType<typeof 回表>;
+    // 默认上限只在动过时才交：只改了某个人的，不把别人刚改的默认值盖回去
+    const 带默认 = 默认稿.改了 && 默认 !== null;
+    const 改 = { 公海: { ...(带默认 && { 默认上限: 默认 }), 每人上限: 每人 } };
+    const 看到的 = { ...(带默认 && { 默认上限: 默认稿.看到的.默认上限 }), 每人上限: 每人稿.看到的 };
+    return 存记(async () => { const r = await 存(() => 改组织规则(改, 看到的)); 表 = 回表(r); return r; }, () => {
+      默认稿.存成({ 默认上限: 默认 }, 表 && { 默认上限: 表.默认上限 });
+      每人稿.存成(每人, 表?.每人上限);
+    });
+  };
   useDirtyMark("seg-hold-cap", 改了 ? 1 : 0, {
     名: "项目持有上限", 存: () => 默认 === null ? { ok: false, error: "先填默认每人最多几个" } : 保存(),
-    弃: () => { set默认(底.默认上限); set每人(底.每人上限); },
+    弃: () => { 默认稿.弃(); 每人稿.弃(); },
   });
   return (
     <Card
@@ -77,7 +87,7 @@ export default function HoldCapCard({
         <>
           <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
             <span>默认每人最多</span>
-            <InputNumber className="set-hc-num" data-set-id="project.limit.default" aria-label="默认持有上限" min={1} max={上限最大} precision={0} suffix="个" style={{ width: 120 }} disabled={!!挡} value={默认} onChange={(v) => set默认(v)} />
+            <InputNumber className="set-hc-num" data-set-id="project.limit.default" aria-label="默认持有上限" min={1} max={上限最大} precision={0} suffix="个" style={{ width: 120 }} disabled={!!挡} value={默认} onChange={(v) => 默认稿.改(() => ({ 默认上限: v }))} />
             {是不限(默认) && <Tag color="processing" data-testid="hold-cap-unlimited-default">不限</Tag>}
           </div>
           {成员.map((u) => (
@@ -90,7 +100,7 @@ export default function HoldCapCard({
                 placeholder={`默认 ${是不限(默认 ?? 规则.默认上限) ? "不限" : (默认 ?? 规则.默认上限)}`}
                 disabled={!!挡}
                 value={每人[u.id] ?? null}
-                onChange={(v) => set每人((m) => ({ ...m, [u.id]: v }))}
+                onChange={(v) => 每人稿.改((m) => ({ ...m, [u.id]: v }))}
               />
               {是不限(每人[u.id]) && <Tag color="processing" style={{ marginInlineEnd: 0, flex: "0 0 auto" }}>不限</Tag>}
             </div>

@@ -26,6 +26,7 @@ import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phon
 import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 教练文字打码法 } from "@/lib/enterprise/name-mask";
 import { 下一步给看 } from "./plan-reschedule";
+import { AI计划卡来源, 下一步方式, 不核同刻, 拦同刻, 要核标题, 核同刻, 记同刻落点, 这张方式 } from "./plan-same-time";
 
 type 我 = { id: string; name: string; role: string };
 /** 拟卡时 AI 标的「这张是把现有下一步改日子」：带着拟卡那一刻的项目、事项（给人看的样子，已打码）和时刻（ISO），确认时和库里核 */
@@ -112,6 +113,7 @@ export async function 写项目下一步(me: 我, 项目id: string, 文字: stri
   if (!交回) return { ok: false, error: "下一步做什么不能空" };
   // 组织表在事务外读（事务里再用全局连接读会等到超时），同 改项目下一步时间
   const org = await 权限组织();
+  const 方式 = 这张方式();
   type 行 = { id: string; name: string; customerId: string; nextStepAt: Date | null; nextStepText: string | null };
   let 结果: { p: 行; 变了: boolean; 字: string; 沟通?: string };
   try {
@@ -121,11 +123,12 @@ export async function 写项目下一步(me: 我, 项目id: string, 文字: stri
       if (q.pooledAt) throw new 写不了("这个项目在公海里，先领取再改");
       if (q.result) throw new 写不了(`这个项目已经结束（${q.result}），不能改下一步`);
       if (!能改项目下一步时间(me, q, org)) throw new 写不了(只看换话(org, me.id, "只有项目负责人能改项目的下一步"));
+      await 核同刻(tx);
       // AI 读到的、卡上显示的下一步是打码样子：没动的换回原文，动过还带码的拒，绝不落库
       const 换 = await 公海码换回(交回, q.nextStepText, async () => !!(await 看全部(() => tx.customerPool.findUnique({ where: { customerId: q.customerId }, select: { customerId: true } }))));
       if (换 === null) throw new 写不了(打码不能存话);
       const 字 = 换.slice(0, 下一步文字上限);
-      const 记号 = () => 记卡记号(tx, me.id, { 记录: q.id, 客户: q.customerId, 项目: q.id, 种类: "计划" }); // AI 计划卡、改期卡只落一次
+      const 记号 = () => 记卡记号(tx, me.id, { 记录: q.id, 客户: q.customerId, 项目: q.id, 种类: "计划", ...(方式 ? { 方式, 刻: 新.toISOString() } : {}) }); // AI 计划卡、改期卡只落一次
       if ((q.nextStepAt?.getTime() ?? null) === 新.getTime() && (q.nextStepText ?? "") === 字) { await 记号(); return { p: q, 变了: false, 字 }; }
       if (核 && ((q.nextStepAt?.getTime() ?? null) !== (核.nextStepAt?.getTime() ?? null) || (q.nextStepText ?? "") !== (核.nextStepText ?? ""))) throw new 又变了();
       let 挪了: string | undefined;
@@ -150,7 +153,7 @@ export async function 写项目下一步(me: 我, 项目id: string, 文字: stri
   const 日志 = await recordAudit({
     user: me, action: "update", entity: "Project", entityId: p.id,
     summary: `编辑项目「${p.name}」：下一步 ${p.nextStepText ?? 空值符} → ${字}；下一步时间 ${原} → ${时刻转北京墙钟(新)}（AI 跟进计划卡确认）`,
-    detail: { 下一步: { 原: p.nextStepText, 新: 字 }, 下一步时间: { 原: p.nextStepAt?.toISOString() ?? null, 新: 新.toISOString() }, 来源: "AI 跟进计划卡" },
+    detail: { 下一步: { 原: p.nextStepText, 新: 字 }, 下一步时间: { 原: p.nextStepAt?.toISOString() ?? null, 新: 新.toISOString() }, 来源: AI计划卡来源, ...(方式 ? { 方式 } : {}) },
   });
   const 撤记: 下一步撤记 = { 项目: p.id, 事指纹: 指纹(字), 改前: p.nextStepAt?.toISOString() ?? null, 改前事: p.nextStepText, 改后: 新.toISOString(), ...(沟通 ? { 沟通 } : {}), ...(日志 ? { 日志 } : {}) };
   return { ok: true, 项目名: p.name, 客户id: p.customerId, 替换, 撤记 };
@@ -166,19 +169,27 @@ export async function 写项目下一步(me: 我, 项目id: string, 文字: stri
  * 没标的（含人取消了标记）一张也一样：两件都留，近的当下一步、远的进客户计划，回执两件都写；过期的旧下一步照常替换。
  * 回的形状同 apply.ts 里的 done：ok 时 项目 = 写到的项目 id、提示 = 卡上落印补一句、退回 = 这张是被退回写客户计划的、点名 = 退回时认不准是不是改期的那句（飞书合并回执用）
  */
-export async function 落计划卡(
-  me: 我, p: { customerId: string; subject: string; plannedAt: string; projectId?: string; 改下一步?: 改下一步标记 }, 项目模式: boolean, 写客户计划: (另一件?: { subject: string; plannedAt: string; 项目?: string }) => Promise<{ ok: boolean; id?: string }>, 现在: Date, 同批已占客户: readonly string[] = [], 同批多张 = false,
+export async function 落计划卡(...参: Parameters<typeof 落>): ReturnType<typeof 落> {
+  const [me, p, , , , 已占们, 同批多张] = 参;
+  // 改期卡只记方式不拦；同一句话里给这位出的几件事（同批多张）是不同的事，照旧都留
+  return 拦同刻(me, { 客户: p.customerId, 方式: p.method ?? "", 刻: 计划时间转下一步(p.plannedAt), 挂: p.挂 || p.projectId, 标题: 要核标题(p), 不拦: !!改期标(p) || !!同批多张 || !!已占们?.includes(p.customerId) }, () => 落(...参));
+}
+/** 另记的、卡上换到了别的项目的：一律当没标（两件都留） */
+const 改期标 = (p: { projectId?: string; 改下一步?: 改下一步标记 }) => (p.改下一步 && !p.改下一步.另记 && !(p.projectId && p.projectId !== p.改下一步.项目) ? p.改下一步 : undefined);
+
+async function 落(
+  me: 我, p: { customerId: string; subject: string; plannedAt: string; method?: string; 默认钟点?: string; projectId?: string; /** 客户计划会挂的项目 */ 挂?: string; 改下一步?: 改下一步标记 }, 项目模式: boolean, 写客户计划: (另一件?: { subject: string; plannedAt: string; 项目?: string; 方式?: string }) => Promise<{ ok: boolean; id?: string }>, 现在: Date, 同批已占客户: readonly string[] = [], 同批多张 = false,
 ): Promise<{ ok: true; 撤记?: 下一步撤记; 项目?: string; 提示?: string; 退回?: true; 点名?: string } | { ok: false; error: string; 改下一步?: 改下一步标记 }> {
-  // 另记的、卡上换到了别的项目的：一律当没标（两件都留）
-  const 标 = p.改下一步 && !p.改下一步.另记 && !(p.projectId && p.projectId !== p.改下一步.项目) ? p.改下一步 : undefined;
+  const 标 = 改期标(p);
   const 办完了 = (项目: string) => ({ ok: false as const, error: "原来那件已办完，这张还没记；再确认一次就按新的记", 改下一步: { 项目, 事: "", 时: "" } });
   const 落点 = 项目模式 ? await 定计划落点(me, p.customerId, p.projectId) : ({ ok: true, 去: "客户" } as const);
   if (!落点.ok) return { ok: false, error: 落点.error };
   // 出卡后项目结束 / 进了公海：原来那件没处改了，也先不写
   if (落点.去 === "客户" && 项目模式 && 标?.时) return { ok: false, error: "原来那件所在的项目已不在进行中，这张还没记；再确认一次就记成客户跟进计划", 改下一步: { 项目: 标.项目, 事: "", 时: "" } };
   if (落点.去 === "客户") return (await 写客户计划()).ok ? { ok: true } : { ok: false, error: "计划没能保存" };
+  记同刻落点(落点.项目);
   const 已占 = 同批已占客户.includes(p.customerId);
-  let 顶下: { subject: string; plannedAt: string; 项目: string } | undefined;
+  let 顶下: { subject: string; plannedAt: string; 项目: string; 方式?: string } | undefined;
   let 原件 = ""; // 「现有那件」MM-DD，给回执点名
   let 更远 = false;
   let 改期话 = "";
@@ -235,7 +246,7 @@ export async function 落计划卡(
     // 纯日期写进下一步时补的 08:30，记回客户计划时还按纯日期
     const 钟 = 墙(现.nextStepAt);
     // 同一天、字也一样的就是这一件，不另记一份
-    if (更远 || (原文 && 原文 !== p.subject.trim())) 顶下 = { subject: 原文 || "项目下一步", plannedAt: 钟.endsWith("08:30") ? 钟.slice(0, 10) : 现.nextStepAt.toISOString(), 项目: 落点.项目 };
+    if (更远 || (原文 && 原文 !== p.subject.trim())) 顶下 = { subject: 原文 || "项目下一步", plannedAt: 钟.endsWith("08:30") ? 钟.slice(0, 10) : 现.nextStepAt.toISOString(), 项目: 落点.项目, 方式: await 下一步方式(prisma, me.id, 落点.项目, 现.nextStepAt) };
   }
   const w = await 写项目下一步(me, 落点.项目, (认标 && 标!.只换日子 && 原文) || p.subject, 时间, 现在, 现 ?? undefined);
   if (!w.ok && w.变了) {
@@ -252,7 +263,7 @@ export async function 落计划卡(
   let 尾 = "（没有另建客户跟进计划）";
   let 撤记 = w.撤记;
   if (顶下 && w.替换) {
-    const 另 = await 写客户计划(顶下);
+    const 另 = await 不核同刻(() => 写客户计划(顶下));
     const 建 = 另.ok && 另.id ? await prisma.followPlan.findUnique({ where: { id: 另.id }, select: 计划内容列 }) : null;
     if (撤记 && 建) 撤记 = { ...撤记, 计划: { id: 另.id!, 版: 计划版of(另.id!, 建) } };
     替 = 另.ok ? `（这件「${p.subject.trim()}」${短(新!, 现!.nextStepAt!)}当下一步；原来那件${原件}${更远 ? "日子更远" : "是同一天的另一件"}，改记成了客户跟进计划）` : `（替换了原来的下一步；原来那件${原件}没能另记）`;

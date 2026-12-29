@@ -109,11 +109,11 @@ export async function 请财务填(me: 谁, projectId: string, 现在: Date = ne
 
 export async function 汇率改好通知(me: 谁, p: { id: string; name: string; ownerId: string; pooledAt: Date | null }, 现在: Date): Promise<void> {
   if (p.pooledAt || p.ownerId === me.id) return;
-  await 发项目通知(p, [p.ownerId], { kind: "财务待办", title: `项目「${p.name}」比价用汇率改好了，可以再试一次`, link: `/projects/${p.id}`, key: `price-rate-done:${p.id}:${现在.getTime()}` });
+  await 发项目通知(p, [p.ownerId], { kind: "财务待办", title: `项目「${p.name}」比价用汇率改好了，可以再试一次`, link: 价格子链(p.id), key: `price-rate-done:${p.id}:${现在.getTime()}` });
 }
 
 /** 财务填好 / 改了以后告诉负责人（本人填的、项目在公海或已结束的不发） */
-export async function 底价填好通知(me: 谁, p: { id: string; name: string; ownerId: string; pooledAt: Date | null; result: string | null }, 现在: Date): Promise<void> {
+export async function 底价填好通知(me: 谁, p: { id: string; name: string; ownerId: string; pooledAt: Date | null; result: string | null }, 现在: Date, 原来有价 = false): Promise<void> {
   if (p.pooledAt || p.result || p.ownerId === me.id) return;
-  await 发项目通知(p, [p.ownerId], { kind: "财务待办", title: `项目「${p.name}」参考底价填好了，可以往下走`, link: `/projects/${p.id}`, key: `price-done:${p.id}:${现在.getTime()}` });
+  await 发项目通知(p, [p.ownerId], { kind: "财务待办", title: `项目「${p.name}」参考底价${原来有价 ? "改了，请重新看一眼" : "填好了，可以往下走"}`, link: 价格子链(p.id), key: `price-done:${p.id}:${现在.getTime()}` });
 }

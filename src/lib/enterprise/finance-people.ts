@@ -7,7 +7,7 @@ import { recordAudit } from "@/lib/audit";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 财务板块开着, 财务板块库里开着 } from "@/lib/project/finance-board/switch";
 import { 开票列表财务, 在财务名单, 财务的, 能填结算, 是系统管理员, 是教练, 只看的人, 没设业务角色, type 谁 } from "./permissions";
-import { 缺业务角色话, 指定人键, 指定人原文of, type 指定人原文, type 指定人岗位 } from "./finance-people-core";
+import { 合名单, 缺业务角色话, 指定人键, 指定人原文of, type 指定人原文, type 指定人岗位 } from "./finance-people-core";
 import { 能力有效 } from "@/lib/capability";
 import type { 组织 } from "./org-core";
 
@@ -32,15 +32,16 @@ export function 能办(岗位: 指定人岗位, me: 谁, org: 组织 | null): bo
   return 是系统管理员(me, org) || !!org.指定人?.[岗位]?.has(me.id);
 }
 
-/** 改一份名单：只有系统管理员；新加的必须在职、不是教练、没设只看某人；财务还要有业务角色、至少留一位在职的。调用方存完要清组织缓存（同 org-actions.ts 改完了） */
-export async function 存指定人(me: 谁 & { name: string }, org: 组织 | null, 岗位: 指定人岗位, ids: readonly string[]): Promise<{ ok: true } | { ok: false; error: string }> {
+/** 改一份名单（带上打开时看到的那份，就只加减动过的人，回合出来的名单，T-1581）：只有系统管理员；新加的必须在职、不是教练、没设只看某人；财务还要有业务角色、至少留一位在职的。调用方存完要清组织缓存（同 org-actions.ts 改完了） */
+export async function 存指定人(me: 谁 & { name: string }, org: 组织 | null, 岗位: 指定人岗位, ids: readonly string[], 看到的?: readonly string[]): Promise<{ ok: true; 名单?: string[] } | { ok: false; error: string }> {
   if (!org || !是系统管理员(me, org) || 只看的人(org, me.id)) return { ok: false, error: "只有系统管理员能改名单" };
-  const 设 = [...new Set(ids)];
+  let 设 = [...new Set(ids)];
   let 新加: string[] = [], 去掉: string[] = [];
-  // 原名单在写事务里读：两位管理员同时存时，被后一次盖掉的人也算得进「去掉了谁」
+  // 原名单在写事务里读：两位管理员先后存时，加减到最新那份上；没带看到的那份才整份换，被盖掉的人也算得进「去掉了谁」
   const 错 = await prisma.$transaction(async (tx) => {
     const 现: 指定人原文 = 指定人原文of((await tx.setting.findUnique({ where: { key: 指定人键 }, select: { value: true } }))?.value);
     const 原 = 现[岗位] ?? (岗位 === "财务" ? [...开票列表财务] : []);
+    if (看到的) 设 = 合名单(看到的, 设, 原);
     新加 = 设.filter((id) => !原.includes(id));
     去掉 = 原.filter((id) => !设.includes(id));
     if (新加.some((id) => !org.成员.has(id))) return "选的人有的已经不在组织里了，刷新再选";
@@ -60,7 +61,7 @@ export async function 存指定人(me: 谁 & { name: string }, org: 组织 | nul
   const 名 = new Map((await 分段查([...新加, ...去掉], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 列 = (xs: string[]) => xs.map((id) => 名.get(id) ?? id).join("、") || "无";
   await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 指定人键, summary: `改${岗位}名单：加上 ${列(新加)}；去掉 ${列(去掉)}`, detail: { 岗位, 名单: 设, 加上: 新加, 去掉 } });
-  return { ok: true };
+  return 看到的 ? { ok: true, 名单: 设 } : { ok: true };
 }
 
 /** 能不能进「发货待办」页、左栏有没有这一项：生产、发运名单里的人和系统管理员 */

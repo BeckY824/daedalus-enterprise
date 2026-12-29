@@ -47,6 +47,12 @@ describe("财务板块关着", () => {
     expect((await 读消息页({ 看: "未读" })).行们.map((r) => r.id)).toEqual(["fo_other"]);
     expect(await prisma.entNotice.count({ where: { id: { in: ["fo_ask", "fo_remind"] }, readAt: null } })).toBe(2);
   });
+  it("「可以发货了，请叫车」关着时不计；告诉负责人的放行结果照计（T-1592）", async () => {
+    await 建("fo_car", "ship-verdict:s1:1:岗");
+    await 建("fo_res", "ship-verdict:s1:1");
+    expect(await 三个红数()).toEqual([2, 2, 2]);
+    expect((await 读消息页({ 看: "未读" })).行们.map((r) => r.id).sort()).toEqual(["fo_other", "fo_res"]);
+  });
   it("要排的名单空了：条件一条都不匹配，不是不限（空「或」套在 AND 里会被丢掉）", async () => {
     expect(办不了条件([])).toEqual({ id: { in: [] } });
     expect(await prisma.entNotice.count({ where: { AND: [{ userId: "fo_u1" }, 办不了条件([])!] } })).toBe(0);

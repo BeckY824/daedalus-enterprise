@@ -83,12 +83,12 @@ it("进不了的客户：待办、已完成都只写名字，进得去的照旧�
   const { page, errors } = await 打开();
   await page.getByText("回访p1").waitFor();
   expect(await page.locator('a[href="/customers/c-lost"]').count()).toBe(0);
-  expect(await page.locator('a[href="/customers/c-ok"]').count()).toBe(1);
+  expect(await page.locator('.kit-row-meta a[href="/customers/c-ok"]').count()).toBe(1);
   expect(await page.getByText(长名).count()).toBe(2); // 计划、待办各一行
   await 切已完成(page);
   await page.getByText("做完plan:d1").waitFor();
   expect(await page.locator('a[href="/customers/c-lost"]').count()).toBe(0);
-  expect(await page.locator('a[href="/customers/c-ok"]').count()).toBe(1);
+  expect(await page.locator('.kit-row-meta a[href="/customers/c-ok"]').count()).toBe(1);
   expect(errors).toEqual([]); await page.close();
 });
 
@@ -125,7 +125,7 @@ it("市场进不了详情的项目：下一步只写项目名，不给链接；�
   await page.getByText("进不了的下一步").waitFor();
   expect(await page.locator('a[href="/projects/p-lost"]').count()).toBe(0);
   expect(await page.getByText(项目长名).count()).toBe(1);
-  expect(await page.locator('a[href="/projects/p-ok"]').count()).toBe(1);
+  expect(await page.locator('.kit-row-meta a[href="/projects/p-ok"]').count()).toBe(1);
   expect(errors).toEqual([]); await page.close();
 });
 

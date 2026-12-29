@@ -44,6 +44,8 @@ async function HandoverPage({ searchParams }: { searchParams?: Promise<{ focus?:
     // 客户三态开着才摆「待交接」那张表（M-公海-52，设置缓存里读）
     生效组织规则(),
   ]);
+  // T-1563：平均移交名单里关了接收的人灰着写原因；话沿用接手人下拉那一份（服务端同一道拦，不另查）
+  const 灰话 = new Map(候选.map((u) => [u.id, "暂停话" in u && typeof u.暂停话 === "string" ? u.暂停话 : undefined]));
   // 项目名直接链到项目页会跳去的地址（跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白）
   // 1212A-70c：每行的业务线 + 各线能接的人（服务端算好；下拉只列同线的人）
   const 行线 = await 各对象的线(人们.flatMap((p) => p.客户.map((c) => c.id)), 人们.flatMap((p) => p.项目.map((x) => x.id)));
@@ -59,7 +61,7 @@ async function HandoverPage({ searchParams }: { searchParams?: Promise<{ focus?:
       候选={候选.map((u) => ({ id: u.id, name: u.name, ...("暂停话" in u && typeof u.暂停话 === "string" ? { 暂停话: u.暂停话 } : {}) }))}
       人工={人工状 && !人工状.找得到 && 人工状.可人工选.length ? { 候选: 人工状.可人工选 } : null}
       同线={同线}
-      平均候选={Object.fromEntries(平均候选)}
+      平均候选={Object.fromEntries([...平均候选].map(([id, us]) => [id, us.map((u) => ({ ...u, 暂停话: 灰话.get(u.id) }))]))}
       平均冷却={Object.fromEntries(平均冷却)}
       项目模式={项目模式}
       三态开={项目模式 && 规则.三态.开}

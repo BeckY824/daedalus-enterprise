@@ -52,5 +52,13 @@ export function 带缓存读授权(选项: { 公钥?: string } = {}): 授权状�
 /** 启动时调一次：把带缓存的读取注入能力注册表。返回还原函数（测试用）。公钥参数只供测试使用，启动处不传（用内置公钥）。 */
 export async function 接上能力授权(选项: { 公钥?: string } = {}): Promise<() => void> {
   const { 注入授权读取 } = await import("@/lib/capability");
-  return 注入授权读取(() => 带缓存读授权(选项));
+  // 一口气连着判很多次（同一段同步代码里）只看一次盘，这段跑完就作废，下次照旧现看（T-1575：渠道页一次判几十万回，全花在 stat 上）
+  let 本拍: 授权状态 | null = null;
+  return 注入授权读取(() => {
+    if (!本拍) {
+      本拍 = 带缓存读授权(选项);
+      queueMicrotask(() => { 本拍 = null; });
+    }
+    return 本拍;
+  });
 }

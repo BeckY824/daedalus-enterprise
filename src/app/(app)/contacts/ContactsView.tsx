@@ -187,7 +187,7 @@ function ContactsView({
       render: (_, r) =>
         r.phone || r.wechat ? (
           <span className="copy-val-row" style={{ maxWidth: 200 }}>
-            {r.phone ? <CopyValue 叫法="电话" value={r.phone} /> : "—"}
+            {r.phone ? <CopyValue 可拨 叫法="电话" value={r.phone} /> : "—"}
             {r.wechat && <span className="muted copy-val-t"> · {r.wechat}</span>}
           </span>
         ) : (

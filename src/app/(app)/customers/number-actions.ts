@@ -21,6 +21,7 @@ import { 读的我 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 记查询, 号码撞别组, 名字撞别组 } from "@/lib/enterprise/scan-query";
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
+import { 恢复回来通知 } from "@/lib/enterprise/notice-restored";
 import { 名键 } from "@/lib/enterprise-import/clean";
 import { 验号码, 查重提示, 二次新建放行 } from "@/lib/enterprise/contact-format";
 import { 记撞号确认, 窗内同号已推, 是本人名下, 本人不能点是话 } from "@/lib/enterprise/repeat-inquiry-v1";
@@ -256,6 +257,7 @@ export async function 从回收站捞回(类型: string, 值: string): Promise<�
       });
     }
     // P-删-06：捞回的客户原负责人已停用，进了客户公海 / 例外留在他名下，告诉他的直属上级（没有就系统管理员），几位合成一条
+    for (const x of r.回来的) if (x.t === "Customer") await 恢复回来通知(me, "Customer", x.id); // 在职负责人、申请删除的人（T-1548）
     await 恢复到停用负责人通知(me, r.回来的.flatMap((x) => (x.停用负责人 ? [{ id: x.id, ...x.停用负责人 }] : [])));
     for (const p of ["/customers", "/contacts", "/projects", "/settings"]) revalidatePath(p);
     const 客户 = r.回来的.filter((x) => x.t === "Customer").length;

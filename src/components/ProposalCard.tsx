@@ -46,7 +46,7 @@ import { 币种符号 } from "@/lib/currency";
 import { 建议结果, 记下建议结果, 清掉建议结果, 记下回执, 读回执, 记下自动确认, 自动确认过 } from "@/lib/ai-jobs";
 import { 记下写入中, 在写入, 订阅写入, 留下没写话, 读没写话 } from "@/lib/ai-card-writing";
 import { statusLabel, 签约叫, 外贸精简, type BusinessConfig } from "@/lib/business-config";
-import { 跟进类型们, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES } from "@/lib/constants";
+import { 跟进类型们, 是待办类型, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES } from "@/lib/constants";
 import { dayjs } from "@/lib/utils";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { useMotionTheme } from "@/components/MotionTheme";
@@ -55,6 +55,7 @@ import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-cor
 import { useSameLineOwner } from "@/app/(app)/customers/use-same-line-owner";
 import { 企业版字典, 显示节点名 } from "@/lib/project/stage-dict";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
+import { 钟点注 } from "@/lib/agent/plan-clock-note";
 import { 是项目卡, 不可撤销, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
 import { 落印行们 } from "@/lib/agent/seal-lines";
 // 回执里的「撤不掉怎么办」说明：只在补画像回执出来后才画，那一串文案不进首页首屏 JS（速度闸门 A，PR #596）
@@ -714,7 +715,7 @@ function Card({
       {能换人 && <ProposalCandidates 最初={proposal} 原={proposal.customerId!} 现={draft} 忙={state === "saving"} 换={setDraft} 自己={proposal.id} 同换={库} 带条={!批} />}
 
       <ConfigProvider componentDisabled={state === "saving" || !!等几格 || undefined}><div className="prop-body" inert={!!等几格}>
-        {是项目卡(draft.kind) && <ProjectProposalFields draft={draft as 项目卡} setDraft={(p) => setDraft(p)} 没存上={err} />}{draft.kind === "project_followup" && <FollowCardContact 卡号={proposal.卡号} 段号={proposal.段号} 按项目 附={卡上附带(draft)} customerId="" type={draft.type} contactId={draft.contactId} projectId={draft.targetId} content={draft.content} onPick={(id) => setDraft({ ...draft, contactId: id })} 记中={记进程中} onNoted={() => { const 回执 = { at: dayjs().format("HH:mm"), 结果话: 已记进程话 }; set落印(回执); if (记号) 记下回执(记号, 回执); setState("done"); router.refresh(); }} />}
+        {是项目卡(draft.kind) && <ProjectProposalFields draft={draft as 项目卡} setDraft={(p) => setDraft(p)} 没存上={err} />}{draft.kind === "project_followup" && <FollowCardContact 没存上={err} 卡号={proposal.卡号} 段号={proposal.段号} 按项目 附={卡上附带(draft)} customerId="" type={draft.type} contactId={draft.contactId} projectId={draft.targetId} content={draft.content} onPick={(id) => setDraft({ ...draft, contactId: id })} 记中={记进程中} onNoted={() => { const 回执 = { at: dayjs().format("HH:mm"), 结果话: 已记进程话 }; set落印(回执); if (记号) 记下回执(记号, 回执); setState("done"); router.refresh(); }} />}
         {draft.kind === "set_status" && (
           <Field label={draft.field === "followStatus" ? "跟进状态" : "决策状态"} 现值={现值文本(draft, draft.field, b)}>
             <Select
@@ -818,7 +819,7 @@ function Card({
                 size="small"
                 style={{ width: 160 }}
                 value={draft.type}
-                options={跟进类型们(外贸精简(b)).map((t) => ({ value: t.value, label: t.label }))}
+                options={跟进类型们(外贸精简(b)).filter((t) => !是待办类型(t.value) || t.value === draft.type).map((t) => ({ value: t.value, label: t.label }))}
                 onChange={(v) => setDraft({ ...draft, type: v })}
               /><NeedPhoneHint 话={err} customerId={跟进客户} projectId={draft.projectId} />
             </Field>
@@ -889,6 +890,7 @@ function Card({
               />
               <Checkbox checked={!isCalendarDate(draft.plannedAt)} onChange={e => setDraft({ ...draft, plannedAt: e.target.checked ? dayjs(draft.plannedAt || undefined).toISOString() : dayjs(draft.plannedAt || undefined).format("YYYY-MM-DD") })}>指定钟点并到点提醒</Checkbox>
             </Field>
+            {钟点注(draft) && <div className="pc-clock-note">{钟点注(draft)}</div>}
             {b.projectMode && <PlanProjectPick customerId={我换?.现 ?? draft.customerId} value={draft.projectId} onBlocked={set计划被挡} onChange={(id) => setDraft((d) => (d.kind === "add_plan" ? { ...d, projectId: id } : d))} 改期={draft.改下一步?.项目} />}<PlanRescheduleLine 标={draft.改下一步} plannedAt={draft.plannedAt} projectId={draft.projectId} onChange={(标) => setDraft((d) => (d.kind === "add_plan" ? { ...d, 改下一步: 标 } : d))} />
             <Field label="方式">
               <OptionInput size="small" style={{ width: 140 }} placeholder="选一种或直接填" allowClear={false} value={draft.method} options={FOLLOW_METHODS} onChange={(v) => setDraft({ ...draft, method: v })} />

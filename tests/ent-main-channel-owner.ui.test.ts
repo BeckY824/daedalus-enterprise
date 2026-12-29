@@ -89,7 +89,7 @@ it("「编辑」弹窗里选负责人、渠道属性，保存交 ownerId / attr�
     await 选(page, 弹窗, "渠道属性", "主动自拓");
     await 弹窗.getByRole("button", { name: /保\s*存/ }).click();
     await expect.poll(async () => (await 存的(page)).length).toBe(1);
-    expect((await 存的(page))[0]).toMatchObject({ id: "m2", name: "没人管的主渠道", ownerId: "u2", attr: "主动自拓" });
+    expect((await 存的(page))[0]).toMatchObject({ id: "m2", ownerId: "u2", attr: "主动自拓" });
 
     // 清掉：原来有负责人、属性的，清空后交 null
     await 行(page, "百度").getByRole("button", { name: "编辑" }).click();

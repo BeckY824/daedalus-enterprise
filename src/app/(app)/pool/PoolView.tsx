@@ -41,7 +41,7 @@ import { 不含已隐藏句 } from "@/lib/enterprise/history-hide-text";
 import { 跟进档们, 跟进档叫法, 是跟进档 } from "@/lib/enterprise/pool-follow-filter";
 import { useCustomFilters } from "@/components/CustomFilters";
 import { PageHead, RowLink } from "@/components/ui";
-import { fmtDateTime, smartTime, 成员选项, type 可选成员 } from "@/lib/utils";
+import { fmtDateTime, smartTime, 有跨年, 成员选项, type 可选成员 } from "@/lib/utils";
 import { useUrlFilters } from "@/lib/url-filters"; import { useListKeep } from "@/lib/list-keep";
 import BatchFilterTag from "@/components/BatchFilterTag";
 import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
@@ -865,6 +865,8 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
     d ? <span className="nowrap pool-t" title={fmtDateTime(d)}>{smartTime(d)}</span> : <span className="muted">{空}</span>;
   /** 别线行（公海按业务线）除名字外一律「—」：不能写「没跟进过」（暗示没人跟过），时间也不给 */
   const 行时间 = (r: 公海行, d: string | Date | null | undefined) => (r.别线 ? <span className="muted">—</span> : 时间(d));
+  // 跨年写全年份比平时宽 40px（T-1630，元旦后整列都会这样）：入池时间跨年，两列时间并成一列两行（同 1024 那一档）；只有最后跟进跨年，那一列放宽
+  const 入池跨年 = 有跨年(行.map((r) => r.入池时间)), 跟进跨年 = 有跨年(行.map((r) => r.最后跟进)), 并时间 = 窄 || 入池跨年;
   const 全部列: 列<公海行>[] = [
     {
       // 列宽留余量（G-A 审查）：1366 各列 + 勾选列 1062 对内容区 1094、1024 是 732 对 752（入池原因 +20、项目名与入池 / 跟进各 -4 后），留 20——Windows 纵向滚动条占 17 也不横滚、
@@ -902,11 +904,11 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
     },
     ...(窄 ? [] : [{
       title: "当前进程", key: "进程", width: 宽档 ? 116 : 84,
-      render: (_: unknown, r: 公海行) => r.进程 ? <span className="clamp" title={r.进程明细 ?? r.进程}>{r.进程}</span> : <span className="muted">—</span>,
+      render: (_: unknown, r: 公海行) => r.进程 ? <span className="clamp" title={r.进程明细 ?? r.进程}>{宽档 ? r.进程 : r.进程.replace(/^(线索|商机|订单)-/, "") /* 窄档只放得下节点名，阶段在悬停里（T-1625） */}</span> : <span className="muted">—</span>,
     }]),
-    ...(窄
+    ...(并时间
       ? [{
-        title: "入池 / 跟进", key: "时间", width: 116, align: "right" as const, className: "pool-tcol", ...序列("pooled"),
+        title: "入池 / 跟进", key: "时间", width: !窄 && (入池跨年 || 跟进跨年) ? 126 : 116, /* 1024 没有余量，跨年靠收窄字间空放下 */ align: "right" as const, className: "pool-tcol", ...序列("pooled"),
         render: (_: unknown, r: 公海行) => (
           <div className="pool-t2">
             <div>{行时间(r, r.入池时间)}</div>
@@ -915,11 +917,11 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
         ),
       }]
       : [
-        { title: "最后跟进", key: "跟进", width: 宽档 ? 128 : 140, align: "right" as const, className: "pool-tcol", ...序列("follow"), render: (_: unknown, r: 公海行) => 行时间(r, r.最后跟进) },
+        { title: "最后跟进", key: "跟进", width: !宽档 ? 140 : 跟进跨年 ? 138 : 128, align: "right" as const, className: "pool-tcol", ...序列("follow"), render: (_: unknown, r: 公海行) => 行时间(r, r.最后跟进) },
         { title: "入池时间", key: "入池", width: 100, align: "right" as const, className: "pool-tcol", ...序列("pooled"), render: (_: unknown, r: 公海行) => 行时间(r, r.入池时间) },
       ]),
     // 创建时间（原排序下拉里的一项）：默认收在「列」里，勾出来再点表头排
-    { title: "创建时间", key: "创建", width: 104, align: "right" as const, className: "pool-tcol", 默认: false, ...序列("created"), render: (_: unknown, r: 公海行) => (!r.别线 && r.创建时间 ? <span className="nowrap pool-t">{smartTime(r.创建时间)}</span> : <span className="muted">—</span>) },
+    { title: "创建时间", key: "创建", width: 有跨年(行.map((r) => r.创建时间)) ? 138 : 104, align: "right" as const, className: "pool-tcol", 默认: false, ...序列("created"), render: (_: unknown, r: 公海行) => (!r.别线 && r.创建时间 ? <span className="nowrap pool-t">{smartTime(r.创建时间)}</span> : <span className="muted">—</span>) },
     // T-0165：1024 / 1280 原因文字区原只露 4 个字（53 / 65px），1280 让到至少 6 个字（表左右各留 16 后从项目名、进程、入池时间匀 10，UI-1229）、1024 让到 5 个字（1024 再多就破「内容区减 24px 不横滚」）；仍一行省略号 + 悬停看全文
     { title: "入池原因", key: "原因", width: 窄 ? 96 : 宽档 ? 148 : 112, render: (_, r) => 原因格(r) },
     // 有无电话（E-628 三）：公海里号码打码，列表只告诉有没有（任一电话类号码有值 = 有）；项目行（客户不在客户公海）没有这一说，写「—」

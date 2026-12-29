@@ -122,6 +122,7 @@ describe("⑧ 凭证退回", () => {
     expect(行!.returnedAt!.getTime()).toBe(T0);
     const 通知 = await prisma.entNotice.findMany({ where: { userId: 销售.id } });
     expect(通知.filter((n) => n.kind === "凭证退回")).toHaveLength(1);
+    expect(通知.find((n) => n.kind === "凭证退回")!.link).toMatch(/\?card=project-payments-fold#project-payments-fold$/); // 点进去落到回款卡（T-1586）
     expect(await 以(财务, () => 退回凭证({ ...财务 }, a, "凭证看不清"))).toEqual({ ok: false, error: 凭证已退回话 });
     expect(await 以(销售, () => 删凭证附件({ ...销售 }, a))).toEqual({ ok: false, error: 退回的不能删话 });
     await 传(款); // 重传
@@ -281,6 +282,39 @@ describe("⑪b 审后改：回收站列表与清过期同一个判法", () => {
     return id;
   };
   const 在 = (t: "project" | "customer" | "contact" | "followUp", id: string) => 看已删(() => (prisma[t] as unknown as { count: (a: object) => Promise<number> }).count({ where: { id } }));
+  describe("T-1615 发过货或开过票的项目同样留住", () => {
+    const 造发货 = (status: string) => prisma.entShipment.create({ data: { projectId: 项目甲, status } });
+    const 造票 = (voided = false) => prisma.entProjectInvoice.create({ data: { projectId: 项目甲, amount: 1, currency: "CNY", voidedAt: voided ? 天前(50) : null } });
+    const 整户进回收站 = async () => {
+      await prisma.project.update({ where: { id: 项目甲 }, data: { deletedAt: 天前(40) } });
+      await prisma.customer.update({ where: { id: 客户甲 }, data: { deletedAt: 天前(40) } });
+    };
+
+    it.each([["已发货", () => 造发货("已发货")], ["已签收", () => 造发货("已签收")], ["开过票", () => 造票()]] as const)("%s、没到账：30 天后还在、带旗、能恢复，联系人和沟通一起留；手动彻底删除拦", async (_名, 造) => {
+      await 造();
+      const 联系人 = (await prisma.contact.create({ data: { customerId: 客户甲, name: "编造联系人丙", phone: "13900000043", isPrimary: true } })).id;
+      const 沟通 = await 造沟通(客户甲, "编造沟通戊", 项目甲);
+      await prisma.contact.update({ where: { id: 联系人 }, data: { deletedAt: 天前(40) } });
+      await prisma.followUp.update({ where: { id: 沟通 }, data: { deletedAt: 天前(40) } });
+      await 整户进回收站();
+      await 清过期(new Date(T0));
+      for (const [t, id] of [["contact", 联系人], ["followUp", 沟通], ["project", 项目甲], ["customer", 客户甲]] as const) expect(await 在(t, id), t).toBe(1);
+      const 列 = await 以(管, () => 回收站列表({ ...管 }, new Date(T0)));
+      expect(列.find((x) => x.id === 客户甲)?.有已确认回款).toBe(true);
+      expect(await 以(管, () => 彻底删除({ ...管 }, "Project", 项目甲))).toEqual({ ok: false, error: 有已确认回款话 });
+      expect(await 以(管, () => 彻底删除({ ...管 }, "Customer", 客户甲))).toEqual({ ok: false, error: 有已确认回款话 });
+      expect(await 以(管, () => 恢复({ ...管 }, "Customer", 客户甲))).toMatchObject({ ok: true });
+    });
+
+    it.each([["只有待发货", () => 造发货("已安排")], ["开过票又作废", () => 造票(true)]] as const)("%s：照旧清", async (_名, 造) => {
+      await 造();
+      await 整户进回收站();
+      await 清过期(new Date(T0));
+      expect(await 在("project", 项目甲)).toBe(0);
+      expect(await 在("customer", 客户甲)).toBe(0);
+    });
+  });
+
   it("审后2：留住的客户（含连带的联系人、沟通、项目）过了 30 天仍在列表里、带旗、能恢复", async () => {
     const 款 = await 造款(); await 确认(款, "cash");
     const 旧 = 天前(40);

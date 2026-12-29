@@ -32,7 +32,7 @@ beforeAll(async () => {
     import {批次下拉项} from '@/lib/project/import-batch';
     const root=createRoot(document.getElementById('root'));
     const 包=(x)=><ConfigProvider locale={zhCN} theme={themeConfig}><App><BusinessProvider value={DEFAULT_BUSINESS}>{x}</BusinessProvider></App></ConfigProvider>;
-    const 空={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0};
+    const 空={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0,起有效转商机:0};
     const 实={...空,线索:1234567,已判定:500,有效:300,商机:40,订单:3,起线索:10};
     const 渠道们=['c0','c1','c2'].map((id,i)=>({id,name:'渠道'+id,attr:'公域引流',channelOwnerName:'—',投入数:1,mainId:'m1',platform:null}));
     const 份=Object.fromEntries(渠道们.map((c)=>[c.id,实]));

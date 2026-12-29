@@ -195,3 +195,16 @@ it("宽 1280、锚点靠右：弹层仍在视口内，且不被手机规则拉�
   expect(盒.right).toBeLessThanOrEqual(1280);
   expect(盒.right - 盒.left).toBeLessThan(700);
 });
+
+it("T-1539：存完沟通页面刷新下来新时间（原来没有 → 有 → 又改），按钮跟着变，不用整页刷新", async () => {
+  const page = await 打开();
+  // 不换 key：同一个组件实例拿到新 props（router.refresh 就是这样）
+  const 同一颗 = (墙钟: string | null) => page.evaluate((w) => (window as unknown as { __render: (v: unknown) => void }).__render({ 能改: true, 墙钟: w, k: 1 }), 墙钟);
+  const 钮 = page.getByRole("button", { name: "改下一步时间" });
+  await 同一颗(null);
+  await 同一颗(`${明天} 08:30`);
+  await expect.poll(() => 钮.innerText()).toContain("明天 08:30");
+  await 同一颗(`${明天} 15:00`);
+  await expect.poll(() => 钮.innerText()).toContain("明天 15:00");
+  await page.close();
+});

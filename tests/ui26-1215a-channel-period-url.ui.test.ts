@@ -34,7 +34,7 @@ beforeAll(async () => {
     const 行=(id,name,全,月)=>({id,name,phone:null,remark:null,active:true,attr:'公域引流',platform:name,mainId:'m1',strategies:[],endDate:null,createdAt:'2000-10-01T00:00:00.000Z',updatedAt:'2000-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'me',channelOwnerName:'小王',
       统计:统(全,全*100),期统计:{本月:统(月,0),本季:统(全,全*100)}});
     const rows=[行('a',长名+'|账号一',41,7),行('b',长名+'|账号二',23,0),行('c','短名',5,2)];
-    const 空期={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0};
+    const 空期={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0,起有效转商机:0};
     const 份=(k)=>Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r[k]}]));
     const 底数={本月:Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r.期统计.本月.关联项目}])),本季:Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r.统计.关联项目}])),全部:Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r.统计.关联项目}]))};
     // 地址栏带着自定义、那一段的数还没到（期统计里没有 自定义）：表格出骨架

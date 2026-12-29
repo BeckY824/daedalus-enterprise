@@ -3,8 +3,11 @@
  * 另查日志：操作日志、服务端报错里不带个人比例和单笔金额。数据都是编的，时间用注入的固定时钟（基 + 分钟）。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, 视图: false }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 视图外部拒: async () => (mocks.视图 ? { ok: false, error: "切换视图里不给" } : null) }));
@@ -25,6 +28,7 @@ import { TOOLS } from "@/lib/agent/tools";
 import { 认字段, 查询表 } from "@/lib/agent/query";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 读项目提成 } from "@/lib/project/commission-db";
+import { ProjectCommissionCard } from "@/app/(app)/projects/[id]/ProjectCommission";
 import { 存提成公式 } from "@/lib/project/commission-formula-db";
 import { 读操作日志 } from "@/lib/enterprise/log-read";
 import { 公式没固定找谁话, 公式补齐了话, 没固定原因 } from "@/lib/project/settle-words";
@@ -154,7 +158,7 @@ describe("已固定的：看不看得到、给什么和提成卡一样", () => {
 describe("算不出的：说缺什么，和提成卡同一句；看不到的不说", () => {
   it("缺合同金额：说缺什么、补齐自动固定，但导入补上的要撤销再确认；导入补齐了 = 要撤销再确认", async () => {
     await 改项({ contractAmount: null });
-    await 选公式(式([[10, "合同金额"]]));
+    await 选公式(式([[10, "合同金额"], [1, "底价"]]));
     expect(await 确认()).toMatchObject({ ok: true, 固定了提成: false });
     for (const u of [管, 财务, 甲]) {
       const 句 = 原因(await 问(u));
@@ -224,5 +228,51 @@ describe("日志里不带个人比例、单笔金额", () => {
     // 类型不对（只有代码写错才会）：Prisma 的原文带值，落盘的那一行不带
     const 型 = await 写错({ fixedTotal: "87654321" });
     expect(JSON.stringify(服务端出错行(型, { headers: {} }, { routeType: "action", routePath: "/projects/[id]" }, { role: "未登录" }))).not.toMatch(/87654321|37\.51/);
+  });
+});
+
+describe("结算币种和合同不同、还没确认（T-1520）", () => {
+  beforeEach(async () => {
+    await 改项({ settleCurrency: "USD" });
+    await prisma.entCommission.update({ where: { projectId: pid }, data: { basePriceCurrency: "USD" } });
+  });
+  /** 真卡渲染出来的 HTML：数据走 读项目提成，和项目页一样 */
+  const 画卡 = async (u: 人) => renderToStaticMarkup(createElement(ProjectCommissionCard, { projectId: pid, t: (await 卡(u))!, 忙: false, 跑: async () => true, 底价叫: "结算底价", 结算开: true, 订单阶段: true }));
+  it("底价按结算币种填对了：三种人的卡只说等财务确认，没有重填、没有确认钮；确认后照 USD 固定", async () => {
+    for (const u of [甲, 乙, 财务]) {
+      const 页 = await 画卡(u);
+      expect(页, u.name).toContain("结算还没确认，先不出预估");
+      expect(页, u.name).toContain("由财务确认结算后固定");
+      expect(页, u.name).not.toMatch(/重填|按 USD 确认|按 USD 算/);
+    }
+    expect(await 确认()).toMatchObject({ ok: true, 固定了提成: true });
+    expect(await 画卡(乙)).not.toContain("结算还没确认");
+    expect((await 行()).fixedTotal).toBe(10400);
+  });
+  it("底价还是按 CNY 填的：确认前后都要重填，只有负责人有钮，别人写请项目负责人重填", async () => {
+    await prisma.entCommission.update({ where: { projectId: pid }, data: { basePriceCurrency: "CNY" } });
+    for (const 已确认 of [false, true]) {
+      if (已确认) await 改项({ settleStatus: "已确认" });
+      const 甲页 = await 画卡(甲);
+      expect(甲页).toContain("重填底价后固定");
+      expect(甲页).toContain("按 USD 确认");
+      expect(甲页).not.toContain("请项目负责人");
+      if (已确认) expect(甲页).toContain("现在按 USD 记，请按 USD 重填");
+      for (const u of [乙, 财务]) {
+        const 页 = await 画卡(u);
+        expect(页, u.name).toContain("请项目负责人重填底价后固定");
+        expect(页, u.name).not.toContain("按 USD 确认");
+        // 没确认时成交还是 CNY，预估照算，那句话卡上不摆
+        if (已确认) expect(页, u.name).toContain("现在按 USD 记，请项目负责人按 USD 重填");
+      }
+    }
+  });
+  it("按公式、确认后还缺条件（用合同金额而合同是 CNY）：确认前不承诺会算出来", async () => {
+    await 选公式(式([[10, "合同金额"], [1, "底价"]]));
+    for (const u of [甲, 乙, 财务]) {
+      const 页 = await 画卡(u);
+      expect(页, u.name).toContain("结算还没确认，先不出预估");
+      expect(页, u.name).not.toMatch(/重填|按 USD 算/);
+    }
   });
 });

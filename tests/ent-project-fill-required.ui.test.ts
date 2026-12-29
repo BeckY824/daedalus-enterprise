@@ -483,6 +483,42 @@ describe("完成节点框：一窗填完", () => {
     await page.close();
   }, 60_000);
 
+  it("T-1597：需求类型和打的字，关了再开、整页重来都带回；停用的选项不带回；所在地说清选到省", async () => {
+    const { page, errors } = await 开({ 还差: ["需求类型", "痛点标注", "项目所在地"] });
+    const 再来 = async (改项?: object) => {
+      await page.goto("http://proj.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+      await page.evaluate(a => (window as unknown as W).__开(a), { 还差: ["需求类型", "痛点标注", "项目所在地"], p: 改项 });
+      await page.locator('[data-required="需求类型"]').waitFor();
+    };
+    const 类型行 = page.locator('[data-required="需求类型"]'), 痛点格 = page.locator('[data-required="痛点标注"] textarea, [data-required="痛点标注"] input').first();
+    expect(await page.locator(".proj-fill-foot").innerText()).toContain("（选到省就行，国外的换国家）");
+    await 选(page, "需求类型", "选项一");
+    await page.keyboard.press("Escape").catch(() => {});
+    if (!(await 类型行.count())) await page.evaluate(() => (window as unknown as { __重开: () => void }).__重开());
+    await 痛点格.fill("编造的痛点");
+    // 关了框在同一页再开、什么都没改：本机那份不能清掉
+    await page.locator(".ant-modal-close").click();
+    await page.locator("#关了").waitFor();
+    await page.evaluate(() => (window as unknown as { __重开: () => void }).__重开());
+    await 类型行.waitFor();
+    await 再来();
+    await expect.poll(() => 类型行.innerText()).toContain("选项一");
+    expect(await 痛点格.inputValue()).toBe("编造的痛点");
+    // 选项停用了：那一项不带回，字照样带回
+    const 新画像 = { 项们: [{ 键: "productNeeds", 名: "需求类型", 多选: true, 选项: ["选项二"] }], 值: { productNeeds: [] } };
+    await 再来({ 画像: 新画像 });
+    await expect.poll(() => 痛点格.inputValue()).toBe("编造的痛点");
+    expect(await 类型行.innerText()).not.toContain("选项一");
+    // 「清空」回到没填的样子，再来也没有
+    await page.locator(".draft-hint-clear").click();
+    await expect.poll(() => 痛点格.inputValue()).toBe("");
+    await 再来();
+    expect(await 痛点格.inputValue()).toBe("");
+    expect(await 类型行.innerText()).not.toContain("选项一");
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
   it("窗外项：不摆控件、不给一键完成，给入口；已填的可以先存，回来草稿还在", async () => {
     const { page } = await 开({ 还差: ["金额", "合同附件", "回款", "下一步时间", "线索验证结果", "来源"] });
     await page.getByRole("spinbutton", { name: "金额" }).fill("88");

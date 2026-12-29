@@ -106,7 +106,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
             <WhyOff why={忙 ? null : 金额认不出(底价) ? 金额重填话 : 底价 === t.项目底价 && !t.提示 && "底价没改过，改了才能保存"}><SaveButton type="default" 未存={底价 !== t.项目底价} disabled={忙 || (底价 === t.项目底价 && !t.提示) || 金额认不出(底价)} 做={() => 跑给按钮(跑, 存底价)}>{t.提示 ? `按 ${填币} 确认` : "保存"}</SaveButton></WhyOff>
           </Space.Compact>
         ) : (
-          <span title={t.能填底价 && 固定了 ? "已经赢单，实际提成已固定，不能再改" : 底价叫 === 原底价名 ? `${底价叫}由项目负责人填` : `${底价叫}由项目负责人本人填，没填时财务可以在结算里补`}>{钱(t.实际?.项目底价 ?? t.项目底价)}</span>
+          <span title={t.能填底价 && 固定了 ? "已经赢单，实际提成已固定，不能再改" : 底价叫 === 原底价名 ? `${底价叫}由项目负责人填` : `${底价叫}由项目负责人本人填，没填时财务可以在结算里补`}>{t.实际?.项目底价 == null && t.底价币 && t.项目底价 != null ? 金额(t.项目底价, t.底价币) : 钱(t.实际?.项目底价 ?? t.项目底价)}</span>
         )}
         {底价能改 && 没存成 && <span role="status" style={淡}>{`${t.本人填 ? "底价记账币种" : "成交币种"}改成 ${填币} 了，刚填的底价没存，请按 ${填币} 重填`}</span>}
       </div>}
@@ -146,7 +146,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
       {!不摆溢价 && <div className="pd-cm-row"><span className="pd-cm-k">项目溢价</span>{用的 ? 钱(用的.项目溢价) : "—"}{用的 && 用的.项目溢价 === 0 && 用的.成交金额 < 用的.项目底价 && <span style={淡}>（成交金额低于底价，溢价算 0）</span>}</div>}
       <div className="pd-cm-row">
         <span className="pd-cm-k">预估提成</span>
-        {公式口径 ? (t.公式?.预估 ? <span>{钱(t.公式.预估.合计)} <span style={淡}>按公式</span></span> : <span style={淡}>{(!隐底价 && (t.提示 ?? t.公式?.没数 ?? t.分档没数?.话)) || "暂时算不出来"}</span>) : 金额口径 ? (t.结算金额预估 ? <span>{钱(t.结算金额预估.合计)} {t.结算金额预估.结算金额比例 != null && <span style={淡}>= 成交金额 × {t.结算金额预估.结算金额比例}%（结算金额口径）</span>}</span> : <span style={淡}>{t.比例隐 ? "暂时算不出来" : "待配比例，不出数"}</span>) : 隐底价 ? (t.预估合计 != null ? 钱(t.预估合计) : <span style={淡}>暂时算不出来</span>) : t.预估 && t.比例 ? <span>{钱(t.预估.合计)} <span style={淡}>= {低于底价(t.预估.成交金额, t.预估.项目底价) ? "成交金额（低于底价，按比例折算）" : "底价"} × {t.比例.底价比例}%（{钱(t.预估.底价提成)}）+ {t.比例.溢价分档 ? "溢价" : "溢价 ×"}{溢价比例话(t.比例)}（{钱(t.预估.溢价提成)}），{t.单设 === "全部" ? "按负责人单设的比例" : t.单设 === "部分" ? `按负责人单设的比例（没设的那项按${t.范围}）` : `按${t.范围}比例`}</span></span> : <span style={淡}>{t.提示 ?? t.分档没数?.话 ?? (t.本人填 && t.项目底价 != null ? `确认结算后按 ${填币} 算` : `填了${底价叫}才算得出来`)}</span>}
+        {公式口径 ? (t.公式?.预估 ? <span>{钱(t.公式.预估.合计)} <span style={淡}>按公式</span></span> : <span style={淡}>{(!隐底价 && (t.提示 ?? t.等确认 ?? t.公式?.没数 ?? t.分档没数?.话)) || "暂时算不出来"}</span>) : 金额口径 ? (t.结算金额预估 ? <span>{钱(t.结算金额预估.合计)} {t.结算金额预估.结算金额比例 != null && <span style={淡}>= 成交金额 × {t.结算金额预估.结算金额比例}%（结算金额口径）</span>}</span> : <span style={淡}>{t.比例隐 ? "暂时算不出来" : "待配比例，不出数"}</span>) : 隐底价 ? (t.预估合计 != null ? 钱(t.预估合计) : <span style={淡}>暂时算不出来</span>) : t.预估 && t.比例 ? <span>{钱(t.预估.合计)} <span style={淡}>= {低于底价(t.预估.成交金额, t.预估.项目底价) ? "成交金额（低于底价，按比例折算）" : "底价"} × {t.比例.底价比例}%（{钱(t.预估.底价提成)}）+ {t.比例.溢价分档 ? "溢价" : "溢价 ×"}{溢价比例话(t.比例)}（{钱(t.预估.溢价提成)}），{t.单设 === "全部" ? "按负责人单设的比例" : t.单设 === "部分" ? `按负责人单设的比例（没设的那项按${t.范围}）` : `按${t.范围}比例`}</span></span> : <span style={淡}>{t.提示 ?? t.等确认 ?? t.分档没数?.话 ?? (t.本人填 && t.项目底价 != null ? `确认结算后按 ${填币} 算` : `填了${底价叫}才算得出来`)}</span>}
       </div>
       {公式口径 && !隐底价 && !固定了 && <公式明细行 快照={t.公式?.预估?.快照} 钱={钱} />}
       {!不摆溢价 && !固定了 && <分档明细行 算={t.预估} 钱={钱} 币种={t.币种} />}
@@ -165,7 +165,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
           : 金额口径
             ? <span style={淡}>{t.结算金额比例 == null && !t.比例隐 ? "待配比例，配好后才固定" : 结算开 ? "由财务确认结算后固定" : "赢单（进到订单阶段）时固定"}</span>
           : !隐底价 && t.提示
-            ? <span style={淡}>重填底价后固定</span>
+            ? <span style={淡}>{t.能填底价 ? "重填底价后固定" : "请项目负责人重填底价后固定"}</span>
           : !隐底价 && t.分档没数?.后
             ? <span style={淡}>{t.分档没数.后}</span>
           : t.公式?.后
@@ -267,6 +267,7 @@ export function SplitModal({ projectId, t, onClose }: { projectId: string; t: �
       <div style={{ marginTop: 8, color: 问题 ? "var(--danger-text)" : "var(--text-muted)" }} aria-live="polite">
         {问题 ?? <>分出去 <b className="pd-split-num"><CountUp 值={给出去} 记号={`split-out:${projectId}`} 只滚变化 格式={(n) => String(两位(n))} /></b>%，项目负责人留 <b className="pd-split-num"><CountUp 值={两位(100 - 给出去)} 记号={`split-lead:${projectId}`} 只滚变化 格式={(n) => String(两位(n))} /></b>%</>}
       </div>
+      {(t.实际 || t.结算金额实际 || t.公式?.实际) && <div data-testid="split-fixed-tell" className="split-fixed-tell">提成已固定，合计不变；保存后会告诉份额变了的组员和财务</div>}
     </Modal>
   );
 }
@@ -295,7 +296,7 @@ function FixModal({ projectId, 现在, 钱, 币种, 跑, onClose }: { projectId:
       }}
     >
       {稿.提示}
-      <div style={{ ...淡, marginBottom: 12 }}>现在的实际提成 {钱(现在)}。更正后组员按原来的比例分新金额，操作记录里留更正前后的金额和原因</div>
+      <div style={{ ...淡, marginBottom: 12 }}>现在的实际提成 {钱(现在)}。更正后组员按原来的比例分新金额，操作记录里留更正前后的金额和原因。保存后会告诉金额变了的人和财务</div>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
         <span style={{ flex: "0 0 auto" }}>更正为</span>
         <AmountInput aria-label="更正后的实际提成" min={0} precision={2} style={{ width: 180 }} currency={币种} value={金额} onChange={(v) => set金额(v ?? null)} />

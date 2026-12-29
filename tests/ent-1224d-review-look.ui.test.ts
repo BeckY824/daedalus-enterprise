@@ -37,7 +37,7 @@ beforeAll(async () => {
     import PlansView from '@/app/(app)/follow-ups/plans/PlansView';
     window.__echarts=echarts;
     const 渠道=()=>{
-      const 份={线索:2000,已判定:500,有效:100,商机:300,订单:3,成交:[],投入:[],起线索:2000,起有效:100,起转商机:300};
+      const 份={线索:2000,已判定:500,有效:100,商机:300,订单:3,成交:[],投入:[],起线索:2000,起有效:100,起转商机:300,起有效转商机:300};
       const 渠道们=[{id:'c0',name:'渠道甲',attr:null,channelOwnerName:'—',投入数:1,mainId:'m1',platform:null}];
       const 底={c0:份};
       return <ChannelDash 渠道们={渠道们} 底数={{本月:底,本季:底,全部:底}} 主渠道们={[{id:'m1',name:'主一',allowSub:true,selfDev:false,category:null,active:true,sort:0}]} 按主看={false} 筛了负责人={false} 能录={false} 看详情={()=>{}}/>;

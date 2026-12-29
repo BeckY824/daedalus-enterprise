@@ -9,7 +9,7 @@
  * 规则检查都在 lib/enterprise/org.ts 的纯函数里，这里只负责读库、写库、留痕。
  */
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 存指定人 } from "@/lib/enterprise/finance-people";
+import { 存指定人 } from "@/lib/enterprise/finance-people"; import { 合存副手, 合存字段权限, 合存改权限 } from "@/lib/enterprise/org-tables-save";
 import { 换上级补划转通知 } from "@/lib/enterprise/superior-change-notice";
 import { 标记名单, 存标记 } from "./org-marks";
 import { 指定人岗位们, type 指定人岗位 } from "@/lib/enterprise/finance-people-core";
@@ -37,9 +37,8 @@ import { 改角色名下提醒, type 名下提醒 } from "@/lib/enterprise/role-
 import { getBusiness } from "@/lib/business";
 import { 名单只限财务话 } from "@/lib/project/invoiced-words";
 import { 是业务角色, 角色名, 角色组合问题, type 业务角色 } from "@/lib/sync/dept-policy";
-import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/enterprise/market";
-import { 挡改设置, 规整改权限, 改权限key, 设置项, 设置项们, 谁能改的话, type 设置项名 } from "@/lib/enterprise/edit-perm";
+import { 挡改设置, 设置项, type 设置项名 } from "@/lib/enterprise/edit-perm";
 import {
   通讯录来源们, 通讯录来源名, 读通讯录设置, 读凭据概况, 开关通讯录同步, 存角色对照, 存通讯录凭据, 存通讯录间隔, 同步通讯录, 对照能给的角色,
   type 通讯录来源, type 通讯录设置, type 凭据概况, type 通讯录一次结果, type 通讯录间隔,
@@ -485,16 +484,13 @@ async function 能改这项(项: 设置项名): Promise<{ me: SessionUser } | { 
 }
 
 /** 存「角色 × 字段」表（规则「字段权限」开着才生效）；交来的先规整，只存和默认不一样的格 */
-export async function 设字段权限(配置: unknown): Promise<结果> {
+export async function 设字段权限(配置: unknown, 看到的?: unknown): Promise<结果> {
   const who = await 能改这项("字段权限");
   if ("error" in who) return { ok: false, error: who.error };
   try {
-    const 存 = 规整字段配置(配置);
-    await setSetting(字段权限key, 存);
-    const 格数 = Object.values(存).reduce((n, 行) => n + Object.keys(行 ?? {}).length, 0);
-    await recordAudit({ user: who.me, action: "update", entity: "Setting", entityId: 字段权限key, summary: `改字段权限表（${格数} 格不是「能改」）`, detail: 存 });
-    改完了();
-    return { ok: true };
+    const r = await 合存字段权限(who.me, 配置, 看到的);
+    if (r.ok) 改完了();
+    return r;
   } catch (e) {
     return 不在了(e);
   }
@@ -504,16 +500,13 @@ export async function 设字段权限(配置: unknown): Promise<结果> {
  * 存「后台设置谁能改」表（B2 第 6 条，10-26）：七样后台设置各由哪几类人改，没存的项 = 默认建议。
  * 只有总管理能改这张表本身（和组织架构同一道门）。
  */
-export async function 设改权限(配置: unknown): Promise<结果> {
+export async function 设改权限(配置: unknown, 看到的?: unknown): Promise<结果> {
   const who = await 能改的人();
   if (!who) return 不能改;
   try {
-    const 存 = 规整改权限(配置);
-    await setSetting(改权限key, 存);
-    const 说 = 设置项们.map((项) => `${设置项[项].名}：${谁能改的话(存, 项).replace(/^只有|能改$/g, "")}`).join("；");
-    await recordAudit({ user: who.me, action: "update", entity: "Setting", entityId: 改权限key, summary: `改后台设置谁能改（${说}）`, detail: 存 });
-    改完了();
-    return { ok: true };
+    const r = await 合存改权限(who.me, 配置, 看到的);
+    if (r.ok) 改完了();
+    return r;
   } catch (e) {
     return 不在了(e);
   }
@@ -600,7 +593,7 @@ export async function 设只看某人(本人: string, 那个人: string | null):
 }
 
 /** 回收站副手（V3.5.1）：系统管理员之外能看、能恢复回收站的人；彻底删除仍只有系统管理员。空 = 清空 */
-export async function 设回收站副手(ids: unknown): Promise<结果> {
+export async function 设回收站副手(ids: unknown, 看到的?: unknown): Promise<结果> {
   const who = await 能改的人();
   if (!who) return 不能改;
   try {
@@ -608,22 +601,19 @@ export async function 设回收站副手(ids: unknown): Promise<结果> {
     if (!设) return { ok: false, error: "选的人不对，刷新再试" };
     const org = await 读组织();
     if (设.some((id) => !org.成员.has(id))) return { ok: false, error: "选的人有的已经不在组织里了，刷新再选" };
-    const 存 = 设.length ? 设 : null;
-    await setSetting(回收站副手键, 存);
-    const 名 = 设.length ? (await prisma.user.findMany({ where: { id: { in: 设 } }, select: { name: true } })).map((u) => u.name).join("、") : "清空";
-    await recordAudit({ user: who.me, action: "update", entity: "Setting", entityId: 回收站副手键, summary: `改回收站副手（${名}）`, detail: 存 });
-    改完了();
-    return { ok: true };
+    const r = await 合存副手(who.me, 回收站副手键, 设, 看到的);
+    if (r.ok) 改完了();
+    return r;
   } catch (e) {
     return 不在了(e);
   }
 }
 
-export async function 设指定人(岗位: 指定人岗位, ids: unknown): Promise<结果> {
+export async function 设指定人(岗位: 指定人岗位, ids: unknown, 看到的?: unknown): Promise<结果 & { 名单?: string[] }> {
   if (!财务板块开着()) return { ok: false, error: "财务板块没开，名单改不了" }; // 非企业版恒关
   const me = await requireUser();
-  if (!指定人岗位们.includes(岗位) || !Array.isArray(ids) || !ids.every((x) => typeof x === "string")) return { ok: false, error: "名单格式不对，刷新再试" };
-  const r = await 存指定人(me, await 权限组织(), 岗位, ids);
+  const 是名单 = (xs: unknown): xs is string[] => Array.isArray(xs) && xs.every((x) => typeof x === "string"); if (!指定人岗位们.includes(岗位) || !是名单(ids) || (看到的 !== undefined && !是名单(看到的))) return { ok: false, error: "名单格式不对，刷新再试" };
+  const r = await 存指定人(me, await 权限组织(), 岗位, ids, 看到的);
   if (r.ok) 改完了();
   return r;
 }
@@ -752,14 +742,14 @@ export async function 立即同步通讯录(源: 通讯录来源): Promise<{ ok:
   }
 }
 
-export async function 设职务对照(源: 通讯录来源, 对照: Record<string, string>): Promise<结果> {
+export async function 设职务对照(源: 通讯录来源, 对照: Record<string, string>, 看到的?: Record<string, string>): Promise<结果> {
   const who = await 能改的人();
   if (!who) return 不能改;
   if (!是来源(源) || !对照 || typeof 对照 !== "object") return { ok: false, error: "参数不对" };
   try {
-    await 存角色对照(源, 对照, who.me);
-    改完了();
-    return { ok: true };
+    const 错 = await 存角色对照(源, 对照, who.me, 看到的);
+    if (!错) 改完了();
+    return 错 ? { ok: false, error: 错 } : { ok: true };
   } catch (e) {
     return 不在了(e);
   }

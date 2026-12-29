@@ -95,3 +95,17 @@ describe("分配方式字典锁死", () => {
     expect((r as { error: string }).error).not.toBe(锁死加项话("分配方式"));
   });
 });
+
+describe("系统按名字认的选项不能改名（沟通方式、发起主体）", () => {
+  const 项 = async (kind: "followMethod" | "followInitiator", name: string) => { await 企业字典(kind); return prisma.entDictItem.findUniqueOrThrow({ where: { kind_name: { kind, name } } }); };
+  it.each([["followMethod", "微信沟通"], ["followMethod", "WhatsApp"], ["followMethod", "其他方式"], ["followMethod", "展会面聊"], ["followInitiator", "我方发起"]] as const)("%s「%s」：改名拒、原样存和停用照常", async (kind, 名) => {
+    const x = await 项(kind, 名);
+    expect(await 改字典项(老板, x.id, { name: "换个叫法" })).toEqual({ ok: false, error: `「${名}」系统要按这个名字归类和统计，不能改名；不用的话可以停用` });
+    expect((await prisma.entDictItem.findUniqueOrThrow({ where: { id: x.id } })).name).toBe(名);
+    expect(await 改字典项(老板, x.id, { name: 名 })).toMatchObject({ ok: true });
+    expect(await 改字典项(老板, x.id, { active: false })).toMatchObject({ ok: true });
+  });
+  it("系统不认名字的照旧能改", async () => {
+    expect(await 改字典项(老板, (await 项("followMethod", "Telegram")).id, { name: "TG" })).toMatchObject({ ok: true });
+  });
+});

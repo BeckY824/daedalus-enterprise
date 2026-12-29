@@ -277,6 +277,13 @@ describe("卡片态：抢忙 / 放忙 / 发卡并记 / 更新卡", () => {
     expect(字("不是这位")).toContain("好的，没有写入");
     for (const k of ["撤销", "忽略", "不是这位"] as const) expect(字(k)).not.toContain('"tag":"button"');
   });
+  it("画卡：点过「记下这条待办」再撤销跟进，卡上说待办还留着；没点过、或是忽略的不说（T-1530）", () => {
+    const 态 = 初始态({ 模式: "已写入", 客户名: "甲", 要点: "要点", 附: [] });
+    const 句 = "前面记下的待办还留着";
+    expect(JSON.stringify(画卡({ ...态, 终: "撤销", 已记话: "已记下 1 条待办", 已写待办: ["0"] }))).toContain(句);
+    expect(JSON.stringify(画卡({ ...态, 终: "撤销" }))).not.toContain(句);
+    expect(JSON.stringify(画卡({ ...态, 终: "忽略", 已记话: "已记下 1 条待办", 已写待办: ["0"] }))).not.toContain(句);
+  });
   it("取字时已按聊天顺序落暂存；暂存没成的进态里的 没存", async () => {
     const { 事件取文字 } = await import("@/lib/enterprise/feishu-extract");
     const r = await 事件取文字(包事件, { 接口: 接(微包("示例甲", "你好")), 识图: async () => "字", 谁: async () => "x", 暂存: { 入站id: "abcdefgh2", 根 } });
@@ -313,4 +320,28 @@ describe("夜扫清暂存", () => {
     const 夜 = fs.readFileSync(path.resolve(__dirname, "../src/lib/project/nightly.ts"), "utf8");
     expect(夜).toContain("每天清飞书暂存");
   });
+});
+
+describe("单发图片读出要点，卡上不写「没识出字」（T-1511）", () => {
+  const 图事件 = JSON.stringify({ event: { message: { message_id: "om_img", message_type: "image", content: JSON.stringify({ image_key: "k1" }) } } });
+  const 发图 = async (识图: () => Promise<string | null>) => {
+    const a = await 建客户("示例公司甲");
+    const 行 = await 落(图事件);
+    await 处理入站消息(行.id, { 接口: 接(PNG), 识图, 出卡: async () => ({ 卡们: [跟进卡(a.id)] }), 写卡: 写成功([]), 回执发: async () => {}, 卡: 卡依赖() });
+    await 等发出();
+    const 态 = 读卡片态((await 行of(行.id)).draftJson)!;
+    return { 行, 卡文: JSON.stringify(画卡({ ...态, 模式: "写前确认" }, [])) };
+  };
+  it("读出字：图那一项写读到的字", async () => {
+    const { 卡文 } = await 发图(async () => "报价单 合计三万");
+    expect(卡文).toContain("图片 1：报价单 合计三万（原图存附件）");
+    expect(卡文).not.toContain("没识出字");
+  });
+  for (const [名, 识图] of [["没读出", async () => null], ["识别报错", async () => { throw new Error("超时"); }]] as const) {
+    it(`${名}：照旧写没识出字，原图仍暂存`, async () => {
+      const { 行, 卡文 } = await 发图(识图);
+      expect(卡文).toContain("图片 1（没识出字，原图存附件）");
+      expect(读暂存清单(行.id, 根).length).toBe(1);
+    });
+  }
 });

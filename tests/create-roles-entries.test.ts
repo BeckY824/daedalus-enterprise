@@ -44,7 +44,8 @@ describe("界面入口：新建按钮按 能新建，领取按钮仍按 能新�
   it("客户页、新线索页、项目看板、市场看板落点、?new=1 地址、首页、联系人空态都传 能新建", () => {
     expect(去注释(读("src/app/(app)/customers/page.tsx"))).toMatch(/能新建客户: 能新建\(me, await 权限组织\(\)\)/);
     expect(去注释(读("src/app/(app)/customers/page.tsx"))).toMatch(/能新建=\{能新建\(me, 删权限org\)\}/);
-    expect(去注释(读("src/app/(app)/customers/page.tsx"))).toMatch(/直接新建=\{sp\.new === "1" && !被新建限角色拦\(me, 删权限org\) && !只看的人\(删权限org, me\.id\)\}/);
+    expect(去注释(读("src/app/(app)/customers/page.tsx"))).toMatch(/直接新建=\{sp\.new === "1" && !新建拦\}/);
+    expect(去注释(读("src/app/(app)/customers/page.tsx"))).toMatch(/const 新建拦 = sp\.new === "1" \? 新建拦话\(me, 删权限org\) : null;/);
     expect(去注释(读("src/app/(app)/leads/page.tsx"))).toMatch(/能新建=\{能新建\(me, await 权限组织\(\)\)\}/);
     expect(去注释(读("src/app/(app)/projects/board-page.tsx"))).toMatch(/能新建\(me, await 权限组织\(\)\)\} \/>/);
     expect(去注释(读("src/app/(app)/dashboard/page.tsx"))).toMatch(/<NoAiHome[^>]*能新建=\{!新建拦\(user, await 权限组织\(\)\)\}/);
@@ -62,8 +63,8 @@ describe("关着时逐字不变（71b）：原来没判权限的入口，只认�
       expect(t, f).toMatch(/被新建限角色拦\(/);
     }
   });
-  it("客户页 ?new=1 直接开表单：被限角色的人不开（服务端另拒）；关着 被新建限角色拦 = 否，照旧开", () => {
-    expect(去注释(读("src/app/(app)/customers/page.tsx"))).toMatch(/sp\.new === "1" && !被新建限角色拦/);
+  it("客户页 ?new=1 直接开表单：办不了的人不开、说一句（T-1571，新建拦话 = 能新建 为否）", () => {
+    expect(去注释(读("src/app/(app)/customers/page.tsx"))).toMatch(/直接新建=\{sp\.new === "1" && !新建拦\}/);
   });
   it("线索新建、线索转化也过同一道拦（开着才判）", () => {
     const t = 去注释(读("src/app/(app)/leads/actions.ts"));

@@ -60,7 +60,7 @@ const plugin: Plugin = { name: "messages-return", setup(b) {
       let 们=看==='要处理'?[]:全.filter(r=>(!类||通知类别(r.kind)===类)&&(看!=='未读'||!r.read));
       if(问.之后) 们=们.slice(们.findIndex(r=>r.id===问.之后)+1);
       const 数=[];for(const r of 全){let n=数.find(x=>x.kind===r.kind);if(!n)数.push(n={kind:r.kind,总:0,未读:0});n.总++;if(!r.read)n.未读++;}
-      return {看,行们:们.slice(0,条),要办,现况,还有:们.length>条,数,...(window.__没判成?{没判成:true}:{})};
+      return {看,...(问.记着?{没了:问.记着.filter(x=>!全.some(r=>r.id===x))}:{}),行们:们.slice(0,条),要办,现况,还有:们.length>条,数,...(window.__没判成?{没判成:true}:{})};
     };
     export const 不再提醒点评进展=async(p)=>{window.__行=window.__行.map(r=>r.静音项目===p?{...r,read:true}:r);return {ok:true}};
     export const 读通知动静=async()=>({未读:window.__行.filter(r=>!r.read).length,最新:0});
@@ -283,6 +283,22 @@ describe.each([1440, 390])("%i 宽", (width) => {
       await 行(page, "g2").waitFor();
       await 等(page);
       expect(await 行(page, "g1").count()).toBe(0);
+    } finally { await context.close(); }
+  }, 60_000);
+
+  it("通知被收回（撤销转让）后回到消息页：那条不再留着，别的照旧（T-1621）", async () => {
+    const { page, context } = await 开(width, "/messages?c=%E8%A6%81%E5%A4%84%E7%90%86");
+    try {
+      await 行(page, "g2").waitFor();
+      await 等(page);
+      await 点进(page, "g2");
+      await page.getByTestId("back-to-list").waitFor();
+      await page.evaluate(() => { const w = window as unknown as { __行: { id: string }[] }; w.__行 = w.__行.filter((r) => r.id !== "g1"); });
+      await page.goBack();
+      await 行(page, "g2").waitFor();
+      await 等(page);
+      await expect.poll(() => 行(page, "g1").count()).toBe(0);
+      expect(await 行(page, "g2").count()).toBe(1);
     } finally { await context.close(); }
   }, 60_000);
 

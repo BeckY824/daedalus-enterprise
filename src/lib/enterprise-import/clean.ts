@@ -31,7 +31,7 @@
  *   - 同名不同号放行（M-导入-29 续）：名字撞上时，这一行和那家（已有客户，或本批前面同名的那条）两边都有 10 位以上的号、
  *     且没一个相同 → 不算重复、照常导入，问题清单里记一条「同名不同号放行」（提醒级，报告按类可数）；任一边没号仍按名字算重复跳过
  */
-import { 清微信 } from "../enterprise/contact-format";
+import { 去掉跳过行的备注提醒, 系统ID话 } from "./skip-words"; import { 清微信 } from "../enterprise/contact-format";
 import { createHash } from "node:crypto"; import { 拆出账号名, 是用户名值, 要手机号话 } from "../enterprise/at-name";
 import { FOLLOW_TYPES, OPP_STAGES, STAGE_PROBABILITY } from "../constants";
 import { 认国家 } from "../customer-extra";
@@ -43,7 +43,7 @@ import { 去联系人名渠道词, 原名备注, 别家号留空话 } from "./co
 import { 企业版 } from "../enterprise/switch";
 import { 认WA格, 是WA列, 外贸缺号话, 号认不出话 } from "./wa-phone";
 import { 查电话, 号键, 号码带着字, 号码粘着字母 } from "../phone"; import { 另一个电话头, 另一个WA头, 拆空格号 } from "./remark-phone";
-import { 是占位号 } from "../placeholder-phone";
+import { 是占位号 } from "../placeholder-phone"; import { 去打码格, 打码说过 } from "./mask-cells";
 import { 无负责人占位名 } from "../pool";
 import { 导入落暂停话 } from "../enterprise/receive-pause";
 import { 旧分配方式转五值 } from "../enterprise/dict-kinds";
@@ -58,7 +58,7 @@ import { 成交需求上限 } from "../project/profile-rules";
 import { 实体顺序, 必填, 字段中文, type 原始记录, type 实体, type 映射, type 问题, type 待写, type 格式类 } from "./types";
 import { 全角转半角 } from "../fullwidth";
 import { 认金额, 金额字记号 } from "../money-input";
-import { hasVisibleText } from "../form-validation";
+import { hasVisibleText } from "../form-validation"; import { 撞号没导的客户 } from "./parent-blocked";
 
 /** 我们这边已有的东西，调用方从库里查好传进来。键都已规整过（见下面的 名键 / 号键） */
 export type 本地索引 = {
@@ -86,7 +86,7 @@ export type 本地索引 = {
    * 导入查重（M-导入-24 / 29，归档和普通导入共用）：归档号键 → 有这个号的客户 id 们。号取客户电话、客户 WhatsApp、联系人手机、
    * 子表里客户 / 联系人身上的手机 / 座机 / WhatsApp。没给 = 只按客户电话和客户名查
    */
-  归档号?: Map<string, string[]>;
+  归档号?: Map<string, string[]>; /** 库里客户的 id → 在用 / 已删（在回收站）/ 已并进别的客户：自家导出的表导回来，「系统 ID」对得上的整行不导（T-1519） */ 本库客户?: ReadonlyMap<string, keyof typeof 系统ID话>;
   /**
    * 回收站里的号（企业版，P-删-08「导入查重也算回收站里的号码（撞上的那行不导、提示去捞回）」，审核 11-18 P1-3）：
    * 删了的客户身上的号、在用客户名下删了的联系人的号，按 归档号键 规整。在用的没撞、这里撞了 = 这一行不导。没给 = 不查
@@ -313,7 +313,7 @@ type 号 = { phone: string; email?: string; wechat?: string; whatsapp?: string; 
 
 export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本地索引 = 空索引()): 清洗结果 {
   const 问题们: 问题[] = [];
-  const 出问题 = (r: 原始记录, 级别: 问题["级别"], 类别: 问题["类别"], 说明: string) => 问题们.push({ 级别, 类别, 实体: r.实体, 外部ID: r.外部ID, 行号: r.行号, 出处: r.出处, 说明 });
+  const 出问题 = (r: 原始记录, 级别: 问题["级别"], 类别: 问题["类别"], 说明: string) => 打码说过(类别, 说明) ? 0 : 问题们.push({ 级别, 类别, 实体: r.实体, 外部ID: r.外部ID, 行号: r.行号, 出处: r.出处, 说明 });
   /** 企业版：WhatsApp 列的号码按手机号导（T-0982）；见用户名 = 这一行出现过 WhatsApp 用户名；见坏号 = 出现过认不出的号 */
   const 转手机 = 企业版();
   let 见用户名 = false, 见坏号 = false;
@@ -330,13 +330,13 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
   };
 
   /** 1215A-06c：因负责人暂停接收被拦下的客户（外部 ID + 名键）；挂在它们名下的项目 / 联系人报告里说「负责人暂停接收」，不说「找不到客户」 */
-  const 被拦客户 = new Set<string>();
+  const 被拦客户 = new Set<string>(), 撞号客户 = new 撞号没导的客户();
 
   /** 内贸归档导入（映射里有归档档位那一列）：客户电话格按「全部电话」拆（M-导入-34） */
   const 归档导入 = Object.values(m.列.customer ?? {}).includes("archiveTier");
 
   const 按类: Record<实体, 原始记录[]> = { customer: [], contact: [], lead: [], opportunity: [], followup: [] };
-  for (const r of 记录) 按类[r.实体]?.push(r);
+  const 打码 = 去打码格(记录, m.列, 本地.引用, (r, 话) => 出问题(r, "提醒", "格式不对", 话)); for (const r of 打码.记录) 按类[r.实体]?.push(r);
 
   const 待写们: 待写[] = [];
   /** 本批里写下来的客户 / 商机：外部 ID → 待写；客户名键 → 外部 ID 们 */
@@ -361,7 +361,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     const 几个 = 拆多人(写法);
     if (id && 几个.length) 出问题(r, "提醒", "负责人有几个", `${叫}写了 ${几个.length} 个人（${写法}），我们一条只有一个${叫}，按映射落到其中一个名下，其余的人请导完再看要不要协作`);
     if (id) return id;
-    出问题(r, "提醒", "负责人对不上", `${叫}「${写法}」对不上我们这边的成员，${m.默认负责人Id ? "先落到默认负责人名下" : `也没指定默认负责人：${没人落}`}`);
+    出问题(r, "提醒", "负责人对不上", `${叫}「${写法}」对不上我们这边的成员（没有这个人，或有同名的，请在「负责人对谁」里选一位），${m.默认负责人Id ? "先落到默认负责人名下" : `也没指定默认负责人：${没人落}`}`);
     return m.默认负责人Id;
   };
 
@@ -773,8 +773,8 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
       出问题(r, "跳过", "负责人暂停接收", `所属客户「${名 || ref}」的负责人暂停接收，客户这一条没导，所以这一条也不导；请先改对照里的负责人再重新试跑`);
       return null;
     }
-    // 只给了客户名称、按名称挂不上（P-抬头-16）：没有全称的客户只能按所属客户 ID 挂，单独一类、报告里逐行列出
-    if (名 && !ref) 出问题(r, "跳过", "按名称挂不上", `找不到叫「${名}」的客户（没有全称的客户只能按所属客户 ID 挂），这一条不导`);
+    const 撞因 = 撞号客户.子行原因(ref, 名, 名 ? 名键(名) : ""); // 只给了客户名称、按名称挂不上（P-抬头-16）：没有全称的客户只能按所属客户 ID 挂，单独一类、报告里逐行列出
+    if (撞因) 出问题(r, "跳过", "找不到客户", 撞因); else if (名 && !ref) 出问题(r, "跳过", "按名称挂不上", `找不到叫「${名}」的客户（没有全称的客户只能按所属客户 ID 挂），这一条不导`);
     else 出问题(r, "跳过", "找不到客户", ref || 名 ? `找不到所属客户「${名 || ref}」，这一条不导` : "没有所属客户，这一条不导");
     return null;
   };
@@ -786,7 +786,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
   };
 
   const 收 = (r: 原始记录, 值: 待写["值"], 附: Partial<待写> = {}): 待写 => {
-    const w: 待写 = { 实体: r.实体, 外部ID: r.外部ID, 值, 指纹: "", 原始: r.字段, 行号: r.行号, 出处: r.出处, ...附 };
+    const w: 待写 = { 实体: r.实体, 外部ID: r.外部ID, 值, 指纹: "", 原始: r.字段, 行号: r.行号, 出处: r.出处, ...附 }; const 码 = 打码.格.get(`${r.实体}|${r.外部ID}`); if (码) w.打码格 = 码;
     定指纹(w);
     待写们.push(w);
     return w;
@@ -1042,17 +1042,17 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         } // 以前导过的（目标）是更新，不算新增，不拦
         // 没导过的撞了我们这边的客户（号或名），整条不导（M-导入-24 / 29）
         if (!目标) {
-          const 论 = 查已有客户(本地, 全称, [phone, ...并.另, ...号.另, whatsapp, 座机]);
+          const 号们 = [phone, ...并.另, ...号.另, whatsapp, 座机], 论 = 本地.本库客户?.has(r.外部ID) ? { 撞: 系统ID话[本地.本库客户.get(r.外部ID)!], 依据: "" } : 查已有客户(本地, 全称, 号们);
           if (论 && "撞" in 论) {
             问题们.splice(起);
-            出问题(r, "跳过", "重名", `${论.撞}，这一条不导${论.依据 ? `（${论.依据}）` : ""}`);
+            出问题(r, "跳过", "重名", `${论.撞}，这一条不导${论.依据 ? `（${论.依据}）` : ""}`); 问题们.at(-1)!.撞 = { 名: 全称, 号们, 来源: s.值.source, 备注: s.值.remark }; 撞号客户.记(r.外部ID, 全称 ?? "", 名键(全称 ?? ""));
             continue;
           }
           // 在用的没撞、号码撞上回收站里的（P-删-08，同客户页旧导入抽屉 #194）：不导，提示去捞回
           const 回收站撞 = 撞回收站(本地, [phone, ...并.另, ...号.另, whatsapp, 座机]);
           if (回收站撞) {
             问题们.splice(起);
-            出问题(r, "跳过", "号码重复", 回收站撞号话(回收站撞));
+            出问题(r, "跳过", "号码重复", 回收站撞号话(回收站撞)); 撞号客户.记(r.外部ID, 全称 ?? "", 名键(全称 ?? ""), true);
             continue;
           }
           if (论) 出问题(r, "提醒", "同名不同号放行", 论.放行);
@@ -1356,7 +1356,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     else if (!m.业务线 || m.业务线 === "外贸")
       问题们.push({ 级别: "提醒", 类别: "外贸缺手机号", 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 说明: `${外贸缺号话[w.外贸缺号]}${m.业务线 ? "，这一条不导" : "：这批选外贸这一条就不导；选内贸或暂不分配照旧导入，由销售补号"}` });
   }
-  return { 待写: 待写们, 问题: 问题们 };
+  return { 待写: 待写们, 问题: 去掉跳过行的备注提醒(问题们) };
 }
 
 function 同一客户(a: 待写["父客户"], b: 待写["父客户"]): boolean {

@@ -15,8 +15,9 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import T from '@/app/(app)/settings/ProjectSettingsTab';import {默认组织规则} from '@/lib/project/org-rules';
     const 动 = (n) => async (...a) => { (window.__calls ??= []).push([n, a]); return window.__act?.(n, ...a) ?? { ok: true }; };
+    window.fetch = async (u, i) => new Response(JSON.stringify(await 动('试算必填Action')(JSON.parse(i.body).必填)));
     let root;window.__render=({__无试算=false,__无回退=false,__不能回=undefined,...p})=>(root??=createRoot(document.getElementById('root'))).render(<ConfigProvider locale={zhCN}><App><T 成员={[]} value={{角色们:[],类别们:[],企业选项:null,持有:{},提成比例:null,能改提成比例:false,
-      试算必填:__无试算?undefined:动('试算必填Action'),回退:__无回退?undefined:{预览:动('预览回退Action'),执行:动('回退上一版Action'),不能回:__不能回},
+      试算必填:!__无试算,回退:__无回退?undefined:{预览:动('预览回退Action'),执行:动('回退上一版Action'),不能回:__不能回},
       挡:{字典:null,持有上限:null,节点时限:null,必填字段:null,阶段规则:null},组织规则:{...默认组织规则,节点推进:{...默认组织规则.节点推进,...p}}}}/></App></ConfigProvider>);`);
   browser = await chromium.launch();
 }, 120_000);
@@ -209,3 +210,27 @@ it("改回上一版：执行失败（如并发竞态）时，真实原因显示�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);
+
+it("T-1551：试算没回来时点保存，保存当场发出，不等试算", async () => {
+  const { page, errors } = await 开页(browser, bundle, { 开: true, 必填: {}, 生效于: null }, 1024);
+  try {
+    await page.evaluate(() => { (window as unknown as { __act: (n: string) => unknown }).__act = (n) => (n === "试算必填Action" ? new Promise(() => {}) : { ok: true }); });
+    const 卡 = page.locator(".ant-card").filter({ has: page.locator(".ant-card-head-title", { hasText: /^节点推进$/ }) });
+    await 卡.locator(`[aria-label="「生产备货」的必填"]`).click();
+    await page.keyboard.type("已备货");
+    await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option-active").filter({ hasText: "备货状态（已备货）" }).waitFor();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await 调用们(page)).filter(([n]) => n === "试算必填Action").length).toBe(1);
+    await 卡.getByRole("button", { name: /^保\s*存$/ }).click();
+    await expect.poll(async () => (await 调用们(page)).filter(([n]) => n === "改组织规则").length).toBe(1);
+    await 卡.getByTestId("必填试算").waitFor({ state: "detached" });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("T-1551：试算不是 Server Action（Next 在浏览器里把 Server Action 排队，保存会等它）", async () => {
+  const { readFileSync } = await import("node:fs");
+  expect(readFileSync("src/app/(app)/settings/revert-trial-actions.ts", "utf8")).not.toContain("function 试算必填");
+  expect(readFileSync("src/app/(app)/settings/RevertTrial.tsx", "utf8")).toContain('fetch("/api/settings/required-trial"');
+});

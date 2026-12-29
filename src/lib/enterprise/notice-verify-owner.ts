@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 到卡, 验证落点 } from "@/lib/project/proof-card";
 import type { 待哪步 } from "@/lib/project/lead-verify";
 import { notify } from "./notify";
 import { 读组织, 在职负责人或上级 } from "./org";
@@ -34,7 +35,7 @@ export async function 补验证待办(): Promise<void> {
       kind: "线索验证",
       title: 验证标题[步](v.project.name),
       body: "这条线索换了负责人，现在等你处理。",
-      link: `/projects/${v.projectId}`,
+      link: 到卡(v.projectId, 验证落点),
       key: `verify:${v.projectId}:${步}:${v.updatedAt.getTime()}`,
     });
   }

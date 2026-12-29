@@ -34,7 +34,7 @@ import { 本线能转的 } from "@/lib/enterprise/line-transfer";
 import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 能转出自己的, 能删除, 能新建, 被新建限角色拦, 能新建和领取, 能放回客户公海, 能领公海, 只读角色, 只看的人 } from "@/lib/enterprise/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why"; import { 读删除设定, 带删除标 } from "../delete-requests/setting";
+import { 能管公海, 能转出自己的, 能删除, 能新建, 能新建和领取, 能放回客户公海, 能领公海, 只读角色, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions"; import { 只看新建挡话, 新建拦话 } from "@/lib/enterprise/create-why"; import DeniedNote from "./DeniedNote"; import { 不能导入导出 } from "@/lib/enterprise/import-perm"; import { 读删除设定, 带删除标 } from "../delete-requests/setting";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server"; import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围, 回显负责人 } from "@/lib/enterprise/customer-scope";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 摊平部门 } from "@/lib/sync/dept-policy";
@@ -385,6 +385,9 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
   */
   // 权限组织() 就是 删权限org 那一份（企业版读组织缓存，别的版本 null），不再另 await
   const 组织 = 删权限org;
+  // 带参数进来办不了的说一句（T-1571），话同服务端拒绝时的原话
+  const 新建拦 = sp.new === "1" ? 新建拦话(me, 删权限org) : null;
+  const 导入拦 = sp.import === "paste" ? (!可导入导出 ? 不能导入导出 : 只看的人(删权限org, me.id) ? 只看某人话 : null) : null;
   // 负责人框回显要按列表同一口径（规则「按组织看客户」开没开）；常用筛选也按它收负责人。规则在设置缓存里，不多查库
   const 按组织看开着 = !!组织 && (await 规则开着("按组织看客户"));
   const 带部门的人 = 组织 ? users.map((u) => {
@@ -407,7 +410,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
       取同线可选人={企 ? 取同线可选人 : undefined}
       取标签线数={企 ? 取标签线数 : undefined}
       取离职交接数={企 ? 取离职交接数 : undefined}
-      交接条={企 ? <HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 候选={users} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), users)} 我={me.id} 待交接概况={待交接入口?.概况 ?? undefined} /> : undefined}
+      交接条={企 ? <><DeniedNote 话={新建拦 ?? 导入拦} /><HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 候选={users} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), users)} 我={me.id} 待交接概况={待交接入口?.概况 ?? undefined} /></> : undefined}
       待复核={组邀请 || 待复核们.length || 代判.还有 ? <>{组邀请 && <InviteInbox 邀请们={组邀请.邀请们} 申请们={组邀请.申请们} />}{(待复核们.length > 0 || 代判.还有) && <VerifyInbox 们={待复核们} 还有={代判.还有} />}</> : undefined}
       // 公海里的直接分给同事：只给管理员（团队版的老板）。业务员那边不摆（2026-10-20）
       能分配公海={能管公海(me, 删权限org)}
@@ -451,7 +454,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
       users={带部门的人}
       channels={channels}
       渠道筛选项={渠道筛选项}
-      直接新建={sp.new === "1" && !被新建限角色拦(me, 删权限org) && !只看的人(删权限org, me.id)}
+      直接新建={sp.new === "1" && !新建拦}
       // 企业版项目模式：「新建客户」在本页弹向导框「新增客户」（U-新建-01），向导要的数据一起给
       建档={建档}
       建档要取={!!b.projectMode && !建档}
@@ -459,7 +462,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
       重复待处理={重复待处理}
       疑似重复数={疑似重复数}
       /* ?import=paste：直接把导入抽屉开在「粘一段文本」那一栏（首页那张「开始」卡指过来） */
-      直接粘贴={sp.import === "paste"}
+      直接粘贴={sp.import === "paste" && !导入拦}
       filters={{
         keyword: sp.keyword ?? "",
         grade: sp.grade ?? "",

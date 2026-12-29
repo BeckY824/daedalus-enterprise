@@ -628,20 +628,22 @@ export default 看别人时收(function ProjectsView({
     // 项目名整段显示、放不下折行（10-30 用户：「要显示完整」，原来两行截断）；企业版每格一行、放不下省略号悬停看全（11-01 会议 §11，DataList 单行）
     // 老客户重复咨询（重复咨询第一步）：项目名前一枚小标签「重复咨询」，悬停说清来历；名字照旧放不下省略号
     // 只看进度（已分给销售、点不进详情）：名字悬停说明 + 行尾小字「只看进度」（手机没有悬停，小字就是提示），不靠颜色；小标照常带
-    { title: "项目", dataIndex: "name", width: 行.some((r) => r.只看进度) ? 230 : 170, 常驻: true, render: (v: string, r: 项目行) => (r.只看进度 || r.重复咨询 || r.待认领 || r.历史待补
-      ? <span className="proj-name-tagged">{r.重复咨询 && 重复咨询标}{r.待认领 && 待认领标}{r.历史待补 && 历史待补标}<span className="fulltext" title={r.只看进度 ? `${v}：${只看进度说明}` : v}>{v}</span>{r.只看进度 && <span className="proj-ro-note" title={只看进度说明}>只看进度</span>}</span>
+    // T-1627：名字打头、小标跟在后面，各行名字左边对齐；这一页有带小标的就放宽，两枚小标时名字也剩得下几个字
+    { title: "项目", dataIndex: "name", ...(行.some((r) => r.只看进度 || r.重复咨询 || r.待认领 || r.历史待补) ? { width: 240, 最小宽: 206 } : { width: 170, 最小宽: 160 }), 常驻: true, render: (v: string, r: 项目行) => (r.只看进度 || r.重复咨询 || r.待认领 || r.历史待补
+      ? <span className="proj-name-tagged"><span className="fulltext" title={r.只看进度 ? `${v}：${只看进度说明}` : v}>{v}</span>{r.重复咨询 && 重复咨询标}{r.待认领 && 待认领标}{r.历史待补 && 历史待补标}{r.只看进度 && <span className="proj-ro-note" title={只看进度说明}>只看进度</span>}</span>
       : <span className="fulltext" title={v}>{v}</span>) },
-    { title: b.customer, key: "customer", width: 160, render: (_, r) => (r.customerName == null ? <span style={{ color: "var(--text-muted)" }}>{领了再看(r)}</span> : <CustomerLink id={r.进不了客户详情 ? null : r.customerId} name={r.customerName} />) },
+    { title: b.customer, key: "customer", width: 160, 最小宽: 148, render: (_, r) => (r.customerName == null ? <span style={{ color: "var(--text-muted)" }}>{领了再看(r)}</span> : <CustomerLink id={r.进不了客户详情 ? null : r.customerId} name={r.customerName} />) },
     // P11：阶段、进程分两列；新线索页全是线索阶段，不摆阶段列
     ...(新线索 ? [] : [{ title: "阶段", key: "phase", width: 72, ...收起, render: (_: unknown, r: 项目行) => 阶段与进程(r, 字典).阶段 }]),
-    { title: "进程", key: "node", width: 130, sorter: true, sortOrder: 序of("node"), render: (_, r) => <>{节点文字(r, 字典)}{!企业版 && r.即将回收 && <> <将收标 日={r.即将回收} /></>}</> },
-    ...(企业版 ? [{ title: "下一步时间", key: "nextStepAt", width: 168, render: (_: unknown, r: 项目行) => {
+    { title: "进程", key: "node", width: 130, 最小宽: 104, sorter: true, sortOrder: 序of("node"), render: (_, r) => <>{节点文字(r, 字典)}{!企业版 && r.即将回收 && <> <将收标 日={r.即将回收} /></>}</> },
+    ...(企业版 ? [{ title: "下一步时间", key: "nextStepAt", width: 168, 最小宽: 158, render: (_: unknown, r: 项目行) => {
       if (r.能改下一步 && 存下一步) return <下一步时刻 projectId={r.id} 墙钟={r.下一步墙钟 ?? null} 能改 存={存下一步} />;
       // 没墙钟的老夹具仍只出月日；有墙钟才换成「逾期 / 今天 / 明天」那种说法，悬停看完整时刻
       if (r.下一步墙钟) return <span className="fulltext" title={fmtDateTime(r.下一步墙钟)}>{截止说法(r.下一步墙钟)}</span>;
       return r.下一步时间 ? fmtMonthDay(r.下一步时间) : 无;
     } }] : []),
-    { title: "金额", key: "amount", width: 110, align: "right", ...(金额可排 ? { sorter: true, sortOrder: 序of("amount") } : {}), render: (_, r) => { if (r.创建人只读 || r.金额遮) return "—"; const 钱 = 订单展示金额(r); return <>{r.amountPending && 待核角标}{金额(钱.数, 钱.币种)}<OtherCurrency 别币={r.别币} /></>; } },
+    // 金额独占一行、右边对齐；「待核」和「另有 X 币种」写在下面一行小字，不和数字抢地方（T-1627）
+    { title: "金额", key: "amount", width: 124, 最小宽: 118, align: "right", ...(金额可排 ? { sorter: true, sortOrder: 序of("amount") } : {}), render: (_, r) => { if (r.创建人只读 || r.金额遮) return "—"; const 钱 = 订单展示金额(r); return <><span className="proj-amt">{金额(钱.数, 钱.币种)}</span>{r.amountPending && <span className="proj-amt-note">{待核角标}</span>}<OtherCurrency 别币={r.别币} /></>; } },
     // 企业版项目公海：被收回过几次（放回、超时回收都算）
     // 企业版（10-29 P6）：预计成交日期（能排，没填的总在最后）、已立项几天、渠道（项目没选跟客户的渠道走；P-渠道-01 列里只显示主渠道，悬停看全称）
     // P11 定稿 -2 版：项目级别显示成实心星（S 4 颗 … C 1 颗），悬停看档名；没分级的是 —
@@ -659,13 +661,13 @@ export default 看别人时收(function ProjectsView({
       { title: "已立项", key: "age", width: 80, 默认: false, align: "right" as const, render: (_: unknown, r: 项目行) => (r.已立项天数 === undefined ? null : `${r.已立项天数} 天`) },
       { title: "渠道", key: "source", width: 130, 默认: false, render: (_: unknown, r: 项目行) => (有值(r.项目来源) ? <span className="fulltext" title={渠道显示名(r.项目来源)}>{主渠道显示名(r.项目来源)}</span> : 无) },
       // 创建时间（11-11 渠道负责人要按入库时间分线索）：默认收在「列」里，点表头在全部筛选结果里排（服务端 sort=created-asc / created-desc）
-      { title: "创建时间", key: "createdAt", width: 104, 默认: false, sorter: true, sortOrder: 序of("createdAt"), render: (_: unknown, r: 项目行) => (r.createdAt ? <span className="nowrap">{fmtDate(r.createdAt)}</span> : 无) },
+      { title: "创建时间", key: "createdAt", width: 116, 默认: false, sorter: true, sortOrder: 序of("createdAt"), render: (_: unknown, r: 项目行) => (r.createdAt ? <span className="nowrap">{fmtDate(r.createdAt)}</span> : 无) },
     ] : []),
     ...(企业版 && filters.pool === "1" ? [{ title: "收回次数", key: "recycled", width: 90, 默认: false, align: "right" as const, render: (_: unknown, r: 项目行) => r.收回次数 ?? 0 }] : []),
     ...(不问归属 ? [] : [{ title: "负责人", key: "owner", width: 110, render: (_: unknown, r: 项目行) => (r.pooled ? <Tag title={`原负责人 ${r.ownerName}`}>在公海</Tag> : r.待分配 ? <待分配格 r={r} /> : <UserCell name={r.ownerName} />) }]),
     // 回公海日：明天（或今天）就回的直接写「明天回公海（11-06）」，再往后只写日期；不会收的（已结束、在订单阶段、在公海）是 —
-    ...(企业版 ? [{ title: "回公海日", key: "recycleAt", width: 150, render: (_: unknown, r: 项目行) => (r.即将回收 ? <将收标 日={r.即将回收} /> : r.回收日 ? fmtMonthDay(r.回收日) : 无) }] : []),
-    { title: "最近更新", key: "updatedAt", width: 100, ...收起, render: (_, r) => fmtDate(r.updatedAt) },
+    ...(企业版 ? [{ title: "回公海日", key: "recycleAt", width: 行.some((r) => r.即将回收) ? 170 : 112, /* 有「明天回公海（日期）」那种长的才放宽 */ render: (_: unknown, r: 项目行) => (r.即将回收 ? <将收标 日={r.即将回收} /> : r.回收日 ? fmtMonthDay(r.回收日) : 无) }] : []),
+    { title: "最近更新", key: "updatedAt", width: 116, ...收起, render: (_, r) => fmtDate(r.updatedAt) },
     // 已线索流失的不再分（服务端也拦）；两颗带字的键（规则 D）
     ...(可分 ? [{
       title: "", key: "act", 常驻: true, fixed: "right" as const, align: "right" as const,
@@ -958,6 +960,7 @@ export default 看别人时收(function ProjectsView({
           // 进详情再回来、刷新：勾选和横滚位置还原（29R）
           回来还原
           单行={企业版}
+          缩列查询={企业版 ? "(min-width: 768px)" : undefined}
           列={列表}
           行={行}
           // T-0465：手机上企业版新线索页一行一张卡（格子直接用上面这些列的画法），勾选、批量同客户列表那一套

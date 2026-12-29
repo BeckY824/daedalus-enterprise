@@ -43,7 +43,8 @@
 :root:root .pool-bin-tip { margin-bottom: var(--s2); }
 :root:root .ant-table-cell .pool-same, :root:root .ant-table-cell a.pool-same { color: var(--text-muted); }
 :root:root .ant-table-cell.pool-tcol { font-size: var(--fs-note); }
-:root:root .pool-t { font-variant-numeric: tabular-nums; }
+:root:root .pool-t { font-variant-numeric: tabular-nums; word-spacing: -1px; }
+:root:root .pool-t2 .pool-t { word-spacing: -2px; }
 :root:root .pool-t2 { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--fs-min); line-height: var(--lh); }
 /* G5 客户池并成一行：名字前一个展开箭头；「N 个项目」13 号灰字，不用胶囊；子列表左缩 24、浅底和上面的行分开 */
 :root:root .pool-name { display: flex; align-items: center; gap: var(--s1); min-width: 0; }

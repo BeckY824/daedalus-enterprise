@@ -11,7 +11,10 @@ import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
 import AudioPlayer from "@/components/AudioPlayer";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Drawer, Dropdown, Grid, Input, Modal, Tag, type MenuProps } from "antd";
+import { useLinkFocus, 指着 } from "@/lib/link-focus";
+import { 点评落点 } from "@/lib/project/proof-card";
+import { useUnfold } from "./ProjectFold";
+import { App, Button, Drawer, Dropdown, Grid, Input, Modal, Tag, type MenuProps } from "antd";
 import { AudioOutlined, DownOutlined } from "@/components/icons";
 import { fmtDateTime } from "@/lib/utils";
 import { 教练发起标签, 主题标题上限, 主题内容上限, 回复上限 } from "@/lib/enterprise/coach-topic";
@@ -162,6 +165,8 @@ function NewTopicModal({ 数据, projectId, 关 }: { 数据: 项目主题们; pr
 /** 沟通卡身最上面那一段：没有主题就什么都不画 */
 function CoachTopics({ 数据, projectId }: { 数据: 项目主题们 | null | undefined; projectId?: string }) {
   const [看关的, set看关的] = useState(false);
+  const 展开 = useUnfold();
+  useLinkFocus(点评落点, projectId ?? "", (u) => !!projectId && 指着(u, 点评落点), () => { 展开(); if (!数据?.们.some((t) => t.status !== "已关闭")) set看关的(true); }); // 点评的消息点进来；只剩关了的就先展开；沟通卡收着也先展开
   // 录音草稿（录音点评 PR2，只有录的人自己的；开关关着没有 数据.录音）：钉在主题上面
   const 草稿 = 数据?.录音?.草稿们.length && projectId ? <CoachRecDrafts projectId={projectId} 项目名={数据.项目名} 草稿们={数据.录音.草稿们} 可提交={数据.录音.可录} 已暂停={!!数据.录音.已暂停} 数据={数据} /> : null;
   // 本机没传上去、这条又在别处结束了的（T-0871）：项目进了公海时没有 数据.录音，也要能另存
@@ -170,7 +175,7 @@ function CoachTopics({ 数据, projectId }: { 数据: 项目主题们 | null | u
   const 开着 = 数据.们.filter((t) => t.status !== "已关闭");
   const 关了 = 数据.们.filter((t) => t.status === "已关闭");
   return (
-    <div className="cth-list" data-testid="coach-topics" aria-label="教练主题">
+    <div className="cth-list" id={点评落点} data-testid="coach-topics" aria-label="教练主题">
       {草稿}
       {剩下}
       {数据.冻结 && <div className="muted cth-frozen">项目在公海或回收站里，主题只能看</div>}
@@ -197,12 +202,14 @@ function TopicItem({ t }: { t: 主题给界面 }) {
   const [看转写, set看转写] = useState(false);
   // 回复打了没交的字留草稿（复盘第 1 类，教练主题回复）；回出去了就删
   const 稿 = useFormDraft({ 键: t.能回 ? `主题回复:${t.id}` : null, 值: { 回 }, 带回: (v) => { if (v.回 !== undefined) set回(v.回); }, 紧凑: true });
-  const 跑 = async (f: () => Promise<{ ok: boolean; error?: string }>) => {
+  const { message } = App.useApp();
+  const 跑 = async (f: () => Promise<{ ok: boolean; error?: string; 提示?: string }>) => {
     set忙(true);
     set错(null);
-    const r = await f().catch((出错) => ({ ok: false, error: 动作出错话(出错, "没成，请重试") }));
+    const r = await f().catch((出错): { ok: boolean; error?: string; 提示?: string } => ({ ok: false, error: 动作出错话(出错, "没成，请重试") }));
     set忙(false);
     if (!r.ok) return set错(r.error ?? "没成，请重试");
+    if (r.提示) message.success(r.提示, 6);
     稿.存好了();
     set回("");
     set问(null);

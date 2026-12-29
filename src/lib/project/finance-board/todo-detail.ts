@@ -18,6 +18,8 @@ import { 分, 元, 款齐of, 原到账编号, type 阶段 } from "./money";
 import { 启用时间 } from "./settings";
 import { 合计合同, type 合同金额 } from "../contracts";
 import { 改后合同们 } from "./contract-change-db";
+import { 连带提示, 看不全提示 } from "./change-guard";
+import { 看不到 } from "./write";
 import { 变更状态们, 退款状态们, type 变更状态 } from "./states";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 是待核取消 } from "./cancel-pending";
@@ -46,7 +48,8 @@ export type 退款账 = { 原到账: number; 已退: number; 还剩: number };
 export type 合计们 = { 原: 合同金额["分币种"]; 后: 合同金额["分币种"] };
 export type 待办详情 =
   /** 现 = 点开这一刻的金额和币种（合同连状态）；多出 = 到账超出各付款阶段的钱 */
-  | { 底价?: { 页: 建议价页; 方案: { id: string; name: string }[] }; ok: true; 现: { 金额: number | null; 币种: string | null; 看到的?: 变更状态 }; 多出: number | null; 原件叫: string; 原件: 原件[]; 段: 段数[]; 付款方: string | null; 到账日: string | null; 流水号: string | null; 重号: string | null; 原因: string | null; 种类?: string; 合计?: 合计们; 退款账?: 退款账 | null; 已收?: 合同金额["分币种"]; 结算?: 结算格; 发票只读?: boolean }
+  /** 提示 = 合同改完要跟着办的事 */
+  | { 提示?: string[]; 底价?: { 页: 建议价页; 方案: { id: string; name: string }[] }; ok: true; 现: { 金额: number | null; 币种: string | null; 看到的?: 变更状态 }; 多出: number | null; 原件叫: string; 原件: 原件[]; 段: 段数[]; 付款方: string | null; 到账日: string | null; 流水号: string | null; 重号: string | null; 原因: string | null; 种类?: string; 合计?: 合计们; 退款账?: 退款账 | null; 已收?: 合同金额["分币种"]; 结算?: 结算格; 发票只读?: boolean }
   | { ok: false; error: string };
 
 const 办过: 待办详情 = { ok: false, error: "这一条已经处理过了，刷新看看" };
@@ -228,13 +231,14 @@ export async function 读待办详情(me: SessionUser, 类: 面板类, id: strin
     const { 签回, 件们 } = await 合同件们(c);
     const 重审 = c.status === 变更状态们[2];
     const 现额 = 重审 ? c.signedAmount : c.newAmount, 现币 = (重审 ? c.signedCurrency : c.newCurrency) ?? c.oldCurrency;
-    let 合计: 合计们 | undefined;
-    if (c.kind === "补充协议" && 现额 != null && 现币) {
-      const 们 = await prisma.entProjectContract.findMany({ where: { projectId: c.projectId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
-      合计 = { 原: 合计合同(们, c.project).分币种, 后: 合计合同(改后合同们(们, { ...c, newAmount: 现额, newCurrency: 现币 }), c.project).分币种 };
-    }
+    const 们 = await prisma.entProjectContract.findMany({ where: { projectId: c.projectId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+    const 原 = 合计合同(们, c.project), 后 = c.kind === "作废" || (现额 != null && 现币) ? 合计合同(改后合同们(们, { ...c, newAmount: 现额, newCurrency: 现币 }), c.project) : null;
+    const 合计: 合计们 | undefined = c.kind === "补充协议" && 后 ? { 原: 原.分币种, 后: 后.分币种 } : undefined;
+    // 审之前就写清改完要跟着办什么（T-1569）；带已收、已开票的数，看不到项目的财务只给一句不带数的
+    const 话 = 后 ? await 连带提示(prisma, c.projectId, 原, 后) : [];
+    const 提示 = 话.length && (await 看不到(c.projectId)) ? [看不全提示] : 话;
     return {
-      ok: true, ...空, 原因: c.reason, 段: [], 种类: c.kind, 合计,
+      ok: true, ...空, 原因: c.reason, 段: [], 种类: c.kind, 合计, ...(提示.length ? { 提示 } : {}),
       现: { 金额: 现额, 币种: 现币, 看到的: c.status as 变更状态 },
       原件叫: 签回 ? "签回的件" : "项目里的合同附件",
       原件: 件们.map(({ createdAt, contractVersion, ...a }) => ({ ...a, 注: !签回 ? `${北京日(createdAt)} 传` : contractVersion != null ? `第 ${contractVersion} 版` : undefined })),

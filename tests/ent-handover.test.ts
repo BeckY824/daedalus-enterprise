@@ -112,7 +112,7 @@ describe("离职交接中（升级前留下的）", () => {
     当(接手);
     expect(await 撤回交接(h.id)).toMatchObject({ ok: false });
     当(老板);
-    expect(await 拒收交接(h.id)).toEqual({ ok: false, error: "只有接手人自己能拒收" });
+    expect(await 拒收交接(h.id, "手上客户太多")).toEqual({ ok: false, error: "只有接手人自己能拒收" });
     expect(await 撤回交接(h.id)).toEqual({ ok: true, 客户: 0 });
     expect(await 一笔()).toMatchObject({ status: "已撤回", doneById: 老板.id });
     当(接手);
@@ -122,7 +122,7 @@ describe("离职交接中（升级前留下的）", () => {
     // 另一笔老的，这次接手人拒收
     const h2 = await 老离职交接();
     当(接手);
-    expect(await 拒收交接(h2.id)).toEqual({ ok: true, 客户: 0 });
+    expect(await 拒收交接(h2.id, "手上客户太多")).toEqual({ ok: true, 客户: 0 });
     expect((await prisma.entHandover.findUniqueOrThrow({ where: { id: h2.id } })).status).toBe("已拒收");
     expect(await 归谁(c.id)).toBe(销售.id);
     expect(await prisma.auditLog.count({ where: { summary: { contains: "数据留在原负责人名下" } } })).toBe(2);
@@ -528,18 +528,31 @@ describe("交接通知（11-03 C3-3 / C3-5 / C4-7 / C8-1）", () => {
     当(老板);
     expect(await 撤回交接(h.id)).toEqual({ ok: true, 客户: 0 });
     expect((await 通知(接手.id, "发起", h.id))?.readAt).not.toBeNull();
-    expect(await 通知(接手.id, "已撤回", h.id)).not.toBeNull();
+    expect((await 通知(接手.id, "已撤回", h.id))?.title).toContain(a.name);
     expect((await 通知(销售.id, "已撤回", h.id))?.title).toContain("撤回");
   });
 
+  it("T-1546 撤回四位以上：标题带名字并写「等 N 位」", async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 4; i++) ids.push((await 客户(销售.id)).id);
+    当(销售);
+    expect(await assignSalesOwner(ids, 接手.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, 交接中: 4 });
+    const h = await 一笔();
+    当(老板);
+    expect(await 撤回交接(h.id)).toMatchObject({ ok: true });
+    const t = (await 通知(接手.id, "已撤回", h.id))?.title ?? "";
+    expect(t).toContain("：客户");
+    expect(t).toContain("等 4 位");
+  });
+
   it("离职交接拒收：旧通知已读；停用的原负责人不收", async () => {
-    await 客户(销售.id);
+    const a = await 客户(销售.id);
     const h = await 老离职交接();
     await prisma.entNotice.create({ data: { userId: 接手.id, kind: "交接", title: "等你确认", dedupeKey: `handover:${h.id}:发起` } });
     当(接手);
-    expect(await 拒收交接(h.id)).toEqual({ ok: true, 客户: 0 });
+    expect(await 拒收交接(h.id, "手上客户太多")).toEqual({ ok: true, 客户: 0 });
     expect((await 通知(接手.id, "发起", h.id))?.readAt).not.toBeNull();
-    expect(await 通知(老板.id, "已拒收", h.id)).not.toBeNull();
+    expect((await 通知(老板.id, "已拒收", h.id))?.title).toContain(a.name);
     expect(await prisma.entNotice.count({ where: { userId: 销售.id } })).toBe(0);
   });
 

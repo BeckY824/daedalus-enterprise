@@ -194,7 +194,7 @@ export default function OrgSyncCard() {
                           const 新 = { ...s.角色对照 } as Record<string, string>;
                           if (v) 新[职务] = v;
                           else delete 新[职务];
-                          void 跑(`map-${s.源}`, () => 设职务对照(s.源, 新), "职务对照已保存，下次同步生效");
+                          void 跑(`map-${s.源}`, () => 设职务对照(s.源, 新, s.角色对照), "职务对照已保存，下次同步生效");
                         }} />
                     </Space>
                   ))}

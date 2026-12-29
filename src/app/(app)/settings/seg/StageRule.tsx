@@ -1,7 +1,8 @@
 "use client";
 
-import { useSaved, 存记 } from "@/lib/settings-draft";
-import { useState } from "react";
+import { 存记 } from "@/lib/settings-draft";
+import { useCellDraft, 回表 } from "@/lib/three-way-draft";
+import { 叫法格, 摊平叫法, type 规则表 } from "@/lib/project/org-rules-merge";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card, Input, InputNumber, Radio, Switch } from "antd";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
@@ -94,24 +95,42 @@ export default function StageRuleCard({
   const 阶段们 = ["线索", "商机"] as const;
   const 出口名 = 字典of(true, 规则.出口叫法).出口们;
   const { 确认改, 后果框 } = useStageConfirm(跑);
-  const 原来 = (s: (typeof 阶段们)[number]): [string, string] => [规则.出口叫法[s]?.[0] ?? "", 规则.出口叫法[s]?.[1] ?? ""];
-  const [叫法, set叫法] = useState<Record<string, [string, string]>>(() => Object.fromEntries(阶段们.map((s) => [s, 原来(s)])));
-  const [叫法底, 记叫法] = useSaved<Record<string, [string, string]>>(Object.fromEntries(阶段们.map((s) => [s, 原来(s)])));
-  const 改了 = 阶段们.some((s) => 叫法[s][0] !== 叫法底[s][0] || 叫法[s][1] !== 叫法底[s][1]);
+  // 几个人同时改：按格合，自己动过的格留着（T-1581 同一套）
+  const 叫法稿 = useCellDraft<string>(摊平叫法(规则.出口叫法));
+  const 叫法 = (s: (typeof 阶段们)[number], i: 0 | 1) => 叫法稿.值[叫法格(s, i)] ?? "";
+  const 改了 = 叫法稿.改了;
   // 字数上限（M-节点-03）：空着 = 不设（数据交接期默认不设，正式使用后管理员来设）
-  const [上限, set上限] = useState<{ 培育计划: number | null; 无效原因: number | null }>({ 培育计划: 规则.培育计划上限, 无效原因: 规则.无效原因上限 });
-  const [上限底, 记上限] = useSaved<typeof 上限>({ 培育计划: 规则.培育计划上限, 无效原因: 规则.无效原因上限 });
-  const 上限改了 = 上限.培育计划 !== 上限底.培育计划 || 上限.无效原因 !== 上限底.无效原因;
-  const 存上限 = () => 存记(() => 存(() => 改组织规则({ 阶段: { 培育计划上限: 上限.培育计划, 无效原因上限: 上限.无效原因 } })), () => 记上限(上限));
-  const 存叫法 = () => 存记(() => 存(() => 改组织规则({
-    阶段: { 出口叫法: Object.fromEntries(阶段们.map((s) => [s, [叫法[s][0].trim() || null, 叫法[s][1].trim() || null] as const])) },
-  })), () => 记叫法(叫法));
+  const 上限稿 = useCellDraft<number | null>({ 培育计划: 规则.培育计划上限, 无效原因: 规则.无效原因上限 });
+  const 上限 = 上限稿.值;
+  const 上限改了 = 上限稿.改了;
+  const 存上限 = () => {
+    const 交 = 上限稿.值, 看 = 上限稿.看到的;
+    let 表: 规则表 | undefined;
+    return 存记(async () => {
+      const r = await 存(() => 改组织规则(
+        { 阶段: { 培育计划上限: 交.培育计划 ?? null, 无效原因上限: 交.无效原因 ?? null } },
+        { 培育计划上限: 看.培育计划 ?? null, 无效原因上限: 看.无效原因 ?? null },
+      ));
+      表 = 回表(r);
+      return r;
+    }, () => 上限稿.存成(交, 表 && { 培育计划: 表.培育计划上限, 无效原因: 表.无效原因上限 }));
+  };
+  const 存叫法 = () => {
+    const 交 = 叫法稿.值;
+    const 出口叫法 = Object.fromEntries(阶段们.map((s) => [s, [叫法(s, 0).trim() || null, 叫法(s, 1).trim() || null] as const]));
+    let 表: 规则表 | undefined;
+    return 存记(async () => {
+      const r = await 存(() => 改组织规则({ 阶段: { 出口叫法 } }, { 出口叫法: 叫法稿.看到的 }));
+      表 = 回表(r);
+      return r;
+    }, () => 叫法稿.存成(交, 表?.出口叫法 ?? 摊平叫法(出口叫法)));
+  };
   useDirtyMark("seg-stage-rule", 改了 || 上限改了 ? 1 : 0, {
     名: "阶段规则", 存: async () => {
       if (上限改了) { const r = await 存上限(); if (!r.ok) return r; }
       if (改了) return 存叫法();
     },
-    弃: () => { set叫法(叫法底); set上限(上限底); },
+    弃: () => { 叫法稿.弃(); 上限稿.弃(); },
   });
 
   return (
@@ -155,8 +174,8 @@ export default function StageRuleCard({
               suffix="字"
               placeholder="不设"
               disabled={!!挡}
-              value={上限[k]}
-              onChange={(v) => set上限((m) => ({ ...m, [k]: typeof v === "number" ? v : null }))}
+              value={上限[k] ?? null}
+              onChange={(v) => 上限稿.改((m) => ({ ...m, [k]: typeof v === "number" ? v : null }))}
             />
           </div>
         ))}
@@ -176,12 +195,8 @@ export default function StageRuleCard({
                 maxLength={出口叫法上限}
                 placeholder={(i === 0 ? 成 : 没成).叫法}
                 disabled={!!挡}
-                value={叫法[s][i]}
-                onChange={(e) => set叫法((m) => {
-                  const v: [string, string] = [...m[s]];
-                  v[i] = e.target.value;
-                  return { ...m, [s]: v };
-                })}
+                value={叫法(s, i)}
+                onChange={(e) => { const v = e.target.value; 叫法稿.改((m) => ({ ...m, [叫法格(s, i)]: v })); }}
               />
             ))}
           </div>

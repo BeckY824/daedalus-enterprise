@@ -19,7 +19,7 @@ import { 在用量里 } from "@/lib/ai-call-log";
 import { AI补清洗, 去掉AI清洗, 格式说明键, 同一家说明键, type 清洗器 } from "./ai-clean";
 import { 预演, type 失败明细, type 预演计数 } from "./apply"; import { 判死没写提醒, 没查判死话 } from "./verdict-skip"; import { 写不进提醒 } from "./unwritten-words";
 import { 清洗, 数一数, 名键, 联系人查重格, 归档号索引, type 本地索引, type 清洗结果, type 已有联系人 } from "./clean";
-import { 读回收站号键, 读备注号 } from "./dedup";
+import { 读回收站号键, 读备注号, 读已删客户 } from "./dedup";
 import { 联系人号查重键 } from "@/lib/enterprise/customer-v2";
 import { 成记录, 拆联系人, 拆出的客户ID列, type 读出的表 } from "./excel";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
@@ -31,7 +31,7 @@ import { 猜映射, 客户类型留空提醒, 汇总客户类型留空, 说明�
 import { 实体顺序, 字段中文, 格式类们, type 格式类, type 来源, type 实体, type 映射, type 原始记录, type 问题, type 待写, type 值对照名, type 列映射 } from "./types";
 import { 全称或显名, 显名列 } from "../enterprise/customer-title";
 import { 公海名打码 } from "../pool-phone-mask";
-import { 不接收的负责人们 } from "../enterprise/receive-pause"; import { 记名称待核 } from "./name-list";
+import { 不接收的负责人们 } from "../enterprise/receive-pause"; import { 记名称待核 } from "./name-list"; import { 写清撞的是谁 } from "./hit-report"; import type { 撞上 as 撞上一位 } from "./tell-owner";
 
 /** 报告里最多列多少条问题（存进库的那份）；总数另记，界面上说「还有 N 条没列出」 */
 const 问题上限 = 5000;
@@ -77,6 +77,8 @@ export type 试跑报告 = {
   样例: Partial<Record<实体, Omit<待写, "原始" | "指纹">[]>>;
   /** 开了自动掉公海才有 */
   公海: { 天数: number; 会掉: number } | null;
+  /** 手动上传的表才有：撞上的老客户（按客户合并），导完照它提醒负责人 */
+  撞上?: [string, 撞上一位][];
   /**
    * 按正式导入的写法真写一遍再回滚数出来的：正式导入写完的数就是这个（合计.跳过 已含清洗时跳过的）。
    * 计划太大、增量同步、或没跑成时为 null
@@ -111,6 +113,7 @@ export async function 读本地索引(源: 来源): Promise<本地索引> {
     指纹: new Map(),
     客户名: new Map(),
     客户号: new Map(),
+    本库客户: new Map([...(await 读已删客户()), ...客户们.map((c) => [c.id, "在用"] as const)]),
     商机名: new Map(),
     客户状态: await 可选项("custStatus"),
     // 企业版：只有主渠道（没有子渠道）、现在就落得成渠道的也认（P-渠道-01；同来源下拉、客户导入，channel-main 能落的主渠道入口），
@@ -293,7 +296,7 @@ export async function 试跑(p: 试跑参数): Promise<试跑结果> {
   const 索引 = await 读本地索引(p.来源);
   索引.创建人候选 = 候选;
   索引.不接收负责人 = await 不接收的负责人们([...Object.values(m.负责人), m.默认负责人Id]); // 1215A-06：归档导入接「接收关」/ 暂停
-  const 结果 = 清洗(记录, m, 索引); await 记名称待核(结果, p.来源, !!m.项目, 索引);
+  const 结果 = 清洗(记录, m, 索引); await 记名称待核(结果, p.来源, !!m.项目, 索引); const 撞上 = await 写清撞的是谁(结果.问题, 索引, (p.类型 ?? "full") === "full");
   // 留空的四个原词按条数汇总一句，不逐行记进问题（问题分类数字不能被「意向客户」撑大）
   const 留空话 = 客户类型留空提醒(汇总客户类型留空(记录, m.列.customer));
   if (留空话) 提醒.push(留空话);
@@ -311,7 +314,7 @@ export async function 试跑(p: 试跑参数): Promise<试跑结果> {
     );
   }
 
-  const 报告 = 成报告({ 来源: p.来源, 表们, 概要, 记录数: 记录.length, 结果, m, 候选, 提醒, 公海 });
+  const 报告 = 成报告({ 来源: p.来源, 表们, 概要, 记录数: 记录.length, 结果, m, 候选, 提醒, 公海 }); if (原表们.length) 报告.撞上 = 撞上;
   const 计划 = JSON.stringify(结果.待写);
   // 增量同步拉完马上就写，不用先演一遍
   if ((p.类型 ?? "full") === "full") {

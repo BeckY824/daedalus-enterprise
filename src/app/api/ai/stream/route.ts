@@ -5,10 +5,11 @@ import { getBusiness } from "@/lib/business";
 import { consumeUserAiQuotaPersist } from "@/lib/ai-quota-db";
 import { recordAiUse } from "@/lib/ai-usage";
 import { type 页面范围 } from "@/lib/agent/intents";
-import { runAgent } from "@/lib/agent/run";
+import { runAgent, 没出卡片, 没答成 } from "@/lib/agent/run";
 import { 收上文们 } from "@/lib/agent/answer-cap";
 import { resolveModel } from "@/lib/llm";
 import { 收文件, 拼文件 } from "@/lib/ask-files";
+import { 收聊天文件, 改写粘贴聊天 } from "@/lib/ask-chat-file";
 import { 收公海页面筛选, 收客户页面筛选 } from "@/lib/ai-page-filters";
 import { AI文本输入错误 } from "@/lib/ai-input";
 import { 背调一次 } from "@/lib/research/stream";
@@ -152,12 +153,15 @@ export async function POST(req: Request) {
               const 话 = typeof body.words === "string" ? body.words.trim().slice(0, 300) : "";
               const 名片 = 卡们.length ? 卡们 : null;
               const files = 名片 ? undefined : 收文件(body.files);
+              const 聊 = 名片 ? null : 收聊天文件(body.files, body.发出于);
+              const 原话 = question.trim().slice(0, 问题上限);
+              const 粘 = 名片 || !企 ? null : 改写粘贴聊天(原话, body.发出于);
               const 问 = 名片
                 ? await (async () => {
                     const 要下一步 = (await 生效组织规则()).超时回收.开;
                     return 名片提示词(名片, 名片.map((p) => missingFields(p, b, { 只用项目: true, 要下一步 })), 话);
                   })()
-                : 拼文件(企 ? 网页问话(question.trim().slice(0, 问题上限), body.发出于) : question.trim().slice(0, 问题上限), files);
+                : 拼文件(粘 ? 网页问话(粘.问, body.发出于) : 原话, 聊?.files);
               // 当前页的上下文。浏览器来的，收一道长度；空串当没给。
               // 上限从 300 放到 1200：现在还带着这一页上列着的名字（最多 50 个）
               const 页面 = !名片 && typeof body.pageContext === "string" ? body.pageContext.trim().slice(0, 1200) : "";
@@ -181,14 +185,21 @@ export async function POST(req: Request) {
                 首页粘贴直写：功能开关开、确认开关关、认出唯一客户才带「直写」（卡片自己点确认，写入走原有 applyProposal）；
                 粘了一大段聊天却没出卡 / 没认出时补一句固定的「没有写入」，不让人以为写进去了
               */
-              const 原话 = question.trim().slice(0, 问题上限);
               const 直 = 名片 || body.入口 !== "首页AI框" || r.写不了 || !新功能开着(直写功能键) ? null : await 号码脱敏器按客户全集().then((按) => 判直写({ 原话, 卡们: r.proposals, 我: user.id, 号: 按(null), 按客户: 按, 名片: false }));
               // 一张卡都没出时（含写前确认开着），且看得出是想记跟进（话里说要记 / 回答提到卡片或说写了）时补；单纯粘一段聊天问问题不补
               const 想记跟进 = /(记|写|录|存|登记|保存|添加).{0,6}(跟进|沟通|记录)|跟进.{0,4}(记|写|录|存)/.test(原话) || /卡片|建议卡|已(经)?.{0,6}(记|写|保存|录)/.test(r.text);
               const 补话 = 直 && !直.直写 && 像粘贴的聊天(原话) && 想记跟进 && r.proposals.length === 0 ? `\n\n${没认出话}` : "";
+              // 聊天文件和粘贴的提示（T-1534、T-1535）：同样的话只写一次，跟着正常的回话或卡片走；没答成、没出卡、只读被拒、没认出客户时不单独冒出来
+              const 两处提示 = [聊?.提示 ?? "", 粘?.提示 && !聊?.提示.includes(粘.提示) ? 粘.提示 : ""].filter(Boolean).join("\n");
+              const 提示 = 两处提示 && !补话 && !r.拒了写 && (r.text.trim() || r.proposals.length) && !r.text.includes(没出卡片) && !r.text.includes(没答成) ? 两处提示 : "";
+              // 页面当场显示的是逐字推来的正文，不是下面的 answer.text：接在末尾的话也要推一遍，不然翻历史才看得到
+              const 尾 = 提示 ? `${r.text.trim() ? "\n\n" : ""}${提示}` : 补话;
+              // 提示推送放在认段之后：那一步查库出错时屏上只留错误话
+              const proposals = r.写不了 ? [] : (await 带段号(名片 ?? r.proposals, user.id, 名片 ? undefined : 拼文件(question, files))).map(发卡号);
+              if (尾) send({ type: "token", text: 尾 });
               return {
                 ok: true as const,
-                answer: { text: r.text + 补话, ...(直?.直写 ? { 直写: 直.卡id } : {}), records: r.records, customers: r.customers, ...(r.同名 ? { 同名: r.同名 } : {}), proposals: r.写不了 ? [] : (await 带段号(名片 ?? r.proposals, user.id, 名片 ? undefined : 拼文件(question, files))).map(发卡号), ...(r.写不了 ? { 写不了: r.写不了 } : {}), ...(r.拒了写 ? { 拒了写: true } : {}) },
+                answer: { text: r.text + 尾, ...(直?.直写 ? { 直写: 直.卡id } : {}), records: r.records, customers: r.customers, ...(r.同名 ? { 同名: r.同名 } : {}), proposals, ...(r.写不了 ? { 写不了: r.写不了 } : {}), ...(r.拒了写 ? { 拒了写: true } : {}) },
               };
                   },
                 ),

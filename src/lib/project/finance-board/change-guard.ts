@@ -51,6 +51,12 @@ export const 记补零 = (tx: Pick<Prisma.TransactionClient, "auditLog">, me: { 
 const 币额们 = (c: 合同金额): 币额[] => c.分币种.map((x) => ({ 币种: x.币种, 分: 分(x.数) }));
 const 记一笔 = (id: string, 币种: string, 金额分: number, 汇率: number | null = null): 到账 => ({ id, 币种, 金额分, 汇率, 已确认: true, 时刻: 0 });
 
+/** 连带提示那几句换成不带金额的短话，给通知用（通知正文不带金额）；缺汇率时多没多收还不知道，只说要核 */
+export const 跟着办的事 = (话: readonly string[]): string[] =>
+  ([["多收了", "多收的钱要退"], ["缺汇率", "缺汇率，要核多没多收"], ["发票", "发票要作废重开"], ["提成", "提成要补差"]] as const).flatMap(([词, 事]) => (话.some((h) => h.includes(词)) ? [事] : []));
+
+export const 看不全提示 = "改完以后有要跟着办的事（退款、发票或提成），请看得到这个项目的人核对";
+
 /** 合同改了以后要人跟着办的事（只提示，不动账）：多收了要退款、多开了票要作废重开、已固定的提成差多少。加减都走 money.ts */
 export async function 连带提示(tx: Prisma.TransactionClient, projectId: string, 原: 合同金额, 后: 合同金额): Promise<string[]> {
   if (钱没变(原, 后)) return [];
@@ -80,4 +86,16 @@ export async function 连带提示(tx: Prisma.TransactionClient, projectId: stri
     if (差.length) 话.push(`提成已经固定，这次不跟着改；合同金额${差.join("、")}，要补差请线下处理`);
   }
   return 话;
+}
+
+/** 把生效了的这份变更退回去，合同行原来长什么样（算「改了多少」用） */
+export function 改前合同们<T extends { id: string; amount: number; currency: string; status: string }>(合同们: T[], c: { kind: string; contractId: string | null; oldAmount: number | null; oldCurrency: string | null }): T[] {
+  return 合同们.map((x) => (x.id !== c.contractId ? x : c.kind === "补充协议" ? { ...x, status: "作废" } : { ...x, status: "生效", amount: c.oldAmount ?? x.amount, currency: c.oldCurrency ?? x.currency }));
+}
+
+/** 生效以后卡上写的：和生效那一刻同一套算法、按现在的款和票算。提成是生效以后才固定的，已经按新合同算，不提 */
+export async function 生效后提示(tx: Prisma.TransactionClient, projectId: string, 原: 合同金额, 现: 合同金额, 生效于: Date | null): Promise<string[]> {
+  const 话 = await 连带提示(tx, projectId, 原, 现);
+  const 固定 = (await tx.entCommission.findUnique({ where: { projectId }, select: { fixedAt: true } }))?.fixedAt;
+  return 固定 && 生效于 && 固定 >= 生效于 ? 话.filter((h) => !h.startsWith("提成")) : 话;
 }

@@ -99,7 +99,7 @@ export default function TrashTab() {
     void 问后果({
       题: `彻底删除${叫(r.表)}「${r.名称}」？`,
       后果: [
-        { 标: "找不回", 级: "危", 话: `删了就找不回来了${连 ? `，${连}一起删掉` : ""}` },
+        { 标: "找不回", 级: "危", 话: `删了就找不回来了${连 ? `，${连}一起删掉` : ""}${r.表 === "Customer" ? "；名下的待办、计划、合同也一起删" : ""}` },
         ...(单删话 ? [{ 标: "一起删", 级: "危" as const, 话: 单删话 }] : []),
         { 标: "不急", 话: "放着就好，30 天到了会自动清掉" },
       ],
@@ -132,7 +132,7 @@ export default function TrashTab() {
     <>
       {smartTime(new Date(v))}
       <Typography.Text type={!r.有已确认回款 && !r.进了批次 && !r.有低价记录 && r.剩几天 <= 3 ? "danger" : "secondary"} style={{ display: "block", fontSize: 12 }}>
-        {r.有已确认回款 ? <><span className="set-trash-nobr">有已确认的回款，</span><span className="set-trash-nobr">不会自动清</span></> : r.进了批次 ? <><span className="set-trash-nobr">进了平台结算批次，</span><span className="set-trash-nobr">不会自动清</span></> : r.有低价记录 ? <><span className="set-trash-nobr">有低价成交记录，</span><span className="set-trash-nobr">不会自动清</span></> : `还剩 ${r.剩几天} 天`}
+        {r.有已确认回款 ? <><span className="set-trash-nobr">已有交易记录，</span><span className="set-trash-nobr">不会自动清</span></> : r.进了批次 ? <><span className="set-trash-nobr">进了平台结算批次，</span><span className="set-trash-nobr">不会自动清</span></> : r.有低价记录 ? <><span className="set-trash-nobr">有低价成交记录，</span><span className="set-trash-nobr">不会自动清</span></> : `还剩 ${r.剩几天} 天`}
       </Typography.Text>
     </>
   );

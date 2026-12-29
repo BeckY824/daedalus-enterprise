@@ -305,7 +305,7 @@ function ChannelsView({
         phone: editing?.phone ?? null,
         remark: v.remark ?? null,
         channelOwnerId: v.channelOwnerId,
-        attr: v.attr ?? "",
+        attr: editing?.属性沿用 && !自己动过.current.has("attr") && 按名找主.get((v.platform ?? "").trim())?.attr ? "" : v.attr ?? "", // 沿用着没动过：交空，服务端照主渠道最新的走（T-1595）
         platform: v.platform ?? "",
         source: v.source ?? "",
         ...(两层 ? { strategies: (v.strategies as string[] | undefined) ?? [] } : {}),
@@ -548,8 +548,8 @@ function ChannelsView({
     ...(判开 ? [市场列<Row>(市场说明), SQL列<Row>(销售说明)] : []),
     数列<Row>("关联商机", 商机说明),
     数列<Row>("关联订单", "眼下在订单阶段的项目"),
-    { ...转化列<Row>("线索转商机", "线索→商机", "从线索起步的项目里，后来到过商机（含已进订单）的占几成；退回去的也算到过。导入时直接落在商机、订单的不算在里面"), 默认: false },
-    { ...转化列<Row>("商机转订单", "商机→订单", "到过商机的项目里，现在在订单的占几成，划出订单的不算；导入时直接落在订单的不算在里面"), 默认: false },
+    { ...转化列<Row>("线索转商机", "线索→商机", "从线索起步的项目里，后来到过商机（含已进订单）的占几成；退回去的也算到过。导入时直接落在商机、订单的不算在里面，也不算系统补建的"), 默认: false },
+    { ...转化列<Row>("商机转订单", "商机→订单", "到过商机的项目里，现在在订单的占几成，划出订单的不算；导入时直接落在订单的不算在里面，也不算系统补建的"), 默认: false },
     // 1366 宽放得下（规则 G）：关联项目、创建日期、累计运营天数默认收进「列」里，要看再勾
     { ...数列<Row>("关联项目", "这个渠道带来的全部项目，各阶段都算"), 默认: false },
     钱列<Row>("累计成交", "订单阶段、不是异常状态的项目金额；按币种分开写，不换汇"),
@@ -570,14 +570,14 @@ function ChannelsView({
           render: (_: unknown, r: Row) => (r.strategies?.length ? <span>{r.strategies.join("、")}</span> : 无),
         } as 列<Row>]
       : []),
-    { title: "创建日期", key: "createdAt", dataIndex: "createdAt", width: 112, 默认: false, sorter: (a, b2) => a.createdAt.localeCompare(b2.createdAt), render: (v: string) => <span className="muted nowrap">{fmtDate(v)}</span> },
+    { title: "创建日期", key: "createdAt", dataIndex: "createdAt", width: 116, 默认: false, sorter: (a, b2) => a.createdAt.localeCompare(b2.createdAt), render: (v: string) => <span className="muted nowrap">{fmtDate(v)}</span> },
     {
       title: <Tooltip title="从创建日期到结束日期；没填结束日期就算到今天">累计运营天数</Tooltip>, 列名: "累计运营天数", key: "累计运营天数", width: 116, align: "right", 默认: false,
       sorter: (a, b2) => 统计(a).累计运营天数 - 统计(b2).累计运营天数,
       render: (_: unknown, r: Row) => (r.历史专用 ? 无 : <span className="chan-num nowrap">{统计(r).累计运营天数} 天</span>),
     },
     ...(不问归属 ? [] : [{ title: "负责人", key: "channelOwnerName", dataIndex: "channelOwnerName", width: 120, 最小宽: 104, 默认: false, render: (v: string) => <UserCell name={v} size={24} /> }]),
-    { title: "结束日期", key: "endDate", dataIndex: "endDate", width: 112, 默认: false, render: (v: string | null) => (v ? <span className="nowrap">{fmtDate(v)}</span> : 无) },
+    { title: "结束日期", key: "endDate", dataIndex: "endDate", width: 116, 默认: false, render: (v: string | null) => (v ? <span className="nowrap">{fmtDate(v)}</span> : 无) },
     // 创建人、备注是辅助列：一行省略照旧（ellipsis 下 antd 自己给字符串格子写 title，悬停看全）
     { title: "创建人", key: "createdByName", dataIndex: "createdByName", width: 110, 默认: false, ellipsis: true, render: (v: string | null) => v ?? 无 },
     // 备注照旧折行写完（11-04 用户：「除了备注，备注信息有时候过多」）
@@ -694,8 +694,8 @@ function ChannelsView({
     ...(判开 ? [市场列<主渠道汇总>(`${市场说明}；这个主渠道下各子渠道的条数加起来再算，不是把比例平均`), SQL列<主渠道汇总>(`${销售说明}；这个主渠道下各子渠道的条数加起来再算，不是把比例平均`)] : []),
     数列<主渠道汇总>("关联商机", 商机说明),
     数列<主渠道汇总>("关联订单", "眼下在订单阶段的项目"),
-    { ...转化列<主渠道汇总>("线索转商机", "线索→商机", "各子渠道的分子、分母分别加起来再算，不是把比例平均"), 默认: false },
-    { ...转化列<主渠道汇总>("商机转订单", "商机→订单", "各子渠道的分子、分母分别加起来再算，不是把比例平均"), 默认: false },
+    { ...转化列<主渠道汇总>("线索转商机", "线索→商机", "各子渠道的分子、分母分别加起来再算，不是把比例平均；不算系统补建的"), 默认: false },
+    { ...转化列<主渠道汇总>("商机转订单", "商机→订单", "各子渠道的分子、分母分别加起来再算，不是把比例平均；不算系统补建的"), 默认: false },
     { ...数列<主渠道汇总>("关联项目", "这个主渠道下各子渠道带来的全部项目"), 默认: false },
     钱列<主渠道汇总>("累计成交", "各子渠道加起来；按币种分开写，不换汇"),
     { ...钱列<主渠道汇总>("当前投入", "各子渠道录的投入加起来"), 默认态按宽收: true },
@@ -935,10 +935,10 @@ function ChannelsView({
                 const m = 按名找主.get(改.platform.trim());
                 if (m && !m.allowSub && !(editing && editing.mainId === m.id)) form.setFieldValue("source", "");
                 if (m && !m.allowSub && editing && editing.mainId === m.id) form.setFieldValue("source", 原子);
-                // 新建时选了主渠道：属性、负责人自己还没动过的，先带主渠道的（迁移 118，子渠道没单独填时沿用主渠道的）；动过的不盖
-                if (m && !editing) {
+                // 选了主渠道：属性、负责人自己还没动过的，先带主渠道的（迁移 118）；动过的不盖。编辑时只有属性本来就沿用的才跟着换（T-1595）
+                if (m && (!editing || editing.属性沿用)) {
                   if (m.attr && !自己动过.current.has("attr")) form.setFieldValue("attr", m.attr);
-                  if (m.ownerId && !自己动过.current.has("channelOwnerId") && users.some((u) => u.id === m.ownerId)) form.setFieldValue("channelOwnerId", m.ownerId);
+                  if (!editing && m.ownerId && !自己动过.current.has("channelOwnerId") && users.some((u) => u.id === m.ownerId)) form.setFieldValue("channelOwnerId", m.ownerId);
                 }
               }
             }}

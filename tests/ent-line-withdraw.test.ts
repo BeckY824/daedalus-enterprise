@@ -81,6 +81,39 @@ describe("条线总管理撤回转让：谁能撤", () => {
     expect(await 归谁(c.id)).toBe(甲.id);
     expect(await prisma.customerOwnerLog.count({ where: { customerId: c.id, kind: "assign" } })).toBe(0);
   });
+  it("上级代转的：原负责人也收到客户回来了；同事没读的「项目随客户给了」收掉，读过的告诉项目还归 TA（T-1548）", async () => {
+    const c = await 转过(管内);
+    const 造 = (名: string) => prisma.project.create({ data: { name: 名, customerId: c.id, ownerId: 外销.id, creatorId: 外销.id, phase: "线索" } });
+    const 读过 = await 造("编造项目一"), 没读 = await 造("编造项目二");
+    const 发 = (id: string, readAt: Date | null) => prisma.entNotice.create({ data: { userId: 外销.id, kind: "交接", title: "随客户给了", dedupeKey: `awaiting-carry:${外销.id}:${id}:1`, readAt, createdAt: 加分(1) } });
+    await 发(读过.id, 加分(2)); await 发(没读.id, null);
+    expect(await 条线撤回转让(c.id, "转错人了")).toEqual({ ok: true });
+    expect((await prisma.entNotice.findMany({ where: { userId: 甲.id } })).map((n) => n.link)).toEqual([`/customers/${c.id}`]);
+    const 同 = await prisma.entNotice.findMany({ where: { userId: 外销.id } });
+    expect(同.some((n) => n.dedupeKey.includes(没读.id))).toBe(false);
+    expect(同.filter((n) => n.title === "转让撤销了，项目「编造项目一」仍归你负责")).toHaveLength(1);
+  });
+  it("同事的项目被接手方又给了第三人：撤回后没读的那条留着；一次 12 个（键截断）没读的照收、读过的照告诉（T-1548）", async () => {
+    const c = await 转过(管内);
+    const 造 = (ownerId: string, n: number) => prisma.project.create({ data: { name: `编造项目${n}`, customerId: c.id, ownerId, creatorId: 外销.id, phase: "线索" } });
+    const 发 = (ids: string[], readAt: Date | null) => prisma.entNotice.create({ data: { userId: 外销.id, kind: "交接", title: "随客户给了", dedupeKey: `awaiting-carry:${外销.id}:${[...ids].sort().join(",").slice(0, 300)}:1`, readAt, createdAt: 加分(1) } });
+    const 走了 = await 造(管内.id, 0);
+    const 留 = await 发([走了.id], null);
+    const 甲批: string[] = [], 乙批: string[] = [];
+    for (let i = 1; i <= 12; i++) { 甲批.push((await 造(外销.id, i)).id); 乙批.push((await 造(外销.id, i + 20)).id); }
+    const 收掉 = await 发(甲批, null); const 读过 = await 发(乙批, 加分(2));
+    expect(读过.dedupeKey.split(":")[2]).toHaveLength(300);
+    expect(await 条线撤回转让(c.id, "转错人了")).toEqual({ ok: true });
+    const 同 = await prisma.entNotice.findMany({ where: { userId: 外销.id } });
+    expect(同.map((n) => n.id)).toContain(留.id);
+    expect(同.map((n) => n.id)).not.toContain(收掉.id);
+    expect(同.filter((n) => n.dedupeKey === `carry-undone:${读过.id}`)).toHaveLength(1);
+  });
+  it("发起的就是原负责人：只收一条（T-1548）", async () => {
+    const c = await 转过();
+    expect(await 条线撤回转让(c.id, "转错人了")).toEqual({ ok: true });
+    expect(await prisma.entNotice.count({ where: { userId: 甲.id } })).toBe(1);
+  });
   it("撤回即未发生：负责人变更记录里不留 原负责人→接收人，不另记一条；操作日志带理由、发起人、接手方", async () => {
     const c = await 转过();
     expect(await 条线撤回转让(c.id, "转错人了")).toEqual({ ok: true });
@@ -171,6 +204,7 @@ describe("留痕、通知、三态还原", () => {
       const n = await prisma.entNotice.findMany({ where: { userId: u.id } });
       expect(n).toHaveLength(1);
       expect(n[0].body).toContain("客户其实归外贸");
+      expect(n[0].title).toContain((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).name);
     }
     expect(await prisma.entNotice.count({ where: { userId: 总内.id } })).toBe(0);
   });

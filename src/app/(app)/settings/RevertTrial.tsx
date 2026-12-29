@@ -3,14 +3,14 @@
  * 设置 → 项目模式里两处只读 / 回退的小件（C-05、C-02）：
  *   RequiredTrialBar：改了必填清单、还没保存时，显示「改后有 N 个在推项目卡在这一步会被拦」，能点开看前 20 条项目名（不改保存逻辑）
  *   RevertLastCard：组织规则 / 必填清单 / 里面的开关，只回最近一次；回之前先弹差异和必填试算，回退本身服务端留一行日志
- * 两个动作走 props 传进来（同 导出拦截），这个文件不直接引服务端文件
+ * 回退的两个动作走 props 传进来（同 导出拦截），这个文件不直接引服务端文件；试算走只读接口，不占 Server Action 的队（T-1551）
  */
 import { useEffect, useRef, useState } from "react";
 import { Button, Card } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { dayjs } from "@/lib/utils";
-import type { 试算结果 } from "@/lib/project/required-trial";
-import type { 试算必填Action, 预览回退Action, 回退上一版Action } from "./revert-trial-actions";
+import type { 试算答, 试算结果 } from "@/lib/project/required-trial";
+import type { 预览回退Action, 回退上一版Action } from "./revert-trial-actions";
 
 export type 回退动作 = { 预览: typeof 预览回退Action; 执行: typeof 回退上一版Action; /** 读不出可回的上一版时的白话原因：有就把按钮置灰 */ 不能回?: string };
 
@@ -39,19 +39,24 @@ function 名单({ r }: { r: 试算结果 }) {
   );
 }
 
-export function RequiredTrialBar({ 必填, 改了, 试算 }: { 必填: Record<string, string[]>; 改了: boolean; 试算: typeof 试算必填Action }) {
+async function 问试算(必填: Record<string, string[]>): Promise<试算答> {
+  const r = await fetch("/api/settings/required-trial", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ 必填 }), signal: AbortSignal.timeout(120_000) });
+  return (await r.json()) as 试算答;
+}
+
+export function RequiredTrialBar({ 必填, 改了 }: { 必填: Record<string, string[]>; 改了: boolean }) {
   const 键 = JSON.stringify(必填);
   const [状态, set状态] = useState<{ 键: string; 结果?: 试算结果; 错?: string } | null>(null);
   const [展开, set展开] = useState(false);
   // 上一次没回来不再发新请求（服务端不取消，一次要扫很多项目）：回来后清单又变了再按最新的算一次；结果带键，对不上当前清单的不显示
-  const 在算 = useRef(false), 最新键 = useRef(键), 要算 = useRef(改了), 在 = useRef(true), 动作 = useRef(试算);
+  const 在算 = useRef(false), 最新键 = useRef(键), 要算 = useRef(改了), 在 = useRef(true);
   const 算Ref = useRef<() => Promise<void>>(async () => {});
   const 算 = async () => {
     if (在算.current) return;
     const k = 最新键.current;
     在算.current = true;
     try {
-      const r = await 动作.current(JSON.parse(k));
+      const r = await 问试算(JSON.parse(k));
       if (在.current) set状态(r.ok ? { 键: k, 结果: r.结果 } : { 键: k, 错: r.error });
     } catch {
       if (在.current) set状态({ 键: k, 错: "试算没算出来，请稍后再试" });
@@ -60,7 +65,7 @@ export function RequiredTrialBar({ 必填, 改了, 试算 }: { 必填: Record<st
       if (在.current && 要算.current && 最新键.current !== k) void 算Ref.current();
     }
   };
-  useEffect(() => { 动作.current = 试算; 最新键.current = 键; 要算.current = 改了; 算Ref.current = 算; });
+  useEffect(() => { 最新键.current = 键; 要算.current = 改了; 算Ref.current = 算; });
   useEffect(() => { 在.current = true; return () => { 在.current = false; }; }, []);
   useEffect(() => {
     if (!改了) return;

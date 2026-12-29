@@ -7,6 +7,8 @@
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLinkFocus, 指着 } from "@/lib/link-focus";
+import { 合同补充落点 } from "@/lib/project/proof-card";
 import { 连着才刷新 } from "@/lib/refresh-online";
 import { Button, Card, Input, Select, Switch, Typography } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
@@ -141,6 +143,7 @@ function Zero表单({ projectId, 币 }: { projectId: string; 币: string }) {
 
 function ContractExtraCard({ projectId, 数据 }: { projectId: string; 数据: 合同补充卡数据 }) {
   const router = useRouter();
+  useLinkFocus(合同补充落点, projectId, (u) => 指着(u, 合同补充落点)); // 「订单确认被退回」「合同请重传」的消息点进来
   const [拨中, set拨中] = useState(false);
   const [话, set话] = useState("");
   async function 拨(是: boolean) {
@@ -158,7 +161,7 @@ function ContractExtraCard({ projectId, 数据 }: { projectId: string; 数据: �
     }
   }
   return (
-    <Card size="small" title="合同补充" data-testid="contract-extra">
+    <Card id={合同补充落点} size="small" title="合同补充" data-testid="contract-extra">
       <div className="pc-form">
         {数据.重传原因 && <div className="pc-note">财务请重传合同：{数据.重传原因}</div>}
         {数据.能设无定金 && (

@@ -90,3 +90,19 @@ export function 沿用钟点(给的: string, 原时: string, 说: { 问题?: str
   // 话里没认出时间、模型却给了别的钟点：可能是没认出来的说法（「天黑前」），也可能是乱补的，空着
   return 只日 || 给钟 === 原钟 ? 定(只日 ? 给的 : 时刻转北京墙钟(给的)?.slice(0, 10), 原钟) : "";
 }
+
+/** 话里说没说钟点（T-1515）：准点、挪多久、2pm 都算；「下午」不算。聊天消息头「王先生 00:10」也当说了：宁可少写那一行，不写错 */
+export function 话里有钟点(话: string): boolean {
+  const t = 净(话);
+  return 说过的(t).length > 0 || 时长.test(t) || /\d[ap]m/i.test(t) || /(?<![\d.])(?:1\d|2[0-3])\.[0-5]\d(?![\d元块万%])/.test(t);
+}
+
+/** 新建计划卡：时间带钟点、原话没说，记下代填的那个钟点。依据不在本轮原话里 = 连前几问一起看（宁可少写那一行） */
+export function 标默认钟点<T extends object>(卡: T, 说: { 问题?: string; 前问?: string[] }, 依据: unknown): T {
+  const { kind, plannedAt } = 卡 as { kind?: unknown; plannedAt?: string };
+  if (kind !== "add_plan" || !plannedAt || !说.问题 || /^\d{4}-\d{2}-\d{2}$/.test(plannedAt)) return 卡;
+  const 据 = typeof 依据 === "string" ? 净(依据) : "";
+  const 话们 = 据 && 净(说.问题).includes(据) ? [说.问题] : [...(说.前问 ?? []), 说.问题];
+  const 钟 = 时刻转北京墙钟(plannedAt)?.slice(11);
+  return !钟 || 话们.some(话里有钟点) ? 卡 : { ...卡, 默认钟点: 钟 };
+}

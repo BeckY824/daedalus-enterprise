@@ -124,6 +124,12 @@ describe("市场成员 + 暂不分配的客户：自动分配", () => {
     expect(await prisma.entHandover.count()).toBe(0);
   });
 
+  it("T-1577：另一个窗口里又点了一次，说清已经转给谁了", async () => {
+    const { c } = await 建客户();
+    expect(await 客户自动分配(c, null)).toMatchObject({ ok: true, toUserId: 内一 });
+    expect(await 客户自动分配(c, null)).toEqual({ ok: false, error: "这位客户已经转给 内贸一 了，没再转一次" });
+  });
+
   it("并列（本月都 0 条）给最早建号的；非大陆客户只挑外贸销售，不给销售管理", async () => {
     const 一 = await 建客户();
     expect(await 客户自动分配(一.c, null)).toMatchObject({ ok: true, toUserId: 内一 });

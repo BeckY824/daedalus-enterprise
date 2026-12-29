@@ -18,6 +18,7 @@ import type { 组织 } from "@/lib/enterprise/org";
 import { 按财务页分 } from "./invoicing-link";
 import { 能看的财务 } from "./finance-send";
 import { 退回过的回款, 跟单人们, 上级或管理员 } from "./proof-returned";
+import { 到卡, 回款落点 } from "@/lib/project/proof-card";
 
 type 待办 = { id: string; 起: Date; 名: string; link: string; /** 财务自己发起的由另一位财务点 */ 发起人?: string; /** 一单的事：财务先过「能看项目」；整批回款没有 */ 项目?: string; /** 进去重键：哪种起算 */ 种?: "退回" | "补传"; /** 凭证退回没补：催这位负责人，不催财务 */ 补证?: string; /** 退回没补、单子在公海：没有负责人，告诉系统管理员 */ 公海?: true };
 
@@ -45,7 +46,7 @@ export const 待办取数: Readonly<Record<"开票申请" | "到账" | "退款" 
       return [
         ...回款.map((r) => {
           const 况 = 凭证.get(r.id);
-          return { id: r.id, 起: 况?.起 ?? r.createdAt, 名: r.project.name, link: 项目页(r.projectId), 项目: r.projectId, 种: 况?.种, 补证: 况?.种 === "退回" ? r.project.ownerId : undefined, 公海: 况?.种 === "退回" && r.project.pooledAt ? true : undefined };
+          return { id: r.id, 起: 况?.起 ?? r.createdAt, 名: r.project.name, link: 况?.种 === "退回" ? 到卡(r.projectId, 回款落点) : 项目页(r.projectId), 项目: r.projectId, 种: 况?.种, 补证: 况?.种 === "退回" ? r.project.ownerId : undefined, 公海: 况?.种 === "退回" && r.project.pooledAt ? true : undefined };
         }),
         ...批款.map((r) => ({ id: r.id, 起: r.createdAt, 名: [r.settle.platform, r.settle.batchNo].filter(Boolean).join(" "), link: "/invoicing" })),
       ];

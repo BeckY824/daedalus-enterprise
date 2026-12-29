@@ -16,7 +16,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import ChannelDash from '@/app/(app)/channels/ChannelDash';
-    const 空={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0};
+    const 空={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0,起有效转商机:0};
     const 渠道们=Array.from({length:13},(_,i)=>({id:'c'+i,name:'超长渠道名'+'很'.repeat(60)+i,attr:null,channelOwnerName:'—',投入数:1}));
     // 全部：c0..c11 各 i+1 条（c12 没有）；本月：只有 c0..c6
     const 份=(n)=>Object.fromEntries(渠道们.map((c,i)=>[c.id,i<n?{...空,线索:i+1,起线索:i+1,...(n===12&&i===11?{名单:{列表:9,公海:3}}:n===12&&i===10?{名单:{列表:0,公海:11}}:{})}:空]));

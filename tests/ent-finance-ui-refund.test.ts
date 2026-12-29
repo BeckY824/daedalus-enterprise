@@ -9,6 +9,7 @@ vi.mock("next/navigation", async (原) => ({ ...(await 原<object>()), useRouter
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
+import { 推进卡提示 } from "@/lib/agent/project-node-hints";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
@@ -262,6 +263,30 @@ describe("普通单取消", () => {
 });
 
 describe("终止进程框那句话给不给（T-1295）", () => {
+  it("没发出的批数：待备货到已安排、不同意都算，已发货、已签收、已取消不算；0 批不带（T-1526）", async () => {
+    const 批 = async () => 以(销售, async () => (await 读财务挂载({ me: 销售 as never, 规则: {} as never, org: null as never, p: await prisma.project.findUniqueOrThrow({ where: { id: 项目id } }) as never })).财务板块?.没发批数);
+    expect(await 批()).toBeUndefined();
+    for (const [i, status] of ["已发货", "已签收", "已取消"].entries()) await prisma.entShipment.create({ data: { projectId: 项目id, seq: i + 1, status, requestedById: 销售.id } });
+    expect(await 批()).toBeUndefined();
+    await prisma.entShipment.create({ data: { projectId: 项目id, seq: 4, status: "待放行", requestedById: 销售.id } });
+    // 一单同时只有一批没发完（库里唯一索引），逐个状态换着看
+    for (const status of ["待备货", "已备好", "已放行", "已安排", "不同意"]) {
+      await prisma.entShipment.updateMany({ where: { projectId: 项目id, seq: 4 }, data: { status } });
+      expect(await 批(), status).toBe(1);
+    }
+    // X³ 推进卡同一个数：选纠纷取消、作废才写；换到没有货的项目要盖掉
+    const 类 = [{ id: "dispute-cancel", name: "纠纷取消" }, { id: "void", name: "作废" }, { id: "stalled", name: "项目停滞" }];
+    const 项 = await prisma.project.findUniqueOrThrow({ where: { id: 项目id } });
+    const 示 = await 推进卡提示([{ p: 项 as never, 认: { ok: true, 到: { result: "异常状态" } } }], 类);
+    expect(示.财务(项目id)).toMatchObject({ 叫停类别: ["纠纷取消", "作废"], 叫停批数: 1 });
+    expect(示.财务("别的单")).toMatchObject({ 叫停类别: [], 叫停批数: 0 });
+    for (const c of 类) await prisma.projectExceptionCategory.upsert({ where: { id: c.id }, update: {}, create: c });
+    // 停在别的异常类别再改成取消：照样叫停，照样写；已经取消着的不写
+    await prisma.project.update({ where: { id: 项目id }, data: { result: "异常状态", exceptionCategoryId: "stalled" } });
+    expect(await 批()).toBe(1);
+    await prisma.project.update({ where: { id: 项目id }, data: { exceptionCategoryId: "void" } });
+    expect(await 批()).toBeUndefined();
+  });
   const 要核 = async () => 以(销售, async () => (await 读财务挂载({ me: 销售 as never, 规则: {} as never, org: null as never, p: await prisma.project.findUniqueOrThrow({ where: { id: 项目id } }) as never })).财务板块?.取消要核);
   it("有合同或有过钱、平台单给；什么都没有、核过了、板块关着不给", async () => {
     expect(await 要核()).toBe(true);

@@ -48,7 +48,7 @@ export async function 撤下一步(me: { id: string; name: string; role: string 
     summary: `编辑项目「${r.名}」：下一步时间 ${墙(记.改后)} → ${墙(r.退到)}（撤销 AI 跟进计划卡时退回）`,
     detail: { 下一步时间: { 原: 记.改后, 新: r.退到 }, 来源: "撤销 AI 跟进计划卡", ...(记.日志 ? { 撤的日志id: 记.日志 } : {}) },
   });
-  await recordAudit({ user: me, action: "ai_undo", entity: "Ai", entityId: "next_step", summary: `撤销 AI 建议：项目「${r.名}」的下一步` });
+  await recordAudit({ user: me, action: "ai_undo", entity: "Ai", entityId: "next_step", summary: `撤销 AI 建议：项目「${r.名}」的下一步`, detail: { 撤: u.号 } });
   let 另说: string | undefined;
   if (记.计划) {
     const 计 = await prisma.followPlan.findUnique({ where: { id: 记.计划.id }, select: 计划内容列 });

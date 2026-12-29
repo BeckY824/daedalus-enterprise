@@ -118,6 +118,14 @@ describe("取消后叫停发货", () => {
     await 取消();
     expect([...(await 停(生产)), ...(await 停(发运))]).toEqual([]);
   });
+  it("收过请备货后转成教练、名单里还有别人：取消时收过的都告诉停下（T-1527）", async () => {
+    await setSetting(指定人键, { 财务: [财务.id, 财二.id], 生产: [生产.id, 财二.id], 发运: [发运.id] }); 刷(); 忘掉企业版范围(); await 载入能力开关();
+    await 申请();
+    await prisma.entMember.update({ where: { userId: 生产.id }, data: { bizRole: "coach" } }); 刷(); 忘掉企业版范围(); await 载入能力开关();
+    await 取消();
+    expect(await 停(生产)).toHaveLength(1);
+    expect(await 停(财二)).toHaveLength(1);
+  });
   it("没有发货单：什么都不发", async () => {
     await 取消();
     expect(await prisma.entNotice.count({ where: { userId: { in: [生产.id, 发运.id] } } })).toBe(0);
@@ -130,6 +138,23 @@ describe("取消后叫停发货", () => {
     expect(await 停(生产)).toHaveLength(1);
     vi.setSystemTime(new Date(T0.getTime() + 2000));
     await 取消();
+    expect(await 停(生产)).toHaveLength(2);
+  });
+  it("取消后改成项目停滞、再取消：又收到一条；纠纷取消转作废不多发", async () => {
+    await prisma.projectExceptionCategory.upsert({ where: { id: "stalled" }, update: {}, create: { id: "stalled", name: "项目停滞", sort: 1 } });
+    const 改成 = async (n: number, result: "异常状态", categoryId: string) => {
+      vi.setSystemTime(new Date(T0.getTime() + n * 1000));
+      expect(await 以(销售, () => 改项目节点(项目id, { ...节点, result }, { categoryId, 备注: "编造原因" }))).toMatchObject({ ok: true });
+    };
+    await 申请();
+    await 取消();
+    await 改成(1, "异常状态", "stalled");
+    expect(await 停(生产)).toHaveLength(1);
+    await 改成(2, "异常状态", "dispute-cancel");
+    expect(await 停(生产)).toHaveLength(2);
+    // 取消着的换成作废，还是同一次取消
+    await prisma.projectExceptionCategory.upsert({ where: { id: "void" }, update: {}, create: { id: "void", name: "作废", sort: 2 } });
+    await 改成(3, "异常状态", "void");
     expect(await 停(生产)).toHaveLength(2);
   });
   it("财务板块关着：什么都不发", async () => {
@@ -148,6 +173,14 @@ describe("取消后叫停发货", () => {
     vi.setSystemTime(new Date(T0.getTime() + 1000));
     await 导("物流运输");
     await 导("物流运输");
+    expect(await 停(生产)).toHaveLength(1);
+  });
+  it("纠纷取消的单导入成丢单：还是同一次取消，不多发；类别清掉（T-1526）", async () => {
+    await 申请();
+    await 取消();
+    vi.setSystemTime(new Date(T0.getTime() + 1000));
+    await 看全部(() => prisma.$transaction(async (tx) => 导入改项目(tx, 项目id, { stage: "生产备货", status: "丢单" }, (await 读项目(tx, 项目id))!, T0.toISOString(), 管.id)));
+    expect(await 看全部(() => prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { result: true, exceptionCategoryId: true } }))).toEqual({ result: "丢单", exceptionCategoryId: null });
     expect(await 停(生产)).toHaveLength(1);
   });
   it("项目合并：带发货单的订单项目合并不了（只合线索），不发「先停下」", async () => {

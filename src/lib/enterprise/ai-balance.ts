@@ -124,7 +124,7 @@ async function 发断供通知(c: 账户, now: number): Promise<string> {
       kind: "设置",
       title: "AI 账户余额不足，AI 功能暂时用不了",
       body: "AI 接口返回账户余额不足，首页 X³、AI 解析、客户背调等都会受影响。请给 AI 账户充值，充值后自动恢复，不用改设置。",
-      link: "/settings",
+      link: "/settings?tab=ai",
       key,
     });
     // notify 从不抛，没落库它不说：查一下真有才写「已通知」

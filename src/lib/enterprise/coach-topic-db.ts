@@ -121,6 +121,8 @@ async function 给界面(me: 谁, 行们: 主题库行[], p: 项目行, 判: 主
   const 账号 = new Map(账号们.map((u) => [u.id, u.role]));
   const 叫 = (id: string | null | undefined) => (id ? 名.get(id) ?? "已不在的成员" : "—");
   const 能删 = 能删主题(me, org), 码 = 码of(p);
+  // 只有负责人的「能关」要看发起人还看不看得到项目（T-1609）
+  const 作者看得到 = me.id === p.ownerId ? new Set(await 过能看项目的收件人(行们.map((t) => t.authorId), p, org)) : null;
   // 录音点评发出的主题：录音行的 topicId 指回来（开关关着不查，页面和原来一样）
   const 录音们 = 行们.length && (await 录音点评开着())
     ? new Map((await defaultClient.entCoachRecording.findMany({
@@ -137,7 +139,7 @@ async function 给界面(me: 谁, 行们: 主题库行[], p: 项目行, 判: 主
     作者: { id: t.authorId, name: 叫(t.authorId), 身份: 署名身份(t, 账号.get(t.authorId), 判, org) },
     关的人: t.closedById ? 叫(t.closedById) : null,
     回复们: t.replies.map((r) => ({ id: r.id, name: 叫(r.userId), body: 码(r.body), createdAt: r.createdAt.toISOString(), 是负责人: r.userId === p.ownerId })),
-    能回: 能回主题(me, t, 判, org), 能关: 能关主题(me, t, 判, org), 能删,
+    能回: 能回主题(me, t, 判, org), 能关: 能关主题(me, t, 判, org, !!作者看得到 && !作者看得到.has(t.authorId)), 能删,
     ...(录 ? { 录音: { id: 录.id, 时长毫秒: 录.durationMs, 能听: 能听原声(me, 录, 判, org), 转写: 码(给人看的文字(录.transcript, me, org, 判)), 音频没了: !!录.audioPurgedAt } } : {}),
     };
   });
@@ -316,7 +318,7 @@ export async function 发录音点评(me: 人, 录音id: unknown, 输入: { titl
 }
 
 /** 回复（Q7）：负责人回 → 已回复；发起人追问 → 待回复；第三方回不改状态（回复后状态）。关了、冻结了的不能回 */
-export async function 回复主题(me: 人, topicId: string, body: unknown): Promise<结果<{ status: 主题状态 }>> {
+export async function 回复主题(me: 人, topicId: string, body: unknown): Promise<结果<{ status: 主题状态; 提示?: string }>> {
   if (!企业版()) return { ok: false, error: "教练主题只在企业版里有" };
   const x = await 读主题(topicId);
   if (!x || x.t.deletedAt) return 主题没了;
@@ -341,6 +343,11 @@ export async function 回复主题(me: 人, topicId: string, body: unknown): Pro
   // 通知键带回复编号：同一主题第二次追问、第二次回复不被「人 + 键」去重吞掉
   await 主题通知(me, 事件, { id: x.t.id, title: x.t.title, projectId: x.p.id, 项目名: x.p.name }, await 过能看项目的收件人(回复通知谁(me.id, x.t, x.p), x.p, org), 回.id);
   if (status !== "待回复") await 主题办结(x.t.id, me.id);
+  // 负责人回了、发起人已经看不到项目（换了带教教练、停用）：回复照存，告诉他对方收不到（T-1609）
+  if (me.id === x.p.ownerId && x.t.authorId !== me.id && !(await 过能看项目的收件人([x.t.authorId], x.p, org)).length) {
+    const 发起人 = await defaultClient.user.findUnique({ where: { id: x.t.authorId }, select: { name: true } });
+    return { ok: true, status, 提示: `发起点评的 ${发起人?.name ?? "已不在的成员"} 已看不到这个项目，收不到这条回复；谈完可以直接关闭` };
+  }
   return { ok: true, status };
 }
 
@@ -350,7 +357,8 @@ export async function 关闭主题(me: 人, topicId: string): Promise<结果> {
   const x = await 读主题(topicId);
   if (!x || x.t.deletedAt) return 主题没了;
   const org = await 读组织();
-  if (!能关主题(me, x.t, 判项目(x.p), org)) return { ok: false, error: x.t.status === "已关闭" ? "这个主题已经关闭了" : "只有发起人或系统管理员能关闭（发起人停用后负责人也能关）" };
+  const 发起人看不到 = !(await 过能看项目的收件人([x.t.authorId], x.p, org)).length;
+  if (!能关主题(me, x.t, 判项目(x.p), org, 发起人看不到)) return { ok: false, error: x.t.status === "已关闭" ? "这个主题已经关闭了" : "只有发起人或系统管理员能关闭（发起人停用、或已看不到这个项目时，负责人也能关）" };
   await 主题写(() => prisma.entCoachTopic.updateMany({ where: { id: x.t.id, status: { not: "已关闭" } }, data: { status: "已关闭", closedById: me.id, closedAt: new Date() } }));
   await 主题办结(x.t.id, x.p.ownerId);
   await recordAudit({ user: me, action: "close", entity: "EntCoachTopic", entityId: x.t.id, summary: `关闭主题「${通知文字打码(x.t.title)}」（项目「${x.p.name}」）` });

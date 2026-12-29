@@ -1194,6 +1194,35 @@ it("订单停在「签订合同」终止后：改回进程第一项是「签订�
   } finally { await page.close(); }
 });
 
+it("改回进程框：改成了才关；被拒、断网、确认清约定金额点取消都留着，原因写在框里（T-1512）", async () => {
+  const { page } = await open(true);
+  try {
+    const 框 = page.getByRole("dialog").filter({ hasText: "改到别的进程或结局" });
+    const 设 = (回: string, 预检?: object) => page.evaluate(([v, y]) => {
+      const w = window as unknown as { __改节点回?: unknown; __预检回?: unknown };
+      w.__改节点回 = v === "断网" ? { then: (_: unknown, no: (e: Error) => void) => no(new TypeError("Failed to fetch")) } : v === "拒" ? { ok: false, error: "服务端说不行" } : { ok: true };
+      w.__预检回 = y;
+    }, [回, 预检] as const);
+    await page.evaluate(() => (window as unknown as { __over: (x: object) => void }).__over({ node: "生产备货", result: "异常状态" }));
+    await page.getByRole("button", { name: "改回进程" }).click();
+    await 设("拒");
+    await 框.getByRole("menuitem").first().click();
+    await 框.getByRole("alert").filter({ hasText: "服务端说不行" }).waitFor();
+    await 设("断网");
+    await 框.getByRole("menuitem").first().click();
+    await 框.getByRole("alert").filter({ hasText: "没连上网" }).waitFor();
+    await 设("成", { ok: true, 还差: [], 清取消金额: true });
+    await 框.getByRole("menuitem").first().click();
+    const 问 = page.getByRole("dialog").filter({ hasText: "会清掉" });
+    await 问.getByRole("button", { name: /取\s*消/ }).click();
+    await 问.waitFor({ state: "hidden" });
+    expect(await 框.isVisible()).toBe(true);
+    await 框.getByRole("menuitem").first().click();
+    await 问.getByRole("button", { name: /确\s*定/ }).click();
+    await 框.waitFor({ state: "hidden" });
+  } finally { await page.close(); }
+});
+
 /** 「将来的某一天」：以当下为基准加一年，不写死日历日期 */
 const 将来日 = () => 北京日期(365);
 
@@ -1998,7 +2027,7 @@ it("T-1295 异常框选纠纷取消 / 作废、这单要财务确认留下多少
     for (const 要 of [true, false]) {
       await page.evaluate((要) => { const w = window as unknown as { __类别们: unknown; __over: (x: unknown) => void };
         w.__类别们 = [{ id: "dispute-cancel", name: "纠纷取消" }, { id: "void", name: "作废" }, { id: "stalled", name: "项目停滞" }];
-        w.__over(要 ? { 财务板块: { 卡: {}, 取消要核: true } } : { 财务板块: undefined }); }, 要);
+        w.__over(要 ? { 财务板块: { 卡: {}, 取消要核: true, 没发批数: 2 } } : { 财务板块: undefined }); }, 要);
       await page.getByRole("button", { name: "更多进程操作" }).click();
       await page.getByRole("menuitem", { name: /终止进程/ }).click();
       await page.getByRole("dialog").filter({ hasText: "终止进程？" }).getByRole("button", { name: /继\s*续/ }).click();
@@ -2008,6 +2037,7 @@ it("T-1295 异常框选纠纷取消 / 作废、这单要财务确认留下多少
         await 框.getByRole("combobox", { name: "异常类别" }).click();
         await page.locator(".ant-select-item-option-content:visible").getByText(类, { exact: true }).click();
         await expect.poll(() => 框.getByText(话).count(), { message: `${要}·${类}`, timeout: 10_000 }).toBe(有 ? 1 : 0);
+        expect(await 框.getByText("还有 2 批没发出，取消后会通知经手的人先停下。").count(), `批数·${要}·${类}`).toBe(有 ? 1 : 0);
       }
       await 框.getByRole("button", { name: /取\s*消/ }).last().click();
       await 框.waitFor({ state: "hidden" });
@@ -2418,6 +2448,19 @@ describe("F-042：项目方案、合同附件分两格各带提示；点黄框�
   const 缺附件 = { 必填: { 配了: ["项目方案", "合同附件", "项目级别"], 还差: ["项目方案", "合同附件", "项目级别"] }, 项目附件: { 合同: 0, 方案: 0, 其它: 0, 只读: false } };
   const 方案提示 = "节点要求的方案放这里", 合同提示 = "放合同、补充协议；方案放上一格";
   const 进视口 = (page: import("playwright").Page, sel: string) => page.evaluate((sel) => { const r = document.querySelector(sel)!.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }, sel);
+
+  it("只能看的人：不摆「放这里」的提示，也没有上传（T-1567）", async () => {
+    const { page, errors } = await open(true, 1366);
+    try {
+      await page.route("http://proj.test/api/attachments**", r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ 附件: [] }) }));
+      await page.evaluate(v => (window as unknown as { __over: (x: object) => void }).__over(v), { 项目附件: { 合同: 0, 方案: 0, 其它: 0, 只读: true } });
+      const 块 = page.getByTestId("project-attachments");
+      await 块.locator("[data-att-cell='方案']").waitFor();
+      for (const 名 of [方案提示, 合同提示]) expect(await 块.getByRole("button", { name: 名 }).count()).toBe(0);
+      expect(await 块.getByRole("button", { name: /上传/ }).count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
 
   it.each([["now", 1366], ["now", 390], ["ledger", 1280]] as const)("%s %ipx：两格和别的格同一种写法（不单独框）、提示收进 ⓘ，方案在上；点「项目方案」「合同附件」各落到自己那一格亮一圈，不开完成节点框", async (皮, w) => {
     const { page, errors } = await open(true, w);
@@ -4825,6 +4868,7 @@ it("T-0466 商机丢单：字典有「丢单原因」就能点选（390 / 1280 �
       expect(await 定.isDisabled()).toBe(true);
       await 框.getByRole("combobox", { name: "丢单原因" }).click();
       await page.locator(".ant-select-item-option").filter({ hasText: "选了别家" }).click();
+      await expect.poll(() => 定.isDisabled(), { message: `宽 ${w} 选了原因，「确定」能点` }).toBe(false);
       expect(await page.evaluate(() => [...document.querySelectorAll(".ant-modal-content, .ant-modal-container, .pd-lost-reason")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5))).toBe(true);
       await 定.click();
       await 框.waitFor({ state: "hidden" });
@@ -5486,6 +5530,45 @@ for (const 清 of [true, false]) {
       await page.waitForFunction(() => ((window as unknown as { __改节点?: unknown[] }).__改节点?.length ?? 0) === 1);
       if (!清) expect(await page.getByText("清了找不回").count()).toBe(0);
       expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+}
+
+it("改回进程框：还没回话时关不掉，被拒的原因留在框里（T-1512）", async () => {
+  const { page } = await open(true);
+  try {
+    await page.evaluate(() => (window as unknown as { __over: (x: object) => void }).__over({ node: "生产备货", result: "异常状态" }));
+    await page.getByRole("button", { name: "改回进程" }).click();
+    const 框 = page.getByRole("dialog").filter({ hasText: "改到别的进程或结局" });
+    await page.evaluate(() => { const w = window as unknown as { __改节点回: unknown; __放: () => void }; w.__改节点回 = new Promise((r) => { w.__放 = () => r({ ok: false, error: "服务端说不行" }); }); });
+    await 框.getByRole("menuitem").first().click();
+    await page.waitForFunction(() => ((window as unknown as { __改节点?: unknown[] }).__改节点?.length ?? 0) === 1);
+    await 框.locator(".ant-modal-close").click();
+    await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    await 框.getByText("服务端说不行").waitFor();
+    // 回了话就能关
+    await 框.locator(".ant-modal-close").click();
+    await 框.waitFor({ state: "hidden" });
+  } finally { await page.close(); }
+}, 60_000);
+
+for (const 成 of [true, false]) {
+  it(`改回进程框里选丢单、写原因：${成 ? "成了两个框都收" : "被拒两个框都留"}（T-1512）`, async () => {
+    const { page } = await open(true);
+    try {
+      await page.evaluate((ok) => {
+        const w = window as unknown as { __over: (x: object) => void; __改节点回?: unknown };
+        w.__over({ phase: "商机", node: "方案报价", result: "异常状态" });
+        if (!ok) w.__改节点回 = Promise.resolve({ ok: false, error: "服务端说不行" });
+      }, 成);
+      await page.getByRole("button", { name: "改回进程" }).click();
+      const 框 = page.getByRole("dialog").filter({ hasText: "改到别的进程或结局" });
+      await 框.getByRole("menuitem").filter({ hasText: "丢单" }).first().click();
+      const 新 = page.getByRole("dialog").filter({ hasText: "定结果" });
+      await 新.locator("textarea").first().fill("编造原因写得够长一些");
+      await 新.locator(".ant-btn-primary").last().click();
+      if (成) { await 新.waitFor({ state: "hidden" }); await 框.waitFor({ state: "hidden" }); }
+      else { await 新.getByText("服务端说不行").waitFor(); expect(await 框.count()).toBe(1); }
     } finally { await page.close(); }
   }, 60_000);
 }

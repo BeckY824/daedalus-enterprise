@@ -23,7 +23,7 @@ describe("项目页转客户页：财务参数", () => {
   });
   it("card：只认登记过的几张卡", () => {
     for (const 卡 of ["project-price", "project-shipment"]) expect(带通知参数(到, { card: 卡 })).toBe(`${到}&card=${卡}`);
-    for (const 坏 of ["x", "project-payments-fold", "", "project-price&a=1"]) expect(带通知参数(到, { card: 坏 })).toBe(到);
+    for (const 坏 of ["x", "project-attachments-fold", "", "project-price&a=1"]) expect(带通知参数(到, { card: 坏 })).toBe(到);
     expect(带通知参数(到, { card: ["project-price"] })).toBe(到);
   });
   it("focus：只认 next、plan:<编号>，锚点在后（T-1117）", () => {
@@ -37,6 +37,21 @@ describe("项目页转客户页：财务参数", () => {
   });
 });
 
+it("财务消息带的落点（到卡）转到客户页都带得过去（T-1549）", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const 目 = "src/lib/project/finance-board/";
+  const 名们 = [...new Set(readdirSync(目).filter((n) => n.endsWith(".ts")).flatMap((n) => [...readFileSync(目 + n, "utf8").matchAll(/到卡\([^,]+, (\S+落点)\)/g)].map((m) => m[1])))];
+  const 值: Record<string, string> = { ...(await import("@/lib/project/proof-card")), ...(await import("@/lib/project/contract-card")), ...(await import("@/lib/project/finance-board/states")) } as never;
+  expect(名们.sort()).toEqual(["发货卡落点", "发票卡落点", "变更卡落点", "开票申请落点", "退款卡落点", "金额总览落点", "回款落点", "合同补充落点", "交付落点", "提成落点", "付款阶段落点"].sort());
+  for (const 名 of 名们) expect(带通知参数("/customers/c?project=p", { card: 值[名] }), 名).toBe(`/customers/c?project=p&card=${值[名]}`);
+});
+
+it("教练点评的消息（T-1566）：转到客户页也带得过去", async () => {
+  const { 到卡, 点评落点 } = await import("@/lib/project/proof-card");
+  expect(到卡("p", 点评落点)).toBe("/projects/p?card=coach-topics#coach-topics");
+  expect(带通知参数("/customers/c?project=p", { card: 点评落点 })).toBe("/customers/c?project=p&card=coach-topics");
+});
+
 it("财务待办每一种「打开」用到的落点，转到客户页都带得过去；不认识的照丢", async () => {
   const { readFileSync } = await import("node:fs");
   const 名们 = [...new Set([...readFileSync("src/lib/project/finance-board/board-todo.ts", "utf8").matchAll(/\.\.\.头\([^()]*, (\S+落点)\)/g)].map((m) => m[1]))];
@@ -44,4 +59,15 @@ it("财务待办每一种「打开」用到的落点，转到客户页都带得�
   expect(名们.sort()).toEqual(["到账落点", "发货卡落点", "变更卡落点", "退款卡落点", "金额总览落点"].sort());
   for (const 名 of 名们) expect(带通知参数("/customers/c?project=p", { card: 值[名] }), 名).toBe(`/customers/c?project=p&card=${值[名]}`);
   expect(带通知参数("/customers/c?project=p", { card: "别的" })).toBe("/customers/c?project=p");
+});
+
+it("首页待回复「去联系」的沟通卡落点：项目页转客户页后还在（T-1564）", async () => {
+  const { 到卡, 沟通卡落点 } = await import("@/lib/project/proof-card");
+  expect(到卡("p", "project-follow")).toBe("/projects/p?card=project-follow#project-follow");
+  expect(带通知参数("/customers/c?project=p", { card: 沟通卡落点 ?? "project-follow" })).toBe("/customers/c?project=p&card=project-follow");
+});
+
+it("要人办事的消息带的落点（T-1589）：转到客户页都带得过去", async () => {
+  const c = await import("@/lib/project/proof-card");
+  for (const 落 of [c.提成落点, c.合同补充落点, c.付款阶段落点, c.交付落点, c.项目组落点, c.验证落点, c.沟通卡落点, c.回款落点]) expect(带通知参数("/customers/c?project=p", { card: 落 })).toBe(`/customers/c?project=p&card=${落}`);
 });

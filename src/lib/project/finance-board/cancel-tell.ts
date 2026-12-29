@@ -1,8 +1,11 @@
 /** 订单取消 / 丢单后告诉该办的人（T-1432）：生产、发运先停；开票比留下的多告诉财务；要退的钱告诉负责人。通知只发站内（飞书单条推送不发） */
+import { 到卡, 提成落点 } from "@/lib/project/proof-card";
+import { 还没发出 } from "./states";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 指定人们 } from "@/lib/enterprise/finance-people";
 import { 读组织, 读组织于 } from "@/lib/enterprise/org";
 import { notify } from "@/lib/enterprise/notify";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
@@ -19,21 +22,22 @@ import { 看得到金额 } from "../fee-values";
 
 /**
  * 项目这一下变成取消 / 丢单：还在走的发货单（已发货、已签收、已取消的不算）单子不动，生产、发运里收过这张单通知的人发一条先停下，原来没读的标已读。
- * 改项目节点里调：事务里，只用 tx。原来就结束着的（丢单转取消之类）发过就不再发；改回进行中再取消，能再收到。
+ * 改项目节点里调：事务里，只用 tx。原来就取消着的（丢单转取消之类）发过就不再发；改回进行中、或停在项目停滞这类再取消，能再收到。
  */
-export async function 取消叫停发货(tx: Prisma.TransactionClient, projectId: string, 原结局: string | null, 现在: Date = new Date()): Promise<void> {
+export async function 取消叫停发货(tx: Prisma.TransactionClient, projectId: string, 原已取消: boolean, 现在: Date = new Date()): Promise<void> {
   if (!财务板块开着()) return;
   await 看全部(async () => {
     const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, result: true, exceptionCategoryId: true } });
     if (!p || !已取消项目(p)) return;
-    const 单们 = await tx.entShipment.findMany({ where: { projectId, status: { notIn: ["已发货", "已签收", "已取消"] } }, select: { id: true } });
+    const 单们 = await tx.entShipment.findMany({ where: { projectId, status: 还没发出 }, select: { id: true } });
     if (!单们.length) return;
     const org = await 读组织于(tx);
-    const 岗 = [...new Set([...岗位人("生产", org), ...岗位人("发运", org)])];
+    // 收过通知后转成教练、设了「只看某人」的也要告诉停下，所以名单原样也算上（T-1527）
+    const 岗 = [...new Set((["生产", "发运"] as const).flatMap((k) => [...指定人们(k, org), ...岗位人(k, org)]))];
     const title = 通知文字打码(`项目「${p.name}」取消了，先停下，不用再备货、叫车`);
     for (const { id } of 单们) {
       const 本单 = { AND: [{ dedupeKey: { startsWith: "ship-" } }, { dedupeKey: { contains: `:${id}` } }] };
-      if (原结局 && (await tx.entNotice.findFirst({ where: { dedupeKey: { startsWith: `ship-stop:${id}:` } }, select: { id: true } }))) continue;
+      if (原已取消 && (await tx.entNotice.findFirst({ where: { dedupeKey: { startsWith: `ship-stop:${id}:` } }, select: { id: true } }))) continue;
       const 收过 = await 分段查(岗, (段) => tx.entNotice.findMany({ where: { userId: { in: 段 }, ...本单 }, select: { userId: true }, distinct: ["userId"] }));
       await tx.entNotice.updateMany({ where: { ...本单, readAt: null }, data: { readAt: 现在 } });
       const 在职 = await 分段查(收过.map((x) => x.userId), (段) => tx.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true } }));
@@ -79,7 +83,7 @@ export async function 取消提醒提成(tx: Prisma.TransactionClient, projectId
     for (const userId of 财) {
       await tx.entNotice.upsert({
         where: { userId_dedupeKey: { userId, dedupeKey } }, update: {}, select: { id: true },
-        create: { userId, dedupeKey, kind: "财务待办", title, body: "", link: `/projects/${projectId}`, feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 },
+        create: { userId, dedupeKey, kind: "财务待办", title, body: "", link: 到卡(projectId, 提成落点), feishuStatus: "没推", feishuError: "只发站内", createdAt: 现在 },
       });
     }
   });
@@ -90,6 +94,24 @@ const 按币加 = (行们: readonly { currency: string; amount: number | null }[
   for (const x of 行们) 到.set(x.currency, (到.get(x.currency) ?? 0) + 号 * 分(x.amount ?? 0));
   return 到;
 };
+
+/** 超出留下金额的部分（按币种，分）：留下的钱只算在它那个币种上 */
+const 超出 = (合: Map<string, number>, 留下: number, 留币: string | null) =>
+  [...合].map(([币, n]) => [币, n - (币 === 留币 ? 分(留下) : 0)] as const).filter(([, n]) => n > 0);
+
+/**
+ * 取消核过、约定了留下多少，没作废的发票按币种合计超过留下的钱：超 = 各币种超出多少（分），张 = 超出币种里没作废的张数。
+ * 给财务的通知和项目页退款卡用同一份。
+ */
+export function 发票超留下(
+  p: { result: string | null; exceptionCategoryId: string | null },
+  f: { cancelStatus: string | null; cancelKeepAmount: number | null; cancelKeepCurrency: string | null } | null,
+  票们: readonly { currency: string; amount: number | null }[],
+) {
+  if (!已取消项目(p) || f?.cancelStatus !== "已核" || f.cancelKeepAmount == null) return { 超: [], 张: 0 };
+  const 超 = 超出(按币加(票们), f.cancelKeepAmount, f.cancelKeepCurrency);
+  return { 超, 张: 票们.filter((x) => 超.some(([币]) => 币 === x.currency)).length };
+}
 
 /**
  * 事务提交后调。取消核过留下多少（没约定的不比）以后，按币种分开比，不换算；留下的钱只算在它那个币种上。
@@ -104,13 +126,11 @@ export async function 取消后对一下(projectId: string, 现在: Date = new D
       const f = await prisma.entProjectFinance.findUnique({ where: { projectId }, select: { platformOrder: true, cancelStatus: true, cancelKeepAmount: true, cancelKeepCurrency: true, cancelAt: true } });
       if (!p || p.deletedAt || !已取消项目(p) || f?.cancelStatus !== "已核") return;
       if (f.cancelKeepAmount == null) { await 旧的标读(`cancel-invoice:${projectId}:`, [], 现在); await 旧的标读(`cancel-refund:${projectId}:`, [], 现在); return; }
-      const 留 = (币: string) => (币 === f.cancelKeepCurrency ? 分(f.cancelKeepAmount!) : 0);
-      const 超 = (合: Map<string, number>) => [...合].map(([币, n]) => [币, n - 留(币)] as const).filter(([, n]) => n > 0);
       const link = `/projects/${projectId}`;
       const 次 = f.cancelAt?.getTime() ?? 0;
 
       const 票头 = `cancel-invoice:${projectId}:`;
-      const 票超 = 超(按币加(await prisma.entProjectInvoice.findMany({ where: { projectId, voidedAt: null }, select: { currency: true, amount: true } })));
+      const { 超: 票超 } = 发票超留下(p, f, await prisma.entProjectInvoice.findMany({ where: { projectId, voidedAt: null }, select: { currency: true, amount: true } }));
       await 旧的标读(票头, 票超.map(([币, n]) => `${票头}${次}:${币}:${n}`), 现在);
       if (票超.length) {
         const org = await 读组织();
@@ -126,7 +146,7 @@ export async function 取消后对一下(projectId: string, 现在: Date = new D
       按币加(退们.filter((x) => x.status === "已确认"), 合, -1);
       const 待 = 按币加(退们.filter((x) => x.status === "待确认"));
       // 还要登记的 = 多出的减掉已经登记、等确认的
-      const 退超 = 超(合).map(([币, n]) => [币, n - (待.get(币) ?? 0)] as const).filter(([, n]) => n > 0);
+      const 退超 = 超出(合, f.cancelKeepAmount, f.cancelKeepCurrency).map(([币, n]) => [币, n - (待.get(币) ?? 0)] as const).filter(([, n]) => n > 0);
       await 旧的标读(退头, 退超.map(([币, n]) => `${退头}${次}:${币}:${n}`), 现在);
       if (退超.length && p.ownerId) {
         const org = await 读组织();

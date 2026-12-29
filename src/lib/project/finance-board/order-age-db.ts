@@ -129,7 +129,7 @@ async function 打开后才填的(ids: readonly string[], 后进订单: Readonly
   const 开日 = beijingDay(开);
   const 早 = (日: string) => /^\d/.test(日) && 日 < 开日;
   const 记录: { id: string; at: Date; 前?: string; 后: string }[] = [];
-  for (const r of await 分段查(ids, (s) => db.auditLog.findMany({ where: { entity: "Project", entityId: { in: s }, summary: { contains: "签约日期" } }, select: { entityId: true, at: true, summary: true } }))) {
+  for (const r of await 分段查(ids, (s) => 全(() => db.auditLog.findMany({ where: { entity: "Project", entityId: { in: s }, summary: { contains: "签约日期" } }, select: { entityId: true, at: true, summary: true } })))) {
     const id = r.entityId!;
     // 只认句尾：项目名在前面，里面写成同样的话也不算
     const 改 = /」签约日期：(没填|\d{4}-\d{2}-\d{2}) → (清空|\d{4}-\d{2}-\d{2})$/.exec(r.summary);

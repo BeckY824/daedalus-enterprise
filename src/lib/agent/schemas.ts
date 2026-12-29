@@ -210,7 +210,7 @@ export const 建议SCHEMAS: Record<string, Schema> = {
       id: 串("客户 id"),
       type: 串("跟进类型"),
       title: 串("一句话标题"),
-      content: 串("这次聊了什么"),
+      content: 串("这次聊了什么，写成完整一句"),
       occurredAt: 串("已经发生的时间 YYYY-MM-DD HH:mm，不给算刚刚"),
       reason: 串(理由),
     },

@@ -108,17 +108,20 @@ describe("P1-2 AI query_metric 企业版按项目数", () => {
     await 建("线索一");
     await 建("线索二已转商机", { phase: "商机", node: "明确需求" });
     await 建("线索三流失", { result: "线索流失" });
+    const 退回 = await 建("线索四到过商机又退回");
+    for (const [fromPhase, toPhase] of [["线索", "商机"], ["商机", "线索"]]) await prisma.projectNodeLog.create({ data: { projectId: 退回, userId: 销售, kind: "node", fromPhase, toPhase, toNode: "x" } });
     await 建("直接商机", { phase: "商机", node: "明确需求" }, "商机");
     await 建("补建的", { creatorId: 补建创建人 });
     await 建("历史分析的", { source: 历史分析来源 });
     expect(await prisma.lead.count()).toBe(0);
     const b = await getBusiness();
     const 数 = await runQuery({ metric: "leads_count", groupBy: null, ...本月() }, b);
-    expect(数).toEqual([expect.objectContaining({ value: 3 })]);
+    expect(数).toEqual([expect.objectContaining({ value: 4 })]);
     const 按人 = await runQuery({ metric: "leads_count", groupBy: "sales", ...本月() }, b);
-    expect(按人).toEqual([expect.objectContaining({ label: "销售", value: 3 })]);
+    expect(按人).toEqual([expect.objectContaining({ label: "销售", value: 4 })]);
     const 率 = await runQuery({ metric: "lead_conversion", groupBy: null, ...本月() }, b);
-    expect(率[0].value).toBeCloseTo((1 / 3) * 100, 0);
+    expect(率[0].value).toBe(50); // 退回线索的也算到过商机，同数据页、渠道页
+    expect(率[0].note).toBe("2/4");
   });
 
   it("签约单数 / 金额：这一段里从商机进订单的项目，一个项目只数一次；历史分析的、老合同表都不碰", async () => {

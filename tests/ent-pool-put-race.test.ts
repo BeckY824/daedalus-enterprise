@@ -316,7 +316,7 @@ describe("批准后放回途中变了", () => {
     const c = await 客户(乙.id, "驳回的");
     const id = await 挂(c);
     expect(await 以(上级, () => 驳回放回([id], "再跟跟"))).toMatchObject({ ok: true });
-    expect(await 没批准()).toMatchObject({ userId: 乙.id, body: "上级某 驳回了：再跟跟。这些线索仍在你名下。" });
+    expect(await 没批准()).toMatchObject({ userId: 乙.id, body: "上级某 驳回了：再跟跟。这些线索仍在你名下：驳回的。" });
   });
   it("驳回时客户已经在公海了：不说仍在你名下", async () => {
     const c = await 客户(乙.id, "已进公海的");
@@ -325,7 +325,7 @@ describe("批准后放回途中变了", () => {
     expect(await 以(上级, () => 驳回放回([id], "再跟跟"))).toMatchObject({ ok: true });
     expect(await 没批准()).toMatchObject({ userId: 乙.id, body: "上级某 驳回了：再跟跟。这些线索已在公海或已不在。" });
   });
-  it("驳回上级代下属退的：不对上级说仍在你名下；和他自己的一起驳回时分开报数，不带客户名", async () => {
+  it("驳回上级代下属退的：不对上级说仍在你名下；和他自己的一起驳回时分开报数，只写自己名下那条是谁，同事的不带名字", async () => {
     const 下属的 = await 客户(乙.id, "代退驳回"), 自己的 = await 客户(上级.id, "自己的驳回");
     await setSetting(每日上限设置键, 1);
     invalidateSettingsCache();
@@ -340,7 +340,7 @@ describe("批准后放回途中变了", () => {
     expect(await 退(上级, [下属的, 自己的])).toMatchObject({ ok: true, 待审批: 2 });
     const 二 = await raw.entReleaseCap.findMany({ where: { status: "待审批" } });
     expect(await 以(总管, () => 驳回放回(二.map((r) => r.id), "再跟跟"))).toMatchObject({ ok: true });
-    expect((await 没批准()).body).toBe("总管某 驳回了：再跟跟。其中 1 条仍在你名下；其中 1 条没有放进公海，仍由其他同事负责。");
+    expect((await 没批准()).body).toBe("总管某 驳回了：再跟跟。其中 1 条仍在你名下：自己的驳回；其中 1 条没有放进公海，仍由其他同事负责。");
   });
   it("同事新建了线索：不放，申请作废写原因", async () => {
     const c = await 客户(乙.id, "审批客户");

@@ -1,5 +1,5 @@
 "use client";
-/** 发货待办页顶上：自己还没读的「取消了，先停下」，一条一颗「知道了」（T-1506） */
+/** 发货待办页顶上：自己还没读的「取消了，先停下」「又改回进行中，接着办」，一条一颗「知道了」（T-1506） */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { SchemeAct, SchemeBar } from "@/components/SchemeC";
@@ -9,7 +9,7 @@ import { 没说原因 } from "@/lib/confirm-result";
 import { 连着才刷新 } from "@/lib/refresh-online";
 import { 知道停下了动作 } from "./stop-actions";
 
-export default function StopNotices({ 行们 }: { 行们: { id: string; title: string }[] }) {
+export default function StopNotices({ 行们 }: { 行们: { id: string; title: string; 接着?: boolean }[] }) {
   const router = useRouter();
   const 看 = useViewAs();
   const [忙, set忙] = useState<string | null>(null);
@@ -35,7 +35,7 @@ export default function StopNotices({ 行们 }: { 行们: { id: string; title: s
 
   return 行们.filter((x) => !知道了.includes(x.id)).map((x) => (
     <div key={x.id} className="ship-stop">
-      <SchemeBar kind="warn" label="注意" role="alert" sub={错?.id === x.id ? <span className="slist-err">{错.字}</span> : undefined}
+      <SchemeBar kind={x.接着 ? "info" : "warn"} label={x.接着 ? "接着办" : "注意"} role={x.接着 ? "status" : "alert"} sub={错?.id === x.id ? <span className="slist-err">{错.字}</span> : undefined}
         actions={看 ? undefined : <SchemeAct disabled={!!忙} onClick={() => void 点(x.id)}>知道了</SchemeAct>}>{x.title}</SchemeBar>
     </div>
   ));

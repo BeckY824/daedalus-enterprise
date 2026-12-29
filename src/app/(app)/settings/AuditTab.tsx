@@ -40,6 +40,7 @@ const ACTION_LABEL: Record<string, string> = {
   giveup: "豁免",
   // 超时自动转满 3 次后提醒直属上级的去重留痕（12-03）
   "overdue-cap-notified": "超时转满已提醒",
+  "overdue-no-taker": "超时没人接已提醒",
   // 出口 C 没建、待补建记录没写成（11-23，P-公海-15：整份记录在明细里，补建照它）
   unbuilt_failed: "待补建没写成",
   // 合并客户第一批（11-25）：合并客户 / 合成联系人记 merge，撤回记 merge-undo；项目换客户在项目、两位客户上各一条

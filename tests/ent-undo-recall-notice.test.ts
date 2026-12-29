@@ -137,7 +137,7 @@ describe("撤销公海分配：收回接手人还没读的公海分给你通知"
     return c;
   };
 
-  it("老板分配后撤销：未读收回；已读的不动", async () => {
+  it("老板分配后撤销：未读收回；已读的不动、另告诉他撤了", async () => {
     const c1 = await 公海客户();
     当(总管);
     const r = await 分配公海([c1], 丙.id);
@@ -151,6 +151,10 @@ describe("撤销公海分配：收回接手人还没读的公海分给你通知"
     if (!r2.ok) throw new Error(r2.error);
     await prisma.entNotice.updateMany({ where: { userId: 丙.id }, data: { readAt: new Date(1_000_000_000_000) } });
     expect(await 撤销公海("分配", r2.原负责人!, r2.带过来, r2.给谁?.id, r2.公海项目)).toMatchObject({ ok: true, updated: 1 });
-    expect(await 分配通知(丙.id)).toHaveLength(1);
+    // T-1550：读过的那条不动，另说一声撤了
+    const 后 = await 分配通知(丙.id);
+    expect(后).toHaveLength(2);
+    expect(后.filter((n) => n.readAt)).toHaveLength(1);
+    expect(后.find((n) => !n.readAt)?.title).toMatch(/撤销了分配，客户「.+」已回公海，不用跟了$/);
   });
 });

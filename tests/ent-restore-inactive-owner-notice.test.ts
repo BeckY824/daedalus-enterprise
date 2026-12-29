@@ -126,11 +126,36 @@ describe("P-删-06 恢复客户、原负责人已停用：清空负责人进客�
     expect(await 通知of(上级)).toHaveLength(0);
   });
 
-  it("负责人在职：照原样恢复，不进公海、不发", async () => {
+  it("负责人在职：照原样恢复，不进公海；只告诉负责人一声回来了（T-1548）", async () => {
     const c = await 删了的客户(乙.id, "在职的人的客户");
     expect(await 以(总管, () => 恢复回收站("Customer", c.id))).toMatchObject({ ok: true });
     expect(await 客户现状(c.id)).toMatchObject({ salesOwnerId: 乙.id, pool: null });
-    for (const u of [上级, 总管, 总管二, 乙]) expect(await 通知of(u)).toHaveLength(0);
+    for (const u of [上级, 总管, 总管二]) expect(await 通知of(u)).toHaveLength(0);
+    expect(await 通知of(乙)).toMatchObject([{ title: "总管某 从回收站恢复了客户「在职的人的客户」，仍由你负责", link: `/customers/${c.id}` }]);
+  });
+  it("申请删除的人已经不负责它：也告诉一声，不给链接；被拒绝过的申请不算（T-1548）", async () => {
+    const c = await 删了的客户(乙.id, "申请删过的客户");
+    const 申请 = (byUserId: string, status: string) => raw.entDeleteRequest.create({ data: { batchId: `b-${byUserId}`, kind: "customer", targetId: c.id, targetName: "申请删过的客户", customerId: c.id, byUserId, reason: "编造原因", status } });
+    await 申请(丙.id, "已同意"); await 申请(上级.id, "已拒绝");
+    expect(await 以(总管, () => 恢复回收站("Customer", c.id))).toMatchObject({ ok: true });
+    expect(await 通知of(丙)).toMatchObject([{ title: "你申请删除的客户「申请删过的客户」已从回收站恢复", link: null }]);
+    expect(await 通知of(上级)).toHaveLength(0);
+    expect(await 通知of(乙)).toHaveLength(1);
+  });
+
+  it("单独恢复项目：原负责人停用、改归客户现负责人的写「现在由你负责」；原负责人在职的写「仍」（T-1548）", async () => {
+    const 客 = await raw.customer.create({ data: { name: "编造公司", phone: "", salesOwnerId: 乙.id } });
+    const 换 = await 删了的项目(丙.id, 客.id, "编造项目换人"), 没换 = await 删了的项目(乙.id, 客.id, "编造项目没换");
+    await 停用(丙);
+    for (const id of [换, 没换]) expect(await 以(总管, () => 恢复回收站("Project", id))).toMatchObject({ ok: true });
+    const 收 = (await 通知of(乙)).filter((n) => n.kind === "回收").map((n) => n.title.split("，").pop());
+    expect(收.sort()).toEqual(["仍由你负责", "现在由你负责"].sort());
+  });
+
+  it("查重捞回在职同事的客户：现负责人也收一条（T-1548）", async () => {
+    const c = await 删了的客户(乙.id, "捞回的在职客户");
+    expect(await 以(丙, () => 从回收站捞回("手机号", c.phone))).toMatchObject({ ok: true });
+    expect((await 通知of(乙)).map((n) => n.title)).toEqual(["销售丙 从回收站恢复了客户「捞回的在职客户」，仍由你负责"]);
   });
 
   it("操作恢复的人自己就是直属上级：照样进公海，不发，也不转给别的系统管理员", async () => {

@@ -3,7 +3,7 @@
  *
  * 企业版选的是企业字典 followMethod 里的选项名（19 种，存 FollowUp.method）；type 照旧存，
  * 按方式对出来——首页、统计、提醒、颜色图标还认 type。对不上的（其他方式、Telegram、人自己加的……）记 OTHER。
- * 方式按名字对：人在设置里把「手机通话」改了名，改名后选它记 OTHER——只影响颜色和按类型统计，显示的名字照旧对。
+ * 方式按名字对：对得上的这几项在设置里不能改名（dict-lock.ts 按名认的项话），改了名新记的会全归成 OTHER、默认方式也跟着跳走。
  * 个人版、团队版不填 method，只有 type。
  */
 import { FOLLOW_TYPE_MAP } from "./constants";
@@ -29,6 +29,9 @@ const 对方式: Record<string, string> = {
   WECHAT: "微信沟通",
   OTHER: "其他方式",
 };
+
+/** 系统按名字认的方式：能对出类型的，加上给老记录补的「其他方式」、见面提醒认的「展会面聊」（prebrief-push.ts） */
+export const 按名认的方式: readonly string[] = [...Object.keys(对类型), 对方式.OTHER, "展会面聊"];
 
 /** 选的方式对哪个 type */
 export function 方式对类型(方式: string): string {

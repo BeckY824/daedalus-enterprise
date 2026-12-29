@@ -22,13 +22,18 @@ import { 分堆, 认在等的, 回执窗毫秒, 申请动作, 驳回动作 } fro
 import { 状态 as 划转状态 } from "./legacy-transfer";
 import { 待核取消们 } from "@/lib/project/finance-board/cancel-pending";
 import { 平台待核取消们, 待确认退货们 } from "@/lib/project/finance-board/platform-todo";
+import { 还等重提的 } from "@/lib/project/finance-board/invoice-ask-again";
+import { 退回凭证现况 } from "@/lib/project/finance-board/proof-return-live";
 import { 能办 } from "./finance-people";
 import { 读组织 } from "./org";
 import { 能判待判定 } from "@/lib/project/commission-db";
-import { 在职负责人或上级 } from "./org-core";
+import { 在职负责人或上级, 是系统管理员of } from "./org-core";
 import { 能处理 } from "./share-confirm-who";
 import { 已取消项目 } from "@/lib/project/finance-board/states";
 import { 关着办不了, 财务关着话 } from "./finance-off";
+import { 审批发运现况, 审批发运键式 } from "./notice-live-ship";
+import { 交接指定现况, 交接指定键式 } from "./notice-live-hand";
+import { 发货旧的, 财务事现况, 财务事键式 } from "./notice-live-money";
 
 export type 消息现况 = { 态: "要办" | "已办" | "只看"; 话?: string };
 
@@ -62,6 +67,9 @@ const 键式: readonly (readonly [string, RegExp])[] = [
   ["邀请", /^invite:([^:]+):([^:]+):\d+$/],
   ["申请入组", /^apply:([^:]+):([^:]+):\d+$/],
   ["开票", /^invoice-ask:([^:]+)$/],
+  ["开票退回", /^invoice-ask-return:([^:]+)$/],
+  ["接手开票", /^invoice-ask-taken:([^:]+):/], // 一串项目 id
+  ["凭证退回", /^proof-return:([^:]+)$/],
   ["退款", /^refund-new:([^:]+)$/],
   ["到账", /^pay-confirm:([^:]+)$/],
   ["平台到账", /^plat-pay:([^:]+)$/],
@@ -81,13 +89,16 @@ const 键式: readonly (readonly [string, RegExp])[] = [
   ["验证", /^verify:([^:]+):(市场复核|总管理终判|销售终验|销售认领):\d+$/],
   ["恢复", /^restore-request:([^:]+):/],
   ["放行", /^ship-ask:([^:]+):\d+$/],
-  ["备货", /^ship-ready-ask:([^:]+)(?::.*)?$/],
+  ["备货", /^ship-(?:ready-ask|goods|reready):([^:]+)(?::.*)?$/],
   ["停下", /^ship-stop:([^:]+):\d+$/],
   ["代办", /^ship-admin:([^:]+):([^:]+):\d+$/],
   ["底价", /^price-(?:need|ask):([^:]+)(?::.*)?$/],
   ["汇率", /^price-rate:([^:]+):([A-Z,]+):[^:]+$/],
-  ["待判定", /^commission-pending:([^:]+):\d+$/],
+  ["待判定", /^commission-pending:([^:]+):(\d+)$/],
   ["提成底价", /^commission-base-price:([^:]+)$/],
+  ...审批发运键式,
+  ...交接指定键式,
+  ...财务事键式,
 ];
 
 /** 复核的两步、销售的两步：步骤之间会改派（实际待 按当下的开关认交给谁），同一组里停着都算还要办 */
@@ -165,6 +176,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   const 员项目 = [...new Set(员件.map((x) => x.件))], 员人 = [...new Set(员件.map((x) => x.二))];
   const 状 = await 查状态([
     放回批段(件们("放回")),
+    { t: "relgone", ids: 件们("放回"), id: `a."id" || ''`, s: `b."id"`, from: `EntReleaseCap a JOIN EntReleaseCap b ON b."userId" = a."userId" AND b."kind" = a."kind" AND b."createdAt" = a."createdAt" LEFT JOIN Project p ON b."kind" = 'project' AND p."id" = b."targetId" LEFT JOIN Customer c ON b."kind" = 'customer' AND c."id" = b."targetId"`, 尾: { sql: `a."id" IN (${问号(件们("放回").length)}) AND (p."deletedAt" IS NOT NULL OR c."deletedAt" IS NOT NULL)`, 参: [] } },
     { t: "delete", ids: 件们("删除"), id: "batchId", s: "status", by: "decidedById", from: "EntDeleteRequest" },
     { t: "legacy", ids: 件们("划转"), id: "id", s: "status", by: "decidedById", from: "EntLegacyTransfer" },
     { t: "objection", ids: 件们("异议", "手退"), id: "id", s: "status", from: "EntTransferObjection" },
@@ -172,19 +184,21 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     { t: "merge", ids: 件们("合并"), id: "id", s: "status", from: "EntMergeRequest" },
     { t: "approver", ids: 件们("合并"), id: "requestId", s: "status", from: "EntMergeApprover", 尾: { sql: `"requestId" IN (${问号(件们("合并").length)}) AND "userId" = ?`, 参: [me.id] } },
     { t: "share", ids: 件们("共享"), id: `c."projectId" || ''`, s: "c.state", by: `c."decidedById"`, x: `c."creatorId" || '|' || COALESCE(k."salesOwnerId", '')`, from: `EntShareConfirm c JOIN Customer k ON k."id" = c."customerId"`, 尾: { sql: `c."projectId" IN (${问号(件们("共享").length)})`, 参: [] } },
-    { t: "repeat", ids: 件们("重复"), id: "id", s: "status", from: "EntRepeatTodo" },
+    { t: "repeat", ids: 件们("重复"), id: "id", s: "status", by: `(SELECT p."deletedAt" FROM Project p WHERE p."id" = EntRepeatTodo."projectId")`, x: "ownerId", from: "EntRepeatTodo" },
     { t: "takeover", ids: 件们("安排回客户"), id: "id", s: "projectId", x: "ownerId", from: "EntRepeatTodo" },
-    { t: "invoice", ids: 件们("开票"), id: "id", s: "status", by: "handledById", from: "EntInvoiceRequest" },
-    { t: "refund", ids: 件们("退款"), id: "id", s: "status", by: "confirmedById", from: "EntRefund" },
-    { t: "pay", ids: 件们("到账"), id: "id", s: "confirmedAt", from: "EntProjectPayment" },
+    { t: "invoice", ids: 件们("开票"), id: `r."id" || ''`, s: "r.status", by: "r.handledById", from: `EntInvoiceRequest r JOIN Project p ON p."id" = r."projectId"`, 尾: { sql: `r."id" IN (${问号(件们("开票").length)}) AND p."deletedAt" IS NULL`, 参: [] } },
+    { t: "askback", ids: 件们("开票退回"), id: "id", s: "projectId", from: "EntInvoiceRequest" },
+    { t: "refund", ids: 件们("退款"), id: `r."id" || ''`, s: "r.status", by: "r.confirmedById", from: `EntRefund r JOIN Project p ON p."id" = r."projectId"`, 尾: { sql: `r."id" IN (${问号(件们("退款").length)}) AND p."deletedAt" IS NULL`, 参: [] } },
+    // 到账、退款、结算、合同变更：项目在回收站里办不了，查不到就算已处理，恢复后再出来（T-1318）
+    { t: "pay", ids: 件们("到账"), id: `r."id" || ''`, s: "r.confirmedAt", from: `EntProjectPayment r JOIN Project p ON p."id" = r."projectId"`, 尾: { sql: `r."id" IN (${问号(件们("到账").length)}) AND p."deletedAt" IS NULL`, 参: [] } },
     { t: "plat", ids: 件们("平台到账"), id: `r."id" || ''`, s: "r.confirmedAt", x: "r.voidedAt", by: "s.status", from: `EntPlatformReceipt r JOIN EntPlatformSettle s ON s.id = r.settleId`, 尾: { sql: `r."id" IN (${问号(件们("平台到账").length)})`, 参: [] } },
-    { t: "settle", ids: 件们("结算"), id: "id", s: "settleStatus", x: "result", from: "Project" },
-    { t: "change", ids: 件们("合同"), id: "id", s: "status", by: "byUserId", from: "EntContractChange" },
-    { t: "member", ids: 员项目, id: `"projectId" || '|' || "userId"`, s: "inviteStatus", x: "createdAt", from: "ProjectMember", 尾: { sql: `"projectId" IN (${问号(员项目.length)}) AND "userId" IN (${问号(员人.length)})`, 参: 员人 } },
+    { t: "settle", ids: 件们("结算"), id: "id", s: "settleStatus", x: "result", from: "Project", 尾: { sql: `"id" IN (${问号(件们("结算").length)}) AND "deletedAt" IS NULL`, 参: [] } },
+    { t: "change", ids: 件们("合同"), id: `r."id" || ''`, s: "r.status", by: "r.byUserId", from: `EntContractChange r JOIN Project p ON p."id" = r."projectId"`, 尾: { sql: `r."id" IN (${问号(件们("合同").length)}) AND p."deletedAt" IS NULL`, 参: [] } },
+    { t: "member", ids: 员项目, id: `"projectId" || '|' || "userId"`, s: "inviteStatus", by: `(SELECT p."deletedAt" FROM Project p WHERE p."id" = ProjectMember."projectId")`, x: "createdAt", from: "ProjectMember", 尾: { sql: `"projectId" IN (${问号(员项目.length)}) AND "userId" IN (${问号(员人.length)})`, 参: 员人 } },
     { t: "coach", ids: 件们("主题"), id: `t."id" || ''`, s: "t.status", by: "p.ownerId", x: "t.deletedAt", from: `EntCoachTopic t JOIN Project p ON p."id" = t."projectId"`, 尾: { sql: `t."id" IN (${问号(件们("主题").length)})`, 参: [] } },
     { t: "giveup", ids: 分项目ids.length || 组.has("超时") ? [...分项目ids, ...件们("超时")] : [], id: "projectId", s: "userId", from: "EntLeadGiveUp", 尾: { sql: `"projectId" IN (${问号(分项目ids.length + 件们("超时").length)}) AND "userId" = ?`, 参: [me.id] } },
     { t: "cust", ids: 批们("分客户"), id: "id", s: "salesOwnerId", from: "Customer" },
-    { t: "verify", ids: 件们("验证"), id: "projectId", s: "pending", from: "EntLeadVerify" },
+    { t: "verify", ids: 件们("验证"), id: `v."projectId" || ''`, s: "v.pending", by: `p."deletedAt"`, from: `EntLeadVerify v JOIN Project p ON p."id" = v."projectId"`, 尾: { sql: `v."projectId" IN (${问号(件们("验证").length)})`, 参: [] } },
     { t: "invalid", ids: 件们("恢复"), id: "id", s: "poolInvalidAt", from: "Customer" },
     // 申请恢复办没办结的料：申请 / 驳回两种操作日志，加已发出的回执、驳回通知键
     { t: "areq", ids: 件们("恢复"), id: "entityId", s: "userId", by: "at", x: "id", from: "AuditLog", 尾: { sql: `"action" = ? AND "entityId" IN (${问号(件们("恢复").length)})`, 参: [申请动作], 先参: true } },
@@ -198,7 +212,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   const 一 = (t: string, id: string) => 状(t, id)[0];
 
   // 项目一句查完：分配、超时、指定回复、底价、提成、下一步到期都从这份认
-  const 项目ids = [...new Set([...分项目ids, ...件们("超时", "指定回复", "底价", "汇率", "待判定", "提成底价"), ...条们("验证").filter((x) => 销售步.includes(x.二)).map((x) => x.件), ...[...旧到期].filter((x) => x.型 === "next").map((x) => x.id), ...件们("安排回客户").flatMap((id) => 一("takeover", id)?.s ?? [])])];
+  const 项目ids = [...new Set([...分项目ids, ...件们("超时", "指定回复", "底价", "汇率", "待判定", "提成底价"), ...条们("验证").filter((x) => 销售步.includes(x.二)).map((x) => x.件), ...[...旧到期].filter((x) => x.型 === "next").map((x) => x.id), ...件们("安排回客户").flatMap((id) => 一("takeover", id)?.s ?? []), ...件们("开票退回").flatMap((id) => 一("askback", id)?.s ?? []), ...批们("接手开票")])];
   const 项目们 = new Map(await 读项目们(项目ids));
   await 判到期(me.id, 旧到期, 合并, 出, 现在, 项目们);
   for (const id of await 财务要办的提醒(me, 财务合并)) 出[id] = 要办;
@@ -212,7 +226,9 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     const 批 = 状("release", x.件);
     // 一行都没查到（键退用了别的编号等）：认不出，不算办了
     if (!批.length) return 只看;
-    if (放回还等(批)) return 要办;
+    // 待审批的对象全在回收站里：批不了（T-1318），恢复了又回来
+    const 删了 = new Set(状("relgone", x.件).map((r) => r.s));
+    if (放回还等(批)) return 批.some((r) => r.s === "待审批" && !删了.has(r.x)) ? 要办 : 已办("已处理");
     // 话只认首行和批过的：当场就放掉的那几行不算「批」
     const 裁 = 批.filter((r) => r.x === x.件 || r.s === "已批准" || r.s === "已驳回");
     if (!裁.length || 裁.some((r) => r.s !== 裁[0].s)) return 已办("已处理");
@@ -244,8 +260,28 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
       if (!能处理(org, me.id, 客户负责人 || null, 建的人)) 出[x.id] = 只看;
     }
   }
-  单("重复", "repeat", "待选");
+  // 没选就换了负责人（T-1585）：待办已跟着走，原来那位不再要处理
+  判("重复", (x) => { const r = 一("repeat", x.件); return r?.s === "待选" && r.x && r.x !== me.id ? 已办("已转给别人") : r?.s === "待选" && r.by ? 已办("已处理") : 按状态(r && { status: r.s ?? "", by: null }, "待选", me.id); });
   单("开票", "invoice", "待开", { 已开: "已开票", 已退回: "已退回", 已撤回: "已撤回" });
+  // 开票申请被退回（T-1557）：项目最近一张还是退回的、还要票、没丢单，项目归我（停用了归上级，同「验证」）才要办
+  if (组.has("开票退回") || 组.has("接手开票")) {
+    const 项ids = (x: 条) => (x.键.startsWith("invoice-ask-taken:") ? x.件.split(",") : [一("askback", x.件)?.s ?? ""]);
+    const 项 = [...new Set(条们("开票退回", "接手开票").flatMap(项ids))].flatMap((id) => { const p = 项目们.get(id); return p && !p.pooledAt && !p.deletedAt ? [p] : []; });
+    const 等 = await 还等重提的(项);
+    const org = 项.some((p) => p.ownerId !== me.id) ? await 读组织() : null;
+    const 归我 = (id: string) => { const 主 = 项目们.get(id)?.ownerId; return !!主 && (主 === me.id || (!!org && 在职负责人或上级(org, 主).includes(me.id))); };
+    // 转走又转回会有几条说同一个项目：只认本人最新的一条接手提醒，比它早的退回那条也让给它
+    const 最新接 = new Map<string, { id: string; 建: Date }>();
+    for (const n of await prisma.entNotice.findMany({ where: { userId: me.id, dedupeKey: { startsWith: "invoice-ask-taken:" } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, dedupeKey: true, createdAt: true } }))
+      for (const id of n.dedupeKey.split(":")[1].split(",")) 最新接.set(id, { id: n.id, 建: n.createdAt });
+    判("开票退回", (x) => { const [id] = 项ids(x); const 接 = 最新接.get(id); return !归我(id) ? 已办(项目们.has(id) ? "已转走" : "已处理") : 等.get(id)?.id === x.件 && !(接 && 接.建 > x.建) ? 要办 : 已办("已处理"); });
+    // 接手后重提又被退回的，另有「退回」那条，这条不重复算
+    判("接手开票", (x) => (项ids(x).some((id) => { const r = 等.get(id); return !!r && 归我(id) && (最新接.get(id)?.id ?? x.id) === x.id && !(r.handledAt && r.handledAt > x.建); }) ? 要办 : 已办("已处理")));
+  }
+  if (组.has("凭证退回")) {
+    const 况 = await 退回凭证现况(me, 件们("凭证退回"));
+    判("凭证退回", (x) => { const 话 = 况.get(x.件); return !话 ? 只看 : 话 === "要办" ? 要办 : 已办(话); });
+  }
   单("退款", "refund", "待确认");
   判("到账", (x) => { const r = 一("pay", x.件); return r && r.s == null ? 要办 : 已办(r ? "已确认" : "已处理"); });
   判("平台到账", (x) => { const r = 一("plat", x.件); return r && r.s == null && r.x == null && r.by !== "已作废" ? 要办 : 已办(r?.s != null ? "已确认" : "已作废"); });
@@ -269,14 +305,20 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   }
 
   // 邀请只有被邀请人自己要办
+  // 拒了又邀：同一人同一项目只有最新那条要办
+  const 最新邀请 = new Map<string, 条>();
+  for (const x of 条们("邀请")) {
+    const 前 = 最新邀请.get(`${x.件}|${x.二}`);
+    if (!前 || x.建 >= 前.建) 最新邀请.set(`${x.件}|${x.二}`, x);
+  }
   for (const x of 条们("邀请")) {
     if (x.二 !== me.id) continue;
     const m = 一("member", `${x.件}|${x.二}`);
-    出[x.id] = !m ? 已办("已处理") : m.s === "INVITED" ? 要办 : 已办(m.s === "JOINED" ? "已接受" : "已处理");
+    出[x.id] = !m || (m.s === "INVITED" && (m.by || (最新邀请.has(`${x.件}|${x.二}`) && 最新邀请.get(`${x.件}|${x.二}`) !== x))) ? 已办("已处理") : m.s === "INVITED" ? 要办 : 已办(m.s === "JOINED" ? "已接受" : "已处理");
   }
   判("申请入组", (x) => {
     const m = 一("member", `${x.件}|${x.二}`);
-    if (!m) return 已办("已处理");
+    if (!m || m.by) return 已办("已处理"); // by = 项目进回收站的时刻（T-1318）
     if (m.s !== 入组申请状态) return 已办(m.s === "JOINED" ? "已接受" : "已处理");
     return 申请已过期(时刻(m.x), 现在.getTime()) ? 已办("已过期") : 要办;
   });
@@ -287,8 +329,21 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     return t.x ? 已办("已处理") : t.s === "待回复" ? 要办 : 已办(t.s === "已关闭" ? "已关闭" : "已回复");
   });
 
+  // 规则关了、市场管理都走了的，存着「市场复核」也按终判算（lead-verify.ts 实际待）
+  const 复核org = 条们("验证").some((x) => 一("verify", x.件)?.s && x.二 === "市场复核") ? await 读组织() : null;
+  const 复核交给 = 复核org ? await (await import("@/lib/project/lead-verify")).无效交给(复核org) : null;
+  // 同一项目再次进复核，只有最新一条要办。只在手上这批行里比、不另查库：最新那条不在这一批（翻页）时，旧的照按现状判、仍可能算要办
+  const 最新复核 = new Map<string, 条>();
+  for (const x of 条们("验证")) {
+    const 组键 = `${销售步.includes(x.二) ? "销售" : "复核"}:${x.件}`, 前 = 最新复核.get(组键);
+    if (!前 || x.建 >= 前.建) 最新复核.set(组键, x);
+  }
   判("验证", (x) => {
-    const 待 = 一("verify", x.件)?.s;
+    if (最新复核.get(`${销售步.includes(x.二) ? "销售" : "复核"}:${x.件}`) !== x) return 已办("已处理");
+    if (一("verify", x.件)?.by) return 已办("已处理"); // 项目在回收站里复核不了（T-1318）
+    const 存的 = 一("verify", x.件)?.s, 待 = 存的 === "市场复核" && 复核交给 === "总管理终判" ? 复核交给 : 存的;
+    // 终判只有系统管理员办得了：复核过又被提异议的，市场那条旧消息不再算
+    if (待 === "总管理终判" && x.二 === "市场复核" && !(复核org && 是系统管理员of(复核org, me.id))) return 已办("已处理");
     return 待 && (销售步.includes(x.二) ? 销售步 : 复核步).includes(待) ? 要办 : 已办("已处理");
   });
   // 销售那两步归现在的负责人（停用了归上级，同发通知那处）：项目转走了，原负责人那条不再算要办
@@ -305,6 +360,8 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   const 单停了 = (id: string) => 单取消了(id) || !!一("shipproj", id)?.by;
   判("放行", (x) => (一("ship", x.件)?.s === "待放行" && !单停了(x.件) ? 要办 : 已办("已处理")));
   判("备货", (x) => (一("ship", x.件)?.s === "待备货" && !单停了(x.件) ? 要办 : 已办("已处理")));
+  for (const [事, 头们] of [["放行", ["ship-ask"]], ["备货", ["ship-ready-ask", "ship-goods", "ship-reready"]]] as const)
+    for (const id of await 发货旧的(me.id, 条们(事).filter((x) => 出[x.id].态 === "要办"), 头们)) 出[id] = 已办("已处理");
   // 先停下（T-1506）：没办结的动作，读了就算；项目改回进程的不用停了
   判("停下", (x) => (!x.读 && 单取消了(x.件) && !一("shipproj", x.件)?.by ? 要办 : 已办("已处理")));
   判("代办", (x) => { const r = 一("ship", x.件); return r && r.s === x.二 && !r.by && 真(r.x) && !单停了(x.件) ? 要办 : 已办("已处理"); });
@@ -323,6 +380,8 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   判("待判定", (x) => {
     const p = 项目们.get(x.件);
     if (!p?.commissionOfflinePendingAt || p.commissionOfflineSettledAt) return 已办(p ? "已判定" : "已处理");
+    // 在回收站里、结清又退回了、重新打过标的旧那条：现在都不用判（T-1318）；再结清时原来那条自己回来
+    if (p.deletedAt || (p.result !== "交付结清" && p.result !== "成功交付") || +x.二 !== p.commissionOfflinePendingAt.getTime()) return 已办("已处理");
     return 能判待判定(me, 判定org) ? 要办 : 已办("不由你判");
   });
   判("提成底价", (x) => {
@@ -331,6 +390,8 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     const p = 项目们.get(x.件);
     return p && !p.pooledAt ? 要办 : 已办("已处理");
   });
+
+  for (const 们 of await Promise.all([审批发运现况(me, 条们, 现在), 交接指定现况(me, 条们), 财务事现况(me, 条们)])) for (const [id, 况] of 们) 出[id] = 况;
 
   // 分给我的客户：换了人认得出；还在名下时办没办认不出，只看
   判("分客户", (x) => {

@@ -131,12 +131,12 @@ describe("发货待办页上的「先停下」", () => {
     await 取消();
     expect(await 列(生产)).toEqual([]);
   });
-  it("改回进程不再列；再取消只列新的一条", async () => {
+  it("改回进程：先停下不再列，换成一条接着办（T-1617）；再取消只列新的一条先停下", async () => {
     await 申请(); await 取消();
     钟(1); await 改回();
-    expect(await 列(生产)).toEqual([]);
+    expect((await 列(生产)).map((x) => x.接着)).toEqual([true]);
     钟(2); await 取消();
-    expect(await 列(生产)).toHaveLength(1);
+    expect((await 列(生产)).map((x) => x.接着)).toEqual([false]);
   });
   it("同一项目两批（头一批已发货，第二批在走）：只为第二批列一条", async () => {
     const 头 = await 申请();

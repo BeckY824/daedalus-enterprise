@@ -1,5 +1,6 @@
 "use server";
 
+import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 入口名字把关 } from "@/lib/enterprise/name-restore-gate";
 import { hasVisibleText } from "@/lib/form-validation";
 
@@ -82,7 +83,8 @@ export async function saveChannel(input: {
     const 有主 = 主名 ? await prisma.entChannelMain.findUnique({ where: { name: 主名 }, select: { id: true, allowSub: true, active: true, ownerId: true, attr: true } }) : null;
     // 子渠道没单独填属性：沿用主渠道的（迁移 118，P-渠道-11）；主渠道也没填才报
     const 属性 = (input.attr ?? "").trim() || (有主?.attr ?? "").trim();
-    if (!属性) return { ok: false, error: "请选择渠道属性" };
+    // 编辑时交空只会是「沿用着没动过」：主渠道刚被人改名或清了属性，叫人重开（T-1595）
+    if (!属性) return { ok: false, error: 原 && !原.attr && 主名 ? 版本冲突 : "请选择渠道属性" };
     // 编辑老渠道时属性没动：那一项后来停用了也照旧收
     let attr: string | null = 属性;
     if (属性 !== 原?.attr) {
@@ -90,6 +92,8 @@ export async function saveChannel(input: {
       if (!查.ok) return 查;
       attr = 查.值 ?? (企业版() ? null : 属性);
     }
+    // 编辑时原来没自己填、表单里是沿用主渠道带出来的：仍空着跟主渠道走，不因为改了别的格写死（T-1595）
+    if (原 && !原.attr && 属性 === 有主?.attr) attr = null;
     if (!主名) return { ok: false, error: "请选择主渠道" };
     // 子渠道和主渠道写成一样的，当没写（全称就是主渠道名）
     const 子 = (input.source ?? "").trim() === 主名 ? "" : (input.source ?? "").trim();
@@ -265,6 +269,15 @@ export async function deleteChannel(id: string): Promise<{ ok: true } | { ok: fa
   // 和数客户一样数全部项目，不按看得见的范围
   const 项目 = await 看全部(() => prisma.project.count({ where: { channelId: id } }));
   if (项目 > 0) return { ok: false, error: `该渠道是 ${项目} 个项目的项目来源，不能删除。如需停用请点「停用」` };
+  // 回收站里的客户、项目 30 天内还能恢复、合并还能撤回：渠道先没了，回来就丢了来源（T-1607）
+  const [回收客, 回收项] = await 看全部(() => 看已删(() => Promise.all([
+    prisma.customer.count({ where: { deletedAt: { not: null }, OR: [{ channelId: id }, { attributionChannelId: id }] } }),
+    prisma.project.count({ where: { deletedAt: { not: null }, channelId: id } }),
+  ])));
+  if (回收客 + 回收项 > 0) {
+    const 有 = [回收客 ? `${回收客} 名${b.customer}` : "", 回收项 ? `${回收项} 个项目` : ""].filter(Boolean).join("、");
+    return { ok: false, error: `回收站里还有 ${有}用着这个渠道，恢复后会丢来源，不能删除。如需停用请点「停用」` };
+  }
   const 待删 = await prisma.channel.findUnique({ where: { id }, select: { name: true } });
   // 另一个窗口已经删了：说一句，不抛（2026-10-04 第 2 期 2a）。查完到删之间又被删的那一下也接住
   if (!待删) return { ok: false, error: "这个渠道已经不在了（可能在别处删了），刷新看看" };
@@ -290,9 +303,10 @@ export async function deleteChannel(id: string): Promise<{ ok: true } | { ok: fa
  */
 export async function saveMainChannel(input: {
   id?: string;
-  name: string;
-  allowSub: boolean;
-  selfDev: boolean;
+  /** 改已有的：只交动过的那几格，没交的留库里现在的——拨开关不把别人刚改的名字退回去（T-1595）。新建必须交名字 */
+  name?: string;
+  allowSub?: boolean;
+  selfDev?: boolean;
   category?: string | null;
   active?: boolean;
   /**
@@ -307,20 +321,23 @@ export async function saveMainChannel(input: {
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
   if (!企业版()) return { ok: false, error: "主渠道只在企业版里用" };
+  const 不改名 = !!input.id && input.name === undefined;
   let name = (input.name ?? "").trim();
-  if (!name) return { ok: false, error: "请填写主渠道名" };
+  if (!name && !不改名) return { ok: false, error: "请填写主渠道名" };
   // 打过码的名字原样交回来先换回原号（T-1200）：不换就当成改名，子渠道的 platform 会写进星号
-  const 关 = await 入口名字把关("EntChannelMain", input.id, { name });
-  if (!关.ok) return 关;
-  name = 关.data.name;
+  if (!不改名) {
+    const 关 = await 入口名字把关("EntChannelMain", input.id, { name });
+    if (!关.ok) return 关;
+    name = 关.data.name;
+  }
   const 原 = input.id ? await prisma.entChannelMain.findUnique({ where: { id: input.id }, select: { name: true, ownerId: true, attr: true } }) : null;
   if (input.id && !原) return { ok: false, error: "这个主渠道已经不在了，刷新看看" };
+  if (不改名) name = 原!.name;
   // 字数、「|」只在新建或改名时挡：老数据里超长、带竖线的主渠道名照样能拨开关
   if (!原 || 原.name !== name) {
     if (name.length > 主渠道名上限) return { ok: false, error: `主渠道名最多 ${主渠道名上限} 个字` };
     if (/[|｜]/.test(name)) return { ok: false, error: "主渠道名里不能有「|」，它是主渠道和子渠道的分隔" };
   }
-  const category = input.category?.trim() || null;
   const 撞 = await prisma.entChannelMain.findFirst({ where: { name, ...(input.id ? { id: { not: input.id } } : {}) }, select: { id: true } });
   if (撞) return { ok: false, error: `主渠道「${name}」已存在` };
   const 归属: { ownerId?: string | null; attr?: string | null } = {};
@@ -337,7 +354,12 @@ export async function saveMainChannel(input: {
       归属.attr = 查.值;
     } else 归属.attr = 属性;
   }
-  const 开关 = { allowSub: Boolean(input.allowSub), selfDev: Boolean(input.selfDev), category, ...(typeof input.active === "boolean" ? { active: input.active } : {}), ...归属 };
+  const 开关 = {
+    ...(!input.id || input.allowSub !== undefined ? { allowSub: Boolean(input.allowSub) } : {}),
+    ...(!input.id || input.selfDev !== undefined ? { selfDev: Boolean(input.selfDev) } : {}),
+    ...(input.category !== undefined ? { category: input.category?.trim() || null } : {}),
+    ...(typeof input.active === "boolean" ? { active: input.active } : {}), ...归属,
+  };
 
   if (!input.id) {
     // 查最大排序 + 写在一笔事务里；查完到写之间别处刚建了同名主渠道，撞唯一键回友好话，不抛
@@ -371,7 +393,7 @@ export async function saveMainChannel(input: {
   }
   try {
     await 查完再写(async (tx) => {
-      await tx.entChannelMain.update({ where: { id: input.id }, data: { name, ...开关 } });
+      await tx.entChannelMain.update({ where: { id: input.id }, data: { ...(改名 ? { name } : {}), ...开关 } });
       // 先挪到临时名再改成新名，防止两个子渠道新旧名字互换时撞唯一约束
       for (const x of 新全称) await tx.channel.update({ where: { id: x.id }, data: { name: `__改名中__${x.id}` } });
       for (const x of 新全称) await tx.channel.update({ where: { id: x.id }, data: { name: x.新, platform: name } });

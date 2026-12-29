@@ -149,3 +149,20 @@ describe("丢单且有到账，财务核留下多少（T-1396）", () => {
     expect(await prisma.entProjectFinance.findUnique({ where: { projectId: 项目id } })).toBeNull();
   });
 });
+
+describe("退款卡上的发票张数和通知同一份判定（T-1526）", () => {
+  const 开票 = (amount: number, voided = false) => prisma.entProjectInvoice.create({ data: { projectId: 项目id, currency: "CNY", amount, voidedAt: voided ? new Date(T0) : null } });
+  const 张 = async () => (await 卡())!.取消!.票?.张;
+  it("没核不出；超过留下的才出，作废的不数；全作废了不出", async () => {
+    await 备款(); await 丢();
+    await 开票(800); await 开票(700); await 开票(9000, true);
+    expect(await 张()).toBeUndefined();
+    expect(await 核(2000)).toMatchObject({ ok: true });
+    expect(await 张()).toBeUndefined();
+    expect(await 核改(1000)).toMatchObject({ ok: true });
+    expect(await 张()).toBe(2);
+    await prisma.entProjectInvoice.updateMany({ where: { projectId: 项目id }, data: { voidedAt: new Date(T0) } });
+    expect(await 张()).toBeUndefined();
+  });
+});
+const 核改 = (keep: number) => 以(财务, () => 动.改留下金额Action(项目id, { keep, 看到留下: 2000 }));

@@ -19,6 +19,7 @@ import { 只看进度能售后话, 只看进度记不了话 } from "@/lib/projec
 import type { 项目区槽 } from "./types";
 import type { 能一键 } from "./project-actions";
 import { 同事项目区, type 同事项目行 } from "./ColleagueProjectRows";
+import { 落过的币 } from "@/lib/link-focus";
 export type { 同事项目行 };
 import type { 项目动作键 } from "../../projects/[id]/project-menu";
 
@@ -211,7 +212,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
     if (显示的) 现在.set("project", 显示的);
     else 现在.delete("project");
     // 放弃参数只给打开那一下用（GiveUpBanner 落地时已读、已从地址去掉）；这里拿的是旧参数串，不去掉会写回地址栏
-    for (const k of [放弃参数, "card", "bj", "askId"]) 现在.delete(k);
+    for (const k of [放弃参数, "card", "bj", 落过的币, "askId"]) 现在.delete(k);
     const 查 = 现在.toString(), 去 = `${客户页}${查 ? `?${查}` : ""}`;
     // 卡挂上时读地址栏定位（link-focus，晚一拍）：等路由换完就迟了，先当场换掉
     window.history.replaceState(window.history.state, "", 去);

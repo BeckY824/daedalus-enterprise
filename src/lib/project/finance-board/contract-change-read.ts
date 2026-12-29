@@ -11,8 +11,8 @@ import { 能看合同 } from "../contracts-db";
 import { 合计合同, 取项目合同金额 } from "../contracts";
 import { 合同格币种 } from "@/lib/project/order-amount";
 import { 打得开项目 } from "./visible";
-import { 签订合同已完成, 连带提示 } from "./change-guard";
-import { 项目选, 看项目, 是负责人, 能发起, 丢了, 改后合同们 } from "./contract-change-db";
+import { 签订合同已完成, 连带提示, 生效后提示, 改前合同们 } from "./change-guard";
+import { 项目选, 看项目, 是负责人, 能发起, 发起人不在了, 丢了, 改后合同们 } from "./contract-change-db";
 import { 算一份, 分, 元 } from "./money";
 import { 看全部 } from "@/lib/team-scope";
 import { 能看改价全部 } from "./price-read";
@@ -87,12 +87,14 @@ export async function 读合同变更卡({ me, org, p: 行 }: 卡上下文): Pro
       签件们: 件.filter((a) => a.contractChangeId === c.id).map((a) => ({ id: a.id, name: a.name, 版: a.contractVersion, 谁: 人.get(a.userId ?? "") ?? "", 时间: a.createdAt.getTime() })),
       提示: 在走(status) && !停 ? await 连带提示(prisma, p.id, 现, 合计合同(改后合同们(合同们, c), p)) : [],
       能审,
-      能撤: 开了 && 在走(status) && !p.deletedAt && (me.id === c.byUserId || 是系统管理员(me, org)),
+      能撤: 开了 && 在走(status) && !p.deletedAt && (me.id === c.byUserId || 是系统管理员(me, org) || (me.id === p.ownerId && (await 发起人不在了(prisma, org, p, c.byUserId)))),
       能传: 开了 && status === "已同意" && !停 && p.settleStatus !== "已确认" && 能发起(me, p, org),
       新数: c.newAmount ?? undefined, 新币: c.newCurrency ?? undefined,
     });
   }
-  const 提示 = !条.some((c) => 在走(c.status)) && 条.some((c) => c.status === "已生效") ? await 连带提示(prisma, p.id, 现, 现) : [];
+  // 生效以后还没办完的照旧写着（T-1569，生效通知点到这张卡）：拿最近生效的那份退回改前算，退了款、重开了票就自己没了；只改交期的 0 元补充协议不算，免得盖掉前一份
+  const 末 = 条.some((c) => 在走(c.status)) ? undefined : 变更.filter((c) => c.status === "已生效" && !(c.kind === "补充协议" && c.newAmount === 0)).sort((a, b) => (b.effectiveAt?.getTime() ?? 0) - (a.effectiveAt?.getTime() ?? 0))[0];
+  const 提示 = 末 ? await 生效后提示(prisma, p.id, 合计合同(改前合同们(合同们, 末), p), 现, 末.effectiveAt) : [];
   const 价 = 能看建议价(me, p, org) && (await 能看改价全部(p.id, me, org))
     ? await 看全部(() => prisma.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { suggestedPrice: true, suggestedCurrency: true } }))
     : null;

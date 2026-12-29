@@ -261,7 +261,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 /* 沟通卡头的按钮多一颗「隐藏接手前」（11-02）：窄的时候折行、靠右，不把「沟通（N）」挤没 */
 .proj-follow-acts { justify-content: flex-end; }
 .proj-fold.is-closed > .ant-card > .ant-card-body { display: none; }
-.proj-fold.is-closed > .ant-card > .ant-card-head { border-bottom: none; }
+.proj-fold.is-closed > .ant-card > .ant-card-head { border-bottom: none; cursor: pointer; }
 .proj-fold-btn {
   position: absolute; top: 14px; right: 14px; width: 28px; height: 28px;
   display: inline-flex; align-items: center; justify-content: center;

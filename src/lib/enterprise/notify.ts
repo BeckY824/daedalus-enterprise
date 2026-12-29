@@ -144,7 +144,7 @@ export async function 我的通知(userId: string, 条数 = 30, 筛: 通知筛 =
   // 市场角色：链到「已分给圈外的人」的项目详情的，改链项目列表（那一行在列表里看进度，详情页本来也挡，11-04 P-看-06）
   // 带 ?giveup=1 的（分到我的线索、超时提醒，11-21）同样认：挡了就改链项目列表，参数一起丢
   // E-945 二：没链接的老「已停用同事名下」通知兜底去离职交接看板（B42 的带上去重键里的停用同事 id）
-  const 项目id = (link: string | null) => /^\/projects\/([^/?#]+)(?:\?[^#]*)?$/.exec(link ?? "")?.[1];
+  const 项目id = (link: string | null) => /^\/projects\/([^/?#]+)(?:\?[^#]*)?(?:#.*)?$/.exec(link ?? "")?.[1];
   const ids = 行们.map((r) => 项目id(r.link)).filter((x): x is string => !!x).map((x) => decodeURIComponent(x));
   const 挡 = ids.length ? await 市场进不了详情的(userId, ids) : new Set<string>();
   const 链 = (link: string | null) => {

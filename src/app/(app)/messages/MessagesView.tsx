@@ -150,7 +150,7 @@ export default function MessagesView({ 首 }: { 首: 消息页数据 }) {
     读到了(r);
     写网址(r.看);
   };
-  const { 进来, 合: 合位置, 拉到了, 换类 } = useMessagesPlace({ 根, 看, 数据, 展开的, 合并开, 结果, 页数, 回默认: () => void 回默认() });
+  const { 进来, 合: 合位置, 记着的, 拉到了, 换类 } = useMessagesPlace({ 根, 看, 数据, 展开的, 合并开, 结果, 页数, 回默认: () => void 回默认() });
 
   const 拉 = useCallback(async () => {
     const 号 = ++序.current;
@@ -159,7 +159,7 @@ export default function MessagesView({ 首 }: { 首: 消息页数据 }) {
       // 拉的路上又点了「再看」：这份页数少了，摆上去会把刚翻出来的行收走，按新页数重拉
       do {
         几页 = 页数.current;
-        r = await 不算提交(读消息页, { 看: 现看.current, 页数: 几页 });
+        r = await 不算提交(读消息页, { 看: 现看.current, 页数: 几页, 记着: 记着的() });
         if (号 !== 序.current) return;
       } while (几页 !== 页数.current);
       set数据(合位置(r));
@@ -170,7 +170,7 @@ export default function MessagesView({ 首 }: { 首: 消息页数据 }) {
     }
     // 读到了 / 没读到 只碰 setter 和 ref
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [合位置, 拉到了]);
+  }, [合位置, 记着的, 拉到了]);
 
   // 进来：网址补上 ?c=（返回时还在这一类）；上次看过这一类就把展开、页数、位置摆回去（components/messages-place.ts）；再静默拉一次最新的
   useEffect(() => {

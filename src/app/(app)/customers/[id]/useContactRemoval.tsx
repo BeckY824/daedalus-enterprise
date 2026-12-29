@@ -90,7 +90,7 @@ export function ContactRemoveInline({ c, 文字 = false, 只删 = false, 只移 
         </InlineConfirm>
       )}
       {!只移 && (
-        <InlineConfirm 问="联系人页里也一起删掉，沟通记录不删" 是="彻底删除" 做={() => 跑(() => 彻底删(c))}>
+        <InlineConfirm 问={b.projectMode ? "删了进回收站 30 天，系统管理员或回收站副手能恢复；沟通记录不删" : "联系人页里也一起删掉，沟通记录不删"} 是={b.projectMode ? "删除" : "彻底删除"} 做={() => 跑(() => 彻底删(c))}>
           {文字
             ? <Button size="small" type="text" danger aria-label={`删除联系人 ${c.name}`}>删除</Button>
             : <Button type="text" size="small" danger icon={<DeleteOutlined />} aria-label={`删除联系人 ${c.name}`} />}

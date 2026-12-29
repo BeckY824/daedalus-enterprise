@@ -126,6 +126,7 @@ const 读 = new Set([
   "src/lib/enterprise/restore-inactive-owner.ts",
   "src/lib/enterprise/return-cooldown-db.ts", // 只读留痕推「被收回人名单」（E-926 二），不写
   "src/lib/enterprise/owner-same-line-pick.ts", // 1212A-70c：只读 pool-release 的原负责人判公海对象算哪条线，不写
+  "src/lib/enterprise/own-project-follow.ts", // 记沟通时项目已转走 / 进公海：只读流转痕认「以前是我负责的」，不写（T-1562）
   "src/lib/enterprise/owner-same-line.ts", // 1212A-70：只读 pool-release 的原负责人判公海客户 / 项目算哪条线，不写
   "src/lib/enterprise/return-cooldown.ts", // 纯函数：留痕行转收回事件，不写
   "src/lib/enterprise/tri-state-db.ts",

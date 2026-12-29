@@ -422,3 +422,18 @@ describe("开关关着照旧", () => {
     expect(await 记录()).toEqual([]);
   });
 });
+
+it("组员把 100% 分完、除不尽：负责人记 0 不记负数，各份之和仍等于合计（T-1520）", () => {
+  const 份 = 分到每人(10400.09, "长", [{ userId: "乙", percent: 50 }, { userId: "丙", percent: 50 }], new Set(["乙", "丙"]));
+  expect(份.map((x) => x.金额)).toEqual([0, 5200.04, 5200.05]);
+  expect(分到每人(-100.01, "长", [{ userId: "乙", percent: 50 }], new Set(["乙"])).reduce((a, x) => a + x.金额!, 0)).toBeCloseTo(-100.01, 2);
+});
+
+it("合计只有几分钱、多人分：最大那份不够扣就接着扣下一份，没有负数，合计不变", () => {
+  const 们 = ["a", "b", "c", "d", "e"];
+  for (const 合计 of [0.01, 0.02, 0.03]) {
+    const 份 = 分到每人(合计, "长", 们.map((userId) => ({ userId, percent: 20 })), new Set(们));
+    expect(份.every((x) => x.金额! >= 0), String(合计)).toBe(true);
+    expect(份.reduce((a, x) => a + x.金额!, 0)).toBeCloseTo(合计, 2);
+  }
+});

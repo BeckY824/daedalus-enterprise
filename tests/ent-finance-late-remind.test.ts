@@ -13,6 +13,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 北京日, 公司自定日key, 刷新公司自定日, 设公司自定日 } from "@/lib/enterprise/cn-workday";
@@ -211,5 +212,80 @@ describe("T-1467：正文说清等谁办，要财务动手的进「要处理」"
     expect(await 现况(财务)).toBe("只看");
     await prisma.entShipment.update({ where: { id: s.id }, data: { status: "待放行" } });
     expect(await 现况(财务)).toBe("要办");
+  });
+});
+
+describe("T-1527：生产、发运名单空着时给系统管理员", () => {
+  let 管 = "";
+  beforeEach(async () => { 管 = (await prisma.user.findUniqueOrThrow({ where: { email: "dir@x" } })).id; });
+  const 名单 = async (生: string[], 运: string[]) => { await setSetting(指定人键, { 财务: [财务], 生产: 生, 发运: 运 }); invalidateSettingsCache(); 忘掉企业版范围(); };
+  /** 这一类提醒：谁收到、正文整句（每人几条就列几条） */
+  const 收到 = async (种: "ship-late" | "ship-due") => {
+    const 行 = await prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: `dueitem:fin:${种}:` } } });
+    return 行.map((r) => [r.userId, r.body]).sort();
+  };
+  const 排 = (...行: [string, string][]) => 行.sort();
+  const 代办 = (名: string) => `。${名}还没设人，请代办。到「设置」的「特殊职责」里加上人，以后就直接发给他们。`;
+  const 过期文 = (status: string, 话: string) => `预计发货日 ${北京日(第(10))}，现在是「${status}」，${话}`;
+  const 已放行文 = () => 过期文("已放行", "等发运安排发货");
+
+  it("名单有人：照旧发给名单上的人，系统管理员不多收", async () => {
+    await 单({ expectedAt: 零点(10), status: "已放行" });
+    await 扫(11);
+    expect(await 收到("ship-late")).toEqual(排([发运, 已放行文()], [销售, 已放行文()]));
+  });
+  it("名单空：系统管理员代收，正文写请代办；同一天扫两遍不重发", async () => {
+    await 名单([生产], []);
+    await 单({ expectedAt: 零点(10), status: "已放行" });
+    await 扫(11, 11);
+    expect(await 收到("ship-late")).toEqual(排([管, 已放行文() + 代办("发运名单")], [销售, 已放行文()]));
+  });
+  it("名单有人但全停用：按名单空处理", async () => {
+    await prisma.user.update({ where: { id: 发运 }, data: { active: false } });
+    忘掉企业版范围();
+    await 单({ expectedAt: 零点(10), status: "已放行" });
+    await 扫(11);
+    expect(await 收到("ship-late")).toEqual(排([管, 已放行文() + 代办("发运名单")], [销售, 已放行文()]));
+  });
+  it("负责人自己就是系统管理员：只收一条", async () => {
+    await 名单([生产], []);
+    await prisma.project.update({ where: { id: 项目id }, data: { ownerId: 管 } });
+    await 单({ expectedAt: 零点(10), status: "已放行" });
+    await 扫(11);
+    expect(await 收到("ship-late")).toEqual([[管, 已放行文() + 代办("发运名单")]]);
+  });
+  it("待备货时生产名单空", async () => {
+    await 名单([], [发运]);
+    await 单({ expectedAt: 零点(10), status: "待备货" });
+    await 扫(11);
+    const 文 = 过期文("待备货", "等生产备货");
+    expect(await 收到("ship-late")).toEqual(排([管, 文 + 代办("生产管理名单")], [销售, 文]));
+  });
+  it("前 2 天提醒两份名单都空：系统管理员收一条，两份名单都点到", async () => {
+    await 名单([], []);
+    await 单({ expectedAt: 零点(10) });
+    await 扫(8);
+    expect(await 收到("ship-due")).toEqual([[管, `预计发货日 ${北京日(第(10))}` + 代办("生产管理名单和发运名单")]]);
+  });
+  // 进名单时拦教练和「只看某人」，进了以后再改的拦不住：里面没一个办得了的，也给系统管理员
+  const 没人办 = (名: string) => 代办(名).replace("还没设人", "里现在没有能办的人");
+  const 改完 = () => { invalidateSettingsCache(); 忘掉企业版范围(); };
+  it("名单里的人后来设了只看某人：过期给系统管理员，正文不说没设人", async () => {
+    await setSetting(只看某人键, { [发运]: 销售 }); 改完();
+    await 单({ expectedAt: 零点(10), status: "已放行" });
+    await 扫(11);
+    expect(await 收到("ship-late")).toEqual(排([管, 已放行文() + 没人办("发运名单")], [销售, 已放行文()]));
+  });
+  it("名单里的人后来转成销售教练：同上", async () => {
+    await prisma.entMember.update({ where: { userId: 发运 }, data: { bizRole: "coach" } }); 改完();
+    await 单({ expectedAt: 零点(10), status: "已放行" });
+    await 扫(11);
+    expect(await 收到("ship-late")).toEqual(排([管, 已放行文() + 没人办("发运名单")], [销售, 已放行文()]));
+  });
+  it("两份名单的人都办不了：前 2 天系统管理员收一条", async () => {
+    await setSetting(只看某人键, { [发运]: 销售, [生产]: 销售 }); 改完();
+    await 单({ expectedAt: 零点(10) });
+    await 扫(8);
+    expect(await 收到("ship-due")).toEqual([[管, `预计发货日 ${北京日(第(10))}` + 没人办("生产管理名单和发运名单")]]);
   });
 });

@@ -32,7 +32,7 @@ import { 刚有人改过话 } from "./contract-card";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 看全部, 凭证写 } from "../team-scope";
 import { 归份要看老单, 归份选法of, 认归份, 要选话 } from "./finance-board/pay-part-db";
-import { 回款附加, 重号话们, 通知到账 } from "./finance-board/proof-extra";
+import { 回款附加, 重号话们, 通知到账, 通知删了到账 } from "./finance-board/proof-extra";
 import { 财务板块开着 } from "./finance-board/switch";
 import { 启用后登记, 启用时间 } from "./finance-board/settings";
 import type { 已退款 } from "./payment-pct";
@@ -204,6 +204,8 @@ export async function 删回款(me: 谁, paymentId: string): Promise<写结果 &
     return { ok: true as const, projectId: p.id, name: p.name, customerId: p.customerId, 笔: { paidAt: r.paidAt, currency: r.currency, amount: r.amount } };
   }));
   if (果.ok) await 标这些已读({ 键: [`pay-confirm:${String(paymentId)}`] });
+  // 已经删成了，通知出错不能报成没删
+  if (果.ok && 果.projectId) await 通知删了到账(me.id, 果.projectId, String(paymentId)).catch((e) => console.warn("[回款] 删了一笔的通知没发出：", e));
   return 果;
 }
 

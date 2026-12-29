@@ -20,8 +20,11 @@ export const 围住文件 = (文: string): string =>
 
 export type 带来的文件 = { name: string; text: string };
 
-/** 从浏览器来的一律当不可信输入：收条数、收字数、收文件名长度 */
-export function 收文件(v: unknown): 带来的文件[] | undefined {
+/** 前面的文件用掉之后余额不到这么多、又装不下整份的：整个不带（T-1535） */
+const 余额下限 = 200;
+
+/** 从浏览器来的一律当不可信输入：收条数、收字数、收文件名长度。改写：认得出的聊天换一份写法（ask-chat-file.ts），返回 null 照原样。没带：因前面的文件太长整个没带的 */
+export function 收文件(v: unknown, 改写?: (text: string, 余额: number, 名: string) => string | null, 没带?: (名: string) => void): 带来的文件[] | undefined {
   if (!Array.isArray(v)) return undefined;
   let 余额 = 文件字数上限;
   const out: 带来的文件[] = [];
@@ -30,8 +33,12 @@ export function 收文件(v: unknown): 带来的文件[] | undefined {
     const o = x as Record<string, unknown>;
     const name = typeof o.name === "string" ? o.name.trim().slice(0, 80) : "";
     const text = typeof o.text === "string" ? o.text : "";
-    if (!name || !text.trim() || 余额 <= 0) continue;
-    const 收 = text.length > 余额 ? 原文留最近(text, 余额) ?? text.slice(0, 余额) : text;
+    if (!name || !text.trim()) continue;
+    if (余额 < 余额下限 && text.length > 余额) {
+      没带?.(name);
+      continue;
+    }
+    const 收 = 改写?.(text, 余额, name) ?? (text.length > 余额 ? 原文留最近(text, 余额) ?? text.slice(0, 余额) : text);
     余额 -= 收.length;
     out.push({ name, text: 收 });
   }

@@ -76,11 +76,13 @@ beforeEach(async () => {
 });
 const { TOOLS } = await import("@/lib/agent/tools");
 
+const 句键 = "这句原样带上（并说是哪个项目）";
+type 项 = { 项目id: string; [句键]: string };
 const 问 = async (谁: 人, 工具 = "list_projects") => {
   mocks.当前人 = 谁;
-  const args = 工具 === "list_projects" ? { keyword: "编的项目" } : { 表: "项目" };
+  const args = 工具 === "list_projects" ? { keyword: "编的项目" } : 工具 === "get_customer" ? { id: 客户 } : { 表: "项目" };
   const r = await TOOLS.find((x) => x.name === 工具)!.run(args, { userId: 谁.id, b: await getBusiness() } as never);
-  return (r.data as { 系统自动填?: { 项目id: string; 系统自动填了: string; 能不能改: string }[] }).系统自动填;
+  return (r.data as { 系统自动填?: 项[] } | undefined)?.系统自动填;
 };
 
 describe("上级问项目，说出系统自动填了什么", () => {
@@ -91,32 +93,39 @@ describe("上级问项目，说出系统自动填了什么", () => {
   });
   const 填 = async () => { mocks.当前人 = 甲; expect((await 调()).已填?.画像项.length).toBe(2); };
 
-  it.each(["list_projects", "query_records"])("直属上级只能看：带值和日期，请负责人改（%s）", async (工具) => {
+  const 三个 = ["list_projects", "query_records", "get_customer"];
+
+  it.each(三个)("直属上级只能看：带值和日期，请负责人改（%s）", async (工具) => {
     await 填();
     const [一] = (await 问(直属, 工具))!;
     expect(一.项目id).toBe(项目);
     const { at } = await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply" } });
-    expect(一.系统自动填了).toContain(`＝预算充足（${dayjs(at).format("YYYY-MM-DD")} 填）`);
-    expect(一.系统自动填了).toContain("价格认可");
-    expect(一.能不能改).toBe("要改请负责人改");
+    expect(一[句键].startsWith(`系统 ${dayjs(at).format("MM-DD")} 自动填了：`)).toBe(true);
+    expect(一[句键]).toContain("＝预算充足、");
+    expect(一[句键]).toContain("价格认可");
+    expect(一[句键].endsWith("（要改请负责人改）")).toBe(true);
   });
 
   it("能改的直属上级（总管理即系统管理员）：不对可以改", async () => {
     const 管 = await 建人("总管理", "director");
     await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 管.id } });
     await 填();
-    expect((await 问(管))![0].能不能改).toContain("不对可以改");
+    for (const 工具 of 三个) expect((await 问(管, 工具))![0][句键].endsWith("（不对可以改，在项目画像里改）")).toBe(true);
   });
 
   it("教练：看得到，只能请负责人改", async () => {
     await 填();
-    expect((await 问(await 建人("教练", "coach")))![0].能不能改).toBe("要改请负责人改");
+    const 教练 = await 建人("教练", "coach");
+    for (const 工具 of 三个) expect((await 问(教练, 工具))![0][句键]).toContain("（要改请负责人改）");
   });
 
   it("看不到项目的人、负责人自己：不带这一段", async () => {
     await 填();
-    expect(await 问(await 建人("旁人", "sales"))).toBeUndefined();
-    expect(await 问(甲)).toBeUndefined();
+    const 旁人 = await 建人("旁人", "sales");
+    for (const 工具 of 三个) {
+      expect(await 问(旁人, 工具)).toBeUndefined();
+      expect(await 问(甲, 工具)).toBeUndefined();
+    }
   });
 
   it("没自动填过：不多说一句", async () => {
@@ -127,8 +136,27 @@ describe("上级问项目，说出系统自动填了什么", () => {
   it("填过后被人改过的项不再算系统填的", async () => {
     await 填();
     await prisma.project.update({ where: { id: 项目 }, data: { budgetLevel: "预算不足" } });
-    const [一] = (await 问(直属))!;
-    expect(一.系统自动填了).not.toContain("预算");
-    expect(一.系统自动填了).toContain("价格认可");
+    for (const 工具 of 三个) {
+      const [一] = (await 问(直属, 工具))!;
+      expect(一[句键]).not.toContain("预算");
+      expect(一[句键]).toContain("价格认可");
+    }
+  });
+
+  it("不是同一天填的：分段各带日期，能不能改只说一次", async () => {
+    await 填();
+    const { at, userId, userName } = await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply" } });
+    const 前一天 = new Date(at.getTime() - 86_400_000);
+    await prisma.project.update({ where: { id: 项目 }, data: { demandStatus: "编的状态" } });
+    await prisma.auditLog.create({ data: { at: 前一天, userId, userName, action: "ai_apply", entity: "Ai", entityId: "project_profile", summary: "x", detail: JSON.stringify({ 画像: { 号: "x", 项目, 写入: [{ 键: "demandStatus", 旧: [], 新: ["编的状态"] }], 可撤: true }, 沟通 }) } });
+    const 句 = (await 问(直属, "get_customer"))![0][句键];
+    expect(句).toContain(`；系统 ${dayjs(前一天).format("MM-DD")} 自动填了：`);
+    expect(句.split("要改请负责人改").length).toBe(2);
+  });
+
+  it("这位名下项目超过 5 个：不带", async () => {
+    await 填();
+    for (let i = 0; i < 5; i++) await prisma.project.create({ data: { name: `编的另项${i}`, customerId: 客户, ownerId: 甲.id, creatorId: 甲.id, phase: "线索", node: "潜客培育" } });
+    expect(await 问(直属, "get_customer")).toBeUndefined();
   });
 });

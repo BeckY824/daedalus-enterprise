@@ -170,8 +170,10 @@ export async function 存建议价(me: 操作人, projectId: string, x: { price?
   if (!quotedBy) return 拒("写一下这个价是谁报的");
   const currency = x.currency, { p } = 头;
   let 改了 = false;
+  let 原价: { price: number | null; currency: string | null } | null = null; // 通知按它分「填好了 / 改了 / 不发」
   const r = await 头.写(() => prisma.$transaction(async (tx) => {
     const 旧 = await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { suggestedPrice: true, suggestedCurrency: true, quotedBy: true } });
+    原价 = 旧 && { price: 旧.suggestedPrice, currency: 旧.suggestedCurrency };
     if (旧 && 旧.suggestedPrice === price && 旧.suggestedCurrency === currency && 旧.quotedBy === quotedBy) return { ok: true as const };
     if (x.看到的 !== undefined) {
       const 现 = 旧?.suggestedPrice != null && 旧.suggestedCurrency ? { price: 旧.suggestedPrice, currency: 旧.suggestedCurrency, quotedBy: 旧.quotedBy ?? "" } : null;
@@ -187,7 +189,9 @@ export async function 存建议价(me: 操作人, projectId: string, x: { price?
   }));
   // 事务提交后才发
   if (改了) await 标这些已读({ 键: [`price-need:${p.id}`], 前缀: [`price-ask:${p.id}:`] });
-  if (改了) await 底价填好通知(me, p, 现在);
+  const 前 = 原价 as { price: number | null; currency: string | null } | null;
+  // 数和币种都没变（只改了谁报的）不发
+  if (改了 && !(前?.price === price && 前.currency === currency)) await 底价填好通知(me, p, 现在, 前?.price != null);
   return r;
 }
 

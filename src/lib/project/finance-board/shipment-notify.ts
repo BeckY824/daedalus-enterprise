@@ -1,7 +1,8 @@
 /** 发货单的通知：发给谁、怎么发（shipment-db.ts 用） */
+import { 到卡 } from "@/lib/project/proof-card";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
-import { 指定人们 } from "@/lib/enterprise/finance-people";
+import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 财务收件 } from "./finance-send";
 import type { 指定人岗位 } from "@/lib/enterprise/finance-people-core";
 import { notify } from "@/lib/enterprise/notify";
@@ -9,12 +10,14 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 名字是号码, 通知里的客户名 } from "@/lib/enterprise/notice-mask";
 import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import type { 项目 } from "./shipment-write";
-import type { 发货收 } from "./states";
+import { 发货卡落点, type 发货收 } from "./states";
 import { 发项目通知 } from "./owner-notify";
 
 const 管理员们 = (org: 组织 | null) => [...(org?.成员.keys() ?? [])].filter((id) => 是系统管理员({ id, role: "" }, org!));
-/** 名单空着直接给系统管理员 */
-export const 岗位人 = (岗位: 指定人岗位, org: 组织 | null) => { const x = 指定人们(岗位, org); return x.length ? x : 管理员们(org); };
+/** 名单里此刻真办得了的（进名单后改成教练、设了「只看某人」的不算） */
+const 能办的人 = (岗位: 指定人岗位, org: 组织 | null) => 指定人们(岗位, org).filter((id) => 能办(岗位, { id, role: "" }, org));
+/** 名单空着、或里面没有一个办得了的，直接给系统管理员 */
+export const 岗位人 = (岗位: 指定人岗位, org: 组织 | null) => { const x = 能办的人(岗位, org); return x.length ? x : 管理员们(org); };
 
 export async function 发(p: 项目, 收: readonly string[], n: Parameters<typeof notify>[1]) {
   try { await 发项目通知(p, [...new Set(收)], n); } catch (e) { console.warn("[发货] 通知没发出：", e); }
@@ -28,13 +31,20 @@ export const 发货叫客户 = (c: 称呼用 | null | undefined) => {
   const 名 = 通知里的客户名(c), 有名 = (c.name ?? "").trim() || (c.shortName ?? "").trim();
   return 有名 && !名字是号码(有名) ? `客户「${名}」` : 名;
 };
+/** 名单空着、由系统管理员代收时去哪设（T-1491） */
+export const 去哪设话 = "到「设置」的「特殊职责」里加上人，以后就直接发给他们。";
+/** 这个人是替哪几份名单代收的、为什么（没设人 / 设了但都办不了）；不是代收 = null。自己在另一份名单上办得了的不算代收 */
+export const 代收因 = (userId: string, org: 组织 | null, 岗位们: readonly 发货收[]) => {
+  const 岗 = (["生产", "发运"] as const).filter((k) => 岗位们.includes(k));
+  const 空 = 岗.filter((k) => !能办的人(k, org).length);
+  if (!空.length || !org || 岗.some((k) => 能办的人(k, org).includes(userId)) || !是系统管理员({ id: userId, role: "" }, org)) return null;
+  return { 名: 空.map((k) => (k === "生产" ? "「生产管理名单」" : "「发运名单」")).join("和"), 没设: 空.every((k) => !指定人们(k, org).length) };
+};
 /** 正文：这次通知的岗位里有名单空着、由系统管理员代收的，写明为什么发给 TA、去哪设 */
 export const 发货正文 = (userId: string, org: 组织 | null, 岗位们: readonly 发货收[]) => {
-  const 岗 = (["生产", "发运"] as const).filter((k) => 岗位们.includes(k));
-  const 空 = 岗.filter((k) => !指定人们(k, org).length);
-  if (!空.length || !org || 岗.some((k) => 指定人们(k, org).includes(userId)) || !是系统管理员({ id: userId, role: "" }, org)) return "请到「发货待办」处理。";
-  const 名 = 空.map((k) => (k === "生产" ? "「生产管理名单」" : "「发运名单」")).join("和");
-  return `${名}还没有设人，所以先发给系统管理员。到「设置」的「特殊职责」里加上人，以后就直接发给他们。这一单请到「发货待办」处理。`;
+  const 因 = 代收因(userId, org, 岗位们);
+  if (!因) return "请到「发货待办」处理。";
+  return `${因.名}${因.没设 ? "还没有设人" : "里现在没有能办的人"}，所以先发给系统管理员。${去哪设话}这一单请到「发货待办」处理。`;
 };
 /** 岗位们 = 这次发给哪几个岗位（写原因用）；有「管理员」= 有人点了请代办，和名单空不空无关 */
 export const 给岗位 = async (收: readonly string[], p: 项目, 事: string, key: string, 岗位们: readonly 发货收[]) => {
@@ -50,4 +60,4 @@ export const 收件 = async (通知: readonly 发货收[], org: 组织 | null, p
     谁 === "负责人" ? [p.ownerId] : 谁 === "追款人" ? (追款人 ? [追款人] : []) : 谁 === "管理员" ? 管理员们(org) : 谁 === "财务" ? 财 : 岗位人(谁, org));
 };
 export const 给负责人 = (收: readonly string[], p: 项目, 事: string, key: string, body = "请到项目页查看。") =>
-  发(p, 收, { kind: "财务待办", title: `项目「${p.name}」${事}`, body, link: `/projects/${p.id}`, key });
+  发(p, 收, { kind: "财务待办", title: `项目「${p.name}」${事}`, body, link: 到卡(p.id, 发货卡落点), key });

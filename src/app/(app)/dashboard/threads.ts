@@ -208,7 +208,7 @@ export async function 读对话(id: string): Promise<{ id: string; title: string
   const [标题行] = await 去掉标题里的ID([{ title: c.title }]);
   const 引用们 = await 引用按现在可见(c.messages.map((m) => 解析(m.refs)), { id: me.id, role: me.role });
   const 标带卡 = 企业版();
-  const 建了 = 标带卡 ? await 认已建卡(me.id, c.messages.map((m) => 解析(m.refs))) : [];
+  const 建了 = 标带卡 ? await 认已建卡(me.id, c.messages.map((m) => 解析(m.refs)), c.messages.map((m) => m.createdAt)) : [];
   const 打 = await 名字打码器(me.id);
   const 出 = 打.深({
     id: c.id,

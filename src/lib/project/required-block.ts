@@ -20,6 +20,7 @@ import { 分段查 } from "../sql-chunk";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户编号显示 } from "../customer-no";
 import { beijingWallIso } from "../business-clock";
+import { 公海名打码, 在公海的客户们 } from "../enterprise/phone-mask";
 
 export const 拦截种类 = ["节点必填", "线索验证", "本节点沟通"] as const;
 export type 拦截种类 = (typeof 拦截种类)[number];
@@ -113,14 +114,17 @@ export async function 读拦截导出(起: Date, 今: Date = new Date(), 上限:
   const 客户ids = [...new Set(行们.map((r) => r.customerId).filter((x): x is string => !!x))];
   const [项目们, 人们, 客户们, 变更们] = await Promise.all([
     // 项目数可过 999：Project 在受限身份下自带 OR pooledAt not null，纯 in 超 999 个值也会 P2029，分段查
-    分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, deletedAt: true } })),
+    分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, deletedAt: true, customerId: true } })),
     人ids.length ? prisma.user.findMany({ where: { id: { in: 人ids } }, select: { id: true, name: true } }) : [],
     客户ids.length ? prisma.customer.findMany({ where: { id: { in: 客户ids } }, select: { id: true, name: true, customerNo: true } }) : [],
     项目ids.length
       ? prisma.projectNodeLog.findMany({ where: { projectId: { in: 项目ids }, kind: "node", at: { gte: 起 } }, select: { projectId: true, at: true, fromNode: true, toNode: true, toResult: true, fromResult: true }, orderBy: { at: "asc" } })
       : [],
   ]);
-  return 汇拦截导出(行们, { 项目们, 人们, 客户们, 变更们 }, 起, 今, 截断);
+  // 公海客户的名字、名下项目名和页面同一把尺（T-1602）：名字写成号码的不露整号
+  const 公 = await 在公海的客户们([...客户ids, ...项目们.map((p) => p.customerId)]);
+  const 打 = <T extends { name: string }>(x: T, 客户id: string): T => ({ ...x, name: 公海名打码(x.name, 公.has(客户id)) });
+  return 汇拦截导出(行们, { 项目们: 项目们.map((p) => 打(p, p.customerId)), 人们, 客户们: 客户们.map((c) => 打(c, c.id)), 变更们 }, 起, 今, 截断);
 }
 
 /**

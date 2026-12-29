@@ -449,6 +449,7 @@ const 原表: readonly 设置项[] = [
   {"id":"project.act.projectsettingstab13","段":"project","名":"添加","别名":[],"说明":"「添加」按钮","类型":"按钮","锚":"project.act.projectsettingstab13"},
   {"id":"project.act.projectsettingstab14","段":"project","名":"撤销改动","别名":[],"说明":"「撤销改动」按钮","类型":"按钮","锚":"project.act.projectsettingstab14"},
   {"id":"recycle.act.recycletab1","段":"recycle","名":"放弃","别名":[],"说明":"「放弃」按钮","类型":"按钮","锚":"recycle.act.recycletab1"},
+  {"id":"recycle.act.timeoutdrop","段":"recycle","名":"放弃","别名":[],"说明":"「放弃」按钮（项目超时回收）","类型":"按钮","锚":"recycle.act.timeoutdrop"},
   {"id":"recycle.act.recycletab2","段":"recycle","名":"保存","别名":[],"说明":"「保存」按钮","类型":"按钮","锚":"recycle.act.recycletab2"},
   {"id":"recycle.act.recycletab3","段":"recycle","名":"添加","别名":[],"说明":"「添加」按钮","类型":"按钮","锚":"recycle.act.recycletab3"},
   {"id":"recycle.act.recycletab4","段":"recycle","名":"续 14 天","别名":[],"说明":"「续 14 天」按钮","类型":"按钮","锚":"recycle.act.recycletab4"},

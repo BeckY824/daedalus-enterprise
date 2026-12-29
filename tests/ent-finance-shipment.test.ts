@@ -373,6 +373,16 @@ describe("定稿二-9 次序", () => {
     expect(body).toContain("特殊职责");
   });
 
+  it("生产名单里的人后来转成教练：备货通知改给系统管理员，写现在没有能办的人", async () => {
+    await 开(true);
+    const 生 = (JSON.parse((await prisma.setting.findUniqueOrThrow({ where: { key: 指定人键 } })).value) as { 生产: string[] }).生产;
+    await prisma.entMember.updateMany({ where: { userId: { in: 生 } }, data: { bizRole: "coach" } }); 刷(); 忘掉企业版范围(); await 载入能力开关();
+    await 走进备货();
+    const { body } = await prisma.entNotice.findFirstOrThrow({ where: { userId: 管.id, title: { contains: "请备货" } } });
+    expect(body).toContain("「生产管理名单」里现在没有能办的人，所以先发给系统管理员");
+    expect(await prisma.entNotice.count({ where: { userId: { in: 生 }, title: { contains: "请备货" } } })).toBe(0);
+  });
+
   it("请代办写的是有人请代办，不说名单没设人；发运名单里的系统管理员收备货通知，写生产名单没设人", async () => {
     await 开(true);
     await setSetting(指定人键, { 生产: [], 发运: [管.id] }); 刷(); 忘掉企业版范围(); await 载入能力开关();
@@ -390,10 +400,20 @@ describe("定稿二-9 次序", () => {
     await 看全部(() => prisma.customer.update({ where: { id: customerId }, data: { name, customerNo: no, shortName: no ? null : "编造简称" } }));
     await 走进备货();
     const 一 = (await 通知(生产)).map((n) => n.title);
-    expect(一).toEqual([`${叫}有一单进了生产备货，请备货`]);
+    expect(一).toEqual([expect.stringMatching(new RegExp(`^${叫}的项目「编造项目甲」有一单进了生产备货，请备货$`))]);
     expect((await prisma.entNotice.findFirstOrThrow({ where: { userId: 生产.id } })).body).toBe("请到「发货待办」处理。");
     await 申请好();
-    for (const n of await 通知(生产)) expect(n.title).toMatch(new RegExp(`^${叫.replace(".", "\\.")}有一单`));
+    for (const n of await 通知(生产)) expect(n.title).toMatch(new RegExp(`^${叫.replace(".", "\\.")}的项目「编造项目甲」有一单`));
+  });
+
+  it("项目名里夹着手机号：备货通知标题不带整号（T-1546）", async () => {
+    await 开(true);
+    await 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { name: "编造项目 13900001234" } }));
+    await 走进备货();
+    const 题 = (await 通知(生产)).map((n) => n.title);
+    expect(题).toHaveLength(1);
+    expect(题[0]).toContain("编造项目");
+    expect(题[0]).not.toContain("13900001234");
   });
 
   it("系统自动建、没人动过的单不算财务记录；动过就算", async () => {

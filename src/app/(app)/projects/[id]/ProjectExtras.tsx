@@ -268,7 +268,7 @@ export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通
  * 「回款」卡（2026-10-31，迁移 100）：一笔一行（时间、币种、金额），上面写当前回款（按币种加，不换汇）。
  * 只加、删：记错了删掉重记。能改 = 能改这个项目；字段权限「商机金额」锁了的，服务端拦并回一句人话
  */
-export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默认: 默认币, 合同, 汇率能改, 凭证, 撤销入口, 撤销门槛, 归份 }: { 撤销门槛?: 原因门槛; 归份?: 归份卡数据; projectId: string; 回款们: 回款[]; 已退?: 已退款[]; 能改: boolean; 默认?: string; 合同?: 应收依据 | null; 汇率能改?: boolean; 凭证?: 回款凭证数据; 撤销入口?: string[] }) {
+export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默认: 默认币, 合同, 汇率能改, 凭证, 撤销入口, 撤销门槛, 归份, 结算已确认 }: { 结算已确认?: boolean; 撤销门槛?: 原因门槛; 归份?: 归份卡数据; projectId: string; 回款们: 回款[]; 已退?: 已退款[]; 能改: boolean; 默认?: string; 合同?: 应收依据 | null; 汇率能改?: boolean; 凭证?: 回款凭证数据; 撤销入口?: string[] }) {
   const 卡名 = useCardName();
   const router = useRouter();
   useLinkFocus("project-payments-fold", projectId, (u) => 指着(u, "project-payments-fold")); // 财务待办「去补汇率」点进来
@@ -386,8 +386,8 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
           {归份 && <PayPartTag id={x.id} 归份={归份} />}
           {(x.receiptNo || x.payerName) && <div className="proj-one pay-receipt muted" style={满宽样} data-testid="pay-receipt">{[x.receiptNo && `流水号 ${x.receiptNo}`, x.payerName && `付款方 ${x.payerName}`].filter(Boolean).join(" · ")}</div>}
           {凭证?.各笔[x.id]?.重号话 && <div role="status" className="pay-short-hint" style={满宽样}>{凭证.各笔[x.id].重号话}</div>}
-          {凭证 && <PayProof paymentId={x.id} 有汇率={x.fxRate != null} projectId={projectId} 凭证={凭证} 金额字={金额(x.amount, x.currency)} />}
-          {!凭证 && 撤销入口?.includes(x.id) && <PayRevokeOnly 门槛={撤销门槛} paymentId={x.id} 金额字={金额(x.amount, x.currency)} />}
+          {凭证 && <PayProof paymentId={x.id} 有汇率={x.fxRate != null} projectId={projectId} 凭证={凭证} 金额字={金额(x.amount, x.currency)} 结算已确认={结算已确认} />}
+          {!凭证 && 撤销入口?.includes(x.id) && <PayRevokeOnly 结算已确认={结算已确认} 门槛={撤销门槛} paymentId={x.id} 金额字={金额(x.amount, x.currency)} />}
         </div>
       ))}
       {管回款 && (

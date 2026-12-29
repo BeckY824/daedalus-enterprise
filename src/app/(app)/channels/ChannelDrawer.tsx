@@ -14,6 +14,7 @@ import { DeleteOutlined, EditOutlined, PlusOutlined } from "@/components/icons";
 import type { Dayjs } from "dayjs";
 import DatePicker from "@/components/BusinessDatePicker";
 import CurrencySelect from "@/components/CurrencySelect";
+import { InfoTip } from "@/components/SchemeC";
 import { UserCell } from "@/components/ui";
 import InlineConfirm from "@/components/InlineConfirm";
 import { MetricStrip, Section, SideDrawer, type Metric } from "@/components/kit";
@@ -240,8 +241,8 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
           // 有效线索同看板，一条都没判过写「—」（客户 11-18 第 10 题 A）
           { key: "有效", label: "有效线索", children: 有效线索显示(s) ?? <span className="muted" title="这批线索销售还没在线索验证里判过">—</span> },
           { key: "项目", label: "关联项目", children: 数(s, "关联项目") },
-          { key: "线索转商机", label: "线索→商机", children: 转(s?.线索转商机) },
-          { key: "商机转订单", label: "商机→订单", children: 转(s?.商机转订单) },
+          { key: "线索转商机", label: <>线索→商机<InfoTip text="从线索起步的项目里，后来到过商机的占几成；不算系统补建的" label="线索→商机" /></>, children: 转(s?.线索转商机) },
+          { key: "商机转订单", label: <>商机→订单<InfoTip text="到过商机的项目里，现在在订单的占几成；不算系统补建的" label="商机→订单" /></>, children: 转(s?.商机转订单) },
           { key: "投入", label: "当前投入", children: !s?.当前投入?.length ? 无 : 钱(s?.当前投入) },
           { key: "比", label: "投入产出比", children: s?.产出比 ?? 空因(s?.产出比说明) },
           ...(同名分布 !== undefined

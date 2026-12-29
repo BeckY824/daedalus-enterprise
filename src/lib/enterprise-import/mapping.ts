@@ -12,7 +12,7 @@
  * 猜出来的是建议，试跑报告里人都能改；正式导入和之后的同步照人确认过的那一份走。
  */
 import { FOLLOW_STATUSES, FOLLOW_TYPES, LEAD_STATUSES, OPP_STAGES } from "../constants";
-import { 规整表头 } from "../import/fields";
+import { 规整表头 } from "../import/fields"; import { 是自家名字列 } from "./skip-words";
 import { 认枚举 } from "../import/plan";
 import { 阶段值, type BusinessConfig } from "../business-config";
 import { 标准字段, 字段中文, 实体名, type 原始记录, type 实体, type 列映射, type 映射, type 值对照名 } from "./types";
@@ -235,7 +235,7 @@ export function 规则猜列(e: 实体, 表头: readonly string[]): 列映射 {
   // 我们自己导出的客户表（带「系统 ID」一列，11-17 客户抬头 PR-1）：「客户编号」是系统发的号（NO.00012），不用——不当原系统 ID、也不进备注
   const 自家导出 = e === "customer" && 表头.some((h) => 规整表头(h) === 规整表头("系统ID"));
   for (const h of 表头) {
-    if (自家导出 && 规整表头(h) === 规整表头("客户编号")) { 列[h] = ""; continue; }
+    if (自家导出 && 规整表头(h) === 规整表头("客户编号")) { 列[h] = ""; continue; } if (自家导出 && !用掉.has("name") && 是自家名字列(h, 表头)) { 用掉.add("name"); 列[h] = "name"; continue; }
     const hit = 索引.get(规整表头(h));
     if (hit && !用掉.has(hit)) {
       用掉.add(hit);

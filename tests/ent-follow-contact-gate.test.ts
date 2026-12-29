@@ -35,6 +35,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { dayjs } from "@/lib/utils";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 记项目沟通 } from "@/lib/project/db";
+import { 查重领取记沟通 } from "@/lib/enterprise/dedupe-claim";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 要问联系人, 卡上记进程, 刚记过一样的沟通, 页上记进程, 刚记过一样的话 } from "@/lib/enterprise/feishu-contact-pick";
 
@@ -238,6 +239,27 @@ describe("提示先后：只读、先领取在联系人之前（客户没有联�
     const r = await 存(负责人);
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("先加联系人"), 缺联系人: { 联系人们: [] } });
     await 没记没领();
+  });
+  it("项目设的联系人删掉以后再记：不挂到删掉的人身上；剩一位就带上，剩几位就让人选", async () => {
+    const 甲 = await 联系人("甲联"), 乙 = await 联系人("乙联");
+    await raw.project.update({ where: { id: 项目 }, data: { contactId: 甲 } });
+    await raw.contact.update({ where: { id: 甲 }, data: { deletedAt: new Date(基) } });
+    const 项目上记 = () => 作为(() => 记项目沟通(登录.user as never, 项目, { type: "PHONE", content: 话(), occurredAt: 时(), 阶段: "商机", 下一步: "回个价", 下一步时间: dayjs(基).add(2, "day").format("YYYY-MM-DD HH:mm") } as never));
+    expect(await 项目上记()).toMatchObject({ ok: true });
+    expect((await 沟通们()).map((f) => f.contactId)).toEqual([乙]);
+    await 联系人("丙联");
+    expect(await 项目上记()).toMatchObject({ ok: false, 缺联系人: { 联系人们: [{ name: "乙联" }, { name: "丙联" }] } });
+  });
+  it("查重领取挂到原有项目：项目设的联系人删掉了，剩一位挂那一位；剩几位记成进程，领取不挡", async () => {
+    const 甲 = await 联系人("甲联"), 乙 = await 联系人("乙联");
+    await raw.project.update({ where: { id: 项目 }, data: { contactId: 甲 } });
+    await raw.contact.update({ where: { id: 甲 }, data: { deletedAt: new Date(基) } });
+    const 领着记 = () => 作为(() => prisma.$transaction((tx) => 查重领取记沟通(tx as never, 负责人, 项目, { type: "PHONE", method: null, initiator: null, content: 话(), occurredAt: new Date(基 - 60_000), nextStepText: null, nextStepAt: null } as never, new Date(基), false)));
+    expect(await 领着记()).not.toBe("");
+    expect((await 沟通们()).map((f) => f.contactId)).toEqual([乙]);
+    await 联系人("丙联");
+    expect(await 领着记()).toBe("");
+    expect(await 沟通们()).toHaveLength(1);
   });
   it("项目页记沟通：只读的人说只读，不说联系人", async () => {
     const r = await 换人("cg_admin", (u) => 记项目沟通(u as never, 项目, { type: "PHONE", content: 话() } as never));

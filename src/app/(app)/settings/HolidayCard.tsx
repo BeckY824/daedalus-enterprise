@@ -25,7 +25,8 @@ const 好 = (x: Awaited<ReturnType<typeof 读公司自定日>>) => (x.ok && Arra
 
 export default function HolidayCard({ 去业务配置改 = false }: { 去业务配置改?: boolean } = {}) {
   const [现状, set现状] = useState<公司自定日现状 | null | undefined>(undefined);
-  const [草稿, set草稿] = useState<公司自定日[] | null>(null);
+  // 看 = 动手改时列表上的样子，存的时候带上，别人刚改的不盖掉（T-1594）
+  const [草稿, set草稿] = useState<{ 看: 公司自定日[]; 表: 公司自定日[] } | null>(null);
   const [日, set日] = useState<string | null>(null);
   const [类型, set类型] = useState<公司自定日["类型"]>("放假");
   const [说明, set说明] = useState("");
@@ -40,21 +41,22 @@ export default function HolidayCard({ 去业务配置改 = false }: { 去业务�
   }, []);
 
   if (!现状) return null;
-  const 列 = 草稿 ?? 现状.列表;
-  const 改了 = 草稿 != null && JSON.stringify(草稿) !== JSON.stringify(现状.列表);
+  const 列 = 草稿?.表 ?? 现状.列表, 看到的 = 草稿?.看 ?? 现状.列表;
+  const 改了 = 草稿 != null && JSON.stringify(草稿.表) !== JSON.stringify(看到的);
+  const 改成 = (表: 公司自定日[]) => set草稿({ 看: 看到的, 表 });
   const 加 = () => {
     if (!日) return;
-    set草稿([...列.filter((x) => x.日 !== 日), { 日, 类型, 说明: 说明.trim().slice(0, 40) }].sort((a, b) => (a.日 < b.日 ? -1 : 1)));
+    改成([...列.filter((x) => x.日 !== 日), { 日, 类型, 说明: 说明.trim().slice(0, 40) }].sort((a, b) => (a.日 < b.日 ? -1 : 1)));
     set日(null);
     set说明("");
   };
   async function 存(): Promise<{ ok: boolean; error?: string }> {
     try {
-      const r = await 存公司自定日(列);
+      const r = await 存公司自定日(列, 看到的);
       if (!r.ok) return r;
       // 现状先换成交出去的这份（不等重读），途中又改了的草稿留着
       set现状((x) => x && { ...x, 列表: 列 });
-      set草稿((x) => (x === 草稿 ? null : x));
+      set草稿((x) => (x === 草稿 || !x ? null : { ...x, 看: 列 }));
       await 取();
       return { ok: true };
     } catch (出错) {
@@ -70,7 +72,7 @@ export default function HolidayCard({ 去业务配置改 = false }: { 去业务�
     >
       <p className="muted set-days-intro">
         法定节假日、调休已按国务院通知录好。公司自己另放假、另补班的日子在这里录：放假日整天不计时（开着「周末、节假日也接收」的人，按规则「周末白天计时」白天照常），补班日（含周末）照常计时。
-        超时自动转、合并申请 5 个工作日、离职交接 15 个工作日、线索验证超时都认这里。改动会留痕。
+        超时自动转、合并申请 5 个工作日、离职交接 15 个工作日、线索验证超时都认这里。改了马上生效，正在计时的线索也按新的算。改动会留痕。
       </p>
       {现状.缺表年.length > 0 && (
         <Alert
@@ -108,7 +110,7 @@ export default function HolidayCard({ 去业务配置改 = false }: { 去业务�
               <span className="set-days-d">{x.日} {星期(x.日)}</span>
               <b className="set-days-t">{x.类型}</b>
               <span className="muted set-days-n" title={x.说明}>{x.说明}</span>
-              {现状.能改 && <Button data-set-id="business.act.holidaycard2" size="small" type="text" onClick={() => set草稿(列.filter((y) => y.日 !== x.日))} aria-label={`删除 ${x.日}`}>删除</Button>}
+              {现状.能改 && <Button data-set-id="business.act.holidaycard2" size="small" type="text" onClick={() => 改成(列.filter((y) => y.日 !== x.日))} aria-label={`删除 ${x.日}`}>删除</Button>}
             </li>
           ))}
         </ul>

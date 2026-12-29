@@ -246,6 +246,17 @@ it("财务确认：服务端回「请选现金或后补」时直接弹选择框�
   } finally { await page.close(); }
 });
 
+it("回款卡：结算已确认时撤销框写明结算和提成不会跟着变；没确认不写（T-1572 乙）", async () => {
+  for (const 已确认 of [true, false]) {
+    const a = await open(1280, "pay", { ...回款卡(凭证({ 能撤销: true, 能确认: false, 能传: false })), 结算已确认: 已确认 });
+    try {
+      await a.page.getByTestId("pay-revoke").click();
+      const 框 = a.page.locator(".ant-modal").last(); await 框.waitFor();
+      expect(await 框.getByText("结算和提成不会跟着变").count()).toBe(已确认 ? 1 : 0);
+    } finally { await a.page.close(); }
+  }
+});
+
 it("回款卡：撤销确认只给能撤销的（系统管理员），原因必填；只能看的人没有任何按钮；关着（没有凭证数据）和以前一样", async () => {
   const a = await open(1280, "pay", 回款卡(凭证({ 能撤销: true, 能确认: false, 能传: false })));
   try {

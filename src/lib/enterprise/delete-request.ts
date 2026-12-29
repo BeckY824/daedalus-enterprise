@@ -40,6 +40,7 @@ import { 忘掉企业版范围 } from "./visibility";
 import { 处理页列们 } from "./delete-request-list";
 import { 公海名打码 } from "./phone-mask";
 import { notify } from "./notify";
+import { 客户被删通知 } from "./customer-deleted-notice";
 import { 本版有删除申请, 删除申请开着, 删除申请状态 as 状态, 删除申请页, 申请名, 申请名单, 随删作废, 通知申请作废, 种类叫法, type 作废行, type 删除种类 } from "./delete-request-core";
 import { 删除办结 } from "@/lib/enterprise/notice-settle";
 
@@ -337,6 +338,8 @@ export async function 同意删除申请(me: 人, org: 组织 | null, ids: reado
   if (成的.length) 忘掉企业版范围(); // 看得到的客户、项目名单跟着变
   await 删除办结();
   await 通知结果(成的, "同意", me.name ?? "");
+  const 删的客户 = new Map(成的.filter((x) => x.kind === "customer").map((x) => [x.targetId, x.byUserId])); // 申请人已有「同意」那条，只告诉别人（T-1604）
+  if (删的客户.size) await 客户被删通知({ id: me.id, name: me.name ?? "" }, [...删的客户.keys()], 现在, 删的客户);
   await 通知申请作废(作废的);
   return { ok: true, 成的: 成的.map((x) => ({ id: x.id, kind: x.kind as 删除种类, targetId: x.targetId, 名: 公海名打码(x.targetName, true) })), 没成的 };
 }

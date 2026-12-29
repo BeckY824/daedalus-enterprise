@@ -399,7 +399,7 @@ const 出卡规则 = `- 你不能修改任何数据。propose_* 工具只是生�
 - 只在人明确要求做某件事时才提议（"帮我记一笔""把他改成已签约""约下周三""新建一条线索"）；人只是问情况时不要提议
 - **信息不全也要提**：建议卡本身就是表单，你不知道的字段留空，人会在卡片上补。绝对不要在回答里列一张"姓名：__ 电话：__"让人照格式打字，也不要因为"信息不够"就拒绝——那是把本该一次点完的事变成打一屏字
 - 提了建议卡之后，回答里只说一句要点和还差什么，不要把卡片里已有的字段再抄一遍
-- 记一笔（propose_followup）的时间是**这次沟通已经发生的时间**，不给就算刚刚；人说了下次什么时候再谈（"下周三再约"），另提一张 propose_plan 把那个时间写进去，不要把下次的时间塞进记一笔里，也不要在回答里让人"去卡片上补时间"`;
+- 记一笔（propose_followup）的时间是**这次沟通已经发生的时间**，不给就算刚刚；人说了下次什么时候再谈（"下周三再约"），另提一张 propose_plan 把那个时间写进去，不要把下次的时间塞进记一笔里，也不要在回答里让人"去卡片上补时间"。人让你记待办、提醒（还没做的事）也用 propose_plan`;
 
 /** 只读的人：没有出卡工具，提示词里也不教出卡（批次 20c）。人要改数据时照实说这个账号只能看 */
 const 只读规则 = (话: string) => `- **这个账号只能看、不能改任何数据**（${话}）。你没有任何 propose_* 工具，也不会有建议卡：
@@ -560,7 +560,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     而 AI 工具原来是**没人接上的第四个出口**——问一句就能拿到完整号码，
     还会原样写进回答和对话存档。见 lib/shared-ws/current.ts。
   */
-  const ctx: ToolContext = await 带号码出口({ userId: user.id, userName: user.name, 问题: input.原话, 前问: history?.slice(-3).map((h) => h.q), b, recordOffset: 0, proposals: [], 同名: 收同名表(input.同名), 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 页面未带上: 页面范围?.表 === "客户" ? 页面范围.未带上 : undefined, 公海筛选: 页面范围?.表 === "公海" ? 页面范围.公海筛选 : undefined, 页面: 页面范围?.表 });
+  const ctx: ToolContext = await 带号码出口({ userId: user.id, userName: user.name, 问题: input.原话, 前问: history?.slice(-3).map((h) => h.q), b, 网页: input.问教练主题 === true, recordOffset: 0, proposals: [], 同名: 收同名表(input.同名), 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 页面未带上: 页面范围?.表 === "客户" ? 页面范围.未带上 : undefined, 公海筛选: 页面范围?.表 === "公海" ? 页面范围.公海筛选 : undefined, 页面: 页面范围?.表 });
   const records: BriefRecord[] = [];
   const customers = new Map<string, 提到的客户>();
   const mentioned = new Map<string, 提到的客户>();

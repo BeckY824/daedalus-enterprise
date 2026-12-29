@@ -11,8 +11,10 @@ import { 全进程上下文 } from "@/lib/process-als";
 
 type 卡记号 = { 用户id: string; key: string; 摘要: string; /** 原话段号（T-1431） */ 段号?: string };
 export const 卡写记号 = 全进程上下文<卡记号>("AI卡记号");
+/** 带卡记号 写之前在同一事务里先跑的核对，抛错就不写（plan-same-time.ts 用） */
+export const 写前核 = 全进程上下文<(tx: Prisma.TransactionClient) => Promise<void>>("AI卡写前核");
 /** 记录 = 写成的那条记录的 id（包 1 记号里叫「跟进」，读时认回来）；进程 = 记成的是项目进程；种类不带 = 沟通；额 = 回款记下时的币种和金额 */
-export type 写到 = { 记录: string; 客户: string; 项目?: string; 进程?: boolean; 种类?: "回款" | "项目" | "线索" | "计划" | "改档"; 额?: string; /** 建客户卡建出的主要联系人（T-1369）：回包丢了再点，凭它补传名片原图 */ 联系人?: string; /** 建客户卡：建好后还要走的分配（自动 / 公海 / 定时） */ 分配?: 待分 };
+export type 写到 = { 记录: string; 客户: string; 项目?: string; 进程?: boolean; 种类?: "回款" | "项目" | "线索" | "计划" | "改档"; 额?: string; /** 写成项目下一步的计划卡：方式和时刻（T-1578 认同一件用） */ 方式?: string; 刻?: string; /** 建客户卡建出的主要联系人（T-1369）：回包丢了再点，凭它补传名片原图 */ 联系人?: string; /** 建客户卡：建好后还要走的分配（自动 / 公海 / 定时） */ 分配?: 待分 };
 export type 待分 = { i: number; 名: string; 项目名: string; 业务线: string | null; 定时: { at: string; 接手人: string | null } | null; 方向?: 分配方向 };
 
 /** 这次建项目有没有要走的分配；没有（指定 / 自持 / 暂不分配）不带 */
@@ -32,10 +34,12 @@ export async function 记卡记号(tx: 记事务, 用户id: string, 到: 写到)
   await tx.entAiCardOnce.create({ data: { userId: 用户id, key: 记.key, result: JSON.stringify({ ...到, 摘要: 记.摘要, ...(记.段号 ? { 段号: 记.段号 } : {}) } satisfies 记下的卡), at: new Date() } });
 }
 
-/** 原来不开事务的单笔写：带卡号时包一个事务、和记号一起成；没带卡号照原样写 */
+/** 原来不开事务的单笔写：带卡号时包一个事务、和记号一起成；没带卡号照原样写。计划卡另在事务里先核同一时刻排过没有（T-1578） */
 export function 带卡记号<T>(用户id: string, 写: (db: Prisma.TransactionClient) => Promise<T>, 到: (行: T) => 写到): Promise<T> {
-  if (!卡写记号.getStore()) return 写(prisma);
+  const 核 = 写前核.getStore();
+  if (!卡写记号.getStore() && !核) return 写(prisma);
   return prisma.$transaction(async (tx) => {
+    await 核?.(tx);
     const 行 = await 写(tx);
     await 记卡记号(tx, 用户id, 到(行));
     return 行;
@@ -83,6 +87,17 @@ export async function 删本卡记号(userId: string, key: string): Promise<void
 
 /** 出卡时发一个随机编号，跟着这张卡走；重新出的卡是新号 */
 export const 发卡号 = <T extends object>(卡: T): T & { 卡号: string } => ({ ...卡, 卡号: randomUUID() });
+/** 正在确认的这张卡的编号：写进 ai_apply 留痕，重开对话时凭它认写成过（T-1559） */
+export const 本次卡号 = 全进程上下文<string>("AI本次卡号");
+export const 留痕带号 = (撤销?: object): { 卡号?: string; 撤?: string } => {
+  const 卡号 = 本次卡号.getStore();
+  return 卡号 ? { 卡号, ...(撤销 ? { 撤: 撤键(撤销) } : {}) } : {};
+};
+/** 撤销留痕和写入留痕靠它对上：有号的认号，有记录的认记录，改状态认「客户 + 哪一格 + 改成什么」 */
+export function 撤键(u: object): string {
+  const x = u as { 号?: string; id?: string; customerId?: string; field?: string; 改成?: string };
+  return x.号 ?? x.id ?? `${x.customerId}:${x.field}:${x.改成}`;
+}
 export const 认卡号 = (v: unknown): string | null => (typeof v === "string" && v && v.length <= 200 ? v : null);
 
 /** 同一进程里同一张卡的几次确认排成一队，后到的看得到先到的记号；跨进程靠唯一键 */

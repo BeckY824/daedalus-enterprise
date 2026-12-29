@@ -192,6 +192,7 @@ function PanelBody({ 类, x, 忙, 错, 确认, 退回, 办取消, 结算走, 结
                 {表}
               </>
             )}
+            {类 === "合同" && 详.提示?.map((h) => <p key={h} className="ftd-dr-over">{h}</p>)}
           </section>
         )}
       </div>

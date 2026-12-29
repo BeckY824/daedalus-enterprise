@@ -113,7 +113,7 @@ export async function 查余额提醒(now: number): Promise<"没开" | "没到�
     kind: "设置",
     title: "AI 账户余额低于提醒线，请尽快充值",
     body: "AI 账户余额已低于设置里填的提醒线，用完后首页 X³、AI 解析、客户背调等会停用。请给 AI 账户充值。提醒线在「设置 → AI 接入」里改。",
-    link: "/settings",
+    link: "/settings?tab=ai",
     key: `ai-balance-low:${新.低}`,
   });
   return "低";

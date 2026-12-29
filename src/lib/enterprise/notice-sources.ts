@@ -21,6 +21,8 @@ import { 能改后台设置, 只读角色, 是销售角色 } from "./permissions
 import { 无效交给, 实际待, type 待哪步 } from "@/lib/project/lead-verify";
 import { 卡点显示名 } from "@/lib/project/blocker-rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
+import { 告诉接手人退回的开票 } from "@/lib/project/finance-board/invoice-ask-taken";
+import { 交接客户名 } from "./handover-names"; import { 到卡, 点评落点, 沟通卡落点, 项目组落点, 验证落点 } from "@/lib/project/proof-card";
 import { 不跟着转的提醒, 同事在推的项目 } from "@/lib/carry-over-db";
 import { 快轮到提醒 } from "./assign-eta";
 import { 异议期天数, 异议链接 } from "./objection-core";
@@ -30,6 +32,7 @@ import { 号码型名打码, 引号里的号码型名 } from "@/lib/pool-phone-m
 import { 草稿保留天, 录音叫法 } from "./coach-rec"; import { 页面停用清理 } from "./coach-rec-keep-old";
 import { businessDayjs } from "@/lib/business-clock";
 import { 离职交接链接 } from "./offboard-notice-link";
+import { 待我接手链接 } from "./handover-link";
 import { 名单, 公海分给你文案, 公海分给你键头 } from "./notice-pool-assign";
 
 type 人 = { id: string; name: string };
@@ -455,7 +458,7 @@ export async function 验证待办通知(me: 人, projectId: string): Promise<vo
       title: 验证标题[步](p.name),
       body: `${me.name} 刚处理了这条线索${说明 ? `：${说明}` : "。"}`,
       // 复核、终判的人多半打不开销售的项目详情：去项目页顶上的「待复核的线索」
-      link: 销售步 ? `/projects/${p.id}` : "/projects",
+      link: 销售步 ? 到卡(p.id, 验证落点) : "/projects",
       key: `verify:${projectId}:${步}:${v.updatedAt.getTime()}`,
     }, (await prisma.user.findUnique({ where: { id: p.ownerId }, select: { id: true, name: true } })) ?? 没负责人找);
   });
@@ -492,7 +495,7 @@ export async function 入组申请通知(me: 人, projectId: string, 负责人: 
       kind: "项目邀请",
       title: `${me.name} 申请加入项目「${项目名}」的项目组`,
       body: "在项目页的项目组里或项目列表顶上点同意 / 拒绝；7 天没处理会自动作废。",
-      link: `/projects/${projectId}`,
+      link: 到卡(projectId, 项目组落点),
       key: `apply:${projectId}:${me.id}:${申请于}`, // 按这次申请的时刻去重：同一次不重发，作废后再申请是新的一次
     });
   });
@@ -537,6 +540,7 @@ export async function 转项目通知(me: 人, projectId: string): Promise<void>
       link: `/projects/${p.id}`,
       key: `owner:${p.id}:${p.ownerId}:${分钟()}`,
     });
+    await 告诉接手人退回的开票(p.ownerId, { 项目: [p.id] });
   });
 }
 
@@ -609,7 +613,7 @@ export type 交接事件 = "发起" | "已确认" | "已拒收" | "已撤回";
  */
 export type 离职确认说 = { 段: string; 跳过: string };
 
-export async function 交接通知(me: 人, handoverId: string, 事件: 交接事件, 留下?: readonly 留下的活[], 实转?: readonly string[], 离职实?: 离职确认说): Promise<void> {
+export async function 交接通知(me: 人, handoverId: string, 事件: 交接事件, 留下?: readonly 留下的活[], 实转?: readonly string[], 离职实?: 离职确认说, 拒因?: string): Promise<void> {
   await 验证待办跟人();
   await 稳("交接通知", async () => {
     const h = await 看全部(() => prisma.entHandover.findUnique({ where: { id: handoverId } }));
@@ -629,13 +633,13 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
     const 几位 = 客户 ? ` ${客户} 位客户` : "客户";
     const 从 = 名.get(h.fromUserId) ?? "";
     const 收 = 事件 === "发起" || 事件 === "已撤回" ? h.toUserId : h.byUserId;
-    const 客户名 = 事件 === "已确认" ? await 交接客户名(实转 ?? 读ids(h.customerIds)) : "";
+    const 客户名 = 事件 !== "发起" ? await 交接客户名(实转 ?? 读ids(h.customerIds)) : "";
     // F-078：转让 / 申请移交只 1 位客户时，发起通知标题带上客户名（多位仍只写个数；离职交接另有单条名）。
     // 链接仍到 /customers：接受前客户还在原负责人名下，接手人未必看得到详情（可能 404），不直达 /customers/<id>
     const 发起名 = 事件 === "发起" && h.kind === "转让" && 读ids(h.customerIds).length === 1 ? await 交接客户名(读ids(h.customerIds)) : "";
+    const 申请 = h.kind === "转让" && h.byUserId === h.fromUserId; // 负责人本人转自己的客户 = 申请移交（X-20，客户 11-09 回执 X4）：说「申请移交」，不说「交接」
+    const 直达 = 申请 && 事件 === "已拒收" && 读ids(h.customerIds).length === 1 ? await 看全部(() => prisma.customer.findFirst({ where: { id: 读ids(h.customerIds)[0], salesOwnerId: h.byUserId, pool: null }, select: { id: true } })) : null; // 只转一位、还归他：点进去就是那位（T-1544）
     const 一位没转 = 事件 === "已确认" && !!实转 && !实转.length && !离职实?.段;
-    // 负责人本人转自己的客户 = 申请移交（X-20，客户 11-09 回执 X4）：说「申请移交」，不说「交接」
-    const 申请 = h.kind === "转让" && h.byUserId === h.fromUserId;
     // 11-13 起看板发起的离职交接（way = 客户 / 项目 / 全部）：按交的是什么说，不只说几位客户
     const 新离职 = h.kind === "离职" && ["客户", "项目", "全部"].includes(h.way ?? "");
     const 离职发起段 = 新离职 ? 离职段(个数) || "名下剩下的" : "";
@@ -652,15 +656,15 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
       : 新离职 && 事件 === "已确认" && 离职实 ? (离职实.段
         ? `${me.name} 确认接手了 ${从} 名下的 ${离职实.段}${客户名}${离职实.跳过 ? `；另有 ${离职实.跳过}在交接期间已被处理，没转` : ""}`
         : `${me.name} 确认了交接，但这些在交接期间已退回公海、换了人或结束了，没有转到 ${me.name} 名下`)
-      : 新离职 && 事件 === "已拒收" ? `${me.name} 拒收了你发起的离职交接（${离职发起段}），数据留在 ${从} 名下`
+      : 新离职 && 事件 === "已拒收" ? `${me.name} 拒收了你发起的离职交接（${离职发起段}）${客户名}，数据留在 ${从} 名下`
       : 申请 && 事件 === "发起" ? `${me.name} 申请把${几位}${发起名 ? `${发起名} ` : ""}移交给你，等你确认`
-      : 申请 && 事件 === "已拒收" ? `${me.name} 拒绝了你的移交申请，客户仍在你名下`
-      : 申请 && 事件 === "已撤回" && me.id === h.byUserId ? `${me.name} 撤回了移交申请，不用确认了`
+      : 申请 && 事件 === "已拒收" ? `${me.name} 拒绝了你的移交申请${客户名}，${客户名 ? "" : "客户"}仍在你名下`
+      : 申请 && 事件 === "已撤回" && me.id === h.byUserId ? `${me.name} 撤回了移交申请，不用确认了${客户名}`
       : 事件 === "发起" ? (h.kind === "离职" ? `${从} 离职，${me.name} 把他的${几位}交接给你，等你确认` : `${me.name} 把${从 && 从 !== me.name ? ` ${从} 的` : ""}${几位}${发起名 ? `${发起名} ` : ""}交接给你，等你确认`)
       : 一位没转 ? `${me.name} 确认了交接，但客户在交接期间已换了人、进了公海或被删，没有转到 ${me.name} 名下`
       : 事件 === "已确认" ? `${me.name} 确认接手了${几位}${客户名}`
-      : 事件 === "已拒收" ? `${me.name} 拒收了你发起的交接，数据留在 ${从} 名下`
-      : `${me.name} 撤回了交给你的交接，不用确认了`;
+      : 事件 === "已拒收" ? `${me.name} 拒收了你发起的交接，数据留在 ${从} 名下${客户名}`
+      : `${me.name} 撤回了交给你的交接，不用确认了${客户名}`;
     const key = `handover:${h.id}:${事件}`;
     await notify([收].filter((id) => id !== me.id), {
       kind: "交接",
@@ -670,10 +674,10 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
           ? 新离职
             ? 接一句(单条名 ? "" : [离职客户名.length && `客户：${名单(离职客户名)}`, 离职项目名.length && `项目：${名单(离职项目名)}`].filter(Boolean).join("；"), "在客户页「等你确认的交接」里确认后才转到你名下；确认之前还在离职成员名下。")
             : 申请 ? "你确认后才转到你名下；不确认不生效，客户还在原负责人名下。" : "确认之前这些客户还在原负责人名下，确认后才转到你名下。"
-          : "",
+          : 放回原因(拒因) ?? "",
         留下?.length ? await 客户上还留着(留下.map((l) => ({ toUserId: h.toUserId, 留下: l }))) : null,
       ),
-      link: "/customers",
+      link: 直达 ? `/customers/${直达.id}` : 事件 === "发起" ? 待我接手链接 : "/customers",
       key,
     });
     if (事件 === "发起") return;
@@ -735,14 +739,6 @@ function 读ids(customerIds: string): string[] {
   }
 }
 
-/** 交接里的客户名，最多列 3 个：「：甲、乙、丙 等 5 位」；查不到就空 */
-async function 交接客户名(ids: readonly string[]): Promise<string> {
-  if (!ids.length) return "";
-  const 名们 = (await 看全部(() => prisma.customer.findMany({ where: { id: { in: ids.slice(0, 3) } }, select: 带池 }))).map((c) => 叫客(c));
-  if (!名们.length) return "";
-  return `：${名们.join("、")}${ids.length > 名们.length ? ` 等 ${ids.length} 位` : ""}`;
-}
-
 /** 占位账号（公海客户挂的「无负责人」）和停用的人不是真接手人，不发提醒 */
 async function 收得到分配(toUserId: string): Promise<boolean> {
   const u = await 看全部(() => prisma.user.findUnique({ where: { id: toUserId }, select: { active: true, email: true } }));
@@ -773,6 +769,7 @@ export async function 分给你通知(谁点的: 人, toUserId: string, customer
       key: `owner-assign:${[...ids].sort().join(",").slice(0, 400)}:${toUserId}:${分钟()}`,
     }, ids.length);
   });
+  await 告诉接手人退回的开票(toUserId, { 客户: customerIds }); // 转给自己的也要知道有申请等重提
 }
 
 /**
@@ -1065,7 +1062,7 @@ export async function 主题通知(me: 人, 事件: 主题事件, t: { id: strin
       kind: "主题",
       title: `${me.name} 在项目「${t.项目名}」${话}「${t.title}」`,
       body: "到项目详情「沟通记录」卡顶上看",
-      link: `/projects/${t.projectId}`,
+      link: 到卡(t.projectId, 点评落点),
       key: `coach-topic:${t.id}:${事件}${回复id ? `:${回复id}` : ""}`,
     });
   });
@@ -1085,7 +1082,7 @@ export async function 录音没整理成通知(authorId: string, r: { id: string
       kind: "录音",
       title: `你在项目「${p?.name ?? "（项目不在了）"}」交的${录音叫法(r)}没整理成`,
       body: `${话.slice(0, 120)}。${r.purpose === "沟通" ? `到「新建沟通」里打开这条草稿${话.endsWith("请看着文字自己写") ? "" : "，可以重试，也可以自己写"}` : "到项目详情「沟通记录」卡顶上的录音草稿里点「重试整理」，或者删掉重新传"}`,
-      link: `/projects/${r.projectId}`,
+      link: 到卡(r.projectId, 沟通卡落点),
       key: `coach-rec-fail:${r.id}:${分钟()}`,
     });
   });
@@ -1158,7 +1155,7 @@ export async function 录音转写超量通知(秒: number, 月: string): Promis
       kind: "录音",
       title: `这个月录音转写已经 ${Math.floor(秒 / 3600)} 小时，超过 200 小时`,
       body: "看看是不是正常在用；不对劲的话到设置 → AI 接入 →「语音转文字」先关掉开关，再查审计里的「录音转写」",
-      link: "/settings",
+      link: "/settings?tab=ai",
       key: `coach-rec-asr-hours:${月}`,
     });
   });

@@ -375,7 +375,7 @@ export type 每人一份 = { userId: string; 比例: number; 金额: number | nu
 export const 提成负责人 = (ownerId: string, c: { fixedAt: Date | null; fixedOwnerId: string | null } | null | undefined): string => (c?.fixedAt && c.fixedOwnerId) || ownerId;
 
 /**
- * 合计按比例分到人：组员各拿自己那份（两位小数），剩下的（含零头）都归组长。
+ * 合计按比例分到人：组员各拿自己那份（两位小数），剩下的（含零头）都归组长；组员四舍五入多出的几分从金额大的开始扣回，组长不出负数（T-1520）。
  * 只算还在组里（JOINED）的人：退组、没同意的那份回到组长。合计 null（底价没填）时金额都是 null
  */
 export function 分到每人(合计: number | null, 组长: string, 分: { userId: string; percent: number }[], 在组: ReadonlySet<string>): 每人一份[] {
@@ -383,6 +383,15 @@ export function 分到每人(合计: number | null, 组长: string, 分: { userI
   const 他们 = 组员.map((s) => ({ userId: s.userId, 比例: s.percent, 金额: 合计 == null ? null : 两位((合计 * s.percent) / 100), 组长: false }));
   const 剩比例 = 两位(100 - 组员.reduce((a, s) => a + Math.round(s.percent * 100), 0) / 100);
   const 剩金额 = 合计 == null ? null : 两位(合计 - 他们.reduce((a, s) => a + (s.金额 ?? 0), 0));
+  if (合计 != null && 合计 >= 0 && 剩金额! < 0) {
+    let 欠 = -剩金额!; // 只有几分钱时最大那份不够扣，按金额从大到小接着扣
+    for (const s of [...他们].sort((a, b) => b.金额! - a.金额!)) {
+      const 扣 = Math.min(欠, s.金额!);
+      s.金额 = 两位(s.金额! - 扣);
+      欠 = 两位(欠 - 扣);
+    }
+    return [{ userId: 组长, 比例: Math.max(0, 剩比例), 金额: 0, 组长: true }, ...他们];
+  }
   return [{ userId: 组长, 比例: Math.max(0, 剩比例), 金额: 剩金额, 组长: true }, ...他们];
 }
 
@@ -409,7 +418,7 @@ export function 固定提成币种(c: { fixedMode: string | null; fixedCurrency:
 }
 
 /** 项目详情上的提成卡（服务端算好给界面；没开企业版、看不了的人拿到 null） */
-export type 提成卡 = {
+export type 提成卡 = { /** 底价和结算币种不同、结算还没确认：先不出预估，卡上写这句（T-1520） */ 等确认?: string;
   /** 还有多少没到账（T-1398）：load.ts 读了挂上来；没有 = 不出这行 */
   未到账?: 未到账 | null;
   币种: string;
@@ -420,6 +429,8 @@ export type 提成卡 = {
   /** 成交金额从哪来（结算 / 合同 / 预计）；只在「财务管理」开着时给，关着不带 */
   成交来源?: "结算" | "合同" | "预计";
   项目底价: number | null;
+  /** 底价记的币种和 币种 不一样时才带（老数据、换过结算币种）：只看的那一格按它写，别把美元底价写成 ¥（T-1620） */
+  底价币?: string;
   /** 现在设置里的比例（预估按它算）：按负责人业务线取的那一套；隐底价时不给（配合合计、成交金额能反推底价） */
   比例: 有效比例 | null;
   /** 用的哪一套（单设了的话，没设的那项按这一套） */

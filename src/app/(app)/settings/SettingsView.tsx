@@ -289,7 +289,7 @@ export default function SettingsView({
     ...(仅回收暂停栏 ? [{ key: "quota", label: "线索分配", children: <LeadAssignCard rows={[]} 回收上限={仅回收暂停栏.回收上限 ?? null} 仅回收暂停={仅回收暂停栏.暂停们} 规则没限额={没限额} /> }] : []),
     ...(线索分配栏 ? [{ key: "assign", label: "线索分配", children: <LeadAssignCard rows={线索分配栏.行} 表外暂停们={线索分配栏.表外暂停们} 不限额={线索分配栏.不限额} 回收上限={线索分配栏.回收上限} 只拨暂停 /> }] : []),
     // 两个导入段合一（2-19）
-    ...(导入记录 || 企业版导入 ? [{ key: "imports", label: "导入", children: <>{企业版导入 && <><h3 className="set-sub-h">导入新数据、同步与切换</h3><EnterpriseImportTab /></>}{导入记录 && <><h3 className="set-sub-h">历次导入记录</h3><ImportsTab /></>}</> }] : []),
+    ...(导入记录 || 企业版导入 ? [{ key: "imports", label: "导入", children: <>{企业版导入 && <><h3 className="set-sub-h">导入新数据、同步与切换</h3><EnterpriseImportTab /></>}{导入记录 && <><h3 className="set-sub-h">{企业版导入 ? "从客户列表导入的记录" : "历次导入记录"}</h3><ImportsTab 上面还有={企业版导入} /></>}</> }] : []),
     ...(回收站 ? [{ key: "trash", label: "回收站", children: <TrashTab /> }] : []),
     ...(导出记录 ? [{ key: "exports", label: "导出记录", children: <AuditTab logs={导出记录} 导出 /> }] : []),
     ...(合并台账 ? [{ key: "merges", label: "合并台账", children: <MergeLedgerTab 查={合并台账.查} 导出={合并台账.导出} /> }] : []),

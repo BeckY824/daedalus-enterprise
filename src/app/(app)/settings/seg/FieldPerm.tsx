@@ -32,7 +32,7 @@ export default function FieldPermCard({ ctx }: { ctx: OrgCtx }) {
   };
   // 存成了：交出去的就是新底；途中又改了的草稿改挂到新底上，仍算没保存
   const 存草 = async () => {
-    const r = await 存("字段权限", () => 设字段权限(表));
+    const r = await 存("字段权限", () => 设字段权限(表, 底));
     if (r.ok) {
       记存(表);
       set草稿((x) => (x && x.表 !== 表 ? { ...x, 基于: JSON.stringify(表) } : null));

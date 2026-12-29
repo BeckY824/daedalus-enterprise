@@ -8,6 +8,8 @@ import { 看别人时收 } from "@/components/ViewAsContext";
 import { useEffect, useRef, useState } from "react";
 import { useBusyRefresh, useCloseWhenFresh } from "@/lib/busy-refresh";
 import { 展开并滚 } from "@/lib/flash";
+import { useLinkFocus, 指着 } from "@/lib/link-focus";
+import { 付款阶段落点 } from "@/lib/project/proof-card";
 import { Button, Card, Checkbox, ConfigProvider, Input, InputNumber, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -176,6 +178,7 @@ function Alloc表({ 款, 数据, 关 }: { 款: 付款阶段卡数据["回款"][n
 }
 
 function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶段卡数据 }) {
+  useLinkFocus(付款阶段落点, projectId, (u) => 指着(u, 付款阶段落点)); // 「付款阶段没调好」的消息点进来
   const [编, set编] = useState(false);
   // 打开时的那笔、那份可退另存一份：被拒后照样刷新，数里没了框和原话也不能跟着没
   const [冲, set冲] = useState<付款阶段卡数据["回款"][number] | null>(null);
@@ -201,7 +204,7 @@ function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶
   const 段名 = (id: string) => 段们.find((s) => s.id === id)?.name ?? "—";
   const 回款行 = 冲 && !数据.回款.some((r) => r.id === 冲.id) ? [...数据.回款, 冲] : 数据.回款;
   return (
-    <Card size="small" title="付款阶段" className="stg-card" data-testid="stage-card"
+    <Card id={付款阶段落点} size="small" title="付款阶段" className="stg-card" data-testid="stage-card"
       extra={数据.能改 && !编 && 段们.length > 0 && <Button type="link" size="small" onClick={() => set编(true)}>编辑</Button>}>
       {数据.旧开票 && <div className="stg-line muted" data-testid="stage-old-invoice">旧登记：已开票 {金额(数据.旧开票.金额, 数据.旧开票.币种)}，没有发票明细</div>}
       <div ref={卡}>{带话 && <div role="status">{带话}</div>}</div>

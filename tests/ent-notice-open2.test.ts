@@ -103,11 +103,11 @@ describe("线索验证销售那一步的通知", () => {
     const { 市员, 乙, id } = await 验证造数();
     await prisma.entLeadVerify.upsert({ where: { projectId: id }, create: { projectId: id, pending: "销售终验" }, update: { pending: "销售终验" } });
     await 验证待办通知(市员, id);
-    expect(await 核(乙.id, "", `/projects/${id}`, 乙)).toBe(true);
+    expect(await 核(乙.id, "", `/projects/${id}?card=lead-verify#lead-verify`, 乙)).toBe(true);
     await prisma.entNotice.deleteMany({});
     await prisma.project.update({ where: { id }, data: { pooledAt: 起 } });
     await 验证待办通知(市员, id);
-    expect(await 核(乙.id, "", `/projects/${id}`, 乙)).toBe(false);
+    expect(await 核(乙.id, "", `/projects/${id}?card=lead-verify#lead-verify`, 乙)).toBe(false);
   });
 });
 

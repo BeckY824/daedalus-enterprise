@@ -230,8 +230,9 @@ describe("通知与请财务填", () => {
     const n = await 通知(销售.id, "price-done:");
     expect(n).toHaveLength(2);
     expect(n[0].title).toContain("参考底价填好了，可以往下走");
+    expect(n[1].title).toContain("参考底价改了，请重新看一眼");
     expect(n.map((x) => x.title + x.body).join()).not.toMatch(/100000|90000/);
-    expect(n[0].link).toBe(`/projects/${项目id}`);
+    expect(n[0].link).toBe(`/projects/${项目id}?card=project-price#project-price`);
   });
   it("已结束的单填价后不通知负责人「可以往下走」", async () => {
     await 开(true); await 敲定();

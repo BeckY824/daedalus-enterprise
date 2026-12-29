@@ -242,7 +242,7 @@ describe("待判定（E-566 第三态）", () => {
     expect(r, JSON.stringify(r)).toMatchObject({ ok: true, 变了: true });
     const 们 = await 提醒();
     expect(们.map((n) => n.userId)).toEqual([财.id]);
-    expect(们[0]).toMatchObject({ link: `/projects/${id}`, readAt: null });
+    expect(们[0]).toMatchObject({ link: `/projects/${id}?card=project-commission-fold#project-commission-fold`, readAt: null });
     expect(await 提成(id)).toBeNull();
   });
 
@@ -351,7 +351,7 @@ describe("待判定（E-566 第三态）", () => {
   const 结清收件人 = async () => {
     const id = await 待判定订单("尾款结算");
     await 结清(id);
-    const 收 = (await 提醒()).filter((n) => n.link === `/projects/${id}`).map((n) => n.userId).sort();
+    const 收 = (await 提醒()).filter((n) => n.link === `/projects/${id}?card=project-commission-fold#project-commission-fold`).map((n) => n.userId).sort();
     for (const u of await prisma.user.findMany({ where: { id: { in: 收 } } })) {
       const who = { id: u.id, name: u.name, email: u.email, role: u.role, title: "", avatar: null };
       expect((await 以(who, () => 项目页去向(who, id))).种, u.name).not.toBe("无");

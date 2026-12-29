@@ -68,6 +68,37 @@ describe("propose_followup：AI 没给类型", () => {
   });
 });
 
+describe("T-1553：待办不记成已完成的沟通；计划没给方式按习惯填", () => {
+  const 调 = async (名: string, args: Record<string, unknown>, 补: Record<string, unknown> = { 网页: true }) => {
+    const { TOOL_MAP } = await import("@/lib/agent/tools");
+    const { getBusiness } = await import("@/lib/business");
+    const ctx = { userId: "tester-id", userName: "测试员", b: await getBusiness(), recordOffset: 0, proposals: [] as Proposal[], 号: <T,>(p: T) => p, ...补 };
+    return { r: await TOOL_MAP.get(名)!.run({ id: 客户, reason: "r", ...args }, ctx as never), 卡们: ctx.proposals };
+  };
+  it("跟进任务 / 跟进提醒 / 编码：不出沟通卡，叫模型改用排计划", async () => {
+    for (const type of ["跟进任务", "跟进提醒", "TASK", "remind"]) {
+      const { r, 卡们 } = await 调("propose_followup", { type, content: "待办：寄样品" });
+      expect(卡们, type).toEqual([]);
+      expect(JSON.stringify(r.data)).toContain("propose_plan");
+    }
+  });
+  it("同一批已有一张沟通卡，再记待办也叫改用排计划，不说「已经提过了」", async () => {
+    const 已有 = [await 出卡({ type: "电话沟通" })];
+    const { r } = await 调("propose_followup", { type: "跟进任务", content: "待办：寄样品" }, { 网页: true, proposals: 已有 });
+    expect(JSON.stringify(r.data)).toContain("propose_plan");
+  });
+  it("飞书代人跑的：没说方式不填习惯，照旧由飞书那边记「其他方式」", async () => {
+    await 记几条("tester-id", "WECHAT", null, 3);
+    expect((await 调("propose_plan", { subject: "寄样品" }, {})).卡们[0]).toMatchObject({ method: "" });
+  });
+  it("待办排成计划：没说日子时间空着；方式按习惯；AI 给了方式用 AI 的；没有记录照旧空着", async () => {
+    expect((await 调("propose_plan", { subject: "寄样品" })).卡们).toEqual([expect.objectContaining({ kind: "add_plan", subject: "寄样品", plannedAt: "", method: "" })]);
+    await 记几条("tester-id", "WECHAT", null, 3);
+    expect((await 调("propose_plan", { subject: "寄样品" })).卡们[0]).toMatchObject({ method: "微信沟通" });
+    expect((await 调("propose_plan", { subject: "寄样品", method: "上门拜访" })).卡们[0]).toMatchObject({ method: "上门拜访" });
+  });
+});
+
 describe("buildProposal：方式和类型对得上才留", () => {
   const b = { sources: [], fields: {}, grades: [] } as unknown as Parameters<typeof buildProposal>[4];
   it("对得上留，对不上（人在卡上换了类型）丢掉", () => {

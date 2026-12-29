@@ -19,6 +19,9 @@ describe("操作记录明细显示层（11-29）", () => {
     expect(t).toBe("字段：备注，原值：旧，新值：新");
     expect(t).not.toMatch(/[{}[\]"]/);
   });
+  it("AI 建议卡的内部编号不显示；对象、理由照旧", () => {
+    expect(明细文字(JSON.stringify({ 对象: "编造公司甲", 理由: "重复建档", 卡: "delete_customer-0-abc" }))).toBe("对象：编造公司甲\n理由：重复建档");
+  });
   it("空对象显示「—」；空 / 非法 JSON 不崩，原文照旧", () => {
     expect(明细文字("{}")).toBe("—");
     expect(明细文字(null)).toBe("");
@@ -61,5 +64,8 @@ describe("操作记录明细显示层（11-29）", () => {
     expect(t).not.toMatch(/true|false/);
     expect(t).not.toMatch(/c[a-z0-9]{20,}/);
     expect(t.length).toBeLessThan(500);
+  });
+  it("X³ 卡认写没写成用的几格不显示（T-1559）", () => {
+    expect(明细文字(JSON.stringify({ 对象: "编造客户", 卡号: "u-1", 撤: "客:followStatus:X", 删除只是申请: true }))).toBe("对象：编造客户");
   });
 });

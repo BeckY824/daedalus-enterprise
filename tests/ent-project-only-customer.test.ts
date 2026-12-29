@@ -54,6 +54,7 @@ import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
 import CustomersPage from "@/app/(app)/customers/page";
 import { 读受限客户详情, type 受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
 import { 北京日期 } from "./helpers/beijing-date";
+import { 非上级不能转让话 } from "@/lib/enterprise/permissions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人, 销售管理: 人, 虚线管理: 人, 甲: 人, 乙: 人, 丙: 人;
@@ -261,6 +262,16 @@ describe("saveContact 守卫（提交 2）", () => {
     expect(旧.createdById).toBe(乙.id);
     const r = await 以(乙, () => 改仅项目联系人Action(人id, { name: "乙再改", 版本: 旧.updatedAt.toISOString() }));
     expect(r.ok).toBe(true);
+  });
+});
+
+describe("受限详情的客户转让（T-1102）", () => {
+  it("同组销售名下只有项目：带灰着的原因；切视图看他时不带", async () => {
+    const c = await 客户(甲.id);
+    await 项目(c, 乙.id);
+    const 读 = (me: 人 & { 视图由?: string }) => 以(me, () => 读受限客户详情(me as never, c, null));
+    expect((await 读(乙))!.转让灰).toBe(非上级不能转让话);
+    expect((await 读({ ...乙, 视图由: 总管.id }))!.转让灰).toBeNull();
   });
 });
 

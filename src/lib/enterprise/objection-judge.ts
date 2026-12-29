@@ -50,6 +50,7 @@ import { 记合并异议留痕 } from "./objection";
 import { 客户状态自动 } from "./cust-status-auto-db";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { 事of, 合并异议类, 对象叫, 异议因撤回终止, 异议链接, 撤合并结案记号 } from "./objection-core";
+import { 收回接手退回开票 } from "@/lib/project/finance-board/invoice-ask-taken";
 import { 异议办结 } from "@/lib/enterprise/notice-settle";
 import {
   异议待裁定, 异议已撤销, 异议维持, 异议撤回, 异议待手工退回, 异议已退回, 裁定说明上限, 不能自动退话, 算不能自动退, 能裁定, 台账条数上限, type 不能自动退类, type 裁定人结果,
@@ -456,7 +457,7 @@ export async function 裁定(me: { id: string; name: string; role?: string }, id
   if (盒.合并) {
     // 合并类自动撤回：被并走的原负责人（异议人）收「已撤回合并」那条（发撤回通知），再加裁定结果；发起人、留下负责人也知会
     await 存沟通后重算三态(盒.合并.客户, 现在).catch((e) => console.warn("[异议裁定撤回合并] 三态没重算上：", e instanceof Error ? e.message : e));
-    await 发撤回通知(只留终止通知(盒.合并.通知));
+    await 发撤回通知(去掉异议这组(盒.合并.通知, 行));
     await 通知退回完(行, me.name, 话, "自动");
     return { ok: true, 结果: "撤回", 说: `已裁定：撤回，这次合并已撤回，「${行.targetName}」回到${异议人}名下，并通知各方` };
   }
@@ -494,6 +495,7 @@ async function 通知退回完(行: EntTransferObjection, 谁: string, 说明: s
   await 异议通知(行, [行.objectorUserId], { kind: "异议", title: `你对${话of(行)}的${事}异议已裁定：撤回，已退回给你`, body, link: 链, key: `objection-done:${行.id}:objector${方式 === "手工" ? ":hand" : ""}` });
   await 异议通知(行, [行.operatorUserId], { kind: "异议", title: `${异议人}对${话of(行)}的${事}异议已撤回，${头}`, body, link: 链, key: `objection-done:${行.id}:operator${方式 === "手工" ? ":hand" : ""}` });
   await 异议通知(行, [行.toOwnerId], { kind: "异议", title: `${头}，不再归你`, body, link: 链, key: `objection-done:${行.id}:taker${方式 === "手工" ? ":hand" : ""}` });
+  await 收回接手退回开票(行.toOwnerId);
   if (c?.salesOwnerId && ![行.objectorUserId, 行.operatorUserId, 行.toOwnerId].includes(c.salesOwnerId)) await 异议通知(行, [c.salesOwnerId], { kind: "异议", title: `${头}（你是这位客户的负责人）`, body, link: 链, key: `objection-done:${行.id}:owner${方式 === "手工" ? ":hand" : ""}` });
 }
 
@@ -556,15 +558,15 @@ async function 手工退回合并(me: { id: string; name: string; role?: string 
     throw e;
   }
   if (盒.客户) await 存沟通后重算三态(盒.客户, 现在).catch((err) => console.warn("[异议手工退回合并] 三态没重算上：", err instanceof Error ? err.message : err));
-  await 发撤回通知(只留终止通知(盒.通知));
+  await 发撤回通知(去掉异议这组(盒.通知, 行));
   const 手工摘要 = `${事of(行.kind)}异议：${话of(行)}由${me.name}手工退回${(await 名们of([行.objectorUserId])).get(行.objectorUserId) ?? ""}：${话}`;
   await 记合并异议留痕(me, 行, "objection-judge", 手工摘要, { 异议: 行.id, 对象: 行.targetKey, 手工退回说明: 话, 时间: 现在.toISOString(), 合并单: 行.mergeId });
   await 通知退回完({ ...行, status: 异议已退回 }, me.name, 话, "手工");
   return { ok: true };
 }
 
-/** 合并类异议的撤回通知：异议人那条由合并异议自己的一组发（通知合并撤回完），这里只留「同一张合并单下别的异议因撤回终止」的通知 */
-const 只留终止通知 = (n: 撤回通知要 | null): 撤回通知要 | null => (n?.终止?.length ? { ...n, 原负责人: "" } : null);
+/** 合并类异议的撤回通知：异议人、留下负责人那两条由合并异议自己的一组发（通知合并撤回完），这里只发「收过已并入的」知会和「同一张合并单下别的异议因撤回终止」 */
+const 去掉异议这组 = (n: 撤回通知要 | null, 行: EntTransferObjection): 撤回通知要 | null => n && { ...n, 原负责人: "", 不发: [行.objectorUserId, 行.toOwnerId] };
 
 /** 系统管理员手工退回做完：写留痕、状态变「已退回」、通知各方。手工退回本身在别处做（改项目负责人 / 转让客户），这里只记「做完了」 */
 export async function 标记已手工退回(me: { id: string; name: string; role?: string }, id: unknown, 说明: unknown, 现在: Date = new Date()): Promise<{ ok: true } | { ok: false; error: string }> {

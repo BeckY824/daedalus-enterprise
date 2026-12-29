@@ -65,6 +65,16 @@ describe("读操作日志 / 读必填拦截记录", () => {
     await 记拦截("销管", "销管项目"); await 记拦截("下属", "下属项目"); await 记拦截("别组", "别组项目");
   });
 
+  it("客户在公海：必填拦截记录里号码样的项目名打码，不在公海照写（T-1602）", async () => {
+    await 记拦截("下属", "13900001234");
+    const 名 = async () => (await 读必填拦截记录({ 全部: true } as never)).map((r) => r.项目);
+    expect(await 名()).toContain("13900001234");
+    const p = await prisma.project.findFirstOrThrow({ where: { name: "13900001234" } });
+    await prisma.customerPool.create({ data: { customerId: p.customerId } });
+    const 后 = await 名();
+    expect(后.some((x) => x.includes("13900001234"))).toBe(false);
+    expect(后).toContain("下属项目");
+  });
   it("销管：只有自己和下属的日志；别组的、总管理的看不到", async () => {
     const 范围 = 日志范围of({ id: "销管" }, org, false);
     expect((await 读操作日志(范围)).map((l) => l.summary).sort()).toEqual(["下属的", "销管自己的"]);

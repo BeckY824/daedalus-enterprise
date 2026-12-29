@@ -14,7 +14,7 @@ describe("客户页交接条：始终同一棵树", () => {
     expect(page).not.toMatch(/<>\s*<HandoverPending/);
   });
   it("交接条从插槽传进 CustomersView，没交接时给空数组（组件自己不画）", () => {
-    expect(page).toContain("交接条={企 ? <HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []}");
+    expect(page).toContain("交接条={企 ? <><DeniedNote 话={新建拦 ?? 导入拦} /><HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []}");
   });
   it("CustomersView 在页头之前画 交接条；HandoverPending 里没有东西时 return null", () => {
     expect(view).toMatch(/\{交接条\}\s*<PageHead/);

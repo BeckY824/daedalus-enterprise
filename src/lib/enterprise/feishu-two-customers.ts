@@ -25,10 +25,23 @@ export function 提到几位(卡们: Proposal[]): boolean {
 }
 
 /** 存进草稿用：只有两位时才留原卡（之后换人还能按原卡重分） */
-export const 分客 = (卡们: Proposal[], 分原?: Proposal[]): { 分客?: Proposal[]; 分过?: true } => {
+export const 分客 = (卡们: Proposal[], 分原?: Proposal[], 多客?: true): { 分客?: Proposal[]; 分过?: true; 多客?: true } => {
   const 原 = 分原 ?? 卡们;
-  return 提到几位(原) ? { 分客: 记客户卡(原), ...(分原 ? { 分过: true as const } : {}) } : {};
+  return 提到几位(原) ? { 分客: 记客户卡(原), ...(分原 ? { 分过: true as const } : {}) } : 多客 ? { 多客 } : {};
 };
+
+/** T-1540：处理出错重落草稿时，行上已存的两位记号带着走；这一次已经分好的（带）优先。令号、旧卡片态不带 */
+export async function 带上两位(入站id: string, 草: string, 带?: object): Promise<string> {
+  let 旧: Record<string, unknown> = {};
+  try {
+    const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
+    const d = JSON.parse(行?.draftJson ?? "{}") as Record<string, unknown>;
+    旧 = Object.fromEntries(["分客", "分过", "多客"].filter((k) => d[k] !== undefined).map((k) => [k, d[k]]));
+  } catch {
+    // 读不到就只用这一次的：不能因为这一步让草稿落不下去
+  }
+  return JSON.stringify({ ...JSON.parse(草), ...旧, ...带 });
+}
 
 function 读原卡(draftJson: string | null | undefined): 卡[] {
   try {
@@ -39,13 +52,19 @@ function 读原卡(draftJson: string | null | undefined): 卡[] {
   }
 }
 
-const 分过 = (draftJson: string | null | undefined) => {
+/** T-1537：原文里认出两位及以上客户（分客 只在这时存；定的客户不在其中时只存 多客）。整段原文不能挂到其中一位名下 */
+export const 原文有别人 = (draftJson: string | null | undefined): boolean => 读原卡(draftJson).length > 0 || 有记号(draftJson, "多客");
+/** 原样带着整段话的文字文件（和 feishu-extract 当文字读的那几种一致） */
+export const 是文字文件 = (名字: string): boolean => /\.(txt|log|csv|md|text)$/i.test(名字.trim());
+
+function 有记号(draftJson: string | null | undefined, 键: "分过" | "多客"): boolean {
   try {
-    return (JSON.parse(draftJson ?? "{}") as { 分过?: unknown }).分过 === true;
+    return (JSON.parse(draftJson ?? "{}") as Record<string, unknown>)[键] === true;
   } catch {
     return false;
   }
-};
+}
+const 分过 = (draftJson: string | null | undefined) => 有记号(draftJson, "分过");
 
 /**
  * 补拟待办给模型的料。undefined = 没有另一位，照旧用整段原文；
@@ -88,12 +107,14 @@ function 合同家(卡们: Proposal[]): Proposal[] {
 /**
  * 系统按昵称定了客户的：归位会把每张卡都改到定客户名下，所以归位之前先分。
  * 分得开时带回 分原（归位前的原卡，存进草稿，换人时按它重分）。
+ * 定的客户不在提到的几位里：卡照旧归到 TA 名下，只带回 多客，让整段原文不挂（T-1537）。
  */
-export function 归位分开<T extends { 卡们: Proposal[] }>(出原: T, 定: { id: string; 名: string }, 归位: (卡们: Proposal[]) => Proposal[]): T & { 分原?: Proposal[] } {
+export function 归位分开<T extends { 卡们: Proposal[] }>(出原: T, 定: { id: string; 名: string }, 归位: (卡们: Proposal[]) => Proposal[]): T & { 分原?: Proposal[]; 多客?: true } {
   const 原 = 记客户卡(出原.卡们);
   const 选 = { id: 定.id, name: 定.名 };
-  const 分 = 提到几位(原) ? 按选定分(JSON.stringify({ 分客: 原 }), 选) : null;
-  if (!分?.另一位 || !分.跟进) return { ...出原, 卡们: 归位(合同家(出原.卡们)) };
+  const 多 = 提到几位(原);
+  const 分 = 多 ? 按选定分(JSON.stringify({ 分客: 原 }), 选) : null;
+  if (!分?.另一位 || !分.跟进) return { ...出原, 卡们: 归位(合同家(出原.卡们)), ...(多 ? { 多客: true as const } : {}) };
   const 余 = (出原.卡们 as 卡[]).filter((c) => c.kind !== "add_followup" && !(c.kind === "add_plan" && 是别人(c, 选)));
   return { ...出原, 卡们: 归位([分.跟进, ...余]), 分原: 原 };
 }

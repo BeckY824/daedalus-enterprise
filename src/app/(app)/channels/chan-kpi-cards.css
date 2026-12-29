@@ -57,3 +57,5 @@
 @media (max-width: 767px) {
   .page-head:has(+ .chan-list) > :first-child { flex-basis: 100%; }
 }
+/* 手机上一格放不下两个币种的大数字（末尾会被截成省略号）：窄一档 */
+@media (max-width: 767px) { :root:root:root:root .chan-dash .chan-dash-nums .chan-dash-kv-tip { font-size: var(--fs-title); } }

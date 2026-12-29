@@ -2,7 +2,8 @@
 
 import { CheckOutlined, DownOutlined, UpOutlined, CloseOutlined } from "@/components/icons";
 import { useViewAs } from "@/components/ViewAsContext";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { 滚到并闪 } from "@/lib/flash";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { 连着才刷新 } from "@/lib/refresh-online";
@@ -16,6 +17,7 @@ import { 待交接说, type 待交接口径 } from "@/lib/enterprise/handover-co
 import { 确认交接, 撤回交接, 拒收交接, 改接手人, type 交接行, type 接手名单 } from "./handover-actions";
 
 const 线撤框 = dynamic(() => import("./HandoverLineWithdrawDialog"));
+const 拒收框 = dynamic(() => import("./HandoverRejectDialog"));
 
 /**
  * 企业版「交接中」（D10）：客户页顶上列出等我确认的交接、我发起还没被确认的。
@@ -24,7 +26,9 @@ const 线撤框 = dynamic(() => import("./HandoverLineWithdrawDialog"));
  * 发起人、总管理在「我发起的」里能撤回、改接手人。
  * 没有待确认的交接 = 什么都不显示（不是企业版的页面根本不放这个组件）
  */
-export default function HandoverPending({ 等我确认, 我发起的, 候选 = [], 暂停话们, 我, 待交接概况, 取候选 }: {
+export default function HandoverPending({ 等我确认, 我发起的, 候选 = [], 暂停话们, 我, 待交接概况, 取候选, 直达 }: {
+  /** 从「要我确认」的消息点进来（地址带 handover=1）：有等我确认的就展开、滚到眼前；用过就从地址里去掉 */
+  直达?: boolean;
   /** 和页头角标、离职交接页同一份口径（lib/enterprise/handover-count.ts）；没有待交接客户（接手人、普通销售）就不给，横幅照旧只写这几笔涉及几位 */
   待交接概况?: 待交接口径;
   等我确认: 交接行[]; 我发起的: 交接行[];
@@ -55,6 +59,27 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   const [展开名单, set展开名单] = useState<Set<string>>(() => new Set());
   /** 条线总管理撤回本线同事发起的待生效交接：开框填理由（P-转-59），理由空时「撤回」灰 */
   const [线撤, set线撤] = useState<交接行 | null>(null);
+  /** 接手人拒绝 / 拒收：开框写原因（T-1565），原因空时按钮灰 */
+  const [拒, set拒] = useState<交接行 | null>(null);
+  const 条框 = useRef<HTMLDivElement>(null);
+  const 有等我的 = 等我确认.length > 0;
+  // 展开在渲染时改（不在 effect 里 setState）：每次「带着参数且有等我的」从无到有开一次，之后手动收起照旧
+  const 要开 = !!直达 && 有等我的;
+  const [开过, set开过] = useState(false);
+  if (要开 !== 开过) {
+    set开过(要开);
+    if (要开) set面板开(true);
+  }
+  useEffect(() => {
+    if (!直达) return;
+    const u = new URL(window.location.href);
+    u.searchParams.delete("handover");
+    // 第一个参数传 null：Next 才同步路由，离开再回来不会又展开（同 link-focus 的 去记号）
+    window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+    if (!有等我的) return;
+    // 等面板画出来再滚
+    window.requestAnimationFrame(() => 滚到并闪(条框.current, "start"));
+  }, [直达, 有等我的]);
   const 留着的 = [...接了.values()].filter((x) => (x.说 || x.接手?.客户.length || x.接手?.项目?.length) && !等我确认.some((h) => h.id === x.h.id)).map((x) => x.h);
   if (!等我确认.length && !我发起的.length && !留着的.length) return null;
 
@@ -62,7 +87,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   const 是申请 = (h: 交接行) => h.kind === "转让" && h.自己的;
   /**
    * 确认接手：一步完成，不再弹确认（原型 cu.handover「不再确认」，接手是收下、不是丢掉）；
-   * 拒收、撤回：原地确认（P-界面-40「撤回交接」= 原地确认），由 InlineConfirm 问过再进来。
+   * 撤回：原地确认（P-界面-40「撤回交接」= 原地确认），由 InlineConfirm 问过再进来；拒收：开框写了原因再进来。
    * 回 { ok:false } 给 InlineConfirm：问句留着可以再点
    */
   async function 办(h: 交接行, 做: "确认" | "拒收" | "撤回", 理由?: string) {
@@ -70,7 +95,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
     set错((e) => ({ ...e, [h.id]: "" }));
     let 抛: unknown;
     try {
-      const r = await (做 === "确认" ? 确认交接(h.id) : 做 === "拒收" ? 拒收交接(h.id) : 撤回交接(h.id, 理由));
+      const r = await (做 === "确认" ? 确认交接(h.id) : 做 === "拒收" ? 拒收交接(h.id, 理由 ?? "") : 撤回交接(h.id, 理由));
       if (!r.ok) {
         set错((e) => ({ ...e, [h.id]: r.error }));
         return { ok: false, error: r.error };
@@ -141,21 +166,26 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   const 待我 = 等我确认.filter(非空);
   const 待对方 = 我发起的.filter((h) => h.状态 === "待确认" && 非空(h));
   const 作废 = 我发起的.filter((h) => h.状态 !== "待确认");
-  const 总笔 = 待我.length + 待对方.length;
-  const 涉及 = 交接涉及客户总数([...待我, ...待对方]);
-  const 离职笔 = [...待我, ...待对方].filter((h) => h.kind === "离职").length;
+  // 刚接下、留着给人看的不算待处理，点完当场就减，不等刷新回来（T-1547）
+  const 还等我 = 待我.filter((h) => !接了.has(h.id));
+  const 已接 = 待我.length - 还等我.length + 留着的.length;
+  const 总笔 = 还等我.length + 待对方.length;
+  const 涉及 = 交接涉及客户总数([...还等我, ...待对方]);
+  const 离职笔 = [...还等我, ...待对方].filter((h) => h.kind === "离职").length;
   const 有离职 = 离职笔 > 0;
-  if (!总笔 && !作废.length && !留着的.length) return null;
-  const 条数 = 总笔 + 作废.length + 留着的.length;
-  const 摘要 = 待我.length
-    ? `${待我.length} 笔客户交接等你确认${待对方.length ? `，${待对方.length} 笔等对方确认` : ""}`
-    : `当前有 ${总笔 || 条数} 笔客户交接等待${待对方.length ? "对方" : "处理"}确认`;
+  if (!总笔 && !作废.length && !已接) return null;
+  const 条数 = 总笔 + 作废.length;
+  const 摘要 = 还等我.length
+    ? `${还等我.length} 笔客户交接等你确认${待对方.length ? `，${待对方.length} 笔等对方确认` : ""}`
+    : 待对方.length ? `当前有 ${总笔} 笔客户交接等待对方确认`
+    : 作废.length ? `有 ${作废.length} 笔移交没有转成，客户仍在你名下`
+    : `已接下 ${已接} 笔客户交接`;
 
   return (
-    <div className="cu-ho-wrap" data-testid="cu-handover">
-      <SchemeBar kind={待我.length ? "warn" : "info"} label="交接待确认" testid="cu-handover-bar"
+    <div className="cu-ho-wrap" data-testid="cu-handover" ref={条框}>
+      <SchemeBar kind={还等我.length ? "warn" : "info"} label="交接待确认" testid="cu-handover-bar"
         sub={有离职 && 待交接概况 && 待交接概况.客户数 > 0 ? 待交接说(待交接概况) : 涉及 > 0 ? `共涉及 ${涉及} 位客户${有离职 ? `（含离职交接 ${离职笔} 笔）` : ""}` : undefined}
-        actions={<SchemeAct testid="cu-handover-toggle" onClick={() => set面板开((v) => !v)}>查看并处理 ({条数}) {面板开 ? <UpOutlined aria-hidden /> : <DownOutlined aria-hidden />}</SchemeAct>}>
+        actions={<SchemeAct testid="cu-handover-toggle" onClick={() => set面板开((v) => !v)}>{条数 ? `查看并处理 (${条数})` : "查看"} {面板开 ? <UpOutlined aria-hidden /> : <DownOutlined aria-hidden />}</SchemeAct>}>
         {摘要}
       </SchemeBar>
       {面板开 && (
@@ -170,10 +200,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
                 {是申请(h) ? "申请移交，你接受后才生效" : h.kind === "离职" ? `${范围(h, true)}${h.reason ? `（${h.reason}）` : ""}` : h.reason ? `转让原因：${h.reason}` : ""}
               </span>
               {接了.has(h.id) ? <span className="cu-ho-done cu-ho-acts" role="status"><CheckOutlined aria-hidden /> {是申请(h) ? "已接受" : "已接手"}</span> : 视图中 ? null : <span className="sc-bar-act cu-ho-acts">
-                {/* 拒收仍保留确认（原型 cu.handover nextMeta）：一行后果说得完，原地确认 */}
-                <InlineConfirm 问={是申请(h) ? "拒绝后不生效" : "拒收后不转"} 是={是申请(h) ? "拒绝" : "拒收"} 做={() => 办(h, "拒收")}>
-                  <Button size="small" type="text" disabled={忙 === h.id}>{是申请(h) ? "拒绝" : "拒收"}</Button>
-                </InlineConfirm>
+                <Button size="small" type="text" disabled={忙 === h.id} onClick={() => { set错((e) => ({ ...e, [h.id]: "" })); set拒(h); }}>{是申请(h) ? "拒绝" : "拒收"}</Button>
                 <Button size="small" type="primary" loading={忙 === h.id} onClick={() => void 办(h, "确认")}>{是申请(h) ? "接受" : "确认接手"}</Button>
               </span>}
               {留着的.includes(h) && <SchemeAct 次 ariaLabel="收起" onClick={() => set接了((m) => { const n = new Map(m); n.delete(h.id); return n; })}><CloseOutlined aria-hidden /></SchemeAct>}
@@ -229,6 +256,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
       )}
       {/* 条线总管理撤回理由框：点了「撤回」才取这块（速度闸门，客户列表首屏不带） */}
       {线撤 ? <线撤框 行={线撤} 忙={忙 === 线撤.id} 错={错[线撤.id]} 办={(理由) => 办(线撤, "撤回", 理由)} 关={() => set线撤(null)} /> : null}
+      {拒 ? <拒收框 行={拒} 叫={是申请(拒) ? "拒绝" : "拒收"} 忙={忙 === 拒.id} 错={错[拒.id]} 办={(原因) => 办(拒, "拒收", 原因)} 关={() => set拒(null)} /> : null}
       <Modal open={!!改} title="改接手人" okText="改" cancelText="取消" onCancel={() => { set改(null); set改错(""); }} onOk={改成}
         footer={说明脚(!新 && "先选新接手人")} okButtonProps={{ disabled: !新, loading: !!改 && 忙 === 改.id }} destroyOnHidden>
         <p>{改?.kind === "离职" ? "这笔离职交接" : "移交申请"}改给另一位，等新接手人确认；原接手人「{改?.给}」不用再确认。</p>

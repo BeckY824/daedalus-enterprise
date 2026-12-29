@@ -370,7 +370,7 @@ const 改指表 = [
   ["contactMethod", "customerId"], ["customerOwnerLog", "customerId"], ["entBlocker", "customerId"],
   ["unassignedContact", "fromCustomerId"], ["customer", "referrerCustomerId"], ["customer", "attributionCustomerId"],
   ["contactCustomer", "customerId"], ["projectCustomer", "customerId"], ["entDupeHit", "customerId"],
-  ["entInvalidProof", "customerId"], ["entCustomerResearch", "customerId"], ["entCustomerBilling", "customerId"],
+  ["entInvalidProof", "customerId"], ["entCustomerResearch", "customerId"], ["entCustomerBilling", "customerId"], ["entRepeatTodo", "customerId"],
 ] as const;
 export type 改指表名 = (typeof 改指表)[number][0];
 const 改指键 = (t: string, 列: string) => `${t}.${列}`;
@@ -627,6 +627,15 @@ async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Da
     ...(写下渠道 ? { 渠道组: { 原: { channelId: A.channelId ?? null, attributionChannelId: A.attributionChannelId ?? null, channelOwnerId: A.channelOwnerId ?? null }, 写下: { ...写下渠道, touchpoint: 要改.渠道触点 !== undefined ? 要改.渠道触点 : A值.渠道触点 } } } : {}),
     来源: Object.fromEntries((["创建人", "来源渠道", "渠道触点", "客户分配"] as 取早项[]).map((k) => [k, k in 要改 ? "并掉" : "留下"])) as Record<取早项, "留下" | "并掉">,
   };
+  // T-1606：客户来源要换，A 合并前就有、没填渠道的项目先记住 A 原来的渠道（项目没填时统计跟客户来源走）
+  if (要改.来源渠道 !== undefined && A.channelId) {
+    const 挪来的 = new Set(项目们.map((x) => x.id));
+    for (const p of (await tx.project.findMany({ where: { customerId: A.id, channelId: null }, select: { id: true } })).filter((x) => !挪来的.has(x.id))) {
+      await tx.project.update({ where: { id: p.id }, data: { channelId: A.channelId } });
+      明项目.set(p.id, { ...(明项目.get(p.id) ?? { id: p.id, 挪客户: false }), 补来源: A.channelId });
+    }
+    明.项目 = [...明项目.values()];
+  }
   const 取早数据: Prisma.CustomerUncheckedUpdateInput = {
     ...(写下渠道 ?? {}),
     ...(要改.渠道触点 !== undefined ? { touchpoint: 要改.渠道触点 } : {}),
@@ -1003,6 +1012,7 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
     await 存沟通后重算三态(这两家, 现在).catch((e) => console.warn("[撤回合并] 三态没重算上：", e instanceof Error ? e.message : e));
     await 回来后停用负责人(这两家[1], me);
     await (await import("./offboard-void")).撤回合并告知同意人(mergeId, me);
+    await (await import("./notice-named")).告诉收过客户并入的(mergeId, me, 合并通知种类).catch((e) => console.warn("[撤回合并] 收过「已并入」的人没告诉到：", e instanceof Error ? e.message : e));
   }
   const 提示 = [拆开项目 ? 拆开项目话(拆开项目) : "", 拆开合成 ? 拆开合成话(拆开合成) : ""].filter(Boolean).join("；");
   return { ok: true, 没还原: 结, ...(提示 ? { 提示 } : {}) };
@@ -1107,7 +1117,7 @@ async function 挪回(tx: Tx, 单: { id: string; at: Date; detail: string }, A: 
   for (const p of 明.项目) {
     const 现 = await tx.project.findUnique({ where: { id: p.id }, select: { customerId: true, channelId: true, repeatOfCustomerId: true, repeatSeq: true } });
     if (!现) { 留下("项目", [p.id], "已彻底删除"); continue; }
-    const 对 = (!p.挪客户 || 现.customerId === A) && (!p.补来源 || 现.channelId === p.补来源) && (!p.重复 || (现.repeatOfCustomerId === A && 现.repeatSeq === p.重复.新序));
+    const 对 = (!p.挪客户 || 现.customerId === A) && (!p.挪客户 || !p.补来源 || 现.channelId === p.补来源) && (!p.重复 || (现.repeatOfCustomerId === A && 现.repeatSeq === p.重复.新序));
     if (!对) { 留下("项目", [p.id], 改过话); 留项目.add(p.id); continue; }
     // 换回原序号前先看 B 名下这个号有没有被占（合并后又登的；回收站里的也算，唯一索引不分删没删）：占了整单拦下，不改成别的号
     if (p.重复?.原序 != null) {
@@ -1123,7 +1133,7 @@ async function 挪回(tx: Tx, 单: { id: string; at: Date; detail: string }, A: 
       where: { id: p.id },
       data: {
         customerId: p.挪客户 ? B : undefined,
-        channelId: p.补来源 ? null : undefined,
+        channelId: p.挪客户 && p.补来源 ? null : undefined, // A 自己的项目补的，等客户来源真还原了再清（下面 没动 那支，T-1606）
         repeatOfCustomerId: p.重复 ? B : undefined,
         repeatSeq: p.重复 ? p.重复.原序 : undefined,
       },
@@ -1203,7 +1213,11 @@ async function 挪回(tx: Tx, 单: { id: string; at: Date; detail: string }, A: 
         && (组.写下.touchpoint === undefined || 触点现 === (组.写下.touchpoint || null))))
         && (!改.渠道触点 || 触点现 === (改.渠道触点.新 || null));
       if (没动) {
-        if (改.来源渠道 && 组) Object.assign(回, 组.原);
+        if (改.来源渠道 && 组) {
+          Object.assign(回, 组.原);
+          // 留下那家自己的项目补的原渠道一起清；人改过的不动。来源没还原时不清，不然项目会跟着合并后的来源跑
+          for (const p of 明.项目) if (!p.挪客户 && p.补来源) await tx.project.updateMany({ where: { id: p.id, channelId: p.补来源 }, data: { channelId: null } });
+        }
         if (改.渠道触点) 回.touchpoint = 改.渠道触点.原;
       } else {
         if (改.来源渠道) 留.push({ 类: "客户资料", id: "来源渠道", 原因: "合并之后被改过，保留现在的值" });

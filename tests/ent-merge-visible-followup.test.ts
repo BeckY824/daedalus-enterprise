@@ -22,6 +22,8 @@ import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";
+import { 到卡, 退款卡落点 } from "@/lib/project/proof-card";
+import { 我的通知 } from "@/lib/enterprise/notify";
 import { 市场进不了详情 } from "@/lib/enterprise/market-view-db";
 import { 读项目列表 } from "@/lib/project/list";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
@@ -228,6 +230,9 @@ describe("项目：合并后创建人仍只看进度地看到留下的项目", (
     expect(行).toBeTruthy();
     expect(行?.只看进度).toBe(true);
     expect(await 作为(渠运, () => 市场进不了详情(渠运.id, A))).toBe(true);
+    // 带落点（?card=…#…）的消息链接也认得出是哪个项目，照样改链列表（T-1549）
+    await prisma.entNotice.create({ data: { userId: 渠运.id, kind: "财务待办", title: "带落点", link: 到卡(A, 退款卡落点), dedupeKey: "t1549", feishuStatus: "没推" } });
+    expect((await 作为(渠运, () => 我的通知(渠运.id, 100))).find((n) => n.title === "带落点")?.link).toBe("/projects");
     expect((await raw.project.findUniqueOrThrow({ where: { id: A } })).creatorId).toBe(销售.id);
     expect(await 看项目(另一渠运, A)).toBe(false); // 别的渠运没建过
     expect(await 列表里(另一渠运, A)).toBeUndefined();

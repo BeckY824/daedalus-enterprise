@@ -57,8 +57,12 @@ export function MainChannelEdit({ 编辑, users = [], 属性选项 = [], 子渠�
       throw e;
     }
     const res = await saveMainChannel({
-      id: 编辑.id, name: v.name, allowSub: 编辑.allowSub, selfDev: 编辑.selfDev, category: 编辑.category,
-      ...(问归属 ? { ownerId: v.ownerId ?? null, attr: v.attr ?? null } : {}),
+      // 改已有的只交动过的格，别人刚改的不盖掉（T-1595）
+      ...(编辑.id
+        ? { id: 编辑.id, ...(v.name !== 编辑.name ? { name: v.name } : {}) }
+        : { name: v.name, allowSub: 编辑.allowSub, selfDev: 编辑.selfDev, category: 编辑.category }),
+      ...(问归属 && (!编辑.id || (v.ownerId ?? null) !== (编辑.ownerId ?? null)) ? { ownerId: v.ownerId ?? null } : {}),
+      ...(问归属 && (!编辑.id || (v.attr ?? null) !== (编辑.attr ?? null)) ? { attr: v.attr ?? null } : {}),
     });
     if (!res.ok) return res;
     onSaved?.();
@@ -122,7 +126,7 @@ export default function MainChannels({ 主渠道们, 子渠道数, users = [], �
     if (忙) return;
     set忙(m.id);
     try {
-      const res = await saveMainChannel({ id: m.id, name: m.name, allowSub: m.allowSub, selfDev: m.selfDev, category: m.category, ...改 });
+      const res = await saveMainChannel({ id: m.id, ...改 });
       if (!res.ok) return void 说行错(m.id, res.error);
       set行错(null);
       // ch.main：存好在原处闪一下（键带上是哪个开关，换一次重挂一次，动画才会再放）

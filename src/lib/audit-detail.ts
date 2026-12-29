@@ -53,6 +53,8 @@ function 对象行(o: Record<string, unknown>): string[] {
   const 行: string[] = [];
   for (const [k, v] of Object.entries(o)) {
     if (是id键(k) && 是cuid值(v)) continue;
+    if (k === "卡号" || k === "撤" || k === "删除只是申请") continue; // 重开对话认卡用的（ai-card-reopen.ts）
+    if (k === "卡" && typeof v === "string") continue; // AI 建议卡的内部编号（对账找原卡用），不是给人看的
     if (k === "带出下一步") continue; // 删沟通时给程序认的指纹（follow-next-step.ts），不是给人看的
     if (币 && 有金额 && (k === "币种" || k === "currency")) continue;
     const 名 = 键名[k] ?? k;

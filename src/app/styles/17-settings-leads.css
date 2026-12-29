@@ -285,6 +285,8 @@
 .pu-tier-k { flex: 0 0 76px; }
 .pu-w150 { width: 150px; }
 .pu-muted { color: var(--text-muted); font-size: var(--fs-note); }
+.pu-unfixed { min-width: 0; margin-top: 8px; overflow-wrap: anywhere; }
+.pu-unfixed ul { margin: 4px 0 0; padding-left: 20px; }
 .pu-calc { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 .pu-calc-ln { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 4px; }
 .pu-calc-tot { font-weight: var(--fw-strong); }

@@ -18,6 +18,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 等通知推完 } from "@/lib/enterprise/notify";
+import { 规则 } from "@/lib/enterprise/rules";
 import { 合并预览, 执行合并, 撤回合并, 并入去向, 已核对话, 合并通知种类 } from "@/lib/enterprise/customer-merge";
 
 type 人 = { id: string; name: string; role: string };
@@ -96,6 +97,42 @@ describe("谁能并", () => {
     // 代并：两家负责人（不是操作人）各收到通知
     const 收 = (await raw.entNotice.findMany({ where: { kind: 合并通知种类 } })).map((n) => n.userId).sort();
     expect(收).toEqual([乙.id, 丙.id].sort());
+    // 撤回：收过「已并入」的两位各再收一条，撤的人自己不收；只各一条
+    if (!r.ok) return;
+    await raw.entNotice.deleteMany({ where: { userId: 老板.id } });
+    expect(await 撤回合并(prisma, r.mergeId, 老板)).toMatchObject({ ok: true });
+    const 撤 = await raw.entNotice.findMany({ where: { dedupeKey: { startsWith: "merge-undo:" } } });
+    expect(撤.map((n) => n.userId).sort()).toEqual([乙.id, 丙.id].sort());
+    expect(撤.every((n) => n.title.endsWith("已撤回合并") && (n.body ?? "").includes("撤回了把"))).toBe(true);
+    expect(撤.find((n) => n.userId === 丙.id)?.link).toBe(`/customers/${b}`);
+  });
+
+  it("撤回合并：互相看不到对方那家的，名字和链接只给自己打得开的那家；发起合并申请的人也收，停用的不收", async () => {
+    await setSetting(规则.按组织看客户.key, true);
+    忘掉企业版范围();
+    const a = await 客户(乙.id), b = await 客户(丙.id);
+    const 名 = async (id: string) => (await raw.customer.findUniqueOrThrow({ where: { id }, select: { name: true } })).name;
+    const 甲名 = await 名(a), 乙名 = await 名(b);
+    const 丁 = await 造人("ding", "丁", "SALES"), 停 = await 造人("ting", "停用的", "SALES");
+    await raw.entMember.createMany({ data: [{ userId: 丁.id, bizRole: "sales" }, { userId: 停.id, bizRole: "sales" }] });
+    const r = await 执行合并(prisma, a, b, 老板);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    await raw.user.update({ where: { id: 停.id }, data: { active: false } });
+    await raw.entNotice.create({ data: { userId: 停.id, kind: 合并通知种类, title: "已并入", body: "", dedupeKey: `merge:${b}:${a}:测试` } });
+    await raw.entMergeRequest.create({ data: { fromId: b, intoId: a, byUserId: 丁.id, status: "已合并", mergeId: r.mergeId, snapshot: "{}", expiresAt: (await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: r.mergeId } })).at } });
+    expect(await 撤回合并(prisma, r.mergeId, 老板)).toMatchObject({ ok: true });
+    const 撤 = await raw.entNotice.findMany({ where: { dedupeKey: { startsWith: "merge-undo:" } } });
+    expect(撤.map((n) => n.userId).sort()).toEqual([乙.id, 丙.id, 丁.id].sort());
+    const 的 = (u: 人) => { const n = 撤.find((x) => x.userId === u.id)!; return { 字: `${n.title}${n.body}`, link: n.link }; };
+    expect(的(乙)).toMatchObject({ link: `/customers/${a}` });
+    expect(的(乙).字).toContain(`「${甲名}」`);
+    expect(的(乙).字).not.toContain(`「${乙名}」`);
+    expect(的(丙)).toMatchObject({ link: `/customers/${b}` });
+    expect(的(丙).字).toContain(`「${乙名}」`);
+    expect(的(丙).字).not.toContain(`「${甲名}」`);
+    expect(的(丁).link).toBeNull();
+    expect(的(丁).字).not.toMatch(/测试客户/);
   });
 
   it("市场角色当负责人不能并（同 P-删-01）", async () => {

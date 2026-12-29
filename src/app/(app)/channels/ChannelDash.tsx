@@ -282,13 +282,13 @@ export default function ChannelDash({
     },
     {
       key: "opp", 标签: "商机", testid: "chan-k-opp",
-      说明: `按头一回到商机（或直接到订单）的时间数，${含公海(k.公海?.商机)}${名单话("商机")}`,
+      说明: `按头一回到商机（或直接到订单）的时间数，${含公海(k.公海?.商机)}${名单话("商机")}；线索→商机不算系统补建的`,
       数: <span className="chan-dash-kv">{滚数(k.商机, "商机")}</span>,
       注: <span className="chan-dash-ks">线索→商机 {百分(k.转商机.比例)}</span>,
     },
     {
       key: "order", 标签: "订单", testid: "chan-k-order",
-      说明: `按头一回进订单的时间数，${含公海(k.公海?.订单)}${名单话("订单")}`,
+      说明: `按头一回进订单的时间数，${含公海(k.公海?.订单)}${名单话("订单")}；商机→订单不算系统补建的`,
       数: <span className="chan-dash-kv">{滚数(k.订单, "订单")}</span>,
       注: <span className="chan-dash-ks">商机→订单 {百分(k.转订单)}</span>,
     },
@@ -363,8 +363,8 @@ export default function ChannelDash({
             {漏斗.map((x, i) => (
               <Fragment key={x.名}>
                 {/* 两道转化夹在层与层之间 */}
-                {i === 1 && 转化行("线索→商机", k.转商机.比例, `${转商机分母}${k.转商机.分母 === "总线索" ? `（已判定不到 ${Math.round(判够占比 * 100)}%）` : ""}`, `按 ${转商机分母} 算，只看从线索起步的（导入时就是商机、订单的不算）`)}
-                {i === 2 && 转化行("商机→订单", k.转订单, "订单 ÷ 商机", "按 订单 ÷ 商机 算")}
+                {i === 1 && 转化行("线索→商机", k.转商机.比例, `${转商机分母}${k.转商机.分母 === "总线索" ? `（不算补建，已判定不到 ${Math.round(判够占比 * 100)}%）` : ""}`, `按 ${转商机分母} 算：这段时间新建的线索里，有多少到过商机。和「商机」那张卡的个数不是同一批（那边按进商机的时间数）。只看从线索起步的（导入时就是商机、订单的不算），不算系统补建的`)}
+                {i === 2 && 转化行("商机→订单", k.转订单, "订单 ÷ 商机", "按 订单 ÷ 商机 算，不算系统补建的")}
                 <li>
                   {x.href ? (
                     <Tooltip trigger={["hover", "focus"]} title={x.链说}>
@@ -460,7 +460,7 @@ export default function ChannelDash({
             <div className={页类("预警")} data-pane="预警">
             <div className="chan-dash-h">
               低效渠道预警{预警头数}
-              <Tooltip trigger={["hover", "focus"]} title={`线索不少于 ${预警线索下限} 条，且转商机率或有效率不到全员的一半、或转商机为 0；最多列 3 个，线索多的在前；不含历史（未分店）`}>
+              <Tooltip trigger={["hover", "focus"]} title={`线索（不算系统补建的）不少于 ${预警线索下限} 条，且转商机率或有效率不到全员的一半、或转商机为 0；最多列 3 个，线索多的在前；不含历史（未分店）`}>
                 <span className="chan-dash-q" tabIndex={0} aria-label="预警规则">?</span>
               </Tooltip>
             </div>

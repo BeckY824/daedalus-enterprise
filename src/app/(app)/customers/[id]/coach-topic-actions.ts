@@ -22,10 +22,10 @@ export async function 发主题动作(projectId: string, 输入: { title?: unkno
   }
 }
 
-export async function 回复主题动作(topicId: string, body: unknown): Promise<结果> {
+export async function 回复主题动作(topicId: string, body: unknown): Promise<结果 & { 提示?: string }> {
   try {
     const r = await 回复主题(await requireUser(), topicId, body);
-    return r.ok ? { ok: true } : r;
+    return r.ok ? { ok: true, 提示: r.提示 } : r;
   } catch (e) {
     return 不在了(e);
   }

@@ -6,6 +6,8 @@ import type { Proposal } from "./proposals";
 export type ToolContext = {
   userId: string;
   userName: string;
+  /** 网页对话（不是飞书代人跑）：计划缺方式按习惯填，飞书没说方式照旧记「其他方式」（T-1249、T-1553） */
+  网页?: boolean;
   页面筛选?: 页面客户筛选;
   /** 客户页上还有一样筛选没带上：范围话里要照实说 */
   页面未带上?: boolean;

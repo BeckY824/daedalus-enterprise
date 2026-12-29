@@ -180,6 +180,7 @@ describe("T-1428", () => {
     await 停用();
     expect(await 以(财务, () => 退回开票申请(财务, a.id, "抬头不对", T0))).toMatchObject({ ok: true });
     console.log("主管铃", await 铃(主管), "管铃", await 铃(管));
+    expect((await prisma.entNotice.findMany({ where: { dedupeKey: `invoice-ask-return:${a.id}` } })).every((n) => n.body?.includes("先把项目转给在职同事"))).toBe(true);
     expect([...(await 铃(主管)), ...(await 铃(管))].join()).toContain("已停用");
     await 换人();
     expect(await 以(别的销售, () => 提开票申请(别的销售, 项目id, 票表(), T0))).toMatchObject({ ok: true });

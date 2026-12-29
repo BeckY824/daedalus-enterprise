@@ -11,6 +11,7 @@ import { recordAudit } from "@/lib/audit";
 import { 附件文件, 删附件, 确保文件 } from "@/lib/attachments";
 import { 纪要原文给人看 } from "@/lib/enterprise/follow-rec-saved";
 import { 是附件编号, 是图片, 是音频, 纪要原文分类, 读大小, 名片打不开话 } from "@/lib/attachment-rules";
+import { 原文附件名 } from "@/lib/enterprise/feishu-attach";
 import { 打不开的名片 } from "@/lib/enterprise/card-photo-mask";
 import { 解析范围 } from "@/app/ocr-files/[...path]/route";
 import { 认附件父记录, 认凭证附件 } from "../access";
@@ -73,8 +74,8 @@ async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Respo
   // 存下来的文件名同页面上一把尺：客户在公海就打码。凭证附件挂在回款 / 发票上，那两格先认
   const 打码 = r.只本人传的 || (await 附件客户在公海(await 凭证所在(a)));
   const 名 = 公海附件名(a.name, 打码);
-  // 贴纪要的原文：里面的号码和录音转写同一把尺打码；整份给，不分段，指纹按给出去的字算
-  const 码过 = a.followUpId && a.tag === 纪要原文分类 ? Buffer.from(await 纪要原文给人看(我, a.followUpId, fs.readFileSync(附件文件(a.id), "utf8"), 打码), "utf8") : null;
+  // 贴纪要的原文、飞书的聊天原文.txt：里面的号码和录音转写同一把尺打码；整份给，不分段，指纹按给出去的字算
+  const 码过 = a.followUpId && (a.tag === 纪要原文分类 || (a.tag === "聊天记录" && a.name === 原文附件名)) ? Buffer.from(await 纪要原文给人看(我, a.followUpId, fs.readFileSync(附件文件(a.id), "utf8"), 打码), "utf8") : null;
   const 指纹 = 码过 ? createHash("sha256").update(码过).digest("hex") : a.sha256;
   const 头 = new Headers({
     "Content-Type": 原样 ? a.mime : "application/octet-stream",

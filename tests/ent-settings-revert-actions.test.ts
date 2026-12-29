@@ -19,7 +19,12 @@ import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { 读规则行 } from "@/lib/project/org-rules-revert";
 import { 试算项目上限 } from "@/lib/project/required-trial";
-import { 试算必填Action, 预览回退Action, 回退上一版Action } from "@/app/(app)/settings/revert-trial-actions";
+import { 预览回退Action, 回退上一版Action } from "@/app/(app)/settings/revert-trial-actions";
+import { POST } from "@/app/api/settings/required-trial/route";
+import type { 试算答 } from "@/lib/project/required-trial";
+
+const 试算必填Action = async (必填: Record<string, string[]>) =>
+  (await (await POST(new Request("http://x/api/settings/required-trial", { method: "POST", body: JSON.stringify({ 必填 }) }))).json()) as 试算答;
 
 let 系统: string, 销售: string, 客户: string;
 const 当 = (id: string, role: string) => { mocks.user = { ...mocks.user, id, role, name: id === 系统 ? "系统管理员甲" : "销售乙" }; };

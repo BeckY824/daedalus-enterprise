@@ -17,7 +17,7 @@ import { ProofFiles } from "./ProofFiles";
 import { 确认回款Action, 撤销回款确认Action } from "./proof-actions";
 
 /** 撤销确认的问话框：回款卡自带的和关着凭证时的最小入口共用 */
-function useRevokeConfirm(paymentId: string, 金额字: string, 门槛?: 原因门槛) {
+function useRevokeConfirm(paymentId: string, 金额字: string, 门槛?: 原因门槛, 结算已确认?: boolean) {
   const router = useRouter();
   const [问后果, 后果框] = useConsequence();
   const 问撤销 = () => 问后果({
@@ -25,6 +25,7 @@ function useRevokeConfirm(paymentId: string, 金额字: string, 门槛?: 原因�
     补充: <b className="num">{金额字}</b>,
     后果: [
       { 标: "会发生", 话: "撤销后这笔回款又能删、能改汇率、能传 / 删凭证", 级: "警" },
+      ...(结算已确认 ? [{ 标: "不会变", 话: "这单结算已经确认，撤销后结算和提成不会跟着变", 级: "警" as const }] : []),
       { 标: "留痕", 话: "撤销原因和原来的确认人、确认时刻都会记进操作记录", 级: "常" },
     ],
     ...(门槛
@@ -41,8 +42,8 @@ function useRevokeConfirm(paymentId: string, 金额字: string, 门槛?: 原因�
 }
 
 /** 凭证开关关着、财务管理开着时，系统管理员在已确认回款行上的「撤销确认」（服务端只给系统管理员，见 撤销确认入口of）；别的什么都不摆 */
-export function PayRevokeOnly({ paymentId, 金额字, 门槛 }: { paymentId: string; 金额字: string; 门槛?: 原因门槛 }) {
-  const [问撤销, 后果框] = useRevokeConfirm(paymentId, 金额字, 门槛);
+export function PayRevokeOnly({ paymentId, 金额字, 门槛, 结算已确认 }: { paymentId: string; 金额字: string; 门槛?: 原因门槛; 结算已确认?: boolean }) {
+  const [问撤销, 后果框] = useRevokeConfirm(paymentId, 金额字, 门槛, 结算已确认);
   return (
     <>
       <Button type="link" size="small" danger className="pp-btn" data-testid="pay-revoke-only" onClick={() => void 问撤销()}>撤销确认</Button>
@@ -51,9 +52,9 @@ export function PayRevokeOnly({ paymentId, 金额字, 门槛 }: { paymentId: str
   );
 }
 
-export function PayProof({ paymentId, projectId, 凭证, 金额字, 有汇率 }: { /** 这一笔现在有汇率了 */ 有汇率?: boolean; paymentId: string; projectId: string; 凭证: 回款凭证数据; 金额字: string }) {
+export function PayProof({ paymentId, projectId, 凭证, 金额字, 有汇率, 结算已确认 }: { /** 这一笔现在有汇率了 */ 有汇率?: boolean; 结算已确认?: boolean; paymentId: string; projectId: string; 凭证: 回款凭证数据; 金额字: string }) {
   const router = useRouter();
-  const [问撤销, 后果框] = useRevokeConfirm(paymentId, 金额字, 凭证.原因门槛);
+  const [问撤销, 后果框] = useRevokeConfirm(paymentId, 金额字, 凭证.原因门槛, 结算已确认);
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
   const [问选, set问选] = useState(false);

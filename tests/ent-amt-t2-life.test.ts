@@ -164,10 +164,13 @@ describe("有合同 / 有效发票 / 已确认回款的项目遇到各种事", (
     expect(await 详情的钱(管, 项目.id)).toEqual({ 合同: 1200, 发票: 500, 已确认笔数: 1 });
   });
 
-  it("彻底删除：合同 / 发票 / 回款 / 凭证跟着走干净，没有孤儿行（没有已确认回款才能删；有已确认回款的拦，见 ent-amt2-proof-group；进了回收站才能彻底删）", async () => {
+  it("彻底删除：合同 / 发票 / 回款 / 凭证跟着走干净，没有孤儿行（没有已确认回款和有效发票才能删；有已确认回款的拦，见 ent-amt2-proof-group；进了回收站才能彻底删）", async () => {
     await 看已删(() => prisma.$transaction((tx) => 软删一条(tx, "Project", 项目.id, new Date(T0))));
     // 已确认的回款拦彻底删（E-1309 2）：这里测的是删得干净，先把确认清掉
     await prisma.entProjectPayment.updateMany({ where: { projectId: 项目.id }, data: { confirmedAt: null, confirmedById: null } });
+    // 开着的发票一样拦（T-1615）：作废了才删得掉
+    expect((await 以(管, () => 彻底删除({ ...管 }, "Project", 项目.id))).ok).toBe(false);
+    await prisma.entProjectInvoice.updateMany({ where: { projectId: 项目.id, voidedAt: null }, data: { voidedAt: new Date(T0) } });
     const r = await 以(管, () => 彻底删除({ ...管 }, "Project", 项目.id));
     expect(r.ok, JSON.stringify(r)).toBe(true);
     // 凭证附件没有外键：行和文件由附件的「清孤儿」夜间任务清（项目没了、记下来、满一天还不在就删）；清之前读不到（下载鉴权按父记录判，回款没了 = 404）

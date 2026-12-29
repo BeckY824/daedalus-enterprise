@@ -18,6 +18,7 @@ import { 直属上级of, 是系统管理员of, type 组织 } from "./org-core";
 import { 是系统管理员, 能放回客户公海, 能放回公海, type 谁 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
 import { notify } from "./notify";
+import { 线索清单, 同批待审批 } from "./notice-named";
 import { 权限组织 } from "./org";
 import { getSetting } from "@/lib/settings";
 import { 申请带的判断, 认退回判断 } from "./return-judge-core";
@@ -153,10 +154,11 @@ export async function 作废已放回(db: 库, userId: string, kind: "customer" 
 
 /** 给审批人发一条站内通知（同时推飞书，走 notify）：一次放回挂起 N 条合一条，key 按第一条台账行 */
 export async function 通知待审批(申请人名: string, 审批人: { 收: string[] }, n: number, 首行id: string, 归: 归谁 = "你"): Promise<void> {
+  const { 段 } = await 线索清单(await 同批待审批(首行id));
   await notify(审批人.收, {
     kind: "放回审批",
     title: `${申请人名} 有 ${n} 条退回公海申请等你审批`,
-    body: `${申请人名} 今天退回公海已超过限额，超出的 ${n} 条要直属上级审批后才会进公海；批准前线索仍在${归 === "你" ? "他" : 归}名下。`,
+    body: `${申请人名} 今天退回公海已超过限额，超出的 ${n} 条要直属上级审批后才会进公海；批准前线索仍在${归 === "你" ? "他" : 归}名下。${段 ? `涉及${段}。` : ""}`,
     link: 审批页,
     key: `release-cap:${首行id}`,
   });
@@ -226,16 +228,17 @@ async function 现在归谁(行们: readonly Pick<申请目标, "kind" | "target
 }
 
 /** 批准放进公海了，通知申请人（同一批一条，key 按第一行） */
-export async function 通知申请人批准(申请人: string, n: number, 批人: string, 首行id: string): Promise<void> {
+export async function 通知申请人批准(申请人: string, n: number, 批人: string, 首行id: string, 行们: readonly Pick<申请目标, "kind" | "targetId">[] = []): Promise<void> {
+  const { 段 } = await 线索清单(行们, true);
   await notify([申请人], {
-    kind: "放回审批", title: `你的 ${n} 条退回公海申请已获批准`, body: `${批人} 批准了，已放进公海。`,
+    kind: "放回审批", title: `你的 ${n} 条退回公海申请已获批准`, body: `${批人} 批准了，已放进公海${段}。`,
     link: null, key: `release-cap-done:${首行id}`,
   });
 }
 
 /**
  * 驳回了，通知申请人（一位申请人一条，key 按他的第一行）。发之前重读负责人（T-0926）：在申请人名下的才写「仍在你名下」，
- * 上级代下属退的、途中转走的、已进公海的照实写；只报条数，不写是谁。
+ * 上级代下属退的、途中转走的、已进公海的照实写；不归他了的只报条数，不写是谁；还归收信人的写名字，只有一条时链到详情（T-1546）。
  * 上级代退的，另给原负责人一条（线索还在他名下才发，按申请人合并，T-0945）
  */
 export async function 通知驳回(批人: string, 行们: readonly 申请目标[], 理由: string): Promise<void> {
@@ -248,10 +251,11 @@ export async function 通知驳回(批人: string, 行们: readonly 申请目标
     const 同事 = 归.filter((x) => x && x !== 申请人).length;
     const 量 = (n: number) => (n === 他的.length ? "这些线索" : `其中 ${n} 条`);
     const 余 = 他的.length - 本人 - 同事;
-    const 话 = [本人 && `${量(本人)}仍在你名下`, 同事 && `${量(同事)}没有放进公海，仍由其他同事负责`, 余 && `${量(余)}已在公海或已不在`].filter(Boolean).join("；");
+    const 我的 = await 线索清单(他的.filter((r) => 主.get(`${r.kind}:${r.targetId}`) === 申请人));
+    const 话 = [本人 && `${量(本人)}仍在你名下${我的.段}`, 同事 && `${量(同事)}没有放进公海，仍由其他同事负责`, 余 && `${量(余)}已在公海或已不在`].filter(Boolean).join("；");
     await notify([申请人], {
       kind: "放回审批", title: `你的 ${他的.length} 条退回公海申请没有批准`, body: `${批人} 驳回了：${理由}。${话}。`,
-      link: null, key: `release-cap-done:${他的[0].id}`,
+      link: 我的.link, key: `release-cap-done:${他的[0].id}`,
     });
   }
   const 代退 = new Map<string, 申请目标[]>();
@@ -262,9 +266,10 @@ export async function 通知驳回(批人: string, 行们: readonly 申请目标
   if (!代退.size) return;
   const 名 = new Map((await 分段查([...按人.keys()], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   for (const 他的 of 代退.values()) {
+    const 清 = await 线索清单(他的);
     await notify([行主(他的[0])], {
-      kind: "放回审批", title: `${名.get(他的[0].userId) ?? "上级"} 替你申请的 ${他的.length} 条退回公海申请未获批准`, body: `${批人} 驳回了：${理由}。线索仍在你名下，请继续跟进。`,
-      link: null, key: `release-cap-done-owner:${他的[0].id}`,
+      kind: "放回审批", title: `${名.get(他的[0].userId) ?? "上级"} 替你申请的 ${他的.length} 条退回公海申请未获批准`, body: `${批人} 驳回了：${理由}。线索仍在你名下${清.段}，请继续跟进。`,
+      link: 清.link, key: `release-cap-done-owner:${他的[0].id}`,
     });
   }
 }
@@ -277,10 +282,12 @@ export async function 通知没放成(批人: string, 行们: readonly (申请�
   const 主 = await 现在归谁(行们);
   for (const r of 行们) {
     const 原因 = [客户不在名下说明, 离开名下说明, 离开原主说明].includes(r.原因) ? `${r.kind === "customer" ? "这位客户" : "这个项目"}已经换了负责人或已在公海，没有退回` : r.原因;
+    const 仍归 = 主.get(`${r.kind}:${r.targetId}`) === r.userId;
+    const 清 = 仍归 ? await 线索清单([r]) : { 段: "", link: null };
     await notify([r.userId], {
       kind: "放回审批", title: "你的一条退回公海没有退成",
-      body: `${批人} 批准了，但没能退回：${原因}。${主.get(`${r.kind}:${r.targetId}`) === r.userId ? "线索仍在你名下。" : ""}`,
-      link: null, key: `release-cap-done:${r.id}`,
+      body: `${批人} 批准了，但没能退回：${原因}。${仍归 ? `线索仍在你名下${清.段}。` : ""}`,
+      link: 清.link, key: `release-cap-done:${r.id}`,
     });
   }
 }

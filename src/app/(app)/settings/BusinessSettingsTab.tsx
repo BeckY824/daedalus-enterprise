@@ -51,6 +51,8 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
   // 改一下记一次：存的途中又改了的，存完仍算没保存
   const [底, 记存] = useSaved(value);
   const 改次 = useRef(0);
+  // 表单里的字是从哪份改起的：存的时候带上，别人刚改的项不盖掉（T-1594）
+  const 看到Ref = useRef(value);
   // 「没保存上」那句：一改格子就收起，键马上变回「保存」
   const 收错 = useRef<(() => void) | null>(null);
   const 改过 = () => { 改次.current += 1; set动过(true); 收错.current?.(); };
@@ -81,14 +83,20 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
     try {
       // 项目模式同理：没摆（一个人用）时照原值存回去
       // 企业版不摆模版、公海天数、项目模式、两组显示名：模版和开关服务端锁住，两组显示名照原值存回去，别被空表单清掉
-      const res = await saveBusinessSettings(
+      const 看 = 看到Ref.current;
+      const 交: BusinessConfig =
         企业版
-          ? { ...v, template: "general", poolDays: 0, projectMode: true, statusLabels: value.statusLabels, stageLabels: value.stageLabels ?? {} }
-          : { ...v, poolDays: 表单公海天数(v.poolDays, 多人, value.poolDays), projectMode: 多人 ? v.projectMode === true : value.projectMode },
-      );
+          ? { ...看, ...v, template: "general", poolDays: 0, projectMode: true, statusLabels: 看.statusLabels, stageLabels: 看.stageLabels ?? {} }
+          : { ...v, poolDays: 表单公海天数(v.poolDays, 多人, value.poolDays), projectMode: 多人 ? v.projectMode === true : value.projectMode };
+      const res = await saveBusinessSettings(交, 看);
       if (!res.ok) return res;
-      记存({ ...底, ...交值 });
+      记存(企业版 && res.值 ? res.值 : { ...底, ...交值 });
+      看到Ref.current = 交;
       if (改次.current === 起次) {
+        if (企业版 && res.值) {
+          form.setFieldsValue(res.值);
+          看到Ref.current = res.值;
+        }
         set已存次数((n) => n + 1);
         set套了(null);
         set动过(false);
@@ -119,6 +127,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
   }
   function 放弃() {
     form.resetFields();
+    看到Ref.current = 底;
     弃稿Ref.current();
     set套了(null);
     set动过(false);

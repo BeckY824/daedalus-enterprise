@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 排原因行 } from "@/lib/project/blocker-rules";
 import { 原到账编号 } from "./finance-board/origin-no";
+import { 已取消项目 } from "./finance-board/states";
 import type { 已退款 } from "./payment-pct";
 import type { 组织规则 } from "./org-rules";
 import { 节点超时天数, 超时回收在跑 } from "./timeout";
@@ -100,7 +101,7 @@ export type 复盘概况 = {
   未解决卡点: number;
   /** 已回款：这一圈项目上记的回款，只合本位币 */
   已回款: number;
-  /** 待回款：合同金额 − 已回款（本位币的合同、没丢单 / 没流失的），不到 0 记 0 */
+  /** 待回款：合同金额 − 已回款（本位币的合同；不催回款的单不算，见 不催回款），不到 0 记 0 */
   待回款: number;
   /** 别的币种的回款或合同有几个项目（只提示，不折算） */
   外币项目: number;
@@ -117,8 +118,9 @@ export type 复盘概况 = {
   回收接管?: true;
 };
 
-/** 不算待回款的结局：没成的项目合同不会再回款 */
-export const 不催回款的结局 = ["线索流失", "丢单"] as const;
+/** 不算待回款的单：没成的项目合同不会再回款——线索流失，或已取消（丢单、纠纷取消、作废） */
+export const 不催回款 = (p: { result: string | null; exceptionCategoryId?: string | null }): boolean =>
+  p.result === "线索流失" || 已取消项目({ result: p.result, exceptionCategoryId: p.exceptionCategoryId ?? null });
 
 export function 算回款(
   们: readonly {
@@ -127,6 +129,8 @@ export function 算回款(
     /** 项目币种：合同没写币种时按它（同项目页） */
     currency?: string | null;
     result: string | null;
+    /** 异常类别：分出纠纷取消、作废 */
+    exceptionCategoryId?: string | null;
     entPayments: readonly { id?: string; currency: string; amount: number; fxRate?: number | null }[];
     /** 已确认的退款（财务板块开着才传）：只从已回款里减，待回款不动 */
     entRefunds?: readonly 已退款[];
@@ -173,7 +177,7 @@ export function 算回款(
     if (退) 减了退款 = true;
     已回款 += 本币回 - 退;
     const 本币合同 = (p.contractAmount && 合同币 === 本位币 ? p.contractAmount : 0) + (p.别币 ?? []).filter((b) => b.币种 === 本位币).reduce((s, b) => s + b.数, 0);
-    if (本币合同 && !(不催回款的结局 as readonly string[]).includes(p.result ?? ""))
+    if (本币合同 && !不催回款(p))
       待回款 += Math.max(0, 本币合同 - 冲待回);
   }
   if (减了退款) 已回款 = Math.round(已回款 * 100) / 100;

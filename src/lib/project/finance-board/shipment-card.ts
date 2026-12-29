@@ -3,6 +3,7 @@
  * 每颗按钮显不显只看这里回的「能」，和服务端动作判的是同一套条件（动作自己照拦）
  */
 import { 分段查 } from "@/lib/sql-chunk";
+import { 还能追的 } from "./visible";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
@@ -98,15 +99,18 @@ export async function 读发货卡(me: SessionUser, projectId: string): Promise<
   const 退因 = !标记?.preShipped && (负责 || (财务 && 在财务名单(me.id, org))) && !原单.some((x) => x.requestedAt && 退于 && x.requestedAt >= 退于) ? 标记?.preShippedBackReason : null;
   if (!原单.length && !能.提 && !能.标开通前 && !标记?.preShipped && !退因) return null;
 
-  const 追款号 = [...new Set(原单.flatMap((x) => [x.chasedById, x.withdrawnById].filter((id): id is string => !!id)))];
+  const 追款号 = [...new Set(原单.flatMap((x) => [x.chasedById, x.withdrawnById, x.chasedById && p.ownerId].filter((id): id is string => !!id)))];
   const 追款名 = new Map(追款号.length ? (await 分段查(追款号, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]) : []);
+  // 原来那位停用了、或已经打不开这个项目：催款改发现任负责人，卡上也写现任
+  const 还能追 = org ? await 还能追的(org, 原单.filter((x) => x.verdict === "先发").map((x) => ({ id: x.id, projectId, chasedById: x.chasedById }))) : null;
   return {
     单们: 原单.map((x) => ({
       id: x.id, seq: x.seq, status: x.status, 版本: x.版本,
       content: x.content, method: x.method, expectedDay: 日(x.expectedAt), address: x.address, receiverName: x.receiverName, receiverPhone: x.receiverPhone,
       trackingNo: x.trackingNo, pickupAt: 时刻(x.pickupAt), arrangeNote: x.arrangeNote, shippedDay: 日(x.shippedAt), signedDay: 日(x.signedAt),
       verdict: x.verdict, verdictReason: x.verdictReason, owedAmount: x.owedAmount, owedCurrency: x.owedCurrency, promisedDay: 日(x.promisedPayAt),
-      追款人: x.chasedById ? (追款名.get(x.chasedById) ?? null) : null,
+      追款人: !x.chasedById ? null : !org || !还能追 || x.verdict !== "先发" || 还能追.has(x.id) ? (追款名.get(x.chasedById) ?? null)
+        : p.pooledAt ? "财务" : org.成员.has(p.ownerId) ? (追款名.get(p.ownerId) ?? null) : "负责人的上级和系统管理员",
       cancelReason: x.cancelReason, withdrawReason: x.withdrawReason, 撤回人: x.withdrawnById ? (追款名.get(x.withdrawnById) ?? null) : null, 已请代办: x.adminAsked, 可撤: 能撤发货(x, p, me, org),
       退回原因: x.returnedAt ? x.returnReason : null, 可记退回: (负责 || 代) && (x.status === "已发货" || x.status === "已签收"),
     })),

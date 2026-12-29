@@ -7,7 +7,7 @@ import { 按主渠道算看板, 算看板, type 看板底数, type 渠道期数,
 import { 是历史未分店, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
 
 /** 已判定 0：分母固定用总线索，数好算 */
-const 数 = (线索: number, 转: number): 渠道期数 => ({ 线索, 已判定: 0, 有效: 0, 商机: 转, 订单: 0, 成交: [], 投入: [], 起线索: 线索, 起有效: 0, 起转商机: 转 });
+const 数 = (线索: number, 转: number): 渠道期数 => ({ 线索, 已判定: 0, 有效: 0, 商机: 转, 订单: 0, 成交: [], 投入: [], 起线索: 线索, 起有效: 0, 起转商机: 转, 起有效转商机: 转 });
 const 子 = (id: string, name: string, mainId: string): 看板子渠道 => ({ id, name, attr: null, channelOwnerName: "某人", 投入数: 1, mainId, platform: null });
 const 主: 主渠道行[] = ["mT", "mD"].map((id, i) => ({ id, name: id === "mT" ? "淘宝" : "抖音", allowSub: true, selfDev: false, category: null, active: true, sort: i, ownerId: null, ownerName: null, attr: null }));
 const 全 = (m: Record<string, 渠道期数>) => ({ 本月: m, 本季: m, 全部: m }) as 看板底数;

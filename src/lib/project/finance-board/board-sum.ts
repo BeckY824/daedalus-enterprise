@@ -33,6 +33,10 @@ export type 总览单 = {
   /** 老单：启用后 / 历史未核 各自的应收（null = 没填） */
   老: { 启用后: 额[]; 历史未核: 额[] | null } | null;
   缺汇率: string[];
+  /** 这单要点收齐（别的币种顶过），余额是折好的人民币 */
+  余额折人民币?: boolean;
+  /** 要点收齐但人民币那份折不出（缺汇率、没填金额）：余额不写 */
+  余额算不出?: boolean;
   /** 取消 只在财务核过取消时有；留下 null = 没约定留下钱 */
   平台: { 订单金额: 额 | null; 批: "已结清" | "未结清" | null; 取消?: { 留下: 额 | null } } | null;
   段: 总览段[];
@@ -48,7 +52,7 @@ export type 财务总览数据 = {
   缺汇率单数: number; 没填单数: number; 算不出单数: number;
   客户: 总览客户[];
 };
-type 额外币 = { 币种: string } & 三数;
+type 额外币 = { 币种: string; /** 有别的币种到账的单，这行余额不准 */ 跨币?: boolean } & 三数;
 
 const 人民币 = "CNY";
 const 合额 = (行们: readonly 币额[]): 额[] => {
@@ -118,6 +122,7 @@ export async function 读财务总览(me: SessionUser): Promise<财务总览数�
 
   const 后份: 一份结果[] = [], 史份: 一份结果[] = [], 按币: (一份结果["按币"][number])[] = [];
   const 缺汇率单 = new Set<string>(), 没填单 = new Set<string>(), 算不出单 = new Set<string>();
+  const 跨币币种 = new Set<string>();
   const 没进批: NonNullable<Parameters<typeof 平台合计>[1]>[number][] = [];
   let 尾款 = 0, 质保 = 0;
   const 客户们 = new Map<string, { 名: string; 份: 一份结果[]; 平台: 币额[]; 平台取消: boolean; 没算进: Set<string>; 单: 总览单[] }>();
@@ -188,6 +193,14 @@ export async function 读财务总览(me: SessionUser): Promise<财务总览数�
     出.已收 = 合额(币行.map((r) => ({ 币种: r.币种, 分: r.已收 })));
     出.余额 = 合额(币行.map((r) => ({ 币种: r.币种, 分: r.余额 })));
     出.缺汇率 = [...new Set(本单.flatMap((x) => x.缺汇率))];
+    // 要点收齐（到账币种合同里没有等）：按币的余额没有意义（money.ts），看人民币那份；缺汇率折不出就不写（T-1611）
+    if (本单.some((x) => x.要点收齐)) {
+      for (const r of 币行) 跨币币种.add(r.币种);
+      if (本单.every((x) => x.人民币)) {
+        出.余额 = [{ 币种: 人民币, 金额: 元(本单.reduce((n, x) => n + x.人民币!.余额, 0)) }];
+        出.余额折人民币 = true;
+      } else { 出.余额 = []; 出.余额算不出 = true; }
+    }
     if (出.缺汇率.length) { 缺汇率单.add(p.id); 客.没算进.add(p.id); }
     if (出.算不出) { 算不出单.add(p.id); 客.没算进.add(p.id); }
     else if (本单.some((x) => x.没填)) { 没填单.add(p.id); 客.没算进.add(p.id); }
@@ -224,7 +237,7 @@ export async function 读财务总览(me: SessionUser): Promise<财务总览数�
   const 币行们 = [...按币, ...平台行.filter((r) => r.应收 || r.已收)];
   const 原币 = [...new Set(币行们.map((r) => r.币种))].filter((c) => c !== 人民币).map((币种) => {
     const 行 = 币行们.filter((r) => r.币种 === 币种), 和 = (k: "应收" | "已收" | "余额") => 行.reduce((n, r) => n + r[k], 0);
-    return { 币种, ...三({ 应收: 和("应收"), 已收: 和("已收"), 余额: 和("余额") }) };
+    return { 币种, ...三({ 应收: 和("应收"), 已收: 和("已收"), 余额: 和("余额") }), ...(跨币币种.has(币种) ? { 跨币: true } : {}) };
   });
   const 客户 = [...客户们].map(([id, c]): 总览客户 => ({ id, 名: c.名, ...三(合计们(c.份)), 平台订单: 合额(c.平台), 平台取消: c.平台取消, 没算进: c.没算进.size, 单: c.单 }))
     .sort((a, b) => b.余额 - a.余额);

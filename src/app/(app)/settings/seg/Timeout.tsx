@@ -1,9 +1,9 @@
 "use client";
 
 import { useSettingsNote } from "../InlineNote";
-import { useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
-import { useSaved } from "@/lib/settings-draft";
+import { useCellDraft, 回表 } from "@/lib/three-way-draft";
+import type { 看到的规则, 规则表 } from "@/lib/project/org-rules-merge";
 import { useRouter } from "next/navigation";
 import { Button, Card, InputNumber, Space, Switch } from "antd";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
@@ -30,12 +30,12 @@ export function useTimeoutSwitch({ 规则, 挡, 范围, 忙, 跑, 就地 }: {
   const [先数, 数框] = useCountConfirm();
   const [显, 先变] = useFlip();
   /** 先数会回收几个，有就确认；改完提示真收了几个（和开关总览共用 use-count-confirm.tsx，N8） */
-  const 确认后存 = async (改: 规则改动, 成了: string, 存成?: () => void) => {
+  const 确认后存 = async (改: 规则改动, 成了: string, 存成?: (表?: 规则表) => void, 看到的?: 看到的规则) => {
     const r = await 先数.超时回收(改, async () => {
       const 存 = () => 跑(async () => {
-        const r = await 改组织规则(改);
+        const r = await (看到的 ? 改组织规则(改, 看到的) : 改组织规则(改));
         if (r.ok) {
-          存成?.();
+          存成?.(回表(r));
           就地.success(r.收回 ? `${成了}，${r.收回} 个项目回到了线索公海` : 成了);
         }
         return r;
@@ -45,8 +45,11 @@ export function useTimeoutSwitch({ 规则, 挡, 范围, 忙, 跑, 就地 }: {
       await (开 === undefined ? 存() : 先变(规则.开, 开, 存));
       // 没成的原因 跑 已经写在就地小条里：框照旧关掉（同原来）
       return { ok: true };
-    }, 规则.开);
-    if (r && !r.ok) 就地.error(r.error ?? "没改成，请稍后再试");
+    }, 规则.开, 看到的);
+    if (r && !r.ok) {
+      就地.error(r.error ?? "没改成，请稍后再试");
+      router.refresh(); // 别人刚改过同一格：取回最新的，点「放弃」才回得去
+    }
   };
 
   /**
@@ -92,15 +95,18 @@ export default function TimeoutCard({
   跑: (f: () => 结果, 成了?: string) => Promise<boolean>;
 }) {
   const [就地, 提示条] = useSettingsNote();
-  const [天数, set天数] = useState<Record<string, number | null>>(规则.节点天数);
+  const 内 = useCellDraft<number | null>(规则.节点天数);
   // 外贸那套（C7）：空着 = 和内贸一样
-  const [外贸天数, set外贸天数] = useState<Record<string, number | null>>(规则.外贸节点天数 ?? {});
+  const 外 = useCellDraft<number | null>(规则.外贸节点天数 ?? {});
+  const 天数 = 内.值, 外贸天数 = 外.值;
   const 节点 = [...节点们.线索, ...节点们.商机];
   const 全能 = 范围 === "全部";
   const 能改 = (n: string) => !挡 && (全能 || 范围.includes(n));
-  // 存成了当场按交出去的比，不等整页重取
-  const [底, 记存] = useSaved<Record<"内贸" | "外贸", Record<string, number | null>>>({ 内贸: 规则.节点天数, 外贸: 规则.外贸节点天数 ?? {} });
-  const 改了 = 节点.some((n) => (天数[n] ?? null) !== (底.内贸[n] ?? null) || (外贸天数[n] ?? null) !== (底.外贸[n] ?? null));
+  // 存成了当场按服务端合出来的比，不等整页重取
+  const 改了 = 内.改了 || 外.改了;
+  const 存天数 = () => 确认后存({ 超时回收: { 节点天数: 天数, 外贸节点天数: 外贸天数 } }, "已保存",
+    (表) => { 内.存成(天数, 表?.节点天数); 外.存成(外贸天数, 表?.外贸节点天数); },
+    { 节点天数: 内.看到的, 外贸节点天数: 外.看到的 });
   useDirtyMark("seg-timeout", 改了 ? 1 : 0, "单独");
 
   const { 确认后存, 开关, 框 } = useTimeoutSwitch({ 规则, 挡, 范围, 忙, 跑, 就地 });
@@ -160,7 +166,7 @@ export default function TimeoutCard({
                 placeholder={默认天数 ? `默认 ${默认天数} 天` : "不回收"}
                 disabled={!能改(n)}
                 value={天数[n] ?? null}
-                onChange={(v) => set天数((m) => ({ ...m, [n]: v }))}
+                onChange={(v) => 内.改((m) => ({ ...m, [n]: v }))}
               /></span>
               <span className="set-timeout-pair"><span style={{ flex: "0 0 auto", color: "var(--text-muted)" }}>外贸</span>
               <InputNumber data-set-id="project.timeout.warn"
@@ -169,14 +175,17 @@ export default function TimeoutCard({
                 placeholder="同内贸"
                 disabled={!能改(n)}
                 value={外贸天数[n] ?? null}
-                onChange={(v) => set外贸天数((m) => ({ ...m, [n]: v }))}
+                onChange={(v) => 外.改((m) => ({ ...m, [n]: v }))}
               /></span>
             </div>
           ))}
         </div>
       ))}
       {节点.some(能改) && (
-        <WhyOff why={!改了 && 没改话}><Button data-set-id="project.act.projectsettingstab2" type="primary" style={{ marginTop: 4 }} disabled={忙 || !改了} onClick={() => void 确认后存({ 超时回收: { 节点天数: 天数, 外贸节点天数: 外贸天数 } }, "已保存", () => 记存({ 内贸: 天数, 外贸: 外贸天数 }))}>保存</Button></WhyOff>
+        <Space style={{ marginTop: 4 }}>
+          <WhyOff why={!改了 && 没改话}><Button data-set-id="project.act.projectsettingstab2" type="primary" disabled={忙 || !改了} onClick={() => void 存天数()}>保存</Button></WhyOff>
+          {改了 && <Button data-set-id="recycle.act.timeoutdrop" type="text" data-testid="seg-timeout-drop" disabled={忙} onClick={() => { 内.弃(); 外.弃(); }}>放弃</Button>}
+        </Space>
       )}
     </Card>
   );

@@ -6,6 +6,7 @@
 import { 分段查 } from "@/lib/sql-chunk";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma";
 import { readSecret } from "@/lib/secret";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
@@ -88,6 +89,18 @@ export async function 项目卡转走话(me: 我, 卡: { targetId?: unknown; pro
   const p = await 看全部(() => prisma.project.findFirst({ where: { id, deletedAt: null, customer: { deletedAt: null } }, select: { ownerId: true, pooledAt: true } }));
   if (!p || (p.ownerId === me.id && !p.pooledAt)) return null;
   return `${p.pooledAt ? "这个项目现在不归你负责了" : "这个项目已经转给别人了"}，${尾}`;
+}
+
+/**
+ * 记沟通框开着时项目被转走 / 退回公海，再点保存（T-1562）：以前是我负责的（流转痕里有我）、项目和客户都还在，才说清是不归我了；
+ * 别的回 null，照旧说不在了——免得拿编号试出来有这个项目。读走调用方的事务（db），不另开连接。
+ */
+export async function 记时转走话(db: Pick<Prisma.TransactionClient, "project">, 我id: string, projectId: string): Promise<string | null> {
+  const p = await 看全部(() => db.project.findFirst({
+    where: { id: projectId, deletedAt: null, customer: { deletedAt: null }, logs: { some: { kind: { in: ["transfer", "pool-release"] }, fromOwnerId: 我id } } },
+    select: { pooledAt: true },
+  }));
+  return p ? `${p.pooledAt ? "这个项目已经进公海了" : "这个项目已经转给别人了"}，没有存进去；要留着写的字，先复制再刷新` : null;
 }
 
 /** 客户类卡没写成、而且这位客户我现在看不到了（T-0822）：出卡时我负责、客户还在的，说清是进了公海还是转走了（不写给了谁）；删了、合并掉的和没签的回 null 照原话 */

@@ -1,5 +1,6 @@
 import type { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
 import { fmtMonthDayTime } from "@/lib/utils";
 import { 超上限标记 } from "@/lib/enterprise/market-transfer";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -60,7 +61,8 @@ async function 取数拼页(me: Awaited<ReturnType<typeof requireUser>>, sp: 公
     const 候选持有 = 能分配 && users.length && 规则.公海.持有上限开 ? await 各人持有数(prisma, users.map((u) => u.id)) : {};
     // 超上限标记（M-公海-18，客户 11-29）：市场转客户随客户走的项目让他超了上限，转让照常成、记一条标记；现在还超着的人，选人框写「超 n」，悬停看最近一次因哪次转入
     const 超的人 = users.filter((u) => { const 限 = 持有上限of(规则, u.id); return 限 !== null && (候选持有[u.id] ?? 0) > 限; }).map((u) => u.id);
-    const 标记行 = 超的人.length ? await prisma.auditLog.findMany({ where: { entity: 超上限标记, entityId: { in: 超的人 } }, orderBy: { at: "desc" }, distinct: ["entityId"], select: { entityId: true, summary: true, at: true } }) : [];
+    // 标记记在转入那个人名下，销售管理读不到别人的日志：放开查（只查能分配的候选人；那句不含客户名，见 market-transfer.ts）
+    const 标记行 = 超的人.length ? await 看全部(() => prisma.auditLog.findMany({ where: { entity: 超上限标记, entityId: { in: 超的人 } }, orderBy: { at: "desc" }, distinct: ["entityId"], select: { entityId: true, summary: true, at: true } })) : [];
     const 最近标记 = new Map<string, string>();
     for (const r of 标记行) if (r.entityId && !最近标记.has(r.entityId)) 最近标记.set(r.entityId, `${fmtMonthDayTime(r.at)} ${r.summary}`);
     const 范围外 = await 撤不了的接手人(users.map((u) => u.id));

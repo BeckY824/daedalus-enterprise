@@ -1623,3 +1623,24 @@ it("截断格子悬停只叠一个浮字：浮层出来时格内和链上都没�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("「当前节点」「客户状态」四个字不被截、末字不被圆角切角（T-1625：Windows 雅黑字面大，最明显）", async () => {
+  for (const w of [1280, 1366, 1536, 1920]) {
+    const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
+    try {
+      await page.route("http://cust-cols.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+      await page.goto("http://cust-cols.test"); await 开列表(page, { 三态: true });
+      await page.locator("tr.ant-table-row").first().waitFor(); await 等排版定(page);
+      const 量 = await page.evaluate(() => ["projectNode", "custStatus"].map((k) => {
+        const e = document.querySelector(`td.dl-col-${k} .ant-tag`) as HTMLElement | null;
+        if (!e) return { k, 有: false, 截: false, 圆: 0, 尾: 9 };
+        e.textContent = "潜客培育";
+        const g = document.createRange(); g.selectNodeContents(e); const s = getComputedStyle(e);
+        return { k, 有: true, 截: e.scrollWidth > e.clientWidth, 圆: parseFloat(s.borderTopRightRadius), 尾: Math.round(e.getBoundingClientRect().right - g.getBoundingClientRect().right) };
+      }));
+      expect(量.find((x) => x.k === "projectNode")!.有, `宽 ${w}`).toBe(true);
+      for (const x of 量) expect(x, `宽 ${w}`).toMatchObject({ 截: false, 圆: 0 });
+      for (const x of 量) expect(x.尾, `宽 ${w} ${x.k} 字尾留一点`).toBeGreaterThanOrEqual(1);
+    } finally { await page.close(); }
+  }
+});

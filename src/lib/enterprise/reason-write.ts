@@ -29,7 +29,7 @@ function 申请是手写(opts: string | null): boolean {
   try { return (JSON.parse(opts ?? "null") as { 手写原因?: unknown } | null)?.手写原因 === true; } catch { return false; }
 }
 
-/** 审批通过后再放的那一句是提交时怎么收的：手写原文照放不再核；字典项照字典认。两种都不看开关现在开没开 */
+/** 审批通过后再放的那一句是提交时怎么收的：手写原文、字典项都在提交时核过，照放不再核（等批期间那项停用、改名了也批得过去）。两种都不看开关现在开没开 */
 export type 已审原因 = "手写" | "字典";
 export const 申请原因种 = (opts: string | null): 已审原因 => (申请是手写(opts) ? "手写" : "字典");
 
@@ -43,6 +43,7 @@ export async function 项目退回缺原因(v: unknown): Promise<string | null> 
 export async function 收原因(种: 字典种类, 来源: 原因来源, v: unknown, 已审?: 已审原因): Promise<收到原因> {
   if (已审 === "手写" && typeof v === "string" && v) return { ok: true, 值: v, 手写: true };
   const 照字典 = async (): Promise<收到原因> => { const r = await 选的原因(种, v); return r.ok ? { ...r, 手写: false } : r; };
+  if (已审 === "字典" && typeof v === "string" && v.trim()) return { ok: true, 值: v.trim(), 手写: false };
   if (已审 === "字典" || !收手写()) return 照字典();
   if (typeof v !== "string" || !v.trim()) return { ok: true, 值: null, 手写: false };
   const r = 核手填原因(v, await 读原因门槛(), 来源);

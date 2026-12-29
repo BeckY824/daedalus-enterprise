@@ -105,6 +105,40 @@ function 造看板项目(ps: 统计用项目[], g: ReturnType<typeof 种子>, �
 }
 
 const 轮数 = 150;
+// T-1521：两个转化率不算系统补建的。期望 = 基线拿「去掉补建的」那份算出来的率，个数和钱仍是基线拿全部项目算的
+const 去补建 = <T extends { 补建?: boolean }>(ps: T[]) => ps.filter((p) => !p.补建);
+function 换率<T extends { 线索转商机: unknown; 商机转订单: unknown }>(全: Record<string, T>, 去: Record<string, T>) {
+  for (const id of Object.keys(全)) Object.assign(全[id], { 线索转商机: 去[id].线索转商机, 商机转订单: 去[id].商机转订单 });
+}
+/** 预警的期望：拿去掉补建的底数给基线算；只有名单上写的「线索」条数照数补建，排序也按它 */
+type 基预警 = ReturnType<typeof 基板.低效预警>;
+const 预警换线索 = (警: 基预警, 全: Record<string, { 线索: number }>): 基预警 =>
+  警.map((w) => ({ ...w, 线索: 全[w.id].线索 })).sort((a, b) => b.线索 - a.线索);
+// T-1533：线索→商机的分子改成分母那批线索里到过商机的（基线按进商机的时间数）。照项目单另数一遍，填进期望底数
+type 看板底 = ReturnType<typeof 基板.算看板底数>;
+function 补分子(底们: 看板底[], 项目们: 看板项目[], 今: Date, 区间?: Parameters<typeof 基板.看板各档>[1]) {
+  for (const [期, 起, 止] of 基板.看板各档(今, 区间)) {
+    for (const 底 of 底们) {
+      for (const [id, 格] of Object.entries(底[期]!)) {
+        const 到过 = 去补建(项目们).filter((p) => p.channelId === id && (p.起步 ?? "线索") === "线索"
+          && p.createdAt.getTime() >= 起 && p.createdAt.getTime() <= 止 && 基板.商机时间(p) !== null);
+        Object.assign(格, { 起转商机: 到过.length, 起有效转商机: 到过.filter((p) => p.判定 === "有效线索").length });
+      }
+    }
+  }
+}
+/** 基线拿 起转商机 除两种分母：分母换成有效线索时，把有效的那个分子放进去 */
+function 按分母换分子(子: { id: string }[], 底: Parameters<typeof 基板.算看板>[1], 分母?: "总线索" | "有效线索") {
+  const 和 = (k: "线索" | "已判定") => 子.reduce((n, c) => n + (底[c.id]?.[k] ?? 0), 0);
+  const 有效档 = 分母 ? 分母 === "有效线索" : 和("已判定") > 0 && 和("已判定") >= 和("线索") * 0.5;
+  if (!有效档) return 底;
+  return Object.fromEntries(Object.entries(底).map(([id, d]) => [id, { ...d, 起转商机: (d as { 起有效转商机?: number }).起有效转商机 ?? 0 }]));
+}
+/** 看板的期望：两个率、判够一半、预警都用去掉补建的底数，其余用全部 */
+function 看板期望(子: 看板渠道[], 全: Parameters<typeof 基板.算看板>[1], 去: Parameters<typeof 基板.算看板>[1], 筛: boolean) {
+  const 率 = 基板.算看板(子, 按分母换分子(子, 去), 筛);
+  return { ...基板.算看板(子, 全, 筛), 转商机: 率.转商机, 转订单: 率.转订单, 预警: 预警换线索(率.预警, 全) };
+}
 const 区间们 = [null, { from: 日(-20), to: 日(8) }, { from: 日(0), to: 日(29) }] as const;
 
 describe("渠道页（channel-stats / channel-dash）改前改后 0 差异", () => {
@@ -116,6 +150,7 @@ describe("渠道页（channel-stats / channel-dash）改前改后 0 差异", () 
       for (const 字典 of [字典of(true), 字典of(false)]) {
         const 新 = 页统.算渠道统计(渠道们, 项目们, 投入们, 今, 字典);
         const 旧 = 基统.算渠道统计(渠道们, 项目们, 投入们, 今, 字典);
+        换率(旧, 基统.算渠道统计(渠道们, 去补建(项目们), 投入们, 今, 字典));
         expect(新, `渠道统计 种子${s}`).toStrictEqual(旧);
         const 列 = Object.values(新), 旧列 = Object.values(旧);
         expect(页统.合并统计(列), `合并统计 种子${s}`).toStrictEqual(基统.合并统计(旧列));
@@ -123,7 +158,7 @@ describe("渠道页（channel-stats / channel-dash）改前改后 0 差异", () 
         expect(页统.产出比分布(列), `产出比分布 种子${s}`).toStrictEqual(基统.产出比分布(旧列));
         for (const x of 列) expect(页统.有效线索显示(x)).toBe(基统.有效线索显示(x));
       }
-      expect(页统.算转化(项目们), `转化 种子${s}`).toStrictEqual(基统.算转化(项目们));
+      expect(页统.算转化(项目们), `转化 种子${s}`).toStrictEqual(基统.算转化(去补建(项目们)));
       for (const p of 项目们) {
         expect(页统.最远阶段(p)).toBe(基统.最远阶段(p));
         expect(页统.算成交(p)).toBe(基统.算成交(p));
@@ -148,10 +183,36 @@ describe("渠道页（channel-stats / channel-dash）改前改后 0 差异", () 
       const 项目们 = 造项目(g, g.整(0, 40), 带名单), 投入们 = 造投入(g, g.整(0, 15));
       for (const 区间 of 区间们) {
         // 算分期统计 会改写 算渠道统计 的结果，两边各自用独立拷贝的输入
-        expect(页板.算分期统计(渠道们, 项目们, 投入们, 今, 字典of(true), 区间), `分期 种子${s}`)
-          .toStrictEqual(基板.算分期统计(渠道们, 项目们, 投入们, 今, 字典of(true), 区间));
+        const 旧 = 基板.算分期统计(渠道们, 项目们, 投入们, 今, 字典of(true), 区间);
+        const 去 = 基板.算分期统计(渠道们, 去补建(项目们), 投入们, 今, 字典of(true), 区间);
+        for (const 期 of Object.keys(旧) as (keyof typeof 旧)[]) 换率(旧[期]!, 去[期]!);
+        expect(页板.算分期统计(渠道们, 项目们, 投入们, 今, 字典of(true), 区间), `分期 种子${s}`).toStrictEqual(旧);
       }
     }
+  });
+
+  // 上面那条每个渠道多半不到 30 条，走不进预警；这里只放两个渠道、条数给够
+  it.each([["有补建", true], ["没有补建：各数和改前逐项相等", false]] as const)("条数够看预警的看板，%s", (_名, 留补建) => {
+    let 报过 = 0;
+    for (let s = 1; s <= 轮数; s++) {
+      const g = 种子(4000 + s);
+      const 两个 = 渠道ids.slice(0, 2);
+      const 全 = 造看板项目(造项目(g, g.整(120, 300), false), g, false).map((p) => ({ ...p, channelId: g.选(两个) }))
+        // 第二个渠道大多停在线索，转化明显低一截，预警才走得到（T-1533 分子按同一批人数之后，两个渠道的随机数据转化率很接近）
+        .map((p) => (p.channelId === 两个[1] && g.有(0.85) ? { ...p, phase: "线索", 节点们: [] } : p));
+      const 项目们 = 留补建 ? 全 : 去补建(全);
+      const 渠道们: 看板渠道[] = 两个.map((id) => ({ id, name: `渠道${id}`, attr: null, channelOwnerName: "甲" }));
+      const 新底 = 页板.算看板底数(两个, 项目们, [], 今);
+      const 旧底 = 基板.算看板底数(两个, 项目们, [], 今);
+      const 去底 = 基板.算看板底数(两个, 去补建(项目们), [], 今);
+      补分子([旧底, 去底], 项目们, 今);
+      for (const 期 of ["本月", "本季", "全部"] as const) {
+        const 新 = 页板.算看板(渠道们, 新底[期], false);
+        expect(新, `种子${s} ${期}`).toStrictEqual(留补建 ? 看板期望(渠道们, 旧底[期], 去底[期], false) : 基板.算看板(渠道们, 按分母换分子(渠道们, 旧底[期]), false));
+        报过 += 新.预警.length;
+      }
+    }
+    expect(报过).toBeGreaterThan(0);
   });
 
   it("看板底数、看板一屏、周期起点、商机 / 订单时间随机数据逐项一致", () => {
@@ -163,6 +224,15 @@ describe("渠道页（channel-stats / channel-dash）改前改后 0 差异", () 
       for (const 区间 of 区间们) {
         const 新底 = 页板.算看板底数(渠道ids, 项目们, 投入们, 今, 区间, true);
         const 旧底 = 基板.算看板底数(渠道ids, 项目们, 投入们, 今, 区间, true);
+        const 去底 = 基板.算看板底数(渠道ids, 去补建(项目们), 投入们, 今, 区间, true);
+        补分子([旧底, 去底], 项目们, 今, 区间);
+        for (const 期 of Object.keys(旧底).filter((k) => k !== "市场判定开") as ("本月" | "本季" | "全部" | "自定义")[]) {
+          for (const id of 渠道ids) {
+            const 旧格 = 旧底[期]![id]!, 去格 = 去底[期]![id]!;
+            const 差 = { 补建线索: 旧格.线索 - 去格.线索, 补建商机: 旧格.商机 - 去格.商机, 补建订单: 旧格.订单 - 去格.订单, 补建已判定: 旧格.已判定 - 去格.已判定, 补建有效: 旧格.有效 - 去格.有效 };
+            Object.assign(旧格, { 起线索: 去格.起线索, 起有效: 去格.起有效 }, Object.fromEntries(Object.entries(差).filter(([, n]) => n > 0)));
+          }
+        }
         // T-1096 多出的「两边都列不出」条数：对照只比原有字段；新字段另算——只拿这些项目交给基线，它的商机 / 订单数就是该有的值
         const 原有 = structuredClone(新底);
         const 列不出底 = 基板.算看板底数(渠道ids, 项目们.filter((p) => p.名单 === null), 投入们, 今, 区间, true);
@@ -181,12 +251,12 @@ describe("渠道页（channel-stats / channel-dash）改前改后 0 差异", () 
         for (const 期 of Object.keys(新底).filter((k) => k !== "市场判定开") as ("本月" | "本季" | "全部" | "自定义")[]) {
           for (const 筛 of [false, true]) {
             const 子 = 渠道们.slice(0, g.整(0, 4));
-            expect(页板.算看板(子, 新底[期]!, 筛), `看板 种子${s} ${期}`).toStrictEqual(基板.算看板(子, 旧底[期]!, 筛));
+            expect(页板.算看板(子, 新底[期]!, 筛), `看板 种子${s} ${期}`).toStrictEqual(看板期望(子, 旧底[期]!, 去底[期]!, 筛));
           }
           const f = 新底[期]!;
           const 全员 = { 有效率: g.选([null, 0.2, 0.5]), 转商机: g.选([null, 0.1, 0.4]) };
           for (const 分母 of ["总线索", "有效线索"] as const) {
-            expect(页板.低效预警(渠道们, f, 全员, 分母)).toStrictEqual(基板.低效预警(渠道们, f, 全员, 分母));
+            expect(页板.低效预警(渠道们, f, 全员, 分母)).toStrictEqual(预警换线索(基板.低效预警(渠道们, 按分母换分子(渠道们, 去底[期]!, 分母), 全员, 分母), 旧底[期]!));
           }
           expect(页板.环形of(渠道们, f, false)).toStrictEqual(基板.环形of(渠道们, f, false));
         }

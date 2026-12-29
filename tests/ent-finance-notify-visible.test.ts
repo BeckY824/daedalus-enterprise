@@ -208,7 +208,7 @@ describe("夜扫", () => {
 const 来源 = /(财务名单们|财务收件人们|在职财务们|可标已开票的人)\(|指定人们\("财务"/;
 const 过筛 = /打得开的\(|能看的财务\(|财务收件(于)?\(/;
 const 不用筛: readonly (readonly [string, string])[] = [
-  ["lib/enterprise/permissions.ts", "可标已开票的人(org).includes(me.id)"], // 判这个人能不能办，不是收件
+  ["lib/enterprise/permissions.ts", "是可标已开票的人(org, me.id)"], // 判这个人能不能办，不是收件
   ["lib/project/invoiced.ts", "可标已开票的人(org).includes(me.id)"], // 同上
   ["lib/project/finance-board/shipment-db.ts", '!指定人们("财务", org).includes(me.id)'], // 同上
   ["lib/project/finance-board/remind-live.ts", '!指定人们("财务", org).includes(me.id)'], // 同上；单子下面逐单再过 能看的财务

@@ -119,9 +119,9 @@ export type Proposal =
    * method：企业版沟通方式（11-18：AI 没给类型时按个人习惯带上，和类型对得上才留）
    */
   | (Base & { kind: "add_followup"; type: string; title: string; content: string; occurredAt: string; projectId?: string; method?: string; /** 卡上点的联系人（T-0727）；不给由总闸定 */ contactId?: string; /** 出卡时唯一能记的项目，服务端签过名（own-project-follow.ts），确认时核；不落库 */ 出卡项目?: string; /** 飞书卡点了交付结清的项目（T-1381），能不能记由 saveFollowUp 核 */ 售后回访?: boolean })
-  | (Base & { kind: "add_plan"; subject: string; plannedAt: string; method: string; /** 把项目现有下一步改日子（T-1373，服务端核对后才认） */ 改下一步?: 改下一步标记; /** 企业版项目模式：卡上选的项目（写到它的下一步，T-0563）；不给 = 服务端按默认落点 */ projectId?: string })
+  | (Base & { kind: "add_plan"; subject: string; plannedAt: string; method: string; /** 把项目现有下一步改日子（T-1373，服务端核对后才认） */ 改下一步?: 改下一步标记; /** 原话没说几点、代填的钟点（T-1515，只用来在卡上写明） */ 默认钟点?: string; /** 企业版项目模式：卡上选的项目（写到它的下一步，T-0563）；不给 = 服务端按默认落点 */ projectId?: string })
   | (Base & { kind: "add_lead"; name: string; contact: string; phone: string; source: string; status: string; remark: string;
-      /** 下一步时间（企业版建成项目用，开了超时回收必填，YYYY-MM-DD HH:mm，没说钟点 08:30）；别的版本不看（10-27） */ nextAt?: string;
+      /** 下一步时间（企业版建成项目用，开了超时回收必填，YYYY-MM-DD HH:mm，没说钟点 08:30）；别的版本不看（10-27） */ nextAt?: string; /** 默认钟点已过、空着：摆这格就得补上（T-1529） */ 要时间?: boolean;
       /** 联系方式几行（类型 + 号码，企业版，11-17 员工反馈「只能填电话」）；没有 = 老卡，按 phone / 微信 / 邮箱 / WhatsApp 几格算（线索号码行） */
       联系方式?: 线索联系方式[] }
       & 线索卡多的格 & 线索建档格)
@@ -532,7 +532,7 @@ export function buildProposal(
       source: src.value,
       status: st.value,
       remark: str(args.remark, 2000),
-      ...(下一步.at ? { nextAt: 下一步.at } : {}),
+      ...(下一步.at ? { nextAt: 下一步.at } : {}), ...(args.要时间 === true ? { 要时间: true } : {}),
       ...多的格,
       ...收线索建档格(args),
     },
@@ -583,7 +583,7 @@ export function missingFields(p: Proposal, b?: 叫法, 建档?: 建档必填): s
     if (企格 && 是号码当名字(p.name, 线索号码行(p))) miss.push("客户名称（不能填号码）");
     if (企格 && 是号码当名字(p.contact, 线索号码行(p))) miss.push("联系人姓名（不能填号码）");
     if (建档?.只用项目 && !p.source.trim()) miss.push("来源（渠道）");
-    if (建档?.只用项目 && 建档.要下一步 && !p.nextAt) miss.push("下一步时间");
+    if (建档?.只用项目 && (建档.要下一步 || (p.要时间 && (p.市场判定 as { 去向?: string } | undefined)?.去向 !== "终止")) && !p.nextAt) miss.push("下一步时间");
     // 开了超时回收下一步计划也必填（11-05，和 建档向导 的 要下一步文字 同口径）
     if (建档?.只用项目 && 建档.要下一步 && !p.下一步?.trim()) miss.push("下一步计划");
     const 企 = 企格;

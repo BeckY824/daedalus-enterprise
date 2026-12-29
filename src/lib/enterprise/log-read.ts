@@ -6,6 +6,7 @@ import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
 import { 一律看得到底价 } from "@/lib/project/commission-db";
 import { 提成公式动作 } from "@/lib/project/settle-words";
 import { 权限组织 } from "./org";
+import { 公海名打码, 在公海的客户们 } from "./phone-mask";
 import { 出公海那一行动作 } from "./pool-exit-row";
 import type { 谁 } from "./permissions";
 
@@ -84,15 +85,16 @@ export async function 读必填拦截记录(范围: 日志范围): Promise<拦�
   if (!行们.length) return [];
   const [人们, 项目们] = await Promise.all([
     prisma.user.findMany({ where: { id: { in: [...new Set(行们.map((r) => r.userId))] } }, select: { id: true, name: true } }),
-    prisma.project.findMany({ where: { id: { in: [...new Set(行们.map((r) => r.projectId))] } }, select: { id: true, name: true, deletedAt: true } }),
+    prisma.project.findMany({ where: { id: { in: [...new Set(行们.map((r) => r.projectId))] } }, select: { id: true, name: true, deletedAt: true, customerId: true } }),
   ]);
+  const 公 = await 在公海的客户们(项目们.map((p) => p.customerId)); // 和导出同一把尺（T-1602）
   const 人 = new Map(人们.map((u) => [u.id, u.name]));
   const 项目 = new Map(项目们.map((p) => [p.id, p]));
   return 行们.map((r) => {
     const p = 项目.get(r.projectId);
     return {
       id: r.id, at: r.at.toISOString(), 操作人: 人.get(r.userId) ?? "（账号已不在）",
-      项目: p ? `${p.name}${p.deletedAt ? "（已删）" : ""}` : "（已删）",
+      项目: p ? `${公海名打码(p.name, 公.has(p.customerId))}${p.deletedAt ? "（已删）" : ""}` : "（已删）",
       节点: `${r.phase}·${r.node}`, 拦法: r.kind, 缺: 读缺(r.missing), 入口: r.entry,
     };
   });

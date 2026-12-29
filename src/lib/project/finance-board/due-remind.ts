@@ -13,6 +13,7 @@
  * 每条只发一次：落成记号行（铃铛不算它），铃铛里每人每天并成 1 行（E-1508）；飞书进钟上那一轮，照现有推送开关走。
  * 只从夜扫的钟上触发，北京 09:00 起。总开关关着一句库都不查。
  */
+import { 到卡, 回款落点, 交付落点 } from "@/lib/project/proof-card";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -32,12 +33,13 @@ import { 多合同开着 } from "../contracts-switch";
 import { 财务板块开着 } from "./switch";
 import { 发货卡落点 } from "./states";
 import { 发货停了 } from "./shipment-gate";
+import { 岗位人, 代收因, 去哪设话 } from "./shipment-notify";
 import { 在走的项目, 停了, 项目列 } from "./still-going";
 import { 分, 元, 冲抵, type 到账, type 退款 } from "./money";
 import { 等处理条们 } from "./waiting";
 import { 能看的财务 } from "./finance-send";
 import { 放行摆数们 } from "./shipment-amounts";
-import { 打得开项目 } from "./visible";
+import { 打得开项目, 还能追的 } from "./visible";
 import { 停用话 } from "./owner-notify";
 import { 退回过的回款, 跟单人们 } from "./proof-returned";
 
@@ -120,7 +122,7 @@ async function 阶段条们(org: 组织, 今: string): Promise<提醒条[]> {
       if (d < -提前) continue;
       const 点 = d < 0 ? "前" : d < 7 ? "当" : `周${Math.floor(d / 7)}`;
       const 差话 = d < 0 ? `还有 ${-d} 天到期` : d === 0 ? "今天到期" : `已逾期 ${d} 天`;
-      const 基 = { key: `due:${s.id}:${到期日}:${点}`, 标题: `款项${差话}：${p.name}`, link: `/projects/${encodeURIComponent(p.id)}`, projectId: p.id };
+      const 基 = { key: `due:${s.id}:${到期日}:${点}`, 标题: `款项${差话}：${p.name}`, link: 到卡(p.id, 回款落点), projectId: p.id };
       const 正文 = `${s.name} · 应收日 ${到期日}`;
       const 钱话 = 异币 ? "（有别的币种到账，欠多少请财务核）" : ` · 还欠 ${元(欠).toLocaleString("zh-CN", { maximumFractionDigits: 2 })} ${s.currency}`;
       出.push({ ...基, 人们: 收.filter(带钱), 正文: 正文 + 钱话 }, { ...基, 人们: 收.filter((u) => !带钱(u)), 正文 });
@@ -152,7 +154,7 @@ async function 验收条们(org: 组织, 今: string): Promise<提醒条[]> {
     const 发货日 = 北京日(末.get(p.id)!), d = 隔几天(发货日, 今);
     return {
       人们: 跟单人们(org, p.ownerId), key: `accept:${p.id}:${发货日}:${Math.floor((d - 过) / 7)}`,
-      标题: `验收日期还没填：${p.name}`, 正文: `发货已 ${d} 天（发货日 ${发货日}），勾上验收通过，或传验收报告`, link: `/projects/${encodeURIComponent(p.id)}`, projectId: p.id,
+      标题: `验收日期还没填：${p.name}`, 正文: `发货已 ${d} 天（发货日 ${发货日}），勾上验收通过，或传验收报告`, link: 到卡(p.id, 交付落点), projectId: p.id,
     };
   });
 }
@@ -177,13 +179,15 @@ async function 先发条们(org: 组织, 今: string): Promise<提醒条[]> {
   // 收没收够只认放行时那套「款齐」；夜扫没有登录人，借一位办得了财务的人的身份算
   const 代看 = 财务[0] ?? 管[0];
   const 摆数 = 代看 ? await 放行摆数们({ id: 代看, role: "" }, 走着.map((s) => s.projectId)) : null;
+  // 「谁追」离职了、或换了负责人后已经打不开这个项目（T-1616）：改通知现任负责人
+  const 还能追 = await 还能追的(org, 走着);
   const 条们 = 走着.filter((s) => 摆数?.get(s.projectId)?.款齐 !== true).map((s) => {
     const 判不了 = 摆数?.get(s.projectId)?.款齐 !== false;
     const p = 项目们.find((x) => x.id === s.projectId)!;
     const 日 = 北京日(s.promisedPayAt!), d = 隔几天(日, 今);
     return {
-      // 「谁追」离职了改通知项目负责人（负责人也停用的照 跟单人们）
-      人们: [...new Set([...(s.chasedById && org.成员.has(s.chasedById) ? [s.chasedById] : p.pooledAt ? [] : 跟单人们(org, p.ownerId)), ...(财务.length ? 财务 : 管)])],
+      // 负责人也停用的照 跟单人们
+      人们: [...new Set([...(s.chasedById && 还能追.has(s.id) ? [s.chasedById] : p.pooledAt ? [] : 跟单人们(org, p.ownerId)), ...(财务.length ? 财务 : 管)])],
       key: `promise:${s.id}:${日}:${Math.floor(d / 7)}`,
       标题: `${d === 0 ? "说好付款的日子到了" : `说好付款日已过 ${d} 天`}：${p.name}`,
       正文: `约定付款日 ${日}，${判不了 ? "款收没收齐系统判不了，请看一下" : "款还没收齐"}`,
@@ -200,9 +204,22 @@ async function 先发条们(org: 组织, 今: string): Promise<提醒条[]> {
   }));
 }
 
+/** 办这一步的人：名单空着给系统管理员（和发货单的单条通知同一套） */
+const 办事人 = (岗: "生产" | "发运", org: 组织) => 岗位人(岗, org).filter((id) => 能办(岗, { id, role: "" }, org));
+/** 代收空名单的系统管理员，正文里多一句请代办、去哪设；其余人原样 */
+function 带代办话(条: 提醒条, org: 组织, 岗位们: readonly ("生产" | "发运")[]): 提醒条[] {
+  const 按正文 = new Map<string, string[]>();
+  for (const id of 条.人们) {
+    const 因 = 代收因(id, org, 岗位们);
+    const 正文 = 因 ? `${条.正文}。${因.名.replace(/[「」]/g, "")}${因.没设 ? "还没设人" : "里现在没有能办的人"}，请代办。${去哪设话}` : 条.正文;
+    按正文.set(正文, [...(按正文.get(正文) ?? []), id]);
+  }
+  return [...按正文].map(([正文, 人们]) => ({ ...条, 正文, 人们 }));
+}
+
 /** 预计发货日前 2 天（含当天）提醒生产和发运，不写金额；键里带日子，改了预计日重新算 */
 async function 发货条们(org: 组织, 今: string): Promise<提醒条[]> {
-  const 人们 = [...new Set((["生产", "发运"] as const).flatMap((岗) => 指定人们(岗, org).filter((id) => 能办(岗, { id, role: "" }, org))))];
+  const 人们 = [...new Set((["生产", "发运"] as const).flatMap((岗) => 办事人(岗, org)))];
   if (!人们.length) return [];
   const 单们 = (await prisma.entShipment.findMany({
     where: { expectedAt: { not: null }, shippedAt: null, status: { notIn: ["不同意", "已发货", "已签收", "已取消"] }, project: { deletedAt: null, ...项目不在公海 } },
@@ -219,7 +236,7 @@ async function 发货条们(org: 组织, 今: string): Promise<提醒条[]> {
     // 发货的事：取消的一律停（留下的金额只放行付款到期那条）；退回商机、标了异常的和发货页同一个判断，点开没有这单就不催
     if (!p || f?.cancelStatus || 停了(p, f) || 发货停了(p)) return [];
     const 日 = 北京日(s.expectedAt!), d = 隔几天(今, 日);
-    return [{ 人们, key: `ship-due:${s.id}:${日}`, 标题: `${d === 0 ? "今天要发货" : `还有 ${d} 天发货`}：${p.name}`, 正文: `预计发货日 ${日}`, link: "/shipping" }];
+    return 带代办话({ 人们, key: `ship-due:${s.id}:${日}`, 标题: `${d === 0 ? "今天要发货" : `还有 ${d} 天发货`}：${p.name}`, 正文: `预计发货日 ${日}`, link: "/shipping" }, org, ["生产", "发运"]);
   });
 }
 
@@ -250,11 +267,11 @@ async function 过期条们(org: 组织, 今: string): Promise<提醒条[]> {
     // 停在哪步找哪步的人：待备货找生产，待放行找财务，已备好等负责人提，放行以后找发运
     const 岗 = s.status === "待备货" ? "生产" : s.status === "已放行" || s.status === "已安排" ? "发运" : null;
     const 卡 = `/projects/${encodeURIComponent(p.id)}?card=${发货卡落点}#${发货卡落点}`;
-    const 办 = 岗 ? 指定人们(岗, org).filter((id) => 能办(岗, { id, role: "" }, org)) : s.status === "待放行" ? await 能看的财务(org, 在职财务们(org), p.id) : [];
+    const 办 = 岗 ? 办事人(岗, org) : s.status === "待放行" ? await 能看的财务(org, 在职财务们(org), p.id) : [];
     const 日 = 北京日(s.expectedAt!);
     const 基 = { key: `ship-late:${s.id}:${日}`, 标题: `过了预计发货日还没发：${p.name}`, 正文: `预计发货日 ${日}，现在是「${s.status}」${等谁办[s.status] ? `，${等谁办[s.status]}` : ""}`, projectId: p.id };
     出.push(
-      { ...基, 人们: 办, link: 岗 ? "/shipping" : 卡 },
+      ...带代办话({ ...基, 人们: 办, link: 岗 ? "/shipping" : 卡 }, org, 岗 ? [岗] : []),
       { ...基, 人们: 跟单人们(org, p.ownerId).filter((u) => !办.includes(u)), link: 卡 },
     );
   }

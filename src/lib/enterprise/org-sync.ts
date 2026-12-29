@@ -22,6 +22,7 @@
 import { 记新成员待提示 } from "./receive-self";
 import { prisma } from "@/lib/prisma";
 import { encryptSecret, getSetting, invalidateSettingsCache, maskSecret } from "@/lib/settings";
+import { 合着存设置 } from "@/lib/settings-merge-save";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 占锁 } from "@/lib/proc-lock";
@@ -57,10 +58,7 @@ export type 通讯录设置 = {
   人对照: Record<string, string>;
   /** 上次同步给每个人的业务角色：这边的和它不一样 = 有人手动改过，不覆盖 */
   给过: Record<string, string>;
-  /**
-   * 上次同步写到每个人账号上的职位（User.title）：这边的和它一样才跟上游改，不一样 = 本人或管理员在 CRM 里改过，不覆盖
-   * （E-375：调岗后上游职务变了，「财务的」靠职位认，不跟着改就还算财务）。老设置没有这一项，读出来按空的算
-   */
+  /** 上次同步写到每个人账号上的职位（User.title）：这边的和它一样才跟上游改，不一样 = 本人或管理员在 CRM 里改过，不覆盖（E-375：调岗后上游职务变了，「财务的」靠职位认，不跟着改就还算财务）。老设置没有这一项，读出来按空的算 */
   职位给过?: Record<string, string>;
   /** 多久同步一次：默认每小时，可改半小时 */
   间隔分钟?: 通讯录间隔;
@@ -72,7 +70,6 @@ export const 通讯录键 = (源: 通讯录来源) => `entOrgSync.${源}`;
 /** 每小时一次：离上次满 55 分钟（钟每 5 分钟走一下）；选了半小时的满 25 分钟 */
 export const 通讯录间隔毫秒 = 55 * 60_000;
 const 间隔毫秒 = (s: Pick<通讯录设置, "间隔分钟">) => (s.间隔分钟 === 30 ? 25 * 60_000 : 通讯录间隔毫秒);
-/** 角色对照只能给到这些：总管理 / 管理员只有老板在组织页手动给 */
 /** 业务角色可多选（10-27），存逗号串；比较前先规整，顺序不同不算改过 */
 const 规整角色 = (x: string | null | undefined) => 拆角色(x).join(",");
 /** 通讯录只管销售这一摊：换掉销售 / 销售管理，兼着的其它角色留着 */
@@ -113,13 +110,16 @@ export async function 存通讯录间隔(源: 通讯录来源, 分钟: number, �
   return s;
 }
 
-/** 存角色对照：职务名去空格，只留能给的角色 */
-export async function 存角色对照(源: 通讯录来源, 对照: Record<string, string>, 用户: Actor): Promise<通讯录设置> {
-  const 规整: Record<string, 业务角色> = {};
-  for (const [k, v] of Object.entries(对照)) if (k.trim() && 对照能给的角色(v)) 规整[k.trim()] = v;
-  const s = await 改设置(源, { 角色对照: 规整 });
-  await recordAudit({ user: 用户, action: "update", entity: "EntOrgSync", entityId: 源, summary: `改${通讯录来源名[源]}职务对照`, detail: 规整 });
-  return s;
+/** 存角色对照：职务名去空格，只留能给的角色。没存上回那句话（同一个职务刚被别人改过，T-1594） */
+export async function 存角色对照(源: 通讯录来源, 对照: Record<string, string>, 用户: Actor, 看到的?: Record<string, string>): Promise<string | null> {
+  const 规整 = (x: Record<string, string>) => Object.fromEntries(Object.entries(x).flatMap(([k, v]) => (k.trim() && 对照能给的角色(v) ? [[k.trim(), v]] : []))) as Record<string, 业务角色>;
+  const r = await 合着存设置<通讯录设置>(通讯录键(源), { ...默认, 角色对照: 规整(对照) }, 看到的 && { ...默认, 角色对照: 规整(看到的) }, {
+    读: (x) => ({ ...默认, ...((x as Partial<通讯录设置> | null) ?? {}) }),
+    摊: (s) => ({ ...s.角色对照 }), 收: (合, 最新) => ({ ...最新, 角色对照: 合 as Record<string, 业务角色> }), 叫: ([职务]) => 职务,
+  });
+  if ("error" in r) return r.error;
+  await recordAudit({ user: 用户, action: "update", entity: "EntOrgSync", entityId: 源, summary: `改${通讯录来源名[源]}职务对照`, detail: r.新.角色对照 });
+  return null;
 }
 
 /* ───────────────────────── 凭据 ───────────────────────── */

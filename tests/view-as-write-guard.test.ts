@@ -22,6 +22,7 @@ const 免判: Record<string, string[]> = {
   "src/components/FollowCardContact.tsx": ["读联系人闸"], // 同上
   "src/app/(app)/settings/SegExtras.tsx": ["读开关改动"], // 只读
   "src/app/(app)/settings/ImportUnfixed.tsx": ["导入没固定名单"], // 只读：导入后没固定提成的名单
+  "src/app/(app)/settings/seg/FormulaUnfixed.tsx": ["公式没固定名单"], // 只读：存完公式还没固定的名单
   "src/app/(app)/customers/[id]/useQuickSave.tsx": ["saveFollowUp"], // 速记框在 全只读（看别人）时不摆，RecordView
   "src/app/(app)/invoicing/board/TodoDrawer.tsx": ["读待办详情Action"], // 只读；确认、退回的钮在 Todo 里判
   "src/app/(app)/messages/page.tsx": ["读消息页"], // 服务端页，只读；标已读在 MessagesView 里判

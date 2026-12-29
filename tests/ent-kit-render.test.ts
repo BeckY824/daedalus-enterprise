@@ -47,6 +47,11 @@ it("清单行：能完成画圆圈、只能看画图标；客户 · 方式；逾
   expect(出).toContain('data-over="true"');
   expect(出).toContain('class="kit-row-ic">跟');
   expect(出.match(/kit-row-done/g)).toHaveLength(1);
+  // 标题和客户名去同一处、键盘只停客户名；没有客户的标题就是字（T-1558）
+  const 题 = [...出.matchAll(/class="kit-row-title">(.*?)<\/span>/g)].map((m) => m[1]);
+  expect(题[0]).toMatch(/^<a [^>]*href="\/customers\/c1"/);
+  expect(题[0]).toContain('tabindex="-1"');
+  expect(题[1]).toBe("只能看");
 });
 
 it("页头：返回、标题、ⓘ、右侧动作", () => {

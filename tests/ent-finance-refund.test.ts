@@ -222,6 +222,23 @@ describe("确认退款", () => {
     expect(await 日志数("refund-revoke")).toBe(1);
     expect(await 读了(键)).toEqual([false]);
   });
+  it("撤销确认：收到过「已确认」的人再收一条、带项目名和原因，旧的收掉；再确认、再撤各算各的（T-1545）", async () => {
+    const 名 = (await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).name;
+    const 收 = (头: string) => prisma.entNotice.findMany({ where: { userId: 销售.id, dedupeKey: { startsWith: 头 } }, orderBy: { createdAt: "asc" } });
+    await 确退(单id);
+    expect((await 收("refund-confirm:"))[0].title).toContain(名);
+    expect(await 收("refund-unconfirm:")).toHaveLength(0);
+    expect(await 撤退(单id)).toEqual({ ok: true });
+    const 改 = await 收("refund-unconfirm:");
+    expect(改).toHaveLength(1);
+    expect(改[0].title).toContain(名);
+    expect(改[0].body).toContain("原因：");
+    expect((await 收("refund-confirm:")).every((n) => n.readAt)).toBe(true);
+    expect(await 确退(单id)).toEqual({ ok: true });
+    expect((await 收("refund-confirm:")).filter((n) => !n.readAt)).toHaveLength(1);
+    expect(await 撤退(单id)).toEqual({ ok: true });
+    expect(await 收("refund-unconfirm:")).toHaveLength(2);
+  });
   it("总开关关着：三个动作都拒；撤销回款确认照旧，不碰退款单", async () => {
     await 开(undefined);
     for (const r of [await 确退(单id), await 作废(单id), await 撤退(单id)]) expect(r).toEqual({ ok: false, error: 退款话.关着 });
@@ -259,7 +276,48 @@ describe("看不到项目的财务办已经交到手里的单", () => {
     const id = await 备单();
     expect(await 以(外财, () => 退回退款Action(id, "账号不对"))).toEqual({ ok: true });
     expect(await 单()).toMatchObject({ status: "已退回", returnReason: "账号不对" });
-    expect(await prisma.entNotice.count({ where: { userId: 财务.id, dedupeKey: `refund-return:${id}` } })).toBe(1);
+    const n = await prisma.entNotice.findFirstOrThrow({ where: { userId: 财务.id, dedupeKey: `refund-return:${id}` } });
+    expect(n.body).toContain("账号不对");
+    expect(n.link).toBe(`/projects/${项目id}?card=project-refund#project-refund`);
+  });
+  it("财务作废：登记人收到通知，带原因、点了到退款卡（T-1626）", async () => {
+    const 名 = (await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).name;
+    const id = await 备单();
+    expect(await 作废(id, 外财)).toMatchObject({ ok: true });
+    const n = await prisma.entNotice.findFirstOrThrow({ where: { userId: 财务.id, dedupeKey: `refund-voided:${id}` } });
+    expect(n.title).toContain(名); expect(n.body).toContain("不退了");
+    expect(n.link).toBe(`/projects/${项目id}?card=project-refund#project-refund`);
+  });
+  it("财务作废自己登记的：不给自己发（T-1626）", async () => {
+    const id = await 备单();
+    expect(await 作废(id, 财务)).toMatchObject({ ok: true });
+    expect(await prisma.entNotice.count({ where: { dedupeKey: `refund-voided:${id}` } })).toBe(0);
+  });
+  it("财务作废时登记的人已停用：不给 TA 发（T-1626）", async () => {
+    const id = await 备单();
+    await prisma.entRefund.update({ where: { id }, data: { byUserId: 别人.id } });
+    await prisma.user.update({ where: { id: 别人.id }, data: { active: false } });
+    expect(await 作废(id, 外财)).toMatchObject({ ok: true });
+    expect(await prisma.entNotice.count({ where: { dedupeKey: `refund-voided:${id}` } })).toBe(0);
+  });
+  it("财务作废时登记的人已经不管这个项目：不带项目名、原因和链接（T-1626）", async () => {
+    const id = await 备单();
+    const 名 = (await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).name;
+    await prisma.entRefund.update({ where: { id }, data: { byUserId: 别人.id } });
+    expect(await 作废(id, 外财)).toMatchObject({ ok: true });
+    const n = await prisma.entNotice.findFirstOrThrow({ where: { userId: 别人.id, dedupeKey: `refund-voided:${id}` } });
+    expect(`${n.title}${n.body}`).not.toContain(名); expect(`${n.title}${n.body}`).not.toContain("不退了");
+    expect(n.link).toBeNull();
+  });
+  it("退回时登记的人已经不管这个项目：照样告诉一声，不带项目名、原因和链接（T-1545）", async () => {
+    const id = await 备单();
+    const 名 = (await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).name;
+    await prisma.entRefund.update({ where: { id }, data: { byUserId: 别人.id } });
+    expect(await 以(外财, () => 退回退款Action(id, "账号不对"))).toEqual({ ok: true });
+    const n = await prisma.entNotice.findFirstOrThrow({ where: { userId: 别人.id, dedupeKey: `refund-return:${id}` } });
+    expect(`${n.title}${n.body}`).not.toContain(名);
+    expect(`${n.title}${n.body}`).not.toContain("账号不对");
+    expect(n.link).toBeNull();
   });
   it("确认到账：冲抵表有这一笔", async () => {
     expect(await 存([{ name: "全款", amount: 1000 }])).toEqual({ ok: true });

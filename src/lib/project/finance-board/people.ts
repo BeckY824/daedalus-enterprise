@@ -34,4 +34,6 @@ export const 板块开着时在名单 = (id: string, org: 组织 | null): boolea
   return 存的 ? 存的.has(id) && (开票列表财务.has(id) || 财务的(org, id)) : 开票列表财务.has(id);
 };
 /** 可标已开票的人（T-1056）：财务板块开着 = 财务名单里在职的，两份合一；关着 = 设置「可标已开票」存的那份。读名单一律用这个，别直接读 org.可标已开票 */
-export const 可标已开票的人 = (org: 组织 | null): string[] => (!org ? [] : 财务板块开() ? [...org.成员.keys()].filter((id) => 在财务名单(id, org)) : [...(org.可标已开票 ?? [])]);
+export const 可标已开票的人 = (org: 组织 | null): string[] => (!org ? [] : 财务板块开() ? [...org.成员.keys()].filter((id) => 板块开着时在名单(id, org)) : [...(org.可标已开票 ?? [])]);
+/** 这一位在不在上面那份里。逐个项目判「能不能看金额」走这里：不把全员过一遍（T-1575，渠道页 8 万多个项目各扫一遍全员要几十秒） */
+export const 是可标已开票的人 = (org: 组织 | null, id: string): boolean => (!org ? false : 财务板块开() ? org.成员.has(id) && 板块开着时在名单(id, org) : [...(org.可标已开票 ?? [])].includes(id));

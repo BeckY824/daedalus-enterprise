@@ -203,6 +203,14 @@ describe("下拉置灰（B）", () => {
   });
 });
 
+it("本人关了接收的也灰（T-1561，服务端哪种办法都拦）；只关周末假日接收的不灰；又被暂停的写暂停", async () => {
+  await setSetting("enterprise.receive_self", { [甲]: { 接收: false, 周末假日接收: false }, [乙]: { 接收: true, 周末假日接收: false } });
+  invalidateSettingsCache();
+  expect(await 暂停置灰话们()).toEqual({ [甲]: "「接收新线索」关着" });
+  await 暂停(甲);
+  expect((await 暂停置灰话们())[甲]).toContain("暂停");
+});
+
 describe("置灰补齐：可指定名单 / 分配框 / 建档向导 / 卡片 / 项目转让 / 客户表单", () => {
   it("可指定名单：暂停的人不在名单里也照列、灰着写原因；不在名单的普通人仍不列；现值是暂停的人不重复", async () => {
     await 暂停(甲);

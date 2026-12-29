@@ -65,7 +65,7 @@ beforeAll(async () => {
     const 复盘=(页签,里,view='现在')=><DataShell view={view} 项目 页签={页签} 选人={选人} 批次={页签==='data'?批次:undefined}>{里}</DataShell>;
     const 统=(i)=>({关联线索:1234+i,已流失:12,有效线索:199,已判定:200,关联商机:234,关联订单:123,关联项目:1567,累计成交:[{币种:'CNY',合计:12345678}],累计成交待核:0,当前投入:[{币种:'CNY',合计:2345678}],产出比:5.26,产出比说明:null,累计运营天数:365,线索转商机:{分子:1,分母:40,比例:0.1234},商机转订单:{分子:0,分母:0,比例:null}});
     const 渠行=(i)=>({id:'c'+i,name:'渠道'+i+'编造合作渠道',phone:null,remark:'备注',active:true,attr:'公域引流',platform:'平台甲',mainId:'m1',strategies:[],endDate:null,createdAt:日,updatedAt:日,createdByName:'编造甲',channelOwnerId:'u1',channelOwnerName:'编造甲',统计:统(i),客户数:0,投入数:0,项目数:0});
-    const 渠道=(rows)=>{const 数=()=>Object.fromEntries(rows.map(r=>[r.id,{线索:1234,已判定:200,有效:199,商机:234,订单:123,成交:[{币种:'CNY',合计:12345678}],投入:[{币种:'CNY',合计:2345678}],起线索:1234,起有效:199,起转商机:234}]));
+    const 渠道=(rows)=>{const 数=()=>Object.fromEntries(rows.map(r=>[r.id,{线索:1234,已判定:200,有效:199,商机:234,订单:123,成交:[{币种:'CNY',合计:12345678}],投入:[{币种:'CNY',合计:2345678}],起线索:1234,起有效:199,起转商机:234,起有效转商机:234}]));
       return <ChannelsView rows={rows} users={[{id:'u1',name:'编造甲',email:'a',role:'SALES',active:true}]} 属性选项={['公域引流']} 能管 能录 看板底数={{本月:数(),本季:数(),全部:数()}} 公海={null} 两层 主渠道们={rows.length?[{id:'m1',name:'平台甲',active:true,allowSub:true,attr:null,ownerId:null,owner:null}]:[]}/>};
     const 教练=(n)=>({取数时刻:日,配置:{甲:{开:true}},行们:列(n,i=>({id:'u'+i,名:'编造'+i,来源:'直属',在推数:3,命中项目数:i?0:1,卡点:i?null:{项目id:'p',项目名:'项目',标题:长,类型:'重要',影响:'',时限:''},下一步:{项目名:'项目',文字:'回访'+长,时间:日},项目们:[{id:'p'+i,名:'项目'+长,节点:'潜客培育',命中:i?[]:[{规则:'甲',理由:'超过 7 天没有沟通'}],能发主题:true,下一步:{文字:'回访',时间:日}}]}))});
     const 分={cognition:4,expertise:3,relationship:5,negotiation:2,execution:4};

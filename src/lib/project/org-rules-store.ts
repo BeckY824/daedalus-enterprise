@@ -5,9 +5,12 @@ import { 企业版 } from "../enterprise/switch";
 import { 规整组织规则, type 组织规则 } from "./org-rules";
 import { 字典of } from "./stage-dict";
 
+/** 这套（企业版 / 通用版）的节点字典 */
+const 本套 = () => 字典of(企业版());
+
 /** 存着的节点天数、必填按这套的节点名对上（企业版 10-31 改名：旧 key 读出来就是新名） */
 export async function 读组织规则(): Promise<组织规则> {
-  return 规整组织规则(await getSetting("orgRules"), 字典of(企业版()));
+  return 规整组织规则(await getSetting("orgRules"), 本套());
 }
 
 /**
@@ -19,7 +22,15 @@ export async function 生效组织规则(): Promise<组织规则> {
 }
 
 export async function 存组织规则(规则: 组织规则): Promise<void> {
-  await setSetting("orgRules", 规整组织规则(规则, 字典of(企业版())));
+  await setSetting("orgRules", 规整组织规则(规则, 本套()));
+}
+
+/** 事务里读库里最新的那份（不走设置缓存），规整口径同 读组织规则 */
+export async function 事务里读组织规则(tx: Prisma.TransactionClient): Promise<组织规则> {
+  const 行 = await tx.setting.findUnique({ where: { key: "orgRules" } });
+  let 存的: unknown = null;
+  try { 存的 = 行 ? JSON.parse(行.value) : null; } catch { 存的 = null; }
+  return 规整组织规则(存的, 本套());
 }
 
 /**
@@ -32,12 +43,8 @@ export async function 条件存组织规则(tx: Prisma.TransactionClient, 期望
     const 末 = await tx.auditLog.findFirst({ where: { entity: "Setting", entityId: "orgRules" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true } });
     if (末?.id !== 最近行id) return false;
   }
-  const 行 = await tx.setting.findUnique({ where: { key: "orgRules" } });
-  let 存的: unknown = null;
-  try { 存的 = 行 ? JSON.parse(行.value) : null; } catch { 存的 = null; }
-  const 字典 = 字典of(企业版());
-  if (JSON.stringify(规整组织规则(存的, 字典)) !== JSON.stringify(期望现值)) return false;
-  const raw = JSON.stringify(规整组织规则(新, 字典));
+  if (JSON.stringify(await 事务里读组织规则(tx)) !== JSON.stringify(期望现值)) return false;
+  const raw = JSON.stringify(规整组织规则(新, 本套()));
   await tx.setting.upsert({ where: { key: "orgRules" }, update: { value: raw }, create: { key: "orgRules", value: raw } });
   // 缓存在事务提交前清一次不够（提交前别人读到旧值又缓存上）：事务回调返回后调用方再清一次
   invalidateSettingsCache();

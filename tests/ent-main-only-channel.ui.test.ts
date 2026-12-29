@@ -48,7 +48,7 @@ beforeAll(async () => {
       主('m4','没人管的主渠道',{}),
       主('m5','停了的空主渠道',{active:false,ownerId:'u1',ownerName:'运营甲',attr:'主动自拓'}),
     ];
-    const rows=[行('a','抖音|官方号','抖音','m1','me','小王','公域引流',2),行('b','抖音|小号','抖音','m1','me','小王','公域引流',3)];
+    const rows=[行('a','抖音|官方号','抖音','m1','me','小王','公域引流',2),{...行('b','抖音|小号','抖音','m1','me','小王','公域引流',3),属性沿用:true}];
     window.__channels=()=>壳(<ChannelsView rows={rows} users={users} 属性选项={['公域引流','主动自拓']} 能管 主渠道们={主们} 两层/>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -99,6 +99,41 @@ it("新建渠道：选了主渠道，属性、负责人先带主渠道的；自�
     expect(await 页不横滚(page)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+it("编辑子渠道换主渠道：属性本来沿用的跟着换，自己填过的不动；负责人都不动（T-1595）", async () => {
+  for (const [名, 属性] of [["小号", "主动自拓"], ["官方号", "公域引流"]]) {
+    const { page, errors } = await open(1366);
+    try {
+      await page.getByRole("button", { name: `更多操作 抖音|${名}` }).first().click();
+      await page.getByRole("menuitem", { name: "编辑", exact: true }).click();
+      const 弹窗 = page.locator(".ant-modal:visible").first();
+      await 弹窗.waitFor();
+      await 开完(弹窗);
+      await 弹窗.getByLabel("主渠道").fill("百度");
+      await expect.poll(async () => (await 选着(弹窗, "渠道属性")).trim()).toBe(属性);
+      expect((await 选着(弹窗, "负责人")).trim()).toBe("小王");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
+it("编辑子渠道只改备注：沿用的属性交空、不写死成打开时那个；自己填过的照交（T-1595）", async () => {
+  for (const [名, 交] of [["小号", ""], ["官方号", "公域引流"]]) {
+    const { page, errors } = await open(1366);
+    try {
+      await page.getByRole("button", { name: `更多操作 抖音|${名}` }).first().click();
+      await page.getByRole("menuitem", { name: "编辑", exact: true }).click();
+      const 弹窗 = page.locator(".ant-modal:visible").first();
+      await 弹窗.waitFor();
+      await 开完(弹窗);
+      await 弹窗.getByLabel("备注").fill("只改备注");
+      await 弹窗.getByRole("button", { name: /保\s*存/ }).click();
+      await expect.poll(async () => (await 存的(page)).length).toBe(1);
+      expect((await 存的(page))[0]).toMatchObject(["saveChannel", { remark: "只改备注", attr: 交 }]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
 });
 
 /** 元素中心点上最顶层的是不是它自己（或它里面的东西） */
@@ -164,7 +199,7 @@ for (const width of [1024, 1280, 1366]) {
       expect(窗.x >= 0 && 窗.x + 窗.width <= width).toBe(true);
       await 弹窗.getByRole("button", { name: /保\s*存/ }).click();
       await expect.poll(async () => (await 存的(page)).length).toBe(1);
-      expect((await 存的(page))[0]).toMatchObject(["saveMainChannel", { id: "m2", name: "百度", ownerId: "u1", attr: "主动自拓" }]);
+      expect((await 存的(page))[0]).toEqual(["saveMainChannel", { id: "m2" }]); // 什么都没改：只交是哪一个（T-1595）
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });

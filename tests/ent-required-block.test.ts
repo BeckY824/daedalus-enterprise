@@ -7,6 +7,7 @@
  *   - 导出：卡了多久按之后第一次离开这个节点的节点变更算；卡超 24 小时的项目数；按节点分布
  *   - 不是企业版不记
  */
+import { 北京时刻 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "乙", email: "yi", role: "SALES", title: "", avatar: null } }));
@@ -192,7 +193,7 @@ describe("界面上拦下（不经服务端推进）也记", () => {
 
 describe("导出：卡了多久、卡超 24 小时、按节点", () => {
   it("离开节点按之后第一次节点变更算；还没离开算到导出那一刻；按节点分布", async () => {
-    const 今 = new Date("2026-11-23T12:00:00Z");
+    const 今 = 北京时刻("2001-02-03 20:00");
     const 时 = (h: number) => new Date(今.getTime() - h * 3_600_000);
     const a = await 项目({ name: "甲项目" });
     const b = await 项目({ name: "乙项目", node: "线索验证" });
@@ -224,30 +225,44 @@ describe("导出：卡了多久、卡超 24 小时、按节点", () => {
     expect(乙行[列("卡了多久（小时）")]).toBe("30");
   });
 
+  it("公海客户的名字、项目名打码，出了公海照写（T-1602）", async () => {
+    const 今 = 北京时刻("2001-02-03 20:00");
+    const 号 = "13900001234";
+    await prisma.customer.update({ where: { id: 客户 }, data: { name: 号 } });
+    const a = await 项目({ name: 号 });
+    await prisma.entRequiredBlock.create({ data: { at: new Date(今.getTime() - 3_600_000), userId: 乙.id, projectId: a.id, customerId: 客户, phase: "线索", node: a.node, kind: "节点必填", missing: "[]", entry: "完成节点" } });
+    const 两列 = async () => {
+      const d = await 读拦截导出(new Date(今.getTime() - 86_400_000), 今);
+      return ["客户名", "项目"].map((k) => d.明细.行[0][d.明细.表头.indexOf(k)]);
+    };
+    expect(await 两列()).toEqual([号, 号]);
+    await prisma.customerPool.create({ data: { customerId: 客户 } });
+    for (const x of await 两列()) { expect(x).toContain("*"); expect(x).not.toContain(号); }
+  });
   it("超上限留最新的：倒序取再翻回正序，汇总写明截断、从哪一刻起；没超不截断", async () => {
-    const 今 = new Date("2026-11-23T12:00:00Z");
+    const 今 = 北京时刻("2001-02-03 20:00");
     const 时 = (h: number) => new Date(今.getTime() - h * 3_600_000);
     const p = await 项目();
     for (const h of [50, 40, 30, 20, 10]) {
       await prisma.entRequiredBlock.create({ data: { at: 时(h), userId: 乙.id, projectId: p.id, customerId: 客户, phase: "线索", node: p.node, kind: "节点必填", missing: JSON.stringify([`缺${h}`]), entry: "完成节点" } });
     }
     const d = await 读拦截导出(时(24 * 7), 今, 3);
-    expect(d.汇总).toMatchObject({ 次数: 3, 截断: true, 最早: "2026-11-22 14:00" });
+    expect(d.汇总).toMatchObject({ 次数: 3, 截断: true, 最早: "2001-02-02 14:00" });
     const 缺 = d.明细.表头.indexOf("缺哪几项");
     // 留下的是最新的三行（30、20、10 小时前），按时间正序
     expect(d.明细.行.map((r) => r[缺])).toEqual(["缺30", "缺20", "缺10"]);
     const 全 = await 读拦截导出(时(24 * 7), 今, 5);
-    expect(全.汇总).toMatchObject({ 次数: 5, 截断: false, 最早: "2026-11-21 18:00" });
+    expect(全.汇总).toMatchObject({ 次数: 5, 截断: false, 最早: "2001-02-01 18:00" });
     // 「时间（北京）」固定按北京墙钟写，不靠业务钟开关、服务器 TZ 换成伦敦也一样
     vi.stubEnv("CRM_ENTERPRISE", "");
     vi.stubEnv("TZ", "Europe/London");
     const 伦敦 = await 读拦截导出(时(24 * 7), 今, 3);
-    expect(伦敦.汇总).toMatchObject({ 起: "2026-11-16 20:00", 止: "2026-11-23 20:00", 最早: "2026-11-22 14:00" });
-    expect(伦敦.明细.行[0][0]).toBe("2026-11-22 14:00");
+    expect(伦敦.汇总).toMatchObject({ 起: "2001-01-27 20:00", 止: "2001-02-03 20:00", 最早: "2001-02-02 14:00" });
+    expect(伦敦.明细.行[0][0]).toBe("2001-02-02 14:00");
   });
 
   it("5 万行一次算完不到 1 秒（按节点统计不再每段回头 find，离开时刻按变更二分）", () => {
-    const 今 = new Date("2026-11-23T12:00:00Z");
+    const 今 = 北京时刻("2001-02-03 20:00");
     const 起 = new Date(今.getTime() - 365 * 86_400_000);
     const 节点们 = ["潜客培育", "线索验证", "线索推进", "需求确认", "方案报价"];
     const 行们: Parameters<typeof 汇拦截导出>[0][number][] = [];

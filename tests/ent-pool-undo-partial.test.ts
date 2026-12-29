@@ -94,6 +94,20 @@ it("第 5 位抛错：其余照撤，日志、通知、刷新都做；再点只�
   expect(await 通知()).toHaveLength(0);
 });
 
+it("T-1550 接手人已读、撤一半出错：先撤成的说一声，再点撤完的也说一声，各一条", async () => {
+  const { 原, 序, 撤 } = await 分(2);
+  await prisma.entNotice.updateMany({ where: { userId: 丙 }, data: { readAt: new Date(1_000_000_000_000) } });
+  m.坏.add(序[1]);
+  const 一 = await 能再撤(原, 撤)();
+  const 撤了的 = async () => (await 通知()).filter((n) => n.dedupeKey?.startsWith("pool-assign-undone:")).map((n) => n.title);
+  const 话 = async (id: string) => `总管某 撤销了分配，客户「${(await prisma.customer.findUniqueOrThrow({ where: { id } })).name}」已回公海，不用跟了`;
+  expect(await 撤了的()).toEqual([await 话(序[0])]);
+  m.坏.clear();
+  await (一 as { 再撤: () => Promise<unknown> }).再撤();
+  expect((await 撤了的()).sort()).toEqual([await 话(序[0]), await 话(序[1])].sort());
+  expect((await 通知()).filter((n) => n.readAt)).toHaveLength(1);
+});
+
 it("同一种错连着 3 位就停，后面的不再试，一并算没撤成", async () => {
   const { 原, 序, 撤 } = await 分(8);
   for (const id of 序.slice(2)) m.坏.add(id);
@@ -202,6 +216,21 @@ describe("公海页撤项目", () => {
     expect(await 通知()).toHaveLength(0);
   });
 
+  it("T-1550 分项目：接手人已读、撤一半出错，两次各说一声", async () => {
+    await 开项目模式();
+    const 们 = [await 建(1, ["项目一"]), await 建(2, ["项目二"])].map((x) => x.项目[0]);
+    await prisma.project.updateMany({ where: { id: { in: 们 } }, data: { pooledAt: new Date(1_000_000_000_000) } });
+    const r = await 分配公海项目(们, 丙);
+    if (!r.ok) throw new Error(r.error);
+    await prisma.entNotice.updateMany({ where: { userId: 丙 }, data: { readAt: new Date(1_000_000_000_000) } });
+    m.坏.add(们[1]);
+    const 撤了几条 = async () => (await 通知()).filter((n) => n.dedupeKey?.startsWith("pool-assign-undone:project") || n.title.includes("撤销了分配")).length;
+    await 撤销公海项目("分配", 们, 丙, r.整包);
+    expect(await 撤了几条()).toBe(1);
+    m.坏.clear();
+    await 撤销公海项目("分配", [们[1]], 丙);
+    expect(await 撤了几条()).toBe(2);
+  });
   it("整包里一位客户出错、一位移交没了结：正文留着「也一起给你了」；随客户没撤不重复数；整包再点后通知只列移交没了结那位的", async () => {
     await 开项目模式();
     const 位 = [await 建(1, ["甲一", "乙一"]), await 建(2, ["甲二", "乙二"]), await 建(3, ["甲三", "乙三"])];

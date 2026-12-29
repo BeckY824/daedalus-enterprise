@@ -83,6 +83,9 @@ async function 开(设: { 方式们?: string[] | null; 习惯?: { type: string; 
 const 选中的方式 = (page: Page) => page.getByRole("dialog", { name: "新建沟通" }).locator(".follow-pick-row .ant-select").first().locator(".ant-select-content").innerText().catch(() => "");
 const 方式们 = ["微信沟通", "手机通话", "WhatsApp", "线下拜访"];
 
+/** 刚存下的草稿（页面里是真时钟，过没过期按它判） */
+const 存过的 = (v: object) => ({ "daedalus:草稿:qa:项目沟通:p1": JSON.stringify({ at: Date.now(), v }) });
+
 it("有习惯：打开就选好最近用得最多的那种（不是写死的微信，也不是外贸就 WhatsApp）；发起主体照旧默认", async () => {
   const { page, errors } = await 开({ 方式们, 习惯: { type: "PHONE", method: "手机通话" }, 主体们: ["我方发起", "对方发起"] });
   try {
@@ -104,8 +107,7 @@ it("没有记录：照原来默认「微信沟通」；习惯里的方式字典�
 });
 
 it("带回了草稿（草稿里换过方式）：以草稿为准，习惯不盖它", async () => {
-  const 稿 = { at: Date.now(), v: { type: "WHATSAPP", method: "WhatsApp", content: "上次没交的" } };
-  const { page } = await 开({ 方式们, 习惯: { type: "PHONE", method: "手机通话" } }, { "daedalus:草稿:qa:项目沟通:p1": JSON.stringify(稿) });
+  const { page } = await 开({ 方式们, 习惯: { type: "PHONE", method: "手机通话" } }, 存过的({ type: "WHATSAPP", method: "WhatsApp", content: "上次没交的" }));
   try {
     await expect.poll(() => page.getByRole("dialog", { name: "新建沟通" }).getByLabel("沟通内容").inputValue()).toBe("上次没交的");
     await page.waitForTimeout(300);
@@ -129,4 +131,42 @@ it("AI 录入：AI 认不出方式（OTHER）→ 留着个人习惯；认出了 
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
+});
+
+// T-1539：选的方式和打开时的类型同为「电话」类时，草稿里只有 method 没有 type
+const 只存方式 = (method: string) => 存过的({ method, content: "草稿正文" });
+
+it("草稿里只改了方式（没有类型）：习惯晚到也不盖它", async () => {
+  const { page } = await 开({ 方式们, 习惯: { type: "WECHAT", method: "微信沟通" } }, 只存方式("手机通话"));
+  try {
+    await page.waitForTimeout(500);
+    expect(await 选中的方式(page)).toBe("手机通话");
+  } finally { await page.close(); }
+});
+
+it("草稿里的方式已停用：退回默认，不留空白", async () => {
+  const { page } = await 开({ 方式们, 习惯: null }, 只存方式("停用的方式"));
+  try {
+    await expect.poll(() => 选中的方式(page)).toBe("微信沟通");
+  } finally { await page.close(); }
+});
+
+it("AI 认出电话、留着草稿再打开：方式还是电话，不变回微信（T-1539）", async () => {
+  const { page } = await 开({ 方式们, 习惯: null, 解析: AI回("PHONE") }, { "daedalus.follow.mode": "AI" });
+  try {
+    const 框 = page.getByRole("dialog", { name: "新建沟通" });
+    await 框.getByLabel("沟通原话").fill("今天电话里聊了报价，下周再约");
+    await 框.getByRole("button", { name: /AI 解析填表/ }).click();
+    await expect.poll(() => 框.getByLabel("沟通内容").inputValue()).toBe("聊了报价，下周再约");
+    await expect.poll(() => 选中的方式(page)).not.toBe("微信沟通");
+    const 前 = await 选中的方式(page);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("daedalus:草稿:qa:项目沟通:p1") ?? "")).toContain("方式底");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "留着草稿，先关掉" }).click();
+    await 框.waitFor({ state: "hidden" });
+    await page.getByTestId("follow-card-new").click();
+    await expect.poll(() => 框.getByLabel("沟通内容").inputValue()).toBe("聊了报价，下周再约");
+    await page.waitForTimeout(500);
+    expect(await 选中的方式(page)).toBe(前);
+  } finally { await page.close(); }
 });

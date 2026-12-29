@@ -61,12 +61,13 @@ const 收发 = () => {
 };
 const 等发出 = () => new Promise((r) => setTimeout(r, 0));
 const 发们: Record<string, unknown>[] = [];
+const 存名们: string[] = [];
 const 改们: string[] = [];
 const 卡依赖 = (改: { 发卡?: (o: string, 卡: Record<string, unknown>, u: string) => Promise<string> } = {}) => ({
   暂存根: 根,
   发卡: 改.发卡 ?? (async (_o: string, 卡: Record<string, unknown>) => (发们.push(卡), `om_card_${发们.length}`)),
   更新卡: async (...a: unknown[]) => void 改们.push(JSON.stringify(a)),
-  挂依赖: async () => ({ 认权: async () => null, 已有: async () => 0, 存: async (x: { name: string }) => ({ id: `att_${x.name}` }) }),
+  挂依赖: async () => ({ 认权: async () => null, 已有: async () => 0, 存: async (x: { name: string }) => (存名们.push(x.name), { id: `att_${x.name}` }) }),
 });
 const 行of = (id: string) => prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
 
@@ -77,6 +78,7 @@ beforeEach(async () => {
   开关.set("feishu-inbound", true);
   开关.set(直写功能键, true);
   发们.length = 0;
+  存名们.length = 0;
   fs.rmSync(根, { recursive: true, force: true });
   fs.mkdirSync(根, { recursive: true });
   我 = (await prisma.user.create({ data: { email: "me", name: "becky", title: "销售", role: "SALES", password: "x", feishuOpenId: 号我 } })).id;
@@ -88,10 +90,10 @@ const 沟 = (c: { id: string; name: string }, content: string) => ({ id: `f-${c.
 const 办 = (c: { id: string; name: string }, subject: string) => ({ id: `p-${c.id}`, kind: "add_plan", customerId: c.id, customerName: c.name, subject, plannedAt: "", method: "电话", reason: "r" }) as unknown as Proposal;
 const 两位 = async () => [await 建客户("编造公司甲"), await 建客户("编造公司乙")] as const;
 /** 合并转发的聊天包进来，系统按昵称定了甲 */
-async function 进来(甲: { id: string }, 卡们: Proposal[], 写们: Proposal[], 正文 = "编造公司甲报价，另外编造公司乙要样品") {
+async function 进来(甲: { id: string }, 卡们: Proposal[], 写们: Proposal[], 正文 = "编造公司甲报价，另外编造公司乙要样品", 定名 = "编造公司甲") {
   const 行 = await 落();
   const { 话: 回执, 发 } = 收发();
-  await 处理入站消息(行.id, { 接口: 接(微包("示例甲", 正文)), 识图: async () => null, 总结: async () => null, 出卡: async () => ({ 卡们 }), 定客户: async () => ({ 种: "唯一" as const, 客户id: 甲.id, 客户名: "编造公司甲", 依据: "昵称" as const, 闸料: { 命中名: [], 我方昵称们: [] } }), 写卡: 写成功(写们), 回执发: 发, 卡: 卡依赖() } as never);
+  await 处理入站消息(行.id, { 接口: 接(微包("示例甲", 正文)), 识图: async () => null, 总结: async () => null, 出卡: async () => ({ 卡们 }), 定客户: async () => ({ 种: "唯一" as const, 客户id: 甲.id, 客户名: 定名, 依据: "昵称" as const, 闸料: { 命中名: [], 我方昵称们: [] } }), 写卡: 写成功(写们), 回执发: 发, 卡: 卡依赖() } as never);
   await 等发出();
   return { 行, 回执: 回执.join("\n"), 态: 读卡片态((await 行of(行.id)).draftJson)! };
 }
@@ -417,5 +419,69 @@ describe("名字一长一短的两家是两位客户（审查四种场面）", (
     const 写们: Proposal[] = [];
     await 点(态.消息号!, "write", 写们);
     expect(内容(写们[0])).toContain("两家的事一起说");
+  });
+});
+
+describe("T-1537 原文还提到别的客户：整段原文不挂到选定那位名下", () => {
+  const 原文句 = "原文还提到别的客户，没有挂到这条沟通上，可在飞书聊天里看你发的原消息";
+  const 两沟 = (甲: { id: string; name: string }, 乙: { id: string; name: string }) => [沟(甲, "甲谈报价"), 沟(乙, "乙要样品")];
+  /** 单发一个不是聊天记录的 txt：原件留着、走选人卡 */
+  async function 进txt(卡们: Proposal[]) {
+    const 行 = await 落(JSON.stringify({ event: { message: { message_id: "om_txt", message_type: "file", content: JSON.stringify({ file_key: "k", file_name: "拜访.txt" }) } } }));
+    await 处理入站消息(行.id, { 接口: 接(strToU8("编造公司甲报价，另外编造公司乙要样品")), 识图: async () => null, 总结: async () => null, 出卡: async () => ({ 卡们 }), 回执发: 收发().发, 卡: 卡依赖() } as never);
+    await 等发出();
+    return { 行, 回执: "", 态: 读卡片态((await 行of(行.id)).draftJson)! };
+  }
+
+  it("聊天包提到甲乙、记到甲：不挂聊天原文，别的附件照挂，卡上说明", async () => {
+    const [甲, 乙] = await 两位();
+    const r = await 进来(甲, 两沟(甲, 乙), []);
+    expect(存名们).toEqual(["a.png"]);
+    expect(JSON.stringify(发们)).toContain(原文句);
+    expect(r.态.原文已存).toBeUndefined();
+  });
+  it("聊天包提到甲乙、按昵称定的是丙：原文同样不挂，卡上说明", async () => {
+    const [甲, 乙] = await 两位();
+    const 丙 = await 建客户("编造公司丙");
+    const 写们: Proposal[] = [];
+    const r = await 进来(丙, 两沟(甲, 乙), 写们, undefined, "编造公司丙");
+    expect(写们.length).toBeGreaterThan(0);
+    expect(存名们).toEqual(["a.png"]);
+    expect(JSON.stringify(发们)).toContain(原文句);
+    expect(r.态.原文已存).toBeUndefined();
+  });
+  it("只提到甲：和原来一样挂聊天原文，没有那句", async () => {
+    const [甲] = await 两位();
+    await 进来(甲, [沟(甲, "甲谈报价")], [], "编造公司甲报价");
+    expect(存名们).toEqual(["a.png", "聊天原文.txt"]);
+    expect(JSON.stringify(发们)).not.toContain(原文句);
+  });
+  it.each([["甲", 0], ["乙", 1]])("上传 txt 提到甲乙、点选%s：txt 和聊天原文都不挂，只记自己的事", async (_名, i) => {
+    const [甲, 乙] = await 两位();
+    const r = await 进txt(两沟(甲, 乙));
+    const 草 = JSON.parse((await 行of(r.行.id)).draftJson!) as Record<string, unknown>;
+    await prisma.inboundCommunicationIngest.update({ where: { id: r.行.id }, data: { draftJson: JSON.stringify({ ...草, 候选: [甲.id, 乙.id] }) } });
+    const 写们: Proposal[] = [];
+    await 点(r.态.消息号!, "pick", 写们, i);
+    expect(写们.map(内容)).toEqual([i === 0 ? "甲谈报价" : "乙要样品"]);
+    expect(存名们).toEqual([]);
+    expect(改们.join("")).toContain(原文句);
+  });
+  it("上传 txt 只提到甲：txt 和聊天原文照挂", async () => {
+    const [甲] = await 两位();
+    const r = await 进txt([沟(甲, "甲谈报价")]);
+    await 点(r.态.消息号!, "pick", [], 0);
+    expect(存名们).toEqual(["拜访.txt", "聊天原文.txt"]);
+  });
+  it("不挂原文也照样收尾：按入站行里的原文补记首次有效", async () => {
+    const [甲, 乙] = await 两位();
+    const { 挂附件并转已写入 } = await import("@/lib/enterprise/feishu-card-flow");
+    const f = await prisma.followUp.create({ data: { customerId: 甲.id, ownerId: 我, occurredAt: new Date(0), type: "WECHAT", title: "记", content: "好" } });
+    const 行 = await 落();
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { followUpId: f.id, draftJson: JSON.stringify({ 文: "编造公司甲想要下周看报价和交期，另外编造公司乙要两份样品先试用", 总结: "好", 分客: 两沟(甲, 乙) }) } });
+    const 态 = await 挂附件并转已写入(行.id, { id: 我, name: "becky" } as never, { 模式: "写前确认", 客户名: 甲.name, 要点: "好", 文字条数: 1, 附: [], 勾: [], 条: null, 图字: [], 待办卡: [], 没存: [] } as never, f.id, null, 卡依赖() as never);
+    expect(态.原文未挂).toBe(true);
+    expect(存名们).toEqual([]);
+    expect(await prisma.entFollowUpFirstValid.count({ where: { followUpId: f.id } })).toBe(1);
   });
 });

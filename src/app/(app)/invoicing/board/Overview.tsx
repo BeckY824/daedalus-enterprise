@@ -115,7 +115,7 @@ function 合同块({ 单 }: { 单: 总览单 }) {
           <span className="fo-figs">
             <span>应收 {单.算不出 ? "算不出" : 额字(单.应收)}</span>
             <span>已收 {额字(单.已收)}</span>
-            {单.应收 !== null && <span>余额 {额字(单.余额)}</span>}
+            {单.应收 !== null && !单.余额算不出 && <span>{单.余额折人民币 ? "余额折人民币" : "余额"} {额字(单.余额)}</span>}
             <span>已开票 {单.已开票.length ? 额字(单.已开票) : "—"}</span>
           </span>
         )}
@@ -179,7 +179,7 @@ export default function Overview({ 数据 }: { 数据: 财务总览数据 | null
         <div><dt>汇率差</dt><dd>{金额(数据.汇率差)}</dd></div>
         <div><dt>平台待结算</dt><dd>{额字(数据.平台待结算)}</dd></div>
       </dl>
-      {数据.原币.map((r) => <div key={r.币种} className="fo-sub">其中 {r.币种} 原币：应收 {金额(r.应收, r.币种)} · 已收 {金额(r.已收, r.币种)} · 余额 {金额(r.余额, r.币种)}</div>)}
+      {数据.原币.map((r) => <div key={r.币种} className="fo-sub">其中 {r.币种} 原币：应收 {金额(r.应收, r.币种)} · 已收 {金额(r.已收, r.币种)} · 余额 {金额(r.余额, r.币种)}{r.跨币 ? "（有别的币种到账的单，余额看人民币）" : ""}</div>)}
       {(缺 || 算不出) && <div className="fo-sub">还有 {[缺, 算不出].filter(Boolean).join("、")}没算进来</div>}
 
       <div className="list-bar fo-bar">

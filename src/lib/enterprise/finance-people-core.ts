@@ -7,6 +7,11 @@ export const 指定人岗位们 = ["财务", "生产", "发运"] as const;
 export type 指定人岗位 = (typeof 指定人岗位们)[number];
 /** 财务名单只收有业务角色的人：服务端拦和设置页置灰共用这一句 */
 export const 缺业务角色话 = "TA 还没有业务角色，先在成员里设好角色再加";
+/** 拿着「打开时看到的」改出来的名单，合到最新名单上：只加减自己动过的人，别人刚加、刚去掉的照旧（T-1581） */
+export const 合名单 = (看到的: readonly string[], 改成: readonly string[], 最新: readonly string[]): string[] => [
+  ...new Set([...最新.filter((id) => 改成.includes(id) || !看到的.includes(id)), ...改成.filter((id) => !看到的.includes(id))]),
+];
+
 /** 拿掉的 = 从生产 / 发运名单里去掉过的人（财务名单只记去掉时已经没有业务角色的）：没有业务角色时照旧只当岗位账号，不变回能看公海的普通账号 */
 export type 指定人原文 = Partial<Record<指定人岗位 | "拿掉的", string[]>>;
 

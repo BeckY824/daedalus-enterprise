@@ -7,7 +7,7 @@ import { 计入待办数的计划 } from "@/lib/enterprise/plan-owner-view";
 import { 是空值, 有值, 去空, 空显, 空值符 } from "@/lib/empty-value";
 import { useFollowHistory } from "./useFollowHistory";
 import { loadCustomerFeed, readCustomerFeedRow } from "./follow-history-actions";
-import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
+import { useViewAs, 看别人时收 } from "@/components/ViewAsContext"; import { 记滚过 } from "@/components/scroll-fade";
 import { CustomerResearchCard, CustomerResearchTag } from "./useCustomerResearch";
 import EntResearchCard from "./EntResearchCard";
 
@@ -625,7 +625,7 @@ export default 看别人时收(function RecordView({
       window.clearTimeout(t);
       t = window.setTimeout(() => {
         const 没有 = () => set就地话({ 话: "这一页上没有要补的那一格，回项目页看缺项上写的在哪里填" });
-        const 格 = document.querySelector<HTMLElement>(`[data-field="${名}"]`);
+        const 格 = document.querySelector<HTMLElement>(`[data-field="${名}"]`) ?? (名 === "numbers" ? document.getElementById("cust-contacts") : null); // 联系方式记在联系人上，没有单独一格
         if (!格) return void 没有();
         露出资料格(格, () => { 滚到并闪(格); 格.focus(); }, 没有);
       }, 80);
@@ -1087,7 +1087,7 @@ export default 看别人时收(function RecordView({
     /* 主号（12-15 第三批 B）：两个以上手机号才标（只有一个时就是它，不多一枚标）；页面已把主号排在最前 */
     const 标主号 = (c.号码们 ?? []).filter((m) => m.kind === "phone").length >= 2;
     const 老号: { k: string; v: ReactNode }[] = [
-      ...(c.phone ? [{ k: "电话", v: <CopyValue 叫法="电话" value={c.phone} /> }] : []),
+      ...(c.phone ? [{ k: "电话", v: <CopyValue 可拨 叫法="电话" value={c.phone} /> }] : []),
       ...(c.email ? [{ k: "邮箱", v: <CopyValue 种类="邮箱" 叫法="邮箱" value={c.email} /> }] : []),
       ...(c.wechat ? [{ k: "微信", v: c.wechat }] : []),
     ];
@@ -1123,7 +1123,7 @@ export default 看别人时收(function RecordView({
           /* 改版后（定稿 P5 第 24 条）：联系方式几行（类型 + 号码），一人可以好几个；性别、生日、爱好、地址填了才摆 */
           <>
             {c.号码们.map((m, i) =>
-              号码行(号码叫法(号码种类, m.kind), m.kind === "phone" || m.kind === "landline" ? <CopyValue 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.kind === "email" ? <CopyValue 种类="邮箱" 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.value, `${m.kind}-${i}`, 标主号 && !!m.默认),
+              号码行(号码叫法(号码种类, m.kind), m.kind === "phone" || m.kind === "landline" ? <CopyValue 可拨 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.kind === "email" ? <CopyValue 种类="邮箱" 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.value, `${m.kind}-${i}`, 标主号 && !!m.默认),
             )}
             {缺号码(c) && 缺号行}
             {保护行}
@@ -1657,7 +1657,7 @@ export default 看别人时收(function RecordView({
       <资料改挡上下文.Provider value={只读 ? null : 资料改挡}>
       <div ref={recRef} className={项目区 ? `rec rec-cd${单栏 ? " rec-1col" : ""}` : `rec${AI在抽屉里 ? " rec-2col" : ""}${单栏 ? " rec-1col" : ""}${有右栏 ? "" : " rec-no-right"}`}>
         {/* ================= 左栏：档案 ================= */}
-        <aside className={`rec-rail rec-card${去项目跟进 ? " rec-rail-blocks" : ""}`}>
+        <aside className={`rec-rail rec-card${去项目跟进 ? " rec-rail-blocks" : ""}`} onScroll={记滚过}>
           {/* 名字和头像不在这儿重画一遍：页头上已经有了（设计稿 12/PAGE 的「基本资料」卡第一行就是电话）。
               11-04 用户：所有字段点了直接改，不再摆「编辑全部」。电话也就地改：查重、打码号认回都在服务端；
               点号码右边的小键复制，点别处才进编辑 */}
@@ -1738,7 +1738,7 @@ export default 看别人时收(function RecordView({
                 一个人用（桌面端）时这两格不摆：下拉里只有自己，摆着只是让人多想一下（和客户表单同一个 独自一人 规则） */}
             {/* 企业版项目模式：客户页不转让（待定 14 红框），负责人只读；要换人在客户列表里整客户转让（连项目一起） */}
             {!独自一人(users, customer.salesOwnerId) && (
-              <div className="rec-field rec-owner-ro" title={转让灰 ? undefined : 去项目跟进 ? "要换负责人：点「转让」" : "要换负责人：在客户列表里勾上这位，点「转让」"}>
+              <div className="rec-field rec-owner-ro" title={转让灰 ? undefined : 摆转让 ? "要换负责人：点「转让」" : 能转让客户 && (!只读 || 只读能转让) && !customer.pool ? "要换负责人：在客户列表里勾上这位，点「转让」" : undefined}>
                 <div className="rec-field-k">销售负责人</div>
                 <div className="rec-field-v rec-owner-v">
                   <span className="rec-owner-name">{customer.salesOwnerName ?? (企业 ? <span className="rec-field-empty" title="未分配">{空值符}</span> : <span className="rec-field-empty">未分配</span>)}</span>

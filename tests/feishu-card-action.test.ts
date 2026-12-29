@@ -91,6 +91,15 @@ describe("六个动作各一条成功", () => {
     expect(读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson)?.终).toBe("撤销");
     expect(更新们).toHaveLength(1);
   });
+  it("update：单发图（没有聊天原文）读出过字，去掉它 → 只撤附件，不拒（T-1511）", async () => {
+    const { 行, 消息号 } = await 已写入行({ 附: true });
+    const 原 = 读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson)!;
+    await 存态(行.id, { ...原, 条: null, 图字: [] });
+    const 撤了: string[] = [];
+    const t = await 跑(点(消息号, "update", { 表单: { text: true, "img-0": false } }), 依赖({ 能删附件: async () => null, 撤附件: async (id) => { 撤了.push(id); return null; } }));
+    expect(t.content).not.toContain("没有保存聊天原文");
+    expect(撤了).toEqual(["att1"]);
+  });
   it("update：去掉一张没文字的图 → 只撤附件，不重出要点", async () => {
     const { 行, 消息号 } = await 已写入行({ 附: true, 无字: true });
     const 撤了: string[] = [];

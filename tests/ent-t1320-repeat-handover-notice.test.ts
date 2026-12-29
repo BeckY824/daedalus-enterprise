@@ -92,9 +92,21 @@ describe("重复咨询遇上待确认的移交（T-1320）", () => {
     const 接 = 们.find((n) => n.userId === x.接.id)!;
     expect(接.title).not.toContain("编的客户");
     expect(接.title).toMatch(/客户 /);
-    expect(接.link).toBe("/customers");
+    expect(接.link).toBe("/customers?handover=1");
+    // 只有要确认的那位带参数
+    for (const n of 们) if (n.userId !== x.接.id) expect(n.link).not.toContain("handover");
     expect(们.find((n) => n.userId === x.原.id)!.title).toContain("编的客户");
     for (const n of 们) expect(n.body).not.toContain("编的原文");
+  });
+  it("接手人是上级、看得到客户：也送到能点「确认接手」的地方；原负责人到客户页", async () => {
+    const x = await 现场("转让");
+    await prisma.entHandover.update({ where: { id: x.交.id }, data: { toUserId: x.销管.id, byUserId: x.原.id } });
+    await 问(x.录, x.客户.id);
+    const 们 = await 新咨询();
+    const 上级 = 们.find((n) => n.userId === x.销管.id)!;
+    expect(上级.title).toContain("编的客户");
+    expect(上级.link).toBe("/customers?handover=1");
+    expect(们.find((n) => n.userId === x.原.id)!.link).toBe(`/customers/${x.客户.id}`);
   });
 });
 

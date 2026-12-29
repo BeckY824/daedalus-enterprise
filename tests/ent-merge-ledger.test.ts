@@ -181,6 +181,19 @@ describe("一单一行", () => {
   });
 });
 
+it("客户现在在公海：号码样的留下、被并项目名打码，不在公海照写（T-1602）", async () => {
+  const c = await 客户("编造测试客户辛");
+  await 并(await 项目(c, "13900001234"), await 项目(c, "13900005678"), 乙);
+  const 两列 = async () => {
+    const r = await 读合并台账(prisma, 老板, {});
+    if (!r.ok) throw new Error(r.error);
+    return [r.行们[0].留下项目, r.行们[0].被并项目];
+  };
+  expect(await 两列()).toEqual(["13900001234", "13900005678"]);
+  await raw.customerPool.create({ data: { customerId: c } });
+  for (const x of await 两列()) expect(x).toContain("*");
+});
+
 describe("客户已删", () => {
   it("客户在回收站：名字后标（已删除）、状态回收站；彻底删除：只回（已删除的客户）、状态已删；在的状态是在", async () => {
     const c1 = await 客户("编造测试客户戊");

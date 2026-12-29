@@ -27,6 +27,9 @@ import { 审变更Action } from "../../projects/[id]/finance/contract-change-act
 import { 批量放行动作 } from "../../projects/[id]/finance/shipment-actions";
 import ShipRelease from "../../projects/[id]/finance/ShipRelease";
 import TodoDrawer from "./TodoDrawer";
+import ReasonWrite, { 填写缺话 } from "@/components/ReasonWrite";
+import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
+import { 规整手填原因 } from "@/lib/enterprise/reason-text";
 import TodoOldOrders from "./TodoOldOrders";
 import { 确认退货Action } from "../../projects/[id]/finance/platform-actions";
 import type { 面板类 } from "@/lib/project/finance-board/todo-detail";
@@ -102,6 +105,7 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
   const [办掉, set办掉] = useState<string[]>([]);
   const 列 = useRef<HTMLDivElement>(null);
   const [问后果, 后果框] = useConsequence();
+  const 原因门槛 = useReasonGate();
   const 稿 = useFormDraft({ 键: 退 ? `财务待办退回:${退.类}:${退.行.id}` : null, 开: !!退, 值: { 原因 }, 带回: (v) => set原因(v.原因 ?? "") });
   if (!数据) return null;
 
@@ -145,11 +149,14 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
   const 关退 = () => { set退(null); set原因(""); set退错(null); set哪张(null); };
   const 退字 = 退?.类 === "合同" ? "不同意" : "退回"; // 合同变更叫「不同意」，和项目页一处叫法（T-1423）
   const 到账退 = 退?.类 === "到账" ? (退.行 as 到账行) : null;
+  // 开关开着时退回凭证和项目页（ProofFiles）同一格、同一上限（T-1536）；草稿仍由上面的 稿 存
+  const 填写 = 到账退 && 原因门槛 ? 手写设定(原因门槛, "凭证退回", "退回原因", null, { 提示: `写清哪里不对、要对方怎么改，至少 ${原因门槛.字} 个字` }) : null;
+  const 不能交 = 填写 ? !!填写缺话(原因, 填写) : !原因.trim();
   const 交退回 = async () => {
-    if (!退 || !原因.trim()) return;
-    const 话 = 原因.trim();
+    if (!退 || 不能交) return;
+    const 话 = 填写 ? 规整手填原因(原因) : 原因.trim();
     const r = await 做(退.行.id, () => (
-      退.类 === "到账" ? 退回凭证Action(哪张 ?? 到账退!.凭证[0]?.id ?? "", `${其他原因前缀}${话}`)
+      退.类 === "到账" ? 退回凭证Action(哪张 ?? 到账退!.凭证[0]?.id ?? "", 填写 ? 话 : `${其他原因前缀}${话}`)
         : 退.类 === "退款" ? 退回退款Action(退.行.id, 话)
           : 审变更Action(退.行.projectId!, 退.行.id, { 同意: false, 原因: 话, 看到的: (退.行 as 合同行).看到的 })));
     if (!r.ok) { set退错(r.error ?? "没办成"); return; }
@@ -316,10 +323,11 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
         )}
       </Modal>
 
-      <Modal open={!!退} title={退 ? `${退字} · ${退.行.项目}` : ""} okText={退字} cancelText="取消" confirmLoading={!!退 && 忙 === 退.行.id} okButtonProps={{ disabled: !原因.trim() }} onOk={() => void 交退回()} onCancel={() => { 稿.丢掉(); 关退(); }}>
+      <Modal open={!!退} title={退 ? `${退字} · ${退.行.项目}` : ""} okText={退字} cancelText="取消" confirmLoading={!!退 && 忙 === 退.行.id} okButtonProps={{ disabled: 不能交 }} onOk={() => void 交退回()} onCancel={() => { 稿.丢掉(); 关退(); }}>
         {稿.提示}
         {到账退 && 到账退.凭证.length > 1 && <Select aria-label="退回哪个凭证" className="ftd-full" value={哪张 ?? 到账退.凭证[0].id} options={到账退.凭证.map((a) => ({ value: a.id, label: a.name }))} onChange={set哪张} />}
-        <Input.TextArea aria-label={`${退字}原因`} rows={3} maxLength={到账退 ? 其他原因上限 : 200} placeholder={`${退字}原因（必填）`} value={原因} onChange={(e) => { set原因(e.target.value); set退错(null); }} />
+        {填写 ? <ReasonWrite 填写={填写} 写={原因} on写={(v) => { set原因(v); set退错(null); }} />
+          : <Input.TextArea aria-label={`${退字}原因`} rows={3} maxLength={到账退 ? 其他原因上限 : 200} placeholder={`${退字}原因（必填）`} value={原因} onChange={(e) => { set原因(e.target.value); set退错(null); }} />}
         {退错 && <p role="alert" className="ftd-err">{退错}</p>}
       </Modal>
 

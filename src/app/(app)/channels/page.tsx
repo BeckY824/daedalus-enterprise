@@ -107,6 +107,7 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
   const 投入数 = new Map(投入笔数.map((x) => [x.channelId, x._count._all]));
   const 项目数 = new Map(挂项目.map((x) => [x.channelId, x._count._all]));
 
+  const 没填属性 = new Set(channels.filter((c) => !c.attr?.trim()).map((c) => c.id));
   const 号 = await 号码脱敏器();
   // 启用了「数据核算起始时间」：点数字进去的名单带 ss=1，套同一个起算条件（数 = 名单条数）
   const 起算开 = !!(await 读统计起算日());
@@ -134,6 +135,7 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
         remark: c.remark,
         active: c.active,
         attr: c.attr,
+        属性沿用: 没填属性.has(c.id),
         platform: c.platform,
         mainId: c.mainId,
         strategies: 读策略(c.strategies),

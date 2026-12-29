@@ -13,7 +13,7 @@ import { Alert, App, Button, Checkbox, Form, Modal, Select, Table, Tag } from "a
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { SendOutlined } from "@/components/icons";
 import { LEAD_STATUS_COLOR } from "@/lib/constants";
-import { smartTime } from "@/lib/utils";
+import { smartTime, 有跨年 } from "@/lib/utils";
 import { useCarryConfirm } from "@/app/(app)/customers/useCarryConfirm";
 import { 分配线索, 批量自动分配, 分配候选人, 我分出去的线索, 项目分配线, 分配带走的项目, type 分配候选人行, type 自动分配结果, type 批量自动分配结果 } from "./assign-actions";
 import type { 项目线 } from "@/lib/enterprise/assign-line";
@@ -416,7 +416,7 @@ export function AssignedOutButton() {
               render: (v: string | null, r) => (v === r.接手人 ? <span className="muted">同接手人</span> : v ?? <span className="muted">—</span>),
             },
             { title: "业务线", dataIndex: "line", width: 80, render: (v: string | null) => v ?? <span className="muted">不限</span> },
-            { title: "分配时间", dataIndex: "分配时间", width: 120, render: (v: string) => <span className="muted nowrap">{smartTime(v)}</span> },
+            { title: "分配时间", dataIndex: "分配时间", width: 有跨年((行 ?? []).map((r) => r.分配时间)) ? 154 : 120, render: (v: string) => <span className="muted nowrap">{smartTime(v)}</span> },
           ]}
         />
       </Modal>

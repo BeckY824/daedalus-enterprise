@@ -13,6 +13,7 @@ import { 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 节点变了的提成 } from "./commission-db";
 import { 导入进订单记号 } from "./commission-import-skip";
 import { 改回清取消 } from "./finance-board/cancel-revert";
+import { 改回接着发货 } from "./finance-board/cancel-resume";
 import { 登记赢单汇率 } from "./order-fx-db";
 import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
 import { 读组织于 } from "@/lib/enterprise/org";
@@ -25,6 +26,7 @@ import { 进生产备货建发货单 } from "./finance-board/shipment-enter";
 import { 进方案敲定问财务 } from "./finance-board/price-ask";
 import { 节点财务待办 } from "./finance-board/todo-notice";
 import { 丢单撤变更, 丢单撤开票申请 } from "./finance-board/change-lost";
+import { 已取消项目 } from "./finance-board/states";
 import { 取消叫停发货, 取消前提成, 取消提醒提成 } from "./finance-board/cancel-tell";
 import { 丢了 } from "./finance-board/change-guard";
 import { 换阶段签约人 } from "./sign-owner";
@@ -73,6 +75,8 @@ export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项�
   // 运行时兜底（类型被 as 绕过时）：另写里带了禁列就报错，不悄悄盖掉「到」或绕开负责人写入口
   for (const k of 另写禁列) if (k in 另写) throw new Error(`改项目节点：另写里不许带 ${k}（节点、结局走「到」，负责人走 换负责人）`);
   const 签约人 = await 步("签约负责人", () => 换阶段签约人(tx, projectId, 从, 到)); // T-1487
+  // 停在别的异常类别（项目停滞等）再改成取消，算这一次才取消（T-1526）
+  const 原已取消 = 从.result === "丢单" || (!!到.result && 从.result === "异常状态" && 已取消项目((await tx.project.findUnique({ where: { id: projectId }, select: { result: true, exceptionCategoryId: true } })) ?? { result: null, exceptionCategoryId: null }));
   await 步("写项目", () => tx.project.update({ where: { id: projectId }, data: { ...另写, ...签约人, phase: 到.phase, node: 到.node, result: 到.result } }));
   // 企业版提成：进订单（赢单）固定实际提成（lib/project/commission-db.ts）
   const 提成前 = 到.result ? await 步("读提成", () => 取消前提成(tx, projectId)) : { 算定于: null, 线下结清于: null };
@@ -90,6 +94,7 @@ export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项�
   if (从.result && !到.result) await 步("还原线索验证", () => 改回还原验证(tx, projectId, 从.node));
   // 离开「异常状态」：财务确认过的平台单取消当场清掉、通知财务；算进确认到账批次的在这里抛错兜底（T-1056）
   if ((从.result === "异常状态" || 从.result === "丢单") && 到.result !== 从.result) await 步("清平台取消", () => 改回清取消(tx, projectId, 留痕.at));
+  if (从.result && !到.result) await 步("接着发货", () => 改回接着发货(tx, projectId, 留痕.at));
   await 步("写节点变更", () => tx.projectNodeLog.create({
     data: {
       projectId, userId: 留痕.userId, ...(留痕.at ? { at: 留痕.at } : {}),
@@ -105,7 +110,7 @@ export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项�
   await 步("财务待办", () => 节点财务待办(tx, projectId, 从, 到, 留痕.userId ?? "", 留痕.at, !!入.点出来的));
   if (到.result) await 步("撤合同变更", () => 丢单撤变更(tx, projectId, 留痕.userId ?? 入.操作人.id, 留痕.at));
   if (到.result) await 步("撤开票申请", () => 丢单撤开票申请(tx, projectId, 留痕.userId ?? 入.操作人.id, 留痕.at));
-  if (到.result) await 步("叫停发货", () => 取消叫停发货(tx, projectId, 从.result, 留痕.at));
+  if (到.result) await 步("叫停发货", () => 取消叫停发货(tx, projectId, 原已取消, 留痕.at));
   if (到.result || 从.result) await 步("提成取消提醒", () => 取消提醒提成(tx, projectId, 从.result, 提成前, 留痕.at));
   if (!入.不建发货单) await 步("发货建单", () => 进生产备货建发货单(tx, projectId, 从, 到));
   await 步("问参考底价", () => 进方案敲定问财务(tx, projectId, 从, 到, 留痕.userId));

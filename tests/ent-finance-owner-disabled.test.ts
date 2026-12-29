@@ -122,7 +122,7 @@ describe("负责人停用了，项目通知发给谁", () => {
     expect(await 收到(销售)).toEqual([]);
     const 们 = await 收到(主管);
     expect(们.length).toBe(4);
-    for (const n of 们) { expect(n.body.startsWith(注)).toBe(true); expect(n.link).toBe(`/projects/${项目id}`); }
+    for (const n of 们) { expect(n.body.startsWith(注)).toBe(true); expect(n.link!.split("?")[0]).toBe(`/projects/${项目id}`); }
     expect((await 项()).ownerId).toBe(销售.id);
   });
 

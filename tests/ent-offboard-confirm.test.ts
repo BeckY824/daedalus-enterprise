@@ -184,7 +184,7 @@ describe("发起：只记一行待确认，什么都不换", () => {
     expect(收到[0].title).toContain("leaver 离职");
     expect(收到[0].title).toContain(d.c.name);
     expect(收到[0].title).toContain("等你确认");
-    expect(收到[0].link).toBe("/customers");
+    expect(收到[0].link).toBe("/customers?handover=1");
     expect(`${收到[0].title}${收到[0].body}`).not.toContain(d.c.phone!);
     expect(await prisma.entNotice.count({ where: { userId: 离职 } })).toBe(0);
     const 上级的 = await prisma.entNotice.findMany({ where: { userId: 上级 } });
@@ -365,14 +365,15 @@ describe("拒收、撤回、改接手人", () => {
     const d = await 摆数据();
     const id = 发起了(await 交接客户(离职, d.c.id, 接手));
     当(别的销售);
-    expect(await 拒收交接(id)).toMatchObject({ ok: false, error: "只有接手人自己能拒收" });
+    expect(await 拒收交接(id, "手上客户太多")).toMatchObject({ ok: false, error: "只有接手人自己能拒收" });
     当(接手);
-    expect(await 拒收交接(id)).toMatchObject({ ok: true });
+    expect(await 拒收交接(id, "手上客户太多")).toMatchObject({ ok: true });
     expect(await 状态(id)).toBe("已拒收");
     expect(await 归谁(d.c.id)).toBe(离职);
     expect(await 备注(d.c.id)).toBe("老备注");
     await 等通知推完();
     expect((await 交接通知们(上级))[0].title).toContain("拒收了你发起的离职交接（1 位客户）");
+    expect((await 交接通知们(上级))[0].body).toContain("原因：手上客户太多");
     当(上级);
     发起了(await 交接客户(离职, d.c.id, 别的销售));
   });
@@ -412,7 +413,8 @@ describe("拒收、撤回、改接手人", () => {
     expect((await 确认交接(id)).ok).toBe(true);
     expect(await 归谁(d.c.id)).toBe(别的销售);
     await 等通知推完();
-    expect((await 交接通知们(接手)).map((n) => n.title).join("|")).toContain("把离职交接改给了别人");
+    const 改给别人 = (await 交接通知们(接手)).map((n) => n.title).find((t) => t.includes("把离职交接改给了别人"));
+    expect(改给别人).toContain((await prisma.customer.findUniqueOrThrow({ where: { id: d.c.id } })).name);
   });
 });
 

@@ -10,7 +10,7 @@ import { 改映射重新试跑, 丢掉试跑, 正式导入一段, 下载对照�
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { 补停用成员选项 } from "@/lib/enterprise-import/member-options";
-import { 无负责人占位名 } from "@/lib/pool";
+import { 无负责人占位名 } from "@/lib/pool"; import { 成员选项 as 成员下拉 } from "@/lib/utils";
 import { useSettingsNote } from "./InlineNote";
 import { 出错原话 } from "@/lib/stale-deploy"; import { WhyOff } from "@/components/SchemeC";
 
@@ -74,7 +74,8 @@ export default function EnterpriseImportReport({
     [改],
   );
 
-  const 成员选项 = useMemo(() => 概况.成员们.map((u) => ({ value: u.id, label: u.name })), [概况.成员们]);
+  // 同名的带登录名，不然「负责人对谁」里两个一样的名字分不清（T-1598）
+  const 成员选项 = useMemo(() => 成员下拉(概况.成员们), [概况.成员们]);
 
   async function 重跑() {
     set忙("重跑");

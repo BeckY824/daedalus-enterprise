@@ -9,7 +9,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import { 撤回钮, 恢复钮 } from "./EnterpriseImportConfirms";
 import EmptyBlock from "@/components/EmptyBlock";
 import { InboxOutlined, ArrowLeftOutlined } from "@/components/icons";
-import { fmtDate, smartTime } from "@/lib/utils";
+import { fmtDate, smartTime, 有跨年 } from "@/lib/utils";
 import { 来源名, 字段中文 } from "@/lib/enterprise-import/types";
 import { 单个请求最长毫秒 } from "@/lib/enterprise-import/net-limits";
 import type { 试跑报告 } from "@/lib/enterprise-import/report";
@@ -223,7 +223,7 @@ export default function EnterpriseImportTab() {
       }}
       columns={[
         // 导完的批记导完那一刻，不是试跑建批的时候
-        { title: "时间", width: 120, render: (_, b) => <span title={b.完成时间 ? `试跑于 ${smartTime(b.时间)}` : undefined}>{smartTime(b.完成时间 ?? b.时间)}</span> },
+        { title: "时间", width: 有跨年(概况.批次们.map((b) => b.完成时间 ?? b.时间)) ? 154 : 120, render: (_, b) => <span title={b.完成时间 ? `试跑于 ${smartTime(b.时间)}` : undefined}>{smartTime(b.完成时间 ?? b.时间)}</span> },
         { title: "来源", width: 150, render: (_, b) => `${来源名[b.来源] ?? b.来源} · ${类型说法(b)}` },
         {
           title: "状态",

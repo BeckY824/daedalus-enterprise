@@ -113,7 +113,7 @@ describe.each(["customer", "project"] as const)("T-0945 上级代退挂审批（
     expect(await 以(上上级, () => 驳回放回([号], "再跟跟"))).toMatchObject({ ok: true });
     await 没动(id, 乙);
     expect(await 通知of(上级)).toEqual(["你的 1 条退回公海申请没有批准｜上上级 驳回了：再跟跟。这些线索没有放进公海，仍由其他同事负责。"]);
-    expect(await 通知of(乙)).toEqual(["上级某 替你申请的 1 条退回公海申请未获批准｜上上级 驳回了：再跟跟。线索仍在你名下，请继续跟进。"]);
+    expect(await 通知of(乙)).toEqual([`上级某 替你申请的 1 条退回公海申请未获批准｜上上级 驳回了：再跟跟。线索仍在你名下：${kind === "customer" ? "代退的客户" : "代退的项目"}，请继续跟进。`]);
   });
 
   it("清理后批准：进公海，上级收到已批准，原负责人收到被放回", async () => {
@@ -123,7 +123,7 @@ describe.each(["customer", "project"] as const)("T-0945 上级代退挂审批（
     expect(await 以(上上级, () => 批准放回([号]))).toMatchObject({ ok: true, 批了: 1, 没成: [] });
     if (kind === "customer") expect(await 在公海(id)).toBe(true);
     else expect((await raw.project.findUniqueOrThrow({ where: { id } })).pooledAt).not.toBeNull();
-    expect(await 通知of(上级)).toEqual(["你的 1 条退回公海申请已获批准｜上上级 批准了，已放进公海。"]);
+    expect(await 通知of(上级)).toEqual([expect.stringMatching(/^你的 1 条退回公海申请已获批准｜上上级 批准了，已放进公海：.+。$/)]);
     const 收 = await 通知of(乙);
     expect(收).toHaveLength(1);
     expect(收[0]).toContain(kind === "customer" ? "上级某 把你名下的客户退回了公海" : "上级某 把你名下的项目退回了线索公海");
@@ -283,5 +283,62 @@ describe("T-0978 退回确认框说的是谁：本人说「你」，直属上级
     const c = await 客户(乙.id, "乙的客户"), p = await 项目(乙.id, c, "乙的项目");
     expect((await 以(丙, () => 放回额度预告(1, [c]))).归).toBeUndefined();
     expect((await 以(丙, () => 项目放回额度预告(p))).归).toBeUndefined();
+  });
+});
+
+describe("T-1546 退回公海的通知写明是哪一条", () => {
+  const 全 = async (u: 人) => {
+    await 等通知推完();
+    return raw.entNotice.findMany({ where: { userId: u.id, kind: "放回审批" }, orderBy: { createdAt: "asc" }, select: { title: true, body: true, link: true } });
+  };
+  const 页 = (kind: string, id: string) => `/${kind === "customer" ? "customers" : "projects"}/${id}`;
+
+  it.each(["customer", "project"] as const)("本人申请后驳回：还归他的写名、链到详情（%s）", async (kind) => {
+    const id = await 备(kind);
+    const 号 = await 挂(乙, kind, id);
+    expect(await 以(上级, () => 驳回放回([号], "再跟一跟"))).toMatchObject({ ok: true });
+    const [n] = await 全(乙);
+    expect(n.body).toContain("仍在你名下：代退的");
+    expect(n.link).toBe(页(kind, id));
+  });
+
+  it.each(["customer", "project"] as const)("代退驳回：原负责人写名带链接，申请人不写名没链接（%s）", async (kind) => {
+    const id = await 备(kind);
+    const 号 = await 挂(上级, kind, id);
+    expect(await 以(上上级, () => 驳回放回([号], "再跟一跟"))).toMatchObject({ ok: true });
+    const [主] = await 全(乙);
+    expect(主.body).toContain("代退的");
+    expect(主.link).toBe(页(kind, id));
+    const [申] = await 全(上级);
+    expect(申.body).not.toContain("代退的");
+    expect(申.link).toBeNull();
+  });
+
+  it("本人申请后批准：申请人那条写名", async () => {
+    const id = await 备("customer");
+    const 号 = await 挂(乙, "customer", id);
+    expect(await 以(上级, () => 批准放回([号]))).toMatchObject({ ok: true });
+    expect((await 全(乙))[0].body).toContain("已放进公海：代退的客户。");
+  });
+
+  it("给审批人的待审批通知写名", async () => {
+    await 设上限(1);
+    const 垫 = await 客户(乙.id, "垫额度");
+    await 以(乙, async () => 放进公海([垫], await 原因()));
+    await raw.entNotice.deleteMany();
+    const id = await 备("customer");
+    await 以(乙, async () => 放进公海([id], await 原因()));
+    expect((await 全(上级))[0].body).toContain("代退的客户");
+  });
+
+  it("批准时已转给别人：没退成那条不写名、没链接", async () => {
+    const id = await 备("customer");
+    const 号 = await 挂(乙, "customer", id);
+    await 转给("customer", id, 丙);
+    await 以(上级, () => 批准放回([号]));
+    const [n] = await 全(乙);
+    expect(n.body).toContain("没能退回");
+    expect(n.body).not.toContain("代退的客户");
+    expect(n.link).toBeNull();
   });
 });

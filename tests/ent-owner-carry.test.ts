@@ -1602,10 +1602,10 @@ describe("两页竞争转同一位客户：慢的一页怎么报", () => {
     if (r.ok) expect(r.没转).toBeUndefined();
   });
 
-  it("两页不重叠（快页全做完慢页才点）：过不了转让权限，被拦下，客户不动", async () => {
+  it("两页不重叠（快页全做完慢页才点）：过不了转让权限，说清已经转走了，客户不动", async () => {
     const c = await 客户(市场.id);
     await 以(市场, () => assignSalesOwner([c], 甲.id, null, undefined, { 说明: "测试原因" }));
-    expect(await 以(市场, () => assignSalesOwner([c], 乙.id, null, undefined, { 说明: "测试原因" }))).toEqual({ ok: false, error: "只能转出自己的或直属下属的客户；别的找系统管理员转" });
+    expect(await 以(市场, () => assignSalesOwner([c], 乙.id, null, undefined, { 说明: "测试原因" }))).toEqual({ ok: false, error: "这位客户已经转给 销售甲某 了，没再转一次" });
     expect(await 客户负责人(c)).toBe(甲.id);
   });
 

@@ -172,7 +172,7 @@ export async function 复盘概况of(
     卡点分布of(me),
     prisma.project.findMany({
       where: 圈({ pooledAt: null, OR: [{ contractAmount: { gt: 0 } }, { entPayments: { some: {} } }, ...(多合同开着() ? [{ entContracts: { some: { status: "生效" } } }] : [])] }),
-      select: { id: true, contractAmount: true, contractCurrency: true, currency: true, result: true, entPayments: { select: { currency: true, amount: true, ...(折算 ? { fxRate: true } : {}), ...(减退 ? { id: true } : {}) } }, ...(减退 ? { entRefunds: { where: { status: "已确认" }, select: { paymentId: true, currency: true, amount: true } } } : {}) },
+      select: { id: true, contractAmount: true, contractCurrency: true, currency: true, result: true, exceptionCategoryId: true, entPayments: { select: { currency: true, amount: true, ...(折算 ? { fxRate: true } : {}), ...(减退 ? { id: true } : {}) } }, ...(减退 ? { entRefunds: { where: { status: "已确认" }, select: { paymentId: true, currency: true, amount: true } } } : {}) },
     }),
     将回公海of(范围, now.toDate(), me),
     生效组织规则(),

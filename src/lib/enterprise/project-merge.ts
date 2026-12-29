@@ -31,7 +31,7 @@ import { 交接中的客户, 离职交接中的项目 } from "./handover-db";
 import { 跟着项目重算, 客户状态自动, 重复线索名们 } from "./cust-status-auto-db";
 import { 项目变了 } from "./assign-write";
 import { 存沟通后重算三态 } from "./tri-state-db";
-import { notify } from "./notify";
+import { notify } from "./notify"; import { 告诉收过已并入的 } from "./notice-named";
 import { 忘掉企业版范围 } from "./visibility";
 import { 拦下, 合并事务选项, 并发失败话, 重算最近跟进, 读没还原, type 合并人, type 没还原 } from "./customer-merge"; import { 带下一步, 截过话, 还下一步, type 下一步带过 } from "@/lib/project/merge-next-step";
 import { 单已合并, 单已撤回 } from "./merge-kinds";
@@ -675,7 +675,7 @@ async function 合并后通知({ A, B, 作废入组 }: { A: 项目行; B: 项目
 /* ───────────────────────── 撤回 ───────────────────────── */
 
 export type 撤回项目合并完 = { 没还原: 没还原[] };
-export type 撤回通知要 = { mergeId: string; 原负责人: string; 谁撤: string; A: { id: string; name: string }; B: { id: string; name: string }; /** 这次撤回终止的待裁定异议（阶段 4，E-484 第 3 条）：异议人那条通知并进「已撤回合并」一条，裁定人另发作废 */ 终止?: EntTransferObjection[] };
+export type 撤回通知要 = { mergeId: string; 原负责人: string; 谁撤: string; 撤人?: string; /** 另有通知、知会时跳过的人 */ 不发?: readonly string[]; A: { id: string; name: string }; B: { id: string; name: string }; /** 这次撤回终止的待裁定异议（阶段 4，E-484 第 3 条）：异议人那条通知并进「已撤回合并」一条，裁定人另发作废 */ 终止?: EntTransferObjection[] };
 
 /**
  * E-484 1：撤回跨负责人合并，不管谁撤都给被并走的原负责人发一条（站内 + 飞书同一份，链到回来的项目）。事务提交后调；notify 从不抛
@@ -691,7 +691,7 @@ export async function 发撤回通知(要: 撤回通知要 | null): Promise<void
     link: `/projects/${要.B.id}`,
     key: `merge-project-undo:${要.mergeId}`,
   });
-  await 通知合并异议终止(终止, 要.谁撤).catch((e) => console.warn("[撤回合并项目] 异议终止通知没发：", e instanceof Error ? e.message : e));
+  await 告诉收过已并入的(要, 项目合并通知种类).catch((e) => console.warn("[撤回合并项目] 知会没发：", e)); await 通知合并异议终止(终止, 要.谁撤).catch((e) => console.warn("[撤回合并项目] 异议终止通知没发：", e instanceof Error ? e.message : e));
 }
 
 /**
@@ -882,9 +882,9 @@ export async function 在事务里撤回项目合并(
   // E-484 1：跨负责人并撤回，原负责人（不是撤的人自己）要通知，操作日志留一条（通知本身事务提交后由调用方发）
   const 原 = 明.跨负责人?.原负责人 ?? m.fromOwnerId ?? null;
   let 通知: 撤回通知要 | null = null;
-  if (终止们.终止.length) 通知 = { mergeId: m.id, 原负责人: "", 谁撤: me.name, A: { id: A.id, name: 名(A) }, B: { id: B.id, name: 名(B) }, 终止: 终止们.终止 };
+  通知 = { mergeId: m.id, 原负责人: "", 撤人: me.id, 谁撤: me.name, A: { id: A.id, name: 名(A) }, B: { id: B.id, name: 名(B) }, 终止: 终止们.终止 };
   if (原 && 原 !== me.id) {
-    通知 = { mergeId: m.id, 原负责人: 原, 谁撤: me.name, A: { id: A.id, name: 名(A) }, B: { id: B.id, name: 名(B) }, ...(终止们.终止.length ? { 终止: 终止们.终止 } : {}) };
+    通知 = { mergeId: m.id, 原负责人: 原, 撤人: me.id, 谁撤: me.name, A: { id: A.id, name: 名(A) }, B: { id: B.id, name: 名(B) }, ...(终止们.终止.length ? { 终止: 终止们.终止 } : {}) };
     const 原名 = (await tx.user.findUnique({ where: { id: 原 }, select: { name: true } }))?.name ?? "";
     await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "merge-undo-notice", entity: "Project", entityId: B.id, at: 现在, summary: `撤回合并项目：已通知原负责人${原名 ? `${原名}` : ""}：「${名(B)}」回到他名下`, detail: JSON.stringify({ mergeId: m.id, 通知给: 原 }) } });
   }

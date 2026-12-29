@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 客户单, 单已合并 } from "@/lib/enterprise/merge-kinds";
 import { 备注号, 备注号话 } from "./remark-phone";
 import { 名键, 归档号键, 归档号索引, type 本地索引 } from "./clean";
 
@@ -95,4 +96,14 @@ export function 撞几家话(索引: Pick<导入查重索引, "归档号">, phon
 export function 只在回收站(v: string, 回收站号: ReadonlySet<string> | null, 在用: ReadonlyMap<string, unknown> | undefined): boolean {
   const k = 归档号键(v);
   return !!k && !!回收站号?.has(k) && !在用?.has(k);
+}
+
+/** 删了的客户 id → 已删（在回收站）/ 已并（并进了别的客户）：自家导出的表导回来时认得出，不另建一位（T-1519） */
+export async function 读已删客户(): Promise<[string, "已删" | "已并"][]> {
+  const [删了的, 并掉的] = await 看已删(() => 看全部(async () => Promise.all([
+    prisma.customer.findMany({ where: { deletedAt: { not: null } }, select: { id: true } }),
+    prisma.entCustomerMerge.findMany({ where: { kind: 客户单, status: 单已合并 }, select: { fromId: true } }),
+  ])));
+  const 并 = new Set(并掉的.map((x) => x.fromId));
+  return 删了的.map((c) => [c.id, 并.has(c.id) ? "已并" : "已删"]);
 }

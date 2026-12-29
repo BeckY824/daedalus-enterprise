@@ -8,6 +8,7 @@
  * 目标（项目 / 回款 / 卡点 / 联系人 / 客户）按 id 记在 targetId；工具按名字找，找到不止一个时不猜，
  * 把几个都放进 候选，人在卡上挑一个（挑了把 候选.补 合进卡里，比如那个项目算好的「到哪」）。
  */
+import { 默认钟点已过 } from "./default-clock";
 import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { 解析下一步时间, 补默认钟点 } from "@/lib/project/next-step-time";
 import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
@@ -18,7 +19,7 @@ import { 卡上编号 } from "../follow-method";
 import { 认金额, 金额字带币, 币种对不上话 } from "../money-input";
 import { parseDateInput } from "@/lib/date-input";
 import { hasVisibleText } from "@/lib/form-validation";
-import { 阶段们, 是阶段, 本套名, 结局叫法, 字典of, 终止结局, 下一步, 要写原因, 原因上限, type 位置, type 阶段字典 } from "../project/nodes";
+import { 阶段们, 是阶段, 本套名, 结局叫法, 字典of, 终止结局, 下一步, 往前跳话, 要写原因, 原因上限, type 位置, type 阶段字典 } from "../project/nodes";
 import { 后售培育名, 同名们 } from "../project/stage-dict";
 import { 卡点类型们, 影响等级们, 描述上限, 原因最多, 清原因们 } from "../project/blocker-rules";
 import { 手填原因缺话, type 原因门槛 } from "../enterprise/reason-text";
@@ -117,6 +118,8 @@ export type 项目卡 =
       清取消金额?: boolean;
       /** 出卡时服务端算好的：选到这几个异常类别时卡上写「留下多少由财务确认」（这单不用确认就是空的） */
       留下待核类别?: string[];
+      /** 同上：选到这几类时写「还有 N 批没发出」（没有没发出的就是空的） */
+      叫停类别?: string[]; 叫停批数?: number;
       /** 签约日期（YYYY-MM-DD，北京日）：聊天里明说了就预填，人能改；不能是未来 */
       签约日期?: string;
     })
@@ -186,9 +189,6 @@ function 收日子(v: unknown): string | null {
   return m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : null;
 }
 
-/** 给的时间里没带钟点（只有日期） */
-const 没说钟点 = (v: unknown) => { const s = str(v, 40); return !!s && (!/\d{1,2}:\d{2}/.test(s) || /[ T]00:00(:00)?$/.test(s)); };
-
 /** 下一步时间（F-062）：YYYY-MM-DD 或 YYYY-MM-DD HH:mm；统一成「YYYY-MM-DD HH:mm」，没说钟点 = 08:30；没给 = ""；看不懂 = null */
 function 收下一步(v: unknown): string | null {
   const s = str(v, 40);
@@ -257,7 +257,7 @@ export function buildProjectProposal(
   if (kind === "project_node") {
     const 到 = 收位置(args.到);
     const 们 = 名单(args.异常类别们);
-    const 待核类 = 名单(args.留下待核类别);
+    const 待核类 = 名单(args.留下待核类别), 停类 = 名单(args.叫停类别);
     const 从阶段 = str(args.从阶段, 10);
     const 从节点 = str(args.从节点, 20);
     const 预告 = str(args.判无效预告, 12);
@@ -266,7 +266,7 @@ export function buildProjectProposal(
     if (日认 && !日认.ok) return { ok: false, error: 日认.error };
     return {
       ok: true,
-      proposal: { ...共, kind, ...(args.要签约日期 === true ? { 要签约日期: true } : {}), ...(args.清取消金额 === true ? { 清取消金额: true } : {}), ...(日 ? { 签约日期: 日 } : {}), 目标: str(args.目标, 20), 原因: str(args.原因, 原因上限), 异常类别: str(args.异常类别, 30), ...(们 ? { 异常类别们: 们 } : {}), ...(待核类 ? { 留下待核类别: 待核类 } : {}), ...(到 ? { 到 } : {}), ...(从阶段 ? { 从阶段 } : {}), ...(从节点 ? { 从节点 } : {}), ...(预告们.includes(预告) ? { 判无效预告: 预告 as 判无效预告值 } : {}) },
+      proposal: { ...共, kind, ...(args.要签约日期 === true ? { 要签约日期: true } : {}), ...(args.清取消金额 === true ? { 清取消金额: true } : {}), ...(日 ? { 签约日期: 日 } : {}), 目标: str(args.目标, 20), 原因: str(args.原因, 原因上限), 异常类别: str(args.异常类别, 30), ...(们 ? { 异常类别们: 们 } : {}), ...(待核类 ? { 留下待核类别: 待核类 } : {}), ...(停类 ? { 叫停类别: 停类, 叫停批数: Number(args.叫停批数) || 0 } : {}), ...(到 ? { 到 } : {}), ...(从阶段 ? { 从阶段 } : {}), ...(从节点 ? { 从节点 } : {}), ...(预告们.includes(预告) ? { 判无效预告: 预告 as 判无效预告值 } : {}) },
     };
   }
 
@@ -276,7 +276,7 @@ export function buildProjectProposal(
     const 收到 = 收下一步(args.下一步时间);
     if (收到 === null) return { ok: false, error: "下一步时间看不懂，写成 YYYY-MM-DD 或 YYYY-MM-DD HH:mm" };
     // 只说了「今天」没说几点、默认 08:30 又已经过了：不填过去的时刻，空着并要求补上（T-1445）
-    const 默认已过 = 没说钟点(args.下一步时间) && 收到.slice(0, 10) === 时刻转北京墙钟(现在)!.slice(0, 10) && 解析下一步时间(收到)! <= 现在;
+    const 默认已过 = 默认钟点已过(args.下一步时间, 收到, 现在);
     const 时间 = 默认已过 ? "" : 收到;
     const 卡点类型 = str(args.卡点类型, 10);
     if (卡点类型 && !(卡点类型们 as readonly string[]).includes(卡点类型)) return { ok: false, error: `卡点类型只能是 ${卡点类型们.join(" / ")}` };
@@ -481,6 +481,7 @@ export function 描述项目卡(p: 项目卡, 成了话?: string, 已落库 = fa
   switch (p.kind) {
     case "project_node": {
       const r = p.到?.result;
+      if (成了话 && !r) return 成了话; // 确认时已经在那一步（T-1587）：不写成推了一次
       if (成了话 && r) return `项目「${名(p)}」${p.目标 === "终止" ? "终止进程，" : ""}${成了话}`;
       // 线索在潜客培育 / 线索验证里改线索流失 = 判无效（F-079）：卡上不写「定结局」，预告取服务端出卡时算好的（市场成员负责 / 待分配 / 仅记录用的服务端算「照旧」，直接结束，仍写定结局）
       if (r === "线索流失" && p.从阶段 === "线索" && p.从节点 && 判无效的节点们.some((n) => 同名们(n).includes(p.从节点!)) && p.判无效预告 !== "照旧" && !已落库) {
@@ -542,7 +543,7 @@ export function 卡上实情(p: 项目卡): { 还缺: string[]; 话: string } {
  * 「去哪一步」认成落点（纯函数，工具出卡和落库各算一遍）：
  *   节点名（新旧名都认）→ 那个节点；「下一步 / 推进」→ 往前一步；「终止」→ 这一阶段没走成的结局；
  *   出口叫法 / 结局名 → 这一阶段的那个出口（走成且不是结局的 = 进下一阶段第一个节点）。
- * 前后能不能这么走（跳步、跨阶段回退、交付还差几项）不在这里判，交给 改项目节点 / 终止项目进程 原样说
+ * 跳步的这里就拒（往前跳话）；别的能不能这么走（跨阶段回退、交付还差几项）不在这里判，交给 改项目节点 / 终止项目进程 原样说
  */
 export function 认目标(目标: string, 当前: 位置, 字典: 阶段字典): { ok: true; 到: 位置; 终止?: true } | { ok: false; error: string } {
   const s = (目标 ?? "").trim();
@@ -562,7 +563,10 @@ export function 认目标(目标: string, 当前: 位置, 字典: 阶段字典):
   // 后售培育只是潜客培育的显示名（after-sale.ts）：「退回后售培育」= 退回潜客培育
   const 新 = 本套名(s === 后售培育名 ? "潜客培育" : s, 字典);
   for (const ph of 阶段们) {
-    if (字典.节点们[ph].includes(新)) return { ok: true, 到: { phase: ph, node: 新 } };
+    if (!字典.节点们[ph].includes(新)) continue;
+    // 越级的不出卡：点了确认也必被 改节点 拒，这里就把同一句话回给模型（T-1516）
+    const 越 = 往前跳话({ phase: ph, node: 新 }, 当前, 字典);
+    return 越 ? { ok: false, error: 越 } : { ok: true, 到: { phase: ph, node: 新 } };
   }
   for (const ph of 阶段们) {
     for (const o of 字典.出口们[ph]) {
@@ -571,7 +575,9 @@ export function 认目标(目标: string, 当前: 位置, 字典: 阶段字典):
       if (当前.result) return { ok: false, error: "这个项目已经有结局了，先恢复再改" };
       if (!o.结局) {
         const 下阶段 = 阶段们[阶段们.indexOf(ph) + 1];
-        return 下阶段 ? { ok: true, 到: { phase: 下阶段, node: 字典.节点们[下阶段][0] } } : { ok: false, error: "没有下一阶段了" };
+        if (!下阶段) return { ok: false, error: "没有下一阶段了" };
+        const 到 = { phase: 下阶段, node: 字典.节点们[下阶段][0] }, 越 = 往前跳话(到, 当前, 字典);
+        return 越 ? { ok: false, error: 越 } : { ok: true, 到 };
       }
       return { ok: true, 到: { phase: 阶, node: 本套名(当前.node, 字典), result: o.结局 } };
     }

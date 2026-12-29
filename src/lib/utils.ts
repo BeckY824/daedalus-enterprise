@@ -29,6 +29,9 @@ export function smartTime(d: Date | string | null | undefined): string {
   return t.isSame(now, "year") ? t.format("M 月 D 日") : t.format("YYYY 年 M 月 D 日");
 }
 
+/** 这一列里有没有跨年的日子（smartTime 会写全「2026 年 12 月 28 日」，比平时宽 40px）：有才把列放宽（T-1630） */
+export const 有跨年 = (们: readonly (Date | string | null | undefined)[]): boolean => 们.some((d) => smartTime(d).includes("年"));
+
 /**
  * 冷热：这位客户多久没跟了，折成四格。单人销售手里最稀缺的是注意力，
  * 「今天该碰谁」要一眼看出来，而不是在一列日期里挨个换算。

@@ -17,7 +17,7 @@ vi.mock("@/lib/prisma", () => {
 });
 vi.mock("@/lib/team-scope", () => ({ 看全部: (f: () => unknown) => f() }));
 vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
-vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 读组织: async () => ({ 成员: new Map([["u1", { 角色们: ["sales"] }], ["u9", { 角色们: ["sales"] }], ["boss", { 角色们: ["director"] }]]), 离职上级: new Map([["gone", "u1"]]), 停用的: new Set(["gone"]) }) }));
+vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 读组织: async () => ({ 成员: new Map([["u1", { 角色们: ["sales"] }], ["u9", { 角色们: ["sales"] }], ["boss", { 角色们: ["director"] }], ["mkt", { 角色们: ["marketing_mgr"] }]]), 离职上级: new Map([["gone", "u1"]]), 停用的: new Set(["gone"]) }) }));
 // 放行、备货、底价这些消息只有财务板块开着才办得了（T-1259，关着的另见 ent-finance-off-notice）
 vi.mock("@/lib/project/finance-board/switch", async (原) => ({ ...(await 原<object>()), 财务板块开着: () => true }));
 
@@ -58,10 +58,10 @@ describe("消息现况", () => {
     库.表.状态 = [状("handover", "b", "待确认", null, "u1")];
     expect((await 跑(["handover:b:发起"])).n0).toEqual({ 态: "要办" });
   });
-  it("线索待销售确认 / 认领：项目转走了 = 已转走；负责人停用归上级的照旧要办；复核那两步不看负责人", async () => {
+  it("线索待销售确认 / 认领：项目转走了 = 已转走；负责人停用归上级的照旧要办；复核那两步不看负责人，停在终判时只有系统管理员要办", async () => {
     库.表.project = [项目("a"), 项目("b", { ownerId: "u9" }), 项目("c", { ownerId: "gone" }), 项目("d", { ownerId: "u9" })];
     库.表.状态 = [状("verify", "a", "销售终验"), 状("verify", "b", "销售认领"), 状("verify", "c", "销售终验"), 状("verify", "d", "总管理终判")];
-    expect(await 跑(["verify:a:销售终验:1", "verify:b:销售终验:1", "verify:c:销售认领:1", "verify:d:市场复核:1"])).toEqual({ n0: { 态: "要办" }, n1: { 态: "已办", 话: "已转走" }, n2: { 态: "要办" }, n3: { 态: "要办" } });
+    expect(await 跑(["verify:a:销售终验:1", "verify:b:销售终验:1", "verify:c:销售认领:1", "verify:d:市场复核:1"])).toEqual({ n0: { 态: "要办" }, n1: { 态: "已办", 话: "已转走" }, n2: { 态: "要办" }, n3: { 态: "已办", 话: "已处理" } });
   });
   it("共享确认：点得了同意的要办；建的人、只被抄到的上级只看", async () => {
     库.表.状态 = [状("share", "a", "待确认", null, "u9|u1"), 状("share", "b", "待确认", null, "u1|u9"), 状("share", "c", "待确认", null, "u9|u9")];
@@ -105,7 +105,7 @@ describe("消息现况", () => {
     });
   });
   it("线索验证、发货、底价、汇率、提成", async () => {
-    库.表.project = [项目("a"), 项目("b"), 项目("c", { commissionOfflinePendingAt: 早 }), 项目("d")];
+    库.表.project = [项目("a"), 项目("b"), 项目("c", { commissionOfflinePendingAt: 早, result: "交付结清" }), 项目("d")];
     库.表.状态 = [
       状("verify", "a", "市场复核"), 状("verify", "b", null),
       状("ship", "s1", "待放行"), 状("ship", "s2", "已备好"),
@@ -113,7 +113,7 @@ describe("消息现况", () => {
       状("com", "d", "88"),
     ];
     // T-1486：u1 是销售，待判定改由财务选（财务看到「要办」在 ent-commission-offline 里测）
-    expect(await 跑(["verify:a:市场复核:1", "verify:b:市场复核:1", "verify:a:判无效:1", "ship-ask:s1:1", "ship-ready-ask:s2", "price-need:a", "price-ask:b:2001-03-05", "price-rate:b:USD,EUR:2001-03-05", "price-rate:b:USD:2001-03-05", "commission-pending:c:1", "commission-pending:d:1", "commission-base-price:d"])).toEqual({
+    expect(await 跑(["verify:a:市场复核:1", "verify:b:市场复核:1", "verify:a:判无效:1", "ship-ask:s1:1", "ship-ready-ask:s2", "price-need:a", "price-ask:b:2001-03-05", "price-rate:b:USD,EUR:2001-03-05", "price-rate:b:USD:2001-03-05", `commission-pending:c:${早.getTime()}`, "commission-pending:d:1", "commission-base-price:d"])).toEqual({
       n0: { 态: "要办" }, n1: { 态: "已办", 话: "已处理" }, n2: { 态: "只看" }, n3: { 态: "要办" }, n4: { 态: "已办", 话: "已处理" },
       n5: { 态: "要办" }, n6: { 态: "已办", 话: "已填" }, n7: { 态: "要办" }, n8: { 态: "已办", 话: "已填" },
       n9: { 态: "已办", 话: "不由你判" }, n10: { 态: "已办", 话: "已判定" }, n11: { 态: "已办", 话: "已填" },
