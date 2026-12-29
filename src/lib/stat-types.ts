@@ -189,3 +189,6 @@ export type 看板 = {
   未录投入: number;
   首个未录: string | null;
 };
+
+/** 一笔已确认的退款（项目页用；没确认、已撤回的不传进来） */
+export type 已退款 = { paymentId: string; currency: string; amount: number };

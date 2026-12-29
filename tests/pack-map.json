@@ -94,7 +94,7 @@
         "lib/project/invoice-amount.ts",
         "lib/project/finance-board/required-slots.ts",
         "lib/project/finance-board/gate-rules.ts",
-        "lib/project/finance-board/cents.ts",
+        "lib/project/finance-board/cents.ts", "lib/project/finance-board/origin-no.ts",
         "lib/project/proof-card.ts",
         "lib/project/proof-rules.ts"
       ]
