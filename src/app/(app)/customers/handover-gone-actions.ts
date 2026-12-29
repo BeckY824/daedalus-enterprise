@@ -2,7 +2,6 @@
 
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 交接去向 } from "@/lib/enterprise/notice-live-base";
 
 /**
@@ -11,7 +10,6 @@ import { 交接去向 } from "@/lib/enterprise/notice-live-base";
  */
 export async function 最近移交结局(): Promise<string | null> {
   const me = await requireUser();
-  if (!企业版()) return null;
   const 选 = { status: true, toUserId: true } as const;
   const 消息 = await prisma.entNotice.findFirst({ where: { userId: me.id, dedupeKey: { startsWith: "handover:", endsWith: ":发起" } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { dedupeKey: true } });
   const 行 = (消息 && (await prisma.entHandover.findUnique({ where: { id: 消息.dedupeKey.split(":")[1] }, select: 选 })))
