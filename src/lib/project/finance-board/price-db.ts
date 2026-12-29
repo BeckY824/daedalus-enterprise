@@ -22,6 +22,7 @@ import { 底价填好通知, 汇率改好通知 } from "./price-ask";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import { 缺汇率话, 读比价汇率 } from "./price-words";
 import { 打得开项目, 打得开的 } from "./visible";
+import { 方案敲定老单 } from "./order-age-db";
 import { 底价情况 } from "./price-relief";
 import { 财务收件 } from "./finance-send";
 import { 改价记录们 } from "./price-read";
@@ -120,7 +121,8 @@ async function 没价话(projectId: string, result: string | null, 看得到价:
   const 情 = await 底价情况(projectId, prisma);
   if (情?.类 === "标品") return { 话: "标品不用填参考底价" };
   if (情?.历史) return result ? {} : { 话: "老项目，交付结清前由财务补上" };
-  return 看得到价 && 情?.类 === "没选" && !result ? { 话: "等负责人选好需求类型；选的是标品就不用填" } : {};
+  // 财务开通前就停在方案敲定的老单不填也能走，另有一句提醒（load.ts 催价），这里不说
+  return 看得到价 && 情?.类 === "没选" && !result && !(await 方案敲定老单(projectId, prisma)) ? { 话: "等负责人选好需求类型；选的是标品就不用填" } : {};
 }
 
 /** 卡片用。关着、项目看不到 = null；看不了价的人只拿到「已附同意」一个是否 */
