@@ -25,6 +25,7 @@
  * - 统计范围（10-30 B2）：数的是「我看得见的」项目——读库那边走 prisma 的范围扩展，和客户列表「按组织看客户」是同一套，
  *   老板、总管理员看全部，别人只数自己和下属的。这个文件只管算，不管范围。
  */
+import type { 转化 } from "../stat-types";
 import { 管理员类别们of, 是系统管理员of, type 组织 } from "./org-core";
 import { 项目在阶段, type 阶段字典 } from "../project/stage-dict";
 import {
@@ -244,7 +245,7 @@ export function 名单差话(总数: number, 名单: { 列表: number; 公海: n
   return `项目列表里 ${段.列表} 条（另 ${另}）`;
 }
 
-export type 转化 = { 分子: number; 分母: number; 比例: number | null };
+export type { 转化 };
 
 /** 这个项目走到过的最远阶段（线索 < 商机 < 订单）：眼下的阶段和日志里到过的取最远，退回去的也算到过。算法在复盘口径层 review/metrics.ts */
 export const 最远阶段: (p: 统计用项目) => number = 层最远阶段;

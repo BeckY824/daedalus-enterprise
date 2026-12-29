@@ -3,7 +3,7 @@
  * 报表页的「问数据」和首页的 agent 工具共用。模型永远碰不到数据库，
  * 能查什么在 report-query.ts 里白纸黑字。
  */
-import { 最远阶段 } from "@/lib/review/metrics";
+import { 最远阶段 } from "@/lib/project/stage-reach";
 import { 展开金额遮 } from "@/lib/project/amount-mask";
 import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "./prisma";
