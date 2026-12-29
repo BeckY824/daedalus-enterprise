@@ -4,6 +4,7 @@
  * 这位本人负责、不在公海、名字三个字以上且是强依据名；再过 直写总闸（确认）。任一条不满足原样返回。
  */
 import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 原话里的强依据名, type 认客户结果 } from "@/lib/agent/direct-write";
 import { 在公海的客户们 } from "./phone-mask";
@@ -47,7 +48,7 @@ export async function 认全名(入: { 判: 认客户结果; 出: { 卡们: Prop
     if ((await 在公海的客户们([c.id])).has(c.id)) return 判;
     // 模型给了另一位查得到的客户：不改判，出选人卡，两位都列上
     const 跟进们 = 出.卡们.filter((x) => x.kind === "add_followup");
-    const 另 = await prisma.customer.findMany({ where: { id: { in: 跟进们.map((x) => x.customerId).filter((id) => id !== c.id) }, deletedAt: null }, select: { id: true } });
+    const 另 = await 分段查(跟进们.map((x) => x.customerId).filter((id) => id !== c.id), (段) => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true } }));
     if (另.length) return { 状态: "多候选", 候选: [...new Set([...另.map((x) => x.id), c.id, ...(判.状态 === "多候选" ? 判.候选 : [])])].slice(0, 5) };
     const 闸 = await 直写总闸({ 我, 客户id: c.id, 来源: { 种: "文本", 原文: 文 }, 确认: true });
     if (!闸.过) return 判;

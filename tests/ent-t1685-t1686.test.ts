@@ -1,5 +1,5 @@
 /**
- * T-1685 再次新建被拒要说原因。数据全是编造的。不装假时钟：库里 createdAt 的默认值走真实时钟，时间一律按当前时刻前后偏移，不写日期。
+ * T-1685 再次新建被拒要说原因。数据全是编造的。不装假时钟：库里 createdAt 的默认值走真实时钟，时间一律按老客户那行落库的时刻（库刻）前后偏移，不写日期、不自己取现在。
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
@@ -12,7 +12,8 @@ import { 读重复咨询栏 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 二次新建挡号码, 审二次新建 } from "@/lib/enterprise/repeat-inquiry-v1";
 
 const 天 = 86_400_000;
-const 号 = "13800138000";
+const 号 = "13900001685";
+const 库刻 = async (偏 = 0) => new Date((await prisma.customer.findFirstOrThrow()).createdAt.getTime() + 偏);
 const 批人 = { id: "boss1", name: "上级" }, 申 = { id: "sales2", name: "乙" };
 
 beforeEach(async () => {
@@ -24,7 +25,7 @@ beforeEach(async () => {
     await prisma.entMember.create({ data: { userId: u.id, bizRole, managerId } });
   }
   const c = await prisma.customer.create({ data: { name: "编的老客户", phone: 号, salesOwnerId: 批人.id } });
-  await prisma.project.create({ data: { name: "编的项目", customerId: c.id, ownerId: 批人.id, creatorId: 批人.id, createdAt: new Date(Date.now() - 天) } });
+  await prisma.project.create({ data: { name: "编的项目", customerId: c.id, ownerId: 批人.id, creatorId: 批人.id, createdAt: await 库刻(-天) } });
   await prisma.entDupeHit.create({ data: { userId: 申.id, keyType: "手机号", keyValue: 号, customerId: c.id, repeatChoice: "填理由新建", repeatReason: "编的理由" } });
 });
 afterEach(() => { vi.unstubAllEnvs(); });
@@ -72,7 +73,7 @@ describe("T-1685 拒绝原因", () => {
 
   it("老记录没有原因：提示和审批卡都不写", async () => {
     await 交();
-    await prisma.entRepeatCreateGate.update({ where: { id: (await 待审()).id }, data: { status: "已拒绝", decidedById: 批人.id, decidedAt: new Date() } });
+    await prisma.entRepeatCreateGate.update({ where: { id: (await 待审()).id }, data: { status: "已拒绝", decidedById: 批人.id, decidedAt: await 库刻() } });
     expect(await 再交()).not.toContain("上次被拒");
     expect((await 读重复咨询栏(批人)).待审[0].上次被拒).toBe("");
   });
@@ -100,7 +101,7 @@ describe("审批卡的新客户名和理由（T-1680 审后）", () => {
 
   it("待审批时又提交一次：理由只取这张申请提交前的，不旧名字配新理由", async () => {
     await 二次新建挡号码(申, [号], { name: "编的旧名" });
-    await prisma.entDupeHit.create({ data: { userId: 申.id, keyType: "手机号", keyValue: 号, customerId: (await prisma.customer.findFirstOrThrow()).id, repeatChoice: "填理由新建", repeatReason: "编的新理由", createdAt: new Date(Date.now() + 天) } });
+    await prisma.entDupeHit.create({ data: { userId: 申.id, keyType: "手机号", keyValue: 号, customerId: (await prisma.customer.findFirstOrThrow()).id, repeatChoice: "填理由新建", repeatReason: "编的新理由", createdAt: await 库刻(天) } });
     await 二次新建挡号码(申, [号], { name: "编的新名" });
     expect([(await 卡()).新客户名, (await 卡()).理由]).toEqual(["编的旧名", "编的理由"]);
   });

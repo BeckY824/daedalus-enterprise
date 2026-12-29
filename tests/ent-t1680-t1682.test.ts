@@ -30,7 +30,7 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 
-const 起 = new Date(Date.UTC(2001, 0, 1));
+const 起 = new Date(978_307_200_000);
 async function 审批(payload: unknown) {
   const 批人 = await 人("boss1", "上级");
   const 申 = await 人("sales2", "乙");
