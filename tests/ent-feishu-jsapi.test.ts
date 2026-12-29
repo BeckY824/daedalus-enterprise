@@ -21,7 +21,8 @@ vi.mock("@/lib/enterprise/feishu-push", () => ({
 vi.mock("@/lib/enterprise/recording/rec-db", () => ({ 录音点评开着: vi.fn(async () => 罐.录音开) }));
 
 import { GET } from "../src/app/api/feishu/jsapi-sign/route";
-import { 可签地址, 站点源, 算签名, 清JSAPI票 } from "@/lib/enterprise/feishu-jsapi";
+import { 可签地址, 算签名, 清JSAPI票 } from "@/lib/enterprise/feishu-jsapi";
+import { 站点源 } from "@/lib/enterprise/site-origin";
 
 const 页 = "https://crm.example.test/mic-test.html?x=1";
 const 请求 = (url: string | null, host = "crm.example.test") =>

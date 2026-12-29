@@ -368,7 +368,7 @@ export async function 能并进的候选们(db: 库, B: { id: string; customerId
   ]));
   const 列 = [
     ...能.map(({ id, name, node }): 并进候选 => ({ id, name, node })),
-    ...(await 合并改写开票(灰)).map(({ id, name, node, contractStatus, invoiced, invoicedAmount, settleStatus, phase, bizLine, entLeadVerify, _count }): 并进候选 => ({ id, name, node, 不能: entLeadVerify?.pending ? 留下在等的原因({ name }, 等谁(entLeadVerify.pending, 交给)) : 签了合同({ contractStatus }) ? 已签合同的项目不能合并 : 已开票了({ invoiced, invoicedAmount }, 开票按金额开着()) ? 已开票不能合并(name) : settleStatus === "已确认" ? 结算已确认不能合并(name) : _count.entInvoices > 0 ? `「${name}」有发票记录，不能合并` : !能并的阶段.留下.includes(phase) ? 到商机订单不能合并 : 业务线不同的原因({ bizLine }, B) ?? 到商机订单不能合并 })),
+    ...(await 合并改写开票(灰)).map(({ id, name, node, contractStatus, invoiced, invoicedAmount, settleStatus, phase, bizLine, entLeadVerify, _count }): 并进候选 => ({ id, name, node, 不能: entLeadVerify?.pending ? 留下在等的原因({ name }, 等谁(entLeadVerify.pending, 交给)) : 签了合同({ contractStatus }) ? 已签合同的项目不能合并 : 合并已开票({ invoiced, invoicedAmount }) ? 已开票不能合并(name) : settleStatus === "已确认" ? 结算已确认不能合并(name) : _count.entInvoices > 0 ? `「${name}」有发票记录，不能合并` : !能并的阶段.留下.includes(phase) ? 到商机订单不能合并 : 业务线不同的原因({ bizLine }, B) ?? 到商机订单不能合并 })),
   ];
   return { 列, 灰共 };
 }
