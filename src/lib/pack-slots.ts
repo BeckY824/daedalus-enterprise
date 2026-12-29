@@ -14,3 +14,51 @@ export type 夜间任务 = {
   /** 出错时日志打的那句 */
   出错话: string;
 };
+
+export type 消息现况 = { 态: "要办" | "已办" | "只看"; 话?: string };
+export type 现况条 = { id: string; 读: boolean; 件: string; 二: string; 建: Date; 题: string; 文: string; 键: string };
+export type 状态行 = { t: string; id: string; s: string | null; by: string | null; x: string | null };
+export type 段 = { t: string; ids: string[]; id: string; s: string; by?: string; x?: string; from: string; 尾?: { sql: string; 参: string[]; 先参?: boolean } };
+export type 项目行 = { id: string; ownerId: string; result: string | null; pooledAt: Date | null; deletedAt: Date | null; nextStepAt: Date | null; awaitAssignAt: Date | null; replyStartAt: Date | null; replyEndAt: Date | null; commissionOfflinePendingAt: Date | null; commissionOfflineSettledAt: Date | null };
+
+/** 同一件事只有最新那条要办（只在手上这批行里比） */
+export function 只留最新(条们: readonly 现况条[], 键of: (x: 现况条) => string): (x: 现况条) => boolean {
+  const m = new Map<string, 现况条>();
+  for (const x of 条们) { const 前 = m.get(键of(x)); if (!前 || x.建 >= 前.建) m.set(键of(x), x); }
+  return (x) => m.get(键of(x)) === x;
+}
+
+type 取料 = {
+  条们: (...事们: string[]) => 现况条[];
+  件们: (...事们: string[]) => string[];
+  /** 编号那段是一批 id 的 */
+  批们: (事: string) => string[];
+  组: ReadonlyMap<string, 现况条[]>;
+};
+export type 判料 = 取料 & {
+  me: { id: string; role: string };
+  现在: Date;
+  状: (t: string, id: string) => 状态行[];
+  一: (t: string, id: string) => 状态行 | undefined;
+  项目们: ReadonlyMap<string, 项目行>;
+  出: Record<string, 消息现况>;
+  判: (事: string, f: (x: 现况条) => 消息现况) => void;
+};
+
+/** 包里的「这条通知还要不要办」：认得哪些键 / 种类，怎么判 */
+export type 通知判 = {
+  包: 包名;
+  /** 键 → [事, 编号, 第二段] */
+  键式: readonly (readonly [string, RegExp])[];
+  /** 键认不出、按种类归这个包的 */
+  种类?: readonly string[];
+  /** 这个包没装时，它的旧通知按什么算 */
+  没装时: 消息现况;
+  /** 并进那一句批量查的料 */
+  段?: (件们: 取料["件们"]) => 段[];
+  /** 要跟着一起查的项目 */
+  项目?: (料: 取料 & { 一: 判料["一"] }) => string[];
+  判: (料: 判料) => Promise<void>;
+  /** 全部判完以后再过一遍 */
+  收尾?: (底: readonly { id: string; dedupeKey: string; kind: string }[], 出: Record<string, 消息现况>) => void;
+};

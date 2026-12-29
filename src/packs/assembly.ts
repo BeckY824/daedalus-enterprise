@@ -8,8 +8,10 @@ import { 收拾卡住的推送 } from "@/lib/enterprise/feishu-push";
 import { 处理重推请求 } from "@/lib/enterprise/feishu-repush";
 import { 钟上特殊裁定月通知 } from "@/lib/enterprise/objection-judge";
 import { 钟上待裁提醒, 钟上手工退回提醒 } from "@/lib/enterprise/objection-remind";
+import { 异议通知判 } from "@/lib/enterprise/objection-live";
+import { 财务通知判 } from "@/lib/project/finance-board/notice-judge";
 import { 钟上财务提醒 } from "@/lib/project/finance-board/due-remind";
-import type { 包名, 夜间任务, 夜间位置 } from "@/lib/pack-slots";
+import type { 包名, 夜间任务, 夜间位置, 通知判 } from "@/lib/pack-slots";
 
 /** 这个包装没装。现在恒为真；装机清单的格式定了以后接上 */
 export const 装着: (包: 包名) => boolean = () => true;
@@ -35,3 +37,6 @@ const 夜间任务表: readonly 夜间任务[] = [
 export function 夜间任务在(位置: 夜间位置, 装: (包: 包名) => boolean = 装着): 夜间任务[] {
   return 夜间任务表.filter((t) => t.位置 === 位置 && 装(t.包));
 }
+
+/** 各包的「这条通知还要不要办」（enterprise/notice-live.ts 取） */
+export const 通知判表: readonly 通知判[] = [财务通知判, 异议通知判];
