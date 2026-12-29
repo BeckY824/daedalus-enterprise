@@ -5,7 +5,7 @@
 import { 装着 } from "./installed";
 import { 开票条件, 项目字段按开票开关 } from "@/lib/project/invoiced-state";
 import { AI改合同提示 } from "@/lib/project/finance-board/change-guard";
-import { 回款直答 } from "@/lib/agent/payment-direct";
+import type { 回款直答 } from "@/lib/agent/payment-direct";
 import { 结清会清取消金额 } from "@/lib/project/finance-board/cancel-revert";
 import { 取消前没发批数, 取消要财务确认 } from "@/lib/project/finance-board/cancel-pending";
 import { 记回款, 删回款 } from "@/app/(app)/projects/payment-actions";
@@ -29,7 +29,7 @@ export function agent端口(装: (包: 包名) => boolean = 装着) {
     项目字段按开票开关: (原: Parameters<typeof 项目字段按开票开关>[0]) => (装("财务") ? 项目字段按开票开关(原) : 原),
     AI改合同提示: () => (装("财务") ? AI改合同提示() : ""),
     /** 财务没装不出手，走普通回答 */
-    回款直答: async (...参: Parameters<typeof 回款直答>) => (装("财务") ? 回款直答(...参) : null),
+    回款直答: async (...参: Parameters<typeof 回款直答>) => (装("财务") ? (await import("@/lib/agent/payment-direct")).回款直答(...参) : null),
     结清会清取消金额: async (...参: Parameters<typeof 结清会清取消金额>) => (装("财务") ? 结清会清取消金额(...参) : false),
     取消要财务确认: async (id: string) => (装("财务") ? 取消要财务确认(id) : false),
     取消前没发批数: async (id: string) => (装("财务") ? 取消前没发批数(id) : 0),

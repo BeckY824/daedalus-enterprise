@@ -113,7 +113,7 @@ describe("渠道没装又只用项目", () => {
   it("签约额说看不到，不显示 0；按签约额排直接拒", async () => {
     await resetDb();
     const 人 = await raw.user.create({ data: { email: "jia", name: "甲", title: "", role: "ADMIN", password: "x" } });
-    for (const name of ["渠道甲", "渠道乙"]) await raw.channel.create({ data: { name } });
+    for (const name of ["渠道甲", "渠道乙"]) await raw.channel.create({ data: { name, channelOwnerId: 人.id } });
     const 换 = vi.spyOn(包口, "渠道签约").mockResolvedValue(null);
     const 查 = TOOLS.find((t) => t.name === "list_channels")!;
     const ctx = { userId: 人.id, userName: "甲", role: "ADMIN", b: await getBusiness() } as never;
