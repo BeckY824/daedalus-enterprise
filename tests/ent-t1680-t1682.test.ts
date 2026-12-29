@@ -15,6 +15,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读重复咨询栏 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 写一批 } from "@/lib/enterprise-import/apply";
 import { 正式导入一段 } from "@/app/(app)/settings/enterprise-import-actions";
+import { 试跑 } from "@/lib/enterprise-import/report";
 
 const 号 = "13800138000";
 async function 人(id: string, name: string) {
@@ -67,6 +68,7 @@ describe("T-1680 审批卡", () => {
 
 const 批 = (source: string, status: string) => prisma.entImportBatch.create({ data: { source, status } });
 const 拒话 = "上一批还在撤回，先点『接着撤回』做完再导";
+const 恢复拒话 = "上一批还在恢复，先点『接着恢复』做完再导";
 
 describe("T-1682 撤回中不让导", () => {
   beforeEach(async () => { 当前.me = await 人("admin1", "管理员"); });
@@ -78,7 +80,7 @@ describe("T-1682 撤回中不让导", () => {
   for (const 态 of ["reverting", "restoring"]) {
     it(`同来源有一批 ${态}：拒绝，一行不写`, async () => {
       const { r, 新 } = await 导("excel", 态);
-      expect(JSON.stringify(r)).toContain(拒话);
+      expect(JSON.stringify(r)).toContain(态 === "restoring" ? 恢复拒话 : 拒话);
       expect(写一批).not.toHaveBeenCalled();
       expect((await prisma.entImportBatch.findUnique({ where: { id: 新.id } }))?.status).toBe("preview");
     });
@@ -103,4 +105,20 @@ describe("T-1682 撤回中不让导", () => {
     expect(JSON.stringify(await 正式导入一段(新.id))).toContain(拒话);
     expect(写一批).not.toHaveBeenCalled();
   });
+});
+
+describe("T-1682 判完到写入之间别人点了撤回", () => {
+  for (const [态, 话] of [["reverting", 拒话], ["restoring", 恢复拒话]]) {
+    it(`改成 applying 之后再查到 ${态}：退回原状态，一行客户不写`, async () => {
+      const me = await 人("admin1", "管理员");
+      const { 写一批: 真写 } = await vi.importActual<typeof import("@/lib/enterprise-import/apply")>("@/lib/enterprise-import/apply");
+      const { 批次Id } = await 试跑({ 来源: "excel", 用户Id: me.id, 表: [{ 名: "客户.xlsx", 实体: "customer", 表头: ["记录ID", "客户名称", "手机号码"], 行: [["C1", "编的导入客户", "13700000009"]], 行号: [2], 提醒: [] }], 建议器: null });
+      const { 定这批业务线 } = await vi.importActual<typeof import("@/lib/enterprise-import/apply")>("@/lib/enterprise-import/apply");
+      await 定这批业务线(批次Id, "暂不分配");
+      await 批("excel", 态);
+      await expect(真写(批次Id, me)).rejects.toThrow(话);
+      expect((await prisma.entImportBatch.findUnique({ where: { id: 批次Id } }))?.status).toBe("preview");
+      expect(await prisma.customer.count()).toBe(0);
+    });
+  }
 });
