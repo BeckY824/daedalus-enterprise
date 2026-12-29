@@ -87,8 +87,7 @@ import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限,
 import { 离职交接不放行条件 } from "../enterprise/offboard-hidden";
 import { 限定的我, 现在的限定 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
-import { 钱表收到项目, 没算出来的提成, 旧零底价当没填, type 没算出来说明 } from "./commission-unfixed";
-import { 打不开的本人提成, 配提成币种, type 本人提成说明 } from "./commission-own-fixed";
+import type { 没算出来说明, 本人提成说明 } from "@/lib/pack-slots";
 import { 权限组织 } from "../enterprise/org"; import { 上级看的自动填 } from "./autofilled-note"; import { 分组人数上限, 按部门汇总, 部门汇总说明 } from "./group-dept";
 import { 教练查询收窄, 教练用户where, 部门含下级们, 上级名遮, 业务角色名们, 名册范围话, 人员收窄where, list_users说明, 查无此同事, 成员状态字, 离职摘要话 } from "./coach-people";
 import { 空过期的下一步, 默认已过话 } from "./default-clock";
@@ -1392,8 +1391,8 @@ export const TOOLS: Tool[] = [
       // 回款、线索验证、提成这几张表手动收到「看得到的项目」上，提成再按 能看提成 过；还没固定的另附一段说清卡在哪（T-0756，commission-unfixed.ts）
       let 没算出来: 没算出来说明 | null = null, 本人提成: 本人提成说明 | null = null, 看提成: string[] | null = null; const 漏 = await 漏带名字(规格, ctx, 口, !!页); if (漏) return 漏;
       if (["项目回款", "线索验证", "提成", "提成分配"].includes(规格.表)) {
-        const 圈 = await 钱表收到项目(ctx.userId, 规格.表 === "提成" || 规格.表 === "提成分配"); if (圈.拒) return { summary: 圈.拒, data: { error: 圈.拒 } };
-        没算出来 = await 没算出来的提成(ctx.userId, 圈.看得到提成, compiled.where, !!规格.关联, { AND: [...(仅创.size ? [{ NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] : []), 口.项目()] });
+        const 圈 = await 包口.钱表收到项目(ctx.userId, 规格.表 === "提成" || 规格.表 === "提成分配"); if (圈.拒) return { summary: 圈.拒, data: { error: 圈.拒 } };
+        没算出来 = await 包口.没算出来的提成(ctx.userId, 圈.看得到提成, compiled.where, !!规格.关联, { AND: [...(仅创.size ? [{ NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] : []), 口.项目()] });
         if (规格.表 === "提成" || 规格.表 === "提成分配") 看提成 = 圈.看得到提成; if (规格.表 === "提成分配" && 圈.不在快照) where = { AND: [where, { NOT: { OR: 圈.不在快照 } }] };
         const 圈到 = 规格.表 === "线索验证" ? await 圈里有验证的(圈.ids, 规格.条件.some((c) => c.运算 !== "为空" && 认字段("线索验证", c.字段, ctx.b).列 === "pending")) : 圈.ids && { projectId: { in: 圈.ids } }; if (圈到) where = { AND: [where, 圈到] }; // 问待谁处理的和页面同一把判断（T-0897）
       }
@@ -1429,7 +1428,7 @@ export const TOOLS: Tool[] = [
       const 数的where1 = 仅数别线 ? { AND: [数的where0, 规格.表 === "项目" ? { customer: { is: 仅数别线 } } : 仅数别线] } : 数的where0;
       const 平前where = where; // 「按名」找没找到按并平台单条件之前算：只对上平台单的不算没查到
       const 平 = 账 ? await 账.收(数的where1, compiled.where, (w) => 表.count({ where: w }), await 读我(ctx.userId)) : null; if (平) where = { AND: [where, 平.条件] }; const 数的where = 平 ? { AND: [数的where1, 平.条件] } : 数的where1; const 总数 = 公页 ? 公页.客户 : await 表.count({ where: 数的where });
-      const 只数 = 规格.只计数 || !!规格.分组; if (看提成) 本人提成 = await 打不开的本人提成(ctx.userId, 看提成, { where: compiled.where, 有关联: 各关联(规格).length > 0 });
+      const 只数 = 规格.只计数 || !!规格.分组; if (看提成) 本人提成 = await 包口.打不开的本人提成(ctx.userId, 看提成, { where: compiled.where, 有关联: 各关联(规格).length > 0 });
       const 只名的 = !只数 && 只按名字 && !教练.叠.length ? await 口.别线项目名({ AND: (compiled.where.AND as Prisma.ProjectWhereInput[]).slice(0, 入库.条件.length) }, 规格.取, 交接挡) : []; // 编译时用户给的条件排在最前（T-0803）
       /*
         只按名字查客户 / 项目没查到（T-1153）：「找到」只按这次回答真正给得出来的算，不然拿别线的名字去计数、排序就试得出有没有。
@@ -1549,7 +1548,7 @@ export const TOOLS: Tool[] = [
       const rows = 排序列 && 日历列[排序列]
         ? await readCalendarSorted(args => 表.findMany(args), where, select, take, 排序列, 日历列[排序列], orderBy![排序列])
         : await 表.findMany({ where, orderBy, take, select });
-      if (规格.表 === "提成") { 旧零底价当没填(rows); await 配提成币种(rows); }
+      if (规格.表 === "提成") await 包口.提成行补齐(rows);
       // T-1086：手写的无效原因另给归好的类别；没归好的写「待归纳」，没有类别行的老数据不加
       if (规格.表 === "线索验证") {
         const 类 = await 有效类别们(prisma, "判无效", rows.map((r) => ({ sourceId: String(r.projectId), 原文: r.invalidReason as string | null })));

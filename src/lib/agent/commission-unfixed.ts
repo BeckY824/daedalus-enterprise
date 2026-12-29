@@ -1,6 +1,8 @@
 import { 记客户 } from "@/lib/enterprise/name-mask";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import type { Prisma } from "@/generated/prisma";
+import type { 没算出来说明 } from "@/lib/pack-slots";
+import { 看得到的项目号 } from "./records-reply";
 import { prisma, defaultClient } from "../prisma";
 import { 限定的我 } from "../team-scope";
 import { 企业版 } from "../enterprise/switch";
@@ -33,15 +35,15 @@ const 口径关着话 = "提成是按公式固定的，「每人选结算口径�
  * 范围用底层 defaultClient：传带钩子的 prisma 时，缓存冷着算范围的查询会走回钩子、等自己。
  */
 export async function 钱表收到项目(userId: string, 提成表: boolean): Promise<圈> {
+  if (!提成表) return { ids: await 看得到的项目号(userId), 看得到提成: [] };
   const 视 = 提成表 ? await 视图外部拒() : null;
   if (视) return { ids: [], 看得到提成: [], 拒: 视.error };
   const 我 = await 限定的我(defaultClient);
   const 本人 = 提成表 ? await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } }) : null;
   // 企业版提成一律按 能看提成 过（11-01 只认业务角色，账号管理员不再整张放行）；别的版本照旧老板看全部
-  if (我 === null && !(提成表 && (企业版() || 本人?.role !== "ADMIN"))) return { ids: null, 看得到提成: [] };
+  if (我 === null && !(企业版() || 本人?.role !== "ADMIN")) return { ids: null, 看得到提成: [] };
   const 口 = await 开AI口(userId); // 别线公海项目的钱不给（T-0803）
   const 项目们 = await prisma.project.findMany({ where: 口.项目(), select: { id: true, ownerId: true, pooledAt: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true, entCommission: { select: { fixedMode: true, fixedAt: true, fixedOwnerId: true, fixedShares: true } } } });
-  if (!提成表) return { ids: 项目们.map((p) => p.id), 看得到提成: [] };
   let 看得到 = 项目们;
   if (本人) {
     const org = await 读组织();
@@ -77,7 +79,6 @@ function 问到的项目(where: Record<string, unknown>): Prisma.ProjectWhereInp
   });
 }
 
-export type 没算出来说明 = { 说明: string; 按原因: Record<string, number>; 项目: { 项目: string; 原因: string }[]; 没列出?: number };
 
 /**
  * 查提成 / 提成分配时附的一段：这次问到、看得到提成、但还没固定（或不在系统计提）的项目，各卡在哪（T-0756）。

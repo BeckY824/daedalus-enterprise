@@ -10,6 +10,9 @@ import { 刷新其他费用迁出镜像 } from "@/lib/project/fee-algo";
 import { 换开票字, 平台单账 } from "@/lib/project/finance-board/platform-show";
 import { 红冲清零号们 } from "@/lib/project/red-zero";
 import { 回款合计 } from "@/lib/agent/payment-totals";
+import { 钱表收到项目, 没算出来的提成, 旧零底价当没填 } from "@/lib/agent/commission-unfixed";
+import { 打不开的本人提成, 配提成币种 } from "@/lib/agent/commission-own-fixed";
+import { 看得到的项目号 } from "@/lib/agent/records-reply";
 import type { Tool } from "@/lib/agent/tools";
 import type { 包名 } from "@/lib/pack-slots";
 
@@ -32,6 +35,14 @@ export function agent口(装: (包: 包名) => boolean = 装着) {
     红冲清零号们: async (...参: Parameters<typeof 红冲清零号们>): Promise<string[]> => (装("财务") ? 红冲清零号们(...参) : []),
     /** 回款表附的合计；财务没装不给数，只给一句看不到 */
     回款合计: async (...参: Parameters<typeof 回款合计>): Promise<Record<string, unknown>> => (装("财务") ? 回款合计(...参) : { 回款合计: 看不到回款合计 }),
+    /** 回款、线索验证、提成表收到哪些项目上。财务没装：提成两张表回空名单；别的表照样按看得到的项目收窄 */
+    钱表收到项目: async (userId: string, 提成表: boolean): ReturnType<typeof 钱表收到项目> =>
+      装("财务") ? 钱表收到项目(userId, 提成表) : { ids: 提成表 ? [] : await 看得到的项目号(userId), 看得到提成: [] },
+    /** 还没算出来的提成、打不开的本人提成；财务没装回 null */
+    没算出来的提成: async (...参: Parameters<typeof 没算出来的提成>) => (装("财务") ? 没算出来的提成(...参) : null),
+    打不开的本人提成: async (...参: Parameters<typeof 打不开的本人提成>) => (装("财务") ? 打不开的本人提成(...参) : null),
+    /** 提成表的行：旧的零底价当没填，配提成币种；财务没装不做事 */
+    提成行补齐: async (rows: Record<string, unknown>[]) => { if (装("财务")) { 旧零底价当没填(rows); await 配提成币种(rows); } },
   };
 }
 

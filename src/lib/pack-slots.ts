@@ -21,6 +21,11 @@ export type 问到的 = {
   不是这位客户的?: { 名: string; 话: string };
 };
 
+/** 提成查询另附的两段（AI 查询工具的提成口） */
+export type 没算出来说明 = { 说明: string; 按原因: Record<string, number>; 项目: { 项目: string; 原因: string }[]; 没列出?: number };
+export type 一段<行> = { 项目: 行[]; 本人合计?: string; 没列出?: number };
+export type 本人提成说明 = { 说明: string } & 一段<{ 项目: string; 固定时间: string; 本人提成: string }> & { 看得到的?: 一段<{ 项目: string; 本人提成: string }> };
+
 /** 程序直答问回款要的料（AI 查询工具的回款合计口）：对上了哪些项目（其中哪些计入合计）、逐笔到账（外币没折算的单列） */
 type 到账笔 = { projectId: string; paidAt: Date; amount: number; currency: string; 项目: string };
 export type 回款料 = { 问到?: 问到的; 计项目: Set<string>; 笔: 到账笔[]; 未折: 到账笔[] };

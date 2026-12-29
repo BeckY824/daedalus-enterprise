@@ -5,6 +5,7 @@
  * 带了「成员 / 归属人」而且筛的不是本人：两段都不给。比例、设置人、金额等一律不套（套了会漏单）
  */
 import { 分段查 } from "@/lib/sql-chunk";
+import type { 一段, 本人提成说明 } from "@/lib/pack-slots";
 import { defaultClient } from "../prisma";
 import { 企业版 } from "../enterprise/switch";
 import { 公海名打码 } from "../enterprise/phone-mask";
@@ -19,8 +20,6 @@ import { 不计提原因, 口径关着 } from "./commission-unfixed";
 const 最多列 = 50;
 const 照说 = "本人那份和合计照这里的数说，不许用提成总额乘分配比例自己算，不同币种不许相加、不换算";
 
-type 一段<行> = { 项目: 行[]; 本人合计?: string; 没列出?: number };
-export type 本人提成说明 = { 说明: string } & 一段<{ 项目: string; 固定时间: string; 本人提成: string }> & { 看得到的?: 一段<{ 项目: string; 本人提成: string }> };
 
 const 列们 = { fixedOwnerId: true, projectId: true, fixedAt: true, fixedTotal: true, fixedShares: true, fixedMode: true, fixedCurrency: true, basePriceCurrency: true,
   project: { select: { id: true, name: true, ownerId: true, pooledAt: true, result: true, ...订单金额列, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true,
