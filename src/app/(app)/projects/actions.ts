@@ -59,10 +59,8 @@ import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
 import { 改沟通的下一步, 设出下一步的沟通, type 下一步痕 } from "@/lib/project/follow-next-step-write";
-import { 勾已开票 } from "@/lib/project/invoiced";
-import { 填结算, 确认结算, 撤销确认结算, 改已开票金额, type 结算填入 } from "@/lib/project/settle-write";
-import { 清看到的 } from "@/lib/project/settle-view";
-import { 标提成已线下结清, 判待判定提成, type 判定选择 } from "@/lib/project/commission-offline";
+import { 项目动作口, type 结算填入, type 判定选择 } from "@/packs/project-actions";
+import { 项目口 } from "@/packs/project-steps";
 import { 切金额待核 } from "@/lib/project/amount-pending";
 import { 核无效原因附件, 要附件佐证, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
 import { 说撞车 } from "@/lib/project/edit-seen-db";
@@ -101,7 +99,6 @@ import type { 回收预演底子 } from "@/lib/enterprise/recycle-text";
 import { 读团队 } from "@/lib/sync/client";
 import { 要写原因, 改节点问题, 本套位置, 节点序号, 是往前推, 下一步, type 位置 } from "@/lib/project/nodes"; import { 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 记必填拦截, 认入口 } from "@/lib/project/required-block"; import { 计整次 } from "@/lib/project/step-timing";
-import { 存项目底价 } from "./commission-actions";
 import { 企业版推进关, 缺本节点沟通 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 判MQL, MQL合格去, MQL不合格去 } from "@/lib/project/mql";
@@ -121,7 +118,6 @@ import { 字典定义, 项目画像项, 认跟进方式 } from "@/lib/enterprise
 import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write";
 import { 合无效原因 } from "@/lib/project/end-reason";
 import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/project/profile";
-import { 财务拦下, 只提醒话 } from "@/lib/project/finance-required-db"; import { 结清会清取消金额, 取消改回拦 } from "@/lib/project/finance-board/cancel-revert"; import { 推进低价话 } from "@/lib/project/finance-board/price-advance"; import { 缺必填话 } from "@/lib/project/base-price-required";
 import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/project/blocker";
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { AI复核中带, 短沟通提示, 首条未计入 } from "@/lib/enterprise/tri-state-detail";
@@ -731,12 +727,12 @@ export async function 看板补必填料(projectId: string): Promise<
 }
 
 /** 补填框（完成节点、看板拖动共用）里填底价：就是提成卡那个 存项目底价，权限、留痕、自动推都在里面（T-0610）。按币种 = 框里写的「按 X 填」，和库里要记的币种不一样就拒；没带的（旧页面）也拒。看到的 = 订单阶段由负责人本人填时（隐藏结算底价开着）页面上的结算币种和底价，不带 = 按对不上拒 */
-export async function 补填项目底价(projectId: string, 底价: number | null, 按币种: string, 看到的?: Parameters<typeof 存项目底价>[2]) {
+export async function 补填项目底价(projectId: string, 底价: number | null, 按币种: string, 看到的?: Parameters<typeof 项目动作口.存项目底价>[2]) {
   if (typeof 按币种 !== "string" || !按币种) {
     await requireUser();
     return { ok: false as const, error: "页面旧了，不知道底价按哪种币填的，没存；刷新页面再填" };
   }
-  return 存项目底价(projectId, 底价, 看到的 ?? null, null, 按币种);
+  return 项目动作口.存项目底价(projectId, 底价, 看到的 ?? null, null, 按币种);
 }
 
 export async function 看板推进预检(projectId: string, 到: 位置, 入口: unknown = "看板拖动"): Promise<{ ok: true; 还差: string[]; /** 项目页来问时：和 改节点 被拦同一句（看板就地补填，不用） */ 话?: string; /** 点交付结清、财务没齐但只提醒：确认框里加的那句 */ 提醒?: string; /** 离开异常状态会把取消时约定的金额清掉 */ 清取消金额?: true; /** 这一步会弹签约日期框：项目页不另弹确认框（退不回那句写在日期框里） */ 要签约日期?: true } | { ok: false; error: string }> {
@@ -761,19 +757,19 @@ export async function 看板推进预检(projectId: string, 到: 位置, 入口:
     // 导入的订单项目豁免节点必填（E-735 / E-737），和 改节点 同一个判断
     const 导入的 = 往前 && p.phase === "订单" && 节点推进管(规则, p) && 按必填走(规则, p.node) ? await 是导入项目(prisma, p) : false;
     const 点交付结清 = !!到.result && 是交付(到.result) && !是交付(p.result); // 项目页点交付结清也先来问（T-0755）
-    if (!往前 && !点交付结清) return { ok: true, 还差: [], ...((p.result === "异常状态" || p.result === "丢单") && 到.result !== p.result && await 结清会清取消金额(prisma, p.id) ? { 清取消金额: true as const } : {}) }; // 取消过的单改回进行中、丢单、流失也清（T-1215）
+    if (!往前 && !点交付结清) return { ok: true, 还差: [], ...((p.result === "异常状态" || p.result === "丢单") && 到.result !== p.result && await 项目动作口.结清会清取消金额(prisma, p.id) ? { 清取消金额: true as const } : {}) }; // 取消过的单改回进行中、丢单、流失也清（T-1215）
     // 点交付结清：和 改节点 同样先看进程对不对（没到尾款结算、勾没齐），有问题直接回，不提醒财务、不记拦截（T-0755）
     if (点交付结清 && !待分配占位(me, p)) {
       const 有验收报告 = 是企业版 && !p.acceptancePassed && (await prisma.attachment.count({ where: { projectId: p.id, tag: "验收报告", priceLogId: null } })) > 0;
       const 问题 = 改节点问题(本套位置(到, 字典), { ...p, 有验收报告 }, undefined, 是企业版, 字典, 是企业版 && 节点推进管(规则, p));
       if (问题) return { ok: false, error: 问题 };
-      const 取消拦 = p.result === "异常状态" ? await 取消改回拦(prisma, p.id, 到.result) : null; if (取消拦) return { ok: false, error: 取消拦 }; // 同 改节点（T-1290）
+      const 取消拦 = p.result === "异常状态" ? await 项目口.取消改回拦(prisma, p.id, 到.result) : null; if (取消拦) return { ok: false, error: 取消拦 }; // 同 改节点（T-1290）
     }
     const 数据 = 往前 && 项目按必填走(规则, { ...p, 导入的 }) ? await 读必填数据(prisma, p, 规则) : null;
     const 差 = 数据 ? 必填还差(规则, 数据) : [];
     // 缺着必填拖不过去 = 被拦一次（必填拦截记录，客户 11-23）；卡片弹回、就地补填。补齐后真推再被拦，10 分钟内不重复记。和 记完成节点被拦 同一套排除：待分配占位、往前推不给（「仅上级推」时负责人本人往前推）是没权限，真推也推不动，不记
     const 没权限 = 待分配占位(me, p) || (往前 ? 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则)) : !自己能);
-    const 价低 = 往前 && !没权限 ? await 推进低价话(prisma, p, 去) : null; if (价低) return { ok: false, error: 价低 }; // 参考底价（T-1056）：和 改节点 同一句；推不了的人不比，免得拿预检探价
+    const 价低 = 往前 && !没权限 ? await 项目口.推进低价话(prisma, p, 去) : null; if (价低) return { ok: false, error: 价低 }; // 参考底价（T-1056）：和 改节点 同一句；推不了的人不比，免得拿预检探价
     if (差.length && !没权限) {
       await 记必填拦截(prisma, {
         userId: me.id, p: { id: p.id, customerId: p.customerId, phase: 现.phase, node: 现.node }, 到: { phase: 去.phase, node: 去.node },
@@ -782,7 +778,7 @@ export async function 看板推进预检(projectId: string, 到: 位置, 入口:
     }
     // 财务项（T-0573）：必填齐了再看；和 改节点 同一个判断函数（财务拦下），拖之前就回原因、卡片不放行；关着不读库
     let 提醒 = ""; if (!差.length && !没权限) {
-      const 财 = await 财务拦下(prisma, 规则, org, p, { 往前, 点交付结清 }); if (财?.只提醒 && 点交付结清) 提醒 = await 只提醒话(org, p.id, 财);
+      const 财 = await 项目口.财务拦下(prisma, 规则, org, p, { 往前, 点交付结清 }); if (财?.只提醒 && 点交付结清) 提醒 = await 项目动作口.只提醒话(org, p.id, 财);
       if (财 && !财.只提醒) {
         await 记必填拦截(prisma, {
           userId: me.id, p: { id: p.id, customerId: p.customerId, phase: 现.phase, node: 现.node }, 到: { phase: 去.phase, node: 去.node },
@@ -791,11 +787,11 @@ export async function 看板推进预检(projectId: string, 到: 位置, 入口:
         return { ok: false, error: (await 财.发提醒().catch(() => null)) ?? 财.话 };
       }
     }
-    const 话 = 数据 && 差.length && 认入口(入口) !== "看板拖动" ? await 缺必填话(prisma, me, p, org, 现.node, 差, 数据) : null;
+    const 话 = 数据 && 差.length && 认入口(入口) !== "看板拖动" ? await 项目口.缺必填话(prisma, me, p, org, 现.node, 差, 数据) : null;
     const 签 = 是企业版 && 认入口(入口) === "完成节点" && !差.length && 到.phase === "订单" && 现.phase !== "订单" && !p.signDate; // 同 改节点 的 进订单签约
     // 取消过的单直接结清（T-1215）：结束确认框说取消金额会清掉
     const 取消结清 = 点交付结清 && (p.result === "异常状态" || p.result === "丢单");
-    const 清额 = 取消结清 && await 结清会清取消金额(prisma, p.id);
+    const 清额 = 取消结清 && await 项目动作口.结清会清取消金额(prisma, p.id);
     return { ok: true, 还差: 差.map(必填叫法), ...(话 ? { 话 } : {}), ...(提醒 ? { 提醒 } : {}), ...(清额 ? { 清取消金额: true as const } : {}), ...(签 ? { 要签约日期: true as const } : {}) };
   } catch (e) { return 不在了(e); } });
 }
@@ -951,7 +947,7 @@ export async function 勾项目已开票(projectId: string, 勾: boolean) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    const r = await 勾已开票(me, projectId, 勾 === true);
+    const r = await 项目动作口.勾已开票(me, projectId, 勾 === true);
     if (r.ok && r.变了) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } });
       刷新项目(projectId, p?.customerId);
@@ -968,7 +964,7 @@ export async function 标项目提成已线下结清(projectId: string, 标: boo
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    const r = await 标提成已线下结清(me, projectId, 标 === true);
+    const r = await 项目动作口.标提成已线下结清(me, projectId, 标 === true);
     if (r.ok && r.变了) 刷新项目(projectId, r.customerId);
     return r;
   } catch (e) { return 不在了(e); }
@@ -982,7 +978,7 @@ export async function 判项目提成待判定(projectId: string, 选: 判定选
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    const r = await 判待判定提成(me, projectId, 选 === "系统算" ? "系统算" : "线下");
+    const r = await 项目动作口.判待判定提成(me, projectId, 选 === "系统算" ? "系统算" : "线下");
     if (r.ok && r.变了) 刷新项目(projectId, r.customerId);
     return r;
   } catch (e) { return 不在了(e); }
@@ -1848,7 +1844,7 @@ export async function 填项目结算(projectId: string, 填: 结算填入) {
   try {
     const me = await requireUser();
     // 页面必须带「打开时看到的」：没带 = 当对不上（防旧页面、脚本绕过去盖掉别人刚改的），由 填结算 回「填数对不上话」
-    const r = await 填结算({ ...me, name: me.name }, String(projectId ?? ""), { ...填, 看到的: 填?.看到的 ?? ({ 结算金额: Number.NaN } as never) });
+    const r = await 项目动作口.填结算({ ...me, name: me.name }, String(projectId ?? ""), { ...填, 看到的: 填?.看到的 ?? ({ 结算金额: Number.NaN } as never) });
     if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
     return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, ...(r.汇率话 ? { 汇率话: r.汇率话 } : {}) } : r;
   } catch (e) { return 不在了(e); }
@@ -1858,7 +1854,7 @@ export async function 填项目结算(projectId: string, 填: 结算填入) {
 export async function 改项目已开票金额(projectId: string, 新值: number | null, 看到的: { 已开票金额: number | null; 结算金额: number | null }, 原因: string) {
   try {
     const me = await requireUser();
-    const r = await 改已开票金额({ ...me, name: me.name }, String(projectId ?? ""), typeof 新值 === "number" ? 新值 : 新值 === null ? null : Number.NaN, 看到的 ?? ({ 已开票金额: Number.NaN } as never), typeof 原因 === "string" ? 原因 : "");
+    const r = await 项目动作口.改已开票金额({ ...me, name: me.name }, String(projectId ?? ""), typeof 新值 === "number" ? 新值 : 新值 === null ? null : Number.NaN, 看到的 ?? ({ 已开票金额: Number.NaN } as never), typeof 原因 === "string" ? 原因 : "");
     if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
     return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态 } : r;
   } catch (e) { return 不在了(e); }
@@ -1869,8 +1865,8 @@ export async function 确认项目结算(projectId: string, 看到的: { 结算�
   try {
     const me = await requireUser();
     // 页面上看到的结算金额和币种：入参来自客户端，服务端先校验类型和有限数；不合格按没传，由 确认结算 回「数对不上」
-    const 看 = 清看到的(看到的);
-    const r = await 确认结算({ ...me, name: me.name }, String(projectId ?? ""), 看 ?? ({} as { 结算金额: number; 币种: string; 底价: number | null }), undefined, { 核对码: typeof 看到的?.核对码 === "string" ? 看到的.核对码 : "" });
+    const 看 = 项目动作口.清看到的(看到的);
+    const r = await 项目动作口.确认结算({ ...me, name: me.name }, String(projectId ?? ""), 看 ?? ({} as { 结算金额: number; 币种: string; 底价: number | null }), undefined, { 核对码: typeof 看到的?.核对码 === "string" ? 看到的.核对码 : "" });
     if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
     return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, 固定了提成: r.固定了提成, 没固定原因: r.没固定原因 } : r;
   } catch (e) { return 不在了(e); }
@@ -1880,7 +1876,7 @@ export async function 确认项目结算(projectId: string, 看到的: { 结算�
 export async function 撤销项目结算确认(projectId: string, 原因: string, 看到的确认时刻: number) {
   try {
     const me = await requireUser();
-    const r = await 撤销确认结算({ ...me, name: me.name }, String(projectId ?? ""), 原因, typeof 看到的确认时刻 === "number" ? 看到的确认时刻 : Number.NaN);
+    const r = await 项目动作口.撤销确认结算({ ...me, name: me.name }, String(projectId ?? ""), 原因, typeof 看到的确认时刻 === "number" ? 看到的确认时刻 : Number.NaN);
     if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
     return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, 退回提成: r.退回提成, 付款阶段说明: r.付款阶段说明 } : r;
   } catch (e) { return 不在了(e); }

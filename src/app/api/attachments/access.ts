@@ -10,8 +10,7 @@ import { 别线自己的项目 } from "@/lib/enterprise/pool-line-own-project";
 import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
 import { getCurrentUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
-import { 认批次附件 } from "@/lib/project/finance-board/platform-attach";
-import { 能看改价全部 } from "@/lib/project/finance-board/price-read";
+import { 附件口 } from "@/packs/attachment-steps";
 import { 能管项目, 露客户, 看得到的客户 } from "@/lib/project/db";
 import { 能看合同 } from "@/lib/project/contracts-db";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
@@ -72,7 +71,7 @@ export async function 认父记录(挂在: 归属, 要改: boolean | "删", 附�
   /** 挂的线索（挂的是联系人时 undefined）：没挂客户的线索按能不能改它判附件 */
   let 线索: string | undefined;
   // 平台结算批次和到账凭证（T-1056）：只有财务和系统管理员
-  if ("settleId" in 挂在 || "settleReceiptId" in 挂在) return 认批次附件(挂在, 要改);
+  if ("settleId" in 挂在 || "settleReceiptId" in 挂在) return 附件口.认批次附件(挂在, 要改);
   if ("followUpId" in 挂在) return 认沟通(挂在.followUpId, 要改, 附件);
   if ("projectId" in 挂在) return 认项目(挂在.projectId, !!要改, true);
   // 企业版只用项目：商机表由启动清理（lib/enterprise/legacy-cleanup.ts）清空、写入口全挡，挂商机的一律当不在，不再查库
@@ -329,13 +328,13 @@ export async function 认附件父记录(
   要改: boolean | "删",
 ): Promise<认下> {
   // 到账凭证两列都有，按到账认（已确认的不能删、留痕写明是凭证）
-  if (a.settleId) return 认批次附件(a.settleReceiptId ? { settleReceiptId: a.settleReceiptId } : { settleId: a.settleId }, 要改);
+  if (a.settleId) return 附件口.认批次附件(a.settleReceiptId ? { settleReceiptId: a.settleReceiptId } : { settleId: a.settleId }, 要改);
   // 改价的同意截图（T-1056）：只有项目负责人、财务、系统管理员。看按这一条定（财务名单里的人未必打得开项目）；传过了这道还照项目附件的老规矩；删一律不让
   if (a.priceLogId && a.projectId) {
     const 我 = await getCurrentUser();
     if (!我) return { 错: "请先登录", 状态: 401 };
     const 在 = await 看全部(() => prisma.project.findFirst({ where: { id: a.projectId!, deletedAt: null }, select: { id: true } }));
-    if (!在 || !(await 能看改价全部(a.projectId, 我, await 权限组织()))) return { 错: "找不到这个附件", 状态: 404 };
+    if (!在 || !(await 附件口.能看改价全部(a.projectId, 我, await 权限组织()))) return { 错: "找不到这个附件", 状态: 404 };
     if (!要改) return { 叫法: "同意截图" };
     if (要改 === "删") return { 错: "这是改价的凭据，不能删；要换请重新登记一次改价", 状态: 403 }; // 谁都不行
   }
