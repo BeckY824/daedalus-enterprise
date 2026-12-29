@@ -259,7 +259,7 @@ const 联系人子表微信子查询 = (取: "customerId" | "contactId", 公海:
   // 联系人删进回收站的不算。LEFT JOIN 仍以子表在外层，走 (kind, numberKey) 索引按 kind 取
   return `SELECT m."customerId" FROM "ContactMethod" m LEFT JOIN "Contact" mt ON mt.id = m."contactId" WHERE m.kind IN (${含微信 ? "'wechat', " : ""}'email', 'wangwang') AND (m."contactId" IS NULL OR mt."deletedAt" IS NULL) AND m.value GLOB ?${池句}`;
 };
-  // 联系人删进回收站的不算。LEFT JOIN 仍以子表在外层；kind 前加 +：微信行多时顺 (kind, numberKey) 索引逐行回表比整表扫慢三倍多（T-1476 实测）
+
 /** 全局搜索「联系人」组、联系人页用（同一句子表微信 SQL，取联系人 id）：子表里有这个微信的联系人，联系人没删的才算。公海客户名下只认整串相等（防片段试探，E-628 三），不在公海包含 */
 export async function 子表微信联系人ids(词: string): Promise<string[]> {
   const [外, 内] = await Promise.all([
