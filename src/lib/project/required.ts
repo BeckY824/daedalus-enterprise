@@ -416,3 +416,9 @@ export function 还差(规则: 组织规则, d: 必填数据): 必填项[] {
 export function 按必填走(规则: 组织规则, node: string): boolean {
   return 节点必填(规则, node).length > 0;
 }
+
+/** 缺节点必填被拦的那整句；后面的 = 功能包补的原因。差项里有所属联系人、且是挂着的联系人没联系方式：追加白话原因（别的差项、联系人没选时原话不变） */
+export function 拼缺必填话(节点: string, 差: readonly 必填项[], 数据: 必填数据, ...后面: (string | null)[]): string {
+  const 因 = 差.includes("主联系人") && 所属联系人缺联系方式(数据) ? `${缺联系方式前半}，${缺联系方式后半}` : null;
+  return `「${节点}」还差必填：${[差.map(必填叫法).join("、"), 因, ...后面].filter(Boolean).join("；")}；补齐再推`;
+}

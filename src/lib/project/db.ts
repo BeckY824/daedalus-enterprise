@@ -4,7 +4,6 @@
  */
 import { 记卡记号 } from "@/lib/enterprise/ai-card-once"; import { 记时转走话 } from "@/lib/enterprise/own-project-follow";
 import { 退回解锁拦 } from "./node-back-gate";
-import { 取消改回拦 } from "./finance-board/cancel-revert";
 import { 项目沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import type { 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 打码不能存话 } from "@/lib/enterprise/pool-mask-restore"; 
 import { 改节点计时 } from "./step-timing";
 import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
@@ -33,7 +32,7 @@ import { 还差, 必填叫法, 节点推进生效, 项目按必填走, 节点推
 import { 是导入项目 } from "./imported-db";
 import { 规整项目, 规整沟通, type 向导项目, type 向导跟进 } from "./wizard";
 import { 持有上限of, 负责人可推, type 组织规则 } from "./org-rules";
-import { 企业版推进关, 记沟通阶段问题, 记沟通标记, 有效线索节点, 缺本节点沟通 } from "./stage-gates";
+import { 企业版推进关, 记沟通阶段问题, 记沟通标记, 有效线索节点, 缺本节点沟通, 要读底价, 发货撤回理由 } from "./stage-gates";
 import { 记必填拦截, type 拦截入口, type 拦截种类 } from "./required-block";
 import { 等复核拦, 复核判死拦, 验证中不能改派, 进公海清验证 } from "./lead-verify-guard";
 import { 企业版 } from "@/lib/enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
@@ -85,7 +84,7 @@ import { 单项目客户跟进公海, 单项目客户跟着领, 领项目连带�
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 字段权限of, 改不了的话, 项目列字段 } from "@/lib/enterprise/field-perm";
 import { 其他费用已迁出 } from "./fee-algo";
-import { 公式补齐补固定 } from "./commission-formula-autofix"; import { 项目级别和地址改成, 项目成交钱改成, 读产品需求, type 项目级别和地址, type 项目成交钱 } from "./profile-rules"; import { 项目钱要走改合同, 是补零, 是新填, 取消不补零, 记补零 } from "./finance-board/change-guard";
+import { 公式补齐补固定 } from "./commission-formula-autofix"; import { 项目级别和地址改成, 项目成交钱改成, 读产品需求, type 项目级别和地址, type 项目成交钱 } from "./profile-rules";
 import { 读状态选项 } from "@/lib/enterprise/status-dict-read";
 import { 状态可存 } from "@/lib/enterprise/status-dict";
 import { 备货状态们, 项目新字段改成, 备货单号改成, 运输中要单号, type 项目新字段, type 备货单号 } from "./proj-fields";
@@ -93,7 +92,7 @@ import { 客户状态自动, 跟着项目重算, 项目变了重算, 进出公�
 import { 读客户状态, 项目的客户们, 原状态记到出公海痕 } from "@/lib/enterprise/cust-status-undo";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { notify } from "@/lib/enterprise/notify";
-import { 财务步还差, 财务拦下 } from "./finance-required-db"; import { 改项目低价话 } from "./finance-board/price-db"; import { 推进低价话, 结局带往前话 } from "./finance-board/price-advance"; import { 读财务必填 } from "./finance-board/gate-db"; import { 发货堵改, 发货堵走, 发货撤回理由, 手清备货 } from "./finance-board/shipment-gate";
+import { 项目口 } from "@/packs/project-steps"; import { 手清备货 } from "./finance-board/shipment-gate";
 import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
 import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/enterprise/assign-line"; import { 超时回收录音通知, 人退回录音通知 } from "@/lib/enterprise/coach-rec-notice";
 import { 进公海后负责人, 历史负责人, 项目放回人, 项目回避人, 回避人of, 进公海关待办, 一批id数, 进公海清组员, 进公海关主题 } from "./pool-owner";
@@ -103,7 +102,6 @@ import { 项目有未裁定异议, 等确认的分错线, 改回异议人记已�
 import { 换负责人待办, 待办痕, 手动转让痕 } from "./carry-tasks";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 分到人补底价提醒 } from "@/lib/project/commission-db";
-import { 要读底价, 读底价格, 缺必填话 } from "./base-price-required";
 import { 结算开着 } from "./settle-switch";
 import { 合同格被占话 } from "./contract-card-db";
 import { 改写合同列 } from "./contracts-db";
@@ -474,12 +472,12 @@ export async function 改节点(
     if (挡) return { ok: false as const, error: 挡 };
     // 有结局的改回进行中也按节点比：改回到后面的节点同样算往前推，必填门、推进关照拦（11-03 测试 A5-1：终止再改回绕过必填和线索验证）
     const 往前 = !result && 是往前推(到, p, 字典);
-    const 带挪 = 结局带往前话(p, 到, 字典); if (带挪) return { ok: false as const, error: 带挪 }; // 参考底价（T-1056）
+    const 带挪 = 项目口.结局带往前话(p, 到, 字典); if (带挪) return { ok: false as const, error: 带挪 }; // 参考底价（T-1056）
     if (p.result && !result) {
       const 判死 = await 步("复核判死拦", () => 复核判死拦(tx, p.id));
       if (判死) return { ok: false as const, error: 判死 };
     }
-    const 取消拦 = 现.result === "异常状态" ? await 取消改回拦(tx, p.id, result) : null; if (取消拦) return { ok: false as const, error: 取消拦 }; const 退拦 = await 退回解锁拦(tx, p, 现, 到, !!选项?.是撤销); if (退拦) return { ok: false as const, error: 退拦 }; // 退回解开合同金额锁（T-1270）
+    const 取消拦 = 现.result === "异常状态" ? await 项目口.取消改回拦(tx, p.id, result) : null; if (取消拦) return { ok: false as const, error: 取消拦 }; const 退拦 = await 退回解锁拦(tx, p, 现, 到, !!选项?.是撤销); if (退拦) return { ok: false as const, error: 退拦 }; // 退回解开合同金额锁（T-1270）
     if (上级代推 && !往前) return { ok: false as const, error: 只有负责人改进程 };
     const 不给 = 往前 && !代
       ? 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则))
@@ -498,8 +496,8 @@ export async function 改节点(
         await (关 === 缺本节点沟通(节) ? 记拦("本节点沟通", [`${节}的沟通`]) : 记拦("线索验证", 差记 ?? ["需求状态"]));
         return { ok: false as const, error: 关 };
       }
-    } const 货 = await 发货堵走(tx, p, 到, !!result && 是交付(result)); if (货) return { ok: false as const, error: 货 }; // 发货没放行（T-1056）
-    const 价低 = 往前 ? await 推进低价话(tx, p, 到) : null; if (价低) return { ok: false as const, error: 价低 }; // 参考底价（T-1056）
+    } const 货 = await 项目口.发货堵走(tx, p, 到, !!result && 是交付(result)); if (货) return { ok: false as const, error: 货 }; // 发货没放行（T-1056）
+    const 价低 = 往前 ? await 项目口.推进低价话(tx, p, 到) : null; if (价低) return { ok: false as const, error: 价低 }; // 参考底价（T-1056）
     // 企业版节点必填（D-37）：配了必填的节点，缺着必填谁都不能往前推（客户 11-19 定稿「必须全员统一规则必须填齐」：
     // 原来总管理、销售管理能留空先推，去掉了；首页 AI、看板拖动、项目页都走这里）；填齐了（占位值不算填了）点「完成节点」照样能推（M-节点-05/09）
     // 节点推进管的项目才拦（项目按必填走）：默认全部项目，存量也要补齐（客户 11-19）；设置成只管新建的时，生效时刻之前建的照手动推
@@ -511,14 +509,14 @@ export async function 改节点(
       const 差 = 还差(规则, 选项?.验证放行 ? { ...数据, 线索验证: { verdict: 有效线索判定, finalResult: 有效线索判定, pending: null } } : 数据);
       if (差.length) {
         await 记拦("节点必填", 差.map(必填叫法));
-        return { ok: false as const, error: await 步("缺必填话", () => 缺必填话(tx, me, p, org, 现.node, 差, 数据)) };
+        return { ok: false as const, error: await 步("缺必填话", () => 项目口.缺必填话(tx, me, p, org, 现.node, 差, 数据)) };
       }
     }
     // 推进必填里的财务项（T-0573，E-1435）：离开首款到账要首款回款财务确认过；点交付结清要结算已确认、已开票、回款收齐。
     // 只在「财务确认」开关开着且节点推进管这个项目时查；关着第一行就返回、一个库也不读（和改前一字不差）
     {
       const 点结清 = !!result && 是交付(result) && !(现.result && 是交付(现.result));
-      const 财 = await 步("财务拦下", () => 财务拦下(tx, 规则, org, p, { 往前, 点交付结清: 点结清 }));
+      const 财 = await 步("财务拦下", () => 项目口.财务拦下(tx, 规则, org, p, { 往前, 点交付结清: 点结清 }));
       if (财?.只提醒) 推成提醒 = 财.发提醒; else if (财) {
         await 记拦("节点必填", 财.缺);
         财务提醒 = 财.发提醒;
@@ -856,7 +854,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     const 位置 = 企业版() ? 项目级别和地址改成(patch, p) : null;
     if (位置 && !位置.ok) return { ok: false as const, error: 位置.error };
     const 钱 = 企业版() ? 项目成交钱改成(patch, p, { 其他费用已迁出: patch.otherFee !== undefined && (await 其他费用已迁出(tx)) }) : null; // 其他费用迁成自定义字段后这一列不再收新值（T-0499）；只在这次真带了这一列时才查，事务里用 tx 读标记
-    if (钱 && !钱.ok) return { ok: false as const, error: 钱.error }; const 可补零 = ((!p.pooledAt && p.ownerId === me.id) || (!!org && 是系统管理员(me, org))) && !(await 取消不补零(tx, p)), 补零 = !!钱?.ok && 可补零 && 是补零(p, 钱.值); const 挡改 = 钱?.ok ? 项目钱要走改合同(p, 钱.值, patch.contractAmount !== undefined || patch.contractCurrency !== undefined, 可补零) : null; if (挡改) return { ok: false as const, error: 挡改 };
+    if (钱 && !钱.ok) return { ok: false as const, error: 钱.error }; const 可补零 = ((!p.pooledAt && p.ownerId === me.id) || (!!org && 是系统管理员(me, org))) && !(await 项目口.取消不补零(tx, p)), 补零 = !!钱?.ok && 可补零 && 项目口.是补零(p, 钱.值); const 挡改 = 钱?.ok ? 项目口.项目钱要走改合同(p, 钱.值, patch.contractAmount !== undefined || patch.contractCurrency !== undefined, 可补零) : null; if (挡改) return { ok: false as const, error: 挡改 };
     const 新字段 = 企业版() ? 项目新字段改成(patch, p, patch.contractStatus === undefined ? undefined : 状态可存(await 读状态选项("contractStatus", tx), p.contractStatus)) : null;
     if (新字段 && !新字段.ok) return { ok: false as const, error: 新字段.error };
     // 备货状态、物流单号（迁移 154，客户 11-19）：传了才比，规矩见 proj-fields.ts 备货单号改成
@@ -904,7 +902,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (挡) return { ok: false as const, error: 挡 };
     // 别人刚改过的格整次不写（比对和写在同一个事务里）；排在权限、字段权限之后，改不了的人拿不到现值
     const 撞车 = await 撞车不写(p, 看到, 旧整份, 变了, 在公海); if (撞车) return 撞车;
-    const 低 = await 改项目低价话(tx, p.id, 变了, 新, p); if (低) return { ok: false as const, error: 低 }; const 货 = await 发货堵改(tx, p, 变了, 新); if (货) return { ok: false as const, error: 货 }; // 建议成交价、发货堵旁路（T-1056）
+    const 低 = await 项目口.改项目低价话(tx, p.id, 变了, 新, p); if (低) return { ok: false as const, error: 低 }; const 货 = await 项目口.发货堵改(tx, p, 变了, 新); if (货) return { ok: false as const, error: 货 }; // 建议成交价、发货堵旁路（T-1056）
     // 物流状态「运输中」时物流单号必填（客户原话「当物流状态变为运输中时必填」）：这次动了物流状态或单号才判，
     // 改完是运输中（按默认项 dict-projLogistics-1 认，改了名也认）且单号空就拒；就地改、编辑框、完成节点框、ProjectTeam 都走这里
     if (企业版() && (变了.includes("logisticsStatus") || 变了.includes("trackingNo"))) {
@@ -961,8 +959,8 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     const { 到: 推进, 推前 } = await 按必填推进详(tx, 规则, me, p.id);
     // 公海里的项目改负责人 = 分出公海、又在推（换人 && p.pooledAt 上面清了 pooledAt）：同推进一样重算客户状态
     if (推进.length || (换人 && p.pooledAt)) await 跟着项目重算(tx, 状态开, [p.customerId]);
-    if (补零) await 记补零(tx, me, p);
-    return { ok: true as const, 变了, ...带推进(推进, 推前), ...(补零 || (钱?.ok && 是新填(p, 钱.值)) ? { 调阶段: true } : {}) };
+    if (补零) await 项目口.记补零(tx, me, p);
+    return { ok: true as const, 变了, ...带推进(推进, 推前), ...(补零 || (钱?.ok && 项目口.是新填(p, 钱.值)) ? { 调阶段: true } : {}) };
   }));
   // 补零、新填合同金额以后应收变了：付款阶段照现有规则调平
   if (结果.ok && "调阶段" in 结果) await (await import("./finance-board/stage-db")).调平付款阶段(me, String(projectId));
@@ -2363,9 +2361,9 @@ export async function 读必填数据(tx: Prisma.TransactionClient, p: 必填项
     联系人们,
     沟通节点们: [...new Set(沟通.map((x) => x.node))],
     沟通们: 沟通.map((x) => ({ node: x.node, initiator: x.followUp.initiator, content: x.followUp.content, method: x.followUp.method })),
-    合同附件数, 回款笔数, ...(await 读财务必填(tx, p.id)),
+    合同附件数, 回款笔数, ...(await 项目口.读财务必填(tx, p.id)),
     痛点标注: p.painPoints, 合同状态: p.contractStatus, 项目方案数, 验收报告数,
-    ...(要读底价(规则, p.node) ? { 底价: await 读底价格(tx, p.id) } : {}),
+    ...(要读底价(规则, p.node) ? { 底价: await 项目口.读底价格(tx, p.id) } : {}),
     需求类型们: 读产品需求(p.productNeeds),
     分配方式: 分配?.way ?? null,
     线索验证: 验证 ?? null,
@@ -2440,9 +2438,9 @@ export async function 自动推得到(tx: Prisma.TransactionClient, 规则: 组�
   // 等人点「完成节点」（项目页、看板都先弹确认）；项目页提示「必填齐了，点「完成节点」进商机 / 订单」。同阶段内照旧自动推一格
   if (企业版() && 下.phase !== p.phase) return null;
   // 退回来的节点不推（退回一般是要重做）
-  if (!(await 往前进来的(tx, p)) || (await 发货堵走(tx, p, 下)) || (await 推进低价话(tx, p, 下))) return null;
+  if (!(await 往前进来的(tx, p)) || (await 项目口.发货堵走(tx, p, 下)) || (await 项目口.推进低价话(tx, p, 下))) return null;
   // 财务项没齐不自动推（T-0573）：和手动推同一个判断，只读不发提醒
-  if ((await 财务步还差(tx, 规则, p, { 往前: true, 点交付结清: false }))?.只提醒 === false) return null;
+  if ((await 项目口.财务步还差(tx, 规则, p, { 往前: true, 点交付结清: false }))?.只提醒 === false) return null;
   const 数据 = 已读 ?? (() => 读必填数据(tx, p, 规则));
   const 读到 = await 数据();
   // 打开财务板块前就停在方案敲定、没填建议成交价的老单只提醒：不因为存了一下资料就自动推走，要走自己点「完成节点」（T-1056）
