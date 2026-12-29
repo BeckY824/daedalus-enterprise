@@ -39,7 +39,7 @@ function 引用(们: readonly 文件[]): [string, string][] {
 
 /** 装配层：专门把各包接到底座上，引谁都行；它引出去的不算块和块、包和包的引用。底座里能引它的只有下面这几个文件 */
 const 装配表 = "src/packs/assembly.ts";
-const 可引装配表的底座 = ["src/lib/project/nightly.ts"];
+const 可引装配表的底座 = ["src/lib/enterprise/notice-live.ts", "src/lib/project/nightly.ts"];
 
 /** 底座里（不算 src/app、src/components）引了装配表的文件；包里的文件也算，包不许引它 */
 export function 引装配表的(们: readonly 文件[]): string[] {

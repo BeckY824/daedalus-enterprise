@@ -3,7 +3,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 只留最新, type 通知判, type 段 } from "@/lib/pack-slots";
+import { 只留最新, type 通知判, type 段, type 项目行 } from "@/lib/pack-slots";
 import { 只看, 要办, 已办, 问号, 单状态 } from "@/lib/enterprise/notice-live-base";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 在职负责人或上级 } from "@/lib/enterprise/org-core";
@@ -19,6 +19,7 @@ import { 退回凭证现况 } from "./proof-return-live";
 import { 已取消项目 } from "./states";
 import { 读比价汇率 } from "./price-words";
 
+const 在走 = (p?: 项目行) => !!p && !p.result && !p.pooledAt;
 const 真 = (v: string | null) => v === "1" || v === "true";
 
 const 键式: 通知判["键式"] = [
