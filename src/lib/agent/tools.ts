@@ -97,7 +97,7 @@ import { 教练查询收窄, 教练用户where, 部门含下级们, 上级名遮
 import { 空过期的下一步, 默认已过话 } from "./default-clock";
 import { buildProposal, 默认填到客户, describeProposal, missingFields, type Proposal, type ProposalKind } from "./proposals";
 import { 红冲清零号们 } from "@/lib/project/red-zero"; import { 项目写工具 } from "./project-tools";
-import { explain_system_usage } from "./usage-tool"; import { list_coach_topics } from "./coach-topic-tool";
+import { explain_system_usage } from "./usage-tool"; import { 包口 } from "@/packs/agent-slots";
 import { 常用沟通方式of } from "../follow-habit-db";
 import { 日期区间, 区间条件 } from "./tool-dates";
 
@@ -1666,7 +1666,7 @@ export const TOOLS: Tool[] = [
   ),
   // 项目类建议卡（全页面 AI 写入）：只在企业版只用项目时给模型，见 run.ts 这一家的工具
   ...项目写工具,
-  explain_system_usage, list_coach_topics,
+  explain_system_usage, ...包口.工具们(),
   /*
     只读的人（只读管理员、销售教练、只看某人、没设业务角色）要 AI 记 / 改 / 删时调的那一个（设计语言 HC-2b，P-全局-04）。
     原来全靠模型自己说一段「这条跟进我记不了：这个账号只读」，样子和普通回答一样，看不出是账号权限（HC-19）。
