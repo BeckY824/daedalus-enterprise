@@ -12,7 +12,7 @@ import { 财务关着话 } from "./notice-category";
 export { 财务关着话 };
 
 /** 去重键开头：开票、退款、平台到账、取消、发货、底价、没人能办财务的告知 */
-const 板块键头 = ["invoice-ask:", "invoice-ask-return:", "invoice-ask-taken:", "refund-new:", "refund-return:", "refund-voided:", "plat-pay:", "cancel-todo:", "cancel-invoice:", "cancel-refund:", "contract-reupload:", "ship-ask:", "ship-ready-ask:", "ship-goods:", "ship-reready:", "ship-admin:", "ship-stop:", "ship-resume:", "price-need:", "price-ask:", "price-rate:", "fin-none:"];
+const 板块键头 = ["invoice-ask:", "invoice-ask-return:", "invoice-ask-taken:", "refund-new:", "refund-return:", "refund-voided:", "plat-pay:", "cancel-todo:", "cancel-invoice:", "cancel-refund:", "contract-reupload:", "ship-ask:", "ship-ready-ask:", "ship-goods:", "ship-reready:", "ship-admin:", "ship-stop:", "ship-resume:", "ship-returned:", "ship-return-undone:", "price-need:", "price-ask:", "price-rate:", "fin-none:"];
 /** 开头对、中间还要带这几个字的：合同变更只收还等人审的两种；放行后只收告诉发运、生产那两种岗位消息，告诉负责人的结果不收 */
 const 头带字 = [["contract-change:", ":待审:"], ["contract-change:", ":待重审:"], ["ship-verdict:", ":岗"]] as const;
 /** 财务催办（款项到期、催验收、发货临近、等处理）整类 */
