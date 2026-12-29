@@ -1,4 +1,4 @@
-import { prisma, defaultClient } from "@/lib/prisma";
+import { 包库, 包库不限范围 } from "@/lib/pack-db";
 import { 限定的我 } from "@/lib/team-scope";
 import { 缓存着 } from "@/lib/home-cache";
 import { 未完成轻列表, 取详情 } from "@/lib/plans-page";
@@ -17,6 +17,9 @@ import {
 } from "./board-todos";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 统计起算客户条件 } from "@/lib/enterprise/stats-start";
+
+const prisma = 包库("看板");
+const defaultClient = 包库不限范围("看板");
 
 /**
  * 复盘页「待办」页签四处（概况「逾期任务」、按负责人表、点开的名单 / 看板、四张卡）共用的轻列表：

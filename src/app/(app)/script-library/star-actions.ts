@@ -7,7 +7,7 @@
  */
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 不在了 } from "@/lib/not-there";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读线部门 } from "@/lib/enterprise/assign-eta";
@@ -16,6 +16,8 @@ import {
   录音加精开着, 读按钮状态, 提名, 撤销提名, 驳回提名, 确认提名, 查待确认, 读确认设置, 存确认设置,
   type 按钮状态, type 待确认行, type 确认角色, type 可见判,
 } from "@/lib/enterprise/recording-star";
+
+const prisma = 包库("教练");
 
 type 结果 = { ok: true } | { ok: false; error: string };
 const 没开话 = "话术库或录音加精没有开通";

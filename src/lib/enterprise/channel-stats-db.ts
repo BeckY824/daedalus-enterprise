@@ -13,7 +13,7 @@
  * 每条的 toPhase 都算到过；口径见 channel-stats.ts 的 算转化()。
  */
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
 import { 统计起算条件, 投入起算条件读 } from "./stats-start";
 import { 算渠道统计, 项目算哪个渠道, type 统计用渠道, type 统计用项目, type 渠道统计 } from "./channel-stats";
@@ -31,6 +31,8 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 市场判定开着, 读市场判定们 } from "./market-judge";
 import { 看全部 } from "@/lib/team-scope";
+
+const prisma = 包库("渠道");
 
 /**
  * 归到这批渠道的项目（两种来源都捞，见文件头）；渠道看板 channel-dash-db.ts 也用这一个。

@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { 统计起算条件, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { dayjs } from "@/lib/utils";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -18,6 +18,8 @@ import { beijingDay } from "@/lib/business-clock";
 import { 算点阵, 点阵起日, type 点阵 } from "./follow-dots";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+
+const prisma = 包库("看板");
 /**
  * 复盘页「沟通」页签取数（P7 U-复盘-01；「卡点」11-01 起是三栏看板，取数在 lib/project/blocker.ts 卡点看板）。条件在 review-tabs.ts，这里只查库、排好、切一页。
  * 谁 = 看板的人 给的那一圈（只看了某个人 = [他]；总管理、管理员 = undefined）。

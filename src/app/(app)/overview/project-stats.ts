@@ -1,5 +1,5 @@
 import { 待认领条件, 数据页按人排待认领 } from "@/lib/project/pending-claim";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 成员选项 } from "@/lib/utils";
 import { 一段合计, 线索瀑布, 现状转商机数 } from "@/lib/review/metrics";
 import { 阶段们, 字典of, 本套位置, 结局们of, 是交付, type 阶段, type 阶段字典 } from "@/lib/project/nodes";
@@ -22,6 +22,8 @@ import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
 import { 隐藏潜客培育开着 } from "@/lib/project/first-node-db";
 import { 在跟口径, 统计起算条件 } from "@/lib/enterprise/stats-start"; import { 限线公海数 } from "@/lib/enterprise/pool-open-count";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats"; import { 订单落段, 按签约日落, 并入老订单 } from "@/lib/project/sign-date-db"; import { 签约归谁 } from "@/lib/project/sign-owner"; import { 签约取数, 签约算这些人的 } from "@/lib/project/sign-stats-db";
+
+const prisma = 包库("看板");
 
 /**
  * 企业版只用项目时「数据」页的数（10-26 用户：「「数据」页改成按项目统计」，线索 / 商机 / 订单是项目的三大阶段）。

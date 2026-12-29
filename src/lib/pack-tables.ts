@@ -1,0 +1,27 @@
+/** 每个包声明自己要碰哪些表（解耦，T-1704 丁）：没声明的，经 lib/pack-db.ts 拿到的库在类型上就没有。只管类型，运行时不读它 */
+import type { Prisma } from "@/generated/prisma";
+
+type 表名 = Uncapitalize<Prisma.ModelName>;
+/** 自己的：这个包独有；只看：只给读的方法；也写：别处的表，但要写 */
+type 声明 = { readonly 自己的: readonly 表名[]; readonly 只看: readonly 表名[]; readonly 也写: readonly 表名[] };
+
+export const 包表 = {
+  渠道: {
+    自己的: ["channel", "entChannelMain", "entChannelInvest"],
+    只看: ["customer", "project", "projectNodeLog", "user", "entTenure", "entLeadVerify"],
+    也写: [],
+  },
+  教练: {
+    自己的: ["entCoachTopic", "entCoachReply", "entSkillScore", "entRecordingStar", "entRecordingStarVote", "entScript", "entScriptScene", "entCoachRecording"],
+    只看: ["attachment", "customer", "entBlocker", "followUp", "project", "projectNodeLog", "user", "auditLog"],
+    也写: ["setting"],
+  },
+  看板: {
+    自己的: [],
+    只看: [
+      "attachment", "contact", "contactMethod", "contract", "customer", "entBlocker", "entBlockerReason", "entBlockerReasonLink",
+      "followUp", "followUpProject", "project", "projectContact", "projectCustomer", "projectNodeLog", "user",
+    ],
+    也写: [],
+  },
+} as const satisfies Record<string, 声明>;

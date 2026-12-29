@@ -14,13 +14,15 @@
  *     不拷同月别的行（本人自评行不能带上级那行的快照）。管理侧综合分按本月第一行的快照算，之后改权重 / 比例不回改这个月。存分和留痕在同一个事务里
  */
 import type { Actor } from "@/lib/audit";
-import { defaultClient } from "@/lib/prisma";
+import { 包库不限范围 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 读组织 } from "./org";
 import { 正在切换视图 } from "./view-as";
 import { 能力打分开着, 读参与方, 读权重存档 } from "./skill-score-db";
 import { 能给他打 } from "./skill-score-who";
 import { 能力们, 打分方们, 月份标签, 校验分数, 选用权重, type 五项分, type 打分方 } from "./skill-score-rules";
+
+const defaultClient = 包库不限范围("教练");
 
 type 人 = Actor & { role: string };
 export type 提交结果 = { ok: true; 覆盖了他人: boolean; 次: number; 月: string } | { ok: false; error: string };

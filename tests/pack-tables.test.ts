@@ -1,0 +1,48 @@
+/**
+ * 包和表的界线（解耦，T-1704 丁）：三个包只能经 lib/pack-db 拿库，能碰哪些表写在 lib/pack-tables.ts。
+ * 财务、飞书还没收进来：直接引 lib/prisma 的文件数只许减不许增。
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { 包表 } from "@/lib/pack-tables";
+import 归属表 from "./pack-map.json";
+
+const 引库 = /(?:\bfrom|\bimport\s*\(?|\brequire\s*\()\s*["'`](?:@\/lib\/prisma|(?:\.\.?\/)+(?:lib\/)?prisma)["'`]/;
+/** 财务、飞书的基线：改少了就把数调小 */
+const 基线 = { 财务: 116, 飞书: 36 };
+
+const 源 = readdirSync("src", { recursive: true, encoding: "utf8" })
+  .map((p) => p.split(path.sep).join("/"))
+  .filter((p) => /\.tsx?$/.test(p) && !p.startsWith("generated/"))
+  .map((p) => ({ 路径: p, 正文: readFileSync(path.join("src", p), "utf8") }));
+
+function 包的文件(名: keyof typeof 归属表.包) {
+  const { 匹配, 除外 = [] } = 归属表.包[名] as { 匹配: string[]; 除外?: string[] };
+  return 源.filter((f) => 匹配.some((m) => f.路径.startsWith(m)) && !除外.some((m) => f.路径.startsWith(m)));
+}
+
+const 包们 = Object.keys(包表) as (keyof typeof 包表)[];
+
+describe("包和表的界线", () => {
+  it.each(包们)("%s 包不直接引 lib/prisma", (名) => {
+    expect(包的文件(名).length).toBeGreaterThan(0);
+    expect(包的文件(名).filter((f) => 引库.test(f.正文)).map((f) => f.路径)).toEqual([]);
+  });
+
+  it.each(Object.keys(基线) as (keyof typeof 基线)[])("%s 包直接引 lib/prisma 的文件只减不增", (名) => {
+    expect(包的文件(名).filter((f) => 引库.test(f.正文)).length).toBeLessThanOrEqual(基线[名]);
+  });
+
+  it.each(包们)("%s 包声明了的表都用到了", (名) => {
+    const 正文 = 包的文件(名).map((f) => f.正文).join("\n");
+    const { 自己的, 只看, 也写 } = 包表[名];
+    const 没用到 = [...自己的, ...只看, ...也写].filter((表) => !new RegExp(String.raw`\.\s*${表}\s*\.\s*\w+`).test(正文));
+    expect(没用到).toEqual([]);
+  });
+
+  it("一张表只归一个包", () => {
+    const 全 = 包们.flatMap((名): readonly string[] => 包表[名].自己的);
+    expect(全.filter((表, i) => 全.indexOf(表) !== i)).toEqual([]);
+  });
+});

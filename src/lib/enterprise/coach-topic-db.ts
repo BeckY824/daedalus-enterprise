@@ -11,7 +11,7 @@
  */
 import { 别线公海项目只给名 } from "./pool-line-view";
 import { 统计起算条件 } from "@/lib/enterprise/stats-start";
-import { prisma, defaultClient } from "@/lib/prisma";
+import { 包库带原始, 包库不限范围 } from "@/lib/pack-db";
 import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "./switch";
@@ -32,6 +32,9 @@ import { 删主题的录音文件 } from "./recording/rec-read";
 import { 能听原声, 给人看的文字 } from "./recording/rec";
 import { 夹页, 复盘列表每页, type 主题范围, type 主题状态筛, type 复盘主题 } from "@/lib/project/topic-list";
 import { 主题办结 } from "@/lib/enterprise/coach-topic-settle";
+
+const prisma = 包库带原始("教练");
+const defaultClient = 包库不限范围("教练");
 
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 

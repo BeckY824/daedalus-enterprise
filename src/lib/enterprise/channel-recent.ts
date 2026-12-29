@@ -3,8 +3,10 @@
  * 数据 = 这个人名下最近的项目来源（Project.channelId，我创建的）和客户来源（Customer.channelId，我负责的），
  * 各取最近 30 条、按时间合在一起、去重取前 3。只在打开新建客户 / 新建项目时算一次，不进列表每行。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
+
+const prisma = 包库("渠道");
 
 export const 常用条数 = 3;
 
