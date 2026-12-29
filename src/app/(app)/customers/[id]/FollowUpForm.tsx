@@ -10,7 +10,7 @@ import { 滚法 } from "@/lib/reduced-motion";
 import { requiredText, 没填好话, 是没填好话, 跳到第一处 } from "@/lib/form-validation";
 import { useFormReject, type 字段对照 } from "@/lib/form-reject";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react"; import HandoverTextArea, { type 光标 } from "@/components/HandoverTextArea";
 import { useRouter } from "next/navigation";
 import { useShellNavGo } from "@/lib/nav-pending";
 import { Modal, Form, Input, Select, InputNumber, Row, Col, Button, Checkbox, Space, Typography } from "antd";
@@ -537,7 +537,7 @@ export default function FollowUpForm({
    * 默认项目、有WhatsApp 晚到或后变时 effect 会再跑：原来整张表 resetFields，人选的类型、写的内容全没了（2026-10-28）。
    * 现在只在打开那一刻（关→开、换了一条 record）清表重填，之后只补空
    */
-  const 初始化过 = useRef<Rec | null | undefined>(undefined);
+  const 初始化过 = useRef<Rec | null | undefined>(undefined); const 内容光标Ref = useRef<光标>(null);
   useEffect(() => {
     if (!open) {
       autoParsed.current = null;
@@ -1049,7 +1049,7 @@ export default function FollowUpForm({
             )}
             <Col span={24}>
               <Form.Item name="content" className="draft-tag-item" label={<>沟通内容{守.标}</>} rules={内容可空 ? [] : [requiredText(内容缺话)]} extra={内容提示}>
-                <Input.TextArea rows={4} placeholder="记录沟通要点、客户反馈、下一步动作…" />
+                <HandoverTextArea caretRef={内容光标Ref} rows={4} placeholder="记录沟通要点、客户反馈、下一步动作…" />
               </Form.Item>
             </Col>
             {须知?.卡点默认 && !售后模式 && (
@@ -1194,7 +1194,7 @@ export default function FollowUpForm({
             </Col>
             <Col span={24}>
               <Form.Item name="content" className="draft-tag-item" label={<>沟通内容{守.标}</>} rules={内容可空 ? [] : [requiredText(内容缺话)]} extra={内容提示}>
-                <Input.TextArea rows={4} placeholder="记录沟通要点、客户反馈、下一步动作…" />
+                <HandoverTextArea caretRef={内容光标Ref} rows={4} placeholder="记录沟通要点、客户反馈、下一步动作…" />
               </Form.Item>
             </Col>
 

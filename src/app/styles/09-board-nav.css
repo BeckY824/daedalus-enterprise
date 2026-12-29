@@ -180,7 +180,7 @@
 /* 录回款少于应收（A5-4）：黄字一句，不拦保存 */
 .pay-fx { flex-basis: 100%; min-width: 0; font-size: var(--fs-note); }
 .pay-fx-line { min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 赢单日汇率那行带「录汇率」「重取」两个钮，放不下就折行，不能裁 */
-.order-fx .pay-fx-line { flex: 1 1 0; white-space: normal; overflow: visible; }
+.order-fx .pay-fx-line, .pay-fx-sum .pay-fx-line { flex: 1 1 0; white-space: normal; overflow: visible; }
 .pay-fx-todo { color: var(--warning-text); }
 .pay-fx-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
 .pay-fx-sum { min-width: 0; }

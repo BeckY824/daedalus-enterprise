@@ -386,7 +386,7 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
           {归份 && <PayPartTag id={x.id} 归份={归份} />}
           {(x.receiptNo || x.payerName) && <div className="proj-one pay-receipt muted" style={满宽样} data-testid="pay-receipt">{[x.receiptNo && `流水号 ${x.receiptNo}`, x.payerName && `付款方 ${x.payerName}`].filter(Boolean).join(" · ")}</div>}
           {凭证?.各笔[x.id]?.重号话 && <div role="status" className="pay-short-hint" style={满宽样}>{凭证.各笔[x.id].重号话}</div>}
-          {x.currency !== "CNY" && 凭证?.各笔[x.id]?.已确认 && <BankFee paymentId={x.id} 币种={x.currency} 现={x.bankFee ?? null} 能记={!!凭证.板块 && !凭证.平台单 && 凭证.能确认} />}
+          {x.currency !== "CNY" && 凭证?.各笔[x.id]?.已确认 && <BankFee paymentId={x.id} 币种={x.currency} 现={x.bankFee ?? null} 能记={!!凭证.板块 && !凭证.平台单 && 凭证.能确认 && !结算已确认} />}
           {凭证 && <PayProof 有手续费={!!x.bankFee} paymentId={x.id} 有汇率={x.fxRate != null} projectId={projectId} 凭证={凭证} 金额字={金额(x.amount, x.currency)} 结算已确认={结算已确认} />}
           {!凭证 && 撤销入口?.includes(x.id) && <PayRevokeOnly 结算已确认={结算已确认} 门槛={撤销门槛} paymentId={x.id} 金额字={金额(x.amount, x.currency)} />}
         </div>

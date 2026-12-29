@@ -480,11 +480,9 @@ function ChannelsView({
   const 副行 = (r: Row) => [两层 && 主名(r) !== r.name ? 主名(r) : "", 不问归属 ? "" : r.channelOwnerName].filter(Boolean).join(" · ");
   /** 渠道名一列的宽：按最长的名字估（名字宽），最窄 180、最宽 名字最宽 */
   const 名列宽 = Math.min(名字最宽, Math.max(180, ...全部行.map((r) => 名字宽(r.name))));
-  /** 属性列：有停用的要并排放「属性 + 已停用」两个标签 */
-  const 属性列宽 = 全部行.some((r) => r.主停用 && r.active) ? 164 : 全部行.some((r) => !启用着(r)) ? 148 : 96;
 
   /**
-   * ch.toggle：停用在「⋯」那里就地确认一次（启用不问）；成了行原地变灰、属性列打「已停用」，亮一下，不弹顶部提示。
+   * ch.toggle：停用在「⋯」那里就地确认一次（启用不问）；成了行原地变灰、名字下面那行写「已停用」，亮一下，不弹顶部提示。
    * 没成：原因就地写在这一行的操作格里（行错），几秒后收。
    */
   async function 切停用(r: Row) {
@@ -511,7 +509,7 @@ function ChannelsView({
     {
       /*
         渠道名一列、渠道属性一列（11-01 用户：「把名字和公域引流这个分开显示……然后所有列都要一行显示」）：
-        名字一行不折，列宽按最长的名字估（名字宽）；再长也只到 名字最宽，超出的省略、悬停看全称。停用的在属性那列后面跟「已停用」
+        名字一行不折，列宽按最长的名字估（名字宽）；再长也只到 名字最宽，超出的省略、悬停看全称。停用的写在名字下面那行（T-1654：属性列在 1024～1599 默认收起，放那里看不见）
       */
       title: "渠道", key: "name", dataIndex: "name", width: 名列宽, 最小宽: 判开 ? 140 : 156, 常驻: true,
       render: (v: string, r) => {
@@ -522,17 +520,15 @@ function ChannelsView({
             <Tooltip title="历史专用：只承载历史客户，不进按渠道的统计"><Tag>历史专用</Tag></Tooltip>
           </span>
         ) : 按钮;
-        const 下行 = 副行(r);
+        const 下行 = [启用着(r) ? "" : r.active ? 渠道状态文字(r) : "已停用", 副行(r)].filter(Boolean).join(" · ");
         return 下行 ? <>{名行}<span className="chan-sub muted" title={下行}>{下行}</span></> : 名行;
       },
     },
     {
-      title: "渠道属性", key: "attr", 默认态按宽收: true, dataIndex: "attr", width: 属性列宽, 最小宽: (属性列宽 > 148 ? 160 : 属性列宽 > 100 ? 120 : 84) - (判开 ? 12 : 0),
-      render: (v: string, r) => (v || !启用着(r) ? (
+      title: "渠道属性", key: "attr", 默认态按宽收: true, dataIndex: "attr", width: 96, 最小宽: 判开 ? 72 : 84,
+      render: (v: string, r) => (v ? (
         <span className="chan-tags chan-attr">
-          {v && <Tag>{v}</Tag>}
-          {/* 自己开着、主渠道停了：也写已停用，悬停说是主渠道停的（和「主渠道」里那一行对得上） */}
-          {!启用着(r) && (r.active ? <Tooltip title={`主渠道「${主名(r)}」已停用，下面的渠道一起选不到`}><Tag>{渠道状态文字(r)}</Tag></Tooltip> : <Tag>已停用</Tag>)}
+          <Tag>{v}</Tag>
         </span>
       ) : 无),
     },
@@ -728,7 +724,7 @@ function ChannelsView({
     没数("产出比", 有统计行((s) => s.产出比 !== null));
     没数("市场合格率", 有统计行((s) => 市场合格率(s) !== null));
     没数("SQL有效率", 有统计行((s) => SQL有效率(s) !== null));
-    没数("attr", (r) => r.attr || !启用着(r));
+    没数("attr", (r) => r.attr);
     if (!主渠道们.some((m) => m.attr) && 空列.has("attr")) 空列.add("属性");
   }
   const 收空 = <C extends { key?: unknown }>(列们: C[]) => 列们.map((c) => (空列.has(String(c.key)) ? { ...c, 默认: false } : c));

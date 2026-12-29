@@ -1160,6 +1160,53 @@ it("草稿重开后重新查号：字还在，仍认出是老客户", async () =
   } finally { await 再开.close(); }
 });
 
+it("T-1667 按下时写着「新建客户」、松手前查名回来变成「存为草稿」：不关窗，标红缺的号码；再点一次「存为草稿」才关", async () => {
+  const page = await 开(1280);
+  try {
+    const 框 = page.getByRole("dialog");
+    await 框.getByLabel("客户名称").fill("华东展具");
+    const 键 = 框.getByRole("button", { name: "新建客户", exact: true }), 格 = (await 键.boundingBox())!;
+    await page.mouse.move(格.x + 格.width / 2, 格.y + 格.height / 2);
+    await page.mouse.down(); // 失焦查名在这时发出
+    await 框.getByRole("button", { name: "存为草稿" }).waitFor();
+    await page.mouse.up();
+    await 框.locator("[data-ge='号码'] [role=alert]").waitFor();
+    await page.waitForTimeout(600); // 关窗有离场动画，等过了再数
+    expect(await page.getByRole("dialog").count()).toBe(1);
+    expect(await 框.getByLabel("客户名称").inputValue()).toBe("华东展具");
+    await 框.getByRole("button", { name: "存为草稿" }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+  } finally { await page.close(); }
+});
+
+it("T-1667 双击「新建客户」、查名在两下之间回来：第二下不关窗，标红缺的号码", async () => {
+  const page = await 开(1280);
+  try {
+    const 框 = page.getByRole("dialog");
+    await 框.getByLabel("客户名称").fill("华东展具");
+    const 键 = 框.getByRole("button", { name: "新建客户", exact: true }), 格 = (await 键.boundingBox())!;
+    await page.mouse.move(格.x + 格.width / 2, 格.y + 格.height / 2);
+    await page.mouse.down(); await page.mouse.up();
+    await 框.getByRole("button", { name: "存为草稿" }).waitFor();
+    await page.mouse.down({ clickCount: 2 }); await page.mouse.up({ clickCount: 2 });
+    await 框.locator("[data-ge='号码'] [role=alert]").waitFor();
+    await page.waitForTimeout(600); // 关窗有离场动画，等过了再数
+    expect(await page.getByRole("dialog").count()).toBe(1);
+    expect(await 框.getByLabel("客户名称").inputValue()).toBe("华东展具");
+  } finally { await page.close(); }
+});
+
+it("T-1667 客户名只有零宽字符：不算填了名字，主键不变成「存为草稿」", async () => {
+  const page = await 开(1280);
+  try {
+    const 框 = page.getByRole("dialog");
+    await 框.getByLabel("客户名称").fill("\u200b\u200b");
+    await 框.getByLabel("客户名称").blur();
+    await page.waitForTimeout(600);
+    expect(await 框.getByRole("button", { name: "存为草稿" }).count()).toBe(0);
+  } finally { await page.close(); }
+});
+
 it("没号码点「存为草稿」：关掉再打开字还在；草稿按人存，别人的那份带不出来", async () => {
   const 查名 = { __查名: { 撞: null } };
   const page = await 开(1280, 查名);

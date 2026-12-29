@@ -133,6 +133,23 @@ describe("P-删-06 恢复客户、原负责人已停用：清空负责人进客�
     for (const u of [上级, 总管, 总管二]) expect(await 通知of(u)).toHaveLength(0);
     expect(await 通知of(乙)).toMatchObject([{ title: "总管某 从回收站恢复了客户「在职的人的客户」，仍由你负责", link: `/customers/${c.id}` }]);
   });
+  it("随客户一起回来的项目，负责人不是客户负责人的也告诉一声；早先单独删的项目不算，查重捞回同样（T-1663）", async () => {
+    const 走 = async (名: string, 恢复: (c: { id: string; phone: string }) => Promise<unknown>, 谁: string) => {
+      const c = await 删了的客户(乙.id, 名);
+      const p = await 删了的项目(丙.id, c.id, `${名}的项目`);
+      await 删了的项目(乙.id, c.id, `${名}的本人项目`);
+      const 早 = await 删了的项目(上级.id, c.id, `${名}的旧项目`);
+      await raw.project.update({ where: { id: 早 }, data: { deletedAt: new Date(删于.getTime() - 60_000) } });
+      expect(await 恢复(c)).toMatchObject({ ok: true });
+      const 丙收 = (await 通知of(丙)).filter((n) => n.link === `/projects/${p}`);
+      expect(丙收).toMatchObject([{ kind: "回收", title: `${谁} 从回收站恢复了客户「${名}」，你负责的项目「${名}的项目」也回来了` }]);
+      expect((await 通知of(乙)).filter((n) => n.title.includes(`「${名}」`))).toHaveLength(1);
+      expect((await 通知of(上级)).filter((n) => n.title.includes(名))).toHaveLength(0);
+    };
+    await 走("编造公司甲", (c) => 以(总管, () => 恢复回收站("Customer", c.id)), "总管某");
+    await 走("编造公司丁", (c) => 以(总管, () => 从回收站捞回("手机号", c.phone)), "总管某");
+  });
+
   it("申请删除的人已经不负责它：也告诉一声，不给链接；被拒绝过的申请不算（T-1548）", async () => {
     const c = await 删了的客户(乙.id, "申请删过的客户");
     const 申请 = (byUserId: string, status: string) => raw.entDeleteRequest.create({ data: { batchId: `b-${byUserId}`, kind: "customer", targetId: c.id, targetName: "申请删过的客户", customerId: c.id, byUserId, reason: "编造原因", status } });

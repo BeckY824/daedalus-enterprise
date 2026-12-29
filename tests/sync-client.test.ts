@@ -430,6 +430,7 @@ describe("桌面端同步客户端", () => {
       expect(读团队()!.lastError).toMatch(/同步卡住了/);
       expect(读团队()!.lastOkAt).toBe(前);
       钩子 = null;
+      设卡住限时(null); // 只有卡住那一轮用短限时；正常这一轮在慢机器上超过 0.3 秒会被误判
       await 睡(5);
       expect(await 同步一轮()).toMatchObject({ ok: true });
       expect(await 甲.customer.count({ where: { id: "cS1" } })).toBe(1);

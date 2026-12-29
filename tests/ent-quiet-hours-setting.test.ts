@@ -122,6 +122,15 @@ describe("改设置", () => {
     expect(读免打扰()).toMatchObject({ 起: 21, 止: 9 });
     expect(await 设免打扰时段({ 起: 21, 止: 9 }, 默认)).toEqual({ ok: true });
   });
+
+  it("一个改开始、另一个在旧页面上只改结束：两头都留下，带回真存下的（T-1662）", async () => {
+    expect(await 设免打扰时段({ 起: 21, 止: 默认.止 }, 默认)).toEqual({ ok: true });
+    当(管二);
+    const r = await 设免打扰时段({ 起: 默认.起, 止: 8 }, 默认);
+    expect(r).toMatchObject({ ok: true, 值: { 起: 21, 止: 8 } });
+    expect("提示" in r ? r.提示 : "").toContain("现在是 21:00–08:00");
+    expect(读免打扰()).toMatchObject({ 起: 21, 止: 8 });
+  });
 });
 
 describe("边界", () => {

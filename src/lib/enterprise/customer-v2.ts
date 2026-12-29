@@ -12,7 +12,7 @@
  * 分配方式、号码类型、客户类型的选项本身在企业版字典（dict-kinds.ts 的 assign / contactKind / custType），设置里能改能加。
  */
 import { 验号码, type 号码类型 } from "./contact-format";
-import { 号键 } from "../phone";
+import { 号键, 规整手机号 } from "../phone";
 import { 是占位号, 占位号提示 } from "../placeholder-phone";
 import { hasVisibleText } from "../form-validation";
 import { 全角数字转半角 } from "../fullwidth";
@@ -267,6 +267,13 @@ export function 验一行号码(种: 号码种类, 原: unknown, 选项: { 放�
   if (种.kind === "telegram") return 验Telegram(种.名, s);
   if (数字类.has(种.kind)) {
     if (像账号名(s)) return { ok: false, error: `${种.名}「${s}」：${要手机号话}` };
+    // 座机带分机：「010-12345678-801」「010-12345678转801」和导入存成同一种写法（T-1657），不然分机连进号码里照着拨不通
+    // 只收整格正好是「号＋分机」的：带别的字、两个号、分机超过 6 位的照旧报格式不对，一个字都不悄悄丢
+    const 半 = 全角数字转半角(s);
+    // 「转 / ext」后面到结尾只能是一个分机：「转801-802」这种两个分机连起来会成一个错的
+    const 一个分机 = !/转|ext/i.test(半) || /(转|ext\.?)\s*\d{1,6}\s*$/i.test(半);
+    const 分机 = 种.kind === "landline" && 一个分机 && !/[^\d\s\-－—–()（）]/.test(半.replace(/转|ext\.?/i, "")) ? 规整手机号(s) : "";
+    if (/^0\d{9,11}转\d{1,6}$/.test(分机) && 分机.replace(/\D/g, "") === 半.replace(/\D/g, "") && !(!选项.放过占位 && 是占位号(分机.split("转")[0]))) return { ok: true, 值: 分机, 键: 通号键(分机) };
     const 数字 = s.replace(/\D/g, "");
     if (!/^[\d+\-()（）\s#]+$/.test(s.replace(/[０-９]/g, "0")) || 数字.length < 5 || 数字.length > 20) return { ok: false, error: `${种.名}「${s}」格式不对：只填数字（可以带 + - 和括号）` };
     // 座机 / WhatsApp / 传真填占位假号（P-全局-06）：拦下、叫人填真实号码

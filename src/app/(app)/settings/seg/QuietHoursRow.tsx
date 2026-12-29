@@ -23,10 +23,13 @@ export default function QuietHoursRow({ ctx, 值: 页值 }: { ctx: OrgCtx; 值: 
   const 在改 = 草稿 && 草稿.基于.起 === 值.起 && 草稿.基于.止 === 值.止 ? 草稿.改 : 值;
   const 改了 = 在改.起 !== 值.起 || 在改.止 !== 值.止;
   const 存草 = async () => {
-    const r = await 存("免打扰时段", () => 设免打扰时段(在改, 值));
+    const 真存: { 值?: 免打扰时段 } = {};
+    const r = await 存("免打扰时段", async () => { const x = await 设免打扰时段(在改, 值); if (x.ok) 真存.值 = x.值; return x; });
     if (r.ok) {
-      记存(在改);
-      set草稿((x) => (x && x.改 !== 在改 ? { ...x, 基于: 在改 } : null));
+      // 别人刚改过另一头时，真存下的和交上去的不一样，听服务端的（T-1662）
+      const 存下 = 真存.值 ?? 在改;
+      记存(存下);
+      set草稿((x) => (x && x.改 !== 在改 ? { ...x, 基于: 存下 } : null));
     }
     return r;
   };
