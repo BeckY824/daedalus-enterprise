@@ -129,6 +129,7 @@ describe("同意后签好后请上传", () => {
     await 同意一份();
     const r = await 移交();
     expect((await 态(乙)).要办).toEqual(["已同意"]);
+    expect((await prisma.entNotice.findFirstOrThrow({ where: { userId: 乙.id, dedupeKey: { endsWith: ":接手" } } })).link).toContain("contract-change-card");
     expect((await 态(甲)).要办).toEqual([]);
     expect(await 以(管, () => 撤销改负责人([{ id: 客户id, 值: 甲.id }], 乙.id, r.带过来 as never))).toMatchObject({ ok: true });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).ownerId).toBe(甲.id);
