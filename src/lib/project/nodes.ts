@@ -244,3 +244,6 @@ export function 节点总数of(字典: 阶段字典): number {
 }
 
 export const 节点总数 = 节点总数of(团队版字典);
+
+/** 项目丢了（丢单、线索流失） */
+export const 丢了 = (p: { result: string | null }) => p.result === "丢单" || p.result === "线索流失";

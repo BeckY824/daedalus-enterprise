@@ -98,3 +98,32 @@ export type 外推 = {
   推几条: (ids: readonly string[]) => Promise<void>;
   推汇总: (userId: string, ids: readonly string[], m: 汇总消息, 种类?: string) => Promise<void>;
 };
+
+/** 节点 / 结局写入里插步的位置（先后就是这里写的次序，位置在 project/node-write.ts 里） */
+export type 节点位置 = "写节点后" | "改回" | "记变更后";
+
+type 节点落点 = { phase: string; node: string; result: string | null };
+
+export type 节点走动料 = {
+  tx: Prisma.TransactionClient;
+  项目id: string;
+  从: 节点落点;
+  到: 节点落点;
+  操作人: { id: string };
+  留痕: { userId: string; reason?: string | null; at?: Date };
+  /** 各入口传给 改项目节点 的开关，含义见那边的入参 */
+  入: { 不登记汇率?: boolean; 补底价不发本人?: boolean; 导入不固定?: boolean; 不建发货单?: boolean; 点出来的?: boolean };
+  /** 这一下之前是不是已经取消了的（写项目之前读的） */
+  原已取消: boolean;
+  /** 前面的步带给后面的步；底座不认里面是什么 */
+  带: Map<string, unknown>;
+};
+
+export type 节点步 = {
+  /** 分段计时、报错归属用的名字 */
+  名: string;
+  包: 包名;
+  /** 不给 = 每次都跑 */
+  当?: (料: 节点走动料) => boolean;
+  做: (料: 节点走动料) => Promise<unknown>;
+};

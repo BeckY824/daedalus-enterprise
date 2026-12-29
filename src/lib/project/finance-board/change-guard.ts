@@ -4,7 +4,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 金额 } from "@/lib/currency";
-import { 节点序号 } from "../nodes";
+import { 节点序号, 丢了 } from "../nodes";
 import { 企业版字典 } from "../stage-dict";
 import { 取项目合同金额, type 合同金额 } from "../contracts";
 import { 财务板块开着 } from "./switch";
@@ -18,7 +18,7 @@ export const AI改合同提示 = (): string => (财务板块开着() ? "\n- 「�
 /** 原来 0 元、没有合同记录的单，改的人不能补录时回这句（发起变更不认 0） */
 export const 零单补录话 = "这一单原来是 0，请项目负责人或系统管理员补录";
 export const 丢单话 = "项目已经丢单，不能改合同";
-export const 丢了 = (p: { result: string | null }) => p.result === "丢单" || p.result === "线索流失";
+export { 丢了 };
 
 /** 「签订合同」这一步完成没有（首份合同和这之前改金额都不算改合同） */
 export const 签订合同已完成 = (p: { phase: string; node: string }): boolean => 节点序号(p, 企业版字典) > 节点序号({ phase: "商机", node: "签订合同" }, 企业版字典);
