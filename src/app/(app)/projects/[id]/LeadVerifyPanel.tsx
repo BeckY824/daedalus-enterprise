@@ -131,10 +131,10 @@ function LeadVerifyPanel({
   const [问后果, 后果框] = useConsequence();
   const 门槛 = useReasonGate();
   // 没发出的录音会跟着收起（T-0889）：问之前先数；数不出不挡退回
-  const 数录音 = async () => { try { return (await 项目放回额度预告(projectId)).录音 ?? 0; } catch { return 0; } };
-  const 退回问 = () => void 数录音().then((录音) => 问后果({
+  const 取预告 = async (): Promise<{ 录音?: number; 冷却天数?: number | null }> => { try { return (await 项目放回额度预告(projectId)) ?? {}; } catch { return {}; } };
+  const 退回问 = () => void 取预告().then(({ 录音, 冷却天数 }) => 问后果({
     题: <>把「{项目名 || "这条线索"}」退回线索公海</>,
-    后果: [...线索退回后果(代), ...(录音 ? [{ 标: "录音", 话: 退回项目录音话(录音), 级: "警" as const }] : [])],
+    后果: [...线索退回后果(代, 冷却天数), ...(录音 ? [{ 标: "录音", 话: 退回项目录音话(录音), 级: "警" as const }] : [])],
     是: "退回公海",
     // 手写原因开着（T-1086）：框里必填，跟着动作交
     ...(门槛 ? { 填写: 手写设定(门槛, "项目退公海", "退回原因", `项目退公海:${projectId}`) } : {}),

@@ -745,7 +745,7 @@ export default 看别人时收(function ProjectDetail({
   const [无效原因, set无效原因] = useState<string | null>(null);
   const 门槛 = useReasonGate(); const 放回稿 = useRef<(() => void) | null>(null);
   const [放回框, set放回框] = useState(false); const [放回判, set放回判] = useState<单条判断 | null>(null); // 放回判：线索放回前必选的判断（T-0895），null = 不用问
-  const [预告话, set预告话] = useState<string | null>(null); const [录音数, set录音数] = useState(0);
+  const [预告话, set预告话] = useState<string | null>(null); const [录音数, set录音数] = useState(0); const [冷却天, set冷却天] = useState<number | null | undefined>(undefined);
   const [回收原因, set回收原因] = useState<string | null>(null);
   const [原因, set原因] = useState("");
   const [类别, set类别] = useState<string | null>(null);
@@ -2248,10 +2248,10 @@ export default 看别人时收(function ProjectDetail({
   const 放回问 = () => {
     // 企业版：放回前可选一个「回收原因」（字典，不选也行）；别的版本照旧一个确认
     if (p.企业版) {
-      set回收原因(null); set预告话(null); set放回判(null); set录音数(0);
+      set回收原因(null); set预告话(null); set放回判(null); set录音数(0); set冷却天(undefined);
       set放回框(true);
       // E-612：今天放回超 20 条的，框里提前说一声会挂待上级审批；取不到不挡
-      void 项目放回额度预告(p.id).then((预) => { set预告话(预.会挂起 > 0 ? 预告话of(预.已用, 预.会挂起, 预.审批人, 预.归) : null); set放回判(收判断选项(预.线索判断)); set录音数(预.录音 ?? 0); }).catch(() => {});
+      void 项目放回额度预告(p.id).then((预) => { set预告话(预.会挂起 > 0 ? 预告话of(预.已用, 预.会挂起, 预.审批人, 预.归) : null); set放回判(收判断选项(预.线索判断)); set录音数(预.录音 ?? 0); set冷却天(预.冷却天数); }).catch(() => {});
       return;
     }
     // 后果框：没退成原因写在框里、框不关；退成了框关、页面刷新成公海态，不再弹顶部提示
@@ -2478,7 +2478,7 @@ export default 看别人时收(function ProjectDetail({
           if (ok) { 放回稿.current?.(); set放回框(false); 走开(); }
         }}
       >
-        <div style={{ marginBottom: 8, color: "var(--text-muted)" }}>{项目退回说明(p.我是负责人 ? undefined : p.ownerName)}</div>
+        <div style={{ marginBottom: 8, color: "var(--text-muted)" }}>{项目退回说明(p.我是负责人 ? undefined : p.ownerName, 冷却天)}</div>
         {放回框 && <ReleaseReason projectId={p.id} 值={回收原因} on改={set回收原因} 选项={p.原因选项.回收} 忙={忙} 收草稿={放回稿} />}
         {放回框 && <ReturnJudgeField 判={放回判} 忙={忙} 判不了={判不了无效} on选={set放回判} 预告话={预告话} />}{放回框 && 录音数 !== 0 && <div role="note" className="muted cr-gap">{退回项目录音话(录音数)}</div>}
         {放回框 && <框里原因 话={框错} />}
