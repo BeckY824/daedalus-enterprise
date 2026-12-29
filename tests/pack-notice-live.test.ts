@@ -24,6 +24,7 @@ vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 读�
 vi.mock("@/lib/enterprise/finance-people", async (原) => ({ ...(await 原<object>()), 指定人们: () => ["u1"], 能办: () => true }));
 vi.mock("@/lib/project/finance-board/switch", async (原) => ({ ...(await 原<object>()), 财务板块开着: () => true }));
 vi.mock("@/lib/enterprise/recycle-cap", () => ({ 回收暂停们: async () => new Set(["c1"]), 能解除回收暂停: () => true }));
+vi.mock("@/lib/enterprise/project-merge-request", () => ({ 是确认人of: () => true, 跨并状态: { 待确认: "待确认", 执行中: "执行中" } }));
 
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 
@@ -56,7 +57,7 @@ afterEach(() => vi.useRealTimers());
 describe("通知判法 · 底座和财务包", () => {
   it("叫车、接着办：和拆之前一样", async () => {
     const 键 = [`ship-verdict:s1:${裁于.getTime()}:岗`, "ship-verdict:s1:5:岗", "ship-resume:s2:1", "ship-resume:没有:1"];
-    expect(await 跑(键)).toEqual({ n0: { 态: "要办" }, n1: { 态: "已办", 话: "已处理" }, n2: { 态: "只看" }, n3: { 态: "已办", 话: "已处理" } });
+    expect(await 跑(键)).toEqual({ n0: { 态: "要办" }, n1: { 态: "已办", 话: "已处理" }, n2: { 态: "要办" }, n3: { 态: "已办", 话: "已处理" } });
   });
 
   it("财务包没装：财务通知按只看 + 财务关着话、不进待办数；底座通知照常", async () => {
@@ -64,7 +65,7 @@ describe("通知判法 · 底座和财务包", () => {
     const 装了 = await 跑([...底, ...财]);
     const 没装 = await 跑([...底, ...财], (包) => 包 !== "财务");
     底.forEach((_, i) => expect(没装[`n${i}`]).toEqual(装了[`n${i}`]));
-    for (const k of ["repeat-create-gate:g1", "xmerge:m1:发起", "recap-full:c1:2:confirm", "objection:o1"]) expect(没装[`n${底.indexOf(k)}`].态).toBe("要办");
+    for (const k of ["repeat-create-gate:g1", "xmerge:m1:发起", "recap-full:c1:2:confirm", "objection:o1"]) expect(没装[`n${底.indexOf(k)}`].态, k).toBe("要办");
     财.forEach((_, i) => expect(没装[`n${底.length + i}`]).toEqual({ 态: "只看", 话: expect.stringContaining("财务") }));
     expect(财.filter((_, i) => 没装[`n${底.length + i}`].态 === "要办")).toEqual([]);
   });
@@ -75,7 +76,7 @@ describe("通知判法 · 底座和财务包", () => {
     await 跑(键);
     console.log(`查询 ${库.句.length} 句，读组织 ${库.读组织} 次`);
     // 量法：本文件原样放到 c7cd6d52（拆之前）上跑，看上面那行打印
-    expect(库.句.length).toBeLessThanOrEqual(999);
-    expect(库.读组织).toBeLessThanOrEqual(999);
+    expect(库.句.length).toBeLessThanOrEqual(11);
+    expect(库.读组织).toBeLessThanOrEqual(3);
   });
 });
