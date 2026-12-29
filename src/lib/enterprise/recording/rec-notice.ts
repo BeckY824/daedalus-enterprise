@@ -1,13 +1,13 @@
 /** 企业版录音点评 · 系统把项目收进公海时给录音的人发通知（超时回收、到期自动进公海、重复咨询收回；T-0889） */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Prisma } from "@/generated/prisma";
-import { 企业版 } from "./switch";
+import { 企业版 } from "../switch";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { defaultClient } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { notify } from "./notify";
-import { 页面停用清理 } from "./coach-rec-keep-old";
+import { notify } from "../notify";
+import { 页面停用清理 } from "./rec-keep-old";
 
 /** 没人点过确认，马上告诉录的人录音还在、1 天后删。在职的才发。at = 收起的那一刻；除了 = 点过确认的那位（不发给他）。停用清理时不写删除。出错只记日志 */
 export async function 超时录音收起通知(projectId: string, at: Date, 事 = "超时进了公海", 除了?: string): Promise<void> {

@@ -1,22 +1,22 @@
 /**
- * 录音点评 · 录音文件放哪、怎么写（11-22，录音点评 PR2）。只管磁盘，不碰库、不判权限（判定在 coach-rec.ts，调用在 coach-rec-db.ts）。
+ * 录音点评 · 录音文件放哪、怎么写（11-22，录音点评 PR2）。只管磁盘，不碰库、不判权限（判定在 rec.ts，调用在 rec-db.ts）。
  *
  * 目录：数据目录下 coach-rec/<年月>/<录音编号>/（和 attachments/ 同级，跟着备份走：ent-backup.sh 本机增量拷、异地按文件加密传）
  *   seg-01/0000.part、0001.part……  浏览器一片一片传上来的（每片 ≤5MB，同一片重复传按片号覆盖）
  *   seg-01.<格式>                   传完拼好的一段（拼好就删片；传文件只有这一段）
- *   asr.<格式>                      PR4 规整好交转写的一份（audioPath 指着它）；PR6 起转写成了只留它，原始段、片删掉。沟通录音再压成 asr-s.m4a（coach-rec-shrink.ts）
- * PR6 清理：只留规整件、删剩下的片目录、目录字节 / 磁盘剩字节（容量闸）、全部录音目录（兜底删没主的），调用在 coach-rec-housekeep.ts
+ *   asr.<格式>                      PR4 规整好交转写的一份（audioPath 指着它）；PR6 起转写成了只留它，原始段、片删掉。沟通录音再压成 asr-s.m4a（rec-shrink.ts）
+ * PR6 清理：只留规整件、删剩下的片目录、目录字节 / 磁盘剩字节（容量闸）、全部录音目录（兜底删没主的），调用在 rec-housekeep.ts
  * 路径只由录音编号、开始年月、段号、片号拼，客户端给的文件名不进路径。
  * 每片先写到 .tmp、fsync、再改名，传一半断了不会留下半片冒充整片；改名后 fsync 目录。
  * 临时文件名带 randomUUID、用 "wx" 独占新建（PR2 审查必修 1）：同一片 / 同一段两个请求同时写，各写各的临时文件，不会写进同一个、拼坏；
- * 谁最后改名谁的算（片内容一样，覆盖无害）。拼段 同时只许一个请求做，由 coach-rec-db.ts 传完 在库里占位 + 进程内锁保证。
+ * 谁最后改名谁的算（片内容一样，覆盖无害）。拼段 同时只许一个请求做，由 rec-db.ts 传完 在库里占位 + 进程内锁保证。
  */
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { 附件目录 } from "@/lib/attachments";
-import { 是录音编号, 录音月份, 是录音格式, 认录音格式, 片上限字节, 片读超时毫秒, 片总时长毫秒, type 录音格式 } from "./coach-rec";
+import { 是录音编号, 录音月份, 是录音格式, 认录音格式, 片上限字节, 片读超时毫秒, 片总时长毫秒, type 录音格式 } from "./rec";
 
 /** 数据目录下的 coach-rec/（和 attachments/ 同级） */
 export function 录音根(): string {

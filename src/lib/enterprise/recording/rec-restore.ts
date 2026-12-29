@@ -10,10 +10,10 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
 import { recordAudit, type Actor } from "@/lib/audit";
-import { 放弃留存毫秒, 自动删头, 自动删话, 草稿保留天 } from "./coach-rec";
-import { 录音目录, 删录音文件 } from "./coach-rec-store";
-import { 停用状态 } from "./coach-rec-keep-old";
-import { 收掉到期提醒 } from "./coach-rec-notice"; import { 页面停用清理 } from "./coach-rec-keep-old";
+import { 放弃留存毫秒, 自动删头, 自动删话, 草稿保留天 } from "./rec";
+import { 录音目录, 删录音文件 } from "./rec-store";
+import { 停用状态 } from "./rec-keep-old";
+import { 收掉到期提醒 } from "./rec-notice"; import { 页面停用清理 } from "./rec-keep-old";
 
 /** 要放回的项目，连同收起它名下录音的那一下的时刻：撤销进公海 = 进公海的时刻，回收站恢复 = 删除时刻 */
 export type 收起批 = { id: string; 收于: Date };

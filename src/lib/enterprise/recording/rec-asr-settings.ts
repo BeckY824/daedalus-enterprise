@@ -7,7 +7,7 @@
  * - 密钥：这里只回「已配置（服务器环境）/ 未配置 / 解不开 / 假通道」，**不提供输入框**、不回任何密钥内容（方案 §4.5）
  * - 开开关要密钥在、ffmpeg 自检过；关随时能关。改开关、改交法、测连接都进审计（摘要里没有密钥、签名、地址）
  * - 测试连接：ffmpeg 现生成 3 秒正弦音（不是业务数据）放 coach-rec/_asrtest/<样例编号>.m4a，两条路同时交、各等最多 45 秒；
- *   签名地址那条腾讯云从 ENT_PUBLIC_URL + 签名地址取（路由认样例编号，见 coach-rec-read.ts 取给转写）。测完删样例
+ *   签名地址那条腾讯云从 ENT_PUBLIC_URL + 签名地址取（路由认样例编号，见 rec-read.ts 取给转写）。测完删样例
  */
 import { randomBytes } from "node:crypto";
 import fsp from "node:fs/promises";
@@ -16,22 +16,22 @@ import { recordAudit, type Actor } from "@/lib/audit";
 import { getSetting, setSetting } from "@/lib/settings";
 import { defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
-import { 企业版 } from "./switch";
+import { 企业版 } from "../switch";
 import { 能力 } from "@/lib/capability";
-import { 权限组织 } from "./org";
-import { 能改后台设置 } from "./permissions";
-import { 沟通录音开关键, 沟通录音开着 } from "./follow-rec";
-import { 读沟通音频保留天, 设沟通音频保留天, 最长沟通音频保留天 } from "./follow-rec-keep";
-import { 正在切换视图 } from "./view-as";
-import { 读组织 } from "./org";
-import { 用途条件 } from "./coach-rec";
-import { 录音点评开关键, 录音点评开着, 录音可用, 开着的用途, 不能录话, 读项目, 读存储情况, type 存储情况 } from "./coach-rec-db";
-import { 样例编号头, 样例目录 } from "./coach-rec-read";
-import { 大文件交法键, 大文件交法们, 读大文件交法, type 大文件交法 } from "./coach-rec-jobs";
-import { 签取文件地址 } from "./coach-rec-sign";
-import { 站点源 } from "./feishu-jsapi";
-import { 选通道, 通道密钥状态, 通道错, type 密钥状态, type 转写通道, type 交的音频 } from "./asr/channel";
-import { ffmpeg自检, 生成样例 } from "./asr/ffmpeg";
+import { 权限组织 } from "../org";
+import { 能改后台设置 } from "../permissions";
+import { 沟通录音开关键, 沟通录音开着 } from "../follow-rec";
+import { 读沟通音频保留天, 设沟通音频保留天, 最长沟通音频保留天 } from "../follow-rec-keep";
+import { 正在切换视图 } from "../view-as";
+import { 读组织 } from "../org";
+import { 用途条件 } from "./rec";
+import { 录音点评开关键, 录音点评开着, 录音可用, 开着的用途, 不能录话, 读项目, 读存储情况, type 存储情况 } from "./rec-db";
+import { 样例编号头, 样例目录 } from "./rec-read";
+import { 大文件交法键, 大文件交法们, 读大文件交法, type 大文件交法 } from "./rec-jobs";
+import { 签取文件地址 } from "./rec-sign";
+import { 站点源 } from "../site-origin";
+import { 选通道, 通道密钥状态, 通道错, type 密钥状态, type 转写通道, type 交的音频 } from "../asr/channel";
+import { ffmpeg自检, 生成样例 } from "../asr/ffmpeg";
 
 export const 上次测试键 = "enterprise.coachRec.asrTest";
 export type 一条路 = { ok: boolean; 话: string };

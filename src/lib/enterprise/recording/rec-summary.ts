@@ -7,7 +7,7 @@
  * - 走现有模型配置（lib/llm.ts chatJSON），不扣个人 AI 提问次数；用量由调用方记（ai-usage.ts coachSum「录音点评整理」）
  * - 模型原文不进日志、不进报错（报错只写给人看的话）
  */
-import { 主题标题上限, 主题内容上限 } from "./coach-topic";
+import { 主题标题上限, 主题内容上限 } from "../rec-words";
 
 /** 转写去掉时间、说话人标记以后少于这个字数就不总结 */
 export const 最少可总结字数 = 50;

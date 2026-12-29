@@ -1,19 +1,19 @@
 /**
- * 企业版录音点评 · 读原声 / 给转写取文件 / 删主题的录音文件（从 coach-rec-db.ts 拆出来，那个文件行数卡着基线）。
- * 判定仍在 coach-rec.ts；读录音 / 读项目 / 不行 / 记音频已删 从 coach-rec-db.ts 引。
+ * 企业版录音点评 · 读原声 / 给转写取文件 / 删主题的录音文件（从 rec-db.ts 拆出来，那个文件行数卡着基线）。
+ * 判定仍在 rec.ts；读录音 / 读项目 / 不行 / 记音频已删 从 rec-db.ts 引。
  */
 import fs from "node:fs";
 import path from "node:path";
 import { defaultClient } from "@/lib/prisma";
-import { 企业版 } from "./switch";
-import { 读组织 } from "./org";
-import { 能听原声, 格式类型, 是录音格式, 是录音编号 } from "./coach-rec";
-import { 段文件, 录音根, 认录音文件, 文件大小, 删录音文件 } from "./coach-rec-store";
-import { 关着, 读录音, 读项目, 不行, 记音频已删, type 人, type 结果 } from "./coach-rec-db";
-import { 是已存沟通录音, 能听已存录音 } from "./follow-rec-saved";
+import { 企业版 } from "../switch";
+import { 读组织 } from "../org";
+import { 能听原声, 格式类型, 是录音格式, 是录音编号 } from "./rec";
+import { 段文件, 录音根, 认录音文件, 文件大小, 删录音文件 } from "./rec-store";
+import { 关着, 读录音, 读项目, 不行, 记音频已删, type 人, type 结果 } from "./rec-db";
+import { 是已存沟通录音, 能听已存录音 } from "../follow-rec-saved";
 
 /**
- * 听原声（GET :id/audio）：回文件绝对路径、类型；判定在 coach-rec.ts 能听原声。
+ * 听原声（GET :id/audio）：回文件绝对路径、类型；判定在 rec.ts 能听原声。
  * PR3：录了几段的，交之前（待提交）带 ?seg=N 听第 N 段（audioPath 只指第 1 段；交了以后规整成一整条，seg 不认、给整条）
  */
 export async function 取原声(me: 人, id: unknown, 段号?: unknown): Promise<结果<{ 文件: string; 类型: string; 大小: number; 名: string }>> {

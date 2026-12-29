@@ -6,7 +6,7 @@
  * - 音量：AnalyserNode 算响度（0–1），每帧回调；拿不到 AudioContext 就不给（界面换成不随声音变的动效）
  * - 打断（方案 §4.6）：麦克风轨道 ended / mute（来电、别的应用占了话筒）、录音器 error → 回调 断了（界面当作松手）
  */
-import type { 打断原因 } from "@/lib/enterprise/coach-rec";
+import type { 打断原因 } from "@/lib/enterprise/recording/rec";
 import { 登记忙 } from "@/lib/swap-guard";
 
 export const 候选格式 = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/ogg;codecs=opus", "audio/webm;codecs=opus"] as const;

@@ -1,6 +1,6 @@
 /**
  * 企业版录音点评 · 录音的判定（11-22，录音点评 PR2：录音存储与上传）。纯函数，不碰数据库、不碰磁盘。
- * 读写库在 coach-rec-db.ts，文件在 coach-rec-store.ts，接口在 app/api/coach-rec/**，都只认这里。
+ * 读写库在 rec-db.ts，文件在 rec-store.ts，接口在 app/api/coach-rec/**，都只认这里。
  *
  * 权限不新增规则，只沿用教练主题（方案-https与录音点评 §5 PR2、教练点评改版 §6）：
  *   - 开始、每传一片、传完：对这个项目 能发主题（coach-topic.ts，P-教练-11/12/13：教练、系统管理员、条线总管理、实线 / 虚线上级；
@@ -11,14 +11,14 @@
  * 录音和转写不进 AI 助手、导出、全局搜索（P-教练-15，同主题）。
  * 号码打码（§9 第 3 件）：给销售教练看的文件名过 notice-mask.ts 的 文件名打码——PR2 只有原文件名（安卓通话录音的文件名常带对方号码，和日期拼成一长串）。
  */
-import { 能发主题, type 主题项目 } from "./coach-topic";
-import { 能看项目, 是教练, 是兼教练, type 谁 } from "./permissions";
-import { 文件名打码, 通知文字打码 } from "./notice-mask";
-import { 正文号打码 } from "./talk-mask";
+import { 录音口 } from "@/packs/recording-gate";
+import { 能看项目, 是教练, 是兼教练, type 谁 } from "../permissions";
+import { 文件名打码, 通知文字打码 } from "../notice-mask";
+import { 正文号打码 } from "../talk-mask";
 import { 认格式 } from "@/lib/mic-test-echo";
-import type { 组织 } from "./org-core";
-import { 草稿保留天, 自动删头, 自动删话 } from "./rec-words";
-export { 草稿保留天, 自动删头, 没发出条件, 自动删话, 是录音编号, 录音叫法 } from "./rec-words";
+import type { 组织 } from "../org-core";
+import { 草稿保留天, 自动删头, 自动删话, type 主题项目 } from "../rec-words";
+export { 草稿保留天, 自动删头, 没发出条件, 自动删话, 是录音编号, 录音叫法 } from "../rec-words";
 
 /** 一片最多 5MB：低于 proxy 缓冲的 10MB 截断线，手机网络上一片也不容易超时 */
 export const 片上限字节 = 5 * 1024 * 1024;
@@ -100,7 +100,7 @@ export const 能补段 = (r: { status: string; sourceKind: string; segCount: num
 /** 正在转写、整理：放弃要等它跑完 */
 const 处理中状态: readonly 录音状态[] = ["转写中", "整理中"];
 
-/* ── PR6 清理（coach-rec-housekeep.ts 每小时一轮） ── */
+/* ── PR6 清理（rec-housekeep.ts 每小时一轮） ── */
 const 天毫秒 = 24 * 60 * 60 * 1000;
 export const 草稿提醒天 = 6;
 /** 音频放几天（从录的那天算）：到期删音频文件，转写、主题要点留着 */
@@ -125,7 +125,7 @@ export const 草稿该提醒 = (r: 草稿行, 现在: number): boolean => !草�
 export const 草稿该删 = (r: 草稿行, 现在: number): boolean => 草稿提醒过(r) && 现在 >= 草稿到期(r).getTime();
 /** 项目进公海 / 回收站、成员停用而放弃的：文件留这么久才删，这期间撤销、恢复、重新启用能原样回来（T-0889） */
 export const 放弃留存毫秒 = 24 * 60 * 60 * 1000;
-/** 点评的容量闸（沟通的另算，见 coach-rec-storage.ts）：录音目录扣掉沟通那部分超过 5GB 或者磁盘剩不到 3GB 就不让开始新的录音 / 传文件；磁盘剩不到 1GB 连正在传的片也不收 */
+/** 点评的容量闸（沟通的另算，见 rec-storage.ts）：录音目录扣掉沟通那部分超过 5GB 或者磁盘剩不到 3GB 就不让开始新的录音 / 传文件；磁盘剩不到 1GB 连正在传的片也不收 */
 export const 录音目录上限字节 = 5 * 1024 ** 3;
 export const 磁盘至少剩字节 = 3 * 1024 ** 3;
 export const 收片磁盘至少剩字节 = 1024 ** 3;
@@ -173,9 +173,9 @@ export const 用途条件 = (用途们: readonly string[]): { purpose?: string }
 export type 录音用途 = (typeof 录音用途)[number];
 export type 录音行 = { purpose?: string; authorId: string; status: string; projectId: string; deletedAt?: Date | null; audioPurgedAt?: Date | null; error?: string | null };
 
-/** 能不能在这个项目上开始录 / 传：就是 能发主题（不新增规则） */
+/** 能不能在这个项目上开始录 / 传：就是 能发主题（不新增规则）；没装教练时谁都不能开始点评，沟通录音不走这里 */
 export function 能开始录音(me: 谁, p: 主题项目, org: 组织 | null): boolean {
-  return 能发主题(me, p, org);
+  return 录音口.能开始点评(me, p, org);
 }
 export function 不能开始话(me: 谁, p: 主题项目, org: 组织 | null): string | null {
   if (能开始录音(me, p, org)) return null;

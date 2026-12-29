@@ -96,14 +96,12 @@
     },
     "教练": {
       "匹配": [
-        "lib/enterprise/coach-rec",
         "lib/enterprise/coach-topic",
         "lib/enterprise/coach-desk",
         "lib/enterprise/coach-preview.ts",
         "lib/enterprise/script-",
         "lib/enterprise/skill-score",
         "lib/enterprise/recording-star.ts",
-        "lib/enterprise/asr/",
         "lib/agent/coach-topic-tool.ts",
         "components/CoachRecorder/",
         "components/CoachRecStashSweep.tsx",

@@ -7,7 +7,7 @@
  * 在浏览器空闲时才动态引入，不进首屏包。
  */
 import { useEffect } from "react";
-import { 草稿保留天 } from "@/lib/enterprise/coach-rec";
+import { 草稿保留天 } from "@/lib/enterprise/recording/rec";
 import { 忙原因数 } from "@/lib/swap-guard";
 
 let 本页已跑 = false;

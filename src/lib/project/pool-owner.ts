@@ -95,7 +95,7 @@ export async function 进公海关主题(tx: Pick<Prisma.TransactionClient, "ent
 
 /**
  * 录音点评（PR6）：项目进公海、进回收站时，上面没发出的录音（草稿、转写中、整理中）一起放弃（事务里，只改库）；
- * 删文件、给录的人发通知由清理一轮（coach-rec-housekeep.ts）接着做。不看开关（关着也可能留着以前的草稿）
+ * 删文件、给录的人发通知由清理一轮（rec-housekeep.ts）接着做。不看开关（关着也可能留着以前的草稿）
  */
 export async function 放弃没发出的录音(tx: Pick<Prisma.TransactionClient, "entCoachRecording">, projectIds: string[], at: Date = new Date()): Promise<void> {
   if (!企业版() || !projectIds.length) return;

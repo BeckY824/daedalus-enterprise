@@ -11,7 +11,7 @@
  * 面板组件由打开的人递进来，应用壳不为它多背代码。换了登录人、离开应用壳就收掉，不留给下一个人。
  */
 import { useEffect, useRef, useSyncExternalStore, type ComponentType } from "react";
-import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
+import type { 录音给界面 } from "@/lib/enterprise/recording/rec-db";
 
 export type 录音面板参 = {
   projectId: string; 项目名: string; 续?: 录音给界面 | null; 关: () => void; 改传文件?: () => void;

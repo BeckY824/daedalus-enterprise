@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { 可签地址, 站点源, 签JSAPI, 签名出错 } from "@/lib/enterprise/feishu-jsapi";
-import { 录音点评开着 } from "@/lib/enterprise/coach-rec-db";
+import { 可签地址, 签JSAPI, 签名出错 } from "@/lib/enterprise/feishu-jsapi";
+import { 站点源 } from "@/lib/enterprise/site-origin";
+import { 录音点评开着 } from "@/lib/enterprise/recording/rec-db";
 
 import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
 

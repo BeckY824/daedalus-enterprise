@@ -21,10 +21,9 @@ vi.mock("@/lib/project/fee-algo", async (原) => ({ ...(await 原<object>()), �
 vi.mock("@/lib/project/finance-board/platform-show", async (原) => ({ ...(await 原<object>()), 换开票字: 包里.开票字, 平台单账: 包里.单账 }));
 vi.mock("@/lib/project/red-zero", async (原) => ({ ...(await 原<object>()), 红冲清零号们: 包里.红冲 }));
 
-const 端 = vi.hoisted(() => ({ 记回款: vi.fn(), 删回款: vi.fn(), 直答: vi.fn(), 删录音: vi.fn(), 数录音: vi.fn(), 飞书: vi.fn(() => true) }));
+const 端 = vi.hoisted(() => ({ 记回款: vi.fn(), 删回款: vi.fn(), 直答: vi.fn(), 飞书: vi.fn(() => true) }));
 vi.mock("@/app/(app)/projects/payment-actions", async (原) => ({ ...(await 原<object>()), 记回款: 端.记回款, 删回款: 端.删回款 }));
 vi.mock("@/lib/agent/payment-direct", async (原) => ({ ...(await 原<object>()), 回款直答: 端.直答 }));
-vi.mock("@/lib/enterprise/coach-rec-count", async (原) => ({ ...(await 原<object>()), 删客户录音数: 端.删录音, 将收起的录音数: 端.数录音 }));
 vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: 端.飞书 }));
 vi.mock("@/lib/enterprise/project-only", async (原) => ({ ...(await 原<object>()), 企业版只用项目: async () => true }));
 
@@ -98,12 +97,11 @@ describe("加载次序", () => {
 });
 
 describe("别处要的口：包没装", () => {
-  it("记回款、删回款不写库，回款直答回 null，录音数回 0，飞书直写回 false；包里一次不调", async () => {
+  it("记回款、删回款不写库，回款直答回 null，飞书直写回 false；包里一次不调", async () => {
     const 没装 = agent端口(() => false);
-    expect(await 没装.记回款({} as never)).toMatchObject({ ok: false });
+    expect(await 没装.记回款({} as never, {} as never)).toMatchObject({ ok: false });
     expect(await 没装.删回款("x" as never)).toMatchObject({ ok: false });
-    expect(await 没装.回款直答({} as never, {} as never)).toBeNull();
-    expect([await 没装.删客户录音数(["a"]), await 没装.将收起的录音数(["a"])]).toEqual([0, 0]);
+    expect(await 没装.回款直答({} as never)).toBeNull();
     expect(没装.飞书直写开着()).toBe(false);
     for (const f of Object.values(端)) expect(f).not.toHaveBeenCalled();
   });

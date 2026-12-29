@@ -25,7 +25,7 @@ import { 手机底栏开关 } from "@/lib/enterprise/mobile-tabs";
 import ProfileSuggestLazy from "@/components/ProfileSuggestLazy";
 import { 标题产品名 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
-import { 页面停用清理 } from "@/lib/enterprise/coach-rec-keep-old";
+import { 页面停用清理 } from "@/lib/enterprise/recording/rec-keep-old";
 import { 演示登录 } from "@/app/login/demo-actions";
 import { 全局搜索, 最近客户 } from "./global-search";
 import { 读视图名单, 有切换视图, 视图身份说明 } from "@/lib/enterprise/view-as-menu";

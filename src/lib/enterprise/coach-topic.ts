@@ -18,6 +18,8 @@
 import { 业务线放行, 只读角色, 有教练身份, 是系统管理员, 只看的人, 没设业务角色, 能看项目, 创建人只读看, type 谁, type 权限项目 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
 import { 实线下属, 全部下级, type 组织 } from "./org-core";
+import { 主题标题上限, 主题内容上限, type 主题项目 } from "./rec-words";
+export { 主题标题上限, 主题内容上限, type 主题项目 } from "./rec-words";
 
 /** Q2（11-17 定，客户方原话「包括实线上级或者虚线上级」）：虚线上级能对虚线下属（和他们的实线下属）负责的项目发主题；虚线下属的别的数据照旧只读 */
 export const 虚线上级能发 = true;
@@ -45,14 +47,10 @@ export const 主题进回收站 = false;
 
 export const 主题状态 = ["待回复", "已回复", "已关闭"] as const;
 export type 主题状态 = (typeof 主题状态)[number];
-export const 主题标题上限 = 40;
-export const 主题内容上限 = 2000;
 export const 回复上限 = 2000;
 /** 界面上的标签 */
 export const 教练发起标签 = "教练发起";
 
-/** 判主题用到的项目字段：deletedAt 有值 = 进了回收站；result 有值 = 已结束 */
-export type 主题项目 = 权限项目 & { deletedAt?: Date | null; result?: string | null };
 export type 主题行 = { authorId: string; status: string; deletedAt?: Date | null };
 
 /** 发得出主题的身份（界面「填写人：张三（销售教练）」那一格、留痕都用这个） */

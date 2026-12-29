@@ -34,8 +34,8 @@ vi.mock("@/lib/prisma", async () => {
 });
 vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/lib/business")>(); return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) }; });
 vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
-vi.mock("@/lib/enterprise/coach-rec-store", async (原) => {
-  const 真 = await 原<typeof import("@/lib/enterprise/coach-rec-store")>();
+vi.mock("@/lib/enterprise/recording/rec-store", async (原) => {
+  const 真 = await 原<typeof import("@/lib/enterprise/recording/rec-store")>();
   return { ...真, 删录音文件: async (...a: Parameters<typeof 真.删录音文件>) => { const 做 = 钩.删文件前; 钩.删文件前 = null; await 做?.(); return 真.删录音文件(...a); } };
 });
 
@@ -43,16 +43,16 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 录音点评开关键, 停用成员录音, 放弃录音, 我的录音草稿 } from "@/lib/enterprise/coach-rec-db";
-import { 设沟通录音开关 } from "@/lib/enterprise/coach-rec-asr-settings";
-import { 清理一轮, 清没存成的内容, 清内容每批 } from "@/lib/enterprise/coach-rec-housekeep";
-import { 还原收着的录音 } from "@/lib/enterprise/coach-rec-restore";
-import { 超时回收录音通知 } from "@/lib/enterprise/coach-rec-notice";
+import { 录音点评开关键, 停用成员录音, 放弃录音, 我的录音草稿 } from "@/lib/enterprise/recording/rec-db";
+import { 设沟通录音开关 } from "@/lib/enterprise/recording/rec-asr-settings";
+import { 清理一轮, 清没存成的内容, 清内容每批 } from "@/lib/enterprise/recording/rec-housekeep";
+import { 还原收着的录音 } from "@/lib/enterprise/recording/rec-restore";
+import { 超时回收录音通知 } from "@/lib/enterprise/recording/rec-notice";
 import { 通知录音不能填话, 读沟通录音入口 } from "@/lib/enterprise/follow-rec-entry";
 import { 注入开关读取 } from "@/lib/capability";
-import { 将收起的录音数, 删客户录音数 } from "@/lib/enterprise/coach-rec-count";
-import { 丢掉这段 } from "@/lib/enterprise/coach-rec-db";
-import { 录音根, 录音目录 } from "@/lib/enterprise/coach-rec-store";
+import { 将收起的录音数, 删客户录音数 } from "@/lib/enterprise/recording/rec-count";
+import { 丢掉这段 } from "@/lib/enterprise/recording/rec-db";
+import { 录音根, 录音目录 } from "@/lib/enterprise/recording/rec-store";
 import { 进公海关主题, 放弃没发出的录音 } from "@/lib/project/pool-owner";
 import { 删项目 } from "@/lib/project/db";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";

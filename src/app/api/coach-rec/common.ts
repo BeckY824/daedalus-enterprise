@@ -1,16 +1,16 @@
 /**
  * 录音点评接口（/api/coach-rec/**，11-22 录音点评 PR2）共用的几步：认人 → 开关 → 切换视图拒 → 回话。
- * 判权限在 lib/enterprise/coach-rec.ts（db 层调），这里只把顺序钉死：每个接口先过这三步再判权限。
+ * 判权限在 lib/enterprise/recording/rec.ts（db 层调），这里只把顺序钉死：每个接口先过这三步再判权限。
  * /api 平时不经 proxy（请求体不被截断），这里自己查会话。只有 fetch/:id（腾讯云取文件）不认会话、只认签名，不走这里。
  */
 import fs from "node:fs";
 import { Readable } from "node:stream";
 import { getCurrentUser } from "@/lib/auth";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
-import { 录音点评开着, 没开放话, 读录音 } from "@/lib/enterprise/coach-rec-db";
+import { 录音点评开着, 没开放话, 读录音 } from "@/lib/enterprise/recording/rec-db";
 import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
 import { 是已存沟通录音 } from "@/lib/enterprise/follow-rec-saved";
-import { 进程并发片数, 每人并发片数 } from "@/lib/enterprise/coach-rec";
+import { 进程并发片数, 每人并发片数 } from "@/lib/enterprise/recording/rec";
 import { 解析范围 } from "@/app/ocr-files/[...path]/route";
 
 export type 登录的人 = { id: string; name: string; role: string };
@@ -20,7 +20,7 @@ export async function 先过(关着也行 = false, 只看的录音?: string): Pr
   const me = await getCurrentUser();
   if (!me) return Response.json({ error: "请先登录" }, { status: 401 });
   // 关着也行（finish / drop / abandon，12-08 F-071）：开关被关后库里还在的草稿能保存、删掉；其余接口照旧 404
-  // 点评、沟通录音两个开关都关才在这里拒；开了一个的，每一步按那条的用途再核（coach-rec-db.ts 关着，T-0519）
+  // 点评、沟通录音两个开关都关才在这里拒；开了一个的，每一步按那条的用途再核（rec-db.ts 关着，T-0519）
   if (!关着也行 && !(await 录音点评开着()) && !(await 沟通录音开着())) return Response.json({ error: 没开放话 }, { status: 404 });
   const 拒 = await 视图拒绝响应();
   if (拒 && !(只看的录音 && 是已存沟通录音(await 读录音(只看的录音)))) return 拒;

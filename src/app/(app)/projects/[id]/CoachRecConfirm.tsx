@@ -12,7 +12,7 @@ import { useState, type ReactNode } from "react";
 import AudioPlayer from "@/components/AudioPlayer";
 import { useRouter } from "next/navigation";
 import { Button, Input, Modal } from "antd";
-import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
+import type { 录音给界面 } from "@/lib/enterprise/recording/rec-db";
 import type { 项目主题们 } from "@/lib/enterprise/coach-topic-db";
 import { 主题标题上限, 主题内容上限 } from "@/lib/enterprise/coach-topic";
 

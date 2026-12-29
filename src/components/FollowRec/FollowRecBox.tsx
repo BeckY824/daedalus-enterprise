@@ -17,8 +17,8 @@ import { useRouter } from "next/navigation";
 import type { 带回录音 } from "./use-follow-rec";
 import { 传原文, type 待传原文 } from "./pending-original";
 import { OriginalInput, 读入口, type 贴的原文 } from "./use-original";
-import { 录音每片毫秒 } from "@/lib/enterprise/coach-rec";
-import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
+import { 录音每片毫秒 } from "@/lib/enterprise/recording/rec";
+import type { 录音给界面 } from "@/lib/enterprise/recording/rec-db";
 import InlineConfirm from "@/components/InlineConfirm";
 
 const 沟通录音面板 = (x: 录音面板参) => <HoldToTalkPanel {...x} 用途="沟通" />;

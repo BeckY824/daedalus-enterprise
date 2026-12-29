@@ -1,18 +1,18 @@
 /**
- * 录音占的空间（PR6 起在 coach-rec-db.ts，T-0519 单 2d 拆到这里）：量一次管两边，点评和沟通各算各的，不互相挤。
+ * 录音占的空间（PR6 起在 rec-db.ts，T-0519 单 2d 拆到这里）：量一次管两边，点评和沟通各算各的，不互相挤。
  * - 点评：录音目录里扣掉沟通那部分超过 5GB，或磁盘剩不到 3GB → 不让开始新录音、补段、传文件；磁盘剩不到 1GB 连片也不收（收一片 自己判）。
  * - 沟通：到了上限（跟声音保留天数走，沟通空间上限），或磁盘剩不到 6GB → 不让开始、接着录、传文件。
  *   只拦新的：正在录的照样收，已有文件一个不删，贴纪要不看这里。
  * - 沟通用到 80%、磁盘剩不到 6.5GB：各给系统管理员一条铃铛（沟通空间提醒，两种共用一套记法）。
  */
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 录音目录上限字节, 磁盘至少剩字节, 存储满了话 } from "./coach-rec";
-import { 录音根, 录音目录, 目录字节, 磁盘剩字节 } from "./coach-rec-store";
-import { 读沟通音频保留天, 默认沟通音频保留天, 最长沟通音频保留天 } from "./follow-rec-keep";
-import { notify } from "./notify";
+import { 录音目录上限字节, 磁盘至少剩字节, 存储满了话 } from "./rec";
+import { 录音根, 录音目录, 目录字节, 磁盘剩字节 } from "./rec-store";
+import { 读沟通音频保留天, 默认沟通音频保留天, 最长沟通音频保留天 } from "../follow-rec-keep";
+import { notify } from "../notify";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 读组织 } from "./org";
-import { 能改后台设置 } from "./permissions";
+import { 读组织 } from "../org";
+import { 能改后台设置 } from "../permissions";
 
 const MB = 1024 ** 2, GB = 1024 ** 3;
 /** 沟通录音要磁盘至少剩这么多（部署也要 6GB，ent-disk-check.sh） */

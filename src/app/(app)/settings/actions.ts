@@ -6,7 +6,7 @@ import { 补来源 } from "@/lib/customer-extra-db";
 
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 停用成员录音 } from "@/lib/enterprise/coach-rec-db"; 
+import { 停用成员录音 } from "@/lib/enterprise/recording/rec-db"; 
 
 import { beijingDay } from "@/lib/business-clock";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";

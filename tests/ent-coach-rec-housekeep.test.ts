@@ -1,5 +1,5 @@
 /**
- * 录音点评 PR6（11-22）：清理一轮（lib/enterprise/coach-rec-housekeep.ts）+ 停用、进公海、进回收站、删主题连带 + 容量闸。
+ * 录音点评 PR6（11-22）：清理一轮（lib/enterprise/recording/rec-housekeep.ts）+ 停用、进公海、进回收站、删主题连带 + 容量闸。
  * 钉的是：
  *   - 开关关着什么都不动
  *   - 没发出的草稿：满 6 天提醒一次（remindedAt 记上、不顶 updatedAt、再跑不重发），满 7 天自动删（放弃、删文件、记 audioPurgedAt、通知录的人、留痕记「系统」）
@@ -43,8 +43,8 @@ vi.mock("@/lib/prisma", async () => {
 });
 vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
 const 钩 = vi.hoisted(() => ({ 后: null as null | (() => Promise<void>) }));
-vi.mock("@/lib/enterprise/coach-rec-store", async (原) => {
-  const 真 = await 原<typeof import("@/lib/enterprise/coach-rec-store")>();
+vi.mock("@/lib/enterprise/recording/rec-store", async (原) => {
+  const 真 = await 原<typeof import("@/lib/enterprise/recording/rec-store")>();
   return { ...真, 拼段: async (...a: Parameters<typeof 真.拼段>) => { const r = await 真.拼段(...a); await 钩.后?.(); return r; }, 磁盘剩字节: async () => 盘.剩, 目录字节: async (d: string) => 盘.用 ?? 真.目录字节(d) };
 });
 
@@ -52,15 +52,15 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 录音进度, 录音点评开关键, 停用成员录音, 忘掉存储情况, 我的录音草稿, 没发出的录音数, 传完 as 传完库, 存录音草稿 } from "@/lib/enterprise/coach-rec-db";
-import { 删主题的录音文件 } from "@/lib/enterprise/coach-rec-read";
-import { 清理一轮 } from "@/lib/enterprise/coach-rec-housekeep";
-import { 还原收着的录音 } from "@/lib/enterprise/coach-rec-restore";
-import { 录音根, 录音目录 } from "@/lib/enterprise/coach-rec-store";
+import { 录音进度, 录音点评开关键, 停用成员录音, 忘掉存储情况, 我的录音草稿, 没发出的录音数, 传完 as 传完库, 存录音草稿 } from "@/lib/enterprise/recording/rec-db";
+import { 删主题的录音文件 } from "@/lib/enterprise/recording/rec-read";
+import { 清理一轮 } from "@/lib/enterprise/recording/rec-housekeep";
+import { 还原收着的录音 } from "@/lib/enterprise/recording/rec-restore";
+import { 录音根, 录音目录 } from "@/lib/enterprise/recording/rec-store";
 import { 放弃没发出的录音, 进公海关主题 } from "@/lib/project/pool-owner";
 import { 录音整理好了通知 } from "@/lib/enterprise/notice-sources";
-import { 超时录音收起通知 } from "@/lib/enterprise/coach-rec-notice";
-import { 读转写设置 } from "@/lib/enterprise/coach-rec-asr-settings";
+import { 超时录音收起通知 } from "@/lib/enterprise/recording/rec-notice";
+import { 读转写设置 } from "@/lib/enterprise/recording/rec-asr-settings";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";
 import { PUT as 传片 } from "@/app/api/coach-rec/[id]/chunk/[seg]/[seq]/route";
 import { POST as 接着录 } from "@/app/api/coach-rec/[id]/resume/route";
@@ -70,7 +70,7 @@ import { GET as 看状态 } from "@/app/api/coach-rec/[id]/status/route";
 import { 建片队列 } from "@/components/CoachRecorder/uploader";
 import { 建内存片存储, 按录音分组, 清死暂存, 清到期暂存 } from "@/components/CoachRecorder/chunk-store";
 import { 查服务端状态, 开机清暂存 } from "@/components/CoachRecorder/stash-sweep";
-import { 页面停用清理 } from "@/lib/enterprise/coach-rec-keep-old";
+import { 页面停用清理 } from "@/lib/enterprise/recording/rec-keep-old";
 import { businessDayjs } from "@/lib/business-clock";
 
 const 人 = { 老板: "hk_boss", 甲: "hk_a", 教练: "hk_coach" } as const;

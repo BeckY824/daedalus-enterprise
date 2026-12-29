@@ -112,6 +112,7 @@ describe("改项目节点走一整趟", () => {
     expect(await 走一趟(签, 产, { 导入不固定: true, 补底价不发本人: true })).toEqual(["签约负责人", "写项目", "提成", "登记赢单汇率", "写节点变更", "财务待办", "发货建单", "问参考底价", "重算客户状态", "点评后有进展"]);
     expect(记.参["提成"][6]).toMatchObject({ 不固定: true, 不发本人: true });
     expect(记.调).toContain("发货建单");
+    expect(记.参["登记赢单汇率"]).toBeDefined();
     记.调 = [];
     await 走一趟(签, 产, { 不建发货单: true, 不登记汇率: true });
     expect(记.参["提成"][6]).toMatchObject({ 不固定: undefined, 不发本人: undefined });

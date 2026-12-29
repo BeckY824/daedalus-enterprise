@@ -1,4 +1,4 @@
-import { 放弃录音 } from "@/lib/enterprise/coach-rec-db";
+import { 放弃录音 } from "@/lib/enterprise/recording/rec-db";
 import { 先过, 回 } from "../../common";
 
 export const dynamic = "force-dynamic";

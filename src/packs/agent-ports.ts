@@ -10,8 +10,7 @@ import { 结清会清取消金额 } from "@/lib/project/finance-board/cancel-rev
 import { 取消前没发批数, 取消要财务确认 } from "@/lib/project/finance-board/cancel-pending";
 import { 记回款, 删回款 } from "@/app/(app)/projects/payment-actions";
 import type { 同款回款 } from "@/lib/project/payment-dup";
-import { 录音点评开着 } from "@/lib/enterprise/coach-rec-db";
-import { 删客户录音数, 将收起的录音数 } from "@/lib/enterprise/coach-rec-count";
+import { 录音点评开着 } from "@/lib/enterprise/recording/rec-db";
 import { 复盘沟通of } from "@/lib/project/review-tabs-db";
 import { 沟通有效数 } from "@/lib/project/review-tabs";
 import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
@@ -38,9 +37,7 @@ export function agent端口(装: (包: 包名) => boolean = 装着) {
       装("财务") ? 记回款(...参) : { ok: false, error: "这家没装财务，不能记回款" },
     删回款: async (...参: Parameters<typeof 删回款>): Promise<Awaited<ReturnType<typeof 删回款>> | { ok: false; error: string }> =>
       装("财务") ? 删回款(...参) : { ok: false, error: "这家没装财务，不能撤回款" },
-    录音点评开着: () => 装("教练") && 录音点评开着(),
-    删客户录音数: async (ids: string[]) => (装("教练") ? 删客户录音数(ids) : 0),
-    将收起的录音数: async (ids: string[]) => (装("教练") ? 将收起的录音数(ids) : 0),
+    录音点评开着: async () => (装("教练") ? 录音点评开着() : false),
     /** 复盘页「沟通」的有效 / 无效数；看板没装回 null */
     复盘沟通数: async (...参: Parameters<typeof 复盘沟通of>) => (装("看板") ? 沟通有效数(await 复盘沟通of(...参)) : null),
     飞书直写开着: () => 装("飞书") && 飞书直写开着(),

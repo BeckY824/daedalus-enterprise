@@ -9,11 +9,11 @@ import { 看全部, 虚线只读挡 } from "@/lib/team-scope";
 import { 能进公海的阶段 } from "@/lib/project/db";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
-import { 显名列 } from "./customer-title";
-import { 没发出条件 } from "./coach-rec";
-import { 没数出来 } from "./rec-pending-words";
-import { 权限组织 } from "./org";
-import { 能放回客户公海, type 谁 } from "./permissions";
+import { 显名列 } from "../customer-title";
+import { 没发出条件 } from "./rec";
+import { 没数出来 } from "../rec-pending-words";
+import { 权限组织 } from "../org";
+import { 能放回客户公海, type 谁 } from "../permissions";
 
 type 客户行 = { id: string; salesOwnerId: string };
 

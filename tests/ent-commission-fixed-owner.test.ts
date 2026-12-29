@@ -259,7 +259,7 @@ describe("本人提成由程序算好、分币种合计（T-1415）", () => {
     await setSetting(规则.按组织看客户.key, true);
     invalidateSettingsCache();
     忘掉企业版范围();
-    return (await 以谁的身份(uid, () => TOOLS.find((t) => t.name === "query_records")!.run(args, { userId: uid, userName: "x", b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] } as never))) as { data: { 总数: number; 结果?: Record<string, unknown>[]; 本人已固定提成?: import("@/lib/agent/commission-own-fixed").本人提成说明 } };
+    return (await 以谁的身份(uid, () => TOOLS.find((t) => t.name === "query_records")!.run(args, { userId: uid, userName: "x", b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] } as never))) as { data: { 总数: number; 结果?: Record<string, unknown>[]; 本人已固定提成?: import("@/lib/pack-slots").本人提成说明 } };
   };
   // 第二单：美元
   const 两单 = async () => {

@@ -1,5 +1,5 @@
 /**
- * 录音点评 PR2（11-22）：录音存储与上传的接口（app/api/coach-rec/**）+ 读写（lib/enterprise/coach-rec-db.ts）。
+ * 录音点评 PR2（11-22）：录音存储与上传的接口（app/api/coach-rec/**）+ 读写（lib/enterprise/recording/rec-db.ts）。
  * 钉的是：
  *   - 开关关着（默认）：每个接口都 404，页面数据里没有 录音 这一格（页面和原来一样）
  *   - 谁能开始 / 传：照 能发主题（P-教练-11/12/13）——教练、系统管理员、条线总管理、实线上级、虚线上级能；
@@ -65,13 +65,13 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";
-import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
-import { 取原声 } from "@/lib/enterprise/coach-rec-read";
+import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
+import { 取原声 } from "@/lib/enterprise/recording/rec-read";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
-import { 录音根, 写片, 片读超时 } from "@/lib/enterprise/coach-rec-store";
+import { 录音根, 写片, 片读超时 } from "@/lib/enterprise/recording/rec-store";
 import { 占片位, 还片位 } from "@/app/api/coach-rec/common";
-import { 签取文件地址 } from "@/lib/enterprise/coach-rec-sign";
-import { 片上限字节, 文件上限字节 } from "@/lib/enterprise/coach-rec";
+import { 签取文件地址 } from "@/lib/enterprise/recording/rec-sign";
+import { 片上限字节, 文件上限字节 } from "@/lib/enterprise/recording/rec";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";
 import { PUT as 传片 } from "@/app/api/coach-rec/[id]/chunk/[seg]/[seq]/route";
 import { POST as 传完 } from "@/app/api/coach-rec/[id]/finish/route";
