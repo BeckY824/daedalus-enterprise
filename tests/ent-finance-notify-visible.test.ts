@@ -69,7 +69,7 @@ beforeEach(async () => {
   await setSetting(规则.按组织看客户.key, true);
   await setSetting(指定人键, { 生产: [生产.id], 发运: [] });
   const c = await prisma.customer.create({ data: { name: "编造客户一", phone: "13800000001", salesOwnerId: 销售.id } });
-  项目id = (await prisma.project.create({ data: { name: "编造项目甲", customerId: c.id, ownerId: 销售.id, creatorId: 销售.id, phase: "订单", node: "生产备货", amount: 10000, currency: "CNY", contractAmount: 10000, contractCurrency: "CNY" } })).id;
+  项目id = (await prisma.project.create({ data: { productNeeds: JSON.stringify(["硬件定制"]), name: "编造项目甲", customerId: c.id, ownerId: 销售.id, creatorId: 销售.id, phase: "订单", node: "生产备货", amount: 10000, currency: "CNY", contractAmount: 10000, contractCurrency: "CNY" } })).id;
   for (const k of ["finance-mgmt", "invoice-by-amount", "finance-proof", "multi-contract", "finance-board"] as const) await 写能力开关(k, true);
   刷(); mocks.user = { ...管 };
 });

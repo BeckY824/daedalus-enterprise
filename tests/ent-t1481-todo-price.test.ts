@@ -73,7 +73,7 @@ const 价 = async () => (await defaultClient.entProjectFinance.findUnique({ wher
 
 describe("待填参考底价面板", () => {
   beforeEach(async () => {
-    await 改项目({ node: "方案敲定", result: null, currency: "USD", createdAt: new Date(T0) });
+    await 改项目({ node: "方案敲定", result: null, currency: "USD", productNeeds: JSON.stringify(["硬件定制"]), createdAt: new Date(T0) });
     await defaultClient.attachment.create({ data: { projectId: 项目id, tag: "方案", name: "编造方案.pdf", mime: "application/pdf", size: 1, sha256: "x", userId: 销售.id } });
   });
 
