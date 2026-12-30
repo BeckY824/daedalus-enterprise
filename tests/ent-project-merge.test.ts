@@ -984,6 +984,27 @@ describe("导入整批撤回", () => {
     expect((await 项(b)).deletedAt).toBeNull();
     expect((await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: mergeId } })).status).toBe("已合并");
   });
+
+  it("项目没名字的写「另一个项目」不出内部编号；在公海、名字就是号码的打码", async () => {
+    for (const [名, 进公海] of [["", false], ["13800000177", true]] as const) {
+      const c = await 客户(乙.id);
+      const 建 = async (name: string) => (await raw.project.create({ data: { name, customerId: c, ownerId: 乙.id, creatorId: 乙.id } })).id;
+      const a = await 建("留下的"), b = await 建("并走的");
+      const 批 = await raw.entImportBatch.create({ data: { source: "excel", status: "done" } });
+      for (const [x, id] of [[`o1${名}`, b], [`o2${名}`, a]] as const) {
+        await raw.entImportRow.create({ data: { batchId: 批.id, entity: "opportunity", externalId: x, targetId: id, kind: "create", written: "{}" } });
+        await raw.entExternalRef.create({ data: { source: "excel", entity: "opportunity", externalId: x, targetId: id, fingerprint: "f", written: "{}", raw: "{}", batchId: 批.id } });
+      }
+      const mergeId = await 并(a, b, 乙);
+      const 单 = await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: mergeId } });
+      await raw.entCustomerMerge.update({ where: { id: mergeId }, data: { fromName: 名, detail: 单.detail.replaceAll("留下的", 名) } });
+      await raw.project.updateMany({ where: { id: { in: [a, b] } }, data: { name: 名, ...(进公海 ? { pooledAt: 单.at } : {}) } });
+      const 话 = (await 撤回一批(批.id, { id: 老板.id, name: 老板.name })).留下.map((x) => x.原因).join("\n");
+      expect(话).toContain("未撤");
+      for (const 不许 of [a, b, "13800000177"]) expect(话).not.toContain(不许);
+      if (!名) expect(话.match(/「另一个项目」/g)).toHaveLength(2);
+    }
+  });
 });
 
 describe("[E-335] 一.4 两个项目都未开票的自查", () => {

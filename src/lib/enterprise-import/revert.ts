@@ -322,7 +322,7 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
   // 合并客户第二批 2a 项目合并（project-merge.ts）：这一批的项目已并入别的项目、或别的项目并进了它 → 跳过不撤（撤了挪过去的沟通对不上）
   if (e === "opportunity") {
     const 单 = await tx.entCustomerMerge.findFirst({ where: { kind: 项目单, status: "已合并", OR: [{ fromId: row.targetId }, { intoId: row.targetId }] }, orderBy: { at: "desc" }, select: { fromId: true, intoId: true, fromName: true, detail: true } });
-    if (单) throw new 不动(单.fromId === row.targetId ? 项目已并入未撤话(await 名称(tx, e, 单.intoId, { name: 留下名of(单.detail) || "另一个项目" })) : 项目有并入未撤话(await 名称(tx, e, 单.fromId, { name: 单.fromName || "另一个项目" })));
+    const 名of = async (id: string, name: string) => { const 名 = await 名称(tx, e, id, { name }); return 名 === id ? "" : 名; }; if (单) throw new 不动(单.fromId === row.targetId ? 项目已并入未撤话(await 名of(单.intoId, 留下名of(单.detail))) : 项目有并入未撤话(await 名of(单.fromId, 单.fromName))); // 没名字的回空，话里写「另一个项目」，不出内部编号
   }
   const ref = await tx.entExternalRef.findUnique({ where: 引用键(源, e, row.externalId) });
   const 写过 = 解<值表>(row.written, {});
