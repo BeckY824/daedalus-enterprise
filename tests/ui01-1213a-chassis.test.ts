@@ -2,7 +2,7 @@
    1-五-1/2/3 深色三穿帮的 token 仍挂在现在的页面样式上（细节断言在 dark-mode.test.ts）；
    1-一-3 卡点「级别与影响」一行省略；1-一-4 漏斗极小值 4px 小圆角矩形；2-一-3a 切 Tab 地址栏同步（已有，钉住）。 */
 import { describe, expect, it } from "vitest";
-import { 换页签查询 } from "@/lib/project/board-todos";
+import { 换页签查询 } from "@/packs/board/lib/board-todos";
 import fs from "node:fs";
 import path from "node:path";
 
