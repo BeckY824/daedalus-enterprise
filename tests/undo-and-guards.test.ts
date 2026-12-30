@@ -11,6 +11,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
+import { 补业务角色 } from "./helpers/ent-role-fill";
 import { resetDb } from "./reset";
 // 商机的拖阶段撤销（D6）、删除撤销（D2）、编辑框版本闸门（D3 商机两条）随入口 2026-11-11 删了：企业版只用项目，走不到
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
@@ -25,24 +26,19 @@ beforeEach(async () => {
   await resetDb();
   const u = await prisma.user.create({ data: { email: "a@x", name: "甲", title: "管理员", role: "ADMIN", password: "x" } });
   mocks.user.id = u.id;
+  await 补业务角色();
   客户 = await prisma.customer.create({ data: { name: "张三", phone: "13800000001", salesOwnerId: u.id } });
 });
 
 afterAll(async () => { await prisma.$disconnect(); });
 
-describe("D5 改了业务配置，旧线索还存得了", () => {
-  it("来源不在现在的列表里，但没改它：照样能改备注", async () => {
+// D5「来源不在列表里的旧线索还存得了」2026-12-30 换成这条：企业版只用项目，老线索表不再写（X-88），改也一样挡
+describe("老线索表不再写", () => {
+  it("改一条旧线索：说清楚去哪录，原来那条不动", async () => {
     const l = await prisma.lead.create({ data: { name: "老线索", ownerId: mocks.user.id, source: "早就删掉的来源" } });
-    const r = await saveLead({ id: l.id, name: "老线索", source: "早就删掉的来源", status: "待跟进", remark: "补个备注" });
-    expect(r).toMatchObject({ ok: true });
-    expect((await prisma.lead.findUniqueOrThrow({ where: { id: l.id } })).remark).toBe("补个备注");
-  });
-
-  it("填一个不在列表里的来源：收下（2026-10-02 起来源能选也能填）；太长的拦", async () => {
-    const l = await prisma.lead.create({ data: { name: "老线索", ownerId: mocks.user.id, source: "其他" } });
-    expect(await saveLead({ id: l.id, name: "老线索", source: "视频号直播间", status: "待跟进" })).toMatchObject({ ok: true });
-    expect((await prisma.lead.findUniqueOrThrow({ where: { id: l.id } })).source).toBe("视频号直播间");
-    expect(await saveLead({ id: l.id, name: "老线索", source: "长".repeat(31), status: "待跟进" })).toMatchObject({ ok: false });
+    expect(await saveLead({ id: l.id, name: "改了", source: "早就删掉的来源", status: "待跟进", remark: "补个备注" }))
+      .toMatchObject({ ok: false, error: "企业版用新线索（项目）建：请在「新建线索」里录" });
+    expect(await prisma.lead.findUniqueOrThrow({ where: { id: l.id } })).toMatchObject({ name: "老线索", remark: null });
   });
 });
 
@@ -83,6 +79,7 @@ describe("D1 批量改负责人、批量改状态：回原值，撤销能改回�
 
   it("批量改负责人：回原负责人；撤销后没做完的活也回去", async () => {
     const 乙 = await prisma.user.create({ data: { email: "b@x", name: "乙", title: "销售", role: "SALES", password: "x" } });
+    await 补业务角色();
     const 待办 = await prisma.task.create({ data: { customerId: 客户.id, ownerId: mocks.user.id, title: "寄资料" } });
     const r = await assignSalesOwner([客户.id], 乙.id);
     if (!r.ok) throw new Error(r.error);
@@ -99,6 +96,7 @@ describe("D1 批量改负责人、批量改状态：回原值，撤销能改回�
   */
   it("撤销只还这次带过来的：乙原本就有的待办、商机不动（T-018）", async () => {
     const 乙 = await prisma.user.create({ data: { email: "b@x", name: "乙", title: "销售", role: "SALES", password: "x" } });
+    await 补业务角色();
     const 甲的待办 = await prisma.task.create({ data: { customerId: 客户.id, ownerId: mocks.user.id, title: "寄资料" } });
     const 乙的待办 = await prisma.task.create({ data: { customerId: 客户.id, ownerId: 乙.id, title: "乙自己约的回访" } });
     const 乙的商机 = await prisma.opportunity.create({ data: { customerId: 客户.id, ownerId: 乙.id, name: "乙在谈的", amount: 100 } });
@@ -116,8 +114,9 @@ describe("D1 批量改负责人、批量改状态：回原值，撤销能改回�
     const 乙 = await prisma.user.create({ data: { email: "b@x", name: "乙", title: "销售", role: "SALES", password: "x" } });
     const 丙 = await prisma.user.create({ data: { email: "c@x", name: "丙", title: "销售", role: "SALES", password: "x" } });
     const 丁 = await prisma.user.create({ data: { email: "d@x", name: "丁", title: "销售", role: "SALES", password: "x" } });
+    await 补业务角色();
     const 丁的客户 = await prisma.customer.create({ data: { name: "丁的", phone: "13800000009", salesOwnerId: 丁.id } });
-    const r = await assignSalesOwner([客户.id, 丁的客户.id], 乙.id);
+    const r = await assignSalesOwner([客户.id, 丁的客户.id], 乙.id, "工作量调整", undefined, { 说明: "客户想换乙来跟" });
     if (!r.ok) throw new Error(r.error);
     await prisma.customer.update({ where: { id: 客户.id }, data: { salesOwnerId: 丙.id } });
     await prisma.user.update({ where: { id: 丁.id }, data: { active: false } });

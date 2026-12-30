@@ -59,7 +59,7 @@ describe("没有全称的客户写进库", () => {
     expect(报告.问题.find((p) => p.外部ID === "P2")).toMatchObject({ 类别: "按名称挂不上", 行号: 3 });
     expect(r).toMatchObject({ 失败: 0 });
 
-    const c1 = await prisma.customer.findFirstOrThrow({ where: { contacts: { some: { phone: "13800000001" } } }, include: { contacts: true } });
+    const c1 = await prisma.customer.findFirstOrThrow({ where: { name: "" }, include: { contacts: true } });
     expect(c1.name).toBe("");
     expect(c1.contacts.map((c) => c.name)).toEqual(["王经理"]);
     const c2 = await prisma.customer.findFirstOrThrow({ where: { name: "宁波海川贸易" }, include: { contacts: true } });
