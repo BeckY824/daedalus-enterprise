@@ -16,6 +16,10 @@ import { resetDb } from "./reset";
 import { saveCustomer, saveContract, deleteContract } from "@/app/(app)/customers/actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 
+const 固定 = new Date(1_700_000_000_000); // 注入的固定时钟
+/** 固定那天起第几天的几点几分（本地时区） */
+const 那天 = (隔: number, 时: number, 分: number) => new Date(固定.getFullYear(), 固定.getMonth(), 固定.getDate() + 隔, 时, 分, 0);
+
 const 现在 = new Date(1_700_000_000_000); // 注入的固定时钟
 let jia: { id: string };
 let yi: { id: string };
@@ -67,7 +71,7 @@ describe("接口直调能写进来的脏数据", () => {
   it("跟进标题选填：不填能存，填了原样保留", async () => {
     /**
      * 标题原本必填却从不在时间线上展示，等于逼销售每条编一句没人看的话，
-     * 直接催生「标题栏全填句号」这种数据。2026-08-29 改为选填 + 有则展示。
+     * 直接催生「标题栏全填句号」这种数据。后来改为选填 + 有则展示。
      * 数据库列仍是 NOT NULL，空的时候存空串——不为这个改表结构。
      */
     const c = await newCustomer("标题选填", "13800000001");
@@ -95,7 +99,7 @@ describe("接口直调能写进来的脏数据", () => {
 });
 
 describe("签约查重：同学员 + 同金额 + 同一天", () => {
-  const 今天 = () => new Date(2026, 7, 29, 10, 0, 0);
+  const 今天 = () => 那天(0, 10, 0);
 
   it("第二次录同样的一笔会被拦下来确认，且不写库", async () => {
     const c = await newCustomer("签约的", "13800000001");
@@ -124,15 +128,15 @@ describe("签约查重：同学员 + 同金额 + 同一天", () => {
     await saveContract({ customerId: c.id, amount: 19800, signedAt: 今天(), remark: null });
     expect((await saveContract({ customerId: c.id, amount: 5000, signedAt: 今天(), remark: null })).ok).toBe(true);
     expect((await saveContract({
-      customerId: c.id, amount: 19800, signedAt: new Date(2026, 7, 30, 10, 0, 0), remark: null,
+      customerId: c.id, amount: 19800, signedAt: 那天(1, 10, 0), remark: null,
     })).ok).toBe(true);
     expect(await prisma.contract.count({ where: { customerId: c.id } })).toBe(3);
   });
 
   it("「同一天」按自然日算，同日不同时刻仍算重复", async () => {
     const c = await newCustomer("同日的", "13800000001");
-    await saveContract({ customerId: c.id, amount: 19800, signedAt: new Date(2026, 7, 29, 9, 0, 0), remark: null });
-    const 晚上 = await saveContract({ customerId: c.id, amount: 19800, signedAt: new Date(2026, 7, 29, 23, 30, 0), remark: null });
+    await saveContract({ customerId: c.id, amount: 19800, signedAt: 那天(0, 9, 0), remark: null });
+    const 晚上 = await saveContract({ customerId: c.id, amount: 19800, signedAt: 那天(0, 23, 30), remark: null });
     expect(晚上.ok).toBe(false);
   });
 
