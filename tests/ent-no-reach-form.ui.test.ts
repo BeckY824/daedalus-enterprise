@@ -9,7 +9,7 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "no-reach-form", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   const 空跑 = "async()=>({ok:true})";
-  stub(/coach-topic-actions$/, "const f=async()=>({ok:true});export const 发主题动作=f,回复主题动作=f,关闭主题动作=f,删主题动作=f;");
+  stub(/coach-topic-actions$/, "const f=async()=>({ok:true});export const 发主题动作=f,回复主题动作=f,关闭主题动作=f,删主题动作=f,认可回复动作=f,撤回认可动作=f,改一句动作=f;");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/follow-contact-actions$/, "export const 读联系人闸=async()=>null;");
   stub(/(^|\/)process-actions$/, 补全动作桩("src/app/(app)/projects/process-actions.ts", "export const 记项目进程Action=async(...a)=>{(window.__记进程||=[]).push(a);return{ok:true}};"));

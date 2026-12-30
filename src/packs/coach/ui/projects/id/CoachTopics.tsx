@@ -24,6 +24,7 @@ import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
 import { 两行, 项目小标题 } from "@/app/(app)/projects/[id]/project-menu";
 import { CoachRecUploadModal, CoachRecDrafts } from "@/app/(app)/projects/[id]/CoachRecUpload";
+import { CoachReply } from "@/packs/coach/ui/projects/id/CoachReplyNod";
 import { CoachRecLeftover } from "@/packs/coach/ui/projects/id/CoachRecLeftover";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
 import { 开录音面板, useRecEntry } from "@/components/CoachRecorder/panel-store";
@@ -248,13 +249,7 @@ function TopicItem({ t }: { t: 主题给界面 }) {
       <div className="cth-meta">填写人：{t.作者.name}（{t.作者.身份}）{关闭说法(t)}</div>
       {t.回复们.length > 0 && (
         <div className="cth-replies">
-          {t.回复们.map((r) => (
-            <div key={r.id} className="cth-reply">
-              <span className="cth-reply-who">↳ {r.name}{r.是负责人 ? "（负责人）" : ""}：</span>
-              <span className="cth-reply-body">{r.body}</span>
-              <span className="cth-meta"> · {fmtDateTime(r.createdAt)}</span>
-            </div>
-          ))}
+          {t.回复们.map((r) => <CoachReply key={r.id} r={r} />)}
         </div>
       )}
       {(t.能回 || t.能关 || t.能删) && (
@@ -287,4 +282,4 @@ function TopicItem({ t }: { t: 主题给界面 }) {
 }
 
 /** 看别人视角时收起写入钮（只读管理员同一套收法） */
-export default 看别人时收(CoachTopics, ({ 数据 }) => ({ 数据: 数据 && { ...数据, 能发: false, 录音: undefined, 我: undefined, 们: 数据.们.map((t) => ({ ...t, 能回: false, 能关: false, 能删: false })) } }));
+export default 看别人时收(CoachTopics, ({ 数据 }) => ({ 数据: 数据 && { ...数据, 能发: false, 录音: undefined, 我: undefined, 们: 数据.们.map((t) => ({ ...t, 能回: false, 能关: false, 能删: false, 回复们: t.回复们.map((r) => ({ ...r, 能点评: false })) })) } }));
