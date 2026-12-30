@@ -30,7 +30,7 @@ import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
 import { listCustomers, 收提到的 } from "./list-customers"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
 import { 新别线记, 记别线, 别线句, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
-import { 换分组头句, 补本人句 } from "./follow-mine"; import { 只读直答 } from "./readonly-reply"; import { 状态写错直答, 原话状态注 } from "./customer-scope";
+import { 换分组头句, 补本人句 } from "./follow-mine"; import { 备打法, 接出处 } from "./playbook-prompt"; import { 只读直答 } from "./readonly-reply"; import { 状态写错直答, 原话状态注 } from "./customer-scope";
 
 /**
  * 企业版只用项目时没有的老表工具：线索、商机、订单都是项目的阶段了，问它们走 list_projects。
@@ -437,7 +437,7 @@ async function runAgent内(
   const 错状态话 = 有规矩("麦麦") && !input.指定调用 && (input.原话 === undefined || input.原话.trim() === question.trim()) ? 状态写错直答(question, b) : null; if (错状态话) { ev.onToken?.(错状态话); return { text: 错状态话, records: [], customers: [], proposals: [], steps: 0, ...(写不了 ? { 写不了 } : {}) }; }
   // 设了「带哪些人」的销售教练（6.3）：所有查询已被限定层收窄到名单里的人；汇总类回答也只算这个范围，回答里要注明
   const 范围注 = 有规矩("麦麦") ? AI范围注(await 权限组织(), user.id) : null;
-  const { TOOLS, TOOL_MAP } = 这一家的工具(b, 只用项目, !!写不了, input.问教练主题 === true);
+  const { TOOLS, TOOL_MAP } = 这一家的工具(b, 只用项目, !!写不了, input.问教练主题 === true); const 打法 = await 备打法(端口.取打法, user.id, input.原话 ?? question); // T-1642：问怎么回才取
   // 加卡点要填阻碍原因（11-19 必填）：这个人能写卡点（业务角色开着、不是只读）才把启用的原因名告诉模型，尽量从里面选；
   // 只读轻量查询（不补种子、不数引用），读不到就不列（工具返回里还会再说一遍）
   const 原因名们 = 只用项目 && !写不了 && (await 能写卡点(user.id).catch(() => false))
@@ -511,7 +511,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
 - **当前所在页面：${页面上下文}** 这是用户此刻正在看的东西，用来解开"这些人""这一批""他"指的是谁、范围有多大。
   它不代替查库：该调工具还得调，只是把范围用上。用户明确问了别的范围时以他说的为准`
       : ""
-  }`
+  }${打法.段}`
     );
   };
 
@@ -1043,7 +1043,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   if (要说写满) { const 尾 = `\n\n${写满话}`; ev.onToken?.(尾); text += 尾; }
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
   await 补序号([...customers.values(), ...mentioned.values()], ctx);
-  收提到的(customers, mentioned.values(), text);
+  收提到的(customers, mentioned.values(), text); text = 接出处(text, 打法.尾, [没答成, 没出卡片, 空查询话()], ev.onToken);
   return { text, records, customers: [...customers.values()], proposals: await 提议卡打过码(ctx.proposals), steps, ...出同名(ctx), ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
 }
 

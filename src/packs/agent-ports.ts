@@ -15,6 +15,7 @@ import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 沟通有效数 } from "@/packs/board/lib/review-tabs";
 import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import type { 包名 } from "@/lib/pack-slots";
+import type { 打法口 } from "@/lib/playbook-slot";
 
 export type { 同款回款 };
 
@@ -37,6 +38,11 @@ export function agent端口(装: (包: 包名) => boolean = 装着) {
       装("财务") ? 记回款(...参) : { ok: false, error: "这家没装财务，不能记回款" },
     删回款: async (...参: Parameters<typeof 删回款>): Promise<Awaited<ReturnType<typeof 删回款>> | { ok: false; error: string }> =>
       装("财务") ? 删回款(...参) : { ok: false, error: "这家没装财务，不能撤回款" },
+    /** 问怎么回时带的打法（T-1642）；教练没装回空 */
+    取打法: (async () => {
+      if (!装("教练")) return [];
+      return []; // 甲刀 T-0670 的 取生效的 接在这里
+    }) as 打法口,
     录音点评开着: async () => (装("教练") ? 录音点评开着() : false),
     /** 复盘页「沟通」的有效 / 无效数；看板没装回 null */
     复盘沟通数: async (...参: Parameters<typeof 复盘沟通of>) => (装("看板") ? 沟通有效数(await 复盘沟通of(...参)) : null),
