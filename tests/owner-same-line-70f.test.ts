@@ -27,7 +27,7 @@ import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 自动分配线索, 重复咨询收回后分配 } from "@/app/(app)/leads/assign-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
-import { 交接平均, 交接全部, 交接客户, 交接前留别线 } from "@/app/(app)/projects/handover/actions";
+import { 交接平均, 交接全部, 交接客户 } from "@/app/(app)/projects/handover/actions";
 import { 恢复回收站 } from "@/app/(app)/settings/trash-actions";
 import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 留别线话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
@@ -222,8 +222,6 @@ describe("4 留给原负责人的别线项目：挂着它的待办和跟进计�
     const 内 = await 项目(c, 离职.id, "内贸");
     const 外 = await 项目(c, 离职.id, "外贸");
     const 活 = await 造活(c, 离职.id, 内, 外);
-    const 提示 = await 以(系统, () => 交接前留别线(离职.id, 内乙.id, { 客户: c }));
-    expect(提示).toEqual({ 数: 1, 话: 留别线话(1) });
     const 原 = await 谁的(活);
     const 拒 = await 以(系统, () => 交接客户(离职.id, c, 内乙.id));
     expect(拒).toEqual({ ok: false, error: "还有 3 处要选业务线，没有发起" });

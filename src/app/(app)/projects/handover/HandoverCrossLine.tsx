@@ -4,7 +4,7 @@
  * 要不要确认听预看的 需确认；预看不到 = 照原路发起，由服务端拦。发起没成框不关、写服务端的话并重新预看。
  */
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Button, Modal, Typography } from "antd";
+import { Button, Modal } from "antd";
 import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import CrossLineConfirm, { type 线确认结果 } from "@/components/CrossLineConfirm";
 import type { 交接平均预看, 交接跨线预看 } from "./cross-line-preview";
@@ -73,12 +73,11 @@ export async function 交前看(预看: 交接预看函数 | undefined, fromId: 
   return 要弹(看) ? { 弹: 看 } : { 确认: 自动确认(看) };
 }
 
-export default function HandoverCrossLine({ 单, fromId, 预看, 名, 问留, 选人, 关 }: {
+export default function HandoverCrossLine({ 单, fromId, 预看, 名, 选人, 关 }: {
   单: 跨线单;
   fromId: string;
   预看: 交接预看函数;
   名: (id: string) => string;
-  问留: (给: string) => Promise<{ 话: string } | null>;
   选人: (值: string, on变: (给: string) => void) => ReactNode;
   关: () => void;
 }) {
@@ -91,11 +90,10 @@ export default function HandoverCrossLine({ 单, fromId, 预看, 名, 问留, �
   /** 最近一次问到的预看：换人、重查期间仍是旧的那份，和 位们 同进退 */
   const [近, set近] = useState(单.看);
   const [选, set选] = useState<(线确认结果 & { 位们: 预看结果["位们"] }) | null>(null);
-  const [留, set留] = useState<{ 给: string; 话: string } | null>(null);
   const [错, set错] = useState<string | null>(null);
   const [办, set办] = useState(false);
-  const 函 = useRef({ 预看, 问留 });
-  useEffect(() => { 函.current = { 预看, 问留 }; });
+  const 函 = useRef({ 预看 });
+  useEffect(() => { 函.current = { 预看 }; });
   useEffect(() => {
     if (!次) return; // 头一份用点「交这行」时取到的
     let 作废 = false;
@@ -105,13 +103,6 @@ export default function HandoverCrossLine({ 单, fromId, 预看, 名, 问留, �
     );
     return () => { 作废 = true; };
   }, [键, 次, to, fromId, 单]);
-  useEffect(() => {
-    if (单.平均) return; // 上一个框里已经说过
-    let 作废 = false;
-    函.current.问留(to).then((x) => { if (!作废) set留(x ? { 给: to, 话: x.话 } : null); }, () => {});
-    return () => { 作废 = true; };
-  }, [to, 单]);
-
   const 到了 = 记.键 === 键;
   const 果 = 到了 ? 记.果 : null;
   const 缺话 = !到了 ? "正在核对业务线"
@@ -142,8 +133,7 @@ export default function HandoverCrossLine({ 单, fromId, 预看, 名, 问留, �
       <div className="ho-xl-body">
         {!单.平均 && <div className="ho-xl-who"><span>接手人</span>{选人(to, 换)}</div>}
         {整批 && <ul className="csq-list">{整批.后果.map((x) => <li key={x.标} className="csq-row"><span className="csq-tag" data-level={x.级 ?? "常"}>{x.标}</span><span className="csq-t">{x.话}</span></li>)}</ul>}
-        {留?.给 === to && <Typography.Text type="warning">{留.话}</Typography.Text>}
-        <CrossLineConfirm 位们={位们} 忙={办 || !果} 交接 归={(id) => 归.get(id) ?? to} 组名={单.平均 && ((id) => 名(归.get(id) ?? ""))} on变={(r) => set选({ ...r, 位们 })} />
+        <CrossLineConfirm 位们={位们} 忙={办 || !果} 交接 归={(id) => 归.get(id) ?? to} 组名={单.平均 && 近.分法 && ((id) => 名(归.get(id) ?? ""))} on变={(r) => set选({ ...r, 位们 })} />
       </div>
       {/* 原因、还差几处不跟着滚：客户多时也一直看得见 */}
       <div className="ho-xl-foot">
