@@ -67,7 +67,7 @@ import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
 import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件, 非别线项目条件 } from "@/lib/enterprise/pool-line-view"; import { 收起话, 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter"; import { 写多选, 或起来, 读多选 } from "@/lib/multi-value"; import { 认进程 } from "./node-filter";
 import { 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
-import { 认项目排序, 认列表排序, type 项目排序 } from "./list-sort-keys";
+import { 认项目排序, 认列表排序, type 项目排序, 默认序, 列表默认序, 排序of, 列表排序of, 按最近改过排, 按列表默认排 } from "./list-sort-keys";
 export { 项目排序们, 认项目排序, 认列表排序, type 项目排序 } from "./list-sort-keys";
 import { 步叫法, 痕备注 } from "@/lib/project/lead-verify-words"; import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
 
@@ -217,11 +217,6 @@ function 认页码(v: unknown): number {
   return Number.isSafeInteger(n) && n > 0 ? n : 1;
 }
 
-/** 看板列里（和负责人排序的同值）：最近改过在前 */
-const 默认序: Prisma.ProjectOrderByWithRelationInput[] = [{ updatedAt: "desc" }, { id: "desc" }];
-/** 列表的默认序：新建的在前、再按编号，同客户列表（customers/query.ts）。记沟通、改下一步、改进程不挪位置 */
-const 列表默认序: Prisma.ProjectOrderByWithRelationInput[] = [{ createdAt: "desc" }, { id: "desc" }];
-
 /** 客户页看板的客户条件里一共带了多少个 in / notIn 的值（关键词、批次那几串编号名单）：超过 客户名单一次取全线 看板改一句取全（读项目列表） */
 export function 绑定名单长度(w: unknown): number {
   if (Array.isArray(w)) return w.reduce((n: number, x) => n + 绑定名单长度(x), 0);
@@ -242,19 +237,6 @@ export function 测试用设客户名单一次取全线(n: number) { 客户名�
 export function 测试用设一次取全行数上限(n: number) { 一次取全行数上限 = n; }
 /** 看板列头的金额合计按分取整：一次取全在内存里逐行相加、分列各取是库里 SUM，相加顺序不同、非整数金额末位会差，取整后两条路一样 */
 const 到分 = (x: number) => Math.round(x * 100) / 100;
-function 排序of(排: 项目排序): Prisma.ProjectOrderByWithRelationInput[] {
-  if (排 === "created-asc") return [{ createdAt: "asc" }, { id: "asc" }];
-  if (排 === "created-desc") return [{ createdAt: "desc" }, { id: "desc" }];
-  // 预计成交：没填的两头都在最后（同原来浏览器里的 按预计成交排）；同一天的照列表默认序
-  if (排 === "deal-asc" || 排 === "deal-desc") return [{ expectedDealAt: { sort: 排 === "deal-asc" ? "asc" : "desc", nulls: "last" } }, ...列表默认序];
-  return 默认序;
-}
-/** 列表用：没点表头 = 列表默认序（排序of 的空值留给看板列，仍是最近改过在前） */
-const 列表排序of = (排: 项目排序) => (排 ? 排序of(排) : 列表默认序);
-/** 已经取到内存里的行按看板列的默认序重排（同 默认序） */
-const 按最近改过排 = <T extends { id: string; updatedAt: Date }>(行们: readonly T[]) => [...行们].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || (a.id < b.id ? 1 : -1));
-/** 已经取到内存里的行按列表默认序重排（同 列表默认序） */
-const 按列表默认排 = <T extends { id: string; createdAt: Date }>(行们: readonly T[]) => [...行们].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1));
 
 /**
  * 「露客户」（db.ts 露客户）的库里写法：客户在我读客户的范围里，或项目不在公海、负责人是我。不限定（全看得到）= null。
