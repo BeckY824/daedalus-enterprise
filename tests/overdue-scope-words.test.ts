@@ -11,7 +11,7 @@ it("客户页跟进计划角标的提示写「我的」和口径", () => {
 
 it("复盘待办卡头前面带范围词，页面按所选人传", () => {
   expect(读("src/app/(app)/overview/BoardTodos.tsx")).toContain("{范围词}{待办卡叫法[卡]}");
-  expect(读("src/app/(app)/overview/page.tsx")).toContain('范围词={只看 === user.id ? "我的" : 只看 ? "所选成员" : "团队"}');
+  expect(读("src/app/(app)/overview/page.tsx")).toContain('范围词={只看 === user.id ? "我的" : 人.选 ? "所选成员" : "团队"}');
 });
 
 it("计划页逾期组说明按「我的 / 全部成员」写范围", () => {

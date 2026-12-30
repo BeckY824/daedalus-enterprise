@@ -24,7 +24,7 @@ export async function 转让框料(
     : undefined;
   // T-1752：转让框两条线的人都列（服务端算好下发）；跨线的在框里做「业务线确认」
   const 转让同线 = 企 && !customer.pool
-    ? { ...(await 两线可选人({ 客户: [customer.id] })), 放回过: await 刚放回过(me, [customer.id], [], new Date(), true, customer.salesOwnerId ? [{ id: customer.id, salesOwnerId: customer.salesOwnerId, pool: null }] : undefined).catch((e) => { console.warn("[转让框] 刚收回提示没查到：", e instanceof Error ? e.message : e); return {}; }) }
+    ? { ...(await 两线可选人({ 客户: [customer.id] }, customer)), 放回过: await 刚放回过(me, [customer.id], [], new Date(), true, customer.salesOwnerId ? [{ id: customer.id, salesOwnerId: customer.salesOwnerId, pool: null }] : undefined).catch((e) => { console.warn("[转让框] 刚收回提示没查到：", e instanceof Error ? e.message : e); return {}; }) }
     : undefined;
   return { 能自动分, 指定定向, 转让同线, 转让两样: { 转让同线, 跨线预看: 转让同线 ? 跨线预看 : undefined } };
 }

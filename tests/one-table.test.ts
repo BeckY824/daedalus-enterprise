@@ -82,6 +82,8 @@ const 不算列表页 = [
   // 企业版离职交接（11-03）：列的是要交出去的那个人名下的客户和项目，只为勾选后交给谁；
   // 没有筛选、列设置、空态，业务记录本身的列表页还是客户页、项目页
   "src/app/(app)/projects/handover/HandoverView.tsx",
+  // 交接页最上面「已标待交接 / 等确认」那张卡（T-1759 从 HandoverView 里拆出来）：只读的待办清单，没有筛选、批量、列设置；手机上走 CardTable
+  "src/app/(app)/projects/handover/TriPending.tsx",
   // 导入抽屉：一张列文件的列，一张列读不懂的格子。都还没进库
   "src/app/(app)/customers/ImportDrawer.tsx",
   "src/app/(app)/customers/import-steps.tsx",
