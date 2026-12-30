@@ -157,3 +157,14 @@ it("销售选教练：选完就存", async () => {
     expect(await 调了(p)).toEqual([["选教练打法", ["c1"]]]);
   });
 }, 30_000);
+
+it("退回到某版：自己写过的版本不列", async () => {
+  const 参 = { 我: "g1", 能写教练: false, 能审: true };
+  const 旧 = (n: number, 加: object = {}) => 版("生效过", { id: `v${n}`, 第几版: n, ...加 });
+  await 跑({ 行: [条([旧(3), 旧(2, { 自己写的: true }), 旧(1)], { 生效版: 3 })], 参 }, async (p) => {
+    await 点开(p);
+    await p.getByRole("combobox", { name: "退回到某版" }).click();
+    await p.getByTitle("第 1 版").waitFor();
+    expect(await p.getByTitle("第 2 版").count()).toBe(0);
+  });
+}, 30_000);

@@ -122,7 +122,7 @@ export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, �
     const v = 看版(x);
     const 是我的 = x.层 === "行业" ? 能写行业 : 能写教练 && x.作者id === 我;
     const 审过的 = v.审于 && v.状态 === "生效过" ? v : x.版本.find((b) => b.第几版 === x.生效版);
-    const 可退到 = x.版本.filter((b) => b.状态 === "生效过" && b.第几版 !== x.生效版);
+    const 可退到 = x.版本.filter((b) => b.状态 === "生效过" && b.第几版 !== x.生效版 && !b.自己写的);
     const 格 = (名: string, 值: React.ReactNode) => <div className="pb-field"><b>{名}</b><div className="pb-text">{值 || "没写"}</div></div>;
     详情 = (
       <div data-testid="pb-detail">

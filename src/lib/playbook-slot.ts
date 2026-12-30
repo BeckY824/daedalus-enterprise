@@ -23,7 +23,4 @@ export type 一条打法 = {
   出处: { 作者: string | null; 第几版: number };
 };
 
-/** 最多带进一次回答的条数：多了模型会照单全抄 */
-export const 一次最多几条 = 5;
-
 export type 打法口 = (问: 打法问) => Promise<一条打法[]>;

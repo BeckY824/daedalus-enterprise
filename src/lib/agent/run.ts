@@ -1034,6 +1034,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     );
     if (不是答案(text, 工具名单)) text = 点确认才会改(ctx.proposals.length);
     else if (声称已写入(text)) text = 摘掉已写入(text, ctx.proposals.length);
+    if (text === 点确认才会改(ctx.proposals.length)) 出处行 = ""; // 整段换成固定话了，不接上一版的出处
     推回答(text);
   }
   if (只有空查询()) { text = 空查询话(); ev.onToken?.(text); }
