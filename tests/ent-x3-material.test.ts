@@ -39,7 +39,7 @@ beforeEach(async () => {
     await prisma.user.create({ data: { id, name: `名${id}`, email: `${id}@example.invalid`, role: "SALES", title: "", password: "x" } });
     await prisma.entMember.create({ data: { userId: id, bizRole, line: bizRole === "sales" ? "内贸" : null } });
   }
-  await prisma.customer.create({ data: { name: "编造甲公司", phone: "", createdAt: 现在, bizLine: "内贸", salesOwnerId: 同 } });
+  await prisma.customer.create({ data: { id: "t0728_c1", name: "编造甲公司", phone: "", createdAt: 现在, bizLine: "内贸", salesOwnerId: 同 } });
   记.决策 = []; 记.回答 = []; 记.calls = []; 记.n = 0;
   invalidateSettingsCache(); 忘掉企业版范围();
 });
@@ -57,9 +57,8 @@ const 钉 = (整段: string) => expect(整段).toMatchSnapshot();
 
 it("普通问", async () => 钉((await 问("帮我看看最近的情况")).整段));
 it("查不到", async () => 钉((await 问("编造查无是谁", 我, [{ name: "find_person", args: { name: "编造查无" } }])).整段));
-// 待接手：旧代码上这一格没生成建议卡，原因未查；修好后去掉 skip 补对照
-it.skip("要出卡", async () => {
-  const { r, 整段 } = await 问("给编造甲公司记一笔：刚通了电话", 同, [{ name: "propose_followup", args: { customer: "编造甲公司", content: "刚通了电话" } }]);
+it("要出卡", async () => {
+  const { r, 整段 } = await 问("给编造甲公司记一笔：刚通了电话", 同, [{ name: "propose_followup", args: { id: "t0728_c1", type: "电话沟通", content: "刚通了电话", reason: "人刚口述了这次沟通" } }]);
   expect(r.proposals.length).toBeGreaterThan(0);
   钉(整段);
 });
