@@ -103,8 +103,8 @@ const 全空项 = { __项: [], __待办数: 0, __到期: { 逾期: 0, 今天: 0 
 it("有定有办：句子、两组的行、抽屉标题「今天」，欢迎态没有操作钮、id 不重复；问过后件数一样", async () => {
   const { page, errors, close } = await 开(1366, 900);
   try {
-    // 定 = 删除 1 + 共享 1 + 复核 2；办 = 待分配 3 + 待补 1 + 本人 3
-    expect(await 句文(page)).toBe("今天有 4 件要你定，7 件要办");
+    // 定 = 删除 1 + 共享 1 + 复核 2；那句的办 = 待分配 3 + 待补 1 + 本人到期 2（没写时间的那条不算今天的）
+    expect(await 句文(page)).toBe("今天有 4 件要你定，6 件要办");
     await 打开(page);
     await page.locator("[data-testid=home-todo-item]").first().waitFor();
     expect(await page.locator(".home-todo-drawer .ant-drawer-title").innerText()).toBe("今天");
@@ -141,10 +141,10 @@ it("点一行：有页面的给链接；只在摘要条上的关抽屉、摊开�
   } finally { await close(); }
 });
 
-it("只有办：没有「要定的」，句子照旧写法，件数含别的要办", async () => {
+it("只有办：没有「要定的」，那句和改前逐字一样，只数本人到期的", async () => {
   const { page, errors, close } = await 开(1366, 900, [], { __数: { ...零, 待分配: { 条数: 3 } } });
   try {
-    expect(await 句文(page)).toBe("今天有 6 条待办 要处理，其中 1 条已逾期");
+    expect(await 句文(page)).toBe("今天有 2 条待办 要处理，其中 1 条已逾期");
     await 打开(page);
     expect([await 有题(page, "要定的"), await 有题(page, "要办的")]).toEqual([0, 1]);
     expect(errors).toEqual([]);
@@ -178,10 +178,10 @@ it("勾完成后钮和那句的数减少，撤销加回", async () => {
   try {
     await 打开(page);
     await page.locator("button.kit-row-done").first().click();
-    await expect.poll(() => 句文(page)).toBe("今天有 1 件要你定，2 件要办");
+    await expect.poll(() => 句文(page)).toBe("今天有 1 件要你定，1 件要办");
     await page.evaluate(() => { const w = window as unknown as { __项: unknown[] }; w.__项 = [...w.__项]; });
     await page.getByRole("button", { name: /撤\s*销/ }).click();
-    await expect.poll(() => 句文(page)).toBe("今天有 1 件要你定，3 件要办");
+    await expect.poll(() => 句文(page)).toBe("今天有 1 件要你定，2 件要办");
     expect(errors).toEqual([]);
   } finally { await close(); }
 });
