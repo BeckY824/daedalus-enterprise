@@ -13,7 +13,6 @@
  *   - 字段权限表：两列各挂自己那一行、能藏
  * 项目方案附件的传、列、删、权限在 ent-project-attachments.test.ts
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -260,13 +259,10 @@ describe("真库：改项目 / 读必填数据 / 新建项目", () => {
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).node).not.toBe(起);
   });
 
-  it("线索建项目：企业版写「起草中」和分配方式，不是企业版都留空", async () => {
+  it("线索建项目：企业版写「起草中」和分配方式", async () => {
     const 建 = (名: string) => 线索建项目(prisma, { 线索名: 名, leadId: `lead-${名}`, customerId: 客户id, ownerId: 乙.id, creatorId: 乙.id, 联系人Id: null, 分配方式: "个人自持" });
     const 企业 = await 建("QA-企业新项目");
     expect(await prisma.project.findUniqueOrThrow({ where: { id: 企业 } })).toMatchObject({ contractStatus: "起草中", assignMode: "个人自持" });
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    const 团队 = await 建("QA-团队新项目");
-    expect(await prisma.project.findUniqueOrThrow({ where: { id: 团队 } })).toMatchObject({ contractStatus: null, assignMode: null });
   });
 });
 

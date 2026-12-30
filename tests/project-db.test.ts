@@ -5,7 +5,6 @@
  * 项目公海（线索 / 商机阶段负责人放回、谁都能领、都留痕；企业版里原负责人领不回（10-26 定稿）、有持有上限，
  * 不是企业版（CRM_ENTERPRISE 不设）时 Setting 里开着也不生效、放回的人不能自己领回）；建档人谁都改不了。
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

@@ -2,7 +2,6 @@
  * 「@xxx」账号名不能当联系方式（用户 12-23，Even）：各入口同一句拦下；导入不写进去、同格手机号不丢；
  * 撤掉的那一类：老库里补过的字典项不再给选，已有的行照原样显示、不报错、退不了公海
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -146,7 +145,7 @@ describe("企业批量导入：号不丢", () => {
     expect(JSON.stringify(r.待写[0].值.whatsapp ?? "")).not.toContain("demo_lin01");
     expect(JSON.stringify(r.问题)).toContain(要手机号话);
   });
-  it("WhatsApp 列是真号的照写", () => expect(洗("WA", "whatsapp", "+447700900101").待写[0].值.whatsapp).toBeTruthy());
+  it("WhatsApp 列是真号的写进手机号", () => expect(洗("WA", "whatsapp", "+447700900101").待写[0].值.phone).toBe("+447700900101"));
 });
 it("X³ 建档：类型写成「WhatsApp账号」但值是号码的，不说成用户名", () => {
   expect(建档不收(null, "WhatsApp账号", "+447700900101")).toBe(false);

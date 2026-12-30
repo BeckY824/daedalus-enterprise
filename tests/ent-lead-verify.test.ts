@@ -8,7 +8,6 @@
  *   - 11-01：创建人是销售（sales / sales_mgr）→ 负责人初判即终判（判无效直接线索流失，不交复核、不补配额）；默认项目由市场建
  *   - 11-01：详情页显示的六个结果叫法（验证结果叫法）
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 

@@ -14,7 +14,6 @@
  *   - 11-09（M-必填-03）：「暂未确认」从默认字典删掉，只留四项，没选显示「—」；已经建好的库里那一项不由代码删（整库备份后服务器上删），删了再读不补回来
  *   - 10-31：画像加七项单选（迁移 102）：取值顺序、存取、「不填」提交存 null
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

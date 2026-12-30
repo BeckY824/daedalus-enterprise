@@ -7,7 +7,6 @@
  *   - 导出：卡了多久按之后第一次离开这个节点的节点变更算；卡超 24 小时的项目数；按节点分布
  *   - 不是企业版不记
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { 北京时刻 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -110,13 +109,6 @@ describe("改节点 被拦下记一行", () => {
     const p = await 项目();
     expect((await 改项目节点(p.id, { phase: "线索", node: "线索验证", result: null }, null, null, "首页AI")).ok).toBe(false);
     expect((await 记录()).map((x) => x.entry)).toEqual(["首页AI"]);
-  });
-
-  it("不是企业版：不记", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    const p = await 项目();
-    expect(await 记必填拦截(prisma, { userId: 乙.id, p, 种: "节点必填", 缺: ["项目级别"], 入口: "其他" })).toBe(false);
-    expect(await 记录()).toEqual([]);
   });
 });
 

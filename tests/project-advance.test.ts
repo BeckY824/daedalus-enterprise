@@ -6,7 +6,6 @@
  *   - 客户那边补了资料：客户名下停在配了节点上的项目跟着推
  *   - 不是企业版 / 没开：和原来一样
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 
@@ -181,15 +180,10 @@ describe("节点必填自动推进", () => {
     没推(await 改节点(乙, p.id, { phase: "线索", node: "线索验证" }));
   });
 
-  it("没开 / 不是企业版：和原来一样，Setting 里配着也不推、不拦", async () => {
+  it("没开：和原来一样，Setting 里配着也不推、不拦", async () => {
     await setSetting("orgRules", { ...开着({ 线索验证: ["金额"] }), 节点推进: { 开: false, 必填: { 线索验证: ["金额"] } } });
     const p = await 项目({ node: "线索验证" });
     没推(await 改项目(乙, p.id, { name: "一号项目", amount: 10 }));
-
-    invalidateSettingsCache();
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    await setSetting("orgRules", 开着({ 线索验证: ["金额"] }));
-    没推(await 改项目(乙, p.id, { name: "一号项目", amount: 11 }));
     expect(await 客户项目按必填推进(乙, 客户)).toEqual([]);
     expect(await 改节点(乙, p.id, { phase: "线索", node: "线索推进" })).toMatchObject({ ok: true });
   });

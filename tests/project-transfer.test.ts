@@ -6,7 +6,6 @@
  *   - 停用成员：项目跟着转走的客户一起整体转；企业版办离职原地不动（11-03 C4-4），离职交接「全部交给」时
  *     另把他负责、挂在别人客户上、没结局的也给接手人（D-36，10-24）
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -85,7 +84,7 @@ describe("转客户", () => {
     const 别的客户 = await prisma.customer.create({ data: { name: "别的", phone: "13800000002", salesOwnerId: 乙 } });
     const 乙别处的 = await 项目("乙别处的", 乙, 别的客户.id);
 
-    const r = await assignSalesOwner([客户], 甲);
+    const r = await assignSalesOwner([客户], 甲, null, undefined, { 说明: "测试原因" });
     if (!r.ok) throw new Error(r.error);
     expect(r.带走).toMatchObject({ 项目: 3 });
     expect(new Set(r.带过来!.项目)).toEqual(new Set([乙的.id, 乙收尾的.id, 丙的.id]));
@@ -101,7 +100,7 @@ describe("转客户", () => {
 
   it("项目公海里的不跟着转，还在公海等人领", async () => {
     const 公海里 = await prisma.project.create({ data: { name: "公海里", customerId: 客户, ownerId: 乙, creatorId: 乙, pooledAt: new Date() } });
-    const r = await assignSalesOwner([客户], 丙);
+    const r = await assignSalesOwner([客户], 丙, null, undefined, { 说明: "测试原因" });
     if (!r.ok) throw new Error(r.error);
     expect(r.带过来!.项目).toEqual([]);
     expect(await prisma.project.findUniqueOrThrow({ where: { id: 公海里.id } })).toMatchObject({ ownerId: 乙 });
@@ -112,7 +111,7 @@ describe("转客户", () => {
     const 乙的 = await 项目("乙的", 乙);
     const 丙本来的 = await 项目("丙本来的", 丙);
     const 甲的 = await 项目("甲的", 甲);
-    const r = await assignSalesOwner([客户], 丙);
+    const r = await assignSalesOwner([客户], 丙, null, undefined, { 说明: "测试原因" });
     if (!r.ok) throw new Error(r.error);
     expect(new Set(r.带过来!.项目)).toEqual(new Set([乙的.id, 甲的.id]));
     expect(await 撤销改负责人(r.原值!, 丙, r.带过来)).toMatchObject({ ok: true, updated: 1 });
@@ -132,7 +131,7 @@ describe("转客户", () => {
   it("撤销前项目已经被手动转走或放进公海：不还", async () => {
     const 乙的 = await 项目("乙的", 乙);
     const 乙的二 = await 项目("乙的二", 乙);
-    const r = await assignSalesOwner([客户], 丙);
+    const r = await assignSalesOwner([客户], 丙, null, undefined, { 说明: "测试原因" });
     if (!r.ok) throw new Error(r.error);
     await prisma.project.update({ where: { id: 乙的.id }, data: { ownerId: 甲 } });
     await prisma.project.update({ where: { id: 乙的二.id }, data: { pooledAt: new Date() } });
@@ -143,7 +142,7 @@ describe("转客户", () => {
 
   it("老撤销条没带项目这一项：照样撤，项目不动", async () => {
     const 乙的 = await 项目("乙的", 乙);
-    const r = await assignSalesOwner([客户], 丙);
+    const r = await assignSalesOwner([客户], 丙, null, undefined, { 说明: "测试原因" });
     if (!r.ok) throw new Error(r.error);
     const { 项目: _, ...老的 } = r.带过来!;
     expect(await 撤销改负责人(r.原值!, 丙, 老的)).toMatchObject({ ok: true, updated: 1 });
@@ -153,18 +152,6 @@ describe("转客户", () => {
 
 describe("停用成员", () => {
   afterEach(() => { vi.unstubAllEnvs(); });
-
-  it("项目跟着转走的客户整体转（同事负责的也转）；他挂在别人客户上的项目留着（不是企业版，原来的规矩）", async () => {
-    const 乙的 = await 项目("乙的", 乙);
-    const 丙在乙客户上的 = await 项目("丙在乙客户上的", 丙);
-    const 丙的客户 = await prisma.customer.create({ data: { name: "丙的客户", phone: "13800000003", salesOwnerId: 丙 } });
-    const 乙在丙客户上的 = await 项目("乙在丙客户上的", 乙, 丙的客户.id);
-    expect(await deactivateUser(乙, 甲)).toEqual({ ok: true });
-    expect(await 负责人(乙的.id)).toBe(甲);
-    expect(await 负责人(丙在乙客户上的.id)).toBe(甲);
-    expect(await 负责人(乙在丙客户上的.id)).toBe(乙);
-    expect(new Set((await 转让痕()).map((x) => x.projectId))).toEqual(new Set([乙的.id, 丙在乙客户上的.id]));
-  });
 
   it("企业版：办离职原地不动；全部交给时他挂在别人客户上的没结局项目也给接手人，有结局的留着；他客户上同事的项目留同事（P-转-07）", async () => {
     vi.stubEnv("CRM_ENTERPRISE", "1");
