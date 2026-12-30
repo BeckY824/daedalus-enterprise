@@ -364,13 +364,14 @@ describe("点了以后", () => {
   it("超时自动转碰上移交待审核（T-1777）：不转、不发通知；撤回后再扫一遍转走", async () => {
     const { id, customerId } = await 分来的(甲, 京(基日 + " 15:00"));
     expect(await 超时转扫一遍(京(基日 + " 15:30"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(京(基日 + " 16:00"))).toMatchObject({ 提醒: 1, 转出: 0 });
     const h = await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 甲.id, toUserId: 乙.id, byUserId: 甲.id, customerIds: JSON.stringify([customerId]), status: "待审核" } });
     const 通知数 = await prisma.entNotice.count();
-    expect(await 超时转扫一遍(京(基日 + " 16:00"))).toMatchObject({ 转出: 0, 没转成: 1 });
+    expect(await 超时转扫一遍(京(基日 + " 16:30"))).toMatchObject({ 转出: 0, 没转成: 1 });
     expect((await 项目(id)).ownerId).toBe(甲.id);
     expect(await prisma.entNotice.count()).toBe(通知数);
     await prisma.entHandover.update({ where: { id: h.id }, data: { status: "已撤回" } });
-    expect(await 超时转扫一遍(京(基日 + " 16:10"))).toMatchObject({ 转出: 1 });
+    expect(await 超时转扫一遍(京(基日 + " 16:31"))).toMatchObject({ 转出: 1 });
     expect((await 项目(id)).ownerId).not.toBe(甲.id);
   });
 
