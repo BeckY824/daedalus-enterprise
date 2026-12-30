@@ -13,5 +13,5 @@ export default function LeavingCover({ children }: { children?: ReactNode }) {
     const 到点 = setTimeout(() => set盖(false), 盖多久);
     return () => { clearTimeout(到点); 收起离开(); };
   }, [盖]);
-  return 盖 ? <div className="muted" role="status" style={{ padding: 48, textAlign: "center" }}>正在返回</div> : children;
+  return 盖 ? <div className="muted leaving-cover" role="status">正在返回</div> : children;
 }
