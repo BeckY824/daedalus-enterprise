@@ -52,7 +52,7 @@ const 当 = <T>(我: string, f: () => Promise<T>) => {
 const 归 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId;
 const 单们 = () => prisma.entHandover.findMany({ orderBy: { id: "asc" } });
 const 只一张 = async () => { const 们 = await 单们(); expect(们).toHaveLength(1); return 们[0]; };
-const 线确认 = (id: string, 到: 线) => [{ 种: "项目" as const, id, 从: "内贸" as const, 到 }];
+const 线确认 = (id: string, 到: 线) => [{ 种: "项目" as const, id, 原负责人: "n1", 原线: "内贸" as const, 新线: 到 }];
 const 发起 = (谁 = "n1", ids = ["p1"], to = "n2", 确认?: ReturnType<typeof 线确认>, 理由?: string) =>
   当(谁, 发起项目移交.bind(null, ids, to, Object.fromEntries(ids.map((i) => [i, 谁])), 确认, 理由));
 
@@ -152,10 +152,10 @@ it("审核人自己就是接手人：通过后也停在待确认", async () => {
 it("跨线的单审核时改业务线：按改后的记", async () => {
   await 发起("n1", ["p1"], "w1", 线确认("p1", "外贸"));
   const { id } = await 只一张();
-  expect(await 当("mgr", () => 审核通过交接(id, "w1", [{ 种: "项目", id: "p1", 到: "内贸" }] as never))).toMatchObject({ ok: true });
+  expect(await 当("mgr", () => 审核通过交接(id, "w1", [{ 种: "项目", id: "p1", 新线: "内贸" }]))).toMatchObject({ ok: true });
   const h = await 只一张();
   expect(h.status).toBe("待确认");
-  expect(JSON.parse(h.lineConfirm!)).toMatchObject([{ 种: "项目", id: "p1", 到: "内贸" }]);
+  expect(JSON.parse(h.lineConfirm!)).toMatchObject([{ 种: "项目", id: "p1", 新线: "内贸" }]);
 });
 
 it("驳回：负责人不变，发起人收到的话说项目不说客户", async () => {
@@ -182,7 +182,7 @@ it("到天数没审完：作废，负责人不变，通知说项目", async () =
   await 发起();
   const h = await 只一张();
   const 天 = 86_400_000;
-  await 挂起移交作废(new Date(h.createdAt.getTime() + (移交作废天数 - 2) * 天));
+  await 挂起移交作废(new Date(h.createdAt.getTime() + (移交作废天数 - 0.5) * 天)); // 先发预告
   expect((await 只一张()).status).toBe("待审核");
   await 挂起移交作废(new Date(h.createdAt.getTime() + (移交作废天数 + 1) * 天));
   expect(["待审核", "待确认"]).not.toContain((await 只一张()).status);
