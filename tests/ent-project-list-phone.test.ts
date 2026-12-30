@@ -50,7 +50,7 @@ const 建 = async (名: string, 客户主: string | null, 项目主: string, 联
   const c = await prisma.customer.create({
     data: { name: `客${名}`, phone: "", salesOwnerId: 客户主 ? 人们[客户主].id : null, ...(客户主 ? {} : { pool: { create: {} } }), ...(联系人号 ? { contacts: { create: { name: "联", phone: 联系人号, isPrimary: true } } } : {}) },
   });
-  await prisma.project.create({ data: { name: 名, customerId: c.id, ownerId: 人们[项目主].id } });
+  await prisma.project.create({ data: { name: 名, customerId: c.id, ownerId: 人们[项目主].id, creatorId: 人们[项目主].id } });
 };
 beforeAll(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
