@@ -75,6 +75,8 @@ describe("分线行走页面动作", () => {
     expect(ids).not.toContain(外接);
     expect(await 改接手人(id, 外接)).toMatchObject({ ok: false, error: expect.stringContaining("线") });
     expect(await 改接手人(id, 内二)).toMatchObject({ ok: true });
+    await prisma.entMember.update({ where: { userId: 内接 }, data: { line: null } });
+    expect(await 改接手人(id, 内接)).toMatchObject({ ok: false, error: expect.stringContaining("还没设业务线，先在设置里补上") });
   });
   it("一笔确认、另一笔没确认，不算整包交成；再发起整包两线也拒、不多建", async () => {
     const m = await 发起();

@@ -41,12 +41,14 @@ export function HandoverSplit({ p, 同线, 候选, 忙, 做, 问后果, children
   const 名 = (l: 线名) => 候选.find((u) => u.id === 给[l])?.name ?? "";
   // 没标线的客户跟「其余」那一笔走（同服务端）
   const 数 = (l: 线名) => 可交.filter((c) => (同线.行线[`c:${c.id}`] ?? 其余给) === l).length;
+  const 无标 = 可交.filter((c) => !同线.行线[`c:${c.id}`]).length;
   const 其余段 = [p.其余.线索 && `${p.其余.线索} 条线索`, p.其余.渠道 && `${p.其余.渠道} 个渠道`, p.其余.主渠道 && `${p.其余.主渠道} 个主渠道`, p.其余.待办 && `${p.其余.待办} 条挂在别人${b.customer}上的待办`].filter(Boolean).join("、");
 
   const 交 = () => void 问后果({
     题: `把「${p.name}」名下的分两条线交出`,
     后果: [
       ...两线.map((l) => ({ 标: l, 级: "警" as const, 话: `${数(l)} 位${b.customer}交给「${名(l)}」，连同进行中的商机、没做完的计划和待办` })),
+      ...(无标 ? [{ 标: "没标线", 话: `其中 ${无标} 位没标业务线，跟着给「${名(其余给)}」` }] : []),
       ...(其余段 ? [{ 标: "其余", 话: `${其余段}交给「${名(其余给)}」` }] : []),
       ...(p.项目.length ? [{ 标: "项目", 话: `${p.项目.length} 个项目按业务线跟着交` }] : []),
       ...(跳过 ? [{ 标: "跳过", 话: `${跳过} 位${b.customer}已单独在等确认，这次不算` }] : []),
@@ -77,14 +79,14 @@ export function HandoverSplit({ p, 同线, 候选, 忙, 做, 问后果, children
           </div>
         ))}
         {children}
-        <WhyOff why={堵线.length ? `${堵线.join("、")}没有能接的人：可按业务线筛另一条单独交` : 差.length > 0 && `还差${差.join("、")}接手人`}>
-          <Button type="primary" className="ho-split-go" disabled={忙 || 差.length > 0 || 堵线.length > 0} onClick={交}>{`全部交出（${可交.length} 位）`}</Button>
+        <WhyOff why={!可交.length ? `没有可交的${b.customer}：都已单独在等确认` : 堵线.length ? `${堵线.join("、")}没有能接的人：可按业务线筛另一条单独交` : 差.length > 0 && `还差${差.join("、")}接手人`}>
+          <Button type="primary" className="ho-split-go" disabled={忙 || !可交.length || 差.length > 0 || 堵线.length > 0} onClick={交}>{`全部交出（${可交.length} 位）`}</Button>
         </WhyOff>
       </div>
       {堵线.map((l) => <Typography.Text key={l} type="secondary" className="ls-ho-avg-p">{堵(l)}</Typography.Text>)}
-      {有其余 && (
+      {(有其余 || 无标 > 0) && (
         <Typography.Text type="secondary" className="ls-ho-avg-p" data-testid="ho-split-rest">
-          线索、渠道等交给：
+          {有其余 ? "线索、渠道等交给：" : `没标业务线的${b.customer}交给：`}
           <Button type="link" size="small" className="ofb-wait-btn" title="点一下换另一位" onClick={() => set其余给((l) => (l === "内贸" ? "外贸" : "内贸"))}>{其余给}接手人</Button>
         </Typography.Text>
       )}

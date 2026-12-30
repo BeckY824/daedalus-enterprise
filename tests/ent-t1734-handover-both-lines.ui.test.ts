@@ -91,6 +91,7 @@ it("确认框写明内贸几位给谁、外贸几位给谁、线索渠道给谁�
     expect(话).toContain("2 位客户交给「接手甲」");
     expect(话).toContain("3 位客户交给「接手丙」");
     expect(话).toContain("2 条线索、1 个渠道交给「接手丙」");
+    expect(话).toContain("其中 1 位没标业务线，跟着给「接手丙」");
     await 确认钮(page).click();
     await expect.poll(() => 调(page)).toEqual([["交接分线", "a", { 内贸: "x", 外贸: "z", 其余给: "外贸" }]]);
     expect(errors).toEqual([]);
@@ -239,6 +240,16 @@ it("键盘：Tab 和回车能选、能交", async () => {
     await Tab到("全部交出");
     await page.keyboard.press("Enter");
     await expect.poll(() => 调(page)).toEqual([["交接分线", "a", { 内贸: "x", 外贸: "z", 其余给: "外贸" }]]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("可交 0 位：按钮灰，气泡写原因", async () => {
+  const { page, errors } = await 开({ 线: ["内贸", "外贸"], 单条等确认: 2, 等: [{ ...等("内贸", "接手甲"), 线: undefined }, { ...等("外贸", "接手丙"), 线: undefined }] });
+  try {
+    await 两位都选(page);
+    expect(await 交钮(page).isDisabled()).toBe(true);
+    await 气泡(page, "没有可交的");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);
