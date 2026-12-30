@@ -75,7 +75,7 @@ import { 项目不在公海 } from "@/lib/project/pool-cond";
  * 没标过（三态关着、或已在离职交接待确认里）不带。原负责人 = 这一组的人，原直属上级 = 这一组的 上级
  */
 export type 交接客户 = {
-  id: string; name: string; 项目数: number; 待交接日?: string; 挂起天数?: number;
+  id: string; name: string; 项目数: number; /** 其中没结束的个数（T-1752：「全部交给」发起前写的和回执同口径） */ 在推项目数?: number; 待交接日?: string; 挂起天数?: number;
   /** 客户级别（客户页显示的那个，S / A / B / C；没填 = 没有这个字段），E-805 加在交接页项目列左边 */
   级别?: string;
   /** 客户地址的国家 / 省 / 市 / 区（没填没有这个字段），E-805 第二阶段交接页筛选用 */
@@ -307,7 +307,7 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date(), 收离
         客户: 客户们.map((c) => {
           const 标 = 标日.get(`${u.id}|${c.id}`);
           const 原 = 原接手.get(`${u.id}|${c.id}`);
-          return { id: c.id, name: 客户显名(c), ...(原 ? { 原接手: 原 } : {}), ...(级别星(c.extra?.level) ? { 级别: 级别星(c.extra?.level) } : {}), ...(c.addrCountry?.trim() ? { 国家: c.addrCountry.trim() } : {}), ...(c.addrProvince?.trim() ? { 省: c.addrProvince.trim() } : {}), ...(c.addrCity?.trim() ? { 市: c.addrCity.trim() } : {}), ...(c.addrDistrict?.trim() ? { 区: c.addrDistrict.trim() } : {}), 项目数: (客户上的项目of.get(c.id) ?? []).filter(算项目).length, ...(挂of(c.id) ? { 交接中: 挂of(c.id)! } : {}), ...天(沟通们.客户, c.id), ...(标 ? { 待交接日: 标, 挂起天数: 差天(标, 今天), 挂起工作日: 工作日数(标, 今天), 超期: 交接挂起超了(标, 今天) } : {}) };
+          return { id: c.id, name: 客户显名(c), ...(原 ? { 原接手: 原 } : {}), ...(级别星(c.extra?.level) ? { 级别: 级别星(c.extra?.level) } : {}), ...(c.addrCountry?.trim() ? { 国家: c.addrCountry.trim() } : {}), ...(c.addrProvince?.trim() ? { 省: c.addrProvince.trim() } : {}), ...(c.addrCity?.trim() ? { 市: c.addrCity.trim() } : {}), ...(c.addrDistrict?.trim() ? { 区: c.addrDistrict.trim() } : {}), 项目数: (客户上的项目of.get(c.id) ?? []).filter(算项目).length, 在推项目数: (客户上的项目of.get(c.id) ?? []).filter((p) => p.result === null && p.ownerId !== "" && 算项目(p)).length, ...(挂of(c.id) ? { 交接中: 挂of(c.id)! } : {}), ...天(沟通们.客户, c.id), ...(标 ? { 待交接日: 标, 挂起天数: 差天(标, 今天), 挂起工作日: 工作日数(标, 今天), 超期: 交接挂起超了(标, 今天) } : {}) };
         }),
         项目: 项目们.map((p) => ({ id: p.id, name: 公海名打码(p.name, !!p.customer.pool), 客户: 公海名打码(客户显名(p.customer), !!p.customer.pool), ...(项目挂of(p.id) ? { 交接中: 项目挂of(p.id)! } : {}), ...天(沟通们.项目, p.id) })),
         其余: { 线索, 渠道, 主渠道, 待办 },
@@ -616,7 +616,10 @@ export async function 发起全部交给(me: 谁, fromId: string, toId: string, 
     if (话) return { ok: false as const, error: 话 };
     const 分 = await 停用分拣(tx, fromId, "转交", true);
     if (!带项目) 分.项目 = [];
-    const 个数 = { 客户: 分.客户.length, 项目: 分.项目.length, 计划和待办: 分.计划.length + 分.待办.length, 线索: 分.线索.length, 渠道: 分.渠道.length, 主渠道: 分.主渠道.length };
+    // T-1752：项目个数只数没结束的（已结束的照样随客户过去，不写进个数）
+    let 在推 = 0;
+    for (const 段 of 分片(分.项目)) 在推 += await tx.project.count({ where: { id: { in: 段 }, result: null } });
+    const 个数 = { 客户: 分.客户.length, 项目: 在推, 计划和待办: 分.计划.length + 分.待办.length, 线索: 分.线索.length, 渠道: 分.渠道.length, 主渠道: 分.主渠道.length };
     const 段 = 离职段(个数);
     if (!段) return { ok: true as const, 交接: "", 客户: [], 项目: [], 段: "" };
     const 核 = await 发起带确认(tx, org, me.id, fromId, toId, 分.客户, { 确认, 带项目, 全部: true });

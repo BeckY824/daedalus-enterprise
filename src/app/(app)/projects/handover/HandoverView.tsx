@@ -344,9 +344,11 @@ function PersonCard({ p, 候选, 同线, 平均候选, 冷却, 项目模式, 定
     const 给 = 全部给;
     const 对象 = 筛着 ? { 全部: true as const, 筛 } : { 全部: true as const };
     const 发 = (to: string, 确认?: 线确认[]) => 做("all", () => 交接全部(p.id, to, ...((确认 ? [筛着 ? 筛 : undefined, 确认] : 筛着 ? [筛] : []) as [交接筛选?, 线确认[]?])), true);
+    // T-1752：没结束的全部项目 = 随客户走的 + 挂在别人客户上的，和回执同一个数
+    const 项目个数 = p.客户.reduce((n, c) => n + (c.在推项目数 ?? c.项目数), p.项目.length);
     const 段 = 筛着 ? `筛出的 ${筛出可交} 位${b.customer}` : [
       p.客户.length && `${p.客户.length} 位${b.customer}`,
-      p.项目.length && `${p.项目.length} 个项目`,
+      项目个数 && `${项目个数} 个项目`,
       其余,
     ].filter(Boolean).join("、");
     const 整批 = (to: string) => ({
