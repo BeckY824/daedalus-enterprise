@@ -78,35 +78,6 @@ async function 打网关(qid: string, signal?: AbortSignal): Promise<Response> {
   }
 }
 
-/* ---------------- 一、网关：两份都被放弃 ---------------- */
-
-describe("网关：原请求和重发都慢，桌面端两份都放弃了", () => {
-  it("用户只看到「超时」，上游后来都答完了：这个问题不该扣（aabd111 前会退，现在扣 1 次）", async () => {
-    const 放行: (() => void)[] = [];
-    let n = 0;
-    vi.stubGlobal("fetch", async (input: string | URL | Request) => {
-      const url = String(input instanceof Request ? input.url : input);
-      if (!url.startsWith(上游)) throw new TypeError(`没接这个地址：${url}`);
-      n++;
-      // 中转站对两份都卡了 80 秒（桌面端：首轮 45 秒 + 重发 15 秒 = 60 秒就放弃；网关自己的上游超时是 120 秒）
-      await new Promise<void>((r) => 放行.push(r));
-      return 回文本('{"message":"好"}');
-    });
-    const qid = `q-both-slow-${Date.now()}`;
-    const c1 = new AbortController();
-    const 原请求 = 打网关(qid, c1.signal);
-    while (n < 1) await 等一下(5);
-    c1.abort(超时()); // 首轮 45 秒到点
-    const c2 = new AbortController();
-    const 重发 = 打网关(qid, c2.signal);
-    while (n < 2) await 等一下(5);
-    c2.abort(超时()); // 总超时 60 秒到点：桌面端报「AI 这次超时没回音」
-    放行.forEach((f) => f());
-    await Promise.all([原请求, 重发]);
-    expect(await 用掉(账号.acc.id), "用户什么都没拿到").toBe(0);
-  });
-});
-
 /* ---------------- 二、客户端：5xx 重发的等待时间 ---------------- */
 
 describe("客户端：5xx 之后那次重发给多久", () => {

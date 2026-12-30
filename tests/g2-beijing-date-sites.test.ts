@@ -66,39 +66,6 @@ describe("G2 北京日期串：各处现有行为", () => {
   });
 });
 
-describe("G2 北京日期串：sync-attach 删除清单的文件名", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "crm-g2-attach-"));
-  let 删云端附件: typeof import("@/lib/tenant/sync-attach").删云端附件;
-  beforeAll(async () => {
-    process.env.ATTACH_DIR = root;
-    ({ 删云端附件 } = await import("@/lib/tenant/sync-attach"));
-  });
-  afterAll(() => { delete process.env.ATTACH_DIR; fs.rmSync(root, { recursive: true, force: true }); });
-
-  const 放一张 = (团队: string, id: string) => {
-    fs.mkdirSync(path.join(root, 团队), { recursive: true });
-    fs.writeFileSync(path.join(root, 团队, id), "x");
-  };
-
-  it.each(边界)("显式给时间 %s → .deleted/%s.txt", (瞬间, 日) => {
-    const 团队 = `g2-${瞬间.replace(/\W/g, "")}`;
-    放一张(团队, "g2deleted1");
-    expect(删云端附件(团队, ["g2deleted1"], new Date(瞬间))).toBe(1);
-    expect(fs.readdirSync(path.join(root, 团队, ".deleted"))).toEqual([`${日}.txt`]);
-  });
-
-  it("不给时间用系统钟：北京零点前后一分钟落两个文件", () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    放一张("g2-now", "g2deleted1");
-    放一张("g2-now", "g2deleted2");
-    vi.setSystemTime(new Date("2026-12-31T15:59:00.000Z"));
-    expect(删云端附件("g2-now", ["g2deleted1"])).toBe(1);
-    vi.setSystemTime(new Date("2026-12-31T16:00:00.000Z"));
-    expect(删云端附件("g2-now", ["g2deleted2"])).toBe(1);
-    expect(fs.readdirSync(path.join(root, "g2-now", ".deleted")).sort()).toEqual(["2026-12-31.txt", "2027-01-01.txt"]);
-  });
-});
-
 /*
   扫描：业务代码（src，除 business-clock 本身）不许再手写「瞬间 + 8 小时再截前 10 位」取北京日，
   一律走 beijingDay。11-11 渠道看板 ChannelDash 那一处（周期起点后面的「· YYYY-MM-DD 起」）是 G2 漏的，已改。

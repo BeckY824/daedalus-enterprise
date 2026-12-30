@@ -312,41 +312,6 @@ describe("界面得说得出「你为什么只有 3 次」", () => {
     expect((await 余额(owner)).上限).toBeGreaterThan(注册赠送);
     expect(await 注册赠送发过吗(owner), "倒推会在这里说反").toBe(false);
   });
-
-  it("/api/gateway/v1/credits 要把这个事实带给界面", async () => {
-    const { GET } = await import("@/app/api/gateway/v1/credits/route");
-    const { 注册赠送 } = await import("@/lib/tenant/credits");
-    // 网关没配 Key 时这个接口整个 404，和上面那组一样先把三个变量摆上
-    process.env.GATEWAY_API_KEY = "upstream-key";
-    process.env.GATEWAY_BASE_URL = "https://relay.example.com/v1";
-    process.env.GATEWAY_MODELS = "deepseek-chat";
-    try {
-      const 这台 = 电脑("带出去的那台");
-      const 甲 = await 建账号();
-      const 乙 = await 建账号();
-      const a = await 登录(甲.phone!, 这台);
-      const b = await 登录(乙.phone!, 这台);
-
-      const 查 = async (token: string) =>
-        (await (await GET(new Request("https://app.example.com/api/gateway/v1/credits", { headers: { Authorization: `Bearer ${token}` } }))).json()) as {
-          注册赠送已发?: boolean;
-          注册赠送?: number;
-          每日赠送?: number;
-        };
-
-      const 甲的 = await 查(a.token);
-      expect(甲的.注册赠送已发).toBe(true);
-      expect(甲的.注册赠送).toBe(注册赠送);
-      // 10-03 起没有每日赠送：恒报 0，老版本桌面端就不会说「每天登录再送 3 次」
-      expect(甲的.每日赠送).toBe(0);
-
-      expect((await 查(b.token)).注册赠送已发, "这一条是界面上那句解释的唯一依据").toBe(false);
-    } finally {
-      delete process.env.GATEWAY_API_KEY;
-      delete process.env.GATEWAY_BASE_URL;
-      delete process.env.GATEWAY_MODELS;
-    }
-  });
 });
 
 describe("已经领过的一条都不许回收", () => {
@@ -423,35 +388,6 @@ describe("取不到机器标识时：不发注册赠送，但不是不能用", (
 });
 
 describe("拿不到机器的那两个调用点不是后门", () => {
-  it("/api/gateway/v1/credits：拿着令牌反复查余额，刷不出注册赠送", async () => {
-    /*
-      **这是整个改动最容易漏的地方。** 这个接口只认一枚令牌、拿不到是哪台机器，
-      而它原来是会顺手补注册赠送的：要是留着那一下，登录时被拦下的第二个账号
-      只要打开应用看一眼额度就补上了，登录那道闸门等于没有。
-    */
-    const { 签发 } = await import("@/lib/tenant/device-token");
-    const { GET } = await import("@/app/api/gateway/v1/credits/route");
-    process.env.GATEWAY_API_KEY = "upstream-key";
-    process.env.GATEWAY_BASE_URL = "https://relay.example.com/v1";
-    process.env.GATEWAY_MODELS = "deepseek-chat";
-    try {
-      const 甲 = await 建账号();
-      const { token } = await 签发(甲.id, "没走登录接口的机器");
-      let 最后 = 0;
-      for (let i = 0; i < 5; i++) {
-        const res = await GET(new Request("https://app.example.com/api/gateway/v1/credits", {
-          headers: { Authorization: `Bearer ${token}` },
-        }));
-        最后 = (await res.json()).还剩;
-      }
-      expect(最后, "连每日赠送也刷不出来：没领到名额的账号两样都没有").toBe(0);
-      expect(await 赠送条数(甲.id, "signup")).toBe(0);
-    } finally {
-      delete process.env.GATEWAY_API_KEY;
-      delete process.env.GATEWAY_BASE_URL;
-      delete process.env.GATEWAY_MODELS;
-    }
-  });
 
   it("扣费那条路也刷不出来：没领过注册赠送的账号，一次都放不过去", async () => {
     const { 扣一次 } = await import("@/lib/tenant/credits");

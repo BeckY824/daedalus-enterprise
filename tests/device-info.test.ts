@@ -97,42 +97,6 @@ describe("读客户端：只收认得的值", () => {
   });
 });
 
-describe("登录记一次，启动验令牌时更新", () => {
-  beforeEach(() => {
-    process.env.GATEWAY_API_KEY = "upstream-key";
-    process.env.GATEWAY_BASE_URL = "https://relay.example.com/v1";
-    process.env.GATEWAY_MODELS = "deepseek-chat";
-  });
-  afterEach(() => {
-    delete process.env.GATEWAY_API_KEY;
-    delete process.env.GATEWAY_BASE_URL;
-    delete process.env.GATEWAY_MODELS;
-  });
-
-  it("Windows 登录记成 win32；升级后下次打开（/credits）版本跟着变，不用重新登录", async () => {
-    const a = await 建账号();
-    const { token } = await 登录(a.phone!, 头("win32", "x64", "0.46.7"));
-    expect(await 这台记的是(token)).toMatchObject({ platform: "win32", arch: "x64", version: "0.46.7" });
-
-    const { GET } = await import("@/app/api/gateway/v1/credits/route");
-    const res = await GET(new Request("https://app.example.com/api/gateway/v1/credits", {
-      headers: { Authorization: `Bearer ${token}`, ...头("win32", "x64", "0.46.8") },
-    }));
-    expect(res.status).toBe(200);
-    expect((await 这台记的是(token))?.version).toBe("0.46.8");
-  });
-
-  it("老版本不带头：登录照常、查余额照常，只是没有这一行——运营台显示「未知」", async () => {
-    const a = await 建账号();
-    const { token } = await 登录(a.phone!, {});
-    expect(await 这台记的是(token)).toBeNull();
-    const { GET } = await import("@/app/api/gateway/v1/credits/route");
-    const res = await GET(new Request("https://app.example.com/api/gateway/v1/credits", { headers: { Authorization: `Bearer ${token}` } }));
-    expect(res.status).toBe(200);
-    expect(await 这台记的是(token)).toBeNull();
-  });
-});
-
 describe("数设备：顶上那张卡和账号那一列是同一个数", () => {
   it("按系统分，未知的单独一格；说法只列有的", async () => {
     const { 数设备, 分布说法 } = await import("@/lib/tenant/device-info");

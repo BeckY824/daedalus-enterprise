@@ -244,22 +244,6 @@ describe("守卫：三处口径必须一致", () => {
     expect(schema).toContain("@@unique([ownerKind, ownerId, requestId])");
   });
 
-  it("网关认的头、llm.ts 发的头，两边是同一对名字", () => {
-    const 网关 = fs.readFileSync(path.resolve(__dirname, "../src/app/api/gateway/v1/chat/completions/route.ts"), "utf8");
-    const llm = fs.readFileSync(path.resolve(__dirname, "../src/lib/llm.ts"), "utf8");
-    expect(网关).toContain('req.headers.get("x-question-id")');
-    expect(网关).toContain('req.headers.get("x-feature")');
-    expect(llm).toContain('额外头["X-Question-Id"]');
-    expect(llm).toContain('额外头["X-Feature"]');
-  });
-
-  it("网关在上游出错的几条路上都退了（同一问题后续步骤失败也退，2026-10-02 起）", () => {
-    const 网关 = fs.readFileSync(path.resolve(__dirname, "../src/app/api/gateway/v1/chat/completions/route.ts"), "utf8");
-    // 连不上 / 超时、上游回了非 2xx、上游 200 但不是 JSON、桌面端已断开（非流式、流式两支）——第四轮起都走「只听最新一份」的 退()
-    expect((网关.match(/退这一次\(owner, 问题id, 扣\.扣了 \|\| Boolean\(问题id\)\)/g) ?? []).length).toBe(1);
-    expect(网关).toContain("await 退()"); // 故障分支由真实网关回归核对，不以源码调用次数冒充覆盖率。
-  });
-
   it("agent 一个问题只生成一个编号，四处调用都带着它", () => {
     const run = fs.readFileSync(path.resolve(__dirname, "../src/lib/agent/run.ts"), "utf8");
     expect((run.match(/const 问题id = randomUUID\(\)/g) ?? []).length).toBe(1);

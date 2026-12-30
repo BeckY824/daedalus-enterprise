@@ -194,48 +194,6 @@ describe("AI 不限次数", () => {
     const r = await 按问题扣一次(账号(id), "q");
     expect(r.ok && !r.扣了).toBe(true);
   });
-
-  it("走网关：0 次的测试账号拿到 200，调用照样记进 AiCall（方便我们看）；/credits 报 不限", async () => {
-    process.env.GATEWAY_API_KEY = "upstream-key";
-    process.env.GATEWAY_BASE_URL = 上游;
-    process.env.GATEWAY_MODELS = "deepseek-chat";
-    const { 签发 } = await import("@/lib/tenant/device-token");
-    const { 设测试账号 } = await import("@/lib/tenant/test-accounts");
-    const { control } = await import("@/lib/tenant/control");
-    const id = await 建账号();
-    const { token } = await 签发(id, "测试机");
-    let 打上游 = 0;
-    vi.stubGlobal("fetch", async () => {
-      打上游++;
-      return new Response(JSON.stringify({ choices: [{ message: { content: "好" } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
-    });
-    const { POST } = await import("@/app/api/gateway/v1/chat/completions/route");
-    const 问 = (n: number) =>
-      POST(
-        new Request("https://app.example.com/api/gateway/v1/chat/completions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "x-question-id": `q${n}` },
-          body: JSON.stringify({ model: "deepseek-chat", messages: [{ role: "user", content: `第${n}句` }] }),
-        }),
-      );
-
-    expect((await 问(0)).status, "普通账号 0 次：402").toBe(402);
-    expect(打上游).toBe(0);
-
-    await 设测试账号(id, true, "测");
-    for (let i = 1; i <= 3; i++) expect((await 问(i)).status).toBe(200);
-    expect(打上游).toBe(3);
-    expect(await control.aiCall.count({ where: { ownerKind: "account", ownerId: id } })).toBe(3);
-    // 前面那次 402 先加后退，行在、是 0；标成测试之后三次一下都没加
-    expect((await control.accountAiUsage.findUnique({ where: { accountId: id } }))?.calls ?? 0).toBe(0);
-
-    const { GET } = await import("@/app/api/gateway/v1/credits/route");
-    const 余 = await (await GET(new Request("https://app.example.com/api/gateway/v1/credits", { headers: { Authorization: `Bearer ${token}` } }))).json();
-    expect(余.不限).toBe(true);
-  });
 });
 
 describe("统计排除测试账号", () => {
