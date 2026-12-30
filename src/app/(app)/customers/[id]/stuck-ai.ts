@@ -13,15 +13,17 @@ import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/l
 import { 全称或显名 } from "@/lib/enterprise/customer-title";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
+import { 看全部 } from "@/lib/enterprise/visibility";
 import { 有规矩 } from "@/lib/house-rules";
 import { chatJSON } from "@/lib/llm";
 import { prisma } from "@/lib/prisma";
-import { 发卡点判断, 原因字典 } from "@/lib/project/blocker";
+import { 发卡点判断, 原因字典, 能写卡点 } from "@/lib/project/blocker";
 import { 卡点类型们, 影响等级们, 描述上限 } from "@/lib/project/blocker-rules";
 import { dayjs, 现在带周几 } from "@/lib/utils";
 import { 取简报材料 } from "./brief-load";
 
-type 可记项 = { 项目id: string; 项目名: string; 沟通id: string };
+/** 沟通 = 真会挂上去的那条（开头取打过码的材料）；别处 = 它不是原话那条 */
+type 可记项 = { 项目id: string; 项目名: string; 沟通id: string; 沟通: { id: string; occurredAt: string; content: string }; 别处: boolean };
 export type 卡点线索 = {
   话: string;
   原话: string;
@@ -33,8 +35,10 @@ export type 卡点线索 = {
   原因: string[];
   资源: string;
   可记: 可记项[];
-  /** 可记为空时说是哪一种：没有我能发卡点的项目 / 项目上还没有沟通 */
-  不能记?: "没项目" | "没沟通";
+  /** 原话所在的项目名；我看不到、没挂项目时不给 */
+  出处项目?: string;
+  /** 可记为空时说是哪一种。看不到的项目一律归「无可记」，不提存在；停用 = 我这个身份记不了卡点 */
+  不能记?: "没项目" | "无可记" | "不归我" | "公海" | "已结束" | "没沟通" | "停用";
 };
 type 回执 = { ok: true; 们: 卡点线索[] } | { ok: false; error: string };
 
@@ -80,10 +84,10 @@ reasons 只能从这些里选：${启用原因.join("、")}`;
 
     try {
       const raw = (await chatJSON(prompt, { timeoutMs: 120_000, feature: "brief" })) as { stuck?: unknown } | null;
-      if (!Array.isArray(raw?.stuck)) throw new Error("AI 未能生成简报内容，请重试");
+      if (!Array.isArray(raw?.stuck)) throw new Error("AI 这次没回出卡点，请重试");
       const 文 = (v: unknown) => (typeof v === "string" ? v.trim() : "");
       const 去空白 = (s: string) => s.replace(/\s+/g, "");
-      const 对上的: { 线索: Omit<卡点线索, "可记" | "不能记">; 出处: string }[] = [];
+      const 对上的: { 线索: Omit<卡点线索, "可记" | "不能记" | "出处项目">; 出处: string }[] = [];
       for (const x of raw.stuck as Record<string, unknown>[]) {
         const 原话 = 文(x?.quote);
         const f = followUps[Number(x?.record) - 1];
@@ -107,26 +111,42 @@ reasons 只能从这些里选：${启用原因.join("、")}`;
         if (对上的.length === 3) break;
       }
 
+      // 模型给了条目、原话一条都没对上：是没办成，不能说成没卡点
+      if (raw.stuck.length && !对上的.length) return { ok: false, error: "这次找到的说法和沟通原文对不上，请重试" };
+
       // 能记到哪个项目：同发布卡点的判断；出处沟通在这个项目上就用它，否则用该项目最近一条可见沟通
-      const 判 = await 发卡点判断({ id: user.id, role: user.role });
-      const 项目们 = 判 && 对上的.length
-        ? (await prisma.project.findMany({ where: { customerId }, select: { id: true, name: true, ownerId: true, pooledAt: true } })).filter(判)
-        : [];
-      const 找沟通 = async (projectId: string, id?: string) =>
-        (await prisma.followUp.findFirst({
+      const 能写 = await 能写卡点(user.id);
+      const 判 = 能写 ? await 发卡点判断({ id: user.id, role: user.role }) : null;
+      const 见 = await prisma.project.findMany({ where: 材料.口.项目({ customerId }), select: { id: true, name: true, ownerId: true, pooledAt: true, result: true } });
+      const 项目们 = 判 ? 见.filter(判) : [];
+      const 找沟通 = (projectId: string, id?: string) =>
+        prisma.followUp.findFirst({
           where: 材料.口.沟通({ ...(id ? { id } : {}), customerId, projectNode: { projectId } }, 材料.可见跟进),
           orderBy: { occurredAt: "desc" },
-          select: { id: true },
-        }))?.id;
+          select: { id: true, occurredAt: true },
+        });
       const 最近 = new Map(await Promise.all(项目们.map(async (p) => [p.id, await 找沟通(p.id)] as const)));
+      const 为何不能: () => Promise<NonNullable<卡点线索["不能记"]>> = async () => {
+        if (项目们.length) return "没沟通";
+        if (!能写) return "停用";
+        if (见.some((p) => !p.pooledAt && !p.result)) return "不归我";
+        if (见.some((p) => p.pooledAt)) return "公海";
+        if (见.length) return "已结束";
+        return (await 看全部(() => prisma.project.count({ where: { customerId } }))) ? "无可记" : "没项目";
+      };
       const 们: 卡点线索[] = [];
       for (const { 线索, 出处 } of 对上的) {
+        const 挂 = await prisma.followUpProject.findUnique({ where: { followUpId: 出处 }, select: { projectId: true } });
+        const 出处项目 = 见.find((p) => p.id === 挂?.projectId)?.name;
         const 可记: 可记项[] = [];
         for (const p of 项目们) {
-          const 沟通id = (await 找沟通(p.id, 出处)) ?? 最近.get(p.id);
-          if (沟通id) 可记.push({ 项目id: p.id, 项目名: p.name, 沟通id });
+          const f = (await 找沟通(p.id, 出处)) ?? 最近.get(p.id);
+          if (!f) continue;
+          // 只用打过码的材料里的正文；太早、不在材料里的不带正文
+          const 文字 = followUps.find((x) => x.id === f.id)?.content || "这个项目最近一条沟通";
+          可记.push({ 项目id: p.id, 项目名: p.name, 沟通id: f.id, 沟通: { id: f.id, occurredAt: f.occurredAt.toISOString(), content: 文字 }, 别处: f.id !== 出处 });
         }
-        们.push({ ...线索, 可记, ...(可记.length ? {} : { 不能记: 项目们.length ? ("没沟通" as const) : ("没项目" as const) }) });
+        们.push({ ...线索, ...(出处项目 ? { 出处项目 } : {}), 可记, ...(可记.length ? {} : { 不能记: await 为何不能() }) });
       }
       stepDone(emit, "think", "找卡点");
       await recordAiUse(user, "brief", `AI 找卡点（${b.customer}「${全称或显名(customer)}」）`, customerId);

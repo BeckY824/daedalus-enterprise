@@ -25,7 +25,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-const 一条 = (多: object = {}) => ({ 话: "价格谈不下来", 原话: "对方说太贵了", 日期: "03-04", 类型: "重度卡点", 影响: "", 原因: ["价格"], 资源: "要一份报价支持", 可记: [{ 项目id: "p1", 项目名: "项目甲", 沟通id: "f1" }], ...多 });
+const 一条 = (多: object = {}) => ({ 话: "价格谈不下来", 原话: "对方说太贵了", 日期: "03-04", 类型: "重度卡点", 影响: "", 原因: ["价格"], 资源: "要一份报价支持", 可记: [{ 项目id: "p1", 项目名: "项目甲", 沟通id: "f1", 沟通: { id: "f1", occurredAt: "2000-01-02T00:00:00.000Z", content: "聊了价格" }, 别处: false }], ...多 });
 const 成 = (们: object[]) => ({ ok: true, value: { steps: [], answer: { stuck: 们 } } });
 
 async function 开(设: Record<string, unknown>, 跑: (page: Page, 挂: () => Promise<void>) => Promise<void>) {
@@ -43,7 +43,7 @@ async function 开(设: Record<string, unknown>, 跑: (page: Page, 挂: () => Pr
   } finally { await context.close(); }
 }
 const 找 = (page: Page) => page.getByRole("button", { name: /找卡点/ }).click();
-const 记钮 = (page: Page) => page.getByRole("button", { name: "记到项目" });
+const 记钮 = (page: Page) => page.getByRole("button", { name: /记到/ });
 const 调数 = (page: Page) => page.evaluate(() => (window as unknown as { __调?: unknown[] }).__调?.length ?? 0);
 
 it("列出卡点、原话和日期；记到项目打开登记框并预填", () => 开({ __答: 成([一条()]) }, async (page) => {
@@ -62,13 +62,21 @@ it("没找到", () => 开({ __答: 成([]) }, async (page) => {
   await page.getByText("最近的沟通里没看到明显的卡点").waitFor();
 }), 30_000);
 
-for (const [不能记, 话] of [["没项目", "先建项目"], ["没沟通", "项目里还没有沟通，先记一条"]]) {
+for (const [不能记, 话] of [["没项目", "先建项目"], ["不归我", "项目不归你跟"], ["公海", "先领取再记卡点"], ["无可记", "没有你能记的项目"], ["没沟通", "项目里还没有沟通，先记一条"]]) {
   it(`不能记=${不能记}`, () => 开({ __答: 成([一条({ 可记: [], 不能记 })]) }, async (page) => {
     await 找(page);
     await page.getByText(话).waitFor();
     expect(await 记钮(page).count()).toBe(0);
   }), 30_000);
 }
+
+it("原话在别的沟通上：钮和登记框写项目名，说明来自别处", () => 开({ __答: 成([一条({ 可记: [{ 项目id: "p2", 项目名: "项目乙", 沟通id: "f2", 沟通: { id: "f2", occurredAt: "2000-01-02T00:00:00.000Z", content: "聊了交付周期" }, 别处: true }] })]) }, async (page) => {
+  await 找(page);
+  await page.getByRole("button", { name: "记到「项目乙」" }).click();
+  const 文 = await page.getByRole("dialog").innerText();
+  for (const t of ["项目乙", "聊了交付周期", "原话来自别的沟通"]) expect(文).toContain(t);
+  expect(文).not.toContain("这条沟通\n");
+}), 30_000);
 
 it("多个可记的项目：先选记到哪个", () => 开({ __答: 成([一条({ 可记: [{ 项目id: "p1", 项目名: "项目甲", 沟通id: "f1" }, { 项目id: "p2", 项目名: "项目乙", 沟通id: "f2" }] })]) }, async (page) => {
   await 找(page);

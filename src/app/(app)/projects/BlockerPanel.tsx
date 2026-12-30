@@ -99,7 +99,7 @@ export const 原因选择 = ReasonSelect;
  * 从一条沟通记录发布卡点：类型、影响、阻碍原因（多选、必填）、资源申请（11-19 去掉标题、卡在哪儿，同记沟通里的卡点）。
  * 不指给谁：发出去是「待接受」，看得到的人都能认领（11-01 定稿 B1/B3）
  */
-export function PublishBlockerModal({ followUpId, 默认, 原因们, 沟通们, 预填, onClose, on存好 }: { followUpId: string; 默认: 卡点默认; 原因们: string[]; /** 「挂在」可换到哪条沟通（项目详情给；不给就只写挂在哪、不能换） */ 沟通们?: 可挂沟通[]; /** 「找卡点」带进来的（T-1151）：人改完自己保存；键 = 草稿按哪个卡点分 */ 预填?: { 键: string; type: string; impact: string; reasons: string[]; resourceRequest: string }; onClose: () => void; /** 存好了（关框之前）：项目详情借它把「卡点」那块展开，新卡点一眼看到 */ on存好?: () => void }) {
+export function PublishBlockerModal({ followUpId, 默认, 原因们, 沟通们, 预填, onClose, on存好, 说明 }: { /** 「挂在」下面补一句（找卡点：记到哪个项目、原话是不是来自别处） */ 说明?: string; followUpId: string; 默认: 卡点默认; 原因们: string[]; /** 「挂在」可换到哪条沟通（项目详情给；不给就只写挂在哪、不能换） */ 沟通们?: 可挂沟通[]; /** 「找卡点」带进来的（T-1151）：人改完自己保存；键 = 草稿按哪个卡点分 */ 预填?: { 键: string; type: string; impact: string; reasons: string[]; resourceRequest: string }; onClose: () => void; /** 存好了（关框之前）：项目详情借它把「卡点」那块展开，新卡点一眼看到 */ on存好?: () => void }) {
   const { 跑 } = useRun();
   const [挂在, set挂在] = useState(followUpId);
   const 挂的那条 = 沟通们?.find((f) => f.id === 挂在);
@@ -159,6 +159,7 @@ export function PublishBlockerModal({ followUpId, 默认, 原因们, 沟通们, 
             <span className="pd-blk-on-v pd-blk-on-t" title={挂的那条 ? 挂的那条.content : undefined}>{挂的那条 ? 沟通短名(挂的那条) : "这条沟通"}</span>
           )}
         </div>
+        {说明 && <div className="fm-help">{说明}</div>}
         {/* 类型、影响一行，带好默认值（设置 → 卡点默认值）；每格有标签（D4 · M9-a），不靠占位字 */}
         <div className="pd-blk-row">
           <div>

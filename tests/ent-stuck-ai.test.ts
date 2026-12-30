@@ -102,7 +102,7 @@ describe("找卡点", () => {
 
   it("回的不是约定格式：ok:false，照智能总结的失败话", async () => {
     mocks.回 = { story: "经过" };
-    expect(await 找(负责, 客户)).toEqual({ ok: false, error: "AI 未能生成智能总结内容，请重试" });
+    expect(await 找(负责, 客户)).toEqual({ ok: false, error: "AI 这次没回出卡点，请重试" });
   });
 
   it("字典外的原因丢掉；不认识的类型、影响留空", async () => {
@@ -115,8 +115,10 @@ describe("找卡点", () => {
     const 们 = await 成(负责);
     const 排 = (i: number) => [...们[i].可记].sort((a, b) => a.项目名.localeCompare(b.项目名));
     const 期 = [{ 项目id: 项目甲, 项目名: "编造项目甲", 沟通id: 甲沟通 }, { 项目id: 项目乙, 项目名: "编造项目乙", 沟通id: 乙沟通 }].sort((a, b) => a.项目名.localeCompare(b.项目名));
-    expect(排(0)).toEqual(期);
-    expect(排(1)).toEqual(期);
+    expect(排(0)).toMatchObject(期);
+    expect(排(1)).toMatchObject(期);
+    expect(们[0].出处项目).toBe("编造项目甲");
+    expect(排(0).map((x) => x.别处)).toEqual(期.map((x) => x.项目id !== 项目甲));
   });
 
   it("名下没有能写的项目：可记为空", async () => {
@@ -124,7 +126,7 @@ describe("找卡点", () => {
     const 们 = await 成(市管);
     expect(们).toHaveLength(1);
     expect(们[0].可记).toEqual([]);
-    expect(们[0].不能记).toBe("没项目");
+    expect(们[0].不能记).toBe("无可记");
     expect(市管沟通).toBeTruthy();
   });
 
@@ -136,6 +138,24 @@ describe("找卡点", () => {
     const 们 = await 成(负责, id);
     expect(们).toHaveLength(1);
     expect(们[0]).toMatchObject({ 可记: [], 不能记: "没沟通" });
+  });
+
+  it("模型给了条目、原话全对不上：失败可重试", async () => {
+    mocks.回 = { stuck: [条("这句话谁也没说过"), 条("另一句也没人说过"), 条("第三句同样没有")] };
+    expect(await 找(负责, 客户)).toEqual({ ok: false, error: "这次找到的说法和沟通原文对不上，请重试" });
+  });
+
+  it("客户的项目都在公海：说在公海；客户真没项目：说没项目", async () => {
+    const 造 = async (name: string) => {
+      const id = (await prisma.customer.create({ data: { name, phone: "", salesOwnerId: 负责.id } })).id;
+      await 造沟通(id, 负责.id, "对方说预算要等董事会批，暂时定不下来，下个月再联系", 1);
+      return id;
+    };
+    const 海 = await 造("编造公海客户甲");
+    await prisma.project.create({ data: { name: "编造公海项目二", customerId: 海, ownerId: 负责.id, creatorId: 下.id, phase: "商机", node: "方案报价", pooledAt: new Date(固定基准), updatedAt: new Date(固定基准) } });
+    mocks.回 = { stuck: [条("预算要等董事会批")] };
+    expect((await 成(负责, 海))[0]).toMatchObject({ 可记: [], 不能记: "公海" });
+    expect((await 成(负责, await 造("编造无项目客户")))[0]).toMatchObject({ 可记: [], 不能记: "没项目" });
   });
 
   it("不是企业版：拒；企业版项目模式锁定开着，库里存了关也照常", async () => {
