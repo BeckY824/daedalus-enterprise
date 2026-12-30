@@ -20,7 +20,7 @@ beforeAll(async () => {
       const 们=[人('boss','老板',['director','sales'],g?true:undefined),人('u1','销售甲',['sales'],g?false:undefined),人('u2','销售乙',['sales'],g?true:undefined),人('u3','渠道丁',['channel_ops','sales'],g?false:undefined)];
       if(多数据){们.push({...人('u4','走了的丙',['sales'],g?false:undefined),active:false},人('u5','欧阳慕容诸葛司马上官',['director','sales','channel_ops'],g?true:undefined));}
       createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><div className="set-body" style={{width:宽,boxSizing:'border-box'}}>
-        <MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin 用邮箱登录={false} 企业版 下属可停用={[]}/>
+        <MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin 企业版 下属可停用={[]}/>
       </div></App></ConfigProvider>);
     };`);
   browser = await chromium.launch();

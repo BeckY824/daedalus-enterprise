@@ -18,7 +18,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import MembersTab from '@/app/(app)/settings/MembersTab';
     const 人={id:'boss',name:'老板',email:'boss',title:'',role:'SALES',active:true,customerCount:0,oppCount:0,项目阶段:{},业务角色:['director'],系统管理员:{on:true,有线:false},followCount:0};
-    window.__render=({isAdmin,title,email})=>createRoot(document.getElementById('root')).render(<App><MembersTab users={[{...人,title:title??'',email:email??人.email}]} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin={isAdmin} 用邮箱登录={false} 企业版 /></App>);`);
+    window.__render=({isAdmin,title,email})=>createRoot(document.getElementById('root')).render(<App><MembersTab users={[{...人,title:title??'',email:email??人.email}]} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin={isAdmin} 企业版 /></App>);`);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });

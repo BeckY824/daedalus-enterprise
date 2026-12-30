@@ -116,40 +116,8 @@ describe("成功类撤销条有关闭键（点了＝立即提交、不撤销）"
   });
 });
 
-describe("FeedbackReplyToast 在顶部、排在撤销条下面", () => {
-  it("样式：贴顶、无边框、柔影、关闭键 32；同时出现不叠", async () => {
-    const page = await open(1366, 768);
-    await page.evaluate(() => (window as unknown as W).__弹());
-    await page.locator(".undo-bar").waitFor();
-    await page.evaluate(() => {
-      document.body.insertAdjacentHTML("beforeend", '<div class="fbt" role="status"><span class="fbt-ic"></span><div class="fbt-t"><b>我们回复了你的反馈</b><span>好的</span></div><button class="fbt-go">查看</button><button class="fbt-x" aria-label="关闭提示">x</button></div>');
-    });
-    await page.waitForTimeout(500);
-    const 撤 = (await page.locator(".undo-bar").boundingBox())!;
-    const 提 = (await page.locator(".fbt").boundingBox())!;
-    expect(提.y).toBeGreaterThanOrEqual(撤.y + 撤.height - 1);
-    expect(提.y + 提.height).toBeLessThan(768 / 2);
-    const 样 = await page.locator(".fbt").evaluate((el) => { const c = getComputedStyle(el); return { border: c.borderTopWidth, shadow: c.boxShadow, pos: c.position }; });
-    expect(样.border).toBe("0px");
-    expect(样.shadow).not.toBe("none");
-    expect(样.pos).toBe("fixed");
-    expect((await page.locator(".fbt-x").boundingBox())!.width).toBeGreaterThanOrEqual(32);
-    await page.close();
-  });
-  it("单独出现时贴顶（--fb-top），手机避开顶栏", async () => {
-    for (const [宽, 高, 最小] of [[1366, 768, 8], [390, 844, 48]] as const) {
-      const page = await open(宽, 高);
-      await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<div class="fbt"><div class="fbt-t"><b>x</b></div></div>'));
-      await page.waitForTimeout(500);
-      const 框 = (await page.locator(".fbt").boundingBox())!;
-      expect(框.y).toBeGreaterThanOrEqual(最小);
-      expect(框.y).toBeLessThanOrEqual(最小 + 40);
-      expect(框.x).toBeGreaterThanOrEqual(0);
-      expect(框.x + 框.width).toBeLessThanOrEqual(宽);
-      await page.close();
-    }
-  });
-  it("源码：toast 不再有 fbt-room 底部让位；手机键盘上移用 visualViewport，桌面不动", () => {
+describe("底部不再给浮层让位", () => {
+  it("源码：不再有 fbt-room 底部让位；手机键盘上移用 visualViewport，桌面不动", () => {
     const css = 读全局样式();
     expect(css).not.toMatch(/fbt-room/);
     expect(css).toMatch(/\.ai-fab \{[^}]*var\(--kb-lift, 0px\)/);

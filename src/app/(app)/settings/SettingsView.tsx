@@ -122,7 +122,6 @@ export default function SettingsView({
   aiUsage, 我的AI用量 = null,
   用量明细,
   机器,
-  用邮箱登录 = false,
   接收设置 = null,
   接收档 = null,
   不渲染项,
@@ -169,7 +168,6 @@ export default function SettingsView({
    */
   机器: 机器[] | null;
   /** 托管版：成员的登录标识是邮箱，不是用户名。见 MembersTab 表单里那段注释 */
-  用邮箱登录?: boolean;
   /** 接收设置·本人开关（E-1141）：null = 这个人没有这一栏（团队版、不接收线索的身份） */
   接收设置?: { 接收: boolean; 周末假日接收: boolean; 管理员暂停: boolean } | null;
   /** 按人停表总开关开着才有（T-0423）：付费 = 接收日历等付费项开着；今天 = 北京日 */
@@ -256,7 +254,7 @@ export default function SettingsView({
      * 于是销售想改自己的名字得去求管理员。
      */
     { key: "profile", label: "个人资料", children: <ProfileTab me={{ name: me.name, title: me.title, email: me.email }} 接收设置={接收设置} 接收档={接收档} AI用量={我的AI用量} /> },
-    { key: "members", label: "成员与部门", children: <><MembersTab users={users} me={me} isAdmin={isAdmin && !只读} 用邮箱登录={用邮箱登录} 企业版={企业版} 部门={组织架构?.部门} 组织={组织架构 ?? undefined} 成员部门={组织架构 ? Object.fromEntries(组织架构.成员.map((m) => [m.id, m.deptId ?? null])) : undefined} />{组织架构 && <OrgTab value={组织架构} 段="members" />}</> },
+    { key: "members", label: "成员与部门", children: <><MembersTab users={users} me={me} isAdmin={isAdmin && !只读} 企业版={企业版} 部门={组织架构?.部门} 组织={组织架构 ?? undefined} 成员部门={组织架构 ? Object.fromEntries(组织架构.成员.map((m) => [m.id, m.deptId ?? null])) : undefined} />{组织架构 && <OrgTab value={组织架构} 段="members" />}</> },
     { key: "password", label: "登录与密码", children: <PasswordTab 机器={机器} /> },
     // 快捷键并进外观（2-21）
     { key: "appearance", label: "外观与快捷键", children: <><AppearanceTab /><KeymapTab /></> },

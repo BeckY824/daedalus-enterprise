@@ -127,7 +127,6 @@
  "src/app/(app)/settings/seg/org-shared.tsx",
  "src/app/(app)/settings/use-count-confirm.tsx",
  "src/packs/coach/ui/skill-score/ScoreEditor.tsx",
- "src/app/forgot/ForgotForm.tsx",
  "src/app/login/DemoLogin.tsx",
  "src/app/login/LoginForm.tsx",
  "src/components/CustomerSearchSelect.tsx",

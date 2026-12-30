@@ -21,7 +21,7 @@ export async function 登录之后(res: Extract<LoginResult, { ok: true }>, 报�
    * 但登录是会话状态的变更点，此处硬跳转是有意的。
    */
   // 去处：点通知没登录被弹过来的（已在 login/page.tsx 校验过），登录完回那一页；没有就进首页
-  window.location.assign(res.选工作区 ? "/workspaces" : 去处 ?? "/dashboard");
+  window.location.assign(去处 ?? "/dashboard");
 
   // 跳转没能真正离开本页时的兜底提示（页面一旦卸载，这个定时器随之消失）
   setTimeout(() => 报错("登录成功但页面未能跳转，请刷新重试；若反复出现请联系管理员"), 跳转超时毫秒);

@@ -194,7 +194,7 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
         <section className="member-drawer-sec wmod kit-mod" aria-label="账号">
           <h4>账号</h4>
           <Form form={账号.form} layout={手机 ? "vertical" : "horizontal"} labelCol={手机 ? undefined : { flex: "96px" }} wrapperCol={手机 ? undefined : { flex: "1 1 0" }} labelAlign="left" labelWrap colon={false} component="div">
-            <栅><MemberFields editing={行} 账号={账号} 用邮箱登录={环境.用邮箱登录} 按业务角色={环境.按业务角色} span={24} /></栅>
+            <栅><MemberFields editing={行} 账号={账号} 按业务角色={环境.按业务角色} span={24} /></栅>
           </Form>
           <MemberFeishu editing={行} 就地={就地} />
           <MemberTenure editing={行} isAdmin 就地={就地} />

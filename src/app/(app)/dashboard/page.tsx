@@ -151,7 +151,7 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
     const 学员数 = await 客户总数();
     if (学员数 === 0 && (await 数线索(只用项目)) === 0) {
       // StartCard 自带那句「欢迎使用 <产品名>」，这里不再叠一个页头
-      return <StartCard 自己服务器 去导入={await 去导入(user)} 只看挡话={await 只看挡(user)} 企业版={有规矩("首页和外壳")} 能新建={!新建拦(user, await 权限组织())} 产品名={标题产品名() ?? undefined} />;
+      return <StartCard 去导入={await 去导入(user)} 只看挡话={await 只看挡(user)} 企业版={有规矩("首页和外壳")} 能新建={!新建拦(user, await 权限组织())} 产品名={标题产品名() ?? undefined} />;
     }
     // 老的数据看板（Board / DashboardView）10-28 删了：企业版只用项目，没配 AI 的首页一律是这一屏
     // 「去设置里配 AI」那个按钮：能改后台设置的人才摆（企业版 = 总管理，11-01 只认业务角色）
@@ -183,7 +183,6 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
         suggestions={企 && 有业务角色(user, await 权限组织(), "channel_ops") ? 渠运示例 : (企 ? 是管理层(user, await 权限组织()) : user.role === "ADMIN") ? 管理员示例 : 业务员示例}
         context=""
         models={models}
-        自己服务器
         去导入={await 去导入(user)} 只看挡话={await 只看挡(user)}
         企业版
         能新建={!新建拦(user, await 权限组织())}
@@ -303,7 +302,6 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
       context={parts.join("，") + "。"}
       models={models}
       /* 一条业务数据都没有：首页换成一张「开始」卡，不摆信号也不摆指标 */
-      自己服务器
       去导入={await 去导入(user)} 只看挡话={await 只看挡(user)}
       企业版={有规矩("首页和外壳")}
       能新建={!新建拦(user, await 权限组织())}
