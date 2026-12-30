@@ -233,7 +233,7 @@ function Card({
   });
   const setState = (s: "idle" | "saving" | "done" | "denied") => {
     set状态(s);
-    if (s === "denied") { 忽略时?.(); if (proposal.留样 && proposal.卡号) void 记AI卡忽略(proposal.卡号); }
+    if (s === "denied") { 忽略时?.(); if (proposal.留样 && proposal.卡号) void 记AI卡忽略(proposal.卡号).catch(() => {}); }
     if (s === "done" || s === "denied") 稿.存好了();
     if (记号 && (s === "done" || s === "denied")) 记下建议结果(记号, s);
     if (记号) 记下写入中(记号, s === "saving");

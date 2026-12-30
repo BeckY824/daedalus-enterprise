@@ -10,7 +10,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 全进程上下文 } from "@/lib/process-als";
 import { 记确认 } from "./ai-card-trace";
 
-type 卡记号 = { 用户id: string; key: string; 摘要: string; /** 原话段号（T-1431） */ 段号?: string; /** 确认时交来的整张卡：出卡留底用（T-1672） */ 交?: object; /** 确认选项，出卡留底取其中几项 */ 附?: { 初稿?: unknown } };
+type 卡记号 = { 用户id: string; key: string; 摘要: string; /** 原话段号（T-1431） */ 段号?: string; /** 确认时交来的整张卡：出卡留底用（T-1672） */ 交?: object; /** 确认选项，出卡留底取其中几项 */ 附?: { 初稿?: unknown; 来源?: unknown } };
 export const 卡写记号 = 全进程上下文<卡记号>("AI卡记号");
 /** 带卡记号 写之前在同一事务里先跑的核对，抛错就不写（plan-same-time.ts 用） */
 export const 写前核 = 全进程上下文<(tx: Prisma.TransactionClient) => Promise<void>>("AI卡写前核");

@@ -78,7 +78,7 @@ export async function 记原卡(我: { id: string; 视图由?: unknown }, 卡们
 }
 
 /** 确认写成时调（有事务的传事务）。按 userId 认卡；没原卡、别人的卡号、已经记过确认，都跳过 */
-export async function 记确认(库: 留底库, userId: string, 卡号: string, 交: object, 附?: { 初稿?: unknown }): Promise<void> {
+export async function 记确认(库: 留底库, userId: string, 卡号: string, 交: object, 附?: { 初稿?: unknown; 来源?: unknown }): Promise<void> {
   if (!新功能开着(出卡留底功能键)) return;
   try {
     const 行 = await 库.entAiCardTrace.findUnique({ where: { userId_cardNo: { userId, cardNo: 卡号 } }, select: { card: true, result: true } });
@@ -88,7 +88,7 @@ export async function 记确认(库: 留底库, userId: string, 卡号: string, 
     const 底 = 原.kind === "add_lead" ? { ...原, ...收初稿(附?.初稿) } : 原;
     await 库.entAiCardTrace.updateMany({
       where: { userId, cardNo: 卡号, result: { not: "确认" } },
-      data: { result: "确认", changed: 落串(逐格比(化卡(底), 化卡(交 as 格们))), systemFilled: 落串(逐格比(化卡(原), 化卡(底))), decidedAt: new Date() },
+      data: { result: "确认", confirmMode: 附?.来源 === "粘贴直写" ? "自动" : "人点", changed: 落串(逐格比(化卡(底), 化卡(交 as 格们))), systemFilled: 落串(逐格比(化卡(原), 化卡(底))), decidedAt: new Date() },
     });
   } catch (e) {
     记错("记确认", e);

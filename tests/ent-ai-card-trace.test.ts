@@ -157,4 +157,19 @@ describe("麦麦出卡留底", () => {
       expect((await 行())!.systemFilled).toContain("业务线");
     }
   });
+
+  it("确认方式：人点的记人点，粘贴直写自动确认的记自动；开关关着带了确认选项也一行不写", async () => {
+    for (const [附, 方式] of [[undefined, "人点"], [{ 来源: "粘贴直写" }, "自动"]] as const) {
+      await resetDb();
+      const c = 新卡();
+      await 记原卡(我, [c]);
+      await 记确认(prisma, 我.id, c.卡号, c, 附);
+      expect((await 行())?.confirmMode).toBe(方式);
+    }
+    await resetDb();
+    开.v = false;
+    const r = { ok: true } as const;
+    expect(await 按卡号认(线索卡() as never, 我 as never, { 卡号: "card-1", 来源: "粘贴直写", 初稿 }, async () => r)).toBe(r);
+    expect(await prisma.entAiCardTrace.count()).toBe(0);
+  });
 });
