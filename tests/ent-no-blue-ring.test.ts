@@ -138,7 +138,6 @@ describe("T-0901 可点的东西不画蓝框", () => {
       "src/app/(app)/coach-preview/CoachPreviewView.tsx": [1, ":root:root .cp-input:focus"],
       "src/app/(app)/dashboard/ChatHead.tsx": [1, ":root:root .cli-head-in"],
       "src/app/(app)/dashboard/ConversationList.tsx": [1, ":root:root .chat-row-edit"],
-      "src/app/(app)/settings/ReceiveCalendar.tsx": [2, ":root:root :is(.rs-pick, .rs-save, .receive-leave) input:focus"],
       "src/app/(app)/settings/SettingsView.tsx": [1, ".set-search:focus"],
       "src/components/AskBox.tsx": [1, ".cli-input:has(textarea:focus)"],
       "src/components/CommandBar.tsx": [1, ".cmdk-in input"],

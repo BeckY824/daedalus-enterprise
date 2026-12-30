@@ -203,7 +203,7 @@ describe("批量转让", () => {
     invalidateSettingsCache();
     expect(await 以(上级, () => 取批量接手置灰([]))).toEqual({ 暂停话们: {}, 待退回异议人: {} });
   });
-  it("接手人是别的业务线：和单个转让同一句话", async () => {
+  it("接手人是别的业务线、没选业务线：单个和批量都不转，各说各的", async () => {
     const 丁 = await 造人("ding@x", "销售丁", "SALES", "sales", 上级.id);
     await 设线(乙, "内贸");
     await 设线(丁, "外贸");
@@ -211,7 +211,7 @@ describe("批量转让", () => {
     const id = await 项目(乙.id, c, "跨线");
     const 单 = await 以(上级, () => 编辑项目(id, { ownerId: 丁.id }));
     expect(单).toMatchObject({ ok: false, error: expect.stringContaining("业务线") });
-    expect(await 以(上级, () => 批转([id], 丁.id))).toEqual({ ok: true, 转了: 0, 没成: [{ 原因: (单 as { error: string }).error, 个数: 1 }] });
+    expect(await 以(上级, () => 批转([id], 丁.id))).toEqual({ ok: true, 转了: 0, 没成: [{ 原因: "跨业务线的要先确认业务线，这个没有转", 个数: 1 }] });
   });
   it("接手人没设业务角色：拒，和单个转让同一句话（有角色没设线 = 两边都做，能接，T-1755）", async () => {
     await raw.entMember.delete({ where: { userId: 丙.id } });
