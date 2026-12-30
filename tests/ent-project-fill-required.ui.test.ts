@@ -653,11 +653,28 @@ describe("完成节点框：一窗填完", () => {
     await 备货行.locator(".stock-where", { hasText: 话 }).waitFor();
     expect(await 备货行.innerText()).toContain("生产中");
     expect(await 备货行.getByRole("combobox").count()).toBe(0);
+    // 这一格他改不了：不叫他去选
+    expect(await 备货行.innerText()).not.toContain("才算填上");
     await page.getByRole("textbox", { name: "物流单号" }).fill("SF100");
     // 备货这一项没到「已备货」，节点完不成；别的照样先存，备货状态不跟着交
     expect(await 主按钮(page).isDisabled()).toBe(true);
     await page.getByRole("button", { name: "先保存已填的" }).click();
     await expect.poll(() => 窗口变量(page, "__存")).toEqual([["项目", { trackingNo: "SF100" }]]);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
+  it("带回旧草稿、草稿里选过「已备货」、现在只看（T-1756）：丢掉草稿里的备货，主按钮灰着", async () => {
+    const 货 = { 备货状态: "生产中", 备货选项: 备货下拉项, 物流状态: { 值: null, 选项: ["待发货"] }, 物流单号: null };
+    const { page, errors } = await 开({ 还差: ["已备货"], p: { id: "p旧稿", 备货物流: 货 } });
+    await 选(page, "已备货", "已备货");
+    expect(await 主按钮(page).isDisabled()).toBe(false);
+    await page.evaluate((a) => (window as unknown as W).__开(a), { 还差: ["已备货"], p: { id: "p旧稿", 备货物流: { ...货, 备货只看: { 话: "编造的指路话" } } } });
+    const 备货行 = page.locator('[data-required="已备货"]');
+    await 备货行.locator(".stock-where").waitFor();
+    await expect.poll(() => 主按钮(page).isDisabled()).toBe(true);
+    expect(await 备货行.innerText()).toContain("生产中");
+    expect(await page.getByRole("button", { name: "先保存已填的" }).count()).toBe(0);
     expect(errors).toEqual([]);
     await page.close();
   }, 60_000);

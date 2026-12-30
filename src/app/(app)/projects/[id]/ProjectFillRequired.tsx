@@ -106,6 +106,8 @@ export function 定位到附件格(项: string): boolean {
   return true;
 }
 
+const 是备货格 = (k: string) => k === "备货状态" || k === "已备货";
+
 /**
  * 「完成节点」框（M-节点-05/09，11-03 一窗填完）：还差的必填直接摆输入，控件和页面上编辑这一项时一样；
  * 点一个按钮存齐并推进。存的逻辑在 lib/project/required-fill.ts，校验、权限都在原来的 action 里
@@ -151,7 +153,9 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     if (x) 报清约.current?.(`已推进到 ${x.到}；${清掉约话(x.约)}`);
   };
   useEffect(() => () => 说清约(), []); // eslint-disable-line react-hooks/exhaustive-deps -- 只在框没了时说一次，读的都是 ref
-  const [草稿, set草稿] = useState<草稿们>(() => 读草稿() ?? {});
+  const [原稿, set草稿] = useState<草稿们>(() => 读草稿() ?? {});
+  // 备货状态现在只看的：以前留下的草稿里有它也不认（内存里的、本机带回的都算），免得主按钮亮着、点了被拒又清不掉（T-1756）
+  const 草稿: 草稿们 = p.备货物流?.备货只看 ? Object.fromEntries(Object.entries(原稿).filter(([k]) => !是备货格(k))) : 原稿;
   const [已存, set已存] = useState<string[]>([]);
   const [失败, set失败] = useState<Partial<Record<string, string>>>({});
   const [话, set话] = useState<string | null>(null);
@@ -440,7 +444,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
             const 类 = 归类(k, 环);
             const 存上了 = 已存.includes(k);
             const 项 = k as 必填项;
-            const 问题 = 类.类 === "填" && !存上了 && !草稿是空的(项, 值(项)) ? 草稿问题(项, 值(项), 环) : null;
+            const 问题 = 类.类 === "填" && !存上了 && !(是备货格(项) && p.备货物流?.备货只看) && !草稿是空的(项, 值(项)) ? 草稿问题(项, 值(项), 环) : null;
             const 现值话 = 类.类 === "填" && !存上了 ? 现值不算的话(项, p) : null;
             return (
               <li key={k} data-required={k} tabIndex={-1} style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
