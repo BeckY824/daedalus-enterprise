@@ -9,7 +9,6 @@ import { 登录之后 } from "./after-login";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { PixelLogo } from "@/components/Logo";
 import AuthSide from "./AuthSide";
-import {记找回邮箱,useLoginEmail} from "@/lib/auth-email-prefill";
 import { useLoginClearsListMemory } from "@/lib/local-pref";
 import { 飞书登录地址 } from "@/lib/safe-next";
 
@@ -57,7 +56,7 @@ export default function LoginForm({
   // 到了登录页就是换人 / 没人了：上一个人列表记的勾选、筛选、地址清掉（#381）
   useLoginClearsListMemory();
   const 账号名 = "用户名";
-  const [账号, set账号] = useLoginEmail(false);
+  const [账号, set账号] = useState("");
   const [密码, set密码] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(初始错误 ?? null);
@@ -221,7 +220,7 @@ export default function LoginForm({
             )}
             {!只飞书 && 可找回密码 && (
               <p className="auth-alt">
-                <Link href="/forgot" onClick={()=>记找回邮箱(账号)}>忘记密码？</Link>
+                <Link href="/forgot">忘记密码？</Link>
               </p>
             )}
           </div>
