@@ -38,17 +38,16 @@ export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, �
   const 改过 = useRef(false);
   const [问后果, 后果框] = useConsequence();
 
-  const 刷 = async () => {
-    try {
-      const r = await 列打法();
-      if (!r.ok) return 设读错(r.error);
-      设行们(r.打法);
-      设读错("");
-    } catch {
-      设读错("没读出来，请重试");
-    }
-  };
-  useEffect(() => { void 刷(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const 刷 = () =>
+    列打法().then(
+      (r) => {
+        if (!r.ok) return 设读错(r.error);
+        设行们(r.打法);
+        设读错("");
+      },
+      () => 设读错("没读出来，请重试"),
+    );
+  useEffect(() => { void 刷(); }, []);
 
   /** 一次只发一个；不管成没成都重读列表（别人可能刚改过） */
   const 做 = async (f: () => Promise<果>, 成功话: string): Promise<果> => {
@@ -117,13 +116,15 @@ export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, �
   const 教练们 = new Map(行们.filter((x) => x.层 === "教练" && x.生效版 !== null && x.作者id).map((x) => [x.作者id!, x.作者 ?? "教练"]));
   const 写一条 = 能写 ? <Button type="primary" onClick={() => 打开(null, true)}>写一条</Button> : null;
 
-  const 详情 = (x: 条) => {
+  let 详情: React.ReactNode = null;
+  if (这条) {
+    const x = 这条;
     const v = 看版(x);
     const 是我的 = x.层 === "行业" ? 能写行业 : 能写教练 && x.作者id === 我;
     const 审过的 = v.审于 && v.状态 === "生效过" ? v : x.版本.find((b) => b.第几版 === x.生效版);
     const 可退到 = x.版本.filter((b) => b.状态 === "生效过" && b.第几版 !== x.生效版);
     const 格 = (名: string, 值: React.ReactNode) => <div className="pb-field"><b>{名}</b><div className="pb-text">{值 || "没写"}</div></div>;
-    return (
+    详情 = (
       <div data-testid="pb-detail">
         <p className="pb-meta">{出处(x)}{x.业务线 ? ` · ${x.业务线}` : ""} · 第 {v.第几版} 版 · {状态们(x).join("、")}</p>
         {v.状态 === "没通过" && v.退回意见 && <SchemeBar kind="warn" label="退回原因">{v.退回意见}</SchemeBar>}
@@ -157,16 +158,11 @@ export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, �
         )}
       </div>
     );
-  };
+  }
 
-  const 表单 = () => {
-    const v = 这条 && 看版(这条);
-    const 可选层: 表值["层"][] = 这条 ? [这条.层] : [...(能写教练 ? ["教练" as const] : []), ...(能写行业 ? ["行业" as const] : [])];
-    return (
-      <PlaybookForm key={开!.id ?? "新"} 草稿键={`打法:${开!.id ?? "新"}`} 锁={!!这条 && 这条.生效版 !== null} 可选层={可选层} 存={存} on改过={(b) => { 改过.current = b; }}
-        起始={{ 层: 可选层[0], 标题: 这条?.标题 ?? "", 业务线: (这条?.业务线 ?? null) as 表值["业务线"], 信号: 这条?.信号 ?? "", 怎么判断: v?.怎么判断 ?? "", 怎么说: v?.怎么说 ?? "", 不许说: v?.不许说 ?? "" }} />
-    );
-  };
+  const 旧版 = 这条 && 看版(这条);
+  const 可选层: 表值["层"][] = 这条 ? [这条.层] : [...(能写教练 ? ["教练" as const] : []), ...(能写行业 ? ["行业" as const] : [])];
+  const 起始: 表值 = { 层: 可选层[0], 标题: 这条?.标题 ?? "", 业务线: (这条?.业务线 ?? null) as 表值["业务线"], 信号: 这条?.信号 ?? "", 怎么判断: 旧版?.怎么判断 ?? "", 怎么说: 旧版?.怎么说 ?? "", 不许说: 旧版?.不许说 ?? "" };
 
   return (
     <div data-testid="pb-tab" className="pb-block wmod">
@@ -191,7 +187,7 @@ export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, �
         </button>
       ))}
       <Drawer open={!!开 && (开.id === null || !!这条)} onClose={关} size="min(560px, 100vw)" rootClassName="pb-drawer" destroyOnHidden title={开?.id === null ? "写一条打法" : 这条?.标题}>
-        {开 && (开.改 && 能写 ? 表单() : 这条 ? 详情(这条) : null)}
+        {开?.改 && 能写 ? <PlaybookForm key={开.id ?? "新"} 草稿键={`打法:${开.id ?? "新"}`} 锁={!!这条 && 这条.生效版 !== null} 可选层={可选层} 起始={起始} 存={存} on改过={(b) => { 改过.current = b; }} /> : 详情}
       </Drawer>
     </div>
   );
