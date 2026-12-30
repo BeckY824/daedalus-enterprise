@@ -44,7 +44,7 @@ const 详情桩: Plugin = { name: "customer-modules", setup(b) { 时间线动作
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/(^|\/)InlineField$/, "export default function Inline(p){return <div className='rec-field' data-field={p.field}>{p.label}: {p.value}</div>}");
-  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>\"/customers/x\";");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷??0)+1},push(u){window.__push=u}});export const usePathname=()=>\"/customers/x\";");
   stub(/^next\/link$/, "export default function L(p){return <a {...p}/>}");
   stub(/(^|\/)(TaskForm|PlanForm|ContactForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|NewProjectEntry|ResearchRun|ResearchPerson|EntResearchCard)$/, "export default function Empty(){return null}");
   // 联系人组头和行经 ContactLinks 摆（D3 · 方案 A 的「⋯」在它里面）：桩照样把头和行摆出来，只是不给菜单
@@ -55,7 +55,7 @@ const 详情桩: Plugin = { name: "customer-modules", setup(b) { 时间线动作
   stub(/^\.\/link-actions$/, "export const 关联客户=async()=>({ok:true}),改关联说明=关联客户,取消关联=关联客户;");
   stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({});export const ContactRemoveInline=()=>null;");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
-  stub(/(^|\/)pool-actions$/, "export const 放进公海=async(ids,因)=>{window.__放因=因;return{ok:false}},领取=async()=>({ok:false}),撤销公海=领取,退回原因选项=async()=>[];");
+  stub(/(^|\/)pool-actions$/, "export const 放进公海=async(ids,因)=>{window.__放因=因;return window.__放回??{ok:false}},领取=async()=>({ok:false}),撤销公海=领取,退回原因选项=async()=>[];");
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});"));
   stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});"));
@@ -85,8 +85,9 @@ beforeAll(async () => {
   `, 列表桩);
   详情包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import Record from '@/app/(app)/customers/[id]/RecordView';import {原因手写Provider} from '@/components/ReasonWriteGate';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    import Record from '@/app/(app)/customers/[id]/RecordView';import {记来处} from '@/lib/record-from';import {原因手写Provider} from '@/components/ReasonWriteGate';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const root=createRoot(document.getElementById('root'));
+    window.__记来处=记来处;
     const 长='某某超长贸易进出口有限公司'.repeat(6);
     const users=[{id:'qa',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'小张',email:'s2',role:'SALES',active:true}];
     const 项目们=[{id:'p1',name:'项目一',phase:'进行中',node:'报价',result:null,pooledAt:null,amount:0,currency:'CNY'}];
@@ -225,6 +226,35 @@ it.each([[true, "列表批量"], [false, "列表批量"], [true, "客户详情"]
       await 格.fill("对方今年没有预算了，明年再说"); // 编造
       await 键.click();
       await expect.poll(() => page.evaluate(() => (window as unknown as { __放因?: string }).__放因 ?? null)).toBe("对方今年没有预算了，明年再说");
+    }
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+const 来处 = "/projects?page=2&phase=x";
+const 放了 = { ok: true, updated: 1, unchanged: 0, 没权限: 0, 放了: ["a"] };
+it.each([
+  ["从项目列表第 2 页带筛选进来：回那张列表", 来处, 放了, 来处, ""],
+  ["直接打开详情：回默认列表", "", 放了, "/customers", ""],
+  ["超过当日额度挂了审批：留在详情、写明在等审批", 来处, { ok: true, updated: 0, unchanged: 0, 没权限: 0, 放了: [], 待审批: 1, 待审批归: "测试主管" }, null, "审批"],
+  ["退回失败：留在详情、写原因", 来处, { ok: false, error: "测试：这次没退成" }, null, "测试：这次没退成"],
+] as const)("T-1757 详情点「退回公海」%s", async (_名, 来, 回, 去, 话) => {
+  const { page, errors } = await 开(详情包, { 能放: true }, 1280, ".rec-head");
+  try {
+    await page.evaluate(([来, 回]) => {
+      const w = window as unknown as { __放回: unknown; __记来处: (p: string, 前: unknown, 沿用: boolean) => void };
+      w.__放回 = 回;
+      history.replaceState(null, "", "/customers/a");
+      if (来) w.__记来处("/customers/a", { path: (来 as string).split("?")[0], href: 来 }, false);
+    }, [来, 回] as const);
+    await page.getByRole("button", { name: /更多操作/ }).first().click();
+    await page.getByRole("menuitem", { name: /退回公海/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /退回公海/ }).click();
+    const 跳 = () => page.evaluate(() => (window as unknown as { __push?: string }).__push ?? null);
+    if (去) await expect.poll(跳).toBe(去);
+    else {
+      await expect.poll(() => page.locator("body").innerText()).toContain(话);
+      expect(await 跳()).toBe(null);
     }
     expect(errors).toEqual([]);
   } finally { await page.close(); }
