@@ -104,7 +104,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
   const 只看 = 人.只看;
   const 范围 = 只看 ?? 人.谁;
   // 我 = 「我的 / 团队」快捷分段用（只是下拉的快捷键，范围还是 看板的人 定）
-  const 选人 = 人.选项 ? { 选项: 人.选项, 当前: 只看 ?? "", 我: user.id } : undefined;
+  const 选人 = 人.选项 ? { 选项: 人.选项, 当前: 只看 ?? "", 我: user.id, 选: 人.选, 团队: 人.团队, 业务线: 人.业务线 } : undefined;
   const 页签 = 读页签(sp.tab, sp.view);
 
   if (页签 === "todo" && sp.f === "overdue-follow") {

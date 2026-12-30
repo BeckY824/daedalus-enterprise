@@ -103,7 +103,7 @@ it("390：右端收成「看谁」钮，点开底部面板里有我的 / 团队�
   await 卡点.page.close();
 });
 
-it("390：选了长名字的人，四个页签都还在（「数据」没折进「⋯」）、「看谁」钮压在约 30vw；面板里选了人就收起", async () => {
+it("390：选了长名字的人，四个页签都还在（「数据」没折进「⋯」）、「看谁」钮压在约 30vw；面板里勾人不收起、点我的 / 团队收起", async () => {
   const { page, errors } = await 打开("todo", 390, "u3");
   const 钮 = page.locator(".data-shell-who-btn");
   expect(await 钮.innerText()).toContain("Alexandria");
@@ -118,13 +118,18 @@ it("390：选了长名字的人，四个页签都还在（「数据」没折进�
     expect(t.x + t.width).toBeLessThanOrEqual(390);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  // 面板里选人：选了就收起
+  // 面板里勾人（多选，T-1765）：勾了不收起
   await 钮.click();
   const 面板 = page.locator(".data-shell-who-sheet");
   const 开着 = () => 面板.first().isVisible().catch(() => false);
   await expect.poll(开着).toBe(true);
   await 面板.getByRole("combobox", { name: "看谁的" }).click();
-  await page.locator(".ant-select-item-option").filter({ hasText: "某某超长名字" }).click();
+  const 项 = page.getByRole("option", { name: "某某超长名字" });
+  await 项.click();
+  await expect.poll(() => 项.getAttribute("aria-selected")).toBe("true");
+  expect(await 开着()).toBe(true);
+  await page.keyboard.press("Escape");
+  await 面板.getByText("团队", { exact: true }).click();
   await expect.poll(开着).toBe(false);
   // 我的 / 团队 也一样
   await 钮.click();
