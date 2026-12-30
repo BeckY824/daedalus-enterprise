@@ -61,8 +61,8 @@ const 桩: Plugin = { name: "t0882", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1},push(){}});");
   stub(/^\.\.\/actions$/, "const f=async()=>({ok:true});export const 填项目结算=f,确认项目结算=async(...a)=>{(window.__确认||=[]).push(a);return window.__确认回??{ok:true}},撤销项目结算确认=f,改项目已开票金额=f,补填项目底价=f;export const 项目沟通须知=async()=>({ok:false});");
-  stub(/^\.\.\/commission-actions$/, "export const 存项目底价=async()=>({ok:true});");
-  stub(/^\.\/ProjectInvoiceCard$/, "export const 已开票只读格=()=>null;");
+  stub(/^\.\.\/commission-actions$|^@\/app\/\(app\)\/projects\/commission-actions$/, "export const 存项目底价=async()=>({ok:true});");
+  stub(/^\.\/ProjectInvoiceCard$|^@\/app\/\(app\)\/projects\/\[id\]\/ProjectInvoiceCard$/, "export const 已开票只读格=()=>null;");
   stub(/^\.\/ProjectFillRequired$/, "export const 定位到模块=()=>{};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
