@@ -587,7 +587,11 @@ export async function 发起交一个项目(me: 谁, fromId: string, projectId: 
 export async function 随走项目数(fromId: string, 批: readonly { 接手人: string; 客户: readonly string[] }[], 留 = 0): Promise<number> {
   const 带项目 = await 项目模式();
   let 数 = 0;
-  for (const x of 批) 数 += (await 看全部(() => 整批范围(prisma, x.客户, 带项目, fromId, x.接手人))).项目.length;
+  try {
+    for (const x of 批) 数 += (await 看全部(() => 整批范围(prisma, x.客户, 带项目, fromId, x.接手人))).项目.length;
+  } catch {
+    return 0; // 交接已经写进库：查不到就不写个数，记录和通知照发
+  }
   return Math.max(0, 数 - 留);
 }
 
@@ -602,7 +606,7 @@ export async function 发起全部交给(me: 谁, fromId: string, toId: string, 
     const r = await 发起平均交给(me, fromId, [toId], [], 筛, undefined, { 确认, 带项目 });
     if (!r.ok) return r;
     const 客户 = r.发起.flatMap((x) => x.客户);
-    const 项目 = (await 看全部(() => 整批范围(prisma, 客户, 带项目, fromId, toId))).项目; // 随客户走的项目，回执写个数
+    const 项目 = (await 看全部(() => 整批范围(prisma, 客户, 带项目, fromId, toId)).catch(() => ({ 项目: [] as string[] }))).项目; // 随客户走的项目，回执写个数；查不到就不写，不影响交接
     return { ok: true as const, 交接: r.发起[0]?.交接 ?? "", 客户, 项目, 段: `筛出的 ${客户.length} 位客户${项目.length ? `、${项目.length} 个项目` : ""}`, ...(r.留别线 ? { 留别线: r.留别线 } : {}) };
   }
   const org = await 权限组织();
