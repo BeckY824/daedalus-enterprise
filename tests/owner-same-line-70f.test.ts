@@ -123,8 +123,9 @@ describe("2 筛选名单加「业务线」（交接平均 / 交接全部）", ()
     const h = await prisma.entHandover.findFirst({ where: { fromUserId: 离职.id } });
     expect(JSON.parse(h!.customerIds)).toEqual([w]);
   });
-  it("业务线 = 未标：只交判不出线的（暂不分配）", async () => {
-    const 未 = await 客户(离职.id, "暂不分配");
+  it("业务线 = 未标：只交判不出线的（暂不分配、没地址、离职人没设线；T-1733 起有地址或离职人有线就判得出）", async () => {
+    await prisma.entMember.update({ where: { userId: 离职.id }, data: { line: null } });
+    const 未 = await 客户(离职.id, "暂不分配", "", "");
     await 客户(离职.id, "内贸");
     const r = await 以(系统, () => 交接全部(离职.id, 内甲.id, { 业务线: "未标" } as never));
     expect(r).toMatchObject({ ok: true });
