@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
-import { Button, Typography } from "antd";
+import { Button, Tooltip, Typography } from "antd";
 import FilterSelect from "@/components/FilterSelect";
 import { WhyOff } from "@/components/SchemeC";
 import type { useConsequence } from "@/components/ConsequenceDialog";
@@ -92,7 +92,9 @@ export function HandoverSplit({ p, 同线, 候选, 忙, 做, 问后果, children
       {(有其余 || 无标 > 0) && (
         <Typography.Text type="secondary" className="ls-ho-avg-p" data-testid="ho-split-rest">
           {有其余 ? "线索、渠道等交给：" : `没标业务线的${b.customer}交给：`}
-          <Button type="link" size="small" className="ofb-wait-btn" title="点一下换另一位" onClick={() => set其余给((l) => (l === "内贸" ? "外贸" : "内贸"))}>{其余给}接手人</Button>
+          <Tooltip title="点一下换另一位">
+            <Button type="link" size="small" className="ofb-wait-btn" onClick={() => set其余给((l) => (l === "内贸" ? "外贸" : "内贸"))}>{其余给}接手人</Button>
+          </Tooltip>
         </Typography.Text>
       )}
     </div>

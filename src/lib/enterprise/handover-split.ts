@@ -92,7 +92,7 @@ export async function 发起分线交给(me: 谁, fromId: string, 参: { 内贸:
   const 设置 = await 读冷却设置();
   const 带项目 = (await getBusiness()).projectMode === true;
   const 离职线 = (await prisma.entMember.findUnique({ where: { userId: fromId }, select: { line: true } }))?.line;
-  const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [参.内贸, 参.外贸] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 名 = new Map((await 分段查([参.内贸, 参.外贸], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   let 旧: 了结掉的[] = [];
   const 结 = await 看全部(() => 查完再写(async (tx): Promise<分线结果> => {
     const 行们 = await tx.entHandover.findMany({ where: { kind: "离职", fromUserId: fromId, status: 待确认 }, select: { way: true, toUserId: true, counts: true, customerIds: true, projectIds: true } });
@@ -108,10 +108,7 @@ export async function 发起分线交给(me: 谁, fromId: string, 参: { 内贸:
     const 待办行 = (await 分段查(分.待办, (段) => tx.task.findMany({ where: { id: { in: 段 } }, select: { id: true, customerId: true } }))).filter((x) => !x.customerId || !盖客.has(x.customerId));
     const 计划行们 = (await 分段查(分.计划, (段) => tx.followPlan.findMany({ where: { id: { in: 段 } }, select: { id: true, customerId: true, projectId: true, afterSaleProjectId: true } })))
       .filter((x) => !x.customerId || !盖客.has(x.customerId));
-    const 客户们 = await 分段查(分.客户.filter((id) => !盖客.has(id)), (段) => tx.customer.findMany({
-      where: { id: { in: 段 } },
-      select: 判线字段,
-    }));
+    const 客户们 = await 分段查(分.客户.filter((id) => !盖客.has(id)), (段) => tx.customer.findMany({ where: { id: { in: 段 } }, select: 判线字段 }));
     const 客线 = new Map(客户们.map((c) => [c.id, 交接的线(客户交接行(c), 离职线, org)]));
     const 数 = { 内贸: 0, 外贸: 0 };
     for (const l of 客线.values()) if (l) 数[l]++;

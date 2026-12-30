@@ -27,8 +27,12 @@ const 刷新 = () => {
   for (const p of ["/projects/handover", "/projects", "/customers", "/leads", "/channels", "/settings"]) revalidatePath(p);
 };
 
-async function 先挡(fromId: string, toId: string, 对象?: 交接对象) {
+const 查移交开着 = () => {
   if (!有规矩("移交")) throw new Error("FORBIDDEN");
+};
+
+async function 先挡(fromId: string, toId: string, 对象?: 交接对象) {
+  查移交开着();
   const me = await requireUser();
   const 话 = await 交接挡(me, fromId, toId, 对象);
   if (话 === "FORBIDDEN") throw new Error("FORBIDDEN");
@@ -89,7 +93,7 @@ export async function 交接全部(fromId: string, toId: string, 筛选?: 交接
  * 冷却、接手人的线按每一笔实际内容在 发起分线交给 事务里判
  */
 export async function 交接分线(fromId: string, 接手: { 内贸: string; 外贸: string; 其余给?: "内贸" | "外贸" }): Promise<结果 & { 跳过?: number; 跨线项目?: number }> {
-  if (!有规矩("移交")) throw new Error("FORBIDDEN");
+  查移交开着();
   const 内贸 = typeof 接手?.内贸 === "string" ? 接手.内贸 : "";
   const 外贸 = typeof 接手?.外贸 === "string" ? 接手.外贸 : "";
   const 甲 = await 先挡(fromId, 内贸, { 平均: true }); // 先认人、先挡没资格的，再校验参数
@@ -121,7 +125,7 @@ export async function 交接分线(fromId: string, 接手: { 内贸: string; 外
  * 只有 1 位接手人 = 全部交给。排除 = 页面上已经单独选了接手人的客户 id，不参与平均；筛选 = 国家 / 省 / 市 / 区 / 级别条件（只传条件、服务端自己重算名单），筛了只平均筛出的
  */
 export async function 交接平均(fromId: string, toIds: string[], 排除: string[] = [], 筛选?: 交接筛选): Promise<结果 & { 分?: { 接手人: string; 客户数: number }[] }> {
-  if (!有规矩("移交")) throw new Error("FORBIDDEN");
+  查移交开着();
   await 先挡(fromId, Array.isArray(toIds) && typeof toIds[0] === "string" ? toIds[0] : "", { 平均: true }); // 先认人、先挡没资格的，再校验参数（权限表：未登录 401、非交接人 403）
   if (!Array.isArray(toIds) || !toIds.length || toIds.some((x) => typeof x !== "string" || !x)) return { ok: false, error: "先选接手人" };
   const 们 = [...new Set(toIds)];

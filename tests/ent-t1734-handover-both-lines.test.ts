@@ -60,6 +60,7 @@ const 确认 = async (to: string) => 确认离职交接({ id: to, role: "SALES" 
 const 待确认数 = () => prisma.entHandover.count({ where: { status: "待确认" } });
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(1_949_767_200_000);
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   invalidateSettingsCache();
@@ -70,7 +71,7 @@ beforeEach(async () => {
   外接 = await 建人("to-out", "sales", "外贸", true, 老板);
   旁人 = await 建人("other", "sales", "外贸", true, 老板);
 });
-afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 describe("确认分线行", () => {
   it("甲确认、乙没确认只搬甲那条线；乙再确认，其余全过去、名下清空", async () => {
