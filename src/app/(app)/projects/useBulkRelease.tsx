@@ -1,7 +1,7 @@
 "use client";
 
 import { App, Button } from "antd";
-import { InboxOutlined } from "@ant-design/icons";
+import { InboxOutlined } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { 问后果 } from "@/components/dialog-host";
 import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
