@@ -3013,8 +3013,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     onClose();
   };
   // T-1643：沟通内容框里粘进聊天，问一句；点了才整理。原文没整理出来就留在框里
-  const 看别人 = useViewAs(), [问聊天, set问聊天] = useState(false), 内容现值 = useRef(content);
-  内容现值.current = content;
+  const 看别人 = useViewAs(), [问聊天, set问聊天] = useState(false);
   const AI解析 = async (框里?: string) => {
     if (!p.customer || AI已用完) return;
     const 话 = 框里 ?? 原话;
@@ -3040,7 +3039,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     if (填.type && 填.type !== "OTHER") { setType(填.type); setMethod(null); 人改过方式.current = true; }
     // 从内容框整理的：原话挪进 AI 录入那一框留着；等的时候人又改了内容就不盖
     if (框里 !== undefined) { set原话(框里); set问聊天(false); }
-    if (填.content && (框里 === undefined || 内容现值.current === 框里)) setContent(填.content);
+    if (填.content) setContent((旧) => (框里 === undefined || 旧 === 框里 ? 填.content! : 旧));
     if (填.occurredAt) setOccurredAt(填.occurredAt);
     if (填.下一步) set下一步文字((旧) => (框里 !== undefined && 旧.trim() ? 旧 : 填.下一步!));
     if (填.下一步时间 && (框里 === undefined || !下一步文字.trim())) set下一步时间(补默认钟点(填.下一步时间));
