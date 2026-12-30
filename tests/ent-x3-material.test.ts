@@ -24,6 +24,9 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { resetDb } from "./reset";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
+import { 规则 } from "@/lib/enterprise/rules";
+import type { 页面范围 } from "@/lib/agent/intents";
 
 const 现在 = new Date(1_700_013_600_000);
 const 零点后 = new Date(1_699_977_900_000); // UTC 16:05 = 北京次日 00:05
@@ -46,10 +49,10 @@ beforeEach(async () => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); invalidateSettingsCache(); 忘掉企业版范围(); });
 afterAll(() => prisma.$disconnect());
 
-async function 问(question: string, 谁 = 我, calls: typeof 记.calls = []) {
+async function 问(question: string, 谁 = 我, calls: typeof 记.calls = [], 页面范围?: 页面范围) {
   记.calls = [...calls]; 记.决策 = []; 记.回答 = [];
   const { runAgent } = await import("@/lib/agent/run");
-  const r = await 以谁的身份(谁, () => runAgent({ question, 原话: question, user: { id: 谁, name: `名${谁}` }, b }));
+  const r = await 以谁的身份(谁, () => runAgent({ question, 原话: question, user: { id: 谁, name: `名${谁}` }, b, 页面范围 }));
   const 末 = 记.回答[0];
   return { r, 整段: `【系统】\n${记.决策[0][0]}\n【提问】\n${记.决策[0][1]}\n【组织回答】\n${末[末.length - 1]}` };
 }
@@ -68,6 +71,21 @@ it("看不到金额的人问钱", async () => {
   钉((await 问("本月成交金额是多少")).整段);
 });
 it("教练问别人的客户", async () => 钉((await 问("编造甲公司现在什么情况", 教)).整段));
+it("范围注：收窄中的教练，系统提示里带「仅限你负责范围内」那一条", async () => {
+  await setSetting(规则.按组织看客户.key, true);
+  await setSetting(教练范围开关key, true);
+  await setSetting(教练范围名单key, { [教]: [同] });
+  invalidateSettingsCache(); 忘掉企业版范围();
+  const { 整段 } = await 问("一共有多少客户", 教);
+  expect(整段).toContain("这位用户只能看到他负责范围内的人的数据");
+  钉(整段);
+});
+it("页面筛选注：客户页带筛选、还有一样没带上", async () => {
+  const { 整段 } = await 问("这一页有几条", 我, [], { 表: "客户", 工具: "search_customers", 参数: "{}", 名字: [], 筛选: { q: "编造" }, 未带上: true });
+  expect(整段).toContain("当前客户页的筛选已在");
+  expect(整段).toContain("客户页上还有一样筛选没带给你");
+  钉(整段);
+});
 it("跨北京零点：几号按北京算", async () => {
   vi.setSystemTime(零点后);
   const { 整段 } = await 问("帮我看看最近的情况");
