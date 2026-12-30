@@ -63,20 +63,17 @@ type 在推 = 金额尺行 & { name: string; phase: string; node: string; bizLin
 /** 每个项目只取两条节点记录的时间：进当前节点最近那次、进成交推进最近那次。在库里聚合，不带回全部日志 */
 async function 读进节点时间(在推们: 在推[]): Promise<(id: string, 节点: string) => Date | undefined> {
   const 表 = new Map<string, Date>();
-  // 一段里同一个编号最多出现两回，段开小一点
-  const 行们 = await 分段查(在推们, (段) => {
-    const 按节点 = new Map<string, string[]>();
-    const 要 = (节点: string, id: string) => 按节点.set(节点, [...(按节点.get(节点) ?? []), id]);
-    for (const p of 段) {
-      要(p.node, p.id);
-      if (p.phase === "商机" && p.node !== 报价节点[0] && 报价节点.includes(p.node)) 要(报价节点[0], p.id);
-    }
-    return prisma.projectNodeLog.groupBy({
-      by: ["projectId", "toNode"],
-      where: { kind: "node", OR: [...按节点].map(([toNode, ids]) => ({ toNode, projectId: { in: ids } })) },
-      _max: { at: true },
-    });
-  }, { 每段: 400 });
+  const 按节点 = new Map<string, string[]>();
+  const 要 = (节点: string, id: string) => 按节点.set(节点, [...(按节点.get(节点) ?? []), id]);
+  for (const p of 在推们) {
+    要(p.node, p.id);
+    if (p.phase === "商机" && p.node !== 报价节点[0] && 报价节点.includes(p.node)) 要(报价节点[0], p.id);
+  }
+  // 节点就几个，一个节点查一轮：条数不随项目数涨（过一段的上限才多一条）
+  const 行们: { projectId: string; toNode: string | null; _max: { at: Date | null } }[] = [];
+  for (const [toNode, ids] of 按节点) {
+    行们.push(...await 分段查(ids, (段) => prisma.projectNodeLog.groupBy({ by: ["projectId", "toNode"], where: { kind: "node", toNode, projectId: { in: 段 } }, _max: { at: true } })));
+  }
   for (const r of 行们) if (r._max.at) 表.set(`${r.projectId}\n${r.toNode}`, r._max.at);
   return (id, 节点) => 表.get(`${id}\n${节点}`);
 }

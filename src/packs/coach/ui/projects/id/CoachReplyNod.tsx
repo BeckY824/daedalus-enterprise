@@ -6,6 +6,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input } from "antd";
+import { useViewAs } from "@/components/ViewAsContext";
 import { fmtDateTime } from "@/lib/utils";
 import { 回复上限, 断句, type 句 } from "@/packs/coach/lib/coach-topic";
 import type { 主题回复给界面 } from "@/packs/coach/lib/coach-topic-db";
@@ -46,6 +47,7 @@ function 改过的正文(body: string, 改句: 主题回复给界面["改句"]) 
 
 export function CoachReply({ r }: { r: 主题回复给界面 }) {
   const router = useRouter();
+  const 看别人 = useViewAs();
   const [改, set改] = useState<{ 选: number | null; 值: string } | null>(null);
   const [忙, set忙] = useState(false);
   const [错, set错] = useState<string | null>(null);
@@ -96,7 +98,7 @@ export function CoachReply({ r }: { r: 主题回复给界面 }) {
       {改 && 选 === null && <div className="cth-meta">点要改的那一句</div>}
       {另列.map((e) => <div key={e.句} className="cth-reply-body cth-edit-line">{改后画(e)}</div>)}
       {r.认可.length > 0 && <div className="cth-meta" data-testid="coach-reply-nods">✓ {r.认可.map((n) => n.name).join("、")} 认可</div>}
-      {r.能点评 && (
+      {r.能点评 && !看别人 && (
         <div className="cth-nod-acts">
           <Button size="small" type="text" className="cth-nod-btn" aria-pressed={r.我认可了} disabled={忙} onClick={() => void 跑(() => (r.我认可了 ? 撤回认可动作 : 认可回复动作)(r.id))}>{r.我认可了 ? "已认可" : "认可"}</Button>
           <Button size="small" type="text" className="cth-nod-btn" aria-expanded={!!改} disabled={忙} onClick={开改}>改一句</Button>

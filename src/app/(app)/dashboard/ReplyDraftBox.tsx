@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Input, Switch } from "antd";
+import { useViewAs } from "@/components/ViewAsContext";
 import { 复制文字 } from "@/lib/clipboard";
 import { 取回复建议状态, 设回复建议, 记复制回复 } from "./reply-actions";
 
@@ -28,6 +29,7 @@ export default function ReplyDraftBox({ 聊天 }: { 聊天: string }) {
   const [要求, set要求] = useState("");
   const [复制了, set复制了] = useState<"成" | "败" | null>(null);
   const 停 = useRef<AbortController | null>(null);
+  const 看别人 = useViewAs();
   const 文 = 聊天.trim();
 
   useEffect(() => {
@@ -55,12 +57,12 @@ export default function ReplyDraftBox({ 聊天 }: { 聊天: string }) {
 
   // 贴进来自动拟一次：停手 0.8 秒才发，免得边打字边扣次数
   useEffect(() => {
-    if (!态?.可用 || !态.开着 || !文 || 拟过 !== null) return;
+    if (看别人 || !态?.可用 || !态.开着 || !文 || 拟过 !== null) return;
     const t = setTimeout(() => void 拟(文), 800);
     return () => clearTimeout(t);
-  }, [态, 文, 拟过, 拟]);
+  }, [看别人, 态, 文, 拟过, 拟]);
 
-  if (!态?.可用) return null;
+  if (看别人 || !态?.可用) return null;
   const 换开关 = async (开: boolean) => {
     set态({ 可用: true, 开着: 开 });
     if (!开) { 停.current?.abort(); set忙(false); set出(null); set拟过(null); }

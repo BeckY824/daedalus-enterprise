@@ -308,3 +308,5 @@ html:root:root[data-mode="dark"] .cli-frame .cli-input:has(textarea:focus) { bor
 .reply-draft-t { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .reply-draft-a { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s3) 0 var(--s2); }
 .reply-draft-a .ant-input { flex: 1 1 160px; min-width: 0; }
+.pasted-chat-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; font-size: var(--dt-aux, 12px); }
+.pasted-chat-ask-t { flex: 1; min-width: 0; }

@@ -210,3 +210,22 @@ describe("看得到金额：批量版和逐个版同一个答案", () => {
     }
   }, 120_000);
 });
+
+describe("进节点时间按节点分开读", () => {
+  it("当前节点和报价节点各取各的最近一次", async () => {
+    const 我 = await 造人("fenjiedian", "sales");
+    const 订 = { customerId: 客户, ownerId: 我.id, creatorId: 我.id, currency: "CNY" };
+    for (let i = 0; i < 5; i++) await prisma.project.create({ data: { ...订, name: `分节点订单${i}`, phase: "订单", node: "生产备货", amount: 2000 + i } });
+    const 造 = (name: string, node: string, 记录: [string, number][]) => prisma.project.create({ data: {
+      ...订, name, node, phase: "商机", createdAt: 前(90),
+      logs: { create: 记录.map(([toNode, d]) => ({ userId: 我.id, kind: "node", toPhase: "商机", toNode, at: 前(d) })) },
+    } });
+    const 甲 = await 造("甲", "签订合同", [["成交推进", 40], ["成交推进", 30], ["签订合同", 20], ["签订合同", 8]]);
+    const 乙 = await 造("乙", "成交推进", [["成交推进", 35], ["成交推进", 22]]);
+    const 报价 = (await 读(我, { 关: ["换思路"], 看过: {} })).料.报价;
+    expect(new Map(报价.map((x) => [x.id, x.报价于]))).toEqual(new Map([[甲.id, 前(30)], [乙.id, 前(22)]]));
+    const 跟进 = (await 读(我, { 关: ["报价"], 看过: {} })).料.跟进;
+    expect(new Map(跟进.map((x) => [x.id, x.节点停自]))).toEqual(new Map([[甲.id, 前(8)], [乙.id, 前(22)]]));
+  }, 120_000);
+});
+
