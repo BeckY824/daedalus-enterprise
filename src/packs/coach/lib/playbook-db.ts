@@ -243,7 +243,8 @@ export async function 查层(问: { id: string } | { versionId: string }): Promi
 export async function 列(谁: { id: string; 能写行业: boolean; 能写教练: boolean; 能审: boolean }) {
   const 条们 = await prisma.entPlaybook.findMany({ where: { deletedAt: null }, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 取打法上限 });
   const 版们 = await prisma.entPlaybookVersion.findMany({ where: { playbookId: { in: 条们.map((x) => x.id) } }, orderBy: { no: "desc" } });
-  const 名表 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(条们.flatMap((x) => (x.authorId ? [x.authorId] : [])))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 人ids = [...条们.flatMap((x) => (x.authorId ? [x.authorId] : [])), ...版们.flatMap((v) => (v.reviewerId ? [v.reviewerId] : []))];
+  const 名表 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(人ids)] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   return 条们.flatMap((x) => {
     const 是我的 = x.layer === "行业" ? 谁.能写行业 : 谁.能写教练 && x.authorId === 谁.id;
     const 版本 = 版们.filter((v) => v.playbookId === x.id && (是我的 || v.no === x.liveVersion || (谁.能审 && (v.status === "待审" || v.status === "生效过"))));
@@ -253,6 +254,8 @@ export async function 列(谁: { id: string; 能写行业: boolean; 能写教练
       作者id: x.authorId, 作者: x.authorId ? (名表.get(x.authorId) ?? null) : null, 生效版: x.liveVersion,
       版本: 版本.map((v) => ({
         id: v.id, 第几版: v.no, 状态: v.status, 怎么判断: v.judge, 怎么说: v.say, 不许说: v.avoid,
+        审人: v.reviewerId ? (名表.get(v.reviewerId) ?? null) : null, 审于: v.reviewedAt,
+        自己写的: x.authorId === 谁.id || v.editorId === 谁.id,
         ...(是我的 || 谁.能审 ? { 送审于: v.submittedAt, 退回意见: v.rejectNote } : {}),
       })),
     }];

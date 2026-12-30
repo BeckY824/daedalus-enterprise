@@ -29,7 +29,7 @@ import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";
 import { 打法写 } from "@/lib/team-scope";
 import { 备打法 } from "@/lib/agent/playbook-prompt";
 import { agent端口 } from "@/packs/agent-ports";
-import { 把关人键, 能审打法 } from "@/packs/coach/lib/playbook-gate";
+import { 把关人键, 能审打法, 能看打法页, 读我跟的教练 } from "@/packs/coach/lib/playbook-gate";
 import * as 动作 from "@/packs/coach/ui/playbook-actions";
 
 type 人 = { id: string; role: string; name: string };
@@ -137,7 +137,7 @@ describe("打法动作：谁能写、谁能审", () => {
     expect((await 版(r.versionId)).status).toBe("草稿");
   });
   it("打法写 里写别的表照样拦", async () => {
-    await expect(作为("coach", () => 打法写(() => prisma.customer.create({ data: { name: "测试客户甲", phone: "13700000000" } })))).rejects.toThrow();
+    await expect(作为("coach", () => 打法写(() => prisma.customer.create({ data: { name: "测试客户甲", phone: "13700000000", salesOwnerId: 人们.coach.id } })))).rejects.toThrow();
     await expect(作为("coach", () => 打法写(() => prisma.setting.create({ data: { key: "pb-x", value: "1" } })))).rejects.toThrow();
     expect(await raw.customer.count()).toBe(0);
     expect(await raw.setting.count({ where: { key: "pb-x" } })).toBe(0);
@@ -169,6 +169,18 @@ describe("打法动作：谁能写、谁能审", () => {
     expect(await raw.entPlaybook.count()).toBe(1);
     expect((await 版(r.versionId)).status).toBe("待审");
     expect(await raw.userPref.count()).toBe(0);
+  });
+  it("打法页签给谁、列出来带审人和是不是自己写的", async () => {
+    for (const [k, 可] of [["coach", true], ["gate", true], ["director", true], ["sales", false]] as const) expect(await 作为(k, () => 能看打法页(人们[k], false))).toBe(可);
+    expect(await 作为("sales", () => 能看打法页(人们.sales, true))).toBe(true);
+    await 上线("coach", "教练");
+    await 作为("sales", () => 动作.选教练打法(人们.coach.id));
+    expect(await 读我跟的教练(人们.sales.id)).toBe(人们.coach.id);
+    const 一版 = async (k: string) => ((await 作为(k, () => 动作.列打法())) as { 打法: { 版本: { 审人: string | null; 自己写的: boolean }[] }[] }).打法[0].版本[0];
+    expect(await 一版("sales")).toMatchObject({ 审人: 人们.gate.name, 自己写的: false });
+    expect((await 一版("coach")).自己写的).toBe(true);
+    await 作为("director", () => 写能力开关(能力表.打法, false));
+    expect(await 作为("coach", () => 能看打法页(人们.coach, true))).toBe(false);
   });
   it("自己写的自己审：行业层、教练层都拒", async () => {
     await 把关([人们.coach.id]);

@@ -146,8 +146,8 @@ export default async function AppLayout({
   const 有教练台入口 = await 外壳口.教练台入口of(user);
   const 有能力矩阵入口 = await 外壳口.能力矩阵入口of(user);
   // 话术库（6.3）：功能开关开着才有左栏入口；关着时页面本身也是 404
-  // 能进话术库的人，或只因勾了录音确认角色而要去「待确认」的人（左栏入口直达待确认，页面只给待确认）
-  const 有话术库入口 = 是企业版 && 新功能开着(能力表.话术库) && ((await 外壳口.能进话术库(user, await 权限组织())) || (await 外壳口.能进待确认(user, await 权限组织())));
+  // 能进话术库的人，或只因录音确认角色、打法（销售教练、审打法的人）要进来的人（页面只给他那个页签）
+  const 有话术库入口 = 是企业版 && 新功能开着(能力表.话术库) && ((await 外壳口.能进话术库(user, await 权限组织())) || (await 外壳口.能进待确认(user, await 权限组织())) || (await 外壳口.能看打法页(user, false)));
   const 业务 = getBusiness();
   const 有AIP = llmEnabled();
   /*

@@ -86,7 +86,9 @@ describe("功能开关两态", () => {
     const 页 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/script-library/page.tsx"), "utf8");
     expect(页).toMatch(/const 加精开 = 录音加精开着\(\)/);
     expect(页).toMatch(/if \(只待确认 \|\| \(加精开 && sp\.tab === "pending"\)\)/);
-    expect(页).toMatch(/\{加精开 && <StarTabs 当前="library" \/>\}/);
+    // T-0670 起页签还有「打法」：待确认这一个仍只在加精开着时出
+    expect(页).toMatch(/const 有待确认 = 只待确认 \|\| \(进库 && 加精开\);/);
+    expect(页).toMatch(/\{页签\("library"\)\}/);
     expect(页).not.toMatch(/\n\s*<StarTabs 当前="library" \/>/);
   });
 });
@@ -116,7 +118,7 @@ describe("权限各角色", () => {
     const 壳 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/layout.tsx"), "utf8");
     expect(动作).toMatch(/if \(!\(await 能进话术库\(me, org\)\)\) return \{ ok: false, 错: 没开话 \}/);
     expect(页).toMatch(/const 进库 = await 能进话术库\(me, org\)/);
-    expect(页).toMatch(/if \(!进库 && !只待确认\) return <NoScriptAccess \/>/);
+    expect(页).toMatch(/if \(!进库 && !只待确认 && !打法页\) return <NoScriptAccess \/>/);
     expect(壳).toMatch(/新功能开着\(能力表\.话术库\) && \(\(await 外壳口\.能进话术库\(user/);
     expect(动作).toMatch(/只有系统管理员能改谁能用话术库/);
   });
