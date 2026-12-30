@@ -83,7 +83,7 @@ async function 把关(ids: string[]) {
   await raw.setting.upsert({ where: { key: 把关人键 }, update: { value: JSON.stringify(ids) }, create: { key: 把关人键, value: JSON.stringify(ids) } });
   invalidateSettingsCache();
 }
-const 稿 = (层: "行业" | "教练", 标题 = "嫌价格高") => ({ 层, 标题, 业务线: null, 阶段: null, 信号: "客户嫌贵", 怎么判断: "先分清原因", 怎么说: `${标题}的说法`, 不许说: "不许直接降价" });
+const 稿 = (层: "行业" | "教练", 标题 = "嫌价格高") => ({ 层, 标题, 业务线: null, 阶段: null, 信号: "客户说贵", 怎么判断: "先分清原因", 怎么说: `${标题}的说法`, 不许说: "不许直接降价" });
 const 版 = (id: string) => raw.entPlaybookVersion.findUniqueOrThrow({ where: { id } });
 
 async function 存送(作者: string, 层: "行业" | "教练", 标题?: string) {
@@ -117,7 +117,7 @@ describe("打法动作：开关和装机", () => {
     await 作为("sales", () => 动作.选教练打法(人们.coach.id));
     await 写能力开关(能力表.打法, false);
     for (const f of 八个()) expect(await 作为("director", f)).toEqual(没开);
-    expect(await 取("sales")).toEqual({ 段: "", 尾: "" });
+    expect(await 取("sales")).toEqual({ 段: "", 名单: [] });
   });
   it("教练包没装：8 个动作都回没开通，取打法回空", async () => {
     await 上线("coach", "教练");
@@ -241,15 +241,15 @@ describe("打法动作：选教练、列、取", () => {
     expect(await 作为("sales", () => 动作.选教练打法(""))).toEqual({ ok: true });
     expect(标题们((await 取("sales")).段)).toEqual(["行业:行业一"]);
   });
-  it("行业有 6 条、教练有 4 条：行业 2 条、教练 3 条", async () => {
+  it("行业有 6 条、教练有 4 条：10 条全带给模型", async () => {
     for (const [层, 数] of [["行业", 6], ["教练", 4]] as const) {
       for (let i = 1; i <= 数; i++) {
-        const 条 = await raw.entPlaybook.create({ data: { layer: 层, authorId: 层 === "教练" ? 人们.coach.id : null, title: `${层}${i}`, signal: "客户嫌贵", liveVersion: 1, createdAt: 固定时刻, updatedAt: 固定时刻 } });
+        const 条 = await raw.entPlaybook.create({ data: { layer: 层, authorId: 层 === "教练" ? 人们.coach.id : null, title: `${层}${i}`, signal: "", liveVersion: 1, createdAt: 固定时刻, updatedAt: 固定时刻 } });
         await raw.entPlaybookVersion.create({ data: { playbookId: 条.id, no: 1, status: "生效过", editorId: 人们.coach.id, judge: "", say: "说", avoid: "", createdAt: 固定时刻 } });
       }
     }
     expect(await 作为("sales", () => 动作.选教练打法(人们.coach.id))).toEqual({ ok: true });
     const 层们 = 标题们((await 取("sales")).段).map((x) => x.split(":")[0]);
-    expect(层们).toEqual(["行业", "行业", "教练", "教练", "教练"]);
+    expect(层们).toEqual([...Array(6).fill("行业"), ...Array(4).fill("教练")]);
   });
 });

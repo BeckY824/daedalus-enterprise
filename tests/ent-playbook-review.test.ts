@@ -145,14 +145,14 @@ describe("打法回归", () => {
     const 送审于 = (await 版(r2.versionId)).submittedAt!;
     expect((await 作为("director", () => 动作.审过打法(r2.versionId, 送审于))).ok).toBe(false);
   });
-  it("一条都对不上就不带打法，对上的带上什么情况用", async () => {
+  it("能用的全带给模型，对不对得上由模型判", async () => {
     await 上线("director", "行业", "催样品");
-    expect(await 作为("sales", () => 备打法(agent端口(() => true).取打法, 人们.sales.id, "他说再考虑考虑我该怎么说"))).toEqual({ 段: "", 尾: "" });
+    expect(await 作为("sales", () => 备打法(agent端口(() => true).取打法, 人们.sales.id, "他说再考虑考虑我该怎么说"))).toEqual({ 段: expect.stringContaining("催样品"), 名单: ["催样品"] });
     await 上线("director", "行业", "嫌贵");
     const { 段 } = await 取("sales");
-    expect(标题们(段)).toEqual(["行业:嫌贵"]);
+    expect(标题们(段).sort()).toEqual(["行业:催样品", "行业:嫌贵"]);
     expect(段).toContain("什么情况用：客户说贵");
-    expect(段).toContain("对不上客户这句话的就别用，也别说参考了它");
+    expect(段).toContain("最多用 3 条；对不上就不用");
   });
   it("平常的数字、阶段名不误拦", async () => {
     await raw.customer.create({ data: { name: "Testco Trading Ltd", phone: "13800000000", salesOwnerId: 人们.sales.id } as never });
@@ -164,8 +164,7 @@ describe("打法回归", () => {
   it("问嫌贵时，对得上的打法要进提示", async () => {
     await 上线("director", "行业", "客户嫌贵");
     for (let i = 0; i < 6; i++) await 上线("director", "行业", `催样品${i}`);
-    const { 段, 尾 } = await 取("sales");
-    void 尾;
+    const { 段 } = await 取("sales");
     expect(标题们(段)).toContain("行业:客户嫌贵");
   });
   it.each(["上次跟他们怎么谈的", "上回他们怎么说", "上次客户怎么说的", "客户问过几次价，上次怎么谈的", "客户说的预算是多少，之前怎么谈的", "他要的报价单总金额是多少，合同怎么谈的"])("查记录不带打法：%s", (q) => { expect(是问怎么回(q)).toBe(false); });
@@ -176,5 +175,57 @@ describe("打法回归", () => {
   });
   it.each(["02100000000", "(021)00000000", "138.0000.0000"])("号码的各种写法都拦：%s", async (n) => {
     expect((await 作为("coach", () => 动作.存打法草稿({ ...稿("教练"), 怎么说: n }))).ok).toBe(false);
+  });
+});
+
+describe("打法回归：平常问法、多人改过", () => {
+  const 带 = (q: string) => 作为("sales", () => 备打法(agent端口(() => true).取打法, 人们.sales.id, q));
+  const 上 = async (标题: string, 信号: string) => {
+    const r = await 作为("director", () => 动作.存打法草稿({ ...稿("行业", 标题), 信号 }));
+    if (!r.ok) throw new Error(r.error);
+    expect(await 作为("director", () => 动作.送审打法(r.versionId))).toEqual({ ok: true });
+    const 送审于 = (await 版(r.versionId)).submittedAt!;
+    expect(await 作为("gate", () => 动作.审过打法(r.versionId, 送审于))).toEqual({ ok: true });
+  };
+  it.each([
+    ["客户嫌贵怎么回", "嫌价格高", "客户说贵"],
+    ["客户说太贵了怎么回", "客户嫌贵", "客户嫌贵"],
+    ["他说再考虑考虑怎么回", "客户拖着不定", "客户说再考虑一下"],
+  ])("换个说法也带给模型：%s", async (q, 标题, 信号) => {
+    await 上(标题, 信号);
+    expect(标题们((await 带(q)).段)).toEqual([`行业:${标题}`]);
+  });
+  const 两位 = async () => {
+    await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { bizRole: "director" } });
+  };
+  it("甲写乙改：甲看列表，自己写的 应为真（否则出审过钮）", async () => {
+    await 两位();
+    const r = await 作为("director", () => 动作.存打法草稿(稿("行业")));
+    if (!r.ok) throw new Error(r.error);
+    await 作为("sales", () => 动作.存打法草稿({ ...稿("行业"), id: r.id, 不许说: "不许直接降价。" }));
+    expect(await 作为("sales", () => 动作.送审打法(r.versionId))).toEqual({ ok: true });
+    const l = await 作为("director", () => 动作.列打法());
+    if (!l.ok) throw new Error("x");
+    expect(l.打法[0].版本[0].自己写的).toBe(true);
+  });
+  it("行业层：第 2 版被换回第 1 版后，写第 2 版的人不能自己换回第 2 版", async () => {
+    const r = await 上线("director", "行业");
+    const r2 = await 作为("director", () => 动作.存打法草稿({ ...稿("行业"), id: r.id, 怎么说: "第二版" }));
+    if (!r2.ok) throw new Error(r2.error);
+    await 作为("director", () => 动作.送审打法(r2.versionId));
+    const 送审于 = (await 版(r2.versionId)).submittedAt!;
+    expect(await 作为("gate", () => 动作.审过打法(r2.versionId, 送审于))).toEqual({ ok: true });
+    expect(await 作为("gate", () => 动作.打法退回到某版(r.id, 1))).toEqual({ ok: true });
+    expect((await 作为("director", () => 动作.打法退回到某版(r.id, 2))).ok).toBe(false);
+  });
+  it("普通销售列打法：没有草稿、退回原因、未生效版审人", async () => {
+    const r = await 上线("director", "行业");
+    const r2 = await 作为("director", () => 动作.存打法草稿({ ...稿("行业"), id: r.id, 怎么说: "第二版" }));
+    if (!r2.ok) throw new Error(r2.error);
+    await 作为("director", () => 动作.送审打法(r2.versionId));
+    const 送审于 = (await 版(r2.versionId)).submittedAt!;
+    await 作为("gate", () => 动作.退回打法(r2.versionId, 送审于, "原因字"));
+    const l = JSON.stringify(await 作为("sales", () => 动作.列打法()));
+    expect(l).not.toContain("第二版"); expect(l).not.toContain("原因字"); expect(l).not.toContain("退回意见"); expect(l).not.toContain("送审于");
   });
 });

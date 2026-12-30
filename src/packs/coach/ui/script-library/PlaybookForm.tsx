@@ -52,7 +52,7 @@ export default function PlaybookForm({ 草稿键, 起始, 锁, 可选层, 存, o
       {锁 && <p className="pb-meta">已生效的打法不能改标题、业务线和什么情况用；要改请另建一条。</p>}
       {可选层.length > 1 && <div className="pb-field"><b>哪一层</b><Select aria-label="哪一层" value={值.层} onChange={(层) => 改({ 层 })} options={可选层.map((v) => ({ value: v, label: v === "行业" ? "行业打法" : "我的打法" }))} /></div>}
       <label className="pb-field"><b>标题</b><Input aria-label="标题" maxLength={100} disabled={锁} status={错.标题 && "error"} value={值.标题} onChange={(e) => 改({ 标题: e.target.value })} />{错话("标题")}</label>
-      <div className="pb-field"><b>业务线</b><Select aria-label="业务线" disabled={锁} value={值.业务线 ?? ""} onChange={(v) => 改({ 业务线: v || null })} options={[{ value: "", label: "不分" }, { value: "内贸", label: "内贸" }, { value: "外贸", label: "外贸" }]} /></div>
+      <div className="pb-field"><b>业务线</b><Select aria-label="业务线" disabled={锁} value={值.业务线 ?? ""} onChange={(v) => 改({ 业务线: v === "内贸" || v === "外贸" ? v : null })} options={[{ value: "", label: "不分" }, { value: "内贸", label: "内贸" }, { value: "外贸", label: "外贸" }]} /></div>
       {长格.map(([k, 名]) => (
         <label className="pb-field" key={k}><b>{名}</b><Input.TextArea aria-label={名} autoSize={{ minRows: 2, maxRows: 10 }} maxLength={2000} disabled={锁住(k)} status={错[k] && "error"} value={值[k]} onChange={(e) => 改({ [k]: e.target.value })} />{错话(k)}</label>
       ))}

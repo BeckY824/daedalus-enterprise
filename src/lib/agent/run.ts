@@ -30,7 +30,7 @@ import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
 import { listCustomers, 收提到的 } from "./list-customers"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
 import { 新别线记, 记别线, 别线句, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
-import { 换分组头句, 补本人句 } from "./follow-mine"; import { 备打法, 接出处 } from "./playbook-prompt"; import { 只读直答 } from "./readonly-reply"; import { 状态写错直答, 原话状态注 } from "./customer-scope";
+import { 换分组头句, 补本人句 } from "./follow-mine"; import { 备打法, 出处滤, 接出处 } from "./playbook-prompt"; import { 只读直答 } from "./readonly-reply"; import { 状态写错直答, 原话状态注 } from "./customer-scope";
 
 /**
  * 企业版只用项目时没有的老表工具：线索、商机、订单都是项目的阶段了，问它们走 list_projects。
@@ -838,13 +838,15 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
 - 人没问的不要主动揽活（不要以「想让我帮你……说一声就行」这类话收尾）
 - 不要再输出 JSON，不要提到"工具"这个词${长文 ? 长文要求 : ""}`;
   let 写满 = false as boolean; // 最近一次回答是不是写满了上限
+  let 出处行 = ""; // 最近一次回答里核过的打法出处，最后接上
   /** 跑一次最终回答。静默时只把文本拿回来，不往界面推 token */
   const 组织回答 = async (提示: string, 静默: boolean) => {
     写满 = false;
-    const 清洗 = 开头清洗器((t) => { if (!静默) 推回答(t); });
+    const 滤 = 出处滤(打法.名单, (t) => { if (!静默) 推回答(t); }), 清洗 = 开头清洗器(滤.推入);
     await chatTextStream([...messages, { role: "user", content: 提示 + 有卡时的要求(ctx.proposals.length) }], { maxTokens: 回答上限, 封顶: 回答封顶, 写满了: () => { 写满 = true; }, timeoutMs: 120_000, model: ev.model, signal: ev.signal, requestId: 问题id, feature: "ask" }, (t) => 清洗.推入(t));
     清洗.收尾();
-    return 清洗.文本();
+    const 核过 = 滤.收尾(清洗.文本()); 出处行 = 核过.尾;
+    return 核过.正文;
   };
 
   /*
@@ -1043,7 +1045,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   if (要说写满) { const 尾 = `\n\n${写满话}`; ev.onToken?.(尾); text += 尾; }
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
   await 补序号([...customers.values(), ...mentioned.values()], ctx);
-  收提到的(customers, mentioned.values(), text); text = 接出处(text, 打法.尾, [没答成, 没出卡片, 空查询话()], ev.onToken);
+  收提到的(customers, mentioned.values(), text); text = 接出处(text, 出处行, [没答成, 没出卡片, 空查询话()], ev.onToken);
   return { text, records, customers: [...customers.values()], proposals: await 提议卡打过码(ctx.proposals), steps, ...出同名(ctx), ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
 }
 

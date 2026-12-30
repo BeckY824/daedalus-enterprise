@@ -210,6 +210,7 @@ export async function 退回到某一版(人: 操作人, 入: { id: string; 第�
     const 版 = await tx.entPlaybookVersion.findUnique({ where: { playbookId_no: { playbookId: 条.id, no: 入.第几版 } } });
     if (!版) throw new 拒("没有这一版");
     if (版.status !== "生效过") throw new 拒("这一版没审过，不能退回到它");
+    if (改过的人(版).includes(人.id)) throw new 拒("自己写的要由别人审");
     if (条.liveVersion === 版.no) throw new 拒(过期话);
     改到(await tx.entPlaybook.updateMany({ where: { id: 条.id, deletedAt: null, liveVersion: 条.liveVersion }, data: { liveVersion: 版.no, updatedAt: 现在 } }));
     await 记(tx, 人, "update", 条.id, `打法「${条.title}」从第 ${条.liveVersion} 版退回到第 ${版.no} 版`);
@@ -267,7 +268,7 @@ export async function 列(谁: { id: string; 能写行业: boolean; 能写教练
       版本: 版本.map((v) => ({
         id: v.id, 第几版: v.no, 状态: v.status, 怎么判断: v.judge, 怎么说: v.say, 不许说: v.avoid,
         审人: v.reviewerId ? (名表.get(v.reviewerId) ?? null) : null, 审于: v.reviewedAt,
-        自己写的: x.authorId === 谁.id || v.editorId === 谁.id,
+        自己写的: x.authorId === 谁.id || 改过的人(v).includes(谁.id),
         ...(是我的 || 谁.能审 ? { 送审于: v.submittedAt, 退回意见: v.rejectNote } : {}),
       })),
     }];
