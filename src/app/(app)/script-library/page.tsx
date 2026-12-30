@@ -21,7 +21,7 @@ import { PageHead } from "@/components/ui";
 import PlaybookTab from "@/packs/coach/ui/script-library/PlaybookTab";
 import { 能看打法页, 能写教练打法, 能写行业打法, 能审打法, 读我跟的教练 } from "@/packs/coach/lib/playbook-gate";
 import { 有业务角色 } from "@/lib/enterprise/permissions";
-import { 销售角色们 } from "@/lib/sync/dept-policy";
+import { 销售角色们 } from "@/lib/role-policy";
 import "@/packs/coach/ui/script-library/playbook.css";
 import "@/packs/coach/ui/script-library/script-library-page.css";
 

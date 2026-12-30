@@ -4,8 +4,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 const 查人 = vi.hoisted(() => ({ 次: 0 }));
-vi.mock("@/lib/project/commission-left", async (原) => {
-  const 真 = await 原<typeof import("@/lib/project/commission-left")>();
+vi.mock("@/packs/finance/lib/commission-left", async (原) => {
+  const 真 = await 原<typeof import("@/packs/finance/lib/commission-left")>();
   return { ...真, 去掉离职组员: (...a: Parameters<typeof 真.去掉离职组员>) => { 查人.次++; return 真.去掉离职组员(...a); } };
 });
 const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>() }));

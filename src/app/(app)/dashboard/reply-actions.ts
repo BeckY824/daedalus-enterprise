@@ -14,7 +14,6 @@ import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { recordAiUse } from "@/lib/ai-usage";
 import { recordAudit } from "@/lib/audit";
 import { chatJSON } from "@/lib/llm";
-import { 带额度 } from "@/lib/tenant/ai-allowance";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 金额遮角色 } from "@/lib/project/amount-mask";
@@ -72,7 +71,7 @@ export async function 拟回复(input: { 聊天: string; 要求?: string }): Pro
   if (!me || !(await 本人开着(me))) return { ok: false, error: 不可用话 };
   if (!聊天) return { ok: false, error: "先贴一段聊天" };
   if (最后是我方(聊天, me.name)) return { ok: true, 等客户: true };
-  return 带额度("reply", () => 计量回执(计量调用({ 入口: "ai-reply", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-reply") }, () => 起草回复(me, 聊天, 要求))));
+  return 计量回执(计量调用({ 入口: "ai-reply", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-reply") }, () => 起草回复(me, 聊天, 要求)));
 }
 
 async function 起草回复(me: 人, 聊天: string, 要求: string): Promise<拟回> {

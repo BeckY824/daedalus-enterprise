@@ -3,7 +3,7 @@ import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import type { Prisma } from "@/generated/prisma";
 import type { 没算出来说明 } from "@/lib/pack-slots";
 import { 看得到的项目号 } from "@/lib/agent/records-reply";
-import { 包库, 包库不限范围, 整库不限范围 } from "@/lib/pack-db";
+import { 包库, 包库不限范围, 整库, 整库不限范围 } from "@/lib/pack-db";
 import { 限定的我 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -63,7 +63,7 @@ export async function 钱表收到项目(userId: string, 提成表: boolean, 查
   const 没固定 = new Set(看得到.filter((p) => !p.entCommission?.fixedAt).map((p) => p.id));
   const 分行 = await 分段查(查分行 ? [...按id.keys()] : [], (段) => prisma.entCommissionSplit.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, userId: true } }));
   // 离职的人几个项目合成一次查
-  const 没离职 = await 去掉离职组员(prisma, [...new Set(分行.filter((s) => 没固定.has(s.projectId)).map((s) => s.userId))]);
+  const 没离职 = await 去掉离职组员(整库("财务"), [...new Set(分行.filter((s) => 没固定.has(s.projectId)).map((s) => s.userId))]);
   // 没快照的单（没固定的、老单）和提成卡的 分到每人 同一个「谁在分」：进了组、不是提成负责人；没固定的再去掉离职组员
   const 不出 = 分行.filter((s) => {
     const 快 = 快of.get(s.projectId);
