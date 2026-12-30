@@ -10,7 +10,6 @@
 import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
@@ -26,7 +25,7 @@ export type 回访项目 = { id: string; name: string; level: string | null };
 export async function 回访计划去项目<T extends 回访计划>(计划们: readonly T[], 看的人: (计划: T) => 谁 | null): Promise<Map<string, 回访项目>> {
   const 结果 = new Map<string, 回访项目>();
   const 带的 = 计划们.filter((p) => !!p.afterSaleProjectId);
-  if (!有规矩("跟进") || !带的.length) return 结果;
+  if (!带的.length) return 结果;
   const 项目们 = await 看全部(() => prisma.project.findMany({
     where: { id: { in: [...new Set(带的.map((p) => p.afterSaleProjectId!))] } },
     select: { id: true, name: true, level: true, customerId: true, ...权限项目选 },

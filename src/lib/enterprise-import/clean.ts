@@ -40,7 +40,6 @@ import { businessDayjs } from "../business-clock";
 import { 认日期 } from "../import/plan";
 import { 认是否, 认赢率, 认时间, 校验格式, 国家们, 来源们, 认商机状态, 认跟进记录状态, 认等级 } from "./clean-values";
 import { 去联系人名渠道词, 原名备注, 别家号留空话 } from "./contact-name";
-import { 有规矩 } from "@/lib/house-rules";
 import { 认WA格, 是WA列, 外贸缺号话, 号认不出话 } from "./wa-phone";
 import { 查电话, 号键, 号码带着字, 号码粘着字母 } from "../phone"; import { 另一个电话头, 另一个WA头, 拆空格号 } from "./remark-phone";
 import { 是占位号 } from "../placeholder-phone"; import { 去打码格, 打码说过 } from "./mask-cells";
@@ -315,7 +314,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
   const 问题们: 问题[] = [];
   const 出问题 = (r: 原始记录, 级别: 问题["级别"], 类别: 问题["类别"], 说明: string) => 打码说过(类别, 说明) ? 0 : 问题们.push({ 级别, 类别, 实体: r.实体, 外部ID: r.外部ID, 行号: r.行号, 出处: r.出处, 说明 });
   /** 企业版：WhatsApp 列的号码按手机号导（T-0982）；见用户名 = 这一行出现过 WhatsApp 用户名；见坏号 = 出现过认不出的号 */
-  const 转手机 = 有规矩("导入");
+  const 转手机 = true;
   let 见用户名 = false, 见坏号 = false;
   const 缺号 = (): Partial<待写> => (见坏号 || 见用户名 ? { 外贸缺号: 见坏号 ? "认不出" : "用户名" } : {});
   const 去账号名 = (r: 原始记录, v: string | undefined) => { const 拆 = v ? 拆出账号名(v) : null; if (拆) 见用户名 = true; if (拆) 出问题(r, "提醒", "格式不对", `「${拆.名们.join("、")}」没写进去：${要手机号话}`); return 拆 ? 拆.余 || undefined : v; }; // 同格的手机号留着（用户 12-23）

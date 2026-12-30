@@ -47,7 +47,7 @@ type 组员快照 = { userId: string; roleId: string | null; inviteStatus: strin
  * 清之前把组员记进操作日志（一个项目一行，清组员快照），撤销放进公海时按它还原（撤回清掉的组员）
  */
 export async function 进公海清组员(tx: Pick<Prisma.TransactionClient, "projectMember" | "auditLog" | "user">, projectIds: string[], 操作人: string): Promise<void> {
-  if (!有规矩("公海") || !projectIds.length) return;
+  if (!projectIds.length) return;
   for (let i = 0; i < projectIds.length; i += 一批id数) {
     const 这批 = projectIds.slice(i, i + 一批id数);
     const 们 = await 看全部(() => tx.projectMember.findMany({ where: { projectId: { in: 这批 } }, select: { projectId: true, userId: true, roleId: true, inviteStatus: true, invitedById: true } }));
@@ -78,7 +78,7 @@ export const 进公海关主题动作 = "pool-close";
  * 撤销放进公海不重开（关了就关了，发起人要接着说就再发一条）。不是企业版不动
  */
 export async function 进公海关主题(tx: Pick<Prisma.TransactionClient, "entCoachTopic" | "entCoachRecording" | "auditLog" | "user">, projectIds: string[], 操作人: string, at: Date = new Date()): Promise<void> {
-  if (!有规矩("公海") || !projectIds.length) return;
+  if (!projectIds.length) return;
   await 放弃没发出的录音(tx, projectIds, at);
   if (!进公海自动关) return;
   for (let i = 0; i < projectIds.length; i += 一批id数) {
@@ -98,7 +98,7 @@ export async function 进公海关主题(tx: Pick<Prisma.TransactionClient, "ent
  * 删文件、给录的人发通知由清理一轮（rec-housekeep.ts）接着做。不看开关（关着也可能留着以前的草稿）
  */
 export async function 放弃没发出的录音(tx: Pick<Prisma.TransactionClient, "entCoachRecording">, projectIds: string[], at: Date = new Date()): Promise<void> {
-  if (!有规矩("公海") || !projectIds.length) return;
+  if (!projectIds.length) return;
   for (let i = 0; i < projectIds.length; i += 一批id数) {
     const 们 = await tx.entCoachRecording.findMany({
       where: { projectId: { in: projectIds.slice(i, i + 一批id数) }, ...没发出条件 },
@@ -119,7 +119,6 @@ export async function 放弃没发出的录音(tx: Pick<Prisma.TransactionClient
  * 已停用的、还回去的负责人自己不再进组；快照读不出来就不还。调用方在事务里、看全部 里调
  */
 export async function 还原清掉的组员(tx: Pick<Prisma.TransactionClient, "projectMember" | "auditLog" | "user">, projectId: string, 放回时间: Date, 负责人: string): Promise<number> {
-  if (!有规矩("公海")) return 0;
   const 快照行 = await tx.auditLog.findFirst({ where: { entity: "Project", entityId: projectId, action: 清组员快照, at: { gte: 放回时间 } }, orderBy: { at: "desc" }, select: { detail: true } });
   if (!快照行?.detail) return 0;
   let 组员: 组员快照[];

@@ -17,7 +17,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { 分段查 } from "../sql-chunk";
-import { 有规矩 } from "@/lib/house-rules";
 import { 客户编号显示 } from "../customer-no";
 import { beijingWallIso } from "../business-clock";
 import { 公海名打码, 在公海的客户们 } from "../enterprise/phone-mask";
@@ -48,7 +47,6 @@ export type 拦截 = {
  * tx：在 改节点 的事务里写（改节点 被拦是 return，不回滚，这一行照样落库）
  */
 export async function 记必填拦截(db: Pick<Prisma.TransactionClient, "entRequiredBlock">, x: 拦截, 今: Date = new Date()): Promise<boolean> {
-  if (!有规矩("项目")) return false;
   try {
     const 近 = await db.entRequiredBlock.findFirst({
       where: { userId: x.userId, projectId: x.p.id, node: x.p.node, kind: x.种, at: { gte: new Date(今.getTime() - 拦截去重分钟 * 60_000) } },

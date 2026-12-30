@@ -108,8 +108,4 @@ describe("系统建项目分配方式（线索转化、老线索转项目同一�
     expect(await 系统建项目分配方式(prisma, 销售.id, 市场.id, 记)).toBe("指定分配");
     expect([...记.keys()].sort()).toEqual([销售.id, 老板.id].sort());
   });
-  it("不是企业版 → 个人自持（不读组织）", async () => {
-    vi.unstubAllEnvs();
-    expect(await 系统建项目分配方式(prisma, 市场.id, 市场.id)).toBe("个人自持");
-  });
 });

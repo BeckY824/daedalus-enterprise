@@ -37,6 +37,15 @@ describe("恒真判断化简", () => {
   it("用例替身设成假：认得出来", () => {
     expect(用例为假(`vi.stubEnv("CRM_ENTERPRISE", "")`)).toBe("设成假");
     expect(用例为假(`vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => false }))`)).toBe("设成假");
+    expect(用例为假(`process.env.CRM_ENTERPRISE = "";`)).toBe("设成假");
     expect(用例为假(`vi.stubEnv("CRM_ENTERPRISE", "1")`)).toBeNull();
+    // 默认就是企业版：什么都没设的用例不算假
+    expect(用例为假(`it("x", () => {})`)).toBeNull();
+    expect(process.env.CRM_ENTERPRISE).toBe("1");
+  });
+  it("脚本跑两遍，第二遍零改动", () => {
+    const 一 = 化简("a.ts", `if (!有规矩("项目")) f();\nconst x = 有规矩("项目") ? a : b;\n`) as { 字: string; 处: number };
+    expect(一.处).toBe(2);
+    expect(化简("a.ts", 一.字)).toEqual({ 字: 一.字, 处: 0 });
   });
 });
