@@ -29,7 +29,7 @@ import { useSwapStore, useProjectFetch, type 同换 } from "@/components/swap-st
 import { 备注还差 } from "@/lib/swap-remark";
 import { 卡可确认, 在换, 写给谁, 草稿对得上, 项目提示 } from "@/lib/swap-state";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
-import { 记AI卡忽略 } from "@/app/(app)/dashboard/ignore-card";
+import { 记AI卡忽略 } from "@/lib/enterprise/ai-card-ignore-action";
 import { 系统补格 } from "@/lib/enterprise/ai-card-filled";
 import { applyProposal, undoProposal, 记AI有用, type 撤销凭据, type 附件去处 } from "@/app/(app)/dashboard/apply";
 import { 有名片原图, 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";

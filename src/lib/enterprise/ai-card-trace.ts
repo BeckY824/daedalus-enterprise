@@ -7,7 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { PrismaClient, type Prisma } from "@/generated/prisma";
 import { 日志档, 藏值 } from "@/lib/prisma-log-mask";
 import { 新功能开着 } from "@/lib/capability";
-import { 线索号码行 } from "@/lib/agent/proposals";
+import { 线索号码行 } from "./lead-contact-rows";
+import { 分段写 } from "@/lib/sql-chunk";
 import { 系统补格 } from "./ai-card-filled";
 
 export const 出卡留底功能键 = "ai-card-trace";
