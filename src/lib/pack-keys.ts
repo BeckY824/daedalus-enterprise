@@ -16,7 +16,7 @@ const 包的页面: Record<包名, readonly string[]> = {
   教练: ["/coach-desk", "/coach-preview", "/script-library", "/skill-score"],
   飞书: ["/feishu-inbox"],
   渠道: ["/channels"],
-  看板: ["/overview", "/reports"],
+  看板: ["/overview"],
 };
 
 export const 键的包: Partial<Record<能力key, 包名>> = Object.fromEntries(
