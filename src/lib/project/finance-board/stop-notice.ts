@@ -1,9 +1,11 @@
 /** 发货待办页顶上的「取消了，先停下」（T-1506）、「又改回进行中，接着办」（T-1617）、「客户把货退回来了」和记错的更正（T-1717）：岗位账号没有铃铛，在这页看、在这页点知道了。只读、只标自己的 */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 import { 名字打码器, 认不出也打, 链接编号 } from "@/lib/enterprise/name-mask";
+
+const prisma = 包库("财务");
 
 const 停下头 = "ship-stop:", 接着头 = "ship-resume:", 退回头 = "ship-returned:", 记错头 = "ship-return-undone:";
 const 头是 = (头: string) => ({ dedupeKey: { startsWith: 头 } });

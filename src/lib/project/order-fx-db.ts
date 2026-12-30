@@ -4,7 +4,7 @@
  * 退回再进订单：没确认的重置重取（日期换成再进那天），已确认的不动。
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import type { FxDeps } from "@/lib/fx";
 import { 默认币种 } from "@/lib/currency";
@@ -20,6 +20,8 @@ import { 差得多话, 原因上限话, 手录要原因话, 手录原因上限, 
 import { 能看合同 } from "./contracts-db";
 import { 调平付款阶段 } from "./finance-board/stage-db";
 import { 规整赢单汇率, 汇率已锁话, 差得多吗, type 赢单汇率块, type 赢单汇率行 } from "./order-fx";
+
+const prisma = 包库("财务");
 
 const 不能录话 = "只有财务或系统管理员能录赢单日汇率";
 const 没开话 = "回款汇率没开，汇率功能用不了";

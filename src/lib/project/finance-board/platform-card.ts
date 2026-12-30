@@ -1,5 +1,5 @@
 /** 项目页平台单卡（界面-06）的读法：包 读平台单，补取消、退货和能点哪几个按钮。看不看得到在 读平台单 里判；回 null 就不下发、不画 */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 默认币种 } from "@/lib/currency";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -10,6 +10,8 @@ import type { SessionUser } from "@/lib/auth";
 import { 默认异常类别id } from "../db";
 import { 算进了 } from "./cancel-revert";
 import { 读平台单 } from "./platform-read";
+
+const prisma = 包库("财务");
 
 export type 平台单卡数据 = {
   平台单: boolean;

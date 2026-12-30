@@ -6,7 +6,7 @@ import { 变更卡落点 } from "@/lib/project/contract-card";
 import { 到卡 } from "@/lib/project/proof-card";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 存附件 } from "@/lib/attachments";
 import { 不收说明, 规整文件名, 超限说明, 每条最多 } from "@/lib/attachment-rules";
@@ -33,6 +33,8 @@ import { 按身份写, 按单办, 看不到 } from "./write";
 import { 打得开项目 } from "./visible";
 import { 能走, 变更走向, 变更种类们, 金额改过话, type 变更状态 } from "./states";
 import { 发项目通知 } from "./owner-notify";
+
+const prisma = 包库("财务");
 
 export const 没开话 = "改合同还没打开";
 export { 不能发起话, 先撤结算话 };

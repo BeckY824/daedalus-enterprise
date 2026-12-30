@@ -1,7 +1,9 @@
 /** 财务提醒共用：项目还催不催（丢单、取消、退回商机的停）。发提醒的钟和铃铛「要处理」同一个判断 */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 发货停了 } from "./shipment-gate";
+
+const prisma = 包库("财务");
 
 export const 项目列 = {
   id: true, name: true, ownerId: true, phase: true, pooledAt: true, result: true, exceptionCategoryId: true, acceptancePassed: true, settleStatus: true,

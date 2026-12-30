@@ -12,7 +12,9 @@ import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import type { 项目 } from "./shipment-write";
 import { 发货卡落点, type 发货收 } from "./states";
 import { 发项目通知 } from "./owner-notify";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
+
+const prisma = 包库("财务");
 
 const 管理员们 = (org: 组织 | null) => [...(org?.成员.keys() ?? [])].filter((id) => 是系统管理员({ id, role: "" }, org!));
 /** 名单里此刻真办得了的（进名单后改成教练、设了「只看某人」的不算） */

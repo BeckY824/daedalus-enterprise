@@ -1,7 +1,7 @@
 /** 放行时摆给财务看的数（单个、批量一个判法）。从 shipment-db 拆出 */
 import { 阶段话 } from "./stage-words";
 import { 币种名 } from "@/lib/currency";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import type { 谁 } from "@/lib/enterprise/permissions";
@@ -9,6 +9,8 @@ import { 能办 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "./switch";
 import { 预读款项 } from "./stage-batch";
 import { 付款情况 } from "./stage-view-db";
+
+const prisma = 包库("财务");
 
 export type 放行数 = {
   平台单: boolean;

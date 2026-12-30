@@ -1,10 +1,12 @@
 /** 等财务确认的普通单取消（T-1056）：规则在 cancel-rule.mjs，这里只接库和启用时间。回收站里的不算 */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库带原始 } from "@/lib/pack-db";
 import { 启用时间 } from "./settings";
 import { 财务板块开着 } from "./switch";
 import { 还没发出, 已取消项目 } from "./states";
 import { 待核取消SQL, 挑待核取消, 签过或有钱SQL } from "./cancel-rule.mjs";
+
+const prisma = 包库带原始("财务");
 
 type 行 = { id: string; deletedAt: unknown; cancelledAt: unknown; closedAt: unknown; loggedAt: unknown };
 

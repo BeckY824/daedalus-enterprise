@@ -4,7 +4,7 @@
  * 打开前登记的回款不进待办（老单不补资料，在总览「历史未核」，项目页照样能确认）。
  * 只读，不记启用时间（没记下就当全是打开前的：回款、打开后结清的单都不列）。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 照限定, 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -33,6 +33,8 @@ import { 读待开申请们, type 待开行 } from "./invoice-ask-db";
 import { 变更状态们, 退款状态们, 发货状态们, 发货卡落点, type 变更状态 } from "./states";
 import { 变更卡落点 } from "../contract-card";
 import { 到账落点, 退款卡落点, 金额总览落点 } from "../proof-card";
+
+const prisma = 包库("财务");
 
 /** 打开以后点了结清、结算还没确认的；清单和面板共用 */
 export const 待结算条件 = (打开: Date) => ({ deletedAt: null, result: { in: ["交付结清", "成功交付"] }, closedAt: { gte: 打开 }, OR: [{ settleStatus: null }, { settleStatus: { not: "已确认" } }] });

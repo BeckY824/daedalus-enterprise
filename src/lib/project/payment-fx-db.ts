@@ -5,7 +5,7 @@
  * - 已确认（proof-rules 的 回款已确认：确认时刻有值）拒改汇率：判断是 payment-fx.ts 的 回款汇率可改，B 单的确认动作也用它。
  * 测试：取数函数和时钟都从 deps 注入，不连真网。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { getFxRate, type FxDeps } from "@/lib/fx";
 import { 默认币种 } from "@/lib/currency";
@@ -18,6 +18,8 @@ import { 回款汇率开着 } from "./payment-fx-switch";
 import { dbFxCache } from "./fx-cache-db";
 import { 能看合同 } from "./contracts-db";
 import { 回款汇率可改, 规整手填, 手填来源 } from "./payment-fx";
+
+const prisma = 包库("财务");
 
 /** 一次取数最多等这么久（单次请求 3 秒、最多 2 次，外面再套一层总上限，防接口挂着拖住保存） */
 export const 取数总上限毫秒 = 9000;

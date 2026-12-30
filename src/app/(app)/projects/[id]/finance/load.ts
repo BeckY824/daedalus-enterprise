@@ -3,7 +3,7 @@
  * 加一张卡：在自己那行注释下面写「名: 读法」（读法放 lib/project/finance-board/<名>-db.ts），再到 FinanceSlots.tsx 同名注释下摆卡片。
  * 看不看得到由各读法自己在服务端判，看不到就回 null：这里不下发它，也别把金额发下去再靠界面藏。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 方案敲定老单 } from "@/lib/project/finance-board/order-age-db";
 import { 页面财务等待 } from "@/lib/project/finance-required-db";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
@@ -21,6 +21,8 @@ import { 读发货卡 } from "@/lib/project/finance-board/shipment-card";
 import { 在财务名单 } from "@/lib/project/finance-board/people";
 import type { 财务步 } from "@/lib/project/finance-required";
 import type { SessionUser } from "@/lib/auth";
+
+const prisma = 包库("财务");
 
 type 等待 = { 步: 财务步; 缺: string[]; 等谁: string[] };
 export type 卡上下文 = { me: SessionUser; 规则: Parameters<typeof 页面财务等待>[0]; org: Parameters<typeof 页面财务等待>[1]; p: Parameters<typeof 页面财务等待>[2] & { customerId: string } };

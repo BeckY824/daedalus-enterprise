@@ -2,7 +2,7 @@
  * 消息「要处理」里财务板块的几类（T-1593）：取消的单要作废发票、要登记退款，请重传合同，退款被财务退回；
  * 另给「等财务放行」「请备货」收重：同一张发货单只留本人最新那条。只读；这一页真有哪类才查哪类
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 已取消项目 } from "@/lib/project/finance-board/states";
@@ -10,6 +10,8 @@ import { 能办 } from "./finance-people";
 import { 读组织 } from "./org";
 import type { 消息现况 } from "./notice-live";
 import type { 现况条 } from "./notice-live-ship";
+
+const prisma = 包库("财务");
 
 export const 财务事键式: readonly (readonly [string, RegExp])[] = [
   ["取消票", /^cancel-invoice:([^:]+):(.+)$/],

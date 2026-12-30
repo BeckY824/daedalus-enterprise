@@ -1,7 +1,7 @@
 /**
  * 财务包的「这条通知还要不要办」（T-1704 甲二，从 enterprise/notice-live.ts 原样搬来）。经 src/packs/assembly.ts 登记给底座
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 只留最新, type 现况条 as 条, type 通知判, type 段, type 项目行 } from "@/lib/pack-slots";
 import { 只看, 要办, 已办, 问号, 单状态 } from "@/lib/enterprise/notice-live-base";
@@ -20,6 +20,8 @@ import { 已取消项目 } from "./states";
 import { 丢了 } from "./change-guard";
 import { 读比价汇率 } from "./price-words";
 import { 叫车接着办现况 } from "./notice-ship";
+
+const prisma = 包库("财务");
 
 const 在走 = (p?: 项目行) => !!p && !p.result && !p.pooledAt;
 const 真 = (v: string | null) => v === "1" || v === "true";

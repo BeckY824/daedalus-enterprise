@@ -5,7 +5,7 @@
 import { 通知文字打码, 通知里的项目名 } from "@/lib/enterprise/notice-mask";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库带原始 } from "@/lib/pack-db";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织于 } from "@/lib/enterprise/org";
@@ -19,6 +19,8 @@ import { 财务板块开着 } from "./switch";
 import { 备货位, 还要备货 } from "./shipment-gate";
 import { 发货叫客户, 发货正文, 岗位人 } from "./shipment-notify";
 import { 有财务记录的自动建单人 as 自动建单人 } from "./has-records";
+
+const prisma = 包库带原始("财务");
 
 /**
  * 调用方的事务提交了才推飞书：库只有一条连接，这笔空事务要排到调用方那笔结束后才开得起来。

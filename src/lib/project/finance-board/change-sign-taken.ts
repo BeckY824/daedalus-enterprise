@@ -3,7 +3,7 @@
  * 由 invoice-ask-taken.ts 的接手告知、收回带着走，不另开入口。键和同意时那条同式、尾上加「:接手」，
  * 要不要办由 notice-live 按现况认。不写金额。从不抛
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段写, 分段查 } from "@/lib/sql-chunk";
 import { 无负责人占位邮箱 } from "@/lib/pool";
@@ -16,6 +16,8 @@ import { 变更卡落点 } from "@/lib/project/contract-card";
 import { 财务板块开着 } from "./switch";
 import { 丢了 } from "./change-guard";
 import { 已取消项目 } from "./states";
+
+const prisma = 包库("财务");
 
 const 键头 = "contract-change:";
 const 尾 = ":接手";

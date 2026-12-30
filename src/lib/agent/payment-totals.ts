@@ -3,7 +3,7 @@
  * 只算调用处交来的 where（和列出的明细同一套可见范围），退款只认这些到账上的。合计同数据页不含公海项目、起算日前建档的项目。
  */
 import dayjs from "dayjs";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 合计文字 } from "@/lib/currency";
 import { 算回款 } from "@/lib/project/payment-sum";
@@ -24,6 +24,8 @@ import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 项目客户挡 } from "./pool-line-filter";
 import { 金额看不到标记 } from "./records-reply";
 import type { 问到的 } from "./named-project";
+
+const prisma = 包库("财务");
 
 const 退款最多列 = 30;
 /** 按回款日期问、一条到账都没有时的固定话（run.ts 用它顶掉通用的 0 条话）。只讲口径：有没有退款、几笔、多少钱都不说，那会漏别人的数 */

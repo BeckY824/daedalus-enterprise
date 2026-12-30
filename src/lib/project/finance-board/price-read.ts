@@ -3,13 +3,15 @@
  * 其他人（含销售管理、条线总管理、直属上级）只知道「已附同意」有没有，价格和原因一个字不下发。
  * 身份在查库之前判完：看不了的那条路根本不查 EntPriceLog。开关关着时什么都不查。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 财务板块开着 } from "./switch";
 import { 打得开项目 } from "./visible";
+
+const prisma = 包库("财务");
 
 export type 改价记录 = {
   id: string; kind: string; moment: string | null; price: number | null; currency: string | null; quotedBy: string | null;

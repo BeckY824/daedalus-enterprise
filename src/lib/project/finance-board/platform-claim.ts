@@ -2,7 +2,7 @@
  * 财务在批次页办平台单（T-1282）：批次页把全部平台单列给财务，看不看得到项目都要办得完。
  * 页面传来的项目号不直接信，先在库里认过才放进 按单办多。服务端专用
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -11,6 +11,8 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import { 取新老单时刻 } from "./order-age-db";
 import { 批次页列得出 } from "./order-age";
 import { 按单办多, 不能办话, 公海话, 看不到项目话 } from "./write";
+
+const prisma = 包库("财务");
 
 /**
  * 本人看得到的项目照旧放行（能不能办由里面的规矩判）。看不到的要同时满足：平台单、没删、不在公海、

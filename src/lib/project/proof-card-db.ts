@@ -7,7 +7,7 @@ import { 发票补充们, 重号话们 } from "./finance-board/proof-extra";
 import { 财务板块开着 } from "./finance-board/switch";
 import { 原件拿得到 } from "./finance-board/invoice-file";
 import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { businessDayjs } from "@/lib/business-clock";
 import type { 组织 } from "@/lib/enterprise/org-core";
@@ -23,6 +23,8 @@ import { 外贸项目 } from "./foreign-line";
 import { 到账截图开着 } from "./receipt-ocr-switch";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 最近改金额们 } from "./invoice-change";
+
+const prisma = 包库("财务");
 
 type 项目 = 合同项目 & { id: string; currency: string; contractCurrency: string | null; invoicedAmount: number | null; settleStatus?: string | null };
 

@@ -1,9 +1,11 @@
 /** 退回后还等着重提的开票申请：每个项目只看最近一张，还是「已退回」、还要票、没丢单（丢单留了钱的照算）。接手提醒和消息现况共用（T-1557） */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 丢了 } from "./change-guard";
 import { 丢单留了钱 } from "./change-lost";
+
+const prisma = 包库("财务");
 
 export async function 还等重提的(项们: readonly { id: string; result: string | null }[]) {
   const 单们 = await 看全部(() => 分段查([...new Set(项们.map((p) => p.id))], (段) => prisma.entInvoiceRequest.findMany({ where: { projectId: { in: 段 } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true, projectId: true, status: true, returnReason: true, byUserId: true, handledAt: true } })));

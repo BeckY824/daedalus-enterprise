@@ -7,7 +7,7 @@
  *   - 不逐行查库：这一批涉及的项目一句、负责人一句、口径一句；开关关着、或这批没有带底价的行，一句不查、原样返回
  */
 import { 提成负责人 } from "./commission";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -17,6 +17,8 @@ import { 快照话, type 快照 } from "@/lib/enterprise/merge-request";
 import { 一律看得到底价, 能看提成, 底价对我隐藏们 } from "./commission-db";
 import { 隐底价开着 } from "./settle-pick-switch";
 import { 补固定动作, 补汇率固定头, 退回已更正提成动作 } from "./settle-words";
+
+const prisma = 包库("财务");
 
 export const 已隐藏 = "已隐藏";
 type 遮 = { 底价: boolean; 结算比例: boolean };

@@ -3,11 +3,13 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 默认币种 } from "@/lib/currency";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 提成负责人, 溢价分档问题, 算提成, 算溢价, 算结算金额提成, type 有效比例, type 提成算式, type 单设比例, type 溢价档 } from "./commission";
 import { 读公式快照 } from "./commission-formula";
+
+const prisma = 包库("财务");
 
 /** 要不要拿汇率比档：分了档、外币、溢价大于 0 才要；别的（单一比例、人民币、没溢价）缺汇率也照旧出数、照旧固定 */
 export const 要档汇率 = (比例: 有效比例, 币种: string, 成交: number, 底价: number): boolean => !!比例.溢价分档 && 币种 !== 默认币种 && 算溢价(成交, 底价) > 0;

@@ -5,7 +5,7 @@
 import { 到卡, 退款卡落点 } from "@/lib/project/proof-card";
 import { 金额改过话, type 看到的钱 } from "./states";
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 财务板块写, 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -25,6 +25,8 @@ import { 退款办结, 退款恢复 } from "@/lib/project/finance-board/notice-s
 import { 发项目通知 } from "./owner-notify";
 import { 告诉收到过的人 } from "./told-correction";
 import { 取消后对一下 } from "./cancel-tell";
+
+const prisma = 包库("财务");
 
 export const 退款话 = {
   关着: "财务板块没打开",

@@ -2,7 +2,7 @@
  * 财务给一笔外币到账记银行手续费（T-1638）：银行扣掉、合同价里已含、由客户承担的那部分。
  * 到账金额不改；手续费只补「还差」（算法在 finance-board/bank-fee.ts）。确认过的回款才能记，撤销确认时一起清掉（proof-db 条件撤销）。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 凭证写 } from "@/lib/team-scope";
 import { 币种名 } from "@/lib/currency";
@@ -13,6 +13,8 @@ import { 财务板块开着 } from "./finance-board/switch";
 import { 手续费合, 能有手续费 } from "./finance-board/bank-fee";
 import { 分, 元, 原到账编号 } from "./finance-board/money";
 import { 老单吗, 读钱 } from "./finance-board/stage-db";
+
+const prisma = 包库("财务");
 
 type 错 = { ok: false; error: string };
 const 拒 = (error: string): 错 => ({ ok: false, error });

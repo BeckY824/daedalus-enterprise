@@ -1,9 +1,11 @@
 /** 核对表导入和提成公式碰在一起的两件事（T-0699）：补齐了也不自动固定，要先说；带确认的脚本先不让跑。T-0826 做完再拆 */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 事务里负责人的口径 } from "./commission-db";
 import { 结算状态值 } from "./order-amount";
 import { 每人选口径开着 } from "./settle-pick-switch";
+
+const prisma = 包库("财务");
 
 const 会影响公式的头: ReadonlySet<string> = new Set(["合同金额", "合同币种", "居间费", "可开票金额", "状态"]);
 export const 补齐不固定话 = (单数: number) => `有 ${单数} 单已确认结算、按公式提成还没固定：这次补齐的合同金额、费用不会自动固定提成，要请系统管理员撤销结算确认、再确认一次`;

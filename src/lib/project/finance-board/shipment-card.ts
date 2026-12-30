@@ -4,7 +4,7 @@
  */
 import { 分段查 } from "@/lib/sql-chunk";
 import { 还能追的 } from "./visible";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -16,6 +16,8 @@ import { 放行摆数, type 放行数 } from "./shipment-db";
 import { 发货停了, 过了备货, 备货位 } from "./shipment-gate";
 import { 发货表, 原状态, type 发货原状态 } from "./states";
 import { 老单吗 } from "./stage-db";
+
+const prisma = 包库("财务");
 
 export type 发货行 = {
   id: string; seq: number; status: string; 版本: string;

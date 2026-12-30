@@ -1,10 +1,12 @@
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分片 } from "@/lib/sql-chunk";
 import { 照限定, 财务板块写 } from "@/lib/team-scope";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import type { 指定人岗位 } from "@/lib/enterprise/finance-people-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
+
+const prisma = 包库("财务");
 
 export const 不能办话 = "你不在这份名单里，办不了这一步";
 /** 公海里的单要先领取才能动钱：退款、取消、付款阶段、冲抵、多收用同一句 */

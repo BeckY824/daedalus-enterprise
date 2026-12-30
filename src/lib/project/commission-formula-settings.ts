@@ -1,5 +1,5 @@
 /** 设置页「提成比例 · 按人设置」的公式数据（T-0699 U3）。只在服务端用；只下发给能配的人（读按人提成数据 里判），不能配的人一个字都不给 */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { getSetting } from "@/lib/settings";
 import type { 组织 } from "@/lib/enterprise/org";
 import { 同名带邮箱 } from "@/lib/utils";
@@ -13,6 +13,8 @@ import type { 公式设置 } from "./commission-formula-words";
 import { 读费用字段们 } from "./fee-algo";
 import { 能看字段 } from "./fee-values";
 import { 分段查 } from "@/lib/sql-chunk";
+
+const prisma = 包库("财务");
 
 export async function 读公式设置(人们: readonly { id: string; role: string }[], org: 组织): Promise<公式设置> {
   const [存, 费用们, 字段们] = await Promise.all([getSetting(提成公式键) as Promise<unknown>, 读公式费用项们(prisma), 读费用字段们()]);

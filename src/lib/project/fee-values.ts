@@ -7,7 +7,7 @@
  * 填 = 字段启用 + 我有可填角色 + 我看得到这个项目的金额。全部随「财务管理」：关着 = 回空 / 拒绝
  */
 import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
@@ -23,6 +23,9 @@ import { 结算开着 } from "./settle-switch";
 import { 读费用字段们, 财务名单键, 费用不可填角色, type 费用字段行 } from "./fee-algo";
 
 import { 费用值动作, 没看到话, 只能看话 } from "./settle-words";
+
+const prisma = 包库("财务");
+
 export { 费用值动作, 没看到话, 只能看话 };
 export const 不能填话 = "你没有填这个费用字段的权限";
 const 金额上限 = 1e12;

@@ -4,7 +4,7 @@
  * 不列：经导入进订单的单（不计提成）、线下已发过提成和提成待判定的单——叫人撤销重确认也固定不了。
  * 同一套名单和原因，改完提成公式也用（T-1517，某人没固定）：只看这个人当负责人的单。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import { 项目不在公海 } from "./pool-cond";
@@ -20,6 +20,8 @@ import { 预告只看得到 } from "./settle-confirm-preview";
 import { 没固定的原因 } from "./settle-unfixed";
 import { 没固定原因, 订单底价谁填话 } from "./settle-words";
 import { 结算开着 } from "./settle-switch";
+
+const prisma = 包库("财务");
 
 export type 没固定名单 = { 共: number; /** 最多先列 名单先列 条 */ 们: { 编号: string; 项目: string; 原因: string }[] };
 export const 名单先列 = 20;

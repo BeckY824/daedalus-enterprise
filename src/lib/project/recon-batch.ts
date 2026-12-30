@@ -11,7 +11,7 @@ import { 红冲清零号们 } from "./red-zero";
 import { 照记的红字, type 照记红字 } from "./recon-red";
 import { randomUUID } from "node:crypto";
 import type { EntImportBatch, Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 带钩写, 库忙错误, 查完再写, type 事务钩 } from "@/lib/check-then-write";
 import type { FxDeps } from "@/lib/fx";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -28,6 +28,8 @@ import { 核对写 } from "./recon-scope";
 import type { 数据页 } from "./recon-sheet";
 import { 不在范围话, 做快照, 拆两表, 排步骤, 核期, 组of, 落盘话, 写一步, 读现状, 还项目, type 列值, type 快照, type 操作人, type 步, type 现状 } from "./recon-steps";
 import { 撤销确认结算 } from "./settle-write";
+
+const prisma = 包库("财务");
 
 export const 断了毫秒 = 5 * 60_000;
 const 默认段长 = 20_000;

@@ -3,7 +3,7 @@
  * 关着（凭证开着 = false）时第一行就返回，不查库、不提醒。
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 能进开票名单, 可标已开票的人 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org";
@@ -28,6 +28,8 @@ import { 到卡, 回款落点, 金额总览落点 } from "./proof-card";
 import { 建议价落点 } from "./finance-board/price-words";
 import { 底价情况, 结清要底价 } from "./finance-board/price-relief";
 import { 缺项叫法, 财务还差, 财务拦话, 财务提醒话, 是首款节点, type 财务步, type 财务数据 } from "./finance-required";
+
+const prisma = 包库("财务");
 
 type 项目行 = { id: string; name: string; createdAt: Date | string; ownerId?: string | null; node: string; settleStatus: string | null; settleAmount: number | null; settleCurrency: string | null; contractAmount: number | null; contractCurrency: string | null; invoicedAmount: number | null };
 
@@ -92,7 +94,7 @@ export async function 财务步还差(tx: 读库, 规则: 组织规则, p: 项�
 }
 
 /** 财务名单里的人（设置「可标已开票」名单里当下还能进开票名单的），带名字（名字从账号表取；名字为空的只在显示时滤，收件人照发） */
-export async function 财务名单们(db: Pick<Prisma.TransactionClient, "user">, org: 组织 | null): Promise<{ id: string; name: string }[]> {
+export async function 财务名单们(db: { user: Pick<Prisma.TransactionClient["user"], "findMany"> }, org: 组织 | null): Promise<{ id: string; name: string }[]> {
   const ids = 可标已开票的人(org).filter((id) => 能进开票名单(id, org));
   if (!ids.length) return [];
   const 们 = await 分段查(ids, (段) => db.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));

@@ -5,7 +5,7 @@
  *   - 确认时带回财务看过的格（键），只写这些；预览之后变了的不写，和别的没写的一起由 写核对批次 的结果列出（另没写）。
  */
 import { createHash } from "node:crypto";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { beijingWallIso } from "@/lib/business-clock";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
@@ -16,6 +16,8 @@ import { 接着写拒们 } from "./recon-formula-note";
 import { 数据页们, type 读到的表 } from "./recon-read";
 import { 编号头, 规整文字, 订单编号头, 页名, type 数据页 } from "./recon-sheet";
 import type { 操作人 } from "./recon-steps";
+
+const prisma = 包库("财务");
 
 /**
  * 页面上「确认结算」「已确认单补底价」写不写（会当场固定提成）。和脚本的 --with-confirm 是同一个参数，先不写、只列出；

@@ -2,7 +2,7 @@
  * 批量「开通前已发货」页（T-1056）可点的单：订单阶段、无结局、停在生产备货 / 物流运输、老单、没标过、没有在走的发货单。
  * 谁看得到和 开通前已发货 同一套：自己负责的；系统管理员另看负责人已停用的。只取名字，金额、合同在查库那一步就不取
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
@@ -12,6 +12,8 @@ import { 取新老单时刻 } from "./order-age-db";
 import { 是老单 } from "./order-age";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
+
+const prisma = 包库("财务");
 
 export type 可点的单 = { id: string; 项目: string; 客户: string | null; 节点: string; /** 代停用的负责人点时是他的名字，自己的单是 null */ 代: string | null };
 

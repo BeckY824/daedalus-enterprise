@@ -1,10 +1,12 @@
 /** 放行后到账被撤销确认（T-1429）：只提醒财务和负责人，单子不动、不拦发货 */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 财务板块开着 } from "./switch";
 import { 项目列 } from "./shipment-write";
 import { 收件, 给负责人 } from "./shipment-notify";
+
+const prisma = 包库("财务");
 
 /** 事务外调：撤销已经成了，这里出错只记日志 */
 export async function 提醒撤了到账(操作人: string, projectId: string, paymentId: string, 原确认: Date) {

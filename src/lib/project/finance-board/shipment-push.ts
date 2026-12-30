@@ -4,7 +4,7 @@
  * 两个退回都在调用方的事务里跑（单子改了、节点一定跟着退），回要重算状态的客户
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库带原始 } from "@/lib/pack-db";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 项目变了重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -15,6 +15,8 @@ import { 改项目节点 } from "../node-write";
 import { 本套位置, 是交付 } from "../nodes";
 import { 企业版字典 } from "../stage-dict";
 import { 发货堵走, 过了备货, 备货位, 查真发过 } from "./shipment-gate"; import { 发货撤回理由 } from "../stage-gates";
+
+const prisma = 包库带原始("财务");
 
 export type 推进结果 = { 推到?: string; 还差?: string[] };
 type 人 = { id: string; name: string };

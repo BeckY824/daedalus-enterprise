@@ -6,7 +6,7 @@
  *   - 币种不相加：主币种占数字格，别的币种写在「其他币种…」那一列。空 = 没填，0 = 填了 0。
  *   - 大表：先只取 id，再每 500 单一批取数，批与批之间让出进程。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { recordAudit } from "@/lib/audit";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { 金额 } from "@/lib/currency";
@@ -34,6 +34,8 @@ import { 隐底价开着 } from "./settle-pick-switch";
 import { 结算开着 } from "./settle-switch";
 import { 页名, 底价头们, 底价币种头, 成表, 核对表版本, 编号头, 订单编号头, 见平台批次, 批次成表, type 格值 } from "./recon-sheet";
 import { 平台单们, 批次分表 } from "./finance-board/platform-show";
+
+const prisma = 包库("财务");
 
 export const 财务管理关着话 = "「财务管理」没打开，不能导出核对表";
 /** 超过就不导、报出来：核对表少一截比导不出来更糟 */

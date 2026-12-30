@@ -1,10 +1,12 @@
 /** 开票申请表单上的「合同还能开」（T-1390）：可开票金额、已开票合计都用发票卡那一套，再减在途申请。只提醒，不拦提交 */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 改写合同列 } from "../contracts-db";
 import { 开票分母含算法 } from "../fee-algo";
 import { 费用口径of } from "../invoiced-state";
 import { 发票合计们 } from "../proof-invoice-sum";
 import { 分, 填了合同金额 } from "./money";
+
+const prisma = 包库("财务");
 
 export async function 还能开of(projectId: string, 申请们: readonly { status: string; amount: number; currency: string }[]): Promise<{ 数: number; 币种: string } | null> {
   const 原 = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true, currency: true, contractCurrency: true, contractAmount: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoicedAmount: true } });

@@ -7,7 +7,7 @@
  *   - 提醒里只有单子名和等了几天，不带金额
  *   - 回款凭证被退回、还没补（T-1456，proof-returned.ts）：改催负责人补传，从退回起算，满 2 个再告诉直属上级（没有就系统管理员）；在公海没有负责人，满 1 个告诉系统管理员一次。补传后转回催财务，从补传起算
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 北京日, 下一天, 是工作日 } from "@/lib/enterprise/cn-workday";
 import { 凭证开着 } from "../proof-switch";
 import { 启用时间, 记启用时间 } from "./settings";
@@ -19,6 +19,8 @@ import { 按财务页分 } from "./invoicing-link";
 import { 能看的财务 } from "./finance-send";
 import { 退回过的回款, 跟单人们, 上级或管理员 } from "./proof-returned";
 import { 到卡, 回款落点 } from "@/lib/project/proof-card";
+
+const prisma = 包库("财务");
 
 type 待办 = { id: string; 起: Date; 名: string; link: string; /** 财务自己发起的由另一位财务点 */ 发起人?: string; /** 一单的事：财务先过「能看项目」；整批回款没有 */ 项目?: string; /** 进去重键：哪种起算 */ 种?: "退回" | "补传"; /** 凭证退回没补：催这位负责人，不催财务 */ 补证?: string; /** 退回没补、单子在公海：没有负责人，告诉系统管理员 */ 公海?: true };
 

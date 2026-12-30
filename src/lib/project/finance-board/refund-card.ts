@@ -1,5 +1,5 @@
 /** 项目页退款卡（界面-05）的读法：退款单、能退的到账、普通单取消，连同能点哪几个按钮。只给能看合同金额的人；回 null 就不下发、不画 */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import type { SessionUser } from "@/lib/auth";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -19,6 +19,8 @@ import { 能核取消 } from "./cancel-pending";
 import { 发票超留下 } from "./cancel-tell";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 import type { Prisma } from "@/generated/prisma";
+
+const prisma = 包库("财务");
 
 export type 退款条 = {
   id: string; kind: string; amount: number; currency: string; reason: string | null; status: string; returnReason: string | null;

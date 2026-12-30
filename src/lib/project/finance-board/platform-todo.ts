@@ -1,6 +1,6 @@
 /** 平台单等财务办的两样（T-1441 / T-1442）：整单取消、本单退货。待办、通知现值都从这里读；通知只发站内 */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库带原始 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
@@ -12,6 +12,8 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 财务板块开着 } from "./switch";
 import { 财务收件 } from "./finance-send";
 import { 平台待核取消SQL, 平台待确认退货SQL } from "./platform-rule.mjs";
+
+const prisma = 包库带原始("财务");
 
 // 用到时再读：和 ../db 有循环引用，模块加载时它可能还没就绪
 const 取消类 = (): string[] => [默认异常类别id["纠纷取消"], 默认异常类别id["作废"]];

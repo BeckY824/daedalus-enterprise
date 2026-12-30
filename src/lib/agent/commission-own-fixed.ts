@@ -6,7 +6,7 @@
  */
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 一段, 本人提成说明 } from "@/lib/pack-slots";
-import { defaultClient } from "../prisma";
+import { 包库不限范围 } from "@/lib/pack-db";
 import { 有规矩 } from "@/lib/house-rules";
 import { 公海名打码 } from "../enterprise/phone-mask";
 import { 金额 as 金额格式, 按币种合计 } from "@/lib/currency";
@@ -16,6 +16,8 @@ import { 仅创建人ids, 仅创建人条件 } from "../project/list";
 import { 订单展示金额含来源, 订单金额列 } from "../project/order-amount";
 import { 结算开着 } from "../project/settle-switch";
 import { 不计提原因, 口径关着 } from "./commission-unfixed";
+
+const defaultClient = 包库不限范围("财务");
 
 const 最多列 = 50;
 const 照说 = "本人那份和合计照这里的数说，不许用提成总额乘分配比例自己算，不同币种不许相加、不换算";

@@ -3,12 +3,14 @@
  * 只认下面这几种读法，多读一张表、多一个条件就抛错，不会悄悄当成没有。
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 是老单 } from "./order-age";
 import { 取新老单时刻 } from "./order-age-db";
 import { 项目列 } from "./stage-db";
+
+const prisma = 包库("财务");
 
 type 条件 = Record<string, unknown> & { projectId?: string; id?: string };
 

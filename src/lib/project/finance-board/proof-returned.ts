@@ -4,10 +4,12 @@
  *   - 补传 = 现有的有效凭证都是退回之后才传的
  *   - 退回一张时手里还有别的有效凭证、从没退回、从没传过：都不在返回里，照原来算
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 是系统管理员of, 直属上级of, 离职直属上级, 负责人和上级, type 组织 } from "@/lib/enterprise/org-core";
 import { 凭证开着 } from "../proof-switch";
+
+const prisma = 包库("财务");
 
 export type 凭证状况 = { 种: "退回" | "补传"; /** 退回 = 最后一次退回那一刻；补传 = 补上那一刻 */ 起: Date };
 

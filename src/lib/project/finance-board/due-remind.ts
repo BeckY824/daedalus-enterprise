@@ -15,7 +15,7 @@
  */
 import { 到卡, 回款落点, 交付落点 } from "@/lib/project/proof-card";
 import { randomUUID } from "node:crypto";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting, setSetting } from "@/lib/settings";
@@ -47,6 +47,9 @@ import { 退回过的回款, 跟单人们 } from "./proof-returned";
 import { 到期提前天数键 } from "@/lib/settings-pack-words";
 export { 到期提前天数键 };
 import { 催验收天数键 } from "@/lib/settings-pack-words";
+
+const prisma = 包库("财务");
+
 export { 催验收天数键 };
 const 默认提前 = 7, 默认催验收 = 15;
 const 天数 = async (键: string, 默认: number): Promise<number> => {

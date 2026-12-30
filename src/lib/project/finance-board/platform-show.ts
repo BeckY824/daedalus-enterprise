@@ -2,7 +2,7 @@
  * 平台单在别处怎么露（T-1056）：开票、到账记在结算批次上，不写项目的回款和发票——对账导出和首页 AI 不能因此答成「没开票」。
  * 开关关着不查库。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 财务板块开着 } from "./switch";
@@ -15,6 +15,8 @@ import type { BusinessConfig } from "@/lib/business-config";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
+
+const prisma = 包库("财务");
 
 /** 这些项目里标了平台单的 */
 export async function 平台单们(ids: readonly string[]): Promise<Set<string>> {

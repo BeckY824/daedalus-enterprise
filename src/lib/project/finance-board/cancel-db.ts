@@ -5,7 +5,7 @@
 import { 取消对一下 } from "./todo-notice";
 import { 取消后对一下 } from "./cancel-tell";
 import { 查完再写 } from "@/lib/check-then-write";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "./switch";
@@ -22,6 +22,8 @@ import { 已取消项目, 登记话 } from "./refund-new";
 import { 能核取消 } from "./cancel-pending";
 import { 凭证开着 } from "../proof-switch";
 import { 退款话, type 退款操作人 } from "./refund-db";
+
+const prisma = 包库("财务");
 
 type 结果 = { ok: true; projectId: string } | { ok: false; error: string };
 const 拒 = (error: string) => ({ ok: false as const, error });

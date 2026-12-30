@@ -1,7 +1,7 @@
 /** 撤回、取消，和放行后只改收货信息（T-1429）。对外照旧从 shipment-db.ts 拿 */
 import { 单开头, 我的单, 记日志, 放行办结, 补记签收, 规整, type 发货操作人 } from "./shipment-db";
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库带原始 } from "@/lib/pack-db";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 重算发货应收 } from "./stage-db";
@@ -12,6 +12,8 @@ import { 当场推进, 退完重算, type 推进结果 } from "./shipment-push";
 import { 改单, 发货话, type 项目 } from "./shipment-write";
 import { 给岗位, 岗位键, 收件, 给负责人 } from "./shipment-notify";
 import { 收件串 } from "./receiver-key";
+
+const prisma = 包库带原始("财务");
 
 type 错 = { ok: false; error: string };
 type 结果 = ({ ok: true; 提示?: string } & 推进结果) | (错 & { 原单号?: string; 安排版本?: string });

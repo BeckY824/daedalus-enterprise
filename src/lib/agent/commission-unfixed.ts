@@ -3,7 +3,7 @@ import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import type { Prisma } from "@/generated/prisma";
 import type { 没算出来说明 } from "@/lib/pack-slots";
 import { 看得到的项目号 } from "./records-reply";
-import { prisma, defaultClient } from "../prisma";
+import { 包库, 包库不限范围 } from "@/lib/pack-db";
 import { 限定的我 } from "../team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "../enterprise/org";
@@ -18,6 +18,9 @@ import { 每人选口径开着 } from "../project/settle-pick-switch";
 import { 视图外部拒 } from "../enterprise/view-as";
 import { 结算开着 } from "../project/settle-switch";
 import { 结算状态值, 订单金额列of } from "../project/order-amount";
+
+const prisma = 包库("财务");
+const defaultClient = 包库不限范围("财务");
 
 /** 说明里最多列几个项目（按原因的计数是全的） */
 const 最多列 = 20;
