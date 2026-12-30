@@ -620,6 +620,18 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 .cth-reply { font-size: var(--fs-body); overflow-wrap: anywhere; min-width: 0; }
 .cth-reply-who { color: var(--ink); }
 .cth-reply-body { white-space: pre-wrap; }
+/* 回复上的认可、改一句（T-0664） */
+.cth-nod-acts { display: flex; flex-wrap: wrap; gap: var(--s1); margin-left: -7px; }
+.cth-nod-acts .cth-nod-btn { color: var(--text-muted); font-size: var(--fs-note); }
+.cth-nod-acts .cth-nod-btn[aria-pressed="true"] { color: var(--ink); font-weight: var(--fw-strong); }
+.cth-pick { cursor: pointer; text-decoration: underline dashed var(--field-line); text-underline-offset: 4px; }
+.cth-pick:hover, .cth-pick:focus-visible { color: var(--ink); text-decoration-color: currentColor; }
+.cth-edit { display: flex; flex-direction: column; gap: var(--s1); margin: var(--s1) 0; white-space: normal; }
+.cth-edit-btns { display: flex; justify-content: flex-end; gap: var(--s2); }
+.cth-del { color: var(--text-muted); margin-right: var(--s1); }
+.cth-rev { color: var(--ink); }
+.cth-edit-line { display: block; }
+@media (max-width: 767px) { .cth-nod-acts .cth-nod-btn, .cth-edit-btns .ant-btn { min-height: 32px; } }
 .cth-acts { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); margin-top: var(--s2); min-width: 0; }
 .cth-reply-input { flex: 1 1 200px; min-width: 0; }
 .cth-btns { display: inline-flex; flex-wrap: wrap; gap: var(--s2); flex: none; margin-inline-start: auto; }

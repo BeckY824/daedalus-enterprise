@@ -3213,8 +3213,36 @@ model EntCoachReply {
   userId    String
   body      String
   createdAt DateTime      @default(now())
+  nods      EntCoachNod[]
+  edits     EntCoachEdit[]
 
   @@index([topicId, createdAt])
+}
+
+/// 教练主题回复上的「认可」（T-0664，迁移 20261230110000）：一人对一条回复一行，撤回即删。回复真删时级联
+model EntCoachNod {
+  id      String        @id @default(cuid())
+  replyId String
+  reply   EntCoachReply @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  userId  String
+  at      DateTime      @default(now())
+
+  @@unique([replyId, userId])
+}
+
+/// 回复上的「改一句」（T-0664）：每改一次一行，回复原文不动；界面每一句取最新一版。回复真删时级联
+model EntCoachEdit {
+  id       String        @id @default(cuid())
+  replyId  String
+  reply    EntCoachReply @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  userId   String
+  /// 改的是回复里的第几句（从 0 起，断法见 coach-topic.ts 断句）
+  sentence Int
+  original String
+  revised  String
+  at       DateTime      @default(now())
+
+  @@index([replyId, at])
 }
 
 /// 企业版必填拦截记录（迁移 164）：往前推节点被「缺必填」拦下时记一行（客户要：时间、客户 / 项目编号、节点、缺哪几项；先只记录不报警，之后按天按节点出数）。

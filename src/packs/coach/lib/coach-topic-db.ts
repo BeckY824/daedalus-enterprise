@@ -22,7 +22,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
 import {
   发起身份of, 能发主题, 不能发主题话, 能看主题, 能回主题, 能关主题, 能删主题, 冻结了, 回复后状态, 主题输入问题, 回复输入问题,
-  发起通知谁, 回复通知谁, 关闭通知谁, 主题标题上限, 主题内容上限, type 主题项目, type 发起身份, type 主题状态,
+  发起通知谁, 回复通知谁, 关闭通知谁, 主题标题上限, 主题内容上限, 不能点评回复话, 回复上限, 断句, type 主题项目, type 发起身份, type 主题状态,
 } from "@/packs/coach/lib/coach-topic";
 import { 能看项目, 权限项目选, type 谁 } from "@/lib/enterprise/permissions";
 import { 读离职交接自, 读离职交接批 } from "@/lib/enterprise/offboard-trace";
@@ -56,7 +56,12 @@ async function 读项目(projectId: string): Promise<项目行 | null> {
 }
 
 export type 主题人 = { id: string; name: string; 身份: string };
-export type 主题回复给界面 = { id: string; name: string; body: string; createdAt: string; 是负责人: boolean };
+export type 主题回复给界面 = { id: string; name: string; body: string; createdAt: string; 是负责人: boolean;
+  /** 认可（T-0664）：谁、何时；id = 认可人 */
+  认可: { id: string; name: string; at: string }[]; 我认可了: boolean; 能点评: boolean;
+  /** 改一句：每一句一条、取最新一版；句 = 第几句（断句的下标） */
+  改句: { 句: number; 原句: string; 改后: string; name: string; at: string }[];
+};
 export type 主题给界面 = {
   id: string; node: string; title: string; body: string; status: 主题状态; createdAt: string; closedAt: string | null;
   /** 关的人；已关闭又是 null = 项目进公海时系统自动关的 */
@@ -109,7 +114,10 @@ export function 署名身份(t: { authorId: string; authorRole?: string | null }
   return 发起身份of({ id: t.authorId, role: 作者账号 ?? null }, 判, org) ?? 角色叫法(org, t.authorId);
 }
 
-type 主题库行 = { id: string; projectId: string; node: string; title: string; body: string; authorId: string; authorRole: string | null; status: string; closedById: string | null; closedAt: Date | null; deletedAt: Date | null; createdAt: Date; replies: { id: string; userId: string; body: string; createdAt: Date }[] };
+type 主题库行 = { id: string; projectId: string; node: string; title: string; body: string; authorId: string; authorRole: string | null; status: string; closedById: string | null; closedAt: Date | null; deletedAt: Date | null; createdAt: Date; replies: { id: string; userId: string; body: string; createdAt: Date; nods: { userId: string; at: Date }[]; edits: { userId: string; sentence: number; original: string; revised: string; at: Date }[] }[] };
+
+/** 回复连它的认可、改句一起读，都按时间升序 */
+const 回复带 = { orderBy: { createdAt: "asc" }, include: { nods: { orderBy: { at: "asc" } }, edits: { orderBy: { at: "asc" } } } } as const;
 
 /** 库里的行 → 界面（只给看得到的；先过滤再调） */
 async function 给界面(me: 谁, 行们: 主题库行[], p: 项目行, 判: 主题项目, org: 组织 | null): Promise<{ 们: 主题给界面[]; 叫: (id: string | null | undefined) => string }> {
@@ -117,7 +125,7 @@ async function 给界面(me: 谁, 行们: 主题库行[], p: 项目行, 判: 主
   for (const t of 行们) {
     人id.add(t.authorId);
     if (t.closedById) 人id.add(t.closedById);
-    for (const r of t.replies) 人id.add(r.userId);
+    for (const r of t.replies) for (const x of [r, ...r.nods, ...r.edits]) 人id.add(x.userId);
   }
   const 账号们 = await defaultClient.user.findMany({ where: { id: { in: [...人id].filter(Boolean) } }, select: { id: true, name: true, role: true } });
   const 名 = new Map(账号们.map((u) => [u.id, u.name]));
@@ -141,7 +149,14 @@ async function 给界面(me: 谁, 行们: 主题库行[], p: 项目行, 判: 主
     createdAt: t.createdAt.toISOString(), closedAt: t.closedAt?.toISOString() ?? null,
     作者: { id: t.authorId, name: 叫(t.authorId), 身份: 署名身份(t, 账号.get(t.authorId), 判, org) },
     关的人: t.closedById ? 叫(t.closedById) : null,
-    回复们: t.replies.map((r) => ({ id: r.id, name: 叫(r.userId), body: 码(r.body), createdAt: r.createdAt.toISOString(), 是负责人: r.userId === p.ownerId })),
+    回复们: t.replies.map((r) => ({ id: r.id, name: 叫(r.userId), body: 码(r.body), createdAt: r.createdAt.toISOString(), 是负责人: r.userId === p.ownerId,
+      认可: r.nods.map((n) => ({ id: n.userId, name: 叫(n.userId), at: n.at.toISOString() })),
+      我认可了: r.nods.some((n) => n.userId === me.id),
+      能点评: !不能点评回复话(me, t, 判, org, r.userId),
+      // edits 按时间升序：同一句后面的盖前面的
+      改句: [...new Map(r.edits.map((e) => [e.sentence, e])).values()]
+        .map((e) => ({ 句: e.sentence, 原句: 码(e.original), 改后: 码(e.revised), name: 叫(e.userId), at: e.at.toISOString() })),
+    })),
     能回: 能回主题(me, t, 判, org), 能关: 能关主题(me, t, 判, org, !!作者看得到 && !作者看得到.has(t.authorId)), 能删,
     ...(录 ? { 录音: { id: 录.id, 时长毫秒: 录.durationMs, 能听: 能听原声(me, 录, 判, org), 转写: 码(给人看的文字(录.transcript, me, org, 判)), 音频没了: !!录.audioPurgedAt } } : {}),
     };
@@ -163,7 +178,7 @@ export async function 读项目主题(me: 谁, projectId: string): Promise<项�
   const 行们 = await defaultClient.entCoachTopic.findMany({
     where: { projectId: p.id, deletedAt: null },
     orderBy: { createdAt: "desc" },
-    include: { replies: { orderBy: { createdAt: "asc" } } },
+    include: { replies: 回复带 },
   });
   const 看得到 = 行们.filter((t) => 能看主题(me, t, 判, org));
   const 身份 = 发起身份of(me, 判, org);
@@ -198,7 +213,7 @@ export async function 读项目主题(me: 谁, projectId: string): Promise<项�
 /** 按编号取一条（通知跳转、回复后刷新用）：看不到项目、看不到这条、删了的 = null */
 export async function 读一条主题(me: 谁, topicId: string): Promise<主题给界面 | null> {
   if (!有规矩("教练") || typeof topicId !== "string" || !topicId) return null;
-  const t = await defaultClient.entCoachTopic.findUnique({ where: { id: topicId }, include: { replies: { orderBy: { createdAt: "asc" } } } });
+  const t = await defaultClient.entCoachTopic.findUnique({ where: { id: topicId }, include: { replies: 回复带 } });
   if (!t || t.deletedAt) return null;
   const p = await 读项目(t.projectId);
   if (!p) return null;
@@ -352,6 +367,66 @@ export async function 回复主题(me: 人, topicId: string, body: unknown): Pro
     return { ok: true, status, 提示: `发起点评的 ${发起人?.name ?? "已不在的成员"} 已看不到这个项目，收不到这条回复；谈完可以直接关闭` };
   }
   return { ok: true, status };
+}
+
+/** 认可、改句共用：按回复编号读回复、主题、项目，判能不能点 */
+async function 要点评的回复(me: 人, replyId: string) {
+  if (!有规矩("教练")) return { ok: false as const, error: "教练主题只在企业版里有" };
+  const 没了 = { ok: false as const, error: "这条回复已经不在了，刷新看看" };
+  if (typeof replyId !== "string" || !replyId) return 没了;
+  const r = await defaultClient.entCoachReply.findUnique({ where: { id: replyId }, select: { id: true, topicId: true, userId: true, body: true } });
+  const x = r && (await 读主题(r.topicId));
+  if (!r || !x) return 没了;
+  const 话 = 不能点评回复话(me, x.t, 判项目(x.p), await 读组织(), r.userId);
+  return 话 ? { ok: false as const, error: 话 } : { ok: true as const, r, ...x };
+}
+/** 认可、改句的留痕：不带句子内容；不发通知、不改主题状态 */
+const 点评留痕 = (me: 人, action: string, 话: string, x: { t: { id: string; title: string }; p: 项目行 }) =>
+  recordAudit({ user: me, action, entity: "EntCoachTopic", entityId: x.t.id, summary: `${话}（主题「${通知文字打码(x.t.title)}」，项目「${项目名出口(x.p)}」）` });
+
+/** 认可（T-0664）：一人一条回复一行，再点一次不重复记、时间不变 */
+export async function 认可回复(me: 人, replyId: string): Promise<结果> {
+  const x = await 要点评的回复(me, replyId);
+  if (!x.ok) return x;
+  const 键 = { replyId: x.r.id, userId: me.id };
+  const 点过 = await defaultClient.entCoachNod.findUnique({ where: { replyId_userId: 键 }, select: { id: true } });
+  // 点过了也走一遍写：切换视图的拦在写上
+  await 主题写(() => prisma.entCoachNod.upsert({ where: { replyId_userId: 键 }, update: {}, create: { ...键, at: new Date() } }));
+  if (!点过) await 点评留痕(me, "coach-nod", "认可了一条回复", x);
+  return { ok: true };
+}
+
+/** 撤回认可：只删自己的 */
+export async function 撤回认可(me: 人, replyId: string): Promise<结果> {
+  const x = await 要点评的回复(me, replyId);
+  if (!x.ok) return x;
+  const { count } = await 主题写(() => prisma.entCoachNod.deleteMany({ where: { replyId: x.r.id, userId: me.id } }));
+  if (count) await 点评留痕(me, "coach-nod-undo", "撤回了认可", x);
+  return { ok: true };
+}
+
+/**
+ * 改一句：第几句和原句要对得上（原文的字，或看的人看到的打码字）；回复原文不动，每改一次存一行。
+ * 改后里的打码字按原文还原再判、再存：框里带出的是最新改后那句，所以以前的改后（新的在前）也算原文
+ */
+export async function 改一句(me: 人, replyId: string, 第几句: unknown, 原句: unknown, 改后: unknown): Promise<结果> {
+  const x = await 要点评的回复(me, replyId);
+  if (!x.ok) return x;
+  const 传来 = typeof 原句 === "string" ? 原句.trim() : "";
+  if (!传来) return { ok: false, error: "先在回复里选中要改的那一句" };
+  // 下标不是整数、越界：取不到这一句
+  const i = Number.isInteger(第几句) ? (第几句 as number) : -1;
+  const 句 = 断句(x.r.body)[i];
+  if (!句 || (传来 !== 句.字 && 传来 !== 断句(码of(x.p)(x.r.body))[i]?.字)) return { ok: false, error: "这条回复改过了，刷新再改" };
+  const 版们 = await defaultClient.entCoachEdit.findMany({ where: { replyId: x.r.id, sentence: i }, orderBy: { at: "desc" }, select: { revised: true } });
+  const revised = typeof 改后 === "string" ? 打码还原(改后.trim(), [...版们.map((v) => v.revised), 句.字, x.r.body]) : "";
+  if (!revised) return { ok: false, error: "改后的话不能是空的" };
+  if (版们.length && revised === 版们[0].revised) return { ok: false, error: "和现在改后的那句一样" };
+  if (revised === 句.字) return { ok: false, error: "改后和原句一样" };
+  if (revised.length > 回复上限) return { ok: false, error: `改后最多 ${回复上限} 字` };
+  await 主题写(() => prisma.entCoachEdit.create({ data: { replyId: x.r.id, userId: me.id, sentence: i, original: 句.字, revised, at: new Date() } }));
+  await 点评留痕(me, "coach-edit", "改了回复里的一句", x);
+  return { ok: true };
 }
 
 /** 关闭（Q7）：发起人或系统管理员；关了只读、留痕 */
