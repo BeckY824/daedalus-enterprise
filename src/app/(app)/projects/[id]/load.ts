@@ -1,4 +1,7 @@
-import { 下一步版of } from "@/lib/enterprise/follow-next-step"; import { prisma, defaultClient } from "@/lib/prisma";
+import { 下一步版of } from "@/lib/enterprise/follow-next-step"; import { 项目移交中 } from "@/lib/enterprise/handover-waiting";
+import { 本人要移交 } from "@/lib/enterprise/project-handover";
+import { 自己转不另审 } from "@/lib/enterprise/handover-review";
+import { prisma, defaultClient } from "@/lib/prisma";
 import { 时限标签, 读进程段, 可选联系人of, 记沟通联系人of, 主联系人看不到of } from "./load-process";
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { 下一步墙钟 } from "@/lib/project/next-step-time"; import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
@@ -353,6 +356,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     : await prisma.lead.findUnique({ where: { id: p.sourceLeadId }, select: { name: true, convertedAt: true } }).then((l) => ({ name: l?.name ?? null, convertedAt: l?.convertedAt ? dayjs(l.convertedAt).format("YYYY-MM-DD") : null }));
   const 公海 = !!p.pooledAt;
   const 企业 = 有规矩("项目");
+  const 移交行 = 企业 && org && !p.pooledAt && !创建只读 ? await 项目移交中(p.id, me.id, org) : null;
   const 迁出其他费用 = 企业 && (await 项目页口.其他费用已迁出());
   // 领取跟服务端 领公海项目准备 同一把尺：能新建和领取 且 能领公海（渠道运营、市场管理、教练不摆、不灰）
   const 能领 = !企业 || (能新建和领取(me, org) && 能领公海(me, org));
@@ -657,6 +661,9 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ...(有规矩("项目") && 能转 && org && 原负责人在市场手里(org, p.ownerId) ? { 原是市场成员: true } : {}),
     // 自己是创建人（E-846）：转给谁都还能只读看，不逐人列（逐个列 = 把全员 id 摆进受限详情页数据，哨兵不放行），只给一个「都能看」
     ...(有规矩("项目") && 能转 && p.creatorId === me.id && 创建人算市场成员(org, me.id) ? { 转后都能看: true } : {}),
+    // 单独转让要不要先审核、确认，和正在移交的那一笔（T-1777）
+    ...(企业 && 能转 && org && 本人要移交(org, me.id, p) ? { 转让要: 自己转不另审(org, me.id) ? "直接确认" as const : "先审核" as const } : {}),
+    ...(移交行 ? { 移交中: 移交行 } : {}),
     ...(钱遮 ? { 钱不给: true as const } : {}),
     ...(有规矩("项目") && 能转 && !(p.creatorId === me.id && 创建人算市场成员(org, me.id)) ? { 转后还能看: 候选.filter((c) => 能看项目(me, { ...p, ...换负责人(c.id), 已加入 }, org)).map((c) => c.id) } : {}),
     能放公海: !公海 && 能放回公海(me, p, org) && (能进公海的阶段 as readonly string[]).includes(p.phase) && !(企业 && p.result), // 已结束的不能单独放回（X-70）
