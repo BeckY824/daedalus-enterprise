@@ -33,6 +33,9 @@ const plugin: Plugin = { name: "ent-hc1", setup(b) {
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
+/** 固定基准：纪元后第 10 天 12:00（北京）；页面时钟和造的时刻都从它算 */
+const 基 = (9 * 24 + 4) * 3_600_000;
+
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
@@ -47,6 +50,7 @@ beforeAll(async () => {
     import { 今天两组 } from '@/app/(app)/dashboard/home-todo-text';
     import { configureBrowserBusinessTimeZone } from '@/lib/business-clock';
     configureBrowserBusinessTimeZone('Asia/Shanghai');
+    const 基 = ${基};
     const 长 = '某某超长贸易进出口有限公司'.repeat(4);
     const 卡数 = { "month-new": 591, key: 123, "no-follow": 4802, "due-soon": 0 };
     const 示例们 = [
@@ -55,8 +59,8 @@ beforeAll(async () => {
       { label: "哪些项目 3 天内回公海", question: "我手上哪些项目 3 天内回公海", kind: "fill" },
     ];
     const 待办们 = (n) => n ? <>
-      <AwaitAssignTodo 数据={{ 条数: 128, 最早: '11-22 09:30', 最早At: new Date().toISOString() }} />
-      <ReplyDueTodo 数据={{ 条数: window.__长时段 ? 1 : 8, 超时: window.__长时段 ? 0 : 3, 最早: { projectId: 'p2', name: 长, 时: '11-22 21:00 – 22:00', 始: window.__长时段 ? new Date(Date.now() - 3 * 864e5).toISOString() : new Date().toISOString(), 终: window.__长时段 ? new Date(Date.now() + 3 * 864e5).toISOString() : new Date().toISOString(), 超时: true } }} />
+      <AwaitAssignTodo 数据={{ 条数: 128, 最早: '11-22 09:30', 最早At: new Date(基).toISOString() }} />
+      <ReplyDueTodo 数据={{ 条数: window.__长时段 ? 1 : 8, 超时: window.__长时段 ? 0 : 3, 最早: { projectId: 'p2', name: 长, 时: '11-22 21:00 – 22:00', 始: window.__长时段 ? new Date(基 - 3 * 864e5).toISOString() : new Date(基).toISOString(), 终: window.__长时段 ? new Date(基 + 3 * 864e5).toISOString() : new Date(基).toISOString(), 超时: true } }} />
       {n > 2 && <AssignEtaLine 轮到={{ 数: 12, 待补: 0, 放弃待补: 0 }} />}
       {null}
     </> : null;
@@ -72,8 +76,8 @@ beforeAll(async () => {
     // 问过后抽屉的内容和件数（T-1690）：行和件数出自同一份数据，件数走页面同一个 今天两组；「快轮到」照 HomeChat 放在不计数的「另」
     const 抽屉内容 = (n) => {
       if (!n) return undefined;
-      const 待分配 = { 条数: 1, 最早: '11-22 09:30', 最早At: new Date().toISOString() };
-      const 客户 = { 条数: 1, 超时: window.__长时段 ? 0 : 1, 最早: { projectId: 'p2', name: 长, 时: '11-22 21:00 – 22:00', 始: window.__长时段 ? new Date(Date.now() - 3 * 864e5).toISOString() : new Date().toISOString(), 终: window.__长时段 ? new Date(Date.now() + 3 * 864e5).toISOString() : new Date().toISOString(), 超时: true } };
+      const 待分配 = { 条数: 1, 最早: '11-22 09:30', 最早At: new Date(基).toISOString() };
+      const 客户 = { 条数: 1, 超时: window.__长时段 ? 0 : 1, 最早: { projectId: 'p2', name: 长, 时: '11-22 21:00 – 22:00', 始: window.__长时段 ? new Date(基 - 3 * 864e5).toISOString() : new Date(基).toISOString(), 终: window.__长时段 ? new Date(基 + 3 * 864e5).toISOString() : new Date(基).toISOString(), 超时: true } };
       const 两组 = 今天两组({ 删除: 0, 划转: 0, 共享: 0, 放弃: 0, 待分配, 主题: null, 客户, 复核: 0, 超上限: 0 });
       const 件 = (们) => 们.reduce((s, x) => s + x.数, 0);
       return { 定数: 件(两组.定), 办数: 件(两组.办), 办: <><AwaitAssignTodo 数据={待分配} /><ReplyDueTodo 数据={客户} /></>, 另: n > 2 ? <AssignEtaLine 轮到={{ 数: 12, 待补: 0, 放弃待补: 0 }} /> : undefined };
@@ -125,6 +129,7 @@ afterAll(async () => { await browser?.close(); });
 type 开参 = { 宽: number; 高?: number; 样?: "问过" | "没问"; 轮数?: number; 待办?: number; 新?: boolean; 收列表?: boolean; 长时段?: boolean };
 async function 开(o: 开参): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: o.宽, height: o.高 ?? 900 }, reducedMotion: "reduce", timezoneId: "Europe/London" });
+  await page.clock.setFixedTime(基);
   page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   const 手机 = o.宽 < 768;
