@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import {
-  改节点, 勾交付, 角色字典, 加角色, 改角色, 默认角色们, 企业版默认角色们, 企业版默认角色id, 客户的项目数, 能管项目, 改项目, 加组员, 换组员角色, 移出组员,
+  改节点, 勾交付, 角色字典, 加角色, 改角色, 企业版默认角色们, 企业版默认角色id, 客户的项目数, 能管项目, 改项目, 加组员, 换组员角色, 移出组员,
   异常类别字典, 加异常类别, 改异常类别, 默认异常类别们, 放回公海, 领取公海项目, 公海超时收回, 持有数, 各人持有数,
   回邀请, 待我回的邀请, 记项目沟通,
 } from "@/lib/project/db";
@@ -48,8 +48,11 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("改节点", () => {
+  // 这一段只测流转本身；节点必填另有 project-advance、ent-required-block
+  beforeEach(async () => { await setSetting("orgRules", { 节点推进: { 开: false, 必填: {} } }); });
+
   it("往前一步一步走、往后随便退，每改一次记一行；没变的不记；往前跳拦下不记", async () => {
-    const p = await 项目(乙.id);
+    const p = await 项目(乙.id, 客户甲, { demandStatus: "明确需求" }); // 过线索验证要先有需求状态
     expect(await 改节点(乙, p.id, { phase: "商机", node: "签约审批" })).toMatchObject({ ok: false, error: expect.stringContaining("只能先推到「线索验证」") });
     expect(await 改节点(乙, p.id, { phase: "线索", node: "线索验证" })).toEqual({ ok: true, 变了: true });
     expect(await 改节点(乙, p.id, { phase: "线索", node: "线索推进" })).toEqual({ ok: true, 变了: true });
@@ -71,11 +74,11 @@ describe("改节点", () => {
     expect(await prisma.projectNodeLog.count()).toBe(0);
   });
 
-  it("只有负责人、老板、主管能改；同事改不了", async () => {
+  it("只有负责人、总管理能改；同事改不了，光有主管账号没有业务角色也不行", async () => {
     const p = await 项目(乙.id);
     expect(await 改节点(丙, p.id, { phase: "线索", node: "线索验证" })).toMatchObject({ ok: false, error: expect.stringContaining("项目负责人") });
     expect(await 改节点(老板, p.id, { phase: "线索", node: "线索验证" })).toMatchObject({ ok: true });
-    expect(能管项目({ id: "x", role: "MANAGER" }, { ownerId: 乙.id }, null)).toBe(true);
+    expect(能管项目({ id: "x", role: "MANAGER" }, { ownerId: 乙.id }, null)).toBe(false);
     expect(await prisma.projectNodeLog.count()).toBe(1);
   });
 
@@ -126,9 +129,9 @@ describe("改节点", () => {
   it("成功交付：两项没勾齐拦；勾齐了能点；成功交付后不让取消勾，先改回节点", async () => {
     const p = await 项目(乙.id, 客户甲, { phase: "订单", node: "尾款结算" });
     const 到 = { phase: "订单", node: "尾款结算", result: "成功交付" };
-    expect(await 改节点(乙, p.id, 到)).toMatchObject({ ok: false, error: expect.stringContaining("尾款结清、验收通过") });
+    expect(await 改节点(乙, p.id, 到)).toMatchObject({ ok: false, error: expect.stringContaining("还差尾款结清、验收才能点") });
     expect(await 勾交付(乙, p.id, "balanceSettled", true)).toEqual({ ok: true, 变了: true });
-    expect(await 改节点(乙, p.id, 到)).toMatchObject({ ok: false, error: expect.stringContaining("还差验收通过") });
+    expect(await 改节点(乙, p.id, 到)).toMatchObject({ ok: false, error: expect.stringContaining("还差验收才能点") });
     await 勾交付(乙, p.id, "acceptancePassed", true);
     expect(await 改节点(乙, p.id, 到)).toMatchObject({ ok: true });
 
@@ -158,12 +161,6 @@ describe("改节点", () => {
     vi.unstubAllEnvs();
   });
 
-  it("不是企业版：线索流失不写原因照旧能点，节点变更 reason 留空（F8 开关关和 main 一样）", async () => {
-    const p = await 项目(乙.id, 客户甲, { phase: "线索", node: "线索推进" });
-    expect(await 改节点(乙, p.id, { phase: "线索", node: "线索推进", result: "线索流失" })).toEqual({ ok: true, 变了: true });
-    expect((await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId: p.id } })).reason).toBeNull();
-  });
-
   it("项目不在了、同事来勾：说人话，不抛", async () => {
     const p = await 项目(乙.id);
     expect(await 改节点(乙, "没有这个", { phase: "线索", node: "线索验证" })).toMatchObject({ ok: false, error: expect.stringContaining("不在了") });
@@ -173,19 +170,12 @@ describe("改节点", () => {
 });
 
 describe("组员角色字典", () => {
-  it("第一次读补上默认 4 个，再读不重复", async () => {
-    expect((await 角色字典()).map((r) => r.name)).toEqual([...默认角色们]);
-    expect((await 角色字典()).length).toBe(4);
-  });
 
-  it("企业版第一次读补上企业版默认 6 个（固定 id）；不是企业版还是原来 4 个", async () => {
+  it("第一次读补上默认 6 个（固定 id），再读不重复", async () => {
     vi.stubEnv("CRM_ENTERPRISE", "1");
     const 列 = await 角色字典();
     expect(列.map((r) => r.name)).toEqual([...企业版默认角色们]);
     expect(列.map((r) => r.id)).toEqual(企业版默认角色们.map((n) => 企业版默认角色id[n]));
-    expect((await 角色字典()).length).toBe(6);
-    vi.unstubAllEnvs();
-    // 已经有角色的库（老库 4 个 / 企业版 6 个）不再补：开关切换不改已有字典
     expect((await 角色字典()).length).toBe(6);
   });
 
@@ -195,7 +185,7 @@ describe("组员角色字典", () => {
     expect(await 加角色({ id: "m", role: "MANAGER" }, "质检")).toMatchObject({ ok: false });
     const r = await 加角色(老板, " 质检 ");
     expect(r).toMatchObject({ ok: true });
-    expect((await 角色字典()).at(-1)).toMatchObject({ name: "质检", sort: 4 });
+    expect((await 角色字典()).at(-1)).toMatchObject({ name: "质检", sort: 6 });
     expect(await 改角色(乙, r.id!, { name: "品控" })).toMatchObject({ ok: false });
   });
 
@@ -203,22 +193,22 @@ describe("组员角色字典", () => {
     await 角色字典();
     expect(await 加角色(老板, "  ")).toMatchObject({ ok: false });
     expect(await 加角色(老板, "长".repeat(21))).toMatchObject({ ok: false });
-    expect(await 加角色(老板, "售后")).toMatchObject({ ok: false, error: expect.stringContaining("已经有") });
-    const 售后 = (await 角色字典()).find((r) => r.name === "售后")!;
-    const 项目经理 = (await 角色字典()).find((r) => r.name === "项目经理")!;
-    expect(await 改角色(老板, 售后.id, { name: "项目经理" })).toMatchObject({ ok: false });
-    expect(await 改角色(老板, 项目经理.id, { name: "项目经理" })).toMatchObject({ ok: true });
+    expect(await 加角色(老板, "售后支撑")).toMatchObject({ ok: false, error: expect.stringContaining("已经有") });
+    const 售后支撑 = (await 角色字典()).find((r) => r.name === "售后支撑")!;
+    const 项目顾问 = (await 角色字典()).find((r) => r.name === "项目顾问")!;
+    expect(await 改角色(老板, 售后支撑.id, { name: "项目顾问" })).toMatchObject({ ok: false });
+    expect(await 改角色(老板, 项目顾问.id, { name: "项目顾问" })).toMatchObject({ ok: true });
   });
 
   it("停用不删：用它的组员还认得；同名再加 = 重新启用", async () => {
-    const 售后 = (await 角色字典()).find((r) => r.name === "售后")!;
+    const 售后支撑 = (await 角色字典()).find((r) => r.name === "售后支撑")!;
     const p = await 项目(乙.id);
-    await prisma.projectMember.create({ data: { projectId: p.id, userId: 丙.id, roleId: 售后.id } });
-    expect(await 改角色(老板, 售后.id, { active: false })).toEqual({ ok: true });
+    await prisma.projectMember.create({ data: { projectId: p.id, userId: 丙.id, roleId: 售后支撑.id } });
+    expect(await 改角色(老板, 售后支撑.id, { active: false })).toEqual({ ok: true });
     const m = await prisma.projectMember.findFirstOrThrow({ include: { role: true } });
-    expect(m.role).toMatchObject({ name: "售后", active: false });
-    expect(await 加角色(老板, "售后")).toEqual({ ok: true, id: 售后.id });
-    expect((await 角色字典()).filter((r) => r.name === "售后")).toMatchObject([{ active: true }]);
+    expect(m.role).toMatchObject({ name: "售后支撑", active: false });
+    expect(await 加角色(老板, "售后支撑")).toEqual({ ok: true, id: 售后支撑.id });
+    expect((await 角色字典()).filter((r) => r.name === "售后支撑")).toMatchObject([{ active: true }]);
   });
 });
 
@@ -358,20 +348,6 @@ describe("项目公海", () => {
     expect(await 改项目(丙, a.id, { name: "改个名" })).toMatchObject({ ok: true });
   });
 
-  it("不是企业版：Setting 里持有上限开着也不拦领取和指派；放回的人不能自己领回（原来的规矩）", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    await setSetting("orgRules", { 公海: { 持有上限开: true, 默认上限: 1, 每人上限: { [丙.id]: 0 } } });
-    await 项目(丙.id);
-    const a = await 项目(乙.id);
-    await 放回公海(乙, a.id);
-    expect(await 持有数(prisma, 丙.id)).toBe(1);
-    expect(await 领取公海项目(乙, a.id)).toMatchObject({ ok: false, error: "自己放回公海的项目不能自己领回" });
-    expect(await 领取公海项目(丙, a.id)).toEqual({ ok: true });
-    const c = await 项目(老板.id);
-    expect(await 改项目(老板, c.id, { name: "一号项目", ownerId: 丙.id })).toMatchObject({ ok: true });
-    expect(await prisma.project.count({ where: { ownerId: 丙.id, pooledAt: null } })).toBe(3);
-  });
-
   it("持有上限按人单独设：0 = 一个都不能再拿；没单独设的用默认", async () => {
     await setSetting("orgRules", { 公海: { 持有上限开: true, 默认上限: 5, 每人上限: { [丙.id]: 0 } } });
     const p = await 项目(乙.id);
@@ -380,7 +356,7 @@ describe("项目公海", () => {
     expect(await 领取公海项目(老板, p.id)).toEqual({ ok: true });
   });
 
-  it("持有上限填 999 = 不限：默认 999 或单独设 999 的人领取、指派都不卡；不是企业版照旧不拦", async () => {
+  it("持有上限填 999 = 不限：默认 999 或单独设 999 的人领取、指派都不卡", async () => {
     await setSetting("orgRules", { 公海: { 持有上限开: true, 默认上限: 1, 每人上限: { [丙.id]: 999 } } });
     for (let i = 0; i < 3; i++) await 项目(丙.id);
     const p = await 项目(乙.id);
@@ -395,11 +371,6 @@ describe("项目公海", () => {
     // 默认填 999：乙也不限了
     await setSetting("orgRules", { 公海: { 持有上限开: true, 默认上限: 999, 每人上限: {} } });
     expect(await 改项目(老板, d.id, { name: "一号项目", ownerId: 乙.id })).toMatchObject({ ok: true });
-    // 不是企业版：同样的设置不拦，和改之前一样
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    await setSetting("orgRules", { 公海: { 持有上限开: true, 默认上限: 1, 每人上限: { [丙.id]: 0 } } });
-    const e = await 项目(老板.id);
-    expect(await 改项目(老板, e.id, { name: "一号项目", ownerId: 丙.id })).toMatchObject({ ok: true });
   });
 
   it("超时回收没开：调了什么都不做（开了的见 project-timeout.test.ts）", async () => {
@@ -422,7 +393,7 @@ describe("客户的项目数", () => {
 });
 
 describe("业务员看得到哪些项目（团队范围）", () => {
-  it("自己客户下的、自己负责的看得到；同事客户下同事负责的看不到；组员、节点变更跟着项目走", async () => {
+  it("自己负责的看得到；同事负责的看不到，挂在自己客户下也一样；节点变更跟着项目走", async () => {
     const 客户乙 = (await prisma.customer.create({ data: { name: "客户乙", phone: "", salesOwnerId: 乙.id, contacts: { create: { name: "乙联系人", phone: "13800000002", isPrimary: true } } } })).id;
     const 自己客户 = await 项目(老板.id, 客户乙);
     const 自己负责 = await 项目(乙.id, 客户甲);
@@ -437,7 +408,7 @@ describe("业务员看得到哪些项目（团队范围）", () => {
         : (await prisma.projectNodeLog.findMany({ where })).map((r) => r.projectId);
       return rows.sort();
     };
-    const 应该 = [自己客户.id, 自己负责.id].sort();
+    const 应该 = [自己负责.id];
     expect(await ids("project")).toEqual(应该);
     expect(await ids("projectNodeLog")).toEqual(应该);
     expect(限定条件("ProjectMember", 乙.id)).toMatchObject({ project: { OR: expect.any(Array) } });
@@ -497,12 +468,12 @@ describe("编辑项目", () => {
 });
 
 describe("项目组", () => {
-  it("加人直接进组（JOINED，记谁拉的）；重复加拦；停用的人加不进", async () => {
+  it("加人先发邀请（记谁拉的）；重复加拦；停用的人加不进", async () => {
     const p = await 项目(乙.id);
     const [r] = await 角色字典();
     expect(await 加组员(乙, p.id, 丙.id, r.id)).toEqual({ ok: true });
-    expect(await prisma.projectMember.findFirstOrThrow({ where: { projectId: p.id } })).toMatchObject({ userId: 丙.id, roleId: r.id, inviteStatus: "JOINED", invitedById: 乙.id });
-    expect(await 加组员(乙, p.id, 丙.id)).toMatchObject({ ok: false, error: expect.stringContaining("已经在") });
+    expect(await prisma.projectMember.findFirstOrThrow({ where: { projectId: p.id } })).toMatchObject({ userId: 丙.id, roleId: r.id, inviteStatus: "INVITED", invitedById: 乙.id });
+    expect(await 加组员(乙, p.id, 丙.id)).toMatchObject({ ok: false, error: expect.stringContaining("邀请过") });
     const 丁 = await 人("ding", "SALES");
     await prisma.user.update({ where: { id: 丁.id }, data: { active: false } });
     expect(await 加组员(乙, p.id, 丁.id)).toMatchObject({ ok: false, error: expect.stringContaining("停用") });
@@ -588,22 +559,5 @@ describe("企业版项目组：邀请 → 同意 / 拒绝（10-26）", () => {
     await prisma.entMember.create({ data: { userId: 丁.id, bizRole: "sales" } });
     await 补内贸线();
     expect((await prisma.project.findMany({ where: 限定条件("Project", 丁.id) as never }))).toEqual([]);
-  });
-});
-
-describe("开关关着：项目组照团队版（10-26 企业版邀请不影响）", () => {
-  it("加人直接进组、组员角色 4 个、待回邀请是空的、组员不加进看得到的范围", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    try {
-      expect((await 角色字典()).map((r) => r.name)).toEqual([...默认角色们]);
-      const p = await 项目(老板.id, 客户甲);
-      expect(await 加组员(老板, p.id, 丙.id)).toEqual({ ok: true });
-      expect((await prisma.projectMember.findFirstOrThrow()).inviteStatus).toBe("JOINED");
-      expect(await 待我回的邀请(丙)).toEqual([]);
-      expect(await prisma.project.findMany({ where: 限定条件("Project", 丙.id) as never })).toEqual([]);
-      expect(JSON.stringify(限定条件("Project", 丙.id))).not.toContain("members");
-    } finally {
-      vi.unstubAllEnvs();
-    }
   });
 });

@@ -1,7 +1,7 @@
 /**
  * 项目转让（团队版项目模式 1a，2026-10-23）：
  *   - 手动转一个项目的负责人：只改这一个项目，留一行转让痕（谁、何时、从谁到谁）
- *   - 转客户 = 整体转（总控 10-23 定）：这位客户名下的项目不管原来谁负责、有没有结局都跟着转，只有项目公海里的不动；
+ *   - 转客户：原负责人自己的项目（有没有结局都算）和公海里的跟着转；同事负责的只带转让框里逐项勾了的，没勾的留给同事；
  *     撤销各还各的（按转让痕还给转之前的负责人），只还带过来的那几个
  *   - 停用成员：项目跟着转走的客户一起整体转；企业版办离职原地不动（11-03 C4-4），离职交接「全部交给」时
  *     另把他负责、挂在别人客户上、没结局的也给接手人（D-36，10-24）
@@ -77,7 +77,7 @@ describe("手动转一个项目", () => {
 });
 
 describe("转客户", () => {
-  it("整体转：这位客户名下的项目不管谁负责、有没有结局都跟着转；别的客户的不动", async () => {
+  it("转客户：原负责人自己的不管有没有结局都跟着转；同事负责的没勾就留着；别的客户的不动", async () => {
     const 乙的 = await 项目("乙的", 乙);
     const 乙收尾的 = await prisma.project.update({ where: { id: (await 项目("乙收尾的", 乙)).id }, data: { result: "成功交付" } });
     const 丙的 = await 项目("丙的", 丙);
@@ -86,58 +86,52 @@ describe("转客户", () => {
 
     const r = await assignSalesOwner([客户], 甲, null, undefined, { 说明: "测试原因" });
     if (!r.ok) throw new Error(r.error);
-    expect(r.带走).toMatchObject({ 项目: 3 });
-    expect(new Set(r.带过来!.项目)).toEqual(new Set([乙的.id, 乙收尾的.id, 丙的.id]));
+    expect(r.带走).toMatchObject({ 项目: 2 });
+    expect(new Set(r.带过来!.项目)).toEqual(new Set([乙的.id, 乙收尾的.id]));
     expect(await 负责人(乙的.id)).toBe(甲);
     expect(await 负责人(乙收尾的.id)).toBe(甲);
-    expect(await 负责人(丙的.id)).toBe(甲);
+    expect(await 负责人(丙的.id)).toBe(丙);
     expect(await 负责人(乙别处的.id)).toBe(乙);
     const 痕 = await 转让痕();
-    expect(痕).toHaveLength(3);
-    expect(痕.find((x) => x.projectId === 丙的.id)).toMatchObject({ userId: 甲, fromOwnerId: 丙, toOwnerId: 甲 });
+    expect(痕).toHaveLength(2);
     expect(痕.find((x) => x.projectId === 乙的.id)).toMatchObject({ userId: 甲, fromOwnerId: 乙, toOwnerId: 甲 });
   });
 
-  it("项目公海里的不跟着转，还在公海等人领", async () => {
+  it("项目公海里的跟着客户给接手人，出公海", async () => {
     const 公海里 = await prisma.project.create({ data: { name: "公海里", customerId: 客户, ownerId: 乙, creatorId: 乙, pooledAt: new Date() } });
     const r = await assignSalesOwner([客户], 丙, null, undefined, { 说明: "测试原因" });
     if (!r.ok) throw new Error(r.error);
     expect(r.带过来!.项目).toEqual([]);
-    expect(await prisma.project.findUniqueOrThrow({ where: { id: 公海里.id } })).toMatchObject({ ownerId: 乙 });
-    expect((await prisma.project.findUniqueOrThrow({ where: { id: 公海里.id } })).pooledAt).not.toBeNull();
+    expect(r.带过来!.公海项目).toEqual([公海里.id]);
+    expect(await prisma.project.findUniqueOrThrow({ where: { id: 公海里.id } })).toMatchObject({ ownerId: 丙, pooledAt: null });
   });
 
-  it("撤销各还各的：按转让痕还给转之前的负责人；新负责人本来就有的留着；撤销也留痕", async () => {
+  it("撤销还给转之前的负责人；同事的、新负责人本来就有的没动过；转让痕一起收回", async () => {
     const 乙的 = await 项目("乙的", 乙);
     const 丙本来的 = await 项目("丙本来的", 丙);
     const 甲的 = await 项目("甲的", 甲);
     const r = await assignSalesOwner([客户], 丙, null, undefined, { 说明: "测试原因" });
     if (!r.ok) throw new Error(r.error);
-    expect(new Set(r.带过来!.项目)).toEqual(new Set([乙的.id, 甲的.id]));
+    expect(new Set(r.带过来!.项目)).toEqual(new Set([乙的.id]));
     expect(await 撤销改负责人(r.原值!, 丙, r.带过来)).toMatchObject({ ok: true, updated: 1 });
     expect(await 负责人(乙的.id)).toBe(乙);
     expect(await 负责人(甲的.id)).toBe(甲);
     expect(await 负责人(丙本来的.id)).toBe(丙);
-    expect(await 转让痕(乙的.id)).toEqual([
-      { projectId: 乙的.id, userId: 甲, fromOwnerId: 乙, toOwnerId: 丙 },
-      { projectId: 乙的.id, userId: 甲, fromOwnerId: 丙, toOwnerId: 乙 },
-    ]);
-    expect(await 转让痕(甲的.id)).toEqual([
-      { projectId: 甲的.id, userId: 甲, fromOwnerId: 甲, toOwnerId: 丙 },
-      { projectId: 甲的.id, userId: 甲, fromOwnerId: 丙, toOwnerId: 甲 },
-    ]);
+    expect(await 转让痕(乙的.id)).toEqual([]); // 撤销 = 没发生过（P-撤销-01），转过去那行痕一起收回
+    expect(await 转让痕(甲的.id)).toEqual([]);
   });
 
-  it("撤销前项目已经被手动转走或放进公海：不还", async () => {
+  it("撤销前项目已经被手动转走或放进公海：整笔不撤，不撤一半", async () => {
     const 乙的 = await 项目("乙的", 乙);
     const 乙的二 = await 项目("乙的二", 乙);
     const r = await assignSalesOwner([客户], 丙, null, undefined, { 说明: "测试原因" });
     if (!r.ok) throw new Error(r.error);
     await prisma.project.update({ where: { id: 乙的.id }, data: { ownerId: 甲 } });
     await prisma.project.update({ where: { id: 乙的二.id }, data: { pooledAt: new Date() } });
-    expect(await 撤销改负责人(r.原值!, 丙, r.带过来)).toMatchObject({ ok: true });
+    expect(await 撤销改负责人(r.原值!, 丙, r.带过来)).toMatchObject({ ok: false });
     expect(await 负责人(乙的.id)).toBe(甲);
     expect(await 负责人(乙的二.id)).toBe(丙);
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 客户 } })).salesOwnerId).toBe(丙);
   });
 
   it("老撤销条没带项目这一项：照样撤，项目不动", async () => {
@@ -175,6 +169,6 @@ describe("停用成员", () => {
 
 it("默认角色 id 固定，各端对得上", async () => {
   expect((await 角色字典()).map((r) => [r.id, r.name])).toEqual([
-    ["rd", "产品研发"], ["after-sales", "售后"], ["solution", "商务方案"], ["pm", "项目经理"],
+    ["ent-lead", "项目组长"], ["ent-product", "产品顾问"], ["ent-rd", "研发顾问"], ["ent-consult", "项目顾问"], ["ent-assist", "项目助理"], ["ent-after-sales", "售后支撑"],
   ]);
 });
