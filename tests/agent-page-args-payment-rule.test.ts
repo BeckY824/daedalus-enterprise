@@ -16,7 +16,7 @@ describe("问这一页时不让模型丢掉页面筛选（T-0728）", () => {
     expect(本页参数("当前页有多少", 页, "query_records", { 表: "客户", 条件: [{ 字段: "负责人", 运算: "等于", 值: "某某" }, 状态] }))
       .toEqual({ 表: "客户", 条件: [状态] });
   });
-  it.each(["这一页里我负责的有几条", "这页下属的有几条", "这一页公海里的有几条", "我有几个客户"])("%s：照模型给的", (问) => {
+  it.each(["这一页里我负责的有几条", "这页下属的有几条", "这一页公海里的有几条", "我有几个客户", "这一页有几条是我跟的", "这一页我手上有几位", "这一页他负责的有几位", "这页谁跟的最多"])("%s：照模型给的", (问) => {
     const a = { scope: "mine" };
     expect(本页参数(问, 页, "search_customers", a)).toBe(a);
   });
@@ -25,6 +25,10 @@ describe("问这一页时不让模型丢掉页面筛选（T-0728）", () => {
     const a = { mine: true };
     expect(本页参数("这一页有几条", { ...页, 筛选: {} }, "search_customers", a)).toBe(a);
     expect(本页参数("这一页有几条", undefined, "search_customers", a)).toBe(a);
+  });
+  it("「帮我看看」不算提到人；只叫名不带姓算点了名", () => {
+    expect(本页参数("帮我看看这一页有几条", 页, "search_customers", { mine: true })).toEqual({});
+    expect(本页参数("这一页小甲的有几位", 页, "search_customers", { ownerName: "编造小甲" })).toEqual({ ownerName: "编造小甲" });
   });
   it("公海页带筛选同样处理", () => {
     expect(本页参数("这一页有几条", { ...页, 表: "公海", 筛选: undefined, 公海筛选: { q: "x" } as never }, "search_customers", { scope: "mine" })).toEqual({});

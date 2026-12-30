@@ -1,4 +1,5 @@
 /** T-1672 麦麦出卡留底：每行情况一条 */
+import { 北京日 } from "./helpers/beijing-date";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PrismaClient } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -25,7 +26,7 @@ beforeEach(async () => {
 });
 
 /** 第几天，只拿来当格式样本 */
-const 日 = (n: number) => new Date(n * 864e5).toISOString().slice(0, 10);
+const 日 = (n: number) => 北京日(n * 864e5);
 
 describe("麦麦出卡留底", () => {
   it("开关关着：一行不写，卡一字不动", async () => {

@@ -348,11 +348,17 @@ export async function 发录音点评(me: 人, 录音id: unknown, 输入: { titl
   return { ...x, 状态: x.error === 录音变了 ? 409 : /最多|要写/.test(x.error) ? 400 : /不在了/.test(x.error) ? 404 : 403 };
 }
 
+/** 回复、关闭、删除共用：开没开、主题还在不在 */
+async function 要办的主题(topicId: string) {
+  if (!有规矩("教练")) return { ok: false as const, error: "教练主题只在企业版里有" };
+  const x = await 读主题(topicId);
+  return !x || x.t.deletedAt ? 主题没了 : { ok: true as const, ...x };
+}
+
 /** 回复（Q7）：负责人回 → 已回复；发起人追问 → 待回复；第三方回不改状态（回复后状态）。关了、冻结了的不能回 */
 export async function 回复主题(me: 人, topicId: string, body: unknown): Promise<结果<{ status: 主题状态; 提示?: string }>> {
-  if (!有规矩("教练")) return { ok: false, error: "教练主题只在企业版里有" };
-  const x = await 读主题(topicId);
-  if (!x || x.t.deletedAt) return 主题没了;
+  const x = await 要办的主题(topicId);
+  if (!x.ok) return x;
   const org = await 读组织();
   const 判 = 判项目(x.p);
   if (!能回主题(me, x.t, 判, org)) {
@@ -437,8 +443,10 @@ export async function 改一句(me: 人, replyId: string, 第几句: unknown, �
   // 改回原文允许（改过才算）；没改过就提交原句、和现在改后的一样，拒
   if (revised === 句.字 && (!版们.length || 版们[0].revised === 句.字)) return { ok: false, error: "改后和原句一样" };
   if (版们.length && revised === 版们[0].revised) return { ok: false, error: "和现在改后的那句一样" };
+  // 只管看的人看到的是打码字的时候：平常句子里写「**重点**」不拦
+  const 有码 = [句.字, ...版们.map((v) => v.revised)].some((s) => 码of(x.p)(s) !== s);
   // 座机、400、微信号打码后的样子换不回原号码：还剩原句和以前改后里都没有的星号就拒，不把星号存进库
-  if (revised.match(/\*{2,}/g)?.some((星) => ![句.字, ...版们.map((v) => v.revised)].some((s) => s.includes(星)))) return { ok: false, error: "这句里有打码的号码，改不了" };
+  if (有码 && revised.match(/\*{2,}/g)?.some((星) => ![句.字, ...版们.map((v) => v.revised)].some((s) => s.includes(星)))) return { ok: false, error: "这句里有打码的号码，改不了" };
   if (revised.length > 回复上限) return { ok: false, error: `改后最多 ${回复上限} 字` };
   await 主题写(() => prisma.entCoachEdit.create({ data: { replyId: x.r.id, userId: me.id, sentence: i, original: 句.字, revised, at: new Date() } }));
   await 点评留痕(me, "coach-edit", "改了回复里的一句", x);
@@ -447,9 +455,8 @@ export async function 改一句(me: 人, replyId: string, 第几句: unknown, �
 
 /** 关闭（Q7）：发起人或系统管理员；关了只读、留痕 */
 export async function 关闭主题(me: 人, topicId: string): Promise<结果> {
-  if (!有规矩("教练")) return { ok: false, error: "教练主题只在企业版里有" };
-  const x = await 读主题(topicId);
-  if (!x || x.t.deletedAt) return 主题没了;
+  const x = await 要办的主题(topicId);
+  if (!x.ok) return x;
   const org = await 读组织();
   const 发起人看不到 = !(await 过能看项目的收件人([x.t.authorId], x.p, org)).length;
   if (!能关主题(me, x.t, 判项目(x.p), org, 发起人看不到)) return { ok: false, error: x.t.status === "已关闭" ? "这个主题已经关闭了" : "只有发起人或系统管理员能关闭（发起人停用、或已看不到这个项目时，负责人也能关）" };
@@ -463,9 +470,8 @@ export async function 关闭主题(me: 人, topicId: string): Promise<结果> {
 
 /** 软删（Q8）：只有系统管理员；第一版只在 deletedAt 打记号（主题进回收站 = false），不进回收站、不能恢复 */
 export async function 删主题(me: 人, topicId: string): Promise<结果> {
-  if (!有规矩("教练")) return { ok: false, error: "教练主题只在企业版里有" };
-  const x = await 读主题(topicId);
-  if (!x || x.t.deletedAt) return 主题没了;
+  const x = await 要办的主题(topicId);
+  if (!x.ok) return x;
   if (!能删主题(me, await 读组织())) return { ok: false, error: "主题发出后不能删，只有系统管理员能删" };
   await 主题写(() => prisma.entCoachTopic.updateMany({ where: { id: x.t.id, deletedAt: null }, data: { deletedAt: new Date() } }));
   // 录音点评（PR6）：系统管理员删主题，这个主题的录音文件连带删（转写、要点留在行上，主题删了谁也看不到）

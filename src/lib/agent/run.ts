@@ -98,7 +98,7 @@ export function 页面说法换成项目(s: string): string {
 }
 import { SCHEMAS } from "./schemas"; import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
 import { 有DSML, 解析DSML } from "@/lib/llm-dsml";
-import { 有没点的卡 } from "./card-state-note"; import { 认意图, 直达落空, type 命中结果, type 页面范围 } from "./intents"; import { 代词拦 } from "./pronoun"; import { 本页参数 } from "./page-args";
+import { 说的是上一张卡 } from "./card-state-note"; import { 认意图, 直达落空, type 命中结果, type 页面范围 } from "./intents"; import { 代词拦 } from "./pronoun"; import { 本页参数 } from "./page-args";
 import { 线索号码说明, type Proposal } from "./proposals";
 import type { Emit } from "../ai-steps";
 import type { BriefRecord } from "../ai-draft";
@@ -853,7 +853,7 @@ async function runAgent内(
     **说有卡片、其实没有**：抹掉重答一次（这次攒着验过再推），还说有就换成一句实话。
     放在最后：前面几道闸换过的答案同样可能提卡片；已经是 没答成 的就不用再看了
   */
-  if (text !== 没答成 && ctx.proposals.length === 0 && 声称有卡片(text) && !有没点的卡(history?.at(-1)?.a)) {
+  if (text !== 没答成 && ctx.proposals.length === 0 && 声称有卡片(text) && !说的是上一张卡(history?.at(-1)?.a, 本问, text)) {
     console.warn(`[agent] 说有卡片但这一轮没生成卡片，重答一次（${text.length} 字）`);
     重来();
     text = await 组织回答(

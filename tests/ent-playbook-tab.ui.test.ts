@@ -30,7 +30,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-const 时 = "2001-09-09T01:46:40.000Z";
+const 时 = new Date(1e12).toISOString();
 const 版 = (状态: string, 加: object = {}) => ({ id: "v1", 第几版: 1, 状态, 怎么判断: "先分清原因", 怎么说: "先问预算", 不许说: "不许贬低同行", 审人: null, 审于: null, 自己写的: false, 送审于: 时, 退回意见: null, ...加 });
 const 条 = (版本: object[], 加: object = {}) => ({ id: "p1", 层: "教练", 标题: "嫌价格高", 业务线: null, 阶段: null, 信号: "客户说贵", 作者id: "c1", 作者: "编造教练", 生效版: null, 版本, ...加 });
 type 设 = { 行?: object[]; 回?: Record<string, unknown>; 视图?: boolean; 宽?: number; 慢?: boolean; 参?: object };

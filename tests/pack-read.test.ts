@@ -31,8 +31,8 @@ beforeEach(async () => {
     await prisma.entMember.create({ data: { userId: id, bizRole: "sales" } });
     客[id] = (await prisma.customer.create({ data: { name: `客户${id}`, phone: `1391300010${i++}`, salesOwnerId: id } })).id;
     await prisma.contact.create({ data: { name: `联系人${id}`, customerId: 客[id] } });
-    await prisma.contract.create({ data: { customerId: 客[id], amount: 1, signedAt: new Date("2020-06-01T00:00:00.000Z") } });
-    await prisma.followUp.create({ data: { type: "PHONE", title: "沟通", content: "内容", customerId: 客[id], ownerId: id, occurredAt: new Date("2020-06-01T00:00:00.000Z") } });
+    await prisma.contract.create({ data: { customerId: 客[id], amount: 1, signedAt: new Date(1590969600000) } });
+    await prisma.followUp.create({ data: { type: "PHONE", title: "沟通", content: "内容", customerId: 客[id], ownerId: id, occurredAt: new Date(1590969600000) } });
   }
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
