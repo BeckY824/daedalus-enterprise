@@ -7,16 +7,19 @@ import {
   补认导入入池, 导入对时毫秒, 导入入池理由, 冷却挡, 冷却提示, 解析冷却设置, 默认冷却设置, 领客户项目应留公海, 客户留痕转事件, 项目留痕转事件,
   type 冷却设置, type 收回事件,
 } from "@/lib/enterprise/return-cooldown";
+import { 还在冷却 } from "@/lib/enterprise/pool-cooldown";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
 
 const 天 = 86400_000;
+const 北京偏移 = 8 * 3600_000;
+const 北京零点 = (t: number) => Math.floor((t + 北京偏移) / 天) * 天 - 北京偏移;
 let 基: number;
 const 前 = (n: number) => new Date(基 - n * 天);
 const 设 = (补: Partial<冷却设置> = {}): 冷却设置 => ({ ...默认冷却设置, ...补 });
 const A = "user-a", B = "user-b", C = "user-c";
 const 客 = (事件: 收回事件[], 经上级 = false) => ({ 类: "客户" as const, 事件, 经上级 });
 
-beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); 基 = Date.now(); vi.setSystemTime(基); });
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); 基 = 北京零点(Date.now()) + 天 / 2; vi.setSystemTime(基); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe("冷却挡：核心判定", () => {
@@ -43,10 +46,16 @@ describe("冷却挡：核心判定", () => {
     expect(冷却挡(客([...事件, { 人: A, at: 前(30), 方式: "自己放" }]), A, new Date(), 设({ 超时转走也记: false }))).not.toBeNull();
   });
 
-  it("冷却天数边界：差 1 毫秒到期前挡，到期那一刻放行", () => {
-    const 事件: 收回事件[] = [{ 人: A, at: 前(90), 方式: "自己放" }];
-    expect(冷却挡(客(事件), A, new Date(基 - 1), 设())).not.toBeNull();
-    expect(冷却挡(客(事件), A, new Date(基), 设())).toBeNull();
+  it("冷却天数边界：按北京自然日，第 N-1 天末还挡（剩 1 天），第 N 天 00:00 起放行（当初下午退的也一样）", () => {
+    const 零点 = 北京零点(基);
+    for (const N of [1, 7, 90]) {
+      const at = new Date(零点 - N * 天 + 15 * 3600_000); // N 天前的下午
+      const 挡 = (t: number) => 冷却挡(客([{ 人: A, at, 方式: "自己放" }]), A, new Date(t), 设({ 冷却天数: N }));
+      expect(挡(零点 - 1)!.剩余天数).toBe(1);
+      expect(挡(零点)).toBeNull();
+      expect(挡(零点 - 1) !== null).toBe(还在冷却(at, new Date(零点 - 1), N));
+      expect(还在冷却(at, new Date(零点), N)).toBe(false);
+    }
     expect(冷却挡(客([{ 人: A, at: 前(89), 方式: "自己放" }]), A, new Date(), 设())).not.toBeNull();
     expect(冷却挡(客([{ 人: A, at: 前(91), 方式: "自己放" }]), A, new Date(), 设())).toBeNull();
     // 天数可改
@@ -102,15 +111,10 @@ describe("提示只写剩余天数、不写日历日期", () => {
     expect(冷却提示("项目", null)).toBe("这个项目不能回到他手里");
     expect(冷却提示("客户", 12, "某人", "自己放")).toBe("这家客户是你放回公海的，12 天内领不回来");
     expect(冷却提示("项目", null, "某人", "系统收回")).toBe("这个项目是从你名下收回的，领不回来");
-    const r = 冷却挡(客([{ 人: A, at: new Date(基 - 90 * 天 + 1000), 方式: "自己放" }]), A, new Date(), 设(), "某人");
+    const r = 冷却挡(客([{ 人: A, at: 前(89), 方式: "自己放" }]), A, new Date(), 设(), "某人");
     expect(r!.剩余天数).toBe(1);
     expect(r!.原因).toBe("这家客户 1 天内不能回到「某人」手里");
     expect(/\d+月\d+日/.test(r!.原因)).toBe(false);
-  });
-  it("第 90 天整：放行；差一毫秒：挡", () => {
-    const at = new Date(基 - 90 * 天);
-    expect(冷却挡(客([{ 人: A, at, 方式: "系统收回" }]), A, new Date(), 设())).toBeNull();
-    expect(冷却挡(客([{ 人: A, at: new Date(at.getTime() + 1), 方式: "系统收回" }]), A, new Date(), 设())).not.toBeNull();
   });
 });
 

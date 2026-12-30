@@ -148,7 +148,7 @@ describe("导入入口跟导入权限走", () => {
     const body = await readFile("src/app/(app)/settings/SettingsBody.tsx", "utf8");
     expect(body).toContain("const 能导入 = await 能导入导出(me);");
     // 不管设置的总管理进不了设置，导入记录也跟着「可进」走（D2-1）
-    expect(body).toContain("导入记录={能导入 && (!企业版() || 可进)}");
+    expect(body).toContain('导入记录={能导入 && (!有规矩("设置") || 可进)}');
     const view = await readFile("src/app/(app)/settings/SettingsView.tsx", "utf8");
     expect(view).toContain("导入记录 = true,");
     // 两个导入段合成一段「导入」（T-1089）：有其一才摆这段，历次导入记录那一块仍只跟 导入记录 走

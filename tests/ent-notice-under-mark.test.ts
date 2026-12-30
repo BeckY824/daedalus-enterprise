@@ -40,7 +40,11 @@ vi.mock("@/lib/team-scope", () => ({ 看全部: (f: () => unknown) => f() }));
 vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
 
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
-import * as 联动 from "@/lib/enterprise/notice-settle";
+import * as 公用联动 from "@/lib/enterprise/notice-settle";
+import * as 财务联动 from "@/lib/project/finance-board/notice-settle-finance";
+import * as 教练联动 from "@/lib/enterprise/coach-topic-settle";
+
+const 联动 = { ...公用联动, ...财务联动, ...教练联动 };
 
 const 我 = { id: "u1", role: "MEMBER" };
 const 早 = new Date("2001-03-05T02:00:00Z");

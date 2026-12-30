@@ -2,7 +2,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 同事的客户, 只读话, 虚线只读线索, 改得了线索, 看全部 } from "@/lib/team-scope";
 import { 仅创建或市管 } from "@/lib/enterprise/market-built-scope";
 import { 给看的凭证们 } from "@/lib/enterprise/invalid-proof-view";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope"; import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
@@ -10,8 +10,7 @@ import { 别线自己的项目 } from "@/lib/enterprise/pool-line-own-project";
 import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
 import { getCurrentUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
-import { 认批次附件 } from "@/lib/project/finance-board/platform-attach";
-import { 能看改价全部 } from "@/lib/project/finance-board/price-read";
+import { 附件口 } from "@/packs/attachment-steps";
 import { 能管项目, 露客户, 看得到的客户 } from "@/lib/project/db";
 import { 能看合同 } from "@/lib/project/contracts-db";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
@@ -49,7 +48,7 @@ async function 别线只读(客户: string, 我?: { id: string; role?: string | 
  */
 export function 读归属(q: URLSearchParams): 归属 | null {
   const 好 = (s: string | null): s is string => !!s && /^[\w-]{1,64}$/.test(s);
-  const 键们 = (企业版() ? (["opportunityId", "leadId", "contactId", "projectId", "followUpId", "settleId", "settleReceiptId"] as const) : (["opportunityId"] as const));
+  const 键们 = (有规矩("权限") ? (["opportunityId", "leadId", "contactId", "projectId", "followUpId", "settleId", "settleReceiptId"] as const) : (["opportunityId"] as const));
   const 给了 = (["opportunityId", "orderId", "leadId", "contactId", "projectId", "followUpId", "settleId", "settleReceiptId"] as const).filter((k) => q.get(k) !== null);
   if (给了.length !== 1 || !(键们 as readonly string[]).includes(给了[0])) return null;
   const k = 给了[0];
@@ -72,13 +71,13 @@ export async function 认父记录(挂在: 归属, 要改: boolean | "删", 附�
   /** 挂的线索（挂的是联系人时 undefined）：没挂客户的线索按能不能改它判附件 */
   let 线索: string | undefined;
   // 平台结算批次和到账凭证（T-1056）：只有财务和系统管理员
-  if ("settleId" in 挂在 || "settleReceiptId" in 挂在) return 认批次附件(挂在, 要改);
+  if ("settleId" in 挂在 || "settleReceiptId" in 挂在) return 附件口.认批次附件(挂在, 要改);
   if ("followUpId" in 挂在) return 认沟通(挂在.followUpId, 要改, 附件);
   if ("projectId" in 挂在) return 认项目(挂在.projectId, !!要改, true);
   // 企业版只用项目：商机表由启动清理（lib/enterprise/legacy-cleanup.ts）清空、写入口全挡，挂商机的一律当不在，不再查库
   if ("opportunityId" in 挂在) return { 错: "这个商机已经不在了，刷新看看", 状态: 404 };
   if ("leadId" in 挂在) {
-    if (!企业版()) return { 错: "此版本未开放线索附件", 状态: 404 };
+    if (!有规矩("权限")) return { 错: "此版本未开放线索附件", 状态: 404 };
     const l = await prisma.lead.findFirst({ where: { id: 挂在.leadId }, select: { name: true, customerId: true, ownerId: true } });
     if (!l) return { 错: "这条线索已经不在了，刷新看看", 状态: 404 };
     // 虚线下属没转客户的线索：看得到、改不了（改线索走写的范围），附件也只给看
@@ -87,7 +86,7 @@ export async function 认父记录(挂在: 归属, 要改: boolean | "删", 附�
     线索 = 挂在.leadId;
     叫法 = `线索「${l.name}」`;
   } else {
-    if (!企业版()) return { 错: "此版本未开放联系人附件", 状态: 404 };
+    if (!有规矩("权限")) return { 错: "此版本未开放联系人附件", 状态: 404 };
     const c = await prisma.contact.findFirst({ where: { id: 挂在.contactId }, select: { name: true, customerId: true } });
     if (!c) return { 错: "这位联系人已经不在了，刷新看看", 状态: 404 };
     客户 = c.customerId;
@@ -97,7 +96,7 @@ export async function 认父记录(挂在: 归属, 要改: boolean | "删", 附�
   if (客户 && await 别线只读(客户)) return { 错: 别线话, 状态: 404 };
   // 同事的客户（只读范围）先挡，话说「只能看」；再按企业版负责人挡
   if (要改 && 客户 && await 同事的客户(defaultClient, 客户)) return { 错: await 只读话(defaultClient), 状态: 403 };
-  if (要改 && 企业版()) {
+  if (要改 && 有规矩("权限")) {
     const 挡 = await 企业版改附件挡(要改, 客户, 线索);
     if (挡) return { 错: 挡, 状态: 403 };
   }
@@ -138,13 +137,13 @@ async function 认项目(projectId: string, 要改: boolean, 查被遮 = false):
   if ("错" in 底) return 底;
   const { 我, p } = 底;
   if (查被遮 && (await 项目附件被遮(我, p.id))) return 被遮话;
-  if (要改 && !能管项目(我, p, await 权限组织())) return { 错: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? 只看换话(await 权限组织(), 我.id, "只有项目负责人能改") : "只有项目负责人、老板或主管能改", 状态: 403 };
+  if (要改 && !能管项目(我, p, await 权限组织())) return { 错: p.pooledAt ? "这个项目在公海里，先领取再改" : 有规矩("权限") ? 只看换话(await 权限组织(), 我.id, "只有项目负责人能改") : "只有项目负责人、老板或主管能改", 状态: 403 };
   return { 叫法: `项目「${p.name}」`, ...(底.只本人传的 ? { 只本人传的: 底.只本人传的 } : {}) };
 }
 /** 认项目 的「看」那半：看得到就给我和项目（要改 再在上面判 能管项目）。项目附件入口 看、改一起问，只走一遍这半（11-12 客户详情速度） */
 /** 可见：接口里现读（看得到的客户）；只有页面渲染（项目附件入口）传请求内缓存的 页面看得到的客户 */
 async function 认项目看(projectId: string, 可见: (ids: string[]) => Promise<Set<string>> = 看得到的客户): Promise<{ 错: string; 状态: number } | { 我: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>; p: { id: string; name: string; customerId: string; ownerId: string; pooledAt: Date | null }; /** 客户在别线公海、我是项目负责人（T-0759 乙）：只认我自己传的 */ 只本人传的?: string }> {
-  if (!企业版() || (await getBusiness()).projectMode !== true) return { 错: "此版本未开放项目附件", 状态: 404 };
+  if (!有规矩("权限") || (await getBusiness()).projectMode !== true) return { 错: "此版本未开放项目附件", 状态: 404 };
   const 我 = await getCurrentUser();
   if (!我) return { 错: "请先登录", 状态: 401 };
   const p = await prisma.project.findFirst({ where: { id: projectId }, select: { id: true, name: true, customerId: true, ownerId: true, pooledAt: true } });
@@ -190,7 +189,7 @@ async function 市场创建全看沟通附件(我: { id: string; role?: string |
  * 别人记的、项目结束了、退了组的照旧不行；删不跟着放宽（M-权限-09）
  */
 async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: 删的附件): Promise<认下> {
-  if (!企业版() || (await getBusiness()).projectMode !== true) return { 错: "此版本未开放沟通记录附件", 状态: 404 };
+  if (!有规矩("权限") || (await getBusiness()).projectMode !== true) return { 错: "此版本未开放沟通记录附件", 状态: 404 };
   const 我 = await getCurrentUser();
   if (!我) return { 错: "请先登录", 状态: 401 };
   const f = await prisma.followUp.findFirst({ where: { id: followUpId }, select: { id: true, ownerId: true, customerId: true, afterSale: true } });
@@ -272,7 +271,7 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
   const org = await 权限组织();
   if (!能管项目(我, p, org)) {
     const 组员 = await defaultClient.projectMember.findUnique({ where: { projectId_userId: { projectId: p.id, userId: 我.id } }, select: { inviteStatus: true } });
-    if (企业版()) {
+    if (有规矩("权限")) {
       // 企业版组员：照记沟通同一道（能往项目记沟通，公海 / 只读角色 / 没业务角色都不行），项目还在推才传
       if (组员?.inviteStatus !== "JOINED") return { 错: "只有项目负责人和项目组成员能传附件", 状态: 403 };
       if (p.result) return { 错: "这个项目已经结束了，传不了附件", 状态: 403 };
@@ -329,13 +328,13 @@ export async function 认附件父记录(
   要改: boolean | "删",
 ): Promise<认下> {
   // 到账凭证两列都有，按到账认（已确认的不能删、留痕写明是凭证）
-  if (a.settleId) return 认批次附件(a.settleReceiptId ? { settleReceiptId: a.settleReceiptId } : { settleId: a.settleId }, 要改);
+  if (a.settleId) return 附件口.认批次附件(a.settleReceiptId ? { settleReceiptId: a.settleReceiptId } : { settleId: a.settleId }, 要改);
   // 改价的同意截图（T-1056）：只有项目负责人、财务、系统管理员。看按这一条定（财务名单里的人未必打得开项目）；传过了这道还照项目附件的老规矩；删一律不让
   if (a.priceLogId && a.projectId) {
     const 我 = await getCurrentUser();
     if (!我) return { 错: "请先登录", 状态: 401 };
     const 在 = await 看全部(() => prisma.project.findFirst({ where: { id: a.projectId!, deletedAt: null }, select: { id: true } }));
-    if (!在 || !(await 能看改价全部(a.projectId, 我, await 权限组织()))) return { 错: "找不到这个附件", 状态: 404 };
+    if (!在 || !(await 附件口.能看改价全部(a.projectId, 我, await 权限组织()))) return { 错: "找不到这个附件", 状态: 404 };
     if (!要改) return { 叫法: "同意截图" };
     if (要改 === "删") return { 错: "这是改价的凭据，不能删；要换请重新登记一次改价", 状态: 403 }; // 谁都不行
   }
@@ -360,7 +359,7 @@ export async function 认附件父记录(
  * 认父记录 读不到就不给入口（同事的线索、别人的客户），改不了（同事的 / 虚线下属的客户）就只给看。不是企业版一律 null
  */
 export async function 联系人附件入口(contactId: string): Promise<{ 个数: number; 只读: boolean } | null> {
-  if (!企业版() || "错" in await 认父记录({ contactId }, false)) return null;
+  if (!有规矩("权限") || "错" in await 认父记录({ contactId }, false)) return null;
   const 个数 = (await 附件个数(defaultClient, { contactIds: [contactId] })).联系人.get(contactId) ?? 0;
   return { 个数, 只读: "错" in await 认父记录({ contactId }, true) };
 }
@@ -370,7 +369,7 @@ export async function 联系人附件入口(contactId: string): Promise<{ 个数
  * 就不给这一区，改不了（不是负责人 / 老板 / 主管）就只给看。10-31 分格：合同附件 / 项目方案 / 验收报告（11-08）/ 其它附件，各几个
  */
 export async function 项目附件入口(projectId: string): Promise<{ 合同: number; 方案: number; 验收报告: number; 其它: number; 只读: boolean } | null> {
-  if (!企业版()) return null;
+  if (!有规矩("权限")) return null;
   // 看、改一起问：「看」那半只走一遍（同 认父记录({ projectId }, false / true)：改 = 看得到且 能管项目）
   const 底 = await 认项目看(projectId, 页面看得到的客户);
   if ("错" in 底 || (await 项目附件被遮(底.我, projectId))) return null;
@@ -389,7 +388,7 @@ export async function 项目附件入口(projectId: string): Promise<{ 合同: n
 export async function 认凭证附件(attachmentId: string, 要改: boolean | "删"): Promise<{ 叫法: string; 删依据?: string } | { 错: string; 状态: number } | null> {
   const c = await defaultClient.entInvalidProof.findUnique({ where: { attachmentId } });
   if (!c) return null;
-  if (!企业版()) return { 错: "此版本未开放", 状态: 404 };
+  if (!有规矩("权限")) return { 错: "此版本未开放", 状态: 404 };
   const 我 = await getCurrentUser();
   if (!我) return { 错: "请先登录", 状态: 401 };
   const 叫法 = "客户终止凭证";

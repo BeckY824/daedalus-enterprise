@@ -18,7 +18,7 @@ import { 团队版字典, 企业版字典, 企业版旧名换新名, 同名们, 
 import type { 组织规则 } from "./org-rules";
 import { 生效的合同状态, 是备货状态, 已备货的备货状态, 默认已签收 } from "./proj-fields";
 import { 财务必填项们, 财务加的齐了, 财务免了, 加固定必填, 有固定必填, type 财务必填数据 } from "./finance-board/required-slots";
-import { 项目算哪个渠道 } from "../enterprise/channel-stats";
+import { 项目算哪个渠道 } from "../enterprise/channel-name";
 
 /**
  * 项目来源算不算有值——节点必填（齐了）、项目页那一格（load.ts）同一个判断（11-20：原来页面跟客户来源显示有值、必填只认项目自己选的，两边打架）。
@@ -415,4 +415,10 @@ export function 还差(规则: 组织规则, d: 必填数据): 必填项[] {
 /** 这个节点按必填走：开了、配了至少一样 */
 export function 按必填走(规则: 组织规则, node: string): boolean {
   return 节点必填(规则, node).length > 0;
+}
+
+/** 缺节点必填被拦的那整句；后面的 = 功能包补的原因。差项里有所属联系人、且是挂着的联系人没联系方式：追加白话原因（别的差项、联系人没选时原话不变） */
+export function 拼缺必填话(节点: string, 差: readonly 必填项[], 数据: 必填数据, ...后面: (string | null)[]): string {
+  const 因 = 差.includes("主联系人") && 所属联系人缺联系方式(数据) ? `${缺联系方式前半}，${缺联系方式后半}` : null;
+  return `「${节点}」还差必填：${[差.map(必填叫法).join("、"), 因, ...后面].filter(Boolean).join("；")}；补齐再推`;
 }

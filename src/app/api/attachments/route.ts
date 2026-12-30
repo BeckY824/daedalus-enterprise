@@ -16,12 +16,12 @@ import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 凭票认首条沟通 } from "@/lib/enterprise/first-follow-ticket";
 import { 首条附件票头 } from "@/lib/attachment-rules";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 正在切换视图, 视图拒绝响应 } from "@/lib/enterprise/view-as";
 import { 是附件分类, 是项目附件分类, 算必填的项目附件分类 } from "@/lib/enterprise/customer-v2";
-import { 合同附件后推进 } from "@/lib/project/payment-db";
+import { 项目口 } from "@/packs/project-steps";
+import { 附件口 } from "@/packs/attachment-steps";
 import { 记这个项目的自动推进 } from "@/lib/project/auto-advance";
-import { 带验收事件 } from "@/lib/project/finance-board/stage-db";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -42,7 +42,7 @@ export const runtime = "nodejs";
 /** 这次请求认的分类：企业版、挂在联系人上是 名片 / 相册 之一，挂在项目上是 合同 / 方案 / 验收报告 / 其它 之一；否则 null。带了认不出的值 → 错 */
 function 读分类(q: URLSearchParams, 挂在: object): { 值: string | null } | { 错: string } {
   const t = q.get("tag");
-  if (!t || !企业版()) return { 值: null };
+  if (!t || !有规矩("权限")) return { 值: null };
   // 线索上的附件不分格，只记认出来的名片：转成联系人以后还认得出
   if ("leadId" in 挂在) return { 值: t === "名片" ? t : null };
   if ("contactId" in 挂在) return 是附件分类(t) ? { 值: t } : { 错: "附件分类不对" };
@@ -121,13 +121,13 @@ export async function POST(req: Request) {
   const 存 = (db = prisma) => 存附件(db, { 挂在: 批 ? ({ ...挂在, settleId: 批 } as typeof 挂在) : 挂在, name: 名, mime, 字节: 体, width: 整数(q.get("w")), height: 整数(q.get("h")), userId: 我.id, tag: 分类.值 });
   // 财务名单里的人业务角色可能是只读管理员，身份上面判过了
   // 验收报告（T-1056）：和记「验收」事件同一事务，「验收后 N 天」的段跟着算应收日
-  const a = 原文挂在 ? await 存纪要原文({ followUpId: 原文挂在, name: 名, mime, 字节: 体, userId: 我.id }) : await (批 ? 凭证写(() => 存()) : 分类.值 === "验收报告" && "projectId" in 挂在 ? 带验收事件(String(挂在.projectId), new Date(), 存) : 存());
+  const a = 原文挂在 ? await 存纪要原文({ followUpId: 原文挂在, name: 名, mime, 字节: 体, userId: 我.id }) : await (批 ? 凭证写(() => 存()) : 分类.值 === "验收报告" && "projectId" in 挂在 ? 附件口.带验收事件(String(挂在.projectId), new Date(), 存) : 存());
   if (!a) return NextResponse.json({ 附件: await 已有纪要原文(原文挂在!) }, { headers: 不存 }); // 同时来的另一次先存上了，留痕也由它记
   await recordAudit({ user: 我, action: "create", entity: "Attachment", entityId: a.id, summary: `给${父.叫法}加了${分类.值 ? `${分类.值}「${名}」` : `${收所有文件(挂在) || "followUpId" in 挂在 ? "附件" : "图片"}「${名}」`}（${读大小(a.size)}）`, detail: { ...挂在, 名字: 名, 大小: a.size, ...(分类.值 ? { 分类: 分类.值 } : {}) } });
   // E-843：录音 / 通话记录是保存沟通以后才传的，传上了重算一次计时链的停表（没配、没链都不影响这次上传）
   if ("followUpId" in 挂在) { await 附件落库后重算停表(String(挂在.followUpId)); await 记无效标记(prisma, String(挂在.followUpId)).catch(() => null); await 附件后重算三态钟(String(挂在.followUpId)); }
   // 合同附件、项目方案、验收报告是节点必填之一：传上了就按必填推一次（推不动 / 没配都不影响这次上传）
-  const 推进 = 分类.值 && 算必填的项目附件分类.includes(分类.值) && "projectId" in 挂在 ? await 合同附件后推进(我, String(挂在.projectId)).catch(() => []) : [];
+  const 推进 = 分类.值 && 算必填的项目附件分类.includes(分类.值) && "projectId" in 挂在 ? await 项目口.合同附件后推进(我, String(挂在.projectId)).catch(() => []) : [];
   if (推进.length && "projectId" in 挂在) await 记这个项目的自动推进(我, String(挂在.projectId), 推进);
   return NextResponse.json({ 附件: a, ...(推进.length ? { 自动推到: 推进 } : {}) }, { headers: 不存 });
 }

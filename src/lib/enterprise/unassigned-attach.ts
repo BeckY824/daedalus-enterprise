@@ -8,7 +8,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 读的我 } from "@/lib/team-scope";
 import { 号键 } from "@/lib/phone";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 种类叫法, 号码种类表 } from "@/lib/enterprise/customer-v2-db";
 import { 联系人查重, 联系人撞号话, 联系人回收站撞, 联系人回收站撞话 } from "@/lib/enterprise/contact-dedupe";
 import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
@@ -67,7 +67,7 @@ export const 挂回号键 = (kind: string, v: string) => (kind === "email" || ki
  * 只查快照带回来的号（移出那刻就重着的不拦）；没有快照的老行照原来不查
  */
 export async function 挂回查重(u: Parameters<typeof 挂上>[1], customerId: string) {
-  const 快 = 企业版() ? 读快照(u.snapshot) : null;
+  const 快 = 有规矩("线索分配") ? 读快照(u.snapshot) : null;
   const 新的 = 快 ? 还原号码(快, u, 挂回号键).行们.filter((x) => !快.免查.includes(号标(x))) : [];
   const 读我 = 新的.length ? await 读的我(defaultClient) : null;
   if (!新的.length) return { 新的, 读我, 挡: null };

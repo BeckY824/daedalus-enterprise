@@ -11,10 +11,13 @@
  * report-run 企业版按项目 / overview/data.ts / review-extras），要同步改这里，守卫（tests/review-metrics.test.ts）会报差。
  * 4.3 C 起页面直接 import 这一层（页面函数是这里函数的同名别名，守卫 tests/review-metrics-parity.test.ts 对照改前拷贝）。
  */
+import { 按币种合计 } from "@/lib/money-sum";
 import { 排卡点分布, 不催回款 } from "@/lib/project/review-extras";
 import { businessTimeZone } from "@/lib/business-clock";
-import type { 币种合计, 转化, 渠道统计, 统计用投入, 统计用渠道, 统计用项目 } from "@/lib/enterprise/channel-stats";
-import type { 看板, 看板区间, 看板投入, 看板底数, 看板渠道, 看板项目, 周期, 档, 渠道期数 } from "@/lib/enterprise/channel-dash";
+import { 最远阶段, 渠道转化 } from "@/lib/project/stage-reach";
+import type { 转化 } from "@/lib/stat-types";
+import type { 币种合计, 渠道统计, 统计用投入, 统计用渠道, 统计用项目 } from "@/lib/stat-types";
+import type { 看板, 看板区间, 看板投入, 看板底数, 看板渠道, 看板项目, 周期, 档, 渠道期数 } from "@/lib/stat-types";
 import { 是历史未分店 } from "@/lib/enterprise/channel-main-core";
 import { 本位币份, 待核算数, type 带别币金额 } from "@/lib/project/order-amount";
 import type { 组织规则 } from "@/lib/project/org-rules";
@@ -28,19 +31,8 @@ import {
 } from "@/lib/project/stage-dict";
 
 const 分 = (x: number) => Math.round(x * 100) / 100;
+export { 按币种合计 };
 const 个数 = (rows: readonly { n?: number }[]) => rows.reduce((s, p) => s + (p.n ?? 1), 0);
-
-/** 按币种加（跳过 0、两位小数、大的在前）。同 channel-stats.ts 合计 */
-export function 按币种合计(行: readonly { amount: number; currency: string; 别币?: readonly { 币种: string; 数: number }[] }[]): 币种合计[] {
-  const m = new Map<string, number>();
-  for (const r of 行) {
-    const v = Number(r.amount) || 0;
-    if (v !== 0) m.set(r.currency, (m.get(r.currency) ?? 0) + v);
-    // 多合同开着：合同合计里别的币种各进各的合计（金额第二刀 G）；关着没有这一项
-    for (const b of r.别币 ?? []) if (b.数 !== 0) m.set(b.币种, (m.get(b.币种) ?? 0) + b.数);
-  }
-  return [...m.entries()].map(([币种, 合]) => ({ 币种, 合计: 分(合) })).sort((a, b) => b.合计 - a.合计);
-}
 
 /** 只有明确标了「充值」才不进投入合计；没标、空串、老数据都当消耗（同 channel-stats.ts 消耗投入） */
 export function 消耗投入<T extends { kind?: string | null }>(行: readonly T[]): T[] {
@@ -100,37 +92,7 @@ export function 运营天数(创建: Date, 结束: Date | null, 今天: Date): n
   return Math.max(0, 第几天(结束 ?? 今天) - 第几天(创建));
 }
 
-const 阶段序: Record<string, number> = { 线索: 0, 商机: 1, 订单: 2 };
-const 序 = (阶段: string | null | undefined) => 阶段序[阶段 ?? ""] ?? 0;
-
-/** 眼下阶段和日志里到过的，取最远。同 channel-stats.ts 最远阶段 */
-export function 最远阶段(p: { phase: string; 到过阶段们?: string[] }): number {
-  return Math.max(序(p.phase), ...(p.到过阶段们 ?? []).map(序));
-}
-
-/**
- * 线索→商机 / 商机→订单。同 channel-stats.ts 算转化：
- * 补建的（老客户补的潜客培育，project/system-created.ts）两个率的分子分母都不进，同 X³、数据页按人（T-1521）；
- * 商机→订单的分子只数现在在订单的（划出订单的不算）；只数从「线索」起步的进线索→商机；导入时直接落在商机 / 订单的不进这一步的分母。
- */
-export function 渠道转化(项目们: readonly Pick<统计用项目, "phase" | "起步阶段" | "到过阶段们" | "补建">[]): { 线索转商机: 转化; 商机转订单: 转化 } {
-  const 比 = (分子: number, 分母: number): 转化 => ({ 分子, 分母, 比例: 分母 > 0 ? 分子 / 分母 : null });
-  let 线索起 = 0, 线索到商机 = 0, 商机底 = 0, 商机到订单 = 0;
-  for (const p of 项目们) {
-    if (p.补建) continue;
-    const 起 = 序(p.起步阶段 ?? "线索");
-    const 远 = Math.max(最远阶段(p), 起);
-    if (起 === 0) {
-      线索起++;
-      if (远 >= 1) 线索到商机++;
-    }
-    if (起 <= 1 && 远 >= 1) {
-      商机底++;
-      if (p.phase === "订单") 商机到订单++; // 现在在订单才算，和成交额同一口径（T-0219）
-    }
-  }
-  return { 线索转商机: 比(线索到商机, 线索起), 商机转订单: 比(商机到订单, 商机底) };
-}
+export { 最远阶段, 渠道转化 };
 
 /** 累计成交里待核的单数；0 不给这一项。同 成交待核数 */
 function 成交待核(们: readonly { amountPending?: boolean }[]): { 累计成交待核?: number } {

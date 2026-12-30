@@ -12,7 +12,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { beijingDay } from "@/lib/business-clock";
 import { 直属上级of, 是系统管理员of, type 组织 } from "./org-core";
 import { 是系统管理员, 能放回客户公海, 能放回公海, type 谁 } from "./permissions";
@@ -87,7 +87,7 @@ export type 放回额度 = { 已用: number; 会挂起: number; 审批人: strin
 /** 这位再放 N 条，会有几条挂待上级审批、找谁批（确认框里提示用；系统管理员不受限） */
 export async function 算放回额度(me: 谁, 条数: number, kind: "customer" | "project" = "customer", ids: string[] = []): Promise<放回额度> {
   const 空 = { 已用: 0, 会挂起: 0, 审批人: null };
-  if (!企业版()) return 空;
+  if (!有规矩("公海")) return 空;
   const org = await 权限组织();
   // 归 不看超没超限额、是不是系统管理员：确认框按它说「你」还是「原负责人」（T-0978）。退不了的不算进来，免得拿编号试出是不是同事的
   const 主们 = ids.length ? [...(await 现在归谁(ids.map((targetId) => ({ kind, targetId })))).values()] : [];
@@ -115,7 +115,7 @@ export async function 占额度们(
   tx: Prisma.TransactionClient, me: 谁, org: 组织 | null, kind: "customer" | "project", 目标们: string[],
   带: { reason?: string | null; /** 给函数 = 每个目标各存各的（整批客户退回，线索判断按客户分开） */ opts?: Record<string, unknown> | null | ((targetId: string) => Record<string, unknown> | null); 上限?: number } = {}, 现在: Date = new Date(),
 ): Promise<拆分结果> {
-  if (!企业版() || !org || 是系统管理员(me, org)) return { ok: true, 直接: [...目标们], 挂起: [], 已挂着: [], 审批人: null, 受限: false };
+  if (!有规矩("公海") || !org || 是系统管理员(me, org)) return { ok: true, 直接: [...目标们], 挂起: [], 已挂着: [], 审批人: null, 受限: false };
   const 挂着 = new Set((await tx.entReleaseCap.findMany({ where: { kind, targetId: { in: 目标们 }, status: "待审批" }, select: { targetId: true } })).map((r) => r.targetId));
   const 已挂着 = 目标们.filter((id) => 挂着.has(id));
   const 要放 = 目标们.filter((id) => !挂着.has(id));
@@ -144,7 +144,7 @@ export async function 占额度们(
 
 /** 撤销放进公海：撤回的不算放回过一次，台账里这几位最近一条「已放回」（按那条自己的 day 找，不按今天，跨过北京零点撤销也对得上）改「已作废」 */
 export async function 作废已放回(db: 库, userId: string, kind: "customer" | "project", 目标们: string[], 现在: Date = new Date()): Promise<number> {
-  if (!企业版() || !目标们.length) return 0;
+  if (!有规矩("公海") || !目标们.length) return 0;
   const 行们 = await db.entReleaseCap.findMany({ where: { userId, kind, targetId: { in: 目标们 }, status: { in: ["已放回", 三选一放回状态] } }, orderBy: { createdAt: "desc" }, select: { id: true, targetId: true } });
   const 最近 = new Map<string, string>();
   for (const r of 行们) if (!最近.has(r.targetId)) 最近.set(r.targetId, r.id);
@@ -200,7 +200,7 @@ export async function 待我批的放回(me: 谁, org: 组织): Promise<待批�
 
 /** 我有几条待批（首页待办、导航小红点用） */
 export async function 待我批的放回数(me: 谁, org: 组织 | null): Promise<number> {
-  if (!企业版() || !org) return 0;
+  if (!有规矩("公海") || !org) return 0;
   const 行们 = await prisma.entReleaseCap.findMany({ where: { status: "待审批" }, select: { userId: true, approverId: true } }); // 不在这里清理：每分钟超时扫描已清，列表页（待我批的放回）仍清
   return 行们.filter((r) => 能批(org, me, r)).length;
 }
@@ -294,7 +294,7 @@ export async function 通知没放成(批人: string, 行们: readonly (申请�
 
 /** 系统管理员放回公海不受限但留痕（E-615）：每次放回写一条操作日志（谁、哪天、几条，批量一条带条数和 ids），日志里动作叫「管理员放回公海」 */
 export async function 记管理员放回(me: 谁 & { name?: string }, org: 组织 | null, kind: "customer" | "project", ids: string[]): Promise<void> {
-  if (!企业版() || !org || !ids.length || !是系统管理员(me, org)) return;
+  if (!有规矩("公海") || !org || !ids.length || !是系统管理员(me, org)) return;
   const { recordAudit } = await import("@/lib/audit");
   await recordAudit({
     user: me as Parameters<typeof recordAudit>[0]["user"], action: "admin-release", entity: kind === "customer" ? "Customer" : "Project",
@@ -420,7 +420,7 @@ export async function 近期重计的项目ids(db: 项目库, 从: Date): Promis
  * 行里带 decidedAt 的按它算，没带按 现在；三态没开 = 什么都不做
  */
 export async function 驳回后重新计时(行们: { kind: string; targetId: string; decidedAt?: Date | null }[], 现在: Date = new Date()): Promise<void> {
-  if (!企业版() || !行们.length) return;
+  if (!有规矩("公海") || !行们.length) return;
   const { 三态开着 } = await import("./tri-state-db");
   if (!(await 三态开着())) return;
   await 在看全部(async () => {
@@ -453,7 +453,7 @@ export async function 驳回后重新计时(行们: { kind: string; targetId: st
  * 他此刻还能放回这条（现负责人的上级等，同放回那一处权限）才留着（T-0945）
  */
 export async function 清理离开名下的待审批(现在: Date = new Date()): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("公海")) return 0;
   const 行们 = await prisma.entReleaseCap.findMany({ where: { status: "待审批" }, select: { id: true, userId: true, kind: true, targetId: true, opts: true } });
   if (!行们.length) return 0;
   const org = 行们.some((r) => !提交时负责人(r.opts)) ? await 权限组织() : null;

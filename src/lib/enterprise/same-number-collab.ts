@@ -29,7 +29,7 @@ import { recordAudit } from "@/lib/audit";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 入组申请状态, 申请已过期 } from "@/lib/project/db"; // 撞号不碰待批的入组申请：保留 APPLYING，批不批由项目负责人定，改成邀请会悄悄吃掉申请
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";
 import { notify } from "./notify";
 import { 通知里的客户名 } from "./notice-mask";
@@ -140,7 +140,7 @@ export async function 有真人在跟的项目(db: 库, customerId: string): Pro
 
 /** 向导要不要摆「把记录写进现有项目」：和真写时同一套判断，只读管理员不摆 */
 export async function 同号可协同(号: 验好的号): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("权限")) return false;
   if (await 只读身份中(defaultClient)) return false;
   return (await 找目标(号)).走;
 }
@@ -215,7 +215,7 @@ function 拼反馈(负责人名: string, 自己负责: boolean, 有项目: boole
  * 不走 = 什么都没写，入口照原来的查重提示走。
  */
 export async function 同号再次录入(我: 人, 号: 验好的号, 录入: 录入信息): Promise<协同结果> {
-  if (!企业版()) return { 走: false, 原因: "没开企业版" };
+  if (!有规矩("权限")) return { 走: false, 原因: "没开企业版" };
   if (await 只读身份中(defaultClient)) return { 走: false, 原因: "只读身份" };
   // 没设业务角色、设了「只看某人」的也不走（审核 11-18 权限 P2-10，P-沟通-04、P-看-09）：不记沟通、不发组员邀请，回原来的查重提示
   const 组织 = await 读组织();
@@ -375,7 +375,7 @@ export async function 同号只记备注(
   tx: Prisma.TransactionClient,
   参数: { customerId: string; 操作人: string; 号: 验好的号; 入口: string; 渠道id?: string | null; 来源?: string | null },
 ): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("权限")) return null;
   const { customerId, 操作人, 号, 入口 } = 参数;
   const 客户 = await tx.customer.findUnique({
     where: { id: customerId },

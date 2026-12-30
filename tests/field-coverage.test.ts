@@ -805,7 +805,7 @@ const 派生: Record<string, Record<string, string>> = {
     closedAt: "关闭的时刻，系统写", deletedAt: "系统管理员删除时系统写（只打记号）",
   },
   EntCoachReply: { topicId: "回在哪个主题下，系统定", userId: "回复人，当前登录账号" },
-  // 企业版录音点评的录音（2026-11-22，迁移 162，录音点评 PR2）：lib/enterprise/coach-rec-db.ts 系统写，界面只传文件、点放弃
+  // 企业版录音点评的录音（2026-11-22，迁移 162，录音点评 PR2）：lib/enterprise/recording/rec-db.ts 系统写，界面只传文件、点放弃
   EntCoachRecording: {
     projectId: "在哪个项目上开始的，开始时定", authorId: "录 / 传的人，当前登录账号（不能代别人）", status: "上传中 / 待提交 / 已放弃……：传完、放弃时系统改",
     sourceKind: "上传 / 网页录 / 飞书原生录，开始时按入口定", fileName: "传文件时浏览器给的原文件名，开始时记", mime: "浏览器报的类型，开始时记（只作参考）",

@@ -5,6 +5,7 @@
  * 谁能做、关着拦、留痕、已确认锁住都在 lib/project/proof-db.ts（服务端判，不靠界面）；这里只管登录、原因必填、刷新页面。
  * 传凭证走 /api/proof-attachments（要传文件字节，不走 server action）。
  */
+import { 包没装 } from "@/lib/packs-off";
 import { type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { revalidatePath } from "next/cache";
@@ -28,6 +29,7 @@ type 发票提交 = { amount?: number | null; currency?: string; invoiceDate?: s
 const 原因of = (x: unknown) => (typeof x === "string" ? x.trim().slice(0, 撤销原因上限) : "");
 
 export async function 建发票Action(projectId: string, x: 发票提交) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     const r = await 建发票(me, projectId, x);
@@ -37,6 +39,7 @@ export async function 建发票Action(projectId: string, x: 发票提交) {
 }
 
 export async function 改发票Action(invoiceId: string, x: 发票提交) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     const r = await 改发票(me, invoiceId, x, true);
@@ -46,6 +49,7 @@ export async function 改发票Action(invoiceId: string, x: 发票提交) {
 }
 
 export async function 作废发票Action(invoiceId: string, 原因: string, 照记?: boolean) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     const 因 = 原因of(原因);
@@ -58,6 +62,7 @@ export async function 作废发票Action(invoiceId: string, 原因: string, 照�
 
 /** 无凭证选：回款上一个有效凭证都没有时必填，cash（现金，没有凭证）或 later（凭证后补） */
 export async function 确认回款Action(paymentId: string, 无凭证选?: string, 看到的?: 看到的钱) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     const r = await 确认回款(me, paymentId, new Date(), 无凭证选, 看到的);
@@ -68,6 +73,7 @@ export async function 确认回款Action(paymentId: string, 无凭证选?: strin
 
 /** 外币到账的银行手续费；金额 null = 清掉，看到的 = 打开时记着的数 */
 export async function 记手续费Action(paymentId: string, 金额: number | null, 看到的: number | null) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     const r = await 记手续费(me, paymentId, 金额, 看到的);
@@ -77,6 +83,7 @@ export async function 记手续费Action(paymentId: string, 金额: number | nul
 }
 
 export async function 撤销回款确认Action(paymentId: string, 原因: string) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     // 原因填写开着时超长要当场说，不能先截掉
@@ -90,6 +97,7 @@ export async function 撤销回款确认Action(paymentId: string, 原因: string
 
 /** 列一笔回款 / 一张发票的凭证（点开才取）；每个附件带「我能不能删」（能传 且 上传人本人或系统管理员） */
 export async function 列凭证Action(挂: 凭证挂在) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     const r = await 列凭证附件(me, 挂);
@@ -102,6 +110,7 @@ export async function 列凭证Action(挂: 凭证挂在) {
 
 /** 退回一个回款凭证：必写原因，通知上传人重传 */
 export async function 退回凭证Action(attachmentId: string, 原因: string) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     const 因 = 原因of(原因);
@@ -113,6 +122,7 @@ export async function 退回凭证Action(attachmentId: string, 原因: string) {
 }
 
 export async function 删凭证Action(attachmentId: string, projectId: string) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     const r = await 删凭证附件(me, attachmentId);

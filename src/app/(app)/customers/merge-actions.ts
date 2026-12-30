@@ -18,7 +18,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 是兼管理员, 是系统管理员, 只读角色, 只看的人 } from "@/lib/enterprise/permissions";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
@@ -113,7 +113,7 @@ function 完整号码(词: string): { 类型: "手机号" | "邮箱"; 值: strin
  */
 export async function 搜合并候选(留下id: string, 关键词: string): Promise<合并候选[]> {
   const me = await requireUser();
-  if (!企业版() || !是id(留下id) || typeof 关键词 !== "string") return [];
+  if (!有规矩("查重合并") || !是id(留下id) || typeof 关键词 !== "string") return [];
   const 词 = 搜索词(关键词.trim().slice(0, 50));
   if (!词) return [];
   const org = await 权限组织();
@@ -176,7 +176,7 @@ async function 并掉那家放行(留下id: string, 并掉id: string, 按号?: s
 /** 登录的人能不能并 / 换到同事的客户（= 系统管理员）：界面只用来挑说法（搜不到时那句、后果框谁能撤），谁能做照旧在数据层判 */
 export async function 能并同事的(): Promise<boolean> {
   const me = await requireUser();
-  return 企业版() && 是系统管理员(me, await 权限组织());
+  return 有规矩("查重合并") && 是系统管理员(me, await 权限组织());
 }
 
 export async function 预览合并(留下id: string, 并掉id: string): Promise<结果<{ 预览: 合并预览结果 }>> {
@@ -300,7 +300,7 @@ export async function 撤回项目合并单(mergeId: string): Promise<结果<撤
 /** 这个项目相关的项目合并单（并进来的、并出去的）：历史变更、「已并入」那一行用。看得到这个项目的才给；项目自己在别线公海的只给名，合并单不给（T-0766，同历史变更那一份判定） */
 export async function 项目合并单们(projectId: string): Promise<项目合并单一条[]> {
   const me = await 我();
-  if (!企业版() || !是id(projectId) || !(await 项目都看得到([projectId]))) return [];
+  if (!有规矩("查重合并") || !是id(projectId) || !(await 项目都看得到([projectId]))) return [];
   if (!(await 给明细的项目(me, [projectId])).length) return [];
   return 合并单打过码(await 项目的合并单(prisma, projectId, me), projectId);
 }
@@ -345,7 +345,7 @@ export type 合并单一条 = {
 /** 并进这位客户的合并单 + 这位客户名下单独合成的联系人（客户详情的历史变更、撤回入口用）。看得到这位客户的才给 */
 export async function 并进来的合并单(customerId: string): Promise<合并单一条[]> {
   const me = await requireUser();
-  if (!企业版() || !是id(customerId)) return [];
+  if (!有规矩("查重合并") || !是id(customerId)) return [];
   const c = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } });
   // 别线公海客户只给名（P-公海-21）：合并单带着别家名字、联系人名、备注，不给。不挡撤回：公海客户只有系统管理员能撤，系统管理员不在别线里
   if (!c || (await 别线公海只读(me, c.id))) return [];
@@ -488,7 +488,7 @@ const 读JSON = <T,>(v: string, 缺: T): T => { try { return JSON.parse(v) as T;
  * 给发起人（我发起的）：按号放行进来、他看不到的那家不写名字（换成 看不到那家叫法），拒绝原因、失效原因里提到的也换掉，同通知口径
  */
 async function 申请们(where: Prisma.EntMergeRequestWhereInput, 给发起人 = false): Promise<合并申请一条[]> {
-  if (!企业版()) return [];
+  if (!有规矩("查重合并")) return [];
   const 行们 = await 看全部(() => prisma.entMergeRequest.findMany({ where, include: { approvers: { orderBy: { createdAt: "asc" } } }, orderBy: { at: "desc" }, take: 50 }));
   const 人ids = [...new Set(行们.flatMap((r) => [r.byUserId, ...r.approvers.map((x) => x.userId)]))];
   const 人们 = 人ids.length ? await 看全部(() => prisma.user.findMany({ where: { id: { in: 人ids } }, select: { id: true, name: true } })) : [];
@@ -547,7 +547,7 @@ export type 跨并候选 = { id: string; name: string; node: string; 负责人: 
 /** 从留下的项目（这个）出发，列同客户别人负责的在推线索项目。谁能发由 预览 / 发起 再判；这里只给「是留下项目的负责人 / 系统管理员 / 这条的确认人」列 */
 export async function 跨并候选们(留下id: string): Promise<跨并候选[]> {
   const me = await 我();
-  if (!企业版() || !是id(留下id) || !(await 项目都看得到([留下id]))) return [];
+  if (!有规矩("查重合并") || !是id(留下id) || !(await 项目都看得到([留下id]))) return [];
   const org = await 权限组织();
   if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return [];
   const A = await 看全部(() => prisma.project.findFirst({ where: { id: 留下id, deletedAt: null }, select: { id: true, customerId: true, ownerId: true, result: true, pooledAt: true, awaitAssignAt: true } }));
@@ -648,7 +648,7 @@ export type 跨并申请一条 = {
 };
 
 async function 跨并行们(where: Prisma.EntProjectMergeRequestWhereInput, 只留我是确认人?: string): Promise<跨并申请一条[]> {
-  if (!企业版()) return [];
+  if (!有规矩("查重合并")) return [];
   // 等我确认的先在库里取多一些再按确认人滤（现算的确认人库里滤不了）：全组织待确认超过 50 张时，排在后面的我的申请不能被挤掉（审查 N2）
   let 行们 = await 看全部(() => prisma.entProjectMergeRequest.findMany({ where, orderBy: { at: "desc" }, take: 只留我是确认人 ? 200 : 50 }));
   // 等我确认的（审查建议 1）：发起时存的名单 ∪ 现在按组织重算的（和服务端 处理跨并申请 认的同一批），原确认人停用 / 调岗后新上级也看得到、点得了

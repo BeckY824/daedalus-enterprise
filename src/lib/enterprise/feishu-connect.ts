@@ -9,13 +9,15 @@
  *
  * 只读飞书、不往飞书写。凭据从库里（密文）或环境变量来，和通讯录同步、导入同一份。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { 连接键, 当前联网, 读连接配置 } from "@/lib/enterprise-import/adapter";
 import { 飞书适配器, type 飞书表 } from "@/lib/enterprise-import/feishu";
 import { 接口出错 } from "@/lib/enterprise-import/net";
 import type { 实体 } from "@/lib/enterprise-import/types";
+
+const prisma = 包库("飞书");
 
 /* ───────────────────────── 8 张主表 ───────────────────────── */
 

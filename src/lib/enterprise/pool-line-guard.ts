@@ -10,7 +10,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 是系统管理员, type 谁 } from "./permissions";
 import type { 组织 } from "./org-core";
 import type { 业务线 } from "@/lib/sync/dept-policy";
@@ -25,7 +25,7 @@ type 库 = Prisma.TransactionClient | typeof prisma;
 
 /** 公海操作限哪条线：null = 不限（系统管理员、没设业务线、不是企业版） */
 export function 公海操作限线(me: 谁, org: 组织 | null): 业务线 | null {
-  if (!企业版() || !org || 是系统管理员(me, org)) return null;
+  if (!有规矩("公海") || !org || 是系统管理员(me, org)) return null;
   return org.成员.get(me.id)?.line ?? null;
 }
 

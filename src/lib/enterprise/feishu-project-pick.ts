@@ -6,15 +6,17 @@
  * 不看真实今天：现在由调用方传。
  */
 import type { SessionUser } from "@/lib/auth";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 可记沟通项目们, 定沟通挂哪个项目, 沟通都不能记话 } from "@/lib/project/follow-needs-project";
 import { 看不到客户话 } from "@/lib/project/follow-needs-project-text";
 import { 这人公海记沟通话 } from "./pool-follow-reason";
 import { 权限组织 } from "./org";
 import { 只读角色, 只读话of, 能给客户建项目 } from "./permissions";
-import { prisma, defaultClient } from "@/lib/prisma";
+import { 包库, 整库不限范围 } from "@/lib/pack-db";
 import { 看全部, 同事的客户, 教练可建项目 } from "@/lib/team-scope";
 import { 名字打码器 } from "./name-mask";
+
+const prisma = 包库("飞书");
 
 export const 项目按钮上限 = 5;
 /** 项目选择的有效期：出卡后超过它，按钮作废，请到系统里选 */
@@ -43,7 +45,7 @@ export async function 飞书记不了话(我: { id: string; role?: string }, 客
 
 /** 这位客户上记沟通挂哪个项目：非企业版 / 取不到 = null（卡上不多说，照旧）。必须在发送人身份下调 */
 export async function 判项目(我: SessionUser, 客户id: string, 现在: number): Promise<项目判 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("飞书")) return null;
   const 们 = await 可记沟通项目们(我, 客户id);
   if (们.可记.length === 1) return { 种: "单个", 项目名: (await 名字打码器(我.id)).名(们.可记[0].name, 客户id), 项目id: 们.可记[0].id, 出卡于: 现在 };
   // 一个在推的都记不了、有能记售后回访的交付结清项目：只有 1 个也要人点，不自动挂（T-1381）
@@ -71,7 +73,7 @@ export async function 判项目(我: SessionUser, 客户id: string, 现在: numb
 async function 能去建项目(我: SessionUser, 客户id: string): Promise<boolean> {
   const c = await prisma.customer.findFirst({ where: { id: 客户id }, select: { pool: { select: { customerId: true } } } });
   if (!c || c.pool) return false;
-  const 只读 = (await 同事的客户(defaultClient, 客户id)) && !(await 教练可建项目(defaultClient, 客户id));
+  const 只读 = (await 同事的客户(整库不限范围("飞书"), 客户id)) && !(await 教练可建项目(整库不限范围("飞书"), 客户id));
   return 能给客户建项目(我, await 权限组织(), 只读);
 }
 

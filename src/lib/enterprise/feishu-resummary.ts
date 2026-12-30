@@ -5,12 +5,14 @@
  * - 连点只跑一次（同一条在跑时再点直接回「正在总结」）；AI 再失败说清楚、什么都不改。不看真实今天，模型可注入。
  */
 import type { SessionUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 出总结, 带我方, 没总结话, type 总结依赖 } from "./feishu-summary";
 import { 取本人判, 是本人的 } from "./feishu-inbox";
 import { 沟通现客户们 } from "./pool-mask-restore";
 import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
 import { 读卡片态, 存态, 去忙, 画卡, 更新卡, type 发卡依赖, type 卡片态 } from "./feishu-card-flow";
+
+const prisma = 包库("飞书");
 
 export type 再总结依赖 = { 总结?: 总结依赖; 能改?: (f: { id: string; customerId: string; ownerId: string; createdAt: Date; type: string; title: string }) => Promise<string | null>; 改内容?: (跟进id: string, 新内容: string, 版本: string) => Promise<string | null>; 卡?: 发卡依赖; 总限毫秒?: number; /** 卡片点的：卡片态由调用方（持着忙锁）存，这里不碰卡 */ 不改卡?: boolean };
 export type 再总结结果 = { ok: true; message: string; 总结: string } | { ok: false; error: string };

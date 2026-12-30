@@ -4,7 +4,7 @@
  * 只给建议，每项带原文那一句、第几页。金额一律不判准不准：把握固定「要核对」，像总价的数不止一个就都列出来、不替人选；
  * 写入那一步要人逐项点确认（确认过的金额）。金额以外的字段才分高 / 低。
  */
-import { 大写成数 } from "@/lib/invoice-ocr/fields";
+import { 大写成数 } from "@/lib/file-ocr/daxie";
 import type { 阶段触发们 } from "@/lib/project/finance-board/states";
 
 export type 把握 = "高" | "低" | "没认出";

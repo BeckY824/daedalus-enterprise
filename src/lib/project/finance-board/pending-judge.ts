@@ -4,7 +4,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import type { 谁 } from "@/lib/enterprise/permissions";
@@ -39,7 +39,7 @@ export type 批量一条 = { id: string; 结果: "成了" | "没固定" | "已�
 export type 批量结果 = { ok: true; 结果: 批量一条[] } | { ok: false; error: string };
 
 export async function 读老订单提成待定(me: 判的人, 现在: Date = new Date(), 页 = 1): Promise<老订单提成 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("财务")) return null;
   const org = await 读组织();
   if (!能判待判定(me, org)) return null;
   return 看全部(async () => {
@@ -82,7 +82,7 @@ export async function 读老订单提成待定(me: 判的人, 现在: Date = new
 }
 
 export async function 批量判老订单提成(me: 判的人 & { name: string }, ids: unknown, 选: 判定选择, 现在: Date = new Date()): Promise<批量结果> {
-  if (!企业版()) return { ok: false, error: "提成是企业版的功能" };
+  if (!有规矩("财务")) return { ok: false, error: "提成是企业版的功能" };
   if (选 !== "线下" && 选 !== "系统算") return { ok: false, error: "请选「线下已结清」或「系统算」" };
   await 视图写拦("Project.commissionPending");
   if (!能判待判定(me, await 权限组织())) return { ok: false, error: 只有财务能判话 };

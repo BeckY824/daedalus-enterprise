@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import RecordView from "./RecordView";
 import { 项目菜单项们, type 项目动作键 } from "../../projects/[id]/project-menu";
 import ProjectZone, { type 项目区数据 } from "./ProjectZone";
-import { StartReviewButton } from "../../projects/[id]/CoachTopics";
+import { StartReviewButton } from "@/packs/coach-cards";
 import type { RecordProps, 项目联系人 } from "./types";
 import { useDetailKeys } from "./useDetailKeys";
 import { FollowOptionsProvider, type 沟通下拉们 } from "@/components/FollowMethodSelect";

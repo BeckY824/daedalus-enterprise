@@ -5,7 +5,7 @@
  * 建档向导（客户端组件 ProjectWizard 引 wizard.ts）也引这里，所以不能带 prisma：读编号的 沟通编号们 在 blocker.ts
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 沟通编号前缀, 拼编号, 编号日, 下一个流水 } from "./blocker-rules";
 
 export async function 记沟通编号(
@@ -15,7 +15,7 @@ export async function 记沟通编号(
   nextAt: Date | null,
   now: Date = new Date(),
 ): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("跟进")) return null;
   const 头 = `${沟通编号前缀}${编号日(now)}`;
   // 当天最大号得全库找：走模型查询会被团队范围限定（组员看不到别人的项目），撞号。原生查询不过范围
   const 最大 = await tx.$queryRaw<{ code: string }[]>`SELECT "code" FROM "EntFollowUpMeta" WHERE "code" LIKE ${`${头}%`} ORDER BY "code" DESC LIMIT 1`;

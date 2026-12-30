@@ -9,13 +9,14 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { setSetting } from "@/lib/settings";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 能力, 能力表 } from "@/lib/capability";
 import { prisma } from "@/lib/prisma"; import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 我的通知, 未读通知数, 铃铛最新时间, 标通知已读, 补标已读, 全部通知已读, 通知种类数, type 通知行 } from "@/lib/enterprise/notify";
-import { 飞书推送开着, 飞书推送开关键, 推送凭据 } from "@/lib/enterprise/feishu-push";
+import { 服务端零散口 } from "@/packs/misc-server-steps";
+import { 飞书推送开关键 } from "@/lib/settings-pack-words";
 import { 我能放弃的, 放弃链接项目, type 豁免次 } from "@/lib/enterprise/lead-giveup";
 import { 改直达链接们 } from "@/lib/project/customer-detail-direct";
 import { 申请通知种类, 还在等的申请通知, 驳回恢复申请 as 驳回恢复申请内核, type 驳回结果 } from "@/lib/enterprise/restore-request";
@@ -29,7 +30,7 @@ import { 系统管理员们 } from "@/lib/enterprise/tri-state-people"; import {
 const 铃铛放弃最多 = 30;
 
 export async function 读我的通知(): Promise<{ 行们: 通知行[]; 未读: number }> {
-  if (!企业版()) return { 行们: [], 未读: 0 };
+  if (!有规矩("通知")) return { 行们: [], 未读: 0 };
   const me = await requireUser();
   const [行们, 原未读] = await Promise.all([我的通知(me.id), 未读通知数(me.id)]);
   const { 现况, 补标, 标了 } = await 判现况(me, 行们);
@@ -133,21 +134,21 @@ export type 消息页数据 = { 看: 消息看; 行们: 通知行[]; 要办: 通
   没判成?: true };
 
 export async function 读未读通知数(): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("通知")) return 0;
   const me = await requireUser();
   return 未读通知数(me.id);
 }
 
 /** 铃铛每分钟问一次：未读数 + 最新一条通知的时间（毫秒；没有通知 = 0）。数据失效判「来了新通知」看最新时间，不看未读数（读了几条同时来了新的，数不变也算） */
 export async function 读通知动静(): Promise<{ 未读: number; 最新: number }> {
-  if (!企业版()) return { 未读: 0, 最新: 0 };
+  if (!有规矩("通知")) return { 未读: 0, 最新: 0 };
   const me = await requireUser();
   const [未读, 最新] = await Promise.all([未读通知数(me.id), 铃铛最新时间(me.id)]);
   return { 未读, 最新 };
 }
 
 export async function 标已读(id: string): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("通知")) return 0;
   const me = await requireUser();
   await 标通知已读(me.id, id);
   return 未读通知数(me.id);
@@ -172,7 +173,7 @@ export async function 不再提醒点评进展(projectId: string): Promise<{ ok:
  *  铃铛带上点的是哪条通知：列表停着没刷新、那次申请已办结的，不能驳回到同一客户后来的新申请上 */
 export async function 驳回恢复申请(客户id: string, 理由: string, 通知id?: string): Promise<驳回结果> {
   const me = await requireUser();
-  if (企业版() && 通知id !== undefined && 系统管理员们(await 读组织()).includes(me.id)
+  if (有规矩("通知") && 通知id !== undefined && 系统管理员们(await 读组织()).includes(me.id)
     && !(await 还在等的申请通知(String(客户id ?? ""), [String(通知id)])).size) return { ok: false, error: "这条申请已经处理过了，请重新打开铃铛看最新的" };
   const r = await 驳回恢复申请内核(me, String(客户id ?? ""), String(理由 ?? ""));
   if (r.ok) revalidatePath(`/customers/${客户id}`);
@@ -190,17 +191,17 @@ async function 能改推送(meId: string): Promise<boolean> {
 }
 
 export async function 读飞书推送(): Promise<飞书推送概况 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("通知")) return null;
   const me = await requireUser();
-  const [开, 能改, 凭据] = await Promise.all([飞书推送开着(), 能改推送(me.id), 推送凭据()]);
+  const [开, 能改, 凭据] = await Promise.all([服务端零散口.飞书推送开着(), 能改推送(me.id), 服务端零散口.推送凭据()]);
   return { 开, 能改, 配了应用: 凭据 !== null, 配了地址: !!process.env.ENT_PUBLIC_URL?.trim() };
 }
 
 export async function 设飞书推送(开: boolean): Promise<{ ok: true; 概况: 飞书推送概况 } | { ok: false; error: string }> {
-  if (!企业版()) return { ok: false, error: "只有企业版能用" };
+  if (!有规矩("通知")) return { ok: false, error: "只有企业版能用" };
   const me = await requireUser();
   if (!(await 能改推送(me.id))) return { ok: false, error: "只有总管理员能改飞书推送" };
-  if (开 === (await 飞书推送开着())) return { ok: true, 概况: (await 读飞书推送())! };
+  if (开 === (await 服务端零散口.飞书推送开着())) return { ok: true, 概况: (await 读飞书推送())! };
   await setSetting(飞书推送开关键, 开 === true);
   await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 飞书推送开关键, summary: `${开 ? "打开" : "关掉"}飞书推送` });
   revalidatePath("/settings");

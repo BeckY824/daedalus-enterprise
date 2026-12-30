@@ -8,7 +8,7 @@
  */
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进设置 } from "@/lib/enterprise/permissions";
 import { 规则, 规则名们 } from "@/lib/enterprise/rules-table";
@@ -39,10 +39,10 @@ import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
 import { 停表开着, 停表开关key } from "@/lib/enterprise/stop-clock-settings";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
-import { 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
-import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
+import { 飞书推送开关键 } from "@/lib/settings-pack-words";
+import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 沟通录音开关键 } from "@/lib/enterprise/follow-rec";
-import { 读转写设置 } from "@/lib/enterprise/coach-rec-asr-settings";
+import { 读转写设置 } from "@/lib/enterprise/recording/rec-asr-settings";
 import { 读飞书推送 } from "../notice-actions";
 import { 通讯录概况 } from "./org-actions";
 import type { 开关键 } from "@/lib/enterprise/switch-table";
@@ -58,7 +58,7 @@ const 不给 = (): 拒 => ({ ok: false, status: 403, error: "只有总管理能�
 /** 先认人：企业版、能进设置（系统管理员、没勾不管设置）；不然回拒绝 */
 async function 认人(): Promise<{ me: Awaited<ReturnType<typeof requireUser>> } | 拒> {
   const me = await requireUser();
-  if (!企业版()) return { ok: false, status: 404, error: "当前账号不能修改这个开关" };
+  if (!有规矩("设置")) return { ok: false, status: 404, error: "当前账号不能修改这个开关" };
   if (!能进设置(me, await 权限组织())) return 不给();
   return { me };
 }

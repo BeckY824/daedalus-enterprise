@@ -30,7 +30,7 @@ import { 能改后台设置, 只看的人, 是系统管理员, 是市场角色, 
 import { 已被分配, 已被分配之后, 待分配已被分走 } from "@/lib/enterprise/assign-stale";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 读改权限, 谁能改的话 } from "@/lib/enterprise/edit-perm";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 扫库检测开着, 扫库检测开关key } from "@/lib/enterprise/scan-query";
 import { 恢复过要计数 } from "@/lib/enterprise/restore-count";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -334,7 +334,7 @@ const 公海只给管的话 = "线索公海里的项目只有总管理和销售�
  * 不在公海的回 null
  */
 async function 线索公海挡(me: SessionUser, org: 组织, projectId: string): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("线索分配")) return null;
   const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, pooledAt: true } }));
   if (!p?.pooledAt) return null;
   if (!能管公海(me, org)) return 公海只给管的话;
@@ -377,7 +377,7 @@ async function 分项目给(
     // 分前看查过一次；这里再查：弹框开着时客户可能刚被放进公海（放在乐观锁前面，说的是真原因）
     const 在公海 = await tx.customerPool.findUnique({ where: { customerId: p.customerId }, select: { customerId: true } });
     // 销售管理 / 总管理指定分配：客户连名下公海项目整包出公海给这位销售（P-公海-10）；别的入口照拦
-    const 整包 = 企业版() && !!在公海 && input.公海客户 === "整包";
+    const 整包 = 有规矩("线索分配") && !!在公海 && input.公海客户 === "整包";
     const 沉睡算数 = !!input.沉睡收回?.算名额;
     if (!整包 && 拦客户公海里的项目(!!在公海)) return { ok: false, error: 公海客户拦的话(input.公海客户) };
     // 进公海清了负责人的（C-01）ownerId 是空串，和界面交来的「没人」(null) 当一回事
@@ -1519,7 +1519,7 @@ export type 线部门设置 = { 设的: 线部门; 还没勾: 线[]; 能改: boo
  * 规则没开、不是企业版 = null（那一块不出现）
  */
 export async function 读线部门设置(): Promise<线部门设置 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("线索分配")) return null;
   const me = await 进门();
   if (!me) return null;
   const org = await 读组织();
@@ -1532,7 +1532,7 @@ export async function 读线部门设置(): Promise<线部门设置 | null> {
  * 不存在的部门编号不收；某条线清空 = 那条线退回按成员的内贸 / 外贸标记
  */
 export async function 设线部门(v: unknown): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "只有企业版有这个设置" };
+  if (!有规矩("线索分配")) return { ok: false, error: "只有企业版有这个设置" };
   const me = await 进门();
   if (!me) return 没开();
   try {

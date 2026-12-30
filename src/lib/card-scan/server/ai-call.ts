@@ -9,7 +9,7 @@
  */
 import { 读网关配置 } from "@/lib/gateway";
 import { 认余额不足, 记AI恢复 } from "@/lib/enterprise/ai-balance";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 记调用, 记输入字符 } from "@/lib/ai-call-log";
 import { getLlmConfig, type LlmConfig } from "@/lib/llm-config";
 import { AI系统提示, AI用户消息, 验AI回答, type AI回答, type 名片行 } from "../ai";
@@ -36,7 +36,7 @@ export function 整理配置(env: NodeJS.ProcessEnv = process.env): { baseUrl: s
 /** 接口实际用的：名片专用 / 网关的优先；企业版都没配就借设置里的模型。CARD_SCAN_AI_OFF=1 一律不整理 */
 export async function 用哪个模型整理(env: NodeJS.ProcessEnv = process.env): Promise<LlmConfig | null> {
   const 专用 = 整理配置(env);
-  if (专用 || env.CARD_SCAN_AI_OFF?.trim() === "1" || !企业版()) return 专用;
+  if (专用 || env.CARD_SCAN_AI_OFF?.trim() === "1" || !有规矩("部署")) return 专用;
   return getLlmConfig();
 }
 

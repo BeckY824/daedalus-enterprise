@@ -13,11 +13,11 @@
  * 每条的 toPhase 都算到过；口径见 channel-stats.ts 的 算转化()。
  */
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
 import { 统计起算条件, 投入起算条件读 } from "./stats-start";
 import { 算渠道统计, 项目算哪个渠道, type 统计用渠道, type 统计用项目, type 渠道统计 } from "./channel-stats";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 列表里的项目, 公海名单条件 } from "@/lib/project/list";
 import { 算分期统计, type 分期统计, type 看板区间 } from "./channel-dash";
@@ -31,6 +31,8 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 市场判定开着, 读市场判定们 } from "./market-judge";
 import { 看全部 } from "@/lib/team-scope";
+
+const prisma = 包库("渠道");
 
 /**
  * 归到这批渠道的项目（两种来源都捞，见文件头）；渠道看板 channel-dash-db.ts 也用这一个。
@@ -49,7 +51,7 @@ export const 渠道项目条件 = (渠道ids: string[], 起算?: Prisma.ProjectW
  * 渠道列表的名单和渠道看板 TOP5 都用这一个；不是企业版 / 没带看的人 = null
  */
 export async function 名单落点(渠道ids: string[], 看的人?: { id: string }, 起算?: Prisma.ProjectWhereInput): Promise<{ 列表里: Set<string>; 公海里: Set<string> } | null> {
-  if (!看的人 || !企业版() || 渠道ids.length === 0) return null;
+  if (!看的人 || !有规矩("渠道") || 渠道ids.length === 0) return null;
   const [列表里, 公海里] = await Promise.all([
     列表里的项目(看的人, 渠道项目条件(渠道ids, 起算)),
     公海名单条件(看的人, 渠道项目条件(渠道ids, 起算)).then((where) => prisma.project.findMany({ where, select: { id: true } })).then((rs) => new Set(rs.map((r) => r.id))),
@@ -148,7 +150,7 @@ async function 取底(渠道们: 统计用渠道[], 看的人?: { id: string }, 
 export const 读渠道统计 = (...a: Parameters<typeof 读渠道统计内>): ReturnType<typeof 读渠道统计内> => 统计按未收窄范围算(() => 读渠道统计内(...a));
 async function 读渠道统计内(渠道们: 统计用渠道[], 今天: Date = new Date(), 看的人?: { id: string }): Promise<Record<string, 渠道统计>> {
   const [项目们, 投入们, 起算前] = await 取底(渠道们, 看的人);
-  const 统 = 算渠道统计(渠道们, 项目们, 投入们, 今天, 字典of(企业版()));
+  const 统 = 算渠道统计(渠道们, 项目们, 投入们, 今天, 字典of(有规矩("渠道")));
   改起算说明(统, 起算前);
   return 统;
 }
@@ -160,7 +162,7 @@ async function 读渠道统计内(渠道们: 统计用渠道[], 今天: Date = n
 export const 读渠道分期统计 = (...a: Parameters<typeof 读渠道分期统计内>): ReturnType<typeof 读渠道分期统计内> => 统计按未收窄范围算(() => 读渠道分期统计内(...a));
 async function 读渠道分期统计内(渠道们: 统计用渠道[], 今天: Date = new Date(), 区间?: 看板区间 | null, 看的人?: { id: string }, 底?: Promise<渠道底>): Promise<分期统计> {
   const [项目们, 投入们, 起算前] = await 取底(渠道们, 看的人, 底);
-  const 统 = 算分期统计(渠道们, 项目们, 投入们, 今天, 字典of(企业版()), 区间);
+  const 统 = 算分期统计(渠道们, 项目们, 投入们, 今天, 字典of(有规矩("渠道")), 区间);
   for (const 档 of Object.values(统)) if (档) 改起算说明(档, 起算前);
   return 统;
 }

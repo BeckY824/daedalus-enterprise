@@ -3,12 +3,14 @@
  * 条件：纯文字（不是聊天包 / 文件，也没有带时间行的粘贴聊天）；看得到的全部客户里（含同事、公海），原文点到的全名（长名吞掉短名）只有一位，
  * 这位本人负责、不在公海、名字三个字以上且是强依据名；再过 直写总闸（确认）。任一条不满足原样返回。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 原话里的强依据名, type 认客户结果 } from "@/lib/agent/direct-write";
 import { 在公海的客户们 } from "./phone-mask";
 import { 宽松键, 直写总闸, 归位到定客户 } from "./feishu-who";
+
+const prisma = 包库("飞书");
 
 const 页 = 2000;
 const 最多页 = 10;

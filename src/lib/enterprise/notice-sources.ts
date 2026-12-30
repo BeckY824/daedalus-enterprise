@@ -14,14 +14,14 @@ import { 离职段 } from "./handover-db";
 import { 这条记了补位 } from "./invalid-makeup";
 import { 验证标题, 补验证待办 } from "./notice-verify-owner";
 import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 初判代判者, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "./org";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 公海入口 } from "./nav";
 import { 能改后台设置, 只读角色, 是销售角色 } from "./permissions";
 import { 无效交给, 实际待, type 待哪步 } from "@/lib/project/lead-verify";
 import { 卡点显示名 } from "@/lib/project/blocker-rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 告诉接手人退回的开票 } from "@/lib/project/finance-board/invoice-ask-taken";
+import { 合同口 } from "@/packs/contract-steps";
 import { 交接客户名 } from "./handover-names"; import { 到卡, 点评落点, 沟通卡落点, 项目组落点, 验证落点 } from "@/lib/project/proof-card";
 import { 不跟着转的提醒, 同事在推的项目 } from "@/lib/carry-over-db";
 import { 快轮到提醒 } from "./assign-eta";
@@ -29,7 +29,7 @@ import { 异议期天数, 异议链接 } from "./objection-core";
 import { 客户显名, 客户引, 显名列 } from "./customer-title";
 import { 公海名打码 } from "./phone-mask";
 import { 号码型名打码, 引号里的号码型名 } from "@/lib/pool-phone-mask";
-import { 草稿保留天, 录音叫法 } from "./rec-words"; import { 页面停用清理 } from "./coach-rec-keep-old";
+import { 草稿保留天, 录音叫法 } from "./rec-words"; import { 页面停用清理 } from "./recording/rec-keep-old";
 import { businessDayjs } from "@/lib/business-clock";
 import { 离职交接链接 } from "./offboard-notice-link";
 import { 待我接手链接 } from "./handover-link";
@@ -42,7 +42,7 @@ export const 叫客 = (c: Parameters<typeof 客户显名>[0] & { pool?: unknown 
 const 叫公海 = (c: Parameters<typeof 客户显名>[0]) => 号码型名打码(客户显名(c));
 
 export async function 稳(名: string, 做: () => Promise<unknown>): Promise<void> {
-  if (!企业版()) return;
+  if (!有规矩("通知")) return;
   try {
     await 做();
   } catch (e) {
@@ -540,7 +540,7 @@ export async function 转项目通知(me: 人, projectId: string): Promise<void>
       link: `/projects/${p.id}`,
       key: `owner:${p.id}:${p.ownerId}:${分钟()}`,
     });
-    await 告诉接手人退回的开票(p.ownerId, { 项目: [p.id] });
+    await 合同口.告诉接手人退回的开票(p.ownerId, { 项目: [p.id] });
   });
 }
 
@@ -769,7 +769,7 @@ export async function 分给你通知(谁点的: 人, toUserId: string, customer
       key: `owner-assign:${[...ids].sort().join(",").slice(0, 400)}:${toUserId}:${分钟()}`,
     }, ids.length);
   });
-  await 告诉接手人退回的开票(toUserId, { 客户: customerIds }); // 转给自己的也要知道有申请等重提
+  await 合同口.告诉接手人退回的开票(toUserId, { 客户: customerIds }); // 转给自己的也要知道有申请等重提
 }
 
 /**
@@ -1071,7 +1071,7 @@ export async function 主题通知(me: 人, 事件: 主题事件, t: { id: strin
 /* ───────────────────────── 录音点评（11-22 PR4） ───────────────────────── */
 
 /**
- * 录音没整理成（coach-rec-jobs.ts 转写失败时调）：只发给录的人自己（铃铛 + 飞书，只推已绑定的）。
+ * 录音没整理成（rec-jobs.ts 转写失败时调）：只发给录的人自己（铃铛 + 飞书，只推已绑定的）。
  * 标题只写项目名，正文写为什么（给人看的那句，不带密钥、签名）和去哪重试；不带录音、转写内容、文件名（文件名里可能有号码）。
  * 键带时刻：同一条重试后又失败，各算一条
  */

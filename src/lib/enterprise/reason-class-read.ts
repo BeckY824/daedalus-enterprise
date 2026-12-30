@@ -30,7 +30,7 @@ export const 留痕原文 = (reason: string | null): string | null => {
 /** 丢单的原因前面系统不加字：人写的开头是「无效说明：」也原样算 */
 export const 丢单原文 = (reason: string | null): string | null => 人写段(reason) || null;
 export type 生效类别 = { 名: string; id: string | null } | null;
-export type 类别库 = Pick<Prisma.TransactionClient, "entReasonClass">;
+export type 类别库 = { entReasonClass: Pick<Prisma.TransactionClient["entReasonClass"], "findMany"> };
 
 /** 回的 Map 里只有有类别行的那几条：值 null = 还没归好 */
 export async function 有效类别们(db: 类别库, 来源: 原因来源, 项们: readonly { sourceId: string; 原文: string | null | undefined }[]): Promise<Map<string, 生效类别>> {

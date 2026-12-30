@@ -13,14 +13,14 @@ import { 看全部 } from "@/lib/team-scope";
  */
 import { 字段权限of } from "./field-perm";
 import { 按教练字段 } from "./field-perm-table";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { maskPhone } from "@/lib/utils";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 公海打码号, 公海打码文字, 号码类种类, 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 逐个号码, 逐个微信号 } from "./notice-mask";
 
 export async function 兼教练放行号码(userId?: string): Promise<import("./coach-union-phone").放行号码 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("权限")) return null;
   let id = userId;
   if (id === undefined) {
     try { id = (await (await import("@/lib/auth")).getCurrentUser())?.id; } catch (e) { if (e && typeof e === "object" && "digest" in e) throw e; return null; }
@@ -37,7 +37,7 @@ export type 微信出口 = <T extends string | null | undefined>(p: T) => T;
 export async function 微信脱敏器(userId?: string): Promise<(customerId: string | null | undefined) => 微信出口> {
   const 原样: 微信出口 = (p) => p;
   const 打: 微信出口 = <T extends string | null | undefined>(p: T): T => (p ? (公海打码文字(p) as T) : p);
-  if (!企业版()) return () => 原样;
+  if (!有规矩("权限")) return () => 原样;
   let id = userId;
   if (id === undefined) {
     try { id = (await (await import("@/lib/auth")).getCurrentUser())?.id; } catch (e) { if (e && typeof e === "object" && "digest" in e) throw e; return () => 原样; }

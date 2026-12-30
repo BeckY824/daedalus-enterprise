@@ -19,7 +19,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 北京日, 是工作日, 刷新公司自定日 } from "./cn-workday";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 接收现在 } from "./receive-clock";
 
 export type 本人接收设置 = { 接收: boolean; 周末假日接收: boolean };
@@ -132,7 +132,7 @@ export const 自领不接收话 = (原因: 不接收原因) =>
 
 /** 这个人此刻为什么不接收；null = 接收 */
 export async function 本人不接收原因(userId: string, 现在: Date = 接收现在(), 方式: 接收方式 = "被动"): Promise<不接收原因 | null> {
-  if (!企业版()) return null; // 团队版、桌面端没有接收设置，行为不变
+  if (!有规矩("线索分配")) return null; // 团队版、桌面端没有接收设置，行为不变
   const 设 = 认一人((await 读本人接收表())[userId]);
   // 主动 / 管理员交接不看休息日、请假：只拦「接收 = 关」
   if (方式 !== "被动") return 设.接收 ? null : "关了";
@@ -163,7 +163,7 @@ export async function 本人自领问题(userId: string, 现在: Date = 接收�
  * 没存过的人按默认（接收开、周末假日接收开）算，不在名单里（12-12 默认翻开；原来休息日把没存过的当不接收）
  */
 export async function 本人不接收名单(现在: Date = 接收现在()): Promise<string[]> {
-  if (!企业版()) return [];
+  if (!有规矩("线索分配")) return [];
   const m = await 停表设置模块();
   if (await m.停表开着()) return m.停表不接收名单(现在); // 开着：只走新判断，人员 = 接收表 ∪ 请假表 ∪ 当天例外表
   const 表 = await 读本人接收表();

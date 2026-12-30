@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { fmtDate } from "@/lib/utils";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 最高管理, 导入挡话 } from "@/lib/enterprise/import-perm";
 import { 读文件们, type 读出的表 } from "@/lib/enterprise-import/excel";
 import { 试跑 } from "@/lib/enterprise-import/report";
@@ -27,7 +27,7 @@ const 一次上限字节 = 200 * 1024 * 1024;
 const 一次最多文件 = 10;
 
 export async function POST(req: Request) {
-  if (!企业版()) return NextResponse.json({ error: "企业版没开" }, { status: 404 });
+  if (!有规矩("导入")) return NextResponse.json({ error: "企业版没开" }, { status: 404 });
   const 我 = await getCurrentUser();
   if (!我) return NextResponse.json({ error: "请先登录" }, { status: 401 });
   const 拒 = await 视图拒绝响应();

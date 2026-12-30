@@ -9,7 +9,7 @@ import { recordAudit } from "./audit";
 import { 查完再写 } from "./check-then-write";
 import { 写外贸档案 } from "./customer-extra-db";
 import { 外贸键, 外贸字段名, type 外贸档案 } from "./customer-extra";
-import { 企业版 } from "./enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 档案号撞着, 撞着话, type 撞着 } from "./enterprise/customer-phone-db";
 
 export type 档改 = { 原: Partial<外贸档案> | null; 改: Partial<外贸档案>; 变了: (keyof 外贸档案)[] };
@@ -31,7 +31,7 @@ export async function 撞号话(e: unknown, 我: string): Promise<string> {
  * 限定层下读档案拿到空、再按空补齐写回去，其余几格就被清掉了。能走到这里说明保存前他看得到这位、这次改动是他做的
  */
 export async function 备写档案(改: Partial<外贸档案>, 我: string) {
-  const 企 = 企业版(), 读我 = 企 ? await 读的我(defaultClient) : null;
+  const 企 = 有规矩("客户"), 读我 = 企 ? await 读的我(defaultClient) : null;
   return (tx: Prisma.TransactionClient, id: string, 碰版本 = true): Promise<档改> => 看全部(async () => {
     await tx.$executeRaw`UPDATE "Customer" SET "id" = "id" WHERE "id" = ${id}`; // 先拿写锁，再查
     const 原 = await tx.customerExtra.findUnique({ where: { customerId: id } });

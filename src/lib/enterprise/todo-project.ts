@@ -4,7 +4,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 客户页可见项目ids } from "@/lib/enterprise/customer-follow-feed";
 import { 露客户, 看得到的客户 } from "@/lib/project/db";
 import { 回避豁免, 我回避的公海项目 } from "@/lib/project/pool-owner";
@@ -22,7 +22,7 @@ export const 项目选错话 = "这个项目不属于这位客户，或已经结
 type 我 = { id: string; role?: string };
 
 export async function 可选项目(me: 我, customerId: string): Promise<{ id: string; 名: string }[]> {
-  if (!企业版()) return [];
+  if (!有规矩("首页和外壳")) return [];
   const 可见 = await 客户页可见项目ids(me, customerId);
   if (!可见.size) return [];
   const 们 = await 看全部(() => prisma.project.findMany({
@@ -62,7 +62,7 @@ type 挂着的 = { id: string; customerId: string; tagProjectId?: string | null 
  */
 export async function 项目字们(me: 我, 条们: readonly 挂着的[]): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
-  const 有的 = 企业版() ? 条们.filter((x) => x.tagProjectId) : [];
+  const 有的 = 有规矩("首页和外壳") ? 条们.filter((x) => x.tagProjectId) : [];
   if (!有的.length) return 出;
   const 行们 = await 看全部(() => 分段查([...new Set(有的.map((x) => x.tagProjectId!))], (段) => prisma.project.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, customerId: true, ownerId: true, name: true, result: true } })));
   const 项目 = new Map(行们.map((p) => [p.id, p]));

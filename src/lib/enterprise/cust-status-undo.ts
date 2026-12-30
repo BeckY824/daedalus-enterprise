@@ -13,7 +13,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 type 库 = Prisma.TransactionClient;
 
@@ -37,7 +37,7 @@ async function 客户的项目们(db: 库, customerIds: string[]): Promise<strin
 export async function 读客户状态(db: 库, customerIds: Iterable<string | null | undefined>): Promise<Map<string, string | null>> {
   const 出 = new Map<string, string | null>();
   const ids = 去重(customerIds);
-  if (!企业版() || !ids.length) return 出;
+  if (!有规矩("客户") || !ids.length) return 出;
   await 看全部(async () => {
     for (let i = 0; i < ids.length; i += 一批) {
       for (const c of await db.customer.findMany({ where: { id: { in: ids.slice(i, i + 一批) } }, select: { id: true, custStatus: true } })) 出.set(c.id, c.custStatus);
@@ -49,7 +49,7 @@ export async function 读客户状态(db: 库, customerIds: Iterable<string | nu
 /** 动手前：这几个项目的客户（项目级领 / 分要先读客户的原值） */
 export async function 项目的客户们(db: 库, projectIds: Iterable<string | null | undefined>): Promise<string[]> {
   const ids = 去重(projectIds);
-  if (!企业版() || !ids.length) return [];
+  if (!有规矩("客户") || !ids.length) return [];
   return 看全部(async () => {
     const 出: string[] = [];
     for (let i = 0; i < ids.length; i += 一批) {
@@ -65,7 +65,7 @@ export async function 项目的客户们(db: 库, projectIds: Iterable<string | 
  * 嵌套（公海客户出手 里又调 在事务里领公海项目们）时外层最后记、读得最早，以外层为准
  */
 export async function 原状态记到出公海痕(db: 库, 原: Map<string, string | null>, 起: Date): Promise<void> {
-  if (!企业版() || !原.size) return;
+  if (!有规矩("客户") || !原.size) return;
   // 同一个原值的并成一条 updateMany
   const 按值 = new Map<string, string[]>();
   for (const [id, v] of 原) {
@@ -93,7 +93,7 @@ export async function 原状态记到出公海痕(db: 库, 原: Map<string, stri
  * （同一位客户先后几下出公海，最早那下之前的才是原样）。有一个不是记了原值的 pool-claim（老留痕、别的路领的）就回 undefined，按重算
  */
 export async function 项目痕原状态(db: 库, projectIds: string[]): Promise<string | null | undefined> {
-  if (!企业版() || !projectIds.length) return undefined;
+  if (!有规矩("客户") || !projectIds.length) return undefined;
   return 看全部(async () => {
     let 早: { at: Date; 值: string | null } | null = null;
     for (const projectId of projectIds) {
@@ -131,7 +131,7 @@ export async function 还有没撤的出公海(db: 库, customerId: string, 出�
  * 出公海时：客户级撤销传领取行的时刻，见 还有没撤的出公海
  */
 export async function 写回出公海前状态(db: 库, customerId: string, 原: string | null | undefined, 出公海时?: Date): Promise<boolean> {
-  if (!企业版() || 原 === undefined) return false;
+  if (!有规矩("客户") || 原 === undefined) return false;
   if (await 还有没撤的出公海(db, customerId, 出公海时)) return false;
   await db.customer.updateMany({ where: { id: customerId }, data: { custStatus: 原 } });
   return true;
@@ -142,7 +142,7 @@ export async function 写回出公海前状态(db: 库, customerId: string, 原:
  * 起 = 这一下放进的时刻（CustomerPool.at，放进时和每行 pool-release 同一个时刻）。还有我那一下 pool-release 的项目留在公海里 = 撤了一半，按重算
  */
 export async function 写回进公海前状态(db: 库, customerId: string, 原: string | null | undefined, 起: Date, 操作人: string): Promise<boolean> {
-  if (!企业版() || 原 === undefined) return false;
+  if (!有规矩("客户") || 原 === undefined) return false;
   // 这位名下还在公海里的项目，有没有我这一下（起 之后）放的 pool-release 还留着
   const 在公海 = (await 看全部(() => db.project.findMany({ where: { customerId, pooledAt: { not: null } }, select: { id: true } }))).map((p) => p.id);
   for (let i = 0; i < 在公海.length; i += 一批) {

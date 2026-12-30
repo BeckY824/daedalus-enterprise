@@ -292,7 +292,7 @@ describe("项目公海", () => {
     await 放回公海(乙, p.id);
     expect(await 改节点(乙, p.id, { phase: "线索", node: "线索验证" })).toMatchObject({ ok: false, error: expect.stringContaining("公海") });
     expect(await 改项目(乙, p.id, { name: "改个名" })).toMatchObject({ ok: false, error: expect.stringContaining("公海") });
-    expect(await 领取公海项目(乙, p.id)).toEqual({ ok: false, error: "原负责人不能领回" });
+    expect(await 领取公海项目(乙, p.id)).toEqual({ ok: false, error: "还在冷却期，原负责人暂时不能领回" });
     expect(await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ ownerId: "" });
     expect(await 领取公海项目(丙, p.id)).toEqual({ ok: true });
     expect(await 领取公海项目(老板, p.id)).toMatchObject({ ok: false, error: expect.stringContaining("领走") });

@@ -9,7 +9,7 @@
 import { 权限组织 } from "./org";
 import { 看得到下属的, 能看全部, 能管公海 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { prisma } from "@/lib/prisma";
 import { 公海分配候选 } from "@/lib/owners";
 import { 各人持有数 } from "@/lib/project/db";
@@ -20,7 +20,7 @@ import type { 谁 } from "./permissions";
 export type 超上限的人 = { id: string; name: string; 有: number; 上限: number; 超: number };
 
 export async function 名下超上限的人(me: 谁): Promise<超上限的人[]> {
-  if (!企业版()) return [];
+  if (!有规矩("公海")) return [];
   const org = await 权限组织();
   if (!能管公海(me, org)) return [];
   const 规则 = await 生效组织规则();

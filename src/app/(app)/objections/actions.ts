@@ -6,12 +6,12 @@
  */
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 提异议 as 提 } from "@/lib/enterprise/objection";
 import { 裁定, 标记已手工退回 } from "@/lib/enterprise/objection-judge";
 
 export async function 提异议(id: string, 理由: string): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
-  if (!企业版()) throw new Error("FORBIDDEN");
+  if (!有规矩("教练")) throw new Error("FORBIDDEN");
   const me = await requireUser();
   const r = await 提(me, id, 理由);
   if (!r.ok) return r;
@@ -21,7 +21,7 @@ export async function 提异议(id: string, 理由: string): Promise<{ ok: true;
 
 /** 裁定（12-22 第 2 阶段 B 段）：只有那条异议的裁定人；决定无默认，说明必填；规则见 lib/enterprise/objection-judge.ts */
 export async function 裁定异议(id: string, 决定: string, 说明: string): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
-  if (!企业版()) throw new Error("FORBIDDEN");
+  if (!有规矩("教练")) throw new Error("FORBIDDEN");
   const me = await requireUser();
   const r = await 裁定(me, id, 决定, 说明);
   if (!r.ok) return r;
@@ -33,7 +33,7 @@ export async function 裁定异议(id: string, 决定: string, 说明: string): 
 
 /** 系统管理员手工退回做完：记留痕、通知各方 */
 export async function 已手工退回(id: string, 说明: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!企业版()) throw new Error("FORBIDDEN");
+  if (!有规矩("教练")) throw new Error("FORBIDDEN");
   const me = await requireUser();
   const r = await 标记已手工退回(me, id, 说明);
   if (r.ok) revalidatePath("/objections");

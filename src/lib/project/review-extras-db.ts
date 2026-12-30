@@ -3,12 +3,12 @@ import { 复盘在跟口径, 统计起算条件, 统计起算客户条件 } from
 import { 换合同合计 } from "./contracts-db";
 import { 多合同开着 } from "./contracts-switch";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
-import { prisma } from "@/lib/prisma";
+import { 包库带原始 } from "@/lib/pack-db";
 import { 未分类原因名 } from "@/lib/project/blocker-rules";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 展开金额遮, 新增金额遮名单 } from "./amount-mask";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 我超时未跟进们, 超时自动转开着 } from "@/lib/enterprise/reply-overdue";
 import { dayjs } from "@/lib/utils";
 import { 生效组织规则 } from "./org-rules-store";
@@ -34,6 +34,8 @@ import {
   type 按人异常, type 回收提醒, type 预警行, type 缺沟通, type 卡点分布, type 复盘概况, type 客户分布,
 } from "./review-extras";
 
+const prisma = 包库带原始("看板");
+
 /**
  * 复盘页 11-01 版式融合多出来的几块取数（口径在 review-extras.ts）。
  * 范围 = 看板的人 给的那一圈（只看了某个人 = 他；老板、总管理员 = undefined 不限），按项目负责人筛；
@@ -55,7 +57,7 @@ async function 叫们(ids: readonly string[]): Promise<Map<string, string>> {
  */
 async function 将回公海of内(范围: 范围, 今: Date = new Date(), 我?: 谁): Promise<{ 提醒: 回收提醒; 预警: 预警行[] }> {
   const 规则 = await 生效组织规则();
-  const 字典 = 字典of(企业版());
+  const 字典 = 字典of(有规矩("看板"));
   const 粗 = 即将逾期紧筛(规则, 字典, 今);
   if (!粗) return { 提醒: 回收条们(规则, 字典, new Map()), 预警: [] };
   const 人 = 负责人条件(范围);
@@ -81,7 +83,7 @@ async function 缺沟通of内(范围: 范围, 我?: 谁): Promise<缺沟通> {
   // 只认现负责人记的沟通（同首页卡，home-cards.ts 现负责人没记过沟通）：这一圈负责人；不限 = 在推项目的全部负责人
   const 负责人们 = await 暂未跟进负责人们(范围 === undefined ? undefined : typeof 范围 === "string" ? [范围] : 范围);
   const 起算 = await 统计起算条件();
-  const where = { AND: [首页卡条件("no-follow", 规则, 字典of(企业版()), new Date(), 负责人们), ...(人 ? [人] : []), ...(起算 ? [起算] : [])] };
+  const where = { AND: [首页卡条件("no-follow", 规则, 字典of(有规矩("看板")), new Date(), 负责人们), ...(人 ? [人] : []), ...(起算 ? [起算] : [])] };
   const [总数, 们] = await Promise.all([
     prisma.project.count({ where }),
     prisma.project.findMany({

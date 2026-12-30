@@ -30,7 +30,7 @@ import { 认背调状态 } from "./state";
 import { 报告文本, 背调标题 } from "./report";
 import { 读最近背调, type 最近背调结果 } from "./latest";
 import { 认号码, type 号码信息 } from "./person";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 无卡撞说法 } from "@/lib/enterprise/dupe-say";
 import { 要判市场 } from "@/lib/enterprise/market-judge-entry";
 import { 背调要先判话 } from "@/lib/enterprise/market-judge-core";
@@ -46,11 +46,11 @@ import { defaultClient } from "../prisma";
 
 export async function 背调价目(): Promise<{ 可用: true; 扣次: number; 还剩: number | null; 模拟: boolean; 每日上限?: number } | { 可用: false; 原因: string }> {
   const me = await requireUser();
-  if (企业版() && !(await 客户背调开着())) return { 可用: false, 原因: 背调未开话 };
+  if (有规矩("麦麦") && !(await 客户背调开着())) return { 可用: false, 原因: 背调未开话 };
   const r = await 选通道();
   if (!r.ok) return { 可用: false, 原因: r.error };
   // 企业版：一次扣 1 次，还剩 = 今天还能背调几次（每人每天，客户页和首页合计）
-  if (企业版()) return { 可用: true, 扣次: 1, 还剩: await 今天还剩(me.id), 模拟: r.通道.名 === "模拟", 每日上限: 每人每天背调上限 };
+  if (有规矩("麦麦")) return { 可用: true, 扣次: 1, 还剩: await 今天还剩(me.id), 模拟: r.通道.名 === "模拟", 每日上限: 每人每天背调上限 };
   // 扣几次、还剩几次都问服务器（扣几次是服务器的配置，改价不用等发版）。自己填了 Key 的也照扣，所以不看本机的计次
   try {
     const p = await r.通道.价目();
@@ -71,7 +71,7 @@ export async function 存背调到客户(customerId: string, 状态原始: unkno
   if (!s || !s.done) return { ok: false, error: "这份背调还没跑完，等它跑完再存" };
   if (typeof customerId !== "string" || !customerId) return { ok: false, error: "要存到哪位客户？" };
   // 企业版：存进背调表（不写跟进）；能编辑这位客户的人才能存，同发起
-  if (企业版()) {
+  if (有规矩("麦麦")) {
     if (!(await 客户背调开着())) return { ok: false, error: 背调未开话 };
     const 挡 = await 客户背调挡(me, customerId);
     if (挡) return { ok: false, error: 挡 };
@@ -110,7 +110,7 @@ export async function 新建客户并存背调(
 ): Promise<{ ok: true; id: string } | 名称挡> {
   const me = await requireUser();
   // 开关关着先拦：不然客户建出来了、报告存不上（存背调到客户 里也判，这里是不留半截）
-  if (企业版() && !(await 客户背调开着())) return { ok: false, error: 背调未开话 };
+  if (有规矩("麦麦") && !(await 客户背调开着())) return { ok: false, error: 背调未开话 };
   // 市场判定开着、我是要判的人：这里建不了（没有判定那一格），请他去「新增客户」建；不要判的人和开关关着照旧
   if (await 要判市场(me.id)) return { ok: false, error: 背调要先判话 };
   const s = 认背调状态(状态原始);
@@ -119,13 +119,13 @@ export async function 新建客户并存背调(
   // 「德国·汉堡」「Germany, Hamburg」只要国家那一截；国家的规整（中文名）交给 saveCustomer 里的 认国家
   const 国家 = (input.country ?? s.fields.country?.value ?? "").split(/[·,，、/]/)[0].trim();
   // 企业版客户业务线必填（M-必填-13）：这里没有这一格，同首页建档卡——跟我自己的内贸 / 外贸，我没设线就「暂不分配」，要改到客户编辑里改
-  const 我的线 = 企业版() ? (await prisma.entMember.findUnique({ where: { userId: me.id }, select: { line: true } }))?.line : undefined;
+  const 我的线 = 有规矩("麦麦") ? (await prisma.entMember.findUnique({ where: { userId: me.id }, select: { line: true } }))?.line : undefined;
   /*
     E-260（客户「客户没有电话这一说法」）只管电话：电话照旧交给 saveCustomer（企业版新建时落到主联系人），
     邮箱照旧写客户档案（审查 13：原来跟着把邮箱也挪去主联系人，超出需求，撤回）
   */
   const 建 = await saveCustomer({
-    ...(企业版() ? { 企业资料: { bizLine: 是业务线(我的线) ? 我的线 : "暂不分配" } } : {}),
+    ...(有规矩("麦麦") ? { 企业资料: { bizLine: 是业务线(我的线) ? 我的线 : "暂不分配" } } : {}),
     name: (input.name || s.目标.name).trim(),
     确认单位名: input.确认单位名,
     phone: (input.phone ?? "").trim(),
@@ -170,7 +170,7 @@ export async function 最近背调(customerId: string): Promise<最近背调结�
  */
 export async function 企业客户背调(customerId: string): Promise<{ 上次: 企业上次背调 | 收起的背调 | null; 在跑: { 谁: string; 我: boolean; at: string } | null; 能发起: boolean }> {
   const me = await requireUser();
-  if (!企业版() || typeof customerId !== "string" || !customerId || (await 别线公海只读(me, customerId))) return { 上次: null, 在跑: null, 能发起: false };
+  if (!有规矩("麦麦") || typeof customerId !== "string" || !customerId || (await 别线公海只读(me, customerId))) return { 上次: null, 在跑: null, 能发起: false };
   const c = await defaultClient.customer.findUnique({ where: { id: customerId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
   const 上次 = c ? await 最近企业背调(me, customerId) : null;
   const 锁 = c ? 客户在跑(customerId) : null;

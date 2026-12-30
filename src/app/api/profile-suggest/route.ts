@@ -1,6 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
 import { 沟通后补画像 } from "@/lib/project/follow-autofill";
 
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   if (!me) return Response.json({ error: "请先登录" }, { status: 401 });
   const 空 = () => Response.json({ 卡: null }, { headers: { "Cache-Control": "no-store" } });
   try {
-    if (!企业版() || (await 视图拒绝响应())) return 空();
+    if (!有规矩("麦麦") || (await 视图拒绝响应())) return 空();
     const b = await getBusiness();
     if (b.projectMode !== true) return 空();
     const 体 = (await req.json().catch(() => null)) as { projectId?: unknown; followUpId?: unknown; 仅自动填?: unknown } | null;

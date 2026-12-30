@@ -20,7 +20,7 @@ import { 当前时段 } from "./assign-slot";
 import { prisma } from "@/lib/prisma";
 import { getSetting } from "@/lib/settings";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "./org";
 import type { 组织 } from "./org-core";
 import { 按区域分配of, 默认分配方向, 本人事业部, type 定线号 } from "./customer-region";
@@ -81,7 +81,7 @@ async function 写一条(me: { id: string }, projectId: string, org: 组织): Pr
  * 不是企业版、不是市场成员、负责人是自己、已有分配记录的什么都不做。回写没写（测试用）
  */
 export async function 记新建指定分配(me: { id: string }, projectId: string | null | undefined): Promise<boolean> {
-  if (!企业版() || !projectId) return false;
+  if (!有规矩("线索分配") || !projectId) return false;
   let 写了 = false;
   try {
     写了 = await 写一条(me, projectId, await 读组织());

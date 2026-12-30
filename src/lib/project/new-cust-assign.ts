@@ -19,7 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 不能接收 } from "@/lib/owners";
 import { 自建不接收问题, 过渡建 } from "@/lib/enterprise/receive-create";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 算市场, 新客户分配可选, 是项目线, type 项目线 } from "@/lib/enterprise/assign-line";
@@ -61,7 +61,7 @@ export type 认好的新客户分配 = {
 
 /** 建客户之前认一遍（事务外）：不是市场成员、选项不在可选里、指定的人不能接，都回 error */
 export async function 认新客户分配(me: 我, 交: unknown, 选的负责人: string | null | undefined): Promise<认好的新客户分配 | { error: string }> {
-  if (!企业版()) return { error: "企业版才有项目分配方式" };
+  if (!有规矩("线索分配")) return { error: "企业版才有项目分配方式" };
   const org = await 读组织();
   if (!算市场(org.成员.get(me.id)?.角色们 ?? [], (await 读市场成员们(org)).has(me.id))) return { error: "只有市场成员新建客户时能选项目分配方式" };
   const 序 = 交 && typeof 交 === "object" ? (交 as 新客户分配交).分配方式 : undefined;

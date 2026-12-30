@@ -5,7 +5,7 @@ import { recordAudit } from "@/lib/audit";
 import { 存附件, 删附件 } from "@/lib/attachments";
 import { 附件上限字节, 超限说明, 规整文件名, 读大小, 是图片 } from "@/lib/attachment-rules";
 import { 读体 } from "@/lib/attachment-body";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   if (!我) return NextResponse.json({ error: "请先登录" }, { status: 401 });
   const 拒 = await 视图拒绝响应();
   if (拒) return 拒;
-  if (!企业版() || (await getBusiness()).projectMode !== true) return NextResponse.json({ error: "此版本未开放" }, { status: 404 });
+  if (!有规矩("财务") || (await getBusiness()).projectMode !== true) return NextResponse.json({ error: "此版本未开放" }, { status: 404 });
   const q = new URL(req.url).searchParams;
   const 好 = (s: string | null): s is string => !!s && /^[\w-]{1,64}$/.test(s);
   const 客户参 = q.get("customerId");

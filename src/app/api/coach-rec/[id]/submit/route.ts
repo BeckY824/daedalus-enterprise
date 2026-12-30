@@ -1,4 +1,4 @@
-import { 提交整理 } from "@/lib/enterprise/coach-rec-db";
+import { 提交整理 } from "@/lib/enterprise/recording/rec-db";
 import { 先过, 回 } from "../../common";
 
 export const dynamic = "force-dynamic";

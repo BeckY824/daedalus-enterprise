@@ -89,7 +89,7 @@ export type 计划页 = {
   负责人?: string[];
 };
 
-type Db = Pick<PrismaClient, "followPlan" | "task">;
+type Db = { followPlan: Pick<PrismaClient["followPlan"], "findMany">; task: Pick<PrismaClient["task"], "findMany"> };
 
 const 成计划 = (p: Prisma.FollowPlanGetPayload<{ include: typeof 计划详情 }>): 计划行 => ({
   id: p.id,

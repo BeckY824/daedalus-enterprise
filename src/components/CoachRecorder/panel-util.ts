@@ -1,4 +1,4 @@
-import { 认录音格式, 格式类型, 是停录因 } from "@/lib/enterprise/coach-rec";
+import { 认录音格式, 格式类型, 是停录因 } from "@/lib/enterprise/recording/rec";
 import { 丢段怎么办, 再传没用, type 片队列, type 队列状态 } from "./uploader";
 import { 暂存变了事件 } from "./chunk-store";
 import { 查服务端状态 } from "./stash-sweep";

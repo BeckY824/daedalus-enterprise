@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 时段of } from "./assign-slot";
 import { 刷新公司自定日 } from "./cn-workday";
 import { 接收现在 } from "./receive-clock";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 退回补位 } from "./invalid-makeup";
 import { 出公海前的入池时刻 } from "./pool-way";
@@ -37,7 +37,7 @@ export async function 恢复过要计数(db: Pick<Prisma.TransactionClient, "cus
 export async function 重建公海时刻(tx: Pick<Prisma.TransactionClient, "customerOwnerLog" | "auditLog">, customerId: string, 领取时刻: Date | undefined): Promise<Date | undefined> {
   const 原进 = await tx.customerOwnerLog.findFirst({ where: { customerId, kind: "pool-release" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { at: true } });
   if (原进) return 原进.at;
-  if (!企业版() || !领取时刻) return undefined;
+  if (!有规矩("回收站") || !领取时刻) return undefined;
   const 记下的 = await 出公海前的入池时刻(tx, customerId, 领取时刻);
   if (记下的) return 记下的;
   // 同上不写 entity（T-0992）：pool-restore 只有 pool/actions.ts 恢复有效客户 在写，entity 恒为 Customer

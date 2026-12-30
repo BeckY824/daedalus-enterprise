@@ -2,7 +2,7 @@
  * 点选客户后补拟待办（T-1255）：第一遍没认准客户时计划卡拟不出来。跟进先写、卡先回，再用点中的客户让模型拟一次，只取计划卡；
  * 待办仍要人点「记下这条待办」才存。每位客户只拟一次；拟失败不影响已写的跟进。原文只从草稿里读，不另存、不进日志。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
 import { 以谁的身份 } from "./visibility";
 import type { Proposal } from "@/lib/agent/proposals";
@@ -14,6 +14,8 @@ import { 画卡, 更新卡, 读卡片态, 搜索页链接, AI总限毫秒, type 
 import { 缺待办, 记拟给, type 补拟记 } from "./feishu-late-plan-state";
 import { 记原有 } from "./feishu-late-resched";
 import type { 回调依赖 } from "./feishu-card-action";
+
+const prisma = 包库("飞书");
 
 export type 补拟依赖 = 发卡依赖 & Pick<回调依赖, "出卡" | "AI总限">;
 

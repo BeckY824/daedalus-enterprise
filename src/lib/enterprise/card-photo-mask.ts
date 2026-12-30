@@ -5,7 +5,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 字段权限of } from "./field-perm";
 import { 号码脱敏器按客户, 兼教练放行号码, 藏全部号, 在公海的客户们 } from "./phone-mask";
 
@@ -28,7 +28,7 @@ async function 电话打码(我: string, 客户: string | null, 号: string | nu
 /** 这几个附件里，这个人打不开的名片图 id */
 export async function 打不开的名片(我: string, ids: string[]): Promise<Set<string>> {
   const 出 = new Set<string>();
-  if (!企业版() || !ids.length) return 出;
+  if (!有规矩("权限") || !ids.length) return 出;
   const 行们 = await 分段查(ids, (段) => prisma.attachment.findMany({ where: { id: { in: 段 } }, select: { id: true, tag: true, contactId: true, leadId: true, userId: true } }));
   const 要判 = 行们.filter((a) => 是名片(a) && a.userId !== 我 && (a.contactId ?? a.leadId));
   if (!要判.length) return 出;
@@ -52,7 +52,7 @@ export async function 打不开的名片(我: string, ids: string[]): Promise<Se
 /** 客户页「名片 N 张」那一格：名片一张都打不开的联系人，在张数上记一笔（页面据此不给点） */
 export async function 标名片打不开<T extends Record<string, { 名片: number; 名片打不开?: boolean }>>(我: string, 各: T): Promise<T> {
   const 有 = Object.keys(各).filter((k) => 各[k].名片 > 0);
-  if (!企业版() || !有.length) return 各;
+  if (!有规矩("权限") || !有.length) return 各;
   const 行们 = await 分段查(有, (段) => prisma.attachment.findMany({ where: { contactId: { in: 段 }, tag: "名片" }, select: { id: true, contactId: true } }));
   const 挡 = await 打不开的名片(我, 行们.map((r) => r.id));
   for (const k of 有) if (行们.filter((r) => r.contactId === k).every((r) => 挡.has(r.id))) 各[k].名片打不开 = true;

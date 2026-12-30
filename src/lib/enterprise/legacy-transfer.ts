@@ -15,10 +15,10 @@
  *   以前进过订单的再申请划到订单，签约日期必填，不自动还原：是原来那单还是重新成交只有申请人知道，替他还原会把重新成交算回老月份；提示和界面带上原日期供照填。批准时再核一次。
  * 时钟：所有函数取 现在: Date 参数，测试注入固定时钟。
  */
-import { 记签约事件 } from "@/lib/project/finance-board/stage-db";
+import { 项目口 } from "@/packs/project-steps";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 直属上级of, 是系统管理员of, type 组织 } from "./org-core";
 import { 是系统管理员, type 谁 } from "./permissions";
 import { 找审批人 } from "./release-cap";
@@ -27,7 +27,6 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 改项目节点 as 收口改节点 } from "@/lib/project/node-write";
-import { 取消改回拦 } from "@/lib/project/finance-board/cancel-revert";
 import { 本套位置, 是阶段, type 位置 } from "@/lib/project/nodes";
 import { 同名们, 阶段们 } from "@/lib/project/stage-dict";
 import type { 阶段字典 } from "@/lib/project/stage-dict";
@@ -36,7 +35,7 @@ import { 原下一步备注, 隐藏潜客培育不能进 } from "@/lib/project/d
 import { 隐藏潜客培育开着 } from "@/lib/project/first-node-db";
 import { 推进订单留痕条件 } from "@/lib/project/imported-db";
 import { 认签约日期, 签约日显示 } from "@/lib/project/sign-date";
-import { 线下结清动作, 撤销线下结清动作, 补底价提醒标已读 } from "@/lib/project/commission-offline";
+import { 线下结清动作, 撤销线下结清动作 } from "@/lib/project/settle-words";
 import { 等复核拦, 复核判死拦 } from "@/lib/project/lead-verify-guard";
 import { 项目合并单们, 已并入拦话 } from "./project-merge-guard";
 import { 交接挡住的 } from "./tri-state-db";
@@ -66,7 +65,7 @@ export const 话 = {
 } as const;
 
 /** 只在企业版可用（不是企业版 org 也是空） */
-const 能用 = (org: 组织 | null): org is 组织 => !!org && 企业版();
+const 能用 = (org: 组织 | null): org is 组织 => !!org && 有规矩("移交");
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 
@@ -116,7 +115,7 @@ async function 挡住的(db: 库, 们: readonly { p: 项目行; 到阶段: strin
       const 因 = 话句
         ?? (p.result && 海.has(p.customerId) ? 客户在公海不能改回话 : null)
         ?? (交.has(p.customerId) ? 话.交接中 : null)
-        ?? (p.result === "异常状态" ? await 取消改回拦(db, p.id, null) : null)
+        ?? (p.result === "异常状态" ? await 项目口.取消改回拦(db, p.id, null) : null)
         ?? (p.phase === "订单" && 到阶段 !== "订单" && (定.has(p.id) || p.settleStatus === "已确认") ? 话.钱定了 : null);
       if (因) 出.set(p.id, 因);
     }
@@ -318,7 +317,7 @@ async function 批准划转内(
       不提醒点评人: true, // 划转这个动作不额外发提醒（E-1109）
       不登记汇率: true,
     });
-    if (打标) await 补底价提醒标已读(tx, p.id, 现在);
+    if (打标) await 项目口.补底价提醒标已读(tx, p.id, 现在);
     if (打标 || 清标) await tx.auditLog.create({
       data: {
         userId: me.id, userName: me.name ?? "", action: 打标 ? 线下结清动作 : 撤销线下结清动作, entity: "Project", entityId: p.id, at: 现在,
@@ -421,7 +420,7 @@ export const 批准划转 = async (...a: Parameters<typeof 批准划转内>) => 
   const r = await 看全部(() => 批准划转内(...a));
   if (r.ok) {
     await 划转办结([a[2]]);
-    await 记签约事件(a[0], r.projectId); // 划进订单带上签约日期时，付款阶段算应收日（T-1056）
+    await 项目口.记签约事件(a[0], r.projectId); // 划进订单带上签约日期时，付款阶段算应收日（T-1056）
   }
   return r;
 };

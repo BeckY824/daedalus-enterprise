@@ -15,8 +15,6 @@ export const 发了不能改备货话 = "这一单已经发过货了，「已备
 export const 没放行物流话 = "财务还没同意发货，物流状态改不成运输中、已签收。先在项目上点「需要发货」";
 export const 没放行推进话 = "财务还没同意发货，这一单过不了「生产备货」。先在项目上点「需要发货」；开通前就发过货的点「开通前已发货」";
 
-/** 发货撤回 / 退回把当场推过的节点退回去时的备注；「是不是往前走进来的」不认这一条，不然再放行也不会再自动推 */
-export const 发货撤回理由 = "发货撤回，退回原节点";
 
 type 库 = Pick<Prisma.TransactionClient, "entShipment" | "entProjectFinance" | "entDictItem" | "project">;
 type 位 = { phase: string; node: string };

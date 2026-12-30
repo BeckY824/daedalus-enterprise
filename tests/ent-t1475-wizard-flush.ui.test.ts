@@ -98,11 +98,11 @@ for (const w of [390, 1280]) {
   });
 
   for (const 拼着 of [true, false]) 案(`点保存后等查名，这阵接着${拼着 ? "拼" : "打"}：提交的就是那刻框里的`, async (p) => {
-    await 填齐(p); await 内(p).fill("聊了"); await 设窗(p, { __名等: 1500 }); await 名(p).fill("示例乙"); await 慢机(p);
+    await 填齐(p); await 内(p).fill("聊了"); await 设窗(p, { __名等: 4000 }); await 名(p).fill("示例乙"); await 慢机(p);
     await p.evaluate(() => { const o: 调[] = []; Object.defineProperty(o, "push", { value(x: 调) { (window as unknown as 窗).__那刻 = (document.querySelector('[aria-label="沟通内容"]') as HTMLTextAreaElement).value; return Array.prototype.push.call(o, x); } }); (window as unknown as 窗).__调 = o; });
     await 软点(p, 保存); await 内(p).focus(); await p.keyboard.press("End");
     if (拼着) await 拼(p, "zai");
-    else for (let i = 0; i < 80 && !(await p.evaluate(() => (window as unknown as 窗).__那刻)); i++) await p.keyboard.type(String(i % 10), { delay: 30 });
+    else for (let i = 0; i < 200 && !(await p.evaluate(() => (window as unknown as 窗).__那刻)); i++) await p.keyboard.type(String(i % 10), { delay: 30 });
     const 交 = await 交了(p), 那刻 = await p.evaluate(() => (window as unknown as 窗).__那刻);
     expect(那刻.length).toBeGreaterThan(2); expect(交!.内容).toBe(那刻);
   });

@@ -292,7 +292,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/inline-edit.ts": "C：就地改（写）",
     "src/lib/project/db.ts": "C：改项目字段的服务端（写），订单阶段预计成交金额只读在这里拦",
     "src/lib/project/required.ts": "不改：必填「金额」发生在赢单前（拆单第 3 节）",
-    "src/lib/project/review-extras.ts": "不改（B 单核过）：复盘待办的回款判断，按合同金额算应收（回款口径），不是展示金额；第二刀回款凭证再议",
+    "src/lib/project/payment-sum.ts": "从 review-extras.ts 原样搬来（T-1706丁），不改（B 单核过）：复盘待办的回款判断，按合同金额算应收（回款口径），不是展示金额；第二刀回款凭证再议",
     "src/lib/project/review-extras-db.ts": "不改（B 单核过）：同上（取合同金额 / 币种给回款判断）",
     "src/lib/project/history-deal-fill.ts": "不改：历史成交无合同补合同金额的脚本入口，只认合同金额",
     "src/lib/project/amount-pending.ts": "不改：金额待核标记，管预计成交金额，和结算无关（拆单第 3 节）",

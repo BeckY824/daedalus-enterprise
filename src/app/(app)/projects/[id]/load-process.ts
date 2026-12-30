@@ -6,7 +6,7 @@ import { 读项目进程, 读项目进程批, 数项目进程批, type 进程范
 import type { 进程行 } from "@/lib/project/process-note-words";
 import type { SessionUser } from "@/lib/auth";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 创建人只读看 } from "@/lib/enterprise/permissions";
 import { 露客户 } from "@/lib/project/db";
@@ -53,7 +53,7 @@ async function 批判进程(me: SessionUser, projectIds: readonly string[]) {
   const 们 = await 分段查(projectIds, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, include: { members: true, customer: { select: { pool: { select: { customerId: true } } } } } }));
   if (!们.length) return [];
   const org = await 权限组织();
-  const 企业 = 企业版();
+  const 企业 = 有规矩("项目");
   // 市场视角进不了详情的（市场去向 给 转向 / 无 的那些；它另一支只挡 能看项目 本来就不过的）
   const 市场挡 = 企业 ? await 市场进不了详情的(me.id, 们.map((p) => p.id)) : new Set<string>();
   const 交接 = await 读离职交接批(org, me.id, 们);

@@ -14,7 +14,7 @@ import { 按必填推进详, 读必填数据 } from "../db";
 import { 改项目节点 } from "../node-write";
 import { 本套位置, 是交付 } from "../nodes";
 import { 企业版字典 } from "../stage-dict";
-import { 发货堵走, 发货撤回理由, 过了备货, 备货位, 查真发过 } from "./shipment-gate";
+import { 发货堵走, 过了备货, 备货位, 查真发过 } from "./shipment-gate"; import { 发货撤回理由 } from "../stage-gates";
 
 export type 推进结果 = { 推到?: string; 还差?: string[] };
 type 人 = { id: string; name: string };

@@ -28,13 +28,14 @@ import { 项目列, 读应收, 老单吗, 启用后, 换到账, 换退款, 读�
 
 export { 项目列, 老单吗, 两份欠款, 欠着, 换退款 } from "./stage-receivable";
 import { 阶段话 } from "./stage-words";
+import type { 加回标记 } from "@/lib/pack-slots";
 import { 是发货起算, 起算时刻, 读批次, 到齐的段, 段已收, 重算发货应收在 } from "./ship-due";
 import { 冲抵串 } from "./alloc-seen";
 export { 阶段话 };
 
 export type 阶段操作人 = 谁 & { name: string };
 type 错 = { ok: false; error: string };
-export type 加回标记 = { 加回?: boolean; 后有加款?: boolean };
+export type { 加回标记 };
 const 拒 = (error: string): 错 => ({ ok: false, error });
 type Tx = Prisma.TransactionClient;
 

@@ -12,7 +12,7 @@ import { 选定后 } from "./feishu-two-customers";
 import type { SessionUser } from "@/lib/auth";
 import { 认补拟, 后台补拟 } from "./feishu-late-plan";
 import { 清别家补拟 } from "./feishu-late-plan-state";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import { 回执客户名 } from "./feishu-receipt-names";
@@ -27,6 +27,8 @@ import { 清暂存, 暂存根 } from "./feishu-attach";
 import { 未计入判, 没读出未计入话, 现状算有效, 重算未计入话 } from "./feishu-short-raw";
 import { 短沟通话, 超时短沟通话, type 无效沟通原因 } from "./tri-state-quota";
 import { 记原有 } from "./feishu-late-resched";
+
+const prisma = 包库("飞书");
 
 export type 页依赖 = {
   写卡?: (卡: Proposal) => Promise<ApplyResult>; 卡?: 发卡依赖;

@@ -15,7 +15,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 是系统管理员, 只读角色, 只看的人, 只看某人要改话 } from "@/lib/enterprise/permissions";
 import { 别线计划们 } from "@/lib/enterprise/pool-line-ai";
 import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 名下事项够不着 } from "@/lib/enterprise/follow-perm";
 import { 带回访去处 } from "@/lib/project/after-sale-plan-link";
 import { 带项目字, 项目字们 } from "@/lib/enterprise/todo-project";
@@ -62,7 +62,7 @@ async function 取计划页属性未打码(me: Awaited<ReturnType<typeof require
     return [团队, 团队.length < 已完成上限 ? [] : await 取(me.id)];
   };
   // 企业版：项目上填的下一步时间一起摆进来（只读，标「来自项目」）。进行中、不在公海的；看得到哪些项目跟着按团队范围收窄的 prisma
-  const 是企业版 = 企业版();
+  const 是企业版 = 有规矩("跟进");
   /*
     T-0615：原来按 nextStepAt 升序 take 500、没有下界，c2 上逾期约 420 且还在涨，全量可见的角色只看到最老的约 500 条，本周到期的被截掉。
     现在与客户名单「本周要跟」（F-085）同排序：北京今天 00:00 起按时间升序在前（最快到期的先摆），逾期按时间降序在后（最近逾期的先摆），两段各取 项目下一步每段上限。

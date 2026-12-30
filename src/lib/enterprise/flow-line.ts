@@ -14,7 +14,7 @@ import { 读组织于 } from "./org";
 import type { 组织 } from "./org-core";
 import { 线部门key, 规整线部门, type 线部门 } from "./assign-line";
 import { 换人后的线, 新建线of } from "./flow-line-core";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import type { 线 } from "./lead-assign";
@@ -43,7 +43,7 @@ const 一批 = 500;
 
 /** 把这些项目（和它们的客户）、另给的客户的流转线写成 线 */
 export async function 写流转线(db: 库, 线: 线, 们: { 项目?: readonly string[]; 客户?: readonly string[] }): Promise<void> {
-  if (!企业版()) return;
+  if (!有规矩("客户")) return;
   const 项目 = [...new Set(们.项目 ?? [])];
   const 客户 = new Set(们.客户 ?? []);
   await 看全部(async () => {
@@ -70,7 +70,7 @@ export async function 换人定线(
   db: 库, 们: { 项目?: readonly string[]; 客户?: readonly string[] },
   a: { 操作人: string | null; 接手人: string; 方向?: 线 | null; 自动?: boolean }, 已读?: { org: 组织; 设: 线部门 },
 ): Promise<线 | undefined> {
-  if (!企业版() || (!们.项目?.length && !们.客户?.length)) return undefined;
+  if (!有规矩("客户") || (!们.项目?.length && !们.客户?.length)) return undefined;
   const { org, 设 } = 已读 ?? (await 读线组织(db));
   const 线 = 换人后的线(org, 设, a);
   if (线) await 写流转线(db, 线, 们);
@@ -83,7 +83,7 @@ export async function 换人定线(
  * 销售建的照旧按自己
  */
 export async function 新建定线(db: 库, projectId: string, 建的人: string, 负责人?: string | null, 已读?: { org: 组织; 设: 线部门 }): Promise<线 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("客户")) return null;
   const { org, 设 } = 已读 ?? (await 读线组织(db));
   const 线 = (负责人 && 负责人 !== 建的人 ? 换人后的线(org, 设, { 操作人: 建的人, 接手人: 负责人 }) : undefined) ?? 新建线of(org, 设, 建的人);
   if (线) await 写流转线(db, 线, { 项目: [projectId] });
@@ -95,7 +95,7 @@ export async function 新建定线(db: 库, projectId: string, 建的人: string
  * 要排在 建好再分 之前（自动分配那一刻按方向再写一次，盖掉这条）。出错只打日志，不连累已经建好的
  */
 export async function 新建后定线(projectId: string | null | undefined, 建的人: string): Promise<void> {
-  if (!企业版() || !projectId) return;
+  if (!有规矩("客户") || !projectId) return;
   try {
     const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true } }));
     if (p) await 新建定线(prisma, projectId, 建的人, p.ownerId);

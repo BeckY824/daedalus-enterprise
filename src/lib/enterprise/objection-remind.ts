@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/te
 import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 过了早间提醒时刻 } from "./morning-notice-time";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { notify } from "./notify";
 import { 异议通知 } from "./objection-notify";
 import { 读组织 } from "./org";
@@ -70,7 +70,7 @@ async function 在职系统管理员们(): Promise<string[]> {
 
 /** 一：待裁定满 5 个工作日 */
 export async function 钟上待裁提醒(现在: Date = new Date()): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("教练")) return 0;
   await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
   if (!北京过了早间时刻(现在)) { 记夜扫没跑("异议待裁提醒"); return 0; }
   const 今天 = 北京日(现在);
@@ -103,7 +103,7 @@ export async function 钟上待裁提醒(现在: Date = new Date()): Promise<num
 
 /** 二：待手工退回到点没处理，合成一条发给全部在职系统管理员 */
 export async function 钟上手工退回提醒(现在: Date = new Date()): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("教练")) return 0;
   await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
   if (!北京过了早间时刻(现在)) { 记夜扫没跑("异议手工退回提醒"); return 0; }
   const 今天 = 北京日(现在);

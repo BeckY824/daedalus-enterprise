@@ -6,7 +6,7 @@ import { hasVisibleText } from "@/lib/form-validation";
 
 import { 版本冲突, 版本条件 } from "@/lib/edit-version";
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 认回打码号, 录入电话 } from "@/lib/phone";
 import { requireUser } from "@/lib/auth";
@@ -14,7 +14,7 @@ import { recordAudit } from "@/lib/audit";
 import { 唯一负责人, 负责人候选 } from "@/lib/owners";
 import { getBusiness } from "@/lib/business";
 import { 不在了 } from "@/lib/not-there";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 投入起算条件读 } from "@/lib/enterprise/stats-start";
 import { 选的原因 } from "@/lib/enterprise/dict";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -25,6 +25,9 @@ import { 读漏斗名单, type 漏斗名单参数, type 漏斗名单行 } from "
 import { 主渠道名上限, 写策略, 读策略, 子渠道名, 拆主子 } from "@/lib/enterprise/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 规整币种, 是币种 } from "@/lib/currency";
+import { 包没装 } from "@/lib/packs-off";
+
+const prisma = 包库("渠道");
 
 /**
  * 成功时回传渠道 id（新建是新 id，编辑是原 id）。
@@ -35,7 +38,7 @@ import { 规整币种, 是币种 } from "@/lib/currency";
  * 界面上别人看不到按钮，这里再挡直调；排在校验前面，没权限的人先听到这一句。团队版照旧不挡
  */
 async function 挡管(me: { id: string; role: string }): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("渠道")) return null;
   return 能管渠道(await 读组织(), me) ? null : 不能管渠道;
 }
 
@@ -64,6 +67,7 @@ export async function saveChannel(input: {
   endDate?: string | null;
   active?: boolean;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
@@ -90,7 +94,7 @@ export async function saveChannel(input: {
     if (属性 !== 原?.attr) {
       const 查 = await 选的原因("channelAttr", 属性);
       if (!查.ok) return 查;
-      attr = 查.值 ?? (企业版() ? null : 属性);
+      attr = 查.值 ?? (有规矩("渠道") ? null : 属性);
     }
     // 编辑时原来没自己填、表单里是沿用主渠道带出来的：仍空着跟主渠道走，不因为改了别的格写死（T-1595）
     if (原 && !原.attr && 属性 === 有主?.attr) attr = null;
@@ -134,7 +138,7 @@ export async function saveChannel(input: {
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）
   if (!hasVisibleText(input.name)) return { ok: false, error: "请填写渠道名称" };
   // 企业版里不走渠道表单新建的（客户表单就地建）：名字按「主|子」拆开，主渠道停用、不设子渠道的照样挡（11-08 渠道两层）
-  const 就地建 = 企业版() && !企业表单 && !input.id;
+  const 就地建 = 有规矩("渠道") && !企业表单 && !input.id;
   if (就地建) {
     const { 主, 子 } = 拆主子(input.name.trim());
     const 有主 = 主 ? await prisma.entChannelMain.findUnique({ where: { name: 主 }, select: { active: true, allowSub: true, ownerId: true } }) : null;
@@ -222,6 +226,7 @@ export async function saveChannel(input: {
 }
 
 export async function toggleChannel(id: string, active: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
@@ -249,6 +254,7 @@ export async function toggleChannel(id: string, active: boolean): Promise<{ ok: 
 }
 
 export async function deleteChannel(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
@@ -317,10 +323,11 @@ export async function saveMainChannel(input: {
   ownerId?: string | null;
   attr?: string | null;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
-  if (!企业版()) return { ok: false, error: "主渠道只在企业版里用" };
+  if (!有规矩("渠道")) return { ok: false, error: "主渠道只在企业版里用" };
   const 不改名 = !!input.id && input.name === undefined;
   let name = (input.name ?? "").trim();
   if (!name && !不改名) return { ok: false, error: "请填写主渠道名" };
@@ -417,10 +424,11 @@ export async function saveMainChannel(input: {
 
 /** 停用 / 启用主渠道：停用后新建渠道选不到它，已挂的子渠道和客户都不动 */
 export async function toggleMainChannel(id: string, active: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
-  if (!企业版()) return { ok: false, error: "主渠道只在企业版里用" };
+  if (!有规矩("渠道")) return { ok: false, error: "主渠道只在企业版里用" };
   let m: { name: string };
   try {
     m = await prisma.entChannelMain.update({ where: { id }, data: { active }, select: { name: true } });
@@ -438,10 +446,11 @@ export async function toggleMainChannel(id: string, active: boolean): Promise<{ 
  * 下面还挂着渠道的不删（客户、项目、投入都挂在子渠道上，外键 SetNull 会让它们悄悄脱离主渠道），先删或改挂子渠道
  */
 export async function deleteMainChannel(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
-  if (!企业版()) return { ok: false, error: "主渠道只在企业版里用" };
+  if (!有规矩("渠道")) return { ok: false, error: "主渠道只在企业版里用" };
   const m = await prisma.entChannelMain.findUnique({ where: { id }, select: { name: true, _count: { select: { channels: true } } } });
   if (!m) return { ok: false, error: "这个主渠道已经不在了（可能在别处删了），刷新看看" };
   if (m._count.channels > 0) return { ok: false, error: `下面还挂着 ${m._count.channels} 个渠道，不能删；不用了就停用` };
@@ -467,12 +476,13 @@ async function 挡投入(me: { id: string; role: string }, channelId: string): P
   const c = await prisma.channel.findUnique({ where: { id: channelId }, select: { name: true } });
   if (!c) return { error: "这个渠道已经不在了（可能在别处删了），刷新看看", 不在: true };
   // 企业版只认业务角色（11-01：账号管理员不再放行）；不是企业版只认老板
-  const 能 = 企业版() ? 能录投入(await 读组织(), me) : me.role === "ADMIN";
+  const 能 = 有规矩("渠道") ? 能录投入(await 读组织(), me) : me.role === "ADMIN";
   return 能 ? { 名: c.name } : { error: 不能录投入 };
 }
 
 /** 渠道详情抽屉里的投入记录，新的在前。谁都能看（列表上的投入合计本来就人人看得到）；能不能录一并带回去，不能录的带那句为什么 */
 export async function listChannelInvests(channelId: string): Promise<{ ok: true; rows: 投入行[]; 能录: boolean; 不能录因?: string } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   if (typeof channelId !== "string" || !channelId) return { ok: false, error: "缺渠道" };
   const 查 = await 挡投入(me, channelId);
@@ -493,6 +503,7 @@ export async function listChannelInvests(channelId: string): Promise<{ ok: true;
 const 投入备注上限 = 200;
 
 export async function addChannelInvest(input: { channelId: string; amount: number; currency?: string | null; date: string; remark?: string | null; /** 消耗 / 充值，不填 = 消耗 */ kind?: string | null }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   if (!input || typeof input.channelId !== "string" || !input.channelId) return { ok: false, error: "缺渠道" };
   const 查 = await 挡投入(me, input.channelId);
@@ -521,6 +532,7 @@ export async function addChannelInvest(input: { channelId: string; amount: numbe
 }
 
 export async function deleteChannelInvest(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const me = await requireUser();
   if (typeof id !== "string" || !id) return { ok: false, error: "缺投入记录" };
   const r = await prisma.entChannelInvest.findUnique({ where: { id } });
@@ -549,5 +561,6 @@ function 撞的是名字(e: unknown): boolean {
 
 /** 漏斗「商机」「订单」点开的名单（T-1096）；进渠道页就能看，列谁按看的人收（channel-funnel-list.ts） */
 export async function listChannelFunnel(input: 漏斗名单参数): Promise<漏斗名单行[]> {
+  if (包没装("渠道")) return [];
   return 读漏斗名单(await requireUser(), input);
 }

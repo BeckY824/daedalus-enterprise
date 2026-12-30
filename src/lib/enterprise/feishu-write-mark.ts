@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { recordAudit } from "@/lib/audit";
 import { 全进程上下文 } from "@/lib/process-als";
+
+const prisma = 包库("飞书");
 
 /**
  * 飞书消息写成跟进时的「令号」（T-0440 第三轮）：每次占位（draft → processing）发一个随机令号，连同占位时刻存在 draftJson 顶层（写令）。

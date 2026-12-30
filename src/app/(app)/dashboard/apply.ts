@@ -34,7 +34,7 @@ import { 核客户名, type 名称挡, type 确认单位名 } from "@/lib/enterp
 import { 名键 } from "@/lib/enterprise-import/clean";
 import { 读的我, 看全部 } from "@/lib/team-scope";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 卡片刚记的能撤, 卡片撤销放行, 卡片撤销过时话 } from "@/lib/enterprise/follow-perm";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
 import { 记沟通卡的项目, 客户卡转走话, 沟通卡没认上话, 自己项目上我记的, 撤不了的话, 凭据带签, 撤销转走话 } from "@/lib/enterprise/own-project-follow";
@@ -45,12 +45,12 @@ import { 号码库类型, 库类型到号码类型 } from "@/lib/enterprise/cont
 import { 验联系人号码们 } from "@/lib/enterprise/customer-v2-db";
 import { 老三格 } from "@/lib/enterprise/customer-v2";
 import { 认出备注里的号码, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
-import { saveChannel } from "../channels/actions";
+import { 渠道口 } from "@/packs/channel-steps";
 import { 按名字找负责人 } from "@/lib/owners";
 import { 是项目卡, type 项目卡 } from "@/lib/agent/project-proposals";
 import { 做项目卡, 撤回画像卡 } from "@/lib/agent/apply-project"; import { 退这条自动填的 } from "@/lib/project/undo-followup-autofill";
 import { 粘贴直写后续 } from "@/lib/agent/paste-autofill";
-import { 删回款 } from "../projects/payment-actions";
+import { 项目动作口 } from "@/packs/project-actions";
 import { 换人核对 } from "@/lib/enterprise/customer-lookalike";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
@@ -110,7 +110,7 @@ export type ApplyResult = { ok: true; message: string; 撤销?: 撤销凭据; /*
   /** 粘贴直写第二步自动补进项目画像的（E-1084）：每项旧文 → 新文；可撤 = 操作记录里能逐项退回（带推进的退不了） */
   /** 原话对不上、没自动填的项：卡上单独一行，链到项目画像 */
   没填?: { 话: string; 项目: string };
-  自动填入?: { 项目: string; 画像项: { 键: string; 名: string; 旧文: string; 新文: string }[]; 可撤: boolean; 撤销?: 撤销凭据 } } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 公海去?: string; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出; 名称确认?: string; /** add_followup 没联系人被总闸拦下（T-0727） */ 缺联系人?: import("@/lib/enterprise/follow-contact-gate-words").缺联系人; /** add_plan 改期对不上：没写，卡换上这份新标记再确认一次（T-1373） */ 改下一步?: import("@/lib/agent/plan-to-project").改下一步标记; 同款?: import("@/lib/project/payment-dup").同款回款 };
+  自动填入?: { 项目: string; 画像项: { 键: string; 名: string; 旧文: string; 新文: string }[]; 可撤: boolean; 撤销?: 撤销凭据 } } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 公海去?: string; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出; 名称确认?: string; /** add_followup 没联系人被总闸拦下（T-0727） */ 缺联系人?: import("@/lib/enterprise/follow-contact-gate-words").缺联系人; /** add_plan 改期对不上：没写，卡换上这份新标记再确认一次（T-1373） */ 改下一步?: import("@/lib/agent/plan-to-project").改下一步标记; 同款?: import("@/lib/project/payment-dup-type").同款回款 };
 
 /**
  * 确认一张 AI 建议卡，把它真的写进去。
@@ -140,7 +140,7 @@ async function 改档案(customerId: string, changes: 一处改动[], 确认?: �
   const 取值 = (f: string) => changes.find((c) => c.field === f)?.value;
   const 有 = (f: string) => changes.some((c) => c.field === f);
   // 企业版客户没有电话（E-260，11-24）：号码在联系人上，改客户卡不收电话（saveCustomer 编辑也不认这一格）
-  if (企业版() && 有("phone")) return { ok: false, error: "客户本身没有电话，号码请到联系人上改" };
+  if (有规矩("首页和外壳") && 有("phone")) return { ok: false, error: "客户本身没有电话，号码请到联系人上改" };
 
   // 关系字段：模型给的是名字，这里解析成 id。重名直接报错，绝不猜——
   // 猜错就是把客户挂到别人名下，而且没人会发现
@@ -152,7 +152,7 @@ async function 改档案(customerId: string, changes: 一处改动[], 确认?: �
     if (hit.length === 0) return { ok: false, error: `没有叫「${n}」的在职销售` };
     if (hit.length > 1) return { ok: false, error: `有 ${hit.length} 位同事都叫「${n}」，请到档案页手动指定` };
     salesOwnerId = hit[0].id;
-    if (salesOwnerId !== cur.salesOwnerId && 企业版()) return { ok: false, error: "换负责人要写原因，这张卡写不了；请到客户页点「客户转让」" };
+    if (salesOwnerId !== cur.salesOwnerId && 有规矩("首页和外壳")) return { ok: false, error: "换负责人要写原因，这张卡写不了；请到客户页点「客户转让」" };
     if (salesOwnerId !== cur.salesOwnerId) { const 跨线 = await 客户跨线问题(salesOwnerId, [customerId]); if (跨线) return { ok: false, error: 换成本人话(跨线, salesOwnerId === (await requireUser()).id) }; } // 1212A-70：首页 AI 改负责人不跨业务线
   }
 
@@ -258,7 +258,7 @@ async function 改渠道(p: { channelName: string; ownerName: string; phone: str
   const 注 = !新注 ? { 值: 旧注 } : 卡上有旧 ? { 值: 备注认回(新注, 旧注) } : 接备注(旧注, 新注);
   if ("错" in 注) return { ok: false, error: 注.错 };
   if ("值" in 注 && 注.值 === null) return { ok: false, error: 认不回话 };
-  const r = await saveChannel({
+  const r = await 渠道口.saveChannel({
     id: ch.id,
     name: ch.name,
     // 卡上的现值是打过码的（共享试用区）：交回来的若正是原号打码的样子，认回原号，不把星号写进库
@@ -287,7 +287,7 @@ async function 确认一次(input: Proposal, me: Awaited<ReturnType<typeof requi
     记跟进卡就记成两条。按「谁 + 卡的内容」认（飞书消息写入的再带消息编号），10 分钟内同样的一张算同一张。
     **一进来就占位**（两次几乎同时到时，后到的那次也看得见），没做成就把位让出来
   */
-  const 卡键 = (await import("@/lib/enterprise/feishu-card-key")).卡键of(me.id, input); // 从飞书消息写入的带上消息编号（1217e）
+  const 卡键 = (await import("@/packs/misc-server-steps")).服务端零散口.卡键of(me.id, input); // 从飞书消息写入的带上消息编号（1217e）
   const 上次 = 确认过的卡.get(卡键);
   if (!卡写记号.getStore() && 上次 && Date.now() - 上次 < 卡记多久) {
     const 前 = 改期结果.get(卡键);
@@ -507,7 +507,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   const b = await getBusiness();
   // 全页面 AI 的项目类卡（推进节点、卡点、回款、验证、联系人、删客户）：在 lib/agent/apply-project.ts，同样只转给页面上的 server action
   if (是项目卡(input?.kind)) {
-    if (!(企业版() && b.projectMode === true)) return { ok: false, error: "这张卡只在企业版只用项目时能用" };
+    if (!(有规矩("首页和外壳") && b.projectMode === true)) return { ok: false, error: "这张卡只在企业版只用项目时能用" };
     return 做项目卡(input as 项目卡, me, b, 照记回款 ? { 照记回款 } : undefined);
   }
 
@@ -533,7 +533,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   const checked = buildProposal(input.id, input.kind, c, input as unknown as Record<string, unknown>, b);
   if (!checked.ok) return { ok: false, error: checked.error };
   // 企业版只用项目：商机是项目的一个阶段，不再单独建；新线索 = 线索阶段的项目（10-26 用户：「记得把线索，商机，订单都放到项目里，是三大阶段」）
-  const 只用项目 = 企业版() && b.projectMode === true;
+  const 只用项目 = 有规矩("首页和外壳") && b.projectMode === true;
   /*
     只用项目的新线索卡，来源是渠道名：照卡上原样拿（buildProposal 认不出就填「其他」，那样空着也看不出来），
     空着就算缺，和卡上「还差来源（渠道）」同一句
@@ -544,7 +544,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
 
   // 前端禁用按钮不算防线：必填项没填齐就不写
   const 建档格 = 只用项目 && p.kind === "add_lead"
-    ? { 只用项目, 要下一步: (await 生效组织规则()).超时回收.开 && !(await 终止免下一步(me, p.市场判定)), ...(企业版() ? { 企业: await (async () => { const 数 = await 新建分配方式数据(me); return { 有分配方式: 数.分配方式们.length > 0, 节点们: 企业版字典.节点们.线索, 按区域: 数.按区域 }; })() } : {}) }
+    ? { 只用项目, 要下一步: (await 生效组织规则()).超时回收.开 && !(await 终止免下一步(me, p.市场判定)), ...(有规矩("首页和外壳") ? { 企业: await (async () => { const 数 = await 新建分配方式数据(me); return { 有分配方式: 数.分配方式们.length > 0, 节点们: 企业版字典.节点们.线索, 按区域: 数.按区域 }; })() } : {}) }
     : 只用项目 ? { 只用项目, 要下一步: (await 生效组织规则()).超时回收.开 } : undefined;
   const miss = missingFields(p, b, 建档格);
   if (miss.length) return { ok: false, error: `还差${miss.join("、")}，填好再确认` };
@@ -645,7 +645,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
     done = 回访项目 ? await 拦同刻(me, { 客户: p.customerId, 方式: p.method, 刻: 计划时间转下一步(p.plannedAt), 挂: 回访项目, 标题: 要核标题({ ...p, 默认钟点 }), 不拦: 同批多张 || 同批已占客户.includes(p.customerId) }, () => 记回访计划(me, p, 回访项目)) : await 落计划卡(me, { ...p, 默认钟点, projectId: p.projectId || 同批项目, 挂 }, 只用项目, (另) => 第二笔(另, () => savePlan({ customerId: p.customerId, subject: 另?.subject ?? p.subject, plannedAt: 另?.plannedAt ?? p.plannedAt, method: 另?.方式 ?? p.method, ...(另?.项目 ?? 挂 ? { tagProjectId: 另?.项目 ?? 挂, 项目带的: true } : {}) })), new Date(), 同批已占客户, 同批多张); if (done.ok && "撤记" in done) 下步 = done.撤记 as 下一步撤记; // 项目模式有进行中项目写项目下一步，否则照旧写客户计划（T-0563）；原来那件另记时挂它自己的项目
   } else if (p.kind === "add_lead") {
     const r = await saveLead({ name: p.name, contact: p.contact || null, phone: p.phone || null, source: p.source, status: p.status, remark: p.remark || null });
-    done = !r.ok ? { ok: false, error: r.error } : { ok: true, ...(企业版() && r.id ? { 附件去处: { leadId: r.id } } : {}) };
+    done = !r.ok ? { ok: false, error: r.error } : { ok: true, ...(有规矩("首页和外壳") && r.id ? { 附件去处: { leadId: r.id } } : {}) };
   } else {
     // 项目类卡在函数开头已转走，到这里说明种类对不上
     done = { ok: false, error: "这张卡的种类不认识" };
@@ -686,7 +686,7 @@ export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<
     // 只删这个项目下的那一笔：凭据里的 id 对不上项目就不动；删走 删回款（权限、留痕都在里面）
     const 笔 = await prisma.entProjectPayment.findFirst({ where: { id: String(u.id), projectId: String(u.projectId ?? "") }, select: { id: true, project: { select: { name: true } } } });
     if (!笔) return { ok: false, error: (await 撤销转走话(me, u)) ?? "那笔回款已经不在了，可能已被删掉" };
-    const 删 = await 删回款(笔.id);
+    const 删 = await 项目动作口.删回款(笔.id);
     if (!删.ok) return { ok: false, error: (await 撤销转走话(me, u)) ?? ("error" in 删 && typeof 删.error === "string" ? 删.error : "没删成") };
     await 删卡记号(me.id, 笔.id);
     放掉凭据(me.id, u);
@@ -717,9 +717,9 @@ export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<
     const f = await 取(() => prisma.followUp.findFirst({ where: { id: String(u.id), customerId: u.customerId }, select: { id: true, ownerId: true, createdAt: true } }));
     if (!f) return { ok: false, error: "那条跟进已经不在了，可能已被删掉" };
     // 企业版 P-沟通-01（11-09）：本人撤销沟通去掉了，AI 卡片撤销单独判定——本人记的、10 分钟内；放行只给这一条
-    if (企业版() && !卡片刚记的能撤(me, f)) return { ok: false, error: 卡片撤销过时话 };
+    if (有规矩("首页和外壳") && !卡片刚记的能撤(me, f)) return { ok: false, error: 卡片撤销过时话 };
     // 企业版：只撤 AI 卡确认时建的那条（审核 11-18 权限 P2-8）。凭据里的 id 换成自己 10 分钟内手记的那条，绕不过 P-沟通-01「删沟通只给管理」
-    if (企业版() && !(await AI卡建的跟进(me.id, f))) return { ok: false, error: "这条跟进不是 AI 卡片记的，撤不了；要删请找管理" };
+    if (有规矩("首页和外壳") && !(await AI卡建的跟进(me.id, f))) return { ok: false, error: "这条跟进不是 AI 卡片记的，撤不了；要删请找管理" };
     // 企业版（P9）删跟进是软删、进回收站（10-29 起撤销也一样，不再真删）：点错了撤销，30 天内老板还能在回收站恢复
     const 删 = await 取(() => 卡片撤销放行(f.id, () => deleteFollowUp(f.id, u.customerId)));
     if (!删.ok) return 删;

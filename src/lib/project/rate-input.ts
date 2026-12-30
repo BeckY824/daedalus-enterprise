@@ -1,5 +1,17 @@
 import { 全角转半角 } from "@/lib/fullwidth";
-import { 两位, 百分数问题 } from "@/lib/project/commission";
+
+/** 钱、百分数都留两位小数 */
+export function 两位(n: number): number {
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
+/** 0–100、最多两位小数的百分数；不合规矩返回一句人话 */
+export function 百分数问题(v: unknown, 叫法: string): string | null {
+  if (typeof v !== "number" || !Number.isFinite(v)) return `${叫法}要填一个数`;
+  if (v < 0 || v > 100) return `${叫法}要在 0% 到 100% 之间`;
+  if (Math.abs(v * 100 - Math.round(v * 100)) > 1e-6) return `${叫法}最多两位小数`;
+  return null;
+}
 
 /**
  * 提成比例框里的一格（T-0745）：数 = 认得出又合规矩；null = 真的留空；字符串 = 填错了的原文，原样留在框里，不替人改数、也不当成清空。

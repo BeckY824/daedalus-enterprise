@@ -71,6 +71,16 @@ describe("岗位账号", () => {
     expect(await getCurrentUser()).toBeNull();
     expect(await 跳去()).toBe("/shipping");
   });
+  it("财务包没装：仍当岗位账号，不当普通账号放进来；页面送去退出，不送去 404（T-1704）", async () => {
+    vi.stubEnv("CRM_PACKS_OFF", "财务");
+    await 登录(岗);
+    expect(await getCurrentUser()).toBeNull();
+    expect(await 跳去()).toBe("/api/auth/logout");
+    await 登录(兼);
+    expect((await getCurrentUser())?.id).toBe(兼.id);
+    const org = (await 读组织())!;
+    expect([能被看(org, 岗.id), 能被看(org, 兼.id)]).toEqual([false, true]); // 切视图也一样，不然管理员会被送去退出
+  });
   it("接口真打一遍：附件、通知都是 401", async () => {
     await 登录(岗);
     const { NextRequest } = await import("next/server");
@@ -135,7 +145,7 @@ describe("岗位账号", () => {
   it("整站外壳：岗位账号只套岗位壳，左栏、中栏都不出", async () => {
     await 登录(岗);
     const { default: AppLayout } = await import("@/app/(app)/layout");
-    const { default: PostShell } = await import("@/app/(app)/shipping/PostShell");
+    const { PostShell } = await import("@/packs/shell-cards");
     const 壳 = await AppLayout({ children: "正文", pane: "中栏", modal: null });
     expect(壳.type).toBe(PostShell);
     expect(壳.props).toEqual({ 名: 岗.name, children: "正文" });

@@ -29,7 +29,7 @@ export const 能力表 = {
   异议判断: "objection-judge", // enterprise/objection-judge.ts
   AI助手: "ai-assistant", // agent/tools.ts、enterprise/ai-fab.ts
   AI调研: "ai-research", // lib/research/*
-  教练录音: "coach-recording", // enterprise/coach-rec*.ts、asr
+  教练录音: "coach-recording", // enterprise/recording、asr
   教练话题: "coach-topic", // enterprise/coach-topic*.ts
   附件权限: "attachment-perm", // app/api/attachments/access.ts
   首页看板: "dashboard", // app/(app)/dashboard
@@ -121,7 +121,7 @@ export const 新客户默认关: readonly 能力key[] = Object.freeze([
 ] as 能力key[]);
 
 /** 没有设置页界面、开关由我方直接写库的（T-0818）：默认关、现状放行、开通脚本不替人开，也不进开关全览（那里的「开回」开不了它们） */
-// 同样只能直接写库、但不是能力（不走授权、不进这张表）的设置键：enterprise.coachRec.keepOld（设 "1" 停用录音旧草稿清理，T-1150，lib/enterprise/coach-rec-housekeep.ts）
+// 同样只能直接写库、但不是能力（不走授权、不进这张表）的设置键：enterprise.coachRec.keepOld（设 "1" 停用录音旧草稿清理，T-1150，lib/enterprise/recording/rec-housekeep.ts）
 export const 没界面的能力: readonly 能力key[] = Object.freeze([能力表.首页引导助手, 能力表.手机底栏, 能力表.冷项目新口径, 能力表.开票按金额, 能力表.财务确认, 能力表.原因填写, 能力表.删除申请, 能力表.分错业务线] as 能力key[]);
 
 /** 二阶段新功能（用 新功能开着() 判断、没签字不开）：轻量预设也写 false，开通新客户时不会被预设成开。和 E-771 那五项分开列，不动原件 */

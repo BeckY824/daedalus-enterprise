@@ -7,6 +7,7 @@
 import { dayjs } from "@/lib/utils";
 import { 币种名, 默认币种 } from "@/lib/currency";
 import { 回款已确认 } from "./proof-rules";
+import { 月日 } from "@/lib/settings-pack-words";
 
 export type 回款汇率字段 = {
   currency: string;
@@ -79,12 +80,7 @@ export function 没率话(n: number): string {
   return n > 0 ? `${n} 笔没有汇率，未计入折算` : "";
 }
 
-/** 2026-03-05 → 3 月 5 日（空 / 写法不对 → 空串） */
-export function 月日(day: string | null | undefined): string {
-  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return "";
-  const d = dayjs(day);
-  return d.isValid() ? `${d.month() + 1} 月 ${d.date()} 日` : "";
-}
+export { 月日 };
 
 /** 率的写法：最多 4 位小数，去掉多余的 0；很小的率（日元）多留几位 */
 export function 率字(rate: number): string {

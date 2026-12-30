@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { 读沟通录音入口, 贴纪要给界面, 通知录音不能填话 } from "@/lib/enterprise/follow-rec-entry";
+import { 包没装 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -11,6 +12,7 @@ const 回 = (体: object, 状态 = 200) => Response.json(体, { status: 状态, 
  * 切换视图时照样回话（写着为什么灰），所以不走 common.ts 的 先过；开关、权限、切换视图都在 follow-rec-entry.ts 里核
  */
 export async function GET(req: Request) {
+  if (包没装("教练")) return new Response(null, { status: 404 });
   const me = await getCurrentUser();
   if (!me) return 回({ error: "请先登录" }, 401);
   const q = new URL(req.url).searchParams, 号 = q.get("frec"), projectId = q.get("projectId");
@@ -20,6 +22,7 @@ export async function GET(req: Request) {
 
 /** 贴纪要整理：{ projectId, 文 }。只回文字，不写库 */
 export async function POST(req: Request) {
+  if (包没装("教练")) return new Response(null, { status: 404 });
   const me = await getCurrentUser();
   if (!me) return 回({ error: "请先登录" }, 401);
   const 体 = (await req.json().catch(() => null)) as Record<string, unknown> | null;

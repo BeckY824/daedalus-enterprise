@@ -10,7 +10,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { 识别发票, 认文件类型, type 识别依赖 } from "../src/lib/invoice-ocr/recognize";
+import { 识别发票, type 识别依赖 } from "../src/lib/invoice-ocr/recognize";
+import { 认文件类型 } from "../src/lib/file-ocr/file-type";
 import { 没读到大写话 } from "../src/lib/invoice-ocr/fields";
 
 const 格们 = ["发票号码", "开票日期", "金额", "币种"] as const;

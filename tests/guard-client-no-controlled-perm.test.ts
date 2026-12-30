@@ -170,7 +170,7 @@ describe("5 个客户端组件的受控判定都在服务端算好再传（读�
     expect(去注释(读("src/app/(app)/settings/TrashTab.tsx"))).not.toMatch(/(?<![\w\u4e00-\u9fa5])能真删\(/);
   });
   it("首页超上限标记：名单由 dashboard/page.tsx 服务端取，CapOverMark 只收数据", () => {
-    含("src/app/(app)/dashboard/page.tsx", /超上限们\s*=\s*企业版\(\)\s*\?\s*await 名下超上限的人\(user\)/);
+    含("src/app/(app)/dashboard/page.tsx", /超上限们\s*=\s*有规矩\("[^"]+"\)\s*\?\s*await 名下超上限的人\(user\)/);
     expect(去注释(读("src/app/(app)/dashboard/CapOverMark.tsx"))).not.toMatch(/能管公海\(/);
   });
 });

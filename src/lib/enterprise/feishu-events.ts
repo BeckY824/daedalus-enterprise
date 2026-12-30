@@ -12,7 +12,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { decryptSecret, getSetting } from "@/lib/settings";
 import { 新功能开着, 能力表 } from "@/lib/capability";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { multiTenant } from "@/lib/tenant/context";
 import { 连接键 } from "@/lib/enterprise-import/adapter";
 import { 读机器人配置 } from "./feishu-bot";
@@ -36,7 +36,7 @@ const 是对象 = (v: unknown): v is Record<string, unknown> =>
  * 多租户托管版不开放私有飞书事件回调。
  */
 export function 飞书入站能力开着(): boolean {
-  return 企业版() && !multiTenant();
+  return 有规矩("飞书") && !multiTenant();
 }
 
 /**

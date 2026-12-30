@@ -16,8 +16,7 @@ import { 传附件, 预备附件, type 备好的 } from "@/lib/attachment-upload
 import { 凭证不收说明, 按扩展认 } from "@/lib/project/proof-card";
 import { 类型转分类, 是基础类型, 要选回款, type 附件类型 } from "@/lib/project/attach-kind-rules";
 import { 在别处话, 查不了话, 重试前查, type 对比项, type 试过 } from "@/lib/project/attach-retry";
-import { 排进发票录入 } from "./invoice-handoff";
-import { 列凭证Action } from "./proof-actions";
+import { 列凭证, 排进发票录入 } from "@/packs/attach-upload";
 import { 不算提交 } from "@/lib/stale-submit";
 import { useHeldFiles } from "@/components/FormDraft";
 
@@ -27,7 +26,7 @@ type 行 = { key: number; file: File; 类型: 附件类型 | null; 回款: strin
 /** 回款凭证列表（server action）转成比对用的一项；读不了回 null（不当成「没有」） */
 async function 读凭证(paymentId: string): Promise<对比项[] | null> {
   try {
-    const x = await 不算提交(列凭证Action, { paymentId });
+    const x = await 不算提交(列凭证, { paymentId });
     return x.ok ? x.附件们.map((a) => ({ name: a.name, size: a.size, sha256: a.sha256 ?? null, 已退回: a.已退回 })) : null;
   } catch { return null; }
 }

@@ -1,6 +1,8 @@
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 不进统计, 并条件 } from "@/lib/project/system-created";
 import { 读批次, 批次参数, 批次下拉项, type 批次筛 } from "@/lib/project/import-batch";
+
+const prisma = 包库("看板");
 
 /**
  * 数据页「导入批次」下拉的候选（11-19）：库里有项目的那些批次号，新的在前（批次号带日期，按字串倒排）。

@@ -14,7 +14,7 @@ import { 分片 } from "@/lib/sql-chunk";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 客户分配叫法, 客户分配序号 } from "./dict";
 import { 归一分配落库 } from "./assign-five-db";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 const 空写成 = (v: string | null | undefined) => (v == null || String(v).trim() === "" ? "（空）" : String(v));
 export type 事由 = "领取" | "分配" | "撤销领取" | "撤销分配";
@@ -73,7 +73,7 @@ export async function 写项目公海捞取(
   db: Pick<Prisma.TransactionClient, "project" | "auditLog" | "user" | "entDictItem">, 项目ids: string[], 操作人: string, 事由: 事由,
   原值?: Record<string, string | null>, // 调用方已在这笔里改过分配方式（「暂不分配」分出去）的，历史里记它原来的值
 ): Promise<string[]> {
-  if (!企业版() || !项目ids.length) return [];
+  if (!有规矩("公海") || !项目ids.length) return [];
   const 叫法 = await 客户分配叫法(客户分配序号.公海捞取, db);
   if (!叫法) return [];
   const 名 = (await db.user.findUnique({ where: { id: 操作人 }, select: { name: true } }))?.name ?? 操作人;
@@ -98,7 +98,7 @@ export async function 写项目公海捞取(
 export async function 还项目公海捞取(
   db: Pick<Prisma.TransactionClient, "project" | "auditLog" | "user" | "entDictItem">, 项目id: string, 领取时刻: Date, 操作人: string, 事由: 事由,
 ): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("公海")) return false;
   const 史 = await db.auditLog.findFirst({
     where: { entity: "Project", entityId: 项目id, action: 公海捞取历史动作 },
     orderBy: [{ at: "desc" }, { id: "desc" }], select: { at: true, detail: true },

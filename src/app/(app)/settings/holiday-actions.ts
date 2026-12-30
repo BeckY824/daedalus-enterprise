@@ -12,7 +12,7 @@ import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { getSetting } from "@/lib/settings";
 import { 合着存设置 } from "@/lib/settings-merge-save";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 公司自定日实体, 公司自定日key, 公司自定日上限, 规整公司自定日, 设公司自定日, 缺节假日表的年, type 公司自定日 } from "@/lib/enterprise/cn-workday";
@@ -31,7 +31,7 @@ export type 公司自定日现状 = {
 
 export async function 读公司自定日(): Promise<公司自定日现状 | 拒> {
   const me = await requireUser();
-  if (!企业版()) return { ok: false, error: "公司自定放假日是企业版的设置" };
+  if (!有规矩("线索分配")) return { ok: false, error: "公司自定放假日是企业版的设置" };
   const org = await 权限组织();
   const 列表 = 规整公司自定日(await getSetting<unknown>(公司自定日key));
   // 这张卡谁都能看，改动是系统管理员记的：放开查，只拿谁、几点、那一句
@@ -46,7 +46,7 @@ const 话 = (x: 公司自定日) => `${x.日}${x.类型}${x.说明 ? `（${x.说
 /** 存整份（界面里增删改后交整张表，带上打开时看到的那份：别人刚录、刚删的不盖掉，T-1594）；没变化不留痕 */
 export async function 存公司自定日(交来: unknown, 看到的?: unknown): Promise<{ ok: true; 变了: boolean } | 拒> {
   const me = await requireUser();
-  if (!企业版()) return { ok: false, error: "公司自定放假日是企业版的设置" };
+  if (!有规矩("线索分配")) return { ok: false, error: "公司自定放假日是企业版的设置" };
   const org = await 权限组织();
   if (!能改后台设置(me, org)) return { ok: false, error: "只有系统管理员能改公司自定的放假日、补班日" };
   if (!Array.isArray(交来)) return { ok: false, error: "格式不对，刷新再试" };

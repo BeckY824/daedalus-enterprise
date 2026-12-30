@@ -23,10 +23,7 @@ import ListColsCard from "./seg/ListCols";
 import type { 列表默认列配置 } from "@/lib/enterprise/list-cols-table";
 import EditPermCard from "./seg/EditPerm";
 import TrashHelpersCard from "./seg/TrashHelpers";
-import InvoiceMarkersCard from "./seg/InvoiceMarkers";
-import FinancePeopleCard, { type 指定人卡数据 } from "./seg/FinancePeople";
-import FeeAlgoCard from "@/components/FeeAlgoCard";
-import type { 费用设置数据 } from "@/lib/project/fee-settings";
+import { 设置卡口, type 指定人卡数据, type 费用设置数据 } from "@/packs/settings-cards";
 import OrphanReviewerCard from "./seg/OrphanReviewer";
 import { useOrgShared } from "./seg/org-shared";
 
@@ -84,7 +81,7 @@ export type 组织架构 = {
   /** 自动分配（付费，T-0577）同上 */
   自动分配授权未含?: boolean;
   /** 财务板块：首款、结清没齐时拦还是只提醒（finance-board/settings.ts） */
-  财务两道拦?: import("@/lib/project/finance-board/settings").设置页拦法;
+  财务两道拦?: import("@/packs/settings-cards").设置页拦法;
   /** 库里开着、授权文件没含的全部功能开关（T-0810）：显示关并标「授权未含」 */
   授权未含们?: 粘贴开关键[];
   /** 「超时未跟进自动转」旁的「历史数据起算日期」和生效时刻（E-572） */
@@ -175,8 +172,8 @@ export default function OrgTab({ value, 段, 插槽, 明细 }: { value: 组织�
       {在("visibility") && <ListColsCard ctx={ctx} />}
       {在("editwho") && <EditPermCard ctx={ctx} />}
       {在("duties") && <TrashHelpersCard ctx={ctx} />}
-      {在("duties") && (value.财务指定人 ? <FinancePeopleCard ctx={ctx} 数据={value.财务指定人} /> : <InvoiceMarkersCard ctx={ctx} />)}
-      {在("commission") && value.费用设置 && <FeeAlgoCard 数据={value.费用设置} 能改={ctx.能改} />}
+      {在("duties") && (value.财务指定人 ? <设置卡口.FinancePeopleCard ctx={ctx} 数据={value.财务指定人} /> : <设置卡口.InvoiceMarkersCard ctx={ctx} />)}
+      {在("commission") && value.费用设置 && <设置卡口.FeeAlgoCard 数据={value.费用设置} 能改={ctx.能改} />}
       {在("lead") && <OrphanReviewerCard ctx={ctx} />}
     </div>
   );

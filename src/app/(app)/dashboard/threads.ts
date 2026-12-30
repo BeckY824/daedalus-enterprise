@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { 名字打码还原 } from "@/lib/name-phone";
 import { requireUser } from "@/lib/auth";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 带过确认卡 } from "@/lib/ai-steps";
 import { 认已建卡 } from "@/lib/enterprise/ai-card-reopen";
 import type { 历史消息 } from "@/lib/thread-history";
@@ -207,7 +207,7 @@ export async function 读对话(id: string): Promise<{ id: string; title: string
   if (!c) return null;
   const [标题行] = await 去掉标题里的ID([{ title: c.title }]);
   const 引用们 = await 引用按现在可见(c.messages.map((m) => 解析(m.refs)), { id: me.id, role: me.role });
-  const 标带卡 = 企业版();
+  const 标带卡 = 有规矩("首页和外壳");
   const 建了 = 标带卡 ? await 认已建卡(me.id, c.messages.map((m) => 解析(m.refs)), c.messages.map((m) => m.createdAt)) : [];
   const 打 = await 名字打码器(me.id);
   const 出 = 打.深({

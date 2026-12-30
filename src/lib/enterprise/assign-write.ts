@@ -12,7 +12,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 分段写 } from "@/lib/sql-chunk";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 分配方式五值名, 是客户分配项 } from "./dict";
 import { 五种分配方式, 是五值 } from "./assign-five";
 import { 还补的客户分配 } from "./customer-assign-way";
@@ -23,7 +23,7 @@ type 库 = Pick<Prisma.TransactionClient, "customer" | "project" | "entDictItem"
 type 写库 = Pick<Prisma.TransactionClient, "customer" | "project" | "entDictItem">;
 
 /** 本文件各入口共用的一处企业版判断（只有企业版有「分配方式」这一格；团队版 / 桌面端什么都不做） */
-const 分配格可用 = () => 企业版();
+const 分配格可用 = () => 有规矩("线索分配");
 
 const 空串 = (v: string | null) => v == null || v.trim() === "";
 

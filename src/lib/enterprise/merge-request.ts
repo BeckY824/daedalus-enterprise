@@ -24,7 +24,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 隐底价开着 } from "@/lib/project/settle-pick-switch";
-import { 无负责人占位邮箱 } from "@/lib/pool"; import { 企业版 } from "./switch";
+import { 无负责人占位邮箱 } from "@/lib/pool"; import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织, 直属上级of, 是系统管理员of, type 组织 } from "./org";
 import { 只读角色, 只看的人 } from "./permissions"; import { 岗位问题, type 线 } from "./lead-assign";
 import { 是项目线 } from "./assign-line"; import { 加天 } from "./tri-state";
@@ -322,7 +322,7 @@ export async function 发起合并申请(
   db: 库, 留下id: string, 并掉id: string, me: 合并人,
   opt: { 已核对?: boolean; 同一个人?: readonly 同一个人[]; 现在?: Date } = {},
 ): Promise<结果<发起完>> {
-  if (!企业版()) return { ok: false, error: "只有企业版能发合并申请" };
+  if (!有规矩("查重合并")) return { ok: false, error: "只有企业版能发合并申请" };
   const 现在 = opt.现在 ?? new Date();
   const org = await 权限组织();
   if (!org) return { ok: false, error: "只有企业版能发合并申请" };
@@ -486,7 +486,7 @@ export type 合并申请预览结果 = {
 export async function 合并申请预览(db: 库, 留下id: string, 并掉id: string, me: 合并人, 现在: Date = new Date()): Promise<合并申请预览结果> {
   const 正常: 重发限制 = { 状态: "正常", 话: "" };
   const 空 = (原因: string[], 限制: 重发限制 = 正常): 合并申请预览结果 => ({ 能发: false, 原因, 预览: null, 同意人: [], 等待工作日, 重发限制: 限制 });
-  if (!企业版()) return 空(["只有企业版能发合并申请"]);
+  if (!有规矩("查重合并")) return 空(["只有企业版能发合并申请"]);
   const org = await 权限组织();
   if (!org) return 空(["只有企业版能发合并申请"]);
   const 并掉看得到 = await 发起人看得到的并掉(db, 并掉id);
@@ -543,7 +543,7 @@ const 只读身份 = (me: 合并人, org: 组织 | null) => !!org && (只读角�
 export async function 处理合并申请(
   db: 库, requestId: string, me: 合并人, 结论: "同意" | "拒绝", opt: { 原因?: string; 已问过?: boolean; 现在?: Date } = {},
 ): Promise<结果<处理完>> {
-  if (!企业版()) return { ok: false, error: "只有企业版有合并申请" };
+  if (!有规矩("查重合并")) return { ok: false, error: "只有企业版有合并申请" };
   const 现在 = opt.现在 ?? new Date();
   const org = await 权限组织();
   if (!org) return { ok: false, error: "只有企业版有合并申请" };
@@ -730,7 +730,7 @@ async function 执行申请(db: 库, requestId: string, 我的行: string, me: �
 
 /** 发起人撤回申请（只在待同意时） */
 export async function 撤回合并申请(db: 库, requestId: string, me: 合并人, 现在: Date = new Date()): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "只有企业版有合并申请" };
+  if (!有规矩("查重合并")) return { ok: false, error: "只有企业版有合并申请" };
   if (只读身份(me, await 权限组织())) return { ok: false, error: "你现在是只读身份，不能撤回合并申请" };
   try {
     return await 看全部(() => db.$transaction(async (tx) => {
@@ -754,7 +754,7 @@ export async function 撤回合并申请(db: 库, requestId: string, me: 合并�
 
 /** 系统管理员作废一张待同意的申请（同意人停用、等不到人时收尾）：记「已失效」、写明谁作废的 */
 export async function 作废合并申请(db: 库, requestId: string, me: 合并人, 现在: Date = new Date()): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "只有企业版有合并申请" };
+  if (!有规矩("查重合并")) return { ok: false, error: "只有企业版有合并申请" };
   const org = await 权限组织();
   if (只读身份(me, org)) return { ok: false, error: "你现在是只读身份，不能作废合并申请" };
   if (!org || !是系统管理员of(org, me.id)) return { ok: false, error: "只有系统管理员能作废合并申请" };
@@ -785,7 +785,7 @@ export async function 钟上扫过期合并申请(现在: Date = new Date()): Pr
 
 /** 到期扫一遍：待同意、过了到期时刻的都记已失效（同意 / 拒绝那一刻也会当场判；每分钟的钟调 钟上扫过期合并申请） */
 export async function 扫过期合并申请(db: 库, 现在: Date = new Date()): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("查重合并")) return 0;
   const 们 = await db.entMergeRequest.findMany({ where: { status: 申请状态.待同意, expiresAt: { lte: 现在 } }, select: { id: true, fromId: true, intoId: true, byUserId: true, choices: true } });
   let n = 0;
   for (const r of 们) {
@@ -862,7 +862,7 @@ async function 申请通知(db: 库, requestId: string, 事: 申请事件, 谁: 
   // 联动：有人同意 = 他那条催办已读；整张结束 = 催办全部已读
   if (事 === "同意") await 合并办结(requestId, 谁?.id);
   else if (事 !== "收到") await 合并办结(requestId);
-  if (!企业版()) return;
+  if (!有规矩("查重合并")) return;
   try {
     const r = await 看全部(() => db.entMergeRequest.findUnique({ where: { id: requestId }, include: { approvers: { orderBy: { createdAt: "asc" } } } }));
     if (!r) return;
@@ -934,7 +934,7 @@ async function 申请通知(db: 库, requestId: string, 事: 申请事件, 谁: 
  * 从不抛：通知不能连累已经发出的申请
  */
 export async function 升级通知(db: 库, requestId: string, 发起人: 合并人): Promise<void> {
-  if (!企业版()) return;
+  if (!有规矩("查重合并")) return;
   try {
     const r = await 看全部(() => db.entMergeRequest.findUnique({ where: { id: requestId }, include: { approvers: { select: { userId: true } } } }));
     if (!r) return;

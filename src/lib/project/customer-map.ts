@@ -7,7 +7,7 @@
  * 库里有、地图上找不到的名字（手填的「欧洲」「迪拜自贸区」之类）不报错，只进榜单。
  */
 import { 认国家 } from "@/lib/customer-extra";
-import type { 分布条 } from "./review-extras";
+import type { 分布条 } from "../stat-types";
 
 /** 地图要素的最小形状：world-chn.json 每个 feature 的 properties */
 export type 地图要素 = { name: string; iso?: string };

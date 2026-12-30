@@ -27,7 +27,7 @@ import { 查完再写 } from "../check-then-write";
 import { 看已删 } from "../enterprise/soft-delete-core";
 import { 看全部, 系统写 } from "../team-scope";
 import { getSetting, setSetting } from "../settings";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织, 直属上级of, 全部下级, 实线下属, 虚线下属, 拆角色, type 组织 } from "@/lib/enterprise/org";
 import type { 业务角色 } from "@/lib/sync/dept-policy";
@@ -81,7 +81,7 @@ async function 系统管理员(me: 谁): Promise<boolean> {
 /** 能写 = 开着且不是只读的管理员；能管 = 系统管理员（系统管理员 函数） */
 export type 我的卡点权限 = { 开: boolean; 全部: boolean; 能写: boolean; 能管: boolean };
 export async function 卡点权限(me: 谁): Promise<我的卡点权限> {
-  if (!企业版()) return { 开: false, 全部: false, 能写: false, 能管: false };
+  if (!有规矩("跟进")) return { 开: false, 全部: false, 能写: false, 能管: false };
   const 角色们 = await 角色们of(me.id);
   const 权 = 卡点权限of(角色们, await 读卡点角色开关());
   // 管理员设了业务线（11-02）：不算「全部」，下面按这条线算
@@ -91,14 +91,14 @@ export async function 卡点权限(me: 谁): Promise<我的卡点权限> {
 }
 /** 只问能不能写卡点（开着、不是只读角色、没设只看某人，同 卡点权限 的 能写）：首页 AI 决定要不要把原因字典写进系统提示用 */
 export async function 能写卡点(userId: string): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("跟进")) return false;
   const 角色们 = await 角色们of(userId);
   return 卡点权限of(角色们, await 读卡点角色开关()).开 && !卡点只读(角色们) && !只看的人(await 读组织(), userId);
 }
 
 /** 改卡点默认（默认类型 / 影响）：系统管理员 */
 export async function 存卡点默认(me: 谁, patch: unknown): Promise<结果 & { 默认?: 卡点默认 }> {
-  if (!企业版()) return 没开;
+  if (!有规矩("跟进")) return 没开;
   if (!(await 系统管理员(me))) return 只总管;
   const 新 = 合上卡点默认(await 读卡点默认(), patch);
   if ("error" in 新) return { ok: false, error: 新.error };
@@ -108,7 +108,7 @@ export async function 存卡点默认(me: 谁, patch: unknown): Promise<结果 &
 
 /** 按业务角色的两个开关：启用 / 停用、只看自己 / 可看全部。系统管理员 */
 export async function 存卡点角色开关(me: 谁, patch: unknown): Promise<结果 & { 开关?: 卡点角色开关 }> {
-  if (!企业版()) return 没开;
+  if (!有规矩("跟进")) return 没开;
   if (!(await 系统管理员(me))) return 只总管;
   const 新 = 合上卡点角色开关(await 读卡点角色开关(), patch);
   if ("error" in 新) return { ok: false, error: 新.error };
@@ -120,7 +120,7 @@ export async function 存卡点角色开关(me: 谁, patch: unknown): Promise<�
 
 /** 11 个种子：第一次用到字典时补上（迁移不许 INSERT）；补过记一笔，管理员删掉没用过的种子之后不再长回来 */
 export async function 备好原因(): Promise<void> {
-  if (!企业版()) return;
+  if (!有规矩("跟进")) return;
   if (await getSetting<boolean>(原因种子键)) return;
   // 切换视图（只读预览）：不补种子（原因字典 在内存里给），否则这次写被拦、客户页整页报错
   if (await 视图中跳过()) return;
@@ -137,7 +137,7 @@ export async function 备好原因(): Promise<void> {
 export type 原因行 = { id: string; name: string; status: 原因状态; sort: number; 用了: number; 并入: string | null };
 /** 字典全表（设置页、看板筛选用）：带每个原因挂了几条卡点 */
 export async function 原因字典(): Promise<原因行[]> {
-  if (!企业版()) return [];
+  if (!有规矩("跟进")) return [];
   await 备好原因();
   return 看全部(async () => {
     const 们 = await prisma.entBlockerReason.findMany({ orderBy: [{ sort: "asc" }, { createdAt: "asc" }], include: { _count: { select: { links: true } } } });
@@ -159,14 +159,14 @@ export async function 可选原因们(): Promise<string[]> {
 
 /** 只读、轻量的启用原因名（首页 AI 系统提示每问一次都要用）：不补种子、不数引用。还没补过种子（谁都没打开过卡点）就给种子名单——第一次发卡点时 备好原因 补上的就是这些 */
 export async function 启用原因名们(): Promise<string[]> {
-  if (!企业版()) return [];
+  if (!有规矩("跟进")) return [];
   const 们 = await 看全部(() => prisma.entBlockerReason.findMany({ where: { status: "启用" }, select: { name: true }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] }));
   if (!们.length && !(await getSetting<boolean>(原因种子键))) return [...原因种子们];
   return 们.map((r) => r.name);
 }
 
 async function 管字典<T>(me: 谁, fn: (tx: Prisma.TransactionClient) => Promise<T | 错>): Promise<T | 错> {
-  if (!企业版()) return 没开;
+  if (!有规矩("跟进")) return 没开;
   if (!(await 系统管理员(me))) return 只总管;
   await 备好原因();
   return 查完再写((tx) => 看全部(() => fn(tx)));
@@ -279,7 +279,7 @@ const 卡点带 = {
 } satisfies Prisma.EntBlockerInclude;
 type 带全的卡点 = Prisma.EntBlockerGetPayload<{ include: typeof 卡点带 }>;
 
-const 组织of = async (): Promise<组织 | null> => (企业版() ? 读组织() : null);
+const 组织of = async (): Promise<组织 | null> => (有规矩("跟进") ? 读组织() : null);
 
 /** 单条判断用：项目在公海、且历史负责人要回避（C-01）时把历史负责人一起带上 */
 async function 相关人(tx: Prisma.TransactionClient, b: 带全的卡点) {
@@ -373,7 +373,7 @@ const 不能发话 = "只有项目负责人或系统管理员能新建卡点（�
  * 判断和 发布卡点 是同一套（能发、认原因），发布卡点 在事务里还会再查一遍
  */
 export async function 发卡点预检(me: 谁, projectId: string, 原因名们: readonly string[]): Promise<string | null> {
-  if (!企业版()) return 没开.error;
+  if (!有规矩("跟进")) return 没开.error;
   const [权, org] = await Promise.all([卡点权限(me), 组织of()]);
   if (!权.开) return 没权.error;
   if (!权.能写) return 只读of(org, me).error;
@@ -400,7 +400,7 @@ export async function 发卡点预检(me: 谁, projectId: string, 原因名们: 
 export async function 发布卡点(
   me: 谁, followUpId: string, input: 发布输入, now: Date = new Date(),
 ): Promise<结果 & { id?: string; code?: string; projectId?: string }> {
-  if (!企业版()) return 没开;
+  if (!有规矩("跟进")) return 没开;
   const [默认, 权, org] = await Promise.all([读卡点默认(), 卡点权限(me), 组织of()]);
   if (!权.开) return 没权;
   if (!权.能写) return 只读of(org, me);
@@ -435,7 +435,7 @@ export async function 发布卡点(
 
 /** 认领：看得到就能认领（待接受、处理中都行），一人一行；已解决锁定后不能再加人 */
 export async function 认领卡点(me: 谁, blockerId: string): Promise<卡点结果> {
-  if (!企业版()) return 没开;
+  if (!有规矩("跟进")) return 没开;
   const [权, org] = await Promise.all([卡点权限(me), 组织of()]);
   if (!权.开) return 没权;
   if (!权.能写) return 只读of(org, me);
@@ -459,7 +459,7 @@ export async function 认领卡点(me: 谁, blockerId: string): Promise<卡点�
 export async function 完成卡点(
   me: 谁, blockerId: string, input: { note?: unknown; solution?: unknown; result?: unknown }, now: Date = new Date(),
 ): Promise<卡点结果> {
-  if (!企业版()) return 没开;
+  if (!有规矩("跟进")) return 没开;
   const [权, org] = await Promise.all([卡点权限(me), 组织of()]);
   if (!权.开) return 没权;
   if (!权.能写) return 只读of(org, me);
@@ -496,7 +496,7 @@ export async function 完成卡点(
 
 /** 删卡点：只有总管理（director）；连流转、认领行、原因挂接一起删（级联），删了不进回收站 */
 export async function 删卡点(me: 谁, blockerId: string): Promise<卡点结果> {
-  if (!企业版()) return 没开;
+  if (!有规矩("跟进")) return 没开;
   const 权 = await 卡点权限(me);
   if (!权.能管) return { ok: false as const, error: "只有系统管理员能删卡点" };
   return 查完再写((tx) => 看已删(() => 看全部(async () => {
@@ -545,7 +545,7 @@ export const 离职交接理由 = "成员停用，离职交接";
 export const 离职转上级理由 = "成员停用，没有交接人，转给直属上级";
 export const 离职去掉理由 = "成员停用，没有交接人也没有直属上级，认领行去掉";
 export async function 交接卡点(tx: Prisma.TransactionClient, 走的人: string, 接手人: string | null, 操作人: string, 进公海项目: readonly string[]): Promise<number> {
-  if (!企业版() || !走的人) return 0;
+  if (!有规矩("跟进") || !走的人) return 0;
   return 看全部(async () => {
     let 数 = 0;
     const 有交接人 = { project: { ...项目不在公海 } } satisfies Prisma.EntBlockerWhereInput;
@@ -581,7 +581,7 @@ export const 移出组员接手理由 = "移出项目组，认领行转给项目
 export async function 卡点随项目换人(
   tx: Prisma.TransactionClient, projectId: string, 原负责人: string, 新负责人: string, 操作人: string = 新负责人, 理由: string = 公海领走接手理由,
 ): Promise<number> {
-  if (!企业版() || !原负责人 || !新负责人) return 0;
+  if (!有规矩("跟进") || !原负责人 || !新负责人) return 0;
   return 看全部(async () => { await 重复待办随项目换人(tx, projectId, 新负责人); return 挪认领(tx, { projectId }, 原负责人, 新负责人, 操作人, "takeover", 理由); });
 }
 
@@ -686,7 +686,7 @@ async function 成视图(me: 谁, 们: 带全的卡点[], 权: 我的卡点权�
 
 /** 我看得到的卡点（再并上调用方的条件）：没开 = 空；全部 = 不限；只看自己 = 自己的条件 */
 async function 看得到的(me: 谁, where: Prisma.EntBlockerWhereInput): Promise<卡点视图[]> {
-  if (!企业版()) return [];
+  if (!有规矩("跟进")) return [];
   const [权, org] = await Promise.all([卡点权限(me), 组织of()]);
   if (!权.开) return [];
   const 范围 = 权.全部 ? {} : await 自己的条件(me.id, org);
@@ -706,7 +706,7 @@ export async function 项目的卡点(me: 谁, projectId: string): Promise<卡�
  * 一次要判好几个项目的（AI 加卡点的候选）用它，别每个都调 能发卡点 重复查库
  */
 export async function 发卡点判断(me: 谁): Promise<((p: 能发要的) => boolean) | null> {
-  if (!企业版()) return null;
+  if (!有规矩("跟进")) return null;
   const [权, org] = await Promise.all([卡点权限(me), 组织of()]);
   if (!权.开) return null;
   return (p) => 能发(me, p, 权, org);
@@ -745,7 +745,7 @@ export function 看板条件(f: 看板筛选, 我: string): Prisma.EntBlockerWhe
 
 /** 复盘「数据」页签的未解决卡点数、卡点分布用：同卡点看板那一圈（角色开关，不跟人员选择走）；卡点没开 = null */
 export async function 卡点看板范围(me: 谁): Promise<Prisma.EntBlockerWhereInput | null> {
-  if (!企业版()) return null;
+  if (!有规矩("跟进")) return null;
   const [权, org] = await Promise.all([卡点权限(me), 组织of()]);
   if (!权.开) return null;
   return 权.全部 ? 全部看板范围(me.id) : 自己的条件(me.id, org);
@@ -754,7 +754,7 @@ export async function 卡点看板范围(me: 谁): Promise<Prisma.EntBlockerWher
 export async function 卡点看板(me: 谁, f: 看板筛选 = {}): Promise<卡点看板数> {
   const 空栏 = { 待接受: [], 处理中: [], 已解决: [] } as Record<卡点状态, 卡点视图[]>;
   const 空 = { 开: false, 全部: false, 栏: 空栏, 已解决共: 0, 统计: { 未解决: 0, 已解决: 0, 按影响: [], 按原因: [] }, 项目们: [], 原因们: [] };
-  if (!企业版()) return 空;
+  if (!有规矩("跟进")) return 空;
   const [权, org] = await Promise.all([卡点权限(me), 组织of()]);
   if (!权.开) return 空;
   await 备好原因();
@@ -802,7 +802,7 @@ export async function 卡点看板(me: 谁, f: 看板筛选 = {}): Promise<卡�
 
 /** 项目详情里每条沟通的编号和下一步时间（不是企业版给空的） */
 export async function 沟通编号们(followUpIds: string[]): Promise<Map<string, { code: string; nextAt: Date | null }>> {
-  if (!企业版() || !followUpIds.length) return new Map();
+  if (!有规矩("跟进") || !followUpIds.length) return new Map();
   const 们 = await prisma.entFollowUpMeta.findMany({ where: { followUpId: { in: followUpIds } }, select: { followUpId: true, code: true, nextAt: true } });
   return new Map(们.map((m) => [m.followUpId, { code: m.code, nextAt: m.nextAt }]));
 }

@@ -8,7 +8,7 @@ import { maskPhone } from "@/lib/utils";
 import { 公海名打码, 公海打码号 } from "@/lib/pool-phone-mask";
 import { 名字号打码, 名字里逐个号码, 名字号规整, 原号段 } from "@/lib/name-phone";
 import { 全进程上下文 } from "@/lib/process-als";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 分段查 } from "../sql-chunk";
 
 /** 装名字的列；关系键 → 它指向哪张表（嵌套写一起过） */
@@ -151,7 +151,7 @@ export async function 认回打码名(读: 名字读, 客户id: string, 自己�
  * 新客户库里还没有可认的名字；联系人名能照同一行的客户名认。行号由预检、结果页带着
  */
 export function 导入打码名话(值: { name?: string; contactName?: string }, 方案: { 映射: readonly (string | null | undefined)[]; 表头: readonly string[] }): string | undefined {
-  if (!企业版()) return;
+  if (!有规矩("回收站")) return;
   for (const [字段, 同行] of [["name", []], ["contactName", [值.name ?? ""]]] as const) {
     const v = 值[字段];
     if (!有打码样子(v)) continue;
@@ -239,7 +239,7 @@ export function 照原样搬<T>(fn: () => Promise<T>): Promise<T> {
 
 /** 限定层每一笔写的入口：只有带打码样子时才查库；成批事务（数组式）里没法另查，直接按认不出办 */
 export async function 打码名把关<T>(db: unknown, 在事务里: boolean, 看全部: <R>(f: () => Promise<R>) => Promise<R>, model: string, operation: string, args: T): Promise<T> {
-  if (!企业版() || 照原样.getStore() || !写里有打码名(model, operation, args)) return args;
+  if (!有规矩("回收站") || 照原样.getStore() || !写里有打码名(model, operation, args)) return args;
   const 读 = 当前事务.getStore() ?? (在事务里 ? ({} as 名字读) : (db as 名字读));
   return 看全部(() => 名字写前把关(读, model, operation, args));
 }

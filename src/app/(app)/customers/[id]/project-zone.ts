@@ -11,7 +11,7 @@ import { 在推项目条件 } from "@/lib/project/active";
 import { 仅记录用的 } from "@/lib/project/system-created";
 import { 创建人只读看带豁免, 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 读市场身份, 读市场并入项目, 读本人并入项目, 等我复核的, 读市场停用建 } from "@/lib/enterprise/market-view-db";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
@@ -269,7 +269,7 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   // 后售培育（P-界面-63）：页签上的节点字同列表，一次判完这位客户的几个页签（后售项目们；没有停在潜客培育的不查库）
   // 我写入的补画像、项目已转走 / 进公海：写入人进不了项目页，在客户详情项目区给一条只读回执（企业版；出错当没有）
   const [转走回执, 后售们] = await Promise.all([
-    企业版() && !选项?.不取回执 ? 取转走回执(me, customerId, new Set(可看.map((p) => p.id))).catch(() => []) : Promise.resolve([]),
+    有规矩("项目") && !选项?.不取回执 ? 取转走回执(me, customerId, new Set(可看.map((p) => p.id))).catch(() => []) : Promise.resolve([]),
     后售项目们(页签们.map((p) => ({ ...p, customerId }))),
   ]);
   // 创建人只读（E-602）：页签空着才查，别的人只多一次判断都不进库；受限客户详情（不数锁）不给

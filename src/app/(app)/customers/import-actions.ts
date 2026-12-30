@@ -34,7 +34,7 @@ import { 导入挡话 } from "@/lib/enterprise/import-perm";
 import { 只看某人话 } from "@/lib/enterprise/permissions";
 import { 可撤批数, 太早撤销话, type 批次 } from "./import-batch";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 可选渠道条件, 能落的主渠道入口, 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是历史渠道 } from "@/lib/enterprise/channel-main-core";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core"; import { 停用渠道名, 短号账, 停用与短号, type 停用与短号预览 } from "@/lib/import/stopped-channel";
@@ -177,16 +177,16 @@ export async function 暂存导入表(号: string, 块: 一块, 头?: { 表头: 
 async function 排好(方案: 导入方案, 查重: 导入查重索引 | null = null) {
   const b = await getBusiness();
   // 企业版（11-19）：「联系人 / 姓名」列落主要联系人、只认明确的单位名称进全称（P-抬头-13），和抽屉同一份字段表
-  const 表 = 字段表(b, 企业版());
+  const 表 = 字段表(b, 有规矩("导入"));
   // 来源渠道当场对库里的名单：对不上的预览里就标出来、原文并进备注，和落库是同一个结果
   const 用到渠道 = 方案.映射.includes("channelName");
   const 库里渠道 = 用到渠道 ? await prisma.channel.findMany({ select: { name: true, active: true, main: { select: { category: true, active: true } } } }) : [];
   // 企业版里只有主渠道（没有子渠道）的也认：按主渠道名对，落库时在它下面建子渠道名留空的那条渠道（落库准备）
-  const 认得的渠道 = 用到渠道 ? new Set([...库里渠道.map((c) => c.name), ...(企业版() ? (await 能落的主渠道入口()).keys() : [])]) : undefined;
+  const 认得的渠道 = 用到渠道 ? new Set([...库里渠道.map((c) => c.name), ...(有规矩("导入") ? (await 能落的主渠道入口()).keys() : [])]) : undefined;
   // 历史渠道（P-渠道-06）只承载历史客户：新导入的不落到上面，预览里说清（企业版才有主渠道分类）
-  const 历史渠道 = 用到渠道 && 企业版() ? new Set(库里渠道.filter((c) => 是历史渠道(c.main?.category)).map((c) => c.name)) : undefined;
+  const 历史渠道 = 用到渠道 && 有规矩("导入") ? new Set(库里渠道.filter((c) => 是历史渠道(c.main?.category)).map((c) => c.name)) : undefined;
   // 企业版客户名称选填（11-19）：没有名称的行照导、落空串（同新建客户、企业导入）
-  const rows = 摊开({ ...方案, 字段表: 表, 认得的渠道, 历史渠道, 停用渠道: 用到渠道 ? await 停用渠道名(库里渠道) : undefined, 名称选填: 企业版() });
+  const rows = 摊开({ ...方案, 字段表: 表, 认得的渠道, 历史渠道, 停用渠道: 用到渠道 ? await 停用渠道名(库里渠道) : undefined, 名称选填: 有规矩("导入") });
   for (const r of rows) r.打码名 = 导入打码名话(r.值, 方案); // T-1099
   if (查重) {
     for (const r of rows) {
@@ -234,7 +234,7 @@ async function 导入匹配(行: ReturnType<typeof 摊开>, 查重: 导入查重
     企业版回收站（P-删-08 续，11-05）：上面那几句裸 SQL 查出来的 id 本来就含删了的，Prisma 扩展把它们滤掉了；
     同一个条件再在回收站里查一次（一片一次，不逐行查），认人规则和在用的一样。在用的认到了照旧按在用的走
   */
-  const 删了的 = 企业版()
+  const 删了的 = 有规矩("导入")
     ? await 看已删(() => 看全部(async () => prisma.customer.findMany({ where: { AND: [同号的, { deletedAt: { not: null } }] }, select: { id: true, phone: true, createdAt: true } })))
     : [];
   const 回收站 = 删了的.length
@@ -249,7 +249,7 @@ async function 导入匹配(行: ReturnType<typeof 摊开>, 查重: 导入查重
     改比回收站号键（dedup.ts 读回收站号键：删了的客户身上的号连联系人、子表、没挪走的客户电话格，加在用客户名下删了的联系人的号），
     和迁移导入试跑同一份。号还在在用客户（联系人）上的按在用的算，不算回收站
   */
-  const 回收站号 = 企业版() ? await 读回收站号键() : null;
+  const 回收站号 = 有规矩("导入") ? await 读回收站号键() : null;
   /** 在用的认不到的这一行，号码在不在回收站里 */
   const 在回收站 = (r: { 值: { phone?: string; email?: string; wechat?: string; alibabaId?: string }; 同格号?: string[]; 撞已有?: string }): boolean => {
     const { phone } = r.值; if (!r.撞已有 && r.同格号?.some((v) => 只在回收站(v, 回收站号, 查重?.归档号))) return true;
@@ -310,7 +310,7 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
   if (挡导入) return { ok: false, error: 挡导入 };
   const 方案 = 补全(原方案, me.id);
   if (!方案) return 暂存过期;
-  const 查重 = 企业版() ? await 读导入查重索引() : null;
+  const 查重 = 有规矩("导入") ? await 读导入查重索引() : null;
   const { 行, 合掉几行 } = await 排好(方案, 查重);
   if (行.length > 落库上限) return { ok: false, error: `一次最多导 ${落库上限} 行，这份表有 ${行.length} 行` };
 
@@ -440,7 +440,7 @@ async function 落库准备(行: 排好的行, me: Awaited<ReturnType<typeof req
     (await prisma.channel.findMany({ where: { name: { in: 渠道名单 }, ...可选渠道条件 }, select: { id: true, name: true } })).map((c) => [c.name, c.id]),
   );
   // 表里写的是只有主渠道（没有子渠道）的主渠道名：这时才落成渠道（同一个主渠道只建一条）；落不成的照对不上留空
-  if (企业版() && 渠道名单.some((n) => !渠道.has(n))) {
+  if (有规矩("导入") && 渠道名单.some((n) => !渠道.has(n))) {
     for (const [名, 占位] of await 能落的主渠道入口()) {
       if (!渠道名单.includes(名) || 渠道.has(名)) continue;
       const 落 = await 落到渠道(占位, me);
@@ -521,7 +521,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
       企业版：认人认到已有客户，整条跳过——不导、不改已有客户，不补空，也不再给它的项目记「同号只记备注」
       （M-导入-29 取代原来的「同号补空」和同号备注；老批次里的 同号备注行 撤销时照旧退）
     */
-    if (旧 && 企业版()) {
+    if (旧 && 有规矩("导入")) {
       跳过++;
       记撞(r.行号, 认到的说法(r, 1));
       continue;
@@ -571,7 +571,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
           企业版客户没有电话（E-260）：号都在联系人上，按联系人号码全公司查（contact-dedupe.ts 全公司查号），不比客户电话格。
           接着导时撞到的是这一批自己前几趟建的那位（断在半路、游标没往前走）：算写过了，不再记一次跳过
         */
-        const 号 = phone && 企业版() ? 验号码("手机号", phone) : null;
+        const 号 = phone && 有规矩("导入") ? 验号码("手机号", phone) : null;
         const 撞的 = 号 ? await 看全部(async () => 全公司查号(tx, "手机号", 号.ok ? 号.值 : phone, 号.ok ? 号.键 : "")) : [];
         if (撞的.length && 续接 && (await tx.importRow.findFirst({ where: { batchId: 现场.batchId, kind: "create", customerId: { in: 撞的 } }, select: { id: true } }))) return "写过" as const;
         // 企业版不到 10 位的号不比（M-导入-29），短号不拦
@@ -581,7 +581,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
             // 只有空白 / 零宽字符的当没填（和 saveCustomer 同一条 hasVisibleText）
             name: hasVisibleText(r.值.name) ? r.值.name.trim() : "",
             // 企业版客户没有电话（E-260）：存空串，号落到下面建的主联系人
-            phone: 企业版() ? "" : phone,
+            phone: 有规矩("导入") ? "" : phone,
             school: r.值.school ?? null,
             grade: r.值.grade ?? null,
             major: r.值.major ?? null,
@@ -594,7 +594,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
             referrerCustomerId: null,
             ...attribution,
             // 企业版客户业务线必填（M-必填-13）：Excel 表里没有这一格，新建的记「暂不分配」（同归档导入没选线时）。只管新建，补空 / 更新不碰业务线
-            ...(企业版() ? { bizLine: "暂不分配" } : {}),
+            ...(有规矩("导入") ? { bizLine: "暂不分配" } : {}),
           }),
         });
         await 写外贸档案(tx, c.id, Object.fromEntries(外贸导入字段.filter((k) => r.值[k]).map((k) => [k, r.值[k]!])), false);
@@ -605,7 +605,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
         const 有名 = hasVisibleText(r.值.contactName);
         // E-698：联系人名里夹带的渠道词（「张三/微信」）去掉，原文并进这位联系人的备注
         const 清名 = 有名 ? 去联系人名渠道词(r.值.contactName!.trim()) : null;
-        const 联系人 = 企业版() && (有名 || phone)
+        const 联系人 = 有规矩("导入") && (有名 || phone)
           ? await tx.contact.create({
               data: 有名
                 ? { name: (清名?.名 ?? r.值.contactName!.trim()) as string, ...(清名?.原文 ? { remark: 原名备注(清名.原文) } : {}), phone: phone || null, email: email || null, wechat: wechat || null, isPrimary: true, customerId: c.id, createdById: 现场.操作人 }
@@ -672,7 +672,7 @@ export async function 执行导入(原方案: 导入方案, fileName: string): P
   if (挡导入) return { ok: false, error: 挡导入 };
   const 方案 = 补全(原方案, me.id);
   if (!方案) return 暂存过期;
-  const 查重 = 企业版() ? await 读导入查重索引() : null;
+  const 查重 = 有规矩("导入") ? await 读导入查重索引() : null;
   const { b, 行 } = await 排好(方案, 查重);
   if (行.length > 落库上限) return { ok: false, error: `一次最多导 ${落库上限} 行，这份表有 ${行.length} 行` };
 
@@ -716,7 +716,7 @@ export async function 分段导入(原方案: 导入方案, fileName: string, �
   const 方案 = 补全(原方案, me.id);
   if (!方案) return 暂存过期;
   // 企业版查重索引每趟读一次；这一批前几趟自己建的不算「已有」（它们由认人表 / 本批写过认出来）。批次归属下面再核，这里只读
-  const 查重 = 企业版()
+  const 查重 = 有规矩("导入")
     ? await 读导入查重索引(
         new Set(续.batchId ? (await prisma.importRow.findMany({ where: { batchId: 续.batchId, kind: "create" }, select: { customerId: true } })).map((x) => x.customerId) : []),
       )
@@ -774,7 +774,7 @@ export async function 分段导入(原方案: 导入方案, fileName: string, �
  * null = 不限（个人版、团队版照旧：桌面端本机只有自己，团队版同步过来的批次也照旧都列）
  */
 async function 批次范围(me: { id: string; role: string }): Promise<{ 看: string[]; 撤: string[] } | null> {
-  if (!企业版()) return null;
+  if (!有规矩("导入")) return null;
   const { 读组织 } = await import("@/lib/enterprise/org");
   const { 组织范围of } = await import("@/lib/enterprise/visibility");
   const 范围 = 组织范围of(await 读组织(), me.role, me.id);

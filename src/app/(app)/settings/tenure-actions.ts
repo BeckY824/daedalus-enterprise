@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { beijingDay } from "@/lib/business-clock";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 改入职日, 入职日错 } from "@/lib/enterprise/tenure-db";
@@ -26,7 +26,7 @@ export async function 就用恢复那天Action(id: string) {
 
 async function 改(id: string, 取日: () => Promise<string | null | undefined>) {
   const me = await requireUser();
-  if (!企业版() || !能改后台设置(me, await 权限组织())) throw new Error("FORBIDDEN");
+  if (!有规矩("权限") || !能改后台设置(me, await 权限组织())) throw new Error("FORBIDDEN");
   const u = typeof id === "string" && id ? await prisma.user.findUnique({ where: { id }, select: { name: true, active: true } }) : null;
   if (!u) return { ok: false as const, error: "这个成员已不存在，请刷新重试" };
   if (!u.active) return { ok: false as const, error: "已停用的成员先恢复，恢复时填入职日期" };

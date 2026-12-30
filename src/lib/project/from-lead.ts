@@ -23,7 +23,7 @@ import { 新项目起点 } from "./first-node-db";
 import { 项目名上限, type 规整好的沟通 } from "./wizard";
 import { 新项目默认值 } from "./proj-fields";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 
@@ -46,7 +46,7 @@ export async function 线索建项目(
       ownerId: a.ownerId, creatorId: a.creatorId, amount: 0, currency: 默认币种,
       phase: 落.phase, node: 落.node, nextStepAt: a.跟进?.nextStepAt ?? null, nextStepText: a.跟进?.nextStepText ?? null, sourceLeadId: a.leadId,
       // 项目来源不写：线索没有渠道，渠道统计回落客户来源
-      ...新项目默认值(企业版(), { 分配方式: a.分配方式, 项目来源: null }),
+      ...新项目默认值(有规矩("线索分配"), { 分配方式: a.分配方式, 项目来源: null }),
     },
   });
   await tx.projectNodeLog.create({ data: { projectId: 项目.id, userId: a.记录人Id ?? a.creatorId, toPhase: 落.phase, toNode: 落.node } });

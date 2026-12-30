@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 北京今天零点 } from "@/lib/roster-week";
 import { calendarDay } from "@/lib/schedule-date";
@@ -9,6 +9,8 @@ import { 项目链接们 } from "./customer-detail-direct";
 import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import type { 项目下一步 } from "@/app/(app)/follow-ups/plans/PlansView";
+
+const prisma = 包库("看板");
 
 /**
  * 复盘页「任务」页签的「项目下一步逾期」（T-0562 联动-C，F-085 延伸；只在按项目数的复盘页里调用，那一段本身就是企业版）：范围里的人（看板的人 的 谁，同这页的计划 / 待办）

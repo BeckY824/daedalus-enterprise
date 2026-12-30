@@ -1,10 +1,8 @@
 /** 操作日志、必填拦截记录按范围取最近 200 条（范围见 log-scope.ts；只读，没有导出） */
 import { prisma } from "@/lib/prisma";
 import type { 日志范围 } from "./log-scope";
-import { 费用值动作, 读可见费用日志页带扫到 } from "@/lib/project/fee-values";
-import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
-import { 一律看得到底价 } from "@/lib/project/commission-db";
-import { 提成公式动作 } from "@/lib/project/settle-words";
+import { 项目口 } from "@/packs/project-steps";
+import { 提成公式动作, 费用值动作 } from "@/lib/project/settle-words";
 import { 权限组织 } from "./org";
 import { 公海名打码, 在公海的客户们 } from "./phone-mask";
 import { 出公海那一行动作 } from "./pool-exit-row";
@@ -12,7 +10,7 @@ import type { 谁 } from "./permissions";
 
 /** 「改提成公式」的留痕带整份公式（T-0699）：从严，只给一律看得到底价的人（财务、系统管理员），不论隐藏开关开没开；没传看的人 = 不给 */
 async function 藏的动作(我?: 谁 | string): Promise<string[]> {
-  const 能看 = typeof 我 === "object" && 一律看得到底价({ ...我, role: 我.role ?? "" }, await 权限组织());
+  const 能看 = typeof 我 === "object" && 项目口.一律看得到底价({ ...我, role: 我.role ?? "" }, await 权限组织());
   return 能看 ? [] : [提成公式动作];
 }
 
@@ -28,7 +26,7 @@ export async function 读操作日志页(范围: 日志范围, 我?: 谁 | strin
   if (!范围) return { 行们: [], 更早: null };
   const 页 = await 读基(范围, 我);
   // 不该看底价的人，隐藏结算底价开着时底价数字换成「已隐藏」（T-0696）；看不到这单提成的人，提成金额一律换掉（T-0699）。没传看的人 = 从严，当谁都不是
-  return { ...页, 行们: await 遮日志底价(typeof 我 === "object" ? 我 : { id: 我 ?? "", role: "" }, await 权限组织(), 页.行们) };
+  return { ...页, 行们: await 项目口.遮日志底价(typeof 我 === "object" ? 我 : { id: 我 ?? "", role: "" }, await 权限组织(), 页.行们) };
 }
 
 async function 读基(范围: NonNullable<日志范围>, 我?: 谁 | string): Promise<{ 行们: Awaited<ReturnType<typeof prisma.auditLog.findMany>>; 更早: { at: string; id: string } | null }> {
@@ -42,7 +40,7 @@ async function 读基(范围: NonNullable<日志范围>, 我?: 谁 | string): Pr
     orderBy: { at: "desc" },
     take: 日志取数上限,
   });
-  const 费用页 = 范围.全部 || !谁对象 ? null : await 读可见费用日志页带扫到(谁对象, 范围.人们, 日志取数上限);
+  const 费用页 = 范围.全部 || !谁对象 ? null : await 项目口.读可见费用日志页带扫到(谁对象, 范围.人们, 日志取数上限);
   const 费用 = 费用页?.行们 ?? [];
   const 合 = 费用.length ? [...基, ...费用].sort((a, b) => b.at.getTime() - a.at.getTime() || (a.id < b.id ? 1 : -1)).slice(0, 日志取数上限) : 基;
   // 更早游标：被 200 条截掉（留下的比取到的少）= 合并后最后一行（后面被截的费用行都比它旧，不能漏）；

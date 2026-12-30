@@ -4,6 +4,7 @@ import { 限量读 } from "@/lib/enterprise/feishu-read-body";
 import { 回调密钥 } from "@/lib/enterprise/feishu-notice-card";
 import { 处理通知卡点击 } from "@/lib/enterprise/feishu-notice-click";
 import { 推送凭据 } from "@/lib/enterprise/feishu-push";
+import { 包没装 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -16,6 +17,7 @@ export const runtime = "nodejs";
 const 回应 = (body: Record<string, unknown>, status: number) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(req: NextRequest) {
+  if (包没装("飞书")) return new Response(null, { status: 404 });
   if (!飞书入站能力开着()) return 回应({ error: "此版本未开放" }, 404);
   const 密 = 回调密钥();
   const appId = 密 ? (await 推送凭据())?.appId : null;

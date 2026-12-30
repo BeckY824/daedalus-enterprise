@@ -261,6 +261,11 @@ function 列缺口() {
 }
 
 const 参数 = process.argv.slice(2);
+// 不认识的参数（含 --help）只打印用法就退：不带参数那一路会重录矩阵、删建 test.db，打错字不能走到那里（T-0874）
+if (参数.some((a) => a !== "--check" && a !== "--gaps")) {
+  console.error("用法：node scripts/perm-matrix-gen.mjs [--check | --gaps]\n  不带参数  重新生成权限矩阵（起 vitest，约几分钟）\n  --check   只查生成文件是不是过期\n  --gaps    只列覆盖缺口");
+  process.exit(2);
+}
 if (参数.includes("--check")) {
   const 错 = 检查();
   if (错.length) {

@@ -6,7 +6,7 @@ import { 是同一件事 } from "./plan-same-thing";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
 import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
@@ -30,7 +30,7 @@ export async function 下一步给看(me: { id: string; name: string; role: stri
 }
 
 export async function 认改期(userId: string, customerId: string): Promise<{ 标: 改下一步标记; 给看: string; 日: string } | null> {
-  if (!企业版()) return null;
+  if (!有规矩("麦麦")) return null;
   const 全 = await 看全部(() => prisma.project.findMany({ where: { customerId }, select: { id: true, ownerId: true, pooledAt: true, result: true, nextStepAt: true, nextStepText: true } }));
   const 进行中 = 全.filter((p) => !p.pooledAt && !p.result);
   if (进行中.length !== 1) return null;

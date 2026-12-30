@@ -1,7 +1,7 @@
 /**
  * 渠道看板底数里去掉系统补建的那一份（T-1521），给 metrics.ts 的看板一屏、低效预警用。
  */
-import type { 渠道期数 } from "@/lib/enterprise/channel-dash";
+import type { 渠道期数 } from "@/lib/stat-types";
 
 /** 同 channel-dash.ts 判够占比（那边引用 metrics.ts，这里不反着引值） */
 const 判够占比 = 0.5;

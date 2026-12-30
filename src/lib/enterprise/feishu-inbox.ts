@@ -20,7 +20,7 @@ import { 按线找客户, 别线保底 } from "./pool-line-search";
 import { 别线公海客户们 } from "./pool-line-view";
 import { 客户关键词条件 } from "@/lib/search-keyword";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 是系统管理员of } from "@/lib/enterprise/org-core";
@@ -36,6 +36,8 @@ import { 没读出占位句, 显示原因 } from "./feishu-raw-note";
 import { 可记沟通项目们, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
 import { 看不到客户话 } from "@/lib/project/follow-needs-project-text";
 import { 撤销剩余们 } from "./feishu-undo-window";
+
+const prisma = 包库("飞书");
 
 /** 列表里出现的状态（已忽略的不再出现） */
 export const 待确认列表状态们 = ["pending", "draft", "seen", "confirmed"] as const;

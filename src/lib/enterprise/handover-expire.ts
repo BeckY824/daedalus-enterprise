@@ -16,7 +16,7 @@ import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 系统 } from "@/lib/project/timeout";
 import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { notify } from "./notify";
 import { 交接客户名 } from "./handover-names";
 import { 视图中跳过 } from "./view-as";
@@ -55,7 +55,7 @@ const 作废汇总种: 汇总种 = {
  *      两个人都停用了（没人可预告）的不等预告，满 7 天直接作废。
  */
 export async function 挂起移交作废(现在: Date = new Date()): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("移交")) return 0;
   try {
     if (await 视图中跳过()) { 记夜扫没跑("移交作废"); return 0; }
     return await 在一轮里(async (轮) => {

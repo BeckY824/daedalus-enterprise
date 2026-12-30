@@ -14,12 +14,14 @@
  * 宁可登不进，也不能登成别人。导入建的号邮箱多是占位，所以邮箱认不出时还按姓名。
  * 手机号：CRM 的账号没有手机号这一格，没法按它认。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 非历史创建人账号 } from "@/lib/pool";
 import { recordAudit } from "@/lib/audit";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { multiTenant } from "@/lib/tenant/context";
 import { 读连接配置 } from "@/lib/enterprise-import/adapter";
+
+const prisma = 包库("飞书");
 
 export type 飞书凭据 = { appId: string; appSecret: string };
 
@@ -27,7 +29,7 @@ const 有值 = (v: unknown): v is string => typeof v === "string" && v.trim() !=
 
 /** 只有自部署的企业版、且配了飞书应用，才能用飞书登录 */
 export async function 飞书登录凭据(): Promise<飞书凭据 | null> {
-  if (!企业版() || multiTenant()) return null;
+  if (!有规矩("飞书") || multiTenant()) return null;
   const c = (await 读连接配置("feishu")) ?? {};
   const appId = 有值(c.appId) ? c.appId : process.env.ENT_FEISHU_APP_ID;
   const appSecret = 有值(c.appSecret) ? c.appSecret : process.env.ENT_FEISHU_APP_SECRET;
@@ -63,7 +65,7 @@ export class 飞书登录出错 extends Error {
 }
 
 /** 登录页按这个显示人话（/login?reason=feishu-<原因>）；URL 里不带姓名 */
-export type 飞书登录失败 = "off" | "state" | "denied" | "exchange" | "nomatch" | "dup" | "taken" | "inactive";
+export type 飞书登录失败 = "off" | "state" | "denied" | "exchange" | "nomatch" | "dup" | "taken" | "inactive" | "nopack";
 
 const 超时毫秒 = 15_000;
 

@@ -1,7 +1,7 @@
 import { 统计起算沟通条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 沟通给看档, 收起话 } from "@/lib/enterprise/pool-line-scope";
 import type { 谁 as 看的人 } from "@/lib/enterprise/permissions";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 成员表有效沟通, 沟通没删, 只算无效 } from "@/lib/enterprise/meaningless-dup";
@@ -14,6 +14,8 @@ import { 复盘列表每页, 夹页 } from "./review-tabs";
 import { 最近几周, 拼人行, 收到这一组, 看得到的组们, 组长of, type 周, type 周计数, type 有效沟通数 } from "./eff-talk";
 import { dayjs } from "@/lib/utils";
 import { 跟进方式名 } from "@/lib/follow-method";
+
+const prisma = 包库("看板");
 
 /**
  * 有效沟通一档的取数（T-0206）：按库里分组算，不逐行拉回；句数 = 周数 × 3（有效、无效、超时被转各按人分组数一次），不随人数涨

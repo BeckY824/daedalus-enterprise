@@ -10,7 +10,7 @@ import { 规则开着 } from "@/lib/enterprise/rules";
 import { 读组织, 权限组织 } from "@/lib/enterprise/org";
 import { 能新建, 能管公海 } from "@/lib/enterprise/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why";
 import { 能分配 } from "@/lib/enterprise/lead-assign";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 读项目列表, 数待分配 } from "@/lib/project/list";
 import { 待分配筛 } from "@/lib/enterprise/await-assign-core";
@@ -87,7 +87,7 @@ async function LeadsPage({
   const 线索分配开着 = await 规则开着("线索分配");
   const 能自动分配 = 线索分配开着 && 能分配(await 读组织(), me);
   // 企业版转项目要记首条跟进；开了超时回收，下一步时间必填（验收 #13，服务端 转项目前查 也拦）
-  const 企业版项目 = 企业版() && b.projectMode === true;
+  const 企业版项目 = 有规矩("线索分配") && b.projectMode === true;
   const 要下一步 = 企业版项目 && (await 生效组织规则()).超时回收.开;
   return (
     <LeadsView
@@ -102,7 +102,7 @@ async function LeadsPage({
       企业版项目={企业版项目}
       要下一步={要下一步}
       线索分配开着={线索分配开着}
-      联系人附件={企业版()}
+      联系人附件={有规矩("线索分配")}
       rows={rows.map((l) => ({
         id: l.id,
         name: l.name,

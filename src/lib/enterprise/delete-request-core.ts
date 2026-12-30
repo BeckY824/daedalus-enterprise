@@ -8,7 +8,7 @@ import { 能力表, 新功能开着 } from "@/lib/capability";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
 import type { 组织 } from "./org-core";
 import type { 谁 } from "./permissions";
@@ -26,7 +26,7 @@ export const 要走申请话 = "删除要系统管理员同意：请刷新页面
 export const 删除申请页 = "/delete-requests";
 
 /** 只判版本、不看开关：开关关了以后旧申请照样要收、要能处理。删除申请这一块的版本判断只在这一处 */
-export const 本版有删除申请 = (): boolean => 企业版();
+export const 本版有删除申请 = (): boolean => 有规矩("回收站");
 export const 删除申请开着 = (): boolean => 本版有删除申请() && 新功能开着(能力表.删除申请);
 /** 直接删要核的原因门槛；开关关着 = null（不核、也不多读一次设置）。在事务外读 */
 export const 直接删门槛 = async (): Promise<原因门槛 | null> => (删除申请开着() ? 读原因门槛() : null);

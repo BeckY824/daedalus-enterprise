@@ -10,7 +10,7 @@
  * 查和改都包在 看全部() 里：按组织看客户开着时请求带着打开页面那个人的范围，判「名下只有一个项目」不能只数他看得到的
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 公海规则, 单项目客户进公海理由, 客户整体进公海理由 } from "./pool-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -42,7 +42,7 @@ import { 进出公海重算 } from "./cust-status-auto-db";
  * 换负责人之前调用方要在事务外先 钉住老签约（这也是一次换负责人）。操作人 null = 系统（超时）
  */
 export async function 客户进公海清负责人(tx: Prisma.TransactionClient, 们: { id: string; salesOwnerId: string }[], 操作人: string | null): Promise<void> {
-  if (!企业版() || !们.length) return;
+  if (!有规矩("公海") || !们.length) return;
   await 看全部(async () => {
     const 占位 = await 无负责人占位Id(tx);
     // 清负责人开关关着：负责人留在客户上、不记放回留痕，但回避认 Customer.poolPrevOwnerId（E-417 包 2），这里照样把入池前的负责人写进列（占位账号不是人，写空）
@@ -86,7 +86,7 @@ export async function 单项目客户跟进公海(
   at: Date,
   退回原因?: string | null,
 ): Promise<boolean> {
-  if (!企业版() || !公海规则.单项目客户跟着进公海) return false;
+  if (!有规矩("公海") || !公海规则.单项目客户跟着进公海) return false;
   return 看全部(async () => {
     const c = await tx.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
     if (!c || c.pool || c.salesOwnerId !== p.ownerId) return false;
@@ -165,7 +165,7 @@ export async function 领项目连带超上限(
   另进 = 0,
   整包 = false,
 ): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("公海")) return null;
   // 手上这个算持有才进 1 个；仅记录用的（X-147）不占持有数，也不 +1
   const 一 = (await 算一个持有含待认领(tx, p)) ? 1 : 0;
   const 带 = (整包 || 公海规则.领项目带走单项目客户) && 公海规则.领客户带走公海里的项目
@@ -193,7 +193,7 @@ export async function 单项目客户跟着领(
   操作人: string = 新,
   带待办?: boolean,
 ): Promise<{ customerId: string; 旧: string } | null> {
-  if (!企业版() || !公海规则.领项目带走单项目客户) return null;
+  if (!有规矩("公海") || !公海规则.领项目带走单项目客户) return null;
   return 客户整包出公海(tx, customerId, 新, 操作人, 带待办);
 }
 
@@ -213,7 +213,7 @@ export async function 客户整包出公海(
   /** 领取行记的时刻：分配计了已分的，传和分配记录同一个（restore-count.ts 退公海已分 按它认） */
   时刻: Date = new Date(),
 ): Promise<整包出公海 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("公海")) return null;
   return 看全部(async () => {
     const 池 = await tx.customerPool.findUnique({ where: { customerId }, select: { at: true } });
     if (!池) return null;
@@ -247,7 +247,7 @@ export type 整包出公海 = { customerId: string; 旧: string; 公海项目: s
  * 带待办（C-06，领取 / 分配客户时的勾）：这些项目进公海时关掉的那批待办重新打开给 新；没传不碰
  */
 export async function 领客户带走公海项目(customerIds: string[], 新: string, 操作人: string, 带待办?: boolean): Promise<string[]> {
-  if (!企业版() || !公海规则.领客户带走公海里的项目 || !customerIds.length) return [];
+  if (!有规矩("公海") || !公海规则.领客户带走公海里的项目 || !customerIds.length) return [];
   const 冷却 = await 读冷却设置(); // 事务前读好（E-926）
   return 看全部(() => 查完再写((tx) => 带走公海项目(tx, customerIds, 新, 操作人, 带待办, null, 冷却)));
 }

@@ -6,11 +6,13 @@
  * - 只动 feishuStatus 为「没推」「失败」的行：改回「待推」再交给 推通知们（开关关 / 没配应用照旧记「没推」）；已推的不重推
  * - 写 1 条审计「飞书补推 N 条」；返回补推了几条
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 分段查, 分段写 } from "@/lib/sql-chunk";
 import { 推通知们 } from "./feishu-push";
+
+const prisma = 包库("飞书");
 
 export const 补推请求键 = "ent.feishuRepush";
 export const 补推上限 = 20;

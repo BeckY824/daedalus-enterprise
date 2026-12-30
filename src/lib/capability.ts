@@ -27,9 +27,10 @@
  * **不要直接注入 L1 的 `读授权`**：它每次都 readFileSync + Ed25519 验签、不缓存。注入时必须包一层进程内缓存
  * （按文件 mtime 或定时刷新），否则每次 `能力()` 都会读盘验签。
  */
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读能力开关 } from "@/lib/capability-store";
 import { 注册新功能判断 } from "@/lib/new-feature-gate";
+import { 键没装 } from "@/lib/pack-keys";
 import { 二阶段前已有, 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, 现状放行新增, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
 
 export { 能力表, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, 现状放行新增 };
@@ -157,12 +158,13 @@ export function 授权模式判定(): 授权模式 {
  * 不是新功能的通用做法：新功能一律走 能力()。tests/capability-guard.test.ts 限定本函数在本文件以外只许 1 处调用，新增须写理由。
  */
 export function 企业版且授权有效(): boolean {
-  return 企业版() && 判定().模式 !== "现状";
+  return 有规矩("部署") && 判定().模式 !== "现状";
 }
 
 /** 授权这一层允不允许这个能力（不看运行时开关）。场景包预览用它标出「授权未含」。 */
 export function 授权允许(key: 能力key): boolean {
-  if (!企业版()) return false;
+  if (!有规矩("部署")) return false;
+  if (键没装(key)) return false; // 包没装：恒开、底线也挡
   const 层 = 能力层级(key);
   if (层 === "恒开") return true;
   const { 模式, 启用 } = 判定();
@@ -178,7 +180,8 @@ export function 授权允许(key: 能力key): boolean {
  * 开关值由调用方给（场景包预览直接读库，不走进程缓存）。
  */
 export function 能力有效(key: 能力key, 开关: boolean | undefined, 严格: boolean = 来源(key) === "新增"): boolean {
-  if (!企业版()) return false;
+  if (!有规矩("部署")) return false;
+  if (键没装(key)) return false;
   const 层 = 能力层级(key);
   if (层 === "恒开") return true;
   const { 模式, 启用 } = 判定(); // 只读一次授权

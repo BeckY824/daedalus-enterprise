@@ -18,7 +18,7 @@ import { recordAudit, type Actor } from "@/lib/audit";
 import { 新功能开着, 授权允许, 能力表 } from "@/lib/capability";
 import { 写能力开关, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { defaultClient, prisma } from "@/lib/prisma";
+import { 包库不限范围, 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织, 读组织 } from "./org";
 import { 能给他打, 能被打分, 有能打的直属上级 } from "./skill-score-who";
@@ -30,6 +30,9 @@ import {
   开关键, 权重键, 参与键, 能力们, 能力键们, 权重串, 校验权重, 校验参与方, 解读权重存档, 解读参与方, 选用权重, 月份标签, 生效比例, 做月快照, 月份格式, 合成综合, 生效存档, 折比例, 解读比例待, 挪月, 现行版本of,
   type 比例待, type 待权重, type 参与方, type 月快照, type 权重, type 权重存档, type 选用套, type 五项分, type 打分方,
 } from "./skill-score-rules";
+
+const defaultClient = 包库不限范围("教练");
+const prisma = 包库("教练");
 
 type 人 = Actor & { role: string };
 

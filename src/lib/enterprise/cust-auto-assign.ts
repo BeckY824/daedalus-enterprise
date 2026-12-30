@@ -17,7 +17,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 规则开着 } from "./rules";
 import { 读组织 } from "./org";
 import { 管理指定不限of, type 组织 } from "./org-core";
@@ -62,7 +62,7 @@ export async function 暂不分配项目of(c: Pick<要看的客户, "id" | "sale
  * 角色先判（不是市场成员不查库）；规则开没开由调用方判（服务端在 进门，页面在 页面可自动分配）
  */
 export async function 能自动分配客户(me: 我, org: 组织, c: 要看的客户, 不看付费?: true): Promise<{ ok: true; projectId: string } | { ok: false; error: string }> {
-  if (!企业版() || !按区域分配of(org, me.id)) return { ok: false, error: 不是市场话 };
+  if (!有规矩("线索分配") || !按区域分配of(org, me.id)) return { ok: false, error: 不是市场话 };
   if (c.pool) return { ok: false, error: 公海里话 };
   if (!能转让客户(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org)) return { ok: false, error: 不能转话 };
   if (!客户在市场手里(org, c)) return { ok: false, error: 不在市场手里话 };
@@ -82,7 +82,7 @@ export { 批量转让能用 } from "./paid-assign";
  * 勾的客户是不是暂不分配，框打开时再按 能自动分配客户 一位一位判（批量客户自动分配预看）。不是市场成员先回 false，不多查库
  */
 export async function 批量可自动分配(me: 我): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("线索分配")) return false;
   const org = await 读组织();
   if (!按区域分配of(org, me.id)) return false;
   if (!(await 规则开着("线索分配"))) return false;
@@ -96,7 +96,7 @@ export async function 批量可自动分配(me: 我): Promise<boolean> {
  * 转给自己不管；操作人兼条线总管理 / 销售管理的不管（市场分配限指定，接手人按普通转让 P-转-01）。null = 放行
  */
 export async function 市场分配指定挡(me: 我, ids: readonly string[], 接手人: string): Promise<string | null> {
-  if (!企业版() || 接手人 === me.id || !ids.length) return null;
+  if (!有规矩("线索分配") || 接手人 === me.id || !ids.length) return null;
   const org = await 读组织();
   if (!市场分配限指定(org, me.id) || !(await 规则开着("线索分配")) || (await 挡分配方式(me, 1, true))) return null;
   const 们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: [...ids] } }, select: { id: true, salesOwnerId: true, bizLine: true, pool: { select: { customerId: true } } } }));
@@ -115,7 +115,7 @@ export const 市场分配限指定 = (org: Pick<组织, "成员">, id: string): 
 
 /** 客户详情页：客户转让框里摆不摆「指定分配 / 自动分配」的选择。不是市场成员先回 false，不多查库 */
 export async function 页面可自动分配(me: 我, c: 要看的客户): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("线索分配")) return false;
   const org = await 读组织();
   if (!按区域分配of(org, me.id)) return false;
   if (!(await 规则开着("线索分配"))) return false;

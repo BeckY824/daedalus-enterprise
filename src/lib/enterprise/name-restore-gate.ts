@@ -4,11 +4,11 @@
  */
 import { defaultClient } from "@/lib/prisma";
 import { 打码名错误, 写里有打码名, 名字写前把关, type 名字读 } from "./name-restore";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 /** 换好原号的 data；认不出回一句给人看的话（不调也有限定层兜着，只是动作会抛错）。认原号同限定层，走没套限定的客户端 */
 export async function 入口名字把关<T extends object>(model: string, id: string | null | undefined, data: T): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
-  if (!企业版() || !写里有打码名(model, "create", { data })) return { ok: true, data };
+  if (!有规矩("回收站") || !写里有打码名(model, "create", { data })) return { ok: true, data };
   try {
     const 出 = await 名字写前把关(defaultClient as unknown as 名字读, model, "update", { data, ...(id ? { where: { id } } : {}) });
     return { ok: true, data: 出.data };

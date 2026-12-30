@@ -10,7 +10,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 引用联系人 } from "@/lib/project/relate-names";
@@ -117,7 +117,7 @@ export type 可挑联系人 = { id: string; 名: string; 附注: string | null }
  */
 export async function 搜项目联系人(projectId: string, 关键词: string): Promise<可挑联系人[]> {
   const me = await requireUser();
-  if (!企业版() || typeof projectId !== "string" || typeof 关键词 !== "string") return [];
+  if (!有规矩("项目") || typeof projectId !== "string" || typeof 关键词 !== "string") return [];
   const p = await prisma.project.findFirst({ where: { id: projectId }, select: { customerId: true, contactId: true } });
   if (!p) return [];
   const 牵着 = new Set([p.customerId, ...(await 看全部(() => prisma.projectCustomer.findMany({ where: { projectId }, select: { customerId: true } }))).map((x) => x.customerId)]);

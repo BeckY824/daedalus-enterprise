@@ -11,7 +11,7 @@
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { 跨请求记住 } from "@/lib/request-memo";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 规则, 开关值开着 } from "./rules-table";
 import { 教练范围开关key, 教练范围名单key, 填教练范围, 要读已结项转手, 名单里的人们 } from "./coach-scope";
 import { 取已结项转手 } from "./coach-scope-closed";
@@ -88,5 +88,5 @@ export const 管理员类别 = async (userId: string): Promise<类别 | null> =>
 
 /** 判权限用的组织（permissions.ts 的 org 参数）：企业版读整张组织表；不是企业版 = null（走老规矩）。事务里传 tx：用它现读，不走缓存 */
 export async function 权限组织(事务?: 库): Promise<组织 | null> {
-  return 企业版() ? (事务 ? 读组织于(事务) : 读组织()) : null;
+  return 有规矩("权限") ? (事务 ? 读组织于(事务) : 读组织()) : null;
 }

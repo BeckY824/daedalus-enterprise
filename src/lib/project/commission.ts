@@ -16,6 +16,8 @@
  * 读写在 commission-db.ts
  */
 import type { 公式快照 } from "./commission-formula";
+import type { 口径开关 } from "@/lib/pack-slots";
+import { 两位, 百分数问题 } from "./rate-input";
 import { 结算底价名, 原底价名 } from "./settle-names";
 import type { 未到账 } from "./finance-board/commission-unpaid";
 export { 按人提成比例键, 提成公式键 } from "./rate-keys";
@@ -43,18 +45,7 @@ export function 提成范围of(line: string | null | undefined): 提成范围 {
   return line === "内贸" || line === "外贸" ? line : "不限";
 }
 
-/** 钱、百分数都留两位小数 */
-export function 两位(n: number): number {
-  return Math.round((n + Number.EPSILON) * 100) / 100;
-}
-
-/** 0–100、最多两位小数的百分数；不合规矩返回一句人话 */
-export function 百分数问题(v: unknown, 叫法: string): string | null {
-  if (typeof v !== "number" || !Number.isFinite(v)) return `${叫法}要填一个数`;
-  if (v < 0 || v > 100) return `${叫法}要在 0% 到 100% 之间`;
-  if (Math.abs(v * 100 - Math.round(v * 100)) > 1e-6) return `${叫法}最多两位小数`;
-  return null;
-}
+export { 两位, 百分数问题 };
 
 /** 档位表哪里不对（第几档、哪一格）；对 = null。一档也收（调用方收成单一比例） */
 export function 溢价分档问题(v: unknown): string | null {
@@ -209,8 +200,7 @@ export function 取提成比例(
   return { 比例, 范围, 单设: 底 != null && 设了溢 ? "全部" : 底 != null || 设了溢 ? "部分" : null };
 }
 
-/** 两个开关此刻的状态（调用方用 结算口径开关() 取；纯函数里只收布尔，好测） */
-export type 口径开关 = { 每人选: boolean; 隐底价: boolean };
+export type { 口径开关 };
 
 /**
  * 某个负责人此刻按哪个口径结算（T-0497；T-0696 起隐藏结算底价不再强制口径）。顺序：

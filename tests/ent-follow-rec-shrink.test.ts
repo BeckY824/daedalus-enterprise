@@ -1,5 +1,5 @@
 /**
- * 沟通录音单 2c（T-0519）：转写成了以后压小（lib/enterprise/coach-rec-shrink.ts）。
+ * 沟通录音单 2c（T-0519）：转写成了以后压小（lib/enterprise/recording/rec-shrink.ts）。
  * 钉的是：只压沟通；换库换到了才删原件；断在哪一步重启都接得上、不反复重压；和删、到期、重转写撞上以删为准；让路；没 ffmpeg 照常可用。
  * 声音现合成；用拷出来的一份库、单连接，时钟注入。
  */
@@ -31,18 +31,18 @@ vi.mock("@/lib/prisma", async () => {
 });
 vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
 const 盘 = vi.hoisted(() => ({ 剩: null as number | null }));
-vi.mock("@/lib/enterprise/coach-rec-store", async (原) => ({ ...(await 原<object>()), 磁盘剩字节: async () => 盘.剩 }));
+vi.mock("@/lib/enterprise/recording/rec-store", async (原) => ({ ...(await 原<object>()), 磁盘剩字节: async () => 盘.剩 }));
 import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 录音点评开关键, 放弃录音 } from "@/lib/enterprise/coach-rec-db";
-import { 取原声 } from "@/lib/enterprise/coach-rec-read";
+import { 录音点评开关键, 放弃录音 } from "@/lib/enterprise/recording/rec-db";
+import { 取原声 } from "@/lib/enterprise/recording/rec-read";
 import { 沟通录音开关键 } from "@/lib/enterprise/follow-rec";
-import { 清理一轮 } from "@/lib/enterprise/coach-rec-housekeep";
-import { 转写一轮, 清转写内存 } from "@/lib/enterprise/coach-rec-jobs";
-import { 压缩一轮, 压缩让路, 清压缩内存, 最多压几次, 目标码率, type 压法 } from "@/lib/enterprise/coach-rec-shrink";
+import { 清理一轮 } from "@/lib/enterprise/recording/rec-housekeep";
+import { 转写一轮, 清转写内存 } from "@/lib/enterprise/recording/rec-jobs";
+import { 压缩一轮, 压缩让路, 清压缩内存, 最多压几次, 目标码率, type 压法 } from "@/lib/enterprise/recording/rec-shrink";
 import { 清自检缓存 } from "@/lib/enterprise/asr/ffmpeg";
-import { 录音根, 录音目录 } from "@/lib/enterprise/coach-rec-store";
+import { 录音根, 录音目录 } from "@/lib/enterprise/recording/rec-store";
 
 const 有ffmpeg = spawnSync("ffmpeg", ["-version"]).status === 0 && spawnSync("ffprobe", ["-version"]).status === 0;
 const 天 = 86_400_000;
@@ -285,7 +285,7 @@ describe.skipIf(!有ffmpeg)("压到一半录音被系统收起（T-1150）", () 
   it("收着的声音还在：压完不删目录", async () => {
     await raw.setting.create({ data: { key: "enterprise.coachRec.keepOld", value: "1" } });
     const { id, dir } = await 一条();
-    const { 停用成员录音 } = await import("@/lib/enterprise/coach-rec-db");
+    const { 停用成员录音 } = await import("@/lib/enterprise/recording/rec-db");
     await 一轮(假压("小.m4a", () => 停用成员录音(人.id, new Date(定钟))));
     const 现 = await 行(id);
     expect({ 收着: 现.heldStatus, 记了删: 现.audioPurgedAt, 声音在: fs.existsSync(path.join(dir, "asr.m4a")) }).toEqual({ 收着: "待确认", 记了删: null, 声音在: true });

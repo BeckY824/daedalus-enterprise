@@ -1,6 +1,6 @@
 import { 名字打码器, 名字打码页, 认不出也打 } from "@/lib/enterprise/name-mask";
-import { 设置页两道拦 } from "@/lib/project/finance-board/settings";
-import { 到期提前天数键, 催验收天数键 } from "@/lib/project/finance-board/due-remind";
+import { 设置口 } from "@/packs/settings-server";
+import { 到期提前天数键, 催验收天数键 } from "@/lib/settings-pack-words";
 import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
 import { prisma } from "@/lib/prisma";
 import { 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
@@ -15,7 +15,7 @@ import { 各人待认领数 } from "@/lib/project/pending-claim-db";
 import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 冷项目新口径开着, 冷项目新口径说明 } from "@/lib/enterprise/cold-days";
 import { 成员入职们 } from "@/lib/enterprise/tenure-db";
 import { 读本人接收 } from "@/lib/enterprise/receive-self";
@@ -39,7 +39,7 @@ import { 新功能开着, 能力, 能力表, 授权允许 } from "@/lib/capabili
 import { 认豁免次数, 豁免次数key } from "@/lib/enterprise/lead-giveup-core";
 import { 认顺延次数, 顺延次数key } from "@/lib/enterprise/no-reach-core";
 import { 生效能力of } from "@/lib/enterprise/settings-effective-caps";
-import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
+import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 读上一版 } from "@/lib/project/org-rules-revert";
@@ -64,7 +64,6 @@ import { 规则开着, 规则名们 } from "@/lib/enterprise/rules";
 import { 每人限额能用 } from "@/lib/enterprise/paid-assign";
 import { 同名带邮箱 } from "@/lib/utils";
 import { 结算开着 } from "@/lib/project/settle-switch";
-import { 读费用设置 } from "@/lib/project/fee-settings";
 import { 读组织, 直属上级of, 虚线上级of, 权限组织, 名单原文ids, 可标已开票键 } from "@/lib/enterprise/org";
 import { 拆角色, 是系统管理员of } from "@/lib/enterprise/org-core";
 import { 能进设置, 是总管理, 能进开票名单, 打开后不能新建的人们, 是系统管理员, 是教练, 只看的人, 财务的, 开票列表财务, 没设业务角色 } from "@/lib/enterprise/permissions";
@@ -83,9 +82,7 @@ import { 我的AI用量 } from "@/lib/enterprise/my-ai-usage";
 import { 用量报表 } from "@/lib/enterprise/credit-usage-report";
 import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
-import { 读提成比例, 能改提成比例, 能配每人提成比例 } from "@/lib/project/commission-db";
-import { 读按人提成数据 } from "@/lib/project/commission-formula-settings";
-import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
+import { 项目口 } from "@/packs/project-steps";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 读占位词 } from "@/lib/enterprise/tri-state-db";
 import { 成员表有效沟通, 只算无效, 沟通没删 } from "@/lib/enterprise/meaningless-dup";
@@ -126,7 +123,7 @@ async function 粘贴开关现值() {
 
 /** 财务板块那几行要的数：两道拦之外带上两个提醒天数（默认同 due-remind）和发票识别开没开 */
 async function 设置页财务板块() {
-  const 两 = await 设置页两道拦();
+  const 两 = await 设置口.设置页两道拦();
   if (!两.财务两道拦) return 两;
   const 天 = async (键: string, 默认: number) => { const v = await getSetting<unknown>(键); return typeof v === "number" ? v : 默认; };
   return { 财务两道拦: { ...两.财务两道拦, 天数: { 到期: await 天(到期提前天数键, 7), 验收: await 天(催验收天数键, 15) }, 识别开: 发票识别开着() } };
@@ -155,7 +152,7 @@ async function SettingsBody() {
       },
     }),
     // 成员列表「跟进数」分列（P-沟通-16）：上面数的是有效沟通，无效的（不算有效沟通的标记）按人另数
-    企业版()
+    有规矩("设置")
       ? prisma.followUp.groupBy({ by: ["ownerId"], where: { ...沟通没删, ...只算无效 }, _count: { _all: true } })
           .then((rows) => new Map(rows.map((g) => [g.ownerId, g._count._all])))
       : null,
@@ -171,12 +168,12 @@ async function SettingsBody() {
     })(),
     // 企业版「团队成员」的角色列摆业务角色（10-28 用户：「看所有人的角色都是销售？这个不应该吧」）。
     // 停用的人也要有，所以直接读 EntMember，不走只含在职的 读组织()。没设过的就是空——不按账号角色推（11-01：没设业务角色 = 没权限，界面上也别装作有）
-    企业版() ? prisma.entMember.findMany({ select: { userId: true, bizRole: true, noSettings: true, line: true } }) : null,
+    有规矩("设置") ? prisma.entMember.findMany({ select: { userId: true, bizRole: true, noSettings: true, line: true } }) : null,
     // 进设置页 / 改后台设置（11-01 #9）：企业版只认业务角色——系统管理员，勾了「不管设置」的不行；
     // 别的版本照旧账号 ADMIN。和服务端 settings/actions.ts 能改设置、org-actions.ts 能改的人 同一套
-    企业版() ? 权限组织() : null,
+    有规矩("设置") ? 权限组织() : null,
     // 组织架构那一栏的底数据（原来就不看身份、人人都取）
-    企业版()
+    有规矩("设置")
       ? Promise.all([
           读组织(),
           Promise.all(规则名们.map(async (n) => [n, await 规则开着(n)] as const)).then((xs) => Object.fromEntries(xs) as Record<(typeof 规则名们)[number], boolean>),
@@ -213,21 +210,21 @@ async function SettingsBody() {
     （加自己能改的，比如给下属设线索配额），P-全局-02 不放宽。原来「只读 = 可进 && !可改」而 可进 和 可改 是同一个判断，只读恒为 false（PR10b ④）：
     现在按真实权限算（只读管理员 = true），只在他能进的页签里起作用，不扩大可见范围。成员、组织架构、项目模式、操作日志在 只个人 时都不出、数据也不取
   */
-  const 范围 = 设置范围of(me, 权限org, 企业版());
+  const 范围 = 设置范围of(me, 权限org, 有规矩("设置"));
   const { 可看, 可改, 只读, 只个人 } = 范围;
   // 导入导出、导出记录、回收站这些栏的老判断（同 可看）
-  const 可进 = 企业版() ? 能进设置(me, 权限org) : me.role === "ADMIN";
+  const 可进 = 有规矩("设置") ? 能进设置(me, 权限org) : me.role === "ADMIN";
   /*
     操作日志、必填拦截记录（E-490 第 3 条、E-497 第 2 条）：系统管理员全部；企业版销售管理只看自己 + 下属，只看不导出（log-scope.ts）。
     操作日志只增不删，长期会很大，这里只取最近 200 条给人翻；范围外的人不取数
   */
-  const 日志范围 = 企业版() ? 日志范围of(me, 权限org, 可进) : { 全部: true as const };
-  const 销管看日志 = 企业版() && 只个人 && !!日志范围;
+  const 日志范围 = 有规矩("设置") ? 日志范围of(me, 权限org, 可进) : { 全部: true as const };
+  const 销管看日志 = 有规矩("设置") && 只个人 && !!日志范围;
   const logs读 = 读操作日志页(日志范围, me);
   const 拦截记录读 = 销管看日志 ? 读必填拦截记录(日志范围) : null;
 
   // 项目模式（团队版 1a）开着才多一栏：组员角色字典、异常类别字典
-  const 企业 = 企业版();
+  const 企业 = 有规矩("设置");
   const 项目设置底读 = business.projectMode && !只个人
     ? Promise.all([
         角色字典(),
@@ -244,7 +241,7 @@ async function SettingsBody() {
         // 每人手上的线索 / 商机项目数，直接用 lib/project/db.ts 持有数 那份条件（算持有：排待分配、仅记录用的）
         !企业 ? [] : prisma.project.groupBy({ by: ["ownerId"], where: 算持有(), _count: { _all: true } }),
         // 提成比例 A / B 只企业版有：别的版本不读、卡片不出
-        企业 ? 读提成比例() : null,
+        企业 ? 设置口.读提成比例() : null,
       ]).then(([角色, 用量, 类别, 类别用量, 组织规则, 卡点默认, 卡点原因, 卡点开关, 能改卡点, 持有, 提成比例]) => {
         const 用 = new Map(用量.map((x) => [x.roleId, x._count._all]));
         const 类别用 = new Map(类别用量.map((x) => [x.exceptionCategoryId, x._count._all]));
@@ -265,14 +262,14 @@ async function SettingsBody() {
     : null;
 
   // 导出记录（11-03）：只给系统管理员；单独取，不让「最近 200 条」操作日志把导出挤没了
-  const 导出日志读 = 可进 ? prisma.auditLog.findMany({ where: { action: "export" }, orderBy: { at: "desc" }, take: 200 }).then((行) => 遮日志底价(me, 权限org, 行)) : null;
+  const 导出日志读 = 可进 ? prisma.auditLog.findMany({ where: { action: "export" }, orderBy: { at: "desc" }, take: 200 }).then((行) => 项目口.遮日志底价(me, 权限org, 行)) : null;
   // 企业版才多一栏「组织架构」：部门树、每个人的部门 / 角色 / 业务线 / 上级。老板和总管理员能改（字段权限、谁能改按「后台设置谁能改」）
   // E-1026：企业选项卡归「业务配置」栏，不再依赖项目模式开关，单独读（能进设置的人；不是企业版 全部企业字典 返回 null）
   const 企业选项读 = !只个人 ? 全部企业字典() : null;
   // 第二批（1214A-03）：上面几样都是过了权限判断才发的，互相不依赖，一起等；飞书登录凭据只在企业版读
   const [{ 行们: logs, 更早: 日志更早 }, 拦截记录, 项目设置底, 导出日志, 企业选项, 飞书开着] = await Promise.all([
     logs读, 拦截记录读, 项目设置底读, 导出日志读, 企业选项读,
-    企业版() ? 飞书登录凭据().then((c) => c !== null || users.some((u) => !!u.feishuOpenId)) : false,
+    有规矩("设置") ? 服务端零散口.飞书登录凭据().then((c) => c !== null || users.some((u) => !!u.feishuOpenId)) : false,
   ]);
   const 回收上限 = 回收区?.设置 ?? null;
   // 规则关着（线索分配 = null）时没有成员表，被暂停的人单独给
@@ -290,7 +287,7 @@ async function SettingsBody() {
    * 按人单设提成比例（10-28）：列组织里（在职）的销售管理、销售，再加上已经单设过但现在不是销售的人（不列出来就改不掉了）；
    * 名字同名带邮箱，业务线给界面显示「留空跟哪一套」
    */
-  const 按人提成数据 = (o: NonNullable<typeof org>) => 读按人提成数据(me, o, users);
+  const 按人提成数据 = (o: NonNullable<typeof org>) => 设置口.读按人提成数据(me, o, users);
   // 企业版选项字典（分配方式、回收原因……）也放在项目模式这一栏。分配 / 回收 / 转让 / 判无效的记录里存的是当时的叫法（文字），
   // 改名、停用、删都不动旧记录，所以用的人记 0
   const 企业选项块 = 企业选项
@@ -308,12 +305,12 @@ async function SettingsBody() {
     按人提成: 项目设置底.提成比例 && org ? await 按人提成数据(org) : null,
   };
   // 财务（只读管理员，进不了项目模式栏）：单给一栏「提成比例」，只放按人那张卡（T-0697）；业务线三套、金额、分配、更正不下发
-  const 财务提成比例 = org && 只个人 && business.projectMode && 能配每人提成比例(me, org)
+  const 财务提成比例 = org && 只个人 && business.projectMode && 设置口.能配每人提成比例(me, org)
     ? await 按人提成数据(org)
     : null;
   // 这四样互不依赖，一起取（各自的条件不变）
   const [起算时刻, 历史起算, 粘贴现, 统计起算] = await Promise.all([
-    企业版() && org && !只个人 ? 读起算时刻() : undefined,
+    有规矩("设置") && org && !只个人 ? 读起算时刻() : undefined,
     // 「历史数据起算日期」「生效时刻」（E-572）：只读两个 Setting，北京时间显示
     org ? 读历史起算显示() : null,
     // 四个单键开关（原「开关总览」里的入口，12-09 补回组织架构栏）：只给能改后台设置的系统管理员
@@ -346,7 +343,7 @@ async function SettingsBody() {
       能改: 是系统管理员(me, org) && !只看的人(org, me.id),
     };
   })() : undefined;
-  const 费用设置值 = org && 开关 && 字段权限 && 改权限 && !只个人 ? await 读费用设置() : undefined;
+  const 费用设置值 = org && 开关 && 字段权限 && 改权限 && !只个人 ? await 设置口.读费用设置() : undefined;
   const { 起: 免打扰起, 止: 免打扰止 } = 规整免打扰(await getSetting<unknown>(免打扰key));
   const 免打扰时段 = { 起: 免打扰起, 止: 免打扰止 };
   const 每月豁免次数 = 认豁免次数(org && !只个人 ? await getSetting<unknown>(豁免次数key) : undefined);
@@ -423,8 +420,8 @@ async function SettingsBody() {
     「客户回收」一栏（客户三态的开关、天数、占位词，P-界面-19 ⑧ / 构想页 C16）：企业版项目模式、进得了设置的人才有。
     开关和天数谁能改同服务端 改组织规则 的三态那一块（各进程时限）；占位词表只给能改后台设置的人读（同 三态读占位词）
   */
-  const 词表 = 项目设置底?.组织规则 && 企业版() && 可改 ? await 读占位词() : null;
-  const 客户回收: 客户回收设置 | null = 项目设置底?.组织规则 && 企业版()
+  const 词表 = 项目设置底?.组织规则 && 有规矩("设置") && 可改 ? await 读占位词() : null;
+  const 客户回收: 客户回收设置 | null = 项目设置底?.组织规则 && 有规矩("设置")
     ? { 免打扰时段, 三态: 项目设置底.组织规则.三态, 超时回收开: 项目设置底.组织规则.超时回收.开, 挡: 挡("节点时限"), ...(冷项目新口径开着() ? { 冷新口径: { 说: 冷项目新口径说明() } } : {}), 占位词: 词表 ? [...词表] : null, 敷衍词: 词表 ? [...(词表.敷衍 ?? [])] : null,
         // 驻场暂缓（E-671）：只有能改后台设置的系统管理员看得到、点得了（服务端另判）
         驻场暂缓: 可改 ? await (async () => {
@@ -453,7 +450,7 @@ async function SettingsBody() {
   const 有回收站 = 能力("recycle-bin") && (await 能管回收站(me));
 
   // 改回上一版：项目模式开着（项目设置在）+ 能改必填字段的人（同服务端 挡改设置）才摆；读不出上一版时按钮置灰、写原因
-  const 回退卡 = 项目设置 && 企业版() && !项目设置.挡.必填字段
+  const 回退卡 = 项目设置 && 有规矩("设置") && !项目设置.挡.必填字段
     ? { 预览: 预览回退Action, 执行: 回退上一版Action, 不能回: await 读上一版().then((r) => (r.ok ? undefined : r.原因), () => undefined) }
     : undefined;
 
@@ -473,15 +470,15 @@ async function SettingsBody() {
   const 月上限们 = 可看 && 计量开着() ? await 读月上限们().catch(() => ({} as Record<string, number>)) : null;
 
   // AI 用量「人 × 功能 × 天」（T-0208）：只有点数计量开着、且能进 AI 接入页签的人才查；天按北京日，时钟这里注入
-  const 用量明细 = 企业版() && 计量开着() && 可看 ? await 用量报表(new Date()) : undefined;
+  const 用量明细 = 有规矩("设置") && 计量开着() && 可看 ? await 用量报表(new Date()) : undefined;
   // 接收设置·本人开关（E-1141）：企业版里能当负责人的人才有这一栏；管理员暂停（回收次数满）另标出来，本人开关解不开
-  const 接收设置 = 企业版() && !(await 不能当负责人(me.id))
+  const 接收设置 = 有规矩("设置") && !(await 不能当负责人(me.id))
     ? { ...(await 读本人接收(me.id)), 管理员暂停: !!(await 我的回收暂停(me.id)) }
     : null;
   const 接收档 = 接收设置 && (await 停表开着()) ? { 付费: 接收日历开着(), 今天: 北京日(接收现在()) } : null;
-  const 不渲染项 = await 不渲染设置项(企业版(), 可看 && !只读, me.id);
+  const 不渲染项 = await 不渲染设置项(有规矩("设置"), 可看 && !只读, me.id);
   // T-1477：入职日期、上次离职日
-  const 入职们 = 企业版() && !只个人 ? await 成员入职们(users) : null;
+  const 入职们 = 有规矩("设置") && !只个人 ? await 成员入职们(users) : null;
   return (
     <系统管理员提供 值={范围.身份 === "系统管理员"}>
     <SettingsView
@@ -489,7 +486,7 @@ async function SettingsBody() {
       接收档={接收档}
       不渲染项={不渲染项}
       财务提成比例={财务提成比例}
-      项目设置={项目设置 && { ...项目设置, ...(财务板块开着() && { 财务板块开: true }), 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 能配每人提成比例: !!项目设置.提成比例 && 能配每人提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版(), 回退: 回退卡 }}
+      项目设置={项目设置 && { ...项目设置, ...(财务板块开着() && { 财务板块开: true }), 能改提成比例: !!项目设置.提成比例 && 设置口.能改提成比例(me, org), 能配每人提成比例: !!项目设置.提成比例 && 设置口.能配每人提成比例(me, org), 导出拦截: 有规矩("设置") && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 有规矩("设置"), 回退: 回退卡 }}
       企业选项块={企业选项块}
       财务管理开={结算开着()}
       组织架构={组织架构}
@@ -508,9 +505,9 @@ async function SettingsBody() {
       没限额={!每人限额能用()}
       线索分配栏={线索分配栏}
       /* 勾了「不管设置」的总管理进不了设置（C1）：导入、回收站这几栏也跟着「可进」走，不只看本人能不能导入（D2-1） */
-      企业版导入={企业版() && 可进 && 能导入}
+      企业版导入={有规矩("设置") && 可进 && 能导入}
       /* 不能导入的人那栏永远是空的，不摆 */
-      导入记录={能导入 && (!企业版() || 可进)}
+      导入记录={能导入 && (!有规矩("设置") || 可进)}
       /* 回收站副手（V3.5.1）不是系统管理员、进不了后台设置，回收站这栏照样给；勾了「不管设置」的系统管理员仍跟着「可进」走 */
       回收站={有回收站 && (可进 || !是总管理(me, 权限org))}
       场景包={可进 && 新功能开着(能力表.场景包)}
@@ -519,7 +516,7 @@ async function SettingsBody() {
       /* 托管版的登录标识是邮箱（控制面账号按邮箱认，找回密码也靠它）；
          自部署版是用户名，既有账号是 admin / zhangsan 这种，不能改 */
       用邮箱登录={multiTenant()}
-      企业版={企业版()}
+      企业版={有规矩("设置")}
       只个人={只个人}
       llm={llm}
       business={business}
@@ -533,7 +530,7 @@ async function SettingsBody() {
       拦截记录={拦截记录}
       导出记录={导出日志 && 导出日志.map(成日志行)}
       /* 合并台账（12-02）：只给系统管理员（是总管理 = 是系统管理员），动作里再判一遍；勾了「不管设置」的跟着「可进」走 */
-      合并台账={企业版() && 可进 && 是总管理(me, 权限org) ? { 查: 查合并台账, 导出: 导出合并台账Action } : null}
+      合并台账={有规矩("设置") && 可进 && 是总管理(me, 权限org) ? { 查: 查合并台账, 导出: 导出合并台账Action } : null}
       /* 附件占比（二阶段 5.2）：开关显式开 + 系统管理员；动作里再判一遍 */
       附件占比={可进 && (await 能看附件占比(me, 权限org)) ? { 查: 查附件占比 } : null}
       /* 功能使用情况（T-0741）：只给系统管理员；动作里再判一遍，数是打开那一段时才去查的 */

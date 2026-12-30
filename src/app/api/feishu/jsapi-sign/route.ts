@@ -1,9 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { 可签地址, 站点源, 签JSAPI, 签名出错 } from "@/lib/enterprise/feishu-jsapi";
-import { 录音点评开着 } from "@/lib/enterprise/coach-rec-db";
+import { 可签地址, 签JSAPI, 签名出错 } from "@/lib/enterprise/feishu-jsapi";
+import { 站点源 } from "@/lib/enterprise/site-origin";
+import { 录音点评开着 } from "@/lib/enterprise/recording/rec-db";
 
 import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
+import { 包没装 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -19,6 +21,7 @@ export const runtime = "nodejs";
  * - 没配飞书应用：503「未配置」，实测页照常测网页那几块
  */
 export async function GET(req: NextRequest) {
+  if (包没装("飞书")) return new NextResponse(null, { status: 404 });
   if (!(await getCurrentUser())) return NextResponse.json({ error: "未登录" }, { status: 401 });
   const 本站 = 站点源(process.env.ENT_PUBLIC_URL);
   if (!本站) return NextResponse.json({ error: "未配置站点地址（服务器没配 ENT_PUBLIC_URL），不签" }, { status: 400 });

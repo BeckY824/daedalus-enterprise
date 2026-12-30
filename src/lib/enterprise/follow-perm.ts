@@ -13,7 +13,7 @@
 import { 能力 } from "@/lib/capability";
 import { 是同事名下的, 公海事项锁话 } from "./colleague-item";
 import { cache } from "react";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织, type 组织 } from "./org";
 import { 是系统管理员, 能删除, 有业务角色, 只读角色, 只读话of, 没设业务角色, 能改客户, 只看的人, 只看某人话, 只看某人要改话, 只看换话 } from "./permissions";
 import { defaultClient, prisma } from "@/lib/prisma";
@@ -218,7 +218,7 @@ export async function 沟通负责人们(customerId: string, followUpId?: string
 
 /** 能不能改这条沟通（服务端用）：不是企业版 true */
 export async function 能改这条沟通(me: 谁, f: { customerId: string; id?: string }): Promise<boolean> {
-  if (!企业版()) return true;
+  if (!有规矩("跟进")) return true;
   return 能改沟通of(me, await 沟通负责人们(f.customerId, f.id), await 权限组织());
 }
 
@@ -234,7 +234,7 @@ export async function 看不到客户改不了(me: 谁, followUpId: string, cust
 
 /** 能不能删这条沟通（服务端用）：不给 f = 页面级（这位客户 / 项目下的沟通），按客户负责人判；不是企业版 true */
 export async function 能删沟通(me: 谁, f: { customerId: string; id?: string }): Promise<boolean> {
-  if (!企业版()) return true;
+  if (!有规矩("跟进")) return true;
   return 能删沟通of(me, await 沟通负责人们(f.customerId, f.id), await 权限组织());
 }
 
@@ -245,11 +245,11 @@ export async function 能删沟通(me: 谁, f: { customerId: string; id?: string
 const 页面客户沟通负责人们 = cache((customerId: string) => 沟通负责人们(customerId));
 /** 已取 = 页面已读到的客户行：有就不再查客户（客户详情页省 2 次查询），口径同不传 */
 export async function 页面能改沟通(me: 谁, customerId: string, 已取?: 已取客户): Promise<boolean> {
-  if (!企业版()) return true;
+  if (!有规矩("跟进")) return true;
   return 能改沟通of(me, 已取 ? await 沟通负责人们(customerId, undefined, 已取) : await 页面客户沟通负责人们(customerId), await 权限组织());
 }
 export async function 页面能删沟通(me: 谁, customerId: string, 已取?: 已取客户): Promise<boolean> {
-  if (!企业版()) return true;
+  if (!有规矩("跟进")) return true;
   return 能删沟通of(me, 已取 ? await 沟通负责人们(customerId, undefined, 已取) : await 页面客户沟通负责人们(customerId), await 权限组织());
 }
 
@@ -283,7 +283,7 @@ export const 不能改客户事项话 = "只有负责人能改这位客户的待
  * 已取 = 调用方已读到的客户行（客户详情页）：有就不再查客户；不传行为不变
  */
 export async function 客户事项挡(me: 谁, customerId: string | null | undefined, 于?: { tx: Prisma.TransactionClient; org: 组织 | null }, 已取?: 已取客户): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("跟进")) return null;
   const org = 于 ? 于.org : await 权限组织();
   if (!org || 没设业务角色(org, me.id)) return 没业务角色话;
   if (只读角色(me, org)) return 只读话of(me, org);
@@ -324,7 +324,7 @@ export const 公海先领话 = "公海里的客户先领取或分配，再改";
  * 规则「按组织看客户」关着时限定层不拦，这里照样拦。新建（id 空）只挡没设业务角色的和只读角色。不是企业版 null
  */
 export async function 改客户挡(me: 谁, id?: string | null): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("跟进")) return null;
   const org = await 权限组织();
   if (!org || 没设业务角色(org, me.id)) return 没业务角色话;
   // 只读管理员新建也拦（11-03 D3-7 ④）：改已有的下面 能改客户 就不给，限定层也拦
@@ -339,7 +339,7 @@ export async function 改客户挡(me: 谁, id?: string | null): Promise<string 
  * 和服务端 patchCustomer / patchCustomerRegion 走同一段（PR #401：不为它多查库）。不是企业版 null
  */
 export function 改客户挡of(me: 谁, c: { salesOwnerId: string | null; 在公海: boolean }, org: Awaited<ReturnType<typeof 权限组织>>): string | null {
-  if (!企业版()) return null;
+  if (!有规矩("跟进")) return null;
   if (!org || 没设业务角色(org, me.id)) return 没业务角色话;
   if (c.在公海) return 公海先领话;
   return 能改客户(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org) ? null : 只有负责人改客户话;
@@ -388,7 +388,7 @@ export async function 同事名下事项挡按id(me: 谁, 哪种: "task" | "plan
 
 /** 上面两句共用：不是企业版 null；取到的事项不在、没客户 / 负责人、是我自己的都放行 */
 async function 同事名下事项挡于(me: 谁, 取: () => Promise<{ customerId: string | null | undefined; ownerId: string | null | undefined } | null>): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("跟进")) return null;
   const 原 = await 取();
   const customerId = 原?.customerId, ownerId = 原?.ownerId;
   if (!customerId || !ownerId || ownerId === me.id) return null;
@@ -408,7 +408,7 @@ async function 同事名下事项挡于(me: 谁, 取: () => Promise<{ customerId
  * 不限定的（个人版、团队版不走这里，老板、没开按组织看的）前两样都空；第三样 我负责项目的客户 企业版下谁都给（E-1011）
  */
 export async function 名下事项够不着(me: 谁): Promise<{ 进不了: string[]; 改不了: string[]; 我负责项目的客户: string[] }> {
-  if (!企业版()) return { 进不了: [], 改不了: [], 我负责项目的客户: [] };
+  if (!有规矩("跟进")) return { 进不了: [], 改不了: [], 我负责项目的客户: [] };
   // T-1071：只给名下有计划 / 待办的（页面只拿它判事项行的按钮；长名单账号整批下发 2–5 万字符）
   // E-1011：我名下有没进公海的项目的客户（页面判「只是项目负责人也只能动自己名下的」的 我是项目负责人，同 同事名下事项挡 服务端）；不限定的人也要给
   const 我负责项目的客户 = (await defaultClient.project.findMany({ where: { ownerId: me.id, ...项目不在公海, customer: { OR: [{ plans: { some: {} } }, { tasks: { some: {} } }] } }, distinct: ["customerId"], select: { customerId: true } })).map((x) => x.customerId);

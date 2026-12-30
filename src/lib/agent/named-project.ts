@@ -1,6 +1,7 @@
 /**
  * query_records 问到某个项目时要查库的那几样（T-1227）。查项目一律过 AI 口（别线公海项目不在内），看不到的照旧当没有。
  */
+import type { 问到的 } from "@/lib/pack-slots";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import type { AI口 } from "@/lib/enterprise/pool-line-gate";
@@ -120,18 +121,7 @@ function 名下段(们: NonNullable<查询规格["关联"]>[], b: BusinessConfig
   }) as Prisma.ProjectWhereInput[];
 }
 
-export type 问到的 = {
-  /** 除了项目名 / 客户名，没带别的条件：查到 0 笔才敢说「没有」 */
-  只按名: boolean;
-  /** 不出总数、按项目分开给：按项目名问对上多个，或对上了不止一位客户 */
-  分开: boolean;
-  /** 超过上限没列出的项目个数 */
-  没列: number;
-  /** 客户 = 本来就看得到客户名的才有 */
-  项目们: { id: string; 项目: string; 客户?: string; customerId: string; 阶段: string; 钱看不到: boolean }[];
-  /** 项目名同时是别的一位客户的名字，只有项目回款有。话 = 给模型的说明；名 = 问的那个名字（程序直答用） */
-  不是这位客户的?: { 名: string; 话: string };
-};
+export type { 问到的 };
 
 const 按项目名筛 = (规格: 查询规格) => 各关联(规格).some((关) => 关.条件.some((c) => 关联们[关.路径].到 === "项目" && c.字段 === "名称" && 是指名(c)));
 const 按客户名筛 = (规格: 查询规格) => 各关联(规格).some((关) => 关.条件.some((c) => 是客户名(关.路径, c)));

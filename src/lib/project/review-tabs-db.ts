@@ -1,9 +1,9 @@
 import type { Prisma } from "@/generated/prisma";
 import { 统计起算条件, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { dayjs } from "@/lib/utils";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 沟通给看档, 收起话 } from "@/lib/enterprise/pool-line-scope";
 import type { 谁 as 看的人 } from "@/lib/enterprise/permissions";
@@ -18,6 +18,8 @@ import { beijingDay } from "@/lib/business-clock";
 import { 算点阵, 点阵起日, type 点阵 } from "./follow-dots";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+
+const prisma = 包库("看板");
 /**
  * 复盘页「沟通」页签取数（P7 U-复盘-01；「卡点」11-01 起是三栏看板，取数在 lib/project/blocker.ts 卡点看板）。条件在 review-tabs.ts，这里只查库、排好、切一页。
  * 谁 = 看板的人 给的那一圈（只看了某个人 = [他]；总管理、管理员 = undefined）。
@@ -38,7 +40,7 @@ export async function 复盘沟通of(
 }
 
 /** 企业版按项目认、不按客户认：绕开客户那层限定（见上）；不是企业版照旧走带限定的 prisma */
-const 按圈取 = <T>(取: () => Promise<T>): Promise<T> => (企业版() ? 看全部(取) : 取());
+const 按圈取 = <T>(取: () => Promise<T>): Promise<T> => (有规矩("看板") ? 看全部(取) : 取());
 
 /**
  * 跟进活跃点阵（T-1093，首页和「沟通」页签）：最近 28 天这一圈负责的项目上每天几条。
@@ -91,7 +93,7 @@ async function 取沟通(
   });
   // 附件按沟通挂（Attachment.followUpId 没外键，只有索引），这一页的一次数
   // 公海客户的沟通标题、内容里写的号码也打公海码（E-628 三 可改 ④）
-  const 公海们 = 企业版() ? await 在公海的客户们(们.map((f) => f.customerId).filter((x): x is string => !!x)) : new Set<string>();
+  const 公海们 = 有规矩("看板") ? await 在公海的客户们(们.map((f) => f.customerId).filter((x): x is string => !!x)) : new Set<string>();
   // 别线公海、90 天回避的正文给不给，全站同一张判定表（pool-line-scope.ts，T-0759 / T-0771）；行和条数不变
   const 档 = await 沟通给看档(q.我, 们, (q.now ?? dayjs()).toDate());
   const 遮 = (f: { id: string }) => { const 话 = 收起话(档.get(f.id)); return 话 ? { 标题: "", 内容: 话, 附件: 0 } : {}; };

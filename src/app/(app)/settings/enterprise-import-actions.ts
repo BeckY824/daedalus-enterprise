@@ -3,7 +3,7 @@
 import { 培育行 } from "@/lib/enterprise-import/nurture-rows";
 import { prisma } from "@/lib/prisma"; import { 分段查 } from "@/lib/sql-chunk"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
 import { requireUser } from "@/lib/auth";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 重新试跑, type 试跑报告, type 映射改动 } from "@/lib/enterprise-import/report";
 import { 等着写的, 提醒设置页撞上的 } from "@/lib/enterprise-import/hit-report";
@@ -33,7 +33,7 @@ import { 业务拒绝转原因, 拒了, type 导入拒绝 } from "@/lib/enterpri
  */
 
 async function 要管理员() {
-  if (!企业版()) throw new Error("企业版没开");
+  if (!有规矩("导入")) throw new Error("企业版没开");
   const me = await requireUser();
   // 10-27 会议：导入只给老板和总管理员（lib/enterprise/import-perm.ts）
   if (!(await 最高管理(me))) throw new Error("只有总管理能做企业版导入");

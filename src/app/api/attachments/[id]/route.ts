@@ -1,5 +1,5 @@
 import { 公海附件名, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
-import { 删验收报告行 } from "@/lib/project/finance-board/accept-day";
+import { 附件口 } from "@/packs/attachment-steps";
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
@@ -11,17 +11,13 @@ import { recordAudit } from "@/lib/audit";
 import { 附件文件, 删附件, 确保文件 } from "@/lib/attachments";
 import { 纪要原文给人看 } from "@/lib/enterprise/follow-rec-saved";
 import { 是附件编号, 是图片, 是音频, 纪要原文分类, 读大小, 名片打不开话 } from "@/lib/attachment-rules";
-import { 原文附件名 } from "@/lib/enterprise/feishu-attach";
 import { 打不开的名片 } from "@/lib/enterprise/card-photo-mask";
 import { 解析范围 } from "@/app/ocr-files/[...path]/route";
 import { 认附件父记录, 认凭证附件 } from "../access";
-import { 认凭证挂件, 凭证所在 } from "@/lib/project/proof-db";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
-import { 删到账凭证, 已确认凭证不能删话 } from "@/lib/project/finance-board/platform-attach";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
-import { 待办原件 } from "@/lib/project/finance-board/todo-detail";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -40,7 +36,7 @@ async function 取(id: string, 要改: boolean | "删") {
   if (!是附件编号(id)) return { 错: "找不到这个附件", 状态: 404 } as const;
   const a = await prisma.attachment.findFirst({ where: { id } });
   if (!a) return { 错: "这个附件已经不在了，刷新看看", 状态: 404 } as const;
-  const 父 = (await 认凭证挂件(a, 要改)) ?? (await 认凭证附件(a.id, 要改)) ?? await 认附件父记录(a, 要改);
+  const 父 = (await 附件口.认凭证挂件(a, 要改)) ?? (await 认凭证附件(a.id, 要改)) ?? await 认附件父记录(a, 要改);
   if ("错" in 父) return 父;
   return { a, 叫法: 父.叫法, 删依据: 父.删依据, 只本人传的: "只本人传的" in 父 && !!父.只本人传的 };
 }
@@ -52,7 +48,7 @@ async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Respo
   let r = await 取(id, false);
   // 财务看不到这个客户时，待办上这一条的原件照样能看（T-1240）；删改不走这里
   if ("错" in r && r.状态 === 404 && 是附件编号(id)) {
-    const a = await 待办原件(我, id);
+    const a = await 附件口.待办原件(我, id);
     if (a) r = { a, 叫法: "财务待办原件", 删依据: undefined, 只本人传的: false };
   }
   if ("错" in r) return new Response(r.错, { status: r.状态 });
@@ -72,10 +68,10 @@ async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Respo
   let 总: number;
   try { 总 = fs.statSync(附件文件(a.id)).size; } catch { return new Response("文件不在这台电脑上", { status: 404 }); }
   // 存下来的文件名同页面上一把尺：客户在公海就打码。凭证附件挂在回款 / 发票上，那两格先认
-  const 打码 = r.只本人传的 || (await 附件客户在公海(await 凭证所在(a)));
+  const 打码 = r.只本人传的 || (await 附件客户在公海(await 附件口.凭证所在(a)));
   const 名 = 公海附件名(a.name, 打码);
   // 贴纪要的原文、飞书的聊天原文.txt：里面的号码和录音转写同一把尺打码；整份给，不分段，指纹按给出去的字算
-  const 码过 = a.followUpId && (a.tag === 纪要原文分类 || (a.tag === "聊天记录" && a.name === 原文附件名)) ? Buffer.from(await 纪要原文给人看(我, a.followUpId, fs.readFileSync(附件文件(a.id), "utf8"), 打码), "utf8") : null;
+  const 码过 = a.followUpId && (a.tag === 纪要原文分类 || (a.tag === "聊天记录" && a.name === 附件口.原文附件名())) ? Buffer.from(await 纪要原文给人看(我, a.followUpId, fs.readFileSync(附件文件(a.id), "utf8"), 打码), "utf8") : null;
   const 指纹 = 码过 ? createHash("sha256").update(码过).digest("hex") : a.sha256;
   const 头 = new Headers({
     "Content-Type": 原样 ? a.mime : "application/octet-stream",
@@ -129,11 +125,11 @@ export async function DELETE(_req: Request, ctx: 参数) {
     if (删了.count !== 1) return NextResponse.json({ error: "凭证已经挂到无效记录上，不能删" }, { status: 409 });
   }
   // 验收报告（T-1157）：删行和应收日对齐同一笔事务；下面那次删附件只剩删文件
-  if (r.a.tag === "验收报告" && r.a.projectId && !r.a.priceLogId) await 删验收报告行({ id: r.a.id, projectId: r.a.projectId, createdAt: r.a.createdAt });
+  if (r.a.tag === "验收报告" && r.a.projectId && !r.a.priceLogId) await 附件口.删验收报告行({ id: r.a.id, projectId: r.a.projectId, createdAt: r.a.createdAt });
   // 平台批次的附件（T-1056）：财务可能是只读管理员，身份在 取 里判过了
   const 账id = r.a.settleReceiptId;
   if (账id) {
-    if (!(await 凭证写(() => 删到账凭证(r.a.id, 账id)))) return NextResponse.json({ error: 已确认凭证不能删话 }, { status: 403 });
+    if (!(await 凭证写(() => 附件口.删到账凭证(r.a.id, 账id)))) return NextResponse.json({ error: 附件口.已确认凭证不能删话() }, { status: 403 });
   } else await (r.a.settleId ? 凭证写(() => 删附件(prisma, r.a.id)) : 删附件(prisma, r.a.id));
   // E-843 / E-848：删沟通附件（聊天记录文件、录音等）以后，这条沟通算不算有效要重判，并覆盖 EntFollowJudgeNote 固化记录（和后传附件同一个函数）
   // 删完以后首条不再有效的，把停了的计时链恢复（从头 30 / 60 / 90）；出错都吞，附件已经删了

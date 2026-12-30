@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { 处理飞书事件请求, 预检飞书事件 } from "@/lib/enterprise/feishu-events";
 import { 限量读 } from "@/lib/enterprise/feishu-read-body";
+import { 包没装 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -18,6 +19,7 @@ function 回应(body: Record<string, unknown>, status: number) {
 const 超限 = () => 回应({ error: "请求体过大" }, 413);
 
 export async function POST(req: NextRequest) {
+  if (包没装("飞书")) return new Response(null, { status: 404 });
   // 先判开关与凭据，不满足直接 404 / 503，不读 body
   const 预检 = await 预检飞书事件();
   if ("响应" in 预检) return 回应(预检.响应.body, 预检.响应.status);

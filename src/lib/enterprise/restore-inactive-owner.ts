@@ -18,7 +18,7 @@ import { 无负责人占位邮箱, 不掉公海的状态 } from "@/lib/pool";
 import { 恢复进公海理由 } from "@/lib/offboard-db";
 import { 能进公海的阶段 } from "@/lib/project/db";
 import { 系统 } from "@/lib/project/timeout";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "./pool-link";
 import { 有同事在推的客户 } from "./colleague-projects";
 import { 交接中的客户 } from "./handover-db";
@@ -31,7 +31,7 @@ export type 停用负责人去向 = { 原: string; 进了公海: boolean; 没进
 
 /** 客户刚恢复回来（事务已提交）时调。原负责人在职、客户本来就在公海、不是企业版 → null，什么都不动。操作人空 = 系统 */
 export async function 恢复后停用负责人去向(customerId: string, 操作人: string): Promise<停用负责人去向 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("移交")) return null;
   const c = await 看全部(() => prisma.customer.findUnique({
     where: { id: customerId },
     select: { salesOwnerId: true, followStatus: true, pool: { select: { customerId: true } }, salesOwner: { select: { active: true, email: true } } },

@@ -8,7 +8,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 挡改设置 } from "@/lib/enterprise/edit-perm";
 import { getBusiness } from "@/lib/business";
 import { 超时预览, 公海超时收回 } from "@/lib/project/db";
@@ -31,7 +31,7 @@ type 我 = Awaited<ReturnType<typeof requireUser>>;
 
 /** 预览 / 回退共用的第一道门：企业版、项目模式开着、至少有一块能改（读上一版之前先拦，不给没权限的人看留痕） */
 async function 挡回退(me: 我): Promise<string | null> {
-  if (!企业版()) return "组织规则是企业版的功能";
+  if (!有规矩("回收站")) return "组织规则是企业版的功能";
   if ((await getBusiness()).projectMode !== true) return "项目模式没开：请管理员在「设置 → 业务配置」里打开";
   for (const [, 项] of 块们) if (!(await 挡改设置(me, 项))) return null;
   return 只有系统管理员话;

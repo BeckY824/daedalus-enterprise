@@ -54,12 +54,12 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
     export const 转走项目预览of=async()=>({项目数:0,项目:[]});
     export const 读同客户上一条=async()=>({ok:true,上一条:null});
     export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'p1'});`);
-  stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=f,存提成分配=f,更正实际提成=f;`);
+  stub(/^\.\.\/commission-actions$|^@\/app\/\(app\)\/projects\/commission-actions$/, `const f=${空跑};export const 存项目底价=f,存提成分配=f,更正实际提成=f;`);
   // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
   stub(/follow-contact-actions$/, "export const 读联系人闸=async()=>null;");
   stub(/process-actions$/, "export const 记项目进程Action=async(...a)=>{(window.__进程调用??=[]).push(a);return {ok:true,id:'n1'}};export const 改项目进程Action=async()=>({ok:true,id:'n1'});");
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
-  stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=f,删回款=f; export const 手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;`);
+  stub(/^\.\.\/payment-actions$|^(?:\.\.\/\.\.\/payment-actions|@\/app\/\(app\)\/projects\/payment-actions)$/, `const f=${空跑};export const 记回款=f,删回款=f; export const 手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;`);
   stub(/readonly-card-actions$/, 补全动作桩("src/app/(app)/projects/[id]/readonly-card-actions.ts", "export const 打开客户只读卡Action=async()=>({ok:false,error:'桩'});"));
   stub(/contract-actions$/, 补全动作桩("src/app/(app)/projects/[id]/contract-actions.ts", ""));
   stub(/proof-actions$/, 补全动作桩("src/app/(app)/projects/[id]/proof-actions.ts", ""));
@@ -2295,7 +2295,7 @@ it("[T-0846] 客户在公海、同事有在推项目：能领 / 角色不能领 
   const 该: [参, string, number][] = [
     [{ 公海 }, "这位客户在公海：先点「领取」，领取后再记沟通；名下没有你的项目时，先用「新建项目」建一个", 1],
     [{ 公海, 领取: { 能领: false } }, "这位客户在公海：你的角色不能领取，要先由销售领取或分配给销售，才能记沟通", 0],
-    [{ 公海, 领取: { 原负责人领不回: true } }, "这位客户在公海：原负责人不能领回，等同事领取后由 TA 记沟通", 0],
+    [{ 公海, 领取: { 原负责人领不回: true } }, "这位客户在公海：还在冷却期，原负责人暂时不能领回，等同事领取后由 TA 记沟通", 0],
     [{ 公海: { ...公海, 无效: true } }, "这位客户标了无效，领不了也不能记沟通，要系统管理员先恢复", 0],
     [{ 公海: { ...公海, 无效: true }, 能恢复: true }, "这位客户标了无效，领不了也不能记沟通：先点「恢复」", 0],
     [{}, 沟通都不能记话, 0],

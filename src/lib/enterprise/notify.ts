@@ -11,7 +11,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 推通知们 } from "@/packs/push";
 import { 通知文字打码 } from "./notice-mask";
 import { 市场进不了详情的 } from "./market-view-db";
@@ -68,7 +68,7 @@ const 是重复 = (e: unknown) => (e as { code?: string })?.code === "P2002";
 
 /** 记下通知，返回新记的条数（重复的不算）。从不抛 */
 export async function notify(userIds: readonly (string | null | undefined)[], n: 通知): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("通知")) return 0;
   const 们 = [...new Set(userIds.filter((u): u is string => typeof u === "string" && u !== ""))];
   if (!们.length || !n.title.trim()) return 0;
   const key = n.key ?? 默认键(n);

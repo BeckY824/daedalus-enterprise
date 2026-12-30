@@ -25,7 +25,7 @@ import { 认出备注里的号码 } from "../enterprise/remark-numbers";
 import { 没国家认得出 } from "../enterprise/cn-place";
 import { 对得上的方式, 卡上编号 } from "../follow-method";
 import { hasVisibleText } from "../form-validation";
-import { 企业版 } from "../enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 export type ProposalKind = "set_status" | "add_followup" | "add_plan" | "add_lead" | "update_customer" | "add_opportunity" | "add_contract" | "update_channel"
   /** 全页面 AI 写入的项目类卡（企业版只用项目，见 project-proposals.ts） */
@@ -79,7 +79,7 @@ export const 可改字段名单 = Object.keys(可改字段) as 可改字段名[]
  * 卡片展示照旧用 可改字段表（老卡上带的 phone 也叫得出名字，落库时 dashboard/apply.ts 拦）
  */
 export function 档案能改的字段(): 可改字段名[] {
-  return 企业版() ? 可改字段名单.filter((f) => f !== "phone") : 可改字段名单;
+  return 有规矩("麦麦") ? 可改字段名单.filter((f) => f !== "phone") : 可改字段名单;
 }
 /**
  * 不指向任何工具（复审 1）：propose_contact_update 不改电话 / 邮箱 / 微信（project-tools.ts 联系人可改），也只在项目模式有；
@@ -437,7 +437,7 @@ export function buildProposal(
       : Object.entries(raw as Record<string, unknown>);
     const changes: 一处改动[] = [];
     for (const [k, v] of 条目) {
-      if (!(k in 可改字段) || (k === "phone" && 企业版())) {
+      if (!(k in 可改字段) || (k === "phone" && 有规矩("麦麦"))) {
         // 企业版客户没有电话（E-260）：号码在联系人上，AI 不改号码、叫人到联系人卡上改（落库那一步 dashboard/apply.ts 改档案 同样拦）
         if (k === "phone") return { ok: false, error: 客户卡不收电话话 };
         return { ok: false, error: `没有「${k}」这个字段。能改的是：${档案能改的字段().join("、")}` };

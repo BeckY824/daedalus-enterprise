@@ -117,7 +117,7 @@ describe("权限各角色", () => {
     expect(动作).toMatch(/if \(!\(await 能进话术库\(me, org\)\)\) return \{ ok: false, 错: 没开话 \}/);
     expect(页).toMatch(/const 进库 = await 能进话术库\(me, org\)/);
     expect(页).toMatch(/if \(!进库 && !只待确认\) return <NoScriptAccess \/>/);
-    expect(壳).toMatch(/新功能开着\(能力表\.话术库\) && \(\(await 能进话术库\(user/);
+    expect(壳).toMatch(/新功能开着\(能力表\.话术库\) && \(\(await 外壳口\.能进话术库\(user/);
     expect(动作).toMatch(/只有系统管理员能改谁能用话术库/);
   });
   it("存话术库名单：先查开关、权限用 能改后台设置（不管设置的系统管理员不能改）、一个角色都不勾拦下（1212A-65b）", () => {

@@ -166,6 +166,8 @@ describe("存量公海客户补记脚本", () => {
   it("演练不写；真写后挂占位、记 pool-release（时间是当初进公海）；再跑一遍什么都不动", async () => {
     const c = await 客户(甲.id);
     const at = new Date("2026-10-01T08:00:00Z");
+    vi.useFakeTimers({ toFake: ["Date"] }); // 同上：钟固定在进公海后 5 天，别随真实时间到期
+    vi.setSystemTime(at.getTime() + 5 * 86400_000);
     await 老数据进公海(c, 甲.id, at);
     const 在推 = await prisma.project.create({ data: { name: "老规则的项目", customerId: c, ownerId: 甲.id, creatorId: 甲.id } });
 

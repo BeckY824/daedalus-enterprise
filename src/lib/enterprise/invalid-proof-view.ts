@@ -14,7 +14,7 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 看得到的客户 } from "@/lib/project/db"; import { 项目在公海 } from "@/lib/project/pool-cond";
 import { 读组织, 权限组织 } from "./org";
 import { 能看项目, 能管公海, 只看的人 } from "./permissions";
@@ -63,7 +63,7 @@ async function 只因别的组员的(我: { id: string; role: string }, 们: 凭
  * 客户、项目进了回收站的不给；别业务线公海照 ③ 遮。只传已经挂上无效记录的
  */
 export async function 审批人看得到的凭证们<T extends 凭证行>(我: { id: string; role: string }, 们: T[]): Promise<T[]> {
-  const 审 = 企业版() ? await 我审的(我.id, [...new Set(们.flatMap((c) => (c.projectId ? [c.projectId] : [])))]) : new Set<string>();
+  const 审 = 有规矩("财务") ? await 我审的(我.id, [...new Set(们.flatMap((c) => (c.projectId ? [c.projectId] : [])))]) : new Set<string>();
   if (!审.size) return [];
   const 在 = new Set((await 分段查([...审], (段) => defaultClient.project.findMany({ where: { id: { in: 段 }, deletedAt: null, customer: { deletedAt: null } }, select: { id: true } }))).map((p) => p.id));
   return 看得到的凭证们(我, 们.filter((c) => c.projectId && 在.has(c.projectId)));
@@ -109,7 +109,7 @@ export async function 待复核带凭证<T extends { projectId: string; 步: str
 /** 从这几份凭证里去掉该遮的；没有凭证不读库 */
 export async function 看得到的凭证们<T extends 凭证行>(我: { id: string; role: string }, 们: T[]): Promise<T[]> {
   const 别人传的 = 们.filter((c) => c.createdById !== 我.id);
-  if (!企业版() || !别人传的.length) return 们;
+  if (!有规矩("财务") || !别人传的.length) return 们;
   const 客户们 = [...new Set(别人传的.map((c) => c.customerId))];
   const 项目们 = [...new Set(别人传的.flatMap((c) => (c.projectId ? [c.projectId] : [])))];
   const 按线 = await 公海按线开着();

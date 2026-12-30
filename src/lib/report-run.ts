@@ -3,7 +3,7 @@
  * 报表页的「问数据」和首页的 agent 工具共用。模型永远碰不到数据库，
  * 能查什么在 report-query.ts 里白纸黑字。
  */
-import { 最远阶段 } from "@/lib/review/metrics";
+import { 最远阶段 } from "@/lib/project/stage-reach";
 import { 展开金额遮 } from "@/lib/project/amount-mask";
 import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "./prisma";
@@ -17,7 +17,7 @@ import { sumRows, rateRows, bucketMonth, 备注签订日期, type QuerySpec, typ
 import type { BusinessConfig } from "./business-config";
 import { statusLabel } from "./business-config";
 import { 企业版只用项目 } from "./enterprise/project-only";
-import { 项目算哪个渠道 } from "./enterprise/channel-stats";
+import { 项目算哪个渠道 } from "./enterprise/channel-name";
 import { 渠道不进分组统计 } from "./enterprise/channel-main-core";
 import { 不算补建, 留痕不算历史分析, 并条件 } from "./project/system-created";
 import { 合计金额, 合计金额列of, 计入别币, 待核算数, type 带别币金额, type 带金额的项目 } from "@/lib/project/order-amount";

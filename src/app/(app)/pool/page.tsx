@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { type 公海页地址 } from "./filters";
 import { 公海页主体 } from "./pool-body";
 import { 名字打码页 } from "@/lib/enterprise/name-mask";
@@ -20,7 +20,7 @@ async function PoolPage({
   searchParams: Promise<公海页地址>;
 }) {
   const me = await requireUser();
-  if (!企业版() || (await getBusiness()).projectMode !== true) notFound();
+  if (!有规矩("公海") || (await getBusiness()).projectMode !== true) notFound();
   return 公海页主体(me, await searchParams);
 }
 

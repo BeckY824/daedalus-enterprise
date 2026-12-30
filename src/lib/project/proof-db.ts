@@ -52,7 +52,7 @@ import { 发票合计们, 超开提醒 } from "./proof-invoice-sum";
 import { 旧金额过期, 判改金额 } from "./invoice-change";
 import { 按身份写 } from "./finance-board/write";
 import { 对申请话, 对上申请, 退回待开, 通知开好了, 通知票作废了 } from "./finance-board/invoice-ask-db";
-import { 开票恢复 } from "@/lib/enterprise/notice-settle";
+import { 开票恢复 } from "@/lib/project/finance-board/notice-settle-finance";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 通知到账, 发票附加, 同号别行们, 整张动不了话, 作废要报的项目 } from "./finance-board/proof-extra"; import { 取消后对一下 } from "./finance-board/cancel-tell";
 import { 红字要问, 红字问话, 作废要问, 红冲过还作废话,

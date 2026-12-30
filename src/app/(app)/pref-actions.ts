@@ -1,7 +1,7 @@
 "use server";
 
 import { requireUser } from "@/lib/auth";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 不在了 } from "@/lib/not-there";
 import { 读偏好文, 验偏好, type 偏好值 } from "@/lib/user-pref";
@@ -16,7 +16,7 @@ import { 写账号偏好, 改账号常用, 首次带上 } from "@/lib/user-pref-
 export async function 存我的偏好(键: string, 值: 偏好值, 仅首次 = false): Promise<{ ok: true; 值: 偏好值 } | { ok: false; error: string }> {
   const me = await requireUser();
   try {
-    if (!企业版()) return { ok: false, error: "这个版本的偏好只存在本机" };
+    if (!有规矩("首页和外壳")) return { ok: false, error: "这个版本的偏好只存在本机" };
     await 视图写拦("UserPref");
     const 验 = 验偏好(键, 值);
     if (!验.ok) return 验;
@@ -32,7 +32,7 @@ export async function 存我的偏好(键: string, 值: 偏好值, 仅首次 = f
 export async function 改我的常用筛选(页: 胶囊页, 操作: 胶囊操作): Promise<{ ok: true; 值: 胶囊[] } | { ok: false; error: string; 值?: 胶囊[] }> {
   const me = await requireUser();
   try {
-    if (!企业版()) return { ok: false, error: "这个版本没有常用筛选" };
+    if (!有规矩("首页和外壳")) return { ok: false, error: "这个版本没有常用筛选" };
     await 视图写拦("UserPref");
     if (!是胶囊页(页)) return { ok: false, error: "这一页没有常用筛选" };
     return await 改账号常用(me.id, 页, 操作);

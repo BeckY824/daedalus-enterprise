@@ -95,12 +95,12 @@ describe("B3 起草转介绍邀请", () => {
 
   it("开关一路传下去：layout → AppShell → AiDock → HomeChat", async () => {
     const 布局 = await 读("src/app/(app)/layout.tsx");
-    expect(布局).toContain("const 是企业版 = 企业版();");
+    expect(布局).toContain('const 是企业版 = 有规矩("首页和外壳");');
     expect(布局).toContain("企业版={是企业版}");
     expect(await 读("src/components/AppShell.tsx")).toContain("企业版={企业版}");
     expect(await 读("src/components/AiDock.tsx")).toMatch(/<HomeChat[\s\S]*?企业版=\{企业版\}/);
     // 首页那条原本就传
-    expect(await 读("src/app/(app)/dashboard/page.tsx")).toContain("企业版={企业版()}");
+    expect(await 读("src/app/(app)/dashboard/page.tsx")).toContain('企业版={有规矩("首页和外壳")}');
   });
 
   it("记录页 AI 面板：企业版菜单和结果里都没有邀请；没传开关时按「智能总结」认", async () => {
@@ -126,7 +126,7 @@ describe("B6 客户侧栏名字上方", () => {
   it("企业版显示客户所在国家地区（11-04 用户：从「来源」改成国家地区）；关着照旧 渠道 > 转介绍 > 跟进方式", async () => {
     // 名单的数据跳转优化 PR-A 起挪进 @pane/roster-data.ts（layout 和名单接口共用一个函数）
     const s = await 读("src/app/(app)/@pane/roster-data.ts");
-    expect(s).toContain("const 企业 = 企业版();");
+    expect(s).toContain('const 企业 = 有规矩("首页和外壳");');
     expect(s).toContain(
       'source: 企业 ? 拼地址({ addrCountry: c.addrCountry, addrProvince: c.addrProvince, addrCity: c.addrCity }) || null : c.channel?.name ?? (c.referrerCustomerId ? "转介绍" : c.followUps[0] ? (FOLLOW_TYPE_MAP[c.followUps[0].type]?.label ?? null) : null),',
     );

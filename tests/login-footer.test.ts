@@ -20,7 +20,7 @@ describe("登录页页脚", () => {
   });
   it("page.tsx 用的条件与「居中」一致：企业版() && !multiTenant()", () => {
     const src = readFileSync("src/app/login/page.tsx", "utf8");
-    expect(src).toContain("const 居中卡 = 企业版() && !multiTenant();");
+    expect(src).toContain('const 居中卡 = 有规矩("部署") && !multiTenant();');
     expect(src).toContain("登录页页脚(居中卡, 读授权)");
     expect(src).toContain("居中={居中卡}");
   });

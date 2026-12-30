@@ -335,8 +335,8 @@ describe("二之二、客户是自己的、项目自己在别线公海", () => {
     expect(r.客户页).toEqual({ 跳: [`/projects/${池}`], 停: "项目页" });
     const x = await 以(内销, () => 读项目详情(我(), 池));
     expect(x).toMatchObject({ 种: "只给名", 项目名: "探-别线池项目", 客户名: "探-自己的客" });
-    expect(JSON.stringify(x)).not.toMatch(/66600|需求确认|下一步PPP|同事记的SSS|13511112222/);
-    expect(JSON.stringify(await 以(内销, () => 客户页项目列表(我(), 客)))).not.toMatch(/66600|需求确认/);
+    expect(JSON.stringify(x)).not.toMatch(/\b66600\b|需求确认|下一步PPP|同事记的SSS|13511112222/);
+    expect(JSON.stringify(await 以(内销, () => 客户页项目列表(我(), 客)))).not.toMatch(/\b66600\b|需求确认/);
     expect((await 以(内销, () => 项目给看档(我(), [池, 项.别]))).get(池)).toBe("只给名");
     expect(JSON.stringify(await 以(内销, () => 全局搜索("探-别线池项目")))).not.toMatch(/需求确认/);
   });

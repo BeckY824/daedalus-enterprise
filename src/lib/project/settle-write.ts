@@ -22,7 +22,7 @@ import { 底价低了告财务 } from "./finance-board/base-price-tell";
 import { 调平付款阶段, 老单吗, 结算前照一份, 存结算快照, 还原结算前, 阶段话 } from "./finance-board/stage-db";
 import { 结算后理退款, 撤结后恢复退款, 通知作废 } from "./finance-board/refund-db";
 import { 财务板块开着 } from "./finance-board/switch";
-import { 退款恢复 } from "@/lib/enterprise/notice-settle";
+import { 退款恢复 } from "@/lib/project/finance-board/notice-settle-finance";
 import type { Prisma } from "@/generated/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 是币种, 金额 } from "@/lib/currency";

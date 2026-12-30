@@ -1,6 +1,6 @@
 "use client";
 
-import { 去价链 } from "@/app/(app)/projects/[id]/finance/PriceLink"; import { 提醒未计入 } from "@/components/NotCountedTag";
+import { 去价链 } from "@/packs/price-cards"; import { 提醒未计入 } from "@/components/NotCountedTag";
 import ReceiveOffNotice from "@/components/ReceiveOffNotice"; import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import { 下一步选择器属性 } from "@/lib/project/next-step-picker";

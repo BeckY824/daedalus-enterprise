@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, COOKIE, COOKIE_SECURE } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { multiTenant } from "@/lib/tenant/context";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 视图票, 视图小时, 签视图票, 读会话身份, 能切换视图, 能被看, 当前视图, 视图放行 } from "@/lib/enterprise/view-as";
@@ -20,7 +20,7 @@ export type 视图结果 = { ok: true } | { ok: false; error: string };
  */
 export async function 开始视图(userId: string): Promise<视图结果> {
   // 演示部署（CRM_DEMO_SWITCH=1）有「切换身份」，菜单不给这一项（view-as-menu.ts 读视图名单），这里同样拒
-  if (!企业版() || multiTenant() || !有切换视图() || 演示切换()) return { ok: false, error: "这个部署没有切换视图" };
+  if (!有规矩("权限") || multiTenant() || !有切换视图() || 演示切换()) return { ok: false, error: "这个部署没有切换视图" };
   const 真 = await getSessionUser();
   if (!真) return { ok: false, error: "登录已过期，请重新登录" };
   const org = await 读组织();

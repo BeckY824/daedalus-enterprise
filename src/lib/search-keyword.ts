@@ -9,7 +9,7 @@ import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-
  * 2. 号码带空格：人照名片念着敲「138 0000」，库里存的是规整过的「13800001111」（lib/phone.ts），对不上；
  * 3. SQLite 的 LIKE 里 % 和 _ 是通配符，Prisma 不转义：搜「100%」把「100分客户」也搜出来，搜「a_b」连「axb」也算。
  */
-import { 企业版 } from "./enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 号键SQL } from "./phone-dedupe";
 import { prisma } from "./prisma";
 import type { Prisma } from "@/generated/prisma";
@@ -165,7 +165,7 @@ export async function 客户名索引式(词: string): Promise<string | null> {
  * userId 不给 = 当前登录的人；不走 cookie 的入口（AI 助手经 MCP 调）必须传
  */
 export async function 号码藏着(userId?: string): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("首页和外壳")) return false;
   const { 字段权限of } = await import("./enterprise/field-perm");
   if ((await 字段权限of(userId))("电话") === "藏") return true;
   // 兼教练（E-821）：号码只对别的角色给得到的客户放开，按号码搜会试出别的客户的号码，所以不按号码搜。
@@ -300,7 +300,7 @@ async function 客户号码SQL本体(raw: unknown, userId?: string, 含座机 = 
   if (!phone) return { sql: "(0)", values: [] };
   const p = 包含模式(phone);
   // 企业版客户没有电话（E-260）：客户电话那一句不比，号码都在联系人上（下面联系人两句）
-  const 比客户电话 = !企业版();
+  const 比客户电话 = !有规矩("首页和外壳");
   const 键们 = 整号键们(phone);
   // 号码片段是 ≥3 位的纯数字，三字索引一定比得了（迁移 141）；客户电话、WhatsApp 两句换成索引里的号键列，联系人两句照旧
   // 公海客户只认整号（见 整号键们）：每句拆成「不在公海：片段」「在公海：整号」两句
@@ -426,8 +426,8 @@ async function 一个词SQL(k: string, onlyPicker: boolean, 藏号: boolean, 不
   const 站 = 网址域名(k) ?? k;
   const pattern = 包含模式(k, true), phonePattern = 包含模式(phone ?? k), sitePattern = 包含模式(站, true);
   // 企业版客户没有电话（E-260，客户「客户没有电话这一说法」）：客户电话那几句不比；选客户弹窗、全局搜索（onlyPicker）改比联系人的电话（电话格 + 号码子表）
-  const 比客户电话 = !藏号 && !企业版();
-  const 比联系人电话 = !藏号 && 企业版();
+  const 比客户电话 = !藏号 && !有规矩("首页和外壳");
+  const 比联系人电话 = !藏号 && 有规矩("首页和外壳");
   const 键们 = 整号键们(phone);
   // 三字索引里的列；简称不在索引里，两条路各自另比（简称SQL / 本行那一格），选客户弹窗、全局搜索（onlyPicker）也比；名字、简称从「一律包含」里拆出来：公海里号码型名字只认整号（E-772）。学校等列照旧包含。回收站里的联系人（P9 软删）不算命中
   const fields = onlyPicker ? ["school"] : ["school", "major", "grade", ...(不比备注 ? [] : ["remark"])];

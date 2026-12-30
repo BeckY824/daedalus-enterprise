@@ -6,7 +6,7 @@ import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { requireUser } from "@/lib/auth";
 import { FOLLOW_TYPE_MAP } from "@/lib/constants";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { getBusiness } from "@/lib/business";
 import { 读名单项目 } from "@/lib/project/list";
@@ -100,7 +100,7 @@ async function 造行函数(me: 登录人, 企业: boolean, 客户们: 名单客
 async function 客户名单数据未打码(): Promise<{ data: CustomerRosterData; 默认页签: "全部" | "我的" }> {
   const me = await requireUser();
   // 业务员（带范围）先用裸 SQL 挑出那 50 位的编号再按编号取，免得范围那句 OR 把客户表整张扫两遍（lib/scope-sql.ts）
-  const 企业 = 企业版();
+  const 企业 = 有规矩("首页和外壳");
   /*
     公海不进这张名单（P-看-03「公海只在公海页签出现」，11-11 实点：总数和「全部」混进公海、「我的」从 50 位里筛成空）：
     总数 = 客户列表「客户」页签那个数（lib/pool-db.ts 客户页签数 的非公海；这里直接数非公海（scope-sql 看得到的非公海数），不数公海那头：
@@ -174,7 +174,7 @@ async function 本周要跟数据未打码(现在: Date = new Date()): Promise<{
   const me = await requireUser();
   // 门控与 weekEnabled 同源（名单数据里 weekEnabled 就是 企业版() 的结果）：本函数是同文件里 weekEnabled 的消费端；非企业版直接调也不扫表，回空。
   // 已有 企业版() 调用点 +1（capability-guard 基线 +1，理由：语义是「企业版才有的接口」、无对应能力 key，与 12-16 T-0392 同类）
-  if (!企业版()) return { weekRows: [], weekTotal: 0 };
+  if (!有规矩("首页和外壳")) return { weekRows: [], weekTotal: 0 };
   const 零点 = 北京今天零点(现在);
   const 截止 = new Date(零点.getTime() + 8 * 86_400_000); // 北京今天零点 + 8 天 = 第 7 天（含今天共 8 个自然日）末，与页面「今天 + 7 天 23:59」同口径
   const 今起 = (k: "plannedAt" | "nextStepAt") => ({ [k]: { gte: 零点, lt: 截止 } });
@@ -207,7 +207,7 @@ async function 本周要跟数据未打码(现在: Date = new Date()): Promise<{
 /** 项目详情中栏名单的数据（同上：@pane/projects/(detail)/layout.tsx 和 /api/roster/projects 共用）；不是企业版、项目模式关着回 null */
 async function 项目名单数据未打码(): Promise<ProjectRosterData | null> {
   const me = await requireUser();
-  if (!企业版() || (await getBusiness()).projectMode !== true) return null;
+  if (!有规矩("首页和外壳") || (await getBusiness()).projectMode !== true) return null;
   const 规则 = await 生效组织规则();
   const 名单 = await 读名单项目(me, 字典of(true, 规则.阶段.出口叫法));
   // 点一行直接去项目页会跳去的客户页（跳转优化 PR-A 3703 实操补）：不经过 /projects/<id> 再 replace 那段空正文；拿不准的照旧 /projects/<id>

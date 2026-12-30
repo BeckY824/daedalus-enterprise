@@ -5,13 +5,15 @@
 import type { SessionUser } from "@/lib/auth";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import type { Proposal } from "@/lib/agent/proposals";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 可记沟通项目们 } from "@/lib/project/follow-needs-project";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 取本人判, 是本人的, type 挑客户结果 } from "./feishu-inbox";
 import { 项目钮字 } from "./feishu-card";
 import { 判项目, 飞书记不了话 } from "./feishu-project-pick";
 import { 套写卡, 售后项目变了话 } from "./feishu-after-sale";
+
+const prisma = 包库("飞书");
 
 export const 页上只有交付话 = "这位客户只有已交付的项目，点下面的项目记售后回访";
 
@@ -19,7 +21,7 @@ export type 页售后 = { 项们: { id: string; 字: string }[] };
 
 /** 这一行是我待写的、客户我看得到，才往下判；别的情况交给 挑客户写入 照现有的话回 */
 async function 能判(我: SessionUser, 入站id: string, 客户id: string): Promise<boolean> {
-  if (!企业版() || typeof 入站id !== "string" || !入站id || typeof 客户id !== "string" || !客户id) return false;
+  if (!有规矩("飞书") || typeof 入站id !== "string" || !入站id || typeof 客户id !== "string" || !客户id) return false;
   const 行 = await prisma.inboundCommunicationIngest.findFirst({ where: { id: 入站id, channel: "feishu", status: "draft" }, select: { senderExternalId: true, draftJson: true } });
   if (!行 || !是本人的(行, await 取本人判(我.id), 我.id)) return false;
   return !!(await prisma.customer.findUnique({ where: { id: 客户id }, select: { id: true } }));

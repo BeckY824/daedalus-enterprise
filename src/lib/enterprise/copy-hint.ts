@@ -9,7 +9,7 @@
  * 不放行回 {ok:false}：前端 useSameCustomerCopy 只在 ok===true 时才记结果，和「不是复制」一样不出那句，状态条不冲突
  */
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup";
 import { 只读客户, 改得了客户, 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -46,7 +46,7 @@ export async function 读客户复制上一条(我: 用户 & { id: string }, cus
   if (typeof 内容 !== "string") return { ok: false, error: "没有要比的内容" };
   const 限 = 复制读法限频(我.id);
   if (限) return { ok: false, error: 限 };
-  if (!企业版()) return { ok: true, 复制: false };
+  if (!有规矩("导入")) return { ok: true, 复制: false };
   const 取客户 = () => prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, poolInvalidAt: true } });
   // 给了项目的（项目页 / 首页卡）权限由下面 核沟通项目 按项目核：项目成员可能看不到客户（限定层），客户按全部取，免得读法说「客户不在了」而保存（记项目沟通）能存
   const c = await (项目id ? 看全部(取客户) : 取客户());

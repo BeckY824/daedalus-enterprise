@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, beforeAll } from "vitest";
 import { 备好解析线程, 嵌套表单PDF, 文字炸弹PDF, 大图PDF, 压缩炸弹PDF } from "./helpers/invoice-pdf-worker";
-import { 开PDF, 发票文件错, 解析占着吗 } from "@/lib/invoice-ocr/pdf";
+import { 开PDF, 发票文件错, 解析占着吗 } from "@/lib/file-ocr/pdf";
 
 beforeAll(async () => { await 备好解析线程(); }, 60_000);
 

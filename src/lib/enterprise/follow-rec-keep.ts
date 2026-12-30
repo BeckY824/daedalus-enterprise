@@ -1,6 +1,6 @@
 /**
  * 沟通录音的声音留几天（T-0519 单 2）：设置值，默认 7，从保存成沟通那刻（endedAt）算；到期只删声音，文字、纪要留着。
- * 改了只影响还没删的（清理一轮 每次现读）；调小会删到已存的，要带着段数确认才存。录音点评仍是 coach-rec.ts 音频保留天。
+ * 改了只影响还没删的（清理一轮 每次现读）；调小会删到已存的，要带着段数确认才存。录音点评仍是 rec.ts 音频保留天。
  */
 import { recordAudit, type Actor } from "@/lib/audit";
 import { setSetting, 设置原值们 } from "@/lib/settings";

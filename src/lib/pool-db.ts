@@ -13,7 +13,7 @@ import { 看得到的客户数, 看得到的公海数 } from "@/lib/scope-sql";
 import { dayjs } from "@/lib/utils";
 import { 不掉公海的状态, 公海截止, 自动理由 } from "@/lib/pool";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 记客户放回人 } from "@/lib/owner-log-db";
 
@@ -34,7 +34,7 @@ const 扫过键 = "poolSweptOn";
  */
 export async function 自动掉公海(me: { id: string; name: string }, 今: Date = new Date()): Promise<number> {
   // 总管理员切换视图（只读预览，M-权限-08）期间、管理员（admin，只读）打开页面时不扫：渲染时顺手写库会被拒
-  if (企业版() && ((await 视图中跳过()) || (await 只读身份中(defaultClient)))) return 0;
+  if (有规矩("公海") && ((await 视图中跳过()) || (await 只读身份中(defaultClient)))) return 0;
   return 看全部(() => 按天扫(me, 今));
 }
 
@@ -60,7 +60,7 @@ async function 按天扫(me: { id: string; name: string }, 今: Date): Promise<n
   });
   // 申请移交 / 转让交接还没确认的不掉（X-38 → P-转-05：移交中不能领、不能转、不能删，挂到对方确认为止）。
   // 企业版业务配置锁 poolDays = 0，按天扫平时走不到这里；留着挡，免得哪天放开天数时把交接中的扔进公海
-  if (企业版() && 要掉.length) {
+  if (有规矩("公海") && 要掉.length) {
     const 中 = await 交接中的客户(要掉.map((c) => c.id));
     if (中.size) 要掉.splice(0, 要掉.length, ...要掉.filter((c) => !中.has(c.id)));
   }

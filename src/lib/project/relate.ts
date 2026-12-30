@@ -23,7 +23,7 @@ import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope";
 import { 去空 } from "@/lib/empty-value";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 可选项, 页面可选项, 选的原因, type 字典种类 } from "@/lib/enterprise/dict";
 import { 能管项目, 露客户 } from "./db";
 import { 页面看得到的客户 } from "./visible-customers";
@@ -48,7 +48,7 @@ const 项目不在 = { ok: false as const, error: "这个项目已经不在了�
 const 客户不在 = { ok: false as const, error: "这位客户已经不在了（或你看不到），刷新看看" };
 const 人不在 = { ok: false as const, error: "这位联系人已经不在了（或你看不到），刷新看看" };
 const 已关联 = { ok: false as const, error: "已经关联过了，刷新看看" };
-const 管不了 = (p: { pooledAt: Date | null }, org: Awaited<ReturnType<typeof 权限组织>>, 我: string) => ({ ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? 只看换话(org, 我, "只有项目负责人能改") : "只有项目负责人、老板或主管能改" });
+const 管不了 = (p: { pooledAt: Date | null }, org: Awaited<ReturnType<typeof 权限组织>>, 我: string) => ({ ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 有规矩("项目") ? 只看换话(org, 我, "只有项目负责人能改") : "只有项目负责人、老板或主管能改" });
 
 /** 多选：要是字符串数组；新选的得在启用着的里，已经存着的（停用了也算）不再对字典 */
 async function 认多选(kind: 字典种类, 名: string, v: unknown, 已有: readonly string[]): Promise<{ ok: true; 值: string | null } | { ok: false; error: string }> {
@@ -90,7 +90,7 @@ async function 看得到的人(contactId: unknown) {
 /** 加一家关联客户（可以顺手带上身份）。主客户不用加：它总在第一行，直接勾身份 */
 export async function 加关联客户(me: 谁, projectId: string, customerId: string, roles?: unknown): Promise<结果 & { 名?: string }> {
   const org = await 权限组织();
-  if (!企业版()) return 关着;
+  if (!有规矩("项目")) return 关着;
   const p = await 读项目(projectId);
   if (!p) return 项目不在;
   if (typeof customerId !== "string" || !customerId) return { ok: false, error: "请选一位客户" };
@@ -120,7 +120,7 @@ export async function 加关联客户(me: 谁, projectId: string, customerId: st
 /** 改一家的项目身份：主客户第一次勾时 upsert 一行；别的得已经关联着 */
 export async function 改客户身份(me: 谁, projectId: string, customerId: string, roles: unknown): Promise<结果 & { 名?: string; 变了?: boolean }> {
   const org = await 权限组织();
-  if (!企业版()) return 关着;
+  if (!有规矩("项目")) return 关着;
   const p = await 读项目(projectId);
   if (!p) return 项目不在;
   if (typeof customerId !== "string" || !customerId) return 客户不在;
@@ -147,7 +147,7 @@ export async function 改客户身份(me: 谁, projectId: string, customerId: st
 /** 解除一家关联客户。主客户解不了（在「编辑项目」里换主客户） */
 export async function 解除关联客户(me: 谁, projectId: string, customerId: string): Promise<结果 & { 名?: string }> {
   const org = await 权限组织();
-  if (!企业版()) return 关着;
+  if (!有规矩("项目")) return 关着;
   const p = await 读项目(projectId);
   if (!p) return 项目不在;
   if (typeof customerId !== "string" || !customerId) return 客户不在;
@@ -169,7 +169,7 @@ export async function 解除关联客户(me: 谁, projectId: string, customerId:
 /** 加一位关联联系人（可以顺手带上角色、立场）。主联系人不用加：它总在第一行 */
 export async function 加关联联系人(me: 谁, projectId: string, contactId: string, 改: { roles?: unknown; stance?: unknown } = {}): Promise<结果 & { 名?: string }> {
   const org = await 权限组织();
-  if (!企业版()) return 关着;
+  if (!有规矩("项目")) return 关着;
   const p = await 读项目(projectId);
   if (!p) return 项目不在;
   if (typeof contactId !== "string" || !contactId) return { ok: false, error: "请选一位联系人" };
@@ -201,7 +201,7 @@ export async function 加关联联系人(me: 谁, projectId: string, contactId: 
 /** 改一位的项目角色 / 立场（没传的不动）：主联系人第一次改时 upsert 一行；别的得已经关联着 */
 export async function 改联系人角色立场(me: 谁, projectId: string, contactId: string, 改: { roles?: unknown; stance?: unknown }): Promise<结果 & { 名?: string; 变了?: boolean }> {
   const org = await 权限组织();
-  if (!企业版()) return 关着;
+  if (!有规矩("项目")) return 关着;
   if (!改 || typeof 改 !== "object") return { ok: false, error: "要改什么？" };
   const p = await 读项目(projectId);
   if (!p) return 项目不在;
@@ -237,7 +237,7 @@ export async function 改联系人角色立场(me: 谁, projectId: string, conta
 /** 解除一位关联联系人。主联系人解不了（在「编辑项目」里换） */
 export async function 解除关联联系人(me: 谁, projectId: string, contactId: string): Promise<结果 & { 名?: string }> {
   const org = await 权限组织();
-  if (!企业版()) return 关着;
+  if (!有规矩("项目")) return 关着;
   const p = await 读项目(projectId);
   if (!p) return 项目不在;
   if (typeof contactId !== "string" || !contactId) return 人不在;
@@ -299,7 +299,7 @@ export const 看不到的联系人 = "同事的联系人";
  * 调用方先按 露客户 认过这个项目（同画像），这里每一行再认一遍：看不到的只给占位名
  */
 export async function 项目关联们(me: { id: string }, projectId: string): Promise<项目关联 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("项目")) return null;
   const p = await 读项目(projectId);
   if (!p) return null;
   const [客户行, 联系人行, 主联系人, 身份, 角色, 立场] = await Promise.all([
@@ -358,7 +358,7 @@ export type 参与项目行 = { projectId: string; 名: string; 身份: string[]
  * 主客户那几行（这位客户是项目主客户、又勾过身份的）也回来，界面上并进原来的项目列表那几行里
  */
 export async function 客户参与的项目(customerId: string, 字典: 阶段字典): Promise<参与项目行[] | null> {
-  if (!企业版()) return null;
+  if (!有规矩("项目")) return null;
   const 行 = await prisma.projectCustomer.findMany({
     where: { customerId },
     orderBy: { createdAt: "desc" },

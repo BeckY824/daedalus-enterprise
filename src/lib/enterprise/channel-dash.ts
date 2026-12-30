@@ -36,15 +36,15 @@ import {
 } from "../review/metrics";
 import type { 阶段字典 } from "../project/stage-dict";
 import { 渠道启用, 主渠道显示名, 是历史未分店, type 主渠道行 } from "./channel-main-core";
+import type { 周期, 档, 看板区间, 看板项目, 看板投入, 渠道期数, 期名单, 看板底数, 看板渠道, 环形, 预警项, 预警, 看板 } from "../stat-types";
+export type { 周期, 档, 看板区间, 看板项目, 看板投入, 渠道期数, 期名单, 看板底数, 看板渠道, 环形, 预警项, 预警, 看板 };
 
-export const 周期们 = ["本月", "本季", "全部"] as const;
-export type 周期 = (typeof 周期们)[number];
+export const 周期们 = ["本月", "本季", "全部"] as const satisfies readonly 周期[];
 /**
  * 档位（11-04 P-界面-10）：三个预设之后多一个「自定义」。地址栏 view=自定义&from=&to=，读法、北京日界线、两头都含
  * 用数据页那一份公共件（lib/custom-date-range.ts 读日期段 / 日期段界），这里只收算好的两个瞬间
  */
 export const 自定义 = "自定义";
-export type 档 = 周期 | typeof 自定义;
 
 /** 地址栏 view 读成档（1215A-26：时间段写进地址栏，返回、刷新、复制链接都保持）：认不出的、没写的 = 全部 */
 export function 档自地址(view: string | null | undefined): 档 {
@@ -64,66 +64,8 @@ export const 榜最多 = 5;
 /** 周期从哪一刻起（北京时间当月 / 当季第一天零点）；全部 = null 不限。算法在复盘口径层 review/metrics.ts */
 export const 周期起点: (周期: 周期, 今: Date) => Date | null = 层周期起点;
 
-/** 自定义那一段的真实瞬间：日期段界() 给的 开始日 00:00 到 结束日 23:59:59.999，两头都含 */
-export type 看板区间 = { from: Date; to: Date };
 
-export type 看板项目 = {
-  /** 已按 项目算哪个渠道() 归好 */
-  channelId: string | null;
-  phase: string;
-  result: string | null;
-  amount: number;
-  currency: string;
-  /** 多合同开着：合同合计里别的币种（主币种在 amount / currency），各进各的成交额；没有不给 */
-  别币?: { 币种: string; 数: number }[];
-  /** 金额待核（待核算数 判过、遮着的不给）：照旧计入成交额，只数单数 */
-  amountPending?: boolean;
-  createdAt: Date;
-  /** 补建的（老客户补的潜客培育，project/system-created.ts）：不是这段时间新建的，分档（本月 / 本季 / 自定义）的「总线索」不算它，「全部」照算、只是不进两个转化率 */
-  补建?: boolean;
-  /** EntLeadVerify.verdict；没有那一行 = null（当没判） */
-  判定: string | null;
-  /** 市场判定（E-951，起算后最近一次）：合格 / 不合格；没判、起算之前、开关关着 = 不给 / null（不进分母） */
-  市场判?: "合格" | "不合格" | null;
-  /** 起步阶段：建项目那条节点日志（fromPhase 空）的 toPhase；没有 = 线索（同列表） */
-  起步?: string;
-  /** 节点日志（kind = node）的到哪、何时，顺序不要紧 */
-  节点们: { toPhase: string; at: Date }[];
-  /** 签约日期（188）：填了订单时间就取它 */
-  signDate?: Date | null;
-  /**
-   * 看的人点进去在哪看得到（11-11）：项目列表 / 公海页（公海名单条件）/ 两边都不列（null，只能数到）。
-   * 读库带了「是谁在看」才有；没有就不拆
-   */
-  名单?: "列表" | "公海" | null;
-};
-/** kind 不给、或不是「充值」，都当消耗（channel-stats.ts 是消耗） */
-export type 看板投入 = { channelId: string; amount: number; currency: string; date: Date; kind?: string | null };
 
-/** 一个渠道一段时间的底数；起线索 / 起有效 / 起转商机 / 起有效转商机 只数从线索起步的，给线索→商机用；两个「转」是前两个里到过商机的 */
-export type 渠道期数 = {
-  线索: number;
-  /** 其中已流失的（线索流失，含验证判无效）：总线索照数，卡片小字写「含已流失 M 条」 */
-  已流失?: number;
-  /** 同批新建项目里，还在线索阶段、没结局的（= 下表「关联线索」）/ 已转商机或订单的（不在线索阶段，含后来丢单的）；三项 + 已流失 = 线索（E-589） */
-  关联线索?: number; 已转?: number;
-  已判定: number; 有效: number; 商机: number; 订单: number; 成交: 币种合计[]; 投入: 币种合计[];
-  /** 成交里金额待核的单数（已含在成交里）；没有 = 不给 */
-  成交待核?: number;
-  起线索: number; 起有效: number; 起转商机: number; 起有效转商机: number;
-  /** 这一档的线索 / 商机 / 订单里各有几个是补建的（已判定 / 有效 = 补建线索里判过的 / 判有效的）：个数照数，
-   * 算商机→订单、判够一半、低效预警时减掉；减掉后线索不满 预警线索下限 的不报低效；没有不给 */
-  补建线索?: number; 补建商机?: number; 补建订单?: number; 补建已判定?: number; 补建有效?: number;
-  /** 市场判定（E-951）：这一档新建的线索里市场判过的 / 其中判合格的；没有这两项 = 当 0 */
-  市场判过?: number; 市场判合格?: number;
-  /** 项目带了 名单 才有：线索（同期新建）里项目列表 / 公海页各几条；商机、订单里在公海页的几条（只写字，不链） */
-  名单?: 期名单;
-};
-export type 期名单 = { 列表: number; 公海: number; 商机公海: number; 订单公海: number; 商机看不到?: number; 订单看不到?: number };
-/** 自定义 只在网址带了区间时有 */
-export type 看板底数 = Record<周期, Record<string, 渠道期数>> & { 自定义?: Record<string, 渠道期数>;
-  /** 市场判定开关开着（E-951）：界面据此多摆「MQL 合格率（市场判定）」、把「有效率」叫成「SQL 有效率（销售验证）」；关着 / 没给 = 界面和原来一样 */
-  市场判定开?: boolean };
 
 /** 算到达时间只要这三样（看板项目、列表的 统计用项目 都能给） */
 type 到达用 = Pick<看板项目, "phase" | "createdAt" | "节点们" | "signDate">;
@@ -175,52 +117,6 @@ export function 筛渠道<T extends 可筛>(行: T[], f: 渠道筛选): T[] {
   );
 }
 
-export type 看板渠道 = { id: string; name: string; attr: string | null; channelOwnerName: string; 投入数?: number };
-export type 环形 = { 按: "属性" | "负责人"; 段: { 名: string; 数: number }[] };
-export type 预警项 = { 指标: string; 值: string };
-export type 预警 = { id: string; name: string; 线索: number; 项: 预警项[] };
-export type 看板 = {
-  渠道数: number;
-  线索: number;
-  /** 总线索里已流失的（线索流失）：小字写「含已流失 M 条」，0 条不写 */
-  已流失: number;
-  /** 总线索 = 关联线索 + 已流失 + 已转商机/订单（E-589，三个数都写在卡片小字上） */
-  关联线索: number;
-  已转: number;
-  已判定: number;
-  有效: number;
-  商机: number;
-  订单: number;
-  成交: 币种合计[];
-  /** 成交里金额待核的单数，界面注「含待核 N 单」；没有 = 不给 */
-  成交待核?: number;
-  投入: 币种合计[];
-  /** 有效 ÷ 已判定；一条没判 = null */
-  有效率: number | null;
-  /** 市场判定（E-951）：判合格 / 判过 / 合格 ÷ 判过（一条没判 = null）；这一档新建的线索 */
-  市场合格: number;
-  市场判过: number;
-  市场合格率: number | null;
-  /** 线索→商机，分母见文件头 */
-  转商机: { 比例: number | null; 分母: "总线索" | "有效线索" };
-  /** 订单 ÷ 商机（两头都减掉补建的） */
-  转订单: number | null;
-  产出比: number | null;
-  产出比说明: string | null;
-  /** null = 这一格收起 */
-  环: 环形 | null;
-  预警: 预警[];
-  /**
-   * 线索榜：这批渠道里这一档有新线索的全部渠道，按线索数从多到少（同数按列表顺序）；界面收起时只摆前 榜最多 个。
-   * 名单：这一行的线索点进去，项目列表里几条、公海页几条（带了名单才有）
-   */
-  榜: { id: string; name: string; 线索: number; 名单?: { 列表: number; 公海: number } }[];
-  /** 这批渠道合起来、在公海页的几条（总线索 / 商机 / 订单卡上「其中 M 条在公海」）；没带名单 = undefined */
-  公海?: { 线索: number; 商机: number; 订单: number };
-  /** 这批渠道里一笔投入都没录过的个数（不分周期），和第一个的 id */
-  未录投入: number;
-  首个未录: string | null;
-};
 
 const 比 = (a: number, b: number) => (b > 0 ? a / b : null);
 

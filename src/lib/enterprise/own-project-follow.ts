@@ -11,7 +11,7 @@ import { readSecret } from "@/lib/secret";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 import { 可记沟通项目们, 核沟通项目, 沟通要选项目话, 要挂项目的类型 } from "@/lib/project/follow-needs-project";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图只读话 } from "./view-as-words";
 import type { 谁 } from "./permissions";
 
@@ -20,7 +20,7 @@ export type 自己的项目 = { projectId: string; name: string };
 
 /** 我负责、不在公海、挂在这位客户名下的项目。项目走限定读（回避期这些看不到的照旧看不到）；切换视图只读，不认 */
 export async function 自己负责的项目(me: 我, customerId: string, projectId: string | null | undefined): Promise<自己的项目 | null> {
-  if (!企业版() || me.视图由 || !customerId || !projectId) return null;
+  if (!有规矩("公海") || me.视图由 || !customerId || !projectId) return null;
   const p = await prisma.project.findFirst({ where: { id: projectId, customerId, ownerId: me.id, ...项目不在公海, deletedAt: null }, select: { id: true, name: true } });
   if (!p || !(await 看全部(() => prisma.customer.count({ where: { id: customerId, deletedAt: null } })))) return null;
   return { projectId: p.id, name: p.name };
@@ -51,7 +51,7 @@ const 签对 = (给: string, 要: string) => {
  * 几个的不签：人在卡上选。卡要经过浏览器，签名是防改；不放时间，同一张卡两次确认照旧认得出是同一张
  */
 export async function 签出卡项目(userId: string, customerId: string): Promise<{ 出卡项目?: string }> {
-  if (!企业版() || !customerId) return {};
+  if (!有规矩("公海") || !customerId) return {};
   const me = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
   if (!me) return {};
   const 看得到 = (await prisma.customer.count({ where: { id: customerId } })) > 0;
@@ -65,7 +65,7 @@ export async function 签出卡项目(userId: string, customerId: string): Promi
  * 客户类卡（T-0822）同一套：客户编号放 客户ids，出卡时我是这位客户负责人的才签
  */
 export async function 签出卡负责(userId: string, ids: readonly unknown[], 客户ids: readonly unknown[] = []): Promise<{ 出卡负责?: string[] }> {
-  if (!企业版()) return {};
+  if (!有规矩("公海")) return {};
   const 留 = (们: readonly unknown[]) => [...new Set(们.filter((x): x is string => typeof x === "string" && !!x))];
   const 项 = 留(ids), 客 = 留(客户ids);
   const 我的项 = await 分段查(项, (段) => prisma.project.findMany({ where: { id: { in: 段 }, ownerId: userId, ...项目不在公海, deletedAt: null }, select: { id: true } }));
@@ -144,7 +144,7 @@ function 认出卡项目(me: 我, 卡: 沟通卡): { id: string } | { 错: strin
  * 看得到客户的人：没在卡上选时才填出卡那个，能不能记由 saveFollowUp 核（回 null = 照原来的走）
  */
 export async function 记沟通卡的项目(me: 我, 卡: 沟通卡, 看得到: boolean): Promise<自己的项目 | { 错: string } | null> {
-  if (!企业版()) return null;
+  if (!有规矩("公海")) return null;
   const 签的 = 认出卡项目(me, 卡);
   if (签的 && "错" in 签的) return 签的;
   if (看得到) return 签的 && !卡.projectId && 要挂项目的类型(卡.type) ? { projectId: 签的.id, name: "" } : null;
@@ -166,7 +166,7 @@ const 项目还在 = async (id: string) => (await 看全部(() => prisma.project
 
 /** 撤销认不上时的实话：我记的那条还在、项目也在，只是进了公海（T-0849，客户跟着一起进的也说项目）或不归我负责了；别的情况回 null（照旧说不在了） */
 export async function 撤不了的话(me: 我, customerId: string, followUpId: string): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("公海")) return null;
   if (me.视图由) return 视图只读话;
   const 挂 = await 看全部(() => prisma.followUpProject.findFirst({ where: { followUpId, followUp: { ownerId: me.id, customerId, deletedAt: null } }, select: { projectId: true } }));
   if (!挂 || !(await 项目还在(挂.projectId)) || (await 自己负责的项目(me, customerId, 挂.projectId))) return null;
@@ -182,7 +182,7 @@ export async function 记沟通卡称呼(userId: string, customerId: string): Pr
 }
 
 async function 我能记的(me: 我, customerId: string): Promise<自己的项目[]> {
-  if (!企业版() || !customerId) return [];
+  if (!有规矩("公海") || !customerId) return [];
   const 们 = await Promise.all((await 可记沟通项目们(me, customerId)).可记.map((p) => 自己负责的项目(me, customerId, p.id)));
   return 们.filter((p) => p !== null);
 }

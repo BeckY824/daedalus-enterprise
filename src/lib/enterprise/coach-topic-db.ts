@@ -11,10 +11,10 @@
  */
 import { 别线公海项目只给名 } from "./pool-line-view";
 import { 统计起算条件 } from "@/lib/enterprise/stats-start";
-import { prisma, defaultClient } from "@/lib/prisma";
+import { 包库带原始, 包库不限范围 } from "@/lib/pack-db";
 import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 正在切换视图 } from "./view-as";
 import { 公海名打码, 公海文字打码 } from "./phone-mask";
 import { 读组织, type 组织 } from "./org";
@@ -27,11 +27,14 @@ import {
 import { 能看项目, 权限项目选, type 谁 } from "./permissions";
 import { 读离职交接自, 读离职交接批 } from "./offboard-trace";
 import { 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了, 通知文字打码 } from "./notice-mask";
-import { 录音点评开着, 录音可用, 我的录音草稿, 没开放话, type 录音给界面 } from "./coach-rec-db";
-import { 删主题的录音文件 } from "./coach-rec-read";
-import { 能听原声, 给人看的文字 } from "./coach-rec";
-import { 夹页, 复盘列表每页, type 主题范围, type 主题状态筛, type 复盘主题 } from "@/lib/project/review-tabs";
-import { 主题办结 } from "@/lib/enterprise/notice-settle";
+import { 录音点评开着, 录音可用, 我的录音草稿, 没开放话, type 录音给界面 } from "./recording/rec-db";
+import { 删主题的录音文件 } from "./recording/rec-read";
+import { 能听原声, 给人看的文字 } from "./recording/rec";
+import { 夹页, 复盘列表每页, type 主题范围, type 主题状态筛, type 复盘主题 } from "@/lib/project/topic-list";
+import { 主题办结 } from "@/lib/enterprise/coach-topic-settle";
+
+const prisma = 包库带原始("教练");
+const defaultClient = 包库不限范围("教练");
 
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -80,7 +83,7 @@ export type 项目主题们 = {
   /** 当前登录的人（切换视图时没有）：这台设备上没传上去的录音按账号认，项目进了公海也要认得出（T-0871） */
   我?: string;
   /**
-   * 录音点评（11-22 PR2，lib/enterprise/coach-rec-db.ts）：开关开着、我能发时才有——「传录音文件」入口和我自己没传完 / 待提交的录音草稿。
+   * 录音点评（11-22 PR2，lib/enterprise/recording/rec-db.ts）：开关开着、我能发时才有——「传录音文件」入口和我自己没传完 / 待提交的录音草稿。
    * 开关关着 = 没有这一格，页面和原来一样。
    * 可录（PR4）= 录音可用（开关 + 密钥 + ffmpeg 自检）：false 时不出「传录音文件」、待提交卡「提交整理」灰着，已有的草稿照样显示
    */
@@ -151,7 +154,7 @@ async function 给界面(me: 谁, 行们: 主题库行[], p: 项目行, 判: 主
  * 没关的（待回复、已回复）排前面钉在沟通卡顶上，不混进沟通记录的分页
  */
 export async function 读项目主题(me: 谁, projectId: string): Promise<项目主题们 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("教练")) return null;
   const p = await 读项目(projectId);
   if (!p) return null;
   const org = await 读组织();
@@ -194,7 +197,7 @@ export async function 读项目主题(me: 谁, projectId: string): Promise<项�
 
 /** 按编号取一条（通知跳转、回复后刷新用）：看不到项目、看不到这条、删了的 = null */
 export async function 读一条主题(me: 谁, topicId: string): Promise<主题给界面 | null> {
-  if (!企业版() || typeof topicId !== "string" || !topicId) return null;
+  if (!有规矩("教练") || typeof topicId !== "string" || !topicId) return null;
   const t = await defaultClient.entCoachTopic.findUnique({ where: { id: topicId }, include: { replies: { orderBy: { createdAt: "asc" } } } });
   if (!t || t.deletedAt) return null;
   const p = await 读项目(t.projectId);
@@ -247,7 +250,7 @@ const 录音变了 = "这条录音刚变了（可能在别的窗口发出或删�
  * 权限、输入、留痕、通知同一套（P-教练-21：负责人收到的仍是主题通知，标题 + 去哪看，不带录音、转写）
  */
 async function 发起(me: 人, projectId: string, 输入: { title?: unknown; body?: unknown }, 录音id: string | null, 录音版本?: Date): Promise<结果<{ id: string }>> {
-  if (!企业版()) return { ok: false, error: "教练主题只在企业版里有" };
+  if (!有规矩("教练")) return { ok: false, error: "教练主题只在企业版里有" };
   const p = await 读项目(projectId);
   if (!p) return { ok: false, error: "项目不在了，刷新看看" };
   const org = await 读组织();
@@ -319,7 +322,7 @@ export async function 发录音点评(me: 人, 录音id: unknown, 输入: { titl
 
 /** 回复（Q7）：负责人回 → 已回复；发起人追问 → 待回复；第三方回不改状态（回复后状态）。关了、冻结了的不能回 */
 export async function 回复主题(me: 人, topicId: string, body: unknown): Promise<结果<{ status: 主题状态; 提示?: string }>> {
-  if (!企业版()) return { ok: false, error: "教练主题只在企业版里有" };
+  if (!有规矩("教练")) return { ok: false, error: "教练主题只在企业版里有" };
   const x = await 读主题(topicId);
   if (!x || x.t.deletedAt) return 主题没了;
   const org = await 读组织();
@@ -353,7 +356,7 @@ export async function 回复主题(me: 人, topicId: string, body: unknown): Pro
 
 /** 关闭（Q7）：发起人或系统管理员；关了只读、留痕 */
 export async function 关闭主题(me: 人, topicId: string): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "教练主题只在企业版里有" };
+  if (!有规矩("教练")) return { ok: false, error: "教练主题只在企业版里有" };
   const x = await 读主题(topicId);
   if (!x || x.t.deletedAt) return 主题没了;
   const org = await 读组织();
@@ -369,7 +372,7 @@ export async function 关闭主题(me: 人, topicId: string): Promise<结果> {
 
 /** 软删（Q8）：只有系统管理员；第一版只在 deletedAt 打记号（主题进回收站 = false），不进回收站、不能恢复 */
 export async function 删主题(me: 人, topicId: string): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "教练主题只在企业版里有" };
+  if (!有规矩("教练")) return { ok: false, error: "教练主题只在企业版里有" };
   const x = await 读主题(topicId);
   if (!x || x.t.deletedAt) return 主题没了;
   if (!能删主题(me, await 读组织())) return { ok: false, error: "主题发出后不能删，只有系统管理员能删" };
@@ -386,7 +389,7 @@ export async function 删主题(me: 人, topicId: string): Promise<结果> {
  * 从状态出发连项目（索引 status + projectId）
  */
 export async function 待回复主题of(userId: string): Promise<{ 条数: number; 最早: { at: string; projectId: string; title: string } | null }> {
-  if (!企业版() || !userId) return { 条数: 0, 最早: null };
+  if (!有规矩("教练") || !userId) return { 条数: 0, 最早: null };
   // 待办提醒（要回复的件数），不按起算日截：数 = 要办的件
   const where = { status: "待回复", deletedAt: null, project: { ownerId: userId, pooledAt: null, deletedAt: null } };
   const [条数, 最早] = await Promise.all([
@@ -409,7 +412,7 @@ export async function 复盘主题of(
   q: { 范围: 主题范围; 状态?: 主题状态筛 | ""; 页?: number; 每页?: number },
 ): Promise<复盘主题> {
   const 每页 = q.每页 ?? 复盘列表每页;
-  if (!企业版()) return { 总数: 0, 页: 1, 行: [] };
+  if (!有规矩("教练")) return { 总数: 0, 页: 1, 行: [] };
   const 状态 = q.范围 === "wait" ? "待回复" : q.状态 || undefined;
   // 数据核算起始时间（E-1372）：议题挂在项目上，按项目建档日截（总数、分页同一份）；没设 = 条件逐字不变。首页「待回复主题」是待办提醒，不截（见 待回复主题of）
   const 起算 = await 统计起算条件();

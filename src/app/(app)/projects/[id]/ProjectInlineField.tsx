@@ -6,7 +6,7 @@ import Shortcut from "@/components/Shortcut";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useFormDraft, useDraftScope } from "@/components/FormDraft";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 去价卡 } from "./finance/PriceJump";
+import { 去价卡 } from "@/packs/price-cards";
 import { 真回车 } from "@/lib/enter-key";
 
 /** 编辑器拿到的：草稿、改草稿、提交（下拉、日期选了就存，传选中的值，不等 setState）、在不在存 */

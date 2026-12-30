@@ -320,6 +320,7 @@
   :root:root :is(.rbk-more, .rbk-reset, .rbk-none-reset).ant-btn { min-height: var(--hit-touch); }
   /* 范围分段：触屏点击区 44（同 L-A 导入导出） */
   :root:root .rbk-scope .ant-segmented-item-label { min-height: var(--hit-touch); line-height: var(--hit-touch); }
+  :root:root .rbk-scope.ant-segmented { padding-block: 0; } /* 上下留白算进去会比旁边的「筛选」高 4（T-1011） */
 }
 /* 「我已完成」框：每格有标签，格间 12 */
 :root:root .bk-done-form { display: flex; flex-direction: column; gap: var(--s3); }

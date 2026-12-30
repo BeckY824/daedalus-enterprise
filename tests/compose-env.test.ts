@@ -21,7 +21,7 @@ const 不用进容器: Record<string, string> = {
   ENT_LICENSE_PATH: "企业版 systemd 部署用，不走 compose；不配走默认位置",
   // 导入每趟写多久（2026-10-21 上万条导入）：只给测试调短用，不配就是 2 秒
   IMPORT_SEGMENT_MS: "测试调短每趟时长用，不配走默认 2 秒",
-  // 发票 PDF 解析线程的路径（lib/invoice-ocr/pdf.ts）：只给用例 / 排查指到别处
+  // 发票 PDF 解析线程的路径（lib/file-ocr/pdf.ts）：只给用例 / 排查指到别处
   INVOICE_PDF_WORKER: "用例 / 排查用，不配走默认 ocr-server/pdf-worker.mjs",
   // 桌面端壳（desktop/main.js）起本地服务时传的，托管版没有这回事
   DESKTOP_LOCAL: "桌面端壳传",
@@ -78,6 +78,7 @@ const 不用进容器: Record<string, string> = {
   ENT_TENCENT_ASR_REGION: "腾讯云语音识别的地域头，可选；企业版写在服务器的 .secret-env 里，不经 compose（lib/enterprise/asr/tencent.ts）",
   ENT_TENCENT_ASR_ENGINE_8K: "8k 录音用的腾讯云引擎名覆盖，不设 = 8k_zh_large；企业版按需写在服务器的 .secret-env 里，不经 compose（lib/enterprise/asr/tencent.ts）",
   ENT_TENCENT_ASR_ENGINE_16K: "16k 录音用的腾讯云引擎名覆盖，不设 = 16k_zh_en_2.0；企业版按需写在服务器的 .secret-env 里，不经 compose（lib/enterprise/asr/tencent.ts）",
+  CRM_PACKS_OFF: "装机清单：写哪几个功能包没装，不设 = 全装（lib/packs-off.ts）；只在企业版生效，按家写在私有部署服务器的 .env 里，不经 compose",
   CRM_TELEMETRY: "企业版运行记录（页面报错、慢请求落盘）的关闭开关：企业版默认开，设成 0 才关；根目录各 compose 不开企业版、读了也不起作用（lib/telemetry/store.ts）",
   CRM_TELEMETRY_DIR: "企业版运行记录的落盘目录，不设就放库文件旁边的 telemetry/（跟着数据卷走）；只在要另指位置时配（lib/telemetry/store.ts）",
   CRM_TELEMETRY_SLOW_MS: "企业版运行记录里「慢请求」的门槛，默认 500 毫秒；只在排查时调（lib/telemetry/server.ts）",

@@ -13,7 +13,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { getBusiness } from "@/lib/business";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 三态规则 } from "@/lib/project/org-rules";
@@ -30,7 +30,7 @@ import { 读驻场暂缓, 现在暂缓中们, 客户在暂缓 } from "./tri-stat
 
 /** 三态在不在跑（同 tri-state-db.ts 三态开着；这里不引那份，免得列表页带上夜扫那一串） */
 export async function 三态界面开着(): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("权限")) return false;
   if ((await getBusiness()).projectMode !== true) return false;
   return (await 生效组织规则()).三态.开;
 }
