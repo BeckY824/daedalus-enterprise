@@ -56,3 +56,5 @@
   :root:root .ho-xl .ant-select { min-height: 44px; }
   :root:root .ho-xl .ant-modal-close { width: 44px; height: 44px; top: var(--s2); inset-inline-end: var(--s2); }
 }
+/* 平均交给：按接手人分组的那一行 */
+.ho-xl .cl-taker { font-weight: 600; padding: 8px 0 4px; }

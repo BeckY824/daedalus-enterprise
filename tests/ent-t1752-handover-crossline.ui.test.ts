@@ -145,8 +145,13 @@ const 打页 = () => (页包 ??= build({ stdin: { loader: "tsx", resolveDir: pro
     const 同线={行线:Object.fromEntries(客户.map((c,i)=>['c:'+c.id,线(i)])),线成员:{内贸:['x','y'],外贸:['y','z']}};
     const 候选=[{id:'x',name:'接手甲',线:'内贸'},{id:'y',name:'接手乙',线:'两边都做'},{id:'z',name:'接手丙',线:'外贸'}];
     const 预看=async(f,to,对象)=>{window.__看=对象;return {能发起:true,拒:null,位们:客户.map((c,i)=>({客户id:c.id,客户名:c.name,需确认:要确认,四样:{接手人线:null},对象:[{种:'客户',id:c.id,原负责人:'a',原线:线(i),名:c.name}]}))}};
+    // 平均：第 i 位客户轮流给；__漏 = 名单变了、少最后一位
+    const 平均预看=async(f,to,排,筛)=>{(window.__平看=window.__平看||[]).push([f,to,排,筛??null]);const 批=window.__漏?客户.slice(0,-1):客户;
+      const 归=(i)=>to[i%to.length],人线=(id)=>id==='x'?'内贸':id==='z'?'外贸':null;
+      return {能发起:true,拒:null,单列:[],分法:to.map((t)=>({接手人:t,客户:批.filter((_,i)=>归(i)===t).map((c)=>c.id)})),
+        位们:批.map((c,i)=>({客户id:c.id,客户名:c.name,需确认:要确认,四样:{接手人线:人线(归(i))},对象:[{种:'客户',id:c.id,原负责人:'a',原线:线(i),名:c.name}]}))}};
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={{algorithm:document.documentElement.dataset.mode==='dark'?theme.darkAlgorithm:theme.defaultAlgorithm}}><App><BusinessProvider value={DEFAULT_BUSINESS}>
-      <HandoverView 人们={人们} 候选={候选} 平均候选={{a:候选}} 同线={同线} 项目模式={false} 系统管理员 下属={[]} 跨线预看={预看}/></BusinessProvider></App></ConfigProvider>);
+      <HandoverView 人们={人们} 候选={候选} 平均候选={{a:候选}} 同线={同线} 项目模式={false} 系统管理员 下属={[]} 跨线预看={预看} 平均预看={平均预看}/></BusinessProvider></App></ConfigProvider>);
   };
 ` }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [页插件], logLevel: "silent" }).then((r) => r.outputFiles[0].text));
 
@@ -155,7 +160,7 @@ async function 开页(n: number, 要确认: boolean, width = 1280, mode = "light
   await page.goto("http://cl.test"); // 换成整页的包
   await page.addStyleTag({ content: 样 }); await page.addScriptTag({ content: await 打页() });
   await page.evaluate(([a, b]) => (Reflect.get(window, "__go") as (a: unknown, b: unknown) => void)(a, b), [n, 要确认] as const);
-  await page.locator(".ho-split-go").waitFor();
+  await page.locator(".ls-ho-avg").first().waitFor();
   return { page, errors };
 }
 async function 选全部(page: Page) {
@@ -210,6 +215,65 @@ it.each([[1280, "light"], [390, "light"], [1280, "dark"]] as const)("整批 30 �
   const 调 = (await 取(page, "__调")) as unknown[][];
   expect(调).toHaveLength(2);
   expect((调[1][4] as unknown[]).length).toBe(30);
+  expect(errors).toEqual([]);
+  await page.close();
+}, 90_000);
+
+async function 点平均(page: Page) {
+  await page.locator(".ls-ho-avg").first().click();
+  await page.locator(".ls-ho-avg-pop:visible").waitFor();
+  await page.locator(".ls-ho-avg-pop .ant-btn-primary").click();
+}
+
+it("平均移交：不用确认的不弹，参数和原来一样；两条线都有也能点开，说清会混着分", async () => {
+  const { page, errors } = await 开页(4, false);
+  await page.locator(".ls-ho-avg").first().click();
+  await page.locator(".ls-ho-avg-pop").getByText("内贸 2 位、外贸 2 位会混着分", { exact: false }).waitFor();
+  await page.locator(".ls-ho-avg-pop .ant-btn-primary").click();
+  await expect.poll(() => 取(page, "__调")).toEqual([["交接平均", "a", ["x", "y", "z"], []]]);
+  expect(await page.getByTestId("cross-line").count()).toBe(0);
+  expect(errors).toEqual([]);
+  await page.close();
+}, 60_000);
+
+it("平均移交只有一条线时：别线的人列在后面、默认不勾，勾上才分", async () => {
+  const { page, errors } = await 开页(1, false);
+  await page.locator(".ls-ho-avg").first().click();
+  const 行 = page.locator(".ls-ho-avg-pop .ls-ho-avg-row");
+  expect(await 行.allInnerTexts()).toEqual(["接手甲 · 内贸：1 位客户", "接手乙 · 两边都做：0 位客户", "接手丙 · 外贸：0 位客户"]);
+  const 勾 = 行.getByRole("checkbox");
+  expect(await 勾.evaluateAll((es) => es.map((e) => (e as HTMLInputElement).checked))).toEqual([true, true, false]);
+  await 勾.nth(2).check();
+  await page.locator(".ls-ho-avg-pop .ant-btn-primary").click();
+  await expect.poll(() => 取(page, "__调")).toEqual([["交接平均", "a", ["x", "y", "z"], []]]);
+  expect(errors).toEqual([]);
+  await page.close();
+}, 60_000);
+
+it.each([[1280, "light"], [390, "light"], [1280, "dark"]] as const)("平均移交要确认 %i %s：按接手人分组；分法变了框不关、重看、已选留着；带确认和分法", async (w, mode) => {
+  const { page, errors } = await 开页(9, true, w, mode);
+  await 点平均(page);
+  const 框 = page.locator(".ant-modal.ho-xl");
+  await 框.getByText("平均移交给 3 位").first().waitFor();
+  expect(await 框.locator(".cl-taker").allInnerTexts()).toEqual(["交给「接手甲」", "交给「接手乙」", "交给「接手丙」"]);
+  expect(await 框.getByText("接手人", { exact: true }).count()).toBe(0); // 这里不能换人
+  await page.waitForTimeout(400);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/T-1752-平均-${w}-${mode}.png` });
+  await page.getByRole("button", { name: "整批选内贸" }).click();
+  await page.evaluate(() => { Reflect.set(window, "__回", [{ ok: false, error: "名单刚变过，请重新看一下" }]); Reflect.set(window, "__漏", true); });
+  await 主(page).click();
+  await page.getByRole("alert").filter({ hasText: "名单刚变过" }).last().waitFor();
+  await expect.poll(async () => ((await 取(page, "__平看")) as unknown[]).length).toBe(2);
+  const 剩 = await 选中(page);
+  expect(剩.length).toBeGreaterThan(0);
+  expect(剩.every((x) => x === "内贸")).toBe(true);
+  await 主(page).click();
+  await expect.poll(() => 框.count()).toBe(0);
+  const 调 = (await 取(page, "__调")) as unknown[][];
+  expect(调[1].slice(0, 5)).toEqual(["交接平均", "a", ["x", "y", "z"], [], undefined]);
+  expect((调[0][5] as unknown[]).length).toBe(9);
+  expect((调[1][5] as unknown[]).length).toBe(8); // 重看后少一位，只带还在的
+  expect((调[1][6] as { 客户: string[] }[]).flatMap((g) => g.客户)).toHaveLength(8);
   expect(errors).toEqual([]);
   await page.close();
 }, 90_000);

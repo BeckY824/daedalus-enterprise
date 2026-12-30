@@ -38,7 +38,7 @@ function 留下(旧: { 位们: readonly 预看位[]; 选: Record<string, 线> },
 
 /** 交接 = 离职交接的框：两条线都能整批选；换一份位们时还适用的已选留着。不给 = 客户转让框原样 */
 /** 去掉 = 这回不转的客户：只是不列、不算，位们 引用不变，剩下各位已选的不丢 */
-export default function CrossLineConfirm({ 位们, 去掉, 忙, 交接, on变 }: { 位们: readonly 预看位[]; 去掉?: readonly string[]; 忙?: boolean; 交接?: boolean; on变: (r: 线确认结果) => void }) {
+export default function CrossLineConfirm({ 位们, 去掉, 忙, 交接, 组名, on变 }: { /** 平均交给：这位客户归哪位接手人；位们要先按接手人排好，换人的地方插一行 */ 组名?: (客户id: string) => string; 位们: readonly 预看位[]; 去掉?: readonly string[]; 忙?: boolean; 交接?: boolean; on变: (r: 线确认结果) => void }) {
   const [记, 存] = useState<{ 位们: readonly 预看位[]; 选: Record<string, 线> }>({ 位们, 选: {} });
   if (记.位们 !== 位们) 存({ 位们, 选: 交接 ? 留下(记, 位们) : {} });
   const 选 = 记.位们 === 位们 ? 记.选 : {};
@@ -63,8 +63,9 @@ export default function CrossLineConfirm({ 位们, 去掉, 忙, 交接, on变 }:
         ))}
       </div>
       <div className="cl-list">
-        {组.map(({ 位, 行 }) => (
+        {组.map(({ 位, 行 }, i) => (
           <div key={位.客户id} data-testid="cross-line-group" className="cl-group">
+            {组名 && (i === 0 || 组名(组[i - 1].位.客户id) !== 组名(位.客户id)) && <div className="cl-taker">交给「{组名(位.客户id)}」</div>}
             <div className="cl-who ti-ell">{位.客户名}</div>
             {行.map((o) => (
               <div key={键(o)} data-testid="cross-line-row" className="ti-row cl-row">

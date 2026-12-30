@@ -104,7 +104,7 @@ it("按业务线筛内贸：全部交给两条线的人都列、名字后带线�
   } finally { await page.close(); }
 }, 60_000);
 
-it("按业务线筛外贸后平均移交：只有外贸的人参与，交上去带业务线条件", async () => {
+it("按业务线筛外贸后平均移交：默认只有外贸的人参与，交上去带业务线条件", async () => {
   const { page, errors } = await 开(1280, 有候选);
   try {
     await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
@@ -112,7 +112,7 @@ it("按业务线筛外贸后平均移交：只有外贸的人参与，交上去�
     await page.getByRole("button", { name: "平均移交（筛出 2 位）" }).click();
     const 框 = page.locator(".ls-ho-avg-pop");
     await 框.waitFor();
-    expect(await 框.locator(".ls-ho-avg-row").allInnerTexts()).toEqual(["接手丙：2 位客户"]);
+    expect(await 框.locator(".ls-ho-avg-row").allInnerTexts()).toEqual(["接手丙 · 外贸：2 位客户", "接手甲 · 内贸：0 位客户", "接手乙 · 两边都做：0 位客户"]); // T-1752：别线的人也列，默认不勾
     await 框.getByRole("button", { name: /^(交给 TA|平均移交)/ }).click();
     await expect.poll(() => 调(page)).toEqual([["交接平均", "a", ["z"], [], { 业务线: "外贸" }]]);
     expect(errors).toEqual([]);
