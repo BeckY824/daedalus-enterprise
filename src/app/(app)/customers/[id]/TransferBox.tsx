@@ -22,7 +22,7 @@ import { 原因缺话 } from "@/components/ReasonChips";
 import { WhyOff } from "@/components/SchemeC";
 import { 转让缺话 } from "@/lib/disabled-why";
 import { 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
-import { useCrossLine, type 跨线预看函数 } from "../useCrossLine";
+import { useCrossLine, type 跨线预看函数 } from "@/components/useCrossLine";
 import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 逐项选块, 说明框, 默认选, 随转的, 含勾选, type 逐项选择 } from "../TransferItemized";
 import { 动作出错话 } from "@/lib/stale-deploy";

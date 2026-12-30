@@ -7,8 +7,8 @@ import { useRouter } from "next/navigation";
 import { 带暂停, 成员选项, type 可选成员 } from "@/lib/utils";
 import { 手工退回放灰 } from "@/lib/enterprise/designate-options";
 import { 批量转让项目, 取批量接手置灰 } from "./bulk-transfer-actions";
-import { useCrossLine } from "../customers/useCrossLine";
-import { 跨线预看 } from "../customers/cross-line-preview";
+import { useCrossLine } from "@/components/useCrossLine";
+import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 
 /** 项目列表勾选后的「转让」（T-1760，只转勾的项目）。和单个项目转让一样点确认就生效。勾里一个都转不了就不摆 */
 export function useBulkTransfer(users: 可选成员[]) {

@@ -19,12 +19,13 @@ const 走了 = (p: string) => /\buseViewAs\b|看别人时收\(/.test(读(p));
 const 免判: Record<string, string[]> = {
   "src/app/(app)/projects/handover/page.tsx": ["交接平均预看", "交接跨线预看"], // 服务端页，只往下传两个只读预看
   "src/app/(app)/projects/useBulkRelease.tsx": ["批量放回项目公海", "批量项目退回预告"], // 钮只经 useProjectBulk 摆，那里看别人时不给
-  "src/app/(app)/projects/useBulkTransfer.tsx": ["取批量接手置灰", "批量转让项目"], // 同上
+  "src/app/(app)/projects/useBulkTransfer.tsx": ["取批量接手置灰", "批量转让项目", "跨线预看"], // 同上；跨线预看只读
   "src/app/(app)/projects/handover/HandoverSplit.tsx": ["交接分线"], // 看别人时整块不摆：HandoverView 里 视图中 ? null 才轮到它
   "src/app/(app)/channels/page.tsx": ["listChannelFunnel"], // 服务端页，只读
   "src/app/(app)/customers/[id]/useContactAskBox.tsx": ["读联系人闸"], // 只读；写钮在 FollowContactAsk 里判
   "src/components/FollowCardContact.tsx": ["读联系人闸"], // 同上
   "src/app/(app)/projects/[id]/finance/PaymentsCard.tsx": ["记回款", "删回款"], // 从 ProjectDetail 拆出来的卡：看别人时 只看项目（view-only）把 能改、能管回款 都收掉，记、删不摆
+  "src/app/(app)/projects/[id]/TransferModal.tsx": ["跨线预看"], // 从 ProjectDetail 拆出来的框：只读预看；真转由 ProjectDetail 传进来，看别人时「项目转让」不摆
   "src/app/(app)/settings/SegExtras.tsx": ["读开关改动"], // 只读
   "src/app/(app)/settings/ImportUnfixed.tsx": ["导入没固定名单"], // 只读：导入后没固定提成的名单
   "src/app/(app)/settings/seg/FormulaUnfixed.tsx": ["公式没固定名单"], // 只读：存完公式还没固定的名单

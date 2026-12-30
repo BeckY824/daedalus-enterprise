@@ -23,7 +23,7 @@ import { getBusiness } from "@/lib/business";
 import { 平均预看, type 分法 } from "@/lib/enterprise/handover-average-send";
 import { 整理线筛选, type 线筛选 } from "@/lib/enterprise/handover-line-filter";
 
-/** 同 customers/cross-line-preview.ts 的 预看位（块界线不许从客户块引，这里照写） */
+/** 同 lib/enterprise/cross-line-preview.ts 的 预看位（块界线不许从客户块引，这里照写） */
 type 预看位 = Omit<跨线位, "对象"> & { 客户名: string; 对象: (跨线位["对象"][number] & { 名: string })[] };
 type 结果 = { 位们: 预看位[]; 能发起: boolean; 拒: string | null };
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCrossLine } from "../../customers/useCrossLine"; import { 跨线预看 } from "../../customers/cross-line-preview";
+import TransferModal from "./TransferModal"; import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 离开记录去哪 } from "@/lib/record-from"; import { 盖着办 } from "@/lib/leaving"; import { 列表种of } from "@/lib/list-return";
 import { 叫停话, 清取消金额话, 取消类别, 留下待核话 } from "@/lib/project/finance-board/states";
 import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import 失效复制钮 from "@/components/LoginExpiredCopy"; import { 记滚过 } from "@/components/scroll-fade"; import { 带录音话, 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
@@ -1299,18 +1299,15 @@ export default 看别人时收(function ProjectDetail({
       去页.push(到);
     } else 去页.push(嵌入?.客户页 ?? 离开记录去哪(window.location.pathname, "/projects"));
   };
-  // T-1752：只转项目也要确认业务线，和客户转让同一个框。随转那一格借来放本项目 id
-  const 跨 = useCrossLine({ 开: 转给框, 预看: p.企业版 ? (人, 选) => 跨线预看(人, { 项目: 选.随转 }) : undefined, 接手人: 转给谁 ?? undefined, 客户: [], 随转: [p.id], 忙 });
-  const 确认转给 = async (新: string) => {
+  const 确认转给 = async (新: string, 确认: 线确认[]) => {
     const 名 = 候选.find((m) => m.id === 新)?.name ?? "TA";
     // 转完自己看不到了才走开（总管理、上级还看得到就留在这页）
     const 要走 = !p.转后都能看 && !p.转后还能看?.includes(新);
-    const ok = await 盖着办(() => 跑(() => 编辑项目(p.id, { ownerId: 新, 看到的: { ownerId: p.ownerId }, ...(跨.确认.length ? { 确认: 跨.确认 } : {}) }), `已转给 ${名}`, 框报错), (x) => !!x && 要走);
+    const ok = await 盖着办(() => 跑(() => 编辑项目(p.id, { ownerId: 新, 看到的: { ownerId: p.ownerId }, ...(确认.length ? { 确认 } : {}) }), `已转给 ${名}`, 框报错), (x) => !!x && 要走);
     if (!ok) return;
     set转给框(false);
     if (要走) 走开();
   };
-  const 转给名 = 转给谁 ? (候选.find((m) => m.id === 转给谁)?.name ?? "TA") : null;
 
   /** 后果框里点「删除」：没删成把原因交回框里（框不关）；删成了离开这页，项目不在列表里就是回执 */
   const 删 = async (原因?: string) => {
@@ -2491,31 +2488,7 @@ export default 看别人时收(function ProjectDetail({
         {放回框 && <框里原因 话={框错} />}
       </Modal>
 
-      <Modal
-        open={转给框}
-        title="项目转让"
-        okText="确认转让"
-        okButtonProps={{ disabled: !转给谁 || !!跨.缺话, loading: 忙 }}
-        onCancel={() => set转给框(false)}
-        onOk={() => 转给谁 && 确认转给(转给谁)}
-      >
-        <Select
-          showSearch
-          optionFilterProp="label"
-          style={{ width: "100%", marginBottom: 8 }}
-          placeholder="选接手的人"
-          aria-label="转给谁"
-          value={转给谁}
-          onChange={(v: string) => set转给谁(v)}
-          notFoundContent={p.bizLine === "内贸" || p.bizLine === "外贸" ? 没同线可选话(p.bizLine) : "没有同一条业务线的可选同事"}
-          options={成员选项(候选).filter((o) => o.value !== p.ownerId)}
-        />
-        <div style={{ color: "var(--text-muted)" }}>
-          {转给名 ? `确认转给 ${转给名}？${p.转后都能看 || (转给谁 && p.转后还能看?.includes(转给谁)) ? "转了以后你还能看这个项目" : "转了以后你看不到这个项目"}，下一步、卡点、沟通记录${p.原是市场成员 ? "" : "、待办、跟进计划"}都跟着项目交给 ${转给名}；转了不能撤销。` : "选好接手的人，再点「确认转让」。"}
-        </div>
-        {跨.块}
-        {转给框 && <框里原因 话={框错} />}
-      </Modal>
+      <TransferModal p={p} 开={转给框} 转给谁={转给谁} 候选={候选} 忙={忙} 报错={框错} on选={set转给谁} on关={() => set转给框(false)} on转={确认转给} />
     </>
   );
   const 告示 = (
