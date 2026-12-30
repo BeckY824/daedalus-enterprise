@@ -1,7 +1,7 @@
 /**
  * 企业版的只读通道（lib/read-pool.ts + lib/prisma.ts 的分流）。
  * 钉的是：
- * - 默认关；只有企业版开；CRM_READ_POOL=0 一键关回单连接；桌面端、多租户不开
+ * - 默认关；只有企业版开；CRM_READ_POOL=0 一键关回单连接
  * - 只读通道上拿不到 $transaction、$executeRaw、任何写方法，裸 SQL 只放单句 SELECT / WITH
  * - 开着时查询真的走了另外的连接（主连接被交互式事务占着时照样查得出），写入和事务照旧排在主连接上
  * - 主连接刚写完，只读通道马上读得到
@@ -42,8 +42,6 @@ const 小王 = "rp_wang";
 const 小张 = "rp_zhang";
 
 beforeAll(async () => {
-  设("DESKTOP_LOCAL", undefined);
-  设("MULTI_TENANT", undefined);
   for (const t of ["AiConversation", "AiProject", "Setting", "AuditLog", "ImportBatch", "Task", "FollowPlan", "FollowUpSource", "FollowUp", "ContractOwner", "Contract", "Opportunity", "Contact", "UnassignedContact", "Lead", "CustomerPool", "CustomerClaim", "EntMember", "EntDept"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
   await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   for (const t of ["Customer", "Channel", "User"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
@@ -68,7 +66,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  for (const k of ["CRM_ENTERPRISE", "CRM_READ_POOL", "DESKTOP_LOCAL", "MULTI_TENANT"]) 设(k, 原环境[k]);
+  for (const k of ["CRM_ENTERPRISE", "CRM_READ_POOL"]) 设(k, 原环境[k]);
   忘掉企业版范围();
 });
 
@@ -80,7 +78,7 @@ afterAll(async () => {
 });
 
 describe("开关", () => {
-  it("默认关；企业版开；CRM_READ_POOL=0 关；桌面端、多租户不开；不是 SQLite 文件不开", () => {
+  it("默认关；企业版开；CRM_READ_POOL=0 关；不是 SQLite 文件不开", () => {
     设("CRM_ENTERPRISE", undefined);
     expect(读通道开着()).toBe(false);
     expect(读通道()).toBeNull();
@@ -89,12 +87,6 @@ describe("开关", () => {
     关();
     expect(读通道开着()).toBe(false);
     开();
-    设("DESKTOP_LOCAL", "1");
-    expect(读通道开着()).toBe(false);
-    设("DESKTOP_LOCAL", undefined);
-    设("MULTI_TENANT", "1");
-    expect(读通道开着()).toBe(false);
-    设("MULTI_TENANT", undefined);
     const url = process.env.DATABASE_URL;
     设("DATABASE_URL", "postgresql://x");
     expect(读通道开着()).toBe(false);

@@ -1,9 +1,6 @@
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
-import path from "node:path";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
 import { 加载复盘 } from "@/packs/board/ui/overview/data";
-import { runWithTenant } from "@/lib/tenant/context";
-import { dropWorkspaceClient } from "@/lib/tenant/clients";
 import nativeDayjs from "dayjs";
 import { businessDayjs, configureBrowserBusinessTimeZone } from "@/lib/business-clock";
 import { dayjs, fmtDateTime, smartTime, 冷热 } from "@/lib/utils";
@@ -16,10 +13,10 @@ import { defaultClient as db } from "@/lib/prisma";
 import { resetDb } from "./reset";
 const originalTZ = process.env.TZ;
 const now = new Date("2026-10-31T16:30:00Z");
-beforeEach(() => { vi.stubEnv("TZ", "America/New_York"); vi.stubEnv("MULTI_TENANT", "1"); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(now); });
-afterEach(async () => { await dropWorkspaceClient("test.db"); vi.useRealTimers(); vi.unstubAllEnvs(); process.env.TZ = originalTZ; });
+beforeEach(() => { vi.stubEnv("TZ", "America/New_York"); vi.stubEnv("CRM_ENTERPRISE", "1"); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(now); });
+afterEach(async () => { vi.useRealTimers(); vi.unstubAllEnvs(); process.env.TZ = originalTZ; });
 afterAll(async () => { await db.$disconnect(); });
-it("托管版在纽约主机仍以北京决定今天/月边界、日期解析和无偏移钟点", () => {
+it("企业版在纽约主机仍以北京决定今天/月边界、日期解析和无偏移钟点", () => {
   expect(dayjs().format("YYYY-MM-DD HH:mm")).toBe("2026-11-01 00:30");
   expect(dayjs().format("Z")).toBe("+08:00");
   expect(dayjs().valueOf()).toBe(now.getTime()); expect(dayjs().toDate()).toEqual(now);
@@ -58,16 +55,16 @@ it("逾期/日历天/Dock汇总/显示采用同一业务日", () => {
   expect(冷热("2026-10-31T15:59:59Z").天).toBe(1);
 });
 it("数据库逾期计数与同日摘要一致，日期元数据和旧瞬间分别查", async () => {
-  vi.useRealTimers(); vi.stubEnv("MULTI_TENANT", "0"); await resetDb();
+  vi.useRealTimers(); vi.stubEnv("CRM_ENTERPRISE", ""); await resetDb();
   const u = await db.user.create({ data: { name: "QA", email: "business-clock", password: "qa" } });
   const c = await db.customer.create({ data: { name: "QA", phone: "", salesOwnerId: u.id } });
   await db.followPlan.create({ data: { customerId: c.id, ownerId: u.id, subject: "旧日", plannedAt: new Date("2026-10-30T16:00Z"), plannedOn: "2026-10-31" } });
   await db.task.create({ data: { customerId: c.id, ownerId: u.id, title: "今日", dueAt: new Date("2026-10-31T16:00Z"), dueOn: "2026-11-01" } });
   await db.task.create({ data: { customerId: c.id, ownerId: u.id, title: "旧瞬间", dueAt: new Date("2026-10-31T15:59:59Z") } });
-  vi.stubEnv("MULTI_TENANT", "1"); expect(await 数逾期跟进(db, { ownerId: u.id }, now)).toBe(2);
+  vi.stubEnv("CRM_ENTERPRISE", "1"); expect(await 数逾期跟进(db, { ownerId: u.id }, now)).toBe(2);
 });
-it.each(["America/New_York", "America/Santiago", "Pacific/Auckland"])("桌面本地%s保留本机日期和DST边界，不被托管配置污染", tz => {
-  vi.stubEnv("MULTI_TENANT", "0"); vi.stubEnv("TZ", tz);
+it.each(["America/New_York", "America/Santiago", "Pacific/Auckland"])("桌面本地%s保留本机日期和DST边界，不被企业版配置污染", tz => {
+  vi.stubEnv("CRM_ENTERPRISE", ""); vi.stubEnv("TZ", tz);
   const local = new Date(2026, 8, 6, 12, 0);
   expect(dayjs(local).format("YYYY-MM-DD HH:mm")).toBe("2026-09-06 12:00");
   expect(calendarDay(local)).toBe("2026-09-06");
@@ -77,20 +74,18 @@ it.each(["America/New_York", "America/Santiago", "Pacific/Auckland"])("桌面本
   if (tz === "America/Santiago") { expect(parseDateInput("2026-09-06")!.getHours()).toBe(1); expect(parseDateInput("2026-09-06T00:30")).toBeNull(); }
 });
 
-it("托管真实业务库的本月AI次数与复盘刻度在纽约宿主使用北京月界", async () => {
-  vi.useRealTimers(); vi.stubEnv("MULTI_TENANT", "0"); await resetDb();
+it("企业版真实业务库的本月AI次数与复盘刻度在纽约宿主使用北京月界", async () => {
+  vi.useRealTimers(); vi.stubEnv("CRM_ENTERPRISE", ""); await resetDb();
   const u = await db.user.create({ data: { name: "QA", email: "clock-month", password: "qa" } });
   const c = await db.customer.create({ data: { name: "QA", phone: "", salesOwnerId: u.id } });
   for (const [at, amount] of [["2026-10-31T15:50Z", 999], ["2026-10-31T16:10Z", 123]] as const) {
     await db.contract.create({ data: { customerId: c.id, amount, signedAt: new Date(at) } });
     await db.auditLog.create({ data: { userId: u.id, userName: u.name, action: "ai_use", entity: "Ai", entityId: "ask", summary: "QA", at: new Date(at) } });
   }
-  vi.stubEnv("MULTI_TENANT", "1"); vi.stubEnv("WORKSPACE_DIR", path.resolve("prisma"));
+  vi.stubEnv("CRM_ENTERPRISE", "1");
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(now);
-  await runWithTenant({ workspaceId: "clock-ws", slug: "clock-qa", dbFile: "test.db", role: "OWNER", writable: true }, async () => {
-    expect((await aiUsageThisMonth(now)).find(x => x.feature === "ask")!.count).toBe(1);
-    const month = await 加载复盘(dayjs(now).startOf("month").toDate(), dayjs(now).endOf("month").toDate(), "day");
-    expect(month.total).toMatchObject({ amount: 123, count: 1 });
-    expect(month.trend).toEqual([{ label: "11-01", amount: 123, count: 1 }]);
-  });
+  expect((await aiUsageThisMonth(now)).find(x => x.feature === "ask")!.count).toBe(1);
+  const month = await 加载复盘(dayjs(now).startOf("month").toDate(), dayjs(now).endOf("month").toDate(), "day");
+  expect(month.total).toMatchObject({ amount: 123, count: 1 });
+  expect(month.trend).toEqual([{ label: "11-01", amount: 123, count: 1 }]);
 });

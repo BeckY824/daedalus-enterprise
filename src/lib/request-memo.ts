@@ -71,7 +71,7 @@ function 深冻结<T>(值: T, 见过 = new WeakSet<object>()): T {
 }
 
 export function 跨请求记住<T>(key: string, 读: () => Promise<T>): Promise<T> {
-  const 指纹 = process.env.CRM_CROSS_REQ_CACHE === "0" ? null : 现指纹();
+  const 指纹 = process.env.CRM_CROSS_REQ_CACHE === "0" ? null : 库指纹();
   if (指纹 === null) return 读();
   const 表 = (全局.__跨请求记住 ??= new Map());
   const 有 = 表.get(key);

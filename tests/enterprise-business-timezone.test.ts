@@ -22,7 +22,6 @@ const now = new Date("2026-10-25T16:30:00Z");
 
 beforeEach(() => {
   vi.stubEnv("TZ", "Europe/London");
-  vi.stubEnv("MULTI_TENANT", "");
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(now);
 });
@@ -69,8 +68,4 @@ describe("开关全关：个人版、团队版、开源自部署照旧按本机"
     expect(过了夜扫时刻(new Date("2026-10-25T16:04:00Z"))).toBe(true);
   });
 
-  it("托管版不受影响：仍是北京", () => {
-    vi.stubEnv("MULTI_TENANT", "1");
-    expect(businessTimeZone()).toBe("Asia/Shanghai");
-  });
 });

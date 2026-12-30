@@ -81,8 +81,6 @@ const 成员 = async (id: string) => (await 读组织()).成员.get(id);
 
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
-  delete process.env.DESKTOP_LOCAL;
-  delete process.env.MULTI_TENANT;
   delete process.env.CRM_CROSS_REQ_CACHE;
   for (const t of ["Setting", "EntMember", "EntDept"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
   await raw.$executeRawUnsafe('DELETE FROM "User" WHERE email LIKE \'oc-%\'');
@@ -106,7 +104,7 @@ afterAll(async () => {
   await 关读通道();
   await raw.$disconnect();
   process.env.DATABASE_URL = 临时.原连接串;
-  for (const k of ["CRM_ENTERPRISE", "DESKTOP_LOCAL", "MULTI_TENANT", "CRM_CROSS_REQ_CACHE"]) {
+  for (const k of ["CRM_ENTERPRISE", "CRM_CROSS_REQ_CACHE"]) {
     if (原环境[k] === undefined) delete process.env[k];
     else process.env[k] = 原环境[k];
   }
@@ -235,20 +233,6 @@ describe("拿不到库指纹：不跨请求记，每次现读", () => {
       expect(读了).toBe(3);
     } finally {
       process.env.DATABASE_URL = 原;
-    }
-  });
-
-  it("托管版（MULTI_TENANT=1）：不缓存，读几次发几轮", async () => {
-    try {
-      process.env.MULTI_TENANT = "1";
-      let 读了 = 0;
-      const 读 = async () => ++读了;
-      await 跨请求记住("t-托管", 读);
-      await 跨请求记住("t-托管", 读);
-      await 跨请求记住("t-托管", 读);
-      expect(读了).toBe(3);
-    } finally {
-      delete process.env.MULTI_TENANT;
     }
   });
 
