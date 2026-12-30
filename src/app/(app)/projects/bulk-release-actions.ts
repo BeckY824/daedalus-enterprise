@@ -6,6 +6,7 @@ import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 算放回额度 } from "@/lib/enterprise/release-cap";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 单条退回预告 } from "@/lib/enterprise/return-judge";
+import { 无效项 } from "@/lib/enterprise/return-judge-core";
 import { 放回项目公海 } from "./actions";
 
 const 一次最多 = 100;
@@ -23,7 +24,8 @@ export async function 批量项目退回预告(ids: string[]) {
     线索判断 = (await 单条退回预告(me, id)).线索判断;
     if (线索判断) break;
   }
-  return { ...(await 算放回额度(me, 们.length, "project", 们)), 线索判断, 原因选项: await 可选项("recycle") };
+  return { ...(await 算放回额度(me, 们.length, "project", 们)), 线索判断: 线索判断?.filter((x) => x !== 无效项), // 批量不给「无效」：判无效要一条条写原因
+    原因选项: await 可选项("recycle") };
 }
 
 export async function 批量放回项目公海(ids: string[], 原因?: string | null, 线索判断?: unknown): Promise<批量退回结果> {
