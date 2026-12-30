@@ -249,3 +249,22 @@ describe("T-1734 情况表：服务端实际建几笔（和确认框用例同一
     }
   });
 });
+
+describe("审五：待办确认后归谁", () => {
+  it.each(["内贸", "外贸"] as const)("只剩待办、其余给%s：归框里那位", async (给) => {
+    const id = await 办(await 客(给 === "内贸" ? "外贸" : "内贸", 旁人));
+    const r = await 发起分线交给(我(), 走, { 内贸: 内接, 外贸: 外接, 其余给: 给 });
+    expect(r.ok && r.发起.map((x) => x.线)).toEqual([给]);
+    const to = 给 === "内贸" ? 内接 : 外接;
+    await 确认(to);
+    expect((await prisma.task.findUniqueOrThrow({ where: { id } })).ownerId).toBe(to);
+  });
+  it("有内贸项目，待办在没项目的客户上：分不出，归其余给", async () => {
+    const 别 = await 客("内贸", 旁人); await 项(别, "内贸");
+    const id = await 办(await 客("内贸", 旁人));
+    const r = await 发起();
+    expect(r.ok && r.发起.map((x) => x.线)).toEqual(["内贸", "外贸"]);
+    await 确认(内接); await 确认(外接);
+    expect((await prisma.task.findUniqueOrThrow({ where: { id } })).ownerId).toBe(外接);
+  });
+});
