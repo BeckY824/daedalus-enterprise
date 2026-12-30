@@ -34,7 +34,7 @@
     padding: 4px 10px; border-radius: var(--r-ctl); white-space: nowrap; pointer-events: none;
     font-size: var(--fs-note); font-weight: var(--fw-regular); line-height: var(--lh); color: var(--ink);
     background: var(--sc-glass);
-    -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: var(--float-blur); backdrop-filter: var(--float-blur);
     box-shadow: var(--shadow-pop);
   }
 }

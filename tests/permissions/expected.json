@@ -483,6 +483,7 @@
     "动作 app/(app)/projects/[id]/finance/shipment-actions.ts#请代办动作": {"未登录":"401","销售":"允许","市场":"403","经理":"403","老板":"403"},
     "动作 app/(app)/projects/[id]/finance/shipment-actions.ts#财务撤回放行动作": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/projects/[id]/finance/shipment-actions.ts#货已备好动作": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
+    "动作 app/(app)/projects/[id]/finance/shipment-actions.ts#改备货状态动作": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/projects/[id]/finance/shipment-actions.ts#退回开通前已发货动作": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/projects/[id]/finance/shipment-actions.ts#需要发货动作": {"未登录":"401","销售":"允许","市场":"403","经理":"403","老板":"403"},
     "动作 app/(app)/projects/[id]/finance/stage-actions.ts#存付款阶段Action": {"未登录":"401","销售":"允许","市场":"400","经理":"403","老板":"允许","注":"负责人和财务能改；市场看不到这个项目回「项目不在了」；钉在 tests/ent-finance-ui-stage.test.ts"},

@@ -126,7 +126,8 @@ describe("T-0901 可点的东西不画蓝框", () => {
   });
   it("水波在 antd 配置里关（包在组件树外的 Modal.confirm 也关），不靠样式藏", () => {
     const 配 = 读("src/components/AntdConfig.tsx");
-    expect(配.match(/wave=\{关水波\}/g)).toHaveLength(2);
+    expect(配.match(/wave=\{关水波\}/g)).toHaveLength(1);
+    expect(配).toMatch(/holderRender: \(里\) => <AntdConfig>\{里\}<\/AntdConfig>/);
     expect(配).toMatch(/const 关水波 = \{ disabled: true \}/);
     expect(globals).not.toMatch(/ant-wave/);
   });

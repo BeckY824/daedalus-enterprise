@@ -25,7 +25,9 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 async function 量(属性: { mode?: string }) {
-  const page = await browser.newPage({ viewport: { width: 1024, height: 600 } }); page.setDefaultTimeout(5000);
+  const page = await browser.newPage({ viewport: { width: 1024, height: 600 } });
+  await page.addInitScript(() => Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 8 })); // 跑机 4 核也不进轻量显示（T-1763）
+  page.setDefaultTimeout(5000);
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   const 根 = 属性.mode ? ` data-mode="${属性.mode}"` : "";

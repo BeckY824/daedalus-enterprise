@@ -354,7 +354,7 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 .att-ring svg { width: 18px; height: 18px; transform: rotate(-90deg); }
 .att-ring circle { fill: none; stroke-width: 2.5; }
 .att-ring-bg { stroke: var(--line); }
-.att-ring-fg { stroke: var(--brand); stroke-dasharray: 50.3; stroke-dashoffset: 37; stroke-linecap: round; transform-origin: 10px 10px; animation: att-ring-spin calc(var(--t-morph) * 3) linear infinite; transition: stroke-dashoffset var(--t-morph) var(--ease), stroke var(--t) var(--ease); }
+.att-ring-fg { stroke: var(--brand); stroke-dasharray: 50.3; stroke-dashoffset: 37; stroke-linecap: round; transform-origin: 10px 10px; animation: att-ring-spin 960ms linear infinite; transition: stroke-dashoffset var(--t-morph) var(--ease), stroke var(--t) var(--ease); }
 .att-ring-ok { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs-min); color: var(--success-text); opacity: 0; transform: scale(var(--pop-scale)); transition: opacity var(--t) var(--ease), transform var(--t) var(--ease-spring); }
 .att-up-row[data-state="成"] .att-ring-fg { animation: none; stroke-dashoffset: 0; stroke: var(--success); }
 .att-up-row[data-state="成"] .att-ring-ok { opacity: 1; transform: none; }
@@ -377,7 +377,7 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 @media (prefers-reduced-motion: reduce) {
   .att-panel .ant-upload-drag, .att-ring-ok, .att-ring-fg { transition: none; }
   .att-panel .ant-upload-drag.ant-upload-drag-hover { transform: none; }
-  .att-ring-fg { animation-duration: calc(var(--t-morph) * 8); }
+  .att-ring-fg { animation-duration: 2560ms; }
 }
 /* 项目组 / 提成分配（dt.team，项目详情）：刚邀请的先摆一行、分配条边输边变 */
 /* 项目组卡（11-23 排版）：组长、组员同一种行；名字 + 状态标签靠左，操作（角色、移出）靠右，

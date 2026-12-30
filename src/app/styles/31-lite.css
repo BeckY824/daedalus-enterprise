@@ -1,0 +1,3 @@
+/* T-1763 老电脑轻量显示：<html> 挂 lite-fx（lib/appearance.ts）。这里只把时长变量压到 1ms，样式表里走变量的动画过渡跟着关；
+   不写全局规则、不加 !important。写死时长的动画照旧（转圈照转）。实底和毛玻璃的变量在 01-tokens.css */
+html.lite-fx { --t-press: 1ms; --t-fast: 1ms; --t: 1ms; --t-morph: 1ms; --t-pop: 1ms; --t-leave: 1ms; --t-seal: 1ms; }

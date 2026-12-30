@@ -22,7 +22,7 @@ export function 项目页口of(装: (包: 包名) => boolean = 装着) {
     读财务挂载: async (...参: Parameters<typeof 读财务挂载>) => (装("财务") ? 读财务挂载(...参) : {}),
     读未到账: async (...参: Parameters<typeof 读未到账>) => (装("财务") ? 读未到账(...参) : null),
     读验收日格: async (...参: Parameters<typeof 读验收日格>) => (装("财务") ? 读验收日格(...参) : {}),
-    挂备货灰项: async <T extends Parameters<typeof 挂备货灰项>[0]>(格: T, p: Parameters<typeof 挂备货灰项>[1]) => (装("财务") ? 挂备货灰项(格, p) : 格),
+    挂备货灰项: async <T extends Parameters<typeof 挂备货灰项>[0]>(格: T, p: Parameters<typeof 挂备货灰项>[1], 人: Parameters<typeof 挂备货灰项>[2]) => (装("财务") ? 挂备货灰项(格, p, 人) : 格),
     事务里负责人的口径: async (...参: Parameters<typeof 事务里负责人的口径>) => (装("财务") ? 事务里负责人的口径(...参) : { 口径: "底价" as const, 结算金额比例: null, 底价视同: "底价" as const }),
     读底价提示: async (...参: Parameters<typeof 读底价提示>) => (装("财务") ? 读底价提示(...参) : null),
     读项目提成: async (...参: Parameters<typeof 读项目提成>) => (装("财务") ? 读项目提成(...参) : null),

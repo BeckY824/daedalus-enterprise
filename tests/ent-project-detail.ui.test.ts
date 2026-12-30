@@ -557,7 +557,7 @@ for (const 宽 of [390, 1024, 1280, 1366]) {
 it("390px 交付卡「已备货」手上点不了（T-1414）：下拉里灰着，面板底下写现在该谁办，点了不发请求", async () => {
   const { page, errors } = await open(true, 390);
   try {
-    const 话 = "等生产管理点「货已备好」";
+    const 话 = "等生产管理在「发货待办」点「货已备好」";
     await page.evaluate((v) => (window as unknown as { __over: (x: object) => void }).__over({ 备货物流: { 备货状态: "生产中", 备货选项: [{ value: "生产中", label: "生产中" }, { value: "已备货", label: "已备货", disabled: true }], 备货去哪: v, 物流状态: { 值: null, 选项: ["待发货"] }, 物流单号: null } }), 话);
     const 编辑们 = () => page.evaluate(() => ((window as unknown as { __编辑?: unknown[] }).__编辑 ?? []).length);
     const 卡 = page.locator(".ant-card").filter({ has: page.locator(".ant-card-head-title", { hasText: /^交付$/ }) }).first();
@@ -5678,6 +5678,7 @@ it("T-1757 删除项目：回项目列表，记号在", async () => {
     await expect.poll(() => 走了没(page)).toEqual({ 去: "/projects", 记号: true });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
 
 /* T-1758：判定弹窗里点缺项，弹窗关完才去填；这一次不把焦点还给「打开线索验证」，平常关掉照旧还 */
 describe("判定弹窗里点缺项去填（T-1758）", () => {

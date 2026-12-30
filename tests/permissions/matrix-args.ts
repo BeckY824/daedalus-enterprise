@@ -144,6 +144,7 @@ export const 入参表: Record<string, 入参条目> = {
   [`${FS}填自提时间动作`]: 财(项, 单号, { pickupAt: "不填" }),
   [`${FS}签收动作`]: 财(项, 单号),
   [`${FS}货已备好动作`]: 财(单号, ""),
+  [`${FS}改备货状态动作`]: 财(单号, "生产中"),
   [`${FS}撤销备好动作`]: 财(单号, ""),
   [`${FS}安排发车动作`]: 财(单号, { pickupAt: "不填" }),
   [`${FS}点已发货动作`]: 财(单号, {}),
@@ -204,6 +205,10 @@ export const 入参表: Record<string, 入参条目> = {
   /* 分配时回复时间那格的灰字（T-1145）：只读 */
   ["动作 lib/enterprise/assign-reply-hint-actions.ts#读分配回复提示"]: [{ ownerId: "p_sales" }],
   [`${P}放回项目公海`]: ["pj_perm_pool", "测试"],
+  ["动作 app/(app)/projects/bulk-release-actions.ts#批量项目退回预告"]: [["pj_perm_pool"]],
+  ["动作 app/(app)/projects/bulk-release-actions.ts#批量放回项目公海"]: [["pj_perm_pool"], "测试"],
+  ["动作 app/(app)/projects/bulk-transfer-actions.ts#取批量接手置灰"]: [["pj_perm_pool"]],
+  ["动作 app/(app)/projects/bulk-transfer-actions.ts#批量转让项目"]: [["pj_perm_pool"], "u_perm_sales2"],
   [`${P}终止项目进程`]: [项, { 无效原因: "测试" }],
   [`${P}编辑项目`]: [项, { name: "测试改名" }],
   [`${P}加项目组员`]: [项, "p_mkt"],

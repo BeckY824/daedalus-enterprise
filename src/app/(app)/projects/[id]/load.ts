@@ -514,7 +514,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 项目标签（迁移 153，F-项目-14）：和级别各一列、各自填，同样都给看。选项 = 字典里启用着的 + 这个项目存着、后来停用的那项（同项目画像）
     项目标签: await 字典格("projTag", p.projTag),
     // 备货状态、物流状态、物流单号（迁移 154，客户 11-19）：项目自己的，都给看；物流状态选项同项目标签（字典 projLogistics）
-    备货物流: 能改 ? await 项目页口.挂备货灰项(await 备货物流格(p), p) : await 备货物流格(p),
+    备货物流: 能改 ? await 项目页口.挂备货灰项(await 备货物流格(p), p, { me, org }) : await 备货物流格(p),
     // 业务线（11-02）：编辑框里能改（改了不重新自动分配）；老项目没填是 null
     bizLine: p.bizLine,
     所在地: 露资料 ? { addrCountry: p.addrCountry, addrProvince: p.addrProvince, addrCity: p.addrCity, addrDistrict: p.addrDistrict, location: p.location } : 自己干活 ? 空所在地(p, 必填差) : null,
