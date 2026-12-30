@@ -1,0 +1,59 @@
+name: 拨钟试验
+
+# 只手动触发，不设定时、不随推送跑：把系统时间往后拨 N 天跑全套单测，提前查出「过了某天就红」的用例。
+# 两个入口：
+#   1. 文件已在默认分支：Actions 里点 Run workflow（workflow_dispatch）
+#   2. 文件只在试验分支：开草稿 PR，给它打标签 clock-shift（打一次跑一次；再跑先摘掉再打）
+# 单测用的是进程内 SQLite，没有单独的数据库进程：LD_PRELOAD 挂在 vitest 这一步上，node、Prisma 引擎、SQLite 一起拨。
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 往后拨几天
+        default: "20"
+  pull_request:
+    types: [labeled]
+
+jobs:
+  unit:
+    name: 拨钟单测 ${{ matrix.shard }}/20
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'clock-shift'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
+      - run: npx prisma generate
+      - run: |
+          sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y faketime
+      - id: files
+        run: echo "args=$(node scripts/ci/unit-shards.mjs ${{ matrix.shard }} 20)" >> "$GITHUB_OUTPUT"
+      - name: 拨钟跑单测
+        env:
+          TZ: Asia/Shanghai
+          DATE_GUARD_BASE: none
+          DAYS: ${{ inputs.days || '20' }}
+        run: |
+          lib=$(dpkg -L libfaketime | grep '/libfaketime\.so\.1$' | head -n1)
+          [ -n "$lib" ] || { echo "✗ 找不到 libfaketime"; exit 1; }
+          real=$(date +%s)
+          export LD_PRELOAD="$lib" FAKETIME="+${DAYS}d" FAKETIME_DONT_FAKE_MONOTONIC=1 DONT_FAKE_MONOTONIC=1
+          # 先自检：node 和 SQLite 看到的时间都真的拨过去了，没拨到就别拿绿当结论
+          REAL="$real" node --experimental-sqlite -e '
+            const { DatabaseSync } = require("node:sqlite");
+            const want = (Number(process.env.REAL) + Number(process.env.DAYS) * 86400) * 1000;
+            const js = Date.now();
+            const db = Number(new DatabaseSync(":memory:").prepare("select unixepoch() as t").get().t) * 1000;
+            console.log("node", new Date(js).toISOString(), "sqlite", new Date(db).toISOString());
+            if (Math.abs(js - want) > 3600e3 || Math.abs(db - want) > 3600e3) { console.error("✗ 钟没拨过去"); process.exit(1); }
+          '
+          bash scripts/ci/unit-lanes.sh ${{ matrix.shard }} ${{ steps.files.outputs.args }}
