@@ -118,20 +118,11 @@ describe.skipIf(!fs.existsSync(真线程))("真认一张（ocr-server/worker.mjs
 
 // ---------- 接口 ----------
 const 假 = vi.hoisted(() => ({
-  多租户: true,
-  令牌: new Map<string, string>(),
-  资格: new Map<string, string>(),
   认: null as null | ((图: Uint8Array, 模型: string, o: { signal?: AbortSignal; 进?: (n: number) => void }) => Promise<unknown>),
   预热: 0,
   我: null as null | { id: string; name: string },
 }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => 假.我 }));
-vi.mock("@/lib/tenant/context", () => ({ multiTenant: () => 假.多租户 }));
-vi.mock("@/lib/tenant/device-token", () => ({
-  取Bearer: (req: Request) => /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "")?.[1] ?? null,
-  认领: async (t: string | null) => (t && 假.令牌.has(t) ? { id: "tok", accountId: 假.令牌.get(t)! } : null),
-}));
-vi.mock("@/lib/tenant/mobile-link", () => ({ 连手机资格: async (a: string) => 假.资格.get(a) ?? "no-team" }));
 vi.mock("@/lib/card-scan/server/pool", async (原) => ({
   ...(await 原<typeof import("@/lib/card-scan/server/pool")>()),
   取识别池: () => ({ 认: (...a: Parameters<NonNullable<typeof 假.认>>) => 假.认!(...a), 预热: () => { 假.预热++; } }),
@@ -140,97 +131,77 @@ vi.mock("@/lib/card-scan/server/pool", async (原) => ({
 describe("POST /api/mobile/scan", () => {
   let 路由: typeof import("@/app/api/mobile/scan/route");
   beforeEach(async () => {
-    假.多租户 = true;
-    假.令牌 = new Map([["dk_team", "acct_team"], ["dk_solo", "acct_solo"], ["dk_team2", "acct_team2"]]);
-    假.资格 = new Map([["acct_team", "ok"], ["acct_team2", "ok"]]);
+    假.我 = { id: "u1", name: "乙" };
+    vi.stubEnv("CRM_ENTERPRISE", "1");
     假.认 = async (_图, 模型, o) => { o.进?.(2); o.进?.(1); o.进?.(0); return [{ poly: [[0, 0]], text: 模型, score: 0.9 }]; };
     vi.resetModules();
     路由 = await import("@/app/api/mobile/scan/route");
   });
-  const 发 = (令牌: string | null, body: BodyInit | null = 图, lang = "中英") =>
-    路由.POST(new Request(`http://x/api/mobile/scan?lang=${encodeURIComponent(lang)}`, { method: "POST", body, headers: 令牌 ? { authorization: `Bearer ${令牌}` } : {} }));
+  afterEach(() => { vi.unstubAllEnvs(); 假.我 = null; });
+  const 发 = (body: BodyInit | null = 图, lang = "中英") =>
+    路由.POST(new Request(`http://x/api/mobile/scan?lang=${encodeURIComponent(lang)}`, { method: "POST", body }));
   const 行们 = async (r: Response) => (await r.text()).trim().split("\n").map((l) => JSON.parse(l));
 
-  it("团队版：一行一行回排队位置，最后是框；换语言用对应的模型", async () => {
-    const r = await 发("dk_team");
+  it("一行一行回排队位置，最后是框；换语言用对应的模型", async () => {
+    const r = await 发();
     expect(r.status).toBe(200);
     expect(r.headers.get("content-type")).toContain("application/x-ndjson");
     expect(r.headers.get("cache-control")).toContain("no-store");
     expect(await 行们(r)).toEqual([{ 排队: 2 }, { 排队: 1 }, { 排队: 0 }, { 框: [{ poly: [[0, 0]], text: "PP-OCRv6_tiny", score: 0.9 }] }]);
-    expect((await 行们(await 发("dk_team", 图, "韩"))).at(-1).框[0].text).toBe("korean_PP-OCRv5_mobile");
+    expect((await 行们(await 发(图, "韩"))).at(-1).框[0].text).toBe("korean_PP-OCRv5_mobile");
   });
 
   it("没排队就直接是框（不报 0）", async () => {
     假.认 = async (_图, _模型, o) => { o.进?.(0); return []; };
-    expect(await 行们(await 发("dk_team"))).toEqual([{ 框: [] }]);
-  });
-
-  it("自部署 404、没令牌 / 令牌不对 401、个人版 403、不认识的语言 400", async () => {
-    expect((await 发("dk_solo")).status).toBe(403);
-    expect((await 发(null)).status).toBe(401);
-    expect((await 发("dk_nope")).status).toBe(401);
-    expect((await 发("dk_team", 图, "火星")).status).toBe(400);
-    假.多租户 = false;
-    expect((await 发("dk_team")).status).toBe(404);
-    expect((await 路由.GET(new Request("http://x/api/mobile/scan", { headers: { authorization: "Bearer dk_team" } }))).status).toBe(404);
-  });
-
-  it("个人版刚开通团队：马上就能用（不是团队版的结果不缓存）", async () => {
-    expect((await 发("dk_solo")).status).toBe(403);
-    假.资格.set("acct_solo", "ok");
-    expect((await 发("dk_solo")).status).toBe(200);
+    expect(await 行们(await 发())).toEqual([{ 框: [] }]);
   });
 
   it("照片太大（> 2 MB）或空的：413，不交给识别", async () => {
     假.认 = async () => { throw new Error("不该认"); };
-    expect((await 发("dk_team", new Uint8Array(2 * 1024 * 1024 + 1))).status).toBe(413);
-    expect((await 发("dk_team", new Uint8Array(0))).status).toBe(413);
-  });
-
-  it("按账号限次：10 分钟 90 遍，第 91 遍 429；别的账号不受影响", async () => {
-    for (let i = 0; i < 90; i++) expect((await 发("dk_team")).status).toBe(200);
-    expect((await 发("dk_team")).status).toBe(429);
-    expect((await 发("dk_team2")).status).toBe(200);
+    expect((await 发(new Uint8Array(2 * 1024 * 1024 + 1))).status).toBe(413);
+    expect((await 发(new Uint8Array(0))).status).toBe(413);
   });
 
   it("太忙回 {忙:true}，别的错回 {错}（都不带照片内容）", async () => {
     const { 太忙: 忙 } = await import("@/lib/card-scan/server/pool");
     假.认 = async () => { throw new 忙("排队太久"); };
-    expect(await 行们(await 发("dk_team"))).toEqual([{ 忙: true }]);
+    expect(await 行们(await 发())).toEqual([{ 忙: true }]);
     假.认 = async () => { throw new Error("OpenCV 炸了 /secret/path"); };
-    expect(await 行们(await 发("dk_team"))).toEqual([{ 错: "服务器没认出来" }]);
+    expect(await 行们(await 发())).toEqual([{ 错: "服务器没认出来" }]);
   });
 
-  it("GET：团队版回 ok 并把线程起好", async () => {
-    const r = await 路由.GET(new Request("http://x/api/mobile/scan", { headers: { authorization: "Bearer dk_team" } }));
+  it("GET：回 ok 并把线程起好", async () => {
+    const r = await 路由.GET(new Request("http://x/api/mobile/scan"));
     expect(await r.json()).toEqual({ ok: true });
     expect(假.预热).toBeGreaterThan(0);
   });
 
   describe("企业版（私有部署，没有手机伴侣）", () => {
-    beforeEach(() => { 假.多租户 = false; 假.我 = { id: "u1", name: "乙" }; vi.stubEnv("CRM_ENTERPRISE", "1"); });
-    afterEach(() => { vi.unstubAllEnvs(); 假.我 = null; });
-
-    it("网页登录了就能认，不看令牌；没登录 401", async () => {
-      const r = await 发(null);
+    it("网页登录了就能认；没登录 401", async () => {
+      const r = await 发();
       expect(r.status).toBe(200);
       expect((await 行们(r)).at(-1)).toEqual({ 框: [{ poly: [[0, 0]], text: "PP-OCRv6_tiny", score: 0.9 }] });
       expect(await (await 路由.GET(new Request("http://x/api/mobile/scan"))).json()).toEqual({ ok: true });
       假.我 = null;
-      expect((await 发(null)).status).toBe(401);
-      expect((await 发("dk_team")).status).toBe(401);
+      expect((await 发()).status).toBe(401);
+      expect((await 发()).status).toBe(401);
     });
 
     it("按人限次：第 91 遍 429；换个人不受影响", async () => {
-      for (let i = 0; i < 90; i++) expect((await 发(null)).status).toBe(200);
-      expect((await 发(null)).status).toBe(429);
+      for (let i = 0; i < 90; i++) expect((await 发()).status).toBe(200);
+      expect((await 发()).status).toBe(429);
       假.我 = { id: "u2", name: "丙" };
-      expect((await 发(null)).status).toBe(200);
+      expect((await 发()).status).toBe(200);
+    });
+
+    it("不认识的语言 400", async () => {
+      expect((await 发(图, "火星")).status).toBe(400);
     });
 
     it("开关关：照旧 404", async () => {
       vi.stubEnv("CRM_ENTERPRISE", "");
-      expect((await 发(null)).status).toBe(404);
+      expect((await 发()).status).toBe(404);
+      expect((await 路由.GET(new Request("http://x/api/mobile/scan"))).status).toBe(404);
     });
   });
 });
