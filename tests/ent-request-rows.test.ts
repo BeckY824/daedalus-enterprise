@@ -44,7 +44,7 @@ vi.mock("@/lib/prisma", async (orig) => {
 });
 
 import { prisma } from "@/lib/prisma";
-import { 全部里的一行, 范围里的一行 } from "@/lib/project/request-rows";
+import { 全部里的一行, 范围里的一行 } from "@/lib/request-rows";
 import { 打得开项目 } from "@/lib/project/finance-board/visible";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";

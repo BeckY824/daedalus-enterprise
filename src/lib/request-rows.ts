@@ -5,13 +5,12 @@
  */
 import { cache } from "react";
 import { defaultClient, prisma } from "@/lib/prisma";
-import { 现在的限定 } from "@/lib/team-scope";
-import { 在看待确认, 在看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 此刻看法, 现在的限定 } from "@/lib/team-scope";
 
-const 格子 = cache((_范围: unknown, _已删: boolean, _待确认: boolean, _种: string, _id: string): { 值?: Promise<unknown> } => ({}));
+const 格子 = cache((_范围: unknown, _看法: string, _种: string, _id: string): { 值?: Promise<unknown> } => ({}));
 
 async function 记着取<T>(范围: unknown, 种: string, id: string, 查: () => PromiseLike<T>): Promise<T> {
-  const 格 = 格子(范围, 在看已删(), 在看待确认(), 种, id);
+  const 格 = 格子(范围, 此刻看法(), 种, id);
   const 值 = (格.值 ??= (async () => await 查())()) as Promise<T>;
   值.catch(() => {
     if (格.值 === 值) 格.值 = undefined; // 失败不记（同 request-memo.ts），下一次现查

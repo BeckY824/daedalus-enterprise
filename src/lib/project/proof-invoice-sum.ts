@@ -1,5 +1,5 @@
 /** 录 / 改发票后回给界面的已开票合计和超开提醒。从 proof-db.ts 搬出（T-1056，只为它不再变长） */
-import { 范围里的一行 } from "./request-rows";
+import { 范围里的一行 } from "../request-rows";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";

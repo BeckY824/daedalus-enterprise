@@ -13,7 +13,7 @@ import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-tex
 import { 核手填原因 } from "@/lib/enterprise/reason-text";
 import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
 import { prisma } from "@/lib/prisma";
-import { 范围里的一行 } from "@/lib/project/request-rows";
+import { 范围里的一行 } from "@/lib/request-rows";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 权限组织 } from "@/lib/enterprise/org";

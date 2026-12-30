@@ -1,5 +1,5 @@
 import { 分片 } from "@/lib/sql-chunk";
-import { 全部里的一行 } from "@/lib/project/request-rows";
+import { 全部里的一行 } from "@/lib/request-rows";
 import { 看全部 } from "@/lib/team-scope";
 /**
  * 号码出口的打码：企业版字段权限里电话设成「看不到」（藏）的角色，号码打码；其余原样返回。
