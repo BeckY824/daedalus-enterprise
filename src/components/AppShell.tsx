@@ -1,5 +1,6 @@
 "use client";
 
+import { 页面没装 } from "@/lib/pack-keys";
 import { 记下停用清理 } from "@/lib/enterprise/rec-pending-words";
 import { cloneElement, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
@@ -327,7 +328,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
             路由都留着、⌘K 搜得到；新线索和跟进的入口在项目页页头，红数跟着挂到「项目」上（lib/enterprise/nav.ts）
           */
           企业版根目录(b.customer, 有开票入口, 有话术库入口, 有教练台入口, 有能力矩阵入口, 有发货待办).map((n) => ({ key: n.key, icon: 根目录图标[n.图], label: n.label, 组: "主" as const, ...(n.区 ? { 区: n.区 } : {}), ...(n.挂要跟 ? { 挂要跟: true as const } : {}) }))
-        : [
+        : ([
             /*
               2026-10-02 照毛玻璃原型分成两组：上面是每天都点的（首页、客户、商机、跟进、数据，原型的顺序），
               下面「更多」是偶尔去一趟的（线索、联系人、渠道）。一个入口都没少，只是不再八项平铺、一样重。
@@ -344,7 +345,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
             { key: "/leads", icon: <ShareAltOutlined />, label: "线索", 组: "更多" },
             { key: "/contacts", icon: <ContactsOutlined />, label: "联系人", 组: "更多" },
             { key: "/channels", icon: <DeploymentUnitOutlined />, label: "渠道", 组: "更多" },
-          ],
+          ] satisfies 导航项[]).filter((x) => !页面没装(x.key)),
     [b.customer, b.projectMode, 企业版项目, 有开票入口, 有发货待办, 有教练台入口, 有能力矩阵入口, 有话术库入口],
   );
 

@@ -1,3 +1,4 @@
+import { 包没装 } from "@/lib/packs-off";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
@@ -209,6 +210,6 @@ async function 按票认人(token: string): Promise<SessionUser | null> {
  */
 export async function requireUser(): Promise<SessionUser> {
   const user = await getCurrentUser();
-  if (!user) redirect((await 岗位登录人()) ? 发货待办入口 : "/api/auth/logout");
+  if (!user) redirect(!包没装("财务") && (await 岗位登录人()) ? 发货待办入口 : "/api/auth/logout");
   return user;
 }

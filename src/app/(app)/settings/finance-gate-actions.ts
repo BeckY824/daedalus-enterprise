@@ -13,8 +13,10 @@ import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import type { 财务步 } from "@/lib/project/finance-required";
 import { 两道拦怎么拦, 两道拦键, 设两道拦, 读低价办法, 设低价办法, 低价办法键, type 两道拦法 } from "@/lib/project/finance-board/settings";
 import type { 低价办法 } from "@/lib/project/finance-board/price-rules";
+import { 包没装 } from "@/lib/packs-off";
 
 export async function 设首款结清拦法(步: 财务步, v: 两道拦法): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   const me = await requireUser();
   try {
     if (!能改后台设置(me, await 读组织())) return { ok: false, error: "只有系统管理员能改这项设置" };
@@ -35,6 +37,7 @@ export async function 设首款结清拦法(步: 财务步, v: 两道拦法): Pr
 
 /** 低于参考底价能不能继续（两选一）：只有系统管理员能改 */
 export async function 设低价办法动作(v: 低价办法): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   const me = await requireUser();
   try {
     if (!能改后台设置(me, await 读组织())) return { ok: false, error: "只有系统管理员能改这项设置" };
@@ -54,6 +57,7 @@ export async function 设低价办法动作(v: 低价办法): Promise<{ ok: true
 
 /** 到期提前几天提醒、发货后几天催验收日期：只有系统管理员能改，1–90 的整数 */
 export async function 设提醒天数Action(项: "到期" | "验收", n: number): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   const me = await requireUser();
   try {
     if (!能改后台设置(me, await 读组织())) return { ok: false, error: "只有系统管理员能改这项设置" };

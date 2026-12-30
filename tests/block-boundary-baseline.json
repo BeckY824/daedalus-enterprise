@@ -43,7 +43,7 @@
   "lib/(根) ↔ lib/sync": 5,
   "lib/(根) ↔ lib/telemetry": 3,
   "lib/(根) ↔ lib/tenant": 18,
-  "lib/(根) ↔ packs": 1,
+  "lib/(根) ↔ packs": 2,
   "lib/agent ↔ lib/enterprise": 34,
   "lib/agent ↔ lib/project": 12,
   "lib/card-scan ↔ lib/enterprise": 4,

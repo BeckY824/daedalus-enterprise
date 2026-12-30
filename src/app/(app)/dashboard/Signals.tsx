@@ -1,5 +1,6 @@
 "use client";
 
+import { 页面没装 } from "@/lib/pack-keys";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import CountUp from "@/components/CountUp";
@@ -64,7 +65,7 @@ export default function Signals({ 信号 }: { 信号: 首页信号 }) {
   ];
   return (
     <div className="signals">
-      {项.map((x) => (
+      {项.filter((x) => !页面没装(x.href.split("?")[0])).map((x) => (
         <Link key={x.key} href={x.href} className={`signal${x.急 ? " signal-warn" : ""}`} title={x.title}>
           <span className="signal-k">{x.口径}</span>
           <span className="signal-v">
