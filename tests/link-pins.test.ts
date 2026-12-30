@@ -105,7 +105,7 @@ describe("L-070 表单里不留教培例子", () => {
         else if (p.endsWith(".tsx")) 文件.push(p);
       }
     };
-    走(path.join(ROOT, "src/app"));
+    走(path.join(ROOT, "src/app")); 走(path.join(ROOT, "src/packs"));
     expect(文件.length).toBeGreaterThan(30);
     const 坏 = 文件.filter((f) => {
       const s = readFileSync(f, "utf8");

@@ -24,6 +24,7 @@ export function 归块(p: string): string {
     if (q[2] !== "(app)") return `app/${q.length > 3 ? q[2] : "(根)"}`;
     return q.length > 4 ? `app/${q[3]}` : "app/(根)";
   }
+  if (q[1] === "packs" && q.length > 3) return `packs/${q[2]}`; // 一个包一块；src/packs 根下的是装配层
   return q.length > 2 ? q[1] : "(根)";
 }
 

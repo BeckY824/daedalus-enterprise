@@ -238,7 +238,7 @@ describe("切换视图里调遍所有写入口，库一行不差", () => {
       try { t = r instanceof Response ? await r.clone().text() : JSON.stringify(r) ?? ""; } catch { /* 带循环引用的返回值不管 */ }
       if (t.includes(AI暗号)) 漏了AI.push(名);
     };
-    const 动作文件 = 全部文件("src/app").concat(全部文件("src/lib")).filter((f) => 是动作文件(fs.readFileSync(f, "utf8")));
+    const 动作文件 = 全部文件("src/app").concat(全部文件("src/lib"), 全部文件("src/packs")).filter((f) => 是动作文件(fs.readFileSync(f, "utf8")));
     const 路由文件 = 全部文件("src/app/api").filter((p) => /route\.tsx?$/.test(p));
     for (const [角色, 谁] of Object.entries(角色们)) {
       await 登录成(人.总管);
