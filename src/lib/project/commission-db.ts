@@ -35,8 +35,7 @@ import { 订单底价谁填话, 本人填过底价话, 不用底价话, 公式�
 import { 补固定名下, type 补固定条 } from "./commission-autofix";
 import { 格of, 读对象, 费用没填话, 公式没固定话, 底价视同, 按公式算, 读公式卡数, 读按人公式, 读某人公式, type 公式项目改, type 缺费项 } from "./commission-formula-calc";
 import { 公式引用, 看到的版本of, type 存的公式 } from "./commission-formula";
-import { 取档汇率, 固定行算式, 固定行算式合计, 清固定列, 写回按人设置 } from "./commission-tiers-db";
-import { 去掉离职组员 } from "./commission-left";
+import { 取档汇率, 固定行算式, 固定行算式合计, 清固定列, 写回按人设置 } from "./commission-tiers-db"; import { 去掉离职组员 } from "./commission-left";
 import { 到卡, 提成落点 } from "./proof-card"; import { type 每人一份, 提成负责人, 读分配快照, 快照分配, 记分配快照, 固定提成币种,
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成, 底价对我隐藏 as 底价对我隐藏纯, 有效底价, 显示底价,
@@ -484,10 +483,8 @@ export async function 存提成分配(me: 谁, projectId: string, 分: 分配): 
     if (问题) return { ok: false as const, error: 问题 };
     const 后: 分配 = {};
     for (const [uid, v] of Object.entries(分)) if (v > 0) 后[uid] = 两位(v);
-    const 进组 = (await tx.projectMember.findMany({ where: { projectId: p.id, inviteStatus: "JOINED" }, select: { userId: true } })).map((m) => m.userId);
-    const 在组 = c?.fixedAt ? new Set(进组) : await 去掉离职组员(tx, 进组);
-    // 固定时就在分配里的人，退组了也还能留着、改他那份
-    if (Object.keys(后).some((uid) => !在组.has(uid) && !照?.在组.has(uid))) return { ok: false as const, error: "只能分给已经进组（同意了邀请）、没离职的组员，刷新看看" };
+    const 进组 = (await tx.projectMember.findMany({ where: { projectId: p.id, inviteStatus: "JOINED" }, select: { userId: true } })).map((m) => m.userId), 在组 = c?.fixedAt ? new Set(进组) : await 去掉离职组员(tx, 进组);
+    if (Object.keys(后).some((uid) => !在组.has(uid) && !照?.在组.has(uid))) return { ok: false as const, error: "只能分给已经进组（同意了邀请）、没离职的组员，刷新看看" }; // 固定时就在分配里的人，退组了也还能留着、改他那份
     const 旧 = await tx.entCommissionSplit.findMany({ where: { projectId: p.id } });
     const 前: 分配 = Object.fromEntries((照?.分 ?? 旧).map((s) => [s.userId, s.percent]));
     const 一样 = Object.keys(前).length === Object.keys(后).length && Object.entries(后).every(([uid, v]) => 前[uid] === v);
@@ -795,8 +792,7 @@ export async function 读项目提成(
   const c = await db.entCommission.findUnique({ where: { projectId: p.id } });
   // 固定了的：比例、口径、谁看得到底价、分到每人都认固定时记下的那位（T-1291）；改、填那几样仍看现负责人
   const 归 = 提成负责人(p.ownerId, c);
-  // 没固定的不给离职组员分（E-1745）；看卡权限仍按进组的人
-  const 在组 = c?.fixedAt ? 进组 : await 去掉离职组员(db, 在组ids);
+  const 在组 = c?.fixedAt ? 进组 : await 去掉离职组员(db, 在组ids); // 没固定的不给离职组员分（E-1745）；看卡权限仍按进组的人
   if (!能看提成(me, p, 进组, org, 归) && !(待判定 && 能判待判定(me, org))) return null;
   // 固定时记下的那位：停用了标出来；项目换过人，他可能已不在页面带的人名里，直接读账号
   const 账号 = c?.fixedAt ? await db.user.findUnique({ where: { id: 归 }, select: { name: true, active: true } }) : null;
