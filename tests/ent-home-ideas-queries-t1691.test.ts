@@ -72,7 +72,7 @@ const 数句 = async (u: 人, 偏好 = 空偏好) => {
 };
 
 let 少: 人, 多: 人, 市管: 人, 下: 人, 客户: string;
-let 订单们: string[] = [];
+const 订单们: string[] = [];
 
 /** 名下 n 个报过价、静默 20 天的在推商机，每个带几条别的节点日志 */
 const 造候选 = async (u: 人, n: number, 头: string) => {
