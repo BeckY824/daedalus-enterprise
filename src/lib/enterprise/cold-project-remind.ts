@@ -17,17 +17,19 @@ import { 读冷项目们 } from "./tri-state-detail";
 import { 分批 } from "./tri-state-db";
 import { beijingDay } from "@/lib/business-clock";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 找条线总管理, 找直属上级, 本人在职 } from "./tri-state-people";
+import { 催办线, 找条线总管理, 找直属上级, 本人在职, 系统管理员们 } from "./tri-state-people";
+import { 条线的线 } from "./line-viewer";
+import { 冷项目圈, 露的项目们 } from "./cold-visible";
+import { 以谁的身份 } from "./visibility";
 import { 冷档of, 冷项目再提间隔 as 再提间隔常量, 冷项目客户条件 } from "./cold-days";
 import { 同日进公海的项目们, 到档起日 } from "./cold-same-day";
 import { 看不到客户写法, 冷项目三选一开关, 本轮三选一, 顺延上限, 三选一审计前缀, 能再顺延, 暂不出的客户们, 验证中的项目们 } from "./cold-choice";
-import { 首页卡的人 } from "@/lib/project/home-cards-db";
 
 /** 一行：某位客户名下、同一位负责人的几个冷项目（同一档） */
 /** 天 = 本行项目里最久没动静的实际天数（读冷项目 的北京日界算法，不另算）；序 = 本行最小项目 id，同天数排序的稳定次序 */
-export type 冷项目行 = { 客户名: string; 负责人: string; 数: number; 天: number; 序: string; 客户id?: string; 客户主?: string | null };
+export type 冷项目行 = { 客户名: string; 负责人: string; 数: number; 天: number; 序: string; 客户id?: string; 客户主?: string | null; 两线?: true };
 /** 三选一的选择结果行（只给负责人的直属上级）：同一客户同一负责人同一个选择合一行，数 = 几个项目 */
-export type 选择结果行 = { 客户名: string; 负责人: string; 选: string; 数: number; 序: string; 客户id?: string; 客户主?: string | null };
+export type 选择结果行 = { 客户名: string; 负责人: string; 选: string; 数: number; 序: string; 客户id?: string; 客户主?: string | null; 两线?: true };
 /**
  * 代收 = 负责人已停用，原发给负责人的那一行改发他停用前的直属上级（找不到往条线总管理、系统管理员兜）。
  * 待选 / 用满 / 结果 三项只在冷项目三选一开关开着时才有（1213A-cold180）：待选 = 负责人等他选；用满 = 继续跟用满 3 次抄条线总管理；结果 = 选了什么只给直属上级
@@ -61,7 +63,15 @@ export const 冷补扫封顶 = 2;
  */
 export const 首坎漏补 = (天: number, 起: number, 原间隔: number): boolean => 原间隔 < 冷项目再提间隔 && 天 >= 起 && 天 - 起 < 冷项目再提间隔 && 天 - Math.max(1, 原间隔) < 起;
 
-type 并行 = { 行: 冷项目行; 线: string | null; ids: string[]; 天们: number[] };
+type 并行 = { 行: 冷项目行; ids: string[]; 天们: number[]; 线们: (string | null)[] };
+/** 同一收件人、同一客户只收一行；一行里内贸、外贸都有时标出来 */
+const 两线标 = (线们: readonly (string | null)[]): { 两线?: true } => (线们.includes("内贸") && 线们.includes("外贸") ? { 两线: true } : {});
+/** 按每个项目的业务线找收件人 → 各人该收哪几个项目（下标） */
+function 按收件人(线们: readonly (string | null)[], 找: (线: string | null) => string[]): Map<string, number[]> {
+  const m = new Map<string, number[]>();
+  线们.forEach((线, i) => { for (const u of new Set(找(线))) m.set(u, [...(m.get(u) ?? []), i]); });
+  return m;
+}
 const 小 = (a: string, b: string) => (a < b ? a : b);
 
 /**
@@ -77,13 +87,18 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   const 选开 = 新功能开着(冷项目三选一开关);
   const 档 = 冷档of(规则, 选开);
   const 取 = (u: string) => { let s = 出.get(u); if (!s) { s = { 负责: [], 代收: [], 上级: [], 总管: [] }; 出.set(u, s); } return s; };
-  const 加结果 = async () => { if (选开) await 并进选择结果(org, 现在, 间隔, 取); };
+  // 新口径：总管理只发给在冷项目页看得到这个项目的（负责人在他那一圈里）：项目线那位看不到就按负责人的线找，再没有给系统管理员。关着照原样
+  const 找总 = 选开 ? await 看得到的总管理(org) : (线: string | null | undefined, 负责人: string) => 找条线总管理(org, 线, 负责人);
+  const 找上 = (线: string | null, 负责人: string) => 找直属上级(org, 线, 负责人, 找总);
+  // 认哪条线：项目线 → 客户线 → 负责人的线（两边都没标时两条线标记才不漏）；关着只认客户线（同改动前）
+  const 认线 = (项目线: string | null, 客户线: string | null, 负责人: string) => (选开 ? 催办线(项目线, 客户线) ?? org.成员.get(负责人)?.line ?? null : 客户线);
+  const 加结果 = async () => { if (选开) await 并进选择结果(org, 现在, 间隔, 取, 找上); };
   const 项目们 = await prisma.project.findMany({
     where: {
       phase: { in: ["线索", "商机"] }, result: null, pooledAt: null, deletedAt: null, ownerId: { not: "" },
       customer: 冷项目客户条件(选开), // 新口径：沉睡客户名下的项目照发（E-989 第 21 天客户一条、项目一条，不合并不去重）；关着仍要求客户活跃
     },
-    select: { id: true, ownerId: true, customerId: true, customer: { select: { id: true, salesOwnerId: true, name: true, shortName: true, customerNo: true, bizLine: true } } },
+    select: { id: true, ownerId: true, customerId: true, bizLine: true, customer: { select: { id: true, salesOwnerId: true, name: true, shortName: true, customerNo: true, bizLine: true } } },
   });
   if (!项目们.length) { await 加结果(); return 出; }
   // 驻场暂缓（E-671）、离职交接中：卡、列表、汇总同一个判断（暂不出的客户们，判客户负责人而非项目负责人）
@@ -97,11 +112,12 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   const 总管行们 = new Map<string, 并行>();
   const 待选行们 = new Map<string, 并行>();
   const 用满行们 = new Map<string, 并行>();
-  const 负责们 = new Map<string, { 客户名: string; 负责人: string; 线: string | null; 项: Map<string, number>; 客户id: string; 客户主: string | null }>();
+  const 负责们 = new Map<string, { 客户名: string; 负责人: string; 项: Map<string, { 天: number; 线: string | null }>; 客户id: string; 客户主: string | null }>();
   const 并 = (m: Map<string, 并行>, k: string, 天: number, p: (typeof 项目们)[number]) => {
     const 有 = m.get(k);
-    if (有) { 有.行.数++; 有.行.天 = Math.max(有.行.天, 天); 有.行.序 = 小(有.行.序, p.id); 有.ids.push(p.id); 有.天们.push(天); return; }
-    m.set(k, { 行: { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天, 序: p.id, 客户id: p.customerId, 客户主: p.customer.salesOwnerId }, 线: p.customer.bizLine, ids: [p.id], 天们: [天] });
+    const 线 = 认线(p.bizLine, p.customer.bizLine, p.ownerId);
+    if (有) { 有.行.数++; 有.行.天 = Math.max(有.行.天, 天); 有.行.序 = 小(有.行.序, p.id); 有.ids.push(p.id); 有.天们.push(天); 有.线们.push(线); return; }
+    m.set(k, { 行: { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天, 序: p.id, 客户id: p.customerId, 客户主: p.customer.salesOwnerId }, ids: [p.id], 天们: [天], 线们: [线] });
   };
   // 三选一：这一轮冷已选过几次继续跟（旧轮的次数不认），只读够档项目的那几行
   const 轮们 = new Map<string, { coldDay: string; deferCount: number; deferNext: number | null }>();
@@ -134,8 +150,8 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     if (!不发普通 && (冷命中(天, 档.标冷, 间隔) || 补停)) {
       const kk = `${k}${段}`;
       let 负 = 负责们.get(kk);
-      if (!负) { 负 = { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 线: p.customer.bizLine, 项: new Map(), 客户id: p.customerId, 客户主: p.customer.salesOwnerId }; 负责们.set(kk, 负); }
-      负.项.set(p.id, 天);
+      if (!负) { 负 = { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 项: new Map(), 客户id: p.customerId, 客户主: p.customer.salesOwnerId }; 负责们.set(kk, 负); }
+      负.项.set(p.id, { 天, 线: 认线(p.bizLine, p.customer.bizLine, p.ownerId) });
     }
   }
   // 客户同一天进公海的项目（E-1279 1A）：项目跟客户一起进，不出待选 / 用满那两行；只对今天命中的这几个算
@@ -154,30 +170,54 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   // 一人同一项目一天只出一行：高档行先发、先记下谁已经收到哪些项目，低档行（含负责人那一层）再扣掉。
   // 顺序 = 待选 > 用满 > 总管 > 上级 > 负责；一个人兼两个身份（如直属上级同时是本线条线总管理）只收最高那一档的一条
   const 已收 = new Map<string, Set<string>>();
-  const 发 = (u: string, 并: 并行, 放: (收: 冷项目收件, 行: 冷项目行) => void) => {
+  const 发 = (u: string, 并: 并行, 下标: number[], 放: (收: 冷项目收件, 行: 冷项目行) => void) => {
     const 有 = 已收.get(u) ?? new Set<string>();
-    const 剩下 = 并.ids.map((id, i) => ({ id, 天: 并.天们[i] })).filter((x) => !有.has(x.id));
+    const 剩下 = 下标.map((i) => ({ id: 并.ids[i], 天: 并.天们[i], 线: 并.线们[i] })).filter((x) => !有.has(x.id));
     if (!剩下.length) return;
-    放(取(u), 剩下.length === 并.ids.length ? 并.行 : { ...并.行, 数: 剩下.length, 天: Math.max(...剩下.map((x) => x.天)), 序: 剩下.map((x) => x.id).reduce(小) });
+    const 行 = 剩下.length === 并.ids.length ? 并.行 : { ...并.行, 数: 剩下.length, 天: Math.max(...剩下.map((x) => x.天)), 序: 剩下.map((x) => x.id).reduce(小) };
+    放(取(u), { ...行, ...两线标(剩下.map((x) => x.线)) });
     for (const x of 剩下) 有.add(x.id);
     已收.set(u, 有);
   };
-  for (const 并 of 待选行们.values()) 发(并.行.负责人, 并, (收, 行) => { (收.待选 ??= []).push(行); });
-  for (const 并 of 用满行们.values()) for (const u of 找条线总管理(org, 并.线, 并.行.负责人)) 发(u, 并, (收, 行) => { (收.用满 ??= []).push(行); });
-  for (const 并 of 总管行们.values()) for (const u of 找条线总管理(org, 并.线, 并.行.负责人)) 发(u, 并, (收, 行) => { (选开 && !本人在职(org, 并.行.负责人) ? 收.代收 : 收.总管).push(行); }); // 新口径：负责人已停用的，第 42 天总管那行也写「已停用」（放进代收）
+  for (const 并 of 待选行们.values()) 发(并.行.负责人, 并, [...并.ids.keys()], (收, 行) => { (收.待选 ??= []).push(行); });
+  for (const 并 of 用满行们.values()) for (const [u, 下标] of 按收件人(并.线们, (线) => 找总(线, 并.行.负责人))) 发(u, 并, 下标, (收, 行) => { (收.用满 ??= []).push(行); });
+  for (const 并 of 总管行们.values()) {
+    const 总 = 按收件人(并.线们, (线) => 找总(线, 并.行.负责人));
+    // 新口径第 42 天起上级和总管理收的是同一批项目：这人既是某条线的总管理、又是直属上级，两条线并进总管这一行
+    const 上 = 选开 ? 按收件人(并.线们, (线) => 找上(线, 并.行.负责人)) : new Map<string, number[]>();
+    for (const [u, 下标] of 总) 发(u, 并, [...new Set([...下标, ...(上.get(u) ?? [])])], (收, 行) => { (选开 && !本人在职(org, 并.行.负责人) ? 收.代收 : 收.总管).push(行); }); // 新口径：负责人已停用的，第 42 天总管那行也写「已停用」（放进代收）
+  }
   // 新口径：负责人已停用的，直属上级收到的那一行写「已停用，请安排跟进」（放进代收，不写普通「抄送你」）
-  for (const 并 of 上级行们.values()) for (const u of 找直属上级(org, 并.线, 并.行.负责人)) 发(u, 并, (收, 行) => { (选开 && !本人在职(org, 并.行.负责人) ? 收.代收 : 收.上级).push(行); });
+  for (const 并 of 上级行们.values()) for (const [u, 下标] of 按收件人(并.线们, (线) => 找上(线, 并.行.负责人))) 发(u, 并, 下标, (收, 行) => { (选开 && !本人在职(org, 并.行.负责人) ? 收.代收 : 收.上级).push(行); });
   for (const 负 of 负责们.values()) {
     // 负责人在职发本人；已停用不发给他，改发他停用前的直属上级（E-907 三；上级也停用 / 没有往条线总管理、系统管理员兜）
     const 在职 = 本人在职(org, 负.负责人);
-    for (const u of 在职 ? [负.负责人] : 找直属上级(org, 负.线, 负.负责人)) {
-      const 剩 = [...负.项].filter(([id]) => !已收.get(u)?.has(id));
+    const 项 = [...负.项];
+    for (const [u, 下标] of 按收件人(项.map(([, x]) => x.线), (线) => (在职 ? [负.负责人] : 找上(线, 负.负责人)))) {
+      const 剩 = 下标.map((i) => 项[i]).filter(([id]) => !已收.get(u)?.has(id));
       if (!剩.length) continue;
-      取(u)[在职 ? "负责" : "代收"].push({ 客户id: 负.客户id, 客户主: 负.客户主, 客户名: 负.客户名, 负责人: 负.负责人, 数: 剩.length, 天: Math.max(...剩.map(([, 天]) => 天)), 序: 剩.map(([id]) => id).reduce(小) });
+      取(u)[在职 ? "负责" : "代收"].push({ 客户id: 负.客户id, 客户主: 负.客户主, 客户名: 负.客户名, 负责人: 负.负责人, 数: 剩.length, 天: Math.max(...剩.map(([, x]) => x.天)), 序: 剩.map(([id]) => id).reduce(小), ...(在职 ? {} : 两线标(剩.map(([, x]) => x.线))) });
     }
   }
   await 加结果();
   return 出;
+}
+
+/** 找总管理，只留冷项目页看得到这个项目的（负责人停用的不滤，代收照旧） */
+async function 看得到的总管理(org: 组织): Promise<(线: string | null | undefined, 负责人: string) => string[]> {
+  const ids = [...new Set([...[...org.成员.keys()].filter((id) => 条线的线(org, id)), ...系统管理员们(org)])];
+  const 圈们 = new Map<string, Set<string>>();
+  for (const u of await 分段查(ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, role: true } }))) {
+    const 圈 = await 以谁的身份(u.id, () => 冷项目圈(u, org));
+    if (圈) 圈们.set(u.id, new Set(圈));
+  }
+  return (线, 负责人) => {
+    const 原 = 找条线总管理(org, 线, 负责人);
+    if (!本人在职(org, 负责人)) return 原;
+    const 滤 = (xs: string[]) => xs.filter((u) => 圈们.get(u)?.has(负责人) ?? true);
+    for (const xs of [滤(原), 滤(找条线总管理(org, null, 负责人))]) if (xs.length) return xs;
+    return 系统管理员们(org);
+  };
 }
 
 /**
@@ -185,37 +225,44 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
  * 读操作日志（动作写的「冷项目三选一：…」那行，detail 带负责人 / 线 / 客户名），按 [今天 0 点 − 间隔天, 今天 0 点) 取，相邻两天不重叠不漏。
  * 同一客户同一负责人同一选择合一行。开关关着不调用。
  */
-async function 并进选择结果(org: 组织, 现在: Date, 间隔: number, 取: (u: string) => 冷项目收件): Promise<void> {
+async function 并进选择结果(org: 组织, 现在: Date, 间隔: number, 取: (u: string) => 冷项目收件, 找上: (线: string | null, 负责人: string) => string[]): Promise<void> {
   const 止 = new Date(`${beijingDay(现在)}T00:00:00+08:00`);
   const 起 = new Date(止.getTime() - 间隔 * 86400000);
   const 行们 = await prisma.auditLog.findMany({ where: { entity: "Project", action: "update", summary: { startsWith: 三选一审计前缀 }, at: { gte: 起, lt: 止 } }, select: { entityId: true, detail: true }, orderBy: { at: "asc" } });
-  const 合 = new Map<string, { 行: 选择结果行; 线: string | null }>();
+  const 合 = new Map<string, { 行: Omit<选择结果行, "数" | "序">; 项: { id: string; 线: string | null }[] }>();
   for (const r of 行们) {
     let d: { 三选一?: string; 负责人?: string; 线?: string | null; 客户名?: string; 客户id?: string; 客户主?: string | null } = {};
     try { d = JSON.parse(r.detail ?? "{}"); } catch { continue; }
     if (!d.三选一 || !d.负责人 || !r.entityId) continue;
     const k = `${d.客户名 ?? ""}\n${d.负责人}\n${d.三选一}`;
+    const 项 = { id: r.entityId, 线: d.线 ?? org.成员.get(d.负责人)?.line ?? null };
     const 有 = 合.get(k);
-    if (有) { 有.行.数++; 有.行.序 = 小(有.行.序, r.entityId); continue; }
-    合.set(k, { 行: { 客户名: d.客户名 ?? "", 负责人: d.负责人, 选: d.三选一, 数: 1, 序: r.entityId, ...(d.客户id ? { 客户id: d.客户id, 客户主: d.客户主 ?? null } : {}) }, 线: d.线 ?? null });
+    if (有) { 有.项.push(项); continue; }
+    合.set(k, { 行: { 客户名: d.客户名 ?? "", 负责人: d.负责人, 选: d.三选一, ...(d.客户id ? { 客户id: d.客户id, 客户主: d.客户主 ?? null } : {}) }, 项: [项] });
   }
-  for (const { 行, 线 } of 合.values()) for (const u of 找直属上级(org, 线, 行.负责人)) (取(u).结果 ??= []).push(行);
+  for (const { 行, 项 } of 合.values()) {
+    for (const [u, 下标] of 按收件人(项.map((x) => x.线), (线) => 找上(线, 行.负责人))) {
+      const 这 = 下标.map((i) => 项[i]);
+      (取(u).结果 ??= []).push({ ...行, 数: 这.length, 序: 这.map((x) => x.id).reduce(小), ...两线标(这.map((x) => x.线)) });
+    }
+  }
 }
 
 /** 汇总正文里的行（文案对齐三态每日汇总：「客户名」…，负责人 X）；上级那档抄送、总管理那档需裁决。天数写本行实际最久没动静天数，不写档位门槛（只影响之后生成的正文，已发出的不补发） */
 export function 冷项目行文字(行: 冷项目行, 档: "负责" | "代收" | "上级" | "总管", 名: (id: string) => string, 新口径?: { 停滞起: number }): string {
   const 久 = 行.数 > 1 ? `最久 ${行.天} 天` : `${行.天} 天`;
+  const 有 = 行.两线 ? "内贸、外贸共有" : "有";
   // 新口径开着：第 21–41 天写「项目即将停滞」，第 42 天起写「项目停滞」（不出现「回收」）；关着一字不变
   if (新口径) {
     const 称 = 行.天 >= 新口径.停滞起 ? "项目停滞" : "项目即将停滞";
-    if (档 === "负责") return `「${行.客户名}」有 ${行.数} 个冷项目（${久}没动静，${称}），记一条沟通或推进节点即可`;
-    if (档 === "代收") return `「${行.客户名}」有 ${行.数} 个冷项目（${久}没动静，${称}），负责人 ${名(行.负责人)} 已停用，请安排跟进`;
-    return `「${行.客户名}」有 ${行.数} 个冷项目（${久}没动静，${称}，抄送你），负责人 ${名(行.负责人)}`;
+    if (档 === "负责") return `「${行.客户名}」${有} ${行.数} 个冷项目（${久}没动静，${称}），记一条沟通或推进节点即可`;
+    if (档 === "代收") return `「${行.客户名}」${有} ${行.数} 个冷项目（${久}没动静，${称}），负责人 ${名(行.负责人)} 已停用，请安排跟进`;
+    return `「${行.客户名}」${有} ${行.数} 个冷项目（${久}没动静，${称}，抄送你），负责人 ${名(行.负责人)}`;
   }
-  if (档 === "负责") return `「${行.客户名}」有 ${行.数} 个冷项目（${久}没动静），记一条沟通或推进节点即可`;
-  if (档 === "代收") return `「${行.客户名}」有 ${行.数} 个冷项目（${久}没动静），负责人 ${名(行.负责人)} 已停用，请安排跟进`;
+  if (档 === "负责") return `「${行.客户名}」${有} ${行.数} 个冷项目（${久}没动静），记一条沟通或推进节点即可`;
+  if (档 === "代收") return `「${行.客户名}」${有} ${行.数} 个冷项目（${久}没动静），负责人 ${名(行.负责人)} 已停用，请安排跟进`;
   const 说 = 档 === "总管" ? `需裁决` : `抄送你`;
-  return `「${行.客户名}」有 ${行.数} 个冷项目（${久}没动静，${说}），负责人 ${名(行.负责人)}`;
+  return `「${行.客户名}」${有} ${行.数} 个冷项目（${久}没动静，${说}），负责人 ${名(行.负责人)}`;
 }
 
 /**
@@ -228,7 +275,7 @@ export function 新口径冷行们(收: Pick<冷项目收件, "负责" | "代收
     const m = new Map<string, { 行: 冷项目行; 合过: boolean }>();
     for (const x of xs) {
       const 有 = m.get(x.负责人);
-      if (有) { 有.合过 = true; 有.行 = { ...有.行, 客户名: "", 数: 有.行.数 + x.数, 天: Math.max(有.行.天, x.天), 序: 小(有.行.序, x.序) }; } else m.set(x.负责人, { 行: x, 合过: false });
+      if (有) { 有.合过 = true; 有.行 = { ...有.行, ...(x.两线 ? { 两线: true as const } : {}), 客户名: "", 数: 有.行.数 + x.数, 天: Math.max(有.行.天, x.天), 序: 小(有.行.序, x.序) }; } else m.set(x.负责人, { 行: x, 合过: false });
     }
     return [...m.values()];
   };
@@ -236,19 +283,19 @@ export function 新口径冷行们(收: Pick<冷项目收件, "负责" | "代收
   const 抄送 = 冷项目行排序(按人合([...收.上级, ...收.总管]).map((x) => ({ ...x, 档: "抄送" as const })));
   return [...自己, ...抄送].map(({ 行, 档, 合过 }) => {
     if (档 === "负责") return 原行文字(行, "负责");
-    if (档 === "停用") return `${名(行.负责人)}已停用，名下 ${行.数} 个项目没动静，请安排交接`;
+    if (档 === "停用") return `${名(行.负责人)}已停用，名下${行.两线 ? "内贸、外贸共" : ""} ${行.数} 个项目没动静，请安排交接`;
     if (!合过) return 原行文字(行, "上级");
-    return `负责人 ${名(行.负责人)} 名下有 ${行.数} 个冷项目（${行.数 > 1 ? `最久 ${行.天} 天` : `${行.天} 天`}没动静，${行.天 >= 停滞起 ? "项目停滞" : "项目即将停滞"}，抄送你）`;
+    return `负责人 ${名(行.负责人)} 名下${行.两线 ? "内贸、外贸共" : ""}有 ${行.数} 个冷项目（${行.数 > 1 ? `最久 ${行.天} 天` : `${行.天} 天`}没动静，${行.天 >= 停滞起 ? "项目停滞" : "项目即将停滞"}，抄送你）`;
   });
 }
 
 /** 三选一那三类行的文字（不写档位天数，天数全走组织规则）：待选给负责人、用满抄条线总管理、结果给直属上级 */
 export function 三选一行文字(行: 冷项目行, 类: "待选" | "用满", 名: (id: string) => string): string {
-  return 类 === "待选" ? `「${行.客户名}」有 ${行.数} 个冷项目等你选：结束、退回公海或继续跟` : `「${行.客户名}」有 ${行.数} 个冷项目继续跟已用完，负责人 ${名(行.负责人)} 只能选结束或退回公海（抄送你）`;
+  return 类 === "待选" ? `「${行.客户名}」有 ${行.数} 个冷项目等你选：结束、退回公海或继续跟` : `「${行.客户名}」${行.两线 ? "内贸、外贸共有" : "有"} ${行.数} 个冷项目继续跟已用完，负责人 ${名(行.负责人)} 只能选结束或退回公海（抄送你）`;
 }
 /** 库里存的取值仍是「放回公海」（不改，旧记录要并在一行），给人看换成「退回公海」（T-0947） */
 export function 选择结果文字(行: 选择结果行, 名: (id: string) => string): string {
-  return `「${行.客户名}」冷项目：负责人 ${名(行.负责人)} 选了${行.选 === "放回公海" ? "退回公海" : 行.选}${行.数 > 1 ? `（${行.数} 个）` : ""}`;
+  return `「${行.客户名}」冷项目：负责人 ${名(行.负责人)} 选了${行.选 === "放回公海" ? "退回公海" : 行.选}${行.两线 ? `（内贸、外贸共 ${行.数} 个）` : 行.数 > 1 ? `（${行.数} 个）` : ""}`;
 }
 
 /** 冷项目行排序：实际天数降序，同天数按项目 id（序）再客户名，稳定 */
@@ -257,13 +304,12 @@ export function 冷项目行排序<X extends { 行: 冷项目行 }>(行们: read
 }
 
 /**
- * 汇总里客户名按收件人打码（总控 12-13 十）：和冷项目列表同一个写法（看不到客户 = 「—」）。
- * 看得到 = 他是客户负责人 / 项目负责人，或客户负责人在他的圈里（首页卡的人：最下级只有自己、上级自己 + 下属、总管理 / 管理员全看）。
- * 这是按组织关系算的近似（定时任务里没有登录会话，露客户条件 用不了）；行里没带客户负责人（老日志）当看得到。
+ * 汇总里客户名按收件人打码（总控 12-13 十）：和冷项目列表同一个判断、同一个写法（露的项目们，看不到 = 「—」，T-1752）。
+ * 一行里客户和负责人相同，用行里最小项目 id（序）代表整行；行里没带客户 id（老日志）当看得到。
  */
-export async function 按人写客户名(收: 冷项目收件, u: string, 角色: string): Promise<冷项目收件> {
-  const 圈 = await 首页卡的人({ id: u, role: 角色 });
-  const 看得到 = (x: { 负责人: string; 客户主?: string | null }) => !圈 || x.负责人 === u || x.客户主 === u || x.客户主 === undefined || (x.客户主 !== null && 圈.includes(x.客户主));
-  const 改 = <X extends { 客户名: string; 负责人: string; 客户主?: string | null }>(xs: X[] | undefined): X[] | undefined => xs?.map((x) => (看得到(x) ? x : { ...x, 客户名: 看不到客户写法 }));
+export async function 按人写客户名(收: 冷项目收件, u: string): Promise<冷项目收件> {
+  const 序们 = Object.values(收).flatMap((xs) => ((xs ?? []) as { 序: string; 客户id?: string }[]).filter((x) => x.客户id).map((x) => x.序));
+  const 露的 = await 以谁的身份(u, () => 露的项目们({ id: u }, [...new Set(序们)]));
+  const 改 = <X extends { 客户名: string; 序: string; 客户id?: string }>(xs: X[] | undefined): X[] | undefined => xs?.map((x) => (!x.客户id || 露的.has(x.序) ? x : { ...x, 客户名: 看不到客户写法 }));
   return { 负责: 改(收.负责)!, 代收: 改(收.代收)!, 上级: 改(收.上级)!, 总管: 改(收.总管)!, 待选: 改(收.待选), 用满: 改(收.用满), 结果: 改(收.结果) };
 }

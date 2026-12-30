@@ -30,6 +30,9 @@ export type 跨线位 = {
   拒话: string | null;
 };
 
+export const 批量转让一次最多 = 100;
+export const 批量超量话 = (n: number) => `一次最多转让 ${批量转让一次最多} 个，请分批操作（这次选了 ${n} 个）`;
+
 export const 线已变话 = "负责人或业务线刚被改过，请刷新重来";
 export const 缺确认话 = "有跨业务线的还没选业务线，这一批都没有转，请选好再提交";
 export const 线名不认话 = "业务线只能选内贸或外贸";
@@ -111,11 +114,26 @@ const 客户选 = { id: true, bizLine: true, salesOwnerId: true, addrCountry: tr
 export async function 算跨线(接手人: string, 范围: 跨线范围, db: Db = prisma, org?: 组织 | null): Promise<跨线位[]> {
   const o = org === undefined ? await 权限组织() : org;
   if (!o) return [];
+  return 组装跨线(接手人, 范围, await 读跨线行(范围, db), o);
+}
+
+/** 范围里的项目行、客户行（项目带出的客户一起读）。批量逐个判时只读一次，再按项目分别组装 */
+export async function 读跨线行(范围: 跨线范围, db: Db = prisma) {
   const 项目行 = await 分段查([...new Set(范围.项目 ?? [])], (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 }, deletedAt: null },
     select: { id: true, bizLine: true, ownerId: true, pooledAt: true, result: true, customerId: true, logs: 放公海记录 },
   })));
   const 转的客户 = new Set(范围.客户 ?? []);
   const 客户行 = await 分段查([...new Set([...转的客户, ...项目行.map((p) => p.customerId)])], (段) => 看全部(() => db.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: 客户选 })));
+  return { 项目行, 客户行 };
+}
+
+/** 读来的行按范围组装（不查库）。行可以比范围多，多的不算 */
+export function 组装跨线(接手人: string, 范围: 跨线范围, 行们: Awaited<ReturnType<typeof 读跨线行>>, o: 组织): 跨线位[] {
+  const 范围项目 = new Set(范围.项目 ?? []);
+  const 项目行 = 行们.项目行.filter((p) => 范围项目.has(p.id));
+  const 转的客户 = new Set(范围.客户 ?? []);
+  const 要读 = new Set([...转的客户, ...项目行.map((p) => p.customerId)]);
+  const 客户行 = 行们.客户行.filter((c) => 要读.has(c.id));
   const 按客户 = new Map<string, 跨线对象行[]>();
   for (const p of 项目行) {
     const 行: 跨线对象行 = { id: p.id, bizLine: p.bizLine, ownerId: p.ownerId, 已结束: p.result != null, 在公海: !!p.pooledAt, 公海前负责人们: p.logs.map((l) => l.fromOwnerId), 新标签: 范围.项目新线 };
