@@ -4,11 +4,12 @@
  * 客户按 交接的线 分；项目、待办、计划跟客户走；判不出线的客户、挂在别人客户上的项目和待办、线索、渠道、主渠道归「其余」那一笔。
  */
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma";
 import { getBusiness } from "@/lib/business";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 停用分拣 } from "@/lib/offboard-db";
+import { 停用分拣, type 停用分拣结果 } from "@/lib/offboard-db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 离职前了结旧转让, 旧转让作废通知, type 了结掉的 } from "@/lib/enterprise/offboard-void";
 import { 待确认, 分线全部, 读ids, 离职范围of, 是分线行, 离职盖住的客户, 离职盖住的项目, 离职段 } from "@/lib/enterprise/handover-db";
