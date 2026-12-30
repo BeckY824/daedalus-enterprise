@@ -1,10 +1,10 @@
-// 数测试文件里「真实今天」的写法：new Date() / Date.now() 且该文件没有注入时钟（fake timers / setSystemTime / setFixedTime / 固定 now 参数）
+// 数测试文件里「真实今天」的写法：new Date() / Date.now() / dayjs() 且该文件没有注入时钟（fake timers / setSystemTime / setFixedTime / 固定 now 参数）
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const 根 = resolve(new URL("..", import.meta.url).pathname);
-const 真今天 = /new Date\(\)|Date\.now\(\)/g;
+const 真今天 = /new Date\(\)|Date\.now\(\)|\bdayjs\(\)/g;
 const 注入时钟 = /useFakeTimers|setSystemTime|setFixedTime|clock\.install|RealDate/;
 export function 数(内容) {
   if (注入时钟.test(内容)) return 0;

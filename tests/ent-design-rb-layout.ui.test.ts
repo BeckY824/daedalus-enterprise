@@ -104,9 +104,11 @@ type 页 = "todo" | "talk" | "topic" | "data" | "month";
  * 壳（R-B 审查 11-22，同 G-A 布局测试 tests/ent-design-ga-layout.ui.test.ts）：正文在 main.app-content 里，电脑宽左边让出左栏 220、正文内边距 22 / 26，
  * 宽度才是真实宽度（原来只有 padding 16，1024 下每格多出五六十）。面板 = AI 面板开着：外层 .shell-dock-open、右边让出 380
  */
+const 基 = new Date(1_700_000_000_000); // 注入的固定时钟
+
 async function 打开(页: 页, width = 1280, 布局?: "board", 面板 = false, 另?: { 只读?: boolean; 口径?: string }): Promise<{ page: Page; errors: string[] }> {
   const 手 = width < 768;
-  const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: 手 }); page.setDefaultTimeout(5000);
+  const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: 手 }); page.setDefaultTimeout(5000); await page.clock.setFixedTime(基);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   const 壳 = `<div class='${面板 ? "shell-dock-open " : ""}has-ai-fab'><main class='main app-content'><div id='root'></div></main></div>`;
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: `<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0}</style>${壳}` }));
@@ -431,7 +433,7 @@ it.each([1024, 1280, 390])("任务 %ipx：只定了日子没定钟点的（明�
   expect(时[1]).not.toMatch(/\d{2}:\d{2}/);
   expect(时[2]).toMatch(/ \d{2}:\d{2}$/);
   // 跨年：和同页别处同一种写法（T-1097-1105 收尾第 3 条 U318），到期列有这样的行时放宽到 192，下面量不撑出格子
-  expect(时[3]).toBe(`${new Date().getFullYear() - 1} 年 10 月 26 日 09:30`);
+  expect(时[3]).toBe(`${基.getFullYear() - 1} 年 10 月 26 日 09:30`);
   // 旧数据（明确钟点 = null）零点 = 只定了日子：同提醒口径（lib/reminders.ts 定了时刻），不写「00:00」
   expect(时[4]).not.toMatch(/\d{2}:\d{2}/);
   // 到期字整段在格子的内容区里：量 span 的实际宽，和 td 去掉左右内边距的宽比（行内元素的 scrollWidth / clientWidth 都是 0，量不出来）

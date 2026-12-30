@@ -9,7 +9,8 @@ import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { beijingDay } from "@/lib/business-clock";
 
-const 日 = (偏移: number) => beijingDay(new Date(Date.now() + 偏移 * 86_400_000));
+const 基 = new Date(1_700_000_000_000); // 注入的固定时钟
+const 日 = (偏移: number) => beijingDay(new Date(基.getTime() + 偏移 * 86_400_000));
 const 初值 = `${日(3)} 09:30`;
 const 明天 = 日(1);
 
@@ -57,6 +58,7 @@ afterAll(async () => { await browser?.close(); });
 
 async function 打开(宽 = 1280, 高 = 800): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: 宽, height: 高 } });
+  await page.clock.setFixedTime(基);
   page.setDefaultTimeout(8000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

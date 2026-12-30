@@ -29,7 +29,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 async function 打开(天?: number): Promise<{ page: Page; errors: string[] }> {
-  const page = await browser.newPage(); page.setDefaultTimeout(5000);
+  const page = await browser.newPage(); page.setDefaultTimeout(5000); await page.clock.setFixedTime(基);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://plan.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://plan.test"); await page.addScriptTag({ content: bundle });
@@ -37,7 +37,8 @@ async function 打开(天?: number): Promise<{ page: Page; errors: string[] }> {
   await page.getByRole("dialog").waitFor();
   return { page, errors };
 }
-const 天后 = (n: number) => dayjs().add(n, "day").format("YYYY-MM-DD") + " 09:00";
+const 基 = new Date(1_700_000_000_000); // 注入的固定时钟
+const 天后 = (n: number) => dayjs(基).add(n, "day").format("YYYY-MM-DD") + " 09:00";
 
 it("新建默认 3 天后 9:00，「3 天后」亮着；点「明天」「1 周后」换到那天 9:00", async () => {
   const { page, errors } = await 打开();
