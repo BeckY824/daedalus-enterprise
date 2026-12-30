@@ -1,5 +1,6 @@
 /**
  * T-0086 离职交接的随机顺序测试：停用 / 启用账号、发起、确认、拒收、撤回、超期作废扫描任意穿插。
+ * 把人恢复启用时，还没确认的离职交接整批撤回（这是现有规矩，模型照着记）。
  * 不变量（每一步后查）：
  *   1. 一位客户最多一笔待确认的交接
  *   2. 客户负责人只在确认成功时换成那笔的接手人（不丢人、不提前转）
@@ -51,8 +52,8 @@ const 动作名 = ["停用", "启用", "发起", "确认", "拒收", "撤回", "
 type 步 = { 做: (typeof 动作名)[number]; 客: number; 接: number };
 const 造步 = (seed: number): 步[] => {
   const r = 随机(seed);
-  // 发起、确认多给几份，走得到转成
-  const 袋 = [0, 1, 2, 2, 2, 2, 3, 3, 3, 4, 5, 6].map((i) => 动作名[i]);
+  // 停用、发起、确认多给几份，走得到转成
+  const 袋 = [0, 0, 0, 1, 2, 2, 2, 2, 3, 3, 3, 4, 5, 6].map((i) => 动作名[i]);
   return [{ 做: "停用", 客: 0, 接: 0 }, ...Array.from({ length: 步数 }, () => ({ 做: 袋[r(袋.length)], 客: r(3), 接: r(2) }))];
 };
 
@@ -76,6 +77,7 @@ async function 跑(步们: 步[]): Promise<string[]> {
   const 单: { id: string; 客: number; 接: string; 态: string }[] = [];
   const 见过 = new Set<string>();
   const 轨: string[] = [];
+  let 在职 = true;
   for (const [n, s] of 步们.entries()) {
     const 说 = `第 ${n} 步 ${s.做}（客户${s.客}）`;
     const 现在 = new Date(基 + n * 天);
@@ -84,11 +86,18 @@ async function 跑(步们: 步[]): Promise<string[]> {
     const 上一张 = 单.filter((d) => d.客 === s.客).at(-1); // 没有待确认时拿已了结的单子重放一次
     const d = 待 ?? 上一张;
     let ok = true;
-    if (s.做 === "停用") { 当(系统); ok = (await deactivateUser(离, "")).ok; }
-    else if (s.做 === "启用") { 当(系统); ok = (await reactivateUser(离)).ok; }
+    if (s.做 === "停用") { 当(系统); ok = (await deactivateUser(离, "")).ok; if (ok) 在职 = false; }
+    else if (s.做 === "启用") {
+      当(系统); ok = (await reactivateUser(离)).ok;
+      // 本来就在职的再点一次什么都不动
+      if (ok && !在职) { 在职 = true; for (const x of 单) if (x.态 === "待确认") x.态 = "已撤回"; }
+    }
     else if (s.做 === "发起") {
       当(上级);
-      const r = await 交接客户(离, 客们[s.客], 接手们[s.接]);
+      // 人在职时页面上没有这个入口，接口直接挡
+      const r = 在职 ? await 交接客户(离, 客们[s.客], 接手们[s.接]).catch((e: Error) => { if (e.message !== "FORBIDDEN") throw e; return { ok: false as const, error: e.message }; })
+        : await 交接客户(离, 客们[s.客], 接手们[s.接]);
+      if (在职) expect(r.ok, `${说}：在职的人也能交接`).toBe(false);
       ok = r.ok;
       if (r.ok) 单.push({ id: (r as { 交接: string }).交接, 客: s.客, 接: 接手们[s.接], 态: "待确认" });
     } else if (s.做 === "超期扫描") await 挂起移交作废(现在);
@@ -122,11 +131,13 @@ async function 跑(步们: 步[]): Promise<string[]> {
 }
 
 /** 挂了就一步步删，删到还能挂的最短序列 */
-async function 缩短(步们: 步[]) {
+async function 缩短(步们: 步[], 原错: string) {
+  // 只认同一种失败（去掉「第几步 谁」之后的话一样），不然会缩到另一个毛病上
+  const 类 = (m: string) => m.replace(/第 \d+ 步 [^：]*：/g, "").replace(/客户\d/g, "客户");
   let 最短 = 步们;
   for (let i = 最短.length - 1; i >= 0; i--) {
     const 试 = 最短.filter((_, j) => j !== i);
-    try { await 跑(试); } catch { 最短 = 试; }
+    try { await 跑(试); } catch (e) { if (类((e as Error).message) === 类(原错)) 最短 = 试; }
   }
   return 最短.map((s) => `${s.做}(客户${s.客},接手${s.接})`).join(" → ");
 }
@@ -141,7 +152,7 @@ describe("离职交接：随机顺序下不变量都成立", () => {
       const 步们 = 造步(seed);
       let 一: string[];
       try { 一 = await 跑(步们); }
-      catch (e) { throw new Error(`种子 ${seed}：${(e as Error).message}\n最短顺序：${await 缩短(步们)}`); }
+      catch (e) { throw new Error(`种子 ${seed}：${(e as Error).message}\n最短顺序：${await 缩短(步们, (e as Error).message)}`); }
       expect(await 跑(步们)).toEqual(一);
       expect(一.some((x) => x.startsWith("确认|") && x.includes("|true|")), "这个种子一次都没确认成，没测到转人").toBe(true);
     }, 280_000);
