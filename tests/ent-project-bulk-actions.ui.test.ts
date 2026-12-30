@@ -18,7 +18,6 @@ const 桩: Plugin = { name: "project-bulk", setup(b) {
 beforeAll(async () => {
   包 = (await build({ stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import {DialogHost} from '@/components/dialog-host';
     import {useBulkRelease} from '@/app/(app)/projects/useBulkRelease';
     import {useBulkTransfer} from '@/app/(app)/projects/useBulkTransfer';
     const users=[{id:'u2',name:'小张',email:'a'},{id:'u3',name:'小停',email:'b'}];
@@ -26,7 +25,7 @@ beforeAll(async () => {
       const [选,set选]=React.useState(Array.from({length:n},(_,i)=>'p'+i));
       const 行=选.map(()=>({能退回:true,能批量转:true}));
       return <div><span id="n">{选.length}</span>{退(选,()=>set选([]),行)}{转.钮(选,()=>set选([]),行)}{转.框}</div>}
-    window.__render=(n)=>createRoot(document.getElementById('root')).render(<App><页 n={n}/><DialogHost/></App>);
+    window.__render=(n)=>createRoot(document.getElementById('root')).render(<App><页 n={n}/></App>);
   ` }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [桩], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);

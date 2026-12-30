@@ -4,11 +4,12 @@ import { useState } from "react";
 import { Alert, App, Button, Modal, Select } from "antd";
 import { SwapOutlined } from "@ant-design/icons";
 import { useRouter } from "next/navigation";
-import { 成员选项, type 可选成员 } from "@/lib/utils";
+import { 带暂停, 成员选项, type 可选成员 } from "@/lib/utils";
+import { 手工退回放灰 } from "@/lib/enterprise/designate-options";
 import { 批量转让项目 } from "./bulk-transfer-actions";
 
 /** 项目列表勾选后的「转让」（T-1760，只转勾的项目）。和单个项目转让一样点确认就生效。勾里一个都转不了就不摆 */
-export function useBulkTransfer(users: 可选成员[]) {
+export function useBulkTransfer(users: 可选成员[], 暂停话们?: Record<string, string>, 待退回异议人?: Record<string, string[]>) {
   const router = useRouter();
   const { message } = App.useApp();
   const [开着, set开着] = useState<{ ids: string[]; 清空: () => void } | null>(null);
@@ -35,7 +36,7 @@ export function useBulkTransfer(users: 可选成员[]) {
     <Modal open={!!开着} title={`把 ${开着?.ids.length ?? 0} 个项目转让给同事`} okText="确认转让" cancelText="取消" destroyOnHidden
       okButtonProps={{ disabled: !给谁, loading: 忙 }} onCancel={() => set开着(null)} onOk={() => void 确认()}>
       <p>只转勾的这几个项目，客户和别的项目不动</p>
-      <Select aria-label="转给谁" showSearch optionFilterProp="label" placeholder="选一位接手人" style={{ width: "100%" }} value={给谁} onChange={(v: string) => { set给谁(v); set错(""); }} options={成员选项(users)} />
+      <Select aria-label="转给谁" showSearch optionFilterProp="label" placeholder="选一位接手人" style={{ width: "100%" }} value={给谁} onChange={(v: string) => { set给谁(v); set错(""); }} options={成员选项(带暂停(users, 手工退回放灰(暂停话们, 待退回异议人, 开着?.ids ?? [])))} />
       {错 ? <Alert type="error" message={错} style={{ marginTop: 12 }} /> : null}
     </Modal>
   );

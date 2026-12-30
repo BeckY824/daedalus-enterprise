@@ -4,6 +4,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 搜索词, 拆搜索词, 全半角写法, 客户号码条件, 号码藏着 } from "@/lib/search-keyword";
 import { 负责人候选 } from "@/lib/owners";
+import { 暂停置灰话们, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
 import { 看板落列, 看板列键们, 未填标签, 流失细分列键, 拆出的流失of, type 项目行, type 看板合计组, type 看板卡片, type 拆出的流失 } from "./board";
 import { 线索流失细分, 细分候选行 } from "../enterprise/lost-split";
 import { 重复线索名们 } from "../enterprise/cust-status-auto-db";
@@ -1127,6 +1128,9 @@ async function 读项目列表内(
   // 只在看板卡片上的（不在列表页那几行里）：只给卡片画得到的字段（看板卡片版）；也在列表页的照旧同一个对象（RSC 只传一次）
   const 列表里的 = new Set(列表ids);
   const 待认领提醒开 = 企 && (await 待认领提醒开着());
+  // 批量转让的接手人下拉：暂停接收的人置灰（和详情页一样）；这一屏没有能转的就不查
+  const 可转ids = 行.filter((r) => r.能批量转).map((r) => r.id);
+  const 置灰 = 可转ids.length ? { 暂停话们: 只留候选的暂停话(await 暂停置灰话们(), users), 待退回异议人: await 手工退回放行们(me.id, { projectIds: 可转ids }) } : {};
   const 每列 = 列ids ? Object.fromEntries([...列ids].map(([k, ids]) => [k, 取得到(ids).map((r) => (列表里的.has(r.id) ? r : 看板卡片版(r)))])) : undefined;
   return {
     行,
@@ -1148,6 +1152,7 @@ async function 读项目列表内(
     // 「给老客户开项目」弹窗：开了超时回收，首条沟通要填下一步时间（同客户页 customers/[id]/page.tsx）
     要下一步: !!规则?.超时回收.开,
     users,
+    ...置灰,
     邀请们: 邀请.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
     // 教练申请入组、等我（项目负责人）批的（12-03）
     申请们: 申请们.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
