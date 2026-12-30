@@ -12,7 +12,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 算跨线, type 跨线位 } from "@/lib/enterprise/cross-line-confirm";
+import { 批量超量话, 批量转让一次最多, 算跨线, 组装跨线, 读跨线行, type 跨线位 } from "@/lib/enterprise/cross-line-confirm";
 import { 转客户范围 } from "@/lib/carry-over-batch";
 import { 判转客户, 能发起跨线, 请上级转话 } from "@/lib/enterprise/cross-line-transfer";
 import { 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
@@ -47,12 +47,13 @@ export async function 跨线预看(接手人: string, 选: { 客户?: string[]; 
     拒 = 判.拒 ?? null;
     if (判.市场整批) 位们 = 位们.map((x) => ({ ...x, 需确认: false, 拒话: null }));
   } else if (选.批量) {
+    if (项目.length > 批量转让一次最多) return { 位们: [], 能发起: false, 拒: 批量超量话(项目.length) };
     // 已结束的、原负责人在市场手里的、自己发起不了跨线的不列：列了也转不了或不用确认
     const 换 = (await 看得到项目(项目)).filter((p) => !p.pooledAt && !p.result && p.ownerId !== 接手人 && !原负责人在市场手里(org, p.ownerId) && 能发起跨线(org, me.id, p.ownerId));
     // 一个个算：同一客户下别的项目不能把不跨线的这个带进来（真转是单个判的，多带一条会拒）
-    const 要: string[] = [];
-    for (const p of 换) if ((await 算跨线(接手人, { 项目: [p.id] }, prisma, org)).some((x) => x.需确认)) 要.push(p.id);
-    位们 = await 算跨线(接手人, { 项目: 要 }, prisma, org);
+    const 行 = await 读跨线行({ 项目: 换.map((p) => p.id) });
+    const 要 = 换.map((p) => p.id).filter((id) => 组装跨线(接手人, { 项目: [id] }, 行, org).some((x) => x.需确认));
+    位们 = 组装跨线(接手人, { 项目: 要 }, 行, org);
   } else {
     // 公海里的项目走分配 / 领取，不归这里
     const 换 = (await 看得到项目(项目)).filter((p) => !p.pooledAt && p.ownerId !== 接手人);

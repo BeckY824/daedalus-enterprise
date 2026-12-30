@@ -17,7 +17,7 @@ import { 读冷项目们 } from "./tri-state-detail";
 import { 分批 } from "./tri-state-db";
 import { beijingDay } from "@/lib/business-clock";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 找条线总管理, 找直属上级, 本人在职 } from "./tri-state-people";
+import { 催办线, 找条线总管理, 找直属上级, 本人在职 } from "./tri-state-people";
 import { 冷档of, 冷项目再提间隔 as 再提间隔常量, 冷项目客户条件 } from "./cold-days";
 import { 同日进公海的项目们, 到档起日 } from "./cold-same-day";
 import { 看不到客户写法, 冷项目三选一开关, 本轮三选一, 顺延上限, 三选一审计前缀, 能再顺延, 暂不出的客户们, 验证中的项目们 } from "./cold-choice";
@@ -83,7 +83,7 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
       phase: { in: ["线索", "商机"] }, result: null, pooledAt: null, deletedAt: null, ownerId: { not: "" },
       customer: 冷项目客户条件(选开), // 新口径：沉睡客户名下的项目照发（E-989 第 21 天客户一条、项目一条，不合并不去重）；关着仍要求客户活跃
     },
-    select: { id: true, ownerId: true, customerId: true, customer: { select: { id: true, salesOwnerId: true, name: true, shortName: true, customerNo: true, bizLine: true } } },
+    select: { id: true, ownerId: true, customerId: true, bizLine: true, customer: { select: { id: true, salesOwnerId: true, name: true, shortName: true, customerNo: true, bizLine: true } } },
   });
   if (!项目们.length) { await 加结果(); return 出; }
   // 驻场暂缓（E-671）、离职交接中：卡、列表、汇总同一个判断（暂不出的客户们，判客户负责人而非项目负责人）
@@ -101,7 +101,7 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   const 并 = (m: Map<string, 并行>, k: string, 天: number, p: (typeof 项目们)[number]) => {
     const 有 = m.get(k);
     if (有) { 有.行.数++; 有.行.天 = Math.max(有.行.天, 天); 有.行.序 = 小(有.行.序, p.id); 有.ids.push(p.id); 有.天们.push(天); return; }
-    m.set(k, { 行: { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天, 序: p.id, 客户id: p.customerId, 客户主: p.customer.salesOwnerId }, 线: p.customer.bizLine, ids: [p.id], 天们: [天] });
+    m.set(k, { 行: { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天, 序: p.id, 客户id: p.customerId, 客户主: p.customer.salesOwnerId }, 线: 催办线(p.bizLine, p.customer.bizLine), ids: [p.id], 天们: [天] });
   };
   // 三选一：这一轮冷已选过几次继续跟（旧轮的次数不认），只读够档项目的那几行
   const 轮们 = new Map<string, { coldDay: string; deferCount: number; deferNext: number | null }>();
@@ -111,6 +111,7 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     const 天 = 天们[p.id];
     if (天 === undefined || 天 < 档.标冷) continue;
     const k = `${p.customerId}\n${p.ownerId}`;
+    const 线 = 催办线(p.bizLine, p.customer.bizLine); // 发上级 / 总管理的行按线分开合，各找各线的人
     // 选了「继续跟」推的那 30 天里：负责人和直属上级都不再收这个项目的冷项目提醒（总控 12-13）；到期（天 >= 起）重新按档走
     const 本 = 选开 && 天 >= 档.三选一 ? 本轮三选一(档, 轮们.get(p.id), 天, 现在, 动静们[p.id]) : null;
     if (本 && 本.n > 0 && 天 < 本.起) continue;
@@ -118,11 +119,11 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     // 新口径：同一客户的项目按第 42 天前后分两行（即将停滞 / 停滞），不把第 21 天的算进「项目停滞」
     const 段 = 选开 ? (天 >= 档.推总管理 ? "\n停" : "\n将") : "";
     const 补停 = 选开 && 首坎漏补(天, 档.推总管理, 原间隔);
-    if (!选开 && 天 >= 档.推总管理) { if (冷命中(天, 档.推总管理, 间隔)) 并(总管行们, `${k}\n总管`, 天, p); }
+    if (!选开 && 天 >= 档.推总管理) { if (冷命中(天, 档.推总管理, 间隔)) 并(总管行们, `${k}\n总管\n${线}`, 天, p); }
     else if (天 >= 档.抄上级 && (冷命中(天, 档.抄上级, 间隔) || 补停)) {
-      并(上级行们, `${k}\n上级${段}`, 天, p);
+      并(上级行们, `${k}\n上级${段}\n${线}`, 天, p);
       // 开关开着：第 21 / 28 / 35 天「项目即将停滞」负责人 + 直属上级同时收；第 42 天起「项目停滞」再加条线总管理，之后同节奏每 7 天再提（E-982 / E-989）
-      if (选开 && 天 >= 档.推总管理) 并(总管行们, `${k}\n总管${段}`, 天, p);
+      if (选开 && 天 >= 档.推总管理) 并(总管行们, `${k}\n总管${段}\n${线}`, 天, p);
     }
     if (选开 && 天 >= 档.三选一 && 本人在职(org, p.ownerId)) {
       const { n, 起 } = 本!;
@@ -132,9 +133,9 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     // 新口径：到了三选一档，在职负责人不再收普通行（只收「等你选」）；停用负责人的代收行照旧
     const 不发普通 = 选开 && 天 >= 档.三选一 && 本人在职(org, p.ownerId);
     if (!不发普通 && (冷命中(天, 档.标冷, 间隔) || 补停)) {
-      const kk = `${k}${段}`;
+      const kk = 本人在职(org, p.ownerId) ? `${k}${段}` : `${k}${段}\n${线}`; // 停用负责人的代收按线找人
       let 负 = 负责们.get(kk);
-      if (!负) { 负 = { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 线: p.customer.bizLine, 项: new Map(), 客户id: p.customerId, 客户主: p.customer.salesOwnerId }; 负责们.set(kk, 负); }
+      if (!负) { 负 = { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 线, 项: new Map(), 客户id: p.customerId, 客户主: p.customer.salesOwnerId }; 负责们.set(kk, 负); }
       负.项.set(p.id, 天);
     }
   }
@@ -148,7 +149,7 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
       if (同日.has(p.id) || 验证.has(p.id)) continue;
       const k = `${p.customerId}\n${p.ownerId}`;
       并(待选行们, `${k}\n待选`, 天, p);
-      if (!能再顺延(n)) 并(用满行们, `${k}\n用满`, 天, p);
+      if (!能再顺延(n)) 并(用满行们, `${k}\n用满\n${催办线(p.bizLine, p.customer.bizLine)}`, 天, p);
     }
   }
   // 一人同一项目一天只出一行：高档行先发、先记下谁已经收到哪些项目，低档行（含负责人那一层）再扣掉。
@@ -194,7 +195,7 @@ async function 并进选择结果(org: 组织, 现在: Date, 间隔: number, 取
     let d: { 三选一?: string; 负责人?: string; 线?: string | null; 客户名?: string; 客户id?: string; 客户主?: string | null } = {};
     try { d = JSON.parse(r.detail ?? "{}"); } catch { continue; }
     if (!d.三选一 || !d.负责人 || !r.entityId) continue;
-    const k = `${d.客户名 ?? ""}\n${d.负责人}\n${d.三选一}`;
+    const k = `${d.客户名 ?? ""}\n${d.负责人}\n${d.三选一}\n${d.线 ?? ""}`;
     const 有 = 合.get(k);
     if (有) { 有.行.数++; 有.行.序 = 小(有.行.序, r.entityId); continue; }
     合.set(k, { 行: { 客户名: d.客户名 ?? "", 负责人: d.负责人, 选: d.三选一, 数: 1, 序: r.entityId, ...(d.客户id ? { 客户id: d.客户id, 客户主: d.客户主 ?? null } : {}) }, 线: d.线 ?? null });

@@ -8,7 +8,21 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 const 当前 = vi.hoisted(() => ({ 我: { id: "sys", name: "sys", role: "SALES" } }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUser: async () => 当前.我 }));
 
+const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>() }));
+vi.mock("@/generated/prisma", async (原) => {
+  const m = await 原<typeof import("@/generated/prisma")>();
+  class 记数Client extends m.PrismaClient {
+    constructor(o: ConstructorParameters<typeof m.PrismaClient>[0] = {}) {
+      super({ ...o, log: [{ emit: "event", level: "query" }, ...((o?.log as never[]) ?? [])] } as never);
+      (this as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (记.开 && !是连接探测(e.query)) 记.句.push(e.query); });
+      记.们.add(this as never);
+    }
+  }
+  return { ...m, PrismaClient: 记数Client };
+});
+
 import { prisma } from "@/lib/prisma";
+import { 都等齐, 是连接探测 } from "./query-log";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -16,7 +30,7 @@ import { 批量转让项目 } from "@/app/(app)/projects/bulk-transfer-actions";
 import { 跨线预看 } from "@/app/(app)/customers/cross-line-preview";
 import { 冷项目分档 } from "@/lib/enterprise/cold-project-remind";
 import { 读冷项目列表 } from "@/lib/enterprise/cold-choice-list";
-import { 冷项目三选一开关 } from "@/lib/enterprise/cold-choice";
+import { 冷项目三选一开关, 记三选一 } from "@/lib/enterprise/cold-choice";
 import { 注入开关读取 } from "@/lib/capability";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
@@ -76,17 +90,20 @@ it("批量预看超过 100 个：先拦，话和批量转让同一句", async ()
 
 it("批量预看 3 个和 100 个：查库条数一样多，每个项目只带自己的确认", async () => {
   const ids = await 批(100);
-  const 查 = [vi.spyOn(prisma.project, "findMany"), vi.spyOn(prisma.customer, "findMany")];
   const 数 = async (n: number) => {
-    查.forEach((s) => s.mockClear());
-    const 看 = await 身份("mgr", () => 跨线预看("w1", { 项目: ids.slice(0, n), 批量: true }));
-    expect(看.位们).toHaveLength(n);
-    expect(看.位们.every((x) => x.需确认 && x.对象.length === 1 && x.对象[0].种 === "项目" && x.客户id === `c-${x.对象[0].id}`)).toBe(true);
-    return 查.map((s) => s.mock.calls.length);
+    记.句 = []; 记.开 = true; await 都等齐(记.们, 记.句); 记.句 = [];
+    try {
+      const 看 = await 身份("mgr", () => 跨线预看("w1", { 项目: ids.slice(0, n), 批量: true }));
+      await 都等齐(记.们, 记.句);
+      expect(看.位们).toHaveLength(n);
+      expect(看.位们.every((x) => x.需确认 && x.对象.length === 1 && x.对象[0].种 === "项目" && x.客户id === `c-${x.对象[0].id}`)).toBe(true);
+    } finally { 记.开 = false; }
+    return 记.句.length;
   };
+  await 数(3); // 先跑一遍，把只读一次的配置读掉
   const 三 = await 数(3);
-  expect(三[0]).toBeGreaterThan(0);
-  expect(await 数(100)).toEqual(三);
+  expect(三).toBeGreaterThan(0);
+  expect(await 数(100)).toBe(三);
 }, 60_000);
 
 /* ── 催办找上级 ── */
@@ -132,4 +149,17 @@ it("待选清单里停用负责人那一行：认项目的线，空着才认客�
   const 列 = async (u: string) => (await 身份(u, () => 读冷项目列表({ id: u, role: "SALES" }, 过(120)))).filter((x) => x.已停用).map((x) => x.id);
   expect(await 列("总外")).toEqual(["p1"]);
   expect(await 列("总内")).toEqual(["p2"]);
+});
+
+it("三选一审计认项目的线：次日汇总两条线不并行，各给各线的总管理", async () => {
+  还原 = 注入开关读取((k) => ((k as string) === 冷项目三选一开关 ? true : undefined));
+  await 客("c", "孤", "内贸"); await 项("p1", "c", "孤", "外贸"); await 项("p2", "c", "孤", null);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(过(119));
+  for (const id of ["p1", "p2"]) await 身份("孤", () => 记三选一({ id: "孤", name: "孤", role: "SALES" } as never, id, "继续跟"));
+  vi.setSystemTime(过(120));
+  const 出 = await 分档();
+  const 结 = (u: string) => (出.get(u)?.结果 ?? []).map((x) => [x.数, x.序]);
+  expect(结("总外")).toEqual([[1, "p1"]]);
+  expect(结("总内")).toEqual([[1, "p2"]]);
 });

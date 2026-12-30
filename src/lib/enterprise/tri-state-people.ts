@@ -13,6 +13,10 @@ import { 条线的线 } from "./line-viewer";
 
 const 是线 = (x: string | null | undefined): x is "内贸" | "外贸" => x === "内贸" || x === "外贸";
 
+/** 冷项目催办找上级认哪条线：项目的业务线，空着 / 暂不分配才认客户的 */
+export const 催办线 = (项目线: string | null | undefined, 客户线: string | null | undefined): "内贸" | "外贸" | null =>
+  是线(项目线) ? 项目线 : 是线(客户线) ? 客户线 : null;
+
 export const 系统管理员们 = (org: 组织): string[] => [...org.成员.keys()].filter((id) => 是系统管理员of(org, id));
 
 /** 找哪几位条线总管理（M-公海-24）：客户业务线 → 负责人的线 → 系统管理员 */

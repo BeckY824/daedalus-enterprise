@@ -26,7 +26,7 @@ import { 权限组织, 读组织 } from "./org";
 import { 只看换话 } from "./permissions";
 import { 正在切换视图, 视图只读错误 } from "./view-as";
 import { 项目跨线问题 } from "./owner-same-line";
-import { 本人在职 } from "./tri-state-people";
+import { 催办线, 本人在职 } from "./tri-state-people";
 import { 读驻场暂缓, 客户在暂缓, 现在暂缓中们 } from "./tri-state-onsite";
 import { 离职交接中的 } from "./tri-state-db";
 import { 成交条件满足, type 三态项目 } from "./tri-state";
@@ -207,10 +207,10 @@ export const 结束写法of = (送复核?: "市场复核" | "总管理终判"): 
 
 /** 三选一审计（三个动作都记，次日汇总读它通知直属上级）。detail 带负责人 / 线 / 客户名 */
 export async function 记三选一(me: Parameters<typeof 能管项目>[0], projectId: string, 选: 三选一结束写法 | "放回公海" | "继续跟" | "放回公海（待上级审批）", 附 = ""): Promise<void> {
-  const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customer: { select: { id: true, salesOwnerId: true, name: true, shortName: true, customerNo: true, bizLine: true } } } }));
+  const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, bizLine: true, customer: { select: { id: true, salesOwnerId: true, name: true, shortName: true, customerNo: true, bizLine: true } } } }));
   await recordAudit({
     user: me as never, action: "update", entity: "Project", entityId: projectId,
     summary: `${三选一审计前缀}项目「${p?.name ?? ""}」选了${选}${附}`,
-    detail: { 三选一: 选, 负责人: me.id, 线: p?.customer.bizLine ?? null, 客户名: p ? 通知里的客户名(p.customer) : "", ...(p ? { 客户id: p.customer.id, 客户主: p.customer.salesOwnerId } : {}) },
+    detail: { 三选一: 选, 负责人: me.id, 线: p ? 催办线(p.bizLine, p.customer.bizLine) : null, 客户名: p ? 通知里的客户名(p.customer) : "", ...(p ? { 客户id: p.customer.id, 客户主: p.customer.salesOwnerId } : {}) },
   });
 }

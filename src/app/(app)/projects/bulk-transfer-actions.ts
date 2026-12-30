@@ -8,10 +8,9 @@ import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 批量转让能用, 批量转让写时能用 } from "@/lib/enterprise/paid-assign";
 import { 暂停置灰话们, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
 import { 负责人候选 } from "@/lib/owners";
-import { 缺确认话, 线已变话, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import { 缺确认话, 线已变话, 批量超量话, 批量转让一次最多, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 编辑项目 } from "./actions";
 
-const 一次最多 = 100;
 const 批量缺确认话 = "跨业务线的要先确认业务线，这个没有转";
 const 没看到话 = "没带上打开时看到的负责人，请刷新页面再转";
 const 没开通话 = "公司没有开通批量转让（付费功能），请一个一个转：打开项目详情，用「项目转让」";
@@ -25,7 +24,7 @@ export async function 批量转让项目(ids: string[], 接手人: string, 看�
   await requireUser();
   const 们 = [...new Set(ids)];
   if (!接手人) return { ok: false, error: "请选一位接手人" };
-  if (们.length > 一次最多) return { ok: false, error: `一次最多转让 ${一次最多} 个，请分批操作（这次选了 ${们.length} 个）` };
+  if (们.length > 批量转让一次最多) return { ok: false, error: 批量超量话(们.length) };
   if (们.length > 1 && !(await 批量转让写时能用(prisma))) return { ok: false, error: 没开通话 }; // 付费（T-0813）；一个的和单个一样，不看
   return 在一轮里(async () => {
     const 现 = new Map((await 分段查(们, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, result: true, pooledAt: true } }))).map((p) => [p.id, p]));
@@ -57,5 +56,5 @@ export async function 取批量接手置灰(ids: string[]) {
   const me = await requireUser();
   if (!批量转让能用()) return { 暂停话们: {}, 待退回异议人: {} };
   const [话, 候选] = await Promise.all([暂停置灰话们(), 负责人候选()]);
-  return { 暂停话们: 只留候选的暂停话(话, 候选), 待退回异议人: await 手工退回放行们(me.id, { projectIds: ids.slice(0, 一次最多) }) };
+  return { 暂停话们: 只留候选的暂停话(话, 候选), 待退回异议人: await 手工退回放行们(me.id, { projectIds: ids.slice(0, 批量转让一次最多) }) };
 }
