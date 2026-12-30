@@ -68,7 +68,7 @@ it("别线：只列不同线的 2 位，没选完不能提交；冷却拦下后�
   await 块(p).waitFor();
   expect(await p.getByTestId("cross-line-group").count()).toBe(2);
   expect(await 钮(p).isDisabled()).toBe(true);
-  await expect.poll(() => 框字(p)).toContain("业务线还差 2 处没选");
+  await expect.poll(() => p.locator(".ant-modal-footer .why-off").getAttribute("aria-description")).toContain("业务线还差 2 处没选");
   await 全选(p);
   await expect.poll(() => 钮(p).isEnabled()).toBe(true);
   await 钮(p).click();

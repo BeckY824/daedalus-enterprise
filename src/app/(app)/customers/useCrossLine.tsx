@@ -63,13 +63,16 @@ export function useCrossLine({ 开, 预看, 接手人, 客户, 随转, 忙, 取�
     : !本次选 ? "正在核对业务线"
     : 本次选.还差 ? `业务线还差 ${本次选.还差} 处没选` : null;
   const 重查 = () => set次((n) => n + 1);
+  /** 点过「去掉这 N 位」的：块里不再列、之后再转也不带；框关了清掉 */
+  const [去掉了, set去掉了] = useState<string[]>([]);
+  if (!开 && 去掉了.length) set去掉了([]);
   const 确认: 线确认[] = 本次选?.确认 ?? [];
   const 块 = 没核对上 ? (
     <div className="csq-err" role="alert">业务线没核对上 <button type="button" className="csq-chip" disabled={忙} onClick={重查}>重试</button></div>
   ) : 果 && !果.能发起 ? (
     <div className="csq-err" role="alert">{果.拒}</div>
   ) : 位们 ? (
-    <CrossLineConfirm 位们={位们} 忙={忙} on变={(r) => set选({ ...r, 位们 })} />
+    <CrossLineConfirm 位们={位们} 去掉={去掉了} 忙={忙} on变={(r) => set选({ ...r, 位们 })} />
   ) : null;
   // 齐 = 要确认的都选完了：取「一起转」时带上，按换线后的规则数
   const 齐 = 确认.length > 0;
@@ -77,6 +80,12 @@ export function useCrossLine({ 开, 预看, 接手人, 客户, 随转, 忙, 取�
   const 剔 = (去掉: readonly string[]): 线确认[] => {
     const 没了 = new Set((位们 ?? []).filter((x) => 去掉.includes(x.客户id)).flatMap((x) => x.对象.map((o) => `${o.种}:${o.id}`)));
     return 确认.filter((c) => !没了.has(`${c.种}:${c.id}`));
+  };
+  /** 提交前问一次：这回去掉谁（本次 = 刚点的清单，含之前已去掉的）、带哪些确认 */
+  const 交 = (本次?: string[]) => {
+    const 去掉 = 本次 ?? (去掉了.length ? 去掉了 : undefined);
+    if (本次 && 预看) set去掉了(本次);
+    return { 去掉, 确认: 去掉 ? 剔(去掉) : 确认 };
   };
   /** 确认齐了按换线后的规则重取一起转走的项目：只换显示，不重置随转勾选（否则重取 → 清空 → 重看来回打） */
   const [换后, set换后] = useState<{ 谁: string; 原: 转走项目预览 } | null>(null);
@@ -90,5 +99,5 @@ export function useCrossLine({ 开, 预看, 接手人, 客户, 随转, 忙, 取�
     };
   }, [开, 接手人, 取转走, 齐, 转随]);
   const 显原 = 齐 && 换后 && 换后.谁 === 接手人 ? 换后.原 : 原;
-  return { 块, 缺话, 确认, 重查, 齐, 剔, 显原 };
+  return { 块, 缺话, 确认, 重查, 齐, 交, 显原 };
 }

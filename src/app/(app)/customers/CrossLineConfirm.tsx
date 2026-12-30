@@ -28,15 +28,16 @@ function 算结果(位们: readonly 预看位[], 选: Record<string, 线>): 线�
   return { 确认: 还差 ? null : 确认, 还差 };
 }
 
-export default function CrossLineConfirm({ 位们, 忙, on变 }: { 位们: readonly 预看位[]; 忙?: boolean; on变: (r: 线确认结果) => void }) {
+/** 去掉 = 这回不转的客户：只是不列、不算，位们 引用不变，剩下各位已选的不丢 */
+export default function CrossLineConfirm({ 位们, 去掉, 忙, on变 }: { 位们: readonly 预看位[]; 去掉?: readonly string[]; 忙?: boolean; on变: (r: 线确认结果) => void }) {
   const [记, 存] = useState<{ 位们: readonly 预看位[]; 选: Record<string, 线> }>({ 位们, 选: {} });
   if (记.位们 !== 位们) 存({ 位们, 选: {} });
   const 选 = 记.位们 === 位们 ? 记.选 : {};
   const 回 = useRef(on变);
   useEffect(() => { 回.current = on变; });
-  useEffect(() => { 回.current(算结果(记.位们, 记.选)); }, [记]);
+  useEffect(() => { 回.current(算结果(记.位们.filter((x) => !去掉?.includes(x.客户id)), 记.选)); }, [记, 去掉]);
 
-  const 组 = 位们.filter((x) => x.需确认).map((位) => ({ 位, 行: 要选的(位) })).filter((x) => x.行.length);
+  const 组 = 位们.filter((x) => x.需确认 && !去掉?.includes(x.客户id)).map((位) => ({ 位, 行: 要选的(位) })).filter((x) => x.行.length);
   if (!组.length) return null;
   const 全部 = 组.flatMap((x) => x.行);
   const 接 = 组[0].位.四样.接手人线;

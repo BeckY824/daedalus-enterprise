@@ -295,13 +295,13 @@ export default function TransferDialog({
     set分完(r);
   }
 
-  async function 转(去掉?: string[]) {
+  async function 转(本次?: string[]) {
     if (自动中) return 自动分();
     if (!能转 || !谁) return;
     set忙(true);
     set错("");
     let 拦下: string[] = [];
-    const 确认 = 去掉 ? 跨.剔(去掉) : 跨.确认;
+    const { 去掉, 确认 } = 跨.交(本次);
     const 因 = await 跑出原因(async () => {
       const r = await 做(谁, 要原因 && !要说明 ? 交的原因() : null, 定向 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 || 确认.length ? { ...(要说明 ? { 说明: 写.trim(), 随转: 随转的(逐项) } : {}), ...(确认.length ? { 确认 } : {}) } : undefined, 去掉);
       拦下 = (r && "挡住" in r && r.挡住) || [];
