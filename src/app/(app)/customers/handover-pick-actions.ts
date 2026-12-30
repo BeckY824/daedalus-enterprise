@@ -10,7 +10,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 待确认, 读ids, 能撤回别人的交接 } from "@/lib/enterprise/handover-db";
+import { 待确认, 读ids, 能撤回别人的交接, 是分线行, 分线记 } from "@/lib/enterprise/handover-db";
 import { 能交接 } from "@/lib/enterprise/offboard-handover";
 import { 交接同线可选人, type 同线可选 } from "@/lib/enterprise/owner-same-line-pick";
 
@@ -26,6 +26,11 @@ export async function 取改接手人候选(id: string): Promise<改接手人候
     ? (await 能撤回别人的交接(me)) || (h.byUserId === me.id && (await 能交接(me, h.fromUserId)))
     : h.kind === "转让" && h.byUserId === me.id && h.fromUserId === me.id;
   if (!能改) return { ok: false, error: "你不能改这笔交接的接手人" };
-  const r = await 交接同线可选人({ 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId });
-  return { ok: true, 可选: r.可选, 话: r.话 };
+  const r = await 交接同线可选人({ 客户: 读ids(h.customerIds), 项目: 是分线行(h.way) ? [] : 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId });
+  if (!是分线行(h.way)) return { ok: true, 可选: r.可选, 话: r.话 };
+  // 分线行：只留这一笔那条线（和没设线）的人
+  const 组 = await 权限组织();
+  const { 线 } = 分线记(h.counts);
+  const 合 = (id: string) => (组?.成员.get(id)?.line ?? 线) === 线;
+  return { ok: true, 可选: r.可选 && r.可选.filter(合), 话: r.话 };
 }

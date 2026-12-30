@@ -7,7 +7,7 @@
  * 不是企业版一律什么都不做：列表回空，确认 / 撤回 / 拒收回错
  */
 import type { Prisma } from "@/generated/prisma";
-import { 离职会跳过, 离职说, 读个数, 列几位 } from "@/lib/enterprise/handover-will-skip";
+import { 离职会跳过, 离职说, 离职确认说明, 读个数, 列几位 } from "@/lib/enterprise/handover-will-skip";
 import { 客户冷却问题, 项目冷却问题, 名下冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 客户历史口 } from "@/packs/customer-history";
 import { revalidatePath } from "next/cache";
@@ -38,7 +38,7 @@ import { 条线的线 } from "@/lib/enterprise/line-viewer";
 import { 拒绝原因上限 } from "./merge-request-words";
 import { 线撤交接不能, 本线停用成员, 理由上限 } from "@/lib/enterprise/line-withdraw";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
-import { 待确认, 已作废, 了结, 读ids, 能撤回别人的交接, 离职范围of, type 交接种类 } from "@/lib/enterprise/handover-db";
+import { 待确认, 已作废, 了结, 读ids, 能撤回别人的交接, 离职范围of, 分线全部, 是分线行, 分线记, type 交接种类 } from "@/lib/enterprise/handover-db";
 import { 确认离职交接, 确认超上限尾, 留交接备注, 离职段, 能交接 } from "@/lib/enterprise/offboard-handover";
 import { 公海分不给话 } from "@/lib/enterprise/permissions";
 import { 移交作废天数, 移交作废说法 } from "@/lib/enterprise/handover-expire";
@@ -205,7 +205,7 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
         // 转让里市场转给销售的待办、计划不搬（P-转-10）；离职和别的转让都带走。确认时只转不在公海的，这里同样按不在公海判。
         // 转让：名下自己的项目转（同事待分配的照旧跟着；同事在推的 12-22 起不随客户转）；离职：在职同事负责的不动（P-转-14）
         确认说明: h.kind !== "转让"
-          ? 离职确认说明(离职范围of(h.way))
+          ? 离职确认说明(h)
           : org && 算市场转客户(org, { salesOwnerId: h.fromUserId, pool: null }, h.toUserId)
             ? `确认后这些客户和名下的联系人、沟通记录、${项目句.get(h.id)}，都转到你名下；原负责人没做完的待办和计划不转过来，你也能看到。`
             : `确认后这些客户和名下的联系人、沟通记录、${项目句.get(h.id)}，连同原负责人没做完的待办和计划，都转到你名下。`,
@@ -221,13 +221,6 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
     };
     return { 等我确认: 行.filter((h) => h.status === 待确认 && h.toUserId === me.id).map(成行), 我发起的: 行.filter((h) => h.status !== 待确认 || h.toUserId !== me.id).map(成行) };
   });
-}
-
-/** 离职交接确认框里那句：确认后什么转给接手人（和 确认离职交接 实际做的一致） */
-function 离职确认说明(范围: ReturnType<typeof 离职范围of>): string {
-  if (范围 === "客户") return "确认后这位客户和名下的联系人、沟通记录，连同原负责人自己负责的项目、没做完的待办和计划，都转到你名下；同事负责的项目负责人不变（待分配的一起转给你）。客户备注里会留一行交接记录。";
-  if (范围 === "项目") return "确认后这个项目的负责人改成你，卡点认领跟着转；客户负责人不变。";
-  return "确认后原负责人名下的客户（连同联系人、沟通记录、他自己负责的项目、没做完的待办和计划）、线索、渠道都转到你名下；同事负责的项目负责人不变（待分配的一起转给你）。客户备注里会留一行交接记录。";
 }
 
 /** 接手后落点（F-078）：最多前 3 位的 id 与名字 + 总数，横幅「已转到你名下：…」用 */
@@ -310,7 +303,7 @@ export async function 确认交接(id: string): Promise<结果> {
   {
     // 只判此刻还归交出人的（交接期间已换人 / 进公海的照旧跳过，不拦确认，1212A-70i）；离职「全部」的项目不判，别线在推的留在原负责人名下
     const 点: { 字?: string; 编号?: string } = {};
-    const 原跨线 = await 交接跨线问题(me.id, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId }, undefined, undefined, 点);
+    const 原跨线 = await 交接跨线问题(me.id, { 客户: 读ids(h.customerIds), 项目: 是分线行(h.way) ? [] : 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId }, undefined, undefined, 点);
     const 跨线 = 原跨线 === null ? null : 换成本人话(原跨线, true);
     if (跨线) {
       await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的${h.kind === "离职" ? "离职交接" : "移交"}（跨业务线）：${跨线}。请改接手人或撤回`, link: "/customers", key: `handover:${h.id}:跨线:${me.id}` }).catch((e) => console.warn("[通知] 跨线拒收没发出：", e));
@@ -329,7 +322,7 @@ export async function 确认交接(id: string): Promise<结果> {
   await 钉住老签约();
 
   // 11-13 起「项目 → 离职交接」发起的（交一位客户 / 交一个项目 / 全部交给）：照当场交的老规矩转，转不了的跳过并说清
-  if (h.kind === "离职" && ["客户", "项目", "全部"].includes(h.way ?? "")) {
+  if (h.kind === "离职" && ["客户", "项目", "全部", 分线全部].includes(h.way ?? "")) {
     const 整批 = await 整批或不做(() => 确认离职交接(me, h));
     if (!整批.ok) return { ok: false, error: 整批.超 };
     if (!整批.值) return { ok: false, error: 已处理 };
@@ -517,13 +510,18 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
   if (!新?.active) return { ok: false, error: "该成员不存在或已停用，请选择一位在职成员" };
   const 不行 = (离职 ? await 公海分不给话(me, await 权限组织(), toUserId) : await 不能当负责人(toUserId)) ?? (await 回收暂停问题(toUserId, undefined, 离职 ? "管理员交接" : "被动"));
   if (不行) return { ok: false, error: 不行 };
+  if (是分线行(h.way)) { // 按地址判线的客户，下面的跨线判定看不出来：直接核接手人的线
+    const 人线 = (await 权限组织())?.成员.get(toUserId)?.line;
+    const { 线 } = 分线记(h.counts);
+    if (人线 && 人线 !== 线) return { ok: false, error: `${新.name}是${人线}线的，不能接${线}这一笔` };
+  }
   { // T-0226：改接手人也核已分出只能给销售
     const 非销售 = await 交接分出后只能销售(toUserId, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下全部: h.fromUserId } : {}) });
     if (非销售) return { ok: false, error: 非销售 };
   }
   { // 1212A-70：改接手人同样不跨业务线
     const 点: { 字?: string; 编号?: string } = {};
-    const 跨线 = await 交接跨线问题(toUserId, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId }, undefined, undefined, 点);
+    const 跨线 = await 交接跨线问题(toUserId, { 客户: 读ids(h.customerIds), 项目: 是分线行(h.way) ? [] : 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId }, undefined, undefined, 点);
     if (跨线) return { ok: false, error: await 点名打过码(跨线, 点, me.id) };
   }
   {

@@ -1,6 +1,6 @@
 /** 离职交接发起前查撞车（offboard-handover.ts 三个发起入口在事务里调） */
 import type { Prisma } from "@/generated/prisma";
-import { 待确认, 离职范围of, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
+import { 待确认, 离职范围of, 离职盖住的客户, 离职盖住的项目, 是分线行 } from "./handover-db";
 
 export type 待确认行 = { id: string; way: string | null; toUserId: string; customerIds: string; projectIds: string };
 
@@ -13,7 +13,7 @@ export async function 撞了(tx: Prisma.TransactionClient, fromId: string, 要: 
   const 行们: 待确认行[] = await tx.entHandover.findMany({ where: { kind: "离职", fromUserId: fromId, status: 待确认 }, select: { id: true, way: true, toUserId: true, customerIds: true, projectIds: true } });
   if (!行们.length) return null;
   const 名 = async (id: string) => (await tx.user.findUnique({ where: { id }, select: { name: true } }))?.name ?? "接手人";
-  const 整包 = 行们.find((h) => 离职范围of(h.way) === "全部");
+  const 整包 = 行们.find((h) => 离职范围of(h.way) === "全部" && !是分线行(h.way));
   if (整包) return `TA 名下的已经全部交给 ${await 名(整包.toUserId)}、在等确认：先撤回这笔，或等对方确认`;
   if (要.范围 === "全部") return `TA 还有 ${行们.length} 笔单条交接在等接手人确认：等对方确认或撤回后再全部交给`;
   const 撞 = 行们.find((h) => (要.范围 === "客户" ? 离职盖住的客户(h) : 离职盖住的项目(h))?.has(要.id));

@@ -647,7 +647,7 @@ export async function 发起平均交给(me: 谁, fromId: string, 接手们: rea
   let 旧: 了结掉的[] = [];
   const 结 = await 看全部(() => 查完再写(async (tx) => {
     const 行们: 待确认行[] = await tx.entHandover.findMany({ where: { kind: "离职", fromUserId: fromId, status: 待确认 }, select: { id: true, way: true, toUserId: true, customerIds: true, projectIds: true } });
-    const 整包 = 行们.find((h) => 离职范围of(h.way) === "全部");
+    const 整包 = 行们.find((h) => 离职范围of(h.way) === "全部" && !是分线行(h.way));
     if (整包) return { ok: false as const, error: "TA 名下的已经全部交给别人、在等确认：先撤回这笔，或等对方确认" };
     const 盖 = 行们.map((h) => 离职盖住的客户(h)).filter((x): x is Set<string> => !!x);
     const 他的 = await tx.customer.findMany({ where: { salesOwnerId: fromId, pool: { is: null } }, select: { id: true, bizLine: true, salesOwnerId: true, ownerLogs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } }, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, extra: { select: { level: true } } }, orderBy: [{ name: "asc" }, { id: "asc" }] });
