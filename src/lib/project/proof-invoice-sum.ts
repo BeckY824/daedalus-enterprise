@@ -1,4 +1,5 @@
 /** 录 / 改发票后回给界面的已开票合计和超开提醒。从 proof-db.ts 搬出（T-1056，只为它不再变长） */
+import { 范围里的一行 } from "./request-rows";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -12,7 +13,7 @@ import { 已开票合计of, 超可开票, type 已开票合计结果 } from "./p
 type 项目行 = Parameters<typeof 开票分母含算法>[1] & { invoicedAmount: number | null; currency: string; contractCurrency: string | null };
 
 export async function 发票合计们(tx: { entProjectInvoice: typeof prisma.entProjectInvoice }, p: 项目行): Promise<已开票合计结果> {
-  const 全 = await tx.entProjectInvoice.findMany({ where: { projectId: p.id }, select: { amount: true, currency: true, voidedAt: true } });
+  const 全 = await 范围里的一行(tx, "发票行", p.id, () => tx.entProjectInvoice.findMany({ where: { projectId: p.id }, select: { amount: true, currency: true, voidedAt: true } }));
   return 已开票合计of(p.invoicedAmount, 全.filter((i) => !i.voidedAt), p.contractCurrency || p.currency, 口径.发票录金额, 全.filter((i) => i.voidedAt).length);
 }
 
