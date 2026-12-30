@@ -4,6 +4,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 单连接, 等锁秒 } from "./sqlite-url";
 import { 日志档, 藏值 } from "./prisma-log-mask";
 import { 读通道, 读通道开着, 读方法, 取SQL, 只读SQL, 只读查询, 关读通道, 登记主连接 } from "./read-pool";
+import { 计时 } from "./slow-log";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -15,12 +16,12 @@ const globalForPrisma = globalThis as unknown as {
  */
 const defaultClient =
   globalForPrisma.prisma ??
-  藏值(new PrismaClient({
+  计时(藏值(new PrismaClient({
     // 只开 1 个连接：多个连接在 Linux 上会让交互式事务和别的写库互相卡死（见 lib/sqlite-url）
     datasourceUrl: 单连接(process.env.DATABASE_URL),
     // 报错不带值（客户名、号码、金额）：lib/prisma-log-mask
     log: 日志档(),
-  }));
+  })), "主", 1);
 
 /**
  * SQLite 默认是 delete 日志模式：写入时独占整个库，读操作被阻塞；
