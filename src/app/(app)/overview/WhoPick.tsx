@@ -33,6 +33,8 @@ export default function WhoPick({ 们, 选, 改, disabled }: { 们: 看谁们; �
   const [词, set词] = useState("");
   const [高, set高] = useState(0);
   const 号 = useId();
+  // 开着时点框是收起：antd 随后那一下「开」不理（记到几时为止，只吃一次）
+  const 忽略到 = useRef(0);
   const 弹 = useRef<HTMLDivElement>(null);
   const 框 = useRef<{ nativeElement?: HTMLElement; focus?: () => void } | null>(null);
   const 组 = 组们(们).map((g) => ({ ...g, 项: g.项.filter((o) => !词.trim() || 选项匹配(词, o as never)) })).filter((g) => g.项.length);
@@ -55,7 +57,11 @@ export default function WhoPick({ 们, 选, 改, disabled }: { 们: 看谁们; �
     if (!开着) return;
     const 外 = (e: Event) => {
       const t = e.target as Node;
-      if (弹.current?.closest(".fp-pop")?.contains(t) || 框.current?.nativeElement?.contains(t)) return;
+      if (弹.current?.closest(".fp-pop")?.contains(t)) return;
+      if (框.current?.nativeElement?.contains(t)) {
+        if (e.type !== "pointerdown") return;
+        忽略到.current = Date.now() + 500;
+      }
       收();
     };
     const 键 = (e: KeyboardEvent) => {
@@ -133,8 +139,11 @@ export default function WhoPick({ 们, 选, 改, disabled }: { 们: 看谁们; �
       value={短} title={全} labelRender={() => <span title={全}>{短}</span>} options={[]}
       open={开着} popupRender={面板}
       // 关只走 收()：焦点进弹层搜索框时 antd 也会报关，不理
-      onOpenChange={(v) => { if (v) set开(true); }}
-      onClick={() => { if (开) 收(); }}
+      onOpenChange={(v) => {
+        if (!v) return;
+        if (Date.now() >= 忽略到.current) set开(true);
+        忽略到.current = 0;
+      }}
     />
   );
 }
