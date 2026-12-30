@@ -32,7 +32,8 @@ export type 变更卡数据 = {
   缺多合同?: true; 可发起: boolean; 不能发起话?: string; 币: string;
   /** 建议成交价：只给能看的人（负责人、财务、系统管理员），排好的字 */
   建议价?: string;
-  合同们: { id: string; 名: string; 币: string }[];
+  /** 在走：这份已有变更没走完，不能再改金额或作废（补充协议不受限） */
+  合同们: { id: string; 名: string; 币: string; 在走?: true }[];
   变更们: 变更条[];
   /** 没有在走的变更时，生效过的变更留下要跟着办的事 */
   提示: string[];
@@ -64,7 +65,7 @@ export async function 读合同变更卡({ me, org, p: 行 }: 卡上下文): Pro
   const 名of = (c: { kind: string; contractNo: string | null; amount: number; currency: string }) => `${c.kind}${c.contractNo ? ` ${c.contractNo}` : ""}（${金额(c.amount, c.currency)}）`;
   const 格 = 取项目合同金额(p).数;
   const 可选 = 合同们.length
-    ? 合同们.filter((c) => c.status === "生效").map((c) => ({ id: c.id, 名: 名of(c), 币: c.currency }))
+    ? 合同们.filter((c) => c.status === "生效").map((c) => ({ id: c.id, 名: 名of(c), 币: c.currency, ...(变更.some((g) => g.contractId === c.id && 在走(g.status)) ? { 在走: true as const } : {}) }))
     : 格 != null && 格 > 0 ? [{ id: "", 名: `项目上的合同金额（${金额(格, 合同格币种(p))}）`, 币: 合同格币种(p) }] : [];
 
   const 件 = 变更.length ? await prisma.attachment.findMany({ where: { projectId: p.id, contractChangeId: { not: null } }, select: { id: true, name: true, userId: true, createdAt: true, contractChangeId: true, contractVersion: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }) : [];
