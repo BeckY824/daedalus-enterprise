@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { 轻量类 } from "./appearance";
+import { 轻量类 } from "./lite-class";
 
 /**
  * 系统「减弱动态」开没开。原来登录页、手机端各写一份订阅，记录页、计划页各自现读，四处一个意思。
