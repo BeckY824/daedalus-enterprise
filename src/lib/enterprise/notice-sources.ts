@@ -641,7 +641,7 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
     const 直达 = 申请 && 事件 === "已拒收" && 读ids(h.customerIds).length === 1 ? await 看全部(() => prisma.customer.findFirst({ where: { id: 读ids(h.customerIds)[0], salesOwnerId: h.byUserId, pool: null }, select: { id: true } })) : null; // 只转一位、还归他：点进去就是那位（T-1544）
     const 一位没转 = 事件 === "已确认" && !!实转 && !实转.length && !离职实?.段;
     // 11-13 起看板发起的离职交接（way = 客户 / 项目 / 全部）：按交的是什么说，不只说几位客户
-    const 新离职 = h.kind === "离职" && ["客户", "项目", "全部"].includes(h.way ?? "");
+    const 新离职 = h.kind === "离职" && ["客户", "项目", "全部", "分线全部"].includes(h.way ?? "");
     const 离职发起段 = 新离职 ? 离职段(个数) || "名下剩下的" : "";
     // 发起时接手人要知道接的是谁：单条带名字，全部在正文里列客户名（同原来当场交的通知，不带手机号）
     const [离职客户名, 离职项目名] = 新离职 && 事件 === "发起"

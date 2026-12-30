@@ -8,7 +8,8 @@ import { 能改后台设置, 只读角色, 是总管理 } from "@/lib/enterprise
 import { 平均冷却们, 平均接手人们, 读离职交接 } from "@/lib/enterprise/offboard-handover";
 import { 公海分配候选 } from "@/lib/owners";
 import { 接手状况of } from "@/lib/enterprise/leave-manual-assign";
-import { 各对象的线, 接手线成员 } from "@/lib/enterprise/owner-same-line-pick";
+import { 接手线成员 } from "@/lib/enterprise/owner-same-line-pick";
+import { 离职页行线 } from "@/lib/enterprise/handover-line-page";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import NoAccessPage from "@/components/NoAccessPage";
@@ -31,8 +32,9 @@ async function HandoverPage({ searchParams }: { searchParams?: Promise<{ focus?:
   const 系统管理员 = 能改后台设置(me, org);
   // 不是系统管理员、也不是谁的手填直属上级（在职离职都算）：这一页跟他没关系，直接打网址给「没有权限」说明页
   if (!系统管理员 && !(await prisma.entMember.count({ where: { managerId: me.id, userId: { not: me.id } } }))) return <NoAccessPage 类型="无权限" 找谁="系统管理员" />;
+  const 离职线 = new Map<string, string | null>();
   const [人们, 候选, 项目模式, 下属, 规则] = await Promise.all([
-    读离职交接(me),
+    读离职交接(me, undefined, 离职线),
     公海分配候选(me, { 置灰: true }),
     getBusiness().then((b) => b.projectMode === true),
     // 系统管理员在设置 → 成员里办离职；别人在这里给手填直属上级是自己的在职下属办（总管理不让上级办，同 能办离职）
@@ -48,7 +50,7 @@ async function HandoverPage({ searchParams }: { searchParams?: Promise<{ focus?:
   const 灰话 = new Map(候选.map((u) => [u.id, "暂停话" in u && typeof u.暂停话 === "string" ? u.暂停话 : undefined]));
   // 项目名直接链到项目页会跳去的地址（跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白）
   // 1212A-70c：每行的业务线 + 各线能接的人（服务端算好；下拉只列同线的人）
-  const 行线 = await 各对象的线(人们.flatMap((p) => p.客户.map((c) => c.id)), 人们.flatMap((p) => p.项目.map((x) => x.id)));
+  const 行线 = await 离职页行线(人们, 离职线, org);
   const 同线 = { 行线: Object.fromEntries(行线), 线成员: { 内贸: 接手线成员(org, "内贸"), 外贸: 接手线成员(org, "外贸") } };
   const 平均候选 = await 平均接手人们(me, 人们.map((p) => p.id));
   const 平均冷却 = await 平均冷却们(人们.map((p) => p.id));

@@ -24,3 +24,16 @@
 }
 /* 手机「已标待交接」卡片：客户名要看全，折行、不省略 */
 :root:root .tri-pending .at-cards :is(.dl-card-name, .dl-card-name > *) { white-space: normal; overflow-wrap: anywhere; }
+/* T-1734：分线交给——两个下拉并排，手机上下排 */
+.ho-split { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); margin-bottom: var(--s3); min-width: 0; }
+.ho-split-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); width: 100%; min-width: 0; }
+.ho-split-f { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.ho-split-l { font-size: var(--fs-note); white-space: nowrap; }
+.ho-split-f .ho-split-s { width: 220px; min-width: 0; }
+@media (max-width: 767px) {
+  .ho-split-row { flex-direction: column; align-items: stretch; }
+  .ho-split-f .ho-split-s { flex: 1; width: auto; }
+  :root:root .ho-split .ho-split-f .ant-select, :root:root .ho-split .ho-split-go { min-height: 44px; }
+  :root:root .ho-split :is(.ho-split-go, .ls-ho-avg) { width: 100%; }
+  :root:root .ho-split :is(.ls-ho-avg, .ofb-wait-btn) { min-height: 44px; }
+}
