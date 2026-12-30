@@ -10,6 +10,7 @@ import { 转客户范围 } from "@/lib/carry-over-batch";
 import { getBusiness } from "@/lib/business";
 import { 停用分拣 } from "@/lib/offboard-db";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 import type { 组织 } from "./org-core";
 import { 离职盖住的客户, 待确认 } from "./handover-db";
 import { 原负责人在市场手里 } from "./market-transfer";
@@ -159,7 +160,7 @@ export async function 确认时核线确认(
   if (!清单.length) return { 拒: 交接线已变话 };
   let 范围: 跨线范围;
   if (h.way === "项目") {
-    if (!(await 看全部(() => tx.project.count({ where: { id: 清单[0], ownerId: h.fromUserId, pooledAt: null, deletedAt: null, result: null } })))) return { 拒: null, 确认: [] };
+    if (!(await 看全部(() => tx.project.count({ where: { id: 清单[0], ownerId: h.fromUserId, ...项目不在公海, deletedAt: null, result: null } })))) return { 拒: null, 确认: [] };
     范围 = { 项目: [清单[0]] };
   } else {
     const 还归 = h.way === "全部"
@@ -191,6 +192,6 @@ export async function 记确认线审计(me: Parameters<typeof recordAudit>[0]["
 /** 上面那条记录用：涉及的客户 id（项目归到它的客户） */
 async function 确认线客户(确认: readonly 线确认[], db: Pick<typeof prisma, "project"> = prisma): Promise<string[]> {
   const 项目 = 确认过的项目(确认);
-  const 归 = 项目.length ? await 看全部(() => db.project.findMany({ where: { id: { in: 项目 } }, select: { customerId: true } })) : [];
+  const 归 = await 看全部(() => 分段查(项目, (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { customerId: true } })));
   return [...new Set([...确认.filter((x) => x.种 === "客户").map((x) => x.id), ...归.map((p) => p.customerId)])];
 }

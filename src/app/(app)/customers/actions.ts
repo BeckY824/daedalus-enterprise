@@ -50,7 +50,7 @@ import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
 import { 接收方式of } from "@/lib/enterprise/receive-self";
 import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 客户跨线问题, 改成别线问题 } from "@/lib/enterprise/owner-same-line";
-import { 认下的项目of, 发起跨线拒, 核并写确认线, 分组撤回要拒, 换人要确认, 撤回要拒, 请走转让话 } from "@/lib/enterprise/cross-line-transfer";
+import { 认下的项目of, 发起跨线拒, 核并写确认线, 分组撤回要拒, 换人要确认, 撤回要拒, 改线说法, 请走转让话 } from "@/lib/enterprise/cross-line-transfer";
 import { 都是市场转销售 } from "@/lib/enterprise/market-transfer-all";
 import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 会分出去, 换成本人话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
@@ -1660,12 +1660,10 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
 
   if (res.count) {
     const 归 = reason && 原因填写开着() ? 随日志登原因("转让", 转成了.map((c) => c.id), reason, me.id) : null;
-    // 确认里没改线的项不提；客户和项目改法相同的只说一次
-    const 改了线 = [...new Set(改线.filter((x) => x.原线 !== x.新线).map((x) => `由${x.原线 || "—"}改为${x.新线}`))];
     await recordAudit({
       同笔: 归?.同笔,
       user: me, action: "assign", entity: "Customer", targets: { ids: 转成了.map((c) => c.id) },
-      summary: `把 ${转成了.length} 名${b.customer}的销售负责人改为「${(await prisma.user.findUnique({ where: { id: salesOwnerId }, select: { name: true } }))?.name ?? salesOwnerId}」${改了线.length ? `，业务线${改了线.join("、")}` : ""}${reason ? `（${reason}）` : ""}${没转成.length ? `（${没转成.length} 名刚被别人改了负责人，没转）` : ""}`,
+      summary: `把 ${转成了.length} 名${b.customer}的销售负责人改为「${(await prisma.user.findUnique({ where: { id: salesOwnerId }, select: { name: true } }))?.name ?? salesOwnerId}」${改线说法(改线)}${reason ? `（${reason}）` : ""}${没转成.length ? `（${没转成.length} 名刚被别人改了负责人，没转）` : ""}`,
       // 原值也记下：撤销提示条过了时限（6 秒，≥100 位 10 秒），还能照着这里手工改回去（排查 D1）
       detail: { ids, salesOwnerId, 原负责人: 转成了.map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId })), ...(没转成.length ? { 没转成 } : {}), ...(reason ? { 转让原因: reason } : {}), ...(说明 ? { 转让说明: 说明, 随客户转的项目: 勾的 } : {}), ...(改线.length ? { 改线: 改线.map((x) => ({ 种: x.种, id: x.id, 原线: x.原线, 新线: x.新线 })), 确认人: me.id } : {}) },
     });
@@ -1996,8 +1994,7 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
     移交拦 = await 撤转让前查移交(tx, [customerId], 判.接手方);
     if (移交拦) return false;
     // T-1752：和撤销改负责人同一个判断（动手写之前判完）
-    const 预带 = await 重建带走的(tx, customerId, 判.原负责人, 判.接手方, 判.转让时刻, 判.发起人);
-    移交拦 = await 撤回要拒(tx, 组织, 判.原负责人, 判.接手方, new Map([[customerId, 判.转让时刻]]), 预带.项目 ?? []);
+    移交拦 = await 撤回要拒(tx, 组织, 判.原负责人, 判.接手方, new Map([[customerId, 判.转让时刻]]), (await 重建带走的(tx, customerId, 判.原负责人, 判.接手方, 判.转让时刻, 判.发起人)).项目 ?? []);
     if (移交拦) return false;
     const 还在 = await tx.customer.updateMany({ where: { id: customerId, salesOwnerId: 判.接手方 }, data: { salesOwnerId: 判.原负责人 } });
     if (还在.count !== 1) return false;

@@ -4,6 +4,8 @@
  * 回的形状同客户转让的 跨线预看；范围和能不能发起与真发起同一套（handover-line-confirm.ts）。
  * 不归这次交接的（不在离职的人名下、公海、项目已有结局、发起核线确认不管的）回空，别的拦法仍由真发起管。
  */
+import { 分段查 } from "@/lib/sql-chunk";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -28,10 +30,10 @@ type 结果 = { 位们: 预看位[]; 能发起: boolean; 拒: string | null };
 /** 位们配上给人看的名字（按看的人打码）。要在 看全部 里调 */
 async function 带名(位们: 跨线位[]): Promise<预看位[]> {
   const 打 = await 名字打码器();
-  const 行 = await prisma.customer.findMany({ where: { id: { in: 位们.map((x) => x.客户id) } }, select: { ...显名列, pool: { select: { customerId: true } } } });
+  const 行 = await 分段查(位们.map((x) => x.客户id), (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } }));
   const 名 = new Map(行.map((c) => [c.id, 打.名(公海名打码(客户显名(c), !!c.pool), c.id)]));
   const 项目ids = 位们.flatMap((x) => x.对象.filter((o) => o.种 === "项目").map((o) => o.id));
-  const 项目行 = await prisma.project.findMany({ where: { id: { in: 项目ids } }, select: { id: true, name: true, customerId: true } });
+  const 项目行 = await 分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customerId: true } }));
   const 项目名 = new Map(项目行.map((p) => [p.id, 打.名(p.name, p.customerId)]));
   return 位们.map((x) => {
     const 客户名 = 名.get(x.客户id) ?? "";
@@ -62,7 +64,7 @@ export async function 交接跨线预看(fromId: string, toId: string, 对象: �
     } else {
     // 和发起时认的「还在 TA 名下」同一个条件
     const 还归 = "项目" in 单
-      ? await prisma.project.count({ where: { id: 单.项目, ownerId: fromId, pooledAt: null, deletedAt: null, result: null } })
+      ? await prisma.project.count({ where: { id: 单.项目, ownerId: fromId, ...项目不在公海, deletedAt: null, result: null } })
       : await prisma.customer.count({ where: { id: 单.客户, salesOwnerId: fromId, pool: { is: null }, deletedAt: null } });
     if (!还归) return 空;
     核 = await 发起核线确认(prisma, org, me.id, fromId, toId, 单, null);

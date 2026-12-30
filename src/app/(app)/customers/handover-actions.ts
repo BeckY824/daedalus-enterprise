@@ -41,6 +41,8 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 条线的线 } from "@/lib/enterprise/line-viewer";
 import { 拒绝原因上限 } from "./merge-request-words";
+import { 尽力读名单, type 接手名单 } from "./handover-taken-list";
+export type { 接手名单 } from "./handover-taken-list";
 import { 线撤交接不能, 本线停用成员, 理由上限 } from "@/lib/enterprise/line-withdraw";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
 import { 待确认, 已作废, 了结, 读ids, 能撤回别人的交接, 离职范围of, 分线全部, 是分线行, 分线记, type 交接种类 } from "@/lib/enterprise/handover-db";
@@ -230,32 +232,13 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
   });
 }
 
-/** 接手后落点（F-078）：最多前 3 位的 id 与名字 + 总数，横幅「已转到你名下：…」用 */
-export type 接手名单 = { 总数: number; 客户: { id: string; name: string }[]; /** 只交项目 / 全部交给带了项目时：项目总数和前几个（横幅给项目链接） */ 项目总数?: number; 项目?: { id: string; name: string }[] };
 type 结果 = { ok: true; 客户: number; 说?: string; 接手?: 接手名单; /** 少转了时：真转成的名单，行上的「N 位客户」跟着换 */ 现名单?: string[] } | { ok: false; error: string };
-const 落点几位 = 3;
-/** 确认成功后读接手的前几位名字（公海名照样打码）；读不到的跳过，总数照给 */
-async function 读接手名单(ids: readonly string[], 项目ids: readonly string[] = []): Promise<接手名单> {
-  const 前 = ids.slice(0, 落点几位);
-  const 行 = await 分段查([...前], (段) => 看全部(() => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } })));
-  const 名 = new Map(行.map((c) => [c.id, 公海名打码(客户显名(c), !!c.pool)]));
-  const 项目前 = 项目ids.slice(0, 落点几位);
-  const 项目行 = 项目前.length ? await 分段查([...项目前], (段) => 看全部(() => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customer: { select: { pool: { select: { customerId: true } } } } } }))) : [];
-  const 项目名 = new Map(项目行.map((p) => [p.id, 公海名打码(p.name, !!p.customer.pool)]));
-  return {
-    总数: ids.length, 客户: 前.flatMap((id) => (名.has(id) ? [{ id, name: 名.get(id)! }] : [])),
-    ...(项目ids.length ? { 项目总数: 项目ids.length, 项目: 项目前.flatMap((id) => (项目名.has(id) ? [{ id, name: 项目名.get(id)! }] : [])) } : {}),
-  };
-}
 /**
  * 确认成功后事务已提交、客户已经转了：后面的通知、取落点名单出错不能再让前端看到「没办成，刷新再试」（F-078b / T-0305）。
  * 通知失败只记日志；名单失败就不返回 接手（横幅照样出「已接手」，只是不列落点）
  */
 async function 尽力(名: string, 做: () => Promise<unknown>): Promise<void> {
   try { await 做(); } catch (e) { console.error(`[确认交接] ${名}失败（客户已转成，只记日志）`, e); }
-}
-async function 尽力读名单(ids: readonly string[], 项目ids: readonly string[] = []): Promise<{ 接手?: 接手名单 }> {
-  try { return { 接手: await 读接手名单(ids, 项目ids) }; } catch (e) { console.error("[确认交接] 取落点名单失败（客户已转成，不返回接手名单）", e); return {}; }
 }
 const 已处理 = "这笔交接已经处理过了（被确认、撤回或拒收），刷新看看";
 

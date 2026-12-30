@@ -142,7 +142,7 @@ describe("3 只按这次实际交的那批判线", () => {
     expect(await 交接挡(me, 离职.id, 内乙.id, { 全部: true, 筛: { 省: ["广东省"] } })).toBeNull();
     expect(await 交接挡(me, 离职.id, 内乙.id, { 全部: true, 筛: { 省: ["浙江省"] } })).toBe("还有 1 处要选业务线，没有发起");
     const 确认 = [{ 种: "客户" as const, id: 外, 原负责人: 离职.id, 原线: "外贸", 新线: "内贸" as const }];
-    expect(await 交接挡(me, 离职.id, 内乙.id, { 全部: true, 筛: { 省: ["浙江省"] } }, new Date(), { 确认 })).toBeNull();
+    expect(await 交接挡(me, 离职.id, 内乙.id, { 全部: true, 筛: { 省: ["浙江省"] } }, undefined, { 确认 })).toBeNull();
     // 没筛 = 名下全部，两条线都有，不带确认同样挡
     expect(await 交接挡(me, 离职.id, 内乙.id, { 全部: true })).toBe("还有 1 处要选业务线，没有发起");
   });

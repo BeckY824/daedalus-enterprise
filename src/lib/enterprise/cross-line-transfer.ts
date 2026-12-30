@@ -205,3 +205,9 @@ export async function 分组撤回要拒(
   }
   return null;
 }
+
+/** 操作日志里的「，业务线由内贸改为外贸」：没改线的项不提；客户和项目改法相同的只说一次 */
+export const 改线说法 = (改线: readonly { 原线: string | null; 新线: string }[]): string => {
+  const 们 = [...new Set(改线.filter((x) => x.原线 !== x.新线).map((x) => `由${x.原线 || "—"}改为${x.新线}`))];
+  return 们.length ? `，业务线${们.join("、")}` : "";
+};

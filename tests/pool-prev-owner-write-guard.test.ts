@@ -93,6 +93,7 @@ const 豁免: Record<string, string> = {
   "scripts/ent-x147-record-only-backfill.ts": "一次性导入脚本（已跑完）：直接插 pool-release 且 fromOwnerId 恒为 null，新列默认就是 null，值一致",
 };
 const 读 = new Set([
+  "src/lib/enterprise/handover-average-send.ts", // 离职平均移交判线：只在查询里读 pool-release 的原负责人，不写（T-1752）
   "src/lib/enterprise/handover-split.ts", // 分线交接判线：只读 pool-release 的原负责人，不写（T-1734）
   "src/lib/enterprise/offboard-handover.ts", // 离职交接判线：只在查询条件里读 pool-release 的原负责人，不写（T-1734）
   "src/lib/enterprise/reason-write.ts", // 退回公海的手写原因登待归类：只读刚写下的放回留痕，不写（T-1086）
