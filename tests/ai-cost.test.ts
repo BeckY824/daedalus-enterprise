@@ -10,8 +10,7 @@ import { closeTestDatabases } from "./close-databases";
  *   自部署 / 桌面端本地模式也往里记（那是人家的 key，混进来合计就虚高）
  *   存量库补不上这张表（线上一条都记不到，而界面不会有任何异样）
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
-import { createHash } from "node:crypto";
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

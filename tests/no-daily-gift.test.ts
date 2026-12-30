@@ -99,16 +99,6 @@ async function 登录(手机号: string, 机器?: string) {
   return (await res.json()) as { token: string };
 }
 
-function 开网关() {
-  process.env.GATEWAY_API_KEY = "upstream-key";
-  process.env.GATEWAY_BASE_URL = "https://relay.example.com/v1";
-  process.env.GATEWAY_MODELS = "deepseek-chat";
-}
-function 关网关() {
-  delete process.env.GATEWAY_API_KEY;
-  delete process.env.GATEWAY_BASE_URL;
-  delete process.env.GATEWAY_MODELS;
-}
 
 describe("不再有每日赠送", () => {
   it("刚注册、注册二十天、注册六十天：用完了一律不补", async () => {

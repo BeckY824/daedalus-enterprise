@@ -17,7 +17,6 @@ import { execFileSync } from "node:child_process";
 
 const 根 = path.resolve(__dirname, "..");
 const 临时根 = path.join(os.tmpdir(), `crm-test-accounts-${process.pid}`);
-const 上游 = "https://upstream.example.com/v1";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 

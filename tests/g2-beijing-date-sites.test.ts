@@ -4,9 +4,8 @@
  *（UTC 15:59 / 16:00 / 16:01）、月末、闰年 2 月末、年末。
  * 这几处都是固定 UTC+8，不看 CRM_ENTERPRISE / 宿主 TZ（和 businessDayjs 不同：那个没开企业版时按本机钟）。
  */
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { 北京日期, 剩几天 } from "@/lib/team-pricing";
 import { 北京时间串 } from "@/lib/enterprise-import/net";

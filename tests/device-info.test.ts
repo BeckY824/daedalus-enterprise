@@ -4,7 +4,7 @@ import { closeTestDatabases } from "./close-databases";
  * 运营台要分得出 Mac / Windows、看得出谁停在老版本。钉的是：只收认得的值；登录记、启动时更新；
  * 老版本不带头时什么都不写（显示「未知」，不猜）；存量库的迁移补得上这张表。
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -51,36 +51,12 @@ beforeEach(async () => {
 });
 
 
-let 序号 = 0;
-
-async function 建账号() {
-  const { createAccount } = await import("@/lib/tenant/accounts");
-  return createAccount({ target: { kind: "phone", value: `1390000${String(序号++).padStart(4, "0")}` }, password: "abcd1234", name: "桌面用户" });
-}
-
 const 头 = (p?: string, a?: string, v?: string): Record<string, string> => ({
   ...(p === undefined ? {} : { "x-client-platform": p }),
   ...(a === undefined ? {} : { "x-client-arch": a }),
   ...(v === undefined ? {} : { "x-client-version": v }),
 });
 
-async function 登录(手机号: string, 客户端头: Record<string, string>) {
-  const { POST } = await import("@/app/api/account/token/route");
-  const res = await POST(new Request("https://app.example.com/api/account/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-forwarded-for": "203.0.113.21", ...客户端头 },
-    body: JSON.stringify({ target: 手机号, password: "abcd1234", name: "某台机器" }),
-  }));
-  expect(res.status).toBe(200);
-  return (await res.json()) as { token: string };
-}
-
-async function 这台记的是(token: string) {
-  const { control } = await import("@/lib/tenant/control");
-  const { createHash } = await import("node:crypto");
-  const row = await control.deviceToken.findUnique({ where: { tokenHash: createHash("sha256").update(token).digest("hex") } });
-  return row ? control.deviceInfo.findUnique({ where: { deviceTokenId: row.id } }) : null;
-}
 
 describe("读客户端：只收认得的值", () => {
   const 读 = async (h: Record<string, string>) => (await import("@/lib/tenant/device-info")).读客户端(new Request("https://x", { headers: h }));

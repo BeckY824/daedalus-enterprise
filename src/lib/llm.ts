@@ -18,7 +18,7 @@ import { 当前计量, 内容字符数, 记请求字符, 记模型用量, 截断
 import { 有DSML, 解析DSML } from "./llm-dsml";
 import { 抹掉密钥 } from "./secret";
 import { AI报错人话, 旧网关上游状态 } from "./llm-error-text";
-import { 记调用, 记调用失败, 记输入字符, 记结束原因, 记流状态, 记流中断, 标已记 } from "./ai-call-log";
+import { 记调用, 记调用失败, 记输入字符, 记结束原因, 记流状态, 记流中断, 标已记, 读正文 } from "./ai-call-log";
 import type { AI功能 } from "./ai-features";
 import { getLlmConfig, type LlmConfig } from "./llm-config";
 import { 降输出上限, type 输出封顶 } from "./llm-token-cap";
@@ -408,11 +408,7 @@ async function chatOnce(cfg: LlmConfig, system: string, prompt: string, opts: Ch
  * 读回模型接口的 JSON。读不出来的（酒店 / 公司网的登录页、反代回的 HTML）说人话，不摆英文的 SyntaxError（第二轮 AI）
  */
 async function 读回JSON<T>(res: Response): Promise<T> {
-  const text = await res.text().catch((e) => {
-    // 超时、人点了停：原样抛，调用方按 name 认；其余是正文收到一半断了，不把英文原话给人看
-    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e;
-    throw new Error("AI 服务回到一半断开了，再试一次");
-  });
+  const text = await 读正文(res);
   try {
     const j = JSON.parse(text) as T;
     记结束原因(res, j);

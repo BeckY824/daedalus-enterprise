@@ -71,7 +71,6 @@
   "src/lib/sync/client.ts": 1424,
   "src/lib/team-scope.ts": 1149,
   "src/lib/tenant/credits.ts": 639,
-  "src/lib/tenant/sync-scoped.ts": 601,
   "src/packs/channels/ui/ChannelsView.tsx": 1067,
   "src/packs/finance/lib/commission-db.ts": 902,
   "src/packs/finance/lib/proof-db.ts": 668

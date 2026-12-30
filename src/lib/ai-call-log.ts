@@ -237,3 +237,11 @@ async function 写(r: 调用记录, 谁: 谁 | undefined): Promise<void> {
     },
   });
 }
+
+/** 读非流式回包的正文。超时、人点了停原样抛（调用方按 name 认）；其余是收到一半断了，不把英文原话给人看 */
+export async function 读正文(res: Response): Promise<string> {
+  return res.text().catch((e) => {
+    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e;
+    throw new Error("AI 服务回到一半断开了（网络不稳），再试一次");
+  });
+}

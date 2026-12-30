@@ -33,4 +33,3 @@ tests/project-timeout.test.ts # 项目超时
 tests/ent-tri-state-quota-backdated-first.test.ts # 三态配额
 tests/migrations.test.ts # 业务库迁移一致性
 tests/control-migrations.test.ts # 控制库迁移一致性
-tests/sync-scoped-start-rights.test.ts # 同步范围权利

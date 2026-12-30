@@ -12,7 +12,7 @@ import { closeTestDatabases } from "./close-databases";
 import { resetDb } from "./reset";
 import {
   建控制库, 装桌面端, 拆桌面端, 标准凭据, 接线,
-  回文本, 回JSON, 问AI, 种类, 
+  回JSON, 问AI, 种类, 
 } from "./r2-ai-harness";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

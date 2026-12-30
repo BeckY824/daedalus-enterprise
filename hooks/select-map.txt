@@ -23,7 +23,7 @@
 ^src/app/.*/(permissions|roles|members|team)/	@perm
 
 # 计费类
-^src/lib/(ai-quota|ai-credit-cache|ai-usage|ai-meter|credits-copy|plans-groups|plans-light|plans-page|features)\.ts$	tests/billing.test.ts tests/credits-*.test.ts tests/plans-*.test.ts tests/*quota*.test.ts
+^src/lib/(ai-quota|ai-credit-cache|ai-usage|ai-meter|credits-copy|plans-groups|plans-light|plans-page|features)\.ts$	tests/credits-*.test.ts tests/plans-*.test.ts tests/*quota*.test.ts
 
 # @perm 的用例集合
 @perm	tests/permissions/*.test.ts tests/permissions-*.test.ts tests/ent-*perm*.test.ts tests/ent-*scope*.test.ts tests/ent-*visib*.test.ts tests/ent-*visible*.test.ts tests/ent-*role*.test.ts tests/ent-multi-role*.test.ts tests/*-scope.test.ts tests/*-scope.ui.test.ts tests/owner*.test.ts tests/ent-*owner*.test.ts tests/ent-pool-*.test.ts tests/agent-visibility-answer.test.ts

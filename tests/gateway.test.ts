@@ -84,21 +84,6 @@ async function 建账号带令牌(opts: { 没登录过?: boolean } = {}) {
   return { acc, token, tokenId: id, 机器 };
 }
 
-function 请求(token: string | null, body: unknown, url = "https://app.example.com/api/gateway/v1/chat/completions") {
-  return new Request(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      "x-forwarded-for": "203.0.113.7",
-    },
-    body: JSON.stringify(body),
-  });
-}
-
-const 一次问话 = { model: "deepseek-chat", messages: [{ role: "user", content: "你好" }] };
-/** 不带编号时网关按前两条消息认问题（第四轮兼容 B1）：要算成几个问题，就得问几句不同的话 */
-const 第几句 = (i: number) => ({ model: "deepseek-chat", messages: [{ role: "user", content: `你好 ${i}` }] });
 
 describe("令牌", () => {
 
