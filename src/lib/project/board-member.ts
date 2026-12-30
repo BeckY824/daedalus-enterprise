@@ -4,6 +4,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
 import { 组织范围of } from "@/lib/enterprise/visibility";
 import { 兼看全部 } from "@/lib/enterprise/permissions";
+import { 读看谁, 算看谁, 业务线参数, type 看谁参数, type 看谁选了, type 线键 } from "./board-pick";
 
 /**
  * 企业版复盘页（任务 / 卡点 / 沟通 / 数据四个页签）、首页指标卡按人看（P15，10-29 定稿；11-01 改成和项目列表同一条范围）。
@@ -14,7 +15,7 @@ import { 兼看全部 } from "@/lib/enterprise/permissions";
  *   - 没设业务角色：谁都不数（不兜底）
  * 项目列表里另外两种「看得到」不算进复盘：公海里的项目（为了能领）、组员 / 市场只读看到的同事项目。
  * 复盘只按负责人数，取数那层按 ownerId in 谁 筛（公海里的各页签另外排除）。
- * 选的人不在能选的里面（改了地址栏、人调走了）就当没选，看他能看的全部。
+ * 可多选（T-1765，board-pick.ts）：成员、团队、业务线合成一串负责人；看不到的剔掉，剔光就看他能看的全部。
  */
 
 const 无人 = "__无";
@@ -45,22 +46,37 @@ export type 看板的人 = {
   谁?: readonly string[];
   /** 下拉里的人（同名带邮箱）；null = 不给选（业务员、能选的只有自己、不是企业版） */
   选项: { value: string; label: string }[] | null;
+  /** 多选（T-1765）：作数的那几样；没选（= 全部）或不给选的人没有这一项 */
+  选?: 看谁选了;
+  /** 下拉里的团队（value = 上级 id）和业务线（value = 地址栏 line= 的词）；和 选项 一起给 */
+  团队?: { value: string; label: string }[];
+  业务线?: { value: 线键; label: string }[];
   /** 看得到所有人的（总管理、管理员，看板范围of 的 全看）：数据页的「导入批次」下拉只给他们（11-19） */
   全看?: boolean;
 };
 
 /** 复盘页、首页卡这一次按谁算。管理层默认看全部（10-29 定稿） */
-export async function 看板的人(user: { id: string; role: string }, 要看?: string | null): Promise<看板的人> {
+export async function 看板的人(user: { id: string; role: string }, 要看?: string | 看谁参数 | null): Promise<看板的人> {
   if (!有规矩("权限")) return { 选项: null };
-  const { 管理层, 全看, 可选 } = 看板范围of(await 读组织(), user.role, user.id);
+  const org = await 读组织();
+  const { 管理层, 全看, 可选 } = 看板范围of(org, user.role, user.id);
   if (!可选.length) return { 谁: [], 选项: null };
   if (!管理层) return { 只看: user.id, 谁: [user.id], 选项: null };
-  const 只看 = 要看 && 可选.includes(要看) ? 要看 : undefined;
-  const 谁 = 只看 ? [只看] : 全看 ? undefined : 可选;
-  if (可选.length <= 1) return { 只看, 谁, 选项: null, 全看 };
+  // 业务线按账号现查：停用同事也有线，组织表里只有在职的
+  const 线行 = await prisma.entMember.findMany({ where: { line: { in: Object.values(业务线参数) } }, select: { userId: true, line: true } });
+  const 线的人 = Object.fromEntries(Object.entries(业务线参数).map(([k, 名]) => [k, 线行.filter((m) => m.line === 名).map((m) => m.userId)])) as Record<线键, string[]>;
+  const { 选, 合, 队长们 } = 算看谁(org, { 全看, 可选 }, 读看谁((typeof 要看 === "string" ? { ownerId: 要看 } : 要看) ?? {}), 线的人);
+  const 只看 = 合.length === 1 ? 合[0] : undefined;
+  const 谁 = 合.length ? 合 : 全看 ? undefined : 可选;
+  const 带选 = 合.length ? { 选 } : {};
+  if (可选.length <= 1) return { 只看, 谁, 选项: null, 全看, ...带选 };
   // 停用的人（留在停用前上级的链里，算在「全部」里数）不进下拉（审核 11-18 统计 P2-6）
   const users = await prisma.user.findMany({ where: { id: { in: 可选 }, active: true }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } });
   // 自己排第一个，管理层最常看的是自己和全部
   users.sort((a, b) => Number(b.id === user.id) - Number(a.id === user.id));
-  return { 只看, 谁, 选项: 成员选项(users), 全看 };
+  const 选项 = 成员选项(users);
+  const 团队 = 选项.filter((o) => 队长们.includes(o.value)).map((o) => ({ value: o.value, label: `${o.label}的团队` }));
+  const 在圈 = new Set(可选);
+  const 业务线 = (Object.keys(业务线参数) as 线键[]).filter((k) => 线的人[k].some((id) => 全看 || 在圈.has(id))).map((k) => ({ value: k, label: 业务线参数[k] }));
+  return { 只看, 谁, 选项, 全看, 团队, 业务线, ...带选 };
 }

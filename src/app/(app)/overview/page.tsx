@@ -50,7 +50,7 @@ import { 名字打码页 } from "@/lib/enterprise/name-mask";
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ view?: string; from?: string; to?: string; currency?: string; ownerId?: string; tab?: string; f?: string; kind?: string; t?: string; tf?: string; tt?: string; p?: string; lay?: string; m?: string; bm?: string; bo?: string; br?: string; bt?: string; bi?: string; bp?: string; tv?: string; tw?: string; ts?: string; ew?: string; eg?: string; eo?: string; ek?: string; es?: string; batch?: string }>;
+type SP = Promise<{ view?: string; from?: string; to?: string; currency?: string; ownerId?: string; tab?: string; f?: string; kind?: string; t?: string; tf?: string; tt?: string; p?: string; lay?: string; m?: string; bm?: string; bo?: string; br?: string; bt?: string; bi?: string; bp?: string; tv?: string; team?: string; line?: string; tw?: string; ts?: string; ew?: string; eg?: string; eo?: string; ek?: string; es?: string; batch?: string }>;
 
 /**
  * 「数据」——看数的唯一入口。
@@ -100,7 +100,7 @@ async function DataPage({ searchParams }: { searchParams: SP }) {
  */
 async function 项目数据({ view, user, sp }: { view: 视图; user: { id: string; role: string }; sp: Awaited<SP> }) {
   // 起算日：设了数据核算起始时间，名单 / 卡片页签顶上加一行小字（没设 = null，不渲染）；和看谁的互不依赖，一起查
-  const [人, 起算日] = await Promise.all([看板的人(user, sp.ownerId), 读统计起算日()]);
+  const [人, 起算日] = await Promise.all([看板的人(user, sp), 读统计起算日()]);
   const 只看 = 人.只看;
   const 范围 = 只看 ?? 人.谁;
   // 我 = 「我的 / 团队」快捷分段用（只是下拉的快捷键，范围还是 看板的人 定）
@@ -114,7 +114,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     return (
       <DataShell view={view} 项目 选人={选人} 页签="todo">
         <起算小字 日={起算日} 去="计划页" />
-        <OverdueFollowList 行们={行们} 项目去={去} 返回={`/overview?tab=todo${sp.ownerId ? `&ownerId=${encodeURIComponent(sp.ownerId)}` : ""}${sp.batch ? `&batch=${encodeURIComponent(sp.batch)}` : ""}`} />
+        <OverdueFollowList 行们={行们} 项目去={去} 返回={`/overview?tab=todo${sp.ownerId ? `&ownerId=${encodeURIComponent(sp.ownerId)}` : ""}${sp.team ? `&team=${encodeURIComponent(sp.team)}` : ""}${sp.line ? `&line=${encodeURIComponent(sp.line)}` : ""}${sp.batch ? `&batch=${encodeURIComponent(sp.batch)}` : ""}`} />
       </DataShell>
     );
   }
@@ -138,8 +138,8 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     return (
       <DataShell view={view} 项目 选人={选人} 页签="todo">
         <起算小字 日={起算日} 去="计划页" />
-        <BoardTodos 数={d} 看板={板} 布局={布局} 回收={回公海.提醒} 回收项目={回公海.预警} 卡={卡} 只看自己={只看 === user.id} 看全员={只看 !== user.id} 范围词={只看 === user.id ? "我的" : 只看 ? "所选成员" : "团队"} 只读={只读} 我id={user.id} 我是系统管理员={管理员} 改不了的客户={够不着.改不了} 我负责项目的客户={够不着.我负责项目的客户} />
-        <BoardProjectNext 行={项目逾期.行} 总数={项目逾期.总数} 范围词={只看 === user.id ? "我的" : 只看 ? "所选成员" : "团队"} 只有我={只看 === user.id} />
+        <BoardTodos 数={d} 看板={板} 布局={布局} 回收={回公海.提醒} 回收项目={回公海.预警} 卡={卡} 只看自己={只看 === user.id} 看全员={只看 !== user.id} 范围词={只看 === user.id ? "我的" : 人.选 ? "所选成员" : "团队"} 只读={只读} 我id={user.id} 我是系统管理员={管理员} 改不了的客户={够不着.改不了} 我负责项目的客户={够不着.我负责项目的客户} />
+        <BoardProjectNext 行={项目逾期.行} 总数={项目逾期.总数} 范围词={只看 === user.id ? "我的" : 人.选 ? "所选成员" : "团队"} 只有我={只看 === user.id} />
       </DataShell>
     );
   }

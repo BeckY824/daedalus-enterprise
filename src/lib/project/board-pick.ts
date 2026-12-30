@@ -1,0 +1,38 @@
+/**
+ * 复盘页「看谁」多选（T-1765）：成员、团队、业务线都换算成「哪些人」，再走原来按负责人筛的那条路。
+ * 地址栏只放 id，逗号分开：ownerId= 成员（老链接单个照用）｜team= 团队的上级｜line= 业务线（dom 内贸 / intl 外贸）。
+ * 业务线 = 同事自己所在的业务线（EntMember.line），不是项目标签；团队 = 这位上级 + 实线下属整条链。多样 = 并集。
+ */
+import { 实线下属, type 组织 } from "@/lib/enterprise/org-core";
+
+export const 业务线参数 = { dom: "内贸", intl: "外贸" } as const;
+export type 线键 = keyof typeof 业务线参数;
+export type 看谁参数 = { ownerId?: string; team?: string; line?: string };
+export type 看谁选了 = { 人: string[]; 队: string[]; 线: 线键[] };
+
+const 拆 = (s: unknown) => (typeof s === "string" ? [...new Set(s.split(",").filter(Boolean))] : []);
+
+export function 读看谁(sp: 看谁参数): 看谁选了 {
+  return { 人: 拆(sp.ownerId), 队: 拆(sp.team), 线: 拆(sp.line).filter((x): x is 线键 => Object.hasOwn(业务线参数, x)) };
+}
+
+/**
+ * 纯函数。全看 = 看得到所有人（含停用）；否则只认 可选。线的人 = 各业务线上的账号 id（含停用的）。
+ * 返回：选了里面还作数的（看不到的剔掉）、合起来是哪些人（空 = 当「全部」）、团队下拉里能出现的上级。
+ */
+export function 算看谁(org: 组织, { 全看, 可选 }: { 全看: boolean; 可选: readonly string[] }, 选: 看谁选了, 线的人: Partial<Record<线键, readonly string[]>>) {
+  const 圈 = new Set(可选);
+  const 可见 = (id: string) => 全看 || 圈.has(id);
+  const 队长们 = 可选.filter((id) => org.成员.has(id) && [...实线下属(org, id)].some((x) => 圈.has(x)));
+  const 队里 = (长: string) => {
+    const 们 = new Set([长, ...实线下属(org, 长)]);
+    // 停用的人留在他停用前上级的链里，同「全部」的算法
+    for (const [离职, 上] of org.离职上级 ?? []) if (们.has(上)) 们.add(离职);
+    return [...们].filter(可见);
+  };
+  const 人 = 选.人.filter((id) => 圈.has(id));
+  const 队 = 选.队.filter((id) => 队长们.includes(id));
+  const 线 = 选.线.filter((k) => (线的人[k] ?? []).some(可见));
+  const 合 = [...new Set([...人, ...队.flatMap(队里), ...线.flatMap((k) => (线的人[k] ?? []).filter(可见))])];
+  return { 选: { 人, 队, 线 }, 合, 队长们 };
+}
