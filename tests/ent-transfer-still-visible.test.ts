@@ -1,0 +1,55 @@
+/** 转一位客户后回话带「还看得到」（T-1757）：客户页据此决定留在原页还是回原列表 */
+import { afterAll, beforeEach, expect, it, vi } from "vitest";
+
+const 当前 = vi.hoisted(() => ({ 我: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 当前.我, getCurrentUser: async () => 当前.我 }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+
+const 造人 = async (id: string, bizRole: string, 额外: Record<string, unknown> = {}) => {
+  await prisma.user.create({ data: { id, email: `${id}@x`, name: id, title: "", role: "SALES", password: "x" } });
+  await prisma.entMember.create({ data: { userId: id, bizRole, line: "内贸", ...额外 } });
+};
+const 以 = <T,>(id: string, fn: () => Promise<T>): Promise<T> => { 当前.我 = { ...当前.我, id, name: id }; return 以谁的身份(id, fn); };
+
+beforeEach(async () => {
+  await resetDb();
+  invalidateSettingsCache();
+  忘掉企业版范围();
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  await setSetting(规则.按组织看客户.key, true);
+  invalidateSettingsCache();
+  await 造人("sv-mgr", "sales_mgr");
+  await 造人("sv-a", "sales", { managerId: "sv-mgr" });
+  await 造人("sv-b", "sales", { managerId: "sv-mgr" });
+  await 造人("sv-out", "sales");
+  await prisma.customer.create({ data: { id: "sv-c", name: "测试客户甲", phone: "", salesOwnerId: "sv-a", bizLine: "内贸" } });
+});
+afterAll(() => vi.unstubAllEnvs());
+
+const 转 = (to: string) => 以("sv-mgr", () => assignSalesOwner(["sv-c"], to, "测试转让原因记录", undefined, { 说明: "客户要求换人跟进对接" }));
+
+it("主管转给另一位下属：还看得到", async () => {
+  expect(await 转("sv-b")).toMatchObject({ ok: true, updated: 1, 还看得到: true });
+});
+it("主管转出自己团队：看不到；撤销后又看得到", async () => {
+  const res = await 转("sv-out");
+  expect(res).toMatchObject({ ok: true, updated: 1, 还看得到: false });
+  if (!res.ok) return;
+  expect(await 以("sv-mgr", () => prisma.customer.count({ where: { id: "sv-c" } }))).toBe(0);
+  expect(await 以("sv-mgr", () => 撤销改负责人(res.原值 ?? [], "sv-out", res.带过来))).toMatchObject({ ok: true, updated: 1 });
+  expect(await 以("sv-mgr", () => prisma.customer.count({ where: { id: "sv-c" } }))).toBe(1);
+});
+it("销售转自己的客户 = 申请移交，负责人没换：不带「看不到」，留在原页", async () => {
+  const res = await 以("sv-a", () => assignSalesOwner(["sv-c"], "sv-b", "测试转让原因记录"));
+  expect(res).toMatchObject({ ok: true });
+  expect(res).not.toHaveProperty("还看得到", false);
+});
