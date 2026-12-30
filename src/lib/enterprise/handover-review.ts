@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { 分片 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 待审核, 读ids } from "./handover-db";
-import { 交接客户名 } from "./handover-names"; import { 待我接手链接 } from "./handover-link";
+import { 交接客户名 } from "./handover-names"; import { 待我审核链接 } from "./handover-link";
 import { notify } from "./notify";
 import { 读组织于 } from "./org";
 import { 直属上级of, type 组织 } from "./org-core";
@@ -52,7 +52,7 @@ export async function 审核通知(me: { id: string; name: string }, handoverId:
     for (const 段 of 分片(谁)) await prisma.entNotice.updateMany({ where: { dedupeKey: `handover:${h.id}:审核`, userId: { in: 段 } }, data: { title, readAt: null } });
     await notify(谁, {
       kind: "交接", title,
-      body: "审核通过后对方才能确认接手；驳回后客户仍在原负责人名下。", link: 待我接手链接, key: `handover:${h.id}:审核`,
+      body: "审核通过后对方才能确认接手；驳回后客户仍在原负责人名下。", link: 待我审核链接, key: `handover:${h.id}:审核`,
     });
   } catch (e) {
     console.warn("[通知] 审核通知没发成：", e);

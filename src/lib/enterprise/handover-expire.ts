@@ -26,7 +26,7 @@ import { 待审核, 已作废, 在路上条件, 读ids } from "./handover-db";
 
 import { 移交作废天数 } from "./handover-expire-days";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
-import { 待我接手链接 } from "./handover-link";
+import { 待我接手链接, 待我审核链接 } from "./handover-link";
 
 export { 移交作废天数, 移交作废说法 } from "./handover-expire-days";
 const 一天毫秒 = 24 * 60 * 60_000;
@@ -114,7 +114,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
               kind: "交接",
               title: 给发起人 ? `你申请移交给 ${接手人?.name ?? ""} 的${几位}还没审核，${何时}` : `${发起人?.name ?? ""} 申请移交给 ${接手人?.name ?? ""} 的${几位}等你审核，${何时}`,
               body: 给发起人 ? "到时还没审核，申请自动作废，客户仍在你名下；也可以现在撤回。" : "请审核通过或驳回；到时还没处理，申请自动作废，客户留在原负责人名下。",
-              link: "/customers",
+              link: 给发起人 ? "/customers" : 待我审核链接,
               key: 预告键,
             }, 1, false);
             continue;

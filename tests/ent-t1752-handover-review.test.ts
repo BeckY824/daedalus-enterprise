@@ -74,7 +74,7 @@ const 没写 = async () => {
 it("审核通过：变待确认，记审核人和时间，通知接手人，客户不动", async () => {
   await 单();
   await 审核通知({ id: "n1", name: "n1" }, "h");
-  expect((await prisma.entNotice.findFirstOrThrow({ where: { userId: "mgr" } })).link).toBe("/customers?handover=1");
+  expect((await prisma.entNotice.findFirstOrThrow({ where: { userId: "mgr" } })).link).toBe("/customers?handover=review");
   expect(await 过("mgr")).toMatchObject({ ok: true });
   expect(await 看()).toMatchObject({ status: "待确认", reviewerId: "mgr", reviewedAt: 此刻 });
   expect(await 归()).toBe("n1");

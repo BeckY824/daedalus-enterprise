@@ -1474,7 +1474,7 @@ export default 看别人时收(function CustomersView({
           // 企业版「交接中」（D10）：一位都没发起 = 没成，原因写在框里
           if (res.交接中 === 0) {
             router.refresh();
-            const 已在 = (res.交接已在路上 ? `${res.交接已在路上} 名已在移交中（等对方确认）` : "") + (res.没转 ? `；${res.没转} 名刚被别人改了负责人` : "") + (res.missing ? `；${res.missing} 名已不存在` : "");
+            const 已在 = (res.交接已在路上 ? `${res.交接已在路上} 名已在移交中` : "") + (res.没转 ? `；${res.没转} 名刚被别人改了负责人` : "") + (res.missing ? `；${res.missing} 名已不存在` : "");
             return { ok: false, error: `没有发起新的交接${已在 ? `：${已在}` : "：选中的都已归 " + 名}` };
           }
           转让框.清空();
