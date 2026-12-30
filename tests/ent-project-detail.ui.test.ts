@@ -5678,6 +5678,7 @@ it("T-1757 删除项目：回项目列表，记号在", async () => {
     await expect.poll(() => 走了没(page)).toEqual({ 去: "/projects", 记号: true });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
 
 /* T-1758：判定弹窗里点缺项，弹窗关完才去填；这一次不把焦点还给「打开线索验证」，平常关掉照旧还 */
 describe("判定弹窗里点缺项去填（T-1758）", () => {
