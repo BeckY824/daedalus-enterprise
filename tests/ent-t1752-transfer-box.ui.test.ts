@@ -148,7 +148,7 @@ for (const [框, 进] of [["单个框", 开], ["批量框", 批开]] as const) {
       await expect.poll(() => 勾(p).innerText()).toBe("我留在项目组");
       const 文 = await p.getByRole("dialog").last().innerText();
       expect(文).toContain("接手人确认后生效");
-      expect(文.includes("先由直属上级审核")).toBe(审);
+      expect(文.includes("先审核，再由接手人确认")).toBe(审);
       await 勾(p).click();
       expect(await 勾(p).getAttribute("aria-checked")).toBe("true");
       const b = (await 勾(p).boundingBox())!;

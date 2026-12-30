@@ -35,10 +35,8 @@ export type 卡点线索 = {
   原因: string[];
   资源: string;
   可记: 可记项[];
-  /** 原话所在的项目名；我看不到、没挂项目时不给 */
-  出处项目?: string;
   /** 可记为空时说是哪一种。看不到的项目一律归「无可记」，不提存在；停用 = 我这个身份记不了卡点 */
-  不能记?: "没项目" | "无可记" | "不归我" | "公海" | "已结束" | "没沟通" | "停用";
+  不能记?: "没项目" | "无可记" | "不归我" | "公海" | "没沟通" | "停用";
 };
 type 回执 = { ok: true; 们: 卡点线索[] } | { ok: false; error: string };
 
@@ -87,7 +85,7 @@ reasons 只能从这些里选：${启用原因.join("、")}`;
       if (!Array.isArray(raw?.stuck)) throw new Error("AI 这次没回出卡点，请重试");
       const 文 = (v: unknown) => (typeof v === "string" ? v.trim() : "");
       const 去空白 = (s: string) => s.replace(/\s+/g, "");
-      const 对上的: { 线索: Omit<卡点线索, "可记" | "不能记" | "出处项目">; 出处: string }[] = [];
+      const 对上的: { 线索: Omit<卡点线索, "可记" | "不能记">; 出处: string }[] = [];
       for (const x of raw.stuck as Record<string, unknown>[]) {
         const 原话 = 文(x?.quote);
         const f = followUps[Number(x?.record) - 1];
@@ -117,7 +115,7 @@ reasons 只能从这些里选：${启用原因.join("、")}`;
       // 能记到哪个项目：同发布卡点的判断；出处沟通在这个项目上就用它，否则用该项目最近一条可见沟通
       const 能写 = await 能写卡点(user.id);
       const 判 = 能写 ? await 发卡点判断({ id: user.id, role: user.role }) : null;
-      const 见 = await prisma.project.findMany({ where: 材料.口.项目({ customerId }), select: { id: true, name: true, ownerId: true, pooledAt: true, result: true } });
+      const 见 = await prisma.project.findMany({ where: 材料.口.项目({ customerId }), select: { id: true, name: true, ownerId: true, pooledAt: true } });
       const 项目们 = 判 ? 见.filter(判) : [];
       const 找沟通 = (projectId: string, id?: string) =>
         prisma.followUp.findFirst({
@@ -129,15 +127,12 @@ reasons 只能从这些里选：${启用原因.join("、")}`;
       const 为何不能: () => Promise<NonNullable<卡点线索["不能记"]>> = async () => {
         if (项目们.length) return "没沟通";
         if (!能写) return "停用";
-        if (见.some((p) => !p.pooledAt && !p.result)) return "不归我";
-        if (见.some((p) => p.pooledAt)) return "公海";
-        if (见.length) return "已结束";
+        if (见.some((p) => !p.pooledAt)) return "不归我"; // 归我的（结没结束都能记）已经在 项目们 里了
+        if (见.length) return "公海";
         return (await 看全部(() => prisma.project.count({ where: { customerId } }))) ? "无可记" : "没项目";
       };
       const 们: 卡点线索[] = [];
       for (const { 线索, 出处 } of 对上的) {
-        const 挂 = await prisma.followUpProject.findUnique({ where: { followUpId: 出处 }, select: { projectId: true } });
-        const 出处项目 = 见.find((p) => p.id === 挂?.projectId)?.name;
         const 可记: 可记项[] = [];
         for (const p of 项目们) {
           const f = (await 找沟通(p.id, 出处)) ?? 最近.get(p.id);
@@ -146,7 +141,7 @@ reasons 只能从这些里选：${启用原因.join("、")}`;
           const 文字 = followUps.find((x) => x.id === f.id)?.content || "这个项目最近一条沟通";
           可记.push({ 项目id: p.id, 项目名: p.name, 沟通id: f.id, 沟通: { id: f.id, occurredAt: f.occurredAt.toISOString(), content: 文字 }, 别处: f.id !== 出处 });
         }
-        们.push({ ...线索, ...(出处项目 ? { 出处项目 } : {}), 可记, ...(可记.length ? {} : { 不能记: await 为何不能() }) });
+        们.push({ ...线索, 可记, ...(可记.length ? {} : { 不能记: await 为何不能() }) });
       }
       stepDone(emit, "think", "找卡点");
       await recordAiUse(user, "brief", `AI 找卡点（${b.customer}「${全称或显名(customer)}」）`, customerId);

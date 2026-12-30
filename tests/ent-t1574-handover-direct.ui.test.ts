@@ -94,7 +94,13 @@ it("从「等你审核」的消息进来（handover=review）：有等我审核�
   const b = await 开("/customers?handover=review", [行("h1")], "已撤回");
   await b.page.getByTestId("cu-handover-gone").waitFor();
   expect(await b.page.getByTestId("cu-handover-gone").innerText()).toContain("现在没有等你审核的移交");
+  // 地址参数去掉以后这句还在（手上另有一笔等我确认的也不顶掉它），点了才收
+  await expect.poll(() => new URL(b.page.url()).search).toBe("");
+  await b.page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+  expect(await b.page.getByTestId("cu-handover-gone").innerText()).toContain("现在没有等你审核的移交");
   expect(await 钮(b.page).count()).toBe(0);
+  await b.page.getByRole("button", { name: "知道了" }).click();
+  await expect.poll(() => b.page.getByTestId("cu-handover-gone").count()).toBe(0);
   await b.page.close();
   // 反过来：手上有等我审核的，点的是作废了的「等你确认」
   const c = await 开("/customers?handover=1", [], "已撤回", [审行]);

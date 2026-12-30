@@ -19,8 +19,8 @@ export default function HandoverPendingLazy(p: Omit<ComponentProps<typeof Handov
   const 审 = 值 === "review", 直达 = 审 || 值 === "1"; // review = 从「等你审核」的消息来（T-1752）
   // 带参数进来、一笔等我的都没有：记下来说一句为什么（T-1720）。参数马上会被去掉，所以要记在状态里；不带参数不载这块、不查库
   const [落空, set落空] = useState<"没有" | "要说" | "知道了">("没有");
-  const 有等我的 = 审 ? !!p.审核?.等我审核.length : p.等我确认.length > 0;
-  const [说审, set说审] = useState(false); // 参数用过就去掉，是哪一种要记下来
+  const [说审, set说审] = useState(false); // 参数用过就去掉，是哪一种要记下来；去掉之后照记下的那种算，不然那句会被另一种「等我的」顶掉
+  const 有等我的 = (直达 ? 审 : 说审) ? !!p.审核?.等我审核.length : p.等我确认.length > 0;
   const 要说 = 直达 && !有等我的;
   // 同一页里再点一次消息（参数重新出现）照样再说
   if (要说 && (落空 === "没有" || 说审 !== 审)) { set落空("要说"); set说审(审); }

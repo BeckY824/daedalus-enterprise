@@ -25,9 +25,8 @@ const 不能记话: Record<NonNullable<卡点线索["不能记"]>, string> = {
   无可记: "没有你能记的项目",
   不归我: "项目不归你跟，只有项目负责人或系统管理员能记卡点",
   公海: "项目在公海里，先领取再记卡点",
-  已结束: "项目已经结束，记不了卡点",
   没沟通: "项目里还没有沟通，先记一条",
-  停用: "",
+  停用: "你的角色现在不能记卡点",
 };
 const 别处话 = "原话来自别的沟通，会挂在该项目最近一条";
 type 可记 = 卡点线索["可记"][number];
@@ -104,9 +103,9 @@ export default function StuckSection({ customerId, 叫, fingerprint, 能记 }: {
             <div>{x.日期}「{x.原话}」</div>
             {能记 && (
               x.不能记 ? (
-                不能记话[x.不能记] && <div>{不能记话[x.不能记]}</div>
+                <div>{不能记话[x.不能记]}</div>
               ) : !单 ? (
-                <Dropdown trigger={["click"]} menu={{ items: x.可记.map((p) => ({ key: p.项目id, label: p.项目名 === x.出处项目 ? `${p.项目名}（原话在这）` : p.项目名 })), onClick: ({ key: id }) => void 记(x, x.可记.find((p) => p.项目id === id)!, 钮) }}>
+                <Dropdown trigger={["click"]} menu={{ items: x.可记.map((p) => ({ key: p.项目id, label: !p.别处 ? `${p.项目名}（原话在这）` : p.项目名 })), onClick: ({ key: id }) => void 记(x, x.可记.find((p) => p.项目id === id)!, 钮) }}>
                   <Button size="small" type="link" loading={取中 === 钮}>记到项目</Button>
                 </Dropdown>
               ) : (

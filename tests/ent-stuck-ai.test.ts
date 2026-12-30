@@ -117,7 +117,6 @@ describe("找卡点", () => {
     const 期 = [{ 项目id: 项目甲, 项目名: "编造项目甲", 沟通id: 甲沟通 }, { 项目id: 项目乙, 项目名: "编造项目乙", 沟通id: 乙沟通 }].sort((a, b) => a.项目名.localeCompare(b.项目名));
     expect(排(0)).toMatchObject(期);
     expect(排(1)).toMatchObject(期);
-    expect(们[0].出处项目).toBe("编造项目甲");
     expect(排(0).map((x) => x.别处)).toEqual(期.map((x) => x.项目id !== 项目甲));
   });
 
