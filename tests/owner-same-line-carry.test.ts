@@ -68,7 +68,7 @@ describe("转让带走：别线项目留下", () => {
     expect((r as { 带走?: { 留别线?: number } }).带走?.留别线 ?? 0).toBe(0);
   });
 
-  it("1212A-70c 转让框预览（还没接确认，别线仍单独数）；带确认真转时别线的也走", async () => {
+  it("1212A-70c 转让框预览：不带确认时别线单独数；带确认时和真转逐个对上", async () => {
     const c = await prisma.customer.create({ data: { name: "客户预览", phone: "", salesOwnerId: 内甲.id, bizLine: "内贸" } });
     const 一 = await prisma.project.create({ data: { name: "预览内一", customerId: c.id, ownerId: 内甲.id, creatorId: 内甲.id, bizLine: "内贸", phase: "商机", node: "痛点挖掘" } });
     const 二 = await prisma.project.create({ data: { name: "预览内二", customerId: c.id, ownerId: 内甲.id, creatorId: 内甲.id, bizLine: "内贸", phase: "商机", node: "痛点挖掘" } });
@@ -77,11 +77,15 @@ describe("转让带走：别线项目留下", () => {
     expect(预.项目数).toBe(2);
     expect(预.留别线).toBe(1);
     expect(预.项目.map((x) => x.name).sort()).toEqual(["预览内一", "预览内二"]);
+    const 认后 = await 以(管, () => 转走项目预览of([c.id], 内乙.id, true, { 确认: true }));
+    expect(认后.留别线).toBeUndefined();
     const r = await 以(管, () => assignSalesOwner([c.id], 内乙.id, null, undefined, { 说明: "摘要", 确认: [认("客户", c.id, "内贸"), 认("项目", 一.id, "内贸"), 认("项目", 二.id, "内贸"), 认("项目", 外.id, "外贸")] }));
     expect(r.ok).toBe(true);
-    // T-1752：预览是转让框接确认之前的数；框接上后这里要改回「逐个对上」
     const 实 = (r as { 带走?: { 项目?: number; 留别线?: number } }).带走;
-    expect(实?.项目).toBe(3);
+    expect(认后.项目数).toBe(3);
+    expect(实?.项目).toBe(认后.项目数);
+    const 归 = await prisma.project.findMany({ where: { customerId: c.id, ownerId: 内乙.id }, select: { name: true } });
+    expect(认后.项目.map((x) => x.name).sort()).toEqual(归.map((x) => x.name).sort());
     expect(实?.留别线 ?? 0).toBe(0);
   });
 

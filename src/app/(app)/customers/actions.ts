@@ -50,7 +50,7 @@ import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
 import { 接收方式of } from "@/lib/enterprise/receive-self";
 import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 客户跨线问题, 改成别线问题 } from "@/lib/enterprise/owner-same-line";
-import { 转客户跨线, 换人要确认, 撤回要拒, 请走转让话 } from "@/lib/enterprise/cross-line-transfer";
+import { 预览认下的项目, 转客户跨线, 换人要确认, 撤回要拒, 请走转让话 } from "@/lib/enterprise/cross-line-transfer";
 import { 写确认线, 线已变, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 会分出去, 换成本人话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
@@ -1432,7 +1432,7 @@ export type BulkResult =
  * 转之前先列出会一起转走的项目（企业版 D-36）：批量分配、改负责人、公海领取 / 分配之前界面先问这一下，
  * 有项目才弹确认框。只读，不改任何东西。不是企业版一律回 0 个 = 不弹，和原来一样直接转
  */
-export async function 转走项目预览of(ids: string[], 新负责人?: string, 转让框 = false): Promise<转走项目预览> {
+export async function 转走项目预览of(ids: string[], 新负责人?: string, 转让框 = false, 换线?: { 确认?: boolean; 随转?: string[] }): Promise<转走项目预览> {
   const me = await requireUser();
   if (!有规矩("客户")) return { 项目数: 0, 项目: [] };
   // 不传 = 转给自己（公海领取）；空串 = 还没挑人（客户转让框的自动分配）
@@ -1444,7 +1444,12 @@ export async function 转走项目预览of(ids: string[], 新负责人?: string,
   // 转让框（12-22 起）：同事在推的项目不再随客户默认转，数的时候不算，改由框里逐项选（上级）或一律不带（负责人本人）
   // 混批边角（不改逻辑）：上级一次转多位、里面一部分是市场成员的客户时，这里按「不全带」数（只要有一位不是市场转销售就不算同事在推的），
   // 批量提示写「同事在推的项目都保留原负责人」；可那几位市场的客户转过去会全带（市场转一位，market-transfer），所以提示和实际有出入，只在这种混批出现
-  const [预览, 走法] = await Promise.all([数转走的项目(们, 新, [], !转让框 || (!!新 && (await 都是市场转销售(们, 新)))), 新 ? 转让走交接(me, 新, 们) : null]);
+  // T-1752：已确认换线的按真转的规则数。入参只认布尔和名单，业务线服务端自己算；客户只取自己看得到、这次真换人的
+  const 线org = 换线?.确认 === true && 新 ? await 权限组织() : null;
+  const 认了 = 线org
+    ? await 预览认下的项目(prisma, 线org, me.id, 新, await 分段查(们, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, pool: null, salesOwnerId: { not: 新 } }, select: { id: true, salesOwnerId: true } })), Array.isArray(换线?.随转) ? 换线.随转.filter((x): x is string => typeof x === "string") : [])
+    : [];
+  const [预览, 走法] = await Promise.all([数转走的项目(们, 新, [], !转让框 || (!!新 && (await 都是市场转销售(们, 新))), undefined, 认了), 新 ? 转让走交接(me, 新, 们) : null]);
   // T-1102：重复咨询次数给转让框作参考，不用直接转也带；只给这次转得了的人（同一个 转让挡）
   const 参考 = 转让框 && 们.length === 1 && !(await 转让挡(me, 们, 新 || undefined)) ? (await 取转让留痕(们, "")).get(们[0]) : undefined;
   const 基 = { ...预览, 要确认: 走法 === "申请", ...(参考 ? { 重复咨询: 参考.重复咨询 ?? undefined } : {}) }, 打 = <T,>(x: T) => 按客户打过码(x, 们.length === 1 ? 们[0] : ""); // 打：多位一起转时行里认不出是哪位，从严（T-1099）

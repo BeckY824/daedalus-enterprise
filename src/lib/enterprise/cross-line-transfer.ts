@@ -118,6 +118,20 @@ export async function 判转客户(
 }
 
 /**
+ * 转走项目预览带「已确认换线」时，真转会认下哪些项目（别线的也跟着走）：和 转客户跨线 同一套范围和判断，线全由服务端算。
+ * 不需确认、真转会拒、市场整批 = 空（照旧规则）
+ */
+export async function 预览认下的项目(
+  db: Prisma.TransactionClient, org: 组织, 我: string, 接手人: string, 换: readonly 换人[], 随转: readonly string[],
+): Promise<string[]> {
+  if (!换.length) return [];
+  const 位们 = await 算跨线(接手人, await 转客户范围(db, 换, 接手人, 随转), db, org);
+  const 判 = await 判转客户(db, org, 我, 接手人, 换, 位们);
+  if (判.拒 !== undefined || 判.市场整批) return [];
+  return 位们.filter((x) => x.需确认).flatMap((x) => x.对象).filter((x) => x.种 === "项目").map((x) => x.id);
+}
+
+/**
  * 放行 = { 线: 要写的确认线 }（不需确认 = 空）；拒 = { 拒 }，一行都别写。换 只给这次真换负责人的客户（已归接手人的先滤掉，连点两次不报错）
  */
 export async function 转客户跨线(
