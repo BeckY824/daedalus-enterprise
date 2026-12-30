@@ -295,6 +295,9 @@ b, strong { font-weight: var(--fw-strong); }
   :root:root:root:root:root .ant-modal-container .cr-foot { position: absolute; inset-inline: 0; bottom: 0; height: var(--cr-foot-h); margin: 0; white-space: nowrap; }
   @media (max-width: 767px), (pointer: coarse) {
     :root:root:root:root:root .ant-modal-container:has(.cr-foot) { --cr-foot-h: calc(2 * var(--s3) + var(--hit-touch) + 1px + env(safe-area-inset-bottom, 0px)); }
+    /* T-1762：苹果手机把滚动框里绝对定位的底栏整块裁掉（按钮看不见、点不到）。手机上不画滚动条，没有槽要让，粘在滚动框底边就行 */
+    :root:root:root:root:root .ant-modal-container:has(.cr-foot) .ant-modal-body { margin-bottom: 0; }
+    :root:root:root:root:root .ant-modal-container .cr-foot { position: sticky; inset-inline: auto; margin-inline: calc(-1 * var(--s5)); }
   }
   :root:root:root:root:root :is(.m-nav .ant-drawer-body, .pd-fill-pop-body,
     .bt-checks, .slib-body-full, .set-savebar-fail, .sum-src-text, .rtalk-tip, .chan-dash-pool-list,

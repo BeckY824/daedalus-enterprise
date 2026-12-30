@@ -83,6 +83,20 @@ it("手机：没点保存就写「还差 N 项」，点了跳到第一处缺的�
   } finally { await page.close(); }
 });
 
+it("手机：底栏粘在滚动框底边、不用绝对定位（苹果手机会把它整块裁掉，按钮看不见，T-1762）；滚到哪都在弹窗里、点得到", async () => {
+  const page = await 开(390, { __开关: "锁开" });
+  try {
+    await page.getByRole("dialog").locator(".cr-miss").waitFor();
+    const 量 = (到底: boolean) => page.evaluate((底) => {
+      const 体 = document.querySelector<HTMLElement>(".ant-modal-body")!, 栏 = document.querySelector<HTMLElement>(".cr-foot")!, 框 = document.querySelector(".ant-modal-container")!.getBoundingClientRect();
+      体.scrollTop = 底 ? 体.scrollHeight : 0;
+      const 钮 = [...栏.querySelectorAll("button")].pop()!, r = 钮.getBoundingClientRect(), b = 栏.getBoundingClientRect();
+      return { 定位: getComputedStyle(栏).position, 贴底: Math.abs(b.bottom - 框.bottom) <= 1, 通栏: Math.abs(b.width - 框.width) <= 2, 点得到: 钮.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) };
+    }, 到底);
+    for (const 到底 of [false, true]) expect(await 量(到底)).toEqual({ 定位: "sticky", 贴底: true, 通栏: true, 点得到: true });
+  } finally { await page.close(); }
+});
+
 it("电脑：没点保存前底栏不写「还差」", async () => {
   const page = await 开(1280, { __开关: "锁开" });
   try {
