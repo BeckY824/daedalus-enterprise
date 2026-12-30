@@ -481,7 +481,7 @@ function PersonCard({ p, 候选, 同线, 平均候选, 冷却, 项目模式, 定
         okButtonProps={{ loading: 忙 === "avg" || 平均问 || 平均留.在问, disabled: 接手们.length === 0 }} destroyOnHidden width={560} className="ls-ho-avg-pop">
         <Typography.Paragraph className="ls-ho-avg-p">
           {平均说明({ 客户叫: b.customer, 接手名: 接手们.map((u) => u.name), 整包: 整包交, 参与: 参与.length, 单独指定, 单列: 单列.length, 项目模式, 筛着, 不动话, 客户以外 })}{平均留.话}
-          {参与两线 && ` 内贸 ${参与线数.内贸} 位、外贸 ${参与线数.外贸} 位会混着分；想各归各的线，先按业务线筛选再分两次交。`}
+          {参与两线 && 接手们.length > 1 && ` 内贸 ${参与线数.内贸} 位、外贸 ${参与线数.外贸} 位会混着分；想各归各的线，先按业务线筛选再分两次交。`}
         </Typography.Paragraph>
         <Collapse size="small" items={平均人们.map((u) => {
           const 勾 = 勾了(u);
