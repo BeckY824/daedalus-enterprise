@@ -29,7 +29,7 @@ const 条 = (种: string, id: string, 原线: string | null, 新线: string) => 
 async function 开(位们: unknown, width = 1280, theme = "light") {
   const page = await browser.newPage({ viewport: { width, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
-  await page.route("http://cl.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<html data-theme='${theme}'><meta charset='utf-8'><style>body{margin:0;padding:16px}</style><div id='root'></div></html>` }));
+  await page.route("http://cl.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<html data-mode='${theme}'><meta charset='utf-8'><style>body{margin:0;padding:16px}</style><div id='root'></div></html>` }));
   await page.goto("http://cl.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
   await 换(page, 位们);
   return { page, errors };
