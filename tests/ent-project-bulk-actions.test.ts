@@ -1,0 +1,132 @@
+/** 项目列表勾选批量退回公海、批量转让（T-1760）：只动勾的项目，一个个走单个那一段。造数照 ent-release-cap20 */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  user: { id: "", name: "老板", email: "boss@local", role: "ADMIN", title: "", avatar: null as string | null },
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
+
+import { readFileSync } from "node:fs";
+import { defaultClient as raw } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { 种消息, 读了 } from "./helpers/notice-wiring";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 每日上限设置键 } from "@/lib/enterprise/release-cap";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/enterprise/rules";
+import { 等通知推完 } from "@/lib/enterprise/notify";
+import { 放进公海, 撤销公海, 退回原因选项, 批准放回, 驳回放回, 放回额度预告 } from "@/app/(app)/customers/pool-actions";
+import { 批量放回项目公海 } from "@/app/(app)/projects/bulk-release-actions";
+import { 放回公海 } from "@/lib/project/db";
+import { saveBusiness, getBusiness } from "@/lib/business";
+import { 持有数 } from "@/lib/project/db";
+import { 待审批的项目ids, 待我批的放回 } from "@/lib/enterprise/release-cap";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { beijingDay } from "@/lib/business-clock";
+
+type 人 = { id: string; name: string; role: string };
+let 总管: 人;
+let 总管二: 人;
+let 上级: 人;
+let 上上级: 人;
+let 乙: 人;
+let 丙: 人;
+let 无上级: 人;
+
+async function 造人(email: string, name: string, role: string, bizRole: string, managerId?: string): Promise<人> {
+  const u = await raw.user.create({ data: { email, name, title: "", role, password: "x" } });
+  await raw.entMember.create({ data: { userId: u.id, bizRole, managerId: managerId ?? null } });
+  return { id: u.id, name, role };
+}
+const 当 = (u: 人) => { mocks.user = { ...mocks.user, id: u.id, name: u.name, role: u.role }; };
+const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { 当(u); return 以谁的身份(u.id, fn); };
+let 序号 = 0;
+const 客户 = async (ownerId: string, name: string) => (await raw.customer.create({ data: { name, phone: "", salesOwnerId: ownerId, contacts: { create: { name: `${name}联系人`, phone: `139${String(10000000 + ++序号)}`, isPrimary: true } } } })).id;
+const 项目 = async (ownerId: string, customerId: string, name: string) => (await raw.project.create({ data: { name, customerId, ownerId, creatorId: ownerId } })).id;
+const 多个客户 = async (ownerId: string, n: number) => { const ids: string[] = []; for (let i = 0; i < n; i++) ids.push(await 客户(ownerId, `限额客户${序号}-${i}`)); return ids; };
+const 通知of = async (u: 人) => {
+  await 等通知推完();
+  return raw.entNotice.findMany({ where: { userId: u.id, kind: "放回审批" }, orderBy: { createdAt: "asc" }, select: { title: true, body: true, link: true, dedupeKey: true } });
+};
+const 原因 = async () => (await 退回原因选项())[0];
+const 今日 = () => beijingDay(new Date());
+/** 把这位今天已放回的条数垫到 n（直接写台账，省得真放 20 次） */
+const 垫 = async (u: 人, n: number, day = 今日()) => {
+  await raw.entReleaseCap.createMany({ data: Array.from({ length: n }, (_, i) => ({ userId: u.id, day, kind: "customer", targetId: `垫-${u.id}-${day}-${i}`, status: "已放回" })) });
+};
+const 在公海 = async (id: string) => !!(await raw.customerPool.findUnique({ where: { customerId: id } }));
+const 负责人 = async (id: string) => (await raw.customer.findUnique({ where: { id }, select: { salesOwnerId: true } }))!.salesOwnerId;
+
+beforeEach(async () => {
+  await resetDb();
+  invalidateSettingsCache();
+  忘掉企业版范围();
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  总管 = await 造人("dir@x", "总管某", "ADMIN", "director");
+  总管二 = await 造人("dir2@x", "总管乙", "ADMIN", "director");
+  上上级 = await 造人("mgr0@x", "上上级", "MANAGER", "sales_mgr");
+  上级 = await 造人("mgr@x", "上级某", "MANAGER", "sales_mgr", 上上级.id);
+  乙 = await 造人("yi@x", "销售乙", "SALES", "sales", 上级.id);
+  丙 = await 造人("bing@x", "销售丙", "SALES", "sales", 上级.id);
+  无上级 = await 造人("solo@x", "销售独", "SALES", "sales");
+  await raw.user.create({ data: { email: "no-owner@placeholder.local", name: "无负责人", role: "SALES", password: "x", active: false } });
+  当(总管);
+  await saveBusiness({ ...(await getBusiness()), projectMode: true });
+  await raw.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: JSON.stringify(true) }, create: { key: 规则.按组织看客户.key, value: JSON.stringify(true) } });
+  await setSetting(每日上限设置键, 20); // E-984：默认不限；本文件测「把上限设回 20」时的旧规则（可回退路径）
+  invalidateSettingsCache();
+  忘掉企业版范围();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  忘掉企业版范围();
+});
+
+describe("批量退回公海", () => {
+  const 在公海 = async (ids: string[]) => (await raw.project.findMany({ where: { id: { in: ids }, pooledAt: { not: null } }, select: { id: true } })).map((p) => p.id).sort();
+  it("只退勾的：同一位客户的别的项目、客户本身不动", async () => {
+    const [甲客, 乙客] = await 多个客户(乙.id, 2);
+    const 勾 = [await 项目(乙.id, 甲客, "甲一"), await 项目(乙.id, 甲客, "甲二"), await 项目(乙.id, 乙客, "乙一")];
+    const 留 = [await 项目(乙.id, 甲客, "甲三"), await 项目(乙.id, 乙客, "乙二")];
+    const 原 = await 原因();
+    expect(await 以(乙, () => 批量放回项目公海(勾, 原))).toEqual({ ok: true, 退了: 3, 挂审批: 0, 没成: [] });
+    expect(await 在公海([...勾, ...留])).toEqual([...勾].sort());
+    expect(await raw.customerPool.count({ where: { customerId: { in: [甲客, 乙客] } } })).toBe(0);
+  });
+  it("已结束的、别人的跳过并数清，别的照退", async () => {
+    const [我客] = await 多个客户(乙.id, 1);
+    const [他客] = await 多个客户(丙.id, 1);
+    const 好 = await 项目(乙.id, 我客, "好的");
+    const 完 = await 项目(乙.id, 我客, "结束的");
+    await raw.project.update({ where: { id: 完 }, data: { result: "丢单" } });
+    const 他 = await 项目(丙.id, 他客, "别人的");
+    await 项目(乙.id, 我客, "留着");
+    const 原 = await 原因();
+    const r = await 以(乙, () => 批量放回项目公海([好, 完, 他], 原));
+    expect(r).toMatchObject({ ok: true, 退了: 1, 挂审批: 0 });
+    expect(r.ok && r.没成.reduce((n, x) => n + x.个数, 0)).toBe(2);
+    expect(await 在公海([好, 完, 他])).toEqual([好]);
+  });
+  it("跨过当日额度：前面的退，后面的挂审批", async () => {
+    const 客们 = await 多个客户(乙.id, 3);
+    const ids: string[] = [];
+    for (const [i, c] of 客们.entries()) { ids.push(await 项目(乙.id, c, `额度${i}`)); await 项目(乙.id, c, `留${i}`); }
+    await 垫(乙, 19);
+    const 原 = await 原因();
+    expect(await 以(乙, () => 批量放回项目公海(ids, 原))).toEqual({ ok: true, 退了: 1, 挂审批: 2, 没成: [] });
+    expect(await 在公海(ids)).toEqual([ids[0]]);
+  });
+  it("上级代退：每个项目各记一行代放回，和单个一样", async () => {
+    const [c] = await 多个客户(乙.id, 1);
+    const ids = [await 项目(乙.id, c, "代一"), await 项目(乙.id, c, "代二")];
+    await 项目(乙.id, c, "留");
+    const 原 = await 原因();
+    expect(await 以(上级, () => 批量放回项目公海(ids, 原))).toMatchObject({ ok: true, 退了: 2 });
+    const 痕 = await raw.auditLog.findMany({ where: { entity: "Project", entityId: { in: ids }, summary: { contains: "代 " } }, select: { entityId: true } });
+    expect(痕.map((x) => x.entityId).sort()).toEqual([...ids].sort());
+  });
+});
