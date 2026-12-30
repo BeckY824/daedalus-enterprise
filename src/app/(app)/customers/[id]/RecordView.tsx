@@ -1,7 +1,6 @@
 "use client";
 
 import { 离开记录去哪 } from "@/lib/record-from";
-import { 列表种of } from "@/lib/list-return";
 import { 留落地话 } from "@/lib/landing-note";
 import { 请收起画像建议 } from "@/lib/profile-suggest-event";
 import { 认标签线 } from "@/lib/enterprise/direction-label";
@@ -930,9 +929,9 @@ export default 看别人时收(function RecordView({
       }
       const 话 = `已自动分配给 ${r.接手人}${r.为什么 ? `（${r.为什么}）` : ""}`;
       if (r.还看得到 === false) {
-        // 本页要走了，框里那句带到客户列表上说
+        // 本页要走了，框里那句带到要回的那张列表上说
         const 到 = 离开记录去哪(window.location.pathname, "/customers");
-        if (列表种of(到) === "客户") 留落地话(到, 话);
+        留落地话(到, 话);
         router.push(到);
       } else router.refresh();
       return { ok: true, 话 };
