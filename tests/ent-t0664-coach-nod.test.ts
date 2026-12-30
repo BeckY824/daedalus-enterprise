@@ -40,6 +40,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 读一条主题 } from "@/packs/coach/lib/coach-topic-db";
+import { 断句 } from "@/packs/coach/lib/coach-topic";
 import { 发主题动作, 回复主题动作, 关闭主题动作, 删主题动作 } from "@/packs/coach/ui/customers/id/coach-topic-actions";
 import { 认可回复动作, 撤回认可动作, 改一句动作 } from "@/packs/coach/ui/customers/id/coach-topic-actions";
 
@@ -192,8 +193,8 @@ describe("改一句", () => {
   it("原句不在回复里、为空、改后为空、和原句一样、超长、不是字符串：拒、写原因", async () => {
     const { r } = await 造();
     当("组长");
-    拒(await 改一句动作(r, 1, "回复里没有这句。", "改"), /改过了，刷新再改/);
-    for (const i of [0, 2, -1, 1.5, "1", undefined]) 拒(await 改一句动作(r, i, 句, "改"), /改过了，刷新再改/);
+    拒(await 改一句动作(r, 1, "回复里没有这句。", "改"), /没对上这一句，刷新后重新选/);
+    for (const i of [0, 2, -1, 1.5, "1", undefined]) 拒(await 改一句动作(r, i, 句, "改"), /没对上这一句，刷新后重新选/);
     拒(await 改一句动作(r, 1, "  ", "改"), /选中/);
     拒(await 改一句动作(r, 1, 句, "   "), /不能是空的/);
     拒(await 改一句动作(r, 1, 句, undefined), /不能是空的/);
@@ -253,6 +254,55 @@ describe("改一句", () => {
     expect((await raw.entCoachEdit.findFirstOrThrow()).original).toBe(号句);
     const 改 = (await 看("组长", t)).回复们[0].改句[0];
     expect(改.原句 + 改.改后).not.toContain("13800001111");
+  });
+  it.each([
+    ["改过第二句后进公海", "进公海前"],
+    ["进公海后改第二句", "进公海后"],
+  ])("客户在公海：分行写的微信号，原句和改后都打码、原句对得上正文那句（%s）", async (_名, 何时) => {
+    const 号 = "laowang_88";
+    const { t, r } = await 造("组长", `加微信：\n${号}`);
+    const 进公海 = () => raw.customerPool.create({ data: { customerId: 客户 } as never });
+    if (何时 === "进公海后") await 进公海();
+    当("组长");
+    expect(await 改一句动作(r, 1, 号, `${号} 周三联系`)).toEqual({ ok: true });
+    if (何时 === "进公海前") await 进公海();
+    const 回 = (await 看("组长", t)).回复们[0];
+    const 改 = 回.改句[0];
+    expect(回.body + 改.原句 + 改.改后).not.toContain(号);
+    expect(改.原句).toBe(断句(回.body)[1].字);
+    expect(改.改后).toMatch(/\*{2,}.* 周三联系$/);
+  });
+  it.each([
+    ["座机", "座机021-55551234问采购。"],
+    ["400 号", "打400-800-1234问采购。"],
+    ["微信号", "微信laowang_88问采购。"],
+  ])("客户在公海：带%s的打码句改了也换不回原号码，拒、不写库", async (_名, 号句) => {
+    const { t, r } = await 造("组长", 号句);
+    await raw.customerPool.create({ data: { customerId: 客户 } as never });
+    const 打码句 = (await 看("组长", t)).回复们[0].body;
+    expect(打码句).toContain("**");
+    当("组长");
+    拒(await 改一句动作(r, 0, 打码句, `周三${打码句}`), /这句里有打码的号码，改不了/);
+    expect(await 改数()).toBe(0);
+  });
+  it("原文本来就带星号：照样能改", async () => {
+    const { r } = await 造("组长", "这条**重点**跟一下。");
+    当("组长");
+    expect(await 改一句动作(r, 0, "这条**重点**跟一下。", "这条**重点**周三跟。")).toEqual({ ok: true });
+  });
+  it("改过再改回原文：允许，库里多一版，界面不再带这句；之后再提交原句照拒", async () => {
+    const { t, r } = await 造();
+    当("组长"); await 改一句动作(r, 1, 句, "第一版");
+    vi.setSystemTime(起点 + 60_000);
+    expect(await 改一句动作(r, 1, 句, 句)).toEqual({ ok: true });
+    expect(await 改数()).toBe(2);
+    expect((await 看("甲", t)).回复们[0].改句).toEqual([]);
+    当("组长");
+    拒(await 改一句动作(r, 1, 句, 句), /改后和原句一样/);
+    expect(await 改数()).toBe(2);
+    vi.setSystemTime(起点 + 120_000);
+    expect(await 改一句动作(r, 1, 句, "第三版")).toEqual({ ok: true });
+    expect((await 看("甲", t)).回复们[0].改句.map((e) => e.改后)).toEqual(["第三版"]);
   });
 });
 
