@@ -115,6 +115,7 @@ const 读 = new Set([
   "src/lib/enterprise/cust-status-undo.ts",
   "src/lib/enterprise/delete-request.ts", // 删除申请失效判定：只读最近一条 pool-release 的操作人（系统收回的保留），不写（T-1025）
   "src/lib/enterprise/line-viewer.ts",
+  "src/lib/enterprise/cross-line-confirm.ts", // 跨线确认：只读 pool-release 的原负责人判公海对象算哪条线，不写（T-1752）
   "src/lib/enterprise/merge-moved-logs.ts",
   "src/lib/enterprise/notice-sources.ts",
   "src/lib/enterprise/pool-prev-owner-backfill.ts", // 回填脚本的逻辑：读最近一条 pool-release 回填，只写列、不写留痕
