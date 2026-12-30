@@ -1,7 +1,7 @@
 /**
  * 1212A-70ui 离职交接页：跨线规则的界面部分（E-1245 / E-1246）。
  *   - 整包「全部交给」的候选人：筛着时只按筛出的客户算（以前按名下全部，两条线都有时下拉为空）
- *   - 筛选加「业务线」一项（内贸 / 外贸 / 未标）；没筛、两条线都有时下拉空，写明「这批里内贸 N 位、外贸 M 位，请先按业务线筛，再分两次交」
+ *   - 筛选加「业务线」一项（内贸 / 外贸 / 未标）；没筛、两条线都有时内贸、外贸各一个下拉，一次交完（T-1734）
  *   - 按业务线筛后「全部交给」「平均移交」只交筛出的、接手人只列这条线的，交上去带业务线条件
  *   - 1280 / 1440 / 390 不横滚、说明不被截断
  */
@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "70ui-line", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
   const 记 = `const 记=(名)=>async(...x)=>{(window.__调=window.__调||[]).push([名,...x]);return{ok:true,message:'好了'}};`;
-  stub(/^\.\/actions$/, `${记}export const 交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定'),交接前留别线=async()=>null;`);
+  stub(/^\.\/actions$/, `${记}export const 交接分线=async()=>({ok:true}),交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定'),交接前留别线=async()=>null;`);
   stub(/handover-actions$/, `${记}export const 确认交接=记('确认交接'),撤回交接=记('撤回交接'),拒收交接=记('拒收交接'),改接手人=记('改接手人');`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -63,17 +63,20 @@ async function 选业务线(page: Page, 值: string) {
 }
 const 下拉项 = async (page: Page) => (await page.locator(".ant-select-dropdown:visible .ant-select-item-option").allInnerTexts()).map((x) => x.trim());
 
-it("没筛、两条线都有：全部交给的下拉空，写明各几位、请先按业务线筛再分两次交（1280 / 1440 / 390 不横滚、说明不出屏）", async () => {
+it("没筛、两条线都有：内贸、外贸各一个下拉，只列同线的人；按钮灰着（1280 / 1440 / 390 不横滚、不出屏）", async () => {
   for (const w of [1280, 1440, 390]) {
     const { page, errors } = await 开(w, 有候选);
     try {
       await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
       expect(await page.locator(".ls-ho-filter-s").count()).toBe(6);
-      await 顶选(page).click();
-      const 话 = page.locator(".ant-select-dropdown:visible").getByText("这批里内贸 2 位、外贸 2 位，请先按业务线筛，再分两次交");
-      await 话.waitFor();
-      expect(await 下拉项(page)).toEqual([]);
-      const 框 = await 话.evaluate((e) => { const r = e.getBoundingClientRect(); return { 右: r.right, 左: r.left, 超: e.scrollWidth > e.clientWidth }; });
+      for (const [线, 们] of [["内贸", ["接手甲", "接手乙"]], ["外贸", ["接手丙"]]] as const) {
+        await page.getByTestId(`ho-split-${线}`).locator(".ant-select").click();
+        await expect.poll(() => 下拉项(page)).toEqual(们);
+        await page.keyboard.press("Escape");
+        await expect.poll(() => page.locator(".ant-select-dropdown:visible").count()).toBe(0);
+      }
+      expect(await page.locator(".ho-split-go").isDisabled()).toBe(true);
+      const 框 = await page.getByTestId("ho-split").evaluate((e) => { const r = e.getBoundingClientRect(); return { 右: r.right, 左: r.left, 超: e.scrollWidth > e.clientWidth }; });
       expect(框.左).toBeGreaterThanOrEqual(0);
       expect(框.右).toBeLessThanOrEqual(w);
       expect(框.超).toBe(false);
@@ -116,7 +119,7 @@ it("按业务线筛外贸后平均移交：只有外贸的人参与，交上去�
   } finally { await page.close(); }
 }, 60_000);
 
-it("筛「未标」：只剩没标线的 1 位，候选不按线筛；换成「内贸」「外贸」是单选，不会同时选两条；清空筛选后回到两条线都有，下拉又空并写各几位", async () => {
+it("筛「未标」：只剩没标线的 1 位，候选不按线筛；换成「内贸」「外贸」是单选，不会同时选两条；清空筛选后回到两条线都有，又是两个下拉", async () => {
   const { page, errors } = await 开(1280, 有候选);
   try {
     await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
@@ -130,8 +133,7 @@ it("筛「未标」：只剩没标线的 1 位，候选不按线筛；换成「�
     expect(await page.locator(".ant-table-tbody tr.ant-table-row").count()).toBe(2);
     await page.getByRole("button", { name: "清空筛选" }).click();
     expect(await page.locator(".ant-table-tbody tr.ant-table-row").count()).toBe(5);
-    await 顶选(page).click();
-    await page.locator(".ant-select-dropdown:visible").getByText("这批里内贸 2 位、外贸 2 位，请先按业务线筛，再分两次交").waitFor();
+    await page.getByTestId("ho-split").waitFor();
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);

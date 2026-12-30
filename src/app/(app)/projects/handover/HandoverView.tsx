@@ -21,6 +21,7 @@ import { 停用清点 } from "../../settings/member-status-actions";
 import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
 import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均, 交接前留别线 } from "./actions";
 import { useAvgStay } from "./useAvgStay";
+import { useHandoverDo } from "./useHandoverDo";
 import { 平均分配带冷却, 平均说明, 平均走整包 } from "@/lib/enterprise/handover-average";
 import { 业务线中, 业务线取值, 整理筛选, 筛中, 筛选了, type 业务线值, type 交接筛选, type 筛选键 } from "@/lib/enterprise/handover-filter";
 import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-silence-pure";
@@ -148,7 +149,6 @@ function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手�
 function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目模式, 定位 = false, 人工 = null }: { 人工?: 人工料 | null; 同线?: 同线料; p: 离职待交接; 候选: 人[]; 平均候选: 人[]; 冷却?: Record<string, string[]>; 项目模式: boolean; 定位?: boolean }) {
   const 视图中 = useViewAs();
   const b = useBusiness();
-  const router = useRouter();
   // 1212A-70c：候选只列和这一行 / 这一包同线的人
   const 候选 = 候选全; // 整包（全部交给）用；每行见 行候选
   const 行候选 = (kind: "c" | "p", id: string): { 人们: 人[]; 话?: string } => {
@@ -184,11 +184,9 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   const 分两线 = !!同线 && !筛着 && !p.分线等 && new Set([...p.客户.map((c) => 同线.行线[`c:${c.id}`]), ...p.项目.map((x) => 同线.行线[`p:${x.id}`])].filter(Boolean)).size > 1;
   const 在等话 = p.分线等 ? 分线在等话(p.分线等) : `还有 ${p.单条等确认} 笔在等接手人确认`;
   const [问后果, 后果框] = useConsequence();
-  /** 没交成 / 没撤回成的原因：写在卡顶就地（g.save：不弹顶部提示）；成了不提示，行里直接变「等 X 确认」 */
-  const [错, set错] = useState<string | null>(null);
+  const { 错, 忙, 回执, 做 } = useHandoverDo();
   const [选了, set选了] = useState<Record<string, string>>({});
   const [全部给, set全部给] = useState("");
-  const [忙, set忙] = useState<string | null>(null);
   const [平均开, set平均开] = useState(false);
   /** 平均移交里被去掉勾的接手人（默认全勾 = 空） */
   const [去掉, set去掉] = useState<string[]>([]);
@@ -197,30 +195,9 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   useEffect(() => {
     if (定位) 滚到并闪(卡Ref.current, "start");
   }, [定位]);
-  /** 1212A-70g：发起成了、但有别线项目留在原负责人名下时，卡顶写这一句（回执的 留别线），下一笔开始就清掉 */
-  const [回执, set回执] = useState<string | null>(null);
   const [改, set改] = useState<等确认 | null>(null);
   const [新, set新] = useState<string | undefined>();
   const 名 = (id: string) => 候选.find((u) => u.id === id)?.name ?? "";
-
-  /** 成了回 { ok:true }（行里自己变「等 X 确认」/ 回到可交，不弹提示）；没成原因写在卡顶，也回给调用的确认组件 */
-  async function 做(key: string, f: () => Promise<{ ok: true; message?: string; 留别线?: number; 跳过?: number } | { ok: false; error: string }>): Promise<{ ok: boolean; error?: string }> {
-    if (忙) return { ok: false, error: "上一笔还在办，稍等" };
-    set忙(key);
-    set错(null);
-    set回执(null);
-    try {
-      const r = await f();
-      if (r.ok) { if ((r.留别线 || r.跳过) && r.message) set回执(r.message); router.refresh(); return { ok: true }; }
-      set错(r.error);
-      return r;
-    } catch {
-      set错("没交成，刷新再试");
-      return { ok: false, error: "没交成，刷新再试" };
-    } finally {
-      set忙(null);
-    }
-  }
 
   /** ls.ho.one：选人框挑好人，按钮写明「交给 X」，点了就交；交后这一行变「等 X 确认」 */
   const 交这行 = async (kind: "c" | "p", id: string, to: string | undefined) => {

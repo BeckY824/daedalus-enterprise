@@ -12,7 +12,7 @@ import { 交接分线 } from "@/app/(app)/projects/handover/actions";
 import { 确认交接, 改接手人, 撤回交接, 待确认的交接 } from "@/app/(app)/customers/handover-actions";
 import { 取改接手人候选 } from "@/app/(app)/customers/handover-pick-actions";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
-import { 发起交一位客户 } from "@/lib/enterprise/offboard-handover";
+import { 发起交一位客户, 读离职交接 } from "@/lib/enterprise/offboard-handover";
 
 let 号 = 0, 老板 = "", 走 = "", 内接 = "", 外接 = "";
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role }; };
@@ -75,6 +75,19 @@ describe("分线行走页面动作", () => {
     expect(ids).not.toContain(外接);
     expect(await 改接手人(id, 外接)).toMatchObject({ ok: false, error: expect.stringContaining("线") });
     expect(await 改接手人(id, 内二)).toMatchObject({ ok: true });
+  });
+  it("一笔确认、另一笔没确认，不算整包交成；再发起整包两线也拒、不多建", async () => {
+    const m = await 发起();
+    当(内接);
+    expect(await 确认交接((await 行(内接)).id)).toMatchObject({ ok: true });
+    const 人 = (await 读离职交接({ id: 老板, role: "ADMIN" } as never)).find((p) => p.id === 走)!;
+    expect(人.整包).toBeUndefined();
+    expect(人.交接中).toBe(false);
+    expect(人.分线等?.map((w) => w.线)).toEqual(["外贸"]);
+    expect(人.客户.map((c) => [c.id, c.交接中?.线])).toEqual([[m.外, "外贸"]]);
+    当(老板, "ADMIN");
+    expect(await 交接分线(走, { 内贸: 内接, 外贸: 外接, 其余给: "外贸" })).toMatchObject({ ok: false });
+    expect(await prisma.entHandover.count()).toBe(2);
   });
   it("撤回一笔：另一笔不动，那条线的客户能单独再交", async () => {
     const m = await 发起();
