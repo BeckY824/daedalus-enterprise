@@ -117,13 +117,13 @@ describe("备用模型 LLM_FALLBACK_MODEL", () => {
   it("未设 LLM_FALLBACK_MODEL：503 两次后照旧报错，不换", async () => {
     delete process.env.LLM_FALLBACK_MODEL;
     打桩(() => 回应({ error: { message: "bad gateway" } }, 503));
-    await expect(问()).rejects.toThrow(/503/);
+    await expect(问()).rejects.toThrow("AI 服务暂时不可用");
     expect(请求.map((b) => b.model)).toEqual([主, 主]);
   });
 
   it("备用也失败：报主模型那次的原错误话术", async () => {
     打桩((m) => (m === 主 ? 回应({ error: { message: "bad gateway" } }, 503) : 回应({ error: { message: "backup down" } }, 500)));
-    await expect(问()).rejects.toThrow(/503/);
+    await expect(问()).rejects.toThrow("AI 服务暂时不可用");
     await expect(问()).rejects.not.toThrow(/backup down/);
     expect(请求.some((b) => b.model === 备)).toBe(true);
   });
@@ -131,7 +131,7 @@ describe("备用模型 LLM_FALLBACK_MODEL", () => {
   it("备用名与主模型相同：不重复发", async () => {
     process.env.LLM_FALLBACK_MODEL = 主;
     打桩(() => 回应({ error: { message: "slow down" } }, 429));
-    await expect(问()).rejects.toThrow(/429/);
+    await expect(问()).rejects.toThrow("问得太快了");
     expect(请求.length).toBe(1);
   });
 
