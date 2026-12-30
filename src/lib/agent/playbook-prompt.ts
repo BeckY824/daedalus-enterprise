@@ -86,6 +86,18 @@ export async function 备打法(取: 打法口, userId: string, 问题: string):
   }
 }
 
+/** 建议回复用（T-0660）：调它就是要回话，不再判是不是问怎么回；洗 = 给模型前每一栏先过一遍。原文 = 只有打法本身的字，对数字用 */
+export async function 备回复打法(取: 打法口, userId: string, 问题: string, 洗: (s: string) => string): Promise<备好的打法 & { 原文: string }> {
+  try {
+    const 条们 = (await 取({ userId, 业务线: null, 阶段: null, 问题 })).map((t) => ({ ...t, 标题: 洗(t.标题), 什么情况用: 洗(t.什么情况用), 怎么判断: 洗(t.怎么判断), 怎么说: 洗(t.怎么说), 不许说: 洗(t.不许说) }));
+    const 留 = 挑(条们, 问题);
+    return { 段: 拼打法(条们, 问题), 名单: 留.map((t) => 一行(t.标题)), 原文: 留.map(一条文).join("\n") };
+  } catch (e) {
+    console.error("[agent] 取打法出错，按没有算", (e as Error | null)?.name ?? "未知错误");
+    return { 段: "", 名单: [], 原文: "" };
+  }
+}
+
 /** 出处和标记前面可能带的排版字符。扣住时连它们一起扣，拿掉时推出去的那截才对得上 */
 const 前缀 = String.raw`[ \t\r\n*_#>\-•（(【「\[［\x60]*`;
 /** 标记的左右括号：半角、全角、方头 */

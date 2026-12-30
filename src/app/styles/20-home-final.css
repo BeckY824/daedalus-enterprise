@@ -300,3 +300,11 @@ html:root:root[data-mode="dark"] .cli-frame .cli-input:has(textarea:focus) { bor
   :root:root .chat-row-menu .ant-dropdown-menu-item { min-height: var(--hit-touch); }
   :root:root .chat-row-edit { height: var(--hit-touch); }
 }
+
+/* 贴聊天处的「建议回复」（T-0660） */
+.reply-draft { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line-soft); }
+.reply-draft p { margin: var(--s2) 0 0; }
+.reply-draft-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: var(--hit-touch); }
+.reply-draft-t { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.reply-draft-a { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s3) 0 var(--s2); }
+.reply-draft-a .ant-input { flex: 1 1 160px; min-width: 0; }

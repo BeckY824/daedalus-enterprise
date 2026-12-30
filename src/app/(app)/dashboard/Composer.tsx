@@ -640,6 +640,7 @@ function ComposerDoors({ 粘, 调, aiEnabled, q, setQ, taRef, 企业版 }: {
           aiEnabled={aiEnabled}
           初始来路="文本"
           初始文本={粘.粘来的}
+          拟回复草稿
           企业={企业版}
           onClose={粘.关粘贴}
           onDone={() => router.refresh()}
