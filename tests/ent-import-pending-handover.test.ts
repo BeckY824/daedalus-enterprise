@@ -262,6 +262,17 @@ describe("客户和项目在同一张表", () => {
     expect(r.留下.map((x) => x.原因).join()).not.toContain("出错");
   });
 
+  it("没跟上的那个项目名字清空了：写「没名字的那条」，不出内部编号", async () => {
+    const 批 = await 换过的批();
+    await 撤回一批(批, 我, { 段长毫秒: 0 });
+    const p = await prisma.project.findFirstOrThrow({ where: { name: "编造项目一" } });
+    await prisma.project.update({ where: { id: p.id }, data: { name: "", ownerId: await 人("张伟") } });
+    await 挂移交("李娜", "王强", "编造客户");
+    const 因 = (await 撤回一批(批, 我)).留下[0].原因;
+    expect(因).toContain("项目「没名字的那条」");
+    expect(因).not.toContain(p.id);
+  });
+
   it("撤回到一半项目又被人改过、客户才碰上移交：项目不硬改回，客户那条写明哪个项目没跟上、为什么（T-0935）", async () => {
     const 批 = await 换过的批();
     await 撤回一批(批, 我, { 段长毫秒: 0 });
