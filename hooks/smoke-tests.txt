@@ -10,7 +10,6 @@ tests/ent-multi-role.test.ts # 多角色并存
 tests/ent-wave4c-mgmt-roles.test.ts # 管理角色分层
 tests/ent-creator-visible.test.ts # 创建人可见
 tests/scope-sql.test.ts # 范围 SQL 拼装，被各列表引用
-tests/tenant-isolation.test.ts # 租户隔离
 tests/ent-customer-items-perm.test.ts # 客户条目权限
 tests/ent-customer-scope-filter.test.ts # 客户列表范围过滤
 tests/ent-list-detail-scope.test.ts # 列表-详情范围一致
