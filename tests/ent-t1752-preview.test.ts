@@ -120,11 +120,28 @@ it("看不见的随转项目：不带进范围", async () => {
   expect(看.位们.flatMap((x) => x.对象.map((o) => o.id))).toEqual(["c"]);
 });
 
-it("已归接手人的不算；超过 200 位回拒话", async () => {
+it("每个对象带名字：客户名、项目名", async () => {
+  await 客("c", "n1", "内贸"); await 项("p", "c", "n1", "内贸");
+  await prisma.project.update({ where: { id: "p" }, data: { name: "项-甲" } });
+  const 看 = await 身份("mgr", () => 跨线预看("w1", { 客户: ["c"] }));
+  expect(看.位们[0].对象.map((o) => [o.种, o.名])).toEqual([["客户", "名-c"], ["项目", "项-甲"]]);
+});
+
+it.each([["客户", "n2"], ["客户", "w1"], ["项目", "n2"], ["项目", "w1"]] as const)("超过 200 个%s转给 %s：有要确认的才回请分批", async (种, 到) => {
+  const ids = Array.from({ length: 201 }, (_, i) => `x${i}`);
+  await prisma.customer.createMany({ data: ids.map((id) => ({ id, name: `名-${id}`, phone: "", salesOwnerId: "n1", bizLine: "内贸" })) });
+  if (种 === "项目") await prisma.project.createMany({ data: ids.map((id) => ({ id, name: id, customerId: id, ownerId: "n1", creatorId: "n1", bizLine: "内贸", phase: "商机", node: "痛点挖掘" })) });
+  const 看 = await 身份("mgr", () => 跨线预看(到, 种 === "客户" ? { 客户: ids } : { 项目: ids }));
+  if (到 === "w1") expect(看).toEqual({ 位们: [], 能发起: false, 拒: "一次最多转 200 位，请分批转" });
+  else {
+    expect(看).toMatchObject({ 能发起: true, 拒: null });
+    expect(看.位们.filter((x) => x.需确认)).toEqual([]);
+  }
+});
+
+it("已归接手人的不算", async () => {
   await 客("c", "w1", "内贸");
   expect(await 身份("sys", () => 跨线预看("w1", { 客户: ["c"] }))).toEqual({ 位们: [], 能发起: true, 拒: null });
-  const 多 = Array.from({ length: 201 }, (_, i) => `x${i}`);
-  expect(await 身份("sys", () => 跨线预看("w1", { 客户: 多 }))).toMatchObject({ 能发起: false, 拒: expect.stringContaining("200") });
 });
 
 it.each([["mgr", "w1", "外贸"], ["n1", "w1", "外贸"], ["n1", "n2", "内贸"]] as const)("项目单转 %s → %s：预看和真转一致", async (我, 到, 新线) => {
