@@ -142,6 +142,13 @@ const 主题表 = new Set(["EntCoachTopic", "EntCoachReply", "EntCoachRecording"
 export function 主题写<T>(fn: () => Promise<T>): Promise<T> {
   return 主题写这段.run(true, async () => await fn());
 }
+const 打法写这段 = 全进程上下文<true>("打法写");
+/** 打法的两张表（T-0670）：只读角色（销售教练、当把关人的管理员）也要能写、能审 */
+const 打法表 = new Set(["EntPlaybook", "EntPlaybookVersion"]);
+/** 这一段里写打法两张表：身份由 packs/coach/ui/playbook-actions.ts 判过（playbook-db.ts 才调）。只放 打法表；写别的表、切换视图照样拦 */
+export function 打法写<T>(fn: () => Promise<T>): Promise<T> {
+  return 打法写这段.run(true, async () => await fn());
+}
 const 结算写这段 = 全进程上下文<true>("结算写");
 /**
  * 这一段里写 Project / EntCommission（金额第一刀 1212A-67C）：财务（业务角色是只读管理员）填 / 确认结算、订单阶段补底价、确认当场固定提成。
@@ -206,6 +213,7 @@ async function 只读拦(db: PrismaClient, model?: string, args?: unknown): Prom
   if (钱写放行(model)) return; // 回款汇率、发票回款凭证、财务板块新表，见 finance-board/write-scopes.ts
   if (model === "EntReasonClass" && 原因登记写这段.getStore()) return;
   if (model && 主题表.has(model) && 主题写这段.getStore()) return;
+  if (model && 打法表.has(model) && 打法写这段.getStore()) return;
   if (model && 加精表.has(model) && 加精写这段.getStore()) return;
   const 只读 = await 只读的话(db);
   if (只读) throw new 只读错误(只读);

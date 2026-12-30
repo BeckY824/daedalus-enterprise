@@ -297,4 +297,13 @@ export const 入参表: Record<string, 入参条目> = {
       { name: "关按组织看客户时新建", args: [{ customerId: 客, title: "测试待办" }], settings: { [规则.按组织看客户.key]: false } },
     ],
   },
+  // 打法（T-0670）：开关默认关；夹具里没有打法，送审等几个走到「没有这一版」为止
+  "动作 packs/coach/ui/playbook-actions.ts#存打法草稿": [{ 层: "教练", 标题: "测试打法", 业务线: null, 阶段: null, 信号: "", 怎么判断: "", 怎么说: "先问用量", 不许说: "" }],
+  "动作 packs/coach/ui/playbook-actions.ts#送审打法": ["x"],
+  "动作 packs/coach/ui/playbook-actions.ts#撤回打法": ["x"],
+  "动作 packs/coach/ui/playbook-actions.ts#审过打法": ["x", "x"],
+  "动作 packs/coach/ui/playbook-actions.ts#退回打法": ["x", "x", "改一下"],
+  "动作 packs/coach/ui/playbook-actions.ts#打法退回到某版": ["x", 1],
+  "动作 packs/coach/ui/playbook-actions.ts#列打法": [],
+  "动作 packs/coach/ui/playbook-actions.ts#选教练打法": [""],
 };

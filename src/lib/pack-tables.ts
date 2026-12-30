@@ -12,9 +12,9 @@ export const 包表 = {
     也写: [],
   },
   教练: {
-    自己的: ["entCoachTopic", "entCoachReply", "entSkillScore", "entRecordingStar", "entRecordingStarVote", "entScript", "entScriptScene", "entCoachRecording"],
+    自己的: ["entCoachTopic", "entCoachReply", "entSkillScore", "entRecordingStar", "entRecordingStarVote", "entScript", "entScriptScene", "entCoachRecording", "entPlaybook", "entPlaybookVersion"],
     只看: ["attachment", "customer", "entBlocker", "followUp", "project", "projectNodeLog", "user"],
-    也写: ["setting", "auditLog"],
+    也写: ["setting", "auditLog", "userPref"],
   },
   看板: {
     自己的: [],

@@ -6,6 +6,7 @@ import { 教练台入口of } from "@/packs/coach/lib/coach-desk-config";
 import { 能力矩阵入口of } from "@/packs/coach/lib/skill-score-db";
 import { 能进话术库 } from "@/packs/coach/lib/script-roles";
 import { 能进待确认 } from "@/packs/coach/lib/recording-star";
+import { 能看打法页 } from "@/packs/coach/lib/playbook-gate";
 import { 待回复主题of } from "@/packs/coach/lib/coach-topic-db";
 import type { 包名 } from "@/lib/pack-slots";
 
@@ -17,6 +18,7 @@ export function 外壳口of(装: (包: 包名) => boolean = 装着) {
     能力矩阵入口of: async (...参: Parameters<typeof 能力矩阵入口of>) => (装("教练") ? 能力矩阵入口of(...参) : false),
     能进话术库: async (...参: Parameters<typeof 能进话术库>) => (装("教练") ? 能进话术库(...参) : false),
     能进待确认: async (...参: Parameters<typeof 能进待确认>) => (装("教练") ? 能进待确认(...参) : false),
+    能看打法页: async (...参: Parameters<typeof 能看打法页>) => (装("教练") ? 能看打法页(...参) : false),
     待回复主题of: async (...参: Parameters<typeof 待回复主题of>): ReturnType<typeof 待回复主题of> => (装("教练") ? 待回复主题of(...参) : { 条数: 0, 最早: null }),
   };
 }

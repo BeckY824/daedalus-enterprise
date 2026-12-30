@@ -13,14 +13,14 @@ export type 一条打法 = {
   id: string;
   层: 打法层;
   标题: string;
+  /** 和标题、阶段一起拿来对客户这句话 */
+  什么情况用: string;
+  阶段: string | null;
   怎么判断: string;
   怎么说: string;
   不许说: string;
   /** 给回答末尾那行出处用；行业层没有作者 */
   出处: { 作者: string | null; 第几版: number };
 };
-
-/** 最多带进一次回答的条数：多了模型会照单全抄 */
-export const 一次最多几条 = 5;
 
 export type 打法口 = (问: 打法问) => Promise<一条打法[]>;
