@@ -3230,12 +3230,14 @@ model EntCoachNod {
   @@unique([replyId, userId])
 }
 
-/// 回复上的「改一句」（T-0664）：每改一次一行，回复原文不动；界面每个原句取最新一版。回复真删时级联
+/// 回复上的「改一句」（T-0664）：每改一次一行，回复原文不动；界面每一句取最新一版。回复真删时级联
 model EntCoachEdit {
   id       String        @id @default(cuid())
   replyId  String
   reply    EntCoachReply @relation(fields: [replyId], references: [id], onDelete: Cascade)
   userId   String
+  /// 改的是回复里的第几句（从 0 起，断法见 coach-topic.ts 断句）
+  sentence Int
   original String
   revised  String
   at       DateTime      @default(now())

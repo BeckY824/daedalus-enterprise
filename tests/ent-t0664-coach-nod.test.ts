@@ -37,6 +37,7 @@ vi.mock("@/lib/enterprise/view-as", async (原) => ({
 import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 读一条主题 } from "@/packs/coach/lib/coach-topic-db";
 import { 发主题动作, 回复主题动作, 关闭主题动作, 删主题动作 } from "@/packs/coach/ui/customers/id/coach-topic-actions";
@@ -124,7 +125,7 @@ describe("认可", () => {
     const { t, r } = await 造("组长");
     当("教练");
     拒(await 认可回复动作(r), /销售教练只能.*自己发的/);
-    拒(await 改一句动作(r, 句, "周三前约采购。"), /销售教练只能.*自己发的/);
+    拒(await 改一句动作(r, 1, 句, "周三前约采购。"), /销售教练只能.*自己发的/);
     expect([await 认可数(), await 改数()]).toEqual([0, 0]);
     expect((await 看("教练", t)).回复们[0].能点评).toBe(false);
   });
@@ -151,7 +152,7 @@ describe("认可", () => {
     await 回复主题动作(t, "我插一句");
     const 话 = await raw.entCoachReply.findFirstOrThrow({ where: { userId: 人.老板 } });
     拒(await 认可回复动作(话.id), /对方的回复/);
-    拒(await 改一句动作(话.id, "我插一句", "改"), /对方的回复/);
+    拒(await 改一句动作(话.id, 0, "我插一句", "改"), /对方的回复/);
     expect([await 认可数(), await 改数()]).toEqual([0, 0]);
   });
   it("项目转让后，原负责人以前的回复照样能认可", async () => {
@@ -180,23 +181,24 @@ describe("改一句", () => {
   it("存原句、改后句、谁、何时；回复原文一字不变", async () => {
     const { t, r } = await 造();
     当("组长");
-    expect(await 改一句动作(r, 句, "  周三前约采购，带上报价。 ")).toEqual({ ok: true });
+    expect(await 改一句动作(r, 1, 句, "  周三前约采购，带上报价。 ")).toEqual({ ok: true });
     expect(await raw.entCoachEdit.findFirstOrThrow()).toMatchObject({ replyId: r, userId: 人.组长, original: 句, revised: "周三前约采购，带上报价。" });
     expect((await raw.entCoachReply.findUniqueOrThrow({ where: { id: r } })).body).toBe(原文);
     const v = await 看("甲", t);
     expect(v.status).toBe("已回复");
     expect(v.回复们[0].body).toBe(原文);
-    expect(v.回复们[0].改句).toEqual([{ 原句: 句, 改后: "周三前约采购，带上报价。", name: "组长", at: new Date(起点).toISOString(), 版数: 1 }]);
+    expect(v.回复们[0].改句).toEqual([{ 句: 1, 原句: 句, 改后: "周三前约采购，带上报价。", name: "组长", at: new Date(起点).toISOString() }]);
   });
   it("原句不在回复里、为空、改后为空、和原句一样、超长、不是字符串：拒、写原因", async () => {
     const { r } = await 造();
     当("组长");
-    拒(await 改一句动作(r, "回复里没有这句。", "改"), /不在这条回复里/);
-    拒(await 改一句动作(r, "  ", "改"), /选中/);
-    拒(await 改一句动作(r, 句, "   "), /不能是空的/);
-    拒(await 改一句动作(r, 句, undefined), /不能是空的/);
-    拒(await 改一句动作(r, 句, ` ${句} `), /一样/);
-    拒(await 改一句动作(r, 句, "长".repeat(2001)), /最多 2000 字/);
+    拒(await 改一句动作(r, 1, "回复里没有这句。", "改"), /改过了，刷新再改/);
+    for (const i of [0, 2, -1, 1.5, "1", undefined]) 拒(await 改一句动作(r, i, 句, "改"), /改过了，刷新再改/);
+    拒(await 改一句动作(r, 1, "  ", "改"), /选中/);
+    拒(await 改一句动作(r, 1, 句, "   "), /不能是空的/);
+    拒(await 改一句动作(r, 1, 句, undefined), /不能是空的/);
+    拒(await 改一句动作(r, 1, 句, ` ${句} `), /一样/);
+    拒(await 改一句动作(r, 1, 句, "长".repeat(2001)), /最多 2000 字/);
     expect(await 改数()).toBe(0);
   });
   it("两个人先后改、同一人再改：每版都在，界面给最新一版和改前", async () => {
@@ -204,10 +206,41 @@ describe("改一句", () => {
     for (const [i, who, 新] of [[0, "组长", "第一版"], [1, "老板", "第二版"], [2, "老板", "第三版"]] as const) {
       vi.setSystemTime(起点 + i * 60_000);
       当(who);
-      expect(await 改一句动作(r, 句, 新)).toEqual({ ok: true });
+      expect(await 改一句动作(r, 1, 句, 新)).toEqual({ ok: true });
     }
     expect(await 改数()).toBe(3);
-    expect((await 看("甲", t)).回复们[0].改句).toEqual([{ 原句: 句, 改后: "第三版", name: "老板", at: new Date(起点 + 120_000).toISOString(), 版数: 3 }]);
+    expect((await 看("甲", t)).回复们[0].改句).toEqual([{ 句: 1, 原句: 句, 改后: "第三版", name: "老板", at: new Date(起点 + 120_000).toISOString() }]);
+  });
+  it.each([
+    ["两句一样改后一句", "先等一等。对方没回。先等一等。", [[2, "先等一等。"]]],
+    ["「我不同意」换行「同意」改第二句", "我不同意\n同意", [[1, "同意"]]],
+    ["「还没约采购。约采购。」两句都改", "还没约采购。约采购。", [[0, "还没约采购。"], [1, "约采购。"]]],
+    ["两句一样的各改一次，两处都在", "先等一等。对方没回。先等一等。", [[0, "先等一等。"], [2, "先等一等。"]]],
+  ] as [string, string, [number, string][]][])("%s：按第几句存、按第几句带给界面", async (_名, 回文, 改们) => {
+    const { t, r } = await 造("组长", 回文);
+    当("组长");
+    for (const [i, 原] of 改们) expect(await 改一句动作(r, i, 原, `改第${i}句`)).toEqual({ ok: true });
+    expect((await 看("甲", t)).回复们[0].改句.map((e) => [e.句, e.原句, e.改后])).toEqual(改们.map(([i, 原]) => [i, 原, `改第${i}句`]));
+  });
+  it("和最新一版一样：拒；每一版的改前、改后各留一行", async () => {
+    const { r } = await 造();
+    当("组长"); await 改一句动作(r, 1, 句, "第一版");
+    vi.setSystemTime(起点 + 60_000);
+    当("老板");
+    拒(await 改一句动作(r, 1, 句, " 第一版 "), /和现在改后的那句一样/);
+    expect(await 改一句动作(r, 1, 句, "第二版")).toEqual({ ok: true });
+    expect((await raw.entCoachEdit.findMany({ orderBy: { at: "asc" } })).map((e) => [e.sentence, e.original, e.revised])).toEqual([[1, 句, "第一版"], [1, 句, "第二版"]]);
+  });
+  it("客户在公海：在打码的最新改后上接着改，改后里新写的号码不会以星号存进库", async () => {
+    const { t, r } = await 造("组长", "采购回头联系。");
+    await raw.customerPool.create({ data: { customerId: 客户 } as never });
+    当("组长"); await 改一句动作(r, 0, "采购回头联系。", "打13800001111问采购。");
+    vi.setSystemTime(起点 + 60_000);
+    const 见 = (await 看("组长", t)).回复们[0].改句[0].改后;
+    expect(见).not.toContain("13800001111");
+    当("组长");
+    expect(await 改一句动作(r, 0, "采购回头联系。", `周三${见}`)).toEqual({ ok: true });
+    expect((await raw.entCoachEdit.findFirstOrThrow({ orderBy: { at: "desc" } })).revised).toBe("周三打13800001111问采购。");
   });
   it("客户在公海：原句、改后跟着回复打码；照着打码的字选句也存原号码", async () => {
     const 号句 = "采购电话是13800001111。";
@@ -216,7 +249,7 @@ describe("改一句", () => {
     const 打码句 = (await 看("组长", t)).回复们[0].body;
     expect(打码句).not.toContain("13800001111");
     当("组长");
-    expect(await 改一句动作(r, 打码句, `先发邮件。${打码句}`)).toEqual({ ok: true });
+    expect(await 改一句动作(r, 0, 打码句, `先发邮件。${打码句}`)).toEqual({ ok: true });
     expect((await raw.entCoachEdit.findFirstOrThrow()).original).toBe(号句);
     const 改 = (await 看("组长", t)).回复们[0].改句[0];
     expect(改.原句 + 改.改后).not.toContain("13800001111");
@@ -227,7 +260,7 @@ describe("照旁边的规矩拒", () => {
   const 三个 = async (r: string, 话: RegExp) => {
     拒(await 认可回复动作(r), 话);
     拒(await 撤回认可动作(r), 话);
-    拒(await 改一句动作(r, 句, "改"), 话);
+    拒(await 改一句动作(r, 1, 句, "改"), 话);
     expect([await 认可数(), await 改数()]).toEqual([0, 0]);
   };
   it("主题已关闭", async () => {
@@ -246,6 +279,16 @@ describe("照旁边的规矩拒", () => {
     当("组长");
     await 三个(r, /公海或回收站/);
   });
+  it("教练名单收窄后，范围外项目上自己发过的主题也点不了", async () => {
+    const { r } = await 造("教练");
+    for (const [key, v] of [[教练范围开关key, true], [教练范围名单key, { [人.教练]: [人.组长] }]] as const) {
+      await raw.setting.upsert({ where: { key }, update: { value: JSON.stringify(v) }, create: { key, value: JSON.stringify(v) } });
+    }
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    当("教练");
+    await 三个(r, /能对这个项目发教练主题/);
+  });
   it("回复不存在、编号不是字符串", async () => {
     当("组长");
     await 三个("none", /不在了/);
@@ -255,7 +298,7 @@ describe("照旁边的规矩拒", () => {
     const { r } = await 造();
     当("组长"); await 认可回复动作(r);
     视图.开 = true;
-    for (const 做 of [() => 认可回复动作(r), () => 撤回认可动作(r), () => 改一句动作(r, 句, "改")]) {
+    for (const 做 of [() => 认可回复动作(r), () => 撤回认可动作(r), () => 改一句动作(r, 1, 句, "改")]) {
       const x = await 做().catch((e: Error) => ({ ok: false, error: e.message }));
       拒(x, /只能看/);
     }

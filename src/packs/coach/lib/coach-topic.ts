@@ -179,6 +179,14 @@ export function 不能点评回复话(me: 谁, t: 主题行, p: 主题项目, or
   return null;
 }
 
+export type 句 = { 起: number; 字: string };
+/** 按 。！？； 和换行断句；句末标点跟着前一句，首尾空白不算进句子（起 = 在原文里的位置）。改一句存「第几句」，服务端和界面都只认这一个断法 */
+export function 断句(body: string): 句[] {
+  return [...body.matchAll(/[^。！？；\n]+[。！？；]*|[。！？；]+/g)]
+    .map((m) => ({ 起: m.index + m[0].length - m[0].trimStart().length, 字: m[0].trim() }))
+    .filter((s) => s.字);
+}
+
 /** 标题、内容规整：去头尾空白；空的、超长的回那一句 */
 export function 主题输入问题(x: { title?: unknown; body?: unknown }): string | null {
   const title = typeof x.title === "string" ? x.title.trim() : "";

@@ -22,7 +22,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
 import {
   发起身份of, 能发主题, 不能发主题话, 能看主题, 能回主题, 能关主题, 能删主题, 冻结了, 回复后状态, 主题输入问题, 回复输入问题,
-  发起通知谁, 回复通知谁, 关闭通知谁, 主题标题上限, 主题内容上限, 不能点评回复话, 回复上限, type 主题项目, type 发起身份, type 主题状态,
+  发起通知谁, 回复通知谁, 关闭通知谁, 主题标题上限, 主题内容上限, 不能点评回复话, 回复上限, 断句, type 主题项目, type 发起身份, type 主题状态,
 } from "@/packs/coach/lib/coach-topic";
 import { 能看项目, 权限项目选, type 谁 } from "@/lib/enterprise/permissions";
 import { 读离职交接自, 读离职交接批 } from "@/lib/enterprise/offboard-trace";
@@ -59,8 +59,8 @@ export type 主题人 = { id: string; name: string; 身份: string };
 export type 主题回复给界面 = { id: string; name: string; body: string; createdAt: string; 是负责人: boolean;
   /** 认可（T-0664）：谁、何时；id = 认可人 */
   认可: { id: string; name: string; at: string }[]; 我认可了: boolean; 能点评: boolean;
-  /** 改一句：每个原句一条、取最新一版；版数 = 这句一共改过几次 */
-  改句: { 原句: string; 改后: string; name: string; at: string; 版数: number }[];
+  /** 改一句：每一句一条、取最新一版；句 = 第几句（断句的下标） */
+  改句: { 句: number; 原句: string; 改后: string; name: string; at: string }[];
 };
 export type 主题给界面 = {
   id: string; node: string; title: string; body: string; status: 主题状态; createdAt: string; closedAt: string | null;
@@ -114,7 +114,7 @@ export function 署名身份(t: { authorId: string; authorRole?: string | null }
   return 发起身份of({ id: t.authorId, role: 作者账号 ?? null }, 判, org) ?? 角色叫法(org, t.authorId);
 }
 
-type 主题库行 = { id: string; projectId: string; node: string; title: string; body: string; authorId: string; authorRole: string | null; status: string; closedById: string | null; closedAt: Date | null; deletedAt: Date | null; createdAt: Date; replies: { id: string; userId: string; body: string; createdAt: Date; nods: { userId: string; at: Date }[]; edits: { userId: string; original: string; revised: string; at: Date }[] }[] };
+type 主题库行 = { id: string; projectId: string; node: string; title: string; body: string; authorId: string; authorRole: string | null; status: string; closedById: string | null; closedAt: Date | null; deletedAt: Date | null; createdAt: Date; replies: { id: string; userId: string; body: string; createdAt: Date; nods: { userId: string; at: Date }[]; edits: { userId: string; sentence: number; original: string; revised: string; at: Date }[] }[] };
 
 /** 回复连它的认可、改句一起读，都按时间升序 */
 const 回复带 = { orderBy: { createdAt: "asc" }, include: { nods: { orderBy: { at: "asc" } }, edits: { orderBy: { at: "asc" } } } } as const;
@@ -153,11 +153,9 @@ async function 给界面(me: 谁, 行们: 主题库行[], p: 项目行, 判: 主
       认可: r.nods.map((n) => ({ id: n.userId, name: 叫(n.userId), at: n.at.toISOString() })),
       我认可了: r.nods.some((n) => n.userId === me.id),
       能点评: !不能点评回复话(me, t, 判, org, r.userId),
-      // edits 按时间升序：同一原句后面的盖前面的
-      改句: [...Map.groupBy(r.edits, (e) => e.original).values()].map((版们) => {
-        const e = 版们[版们.length - 1];
-        return { 原句: 码(e.original), 改后: 码(e.revised), name: 叫(e.userId), at: e.at.toISOString(), 版数: 版们.length };
-      }),
+      // edits 按时间升序：同一句后面的盖前面的
+      改句: [...new Map(r.edits.map((e) => [e.sentence, e])).values()]
+        .map((e) => ({ 句: e.sentence, 原句: 码(e.original), 改后: 码(e.revised), name: 叫(e.userId), at: e.at.toISOString() })),
     })),
     能回: 能回主题(me, t, 判, org), 能关: 能关主题(me, t, 判, org, !!作者看得到 && !作者看得到.has(t.authorId)), 能删,
     ...(录 ? { 录音: { id: 录.id, 时长毫秒: 录.durationMs, 能听: 能听原声(me, 录, 判, org), 转写: 码(给人看的文字(录.transcript, me, org, 判)), 音频没了: !!录.audioPurgedAt } } : {}),
@@ -407,18 +405,26 @@ export async function 撤回认可(me: 人, replyId: string): Promise<结果> {
   return { ok: true };
 }
 
-/** 改一句：原句须在回复原文里；回复原文不动，每改一次存一行。看的人看到的是打码字，先按原文还原再判、再存 */
-export async function 改一句(me: 人, replyId: string, 原句: unknown, 改后: unknown): Promise<结果> {
+/**
+ * 改一句：第几句和原句要对得上（原文的字，或看的人看到的打码字）；回复原文不动，每改一次存一行。
+ * 改后里的打码字按原文还原再判、再存：框里带出的是最新改后那句，所以以前的改后（新的在前）也算原文
+ */
+export async function 改一句(me: 人, replyId: string, 第几句: unknown, 原句: unknown, 改后: unknown): Promise<结果> {
   const x = await 要点评的回复(me, replyId);
   if (!x.ok) return x;
-  const 理 = (s: unknown) => (typeof s === "string" ? 打码还原(s.trim(), [x.r.body]) : "");
-  const original = 理(原句), revised = 理(改后);
-  if (!original) return { ok: false, error: "先在回复里选中要改的那一句" };
-  if (!x.r.body.includes(original)) return { ok: false, error: "这句不在这条回复里，重新选一下" };
+  const 传来 = typeof 原句 === "string" ? 原句.trim() : "";
+  if (!传来) return { ok: false, error: "先在回复里选中要改的那一句" };
+  // 下标不是整数、越界：取不到这一句
+  const i = Number.isInteger(第几句) ? (第几句 as number) : -1;
+  const 句 = 断句(x.r.body)[i];
+  if (!句 || (传来 !== 句.字 && 传来 !== 断句(码of(x.p)(x.r.body))[i]?.字)) return { ok: false, error: "这条回复改过了，刷新再改" };
+  const 版们 = await defaultClient.entCoachEdit.findMany({ where: { replyId: x.r.id, sentence: i }, orderBy: { at: "desc" }, select: { revised: true } });
+  const revised = typeof 改后 === "string" ? 打码还原(改后.trim(), [...版们.map((v) => v.revised), 句.字, x.r.body]) : "";
   if (!revised) return { ok: false, error: "改后的话不能是空的" };
-  if (revised === original) return { ok: false, error: "改后和原句一样" };
+  if (版们.length && revised === 版们[0].revised) return { ok: false, error: "和现在改后的那句一样" };
+  if (revised === 句.字) return { ok: false, error: "改后和原句一样" };
   if (revised.length > 回复上限) return { ok: false, error: `改后最多 ${回复上限} 字` };
-  await 主题写(() => prisma.entCoachEdit.create({ data: { replyId: x.r.id, userId: me.id, original, revised, at: new Date() } }));
+  await 主题写(() => prisma.entCoachEdit.create({ data: { replyId: x.r.id, userId: me.id, sentence: i, original: 句.字, revised, at: new Date() } }));
   await 点评留痕(me, "coach-edit", "改了回复里的一句", x);
   return { ok: true };
 }

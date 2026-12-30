@@ -70,10 +70,10 @@ export async function 撤回认可动作(replyId: string): Promise<结果> {
   }
 }
 
-export async function 改一句动作(replyId: string, 原句: unknown, 改后: unknown): Promise<结果> {
+export async function 改一句动作(replyId: string, 第几句: unknown, 原句: unknown, 改后: unknown): Promise<结果> {
   if (包没装("教练")) return { ok: false, error: "这个版本没有开通教练" };
   try {
-    return await 改一句(await requireUser(), replyId, 原句, 改后);
+    return await 改一句(await requireUser(), replyId, 第几句, 原句, 改后);
   } catch (e) {
     return 不在了(e);
   }
