@@ -26,7 +26,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 能力表, 注入授权读取 } from "@/lib/capability";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";
-import { 打法写 } from "@/lib/team-scope";
+import { 打法写 } from "@/lib/playbook-write-scope";
 import { 备打法 } from "@/lib/agent/playbook-prompt";
 import { agent端口 } from "@/packs/agent-ports";
 import { 把关人键, 能审打法, 能看打法页, 读我跟的教练 } from "@/packs/coach/lib/playbook-gate";
