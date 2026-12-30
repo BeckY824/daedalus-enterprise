@@ -1,5 +1,6 @@
 /**
  * T-0086 公海计时的随机顺序测试：三态夜扫、领取、退回任意穿插，时间往前走。
+ * 「夜扫」= 当天夜里那遍加早间提醒：提醒没发够三次，夜扫不收客户。
  * 永远成立：客户不丢；要么在公海、要么有且只有一位负责人，和按操作记下来的一致；
  * 夜扫收走的客户，从接手那天起（扣掉驻场暂缓冻结的天数）至少走满 沉睡到进公海 的天数；
  * 同一位不收两遍到通知两遍；被拒的操作什么都不改、不发通知。
@@ -21,12 +22,13 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 领取, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
 import { 三态夜扫, 三态扫过键 } from "@/lib/enterprise/tri-state-db";
+import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { beijingDay } from "@/lib/business-clock";
 import { 补内贸线 } from "./helpers/seed-line";
 
 const 天 = 86_400_000;
-const 基 = 1_550_000_000_000;
+const 基 = 1_550_021_600_000; // 固定时钟，北京时间上午（过了早间提醒时刻）
 const 满 = 默认三态规则.内贸.待回收 + 默认三态规则.内贸.进公海;
 const 客数 = 3;
 const 步数 = Number(process.env.FUZZ_STEPS ?? 30);
@@ -47,9 +49,14 @@ function 随机(seed: number) {
 
 const 袋 = ["夜扫", "夜扫", "夜扫", "夜扫", "领取", "领取", "领取", "退回"] as const;
 type 步 = { 做: (typeof 袋)[number]; 客: number; 人: number; 过: number };
+/** 每个种子开头固定走一遍关键动作：发满三次提醒后被夜扫收走，再领、退、领 */
+const 垫步: 步[] = [
+  ...[180, 10, 10, 10].map((过) => ({ 做: "夜扫" as const, 客: 0, 人: 0, 过 })),
+  ...([["领取", 0], ["退回", 0], ["领取", 2]] as const).map(([做, 客]) => ({ 做, 客, 人: 1, 过: 0 })),
+];
 const 造步 = (seed: number): 步[] => {
   const r = 随机(seed);
-  return Array.from({ length: 步数 }, () => ({ 做: 袋[r(袋.length)], 客: r(客数), 人: r(2), 过: [0, 1, 30, 100, 200][r(5)] }));
+  return [...垫步, ...Array.from({ length: 步数 }, () => ({ 做: 袋[r(袋.length)], 客: r(客数), 人: r(2), 过: [0, 1, 30, 100, 200][r(5)] }))];
 };
 const 写步 = (s: 步) => `${s.做}(客户${s.客},销售${s.人},过${s.过}天)`;
 
@@ -73,7 +80,7 @@ async function 跑(步们: 步[]): Promise<string[]> {
   await saveBusiness({ ...(await getBusiness()), projectMode: true });
   await setSetting(规则.按组织看客户.key, true);
   await 补内贸线();
-  await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: beijingDay(new Date(基 - 天)) }, 三态: { ...默认三态规则, 开: true } });
+  await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: beijingDay(new Date(基)) }, 三态: { ...默认三态规则, 开: true } });
   invalidateSettingsCache();
   忘掉企业版范围();
 
@@ -118,6 +125,8 @@ async function 跑(步们: 步[]): Promise<string[]> {
       await 三态夜扫(现在);
       expect(await 新通知(), `${说}：同一天重扫又发了通知`).toEqual([]);
       expect((await 在公海()).size, `${说}：同一天重扫又收了客户`).toBe(池.size);
+      await 钟上三态提醒(现在);
+      通知 = [...通知, ...(await 新通知())];
     } else {
       if (s.做 === "领取") {
         const r = await 以(销[s.人], () => 领取([客们[i]]));
