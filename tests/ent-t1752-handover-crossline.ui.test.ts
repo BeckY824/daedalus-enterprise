@@ -102,6 +102,17 @@ it("没发成：框不关、写服务端的话，已选的还在，能再发", a
   await page.close();
 });
 
+it("交接框每行写现在和接手人的业务线（两边都做照写）；别人客户上的项目写客户负责人不变", async () => {
+  const 有客户 = await 开({ u2: 看("内贸", [["客户", "a", "外贸"]]) });
+  await expect.poll(() => 有客户.page.getByTestId("cross-line-row").innerText()).toContain("现在 外贸 · 接手人 内贸 → 转后");
+  expect(await 有客户.page.getByTestId("cross-line").innerText()).not.toContain("客户负责人不变");
+  await 有客户.page.close();
+  const 只项目 = await 开({ u2: 看(null, [["项目", "p1", null]]) });
+  await expect.poll(() => 只项目.page.getByTestId("cross-line-row").innerText()).toContain("现在 没标 · 接手人 两边都做 → 转后");
+  await 只项目.page.getByTestId("cross-line-group").getByText("客户负责人不变").waitFor();
+  await 只项目.page.close();
+});
+
 it.each([[1280, "light"], [1280, "dark"], [390, "light"]] as const)("%i %s：不横滚，按钮不盖住最后一行", async (w, mode) => {
   const { page, errors } = await 开({ u2: 看(null, [...三处, ["项目", "p3", "外贸"], ["项目", "p4", "外贸"]]) }, w, mode);
   await 点(page, 4, "内贸");
