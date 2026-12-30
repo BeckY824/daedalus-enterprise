@@ -2,7 +2,7 @@
 
 import { 去价卡 } from "@/packs/price-cards";
 import AskFinance from "@/packs/ask-finance-card";
-import { 空显 } from "@/lib/empty-value";
+import { 空显, 空值符 } from "@/lib/empty-value";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, useTransition, type CSSProperties, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { 定位到模块 } from "./locate-block";
@@ -35,7 +35,7 @@ import { 没推话, 到别处话 } from "./fill-advance";
 import type { 项目详情 } from "./ProjectDetail";
 import type { 联系人 } from "./ProjectTeam";
 import { useFormDraft } from "@/components/FormDraft";
-import StockWhere from "./StockWhere";
+import StockWhere, { 备货下拉 } from "./StockWhere";
 import { 页面现值, type 看到值 } from "@/lib/project/edit-seen";
 import { 少动, 滚法 } from "@/lib/reduced-motion";
 import { 滚到并闪 } from "@/lib/flash";
@@ -106,6 +106,8 @@ export function 定位到附件格(项: string): boolean {
   return true;
 }
 
+const 是备货格 = (k: string) => k === "备货状态" || k === "已备货";
+
 /**
  * 「完成节点」框（M-节点-05/09，11-03 一窗填完）：还差的必填直接摆输入，控件和页面上编辑这一项时一样；
  * 点一个按钮存齐并推进。存的逻辑在 lib/project/required-fill.ts，校验、权限都在原来的 action 里
@@ -151,7 +153,9 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     if (x) 报清约.current?.(`已推进到 ${x.到}；${清掉约话(x.约)}`);
   };
   useEffect(() => () => 说清约(), []); // eslint-disable-line react-hooks/exhaustive-deps -- 只在框没了时说一次，读的都是 ref
-  const [草稿, set草稿] = useState<草稿们>(() => 读草稿() ?? {});
+  const [原稿, set草稿] = useState<草稿们>(() => 读草稿() ?? {});
+  // 备货状态现在只看的：以前留下的草稿里有它也不认（内存里的、本机带回的都算），免得主按钮亮着、点了被拒又清不掉（T-1756）
+  const 草稿: 草稿们 = p.备货物流?.备货只看 ? Object.fromEntries(Object.entries(原稿).filter(([k]) => !是备货格(k))) : 原稿;
   const [已存, set已存] = useState<string[]>([]);
   const [失败, set失败] = useState<Partial<Record<string, string>>>({});
   const [话, set话] = useState<string | null>(null);
@@ -367,7 +371,8 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
       case "标签":
         return <Select aria-label={名} style={满宽} allowClear placeholder={未选占位} value={字 || undefined} options={[不填项, ...(p.项目标签?.选项 ?? []).map((x) => ({ value: x, label: x }))]} onChange={(x?: string) => 改(k, 去不填(x))} />;
       case "备货":
-        return <><Select aria-label={名} style={满宽} allowClear value={字 || undefined} placeholder={未选占位} options={[不填项, ...(p.备货物流?.备货选项 ?? 种子下拉(备货状态们))]} onChange={(x?: string) => 改(k, 去不填(x))} /><StockWhere 话={p.备货物流?.备货去哪} /></>;
+        if (p.备货物流?.备货只看) return <><span>{状态名(p.备货物流.备货选项, p.备货物流.备货状态) ?? 空值符}</span><StockWhere 话={p.备货物流.备货只看.话} /></>;
+        return <><Select aria-label={名} style={满宽} value={字 || undefined} placeholder={未选占位} {...备货下拉(p.备货物流?.备货选项 ?? 种子下拉(备货状态们), p.备货物流?.备货只能补)} onChange={(x?: string) => 改(k, 去不填(x))} /><StockWhere 话={p.备货物流?.备货去哪} /></>;
       case "物流":
         return <Select aria-label={名} style={满宽} allowClear value={字 || undefined} placeholder={未选占位} options={[不填项, ...(p.备货物流?.物流状态.选项 ?? []).map((x) => ({ value: x, label: x }))]} onChange={(x?: string) => 改(k, 去不填(x))} />;
       case "单号":
@@ -439,7 +444,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
             const 类 = 归类(k, 环);
             const 存上了 = 已存.includes(k);
             const 项 = k as 必填项;
-            const 问题 = 类.类 === "填" && !存上了 && !草稿是空的(项, 值(项)) ? 草稿问题(项, 值(项), 环) : null;
+            const 问题 = 类.类 === "填" && !存上了 && !(是备货格(项) && p.备货物流?.备货只看) && !草稿是空的(项, 值(项)) ? 草稿问题(项, 值(项), 环) : null;
             const 现值话 = 类.类 === "填" && !存上了 ? 现值不算的话(项, p) : null;
             return (
               <li key={k} data-required={k} tabIndex={-1} style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>

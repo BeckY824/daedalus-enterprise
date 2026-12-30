@@ -368,6 +368,21 @@ export async function 货已备好(me: 发货操作人, shipmentId: string, vers
   return { ok: true, ...给岗位看(await 当场推进(me, p.id, 单.id)) };
 }
 
+/** T-1756：发货待办里待备货的行，生产名单里的人和系统管理员标「未生产 / 生产中」（「已备货」只走 货已备好） */
+export async function 改备货状态(me: 发货操作人, shipmentId: string, 值: unknown): Promise<结果> {
+  const 头 = await 岗位开头("生产", me, shipmentId);
+  if (!头.ok) return 头;
+  const { 单, p } = 头;
+  if (值 !== "未生产" && 值 !== "生产中") return 拒("备货状态只能选「未生产」或「生产中」");
+  return 头.写(async (tx) => {
+    // 事务里再认一次：别人刚点了「货已备好」的不许盖回去
+    if (!(await tx.entShipment.count({ where: { id: 单.id, status: "待备货" } }))) return 拒(发货话.处理过);
+    await 写项目货(tx, p.id, { stockStatus: 值 });
+    await 记日志(tx, me, p, `把备货状态改成「${值}」${头.代话}`);
+    return { ok: true as const };
+  });
+}
+
 /** 叫车：发运填到车时间、单号 */
 export async function 安排发运(me: 发货操作人, shipmentId: string, x: { pickupAt?: unknown; note?: unknown; trackingNo?: unknown; overwrite?: unknown; 看过安排?: unknown }, 现在: Date = new Date()): Promise<结果> {
   const 头 = await 岗位开头("发运", me, shipmentId);

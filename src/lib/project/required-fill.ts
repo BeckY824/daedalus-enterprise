@@ -128,7 +128,7 @@ export type 补齐项目 = {
   结算?: { 订单: boolean; 币种: string | null };
   项目新字段?: { painPoints?: string | null; contractStatus?: string | null; 合同选项?: 状态下拉行[] };
   /** 备货状态、物流状态（现值 + 字典选项）、物流单号（企业版才有）；运输中 = 物流状态里算「运输中」的名字（没给 = 只认默认名） */
-  备货物流?: { 备货状态: string | null; 备货选项?: 状态下拉行[]; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null; 已签收?: 已签收格; 运输中?: readonly string[] };
+  备货物流?: { 备货状态: string | null; 备货选项?: 状态下拉行[]; /** 发过货、只能补成「已备货」（T-1756） */ 备货只能补?: boolean; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null; 已签收?: 已签收格; 运输中?: readonly string[] };
   画像?: { 值: Partial<Record<string, string | string[] | null>> } | null;
   acceptancePassed: boolean;
   balanceSettled: boolean;
