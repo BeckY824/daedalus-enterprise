@@ -33,17 +33,21 @@ export const 取打法上限 = 500;
 const 客户名起比字数 = 4;
 const 过期话 = "刚被别人改过，请刷新";
 
-const 手机号样 = /(?<!\d)(?:1[3-9]\d(?:[\s-]?\d){8}|0\d{2,3}[\s-]\d{7,8})(?!\d)|\+\d(?:[\s()-]{0,2}\d){7,}/;
+/** 认号码前先去掉点、横线、空格、括号（换行留着，免得两行的数字接成一串） */
+const 去分隔 = (s: string) => s.replace(/[ \t\u00a0.\-\u2010-\u2015()]/g, "");
+const 手机号样 = /(?<!\d)(?:1[3-9]\d{9}|0\d{9,11})(?!\d)|\+\d{8,}/;
+/** 比客户名前两边都去空白、英文转小写（SQLite 的 lower 只管英文字母，这边也只转英文） */
+const 归一 = (s: string) => s.replace(/\s+/g, "").replace(/[A-Z]+/g, (x) => x.toLowerCase());
 const 邮箱样 = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
 
 /** 逐格查号码、邮箱、客户全名；有就返回指明哪一格的话 */
 async function 查真数据(db: 库, 格们: readonly (readonly [string, string])[]): Promise<string | null> {
   for (const [格, 原] of 格们) {
     const 文 = 原.normalize("NFKC");
-    const 是什么 = 邮箱样.test(文) ? "邮箱" : 手机号样.test(文) ? "手机号" : null;
+    const 是什么 = 邮箱样.test(文) ? "邮箱" : 手机号样.test(去分隔(文)) ? "手机号" : null;
     if (是什么) return `「${格}」里有${是什么}，请删掉再存`;
     // 全部客户都要比，不按可见范围；只问有没有，不把名字带出来
-    const 中 = await db.$queryRaw<unknown[]>`SELECT 1 FROM "Customer" WHERE length("name") >= ${客户名起比字数} AND (instr(${原}, "name") > 0 OR instr(${文}, "name") > 0) LIMIT 1`;
+    const 中 = await db.$queryRaw<unknown[]>`SELECT 1 FROM "Customer" WHERE length("name") >= ${客户名起比字数} AND (instr(${归一(原)}, lower(replace(replace(replace("name", ' ', ''), char(160), ''), char(12288), ''))) > 0 OR instr(${归一(文)}, lower(replace(replace(replace("name", ' ', ''), char(160), ''), char(12288), ''))) > 0) LIMIT 1`;
     if (中.length) return `「${格}」里有客户全名，请改成泛称再存`;
   }
   return null;
@@ -86,6 +90,12 @@ async function 读版(tx: 库, versionId: string) {
   return { 版, 条: await 读条(tx, 版.playbookId) };
 }
 
+/** 改过这一版的所有人 */
+function 改过的人(版: { editorId: string | null; editorIds: string | null }): string[] {
+  const 列表 = 版.editorIds ? (JSON.parse(版.editorIds) as string[]) : [];
+  return [...new Set([...列表, ...(版.editorId ? [版.editorId] : [])])];
+}
+
 /** 作者这边的动作（改、送审、撤回）：教练层只认作者本人，否则改的人能审自己改的 */
 function 要是作者(条: { authorId: string | null }, 人: 操作人) {
   if (条.authorId && 条.authorId !== 人.id) throw new 拒("只有作者本人能改这条打法");
@@ -97,7 +107,7 @@ export async function 存草稿(人: 操作人, 入: 草稿入, 现在: Date): P
   if (!条项.title) return { ok: false, error: "请填标题" };
   if (!版项.say) return { ok: false, error: "请填怎么说" };
   return 事务(async (tx) => {
-    const 错 = await 查真数据(tx, [["标题", 条项.title], ["什么情况用", 条项.signal], ["怎么判断", 版项.judge], ["怎么说", 版项.say], ["不许说", 版项.avoid]]);
+    const 错 = await 查真数据(tx, [["标题", 条项.title], ["阶段", 条项.stage ?? ""], ["什么情况用", 条项.signal], ["怎么判断", 版项.judge], ["怎么说", 版项.say], ["不许说", 版项.avoid]]);
     if (错) throw new 拒(错);
     const 旧 = 入.id ? await 读条(tx, 入.id) : null;
     if (旧) 要是作者(旧, 人);
@@ -106,7 +116,7 @@ export async function 存草稿(人: 操作人, 入: 草稿入, 现在: Date): P
 
     if (!旧) {
       const 条 = await tx.entPlaybook.create({ data: { ...条项, layer: 入.层, authorId: 作者, createdAt: 现在, updatedAt: 现在 } });
-      const 版 = await tx.entPlaybookVersion.create({ data: { ...版项, editorId: 人.id, playbookId: 条.id, no: 1, status: "草稿", createdAt: 现在 } });
+      const 版 = await tx.entPlaybookVersion.create({ data: { ...版项, editorId: 人.id, editorIds: JSON.stringify([人.id]), playbookId: 条.id, no: 1, status: "草稿", createdAt: 现在 } });
       await 记(tx, 人, "create", 条.id, `新建打法「${条项.title}」第 1 版草稿`);
       return { ok: true as const, id: 条.id, versionId: 版.id, 第几版: 1 };
     }
@@ -118,12 +128,14 @@ export async function 存草稿(人: 操作人, 入: 草稿入, 现在: Date): P
     if (旧.liveVersion !== null && 条项变了) throw new 拒("已生效的打法不能改标题、业务线、阶段和什么情况用；要改请另建一条");
     改到(await tx.entPlaybook.updateMany({ where: { id: 旧.id, deletedAt: null, liveVersion: 旧.liveVersion }, data: { ...条项, updatedAt: 现在 } }));
     if (末?.status === "草稿") {
-      改到(await tx.entPlaybookVersion.updateMany({ where: { id: 末.id, status: "草稿" }, data: { ...版项, editorId: 人.id } }));
+      改到(await tx.entPlaybookVersion.updateMany({ where: { id: 末.id, status: "草稿" }, data: { ...版项, editorId: 人.id, editorIds: JSON.stringify([...new Set([...改过的人(末), 人.id])]) } }));
       await 记(tx, 人, "update", 旧.id, `改打法「${条项.title}」第 ${末.no} 版草稿`);
       return { ok: true as const, id: 旧.id, versionId: 末.id, 第几版: 末.no };
     }
     const no = (末?.no ?? 0) + 1;
-    const 版 = await tx.entPlaybookVersion.create({ data: { ...版项, editorId: 人.id, playbookId: 旧.id, no, status: "草稿", createdAt: 现在 } });
+    // 上一版没审过（退回、作废）：新版多半接着它改，改过它的人一起记
+    const 前人 = 末 && 末.status !== "生效过" ? 改过的人(末) : [];
+    const 版 = await tx.entPlaybookVersion.create({ data: { ...版项, editorId: 人.id, editorIds: JSON.stringify([...new Set([...前人, 人.id])]), playbookId: 旧.id, no, status: "草稿", createdAt: 现在 } });
     await 记(tx, 人, "create", 旧.id, `打法「${条项.title}」出第 ${no} 版草稿`);
     return { ok: true as const, id: 旧.id, versionId: 版.id, 第几版: no };
   });
@@ -136,7 +148,7 @@ export async function 送审(人: 操作人, versionId: string, 现在: Date): P
     if (版.status !== "草稿") throw new 拒(过期话);
     if (条.authorId && !(await 在用(tx, 条.authorId))) throw new 拒("作者账号已停用，不能送审");
     // 存稿以后可能才建了同名客户
-    const 错 = await 查真数据(tx, [["标题", 条.title], ["什么情况用", 条.signal], ["怎么判断", 版.judge], ["怎么说", 版.say], ["不许说", 版.avoid]]);
+    const 错 = await 查真数据(tx, [["标题", 条.title], ["阶段", 条.stage ?? ""], ["什么情况用", 条.signal], ["怎么判断", 版.judge], ["怎么说", 版.say], ["不许说", 版.avoid]]);
     if (错) throw new 拒(错);
     改到(await tx.entPlaybookVersion.updateMany({ where: { id: 版.id, status: "草稿" }, data: { status: "待审", submittedAt: 现在 } }));
     await 记(tx, 人, "update", 条.id, `打法「${条.title}」第 ${版.no} 版送审`);
@@ -159,7 +171,7 @@ async function 定稿(人: 操作人, 入: 审入, 现在: Date, 结论: { statu
   if (!入.能审) return { ok: false, error: "你不能审打法" };
   return 事务(async (tx): Promise<结果> => {
     const { 版, 条 } = await 读版(tx, 入.versionId);
-    if (条.authorId === 人.id || 版.editorId === 人.id) throw new 拒("自己写的要由别人审");
+    if (条.authorId === 人.id || 改过的人(版).includes(人.id)) throw new 拒("自己写的要由别人审");
     const 还是那次 = { id: 版.id, status: "待审", submittedAt: 入.送审于 };
     if (条.authorId && !(await 在用(tx, 条.authorId))) {
       改到(await tx.entPlaybookVersion.updateMany({ where: 还是那次, data: { status: "作废" } }));
@@ -226,7 +238,7 @@ export async function 取生效的(问: { 层?: 存打法层; 作者?: string; �
   return 条们.flatMap((x) => {
     const v = 版表.get(x.id);
     if (!v) return [];
-    return [{ id: x.id, 层: x.layer as 打法层, 标题: x.title, 怎么判断: v.judge, 怎么说: v.say, 不许说: v.avoid, 出处: { 作者: x.authorId ? (名表.get(x.authorId) ?? null) : null, 第几版: v.no } }];
+    return [{ id: x.id, 层: x.layer as 打法层, 标题: x.title, 什么情况用: x.signal, 阶段: x.stage, 怎么判断: v.judge, 怎么说: v.say, 不许说: v.avoid, 出处: { 作者: x.authorId ? (名表.get(x.authorId) ?? null) : null, 第几版: v.no } }];
   });
 }
 

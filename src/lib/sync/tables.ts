@@ -118,6 +118,8 @@ export const 不同步表 = [
   "AuditLogTarget",
   // 话术库（2026-12-11，迁移 20261211120000）：企业版一台服务器上的网页，不走团队同步
   "EntScript", "EntScriptScene", "EntRecordingStar", "EntRecordingStarVote",
+  // 打法（迁移 20261229120000）：企业版一台服务器上的网页，不走团队同步
+  "EntPlaybook", "EntPlaybookVersion",
   // 能力打分存分（2026-12-13，迁移 20261213100000）：同上，企业版一台服务器上的网页
   "EntSkillScore",
   // 共享确认（1213A-H10，迁移 20261213230000）：同上，企业版一台服务器上的网页
@@ -306,6 +308,9 @@ export const 指向人的列: [string, string][] = [
   // 话术库（2026-12-11）：创建人，不建外键
   ["EntScript", "createdById"],
   ["EntScriptScene", "createdById"],
+  // 打法：作者、改稿人、审的人，不建外键。editorIds 是 JSON 快照（改过这一版的人），不随改指走
+  ["EntPlaybook", "authorId"],
+  ["EntPlaybookVersion", "editorId"],
   // 录音加精（2026-12-11）：提名人、确认人、投票人，不建外键
   ["EntRecordingStar", "nominatorId"],
   ["EntRecordingStar", "decidedById"],

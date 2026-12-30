@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS "EntPlaybookVersion" (
     "say" TEXT NOT NULL,
     "avoid" TEXT NOT NULL,
     "editorId" TEXT,
+    "editorIds" TEXT,
     "status" TEXT NOT NULL DEFAULT '草稿',
     "submittedAt" DATETIME,
     "reviewerId" TEXT,
