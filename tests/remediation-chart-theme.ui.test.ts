@@ -16,7 +16,9 @@ beforeAll(async()=>{
  browser=await chromium.launch();
 },120000);
 afterAll(async()=>{await browser?.close()});
-async function open(){const p=await browser.newPage({viewport:{width:900,height:600}});p.setDefaultTimeout(5000);const errors:string[]=[];p.on("pageerror",e=>errors.push(e.stack??e.message));await p.route("http://chart.test/**",r=>r.fulfill({contentType:"text/html",body:"<meta charset='utf-8'><div id='root'></div>"}));await p.goto("http://chart.test");await p.addStyleTag({content:css});await p.addScriptTag({content:bundle});try{await p.locator("canvas").waitFor()}catch(e){console.log("chart-debug",errors,await p.locator("#root").innerHTML());throw e}return p}
+async function open(){const p=await browser.newPage({viewport:{width:900,height:600}});
+await p.addInitScript(() => Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 8 })); // 跑机 4 核也不进轻量显示（T-1763）
+p.setDefaultTimeout(5000);const errors:string[]=[];p.on("pageerror",e=>errors.push(e.stack??e.message));await p.route("http://chart.test/**",r=>r.fulfill({contentType:"text/html",body:"<meta charset='utf-8'><div id='root'></div>"}));await p.goto("http://chart.test");await p.addStyleTag({content:css});await p.addScriptTag({content:bundle});try{await p.locator("canvas").waitFor()}catch(e){console.log("chart-debug",errors,await p.locator("#root").innerHTML());throw e}return p}
 it("真实ECharts原地切换明暗，主色/文字/背景即时跟随且不改业务数据",async()=>{
  const p=await open();try{
  await p.evaluate(()=>Reflect.get(window,"__toggle")());

@@ -15,7 +15,7 @@
  * 动效时长曲线都在 globals.css（.hold-*），灌满那 1.2 秒是规矩不是动效，所以写在这里。
  */
 import { useEffect, useId, useRef, useState } from "react";
-import { useReducedMotion } from "motion/react";
+import { useSystemReducedMotion } from "@/lib/reduced-motion";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 
@@ -37,7 +37,7 @@ export default function HoldConfirm({
   毫秒?: number;
 }) {
   const { 时长 } = useMotionTheme();
-  const 少动 = useReducedMotion();
+  const 少动 = useSystemReducedMotion();
   /** 中途松手，灌进去的那一截退回去：跟手的那一档（--t-fast）；减弱动态下直接归零 */
   const 退回毫秒 = 少动 ? 0 : 时长.fast * 1000;
   const 说明号 = useId();

@@ -19,7 +19,8 @@
  * 名字是英文的：eslint 的 react-hooks 规则按「首字母大写」认组件，
  * 中文名的函数里调 hook 会被判成非组件。属性名照旧用中文。
  */
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useSystemReducedMotion } from "@/lib/reduced-motion";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 默认过渡 } from "@/lib/motion";
 
@@ -35,7 +36,7 @@ export default function Rise({
   children: React.ReactNode;
 }) {
   const 动效值 = useMotionTheme();
-  const 少动 = useReducedMotion();
+  const 少动 = useSystemReducedMotion();
   return (
     <motion.div
       className={className}

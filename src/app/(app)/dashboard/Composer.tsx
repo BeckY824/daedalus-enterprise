@@ -14,7 +14,7 @@ import ModelPicker from "@/components/ModelPicker";
 import { 读一个, 并进, type 附件 } from "@/components/AskFiles";
 import { 截图名, 是图片文件 } from "@/lib/ask-image";
 import { LoadingOutlined } from "@/components/icons";
-import { useReducedMotion } from "motion/react";
+import { useSystemReducedMotion } from "@/lib/reduced-motion";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 飞进去 } from "./home-look";
 import type { ModelOption } from "@/lib/llm";
@@ -235,7 +235,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   /** 认成了但要说一句的（长图只认了前一部分）：写在输入框下面，下一次带文件时收 */
   const [认图提示, set认图提示] = useState("");
   const 动效 = useMotionTheme();
-  const 少动 = useReducedMotion();
+  const 少动 = useSystemReducedMotion();
   useComposerHeight(composerRef);
   /*
     设计语言 HC-2a（C8-A）：回答 ⋯ 里的「引用到新问题」。TurnView 从那一轮冒一个事件上来，
@@ -425,7 +425,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
     }
     if (x.kind === "fill") {
       // home.hero：点的是一颗示例，先让它飞进框里再填字（减弱动态 / 量不到 = 直接填）
-      if (从 && taRef.current) await 飞进去(从, taRef.current, 动效, !!少动);
+      if (从 && taRef.current) await 飞进去(从, taRef.current, 动效, 少动);
       setQ(x.question);
       requestAnimationFrame(() => {
         const ta = taRef.current;
