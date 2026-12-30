@@ -11,6 +11,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 import { 交接全部, 交接平均 } from "@/app/(app)/projects/handover/actions";
+import { 读离职交接 } from "@/lib/enterprise/offboard-handover";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 
 let 走 = "", 接 = "", 客 = "";
@@ -55,6 +56,15 @@ const 接手确认 = async () => {
 };
 
 describe("全部交给另一条线的人", () => {
+  it("项目个数只数没结束的：回执和发起前一个数", async () => {
+    await prisma.entMember.update({ where: { userId: 接 }, data: { line: "内贸" } });
+    const 结束 = await 建项目(客, 走, "内贸");
+    await prisma.project.update({ where: { id: 结束 }, data: { result: "赢单" } });
+    const [p] = (await 读离职交接(mocks.user)).filter((x) => x.id === 走);
+    expect(p.客户.reduce((n, c) => n + (c.在推项目数 ?? c.项目数), p.项目.length)).toBe(2);
+    const r = await 全交(走, 接);
+    expect(r.ok ? r.message : r.error).toContain("2 位客户、2 个项目");
+  });
   it("没带确认：拒，写还有几处要选业务线，一行不写", async () => {
     const r = await 全交(走, 接);
     expect(r.ok ? "" : r.error).toBe("还有 4 处要选业务线，没有发起");

@@ -278,6 +278,12 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date(), 收离
       const [线索, 渠道, 主渠道, 待办] = [数.线索.get(u.id) ?? 0, 数.渠道.get(u.id) ?? 0, 数.主渠道.get(u.id) ?? 0, 数.待办.get(u.id) ?? 0];
       if (!客户们.length && !项目们.length && !线索 && !渠道 && !主渠道 && !待办) continue;
       // 他自己的、待分配的、别的已停用同事进行中的
+      // 在推项目数只在和项目数不一样（有已结束的）时带
+      const 项目个数 = <P extends { ownerId: string; result: string | null }>(们: readonly P[], 算: (p: P) => boolean) => {
+        const 算的 = 们.filter(算);
+        const 在推 = 算的.filter((p) => p.result === null && p.ownerId !== "").length;
+        return { 项目数: 算的.length, ...(在推 !== 算的.length ? { 在推项目数: 在推 } : {}) };
+      };
       const 算项目 = (p: { ownerId: string; awaitAssignAt: Date | null; result: string | null }) =>
         p.ownerId === u.id || p.awaitAssignAt !== null || (停用.has(p.ownerId) && p.result === null);
       // 离职交接等确认：单条交客户的算列的那几位、单条交项目的算列的项目，全部的（老行没清点的）算他名下的都在等（handover-db.ts 离职盖住的客户）；
@@ -307,7 +313,7 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date(), 收离
         客户: 客户们.map((c) => {
           const 标 = 标日.get(`${u.id}|${c.id}`);
           const 原 = 原接手.get(`${u.id}|${c.id}`);
-          return { id: c.id, name: 客户显名(c), ...(原 ? { 原接手: 原 } : {}), ...(级别星(c.extra?.level) ? { 级别: 级别星(c.extra?.level) } : {}), ...(c.addrCountry?.trim() ? { 国家: c.addrCountry.trim() } : {}), ...(c.addrProvince?.trim() ? { 省: c.addrProvince.trim() } : {}), ...(c.addrCity?.trim() ? { 市: c.addrCity.trim() } : {}), ...(c.addrDistrict?.trim() ? { 区: c.addrDistrict.trim() } : {}), 项目数: (客户上的项目of.get(c.id) ?? []).filter(算项目).length, 在推项目数: (客户上的项目of.get(c.id) ?? []).filter((p) => p.result === null && p.ownerId !== "" && 算项目(p)).length, ...(挂of(c.id) ? { 交接中: 挂of(c.id)! } : {}), ...天(沟通们.客户, c.id), ...(标 ? { 待交接日: 标, 挂起天数: 差天(标, 今天), 挂起工作日: 工作日数(标, 今天), 超期: 交接挂起超了(标, 今天) } : {}) };
+          return { id: c.id, name: 客户显名(c), ...(原 ? { 原接手: 原 } : {}), ...(级别星(c.extra?.level) ? { 级别: 级别星(c.extra?.level) } : {}), ...(c.addrCountry?.trim() ? { 国家: c.addrCountry.trim() } : {}), ...(c.addrProvince?.trim() ? { 省: c.addrProvince.trim() } : {}), ...(c.addrCity?.trim() ? { 市: c.addrCity.trim() } : {}), ...(c.addrDistrict?.trim() ? { 区: c.addrDistrict.trim() } : {}), ...项目个数(客户上的项目of.get(c.id) ?? [], 算项目), ...(挂of(c.id) ? { 交接中: 挂of(c.id)! } : {}), ...天(沟通们.客户, c.id), ...(标 ? { 待交接日: 标, 挂起天数: 差天(标, 今天), 挂起工作日: 工作日数(标, 今天), 超期: 交接挂起超了(标, 今天) } : {}) };
         }),
         项目: 项目们.map((p) => ({ id: p.id, name: 公海名打码(p.name, !!p.customer.pool), 客户: 公海名打码(客户显名(p.customer), !!p.customer.pool), ...(项目挂of(p.id) ? { 交接中: 项目挂of(p.id)! } : {}), ...天(沟通们.项目, p.id) })),
         其余: { 线索, 渠道, 主渠道, 待办 },
