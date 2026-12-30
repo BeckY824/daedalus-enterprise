@@ -19,7 +19,7 @@ import { 看全部, 看得到, type 谁 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 名键 } from "@/lib/enterprise-import/clean";
 import { 名键必含字 } from "@/lib/search-keyword";
-import { 角色名 } from "@/lib/sync/dept-policy";
+import { 角色名 } from "@/lib/role-policy";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 拆角色, 直属上级of } from "./org-core";
 import { 读组织 } from "./org";

@@ -31,7 +31,6 @@ import { 号键SQL } from "@/lib/phone-dedupe";
 import { 同邮箱条件, 同微信条件 } from "@/lib/email-dedupe";
 import { 看全部, 看得到, 限定的我, 只读错误, type 谁 } from "@/lib/team-scope";
 import { 公海客户放回人们 } from "@/lib/owner-log-db";
-import { 问同事 } from "@/lib/sync/dedupe-client";
 import { 查重提示, 验号码, type 号码类型 } from "./contact-format";
 import { 跨类键, 跨类SQL, 按原值比的种类SQL, 占位 } from "./contact-dedupe-cross";
 export { 跨类键, 跨类SQL, 按原值比的种类SQL } from "./contact-dedupe-cross";
@@ -391,14 +390,6 @@ export async function 首条撞的(db: 库, ids: string[]) {
   return 们[0] ?? null;
 }
 
-/** 本机没撞的，再问一下团队版服务端（同 checkDuplicate）。旺旺 ID 服务端没有这一种，不问 */
-export async function 问同事撞没撞(类型: 号码类型, 值: string): Promise<查号结论 | null> {
-  const 种 = 类型 === "手机号" ? "phone" : 类型 === "邮箱" ? "email" : 类型 === "微信" ? "wechat" : null;
-  if (!种) return null;
-  const 撞 = await 问同事(种, 值);
-  return 撞 ? { 状态: "重复", 提示: 查重提示.重复(撞.同事), 撞: { id: null, name: null, school: null, salesOwnerName: 撞.同事, createdAt: null } } : null;
-}
-
 /**
  * 查重整套：全公司本机在用的比一遍，没撞看回收站（客户 11-05（X-10）），再没撞问团队版服务端。
  * 向导的「查重」按钮、建档向导联系人那一步、saveCustomer 保存前都走这一个
@@ -406,7 +397,7 @@ export async function 问同事撞没撞(类型: 号码类型, 值: string): Pro
 export async function 企业号码查重(db: 库, 号: { 类型: 号码类型; 值: string; 键: string }, 我: string, 读的我: 谁 | null): Promise<查号结论> {
   const ids = await 全公司查号(db, 号.类型, 号.值, 号.键);
   if (ids.length) return 撞号结论(db, ids, 我, 读的我, 号.值);
-  return (await 回收站撞没撞(db, 号)) ?? (await 问同事撞没撞(号.类型, 号.值)) ?? { 状态: "首次录入", 提示: 查重提示.首次录入, 撞: null };
+  return (await 回收站撞没撞(db, 号)) ?? { 状态: "首次录入", 提示: 查重提示.首次录入, 撞: null };
 }
 
 /**

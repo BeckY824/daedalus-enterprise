@@ -12,7 +12,6 @@ import fs from "node:fs";
 
 const mocks = vi.hoisted(() => ({ uid: "" }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => ({ id: mocks.uid, name: "u", email: "u", role: "SALES", title: "", avatar: null }), requireUser: async () => ({ id: mocks.uid, name: "u", email: "u", role: "SALES", title: "", avatar: null }) }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 

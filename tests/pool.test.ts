@@ -12,11 +12,9 @@ import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "我", email: "me@local", role: "ADMIN", title: "管理员", avatar: null as string | null },
-  团队: false,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => (mocks.团队 ? { teamId: "t", key: "k", device: "d" } : null) }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/app/(app)/customers/CustomersView", () => ({ default: () => null }));
 
@@ -40,7 +38,6 @@ let 同事: string;
 beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
-  mocks.团队 = false;
   我 = (await 造本人()).id;
   同事 = (await prisma.user.create({ data: { email: "b@local", name: "乙", role: "SALES", password: "x" } })).id;
   mocks.user = { ...mocks.user, id: 我, role: "ADMIN" };
@@ -270,14 +267,6 @@ describe("自动掉公海", () => {
     expect(await 自动掉公海(mocks.user, new Date(今.getTime() + 86400_000))).toBe(1);
   });
 
-  it("团队模式下只扫自己名下的（同事的跟进可能还没拉到）", async () => {
-    await 开(30);
-    mocks.团队 = true;
-    const 我的 = await 造客户(我, { lastFollowAt: 天前(40), createdAt: 天前(100) });
-    await 造客户(同事, { lastFollowAt: 天前(40), createdAt: 天前(100) });
-    expect(await 自动掉公海(mocks.user, 今)).toBe(1);
-    expect((await prisma.customerPool.findMany()).map((x) => x.customerId)).toEqual([我的.id]);
-  });
 });
 
 describe("客户 / 公海两个页签（2026-10-13）", () => {
@@ -331,10 +320,6 @@ describe("客户 / 公海两个页签（2026-10-13）", () => {
     expect(客户页.客户页签).toBe("我的");
     // 筛选不影响页签上的数
     expect((await 页({ keyword: "公海的" })).客户数).toBe(1);
-    // 进了团队、本机不是业务员（限定的我() 是 null）= 老板：「团队」
-    mocks.团队 = true;
-    expect((await 页({})).客户页签).toBe("团队");
-    mocks.团队 = false;
     const 公海页 = await 页({ pool: "1" });
     expect(公海页.rows.map((r) => r.name)).toEqual(["页签-公海的"]);
     const 没搜到 = await 页({ keyword: "公海的" });

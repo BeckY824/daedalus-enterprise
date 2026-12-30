@@ -19,7 +19,7 @@ import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
+import { 角色名, type 业务角色 } from "@/lib/role-policy";
 import {
   发起身份of, 能发主题, 不能发主题话, 能看主题, 能回主题, 能关主题, 能删主题, 冻结了, 回复后状态, 主题输入问题, 回复输入问题,
   发起通知谁, 回复通知谁, 关闭通知谁, 主题标题上限, 主题内容上限, 不能点评回复话, 回复上限, 断句, type 主题项目, type 发起身份, type 主题状态,

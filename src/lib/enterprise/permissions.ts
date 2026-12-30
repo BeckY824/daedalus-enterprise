@@ -32,7 +32,7 @@
 import { 开票列表财务, 在财务名单, 可标已开票的人, 是可标已开票的人, 财务的 } from "@/lib/project/finance-board/people";
 import { 创建人算市场成员 } from "./creator-market";
 import { 教练范围人们, 教练名单内项目 } from "./coach-scope";
-import { 销售角色们, 是只读角色们, 是兼教练们, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
+import { 销售角色们, 是只读角色们, 是兼教练们, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/role-policy";
 import { 项目业务线 } from "./assign-line";
 import { 本线放开看得到 } from "./await-assign-open";
 import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";

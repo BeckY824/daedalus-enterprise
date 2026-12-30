@@ -14,7 +14,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 读线部门 } from "@/lib/enterprise/assign-eta";
 import { 能写话术, 能改话术, 能管场景, 能看这条话术, 新建可选业务线 } from "@/packs/coach/lib/script-perm";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 角色名 } from "@/lib/sync/dept-policy";
+import { 角色名 } from "@/lib/role-policy";
 import { 读话术库角色, 存话术库角色, 能进话术库, 话术库可选角色 } from "@/packs/coach/lib/script-roles";
 import { 新建话术, 改话术, 删话术, 读一条, 新增场景, 改场景名, 停用场景, 读场景 } from "@/packs/coach/lib/script-lib";
 

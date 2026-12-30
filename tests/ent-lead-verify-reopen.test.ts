@@ -7,7 +7,6 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 const 关口 = vi.hoisted(() => ({ 开: null as boolean | null, 视图: false }));
 vi.mock("@/lib/enterprise/reply-overdue", async (原) => { const m = await 原<typeof import("@/lib/enterprise/reply-overdue")>(); return { ...m, 超时自动转开着: async () => 关口.开 ?? m.超时自动转开着() }; });
 vi.mock("@/lib/enterprise/view-as", async (原) => { const m = await 原<typeof import("@/lib/enterprise/view-as")>(); return { ...m, 视图中跳过: async () => 关口.视图 || m.视图中跳过() }; });
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

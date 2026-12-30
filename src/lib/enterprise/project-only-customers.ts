@@ -86,7 +86,6 @@ export const 仅项目筛选口径: Record<keyof Required<客户条件>, "认" |
   country: "挡",
   source: "挡",
   level: "挡",
-  dept: "挡",
   channelId: "挡",
   createdFrom: "挡",
   createdTo: "挡",

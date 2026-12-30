@@ -5,7 +5,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 // 露资料 = 露客户 且 不是别线公海客户：用例里直接把「别线公海」拨成真，看服务端那道门槛（同项目详情页 load.ts 的 露资料）
 const 线 = vi.hoisted(() => ({ 别线: false }));

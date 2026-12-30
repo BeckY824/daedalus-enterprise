@@ -18,7 +18,6 @@ vi.mock("@/packs/feishu/lib/feishu-push", async (原) => ({
   推汇总: async (人: string, ids: string[]) => { mocks.汇总.push({ 人, 条: ids.length }); },
   推通知们: async (ids: string[]) => { mocks.单条.push(ids); },
 }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 // 并发用例要定先后：读完「第一条给了谁」后插一个钩子（默认空）
 vi.mock("@/lib/enterprise/overdue-follow", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/overdue-follow")>();

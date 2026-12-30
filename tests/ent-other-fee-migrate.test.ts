@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 // 事务里「按新设置重算」靠 读算法包：包一层，让用例能在第二次取（写完之后）时把算法换成别的，模拟「迁移把可开票金额改了」
 const 钩 = vi.hoisted(() => ({ 后次改: false, 次数: 0 }));

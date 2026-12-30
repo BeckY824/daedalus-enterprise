@@ -10,7 +10,7 @@
  *
  * 纯函数：不碰 prisma、team-scope。team-scope 是底层，这里只算名单和 where，算好了放进范围里传下去。
  */
-import type { 业务线 } from "@/lib/sync/dept-policy";
+import type { 业务线 } from "@/lib/role-policy";
 import { 三种业务线 } from "./assign-line";
 import { 实线下属, 虚线下属, 全部下级, type 组织 } from "./org-core";
 

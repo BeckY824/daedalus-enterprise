@@ -2,7 +2,7 @@
  * 设置页的纯数据（不判权限、不 import permissions.ts）：「我能做什么」、全公司规则清单、身份类型。
  * 客户端组件（SettingsView、IdentityTabs）从这里取；判定在 settings-scope.ts（设置范围of，服务端算）。
  */
-import { 是兼管理员们, 是兼教练们 } from "@/lib/sync/dept-policy";
+import { 是兼管理员们, 是兼教练们 } from "@/lib/role-policy";
 
 export type 设置身份 = "系统管理员" | "只读管理员" | "成员";
 

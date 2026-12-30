@@ -2,9 +2,6 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import "./login.css";
 import LoginForm from "./LoginForm";
-import { 能找回密码 } from "@/lib/tenant/password-reset";
-import { multiTenant } from "@/lib/tenant/context";
-import { 自助注册已关闭 } from "@/lib/tenant/signup-policy";
 import { 企业版门口 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import DemoLogin from "./DemoLogin";
@@ -28,7 +25,7 @@ const 飞书原因: Record<飞书登录失败, string> = {
 };
 
 /**
- * 必须动态渲染：要不要画「忘记密码」取决于运行时的 MULTI_TENANT 和 SMTP_*。
+ * 必须动态渲染：要不要画「忘记密码」取决于运行时的环境变量。
  * 默认会被预渲染成静态页，那样构建时是什么样，容器里就永远是什么样。
  */
 export const dynamic = "force-dynamic";
@@ -46,14 +43,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const 演示名单 = await 读演示名单();
   const { reason, admin, next } = await searchParams;
   const 去处 = 站内路径(next) ?? undefined;
-  if (演示名单) return <DemoLogin 名单={演示名单} 产品名={企业版门口()?.名 ?? undefined} 居中={!!企业版门口() && !multiTenant()} 去处={去处} />;
+  if (演示名单) return <DemoLogin 名单={演示名单} 产品名={企业版门口()?.名 ?? undefined} 居中={!!企业版门口()} 去处={去处} />;
 
-  /*
-    登录框那一格叫什么，取决于这个部署里账号长什么样：
-      托管版  —— 注册就是邮箱验证码开的号，只有邮箱（设计稿 20/AUTH：登录统一使用邮箱）
-      自部署  —— 管理员在设置里建的成员，登录名是 admin、zhangsan 这样的用户名
-    写死一个的话，另一半人会对着一个填不进去的框反复试。
-  */
+  /* 登录名是管理员在设置里建的用户名（admin、zhangsan 这样的），不是邮箱 */
   const 有飞书 = (await 服务端零散口.飞书登录凭据()) !== null;
   /*
     在飞书里点通知进来的（11-06）：本来就是飞书身份，不用再多按一下「用飞书登录」，直接走授权，回到那一页。
@@ -62,8 +54,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   */
   if (有飞书 && 去处 && !reason && admin !== "1" && 在飞书里((await headers()).get("user-agent") ?? "")) redirect(飞书登录地址(去处));
   const 飞书没成 = typeof reason === "string" && reason.startsWith("feishu-") ? 飞书原因[reason.slice(7) as 飞书登录失败] : undefined;
-  /* 商业版页脚：只企业版且非托管才有（与「居中」同条件）；只原样显示授权文件里的有效期，不比较、不变色、不拦登录（2.2 口径） */
-  const 居中卡 = 有规矩("部署") && !multiTenant();
+  /* 商业版页脚：只企业版才有（与「居中」同条件）；只原样显示授权文件里的有效期，不比较、不变色、不拦登录（2.2 口径） */
+  const 居中卡 = 有规矩("部署");
   const 页脚 = 登录页页脚(居中卡, 读授权);
   return (
     <LoginForm
@@ -71,13 +63,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       /* 企业版配了飞书应用才有「用飞书登录」（packs/feishu/lib/feishu-login.ts） */
       飞书登录={有飞书}
       初始错误={飞书没成}
-      可找回密码={能找回密码()}
-      用邮箱={multiTenant()}
-      /* 注册入口两端一致（2026-09-20）。托管版才有自助注册这回事：
-         自部署的成员是管理员在设置里建的，那儿没有注册这条路。
-         关掉自助注册（SIGNUP_REDIRECT）时这个入口跟着消失，和桌面端问 policy 得到的答案同源。 */
-      可注册={multiTenant() && !自助注册已关闭()}
-      注册地址="/signup"
       产品名={企业版门口()?.名 ?? undefined}
       /* 企业版（自部署）：去掉左栏、正中一张卡；配了飞书时只有飞书登录（U-登录-01，11-03） */
       居中={居中卡}

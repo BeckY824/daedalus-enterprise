@@ -19,7 +19,6 @@ const mocks = await vi.hoisted(async () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ ...mocks.user, ...mocks.谁在点.getStore() }) }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/contract-owner", async (原) => {
   const 真 = await 原<typeof import("@/lib/contract-owner")>();
   return { ...真, 钉住老签约: async () => { await 真.钉住老签约(); const 插 = mocks.中间; mocks.中间 = null; if (插) await 插(); } };

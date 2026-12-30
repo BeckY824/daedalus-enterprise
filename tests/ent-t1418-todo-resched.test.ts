@@ -9,7 +9,6 @@ vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), �
 vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { 处理卡片回调 } from "@/packs/feishu/lib/feishu-card-action";
 import { 存态, 初始态 } from "@/packs/feishu/lib/feishu-card-flow";

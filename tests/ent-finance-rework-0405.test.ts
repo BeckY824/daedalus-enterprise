@@ -11,7 +11,6 @@ const 要票 = () => { if (!mocks.票.size) throw new Error("outside a request s
 vi.mock("next/headers", () => ({ headers: async () => { 要票(); return new Headers(); }, cookies: async () => (要票(), { get: (n: string) => (mocks.票.has(n) ? { name: n, value: mocks.票.get(n)! } : undefined), set: (n: string, v: string) => void mocks.票.set(n, v), delete: (n: string) => void mocks.票.delete(n) }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

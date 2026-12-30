@@ -7,7 +7,7 @@
 import { getSetting, setSetting } from "@/lib/settings";
 import { 有业务角色, 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
-import type { 业务角色 } from "@/lib/sync/dept-policy";
+import type { 业务角色 } from "@/lib/role-policy";
 
 export const 话术库角色key = "enterprise.script_library.roles";
 export const 话术库默认角色: readonly 业务角色[] = ["director", "sales_mgr"];

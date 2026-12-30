@@ -13,7 +13,6 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEq
 import { decryptSecret, getSetting } from "@/lib/settings";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 有规矩 } from "@/lib/house-rules";
-import { multiTenant } from "@/lib/tenant/context";
 import { 连接键 } from "@/lib/enterprise-import/adapter";
 import { 读机器人配置 } from "@/packs/feishu/lib/feishu-bot";
 import { 落入站消息 } from "@/lib/enterprise/inbound-ingest";
@@ -32,11 +31,10 @@ const 是对象 = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**
- * 飞书事件回调能力：企业版 + 非多租户（与 main 一致，开关全关时回调照旧落表）。
- * 多租户托管版不开放私有飞书事件回调。
+ * 飞书事件回调能力：企业版（与 main 一致，开关全关时回调照旧落表）。
  */
 export function 飞书入站能力开着(): boolean {
-  return 有规矩("飞书") && !multiTenant();
+  return 有规矩("飞书");
 }
 
 /**

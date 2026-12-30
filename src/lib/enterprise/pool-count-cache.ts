@@ -14,7 +14,6 @@
  * 压测用的统计（只数不改行为）：命中 / 未命中（没有或过期）/ 作废（没过期但写过库）三个进程内计数，公海分组缓存统计() 读；
  * 设 CRM_POOL_CACHE_STATS=1 时每 30 秒（有变化才）打一行日志。默认关。同一个开关也开公海页的分段计时（pool-timing.ts，按请求另记命中）
  */
-import { multiTenant } from "@/lib/tenant/context";
 import { 记公海缓存 } from "./pool-timing";
 
 const 存活毫秒 = 3000;
@@ -72,7 +71,6 @@ export function 测试里开公海分组缓存(开: boolean) {
 }
 
 function 开着(): boolean {
-  if (multiTenant()) return false;
   if (process.env.NODE_ENV === "test") return !!g.__公海分组缓存测试;
   return true;
 }

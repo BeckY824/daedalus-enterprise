@@ -6,7 +6,7 @@ import { Button, Col, Form, Input, InputNumber, Select, Switch, Typography } fro
 import InlineConfirm from "@/components/InlineConfirm";
 import { 跳到第一处 } from "@/lib/form-validation";
 import { ROLES } from "@/lib/constants";
-import { 角色组合问题 } from "@/lib/sync/dept-policy";
+import { 角色组合问题 } from "@/lib/role-policy";
 import type { useConsequence } from "@/components/ConsequenceDialog";
 import type { useSettingsNote } from "../InlineNote";
 import BizRoleSelect from "../BizRoleSelect";
@@ -20,7 +20,6 @@ export type 账号环境 = {
   企业版: boolean;
   按业务角色: boolean;
   isAdmin: boolean;
-  用邮箱登录: boolean;
   就地: ReturnType<typeof useSettingsNote>[0];
   问后果: ReturnType<typeof useConsequence>[0];
 };
@@ -29,7 +28,7 @@ type 保存回应 = { 成了: (新id?: string) => void; 出错?: (话: string) =
 
 const 归一 = (v: unknown) => (Array.isArray(v) ? v.join(",") : String(v ?? ""));
 
-export function useMemberAccount(editing: Row | null, open: boolean, { 企业版, 按业务角色, isAdmin, 用邮箱登录, 就地, 问后果 }: 账号环境) {
+export function useMemberAccount(editing: Row | null, open: boolean, { 企业版, 按业务角色, isAdmin, 就地, 问后果 }: 账号环境) {
   const router = useRouter();
   const [form] = Form.useForm();
   /** 企业版新增成员：当场选业务角色（编辑已有成员的角色走组织架构 设成员） */
@@ -110,7 +109,7 @@ export function useMemberAccount(editing: Row | null, open: boolean, { 企业版
       题: "已有同名成员",
       危: false,
       后果: [
-        { 标: "已有", 级: "警", 话: <>系统里已有一位<b>{同名.name}</b>，{用邮箱登录 ? "登录邮箱" : "登录用户名"} <b>{同名.email}</b></> },
+        { 标: "已有", 级: "警", 话: <>系统里已有一位<b>{同名.name}</b>，登录用户名 <b>{同名.email}</b></> },
         { 标: "另一个人", 话: "可以继续创建，各处负责人下拉会自动带上登录名区分" },
         { 标: "同一个人", 话: "点取消，不要再建一条" },
       ],
@@ -144,8 +143,8 @@ export function useMemberAccount(editing: Row | null, open: boolean, { 企业版
  * 字段本身。span：弹窗两列（12），抽屉一列（24）。
  * 带状态 = 弹窗里的账号状态开关；抽屉不摆，停用 / 恢复走抽屉底部的键
  */
-export function MemberFields({ editing, 账号, 用邮箱登录, 按业务角色, span, 带状态 }: {
-  editing: Row | null; 账号: ReturnType<typeof useMemberAccount>; 用邮箱登录: boolean; 按业务角色: boolean; span: 12 | 24; 带状态?: boolean;
+export function MemberFields({ editing, 账号, 按业务角色, span, 带状态 }: {
+  editing: Row | null; 账号: ReturnType<typeof useMemberAccount>; 按业务角色: boolean; span: 12 | 24; 带状态?: boolean;
 }) {
   const { form, 摆月上限, 新建带角色 } = 账号;
   const 抽屉 = span === 24;
@@ -183,51 +182,32 @@ export function MemberFields({ editing, 账号, 用邮箱登录, 按业务角色
       </Col>
       <Col span={span}>
         {/*
-          两种部署，这一栏的含义不同：
-
-          自部署版存的是**登录用户名**，不是邮箱——登录页填的就是它，
+          这一栏存的是**登录用户名**，不是邮箱——登录页填的就是它，
           既有账号是 admin / zhangsan / lisi。之前挂着 email 格式校验，
           导致管理员按既有惯例建「lisi」时被前端直接挡死。
 
-          托管版存的是**邮箱**：那边登录校验的是控制面账号，账号按邮箱认，
-          而且他忘了密码要用它收验证码——填用户名的话 /forgot 那条路对他是断的。
-          建好之后不能改：它同时是控制面账号的标识，改一边不改另一边就对不上。
-
-          两种都强制小写并在输入时归一，服务端登录也会 toLowerCase，
+          强制小写并在输入时归一，服务端登录也会 toLowerCase，
           否则填了 LiSi 会出现「我填的名字登不进去」。
         */}
         <Form.Item
           name="email"
-          label={用邮箱登录 ? "登录邮箱" : "登录用户名"}
+          label="登录用户名"
           normalize={(v?: string) => v?.trim().toLowerCase()}
-          rules={
-            用邮箱登录
-              ? [
-                  { required: true, message: "请填写邮箱" },
-                  { type: "email" as const, message: "这个邮箱看起来不对" },
-                ]
-              : [
-                  { required: true, message: "请填写登录用户名" },
-                  {
-                    // 编辑时登录名和打开时的原值一样（导入来的 xx@import.invalid）不校验格式；改了才校验。服务端同口径
-                    validator: (_, v) => {
-                      const s = typeof v === "string" ? v : "";
-                      if (/^[a-z0-9._-]{2,32}$/.test(s)) return Promise.resolve();
-                      if (editing?.id && s === (editing.email ?? "").trim().toLowerCase()) return Promise.resolve();
-                      return Promise.reject(new Error("只能用小写字母、数字和 . _ -，长度 2–32 位"));
-                    },
-                  },
-                ]
-          }
-          extra={
-            用邮箱登录
-              ? editing?.id
-                ? "登录邮箱建好之后不能改"
-                : "他用它登录，也用它找回密码。建好之后不能改"
-              : "登录时输入的就是它，如 lisi"
-          }
+          rules={[
+            { required: true, message: "请填写登录用户名" },
+            {
+              // 编辑时登录名和打开时的原值一样（导入来的 xx@import.invalid）不校验格式；改了才校验。服务端同口径
+              validator: (_, v) => {
+                const s = typeof v === "string" ? v : "";
+                if (/^[a-z0-9._-]{2,32}$/.test(s)) return Promise.resolve();
+                if (editing?.id && s === (editing.email ?? "").trim().toLowerCase()) return Promise.resolve();
+                return Promise.reject(new Error("只能用小写字母、数字和 . _ -，长度 2–32 位"));
+              },
+            },
+          ]}
+          extra="登录时输入的就是它，如 lisi"
         >
-          <Input data-set-id="member.form.login" placeholder={用邮箱登录 ? "如：lisi@qiming.com" : "如：lisi"} disabled={Boolean(用邮箱登录 && editing?.id)} />
+          <Input data-set-id="member.form.login" placeholder="如：lisi" />
         </Form.Item>
       </Col>
       <Col span={span}>

@@ -6,7 +6,7 @@ import SideDrawer from "@/components/kit/SideDrawer";
 import { RightOutlined, SearchOutlined } from "@/components/icons";
 import type { ColumnsType } from "antd/es/table";
 import { UserCell } from "@/components/ui";
-import { 角色名, 角色组合问题 } from "@/lib/sync/dept-policy";
+import { 角色名, 角色组合问题 } from "@/lib/role-policy";
 import { 部门路径 } from "@/lib/enterprise/settings-page";
 import { 拆角色, 合角色 } from "@/lib/enterprise/org-core";
 import { 动作出错话 } from "@/lib/stale-deploy";

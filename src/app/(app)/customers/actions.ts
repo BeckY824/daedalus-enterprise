@@ -25,9 +25,7 @@ import { 钉住老签约 } from "@/lib/contract-owner";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 看得到, 读的我, 同事的客户, 只读话, 虚线只读挡, 虚线只读的 } from "@/lib/team-scope";
-import { 同事撞号说法, type 查重种类 } from "@/lib/sync/dedupe";
 import { 离职负责人找谁 } from "@/lib/enterprise/departed-owner";
-import { 问同事 } from "@/lib/sync/dedupe-client";
 import { requireUser } from "@/lib/auth";
 import { 可选客户 } from "@/lib/options";
 import { resolveAttribution, wouldCreateCycle } from "@/lib/attribution";
@@ -285,11 +283,7 @@ export async function checkDuplicate(phone: string, excludeId?: string): Promise
     where: { AND: [await 同号条件(prisma, 号, 起), ...(excludeId ? [{ id: { not: excludeId } }] : [])] },
     select: { school: true, createdAt: true, ...撞到的字段 },
   }));
-  if (!hit) {
-    // 范围同步下同事名下的客户本机没有：问一下服务端（2026-10-19 跨成员查重，lib/sync/dedupe-client.ts）。断网 / 没开团队版当没撞
-    const 撞 = await 问同事("phone", 号, excludeId);
-    return 撞 ? { id: null, name: 撞.客户名 || null, school: null, salesOwnerName: 撞.同事, createdAt: null } : null;
-  }
+  if (!hit) return null;
   const 看得见 = 看得到(hit, await 读的我(defaultClient));
   const 找谁 = await 离职负责人找谁(hit.salesOwnerId);
   return {
@@ -608,20 +602,6 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   if (查阿里) {
     const 撞 = await 撞别人(() => 同阿里条件(prisma, 交的阿里), `阿里 ID ${交的阿里}`, { 类型: "旺旺ID", 值: 交的阿里 });
     if (撞) return { ok: false, error: 撞.话, ...(撞.撞 ? { 撞号: { 撞: 撞.撞 } } : {}) };
-  }
-
-  /*
-    跨成员查重（2026-10-19 用户拍板）：范围同步下业务员电脑上只有本人 + 公海，同事名下的号码上面查不到。
-    本机没撞的再问一下服务端（号码 / 邮箱 / 微信号的哈希，规则同上面：有电话只按电话）；断网、没开团队版当没撞
-  */
-  const 问的: [查重种类, string, string] | null = phone && !(改前 && phone === 改前.phone) ? ["phone", phone, `手机号 ${phone}`]
-    : 查邮箱 ? ["email", 交的邮箱, `邮箱 ${交的邮箱}`]
-    : 查微信 ? ["wechat", 交的微信, `微信 ${交的微信}`]
-    : 查阿里 ? ["alibaba", 交的阿里, `阿里 ID ${交的阿里}`]
-    : null;
-  if (问的) {
-    const 撞 = await 问同事(问的[0], 问的[1], input.id);
-    if (撞) return { ok: false, error: 同事撞号说法(问的[2], 撞.同事, b.customer, false) };
   }
 
   /*
@@ -2602,8 +2582,6 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
         select: 撞到的字段,
       }));
       if (dup) return { ok: false, error: await 撞号说法(`手机号 ${电话.phone}`, dup, await 读的我(defaultClient), b.customer, me.id) };
-      const 撞 = await 问同事("phone", 电话.phone, id);
-      if (撞) return { ok: false, error: 同事撞号说法(`手机号 ${电话.phone}`, 撞.同事, b.customer, false) };
     }
     data.phone = 电话.phone;
   } else if (key === "addrDetail") {

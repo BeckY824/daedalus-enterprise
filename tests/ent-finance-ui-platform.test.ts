@@ -14,7 +14,6 @@ vi.mock("@/lib/check-then-write", async (原) => {
 vi.mock("next/navigation", async (原) => ({ ...(await 原<object>()), useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";

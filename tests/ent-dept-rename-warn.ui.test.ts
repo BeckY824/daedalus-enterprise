@@ -16,7 +16,7 @@ beforeAll(async () => {
     window.__render=({能改})=>{
       const 部门=[{id:'d1',name:'营销企划部',parentId:null,sort:0},{id:'d2',name:'内贸一组',parentId:null,sort:1}];
       createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><MembersTab users={[行('a','某某超长名字的业务员'.repeat(3),['sales_mgr']),行('b','小王',['sales'])]}
-        me={{id:'a',name:'a',email:'a',role:'SALES',title:'',avatar:null}} isAdmin={能改} 用邮箱登录={false} 企业版 部门={部门}
+        me={{id:'a',name:'a',email:'a',role:'SALES',title:'',avatar:null}} isAdmin={能改} 企业版 部门={部门}
         组织={{部门,成员:[人('a','某某超长名字的业务员'.repeat(3),'sales_mgr'),人('b','小王','sales')],能改,是老板:true,规则开着:{},字段权限:{},字段权限挡:null,改权限:{}}}/></App></ConfigProvider>);
     };`);
   browser = await chromium.launch();

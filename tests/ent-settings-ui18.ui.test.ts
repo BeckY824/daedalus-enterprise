@@ -25,7 +25,7 @@ const 人 = (id: string, name: string) => ({ id, name, email: id, title: "", rol
 const props = {
   users: [人("u1", "周宁")], me: { id: "u1", name: "周宁", email: "u1", role: "ADMIN", title: "" },
   isAdmin: true, 只读: false, 只个人: false, 身份: "系统管理员", 企业版: true, 我的角色: ["director"], 回收站: true,
-  logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 机器: null, 导出记录: [],
+  logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 导出记录: [],
 };
 const 行 = (i: number) => ({ id: `m${i}`, 类型: "项目合并", 被并客户: "", 被并编号: "", at: new Date(0).toISOString(), 发起人: "成员甲", 客户id: `c${i}`, 客户: `编造客户${i}`, 留下id: `a${i}`, 留下项目: "留下项目甲", 被并id: `b${i}`, 被并项目: "被并乙", 留下负责人: "成员甲", 被并负责人: "成员甲", 自查人: "成员甲", 自查时间: new Date(0).toISOString(), 状态: "已合并", 撤回人: "", 撤回时间: null });
 const 假 = `window.__act=(n)=>n==='查合并台账'?{ok:true,截断:false,行们:[0,1,2].map(${行.toString()})}:(()=>{throw new Error('不测')})();`;

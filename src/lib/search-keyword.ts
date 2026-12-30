@@ -89,7 +89,7 @@ export function 客户编号SQL(k: string): { sql: string; values: string[] } | 
   return n === null ? null : { sql: `c."customerNo" = CAST(? AS INTEGER)`, values: [String(n)] };
 }
 
-/** 两张索引表都在。在了就记住（表只加不删）；不在每次再看一眼，迁移跑完不用重启就用上。托管版各库不同，不记 */
+/** 两张索引表都在。在了就记住（表只加不删）；不在每次再看一眼，迁移跑完不用重启就用上。*/
 let 三字索引在过 = false;
 /** 用例用：强制走 / 不走三字索引（undefined = 按库里有没有） */
 let 三字索引强制: boolean | undefined;
@@ -102,7 +102,7 @@ async function 三字索引可用(): Promise<boolean> {
     `SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('CustomerSearch', 'CustomerExtraSearch')`,
   );
   const 在 = Number(rows[0]?.n ?? 0) === 2;
-  if (在 && process.env.MULTI_TENANT !== "1") 三字索引在过 = true;
+  if (在) 三字索引在过 = true;
   return 在;
 }
 
@@ -178,7 +178,7 @@ export async function 号码藏着(userId?: string): Promise<boolean> {
   // 「按组织看客户」关着时兼教练不受限（号码不会按组织收窄，没有试出别人号码的口子）
   if (!(await (await import("./enterprise/rules")).规则开着("按组织看客户"))) return false;
   const 们 = (await (await import("./enterprise/org")).读组织()).成员.get(id)?.角色们;
-  return !!们 && (await import("./sync/dept-policy")).是兼教练们(们);
+  return !!们 && (await import("./role-policy")).是兼教练们(们);
 }
 
 /** 小in组成一个OR，整条查询保留一次全局orderBy/skip/take。 */

@@ -99,7 +99,7 @@ describe("各出口", () => {
     "并发额度不足，请稍后再试",
   ])("限流 429 不算余额不足：%s", async (message) => {
     打桩(JSON.stringify({ error: { message } }), 429);
-    expect(await 错话(chatJSON("x"))).toContain("接口返回 429");
+    expect(await 错话(chatJSON("x"))).toContain("问得太快了");
     expect(await 通知()).toHaveLength(0);
   });
 

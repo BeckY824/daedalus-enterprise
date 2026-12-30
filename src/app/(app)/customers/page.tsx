@@ -32,13 +32,11 @@ import { 看得到的下拉值 } from "@/lib/scope-sql";
 import { getBusiness } from "@/lib/business";
 import { 读的我, 虚线只读的 } from "@/lib/team-scope";
 import { 本线能转的 } from "@/lib/enterprise/line-transfer";
-import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能管公海, 能转出自己的, 能删除, 能新建, 能新建和领取, 能放回客户公海, 能领公海, 只读角色, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions"; import { 只看新建挡话, 新建拦话 } from "@/lib/enterprise/create-why"; import DeniedNote from "./DeniedNote"; import { 不能导入导出 } from "@/lib/enterprise/import-perm"; import { 读删除设定, 带删除标 } from "../delete-requests/setting";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server"; import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围, 回显负责人 } from "@/lib/enterprise/customer-scope";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
-import { 摊平部门 } from "@/lib/sync/dept-policy";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
 import { 回显可见 } from "@/lib/enterprise/visibility";
 import { 规则开着 } from "@/lib/enterprise/rules";
@@ -397,11 +395,6 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
   }) : users;
   // 业务配置里删掉了、库里还有人在用的职位：筛选下拉照样给（第 2 期 2b「删选项后老记录照样能筛」）
   const 旧职位 = 用着的职位.map((g) => g.trim()).filter((g) => g && !b.grades.includes(g)).sort();
-  // 团队有两个以上一级部门才摆「全部部门」（10-23：总管理默认看全公司，列表加部门筛选）；只有一个时等于没分部门
-  const 编制 = 读团队()?.编制;
-  const 部门选项 = 编制 && new Set(编制.部门.map((d) => d.top).filter(Boolean)).size >= 2
-    ? 摊平部门(编制.部门).map(({ d, 层 }) => ({ value: d.id, label: `${"　".repeat(层 - 1)}${d.name}` }))
-    : [];
 
   // 「待我复核」：上面 Promise.all 里一起取的
   const 待复核们 = 并代判(待复核原, 代判);
@@ -480,7 +473,6 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
         country: sp.country ?? "",
         source: sp.source ?? "",
         level: sp.level ?? "",
-        dept: sp.dept ?? "",
         createdFrom: sp.createdFrom ?? "",
         createdTo: sp.createdTo ?? "",
         // 电话藏着的人（字段权限 Y27）不按号码筛：服务端不认，这里也不回显，页面不摆这一项
@@ -507,7 +499,6 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
       客户属性选项={客户属性选项}
       客户属性字典={客户属性字典.map((x) => ({ name: x.name, active: x.active }))}
       字典释义={字典释义}
-      部门选项={部门选项}
       只读ids={只读ids}
       只读能转ids={只读能转ids}
       只能看={企 && 只读角色(me, 删权限org)}
@@ -522,11 +513,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
       本批={sp.batch ? { 几位: total } : null}
       公海数={公海总数}
       客户数={非公海总数}
-      /*
-        第一个页签叫「我的 / 团队客户」：和数据限定同一个来源——读的我() 有值 = 团队业务员、团队没开互看（lib/team-scope.ts，
-        按中转名单对出来的本机角色；开了互看列表就是全队的，叫「团队」），读团队() 有 = 进了团队（.team.json）。都是缓存 / 读文件，不多查库
-      */
-      客户页签={客户页签归属({ 业务员: !!业务员, 在团队: !!读团队() })}
+      客户页签={客户页签归属({ 业务员: !!业务员, 在团队: false })}
       公海里匹配={公海里匹配}
       公海里隐藏={公海里隐藏}
       aiEnabled={aiEnabled}

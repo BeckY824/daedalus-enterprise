@@ -1757,7 +1757,7 @@ model EntDept {
 model EntMember {
   userId          String   @id
   deptId          String?
-  /// 业务角色，取值同团队版 lib/sync/dept-policy.ts 的 业务角色。管理员三类 = sales_mgr 销售管理 / marketing_mgr 市场管理 / director 总管理员
+  /// 业务角色，取值同团队版 lib/role-policy.ts 的 业务角色。管理员三类 = sales_mgr 销售管理 / marketing_mgr 市场管理 / director 总管理员
   bizRole         String   @default("sales")
   /// 业务线：内贸 / 外贸；null = 两边都做（线索分配用）
   line            String?

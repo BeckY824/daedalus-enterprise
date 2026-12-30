@@ -18,7 +18,6 @@ import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import type { 授权, 授权状态 } from "@/lib/license";
 import { beijingDay } from "@/lib/business-clock";
 import { 资料不够话, AI没配置话 } from "@/lib/ai-card-entry";
-import { 同步的设置 } from "@/lib/sync/tables";
 
 const mocks = vi.hoisted(() => ({
   抛: false, 没配: false, 抛话: "模型挂了", 提示们: [] as string[], 当前人: "", 视图拒: false,
@@ -313,6 +312,5 @@ describe("闸的记录行：不随天数长、崩掉的残留顺手清、不外�
     const 日志 = await prisma.auditLog.findMany();
     expect(日志.map((x) => `${x.action}:${x.entityId}`).sort()).toEqual(["ai_use:prebrief", "ai_use:reviewCard"]);
     expect(JSON.stringify(日志)).not.toContain("ai-card-");
-    expect(同步的设置.some((k) => k.startsWith("ai-card-"))).toBe(false);
   });
 });

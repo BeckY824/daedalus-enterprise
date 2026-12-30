@@ -18,8 +18,6 @@ vi.mock("next/headers", 假头);
 vi.mock("next/headers.js", 假头);
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 /** 给了时刻：按钮建出来那条的建档时刻挪到这一刻，截止也按它算（不看真实今天）；没给 = 原样 */

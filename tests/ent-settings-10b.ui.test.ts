@@ -47,7 +47,7 @@ it("⑤ 超时回收关开关：先弹后果框；取消不存、开关还开；
 
 const 基本props = (extra: Record<string, unknown> = {}) => ({
   users: [], me: { id: "u1", name: "张敏", email: "zm", role: "SALES", title: "销售管理" }, isAdmin: false, logs: [],
-  llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, business: { customer: "客户" }, aiUsage: [], 机器: null, 企业版: true, 只个人: true, 身份: "成员", ...extra,
+  llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, business: { customer: "客户" }, aiUsage: [], 企业版: true, 只个人: true, 身份: "成员", ...extra,
 });
 const 配额行 = [{ userId: "u2", name: "李想", line: "内贸", 已分: 3, 配额: 30, 设的配额: 30, 加额: 0, 持有: 2, 参与: true, 参与状态: "允许", 能设配额: true, 能改参与: false, 参与可选: [] }];
 

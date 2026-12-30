@@ -7,7 +7,7 @@
  */
 import { 开关表, 开关of, 开关话, 改的人, type 开关键 } from "@/lib/enterprise/switch-table";
 import { 按时段写, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
-import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
+import { 角色名, type 业务角色 } from "@/lib/role-policy";
 
 export type 用法按钮 = { 文: string; 去: string };
 export type 用法回答 = { 文: string; 按钮: 用法按钮[]; 命中开关: 开关键[] };

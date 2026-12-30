@@ -12,7 +12,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 设其他费用已迁出镜像 } from "@/packs/finance/lib/fee-other-mirror";
-import { 业务角色 } from "@/lib/sync/dept-policy";
+import { 业务角色 } from "@/lib/role-policy";
 import { 开票比分母, type 可开票算法, type 费用扣口径 } from "@/lib/project/invoice-amount";
 
 const prisma = 包库("财务");

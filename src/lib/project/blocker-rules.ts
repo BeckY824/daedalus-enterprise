@@ -12,7 +12,7 @@
  */
 import { dayjs } from "../utils";
 import { 文字里有号码 } from "../pool-phone-mask";
-import { 业务角色 as 业务角色们, 是只读角色们, type 业务角色 } from "../sync/dept-policy";
+import { 业务角色 as 业务角色们, 是只读角色们, type 业务角色 } from "../role-policy";
 
 export const 卡点类型们 = ["暂无卡点", "轻度卡点", "中度卡点", "重要卡点"] as const;
 export const 影响等级们 = ["短期不影响", "项目暂停", "项目终止", "可能丢单"] as const;

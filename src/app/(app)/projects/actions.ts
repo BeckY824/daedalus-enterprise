@@ -96,7 +96,6 @@ import { 项目按必填走, 节点推进管, 按必填走, 是占位值, 还差
 import { 是导入项目 } from "@/lib/project/imported-db";
 import { 字典of, 是交付 } from "@/lib/project/stage-dict";
 import type { 回收预演底子 } from "@/lib/enterprise/recycle-text";
-import { 读团队 } from "@/lib/sync/client";
 import { 要写原因, 改节点问题, 本套位置, 节点序号, 是往前推, 下一步, type 位置 } from "@/lib/project/nodes"; import { 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 记必填拦截, 认入口 } from "@/lib/project/required-block"; import { 计整次 } from "@/lib/project/step-timing";
 import { 企业版推进关, 缺本节点沟通 } from "@/lib/project/stage-gates";
@@ -1472,7 +1471,7 @@ export async function 预览超时回收(改: 规则改动, 看到的?: 看到�
     const 算 = await 试算组织规则(await 算规则参(me, 改, 看到的));
     if ("error" in 算) return { ok: false as const, error: 算.error };
     const { 新 } = 算;
-    return { ok: true as const, 个数: 新.超时回收.开 ? await 超时预览(新) : 0, 团队: !!读团队() };
+    return { ok: true as const, 个数: 新.超时回收.开 ? await 超时预览(新) : 0, 团队: false };
   } catch (e) { return 不在了(e); }
 }
 

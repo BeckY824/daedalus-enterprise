@@ -169,13 +169,6 @@ describe("记录失败 / 托管版 / 隐私", () => {
     expect(warn).toHaveBeenCalled();
   });
 
-  it("托管版（MULTI_TENANT=1）不记：那边的账在网关", async () => {
-    vi.stubEnv("MULTI_TENANT", "1");
-    装(() => 回应({ choices: [{ message: { content: "{}" }, finish_reason: "stop" }] }));
-    await chatMessagesJSON([{ role: "user", content: "x" }], { feature: "parse" });
-    expect(await 明细行们()).toHaveLength(0);
-  });
-
   it("不存问题和回答原文：detail 只有数字 / 标记字段（T-0651 起多了 结果 / finish_reason / 耗时ms）", async () => {
     装(() => 回应({ choices: [{ message: { content: '{"客户":"张三 13800000000"}' }, finish_reason: "stop" }] }));
     await chatMessagesJSON([{ role: "user", content: "问：张三 13800000000" }], { feature: "parse" });

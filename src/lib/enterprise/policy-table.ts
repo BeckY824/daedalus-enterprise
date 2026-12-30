@@ -24,7 +24,7 @@ import {
   字段, 字段名们, 推荐字段配置, 客户列字段, 项目列字段, 教练固定字段, 按教练字段,
   type 字段名, type 字段级别, type 字段配置,
 } from "./field-perm-table";
-import { 业务角色 } from "@/lib/sync/dept-policy";
+import { 业务角色 } from "@/lib/role-policy";
 
 // —— 一、设置项修改权（原 edit-perm-table.ts） ——
 

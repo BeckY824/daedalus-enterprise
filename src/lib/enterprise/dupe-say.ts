@@ -6,7 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看得到, type 谁 } from "@/lib/team-scope";
 import { 负责人显示名 } from "@/lib/pool";
-import { 同事撞号说法 } from "@/lib/sync/dedupe";
+import { 同事撞号说法 } from "@/lib/dupe-words";
 import { 离职负责人找谁, 离职负责人说法 } from "./departed-owner";
 import { 全称或显名, 显名列 } from "./customer-title";
 import { 露出负责人, 负责人一行, 名撞说法, 撞上客户, type 名撞结论, type 撞号露出, type 撞号键类型 } from "./dupe-ledger";

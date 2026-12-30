@@ -14,7 +14,7 @@
  * 内部教练现有的限制（电话打码、提成藏）不在这里动。只靠设置值，不看日期。
  */
 import type { 组织 } from "./org-core";
-import { 销售角色们 } from "@/lib/sync/dept-policy";
+import { 销售角色们 } from "@/lib/role-policy";
 
 /** 总开关存的 Setting 键 */
 export const 教练范围开关key = "enterprise.coach_scope.on";

@@ -50,9 +50,7 @@ export function 有文件(id: string, 目录 = 附件目录()): boolean {
  */
 export async function 确保文件(id: string, 目录 = 附件目录()): Promise<"有" | "还在上传" | "没有"> {
   if (有文件(id, 目录)) return "有";
-  if (!process.env.CRM_DATA_DIR) return "没有"; // 只有桌面端有团队同步
-  const { 下载附件 } = await import("./sync/attach-client");
-  return 下载附件(id, 目录);
+  return "没有";
 }
 
 type 行 = { id: string; name: string; mime: string; size: number; width: number | null; height: number | null; createdAt: Date; tag?: string | null };

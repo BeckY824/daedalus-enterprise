@@ -9,7 +9,7 @@ import { 注入授权读取, 注入开关读取, 新功能开着, 授权模式�
 import { 写能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability-data";
 import { AI_LIMIT, AI_WINDOW_MS, consumeAiQuota, resetAiQuota } from "@/lib/ai-quota";
-import { consumeAiQuotaPersist, consumeUserAiQuotaPersist, 落库频控生效 } from "@/lib/ai-quota-db";
+import { consumeAiQuotaPersist, 落库频控生效 } from "@/lib/ai-quota-db";
 import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
 import { 计量调用, 点数不足错, 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import type { 授权状态 } from "@/lib/license";
@@ -128,12 +128,6 @@ describe("落库频控语义同内存版", () => {
     for (let i = 0; i < AI_LIMIT; i++) await consumeAiQuotaPersist("u1", T0);
     resetAiQuota();
     expect(await consumeAiQuotaPersist("u1", T0 + 1)).not.toBeNull();
-  });
-  it("用户键：带 workspaceId 的按租户键隔离", async () => {
-    for (let i = 0; i < AI_LIMIT; i++) await consumeUserAiQuotaPersist({ id: "u1", workspaceId: "w1" }, T0);
-    expect(await consumeUserAiQuotaPersist({ id: "u1", workspaceId: "w1" }, T0)).not.toBeNull();
-    expect(await consumeUserAiQuotaPersist({ id: "u1", workspaceId: "w2" }, T0)).toBeNull();
-    expect(await consumeUserAiQuotaPersist({ id: "u1" }, T0)).toBeNull();
   });
 });
 

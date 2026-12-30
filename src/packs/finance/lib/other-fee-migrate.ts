@@ -24,7 +24,7 @@ import { 结算开着 } from "@/lib/project/settle-switch";
 import { 费用口径of } from "@/packs/finance/lib/invoiced-state";
 import { 可开票金额 } from "@/lib/project/invoice-amount";
 import { 默认算法设置, 规整算法设置, 算法设置键, 可填角色键们, 费用不可填角色, 其他费用迁出标记键, 读算法包, 带自定义费用, type 算法设置 } from "@/packs/finance/lib/fee-algo";
-import { 业务角色 } from "@/lib/sync/dept-policy";
+import { 业务角色 } from "@/lib/role-policy";
 import { 字段权限key, 字段级别of, 规整字段配置 } from "@/lib/enterprise/field-perm-table";
 import { getSetting } from "@/lib/settings";
 import { 分段查 } from "@/lib/sql-chunk";

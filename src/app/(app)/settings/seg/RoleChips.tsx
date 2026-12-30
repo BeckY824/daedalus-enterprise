@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 import { Tooltip } from "antd";
-import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
+import { 角色名, type 业务角色 } from "@/lib/role-policy";
 
 /** 成员表的业务角色小标签：一行放得下几个摆几个，放不下收成 +N（悬停看全部），不把字截成半个（T-1091） */
 export default function RoleChips({ 角色 }: { 角色: readonly 业务角色[] }) {

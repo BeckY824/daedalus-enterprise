@@ -14,7 +14,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "tester-id", name: "测试员", email: "t", role: "SALES", title: "" }, 漏查: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 // 第 5 条：模拟「保存前那次查重和建档之间」别的窗口刚建了同号——保存前那几次（同号协同、全公司查号）都查不到，只能靠事务里那次
 vi.mock("@/lib/enterprise/customer-phone-db", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/customer-phone-db")>();

@@ -50,7 +50,6 @@ import { 排预热, 常用在前, 菜单间隔, 开预热器, 省流量, useHove
 import { 按设置筛, type 预热设置 } from "@/lib/nav-prewarm";
 import type { ModelOption } from "@/lib/llm";
 import FeedbackButton from "./FeedbackButton";
-import FeedbackReplyToast from "./feedback/FeedbackReplyToast";
 import { useKeyboardLift } from "@/lib/useKeyboardLift";
 import { AiMeterBar } from "./AiCost";
 import RailResizer from "./RailResizer";
@@ -90,7 +89,6 @@ declare global {
 
 type Props = {
   user: SessionUser;
-  workspace?: { name: string };
   /** 左栏「收藏的项目」（11-02）。没收藏过就整栏不出现。去 = 点了去哪（lib/favorites.ts 读项目收藏：项目页会跳去的客户页地址；没给 = /projects/<id>） */
   项目收藏?: { id: string; name: string; 去?: string }[];
   /** 导航项右边的数（2026-10-02 照毛玻璃原型）：客户总数、在谈的商机。只给有意义的那几项 */
@@ -103,11 +101,9 @@ type Props = {
   /** 跑在桌面端（Electron）里：红黄绿钮嵌在图标栏顶上，系统标题栏不再画 */
   desktop: boolean;
   /**
-   * 反馈发到哪儿。托管版和桌面端发到我们云端；自部署的开源版不发请求，
-   * 点了直接开 GitHub issues——他的实例不该认识我们的云。
-   * 企业版（客户自己服务器上的网页版）两处都不去：none = 不画反馈键和回复提示。
+   * 左下角要不要画反馈键：github = 点了开 GitHub issues；企业版（客户自己服务器上的网页版）none = 不画。
    */
-  反馈去向: "cloud" | "github" | "none";
+  反馈去向: "github" | "none";
   /** 企业版只用项目（10-26，lib/enterprise/project-only.ts）：没有「商机」入口，「线索」叫「新线索」 */
   企业版项目?: boolean;
   /** 财务和系统管理员：左栏多一项「开票」（E-593，layout 按 能用开票列表 算） */
@@ -226,7 +222,7 @@ function 要跟话(v: 要跟数据): { 数: number; 说法: string } {
   return { 数, 说法: 数 > 0 ? `要跟 ${数} 条${v.逾期 > 0 ? `（逾期 ${v.逾期}）` : ""}` : "" };
 }
 
-export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 有发货待办 = false, 有教练台入口 = false, 有能力矩阵入口 = false, 有话术库入口 = false, 企业版 = false, 留旧录音, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
+export default function AppShell({ user, 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 有发货待办 = false, 有教练台入口 = false, 有能力矩阵入口 = false, 有话术库入口 = false, 企业版 = false, 留旧录音, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
   记下停用清理(!!留旧录音); // 各确认框的录音话跟着停用清理设置走
   useKeyboardLift();
   // 列表记的勾选、筛选、地址按人分（lib/list-return.ts，#381）：子组件渲染前先报现在是谁；幂等，换人后下一次渲染就换键
@@ -733,7 +729,6 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
             <div style={{ minWidth: 0 }}>
               <b>{user.name}</b>
               <span>{[我的演示角色, user.email].filter(Boolean).join(" · ")}</span>
-              {workspace && <span>当前工作区：{workspace.name}</span>}
             </div>
           </div>
         ),
@@ -790,7 +785,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
           {/* 设计语言 H-B · D28：手机顶栏一颗搜索，开的是和电脑左栏搜索框同一张跳转单（CommandBar，搜得到的范围不变） */}
           <Button type="text" icon={<SearchOutlined />} aria-label="搜索" onClick={() => window.dispatchEvent(new Event("cmdbar:open"))} />
           {/* 手机上也要能说一句：用得别扭的时刻多半就发生在手机上（在路上翻学员的时候） */}
-          {反馈去向 !== "none" && <FeedbackButton 去向={反馈去向} />}
+          {反馈去向 !== "none" && <FeedbackButton />}
           {通知未读 !== undefined && <NoticeBell 初始未读={通知未读} 手机 />}
           <晚到 值={要跟} 占={没要跟}>
             {(v) => {
@@ -935,7 +930,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
             </Dropdown>
             {/* 反馈在更新键的右边，两枚都是这一行的「出口」：一个往外拿新版本，一个往外送一句话。
                 网页版没有更新键，那儿就只有它一枚；企业版两枚都没有 */}
-            {反馈去向 !== "none" && <FeedbackButton 去向={反馈去向} />}
+            {反馈去向 !== "none" && <FeedbackButton />}
           </div>
         </div>
         {/* 右边那条能拖的缝。它贴着分隔线，平时看不见，指上去才显出来 */}
@@ -946,8 +941,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
       <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 左栏={nav} 全局搜索={全局搜索} 最近客户={最近客户} 用户id={正在视图 ? undefined : user.id} />
       {/* 跳转等待条：新页慢于 150ms 才出，顶上 2px（lib/nav-pending.ts） */}
       <NavProgress />
-      {/* 我们回了你的反馈、还没看：左下角一条轻提示（一次一条，可关） */}
-      {反馈去向 !== "none" && <FeedbackReplyToast 去向={反馈去向} />}{企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} 留旧={留旧录音} />}
+      {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} 留旧={留旧录音} />}
       {/* 中栏：槽位自己带 <aside class="pane">，没有中栏的路由返回 null；整页打开时槽位里的 Suspense 按中栏画骨架（SlotSkeleton） */}
       <槽位 名="pane" 有AI={Boolean(ai)}>{pane}</槽位>
 

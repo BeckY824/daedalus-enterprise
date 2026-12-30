@@ -6,7 +6,7 @@
  * 可多选的几项（T-0795，lib/multi-value.ts，最多 100 个值）同样放宽，到 5000 字
  */
 const 长的: Record<string, number> = { xf: 2000, custStatus: 5000, channelId: 5000, source: 5000, level: 5000, country: 5000, node: 5000 };
-export const 客户页面筛选键 = ["keyword", "grade", "followStatus", "decisionStatus", "salesOwnerId", "channelOwnerId", "createdWithin", "directOf", "batch", "pool", "country", "source", "level", "dept", "custStatus", "customerType", "channelId", "phase", "node", "triState", "xf", "namePending", "scope", "idleDays", "recycleWithin"] as const;
+export const 客户页面筛选键 = ["keyword", "grade", "followStatus", "decisionStatus", "salesOwnerId", "channelOwnerId", "createdWithin", "directOf", "batch", "pool", "country", "source", "level", "custStatus", "customerType", "channelId", "phase", "node", "triState", "xf", "namePending", "scope", "idleDays", "recycleWithin"] as const;
 /** 客户页地址栏里不算筛选的参数；手机号另有自己的说明，这里仍算没带上 */
 const 客户页不是筛选: ReadonlySet<string> = new Set(["sort", "sortCurrency", "starTop", "page", "pageSize", "view", "new", "import", "hl"]);
 /** 页面上有筛选、白名单里认不得：要照实告诉 AI 没带上，不能把结果说成当前页这批 */

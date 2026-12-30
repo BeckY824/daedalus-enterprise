@@ -296,8 +296,6 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/history-deal-fill.ts": "不改：历史成交无合同补合同金额的脚本入口，只认合同金额",
     "src/lib/project/amount-pending.ts": "不改：金额待核标记，管预计成交金额，和结算无关（拆单第 3 节）",
     "src/lib/project/system-created.ts": "不改：判定「历史成交・无合同」（来源 + 订单阶段 + 合同金额空），只认合同金额",
-    "src/lib/tenant/credits.ts": "误中：AI 点数充值表的 _sum amount，不是项目金额",
-    "src/lib/tenant/admin-credits.ts": "误中：同上",
     "scripts/ent-history-deal-fill-report.cjs": "不改：历史成交无合同补合同金额的只读报告，只认合同金额",
     "scripts/ent-money-switches-core.ts": "不改：开四个金额开关的脚本（T-0485），amount 是回款表的，只用来数外币回款有几笔没确认汇率，不展示、不合计项目金额",
     "scripts/ent-settle-diff.cjs": "不改：差额脚本，故意同时算「改前（预计成交金额）」和「改后（结算 → 合同 → 预计）」两套，对比用（B 单，只读）",

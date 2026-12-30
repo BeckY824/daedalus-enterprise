@@ -9,7 +9,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 公海按线开关key } from "./pool-by-line-switch";
 import { 是业务线 } from "./assign-line";
 import { 项目属线条件, 项目说不清线 } from "./line-viewer";
-import type { 业务线 } from "@/lib/sync/dept-policy";
+import type { 业务线 } from "@/lib/role-policy";
 
 export type 带线 = { 线: 业务线; 外贸们: string[] };
 type 读库 = Pick<Prisma.TransactionClient, "setting" | "entMember">;

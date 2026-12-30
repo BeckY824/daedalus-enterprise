@@ -12,7 +12,6 @@ vi.mock("@/app/(app)/leads/assign-actions", async (orig) => {
   return { ...m, 超时转出: (...a: Parameters<typeof m.超时转出>) => { if (抛一次.要抛) { 抛一次.要抛 = false; return Promise.reject(new Error("boom")); } return m.超时转出(...a); } };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

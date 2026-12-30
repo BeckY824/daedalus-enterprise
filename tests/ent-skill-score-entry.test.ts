@@ -546,10 +546,8 @@ describe("入口清单（源码守）：AI / 导出不碰存分表；写入口�
   it("首页 AI（src/lib/agent）没有任何一处读 / 写能力分：关着开着都不出现", () => {
     for (const f of 递归("src/lib/agent")) expect(读(f), f).not.toMatch(/EntSkillScore|entSkillScore|skill-score|能力打分/);
   });
-  it("个人资产导出白名单不含存分表；存分表不进团队同步", async () => {
+  it("个人资产导出白名单不含存分表", async () => {
     expect(读("src/lib/enterprise/personal-export-whitelist.ts")).not.toContain("EntSkillScore");
-    const { 不同步表 } = await import("@/lib/sync/tables");
-    expect(不同步表).toContain("EntSkillScore");
   });
   it("只有 skill-score-entry.ts 写存分表；动作文件只转调它；迁移只加表不建外键", () => {
     const 写的: string[] = [];

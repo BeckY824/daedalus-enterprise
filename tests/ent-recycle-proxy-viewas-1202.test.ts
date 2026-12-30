@@ -28,7 +28,6 @@ import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 const 签会话 = (sub: string) =>

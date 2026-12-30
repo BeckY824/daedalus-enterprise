@@ -29,7 +29,7 @@ import { 看全部, 系统写 } from "../team-scope";
 import { getSetting, setSetting } from "../settings";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织, 直属上级of, 全部下级, 实线下属, 虚线下属, 拆角色, type 组织 } from "@/lib/enterprise/org";
-import type { 业务角色 } from "@/lib/sync/dept-policy";
+import type { 业务角色 } from "@/lib/role-policy";
 import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 原负责人回避, 项目回避人, 项目回避人们, 不回避条件 } from "./pool-owner";
 import { 能编辑项目, 业务线放行, 只读按线, 是系统管理员, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";

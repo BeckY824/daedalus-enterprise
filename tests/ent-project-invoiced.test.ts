@@ -15,7 +15,6 @@ vi.mock("@/lib/enterprise/view-as", async (原) => {
   return { ...m, 视图写拦: async (动作?: string) => { if (mocks.视图中) throw new m.视图只读错误(); return m.视图写拦(动作); } };
 });
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";

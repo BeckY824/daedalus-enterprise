@@ -13,7 +13,7 @@ import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 角色名 } from "@/lib/sync/dept-policy";
+import { 角色名 } from "@/lib/role-policy";
 import { 列表默认列key, 列表目录, 读列表默认列, 校验列表默认列, type 范围 } from "@/lib/enterprise/list-cols-table";
 
 type 结果 = { ok: true } | { ok: false; error: string };

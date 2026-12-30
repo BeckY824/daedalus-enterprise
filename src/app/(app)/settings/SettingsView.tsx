@@ -16,7 +16,6 @@ import "./settings.css";
 import { 组图标 } from "./group-icons";
 import { 去设置事件 } from "./seg/SwitchDesc";
 import type { SessionUser } from "@/lib/auth";
-import type { 机器 } from "./actions";
 import MembersTab, { type Row } from "./MembersTab";
 import PasswordTab from "./PasswordTab";
 import RequiredBlockTab from "./RequiredBlockTab";
@@ -47,7 +46,7 @@ import { PermTab, RulesTab } from "./IdentityTabs";
 import { 段头位, SwitchLastProvider, SettingsBack, useSegList } from "./SegExtras";
 import HolidayCard from "./HolidayCard";
 import ImportantDaysCard from "./ImportantDaysCard";
-import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
+import { 角色名, type 业务角色 } from "@/lib/role-policy";
 import type { BusinessConfig } from "@/lib/business-config";
 import type { AiUsage } from "@/lib/ai-usage";
 import { 滚法 } from "@/lib/reduced-motion";
@@ -121,8 +120,6 @@ export default function SettingsView({
   business,
   aiUsage, 我的AI用量 = null,
   用量明细,
-  机器,
-  用邮箱登录 = false,
   接收设置 = null,
   接收档 = null,
   不渲染项,
@@ -163,13 +160,7 @@ export default function SettingsView({
   aiUsage: AiUsage;
   /** 点数计量开着才有（T-0208）：AI 接入页签里「人 × 功能 × 天」 */
   用量明细?: 用量行[];
-  /**
-   * 用这个云端账号登录着的桌面端机器。**null 表示这一栏不适用**（自部署版、共享工作区），
-   * 空数组表示一台都没有。见 actions.ts 的 我的控制面账号。
-   */
-  机器: 机器[] | null;
   /** 托管版：成员的登录标识是邮箱，不是用户名。见 MembersTab 表单里那段注释 */
-  用邮箱登录?: boolean;
   /** 接收设置·本人开关（E-1141）：null = 这个人没有这一栏（团队版、不接收线索的身份） */
   接收设置?: { 接收: boolean; 周末假日接收: boolean; 管理员暂停: boolean } | null;
   /** 按人停表总开关开着才有（T-0423）：付费 = 接收日历等付费项开着；今天 = 北京日 */
@@ -256,8 +247,8 @@ export default function SettingsView({
      * 于是销售想改自己的名字得去求管理员。
      */
     { key: "profile", label: "个人资料", children: <ProfileTab me={{ name: me.name, title: me.title, email: me.email }} 接收设置={接收设置} 接收档={接收档} AI用量={我的AI用量} /> },
-    { key: "members", label: "成员与部门", children: <><MembersTab users={users} me={me} isAdmin={isAdmin && !只读} 用邮箱登录={用邮箱登录} 企业版={企业版} 部门={组织架构?.部门} 组织={组织架构 ?? undefined} 成员部门={组织架构 ? Object.fromEntries(组织架构.成员.map((m) => [m.id, m.deptId ?? null])) : undefined} />{组织架构 && <OrgTab value={组织架构} 段="members" />}</> },
-    { key: "password", label: "登录与密码", children: <PasswordTab 机器={机器} /> },
+    { key: "members", label: "成员与部门", children: <><MembersTab users={users} me={me} isAdmin={isAdmin && !只读} 企业版={企业版} 部门={组织架构?.部门} 组织={组织架构 ?? undefined} 成员部门={组织架构 ? Object.fromEntries(组织架构.成员.map((m) => [m.id, m.deptId ?? null])) : undefined} />{组织架构 && <OrgTab value={组织架构} 段="members" />}</> },
+    { key: "password", label: "登录与密码", children: <PasswordTab /> },
     // 快捷键并进外观（2-21）
     { key: "appearance", label: "外观与快捷键", children: <><AppearanceTab /><KeymapTab /></> },
     ...(组织架构 ? [
@@ -302,8 +293,7 @@ export default function SettingsView({
     ...(企业版 && isAdmin && !只读 ? [{ key: "health", label: "系统自检", children: <HealthTab /> }] : []),
   ]
     .filter((x) => !只个人 || 只个人可见段.includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))
-    // 不是托管版没有「已登录的机器」这一块（机器 = null），说明别提它（D1-2）
-    .map((x) => ({ ...x, 说明: x.key === "password" && !机器 ? "改自己的登录密码" : x.key === "quota" && 没限额 ? "给下属排线索分配" : x.key === "duties" && !组织架构?.财务指定人 ? "回收站副手、可标已开票" : 说明表[x.key] ?? "" })) as { key: string; label: string; 说明: string; children: React.ReactNode }[];
+    .map((x) => ({ ...x, 说明: x.key === "password" ? "改自己的登录密码" : x.key === "quota" && 没限额 ? "给下属排线索分配" : x.key === "duties" && !组织架构?.财务指定人 ? "回收站副手、可标已开票" : 说明表[x.key] ?? "" })) as { key: string; label: string; 说明: string; children: React.ReactNode }[];
 
   /**
    * 6 组、一组一页（12-07 单 2a）：左栏列组，当前组底下展开它的段，正文只摆当前组的段。
