@@ -113,6 +113,9 @@
 /* ===== 设计语言 R-A（11-22，落地计划-三页设计）：复盘「卡点」页签四块 + 卡点卡片五段 + 人员行并进页签行 ===== */
 /* 人员选择在页签行右端：行高跟页签走（控件 32 < 页签 46），切到卡点右端空着，页签顶不挪 */
 :root:root .data-shell-tabs-who > .ant-tabs-nav .ant-tabs-extra-content { display: flex; align-items: center; min-width: 0; }
+:root:root .who-opt .fp-opt-label { flex: 1; }
+:root:root .who-opt-box { pointer-events: none; }
+:root:root .who-clear { text-align: right; }
 :root:root .data-shell-who-inline { display: flex; align-items: center; gap: var(--s2); margin: 0; }
 :root:root .data-shell-who-btn { display: none; }
 :root:root .data-shell-who-sheet-body { display: flex; flex-direction: column; gap: var(--s3); }

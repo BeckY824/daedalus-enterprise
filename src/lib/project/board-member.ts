@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 成员选项 } from "@/lib/utils";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
@@ -69,7 +70,7 @@ export async function 看板的人(user: { id: string; role: string }, 要看?: 
   const 参 = 读看谁((typeof 要看 === "string" ? { ownerId: 要看 } : 要看) ?? {});
   // 可选圈只有在职成员：总管理按负责人表点停用同事进来，按账号查实有这人就认（T-1767）；教练、只读管理员照旧剔掉，查无此人的也剔掉
   const 圈外 = 是系统管理员(user, org) ? 参.人.filter((id) => !可选.includes(id)) : [];
-  const 查实 = 圈外.length ? await prisma.user.findMany({ where: { id: { in: 圈外 } }, select: { id: true } }) : [];
+  const 查实 = await 分段查(圈外, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true } }));
   const { 选, 合, 队长们 } = 算看谁(org, { 全看, 可选: [...可选, ...查实.map((u) => u.id)] }, 参, 线的人);
   const 只看 = 合.length === 1 ? 合[0] : undefined;
   const 谁 = 合.length ? 合 : 全看 ? undefined : 可选;
@@ -84,7 +85,7 @@ export async function 看板的人(user: { id: string; role: string }, 要看?: 
   // 选中了停用同事（从按负责人表点进来）：把名字带上，框里写得出、能去掉；没选时仍不进下拉
   const 停用选中 = (选.人 ?? []).filter((id) => !users.some((u) => u.id === id));
   if (停用选中.length) {
-    const 停 = await prisma.user.findMany({ where: { id: { in: 停用选中 } }, select: { id: true, name: true, active: true }, orderBy: { name: "asc" } });
+    const 停 = await 分段查(停用选中, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, active: true }, orderBy: { name: "asc" } }));
     选项.push(...停.map((u) => ({ value: u.id, label: u.active ? u.name : `${u.name}（已停用）` })));
   }
   const 在圈 = new Set(可选);
