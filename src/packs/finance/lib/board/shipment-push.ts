@@ -3,6 +3,7 @@
  * 撤回 / 取消 / 退回以后没有别的放行依据的退回「生产备货」；还有别的依据的只把这张单推过的退回原节点（推了哪一步记在操作日志里）。
  * 两个退回都在调用方的事务里跑（单子改了、节点一定跟着退），回要重算状态的客户
  */
+import type { Prisma } from "@/generated/prisma";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
@@ -53,7 +54,8 @@ export async function 当场推进(me: 人, projectId: string, 来由: string): 
 
 type 事务 = 包库型<"财务">;
 const 退节点 = async (tx: 事务, me: 人, projectId: string, 从: { phase: string; node: string }, 到: { phase: string; node: string }, 结局: string | null = null) =>
-  改项目节点(tx, { projectId, 从: { ...从, result: 结局 }, 到: { ...到, result: 结局 }, 操作人: me, 另写: {}, 留痕: { userId: me.id, reason: 发货撤回理由 }, 不提醒点评人: true });
+  // 底座要写节点记录（财务只看那张表），要整个事务客户端：只当参数传，还是同一个事务
+  改项目节点(tx as Prisma.TransactionClient, { projectId, 从: { ...从, result: 结局 }, 到: { ...到, result: 结局 }, 操作人: me, 另写: {}, 留痕: { userId: me.id, reason: 发货撤回理由 }, 不提醒点评人: true });
 
 /** 项目还停在当初推到的那一格才退；后来又往下走过的不动 */
 export async function 退回推进(tx: 事务, me: 人, projectId: string, 来由: string): Promise<string | null> {

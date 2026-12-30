@@ -31,7 +31,7 @@ import { 阶段话 } from "@/lib/project/finance-board/stage-words";
 import type { 加回标记 } from "@/lib/pack-slots";
 import { 是发货起算, 起算时刻, 读批次, 到齐的段, 段已收, 重算发货应收在 } from "@/packs/finance/lib/board/ship-due";
 import { 冲抵串 } from "@/packs/finance/lib/board/alloc-seen";
-import { 包库, type 包库型 } from "@/lib/pack-db";
+import type { 包库型 } from "@/lib/pack-db";
 
 export { 阶段话 };
 

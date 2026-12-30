@@ -1,4 +1,5 @@
 /** 组织规则的读写（只在服务端用；规整和类型在 org-rules.ts，界面能引那份） */
+import type { 只读库 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
 import { getSetting, setSetting, invalidateSettingsCache } from "../settings";
 import { 规整组织规则, type 组织规则 } from "./org-rules";
@@ -25,7 +26,7 @@ export async function 存组织规则(规则: 组织规则): Promise<void> {
 }
 
 /** 事务里读库里最新的那份（不走设置缓存），规整口径同 读组织规则 */
-export async function 事务里读组织规则(tx: Prisma.TransactionClient): Promise<组织规则> {
+export async function 事务里读组织规则(tx: 只读库<"setting">): Promise<组织规则> {
   const 行 = await tx.setting.findUnique({ where: { key: "orgRules" } });
   let 存的: unknown = null;
   try { 存的 = 行 ? JSON.parse(行.value) : null; } catch { 存的 = null; }

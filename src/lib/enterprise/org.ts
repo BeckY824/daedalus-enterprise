@@ -8,6 +8,7 @@
  * 别的模块要「谁是他直属上级」只调那几个，别自己查表。
  * 只管「组织里谁是谁」；规则生不生效（企业版() && 规则开关）由调用方判断。
  */
+import type { 只读库 } from "@/lib/pack-db";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { 跨请求记住 } from "@/lib/request-memo";
@@ -29,7 +30,7 @@ export { 部门树, type 组织部门 } from "./org-tree";
 export { 回收站副手键, 只看某人键 } from "./org-core";
 
 /** entPostHandover 可不带（老调用方的窄 Pick 类型）：传进来的真是 prisma / tx 时照读，没有当没人接任 */
-type 库 = Pick<typeof prisma, "user" | "entMember" | "entDept" | "setting"> & Partial<Pick<typeof prisma, "entPostHandover">>;
+type 库 = 只读库<"user" | "entMember" | "entDept" | "setting"> & Partial<只读库<"entPostHandover">>;
 
 /** 从给定的库（事务里传 tx）读整张组织表，不走缓存：写组织架构的事务里改完重查「还有没有系统管理员」用 */
 export async function 读组织于(db: 库): Promise<组织> {

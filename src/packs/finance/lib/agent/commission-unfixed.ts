@@ -3,7 +3,7 @@ import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import type { Prisma } from "@/generated/prisma";
 import type { 没算出来说明 } from "@/lib/pack-slots";
 import { 看得到的项目号 } from "@/lib/agent/records-reply";
-import { 包库, 包库不限范围, 整库 } from "@/lib/pack-db";
+import { 包库, 包库不限范围, 整库, 整库不限范围 } from "@/lib/pack-db";
 import { 限定的我 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -42,7 +42,8 @@ export async function 钱表收到项目(userId: string, 提成表: boolean, 查
   if (!提成表) return { ids: await 看得到的项目号(userId), 看得到提成: [] };
   const 视 = 提成表 ? await 视图外部拒() : null;
   if (视) return { ids: [], 看得到提成: [], 拒: 视.error };
-  const 我 = await 限定的我(包库不限范围("财务"));
+  // 限定的我 按可见范围认人，要整个客户端
+  const 我 = await 限定的我(整库不限范围("财务"));
   const 本人 = 提成表 ? await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } }) : null;
   // 企业版提成一律按 能看提成 过（11-01 只认业务角色，账号管理员不再整张放行）；别的版本照旧老板看全部
   if (我 === null && !(有规矩("财务") || 本人?.role !== "ADMIN")) return { ids: null, 看得到提成: [] };

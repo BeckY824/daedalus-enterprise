@@ -1,5 +1,6 @@
 /** 平台单等财务办的两样（T-1441 / T-1442）：整单取消、本单退货。待办、通知现值都从这里读；通知只发站内 */
-import { 包库带原始, type 包库型 } from "@/lib/pack-db";
+import type { 查库 } from "@/packs/finance/lib/board/cancel-pending";
+import { 包库带原始 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
@@ -23,7 +24,7 @@ export const 订单取消了 = (p: { result: string | null; exceptionCategoryId:
 export const 平台单卡链 = (projectId: string) => `/projects/${projectId}#project-platform`;
 
 /** 等财务确认取消的平台单（条件在 platform-rule.mjs）。给了 projectId 只看这一单 */
-export async function 平台待核取消们(projectId?: string, tx?: 包库型<"财务">): Promise<string[]> {
+export async function 平台待核取消们(projectId?: string, tx?: 查库): Promise<string[]> {
   const 库 = tx ?? prisma;
   const 行们 = projectId === undefined
     ? await 库.$queryRawUnsafe<{ id: string }[]>(平台待核取消SQL)

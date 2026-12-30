@@ -5,6 +5,7 @@
  *
  * 谁能改同项目模式的两本字典：「后台设置谁能改」的字典一行（挡改设置(me, "字典")）。不是企业版不读不写。
  */
+import type { 只读库 } from "@/lib/pack-db";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -455,7 +456,7 @@ function 默认项认法(行们: readonly { id: string; name: string; active: bo
 }
 
 /** 读库版：只读、不建默认项，事务里也能调（传 tx） */
-export async function 已签收物流状态(db: Pick<Prisma.TransactionClient, "entDictItem"> = prisma): Promise<已签收认法结果> {
+export async function 已签收物流状态(db: 只读库<"entDictItem"> = prisma): Promise<已签收认法结果> {
   return 已签收认法(await db.entDictItem.findMany({ where: { kind: "projLogistics" }, select: { id: true, name: true, active: true } }));
 }
 
@@ -471,7 +472,7 @@ export function 运输中认法(行们: readonly { id: string; name: string; act
 }
 
 /** 读库版：只读、不建默认项，事务里也能调（传 tx） */
-export async function 运输中物流状态(db: Pick<Prisma.TransactionClient, "entDictItem"> = prisma): Promise<已签收认法结果> {
+export async function 运输中物流状态(db: 只读库<"entDictItem"> = prisma): Promise<已签收认法结果> {
   return 运输中认法(await db.entDictItem.findMany({ where: { kind: "projLogistics" }, select: { id: true, name: true, active: true } }));
 }
 
