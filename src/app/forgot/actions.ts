@@ -22,8 +22,3 @@ export async function 发送重置码(target: string): Promise<发码结果> {
 export async function 重置密码(input: { target: string; code: string; password: string }): Promise<重置结果> {
   return 重置(input, await 来源IP());
 }
-
-/** 输码那一步填满 6 位时问的那一句。这个部署没有控制面账号，当对，改密码那一步还会再验 */
-export async function 核对重置码(_target: string, _code: string): Promise<{ 对: boolean; error?: string }> {
-  return { 对: true };
-}
