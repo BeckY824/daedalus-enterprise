@@ -51,7 +51,7 @@ async function 跑() {
     const { 尾 } = 出处滤(名单, () => {}).收尾(原);
     const 用 = [...尾.matchAll(/《([^》]+)》/g)].map((m) => m[1]);
     const 对 = 该.length ? 用.includes(该[0]) && 用.every((x) => 该.includes(x)) : 用.length === 0;
-    return `${对 ? "对" : "错"}${是问怎么回(话) ? "" : "（没被认成问怎么回）"}｜${话}｜用了：${用.join("、") || "无"}｜原回答末尾：${JSON.stringify(原.slice(-80))}`;
+    return `${对 ? "对" : "错"}${是问怎么回(话) ? "" : "（没被认成问怎么回）"}｜${话}｜用了：${用.join("、") || "无"}｜原回答末尾：${JSON.stringify((process.env.EVAL_FULL ? 原 : 原.slice(-80)))}`;
   }));
   console.log(出.join("\n"));
   console.log(`对 ${出.filter((x) => x.startsWith("对")).length}/${题.length}；没认出来的 ${出.filter((x) => x.includes("没被认成")).length}`);
