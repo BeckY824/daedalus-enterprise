@@ -78,7 +78,7 @@ describe("B2 业绩算在签约那一刻的人头上", () => {
     await prisma.entMember.createMany({ data: [{ userId: mocks.user.id, bizRole: "director" }, { userId: 张三.id, bizRole: "sales" }, { userId: 李四.id, bizRole: "sales" }] });
     vi.stubEnv("CRM_ENTERPRISE", "1");
     try {
-      expect(await deactivateUser(张三.id)).toMatchObject({ ok: true });
+      expect(await deactivateUser(张三.id, "")).toMatchObject({ ok: true });
       expect(await 交接全部(张三.id, 李四.id)).toMatchObject({ ok: true });
     } finally { vi.unstubAllEnvs(); }
 
