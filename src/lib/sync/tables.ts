@@ -114,6 +114,8 @@ export const 不同步表 = [
   "EntUseCount",
   // 企业版教练主题（2026-11-17，迁移 144）：企业版是一台服务器上的网页，不走团队同步
   "EntCoachTopic", "EntCoachReply",
+  // 回复上的认可、改一句（T-0664，迁移 20261230110000）：同上
+  "EntCoachNod", "EntCoachEdit",
   // 企业版录音点评的录音（2026-11-22，迁移 162）：同上
   "EntCoachRecording",
   // 批量操作记录的对象清单（1213A-B3，迁移 20261213200100）：只在企业版这台服务器上，跟着 AuditLog 的批量行走，不走团队同步
@@ -307,6 +309,9 @@ export const 指向人的列: [string, string][] = [
   ["EntCoachTopic", "authorId"],
   ["EntCoachTopic", "closedById"],
   ["EntCoachReply", "userId"],
+  // 认可、改句的人（T-0664），不建外键
+  ["EntCoachNod", "userId"],
+  ["EntCoachEdit", "userId"],
   // 企业版录音点评（2026-11-22，迁移 162）：录的人，不建外键
   ["EntCoachRecording", "authorId"],
   // 话术库（2026-12-11）：创建人，不建外键

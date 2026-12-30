@@ -165,6 +165,20 @@ export function 关闭通知谁(关的人: string, p: { ownerId: string }): stri
   return [p.ownerId].filter((x) => x && x !== 关的人);
 }
 
+/**
+ * 回复上的「认可」「改一句」（T-0664）：能点返回 null，不能点返回那一句。能对这个项目发主题的人才能点，销售教练只在自己发的主题里点；
+ * 只能点对方的回复：自己写的、主题发起人写的不行。不按「现在的负责人」判：项目转让后原负责人以前的回复照样能点
+ */
+export function 不能点评回复话(me: 谁, t: 主题行, p: 主题项目, org: 组织 | null, 回复人: string): string | null {
+  if (t.deletedAt) return "这个主题已经不在了，刷新看看";
+  if (t.status === "已关闭") return "这个主题已经关闭了";
+  if (冻结了(p)) return "项目在公海或回收站里，主题只能看";
+  if (!能发主题(me, p, org)) return "能对这个项目发教练主题的人才能认可、改句";
+  if (有教练身份(me, org!) && t.authorId !== me.id) return "销售教练只能认可、改自己发的主题里的回复";
+  if (回复人 === me.id || 回复人 === t.authorId) return "只能认可、改对方的回复";
+  return null;
+}
+
 /** 标题、内容规整：去头尾空白；空的、超长的回那一句 */
 export function 主题输入问题(x: { title?: unknown; body?: unknown }): string | null {
   const title = typeof x.title === "string" ? x.title.trim() : "";

@@ -137,13 +137,29 @@ describe("认可", () => {
     拒(await 认可回复动作(own.id), /能对这个项目发教练主题/);
     expect(await 认可数()).toBe(0);
   });
-  it("只认可销售（项目负责人）的回复，上级自己的追问不算", async () => {
+  it("只认可对方的回复：发起人自己的追问，本人和别的上级都点不了", async () => {
     const { t } = await 造("组长");
     当("组长");
     await 回复主题动作(t, "再补一句");
     const 追问 = await raw.entCoachReply.findFirstOrThrow({ where: { userId: 人.组长 } });
-    for (const who of ["组长", "老板"] as 谁[]) { 当(who); 拒(await 认可回复动作(追问.id), /销售.*回复/); }
+    for (const who of ["组长", "老板"] as 谁[]) { 当(who); 拒(await 认可回复动作(追问.id), /对方的回复/); }
     expect(await 认可数()).toBe(0);
+  });
+  it("自己写的回复点不了（主题是别人发的也一样）", async () => {
+    const { t } = await 造("组长");
+    当("老板");
+    await 回复主题动作(t, "我插一句");
+    const 话 = await raw.entCoachReply.findFirstOrThrow({ where: { userId: 人.老板 } });
+    拒(await 认可回复动作(话.id), /对方的回复/);
+    拒(await 改一句动作(话.id, "我插一句", "改"), /对方的回复/);
+    expect([await 认可数(), await 改数()]).toEqual([0, 0]);
+  });
+  it("项目转让后，原负责人以前的回复照样能认可", async () => {
+    const { t, r } = await 造("组长");
+    await raw.project.update({ where: { id: 项目 }, data: { ownerId: 人.组员 } });
+    当("老板");
+    expect(await 认可回复动作(r)).toEqual({ ok: true });
+    expect((await 看("老板", t)).回复们[0]).toMatchObject({ 能点评: true, 我认可了: true });
   });
   it("再点一次不重复记；撤了就没有，只撤自己的", async () => {
     const { t, r } = await 造();
