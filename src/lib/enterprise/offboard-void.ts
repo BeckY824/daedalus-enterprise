@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 客户显名, 显名列 } from "./customer-title";
-import { 待确认, 已作废, 读ids, 离职范围of, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
+import { 待确认, 已作废, 读ids, 离职范围of, 离职盖住的客户, 离职盖住的项目, 是分线行 } from "./handover-db";
 import type { 离职待交接 } from "./offboard-handover";
 import { 去掉过的, 点名客户 } from "./handover-missed";
 import { 读组织于 } from "./org";
@@ -183,7 +183,7 @@ export async function 加交接提示(单: 离职待交接[]): Promise<离职待
   return 单.map((p) => {
     const 我的 = 拒.filter((h) => h.fromUserId === p.id);
     const 还在 = 我的.filter((h) => {
-      if (行.some((x) => x.status === "已确认" && x.fromUserId === p.id && 离职范围of(x.way) === "全部" && x.createdAt > h.createdAt)) return false;
+      if (行.some((x) => x.status === "已确认" && x.fromUserId === p.id && 离职范围of(x.way) === "全部" && !是分线行(x.way) && x.createdAt > h.createdAt)) return false;
       const [客, 项] = [离职盖住的客户(h), 离职盖住的项目(h)];
       return p.客户.some((c) => 客?.has(c.id) ?? true) || p.项目.some((x) => 项?.has(x.id) ?? true) || (客 === null && 项 === null); // 整包的：卡上只剩线索这些也算没交成
     });

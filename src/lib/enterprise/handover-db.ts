@@ -68,6 +68,15 @@ export function 离职交接中(userId: string, db: 库 = prisma) {
  * 老行 customerIds 有清点的，界面和三态只认清点的那几位（原口径不变）；新的「全部」一律按「还在他名下」认
  */
 export type 离职范围 = "客户" | "项目" | "全部";
+/** T-1734 按业务线分两笔的「全部交给」：离职范围 仍算「全部」，但每一行只盖自己清单里列的客户和项目（清单空 = 一个都不盖） */
+export const 分线全部 = "分线全部";
+export const 是分线行 = (way: string | null | undefined): boolean => way === 分线全部;
+/** 分线行记在 counts 里的那条线、是不是「其余」那一笔 */
+export function 分线记(counts: string | null | undefined): { 线: "内贸" | "外贸"; 其余: boolean } {
+  let 记: { 分线?: number; 其余?: number } = {};
+  try { 记 = JSON.parse(counts || "{}"); } catch { /* counts 坏了按内贸、非其余 */ }
+  return { 线: 记.分线 === 2 ? "外贸" : "内贸", 其余: 记.其余 === 1 };
+}
 export function 离职范围of(way: string | null | undefined): 离职范围 {
   return way === "客户" ? "客户" : way === "项目" ? "项目" : "全部";
 }
@@ -77,6 +86,7 @@ export function 离职范围of(way: string | null | undefined): 离职范围 {
  * 老行（转交 / 公海）列了清点的按清点的，没列的按全部
  */
 export function 离职盖住的客户(h: { way: string | null; customerIds: string }): Set<string> | null {
+  if (是分线行(h.way)) return new Set(读ids(h.customerIds));
   const 范围 = 离职范围of(h.way);
   if (范围 === "项目") return new Set();
   if (范围 === "客户") return new Set(读ids(h.customerIds));
@@ -87,6 +97,7 @@ export function 离职盖住的客户(h: { way: string | null; customerIds: stri
 
 /** 一行离职交接盖住哪些项目（挂在别人客户上的那种）：项目行 = 列的那几个；全部 = null（他名下的都算）；客户行 = 空 */
 export function 离职盖住的项目(h: { way: string | null; projectIds: string }): Set<string> | null {
+  if (是分线行(h.way)) return new Set(读ids(h.projectIds));
   const 范围 = 离职范围of(h.way);
   if (范围 === "项目") return new Set(读ids(h.projectIds));
   if (范围 === "客户") return new Set();
