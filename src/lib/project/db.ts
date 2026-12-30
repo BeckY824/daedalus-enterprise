@@ -899,7 +899,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (挡) return { ok: false as const, error: 挡 };
     // 别人刚改过的格整次不写（比对和写在同一个事务里）；排在权限、字段权限之后，改不了的人拿不到现值
     const 撞车 = await 撞车不写(p, 看到, 旧整份, 变了, 在公海); if (撞车) return 撞车;
-    const 低 = await 项目口.改项目低价话(tx, p.id, 变了, 新, p); if (低) return { ok: false as const, error: 低 }; const 货 = await 项目口.发货堵改(tx, p, 变了, 新); if (货) return { ok: false as const, error: 货 }; // 建议成交价、发货堵旁路（T-1056）
+    const 低 = await 项目口.改项目低价话(tx, p.id, 变了, 新, p); if (低) return { ok: false as const, error: 低 }; const 货 = await 项目口.发货堵改(tx, p, 变了, 新, { me, org }); if (货) return { ok: false as const, error: 货 }; // 建议成交价、发货堵旁路（T-1056）
     // 物流状态「运输中」时物流单号必填（客户原话「当物流状态变为运输中时必填」）：这次动了物流状态或单号才判，
     // 改完是运输中（按默认项 dict-projLogistics-1 认，改了名也认）且单号空就拒；就地改、编辑框、完成节点框、ProjectTeam 都走这里
     if (有规矩("项目") && (变了.includes("logisticsStatus") || 变了.includes("trackingNo"))) {

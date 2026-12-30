@@ -207,3 +207,26 @@ describe("「已备货」下发：和服务端拦的一致（T-1414）", () => {
     expect([x.灰, x.去哪]).toEqual([["已备货"], undefined]);
   });
 });
+
+// T-1756：备货状态归生产管理
+describe("备货状态谁能改（T-1756）", () => {
+  const 存的 = async () => (await 看全部(() => prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { stockStatus: true } }))).stockStatus;
+
+  it("销售负责人改项目改备货状态被拒，说清由谁改；系统管理员改得成", async () => {
+    const r = await 以(销售, () => 改项目(销售, 项目id, { stockStatus: "生产中" }));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toContain("生产管理");
+    expect(await 存的()).toBeNull();
+    expect((await 以(管, () => 改项目(管, 项目id, { stockStatus: "生产中" }))).ok).toBe(true);
+    expect(await 存的()).toBe("生产中");
+  });
+
+  it("生产名单里的人在发货待办改待备货的单：成、留痕；销售走同一个入口被拒；不收「已备货」", async () => {
+    const id = await 申请好();
+    expect((await 以(销售, () => 货.改备货状态(销售, id, "生产中"))).ok).toBe(false);
+    expect((await 以(生产, () => 货.改备货状态(生产, id, "已备货"))).ok).toBe(false);
+    expect((await 以(生产, () => 货.改备货状态(生产, id, "生产中"))).ok).toBe(true);
+    expect(await 存的()).toBe("生产中");
+    expect(await 看全部(() => prisma.auditLog.count({ where: { summary: { contains: "备货状态改成「生产中」" } } }))).toBe(1);
+  });
+});
