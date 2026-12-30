@@ -3,7 +3,6 @@
  * 这位客户进乙的看板，点进 /customers/<id> 是受限详情：左栏只读卡、右边只有乙自己的项目；客户本身照旧改不了。
  * 限定层不扩大：导出、全局搜索、页签计数、批量、/contacts 都不带这类客户。
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

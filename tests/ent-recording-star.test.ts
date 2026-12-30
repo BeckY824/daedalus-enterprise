@@ -2,7 +2,6 @@
  * 录音加精（6.3 第三块）：提名 / 确认 / 驳回 / 撤销、确认人判定（勾选角色 + 带这条录音的负责人）、确认人设置变更、可见（注入）、开关两态（源码守）。
  * 不依赖日期：时刻用注入的固定 Date；可见判定注入桩（真实判定在 api/attachments/access.ts，另有用例）。
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";

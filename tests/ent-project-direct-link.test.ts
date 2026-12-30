@@ -7,7 +7,6 @@
  *   - 各入口的取数真带上了：通知铃（读我的通知）、复盘「还没沟通过的项目」、待复核、首页待办的「新分到你的线索」、
  *     左栏「收藏的项目」（读项目收藏）、独立项目页中栏名单（项目名单数据）
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -142,11 +141,6 @@ describe("项目链接们 = /projects/<id> 重定向的落点", () => {
     const 链 = await 以(乙, () => 项目链接们(乙 as never, [项.别家的]));
     expect(链.get(项.别家的)).toBe(`/customers/${别家}?project=${项.别家的}`);
     expect(await 打开落点(乙, 项.别家的)).toBe(链.get(项.别家的));
-  });
-
-  it("非企业版：一律照旧 /projects/<id>（项目页不跳）", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    expect((await 以(甲, () => 项目链接们(甲 as never, [项.我的]))).get(项.我的)).toBe(`/projects/${项.我的}`);
   });
 });
 

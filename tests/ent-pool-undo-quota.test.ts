@@ -3,7 +3,6 @@
  * 两个入口都走真的服务端动作：客户行（分配公海 / 撤销公海）、项目行整包（分配公海项目 / 撤销公海项目），「按组织看客户」开着。
  * 只退这一次分配写的那行、只退一次；跨月退的是分配那个月；没撤成的一个不退；限额关着也退。人名、客户名都是编造的。
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = await vi.hoisted(async () => ({
@@ -160,7 +159,7 @@ describe("撤销公海分配退回本月已分（T-0875）", () => {
     const a = await 公海客户(), b = await 公海客户();
     const 撤a = await 分客户([a.c]), 撤b = await 分项目(b.p);
     expect(await 以(甲, () => assignSalesOwner([a.c, b.c], 乙.id))).toMatchObject({ ok: true });
-    expect(await raw.entHandover.count({ where: { status: "待确认" } })).toBeGreaterThan(0);
+    expect(await raw.entHandover.count({ where: { status: { in: ["待审核", "待确认"] } } })).toBeGreaterThan(0);
     expect(await 撤a()).toMatchObject({ ok: false });
     expect(await 撤b()).toMatchObject({ ok: false });
     expect([await 在公海(a.c), await 在公海(b.c), await 本月已分(甲.id)]).toEqual([false, false, 2]);

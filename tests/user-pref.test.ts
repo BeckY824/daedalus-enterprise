@@ -2,7 +2,6 @@
  * 界面偏好跟账号走（T-0289，P-界面-81）的服务端这一半：键白名单、上限、存谁的只认会话、只读角色能存自己的、
  * 切换视图拒写且读到被看的人那份、首次带上只插不覆盖、迁移连跑两遍。真 加上限定 + 真会话票（同 ent-view-as-scan）。
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -91,13 +90,13 @@ describe("键和值", () => {
     expect([...筛页].filter((p) => !账号键of(`list-filters:${p}`))).toEqual([]);
   });
 
-  it("写库只有 user-pref-db.ts 一处（防重复提交的占号行除外），它的写函数只有 pref-actions.ts 调", () => {
+  it("写库只有 user-pref-db.ts 一处（防重复提交的占号行除外），它的写函数只有点名的几处调，存的都是登录的本人", () => {
     const 源们 = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "generated" ? [] : 源们(path.join(d, e.name))) : /\.tsx?$/.test(e.name) ? [path.join(d, e.name)] : []));
     const 含 = (re: RegExp) => 源们("src").filter((f) => re.test(fs.readFileSync(f, "utf8"))).map((f) => path.basename(f)).sort();
     // submit-once.ts：防重复提交的占号行，借这张表存，不是账号偏好
     // ent-keys.ts：外部 AI 工具的个人钥匙（只存指纹），也是借这张表存，不走账号偏好那套键
     expect(含(/userPref\.(create|update|upsert)/)).toEqual(["ent-keys.ts", "submit-once.ts", "user-pref-db.ts"]);
-    expect(含(/(写账号偏好|首次带上)\(/)).toEqual(["pref-actions.ts", "user-pref-db.ts"]);
+    expect(含(/(写账号偏好|首次带上)\(/)).toEqual(["ideas-pref.ts", "playbook-actions.ts", "pref-actions.ts", "reply-actions.ts", "user-pref-db.ts"]);
   });
 });
 

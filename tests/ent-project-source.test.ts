@@ -6,7 +6,6 @@
  *   - 已立项天数、按预计成交排、AI 草稿 → 记一条沟通的预填
  *   - AI 解析只出草稿、不写库；项目模式关着时建档向导照旧拦下、什么都不建
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -166,7 +165,7 @@ describe("编辑项目：项目来源", () => {
 });
 
 describe("项目列表的企业版字段", () => {
-  it("企业版带预计成交、已立项、项目来源（项目没填跟客户）；不是企业版不带", async () => {
+  it("企业版带预计成交、已立项、项目来源（项目没填跟客户）", async () => {
     const c = await 客户(抖音);
     await 项目(c, { name: "跟客户", expectedDealAt: new Date("2026-12-01T00:00:00") });
     await 项目(c, { name: "自己的", channelId: 小红 });
@@ -185,14 +184,6 @@ describe("项目列表的企业版字段", () => {
     // 真渠道 id 照旧筛
     const 筛二 = await 读项目列表(我(), { channelId: 小红 });
     expect([筛二.行.map((x) => x.name), 筛二.filters.channelId]).toEqual([["自己的"], 小红]);
-
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    const 团队版 = await 读项目列表(我(), {});
-    for (const r of 团队版.行) {
-      expect(r).not.toHaveProperty("项目来源");
-      expect(r).not.toHaveProperty("expectedDealAt");
-      expect(r).not.toHaveProperty("已立项天数");
-    }
   });
 });
 

@@ -6,7 +6,6 @@
  * 每处：超限 → 一个都没做、数据没变、提示说清上限 / 现有 / 这次要几个 / 最多还能几个；刚好到上限 → 成功；
  * 和另一个领取 / 分配并发、合计超限 → 恰好一个成功、另一个整批失败（跑 5 轮）；回滚时没有留下通知、待办没被搬
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
@@ -24,6 +23,7 @@ import { 持有数 } from "@/lib/project/db";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 待确认的交接, 确认交接, 撤回交接 } from "@/app/(app)/customers/handover-actions";
+import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 交接客户 as 真交接客户, 交接项目 as 真交接项目, 交接全部 as 真交接全部 } from "@/app/(app)/projects/handover/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
@@ -99,6 +99,9 @@ describe("1. 确认交接：核和转在同一个事务里", () => {
     for (let i = 0; i < n; i++) ps.push(await 项目(c, 甲.id));
     const t = await 待办(c, 甲.id);
     expect(await 以(甲, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: true, 交接中: 1 });
+    // 销售转自己的先过审核（E-1747），审过了接手人才收得到
+    const 单 = await prisma.entHandover.findFirstOrThrow({ where: { fromUserId: 甲.id, status: "待审核" } });
+    expect(await 以(总管, () => 审核通过交接(单.id, 丙.id))).toMatchObject({ ok: true });
     const [h] = (await 以(丙, () => 待确认的交接())).等我确认;
     return { c, ps, t, h: h.id };
   };

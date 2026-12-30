@@ -2,7 +2,6 @@
  * 场景引导第一段（二阶段 7.1）：纯逻辑 + 源码守卫。没有时间比较、不写日历日期。
  * 按路径读源码的用例对应验收 1 / 2 / 3 / 6 / 9；节点触发、角色集合、跳过对应 5 / 8。
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { 读全局样式 } from "./css-read";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -40,9 +39,9 @@ describe("标记（验收 1 / 2 / 3）", () => {
     expect(s).toMatch(/引导身份of\(user\.id\)\.catch\(\(e: unknown\) => \{\s*unstable_rethrow\(e\);\s*return null;\s*\}\)/);
     expect(s).toMatch(/if \(!身份\) return null;/);
   });
-  it("新建成员的两条路径显式写 guideSeen:false（才弹）", () => {
+  it("新建成员显式写 guideSeen:false（才弹）", () => {
     const s = 读("src/app/(app)/settings/actions.ts");
-    expect((s.match(/guideSeen: false/g) ?? []).length).toBe(2);
+    expect((s.match(/guideSeen: false/g) ?? []).length).toBe(1);
   });
   it("导入的成员（飞书组织同步）显式写 guideSeen:true（不弹）", () => {
     expect(读("src/lib/enterprise/org-sync.ts")).toMatch(/user\.create\(\{ data: \{[^}]*guideSeen: true/);

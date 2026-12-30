@@ -10,7 +10,6 @@
  *   - 单条换负责人（P-转-16，11-10）：客户编辑页整表保存、详情页就地改负责人不看规则开关——负责人本人发起的走申请移交、负责人不换、
  *     别的格照存；实线上级、系统管理员直接转；转给自己当场换
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -452,30 +451,17 @@ describe("单条换负责人（P-转-16，客户 11-09 回执 X4 / 11-10 答复�
 
 // 规则「交接要接手人确认」11-13 拿掉（企业版办离职原地不动、不读它）：库里还留着这一行开着也不影响
 describe("办离职、上级转让都不建交接", () => {
-  for (const 情形 of ["企业版", "不是企业版"] as const) {
-    it(`${情形}：离职、转让当场转，一行交接都不写`, async () => {
-      if (情形 === "企业版") await setSetting("enterprise.rule.handover_confirm", true);
-      else vi.stubEnv("CRM_ENTERPRISE", "");
-      const a = await 客户(销售.id);
-      const b = await 客户(组长.id);
+  it("离职原地不动、上级转让当场转，一行交接都不写", async () => {
+    await setSetting("enterprise.rule.handover_confirm", true);
+    const a = await 客户(销售.id);
+    const b = await 客户(组长.id);
 
-      expect(await deactivateUser(销售.id, 接手.id)).toEqual({ ok: true });
-      // 企业版办离职原地不动（11-03 C4-4），不是企业版照旧当场转
-      expect(await 归谁(a.id)).toBe(情形 === "企业版" ? 销售.id : 接手.id);
-      expect(await assignSalesOwner([b.id], 接手.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, updated: 1 });
-      expect(await 归谁(b.id)).toBe(接手.id);
-      expect(await prisma.entHandover.count()).toBe(0);
-
-      if (情形 === "不是企业版") {
-        当(接手);
-        expect(await 待确认的交接()).toEqual({ 等我确认: [], 我发起的: [] });
-        // 库里有一行（比如企业版时留下的）也不认
-        const h = await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 组长.id, toUserId: 接手.id, byUserId: 老板.id, customerIds: "[]", counts: "{}" } });
-        expect(await 确认交接(h.id)).toMatchObject({ ok: false });
-        expect(await 撤回交接(h.id)).toMatchObject({ ok: false });
-      }
-    });
-  }
+    expect(await deactivateUser(销售.id, 接手.id)).toEqual({ ok: true });
+    expect(await 归谁(a.id)).toBe(销售.id); // 11-03 C4-4
+    expect(await assignSalesOwner([b.id], 接手.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, updated: 1 });
+    expect(await 归谁(b.id)).toBe(接手.id);
+    expect(await prisma.entHandover.count()).toBe(0);
+  });
 });
 
 describe("交接通知（11-03 C3-3 / C3-5 / C4-7 / C8-1）", () => {

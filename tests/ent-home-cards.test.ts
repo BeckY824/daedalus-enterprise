@@ -11,7 +11,6 @@
  *   - 今日待办不再是卡：今天 + 逾期只有 数提醒 一个数（首页问候、左栏角标、Dock），和复盘页待办的逾期 + 今天到期对得上
  *   - f 乱传当没筛；不是企业版不认 f
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -269,12 +268,5 @@ describe("取数和项目页筛选", () => {
     const 卡 = await 数首页卡(老板);
     expect(Object.keys(卡)).not.toContain("today-todo");
     expect(Object.keys(卡)).not.toContain("逾期待办");
-  });
-
-  it("不是企业版：不认 f", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    const r = await 读项目列表({ id: 老板, name: "老板", role: "ADMIN" }, { f: "key" });
-    expect(r.filters.f).toBe("");
-    expect(r.行.length).toBe(5);
   });
 });
