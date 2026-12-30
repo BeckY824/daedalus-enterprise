@@ -35,7 +35,7 @@ export type 跨线单 = {
 
 /** 没有要人选的：需确认却处处和接手人同线时，按原线带上 */
 function 自动确认(看: 预看结果): 线确认[] | undefined {
-  const 清 = 看.位们.filter((x) => x.需确认).flatMap((x) => x.对象.map((o) => ({ 种: o.种, id: o.id, 原负责人: o.原负责人, 原线: o.原线, 新线: o.原线! })));
+  const 清 = 看.位们.filter((x) => x.需确认).flatMap((x) => x.对象.map((o) => ({ 种: o.种, id: o.id, 原负责人: o.原负责人, 原线: o.原线, 新线: o.原线 as 线确认["新线"] })));
   return 清.length ? 清 : undefined;
 }
 

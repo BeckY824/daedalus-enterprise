@@ -293,7 +293,7 @@ it("平均移交重看后：每位都换了接手人就全部清掉；一起走�
   await page.close();
 }, 60_000);
 
-it.each([[false, "不用确认"], [true, "要确认"]] as const)("平均移交还在核对就点取消（%s %s）：不发起、不再弹框", async (要确认) => {
+it.each([[false, "不用确认"], [true, "要确认"]] as const)("平均移交还在核对就点取消（%s %s）：不发起、不再弹框", async (要确认, _名) => {
   const { page, errors } = await 开页(4, 要确认);
   await page.evaluate(() => { Reflect.set(window, "__等", true); });
   await page.locator(".ls-ho-avg").first().click();

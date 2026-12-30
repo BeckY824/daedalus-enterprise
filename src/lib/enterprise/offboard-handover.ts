@@ -194,7 +194,7 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date(), 收离
     const 上级of = new Map(成员行.map((m) => [m.userId, m.managerId]));
     for (const m of 成员行) 收离职线?.set(m.userId, m.line);
     // 还在等接手人确认的离职交接：先读出来，接手人的名字和上级的名字一句取（不另查）；同一位有几笔的，几笔清点的客户合起来算（同 tri-state-db.ts 离职交接中的）
-    const 交接们: { id: string; fromUserId: string; toUserId: string; byUserId: string; createdAt: Date; customerIds: string; projectIds: string; way: string | null; counts: string | null }[] = [];
+    const 交接们: { id: string; fromUserId: string; toUserId: string; byUserId: string; createdAt: Date; customerIds: string; projectIds: string; way: string | null; counts: string | null; lineConfirm: string | null }[] = [];
     for (const 批 of 分批(ids)) {
       交接们.push(...(await prisma.entHandover.findMany({
         where: { kind: "离职", fromUserId: { in: 批 }, status: 待确认 },

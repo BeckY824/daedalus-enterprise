@@ -30,7 +30,7 @@ export function useCrossLine({ 开, 预看, 接手人, 客户, 随转, 忙, 取�
   开: boolean; 预看?: 跨线预看函数; 接手人?: string; 客户: string[]; 随转: string[]; 忙?: boolean;
   /** 给了 = 确认齐了按换线后的规则重取一起转走的项目；原 = 没换线时取到的那份 */
   取转走?: (人id: string, 换线?: { 确认?: boolean; 随转?: string[] }) => Promise<转走项目预览 | null | undefined>;
-  原?: 转走项目预览;
+  原?: 转走项目预览 | null;
 }) {
   const 键 = 开 && 预看 && 接手人 ? JSON.stringify([接手人, 客户, 随转]) : null;
   const [次, set次] = useState(0);
