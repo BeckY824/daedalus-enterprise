@@ -10,6 +10,7 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 备货找管理员话, 备货点不了, 生产名单空话 } from "./shipment-gate";
 import { 财务板块开着 } from "./switch";
+import { 在岗位待办里 } from "./shipment-read";
 import { 老单吗 } from "./stage-receivable";
 import { 原状态, type 发货原状态 } from "./states";
 
@@ -47,9 +48,10 @@ async function 挂灰项<T extends { 备货选项: 状态下拉行[] }>(格: T, 
   // 有了结局（交付结清、丢单、取消）只灰不写话：没单时发货卡上没有钮，还有在走的单也不指人去再提，免得多备一遍货
   if (p.result) return 灰;
   const 在走 = await 看全部(() => prisma.entShipment.findFirst({
-    where: { projectId: p.id, status: { notIn: ["已取消", "已签收"] } }, orderBy: { seq: "desc" }, select: { status: true, requestedAt: true },
+    where: { projectId: p.id, status: { notIn: ["已取消", "已签收"] } }, orderBy: { seq: "desc" }, select: { id: true, status: true, requestedAt: true },
   }));
-  if (在走) return { ...灰, 备货去哪: 单上的话[原状态(在走)] };
+  // 没提的待备货单，项目离开「生产备货」、进公海了就不在发货待办里：不指过去
+  if (在走) return 原状态(在走) === "没提待备货" && !(await 在岗位待办里(在走.id)) ? 灰 : { ...灰, 备货去哪: 单上的话[原状态(在走)] };
   if (!(await 老单吗(p.id))) return { ...灰, 备货去哪: 先需要发货话 };
   // 开通财务板块前的老单：「开通前已发货」只在这两步有（shipment-card.ts 可补录），再往后的不指路，免得让生产重备一遍
   return ["生产备货", "物流运输"].includes(p.node) ? { ...灰, 备货去哪: 老单话 } : 灰;

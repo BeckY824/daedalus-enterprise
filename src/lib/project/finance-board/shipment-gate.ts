@@ -12,6 +12,7 @@ import { 能办 } from "@/lib/enterprise/finance-people";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 财务板块开着 } from "./switch";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 
 export const 备货只能点话 = "「已备货」要在发货申请里由生产管理点「货已备好」，这里改不了";
 export const 发了不能改备货话 = "这一单已经发过货了，「已备货」改不掉";
@@ -24,6 +25,18 @@ export const 谁改备货话 = (org: 组织 | null, 待办里有: boolean): stri
 export const 没放行物流话 = "财务还没同意发货，物流状态改不成运输中、已签收。先在项目上点「需要发货」";
 export const 没放行推进话 = "财务还没同意发货，这一单过不了「生产备货」。先在项目上点「需要发货」；开通前就发过货的点「开通前已发货」";
 
+
+/** 生产、发运待办里挂哪些单：列表和点按钮同一个条件 */
+export const 待办条件 = (): Prisma.EntShipmentWhereInput => ({
+  status: { notIn: ["已取消", "已签收"] }, project: { deletedAt: null },
+  // 系统自动建、负责人还没提的：项目离开「生产备货」、结束、进公海了就不再挂在待办里
+  OR: [{ requestedAt: { not: null } }, { status: { not: "待备货" } }, { project: { phase: "订单", node: "生产备货", result: null, ...项目不在公海 } }],
+});
+/** 发货待办清单里有没有这个项目「待备货」的单（清单另滤掉停了的单）：指不指去那里只问它 */
+async function 待办里有待备货(tx: Pick<Prisma.TransactionClient, "entShipment">, projectId: string): Promise<boolean> {
+  const 单们 = await 看全部(() => tx.entShipment.findMany({ where: { AND: [{ projectId, status: "待备货" }, 待办条件()] }, select: { project: { select: { phase: true, result: true } } } }));
+  return 单们.some((x) => !发货停了(x.project));
+}
 
 type 库 = Pick<Prisma.TransactionClient, "entShipment" | "entProjectFinance" | "entDictItem" | "project">;
 type 位 = { phase: string; node: string };
@@ -136,7 +149,7 @@ export async function 发货堵改(tx: 库, p: 位 & { id: string }, 变了: rea
     // 发过货、这一格不是「已备货」的（误提又取消、发货前手改过、取消的那批留下「生产中」），谁能改项目谁能补成「已备货」：货已发出，备货必然完成
     const 补 = 原 !== 已备货的备货状态 && 新.stockStatus === 已备货的备货状态 && (await 发过货(tx, p.id));
     if (!补) {
-      if (!(人 && 能办("生产", 人.me, 人.org))) return 谁改备货话(人?.org ?? null, (await tx.entShipment.count({ where: { projectId: p.id, status: "待备货" } })) > 0);
+      if (!(人 && 能办("生产", 人.me, 人.org))) return 谁改备货话(人?.org ?? null, await 待办里有待备货(tx, p.id));
       if (新.stockStatus === 已备货的备货状态) {
         if (await 备货点不了(tx, p.id)) return 备货只能点话;
       } else if (原 === 已备货的备货状态 && (await 发过货(tx, p.id))) return 发了不能改备货话;
