@@ -38,6 +38,7 @@ import { 都等齐, 是连接探测 } from "./query-log";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限项目选 } from "@/lib/enterprise/permissions";
 import { 项目口 } from "@/packs/project-steps";
 import { 读想法料 } from "@/lib/project/ideas-db";
 import { 出想法, 北京日, 记看过, 想法类别, type 想法偏好 } from "@/lib/project/ideas-rules";
@@ -168,5 +169,44 @@ describe("出什么不变", () => {
     expect((await 读(少)).出.some((x) => x.类 === "见面")).toBe(false);
     await prisma.followPlan.update({ where: { id: 计.id }, data: { tagProjectId: null } });
     expect((await 读(少)).出[0].键).toBe(`见面:${计.id}`);
+  }, 120_000);
+});
+
+describe("看得到金额：批量版和逐个版同一个答案", () => {
+  /** 先断言逐个版是预期的，再断言批量版（收项目行）相同 */
+  const 对照 = async (me: 人, id: string, 期望: boolean) => {
+    const 行们 = await prisma.project.findMany({ where: { id }, select: { ...权限项目选, id: true, poolPrevOwnerId: true } });
+    expect(行们).toHaveLength(1);
+    await 以(me, async () => {
+      记.缓存.clear();
+      const org = await 权限组织();
+      expect(!!(await 项目口.看得到金额(me, org, id))).toBe(期望);
+      expect([...(await 项目口.看得到金额的(me, org, 行们))]).toEqual(期望 ? [id] : []);
+    });
+  };
+  const 订单 = async (ownerId: string, creatorId: string) => (await prisma.project.create({ data: { customerId: 客户, name: "对照订单", phase: "订单", node: "生产备货", currency: "CNY", amount: 7000, ownerId, creatorId } })).id;
+
+  it("市场管理遮金额", async () => { await 对照(市管, await 订单(少.id, 下.id), false); }, 120_000);
+  it("创建人只读：市场成员建、别人负责", async () => { await 对照(下, await 订单(少.id, 下.id), false); }, 120_000);
+  it("普通销售本人", async () => { await 对照(少, await 订单(少.id, 少.id), true); }, 120_000);
+  it("离职交接：停用下级建的项目交接走了，原上级不再看到", async () => {
+    const 走 = await 造人("tingyong", "market", 市管.id);
+    const id = await 订单(走.id, 走.id);
+    await prisma.user.update({ where: { id: 走.id }, data: { active: false } });
+    await 对照(市管, id, true);
+    await prisma.project.update({ where: { id }, data: { ownerId: 少.id } });
+    await prisma.projectNodeLog.create({ data: { projectId: id, userId: 市管.id, kind: "transfer", sysKind: "离职交接", toPhase: "订单", toNode: "生产备货", fromOwnerId: 走.id, toOwnerId: 少.id } });
+    await 对照(市管, id, false);
+  }, 120_000);
+
+  it("没装财务包：批量版回空集合，首页不出报价类", async () => {
+    vi.stubEnv("CRM_PACKS_OFF", "财务");
+    try {
+      const 行们 = await prisma.project.findMany({ where: { ownerId: 少.id }, select: { ...权限项目选, id: true, poolPrevOwnerId: true } });
+      await 以(少, async () => expect((await 项目口.看得到金额的(少, await 权限组织(), 行们)).size).toBe(0));
+      expect((await 读(少)).料.报价).toEqual([]);
+    } finally {
+      vi.stubEnv("CRM_PACKS_OFF", "");
+    }
   }, 120_000);
 });
