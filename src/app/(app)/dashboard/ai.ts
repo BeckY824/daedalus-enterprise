@@ -9,7 +9,6 @@ import { chatJSON } from "@/lib/llm";
 import { getBusiness } from "@/lib/business";
 import { statusLabel } from "@/lib/business-config";
 import { formatTimeline } from "@/lib/ai-context";
-import { 带额度 } from "@/lib/tenant/ai-allowance";
 import { AI客户输入错误, AI文本输入错误 } from "@/lib/ai-input";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
@@ -26,14 +25,13 @@ import { 抹金额 } from "@/lib/ai-card-money";
 /**
  * 盯盘清单的「起草跟进」：给一条唤醒话术草稿。
  * AI 只起草——消息由销售自己复制到微信发出，系统不做任何触达。
- * 托管版要占一次 AI 次数（带额度，见 lib/tenant/ai-allowance.ts）。
  */
 export async function draftWakeup(input: { customerId: string; reason: string; 风格?: 起草风格 }): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   const error = AI客户输入错误(input) ?? AI文本输入错误(input?.reason, 1, 1000, "请填写本次跟进原因");
   if (error) return { ok: false, error };
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  return 带额度("wakeup", () => 计量回执(计量调用({ 入口: "ai-wakeup", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-wakeup") }, () => 起草唤醒话术(input))));
+  return 计量回执(计量调用({ 入口: "ai-wakeup", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-wakeup") }, () => 起草唤醒话术(input)));
 }
 
 async function 起草唤醒话术(input: {
