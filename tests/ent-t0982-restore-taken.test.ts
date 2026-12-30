@@ -86,7 +86,7 @@ describe("撤回导入后再恢复", () => {
     await 导人(["K7", "庚", "C2", "13800000103", "", "", ""], ["K8", "辛", "C1", "", "c@example.com", "", ""]);
     const r = await 恢复一批(批次Id, 我);
     expect((await 人("丙")).格).toEqual([null, "c@example.com", null]);
-    expect(r.留下).toEqual([expect.objectContaining({ 实体: "contact", 原因: expect.stringContaining("138****0103") })]);
+    expect(r.留下).toEqual([expect.objectContaining({ 实体: "contact", 原因: expect.stringContaining("138******03") })]);
     expect(JSON.stringify(r.留下)).not.toContain("13800000103"); // 占着它的那家可能在公海，原因里不写整号
     expect((await 上次写("K1")).phone).toBeNull();
     const 再撤 = await 撤回一批(批次Id, 我);
