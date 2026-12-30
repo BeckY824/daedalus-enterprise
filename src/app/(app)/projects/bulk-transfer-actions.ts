@@ -8,10 +8,11 @@ import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 批量转让能用, 批量转让写时能用 } from "@/lib/enterprise/paid-assign";
 import { 暂停置灰话们, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
 import { 负责人候选 } from "@/lib/owners";
-import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import { 缺确认话, 线已变话, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 编辑项目 } from "./actions";
 
 const 一次最多 = 100;
+const 批量缺确认话 = "跨业务线的要先确认业务线，这个没有转";
 const 没看到话 = "没带上打开时看到的负责人，请刷新页面再转";
 const 没开通话 = "公司没有开通批量转让（付费功能），请一个一个转：打开项目详情，用「项目转让」";
 
@@ -41,7 +42,11 @@ export async function 批量转让项目(ids: string[], 接手人: string, 看�
       const 本条 = Array.isArray(确认) ? 确认.filter((c) => c?.种 === "项目" && c.id === id) : [];
       const r = await 编辑项目(id, { ownerId: 接手人, 看到的: { ownerId: 看到的[id] }, ...(本条.length ? { 确认: 本条 } : {}) });
       if (r.ok) 转了++;
-      else 记("error" in r && r.error ? String(r.error) : "没转成");
+      else {
+        const 话 = "error" in r && r.error ? String(r.error) : "没转成";
+        // 单个那句是「这一批都没有转」，批量里同线的照转，换掉。界面总会带 确认（可以是空的）：带了还缺 = 预看之后又被改过
+        记(话 === 缺确认话 ? (Array.isArray(确认) ? 线已变话 : 批量缺确认话) : 话);
+      }
     }
     return { ok: true as const, 转了, 没成: [...没成].map(([原因, 个数]) => ({ 原因, 个数 })) };
   });

@@ -35,6 +35,7 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   stub(/customers\/\[id\]\/ai$/, `export const parseFollowUpDraft=async()=>({ok:false,error:"未启用"});`);
   stub(/^\.\.\/relate-actions$/, `const f=${空跑};export const 加关联客户Action=f,改客户身份Action=async(...a)=>{(window.__身份存||=[]).push(a);return{ok:true}},解除关联客户Action=f,加关联联系人Action=f,改联系人角色立场Action=async(...a)=>{(window.__角色存||=[]).push(a);return{ok:true}},解除关联联系人Action=f,搜项目联系人=async()=>[];`);
   stub(/^\.\.\/\.\.\/favorites$/, `export const 切换项目收藏=async()=>({ok:true,收藏了:true});`);
+  stub(/customers\/cross-line-preview$/, "export const 跨线预看=async(...a)=>{(window.__跨看||=[]).push(a);return{位们:window.__跨位??[],能发起:true,拒:null}};");
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[];");
   // T-1116：渠道级联框真页面是分包载入的。window.__级联慢 时停在和 ChannelPicker 一样的置灰占位框，测试调 __放级联() 才换成真框
   stub(/^\.\/ChannelCascader$/, "import {useEffect,useState} from 'react';import 真 from '@/components/ChannelCascader';export default function C(p){const [好,set]=useState(!window.__级联慢);useEffect(()=>{window.__放级联=()=>set(true)},[]);return 好?<真 {...p}/>:<input disabled aria-label='渠道选择正在载入'/>}");
@@ -2531,6 +2532,27 @@ describe("F-042：项目方案、合同附件分两格各带提示；点黄框�
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
+});
+
+it("T-1752：项目页转让跨业务线出确认块，没选完点不了，选完带确认提交", async () => {
+  const { page, errors } = await open(true, 1280);
+  try {
+    await page.evaluate(() => { Reflect.set(window, "__跨位", [{ 客户id: "c1", 客户名: "客甲", 需确认: true, 四样: { 接手人线: "外贸" }, 对象: [{ 种: "项目", id: "p1", 原负责人: "qa", 原线: "内贸", 名: "项目甲" }] }]); (window as unknown as { __转: () => void }).__转(); });
+    await page.locator(".page-head-a").getByRole("button", { name: "项目转让" }).click();
+    const 窗 = page.getByRole("dialog").filter({ hasText: "项目转让" });
+    await 窗.getByRole("combobox", { name: "转给谁" }).click();
+    await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: "接手乙" }).click();
+    const 块 = 窗.getByTestId("cross-line");
+    await 块.waitFor();
+    const 确认 = 窗.getByRole("button", { name: /确认转让/ });
+    expect(await 确认.isDisabled()).toBe(true);
+    await 块.getByRole("button", { name: "全部转后为外贸" }).click();
+    await 确认.click();
+    await page.waitForFunction(() => ((window as unknown as { __编辑?: unknown[] }).__编辑 ?? []).length > 0);
+    const 交 = await page.evaluate(() => ((window as unknown as { __编辑: [string, Record<string, unknown>][] }).__编辑).at(-1)!);
+    expect(交[1].确认).toEqual([{ 种: "项目", id: "p1", 原负责人: "qa", 原线: "内贸", 新线: "外贸" }]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });
 
 it("U-项目-07：转让先选人、再点「确认转让」才交；框里写明转了不能撤销，交完没有撤销条", async () => {

@@ -28,7 +28,7 @@ export function useBulkTransfer(users: 可选成员[]) {
     if (!开着 || !给谁) return;
     set忙(true);
     set错("");
-    const r = await 批量转让项目(开着.ids, 给谁, 开着.看到的, ...(跨.确认.length ? [跨.确认] as const : [])).catch(() => ({ ok: false as const, error: "没转成，请重试" }));
+    const r = await 批量转让项目(开着.ids, 给谁, 开着.看到的, 跨.确认).catch(() => ({ ok: false as const, error: "没转成，请重试" }));
     set忙(false);
     if (!r.ok) return set错(r.error);
     const 没 = r.没成.reduce((n, x) => n + x.个数, 0);
