@@ -28,6 +28,7 @@ export { 发起分线交给, type 分线结果, type 离职确认, type 离职�
 import { 离职前了结旧转让, 旧转让作废通知, 作废前接手人, 加交接提示, 不能处理离职, type 了结掉的 } from "@/lib/enterprise/offboard-void";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 交接分出后只能销售, 名下有已分出的 } from "@/lib/enterprise/owner-sales-only";
+import { 选过线了 } from "@/lib/enterprise/handover-line-chosen";
 import { 交接跨线问题, 批两线问题 } from "@/lib/enterprise/owner-same-line";
 import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
 import { 能改后台设置, 只读角色, 公海分不给话, 是总管理, 是销售角色, type 谁 } from "@/lib/enterprise/permissions";
@@ -99,6 +100,8 @@ export type 等确认 = {
   id: string; 起日: string; 接手人: string | null; 接手人id: string; 挂起天数: number; 挂起工作日: number; 超期: boolean; 我能撤回: boolean;
   /** T-1734：分线交给的那一笔是哪条线 */
   线?: "内贸" | "外贸";
+  /** T-1752：已经逐处选过业务线，不能换人（撤回重交） */
+  选过线?: boolean;
 };
 /** 项目去：项目页会跳去的最终地址（交接页服务端按 lib/project/customer-detail-direct.ts 算好，跳转优化 PR-A）；没给 = /projects/<id> */
 export type 交接项目 = { id: string; name: string; 客户: string; 交接中?: 等确认; 项目去?: string; 沉默天数?: number };
@@ -195,7 +198,7 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date(), 收离
     for (const 批 of 分批(ids)) {
       交接们.push(...(await prisma.entHandover.findMany({
         where: { kind: "离职", fromUserId: { in: 批 }, status: 待确认 },
-        select: { id: true, fromUserId: true, toUserId: true, byUserId: true, createdAt: true, customerIds: true, projectIds: true, way: true, counts: true },
+        select: { id: true, fromUserId: true, toUserId: true, byUserId: true, createdAt: true, customerIds: true, projectIds: true, way: true, counts: true, lineConfirm: true },
         orderBy: { createdAt: "asc" },
       })));
     }
@@ -284,7 +287,7 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date(), 收离
         const 挂: 等确认 = {
           id: h.id, 起日, 接手人: 上级名.get(h.toUserId) ?? null, 接手人id: h.toUserId,
           挂起天数: 差天(起日, 今天), 挂起工作日: 工作日数(起日, 今天), 超期: 交接挂起超了(起日, 今天), 我能撤回: 管 || h.byUserId === me.id,
-          ...(是分线行(h.way) ? { 线: 分线记(h.counts).线 } : {}),
+          ...(是分线行(h.way) ? { 线: 分线记(h.counts).线 } : {}), ...(选过线了(h) ? { 选过线: true } : {}),
         };
         // T-1734：分线行只盖自己清单里的那些，不算整包
         return { 整包: !是分线行(h.way) && 离职范围of(h.way) === "全部", 客户: 离职盖住的客户(h), 项目: 离职盖住的项目(h), 挂 };

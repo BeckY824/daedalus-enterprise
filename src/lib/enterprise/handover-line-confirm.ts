@@ -18,7 +18,7 @@ import { 交接跨线问题, 交接范围对象, type 交接范围, type 点名 
 import { 两边都做 } from "./owner-same-line-core";
 import { 权限组织 } from "./org";
 import { 交接两线问题, type 交接线行 } from "./handover-line-filter";
-import { 算跨线, 对确认, 缺确认话, 线已变话, type 线确认, type 跨线位, type 跨线范围 } from "./cross-line-confirm";
+import { 算跨线, 对确认, 缺确认话, type 线确认, type 跨线位, type 跨线范围 } from "./cross-line-confirm";
 
 export type 单条对象 = { 客户: string } | { 项目: string };
 type Db = Prisma.TransactionClient;
@@ -140,6 +140,9 @@ export async function 平均核线(
 /** 放行且有确认条目才写进单子 */
 export const 记确认 = (核: 发起核果): { lineConfirm?: string } => (核?.拒 === null && 核.确认.length ? { lineConfirm: JSON.stringify(核.确认) } : {});
 
+/** 确认那一刻和发起时选的对不上：接手人刷新没用，要发起人重来 */
+export const 交接线已变话 = "负责人或业务线在发起后被改过，请发起人撤回后重新交";
+
 /**
  * 接手人确认时按此刻的数据重算。单上没有 lineConfirm = null（旧单照旧）。
  * 客户类按整张客户清单、「全部」按此刻分拣出的客户重算；已不归原负责人或进了公海的那几条确认丢掉（下面的转移照旧跳过）
@@ -152,8 +155,8 @@ export async function 确认时核线确认(
   try {
     确认 = JSON.parse(h.lineConfirm) as 线确认[];
     清单 = JSON.parse(h.way === "项目" ? h.projectIds : h.customerIds) as string[];
-  } catch { return { 拒: 线已变话 }; }
-  if (!清单.length) return { 拒: 线已变话 };
+  } catch { return { 拒: 交接线已变话 }; }
+  if (!清单.length) return { 拒: 交接线已变话 };
   let 范围: 跨线范围;
   if (h.way === "项目") {
     if (!(await 看全部(() => tx.project.count({ where: { id: 清单[0], ownerId: h.fromUserId, pooledAt: null, deletedAt: null, result: null } })))) return { 拒: null, 确认: [] };
@@ -169,7 +172,7 @@ export async function 确认时核线确认(
     范围 = 现;
   }
   const 话 = 对确认(await 算跨线(toId, 范围, tx, org), 确认);
-  if (话 === 缺确认话) return { 拒: 线已变话 };
+  if (话 === 缺确认话) return { 拒: 交接线已变话 };
   return 话 ? { 拒: 话 } : { 拒: null, 确认 };
 }
 
@@ -177,11 +180,11 @@ export async function 确认时核线确认(
 export const 确认过的项目 = (确认: readonly 线确认[] | null | undefined): string[] => (确认 ?? []).filter((x) => x.种 === "项目").map((x) => x.id);
 
 /** 确认过线的另记一条换负责人操作记录（条线总管理撤回按它认「改过线」） */
-export async function 记确认线审计(me: Parameters<typeof recordAudit>[0]["user"] & { id: string }, 交接: string, 从: string, 改线: readonly 线确认[]): Promise<void> {
+export async function 记确认线审计(me: Parameters<typeof recordAudit>[0]["user"] & { id: string }, 交接: string, 从: string, 改线: readonly 线确认[], /** 发起的那位：线是 TA 选的 */ 选线人?: string): Promise<void> {
   await recordAudit({
     user: me, action: "assign", entity: "Customer", targets: { ids: await 确认线客户(改线) },
     summary: `确认接手「${从}」的离职交接时确认业务线 ${改线.length} 处`,
-    detail: { 交接, salesOwnerId: me.id, 改线: 改线.map((x) => ({ 种: x.种, id: x.id, 原线: x.原线, 新线: x.新线 })), 确认人: me.id },
+    detail: { 交接, salesOwnerId: me.id, 改线: 改线.map((x) => ({ 种: x.种, id: x.id, 原线: x.原线, 新线: x.新线 })), 确认人: me.id, ...(选线人 ? { 选线人 } : {}) },
   });
 }
 

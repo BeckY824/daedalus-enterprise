@@ -205,7 +205,7 @@ export async function 交接人工指定(fromId: string, toId: string, 范围: {
     r = await 发起交一个项目(me, fromId, 对象.项目, toId, reason, 确认);
     实体 = { entity: "Project", id: 对象.项目, 说: `项目「${(await prisma.project.findUnique({ where: { id: 对象.项目 }, select: { name: true } }))?.name ?? ""}」` };
   } else {
-    r = await 发起全部交给(me, fromId, toId, null, reason);
+    r = await 发起全部交给(me, fromId, toId, null, reason, 确认);
     实体 = { entity: "User", id: fromId, 说: `名下${r.ok ? r.段 : ""}全部` };
   }
   if (!r.ok) return r;

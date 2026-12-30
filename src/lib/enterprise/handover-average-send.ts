@@ -13,12 +13,11 @@ import { 离职前了结旧转让, 旧转让作废通知, type 了结掉的 } fr
 import { 权限组织 } from "@/lib/enterprise/org";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 请上级转话 } from "@/lib/enterprise/cross-line-transfer";
-import { 交接跨线问题 } from "@/lib/enterprise/owner-same-line";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 客户冷却问题, 客户冷却表, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
 import { 留别线数 } from "@/lib/enterprise/handover-stay-count";
-import { 确认过的项目, 发起带确认, 记确认, 平均核线 } from "@/lib/enterprise/handover-line-confirm";
+import { 交接跨线挡, 确认过的项目, 发起带确认, 记确认, 平均核线 } from "@/lib/enterprise/handover-line-confirm";
 import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 筛中 } from "@/lib/enterprise/handover-filter";
 import { 筛了 as 筛选了, 线合, 客户交接行, 交接两线问题, type 线筛选 } from "@/lib/enterprise/handover-line-filter";
@@ -93,7 +92,7 @@ export async function 发起平均交给(me: 谁, fromId: string, 接手们: rea
       // 分完核每人实际拿到的那批（和分的时候同一份冷却表，兜底：不该有被挡的；挡了 = 事务前读的冷却表之后名单变过，整批不发，让人刷新重来）
       const 冷却满 = await 客户冷却问题(ids, to, me.id, 现在, true, tx, 设置);
       if (冷却满) return { ok: false as const, error: "名单刚变过，请刷新重试" };
-      const 跨线 = !批 || 核 ? null : await 交接跨线问题(to, { 客户: ids }, tx, org);
+      const 跨线 = !批 || 核 ? null : await 交接跨线挡(to, fromId, { 客户: ids }, tx, org);
       if (跨线) return { ok: false as const, error: 跨线 };
     }
     const 均 = 批 ? null : await 平均核线(tx, org, me.id, fromId, 分, 带项目, 平均?.确认, 离职线, new Map(要.map((c) => [c.id, 客户交接行(c)])));

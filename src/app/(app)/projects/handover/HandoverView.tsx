@@ -1,7 +1,7 @@
 "use client";
 
 import { useViewAs, Self才摆 } from "@/components/ViewAsContext";
-import { type 线名 } from "@/lib/enterprise/owner-same-line-core";
+import { 选过线不能换话 } from "@/lib/enterprise/handover-line-chosen"; import { type 线名 } from "@/lib/enterprise/owner-same-line-core";
 import { 空值符 } from "@/lib/empty-value";
 import { type HTMLAttributes, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -215,7 +215,7 @@ function PersonCard({ p, 候选, 同线, 平均候选, 冷却, 项目模式, 定
         <Typography.Text type={w.超期 ? "danger" : t.久 ? "warning" : "secondary"} title={w.超期 ? `${t.全}。已超过 15 个工作日或 30 个自然日（哪条先到算哪条）` : t.全} className="ofb-wait-t">{t.字}</Typography.Text>
         {!视图中 && w.我能撤回 && (
           <>
-            <Button size="small" type="link" className="ofb-wait-btn" disabled={!!忙} onClick={() => { set新(undefined); set改(w); }}>改人</Button>
+            <WhyOff why={w.选过线 && 选过线不能换话}><Button size="small" type="link" className="ofb-wait-btn" disabled={!!忙 || w.选过线} onClick={() => { set新(undefined); set改(w); }}>改人</Button></WhyOff>
             {/* ls.ho.revoke：就地确认撤回，不弹框（P-界面-40 原地确认） */}
             <InlineConfirm 问="撤回这笔交接？" 是="撤回" 做={() => 做(`w:${w.id}`, () => 撤回交接(w.id))}>
               <Button size="small" type="link" className="ofb-wait-btn" disabled={!!忙}>撤回</Button>
@@ -414,7 +414,7 @@ function PersonCard({ p, 候选, 同线, 平均候选, 冷却, 项目模式, 定
               : !分两线 && 其余 && <Typography.Text type="secondary" className="ls-ho-avg-p">另有 {其余}，「全部交给」时一起走</Typography.Text>}
         </div>
       </>)}
-      {!视图中 && 人工 && !p.整包 && !p.交接中 && <ManualAssign 人={p.id} 候选={人工.候选} 单条等确认={p.单条等确认} 忙={忙 === "manual"} 做={做} />}
+      {!视图中 && 人工 && !p.整包 && !p.交接中 && <ManualAssign 人={p.id} 候选={人工.候选} 单条等确认={p.单条等确认} 忙={忙 === "manual"} 做={做} 跨线预看={跨线预看} 问留={(给) => 交接前留别线(p.id, 给, { 全部: true }).catch(() => null)} />}
       {p.客户.length > 0 && (
         <div className="ls-ho-filter list-bar" role="group" aria-label={`筛选${b.customer}`}>
           {(["国家", "省", "市", "区", "级别"] as const).map((k) => (

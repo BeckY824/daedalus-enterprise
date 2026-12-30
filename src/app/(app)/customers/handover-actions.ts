@@ -27,7 +27,8 @@ import { 离职转给接手人, 离职放进公海 } from "@/lib/offboard-move";
 import { 交接卡点 } from "@/lib/project/blocker";
 import { 带走并记下在事务里 } from "@/lib/carry-over-db";
 import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
-import { 交接跨线挡 } from "@/lib/enterprise/handover-line-confirm";
+import { 交接跨线挡, 交接线已变话 } from "@/lib/enterprise/handover-line-confirm";
+import { 选过线了, 选过线不能换话 } from "@/lib/enterprise/handover-line-chosen";
 import { 两边都做 } from "@/lib/enterprise/owner-same-line-core";
 import { 旧单跨线, 旧单要确认话 } from "@/lib/enterprise/cross-line-transfer";
 import { 确认时跨线拒, 记确认线审计 } from "@/lib/enterprise/handover-cross-line";
@@ -91,6 +92,8 @@ export type 交接行 = {
   我能撤回: boolean;
   /** 申请移交的发起人本人：可以改接手人（X-46 ⑥）；接手人 id 给下拉排除当前那位 */
   我能改接手人: boolean;
+  /** 离职交接发起时已经逐处选过业务线：选的是给原来那位的，不能换人，只能撤回重交 */
+  选过线?: boolean;
   接手人id: string;
   /** 待确认；系统作废的申请移交 =「已作废（超 7 天未处理）」，只给发起人看、没有可点的（11-10） */
   状态: string;
@@ -219,7 +222,7 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
         createdAt: h.createdAt.toISOString(),
         我能确认: 等 && h.toUserId === me.id, 我能撤回: 等 && (h.kind === "离职" ? 离职能管(h) : h.byUserId === me.id || 管 || 本线待生效.some((x) => x.id === h.id)), 要理由: 等 && h.kind === "转让" && h.byUserId !== me.id && !管,
         // 申请移交：发起人本人；离职交接：发起人或总管理（11-13）
-        我能改接手人: 等 && (h.kind === "转让" ? h.byUserId === me.id && h.fromUserId === me.id : 离职能管(h)), 接手人id: h.toUserId,
+        我能改接手人: 等 && (h.kind === "转让" ? h.byUserId === me.id && h.fromUserId === me.id : 离职能管(h)), ...(h.kind === "离职" && 选过线了(h) ? { 选过线: true } : {}), 接手人id: h.toUserId,
         状态: 等 ? 待确认 : 移交作废说法,
       };
     };
@@ -335,7 +338,7 @@ export async function 确认交接(id: string): Promise<结果> {
       summary: `确认接手离职成员「${从}」的交接：${r.段 || "没有转成的"}` + (r.跳过 ? `（${r.跳过}在交接期间已退回公海、换了人或结束了，没转）` : "") + (r.留别线 ? `；${留别线话(r.留别线)}` : ""),
       detail: { 留别线: r.留别线 ?? 0, 交接: h.id, way: h.way, from: h.fromUserId, to: me.id, 发起人: h.byUserId, 客户: r.客户, 项目: r.项目, 跳过: r.跳过, ...(r.分 ? { 待办: r.分.待办.length, 计划: r.分.计划.length, 线索: r.分.线索.length, 渠道: r.分.渠道.length, 主渠道: r.分.主渠道.length, 渠道清单: r.分.渠道, 主渠道清单: r.分.主渠道, ...渠道名 } : {}) },
     }));
-    if (r.改线?.length) await 尽力("写审计", () => 记确认线审计(me, h.id, 从, r.改线!));
+    if (r.改线?.length) await 尽力("写审计", () => 记确认线审计(me, h.id, 从, r.改线!, h.byUserId));
     // 随客户带走了在职同事待分配的项目：事务提交了告诉这位同事（E-339）
     if (r.同事待分配.length) await 尽力("带走待分配通知", () => 离职带走待分配通知(h.fromUserId, me.id, r.同事待分配));
     await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", undefined, r.客户, { 段: r.段, 跳过: r.跳过 }));
@@ -422,7 +425,7 @@ export async function 确认交接(id: string): Promise<结果> {
     const 起 = await 持有上限起点(tx, 规则, me.id);
     // 交接期间进了公海的不转（11-03 完成度 C3-2）：转了负责人是接手人、人却在公海里，他看不到也领不到
     const 还归他 = (await 分段查(名单, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: h.fromUserId, pool: null }, select: { id: true } }))).map((c) => c.id);
-    try { await 写确认线(tx, 改线); } catch (e) { throw e instanceof 线已变 ? new 整批超上限(e.message) : e; }
+    try { await 写确认线(tx, 改线); } catch (e) { throw e instanceof 线已变 ? new 整批超上限(交接线已变话) : e; }
     for (const 段 of 分片(还归他)) await tx.customer.updateMany({ where: { id: { in: 段 } }, data: { salesOwnerId: me.id } });
     // 名下的活、项目跟着走，每位记一行换负责人（操作人记发起的那位：是他定的转给谁）
     const 带 = await 带走并记下在事务里(tx, 还归他.map((customerId) => ({ customerId, 旧: h.fromUserId })), me.id, h.byUserId, "assign", org);
@@ -506,6 +509,7 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
   if (toUserId === h.toUserId) return { ok: false, error: "接手人没变" };
   if (离职 && toUserId === h.fromUserId) return { ok: false, error: "不能交回给离职的成员" };
   if (!离职 && toUserId === me.id) return { ok: false, error: "不能改成自己；不想移交了就撤回申请" };
+  if (离职 && 选过线了(h)) return { ok: false, error: 选过线不能换话 }; // T-1752：线是给原来那位选的
   const 新 = await prisma.user.findUnique({ where: { id: toUserId }, select: { name: true, active: true } });
   if (!新?.active) return { ok: false, error: "该成员不存在或已停用，请选择一位在职成员" };
   const 不行 = (离职 ? await 公海分不给话(me, await 权限组织(), toUserId) : await 不能当负责人(toUserId)) ?? (await 回收暂停问题(toUserId, undefined, 离职 ? "管理员交接" : "被动"));
@@ -534,7 +538,7 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
     const 冷 = (离职 && h.way === "全部" ? await 名下冷却问题(h.fromUserId, toUserId, me.id, undefined, 经上级) : null) ?? (await 客户冷却问题(读ids(h.customerIds), toUserId, me.id, undefined, 经上级)) ?? (await 项目冷却问题(读ids(h.projectIds), toUserId, me.id, undefined, 经上级)); // E-926 二
     if (冷) return { ok: false, error: 冷 };
   }
-  const r = await 看全部(() => prisma.entHandover.updateMany({ where: { id, status: 待确认, toUserId: h.toUserId, ...(离职 ? {} : { byUserId: me.id }) }, data: { toUserId, ...(离职 && 是人工指定(h.reason) ? { reason: null } : {}) } })); // 人工指定的放行只给当时指定的那位：改给别人就清掉（原因仍在发起时的操作日志里），否则新接手人也照被暂停放行（T-0384 审后改）
+  const r = await 看全部(() => prisma.entHandover.updateMany({ where: { id, status: 待确认, toUserId: h.toUserId, ...(离职 ? { lineConfirm: h.lineConfirm } : { byUserId: me.id }) }, data: { toUserId, ...(离职 && 是人工指定(h.reason) ? { reason: null } : {}) } })); // 人工指定的放行只给当时指定的那位：改给别人就清掉（原因仍在发起时的操作日志里），否则新接手人也照被暂停放行（T-0384 审后改）
   if (r.count !== 1) return { ok: false, error: 已处理 };
   const 原 = await prisma.user.findUnique({ where: { id: h.toUserId }, select: { name: true } });
   const n = 读ids(h.customerIds).length;
