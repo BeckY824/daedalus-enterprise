@@ -15,6 +15,7 @@ import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import NoAccessPage from "@/components/NoAccessPage";
 import "./handover.css";
 import HandoverView from "./HandoverView";
+import { 交接跨线预看 } from "./cross-line-preview";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,7 @@ async function HandoverPage({ searchParams }: { searchParams?: Promise<{ focus?:
       候选={候选.map((u) => ({ id: u.id, name: u.name, ...("暂停话" in u && typeof u.暂停话 === "string" ? { 暂停话: u.暂停话 } : {}) }))}
       人工={人工状 && !人工状.找得到 && 人工状.可人工选.length ? { 候选: 人工状.可人工选 } : null}
       同线={同线}
+      跨线预看={交接跨线预看}
       平均候选={Object.fromEntries([...平均候选].map(([id, us]) => [id, us.map((u) => ({ ...u, 暂停话: 灰话.get(u.id) }))]))}
       平均冷却={Object.fromEntries(平均冷却)}
       项目模式={项目模式}

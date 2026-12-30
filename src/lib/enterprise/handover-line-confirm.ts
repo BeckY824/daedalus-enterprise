@@ -18,7 +18,7 @@ import { 算跨线, 对确认, 缺确认话, 线已变话, type 线确认, type 
 export type 单条对象 = { 客户: string } | { 项目: string };
 type Db = Prisma.TransactionClient;
 
-async function 范围of(db: Db, 对象: 单条对象, fromId: string, toId: string): Promise<跨线范围> {
+export async function 范围of(db: Db, 对象: 单条对象, fromId: string, toId: string): Promise<跨线范围> {
   return "项目" in 对象 ? { 项目: [对象.项目] } : 转客户范围(db, [{ id: 对象.客户, salesOwnerId: fromId }], toId, []);
 }
 
