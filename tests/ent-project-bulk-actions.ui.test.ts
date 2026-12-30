@@ -11,7 +11,8 @@ const 桩: Plugin = { name: "project-bulk", setup(b) {
   stub(/customers\/pool-actions$/, "export const 退回原因选项=async()=>[];");
   stub(/ReasonWriteGate$/, "export const useReasonGate=()=>null,手写设定=()=>undefined;");
   stub(/^\.\/bulk-release-actions$/, "export const 批量项目退回预告=async()=>window.__断?null:{已用:0,会挂起:0,原因选项:[]},批量放回项目公海=async(ids)=>{(window.__调??=[]).push(['退',ids]);return{ok:true,退了:ids.length,挂审批:0,没成:[]}};");
-  stub(/^\.\/bulk-transfer-actions$/, "export const 批量转让项目=async(ids,to,看到)=>{(window.__调??=[]).push(['转',ids,to,看到]);return window.__全拒?{ok:true,转了:0,没成:[{原因:'换过负责人了',个数:ids.length}]}:{ok:true,转了:ids.length,没成:[]}},取批量接手置灰=async(ids)=>{(window.__取??=[]).push(ids);if(window.__慢)return new Promise((r)=>{(window.__放??=[]).push(r)});return{暂停话们:{u3:'暂停接收'},待退回异议人:{}}};");
+  stub(/customers\/cross-line-preview$/, "export const 跨线预看=async(人,选)=>{(window.__看??=[]).push([人,选]);return{位们:window.__位??[],能发起:true,拒:null}};");
+  stub(/^\.\/bulk-transfer-actions$/, "export const 批量转让项目=async(ids,to,看到,确认)=>{window.__确=确认;(window.__调??=[]).push(['转',ids,to,看到]);return window.__全拒?{ok:true,转了:0,没成:[{原因:'换过负责人了',个数:ids.length}]}:{ok:true,转了:ids.length,没成:[]}},取批量接手置灰=async(ids)=>{(window.__取??=[]).push(ids);if(window.__慢)return new Promise((r)=>{(window.__放??=[]).push(r)});return{暂停话们:{u3:'暂停接收'},待退回异议人:{}}};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -131,5 +132,24 @@ it("转让：一个都没成也刷新列表，框不关、写明原因", async (
     await page.getByRole("button", { name: "确认转让" }).click();
     await expect.poll(() => page.getByRole("dialog").innerText()).toContain("换过负责人了");
     expect(await 读(page, "__刷")).toBe(1);
+  } finally { await page.close(); }
+});
+
+it("转让：跨业务线的出确认块，没选完点不了，选完带确认提交（T-1752）", async () => {
+  const page = await 开(2);
+  try {
+    await page.evaluate(() => Reflect.set(window, "__位", [{ 客户id: "c1", 客户名: "客甲", 需确认: true, 四样: { 接手人线: "外贸" }, 对象: [{ 种: "项目", id: "p0", 原负责人: "原p0", 原线: "内贸", 名: "项目甲" }] }]));
+    await page.getByRole("button", { name: /转让/ }).click();
+    await page.getByRole("combobox", { name: "转给谁" }).click();
+    await page.locator(".ant-select-item-option", { hasText: "小张" }).click();
+    const 块 = page.getByTestId("cross-line");
+    await 块.waitFor();
+    const 确认钮 = page.getByRole("button", { name: "确认转让" });
+    expect(await 确认钮.isDisabled()).toBe(true);
+    expect(await 读(page, "__看")).toEqual([["u2", { 项目: ["p0", "p1"], 批量: true }]]);
+    await 块.getByRole("radio", { name: "外贸" }).click();
+    await 确认钮.click();
+    await expect.poll(() => page.locator("#n").innerText()).toBe("0");
+    expect(await 读(page, "__确")).toEqual([{ 种: "项目", id: "p0", 原负责人: "原p0", 原线: "内贸", 新线: "外贸" }]);
   } finally { await page.close(); }
 });
