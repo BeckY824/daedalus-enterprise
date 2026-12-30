@@ -21,7 +21,6 @@
 import { createHash } from "node:crypto";
 import { 包库 } from "@/lib/pack-db";
 import { getSetting } from "@/lib/settings";
-import { multiTenant } from "@/lib/tenant/context";
 import { 读连接配置 } from "@/lib/enterprise-import/adapter";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask"; import { 按收件人打通知 } from "@/lib/enterprise/name-mask";
@@ -63,15 +62,14 @@ export async function 飞书推送开着(): Promise<boolean> {
 export async function 入站凭据(): Promise<推送凭据 | null> {
   const 乙 = 读机器人配置();
   if (乙.状态 === "没配") return 推送凭据();
-  if (乙.状态 === "不全" || multiTenant()) return null;
+  if (乙.状态 === "不全") return null;
   const c = (await 读连接配置("feishu")) ?? {};
   const 基址 = (有值(c.基址) ? c.基址 : 默认基址).trim().replace(/\/+$/, "");
   return { appId: 乙.凭据.appId, appSecret: 乙.凭据.appSecret, 基址 };
 }
 
-/** 配了飞书应用才推；多租户托管不推 */
+/** 配了飞书应用才推 */
 export async function 推送凭据(): Promise<推送凭据 | null> {
-  if (multiTenant()) return null;
   const c = (await 读连接配置("feishu")) ?? {};
   const appId = 有值(c.appId) ? c.appId : process.env.ENT_FEISHU_APP_ID;
   const appSecret = 有值(c.appSecret) ? c.appSecret : process.env.ENT_FEISHU_APP_SECRET;

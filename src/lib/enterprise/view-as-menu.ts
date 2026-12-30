@@ -5,7 +5,6 @@
 import { 有规矩 } from "@/lib/house-rules";
 import { 演示切换, 分组演示名单, type 演示组 } from "./demo-switch";
 import { 能切换视图, 能被看, 切换视图开着 } from "./view-as";
-import { multiTenant } from "@/lib/tenant/context";
 import type { SessionUser } from "@/lib/auth";
 import { 角色名 } from "@/lib/role-policy";
 
@@ -20,7 +19,7 @@ export async function 视图身份说明(userId: string): Promise<string> {
 
 /** 这个部署有没有切换视图：企业版、自部署（不是托管版、不是桌面端） */
 export function 有切换视图(): boolean {
-  return 有规矩("权限") && 切换视图开着() && !multiTenant();
+  return 有规矩("权限") && 切换视图开着();
 }
 
 /**

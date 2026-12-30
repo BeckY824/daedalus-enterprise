@@ -9,7 +9,6 @@ import { chatJSON } from "@/lib/llm";
 import { dayjs } from "@/lib/utils";
 import { FOLLOW_TYPE_MAP } from "@/lib/constants";
 import { getBusiness } from "@/lib/business";
-import { 带额度 } from "@/lib/tenant/ai-allowance";
 import { AI客户输入错误 } from "@/lib/ai-input";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
@@ -28,7 +27,6 @@ const prisma = 包库("渠道");
 /**
  * 转介绍雷达的「起草邀请」：给已签约学员写一条请求转介绍的微信草稿。
  * AI 只起草——由销售自己复制发出，系统不做任何触达。
- * 托管版要占一次 AI 次数（带额度，见 lib/tenant/ai-allowance.ts）。
  */
 export async function draftInvite(input: { customerId: string; 风格?: 起草风格 }): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
@@ -36,7 +34,7 @@ export async function draftInvite(input: { customerId: string; 风格?: 起草�
   if (error) return { ok: false, error };
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  return 带额度("invite", () => 计量回执(计量调用({ 入口: "ai-invite", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-invite") }, () => 起草邀请(input))));
+  return 计量回执(计量调用({ 入口: "ai-invite", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-invite") }, () => 起草邀请(input)));
 }
 
 async function 起草邀请(input: {

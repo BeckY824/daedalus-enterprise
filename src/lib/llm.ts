@@ -13,7 +13,6 @@ import { 已知AI用完, 记AI余额 } from "./ai-credit-cache";
  * 只在 Server Action / 服务端调用，key 不会下发到浏览器。
  */
 import { getBusiness } from "./business";
-import { 记托管版一次 } from "./tenant/ai-cost";
 import { 当前计量, 内容字符数, 记请求字符, 记模型用量, 截断超长输入, 标超时 } from "./enterprise/credit-meter-ctx";
 import { 有DSML, 解析DSML } from "./llm-dsml";
 import { 抹掉密钥 } from "./secret";
@@ -434,7 +433,6 @@ async function chatMessagesOnce(cfg: LlmConfig, messages: ToolMessage[], opts: C
   }
 
   // 成本账。fire-and-forget，不 await、不判断成败——记不上不该影响这次回答
-  await 记托管版一次(data, model, opts.feature);
   记模型用量(res, (data as { usage?: unknown }).usage, (data.choices?.[0]?.message?.content ?? "").length, model);
   记调用(res, (data as { usage?: unknown }).usage, (data.choices?.[0]?.message?.content ?? "").length, model, opts.feature);
 
@@ -526,7 +524,6 @@ export async function chatTools(
     choices?: { message?: { content?: string | null; tool_calls?: 工具调用[] }; finish_reason?: string }[];
   }>(res);
   const 模型 = 实际模型(res, opts.model ?? cfg.model);
-  await 记托管版一次(data, 模型, opts.feature);
   const m = data.choices?.[0]?.message;
   记模型用量(res, (data as { usage?: unknown }).usage, (m?.content ?? "").length + (当前计量() && m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 模型);
   记调用(res, (data as { usage?: unknown }).usage, (m?.content ?? "").length + (m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 模型, opts.feature);

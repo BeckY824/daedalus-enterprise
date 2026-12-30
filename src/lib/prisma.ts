@@ -1,8 +1,4 @@
 import { PrismaClient } from "@/generated/prisma";
-import { workspaceClient } from "./tenant/clients";
-import { currentTenant, multiTenant } from "./tenant/context";
-import { resolveCurrentTenant } from "./tenant/resolve";
-import { TrialExpiredError } from "./tenant/guard";
 import { 加上限定 } from "./team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 单连接, 等锁秒 } from "./sqlite-url";
@@ -15,7 +11,7 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 /**
- * 默认库。自部署（单租户）时全程用它；托管版里谁都不该碰到它。
+ * 默认库，全程用它。
  */
 const defaultClient =
   globalForPrisma.prisma ??
@@ -61,62 +57,6 @@ if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = defaultClien
  * 和 defaultClient 共用连接
  */
 const scopedClient = 加上限定(defaultClient);
-
-/** Prisma 里会改数据的方法。漏一个就等于给到期工作区开了一扇后门 */
-const WRITE_METHODS = new Set([
-  "create", "createMany", "createManyAndReturn",
-  "update", "updateMany", "updateManyAndReturn",
-  "upsert", "delete", "deleteMany",
-]);
-
-/** 顶层的写入口：裸 SQL 绕得过模型层，同样要拦 */
-const RAW_WRITES = new Set(["$executeRaw", "$executeRawUnsafe"]);
-
-/**
- * 这一次调用该用哪个客户端。
- *
- * 托管版里解析是异步的（读 cookie、验 JWT、查成员关系），所以它只能发生在
- * **方法被调用的那一刻**，而不是取属性的时候——好在方法本来就返回 Promise。
- * 为什么不用 AsyncLocalStorage、也不用 React 的 cache()，见 tenant/resolve.ts。
- */
-async function clientForCall(write: boolean): Promise<PrismaClient> {
-  if (!multiTenant()) return defaultClient;
-
-  // 测试和少数服务端路径会显式 runWithTenant，有就优先用
-  const ctx = currentTenant() ?? (await resolveCurrentTenant());
-  if (!ctx) {
-    // 托管版里「没有工作区」不是可以将就的情况：将就一下就是把某个租户的写入
-    // 落到默认库，或者把默认库的数据读给别人看。宁可这个请求 500，也不能静默串库。
-    throw new Error("多租户模式下访问了数据库但解析不到工作区：会话缺失或已失效");
-  }
-  if (write && !ctx.writable) throw new TrialExpiredError();
-  return workspaceClient(ctx.dbFile);
-}
-
-/**
- * 把一个模型委托（prisma.customer 这种）包一层：每次方法调用先解析工作区，
- * 写方法再过一道试用期检查。
- *
- * 拦在这里而不是逐个 Server Action 里加：读写有上百处，漏一处不是小 bug——
- * 要么串库，要么到期还能写。放在离数据最近的地方，忘不掉。
- */
-function modelProxy(model: string): unknown {
-  return new Proxy(
-    {},
-    {
-      get(_t, method) {
-        if (typeof method !== "string") return undefined;
-        return (...args: unknown[]) => {
-          const write = WRITE_METHODS.has(method);
-          return clientForCall(write).then((c) => {
-            const delegate = (c as unknown as Record<string, Record<string, (...a: unknown[]) => unknown>>)[model];
-            return delegate[method](...args);
-          });
-        };
-      },
-    },
-  );
-}
 
 /** 企业版开了只读通道时每个模型的那一层：查、数走只读通道，别的（写）原样走主连接 */
 const 分流的模型 = new Map<string, unknown>();
@@ -165,25 +105,12 @@ export const prisma: PrismaClient = new Proxy(defaultClient, {
   get(target, prop) {
     if (typeof prop !== "string") return Reflect.get(target, prop, target);
 
-    // 自部署 / 桌面端：没有租户这一层；桌面端团队版的业务员限定、企业版按组织看客户在 scopedClient 里
-    if (!multiTenant()) {
-      const c = 有规矩("部署") ? scopedClient : target;
-      // 企业版的只读通道（lib/read-pool.ts）：查询分到另外 4 个连接，写入 / 事务照旧在这一个上。关着时下面一行不走
-      if (c === scopedClient && 读通道开着()) return 分流(prop, c);
-      const v = Reflect.get(c, prop, c);
-      return typeof v === "function" ? v.bind(c) : v;
-    }
-
-    // $transaction / $queryRaw / $executeRaw…：同样在调用时解析
-    if (prop.startsWith("$")) {
-      return (...args: unknown[]) =>
-        clientForCall(RAW_WRITES.has(prop)).then((c) => {
-          const fn = (c as unknown as Record<string, (...a: unknown[]) => unknown>)[prop];
-          return fn.apply(c, args);
-        });
-    }
-    if (prop.startsWith("_")) return Reflect.get(target, prop, target);
-    return modelProxy(prop);
+    // 桌面端团队版的业务员限定、企业版按组织看客户在 scopedClient 里
+    const c = 有规矩("部署") ? scopedClient : target;
+    // 企业版的只读通道（lib/read-pool.ts）：查询分到另外 4 个连接，写入 / 事务照旧在这一个上。关着时下面一行不走
+    if (c === scopedClient && 读通道开着()) return 分流(prop, c);
+    const v = Reflect.get(c, prop, c);
+    return typeof v === "function" ? v.bind(c) : v;
   },
 });
 

@@ -154,34 +154,6 @@ async function 按票认人(token: string): Promise<SessionUser | null> {
     const { payload } = await jwtVerify(token, SECRET);
     const id = payload.sub as string;
 
-    if (multiTenant()) {
-      /**
-       * 改过密码之后签发在改密之前的票据一律不认。
-       * JWT 收不回来，找回密码只换密码的话，拿着旧 Cookie 的人还能再用 7 天。
-       *
-       * 同一道闸在 resolve.ts 里还有一份（那边是数据面的，prisma 直接问它要工作区）。
-       * 这里这份不走那边的 10 秒缓存，为的是改完密码**立刻**把别的设备踢下线；
-       * 那边那份管的是「连库都开不了」。两份都要，少哪一份都漏一类入口。
-       *
-       * 都不放在 proxy.ts：那里跑在 Edge 运行时，连不了控制面库。
-       */
-      if (await 会话已作废(id, typeof payload.iat === "number" ? payload.iat : undefined, new Date(), typeof payload.ims === "number" ? payload.ims : undefined, payload.sc === null || typeof payload.sc === "string" ? payload.sc : undefined)) return null;
-      // 成员关系被撤销 / 工作区被删 → 会话立刻失效，不给宽限
-      const account = await control.account.findUnique({ where: { id }, select: { active: true } });
-      if (!account?.active || typeof payload.ws !== "string") return null;
-      const tenant = await resolveTenant(id, payload.ws);
-      if (!tenant) return null;
-      // 这几条查询显式包在工作区上下文里，省掉各自再解析一次
-      return runWithTenant(tenant, async () => {
-        // 账号 → 这个工作区里的那个 User。映射表见 migrations/004
-        const link = await prisma.workspaceAccount.findFirst({ where: { accountId: id } });
-        if (!link) return null;
-        const me = await prisma.user.findFirst({ where: { id: link.userId, active: true } });
-        if (!me) return null;
-        return { id: me.id, name: me.name, email: me.email, role: me.role, title: me.title, avatar: me.avatar, guideSeen: me.guideSeen, accountId: id, workspaceId: tenant.workspaceId };
-      });
-    }
-
     const user = await prisma.user.findUnique({ where: { id } });
     if (!user || !user.active) return null;
     // 改过密：比改密早签发的会话（别的设备上的）作废；没有 ims 的老票也当作废

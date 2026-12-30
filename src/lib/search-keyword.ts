@@ -89,7 +89,7 @@ export function 客户编号SQL(k: string): { sql: string; values: string[] } | 
   return n === null ? null : { sql: `c."customerNo" = CAST(? AS INTEGER)`, values: [String(n)] };
 }
 
-/** 两张索引表都在。在了就记住（表只加不删）；不在每次再看一眼，迁移跑完不用重启就用上。托管版各库不同，不记 */
+/** 两张索引表都在。在了就记住（表只加不删）；不在每次再看一眼，迁移跑完不用重启就用上。*/
 let 三字索引在过 = false;
 /** 用例用：强制走 / 不走三字索引（undefined = 按库里有没有） */
 let 三字索引强制: boolean | undefined;
@@ -102,7 +102,7 @@ async function 三字索引可用(): Promise<boolean> {
     `SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('CustomerSearch', 'CustomerExtraSearch')`,
   );
   const 在 = Number(rows[0]?.n ?? 0) === 2;
-  if (在 && process.env.MULTI_TENANT !== "1") 三字索引在过 = true;
+  if (在) 三字索引在过 = true;
   return 在;
 }
 

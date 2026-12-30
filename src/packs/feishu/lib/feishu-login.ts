@@ -18,7 +18,6 @@ import { 包库 } from "@/lib/pack-db";
 import { 非历史创建人账号 } from "@/lib/pool";
 import { recordAudit } from "@/lib/audit";
 import { 有规矩 } from "@/lib/house-rules";
-import { multiTenant } from "@/lib/tenant/context";
 import { 读连接配置 } from "@/lib/enterprise-import/adapter";
 
 const prisma = 包库("飞书");
@@ -27,9 +26,9 @@ export type 飞书凭据 = { appId: string; appSecret: string };
 
 const 有值 = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 
-/** 只有自部署的企业版、且配了飞书应用，才能用飞书登录 */
+/** 只有企业版、且配了飞书应用，才能用飞书登录 */
 export async function 飞书登录凭据(): Promise<飞书凭据 | null> {
-  if (!有规矩("飞书") || multiTenant()) return null;
+  if (!有规矩("飞书")) return null;
   const c = (await 读连接配置("feishu")) ?? {};
   const appId = 有值(c.appId) ? c.appId : process.env.ENT_FEISHU_APP_ID;
   const appSecret = 有值(c.appSecret) ? c.appSecret : process.env.ENT_FEISHU_APP_SECRET;

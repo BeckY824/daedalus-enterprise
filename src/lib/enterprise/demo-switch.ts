@@ -7,12 +7,11 @@
  */
 import { 有规矩 } from "@/lib/house-rules";
 import type { 组织 } from "./org";
-import { multiTenant } from "@/lib/tenant/context";
 import { 业务角色 as 角色顺序, 角色名, type 业务角色 } from "@/lib/role-policy";
 import { 同名带邮箱 } from "@/lib/utils";
 
 export function 演示切换(): boolean {
-  return process.env.CRM_DEMO_SWITCH === "1" && 有规矩("部署") && !multiTenant();
+  return process.env.CRM_DEMO_SWITCH === "1" && 有规矩("部署");
 }
 
 export type 演示人 = {
