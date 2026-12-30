@@ -151,6 +151,29 @@ describe("撤回", () => {
     expect(名).not.toContain("13800000004");
   });
 
+  it("公海客户的联系人名字里夹着号码：留下明细里也打码", async () => {
+    const id = await 导([客户表([["C5", "编的厂五", "13800000005", "张伟", "A", ""]])]);
+    const c = await prisma.customer.findFirstOrThrow({ where: { contacts: { some: { phone: "13800000005" } } }, include: { contacts: true } });
+    await prisma.contact.update({ where: { id: c.contacts[0].id }, data: { name: "老板 13800000005" } });
+    await prisma.customerPool.create({ data: { customerId: c.id } });
+    const 名 = (await 撤回一批(id, 我)).留下.find((x) => x.实体 === "contact")?.名称;
+    expect(名).toContain("老板");
+    expect(名).not.toContain("13800000005");
+  });
+
+  it("撤回后又重导、再恢复第一批：没恢复的那几条名字取自快照，夹着的号码一律打码", async () => {
+    const 行 = () => 客户表([["C6", "编的厂六 13800000006", "13800000006", "张伟", "A", ""]]);
+    const 一 = await 导([行()]);
+    const c = await prisma.customer.findFirstOrThrow({ where: { contacts: { some: { phone: "13800000006" } } } });
+    await prisma.customerPool.create({ data: { customerId: c.id } });
+    await 撤回一批(一, 我);
+    await 导([行()]);
+    const r = await 恢复一批(一, 我);
+    const 名们 = r.留下.map((x) => x.名称);
+    expect(名们.some((x) => x.includes("编的厂六"))).toBe(true);
+    expect(名们.join("|")).not.toContain("13800000006");
+  });
+
   it("导入后改过的、导入不碰的格子被填过的：留下不动，原因记下来；别的照撤", async () => {
     const id = await 导([客户表(), 线索表()]);
     await prisma.customer.updateMany({ where: { name: "宁波海川贸易" }, data: { remark: "我们补的备注" } });
