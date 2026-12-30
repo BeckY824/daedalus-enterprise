@@ -22,7 +22,7 @@ import { 北京日期 } from "./helpers/beijing-date";
 import { 本人改公海话, 本人改沟通项目话, 本人改沟通过时话, 本人改过时提示 } from "@/lib/enterprise/follow-edit-text";
 
 let browser: Browser, bundle: string;
-const 基 = new Date(1_800_000_000_000); // 注入的固定时钟（北京时间下午）
+const 基 = new Date(1_700_000_000_000); // 注入的固定时钟（北京时间下午）
 const plugin: Plugin = { name: "followup-project-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
