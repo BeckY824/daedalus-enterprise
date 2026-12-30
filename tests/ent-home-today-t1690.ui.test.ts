@@ -46,12 +46,13 @@ beforeAll(async () => {
     import HomeChat from '@/app/(app)/dashboard/HomeChat';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import {要跟Context} from '@/components/FollowDue';
+    import {切换视图Provider} from '@/components/ViewAsContext';
     const 行 = <><div className="home-cth-todo" data-testid="home-share-confirm" style={{marginTop:8}}>待你确认的项目<button>同意</button></div></>;
     const 复核 = <div id="verify-inbox">待复核的线索</div>;
-    window.__画 = (el) => createRoot(el).render(<ConfigProvider locale={zhCN}><App component={false}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><要跟Context.Provider value={window.__要跟}>
+    window.__画 = (el) => createRoot(el).render(<ConfigProvider locale={zhCN}><App component={false}><切换视图Provider value={!!window.__看别人}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><要跟Context.Provider value={window.__要跟}>
       <HomeChat userName="测试" suggestions={[]} context="" models={[]} 空库={false} 企业版 指标卡={{ "month-new": 1, key: 2, "no-follow": 3, "due-soon": 4 }}
         渠道名们={[]} 放弃条={行} 待复核={复核} 提醒话们={window.__话} 提醒数={window.__数} 超上限们={window.__超} 待办数={window.__待办数??3} 待办到期={window.__到期} />
-    </要跟Context.Provider></BusinessProvider></App></ConfigProvider>);
+    </要跟Context.Provider></BusinessProvider></切换视图Provider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, plugins: [plugin], logLevel: "silent" });
   bundle = "window.process = { env: {} };\n" + r.outputFiles[0].text;
   browser = await chromium.launch();
@@ -93,6 +94,8 @@ const 问 = async (page: Page) => {
 const 零 = { 删除: 0, 划转: 0, 共享: 0, 放弃: 0, 待分配: null, 主题: null, 客户: null, 复核: 0, 超上限: 0, 待补: 0, 错线: 0 };
 const 全 = { ...零, 删除: 1, 共享: 1, 复核: 2, 待分配: { 条数: 3 }, 待补: 1, 待补去: "/customers?f=name-todo" };
 const 抽行 = (page: Page) => page.locator(".home-todo-drawer [data-testid^=today-row-]").allInnerTexts().then((a) => a.map((x) => x.split("\n")[0].replace("去处理", "").trim()));
+// 那一句里的钮是弹性布局，innerText 带换行：去掉再比
+const 句文 = (page: Page) => page.locator(".home-today-go").first().innerText().then((x) => x.replaceAll("\n", ""));
 const 打开 = async (page: Page) => { await page.locator(".home-today-go").first().click(); await page.locator(".home-todo-drawer [data-testid=today-do]").waitFor(); };
 const 有题 = async (page: Page, 名: string) => page.locator(".home-todo-drawer").getByText(名, { exact: true }).count();
 const 全空项 = { __项: [], __待办数: 0, __到期: { 逾期: 0, 今天: 0 } };
@@ -101,7 +104,7 @@ it("有定有办：句子、两组的行、抽屉标题「今天」，欢迎态�
   const { page, errors, close } = await 开(1366, 900);
   try {
     // 定 = 删除 1 + 共享 1 + 复核 2；办 = 待分配 3 + 待补 1 + 本人 3
-    expect(await page.locator(".home-today-go").first().innerText()).toBe("今天有 4 件要你定，7 件要办");
+    expect(await 句文(page)).toBe("今天有 4 件要你定，7 件要办");
     await 打开(page);
     await page.locator("[data-testid=home-todo-item]").first().waitFor();
     expect(await page.locator(".home-todo-drawer .ant-drawer-title").innerText()).toBe("今天");
@@ -110,6 +113,8 @@ it("有定有办：句子、两组的行、抽屉标题「今天」，欢迎态�
     expect((await page.locator(".home-todo-drawer [data-testid=today-decide] button").allInnerTexts()).every((x) => x.includes("去处理"))).toBe(true);
     expect(await page.locator("#verify-inbox").count()).toBe(1);
     expect(await page.locator("[data-testid=home-share-confirm]").count()).toBe(1);
+    // 欢迎态的行不和首页提醒行同名
+    expect(await page.locator(".home-todo-drawer :is(.home-cth-todo, .home-cth-todo-a)").count()).toBe(0);
     await page.keyboard.press("Escape");
     await 问(page);
     await expect.poll(() => page.locator(".cli-head-chip").textContent()).toBe("待办 11");
@@ -127,7 +132,7 @@ it("点一行：有页面的给链接；只在摘要条上的关抽屉、摊开�
   try {
     await 打开(page);
     const 去 = (k: string) => page.locator(`[data-testid=today-row-${k}] a`).getAttribute("href");
-    expect([await 去("delete"), await 去("await"), await 去("name")]).toEqual(["/delete-requests", "/leads?f=await-assign", "/customers?f=name-todo"]);
+    expect([await 去("delete"), await 去("await"), await 去("name")]).toEqual(["/delete-requests", "/customers?view=projects&phase=线索&f=await-assign", "/customers?f=name-todo"]);
     expect(await page.locator("#verify-inbox").isVisible()).toBe(false);
     await page.locator("[data-testid=today-row-verify] button").click();
     await expect.poll(() => page.locator("#verify-inbox").isVisible()).toBe(true);
@@ -139,7 +144,7 @@ it("点一行：有页面的给链接；只在摘要条上的关抽屉、摊开�
 it("只有办：没有「要定的」，句子照旧写法，件数含别的要办", async () => {
   const { page, errors, close } = await 开(1366, 900, [], { __数: { ...零, 待分配: { 条数: 3 } } });
   try {
-    expect(await page.locator(".home-today-go").first().innerText()).toBe("今天有 6 条待办要处理，其中 1 条已逾期");
+    expect(await 句文(page)).toBe("今天有 6 条待办要处理，其中 1 条已逾期");
     await 打开(page);
     expect([await 有题(page, "要定的"), await 有题(page, "要办的")]).toEqual([0, 1]);
     expect(errors).toEqual([]);
@@ -149,7 +154,7 @@ it("只有办：没有「要定的」，句子照旧写法，件数含别的要�
 it("只有定、本人待办 0：句子只说要定，没有「要办的」", async () => {
   const { page, errors, close } = await 开(1366, 900, [], { ...全空项, __数: { ...零, 划转: 2 } });
   try {
-    expect(await page.locator(".home-today-go").first().innerText()).toBe("今天有 2 件要你定");
+    expect(await 句文(page)).toBe("今天有 2 件要你定");
     await 打开(page);
     expect(await 抽行(page)).toEqual(["历史留存划转 · 2 件"]);
     expect([await 有题(page, "要定的"), await 有题(page, "要办的")]).toEqual([1, 0]);
@@ -160,7 +165,7 @@ it("只有定、本人待办 0：句子只说要定，没有「要办的」", as
 it("全空、以及不能审的人（取数处给 0）：没有删除、划转、分错线的行和组题", async () => {
   const { page, errors, close } = await 开(1366, 900, [], { ...全空项, __数: 零 });
   try {
-    expect(await page.locator(".home-today-go").first().innerText()).toBe("没有没做完的待办和计划");
+    expect(await 句文(page)).toBe("没有没做完的待办和计划");
     await 打开(page);
     expect(await 抽行(page)).toEqual([]);
     expect([await 有题(page, "要定的"), await 有题(page, "要办的")]).toEqual([0, 0]);
@@ -171,13 +176,29 @@ it("全空、以及不能审的人（取数处给 0）：没有删除、划转�
 it("勾完成后钮和那句的数减少，撤销加回", async () => {
   const { page, errors, close } = await 开(1366, 900, [], { __数: { ...零, 删除: 1 } });
   try {
-    const 句 = page.locator(".home-today-go").first();
     await 打开(page);
     await page.locator("button.kit-row-done").first().click();
-    await expect.poll(() => 句.innerText()).toBe("今天有 1 件要你定，2 件要办");
+    await expect.poll(() => 句文(page)).toBe("今天有 1 件要你定，2 件要办");
     await page.evaluate(() => { const w = window as unknown as { __项: unknown[] }; w.__项 = [...w.__项]; });
     await page.getByRole("button", { name: /撤\s*销/ }).click();
-    await expect.poll(() => 句.innerText()).toBe("今天有 1 件要你定，3 件要办");
+    await expect.poll(() => 句文(page)).toBe("今天有 1 件要你定，3 件要办");
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("看别人时没有操作钮：欢迎态和问过话后，本人待办都没有完成圈，行里只有去处理", async () => {
+  const { page, errors, close } = await 开(1366, 900, [], { __看别人: true, __数: { ...零, 删除: 1 } });
+  try {
+    const 圈 = page.locator(".home-todo-drawer button.kit-row-done");
+    await 打开(page);
+    await page.locator("[data-testid=home-todo-item]").first().waitFor();
+    expect(await 圈.count()).toBe(0);
+    expect((await page.locator(".home-todo-drawer [data-testid^=today-row-] :is(a, button)").allInnerTexts()).map((x) => x.trim())).toEqual(["去处理"]);
+    await page.keyboard.press("Escape");
+    await 问(page);
+    await page.locator(".cli-head-chip").click();
+    await page.locator(".home-todo-drawer [data-testid=home-todo-item]").first().waitFor();
+    expect(await 圈.count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await close(); }
 });
@@ -187,7 +208,7 @@ it("375 宽：两组的行不横滚", async () => {
   try {
     await 打开(page);
     await page.locator("[data-testid=today-row-await]").waitFor();
-    expect(await page.evaluate(() => [...document.querySelectorAll(".home-todo-drawer .ant-drawer-body, .home-todo-drawer .home-cth-todo")].every((e) => e.scrollWidth <= e.clientWidth + 1))).toBe(true);
+    expect(await page.evaluate(() => [...document.querySelectorAll(".home-todo-drawer .ant-drawer-body, .home-todo-drawer .home-today-row")].every((e) => e.scrollWidth <= e.clientWidth + 1))).toBe(true);
     expect(errors).toEqual([]);
   } finally { await close(); }
 });
