@@ -1,6 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 169 个
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 172 个
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 161 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 166 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -148,10 +146,6 @@
     src/lib/project/blocker-rules.ts
     src/lib/project/blocker.ts
     src/lib/project/board-member.ts
-    src/lib/project/commission-db.ts
-    src/lib/project/commission-formula-db.ts
-    src/lib/project/commission-left.ts
-    src/lib/project/commission-offline.ts
     src/lib/project/customer-list-projects.ts
     src/lib/project/customer-new-data.ts
     src/lib/project/db.ts
@@ -195,6 +189,7 @@
     src/packs/finance/lib/board/stage-db.ts
     src/packs/finance/lib/commission-db.ts
     src/packs/finance/lib/commission-formula-db.ts
+    src/packs/finance/lib/commission-left.ts
     src/packs/finance/lib/commission-offline.ts
     src/packs/finance/lib/fee-algo.ts
     src/packs/finance/lib/fee-fields-admin.ts
