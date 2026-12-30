@@ -47,8 +47,8 @@ const plugin = (导航 = 简导航): Plugin => ({ name: "giveup", setup(b) {
     "export const 放弃线索Action=async(...a)=>{(window.__调用||(window.__调用=[])).push(a);return window.__回||{ok:true,接手人:'乙'}};" +
     "export const 放弃说明Action=async(id)=>{(window.__问||(window.__问=[])).push(id);return window.__说明||{可:false,话:'你已经在这条线索（这位客户）上记过有效沟通，不能放弃了'}};"));
   stub(/^\.\.?\/LeadAssignCard$/, "export default function C(){return null}");
-  stub(/^\.\.?\/FeishuConnectCard$/, "export default function F(){return null}");
-  stub(/^\.\.?\/FeishuPushSwitch$/, "export default function P(){return null}export const useFeishuPush=()=>({});")
+  stub(/^\.\.?\/FeishuConnectCard$|^@\/app\/\(app\)\/settings\/FeishuConnectCard$/, "export default function F(){return null}");
+  stub(/^\.\.?\/FeishuPushSwitch$|^@\/app\/\(app\)\/settings\/FeishuPushSwitch$/, "export default function P(){return null}export const useFeishuPush=()=>({});")
   stub(/^\.\.?\/OrgSyncCard$/, "export default function S(){return null}export const useSyncSwitches=()=>({});")
   stub(/^\.\.?\/org-actions$/, 补全动作桩("src/app/(app)/settings/org-actions.ts", `const f=${空跑};export const 建部门=f,改部门=f,删部门=f,设字段权限=f,设改权限=f,设市场部门=f,设只看某人=f,设回收站副手=f,设成员=f,设规则=f;`));
   stub(/^\.\.\/paste-switch-actions$/, `export const 设粘贴开关=${空跑};`);
