@@ -2012,6 +2012,9 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
     // 接手方自己又发起了移交、还在等确认的不撤（T-0926）
     移交拦 = await 撤转让前查移交(tx, [customerId], 判.接手方);
     if (移交拦) return false;
+    // T-1752：同撤销改负责人，按现在的线重算，撤回去要确认业务线的不撤（动手写之前判完）
+    const 预带 = await 重建带走的(tx, customerId, 判.原负责人, 判.接手方, 判.转让时刻, 判.发起人);
+    if (await 换人要确认(tx, 组织, 判.原负责人, [{ id: customerId, salesOwnerId: 判.接手方 }], 预带.项目)) { 移交拦 = "这次换人跨业务线，撤不了；要改回请再转一次（客户页「客户转让」）"; return false; }
     const 还在 = await tx.customer.updateMany({ where: { id: customerId, salesOwnerId: 判.接手方 }, data: { salesOwnerId: 判.原负责人 } });
     if (还在.count !== 1) return false;
     转让时刻 = await 删被撤的换负责人记录(tx, customerId, 判.原负责人, 判.接手方, me.id);

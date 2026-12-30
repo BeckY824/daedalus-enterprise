@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { patchCustomer, saveCustomer, assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { patchCustomer, saveCustomer, assignSalesOwner, 撤销改负责人, 条线撤回转让 } from "@/app/(app)/customers/actions";
 import { 确认交接, 改接手人 } from "@/app/(app)/customers/handover-actions";
 
 const 人们: [string, string, string | null, string | null][] = [
@@ -101,4 +101,22 @@ it("离职单照旧守卫：别线项目不要确认业务线", async () => {
   await 单("n1", "n2", null, "离职");
   expect(await 做("n2", () => 确认交接("h"))).toMatchObject({ ok: true });
   expect(await 负责人("c")).toBe("n2");
+});
+
+const 经理转后条线撤 = async (改线: boolean) => {
+  await prisma.user.createMany({ data: ["zd", "mn"].map((id) => ({ id, name: id, email: `${id}@x`, password: "x", role: "SALES" })) });
+  await prisma.entMember.createMany({ data: [{ userId: "zd", bizRole: "director", line: "内贸" }, { userId: "mn", bizRole: "sales_mgr", line: "内贸" }] });
+  await prisma.entMember.updateMany({ where: { userId: { in: ["n1", "n2"] } }, data: { managerId: "mn" } });
+  await 客("c", "n1", "内贸");
+  expect(await 做("mn", () => assignSalesOwner(["c"], "n2", null, undefined, { 说明: "客户要求换人对接" }))).toMatchObject({ ok: true });
+  if (改线) await prisma.customer.update({ where: { id: "c" }, data: { bizLine: "外贸" } });
+  return 做("zd", () => 条线撤回转让("c", "转错了"));
+};
+it("条线撤回：转完改了线，拒，要改回请再转一次", async () => {
+  expect(await 经理转后条线撤(true)).toMatchObject({ ok: false, error: expect.stringContaining("再转一次") });
+  expect(await 负责人("c")).toBe("n2");
+});
+it("条线撤回：没改线照常撤", async () => {
+  expect(await 经理转后条线撤(false)).toMatchObject({ ok: true });
+  expect(await 负责人("c")).toBe("n1");
 });
