@@ -2,7 +2,7 @@
  * 参考底价（原名建议成交价，T-1056）：存价、比价、低价附同意。现值在 EntProjectFinance，每次改价 / 低价在 EntPriceLog 留一行。
  * 价只从这里出：别的列表、导出、搜索、首页 AI 都不读这两张表；操作日志里不写数。
  */
-import type { Prisma, PrismaClient } from "@/generated/prisma";
+import type { Prisma } from "@/generated/prisma";
 import { 包库带原始, 包库, type 包库型 } from "@/lib/pack-db";
 import { 读低价办法 } from "@/packs/finance/lib/board/settings";
 import { 看全部, 凭证写 } from "@/lib/team-scope";
@@ -256,7 +256,7 @@ function 图不收(f: 同意图): string | null {
 }
 
 const 挂图 = async (tx: 包库型<"财务">, me: 操作人, projectId: string, priceLogId: string, 图: 同意图) =>
-  (await 存附件(tx as unknown as PrismaClient, { 挂在: { projectId, priceLogId } as unknown as { projectId: string }, name: 规整文件名(图.name), mime: 图.mime, 字节: 图.字节, userId: me.id })).id;
+  (await 存附件(tx, { 挂在: { projectId, priceLogId } as unknown as { projectId: string }, name: 规整文件名(图.name), mime: 图.mime, 字节: 图.字节, userId: me.id })).id;
 
 /** 低于参考底价：写原因、附定价人同意的截图，记一行、通知财务（通知里不写价）。之后再保存金额就放行 */
 export async function 附同意(

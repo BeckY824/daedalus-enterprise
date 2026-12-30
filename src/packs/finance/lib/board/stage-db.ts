@@ -433,10 +433,10 @@ export async function 重算开票事件(me: 谁, projectId: string): Promise<vo
 }
 
 /** 传验收报告：附件这一笔和记「验收」事件同一事务。成了 回 false（没写上）就不记 */
-export async function 带验收事件<T>(projectId: string, 时刻: Date, 写: (db: typeof prisma) => Promise<T>, 成了: (r: T) => boolean = () => true): Promise<T> {
+export async function 带验收事件<T>(projectId: string, 时刻: Date, 写: (db: Pick<typeof prisma, "attachment">) => Promise<T>, 成了: (r: T) => boolean = () => true): Promise<T> {
   if (!财务板块开着()) return 写(prisma);
   return 查完再写(async (tx) => {
-    const r = await 写(tx as unknown as typeof prisma);
+    const r = await 写(tx);
     if (成了(r)) await 记阶段事件在(tx, projectId, "验收", (await 验收时刻(tx, projectId)) ?? 时刻);
     return r;
   });

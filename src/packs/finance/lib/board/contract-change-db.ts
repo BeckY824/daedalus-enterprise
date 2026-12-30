@@ -5,7 +5,7 @@
 import { 变更卡落点 } from "@/lib/project/contract-card";
 import { 到卡 } from "@/lib/project/proof-card";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
-import type { PrismaClient, Prisma } from "@/generated/prisma";
+import type { Prisma } from "@/generated/prisma";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 存附件 } from "@/lib/attachments";
@@ -292,7 +292,7 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
     const 版 = (await tx.attachment.count({ where: { projectId: p.id, OR: [{ contractChangeId: c.id }, ...(合同号 ? [{ contractId: 合同号, contractChangeId: { not: null } }] : [])] } })) + 1;
     if (合同号) await tx.attachment.updateMany({ where: { contractChangeId: c.id, contractId: null }, data: { contractId: 合同号 } });
     // 签好件带 contractChangeId = 含合同金额：附件列表和按编号打开只给能看合同的人（api/attachments/access.ts 签好件看不了）
-    await 存附件(tx as unknown as PrismaClient, { 挂在: { projectId: p.id, contractId: 合同号, contractVersion: 版, contractChangeId: c.id } as unknown as { projectId: string }, name: 名, mime: x.文件.mime, 字节: x.文件.字节, userId: me.id });
+    await 存附件(tx, { 挂在: { projectId: p.id, contractId: 合同号, contractVersion: 版, contractChangeId: c.id } as unknown as { projectId: string }, name: 名, mime: x.文件.mime, 字节: x.文件.字节, userId: me.id });
     await 记日志(tx, me, "contract-change-signed", p, 不同 ? "传了签好件，金额和审过的不同，回财务重审" : "传了签好件，合同变更生效", { 变更: c.id, 版, 金额: 签额, 币种: x.currency ?? null, ...(提示.length ? { 提示 } : {}) });
     知 = 知of(p, c.byUserId);
     return { ok: true, id: c.id, status: 到, 提示, ...(c.kind === "作废" ? { 作废: true as const } : {}) };

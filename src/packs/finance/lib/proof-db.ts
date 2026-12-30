@@ -20,7 +20,7 @@ import type { 包库型 } from "@/lib/pack-db";
 import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 恢复未读 } from "@/lib/enterprise/notice-settle";
 import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
-import type { Prisma, PrismaClient } from "@/generated/prisma";
+import type { Prisma } from "@/generated/prisma";
 import { 包库 } from "@/lib/pack-db"; const prisma = 包库("财务");
 import { getCurrentUser } from "@/lib/auth";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -400,7 +400,7 @@ export async function 传凭证附件(me: 凭证操作人, 挂: 凭证挂在, �
     if (说明) return 拒(说明);
     const 键 = "paymentId" in 挂 ? { paymentId: 父.回款!.id } : { invoiceId: 父.发票!.id };
     if ((await tx.attachment.count({ where: 键 })) >= 每条最多) return 拒("附件太多了");
-    const a = await 存附件(tx as unknown as PrismaClient, { 挂在: { projectId: 父.p.id, ...键 } as unknown as { projectId: string }, name: 名, mime: 文件.mime, 字节: 文件.字节, width: 文件.width, height: 文件.height, userId: me.id });
+    const a = await 存附件(tx, { 挂在: { projectId: 父.p.id, ...键 } as unknown as { projectId: string }, name: 名, mime: 文件.mime, 字节: 文件.字节, width: 文件.width, height: 文件.height, userId: me.id });
     await 记日志(tx, me, "proof-upload", 父.p, "传了一个凭证附件", { 附件: a.id, ...键, name: 名 });
     return { ok: true as const, 附件: a };
   }));
