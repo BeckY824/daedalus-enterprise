@@ -10,6 +10,7 @@ process.env.CRM_CROSS_REQ_CACHE = "0";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/enterprise/rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 读客户, 读联系人号码, 读金额, 读沟通原文 } from "@/lib/pack-read";
 import { 包要看, type 资料类 } from "@/packs/needs";
@@ -21,6 +22,9 @@ beforeEach(async () => {
   await resetDb();
   忘掉企业版范围();
   vi.stubEnv("CRM_ENTERPRISE", "1");
+  // 规则开着销售才按组织收窄；resetDb 清掉设置后默认是关的
+  await prisma.setting.create({ data: { key: 规则.按组织看客户.key, value: "true" } });
+  忘掉企业版范围();
   let i = 0;
   for (const id of [甲, 乙]) {
     await prisma.user.create({ data: { id, name: `名${id}`, email: `${id}@t`, password: "x", title: "" } });
@@ -81,6 +85,10 @@ describe.each(类们)("%s", (类) => {
     const 读到 = await 以谁的身份(甲, () => 看全部(() => 读法们[类]("看板")));
     expect(读到).toEqual([客[甲], 客[乙]].sort());
   });
+});
+
+it("对照：同一身份直接查 prisma，读不到别人的", async () => {
+  expect(await 以谁的身份(甲, () => 直接查.客户())).toEqual([客[甲]]);
 });
 
 describe("装机声明", () => {

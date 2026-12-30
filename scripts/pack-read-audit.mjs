@@ -23,6 +23,10 @@ const 方法 = new Set([
 ]);
 const 原始法 = new Set(["$queryRaw", "$queryRawUnsafe", "$executeRaw", "$executeRawUnsafe"]);
 
+/** lib/pack-read 的读取口：经它读的不算直接查库 */
+const 读取口 = new Set(["读客户", "读联系人号码", "读金额", "读沟通原文"]);
+const 经读取口 = (节点) => ts.isCallExpression(节点) && ts.isIdentifier(节点.expression) && 读取口.has(节点.expression.text);
+
 const 小写头 = (s) => s[0].toLowerCase() + s.slice(1);
 const 解析 = (文件, 正文) => ts.createSourceFile(文件, 正文, ts.ScriptTarget.Latest, true);
 const 走 = (节点, 看) => { 看(节点); ts.forEachChild(节点, (子) => 走(子, 看)); };
@@ -43,7 +47,7 @@ export function 查库处(文件, 正文, 模型) {
       const 中 = 模型.filter((m) => new RegExp(String.raw`\b(FROM|JOIN|INTO|UPDATE)\s+["'\x60\\]*${m}\b`, "i").test(话));
       if (中.length) for (const m of 中) 记(n, 小写头(m), 法);
       else 记(n, "(原始)", 法);
-    } else if (方法.has(法) && ts.isPropertyAccessExpression(头.expression) && 表名.has(头.expression.name.text)) {
+    } else if (方法.has(法) && ts.isPropertyAccessExpression(头.expression) && 表名.has(头.expression.name.text) && !经读取口(头.expression.expression)) {
       记(n, 头.expression.name.text, 法);
     }
   });
