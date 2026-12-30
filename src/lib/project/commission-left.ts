@@ -15,3 +15,22 @@ export async function 去掉离职组员(db: Pick<Prisma.TransactionClient, "use
   for (const id of 停) if (!角色们算市场成员(拆角色(角色.get(id)))) 出.delete(id);
   return 出;
 }
+
+type 库 = Pick<Prisma.TransactionClient, "user" | "entMember">;
+
+/** 改分配时能分给谁：已进组的人；没固定的再去掉离职组员 */
+export async function 能分的人(db: 库 & Pick<Prisma.TransactionClient, "projectMember">, projectId: string, 固定了: boolean): Promise<Set<string>> {
+  const 进组 = (await db.projectMember.findMany({ where: { projectId, inviteStatus: "JOINED" }, select: { userId: true } })).map((m) => m.userId);
+  return 固定了 ? new Set(进组) : 去掉离职组员(db, 进组);
+}
+
+/** 提成卡上的组员：看卡权限按进组的人；分提成的人里，没固定的不含离职组员（E-1745） */
+export async function 卡上的组员(db: 库, 在组ids: readonly string[], 固定了: boolean): Promise<{ 进组: Set<string>; 在组: Set<string> }> {
+  const 进组 = new Set(在组ids);
+  return { 进组, 在组: 固定了 ? 进组 : await 去掉离职组员(db, 在组ids) };
+}
+
+/** 固定时记下的那位：停用了要标出来；项目换过人，页面带的人名里可能没有，直接读账号 */
+export function 固定那位的账号(db: Pick<Prisma.TransactionClient, "user">, id: string) {
+  return db.user.findUnique({ where: { id }, select: { name: true, active: true } });
+}
