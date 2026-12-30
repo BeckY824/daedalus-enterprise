@@ -22,6 +22,7 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
 import { 号码脱敏器按客户全集 } from "@/lib/enterprise/phone-mask";
 import { 发卡号 } from "@/lib/enterprise/ai-card-once";
+import { 记原卡 } from "@/lib/enterprise/ai-card-trace";
 import { 带段号 } from "@/lib/enterprise/chat-segment";
 import { 网页问话 } from "@/lib/enterprise/feishu-paste-day";
 import { 判直写, 像粘贴的聊天, 没认出话, 直写功能键 } from "@/lib/agent/direct-write";
@@ -196,6 +197,7 @@ export async function POST(req: Request) {
               const 尾 = 提示 ? `${r.text.trim() ? "\n\n" : ""}${提示}` : 补话;
               // 提示推送放在认段之后：那一步查库出错时屏上只留错误话
               const proposals = r.写不了 ? [] : (await 带段号(名片 ?? r.proposals, user.id, 名片 ? undefined : 拼文件(question, files))).map(发卡号);
+              if (body.入口 === "首页AI框") await 记原卡(user, proposals);
               if (尾) send({ type: "token", text: 尾 });
               return {
                 ok: true as const,

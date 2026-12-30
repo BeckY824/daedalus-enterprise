@@ -29,6 +29,7 @@ import { useSwapStore, useProjectFetch, type 同换 } from "@/components/swap-st
 import { 备注还差 } from "@/lib/swap-remark";
 import { 卡可确认, 在换, 写给谁, 草稿对得上, 项目提示 } from "@/lib/swap-state";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
+import { 记AI卡忽略 } from "@/app/(app)/dashboard/ignore-card";
 import { applyProposal, undoProposal, 记AI有用, type 撤销凭据, type 附件去处 } from "@/app/(app)/dashboard/apply";
 import { 有名片原图, 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";
 import { 存名片原图, 存名片原图到沟通, 存对话截图, type 原图没传上 } from "./proposal-attach-upload";
@@ -230,7 +231,7 @@ function Card({
   });
   const setState = (s: "idle" | "saving" | "done" | "denied") => {
     set状态(s);
-    if (s === "denied") 忽略时?.();
+    if (s === "denied") { 忽略时?.(); if (proposal.留样 && proposal.卡号) void 记AI卡忽略(proposal.卡号); }
     if (s === "done" || s === "denied") 稿.存好了();
     if (记号 && (s === "done" || s === "denied")) 记下建议结果(记号, s);
     if (记号) 记下写入中(记号, s === "saving");
