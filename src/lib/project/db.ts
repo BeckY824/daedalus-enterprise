@@ -892,8 +892,8 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (变了.includes("ownerId") && !能转) return { ok: false as const, error: "只有负责人本人、直属上级、条线总管理或系统管理员能转让这个项目" };
     if (变了.some((k) => k !== "ownerId" && !(录入人改回复 && (回复键们 as readonly string[]).includes(k))) && !能改) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 只看换话(org, me.id, "只能转让负责人，项目内容只有负责人能改") };
     let 确认线: import("./../enterprise/cross-line-confirm").线确认[] = [];
-    // 1212A-70（1213A-small9 挪到权限判断之后：没权限的人先看到权限话，不靠试别线编号探出跨线提示）：换负责人不跨业务线（同一次又改了业务线的，按提交后的新线判，不按库里旧线）
-    // T-1752：不在公海、原负责人不是市场成员的，跨线要上级带确认（按库里的标签算，同一次改业务线绕不过）；其余照旧守卫
+    // 1212A-70（1213A-small9 挪到权限判断之后：没权限的人先看到权限话，不靠试别线编号探出跨线提示）：换负责人的跨线判断（同一次又改了业务线的，按提交后的新线判，不按库里旧线）
+    // T-1752：不在公海、原负责人不是市场成员的走确认：要改线的只有能发起跨线的人带确认能转，接手人本就做得了这条线的直接放行（按库里的标签算，同一次改业务线绕不过）；其余照旧守卫
     if (好.ownerId !== p.ownerId) {
       const 核 = org && 有规矩("项目") && !p.pooledAt
         ? await (await import("@/lib/enterprise/cross-line-transfer")).转项目跨线(tx, org, me.id, 好.ownerId, p, 确认, 改线 ? 线 : undefined)

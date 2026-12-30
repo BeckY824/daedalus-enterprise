@@ -440,12 +440,12 @@ export async function 确认交接(id: string): Promise<结果> {
     // 名下的活、项目跟着走，每位记一行换负责人（操作人记发起的那位：是他定的转给谁）
     const 带 = await 带走并记下在事务里(tx, 还归他.map((customerId) => ({ customerId, 旧: h.fromUserId })), me.id, h.byUserId, "assign", org);
     await 整批核上限(tx, 起, "交接", 确认超上限尾);
-    return { 换: 还归他, 带, 名单, 去掉: 去掉过的(现行?.counts ?? "") };
+    return { 换: 还归他, 带, 名单, 改线, 去掉: 去掉过的(现行?.counts ?? "") };
   }, { timeout: 30_000 })));
   if (!整批.ok) return { ok: false, error: 整批.超 };
   if (!整批.值) return { ok: false, error: 已处理 };
   if ("话" in 整批.值 && 整批.值.话 !== undefined) { const { 话, 名 } = 整批.值 as { 话: string; 名?: { 字: string; 编号: string } }; return { ok: false, error: await 点名打过码(话, 名 ?? {}, me.id) }; } // 拦话里的客户名按看的人打：在 看全部 和事务外认人
-  const { 换, 名单, 去掉, 带: { 数, 记下, 没转成, 留下, 同事待分配 } } = 整批.值;
+  const { 换, 名单, 去掉, 改线, 带: { 数, 记下, 没转成, 留下, 同事待分配 } } = 整批.值;
   // 转客户带走了同事的项目（待分配的、在推的）：事务提交了才告诉这位同事（P-转-19）
   if (同事待分配.length) await 尽力("同事待分配通知", () => 同事待分配随客户通知(h.byUserId, me.id, 同事待分配));
   // 确认后又被别人改走的不算接手（带走并记下 什么都没动）
@@ -454,7 +454,7 @@ export async function 确认交接(id: string): Promise<结果> {
   await 尽力("写审计", () => recordAudit({
     user: me, action: "assign", entity: "Customer", targets: { ids: 转成了 },
     summary: `确认接手「${从}」转来的 ${转成了.length} 名${b.customer}，销售负责人改为「${me.name}」` + (名单.length > 转成了.length ? `（${名单.length - 转成了.length} 名在交接期间已换了人或进了公海，没动）` : ""),
-    detail: { 交接: h.id, ids: 转成了, salesOwnerId: me.id, 原负责人: 转成了.map((id) => ({ id, salesOwnerId: h.fromUserId })), 带走: 数, 带过来: 记下 },
+    detail: { 交接: h.id, ids: 转成了, salesOwnerId: me.id, 原负责人: 转成了.map((id) => ({ id, salesOwnerId: h.fromUserId })), 带走: 数, 带过来: 记下, ...(改线.length ? { 改线: 改线.map((x) => ({ 种: x.种, id: x.id, 原线: x.原线, 新线: x.新线 })), 确认人: me.id } : {}) },
   }));
   await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", 留下, 转成了));
   await 客户历史口.告诉接手人退回的开票(me.id, { 客户: 转成了 });

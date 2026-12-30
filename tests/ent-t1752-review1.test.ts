@@ -24,6 +24,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { assignSalesOwner, 撤销改负责人, 条线撤回转让 } from "@/app/(app)/customers/actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
+import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 请上级转话, 市场混批话 } from "@/lib/enterprise/cross-line-transfer";
 import { 缺确认话, 线已变话, 线名不认话, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 
@@ -107,6 +108,22 @@ it("审3 条线总管理撤回改过线的转让：整批拒，一行不写", as
   const 前 = await 全貌();
   const u = await 以谁的身份("zn", () => 条线撤回转让("c", "转错了"));
   expect(u.ok).toBe(false);
+  expect(await 看客("c")).toBe("w2/外贸");
+  expect(await 全貌()).toEqual(前);
+});
+it("移交、接手人确认转成的改过线：条线总管理撤回整批拒，一行不写", async () => {
+  await prisma.user.create({ data: { id: "zn", name: "zn", email: "zn@x", password: "x", role: "SALES" } });
+  await prisma.entMember.create({ data: { userId: "zn", bizRole: "director", line: "外贸" } });
+  await prisma.entMember.update({ where: { userId: "mgr" }, data: { line: "外贸" } });
+  await 客("c", "w1", "内贸");
+  await prisma.entHandover.create({ data: { id: "h", kind: "转让", fromUserId: "w1", toUserId: "w2", byUserId: "mgr", customerIds: '["c"]', counts: "{}", lineConfirm: JSON.stringify([认客("c", "w1", "内贸", "外贸")]) } });
+  当前.我 = { id: "w2", name: "w2", role: "SALES" }; 忘掉企业版范围();
+  expect(await 以谁的身份("w2", () => 确认交接("h"))).toMatchObject({ ok: true });
+  expect(await 看客("c")).toBe("w2/外贸");
+  当前.我 = { id: "zn", name: "zn", role: "SALES" }; 忘掉企业版范围();
+  const 前 = await 全貌();
+  const u = await 以谁的身份("zn", () => 条线撤回转让("c", "转错了"));
+  expect(u).toEqual({ ok: false, error: "这次转让改过业务线，撤不了；要改回请再转一次（客户页「客户转让」）" });
   expect(await 看客("c")).toBe("w2/外贸");
   expect(await 全貌()).toEqual(前);
 });

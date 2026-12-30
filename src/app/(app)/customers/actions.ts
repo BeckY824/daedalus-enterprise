@@ -1921,7 +1921,8 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
         if (!撤销org) break;
         const 时刻 = new Map<string, Date>(); // 每位被撤那次转让的时刻
         for (const 段 of 分片(cs)) for (const l of await tx.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, fromOwnerId: 原, toOwnerId: 新负责人 }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { customerId: true, at: true } })) if (!时刻.has(l.customerId)) 时刻.set(l.customerId, l.at);
-        if (await 撤回要拒(tx, 撤销org, 原, 新负责人, 时刻, 带过来?.项目 ?? [])) return { 移交拦: `这次换人跨业务线，撤不了${ids.length > 1 ? "，一条都没改" : ""}；要改回请再转一次（客户页「客户转让」）` };
+        const 拒话 = await 撤回要拒(tx, 撤销org, 原, 新负责人, 时刻, 带过来?.项目 ?? [], ids.length > 1 ? "，一条都没改" : "");
+        if (拒话) return { 移交拦: 拒话 };
       }
       for (const [原, cs] of 组) {
         for (const 段 of 分片(cs)) await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, data: { salesOwnerId: 原 } });
@@ -2019,7 +2020,8 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
     if (移交拦) return false;
     // T-1752：和撤销改负责人同一个判断（动手写之前判完）
     const 预带 = await 重建带走的(tx, customerId, 判.原负责人, 判.接手方, 判.转让时刻, 判.发起人);
-    if (await 撤回要拒(tx, 组织, 判.原负责人, 判.接手方, new Map([[customerId, 判.转让时刻]]), 预带.项目 ?? [])) { 移交拦 = "这次换人跨业务线，撤不了；要改回请再转一次（客户页「客户转让」）"; return false; }
+    移交拦 = await 撤回要拒(tx, 组织, 判.原负责人, 判.接手方, new Map([[customerId, 判.转让时刻]]), 预带.项目 ?? []);
+    if (移交拦) return false;
     const 还在 = await tx.customer.updateMany({ where: { id: customerId, salesOwnerId: 判.接手方 }, data: { salesOwnerId: 判.原负责人 } });
     if (还在.count !== 1) return false;
     转让时刻 = await 删被撤的换负责人记录(tx, customerId, 判.原负责人, 判.接手方, me.id);

@@ -89,14 +89,15 @@ async function 这次改过线(db: Prisma.TransactionClient, 接手方: string, 
 
 /**
  * 撤销和条线撤回共用：这次撤回要不要整批拒。原负责人是市场成员的照旧放行；
- * 否则按现在的线要确认、或这次转让改过线（只退负责人不退标签 = 半撤）都拒
+ * 否则按现在的线要确认、或这次转让改过线（只退负责人不退标签 = 半撤）都拒。回要说的那句话；null = 放行。尾 = 批量撤销时的「，一条都没改」
  */
 export async function 撤回要拒(
-  db: Prisma.TransactionClient, org: 组织, 原负责人: string, 接手方: string, 时刻: ReadonlyMap<string, Date>, 项目: readonly string[],
-): Promise<boolean> {
-  if (原负责人在市场手里(org, 原负责人)) return false;
-  if (await 换人要确认(db, org, 原负责人, [...时刻.keys()].map((id) => ({ id, salesOwnerId: 接手方 })), 项目)) return true;
-  return 这次改过线(db, 接手方, 时刻);
+  db: Prisma.TransactionClient, org: 组织, 原负责人: string, 接手方: string, 时刻: ReadonlyMap<string, Date>, 项目: readonly string[], 尾 = "",
+): Promise<string | null> {
+  if (原负责人在市场手里(org, 原负责人)) return null;
+  const 话 = (因: string) => `${因}，撤不了${尾}；要改回请再转一次（客户页「客户转让」）`;
+  if (await 这次改过线(db, 接手方, 时刻)) return 话("这次转让改过业务线");
+  return (await 换人要确认(db, org, 原负责人, [...时刻.keys()].map((id) => ({ id, salesOwnerId: 接手方 })), 项目)) ? 话("这次换人跨业务线") : null;
 }
 
 /**
