@@ -2,12 +2,13 @@
  * 离职组员不分提成（Even E-1745）：停用的组员在还没固定的单上份额归零，那份按 分到每人 归项目负责人。
  * 市场成员（市场管理、渠道运营）不算组员，停用了照旧。已固定的提成不经过这里（T-1291）
  */
+import type { 只读库 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
 import { 拆角色, 角色们算市场成员, type 组织 } from "@/lib/enterprise/org-core";
 import { 分段查 } from "@/lib/sql-chunk";
 
 /** 从已进组的人里去掉离职组员 */
-export async function 去掉离职组员(db: Pick<Prisma.TransactionClient, "user" | "entMember">, ids: readonly string[]): Promise<Set<string>> {
+export async function 去掉离职组员(db: 只读库<"user" | "entMember">, ids: readonly string[]): Promise<Set<string>> {
   const 出 = new Set(ids);
   if (!ids.length) return 出;
   const 停 = (await 分段查([...ids], (段) => db.user.findMany({ where: { id: { in: 段 }, active: false }, select: { id: true } }))).map((u) => u.id);

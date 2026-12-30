@@ -16,12 +16,11 @@
  * 作废发票 = 软作废（voidedAt / voidedById / voidReason 三列，行和附件都留着，不计入已开票合计，列表里灰显）；不做恢复。
  * 回款没有软删列：删回款 = 删行，凭证行留着、跟着藏；项目进回收站时发票、回款、凭证都原地留着、读不到，恢复项目就都回来。
  */
-import type { 包库型 } from "@/lib/pack-db";
 import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 恢复未读 } from "@/lib/enterprise/notice-settle";
 import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
 import type { Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db"; const prisma = 包库("财务");
+import { 包库, type 包库型 } from "@/lib/pack-db"; const prisma = 包库("财务");
 import { getCurrentUser } from "@/lib/auth";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";
