@@ -19,7 +19,7 @@ export function useCrossLine({ 开, 预看, 接手人, 客户, 随转, 忙 }: { 
   const 取 = useRef(预看);
   useEffect(() => { 取.current = 预看; });
   useEffect(() => {
-    if (!键) { set记(null); return; }
+    if (!键) return;
     let 作废 = false;
     const [人, 们, 转] = JSON.parse(键) as [string, string[], string[]];
     取.current!(人, { 客户: 们, 随转: 转 }).then(
@@ -29,6 +29,7 @@ export function useCrossLine({ 开, 预看, 接手人, 客户, 随转, 忙 }: { 
     return () => { 作废 = true; };
   }, [键, 次]);
 
+  if (记 && 记.键 !== 键) set记(null); // 换了接手人 / 随转：旧结果当场丢掉，换回来也重取
   const 到了 = !!键 && !!记 && 记.键 === 键 && 记.次 === 次;
   const 果 = 到了 ? 记.果 : null;
   const 没核对上 = 到了 && !果;
