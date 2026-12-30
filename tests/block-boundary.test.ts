@@ -18,7 +18,7 @@ type 文件 = { 路径: string; 正文: string };
 
 /** 文件（src/ 开头的路径）属于哪一块 */
 /** 留在 app 里当入口的页面、接口，归它那个包（归属表里点名的） */
-const 入口归包 = new Map(Object.values(归属表.包).flatMap((v) => { const 包 = v.匹配.find((x) => x.startsWith("packs/"))?.replace(/\/$/, "") ?? ""; return v.匹配.filter((x) => !x.startsWith("packs/")).map((x) => [`src/${x}`, 包] as const); }));
+const 入口归包 = new Map<string, string>(Object.values(归属表.包).flatMap((v) => { const 包 = v.匹配.find((x) => x.startsWith("packs/"))?.replace(/\/$/, "") ?? ""; return v.匹配.filter((x) => !x.startsWith("packs/")).map((x) => [`src/${x}`, 包] as const); }));
 
 export function 归块(p: string): string {
   const 入口 = 入口归包.get(p) ?? 入口归包.get(`${p}.tsx`) ?? 入口归包.get(`${p}.ts`);
