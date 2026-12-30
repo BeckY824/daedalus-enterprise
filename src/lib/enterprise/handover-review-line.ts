@@ -66,7 +66,7 @@ export async function 记审核改线(
     const 名 = await 对象名(自己的);
     await notify([h.byUserId], {
       kind: "交接", title: `${me.name} 审核通过了你的移交申请，业务线有改动`,
-      body: [...自己的.map((x) => `${x.种}「${名.get(键(x)) ?? `已删除的${x.种}`}」：${x.从}改为${x.改成}`), ...(别人的 ? [`另有 ${别人的} 个不在你名下的项目也改了`] : [])].join("；"),
+      body: [...自己的.map((x) => `${x.种}「${名.get(键(x)) ?? `已删除的${x.种}`}」：你选的是${x.从}，审核改成${x.改成}`), ...(别人的 ? [`另有 ${别人的} 个不在你名下的项目也改了`] : [])].join("；"),
       link: "/customers", key: `handover:${h.id}:改线:${h.toUserId}`,
     });
   } catch (e) { console.error("[审核改线] 记日志或通知失败（已审过，只记日志）", e); }
