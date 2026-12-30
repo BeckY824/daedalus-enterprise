@@ -4,7 +4,6 @@
  *   - 有效线索要有效沟通（11-05）：「线索验证」节点配的必填项（不含有效沟通、线索验证结果）都齐，没配看需求状态选了没有；
  *     不满足推不过「线索验证」，手动、自动推进都拦
  *   - MQL 人工判：合格往前推到线索推进；不合格退回潜客培育 + 培育跟进计划（下一步时间 + 跟进计划）
- *   - 不是企业版：阶段不要，一行标记不写，越过线索验证不拦，MQL 判不了
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -51,13 +50,11 @@ describe("企业版三大阶段的门", () => {
   afterEach(() => { vi.unstubAllEnvs(); });
 
   describe("记沟通要选阶段", () => {
-    it("纯函数：没选阶段、选的不是当前阶段各给一句话；选对就过（不再问明确回复）；不是企业版一律 null", () => {
+    it("纯函数：没选阶段、选的不是当前阶段各给一句话；选对就过（不再问明确回复）", () => {
       expect(记沟通阶段问题({}, { phase: "线索" })).toBe("记沟通要选项目当前所在的阶段");
       expect(记沟通阶段问题({ 阶段: "随便" }, { phase: "线索" })).toBe("记沟通要选项目当前所在的阶段");
       expect(记沟通阶段问题({ 阶段: "商机" }, { phase: "线索" })).toBe("项目现在在线索阶段，沟通只能记在线索阶段");
       expect(记沟通阶段问题({ 阶段: "线索" }, { phase: "线索" })).toBeNull();
-      vi.stubEnv("CRM_ENTERPRISE", "");
-      expect(记沟通阶段问题({}, { phase: "线索" })).toBeNull();
     });
 
     it("记项目沟通：拦下时一行不写；记成一条一行标记，阶段是项目当前阶段，replied 一律 false（传了明确回复也不认）", async () => {
@@ -112,14 +109,6 @@ describe("企业版三大阶段的门", () => {
       expect(r).toMatchObject({ 自动推到: expect.arrayContaining(["线索推进"]) });
       expect((await 现(p.id)).node).not.toBe("线索验证");
     });
-
-    it("不是企业版：不拦、不写标记", async () => {
-      vi.stubEnv("CRM_ENTERPRISE", "");
-      const p = await 项目({ node: "线索验证" });
-      expect(await 改节点(乙, p.id, { phase: "线索", node: "线索推进" })).toMatchObject({ ok: true });
-      expect(await 记项目沟通(乙, p.id, 沟通())).toMatchObject({ ok: true });
-      expect(await prisma.entFollowUpMark.count()).toBe(0);
-    });
   });
 
   describe("后台开关：线索、商机前两个节点各要一条沟通", () => {
@@ -173,14 +162,6 @@ describe("企业版三大阶段的门", () => {
       expect(await 改项目(乙, q.id, { name: "一号项目", amount: 5 })).not.toHaveProperty("自动推到");
       expect((await 现(q.id)).node).toBe("明确需求");
       expect(await 记项目沟通(乙, q.id, 沟通({ 阶段: "商机" }))).toMatchObject({ ok: true, 自动推到: ["方案敲定"] });
-    });
-
-    it("不是企业版：存了开也不拦", async () => {
-      await 开();
-      vi.stubEnv("CRM_ENTERPRISE", "");
-      invalidateSettingsCache();
-      const q = await 项目({ phase: "商机", node: "明确需求" });
-      expect(await 改节点(乙, q.id, { phase: "商机", node: "共识方案" })).toMatchObject({ ok: true });
     });
   });
 
@@ -404,15 +385,12 @@ describe("企业版三大阶段的门", () => {
       expect(await 判MQL(乙, q.id, false, 明天(), new Date(), "长".repeat(10))).toEqual({ ok: true });
     });
 
-    it("只有停在线索验证的能判；不是企业版判不了，一行不写", async () => {
+    it("只有停在线索验证的能判；一行不写", async () => {
       for (const 补 of [{ node: "潜客培育" }, { node: "线索推进" }, { node: "线索验证", result: "线索流失" }, { phase: "商机", node: "明确需求" }]) {
         const p = await 项目(补);
         expect(await 判MQL(老板, p.id, false, 明天(), new Date(), "再问")).toEqual({ ok: false, error: "只有停在「线索验证」的项目能判 MQL" });
       }
       expect(await 判MQL(老板, "没这个", true)).toMatchObject({ ok: false, error: expect.stringContaining("不在了") });
-      vi.stubEnv("CRM_ENTERPRISE", "");
-      const q = await 项目({ node: "线索验证" });
-      expect(await 判MQL(老板, q.id, false, 明天(), new Date(), "再问")).toEqual({ ok: false, error: "MQL 判定只在企业版有" });
       expect(await prisma.followPlan.count()).toBe(0);
       expect(await prisma.projectNodeLog.count()).toBe(0);
     });
