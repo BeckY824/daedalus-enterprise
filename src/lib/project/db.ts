@@ -892,6 +892,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     let 确认线: import("./../enterprise/cross-line-confirm").线确认[] = [];
     // 换负责人的跨线判断：排在权限判断之后（没权限的人先看到权限话）
     if (好.ownerId !== p.ownerId) {
+      const 移交 = !p.pooledAt && 有规矩("项目") ? await import("@/lib/enterprise/transfer-recheck") : null; if (移交 && (await 移交.名下挂着移交(tx, [p.customerId], p.ownerId))) return { ok: false as const, error: 移交.客户移交中项目话 }; // T-1777
       const 核 = await (await import("@/lib/enterprise/cross-line-transfer")).改项目换人跨线(tx, org, me.id, 好.ownerId, p, 确认, 改线 ? 线 : undefined);
       if (核.拒 !== undefined) return { ok: false as const, error: 核.拒 };
       确认线 = 核.线;
