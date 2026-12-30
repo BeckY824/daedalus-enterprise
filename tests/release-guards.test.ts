@@ -82,8 +82,8 @@ describe("R-025 .dockerignore 不许排掉构建要用的文件", () => {
     for (const m of 本体.matchAll(/(?<![\w/.-])((?:prisma|scripts|src|migrations|control-migrations|public|lib)\/[\w./-]*[\w-]|docker-entrypoint\.sh|package(?:-lock)?\.json|next\.config\.ts|tsconfig\.json)/g)) {
       用到.add(m[1]);
     }
-    // 扫得到东西：这一版构建期要打进镜像的四个脚本都在
-    for (const 该有 of ["prisma/seed.ts", "prisma/reset-data.mjs", "scripts/shared-workspace.ts", "scripts/seed-shared.ts", "docker-entrypoint.sh"]) {
+    // 扫得到东西：这一版构建期要打进镜像的脚本都在
+    for (const 该有 of ["prisma/seed.ts", "prisma/reset-data.mjs", "docker-entrypoint.sh"]) {
       expect(用到, `Dockerfile 里没扫到 ${该有}——正则或 Dockerfile 改了`).toContain(该有);
     }
     const 坏的 = [...用到].filter((p) => fs.existsSync(path.join(ROOT, p)) && 被排掉(p));
@@ -91,7 +91,7 @@ describe("R-025 .dockerignore 不许排掉构建要用的文件", () => {
   });
 
   it("构建里 COPY . . 之后 esbuild 打包的入口，引到的本地模块所在目录也没被排掉", () => {
-    // 那次挂的就是 scripts/shared-workspace.ts 引的东西；src、prisma 是它们会引到的地方
+    // src、prisma 是它们会引到的地方
     for (const 目录 of ["src", "prisma", "scripts", "migrations", "control-migrations", "public"]) {
       expect(被排掉(`${目录}/x`), `${目录}/ 被 .dockerignore 排掉了`).toBe(false);
     }

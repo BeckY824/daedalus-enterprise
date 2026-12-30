@@ -6,13 +6,11 @@
  * 纯函数、不连库；它 import 业务代码，所以不进静态守门清单（hooks/static-guards.txt），由依赖图按 import 自动选中。
  * 现覆盖（main 上现有模块）：
  *   - 能力判定：org-core 的 是系统管理员of / 能管设置of / 直属上级of
- *   - 授权读取：ops-auth 的 运营名单 / 运营去处 / 发进门码 + 用进门码（默认取 Date.now，不传 now）
  *   - 计量开关：ai-quota 的 consumeAiQuota（窗口内第 31 次拦住，窗口过后放行——都按相对时间）
  * 待 B1-1 / B1-3 的模块进 main 后补：它们的能力判定 / 授权读取 / 计量开关函数（见交回单「待合后补」），在 探针们 里加一项即可。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { 是系统管理员of, 能管设置of, 直属上级of, type 组织, type 组织成员 } from "@/lib/enterprise/org-core";
-import { 运营名单, 运营去处, 发进门码, 用进门码 } from "@/lib/ops-auth";
 import { AI_LIMIT, AI_WINDOW_MS, consumeAiQuota, resetAiQuota } from "@/lib/ai-quota";
 
 const 远期 = Date.now() + 5 * 365 * 86400e3; // 当下往后 5 年，不写日历日期
@@ -29,11 +27,6 @@ const 探针们: Record<string, () => unknown> = {
   能力判定: () => {
     const org = 造组织();
     return ["a", "b", "c", "x"].map((id) => [是系统管理员of(org, id), 能管设置of(org, id), 直属上级of(org, id)]);
-  },
-  授权读取: () => {
-    const 名单 = 运营名单({ OPS_ACCOUNTS: "A@x.com, 138 ;b@x.com" });
-    const 码 = 发进门码("acc-1");
-    return [名单, 运营去处("/admin/users/u1"), 运营去处("/other"), 用进门码(码), 用进门码(码), 用进门码(null)];
   },
   计量开关: () => {
     resetAiQuota();
@@ -67,7 +60,6 @@ describe("拨钟 +400 天：判定和基准一致", () => {
   }
   it("探针本身有信息量（不是全空）", () => {
     vi.setSystemTime(远期);
-    expect(探针们.授权读取()).toEqual([["a@x.com", "138", "b@x.com"], "/admin/users/u1", null, "acc-1", null, null]);
     expect(探针们.计量开关()).toEqual([true, true, null]);
   });
 });

@@ -456,7 +456,6 @@
  "tests/number-consistency.test.ts": 3,
  "tests/offboard-by-mgr.test.ts": 1,
  "tests/offboard.test.ts": 3,
- "tests/ops-auth.test.ts": 1,
  "tests/org-cache-fingerprint.test.ts": 1,
  "tests/overdue-judge-fast.test.ts": 1,
  "tests/overview-trend.test.ts": 3,

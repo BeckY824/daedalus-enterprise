@@ -148,7 +148,7 @@ describe("环境变量进得了容器", () => {
 
   it("扫得到东西（防止正则或目录改了以后整条测试变空）", () => {
     expect(读的.size).toBeGreaterThan(30);
-    expect(有的.has("GATEWAY_API_KEY") && 有的.has("SHARED_WORKSPACE") && 有的.has("MULTI_TENANT")).toBe(true);
+    expect(有的.has("GATEWAY_API_KEY") && 有的.has("MULTI_TENANT")).toBe(true);
   });
 
   it("代码读的每一个都映射进了容器，或者写清了为什么不用", () => {
