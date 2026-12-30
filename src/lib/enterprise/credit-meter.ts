@@ -48,6 +48,7 @@ export const 默认预估点数 = {
   "ai-parse": 10,
   "ai-brief": 10,
   "ai-wakeup": 5,
+  "ai-reply": 5,
   "ai-invite": 5,
   "ai-research": 10,
   "ai-profile-suggest": 8,
