@@ -230,3 +230,48 @@ describe("备货状态谁能改（T-1756）", () => {
     expect(await 看全部(() => prisma.auditLog.count({ where: { summary: { contains: "备货状态改成「生产中」" } } }))).toBe(1);
   });
 });
+
+describe("T-1756 改不了备货状态的人只显示，发过货空着的仍能补", () => {
+  const 看 = async (u: 人) => {
+    const r = await 以(u, () => 读项目详情(u as never, 项目id));
+    const { p } = (r as unknown as { props: { p: { 备货物流: { 备货选项: { value: string; disabled?: boolean }[]; 备货只看?: { 话?: string } } } } }).props;
+    return { 只看: p.备货物流.备货只看, 灰: p.备货物流.备货选项.filter((o) => o.disabled).map((o) => o.value) };
+  };
+  const 发过 = () => prisma.entShipment.create({ data: { projectId: 项目id, status: "已发货", method: "叫车", content: "设备一套", requestedById: 销售.id, requestedAt: T0 } });
+
+  it("销售、主管、不在名单的总管理：只显示；系统管理员和名单里的人能改", async () => {
+    await 开(true);
+    const 总管理 = await 造人("d2", "测试总管理", "SALES", "director");
+    刷(); 忘掉企业版范围();
+    for (const u of [销售, 主管, 总管理]) expect((await 看(u)).只看?.话).toBeTruthy();
+    expect((await 看(生产)).只看).toBeUndefined();
+    expect((await 看(管)).只看).toBeUndefined();
+  });
+
+  it("老单没进清单：话指到「开通前已发货」", async () => {
+    await 开(true);
+    await prisma.projectNodeLog.updateMany({ where: { projectId: 项目id }, data: { at: new Date(900_000_000_000) } });
+    expect((await 看(销售)).只看?.话).toContain("开通前已发货");
+  });
+
+  it("生产名单是空的：说清去设置的哪一页加人", async () => {
+    await 开(true);
+    await setSetting(指定人键, { 生产: [], 发运: [发运.id] });
+    刷();
+    expect((await 看(销售)).只看?.话).toContain("设置 · 特殊职责");
+  });
+
+  it("发过货、状态空着：销售能补，下拉只留「已备货」", async () => {
+    await 开(true);
+    await 发过();
+    const r = await 看(销售);
+    expect(r.只看).toBeUndefined();
+    expect(r.灰).not.toContain("已备货");
+    expect(r.灰.length).toBe(2);
+  });
+
+  it("财务板块开关关着：和原来一样，不摆只看、不灰", async () => {
+    await 开(false);
+    expect(await 看(销售)).toEqual({ 只看: undefined, 灰: [] });
+  });
+});

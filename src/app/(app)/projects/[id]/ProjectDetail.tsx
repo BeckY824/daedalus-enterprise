@@ -293,7 +293,7 @@ export type 项目详情 = {
    * 物流状态 = 存的选项名 + 字典 projLogistics 启用着的（同项目标签）；物流单号一行文字；
    * 已签收 = 物流状态里算「已签收」的（客户 11-19 定稿，load.ts 备货物流格）；运输中 = 算「运输中」的名字（选它时物流单号必填，没给 = 只认默认名）
    */
-  备货物流?: { 备货状态: string | null; /** 备货状态下拉（字典，4.1）；没传 = 原来三项 */ 备货选项?: 状态下拉行[]; 备货去哪?: string; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null; 已签收?: 已签收格; 运输中?: readonly string[] };
+  备货物流?: { 备货状态: string | null; /** 备货状态下拉（字典，4.1）；没传 = 原来三项 */ 备货选项?: 状态下拉行[]; 备货去哪?: string; 备货只看?: { 话?: string }; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null; 已签收?: 已签收格; 运输中?: readonly string[] };
   /**
    * 企业版节点必填：这个节点配了必填才有（没开 / 没配 / 有结局 / 在公海 = null）。填齐了自动往前推一格；
    * 缺着必填谁都不能手动往前推（客户 11-19 定稿，全员统一；往后退、点结局照旧）
@@ -1971,7 +1971,7 @@ export default 看别人时收(function ProjectDetail({
             <ProjectInlineField<string | null>
               名="备货状态"
               值={备货物流.备货状态}
-              能改={能就地改}
+              能改={能就地改 && !备货物流.备货只看}
               显示={(v) => (有值(v) ? <span className="proj-one">{状态名(备货物流.备货选项, v)}</span> : (p.必填?.还差.includes("备货状态") || p.必填?.还差.includes("已备货")) ? 占位确认("备货状态") : 待填("备货状态"))}
               存={(v) => 存项目项({ stockStatus: v })}
               编辑器={({ 草稿, 提交, 忙 }) => (
@@ -1979,6 +1979,7 @@ export default 看别人时收(function ProjectDetail({
               )}
             />
           </div>
+          <StockWhere 话={备货物流.备货只看?.话} />
           <div {...交付行}>
             <span {...键}>物流状态</span>
             <ProjectInlineField<string | null>

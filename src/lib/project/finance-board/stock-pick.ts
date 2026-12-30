@@ -5,7 +5,11 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 已备货的备货状态, type 状态下拉行 } from "../proj-fields";
-import { 备货点不了 } from "./shipment-gate";
+import { 能办 } from "@/lib/enterprise/finance-people";
+import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 谁 } from "@/lib/enterprise/permissions";
+import { 备货归生产话, 备货点不了, 生产名单空话 } from "./shipment-gate";
+import { 财务板块开着 } from "./switch";
 import { 老单吗 } from "./stage-receivable";
 import { 原状态, type 发货原状态 } from "./states";
 
@@ -23,7 +27,19 @@ const 单上的话: Partial<Record<发货原状态, string>> = {
 
 type 项 = { id: string; phase: string; node: string; result: string | null; stockStatus: string | null };
 
-export async function 挂备货灰项<T extends { 备货选项: 状态下拉行[] }>(格: T, p: 项): Promise<T & { 备货去哪?: string }> {
+type 结果<T> = T & { 备货去哪?: string; /** 有 = 这个人改不了备货状态，只显示；话 = 下一步谁点、点哪里 */ 备货只看?: { 话?: string } };
+
+/** T-1756：备货状态归生产管理（名单里的人和系统管理员，同 发货堵改）。别人只显示；发过货、这一格空着的仍能补「已备货」 */
+export async function 挂备货灰项<T extends { 备货选项: 状态下拉行[] }>(格: T, p: 项, 人: { me: 谁; org: 组织 | null }): Promise<结果<T>> {
+  const 灰后 = await 挂灰项(格, p);
+  if (p.phase !== "订单" || !财务板块开着() || 能办("生产", 人.me, 人.org)) return 灰后;
+  if (!p.stockStatus && !(await 看全部(() => 备货点不了(prisma, p.id)))) return { ...灰后, 备货选项: 格.备货选项.map((o) => (o.value === 已备货的备货状态 ? o : { ...o, disabled: true })) };
+  // 已备货、有了结局的不写话：没有下一步要办的
+  if (p.stockStatus === 已备货的备货状态 || p.result) return { ...灰后, 备货只看: {} };
+  return { ...灰后, 备货只看: { 话: 人.org?.指定人?.生产?.size ? (灰后.备货去哪 ?? 备货归生产话) : 生产名单空话 } };
+}
+
+async function 挂灰项<T extends { 备货选项: 状态下拉行[] }>(格: T, p: 项): Promise<T & { 备货去哪?: string }> {
   // 交付那几格只在订单阶段摆；先判不查库的，客户详情有查询条数上限
   if (p.phase !== "订单" || p.stockStatus === 已备货的备货状态) return 格;
   if (!(await 看全部(() => 备货点不了(prisma, p.id)))) return 格;
