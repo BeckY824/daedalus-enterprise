@@ -76,7 +76,7 @@ async function 开(宽: number, 高: number, 话: string[] = ["待你确认的�
   await page.goto("http://t1690.test/dashboard");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
-  await page.evaluate(([项, 话, 加]) => { Object.assign(window, { __项: 项, __话: 话, __数: 全, __要跟: { 逾期: 1, 今天: 1 }, __到期: { 逾期: 1, 今天: 1 }, ...加 }); }, [项, 话, 加] as const);
+  await page.evaluate(([项, 话, 加]) => { Object.assign(window, { __项: 项, __话: 话, __要跟: { 逾期: 1, 今天: 1 }, __到期: { 逾期: 1, 今天: 1 }, ...加 }); }, [项, 话, { __数: 全, ...加 }] as const);
   await page.evaluate(() => (window as unknown as { __画: (el: Element) => void }).__画(document.getElementById("root")!));
   await page.locator("textarea").first().waitFor().catch((e) => { throw new Error(errors.join("\n") || String(e)); });
   return { page, errors, close: () => ctx.close() };
