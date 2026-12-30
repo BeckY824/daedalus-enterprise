@@ -16,7 +16,7 @@ import { 离职转给接手人, 离职带走一批客户 } from "@/lib/offboard-
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 建留下判 } from "@/lib/project/carry-stay";
-import { 撞了, type 待确认行 } from "@/lib/enterprise/handover-clash";
+import { 撞了 } from "@/lib/enterprise/handover-clash";
 import { 待确认, 了结, 读ids, 离职范围of, 是分线行, 分线记, 离职盖住的客户, 离职盖住的项目, 离职段 } from "@/lib/enterprise/handover-db";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -30,21 +30,23 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 交接分出后只能销售, 名下有已分出的 } from "@/lib/enterprise/owner-sales-only";
 import { 交接跨线问题, 批两线问题 } from "@/lib/enterprise/owner-same-line";
 import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
-import { 能改后台设置, 只读角色, 公海分不给话, 是总管理, 是销售角色, 没设业务角色, type 谁 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 只读角色, 公海分不给话, 是总管理, 是销售角色, type 谁 } from "@/lib/enterprise/permissions";
 import { 待交接理由 } from "@/lib/enterprise/tri-state-quota";
 import { 差天, 工作日数, 交接挂起超了 } from "@/lib/enterprise/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 级别星 } from "@/lib/enterprise/level-stars";
 import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
-import { 客户冷却问题, 项目冷却问题, 名下冷却问题, 客户冷却表, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
-import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
+import { 客户冷却问题, 项目冷却问题, 名下冷却问题, 客户冷却表 } from "@/lib/enterprise/return-cooldown-db";
+import { 发起平均交给, 离职人线of, 名下客户ids } from "@/lib/enterprise/handover-average-send";
+export { 发起平均交给 };
+export type { 平均结果 } from "@/lib/enterprise/handover-average-send";
 import { 人工原因of } from "@/lib/enterprise/leave-manual-assign";
 import { 留别线数, 全部留别线数 } from "@/lib/enterprise/handover-stay-count";
 export { 留别线数, 全部留别线数 };
 import { 发起核线确认, 确认时核线确认, 确认过的项目, 发起带确认, 整批挡, 记确认, type 单条对象 } from "@/lib/enterprise/handover-line-confirm";
 import { 写确认线, 线已变, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
-import { 筛中, type 交接筛选 } from "@/lib/enterprise/handover-filter";
-import { 筛了 as 筛选了, 线合, 客户交接行, 交接两线问题, type 线筛选 } from "@/lib/enterprise/handover-line-filter";
+import { 筛中 } from "@/lib/enterprise/handover-filter";
+import { 筛了 as 筛选了, 线合, 客户交接行, type 线筛选 } from "@/lib/enterprise/handover-line-filter";
 import { 沉默天数, 读交接最近有效沟通 } from "@/lib/enterprise/handover-silence";
 import { 汇总待交接, type 待交接口径 } from "@/lib/enterprise/handover-count";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
@@ -423,13 +425,6 @@ async function 筛后名下客户ids(fromId: string, 筛?: 线筛选 | null, org
   return 行们.filter((c) => 筛中({ 国家: c.addrCountry, 省: c.addrProvince, 市: c.addrCity, 区: c.addrDistrict, 级别: c.extra?.level }, 筛) && 线合(客户交接行(c), 筛, o, 离职线)).map((c) => c.id);
 }
 
-/** 离职的人自己的业务线：停用的人不在 权限组织 的成员里，单查成员表 */
-const 离职人线of = async (userId: string) => (await prisma.entMember.findUnique({ where: { userId }, select: { line: true } }))?.line;
-
-async function 名下客户ids(fromId: string): Promise<string[]> {
-  return (await prisma.customer.findMany({ where: { salesOwnerId: fromId, pool: { is: null } }, select: { id: true } })).map((c) => c.id);
-}
-
 /**
  * 平均移交的接手人范围（E-805，Even 原话「平均移交的成员数由操作人下属具备承接资格的成员人数来决定」）：
  * 离职者的直属上级（手填 managerId）名下、在职、能当负责人（有业务角色、不是只读、不是只看某人）的人，不含离职者本人和上级自己。
@@ -628,65 +623,6 @@ export async function 发起全部交给(me: 谁, fromId: string, toId: string, 
   await 旧转让作废通知(旧, fromId, me.id);
   // 1212A-70i：在推的别线项目不随这笔交，留在原负责人名下，回执 / 操作日志说明 N 个
   const 留 = await 全部留别线数(fromId, toId, prisma, 确认过的项目(确认));
-  return 留 ? { ...结, 留别线: 留 } : 结;
-}
-
-export type 平均结果 = { ok: true; 发起: { 交接: string; 接手人: string; 客户: string[] }[]; 排除: number; /** 谁都接不了（每位接手人对它都在冷却）、没发起的客户：提示「这几位需单独交接」 */ 单列: string[]; /** 别线项目不随客户交、留在原负责人名下的个数（1212A-70f） */ 留别线?: number } | { ok: false; error: string };
-
-/**
- * 平均移交（发起，E-805）：把他名下的客户按 平均分配 分给每位接手人，一人一笔「客户」交接（和单条交客户同一种，接手人各自点确认才生效）。
- * 整批在一个事务里：撞了就整批一笔都不发。客户清单在事务里自己查，不信前端传的：
- *   已经被别的待确认交接盖住的客户、前端说「已单独指定」的客户（排除）都不参与；已有「全部交给」在等 = 整批不发。
- *   不动线索、渠道、挂在别人客户上的项目和待办（只有没筛的「全部交给」才带）。筛 = 国家 / 省 / 市 / 区 / 级别条件，只在筛出的里面分。接手人是否能接由调用方先用 交接挡 逐个核
- */
-export async function 发起平均交给(me: 谁, fromId: string, 接手们: readonly string[], 排除: readonly string[] = [], 筛?: 线筛选 | null, 现在: Date = new Date(), 批?: { 确认?: readonly 线确认[]; 带项目: boolean }): Promise<平均结果> {
-  const 不带 = new Set(排除);
-  const org = await 权限组织(); // 组织在事务外读好传进去：事务里读会占着唯一连接（1212A-70f）
-  // E-926：冷却表和设置事务前读好（事务里读会占着唯一连接）；名单以事务里重查为准，事务前读到之后才进名下的客户没有冷却表项（= 不冷却），分完还会按每人实际拿到的那批再核一遍
-  const 设置 = await 读冷却设置();
-  const 冷表 = await 客户冷却表(await 名下客户ids(fromId), 现在, prisma, 设置, true);
-  const 离职线 = await 离职人线of(fromId);
-  let 旧: 了结掉的[] = [];
-  const 结 = await 看全部(() => 查完再写(async (tx) => {
-    const 行们: 待确认行[] = await tx.entHandover.findMany({ where: { kind: "离职", fromUserId: fromId, status: 待确认 }, select: { id: true, way: true, toUserId: true, customerIds: true, projectIds: true, counts: true } });
-    const 整包 = 行们.find((h) => 离职范围of(h.way) === "全部" && !是分线行(h.way));
-    if (整包) return { ok: false as const, error: "TA 名下的已经全部交给别人、在等确认：先撤回这笔，或等对方确认" };
-    const 盖 = 行们.map((h) => 离职盖住的客户(h)).filter((x): x is Set<string> => !!x);
-    const 他的 = await tx.customer.findMany({ where: { salesOwnerId: fromId, pool: { is: null } }, select: { id: true, bizLine: true, salesOwnerId: true, ownerLogs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } }, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, extra: { select: { level: true } } }, orderBy: [{ name: "asc" }, { id: "asc" }] });
-    // E-805 第二阶段：筛了只在筛出的里面分（名单在这里按条件重算，前端传来的客户 id 一概不认）
-    const 在内 = 他的.filter((c) => 筛中({ 国家: c.addrCountry, 省: c.addrProvince, 市: c.addrCity, 区: c.addrDistrict, 级别: c.extra?.level }, 筛) && 线合(客户交接行(c), 筛, org, 离职线));
-    const 要 = 在内.filter((c) => !不带.has(c.id) && !盖.some((s) => s.has(c.id)));
-    if (!要.length) return { ok: false as const, error: 筛选了(筛) ? "筛出的客户里没有可以交的（筛选后没有客户，或都已单独指定、在等确认）" : "没有可以平均移交的客户（都已单独指定或在等确认）" };
-    // 1212A-70d：只按这次实际交的这批判线：两条线都有 = 不发，说清各几位、请按业务线分两次交
-    // T-1752：带了确认的整批（只来自「全部交给」，一位接手人）按确认核，不再走下面两道旧守卫
-    const 核 = 批 ? await 发起带确认(tx, org, me.id, fromId, 接手们[0], 要.map((c) => c.id), 批) : null;
-    if (核?.拒 != null) return { ok: false as const, error: 核.拒 };
-    const 两线 = 核 ? null : 交接两线问题(要.map(客户交接行), 离职线, org);
-    if (两线) return { ok: false as const, error: 两线 };
-    const { 分, 单列 } = 平均分配带冷却(要.map((c) => ({ id: c.id, 级别: c.extra?.level })), 接手们, 冷表);
-    if (单列.length === 要.length) return { ok: false as const, error: `这 ${单列.length} 位客户谁都接不了（接手人都在冷却期内），需单独交接` };
-    // 先把每位接手人实际拿到的那批都核完，再一笔一笔建：中途返回 { ok: false } 不会回滚已建的行，先建后核会留下半批（1212A-70f 修）
-    for (const [to, ids] of 分) {
-      if (!ids.length) continue;
-      // 分完核每人实际拿到的那批（和分的时候同一份冷却表，兜底：不该有被挡的；挡了 = 事务前读的冷却表之后名单变过，整批不发，让人刷新重来）
-      const 冷却满 = await 客户冷却问题(ids, to, me.id, 现在, true, tx, 设置);
-      if (冷却满) return { ok: false as const, error: "名单刚变过，请刷新重试" };
-      const 跨线 = 核 ? null : await 交接跨线问题(to, { 客户: ids }, tx, org);
-      if (跨线) return { ok: false as const, error: 跨线 };
-    }
-    旧 = await 离职前了结旧转让(tx, [...分.values()].flat(), me.id);
-    const 发起: { 交接: string; 接手人: string; 客户: string[] }[] = [];
-    for (const [to, ids] of 分) {
-      if (!ids.length) continue;
-      const h = await tx.entHandover.create({ data: { kind: "离职", way: "客户", fromUserId: fromId, toUserId: to, byUserId: me.id, customerIds: JSON.stringify(ids), counts: JSON.stringify({ 客户: ids.length }), ...记确认(核) } });
-      发起.push({ 交接: h.id, 接手人: to, 客户: ids });
-    }
-    return { ok: true as const, 发起, 排除: 他的.length - 要.length, 单列 };
-  }, { timeout: 30_000 }));
-  if (!结.ok) return 结;
-  await 旧转让作废通知(旧, fromId, me.id);
-  let 留 = 0;
-  for (const x of 结.发起) 留 += await 留别线数(x.客户, fromId, x.接手人, prisma, 确认过的项目(批?.确认));
   return 留 ? { ...结, 留别线: 留 } : 结;
 }
 
