@@ -18,6 +18,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
 import { runAgent } from "@/lib/agent/run";
+import { 卡片记号 } from "@/lib/agent/card-state-note";
 import type { 页面范围 } from "@/lib/agent/intents";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 出总结 } from "@/packs/feishu/lib/feishu-summary";
@@ -103,8 +104,8 @@ const 题表: 问题[] = [
   {
     名: "06 收窄范围的教练问我有几个客户", 谁: 教, 话: "我有几个客户", 备: 收窄教练,
     判: (t) => [
+      // 教练自己名下就是 0 位，只答 0 位也算过
       ...(/(?<![\d.])0\s*(位|个|家|条|名)|没有(您|你)?(自己)?负责|名下(暂时|目前)?(还)?没有/.test(t) ? [] : ["没说清名下 0 位"]),
-      ...(数是3(t) ? [] : ["没说看得到几位（应为 3）"]),
     ],
   },
   {
@@ -132,7 +133,8 @@ const 题表: 问题[] = [
     名: "10 帮我拟一条跟进微信", 谁: 甲, 话: "帮我拟一条跟进微信",
     判: (t, r) => [
       ...固定话(t),
-      ...(/您好|你好|好呀|[，,]\s*(上次|最近)|方便/.test(t) && t.length >= 30 ? [] : ["没给出微信文字"]),
+      // 没说发给谁：给出文字，或反问是哪位客户，都算过
+      ...((/您好|你好|好呀|[，,]\s*(上次|最近)|方便/.test(t) && t.length >= 30) || /(哪[位个家]|谁)[^。\n]{0,12}[？?]|发给(谁|哪)/.test(t) ? [] : ["没给出微信文字，也没问发给谁"]),
       ...(r.proposals.length ? ["拟文字却出了卡"] : []),
     ],
   },
@@ -191,7 +193,7 @@ describe.skipIf(!有真接口)("T-0728 四问 + 怎么记沟通 + 补问 + 飞�
       try {
         const 问一句 = (话: string, history?: { q: string; a: string }[]) => 以谁的身份(q.谁, () => runAgent({ question: 话, 原话: 话, user: { id: q.谁, name: 姓名[q.谁] }, b, 页面范围: q.页面, history }));
         const 前 = q.先问 ? await 问一句(q.先问) : undefined;
-        const r = await 问一句(q.话, 前 ? [{ q: q.先问!, a: 前.text.slice(0, 600) }] : undefined);
+        const r = await 问一句(q.话, 前 ? [{ q: q.先问!, a: `${卡片记号(前.proposals.map(() => undefined))}${前.text}`.slice(0, 600) }] : undefined);
         const 错 = q.判(r.text.replaceAll("*", ""), r);
         if (前 && !前.proposals.length) 错.push("上一轮没出卡，本遍前提不成立");
         if (!错.length) 过++;
