@@ -58,7 +58,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 type 参数 = { 项目?: "有" | "多" | "空" | null; 编辑?: boolean; 须知?: unknown; 新建?: "能" | "不能"; 售后?: boolean; 关?: boolean; 一键开?: boolean; 只记售后?: boolean; 不能一键?: string; 速记?: string; 解析?: unknown; 录音口?: { 账号: string; 不能: null; 录音不能: null; 草稿们: object[] } };
 async function open(p: 参数, width = 1366, height = 900) {
-  const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000); await page.clock.install({ time: 基 }); // 从固定时刻起照常走：防连点靠时间差，定死不走会吞掉第二次点
+  const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000); await page.addInitScript(拨表, 基.getTime());
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://fup.test/**", r => r.fulfill(p.录音口 && r.request().url().includes("/api/coach-rec/follow") ? { json: { 口: p.录音口 } } : { contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://fup.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
@@ -212,6 +212,18 @@ it.each([1024, 1280, 1366])("Windows %ipx：超长项目名不横向撑出，「
 
 const 卡点默认 = { 默认类型: "轻度卡点", 默认影响: "短期不影响" };
 const 须知 = (底子: { 起点日: string; 天数: number } | null, 能发卡点 = true) => ({ ok: true, 能记: true, phase: "线索", 要下一步: true, 回收预演: 底子, contactId: "k1", 卡点默认: 能发卡点 ? 卡点默认 : null, 卡点原因们: 能发卡点 ? ["价格", "交期"] : [] });
+/**
+ * 页面里的 Date 从固定时刻起照常走。不用 page.clock：它连 setTimeout 一起换掉，速记自动整理靠 0 毫秒定时器，
+ * 会赶在触发前被重画清掉；时间定死不走，防连点又会吞掉第二次点
+ */
+function 拨表(起: number) {
+  const 真 = Date, 开 = performance.now(), 此刻 = () => 起 + Math.floor(performance.now() - 开);
+  window.Date = new Proxy(真, {
+    construct: (T, a: unknown[]) => Reflect.construct(T, a.length ? a : [此刻()]) as Date,
+    apply: () => new 真(此刻()).toString(),
+    get: (T, k) => (k === "now" ? 此刻 : Reflect.get(T, k)),
+  });
+}
 /** 页面时钟那天往后数 n 天 */
 const 天后 = (n: number) => 北京日(基.getTime() + n * 86400_000);
 const 今天 = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(基);
