@@ -12,7 +12,7 @@ import path from "node:path";
 import { closeTestDatabases } from "./close-databases";
 import { resetDb } from "./reset";
 import {
-  建控制库, 网关环境, 建账号带令牌, 用掉, 装桌面端, 拆桌面端, 标准凭据, 接线, 是人话,
+  建控制库, 装桌面端, 拆桌面端, 标准凭据, 接线, 是人话,
   回JSON, 回文本, 回工具, 回流, 问AI, 种类, type 上游请求,
 } from "./r2-ai-harness";
 
@@ -24,7 +24,6 @@ vi.mock("@/lib/auth", () => ({
 const 根 = path.join(os.tmpdir(), `r2-ai-tools-${process.pid}`);
 let 目录 = "";
 let 客户 = "";
-let 账号: Awaited<ReturnType<typeof 建账号带令牌>>;
 
 beforeAll(() => 建控制库(根));
 afterAll(async () => {
@@ -33,7 +32,6 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  网关环境();
   process.env.AGENT_INTENTS = "0"; // 绕开意图直连，专测模型那条路
   (await import("@/lib/ai-quota")).resetAiQuota();
   (await import("@/lib/rate-limit")).重置限流();
@@ -42,8 +40,7 @@ beforeEach(async () => {
   const { prisma } = await import("@/lib/prisma");
   await prisma.user.create({ data: { id: "tester-id", email: "t@t", name: "测试员", role: "ADMIN", password: "x" } });
   客户 = (await prisma.customer.create({ data: { name: "李文龙", phone: "13800000001", salesOwnerId: "tester-id", followStatus: "跟进中" } })).id;
-  账号 = await 建账号带令牌();
-  目录 = 装桌面端(标准凭据(账号.token));
+  目录 = 装桌面端(标准凭据("dk_test"));
 });
 afterEach(() => {
   vi.unstubAllGlobals();

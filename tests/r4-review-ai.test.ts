@@ -15,8 +15,8 @@ import path from "node:path";
 import { closeTestDatabases } from "./close-databases";
 import { resetDb } from "./reset";
 import {
-  建控制库, 网关环境, 建账号带令牌, 用掉, 装桌面端, 拆桌面端, 标准凭据, 接线,
-  回文本, 回JSON, 云, 上游, 等一下,
+  建控制库, 装桌面端, 拆桌面端, 标准凭据, 接线,
+  回文本, 回JSON, 
 } from "./r2-ai-harness";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -27,19 +27,14 @@ vi.mock("@/lib/auth", () => ({
 const 根 = path.join(os.tmpdir(), `r4-review-ai-${process.pid}`);
 let 目录 = "";
 let 客户 = "";
-let 账号: Awaited<ReturnType<typeof 建账号带令牌>>;
 
 beforeAll(() => 建控制库(根));
 afterAll(async () => {
   await closeTestDatabases(根);
   fs.rmSync(根, { recursive: true, force: true });
-  delete process.env.GATEWAY_API_KEY;
-  delete process.env.GATEWAY_BASE_URL;
-  delete process.env.GATEWAY_MODELS;
 });
 
 beforeEach(async () => {
-  网关环境();
   (await import("@/lib/ai-quota")).resetAiQuota();
   (await import("@/lib/rate-limit")).重置限流();
   (await import("@/lib/llm")).重置模型探测();
@@ -47,8 +42,7 @@ beforeEach(async () => {
   const { prisma } = await import("@/lib/prisma");
   await prisma.user.create({ data: { id: "tester-id", email: "t@t", name: "测试员", role: "ADMIN", password: "x" } });
   客户 = (await prisma.customer.create({ data: { name: "王同学", phone: "13800000001", salesOwnerId: "tester-id" } })).id;
-  账号 = await 建账号带令牌();
-  目录 = 装桌面端(标准凭据(账号.token));
+  目录 = 装桌面端(标准凭据("dk_test"));
 });
 afterEach(() => {
   // 两份网关请求并发时各自的 finally 会把 MULTI_TENANT 写回对方的值，这里兜底关掉
@@ -59,24 +53,6 @@ afterEach(() => {
 });
 
 const 超时 = () => new DOMException("The operation was aborted due to timeout", "TimeoutError");
-
-async function 打网关(qid: string, signal?: AbortSignal): Promise<Response> {
-  const { POST } = await import("@/app/api/gateway/v1/chat/completions/route");
-  const req = new Request(`${云}/api/gateway/v1/chat/completions`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${账号.token}`, "Content-Type": "application/json", "X-Question-Id": qid },
-    body: JSON.stringify({ model: "deepseek-v4.1-flash", messages: [{ role: "user", content: "王同学怎么样" }] }),
-    signal,
-  });
-  const 原 = process.env.MULTI_TENANT;
-  process.env.MULTI_TENANT = "1";
-  try {
-    return await POST(req);
-  } finally {
-    if (原 === undefined) delete process.env.MULTI_TENANT;
-    else process.env.MULTI_TENANT = 原;
-  }
-}
 
 /* ---------------- 二、客户端：5xx 重发的等待时间 ---------------- */
 
@@ -152,7 +128,7 @@ describe("AI 解析 / 简报：中转站慢时最多两趟，输出预算不被�
     const { parseFollowUpDraft, generateBrief } = await import("@/app/(app)/customers/[id]/ai");
     await parseFollowUpDraft({ customerId: 客户, text: "今天下午打电话聊了预算，他说下周三再约" });
     await generateBrief({ customerId: 客户 });
-    expect(线.网关.map((g) => g.feature)).toEqual(expect.arrayContaining(["parse", "brief"]));
+    expect(线.云端.map((g) => g.feature)).toEqual(expect.arrayContaining(["parse", "brief"]));
     expect(线.上游.length).toBeGreaterThanOrEqual(2);
     for (const r of 线.上游) {
       expect(Number(r.body.max_tokens), `第 ${r.第几次} 趟的 max_tokens`).toBeGreaterThanOrEqual(4000);

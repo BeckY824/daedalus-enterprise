@@ -13,7 +13,7 @@ import { 核对, 粘贴行数上限, 粘贴字数上限, 分批粘贴, 合并粘
 import { closeTestDatabases } from "./close-databases";
 import { resetDb } from "./reset";
 import {
-  建控制库, 网关环境, 建账号带令牌, 用掉, 装桌面端, 拆桌面端, 标准凭据, 接线, 是人话, 回JSON, 回文本,
+  建控制库, 装桌面端, 拆桌面端, 标准凭据, 接线, 是人话, 回JSON, 回文本,
 } from "./r2-ai-harness";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -121,22 +121,19 @@ describe("超长名单", () => {
 describe("桌面端整条线：粘成表格 → 网关 → 假上游", () => {
   const 根 = path.join(os.tmpdir(), `r2-ai-paste-${process.pid}`);
   let 目录 = "";
-  let 账号: Awaited<ReturnType<typeof 建账号带令牌>>;
   beforeAll(() => 建控制库(根));
   afterAll(async () => {
     await closeTestDatabases(根);
     fs.rmSync(根, { recursive: true, force: true });
   });
   beforeEach(async () => {
-    网关环境();
     (await import("@/lib/ai-quota")).resetAiQuota();
     (await import("@/lib/rate-limit")).重置限流();
     (await import("@/lib/llm")).重置模型探测();
     await resetDb();
     const { prisma } = await import("@/lib/prisma");
     await prisma.user.create({ data: { id: "tester-id", email: "t@t", name: "测试员", role: "ADMIN", password: "x" } });
-    账号 = await 建账号带令牌();
-    目录 = 装桌面端(标准凭据(账号.token));
+    目录 = 装桌面端(标准凭据("dk_test"));
   });
   afterEach(() => {
     vi.unstubAllGlobals();

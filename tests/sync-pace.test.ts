@@ -5,7 +5,6 @@
  */
 import { describe, it, expect } from "vitest";
 import { 该放慢, type 团队配置 } from "@/lib/sync/client";
-import { 前台最短间隔 } from "@/lib/tenant/sync-scoped";
 
 const 现在 = Date.parse("2026-10-21T10:00:00Z");
 const 团队 = (x: Partial<团队配置>) => ({ teamId: "t", teamName: "t", joinSecret: "", key: "", device: "d", pulled: 0, ...x }) as 团队配置;

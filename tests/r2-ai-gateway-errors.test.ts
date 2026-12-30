@@ -15,7 +15,7 @@ import path from "node:path";
 import { closeTestDatabases } from "./close-databases";
 import { resetDb } from "./reset";
 import {
-  建控制库, 网关环境, 建账号带令牌, 用掉, 装桌面端, 拆桌面端, 标准凭据, 接线, 是人话, 等一下,
+  建控制库, 装桌面端, 拆桌面端, 标准凭据, 接线, 是人话, 等一下,
   回JSON, 回文本, 回工具, 回流, 问AI, 种类,
 } from "./r2-ai-harness";
 
@@ -27,19 +27,14 @@ vi.mock("@/lib/auth", () => ({
 const 根 = path.join(os.tmpdir(), `r2-ai-gw-${process.pid}`);
 let 目录 = "";
 let 客户 = "";
-let 账号: Awaited<ReturnType<typeof 建账号带令牌>>;
 
 beforeAll(() => 建控制库(根));
 afterAll(async () => {
   await closeTestDatabases(根);
   fs.rmSync(根, { recursive: true, force: true });
-  delete process.env.GATEWAY_API_KEY;
-  delete process.env.GATEWAY_BASE_URL;
-  delete process.env.GATEWAY_MODELS;
 });
 
 beforeEach(async () => {
-  网关环境();
   (await import("@/lib/ai-quota")).resetAiQuota();
   (await import("@/lib/rate-limit")).重置限流();
   (await import("@/lib/llm")).重置模型探测();
@@ -48,8 +43,7 @@ beforeEach(async () => {
   await prisma.user.create({ data: { id: "tester-id", email: "t@t", name: "测试员", role: "ADMIN", password: "x" } });
   const c = await prisma.customer.create({ data: { name: "王同学", phone: "13800000001", salesOwnerId: "tester-id", remark: "上次聊到报价" } });
   客户 = c.id;
-  账号 = await 建账号带令牌();
-  目录 = 装桌面端(标准凭据(账号.token));
+  目录 = 装桌面端(标准凭据("dk_test"));
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -67,15 +61,15 @@ describe("基线：一切正常时", () => {
     expect(线.上游).toHaveLength(1);
     expect(await 用掉(账号.acc.id)).toBe(1);
     // 一次调用就带着问题编号（2026-10-02 A2 修过）
-    expect(线.网关[0].questionId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(线.网关[0].feature).toBe("wakeup");
+    expect(线.云端[0].questionId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(线.云端[0].feature).toBe("wakeup");
   });
 });
 
 describe("chatJSON 那条路（起草话术）", () => {
   it("401 令牌被吊销：说「重新登录」，不打上游、不扣", async () => {
     const { 吊销 } = await import("@/lib/tenant/device-token");
-    await 吊销(账号.tokenId, 账号.acc.id);
+    await 吊销("dk_test"Id, 账号.acc.id);
     const 线 = 接线({ 上游: () => 回文本("{}") });
     const r = await 起草();
     expect(r.ok).toBe(false);
@@ -104,10 +98,10 @@ describe("chatJSON 那条路（起草话术）", () => {
     for (let i = 0; i < 200; i++) if (!(await 扣一次(账号.owner)).ok) break;
     const 线 = 接线({ 上游: () => 回文本("{}") });
     await 起草(); // 第一次：从网关知道了是 0
-    const 之前 = 线.网关.length;
+    const 之前 = 线.云端.length;
     const r = await 起草();
     expect(错误(r)).toContain("用完");
-    expect(线.网关.length, "已经知道是 0 了，第二次不该再去网关").toBe(之前);
+    expect(线.云端.length, "已经知道是 0 了，第二次不该再去网关").toBe(之前);
     const { 赠送 } = await import("@/lib/tenant/credits");
     await 赠送(账号.owner, { amount: 2, reason: "QA补赠", key: "qa-refresh" });
     await (await import("@/lib/desktop/cloud")).余额();
@@ -231,7 +225,7 @@ describe("chatJSON 那条路（起草话术）", () => {
     expect(r.ok).toBe(false);
     expect(错误(r)).toContain("截断");
     expect(线.上游).toHaveLength(2);
-    expect(new Set(线.网关.map((g) => g.questionId)).size, "两次重试共用一个编号").toBe(1);
+    expect(new Set(线.云端.map((g) => g.questionId)).size, "两次重试共用一个编号").toBe(1);
     expect(await 用掉(账号.acc.id)).toBe(0);
   });
 
@@ -291,7 +285,7 @@ describe("agent 那条路（首页对话框）", () => {
     expect(result?.ok).toBe(true);
     expect(屏幕).toContain("王同学");
     expect(线.上游.length).toBeGreaterThanOrEqual(3);
-    expect(new Set(线.网关.map((g) => g.questionId)).size).toBe(1);
+    expect(new Set(线.云端.map((g) => g.questionId)).size).toBe(1);
     expect(await 用掉(账号.acc.id)).toBe(1);
   });
 
@@ -306,12 +300,12 @@ describe("agent 那条路（首页对话框）", () => {
     expect(是人话(msg), msg).toBe(true);
     expect(线.上游).toHaveLength(0);
     // chatTools 失败 → 退 JSON 协议 → 降级再试：一共 3 次网关请求（都被 402 挡下，不花钱，只是白跑）
-    expect(线.网关.length).toBeLessThanOrEqual(3);
+    expect(线.云端.length).toBeLessThanOrEqual(3);
   });
 
   it("401 令牌被吊销：说「重新登录」", async () => {
     const { 吊销 } = await import("@/lib/tenant/device-token");
-    await 吊销(账号.tokenId, 账号.acc.id);
+    await 吊销("dk_test"Id, 账号.acc.id);
     接线({ 上游: 正常剧本 });
     const { result } = await 问AI("王同学现在怎么样了");
     const msg = result && !result.ok ? result.error : "";
