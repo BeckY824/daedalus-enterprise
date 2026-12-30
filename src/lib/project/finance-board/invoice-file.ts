@@ -2,13 +2,15 @@
  * 发票原件谁能拿（T-1056，定稿二-8）：一张票涉及几个负责人的单，原件只给财务和系统管理员；整张都是一个负责人的单，照原来的规矩。
  * 只收紧：调用方先过原来的判断，这里再挡一道。财务板块关着直接放行、不查库。服务端专用。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 财务板块开着 } from "./switch";
+
+const prisma = 包库("财务");
 
 export async function 原件拿得到(me: 谁, org: 组织 | null, invoiceId: string): Promise<boolean> {
   if (!财务板块开着()) return true;

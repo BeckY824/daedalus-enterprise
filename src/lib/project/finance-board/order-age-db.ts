@@ -9,7 +9,7 @@
  * 「签约日期在打开前」三条同时满足才算：建在打开前；按北京日严格早于打开那天（当天签的靠合同、节点记录认）；
  * 打开前就填下的（改动记录查得到第一次写成早日期是在打开后 = 不算；没记录可查按前两条）
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
@@ -20,6 +20,8 @@ import { beijingDay } from "@/lib/business-clock";
 import { 首款节点 } from "../finance-required";
 import { 财务板块开着 } from "./switch";
 import { 启用时间 } from "./settings";
+
+const prisma = 包库("财务");
 
 export type 新老单时刻 = { 启用时间: Date | null; 首次签约: Date | null; 首次进订单: Date | null };
 const 很早 = new Date(0);

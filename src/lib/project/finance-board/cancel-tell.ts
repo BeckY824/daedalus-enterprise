@@ -3,7 +3,7 @@ import { 到卡, 提成落点 } from "@/lib/project/proof-card";
 import { 还没发出 } from "./states";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 指定人们 } from "@/lib/enterprise/finance-people";
 import { 读组织, 读组织于 } from "@/lib/enterprise/org";
@@ -19,6 +19,8 @@ import { 已取消项目 } from "./refund-new";
 import { 分 } from "./money";
 import { 财务名单们 } from "../finance-required-db";
 import { 看得到金额 } from "../fee-values";
+
+const prisma = 包库("财务");
 
 /**
  * 项目这一下变成取消 / 丢单：还在走的发货单（已发货、已签收、已取消的不算）单子不动，生产、发运里收过这张单通知的人发一条先停下，原来没读的标已读。

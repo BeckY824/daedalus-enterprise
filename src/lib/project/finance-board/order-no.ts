@@ -1,5 +1,5 @@
 /** 销售订单号（T-1056，定稿二-11）：负责人或财务都能填、不必填，最长 50 字，空 = 清掉 */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -7,6 +7,8 @@ import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "./switch";
 import { 按单办, 按身份写, 接拒 } from "./write";
+
+const prisma = 包库("财务");
 
 export const 订单号上限 = 50;
 const 拒 = (error: string) => ({ ok: false as const, error });

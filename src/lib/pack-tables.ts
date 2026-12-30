@@ -29,4 +29,13 @@ export const 包表 = {
     只看: ["auditLog", "customer", "entFollowUpMeta", "entProjectNote", "followPlan", "followUpProject", "project"],
     也写: ["attachment", "entNotice", "followUp", "setting", "user"],
   },
+  财务: {
+    自己的: [
+      "entCommission", "entCommissionSplit", "entContractChange", "entCustomFeeField", "entCustomerBilling", "entInvoiceRequest", "entPaymentAlloc",
+      "entPaymentStage", "entPlatformReceipt", "entPlatformSettle", "entPlatformSettleItem", "entPriceLog", "entProjectFeeValue",
+      "entProjectFinance", "entProjectFx", "entProjectInvoice", "entProjectPayment", "entRefund", "entShipment",
+    ],
+    只看: ["customer", "entDept", "entDictItem", "entLegacyTransfer", "entMember", "entRequiredBlock", "projectMember", "projectNodeLog", "user"],
+    也写: ["attachment", "auditLog", "entImportBatch", "entImportRow", "entNotice", "entProjectContract", "project", "setting"],
+  },
 } as const satisfies Record<string, 声明>;

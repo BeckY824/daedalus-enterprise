@@ -1,5 +1,5 @@
 /** 财务板块的设置（T-1056）：启用时间、首款怎么拦、结清怎么拦（两个各设各的） */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 凭证开着 } from "../proof-switch";
 import { 读组织规则 } from "../org-rules-store";
@@ -7,6 +7,8 @@ import type { 财务步 } from "../finance-required";
 import { 财务板块开着 } from "./switch";
 import type { Prisma } from "@/generated/prisma";
 import type { 低价办法 } from "./price-rules";
+
+const prisma = 包库("财务");
 
 export const 低价办法键 = "enterprise.finance_low_price";
 /** 低于建议成交价能不能继续。事务里调要把 tx 传进来：事务占着库的唯一连接，走全局读设置会等自己 */

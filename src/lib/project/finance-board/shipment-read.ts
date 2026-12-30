@@ -4,7 +4,7 @@
  *   - 岗位：生产管理、发运。用 select 点名取，金额、欠款、放行结论和原因、合同在查库那一步就不取
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 照限定, 看全部 } from "@/lib/team-scope";
 import { 能看合同 } from "@/lib/project/contracts-db";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -15,6 +15,8 @@ import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 发货停了 } from "./shipment-gate";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 内容版本 } from "./content-version";
+
+const prisma = 包库("财务");
 
 const 岗位列 = {
   id: true, seq: true, content: true, status: true, readyAt: true, requestedAt: true, expectedAt: true, method: true, address: true, receiverName: true, receiverPhone: true,

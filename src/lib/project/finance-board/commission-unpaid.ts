@@ -2,12 +2,14 @@
  * 提成卡那一行「还有 ¥X 没到账」（T-1398，E-1671）：发提成的人发放前看得见。只读，不拦发放、不碰提成怎么算。
  * 应收、已收都是财务板块现成的算法（读钱、拆老单、算一份），已收按扣掉退款的净额；老单只算启用后那份。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 财务板块开着 } from "./switch";
 import { 老单吗, 读变更 } from "./stage-receivable";
 import { 读钱 } from "./stage-db";
 import { 总览收吗 } from "./board-sum";
 import { 元, 拆老单, 拆转抵, 算一份 } from "./money";
+
+const prisma = 包库("财务");
 
 /** 段 null = 不带数字：看不到金额，或收的钱和合同不是一种币、分币种减不出来 */
 export type 未到账 = { 段: { 币种: string; 金额: number }[] | null };

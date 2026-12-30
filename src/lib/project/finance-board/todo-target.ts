@@ -1,5 +1,5 @@
 /** 消息点进来带的 ?todo=<类>:<id>（T-1237）：认出类和编号，看这一条还在不在待办里；开票清单分页，顺带算在第几页；不在的说清为什么 */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
@@ -7,6 +7,8 @@ import type { SessionUser } from "@/lib/auth";
 import { 待办类们, type 待办类, type 财务待办数据 } from "./board-todo";
 import { 打得开项目 } from "./visible";
 import { 没价话 } from "./price-db";
+
+const prisma = 包库("财务");
 
 export function 认待办目标(数据: 财务待办数据 | null, todo: string | undefined): { 类: 待办类; id: string; 在: boolean; 页: number } | null {
   const [类, id] = (todo ?? "").split(":");

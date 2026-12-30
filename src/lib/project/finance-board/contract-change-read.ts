@@ -1,7 +1,7 @@
 /**
  * 项目页「合同变更」卡的读（T-1056）。服务端专用：看不了合同的人回 null，金额在这里排好字再下发。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 金额 } from "@/lib/currency";
@@ -19,6 +19,8 @@ import { 看全部 } from "@/lib/team-scope";
 import { 能看改价全部 } from "./price-read";
 import { 能看建议价 } from "./price-rules";
 import type { 变更状态 } from "./states";
+
+const prisma = 包库("财务");
 
 export type 变更条 = {
   id: string; kind: string; status: 变更状态; 合同名: string; 旧?: string; 新?: string; 差: string; 原因: string;

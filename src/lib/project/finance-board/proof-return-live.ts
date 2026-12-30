@@ -3,13 +3,15 @@
  * 补传、确认、删回款、进公海、转给别人后自动退出；退回消息只发给上传人，所以同一笔我传的退过几张时，只有最后被别人退的那条算；别人传的、自己退自己的不拿来比。
  * 只读。「退回没补」和催补用同一份判断（proof-returned.ts）。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能填结算 } from "@/lib/enterprise/permissions";
 import { 凭证开着 } from "../proof-switch";
 import { 退回过的回款 } from "./proof-returned";
+
+const prisma = 包库("财务");
 
 /** 附件编号 → "要办" 或了结的话；「财务确认」关着判不了，回空的（照原来只看） */
 export async function 退回凭证现况(me: { id: string; role: string }, 附件ids: readonly string[]): Promise<Map<string, string>> {

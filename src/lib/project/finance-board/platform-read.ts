@@ -1,5 +1,5 @@
 /** 项目页、结算卡用的平台单只读取数（T-1056，从 platform-db 拆出）。服务端专用 */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
@@ -10,6 +10,8 @@ import { 财务板块开着 } from "./switch";
 import { 分, 元, 应收of } from "./money";
 import type { 结算预填 } from "../settle-view";
 import { 找项目, 是本单负责人 } from "./platform-db";
+
+const prisma = 包库("财务");
 
 export type 平台页 = {
   平台单: boolean;

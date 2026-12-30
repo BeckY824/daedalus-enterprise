@@ -2,7 +2,7 @@
  * 财务待办「老订单提成待定」（T-1488，E-1692）：已交付结清、还没选线下 / 系统算的老订单，财务逐个或勾多个一起选。
  * 看得到 = 能判待判定（财务名单和系统管理员）且打得开这个项目。选的时候逐个走 判待判定提成，这里不另写判定。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
@@ -16,6 +16,8 @@ import { 取项目合同金额 } from "../contracts";
 import { 打得开项目 } from "./visible";
 import type { 待办行 } from "./board-todo";
 import { 分段查 } from "@/lib/sql-chunk";
+
+const prisma = 包库("财务");
 
 type 判的人 = 谁 & Parameters<typeof 能判待判定>[0];
 

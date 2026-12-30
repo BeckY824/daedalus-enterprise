@@ -1,7 +1,7 @@
 /**
  * 付款阶段的多收处理和读取（从 stage-db.ts 分出来）：多收转抵还是退、退款单盖不盖得住、给界面和发货放行读的 付款情况。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import type { Prisma } from "@/generated/prisma";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -15,6 +15,8 @@ import { 按身份写, 看不到项目话, 公海话 } from "./write";
 import { 手续费抵 } from "./bank-fee";
 import { 分, 元, 冲抵, 款齐of, 整单款齐of, 算一份, 原到账编号, 一份多收, 摊到上限, type 到账, type 退款 } from "./money";
 import { 阶段话, 项目列, 读钱, 老单吗, 重算冲抵, 段查, 换段, 段归, 底of, 组键, 调过的组, 分组, 欠着, 结算段, 能改, 换退款, type 钱, type 阶段操作人 } from "./stage-db";
+
+const prisma = 包库("财务");
 
 type 错 = { ok: false; error: string };
 const 拒 = (error: string): 错 => ({ ok: false, error });

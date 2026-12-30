@@ -2,7 +2,7 @@
  * 财务提醒的铃铛合并行进不进「要处理」（T-1467）：当天并进这一行的「过了预计发货日还没发」里，
  * 有此刻停在待放行、预计发货日没改过、本人是能放行的财务的单，才算要办；其余提醒和其余收件人只是告知。按单子现在的状态判，放行、改期后自动退出。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -11,6 +11,8 @@ import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 到期记号键前缀 } from "@/lib/enterprise/notify";
 import { 能看的财务 } from "./finance-send";
 import { 在走的项目 } from "./still-going";
+
+const prisma = 包库("财务");
 
 /** 铃铛合并行的键（due-remind.ts 财务合并键前缀 + 北京日）；finance-required-db.ts 的 fin-remind:项目:… 不算 */
 export const 财务合并行式 = /^fin-remind:(\d{4}-\d{2}-\d{2})$/;

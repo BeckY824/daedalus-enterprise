@@ -5,7 +5,7 @@
  */
 import { 起算叫法 } from "./ship-due";
 import type { SessionUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { beijingDay } from "@/lib/business-clock";
@@ -24,6 +24,8 @@ import { 阶段话 } from "./stage-words";
 import { 算批次 } from "./platform-db";
 import { 手续费抵 } from "./bank-fee";
 import { 分, 元, 应收of, 算一份, 合计们, 拆老单, 拆转抵, 冲抵, 平台合计, type 到账, type 退款, type 币额, type 一份结果, type 阶段 } from "./money";
+
+const prisma = 包库("财务");
 
 export type 额 = { 币种: string; 金额: number };
 export type 三数 = { 应收: number; 已收: number; 余额: number };

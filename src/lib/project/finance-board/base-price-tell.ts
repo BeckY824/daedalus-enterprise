@@ -1,6 +1,6 @@
 /** 算提成的底价低于参考底价：告诉财务，不拦（T-1434）。事务提交后调，从不抛。两个价都不写进通知；不看「已附同意」（那是给成交价用的） */
 import { AsyncLocalStorage } from "node:async_hooks";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { notify } from "@/lib/enterprise/notify";
@@ -9,6 +9,8 @@ import { 财务板块开着 } from "./switch";
 import { 财务收件 } from "./finance-send";
 import { 财务名单们 } from "../finance-required-db";
 import { 单笔, 折算, 汇率表 } from "./price-db";
+
+const prisma = 包库("财务");
 
 const 静默 = new AsyncLocalStorage<true>();
 /** 导入、批量补底价走这里：里面的写照做，不发这条提醒（免得一次刷一屏） */

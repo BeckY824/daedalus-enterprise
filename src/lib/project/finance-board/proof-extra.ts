@@ -5,7 +5,7 @@
 import { 到卡, 金额总览落点 } from "@/lib/project/proof-card";
 import { 到账待办 } from "./todo-notice";
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { notify } from "@/lib/enterprise/notify";
@@ -14,6 +14,8 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 财务板块开着 } from "./switch";
 import { 发项目通知 } from "./owner-notify";
 import { 告诉收到过的人 } from "./told-correction";
+
+const prisma = 包库("财务");
 
 const 字 = (v: unknown, 长: number): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, 长) : null);
 const 跨单 = <T,>(fn: () => Promise<T>) => 看已删(() => 看全部(fn));

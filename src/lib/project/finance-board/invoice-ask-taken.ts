@@ -2,7 +2,7 @@
  * 接手客户后，之前被退回、还没重提的开票申请告诉接手人（T-1555）：退回那条只发给了原来的人，接手人不知道要重提。
  * 按接手人现在名下的项目认，每个项目只看最近一张；不写金额。从不抛，接手照样算成。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 无负责人占位邮箱 } from "@/lib/pool";
@@ -14,6 +14,8 @@ import { 到卡, 开票申请落点 } from "@/lib/project/proof-card";
 import { 财务板块开着 } from "./switch";
 import { 还等重提的 } from "./invoice-ask-again";
 import { 告诉接手人要传签好件, 收回接手签好件 } from "./change-sign-taken";
+
+const prisma = 包库("财务");
 
 export const 接手退回开票键头 = "invoice-ask-taken:";
 const 最多列 = 5;

@@ -4,7 +4,7 @@
  * 页面看到的订单数（版）跟库里对不上就拒，别人改过的不盖。
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 是币种, 金额 } from "@/lib/currency";
@@ -30,6 +30,8 @@ import { 分, 元, 填了合同金额 } from "./money";
 import { 写订单金额, 没确认, 已核取消话 } from "./order-write";
 import { 发项目通知 } from "./owner-notify";
 import { 到卡, 合同补充落点 } from "../proof-card";
+
+const prisma = 包库("财务");
 
 export type 合同补充卡数据 = {
   /** 页面看到的订单数，动订单确认时原样带回 */

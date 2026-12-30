@@ -2,7 +2,7 @@
  * 财务页「待办」右侧对照面板的读法（T-1077）：到账 / 退款 / 合同三类，一次读一条。只读，钱一律走现成读法和 money.ts。
  * 关着回 null；非财务 / 系统管理员拒；办过的回「已经处理」。附件只给编号和名字，取文件仍走 /api/attachments/[id] 的权限。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -35,6 +35,8 @@ import { 待填底价们 } from "./price-ask";
 import { 读建议价, type 建议价页 } from "./price-db";
 import { 打得开项目 } from "./visible";
 import type { 结算格 } from "../settle-view";
+
+const prisma = 包库("财务");
 
 export type 面板类 = "到账" | "退款" | "合同" | "取消" | "退货" | "结算" | "底价";
 /** 注 = 文件名后面那一小句：传的日期 / 第几版 */

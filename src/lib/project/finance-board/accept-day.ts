@@ -14,7 +14,7 @@
  * | 别的附件改成验收                   | 它比原依据都早：晚于它的挪；对不上凭据的也挪 | 它比原依据都早：晚于它的挪；没记过的记上 |
  * | 人改验收日期                       | 挪                                           | 挪                                       |
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
 import { beijingDay } from "@/lib/business-clock";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -23,6 +23,8 @@ import { 只看换话 } from "@/lib/enterprise/permissions";
 import { 能管项目 } from "../db";
 import { 财务板块开着 } from "./switch";
 import { 记阶段事件在, 撤验收事件在, 重算验收事件在, 清验收事件在 } from "./stage-db";
+
+const prisma = 包库("财务");
 
 type 读口 = Pick<Prisma.TransactionClient, "project" | "attachment" | "entPaymentStage">;
 

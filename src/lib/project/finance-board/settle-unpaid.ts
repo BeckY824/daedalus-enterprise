@@ -1,5 +1,5 @@
 /** 结算确认后回款确认被撤销（T-1572 乙）：只提醒财务和负责人，结算和提成不动 */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -11,6 +11,8 @@ import { 财务收件 } from "./finance-send";
 import { 财务收件人们 } from "./recipients";
 import { 打得开的 } from "./visible";
 import { 发项目通知 } from "./owner-notify";
+
+const prisma = 包库("财务");
 
 /** 事务外调：撤销已经成了，这里出错只记日志 */
 export async function 提醒结算后撤了回款(操作人: string, projectId: string, paymentId: string, 原确认: Date) {

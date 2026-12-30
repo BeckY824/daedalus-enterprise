@@ -2,7 +2,7 @@
  * 项目页「付款阶段」卡的读法（T-1056 界面-04）。看不看得到、能点什么都在这里按 付款情况 和业务角色判；算钱不在这里。
  */
 import type { SessionUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
@@ -19,6 +19,8 @@ import { 分, 元 } from "./money";
 import { 读退款卡 } from "./refund-card";
 import { 读合同付足, type 付足 } from "./contract-paid";
 import { 合同格币种 } from "@/lib/project/order-amount";
+
+const prisma = 包库("财务");
 
 export type 付款阶段卡数据 = NonNullable<Awaited<ReturnType<typeof 读付款阶段卡>>>;
 

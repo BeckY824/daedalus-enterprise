@@ -2,12 +2,14 @@
  * T-1414：「已备货」手上点不了时，下拉里那一项灰着，旁边一句话写现在该谁办什么。点不点得了只问 备货点不了（和服务端拦的是同一处）。
  * 那句话按在走的发货单走到哪步说（同 states.ts 发货表 谁能从哪一步点），对谁都是同一句
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 已备货的备货状态, type 状态下拉行 } from "../proj-fields";
 import { 备货点不了 } from "./shipment-gate";
 import { 老单吗 } from "./stage-receivable";
 import { 原状态, type 发货原状态 } from "./states";
+
+const prisma = 包库("财务");
 
 const 等生产点话 = "等生产管理点「货已备好」";
 const 先需要发货话 = "要负责人先点「需要发货」";

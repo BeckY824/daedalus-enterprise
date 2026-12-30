@@ -3,12 +3,14 @@
  * 认的是收到过原来那条的人（负责人停用由上级代收的也在内）；自己撤的、停用的、已经打不开这个项目的不发。从不抛
  */
 import { 分段查 } from "@/lib/sql-chunk";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { notify, type 通知 } from "@/lib/enterprise/notify";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import { 财务板块开着 } from "./switch";
 import { 打得开的 } from "./visible";
+
+const prisma = 包库("财务");
 
 export async function 告诉收到过的人(原键: string, projectId: string, byId: string, n: 通知): Promise<void> {
   if (!财务板块开着()) return;

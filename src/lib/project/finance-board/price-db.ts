@@ -3,7 +3,7 @@
  * 价只从这里出：别的列表、导出、搜索、首页 AI 都不读这两张表；操作日志里不写数。
  */
 import type { Prisma, PrismaClient } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库带原始 } from "@/lib/pack-db";
 import { 读低价办法 } from "./settings";
 import { 看全部, 凭证写 } from "@/lib/team-scope";
 import { 是币种, 默认币种, 金额 } from "@/lib/currency";
@@ -29,6 +29,8 @@ import { 改价记录们 } from "./price-read";
 import { 取项目合同金额 } from "../contracts";
 import { 合同格字段, 合同格币种, 订单金额列, type 项目合同格 } from "@/lib/project/order-amount";
 import { 能看建议价, 能填参考底价, 没设财务, 没设财务话, 比价, 币种不同话, 不能低于话, type 低价办法, type 比价步 } from "./price-rules";
+
+const prisma = 包库带原始("财务");
 
 export const 不能看建议价话 = "只有项目负责人、财务和系统管理员能看参考底价";
 

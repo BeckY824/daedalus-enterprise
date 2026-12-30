@@ -3,7 +3,7 @@
  * 板块关着一律什么都不做。通知里不写金额。
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部, 照限定, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -27,6 +27,8 @@ import { 按财务页分 } from "./invoicing-link";
 import { 是币种, 默认币种 } from "@/lib/currency";
 import { 项目不在公海 } from "../pool-cond";
 import { 发项目通知 } from "./owner-notify";
+
+const prisma = 包库("财务");
 
 const 价格子链 = (id: string) => `/projects/${encodeURIComponent(id)}?card=${建议价落点}#${建议价落点}`;
 

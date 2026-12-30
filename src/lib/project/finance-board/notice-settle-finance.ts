@@ -1,8 +1,10 @@
 /**
  * 消息联动里只有财务用的几个（开票、退款的办结和恢复）。公用的在 lib/enterprise/notice-settle.ts，规矩见那份开头。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 不连累, 标这些已读, 恢复未读 } from "@/lib/enterprise/notice-settle";
+
+const prisma = 包库("财务");
 
 /** 撤销退款确认 / 撤销结算把单恢复成待确认 */
 export const 退款恢复 = (ids: readonly string[]) => 恢复未读(ids.map((x) => `refund-new:${x}`));

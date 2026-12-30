@@ -1,12 +1,14 @@
 /** 项目页顶上一行五点「这单到哪了」的读法（T-1078）。看不看得到在这里判，回 null 就不下发、不画 */
 import type { SessionUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 北京日, 下一天, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 财务板块开着 } from "./switch";
 import { 项目发货单们 } from "./shipment-read";
 import { 打得开项目 } from "./visible";
+
+const prisma = 包库("财务");
 
 export type 发货进度数据 =
   | { 补录: true }

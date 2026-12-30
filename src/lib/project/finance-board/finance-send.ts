@@ -2,13 +2,15 @@
 import { 分段查 } from "@/lib/sql-chunk";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
 import { notify } from "@/lib/enterprise/notify";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 打得开的 } from "./visible";
 import { 财务板块开着 } from "./switch";
+
+const prisma = 包库("财务");
 
 export const 没财务话 = "没有能打开这单的财务，请看一下财务名单", 名单空话 = "财务名单里还没有人，发给财务的提醒没人收";
 

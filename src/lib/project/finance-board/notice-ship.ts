@@ -1,7 +1,7 @@
 /**
  * 财务包的「叫车」「接着办」两类通知（T-1592 甲、T-1617；T-1704 甲三从 enterprise/notice-live-ship.ts 原样搬来），由 notice-judge.ts 调
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 消息现况, 判料, 现况条 } from "@/lib/pack-slots";
@@ -11,6 +11,8 @@ import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 是系统管理员of } from "@/lib/enterprise/org-core";
 import { 已取消项目, 还没发出 } from "./states";
 import { 财务板块开着 } from "./switch";
+
+const prisma = 包库("财务");
 
 export async function 叫车接着办现况(me: { id: string; role: string }, 条们: 判料["条们"]): Promise<Map<string, 消息现况>> {
   const 出 = new Map<string, 消息现况>();

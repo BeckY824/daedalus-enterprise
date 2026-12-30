@@ -7,7 +7,7 @@ import { 分段写 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { createHash } from "node:crypto";
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库带原始 } from "@/lib/pack-db";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 是币种 } from "@/lib/currency";
@@ -36,6 +36,8 @@ import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import { 读点前, 记点前 } from "./shipment-ready-before";
 import { 读发前, 写并记发前 } from "./shipment-ship-before";
 import { 放行后改收件, 撤回发货, 财务撤回放行, 取消发货 } from "./shipment-withdraw";
+
+const prisma = 包库带原始("财务");
 
 export { 发货话, 写项目货, 放行摆数, 放行摆数们 };
 export { 撤回发货, 财务撤回放行, 取消发货 };

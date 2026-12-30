@@ -4,13 +4,15 @@
  */
 import { 是系统管理员, 能编辑项目 } from "@/lib/enterprise/permissions";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { prisma } from "@/lib/prisma";
+import { 包库带原始 } from "@/lib/pack-db";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 单开头, 记日志, 补记签收, type 发货操作人 } from "./shipment-db";
 import { 写退回, 发货话 } from "./shipment-write";
 import { 当场推进 } from "./shipment-push";
 import { 重算发货应收 } from "./stage-db";
 import { 告诉退回, 告诉退回记错 } from "./shipment-notify";
+
+const prisma = 包库带原始("财务");
 
 export async function 客户退回(me: 发货操作人, shipmentId: string, 原因: unknown, 现在: Date = new Date()): Promise<{ ok: true } | { ok: false; error: string }> {
   const 拒 = (error: string) => ({ ok: false as const, error });

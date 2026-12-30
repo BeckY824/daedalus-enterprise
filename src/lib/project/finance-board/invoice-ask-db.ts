@@ -6,7 +6,7 @@
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 到卡, 发票卡落点, 开票申请落点 } from "@/lib/project/proof-card";
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库带原始 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 是币种 } from "@/lib/currency";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -31,6 +31,8 @@ import { 告诉收到过的人 } from "./told-correction";
 import { 外贸项目 } from "../foreign-line";
 import { 丢了 } from "./change-guard";
 import { 丢单留了钱 } from "./change-lost";
+
+const prisma = 包库带原始("财务");
 
 export const 不能改意向话 = "只有项目负责人和财务能改要不要开票";
 export const 只负责人话 = "只有项目负责人能提、撤回开票申请";

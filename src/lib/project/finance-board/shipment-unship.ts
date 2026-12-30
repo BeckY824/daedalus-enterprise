@@ -7,7 +7,7 @@ import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部, 系统写, 财务板块写 } from "@/lib/team-scope";
 import { 岗位开头, 记日志, type 发货操作人 } from "./shipment-db";
 import { 改单, 写项目货, 发货话 } from "./shipment-write";
@@ -18,6 +18,8 @@ import { 发前们, 追原, 货同 } from "./shipment-ship-before";
 import { 重算发货应收在 } from "./ship-due";
 import { 财务板块开着 } from "./switch";
 import type { Prisma } from "@/generated/prisma";
+
+const prisma = 包库("财务");
 
 export const 撤发话 = {
   签收了: "已经签收了，撤不了",

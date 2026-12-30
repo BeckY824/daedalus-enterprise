@@ -5,7 +5,7 @@
 import { 按财务页分 } from "./invoicing-link";
 import { 到卡, 退款卡落点 } from "@/lib/project/proof-card";
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -27,6 +27,8 @@ import { 退款话, type 退款操作人 } from "./refund-db";
 import { 退款办结 } from "@/lib/project/finance-board/notice-settle-finance";
 import { 取消后对一下 } from "./cancel-tell";
 import { 打得开的 } from "./visible";
+
+const prisma = 包库("财务");
 
 type Tx = Prisma.TransactionClient;
 type 结果 = { ok: true; projectId: string } | { ok: false; error: string; 同款?: 同款退款 };

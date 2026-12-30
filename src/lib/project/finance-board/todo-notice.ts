@@ -1,6 +1,6 @@
 /** 到账、结算、取消三类财务待办的消息（T-1237）：只发站内；收件 = 能办财务 + 看得到这单，动手的人自己不收。办没办由 notice-live 现读 */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织, 读组织于 } from "@/lib/enterprise/org";
 import type { 组织 } from "@/lib/enterprise/org-core";
@@ -14,6 +14,8 @@ import { 财务板块开着 } from "./switch";
 import { 财务收件, 财务收件于 } from "./finance-send";
 import { 是待核取消 } from "./cancel-pending";
 import { 平台待核取消们, 平台单卡链, 平台退货对一下 } from "./platform-todo";
+
+const prisma = 包库("财务");
 
 const 能办的 = (org: 组织 | null, 除: string | null) => 指定人们("财务", org).filter((id) => id !== 除 && 能办("财务", { id, role: "" }, org));
 const 链 = (类: string, id: string) => `/invoicing?tab=${encodeURIComponent("待办")}&todo=${encodeURIComponent(`${类}:${id}`)}`;
