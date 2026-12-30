@@ -232,13 +232,12 @@ export function 规则猜列(e: 实体, 表头: readonly string[]): 列映射 {
   }
   const 用掉 = new Set<string>();
   const 列: 列映射 = {};
-  const 有原阶段 = 表头.some((h) => ["商机阶段", "销售阶段", "阶段"].includes(规整表头(h)));
-  const 后认阶段 = ["当前进程", "项目节点", "当前节点", "项目阶段"];
+  const 让位的 = 表头.some((h) => ["商机阶段", "销售阶段", "阶段"].includes(规整表头(h))) ? ["当前进程", "项目节点", "当前节点", "项目阶段"] : [];
   // 我们自己导出的客户表（带「系统 ID」一列，11-17 客户抬头 PR-1）：「客户编号」是系统发的号（NO.00012），不用——不当原系统 ID、也不进备注
   const 自家导出 = e === "customer" && 表头.some((h) => 规整表头(h) === 规整表头("系统ID"));
   for (const h of 表头) {
     if (自家导出 && 规整表头(h) === 规整表头("客户编号")) { 列[h] = ""; continue; } if (自家导出 && !用掉.has("name") && 是自家名字列(h, 表头)) { 用掉.add("name"); 列[h] = "name"; continue; }
-    const hit = 有原阶段 && 后认阶段.includes(规整表头(h)) ? undefined : 索引.get(规整表头(h));
+    const hit = 让位的.includes(规整表头(h)) ? undefined : 索引.get(规整表头(h));
     if (hit && !用掉.has(hit)) {
       用掉.add(hit);
       列[h] = hit;
