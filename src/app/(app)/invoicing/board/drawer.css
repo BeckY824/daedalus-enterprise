@@ -43,6 +43,7 @@
 .ftd-dr-table :is(th, td) + :is(th, td) { padding-left: 12px; }
 .ftd-dr-table :is(th, td):first-child { text-align: left; overflow-wrap: anywhere; }
 .ftd-dr-key { font-weight: var(--fw-strong); }
+.ftd-dr-fee { font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; }
 .ftd-dr p.ftd-dr-over { margin-top: 8px; font-size: var(--fs-note); color: var(--warning-text); }
 .ftd-dr-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom)); }
 .ftd-dr-say { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; overflow-wrap: anywhere; }

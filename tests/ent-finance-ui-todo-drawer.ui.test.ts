@@ -123,6 +123,19 @@ it("失败停在原条，原因摆在按钮旁；390 宽上下排、按钮固定
   await page.close();
 });
 
+it("付款阶段表：有手续费在已收下面另写一行，没有的不写；390 宽不横滚（T-1653）", async () => {
+  const { page, errors } = await open(390, [行("甲", 5000)]);
+  await 改详(page, { 甲: { 段: [{ 段: "首款", 币种: "CNY", 应收: 100000, 已收: 98000, 还差: 0, 手续费: 2000 }, { 段: "尾款", 币种: "CNY", 应收: 5000, 已收: 0, 还差: 5000 }] } });
+  await 点行(page, "甲");
+  const 格 = (i: number) => 面板(page).locator(".ftd-dr-table tbody tr").nth(i).locator("td").nth(2);
+  await 格(0).waitFor();
+  expect(await 格(0).innerText()).toMatch(/^98,000\s+银行手续费 2,000$/);
+  expect(await 格(1).innerText()).toBe("0");
+  expect(await 面板(page).locator(".ftd-dr-table").evaluate((t) => t.getBoundingClientRect().right)).toBeLessThanOrEqual(390);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
 it("取消被别人先办掉：面板重读，说已处理过、收掉确认钮", async () => {
   const { page, errors } = await open(1280, []);
   await 重画(page, { ...数据([]), 取消: [行("甲", 5000)] });
