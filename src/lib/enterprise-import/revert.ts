@@ -41,6 +41,7 @@ import { 卡点脱离沟通 } from "../project/blocker";
 import { 带客户编号 } from "@/lib/customer-no";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 公海名打码 } from "../enterprise/phone-mask";
+import { 项目在公海 } from "../project/pool-cond";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 补待补的, 导入沟通挂潜客培育, 待收沟通补建, 收回沟通补建, 改记挂到, 客户在公海 } from "./nurture-rows";
 import { 培育留下话, 培育低价留下话, 沟通培育留下话, 沟通培育低价留下话, 沟通恢复客户在公海话, 带走对不上话, 沟通没对上项目话 } from "./left-text";
@@ -293,7 +294,7 @@ async function 名称(tx: Tx, e: 实体, id: string, written: 值表): Promise<s
     if (c) return 公海名打码(名 || 客户显名(c), !!c.pool); // 全称选填（11-19）：没全称报简称 → 客户编号，不报 cuid
   }
   // 联系人、项目、跟进的名字里也可能带着客户的号：客户或项目在公海就打码；没姓名的联系人报是哪位客户的
-  const 池 = 名 && (!现 || (v.customerId && (await tx.customerPool.count({ where: { customerId: String(v.customerId) } }))) || (await tx.project.count({ where: { id: String(v.projectId ?? id), pooledAt: { not: null } } })));
+  const 池 = 名 && (!现 || (v.customerId && (await tx.customerPool.count({ where: { customerId: String(v.customerId) } }))) || (await tx.project.count({ where: { id: String(v.projectId ?? id), ...项目在公海 } })));
   return 名 ? 公海名打码(名, !!池) : e === "contact" && v.customerId ? `${await 名称(tx, "customer", String(v.customerId), {})}的联系人` : id;
 }
 
