@@ -10,7 +10,6 @@ import { 我能用的分配方式 } from "@/lib/enterprise/dict";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 同事的客户, 教练可建项目 } from "@/lib/team-scope";
-import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 只看的人, 能给客户建项目 } from "@/lib/enterprise/permissions";
 import { 要待确认 } from "@/lib/enterprise/share-confirm";
@@ -42,7 +41,7 @@ export async function 查能一键建培育(customerId: string): Promise<能一�
   const 不能: 能一键 = { 能: false };
   const me = await requireUser();
   try {
-    if (!有规矩("线索分配") || (await getBusiness()).projectMode !== true || typeof customerId !== "string" || !customerId) return 不能;
+    if ((await getBusiness()).projectMode !== true || typeof customerId !== "string" || !customerId) return 不能;
     if (await 正在切换视图()) return 不能;
     if (!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } }))) return 不能;
     const org = await 权限组织();

@@ -2,7 +2,6 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "../team-scope";
-import { 有规矩 } from "@/lib/house-rules";
 import { notify } from "../enterprise/notify";
 import { getSetting, setSetting, 设置原值们 } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
@@ -90,7 +89,6 @@ export async function 各人历史待补数(ownerIds?: readonly string[], db: �
  * 重跑安全；发过之后他又补完或新增，不会再发（要再发一轮把版本号 +1）。停用的账号不发。返回新发了几条
  */
 export async function 发历史待补通知(db: 库 = prisma): Promise<number> {
-  if (!有规矩("导入")) return 0;
   const 数 = await 各人历史待补数(undefined, db);
   const 人们 = await prisma.user.findMany({ where: { id: { in: Object.keys(数) }, active: true }, select: { id: true } });
   let 发 = 0;
@@ -274,7 +272,7 @@ export function 回填开关开着(): boolean {
 export function 导入标记回填一次(): Promise<number> {
   if (!回填开关开着()) return Promise.resolve(0);
   g.__entImportMarkFill ??= (async () => {
-    if (!有规矩("导入") || (await getSetting<string>(回填记号key))) return 0;
+    if (await getSetting<string>(回填记号key)) return 0;
     // 先日志、后写行：先空跑算出名单、写日志并读回确认，再按这份名单写行（日志名单 = 实际写入；空跑之后才多出来的导入不在名单里，只写 importedAt）。
     // 日志没真写进去（recordAudit 吞错）→ 整段抛出、行没动、记号没写、下次启动重试。重启时已有日志就按日志里的名单补写剩下的行（不重新计算）
     let 名单: { 历史待补: string[]; 待认领: string[] };
@@ -415,7 +413,7 @@ const g2 = globalThis as unknown as { __entImportMarkFill2?: Promise<number> };
 export function 导入标记回填二一次(): Promise<number> {
   if (!回填开关开着()) return Promise.resolve(0);
   g2.__entImportMarkFill2 ??= (async () => {
-    if (!有规矩("导入") || (await getSetting<string>(回填二记号key))) return 0;
+    if (await getSetting<string>(回填二记号key)) return 0;
     if (!(await getSetting<string>(回填记号key))) return 0; // 第一次回填没做完（importedAt 还没标）：这次不做、不写记号，下次启动再来
     // 先日志、后写行、最后写记号：先空跑算出两支各多少 + 名单、写日志并读回确认（没写进去就抛出，行和记号都不动），再按这份名单写行。
     // 重启时已有日志就按日志名单补写，不重算
@@ -512,7 +510,7 @@ async function 该带小标的(db: Pick<Prisma.TransactionClient, "project" | "p
  * 只企业版；不是导入的、不是线索阶段、放回的人记过有效沟通的不标
  */
 export async function 标导入未沟通放回(tx: Prisma.TransactionClient, 项目ids: readonly string[], 放回时刻: Date): Promise<string[]> {
-  if (!有规矩("导入") || !项目ids.length) return [];
+  if (!项目ids.length) return [];
   const 候选: { id: string; customerId: string; pooledAt: Date }[] = [];
   for (const 组 of 分块(项目ids)) {
     const 线索 = await 看全部(() => tx.project.findMany({ where: { id: { in: 组 }, phase: "线索" }, select: { id: true, customerId: true, importedAt: true } }));

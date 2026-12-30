@@ -7,7 +7,6 @@
  * 待分配占位（占位人自己点会被拦「待分配不能动」，管理员 / 能分配的人点才直接结束）、项目合并、复核 / 终判判死、数据脚本（都不走 actions 这两个入口）；销售 / 系统 / 导入 / 总管理建的项目 = 照旧。线索推进及以后照旧（不在潜客培育 / 线索验证）。
  */
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
-import { 有规矩 } from "@/lib/house-rules";
 import { 在潜客培育, 在验证, 读当前, 可判无效, 能拍板, 创建人是销售, 销售初判, 无效交给, type 谁, type 结果 } from "./lead-verify";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 收手写 } from "@/lib/enterprise/reason-write";
@@ -17,7 +16,7 @@ export type 送复核结果 = 结果 & { 送复核?: "市场复核" | "总管理
 
 /** 不适用返回 null（调用方走原来的终止 / 改节点）；适用 = 已按判无效送复核（成功带 送复核 = 送给谁；失败把话原样回） */
 export async function 改送市场复核(me: 谁, projectId: unknown, 附: 终止附 | null | undefined, 到结局: string | null | undefined): Promise<送复核结果 | null> {
-  if (!有规矩("线索分配") || 到结局 !== "线索流失") return null;
+  if (到结局 !== "线索流失") return null;
   const { p, v, org, 待, 交给 } = await 读当前(projectId);
   if (!p || p.result || p.pooledAt) return null;
   if (!(在验证(p) || 在潜客培育(p))) return null;

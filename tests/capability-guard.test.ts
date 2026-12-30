@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 const 根 = path.resolve(__dirname, "..");
 
-const 基线 = 1180;
+const 基线 = 1160;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/house-rules.ts"]);
 
 function 源文件(目录: string): string[] {

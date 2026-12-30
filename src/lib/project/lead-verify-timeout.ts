@@ -20,7 +20,6 @@ import { prisma } from "../prisma";
 import { getSetting, invalidateSettingsCache } from "../settings";
 import { 看全部 } from "../team-scope";
 import { 分段查 } from "../sql-chunk";
-import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 初判代判者, 直属上级of } from "@/lib/enterprise/org-core";
 import { 市场复核要读的 } from "@/lib/enterprise/org";
@@ -121,7 +120,6 @@ const 提醒汇总种: 汇总种 = {
 
 export async function 验证时限扫一遍(现在: Date = new Date(), 上限: number = 扫描上限): Promise<验证时限明细> {
   const 明细: 验证时限明细 = { 提醒: 0, 落定: 0, 没落成: 0 };
-  if (!有规矩("线索分配")) return 明细;
   await 刷新公司自定日();
   if (不执行(现在)) { 记夜扫没跑("验证时限"); return 明细; }
   try {
