@@ -14,7 +14,7 @@ import { 项目业务线 } from "@/lib/enterprise/assign-line"; import { 回收�
 import { 项目按必填走, 按必填走, 豁免节点必填, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, 所属联系人缺联系方式, type 必填数据 } from "@/lib/project/required";
 import { 是导入项目 } from "@/lib/project/imported-db";
 import { 负责人候选 } from "@/lib/owners";
-import { 能发起跨线 } from "@/lib/enterprise/cross-line-transfer"; import { 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
+import { 能发起跨线 } from "@/lib/enterprise/cross-line-transfer";
 import { 对象的线, 只留同线 } from "@/lib/enterprise/owner-same-line-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们, 审批人看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view";

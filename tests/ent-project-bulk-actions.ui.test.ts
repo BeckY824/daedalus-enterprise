@@ -147,7 +147,7 @@ it("转让：跨业务线的出确认块，没选完点不了，选完带确认�
     const 确认钮 = page.getByRole("button", { name: "确认转让" });
     expect(await 确认钮.isDisabled()).toBe(true);
     expect(await 读(page, "__看")).toEqual([["u2", { 项目: ["p0", "p1"], 批量: true }]]);
-    await 块.getByRole("button", { name: "全部转后为外贸" }).click();
+    await 块.getByRole("radio", { name: "外贸" }).click();
     await 确认钮.click();
     await expect.poll(() => page.locator("#n").innerText()).toBe("0");
     expect(await 读(page, "__确")).toEqual([{ 种: "项目", id: "p0", 原负责人: "原p0", 原线: "内贸", 新线: "外贸" }]);

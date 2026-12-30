@@ -2546,7 +2546,7 @@ it("T-1752：项目页转让跨业务线出确认块，没选完点不了，选�
     await 块.waitFor();
     const 确认 = 窗.getByRole("button", { name: /确认转让/ });
     expect(await 确认.isDisabled()).toBe(true);
-    await 块.getByRole("button", { name: "全部转后为外贸" }).click();
+    await 块.getByRole("radio", { name: "外贸" }).click();
     await 确认.click();
     await page.waitForFunction(() => ((window as unknown as { __编辑?: unknown[] }).__编辑 ?? []).length > 0);
     const 交 = await page.evaluate(() => ((window as unknown as { __编辑: [string, Record<string, unknown>][] }).__编辑).at(-1)!);
