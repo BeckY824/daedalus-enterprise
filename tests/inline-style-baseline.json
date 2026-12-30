@@ -72,7 +72,6 @@
   "app/(app)/settings/seg/Timeout.tsx": 15,
   "app/(app)/settings/seg/TrashHelpers.tsx": 2,
   "app/(app)/settings/seg/org-shared.tsx": 1,
-  "app/forgot/ForgotForm.tsx": 3,
   "app/login/LoginForm.tsx": 1,
   "components/AddressInput.tsx": 1,
   "components/AiCost.tsx": 1,

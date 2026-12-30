@@ -12,7 +12,7 @@ import { 能用密码登录, 密码登录拒绝话 } from "@/lib/enterprise/pass
 import { 服务端零散口 } from "@/packs/misc-server-steps";
 
 export type LoginResult =
-  | { ok: true; 选工作区?: boolean }
+  | { ok: true }
   | { ok: false; error: string };
 
 /**

@@ -65,7 +65,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       飞书登录={有飞书}
       初始错误={飞书没成}
       可找回密码={能找回密码()}
-      用邮箱={false}
       产品名={企业版门口()?.名 ?? undefined}
       /* 企业版（自部署）：去掉左栏、正中一张卡；配了飞书时只有飞书登录（U-登录-01，11-03） */
       居中={居中卡}
