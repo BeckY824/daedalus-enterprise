@@ -71,6 +71,7 @@ describe("项目页单独转让（T-1777）", () => {
       const 框 = page.getByRole("dialog", { name: "项目转让" });
       await 框.getByRole("combobox", { name: "转给谁" }).click();
       await page.locator(".ant-select-item-option").filter({ hasText: "接手乙" }).click();
+      await 框.getByText(/确认转给 接手乙/).waitFor();
       const 话 = await 框.innerText();
       expect(话).toContain(转让要 ? 要移交话(转让要) : "转了不能撤销");
       if (转让要) expect(话).not.toContain("转了不能撤销");

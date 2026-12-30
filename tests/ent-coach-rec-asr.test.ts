@@ -606,7 +606,7 @@ describe("设置「语音转文字」", () => {
     expect(await 设录音点评开关(我("管理员"), true)).toMatchObject({ ok: false });
     delete process.env.ENT_ASR_FAKE;
     const 没 = await 设录音点评开关(我("老板"), true);
-    expect(没.ok === false && 没.error).toContain("没配腾讯云密钥");
+    expect(没.ok === false && 没.error).toContain("接入信息还没配好");
     process.env.ENT_ASR_FAKE = "1";
     expect(await 设大文件交法(我("老板"), "乱写")).toMatchObject({ ok: false });
     expect(await 设大文件交法(我("老板"), "切段")).toMatchObject({ ok: true, 概况: { 交法: "切段" } });
