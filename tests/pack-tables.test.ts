@@ -58,3 +58,16 @@ describe("包和表的界线", () => {
     expect(全.filter((表, i) => 全.indexOf(表) !== i)).toEqual([]);
   });
 });
+
+/** 整个客户端和强转只降不升（T-1704 辛三）：降了把数改小；剩下的是按可见范围认人的底座函数、飞书写别家表那两处 */
+describe("包里绕过表声明的口子", () => {
+  const 次数 = (式: RegExp) => 源.filter((f) => f.路径.startsWith("packs/")).reduce((n, f) => n + (f.正文.match(式)?.length ?? 0), 0);
+
+  it("整库 / 整库不限范围 的调用不再增加", () => {
+    expect(次数(/整库(?:不限范围)?\(/g)).toBeLessThanOrEqual(6);
+  });
+
+  it("强转成事务客户端不再增加", () => {
+    expect(次数(/\bas Prisma\.TransactionClient\b/g)).toBeLessThanOrEqual(1);
+  });
+});
