@@ -50,7 +50,7 @@ import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
 import { 接收方式of } from "@/lib/enterprise/receive-self";
 import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 客户跨线问题, 改成别线问题 } from "@/lib/enterprise/owner-same-line";
-import { 转客户跨线 } from "@/lib/enterprise/cross-line-transfer";
+import { 转客户跨线, 换人要确认, 请走转让话 } from "@/lib/enterprise/cross-line-transfer";
 import { 写确认线, 线已变, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 会分出去, 换成本人话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
@@ -1893,6 +1893,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
     return { ok: true, updated: 0, unchanged: ids.length, missing: 0 };
   }
   await 钉住老签约();
+  const 撤销org = 严 ? await 权限组织() : null;
   let 结果: { 退了: { id: string; salesOwnerId: string }[] } | { 错: string } | { 移交拦: string };
   const 作废的待裁定: EntTransferObjection[] = [];
   const 转让时刻 = new Map<string, Date>(); // 被撤那次转让的时刻（删记录前读出，收回通知只认不早于它的）
@@ -1913,6 +1914,10 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
       }
       const 组 = new Map<string, string[]>();
       for (const x of 这批) 组.set(x.值, [...(组.get(x.值) ?? []), x.id]);
+      // T-1752：按现在的线重算，撤回去要确认业务线的整批不撤（动手写之前判完）
+      for (const [原, cs] of 组) {
+        if (撤销org && await 换人要确认(tx, 撤销org, 原, cs.map((id) => ({ id, salesOwnerId: 新负责人 })), 带过来?.项目 ?? [])) return { 移交拦: `这次换人跨业务线，撤不了${ids.length > 1 ? "，一条都没改" : ""}；要改回请再转一次（客户页「客户转让」）` };
+      }
       for (const [原, cs] of 组) {
         for (const 段 of 分片(cs)) await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, data: { salesOwnerId: 原 } });
         // 企业版被撤的那条记录删掉、不另记（P-撤销-01），操作日志照记（下面 recordAudit）；
