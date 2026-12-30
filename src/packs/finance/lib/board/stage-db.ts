@@ -4,7 +4,7 @@
  * 系统带出来的写（调平、冲抵、事件）跟在已经判过权限的动作后面：能办财务的人走 按身份写，其余走他自己平时的写权限。
  */
 import { 到卡, 付款阶段落点 } from "@/lib/project/proof-card";
-import { 包库 } from "@/lib/pack-db"; const prisma = 包库("财务");
+import { 包库, type 包库型 } from "@/lib/pack-db"; const prisma = 包库("财务");
 import { 查完再写 } from "@/lib/check-then-write";
 import type { Prisma } from "@/generated/prisma";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -31,7 +31,6 @@ import { 阶段话 } from "@/lib/project/finance-board/stage-words";
 import type { 加回标记 } from "@/lib/pack-slots";
 import { 是发货起算, 起算时刻, 读批次, 到齐的段, 段已收, 重算发货应收在 } from "@/packs/finance/lib/board/ship-due";
 import { 冲抵串 } from "@/packs/finance/lib/board/alloc-seen";
-import type { 包库型 } from "@/lib/pack-db";
 
 export { 阶段话 };
 

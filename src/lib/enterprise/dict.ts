@@ -5,8 +5,7 @@
  *
  * 谁能改同项目模式的两本字典：「后台设置谁能改」的字典一行（挡改设置(me, "字典")）。不是企业版不读不写。
  */
-import type { 只读库 } from "@/lib/pack-db";
-import { cache } from "react";
+import { cache } from "react"; import type { 只读库 } from "@/lib/pack-db";
 import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 系统写 } from "@/lib/team-scope";
