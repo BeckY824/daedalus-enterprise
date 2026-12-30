@@ -63,6 +63,7 @@ import { 再看项目页一列, 项目标签筛选项 } from "./board-actions";
 import { 停用选项 } from "@/lib/enterprise/old-options";
 import { useNarrow } from "@/lib/roster";
 import { useBulkRelease } from "./useBulkRelease";
+import { useBulkTransfer } from "./useBulkTransfer";
 import { useNewProjectFlow } from "./NewProjectFlow";
 import { 项目视图参数 } from "@/lib/enterprise/project-view";
 import { 离开项目视图 } from "@/lib/customers-view-pref";
@@ -916,9 +917,14 @@ export default 看别人时收(function ProjectsView({
 
   const 手机 = useNarrow("(max-width: 767px)");
   const 批量退回钮 = useBulkRelease();
-  /** 列表的批量动作，电脑批量条和手机卡片批量条共用。手机只留原有的，不摆退回（P-界面-79） */
-  const 批量钮 = 可分 && !没开通自动 ? (选中: string[], 清空: () => void, 选中行: 项目行[]) => (
-    <Button size="small" icon={<ThunderboltOutlined />} onClick={() => void 批量自动分(选中, 清空, 选中行)}>自动分配</Button>
+  const 批量转让 = useBulkTransfer(users);
+  /** 列表的批量动作，电脑批量条和手机卡片批量条共用。手机不摆退回（P-界面-79） */
+  const 摆自动分 = 可分 && !没开通自动;
+  const 批量钮 = 摆自动分 || 行.some((r) => r.能批量转) ? (选中: string[], 清空: () => void, 选中行: 项目行[]) => (
+    <>
+      {摆自动分 && <Button size="small" icon={<ThunderboltOutlined />} onClick={() => void 批量自动分(选中, 清空, 选中行)}>自动分配</Button>}
+      {批量转让.钮(选中, 清空, 选中行)}
+    </>
   ) : undefined;
 
   const 电脑批量钮 = 批量钮 || 行.some((r) => r.能退回) ? (选中: string[], 清空: () => void, 选中行: 项目行[]) => (
@@ -1143,6 +1149,7 @@ export default 看别人时收(function ProjectsView({
       {新项目.弹框}
       {/* 批量自动分配的事前后果框（hook 里画的，摆在这里才看得见） */}
       {批量自动分.框}
+      {批量转让.框}
       {可分 && <AssignLeadModal lead={分配中 && { id: 分配中.id, name: 分配中.name, ownerId: 分配中.ownerId, 项目: true, 待分配: 分配中.待分配 }} 关={() => set分配中(null)} 不看配额={项目页分}
         分好了={(名) => { if (分配中) 记果({ [分配中.id]: { ok: true, 接手人: 名 } }); }} />}
     </div>

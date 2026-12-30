@@ -60,6 +60,7 @@ import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-co
 import { 待分配范围 } from "@/lib/enterprise/await-assign-scope";
 import { 待分配筛, type 待分配数 } from "@/lib/enterprise/await-assign-core";
 import { 能看项目, 权限项目选, 带已加入, 创建人只读看, 是销售角色, 能转让项目, 能放回公海, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
+import { 批量转让能用 } from "@/lib/enterprise/paid-assign";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 项目金额遮 } from "./amount-mask";
 import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
@@ -894,6 +895,8 @@ async function 拼项目行(
     ...(企 && p.awaitAssignAt && !p.pooledAt ? { 待分配: true } : {}),
     ...(企 && 下一步组织 && p.ownerId && !p.pooledAt && !p.awaitAssignAt && 是销售角色(下一步组织, p.ownerId) ? { 已分给销售: true as const, ...(能转让项目(me as never, p as never, 下一步组织) ? { 能转让: true as const } : {}) } : {}),
     ...(企 && 下一步组织 && !p.pooledAt && !p.result && !仅创行.has(p.id) && (p.phase === "线索" || p.phase === "商机") && 能放回公海(me as never, p as never, 下一步组织) ? { 能退回: true as const } : {}),
+    // 批量转让（T-1760，付费 T-0813）
+    ...(企 && 下一步组织 && !p.pooledAt && !p.result && !仅创行.has(p.id) && 批量转让能用() && 能转让项目(me as never, p as never, 下一步组织) ? { 能批量转: true as const } : {}),
     // 虚线上级只读（E-1226 二）：和服务端 虚线只读挡 同一判定（有负责人、不在公海、非待分配、虚线上级只读改派），不看负责人是不是销售角色
     ...(企 && 下一步组织 && p.ownerId && !p.pooledAt && !p.awaitAssignAt && 虚线上级只读改派(me as never, p.ownerId, 下一步组织) ? { 虚线只读: 虚线上级只读转让话 } : {}),
     // 老客户重复咨询（重复咨询第一步）：项目名旁一枚小标签
@@ -925,7 +928,7 @@ async function 拼项目行(
  * 首屏一屏看板约 200 张卡片，这几样占卡片 JSON 的三四成。updatedAt 留着（不带 每列 时 看板分列 按它排）
  */
 export function 看板卡片版(r: 项目行): 看板卡片 {
-  const { 回收日: _a, 下一步时间: _b, 下一步墙钟: _w, 能改下一步: _q, 收回次数: _c, expectedDealAt: _d, 已立项天数: _e, 项目来源: _f, level: _g, 项目标签: _k, 备货状态: _l, 物流状态: _m, 物流单号: _n, 验证结果: _h, 验证全文: _i, createdAt: _j, phone: _p, 能退回: _r, ...卡 } = r;
+  const { 回收日: _a, 下一步时间: _b, 下一步墙钟: _w, 能改下一步: _q, 收回次数: _c, expectedDealAt: _d, 已立项天数: _e, 项目来源: _f, level: _g, 项目标签: _k, 备货状态: _l, 物流状态: _m, 物流单号: _n, 验证结果: _h, 验证全文: _i, createdAt: _j, phone: _p, 能退回: _r, 能批量转: _t, ...卡 } = r;
   return 卡;
 }
 

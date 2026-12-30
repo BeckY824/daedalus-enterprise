@@ -1,0 +1,50 @@
+"use client";
+
+import { useState } from "react";
+import { Alert, App, Button, Modal, Select } from "antd";
+import { SwapOutlined } from "@ant-design/icons";
+import { useRouter } from "next/navigation";
+import { 成员选项, type 可选成员 } from "@/lib/utils";
+import { 批量转让项目 } from "./bulk-transfer-actions";
+
+/** 项目列表勾选后的「转让」（T-1760，只转勾的项目）。和单个项目转让一样点确认就生效。勾里一个都转不了就不摆 */
+export function useBulkTransfer(users: 可选成员[]) {
+  const router = useRouter();
+  const { message } = App.useApp();
+  const [开着, set开着] = useState<{ ids: string[]; 清空: () => void } | null>(null);
+  const [给谁, set给谁] = useState<string | null>(null);
+  const [错, set错] = useState("");
+  const [忙, set忙] = useState(false);
+  async function 确认() {
+    if (!开着 || !给谁) return;
+    set忙(true);
+    set错("");
+    const r = await 批量转让项目(开着.ids, 给谁).catch(() => ({ ok: false as const, error: "没转成，请重试" }));
+    set忙(false);
+    if (!r.ok) return set错(r.error);
+    const 没 = r.没成.reduce((n, x) => n + x.个数, 0);
+    const 原因们 = r.没成.map((x) => `${x.个数} 个：${x.原因}`).join("；");
+    // 一个都没动：原因写在框里、框不关
+    if (!r.转了) return set错(原因们);
+    开着.清空();
+    set开着(null);
+    router.refresh();
+    void message.info([`已转让 ${r.转了} 个`, 没 ? `跳过 ${没} 个（${原因们}）` : ""].filter(Boolean).join("；"), 6);
+  }
+  const 框 = (
+    <Modal open={!!开着} title={`把 ${开着?.ids.length ?? 0} 个项目转让给同事`} okText="确认转让" cancelText="取消" destroyOnHidden
+      okButtonProps={{ disabled: !给谁, loading: 忙 }} onCancel={() => set开着(null)} onOk={() => void 确认()}>
+      <p>只转勾的这几个项目，客户和别的项目不动</p>
+      <Select aria-label="转给谁" showSearch optionFilterProp="label" placeholder="选一位接手人" style={{ width: "100%" }} value={给谁} onChange={(v: string) => { set给谁(v); set错(""); }} options={成员选项(users)} />
+      {错 ? <Alert type="error" message={错} style={{ marginTop: 12 }} /> : null}
+    </Modal>
+  );
+  return {
+    框,
+    钮(ids: string[], 清空: () => void, 选中行: { 能批量转?: true }[]) {
+      // 别页勾的看不到能不能转，服务端逐个判
+      const 能转数 = ids.length - 选中行.filter((r) => !r.能批量转).length;
+      return 能转数 ? <Button size="small" icon={<SwapOutlined />} onClick={() => { set给谁(null); set错(""); set开着({ ids, 清空 }); }}>转让</Button> : null;
+    },
+  };
+}

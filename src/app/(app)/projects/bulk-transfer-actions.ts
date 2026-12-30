@@ -1,0 +1,38 @@
+"use server";
+
+/** 项目列表勾选批量转让（T-1760）：只转勾的项目，一个个走单个的 编辑项目（改负责人），权限、跨线、接手人上限、待办、留痕、通知都在那边；点确认就生效 */
+import { requireUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { 在一轮里 } from "@/lib/enterprise/digest-round";
+import { 批量转让写时能用, 没开通批量转让话 } from "@/lib/enterprise/paid-assign";
+import { 编辑项目 } from "./actions";
+
+const 一次最多 = 100;
+
+export type 批量转让结果 =
+  | { ok: true; 转了: number; 没成: { 原因: string; 个数: number }[] }
+  | { ok: false; error: string };
+
+export async function 批量转让项目(ids: string[], 接手人: string): Promise<批量转让结果> {
+  await requireUser();
+  const 们 = [...new Set(ids)];
+  if (!接手人) return { ok: false, error: "请选一位接手人" };
+  if (们.length > 一次最多) return { ok: false, error: `一次最多转让 ${一次最多} 个，请分批操作（这次选了 ${们.length} 个）` };
+  if (们.length > 1 && !(await 批量转让写时能用(prisma))) return { ok: false, error: 没开通批量转让话 }; // 付费（T-0813）；一个的和单个一样，不看
+  return 在一轮里(async () => {
+    const 现 = new Map((await prisma.project.findMany({ where: { id: { in: 们 } }, select: { id: true, ownerId: true, result: true, pooledAt: true } })).map((p) => [p.id, p]));
+    let 转了 = 0;
+    const 没成 = new Map<string, number>();
+    const 记 = (话: string) => 没成.set(话, (没成.get(话) ?? 0) + 1);
+    for (const id of 们) {
+      const p = 现.get(id); // 读不到的交给 编辑项目 说
+      if (p?.result) { 记("项目已结束"); continue; }
+      if (p?.pooledAt) { 记("项目在公海里，要走分配"); continue; }
+      if (p?.ownerId === 接手人) { 记("本来就是接手人负责"); continue; }
+      const r = await 编辑项目(id, { ownerId: 接手人 });
+      if (r.ok) 转了++;
+      else 记("error" in r && r.error ? String(r.error) : "没转成");
+    }
+    return { ok: true as const, 转了, 没成: [...没成].map(([原因, 个数]) => ({ 原因, 个数 })) };
+  });
+}
