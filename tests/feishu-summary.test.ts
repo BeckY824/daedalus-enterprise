@@ -156,10 +156,10 @@ describe("飞书消息页每条分得清（230 第 7 条）", () => {
 });
 
 describe("总结调模型的参数", () => {
-  it("走默认模型时输出上限是 1800", async () => {
+  it("走默认模型时不把输出上限压到默认以下（D-063：思考占额度，压低会截断）", async () => {
     模型调用.mockClear();
     await 出总结("客户：六座多少钱", { 配了: async () => true });
     expect(模型调用).toHaveBeenCalledTimes(1);
-    expect(模型调用.mock.calls[0][1]).toMatchObject({ maxTokens: 1800 });
+    expect(模型调用.mock.calls[0][1]).not.toHaveProperty("maxTokens");
   });
 });
