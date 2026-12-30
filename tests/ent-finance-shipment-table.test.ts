@@ -367,6 +367,19 @@ describe("第四轮审查：发过货的单", () => {
     for (const [i, a] of (["放行", "发货", "签收"] as const).entries()) expect((await 办(a, 过(1000 * (i + 1)))).ok, a).toBe(true);
     await 补回并推走();
   });
+  it("第二张待备货标了「生产中」又取消：负责人只能补成「已备货」（T-1756）", async () => {
+    await 开(true); await 必填开();
+    await 摆("已签收", "需要发货");
+    await 项改({ node: "生产备货" });
+    expect((await 办("需要发货")).ok).toBe(true);
+    expect(await 管改备("生产中")).toMatchObject({ ok: true });
+    expect((await 办("取消", 过(2000))).ok).toBe(true);
+    expect((await 项()).stockStatus).toBe("生产中");
+    const 拒 = await 改备("未生产");
+    expect(拒).toMatchObject({ ok: false });
+    expect(!拒.ok && 拒.error, "待办里没有这一单，不指过去").not.toContain("发货待办");
+    await 补回并推走();
+  });
   for (const 收尾 of ["撤回放行", "取消"] as const) {
     it(`标记 → 第二张签收 → 第三张放行 → 退标记 → ${收尾}第三张：项目不退、物流和单号留着`, async () => {
       await 老单开();

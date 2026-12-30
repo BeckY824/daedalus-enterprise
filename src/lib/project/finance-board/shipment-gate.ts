@@ -131,8 +131,8 @@ export async function 发货堵改(tx: 库, p: 位 & { id: string }, 变了: rea
   if (!财务板块开着()) return null;
   if (变了.includes("stockStatus")) {
     const 原 = (await tx.project.findUnique({ where: { id: p.id }, select: { stockStatus: true } }))?.stockStatus;
-    // 发过货、这一格却空着的（误提又取消清掉了、发货前手改过），谁能改项目谁能填回「已备货」，不然节点永远过不去
-    const 补 = !原 && 新.stockStatus === 已备货的备货状态 && (await 发过货(tx, p.id));
+    // 发过货、这一格不是「已备货」的（误提又取消、发货前手改过、取消的那批留下「生产中」），谁能改项目谁能补成「已备货」：货已发出，备货必然完成
+    const 补 = 原 !== 已备货的备货状态 && 新.stockStatus === 已备货的备货状态 && (await 发过货(tx, p.id));
     if (!补) {
       if (!(人 && 能办("生产", 人.me, 人.org))) return 谁改备货话(人?.org ?? null);
       if (新.stockStatus === 已备货的备货状态) {
