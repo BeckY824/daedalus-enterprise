@@ -3,7 +3,7 @@
  * 板块关着一律什么都不做。通知里不写金额。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, 整库 } from "@/lib/pack-db";
 import { 看全部, 照限定, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -56,8 +56,8 @@ export async function 待填底价们(me: 谁, org: 组织) {
   if (!停着.length) return [];
   const 填了 = new Set((await 分段查(停着.map((p) => p.id), (段) => 看全部(() => prisma.entProjectFinance.findMany({ where: { projectId: { in: 段 }, suggestedPrice: { not: null } }, select: { projectId: true } })))).map((x) => x.projectId));
   const 没填 = 停着.filter((p) => !填了.has(p.id));
-  const 老 = await 方案敲定老单们(没填.map((p) => p.id), prisma);
-  const 情 = await 底价情况们(没填, prisma);
+  const 老 = await 方案敲定老单们(没填.map((p) => p.id), 整库("财务"));
+  const 情 = await 底价情况们(没填, 整库("财务"));
   const 结算价有了 = new Set((await 分段查(没填.filter((p) => 拦过.has(p.id)).map((p) => p.id), (段) => 看全部(() => prisma.entCommission.findMany({ where: { projectId: { in: 段 }, basePrice: { not: null } }, select: { projectId: true } })))).map((x) => x.projectId));
   // 停在尾款结算的只认老项目；没选需求类型的先等负责人选，两处都不列给财务
   const 新 = 没填.filter((p) => { const x = 情.get(p.id)!; if (x.类 === "没选") return false; return 尾款名们.includes(p.node) ? 结清要底价(x) && !结算价有了.has(p.id) : !老.has(p.id) && !免参考底价(x); });
@@ -105,7 +105,7 @@ async function 请填底(me: 谁, projectId: string, 现在: Date, 币种?: unkn
   if (!p || p.ownerId !== me.id || p.pooledAt || (!缺 && p.result) || !(await 打得开项目(me, org, p.id))) return null;
   const f = await 看全部(() => prisma.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { suggestedPrice: true } }));
   if (缺 ? f?.suggestedPrice == null : f?.suggestedPrice != null) return null;
-  if (!缺 && (await 底价情况(p.id, prisma))?.类 === "标品") return null;
+  if (!缺 && (await 底价情况(p.id, 整库("财务")))?.类 === "标品") return null;
   const key = 缺 ? `price-rate:${p.id}:${缺.join(",")}:${北京日(现在)}` : `price-ask:${p.id}:${北京日(现在)}`;
   const 提过 = !!(await 看全部(() => prisma.entNotice.findFirst({ where: { dedupeKey: key }, select: { id: true } })));
   const 收 = (await 打得开的(org, await 财务名单们(prisma, org), p.id)).filter((u) => u.id !== me.id);

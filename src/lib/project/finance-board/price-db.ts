@@ -3,7 +3,7 @@
  * 价只从这里出：别的列表、导出、搜索、首页 AI 都不读这两张表；操作日志里不写数。
  */
 import type { Prisma, PrismaClient } from "@/generated/prisma";
-import { 包库带原始 } from "@/lib/pack-db";
+import { 包库带原始, 整库 } from "@/lib/pack-db";
 import { 读低价办法 } from "./settings";
 import { 看全部, 凭证写 } from "@/lib/team-scope";
 import { 是币种, 默认币种, 金额 } from "@/lib/currency";
@@ -120,11 +120,11 @@ export type 建议价页 =
 
 /** 看得到价 = 给负责人和财务看的，多说一句先选需求类型；看不到价的人不因为这句多出一张卡 */
 export async function 没价话(projectId: string, result: string | null, 看得到价: boolean): Promise<{ 话?: string }> {
-  const 情 = await 底价情况(projectId, prisma);
+  const 情 = await 底价情况(projectId, 整库("财务"));
   if (情?.类 === "标品") return { 话: "标品不用填参考底价" };
   if (情?.历史) return result ? {} : { 话: "老项目，交付结清前由财务补上" };
   // 财务开通前就停在方案敲定的老单不填也能走，另有一句提醒（load.ts 催价），这里不说
-  return 看得到价 && 情?.类 === "没选" && !result && !(await 方案敲定老单(projectId, prisma)) ? { 话: "等负责人选好需求类型；选的是标品就不用填" } : {};
+  return 看得到价 && 情?.类 === "没选" && !result && !(await 方案敲定老单(projectId, 整库("财务"))) ? { 话: "等负责人选好需求类型；选的是标品就不用填" } : {};
 }
 
 /** 卡片用。关着、项目看不到 = null；看不了价的人只拿到「已附同意」一个是否 */

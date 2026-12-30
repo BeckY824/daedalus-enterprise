@@ -2,7 +2,7 @@
  * 财务页「待办」右侧对照面板的读法（T-1077）：到账 / 退款 / 合同三类，一次读一条。只读，钱一律走现成读法和 money.ts。
  * 关着回 null；非财务 / 系统管理员拒；办过的回「已经处理」。附件只给编号和名字，取文件仍走 /api/attachments/[id] 的权限。
  */
-import { 包库 } from "@/lib/pack-db";
+import { 包库, 整库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -192,9 +192,9 @@ export async function 读待办详情(me: SessionUser, 类: 面板类, id: strin
         return { ok: true, ...空, 现: { 金额: f?.orderAmount ?? null, 币种: f?.orderCurrency ?? p.currency }, 原件叫: "", 原件: [], 段: [], 已收 };
       }
       // 币种和上限跟 cancel-db 确认取消时用的是同一套
-      const 原 = await 读应收(prisma, 号), 行 = 原 === "平台单" ? null : 原?.行们;
+      const 原 = await 读应收(整库("财务"), 号), 行 = 原 === "平台单" ? null : 原?.行们;
       const 币 = (行?.length === 1 ? 行[0].币种 : null) || 合同格币种(p);
-      const 额 = await 订单额分(prisma, p, 币);
+      const 额 = await 订单额分(整库("财务"), p, 币);
       const 已收 = ((await 付款情况(me, 号))?.按币 ?? []).map((b) => ({ 币种: b.币种, 数: b.已收 }));
       return { ok: true, ...空, 现: { 金额: 额 == null ? null : 元(额), 币种: 币 }, 原件叫: "", 原件: [], 段: [], 已收 };
     }
@@ -209,7 +209,7 @@ export async function 读待办详情(me: SessionUser, 类: 面板类, id: strin
       if (p.pooledAt) return 在公海;
       const 合同后 = (await 改写合同列([{ id: p.id, contractAmount: p.contractAmount, contractCurrency: p.contractCurrency, currency: p.currency }]))[0];
       const 行 = (await 改写已开票列([套合同合计(p, 合同后)]))[0];
-      const 结算 = await 结算格of(me, await 读组织(), 行, 叫, false, prisma, await 读算法包([p.id]), undefined, undefined, 确认后提成取(me));
+      const 结算 = await 结算格of(me, await 读组织(), 行, 叫, false, 整库("财务"), await 读算法包([p.id]), undefined, undefined, 确认后提成取(me));
       if (!结算) return 办过;
       return { ok: true, ...空, 现: { 金额: 结算.金额, 币种: 结算.币种 }, 原件叫: "", 原件: [], 段: [], 结算, 发票只读: (行 as { 已开币种?: string | null }).已开币种 != null };
     }
@@ -238,7 +238,7 @@ export async function 读待办详情(me: SessionUser, 类: 面板类, id: strin
     const 原 = 合计合同(们, c.project), 后 = c.kind === "作废" || (现额 != null && 现币) ? 合计合同(改后合同们(们, { ...c, newAmount: 现额, newCurrency: 现币 }), c.project) : null;
     const 合计: 合计们 | undefined = c.kind === "补充协议" && 后 ? { 原: 原.分币种, 后: 后.分币种 } : undefined;
     // 审之前就写清改完要跟着办什么（T-1569）；带已收、已开票的数，看不到项目的财务只给一句不带数的
-    const 话 = 后 ? await 连带提示(prisma, c.projectId, 原, 后) : [];
+    const 话 = 后 ? await 连带提示(整库("财务"), c.projectId, 原, 后) : [];
     const 提示 = 话.length && (await 看不到(c.projectId)) ? [看不全提示] : 话;
     return {
       ok: true, ...空, 原因: c.reason, 段: [], 种类: c.kind, 合计, ...(提示.length ? { 提示 } : {}),

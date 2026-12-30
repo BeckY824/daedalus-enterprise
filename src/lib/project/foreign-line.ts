@@ -4,7 +4,7 @@ import { 项目业务线 } from "@/lib/enterprise/assign-line";
 
 export const 外贸不识别话 = "外贸以 PI 为准，请手填";
 
-export async function 外贸项目(db: Pick<Prisma.TransactionClient, "project" | "entMember">, projectId: string): Promise<boolean> {
+export async function 外贸项目(db: { project: Pick<Prisma.TransactionClient["project"], "findUnique">; entMember: Pick<Prisma.TransactionClient["entMember"], "findUnique"> }, projectId: string): Promise<boolean> {
   const p = await db.project.findUnique({ where: { id: projectId }, select: { bizLine: true, ownerId: true } });
   if (!p) return false;
   const 员 = await db.entMember.findUnique({ where: { userId: p.ownerId }, select: { line: true } });

@@ -9,7 +9,7 @@
  * 「签约日期在打开前」三条同时满足才算：建在打开前；按北京日严格早于打开那天（当天签的靠合同、节点记录认）；
  * 打开前就填下的（改动记录查得到第一次写成早日期是在打开后 = 不算；没记录可查按前两条）
  */
-import { 包库 } from "@/lib/pack-db";
+import { 包库, 整库 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
@@ -61,7 +61,7 @@ export async function 方案敲定老单们(projectIds: readonly string[], db: P
   return new Set(项目们.filter((p) => 前沾.has(p.id) || (p.createdAt <= 开 && (本在.has(p.id) || !进过.has(p.id)))).map((p) => p.id));
 }
 
-export async function 取新老单时刻(projectIds: readonly string[], db: 读库 = prisma): Promise<Map<string, 新老单时刻>> {
+export async function 取新老单时刻(projectIds: readonly string[], db: 读库 = 整库("财务")): Promise<Map<string, 新老单时刻>> {
   return (await 取(projectIds, db)).出;
 }
 

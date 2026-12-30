@@ -3,7 +3,7 @@
  * 总开关关着、新单、没加过钱的老单：这里一律回 null，登记回款和以前一样、part 不写。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, 整库 } from "@/lib/pack-db";
 import { 权限组织, type 组织 } from "@/lib/enterprise/org";
 import { 字段权限of, 改不了的话 } from "@/lib/enterprise/field-perm";
 import { 看全部, 凭证写 } from "@/lib/team-scope";
@@ -53,11 +53,11 @@ export async function 读回款归份(me: 谁, projectId: string): Promise<归�
   const org = await 权限组织();
   if (改不了的话(await 字段权限of(me.id), ["商机金额"])) return null;
   const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId } }));
-  if (!p || p.deletedAt || !(await 能记(prisma, me, org, p))) return null;
-  const 选法 = await 归份选法of(prisma, projectId, 老);
+  if (!p || p.deletedAt || !(await 能记(整库("财务"), me, org, p))) return null;
+  const 选法 = await 归份选法of(整库("财务"), projectId, 老);
   if (!选法) return null;
   const 款 = await 看全部(() => prisma.entProjectPayment.findMany({ where: { projectId }, select: { id: true, part: true, confirmedAt: true } }));
-  const 批 = await 进批了(prisma, projectId);
+  const 批 = await 进批了(整库("财务"), projectId);
   return { ...选法, 归: Object.fromEntries(款.map((r) => [r.id, 认归份(r.part) ?? "原来的"])), 可改: 批 ? [] : 款.filter((r) => !回款已确认(r)).map((r) => r.id) };
 }
 

@@ -1,7 +1,7 @@
 /**
  * 项目页「合同变更」卡的读（T-1056）。服务端专用：看不了合同的人回 null，金额在这里排好字再下发。
  */
-import { 包库 } from "@/lib/pack-db";
+import { 包库, 整库 } from "@/lib/pack-db";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 金额 } from "@/lib/currency";
@@ -88,16 +88,16 @@ export async function 读合同变更卡({ me, org, p: 行 }: 卡上下文): Pro
       发起人: 人.get(c.byUserId) ?? "", 发起时间: c.createdAt.getTime(),
       审人: c.reviewedById ? 人.get(c.reviewedById) : undefined, 审备注: c.reviewNote ?? undefined,
       签件们: 件.filter((a) => a.contractChangeId === c.id).map((a) => ({ id: a.id, name: a.name, 版: a.contractVersion, 谁: 人.get(a.userId ?? "") ?? "", 时间: a.createdAt.getTime() })),
-      提示: 在走(status) && !停 ? await 连带提示(prisma, p.id, 现, 合计合同(改后合同们(合同们, c), p)) : [],
+      提示: 在走(status) && !停 ? await 连带提示(整库("财务"), p.id, 现, 合计合同(改后合同们(合同们, c), p)) : [],
       能审,
-      能撤: 开了 && 在走(status) && !p.deletedAt && (me.id === c.byUserId || 是系统管理员(me, org) || (me.id === p.ownerId && (await 发起人不在了(prisma, org, p, c.byUserId)))),
+      能撤: 开了 && 在走(status) && !p.deletedAt && (me.id === c.byUserId || 是系统管理员(me, org) || (me.id === p.ownerId && (await 发起人不在了(整库("财务"), org, p, c.byUserId)))),
       能传: 开了 && status === "已同意" && !停 && p.settleStatus !== "已确认" && 能发起(me, p, org),
       新数: c.newAmount ?? undefined, 新币: c.newCurrency ?? undefined,
     });
   }
   // 生效以后还没办完的照旧写着（T-1569，生效通知点到这张卡）：拿最近生效的那份退回改前算，退了款、重开了票就自己没了；只改交期的 0 元补充协议不算，免得盖掉前一份
   const 末 = 条.some((c) => 在走(c.status)) ? undefined : 变更.filter((c) => c.status === "已生效" && !(c.kind === "补充协议" && c.newAmount === 0)).sort((a, b) => (b.effectiveAt?.getTime() ?? 0) - (a.effectiveAt?.getTime() ?? 0))[0];
-  const 提示 = 末 ? await 生效后提示(prisma, p.id, 合计合同(改前合同们(合同们, 末), p), 现, 末.effectiveAt) : [];
+  const 提示 = 末 ? await 生效后提示(整库("财务"), p.id, 合计合同(改前合同们(合同们, 末), p), 现, 末.effectiveAt) : [];
   const 价 = 能看建议价(me, p, org) && (await 能看改价全部(p.id, me, org))
     ? await 看全部(() => prisma.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { suggestedPrice: true, suggestedCurrency: true } }))
     : null;

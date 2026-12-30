@@ -2,6 +2,7 @@
  * 平台结算批次和到账凭证的附件（T-1056）：传、看、删只给财务和系统管理员，别人拿直链也当没有。
  * 走现成的 /api/attachments（大小、个数同别的附件），这里只判身份。开关关着一律当没有。
  */
+import type { PrismaClient } from "@/generated/prisma";
 import { 包库带原始 } from "@/lib/pack-db";
 import { 删附件 } from "@/lib/attachments";
 import { getCurrentUser } from "@/lib/auth";
@@ -41,7 +42,7 @@ export async function 删到账凭证(附件id: string, 到账id: string): Promi
   return prisma.$transaction(async (tx) => {
     const 账 = await tx.entPlatformReceipt.findUnique({ where: { id: 到账id }, select: { voidedAt: true, confirmedAt: true } });
     if (账?.confirmedAt && !账.voidedAt) return false;
-    await 删附件(tx as typeof prisma, 附件id);
+    await 删附件(tx as PrismaClient, 附件id);
     return true;
   });
 }

@@ -3,7 +3,7 @@
  * 订单金额和退货按单记；开票、优惠、到账只记在批次上，不拆到单，不写项目的回款和发票。算钱全走 money.ts，币种分开列，不折人民币。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库 } from "@/lib/pack-db"; const prisma = 包库("财务");
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -29,8 +29,6 @@ import { 过节点订单低价话, 订单金额带到预计 } from "./platform-a
 import { 名字号打码 } from "@/lib/name-phone";
 import { 有打码样子 } from "@/lib/enterprise/name-restore";
 import { 只财务话, 作废批次话, 作废不能加单话, 进批锁话, 有到账不能作废话, 流水号重复话, 没开话, 批不在话, 到账不在话, 别人先点话, 到账多了话, 已结清话 } from "./platform-words";
-
-const prisma = 包库("财务");
 
 export { 只财务话, 作废批次话, 作废不能加单话, 进批锁话, 有到账不能作废话, 流水号重复话 };
 
