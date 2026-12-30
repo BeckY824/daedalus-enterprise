@@ -361,7 +361,7 @@ describe("未填底价提示按能不能填分两句（11-29；E-560 挪到项�
   it("头部标记：能填的点一下去底价格，不能填的（如组员）只看；提成卡里不再重复一条", async () => {
     const { readFileSync } = await import("node:fs");
     const 头 = readFileSync("src/app/(app)/projects/[id]/ProjectDetail.tsx", "utf8");
-    expect(头).toContain("p.底价提示.能填 ? \"这个订单还没填底价，填上就固定提成，点一下去填\"");
+    expect(头).toContain("p.底价提示.能填 ? `这个订单还${缺价字}，填上就固定提成，点一下去填`");
     expect(头).toContain("由项目负责人填");
     const 卡 = readFileSync("src/packs/finance/ui/projects/id/ProjectCommission.tsx", "utf8");
     expect(卡).not.toContain("未填底价，请补上");

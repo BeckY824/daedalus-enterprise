@@ -26,6 +26,8 @@ vi.mock("next/headers", () => ({
     return { get: () => undefined };
   },
 }));
+const 模型调用 = vi.fn(async (_p: unknown, _o?: unknown) => ({ 总结: "谈了什么：问报价" }));
+vi.mock("@/lib/llm", async (原) => ({ ...(await 原<object>()), chatJSON: (p: unknown, o?: unknown) => 模型调用(p, o) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 const 后续 = vi.fn(async (_u: unknown, _i: unknown): Promise<{ 话?: string }> => ({}));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({
@@ -150,5 +152,14 @@ describe("飞书消息页每条分得清（230 第 7 条）", () => {
     expect(这条.能挑).toBe(true);
     expect(typeof 这条.昵称).toBe("string");
     expect(这条.上次选的).toBe("");
+  });
+});
+
+describe("总结调模型的参数", () => {
+  it("走默认模型时输出上限是 1800", async () => {
+    模型调用.mockClear();
+    await 出总结("客户：六座多少钱", { 配了: async () => true });
+    expect(模型调用).toHaveBeenCalledTimes(1);
+    expect(模型调用.mock.calls[0][1]).toMatchObject({ maxTokens: 1800 });
   });
 });
