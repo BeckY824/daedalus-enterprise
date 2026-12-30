@@ -59,7 +59,9 @@ async function 翻到底(谁: 人, sp: Record<string, string>, 每页 = 100, 只
   expect(行.length, "各页之和 = 总数").toBe(第一页.总数);
   expect(new Set(行.map((r) => r.id)).size, "无重复").toBe(行.length);
   // 1214A p1 有意：行上多带「已分给销售 / 能转让」（新线索页收按钮用，旧实现没有；值对不对在 p1 自己的用例里钉），这里拿掉再逐条比
-  for (const r of 行) { delete r.已分给销售; delete r.能转让; }
+  // T-1760 有意：项目行多带联系电话 phone（旧实现没有；值和打码对不对在 ent-project-list-phone 里钉），同样拿掉再比
+  // T-1760 有意：项目行多带批量勾选的「能退回 / 能批量转」（旧实现没有），同样拿掉再比
+  for (const r of 行) { delete r.已分给销售; delete r.能转让; delete r.phone; delete r.能退回; delete r.能批量转; }
   return { 行, 总数: 第一页.总数 };
 }
 
