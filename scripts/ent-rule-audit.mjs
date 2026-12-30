@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const 根 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/house-rules.ts"]);
+export const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/house-rules.ts"]);
 const 包组 = new Set(["财务", "教练", "看板", "渠道", "飞书"]);
 const 读开关 = /能力\(|新功能开着\(|开着\(|开关|规则\./;
 
@@ -64,9 +64,14 @@ export function 归类(call, sf) {
   return { 类: "甲", 组, 因: "恒为真" };
 }
 
-/** 这份用例会不会让判断为假：显式设假 / 替身回假（默认是真，见 vitest.config.ts） */
+/** 这份用例会不会让判断为假：显式设假 / 替身回假 / 替身回变量而变量被设成非真（默认是真，见 vitest.config.ts） */
 export function 用例为假(字) {
-  return /stubEnv\(\s*["']CRM_ENTERPRISE["']\s*,\s*(["']0?["']|undefined)|delete process\.env\.CRM_ENTERPRISE|env\.CRM_ENTERPRISE\s*=\s*["']0?["']|(企业版|有规矩)\s*:\s*(vi\.fn\()?\([^)]*\)\s*=>\s*false/.test(字) ? "设成假" : null;
+  if (/stubEnv\(\s*["']CRM_ENTERPRISE["']\s*,\s*(?!\s|["']1["'])|delete process\.env\.CRM_ENTERPRISE|env\.CRM_ENTERPRISE\s*=\s*["']0?["']|(企业版|有规矩)\s*:\s*(vi\.fn\()?\([^)]*\)\s*=>\s*false/.test(字)) return "设成假";
+  // 变量替身：() => mocks.企业版，别处 mocks.企业版 = false / 开，或初值 企业版: false
+  for (const [, 名] of 字.matchAll(/(?:企业版|有规矩)\s*:\s*(?:vi\.fn\()?\([^)]*\)\s*=>\s*(?:[\p{L}\p{N}_$]+\.)*([\p{L}_$][\p{L}\p{N}_$]*)/gu)) {
+    if (名 !== "true" && new RegExp(`(?<![\\p{L}\\p{N}_$])${名}\\s*(:\\s*false\\b|=(?![=>])(?!\\s*true\\b))`, "u").test(字)) return "设成假";
+  }
+  return null;
 }
 
 function 列文件(目录, 后缀) {

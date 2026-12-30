@@ -43,6 +43,18 @@ describe("恒真判断化简", () => {
     expect(用例为假(`it("x", () => {})`)).toBeNull();
     expect(process.env.CRM_ENTERPRISE).toBe("1");
   });
+  it("用例替身回变量、变量被设成非真：也认得出来", () => {
+    const 替身 = `vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => mocks.企业版 }));`;
+    expect(用例为假(`${替身}\nmocks.企业版 = false;`)).toBe("设成假");
+    expect(用例为假(`const mocks = vi.hoisted(() => ({ 企业版: false }));\n${替身}`)).toBe("设成假");
+    expect(用例为假(`${替身}\nmocks.企业版 = 开;`)).toBe("设成假");
+    expect(用例为假(`const mocks = vi.hoisted(() => ({ 企业版: true }));\n${替身}\nmocks.企业版 = true;`)).toBeNull();
+    expect(用例为假(`vi.stubEnv("CRM_ENTERPRISE", 开);`)).toBe("设成假");
+  });
+  it("定义文件不化简：里面的 企业版() 就是开关本身", () => {
+    const 字 = `export const 有规矩 = (_组: string) => 企业版();\nif (企业版()) f();\n`;
+    for (const 文件 of ["src/lib/house-rules.ts", "/x/y/src/lib/enterprise/switch.ts"]) expect(化简(文件, 字)).toEqual({ 字, 处: 0 });
+  });
   it("脚本跑两遍，第二遍零改动", () => {
     const 一 = 化简("a.ts", `if (!有规矩("项目")) f();\nconst x = 有规矩("项目") ? a : b;\n`) as { 字: string; 处: number };
     expect(一.处).toBe(2);

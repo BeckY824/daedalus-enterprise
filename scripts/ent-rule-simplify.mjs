@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { 解析, 找调用, 归类 } from "./ent-rule-audit.mjs";
+import { 解析, 找调用, 归类, 定义文件 } from "./ent-rule-audit.mjs";
 
 const 不动的组 = new Set(["权限", "财务"]);
 const 与 = ts.SyntaxKind.AmpersandAmpersandToken;
@@ -63,6 +63,8 @@ function 改法(call, sf) {
 /** 返回 { 字, 处 }：化简后的源码和消掉的处数 */
 export function 化简(文件, 字) {
   let 处 = 0;
+  // 定义文件里的 企业版() 就是开关本身，化掉全站插口失效
+  if ([...定义文件].some((d) => `/${path.resolve(文件).replaceAll("\\", "/")}`.endsWith(`/${d}`))) return { 字, 处 };
   for (;;) {
     const sf = 解析(文件, 字);
     let 改 = null;
