@@ -242,6 +242,6 @@ async function 写(r: 调用记录, 谁: 谁 | undefined): Promise<void> {
 export async function 读正文(res: Response): Promise<string> {
   return res.text().catch((e) => {
     if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e;
-    throw new Error("AI 服务回到一半断开了（网络不稳），再试一次");
+    throw new Error("AI 服务回到一半断了（网络不稳），再试一次");
   });
 }
