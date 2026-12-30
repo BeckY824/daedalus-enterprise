@@ -406,9 +406,9 @@ async function 交接跨线问题待(我: string, toId: string, fromId: string, 
     const ids = await 筛后名下客户ids(fromId, 对象.筛, org);
     return 整批挡((await 批两线问题(ids, prisma, org)) ?? (await 交接跨线问题(toId, { 客户: ids }, prisma, org)), org, 我, fromId, toId, ids, 确认);
   }
-  // 整包全部：只判客户；在推的别线项目留在原负责人名下（和单条交客户、平均一致，说明 N 个，不整批拒，1212A-70i）
+  // 整包全部：旧守卫只判客户；别线的在推项目（含挂在别人客户上的）和单条交项目一样要先选线（T-1752）
   const ids = await 名下客户ids(fromId);
-  return 整批挡((await 批两线问题(ids, prisma, org)) ?? (await 交接跨线问题(toId, { 名下客户: fromId }, prisma, org)), org, 我, fromId, toId, ids, 确认);
+  return 整批挡((await 批两线问题(ids, prisma, org)) ?? (await 交接跨线问题(toId, { 名下客户: fromId }, prisma, org)), org, 我, fromId, toId, ids, 确认, true);
 }
 
 async function 发起冷却问题(me: 谁, fromId: string, toId: string, 对象: 交接对象 | undefined, 现在: Date): Promise<string | null> {
@@ -616,7 +616,7 @@ export async function 发起全部交给(me: 谁, fromId: string, toId: string, 
     const 个数 = { 客户: 分.客户.length, 项目: 分.项目.length, 计划和待办: 分.计划.length + 分.待办.length, 线索: 分.线索.length, 渠道: 分.渠道.length, 主渠道: 分.主渠道.length };
     const 段 = 离职段(个数);
     if (!段) return { ok: true as const, 交接: "", 客户: [], 项目: [], 段: "" };
-    const 核 = await 发起带确认(tx, org, me.id, fromId, toId, 分.客户, { 确认, 带项目 });
+    const 核 = await 发起带确认(tx, org, me.id, fromId, toId, 分.客户, { 确认, 带项目, 全部: true });
     if (核?.拒 != null) return { ok: false as const, error: 核.拒 };
     旧 = await 离职前了结旧转让(tx, 分.客户, me.id);
     const h = await tx.entHandover.create({ data: { kind: "离职", way: "全部", fromUserId: fromId, toUserId: toId, byUserId: me.id, ...(reason ? { reason } : {}), customerIds: JSON.stringify(分.客户), counts: JSON.stringify(个数), ...记确认(核) } });
