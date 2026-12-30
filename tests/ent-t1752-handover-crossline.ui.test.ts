@@ -110,10 +110,12 @@ it.each([[1280, "light"], [1280, "dark"], [390, "light"]] as const)("%i %s：不
     const 底 = document.querySelector(".ant-modal-footer")!.getBoundingClientRect().top;
     const 身 = document.querySelector(".ho-xl-body")!.getBoundingClientRect().bottom;
     const 小 = [...document.querySelectorAll(".ho-xl .csq-chip, .ho-xl .ant-modal-footer .ant-btn")].map((e) => (e as HTMLElement).offsetHeight);
-    return { 横: document.documentElement.scrollWidth - window.innerWidth, 盖: 身 - 底, 最小: Math.min(...小) };
+    const 截 = [...document.querySelectorAll(".ho-xl .csq-chip")].filter((e) => e.scrollWidth > e.clientWidth).length;
+    return { 截, 横: document.documentElement.scrollWidth - window.innerWidth, 盖: 身 - 底, 最小: Math.min(...小) };
   });
   expect(尺.横).toBeLessThanOrEqual(0);
   expect(尺.盖).toBeLessThanOrEqual(1);
+  expect(尺.截).toBe(0);
   if (w === 390) expect(尺.最小).toBeGreaterThanOrEqual(44);
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/T-1752-单条-${w}-${mode}.png` });
   expect(errors).toEqual([]);
