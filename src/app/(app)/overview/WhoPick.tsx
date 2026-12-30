@@ -119,19 +119,20 @@ export default function WhoPick({ 们, 选, 改, disabled, 内联 }: Props) {
               const 勾了 = (选[g.键] as string[]).includes(o.value);
               return (
                 <div
-                  key={o.value} id={`${号}-${i}`} role="option" aria-selected={勾了} title={o.label}
+                  key={o.value} id={`${号}-${i}`} role="option" aria-selected={勾了} tabIndex={-1}
                   className={`fp-opt who-opt${勾了 ? " fp-opt-selected" : ""}${i === 亮 ? " fp-opt-active" : ""}`}
                   onMouseEnter={() => set高(i)} onClick={() => 勾({ 键: g.键, value: o.value })}
+                  onKeyDown={(e) => { if (e.key === " ") { e.preventDefault(); 勾({ 键: g.键, value: o.value }); } }}
                 >
-                  <Checkbox checked={勾了} tabIndex={-1} aria-hidden style={{ pointerEvents: "none" }} />
-                  <span className="fp-opt-label" style={{ flex: 1 }}>{o.label}</span>
+                  <Checkbox checked={勾了} tabIndex={-1} aria-hidden className="who-opt-box" />
+                  <span className="fp-opt-label">{o.label}</span>
                 </div>
               );
             })}
           </div>
         )) : <div className="fp-empty">{没有匹配}</div>}
       </div>
-      <div style={{ textAlign: "right" }}>
+      <div className="who-clear">
         <Button type="link" size="small" disabled={!(选.人.length + 选.队.length + 选.线.length)} onClick={() => 改(没选)}>清空</Button>
       </div>
     </div>
@@ -142,7 +143,7 @@ export default function WhoPick({ 们, 选, 改, disabled, 内联 }: Props) {
     <Select
       ref={框 as never} className="data-shell-who fp-sel" aria-label="看谁的" disabled={disabled}
       classNames={{ popup: { root: "fp-pop who-pop" } }} popupMatchSelectWidth={false} styles={{ popup: { root: { width: 240 } } }}
-      value={短} title={全} labelRender={() => <span title={全}>{短}</span>} options={[]}
+      value={短} title={全} labelRender={() => <span>{短}</span>} options={[]}
       open={开着} popupRender={() => 面板}
       // 关只走 收()：焦点进弹层搜索框时 antd 也会报关，不理
       onOpenChange={(v) => {

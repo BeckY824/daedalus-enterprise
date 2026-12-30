@@ -26,13 +26,17 @@ import { 看板的人 } from "@/lib/project/board-member";
 import { 多位串 } from "@/lib/project/board-pick";
 import { ProjectNowView } from "@/app/(app)/overview/ProjectStatsView";
 import BoardTalks from "@/app/(app)/overview/BoardTalks";
+import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { 公海不能点话, 带人串 } from "@/app/(app)/overview/drill-one";
 
 const 天 = 86_400_000;
-const 前 = (n: number) => new Date(Date.now() - n * 天);
+const 此刻 = 北京时刻(`${北京日期(0)} 12:00`);
+const 前 = (n: number) => new Date(此刻.getTime() - n * 天);
 const 链们 = (el: unknown) => [...renderToStaticMarkup(el as never).replaceAll("&amp;", "&").matchAll(/href="([^"]*)"/g)].map((m) => decodeURIComponent(m[1]));
 
 beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(此刻);
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   for (const id of ["sd_boss", "sd_a", "sd_b"]) await prisma.user.create({ data: { id, name: `测试${id}`, email: `${id}@example.com`, password: "x", role: id === "sd_boss" ? "ADMIN" : "SALES" } });
@@ -49,7 +53,7 @@ beforeAll(async () => {
   }
   invalidateSettingsCache(); 忘掉企业版范围();
 });
-afterAll(async () => { vi.unstubAllEnvs(); await resetDb(); 忘掉企业版范围(); });
+afterAll(async () => { vi.useRealTimers(); vi.unstubAllEnvs(); await resetDb(); 忘掉企业版范围(); });
 
 const 我 = mocks.user;
 const 页 = async (ownerId?: string) => 以谁的身份(我.id, async () => {
