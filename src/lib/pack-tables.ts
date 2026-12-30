@@ -13,8 +13,8 @@ export const 包表 = {
   },
   教练: {
     自己的: ["entCoachTopic", "entCoachReply", "entSkillScore", "entRecordingStar", "entRecordingStarVote", "entScript", "entScriptScene", "entCoachRecording"],
-    只看: ["attachment", "customer", "entBlocker", "followUp", "project", "projectNodeLog", "user", "auditLog"],
-    也写: ["setting"],
+    只看: ["attachment", "customer", "entBlocker", "followUp", "project", "projectNodeLog", "user"],
+    也写: ["setting", "auditLog"],
   },
   看板: {
     自己的: [],
