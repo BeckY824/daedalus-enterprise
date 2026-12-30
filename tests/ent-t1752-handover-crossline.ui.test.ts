@@ -140,7 +140,7 @@ const 页插件: Plugin = { name: "t1752-all", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
   const 记 = "const 记=(名)=>async(...x)=>{(window.__调=window.__调||[]).push([名,...x]);return (window.__回||[]).shift()??{ok:true,message:'好了'}};";
-  stub(/^\.\/actions$/, `${记}export const 交接分线=记('交接分线'),交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定'),交接前留别线=async()=>({话:'2 个别线项目留在原处'});`);
+  stub(/^\.\/actions$/, `${记}export const 交接分线=记('交接分线'),交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定');`);
   stub(/handover-actions$/, "export const 确认交接=async()=>({ok:true}),撤回交接=确认交接,拒收交接=确认交接,改接手人=确认交接;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -184,7 +184,7 @@ it("两条线都有：分线交给和「全部交给」都在；不用确认的�
   const { page, errors } = await 开页(2, false);
   await 选全部(page);
   const 弹 = page.locator(".ant-modal:visible");
-  await 弹.getByText("2 个别线项目留在原处").waitFor();
+  expect(await 弹.innerText()).not.toContain("留在原处");
   expect(await page.getByTestId("cross-line").count()).toBe(0);
   await 弹.getByRole("button", { name: "全部交给" }).click();
   await expect.poll(() => 取(page, "__调")).toEqual([["交接全部", "a", "y"]]); // 不用确认：和原来一样两个参数
@@ -199,7 +199,8 @@ it.each([[1280, "light"], [390, "light"], [1280, "dark"]] as const)("整批 30 �
   await page.getByText("业务线还差 30 处没选").waitFor();
   const 框 = page.locator(".ant-modal.ho-xl");
   await 框.getByText("把「离职甲」名下的全部交给「接手乙」").waitFor();
-  for (const t of ["一起走", "之后", "不动", "2 个别线项目留在原处"]) expect(await 框.getByText(t, { exact: true }).count()).toBe(1);
+  for (const t of ["一起走", "之后", "不动"]) expect(await 框.getByText(t, { exact: true }).count()).toBe(1);
+    expect(await 框.innerText()).not.toContain("留在原处");
   await page.waitForTimeout(400); // 等弹框动画完
   const 尺 = () => page.evaluate(() => {
     const 身 = document.querySelector(".ho-xl-body")!;

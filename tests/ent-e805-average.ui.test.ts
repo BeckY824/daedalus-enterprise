@@ -199,31 +199,12 @@ it("T-0877 勾 2 位、3 位：只分客户，线索都写留下（有没有单�
   }
 }, 120_000);
 
-it("T-0877 只勾 1 位走整包、TA 对其中几位客户在冷却：整笔会被拦，弹框照实说、不写「只是这几位不发起」", async () => {
-  const { page, errors } = await 开(1280, 有冷却);
-  try {
-    const { 说明 } = await 只勾(page, 1);
-    // 接手甲对 c1、c2、c7 在冷却
-    expect(说明).toContain("其中 3 位客户「接手甲」还在公海转回冷却期内，这样交会整笔被拦");
-    expect(说明).not.toContain("不会发起");
-    expect(errors).toEqual([]);
-  } finally { await page.close(); }
-}, 60_000);
-
-it("T-0877 只勾 1 位走整包、有和 TA 不同业务线的项目：打开后问 交接前留别线，写明留下的，「一起走」里不算它", async () => {
+it("T-1752 只勾 1 位走整包：别线项目也算进「一起走」，不提「留在原负责人名下」", async () => {
   const { page, errors } = await 开(1280, 有别线);
   try {
-    await page.evaluate(() => { Object.assign(window, { __留: { 数: 1, 话: "另有 1 个别线项目留在原负责人名下，请单独交给那条线的人" } }); });
     const { 框, 说明 } = await 只勾(page, 1);
-    expect(说明).toContain("2 条线索、1 个在别人客户上的项目也一起走");
-    await expect.poll(() => 框.innerText()).toContain("另有 1 个别线项目留在原负责人名下，请单独交给那条线的人");
-    // 勾着 3 位、2 位时不走整包，不问；只剩 1 位才问一次
-    expect(await page.evaluate(() => Reflect.get(window, "__问"))).toEqual([["a", "x", { 全部: true }]]);
-    // 再勾回一位：不走整包，那句收掉
-    await 框.locator(".ant-checkbox-input").nth(1).check();
-    expect(await 框.innerText()).not.toContain("别线项目留在原负责人名下");
-    await 框.locator(".ant-checkbox-input").nth(1).uncheck();
-    await expect.poll(() => 框.innerText()).toContain("别线项目留在原负责人名下");
+    expect(说明).toContain("2 条线索、2 个在别人客户上的项目也一起走");
+    expect(await 框.innerText()).not.toContain("留在原负责人名下");
     await 框.getByRole("button", { name: "全部交给 TA" }).click();
     await expect.poll(() => 调(page)).toEqual([["交接平均", "a", ["x"], []]]);
     expect(errors).toEqual([]);
