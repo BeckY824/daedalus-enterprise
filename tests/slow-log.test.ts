@@ -1,7 +1,7 @@
 /**
  * 慢查询 / 慢事务 / 事件循环堵塞日志（T-0747，lib/slow-log.ts、lib/loop-delay.ts）。时钟是注入的，不真等。名字都是编的
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const 请求头 = vi.hoisted(() => ({ 现在: null as Headers | null }));
 vi.mock("next/headers", () => ({
@@ -25,6 +25,11 @@ const 原环境 = { ...process.env };
 let 行: string[] = [];
 let 钟 = 0;
 let 每看一次走 = 0;
+// lib/prisma 加载时发的几句 PRAGMA 先按真时钟跑完，免得跨在换钟前后算出个假的慢查询
+beforeAll(async () => {
+  await 查();
+  await new Promise((r) => setTimeout(r, 300));
+});
 beforeEach(() => {
   行 = [];
   // 每个用例另起一段时间，限行的窗口不串
