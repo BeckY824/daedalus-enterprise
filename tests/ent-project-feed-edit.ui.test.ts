@@ -148,7 +148,8 @@ it("改备注：不跳页；⌘↵ 存；只交这一格；存完马上显示新
     // dt.field：存上了值旁边一个 ✓（读屏读「备注已保存」），停一下淡掉
     expect(await 见过对勾(page)).toBe(true);
     expect(await 框.count()).toBe(0);
-    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("改备注");
+    // 焦点在收起动画后才回到笔上，慢机器上要等一下
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label")), { timeout: 5000 }).toBe("改备注");
     expect(await page.evaluate(() => (window as unknown as 窗).__刷新)).toBe(1);
     // refresh 带回新 props：听服务端
     await 详情(page, { remark: "服务端规整后的" });
