@@ -1,0 +1,75 @@
+/** 项目列表勾选批量退回 / 转让的界面两条（T-1760）：超过 10 个再确认一次；做完停在原页、勾选清空。只挂两个钩子，动作打桩 */
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { build, type Plugin } from "esbuild";
+import path from "node:path";
+import { chromium, type Browser } from "playwright";
+
+let browser: Browser, 包: string;
+const 桩: Plugin = { name: "project-bulk", setup(b) {
+  const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷??0)+1},push(u){window.__跳=u},replace(u){window.__跳=u}});");
+  stub(/customers\/pool-actions$/, "export const 退回原因选项=async()=>[];");
+  stub(/ReasonWriteGate$/, "export const useReasonGate=()=>null,手写设定=()=>undefined;");
+  stub(/^\.\/bulk-release-actions$/, "export const 批量项目退回预告=async()=>null,批量放回项目公海=async(ids)=>{(window.__调??=[]).push(['退',ids]);return{ok:true,退了:ids.length,挂审批:0,没成:[]}};");
+  stub(/^\.\/bulk-transfer-actions$/, "export const 批量转让项目=async(ids,to)=>{(window.__调??=[]).push(['转',ids,to]);return{ok:true,转了:ids.length,没成:[]}};");
+  b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
+} };
+
+beforeAll(async () => {
+  包 = (await build({ stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
+    import {DialogHost} from '@/components/dialog-host';
+    import {useBulkRelease} from '@/app/(app)/projects/useBulkRelease';
+    import {useBulkTransfer} from '@/app/(app)/projects/useBulkTransfer';
+    const users=[{id:'u2',name:'小张',email:'a'},{id:'u3',name:'小停',email:'b'}];
+    function 页({n}){const 退=useBulkRelease();const 转=useBulkTransfer(users,{u3:'暂停接收'});
+      const [选,set选]=React.useState(Array.from({length:n},(_,i)=>'p'+i));
+      const 行=选.map(()=>({能退回:true,能批量转:true}));
+      return <div><span id="n">{选.length}</span>{退(选,()=>set选([]),行)}{转.钮(选,()=>set选([]),行)}{转.框}</div>}
+    window.__render=(n)=>createRoot(document.getElementById('root')).render(<App><页 n={n}/><DialogHost/></App>);
+  ` }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [桩], logLevel: "silent" })).outputFiles[0].text;
+  browser = await chromium.launch();
+}, 120_000);
+afterAll(async () => { await browser?.close(); });
+
+async function 开(n: number) {
+  const page = await browser.newPage(); page.setDefaultTimeout(5000);
+  await page.route("http://project-bulk.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://project-bulk.test/projects?page=2"); await page.addScriptTag({ content: 包 });
+  await page.evaluate((k) => (window as unknown as { __render: (k: number) => void }).__render(k), n);
+  await page.locator("#n").waitFor();
+  return page;
+}
+const 读 = (page: import("playwright").Page, k: string) => page.evaluate((k) => Reflect.get(window, k), k);
+
+for (const [n, 再问] of [[10, false], [11, true]] as const) {
+  it(`退回 ${n} 个：${再问 ? "多一条请确认没有多选" : "没有多选提醒"}；做完停在原页、勾选清空`, async () => {
+    const page = await 开(n);
+    try {
+      await page.getByRole("button", { name: /退回公海/ }).click();
+      const 框 = page.getByRole("dialog");
+      await 框.waitFor();
+      expect((await 框.innerText()).includes("请确认没有多选")).toBe(再问);
+      await 框.getByRole("button", { name: "退回公海" }).click();
+      await expect.poll(() => page.locator("#n").innerText()).toBe("0");
+      expect(await 读(page, "__刷")).toBe(1);
+      expect(await 读(page, "__跳")).toBeUndefined();
+      expect(page.url()).toContain("page=2");
+    } finally { await page.close(); }
+  });
+}
+
+it("转让：暂停接收的人置灰；做完停在原页、勾选清空", async () => {
+  const page = await 开(3);
+  try {
+    await page.getByRole("button", { name: /转让/ }).click();
+    await page.getByRole("combobox", { name: "转给谁" }).click();
+    const 灰 = page.locator(".ant-select-item-option-disabled");
+    await expect.poll(() => 灰.innerText()).toContain("小停（暂停接收）");
+    await page.locator(".ant-select-item-option", { hasText: "小张" }).click();
+    await page.getByRole("button", { name: "确认转让" }).click();
+    await expect.poll(() => page.locator("#n").innerText()).toBe("0");
+    expect(await 读(page, "__刷")).toBe(1);
+    expect(await 读(page, "__跳")).toBeUndefined();
+  } finally { await page.close(); }
+});

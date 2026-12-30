@@ -23,6 +23,9 @@ import { 批量放回项目公海 } from "@/app/(app)/projects/bulk-release-acti
 import { 放回公海 } from "@/lib/project/db";
 import { saveBusiness, getBusiness } from "@/lib/business";
 import { 持有数 } from "@/lib/project/db";
+import { 批量转让项目 } from "@/app/(app)/projects/bulk-transfer-actions";
+import { 编辑项目 } from "@/app/(app)/projects/actions";
+import { 能力键前缀 } from "@/lib/capability-store";
 import { 待审批的项目ids, 待我批的放回 } from "@/lib/enterprise/release-cap";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { beijingDay } from "@/lib/business-clock";
@@ -128,5 +131,75 @@ describe("批量退回公海", () => {
     expect(await 以(上级, () => 批量放回项目公海(ids, 原))).toMatchObject({ ok: true, 退了: 2 });
     const 痕 = await raw.auditLog.findMany({ where: { entity: "Project", entityId: { in: ids }, summary: { contains: "代 " } }, select: { entityId: true } });
     expect(痕.map((x) => x.entityId).sort()).toEqual([...ids].sort());
+  });
+});
+
+const 负责人们 = async (ids: string[]) => { const m = new Map((await raw.project.findMany({ where: { id: { in: ids } }, select: { id: true, ownerId: true } })).map((p) => [p.id, p.ownerId])); return ids.map((i) => m.get(i)); };
+const 关付费 = () => raw.setting.create({ data: { key: `${能力键前缀}bulk-transfer`, value: "false" } });
+
+describe("批量转让", () => {
+  it("只转勾的 3 个：客户、别的项目不动", async () => {
+    const [c] = await 多个客户(乙.id, 1);
+    const 勾 = [await 项目(乙.id, c, "转一"), await 项目(乙.id, c, "转二"), await 项目(乙.id, c, "转三")];
+    const 留 = await 项目(乙.id, c, "留");
+    expect(await 以(上级, () => 批量转让项目(勾, 丙.id))).toEqual({ ok: true, 转了: 3, 没成: [] });
+    expect(await 负责人们([...勾, 留])).toEqual([丙.id, 丙.id, 丙.id, 乙.id]);
+    expect(await 负责人(c)).toBe(乙.id);
+  });
+  it("本来就是接手人的、已结束的、在公海的跳过并数清", async () => {
+    const [c] = await 多个客户(乙.id, 1);
+    const 好 = await 项目(乙.id, c, "好");
+    const 本 = await 项目(丙.id, c, "本来就是");
+    const 完 = await 项目(乙.id, c, "结束");
+    const 海 = await 项目(乙.id, c, "公海");
+    await raw.project.update({ where: { id: 完 }, data: { result: "丢单" } });
+    await raw.project.update({ where: { id: 海 }, data: { pooledAt: new Date() } });
+    const r = await 以(上级, () => 批量转让项目([好, 本, 完, 海], 丙.id));
+    expect(r).toEqual({ ok: true, 转了: 1, 没成: [{ 原因: "本来就是接手人负责", 个数: 1 }, { 原因: "项目已结束", 个数: 1 }, { 原因: "项目在公海里，要走分配", 个数: 1 }] });
+    expect(await 负责人们([好, 完, 海])).toEqual([丙.id, 乙.id, 乙.id]);
+  });
+  it("付费开关关着：2 个拒、1 个照常", async () => {
+    const [c] = await 多个客户(乙.id, 1);
+    const ids = [await 项目(乙.id, c, "付一"), await 项目(乙.id, c, "付二")];
+    await 关付费();
+    expect(await 以(上级, () => 批量转让项目(ids, 丙.id))).toMatchObject({ ok: false, error: expect.stringContaining("付费") });
+    expect(await 负责人们(ids)).toEqual([乙.id, 乙.id]);
+    expect(await 以(上级, () => 批量转让项目([ids[0]], 丙.id))).toEqual({ ok: true, 转了: 1, 没成: [] });
+  });
+  it("接手人是别的业务线：和单个转让同一句话", async () => {
+    await raw.entMember.update({ where: { userId: 乙.id }, data: { line: "内贸" } });
+    await raw.entMember.update({ where: { userId: 丙.id }, data: { line: "外贸" } });
+    忘掉企业版范围();
+    const [c] = await 多个客户(乙.id, 1);
+    const id = await 项目(乙.id, c, "跨线");
+    const 单 = await 以(上级, () => 编辑项目(id, { ownerId: 丙.id }));
+    expect(单).toMatchObject({ ok: false, error: expect.stringContaining("业务线") });
+    expect(await 以(上级, () => 批量转让项目([id], 丙.id))).toEqual({ ok: true, 转了: 0, 没成: [{ 原因: (单 as { error: string }).error, 个数: 1 }] });
+  });
+  it("只读、市场直接调：一个都转不动", async () => {
+    const [c] = await 多个客户(乙.id, 1);
+    const ids = [await 项目(乙.id, c, "权一"), await 项目(乙.id, c, "权二")];
+    for (const [邮, 角色] of [["ro@x", "coach"], ["mk@x", "market"]]) {
+      const u = await 造人(邮, 角色, "SALES", 角色);
+      忘掉企业版范围();
+      const r = await 以(u, () => 批量转让项目(ids, 丙.id));
+      expect(r.ok ? r.转了 : 0).toBe(0);
+    }
+    expect(await 负责人们(ids)).toEqual([乙.id, 乙.id]);
+  });
+});
+
+describe("批量退回：联系方式空", () => {
+  it("客户没有任何联系方式的跳过，别的照退", async () => {
+    const [c] = await 多个客户(乙.id, 1);
+    const 空客 = (await raw.customer.create({ data: { name: "无联系方式客户", phone: "", salesOwnerId: 乙.id } })).id;
+    const 好 = await 项目(乙.id, c, "有联系");
+    const 空 = await 项目(乙.id, 空客, "没联系");
+    await 项目(乙.id, c, "留一"); await 项目(乙.id, 空客, "留二");
+    const 原 = await 原因();
+    const r = await 以(乙, () => 批量放回项目公海([好, 空], 原));
+    expect(r).toMatchObject({ ok: true, 退了: 1 });
+    expect(r.ok && r.没成.reduce((n, x) => n + x.个数, 0)).toBe(1);
+    expect((await raw.project.findUnique({ where: { id: 空 }, select: { pooledAt: true } }))!.pooledAt).toBeNull();
   });
 });
