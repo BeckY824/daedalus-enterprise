@@ -79,13 +79,26 @@ export async function 补卡撤销(userId: string, key: string, 撤销: unknown)
 }
 
 /**
- * 删记号照原来一句删；开着留底才另查一次、删成后走单独连接标「撤销」，标不上不影响撤销（撤的东西这时已经提交了）。
- * 改状态卡按「客户 + 哪一格」找，会找到同一格更早确认的卡：只标最近那一张。
+ * 删记号照原来一句删；开着留底才另查、删成后走单独连接标「撤销」，标不上不影响撤销（撤的东西这时已经提交了）。
+ * 改状态卡按「客户 + 哪一格」找，同一格可能有几张卡的记号：开着留底时只删撤的那一张、只标它，别张的记号留着，轮到它撤时还认得出。
+ * 撤的是哪张：凭据里的号 → 确认那条留痕 → 卡号；没有号（老凭据）认最近那条。
  */
-async function 删记号们(where: Prisma.EntAiCardOnceWhereInput & { userId: string }): Promise<void> {
-  const 近 = 新功能开着(出卡留底功能键) ? await prisma.entAiCardOnce.findFirst({ where, select: { key: true }, orderBy: { at: "desc" } }).catch(() => null) : null;
-  await prisma.entAiCardOnce.deleteMany({ where });
-  if (近) await 记撤销(where.userId, [近.key.replace(/:1$/, "")]);
+async function 删记号们(where: Prisma.EntAiCardOnceWhereInput & { userId: string }, 号?: string): Promise<void> {
+  if (!新功能开着(出卡留底功能键)) {
+    await prisma.entAiCardOnce.deleteMany({ where });
+    return;
+  }
+  const 痕卡 = 号 ? await 留痕卡号(where.userId, 号).catch(() => undefined) : undefined;
+  // 找到了留痕但上面没卡号：撤的这次不是从带号的卡写的，别张的记号一条不动
+  if (痕卡 === null) return;
+  const key = 痕卡 ? `${痕卡}:1` : (await prisma.entAiCardOnce.findFirst({ where, select: { key: true }, orderBy: { at: "desc" } }).catch(() => null))?.key;
+  await prisma.entAiCardOnce.deleteMany({ where: key ? { ...where, key } : where });
+  if (key) await 记撤销(where.userId, [key.replace(/:1$/, "")]);
+}
+/** 确认那条留痕上记的卡号；没这条留痕返回 undefined，有留痕没卡号返回 null */
+async function 留痕卡号(userId: string, 号: string): Promise<string | null | undefined> {
+  const 痕 = await prisma.auditLog.findFirst({ where: { id: 号, userId, action: "ai_apply" }, select: { detail: true } });
+  return 痕 ? 认卡号((JSON.parse(痕.detail ?? "{}") as { 卡号?: unknown }).卡号) : undefined;
 }
 /** 补画像卡不记记号，撤完凭写入留痕里的卡号去标留底 */
 export async function 画像卡撤了(userId: string, u: object): Promise<void> {
@@ -97,8 +110,8 @@ export async function 画像卡撤了(userId: string, u: object): Promise<void> 
 }
 
 /** 撤销成功：同一张卡能重新写 */
-export async function 删卡记号(userId: string, 记录id: string): Promise<void> {
-  await 删记号们({ userId, OR: ["记录", "跟进"].map((格) => ({ result: { contains: `"${格}":${JSON.stringify(记录id)}` } })) });
+export async function 删卡记号(userId: string, 记录id: string, 号?: string): Promise<void> {
+  await 删记号们({ userId, OR: ["记录", "跟进"].map((格) => ({ result: { contains: `"${格}":${JSON.stringify(记录id)}` } })) }, 号);
 }
 
 /** 只删这一张卡的记号（T-1463：记号的记录是项目，按记录删会连同项目的别的卡一起删） */

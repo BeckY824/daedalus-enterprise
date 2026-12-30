@@ -733,7 +733,7 @@ export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<
     if (typeof u.改成 !== "string" || 现在?.[u.field] !== u.改成) {
       return { ok: false, error: "确认之后又改过，没撤（撤回去会盖掉后来那次改动）" };
     }
-    const r = await patchCustomer(u.customerId, u.field, String(u.to ?? "")); if (r.ok) await 删卡记号(me.id, 状态记录(u.customerId, u.field));
+    const r = await patchCustomer(u.customerId, u.field, String(u.to ?? "")); if (r.ok) await 删卡记号(me.id, 状态记录(u.customerId, u.field), u.号);
     if (!r.ok) return r;
   } else {
     return { ok: false, error: "这张卡不支持撤销" };
