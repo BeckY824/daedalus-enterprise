@@ -4,15 +4,30 @@
  *    这里按这个上限算「放得下几行」，「只看了一部分」写的条数 = 模型真看到的条数；合计、说明排在「结果」前面，不会被切。
  *  - 条件用到备注里的签订日期时，另数没登记的订单（没登记不等于没签）。
  */
-import { prisma } from "../prisma";
+import { prisma, defaultClient } from "../prisma";
+import { 限定的我 } from "../team-scope";
+import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import { 备注签订日期 } from "../report-query";
 import { 多合同开着 } from "@/lib/project/contracts-switch";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { 按展示金额分组含待核, 无合同单条件of } from "@/lib/project/order-amount";
 import type { 条件, 查询规格 } from "./query";
 
+/**
+ * 回款、线索验证、提成这几张表收到哪些项目上，和项目详情页同一口径；null = 不收。这条是可见范围，财务装没装都走它。
+ * 范围用底层 defaultClient：传带钩子的 prisma 时，缓存冷着算范围的查询会走回钩子、等自己。
+ */
+export async function 看得到的项目号(userId: string): Promise<string[] | null> {
+  if ((await 限定的我(defaultClient)) === null) return null;
+  const 口 = await 开AI口(userId); // 别线公海项目的钱不给（T-0803）
+  return (await prisma.project.findMany({ where: 口.项目(), select: { id: true } })).map((p) => p.id);
+}
+
 /** run.ts 三处把工具结果交给模型前都按这个字数切 */
 export const 工具结果字数上限 = 12000;
+
+/** 模型把回款查询写错时，跟着报错给它的正确写法 */
+export const 按项目名查回款写法 = '。按项目名查回款这样写（「条件」里没有项目字段，走关联）：{"表":"项目回款","关联":{"路径":"项目回款.项目","条件":[{"字段":"项目名称","运算":"包含","值":"项目名"}]}}';
 
 type 回答料 = {
   话: string;

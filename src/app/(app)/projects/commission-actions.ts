@@ -11,7 +11,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 存项目底价 as 存底价, 存提成分配 as 存分配, 改提成比例 as 改比例, 改按人提成比例 as 改按人, 更正实际提成 as 更正 } from "@/lib/project/commission-db";
 import { 提醒改了分配, 提醒更正了合计 } from "@/lib/project/commission-split-tell";
@@ -20,6 +20,7 @@ import { 底价名 } from "@/lib/project/settle-names";
 import { 填底价后推进 } from "@/lib/project/auto-advance";
 import { 核对算式 } from "@/lib/money-formula";
 import { 档一样, 分档话, type 分配, type 三套提成提交, type 按人提成提交, type 单设比例 } from "@/lib/project/commission";
+import { 包没装 } from "@/lib/packs-off";
 
 const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
 const 不是企业版 = { ok: false as const, error: "提成是企业版的功能" };
@@ -38,10 +39,11 @@ const 钱 = (n: number | null | undefined) => (n == null ? "空" : String(n));
 
 /** 项目负责人填、改、清项目底价（只有负责人，用户 10-26 定）；「财务管理」开着的订单阶段由财务补（叫结算底价）。返回 固定了 = 这次写入当场固定了提成（界面按它说话，不乱说「提成已固定」）。按币种 = 填的人看到的币种（补填框、提成卡都传），和要记的不一样就拒 */
 export async function 存项目底价(projectId: string, 底价: number | null, 看到的?: { 结算币种: string | null; 底价: number | null; 底价币种: string | null } | null, 算式?: string | null, 按币种?: string) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return 不是企业版;
+    if (!有规矩("财务")) return 不是企业版;
     // 1218A T-0507：数是按算式算的，服务端再算一遍；对不上拒。原式只进操作日志的明细（摘要里已有底价数，不再多露）
     const 核 = 核对算式(算式, 底价, "底价", 1e12);
     if ("话" in 核) return { ok: false as const, error: 核.话 };
@@ -63,10 +65,11 @@ export async function 存项目底价(projectId: string, 底价: number | null, 
 
 /** 总管理员更正已固定的实际提成：新金额 + 原因，操作记录留前后值 */
 export async function 更正实际提成(projectId: string, 金额: number | null, 原因: string) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return 不是企业版;
+    if (!有规矩("财务")) return 不是企业版;
     const r = await 更正(me, projectId, 金额, 原因);
     if (r.ok && r.变了) {
       await recordAudit({
@@ -83,10 +86,11 @@ export async function 更正实际提成(projectId: string, 金额: number | nul
 
 /** 组长 / 管理员改提成分配（组员 id → 百分数；合计 ≤ 100%，剩下的归组长） */
 export async function 存提成分配(projectId: string, 分: 分配) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return 不是企业版;
+    if (!有规矩("财务")) return 不是企业版;
     const r = await 存分配(me, projectId, 分);
     if (r.ok && r.变了) {
       const 后 = r.后 ?? {};
@@ -108,10 +112,11 @@ export async function 存提成分配(projectId: string, 分: 分配) {
 
 /** 老板 / 总管理员改提成比例 A（底价）、B（溢价），百分数；内贸 / 外贸 / 不限只交改过的格，没交的不动（T-0749） */
 export async function 改提成比例(input: 三套提成提交) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return 不是企业版;
+    if (!有规矩("财务")) return 不是企业版;
     const r = await 改比例(me, input);
     if (r.ok && r.变了) {
       await recordAudit({
@@ -142,10 +147,11 @@ const 只取 = (x: 单设比例 | null, 项: ReturnType<typeof 变了的项>, �
 
 /** 老板 / 总管理员按人单设 A / B（10-28）：交改了的那几个人、改了的那几项，没交的项不动，null = 跟业务线；每改一个人在操作记录里写变了的项的前后 */
 export async function 改按人提成比例(input: 按人提成提交) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return 不是企业版;
+    if (!有规矩("财务")) return 不是企业版;
     const r = await 改按人(me, input ?? {});
     if (r.ok && r.变了) {
       const 名 = new Map((await 看全部(() => prisma.user.findMany({ where: { id: { in: r.改了.map((x) => x.userId) } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));

@@ -33,7 +33,7 @@ export { 认出备注里的号码, type 认出的号 } from "./remark-numbers";
 import type { 认出的号 } from "./remark-numbers";
 import { 全称或显名 } from "./customer-title";
 import { 公海查重链接 } from "@/lib/customer-no";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "./org";
 import { 能领公海 } from "./permissions";
 import { 公海提示按能领 } from "./pool-say";
@@ -116,7 +116,7 @@ export async function AI建档查重详(号们: 认出的号[], 我: { id: strin
 /** 首条撞的那位（撞号结论 认的同一位）名下有没有订单阶段在途或交付结清的项目（T-0570）：卡上「当前进程」写后售培育用，只在带了 在推 时判（调用方管）。不是企业版不判；出错当没有，不挡查重 */
 async function 撞的后售(ids: string[]): Promise<boolean> {
   try {
-    if (!企业版()) return false;
+    if (!有规矩("麦麦")) return false;
     const 挑 = await 首条撞的(prisma, ids);
     return !!挑 && (await 后售客户们([挑.id])).has(挑.id);
   } catch (e) {

@@ -10,7 +10,7 @@
  * 同一张卡同时在网页被写入 / 飞书被点，只有一边成，另一边回「这张卡已处理过」。
  */
 import type { SessionUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 候选按钮文们 } from "./customer-candidate-label";
 import { 读卡片态, 画卡, 更新卡, 项们of, 搜索页链接, 忙超时毫秒, type 卡片态, type 发卡依赖 } from "./feishu-card-flow";
 import { 挡提问 } from "./feishu-ask-judge";
@@ -22,6 +22,8 @@ import type { 搜到客户 } from "./feishu-inbox";
 import { 认补拟, 后台补拟, type 补拟依赖 } from "./feishu-late-plan";
 import { 记原有 } from "./feishu-late-resched";
 import { 缺待办, 清别家补拟, 清别家补拟记, 并补拟 } from "./feishu-late-plan-state";
+
+const prisma = 包库("飞书");
 
 export const 回复有效毫秒 = 30 * 60_000;
 const 一天毫秒 = 24 * 60 * 60_000;

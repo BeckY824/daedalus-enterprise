@@ -7,7 +7,7 @@ import { 同客户一起分记号 } from "@/lib/project/transfer-log-text";
 import type { 留下的活, 同事待分配条 } from "./notice-sources";
 import type { 组织 } from "./org-core";
 import { 是市场角色, 是销售角色 } from "./permissions";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 编码还原, 还原客户分配, 重算客户分配 } from "./assign-write";
 import { 分配方式叫法 } from "./dict";
 import { 分配方式认名 } from "./assign-five-db";
@@ -93,7 +93,7 @@ export async function 客户是豁免带来的(
   p: { id: string; customerId: string; ownerId: string; awaitAssignAt: Date | null; pooledAt: Date | null },
   客户: { salesOwnerId: string; pool: { customerId: string } | null } | null,
 ): Promise<boolean> {
-  if (!企业版() || !p.awaitAssignAt || p.pooledAt || !p.ownerId || !客户 || 客户.pool || 客户.salesOwnerId !== p.ownerId) return false;
+  if (!有规矩("渠道") || !p.awaitAssignAt || p.pooledAt || !p.ownerId || !客户 || 客户.pool || 客户.salesOwnerId !== p.ownerId) return false;
   const 退回 = await db.entLeadGiveUp.findMany({ where: { projectId: p.id, toUserId: p.ownerId }, select: { userId: true } });
   if (!退回.length) return false;
   const 最近 = await db.customerOwnerLog.findFirst({ where: { customerId: p.customerId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { kind: true, fromOwnerId: true, toOwnerId: true } });
@@ -127,7 +127,7 @@ export async function 公海项目市场转(
   接手人: string,
   自己领: boolean,
 ): Promise<{ 原: string; 另进: number } | null> {
-  if (!企业版()) return null;
+  if (!有规矩("渠道")) return null;
   // 老客户重复咨询的线索：客户不动（重复咨询不转客户）
   if (重复咨询不转客户(await 看全部(() => db.project.findUnique({ where: { id: p.id }, select: { source: true } })))) return null;
   const 客户 = await 看全部(() => db.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } }, creator: { select: { userId: true } } } }));
@@ -147,7 +147,7 @@ export const 超上限标记 = "持有上限超出";
 export async function 记随转超上限(
   tx: Prisma.TransactionClient, 接手人: string, 客户: string, 操作人: string, 项目们: string[],
 ): Promise<{ 超: number; 持有: number; 上限: number } | null> {
-  if (!企业版() || !项目们.length) return null;
+  if (!有规矩("渠道") || !项目们.length) return null;
   const 存 = await 看全部(() => tx.setting.findUnique({ where: { key: "orgRules" } }));
   let 原: unknown = null;
   try { 原 = 存 ? JSON.parse(存.value) : null; } catch { 原 = null; }

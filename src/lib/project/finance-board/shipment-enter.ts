@@ -11,7 +11,7 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import { 挂后台推 } from "@/lib/enterprise/notify";
-import { 推送卡住分钟, 推通知们 } from "@/lib/enterprise/feishu-push";
+import { 推送卡住分钟, 推通知们 } from "@/lib/enterprise/push-out";
 import { 节点序号, 是往前推 } from "../nodes";
 import { 企业版字典 } from "../stage-dict";
 import { 已备货的备货状态 } from "../proj-fields";

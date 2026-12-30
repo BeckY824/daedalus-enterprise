@@ -11,9 +11,9 @@ import { InfoTip, SchemeChip } from "@/components/SchemeC";
 import { smartTime } from "@/lib/utils";
 import { 展示兜底 } from "@/lib/display-guard";
 import { 点评落点 } from "@/lib/project/card-anchors";
+import type { 待回复主题数 } from "@/lib/enterprise/coach-todo-type";
 
-/** 最早.项目去：项目页会跳去的最终地址（首页服务端按 lib/project/customer-detail-direct.ts 算好）；没给 = /projects/<id> */
-export type 待回复主题数 = { 条数: number; 最早: { at: string; projectId: string; title: string; 项目去?: string } | null };
+export type { 待回复主题数 };
 
 export default function CoachTopicTodo({ 数据 }: { 数据: 待回复主题数 | null | undefined }) {
   if (!数据?.条数 || !数据.最早) return null;

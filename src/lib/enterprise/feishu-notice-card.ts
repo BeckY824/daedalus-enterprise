@@ -17,7 +17,7 @@
  * - 同一条里的见面提醒（prebrief-push.ts）：还归他、看得到客户、没改期没取消的照写几点见谁，其余只算条数
  * - 客户给了别人、计划仍是本人的：网页也不让改期，只给「完成」
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { getSetting } from "@/lib/settings";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { calendarDay } from "@/lib/schedule-date";
@@ -35,6 +35,8 @@ import { 有放弃参数, 去放弃参数 } from "./lead-giveup-core";
 import { 纯, 说明, 文本, 头, 壳, 卡片字节上限, type 卡片 } from "./feishu-card";
 import { 列项 } from "./digest-round";
 import { 看得到的客户 } from "@/lib/project/db";
+
+const prisma = 包库("飞书");
 
 /** 名单：登录账号数组，"*" = 全员 */
 export const 提醒按钮名单键 = "enterprise.feishu-notice-card.accounts";

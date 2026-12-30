@@ -10,7 +10,7 @@ import { requireUser, type SessionUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import {
   发布卡点, 认领卡点, 完成卡点, 删卡点, 存卡点默认, 存卡点角色开关, 新增原因, 改原因名, 改原因状态, 删原因, 合并原因, 原因字典,
   type 卡点结果,
@@ -23,7 +23,7 @@ const 不是企业版 = { ok: false as const, error: "卡点是企业版的功�
 
 async function 拦(): Promise<{ ok: false; error: string } | null> {
   if (!((await getBusiness()).projectMode === true)) return 没开;
-  if (!企业版()) return 不是企业版;
+  if (!有规矩("跟进")) return 不是企业版;
   return null;
 }
 

@@ -6,9 +6,11 @@ import { 装着 } from "./installed";
 import { 有财务记录 } from "@/lib/project/finance-board/has-records";
 import { 钱 } from "@/lib/project/finance-board/merge-money";
 import { 发货堵走 } from "@/lib/project/finance-board/shipment-gate";
+import { 读财务数据 } from "@/lib/project/finance-required-db";
 import { 取消改回拦 } from "@/lib/project/finance-board/cancel-revert";
-import { 已开票了, 开票按金额开着 } from "@/lib/project/invoiced-state";
+import { 已开票了, 开票按金额开着, 开票条件 } from "@/lib/project/invoiced-state";
 import { 改写已开票列 } from "@/lib/project/proof-db";
+import { 红冲清零号们 } from "@/lib/project/red-zero";
 import type { 包名, 拦位置, 拦料, 拦检查, 合并数钱项, 钱库 } from "@/lib/pack-slots";
 
 /** 同一位置内按这里的先后跑，第一句话就停 */
@@ -23,6 +25,15 @@ const 拦检查表: { readonly [位 in 拦位置]: readonly 拦检查<位>[] } =
       查: async (_tx, id, 料) => {
         const 按金额 = 开票按金额开着();
         return 已开票了((await 改写已开票列([{ ...料, id }]))[0], 按金额) ? (按金额 ? "项目已有已开票金额" : "项目勾过已开票") : null;
+      },
+    },
+  ],
+  节点退回: [
+    {
+      包: "财务",
+      查: async (tx, _id, { p, 话 }) => {
+        const 账 = await 读财务数据(tx, p as Parameters<typeof 读财务数据>[1]);
+        return 账.回款们.length || 账.已开票 ? 话 : null;
       },
     },
   ],
@@ -50,4 +61,18 @@ export async function 合并数钱(db: 钱库, 项目id: string, 装: (包: 包�
     for (const [键, 数] of Object.entries(await 项.数(db, 项目id)) as [keyof typeof 和, number][]) 和[键] = (和[键] ?? 0) + 数;
   }
   return 和;
+}
+
+/** 合并拦已开票用的三个读法（lib/enterprise/project-merge.ts）。没装管钱的包 = 「按金额开票」关着时的样子：只认旧勾选 */
+export const 合并已开票 = (p: 拦料["删前已开票"], 装: (包: 包名) => boolean = 装着): boolean => (装("财务") ? 已开票了(p, 开票按金额开着()) : !!p.invoiced);
+
+export async function 合并改写开票<T extends Parameters<typeof 改写已开票列>[0][number]>(行们: T[], 装: (包: 包名) => boolean = 装着): Promise<T[]> {
+  return 装("财务") ? 改写已开票列(行们) : 行们;
+}
+
+/** 库里筛「没开票 / 已开票」的条件 */
+export async function 合并开票条件(db: Parameters<typeof 红冲清零号们>[0], 装: (包: 包名) => boolean = 装着) {
+  if (!装("财务")) return { 没开: { invoiced: false }, 已开: { invoiced: true } };
+  const 清零 = await 红冲清零号们(db);
+  return { 没开: 开票条件.没开(清零), 已开: 开票条件.已开(清零) };
 }

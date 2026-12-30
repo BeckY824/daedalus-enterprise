@@ -6,12 +6,14 @@
  *     人点的行（选人卡、写前确认、待挑页）的原因是别的话；所以「原因非空且不等于直写预写原因」才算人点的。
  *  3. 聊天开始前后 24 小时内本人新建的客户（T-0513 · 231B B2）：列进候选、排在原有候选前面、按钮写「聊天那天新建·」，只当候选、不标「最像」、不直写。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 在公海的客户们 } from "./phone-mask";
 import { 读卡片态 } from "./feishu-card-flow";
 import { 比对键, 规整昵称, 宽松键, 称呼或部门名, 推我方昵称含两人 } from "./feishu-who";
 import type { 微信条 } from "./wechat-zip";
+
+const prisma = 包库("飞书");
 
 /** 系统直写写之前记在入站行上的原因；也用来认出「系统直写的」行 */
 export const 直写预写原因 = "已认出客户，上一次没写成，请确认后再写";

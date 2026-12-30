@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { 库忙错误 } from "@/lib/check-then-write";
 import { 导入拒 } from "@/lib/project/recon-import";
 import { 预览核对表, 确认核对表, 表大小上限, 表太大话 } from "@/lib/project/recon-page";
+import { 包没装 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -20,6 +21,7 @@ const 字串们 = (v: FormDataEntryValue | null): string[] | null => {
 };
 
 export async function POST(req: Request) {
+  if (包没装("财务")) return new Response(null, { status: 404 });
   const me = await getCurrentUser();
   if (!me) return 回({ error: "请先登录" }, 401);
   const 挡 = await 导入拒(me);

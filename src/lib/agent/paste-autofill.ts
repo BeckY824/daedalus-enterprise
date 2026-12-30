@@ -26,7 +26,7 @@ import { 视图中跳过 } from "../enterprise/view-as";
 import { 直写功能键, 写前确认键 } from "./direct-write";
 import { 取画像建议, 原话在 } from "../project/profile-suggest";
 import { 做项目卡, type 项目卡落库, type 项目卡撤销 } from "./apply-project";
-import { 飞书直写开着 } from "../enterprise/feishu-events";
+import { 端口 } from "@/packs/agent-ports";
 import type { BusinessConfig } from "../business-config";
 
 export const 自动填入键 = "home-paste-autofill";
@@ -59,7 +59,7 @@ export async function 粘贴直写后续(我: 我, 入: { 跟进id: string; 业�
       不信客户端带来的「来源」标记（它只是浏览器传的参数）：服务端自己再判三道，任一不满足就当没这回事——
       本入口的直写开关没开（首页 / 飞书各看各的）；写前确认开着（这次本该是人点的确认）；切换视图中（只读预览，同 认客户）。
     */
-    if (!((入.入口 ?? "首页") === "飞书" ? 飞书直写开着() : 新功能开着(直写功能键))) return {};
+    if (!((入.入口 ?? "首页") === "飞书" ? 端口.飞书直写开着() : 新功能开着(直写功能键))) return {};
     if (读能力开关(写前确认键) === true) return {};
     if (await 视图中跳过()) return {};
     if (!自动填入开着()) return {};

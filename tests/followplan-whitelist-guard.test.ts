@@ -37,6 +37,7 @@ const 白名单 = new Set<string>([
   "src/lib/enterprise/offboard-handover.ts",
   "src/lib/enterprise/plan-project-guard.ts",
   "src/lib/enterprise/prebrief-push.ts", // 见面提醒只认计划的「方式」是见面、线上会议（T-0738）；项目下一步没有方式这一格，认不出是不是见面
+  "src/lib/pack-tables.ts", // 只是各功能包能碰哪些表的声明，不查计划
   "src/lib/enterprise/project-attached.ts", // 只把计划的所属客户跟着项目改（T-0767 / T-0775），不判有没有下一步
   "src/lib/enterprise/project-merge.ts",
   "src/lib/enterprise/project-merge-words.ts", // project-merge 挪出来的叫法表：followPlan 只是字典键，不读写

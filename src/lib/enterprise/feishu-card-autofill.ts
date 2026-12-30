@@ -2,11 +2,13 @@
  * T-0814：飞书卡上人点了确认才写成的沟通，同手动记沟通补项目画像（人已确认，不看「写入前确认」；自动填入关着不请模型）。
  * 写成的卡先回，补完再换卡；出错只当没补，不影响已写成的沟通。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import type { SessionUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 沟通后补画像, type 已填回执 } from "@/lib/project/follow-autofill";
 import { 画卡, 更新卡, 读卡片态, 带上态, 搜索页链接, type 发卡依赖 } from "./feishu-card-flow";
+
+const prisma = 包库("飞书");
 
 const 会写沟通的 = ["write", "pick", "contact"];
 

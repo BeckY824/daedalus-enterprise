@@ -37,7 +37,7 @@ import { 项目业务线 } from "./assign-line";
 import { 本线放开看得到 } from "./await-assign-open";
 import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";
 import { 实线下属, 虚线下属, 全部下级, 是系统管理员of, 能新建的业务角色, type 组织 } from "./org-core";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 停用下属的项目原上级可看, 是停用直属上级, 离职交接走了 } from "./offboard-scope"; // 停用下属名下的：原上级只读可见，与数据层同一写集合
 import { 新功能开着 } from "@/lib/new-feature-gate";
 import { 查动作放行, 策略表开关, type 动作能力名 } from "./policy-table";
@@ -97,7 +97,7 @@ export const 只看某人话 = "你设了「只看某人」，只能看，不能
  * 企业版里不走这里：org 一定要传，传了 null 就拒。这是整个仓库里判权限唯一还看账号角色的地方
  */
 // 只供 permissions-delete.ts 用，别处别引
-export const 老 = () => !企业版();
+export const 老 = () => !有规矩("权限");
 /** 公海类、删除类判定查 policy-table.ts（公海类开关 策略表开关 开着才走，3.2）。只供 permissions-delete.ts 用，别处别引 */
 export const 查表 = (动作: 动作能力名, me: 谁, org: 组织): boolean => 查动作放行(动作, 角色们(org, me.id), { 只读: 只读角色(me, org), 只看: !!只看的人(org, me.id), 系统管理员: 是系统管理员(me, org), 不管设置: !!org.成员.get(me.id)?.不管设置 });
 const 老管 = (me: 谁) => me.role === "ADMIN" || me.role === "MANAGER";
@@ -340,7 +340,7 @@ export function 创建人只读看(me: 谁, p: 权限项目, org: 组织 | null,
 
 /** 待分配期间占着负责人一格的人（按 ownerId 判，离职交接接来的也算；进了公海的不算）。同 await-assign.ts 的 待分配占位，这里放纯函数给权限判断用 */
 export function 占着待分配(me: { id: string }, p: { ownerId: string; awaitAssignAt?: Date | null; pooledAt?: Date | null }): boolean {
-  return 企业版() && !!p.awaitAssignAt && !p.pooledAt && p.ownerId === me.id;
+  return 有规矩("权限") && !!p.awaitAssignAt && !p.pooledAt && p.ownerId === me.id;
 }
 
 /**

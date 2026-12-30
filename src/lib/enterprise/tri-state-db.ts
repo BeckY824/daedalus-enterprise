@@ -30,7 +30,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑, 记夜扫结果 } from "@/lib/telemetry/job-error";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { getBusiness } from "@/lib/business";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
@@ -59,7 +59,7 @@ import { 钉住老签约 } from "@/lib/contract-owner";
 import { 忘掉企业版范围 } from "./visibility";
 import { recordAudit } from "@/lib/audit";
 import { getSetting, setSetting } from "@/lib/settings"; import { 短句键们, 挂短句 } from "./short-judge";
-import { 记回收 } from "./recycle-cap"; import { 超时录音收起通知 } from "./coach-rec-notice";
+import { 记回收 } from "./recycle-cap"; import { 超时录音收起通知 } from "./recording/rec-notice";
 import { 不是同号留痕SQL } from "./same-number-mark";
 import { beijingDay } from "@/lib/business-clock";
 import { 是仅记录用 } from "@/lib/project/system-created";
@@ -592,7 +592,7 @@ export async function 写钟(db: 库, c: 三态客户, r: Extract<三态结果, 
 
 /** 三态在不在跑：企业版、项目模式开着、组织规则里三态开着 */
 export async function 三态开着(规则?: 组织规则): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("权限")) return false;
   if ((await getBusiness()).projectMode !== true) return false;
   return (规则 ?? (await 生效组织规则())).三态.开;
 }

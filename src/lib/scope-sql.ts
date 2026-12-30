@@ -3,7 +3,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 读的我, 限定的我, 有市场只读, 现在的公海回避, 现在的组员客户, 现在的组员本人, 现在的条线建的客户, 现在的创建人客户, 客户读条件 } from "@/lib/team-scope";
 import { 缓存分组数 } from "@/lib/enterprise/pool-count-cache";
 import { 在看已删, 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 /**
  * 业务员（企业版按组织看、团队版没开互看）看得到的客户，用裸 SQL 数和挑，不走 Prisma 那层 where。
@@ -31,20 +31,20 @@ async function 看得到的(): Promise<{ where: string; 参数: string[]; 名下
   const 避 = 回避 ? 回避段(回避.客户 ?? []) : { sql: "", 参数: [] as string[] };
   // 企业版项目组员（V3.5.1）：加入的项目挂的客户也看得到，同 team-scope 限定条件——算好的编号名单；过上限（null）退回子查询；不是组员不加。
   // 子查询只认本人进的组（11-24 ②，同 team-scope 限定.本人）：管理者的下属进组不算
-  const 组员名单 = 企业版() ? await 现在的组员客户(defaultClient) : undefined;
+  const 组员名单 = 有规矩("权限") ? await 现在的组员客户(defaultClient) : undefined;
   const 组员人 = 组员名单 === null ? await 现在的组员本人(defaultClient) : null;
   const 组员们 = 组员人 === null ? [] : typeof 组员人 === "string" ? [组员人] : [...组员人];
   const 组员段 = 组员名单 === null
     ? { sql: ` OR c.id IN (SELECT p."customerId" FROM "Project" p JOIN "ProjectMember" m ON m."projectId" = p.id WHERE m."userId" IN (${组员们.map(() => "?").join(",") || "''"}) AND m."inviteStatus" = 'JOINED' AND p."deletedAt" IS NULL)`, 参数: 组员们 }
     : 组员名单?.length ? { sql: ` OR c.id IN (${组员名单.map(() => "?").join(",")})`, 参数: 组员名单 } : { sql: "", 参数: [] as string[] };
   // 条线总管理按「创建人在本线」多看得到的客户（P-看-18，同 team-scope 限定.条线建的）：算好的编号名单；过上限时 有市场只读 已让这里回 null
-  const 线建名单 = 企业版() ? await 现在的条线建的客户(defaultClient) : undefined;
+  const 线建名单 = 有规矩("权限") ? await 现在的条线建的客户(defaultClient) : undefined;
   const 组员线建 = 线建名单?.length ? { sql: `${组员段.sql} OR c.id IN (${线建名单.map(() => "?").join(",")})`, 参数: [...组员段.参数, ...线建名单] } : 组员段;
   // 创建人只读（E-602，同 team-scope 限定.创建人客户）：算好的编号名单，一并 OR 进去；过上限时 有市场只读 已让这里回 null
-  const 创建名单 = 企业版() ? await 现在的创建人客户(defaultClient) : undefined;
+  const 创建名单 = 有规矩("权限") ? await 现在的创建人客户(defaultClient) : undefined;
   const 组员 = 创建名单?.length ? { sql: `${组员线建.sql} OR c.id IN (${创建名单.map(() => "?").join(",")})`, 参数: [...组员线建.参数, ...创建名单] } : 组员线建;
   // 企业版不认渠道负责人（11-04，同 team-scope 可见客户）
-  const 渠道 = 企业版() ? { sql: "", 参数: [] as string[] } : { sql: ` OR c."channelOwnerId" IN (${占})`, 参数: 们 };
+  const 渠道 = 有规矩("权限") ? { sql: "", 参数: [] as string[] } : { sql: ` OR c."channelOwnerId" IN (${占})`, 参数: 们 };
   // 回避的名单（只认客户列的名单，不看负责人）：名下这一路不在公海，只剩名单这一段
   const 名单 = 回避?.客户?.length ? { sql: ` AND c.id NOT IN (${回避.客户.map(() => "?").join(",")})`, 参数: 回避.客户 } : { sql: "", 参数: [] as string[] };
   return {
@@ -123,7 +123,7 @@ async function 名下数(名下: { where: string; 参数: string[] }): Promise<n
  */
 async function 限定的不在公海数(): Promise<number> {
   const 条件 = await 客户读条件(defaultClient);
-  return 缓存分组数("客户数:不在公海", [企业版(), 在看已删(), 条件], () => prisma.customer.count({ where: { pool: { is: null } } }));
+  return 缓存分组数("客户数:不在公海", [有规矩("权限"), 在看已删(), 条件], () => prisma.customer.count({ where: { pool: { is: null } } }));
 }
 
 /**
@@ -302,7 +302,7 @@ export async function 看得到的下拉值(列: "grade" | "country" | "addrCoun
         // （和列表同一个范围：限定层 + 不在公海，P-看-03）——公海里才有的国家选了是 0 条
         ? (await prisma.customer.groupBy({ by: ["addrCountry"], where: { addrCountry: { not: null }, pool: { is: null } }, orderBy: { addrCountry: "asc" } })).map((r) => r.addrCountry!)
         : (await prisma.customerExtra.groupBy({ by: ["country"], where: { country: { not: null } }, orderBy: { country: "asc" } })).map((r) => r.country!);
-  return 缓存分组数(`下拉:${列}`, [企业版(), 在看已删(), 条件], 查, 60_000);
+  return 缓存分组数(`下拉:${列}`, [有规矩("权限"), 在看已删(), 条件], 查, 60_000);
 }
 
 /** 客户页状态 / 类型筛选要补的停用字（T-1504）：看得到的、不在公海的客户里用着的两列，一句 groupBy；缓存同 看得到的下拉值 */
@@ -340,7 +340,7 @@ export async function 最近跟进的客户(n: number): Promise<string[] | null>
  */
 export async function 不限定时最近跟进的客户(n: number): Promise<string[] | null> {
   if ((await 限定的我(defaultClient)) || (await 现在的公海回避(defaultClient))) return null;
-  const 滤删 = 企业版() && !在看已删();
+  const 滤删 = 有规矩("权限") && !在看已删();
   const rows = await prisma.$queryRawUnsafe<{ id: string }[]>(
     `SELECT c.id FROM "Customer" c WHERE ${滤删 ? `+c."deletedAt" IS NULL AND ` : ""}NOT EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = c.id) ORDER BY c."lastFollowAt" DESC, c."createdAt" DESC LIMIT ?`,
     n,

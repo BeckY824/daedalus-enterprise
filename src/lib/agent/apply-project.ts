@@ -36,8 +36,7 @@ import { 合同锁列, 合同锁着 } from "@/lib/project/node-back";
 import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 改项目画像Action, 改项目节点, 终止项目进程, 记项目沟通Action, 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action } from "@/app/(app)/projects/actions";
 import { 完成卡点Action } from "@/app/(app)/projects/blocker-actions";
-import { 记回款, 删回款 } from "@/app/(app)/projects/payment-actions";
-import type { 同款回款 } from "@/lib/project/payment-dup";
+import { 端口, type 同款回款 } from "@/packs/agent-ports";
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { deleteCustomers } from "@/app/(app)/customers/actions";
 import { 申请删除 } from "@/app/(app)/delete-requests/actions";
@@ -172,7 +171,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       return { ok: true, ...(卡点?.projectId ? { 项目: 卡点.projectId } : {}), 补话: 补 };
     }
     case "payment_add": {
-      const 结 = await 记回款(p.targetId, { paidAt: p.paidAt, currency: p.currency, amount: p.amount, ...(选项?.照记回款 ? { 照记: 选项.照记回款 } : {}) });
+      const 结 = await 端口.记回款(p.targetId, { paidAt: p.paidAt, currency: p.currency, amount: p.amount, ...(选项?.照记回款 ? { 照记: 选项.照记回款 } : {}) });
       if (!结.ok) return { ok: false, error: 话(结), ...("同款" in 结 && 结.同款 ? { 同款: 结.同款 as 同款回款 } : {}) };
       const id = "id" in 结 ? 结.id : undefined;
       const 推 = "自动推到" in 结 ? 结.自动推到 : undefined;
@@ -183,7 +182,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
     }
     case "payment_delete": {
       const 笔 = await prisma.entProjectPayment.findUnique({ where: { id: p.targetId }, select: { projectId: true } });
-      const 结 = await 删回款(p.targetId);
+      const 结 = await 端口.删回款(p.targetId);
       if (!结.ok) return { ok: false, error: 话(结) };
       return { ok: true, ...(笔?.projectId ? { 项目: 笔.projectId } : {}) };
     }

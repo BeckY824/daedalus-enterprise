@@ -31,7 +31,7 @@ import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { 项目退回前查联系方式, 退回号码种类表 } from "@/lib/enterprise/return-contact-check";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 标导入未沟通放回 } from "@/lib/project/import-history-db";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 拍表, 算改动, 按改动还原, 回滚冲突, type 表快照, type 改动 } from "@/lib/enterprise/owner-fix-snap";
 
 export const 去向们 = ["分配给指定销售", "退回公海", "无效结束", "继续潜客培育"] as const;
@@ -124,7 +124,7 @@ export async function 校验(行们: 确认行[], db: Prisma.TransactionClient |
     销售缓存.set(userId, 是);
     return 是;
   };
-  const 号码表 = 企业版() ? await 退回号码种类表() : null;
+  const 号码表 = 有规矩("移交") ? await 退回号码种类表() : null;
   const 找接手人 = async (登录名: string): Promise<{ id: string } | string> => {
     const 缓 = 接手缓存.get(登录名);
     if (缓 !== undefined) return 缓 ? { id: 缓 } : (母.get(登录名) ?? "找不到这位接手人");

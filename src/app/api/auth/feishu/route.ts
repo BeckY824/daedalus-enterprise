@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { 飞书登录凭据, 飞书授权地址, 对外地址, 回调路径 } from "@/lib/enterprise/feishu-login";
 import { 站内路径 } from "@/lib/safe-next";
 import { 状态Cookie, 状态Cookie选项, 去处Cookie } from "./state";
+import { 包没装 } from "@/lib/packs-off";
 
 /**
  * 用飞书登录的入口：登录页的「用飞书登录」按钮、飞书工作台里应用的主页都指到这里。
@@ -13,6 +14,7 @@ import { 状态Cookie, 状态Cookie选项, 去处Cookie } from "./state";
  * Location 写相对地址或飞书的绝对地址，不拼 request.url（同 logout：standalone 会把主机名换成 localhost）。
  */
 export async function GET(request: NextRequest) {
+  if (包没装("飞书")) return new NextResponse(null, { status: 404 });
   const 去处 = 站内路径(request.nextUrl.searchParams.get("next"));
   const 凭据 = await 飞书登录凭据();
   if (!凭据) return 跳(`/login?reason=feishu-off${去处 ? `&next=${encodeURIComponent(去处)}` : ""}`);

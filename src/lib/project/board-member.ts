@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { 成员选项 } from "@/lib/utils";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
 import { 组织范围of } from "@/lib/enterprise/visibility";
 import { 兼看全部 } from "@/lib/enterprise/permissions";
@@ -51,7 +51,7 @@ export type 看板的人 = {
 
 /** 复盘页、首页卡这一次按谁算。管理层默认看全部（10-29 定稿） */
 export async function 看板的人(user: { id: string; role: string }, 要看?: string | null): Promise<看板的人> {
-  if (!企业版()) return { 选项: null };
+  if (!有规矩("权限")) return { 选项: null };
   const { 管理层, 全看, 可选 } = 看板范围of(await 读组织(), user.role, user.id);
   if (!可选.length) return { 谁: [], 选项: null };
   if (!管理层) return { 只看: user.id, 谁: [user.id], 选项: null };

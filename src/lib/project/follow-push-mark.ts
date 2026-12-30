@@ -3,13 +3,13 @@
  * 只算「推过」、不算「填过」（认记号在 follow-autofill-mark.ts 有记号）。单独一个文件：lib/project/db.ts 要引它，不能绕回画像那一串
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 export const 推记号 = "ai_profile_push";
 
 /** 沟通不是记在这个项目上的不记（客户页连带推的别的项目） */
 export async function 记推记号(tx: Prisma.TransactionClient, me: { id: string; name?: string }, followUpId: string, projectId: string): Promise<void> {
-  if (!企业版()) return;
+  if (!有规矩("跟进")) return;
   const 沟通 = await tx.followUp.findFirst({ where: { id: followUpId, projectNode: { projectId } }, select: { id: true } });
   if (!沟通) return;
   const 名 = me.name ?? (await tx.user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name ?? "";

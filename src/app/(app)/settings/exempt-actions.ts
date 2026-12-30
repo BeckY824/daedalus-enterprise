@@ -5,7 +5,7 @@ import { recordAudit } from "@/lib/audit";
 import { 查完再写 } from "@/lib/check-then-write";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 授权允许, 能力表 } from "@/lib/capability";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 认豁免次数原文, 是豁免次数, 豁免次数key, 最多豁免次数, 没这项话 } from "@/lib/enterprise/lead-giveup-core";
@@ -15,7 +15,7 @@ import { 认豁免次数原文, 是豁免次数, 豁免次数key, 最多豁免�
  * 库里已不是它（别人先改了）就拦、提示刷新。改了立即生效，按本月已用的条数比
  */
 export async function 设豁免次数(次数: number, 基于: number): Promise<{ ok: boolean; error?: string }> {
-  if (!企业版()) return { ok: false, error: "只有企业版能用" };
+  if (!有规矩("线索分配")) return { ok: false, error: "只有企业版能用" };
   const me = await requireUser();
   if (!能改后台设置(me, await 权限组织())) return { ok: false, error: "只有总管理能改这个选项" };
   if (!授权允许(能力表.豁免)) return { ok: false, error: 没这项话 };

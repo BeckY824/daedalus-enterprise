@@ -7,7 +7,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
-import { 企业版 } from "../enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import type { QuerySpec, ResultRow } from "../report-query";
 import { dateWhere } from "../report-run";
 import { 非别线公海客户条件 } from "../enterprise/pool-line-view";
@@ -44,7 +44,7 @@ type 本次 = { /** 并进客户的 where；不收 = undefined */ 条件?: Prism
 
 /** query_metric 数客户（别的指标、非企业版不管）。页面条件 = 人说了按本页：照页面那份数，只分开列 */
 export async function 客户数口径(ctx: Pick<ToolContext, "userId" | "问题" | "b">, spec: QuerySpec, 页面条件?: Prisma.CustomerWhereInput): Promise<本次> {
-  if (spec.metric !== "customers_count" || !企业版()) return { 说明: {}, 话: "" };
+  if (spec.metric !== "customers_count" || !有规矩("麦麦")) return { 说明: {}, 话: "" };
   // 公海那格和公海页、search_customers 同数：别线公海客户不数；历史导入默认隐藏的不数、另说几位（按本页时照页面条件，它自己管隐藏）
   const [起算, 非别线, 隐] = await Promise.all([统计起算客户条件(), 非别线公海客户条件(ctx.userId), 页面条件 ? null : 隐藏历史客户条件()]);
   const 数 = (...x: Prisma.CustomerWhereInput[]) => prisma.customer.count({ where: { AND: [dateWhere("createdAt", spec), ...(页面条件 ? [页面条件] : []), ...(起算 ? [起算] : []), ...x] } });
@@ -79,7 +79,7 @@ export const 补零行 = (rows: ResultRow[], 只我: boolean): ResultRow[] => (�
 
 /** query_records 查「客户」表：问的是自己的，收到本人负责的。点了别人 = 条件里写了别的负责人，照条件查 */
 export const 查客户表口径 = (ctx: Pick<ToolContext, "userId" | "问题" | "b">, 表: string, 点了别人: boolean): Prisma.CustomerWhereInput | undefined =>
-  企业版() && 表 === "客户" && !点了别人 && 问的是我的客户(ctx.问题, ctx.b.customer) ? 我负责.条件(ctx.userId) : undefined;
+  有规矩("麦麦") && 表 === "客户" && !点了别人 && 问的是我的客户(ctx.问题, ctx.b.customer) ? 我负责.条件(ctx.userId) : undefined;
 /** 问自己查出 0 位时给人看的话（run.ts 空查询照这句答，不说「未找到」）；起算话 = 起算说明话，设了数据核算起始时间时要说明从哪天起算，不然人以为名下真没有 */
 export const 本人零位话 = (带条件: boolean, 起算话 = ""): string => `${带条件 ? "您负责的客户里，符合这次条件的有" : "您负责的客户有"} 0 位（不含公海）${起算话}。`;
 

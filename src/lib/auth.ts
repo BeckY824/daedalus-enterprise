@@ -1,3 +1,4 @@
+import { 包没装 } from "@/lib/packs-off";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
@@ -8,7 +9,7 @@ import { resolveTenant } from "./tenant/workspaces";
 import { control } from "./tenant/control";
 import { 会话已作废 } from "./tenant/session-cutoff";
 import { 请求内记住 } from "./request-memo";
-import { 企业版 } from "./enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图票, 验视图票, 读会话身份, 能切换视图, 能被看, 切换视图开着 } from "./enterprise/view-as";
 import { 全进程上下文 } from "./process-als";
 import { 发货待办入口 } from "./enterprise/nav";
@@ -112,7 +113,7 @@ async function 认当前的人(): Promise<SessionUser | null> {
   if (代) return 代;
   const 真 = await getSessionUser();
   // 开关关着（CRM_ENT_VIEW_AS=0）连 cookie 都不读：和没有这个功能一样
-  if (!真 || 真.accountId || !企业版() || !切换视图开着()) return 真;
+  if (!真 || 真.accountId || !有规矩("部署") || !切换视图开着()) return 真;
   const store = await cookies();
   const 票 = store.get(视图票)?.value;
   return (票 && (await 视图里的人(票, 真, store.get(COOKIE)?.value))) || 真;
@@ -209,6 +210,6 @@ async function 按票认人(token: string): Promise<SessionUser | null> {
  */
 export async function requireUser(): Promise<SessionUser> {
   const user = await getCurrentUser();
-  if (!user) redirect((await 岗位登录人()) ? 发货待办入口 : "/api/auth/logout");
+  if (!user) redirect(!包没装("财务") && (await 岗位登录人()) ? 发货待办入口 : "/api/auth/logout");
   return user;
 }

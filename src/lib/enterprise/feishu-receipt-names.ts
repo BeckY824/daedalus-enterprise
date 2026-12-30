@@ -1,8 +1,10 @@
 /** 飞书直写的回执名字、收到时间文、本人私有客户判断、兜底卡（从 feishu-direct 搬出，只搬不改） */
 import type { Proposal } from "@/lib/agent/proposals";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 名字打码器 } from "./name-mask";
 import { 在公海的客户们, 公海名打码 } from "./phone-mask";
+
+const prisma = 包库("飞书");
 
 /** 回执里的客户名：走发送人身份的带范围 prisma（看不见的不露）；公海里整串是号码的打码，名字里夹的号按发送人打（T-1193）。
  * 送模型 = 这个名字只喂给 AI 出要点 / 待办（出来的字会写进库），不按人打 */

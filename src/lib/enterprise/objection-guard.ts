@@ -8,7 +8,7 @@
  */
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
 import { 分错线拦话 } from "./line-fix-core";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 合并异议类, 未落地状态们, 未裁定拦话, 异议待手工退回, 异议已退回 } from "./objection-core";
 import { 读组织, type 组织 } from "./org";
 import { 系统管理员们 } from "./tri-state-people";
@@ -20,7 +20,7 @@ type 读 = Pick<Prisma.TransactionClient, "entTransferObjection" | "entLineFix">
 const 没办完的线 = () => ({ OR: [{ status: "待确认" }, { status: "处理中" }] });
 /** 这几位里有没有报了分错业务线还没办完的；有 → 拦话。放回公海、分配、自动收回各处问这里（转让、合并走下面两道，一并带上） */
 export async function 等确认的分错线(db: Pick<Prisma.TransactionClient, "entLineFix">, customerIds: readonly string[]): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("教练")) return null;
   for (const 段 of 分片([...new Set(customerIds)])) if (await db.entLineFix.findFirst({ where: { ...没办完的线(), customerId: { in: 段 } }, select: { id: true } })) return 分错线拦话;
   return null;
 }
@@ -30,7 +30,7 @@ export async function 等确认的分错线(db: Pick<Prisma.TransactionClient, "
 const 未落地条件 = () => ({ OR: 未落地状态们.map((status) => ({ status })) });
 
 export async function 客户有未裁定异议(db: 读, customerIds: readonly string[], 动作: "再转" | "合并" = "再转"): Promise<string | null> {
-  if (!企业版() || !customerIds.length) return null;
+  if (!有规矩("教练") || !customerIds.length) return null;
   // 逐段 findFirst，命中就停（不用把后面几段也查完）
   for (const 段 of 分片([...new Set(customerIds)])) {
     const 行 = await db.entTransferObjection.findFirst({ where: { customerId: { in: 段 }, AND: [未落地条件()] }, select: { kind: true } });
@@ -60,7 +60,7 @@ export function 挡着项目的异议(行们: readonly 待裁定行[], p: { id: 
 
 /** 这几个项目有没有挂着没裁定的异议：项目自己的，或所在客户的客户异议且项目就在那次转让的接手人手里 */
 export async function 项目有未裁定异议(db: 读, 项目们: readonly { id: string; customerId: string; ownerId: string }[], 动作: "再转" | "合并" = "再转"): Promise<string | null> {
-  if (!企业版() || !项目们.length) return null;
+  if (!有规矩("教练") || !项目们.length) return null;
   const 选 = { projectId: true, kind: true, customerId: true, toOwnerId: true, createdAt: true } as const;
   // 项目自己的 + 所在客户的客户异议，两路各分段查；同一行可能两路都命中，下面只数条数 / 找合并类，重复无碍
   const 行们 = [
@@ -84,7 +84,7 @@ export async function 改回异议人记已退回(
   /** 每写成一行就 push 进来：整批写到一半抛错时，调用方凭它拿到已经记成「已退回」的行，补留痕和通知，不丢 */
   已记?: EntTransferObjection[],
 ): Promise<EntTransferObjection[]> {
-  if (!企业版()) return [];
+  if (!有规矩("教练")) return [];
   const 客户们 = [...new Set([...(对象.customerId ? [对象.customerId] : []), ...(对象.customerIds ?? [])])];
   if (!客户们.length && !对象.projectId) return [];
   const org = 已读org ?? (await 读组织());
@@ -113,7 +113,7 @@ export async function 改回异议人记已退回(
 export async function 手工退回放行手拨(
   db: 读, 操作人id: string, 新负责人: string, 对象: { customerIds?: readonly string[]; projectId?: string; 随转?: readonly unknown[] },
 ): Promise<boolean> {
-  if (!企业版() || !操作人id || !新负责人) return false;
+  if (!有规矩("教练") || !操作人id || !新负责人) return false;
   // 1215A-06d：带了「随转」项目的不放行（项目不能随客户落到暂停接收的人名下）；只退客户本身才放行
   if (对象.随转?.some((x) => typeof x === "string")) return false;
   const 客户们 = [...new Set(对象.customerIds ?? [])];

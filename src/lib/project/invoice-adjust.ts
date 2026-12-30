@@ -9,7 +9,7 @@
  *   - 写库：只改 Project.invoiceAmountOverride 一列，包在 开票写 里（只读管理员里的财务也放过这一笔，别的写照旧拦）
  */
 import { 查完再写 } from "@/lib/check-then-write";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能标已开票, type 谁 } from "@/lib/enterprise/permissions";
@@ -27,7 +27,7 @@ import { 公式补齐补固定 } from "./commission-formula-autofix";
 type 结果 = { ok: true; 变了: boolean } | { ok: false; error: string };
 
 export async function 改可开票金额(me: 谁 & { name: string }, projectId: string, 新值: unknown, 原因: unknown, 现在: Date = new Date()): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "可开票金额只在企业版有" };
+  if (!有规矩("财务")) return { ok: false, error: "可开票金额只在企业版有" };
   await 视图写拦("Project.invoice");
   const org = await 权限组织();
   if (!能标已开票(me, org)) return { ok: false, error: "只有系统管理员或被指定「可标已开票」的人能改可开票金额" };

@@ -1,7 +1,7 @@
 import { 名字打码页 } from "@/lib/enterprise/name-mask";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 只读角色 } from "@/lib/enterprise/permissions";
 import { 我的挂靠申请, 读只读卡天数 } from "@/lib/enterprise/attach-approval";
@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
  */
 async function AttachPage() {
   const me = await requireUser();
-  if (!企业版()) notFound();
+  if (!有规矩("项目")) notFound();
   const org = await 权限组织();
   if (!org || 只读角色(me, org)) notFound();
   const [我的, 待补建, 重复咨询, 只读天数] = await Promise.all([我的挂靠申请(me), 读待补建栏(me), 读重复咨询栏(me), 读只读卡天数()]);

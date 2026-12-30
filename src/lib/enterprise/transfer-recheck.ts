@@ -9,7 +9,7 @@ import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { defaultClient } from "@/lib/prisma";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 公海先领话 } from "./follow-perm";
 import { 交接中的客户, 读ids } from "./handover-db";
 import { 等确认的申请移交, type 等确认的申请 } from "./handover-void";
@@ -23,7 +23,7 @@ export const 刚发起移交没转话 = "有客户刚发起了移交（等接手
  * 一批里混着公海客户整批拒，同 虚线只读挡、转让挡
  */
 export async function 公海挡(ids: string[], db: Pick<Prisma.TransactionClient, "customerPool"> = defaultClient): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("移交")) return null;
   for (const 段 of 分片(ids)) if (await 看全部(() => db.customerPool.count({ where: { customerId: { in: 段 } } }))) return 公海先领话;
   return null;
 }

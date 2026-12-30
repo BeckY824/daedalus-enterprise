@@ -6,7 +6,7 @@
  * 判死时那一行被覆盖了，终止前的样子按验证痕（EntLeadVerifyLog）从头重放得出，不新造判定；痕一行不删。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 同名们 } from "./stage-dict";
@@ -63,7 +63,7 @@ export function 重放验证(痕们: readonly 痕行[], 在潜客: (at: Date) =>
 
 /** 项目从有结局改回进行中：销售初判判死的验证状态回到判死之前。之后有人重新判过的（最后一条痕不是那次初判无效）不动 */
 export async function 改回还原验证(tx: Prisma.TransactionClient, projectId: string, 现节点: string): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("线索分配")) return false;
   return 看全部(async () => {
     const v = await tx.entLeadVerify.findUnique({ where: { projectId } });
     if (!v || v.pending || v.verdict !== "无效线索" || v.finalResult !== "无效线索") return false;
@@ -81,7 +81,7 @@ export async function 改回还原验证(tx: Prisma.TransactionClient, projectId
 
 /** 撤回导入把结局退回「线索流失」：导入改回时还原掉的那次初判无效也放回去。之后有人重新判过的（最后一条痕不是它）不动 */
 export async function 撤回导入放回无效(tx: Prisma.TransactionClient, projectId: string): Promise<void> {
-  if (!企业版()) return;
+  if (!有规矩("线索分配")) return;
   await 看全部(async () => {
     const v = await tx.entLeadVerify.findUnique({ where: { projectId } });
     if (!v || v.pending || v.verdict === "无效线索") return;

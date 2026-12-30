@@ -10,7 +10,7 @@ import { 本客户疑似重复 } from "@/lib/enterprise/dupe-groups";
 import { 收藏了吗 } from "@/lib/favorites";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db"; import { 读公海评级, 读领取评级 } from "@/lib/enterprise/pool-rating-read";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
 import { 读删除头 } from "../../delete-requests/setting"; import { 页面能改沟通, 页面能删沟通, 改客户挡of, 改客户挡, 页面客户事项挡, 改不了事项的客户 } from "@/lib/enterprise/follow-perm";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
@@ -147,7 +147,7 @@ export default 名字打码页(async function CustomerDetailPage({
   记页面慢步("客户行", me.id, id, 客户起); if (!customer) {
     // 合并客户（customer-merge.ts，E-277）：旧通知、提醒、待办、书签里的 /customers/B 跳到留下的 A，带上 ?merged=B 给 A 页提示「已并入」；
     // 别的参数（focus=plan:…、project=…）照带，计划、项目都已挪到 A
-    const 去 = 企业版() ? await 并入去向(prisma, id) : null;
+    const 去 = 有规矩("客户") ? await 并入去向(prisma, id) : null;
     if (去) redirect(并入后去处(去.intoId, id, sp));
     // 只负责项目的人（用户 11-12 定）：客户看不到、名下有自己负责的项目 = 受限详情（只读卡 + 只有自己的项目）；别的照旧 404
     const 受限 = 只项目 ? await 计("受限详情", 读受限客户详情(me, id, sp.project ?? null)) : null;
@@ -166,7 +166,7 @@ export default 名字打码页(async function CustomerDetailPage({
   // 页面手里已有的客户行（负责人、公海标记）：下面 页面能改沟通 / 页面能删沟通 带上它们，不再各按 id 查一遍客户
   const 已取客户行 = { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool };
   // 公海按业务线开着：别线公海客户整页只读，只给客户名和我写的沟通；?project= 该停项目页的转过去（P-公海-21，T-0759）。放在其余取数之前
-  const 别线页 = 企业版() ? await 计("别线客户页", 别线客户页(me, id, !!customer.pool, 公海名打码(客户显名(customer), true), 只项目 ? sp : {})) : null;
+  const 别线页 = 有规矩("客户") ? await 计("别线客户页", 别线客户页(me, id, !!customer.pool, 公海名打码(客户显名(customer), true), 只项目 ? sp : {})) : null;
   if (别线页) return 别线页;
   // 叫你的那条已经做完 / 删了：照旧摆最早那条没做完的
   if (要看的计划 && customer.plans.length === 0) {
@@ -175,7 +175,7 @@ export default 名字打码页(async function CustomerDetailPage({
 
   customer.plans = earliestScheduled(customer.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1);
 
-  const 企 = 企业版(); if (企 && customer.contracts.length && (await 客户材料金额遮(me, customer.id, []))) customer.contracts = []; // 看不到金额的人不下发已签约（E-1266）
+  const 企 = 有规矩("客户"); if (企 && customer.contracts.length && (await 客户材料金额遮(me, customer.id, []))) customer.contracts = []; // 看不到金额的人不下发已签约（E-1266）
   // 已挂上无效记录的凭证（E-637）：不依赖别的，起成 promise 进下面的大 Promise.all，不多串一轮
   const 凭证们P = 企 ? 列无效凭证({ customerId: customer.id }).then((cs) => 看得到的凭证们(me, cs)).then((cs) => 附件名公海码(cs, !!customer.pool).map((c) => ({ attachmentId: c.attachmentId, name: c.name }))) : Promise.resolve([]);
   // 字段权限里改不了的格（11-03 D5-1）：档案那几格不给点，免得打开编辑框存了才被拒（规则没开 = 全能改，不读库）

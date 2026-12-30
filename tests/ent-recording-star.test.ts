@@ -315,7 +315,7 @@ describe("开关两态与入口（源码守）", () => {
   it("入口：录音旁按钮挂在 FollowAttachments 的音频行；话术库页有待确认页签；设置页有确认人卡", () => {
     expect(读("components/FollowAttachments.tsx")).toContain("<RecordingStarButton key={a.id} attachmentId={a.id}>");
     expect(读("app/(app)/script-library/page.tsx")).toContain('sp.tab === "pending"');
-    expect(读("app/(app)/settings/SettingsView.tsx")).toContain("<RecordingStarCard />");
+    expect(读("app/(app)/settings/SettingsView.tsx")).toContain("<设置卡口.RecordingStarCard />");
   });
   it("来源录音可见：页面按附件同一判定（认附件父记录），看不到只给文字", () => {
     expect(读("app/(app)/script-library/page.tsx")).toContain("认附件父记录(a, false)");
@@ -434,7 +434,7 @@ describe("待确认入口 = 勾选的确认类别里真能确认的人（1212A-6
     expect(页).toMatch(/const 只待确认 = !进库 && \(await 能进待确认\(me, org\)\)/);
     expect(页).toMatch(/if \(!进库 && !只待确认\) return <NoScriptAccess \/>/);
     expect(页).toMatch(/\{进库 && <StarTabs 当前="pending" \/>\}/);
-    expect(读("app/(app)/layout.tsx")).toMatch(/\(await 能进话术库\(user[^)]*\)[^)]*\)\) \|\| \(await 能进待确认\(user/);
+    expect(读("app/(app)/layout.tsx")).toMatch(/\(await 外壳口\.能进话术库\(user[^)]*\)[^)]*\)\) \|\| \(await 外壳口\.能进待确认\(user/);
   });
   it("撤销提名放到录音旁：按钮状态带提名 id 与能撤销；提名人能撤、旁人不能；重复提名的提示不再指向话术库", async () => {
     const org = await 组织();

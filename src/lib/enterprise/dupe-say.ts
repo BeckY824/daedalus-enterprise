@@ -11,7 +11,7 @@ import { 离职负责人找谁, 离职负责人说法 } from "./departed-owner";
 import { 全称或显名, 显名列 } from "./customer-title";
 import { 露出负责人, 负责人一行, 名撞说法, 撞上客户, type 名撞结论, type 撞号露出, type 撞号键类型 } from "./dupe-ledger";
 import { 撞号结论 } from "./contact-dedupe";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 退回公海提示 } from "./pool-rules";
 import { 公海话按角色 } from "./pool-say";
 
@@ -25,7 +25,7 @@ export type 撞号说法结果 = { 话: string; 撞?: 撞号露出 };
 export async function 撞号说法详(
   依据: string, dup: 撞到的, 我: 谁 | null, 客户: string, 我id: string, 键?: { 类型: 撞号键类型; 值: string }, 入口?: string,
 ): Promise<撞号说法结果> {
-  const 企 = 企业版();
+  const 企 = 有规矩("查重合并");
   // 公海里的（没人在跟）：同 撞号结论 那句，不露负责人、不提挂靠；我退回的另补一句（和 AI 建档、查重面板口径一致）
   if (dup.pool) {
     const 结论 = await 撞号结论(prisma, [dup.id], 我id, 我);

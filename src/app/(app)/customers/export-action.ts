@@ -10,7 +10,7 @@ import { 客户筛选条件, 认得的条件, 客户行字段, 成列表行, typ
 import { 负责人候选 } from "@/lib/owners";
 import type { 跟进导出行 } from "./export-table";
 import { 客户附件个数 } from "@/lib/attachments";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 视图外部拒, 视图外部拦 } from "@/lib/enterprise/view-as";
 import { recordAudit } from "@/lib/audit";
@@ -163,7 +163,7 @@ async function 导出客户未打码(条件: 客户条件): Promise<
       ownerName: f.owner.name,
       customerNo: 人.get(f.customerId)?.customerNo ?? null,
     }));
-  const 附件 = await 客户附件个数(prisma, rows.map((r) => r.id), 企业版());
+  const 附件 = await 客户附件个数(prisma, rows.map((r) => r.id), 有规矩("客户"));
   await 记导出(条件, rows.length, 跟进.length, rows.map((r) => r.id));
   return { ok: true, rows: await 行备注打过码(rows.map((r) => ({ ...成列表行(r, 按(r.id), 微(r.id)), 附件数: 附件.get(r.id) ?? null }))), 跟进, 截断了: 全部.length > 导出上限, 跟进截断了: 跟进行.length > 跟进上限 };
 }
@@ -264,7 +264,7 @@ async function 分段指纹(values: readonly unknown[]): Promise<string> {
 export async function 开始完整导出(条件: 客户条件, 勾选?: string[]): Promise<{ 截止: string; 客户数: number; 跟进数: number; 渠道两层: boolean; 隐藏负责人: boolean; 负责人指纹: string; /** 不能导的原因，有它就别往下取 */ 拒绝?: string }> {
   await 要能导出();
   return 排队导出(async () => {
-    const 截止 = new Date(), 渠道两层 = 企业版();
+    const 截止 = new Date(), 渠道两层 = 有规矩("客户");
     const 们 = await 导出范围(条件, 勾选);
     // 用返回值说：正式环境里动作抛的错原文到不了浏览器，看不到「请刷新」。起点是空的，不看这句硬往下取也过不了后面两步
     const 不导 = (拒绝: string) => ({ 截止: "", 客户数: 0, 跟进数: 0, 渠道两层, 隐藏负责人: false, 负责人指纹: "", 拒绝 });
@@ -294,7 +294,7 @@ async function 读一批(条件: 客户条件, 截止: Date, 类别: "客户" | 
     const all = await 取范围(们, 客户每批 + 1, (where) => prisma.customer.findMany({ where: { AND: [where, ...(游标 ? [{ id: { gt: 游标 } }] : [])] }, orderBy: { id: "asc" }, take: 客户每批 + 1, select: 客户行不带联系人 }));
     const rows = await 补主联系人(all.slice(0, 客户每批));
     const 按 = await 号码脱敏器按客户(rows.map((r) => r.id)), 微 = await 微信脱敏器();
-    const 附件 = await 客户附件个数(prisma, rows.map((r) => r.id), 企业版());
+    const 附件 = await 客户附件个数(prisma, rows.map((r) => r.id), 有规矩("客户"));
     await 让一让();
     const values = await 名字打过码(await 行备注打过码(await 分段映射(rows, (r) => ({ ...成列表行(r, 按(r.id), 微(r.id)), 附件数: 附件.get(r.id) ?? null }))));
     return { 类别: "客户" as const, rows: values, 指纹: await 分段指纹(values), 游标: all.length > 客户每批 ? rows.at(-1)!.id : null };

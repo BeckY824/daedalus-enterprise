@@ -13,7 +13,7 @@ import { 取档案 } from "@/lib/customer-extra-db";
 import { 多选条件, 多选键们, 档案条件, 等级条件, 规整多选 } from "./multi-filters";
 import { 读多选 } from "@/lib/multi-value";
 import { 读团队 } from "@/lib/sync/client"; import { 部门里的人 } from "@/lib/sync/dept-policy";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 客户额外条目们 } from "./extra-filters";
 import { 取编号条件 } from "./extra-filter-sql";
 import { 解析额外筛选, 写额外筛选, 额外筛选条件 } from "@/lib/extra-filters";
@@ -98,7 +98,7 @@ export type 客户条件 = 星条件键 & {
 
 /** 「范围」那一层条件：mine = 负责人是我；joined = 负责人不是我、我是名下项目的组员（同 组员客户编号）或创建人；visible / 没带 = 不收窄（限定层照旧管） */
 export async function 客户范围条件(scope: string | undefined, userId?: string): Promise<Prisma.CustomerWhereInput | null> {
-  if (!企业版() || !是客户范围(scope) || scope === "visible") return null;
+  if (!有规矩("客户") || !是客户范围(scope) || scope === "visible") return null;
   const me = userId ?? (await requireUser()).id;
   if (scope === "mine") return { salesOwnerId: me };
   if (scope === "due") return 客户id集合(await 待跟客户ids(me));
@@ -167,7 +167,7 @@ export function 在看子集(sp: Pick<客户条件, "batch" | "createdWithin" | 
  */
 function 公海条件(sp: 客户条件): Prisma.CustomerWhereInput {
   if (sp.pool === "1") return { pool: { isNot: null } };
-  if (在看子集(sp) && !企业版()) return {};
+  if (在看子集(sp) && !有规矩("客户")) return {};
   return { pool: { is: null } };
 }
 
@@ -186,7 +186,7 @@ export function 只按页签(where: Prisma.CustomerWhereInput): "非公海" | "�
 
 /** 阶段 / 进程筛选：按谁能看哪些项目算。给了 userId（AI 助手经 MCP）按那个人；不给 = 当前登录的人 */
 async function 项目筛选条件(sp: 客户条件, userId?: string): Promise<Prisma.CustomerWhereInput | null> {
-  if (!企业版() || (!sp.phase && !sp.node)) return null;
+  if (!有规矩("客户") || (!sp.phase && !sp.node)) return null;
   const me = await 按谁算项目(userId);
   if (!me) return { id: { in: [] } };
   return 项目阶段客户条件(me, sp);
@@ -225,7 +225,7 @@ export async function 公海页签非别线条件(userId?: string): Promise<Pris
 /** 「更多筛选」这个人能用的条目：电话按他的权限给不给，要用到才读 */
 const 额外条目of = async (xf: string, userId?: string) =>
   客户额外条目们({
-    企业版: 企业版(), 看得到电话: xf.includes("hasphone") && !(await 号码藏着(userId)), 取编号条件,
+    企业版: 有规矩("客户"), 看得到电话: xf.includes("hasphone") && !(await 号码藏着(userId)), 取编号条件,
     分配方式名们: xf.includes("assignway") ? await 分配方式字典全部名() : undefined,
   });
 
@@ -286,7 +286,7 @@ export async function 客户筛选条件(
   const 久未跟进 = 久未跟进条件(sp.idleDays);
   const 将回公海 = await 将回公海条件(sp.recycleWithin, userId);
   // 按字段类型筛（xf）：没带不读字段权限；带了按「这个人看得到的字段」换条件，看不到的当没写
-  const 企 = 企业版();
+  const 企 = 有规矩("客户");
   const 额外 = 企 && typeof sp.xf === "string" && sp.xf ? await 额外筛选条件(sp.xf, await 额外条目of(sp.xf, userId)) : [];
   // 企业版国家（1C，11-16）按客户地址里的国家（Customer.addrCountry，列表「国家」一列显示的就是它）；别的版本照旧按外贸档案的国家（CustomerExtra.country）
   const 国家 = 企 ? 多选条件("addrCountry", sp.country) : null;
@@ -304,8 +304,8 @@ export async function 客户筛选条件(
     ...(sp.grade ? { grade: sp.grade } : {}),
     ...(sp.followStatus ? { followStatus: sp.followStatus } : {}),
     ...(sp.decisionStatus ? { decisionStatus: sp.decisionStatus } : {}),
-    ...(sp.customerType && 企业版() ? { customerType: sp.customerType } : {}),
-    ...(sp.archiveTier && 企业版() ? { archiveTier: sp.archiveTier } : {}),
+    ...(sp.customerType && 有规矩("客户") ? { customerType: sp.customerType } : {}),
+    ...(sp.archiveTier && 有规矩("客户") ? { archiveTier: sp.archiveTier } : {}),
     ...(sp.salesOwnerId ? { salesOwnerId: sp.salesOwnerId } : {}),
     ...(sp.channelOwnerId ? { channelOwnerId: sp.channelOwnerId } : {}),
     ...(sp.createdWithin === "本月"
@@ -505,7 +505,7 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
   // 回收状态筛选只在三态开着、值认得出时才算数（关着地址栏带了 triState 照样走这条快路，11-12）
   if (sp.triState && 是三态筛选值(sp.triState) && (await 三态界面开着())) return null;
   // 「我参与的」要按项目组员挑客户、只看星标要带公海里的（客户筛选条件 的 全星），裸 SQL 不另写一份，走老路
-  if (((sp.scope === "joined" || sp.scope === "due") && 企业版()) || (sp.star === "1" && sp.pool !== "1")) return null;
+  if (((sp.scope === "joined" || sp.scope === "due") && 有规矩("客户")) || (sp.star === "1" && sp.pool !== "1")) return null;
   if (sp.phase || sp.node || sp.batch || sp.level || sp.dept || sp.createdWithin || sp.directOf || sp.country || sp.source || 创建时间段(sp.createdFrom, sp.createdTo) || 搜索词(sp.phone) || 久未跟进天数(sp.idleDays) || sp.recycleWithin || sp.namePending || sp.xf) return null;
   // 项目名另比同老路（客户筛选条件）：只比我能看的项目
   const kw = await 客户关键词SQL(sp.keyword, false, undefined, 项目名另比(() => 按谁算项目()));
@@ -536,7 +536,7 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
       const ids = typeof 谁 === "string" ? [谁] : [...谁];
       const q = ids.map(() => "?").join(", ");
       // 企业版不认渠道负责人（11-04，同 team-scope 可见客户）
-      if (企业版()) {
+      if (有规矩("客户")) {
         // 项目组员（V3.5.1）：本人进的组挂着的客户也算（11-24 ②只认本人），同 scope-sql 看得到的 / team-scope 限定条件的组员那支。
         // 原来这里只按负责人算，组员的客户带关键词搜不出、不带又看得到（11-24 审查）
         const 组员 = await 组员客户段();
@@ -553,16 +553,16 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
     }
     段.push('NOT EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = c.id)');
   }
-  for (const col of 等值列) if (sp[col] && (!企业版才筛.includes(col) || 企业版())) { 段.push(`c."${col}" = ?`); 值.push(sp[col]); }
+  for (const col of 等值列) if (sp[col] && (!企业版才筛.includes(col) || 有规矩("客户"))) { 段.push(`c."${col}" = ?`); 值.push(sp[col]); }
   // 客户状态可多选（企业版才认）
-  const 企 = 企业版();
+  const 企 = 有规矩("客户");
   const 状态们 = 企 ? 读多选(sp.custStatus) : [];
   if (状态们.length) { 段.push(`c."custStatus" IN (${状态们.map(() => "?").join(", ")})`); 值.push(...状态们); }
   // 客户来源（企业版才认，同 客户筛选条件）
   const 来源 = 企 ? 来源筛选SQL(sp.channelId) : null;
   if (来源) { 段.push(`(${来源.sql})`); 值.push(...来源.values); }
   // 「我负责的」（同 客户范围条件 的 mine）
-  if (sp.scope === "mine" && 企业版()) { 段.push('c."salesOwnerId" = ?'); 值.push((await requireUser()).id); }
+  if (sp.scope === "mine" && 有规矩("客户")) { 段.push('c."salesOwnerId" = ?'); 值.push((await requireUser()).id); }
   const 星 = await 星SQL(sp); 段.push(...星.段); 值.push(...星.值);
   // a 放每页条数和请求页，下面的 ? 按出现顺序绑定；页码钳在 SQL 里做（越界页回最后一页，0 条回第 1 页），和 page.tsx 原来的公式一样。
   // m 必须 MATERIALIZED：不然 SQLite 会把它内联两次，扫两遍；关键词命中一次扫完记下来，数和排序都在 m 上做

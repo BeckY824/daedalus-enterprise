@@ -54,6 +54,10 @@ describe("合并、撤回、重导前的检查", () => {
     await expect(过拦("改结局", tx, "p", { status: "交付结清" })).rejects.toThrow("假故障");
   });
 
+  it("财务包没装：节点退回不查账，项目照常往回走", async () => {
+    expect(await 过拦("节点退回", tx, "p", { p: { id: "p" }, 话: "有账" }, () => false)).toBeNull();
+  });
+
   it("财务包没装：一样也不查，合并数钱记 0", async () => {
     const 没装 = () => false;
     expect(await 全问(没装)).toEqual([null, null, null, null]);

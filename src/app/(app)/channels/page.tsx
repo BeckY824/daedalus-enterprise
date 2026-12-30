@@ -1,11 +1,11 @@
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { requireUser } from "@/lib/auth";
 import ChannelsView from "./ChannelsView";
 import { listChannelFunnel } from "./actions";
 import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 负责人候选 } from "@/lib/owners";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 可选项, 字典定义 } from "@/lib/enterprise/dict";
 import { 读渠道分期统计, 取渠道底, 读客户数们, 读回收站用量 } from "@/lib/enterprise/channel-stats-db";
 import { 读看板底数, 读公海底数 } from "@/lib/enterprise/channel-dash-db";
@@ -23,6 +23,8 @@ import "./chan-drawer.css"; import "./creator-deals.css";
 import "./chan-cell-cards.css";
 import "./chan-default-cols.css"; import { 名字打码页 } from "@/lib/enterprise/name-mask";
 
+const prisma = 包库("渠道");
+
 export const dynamic = "force-dynamic";
 
 // 老用例直接 Page() 调，不带 searchParams：当没选自定义
@@ -32,7 +34,7 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
   const sp = (await searchParams) ?? {};
   const 段 = sp.view === 自定义 ? 读日期段(sp.from, sp.to) : null;
   const 区间 = 段 ? 日期段界(段) : null;
-  const 市场 = 企业版() ? await 读市场身份(me.id) : null;
+  const 市场 = 有规矩("渠道") ? await 读市场身份(me.id) : null;
   // 打开页面不写库（11-17 复盘第 7 类）：原来这里给没挂主渠道的渠道补建同名主渠道，删了子渠道影子主渠道还留着。
   // 主渠道改在建渠道那一刻挂好（channel-main.ts 建渠道挂主）；万一还有没挂的老渠道，列表按名字归组照常显示，不补
 
@@ -80,30 +82,30 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
     读渠道分期统计(统计渠道们, new Date(), 区间, me, 底),
     // 总览看板（11-03）：每个渠道 × 本月 / 本季 / 全部（带了「自定义」再加那一段）的底数，界面按列表的筛选结果再合，口径见 channel-dash.ts；
     // 带上是谁在看：TOP5 每行拆「项目列表里 N 条、另 M 条在公海」（11-11）
-    企业版() ? 读看板底数(渠道ids, new Date(), 区间, me, 底) : Promise.resolve(null),
+    有规矩("渠道") ? 读看板底数(渠道ids, new Date(), 区间, me, 底) : Promise.resolve(null),
     prisma.user.findMany({
       where: { id: { in: [...new Set(channels.map((c) => c.createdById).filter((x): x is string => Boolean(x)))] } },
       select: { id: true, name: true },
     }),
     // 不是企业版（单测里）字典是空的，退回默认那五项，表单照样能选
-    企业版() ? 可选项("channelAttr") : Promise.resolve([...字典定义.channelAttr.默认]),
+    有规矩("渠道") ? 可选项("channelAttr") : Promise.resolve([...字典定义.channelAttr.默认]),
     // 数全部客户（和 deleteChannel 一样不按「按组织看客户」限定），不然别人名下有客户的渠道删除项不变灰
     读客户数们(),
     prisma.entChannelInvest.groupBy({ by: ["channelId"], _count: { _all: true } }),
     // 项目来源挂在渠道上的项目（11-03 A1-1），同样数全部
     看全部(() => prisma.project.groupBy({ by: ["channelId"], where: { channelId: { not: null } }, _count: { _all: true } })),
     // 行上「录投入」给谁摆：和 挡投入 同一个口径
-    (async () => (企业版() ? 能录投入(await 读组织(), me) : me.role === "ADMIN"))(),
+    (async () => (有规矩("渠道") ? 能录投入(await 读组织(), me) : me.role === "ADMIN"))(),
     // 新建、编辑、停用、删除给谁摆（10-30 B1）：和 actions.ts 的 挡管 同一个口径；团队版照旧谁都摆
-    (async () => !企业版() || 能管渠道(await 读组织(), me))(),
+    (async () => !有规矩("渠道") || 能管渠道(await 读组织(), me))(),
     // 进公海那一段（11-04 P-界面-09）：只给市场成员 / 市场管理，按创建人归
     市场 ? 读公海底数(渠道ids, 市场.圈, new Date(), 区间) : Promise.resolve(null),
     市场?.视角 === "市场管理" ? prisma.user.findMany({ where: { id: { in: 市场.圈 } }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
-    企业版() ? 读主渠道们() : Promise.resolve([]),
-    企业版() ? 可选项("channelStrategy") : Promise.resolve([] as string[]),
-    企业版() ? 读创成底(渠道ids, new Date(), 区间, me, 底) : Promise.resolve(null),
+    有规矩("渠道") ? 读主渠道们() : Promise.resolve([]),
+    有规矩("渠道") ? 可选项("channelStrategy") : Promise.resolve([] as string[]),
+    有规矩("渠道") ? 读创成底(渠道ids, new Date(), 区间, me, 底) : Promise.resolve(null),
     // 回收站里还用着的，删除项一样先灰（T-1623）
-    (async () => (!企业版() || 能管渠道(await 读组织(), me) ? 读回收站用量() : null))(),
+    (async () => (!有规矩("渠道") || 能管渠道(await 读组织(), me) ? 读回收站用量() : null))(),
   ]);
   const 创建人 = new Map(创建人们.map((u) => [u.id, u.name]));
   const 投入数 = new Map(投入笔数.map((x) => [x.channelId, x._count._all]));
@@ -125,7 +127,7 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
       看板段={段}
       创成={创成}
       主渠道们={主渠道们}
-      两层={企业版()}
+      两层={有规矩("渠道")}
       策略选项={策略选项}
       公海={市场 && 公海底数 ? { 底: 公海底数, 视角: 市场.视角, 创建人们: 圈里的人 } : null}
       // 子渠道自己没填属性的沿用主渠道的（迁移 118，P-渠道-11）：列表、属性筛选、看板「按属性分布」吃的都是沿用后的；只读时带出，不回写

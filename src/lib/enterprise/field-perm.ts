@@ -13,7 +13,7 @@
  * 纯数据和纯函数在 field-perm-table.ts（设置页客户端组件 import 那个），这里 re-export 再加读库的两个。
  */
 import { 字段权限key, 字段级别of, 规整字段配置, 改不了的话, 按教练字段, 教练字段级别, type 字段名, type 字段级别 } from "./field-perm-table";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 export * from "./field-perm-table";
 
@@ -32,7 +32,7 @@ export async function 字段权限of(userId?: string | null): Promise<(名: 字�
   const { 规则开着 } = await import("./rules");
   const 开 = await 规则开着("字段权限");
   // 销售教练（Q9）规则关着也藏电话：企业版里规则关着也得认一下人
-  if (!开 && !企业版()) return 全能改;
+  if (!开 && !有规矩("权限")) return 全能改;
   let id: string | null;
   try {
     id = userId === undefined ? (await (await import("@/lib/auth")).getCurrentUser())?.id ?? null : userId;

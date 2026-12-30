@@ -2,13 +2,13 @@ import type { Prisma } from "@/generated/prisma";
 import { 能力, 能力有效 } from "@/lib/capability";
 import { 能力表, type 能力key } from "@/lib/capability-data";
 import { 能力键前缀, 解析能力值 } from "@/lib/capability-store";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 /**
  * 批量转让、每人每月限额两个付费开关（T-0813，E-1412）。两个键分开，都是二阶段前已有：没设 = 开，显式 false 才关；有授权文件但没含 = 关。
  * 不是企业版没有付费开关这回事，一律照旧能用。
  */
-const 能用 = (key: 能力key, 判: () => boolean = () => 能力(key)): boolean => !企业版() || 判();
+const 能用 = (key: 能力key, 判: () => boolean = () => 能力(key)): boolean => !有规矩("线索分配") || 判();
 
 /** 页面摆不摆「批量转让」入口 */
 export const 批量转让能用 = (): boolean => 能用(能力表.批量转让);

@@ -5,11 +5,11 @@
  * 再并上这一列的节点条件；列键白名单、偏移 / 条数有上限都在 读看板一列 里。切换视图（只读预览）里照样能用（不写库）
  */
 import { requireUser } from "@/lib/auth";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { getBusiness } from "@/lib/business";
 import { 读看板一列, 每列条数 } from "@/lib/project/list";
 import type { 项目行 } from "@/lib/project/board";
-import { 看板三态点 } from "@/lib/project/board-tri-dots";
+import { 看板口 } from "@/packs/board-steps";
 import type { 三态标 } from "@/lib/enterprise/tri-state-label";
 import { 电话筛选失效, 筛选变了话 } from "@/lib/enterprise/stale-phone-filter";
 import { 客户页看板条件, type 客户页看板地址 } from "./board-query";
@@ -36,7 +36,7 @@ export type 再看结果 = { ok: true; 行: 项目行[]; 总: number; 三态点?
  */
 export async function 再看一列(地址栏: unknown, 列: unknown, 偏移: unknown, 条数: unknown = 每列条数): Promise<再看结果> {
   const me = await requireUser();
-  if (!企业版() || !(await getBusiness()).projectMode) return { ok: false, error: "项目看板没开" };
+  if (!有规矩("客户") || !(await getBusiness()).projectMode) return { ok: false, error: "项目看板没开" };
   if (typeof 地址栏 !== "string" || typeof 列 !== "string" || typeof 偏移 !== "number" || typeof 条数 !== "number") return { ok: false, error: "参数不对" };
   // 查询串里的值都是字符串；同名参数出现两次及以上直接拒（首屏那头会收成数组、当没筛，两边口径对不上）
   const 值 = new Map<string, string>();
@@ -55,5 +55,5 @@ export async function 再看一列(地址栏: unknown, 列: unknown, 偏移: unk
   // 看板列里恒按最近改过在前（同改动前的看板）：客户页上点的排序不带进来，只管看板临时切成的项目列表
   const r = await 读看板一列(me, { ...项目, sort: undefined, 客户, 仅项目客户 }, 列, 偏移, 条数);
   if (!r) return { ok: false, error: "参数不对" };
-  return { ok: true, 行: r.行, 总: r.总, 三态点: await 看板三态点(r.行) };
+  return { ok: true, 行: r.行, 总: r.总, 三态点: await 看板口.看板三态点(r.行) };
 }

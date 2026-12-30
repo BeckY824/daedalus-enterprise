@@ -14,7 +14,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 占着待分配 } from "./permissions";
 import { 发待分配提醒, 满额提醒收件人 } from "./lead-full-notice";
 import type { 组织 } from "./org-core";
@@ -24,7 +24,7 @@ export async function 标待分配(
   提醒: { org: 组织; 名: string; 谁建的: string; 为什么: string } | null,
   今 = new Date(),
 ): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("线索分配")) return false;
   // 写不套点击人的写范围（看全部）：入口已查过他能不能分；条线总管理对条线里非下属的新线索可读不可写，套着就悄悄写不进（11-21 审查）
   const 标上 = (await 看全部(() => prisma.project.updateMany({ where: { id: projectId, phase: "线索", result: null, pooledAt: null }, data: { awaitAssignAt: 今 } }))).count === 1;
   if (!标上) return false;
@@ -65,7 +65,7 @@ export const 待分配转让不能生效 = "原负责人在这位客户下还有
  * 看全部：限定层按负责人滤，占位人自己的项目本来看得到，但查漏了就放过去了，所以不限定
  */
 export async function 待分配占位的客户(db: Prisma.TransactionClient | typeof prisma, 人: string, customerIds: string[]): Promise<Set<string>> {
-  if (!企业版() || !customerIds.length) return new Set();
+  if (!有规矩("线索分配") || !customerIds.length) return new Set();
   // 带「不为空」的 IN 过 999 位 Prisma 拆不了批：每段 500 位查
   const 们 = await 分段查(customerIds, (段) => 看全部(() => db.project.findMany({ where: { customerId: { in: 段 }, ownerId: 人, awaitAssignAt: { not: null }, pooledAt: null, deletedAt: null }, select: { customerId: true } })));
   return new Set(们.map((p) => p.customerId));
@@ -76,7 +76,7 @@ export async function 待分配占位的客户(db: Prisma.TransactionClient | ty
  * 服务端拦截仍走查库版
  */
 export function 占着待分配的项目在内(人: string, 项目们: readonly { ownerId: string; awaitAssignAt?: Date | null; pooledAt?: Date | null; deletedAt?: Date | null }[]): boolean {
-  if (!企业版()) return false;
+  if (!有规矩("线索分配")) return false;
   return 项目们.some((p) => p.ownerId === 人 && !!p.awaitAssignAt && !p.pooledAt && !p.deletedAt);
 }
 

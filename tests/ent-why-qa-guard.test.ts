@@ -32,8 +32,8 @@ it("入口只在电脑端：手机端（Drawer）不传 能问为什么", () => 
   expect(界面).toMatch(/\{能问为什么 && <WhyBox/);
 });
 it("服务端动作开头先过企业版闸（在任何取数之前）", () => {
-  expect(动作).toMatch(/from "@\/lib\/enterprise\/switch"/);
-  const i = 动作.indexOf("if (!企业版()) return 不在;");
+  expect(动作).toMatch(/from "@\/lib\/house-rules"/);
+  const i = 动作.indexOf('if (!有规矩("客户")) return 不在;');
   expect(i).toBeGreaterThan(0);
   expect(i).toBeLessThan(动作.indexOf("看得到的客户(customerId)"));
 });

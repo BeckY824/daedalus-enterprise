@@ -18,7 +18,7 @@
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织, 是系统管理员of, type 组织 } from "./org";
 import { 管理员类别们of, 直属上级of } from "./org-core";
 import { 只读角色, 只看的人 } from "./permissions";
@@ -114,7 +114,7 @@ export type 发起完 =
 export type 发起判 = { ok: true; 直接: boolean; 确认人: 确认人[]; A: 项目行; B: 项目行 } | { ok: false; 原因: string[] };
 
 export async function 发起前判(db: Tx | 库, 留下id: string, 并掉id: string, me: 合并人, org: 组织 | null, 交给: Awaited<ReturnType<typeof 现在交给>>, 查暂停 = true): Promise<发起判> {
-  if (!企业版() || !org) return { ok: false, 原因: ["只有企业版能发跨负责人合并"] };
+  if (!有规矩("查重合并") || !org) return { ok: false, 原因: ["只有企业版能发跨负责人合并"] };
   if (只读身份(me, org)) return { ok: false, 原因: ["你现在是只读身份，不能发起合并"] };
   const [A, B] = [await 读项目(db, 留下id), await 读项目(db, 并掉id)];
   if (!A || !B) return { ok: false, 原因: ["项目不存在或已删除，刷新看看"] };
@@ -226,7 +226,7 @@ export type 处理完 = { 状态: (typeof 跨并状态)[keyof typeof 跨并状�
  * 失败（四项有变、被 拦的原因 拦下）= 已失效并写原因，返回 ok:false + 原因；「刚被别人改过」（并发）放回待确认。拒绝原因必填
  */
 export async function 处理跨并申请(db: 库, requestId: string, me: 合并人, 结论: "确认" | "拒绝", opt: { 原因?: string; 现在?: Date } = {}): Promise<结果<处理完>> {
-  if (!企业版()) return { ok: false, error: "只有企业版有跨负责人合并" };
+  if (!有规矩("查重合并")) return { ok: false, error: "只有企业版有跨负责人合并" };
   const 现在 = opt.现在 ?? new Date();
   const org = await 权限组织();
   if (!org) return { ok: false, error: "只有企业版有跨负责人合并" };
@@ -311,7 +311,7 @@ async function 执行申请(db: 库, org: 组织, r: NonNullable<Awaited<ReturnT
 
 /** 发起人撤回申请（只在待确认时） */
 export async function 撤回跨并申请(db: 库, requestId: string, me: 合并人, 现在: Date = new Date()): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "只有企业版有跨负责人合并" };
+  if (!有规矩("查重合并")) return { ok: false, error: "只有企业版有跨负责人合并" };
   if (只读身份(me, await 权限组织())) return { ok: false, error: "你现在是只读身份，不能撤回合并申请" };
   try {
     return await 看全部(() => db.$transaction(async (tx) => {
@@ -335,7 +335,7 @@ export async function 撤回跨并申请(db: 库, requestId: string, me: 合并�
  * 正在执行的那笔碰上到期被扫：跨并后补记 的条件更新（状态要是执行中）会让整笔回滚，结果一致
  */
 export async function 扫过期跨并申请(db: 库, 现在: Date = new Date()): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("查重合并")) return 0;
   const 们 = await db.entProjectMergeRequest.findMany({ where: { status: { in: [跨并状态.待确认, 跨并状态.执行中] }, expiresAt: { lte: 现在 } }, select: { id: true, status: true, fromProjectId: true, intoProjectId: true, byUserId: true } });
   let n = 0;
   for (const r of 们) {
@@ -352,7 +352,7 @@ export async function 扫过期跨并申请(db: 库, 现在: Date = new Date()):
  * 不管到期没到期，只要还在待确认就能作废（执行中的那笔马上就并完或失效，不开）
  */
 export async function 作废跨并申请(db: 库, requestId: string, me: 合并人, 原因: string, 现在: Date = new Date()): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "只有企业版有跨负责人合并" };
+  if (!有规矩("查重合并")) return { ok: false, error: "只有企业版有跨负责人合并" };
   const org = await 权限组织();
   if (!org || !是系统管理员of(org, me.id)) return { ok: false, error: "只有系统管理员能作废合并申请" };
   const 话 = 原因.trim();

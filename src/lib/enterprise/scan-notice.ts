@@ -11,7 +11,7 @@
 import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { getSetting, setSetting } from "@/lib/settings";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "./org";
 import { 直属上级of, 离职直属上级 } from "./org-core";
 import { 系统管理员们 } from "./tri-state-people";
@@ -128,7 +128,7 @@ async function 发一轮(轮: 一轮, 条们: Awaited<ReturnType<typeof prisma.e
  * 开关关了 / 不是企业版 = 都不做（返回 null）。自己出错由调用方兜；扫和发各管各的水位，发失败不记水位、下一遍再试
  */
 export async function 钟上扫库检测(现在: Date = new Date()): Promise<扫库明细 | null> {
-  if (!企业版() || !(await 扫库检测开着())) { 记夜扫没跑("扫库检测"); return null; }
+  if (!有规矩("通知") || !(await 扫库检测开着())) { 记夜扫没跑("扫库检测"); return null; }
   const 今天 = beijingDay(现在);
   const 昨天 = 前一天(今天);
   const 明细: 扫库明细 = { 扫: null, 发: null };
@@ -165,7 +165,7 @@ export function 前几天(day: string, n: number): string {
  * 一天一次（Setting 水位），北京 00:05 后、避开备份窗口才开始；按范围一次删光，停机几天后开机第一遍就把所有超期的清掉。开关关着照清。不是企业版 = null
  */
 export async function 钟上清扫库记录(现在: Date = new Date()): Promise<{ 查询: number; 触发: number } | null> {
-  if (!企业版()) return null;
+  if (!有规矩("通知")) return null;
   if (在备份窗口(现在) || 钟点(现在) < 扫库扫时刻) { 记夜扫没跑("扫库记录清理"); return null; } // 清理和扫一起：00:05 后、避开备份窗口（E-387）
   const 今天 = beijingDay(现在);
   if ((await getSetting<string>(扫库清水位键)) === 今天) return null;

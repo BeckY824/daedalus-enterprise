@@ -231,7 +231,7 @@ describe("c2 现值开关下的关键旅程", () => {
     const 领 = (n: 名) => 当(n, () => 领取(["四号客"]));
     到(现在 + 10 * 分);
     const 自领 = await 领("甲");
-    expect(自领).toEqual({ ok: false, error: "原负责人不能领回" });
+    expect(自领).toEqual({ ok: false, error: "还在冷却期，原负责人暂时不能领回" });
     expect((await 客("四号客")).pool).not.toBeNull();
     await 都拒("领取", () => 领取(["四号客"]).then((r) => (r.ok && !r.updated ? { ok: false } : r)));
     const 得 = 成(await 领("乙"));

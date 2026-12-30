@@ -2,7 +2,7 @@
  * 渠道漏斗「商机」「订单」点开的名单（T-1096）：和看板数的是同一批项目、同一套到达时间（看板项目们 + 商机时间 / 订单时间），
  * 只列看的人在项目列表或公海页里看得到的；两边都列不出的不给，也不说有几个。客户名露不露、打码照项目列表。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看得到的客户, 露客户 } from "@/lib/project/db";
@@ -14,6 +14,8 @@ import { 取渠道底 } from "./channel-stats-db";
 import { 看板项目们 } from "./channel-dash-db";
 import { 渠道不进分组统计 } from "./channel-main-core";
 import { 周期们, 自定义, 看板各档, 商机时间, 订单时间, type 档 } from "./channel-dash";
+
+const prisma = 包库("渠道");
 
 export type 漏斗层 = "商机" | "订单";
 export type 漏斗名单参数 = { channelIds: string[]; 层: 漏斗层; 期: 档; from?: string; to?: string };

@@ -1,5 +1,5 @@
 import { getCurrentUser } from "@/lib/auth";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 挡改设置 } from "@/lib/enterprise/edit-perm";
 import { 合上改动 } from "@/lib/project/org-rules";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   if (!me) return Response.json({ ok: false, error: "请先登录" }, { status: 401 });
   const 回 = (r: 试算答, status = 200) => Response.json(r, { status, headers: { "Cache-Control": "no-store" } });
   try {
-    if (!企业版()) return 回({ ok: false, error: "组织规则是企业版的功能" }, 403);
+    if (!有规矩("权限")) return 回({ ok: false, error: "组织规则是企业版的功能" }, 403);
     const 挡 = await 挡改设置(me, "必填字段");
     if (挡) return 回({ ok: false, error: `进程必填字段${挡}` }, 403);
     const 必填 = ((await req.json().catch(() => null)) as { 必填?: Record<string, string[] | null> } | null)?.必填;

@@ -18,7 +18,8 @@ import type { 谁 } from "@/lib/enterprise/permissions";
 import { 能管项目, 露客户, 看得到的客户 } from "./db";
 import { 结算开着 } from "./settle-switch";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
-import { 看得到金额, 没看到话, 只能看话 } from "./fee-values";
+import { 项目口 } from "@/packs/project-steps";
+import { 没看到话, 只能看话 } from "./settle-words";
 
 export const 承接联系人动作 = "broker-contact";
 export const 不在候选话 = "这位联系人不在这个项目的客户 / 项目联系人里";
@@ -55,7 +56,7 @@ async function 露资料吗(me: 谁, 项: { customerId: string; ownerId: string;
 export async function 读承接联系人(me: 谁, projectId: string): Promise<{ ok: true; 值: 承接联系人读 } | { ok: false; error: string }> {
   if (!结算开着()) return { ok: true, 值: { 显示: false } };
   const org = await 权限组织();
-  const 项 = await 看得到金额(me, org, String(projectId ?? ""));
+  const 项 = await 项目口.看得到金额(me, org, String(projectId ?? ""));
   if (!项) return { ok: false, error: 没看到话 };
   const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true, ownerId: true, pooledAt: true, brokerContactId: true, brokerContact: { select: { id: true, name: true } } } });
   if (!p) return { ok: false, error: 没看到话 };
@@ -72,7 +73,7 @@ export async function 存承接联系人(me: 谁 & { name: string }, projectId: 
   const 新id = 联系人id === null || 联系人id === undefined || 联系人id === "" ? null : typeof 联系人id === "string" ? 联系人id : undefined;
   if (新id === undefined) return { ok: false, error: "联系人不对" };
   const org = await 权限组织();
-  const 项 = await 看得到金额(me, org, String(projectId ?? ""));
+  const 项 = await 项目口.看得到金额(me, org, String(projectId ?? ""));
   if (!项) return { ok: false, error: 没看到话 };
   if (项.只能看) return { ok: false, error: 只能看话 };
   // 露资料这一道在事务外判（别线公海只读走外面的库连接，事务里调会排在事务后面干等）

@@ -5,7 +5,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 项目合并验证步 } from "@/lib/enterprise/project-merge-guard";
 import { 看全部 } from "@/lib/team-scope";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
@@ -16,7 +16,7 @@ import { 有效线索节点 } from "./stage-gates";
 export const 等复核的 = ["市场复核", "总管理终判"] as const;
 
 export async function 等复核拦(db: Pick<Prisma.TransactionClient, "entLeadVerify">, projectId: string): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("线索分配")) return null;
   const v = await db.entLeadVerify.findUnique({ where: { projectId }, select: { pending: true } });
   if (!v?.pending) return null;
   if ((等复核的 as readonly string[]).includes(v.pending)) return `这条线索在等${步叫法[v.pending] ?? v.pending}，复核完再动`;
@@ -28,7 +28,7 @@ export async function 等复核拦(db: Pick<Prisma.TransactionClient, "entLeadVe
  * 手动 / 自动 / 批量分配（assign-actions.ts 分前看、分项目给事务里）和改项目换负责人都问它。不是企业版 null
  */
 export async function 验证中不能改派(db: Pick<Prisma.TransactionClient, "entLeadVerify">, projectId: string): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("线索分配")) return null;
   const v = await db.entLeadVerify.findUnique({ where: { projectId }, select: { pending: true } });
   if (!v?.pending) return null;
   return `这条线索在验证中（等${步叫法[v.pending] ?? v.pending}），不能分配、不能改负责人；验证走完或先撤回验证再分`;
@@ -39,7 +39,7 @@ export async function 验证中不能改派(db: Pick<Prisma.TransactionClient, "
  * 不然复核人、终验销售跟着负责人一起换了。看全部：同事负责的项目也跟着走，不受操作人范围限制。在公海里的项目不跟着走，不算。不是企业版 null
  */
 export async function 客户有验证中线索(db: Pick<Prisma.TransactionClient, "entLeadVerify">, customerIds: string[]): Promise<string | null> {
-  if (!企业版() || !customerIds.length) return null;
+  if (!有规矩("线索分配") || !customerIds.length) return null;
   // 带「不为空」的 IN 过 999 位 Prisma 拆不了批：每段 500 位各查一条，找到就停
   let v: { pending: string | null; project: { name: string } } | null = null;
   for (const 段 of 分片(customerIds)) {
@@ -60,7 +60,7 @@ export async function 客户有验证中线索(db: Pick<Prisma.TransactionClient
  */
 export async function 客户验证中不能放公海(db: Pick<Prisma.TransactionClient, "entLeadVerify">, customerIds: string[]): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
-  if (!企业版() || !customerIds.length) return 出;
+  if (!有规矩("线索分配") || !customerIds.length) return 出;
   const 行 = await 分段查(customerIds, (段) => 看全部(() => db.entLeadVerify.findMany({ where: { pending: { not: null }, project: { customerId: { in: 段 }, pooledAt: null, deletedAt: null } },
     select: { pending: true, project: { select: { name: true, customerId: true } } },
   })));
@@ -81,7 +81,7 @@ export async function 客户验证中不能放公海(db: Pick<Prisma.Transaction
  * 这时候要重启被并的项目照常放行，不说「终局」。不是企业版 null
  */
 export async function 复核判死拦(db: Pick<Prisma.TransactionClient, "entLeadVerify" | "entLeadVerifyLog">, projectId: string): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("线索分配")) return null;
   const v = await db.entLeadVerify.findUnique({ where: { projectId }, select: { finalResult: true } });
   if (v?.finalResult !== "无效线索") return null;
   const 末 = await db.entLeadVerifyLog.findFirst({ where: { projectId, verdict: "无效" }, orderBy: { at: "desc" }, select: { step: true } });
@@ -98,7 +98,7 @@ export const 进公海清验证步 = "进公海清验证";
  * 放回、超时回收、客户整体进公海连带、离职放进公海四处同一笔事务里调（和 进公海清组员 并排）。不是企业版不动
  */
 export async function 进公海清验证(tx: Pick<Prisma.TransactionClient, "entLeadVerify" | "entLeadVerifyLog">, projectIds: string[], 操作人: string): Promise<void> {
-  if (!企业版() || !projectIds.length) return;
+  if (!有规矩("线索分配") || !projectIds.length) return;
   for (let i = 0; i < projectIds.length; i += 500) {
     const 这批 = projectIds.slice(i, i + 500);
     const 有 = await 看全部(() => tx.entLeadVerify.findMany({ where: { projectId: { in: 这批 } }, select: { projectId: true, verdict: true, pending: true } }));

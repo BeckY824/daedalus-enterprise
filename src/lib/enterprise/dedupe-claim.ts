@@ -28,7 +28,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 是市场成员of, type 组织 } from "./org-core";
 import { 自动分配池, 读线部门, 读挑人底子, 补记销售管理起算 } from "./assign-eta";
 import { 两条线 } from "./assign-line";
@@ -76,7 +76,7 @@ export const 查重领取口径 = { 新建线索项目: true };
  */
 export type 查重撞公海卡 = "销售" | "自动分配";
 export function 查重领取角色(org: 组织 | null, userId: string): 查重撞公海卡 | null {
-  if (!org || !企业版() || org.只看某人?.has(userId)) return null;
+  if (!org || !有规矩("查重合并") || org.只看某人?.has(userId)) return null;
   const 们 = org.成员.get(userId)?.角色们 ?? [];
   if (们.some((r) => r === "sales" || r === "sales_mgr")) return "销售";
   if (是市场成员of(org, userId) || 们.includes("director")) return "自动分配";
@@ -291,7 +291,7 @@ export async function 查重领取记沟通(tx: Prisma.TransactionClient, 记的
     });
     // 二期（P-沟通-16 ③）：E-564 定 5 个入口都标，重复标记和「未计入」标签都走正常判定
     await 记重复标记(tx, 跟进.id);
-    await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId: p.id, node: 本套名(p.node, 字典of(企业版())), withProjectCreate: 建项目带出 } });
+    await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId: p.id, node: 本套名(p.node, 字典of(有规矩("查重合并"))), withProjectCreate: 建项目带出 } });
     await 记沟通编号(tx, 跟进.id, p.id, 好.nextStepAt ?? null, now);
     if (!建项目带出) await 点评后有进展(tx, { projectId: p.id, 谁: 记的人, 事件: { 种: "跟进" }, 现在: now }); // F-072：挂到原有项目才算进展
     await 记沟通标记(tx, 跟进.id, p.id, p.phase, false);

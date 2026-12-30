@@ -7,7 +7,7 @@
  * - 重复点、网页先改过：已完成就不再写；计划日已不是提醒里那天就不动；顺延带版本，两端同时点只成一次
  */
 import { 是岗位账号 } from "./finance-people";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
 import { 带审计来源 } from "@/lib/audit";
 import { calendarDay, calendarDaysBetween } from "@/lib/schedule-date";
@@ -19,6 +19,8 @@ import { 第几个工作日 } from "./objection-remind";
 import { 完整链接 } from "./feishu-push";
 import { 解计划键, 读计划们, 归他, 计划日, 提醒按钮对他开着, 重画通知卡, 按钮动作们, 不在了话, 不归你话, type 按钮动作, type 计划行 } from "./feishu-notice-card";
 import type { 卡片 } from "./feishu-card";
+
+const prisma = 包库("飞书");
 
 type 吐司 = { type: "info" | "success" | "error" | "warning"; content: string };
 /** 响应带新卡的写法按飞书卡片 2.0 公开文档（card.type = raw），没连真飞书验证过 */

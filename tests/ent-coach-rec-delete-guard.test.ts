@@ -1,6 +1,6 @@
 /**
  * 守门（T-1150）：录音文件删了找不回来。src 里能删录音文件的调用处按「文件 → 几处」登记在这里，多一处少一处都红。
- * 红了先确认新的那处：停用清理（enterprise.coachRec.keepOld，coach-rec-keep-old.ts）时该不该删、系统收起的（heldStatus 非空）会不会被删掉，再改登记。
+ * 红了先确认新的那处：停用清理（enterprise.coachRec.keepOld，rec-keep-old.ts）时该不该删、系统收起的（heldStatus 非空）会不会被删掉，再改登记。
  */
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
@@ -24,18 +24,18 @@ const 本地删 = /(?<![\p{L}\p{N}_.])删\s*\(/gu;
 const 碰录音 = /coach-rec-store|录音根|录音目录|认录音文件|["'`/]coach-rec["'`]/u;
 
 const 登记: Record<string, number> = {
-  "lib/enterprise/coach-rec-asr-settings.ts 直删": 2,
-  "lib/enterprise/coach-rec-db.ts 删法": 11,
-  "lib/enterprise/coach-rec-housekeep.ts 删法": 4,
-  "lib/enterprise/coach-rec-housekeep.ts 直删": 1,
-  "lib/enterprise/coach-rec-jobs.ts 删法": 1,
-  "lib/enterprise/coach-rec-jobs.ts 直删": 2,
-  "lib/enterprise/coach-rec-read.ts 删法": 1,
-  "lib/enterprise/coach-rec-restore.ts 删法": 1,
-  "lib/enterprise/coach-rec-shrink.ts 删法": 1,
-  "lib/enterprise/coach-rec-shrink.ts 直删": 1,
-  "lib/enterprise/coach-rec-shrink.ts 本地删": 7,
-  "lib/enterprise/coach-rec-store.ts 直删": 9,
+  "lib/enterprise/recording/rec-asr-settings.ts 直删": 2,
+  "lib/enterprise/recording/rec-db.ts 删法": 11,
+  "lib/enterprise/recording/rec-housekeep.ts 删法": 4,
+  "lib/enterprise/recording/rec-housekeep.ts 直删": 1,
+  "lib/enterprise/recording/rec-jobs.ts 删法": 1,
+  "lib/enterprise/recording/rec-jobs.ts 直删": 2,
+  "lib/enterprise/recording/rec-read.ts 删法": 1,
+  "lib/enterprise/recording/rec-restore.ts 删法": 1,
+  "lib/enterprise/recording/rec-shrink.ts 删法": 1,
+  "lib/enterprise/recording/rec-shrink.ts 直删": 1,
+  "lib/enterprise/recording/rec-shrink.ts 本地删": 7,
+  "lib/enterprise/recording/rec-store.ts 直删": 9,
   "lib/enterprise/coach-topic-db.ts 删法": 1,
   "lib/enterprise/follow-rec-saved.ts 删法": 1,
 };

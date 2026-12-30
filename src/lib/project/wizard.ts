@@ -22,7 +22,7 @@ import { 下一步文字上限 } from "./project-fields";
 import { 是占位值 } from "./required";
 import { 新项目默认值 } from "./proj-fields";
 import type { 补潜客培育 } from "./nurture";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
 import { 认业务线, 业务线不认得, type 项目线 } from "@/lib/enterprise/assign-line";
 import { 新项目所在地, type 新项目所在地输入 } from "./profile-rules";
@@ -307,7 +307,7 @@ export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: P
         // 指定回复时间（11-17）：企业版建档填了才有值
         ...(好.企业?.指定回复 ?? {}),
         // 合同状态（迁移 101）落「起草中」；分配方式（11-01）、项目来源（建档向导里查过库）只有企业版建档才写，团队版一律空，渠道统计回落到客户来源
-        ...新项目默认值(企业版(), { 分配方式: 好.企业?.分配方式名 ?? null, 项目来源: 好.企业?.项目来源 ?? null }),
+        ...新项目默认值(有规矩("项目"), { 分配方式: 好.企业?.分配方式名 ?? null, 项目来源: 好.企业?.项目来源 ?? null }),
       },
     });
     await tx.projectNodeLog.create({ data: { projectId: 项目.id, userId: me.id, toPhase: 落.phase, toNode: 落.node } });

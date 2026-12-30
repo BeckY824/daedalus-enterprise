@@ -48,7 +48,7 @@ import { 渠道被改过 } from "./channel-owner";
 export { 培育留下话, 培育低价留下话, 沟通培育留下话, 沟通培育低价留下话, 带走对不上话 };
 import { 要挂项目的类型 } from "../project/follow-needs-project-text";
 import { 企业版字典, 本套名 } from "../project/stage-dict";
-import { 不是同号留痕SQL } from "../enterprise/same-number-mark"; import { 企业版 } from "../enterprise/switch";
+import { 不是同号留痕SQL } from "../enterprise/same-number-mark"; import { 有规矩 } from "@/lib/house-rules";
 import { 名下挂着移交, 撤回导入移交没了结话, 撤回导入项目随客户没撤话, 撤回导入客户随项目没撤话, 恢复导入移交没了结话, 恢复导入项目随客户没恢复话 } from "../enterprise/transfer-recheck";
 import { 补底价键 } from "../project/rate-keys";
 import { 捞回客户号落主联系人 } from "../enterprise/restore-number-to-contact";
@@ -760,7 +760,7 @@ export async function 恢复一批(批次Id: string, 用户: Actor, opts: { 段�
   // 企业版客户没有电话（E-260）：数据脚本之前撤回的批次，快照里客户电话不是空的，建回来又带着号（建回 照快照写）。
   // 整批都建回完再挪（这一批的联系人也建回了，号落到他们身上，不另按客户名建一位）：照回收站捞回那样落到主联系人、客户电话置空。
   // 每 100 位一个小事务；断了再调一次接着来（挪过的客户电话已经空了，不会再挪）
-  if (企业版()) await 建回的客户号落主联系人(批次Id);
+  if (有规矩("导入")) await 建回的客户号落主联系人(批次Id);
 
   const n = await prisma.$transaction(async (tx) => {
     const n = await tx.entImportBatch.updateMany({ where: { id: 批次Id, status: "restoring" }, data: { status: "done", revertedAt: null } });

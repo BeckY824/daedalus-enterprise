@@ -4,6 +4,32 @@ import type { Prisma } from "@/generated/prisma";
 
 export type 包名 = "财务" | "教练" | "飞书" | "渠道" | "看板";
 
+/** 一个渠道在一个币种上的签约额（AI 查询工具的渠道口） */
+export type 渠道币额 = { 币种: string; 合计: number };
+
+/** AI 查回款时按项目名 / 客户名对上了什么（agent/named-project.ts 算） */
+export type 问到的 = {
+  /** 除了项目名 / 客户名，没带别的条件：查到 0 笔才敢说「没有」 */
+  只按名: boolean;
+  /** 不出总数、按项目分开给：按项目名问对上多个，或对上了不止一位客户 */
+  分开: boolean;
+  /** 超过上限没列出的项目个数 */
+  没列: number;
+  /** 客户 = 本来就看得到客户名的才有 */
+  项目们: { id: string; 项目: string; 客户?: string; customerId: string; 阶段: string; 钱看不到: boolean }[];
+  /** 项目名同时是别的一位客户的名字，只有项目回款有。话 = 给模型的说明；名 = 问的那个名字（程序直答用） */
+  不是这位客户的?: { 名: string; 话: string };
+};
+
+/** 提成查询另附的两段（AI 查询工具的提成口） */
+export type 没算出来说明 = { 说明: string; 按原因: Record<string, number>; 项目: { 项目: string; 原因: string }[]; 没列出?: number };
+export type 一段<行> = { 项目: 行[]; 本人合计?: string; 没列出?: number };
+export type 本人提成说明 = { 说明: string } & 一段<{ 项目: string; 固定时间: string; 本人提成: string }> & { 看得到的?: 一段<{ 项目: string; 本人提成: string }> };
+
+/** 程序直答问回款要的料（AI 查询工具的回款合计口）：对上了哪些项目（其中哪些计入合计）、逐笔到账（外币没折算的单列） */
+type 到账笔 = { projectId: string; paidAt: Date; amount: number; currency: string; 项目: string };
+export type 回款料 = { 问到?: 问到的; 计项目: Set<string>; 笔: 到账笔[]; 未折: 到账笔[] };
+
 /** 夜间任务插在钟上那一遍的哪个位置（先后就是这里写的次序，位置在 project/nightly.ts 里） */
 export type 夜间位置 = "回收站清理前" | "到期提醒后" | "一遍末尾";
 
@@ -70,6 +96,8 @@ export type 拦料 = {
   删前财务记录: Record<string, never>;
   删前已开票: { invoiced?: boolean | null; invoicedAmount?: number | null };
   改结局: { status: unknown };
+  /** p = 整个项目行；话 = 有账时回的那句 */
+  节点退回: { p: object; 话: string };
   导入过备货: { 原: { phase: string; node: string }; 到: { phase: string; node: string }; 点交付: boolean };
 };
 export type 拦位置 = keyof 拦料;
@@ -98,3 +126,38 @@ export type 外推 = {
   推几条: (ids: readonly string[]) => Promise<void>;
   推汇总: (userId: string, ids: readonly string[], m: 汇总消息, 种类?: string) => Promise<void>;
 };
+
+/** 节点 / 结局写入里插步的位置（先后就是这里写的次序，位置在 project/node-write.ts 里） */
+export type 节点位置 = "写节点后" | "改回" | "记变更后";
+
+type 节点落点 = { phase: string; node: string; result: string | null };
+
+export type 节点走动料 = {
+  tx: Prisma.TransactionClient;
+  项目id: string;
+  从: 节点落点;
+  到: 节点落点;
+  操作人: { id: string };
+  留痕: { userId: string; reason?: string | null; at?: Date };
+  /** 各入口传给 改项目节点 的开关，含义见那边的入参 */
+  入: { 不登记汇率?: boolean; 补底价不发本人?: boolean; 导入不固定?: boolean; 不建发货单?: boolean; 点出来的?: boolean };
+  /** 这一下之前是不是已经取消了的（写项目之前读的） */
+  原已取消: boolean;
+  /** 前面的步带给后面的步；底座不认里面是什么 */
+  带: Map<string, unknown>;
+};
+
+export type 节点步 = {
+  /** 分段计时、报错归属用的名字 */
+  名: string;
+  包: 包名;
+  /** 不给 = 每次都跑 */
+  当?: (料: 节点走动料) => boolean;
+  做: (料: 节点走动料) => Promise<unknown>;
+};
+
+/** 合同改动后调付款阶段时带的记号（finance-board/stage-db.ts） */
+export type 加回标记 = { 加回?: boolean; 后有加款?: boolean };
+
+/** 两个结算开关此刻的状态（调用方用 结算口径开关() 取；纯函数里只收布尔，好测） */
+export type 口径开关 = { 每人选: boolean; 隐底价: boolean };

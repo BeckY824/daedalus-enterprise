@@ -11,7 +11,7 @@
  */
 import { X读进程, 沟通让出, 进程是资料 } from "@/lib/agent/process-notes";
 import type { SessionUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
@@ -38,6 +38,8 @@ import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterpris
 import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 抹金额 } from "@/lib/ai-card-money";
+
+const prisma = 包库("看板");
 
 export type 复盘卡 = { 结论: string; 关键节点: string[]; 卡点: string[]; 下次可以怎么做: string[]; 依据记录ids: string[] };
 export type 复盘结果 = { ok: true; 卡: 复盘卡 } | { ok: false; error: string };

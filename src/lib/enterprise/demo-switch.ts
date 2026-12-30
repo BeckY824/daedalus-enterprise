@@ -5,7 +5,7 @@
  * 给客户试用的演示服务器才开：CRM_DEMO_SWITCH=1，而且必须同时是企业版、自部署（不是托管版、不是桌面端）。
  * 开着等于**谁拿到地址谁就能以任何人（包括老板）身份进来**——正式部署永远不设。
  */
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import type { 组织 } from "./org";
 import { multiTenant } from "@/lib/tenant/context";
 import { 本地模式 } from "@/lib/desktop/cloud";
@@ -13,7 +13,7 @@ import { 业务角色 as 角色顺序, 角色名, type 业务角色 } from "@/li
 import { 同名带邮箱 } from "@/lib/utils";
 
 export function 演示切换(): boolean {
-  return process.env.CRM_DEMO_SWITCH === "1" && 企业版() && !multiTenant() && !本地模式();
+  return process.env.CRM_DEMO_SWITCH === "1" && 有规矩("部署") && !multiTenant() && !本地模式();
 }
 
 export type 演示人 = {

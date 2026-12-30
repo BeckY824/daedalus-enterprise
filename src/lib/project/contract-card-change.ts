@@ -7,11 +7,14 @@ import { prisma } from "@/lib/prisma";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 财务板块开着 } from "./finance-board/switch";
-import { 签订合同已完成, 是补零, 取消不补零, 丢单话, 丢了 } from "./finance-board/change-guard";
-import { 能发起, 不能发起话, 先撤结算话, type 项目 } from "./finance-board/contract-change-db";
+import { 丢单话, 不能发起话, 先撤结算话 } from "./contract-words";
+import { 合同口 } from "@/packs/contract-steps";
+import { 签订合同已完成, 丢了 } from "./nodes";
 import { 合计合同, type 合同行 } from "./contracts";
 import type { 合同操作人 } from "./contracts-db";
 import type { 合同卡数据 } from "./contract-card";
+
+type 项目 = Parameters<typeof 合同口.能发起>[1];
 
 const 等谁: Record<string, string> = {
   待审: "有一笔变更在等财务审",
@@ -21,14 +24,14 @@ const 等谁: Record<string, string> = {
 
 export async function 合同卡变更of(me: 合同操作人, org: 组织, 行: Omit<项目, "members"> & { 已加入?: string[] }, 行们: readonly 合同行[]): Promise<合同卡数据["变更"]> {
   const p = { ...行, members: (行.已加入 ?? []).map((userId) => ({ userId })) };
-  if (!财务板块开着() || !签订合同已完成(p)) return undefined;
+  if (!合同口.有改合同() || !财务板块开着() || !签订合同已完成(p)) return undefined;
   const 原 = 合计合同(行们, p);
   // 从没录过金额的：服务端放行直接录，发起变更反而不收
   if (原.数 == null) return undefined;
   // 补录 0 金额（T-1213）照旧
   const 能补 = (!p.pooledAt && p.ownerId === me.id) || 是系统管理员(me, org);
-  if (!行们.length && 能补 && 是补零(p, { contractAmount: 1 }) && !(await 取消不补零(prisma, p))) return undefined;
-  const 可发起 = 能发起(me, p, org);
+  if (!行们.length && 能补 && 合同口.是补零(p, { contractAmount: 1 }) && !(await 合同口.取消不补零(prisma, p))) return undefined;
+  const 可发起 = 合同口.能发起(me, p, org);
   if (!可发起) return { 可发起, 灰: 不能发起话 };
   if (丢了(p)) return { 可发起, 灰: 丢单话 };
   if (p.settleStatus === "已确认") return { 可发起, 灰: 先撤结算话 };

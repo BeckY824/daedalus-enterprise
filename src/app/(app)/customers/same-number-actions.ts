@@ -6,7 +6,7 @@
  */
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 
@@ -14,7 +14,7 @@ export type 同号录入结果 = { ok: true; 反馈: string } | { ok: false; err
 
 export async function 同号协同录入(类型: string, 值: string, 录入: { 渠道id?: string | null; 内容?: string | null }): Promise<同号录入结果> {
   const me = await requireUser();
-  if (!企业版()) return { ok: false, error: "企业版才有这个功能" };
+  if (!有规矩("客户")) return { ok: false, error: "企业版才有这个功能" };
   const 号 = 验号码(类型, 值);
   if (!号.ok) return { ok: false, error: 号.提示 };
   const r = await 同号再次录入(me, 号, { 入口: "手工建档", 渠道id: 录入.渠道id ?? null, 内容: String(录入.内容 ?? "").slice(0, 2000) });

@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 字典定义 } from "./dict-kinds";
 import { 企业版只用项目 } from "./project-only";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 有效类别们 } from "./reason-class-read";
 import { 算客户状态, 只剩仅记录用, 客户状态id, type 算状态的项目 } from "./cust-status-auto";
 
@@ -158,7 +158,7 @@ export async function 跟着项目重算(db: 库, 开: boolean, customerIds: Ite
 export async function 进出公海重算(db: 库, customerIds: Iterable<string | null | undefined>): Promise<number> {
   // 算出来是 null（名下一个算数的项目都没有）、库里有值的不清空（导入带的、零项目存的「成交」），同 全量重算客户状态 不把导入带了状态的清空；
   // 只有结局项目的照常落库（B37「随领取自然落库」；M-状态-01 那 566 家存潜在、只有一条流失线索的，领取时落成流失，复审 11-25）
-  return 企业版() ? 重算客户状态(db, customerIds, undefined, { 不清空: true }) : 0;
+  return 有规矩("客户") ? 重算客户状态(db, customerIds, undefined, { 不清空: true }) : 0;
 }
 
 /** 不在事务里的写入口用：自己读开关、开着才算 */

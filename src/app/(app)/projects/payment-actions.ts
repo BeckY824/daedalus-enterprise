@@ -9,13 +9,14 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 金额 } from "@/lib/currency";
 import { dayjs } from "@/lib/utils";
 import { 记回款 as 记, 删回款 as 删, type 回款提交 } from "@/lib/project/payment-db";
 import { 手填回款汇率 as 手填, 重取回款汇率 as 重取 } from "@/lib/project/payment-fx-db";
 import { 录赢单汇率 as 录赢单, 重取赢单汇率 as 重取赢单 } from "@/lib/project/order-fx-db";
 import { 记自动推进 } from "@/lib/project/auto-advance";
+import { 包没装 } from "@/lib/packs-off";
 
 const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
 const 不是企业版 = { ok: false as const, error: "回款是企业版的功能" };
@@ -35,10 +36,11 @@ const 日 = (d: Date) => dayjs(d).format("YYYY-MM-DD");
 
 /** 记一笔回款：时间、币种、金额都必填 */
 export async function 记回款(projectId: string, x: 回款提交) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return 不是企业版;
+    if (!有规矩("财务")) return 不是企业版;
     const r = await 记(me, projectId, x);
     if (!r.ok) return r;
     await recordAudit({
@@ -55,6 +57,7 @@ export async function 记回款(projectId: string, x: 回款提交) {
 
 /** 财务（和系统管理员）手填 / 补一笔回款的汇率，原因必填；已确认拒改。操作记录在 lib 里随事务写 */
 export async function 手填回款汇率(paymentId: string, rate: number, reason: string, currency?: string) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
@@ -68,6 +71,7 @@ export async function 手填回款汇率(paymentId: string, rate: number, reason
 
 /** 重取一笔「汇率待补」回款的汇率（财务 / 系统管理员，未确认的才行）；取不到回 取到: false，界面提示一句 */
 export async function 重取回款汇率(paymentId: string) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
@@ -80,6 +84,7 @@ export async function 重取回款汇率(paymentId: string) {
 
 /** 财务（和系统管理员）录赢单日汇率并锁定（1217A-191）；服务端再判身份、已锁拒改 */
 export async function 录赢单日汇率(projectId: string, currency: string, rate: number, 选项?: { 原因?: string; 看到?: { rate: number | null; day: string }; 确认差大?: boolean }) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
@@ -92,6 +97,7 @@ export async function 录赢单日汇率(projectId: string, currency: string, ra
 
 /** 重取没取到的赢单日汇率（只有财务 / 系统管理员点）；没取到回 取到: false */
 export async function 重取赢单日汇率(projectId: string) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
@@ -104,10 +110,11 @@ export async function 重取赢单日汇率(projectId: string) {
 
 /** 删一笔回款（记错了删掉重记） */
 export async function 删回款(paymentId: string) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return 不是企业版;
+    if (!有规矩("财务")) return 不是企业版;
     const r = await 删(me, paymentId);
     if (!r.ok) return r;
     await recordAudit({

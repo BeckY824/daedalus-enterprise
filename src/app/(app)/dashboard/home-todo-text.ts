@@ -1,6 +1,6 @@
 import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
 import { 待分配筛名 } from "@/lib/enterprise/await-assign-core";
-import type { 待回复主题数 } from "./CoachTopicTodo";
+import type { 待回复主题数 } from "@/lib/enterprise/coach-todo-type";
 import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
 
 /**

@@ -22,7 +22,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 记联系号码改动 } from "@/lib/enterprise/contact-change-log";
 import { 看全部, 同事的客户, 只读话, 只读客户 } from "@/lib/team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 不在了 } from "@/lib/not-there";
 import { 挂靠说明上限, 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
@@ -69,7 +69,7 @@ async function 看得到的人(contactId: unknown) {
 export async function 挂到客户(contactId: string, customerId: string, note?: string | null): Promise<结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return 关着;
+    if (!有规矩("客户")) return 关着;
     const 说 = 规整说明(note);
     if (!说.ok) return 说;
     const 人 = await 看得到的人(contactId);
@@ -116,7 +116,7 @@ async function 取一行(me: Awaited<ReturnType<typeof requireUser>>, linkId: un
 export async function 改挂靠说明(linkId: string, note: string | null): Promise<结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return 关着;
+    if (!有规矩("客户")) return 关着;
     const 说 = 规整说明(note);
     if (!说.ok) return 说;
     const r = await 取一行(me, linkId);
@@ -138,7 +138,7 @@ export async function 改挂靠说明(linkId: string, note: string | null): Prom
 export async function 解除挂靠(linkId: string): Promise<结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return 关着;
+    if (!有规矩("客户")) return 关着;
     const r = await 取一行(me, linkId);
     if (!r.ok) return r;
     if (r.行.customerId === r.行.contact.customerId) return { ok: false, error: "主客户不能解除，只能换成别的客户" };
@@ -162,7 +162,7 @@ export async function 解除挂靠(linkId: string): Promise<结果> {
 export async function 换主客户(contactId: string, newCustomerId: string): Promise<结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return 关着;
+    if (!有规矩("客户")) return 关着;
     if (typeof contactId !== "string" || !contactId) return 人不在;
     // 主客户那一头要能改：限定层查得到这位联系人（挂靠看得到的不算）
     const 人 = await prisma.contact.findUnique({ where: { id: contactId }, select: { id: true, name: true, customerId: true } });
@@ -203,7 +203,7 @@ export async function 换主客户(contactId: string, newCustomerId: string): Pr
 export async function 设为主号(contactId: string, 号码id: string): Promise<结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return 关着;
+    if (!有规矩("客户")) return 关着;
     if (typeof contactId !== "string" || !contactId) return 人不在;
     if (typeof 号码id !== "string" || !号码id) return { ok: false, error: "请选一个号码" };
     // 主客户那一头要看得到（限定层查）、不是只读的，再过 客户事项挡（同 saveContact）

@@ -14,8 +14,8 @@ export async function 读改权限(): Promise<改权限配置> {
 
 /** 我能不能改这一项：能 = null，不能 = 那句「只有……能改」 */
 export async function 挡改设置(me: { id: string; role: string }, 项: 设置项名, 目标?: string): Promise<string | null> {
-  const { 企业版 } = await import("./switch");
-  if (!企业版()) return me.role === "ADMIN" ? null : "只有老板能改";
+  const { 有规矩 } = await import("@/lib/house-rules");
+  if (!有规矩("权限")) return me.role === "ADMIN" ? null : "只有老板能改";
   const 配置 = await 读改权限();
   const { 读组织 } = await import("./org");
   return 能改设置(await 读组织(), me, 项, 配置, 目标) ? null : 谁能改的话(配置, 项);

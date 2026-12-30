@@ -21,7 +21,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "./view-as";
 import { 读组织 } from "./org";
 import { 规则开着 } from "./rules";
@@ -57,7 +57,7 @@ const 算晚了分钟 = 2;
 
 /** 建好之后标成「待分配（定时）」：只认还在线索阶段、没结局、不在公海的 */
 export async function 标定时分配(projectId: string, at: Date, 接手人: string | null, 今 = new Date()): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!有规矩("线索分配")) return false;
   const r = await prisma.project.updateMany({
     where: { id: projectId, phase: "线索", result: null, pooledAt: null },
     data: { awaitAssignAt: 今, scheduledAssignAt: at, scheduledAssignTo: 接手人 },
@@ -182,7 +182,7 @@ export type 定时分配明细 = { 执行: number; 没分出去: number; 作废:
 /** 钟上一遍：先作废失效的，再执行到点的（最早的先）。从不抛 */
 export async function 定时分配扫一遍(现在: Date = new Date()): Promise<定时分配明细> {
   const 明细: 定时分配明细 = { 执行: 0, 没分出去: 0, 作废: 0 };
-  if (!企业版()) return 明细;
+  if (!有规矩("线索分配")) return 明细;
   try {
     if (await 视图中跳过()) { 记夜扫没跑("定时分配"); return 明细; }
     await 在一轮里(() => 看全部(async () => {

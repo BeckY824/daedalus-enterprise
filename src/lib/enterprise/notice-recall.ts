@@ -10,7 +10,7 @@ import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 import { 公海名打码 } from "./phone-mask";
 import { notify } from "./notify";
 import { 通知里的客户名, 通知里的项目名 } from "./notice-mask";
-import { 收回接手退回开票 } from "@/lib/project/finance-board/invoice-ask-taken";
+import { 合同口 } from "@/packs/contract-steps";
 import { 客户显名, 显名列 } from "./customer-title";
 import { 名单, 公海分给你文案, 公海分给你键头, 拆键尾, 拼键尾 } from "./notice-pool-assign";
 
@@ -105,7 +105,7 @@ export async function 收回撤销转让的通知(退了: readonly { id: string;
   const 全 = 退了.map((x) => x.id);
   await 收回市场改分通知(全, new Date(), 最早(全));
   await 更正同事项目通知(全, 最早(全));
-  await 收回接手退回开票(新负责人);
+  await 合同口.收回接手退回开票(新负责人);
 }
 
 /** notice-sources.ts 这两种键是 slice(0, 300) */

@@ -4,6 +4,7 @@
  * 同 设新建限角色：只有系统管理员（能改后台设置）；写 Setting + 操作日志；写完 忘掉企业版范围()，被设的人变了立刻生效。
  * 判断在 lib/enterprise/coach-scope.ts；总开关默认关，关着时名单存着但不起作用。
  */
+import { 包没装 } from "@/lib/packs-off";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -27,6 +28,7 @@ async function 能改的人() {
 const 不能改 = { ok: false as const, error: "只有系统管理员能改教练的范围" };
 
 export async function 设教练范围开关(on: boolean): Promise<结果> {
+  if (包没装("教练")) return { ok: false as const, error: "这个版本没有开通教练" };
   const who = await 能改的人();
   if (!who) return 不能改;
   try {
@@ -47,6 +49,7 @@ export async function 设教练范围开关(on: boolean): Promise<结果> {
 
 /** 给一位教练设「带哪些人」；ids 空 = 清掉他的名单（开关开着时，名单为空 = 看不到任何人的客户和项目） */
 export async function 设教练范围名单(coachId: string, ids: unknown): Promise<结果> {
+  if (包没装("教练")) return { ok: false as const, error: "这个版本没有开通教练" };
   const who = await 能改的人();
   if (!who) return 不能改;
   try {

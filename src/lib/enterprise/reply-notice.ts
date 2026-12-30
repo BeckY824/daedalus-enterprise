@@ -26,7 +26,7 @@ import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
 import { 待分配链接 } from "./await-assign-core";
 import { 带放弃链接 } from "./notice-sources";
 import { 读组织 } from "./org";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "./view-as";
 import { 能分配的人们 } from "./await-assign";
 import { 有内容的沟通, type 判定词表, type 沟通附件 } from "./tri-state-quota";
@@ -150,7 +150,7 @@ const 待分配汇总种: 汇总种 = {
 
 /** 扫一遍，回新记了几条通知。从不抛 */
 export async function 指定回复提醒扫一遍(现在: Date = new Date()): Promise<number> {
-  if (!企业版() || !回复提醒开) { 记夜扫没跑("指定回复提醒"); return 0; }
+  if (!有规矩("跟进") || !回复提醒开) { 记夜扫没跑("指定回复提醒"); return 0; }
   try {
     if (await 视图中跳过()) { 记夜扫没跑("指定回复提醒"); return 0; }
     const 发了 = await 在一轮里((轮) => 看全部(async () => {
@@ -240,7 +240,7 @@ async function 起链前算(们: readonly { id: string; name: string }[], 现在
 }
 
 export async function 待回复客户of(userId: string, 现在: Date = new Date()): Promise<待回复客户数 | null> {
-  if (!企业版() || !回复提醒开) return null;
+  if (!有规矩("跟进") || !回复提醒开) return null;
   try {
     const 起前候选 = 起链前候选(userId, 现在).catch((e) => { console.error("[指定回复提醒] 起链前的线索没取到", e); return [] as { id: string; name: string }[]; });
     const [们, 超时们, 候们] = await Promise.all([窗口里的(现在, userId), 我超时未跟进的(userId), 起前候选]);

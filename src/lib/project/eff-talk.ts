@@ -1,4 +1,4 @@
-import { beijingDay } from "@/lib/business-clock";
+import { 加天, 周一of } from "@/lib/business-clock";
 import type { 组织 } from "@/lib/enterprise/org";
 
 /**
@@ -16,14 +16,7 @@ export const 读周数 = (v?: string): number => ((周数们 as readonly number[
 export const 读状态 = (v?: string): "ok" | "bad" | "" => (v === "ok" || v === "bad" ? v : "");
 
 const 日 = /^\d{4}-\d{2}-\d{2}$/;
-/** YYYY-MM-DD 加减几个日历日（纯日历运算，不碰时区） */
-export function 加天(day: string, n: number): string {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
-}
-const 星期几 = (day: string): number => new Date(`${day}T00:00:00Z`).getUTCDay();
-/** 这一瞬间所在的北京周的周一（YYYY-MM-DD） */
-export const 周一of = (at: Date): string => { const d = beijingDay(at); return 加天(d, -((星期几(d) + 6) % 7)); };
+export { 加天, 周一of };
 
 export type 周 = {
   /** 周一的北京日期 */

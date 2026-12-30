@@ -8,8 +8,8 @@ import { 自助注册已关闭 } from "@/lib/tenant/signup-policy";
 import { 企业版门口 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import DemoLogin from "./DemoLogin";
-import { 飞书登录凭据, type 飞书登录失败 } from "@/lib/enterprise/feishu-login";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 服务端零散口, type 飞书登录失败 } from "@/packs/misc-server-steps";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读授权 } from "@/lib/license";
 import { 登录页页脚 } from "@/lib/license-view";
 import { 站内路径, 飞书登录地址 } from "@/lib/safe-next";
@@ -24,6 +24,7 @@ const 飞书原因: Record<飞书登录失败, string> = {
   dup: "CRM 里有不止一个账号对得上你的飞书账号，认不出是哪个。无法登录请联系管理员。",
   taken: "对得上你的 CRM 账号已经绑定了别的飞书身份。无法登录请联系管理员。",
   inactive: "你的 CRM 账号已停用。无法登录请联系管理员。",
+  nopack: "这个账号只能用发货待办，这个版本没有开通",
 };
 
 /**
@@ -53,7 +54,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       自部署  —— 管理员在设置里建的成员，登录名是 admin、zhangsan 这样的用户名
     写死一个的话，另一半人会对着一个填不进去的框反复试。
   */
-  const 有飞书 = (await 飞书登录凭据()) !== null;
+  const 有飞书 = (await 服务端零散口.飞书登录凭据()) !== null;
   /*
     在飞书里点通知进来的（11-06）：本来就是飞书身份，不用再多按一下「用飞书登录」，直接走授权，回到那一页。
     只在带 next 时：退出登录后回到的 /login 不带 next，不会被自动登回去；
@@ -62,7 +63,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (有飞书 && 去处 && !reason && admin !== "1" && 在飞书里((await headers()).get("user-agent") ?? "")) redirect(飞书登录地址(去处));
   const 飞书没成 = typeof reason === "string" && reason.startsWith("feishu-") ? 飞书原因[reason.slice(7) as 飞书登录失败] : undefined;
   /* 商业版页脚：只企业版且非托管才有（与「居中」同条件）；只原样显示授权文件里的有效期，不比较、不变色、不拦登录（2.2 口径） */
-  const 居中卡 = 企业版() && !multiTenant();
+  const 居中卡 = 有规矩("部署") && !multiTenant();
   const 页脚 = 登录页页脚(居中卡, 读授权);
   return (
     <LoginForm

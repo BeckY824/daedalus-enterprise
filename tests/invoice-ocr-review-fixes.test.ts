@@ -3,7 +3,8 @@
  * 公司名、号码全是编的；日期用旧年份。
  */
 import { describe, expect, it } from "vitest";
-import { 认字段, 像有两张票, 成行, type 文字块 } from "@/lib/invoice-ocr/fields";
+import { 认字段, 像有两张票 } from "@/lib/invoice-ocr/fields";
+import { 成行, type 文字块 } from "@/lib/file-ocr/blocks";
 
 const 块 = (text: string, x: number, y: number, h = 14): 文字块 => ({ text, x, y, h });
 const 块认 = (块们: 文字块[]) => 认字段(成行(块们), 块们);

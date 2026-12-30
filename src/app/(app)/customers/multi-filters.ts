@@ -3,7 +3,7 @@
  * 地址栏写法见 lib/multi-value.ts；同一项里几个值是「或」，不同项照旧「且」。query.ts、页面、跨页全选、导出都从这里认值
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter";
 import { 认进程 } from "@/lib/project/node-filter";
 import { 字典of } from "@/lib/project/stage-dict";
@@ -15,7 +15,7 @@ const 认: Record<string, (v: string) => boolean> = {
   custStatus: () => true, country: () => true, source: () => true,
   channelId: (v) => !!认来源筛选(v),
   level: (v) => v === 未分级 || /^[SABCD]$/.test(v),
-  node: (v) => !企业版() || !!认进程(v, 字典of(true)),
+  node: (v) => !有规矩("客户") || !!认进程(v, 字典of(true)),
 };
 export const 多选键们 = Object.keys(认);
 
@@ -36,7 +36,7 @@ export const 多选条件 = (字段: "custStatus" | "addrCountry", raw: unknown)
 export function 等级条件(raw: unknown): Prisma.CustomerWhereInput | null {
   const 们 = 读多选(raw).filter(认.level);
   // 企业版级别多一档 S（定稿 P5 第 23 条）；C 连带还没改过来的 D 一起筛（启动时会把 D 改成 C，这里兜底）
-  const 字母 = [...new Set(们.filter((v) => v !== 未分级).flatMap((v) => (v === "C" && 企业版() ? ["C", "D"] : [v])))];
+  const 字母 = [...new Set(们.filter((v) => v !== 未分级).flatMap((v) => (v === "C" && 有规矩("客户") ? ["C", "D"] : [v])))];
   const 档 = 或起来<Prisma.CustomerExtraWhereInput>(字母.map((level) => ({ level })));
   return 或起来<Prisma.CustomerWhereInput>([
     ...(档 ? [{ extra: { is: 档 } }] : []),

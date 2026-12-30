@@ -1,5 +1,7 @@
 "use server";
 
+import { 包没装 } from "@/lib/packs-off";
+import { 是岗位账号 } from "@/lib/enterprise/finance-people";
 import { 是历史创建人账号 } from "@/lib/pool";
 import { 哈希密码, 核对密码串, 要升级 } from "@/lib/password";
 import { headers } from "next/headers";
@@ -10,7 +12,7 @@ import { multiTenant } from "@/lib/tenant/context";
 import { verifyAccount } from "@/lib/tenant/accounts";
 import { accessibleWorkspacesFor } from "@/lib/tenant/workspace-access";
 import { 能用密码登录, 密码登录拒绝话 } from "@/lib/enterprise/password-login";
-import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
+import { 服务端零散口 } from "@/packs/misc-server-steps";
 
 export type LoginResult =
   | { ok: true; 选工作区?: boolean }
@@ -85,7 +87,7 @@ export async function login(email: string, password: string): Promise<LoginResul
 
   const user = await prisma.user.findUnique({ where: { email: 账号 } });
   // 企业版接了飞书登录（11-03）：密码只给系统管理员兜底，登不进一律同一句（lib/enterprise/password-login.ts）
-  const 只给管理员 = (await 飞书登录凭据()) !== null;
+  const 只给管理员 = (await 服务端零散口.飞书登录凭据()) !== null;
 
   if (!user || !user.active || 是历史创建人账号(user.email)) {
     keys.forEach(([k, 上限]) => 记一次失败(k, Date.now(), 上限));
@@ -101,6 +103,8 @@ export async function login(email: string, password: string): Promise<LoginResul
     keys.forEach(([k, 上限]) => 记一次失败(k, Date.now(), 上限));
     return { ok: false, error: 密码登录拒绝话 };
   }
+  // 只有发货待办一页的岗位账号，财务包没装时没地方可去：说清，不让登进去又被退出来（T-1704）
+  if (包没装("财务") && (await 是岗位账号(user.id))) return { ok: false, error: "这个账号只能用发货待办，这个版本没有开通" };
   // 老的 bcrypt 串趁这次对上换成 scrypt；只认库里还是这一串时才换，别盖掉同一刻刚改的新密码
   if (要升级(user.password)) {
     await prisma.user.updateMany({ where: { id: user.id, password: user.password }, data: { password: await 哈希密码(password) } });

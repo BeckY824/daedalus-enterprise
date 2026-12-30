@@ -32,7 +32,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {ProjectInvoiceCard} from '@/app/(app)/projects/[id]/ProjectInvoiceCard';
-    import {ProjectPaymentsCard} from '@/app/(app)/projects/[id]/ProjectExtras';
+    import {ProjectPaymentsCard} from '@/app/(app)/projects/[id]/finance/PaymentsCard';
     import {排进发票录入} from '@/app/(app)/projects/[id]/invoice-handoff';
     window.__排=排进发票录入;
     const root=createRoot(document.getElementById('root'));

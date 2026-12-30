@@ -19,7 +19,7 @@ import { requireUser, type SessionUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 授权允许, 能力表 } from "@/lib/capability";
 import { 没这项话 } from "@/lib/enterprise/lead-giveup-core";
 import { 规则, 规则开着, type 规则名 } from "@/lib/enterprise/rules";
@@ -43,7 +43,7 @@ import {
   通讯录来源们, 通讯录来源名, 读通讯录设置, 读凭据概况, 开关通讯录同步, 存角色对照, 存通讯录凭据, 存通讯录间隔, 同步通讯录, 对照能给的角色,
   type 通讯录来源, type 通讯录设置, type 凭据概况, type 通讯录一次结果, type 通讯录间隔,
 } from "@/lib/enterprise/org-sync";
-import { 测试飞书连接, 读飞书表配置, 存飞书表, 主表们, type 测试结果, type 飞书表概况 } from "@/lib/enterprise/feishu-connect";
+import { 设置口, type 主表们, type 测试结果, type 飞书表概况 } from "@/packs/settings-server";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 
 /** ok 时可带一句提示（设线自动保留 / 失去系统管理员）；改自己会失去系统管理员时回 要确认（界面弹二次确认，确认了带 确认 再来） */
@@ -57,7 +57,7 @@ function 改完了() {
 
 /** 能改组织架构、业务角色、规则的人（11-01 只认业务角色）：总管理 director，勾了「不管设置」的不行；管理员 admin 只读。不能改返回 null */
 async function 能改的人() {
-  if (!企业版()) return null;
+  if (!有规矩("权限")) return null;
   const me = await requireUser();
   return 能改后台设置(me, await 权限组织()) ? { me } : null;
 }
@@ -477,7 +477,7 @@ export async function 预估历史起算(日期: string): Promise<{ ok: true; �
 
 /** 「后台设置谁能改」里管的那几样（字段权限表等）：企业版，再按表查；能改给 me，不能改给那句话 */
 async function 能改这项(项: 设置项名): Promise<{ me: SessionUser } | { error: string }> {
-  if (!企业版()) return { error: "这是企业版组织架构里的设置" };
+  if (!有规矩("权限")) return { error: "这是企业版组织架构里的设置" };
   const me = await requireUser();
   const 挡 = await 挡改设置(me, 项);
   return 挡 ? { error: `${设置项[项].名}${挡}` } : { me };
@@ -793,7 +793,7 @@ export async function 测试飞书连接动作(p: { 填?: { appId?: string; appS
   if (p && typeof p !== "object") return { ok: false, error: "参数不对" };
   const 串 = (v: unknown) => (typeof v === "string" ? v : undefined);
   try {
-    return { ok: true, 结果: await 测试飞书连接({ 填: { appId: 串(p?.填?.appId), appSecret: 串(p?.填?.appSecret) }, 链接: 串(p?.链接) }) };
+    return { ok: true, 结果: await 设置口.测试飞书连接({ 填: { appId: 串(p?.填?.appId), appSecret: 串(p?.填?.appSecret) }, 链接: 串(p?.链接) }) };
   } catch (e) {
     return 不在了(e);
   }
@@ -803,7 +803,7 @@ export async function 飞书表概况(): Promise<{ ok: true; 概况: 飞书表�
   const who = await 能改的人();
   if (!who) return 不能改;
   try {
-    return { ok: true, 概况: await 读飞书表配置(), 主表们 };
+    return { ok: true, 概况: await 设置口.读飞书表配置(), 主表们: 设置口.主表们() };
   } catch (e) {
     return 不在了(e);
   }
@@ -816,7 +816,7 @@ export async function 设飞书表(链接: string, 选: Record<string, string | 
   if (拒) return 拒;
   if (typeof 链接 !== "string" || !选 || typeof 选 !== "object") return { ok: false, error: "参数不对" };
   try {
-    const r = await 存飞书表({ 链接, 选 }, who.me);
+    const r = await 设置口.存飞书表({ 链接, 选 }, who.me);
     if (r.ok) 改完了();
     return r;
   } catch (e) {

@@ -9,7 +9,7 @@ import { 公海文字打码, 号码脱敏器按客户, 公海脱敏, 公海脱�
 import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 负责人候选 } from "@/lib/owners";
 import { 号码种类表, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 被新建限角色拦, 只看的人, 只读角色 } from "@/lib/enterprise/permissions"; import { 只看写挡话 } from "@/lib/enterprise/create-why";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
@@ -77,14 +77,14 @@ async function ContactsPage({
   const 号 = 按(null); // 未归属联系人没有客户
   const 微 = await 微信脱敏器();
   // 公海客户名下的联系人：号码、微信、邮箱在服务端打公海码（E-628 三）
-  const 公海们 = 企业版() ? await 在公海的客户们(rows.map((c) => c.customer.id)) : new Set<string>();
+  const 公海们 = 有规矩("客户") ? await 在公海的客户们(rows.map((c) => c.customer.id)) : new Set<string>();
   // 企业版联系人挂多位客户（P13）：所属客户后面摆 +N，鼠标停上去看另外挂在哪几位（开关关着给空）
   const 另挂 = await 联系人另挂(rows.map((c) => c.id)), 打 = await 名字打码器(); // 另挂的是别家客户（T-1099）
   /*
     企业版「添加联系人」用和客户页一样的表单（号码几行、职务下拉、新几格）：原来这页走老表单只交电话，
     号码查重没跑、同一个号挂到两位客户下，新增和编辑的格子也对不上（11-03 完成度 B7-1）
   */
-  const 企 = 企业版();
+  const 企 = 有规矩("客户");
   const 只能看 = 企 && 只读角色(me, await 权限组织());
   // 只读又看不到电话的人（教练）：未归属备注里记着移出时的号，打码了再发。能保存的人发原文，不然存回去盖掉真号（T-1358）
   const 备注藏号 = 只能看 && (await 号码藏着());

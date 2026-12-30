@@ -51,7 +51,7 @@ import { 到期记号键前缀, 清空已读时刻 } from "./notify";
 import { randomUUID } from "node:crypto";
 import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
 import { 读组织, 负责人和上级, type 组织 } from "./org";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "./view-as";
 import { 别线计划们 } from "./pool-line-ai";
 import { 以谁的身份 } from "./visibility";
@@ -535,7 +535,7 @@ async function 扫(现在: Date): Promise<{ 明细: 到期提醒明细; 合并�
 
 /** 扫一遍今天到期和逾期的（平时只有昨天的，停过机从水位补起），返回各发了几条。从不抛 */
 export async function 到期提醒扫一遍明细(现在: Date = new Date()): Promise<到期提醒明细> {
-  if (!企业版() || !过了项目起扫时刻(现在)) { 记夜扫没跑("到期提醒"); return 空明细(); }
+  if (!有规矩("通知") || !过了项目起扫时刻(现在)) { 记夜扫没跑("到期提醒"); return 空明细(); }
   try {
     if (await 视图中跳过()) { 记夜扫没跑("到期提醒"); return 空明细(); }
     const { 明细, 合并败了 } = await 扫(现在);

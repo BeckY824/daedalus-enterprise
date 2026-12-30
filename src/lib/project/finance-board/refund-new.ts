@@ -24,7 +24,7 @@ import { 查同款退款, 同款退款话, type 同款退款 } from "./refund-du
 import { 老单吗 } from "./stage-db";
 import { 读能退, 缺话 } from "./stage-view-db";
 import { 退款话, type 退款操作人 } from "./refund-db";
-import { 退款办结 } from "@/lib/enterprise/notice-settle";
+import { 退款办结 } from "@/lib/project/finance-board/notice-settle-finance";
 import { 取消后对一下 } from "./cancel-tell";
 import { 打得开的 } from "./visible";
 

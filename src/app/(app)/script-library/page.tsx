@@ -11,7 +11,7 @@ import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 能进话术库, 读话术库角色, 话术库可选角色 } from "@/lib/enterprise/script-roles";
 import NoScriptAccess from "./NoScriptAccess";
 import ScriptRolesCard from "./ScriptRolesCard";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { 录音加精开着, 能进待确认 } from "@/lib/enterprise/recording-star";
 import ScriptLibraryView from "./ScriptLibraryView";
@@ -19,6 +19,8 @@ import StarPending from "./StarPending";
 import StarTabs from "./StarTabs";
 import { PageHead } from "@/components/ui";
 import "./script-library-page.css";
+
+const prisma = 包库("教练");
 
 export const dynamic = "force-dynamic";
 

@@ -1,5 +1,5 @@
 import { getBusiness } from "@/lib/business";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 
 /**
  * 企业版只用项目一条线（10-26 用户：「去除掉商机，不要演用个人版的老模型。线索改名为新线索」）。
@@ -9,7 +9,7 @@ import { 企业版 } from "./switch";
  * 线索叫「新线索」，首页是对话框。只在服务端调；客户端组件由服务端读了当 prop 传下去。
  */
 export async function 企业版只用项目(): Promise<boolean> {
-  return 企业版() && (await getBusiness()).projectMode === true;
+  return 有规矩("项目") && (await getBusiness()).projectMode === true;
 }
 
 /**

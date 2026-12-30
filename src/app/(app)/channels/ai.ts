@@ -1,7 +1,7 @@
 "use server";
 
 import { 风格要求, 话术上限, type 起草风格 } from "@/lib/draft-style"; import { 名字打码器, 名字打过码, 备注打码 } from "@/lib/enterprise/name-mask";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { requireUser } from "@/lib/auth";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { recordAiUse } from "@/lib/ai-usage";
@@ -21,6 +21,9 @@ import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/li
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
 import { 抹金额 } from "@/lib/ai-card-money";
+import { 包没装 } from "@/lib/packs-off";
+
+const prisma = 包库("渠道");
 
 /**
  * 转介绍雷达的「起草邀请」：给已签约学员写一条请求转介绍的微信草稿。
@@ -28,6 +31,7 @@ import { 抹金额 } from "@/lib/ai-card-money";
  * 托管版要占一次 AI 次数（带额度，见 lib/tenant/ai-allowance.ts）。
  */
 export async function draftInvite(input: { customerId: string; 风格?: 起草风格 }): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  if (包没装("渠道")) return { ok: false, error: "这个版本没有开通渠道" };
   const error = AI客户输入错误(input);
   if (error) return { ok: false, error };
   const 拒 = await 视图外部拒();

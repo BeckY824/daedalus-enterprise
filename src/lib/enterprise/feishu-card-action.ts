@@ -11,7 +11,7 @@ import { 按昵称定客户 } from "./feishu-who";
  * 回调里的东西只认 act、候选序号 i、勾选键；客户 / 跟进 / 附件 / 待办内容一律取库里的入站行。
  * 权限走发送人本人的现有写入 / 撤销 / 删附件链（代某人跑 + 以谁的身份），不绕。不看真实今天：时钟由依赖注入。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
@@ -40,7 +40,7 @@ import { 看不到客户话 } from "@/lib/project/follow-needs-project-text";
 import { 拼文 } from "./wechat-zip";
 import { 读未变跟进, 撤这条 } from "./feishu-undo-core";
 import { 卡片刚记的能撤, 飞书撤销过时话 } from "./follow-perm";
-
+const prisma = 包库("飞书");
 export type 回调响应 = { toast: { type: "info" | "success" | "error" | "warning"; content: string } };
 const 吐 = (type: 回调响应["toast"]["type"], content: string): 回调响应 => ({ toast: { type, content } });
 export const 已变动话 = "已变动，请到系统里改";

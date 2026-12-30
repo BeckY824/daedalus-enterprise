@@ -1,4 +1,4 @@
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 后售培育名, 本套名, 结局们of, 阶段们, type 阶段字典 } from "./stage-dict";
 
 /**
@@ -10,6 +10,6 @@ import { 后售培育名, 本套名, 结局们of, 阶段们, type 阶段字典 }
 export function 认进程(v: string, 字典: 阶段字典): { 进程: string; 类: "结局" | "节点" | "后售" } | null {
   const 进程 = 本套名(v, 字典);
   if ((结局们of(字典) as readonly string[]).includes(进程)) return { 进程, 类: "结局" };
-  if (企业版() && 进程 === 后售培育名 && 字典.节点们.线索.includes("潜客培育")) return { 进程, 类: "后售" };
+  if (有规矩("项目") && 进程 === 后售培育名 && 字典.节点们.线索.includes("潜客培育")) return { 进程, 类: "后售" };
   return 阶段们.some((s) => 字典.节点们[s].includes(进程)) ? { 进程, 类: "节点" } : null;
 }

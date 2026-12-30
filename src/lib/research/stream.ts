@@ -8,7 +8,7 @@ import { consumeUserAiQuota } from "../ai-quota";
 import { recordAiUse } from "../ai-usage";
 import { chatMessagesJSON, chatTools } from "../llm";
 import { prisma } from "../prisma";
-import { 企业版 } from "../enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 主联系人号码选, 客户电话 } from "../enterprise/primary-contact-phone";
 import { 选通道 } from "./channel";
@@ -106,11 +106,11 @@ async function 找人一次(
   const 通道 = await 选通道();
   if (!通道.ok) return { ok: false, error: 通道.error };
   // 企业版：今天次数用完的不让找（占着在跑的名额），但找公司本身不记用量——点选候选接着背调那一次才记，整次只算 1 次（11-12 用户）
-  if (企业版()) {
+  if (有规矩("麦麦")) {
     const 挡 = await 首页背调挡(user);
     if (挡) return { ok: false, error: 挡 };
   }
-  const 占 = 企业版() ? await 占一次(user.id) : null;
+  const 占 = 有规矩("麦麦") ? await 占一次(user.id) : null;
   if (占 && !占.ok) return { ok: false, error: 占.error };
   try {
     return await 找人跑(user, 名, 电话, 号, 通道.通道, send, signal);
@@ -148,7 +148,7 @@ async function 找人跑(
     throw e;
   });
   if (!r.ok) return { ok: false, error: r.退了 ? `${r.error}（没扣次数）` : r.error };
-  if (!企业版()) await recordAiUse(user, "research", `AI 背调·找公司：${名 ? `「${名.slice(0, 40)}」` : ""}${号.号}（搜索 ${状态.usage.searches} 次，认出 ${r.候选.length} 家${通道.通道.名 === "模拟" ? "，模拟数据" : ""}）`);
+  if (!有规矩("麦麦")) await recordAiUse(user, "research", `AI 背调·找公司：${名 ? `「${名.slice(0, 40)}」` : ""}${号.号}（搜索 ${状态.usage.searches} 次，认出 ${r.候选.length} 家${通道.通道.名 === "模拟" ? "，模拟数据" : ""}）`);
   return { ok: true, answer: { text: 报告文本(状态), records: [], customers: [], proposals: [], research: 状态, runId: r.runId, 材料: r.材料 } };
 }
 
@@ -159,7 +159,7 @@ export async function 背调一次(
 ): Promise<{ ok: true; answer: 背调回答 | 找人回答 } | { ok: false; error: string; code?: string }> {
   const user = await requireUser();
   // 开关在登录之后、「找人」分支之前查：「找人」（只有号码、没公司）也会联网搜索、花中转站的钱，不能绕开
-  if (企业版() && !(await 客户背调开着())) return { ok: false, error: 背调未开话, code: AI流错误码.背调未开 };
+  if (有规矩("麦麦") && !(await 客户背调开着())) return { ok: false, error: 背调未开话, code: AI流错误码.背调未开 };
   if (body.person && !body.company) return 找人一次({ person: body.person, need: body.need }, send, signal);
   const 公司 = 收公司名(body.company);
   if (!公司) return { ok: false, error: "要背调的公司名写得不对（2–120 个字）" };
@@ -174,7 +174,7 @@ export async function 背调一次(
       客户页发起的（带 customerId）：能编辑这位客户才能发起（ent-store.ts 客户背调挡；只读、只读管理员、切换视图不行）；
       每人每天次数（客户页 + 首页合计）；同一位客户同时只跑一次（ent-limits.ts）。首页对话框里的公司背调只查登录（上面 requireUser）+ 次数
   */
-  const 企 = 企业版();
+  const 企 = 有规矩("麦麦");
   const 客户号 = typeof body.customerId === "string" && body.customerId ? body.customerId : undefined;
   if (企 && 客户号) {
     const 挡 = await 客户背调挡(user, 客户号);
@@ -233,9 +233,9 @@ async function 背调跑(
     if (c) {
       // 企业版客户没有电话（E-260）：电话、邮箱取主联系人的（档案里的邮箱照旧先用）
       const 电话 = 客户电话(c);
-      const 邮箱 = c.extra?.email || (企业版() ? c.contacts[0]?.email : null) || null;
+      const 邮箱 = c.extra?.email || (有规矩("麦麦") ? c.contacts[0]?.email : null) || null;
       const 对象 = 客户背调对象({ name: c.name, company: c.school, country: c.extra?.country, website: c.extra?.website, phone: 电话, whatsapp: c.extra?.whatsapp }, b.fields.school);
-      if (企业版()) {
+      if (有规矩("麦麦")) {
         /*
           企业版（11-12 用户：「开始背调，是一定要弹窗的，要用户确定公司名称」）：客户页每次都在弹窗里让人确认公司名
           （EntResearchCard，客户没有公司名的先写进客户资料），按人确认的那个查；客户名和它不一样就当联系人
@@ -250,7 +250,7 @@ async function 背调跑(
         return { ok: false, error: 对象.种类 === "找人" ? "这位客户没填公司：要先按名字和电话找到他在哪家公司（没扣次数）" : `${对象.原因}（没扣次数）` };
       }
       // 外发前按发起人的字段级别：电话设成「藏」的角色自己看不到号码，也不把号码交去核（P-AI-01）；核出来的事实本身也只写尾号
-      const 电话藏 = 企业版() && (await 字段权限of(user.id))("电话") === "藏";
+      const 电话藏 = 有规矩("麦麦") && (await 字段权限of(user.id))("电话") === "藏";
       档案线索 = {
         邮箱: 邮箱 ? [邮箱] : [],
         电话: 电话藏 ? [] : [电话, c.extra?.whatsapp].filter((x): x is string => Boolean(x?.trim())),
@@ -315,11 +315,11 @@ async function 背调跑(
   });
   if (!r.ok) {
     // 企业版：开始以后停下 / 断线、服务器没退的（搜索和模型可能已经花了钱）也记 1 次，反复「开始 → 停下」绕不开每日上限；开头就出错、服务器退了的不记
-    if (企业版() && r.花过 && !r.退了) await recordAiUse(user, "research", `AI 背调（中途停下）：「${公司.slice(0, 60)}」${r.error.slice(0, 60)}`, 客户?.id);
+    if (有规矩("麦麦") && r.花过 && !r.退了) await recordAiUse(user, "research", `AI 背调（中途停下）：「${公司.slice(0, 60)}」${r.error.slice(0, 60)}`, 客户?.id);
     return { ok: false, error: r.退了 ? `${r.error}（没扣次数）` : r.error };
   }
   // 企业版客户页发起的：一次背调要跑几分钟，期间客户可能进了公海 / 换了负责人。收尾再判一遍同开头的挡：挡下了存不进去，这次不记用量、不扣当天次数
-  if (企业版() && 客户 && r.状态.done) {
+  if (有规矩("麦麦") && 客户 && r.状态.done) {
     const 收尾挡 = await 客户背调挡(user, 客户.id);
     if (收尾挡) {
       // 搜索和模型都已经花了钱：同「停下也记 1 次」的口径记 1 次用量（不存背调），反复「开始 → 等客户被挡」绕不开每日上限
@@ -333,7 +333,7 @@ async function 背调跑(
     停在半路但查到过东西的（不完整）也存，报告上标着「材料不全」。存失败不吞报告：报告照样交回去，按钮那边还能手动存
   */
   let 存了: 背调回答["存了"];
-  if (企业版() && 客户 && r.状态.done) {
+  if (有规矩("麦麦") && 客户 && r.状态.done) {
     try {
       const row = await 存企业背调(user, 客户.id, r.状态, 通道.通道.名, 公司);
       存了 = { id: row.id, customerId: 客户.id };

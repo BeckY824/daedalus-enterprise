@@ -46,13 +46,13 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";
-import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
+import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
-import { 有声音吗, 没声音话 } from "@/lib/enterprise/coach-rec-sound";
-import { 录音根, 录音目录 } from "@/lib/enterprise/coach-rec-store";
+import { 有声音吗, 没声音话 } from "@/lib/enterprise/recording/rec-sound";
+import { 录音根, 录音目录 } from "@/lib/enterprise/recording/rec-store";
 import { 占片位, 还片位 } from "@/app/api/coach-rec/common";
-import { 签取文件地址 } from "@/lib/enterprise/coach-rec-sign";
-import { 片上限字节, 文件上限字节 } from "@/lib/enterprise/coach-rec";
+import { 签取文件地址 } from "@/lib/enterprise/recording/rec-sign";
+import { 片上限字节, 文件上限字节 } from "@/lib/enterprise/recording/rec";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";
 import { PUT as 传片 } from "@/app/api/coach-rec/[id]/chunk/[seg]/[seq]/route";
 import { POST as 传完 } from "@/app/api/coach-rec/[id]/finish/route";

@@ -1,13 +1,13 @@
 /** X³ 读数里「同名客户分开认」要在查的时候多做的两步（tools.ts 调用） */
 import { 记客户 } from "@/lib/enterprise/name-mask";
 import { 空值归一组 } from "@/lib/enterprise/same-name";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import type { 找人结果 } from "./find-name";
 import type { ToolContext } from "./tool-context";
 import type { Tool } from "./tools";
 
 /** 项目模式（企业版）：按名字找时项目名也比（find-project.ts、下面查线索共用） */
-export const 比项目名 = (ctx: ToolContext) => ctx.b.projectMode === true && 企业版();
+export const 比项目名 = (ctx: ToolContext) => ctx.b.projectMode === true && 有规矩("麦麦");
 
 /** 线索在项目模式下是「线索」阶段的项目：按线索名问归属，顺带查自己看得到的（查项目 = list_projects，同它的可见范围） */
 export async function 补线索阶段项目(r: 找人结果, name: string, ctx: ToolContext, 查项目: Tool) {

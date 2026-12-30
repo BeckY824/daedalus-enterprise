@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
 import { 计量调用, 计量回执, 点数不足错, 请求号错, 清授权缓存, 每点token, 漏记统计, 清漏记统计, 超时退回一轮, 启动超时退回钟 } from "@/lib/enterprise/credit-meter";
-import { 整理请求号 } from "@/lib/enterprise/coach-rec-jobs";
+import { 整理请求号 } from "@/lib/enterprise/recording/rec-jobs";
 import { 记模型用量, 当前计量, 内容字符数, 标超时 } from "@/lib/enterprise/credit-meter-ctx";
 import type { 授权, 授权状态 } from "@/lib/license";
 import { chatJSON, chatTextStream } from "@/lib/llm";

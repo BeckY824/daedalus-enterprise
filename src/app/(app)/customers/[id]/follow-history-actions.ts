@@ -2,7 +2,7 @@
 
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 客户沟通汇总, 客户沟通汇总一条, 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 我写的沟通, 汇总按档收 } from "@/lib/enterprise/pool-line-own-talk";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
@@ -56,7 +56,7 @@ export async function loadFollowHistory(customerId: string, before?: FollowHisto
  */
 export async function loadCustomerFeed(customerId: string, before?: FollowHistoryCursor) {
   const me = await requireUser();
-  if (!企业版()) return unavailable;
+  if (!有规矩("跟进")) return unavailable;
   if (!validId(customerId)) return unavailable;
   if (!游标对(before)) return 游标坏了;
   if (!await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) return unavailable;
@@ -85,7 +85,7 @@ export async function readFollowHistoryRow(customerId: string, id: string) {
  */
 export async function readCustomerFeedRow(customerId: string, id: string) {
   const me = await requireUser();
-  if (!企业版()) return unavailable;
+  if (!有规矩("跟进")) return unavailable;
   if (!validId(customerId) || !validId(id)) return unavailable;
   if (!await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) return unavailable;
   // 别线公海客户（公海按业务线开着）：只回本人写的（T-0766），号码打码

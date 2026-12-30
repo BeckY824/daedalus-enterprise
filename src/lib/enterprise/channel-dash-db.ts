@@ -4,7 +4,7 @@
  * 所以看板和列表数的是同一批项目。
  */
 import { 有效类别们, 留痕号, 待归纳类, type 生效类别 } from "./reason-class-read";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 统计起算条件 } from "./stats-start";
 import { 项目算哪个渠道 } from "./channel-stats";
 import { 渠道项目条件, 取渠道底, type 渠道底 } from "./channel-stats-db";
@@ -16,6 +16,8 @@ import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 是补建 } from "@/lib/project/system-created";
 import { 合计金额, 计入别币, 待核算数 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
+
+const prisma = 包库("渠道");
 
 /**
  * 区间 = 地址栏「自定义」那一段（日期段界() 算好的两个瞬间）；不带就只算三个预设档。

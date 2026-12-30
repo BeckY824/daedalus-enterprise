@@ -16,7 +16,7 @@ import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { businessDayjs } from "@/lib/business-clock";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "./org";
 import { notify } from "./notify";
 import { 客户显名 } from "./customer-title";
@@ -139,7 +139,7 @@ export type 驳回结果 = { ok: true; 提示: string; 已处理?: true } | { ok
  * 只有在岗系统管理员（申请的接收人）能驳回；客户已恢复不能驳回；已驳回过的申请不再发（同一批重复点 / 并发点只生效一次）
  */
 export async function 驳回恢复申请(me: 人, 客户id: string, 理由原文: string): Promise<驳回结果> {
-  if (!企业版()) return { ok: false, error: "企业版才有无效客户" };
+  if (!有规矩("回收站")) return { ok: false, error: "企业版才有无效客户" };
   if ((await getBusiness()).projectMode !== true) return { ok: false, error: "企业版项目模式才有无效客户" };
   const org = await 读组织();
   if (!系统管理员们(org).includes(me.id)) return { ok: false, error: "只有收到申请的系统管理员能驳回" };
@@ -178,7 +178,7 @@ export async function 驳回恢复申请(me: 人, 客户id: string, 理由原文
 
 /** 申请人 me 对这个号码撞上的无效客户发起恢复申请。号码已验过格式 */
 export async function 申请恢复无效客户(me: 人, 号: 验好的号): Promise<申请结果> {
-  if (!企业版()) return { ok: false, error: "企业版才有无效客户" };
+  if (!有规矩("回收站")) return { ok: false, error: "企业版才有无效客户" };
   if ((await getBusiness()).projectMode !== true) return { ok: false, error: "企业版项目模式才有无效客户" };
   const 挑 = await 首条撞的(prisma, await 全公司查号(prisma, 号.类型, 号.值, 号.键));
   if (!挑?.pool || !挑.poolInvalidAt) return { ok: true, 已不在: true, 提示: 申请话.不是无效 };
@@ -234,7 +234,7 @@ export async function 申请恢复无效客户(me: 人, 号: 验好的号): Prom
  * 申请人已停用、或就是点恢复的人自己不发。从不抛：恢复已经做成，通知只是顺带的
  */
 export async function 恢复了回给申请人(me: 人, 客户ids: readonly string[]): Promise<void> {
-  if (!企业版() || !客户ids.length) return;
+  if (!有规矩("回收站") || !客户ids.length) return;
   try {
     const 申请们 = await 看全部(() => prisma.auditLog.findMany({
       where: { action: 申请动作, entityId: { in: [...客户ids] }, at: { gte: new Date(Date.now() - 回执窗毫秒) } },

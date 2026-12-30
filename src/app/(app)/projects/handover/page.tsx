@@ -2,7 +2,7 @@ import { 名字打码页 } from "@/lib/enterprise/name-mask";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置, 只读角色, 是总管理 } from "@/lib/enterprise/permissions";
 import { 平均冷却们, 平均接手人们, 读离职交接 } from "@/lib/enterprise/offboard-handover";
@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 async function HandoverPage({ searchParams }: { searchParams?: Promise<{ focus?: string | string[] }> }) {
   const 焦点 = (await searchParams)?.focus;
   const me = await requireUser();
-  if (!企业版()) return <NoAccessPage 类型="未打开" />;
+  if (!有规矩("移交")) return <NoAccessPage 类型="未打开" />;
   const org = await 权限组织();
   if (!org || 只读角色(me, org)) return <NoAccessPage 类型="无权限" 找谁="系统管理员" />;
   const 系统管理员 = 能改后台设置(me, org);

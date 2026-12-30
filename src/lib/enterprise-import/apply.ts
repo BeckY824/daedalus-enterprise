@@ -65,7 +65,7 @@ import { 撤回项目公海 } from "../enterprise/pool-undo";
 import { 系统 } from "../project/timeout";
 import { 导入分配方式 } from "../project/proj-fields";
 import { 企业版只用项目 } from "../enterprise/project-only";
-import { 企业版 } from "../enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 导入订单金额已锁话 } from "../project/settle-words"; import { 记当时负责人 } from "./channel-owner";
 import { 导入移交没了结话 } from "../enterprise/transfer-recheck";
 import { 跳过合同格 } from "./contract-cell-skip";
@@ -381,7 +381,7 @@ export async function 建(tx: Tx, e: 实体, v: 值表, 现在: string, 项目?:
         // 只有空白 / 零宽字符的当没填（和 saveCustomer 同一条 hasVisibleText）
         name: hasVisibleText(串(v.name ?? null)) ? 串(v.name ?? null)! : "",
         // 企业版客户没有电话：存空串，号由调用方记成待补、整批写完落到主联系人（号码待补）
-        phone: 企业版() ? "" : (串(v.phone) ?? ""),
+        phone: 有规矩("导入") ? "" : (串(v.phone) ?? ""),
         salesOwnerId: String(v.salesOwnerId),
         followStatus: 串(v.followStatus) ?? "待跟进",
         custStatus: 串(v.custStatus ?? null),
@@ -396,7 +396,7 @@ export async function 建(tx: Tx, e: 实体, v: 值表, 现在: string, 项目?:
     // 刚建出来的不用推版本（同大批导入）
     await 写外贸档案(tx, c.id, Object.fromEntries(客户附加列.filter((k) => !空(v[k])).map((k) => [k, String(v[k])])), false);
     // 号记进联系方式子表（同 P5 建档：客户本人的号 contactId 空）；座机 / 格式不对的不进。企业版客户没有号，不记
-    if (!企业版()) await 记客户号(tx, c.id, v.phone);
+    if (!有规矩("导入")) await 记客户号(tx, c.id, v.phone);
     return c.id;
   }
   if (e === "lead") {
@@ -556,7 +556,7 @@ async function 导入换客户负责人(tx: Tx, customerId: string, 旧: string,
     return;
   }
   // 活原来在谁名下：公海客户挂占位账号，活在进公海前那位名下（带走一位 同样这么认），撤回按它还
-  const 从 = 企业版() ? await 公海前负责人(tx, customerId, 旧) : 旧;
+  const 从 = 有规矩("导入") ? await 公海前负责人(tx, customerId, 旧) : 旧;
   const { 记下 } = await 带走并记下在事务里(tx, [{ customerId, 旧 }], 新, 谁, (await 是占位账号(tx, 旧)) ? "pool-assign" : "assign");
   if (批) 批.换人带走 = { 从, 到: 新, 带走: 记下 };
 }
@@ -654,7 +654,7 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
     let 出了公海 = false;
     if (有("name")) data.name = String(改动.name);
     // 企业版客户没有电话：这一格不写（原系统改了号由 对照 / 定冲突记成待补落到主联系人，不走这里）
-    if (有("phone") && !企业版()) data.phone = 串(改动.phone) ?? "";
+    if (有("phone") && !有规矩("导入")) data.phone = 串(改动.phone) ?? "";
     if (有("salesOwnerId")) {
       data.salesOwnerId = String(改动.salesOwnerId);
       // T-0226：导入改已分出客户的负责人，新负责人只能是销售（占位账号 = 回公海，不在此列；只拦改，库里原有违规行不动）
@@ -708,7 +708,7 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
     if (data.salesOwnerId && 旧负责人 && data.salesOwnerId !== 旧负责人) await 导入换客户负责人(tx, id, 旧负责人, String(data.salesOwnerId), 批);
     // 出公海：先记待补，整批处理完再补（补的时候项目负责人认客户那时的负责人）
     if (出了公海 && 批?.补培育) await 记出公海待补(tx, 批.批次Id, id);
-    if (有("phone") && !企业版() && 串(改动.phone) !== 串(现值.phone ?? null)) {
+    if (有("phone") && !有规矩("导入") && 串(改动.phone) !== 串(现值.phone ?? null)) {
       // 换了号：子表里客户本人的旧号删掉（联系人也挂着的那行留给联系人），新号记上
       const 旧 = 验成("手机号", 现值.phone);
       if (旧) await tx.contactMethod.deleteMany({ where: { customerId: id, contactId: null, kind: 号码库类型.手机号, numberKey: 旧.键 } });
@@ -875,14 +875,14 @@ async function 写这一条(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
 /** 写之前在事务里再查一次这个号有没有客户（一位、几位都算撞） */
 async function 有同号客户(tx: Tx, 现: 现场, phone: string): Promise<boolean> {
   if (!phone) return false;
-  if (企业版()) return (await 联系人号码撞的客户(tx, phone)).length > 0;
+  if (有规矩("导入")) return (await 联系人号码撞的客户(tx, phone)).length > 0;
   return Boolean(await tx.customer.findFirst({ where: await 同号条件(tx, phone, 现.分机起), select: { id: true } }));
 }
 
 /** 线索落项目用：写之前在事务里认这个号的客户。只认唯一的那位，多位同号照新建 */
 async function 再认同号(tx: Tx, 现: 现场, phone: string): Promise<string | null> {
   if (!phone) return null;
-  if (企业版()) {
+  if (有规矩("导入")) {
     const ids = await 联系人号码撞的客户(tx, phone);
     return ids.length === 1 ? ids[0] : null;
   }
@@ -950,7 +950,7 @@ async function 新建(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
 
 /** 导入记录里记库里真写成的样子：企业版客户电话存空串（对照表照旧记原系统的号，三方比对用） */
 export function 库里样(e: 实体, v: 值表): 值表 {
-  return e === "customer" && 企业版() ? { ...v, phone: null } : v;
+  return e === "customer" && 有规矩("导入") ? { ...v, phone: null } : v;
 }
 
 /* ───────────────────────── 企业版客户电话落主联系人（E-260） ───────────────────────── */
@@ -979,7 +979,7 @@ const 待补键 = (号: string): string => 跨类键(号).键;
  */
 export async function 号码待补(tx: Tx, 批次Id: string, customerId: string, phone: unknown, 刚建 = false, 创建人?: string): Promise<void> {
   const 号 = 串(规(phone))?.trim();
-  if (!企业版() || !号) return;
+  if (!有规矩("导入") || !号) return;
   const 键 = 待补键(号) || 号;
   if (!刚建 && (await tx.entImportRow.findFirst({ where: { entity: 号码行, targetId: 键, batchId: 批次Id, kind: 号码待补种, externalId: customerId }, select: { id: true } }))) return;
   await tx.entImportRow.create({ data: { batchId: 批次Id, entity: 号码行, kind: 号码待补种, externalId: customerId, targetId: 键, written: J({ 号, ...(创建人 ? { 创建人 } : {}) }) } });
@@ -1087,7 +1087,7 @@ async function 线索落项目(tx: Tx, 现: 现场, w: 待写, leadId: string, v
     await 记("customer", customerId);
     // 企业版客户没有电话（E-260）：线索的号落到主联系人——写了联系人名字用它，没写按线索名拆人名（拆不出留空）。
     // 这位客户是刚建的、本批别的行挂不上它（对照键加了前缀），当场建，不用等整批写完
-    if (!空(v.contact) || (企业版() && !空(v.phone))) {
+    if (!空(v.contact) || (有规矩("导入") && !空(v.phone))) {
       const 名 = 空(v.contact) ? 客户名拆人名(串(v.name ?? null)) : v.contact;
       联系人Id = await 建(tx, "contact", { name: 名, position: null, phone: v.phone, email: v.email, wechat: null, isPrimary: true, remark: null, customerId }, 现.现在, undefined, undefined, 现.操作人);
       await 记("contact", 联系人Id);
@@ -1210,7 +1210,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     const l = 规格(上次[k]);
     const c = 规格(现值[k]);
     if (同(n, l) && !(k === "projectId" && n !== null && "customerId" in 改动)) continue; // 原系统没改（换了客户的，这次给的项目照挂）
-    if (w.实体 === "customer" && k === "phone" && 企业版()) {
+    if (w.实体 === "customer" && k === "phone" && 有规矩("导入")) {
       // 企业版客户没有电话（E-260）：原系统改了号 / 新给了号，记成待补、整批写完落到主联系人（只补空、同号不重复），客户主表不写、不记冲突；
       // 原系统清空了号，联系人身上的号不动（号码归联系人了，由人管）
       // 号被别家占着的不加：「上次已写」留旧值，那家让出来以后同一份表再导能写进去

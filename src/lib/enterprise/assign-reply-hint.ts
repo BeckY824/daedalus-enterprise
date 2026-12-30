@@ -3,7 +3,7 @@
  * 时刻和超时转引擎同一套函数现算（reply-overdue.ts 的首条口径，停表接管时按停表估），只读不写。
  */
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织于 } from "./org";
 import { 刷新公司自定日, 在途算 } from "./cn-workday";
 import { 读周末钟 } from "./weekend-clock";
@@ -14,7 +14,7 @@ export async function 算分配回复提示(
   p: { ownerId?: string | null; 定时?: string | null; 我id: string },
   现在: Date = new Date(),
 ): Promise<string | null> {
-  if (!企业版() || !(await 超时自动转开着())) return null;
+  if (!有规矩("线索分配") || !(await 超时自动转开着())) return null;
   await 刷新公司自定日();
   const org = await 读组织于(prisma);
   const 人 = p.ownerId || "";

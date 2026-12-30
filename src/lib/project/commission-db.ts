@@ -20,7 +20,7 @@ import { 同名们 } from "./stage-dict";
 import { 查完再写 } from "../check-then-write";
 import { 分段查 } from "../sql-chunk";
 import { getSetting, invalidateSettingsCache } from "../settings";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, 读组织于, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
 import { 财务收件人们 } from "./finance-board/recipients";
 import { 财务收件于, 能看的财务 } from "./finance-board/finance-send";
@@ -222,7 +222,7 @@ const 一样 = (a: 提成比例, b: 提成比例) => a.底价比例 === b.底价
 
 /** 改 A / B：只交改过的格，没交的格不动，在写事务里按格合并（T-0749）。返回改前改后和改了哪几套，操作记录在 action 里记 */
 export async function 改提成比例(me: 谁, input: unknown): Promise<错 | { ok: true; 变了: boolean; 前: 三套提成比例; 后: 三套提成比例; 改了: (typeof 提成范围们)[number][] }> {
-  if (!企业版()) return 没开企业版;
+  if (!有规矩("财务")) return 没开企业版;
   if (!能改提成比例(me, await 读组织())) return { ok: false, error: `${只有总管理能改话}提成比例` };
   const 问题 = 三套提成比例问题(input);
   if (问题) return { ok: false, error: 问题 };
@@ -252,7 +252,7 @@ const 单设一样 = (a: 单设比例 | undefined, b: 单设比例 | undefined) 
  * 返回改了的人的前后，操作记录在 action 里记
  */
 export async function 改按人提成比例(me: 谁, input: unknown): Promise<错 | { ok: true; 变了: boolean; 改了: { userId: string; 前: 单设比例 | null; 后: 单设比例 | null }[]; 补固定: 补固定条[] }> {
-  if (!企业版()) return 没开企业版;
+  if (!有规矩("财务")) return 没开企业版;
   const org = await 读组织();
   if (!能配每人提成比例(me, org)) return { ok: false, error: "没有权限改提成比例" };
   const 问题 = 按人提成比例问题(input);
@@ -359,7 +359,7 @@ export function 底价币种对得上(c: { basePrice: number | null; basePriceCu
  * 按币种 = 填的人看到的「按 X 填」或提成卡上显示的币种（补填框、提成卡都传）：和要记进库的币种不一样就拒；不传 = 不查（结算卡补底价走 看到的，脚本不传）
  */
 export async function 存项目底价(me: 谁, projectId: string, 底价: number | null, 现在: Date = new Date(), 看到的?: 补底价看到的 | null, 按币种?: string): Promise<错 | { ok: true; 变了: boolean; 前?: number | null; 后?: number | null; 固定了?: boolean; name?: string; customerId?: string; 订单底价?: boolean }> {
-  if (!企业版()) return 没开企业版;
+  if (!有规矩("财务")) return 没开企业版;
   // 组织在事务外读好（事务里再用全局连接读，单连接时会等到事务超时）
   const org = await 读组织();
   // 「财务管理」开着：订单阶段的项目底价没填时财务（和系统管理员）也能补（E-1540 第 5 条）；写在 结算写 里包一层，业务角色是只读管理员的财务也写得进 Project / EntCommission
@@ -433,7 +433,7 @@ function 补底价对得上(看: unknown, 库结算币种: string | null, 项目
  * 总管理员更正已固定的实际提成（只改合计，分配比例照旧，每人按新合计分）。没固定的不让更正：还没赢单就去改底价 / 比例
  */
 export async function 更正实际提成(me: 谁, projectId: string, 金额: unknown, 原因: unknown): Promise<错 | { ok: true; 变了: boolean; 前?: number; 后?: number; 原因?: string; name?: string; customerId?: string; /** 改前改后每人多少（T-1573，发通知用） */ 固定的?: { 前: 每人一份[]; 后: 每人一份[] } }> {
-  if (!企业版()) return 没开企业版;
+  if (!有规矩("财务")) return 没开企业版;
   if (!能更正提成(me, await 读组织())) return { ok: false, error: "只有总管理员能更正已固定的提成" };
   const 问题 = 更正问题(金额, 原因);
   if (问题) return { ok: false, error: 问题 };
@@ -468,7 +468,7 @@ export async function 更正实际提成(me: 谁, projectId: string, 金额: unk
  * 每人 0–100、合计 ≤ 100%，剩下的归组长
  */
 export async function 存提成分配(me: 谁, projectId: string, 分: 分配): Promise<错 | { ok: true; 变了: boolean; 前?: 分配; 后?: 分配; name?: string; customerId?: string; ownerId?: string; /** 提成已固定的单：改前改后每人多少（T-1572，发通知用） */ 固定的?: { 前: 每人一份[]; 后: 每人一份[] } }> {
-  if (!企业版()) return 没开企业版;
+  if (!有规矩("财务")) return 没开企业版;
   const org = await 读组织();
   return 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ...项目字段of(), commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
@@ -592,7 +592,7 @@ function 补发文案(项目名: string, result: string | null): string {
  * 返回这个项目有没有新记（1 / 0；存量补发脚本用）
  */
 export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projectNodeLog" | "project" | "entCommission" | "entNotice" | "user" | "setting" | "entMember" | "entDept">, projectId: string, 选: { 补发?: boolean; 不发本人?: boolean; 这次是导入?: boolean } = {}): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("财务")) return 0;
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, awaitAssignAt: true, pooledAt: true, phase: true, deletedAt: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
   if (!p || p.phase !== "订单" || p.deletedAt || p.awaitAssignAt || p.pooledAt || !p.ownerId) return 0;
   // 异常状态（E-789）、线下结清 / 待判定（E-566）不计提成：不催；改回进程、撤标记、选了系统算再发（同一项目只发一次）
@@ -647,7 +647,7 @@ export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projec
  * 返回新记的条数；不是企业版什么都不做
  */
 export async function 分到人补底价提醒(tx: Pick<Prisma.TransactionClient, "projectNodeLog" | "project" | "entCommission" | "entNotice" | "user" | "setting" | "entMember" | "entDept">, projectIds: readonly string[]): Promise<number> {
-  if (!企业版() || !projectIds.length) return 0;
+  if (!有规矩("财务") || !projectIds.length) return 0;
   // 「财务管理」开着：老订单批量移交 / 换人 / 领公海不给财务和新负责人刷提醒，新负责人看项目头部「没填底价」（只在进订单那一刻、导入直接建在订单时发）
   if (结算开着()) return 0;
   const 订单们 = (await 分段查(projectIds, (段) => tx.project.findMany({ where: { id: { in: 段 }, phase: "订单" }, select: { id: true } }))).map((x) => x.id);
@@ -668,7 +668,7 @@ export async function 节点变了的提成(
   /** 不发本人：导入改项目进订单时传，补底价提醒不发负责人本人。这次是导入：进订单时节点记录还没写、读不得，调用方明确传是或否（否也要传，别读到上一次的记录）；同阶段不传，照记录判 */
   提醒选: { 不发本人?: boolean; 这次是导入?: boolean; 不固定?: boolean } = {},
 ): Promise<void> {
-  if (!企业版()) return;
+  if (!有规矩("财务")) return;
   if (从.phase === 到.phase) {
     // 同阶段只看订单里「异常 → 非异常」（E-789）：只补固定 + 补底价提醒；已固定的是 no-op、快照原样保留。标异常不清已固定（只在读时排除），避免固定后改底价被绕过
     if (到.phase !== "订单") return;
@@ -766,7 +766,7 @@ export async function 读底价提示(
   db: Pick<Prisma.TransactionClient, "entCommission" | "setting" | "user" | "projectNodeLog">,
 ): Promise<{ 能填: boolean; 本人?: true } | null> {
   // 异常状态（E-789）、线下结清 / 待判定（T-0750）不计提成：头部不标「没填底价」
-  if (!企业版() || p.phase !== "订单" || 不催底价(p)) return null;
+  if (!有规矩("财务") || p.phase !== "订单" || 不催底价(p)) return null;
   // 按结算金额口径结算的人不用底价（T-0497）：头部不标；隐藏结算底价开着时底价对他藏的人也不标（T-0696）
   const 口径 = (await 事务里负责人的口径(db, p.ownerId)).底价视同;
   if (结算口径开关().每人选 && 口径 !== "底价") return null;
@@ -786,7 +786,7 @@ export async function 读项目提成(
   叫: (uid: string) => string,
   db: Prisma.TransactionClient,
 ): Promise<提成卡 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("财务")) return null;
   const 在组 = new Set(在组ids);
   const 待判定 = !!p.commissionOfflinePendingAt && !p.commissionOfflineSettledAt;
   // 待判定的项目：财务要在提成卡上选，不在「能看提成」里的也让看

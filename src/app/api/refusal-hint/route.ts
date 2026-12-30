@@ -1,7 +1,7 @@
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能管项目 } from "@/lib/project/db";
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   if (!me) return Response.json({ error: "请先登录" }, { status: 401 });
   const 回 = (话: string | null) => Response.json({ 话 }, { headers: { "Cache-Control": "no-store" } });
   try {
-    if (!企业版() || (await 视图拒绝响应()) || (await getBusiness()).projectMode !== true) return 回(null);
+    if (!有规矩("麦麦") || (await 视图拒绝响应()) || (await getBusiness()).projectMode !== true) return 回(null);
     const followUpId = ((await req.json().catch(() => null)) as { followUpId?: unknown } | null)?.followUpId;
     if (typeof followUpId !== "string" || !followUpId) return 回(null);
     const f = await prisma.followUp.findUnique({ where: { id: followUpId }, select: { ownerId: true, content: true, createdAt: true, deletedAt: true } });

@@ -7,7 +7,7 @@ import { RevertLastCard, type 回退动作 } from "./RevertTrial";
 import type { 时限范围 } from "@/lib/enterprise/edit-perm-table";
 import { type 卡点默认, type 卡点角色开关 } from "@/lib/project/blocker-rules";
 import type { 原因行 } from "@/lib/project/blocker";
-import { type 三套提成比例, type 提成范围, type 按人提成比例 } from "@/lib/project/commission";
+import { type 三套提成比例, type 提成范围, type 按人提成比例 } from "@/packs/settings-cards";
 import type { 字典项 } from "./seg/project-shared";
 import { useProjectCards } from "./seg/project-shared";
 import DictCard from "./seg/DictCard";
@@ -19,10 +19,9 @@ import StageRuleCard from "./seg/StageRule";
 import BlockerDefaultsCard from "./seg/BlockerDefaults";
 import BlockerRolesCard from "./seg/BlockerRoles";
 import BlockerReasonsCard from "./seg/BlockerReasons";
-import RatesCard from "./seg/Rates";
-import type { 公式设置 } from "@/lib/project/commission-formula-words";
+import { 设置卡口 } from "@/packs/settings-cards";
+import type { 公式设置 } from "@/packs/settings-cards";
 import { 底价名 } from "@/lib/project/settle-names";
-import PerUserRatesCard from "./seg/PerUserRates";
 
 
 export type 项目设置 = {
@@ -110,8 +109,8 @@ export default function ProjectSettingsTab({ value, 成员, 段 }: { value: 项�
       {在("blockers") && value.卡点默认 && <BlockerDefaultsCard 默认={value.卡点默认} 挡={卡点挡} {...卡("卡点默认")} />}
       {在("blockers") && value.卡点开关 && <BlockerRolesCard 开关={value.卡点开关} 挡={卡点挡} {...卡("卡点开关")} />}
       {在("blockers") && value.卡点原因 && <BlockerReasonsCard 们={value.卡点原因} 挡={卡点挡} {...卡("卡点原因")} />}
-      {在("commission") && value.提成比例 && <RatesCard 比例={value.提成比例} 能改={value.能改提成比例} 底价叫={底价名(!!value.财务管理开)} {...卡("提成")} />}
-      {在("commission") && value.提成比例 && value.按人提成 && <PerUserRatesCard 三套={value.提成比例} {...value.按人提成} 能改={value.能配每人提成比例 ?? value.能改提成比例} {...卡("提成")} />}
+      {在("commission") && value.提成比例 && <设置卡口.RatesCard 比例={value.提成比例} 能改={value.能改提成比例} 底价叫={底价名(!!value.财务管理开)} {...卡("提成")} />}
+      {在("commission") && value.提成比例 && value.按人提成 && <设置卡口.PerUserRatesCard 三套={value.提成比例} {...value.按人提成} 能改={value.能配每人提成比例 ?? value.能改提成比例} {...卡("提成")} />}
       {/* 改回上一版放阶段与推进段尾（2-15） */}
       {在("project") && value.组织规则 && value.回退 && <RevertLastCard 回退={value.回退} {...卡("组织规则")} />}
       {提示条}

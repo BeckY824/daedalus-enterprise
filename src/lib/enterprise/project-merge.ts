@@ -16,14 +16,13 @@
  * 整单撤回客户合并时，之后单独并过的项目先撤（撤回合并 调 在事务里撤回项目合并，「先拆后撤」）。
  */
 import { 点名打过码 } from "./name-mask";
-import { 红冲清零号们 } from "@/lib/project/red-zero";
-import { 合并数钱 } from "@/packs/guards"; import type { 钱库 } from "@/lib/pack-slots";
+import { 合并数钱, 合并已开票, 合并改写开票, 合并开票条件 } from "@/packs/guards"; import type { 钱库 } from "@/lib/pack-slots";
 export const 钱 = (db: 钱库, projectId: string) => 合并数钱(db, projectId);
 import { 类叫 } from "./project-merge-words";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 字段权限of } from "./field-perm";
 import { 权限组织, type 组织 } from "./org";
 import { 是系统管理员, 只读角色, 只看的人 } from "./permissions";
@@ -43,8 +42,6 @@ import type { EntTransferObjection } from "@/generated/prisma";
 import { 项目单, 项目合并撤回天数, 项目合并单们, 项目合并验证步 } from "./project-merge-guard";
 import { 生效的合同状态 } from "@/lib/project/proj-fields";
 import { 已开票拦合并, 已开票不能合并 } from "@/lib/project/invoiced-words";
-import { 已开票了, 开票按金额开着, 开票条件 } from "@/lib/project/invoiced-state";
-import { 改写已开票列 } from "@/lib/project/proof-db";
 import { 结算拦合并, 结算已确认不能合并 } from "@/lib/project/settle-words";
 import { 在潜客培育, 培育计划来源, 撤培育计划 } from "@/lib/project/nurture-plan";
 import { 改项目节点 } from "@/lib/project/node-write";
@@ -94,7 +91,7 @@ export function 阶段和钱拦(p: Pick<项目行, "name" | "phase"> & { contrac
   const 因: string[] = [];
   if (!能并的阶段[角色].includes(p.phase)) 因.push(`「${名(p)}」在${p.phase}阶段，只有${能并的阶段[角色].join("、")}阶段的项目能合并`);
   if (签了合同(p)) 因.push(`「${名(p)}」已签合同，不能合并`);
-  因.push(...已开票拦合并({ name: 名(p), invoiced: 已开票了(p, 开票按金额开着()) }));
+  因.push(...已开票拦合并({ name: 名(p), invoiced: 合并已开票(p) }));
   // 结算已确认的钱不能被并掉（金额第一刀，和已开票同一做法）；不看「财务管理」开关：确认过就是确认过
   因.push(...结算拦合并({ name: 名(p), settleStatus: p.settleStatus }));
   if (!钱也能有[角色] && 钱.回款) 因.push(`「${名(p)}」有回款，不能合并`);
@@ -186,7 +183,7 @@ export async function 撤回过的跨并对(db: Tx | 库, a: string, b: string):
 }
 
 export async function 拦的原因(db: Tx | 库, A: 项目行 | null, B: 项目行 | null, me: 合并人, org: 组织 | null, 交给: "市场复核" | "总管理终判", 跨: 跨并信息 | null = null): Promise<string[]> {
-  if (!企业版()) return ["只有企业版能合并项目"];
+  if (!有规矩("查重合并")) return ["只有企业版能合并项目"];
   if (!A || !B) return ["项目不存在或已删除，刷新看看"];
   if (A.id === B.id) return ["不能和自己合并，请选另一个项目"];
   if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return ["你只能看，不能合并项目"];
@@ -223,7 +220,7 @@ export async function 拦的原因(db: Tx | 库, A: 项目行 | null, B: 项目�
   for (const p of [A, B]) if (挂.some((r) => r.fromProjectId === p.id || r.intoProjectId === p.id)) 因.push(跨并待确认挡话(p));
   for (const [p, 角色] of [[A, "留下"], [B, "并掉"]] as const) {
     if (p.result) { 因.push(`「${名(p)}」已经结束（${p.result}），不能合并`); continue; }
-    因.push(...阶段和钱拦((await 改写已开票列([p]))[0], 角色, await 钱(db as Tx, p.id)));
+    因.push(...阶段和钱拦((await 合并改写开票([p]))[0], 角色, await 钱(db as Tx, p.id)));
   }
   // 被并掉的那个：线索验证判过有效、在等复核 / 终验 / 终判 / 认领、已判无效的都拦（再记一遍重复线索会盖掉原结局）
   // 留下的那个也一样（P-合并-09）：在等复核 / 终验 / 终判 / 认领不能把别的并进来。「等销售初判」= 刚分来还没初判，pending 是 null（lead-verify.ts 只有初判无效才写 pending = 复核 / 终判），不拦
@@ -325,7 +322,7 @@ export const 灰着列的上限 = 20;
  */
 export async function 能并进的项目(db: 库, 并掉id: string, me: 合并人): Promise<并进候选们> {
   const 无: 并进候选们 = { 列: [], 灰共: 0 };
-  if (!企业版()) return 无;
+  if (!有规矩("查重合并")) return 无;
   const B = await 读项目(db, 并掉id);
   if (!B || B.pooledAt || B.result) return 无;
   const org = await 权限组织();
@@ -355,13 +352,13 @@ export async function 能并进的候选们(db: 库, B: { id: string; customerId
   const 线同或空: Prisma.ProjectWhereInput[] = 有值(B.bizLine) ? [{ OR: [{ bizLine: null }, { bizLine: "" }, { bizLine: B.bizLine }] }] : [];
   const 验证中: Prisma.ProjectWhereInput = { entLeadVerify: { is: { pending: { not: null } } } };
   const 没签合同: Prisma.ProjectWhereInput = { OR: [{ contractStatus: null }, { contractStatus: { not: 生效的合同状态 } }] };
-  const 清零 = await 红冲清零号们(db);
-  const 没开票: Prisma.ProjectWhereInput = 开票条件.没开(清零);
+  const 开票 = await 合并开票条件(db);
+  const 没开票: Prisma.ProjectWhereInput = 开票.没开;
   const 没确认结算: Prisma.ProjectWhereInput = { OR: [{ settleStatus: null }, { settleStatus: { not: "已确认" } }] };
   // 金额第二刀 B2：有发票记录（含只有作废的）真合并时会被拦（阶段和钱拦 的 钱.发票，不看开关），所以不能出现在「能选」里，和那一句对齐
   const 有发票记录: Prisma.ProjectWhereInput = { entInvoices: { some: {} } };
   const 能选的条件: Prisma.ProjectWhereInput = { ...底, AND: [没签合同, 没开票, 没确认结算, { NOT: 验证中 }, { NOT: 有发票记录 }, { phase: { in: [...能并的阶段.留下] } }, ...线同或空] };
-  const 灰的条件: Prisma.ProjectWhereInput = { ...底, OR: [验证中, { contractStatus: 生效的合同状态 }, 开票条件.已开(清零), 有发票记录, { settleStatus: "已确认" }, { phase: { notIn: [...能并的阶段.留下] } }, ...线不同] };
+  const 灰的条件: Prisma.ProjectWhereInput = { ...底, OR: [验证中, { contractStatus: 生效的合同状态 }, 开票.已开, 有发票记录, { settleStatus: "已确认" }, { phase: { notIn: [...能并的阶段.留下] } }, ...线不同] };
   const 选 = { id: true, name: true, node: true, phase: true, contractStatus: true, invoiced: true, invoicedAmount: true, settleStatus: true, bizLine: true, entLeadVerify: { select: { pending: true } }, _count: { select: { entInvoices: true } } } satisfies Prisma.ProjectSelect;
   const 交给 = await 现在交给(await 权限组织());
   const [能, 灰, 灰共] = await 看全部(() => Promise.all([
@@ -371,7 +368,7 @@ export async function 能并进的候选们(db: 库, B: { id: string; customerId
   ]));
   const 列 = [
     ...能.map(({ id, name, node }): 并进候选 => ({ id, name, node })),
-    ...(await 改写已开票列(灰)).map(({ id, name, node, contractStatus, invoiced, invoicedAmount, settleStatus, phase, bizLine, entLeadVerify, _count }): 并进候选 => ({ id, name, node, 不能: entLeadVerify?.pending ? 留下在等的原因({ name }, 等谁(entLeadVerify.pending, 交给)) : 签了合同({ contractStatus }) ? 已签合同的项目不能合并 : 已开票了({ invoiced, invoicedAmount }, 开票按金额开着()) ? 已开票不能合并(name) : settleStatus === "已确认" ? 结算已确认不能合并(name) : _count.entInvoices > 0 ? `「${name}」有发票记录，不能合并` : !能并的阶段.留下.includes(phase) ? 到商机订单不能合并 : 业务线不同的原因({ bizLine }, B) ?? 到商机订单不能合并 })),
+    ...(await 合并改写开票(灰)).map(({ id, name, node, contractStatus, invoiced, invoicedAmount, settleStatus, phase, bizLine, entLeadVerify, _count }): 并进候选 => ({ id, name, node, 不能: entLeadVerify?.pending ? 留下在等的原因({ name }, 等谁(entLeadVerify.pending, 交给)) : 签了合同({ contractStatus }) ? 已签合同的项目不能合并 : 合并已开票({ invoiced, invoicedAmount }) ? 已开票不能合并(name) : settleStatus === "已确认" ? 结算已确认不能合并(name) : _count.entInvoices > 0 ? `「${name}」有发票记录，不能合并` : !能并的阶段.留下.includes(phase) ? 到商机订单不能合并 : 业务线不同的原因({ bizLine }, B) ?? 到商机订单不能合并 })),
   ];
   return { 列, 灰共 };
 }
@@ -711,7 +708,7 @@ const 改过话 = "合并之后被改过（换了项目或删了）";
  * 留下的项目转给了别人：只有系统管理员能撤。客户在转让交接中、两个项目有在离职交接里的不让撤（同第一批）
  */
 export async function 撤回项目合并(db: 库, mergeId: string, me: 合并人, 现在: Date = new Date()): Promise<结果<撤回项目合并完>> {
-  if (!企业版()) return { ok: false, error: "只有企业版能撤回合并" };
+  if (!有规矩("查重合并")) return { ok: false, error: "只有企业版能撤回合并" };
   const org = await 权限组织();
   const 开 = await 客户状态自动();
   let 客户: string | null = null;
@@ -923,7 +920,7 @@ function 不能撤因of(
 
 /** 这个项目相关的项目合并单（并进来的、并出去的），能撤 按服务端撤回的拦法预判（服务端照样再判） */
 export async function 项目的合并单(db: 库, projectId: string, me: 合并人, 现在: Date = new Date()): Promise<项目合并单一条[]> {
-  if (!企业版()) return [];
+  if (!有规矩("查重合并")) return [];
   const org = await 权限组织();
   const 管 = 是系统管理员(me, org);
   const 能写 = !!org && !只读角色(me, org) && !只看的人(org, me.id);

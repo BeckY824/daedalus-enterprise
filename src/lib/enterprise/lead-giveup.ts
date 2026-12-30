@@ -47,7 +47,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 不刷新页面 } from "@/lib/revalidate-safe";
 import { 放弃转理由 } from "@/lib/project/timeout";
 import { 超时转出 } from "@/app/(app)/leads/assign-actions";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 项目有未裁定异议 } from "./objection-guard";
 import { 规则开着 } from "./rules";
 import { 授权允许 } from "@/lib/capability";
@@ -116,7 +116,7 @@ type 判的行 = 看的项目 & {
 
 /** 同 放弃资格，不给时回为什么（项目页从通知带 ?giveup=1 打开、又没有入口时弹这一句） */
 export async function 放弃资格明细(me: Pick<SessionUser, "id" | "视图由">, projectId: string, 现在: Date = new Date()): Promise<放弃资格明细结果> {
-  if (!企业版() || !me?.id) return { 不给: 不给放弃话.不在手上 };
+  if (!有规矩("线索分配") || !me?.id) return { 不给: 不给放弃话.不在手上 };
   if (me.视图由) return { 不给: 不给放弃话.切换视图 };
   if (!(await 主动放弃开着())) return { 不给: 不给放弃话.没开 };
   return 看全部(async (): Promise<放弃资格明细结果> => {
@@ -170,7 +170,7 @@ async function 判一批(me: string, org: Awaited<ReturnType<typeof 读组织于
   // 本人还没记有效沟通（同超时转「首次沟通」：这位客户上他记过的、或接手以后挂这条记的，只认本人）
   const [跟过, 分配后, 次, 验证中们] = await Promise.all([
     负责人跟过的(接手们), 分配后沟通过的(接手们), 本月豁免次(me, 现在),
-    企业版() ? prisma.entLeadVerify.findMany({ where: { projectId: { in: 接手们.map((p) => p.id) }, pending: { not: null } }, select: { projectId: true } }) : [],
+    有规矩("线索分配") ? prisma.entLeadVerify.findMany({ where: { projectId: { in: 接手们.map((p) => p.id) }, pending: { not: null } }, select: { projectId: true } }) : [],
   ]);
   const 本月已用 = 用完了(次);
   const 验证中 = new Set(验证中们.map((v) => v.projectId));
@@ -193,7 +193,7 @@ const 验证中话 = "这条线索在验证中，不能豁免（不能改负责�
  */
 export async function 我能放弃的(me: Pick<SessionUser, "id" | "视图由">, 现在: Date = new Date(), 最多 = 首页放弃最多): Promise<我能放弃的线索[]> {
   try {
-    if (!企业版() || !me?.id || me.视图由 || !(await 主动放弃开着())) return [];
+    if (!有规矩("线索分配") || !me?.id || me.视图由 || !(await 主动放弃开着())) return [];
     const 次 = await 本月豁免次(me.id, 现在);
     if (用完了(次)) return [];
     return await 看全部(async () => {

@@ -12,7 +12,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 看全部 } from "@/lib/team-scope";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "./view-as";
 import { 刷新公司自定日 } from "./cn-workday";
 import { 过了早间提醒时刻 } from "./morning-notice-time";
@@ -41,7 +41,7 @@ const 月日话 = (d: string) => `${+d.slice(5, 7)} 月 ${+d.slice(8)} 日`;
 
 export async function 钟上重要日子提醒(现在: Date = new Date()): Promise<number> {
   const 跳 = () => { 记夜扫没跑("重要日子提醒"); return 0; };
-  if (!企业版()) return 跳();
+  if (!有规矩("跟进")) return 跳();
   const 设 = 规整设置(await getSetting<unknown>(重要日子key));
   if (!设.开) return 跳();
   await 刷新公司自定日();

@@ -19,8 +19,8 @@ vi.mock("@/lib/card-scan/server/pool", async (原) => ({
   ...(await 原<object>()),
   取识别池: () => ({ 认: async () => { mocks.认次数++; return mocks.认 ? mocks.认() : mocks.行.map((text, i) => ({ text, poly: [[10, i * 30], [600, i * 30], [600, i * 30 + 14], [10, i * 30 + 14]] })); } }),
 }));
-vi.mock("@/lib/invoice-ocr/pdf", async (原) => {
-  const 真 = await 原<typeof import("@/lib/invoice-ocr/pdf")>();
+vi.mock("@/lib/file-ocr/pdf", async (原) => {
+  const 真 = await 原<typeof import("@/lib/file-ocr/pdf")>();
   // mocks.pdf 为空时走真解析线程
   return { ...真, 开PDF: async (...参: Parameters<typeof 真.开PDF>) => {
     mocks.开参.push(参[3]);
@@ -520,7 +520,7 @@ describe("/api/contract/ocr", () => {
       expect(r.j).toMatchObject({ 来源: "文字层", 页数: 22, 认了页数: 20, 总金额: { 值: 8800, 页: 20 }, 币种: { 值: "USD" } });
       expect(r.j.提示).toContain("只认了前 20 页");
       expect(mocks.认次数).toBe(0);
-      const { 开PDF } = await import("@/lib/invoice-ocr/pdf");
+      const { 开PDF } = await import("@/lib/file-ocr/pdf");
       await expect(开PDF(多页PDF(6, () => "x"))).rejects.toMatchObject({ 码: "页数太多" });
     } finally {
       if (前值 === undefined) delete process.env.INVOICE_PDF_WORKER; else process.env.INVOICE_PDF_WORKER = 前值;

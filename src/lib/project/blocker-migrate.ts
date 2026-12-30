@@ -11,7 +11,7 @@ import { 查完再写 } from "../check-then-write";
 import { 看已删 } from "../enterprise/soft-delete-core";
 import { 看全部 } from "../team-scope";
 import { getSetting, setSetting } from "../settings";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 改版后, 标题of } from "./blocker-rules";
 import { 备好原因 } from "./blocker";
 
@@ -20,7 +20,7 @@ const g = globalThis as unknown as { __entBlockerV2?: Promise<number> };
 
 /** 改一遍，返回动了几条。已经改过（记号在）什么都不做 */
 export async function 卡点改版(): Promise<number> {
-  if (!企业版()) return 0;
+  if (!有规矩("跟进")) return 0;
   if (await getSetting<boolean>(卡点改版记号键)) return 0;
   await 备好原因();
   const ids = await 看已删(() => 看全部(() => prisma.entBlocker.findMany({ select: { id: true }, orderBy: { createdAt: "asc" } })));

@@ -28,7 +28,7 @@ import { 卡点看板, 可选原因们 } from "@/lib/project/blocker";
 import { 待确认列表 } from "@/lib/enterprise/feishu-inbox";
 import { 角色字典, 异常类别字典 } from "@/lib/project/db";
 import { 公海附件名 } from "@/lib/enterprise/pool-attach-name";
-import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
+import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 列凭证附件 } from "@/lib/project/proof-db";
 

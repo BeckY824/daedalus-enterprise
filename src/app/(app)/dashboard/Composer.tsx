@@ -5,6 +5,7 @@
  * 从 HomeChat 里拆出来（2026-10-24）：输入框里的字、命令单选到第几条这些状态，
  * 原来和整列对话放在同一个组件里，打一个字整屏都跟着重渲。现在它们只让这一块重渲。
  */
+import { 页面没装 } from "@/lib/pack-keys";
 import { 点快捷提问 } from "@/lib/home-suggest";
 import { useFormDraft, useHeldFiles } from "@/components/FormDraft";
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
@@ -68,7 +69,7 @@ function 跑命令(typed: string, c: { 几个模型: number; turns: Turn[]; scop
     return null;
   }
   if (x?.cmd === "/board") {
-    c.router.push("/overview");
+    if (!页面没装("/overview")) c.router.push("/overview");
     return null;
   }
   if (x?.cmd === "/model") {

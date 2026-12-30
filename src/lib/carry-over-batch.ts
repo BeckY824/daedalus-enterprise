@@ -3,7 +3,7 @@
  * 批量转 2000 位客户原来逐位各查各写，一个事务 3.8 万句、本机 12 秒、CI 36 秒，离 30 秒事务上限太近；这里一段 400 位一起读、一起写。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 卡点随项目换人, 挪认领, 转让接手理由 } from "@/lib/project/blocker";
 import { 重复待办随项目换人 } from "@/lib/enterprise/repeat-todo-owner";
@@ -13,7 +13,7 @@ import { 将回收提醒头, 是将回收提醒 } from "@/lib/project/timeout";
 import { 标接手带来, 跟着客户痕, 离职交接痕 } from "@/lib/project/carry-tasks";
 import { 记换负责人, 公海前负责人们, type 换负责人种类 } from "@/lib/owner-log-db";
 import { 换负责人 } from "@/lib/project/owner-write";
-import { 分到人补底价提醒 } from "@/lib/project/commission-db";
+import { 项目口 } from "@/packs/project-steps";
 import { 分片 } from "@/lib/sql-chunk";
 import { 交接痕种类 } from "@/lib/enterprise/offboard-creator";
 import { 建留下判们 } from "@/lib/project/carry-stay";
@@ -29,10 +29,10 @@ export type 转项目行 = { id: string; name: string; customerId: string; owner
  */
 export async function 转这些项目(tx: Prisma.TransactionClient, 们: 转项目行[], 新: string, 操作人: string, 卡点跟着 = true, 痕说明: string | null = null): Promise<string[]> {
   if (!们.length) return [];
-  const 企 = 企业版();
+  const 企 = 有规矩("移交");
   const ids = 们.map((p) => p.id);
   for (const 段 of 分片(ids, 400)) await tx.project.updateMany({ where: { id: { in: 段 } }, data: { ...换负责人(新), ...(企 ? {} : { nextStepAt: null, nextStepText: null }) } });
-  await 分到人补底价提醒(tx, ids); // E-797：订单项目新分到在职的人补发一次底价提醒（每项目最多一次）
+  await 项目口.分到人补底价提醒(tx, ids); // E-797：订单项目新分到在职的人补发一次底价提醒（每项目最多一次）
   if (们.length === 1) await 将回收提醒跟着换人(tx, 们[0], 们[0].ownerId || null, 新);
   else if (企) await 将回收提醒们跟着换人(tx, 们, 新);
   await tx.projectNodeLog.createMany({ data: 们.map((p) => ({ ...转让痕(p, 操作人, p.ownerId, 新, "transfer", 痕说明), ...(痕说明 === 离职交接痕 ? { sysKind: 交接痕种类 } : {}) })) });

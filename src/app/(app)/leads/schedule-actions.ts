@@ -10,7 +10,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 指定问题 } from "@/lib/enterprise/assign-eta";
 import { 挑不到原因 } from "@/lib/enterprise/await-assign-core";
@@ -44,7 +44,7 @@ function 刷新(id: string) {
 export async function 改定时分配(projectId: string, 输入: { 时间?: string | null; 接手人?: string | null }): Promise<结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return { ok: false, error: 不在 };
+    if (!有规矩("线索分配")) return { ok: false, error: 不在 };
     const p = await 读定时(projectId);
     if (!p) return { ok: false, error: 不在 };
     const org = await 读组织();
@@ -77,7 +77,7 @@ export async function 改定时分配(projectId: string, 输入: { 时间?: stri
 export async function 取消定时分配(projectId: string): Promise<结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return { ok: false, error: 不在 };
+    if (!有规矩("线索分配")) return { ok: false, error: 不在 };
     const p = await 读定时(projectId);
     if (!p) return { ok: false, error: 不在 };
     const org = await 读组织();
@@ -97,7 +97,7 @@ export async function 取消定时分配(projectId: string): Promise<结果> {
 export async function 定时分配现在分(projectId: string): Promise<结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return { ok: false, error: 不在 };
+    if (!有规矩("线索分配")) return { ok: false, error: 不在 };
     const p = await 读定时(projectId);
     if (!p) return { ok: false, error: 不在 };
     const org = await 读组织();

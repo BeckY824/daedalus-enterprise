@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 合着存设置 } from "@/lib/settings-merge-save";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 节假日表, 北京日 } from "@/lib/enterprise/cn-workday";
@@ -17,7 +17,7 @@ export type 重要日子现状 = { ok: true; 能改: boolean; 设置: 重要日�
 
 export async function 读重要日子(): Promise<重要日子现状 | 拒> {
   const me = await requireUser();
-  if (!企业版()) return { ok: false, error: "重要日子提醒是企业版的设置" };
+  if (!有规矩("跟进")) return { ok: false, error: "重要日子提醒是企业版的设置" };
   const 明年 = +北京日(new Date()).slice(0, 4) + 1;
   return { ok: true, 能改: 能改后台设置(me, await 权限组织()), 设置: 规整设置(await getSetting<unknown>(重要日子key)), 明年, 明年已公布: !!节假日表[明年] };
 }
@@ -25,7 +25,7 @@ export async function 读重要日子(): Promise<重要日子现状 | 拒> {
 /** 看到的 = 打开时那份：别人刚加、刚改的日期不盖掉（T-1594） */
 export async function 存重要日子(交来: unknown, 看到的?: unknown): Promise<{ ok: true } | 拒> {
   const me = await requireUser();
-  if (!企业版()) return { ok: false, error: "重要日子提醒是企业版的设置" };
+  if (!有规矩("跟进")) return { ok: false, error: "重要日子提醒是企业版的设置" };
   if (!能改后台设置(me, await 权限组织())) return { ok: false, error: "只有系统管理员能改重要日子提醒" };
   const 自定义 = (交来 as { 自定义?: unknown } | null)?.自定义;
   if (!Array.isArray(自定义) || 自定义.length > 自定义上限) return { ok: false, error: `自定义日期最多 ${自定义上限} 个` };

@@ -34,7 +34,7 @@ import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import { 同事的客户, 只读话, 看全部, 教练可建项目, 在教练建事务里, type 教练建事务状态 } from "@/lib/team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -159,7 +159,7 @@ const 没领到话 = "这位客户刚被别人领走了，没领到";
  */
 export async function 领取并保存(输入: 领取并保存输入): Promise<领取并保存结果> {
   const me = await requireUser();
-  if (!企业版() || (await getBusiness()).projectMode !== true) return { ok: false, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+  if (!有规矩("项目") || (await getBusiness()).projectMode !== true) return { ok: false, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
   if (!输入 || typeof 输入 !== "object" || typeof 输入.customerId !== "string" || !输入.跟进) return { ok: false, error: "项目信息不完整，关掉重新填一次" };
   const customerId = 输入.customerId;
   const 记号 = 认记号(me.id, 输入.提交号, 要比的("领取", 输入));
@@ -273,7 +273,7 @@ async function 建给客户(
 ): Promise<结果 & { 已有?: true }> {
   try {
     const me = await requireUser();
-    if (!企业版() || (await getBusiness()).projectMode !== true) return { ok: false, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+    if (!有规矩("项目") || (await getBusiness()).projectMode !== true) return { ok: false, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
     if (!输入 || typeof 输入 !== "object" || typeof 输入.customerId !== "string" || !输入.项目 || !输入.跟进) {
       return { ok: false, error: "项目信息不完整，关掉重新填一次" };
     }
@@ -551,7 +551,7 @@ async function 建给客户(
     // 首条沟通的截图 / 附件（11-18）：同 建档向导，建好这一刻签票给录入人
     const 附件票 = 输入.要传附件 === true && followUpId ? { followUpId, 票: await 签首条附件票(me.id, followUpId) } : null;
     // 建项目成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链按首条 30 / 60 / 90；指定给别人 / 自动分配走了的不写
-    const 起话 = 企业版() && !去向.转走 ? await 起链话([projectId]) : null;
+    const 起话 = 有规矩("项目") && !去向.转走 ? await 起链话([projectId]) : null;
     const 提示们 = 起话 || 记进程 ? { 提示: [记进程 ? 记成进程话(输入.要传附件) : null, 去向.提示, 起话].filter(Boolean).join("；") } : {};
     return { ok: true, projectId, followUpId, ...去向, ...提示们, ...(还看得到 ? {} : { 看不到客户了: true }), ...(附件票 ? { 附件票 } : {}), ...(followUpId ? await 首条未计入(followUpId, 规整附件摘要(输入.附件摘要)) : {}) };
   } catch (e) {

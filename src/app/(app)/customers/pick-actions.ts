@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 批客户标签线数 } from "@/lib/enterprise/owner-same-line";
 import { 离职交接中的客户 } from "@/lib/enterprise/handover-db";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 同线可选人, type 同线可选 } from "@/lib/enterprise/owner-same-line-pick";
 
 const 最多 = 2000;
@@ -38,7 +38,7 @@ export async function 取标签线数(客户ids: string[]): Promise<{ 内贸: nu
 /** T-1277：批量转让框打开时问一次——选中的里有几位正在离职交接中（只读、只回位数）；看不见的编号不算 */
 export async function 取离职交接数(客户ids: string[]): Promise<number> {
   await requireUser();
-  if (!企业版()) return 0;
+  if (!有规矩("客户")) return 0;
   const 客户 = await 分段查(串们(客户ids), (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } }));
   return (await 离职交接中的客户(客户)).size;
 }

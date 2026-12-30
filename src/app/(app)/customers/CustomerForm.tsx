@@ -18,7 +18,7 @@ import { useMe, 默认负责人 } from "@/lib/me-client";
 import { FullnameHint, RemarkAttachEntry } from "./form-watch-bits";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import { saveCustomer, checkDuplicate, 推荐人候选, type DuplicateHit, type SaveConflict } from "./actions";
-import { saveChannel } from "../channels/actions";
+import { saveChannel } from "@/packs/channel-form";
 import { useBusiness } from "@/lib/business-client";
 import { statusLabel, 外贸精简 } from "@/lib/business-config";
 import { 国家候选, 改过的档案, 客户等级, 客户等级说明, 规整官网, type 外贸档案 } from "@/lib/customer-extra";

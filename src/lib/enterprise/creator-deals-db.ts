@@ -4,7 +4,7 @@
  * 发给浏览器的只到看的人该看的：看不到的项目单数合到同事行、金额只合到渠道；看不到业绩的同事（能看谁同数据页 看板范围of）换成「其他同事」。
  * 设了「带哪些人」的教练：汇总不收窄、逐笔按收窄后的范围（E-1220）。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看板项目们 } from "./channel-dash-db";
@@ -16,10 +16,12 @@ import { 按名单收窄算 } from "./coach-scope-stats";
 import { 公海名打码 } from "./phone-mask";
 import { 名字打码器 } from "./name-mask";
 import { 看板范围of } from "@/lib/project/board-member";
-import { 按币种合计 } from "@/lib/review/metrics";
+import { 按币种合计 } from "@/lib/money-sum";
 import { 读组织 } from "./org";
 import { 算不算个人, type 在职段 } from "./tenure";
 import { 其他同事id, type 创成单, type 创成合单, type 创成底 } from "./creator-deals";
+
+const prisma = 包库("渠道");
 
 export async function 读创成底(渠道ids: string[], 今: Date, 区间: 看板区间 | null | undefined, 看的人: { id: string }, 底: Promise<渠道底>): Promise<创成底> {
   const d = await 底;

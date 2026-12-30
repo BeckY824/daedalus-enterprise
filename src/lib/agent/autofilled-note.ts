@@ -5,7 +5,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 有业务角色, 看得到下属的, 能编辑项目 } from "@/lib/enterprise/permissions";
@@ -24,7 +24,7 @@ export type 自动填说明 = { 项目id: string; "这句原样带上（并说�
 const 最多项目 = 5;
 
 export async function 上级看的自动填(userId: string, 项目ids: string[]): Promise<自动填说明[]> {
-  if (!企业版() || !项目ids.length || 项目ids.length > 最多项目) return [];
+  if (!有规矩("麦麦") || !项目ids.length || 项目ids.length > 最多项目) return [];
   const org = await 权限组织();
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, role: true } });
   if (!org || !u) return [];

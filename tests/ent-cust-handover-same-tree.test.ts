@@ -33,7 +33,7 @@ describe("客户页交接条：始终同一棵树", () => {
     expect(支).not.toMatch(/<>\s*\{条\}/);
     expect(readFileSync("src/app/(app)/projects/ProjectsView.tsx", "utf8")).toMatch(/\{顶条\}/);
     // 这一支的前提（市场角色 / 被挡转来）都已含企业版，不另加 企业版() 调用（capability-guard 基线）
-    expect(支).not.toContain("企业版()) return 项目页(");
+    expect(支).not.toMatch(/(?:企业版\(\)|有规矩\("[^"]+"\))\) return 项目页\(/);
   });
   it("F-078b 普通角色的看板视图走 CustomersView，交接条不受 看板体 影响", () => {
     const 前 = view.slice(0, view.indexOf("{交接条}"));

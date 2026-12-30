@@ -26,8 +26,8 @@ import { 看板的人 } from "@/lib/project/board-member";
 import { 复盘待办of, 复盘看板of } from "@/lib/project/board-todos-db";
 import { 读页签, 读卡, 读页码, 读布局 } from "@/lib/project/board-todos";
 import { 读卡点看板筛, 读沟通段, 读沟通方式, 读沟通档, 读主题范围, 读主题状态 } from "@/lib/project/review-tabs";
-import { 复盘主题of } from "@/lib/enterprise/coach-topic-db";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 复盘主题of } from "@/lib/enterprise/review-topics";
+import { 有规矩 } from "@/lib/house-rules";
 import { 将回公海of, 缺沟通of, 复盘概况of, 客户分布of, 按人异常of, 超时未跟项目of } from "@/lib/project/review-extras-db";
 import { 复盘沟通of, 复盘点阵of } from "@/lib/project/review-tabs-db";
 import FollowDots from "@/components/FollowDots";
@@ -172,7 +172,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     );
   }
   // 沟通页签的档：企业版才有「主题」「有效沟通」，别的当「沟通」
-  const 档 = 页签 === "talk" && 企业版() ? 读沟通档(sp.tv) : "talk";
+  const 档 = 页签 === "talk" && 有规矩("看板") ? 读沟通档(sp.tv) : "talk";
   if (档 === "eff") {
     // 「沟通」页签里的「有效沟通」一档（T-0206）：每人每周有效 / 无效条数 + 超时被转走；范围同「沟通」页签（谁），点数进去看那些沟通
     const 周数 = 读周数(sp.ew);
@@ -211,7 +211,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     return (
       <DataShell view={view} 项目 选人={选人} 页签="talk">
         <起算小字 日={起算日} />
-        <BoardTalks 点阵={<FollowDots 数={点阵} />} 数={d} 段={段} 区间={区间} 方式={方式} 缺={缺} 只看自己={只看 === user.id} 有主题={企业版()} />
+        <BoardTalks 点阵={<FollowDots 数={点阵} />} 数={d} 段={段} 区间={区间} 方式={方式} 缺={缺} 只看自己={只看 === user.id} 有主题={有规矩("看板")} />
       </DataShell>
     );
   }

@@ -7,10 +7,9 @@ import type { BusinessConfig } from "../business-config";
 import { runQuery } from "../report-run";
 import { 开AI口 } from "../enterprise/pool-line-gate";
 import { 仅创建人ids } from "../project/list";
-import { 合计文字 } from "../currency";
 import { 已转行键 } from "../project/sign-stats-db";
 
-export type 渠道币额 = { 币种: string; 合计: number };
+import type { 渠道币额 } from "../pack-slots";
 
 /** 渠道 id → 各币种签约额（两位小数、按币种分开不换汇）。没有签约的渠道不在表里 */
 export async function 项目渠道签约表(b: BusinessConfig, userId: string): Promise<Map<string, 渠道币额[]>> {
@@ -24,7 +23,3 @@ export async function 项目渠道签约表(b: BusinessConfig, userId: string): 
   }
   return 表;
 }
-
-export const 币额文字 = (币们: 渠道币额[] | undefined) => (币们?.length ? 合计文字(币们) : 0);
-/** 排序用的数：多币种不换汇，只把各币种数值相加当排序参考（同币种时就是金额本身） */
-export const 币额排序数 = (币们: 渠道币额[] | undefined) => (币们 ?? []).reduce((s, x) => s + x.合计, 0);

@@ -20,6 +20,7 @@ const 免判: Record<string, string[]> = {
   "src/app/(app)/channels/page.tsx": ["listChannelFunnel"], // 服务端页，只读
   "src/app/(app)/customers/[id]/useContactAskBox.tsx": ["读联系人闸"], // 只读；写钮在 FollowContactAsk 里判
   "src/components/FollowCardContact.tsx": ["读联系人闸"], // 同上
+  "src/app/(app)/projects/[id]/finance/PaymentsCard.tsx": ["记回款", "删回款"], // 从 ProjectDetail 拆出来的卡：看别人时 只看项目（view-only）把 能改、能管回款 都收掉，记、删不摆
   "src/app/(app)/settings/SegExtras.tsx": ["读开关改动"], // 只读
   "src/app/(app)/settings/ImportUnfixed.tsx": ["导入没固定名单"], // 只读：导入后没固定提成的名单
   "src/app/(app)/settings/seg/FormulaUnfixed.tsx": ["公式没固定名单"], // 只读：存完公式还没固定的名单

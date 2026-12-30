@@ -4,6 +4,8 @@
  * 只恢复最近 3 条：再老的回执从操作记录 / 项目画像那块进（同一个撤回函数）；回执只是入口之一，不堆满屏。
  * 项目态按库里此刻的值和 ai_undo 留痕判：退过的 = 已退，没经撤回被改回旧值 = 回原值，写入后被人改成别的 = 改过，其余仍可退。
  */
+import { 还在冷却 } from "@/lib/enterprise/pool-cooldown";
+import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
 import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -159,7 +161,7 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
   let 领情况: { 能领: boolean; 自己放的: boolean } | null = null;
   const 取领情况 = async () => {
     if (领情况) return 领情况;
-    const 自己放的 = !!看 && !公海规则.原负责人能领回 && (await 历史负责人(prisma, projectId)) === 看.id;
+    const 自己放的 = !!看 && (await 自己放的还在冷却(看.id, projectId, 项目.pooledAt));
     领情况 = { 能领: !!看 && !自己放的 && !没设业务角色(org, 看.id) && !只读角色(看, org) && 能领公海(看, org), 自己放的 };
     return 领情况;
   };
@@ -266,6 +268,11 @@ export async function 取项目补画像记录们(projectId: string, 看?: Param
   return 取补画像记录们(projectId, { 条数: 记录最多条数 }, 看);
 }
 
+/** 项目是他放回公海的、还在冷却里（满天数那天起他也能领，不能再说「还在冷却期」，T-1722）。算法只用 pool-cooldown 那一份；没记进公海时刻的照旧算在冷却 */
+async function 自己放的还在冷却(我: string, projectId: string, 进公海: Date | null): Promise<boolean> {
+  return !公海规则.原负责人能领回 && 还在冷却(进公海, undefined, await 读冷却天数()) && (await 历史负责人(prisma, projectId)) === 我;
+}
+
 /** 撤销现况：这个人此刻管不管得了这个项目、现在谁负责、能不能领回（服务端撤销接口的失败文案用，口径和记录里的指引同一套） */
 export async function 取撤销现况(me: Parameters<typeof 能管项目>[0], projectId: string) {
   const 项 = await prisma.project.findFirst({ where: { id: projectId }, select: { id: true, ...权限项目选, ...合同锁列 } });
@@ -277,7 +284,7 @@ export async function 取撤销现况(me: Parameters<typeof 能管项目>[0], pr
   const 能看 = 能管 || (能看项目(me, await 带交接痕于(org, me.id, 带已加入(项)), org) && !(await 原负责人挡着(prisma, me, { id: projectId, pooledAt: 项.pooledAt })));
   const 自己负责 = !在公海 && 项.ownerId === me.id;
   const 负责人名 = !在公海 && 项.ownerId && !自己负责 ? (await prisma.user.findUnique({ where: { id: 项.ownerId }, select: { name: true } }))?.name ?? null : null;
-  const 自己放的 = 在公海 && !公海规则.原负责人能领回 && (await 历史负责人(prisma, projectId)) === me.id;
+  const 自己放的 = 在公海 && (await 自己放的还在冷却(me.id, projectId, 项.pooledAt));
   const 能领 = 在公海 && !自己放的 && !没设业务角色(org, me.id) && !只读角色(me, org) && 能领公海(me, org);
   const 口 = 负责人名 ? await 项目异议入口of(me.id, projectId) : null;
   return { 合同锁: 合同锁着((await 改写合同列([项]))[0]), 能管, 能看, 在公海, 负责人名, 自己负责, 只看话: 只看的人(org, me.id) && 只看某人话, 自己放的, 能领, 异议id: 口 && !口.待裁定 ? 口.id : null, 待裁定: !!口?.待裁定 };

@@ -18,10 +18,12 @@
  * 没记上的行（没绑定 / 暂时查不到）只有管理员看得到。真查有总时限（入站 10 秒、卡片同步段 2 秒），超时当「暂时查不到」。
  */
 import { 是岗位账号 } from "./finance-people";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import type { SessionUser } from "@/lib/auth";
 import { 读机器人配置 } from "./feishu-bot";
 import { 推送凭据, 飞书租户令牌, 放弃在拿令牌 } from "./feishu-push";
+
+const prisma = 包库("飞书");
 
 /** 库里按（甲）open_id 找在用的成员；没绑 / 停用 = null */
 export async function 读成员(openId: string): Promise<SessionUser | null> {

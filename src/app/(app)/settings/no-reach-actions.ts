@@ -6,13 +6,13 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 认顺延次数原文, 是顺延次数, 顺延次数key, 最多顺延次数 } from "@/lib/enterprise/no-reach-core";
 
 export async function 设顺延次数(次数: number, 基于: number): Promise<{ ok: boolean; error?: string }> {
-  if (!企业版()) return { ok: false, error: "只有企业版能用" };
+  if (!有规矩("线索分配")) return { ok: false, error: "只有企业版能用" };
   const me = await requireUser();
   if (!能改后台设置(me, await 权限组织())) return { ok: false, error: "只有总管理能改这个选项" };
   if (!是顺延次数(次数)) return { ok: false, error: `顺延次数填 1 到 ${最多顺延次数} 的整数` };

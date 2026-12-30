@@ -12,7 +12,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import { readSecret } from "@/lib/secret";
 import { defaultClient } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { getBusiness } from "@/lib/business";
 
 /** 票有效多久（分钟）：建好之后浏览器马上接着传，够了；慢网传大录音也来得及 */
@@ -44,7 +44,7 @@ export async function 验首条附件票(票: string | null | undefined, userId:
  * 上传接口用：票认得、沟通还在、是这位录入人记的、挂在项目上（看附件走 认沟通，要挂项目）→ 给日志用的叫法；否则 null（调用方照原规矩认）
  */
 export async function 凭票认首条沟通(票: string | null | undefined, userId: string, followUpId: string): Promise<{ 叫法: string } | null> {
-  if (!票 || !企业版() || (await getBusiness()).projectMode !== true) return null;
+  if (!票 || !有规矩("跟进") || (await getBusiness()).projectMode !== true) return null;
   if (!(await 验首条附件票(票, userId, followUpId))) return null;
   // 建好就分走了，录入人可能已经看不到这条沟通、这个项目：不经限定层取，自己核「是他记的」
   // 共享确认待确认期间首条沟通借软删藏着（deletedAt 有值但 EntShareConfirm 还是「待确认」）：也认，建的人当场把截图传上去

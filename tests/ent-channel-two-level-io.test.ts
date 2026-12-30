@@ -5,7 +5,8 @@
  * - 企业版客户导出把来源拆成主渠道、子渠道两列，原样导回来落回同一个渠道。
  */
 import { describe, it, expect } from "vitest";
-import { 按主渠道汇总, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
+import { type 主渠道行 } from "@/lib/enterprise/channel-main-core";
+import { 按主渠道汇总 } from "@/lib/enterprise/channel-main-sum";
 import type { 渠道统计 } from "@/lib/enterprise/channel-stats";
 import { 摊开 } from "@/lib/import/plan";
 import { 字段表, 猜列 } from "@/lib/import/fields";

@@ -4,7 +4,7 @@ import { 按线找客户, 别线保底 } from "@/lib/enterprise/pool-line-search
 import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 客户关键词条件, 搜索词, 拆搜索词, 号码藏着, 联系人号码微信条件, 项目关键词条件 } from "@/lib/search-keyword";
 import { 号码脱敏器按客户, 公海脱敏, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 读市场身份, 市场进不了详情的, 隔级才看得到 } from "@/lib/enterprise/market-view-db";
@@ -91,7 +91,7 @@ async function 取能开项目(me: Awaited<ReturnType<typeof requireUser>>, 项�
 
 async function 全局搜索未打码(关键词: string): Promise<全局搜索结果> {
   const me = await requireUser();
-  if (!企业版() || typeof 关键词 !== "string") return 空;
+  if (!有规矩("首页和外壳") || typeof 关键词 !== "string") return 空;
   const 词 = 搜索词(关键词.trim().slice(0, 50));
   if (!词 || 词.length < 2) return 空;
   // 设置那一组：身份判定同设置页（设置范围of）；全局搜索只在企业版项目模式开着时挂，项目模式按开着算
@@ -221,7 +221,7 @@ async function 搜到并入的(客户条件: Prisma.CustomerWhereInput, 已有: 
  */
 async function 最近客户未打码(ids: string[]): Promise<搜到的一条[]> {
   const me = await requireUser();
-  if (!企业版() || !Array.isArray(ids)) return [];
+  if (!有规矩("首页和外壳") || !Array.isArray(ids)) return [];
   const 取 = [...new Set(ids.slice(0, 50).filter((x): x is string => typeof x === "string" && x.length > 0 && x.length < 64))].slice(0, 20);
   if (!取.length) return [];
   const 行们 = await 分段查(取, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, school: true } }));

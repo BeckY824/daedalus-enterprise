@@ -5,7 +5,7 @@
  *   - 腾讯云录音文件识别（异步，tencent.ts）：CreateRecTask 提交、DescribeTaskStatus 查；密钥只从服务器环境读（见 tencent.ts 读凭据）
  *   - 假通道（fake.ts）：ENT_ASR_FAKE=1 时用，回固定的两人对话；3703 实操、测试用，不连外网
  * 用哪条：ENT_ASR_FAKE 设了用假通道；否则密钥齐了用腾讯云；都没有 = 没配（录音点评不放开）。
- * 这一层不碰库、不碰磁盘；排队、重试、落库在 coach-rec-jobs.ts。
+ * 这一层不碰库、不碰磁盘；排队、重试、落库在 rec-jobs.ts。
  */
 
 /** 交给通道的音频：≤ 请求体上限字节 的直接放请求体（base64）；大的给一个签名下载地址 */

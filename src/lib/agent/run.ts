@@ -21,7 +21,7 @@ import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type To
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
 import { 带号码出口 } from "./tool-context";
 import { 整轮失败也记 } from "../ai-call-log";
-import { 企业版 } from "@/lib/enterprise/switch"; import { AI改合同提示 } from "@/lib/project/finance-board/change-guard"; import { 视图中跳过 } from "@/lib/enterprise/view-as"; import { 视图只读话 } from "@/lib/enterprise/view-as-words"; import { 提议卡打过码 } from "@/lib/enterprise/name-mask";
+import { 有规矩 } from "@/lib/house-rules"; import { 端口 } from "@/packs/agent-ports"; import { 视图中跳过 } from "@/lib/enterprise/view-as"; import { 视图只读话 } from "@/lib/enterprise/view-as-words"; import { 提议卡打过码 } from "@/lib/enterprise/name-mask";
 import { 新功能开着 } from "@/lib/capability";
 import { 按删除开关说, 项目写工具名, 原因名列多少 } from "./project-tools";
 import { 验证步们, 每步能判, 联系人可改 } from "./project-proposals";
@@ -30,7 +30,7 @@ import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
 import { listCustomers, 收提到的 } from "./list-customers"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
 import { 新别线记, 记别线, 别线句, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
-import { 换分组头句, 补本人句 } from "./follow-mine"; import { 只读直答 } from "./readonly-reply"; import { 回款直答 } from "./payment-direct"; import { 状态写错直答, 原话状态注 } from "./customer-scope";
+import { 换分组头句, 补本人句 } from "./follow-mine"; import { 只读直答 } from "./readonly-reply"; import { 状态写错直答, 原话状态注 } from "./customer-scope";
 
 /**
  * 企业版只用项目时没有的老表工具：线索、商机、订单都是项目的阶段了，问它们走 list_projects。
@@ -49,7 +49,7 @@ export const 只用项目不给 = ["list_leads", "propose_contract", "list_contr
  */
 export function 这一家的工具(b: Pick<BusinessConfig, "projectMode">, 只用项目: boolean, 写不了 = false, 问教练主题 = false) {
   const TOOLS = 全部工具
-    .filter((t) => t.name !== "list_coach_topics" || (问教练主题 && 企业版())) // T-0888：只给网页对话，飞书代人跑的产物进多人可见的记录
+    .filter((t) => t.name !== "list_coach_topics" || (问教练主题 && 有规矩("麦麦"))) // T-0888：只给网页对话，飞书代人跑的产物进多人可见的记录
     // 只读的人（只读管理员、销售教练、只看某人、没设业务角色）不给任何出卡工具：给了它照样出卡，人点确认才报错（批次 20c）
     .filter((t) => !(写不了 && t.name.startsWith("propose_")))
     // 反过来，say_read_only 只给只读的人（HC-2b）：要记 / 改 / 删时调它，回答带固定标记、界面统一说一句
@@ -77,7 +77,7 @@ export function 这一家的工具(b: Pick<BusinessConfig, "projectMode">, 只�
  * 和限定层（visibility.ts）、各写入口的判法同一套。不是企业版一律能（老规矩在各 action 里）
  */
 export async function AI写不了(userId: string): Promise<string | null> {
-  if (!企业版()) return null; if (await 视图中跳过()) return 视图只读话; // 切换视图里写不了：不出卡，也不说「点确认」（T-0821）
+  if (!有规矩("麦麦")) return null; if (await 视图中跳过()) return 视图只读话; // 切换视图里写不了：不出卡，也不说「点确认」（T-0821）
   const org = await 权限组织();
   const me = { id: userId };
   if (没设业务角色(org, userId)) return "你还没设业务角色，不能改数据，请找总管理设置";
@@ -431,12 +431,12 @@ async function runAgent内(
    * 正好就是这个函数。调用方给不给都不影响——这个函数每跑一次就是一个问题。
    */
   const 问题id = randomUUID();
-  const 只用项目 = 企业版() && b.projectMode === true;
+  const 只用项目 = 有规矩("麦麦") && b.projectMode === true;
   const 写不了 = await AI写不了(user.id); const 拒话 = 写不了 && !input.指定调用 ? 只读直答(input.原话 ?? input.question, 写不了) : null; if (拒话) { ev.onToken?.(拒话); return { text: 拒话, records: [], customers: [], proposals: [], steps: 0, 写不了: 写不了!, 拒了写: true }; }
-  const 回款 = 只用项目 && !input.指定调用 && (input.原话 === undefined || input.原话.trim() === question.trim()) ? await 回款直答({ 问: question, user, b }) : null; if (回款) { ev.onToken?.(回款.text); return { text: 回款.text, records: [], customers: 回款.customers, proposals: [], steps: 0, ...(写不了 ? { 写不了 } : {}) }; }
-  const 错状态话 = 企业版() && !input.指定调用 && (input.原话 === undefined || input.原话.trim() === question.trim()) ? 状态写错直答(question, b) : null; if (错状态话) { ev.onToken?.(错状态话); return { text: 错状态话, records: [], customers: [], proposals: [], steps: 0, ...(写不了 ? { 写不了 } : {}) }; }
+  const 回款 = 只用项目 && !input.指定调用 && (input.原话 === undefined || input.原话.trim() === question.trim()) ? await 端口.回款直答({ 问: question, user, b }) : null; if (回款) { ev.onToken?.(回款.text); return { text: 回款.text, records: [], customers: 回款.customers, proposals: [], steps: 0, ...(写不了 ? { 写不了 } : {}) }; }
+  const 错状态话 = 有规矩("麦麦") && !input.指定调用 && (input.原话 === undefined || input.原话.trim() === question.trim()) ? 状态写错直答(question, b) : null; if (错状态话) { ev.onToken?.(错状态话); return { text: 错状态话, records: [], customers: [], proposals: [], steps: 0, ...(写不了 ? { 写不了 } : {}) }; }
   // 设了「带哪些人」的销售教练（6.3）：所有查询已被限定层收窄到名单里的人；汇总类回答也只算这个范围，回答里要注明
-  const 范围注 = 企业版() ? AI范围注(await 权限组织(), user.id) : null;
+  const 范围注 = 有规矩("麦麦") ? AI范围注(await 权限组织(), user.id) : null;
   const { TOOLS, TOOL_MAP } = 这一家的工具(b, 只用项目, !!写不了, input.问教练主题 === true);
   // 加卡点要填阻碍原因（11-19 必填）：这个人能写卡点（业务角色开着、不是只读）才把启用的原因名告诉模型，尽量从里面选；
   // 只读轻量查询（不补种子、不数引用），读不到就不列（工具返回里还会再说一遍）
@@ -500,7 +500,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   这些工具按名字找项目；找到不止一个时卡上会列出来让人挑，你不要替人选，也不要说"已经改好"。人没点名是哪个项目、客户名下又不止一个时，project 给客户名，不要自己挑一个项目名或 id 填进去；只指向一个项目的卡上换不了项目，不要说「加错了在卡片上换」，指错了请人在对话里说是哪个。出了卡，回答里提到的项目只能是工具返回里卡上的那几个（候选清单 / 指向的那一个），别的项目（包括前面查到的、已结束的）不要提。项目不能删，人要删项目就说企业版不支持删项目
   取值：卡点类型 ${卡点类型们.filter((t) => t !== "暂无卡点").join(" / ")}；影响等级 ${影响等级们.join(" / ")}；${原因名们.length ? `
   阻碍原因（加卡点必填，尽量从这里选，没有合适的才写新的，新的要总管理员审核）：${原因名们.join(" / ")}；` : ""}
-  线索验证每步能判：${验证步们.map((步) => `${步} ${每步能判[步].join("/")}`).join("；")}；联系人能改的：${Object.values(联系人可改).join("、")}（电话、邮箱、微信不经 AI 改）`}${AI改合同提示()}`
+  线索验证每步能判：${验证步们.map((步) => `${步} ${每步能判[步].join("/")}`).join("；")}；联系人能改的：${Object.values(联系人可改).join("、")}（电话、邮箱、微信不经 AI 改）`}${端口.AI改合同提示()}`
       : ""
   }
 - 问题前面可能附着我们之前的对话。它只用来解开指代（"他""这位""那个学校""再约一下"）；
@@ -596,7 +596,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     ev.emit?.({ id: stepId, label: `${tool.name}(${argText.slice(0, 40)})`, status: "running", thought: thought || undefined });
     let result;
     try {
-      const 拦 = 代词拦(tool.name, args); result = 拦 ?? await tool.run(args, ctx); const 状态注 = 企业版() && ["search_customers", "query_records"].includes(tool.name) ? 原话状态注(input.原话 ?? input.question, args, b) : null; if (状态注 && !(result.data as { error?: unknown } | null)?.error) result = { ...result, data: { ...(result.data as object), 原话状态: 状态注 } };
+      const 拦 = 代词拦(tool.name, args); result = 拦 ?? await tool.run(args, ctx); const 状态注 = 有规矩("麦麦") && ["search_customers", "query_records"].includes(tool.name) ? 原话状态注(input.原话 ?? input.question, args, b) : null; if (状态注 && !(result.data as { error?: unknown } | null)?.error) result = { ...result, data: { ...(result.data as object), 原话状态: 状态注 } };
       if (!拦 && !(result.data as { 没给数?: unknown } | null)?.没给数) { 查过的工具 += 1; 点了名 ||= !!String(args.query ?? args.name ?? "").trim(); } // 被拦的一次库都没查，「没查过不许说没有」照旧管着
       记别线(别线, tool.name, result); 收名字(result.data, 结果里的名);
       if (!tool.name.startsWith("propose_")) {

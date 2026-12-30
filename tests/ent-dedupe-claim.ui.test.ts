@@ -316,7 +316,7 @@ it("首页查重小框：原负责人是我（自己退回公海的）给提示�
       const 框 = 我退.locator(".home-dedupe .ant-alert");
       const 字 = await 框.innerText();
       expect(字).toContain("星河电子");
-      expect(字).toContain("是你退回公海的，原负责人不能领回");
+      expect(字).toContain("是你退回公海的，还在冷却期，原负责人暂时不能领回");
       expect(字).not.toContain("可去公海领取");
       expect(await 框.locator("a").count()).toBe(0);
       expect(await 框.getByTestId("dedupe-claim").count()).toBe(0);
@@ -759,7 +759,7 @@ it("首页查重框撞上普通公海待捞：写「在公海」并摆带关键�
   const 退 = await 开(1280, { __查重框: true, __我退的: true });
   try {
     const 框 = 退.locator(".home-dedupe .ant-alert");
-    expect(await 框.innerText()).toContain("原负责人不能领回");
+    expect(await 框.innerText()).toContain("还在冷却期，原负责人暂时不能领回");
     expect(await 框.locator('a[href^="/pool"]').count()).toBe(0);
   } finally { await 退.close(); }
 });

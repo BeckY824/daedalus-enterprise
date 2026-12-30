@@ -11,7 +11,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 是余额不足 } from "../upstream-alert";
 
 type 账户 = { baseUrl: string; apiKey: string };
@@ -108,7 +108,7 @@ export async function 能管设置的人(): Promise<string[]> {
  */
 export async function 认余额不足(c: 账户, status: number, 正文: string, now = Date.now()): Promise<string | null> {
   try {
-    if (!是断供(c, status, 正文) || !企业版()) return null;
+    if (!是断供(c, status, 正文) || !有规矩("麦麦")) return null;
   } catch {
     return null;
   }
@@ -137,7 +137,7 @@ async function 发断供通知(c: 账户, now: number): Promise<string> {
 
 /** 上游回了成功：有没恢复的断供就记恢复。发出 = 这次请求发出的时刻，断供之前就发出去的不算恢复 */
 export async function 记AI恢复(c: 账户, 发出: number): Promise<void> {
-  if (企业版()) await 限时(写恢复(c, 发出), undefined);
+  if (有规矩("麦麦")) await 限时(写恢复(c, 发出), undefined);
 }
 
 async function 写恢复(c: 账户, 发出: number): Promise<void> {

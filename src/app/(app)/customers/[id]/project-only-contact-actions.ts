@@ -16,7 +16,7 @@ import { 看全部, 读的我 } from "@/lib/team-scope";
 import { 不在了 } from "@/lib/not-there";
 import { 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
 import { 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
 import { 验联系人号码们, 清过标, 存联系人号码, 号码种类表, 种类叫法, 联系人号码们 } from "@/lib/enterprise/customer-v2-db";
@@ -104,7 +104,7 @@ async function 准备(input: 交来的, 原: 原联系人 | null, 跳过的联�
 export async function 新增仅项目联系人Action(customerId: unknown, projectId: unknown, input: unknown): Promise<结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return 关着;
+    if (!有规矩("项目")) return 关着;
     if (typeof customerId !== "string" || typeof projectId !== "string" || !是对象(input)) return { ok: false, error: "参数不对" };
     const 挡 = await 客户事项挡(me, customerId);
     if (挡) return { ok: false, error: 挡 };
@@ -139,7 +139,7 @@ export async function 新增仅项目联系人Action(customerId: unknown, projec
 export async function 改仅项目联系人Action(contactId: unknown, input: unknown): Promise<结果> {
   try {
     const me = await requireUser();
-    if (!企业版()) return 关着;
+    if (!有规矩("项目")) return 关着;
     if (typeof contactId !== "string" || !是对象(input)) return { ok: false, error: "参数不对" };
     const 原 = await 看全部(() => prisma.contact.findFirst({
       where: { id: contactId, deletedAt: null },

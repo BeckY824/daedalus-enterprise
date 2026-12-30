@@ -5,8 +5,9 @@
  * 带了「成员 / 归属人」而且筛的不是本人：两段都不给。比例、设置人、金额等一律不套（套了会漏单）
  */
 import { 分段查 } from "@/lib/sql-chunk";
+import type { 一段, 本人提成说明 } from "@/lib/pack-slots";
 import { defaultClient } from "../prisma";
-import { 企业版 } from "../enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 公海名打码 } from "../enterprise/phone-mask";
 import { 金额 as 金额格式, 按币种合计 } from "@/lib/currency";
 import { 分到每人, 读分配快照, 快照分配, 固定提成币种 } from "../project/commission";
@@ -19,8 +20,6 @@ import { 不计提原因, 口径关着 } from "./commission-unfixed";
 const 最多列 = 50;
 const 照说 = "本人那份和合计照这里的数说，不许用提成总额乘分配比例自己算，不同币种不许相加、不换算";
 
-type 一段<行> = { 项目: 行[]; 本人合计?: string; 没列出?: number };
-export type 本人提成说明 = { 说明: string } & 一段<{ 项目: string; 固定时间: string; 本人提成: string }> & { 看得到的?: 一段<{ 项目: string; 本人提成: string }> };
 
 const 列们 = { fixedOwnerId: true, projectId: true, fixedAt: true, fixedTotal: true, fixedShares: true, fixedMode: true, fixedCurrency: true, basePriceCurrency: true,
   project: { select: { id: true, name: true, ownerId: true, pooledAt: true, result: true, ...订单金额列, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true,
@@ -56,7 +55,7 @@ function 筛别人(x: 段条件, userId: string): boolean {
 
 /** 查 = 这次查询编译出的条件（AND 各段）和带没带关联（项目）条件 */
 export async function 打不开的本人提成(userId: string, 看得到提成: readonly string[], 查: { where: { AND?: unknown }; 有关联: boolean }): Promise<本人提成说明 | null> {
-  if (!企业版()) return null;
+  if (!有规矩("财务")) return null;
   const 段们 = (查.where.AND ?? []) as 段条件[];
   if (段们.some((x) => 筛别人(x, userId))) return null;
   const 时间段: 段条件[] = 段们.flatMap((x) => ("fixedAt" in 头一支(x) ? [x] : "updatedAt" in x ? [{ fixedAt: x.updatedAt }] : []));

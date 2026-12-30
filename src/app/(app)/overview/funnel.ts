@@ -13,6 +13,7 @@
  */
 
 import { 漏斗 } from "@/lib/review/metrics";
+import { 转化率字 } from "@/lib/project/stage-reach";
 
 export const 漏斗段们 = ["线索", "商机", "订单", "交付"] as const;
 export type 漏斗段 = (typeof 漏斗段们)[number];
@@ -23,9 +24,4 @@ export function 项目漏斗of(rows: readonly { phase: string; result: string | 
   return 漏斗(rows);
 }
 
-/** 转化率写成人话：null 写「—」；整数百分比，不到 1% 但不是 0 的写「<1%」 */
-export function 转化率字(r: number | null): string {
-  if (r == null) return "—";
-  if (r > 0 && r < 0.01) return "<1%";
-  return `${Math.round(r * 100)}%`;
-}
+export { 转化率字 };

@@ -7,7 +7,7 @@
 import { requireUser, type SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
@@ -30,7 +30,7 @@ async function 是总管理(me: SessionUser) {
 /** null = 本人那块整个不出现（非企业版、总开关关着、没被勾选） */
 export async function 查我的外部接入(): Promise<{ 钥匙: 我的钥匙 } | null> {
   const me = await requireUser();
-  if (!企业版() || (await 不能接的原因(me.id))) return null;
+  if (!有规矩("对外接口") || (await 不能接的原因(me.id))) return null;
   return { 钥匙: await 读我的钥匙(me.id) };
 }
 
@@ -38,7 +38,7 @@ export async function 生成我的钥匙(): Promise<{ ok: true; 令牌: string }
   const me = await requireUser();
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  const 原因 = 企业版() ? await 不能接的原因(me.id) : "这个版本没有这项";
+  const 原因 = 有规矩("对外接口") ? await 不能接的原因(me.id) : "这个版本没有这项";
   if (原因) return { ok: false, error: 原因 };
   const 令牌 = await 生成钥匙(me.id);
   await 记(me, "mcpKey", "生成了自己的外部 AI 工具钥匙（旧的同时作废）");
@@ -50,7 +50,7 @@ export async function 撤销我的钥匙(): Promise<结果> {
   const me = await requireUser();
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  if (!企业版()) return { ok: false, error: "这个版本没有这项" };
+  if (!有规矩("对外接口")) return { ok: false, error: "这个版本没有这项" };
   if (await 撤钥匙(me.id)) await 记(me, "mcpKey", "撤销了自己的外部 AI 工具钥匙");
   return { ok: true };
 }

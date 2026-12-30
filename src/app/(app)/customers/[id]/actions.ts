@@ -2,7 +2,7 @@
 
 import { 定项目 } from "@/lib/enterprise/todo-project";
 import { 自己负责的项目, 自己项目上我记的 } from "@/lib/enterprise/own-project-follow"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
-import { 记入站编号 } from "@/lib/enterprise/feishu-write-mark";
+import { 服务端零散口 } from "@/packs/misc-server-steps";
 import { 带卡记号, 记卡记号 } from "@/lib/enterprise/ai-card-once";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { hasVisibleText } from "@/lib/form-validation";
@@ -18,7 +18,7 @@ import { 联系方式文, 记联系号码改动, 前后明细 } from "@/lib/ente
 import { 领取 } from "../pool-actions"; import { 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
 import { 认回删掉的 } from "@/lib/enterprise/contact-delete-record";
 import { 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
-import { 企业版 } from "@/lib/enterprise/switch"; import { 待分配不能动 } from "@/lib/enterprise/await-assign";
+import { 有规矩 } from "@/lib/house-rules"; import { 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 定沟通方式, 定发起主体 } from "@/lib/enterprise/dict";
 import { 软删开着, 撤销软删, 删除挡, 看已删 } from "@/lib/enterprise/soft-delete";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -188,7 +188,7 @@ async function 挂项目(me: { id: string; role: string }, followUpId: string, c
     const c = await 看全部(() => db.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
     if (c?.pool) return 售后公海话(me.id, customerId, db, org);
     if (!能记售后回访(me, { ...p, 客户负责人: c?.salesOwnerId, 客户在公海: false }, org, p.members[0]?.inviteStatus)) return 售后不能记话;
-  } else if (!能往项目记沟通(me, p, org, p.members[0]?.inviteStatus)) return 企业版() && 占着待分配(me, p) ? 待分配不能动 : 沟通不是组员话;
+  } else if (!能往项目记沟通(me, p, org, p.members[0]?.inviteStatus)) return 有规矩("客户") && 占着待分配(me, p) ? 待分配不能动 : 沟通不是组员话;
   // 库里存着旧节点名的按企业版的新名记（10-31 改名，写入一律新名）
   await db.followUpProject.create({ data: { followUpId, projectId: p.id, node: 本套名(p.node, 企业版字典) } });
   await 记沟通编号(db, followUpId, p.id, null);
@@ -249,7 +249,7 @@ export async function saveFollowUp(input: FollowUpInput) {
     let 本人窗口内 = false;
     /** 改的那条在库里的标题（企业版编辑时读，同号标题判定用） */
     let 原标题: string | null = null;
-    if (input.id && 企业版()) { await 视图写拦("FollowUp.update"); // 切换视图先说只读，不去认这条在不在（T-0821）
+    if (input.id && 有规矩("客户")) { await 视图写拦("FollowUp.update"); // 切换视图先说只读，不去认这条在不在（T-0821）
       // 组员记的沟通挂在别人名下的项目上，客户对他连带只读、限定层可能滤掉：限定层没给的，只再认「我记的」那一条（别人的照旧说不在了）
       const 选 = { customerId: true, ownerId: true, createdAt: true, type: true, title: true, content: true, participants: true } as const;
       const 限定给的 = await prisma.followUp.findUnique({ where: { id: input.id }, select: 选 });
@@ -303,7 +303,7 @@ export async function saveFollowUp(input: FollowUpInput) {
       唯一例外（11-17 客户定「组员能记，限本项目的组员」）：新记一条沟通、挂到我已进组的在推项目上——下面 定沟通挂哪个项目 核
       「已进组、在推、有业务角色」，核不过照旧说只读；记录人是我，客户和项目负责人不变
     */
-    const 组员来记 = 只读档 === "全" && 企业版() && !input.id && 要挂项目的类型(input.type) && !免挂项目中() && !extra?.tasks?.length && !extra?.plan && !extra?.完成计划;
+    const 组员来记 = 只读档 === "全" && 有规矩("客户") && !input.id && 要挂项目的类型(input.type) && !免挂项目中() && !extra?.tasks?.length && !extra?.plan && !extra?.完成计划;
     /*
       本人限时改（11-19）：组员改自己 30 分钟内记的、挂在项目上的那条（上面 本人限时改挡 核过还能往那个项目记沟通），客户对他只读也放行，
       只改这一条（不建待办 / 计划，下面「附带」本来就不许和改一起来）；没挂项目的照旧按只读
@@ -322,7 +322,7 @@ export async function saveFollowUp(input: FollowUpInput) {
     */
     /** 事务里要复核 客户事项挡（审查 E-283：这里核过、进事务前客户被转走，事务里照旧建出待办 / 计划）：组织表在这里读好 */
     let 事项复核组织: Awaited<ReturnType<typeof 权限组织>> | undefined;
-    if (企业版() && 目标 && !目标.pool) {
+    if (有规矩("客户") && 目标 && !目标.pool) {
       const 建事项 = !!(extra?.tasks?.length || extra?.plan) || (!input.id && (input.type === "TASK" || input.type === "REMIND") && !!input.dueAt && input.status !== "已完成");
       if (建事项) 事项复核组织 = await 权限组织();
       const 挡 = 建事项 ? await 客户事项挡(user, input.customerId) : null;
@@ -347,7 +347,7 @@ export async function saveFollowUp(input: FollowUpInput) {
     // 自己项目 改已有的：联系人、商机原样带回来（换了的由 限时改越界 拒），这个人看不到联系人，不在这里查
     const 原样带回 = !!自己项目 && !!input.id;
     if (!原样带回 && input.contactId && !没换("contactId") && typeof input.contactId === "string") {
-      const 联系人在 = await prisma.contact.count({ where: { id: input.contactId, OR: [{ customerId: input.customerId }, ...(企业版() ? [{ customerLinks: { some: { customerId: input.customerId } } }] : [])] } });
+      const 联系人在 = await prisma.contact.count({ where: { id: input.contactId, OR: [{ customerId: input.customerId }, ...(有规矩("客户") ? [{ customerLinks: { some: { customerId: input.customerId } } }] : [])] } });
       if (!联系人在) return { ok: false as const, error: "选的联系人不是这位客户的，请重新选择" };
     }
     if (!原样带回 && input.opportunityId && !没换("opportunityId") && typeof input.opportunityId === "string") {
@@ -359,7 +359,7 @@ export async function saveFollowUp(input: FollowUpInput) {
     // 组员来记只认沟通：选的方式对出来是待办 / 提醒的照旧只读
     if ((组员来记 || (自己项目 && !input.id)) && !要挂项目的类型(方式.type)) return { ok: false as const, error: await 只读话(defaultClient) };
     // 沟通必须挂项目（11-17）：没挂项目的待办 / 提醒改成沟通 = 绕过来记了一条不挂项目的沟通，不让改（老的客户沟通照旧能改）
-    if (input.id && 企业版() && 原 && !要挂项目的类型(原.type) && 要挂项目的类型(方式.type) && !原.projectNode) return { ok: false as const, error: 待办改沟通话 };
+    if (input.id && 有规矩("客户") && 原 && !要挂项目的类型(原.type) && 要挂项目的类型(方式.type) && !原.projectNode) return { ok: false as const, error: 待办改沟通话 };
     // 本人限时改只改内容：沟通不能改成待办 / 提醒（那会带出待办、离开项目的沟通统计），待办 / 提醒也不能改成沟通（同上一条）
     if (本人限时 && 原 && 要挂项目的类型(原.type) !== 要挂项目的类型(方式.type)) return { ok: false as const, error: 要挂项目的类型(原.type) ? 本人改不能变待办话 : 待办改沟通话 };
     // 发起主体（11-01）：同上，改已有的、没变的不查停用
@@ -389,24 +389,24 @@ export async function saveFollowUp(input: FollowUpInput) {
     */
     const 在公海 = !input.id && !自己项目 && !!(await prisma.customerPool.findUnique({ where: { customerId: input.customerId }, select: { customerId: true } }));
     // 没设业务角色的领不了（11-03）：记了就等于没领到却留了条沟通，直接说清楚，不记
-    if (在公海 && 企业版() && 没设业务角色(await 权限组织(), user.id)) return { ok: false as const, error: 没业务角色不能领话 };
+    if (在公海 && 有规矩("客户") && 没设业务角色(await 权限组织(), user.id)) return { ok: false as const, error: 没业务角色不能领话 };
     // 角色不领公海的（市管、渠运、项目组员，V3.5.1）同样不记
-    if (在公海 && 企业版() && !能领公海(user, await 权限组织())) return { ok: false as const, error: 只读角色(user, await 权限组织()) ? 只读话of(user, await 权限组织()) : (要挂项目的类型(方式.type) && !免挂项目中() ? await 这人公海记沟通话(user, input.customerId, input.不在客户页 === true) : null) ?? 不能领公海话 };
+    if (在公海 && 有规矩("客户") && !能领公海(user, await 权限组织())) return { ok: false as const, error: 只读角色(user, await 权限组织()) ? 只读话of(user, await 权限组织()) : (要挂项目的类型(方式.type) && !免挂项目中() ? await 这人公海记沟通话(user, input.customerId, input.不在客户页 === true) : null) ?? 不能领公海话 };
     /*
       标了无效的（公海回收站，P-公海-09）领不了（M-权限-03）：不顺手领取。真正的沟通（不是待办 / 提醒、不在背调存档那一段）
       挂不上在推项目就整条不存、说先恢复（原来照存一条、领取悄悄没成）；挂上了自己能记的在推项目（同事名下留在原处的那种）照存，
       同 记项目沟通Action。待办 / 提醒、背调存档照旧（P-沟通-03 允许只挂客户），只是不去领
     */
-    const 无效公海 = 在公海 && 企业版() && !!(await prisma.customer.findUnique({ where: { id: input.customerId }, select: { poolInvalidAt: true } }))?.poolInvalidAt;
+    const 无效公海 = 在公海 && 有规矩("客户") && !!(await prisma.customer.findUnique({ where: { id: input.customerId }, select: { poolInvalidAt: true } }))?.poolInvalidAt;
     const 无效要拦 = 无效公海 && 要挂项目的类型(方式.type) && !免挂项目中();
     // 挂哪个项目放在公海两道角色拦之后（那两句更准）、领取之前：拦下的不顺手领走
     const 给的项目 = typeof input.projectId === "string" && input.projectId ? input.projectId : null;
     let 挂到: string | null = null;
     /** 这条是售后回访（挂上了交付结清的项目，11-25）：只认沟通类型，待办 / 提醒带了也不算 */
     let 售后 = false;
-    const 要售后 = !input.id && 企业版() && input.售后回访 === true && 要挂项目的类型(方式.type);
+    const 要售后 = !input.id && 有规矩("客户") && input.售后回访 === true && 要挂项目的类型(方式.type);
     // 客户不在 / 看不到（目标 = null）不在这里说，交给事务里那句「不在了 / 没权限」
-    if (!input.id && (目标 || 自己项目) && 企业版() && !免挂项目中() && (给的项目 || 要挂项目的类型(方式.type))) {
+    if (!input.id && (目标 || 自己项目) && 有规矩("客户") && !免挂项目中() && (给的项目 || 要挂项目的类型(方式.type))) {
       const 定 = await 定沟通挂哪个项目(user, input.customerId, 给的项目, 要售后);
       // 组员来记：没有我能记的在推项目 = 这位客户我只能看，照旧说只读（不叫他去建项目）；几个要选、选的不行照说。
       // 有我能记售后回访的交付结清项目（组员进了那个项目的组）照原话说，让他选
@@ -476,18 +476,18 @@ export async function saveFollowUp(input: FollowUpInput) {
       } else {
         const sourceText = input.sourceText?.trim().slice(0, SOURCE_TEXT_MAX);
         id = (await tx.followUp.create({ data: { ...data, ownerId: user.id, afterSale: 售后, source: sourceText ? { create: { text: sourceText } } : undefined } })).id;
-        await 记入站编号(tx, user.id, id); // 飞书消息写成的跟进：同一个事务里把编号记到入站行（挑客户写入 放了记号才动；平时什么都不做）
+        await 服务端零散口.记入站编号(tx, user.id, id); // 飞书消息写成的跟进：同一个事务里把编号记到入站行（挑客户写入 放了记号才动；平时什么都不做）
         await 记卡记号(tx, user.id, { 记录: id, 客户: input.customerId, ...(挂到 ? { 项目: 挂到 } : {}) }); // AI 卡只落一次（T-1361）
         // 二期（P-沟通-16 ③）：和自己上一条 24 小时内一字不差的记标记（放行能存，不拨钟、不重置额度）
         await 顺延?.落(tx, id); await 记重复标记(tx, id);
         if (会带待办(data) && data.status !== "已完成") 待办id = (await tx.task.create({ data: { title: 待办标题(data), dueAt: data.dueAt!, dueOn: data.dueOn, dueHasTime: data.dueHasTime, customerId: input.customerId, ownerId: user.id } })).id;
       }
       // 企业版改沟通（11-19）：留痕写「改了沟通」和改了哪几格；一格没变（点了保存没改）不留，免得列表上标「已修改」
-      if (!(input.id && 企业版() && !改了.length)) audits.push({ user, action: input.id ? "update" : "create", entity: "FollowUp", entityId: id,
-        summary: input.id && 企业版()
+      if (!(input.id && 有规矩("客户") && !改了.length)) audits.push({ user, action: input.id ? "update" : "create", entity: "FollowUp", entityId: id,
+        summary: input.id && 有规矩("客户")
           ? `改了沟通：${全称或显名(customer)}的一条${"method" in data && data.method ? data.method : 类型名(data.type)}（${dayjs(data.occurredAt).format("YYYY-MM-DD")}），改了${改了.join("、")}${本人窗口内 ? "（记录人本人提交后 30 分钟内修改）" : ""}`
           : `${input.id ? "修改" : "记了"}${全称或显名(customer)}的一条${"method" in data && data.method ? data.method : 类型名(data.type)}跟进（${dayjs(data.occurredAt).format("YYYY-MM-DD")}）${顺延?.尾 ?? ""}`,
-        detail: { 客户: 全称或显名(customer), 类型: "method" in data && data.method ? data.method : 类型名(data.type), 状态: data.status, 内容: data.content.slice(0, 120), ...(input.id && 企业版() ? { 改了, ...(本人窗口内 ? { 本人限时改: true } : {}) } : {}) } });
+        detail: { 客户: 全称或显名(customer), 类型: "method" in data && data.method ? data.method : 类型名(data.type), 状态: data.status, 内容: data.content.slice(0, 120), ...(input.id && 有规矩("客户") ? { 改了, ...(本人窗口内 ? { 本人限时改: true } : {}) } : {}) } });
       const 挂不上 = 挂到 ? await 挂项目(user, id, input.customerId, 挂到, tx, 挂时组织, 售后) : null;
       if (挂不上) throw new 挂不上项目(挂不上);
       // F-072：新记的沟通挂上项目 = 项目有了进展，提醒 30 天内点评过它的人（改已有沟通不算）
@@ -573,7 +573,7 @@ export async function 沟通可选项目(customerId: string, 计划id?: string |
   const me = await requireUser();
   try {
     if (typeof customerId !== "string" || !customerId) return { ok: false, error: "要记哪位客户？" };
-    if (!企业版()) return { ok: true, 项目们: null, 能建项目: false };
+    if (!有规矩("客户")) return { ok: true, 项目们: null, 能建项目: false };
     if (await 别线公海只读(me, customerId)) return { ok: false, error: "这位客户不存在或当前账号无权查看，请刷新确认" };
     const 计划 = typeof 计划id === "string" && 计划id
       ? prisma.followPlan.findFirst({ where: { id: 计划id, customerId }, select: { afterSaleProjectId: true } })
@@ -657,7 +657,7 @@ export async function deleteFollowUp(id: string, customerId: string) {
  * 改已有的按库里那条的客户认，不信传来的；也不许借编辑把它挪到别的客户名下。不是企业版 null
  */
 async function 事项挡(me: Awaited<ReturnType<typeof requireUser>>, 传的客户: string | null, 哪种: "task" | "plan" | null = null, id?: string): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("客户")) return null;
   let 客户 = 传的客户;
   if (哪种 && id) {
     const 原 = 哪种 === "task"
@@ -724,7 +724,7 @@ export async function saveTask(input: {
 
 /** 只给「勾完成 / 取消完成」用：自己名下的放行（见 本人勾完成挡）。别的动作走 事项挡。不是企业版 null */
 async function 勾完成挡(me: Awaited<ReturnType<typeof requireUser>>, 哪种: "task" | "plan", id: string): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!有规矩("客户")) return null;
   const 原 = 哪种 === "task"
     ? await defaultClient.task.findUnique({ where: { id }, select: { customerId: true, ownerId: true } })
     : await defaultClient.followPlan.findUnique({ where: { id }, select: { customerId: true, ownerId: true } });
@@ -906,7 +906,7 @@ export async function 撤销记一笔(input: { customerId: string; 跟进id: str
       这位客户下在推项目的负责人；公海里的不行），跟进必须是这位客户名下、本人刚记的（卡片刚记的能撤）。
       删下一条计划和 deletePlan 同一道挡；计划没有回收站（FollowPlan 不软删，deletePlan 也是真删），照旧删掉
     */
-    if (企业版()) {
+    if (有规矩("客户")) {
       const 挡 = (await 事项挡(user, input.customerId)) ?? (await 同事名下事项挡按id(user, "plan", input.计划id)) ?? (await 同事项目计划挡(user, input.计划id));
       if (挡) return { ok: false as const, error: 挡 };
     }
@@ -919,7 +919,7 @@ export async function 撤销记一笔(input: { customerId: string; 跟进id: str
       const 跟进 = await tx.followUp.findFirst({ where: { id: input.跟进id, customerId: input.customerId }, select: { id: true, type: true, occurredAt: true, ownerId: true, createdAt: true } });
       // 企业版：只撤自己 10 分钟内刚记的那笔，别人的、早先的去时间线（删只给总管理）。
       // 跟进找不到（不在这位客户名下、已经删了、乱填的 id）也不撤：不然这一步整个跳过，后面照删计划（11-18 审核 P0-3）
-      if (企业版() && (!跟进 || !卡片刚记的能撤(user, 跟进))) return { ok: false as const, error: 卡片撤销过时话 };
+      if (有规矩("客户") && (!跟进 || !卡片刚记的能撤(user, 跟进))) return { ok: false as const, error: 卡片撤销过时话 };
       if (跟进) {
         // 11-01 卡点 B13：这条沟通上发过卡点的，卡点脱开照旧留着；老库脱不开就不撤
         if ((await 卡点脱离沟通(tx, [跟进.id])).size) return { ok: false as const, error: "这条跟进上已经发过卡点，撤不回来了，去时间线上删" };
@@ -971,7 +971,7 @@ export async function 联系人号码先查(号码们: { kind: string; value: st
   // 认人放在 try 外：没登录照常抛（按未登录处理），不被下面「号码没查成」那句盖住
   await requireUser();
   try {
-    if (!企业版() || !Array.isArray(号码们)) return { ok: true, 撞了: [] };
+    if (!有规矩("客户") || !Array.isArray(号码们)) return { ok: true, 撞了: [] };
     const 行们 = 号码们.filter((x) => x && typeof x.kind === "string" && typeof x.value === "string" && x.value.trim() && !x.value.includes("*")).slice(0, 20);
     if (!行们.length) return { ok: true, 撞了: [] };
     // 读原有号包 看全部：只负责项目的人看不到客户，带限定读回 null，原有号会被当新号误报回收站（受限详情保存那边用 看全部 能存）；读到的只拿来排除，不回前端
@@ -998,7 +998,7 @@ export async function 联系人号码先查(号码们: { kind: string; value: st
 export async function saveContact(input: 联系人字段 & { id?: string; customerId: string; isPrimary: boolean; 版本?: string | null; 企业?: 企业联系人资料 | null }) {
   try {
     const me = await requireUser();
-    const 是企业版 = 企业版();
+    const 是企业版 = 有规矩("客户");
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）；企业版 11-17 起姓名和联系方式至少一项（联系人姓名问题）
   const 名问题 = 联系人姓名问题(是企业版, input.name, [...(input.企业?.号码们 ?? []).map((r) => r?.value), input.phone, input.email, input.wechat]);
   if (名问题) return { ok: false as const, error: 名问题 };
@@ -1243,7 +1243,7 @@ export async function saveUnassignedContact(input: 联系人字段 & { id: strin
     // 企业版：挂到哪位客户下面就按那位的负责人挡；只改资料（不挂）只挡没业务角色、管理员；设了「只看某人」的一律不能改（T-0957）
     const 挡 = 只看写挡话(await 权限组织(), me.id) ?? (await 客户事项挡(me, input.customerId));
     if (挡) return { ok: false as const, error: 挡 };
-    const 名问题 = 联系人姓名问题(企业版(), input.name, [input.phone, input.email, input.wechat]);
+    const 名问题 = 联系人姓名问题(有规矩("客户"), input.name, [input.phone, input.email, input.wechat]);
     if (名问题) return { ok: false as const, error: 名问题 };
     if (input.isPrimary != null && typeof input.isPrimary !== "boolean") return { ok: false as const, error: "关键联系人选项格式不正确" };
     const u = await prisma.unassignedContact.findUnique({ where: { id: input.id } });
@@ -1251,7 +1251,7 @@ export async function saveUnassignedContact(input: 联系人字段 & { id: strin
     // 版本闸门（排查 D3）：打开编辑框之后有人改过（或已经被别人挂走），不盖掉
     if (input.版本 && 版本条件(input.版本).updatedAt?.getTime() !== u.updatedAt.getTime()) return { ok: false as const, error: 版本冲突 };
     // 企业版：和联系人卡号码几行同一套规矩（11-18，22A）；原样没动的老号照存
-    const 电话 = 未归属联系人电话(input.phone, u.phone, 企业版());
+    const 电话 = 未归属联系人电话(input.phone, u.phone, 有规矩("客户"));
     if (!电话.ok) return 电话;
     const data = { ...规整(input, u.wechat ?? undefined), phone: 电话.phone };
     if (input.customerId) {
@@ -1337,7 +1337,7 @@ export async function deleteContact(id: string) {
     });
     刷新联系人(c.customerId);
     // 公海里的客户：撤销快照交回界面的联系方式也打公海码（删 + 撤销不能当成取号的口子）；企业版撤销按回收站原行拿回，不读快照里的号
-    const 在公海 = 企业版() && (await 在公海的客户们([c.customerId])).has(c.customerId);
+    const 在公海 = 有规矩("客户") && (await 在公海的客户们([c.customerId])).has(c.customerId);
     const 字 = 公海脱敏文字(在公海);
     const 快照: 删掉的联系人 = {
       哪种: "挂着",
@@ -1345,7 +1345,7 @@ export async function deleteContact(id: string) {
       isPrimary: c.isPrimary, customerId: c.customerId, createdAt: c.createdAt.toISOString(),
       跟进: 跟进.map((f) => f.id),
     };
-    return { ok: true as const, 快照, 能撤: !企业版() || 能恢复(me, await 权限组织()) }; // 没有恢复权的不摆「撤销」（T-0987）
+    return { ok: true as const, 快照, 能撤: !有规矩("客户") || 能恢复(me, await 权限组织()) }; // 没有恢复权的不摆「撤销」（T-0987）
   } catch (e) {
     return 不在了(e);
   }
@@ -1375,7 +1375,7 @@ export async function deleteUnassignedContact(id: string) {
       封存: 封快照(u.snapshot),
       detachedAt: u.detachedAt.toISOString(), createdAt: u.createdAt.toISOString(),
     };
-    return { ok: true as const, 快照, 能撤: !企业版() || 能恢复(me, await 权限组织()) }; // 没有恢复权的不摆「撤销」（T-0987）
+    return { ok: true as const, 快照, 能撤: !有规矩("客户") || 能恢复(me, await 权限组织()) }; // 没有恢复权的不摆「撤销」（T-0987）
   } catch (e) {
     return 不在了(e);
   }
@@ -1386,7 +1386,7 @@ export async function deleteUnassignedContact(id: string) {
  * 不是企业版照旧给原号，个人版 / 团队版不变。
  */
 async function 快照号码(p: string | null, 在公海 = false, 客户id: string | null = null) {
-  return 企业版() ? 公海脱敏((await 号码脱敏器按客户(客户id ? [客户id] : []))(客户id), 在公海)(p) : p; // 按客户版（T-0527）：隔级才看得到的客户一律藏；未归属联系人无客户 id 按角色
+  return 有规矩("客户") ? 公海脱敏((await 号码脱敏器按客户(客户id ? [客户id] : []))(客户id), 在公海)(p) : p; // 按客户版（T-0527）：隔级才看得到的客户一律藏；未归属联系人无客户 id 按角色
 }
 
 /** 撤销删除：同一个 id 原样建回来；挂着的那种连原来的跟进记录一起接回去 */
@@ -1394,7 +1394,7 @@ export async function restoreContact(快照: 删掉的联系人) {
   try {
     const me = await requireUser();
     // 企业版：删联系人 = 负责人本人或系统管理员（删除挡），恢复 = 系统管理员、回收站副手；挂着的只认回收站里那一条，不照快照新建
-    if (企业版()) {
+    if (有规矩("客户")) {
       if (!能恢复(me, await 权限组织())) return { ok: false as const, error: 只有总管理能恢复话 }; // 只认能恢复（P-删-02）：副手兼「只看某人」也能，和回收站「恢复」一致
       if (快照.哪种 !== "未归属") {
         const 行 = await 看已删(() => defaultClient.contact.findUnique({ where: { id: 快照.id }, select: { customerId: true } }));

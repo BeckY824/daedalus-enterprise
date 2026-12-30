@@ -259,12 +259,13 @@ function 记已挂(键: string, 序: number, 附件id: string, 时: number): voi
 
 /** 真实依赖（必须在 代某人跑(发送人) 里调）：权限走网页上传同一条链，落库后重算停表 / 无效标记 / 三态同网页上传 */
 export async function 真挂依赖(我: { id: string; name: string; email?: string | null; role?: string | null; title?: string | null; avatar?: string | null }): Promise<挂依赖> {
-  const [{ prisma }, { 存附件 }, { recordAudit }, { 认父记录 }] = await Promise.all([
-    import("@/lib/prisma"),
+  const [{ 包库 }, { 存附件 }, { recordAudit }, { 认父记录 }] = await Promise.all([
+    import("@/lib/pack-db"),
     import("@/lib/attachments"),
     import("@/lib/audit"),
     import("@/app/api/attachments/access"),
   ]);
+  const prisma = 包库("飞书");
   return {
     async 认权(followUpId) {
       const 父 = await 认父记录({ followUpId }, true);
@@ -283,17 +284,18 @@ export async function 真挂依赖(我: { id: string; name: string; email?: stri
 /** 挂完后收尾：重算停表、无效标记、三态（和网页上传同三件，出错吞掉） */
 export async function 挂后收尾(followUpId: string): Promise<void> {
   try {
-    const [{ prisma }, { 附件落库后重算停表 }, { 记无效标记 }, { 存沟通后重算三态, 补记首次有效 }] = await Promise.all([
-      import("@/lib/prisma"),
+    const [{ 包库, 整库 }, { 附件落库后重算停表 }, { 记无效标记 }, { 存沟通后重算三态, 补记首次有效 }] = await Promise.all([
+      import("@/lib/pack-db"),
       import("./reply-overdue"),
       import("./meaningless-dup"),
       import("./tri-state-db"),
     ]);
+    const prisma = 包库("飞书");
     await 附件落库后重算停表(followUpId);
-    await 记无效标记(prisma, followUpId).catch(() => null);
+    await 记无效标记(整库("飞书"), followUpId).catch(() => null);
     // 248：附件是写完跟进才挂的，写的时候纪要短被判无效 → 挂完按原文再算一次首次有效（拨钟在下面的重算三态里一起补）
     const { 看全部 } = await import("@/lib/team-scope");
-    await 看全部(() => 补记首次有效(prisma, followUpId)).catch(() => null); // 只负责项目的人限定读读不到这条（T-0808）
+    await 看全部(() => 补记首次有效(整库("飞书"), followUpId)).catch(() => null); // 只负责项目的人限定读读不到这条（T-0808）
     const f = await 看全部(() => prisma.followUp.findUnique({ where: { id: followUpId }, select: { customerId: true } })); // 只负责项目的人看不到客户（T-0806）
     await 存沟通后重算三态(f?.customerId);
   } catch (e) {
@@ -303,13 +305,14 @@ export async function 挂后收尾(followUpId: string): Promise<void> {
 
 /** 撤掉一个已挂的附件：权限同网页删附件（认附件父记录 "删"）；返回 null = 删了，否则原因 */
 export async function 撤附件(附件id: string, 我: { id: string; name: string }, 限定跟进id: string): Promise<string | null> {
-  const [{ prisma }, { 删附件 }, { recordAudit }, { 认附件父记录 }, { 读大小 }] = await Promise.all([
-    import("@/lib/prisma"),
+  const [{ 包库 }, { 删附件 }, { recordAudit }, { 认附件父记录 }, { 读大小 }] = await Promise.all([
+    import("@/lib/pack-db"),
     import("@/lib/attachments"),
     import("@/lib/audit"),
     import("@/app/api/attachments/access"),
     import("@/lib/attachment-rules"),
   ]);
+  const prisma = 包库("飞书");
   // 只删挂在这条跟进上的（附件 id 来自库里的清单，这里再核一次）
   const a = await prisma.attachment.findFirst({ where: { id: 附件id, followUpId: 限定跟进id } });
   if (!a) return null;

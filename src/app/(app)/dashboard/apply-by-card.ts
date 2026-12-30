@@ -4,7 +4,7 @@ import type { Proposal } from "@/lib/agent/proposals";
 import { 卡写记号, 卡摘要, 读卡记号, 补卡撤销, 排队办, 认卡号 } from "@/lib/enterprise/ai-card-once";
 import { 认段号 } from "@/lib/enterprise/chat-segment";
 import { 已记下, 没写成 } from "@/lib/enterprise/ai-card-seen";
-import { 写入记号 } from "@/lib/enterprise/feishu-write-mark";
+import { 服务端零散口 } from "@/packs/misc-server-steps";
 import type { ApplyResult, 确认选项 } from "./apply";
 
 type 我 = Awaited<ReturnType<typeof requireUser>>;
@@ -12,7 +12,7 @@ type 我 = Awaited<ReturnType<typeof requireUser>>;
 export async function 按卡号认(input: Proposal, me: 我, 选项: 确认选项 | undefined, 确认一次: (input: Proposal, me: 我, 选项?: 确认选项) => Promise<ApplyResult>): Promise<ApplyResult> {
   // T-1361 / T-1451：带卡号的记沟通两种、记回款、建客户、计划（改期）、改客户、改状态卡按库里的记号认（不看 10 分钟、不看内容）；飞书消息写入有自己的编号，不叠
   const 号 = 认卡号(选项?.卡号);
-  if (号 && (input?.kind === "add_followup" || input?.kind === "project_followup" || input?.kind === "payment_add" || input?.kind === "add_lead" || input?.kind === "add_plan" || input?.kind === "update_customer" || input?.kind === "set_status") && !写入记号.getStore()) {
+  if (号 && (input?.kind === "add_followup" || input?.kind === "project_followup" || input?.kind === "payment_add" || input?.kind === "add_lead" || input?.kind === "add_plan" || input?.kind === "update_customer" || input?.kind === "set_status") && !服务端零散口.从飞书写入中()) {
     const key = `${号}:1`, 摘要 = 卡摘要(input);
     return 排队办(`${me.id}:${key}`, async () => {
       const 认 = async () => { const 上 = await 读卡记号(me.id, key); return 上 ? 已记下(me, input, key, 上, 摘要) : null; };

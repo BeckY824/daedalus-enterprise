@@ -13,7 +13,7 @@ import { defaultClient, prisma } from "@/lib/prisma"; import { 记夜扫没跑 }
 import { getCurrentUser } from "@/lib/auth";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { getSetting, setSetting } from "@/lib/settings";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 在备份窗口, 前几天 } from "./scan-notice";
 import { 登记了 } from "./use-count-registry";
 
@@ -38,7 +38,7 @@ export const 并回上限键数 = 5000;
 /** 记一笔：userId 由调用方给（服务端自己认出来的人）。只入内存、不碰库、不抛 */
 export async function 记使用(userId: string, 功能: string, 现在: Date = new Date()): Promise<记结果> {
   try {
-    if (!企业版() || !userId) return "不记";
+    if (!有规矩("首页和外壳") || !userId) return "不记";
     if (!登记了(功能)) return "没登记";
     const b = 缓冲区();
     const 键 = [userId, 功能, beijingDay(现在)].join(分隔);
@@ -103,7 +103,7 @@ export async function 记当前人使用(功能: string, 现在: Date = new Date
  * 北京 00:05 后、避开备份窗口；停机几天后开机第一遍一次删光。不是企业版 = null
  */
 export async function 钟上清使用计数(现在: Date = new Date()): Promise<number | null> {
-  if (!企业版()) return null;
+  if (!有规矩("首页和外壳")) return null;
   if (在备份窗口(现在) || beijingWallIso(现在).slice(11, 16) < "00:05") { 记夜扫没跑("使用计数清理"); return null; }
   const 今天 = beijingDay(现在);
   if ((await getSetting<string>(使用计数清水位键)) === 今天) return null;

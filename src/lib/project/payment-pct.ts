@@ -1,6 +1,7 @@
 import { 订单展示金额含来源 } from "./order-amount";
 import { 原到账编号 } from "./finance-board/money";
 import { 合计文字, 按币种合计 } from "../currency";
+import type { 已退款 } from "../stat-types";
 
 /**
  * 项目金额总览卡的回款%（纯函数，浏览器和服务端共用）：
@@ -76,8 +77,7 @@ export function 回款比(回款们: ReadonlyArray<{ amount: number; currency: s
   return 回款百分比(回款们, { 数: 母.数, 币: 母.币 });
 }
 
-/** 一笔已确认的退款（项目页用；没确认、已撤回的不传进来） */
-export type 已退款 = { paymentId: string; currency: string; amount: number };
+export type { 已退款 };
 
 /**
  * 回款减掉已确认的退款，按币种各减各的。

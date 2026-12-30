@@ -33,13 +33,14 @@
  * 本模块不在顶层 import next/headers：lib/team-scope.ts（每条写都过）和测试都要用它，同 visibility.ts 是谁()。
  */
 // 不引 finance-board/switch：它带进 capability，team-scope 经这里引到，测试里换库的 mock 会失效（写开关落到默认库）
+import { 包没装 } from "@/lib/packs-off";
 import { 新功能开着 } from "@/lib/new-feature-gate";
 import { 能力表 } from "@/lib/capability-data";
 import { cache } from "react";
 import { SignJWT, jwtVerify } from "jose";
 import { readSecret } from "@/lib/secret";
 import { 全进程上下文 } from "@/lib/process-als";
-import { 企业版 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 视图外部话, 视图只读话, 视图失效话 } from "./view-as-words";
 import { 是系统管理员of, type 组织 } from "./org-core";
 
@@ -54,7 +55,7 @@ export type 视图 = { 由: string; 谁: string };
 
 /** 这个部署开没开切换视图：企业版、而且没有 CRM_ENT_VIEW_AS=0（默认开）。关着时下面所有判断都当没有票 */
 export function 切换视图开着(): boolean {
-  return 企业版() && process.env.CRM_ENT_VIEW_AS !== "0";
+  return 有规矩("权限") && process.env.CRM_ENT_VIEW_AS !== "0";
 }
 
 /** 切换期间所有写被拒时那一句（code 同 lib/team-scope.ts 只读错误，not-there.ts 不在了() 原样回给界面） */
@@ -76,7 +77,7 @@ export function 能切换视图(org: 组织, userId: string): boolean {
 /** 能不能被看：不能是系统管理员（管理员之间互看待定，先不给）。名单、开始视图、认票同这一处 */
 export function 能被看(org: 组织, userId: string): boolean {
   // 岗位账号（T-1056）只有发货待办一页，不给以他的视图查看
-  return !是系统管理员of(org, userId) && !(新功能开着(能力表.财务管理) && 新功能开着(能力表.财务板块) && org.岗位账号?.has(userId));
+  return !是系统管理员of(org, userId) && !((包没装("财务") || (新功能开着(能力表.财务管理) && 新功能开着(能力表.财务板块))) && org.岗位账号?.has(userId));
 }
 
 const 钥 = () => new TextEncoder().encode(readSecret());

@@ -9,7 +9,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { getSetting } from "@/lib/settings";
 import { 不进统计, 仅记录用的, 历史分析的, 并条件 } from "@/lib/project/system-created";
-import { 企业版 as 版本开着 } from "./switch";
+import { 有规矩 } from "@/lib/house-rules";
 import { 待认领条件 } from "@/lib/project/pending-claim";
 import { 统计起算key, 起算时刻, 起算条件, 投入起算条件 } from "./stats-start-pure";
 
@@ -22,11 +22,11 @@ export async function 读统计起算日(): Promise<string | null> {
 }
 
 /** 起算日这一套只在企业版有（设置页试算等入口先判它） */
-export const 起算功能开着 = (): boolean => 版本开着();
+export const 起算功能开着 = (): boolean => 有规矩("看板");
 
 export async function 投入起算条件读(): Promise<{ date: { gte: Date } } | undefined> {
   // 起算日只在企业版生效；不是企业版不截
-  return 版本开着() ? 投入起算条件(await 读统计起算日()) : undefined;
+  return 有规矩("看板") ? 投入起算条件(await 读统计起算日()) : undefined;
 }
 
 /** 同一个起算条件，给客户表用（客户按建档日 createdAt 截，228）；没设 / 不是企业版 = undefined */
@@ -45,7 +45,7 @@ export async function 统计起算沟通条件(): Promise<Prisma.FollowUpWhereIn
 }
 
 export async function 统计起算条件(): Promise<Prisma.ProjectWhereInput | undefined> {
-  return 版本开着() ? 起算条件(await 读统计起算日()) : undefined;
+  return 有规矩("看板") ? 起算条件(await 读统计起算日()) : undefined;
 }
 
 /**

@@ -1,6 +1,8 @@
 // T-1462：一张图（或一份聊天）里说到两位客户时，选定哪位就只记哪位。纯文字那条路另在 挡两位客户。
 import type { Proposal } from "@/lib/agent/proposals";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
+
+const prisma = 包库("飞书");
 
 export const 另一位话 = "这条里还提到另一位客户，那部分没有记，请把那部分单独再发一次";
 const 没整理出话 = "（原内容里提到两位客户，这位的部分没整理出来，请补写）";
