@@ -79,7 +79,7 @@ import { 改项目节点 } from "./node-write";
 import { 记推记号 } from "./follow-push-mark";
 import { 公海规则, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海项目不能转话, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
 import { 单项目客户跟进公海, 单项目客户跟着领, 领项目连带超上限 } from "@/lib/enterprise/pool-link";
-import { 交接中的客户 } from "@/lib/enterprise/handover-db";
+import { 移交中的项目, 项目移交中话 } from "@/lib/enterprise/handover-db";
 import { 字段权限of, 改不了的话, 项目列字段 } from "@/lib/enterprise/field-perm";
 import { 项目级别和地址改成, 项目成交钱改成, 读产品需求, type 项目级别和地址, type 项目成交钱 } from "./profile-rules";
 import { 读状态选项 } from "@/lib/enterprise/status-dict-read";
@@ -1250,7 +1250,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     // 已结束的项目（有结局）不能单独放回公海（X-70、P-公海-02）；客户整体进公海时连带进去的不在这里（M-公海-02）
     if (有规矩("项目") && p.result) return { ok: false as const, error: `这个项目已经结束（${p.result}），不能单独退回公海` };
     // 客户正在转让交接中（11-03 完成度 C3-2）：项目跟着客户走，这时放了，接手人确认后拿不到。别人发起的交接也算
-    if (有规矩("项目") && (await 看全部(() => 交接中的客户([p.customerId], tx))).size) return { ok: false as const, error: "这个项目的客户正在转让交接中，先撤回交接再退回公海" };
+    const 移交种 = 有规矩("项目") ? (await 移交中的项目([p], tx)).get(p.id) : null; if (移交种) return { ok: false as const, error: `${项目移交中话(移交种)}，先撤回交接再退回公海` };
     const 等错线 = 选项?.分配放行 ? null : await 等确认的分错线(tx, [p.customerId]); if (等错线) return { ok: false as const, error: `${等错线}，不能退回公海` };
     if (号码表) {
       const 错 = await 看全部(() => 项目退回前查联系方式(tx, p.id, 号码表)) ?? (await 退回微信撞号(tx, [p.customerId])).get(p.customerId);
@@ -1662,8 +1662,8 @@ async function 会收的项目(规则: 组织规则, 成员: 成员线查 | null
     select: 算超时要的,
   }), prisma, 今);
   // 客户在申请移交 / 转让交接里、还没确认的：名下项目不收（X-38 → P-转-05，挂到对方确认为止），也不发「明天收回」提醒
-  const 中 = 有规矩("项目") && 们.length ? await 交接中的客户([...new Set(们.map((p) => p.customerId))]) : new Set<string>();
-  return 们.filter((p) => !中.has(p.customerId) && !!项目回收日(规则, p, 成员));
+  const 中 = 有规矩("项目") && 们.length ? await 移交中的项目(们) : new Map<string, string>();
+  return 们.filter((p) => !中.has(p.id) && !!项目回收日(规则, p, 成员));
 }
 
 /** E-496：钟上（tick 那一轮里）超时回收 / 回收前一天提醒：同一人这一分钟别的钟上提醒一起合成 1 条；页面打开触发的那遍没有外层一轮 = 照旧逐条 */
@@ -1771,7 +1771,7 @@ async function 按规则收回(me: { id: string; name: string }, 今: Date): Pro
       const 现0 = await tx.project.findUnique({ where: { id: p.id }, select: 算超时要的 });
       const 现 = 现0 && (await 补回收起点留痕([现0], tx, 今))[0];
       if (!现 || 现.ownerId !== p.ownerId || !超时了(规则, 现, 今, 成员)) return false;
-      if (有规矩("项目") && (await 交接中的客户([p.customerId], tx)).size) return false;
+      if (有规矩("项目") && (await 移交中的项目([p], tx)).size) return false;
       if (await 验证中不能改派(tx, p.id)) return false; // 查完到写之间刚提交了验证（X-78）
       await tx.project.update({ where: { id: p.id }, data: { ...换负责人(进公海后负责人(p.ownerId)), pooledAt: 今, nextStepAt: null, nextStepText: null } });
       await 进公海清组员(tx, [p.id], 系统.id);

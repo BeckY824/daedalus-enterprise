@@ -20,7 +20,7 @@ import { 审核通过交接, 审核驳回交接 } from "@/app/(app)/customers/ha
 import { 审核相关 } from "@/app/(app)/customers/handover-review-read";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 import { 放回公海, 删项目 } from "@/lib/project/db";
-import { 交接中的客户 } from "@/lib/enterprise/handover-db";
+import { 交接中的客户, 移交中的项目 } from "@/lib/enterprise/handover-db";
 import { 撤回交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 挂起移交作废, 移交作废天数 } from "@/lib/enterprise/handover-expire";
 
@@ -286,7 +286,7 @@ it.each(["待审核", "待确认"])("移交%s：项目不能退回公海、不�
   expect(await 归("p1")).toBe("n1");
   expect(await 当("n1", () => 撤回交接(id))).toMatchObject({ ok: true });
   expect((await 交接中的客户(["c-p1"])).size).toBe(0);
-  expect(await 当("sys", () => 删项目(系统管理员, "p1"))).toEqual(expect.objectContaining({ ok: true }));
+  expect(await 当("sys", () => 删项目(系统管理员, "p1"))).toMatchObject({ error: expect.stringContaining("最后一个项目") }); // 不再说先撤回，只剩原来的规矩
 });
 
 it("上级直接转走正在移交的项目：单里只有它就作废，告诉两边", async () => {
@@ -308,4 +308,13 @@ it("单里两个项目，上级只转走一个：去掉它，剩下的照旧能�
   expect(JSON.parse(h.projectIds)).toEqual(["p2"]);
   expect(await 当("n2", () => 确认交接(id))).toMatchObject({ ok: true });
   expect([await 归("p1"), await 归("p2")]).toEqual(["mgr", "n2"]);
+});
+
+it("同一位客户下，同事没在移交的项目照常退公海；在移交的说「这个项目正在移交」", async () => {
+  await prisma.project.create({ data: { id: "q1", name: "项-q1", customerId: "c-p1", ownerId: "n2", creatorId: "n2", bizLine: "内贸", phase: "商机", node: "痛点挖掘" } });
+  await 发起();
+  expect(await 当("n1", () => 放回公海({ id: "n1", role: "SALES" }, "p1"))).toMatchObject({ error: "这个项目正在移交，先撤回交接再退回公海" });
+  expect(await 当("sys", () => 删项目(系统管理员, "p1"))).toMatchObject({ error: expect.stringContaining("这个项目正在移交") });
+  expect([...(await 移交中的项目([{ id: "p1", customerId: "c-p1" }, { id: "q1", customerId: "c-p1" }]))]).toEqual([["p1", "项目"]]);
+  expect(await 当("sys", () => 删项目(系统管理员, "q1"))).toMatchObject({ ok: true });
 });

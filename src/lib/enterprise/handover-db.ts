@@ -63,6 +63,25 @@ export async function 交接中的客户(ids: string[], db: Pick<Prisma.Transact
   return new Set((await 分段查(中, (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true } }))).map((c) => c.id));
 }
 
+/**
+ * 这几个项目里动不得的：客户整包在移交（项目跟着客户走），或这个项目自己在单独移交（T-1777）。
+ * 只看单个项目的动作（退公海、删、并、自动回收）用它；同一位客户下别人没在移交的项目不受影响
+ */
+export async function 移交中的项目(们: readonly { id: string; customerId: string }[], db: Pick<Prisma.TransactionClient, "entHandover"> = prisma): Promise<Map<string, "客户" | "项目">> {
+  if (!们.length) return new Map();
+  const 行 = await 看全部(() => db.entHandover.findMany({ where: { kind: "转让", status: 在路上条件 }, select: { customerIds: true, projectIds: true } }));
+  const 客 = new Set(行.flatMap((r) => 读ids(r.customerIds)));
+  const 项 = new Set(行.flatMap((r) => (读ids(r.customerIds).length ? [] : 读ids(r.projectIds))));
+  return new Map(们.flatMap((p) => (客.has(p.customerId) ? [[p.id, "客户"] as const] : 项.has(p.id) ? [[p.id, "项目"] as const] : [])));
+}
+/** 上面那种的说法：前半句 */
+export const 项目移交中话 = (种: "客户" | "项目"): string => (种 === "客户" ? "这个项目的客户正在转让交接中" : "这个项目正在移交");
+/** 这几个里有一个动不得就回那半句；都没有回 null */
+export async function 项目们移交中话(们: readonly { id: string; customerId: string }[], db: Pick<Prisma.TransactionClient, "entHandover">): Promise<string | null> {
+  const 种 = [...(await 移交中的项目(们, db)).values()][0];
+  return 种 ? 项目移交中话(种) : null;
+}
+
 /** 这位成员有没有还没确认的离职交接（任意一笔） */
 export function 离职交接中(userId: string, db: 库 = prisma) {
   return 看全部(() => db.entHandover.findFirst({ where: { kind: "离职", fromUserId: userId, status: 待确认 } }));

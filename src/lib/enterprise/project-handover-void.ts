@@ -20,7 +20,7 @@ function 去掉线(文: string | null, projectId: string): string | null {
   } catch { return 文; }
 }
 
-export async function 项目直转后作废移交(谁转的: string, projectId: string, 原负责人: string, 新负责人: string): Promise<void> {
+export async function 项目直转后作废移交(谁转的: string, projectId: string, 原负责人: string, 新负责人: string, 还能试 = 2): Promise<void> {
   try {
     const 单们 = (await 看全部(() => prisma.entHandover.findMany({ where: { kind: "转让", status: 在路上条件, fromUserId: 原负责人, customerIds: "[]" } })))
       .filter((h) => 是项目单(h) && 读ids(h.projectIds).includes(projectId));
@@ -32,7 +32,11 @@ export async function 项目直转后作废移交(谁转的: string, projectId: 
           ? { projectIds: JSON.stringify(余), counts: JSON.stringify({ 项目: 余.length }), lineConfirm: 去掉线(h.lineConfirm, projectId) }
           : { status: 已作废, doneAt: new Date(), doneById: 谁转的 },
       }));
-      if (改.count !== 1) continue;
+      // 正好有人点了审核通过、同时转走另一个：单子变过，重读再来；已被确认、撤回的重读就查不到了
+      if (改.count !== 1) {
+        if (还能试 > 0) await 项目直转后作废移交(谁转的, projectId, 原负责人, 新负责人, 还能试 - 1);
+        continue;
+      }
       const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [谁转的, 新负责人, h.fromUserId, h.toUserId] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
       const 项 = 通知文字打码((await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true } })))?.name ?? "");
       const 话 = `${名.get(谁转的) ?? "系统"} 已把项目「${项}」直接转给 ${名.get(新负责人) ?? ""}`;
