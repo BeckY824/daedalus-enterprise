@@ -79,7 +79,7 @@ describe("R-025 .dockerignore 不许排掉构建要用的文件", () => {
       .filter((l) => !/^\s*COPY\s+--from=/.test(l))
       .join("\n");
     const 用到 = new Set<string>();
-    for (const m of 本体.matchAll(/(?<![\w/.-])((?:prisma|scripts|src|migrations|control-migrations|public|lib)\/[\w./-]*[\w-]|docker-entrypoint\.sh|package(?:-lock)?\.json|next\.config\.ts|tsconfig\.json)/g)) {
+    for (const m of 本体.matchAll(/(?<![\w/.-])((?:prisma|scripts|src|migrations|public|lib)\/[\w./-]*[\w-]|docker-entrypoint\.sh|package(?:-lock)?\.json|next\.config\.ts|tsconfig\.json)/g)) {
       用到.add(m[1]);
     }
     // 扫得到东西：这一版构建期要打进镜像的脚本都在
@@ -92,7 +92,7 @@ describe("R-025 .dockerignore 不许排掉构建要用的文件", () => {
 
   it("构建里 COPY . . 之后 esbuild 打包的入口，引到的本地模块所在目录也没被排掉", () => {
     // src、prisma 是它们会引到的地方
-    for (const 目录 of ["src", "prisma", "scripts", "migrations", "control-migrations", "public"]) {
+    for (const 目录 of ["src", "prisma", "scripts", "migrations", "public"]) {
       expect(被排掉(`${目录}/x`), `${目录}/ 被 .dockerignore 排掉了`).toBe(false);
     }
   });

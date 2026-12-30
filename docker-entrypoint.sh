@@ -75,10 +75,8 @@ fi
 # **「列已存在」必须当预期跳过。** SQLite 没有 ADD COLUMN IF NOT EXISTS，
 # 而这个目录里已经有 ALTER TABLE ADD COLUMN（006），所以第二次启动必然抛一次。
 # 这里原来是一个 shell for 循环 + `2>/dev/null`——那只挡住了报错文字，
-# 挡不住退出码，而这个脚本开着 set -e：存量单租户部署第二次启动会**起不来**，
-# 日志里还什么都没有（错误正好被那个重定向吞了）。本文件另外三处循环
-# （控制面、模板库、存量工作区）从一开始就是带 catch 的 JS 循环，
-# 只有这一处不是。现在四处一个写法。
+# 挡不住退出码，而这个脚本开着 set -e：存量部署第二次启动会**起不来**，
+# 日志里还什么都没有（错误正好被那个重定向吞了）。所以用带 catch 的 JS 循环。
 if [ -d /app/migrations ]; then
   echo "→ 补迁移"
   node --experimental-sqlite -e "
@@ -91,73 +89,6 @@ if [ -d /app/migrations ]; then
     }
     db.close();
   "
-fi
-
-# ---------- 托管版（MULTI_TENANT=1）----------
-# 单租户部署完全不会走到这里。
-if [ "${MULTI_TENANT:-}" = "1" ]; then
-  WS_DIR="${WORKSPACE_DIR:-/data/ws}"
-  mkdir -p "$WS_DIR"
-
-  # 控制面库：账号、工作区、成员。和业务库分开，见 prisma/control.prisma
-  if [ ! -f /data/control.db ]; then
-    echo "→ 建控制面库"
-    node --experimental-sqlite -e "
-      const { DatabaseSync } = require('node:sqlite');
-      const fs = require('node:fs');
-      const db = new DatabaseSync('/data/control.db');
-      db.exec(fs.readFileSync('/app/control-schema.sql', 'utf8'));
-      db.close();
-    "
-  fi
-
-  # 控制面的存量迁移。和业务库那套同样的规矩：每次启动整个重跑、只能加表不能改表
-  if [ -d /app/control-migrations ]; then
-    echo "→ 控制面补迁移"
-    node --experimental-sqlite -e "
-      const { DatabaseSync } = require('node:sqlite');
-      const fs = require('node:fs');
-      const db = new DatabaseSync('/data/control.db');
-      for (const f of fs.readdirSync('/app/control-migrations').filter(f => f.endsWith('.sql')).sort()) {
-        try { db.exec(fs.readFileSync('/app/control-migrations/' + f, 'utf8')); }
-        catch (e) { if (!/duplicate column name|already exists/i.test(String(e.message))) throw e; }
-      }
-      db.close();
-    "
-  fi
-
-  # 模板库：开新工作区时直接复制它。每次启动都重建，保证它反映当前表结构
-  echo "→ 生成工作区模板库"
-  WS_DIR="$WS_DIR" node --experimental-sqlite -e "
-    const { DatabaseSync } = require('node:sqlite');
-    const fs = require('node:fs');
-    const out = process.env.WS_DIR + '/_template.db';
-    for (const f of [out, out + '-wal', out + '-shm']) fs.rmSync(f, { force: true });
-    const db = new DatabaseSync(out);
-    db.exec(fs.readFileSync('/app/schema.sql', 'utf8'));
-    for (const f of fs.readdirSync('/app/migrations').filter(f => f.endsWith('.sql')).sort()) {
-      try { db.exec(fs.readFileSync('/app/migrations/' + f, 'utf8')); }
-      catch (e) { if (!/duplicate column name|already exists/i.test(String(e.message))) throw e; }
-    }
-    db.close();
-  "
-
-  # 存量工作区补迁移。漏一个库就是那个租户的页面 500，所以逐个跑、失败要吭声
-  for db in "$WS_DIR"/*.db; do
-    [ -f "$db" ] || continue
-    case "$(basename "$db")" in _template.db) continue ;; esac
-    DB="$db" node --experimental-sqlite -e "
-      const { DatabaseSync } = require('node:sqlite');
-      const fs = require('node:fs');
-      const db = new DatabaseSync(process.env.DB);
-      for (const f of fs.readdirSync('/app/migrations').filter(f => f.endsWith('.sql')).sort()) {
-        try { db.exec(fs.readFileSync('/app/migrations/' + f, 'utf8')); }
-        catch (e) { if (!/duplicate column name|already exists/i.test(String(e.message))) throw e; }
-      }
-      db.close();
-    " || { echo "!! 工作区库迁移失败：$db"; exit 1; }
-  done
-  echo "→ 托管版就绪：$(ls -1 "$WS_DIR"/*.db 2>/dev/null | grep -cv _template || echo 0) 个工作区"
 fi
 
 # ── 静态资源换个域名发：**这条路走不通，别再试了** ────────────

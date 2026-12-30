@@ -144,8 +144,6 @@
   "tests/contract-date-input.ui.test.ts": 9.9,
   "tests/contract-links.test.ts": 0.5,
   "tests/contract-owner-backfill.test.ts": 0.6,
-  "tests/control-migrations.test.ts": 1.9,
-  "tests/control-push-guard.test.ts": 0.0,
   "tests/create-roles-db.test.ts": 2.1,
   "tests/create-roles-entries.test.ts": 0.0,
   "tests/create-roles-leads-db.test.ts": 0.2,
