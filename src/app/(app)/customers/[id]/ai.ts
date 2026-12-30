@@ -1,5 +1,6 @@
 "use server";
 
+import { 改写粘贴聊天 } from "@/lib/ask-chat-file";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import { AI可读沟通, 别线计划们 } from "@/lib/enterprise/pool-line-ai";
@@ -51,7 +52,6 @@ import { 抹金额 } from "@/lib/ai-card-money";
  */
 
 /* ---------------- 跟进速记 ---------------- */
-
 export async function parseFollowUpDraft(input: {
   customerId: string;
   text: string;
@@ -78,6 +78,9 @@ async function 解析速记(input: {
   if (text.length < 5) return { ok: false, error: "内容太短，AI 没有可整理的信息" };
   if (text.length > 5000) return { ok: false, error: "内容过长（超过 5000 字），请分段录入" };
 
+  // WhatsApp 导出的消息头日期先换成年-月-日，按文件里写的读（T-1643）；原文照旧由页面留着
+  const 进模型 = 改写粘贴聊天(text, undefined).问;
+
   const customer = await prisma.customer.findUnique({
     where: { id: input.customerId },
     select: {
@@ -102,7 +105,7 @@ ${contactLines}
 
 【销售的原话】
 """
-${text}
+${进模型}
 """
 
 原话有两种可能：销售自己的口头转述，或直接粘贴的微信聊天记录（含双方多条消息、

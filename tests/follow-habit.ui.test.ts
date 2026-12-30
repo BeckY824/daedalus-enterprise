@@ -8,7 +8,7 @@ import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
-import { chromium, type Browser, type Page } from "playwright";
+import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
 
 let browser: Browser, bundle: string;
@@ -50,7 +50,7 @@ beforeAll(async () => {
       logs:[],followUps:[{id:'f1',type:'PHONE',content:'上一次沟通',occurredAt:'2026-10-03T00:00:00.000Z',who:'组长甲',node:'方案报价',code:'FUL0001',提醒:null}],
       members:[],删前清点:{留痕:0,组员:0,沟通:1},企业版:true,能记沟通:true,提成:null,项目来源:null,channelId:null,已立项天数:3,渠道们:[],aiEnabled:false,level:null,所在地:null};
     const root=createRoot(document.getElementById('root'));
-    window.__render=()=>(p.aiEnabled=!!window.__解析,root.render(<ConfigProvider locale={zhCN}><App><我Provider value={{id:'qa',name:'组长甲'}}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
+    window.__render=()=>(p.aiEnabled=!!window.__解析,p.可改沟通=!!window.__可改,root.render(<ConfigProvider locale={zhCN}><App><我Provider value={{id:'qa',name:'组长甲'}}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
       <UpdateBanner 载入时="build-A"/>
       <ProjectDetail p={p} 能改={true} 候选={[]} 在职={[]} 联系人们={[{id:'k1',name:'联系人甲',position:null}]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>
     </BusinessProvider></我Provider></App></ConfigProvider>));
@@ -60,9 +60,9 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 窗 = Window & { __render: () => void; __方式们?: string[] | null; __习惯?: { type: string; method: string | null } | null; __主体们?: string[] | null; __解析?: unknown };
+type 窗 = Window & { __render: () => void; __方式们?: string[] | null; __习惯?: { type: string; method: string | null } | null; __主体们?: string[] | null; __解析?: unknown; __可改?: boolean };
 
-async function 开(设: { 方式们?: string[] | null; 习惯?: { type: string; method: string | null } | null; 主体们?: string[] | null; 解析?: unknown }, 预存?: Record<string, string>) {
+async function 开(设: { 方式们?: string[] | null; 习惯?: { type: string; method: string | null } | null; 主体们?: string[] | null; 解析?: unknown; 可改?: boolean }, 预存?: Record<string, string>) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 860 } });
   page.setDefaultTimeout(5000);
   const errors: string[] = [];
@@ -72,7 +72,7 @@ async function 开(设: { 方式们?: string[] | null; 习惯?: { type: string; 
   if (预存) await page.evaluate(x => { for (const [k, v] of Object.entries(x)) localStorage.setItem(k, v); }, 预存);
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
-  await page.evaluate(x => { const w = window as unknown as 窗; w.__方式们 = x.方式们 ?? null; w.__习惯 = x.习惯 ?? null; w.__主体们 = x.主体们 ?? null; w.__解析 = x.解析; w.__render(); }, 设);
+  await page.evaluate(x => { const w = window as unknown as 窗; w.__方式们 = x.方式们 ?? null; w.__习惯 = x.习惯 ?? null; w.__主体们 = x.主体们 ?? null; w.__解析 = x.解析; w.__可改 = x.可改; w.__render(); }, 设);
   await page.getByTestId("follow-card-new").waitFor();
   await page.getByTestId("follow-card-new").click();
   const 框 = page.getByRole("dialog", { name: "新建沟通" });
@@ -169,4 +169,38 @@ it("AI 认出电话、留着草稿再打开：方式还是电话，不变回微�
     await page.waitForTimeout(500);
     expect(await 选中的方式(page)).toBe(前);
   } finally { await page.close(); }
+});
+
+/* T-1643：记一条沟通的内容框里粘进聊天 */
+const 聊天 = "阿甲:\n样品能不能先寄两个过来试一下？\n\n小乙:\n可以，您把收件地址发我。";
+const 提示 = (page: Page) => page.getByTestId("pasted-chat-ask");
+/** 把一段字放进框里，再发一次带同样内容的粘贴事件 */
+async function 粘进(框: Locator, 文: string) {
+  await 框.fill(文);
+  await 框.evaluate((el, t) => { const d = new DataTransfer(); d.setData("text", t); el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true })); }, 文);
+}
+
+it("粘聊天问一句，点整理后 AI 没成：原文还在框里，写没整理出来", async () => {
+  const { page, errors, 框 } = await 开({ 方式们, 解析: { ok: false, error: "AI 暂时不可用" } });
+  const 内容 = 框.getByRole("textbox", { name: "沟通内容" });
+  await 粘进(内容, 聊天);
+  await 提示(page).getByRole("button", { name: /整理/ }).click();
+  await expect.poll(() => 提示(page).innerText()).toContain("没整理出来：AI 暂时不可用");
+  expect(await 内容.inputValue()).toBe(聊天);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("改旧记录的弹窗：粘聊天不出提示", async () => {
+  const { page, errors, 框 } = await 开({ 方式们, 解析: { ok: false, error: "AI 暂时不可用" }, 可改: true });
+  await 框.getByRole("button", { name: /取\s*消/ }).click();
+  await 框.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "这条沟通的更多操作" }).click();
+  await page.getByRole("menuitem", { name: /修\s*改/ }).click();
+  const 改框 = page.getByRole("dialog", { name: "修改这条沟通" });
+  await 粘进(改框.getByRole("textbox", { name: "沟通内容" }), 聊天);
+  await page.waitForTimeout(300);
+  expect(await 提示(page).count()).toBe(0);
+  expect(errors).toEqual([]);
+  await page.close();
 });

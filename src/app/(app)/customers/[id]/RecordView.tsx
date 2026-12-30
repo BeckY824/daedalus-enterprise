@@ -2,6 +2,7 @@
 
 import { 离开记录去哪 } from "@/lib/record-from"; import { 盖着办 } from "@/lib/leaving";
 import { 留落地话 } from "@/lib/landing-note";
+import PastedChatAsk from "@/components/PastedChatAsk"; import { 像一段聊天, 要问聊天 } from "@/lib/chat-shape";
 import { 请收起画像建议 } from "@/lib/profile-suggest-event";
 import { 认标签线 } from "@/lib/enterprise/direction-label";
 import { 待审批话, 领不回话, 客户退回待办条 } from "@/lib/enterprise/release-cap-words";
@@ -651,6 +652,7 @@ export default 看别人时收(function RecordView({
     return () => { window.clearTimeout(t); document.removeEventListener("click", 点, true); };
   }, []);
   /** 速记框下面一行：没记上的原因、记上了顺带的提示（领取了 / 不算有效沟通） */
+  const [问聊天, set问聊天] = useState(false);
   const [速记话, set速记话] = useState<{ 话: string; 错?: boolean } | null>(null);
   /** 「加载更早的跟进」没成：原因写在按钮下面 */
   const [加载错, set加载错] = useState<string | null>(null);
@@ -1931,12 +1933,14 @@ export default 看别人时收(function RecordView({
             {速记稿.提示}
             <Input.TextArea
               value={memo} disabled={quickSaving}
+              onPaste={(e) => { if (像一段聊天(e.clipboardData.getData("text"))) set问聊天(true); }}
               onChange={(e) => setMemo(e.target.value)}
               autoSize={{ minRows: 2, maxRows: 8 }}
               maxLength={5000}
               placeholder={customer.pool ? `公海${b.customer}：记一笔跟进就领取过来、归你跟进…` : 企业 ? "粘贴聊天记录或会议要点" : aiEnabled ? `记一笔，或直接粘贴和${b.customer}的微信聊天记录…` : "记一笔…"}
             />
             <FollowMeaningLine 内容={memo} 类型="OTHER" 判定={判定} 说结果 />
+            {问聊天 && 要问聊天(memo, { aiEnabled: aiEnabled && !AI写不了话, 已用完: AI已用完, 视图中: !!视图中, 只读: 全只读 }) && <PastedChatAsk on整理={() => { set问聊天(false); openFollow(null, memo); }} on不用={() => set问聊天(false)} />}
             <div className="rec-composer-bar">
               <span className="rec-composer-hint">
                 {aiEnabled ? "「AI 解析」会把它整理成沟通记录并留存原文；「直接记」原样存为一条记录" : "Enter 换行，写完点「直接记」"}

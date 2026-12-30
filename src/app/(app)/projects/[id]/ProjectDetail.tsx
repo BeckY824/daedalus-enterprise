@@ -1,6 +1,7 @@
 "use client";
 
 import { 离开记录去哪 } from "@/lib/record-from"; import { 盖着办 } from "@/lib/leaving"; import { 列表种of } from "@/lib/list-return";
+import PastedChatAsk from "@/components/PastedChatAsk"; import { 像一段聊天, 要问聊天 } from "@/lib/chat-shape";
 import { 叫停话, 清取消金额话, 取消类别, 留下待核话 } from "@/lib/project/finance-board/states";
 import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import 失效复制钮 from "@/components/LoginExpiredCopy"; import { 记滚过 } from "@/components/scroll-fade"; import { 带录音话, 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
@@ -3015,16 +3016,19 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     clearJob(任务键);
     onClose();
   };
-  const AI解析 = async () => {
+  // T-1643：沟通内容框里粘进聊天，问一句；点了才整理。原文没整理出来就留在框里
+  const 看别人 = useViewAs(), [问聊天, set问聊天] = useState(false);
+  const AI解析 = async (框里?: string) => {
     if (!p.customer || AI已用完) return;
-    if (原话.trim().length < 5) {
+    const 话 = 框里 ?? 原话;
+    if (话.trim().length < 5) {
       set解析({ 起: Date.now(), 出错: "先把沟通过程随手写几句" });
       return;
     }
     const 轮 = ++这一次.current;
     const 起 = Date.now();
     set解析({ 起 });
-    const 请求 = parseFollowUpDraft({ customerId: p.customer.id, text: 原话 });
+    const 请求 = parseFollowUpDraft({ customerId: p.customer.id, text: 话 });
     runJob<null>(任务键, () => 请求.then((r) => (r.ok ? { ok: true as const, value: null } : { ok: false as const, error: r.error })), undefined, { 名: "解析项目沟通", 去: 回处 ?? `/projects/${p.id}` });
     let r: Awaited<typeof 请求>;
     try {
@@ -3037,10 +3041,12 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     const 填 = 项目沟通预填(r.draft, 能选类型.map((t) => t.value));
     // AI 认不出方式（回 OTHER）：留着现在的（个人习惯 / 默认），不改成「其他」
     if (填.type && 填.type !== "OTHER") { setType(填.type); setMethod(null); 人改过方式.current = true; }
-    if (填.content) setContent(填.content);
+    // 从内容框整理的：原话挪进 AI 录入那一框留着；等的时候人又改了内容就不盖
+    if (框里 !== undefined) { set原话(框里); set问聊天(false); }
+    if (填.content) setContent((旧) => (框里 === undefined || 旧 === 框里 ? 填.content! : 旧));
     if (填.occurredAt) setOccurredAt(填.occurredAt);
-    if (填.下一步) set下一步文字(填.下一步);
-    if (填.下一步时间) set下一步时间(补默认钟点(填.下一步时间));
+    if (填.下一步) set下一步文字((旧) => (框里 !== undefined && 旧.trim() ? 旧 : 填.下一步!));
+    if (填.下一步时间 && (框里 === undefined || !下一步文字.trim())) set下一步时间(补默认钟点(填.下一步时间));
     const 摘要 = [填.type && "方式", 填.occurredAt && "时间", 填.content && "内容", 填.下一步 && "下一步", 填.下一步时间 && "下一步时间"].filter(Boolean);
     set解析({ 起, 结果: 摘要.length ? `已预填：${摘要.join(" · ")}，核对无误再保存` : "没认出能填的，手动填吧" });
   };
@@ -3308,7 +3314,8 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
         )}
         <div data-fk="沟通内容">
           <格标签 名={记进程 ? "做了什么、结论是什么" : "沟通内容"} 必填={记进程 || (!附件们.some((f) => !是原文件(f)) && !录音.id)} 标={稿.标} />
-          <Input.TextArea aria-label={记进程 ? "做了什么、结论是什么" : "沟通内容"} rows={4} status={格错("沟通内容") ? "error" : undefined} value={content} onChange={(e) => setContent(e.target.value)} placeholder={记进程 ? "比如：和技术过了交付周期，能压到 6 周" : "这次聊了什么"} />
+          <Input.TextArea aria-label={记进程 ? "做了什么、结论是什么" : "沟通内容"} rows={4} status={格错("沟通内容") ? "error" : undefined} value={content} onChange={(e) => setContent(e.target.value)} placeholder={记进程 ? "比如：和技术过了交付周期，能压到 6 周" : "这次聊了什么"} onPaste={(e) => { if (像一段聊天(e.clipboardData.getData("text"))) set问聊天(true); }} />
+          {问聊天 && !记进程 && 要问聊天(content, { aiEnabled: 给AI, 已用完: AI已用完, 视图中: !!看别人, 只读: false }) && <PastedChatAsk 整理中={解析中} 出错={解析?.出错} on整理={() => void AI解析(content)} on不用={() => set问聊天(false)} />}
           {错行("沟通内容")}
           {/* 无意义沟通（F-052）：边写边说一行，判为无意义的服务端不存 */}
           {!记进程 && !格错("沟通内容") && <FollowMeaningLine 内容={content} 类型={type} 判定={判定} 没联系上={顺.勾} 附件={录音.id ? { ...附件of(附件们), 录音通话: true } : 附件of(附件们)} 说结果 复制={复制} />}
