@@ -21,7 +21,7 @@ beforeAll(async () => {
       if(人==='u2')return {位们:[],能发起:true,拒:null};
       if(window.__无可选)return {位们:[{...位('内贸',[])}],能发起:true,拒:null};
       return {位们:[位('外贸',选.随转)],能发起:true,拒:null}};
-    const 预览={项目数:0,项目:[],要说明:true,同事在推:[{id:'p1',name:'项目甲',ownerName:'同事'}]};
+    const 预览={项目数:0,项目:[],要说明:true,同事在推:[{id:'p1',项目:'项目甲',负责人:'同事',阶段:'报价'}]};
     window.__show=()=>root.render(<ConfigProvider locale={zhCN}><App>
       <TransferBox open 客户名='某客户' 候选={人们} 要申请={false} 作废天数={7} 原因选项={[]} 跨线={{客户:'c1',预看}}
         取预览={async(人,换)=>{window.__记.取.push([人,换??null]);return 预览}}
@@ -65,7 +65,7 @@ it("别线：没选完钮灰、写还差几处；选完带清单，按换线重�
   await 选人(p, "别线人"); await 写原因(p);
   await 块(p).waitFor();
   expect(await 钮(p).isDisabled()).toBe(true);
-  await expect.poll(() => p.locator(".ant-modal").innerText()).toContain("业务线还差 1 处没选");
+  await expect.poll(() => p.locator(".ant-modal-footer .why-off").getAttribute("aria-description")).toContain("业务线还差 1 处没选");
   await 全选(p);
   await expect.poll(() => 钮(p).isEnabled()).toBe(true);
   await expect.poll(async () => (await 记(p)).取).toEqual([["u3", null], ["u3", { 确认: true, 随转: [] }]]);
