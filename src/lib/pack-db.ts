@@ -8,7 +8,7 @@ import { defaultClient, prisma } from "@/lib/prisma";
 import type { 包表 } from "@/lib/pack-tables";
 
 type 包 = keyof typeof 包表;
-type 读法 = "findMany" | "findFirst" | "findUnique" | "findFirstOrThrow" | "findUniqueOrThrow" | "count" | "groupBy" | "aggregate";
+export type 读法 = "findMany" | "findFirst" | "findUnique" | "findFirstOrThrow" | "findUniqueOrThrow" | "count" | "groupBy" | "aggregate";
 type 全给<P extends 包> = (typeof 包表)[P]["自己的" | "也写"][number];
 type 只读<P extends 包> = Exclude<(typeof 包表)[P]["只看"][number], 全给<P>>;
 export type 包库型<P extends 包> = Pick<PrismaClient, 全给<P>> & { readonly [M in 只读<P>]: Pick<PrismaClient[M], 读法> };
