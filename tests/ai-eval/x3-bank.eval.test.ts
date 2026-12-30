@@ -29,7 +29,7 @@ import { readSecret } from "@/lib/secret";
 import { AI_LIMIT, AI_WINDOW_MS } from "@/lib/ai-quota";
 import { consumeUserAiQuotaPersist } from "@/lib/ai-quota-db";
 import { POST } from "@/app/api/ai/stream/route";
-import { 处理入站消息, 默认出卡 } from "@/lib/enterprise/feishu-direct";
+import { 处理入站消息, 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
@@ -44,8 +44,8 @@ import { 题表, 下周三, type 回, type 题, 下周五 } from "./x3-bank/判�
 import { 审查句, 说办句 } from "./x3-bank/审查句";
 import { 要查到, 查缺 } from "./x3-bank/可见";
 import { 聊天包 } from "./x3-bank/聊天包";
-import { 事件取文字 } from "@/lib/enterprise/feishu-extract";
-import { 按昵称定客户 } from "@/lib/enterprise/feishu-who";
+import { 事件取文字 } from "@/packs/feishu/lib/feishu-extract";
+import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
 
 const 核判分 = () => 题表.filter((t) => !t.判(t.错).length || (t.对 && t.判(t.对).length))
   .map((t) => `${t.号} 错答判${t.判(t.错).length ? "错" : "过"}；对答：${t.对 ? t.判(t.对).join("、") || "过" : "无"}`);

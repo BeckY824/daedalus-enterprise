@@ -8,7 +8,7 @@ import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules"
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 加天, 三态扫过键 } from "@/lib/enterprise/tri-state";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { dayjs } from "@/lib/utils";
 import { 日串 } from "./时钟";
 
