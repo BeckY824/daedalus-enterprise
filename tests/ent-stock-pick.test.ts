@@ -65,7 +65,7 @@ beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   管 = await 造人("dir", "测试管", "ADMIN", "director");
   销售 = await 造人("s1", "测试销售甲", "SALES", "sales");
-  主管 = await 造人("m1", "测试主管", "SALES", "manager");
+  主管 = await 造人("m1", "测试主管", "SALES", "sales_mgr");
   财务 = await 造人("fin", "测试财务甲", "SALES", "admin");
   生产 = await 造人("p1", "测试生产甲", "SALES", "admin");
   发运 = await 造人("y1", "测试发运甲", "SALES", "sales");
