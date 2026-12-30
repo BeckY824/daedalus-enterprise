@@ -19,7 +19,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 撤销公海, 退回原因选项, 批准放回, 驳回放回, 放回额度预告 } from "@/app/(app)/customers/pool-actions";
-import { 批量放回项目公海 } from "@/app/(app)/projects/bulk-release-actions";
+import { 批量放回项目公海, 批量项目退回预告 } from "@/app/(app)/projects/bulk-release-actions";
 import { 放回公海 } from "@/lib/project/db";
 import { saveBusiness, getBusiness } from "@/lib/business";
 import { 持有数 } from "@/lib/project/db";
@@ -117,6 +117,13 @@ describe("批量退回公海", () => {
     expect(r.ok && r.没成.reduce((n, x) => n + x.个数, 0)).toBe(2);
     expect(await 在公海([好, 完, 他])).toEqual([好]);
   });
+  it("批量退回的线索判断选项里没有「无效」", async () => {
+    const [c] = await 多个客户(乙.id, 1);
+    const id = await 项目(乙.id, c, "线索项目");
+    const r = await 以(乙, () => 批量项目退回预告([id]));
+    expect(r.线索判断?.length).toBeGreaterThan(0);
+    expect(r.线索判断).not.toContain("无效");
+  });
   it("跨过当日额度：前面的退，后面的挂审批", async () => {
     const 客们 = await 多个客户(乙.id, 3);
     const ids: string[] = [];
@@ -168,6 +175,8 @@ describe("批量转让", () => {
     const ids = [await 项目(乙.id, c, "付一"), await 项目(乙.id, c, "付二")];
     await 关付费();
     expect(await 以(上级, () => 批量转让项目(ids, 丙.id))).toMatchObject({ ok: false, error: expect.stringContaining("付费") });
+    const 话 = await 以(上级, () => 批量转让项目(ids, 丙.id));
+    expect(话).not.toMatchObject({ error: expect.stringContaining("打开客户") });
     expect(await 负责人们(ids)).toEqual([乙.id, 乙.id]);
     expect(await 以(上级, () => 批量转让项目([ids[0]], 丙.id))).toEqual({ ok: true, 转了: 1, 没成: [] });
   });
