@@ -90,17 +90,22 @@ export async function 平均旧挡(db: Db, org: 组织 | null, 分: 分到, 离�
 export async function 平均核线(
   db: Db, org: 组织 | null, 我: string, fromId: string, 分: 分到, 带项目: boolean, 确认: readonly 线确认[] | null | undefined,
   离职线: string | null | undefined, 行: ReadonlyMap<string, 交接线行>,
-): Promise<null | { 位们: 跨线位[]; 拒: string; 各?: undefined } | { 位们: 跨线位[]; 拒: null; 各: Map<string, 线确认[]> }> {
+): Promise<null | { 位们: 跨线位[]; 拒: string; /** 选了线也发不了 */ 硬?: true; 各?: undefined } | { 位们: 跨线位[]; 拒: null; 各: Map<string, 线确认[]> }> {
   const 旧话 = await 平均旧挡(db, org, 分, 离职线, 行);
   if (!org || (!旧话 && !确认?.length)) return null;
-  if (原负责人在市场手里(org, fromId)) return 旧话 ? { 位们: [], 拒: 旧话 } : null;
+  if (原负责人在市场手里(org, fromId)) return 旧话 ? { 位们: [], 拒: 旧话, 硬: true } : null;
   const 位们: 跨线位[] = [], 归: [string, Set<string>][] = [];
+  let 两线: string | null = null;
   for (const [to, ids] of 分) {
     if (!ids.length) continue;
     const 范围 = await 整批范围(db, ids, 带项目, fromId, to);
     归.push([to, new Set([...范围.客户.map((id) => `客户:${id}`), ...范围.项目.map((id) => `项目:${id}`)])]);
-    位们.push(...(await 算跨线(to, 范围, db, org)));
+    const 他的位 = await 算跨线(to, 范围, db, org);
+    // 按地址判是两条线、却没有一处可选的（标签空 / 暂不分配）：照旧请分两次交
+    if (!他的位.some((x) => x.需确认)) 两线 ??= 交接两线问题(ids.map((id) => 行.get(id)!), 离职线, org);
+    位们.push(...他的位);
   }
+  if (两线) return { 位们, 拒: 两线, 硬: true };
   const 核 = (await 发起核(org, 我, fromId, async () => 位们, 确认))!;
   if (核.拒 !== null) return { 位们, 拒: 核.拒 };
   return { 位们, 拒: null, 各: new Map(归.map(([to, 键]) => [to, 核.确认.filter((x) => 键.has(`${x.种}:${x.id}`))])) };

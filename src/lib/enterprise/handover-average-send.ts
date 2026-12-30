@@ -128,7 +128,7 @@ export async function 平均预看(me: 谁, fromId: string, 接手们: readonly 
     const 位们 = 均?.位们 ?? [];
     // 「还差几处要选」是要界面去选，不算拒
     const 拒 = 单列.length === 要.length ? `这 ${单列.length} 位客户谁都接不了（接手人都在冷却期内），需单独交接`
-      : 均?.拒 === 请上级转话 || (均?.拒 && !位们.length) ? 均.拒 : 位们.find((x) => x.拒话)?.拒话 ?? null;
+      : 均?.拒 && (均.硬 || 均.拒 === 请上级转话) ? 均.拒 : 位们.find((x) => x.拒话)?.拒话 ?? null;
     return { 位们, 能发起: 拒 === null, 拒, 分法: 出分法(分), 单列 };
   });
 }
