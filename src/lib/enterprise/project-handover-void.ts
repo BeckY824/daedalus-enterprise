@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import type { 线确认 } from "./cross-line-confirm";
-import { 待审核, 已作废, 在路上条件, 读ids } from "./handover-db";
+import { 待审核, 已作废, 在路上条件, 直转作废记号, 读ids } from "./handover-db";
 import { 是项目单 } from "./handover-object";
 import { notify } from "./notify";
 import { 通知文字打码 } from "./notice-mask";
@@ -30,7 +30,7 @@ export async function 项目直转后作废移交(谁转的: string, projectId: 
         where: { id: h.id, status: h.status, projectIds: h.projectIds, lineConfirm: h.lineConfirm },
         data: 余.length
           ? { projectIds: JSON.stringify(余), counts: JSON.stringify({ 项目: 余.length }), lineConfirm: 去掉线(h.lineConfirm, projectId) }
-          : { status: 已作废, doneAt: new Date(), doneById: 谁转的 },
+          : { status: 已作废, doneAt: new Date(), doneById: 谁转的, counts: JSON.stringify({ 项目: 1, [直转作废记号]: 1 }) },
       }));
       // 正好有人点了审核通过、同时转走另一个：单子变过，重读再来；已被确认、撤回的重读就查不到了
       if (改.count !== 1) {

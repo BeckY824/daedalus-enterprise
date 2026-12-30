@@ -21,7 +21,7 @@ import { 看已删 } from "./soft-delete-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织, type 组织 } from "./org";
 import { 能删除, 是系统管理员, 只读角色, 只看的人 } from "./permissions";
-import { 交接中的客户, 离职交接中的项目 } from "./handover-db";
+import { 离职交接中的项目, 移交中的项目 } from "./handover-db";
 import { 跟着项目重算, 客户状态自动 } from "./cust-status-auto-db";
 import { 项目变了 } from "./assign-write";
 import { 存沟通后重算三态 } from "./tri-state-db";
@@ -66,8 +66,12 @@ async function 拦的原因(db: Tx | 库, p: 项目行 | null, 原: 客户行 | 
     if (不是我的.length) 因.push(`${不是我的.map((c) => `「${名(c)}」`).join("")}不是你负责的，只能在两位都由你负责的客户之间换；要换请找系统管理员`);
     else if (!p.result && !p.pooledAt && p.ownerId && p.ownerId !== me.id) 因.push("这个项目是同事负责、还没结束，不能直接换客户；请找系统管理员");
   }
-  const 交接 = await 交接中的客户([原.id, 目标.id], db as Tx);
-  for (const c of [原, 目标]) if (交接.has(c.id)) 因.push(`「${名(c)}」正在转让交接中，等接手人确认或撤回交接后再换`);
+  // 两位客户看整包移交，项目看它自己：同一位客户下同事单独移交的别的项目不连带（T-1777）
+  const 移交 = await 移交中的项目([{ id: p.id, customerId: 原.id }, { id: `客户:${目标.id}`, customerId: 目标.id }], db as Tx);
+  for (const [c, 键] of [[原, p.id], [目标, `客户:${目标.id}`]] as const) {
+    const 种 = 移交.get(键);
+    if (种) 因.push(`${种 === "项目" ? "这个项目正在移交" : `「${名(c)}」正在转让交接中`}，等接手人确认或撤回交接后再换`);
+  }
   for (const c of [原, 目标]) if (c.poolInvalidAt) 因.push(`「${名(c)}」标了无效客户，先由系统管理员恢复再换`);
   if (有值(原.bizLine) && 有值(目标.bizLine) && 原.bizLine !== 目标.bizLine) 因.push(`两位客户业务线不同（${原.bizLine} / ${目标.bizLine}），不能换`);
   // 项目在离职交接里等接手人确认：确认时要按当时的客户和负责人分拣，换了客户会对不上（handover-db 离职交接中的项目）

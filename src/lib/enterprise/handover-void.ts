@@ -11,7 +11,7 @@ import { recordAudit } from "@/lib/audit";
 import { notify } from "./notify";
 import { 通知文字打码 } from "./notice-mask";
 import { 去掉过的, 点名客户 } from "./handover-missed";
-import { 待审核, 已作废, 在路上, 在路上条件, 读ids } from "./handover-db";
+import { 待审核, 已作废, 在路上, 在路上条件, 直转作废记号, 读ids } from "./handover-db";
 
 export type 等确认的申请 = { id: string; fromUserId: string; toUserId: string; byUserId: string; customerIds: string; counts: string };
 
@@ -60,7 +60,7 @@ export async function 作废申请移交(
         const r = await 看全部(() =>
           余.length
             ? prisma.entHandover.updateMany({ where: { id: h.id, status: 现.status, customerIds: h.customerIds }, data: { customerIds: JSON.stringify(余), counts: JSON.stringify({ 客户: 余.length, 已被直接转走: 累计, 去掉: [...去掉过的(h.counts), ...去掉] }) } })
-            : prisma.entHandover.updateMany({ where: { id: h.id, status: 现.status, customerIds: h.customerIds }, data: { status: 已作废, doneAt: 现在, doneById: me.id } }),
+            : prisma.entHandover.updateMany({ where: { id: h.id, status: 现.status, customerIds: h.customerIds }, data: { status: 已作废, doneAt: 现在, doneById: me.id, counts: JSON.stringify({ 客户: 全.length, 已被直接转走: 累计, [直转作废记号]: 1 }) } }),
         );
         成 = r.count === 1;
       }

@@ -149,8 +149,8 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
     // 管理员看全部还没确认的；别人只看自己发起的（OR 里放空对象 Prisma 不当「全部」，分开写）；其余最多 50 条
     const 给我条件 = { status: 待确认, toUserId: me.id };
     const 其余条件 = { OR: [{ status: 在路上条件, toUserId: { not: me.id } }, { status: 待审核, toUserId: me.id, byUserId: me.id }, 作废的] };
-    // 停用作废的另发过通知（T-1220），不列进来冒充「超时作废」
-    const 停用作废的 = (h: { status: string; counts: string }) => h.status === 已作废 && h.counts.includes("停用作废");
+    // 停用作废、上级直接转走作废的另发过通知（T-1220、T-1777），不列进来冒充「超时作废」
+    const 停用作废的 = (h: { status: string; counts: string }) => h.status === 已作废 && (h.counts.includes("停用作废") || h.counts.includes("直转作废"));
     const 查 = (where: Prisma.EntHandoverWhereInput, take?: number) => prisma.entHandover.findMany({ where, orderBy: { createdAt: "desc" }, ...(take ? { take } : {}) });
     // 别人这两样都只沾自己，和审核那三组合成一句取回来再分（handover-mine.ts）；管理员那支是全库的，要在库里截 50 条，还分两句
     const [给我的, 其余] = 管

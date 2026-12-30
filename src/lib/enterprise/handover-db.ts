@@ -74,6 +74,12 @@ export async function 移交中的项目(们: readonly { id: string; customerId:
   const 项 = new Set(行.flatMap((r) => (读ids(r.customerIds).length ? [] : 读ids(r.projectIds))));
   return new Map(们.flatMap((p) => (客.has(p.customerId) ? [[p.id, "客户"] as const] : 项.has(p.id) ? [[p.id, "项目"] as const] : [])));
 }
+/**
+ * 上级直接转走、整张作废的单在 counts 里带的记号（T-1777）：发起人那边另发过通知，交接条不再把它说成「没有转成、仍在你名下」。
+ * 和「已被直接转走」（只去掉几位、余下照旧等）分开记：余下的后来满 7 天作废，仍要照常说
+ */
+export const 直转作废记号 = "直转作废";
+
 /** 上面那种的说法：前半句 */
 export const 项目移交中话 = (种: "客户" | "项目"): string => (种 === "客户" ? "这个项目的客户正在转让交接中" : "这个项目正在移交");
 /** 这几个里有一个动不得就回那半句；都没有回 null */

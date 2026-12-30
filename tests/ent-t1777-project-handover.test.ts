@@ -21,7 +21,8 @@ import { 审核相关 } from "@/app/(app)/customers/handover-review-read";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 import { 放回公海, 删项目 } from "@/lib/project/db";
 import { 交接中的客户, 移交中的项目 } from "@/lib/enterprise/handover-db";
-import { 撤回交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 项目换客户预览 } from "@/lib/enterprise/project-move-customer";
+import { 待确认的交接, 撤回交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 挂起移交作废, 移交作废天数 } from "@/lib/enterprise/handover-expire";
 
 type 线 = "内贸" | "外贸";
@@ -295,6 +296,8 @@ it("上级直接转走正在移交的项目：单里只有它就作废，告诉�
   expect(await 当("mgr", () => 编辑项目("p1", { ownerId: "w1", 看到的: { ownerId: "n1" }, 确认: 线确认("p1", "内贸") }))).toMatchObject({ ok: true });
   expect(await 归("p1")).toBe("w1");
   expect((await 只一张()).status).toBe("已作废");
+  // 发起人的交接条不再说「没有转成、项目仍在你名下」
+  expect((await 当("n1", () => 待确认的交接())).我发起的).toEqual([]);
   expect(await 当("n2", () => 确认交接(id))).toMatchObject({ ok: false });
   expect((await prisma.entNotice.findMany({ where: { dedupeKey: `handover:${id}:直转:p1` } })).map((n) => n.userId).sort()).toEqual(["n1", "n2"]);
 });
@@ -310,11 +313,19 @@ it("单里两个项目，上级只转走一个：去掉它，剩下的照旧能�
   expect([await 归("p1"), await 归("p2")]).toEqual(["mgr", "n2"]);
 });
 
-it("同一位客户下，同事没在移交的项目照常退公海；在移交的说「这个项目正在移交」", async () => {
+it("同一位客户下，同事没在移交的项目能删、不连带；在移交的说「这个项目正在移交」", async () => {
   await prisma.project.create({ data: { id: "q1", name: "项-q1", customerId: "c-p1", ownerId: "n2", creatorId: "n2", bizLine: "内贸", phase: "商机", node: "痛点挖掘" } });
   await 发起();
   expect(await 当("n1", () => 放回公海({ id: "n1", role: "SALES" }, "p1"))).toMatchObject({ error: "这个项目正在移交，先撤回交接再退回公海" });
   expect(await 当("sys", () => 删项目(系统管理员, "p1"))).toMatchObject({ error: expect.stringContaining("这个项目正在移交") });
   expect([...(await 移交中的项目([{ id: "p1", customerId: "c-p1" }, { id: "q1", customerId: "c-p1" }]))]).toEqual([["p1", "项目"]]);
   expect(await 当("sys", () => 删项目(系统管理员, "q1"))).toMatchObject({ ok: true });
+});
+
+it("项目换客户：在移交的那个拦并说清，同一位客户下别的项目不提移交", async () => {
+  await prisma.project.create({ data: { id: "q1", name: "项-q1", customerId: "c-p1", ownerId: "n2", creatorId: "n2", bizLine: "内贸", phase: "商机", node: "痛点挖掘" } });
+  await 发起();
+  const 看 = (id: string) => 当("sys", () => 项目换客户预览(prisma, id, "c-p2", 系统管理员, new Date(1_700_000_000_000))); // 注入的固定时钟
+  expect(JSON.stringify(await 看("p1"))).toContain("这个项目正在移交");
+  expect(JSON.stringify(await 看("q1"))).not.toMatch(/移交|交接/);
 });

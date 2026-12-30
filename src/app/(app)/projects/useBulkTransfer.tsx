@@ -44,7 +44,7 @@ export function useBulkTransfer(users: 可选成员[]) {
   const 框 = (
     <Modal open={!!开着} title={`把 ${开着?.ids.length ?? 0} 个项目转让给同事`} okText="确认转让" cancelText="取消" destroyOnHidden
       okButtonProps={{ disabled: !给谁 || !!跨.缺话, loading: 忙 }} onCancel={() => set开着(null)} onOk={() => void 确认()}>
-      <p>只转勾的这几个项目，客户和别的项目不动</p>
+      <p>只转勾的这几个项目，客户和别的项目不动。你自己负责的，审核和接手人确认走完才换负责人</p>
       <Select aria-label="转给谁" showSearch optionFilterProp="label" placeholder="选一位接手人" className="pj-bulk-to" value={给谁} onChange={(v: string) => { set给谁(v); set错(""); }} options={成员选项(带暂停(users, 手工退回放灰(灰.暂停话们, 灰.待退回异议人, 开着?.ids ?? [])))} />
       {跨.块}
       {错 ? <p role="alert" className="csq-err">{错}</p> : null}
