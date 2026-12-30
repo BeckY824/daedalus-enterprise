@@ -86,9 +86,8 @@ export default function WhoPick({ 们, 选, 改, disabled, 内联 }: Props) {
     if (开着) document.getElementById(`${号}-${亮}`)?.scrollIntoView?.({ block: "nearest" });
   }, [开着, 亮, 号]);
 
-  // 行号在面板函数里从 0 数：antd 重画弹层时只重调这个函数，数在外面会越数越大，一悬停列表就跳走
-  let 序 = 0;
-  const 面板 = () => (序 = 0, (
+  // 面板先建成元素：antd 重画弹层时只重调 popupRender，里面不许再数数（数过一次，越数越大，一悬停列表就跳走）
+  const 面板 = (
     <div
       className={内联 ? "fp-pop who-panel" : "fp-list-wrap"}
       onMouseDown={(e) => { if (!内联 && !(e.target as HTMLElement).closest("input")) e.preventDefault(); }}
@@ -116,7 +115,7 @@ export default function WhoPick({ 们, 选, 改, disabled, 内联 }: Props) {
           <div key={g.键} role="group" aria-label={g.名} className="fp-group">
             {g.名}
             {g.项.map((o) => {
-              const i = 序++;
+              const i = 平.findIndex((p) => p.键 === g.键 && p.value === o.value);
               const 勾了 = (选[g.键] as string[]).includes(o.value);
               return (
                 <div
@@ -136,15 +135,15 @@ export default function WhoPick({ 们, 选, 改, disabled, 内联 }: Props) {
         <Button type="link" size="small" disabled={!(选.人.length + 选.队.length + 选.线.length)} onClick={() => 改(没选)}>清空</Button>
       </div>
     </div>
-  ));
+  );
 
-  if (内联) return 面板();
+  if (内联) return 面板;
   return (
     <Select
       ref={框 as never} className="data-shell-who fp-sel" aria-label="看谁的" disabled={disabled}
       classNames={{ popup: { root: "fp-pop who-pop" } }} popupMatchSelectWidth={false} styles={{ popup: { root: { width: 240 } } }}
       value={短} title={全} labelRender={() => <span title={全}>{短}</span>} options={[]}
-      open={开着} popupRender={面板}
+      open={开着} popupRender={() => 面板}
       // 关只走 收()：焦点进弹层搜索框时 antd 也会报关，不理
       onOpenChange={(v) => {
         if (!v) return;
