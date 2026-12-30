@@ -3,7 +3,7 @@
  */
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { build } from "esbuild";
+import { build, type Plugin } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
@@ -121,3 +121,96 @@ it.each([[1280, "light"], [1280, "dark"], [390, "light"]] as const)("%i %s：不
   expect(errors).toEqual([]);
   await page.close();
 });
+
+// ---- 「全部交给」整批：走整页 HandoverView ----
+const 页插件: Plugin = { name: "t1752-all", setup(b) {
+  const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
+  stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
+  stub(/settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
+  const 记 = "const 记=(名)=>async(...x)=>{(window.__调=window.__调||[]).push([名,...x]);return (window.__回||[]).shift()??{ok:true,message:'好了'}};";
+  stub(/^\.\/actions$/, `${记}export const 交接分线=记('交接分线'),交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定'),交接前留别线=async()=>({话:'2 个别线项目留在原处'});`);
+  stub(/handover-actions$/, "export const 确认交接=async()=>({ok:true}),撤回交接=确认交接,拒收交接=确认交接,改接手人=确认交接;");
+  b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
+} };
+let 页包: Promise<string> | undefined;
+const 打页 = () => (页包 ??= build({ stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
+  import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider,theme} from 'antd';import zhCN from 'antd/locale/zh_CN';
+  import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+  import HandoverView from '@/app/(app)/projects/handover/HandoverView';
+  window.__go=(n,要确认)=>{
+    const 客户=Array.from({length:n},(_,i)=>({id:'c'+i,name:'编造样机贸易公司'+(i+1),项目数:0}));
+    const 线=(i)=>i%2?'外贸':'内贸';
+    const 人们=[{id:'a',name:'离职甲',上级:'上级甲',交接中:false,单条等确认:0,客户,项目:[],其余:{线索:1,渠道:0,主渠道:0,待办:0}}];
+    const 同线={行线:Object.fromEntries(客户.map((c,i)=>['c:'+c.id,线(i)])),线成员:{内贸:['x','y'],外贸:['y','z']}};
+    const 候选=[{id:'x',name:'接手甲',线:'内贸'},{id:'y',name:'接手乙',线:'两边都做'},{id:'z',name:'接手丙',线:'外贸'}];
+    const 预看=async(f,to,对象)=>{window.__看=对象;return {能发起:true,拒:null,位们:客户.map((c,i)=>({客户id:c.id,客户名:c.name,需确认:要确认,四样:{接手人线:null},对象:[{种:'客户',id:c.id,原负责人:'a',原线:线(i),名:c.name}]}))}};
+    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={{algorithm:document.documentElement.dataset.mode==='dark'?theme.darkAlgorithm:theme.defaultAlgorithm}}><App><BusinessProvider value={DEFAULT_BUSINESS}>
+      <HandoverView 人们={人们} 候选={候选} 平均候选={{a:候选}} 同线={同线} 项目模式={false} 系统管理员 下属={[]} 跨线预看={预看}/></BusinessProvider></App></ConfigProvider>);
+  };
+` }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [页插件], logLevel: "silent" }).then((r) => r.outputFiles[0].text));
+
+async function 开页(n: number, 要确认: boolean, width = 1280, mode = "light") {
+  const { page, errors } = await 开(undefined, width, mode);
+  await page.goto("http://cl.test"); // 换成整页的包
+  await page.addStyleTag({ content: 样 }); await page.addScriptTag({ content: await 打页() });
+  await page.evaluate(([a, b]) => (Reflect.get(window, "__go") as (a: unknown, b: unknown) => void)(a, b), [n, 要确认] as const);
+  await page.locator(".ho-split-go").waitFor();
+  return { page, errors };
+}
+async function 选全部(page: Page) {
+  await page.locator(".ant-card-body .ant-select").filter({ hasText: "选接手人" }).last().click();
+  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "接手乙 · 两边都做" }).click();
+  await page.getByRole("button", { name: "全部交给", exact: true }).click();
+}
+
+it("两条线都有：分线交给和「全部交给」都在；不用确认的不弹业务线框，和原来一样", async () => {
+  const { page, errors } = await 开页(2, false);
+  await 选全部(page);
+  const 弹 = page.locator(".ant-modal:visible");
+  await 弹.getByText("2 个别线项目留在原处").waitFor();
+  expect(await page.getByTestId("cross-line").count()).toBe(0);
+  await 弹.getByRole("button", { name: "全部交给" }).click();
+  await expect.poll(() => 取(page, "__调")).toEqual([["交接全部", "a", "y", undefined, [条2("c0", "内贸"), 条2("c1", "外贸")]]]);
+  expect(errors).toEqual([]);
+  await page.close();
+}, 60_000);
+const 条2 = (id: string, 线: string) => ({ 种: "客户", id, 原负责人: "a", 原线: 线, 新线: 线 });
+
+it.each([[1280, "light"], [390, "light"], [1280, "dark"]] as const)("整批 30 位 %i %s：框内滚动、按钮和还差几处一直看得见；没发成框不关、已选留着", async (w, mode) => {
+  const { page, errors } = await 开页(30, true, w, mode);
+  await 选全部(page);
+  expect(await 取(page, "__看")).toEqual({ 全部: true });
+  await page.getByText("业务线还差 30 处没选").waitFor();
+  const 框 = page.locator(".ant-modal.ho-xl");
+  await 框.getByText("把「离职甲」名下的全部交给「接手乙」").waitFor();
+  for (const t of ["一起走", "之后", "不动", "2 个别线项目留在原处"]) expect(await 框.getByText(t, { exact: true }).count()).toBe(1);
+  await page.waitForTimeout(400); // 等弹框动画完
+  const 尺 = () => page.evaluate(() => {
+    const 身 = document.querySelector(".ho-xl-body")!;
+    const 脚 = document.querySelector(".ho-xl .ant-modal-footer")!.getBoundingClientRect();
+    const 标 = document.querySelector(".ho-xl .ant-modal-title")!.getBoundingClientRect();
+    return { 滚: 身.scrollHeight > 身.clientHeight, 出底: 脚.bottom - window.innerHeight, 出顶: -标.top, 盖: 身.getBoundingClientRect().bottom - 脚.top,
+      横: document.documentElement.scrollWidth - window.innerWidth,
+      最小: Math.min(...[...document.querySelectorAll(".ho-xl .csq-chip, .ho-xl .ant-modal-footer .ant-btn")].map((e) => (e as HTMLElement).offsetHeight)) };
+  });
+  const r = await 尺();
+  expect(r.滚).toBe(true);
+  expect(Math.max(r.出底, r.出顶, r.横)).toBeLessThanOrEqual(0);
+  expect(r.盖).toBeLessThanOrEqual(1);
+  if (w === 390) expect(r.最小).toBeGreaterThanOrEqual(44);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/T-1752-整批-${w}-${mode}.png` });
+  await page.getByRole("button", { name: "整批选内贸" }).click();
+  await page.evaluate(() => { Reflect.set(window, "__回", [{ ok: false, error: "接手乙暂停接收" }]); });
+  await 主(page).click();
+  await page.getByRole("alert").filter({ hasText: "接手乙暂停接收" }).last().waitFor();
+  await 框.waitFor();
+  expect((await 选中(page)).filter((x) => x === "内贸")).toHaveLength(30);
+  await 主(page).click();
+  await expect.poll(() => 框.count()).toBe(0);
+  const 调 = (await 取(page, "__调")) as unknown[][];
+  expect(调).toHaveLength(2);
+  expect((调[1][4] as unknown[]).length).toBe(30);
+  expect(errors).toEqual([]);
+  await page.close();
+}, 90_000);

@@ -317,30 +317,32 @@ function PersonCard({ p, 候选, 同线, 平均候选, 冷却, 项目模式, 定
     if (r.ok) set平均开(false);
   };
 
-  /** ls.ho.all：后果框（P-界面-40「全部交给」），分条写清几位客户、几个项目跟着走、业绩还算谁 */
+  /** ls.ho.all：后果框（P-界面-40「全部交给」），分条写清几位客户、几个项目跟着走、业绩还算谁。T-1752：要确认业务线的走单条那个弹框，这几条写进框里 */
   const 一键 = async () => {
     if (!全部给) return;
-    // 1212A-70g：发起前问一次别线项目留下的个数（按筛出的这批），有就写进后果；问不到不拦
-    const 留 = await 交接前留别线(p.id, 全部给, 筛着 ? { 全部: true, 筛 } : { 全部: true }).catch(() => null);
+    const 给 = 全部给;
+    const 对象 = 筛着 ? { 全部: true as const, 筛 } : { 全部: true as const };
+    const 发 = (to: string, 确认?: 线确认[]) => 做("all", () => 交接全部(p.id, to, ...((确认 ? [筛着 ? 筛 : undefined, 确认] : 筛着 ? [筛] : []) as [交接筛选?, 线确认[]?])));
     const 段 = 筛着 ? `筛出的 ${筛出可交} 位${b.customer}` : [
       p.客户.length && `${p.客户.length} 位${b.customer}`,
       p.项目.length && `${p.项目.length} 个项目`,
       其余,
     ].filter(Boolean).join("、");
-    const 谁 = 名(全部给);
-    void 问后果({
-      题: 筛着 ? `把「${p.name}」名下筛出的 ${筛出可交} 位${b.customer}交给「${谁}」` : `把「${p.name}」名下的全部交给「${谁}」`,
+    const 整批 = (to: string) => ({
+      题: 筛着 ? `把「${p.name}」名下筛出的 ${筛出可交} 位${b.customer}交给「${名(to)}」` : `把「${p.name}」名下的全部交给「${名(to)}」`,
       后果: [
-        { 标: "一起走", 级: "警", 话: `${段 || "名下剩下的"}，连同进行中的商机、没做完的计划和待办` },
+        { 标: "一起走", 级: "警" as const, 话: `${段 || "名下剩下的"}，连同进行中的商机、没做完的计划和待办` },
         ...(不动话 ? [{ 标: "这次不动", 话: 不动话 }] : []),
-        { 标: "之后", 话: `「${谁}」确认后才转过去，确认前还在「${p.name}」名下` },
+        { 标: "之后", 话: `「${名(to)}」确认后才转过去，确认前还在「${p.name}」名下` },
         { 标: "不动", 话: `已经签下的业绩、有结局的项目还算在「${p.name}」头上` },
-        ...(留 ? [{ 标: "留在原处", 级: "警" as const, 话: 留.话 }] : []),
       ],
-      是: "全部交给",
-      危: false,
-      做: () => 做("all", () => (筛着 ? 交接全部(p.id, 全部给, 筛) : 交接全部(p.id, 全部给))),
     });
+    const 看 = await 交前看(跨线预看, p.id, 给, 对象);
+    if (看.弹) return set跨({ 对象, to: 给, 看: 看.弹, 发, 选: set全部给, 人们: 候选, 整批 });
+    // 1212A-70g：发起前问一次别线项目留下的个数（按筛出的这批），有就写进后果；问不到不拦
+    const 留 = await 交接前留别线(p.id, 给, 对象).catch(() => null);
+    const { 题, 后果 } = 整批(给);
+    void 问后果({ 题, 后果: [...后果, ...(留 ? [{ 标: "留在原处", 级: "警" as const, 话: 留.话 }] : [])], 是: "全部交给", 危: false, 做: () => 发(给, 看.确认) });
   };
 
   return (
@@ -374,23 +376,24 @@ function PersonCard({ p, 候选, 同线, 平均候选, 冷却, 项目模式, 定
         <Typography.Paragraph type="warning" style={{ fontSize: 13 }}>
           TA 还有一笔离职交接在等接手人确认：先在{b.customer}页「交接中」里撤回，再在这里交。
         </Typography.Paragraph>
-      ) : 视图中 ? null : 分两线 ? (
-        <HandoverSplit p={p} 同线={同线!} 候选={候选} 忙={!!忙} 做={做} 问后果={问后果}>
-          <WhyOff why={无法平均}><Button className="ls-ho-avg" disabled={!!无法平均} onClick={() => set平均开(true)}>平均移交</Button></WhyOff>
-        </HandoverSplit>
-      ) : (
+      ) : 视图中 ? null : (<>
+        {分两线 && (
+          <HandoverSplit p={p} 同线={同线!} 候选={候选} 忙={!!忙} 做={做} 问后果={问后果}>
+            <WhyOff why={无法平均}><Button className="ls-ho-avg" disabled={!!无法平均} onClick={() => set平均开(true)}>平均移交</Button></WhyOff>
+          </HandoverSplit>
+        )}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
           <Typography.Text style={{ fontSize: 13 }}>全部交给</Typography.Text>
           <PickTaker 候选={候选} 不要={p.id} value={全部给} onChange={set全部给} style={{ width: 220 }} />
-          <WhyOff why={无法平均}><Button className="ls-ho-avg" disabled={!!无法平均} onClick={() => set平均开(true)}>{`平均移交${筛出话}`}</Button></WhyOff>
-          <WhyOff why={p.单条等确认 > 0 ? `${在等话}，确认或撤回后才能全部交给` : !全部给 ? 选接手人话 : 筛着 && 筛出可交 === 0 && "筛出的里没有能交的"}><Button type="primary" disabled={p.单条等确认 > 0 || !全部给 || (筛着 && 筛出可交 === 0)} loading={忙 === "all"} onClick={一键}>{`全部交给${筛出话}`}</Button></WhyOff>
+          {!分两线 && <WhyOff why={无法平均}><Button className="ls-ho-avg" disabled={!!无法平均} onClick={() => set平均开(true)}>{`平均移交${筛出话}`}</Button></WhyOff>}
+          <WhyOff why={p.单条等确认 > 0 ? `${在等话}，确认或撤回后才能全部交给` : !全部给 ? 选接手人话 : 筛着 && 筛出可交 === 0 && "筛出的里没有能交的"}><Button type={分两线 ? "default" : "primary"} disabled={p.单条等确认 > 0 || !全部给 || (筛着 && 筛出可交 === 0)} loading={忙 === "all"} onClick={一键}>{`全部交给${筛出话}`}</Button></WhyOff>
           {p.单条等确认 > 0
             ? <Typography.Text type="secondary" className="ofb-hint" title={`${在等话}，确认或撤回后才能全部交给`}>{在等话}，确认或撤回后才能全部交给</Typography.Text>
             : 筛着
               ? (不动话 && <Typography.Text type="secondary" className="ls-ho-avg-p">{不动话}</Typography.Text>)
-              : 其余 && <Typography.Text type="secondary" className="ls-ho-avg-p">另有 {其余}，「全部交给」时一起走</Typography.Text>}
+              : !分两线 && 其余 && <Typography.Text type="secondary" className="ls-ho-avg-p">另有 {其余}，「全部交给」时一起走</Typography.Text>}
         </div>
-      )}
+      </>)}
       {!视图中 && 人工 && !p.整包 && !p.交接中 && <ManualAssign 人={p.id} 候选={人工.候选} 单条等确认={p.单条等确认} 忙={忙 === "manual"} 做={做} />}
       {p.客户.length > 0 && (
         <div className="ls-ho-filter list-bar" role="group" aria-label={`筛选${b.customer}`}>

@@ -24,6 +24,8 @@ export type 跨线单 = {
   发: (给: string, 确认?: 线确认[]) => Promise<发起结果>;
   /** 框里换了接手人：行里的下拉跟着换 */
   选: (给: string) => void;
+  /** 「全部交给」整批：框标题和后果几条（跟着框里换的接手人变） */
+  整批?: (给: string) => { 题: string; 后果: { 标: string; 级?: "警"; 话: string }[] };
 };
 
 /** 没有要人选的：需确认却处处和接手人同线时，按原线带上 */
@@ -93,16 +95,22 @@ export default function HandoverCrossLine({ 单, fromId, 预看, 名, 问留, �
     set次((n) => n + 1);
   };
 
+  const 整批 = 单.整批?.(to);
+  const 钮 = `${整批 ? "全部交给" : "交给"} ${名(to)}`;
   return (
-    <Modal open title={`交给「${名(to)}」`} onCancel={办 ? undefined : 关} width={520} className="ho-xl" destroyOnHidden
+    <Modal open centered title={整批?.题 ?? `交给「${名(to)}」`} onCancel={办 ? undefined : 关} width={520} className="ho-xl" destroyOnHidden
       footer={<>
         <Button disabled={办} onClick={关}>取消</Button>
-        <Button type="primary" loading={办} disabled={!!缺话} onClick={交}>交给 {名(to)}</Button>
+        <Button type="primary" loading={办} disabled={!!缺话} onClick={交}>{钮}</Button>
       </>}>
       <div className="ho-xl-body">
         <div className="ho-xl-who"><span>接手人</span>{选人(to, 换)}</div>
+        {整批 && <ul className="csq-list">{整批.后果.map((x) => <li key={x.标} className="csq-row"><span className="csq-tag" data-level={x.级 ?? "常"}>{x.标}</span><span className="csq-t">{x.话}</span></li>)}</ul>}
         {留?.给 === to && <Typography.Text type="warning">{留.话}</Typography.Text>}
         <CrossLineConfirm 位们={位们} 忙={办 || !到了} 交接 on变={(r) => set选({ ...r, 位们 })} />
+      </div>
+      {/* 原因、还差几处不跟着滚：客户多时也一直看得见 */}
+      <div className="ho-xl-foot">
         {错 && <div className="csq-err" role="alert">{错}</div>}
         {缺话 && <div className={到了 && 果 && !果.能发起 ? "csq-err" : "ho-xl-miss"} role="status">{缺话}</div>}
         {到了 && !果 && <button type="button" className="csq-chip" onClick={() => set次((n) => n + 1)}>重试</button>}
