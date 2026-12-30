@@ -8,8 +8,10 @@ export type 待确认行 = { id: string; way: string | null; counts: string | nu
 export async function 分线在等话(tx: Prisma.TransactionClient, 行们: { way: string | null; toUserId: string; counts: string | null }[]): Promise<string | null> {
   const h = 行们.find((x) => 是分线行(x.way));
   if (!h) return null;
+  // 带线索、渠道的那一笔不在等了：这两样没有单条入口，平均也不带
+  const 尾 = 行们.some((x) => 是分线行(x.way) && 分线记(x.counts).其余) ? "" : "。线索、渠道等这笔确认后再交";
   const 名 = (await tx.user.findUnique({ where: { id: h.toUserId }, select: { name: true } }))?.name ?? "接手人";
-  return `还有${分线记(h.counts).线}这一笔在等 ${名} 确认：其余的可以单条交或平均移交；要重新按两条线一起交，先撤回在等的这笔`;
+  return `还有${分线记(h.counts).线}这一笔在等 ${名} 确认：其余的可以单条交或平均移交；要重新按两条线一起交，先撤回在等的这笔${尾}`;
 }
 
 /**

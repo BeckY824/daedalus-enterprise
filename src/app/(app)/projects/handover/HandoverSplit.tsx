@@ -38,6 +38,11 @@ export function HandoverSplit({ p, 同线, 候选, 忙, 做, 问后果, children
   const 堵线 = 两线.filter((l) => 堵(l));
   const 差 = 两线.filter((l) => !给[l]);
   const 有其余 = p.其余.线索 + p.其余.渠道 + p.其余.主渠道 > 0;
+  // 跟着单独在等确认的客户走的项目不算能交
+  const 等中客 = new Set(p.客户.filter((c) => c.交接中).map((c) => c.name));
+  const 可交项目 = p.项目.filter((x) => !x.交接中 && !等中客.has(x.客户));
+  const 没得交 = !可交.length && !可交项目.length && !有其余;
+  const 没得交话 = 跳过 ? `没有可交的${b.customer}：都已单独在等确认` : p.项目.some((x) => x.交接中) ? "项目都已单独在等确认" : `没有可交的${b.customer}和项目`;
   const 名 = (l: 线名) => 候选.find((u) => u.id === 给[l])?.name ?? "";
   // 没标线的客户跟「其余」那一笔走（同服务端）
   const 数 = (l: 线名) => 可交.filter((c) => (同线.行线[`c:${c.id}`] ?? 其余给) === l).length;
@@ -47,10 +52,10 @@ export function HandoverSplit({ p, 同线, 候选, 忙, 做, 问后果, children
   const 交 = () => void 问后果({
     题: `把「${p.name}」名下的分两条线交出`,
     后果: [
-      ...两线.map((l) => ({ 标: l, 级: "警" as const, 话: `${数(l)} 位${b.customer}交给「${名(l)}」，连同进行中的商机、没做完的计划和待办` })),
+      ...两线.map((l) => ({ 标: l, 级: "警" as const, 话: 可交.length ? `${数(l)} 位${b.customer}交给「${名(l)}」，连同进行中的商机、没做完的计划和待办` : `${l}的项目交给「${名(l)}」，连同没做完的计划和待办` })),
       ...(无标 ? [{ 标: "没标线", 话: `其中 ${无标} 位没标业务线，跟着给「${名(其余给)}」` }] : []),
       ...(其余段 ? [{ 标: "其余", 话: `${其余段}交给「${名(其余给)}」` }] : []),
-      ...(p.项目.length ? [{ 标: "项目", 话: `${p.项目.length} 个项目按业务线跟着交` }] : []),
+      ...(可交项目.length ? [{ 标: "项目", 话: `${可交项目.length} 个项目按业务线跟着交` }] : []),
       ...(跳过 ? [{ 标: "跳过", 话: `${跳过} 位${b.customer}已单独在等确认，这次不算` }] : []),
       { 标: "之后", 话: `两位接手人各自确认后才转过去，确认前还在「${p.name}」名下` },
     ],
@@ -79,8 +84,8 @@ export function HandoverSplit({ p, 同线, 候选, 忙, 做, 问后果, children
           </div>
         ))}
         {children}
-        <WhyOff why={!可交.length ? `没有可交的${b.customer}：都已单独在等确认` : 堵线.length ? `${堵线.join("、")}没有能接的人：可按业务线筛另一条单独交` : 差.length > 0 && `还差${差.join("、")}接手人`}>
-          <Button type="primary" className="ho-split-go" disabled={忙 || !可交.length || 差.length > 0 || 堵线.length > 0} onClick={交}>{`全部交出（${可交.length} 位）`}</Button>
+        <WhyOff why={没得交 ? 没得交话 : 堵线.length ? `${堵线.join("、")}没有能接的人：可按业务线筛另一条单独交` : 差.length > 0 && `还差${差.join("、")}接手人`}>
+          <Button type="primary" className="ho-split-go" disabled={忙 || 没得交 || 差.length > 0 || 堵线.length > 0} onClick={交}>{可交.length ? `全部交出（${可交.length} 位）` : "全部交出"}</Button>
         </WhyOff>
       </div>
       {堵线.map((l) => <Typography.Text key={l} type="secondary" className="ls-ho-avg-p">{堵(l)}</Typography.Text>)}

@@ -190,4 +190,36 @@ describe("T-1734 丁：审查必改", () => {
     const r = await 发起();
     expect(r.ok ? "" : r.error).toMatch(/外贸这一笔在等 to-out.*单条交或平均移交/);
   });
+  it("发起后别处项目的业务线改了：那一笔整笔拒、请撤回重分；另一笔照常确认", async () => {
+    const m = await 造();
+    const 同项 = await 项(await 客("内贸", 旁人), "内贸");
+    await 发起();
+    await prisma.project.update({ where: { id: 同项 }, data: { bizLine: "外贸" } });
+    expect(await 确认(内接)).toHaveProperty("跨线", "发起之后有 1 个项目的业务线改了，和内贸这一笔对不上；请发起人撤回后重新分");
+    expect(await 归(m)).toEqual(全在走);
+    expect(await 确认(外接)).not.toHaveProperty("跨线");
+    expect([await 项主(同项), await 主(m.外)]).toEqual([走, 外接]);
+  });
+  it("清单里的项目此刻不在离职人名下了：跳过，回执计数", async () => {
+    const m = await 造();
+    await 发起();
+    await prisma.project.update({ where: { id: m.内项 }, data: { ownerId: 旁人 } });
+    expect(await 确认(内接)).toHaveProperty("跳过", "1 个项目");
+    expect(await 项主(m.内项)).toBe(旁人);
+  });
+  it("外贸先确认：同一同事客户上两条线的项目各归各的", async () => {
+    const 同客 = await 客("内贸", 旁人), 内项 = await 项(同客, "内贸"), 外项 = await 项(同客, "外贸"), 同办 = await 办(同客);
+    expect((await 发起()).ok).toBe(true);
+    await 确认(外接);
+    expect([await 项主(内项), await 项主(外项)]).toEqual([走, 外接]);
+    await 确认(内接);
+    expect([await 项主(内项), await 项主(外项), (await prisma.task.findUniqueOrThrow({ where: { id: 同办 } })).ownerId]).toEqual([内接, 外接, 外接]);
+  });
+  it("撤回的是带线索、渠道的那一笔：话里说清这两样要等在等的这笔确认", async () => {
+    await 造();
+    await 发起();
+    await prisma.entHandover.update({ where: { id: (await 行(外接)).id }, data: { status: "已撤回" } });
+    const r = await 发起();
+    expect(r.ok ? "" : r.error).toContain("线索、渠道等这笔确认后再交");
+  });
 });

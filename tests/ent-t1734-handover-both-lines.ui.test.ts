@@ -27,8 +27,8 @@ beforeAll(async () => {
       window.__go=(料)=>{
         const 线=料.线;
         const 客户=线.map((l,i)=>({id:'c'+(i+1),name:'客户'+(i+1),项目数:0,...(料.等&&料.等[i]?{交接中:料.等[i]}:{})}));
-        const 人=[{id:'a',name:'离职甲',上级:'上级',交接中:false,单条等确认:料.单条等确认||0,...(料.分线等?{分线等:料.分线等}:{}),客户,项目:[],其余:{线索:2,渠道:1,主渠道:0,待办:0}}];
-        const 同线={行线:Object.fromEntries(线.map((l,i)=>['c:c'+(i+1),l])),线成员:料.成员||{内贸:['x'],外贸:['z']}};
+        const 人=[{id:'a',name:'离职甲',上级:'上级',交接中:false,单条等确认:料.单条等确认||0,...(料.分线等?{分线等:料.分线等}:{}),客户,项目:料.项目||[],其余:料.其余||{线索:2,渠道:1,主渠道:0,待办:0}}];
+        const 同线={行线:Object.fromEntries(线.map((l,i)=>['c:c'+(i+1),l]).concat((料.项目||[]).map(x=>['p:'+x.id,x.线]))),线成员:料.成员||{内贸:['x'],外贸:['z']}};
         const 候选=[{id:'a',name:'离职甲'},{id:'x',name:'接手甲'},{id:'z',name:'接手丙'}];
         createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
           <HandoverView 人们={人} 候选={候选} 平均候选={{a:候选.slice(1)}} 同线={同线} 项目模式={false} 系统管理员 下属={[]}/></BusinessProvider></App></ConfigProvider>);
@@ -245,11 +245,40 @@ it("键盘：Tab 和回车能选、能交", async () => {
 }, 60_000);
 
 it("可交 0 位：按钮灰，气泡写原因", async () => {
-  const { page, errors } = await 开({ 线: ["内贸", "外贸"], 单条等确认: 2, 等: [{ ...等("内贸", "接手甲"), 线: undefined }, { ...等("外贸", "接手丙"), 线: undefined }] });
+  const { page, errors } = await 开({ 线: ["内贸", "外贸"], 单条等确认: 2, 其余: { 线索: 0, 渠道: 0, 主渠道: 0, 待办: 0 }, 等: [{ ...等("内贸", "接手甲"), 线: undefined }, { ...等("外贸", "接手丙"), 线: undefined }] });
   try {
     await 两位都选(page);
     expect(await 交钮(page).isDisabled()).toBe(true);
-    await 气泡(page, "没有可交的");
+    await 气泡(page, "都已单独在等确认");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+const 两项 = [{ id: "p1", name: "项目1", 客户: "同事客户", 线: "内贸" }, { id: "p2", name: "项目2", 客户: "同事客户", 线: "外贸" }];
+
+it("客户 0 位、两条线各有项目和线索：能交，按钮不写 0 位，确认框写给谁", async () => {
+  const { page, errors } = await 开({ 线: [], 项目: 两项, 其余: { 线索: 1, 渠道: 0, 主渠道: 0, 待办: 0 } });
+  try {
+    await 两位都选(page);
+    expect(await 交钮(page).isDisabled()).toBe(false);
+    expect(await 交钮(page).textContent()).not.toContain("0 位");
+    await 交钮(page).click();
+    const 框 = await page.locator(".ant-modal:visible").textContent();
+    expect(框).toContain("内贸的项目交给「接手甲」");
+    expect(框).not.toContain("0 位");
+    await 确认钮(page).click();
+    await expect.poll(() => 调(page)).toEqual([["交接分线", "a", { 内贸: "x", 外贸: "z", 其余给: "外贸" }]]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("什么都没得交（项目都单独在等）：灰，原因写实", async () => {
+  const 项目 = 两项.map((x) => ({ ...x, 交接中: 等(x.线 as "内贸", "接手甲") }));
+  const { page, errors } = await 开({ 线: [], 项目, 其余: { 线索: 0, 渠道: 0, 主渠道: 0, 待办: 0 } });
+  try {
+    await 两位都选(page);
+    expect(await 交钮(page).isDisabled()).toBe(true);
+    await 气泡(page, "项目都已单独在等确认");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);

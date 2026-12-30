@@ -761,10 +761,12 @@ export async function 确认离职交接(me: { id: string; role: string }, h: { 
     const 原 = 读ids(h.customerIds);
     const 现 = new Set(分.客户);
     const 跳 = 原.filter((id) => !现.has(id)).length;
+    // T-1734：分线行清单里没转成的项目（已换人、结束了）也要在回执里数出来
+    const 跳项 = 分线 ? 读ids(h.projectIds).filter((id) => !项目.includes(id)).length : 0;
     return {
       客户: 分.客户, 项目, 分, 同事待分配,
       段: 离职段({ 客户: 分.客户.length, 项目: 项目.length, 计划和待办: 分.计划.length + 分.待办.length, 线索: 分.线索.length, 渠道: 分.渠道.length, 主渠道: 分.主渠道.length }),
-      跳过: 跳 ? `${跳} 位客户` : "",
+      跳过: [跳 ? `${跳} 位客户` : "", 跳项 ? `${跳项} 个项目` : ""].filter(Boolean).join("、"),
       ...(留别线 ? { 留别线 } : {}),
     };
   }, { timeout: 30_000 }));

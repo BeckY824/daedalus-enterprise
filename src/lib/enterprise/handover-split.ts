@@ -1,7 +1,7 @@
 /**
  * T-1734 离职交接「分线交给」的发起：他名下全部按业务线分成两笔待确认交接（way = 分线全部），内贸、外贸接手人各自确认。
  * 每一行只盖自己清单里的客户和项目（handover-db.ts）。整批在一个事务里，先全核完再建：任何一笔不成，一笔都不建。
- * 客户按 交接的线 分；项目、待办、计划跟客户走；判不出线的客户、挂在别人客户上的项目和待办、线索、渠道、主渠道归「其余」那一笔。
+ * 客户按 交接的线 分；项目、待办、计划跟客户走；判不出线的客户、线索、渠道、主渠道归「其余」那一笔。
  * 别人客户上的项目判得出线的归那条线，待办、计划跟项目；判不出的才归「其余」。
  */
 import { prisma } from "@/lib/prisma";
@@ -181,7 +181,7 @@ export async function 发起分线交给(me: 谁, fromId: string, 参: { 内贸:
  * 确认一笔分线行（事务里，先于任何写入）：按此刻的数据重新分，只拿这条线的客户和它们的项目、待办、计划。
  * 「其余」那一笔另带判不出线的客户、线索、渠道、主渠道。
  * 两笔各带不在他可转客户上、归自己那条线的项目和待办（别处，调用方照整包走 留下别线项目）；客户和别处项目只动发起时清单里的。
- * 被别的待确认单条行盖住的不动。接手人的线、清单里客户的线和这一笔不符 = { 不符 }，整笔不写。
+ * 被别的待确认单条行盖住的不动。接手人的线、清单里客户或别处项目的线和这一笔不符 = { 不符 }，整笔不写。
  */
 export async function 分线分拣(
   tx: Prisma.TransactionClient, h: { id: string; fromUserId: string; customerIds: string }, to: string, 带项目: boolean, org: Awaited<ReturnType<typeof 权限组织>>,
@@ -216,11 +216,14 @@ export async function 分线分拣(
   const 计划行们 = await 分段查(分.计划, (段) => tx.followPlan.findMany({ where: { id: { in: 段 } }, select: { id: true, customerId: true, projectId: true, afterSaleProjectId: true } }));
   const 别处 = (x: 挂客) => !x.customerId || (!可转.has(x.customerId) && !盖客.has(x.customerId));
   const 别线归 = await 别处归线(tx, 项目行.filter(别处), 待办行.filter(别处), 计划行们.filter(别处));
+  const 项目清单 = new Set(读ids(本行?.projectIds ?? "[]"));
+  const 项目改线 = 项目行.filter((x) => 项目清单.has(x.id) && 别处(x) && (别线归.get(x.id) ?? 其余给) !== 线).length;
+  if (项目改线) return { 不符: `发起之后有 ${项目改线} 个项目的业务线改了，和${线}这一笔对不上；请发起人撤回后重新分` };
   const 归 = (行: 挂客[], 清单?: Set<string>) => ({
     跟: 行.filter((x) => x.customerId && 本客.has(x.customerId)).map((x) => x.id),
     别: 行.filter((x) => 别处(x) && (别线归.get(x.id) ?? 其余给) === 线 && (!清单 || 清单.has(x.id))).map((x) => x.id),
   });
-  const 项目 = 归(项目行, new Set(读ids(本行?.projectIds ?? "[]")));
+  const 项目 = 归(项目行, 项目清单);
   const 待办 = 归(待办行);
   const 计划 = 归(计划行们);
   return {
