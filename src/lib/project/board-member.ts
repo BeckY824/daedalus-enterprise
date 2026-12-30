@@ -77,6 +77,12 @@ export async function 看板的人(user: { id: string; role: string }, 要看?: 
   users.sort((a, b) => Number(b.id === user.id) - Number(a.id === user.id));
   const 选项 = 成员选项(users);
   const 团队 = 选项.filter((o) => 队长们.includes(o.value)).map((o) => ({ value: o.value, label: `${o.label}的团队` }));
+  // 选中了停用同事（从按负责人表点进来）：把名字带上，框里写得出、能去掉；没选时仍不进下拉
+  const 停用选中 = (选.人 ?? []).filter((id) => !users.some((u) => u.id === id));
+  if (停用选中.length) {
+    const 停 = await prisma.user.findMany({ where: { id: { in: 停用选中 } }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+    选项.push(...停.map((u) => ({ value: u.id, label: `${u.name}（已停用）` })));
+  }
   const 在圈 = new Set(可选);
   const 业务线 = (Object.keys(业务线参数) as 线键[]).filter((k) => 线的人[k].some((id) => 全看 || 在圈.has(id))).map((k) => ({ value: k, label: 业务线参数[k] }));
   return { 只看, 谁, 选项, 全看, 团队, 业务线, ...带选 };

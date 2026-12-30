@@ -85,9 +85,14 @@ export default function DataShell({
   /** 设计语言 R-A：人员选择并进页签那一行右端；390 收成「看谁 ▾」底部面板 */
   const [看谁开, set看谁开] = useState(false);
 
+  /** 最后一次发出去、新页还没回来的参数：后面的改动从它拼，不然上一次的会丢。新地址到了就对齐 */
+  const 发出 = useRef<string | null>(null);
+  const 已到 = sp.toString();
+  useLayoutEffect(() => { 发出.current = null; }, [已到]);
+  const 底 = () => 发出.current ?? 已到;
   /** 在当前地址上改几个参数：页签、人、视图都保留另外几样（看着某个人切到「数据」还是那个人，回到「待办」筛选还在） */
   const 地址 = (k: Record<string, string | undefined>) => {
-    const q = new URLSearchParams(sp.toString());
+    const q = new URLSearchParams(底());
     for (const [key, v] of Object.entries(k)) {
       if (v) q.set(key, v);
       else q.delete(key);
@@ -96,7 +101,7 @@ export default function DataShell({
     return `/overview${t ? `?${t}` : ""}`;
   };
   /** 换页签：别的页签的参数清掉（UI-03 2-一-3a），人员留着 */
-  const 页签地址 = (tab: string) => `/overview?${换页签查询(sp.toString(), 读页签(tab)).toString()}`;
+  const 页签地址 = (tab: string) => `/overview?${换页签查询(底(), 读页签(tab)).toString()}`;
   /** g.tabswitch「改后」：鼠标停在页签上就预取那一页，点下去少等一截。同一个页签只预取一次 */
   const 预取过 = useRef(new Set<string>());
   const 预取 = (tab: string) => {
@@ -116,6 +121,7 @@ export default function DataShell({
   const 改 = (k: Record<string, string | undefined>, 换 = false) => {
     const s = 取待();
     const url = 地址({ ...(s && 看谁地址(s)), ...k });
+    发出.current = url.split("?")[1] ?? "";
     start(() => {
       if (k.tab) set显签(读页签(k.tab));
       if (s) set显选(s);
@@ -129,6 +135,7 @@ export default function DataShell({
     const 新 = 读页签(k);
     const s = 取待();
     const url = s ? `/overview?${换页签查询(地址(看谁地址(s)).split("?")[1] ?? "", 新).toString()}` : 页签地址(k);
+    发出.current = url.split("?")[1] ?? "";
     start(() => {
       if (s) set显选(s);
       set显签(新);

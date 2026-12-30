@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { RightOutlined } from "@ant-design/icons";
+import { RightOutlined } from "@/components/icons";
 import { 停链 } from "@/components/StopLink";
 
 /** 文字链接（带右箭头）：多选时只剩文字 */

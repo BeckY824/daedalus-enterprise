@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "ent-review-head-steady", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   // 换地址：记下来、改地址栏、按新地址重画一遍（真应用里是服务端带着新的「选」回来）
-  stub(/^next\/navigation$/, "const 去=(u)=>{(window.__地址||(window.__地址=[])).push(u);history.replaceState(null,'',u);window.__重画()};export const useRouter=()=>({push:去,refresh(){},replace:去,prefetch(u){(window.__预取||(window.__预取=[])).push(u)}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
+  stub(/^next\/navigation$/, "let 钟;const 到=(u)=>{history.replaceState(null,'',u);window.__重画()};const 去=(u)=>{(window.__地址||(window.__地址=[])).push(u);clearTimeout(钟);if(window.__慢)钟=setTimeout(()=>到(u),window.__慢);else 到(u)};export const useRouter=()=>({push:去,refresh(){},replace:去,prefetch(u){(window.__预取||(window.__预取=[])).push(u)}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -27,7 +27,7 @@ beforeAll(async () => {
     import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const 选项=[{value:'u2',label:'某某超长名字的华东区域销售管理'},{value:'u3',label:'Alexandria-Konstantinopoulou-华东华南两大区域渠道拓展专员'}];
     const 团队=[{value:'d1',label:'某某一组'},{value:'d2',label:'某某二组'}];
-    const 业务线=[{value:'trade',label:'外贸'},{value:'domestic',label:'内贸'}];
+    const 业务线=[{value:'intl',label:'外贸'},{value:'dom',label:'内贸'}];
     window.__画=(页签,当前='',多=0)=>{const root=createRoot(document.getElementById('root'));
       const 全=[{value:'u9',label:'某某'},...选项,...Array.from({length:多},(_,i)=>({value:'m'+i,label:'编造成员'+(i+1)}))];
       window.__重画=()=>{const q=new URLSearchParams(location.search);const 列=(k)=>(q.get(k)||'').split(',').filter(Boolean);
@@ -186,7 +186,7 @@ it("390 面板：每行不小于 44；最后一行和「清空」滚得到、点
   expect(框.y + 框.height).toBeLessThanOrEqual(700);
   await 抽.getByRole("option", { name: "外贸" }).click();
   await 抽.getByRole("option", { name: "某某一组" }).click();
-  await expect.poll(() => 地址参数(page)).toEqual({ ownerId: "m29", team: "d1", line: "trade" });
+  await expect.poll(() => 地址参数(page)).toEqual({ ownerId: "m29", team: "d1", line: "intl" });
   const 清 = 抽.getByRole("button", { name: /清\s*空/ });
   expect((await 清.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await 清.click();
@@ -207,12 +207,12 @@ it("桌面下拉：多选、勾了不收、框里的字、地址只换一次、�
   await 项("某某").click();
   await expect.poll(() => 框.innerText()).toBe("外贸、某某");
   await expect.poll(() => 换过(page)).toBe(1);
-  expect(await 地址参数(page)).toEqual({ ownerId: "u9", team: null, line: "trade" });
+  expect(await 地址参数(page)).toEqual({ ownerId: "u9", team: null, line: "intl" });
   expect(await 项("某某").isVisible()).toBe(true);
   expect(await 项("某某").getAttribute("aria-selected")).toBe("true");
   await 项("某某一组").click();
   await expect.poll(() => 框.innerText()).toBe("外贸等 3 项");
-  await expect.poll(() => 地址参数(page)).toEqual({ ownerId: "u9", team: "d1", line: "trade" });
+  await expect.poll(() => 地址参数(page)).toEqual({ ownerId: "u9", team: "d1", line: "intl" });
   await page.getByRole("button", { name: /清\s*空/ }).click();
   await expect.poll(() => 框.innerText()).toBe("全部成员");
   await expect.poll(() => 地址参数(page)).toEqual({ ownerId: null, team: null, line: null });
@@ -249,6 +249,37 @@ it("桌面下拉：搜索、上下键加回车勾选、Esc 收、点外面收、
   expect(await 搜.inputValue()).toBe("");
   await page.mouse.click(10, 600);
   await expect.poll(() => 搜.isVisible()).toBe(false);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+// 审一必改 1：新页要 2～3 秒才回来。替身改成延迟重画，后一次的地址要带着前一次的
+const 末址 = (page: Page) => page.evaluate(() => Object.fromEntries(new URLSearchParams(((window as unknown as { __地址?: string[] }).__地址 ?? []).at(-1)?.split("?")[1] ?? "")));
+const 放慢 = (page: Page) => page.evaluate(() => { (window as unknown as { __慢?: number }).__慢 = 60_000; });
+
+it("新页没回来就换页签：刚勾的还在", async () => {
+  const { page, errors } = await 打开("todo", 1280);
+  await 放慢(page);
+  await page.getByRole("combobox", { name: "看谁的" }).click();
+  await page.getByRole("option", { name: "外贸" }).click();
+  await expect.poll(() => 换过(page)).toBe(1);
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "沟通" }).click();
+  await expect.poll(() => 换过(page)).toBe(2);
+  expect(await 末址(page)).toMatchObject({ tab: "talk", line: "intl" });
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("新页没回来就勾人：刚换的页签还在", async () => {
+  const { page, errors } = await 打开("todo", 1280);
+  await 放慢(page);
+  await page.getByRole("tab", { name: "沟通" }).click();
+  await expect.poll(() => 换过(page)).toBe(1);
+  await page.getByRole("combobox", { name: "看谁的" }).click();
+  await page.getByRole("option", { name: "外贸" }).click();
+  await expect.poll(() => 换过(page)).toBe(2);
+  expect(await 末址(page)).toMatchObject({ tab: "talk", line: "intl" });
   expect(errors).toEqual([]);
   await page.close();
 });

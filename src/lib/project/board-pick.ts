@@ -30,9 +30,10 @@ export function 算看谁(org: 组织, { 全看, 可选 }: { 全看: boolean; �
   };
   const 队长们 = 可选.filter((id) => org.成员.has(id) && 下级(id).some((x) => 圈.has(x)));
   const 队里 = (长: string) => {
-    const 们 = new Set([长, ...下级(长)]);
-    // 停用的人留在他停用前上级的链里，同「全部」的算法
-    for (const [离职, 上] of org.离职上级 ?? []) if (们.has(上)) 们.add(离职);
+    const 在职: ReadonlySet<string> = new Set([长, ...下级(长)]);
+    const 们 = new Set(在职);
+    // 停用的人只认直接上级在职且在队里的（同「全部」的算法）；拿定好的在职名单判，结果不随读出先后变
+    for (const [离职, 上] of org.离职上级 ?? []) if (在职.has(上)) 们.add(离职);
     return [...们].filter(可见);
   };
   const 人 = 选.人.filter((id) => 圈.has(id));
