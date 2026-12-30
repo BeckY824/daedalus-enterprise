@@ -4,7 +4,8 @@ import { 页面没装 } from "@/lib/pack-keys";
 import { 记下停用清理 } from "@/lib/enterprise/rec-pending-words";
 import { cloneElement, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useSystemReducedMotion } from "@/lib/reduced-motion";
 import { 要跟Context, 要跟未到 } from "./FollowDue";
 import { 我Provider } from "@/lib/me-client";
 import Link from "next/link";
@@ -350,7 +351,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
   );
 
   // 选中项取最长匹配前缀，/customers/xxx 也算在客户管理下
-  const 少动 = useReducedMotion();
+  const 少动 = useSystemReducedMotion();
   // 公海是客户页带 pool=1（P7 之前），只看路径分不出来；企业版项目模式才读
   const 查询 = useSearchParams();
   const pool = 查询?.get("pool") ?? null;

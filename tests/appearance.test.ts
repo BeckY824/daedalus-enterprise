@@ -225,3 +225,10 @@ describe("轻量显示（T-1763：老电脑不画毛玻璃和动画）", () => {
     }
   });
 });
+
+it("JS 动画认老电脑：不直接用 motion 的 useReducedMotion（它只读系统设置），走 useSystemReducedMotion", () => {
+  const 源 = path.resolve(__dirname, "../src");
+  const 直用 = (fs.readdirSync(源, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !f.startsWith("generated"))
+    .filter((f) => /import \{[^}]*\buseReducedMotion\b[^}]*\} from "motion\/react"/.test(fs.readFileSync(path.join(源, f), "utf8")));
+  expect(直用).toEqual([]);
+});

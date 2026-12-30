@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useSystemReducedMotion } from "@/lib/reduced-motion";
 import { Input, Button, Alert } from "antd";
 import { login } from "./actions";
 import { 登录之后 } from "./after-login";
@@ -80,7 +81,7 @@ export default function LoginForm({
    * 动效只有一下：报错条撑开（不是砸下来）。登录失败原来还让整张表横向抖 3px，原型 st.login 去掉了——
    * 错写在对应那一格下面，看那一格就知道。系统开了「减弱动态效果」就全部按 0 处理。
    */
-  const 少动 = useReducedMotion();
+  const 少动 = useSystemReducedMotion();
   const 秒 = (t: number) => (少动 ? 0 : t);
   const 报错 = (msg: string) => {
     set格错(null);
