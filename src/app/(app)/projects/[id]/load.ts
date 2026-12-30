@@ -14,6 +14,7 @@ import { 项目业务线 } from "@/lib/enterprise/assign-line"; import { 回收�
 import { 项目按必填走, 按必填走, 豁免节点必填, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, 所属联系人缺联系方式, type 必填数据 } from "@/lib/project/required";
 import { 是导入项目 } from "@/lib/project/imported-db";
 import { 负责人候选 } from "@/lib/owners";
+import { 能发起跨线 } from "@/lib/enterprise/cross-line-transfer"; import { 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
 import { 对象的线, 只留同线 } from "@/lib/enterprise/owner-same-line-core";
 import { 有规矩 } from "@/lib/house-rules";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们, 审批人看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view";
@@ -346,7 +347,9 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 项目转让 / 换负责人下拉把暂停接收的人置灰写原因（T-0384）；现任负责人不灰；自己也灰（转给自己照样查暂停，project/db.ts，T-0384 审后改）
   // 系统管理员手工退回给这个项目「待手工退回」的异议人：手拨暂停的放开（服务端 1215A-06c 放行）；回收满、异议已结、非系统管理员照灰
   const 暂停话们 = org ? (手工退回放灰(await 暂停置灰话们除(p.ownerId), await 手工退回放行们(me.id, { projectIds: [p.id] }), [p.id]) ?? {}) : {};
-  const 候选同线 = org ? 候选.filter((u) => u.id === p.ownerId || 只留同线([u], org, 对象的线({ bizLine: p.bizLine, ownerId: p.ownerId, 在公海: !!p.pooledAt }, org)).length > 0) : 候选;
+  // T-1752：能发起跨线的人两条线都列（和客户转让同一批人），转时在框里确认业务线；服务端照旧再核
+  const 可跨线 = !!org && !p.pooledAt && !原负责人在市场手里(org, p.ownerId) && 能发起跨线(org, me.id, p.ownerId);
+  const 候选同线 = org && !可跨线 ? 候选.filter((u) => u.id === p.ownerId || 只留同线([u], org, 对象的线({ bizLine: p.bizLine, ownerId: p.ownerId, 在公海: !!p.pooledAt }, org)).length > 0) : 候选;
   const 类别名 = new Map(类别们.map((c) => [c.id, c.name]));
   // 10-26 验收 #13：线索转出来的项目记着是哪条线索来的。线索后来删了就只说「已删除」
   const 来源线索 = !p.sourceLeadId || !露资料 ? null
