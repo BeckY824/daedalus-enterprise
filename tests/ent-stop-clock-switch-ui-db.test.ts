@@ -155,12 +155,13 @@ describe("T-0868：说明说实话、开关全览查得到是谁拨的", () => {
     expect(await 设停表总开关(false)).toEqual({ ok: true });
     expect(await 上次()).toMatchObject({ 动作: "关掉" });
   });
-  it("只开按人停表、没开接收日历：说明写清只认「接收新线索」，请假 / 不接收的日子照样会分到；不再说「原样生效」", () => {
+  it("只开按人停表、没开接收日历：说明写清只认「接收新线索」，设了不接收的日子照样会分到；不再说「原样生效」", () => {
     const 停 = 开关of.stop_clock, 历 = 开关of.receive_calendar;
     expect(停.开后果).not.toContain("原样生效");
     for (const 话 of [停.what, 停.开后果, 历.off]) {
       expect(话).toContain("接收新线索");
-      expect(话).toMatch(/请假.*照样会分到线索/);
+      expect(话).toMatch(/照样会分到/);
+      expect(话).not.toContain("请假"); // 请假并进「接收新线索」开关，说明里不再提
     }
     // 关着按人停表时周末假日不分给他的，只打开这一个反而会分到：打开前要看得见
     expect(停.开后果).toContain("原来周末假日不分给他的，打开后也会分到");
