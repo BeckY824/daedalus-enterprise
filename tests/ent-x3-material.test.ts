@@ -75,3 +75,16 @@ it("跨北京零点：几号按北京算", async () => {
   expect(整段).toContain("本周 周一 11-13（已过）、周二 11-14（已过）、周三 11-15、");
   钉(整段);
 });
+it("两个不同的人、相隔一小时问：最前那段一字不差（同一权限）", async () => {
+  await 问("帮我看看最近的情况", 我);
+  const 甲 = 记.决策[0][0];
+  vi.setSystemTime(new Date(现在.getTime() + 3_600_000));
+  await 问("帮我看看最近的情况", 同);
+  const 乙 = 记.决策[0][0];
+  const 界 = 甲.indexOf("\n你是销售「");
+  expect(界).toBeGreaterThan(0);
+  expect(乙.slice(0, 界)).toBe(甲.slice(0, 界));
+  expect(乙).not.toBe(甲);
+  for (const 要在前面 of ["query_records 的客户字段", "取值表", "规则：", "问题前面可能附着"]) expect(甲.slice(0, 界)).toContain(要在前面);
+  for (const 不在前面 of [`名${我}`, "现在是 ", "日期对照（"]) expect(甲.slice(0, 界)).not.toContain(不在前面);
+});
