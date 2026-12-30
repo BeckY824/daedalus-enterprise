@@ -172,7 +172,7 @@ export default function DataShell({
       {!页签 && 选人 && 人下拉()}
     </div>
   );
-  /** 关 = 在 390「看谁」底部面板里：选了就收起面板 */
+  /** 关 = 在 390「看谁」底部面板里：点我的 / 团队就收起面板 */
   function 我的团队(关?: () => void) {
     const 我 = 选人?.我;
     if (!我) return null;
@@ -228,8 +228,8 @@ export default function DataShell({
       {页签 ? (
         <>
           {选人 && (
-            <Drawer open={看谁开} placement="bottom" height="auto" title="看谁" className="data-shell-who-sheet" focusable={{ trap: false }} onClose={() => set看谁开(false)}>
-              <div className="data-shell-who-sheet-body">{我的团队(() => set看谁开(false))}{人下拉()}</div>
+            <Drawer open={看谁开} placement="bottom" height="auto" title="看谁" className="data-shell-who-sheet" destroyOnHidden focusable={{ trap: false }} onClose={() => set看谁开(false)}>
+              <div className="data-shell-who-sheet-body">{我的团队(() => set看谁开(false))}<WhoPick 内联 们={选人} 选={现选} 改={(x) => 选了(x)} /></div>
             </Drawer>
           )}
           {/* K2-5：换筛选 / 换人——旧内容留在原地变淡（opacity 过渡用 --t），数据到了再替换，不出骨架、不闪白。

@@ -116,7 +116,10 @@
 :root:root .data-shell-who-inline { display: flex; align-items: center; gap: var(--s2); margin: 0; }
 :root:root .data-shell-who-btn { display: none; }
 :root:root .data-shell-who-sheet-body { display: flex; flex-direction: column; gap: var(--s3); }
-:root:root .data-shell-who-sheet-body .data-shell-who { width: 100%; }
+/* T-1765：抽屉里直接铺三组勾选。借 .fp-pop 的行样式，去掉浮层的底和影；高了整张抽屉滚，每行够点 */
+:root:root .data-shell-who-sheet .ant-drawer-body { max-height: 75vh; padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom, 0px)); }
+:root:root:root .data-shell-who-sheet .who-panel { background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }
+:root:root:root .data-shell-who-sheet .who-panel :is(.fp-opt, .ant-input-affix-wrapper, .ant-btn) { min-height: var(--hit-touch); }
 @media (max-width: 767px) {
   :root:root .data-shell-who-inline { display: none; }
   :root:root .data-shell-who-btn { display: inline-flex; max-width: 30vw; min-height: var(--hit-touch); }
