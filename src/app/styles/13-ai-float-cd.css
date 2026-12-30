@@ -354,7 +354,7 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 .att-ring svg { width: 18px; height: 18px; transform: rotate(-90deg); }
 .att-ring circle { fill: none; stroke-width: 2.5; }
 .att-ring-bg { stroke: var(--line); }
-.att-ring-fg { stroke: var(--brand); stroke-dasharray: 50.3; stroke-dashoffset: 37; stroke-linecap: round; transform-origin: 10px 10px; animation: att-ring-spin 960ms linear infinite; transition: stroke-dashoffset var(--t-morph) var(--ease), stroke var(--t) var(--ease); }
+.att-ring-fg { stroke: var(--brand); stroke-dasharray: 50.3; stroke-dashoffset: 37; stroke-linecap: round; transform-origin: 10px 10px; animation: att-ring-spin 1s linear infinite; transition: stroke-dashoffset var(--t-morph) var(--ease), stroke var(--t) var(--ease); }
 .att-ring-ok { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs-min); color: var(--success-text); opacity: 0; transform: scale(var(--pop-scale)); transition: opacity var(--t) var(--ease), transform var(--t) var(--ease-spring); }
 .att-up-row[data-state="成"] .att-ring-fg { animation: none; stroke-dashoffset: 0; stroke: var(--success); }
 .att-up-row[data-state="成"] .att-ring-ok { opacity: 1; transform: none; }

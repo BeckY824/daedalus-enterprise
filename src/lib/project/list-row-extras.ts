@@ -1,4 +1,5 @@
 /** 项目列表行上 T-1760 加的几样：联系电话、批量退回 / 转让的可做标记（从 list.ts 拆出，只在服务端用） */
+import { 分段查 } from "@/lib/sql-chunk";
 import { defaultClient } from "@/lib/prisma";
 import { 号码脱敏器按客户, 公海脱敏 } from "@/lib/enterprise/phone-mask";
 import { 客户电话, 主联系人号码选 } from "@/lib/enterprise/primary-contact-phone";
@@ -14,12 +15,13 @@ export async function 项目行电话(rows: readonly 带号的行[], meId: strin
   const ids = [...new Set(rows.map((r) => r.customerId))];
   const [按, 客户们] = await Promise.all([
     号码脱敏器按客户(ids, meId),
-    defaultClient.customer.findMany({ where: { id: { in: ids } }, select: { id: true, phone: true, contacts: 主联系人号码选 } }),
+    分段查(ids, (段) => defaultClient.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, phone: true, contacts: 主联系人号码选 } })),
   ]);
-  const 号们 = new Map(客户们.map((c) => [c.id, 客户电话(c)]));
+  const 客户表 = new Map(客户们.map((c) => [c.id, c]));
   return (p: 带号的行): string | null => {
     if (!可见.has(p.customerId) || 别线.has(p.customerId)) return null;
-    return 公海脱敏(按(p.customerId), !!(p.pooledAt || p.customer.pool))(号们.get(p.customerId) ?? "") || null;
+    const c = 客户表.get(p.customerId);
+    return c ? 公海脱敏(按(c.id), !!(p.pooledAt || p.customer.pool))(客户电话(c) ?? "") || null : null;
   };
 }
 

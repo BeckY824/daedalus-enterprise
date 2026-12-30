@@ -92,7 +92,7 @@ afterEach(() => {
 
 describe("批量退回公海", () => {
   // 固定时钟只罩这一组（额度按「今天」数）；放到全文件会让批量转让一组转不动
-  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(Date.UTC(2099, 0, 6, 4)); });
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); const 今 = new Date(); vi.setSystemTime(Date.UTC(今.getUTCFullYear(), 今.getUTCMonth() + 1, 6, 4)); });
   afterEach(() => { vi.useRealTimers(); });
   const 在公海 = async (ids: string[]) => (await raw.project.findMany({ where: { id: { in: ids }, pooledAt: { not: null } }, select: { id: true } })).map((p) => p.id).sort();
   it("只退勾的：同一位客户的别的项目、客户本身不动", async () => {

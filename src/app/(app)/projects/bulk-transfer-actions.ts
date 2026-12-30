@@ -1,6 +1,7 @@
 "use server";
 
 /** 项目列表勾选批量转让（T-1760）：只转勾的项目，一个个走单个的 编辑项目（改负责人），权限、跨线、接手人上限、待办、留痕、通知都在那边；点确认就生效 */
+import { 分段查 } from "@/lib/sql-chunk";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
@@ -25,7 +26,7 @@ export async function 批量转让项目(ids: string[], 接手人: string, 看�
   if (们.length > 一次最多) return { ok: false, error: `一次最多转让 ${一次最多} 个，请分批操作（这次选了 ${们.length} 个）` };
   if (们.length > 1 && !(await 批量转让写时能用(prisma))) return { ok: false, error: 没开通话 }; // 付费（T-0813）；一个的和单个一样，不看
   return 在一轮里(async () => {
-    const 现 = new Map((await prisma.project.findMany({ where: { id: { in: 们 } }, select: { id: true, ownerId: true, result: true, pooledAt: true } })).map((p) => [p.id, p]));
+    const 现 = new Map((await 分段查(们, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, result: true, pooledAt: true } }))).map((p) => [p.id, p]));
     let 转了 = 0;
     const 没成 = new Map<string, number>();
     const 记 = (话: string) => 没成.set(话, (没成.get(话) ?? 0) + 1);

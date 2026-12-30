@@ -77,7 +77,7 @@ export default function ShipList({ 行们, 备, 运, 备货项 = [] }: { 行们:
           <单行 x={x} />
           {看 && <div className="slist-line">备货状态 {备货项.find((o) => o.value === x.备货)?.label ?? x.备货 ?? "—"}</div>}
           {!看 && <div className="slist-acts">
-            <Select aria-label="备货状态" style={{ minWidth: 120 }} placeholder="备货状态" disabled={!!忙} value={x.备货 ?? undefined} options={备货项} onChange={(v: string) => void 办事(x.id, () => 改备货状态动作(x.id, v))} />
+            <Select aria-label="备货状态" className="slist-prep" placeholder="备货状态" disabled={!!忙} value={x.备货 ?? undefined} options={备货项} onChange={(v: string) => void 办事(x.id, () => 改备货状态动作(x.id, v))} />
             <Button type="primary" loading={忙 === x.id} disabled={!!忙} onClick={() => void 备好(x)}>货已备好</Button>
           </div>}
           {说(x.id)}
