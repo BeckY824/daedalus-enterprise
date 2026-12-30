@@ -78,7 +78,7 @@ it("原话在别的沟通上：钮和登记框写项目名，说明来自别处"
   expect(文).not.toContain("这条沟通\n");
 }), 30_000);
 
-it("多个可记的项目：先选记到哪个", () => 开({ __答: 成([一条({ 可记: [{ 项目id: "p1", 项目名: "项目甲", 沟通id: "f1" }, { 项目id: "p2", 项目名: "项目乙", 沟通id: "f2" }] })]) }, async (page) => {
+it("多个可记的项目：先选记到哪个", () => 开({ __答: 成([一条({ 可记: [{ 项目id: "p1", 项目名: "项目甲", 沟通id: "f1", 沟通: { id: "f1", occurredAt: "2000-01-02T00:00:00.000Z", content: "聊了交付周期" } }, { 项目id: "p2", 项目名: "项目乙", 沟通id: "f2", 沟通: { id: "f2", occurredAt: "2000-01-02T00:00:00.000Z", content: "聊了交付周期" } }] })]) }, async (page) => {
   await 找(page);
   await 记钮(page).click();
   expect(await page.getByRole("dialog").count()).toBe(0);

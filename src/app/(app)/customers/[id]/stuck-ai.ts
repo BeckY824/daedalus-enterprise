@@ -13,7 +13,7 @@ import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/l
 import { 全称或显名 } from "@/lib/enterprise/customer-title";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
-import { 看全部 } from "@/lib/enterprise/visibility";
+import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { chatJSON } from "@/lib/llm";
 import { prisma } from "@/lib/prisma";

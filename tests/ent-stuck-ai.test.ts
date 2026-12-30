@@ -121,12 +121,12 @@ describe("找卡点", () => {
     expect(排(0).map((x) => x.别处)).toEqual(期.map((x) => x.项目id !== 项目甲));
   });
 
-  it("名下没有能写的项目：可记为空", async () => {
+  it("看得到项目、但不归 TA 跟：可记为空，说不归我，不叫人建项目", async () => {
     mocks.回 = { stuck: [条("想再看看别家方案")] };
     const 们 = await 成(市管);
     expect(们).toHaveLength(1);
     expect(们[0].可记).toEqual([]);
-    expect(们[0].不能记).toBe("无可记");
+    expect(们[0].不能记).toBe("不归我");
     expect(市管沟通).toBeTruthy();
   });
 
