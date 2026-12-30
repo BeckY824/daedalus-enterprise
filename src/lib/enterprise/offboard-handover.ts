@@ -654,7 +654,7 @@ export async function 发起平均交给(me: 谁, fromId: string, 接手们: rea
   const 离职线 = await 离职人线of(fromId);
   let 旧: 了结掉的[] = [];
   const 结 = await 看全部(() => 查完再写(async (tx) => {
-    const 行们: 待确认行[] = await tx.entHandover.findMany({ where: { kind: "离职", fromUserId: fromId, status: 待确认 }, select: { id: true, way: true, toUserId: true, customerIds: true, projectIds: true } });
+    const 行们: 待确认行[] = await tx.entHandover.findMany({ where: { kind: "离职", fromUserId: fromId, status: 待确认 }, select: { id: true, way: true, toUserId: true, customerIds: true, projectIds: true, counts: true } });
     const 整包 = 行们.find((h) => 离职范围of(h.way) === "全部" && !是分线行(h.way));
     if (整包) return { ok: false as const, error: "TA 名下的已经全部交给别人、在等确认：先撤回这笔，或等对方确认" };
     const 盖 = 行们.map((h) => 离职盖住的客户(h)).filter((x): x is Set<string> => !!x);
