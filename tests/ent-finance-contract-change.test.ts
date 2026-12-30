@@ -74,6 +74,16 @@ describe("改合同", () => {
     expect(await 现额()).toEqual([120]);
     expect(await prisma.attachment.count({ where: { contractChangeId: r.id, userId: 销售.id } })).toBe(1);
   });
+  it("有变更在走：合同变更卡那份合同带 在走，撤回后没有；作废、改金额受限，补充协议照常能发起（T-1777）", async () => {
+    const 卡上 = async () => (await 以(销售, async () => 读合同变更卡({ me: 销售, org: await 读组织(), p: { id: 项目id } } as never)))?.合同们.find((c) => c.id === 合同id);
+    const r = 成(await 改(销售, 120));
+    expect((await 卡上())?.在走).toBe(true);
+    expect(await 改(销售, 130)).toEqual({ ok: false, error: 已有在走话 });
+    expect(await 以(销售, () => 发起变更(销售, 项目id, { kind: "作废", contractId: 合同id, reason: "客户取消" }))).toEqual({ ok: false, error: 已有在走话 });
+    成(await 以(销售, () => 发起变更(销售, 项目id, { kind: "补充协议", amount: 20, currency: "CNY", reason: "客户加量" })));
+    成(await 以(销售, () => 撤回变更(销售, r.id, "待审")));
+    expect((await 卡上())?.在走).toBeUndefined();
+  });
   it("签回金额和审过的不同：转待重审，再同意、再传才生效", async () => {
     const r = 成(await 改(销售, 120));
     成(await 以(财务, () => 审变更(财务, r.id, { 同意: true, 看到的: "待审" })));
