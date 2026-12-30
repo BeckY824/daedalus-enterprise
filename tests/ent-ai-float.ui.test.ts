@@ -259,6 +259,8 @@ describe("AI 浮窗（P-界面-39）", () => {
       expect(await 面()).toEqual({ 底: 玻璃, 糊: "blur(22px) saturate(1.4)" });
       const cdp = await page.context().newCDPSession(page);
       await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+      // 实底只认 <html> 的 solid-bg（T-1763）：应用里由首屏脚本和 ModeFollow 挂，这张裸页面自己挂
+      await page.evaluate(() => document.documentElement.classList.add("solid-bg"));
       expect(await 面()).toEqual({ 底: "rgb(255, 255, 255)", 糊: "none" });
       expect(errors).toEqual([]);
     } finally { await page.context().close(); }

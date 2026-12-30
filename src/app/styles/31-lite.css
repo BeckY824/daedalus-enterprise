@@ -1,0 +1,11 @@
+/* T-1763 老电脑轻量显示：<html> 挂 lite-fx（lib/appearance.ts）。实底的变量在 01-tokens.css（solid-bg，和「减少透明度」同一份），这里只关毛玻璃和动画。
+   时长压到 1ms 而不是 animation: none：结束事件照发、结束态照到，antd 的弹层不会卡在离场中。转圈照转。过渡的延时不动（悬停意图靠它） */
+html:where(.lite-fx) *, html:where(.lite-fx) *::before, html:where(.lite-fx) *::after {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  transition-duration: 1ms !important; scroll-behavior: auto !important;
+}
+html:where(.lite-fx) *:not(.anticon-spin, .anticon-spin svg, [class*="ant-spin"]), html:where(.lite-fx) *:not(.anticon-spin)::before, html:where(.lite-fx) *::after {
+  animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+}
+/* 这个对勾是「放完就淡掉」的动画，压成 1ms 会一闪都看不见：和减弱动态一样让它停着 */
+html:where(.lite-fx) .pd-inline-ok { animation: none !important; }

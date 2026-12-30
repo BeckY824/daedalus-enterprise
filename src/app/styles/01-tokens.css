@@ -297,23 +297,21 @@
 
 /* ---------- 玻璃（默认外观）----------
    :root 里外层面的底就是玻璃值（深色在 dark.css 给同名变量）；--panel 不动（输入框、表格照旧实底）。
-   系统开了「减少透明度」退回实底。模糊只加在中栏（左栏透明，加了模糊会和旁边差一截颜色），卡片、表格行不加 */
+   系统开了「减少透明度」或老电脑轻量显示（<html> 挂 solid-bg，lib/appearance.ts）退回实底。模糊只加在中栏（左栏透明，加了模糊会和旁边差一截颜色），卡片、表格行不加 */
 /* 电脑宽中栏（对话列表、客户名单）透出渐变；手机抽屉不动。排在「减少透明度」前面，让实底盖过它 */
 @media (min-width: 768px) {
   :root { --shell-pane-bg: var(--shell-card-bg); } /* 分栏页各栏的底同一种材质（12-26 用户：三栏也是一个道理） */
 }
 /* 中栏里的悬停跟着透；减少透明度、深色用原来的 --row-hover */
 @media (prefers-reduced-transparency: no-preference) {
-  html:root:not([data-mode="dark"]) .pane { --row-hover: rgb(15 23 42 / 5%); }
+  html:root:where(:not(.solid-bg)):not([data-mode="dark"]) .pane { --row-hover: rgb(15 23 42 / 5%); }
 }
-@media (prefers-reduced-transparency: reduce) {
-  html:root:not([data-mode="dark"]) {
-    --shell-pane-on-bg: var(--brand-bg);
-    --shell-gap-bg: rgb(243 244 248); --shell-pane-bg: var(--panel); --shell-card-bg: var(--panel); --card-sub: rgb(247 248 251); --shell-blur: none; --batch-bg: var(--panel); --pop-bg: var(--panel);
-  }
-  html:root[data-mode="dark"] {
-    --shell-gap-bg: var(--workbench); --shell-pane-bg: var(--panel); --shell-card-bg: var(--panel); --card-sub: var(--row-hover); --shell-blur: none; --batch-bg: var(--panel); --pop-bg: var(--row-hover);
-  }
+html:root:where(.solid-bg):not([data-mode="dark"]) {
+  --shell-pane-on-bg: var(--brand-bg);
+  --shell-gap-bg: rgb(243 244 248); --shell-pane-bg: var(--panel); --shell-card-bg: var(--panel); --card-sub: rgb(247 248 251); --shell-blur: none; --batch-bg: var(--panel); --pop-bg: var(--panel);
+}
+html:root:where(.solid-bg)[data-mode="dark"] {
+  --shell-gap-bg: var(--workbench); --shell-pane-bg: var(--panel); --shell-card-bg: var(--panel); --card-sub: var(--row-hover); --shell-blur: none; --batch-bg: var(--panel); --pop-bg: var(--row-hover);
 }
 /* 整页铺渐变：各页的壳原来是白底或透明，统一让它露出渐变 */
 html:root:root .shell { background: var(--shell-gap-bg); }

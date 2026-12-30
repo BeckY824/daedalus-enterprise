@@ -56,9 +56,7 @@
   html:root:root :is(.ant-message-notice-content, .ant-notification-notice, .undo-bar) { background: var(--pop-bg); }
 }
 /* 减少透明度时抽屉里那层也要有实底：antd 6 的 .ant-drawer-section 自己吃浅色底，深色下会成白板 + 浅字 */
-@media (prefers-reduced-transparency: reduce) {
-  :root:root[data-mode="dark"] .ant-drawer .ant-drawer-section { background: var(--panel); }
-}
+:root:root:where(.solid-bg)[data-mode="dark"] .ant-drawer .ant-drawer-section { background: var(--panel); }
 /* 渠道页 KPI 格：多币种长数字不撑破格子 */
 .ch-kpi-cell { min-width: 0; overflow: hidden; }
 /* 新建 / 编辑渠道弹窗：输入框、下拉 10px（--r-card），双列紧凑，1440×900 不出内部滚动条 */
