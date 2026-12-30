@@ -553,12 +553,12 @@ describe("选人框按原负责人的业务线；暂停的人不管规则开没�
     expect(await 补建待补建(c.键, 乙.id)).toMatchObject({ ok: true });
   });
 
-  it("接收日历（按人停表开着）今天请假 / 点灭的：不列、提交也拒，规则关着也一样", async () => {
+  it("接收日历（按人停表开着）今天关了接收 / 点灭的：不列、提交也拒，规则关着也一样", async () => {
     await 设(规则.线索分配.key, false);
     await 设(自动分配不参与key, { [甲.id]: "暂停" });
     const m = await import("@/lib/enterprise/stop-clock-settings");
     vi.spyOn(m, "停表开着").mockResolvedValue(true);
-    vi.spyOn(m, "停表不接收原因").mockImplementation(async (id: string) => (id === 丙.id ? "请假中" : id === 别的管.id ? "这天设了不接收" : null));
+    vi.spyOn(m, "停表不接收原因").mockImplementation(async (id: string) => (id === 丙.id ? "关了" : id === 别的管.id ? "这天设了不接收" : null));
     const c = await 留一条();
     当(上级);
     const 候 = await 候选of(c.键);
@@ -586,7 +586,7 @@ describe("负责人接不了：活跃 / 沉睡 × 暂停 / 停用 / 到上限 ×
       await 设(自动分配不参与key, { [总管.id]: "禁止" });
       const m = await import("@/lib/enterprise/stop-clock-settings");
       vi.spyOn(m, "停表开着").mockResolvedValue(true);
-      vi.spyOn(m, "停表不接收原因").mockImplementation(async (id: string) => (id === 甲.id ? "请假中" : null));
+      vi.spyOn(m, "停表不接收原因").mockImplementation(async (id: string) => (id === 甲.id ? "关了" : null));
     }],
     ["停用", () => prisma.user.update({ where: { id: 甲.id }, data: { active: false } })],
     ["到上限", async () => {

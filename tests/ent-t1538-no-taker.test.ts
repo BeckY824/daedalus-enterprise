@@ -18,7 +18,6 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 超时转扫一遍, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 忘掉没人接, 没人接留痕动作 } from "@/lib/enterprise/reply-overdue-stuck";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 补内贸线 } from "./helpers/seed-line";
 
 const 起点 = 1_700_013_600_000; // 北京时间周三 10:00
@@ -134,17 +133,6 @@ describe("超时没人能接（T-1538）", () => {
     await 新线索(甲); await 都不接(乙, 旁, 只读);
     await 过(30); await 过(30); await 过(30); await 过(30);
     expect((await 没人接的()).map((n) => n.收).sort()).toEqual(["管", "老板"].sort());
-  });
-
-  it("直属上级今天请假：往上找，不发给 TA", async () => {
-    await 归(甲, 主);
-    const 日 = 北京日(new Date(起点));
-    await prisma.entReceiveLeave.create({ data: { userId: 主.id, startDay: 日, endDay: 日 } });
-    await 新线索(甲); await 都不接(乙, 旁);
-    await 过(30); await 过(30); await 过(30); await 过(30);
-    const 收 = (await 没人接的()).map((n) => n.收);
-    expect(收.length).toBeGreaterThan(0);
-    expect(收).not.toContain("主");
   });
 
   it("这一遍没写进去：不留痕，下一遍补上，只有一条", async () => {

@@ -10,8 +10,8 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";
-import { 设停表开关, 加请假 } from "@/lib/enterprise/stop-clock-settings";
-import { 北京日, 设公司自定日, 设免打扰 } from "@/lib/enterprise/cn-workday";
+import { 设停表开关, 存停表设置 } from "@/lib/enterprise/stop-clock-settings";
+import { 设公司自定日, 设免打扰 } from "@/lib/enterprise/cn-workday";
 
 const 天 = 86_400_000;
 /** 北京时间周一 00:00（纪元第 0 天是周四，+4 天是周一） */
@@ -186,8 +186,9 @@ describe("看的人不同、项目合并、按人停表", () => {
       await 设停表开关(true, 时(-7, 0));
     };
 
-    it("请假两天、回来当天按时回的算按时；停表关着时照旧算没回；假没完时限未到", async () => {
-      await 加请假(王.id, 北京日(时(0, 12)), 北京日(时(1, 12)), 时(-7, 1));
+    it("关接收两天、打开当天按时回的算按时；停表关着时照旧算没回；还没打开时限未到", async () => {
+      await 存停表设置(王.id, { 接收: false }, 时(0, 9));
+      await 存停表设置(王.id, { 接收: true }, 时(2, 9));
       const p = await 分({ at: 时(0, 10) });
       await 记(p.id, 时(2, 9, 20));
       expect((await 王的()).首通).toEqual({ 分子: 0, 分母: 1 });
