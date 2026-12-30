@@ -1,7 +1,7 @@
 /** 确认交接那一刻的跨线两道（旧单确认线、1212A-70）：判到了通知发起人，回给接手人的拒话；null = 放行。只给企业版用 */
 import { prisma } from "@/lib/prisma";
 import { 旧单跨线, 旧单要确认话 } from "./cross-line-transfer";
-import { 交接跨线问题 } from "./owner-same-line";
+import { 交接跨线挡 } from "./handover-line-confirm";
 import { 换成本人话 } from "./owner-same-line-core";
 import { 读ids, 是分线行 } from "./handover-db";
 import { 点名打过码 } from "./name-mask";
@@ -25,7 +25,7 @@ export async function 确认时跨线拒(
   if (!已确认线.length) {
     // 只判此刻还归交出人的（交接期间已换人 / 进公海的照旧跳过，不拦确认，1212A-70i）；离职「全部」的项目不判，别线在推的留在原负责人名下
     const 点: { 字?: string; 编号?: string } = {};
-    const 原跨线 = await 交接跨线问题(me.id, { 客户: 读ids(h.customerIds), 项目: 是分线行(h.way) ? [] : 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId }, undefined, undefined, 点);
+    const 原跨线 = await 交接跨线挡(me.id, h.fromUserId, { 客户: 读ids(h.customerIds), 项目: 是分线行(h.way) ? [] : 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId }, undefined, undefined, 点);
     const 跨线 = 原跨线 === null ? null : 换成本人话(原跨线, true);
     if (跨线) {
       await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的${h.kind === "离职" ? "离职交接" : "移交"}（跨业务线）：${跨线}。请改接手人或撤回`, link: "/customers", key: `handover:${h.id}:跨线:${me.id}` }).catch((e) => console.warn("[通知] 跨线拒收没发出：", e));

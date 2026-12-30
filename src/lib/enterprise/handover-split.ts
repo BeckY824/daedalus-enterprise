@@ -4,6 +4,7 @@
  * 客户按 交接的线 分；项目、待办、计划跟客户走；判不出线的客户、线索、渠道、主渠道归「其余」那一笔。
  * 别人客户上的项目判得出线的归那条线，待办、计划跟项目；判不出的才归「其余」。
  */
+import { 两边都做 } from "./owner-same-line-core";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { getBusiness } from "@/lib/business";
@@ -146,7 +147,7 @@ export async function 发起分线交给(me: 谁, fromId: string, 参: { 内贸:
 
     // 先每一笔都核完再建：中途返回 { ok: false } 不会回滚已建的行
     for (const b of 建) {
-      const 人线 = org.成员.get(b.接手人)?.line;
+      const 人线 = 两边都做(org, b.接手人) ? b.线 : org.成员.get(b.接手人)?.line;
       if (!人线) return { ok: false, error: 没设线话(名.get(b.接手人) ?? "") };
       if (人线 !== b.线) return { ok: false, error: `「${名.get(b.接手人) ?? ""}」是${人线}线的，不能接${b.线}这一笔` };
       const 冷 = (await 客户冷却问题(b.客户, b.接手人, me.id, 现在, true, tx, 设置))
@@ -188,7 +189,7 @@ export async function 分线分拣(
   const 本行 = await tx.entHandover.findUnique({ where: { id: h.id }, select: { counts: true, projectIds: true } });
   const { 线, 其余 } = 分线记(本行?.counts);
   const 其余给: 线 = 其余 ? 线 : 线 === "内贸" ? "外贸" : "内贸";
-  const 人线 = org.成员.get(to)?.line;
+  const 人线 = 两边都做(org, to) ? 线 : org.成员.get(to)?.line;
   if (!人线) return { 不符: `${没设线话((await tx.user.findUnique({ where: { id: to }, select: { name: true } }))?.name ?? "接手人")}，或请发起人撤回后换人` };
   if (人线 !== 线) return { 不符: `接手人现在是${人线}线的，不能接${线}这一笔；请发起人撤回后换人` };
 
