@@ -15,8 +15,8 @@ const TodoList = 可重试(() => dynamic(() => import("./TodoList").catch(() => 
 
 const 无订阅 = () => () => {};
 
-/** 抽屉里两组的内容和件数（不含本人待办）；另 = 两组下面不计数的那几行 */
-export type 抽屉内容 = { 定?: ReactNode; 办?: ReactNode; 另?: ReactNode; 定数: number; 办数: number };
+/** 抽屉里两组的内容和件数（不含本人待办）；另 = 两组下面不计数的那几行；没读出 = 这次取数出错的几种 */
+export type 抽屉内容 = { 定?: ReactNode; 办?: ReactNode; 另?: ReactNode; 定数: number; 办数: number; 没读出?: string[] };
 export type 本人数 = { 总数: number; 逾期: number; 今天: number };
 
 export default function TodoChip({ 抽屉, 待办数 = 0, 到期, 相关客户, 句 }: { /** 首页欢迎态那一句（TodaySentence）：给了就拿它当打开抽屉的钮 */ 句?: (本人: 本人数) => ReactNode; 抽屉?: 抽屉内容; 待办数?: number; 到期?: { 逾期: number; 今天: number }; 相关客户?: () => string[] }) {
