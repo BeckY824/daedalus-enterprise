@@ -20,9 +20,8 @@ import { prisma, defaultClient } from "../prisma";
 import { 分片, 分段查 } from "../sql-chunk";
 import { 不能当负责人 } from "../owners";
 import { 项目分出后只能销售 } from "./../enterprise/owner-sales-only";
-import { 项目跨线问题, 改成别线问题 } from "./../enterprise/owner-same-line";
-import { 换成本人话 } from "./../enterprise/owner-same-line-core";
-import { 写确认线, 线已变, 线已变话 } from "./../enterprise/cross-line-confirm";
+import { 改成别线问题 } from "./../enterprise/owner-same-line";
+import { 写确认线, 线已变 } from "./../enterprise/cross-line-confirm";
 import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
 import { 项目冷却问题, 项目冷却问题们 } from "@/lib/enterprise/return-cooldown-db";
 import { type 看到值 } from "./edit-seen"; import { 分出看到的, 换回公海打码, 撞车不写 } from "./edit-seen-write";
@@ -892,21 +891,11 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (变了.includes("ownerId") && !能转) return { ok: false as const, error: "只有负责人本人、直属上级、条线总管理或系统管理员能转让这个项目" };
     if (变了.some((k) => k !== "ownerId" && !(录入人改回复 && (回复键们 as readonly string[]).includes(k))) && !能改) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 只看换话(org, me.id, "只能转让负责人，项目内容只有负责人能改") };
     let 确认线: import("./../enterprise/cross-line-confirm").线确认[] = [];
-    // 1212A-70（1213A-small9 挪到权限判断之后：没权限的人先看到权限话，不靠试别线编号探出跨线提示）：换负责人的跨线判断（同一次又改了业务线的，按提交后的新线判，不按库里旧线）
-    // T-1752：不在公海、原负责人不是市场成员的走确认：要改线的只有能发起跨线的人带确认能转，接手人本就做得了这条线的直接放行（按库里的标签算，同一次改业务线绕不过）；其余照旧守卫
+    // 换负责人的跨线判断：排在权限判断之后（没权限的人先看到权限话）
     if (好.ownerId !== p.ownerId) {
-      const 核 = org && !p.pooledAt
-        ? await (await import("@/lib/enterprise/cross-line-transfer")).转项目跨线(tx, org, me.id, 好.ownerId, p, 确认, 改线 ? 线 : undefined)
-        : null;
-      if (核?.拒 !== undefined) return { ok: false as const, error: 核.拒 };
-      if (核) {
-        确认线 = 核.线;
-        // 同一次又把业务线改成别的：和确认的线对不上，不猜用哪个
-        if (改线 && 线 !== p.bizLine && 确认线.some((c) => c.新线 !== 线)) return { ok: false as const, error: 线已变话 };
-      } else {
-        const 跨线 = await 项目跨线问题(好.ownerId, [p.id], tx, org, 改线 ? 线 : undefined);
-        if (跨线) return { ok: false as const, error: 换成本人话(跨线, 好.ownerId === me.id) };
-      }
+      const 核 = await (await import("@/lib/enterprise/cross-line-transfer")).改项目换人跨线(tx, org, me.id, 好.ownerId, p, 确认, 改线 ? 线 : undefined);
+      if (核.拒 !== undefined) return { ok: false as const, error: 核.拒 };
+      确认线 = 核.线;
     }
     // 企业版字段权限：动了「只能看」的金额（含合同金额、定金金额、成交需求）/ 负责人 / 预计成交日期 / 痛点标注 / 合同状态就拒（名称、备注、联系人不在表里，照旧能改）
     const 挡 = 改不了的话(级别, 变了.flatMap((k) => (项目列字段[k] ? [项目列字段[k]] : [])));

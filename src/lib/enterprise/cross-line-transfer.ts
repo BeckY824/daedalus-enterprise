@@ -7,8 +7,8 @@ import { 公海前负责人们 } from "@/lib/owner-log-db";
 import { 算市场转客户, 原负责人在市场手里 } from "./market-transfer";
 import { 是系统管理员of, 直属上级of, type 组织 } from "./org-core";
 import { 条线范围of } from "./line-viewer";
-import { 算跨线, 对确认, 写确认线, 线已变, type 线确认, type 跨线位 } from "./cross-line-confirm";
-import { 客户跨线问题 } from "./owner-same-line";
+import { 算跨线, 对确认, 写确认线, 线已变, 线已变话, type 线确认, type 跨线位 } from "./cross-line-confirm";
+import { 客户跨线问题, 项目跨线问题 } from "./owner-same-line";
 import { 换成本人话 } from "./owner-same-line-core";
 
 export const 请上级转话 = "跨业务线请直属上级来转";
@@ -161,6 +161,25 @@ export async function 转项目跨线(
   const 拒 = 对确认(位们, 确认 as 线确认[] | undefined);
   if (拒) return { 拒 };
   return { 线: 需 ? (确认 as 线确认[]) : [] };
+}
+
+/**
+ * 编辑项目换负责人的跨线判断（同一次又改了业务线的，新线 = 改成的线，按提交后的新线判，不按库里旧线）。
+ * 不在公海、原负责人不是市场成员的走确认：要改线的只有能发起跨线的人带确认能转，接手人本就做得了这条线的直接放行
+ * （按库里的标签算，同一次改业务线绕不过）；其余照旧守卫
+ */
+export async function 改项目换人跨线(
+  db: Prisma.TransactionClient, org: 组织 | null, 我: string, 接手人: string, 项目: { id: string; ownerId: string; pooledAt: Date | null; bizLine: string | null }, 确认: unknown, 新线?: string | null,
+): Promise<{ 拒: string } | { 拒?: undefined; 线: 线确认[] }> {
+  const 核 = org && !项目.pooledAt ? await 转项目跨线(db, org, 我, 接手人, 项目, 确认, 新线) : null;
+  if (核?.拒 !== undefined) return { 拒: 核.拒 };
+  if (核) {
+    // 同一次又把业务线改成别的：和确认的线对不上，不猜用哪个
+    if (新线 !== undefined && 新线 !== 项目.bizLine && 核.线.some((c) => c.新线 !== 新线)) return { 拒: 线已变话 };
+    return 核;
+  }
+  const 跨线 = await 项目跨线问题(接手人, [项目.id], db, org, 新线);
+  return 跨线 ? { 拒: 换成本人话(跨线, 接手人 === 我) } : { 线: [] };
 }
 
 /** 转走项目预览带「已确认换线」时的入口：随转是客户端给的，只认名单；客户只取看得到、这次真换人的 */

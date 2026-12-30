@@ -188,7 +188,7 @@ describe("1213A-small9：改项目 的顺序与事务内再核", () => {
     const 源 = fs.readFileSync(path.join(__dirname, "../src/lib/project/db.ts"), "utf8");
     expect(源).toContain("现负责人 !== patch.ownerId && 能转让项目(me, 预读!, org)");
     const 权限 = 源.indexOf("只能转让负责人，项目内容只有负责人能改");
-    const 跨线 = 源.indexOf("const 跨线 = await 项目跨线问题(好.ownerId, [p.id], tx, org");
+    const 跨线 = 源.indexOf(".改项目换人跨线(tx, org, me.id, 好.ownerId, p,");
     expect(权限).toBeGreaterThan(0);
     expect(跨线).toBeGreaterThan(权限);
   });

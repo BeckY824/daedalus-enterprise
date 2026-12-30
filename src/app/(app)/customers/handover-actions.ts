@@ -29,6 +29,7 @@ import { 带走并记下在事务里 } from "@/lib/carry-over-db";
 import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 交接跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 旧单跨线, 旧单要确认话 } from "@/lib/enterprise/cross-line-transfer";
+import { 确认时跨线拒 } from "@/lib/enterprise/handover-cross-line";
 import { 写确认线, 线已变, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 留别线话, 换成本人话 } from "@/lib/enterprise/owner-same-line-core";
 import { 持有上限起点, 整批核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
@@ -301,25 +302,9 @@ export async function 确认交接(id: string): Promise<结果> {
     const 非销售 = await 交接分出后只能销售(me.id, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下全部: h.fromUserId } : {}) });
     if (非销售) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${非销售}）；交接还在等确认，请发起人改接手人或撤回` };
   }
-  // T-1752：旧转让单按现在的线重算，需确认而单上没对上的拒；对上了的不再走下面的旧守卫（确认的线可以和接手人的不一样）
-  const 要核 = h.kind === "转让" ? await 权限组织() : null;
   const 单 = { fromUserId: h.fromUserId, customerIds: 读ids(h.customerIds), projectIds: 读ids(h.projectIds), lineConfirm: h.lineConfirm };
-  const 已确认线 = 要核 ? await 旧单跨线(prisma, 要核, me.id, 单) : [];
-  if (已确认线 === null) {
-    await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的移交：${旧单要确认话}。请撤回，请直属上级重新转让`, link: "/customers", key: `handover:${h.id}:跨线:${me.id}` }).catch((e) => console.warn("[通知] 跨线拒收没发出：", e));
-    return { ok: false, error: `你现在接不了这笔交接（${旧单要确认话}）；交接还在等确认，已通知发起人撤回、请上级重转` };
-  }
-  // 1212A-70：不跨业务线当负责人——发起后客户 / 项目的线被改了、或接手人的线被改了，在确认这一刻再判；拒了通知发起人，交接留在待确认、线索不丢
-  if (!已确认线.length) {
-    // 只判此刻还归交出人的（交接期间已换人 / 进公海的照旧跳过，不拦确认，1212A-70i）；离职「全部」的项目不判，别线在推的留在原负责人名下
-    const 点: { 字?: string; 编号?: string } = {};
-    const 原跨线 = await 交接跨线问题(me.id, { 客户: 读ids(h.customerIds), 项目: 是分线行(h.way) ? [] : 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId }, undefined, undefined, 点);
-    const 跨线 = 原跨线 === null ? null : 换成本人话(原跨线, true);
-    if (跨线) {
-      await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的${h.kind === "离职" ? "离职交接" : "移交"}（跨业务线）：${跨线}。请改接手人或撤回`, link: "/customers", key: `handover:${h.id}:跨线:${me.id}` }).catch((e) => console.warn("[通知] 跨线拒收没发出：", e));
-      return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${await 点名打过码(跨线, 点, me.id)}）；交接还在等确认，已通知发起人改接手人或撤回` };
-    }
-  }
+  const 线拒 = await 确认时跨线拒(me, h, 单);
+  if (线拒) return { ok: false, error: 线拒 };
   // E-926 二：公海转回冷却（先回收暂停、再冷却）：这笔里有被收回过的、冷却期内的，接手人不能是原负责人
   {
     const 经上级 = h.byUserId !== h.fromUserId;
