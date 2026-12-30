@@ -12,7 +12,7 @@ import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import { 有规矩 } from "@/lib/house-rules";
 import {
-  发布卡点, 认领卡点, 完成卡点, 删卡点, 存卡点默认, 存卡点角色开关, 新增原因, 改原因名, 改原因状态, 删原因, 合并原因, 原因字典,
+  发布卡点, 读卡点默认, 可选原因们, 认领卡点, 完成卡点, 删卡点, 存卡点默认, 存卡点角色开关, 新增原因, 改原因名, 改原因状态, 删原因, 合并原因, 原因字典,
   type 卡点结果,
 } from "@/lib/project/blocker";
 import type { 发布输入 } from "@/lib/project/blocker-rules";
@@ -91,6 +91,16 @@ export async function 删卡点Action(blockerId: string) {
     await recordAudit({ user: me, action: "delete", entity: "EntBlocker", entityId: r.projectId, summary: `删除卡点 ${r.code}` });
     刷新(r.projectId);
     return { ok: true as const };
+  } catch (e) { return 不在了(e); }
+}
+
+/** 客户页「找卡点」开登记框要的默认值和原因选项（T-1151）：只读，全公司一套 */
+export async function 卡点登记料Action() {
+  try {
+    await requireUser();
+    const 挡 = await 拦();
+    if (挡) return 挡;
+    return { ok: true as const, 默认: await 读卡点默认(), 原因们: await 可选原因们() };
   } catch (e) { return 不在了(e); }
 }
 

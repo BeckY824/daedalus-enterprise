@@ -13,6 +13,7 @@ import AiStatus from "@/components/AiStatus";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
 import AiWait from "@/components/AiWait";
 import BriefBody from "./BriefBody";
+import StuckSection from "./StuckSection";
 import AiCost, { useAiMeter, useAiOutOfCredits } from "@/components/AiCost";
 import { WhyOff } from "@/components/SchemeC";
 import { AI用完话 } from "@/lib/disabled-why";
@@ -212,6 +213,8 @@ export default function AiPanel({
           <span>读完这位{b.customer}的全部跟进，给一段故事线和下一步建议。{计次 && "会用掉 1 次 AI 额度。"}</span>
         </div>
       )}
+
+      {hasRecords && 简报叫 === "智能总结" && <StuckSection key={`${customerId}:${fingerprint}`} customerId={customerId} 叫={叫} fingerprint={fingerprint} 能记={!AI写不了话} />}
 
       <AnimatePresence mode="wait">
         {!loading && 无记录 && (
