@@ -98,7 +98,7 @@ export function 页面说法换成项目(s: string): string {
 }
 import { SCHEMAS } from "./schemas"; import { 读冷却天数 } from "@/lib/enterprise/return-cooldown-setting";
 import { 有DSML, 解析DSML } from "@/lib/llm-dsml";
-import { 有没点的卡 } from "./card-state-note"; import { 认意图, 直达落空, type 命中结果, type 页面范围 } from "./intents"; import { 代词拦 } from "./pronoun";
+import { 有没点的卡 } from "./card-state-note"; import { 认意图, 直达落空, type 命中结果, type 页面范围 } from "./intents"; import { 代词拦 } from "./pronoun"; import { 本页参数 } from "./page-args";
 import { 线索号码说明, type Proposal } from "./proposals";
 import type { Emit } from "../ai-steps";
 import type { BriefRecord } from "../ai-draft";
@@ -173,10 +173,10 @@ export function 凭空断言(text: string): boolean {
  * 那一轮的工具调用被中转站当正文吐了回来，一个 propose_ 都没跑成（见 lib/llm-dsml.ts）。
  * 用户照着去找卡片，找不到。说「卡片上确认」而没有卡片，和编数据是一类错：说了一件没发生的事。
  * 「卡片 / 建议卡」这两个词，这一轮没有卡片时回答里就不该出现；「拟好了」「点确认」说的也是有卡在等人，一样算。
- * 两样例外：操作步骤里「告诉我内容…你点确认才写入」和「→ 点确认」是教人怎么做（howto.ts 要它这么说）；「话术拟好了」拟的是文字。
+ * 例外：操作步骤里「告诉我内容…你点确认才写入」「→ 点确认」和讲财务点确认是教人怎么做（howto.ts）；「话术拟好了」拟的是文字。
  */
 export const 声称有卡片 = (text: string) => /卡片|建议卡/.test(text)
-  || text.split(/[。！？!?\n]/).some((句) => (/拟好了/.test(句) && !拟的是文字.test(句)) || (/点确认/.test(句) && !/告诉我|发给我|发我|→/.test(句)));
+  || text.split(/[。！？!?\n]/).some((句) => (/拟好了/.test(句) && !拟的是文字.test(句)) || (/点确认/.test(句) && !/告诉我|发给我|发我|→/.test(句) && !(/财务[^，,]{0,30}点确认/.test(句) && !/你[^。]{0,4}点确认/.test(句))));
 const 文字类 = "话术|消息|邮件|文案|短信|开场白|草稿";
 const 拟的是文字 = new RegExp(`(${文字类})[^，,：:]{0,6}拟好了|拟好了[^，,：:]{0,6}(${文字类})`);
 
@@ -455,7 +455,7 @@ async function runAgent内(
 
   /** 真正跑一个工具：记步数、画过程条、收集记录和提到的人。循环里和「回答里吐了调用」那条路共用 */
   const 执行 = async (tool: NonNullable<ReturnType<typeof TOOL_MAP.get>>, args: Record<string, unknown>, thought: string, stepId: string) => {
-    steps += 1;
+    steps += 1; args = 本页参数(input.原话 ?? input.question, 页面范围, tool.name, args);
     const argText = Object.values(args).filter((v) => typeof v === "string" && v).join(", ");
     ev.emit?.({ id: stepId, label: `${tool.name}(${argText.slice(0, 40)})`, status: "running", thought: thought || undefined });
     let result;
