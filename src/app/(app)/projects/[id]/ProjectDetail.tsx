@@ -1292,9 +1292,9 @@ export default 看别人时收(function ProjectDetail({
   const 走开 = () => {
     if (嵌入?.走后去) {
       // 这一下就跳去客户列表（受限详情里最后一个项目走了），本页没地方写：带一句过去，客户列表落地后在原处说（lib/landing-note.ts、LandingNote）
-      // 那句说的是「已回到客户列表」：回的不是客户列表就不带
+      // 后半句是「已回到客户列表」：回的不是客户列表只说前半句
       const 到 = 离开记录去哪(window.location.pathname, 嵌入.走后去.到);
-      if (列表种of(到) === "客户") 留落地话(到, 嵌入.走后去.说法);
+      留落地话(到, 列表种of(到) === "客户" ? 嵌入.走后去.说法 : 嵌入.走后去.说法.split("，")[0]);
       去页.push(到);
     } else 去页.push(嵌入?.客户页 ?? 离开记录去哪(window.location.pathname, "/projects"));
   };
