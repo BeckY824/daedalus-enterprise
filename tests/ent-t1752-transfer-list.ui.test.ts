@@ -14,19 +14,21 @@ beforeAll(async () => {
     import TransferDialog from '@/app/(app)/customers/TransferDialog';
     const root=createRoot(document.getElementById('root'));
     const 人们=[{value:'u2',label:'同线人'},{value:'u3',label:'别线人'}];
-    const ids=['c1','c2','c3'];
+    const 几=()=>window.__几??3;const ids=()=>Array.from({length:几()},(_,i)=>'c'+(i+1));
     window.__记={看:[],做:[]};
     const 位=(id,需)=>({客户id:id,客户名:'客-'+id,需确认:需,四样:{接手人线:'外贸'},对象:[{种:'客户',id,原负责人:'u1',原线:需?'内贸':'外贸',名:'客-'+id}]});
     const 预看=async(人)=>{window.__记.看.push(人);
       if(window.__坏){window.__坏=false;throw new Error('x')}
       if(window.__超)return {位们:[],能发起:false,拒:'一次最多转 200 位，请分批转'};
       if(人==='u2')return {位们:[],能发起:true,拒:null};
-      return {位们:[位('c1',true),位('c2',true),位('c3',false)],能发起:true,拒:null}};
+      const 需=window.__需??['c1','c2'];
+      return {位们:ids().map((i)=>位(i,需.includes(i))),能发起:true,拒:null}};
     const 做=async(id,因,向,逐,去掉)=>{window.__记.做.push({逐:逐??null,去掉:去掉??null});
-      if(window.__冷却&&!去掉)return {ok:false,error:'冷却中',挡住:['c1']};
+      if(window.__冷却&&!去掉)return {ok:false,error:'冷却中',挡住:window.__挡住??['c1']};
+      if(window.__再拒&&window.__记.做.length===2)return {ok:false,error:'服务端不让转'};
       return window.__挡?{ok:false,error:'服务端不让转'}:{ok:true}};
-    window.__show=()=>root.render(<ConfigProvider locale={zhCN}><App>
-      <TransferDialog open 题='把 3 位客户转给' 人们={人们} 批量 位数={3} 原因选项={[]} 跨线={window.__无预看?undefined:{客户:ids,预看}} 做={做} onClose={()=>{}}/></App></ConfigProvider>);
+    window.__show=(开=true)=>root.render(<ConfigProvider locale={zhCN}><App>
+      <TransferDialog open={开} 题='批量转让' 人们={人们} 批量 位数={几()} 原因选项={[]} 跨线={window.__无预看?undefined:{客户:ids(),预看}} 做={做} onClose={()=>{}}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -112,5 +114,61 @@ it("不给预看（公海分配等）：不摆确认块，照常能提交", asyn
   await 选人(p, "别线人");
   await expect.poll(() => 钮(p).isEnabled()).toBe(true);
   expect(await 块(p).count()).toBe(0);
+  await p.close();
+});
+
+/** 冷却拦下 → 点「去掉这 N 位」 */
+async function 拦下再去掉(设: Record<string, unknown>, n: number) {
+  const p = await 开({ __冷却: true, ...设 });
+  await 选人(p, "别线人"); await 全选(p);
+  await expect.poll(() => 钮(p).isEnabled()).toBe(true);
+  await 钮(p).click();
+  await p.getByRole("button", { name: new RegExp(`去掉这 ${n} 位`) }).click();
+  await expect.poll(async () => (await 记(p)).做.length).toBe(2);
+  return p;
+}
+const 组数 = (p: Page) => p.getByTestId("cross-line-group").count();
+
+it("5 位里 2 位跨线，去掉这 2 位：块收起，剩 3 位能直接转", async () => {
+  const p = await 拦下再去掉({ __几: 5, __挡住: ["c1", "c2"] }, 2);
+  await expect.poll(() => 块(p).count()).toBe(0);
+  await expect.poll(() => 钮(p).isEnabled()).toBe(true);
+  await 钮(p).click();
+  await expect.poll(async () => (await 记(p)).做.length).toBe(3);
+  expect((await 记(p)).做[2]).toEqual({ 逐: null, 去掉: ["c1", "c2"] });
+  await p.close();
+});
+
+it("3 位跨线只去掉 1 位：只列剩下 2 位，已选的不丢；之后再转仍不带去掉的那位", async () => {
+  const p = await 拦下再去掉({ __需: ["c1", "c2", "c3"], __再拒: false }, 1);
+  await expect.poll(() => 组数(p)).toBe(2);
+  expect(await 块(p).getByRole("radio", { checked: true }).count()).toBe(2);
+  await expect.poll(() => 钮(p).isEnabled()).toBe(true);
+  await 钮(p).click();
+  await expect.poll(async () => (await 记(p)).做.length).toBe(3);
+  const 末 = (await 记(p)).做[2];
+  expect(末.去掉).toEqual(["c1"]);
+  expect(末.逐?.确认?.map((x) => x.id)).toEqual(["c2", "c3"]);
+  await p.close();
+});
+
+it("去掉后别的原因被拒：重看后仍只列剩下的，已选清空", async () => {
+  const p = await 拦下再去掉({ __再拒: true }, 1);
+  await expect.poll(async () => (await 记(p)).看.length).toBe(2);
+  await expect.poll(() => 组数(p)).toBe(1);
+  await expect.poll(() => 钮(p).isDisabled()).toBe(true);
+  await p.close();
+});
+
+it("去掉后关掉重新勾上：块再列全，要重新确认", async () => {
+  const p = await 拦下再去掉({ __几: 5, __挡住: ["c1", "c2"] }, 2);
+  const 开关 = (v: boolean) => p.evaluate((x) => (Reflect.get(window, "__show") as (o: boolean) => void)(x), v);
+  await 开关(false);
+  await p.getByRole("dialog").waitFor({ state: "hidden" });
+  await 开关(true);
+  await 选人(p, "别线人");
+  await expect.poll(() => 组数(p)).toBe(2);
+  expect(await 块(p).getByRole("radio", { checked: true }).count()).toBe(0);
+  expect(await 钮(p).isDisabled()).toBe(true);
   await p.close();
 });
