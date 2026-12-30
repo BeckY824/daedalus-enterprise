@@ -28,14 +28,14 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 开始视图 } from "@/app/(app)/view-as-actions";
-import { 确认取消, 改留下金额, 取消话 } from "@/lib/project/finance-board/cancel-db";
-import { 退回订单确认 } from "@/lib/project/finance-board/contract-extra-db";
-import { 退回开通前已发货 } from "@/lib/project/finance-board/shipment-db";
-import { 读待办详情 } from "@/lib/project/finance-board/todo-detail";
-import { 待核取消们 } from "@/lib/project/finance-board/cancel-pending";
-import { 发起变更, 审变更, 传签好件 } from "@/lib/project/finance-board/contract-change-db";
+import { 确认取消, 改留下金额, 取消话 } from "@/packs/finance/lib/board/cancel-db";
+import { 退回订单确认 } from "@/packs/finance/lib/board/contract-extra-db";
+import { 退回开通前已发货 } from "@/packs/finance/lib/board/shipment-db";
+import { 读待办详情 } from "@/packs/finance/lib/board/todo-detail";
+import { 待核取消们 } from "@/packs/finance/lib/board/cancel-pending";
+import { 发起变更, 审变更, 传签好件 } from "@/packs/finance/lib/board/contract-change-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 外财: 人, 只读: 人, 项目id = "", 合同id = "";
@@ -79,7 +79,7 @@ const 取消项目 = async () => {
 const 订单确认过 = () => defaultClient.entProjectFinance.create({ data: { projectId: 项目id, orderAmount: 250, orderCurrency: "CNY", orderConfirmAt: 现在, orderConfirmById: 销售.id } });
 const 标过已发 = () => defaultClient.entProjectFinance.create({ data: { projectId: 项目id, preShipped: true, preShippedById: 销售.id, preShippedAt: 现在 } });
 /** 订单确认页上的版本号：从看得到的人那张卡上拿 */
-const 版 = async () => { const { 读合同补充卡 } = await import("@/lib/project/finance-board/contract-extra-db"); return (await 以(销售, () => 读合同补充卡(销售, 项目id)))!.版; };
+const 版 = async () => { const { 读合同补充卡 } = await import("@/packs/finance/lib/board/contract-extra-db"); return (await 以(销售, () => 读合同补充卡(销售, 项目id)))!.版; };
 /** 发起改主合同 → 财务同意，停在「等传签好件」 */
 const 同意过的变更 = async (amount: number) => {
   const r = await 以(销售, () => 发起变更(销售, 项目id, { kind: "改金额", contractId: 合同id, amount, currency: "CNY", reason: "客户改量" }));

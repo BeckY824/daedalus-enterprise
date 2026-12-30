@@ -14,7 +14,7 @@ const plugin: Plugin = { name: "order-fx-ui", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import {OrderFxDetail} from '@/app/(app)/projects/[id]/OrderFx';
+    import {OrderFxDetail} from '@/packs/finance/ui/projects/id/OrderFx';
     const 行=(c,rate)=>({currency:c,rate,day:'2000-01-05',rateDay:rate?'2000-01-05':null,source:'auto',确认人:null,确认于:null});
     window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><OrderFxDetail projectId='p1' 汇率={{行:window.__行??[行('USD',7.1),行('JPY',null)],能录:true}}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;

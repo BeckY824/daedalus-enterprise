@@ -1,7 +1,7 @@
 /** 装配层：外壳（左栏入口）和首页要各包给的东西（解耦，T-1707），只在服务端用。没装回 false／0 条；顶层不许调用口；出错照原样往外抛 */
 import { 装着 } from "./installed";
 import { 岗位登录人 } from "@/lib/auth";
-import { 能用开票列表 } from "@/lib/project/invoice-list";
+import { 能用开票列表 } from "@/packs/finance/lib/invoice-list";
 import { 教练台入口of } from "@/packs/coach/lib/coach-desk-config";
 import { 能力矩阵入口of } from "@/packs/coach/lib/skill-score-db";
 import { 能进话术库 } from "@/packs/coach/lib/script-roles";

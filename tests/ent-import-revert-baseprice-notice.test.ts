@@ -19,7 +19,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
 import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";
-import { 补底价键 } from "@/lib/project/commission-db";
+import { 补底价键 } from "@/packs/finance/lib/commission-db";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 
 const 我 = { id: "tester-id", name: "测试员" };

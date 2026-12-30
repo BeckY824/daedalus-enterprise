@@ -75,7 +75,7 @@ export function 分类条件(分类: string | null | undefined) {
 }
 
 export async function 列附件(db: PrismaClient, 挂在: 归属, 目录 = 附件目录(), 分类?: string | null, /** 只要这个人传的 */ 传的人?: string): Promise<附件[]> {
-  // 项目附件列表不带回款凭证 / 发票附件（它们另有鉴权，见 lib/project/proof-db.ts）；没有凭证附件时这两个条件恒真
+  // 项目附件列表不带回款凭证 / 发票附件（它们另有鉴权，见 packs/finance/lib/proof-db.ts）；没有凭证附件时这两个条件恒真
   // 平台批次（T-1056）：按批次列只列批次自己的，到账凭证只在那笔到账下面看
   const 行们 = await db.attachment.findMany({ where: { ...挂在, ...("settleId" in 挂在 ? { settleReceiptId: null } : {}), ...("projectId" in 挂在 ? { paymentId: null, invoiceId: null, ...不带同意截图 } : {}), ...分类条件(分类), ...(传的人 ? { userId: 传的人 } : {}) }, orderBy: { createdAt: "asc" }, select: { ...选列, sha256: true } });
   // T-0505：只有项目附件多带内容指纹（浏览器重试前按内容认是不是已经传上了）；别的挂法返回内容不变

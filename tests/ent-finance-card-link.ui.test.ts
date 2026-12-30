@@ -14,8 +14,8 @@ const plugin: Plugin = { name: "card-link-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import ShipmentCard from '@/app/(app)/projects/[id]/finance/ShipmentCard';
-    import CardMissing from '@/app/(app)/projects/[id]/finance/CardMissing';
+    import ShipmentCard from '@/packs/finance/ui/projects/id/finance/ShipmentCard';
+    import CardMissing from '@/packs/finance/ui/projects/id/finance/CardMissing';
     const 数={单们:[],当前:null,能:{提:true},开通前:null,摆数:null,先取消才能标:false};
     function 晚到(){const [在,set]=useState(false);window.__到=()=>set(true);return <CardMissing projectId='p1' 在={{发货:在,建议成交价:true}}/>}
     const 景={发货:()=><ShipmentCard projectId='p1' 数据={数}/>,缺:()=><CardMissing projectId='p1' 在={{发货:false,建议成交价:false}}/>,有:()=><CardMissing projectId='p1' 在={{发货:true,建议成交价:true}}/>,晚到};

@@ -7,8 +7,8 @@ const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: strin
 const 罐 = vi.hoisted(() => new Map<string, string>());
 /** 发通知出错那一例打开 */
 const 坏 = vi.hoisted(() => ({ on: false }));
-vi.mock("@/lib/project/finance-board/owner-notify", async (orig) => {
-  const m = await orig<typeof import("@/lib/project/finance-board/owner-notify")>();
+vi.mock("@/packs/finance/lib/board/owner-notify", async (orig) => {
+  const m = await orig<typeof import("@/packs/finance/lib/board/owner-notify")>();
   return { ...m, 发项目通知: (async (...a: Parameters<typeof m.发项目通知>) => { if (坏.on) throw new Error("编造的通知故障"); return m.发项目通知(...a); }) as typeof m.发项目通知 };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -18,7 +18,7 @@ vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/aut
 vi.mock("next-auth", () => ({ default: () => ({ handlers: {}, signIn: () => {}, signOut: () => {}, auth: async () => (mocks.user ? { user: mocks.user } : null) }) }));
 
 import { prisma } from "@/lib/prisma";
-import { 内容版本 } from "@/lib/project/finance-board/content-version";
+import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { resetDb } from "./reset";
 import { 北京日 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
@@ -29,7 +29,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 看全部, 系统写 } from "@/lib/team-scope";
-import * as 货 from "@/lib/project/finance-board/shipment-db";
+import * as 货 from "@/packs/finance/lib/board/shipment-db";
 import { 读组织 } from "@/lib/enterprise/org";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -84,7 +84,7 @@ const 结算确认 = (固定: boolean) => 看全部(() => 系统写(async () => 
   await prisma.project.update({ where: { id: 项目id }, data: { settleAmount: 10000, settleCurrency: "CNY", settleStatus: "已确认", settleConfirmedAt: 后(-1), settleConfirmedById: 财务.id } });
   if (固定) await prisma.entCommission.create({ data: { projectId: 项目id, fixedAt: 后(-1) } });
 }));
-const 撤 = async (pid: string, u: 人 = 管) => { const { 撤销回款确认 } = await import("@/lib/project/proof-db"); 成(await 以(u, () => 撤销回款确认({ ...u }, pid, "记错了一笔到账", 后(2)))); };
+const 撤 = async (pid: string, u: 人 = 管) => { const { 撤销回款确认 } = await import("@/packs/finance/lib/proof-db"); 成(await 以(u, () => 撤销回款确认({ ...u }, pid, "记错了一笔到账", 后(2)))); };
 const 通知 = (词: string) => 看全部(() => prisma.entNotice.findMany({ where: { title: { contains: 词 } }, orderBy: { id: "asc" } }));
 const 话 = "这单结算已经确认";
 const 收 = async () => (await 通知(话)).map((x) => x.userId).sort();
@@ -154,7 +154,7 @@ describe("结算确认后撤销回款确认", () => {
     await 看全部(() => 系统写(() => prisma.project.update({ where: { id: 项目id }, data: { settleConfirmedAt: null } })));
     const 甲 = await 到账(), 乙 = await 到账(后(-2));
     await 写能力开关("finance-mgmt", false);
-    const { 撤销回款确认 } = await import("@/lib/project/proof-db");
+    const { 撤销回款确认 } = await import("@/packs/finance/lib/proof-db");
     expect((await 以(管, () => 撤销回款确认({ ...管 }, 甲.id, "记错了一笔到账", 后(2)))).ok).toBe(false);
     expect(await 收()).toEqual([]);
     await 开(true);

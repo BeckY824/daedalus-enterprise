@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { 回款比, 回款百分比, 回款比没算话, 选回款分母, 减退款 } from "@/lib/project/payment-pct";
+import { 回款比, 回款百分比, 回款比没算话, 选回款分母, 减退款 } from "@/packs/finance/lib/payment-pct";
 
 /* 项目金额总览卡的回款%（1217A-179）：分母 = 结算金额优先，没有用合同金额；同币种才算；超过 100% 照实写 */
 const 回 = (...n: Array<[number, string]>) => n.map(([amount, currency]) => ({ amount, currency }));

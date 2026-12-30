@@ -14,18 +14,18 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 发起变更, 撤回变更, 审变更, 传签好件, 先撤结算话, 丢单话, 没开话, 已有在走话, 不能审自己话, 不能审话, 被抢话, 没签完话 } from "@/lib/project/finance-board/contract-change-db";
+import { 发起变更, 撤回变更, 审变更, 传签好件, 先撤结算话, 丢单话, 没开话, 已有在走话, 不能审自己话, 不能审话, 被抢话, 没签完话 } from "@/packs/finance/lib/board/contract-change-db";
 
 import { GET as 列 } from "@/app/api/attachments/route";
 import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 项目附件入口 } from "@/app/api/attachments/access";
 import { 改项目 } from "@/lib/enterprise-import/project-target";
-import { 读财务待办 } from "@/lib/project/finance-board/board-todo";
-import { 填结算, 确认结算, 撤销确认结算 } from "@/lib/project/settle-write";
-import { 退多收 } from "@/lib/project/finance-board/stage-view-db";
-import { 读合同变更卡 } from "@/lib/project/finance-board/contract-change-read";
+import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
+import { 填结算, 确认结算, 撤销确认结算 } from "@/packs/finance/lib/settle-write";
+import { 退多收 } from "@/packs/finance/lib/board/stage-view-db";
+import { 读合同变更卡 } from "@/packs/finance/lib/board/contract-change-read";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 读退款卡 } from "@/lib/project/finance-board/refund-card";
+import { 读退款卡 } from "@/packs/finance/lib/board/refund-card";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 财务: 人, 旁人: 人, 项目id = "";

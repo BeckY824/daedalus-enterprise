@@ -8,9 +8,9 @@ import { 打包, 开页, 调用们 } from "./settings-ui-kit";
 let browser: Browser, 包: string;
 const 入口 = `import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
   import SaveBar, {浮条在} from '@/app/(app)/settings/SaveBar';
-  import Fin from '@/app/(app)/settings/seg/FinancePeople';
+  import Fin from '@/packs/finance/ui/settings/seg/FinancePeople';
   import Timeout from '@/app/(app)/settings/seg/Timeout';
-  import Rates from '@/app/(app)/settings/seg/PerUserRates';
+  import Rates from '@/packs/finance/ui/settings/seg/PerUserRates';
   const 挂 = (内) => createRoot(document.getElementById('root')).render(<App><浮条在.Provider value>{内}<SaveBar/></浮条在.Provider></App>);
   const 存 = async (f) => window.__fail ? {ok:false,error:'编的失败'} : f();
   const 各页 = {

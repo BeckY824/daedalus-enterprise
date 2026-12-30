@@ -7,7 +7,7 @@ import { chromium, type Browser } from "playwright";
 let browser: Browser; let bundle: string;
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
-    import React from 'react'; import {createRoot} from 'react-dom/client'; import TodoFocus from './src/app/(app)/invoicing/board/TodoFocus';
+    import React from 'react'; import {createRoot} from 'react-dom/client'; import TodoFocus from './src/packs/finance/ui/invoicing/board/TodoFocus';
     const Row = ({ id, 有钮 }) => { const [on, 设] = React.useState(false); return <li className={on ? "ftd-row on" : "ftd-row"} data-testid="ftd-row" data-id={id}>{有钮 && <button className="ftd-open" onClick={() => { 设(true); window.opened = (window.opened || []).concat(id); window.开时 = scrollY; }}>打开</button>}</li>; };
     const 行 = (id, 有钮) => <Row key={id} id={id} 有钮={有钮} />;
     const 垫 = <div style={{ height: 1500 }} />;

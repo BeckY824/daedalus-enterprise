@@ -16,10 +16,10 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 勾交付 } from "@/lib/project/db";
-import { 改验收日期, 读验收日格, 验收日话 } from "@/lib/project/finance-board/accept-day";
-import { 改验收日期Action } from "@/app/(app)/projects/[id]/finance/accept-day-actions";
-import { 财务提醒扫一遍 } from "@/lib/project/finance-board/due-remind";
-import { 带验收事件 } from "@/lib/project/finance-board/stage-db";
+import { 改验收日期, 读验收日格, 验收日话 } from "@/packs/finance/lib/board/accept-day";
+import { 改验收日期Action } from "@/packs/finance/ui/projects/id/finance/accept-day-actions";
+import { 财务提醒扫一遍 } from "@/packs/finance/lib/board/due-remind";
+import { 带验收事件 } from "@/packs/finance/lib/board/stage-db";
 import { DELETE as 删附件口 } from "@/app/api/attachments/[id]/route";
 import { 改项目附件类型 } from "@/lib/project/attach-kind-db";
 

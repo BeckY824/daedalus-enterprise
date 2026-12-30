@@ -16,10 +16,10 @@ import { 写能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 存算法设置, 加费用字段, 改费用字段, 停启费用字段, 只读角色话 } from "@/lib/project/fee-fields-admin";
-import { 读项目费用, 存项目费用值, 费用值动作, 读可见费用日志页, 费用日志翻页上限 } from "@/lib/project/fee-values";
-import { 算法改动影响, 停用影响 } from "@/lib/project/fee-impact";
-import { 读费用设置 } from "@/lib/project/fee-settings";
+import { 存算法设置, 加费用字段, 改费用字段, 停启费用字段, 只读角色话 } from "@/packs/finance/lib/fee-fields-admin";
+import { 读项目费用, 存项目费用值, 费用值动作, 读可见费用日志页, 费用日志翻页上限 } from "@/packs/finance/lib/fee-values";
+import { 算法改动影响, 停用影响 } from "@/packs/finance/lib/fee-impact";
+import { 读费用设置 } from "@/packs/finance/lib/fee-settings";
 
 const 固定 = new Date(1_700_000_000_000);
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -112,7 +112,7 @@ describe("项 4、5：改算法前的影响数", () => {
 });
 
 describe("项 4、7：设置卡的界面", () => {
-  const 卡 = readFileSync("src/components/FeeAlgoCard.tsx", "utf8");
+  const 卡 = readFileSync("src/packs/finance/lib/components/FeeAlgoCard.tsx", "utf8");
   it("谁能看旁有那句小字；保存算法前先问影响（后果框），可填选项用去掉只读角色的那份", () => {
     expect(卡).toContain("看不到的人仍能看到可开票金额总数，只有这一项时能推算出来");
     expect(卡.indexOf("算法影响Action")).toBeLessThan(卡.indexOf("存算法设置Action({ ...现 })"));
@@ -157,7 +157,7 @@ describe("238 甲：审后修", () => {
     expect(await 以(管理, () => 停启费用字段(管理, id, true, 固定))).toEqual({ ok: true, 影响项目数: 1 });
     const 日志 = await prisma.auditLog.findFirst({ where: { entityId: `feeField:${id}`, summary: { startsWith: "启用" } } });
     expect(日志?.summary).toContain("会改变 1 个项目的可开票金额");
-    const 卡 = readFileSync("src/components/FeeAlgoCard.tsx", "utf8");
+    const 卡 = readFileSync("src/packs/finance/lib/components/FeeAlgoCard.tsx", "utf8");
     expect(卡).toContain("启用费用字段「");
     expect(卡).toContain("能填的人都能看");
   });

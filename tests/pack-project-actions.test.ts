@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ 勾已开票: vi.fn(), 填结算: vi.fn(), 确认结算: vi.fn(), 撤销确认结算: vi.fn(), 改已开票金额: vi.fn(), 清看到的: vi.fn(), 标提成已线下结清: vi.fn(), 判待判定提成: vi.fn(), 存项目底价: vi.fn(), 只提醒话: vi.fn(), 结清会清取消金额: vi.fn() }));
-vi.mock("@/lib/project/invoiced", () => ({ 勾已开票: h.勾已开票 }));
-vi.mock("@/lib/project/settle-write", () => ({ 填结算: h.填结算, 确认结算: h.确认结算, 撤销确认结算: h.撤销确认结算, 改已开票金额: h.改已开票金额 }));
-vi.mock("@/lib/project/settle-view", () => ({ 清看到的: h.清看到的 }));
-vi.mock("@/lib/project/commission-offline", () => ({ 标提成已线下结清: h.标提成已线下结清, 判待判定提成: h.判待判定提成 }));
-vi.mock("@/app/(app)/projects/commission-actions", () => ({ 存项目底价: h.存项目底价 }));
-vi.mock("@/lib/project/finance-required-db", () => ({ 只提醒话: h.只提醒话 }));
-vi.mock("@/lib/project/finance-board/cancel-revert", () => ({ 结清会清取消金额: h.结清会清取消金额 }));
+vi.mock("@/packs/finance/lib/invoiced", () => ({ 勾已开票: h.勾已开票 }));
+vi.mock("@/packs/finance/lib/settle-write", () => ({ 填结算: h.填结算, 确认结算: h.确认结算, 撤销确认结算: h.撤销确认结算, 改已开票金额: h.改已开票金额 }));
+vi.mock("@/packs/finance/lib/settle-view", () => ({ 清看到的: h.清看到的 }));
+vi.mock("@/packs/finance/lib/commission-offline", () => ({ 标提成已线下结清: h.标提成已线下结清, 判待判定提成: h.判待判定提成 }));
+vi.mock("@/packs/finance/ui/projects/commission-actions", () => ({ 存项目底价: h.存项目底价 }));
+vi.mock("@/packs/finance/lib/finance-required-db", () => ({ 只提醒话: h.只提醒话 }));
+vi.mock("@/packs/finance/lib/board/cancel-revert", () => ({ 结清会清取消金额: h.结清会清取消金额 }));
 
 import { 项目动作口of } from "@/packs/project-actions";
 

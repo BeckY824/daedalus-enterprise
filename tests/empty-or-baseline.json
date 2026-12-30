@@ -31,9 +31,9 @@
   "lib/project/list.ts": 3,
   "lib/project/nurture-plan.ts": 1,
   "lib/project/order-amount.ts": 2,
-  "lib/project/recon-batch.ts": 2,
-  "lib/project/recon-page.ts": 1,
   "lib/team-scope.ts": 5,
   "packs/feishu/lib/feishu-inbox.ts": 4,
-  "packs/feishu/lib/feishu-who.ts": 1
+  "packs/feishu/lib/feishu-who.ts": 1,
+  "packs/finance/lib/recon-batch.ts": 2,
+  "packs/finance/lib/recon-page.ts": 1
 }

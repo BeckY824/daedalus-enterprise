@@ -3,7 +3,7 @@
  * 公司名、号码全是编的。
  */
 import { describe, expect, it } from "vitest";
-import { 认字段, 认出了, 空字段 } from "@/lib/invoice-ocr/fields";
+import { 认字段, 认出了, 空字段 } from "@/packs/finance/lib/invoice-ocr/fields";
 import { 成行, 框转块, type 文字块 } from "@/lib/file-ocr/blocks";
 
 const 块 = (text: string, x: number, y: number, h = 12): 文字块 => ({ text, x, y, h });

@@ -25,12 +25,12 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 改节点 } from "@/lib/project/db";
-import { 确认回款, 撤销回款确认 } from "@/lib/project/proof-db";
+import { 确认回款, 撤销回款确认 } from "@/packs/finance/lib/proof-db";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 首款还差, 结清还差, 回款收齐了, 财务拦话, 是首款节点, type 财务数据 } from "@/lib/project/finance-required";
-import { 页面财务等待 } from "@/lib/project/finance-required-db";
+import { 首款还差, 结清还差, 回款收齐了, 财务拦话, 是首款节点, type 财务数据 } from "@/packs/finance/lib/finance-required";
+import { 页面财务等待 } from "@/packs/finance/lib/finance-required-db";
 import { 看板推进预检 } from "@/app/(app)/projects/actions";
-import { 两道拦键 } from "@/lib/project/finance-board/settings";
+import { 两道拦键 } from "@/packs/finance/lib/board/settings";
 import { 权限组织 } from "@/lib/enterprise/org";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

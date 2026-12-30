@@ -20,8 +20,8 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 加费用字段 } from "@/lib/project/fee-fields-admin";
-import { 存项目费用值, 我看得到的费用字段ids, 我看得到的费用字段集 } from "@/lib/project/fee-values";
+import { 加费用字段 } from "@/packs/finance/lib/fee-fields-admin";
+import { 存项目费用值, 我看得到的费用字段ids, 我看得到的费用字段集 } from "@/packs/finance/lib/fee-values";
 import { 历史变更摘要, 历史项目们, 项目历史页, 客户页可看项目 } from "@/app/(app)/customers/[id]/history-data";
 
 const 固定 = new Date(1_700_000_000_000);

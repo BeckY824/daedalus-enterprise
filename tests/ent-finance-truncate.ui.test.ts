@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "stub", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import ShipmentCard from '@/app/(app)/projects/[id]/finance/ShipmentCard';
+    import ShipmentCard from '@/packs/finance/ui/projects/id/finance/ShipmentCard';
     const 单={id:'s',版本:'v',seq:1,status:'已安排',method:'自提',pickupAt:'下午三点',trackingNo:null,arrangeNote:'编造备注很长'.repeat(8),content:'货',追款人:null};
     createRoot(document.getElementById('root')).render(<App><ShipmentCard projectId='p' 数据={{退回话:'已退回：'+'x'.repeat(300),单们:[单],当前:'s',能:{},开通前:null,摆数:null,先取消才能标:false}}/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
@@ -30,7 +30,7 @@ const 放得下 = (e: Element) => e.scrollWidth <= e.clientWidth;
 it("390 发货卡：到车那行的备注看得全", async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 800 } }); page.setDefaultTimeout(5000);
   await page.setContent("<meta charset='utf-8'><div id='root'></div>");
-  await page.addStyleTag({ path: "src/app/(app)/projects/[id]/finance/shipment.css" });
+  await page.addStyleTag({ path: "src/packs/finance/ui/projects/id/finance/shipment.css" });
   await page.addScriptTag({ content: bundle });
   expect(await page.getByText(/^到车：/).evaluate(放得下)).toBe(true);
   expect(await page.getByText(/^已退回：/).evaluate(放得下)).toBe(true);

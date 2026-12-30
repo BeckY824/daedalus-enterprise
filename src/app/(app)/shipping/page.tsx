@@ -3,12 +3,12 @@ import { requireUser, 岗位登录人 } from "@/lib/auth";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办, 能看发货待办 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 岗位发货单们 } from "@/lib/project/finance-board/shipment-read";
-import { 我的停下通知 } from "@/lib/project/finance-board/stop-notice";
+import { 岗位发货单们 } from "@/packs/finance/lib/board/shipment-read";
+import { 我的停下通知 } from "@/packs/finance/lib/board/stop-notice";
 import { S左栏返回 } from "@/components/BackToList";
-import ShipList, { type 待办行 } from "./ShipList";
-import StopNotices from "./StopNotices";
-import "./ship-list.css";
+import ShipList, { type 待办行 } from "@/packs/finance/ui/shipping/ShipList";
+import StopNotices from "@/packs/finance/ui/shipping/StopNotices";
+import "@/packs/finance/ui/shipping/ship-list.css";
 
 export const dynamic = "force-dynamic";
 

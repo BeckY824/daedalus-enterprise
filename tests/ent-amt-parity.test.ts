@@ -31,7 +31,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 读开票页 } from "@/lib/project/invoice-list";
+import { 读开票页 } from "@/packs/finance/lib/invoice-list";
 import { 读项目列表 } from "@/lib/project/list";
 import { 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";

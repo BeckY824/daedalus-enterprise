@@ -48,7 +48,7 @@ beforeAll(async () => {
 }, 180_000);
 afterAll(async () => { await browser?.close(); });
 
-const 页面样式 = ["src/packs/channels/ui/chan-kpi-cards.css", "src/packs/channels/ui/chan-cell-cards.css", "src/app/(app)/invoicing/invoicing-page.css"];
+const 页面样式 = ["src/packs/channels/ui/chan-kpi-cards.css", "src/packs/channels/ui/chan-cell-cards.css", "src/packs/finance/ui/invoicing/invoicing-page.css"];
 async function open(width: number, 钩: string, 参?: unknown) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   page.setDefaultTimeout(5000);

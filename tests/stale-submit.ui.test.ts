@@ -37,7 +37,7 @@ beforeAll(async () => {
     stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
       import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
       import View from '@/app/(app)/pool/approvals/ReleaseApprovalView';import UpdateBanner from '@/components/UpdateBanner';import {发} from '@/app/(app)/customers/pool-actions';
-      import {useFormDraft} from '@/components/FormDraft';import NoticeBell from '@/components/NoticeBell';import {ProofFiles} from '@/app/(app)/projects/[id]/ProofFiles';import MessagesView from '@/app/(app)/messages/MessagesView';
+      import {useFormDraft} from '@/components/FormDraft';import NoticeBell from '@/components/NoticeBell';import {ProofFiles} from '@/packs/finance/ui/projects/id/ProofFiles';import MessagesView from '@/app/(app)/messages/MessagesView';
       window.__消息数据={看:'全部',行们:[],要办:[],现况:{},还有:false,数:[]};
       const 行们=[{id:'r1',userId:'u1',申请人:'申请人甲',kind:'customer',targetId:'t1',名称:'编造客户一',代退:false,reason:'客户要求',createdAt:'2000-01-02T03:04:05.000Z',day:'2000-01-02'}];
       function 无稿(){const [v,s]=React.useState('');return <div><textarea aria-label="备注" value={v} onChange={e=>s(e.target.value)}/><input type="password" aria-label="口令"/><button onClick={()=>{发('/act',v).catch(()=>{})}}>存备注</button><button onClick={async()=>{await new Promise(r=>setTimeout(r,2500));发('/act',{备注:v}).catch(()=>{})}}>慢存备注</button><button onClick={()=>{发('/act','r1').catch(()=>{})}}>不带字的动作</button></div>}

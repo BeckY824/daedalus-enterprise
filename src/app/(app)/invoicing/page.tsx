@@ -1,38 +1,38 @@
 import { 名字打码页 } from "@/lib/enterprise/name-mask";
 import { requireUser } from "@/lib/auth";
-import { 读开票页, 读页码, 开票状态们 } from "@/lib/project/invoice-list";
-import { 能导核对表 } from "@/lib/project/recon-export";
+import { 读开票页, 读页码, 开票状态们 } from "@/packs/finance/lib/invoice-list";
+import { 能导核对表 } from "@/packs/finance/lib/recon-export";
 import NoAccessPage from "@/components/NoAccessPage";
 import { PageHead } from "@/components/ui";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 导入拒 } from "@/lib/project/recon-import";
-import { 列核对批次, 还有更早写完的 } from "@/lib/project/recon-page";
+import { 导入拒 } from "@/packs/finance/lib/recon-import";
+import { 列核对批次, 还有更早写完的 } from "@/packs/finance/lib/recon-page";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 读待开申请们 } from "@/lib/project/finance-board/invoice-ask-db";
-import { 读财务待办 } from "@/lib/project/finance-board/board-todo";
-import { 读财务总览 } from "@/lib/project/finance-board/board-sum";
-import InvoicingView, { FinanceTabs } from "./InvoicingView";
-import Todo from "./board/Todo";
-import Overview from "./board/Overview";
-import Batches from "./board/Batches";
-import InvoiceAskList from "./InvoiceAskList";
-import ReconImport from "./ReconImport";
-import "./invoicing-page.css";
-import "./board/todo.css";
-import "./board/drawer.css";
-import TodoFocus from "./board/TodoFocus";
-import { 认待办目标, 说办不了 } from "@/lib/project/finance-board/todo-target";
-import "./board/overview.css";
-import "./board/batches.css";
+import { 读待开申请们 } from "@/packs/finance/lib/board/invoice-ask-db";
+import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
+import { 读财务总览 } from "@/packs/finance/lib/board/board-sum";
+import InvoicingView, { FinanceTabs } from "@/packs/finance/ui/invoicing/InvoicingView";
+import Todo from "@/packs/finance/ui/invoicing/board/Todo";
+import Overview from "@/packs/finance/ui/invoicing/board/Overview";
+import Batches from "@/packs/finance/ui/invoicing/board/Batches";
+import InvoiceAskList from "@/packs/finance/ui/invoicing/InvoiceAskList";
+import ReconImport from "@/packs/finance/ui/invoicing/ReconImport";
+import "@/packs/finance/ui/invoicing/invoicing-page.css";
+import "@/packs/finance/ui/invoicing/board/todo.css";
+import "@/packs/finance/ui/invoicing/board/drawer.css";
+import TodoFocus from "@/packs/finance/ui/invoicing/board/TodoFocus";
+import { 认待办目标, 说办不了 } from "@/packs/finance/lib/board/todo-target";
+import "@/packs/finance/ui/invoicing/board/overview.css";
+import "@/packs/finance/ui/invoicing/board/batches.css";
 import "../projects/[id]/contract-card.css"; // 待办面板里那张参考底价卡的排版
-import "../projects/[id]/finance/finance.css";
+import "@/packs/finance/ui/projects/id/finance/finance.css";
 
 export const dynamic = "force-dynamic";
 
 /**
  * 财务「开票」（E-593 一）：全部订单只出 客户、订单号、金额、开票状态，能勾、能取消。
  * 财务板块开着时页名叫「财务」，分页签 ?tab=待办（默认）/ 总览 / 批次 / 开票；「开票」就是原来整页。
- * 不是财务 / 系统管理员的人打开这个地址给一页「没有权限」的说明（左栏也没有这一项）。读法和范围在 lib/project/invoice-list.ts
+ * 不是财务 / 系统管理员的人打开这个地址给一页「没有权限」的说明（左栏也没有这一项）。读法和范围在 packs/finance/lib/invoice-list.ts
  */
 async function InvoicingPage({ searchParams }: { searchParams: Promise<{ status?: string; keyword?: string; createdFrom?: string; createdTo?: string; page?: string; pageSize?: string; tab?: string; todo?: string }> }) {
   const me = await requireUser();

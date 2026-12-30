@@ -6,8 +6,8 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string } }));
 /** 插在「查完再写」中间：动作在事务外读完、进财务写段之前跑一次 */
 const 写前 = vi.hoisted(() => ({ fn: null as null | (() => Promise<unknown>) }));
-vi.mock("@/lib/project/finance-board/write", async (orig) => {
-  const m = await orig<typeof import("@/lib/project/finance-board/write")>();
+vi.mock("@/packs/finance/lib/board/write", async (orig) => {
+  const m = await orig<typeof import("@/packs/finance/lib/board/write")>();
   const 插队 = async () => { const f = 写前.fn; 写前.fn = null; await f?.(); };
   return {
     ...m,
@@ -43,15 +43,15 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 看全部, 系统写 } from "@/lib/team-scope";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import * as 货 from "@/lib/project/finance-board/shipment-db";
-import { 撤销已发货, 撤发话 } from "@/lib/project/finance-board/shipment-unship";
-import { 内容版本 } from "@/lib/project/finance-board/content-version";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import * as 货 from "@/packs/finance/lib/board/shipment-db";
+import { 撤销已发货, 撤发话 } from "@/packs/finance/lib/board/shipment-unship";
+import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 岗位发货单们 } from "@/lib/project/finance-board/shipment-read";
-import { 读发货卡 } from "@/lib/project/finance-board/shipment-card";
+import { 岗位发货单们 } from "@/packs/finance/lib/board/shipment-read";
+import { 读发货卡 } from "@/packs/finance/lib/board/shipment-card";
 /** 现取：在没改的源码上跑时，补发那几格照样能红在自己身上 */
-const 客户退回 = async (...a: Parameters<typeof import("@/lib/project/finance-board/shipment-return").客户退回>) => (await import("@/lib/project/finance-board/shipment-return")).客户退回(...a);
+const 客户退回 = async (...a: Parameters<typeof import("@/packs/finance/lib/board/shipment-return").客户退回>) => (await import("@/packs/finance/lib/board/shipment-return")).客户退回(...a);
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 主管: 人, 财务: 人, 生产: 人, 发运: 人, 项目id: string, 客户id: string;
@@ -295,7 +295,7 @@ describe("已交付的补发", () => {
 const 段 = (name: string) => 看全部(() => prisma.entPaymentStage.findFirstOrThrow({ where: { name } }));
 const 冲 = async (name: string, amount: number) => { const s = await 段(name); await 看全部(() => 系统写(async () => { const 款 = await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: T0, amount, currency: "CNY", confirmedAt: T0 } }); await prisma.entPaymentAlloc.create({ data: { projectId: 项目id, paymentId: 款.id, stageId: s.id, amount } }); })); };
 describe("已交付的单撤了再发记应收日，进度条跳过退回批次（T-1386-五四）", () => {
-  const 进度 = async () => { const { 读发货进度 } = await import("@/lib/project/finance-board/ship-steps"); return 以(销售, () => 读发货进度(销售 as never, 项目id, 后(5))); };
+  const 进度 = async () => { const { 读发货进度 } = await import("@/packs/finance/lib/board/ship-steps"); return 以(销售, () => 读发货进度(销售 as never, 项目id, 后(5))); };
   const 重发 = (id: string, t: Date) => 以(发运, () => 货.点已发货(发运, id, { trackingNo: "编造单号9" }, t));
 
   it("唯一一批撤回后同一张重发：应收日＝重发那天，签收后不变", async () => {

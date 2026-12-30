@@ -41,9 +41,9 @@ import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接客户 } from "@/app/(app)/projects/handover/actions";
 import { 建合同Action } from "@/app/(app)/projects/[id]/contract-actions";
-import { 确认回款Action } from "@/app/(app)/projects/[id]/proof-actions";
-import { 记回款 } from "@/app/(app)/projects/payment-actions";
-import { 存项目底价, 存提成分配 } from "@/app/(app)/projects/commission-actions";
+import { 确认回款Action } from "@/packs/finance/ui/projects/id/proof-actions";
+import { 记回款 } from "@/packs/finance/ui/projects/payment-actions";
+import { 存项目底价, 存提成分配 } from "@/packs/finance/ui/projects/commission-actions";
 
 /** 工作日上午（北京）；造数和动作都从它推 */
 const 现在 = 1_700_013_600_000;

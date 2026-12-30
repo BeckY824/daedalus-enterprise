@@ -17,8 +17,8 @@ const plugin: Plugin = { name: "stubs", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';
-    import ShipmentCard from '@/app/(app)/projects/[id]/finance/ShipmentCard';
-    import PostShell from '@/app/(app)/shipping/PostShell';
+    import ShipmentCard from '@/packs/finance/ui/projects/id/finance/ShipmentCard';
+    import PostShell from '@/packs/finance/ui/shipping/PostShell';
     const 长=${JSON.stringify(长)};
     const 单={id:'s1',seq:1,status:'待放行',method:'叫车',expectedDay:'2000-01-01',content:长,receiverName:'收货甲',receiverPhone:'13800000009',address:长,已请代办:true};
     const 数={单们:[单],当前:'s1',能:{},开通前:null,摆数:null,先取消才能标:false};

@@ -10,7 +10,7 @@ import {
 import { 角色组合问题, 是只读角色们 } from "@/lib/sync/dept-policy";
 import { 按教练字段 } from "@/lib/enterprise/field-perm-table";
 import { 组织范围of } from "@/lib/enterprise/visibility";
-import { 能看提成 } from "@/lib/project/commission-db";
+import { 能看提成 } from "@/packs/finance/lib/commission-db";
 import { 发起身份of } from "@/packs/coach/lib/coach-topic";
 import { 去教练 } from "@/lib/enterprise/coach-union-phone";
 import { 要打码, 给人看的文件名, 给人看的文字 } from "@/lib/enterprise/recording/rec";

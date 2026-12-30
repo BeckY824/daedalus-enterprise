@@ -28,7 +28,7 @@ beforeAll(async () => {
       import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,Button,ConfigProvider,Input,Popover} from 'antd';import zhCN from 'antd/locale/zh_CN';
       import {ThunderboltOutlined} from '@ant-design/icons';import AiCost from '@/components/AiCost';import {WhyOff} from '@/components/SchemeC';import Consequence from '@/components/ConsequenceDialog';
       import Transfer from '@/app/(app)/customers/TransferDialog';import Approvals from '@/app/(app)/pool/approvals/ReleaseApprovalView';
-      import Linked from '@/app/(app)/customers/[id]/LinkedCustomers';import {PayFxLine} from '@/app/(app)/projects/[id]/PaymentFx';
+      import Linked from '@/app/(app)/customers/[id]/LinkedCustomers';import {PayFxLine} from '@/packs/finance/ui/projects/id/PaymentFx';
       import {ProjectContractsCard as Contracts} from '@/app/(app)/projects/[id]/ProjectContractsCard';
       const 申请={id:'r1',userId:'u1',申请人:'申请人甲',kind:'customer',targetId:'t1',名称:'客户甲',reason:'客户要求',createdAt:'2000-01-02T03:04:05.000Z',day:'2000-01-02'};
       function 壳(){const [灰,set灰]=useState(true);return <div onClick={()=>{window.__行=(window.__行??0)+1}} style={{padding:80}}>

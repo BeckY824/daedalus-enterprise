@@ -7,7 +7,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 能填结算, type 谁 } from "@/lib/enterprise/permissions";
 import { getCurrentUser } from "@/lib/auth";
 import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
-import { 处理发票识别 } from "@/lib/invoice-ocr/handle";
+import { 处理发票识别 } from "@/packs/finance/lib/invoice-ocr/handle";
 import { 外贸项目 } from "@/lib/project/foreign-line";
 import { 包库 } from "@/lib/pack-db";
 
@@ -19,7 +19,7 @@ export const runtime = "nodejs";
 /**
  * 发票自动识别（E-1296 第 1 条）：财务上传发票图片 / PDF，回预填字段（号码、代码、价税合计、币种、开票日期、购方名）。
  * 只用本机识别（和扫名片同一个线程池，lib/card-scan/server/pool.ts），不接任何外部模型；只预填、不写库。
- * 开关 = 「发票自动识别」（发票识别开着 = 财务管理开着 + 自己的开关显式开，默认关，关着当没有这个接口）；谁能用 = 能填结算（财务名单 + 系统管理员）。细节见 lib/invoice-ocr/handle.ts
+ * 开关 = 「发票自动识别」（发票识别开着 = 财务管理开着 + 自己的开关显式开，默认关，关着当没有这个接口）；谁能用 = 能填结算（财务名单 + 系统管理员）。细节见 packs/finance/lib/invoice-ocr/handle.ts
  */
 const 记一次 = 建限次(30);
 

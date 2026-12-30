@@ -6,8 +6,8 @@
 import { 每天清飞书暂存 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 收拾卡住的推送 } from "@/packs/feishu/lib/feishu-push";
 import { 处理重推请求 } from "@/packs/feishu/lib/feishu-repush";
-import { 财务通知判 } from "@/lib/project/finance-board/notice-judge";
-import { 钟上财务提醒 } from "@/lib/project/finance-board/due-remind";
+import { 财务通知判 } from "@/packs/finance/lib/board/notice-judge";
+import { 钟上财务提醒 } from "@/packs/finance/lib/board/due-remind";
 import { 装着 } from "./installed";
 import type { 包名, 夜间任务, 夜间位置, 通知判 } from "@/lib/pack-slots";
 

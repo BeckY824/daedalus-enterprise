@@ -20,12 +20,12 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 传凭证附件, 确认回款 } from "@/lib/project/proof-db";
+import { 传凭证附件, 确认回款 } from "@/packs/finance/lib/proof-db";
 import { 没凭证要选话, 不能确认回款话, 凭证关着话 } from "@/lib/project/proof-rules";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 改节点 } from "@/lib/project/db";
-import { 记回款 } from "@/app/(app)/projects/payment-actions";
-import { 确认回款Action } from "@/app/(app)/projects/[id]/proof-actions";
+import { 记回款 } from "@/packs/finance/ui/projects/payment-actions";
+import { 确认回款Action } from "@/packs/finance/ui/projects/id/proof-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const T0 = 1_900_000_000_000;

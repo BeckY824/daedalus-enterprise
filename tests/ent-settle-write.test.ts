@@ -1,5 +1,5 @@
 /**
- * 金额第一刀·写入、权限、提成锁（1212A-67C，lib/project/settle-write.ts）：
+ * 金额第一刀·写入、权限、提成锁（1212A-67C，packs/finance/lib/settle-write.ts）：
  *   一、谁能填 / 确认 / 撤销（销售、销售管理、条线总管理、系统管理员、财务、非名单只读、教练、没设角色 × 开关开 / 关）
  *   二、填的校验（负数 / 0 / 币种必填 / 小数位）、只许订单阶段、状态机、留痕
  *   三、提成：未确认不固定、确认当场固定、没底价补底价当场固定、撤销只退「因这次确认固定」的、早于确认固定的撤销不动、并发两次确认只成一笔、退出再进
@@ -21,14 +21,14 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 结算格of } from "@/lib/project/settle-card";
-import { 填结算, 确认结算, 撤销确认结算, 改已开票金额, 确认后能直接改, 读结算底价 } from "@/lib/project/settle-write";
+import { 结算格of } from "@/packs/finance/lib/settle-card";
+import { 填结算, 确认结算, 撤销确认结算, 改已开票金额, 确认后能直接改, 读结算底价 } from "@/packs/finance/lib/settle-write";
 import {
   结算关着话, 不能填结算话, 不能撤销结算话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 撤销要原因话, 币种必填话,
   金额零话, 金额负数话, 小数位话, 提成已固定不能改底价话, 订单预计金额只读话, 订单底价谁填话, 结算已确认不能合并, 没固定原因,
   结算历史文, 结算动作们, 补底价动作, 没确认不能改开票话, 改开票要原因话, 改开票原因太长话, 填数对不上话, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "@/lib/project/settle-words";
-import { 存项目底价, 读项目提成, 能看提成, 节点变了的提成, 提醒补底价, 补底价键, 分到人补底价提醒, 固定实际提成 } from "@/lib/project/commission-db";
+import { 存项目底价, 读项目提成, 能看提成, 节点变了的提成, 提醒补底价, 补底价键, 分到人补底价提醒, 固定实际提成 } from "@/packs/finance/lib/commission-db";
 import { 改项目 } from "@/lib/project/db";
 import { 阶段和钱拦 } from "@/lib/enterprise/project-merge";
 import { 开票列表财务, 能填结算, 能撤销结算确认 } from "@/lib/enterprise/permissions";
@@ -153,7 +153,7 @@ describe("一、谁能填 / 确认 / 撤销", () => {
   });
 
   it("写函数的第一句是开关、再是视图写拦、再是身份（静态：顺序不能颠倒）", async () => {
-    const 源 = (await import("node:fs")).readFileSync(new URL("../src/lib/project/settle-write.ts", import.meta.url), "utf8");
+    const 源 = (await import("node:fs")).readFileSync(new URL("../src/packs/finance/lib/settle-write.ts", import.meta.url), "utf8");
     expect(源.indexOf("结算开着()")).toBeLessThan(源.indexOf("视图写拦("));
     expect(源.indexOf("视图写拦(")).toBeLessThan(源.indexOf("能填结算(me, org)"));
   });

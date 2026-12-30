@@ -326,11 +326,11 @@ export type 项目详情 = {
   原是市场成员?: true;
   balanceSettled: boolean; balanceSettledBy: string | null; balanceSettledAt: string | null;
   acceptancePassed: boolean; acceptancePassedBy: string | null; acceptancePassedAt: string | null; 验收日?: string;
-  /** 企业版「已开票」（12-15 第三批，lib/project/invoiced.ts）：不是企业版不传。能勾 / 取消不给 由服务端算，点了服务端再判 */
+  /** 企业版「已开票」（12-15 第三批，packs/finance/lib/invoiced.ts）：不是企业版不传。能勾 / 取消不给 由服务端算，点了服务端再判 */
   已开票?: 已开票格;
   /** 去勾选能力开关开着才传（金额第二刀 F）：居间费 / 其他费用摆不摆、扣不扣；不传 = 都摆都扣 */
   费用显?: { 居间费: boolean; 其他费用: boolean };
-  /** 企业版「结算」（金额第一刀·界面，lib/project/settle-card.ts）：「财务管理」关着 / 创建人只读视图不传；订单 = false 时只带开关，给底价、预计成交金额改叫法用 */
+  /** 企业版「结算」（金额第一刀·界面，packs/finance/lib/settle-card.ts）：「财务管理」关着 / 创建人只读视图不传；订单 = false 时只带开关，给底价、预计成交金额改叫法用 */
   结算?: 结算格;
   /** 企业版「金额待核」（E-658 二，lib/project/amount-pending.ts）：不是企业版不传。待核 = 角标；能切 = 系统管理员才给，服务端再判 */
   金额待核?: { 待核: boolean; 能切: boolean };

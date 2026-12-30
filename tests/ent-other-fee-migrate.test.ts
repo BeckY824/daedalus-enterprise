@@ -13,8 +13,8 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 // 事务里「按新设置重算」靠 读算法包：包一层，让用例能在第二次取（写完之后）时把算法换成别的，模拟「迁移把可开票金额改了」
 const 钩 = vi.hoisted(() => ({ 后次改: false, 次数: 0 }));
-vi.mock("@/lib/project/fee-algo", async (原) => {
-  const m = await 原<typeof import("@/lib/project/fee-algo")>();
+vi.mock("@/packs/finance/lib/fee-algo", async (原) => {
+  const m = await 原<typeof import("@/packs/finance/lib/fee-algo")>();
   return { ...m, 读算法包: async (...a: Parameters<typeof m.读算法包>) => { const r = await m.读算法包(...a); 钩.次数 += 1; return 钩.后次改 && 钩.次数 >= 2 && r ? { ...r, 算法: { ...r.算法, 其他费用: true } } : r; } };
 });
 
@@ -25,16 +25,16 @@ import { 写能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 读开票页 } from "@/lib/project/invoice-list";
-import { 数其他费用, 迁其他费用, 撤回其他费用迁移, 默认可填角色 } from "@/lib/project/other-fee-migrate";
-import { 读已存算法设置, 其他费用已迁出, 刷新其他费用迁出镜像, 可填角色键们 } from "@/lib/project/fee-algo";
-import { 读费用设置 } from "@/lib/project/fee-settings";
+import { 读开票页 } from "@/packs/finance/lib/invoice-list";
+import { 数其他费用, 迁其他费用, 撤回其他费用迁移, 默认可填角色 } from "@/packs/finance/lib/other-fee-migrate";
+import { 读已存算法设置, 其他费用已迁出, 刷新其他费用迁出镜像, 可填角色键们 } from "@/packs/finance/lib/fee-algo";
+import { 读费用设置 } from "@/packs/finance/lib/fee-settings";
 import { 查询表 } from "@/lib/agent/query";
-import { 设其他费用已迁出镜像 } from "@/lib/project/fee-other-mirror";
+import { 设其他费用已迁出镜像 } from "@/packs/finance/lib/fee-other-mirror";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
-import { 存算法设置, 加费用字段 } from "@/lib/project/fee-fields-admin";
+import { 存算法设置, 加费用字段 } from "@/packs/finance/lib/fee-fields-admin";
 
 const 固定 = new Date(1_700_000_000_000);
 let 管理: { id: string; name: string; email: string; role: string; title: string; avatar: null };

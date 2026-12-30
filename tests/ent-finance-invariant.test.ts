@@ -18,16 +18,16 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 确认回款, 撤销回款确认 } from "@/lib/project/proof-db";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { 确认回款, 撤销回款确认 } from "@/packs/finance/lib/proof-db";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 建合同 } from "@/lib/project/contracts-db";
-import { 发起变更, 审变更, 传签好件, 先撤结算话 } from "@/lib/project/finance-board/contract-change-db";
-import { 填结算, 确认结算, 撤销确认结算 } from "@/lib/project/settle-write";
-import { 记回款, 删回款 } from "@/lib/project/payment-db";
-import { 存付款阶段 } from "@/lib/project/finance-board/stage-db";
-import { 付款情况, 转抵多收, 退多收 } from "@/lib/project/finance-board/stage-view-db";
-import { 确认退款, 撤销退款确认 } from "@/app/(app)/projects/[id]/finance/refund-actions";
-import { 退款话 } from "@/lib/project/finance-board/refund-db";
+import { 发起变更, 审变更, 传签好件, 先撤结算话 } from "@/packs/finance/lib/board/contract-change-db";
+import { 填结算, 确认结算, 撤销确认结算 } from "@/packs/finance/lib/settle-write";
+import { 记回款, 删回款 } from "@/packs/finance/lib/payment-db";
+import { 存付款阶段 } from "@/packs/finance/lib/board/stage-db";
+import { 付款情况, 转抵多收, 退多收 } from "@/packs/finance/lib/board/stage-view-db";
+import { 确认退款, 撤销退款确认 } from "@/packs/finance/ui/projects/id/finance/refund-actions";
+import { 退款话 } from "@/packs/finance/lib/board/refund-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 客户id = "";

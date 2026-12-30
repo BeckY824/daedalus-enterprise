@@ -16,8 +16,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 建发票, 改发票, 作废发票 } from "@/lib/project/proof-db";
-import { 凭证卡数据of } from "@/lib/project/proof-card-db";
+import { 建发票, 改发票, 作废发票 } from "@/packs/finance/lib/proof-db";
+import { 凭证卡数据of } from "@/packs/finance/lib/proof-card-db";
 import { 权限组织 } from "@/lib/enterprise/org";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

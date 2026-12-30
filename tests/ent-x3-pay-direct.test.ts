@@ -16,7 +16,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { runAgent } from "@/lib/agent/run";
-import { 认回款问法, 回款直答 } from "@/lib/agent/payment-direct";
+import { 认回款问法, 回款直答 } from "@/packs/finance/lib/agent/payment-direct";
 
 const 人: Record<string, { id: string; name: string }> = {};
 const 时 = (d: number) => new Date(北京时刻("2000-01-01 08:00").getTime() + d * 86400000);

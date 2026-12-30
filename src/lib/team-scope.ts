@@ -145,7 +145,7 @@ export function 主题写<T>(fn: () => Promise<T>): Promise<T> {
 const 结算写这段 = 全进程上下文<true>("结算写");
 /**
  * 这一段里写 Project / EntCommission（金额第一刀 1212A-67C）：财务（业务角色是只读管理员）填 / 确认结算、订单阶段补底价、确认当场固定提成。
- * 身份已在 lib/project/settle-write.ts / commission-db.ts 存项目底价 里按 能填结算 判过；只放这两张表，包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
+ * 身份已在 packs/finance/lib/settle-write.ts / commission-db.ts 存项目底价 里按 能填结算 判过；只放这两张表，包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
  */
 export function 结算写<T>(fn: () => Promise<T>): Promise<T> {
   return 结算写这段.run(true, async () => await fn());
@@ -153,7 +153,7 @@ export function 结算写<T>(fn: () => Promise<T>): Promise<T> {
 const 比例写这段 = 全进程上下文<true>("比例写");
 /**
  * 这一段里写 Setting（提成比例那一格）：财务（业务角色是只读管理员）配每人提成比例（T-0697，E-1486 第 4 点 B）。
- * 身份已在 lib/project/commission-db.ts 改按人提成比例 里按 能配每人提成比例 判过；只放 Setting 表里 按人提成比例键、提成公式键（T-0699，commission-formula-db.ts 存提成公式）两个键（按键放行，写别的键照样拦），
+ * 身份已在 packs/finance/lib/commission-db.ts 改按人提成比例 里按 能配每人提成比例 判过；只放 Setting 表里 按人提成比例键、提成公式键（T-0699，commission-formula-db.ts 存提成公式）两个键（按键放行，写别的键照样拦），
  * 包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
  */
 export function 比例写<T>(fn: () => Promise<T>): Promise<T> {
@@ -180,7 +180,7 @@ export function 加精写<T>(fn: () => Promise<T>): Promise<T> {
 }
 const 开票写这段 = 全进程上下文<true>("开票写");
 /**
- * 这一段里写 Project（只改已开票那三个字段）：只读管理员里「财务的」勾 / 取消已开票（E-593），身份已在 lib/project/invoiced.ts 勾已开票 里判过（能标已开票 / 取消已开票不给）。
+ * 这一段里写 Project（只改已开票那三个字段）：只读管理员里「财务的」勾 / 取消已开票（E-593），身份已在 packs/finance/lib/invoiced.ts 勾已开票 里判过（能标已开票 / 取消已开票不给）。
  * 只放 Project 一张表；包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
  */
 export function 开票写<T>(fn: () => Promise<T>): Promise<T> {

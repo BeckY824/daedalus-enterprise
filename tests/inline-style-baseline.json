@@ -32,7 +32,6 @@
   "app/(app)/projects/VerifyInbox.tsx": 5,
   "app/(app)/projects/[id]/CustomerReadonlyCard.tsx": 8,
   "app/(app)/projects/[id]/LeadVerifyPanel.tsx": 22,
-  "app/(app)/projects/[id]/ProjectCommission.tsx": 11,
   "app/(app)/projects/[id]/ProjectDetail.tsx": 81,
   "app/(app)/projects/[id]/ProjectExtras.tsx": 1,
   "app/(app)/projects/[id]/ProjectFillRequired.tsx": 10,
@@ -40,7 +39,6 @@
   "app/(app)/projects/[id]/ProjectStages.tsx": 3,
   "app/(app)/projects/[id]/ProjectTeam.tsx": 19,
   "app/(app)/projects/[id]/SameNumberBanner.tsx": 4,
-  "app/(app)/projects/[id]/finance/PaymentsCard.tsx": 5,
   "app/(app)/projects/handover/HandoverView.tsx": 17,
   "app/(app)/projects/new/AttachEntry.tsx": 3,
   "app/(app)/projects/new/SameNumberEntry.tsx": 2,
@@ -69,9 +67,7 @@
   "app/(app)/settings/seg/EditPerm.tsx": 2,
   "app/(app)/settings/seg/FieldPerm.tsx": 2,
   "app/(app)/settings/seg/HoldCap.tsx": 10,
-  "app/(app)/settings/seg/PerUserRates.tsx": 9,
   "app/(app)/settings/seg/PoolRoute.tsx": 1,
-  "app/(app)/settings/seg/Rates.tsx": 11,
   "app/(app)/settings/seg/StageRule.tsx": 13,
   "app/(app)/settings/seg/Timeout.tsx": 15,
   "app/(app)/settings/seg/TrashHelpers.tsx": 2,
@@ -113,5 +109,9 @@
   "packs/channels/ui/ChannelsView.tsx": 10,
   "packs/channels/ui/MainChannels.tsx": 9,
   "packs/feishu/ui/settings/FeishuConnectCard.tsx": 11,
-  "packs/feishu/ui/settings/FeishuPushSwitch.tsx": 2
+  "packs/feishu/ui/settings/FeishuPushSwitch.tsx": 2,
+  "packs/finance/ui/projects/id/ProjectCommission.tsx": 11,
+  "packs/finance/ui/projects/id/finance/PaymentsCard.tsx": 5,
+  "packs/finance/ui/settings/seg/PerUserRates.tsx": 9,
+  "packs/finance/ui/settings/seg/Rates.tsx": 11
 }

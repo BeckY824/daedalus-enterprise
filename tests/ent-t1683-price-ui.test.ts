@@ -21,10 +21,10 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 改节点 } from "@/lib/project/db";
-import { 存建议价, 读建议价 } from "@/lib/project/finance-board/price-db";
-import { 读请财务填 } from "@/lib/project/finance-board/price-ask";
+import { 存建议价, 读建议价 } from "@/packs/finance/lib/board/price-db";
+import { 读请财务填 } from "@/packs/finance/lib/board/price-ask";
 import { 归类, 要带出需求类型, 算窗口状态, type 窗里环境 } from "@/lib/project/required-fill";
-import { 财务步还差 } from "@/lib/project/finance-required-db";
+import { 财务步还差 } from "@/packs/finance/lib/finance-required-db";
 import { 看全部 } from "@/lib/team-scope";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -46,7 +46,7 @@ const 项目 = async () => (await 看全部(() => prisma.project.findUnique({ wh
 const 停在 = (phase: string, node: string) => 改({ phase, node });
 const 推走 = () => 以(销售, () => 改节点(销售, 项目id, { phase: "商机", node: "成交推进", result: null }));
 const 定价 = () => 以(财务, () => 存建议价(财务, 项目id, { price: 100000, currency: "CNY", quotedBy: "编造报价人" }, T0));
-const 待办 = () => 以(财务, async () => (await (await import("@/lib/project/finance-board/board-todo")).读财务待办(财务 as never, T0))!.底价.map((r) => r.id));
+const 待办 = () => 以(财务, async () => (await (await import("@/packs/finance/lib/board/board-todo")).读财务待办(财务 as never, T0))!.底价.map((r) => r.id));
 const 催 = () => 看全部(() => prisma.entNotice.count({ where: { dedupeKey: { startsWith: "price-need:" } } }));
 const 走进 = async () => {
   const { 改项目节点 } = await import("@/lib/project/node-write");

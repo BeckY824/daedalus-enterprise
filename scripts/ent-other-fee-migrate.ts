@@ -1,5 +1,5 @@
 /**
- * 「其他费用」迁成同名自定义费用字段（T-0499，E-1146 第 4 条）。规则、撤回条件见 src/lib/project/other-fee-migrate.ts 头注。
+ * 「其他费用」迁成同名自定义费用字段（T-0499，E-1146 第 4 条）。规则、撤回条件见 src/packs/finance/lib/other-fee-migrate.ts 头注。
  * 默认只数不写（不改库、不落文件）。输出只有条数和项目 id，不写名称、号码、具体金额。
  *
  * 用法：库只由环境变量 DATABASE_URL 指定（不接受库路径参数）；CRM_ENTERPRISE=1 和 DATABASE_URL 缺一个就停。开头第一行打印连到的库文件真实路径，先核再往下。
@@ -17,7 +17,7 @@
  * c2 部署目录是 standalone 构建、没有 tsx / esbuild：本机打成一个 cjs 放 app 目录下用服务器自带 node 跑（做法同 ent-settle-history.ts 头注）。
  */
 import { prisma } from "@/lib/prisma";
-import { 数其他费用, 迁其他费用, 撤回其他费用迁移, 默认可填角色 } from "@/lib/project/other-fee-migrate";
+import { 数其他费用, 迁其他费用, 撤回其他费用迁移, 默认可填角色 } from "@/packs/finance/lib/other-fee-migrate";
 
 const 开关 = ["--apply"];
 const 带值 = ["--basis", "--操作人", "--list", "--revert", "--expect", "--expect-projects", "--fill-roles"];

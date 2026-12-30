@@ -14,7 +14,7 @@ const plugin: Plugin = { name: "stub", setup(b) {
 } };
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `import React from 'react';import {createRoot} from 'react-dom/client';
-    import {AcceptDayCell} from '@/app/(app)/projects/[id]/finance/AcceptDay';
+    import {AcceptDayCell} from '@/packs/finance/ui/projects/id/finance/AcceptDay';
     createRoot(document.getElementById('root')).render(<AcceptDayCell projectId="p1" 日="${日(-3)}" 能改={window.能改} 忙={false} 跑={(f)=>f()}/>);`, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);

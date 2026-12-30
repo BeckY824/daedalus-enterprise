@@ -24,7 +24,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 建发票, 作废发票, 退回凭证, 传凭证附件, 列凭证附件 } from "@/lib/project/proof-db";
+import { 建发票, 作废发票, 退回凭证, 传凭证附件, 列凭证附件 } from "@/packs/finance/lib/proof-db";
 import { 其他原因要写话, 原因不在名单话, 原因太长话, 规整原因 } from "@/lib/project/proof-rules";
 import { 发票作废原因选项, 退回原因选项 } from "@/lib/project/proof-card";
 import { 合其他, 其他没写好 } from "@/lib/enterprise/dict-kinds";

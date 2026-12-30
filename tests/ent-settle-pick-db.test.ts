@@ -15,8 +15,8 @@ vi.mock("@/lib/business", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
-import { 读项目提成, 固定实际提成, 提醒补底价, 读底价提示 } from "@/lib/project/commission-db";
+import { 改按人提成比例 } from "@/packs/finance/ui/projects/commission-actions";
+import { 读项目提成, 固定实际提成, 提醒补底价, 读底价提示 } from "@/packs/finance/lib/commission-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";

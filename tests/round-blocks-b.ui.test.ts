@@ -40,7 +40,7 @@ beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {themeConfig} from '@/lib/theme';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import InvoicingView from '@/app/(app)/invoicing/InvoicingView';import ReconImport from '@/app/(app)/invoicing/ReconImport';
+    import InvoicingView from '@/packs/finance/ui/invoicing/InvoicingView';import ReconImport from '@/packs/finance/ui/invoicing/ReconImport';
     import ColdListView from '@/app/(app)/projects/cold/ColdListView';import ReleaseApprovalView from '@/app/(app)/pool/approvals/ReleaseApprovalView';import {LegacyTransferList} from '@/app/(app)/projects/LegacyTransfer';
     import MergeRequestsView from '@/app/(app)/customers/merge-requests/MergeRequestsView';import ProjectMergeRequests from '@/app/(app)/customers/merge-requests/ProjectMergeRequests';
     import DupesView from '@/app/(app)/customers/dupes/DupesView';import PlansView from '@/app/(app)/follow-ups/plans/PlansView';import ContactsView from '@/app/(app)/contacts/ContactsView';

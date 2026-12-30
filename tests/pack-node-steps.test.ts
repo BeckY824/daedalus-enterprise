@@ -7,16 +7,16 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const 记 = vi.hoisted(() => ({ 调: [] as string[], 炸: "", 提成前: { 算定于: new Date(0), 线下结清于: null }, 收到: null as unknown, 参: {} as Record<string, unknown[]>, 步名: [] as string[] }));
 const 假 = vi.hoisted(() => (名: string) => vi.fn(async (...参: unknown[]) => { 记.参[名] = 参; 记.调.push(名); if (记.炸 === 名) throw new Error(`炸在${名}`); }));
 vi.mock("@/lib/project/step-timing", () => ({ 计步: (名: string, _id: string, 做: () => unknown) => { 记.步名.push(名.replace("改项目节点·", "")); return 做(); } }));
-vi.mock("@/lib/project/commission-db", () => ({ 节点变了的提成: 假("提成") }));
-vi.mock("@/lib/project/commission-import-skip", () => ({ 导入进订单记号: "导入进订单" }));
-vi.mock("@/lib/project/finance-board/cancel-revert", () => ({ 改回清取消: 假("清平台取消") }));
-vi.mock("@/lib/project/finance-board/cancel-resume", () => ({ 改回接着发货: 假("接着发货") }));
-vi.mock("@/lib/project/order-fx-db", () => ({ 登记赢单汇率: 假("登记赢单汇率") }));
-vi.mock("@/lib/project/finance-board/shipment-enter", () => ({ 进生产备货建发货单: 假("发货建单") }));
-vi.mock("@/lib/project/finance-board/price-ask", () => ({ 进方案敲定问财务: 假("问参考底价") }));
-vi.mock("@/lib/project/finance-board/todo-notice", () => ({ 节点财务待办: 假("财务待办") }));
-vi.mock("@/lib/project/finance-board/change-lost", () => ({ 丢单撤变更: 假("撤合同变更"), 丢单撤开票申请: 假("撤开票申请") }));
-vi.mock("@/lib/project/finance-board/cancel-tell", () => ({
+vi.mock("@/packs/finance/lib/commission-db", () => ({ 节点变了的提成: 假("提成") }));
+vi.mock("@/packs/finance/lib/commission-import-skip", () => ({ 导入进订单记号: "导入进订单" }));
+vi.mock("@/packs/finance/lib/board/cancel-revert", () => ({ 改回清取消: 假("清平台取消") }));
+vi.mock("@/packs/finance/lib/board/cancel-resume", () => ({ 改回接着发货: 假("接着发货") }));
+vi.mock("@/packs/finance/lib/order-fx-db", () => ({ 登记赢单汇率: 假("登记赢单汇率") }));
+vi.mock("@/packs/finance/lib/board/shipment-enter", () => ({ 进生产备货建发货单: 假("发货建单") }));
+vi.mock("@/packs/finance/lib/board/price-ask", () => ({ 进方案敲定问财务: 假("问参考底价") }));
+vi.mock("@/packs/finance/lib/board/todo-notice", () => ({ 节点财务待办: 假("财务待办") }));
+vi.mock("@/packs/finance/lib/board/change-lost", () => ({ 丢单撤变更: 假("撤合同变更"), 丢单撤开票申请: 假("撤开票申请") }));
+vi.mock("@/packs/finance/lib/board/cancel-tell", () => ({
   取消叫停发货: 假("叫停发货"),
   取消前提成: vi.fn(async () => { 记.调.push("读提成"); return 记.提成前; }),
   取消提醒提成: vi.fn(async (_t: unknown, _p: unknown, _r: unknown, 前: unknown) => { 记.调.push("提成取消提醒"); 记.收到 = 前; }),

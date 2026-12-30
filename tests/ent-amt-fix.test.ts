@@ -32,12 +32,12 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 读开票页 } from "@/lib/project/invoice-list";
-import { 记回款, 列回款 } from "@/lib/project/payment-db";
-import { 重取回款汇率 } from "@/lib/project/payment-fx-db";
+import { 读开票页 } from "@/packs/finance/lib/invoice-list";
+import { 记回款, 列回款 } from "@/packs/finance/lib/payment-db";
+import { 重取回款汇率 } from "@/packs/finance/lib/payment-fx-db";
 import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
-import { 确认回款, 撤销回款确认, 换已开票合计 } from "@/lib/project/proof-db";
-import { 改可开票金额 } from "@/lib/project/invoice-adjust";
+import { 确认回款, 撤销回款确认, 换已开票合计 } from "@/packs/finance/lib/proof-db";
+import { 改可开票金额 } from "@/packs/finance/lib/invoice-adjust";
 import { 项目挂件 } from "@/lib/enterprise-import/project-target";
 import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 算回款 } from "@/lib/project/review-extras";
@@ -181,10 +181,10 @@ describe("5 7 首页 AI", () => {
     const 源 = fs.readFileSync(path.resolve(__dirname, "../src/lib/agent/tools.ts"), "utf8");
     const 名单 = 源.match(/const 创建人钱列 = new Set\(\[([^\]]*)\]\)/)![1];
     const 加的 = [...源.matchAll(/\br\["([^"]+)"\]\s*=/g)].map((m) => m[1]);
-    const 证 = fs.readFileSync(path.resolve(__dirname, "../src/lib/project/proof-db.ts"), "utf8");
+    const 证 = fs.readFileSync(path.resolve(__dirname, "../src/packs/finance/lib/proof-db.ts"), "utf8");
     加的.push(...[...证.matchAll(/\br\["([^"]+)"\]\s*=/g)].map((m) => m[1]));
     // 换已开票合计 在 proof-invoice-sum.ts（proof-db.ts 只转出口）
-    const 合 = fs.readFileSync(path.resolve(__dirname, "../src/lib/project/proof-invoice-sum.ts"), "utf8");
+    const 合 = fs.readFileSync(path.resolve(__dirname, "../src/packs/finance/lib/proof-invoice-sum.ts"), "utf8");
     加的.push(...[...合.matchAll(/\br\["([^"]+)"\]\s*=/g)].map((m) => m[1]));
     // 免：金额说明 = 一句文字提示（不带数）；订单金额 / 订单币种 / 金额来源 只在「不是只读创建人的行」里才写（tools.ts 写入处自己判 遮们），不会出现在要清的行里
     const 免 = new Set(["金额说明", "订单金额", "订单币种", "金额来源"]);

@@ -17,10 +17,10 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 确认回款 } from "@/lib/project/proof-db";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { 确认回款 } from "@/packs/finance/lib/proof-db";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import dayjs from "dayjs";
-import { 改回清取消 } from "@/lib/project/finance-board/cancel-revert";
+import { 改回清取消 } from "@/packs/finance/lib/board/cancel-revert";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 

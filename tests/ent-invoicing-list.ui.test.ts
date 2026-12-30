@@ -22,7 +22,7 @@ const plugin: Plugin = { name: "invoicing-ui", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import InvoicingView from '@/app/(app)/invoicing/InvoicingView';
+    import InvoicingView from '@/packs/finance/ui/invoicing/InvoicingView';
     const 行=[
       {id:'a',客户:'编造客户有限公司'.repeat(8),订单号:'编造项目订单名称很长很长'.repeat(6),可开票金额:123456.5,已手改:false,合同金额:130000,居间费:6000,其他费用:543.5,币种:'CNY',已开票:false,取消不给:null},
       {id:'b',客户:'编造客户乙',订单号:'编造项目乙',可开票金额:1800,已手改:true,合同金额:2000,居间费:100,其他费用:null,币种:'USD',已开票:true,取消不给:null},

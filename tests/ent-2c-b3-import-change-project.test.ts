@@ -18,7 +18,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 改项目, 读项目, 无主入池理由 } from "@/lib/enterprise-import/project-target";
-import { 导入进订单记号 } from "@/lib/project/commission-import-skip";
+import { 导入进订单记号 } from "@/packs/finance/lib/commission-import-skip";
 import { 公海无负责人 } from "@/lib/project/pool-owner";
 import { 培育计划来源, 撤培育计划话 } from "@/lib/project/nurture-plan";
 import { 将回收提醒头 } from "@/lib/project/timeout";

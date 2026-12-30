@@ -8,7 +8,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 const 补 = vi.hoisted(() => ({ fn: (_id: string): Promise<void> => Promise.resolve() }));
-vi.mock("@/lib/project/order-fx-db", async (原) => ({ ...(await 原<object>()), 进订单补取: (id: string) => 补.fn(id) }));
+vi.mock("@/packs/finance/lib/order-fx-db", async (原) => ({ ...(await 原<object>()), 进订单补取: (id: string) => 补.fn(id) }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

@@ -61,7 +61,7 @@ const 客 = 夹具.客户;
 const P = "动作 app/(app)/projects/actions.ts#";
 const C = "动作 app/(app)/customers/actions.ts#";
 const D = "动作 app/(app)/customers/[id]/actions.ts#";
-const CM = "动作 app/(app)/projects/commission-actions.ts#";
+const CM = "动作 packs/finance/ui/projects/commission-actions.ts#";
 const H = "动作 app/(app)/customers/handover-actions.ts#";
 const R = "动作 app/(app)/projects/relate-actions.ts#";
 const M = "动作 app/(app)/customers/merge-actions.ts#";
@@ -80,14 +80,14 @@ const 类别用例 = (...改成: string[]) => 类别夹具.map((c) => ({ name: c
 export const 财务夹具 = { 变更: "cc_perm", 申请: "ir_perm", 发货: "sh_perm" } as const;
 const 财务开 = Object.fromEntries(["finance-mgmt", "finance-board", "finance-proof", "multi-contract"].map((k) => [能力键前缀 + k, true]));
 const 财 = (...args: unknown[]): 入参条目 => ({ args, settings: 财务开 });
-const FC = "动作 app/(app)/projects/[id]/finance/contract-change-actions.ts#";
-const FI = "动作 app/(app)/projects/[id]/finance/invoice-ask-actions.ts#";
-const FP = "动作 app/(app)/projects/[id]/finance/price-actions.ts#";
-const FR = "动作 app/(app)/projects/[id]/finance/refund-actions.ts#";
-const FS = "动作 app/(app)/projects/[id]/finance/shipment-actions.ts#";
+const FC = "动作 packs/finance/ui/projects/id/finance/contract-change-actions.ts#";
+const FI = "动作 packs/finance/ui/projects/id/finance/invoice-ask-actions.ts#";
+const FP = "动作 packs/finance/ui/projects/id/finance/price-actions.ts#";
+const FR = "动作 packs/finance/ui/projects/id/finance/refund-actions.ts#";
+const FS = "动作 packs/finance/ui/projects/id/finance/shipment-actions.ts#";
 const 单号 = 财务夹具.发货;
 const 发货单 = { expectedDay: "不填", method: "叫车", content: "测试", receiverName: "测试", receiverPhone: "测试", address: "测试" };
-const PF = "动作 app/(app)/projects/[id]/finance/platform-actions.ts#";
+const PF = "动作 packs/finance/ui/projects/id/finance/platform-actions.ts#";
 
 /**
  * 解除回收暂停：被暂停的人要靠设置现造（上限 1 次 + 一条已发生的超时回收事件），谁能解除按直属上级判。
@@ -115,25 +115,25 @@ export type 入参条目 = unknown[] | { args?: unknown[]; settings?: Record<str
 
 export const 入参表: Record<string, 入参条目> = {
   // 待办右侧面板（只读）和改验收日期：财务开关开着才走得到权限判断；日期用固定的过去日
-  "动作 app/(app)/invoicing/board/todo-detail-actions.ts#读待办详情Action": 财("到账", "perm_none"),
-  "动作 app/(app)/invoicing/board/pending-judge-actions.ts#读老订单提成待定Action": 财(1),
-  "动作 app/(app)/invoicing/board/pending-judge-actions.ts#批量判项目提成待判定": 财(["perm_none"], "线下"),
-  "动作 app/(app)/projects/[id]/finance/accept-day-actions.ts#改验收日期Action": 财(项, "2000-01-03"),
-  "动作 app/(app)/shipping/stop-actions.ts#知道停下了动作": ["ntc_none"],
+  "动作 packs/finance/ui/invoicing/board/todo-detail-actions.ts#读待办详情Action": 财("到账", "perm_none"),
+  "动作 packs/finance/ui/invoicing/board/pending-judge-actions.ts#读老订单提成待定Action": 财(1),
+  "动作 packs/finance/ui/invoicing/board/pending-judge-actions.ts#批量判项目提成待判定": 财(["perm_none"], "线下"),
+  "动作 packs/finance/ui/projects/id/finance/accept-day-actions.ts#改验收日期Action": 财(项, "2000-01-03"),
+  "动作 packs/finance/ui/shipping/stop-actions.ts#知道停下了动作": ["ntc_none"],
   [`${FS}需要发货动作`]: 财(项, 发货单),
   [`${FS}只存货动作`]: 财(项, { content: "测试", address: "测试" }),
-  ["动作 app/(app)/projects/[id]/finance/contract-extra-actions.ts#设无定金Action"]: 财(项, true),
-  ["动作 app/(app)/projects/[id]/finance/contract-extra-actions.ts#确认订单Action"]: 财(项, { amount: 1, currency: "CNY", 看到的: "" }),
-  ["动作 app/(app)/projects/[id]/finance/contract-extra-actions.ts#退回订单确认Action"]: 财(项, "测试", ""),
-  ["动作 app/(app)/projects/[id]/finance/contract-extra-actions.ts#请重传合同Action"]: 财(项, "测试"),
+  ["动作 packs/finance/ui/projects/id/finance/contract-extra-actions.ts#设无定金Action"]: 财(项, true),
+  ["动作 packs/finance/ui/projects/id/finance/contract-extra-actions.ts#确认订单Action"]: 财(项, { amount: 1, currency: "CNY", 看到的: "" }),
+  ["动作 packs/finance/ui/projects/id/finance/contract-extra-actions.ts#退回订单确认Action"]: 财(项, "测试", ""),
+  ["动作 packs/finance/ui/projects/id/finance/contract-extra-actions.ts#请重传合同Action"]: 财(项, "测试"),
   [`${FR}发起退款Action`]: 财(项, { paymentId: "pay_perm", amount: 1, currency: "CNY", reason: "测试" }),
   [`${FR}退回退款Action`]: 财("rf_perm", "测试"),
   [`${FR}撤回退款Action`]: 财("rf_perm"),
   [`${FR}确认取消Action`]: 财(项, {}),
   [`${FR}改留下金额Action`]: 财(项, { keep: 1 }),
-  ["动作 app/(app)/projects/[id]/finance/stage-actions.ts#存付款阶段Action"]: 财(项, [{ name: "定金", percent: 100, triggerEvent: "发货" }]),
-  ["动作 app/(app)/projects/[id]/finance/stage-actions.ts#改冲抵Action"]: 财("pay_perm", []),
-  ["动作 app/(app)/invoicing/board/order-no-actions.ts#存销售订单号Action"]: 财(项, "测试单号", ""),
+  ["动作 packs/finance/ui/projects/id/finance/stage-actions.ts#存付款阶段Action"]: 财(项, [{ name: "定金", percent: 100, triggerEvent: "发货" }]),
+  ["动作 packs/finance/ui/projects/id/finance/stage-actions.ts#改冲抵Action"]: 财("pay_perm", []),
+  ["动作 packs/finance/ui/invoicing/board/order-no-actions.ts#存销售订单号Action"]: 财(项, "测试单号", ""),
   [`${FS}改发货申请动作`]: 财(项, 单号, 发货单),
   [`${FS}再提发货动作`]: 财(项, 单号),
   [`${FS}改完再提动作`]: 财(项, 单号, 发货单),
@@ -162,7 +162,7 @@ export const 入参表: Record<string, 入参条目> = {
   [`${FI}提开票申请Action`]: 财(项, { title: "测试抬头", invoiceKind: "普票", amount: 1, currency: "CNY" }),
   [`${FI}撤回开票申请Action`]: 财(项, 财务夹具.申请),
   [`${FI}退回开票申请Action`]: 财(项, 财务夹具.申请, "测试"),
-  ["动作 app/(app)/projects/[id]/finance/pay-part-actions.ts#改回款归属"]: 财("无此回款", "新加的"),
+  ["动作 packs/finance/ui/projects/id/finance/pay-part-actions.ts#改回款归属"]: 财("无此回款", "新加的"),
   [`${PF}读平台单Action`]: 财(项),
   [`${PF}读平台总账Action`]: 财(),
   [`${PF}标平台单Action`]: { settings: 财务开, cases: [{ name: "标上", args: [项, true] }, { name: "取消标记", args: [项, false] }] },
@@ -182,17 +182,17 @@ export const 入参表: Record<string, 入参条目> = {
   [`${PF}作废到账Action`]: 财("无此到账", "测试"),
   [`${PF}结清批次Action`]: 财("无此批次"),
   [`${PF}作废批次Action`]: 财("无此批次", "测试"),
-  ["动作 app/(app)/projects/[id]/finance/surplus-actions.ts#转抵多收"]: 财(项, "CNY"),
-  ["动作 app/(app)/projects/[id]/finance/refund-actions.ts#确认退款"]: 财("夹具里没有这张单"),
-  ["动作 app/(app)/projects/[id]/finance/refund-actions.ts#作废退款单"]: 财("夹具里没有这张单", "不退了"),
-  ["动作 app/(app)/projects/[id]/finance/refund-actions.ts#撤销退款确认"]: 财("夹具里没有这张单", "记错了"),
+  ["动作 packs/finance/ui/projects/id/finance/surplus-actions.ts#转抵多收"]: 财(项, "CNY"),
+  ["动作 packs/finance/ui/projects/id/finance/refund-actions.ts#确认退款"]: 财("夹具里没有这张单"),
+  ["动作 packs/finance/ui/projects/id/finance/refund-actions.ts#作废退款单"]: 财("夹具里没有这张单", "不退了"),
+  ["动作 packs/finance/ui/projects/id/finance/refund-actions.ts#撤销退款确认"]: 财("夹具里没有这张单", "记错了"),
   [`${FP}读建议价Action`]: 财(项),
   [`${FP}读请财务填Action`]: 财(项),
   [`${FP}请财务填Action`]: 财(项),
   [`${FP}存建议价Action`]: 财(项, { price: 100, currency: "CNY", quotedBy: "测试" }),
   [`${FP}存比价汇率Action`]: 财(项, [{ 币种: "USD", 率: 7, 原: null }]),
-  "动作 app/(app)/settings/finance-gate-actions.ts#设低价办法动作": 财("一律不能低于"),
-  "动作 app/(app)/settings/finance-gate-actions.ts#设提醒天数Action": 财("到期", 7),
+  "动作 packs/finance/ui/settings/finance-gate-actions.ts#设低价办法动作": 财("一律不能低于"),
+  "动作 packs/finance/ui/settings/finance-gate-actions.ts#设提醒天数Action": 财("到期", 7),
   "动作 app/(app)/settings/tenure-actions.ts#改入职日期Action": ["perm_none", "2000-01-03"],
   "动作 app/(app)/settings/tenure-actions.ts#就用恢复那天Action": ["perm_none"],
   "动作 app/(app)/settings/org-actions.ts#设指定人": 财("生产", []),
@@ -215,9 +215,9 @@ export const 入参表: Record<string, 入参条目> = {
   [`${P}销售认领Action`]: ["pj_perm_vclaim", true],
   [`${P}撤回验证Action`]: ["pj_perm_vrev"],
   [`${CM}存项目底价`]: [项, 100],
-  ["动作 app/(app)/projects/commission-formula-actions.ts#存提成公式"]: [{}],
-  ["动作 app/(app)/projects/commission-formula-actions.ts#读公式试算"]: ["p_sales"],
-  ["动作 app/(app)/projects/commission-formula-actions.ts#公式没固定名单"]: ["p_sales"],
+  ["动作 packs/finance/ui/projects/commission-formula-actions.ts#存提成公式"]: [{}],
+  ["动作 packs/finance/ui/projects/commission-formula-actions.ts#读公式试算"]: ["p_sales"],
+  ["动作 packs/finance/ui/projects/commission-formula-actions.ts#公式没固定名单"]: ["p_sales"],
   [`${P}补填项目底价`]: [项, 100, "CNY"],
   [`${R}加关联客户Action`]: [项, 关联客户夹具.加, []],
   [`${R}解除关联客户Action`]: [项, 关联客户夹具.解],

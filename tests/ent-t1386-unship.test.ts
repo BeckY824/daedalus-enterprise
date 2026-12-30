@@ -6,8 +6,8 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string } }));
 /** 插在「查完再写」中间：动作在事务外读完、进财务写段之前跑一次 */
 const 写前 = vi.hoisted(() => ({ fn: null as null | (() => Promise<unknown>) }));
-vi.mock("@/lib/project/finance-board/write", async (orig) => {
-  const m = await orig<typeof import("@/lib/project/finance-board/write")>();
+vi.mock("@/packs/finance/lib/board/write", async (orig) => {
+  const m = await orig<typeof import("@/packs/finance/lib/board/write")>();
   const 插队 = async () => { const f = 写前.fn; 写前.fn = null; await f?.(); };
   return {
     ...m,
@@ -38,13 +38,13 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 看全部, 系统写 } from "@/lib/team-scope";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import * as 货 from "@/lib/project/finance-board/shipment-db";
-import { 撤销已发货, 撤发话 } from "@/lib/project/finance-board/shipment-unship";
-import { 内容版本 } from "@/lib/project/finance-board/content-version";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import * as 货 from "@/packs/finance/lib/board/shipment-db";
+import { 撤销已发货, 撤发话 } from "@/packs/finance/lib/board/shipment-unship";
+import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 岗位发货单们 } from "@/lib/project/finance-board/shipment-read";
-import { 读发货卡 } from "@/lib/project/finance-board/shipment-card";
+import { 岗位发货单们 } from "@/packs/finance/lib/board/shipment-read";
+import { 读发货卡 } from "@/packs/finance/lib/board/shipment-card";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 主管: 人, 财务: 人, 生产: 人, 发运: 人, 项目id: string, 客户id: string;

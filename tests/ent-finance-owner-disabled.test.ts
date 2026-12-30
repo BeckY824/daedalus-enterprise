@@ -6,8 +6,8 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string } }));
 /** 插在「查完再写」中间：动作在事务外读完、进财务写段之前跑一次 */
 const 写前 = vi.hoisted(() => ({ fn: null as null | (() => Promise<unknown>) }));
-vi.mock("@/lib/project/finance-board/write", async (orig) => {
-  const m = await orig<typeof import("@/lib/project/finance-board/write")>();
+vi.mock("@/packs/finance/lib/board/write", async (orig) => {
+  const m = await orig<typeof import("@/packs/finance/lib/board/write")>();
   return { ...m, 按身份写: async (...a: Parameters<typeof m.按身份写>) => { const f = 写前.fn; 写前.fn = null; await f?.(); return m.按身份写(...a); } };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -28,17 +28,17 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 改项目, 改节点 } from "@/lib/project/db";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import * as 货 from "@/lib/project/finance-board/shipment-db";
-import { 内容版本 } from "@/lib/project/finance-board/content-version";
-import { 备货只能点话, 没放行物流话, 没放行推进话 } from "@/lib/project/finance-board/shipment-gate";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import * as 货 from "@/packs/finance/lib/board/shipment-db";
+import { 内容版本 } from "@/packs/finance/lib/board/content-version";
+import { 备货只能点话, 没放行物流话, 没放行推进话 } from "@/packs/finance/lib/board/shipment-gate";
 import { 改项目节点 } from "@/lib/project/node-write";
-import { 岗位发货单们 } from "@/lib/project/finance-board/shipment-read";
+import { 岗位发货单们 } from "@/packs/finance/lib/board/shipment-read";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 通知到账 } from "@/lib/project/finance-board/proof-extra";
-import { 汇率改好通知, 底价填好通知 } from "@/lib/project/finance-board/price-ask";
-import { 财务提醒扫一遍 } from "@/lib/project/finance-board/due-remind";
-import { 钱 } from "@/lib/project/finance-board/merge-money";
+import { 通知到账 } from "@/packs/finance/lib/board/proof-extra";
+import { 汇率改好通知, 底价填好通知 } from "@/packs/finance/lib/board/price-ask";
+import { 财务提醒扫一遍 } from "@/packs/finance/lib/board/due-remind";
+import { 钱 } from "@/packs/finance/lib/board/merge-money";
 import { 阶段和钱拦 } from "@/lib/enterprise/project-merge";
 import { 建项目, 改项目 as 导入改项目, 跳过位置格, 导入没放行话 } from "@/lib/enterprise-import/project-target";
 

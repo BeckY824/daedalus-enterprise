@@ -253,7 +253,7 @@ describe("七、界面静态约束（方案 C、手机宽）", () => {
     const 详 = 读("src/app/(app)/projects/[id]/ProjectDetail.tsx");
     expect(详.match(/合同卡落点\)/g)?.length).toBe(2);
     // 1217A-179：合同金额格搬进 ProjectAmountCard.tsx
-    expect(读("src/app/(app)/projects/[id]/ProjectAmountCard.tsx")).toMatch(/字段能改\("商机金额"\) && !p\.合同卡\?\.合同们\.length/);
+    expect(读("src/packs/finance/ui/projects/id/ProjectAmountCard.tsx")).toMatch(/字段能改\("商机金额"\) && !p\.合同卡\?\.合同们\.length/);
   });
   it("load.ts：合同卡只在多合同开着时取（关着不查）", () => {
     expect(读("src/app/(app)/projects/[id]/load.ts")).toMatch(/多合同开着\(\) \? await 合同卡数据of/);

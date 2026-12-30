@@ -3,7 +3,7 @@ import { 外壳口of } from "@/packs/shell-entries";
 
 const 包里 = vi.hoisted(() => ({ 开票: vi.fn(), 教练台: vi.fn(), 矩阵: vi.fn(), 话术库: vi.fn(), 待确认: vi.fn(), 主题: vi.fn(), 岗位: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ 岗位登录人: 包里.岗位 }));
-vi.mock("@/lib/project/invoice-list", () => ({ 能用开票列表: 包里.开票 }));
+vi.mock("@/packs/finance/lib/invoice-list", () => ({ 能用开票列表: 包里.开票 }));
 vi.mock("@/packs/coach/lib/coach-desk-config", () => ({ 教练台入口of: 包里.教练台 }));
 vi.mock("@/packs/coach/lib/skill-score-db", () => ({ 能力矩阵入口of: 包里.矩阵 }));
 vi.mock("@/packs/coach/lib/script-roles", () => ({ 能进话术库: 包里.话术库 }));

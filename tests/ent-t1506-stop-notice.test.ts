@@ -22,13 +22,13 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 看全部 } from "@/lib/team-scope";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import * as 货 from "@/lib/project/finance-board/shipment-db";
-import { 内容版本 } from "@/lib/project/finance-board/content-version";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import * as 货 from "@/packs/finance/lib/board/shipment-db";
+import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
 import { 读消息页 } from "@/app/(app)/notice-actions";
-import { 我的停下通知 } from "@/lib/project/finance-board/stop-notice";
-import { 知道停下了动作 } from "@/app/(app)/shipping/stop-actions";
+import { 我的停下通知 } from "@/packs/finance/lib/board/stop-notice";
+import { 知道停下了动作 } from "@/packs/finance/ui/shipping/stop-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 财二: 人, 生产: 人, 发运: 人, 项目id = "", 客户id = "";

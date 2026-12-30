@@ -22,7 +22,6 @@
   "app/(app)/pool/actions.ts": 7,
   "app/(app)/pool/pool-body.tsx": 1,
   "app/(app)/projects/[id]/load.ts": 1,
-  "app/(app)/projects/commission-actions.ts": 2,
   "app/(app)/projects/handover/page.tsx": 1,
   "app/(app)/projects/relate-actions.ts": 1,
   "app/(app)/settings/actions.ts": 1,
@@ -125,14 +124,12 @@
   "lib/project/blocker.ts": 7,
   "lib/project/board-member.ts": 1,
   "lib/project/carry-tasks.ts": 4,
-  "lib/project/commission-db.ts": 2,
   "lib/project/customer-detail-direct.ts": 1,
   "lib/project/customer-list-projects.ts": 1,
   "lib/project/db.ts": 12,
   "lib/project/home-cards-db.ts": 2,
   "lib/project/home-cards.ts": 3,
   "lib/project/import-history-db.ts": 28,
-  "lib/project/invoiced.ts": 3,
   "lib/project/lead-verify-guard.ts": 2,
   "lib/project/lead-verify.ts": 2,
   "lib/project/list.ts": 18,
@@ -171,5 +168,8 @@
   "packs/channels/ui/actions.ts": 2,
   "packs/coach/lib/coach-topic-db.ts": 5,
   "packs/feishu/lib/feishu-login.ts": 1,
-  "packs/feishu/lib/feishu-push.ts": 8
+  "packs/feishu/lib/feishu-push.ts": 8,
+  "packs/finance/lib/commission-db.ts": 2,
+  "packs/finance/lib/invoiced.ts": 3,
+  "packs/finance/ui/projects/commission-actions.ts": 2
 }

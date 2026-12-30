@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
 import { 读体 } from "@/lib/attachment-body";
 import { 附件上限字节, 超限说明, 读大小, 规整文件名 } from "@/lib/attachment-rules";
-import { 传签好件 } from "@/lib/project/finance-board/contract-change-db";
+import { 传签好件 } from "@/packs/finance/lib/board/contract-change-db";
 import { 包没装 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";

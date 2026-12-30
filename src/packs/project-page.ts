@@ -1,20 +1,20 @@
 /** 装配层：项目详情页读数（projects/[id]/load.ts）要财务、教练两个包给的东西（解耦，T-1707）。没装时回「能力关着」的值；顶层不许调用口；出错照原样往外抛，不许 catch */
 import { 装着 } from "./installed";
-import { 读财务挂载 } from "@/app/(app)/projects/[id]/finance/load";
-import { 读未到账 } from "@/lib/project/finance-board/commission-unpaid";
-import { 读验收日格 } from "@/lib/project/finance-board/accept-day";
-import { 挂备货灰项 } from "@/lib/project/finance-board/stock-pick";
-import { 事务里负责人的口径, 读底价提示, 读项目提成 } from "@/lib/project/commission-db";
-import { 底价谁填, 商机漏底价 } from "@/lib/project/base-price-required";
-import { 结算格of, 费用卡取, 确认后提成取 } from "@/lib/project/settle-card";
-import { 读算法包, 其他费用已迁出 } from "@/lib/project/fee-algo";
-import { 关着可开票格of } from "@/lib/project/invoice-closed";
+import { 读财务挂载 } from "@/packs/finance/ui/projects/id/finance/load";
+import { 读未到账 } from "@/packs/finance/lib/board/commission-unpaid";
+import { 读验收日格 } from "@/packs/finance/lib/board/accept-day";
+import { 挂备货灰项 } from "@/packs/finance/lib/board/stock-pick";
+import { 事务里负责人的口径, 读底价提示, 读项目提成 } from "@/packs/finance/lib/commission-db";
+import { 底价谁填, 商机漏底价 } from "@/packs/finance/lib/base-price-required";
+import { 结算格of, 费用卡取, 确认后提成取 } from "@/packs/finance/lib/settle-card";
+import { 读算法包, 其他费用已迁出 } from "@/packs/finance/lib/fee-algo";
+import { 关着可开票格of } from "@/packs/finance/lib/invoice-closed";
 import { 读项目主题 } from "@/packs/coach/lib/coach-topic-db";
-import { 列回款, 列已退 } from "@/lib/project/payment-db";
-import { 已开票格of, 已开票了, 开票按金额开着, 费用口径of } from "@/lib/project/invoiced";
-import { 改写已开票列 } from "@/lib/project/proof-db";
-import { 凭证卡数据of, 撤销确认入口of } from "@/lib/project/proof-card-db";
-import { 待判定改由谁办 } from "@/lib/project/commission-offline";
+import { 列回款, 列已退 } from "@/packs/finance/lib/payment-db";
+import { 已开票格of, 已开票了, 开票按金额开着, 费用口径of } from "@/packs/finance/lib/invoiced";
+import { 改写已开票列 } from "@/packs/finance/lib/proof-db";
+import { 凭证卡数据of, 撤销确认入口of } from "@/packs/finance/lib/proof-card-db";
+import { 待判定改由谁办 } from "@/packs/finance/lib/commission-offline";
 import type { 包名 } from "@/lib/pack-slots";
 
 export function 项目页口of(装: (包: 包名) => boolean = 装着) {

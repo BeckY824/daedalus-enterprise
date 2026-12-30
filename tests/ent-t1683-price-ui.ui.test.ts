@@ -19,7 +19,7 @@ const plugin: Plugin = { name: "price-hit-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider,Modal} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import PriceCard from '@/app/(app)/projects/[id]/finance/PriceCard';
+    import PriceCard from '@/packs/finance/ui/projects/id/finance/PriceCard';
     import {ProjectFillRequired} from '@/app/(app)/projects/[id]/ProjectFillRequired';
     const p=值=>({id:'p1',name:'编造项目',amount:0,currency:'CNY',phase:'商机',customer:{id:'c1'},contact:null,渠道们:[],项目附件:{},回款们:[],线索验证:{},只能看字段:[],
       画像:{项们:[{键:'productNeeds',选项:['常规标品','硬件定制']}],值:{productNeeds:值}},成交钱:{},项目新字段:{},备货物流:{物流状态:{选项:[]}},财务板块:{卡:{建议成交价:{}}},必填:{配了:['建议成交价'],还差:['建议成交价']}});

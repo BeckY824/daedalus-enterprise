@@ -100,6 +100,6 @@ describe("操作日志：写进去的动作、对象都有中文叫法（D6-2）
     expect(页).toMatch(/rowExpandable: \(r\) => !!\(r\.summary \|\| r\.detail\)/);
   });
   it("E-541：清提成的 detail 带完整项目名（键「项目」）", () => {
-    expect(读("src/lib/project/commission-db.ts")).toMatch(/项目: p\?\.name \|\| "—", 清掉条数/);
+    expect(读("src/packs/finance/lib/commission-db.ts")).toMatch(/项目: p\?\.name \|\| "—", 清掉条数/);
   });
 });

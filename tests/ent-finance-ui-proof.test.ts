@@ -18,12 +18,12 @@ import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 记回款, 删回款 } from "@/lib/project/payment-db";
-import { 确认回款, 建发票, 改发票, 作废发票 } from "@/lib/project/proof-db";
-import { 凭证卡数据of } from "@/lib/project/proof-card-db";
+import { 记回款, 删回款 } from "@/packs/finance/lib/payment-db";
+import { 确认回款, 建发票, 改发票, 作废发票 } from "@/packs/finance/lib/proof-db";
+import { 凭证卡数据of } from "@/packs/finance/lib/proof-card-db";
 import { 自动对申请 } from "@/lib/project/proof-rules";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import { 存付款阶段 } from "@/lib/project/finance-board/stage-db";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 存付款阶段 } from "@/packs/finance/lib/board/stage-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 财务: 人, 甲 = "", 乙 = "";

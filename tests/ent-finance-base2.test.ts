@@ -16,13 +16,13 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键, 读组织 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 改价记录们 } from "@/lib/project/finance-board/price-read";
+import { 改价记录们 } from "@/packs/finance/lib/board/price-read";
 import { 存附件, 列附件, 附件个数, 项目分类附件数, 清孤儿 } from "@/lib/attachments";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { GET, DELETE } from "@/app/api/attachments/[id]/route";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import { 取新老单时刻 } from "@/lib/project/finance-board/order-age-db";
-import { 是老单 } from "@/lib/project/finance-board/order-age";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 取新老单时刻 } from "@/packs/finance/lib/board/order-age-db";
+import { 是老单 } from "@/packs/finance/lib/board/order-age";
 import { 彻底删除, 清过期 } from "@/lib/enterprise/soft-delete";
 import { 不能彻底删话, 进了批次话 } from "@/lib/enterprise/confirmed-payment-guard";
 

@@ -30,7 +30,7 @@ import { 角色字典, 异常类别字典 } from "@/lib/project/db";
 import { 公海附件名 } from "@/lib/enterprise/pool-attach-name";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 列凭证附件 } from "@/lib/project/proof-db";
+import { 列凭证附件 } from "@/packs/finance/lib/proof-db";
 
 const 现在 = new Date("2001-01-31T04:00:00.000Z");
 const 刚才 = new Date(现在.getTime() - 600_000);

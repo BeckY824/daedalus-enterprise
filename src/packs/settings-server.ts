@@ -1,10 +1,10 @@
 /** 装配层：设置页和它的动作要财务、飞书两个包给的东西（解耦，T-1707）。没装时回「能力关着」的值；顶层不许调用口；出错照原样往外抛，不许 catch */
 import { 装着 } from "./installed";
-import { 设置页两道拦, 记启用时间 } from "@/lib/project/finance-board/settings";
-import { 读费用设置 } from "@/lib/project/fee-settings";
-import { 读提成比例, 能改提成比例, 能配每人提成比例 } from "@/lib/project/commission-db";
-import { 读按人提成数据 } from "@/lib/project/commission-formula-settings";
-import { 导入后没固定 } from "@/lib/project/import-unfixed";
+import { 设置页两道拦, 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 读费用设置 } from "@/packs/finance/lib/fee-settings";
+import { 读提成比例, 能改提成比例, 能配每人提成比例 } from "@/packs/finance/lib/commission-db";
+import { 读按人提成数据 } from "@/packs/finance/lib/commission-formula-settings";
+import { 导入后没固定 } from "@/packs/finance/lib/import-unfixed";
 import { 测试飞书连接, 读飞书表配置, 存飞书表, 主表们, type 测试结果, type 飞书表概况 } from "@/packs/feishu/lib/feishu-connect";
 import { 解绑飞书 } from "@/packs/feishu/lib/feishu-login";
 import type { 包名 } from "@/lib/pack-slots";

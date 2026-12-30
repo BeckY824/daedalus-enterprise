@@ -23,8 +23,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 填结算 } from "@/lib/project/settle-write";
-import { 存项目底价 } from "@/app/(app)/projects/commission-actions";
+import { 填结算 } from "@/packs/finance/lib/settle-write";
+import { 存项目底价 } from "@/packs/finance/ui/projects/commission-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 财务: 人, 销售: 人;

@@ -14,7 +14,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 补底价键, 分到人补底价提醒 } from "@/lib/project/commission-db";
+import { 补底价键, 分到人补底价提醒 } from "@/packs/finance/lib/commission-db";
 import { 转项目, 带走公海项目 } from "@/lib/carry-over-db";
 import { 领取公海项目 } from "@/lib/project/db";
 import { 改项目, 读项目 } from "@/lib/enterprise-import/project-target";

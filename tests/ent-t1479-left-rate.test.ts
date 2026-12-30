@@ -19,9 +19,9 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 确认结算, 撤销确认结算 } from "@/lib/project/settle-write";
-import { 提成比例键 } from "@/lib/project/commission";
-import { 读项目提成 } from "@/lib/project/commission-db";
+import { 确认结算, 撤销确认结算 } from "@/packs/finance/lib/settle-write";
+import { 提成比例键 } from "@/packs/finance/lib/commission";
+import { 读项目提成 } from "@/packs/finance/lib/commission-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 财务: 人, 销管: 人, 甲: 人, 乙: 人, 丙: 人, 丙管: 人;

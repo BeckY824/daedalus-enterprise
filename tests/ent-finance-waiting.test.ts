@@ -15,8 +15,8 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 财务提醒扫一遍 } from "@/lib/project/finance-board/due-remind";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { 财务提醒扫一遍 } from "@/packs/finance/lib/board/due-remind";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 
 const T0 = 1_900_000_000_000, 时 = 3_600_000, 天 = 24 * 时;

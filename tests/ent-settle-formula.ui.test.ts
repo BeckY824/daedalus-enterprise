@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "settle-formula-ui", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import ProjectSettle from '@/app/(app)/projects/[id]/ProjectSettle';
+    import ProjectSettle from '@/packs/finance/ui/projects/id/ProjectSettle';
     const 结算={订单:true,金额:null,币种:null,状态:null,确认人:null,确认于:null,已开票金额:null,已开票币种:'CNY',可开票金额:null,开票比:null,底价:{值:null,币种:null,已固定:false},能填:true,能撤销:false};
     window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><ProjectSettle projectId='p1' 结算={{...结算,...(window.__结算||{})}}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;

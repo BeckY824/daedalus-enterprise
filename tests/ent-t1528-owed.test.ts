@@ -14,7 +14,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 算回款 } from "@/lib/project/review-extras";
 import { 回款 } from "@/lib/review/metrics";
-import { 回款合计 } from "@/lib/agent/payment-totals";
+import { 回款合计 } from "@/packs/finance/lib/agent/payment-totals";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 
 import { 北京时刻 } from "./helpers/beijing-date";

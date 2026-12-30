@@ -940,7 +940,7 @@ export async function 勾项目交付(projectId: string, 项: 交付项, 勾: bo
 }
 
 /**
- * 勾 / 取消项目「已开票」（12-15 第三批，lib/project/invoiced.ts）：能勾 = 系统管理员 + 可标已开票名单；取消 = 30 天内只有系统管理员。
+ * 勾 / 取消项目「已开票」（12-15 第三批，packs/finance/lib/invoiced.ts）：能勾 = 系统管理员 + 可标已开票名单；取消 = 30 天内只有系统管理员。
  * 权限、期限、操作日志都在 勾已开票 里（日志和改项目同一个事务），这里只管登录、开关、刷新
  */
 export async function 勾项目已开票(projectId: string, 勾: boolean) {
@@ -957,7 +957,7 @@ export async function 勾项目已开票(projectId: string, 勾: boolean) {
 }
 
 /**
- * 标 / 撤销项目「提成已线下结清」（E-564，lib/project/commission-offline.ts）：只有系统管理员；
+ * 标 / 撤销项目「提成已线下结清」（E-564，packs/finance/lib/commission-offline.ts）：只有系统管理员；
  * 权限、已固定拦截、操作日志都在 标提成已线下结清 里，这里只管登录、开关、刷新
  */
 export async function 标项目提成已线下结清(projectId: string, 标: boolean) {
@@ -971,7 +971,7 @@ export async function 标项目提成已线下结清(projectId: string, 标: boo
 }
 
 /**
- * 「提成待判定」的项目结清后，财务 / 系统管理员在提成卡上选「线下已结清」或「系统算」（E-566，lib/project/commission-offline.ts 判待判定提成）：
+ * 「提成待判定」的项目结清后，财务 / 系统管理员在提成卡上选「线下已结清」或「系统算」（E-566，packs/finance/lib/commission-offline.ts 判待判定提成）：
  * 权限、结局、操作日志、系统算时当场固定都在那里，这里只管登录、开关、刷新
  */
 export async function 判项目提成待判定(projectId: string, 选: 判定选择) {
@@ -1835,7 +1835,7 @@ export async function 读客户上一条(customerId: string, 内容: string): Pr
 }
 
 /*
- * 结算的页面入口（金额第一刀·界面，1212A-67D）：只管登录、刷新；身份、开关、订单阶段、校验、留痕、提成固定 / 退回都在 lib/project/settle-write.ts（C 单）。
+ * 结算的页面入口（金额第一刀·界面，1212A-67D）：只管登录、刷新；身份、开关、订单阶段、校验、留痕、提成固定 / 退回都在 packs/finance/lib/settle-write.ts（C 单）。
  * 财务是只读管理员，写库的拦已在 settle-write 里包好，这里不用再包。出错回服务端的原句（settle-words.ts），界面原样显示。
  * 放在这个文件里（不另开文件）：项目详情的 UI 用例都已经按这个文件自动补桩，不用逐个改。
  */

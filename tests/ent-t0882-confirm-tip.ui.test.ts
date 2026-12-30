@@ -15,8 +15,8 @@ vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => mocks.user, requireUser: async () => mocks.user }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
-vi.mock("@/lib/project/order-fx-db", async (原) => {
-  const 真 = await 原<typeof import("@/lib/project/order-fx-db")>();
+vi.mock("@/packs/finance/lib/order-fx-db", async (原) => {
+  const 真 = await 原<typeof import("@/packs/finance/lib/order-fx-db")>();
   return { ...真, 确认汇率门: (...a: Parameters<typeof 真.确认汇率门>) => { if (mocks.预告坏) throw new Error("编造的读库出错"); return 真.确认汇率门(...a); } };
 });
 vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null }));
@@ -29,10 +29,10 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 确认结算 } from "@/lib/project/settle-write";
+import { 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 确认项目结算 } from "@/app/(app)/projects/actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import type { 公式, 公式项id } from "@/lib/project/commission-formula";
+import type { 公式, 公式项id } from "@/packs/finance/lib/commission-formula";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 财务: 人, 销管: 人, 甲: 人, pid = "", 密费 = "";
@@ -69,7 +69,7 @@ const 桩: Plugin = { name: "t0882", setup(b) {
 beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import ProjectSettle from '@/app/(app)/projects/[id]/ProjectSettle';
+    import ProjectSettle from '@/packs/finance/ui/projects/id/ProjectSettle';
     window.__画=(结算)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><div style={{padding:12}}><ProjectSettle projectId='p1' 结算={结算}/></div></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [桩], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();

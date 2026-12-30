@@ -71,7 +71,7 @@ const 可写: Record<string, string[]> = {
   // 企业版提成（2026-10-26）：projects/commission-actions.ts 的 存项目底价 / 存提成分配
   EntCommission: ["basePrice"],
   EntCommissionSplit: ["userId", "percent"],
-  // 自定义费用字段（1217A-187）：设置页 lib/project/fee-fields-admin.ts 的 加 / 改 / 停启 / 排序 费用字段；项目上的值 lib/project/fee-values.ts 存项目费用值
+  // 自定义费用字段（1217A-187）：设置页 packs/finance/lib/fee-fields-admin.ts 的 加 / 改 / 停启 / 排序 费用字段；项目上的值 packs/finance/lib/fee-values.ts 存项目费用值
   EntCustomFeeField: ["name", "sortOrder", "enabled", "fillRoles", "viewRoles"],
   EntProjectFeeValue: ["amount", "currency"],
   // 企业版线索有效性验证（2026-10-29，P12）：projects/actions.ts 的 线索初判 / 市场复核 / 销售终验 / 总管理终判 收的说明和无效原因
@@ -666,11 +666,11 @@ const 派生: Record<string, Record<string, string>> = {
     balanceSettledAt: "勾尾款结清的那一刻，系统打上",
     acceptancePassedById: "勾验收通过的那个人，系统打上",
     acceptancePassedAt: "勾验收通过的那一刻，系统打上",
-    acceptanceDate: "验收日期（T-1157）：项目详情「验收通过」那一行改，只走 lib/project/finance-board/accept-day.ts 改验收日期（权限同勾验收，留操作日志），不进编辑项目、导入、批量",
-    invoiced: "已开票（12-15 第三批，迁移 176）：项目详情「项目资料」那一格勾 / 取消，只走 lib/project/invoiced.ts 勾已开票（系统管理员 + 可标已开票名单；取消限系统管理员、30 天内），不进编辑项目、导入、批量",
+    acceptanceDate: "验收日期（T-1157）：项目详情「验收通过」那一行改，只走 packs/finance/lib/board/accept-day.ts 改验收日期（权限同勾验收，留操作日志），不进编辑项目、导入、批量",
+    invoiced: "已开票（12-15 第三批，迁移 176）：项目详情「项目资料」那一格勾 / 取消，只走 packs/finance/lib/invoiced.ts 勾已开票（系统管理员 + 可标已开票名单；取消限系统管理员、30 天内），不进编辑项目、导入、批量",
     amountPending: "金额待核（12-02，迁移 202，E-658 二）：项目详情金额旁「标为待核 / 取消待核」，只走 lib/project/amount-pending.ts 切换（系统管理员，写操作日志改前改后）；仍计入各合计、列头注「含待核 N 单」，不进编辑项目、导入、批量",
     brokerContactId: "居间费承接联系人（T-0499）：只走 lib/project/broker-contact.ts 的 存承接联系人（项目详情总览卡「居间费承接联系人」，财务管理开着才有；留操作日志），不进编辑项目、导入、批量、首页 AI",
-    invoiceAmountOverride: "财务手改的可开票金额（E-628，迁移 203）：只走 lib/project/invoice-adjust.ts 改可开票金额（必填原因、留操作日志），不进编辑项目、导入、批量",
+    invoiceAmountOverride: "财务手改的可开票金额（E-628，迁移 203）：只走 packs/finance/lib/invoice-adjust.ts 改可开票金额（必填原因、留操作日志），不进编辑项目、导入、批量",
     invoicedById: "勾已开票的那个人，系统打上；取消时清空",
     settleAmount: "结算金额（1212A-67A，金额第一刀）：订单阶段由财务另填，写入口在 C 单（lib/project/结算写入.ts，开着「财务管理」才许写）；A 单只建列，现在没有任何界面或脚本能写；不进编辑项目、导入、批量",
     settleCurrency: "结算币种：跟结算金额一起写（填的时候默认人民币），和合同币种各是各的；不进编辑项目、导入、批量",
@@ -683,8 +683,8 @@ const 派生: Record<string, Record<string, string>> = {
     invoicedAmount: "已开票金额（1212A-67A，金额第一刀）：财务在系统里填，币种跟合同币种（和居间费同一做法）；写入口在 D / C 单，开着「财务管理」才许写，不进编辑项目、导入、批量",
     invoicedAt: "勾已开票的那一刻，系统打上；取消时清空（30 天撤回期按它算）",
     legacyAt: "历史留存标记（T-0219，迁移 20261222090000）：只由一次性打标脚本写入，界面、导入、接口都不写；带标记的项目能走免必填划转（lib/enterprise/legacy-transfer.ts 只读它）",
-    commissionOfflineSettledAt: "提成已线下结清的标记时刻（迁移 196，E-564）：项目详情提成卡上系统管理员标 / 撤销，只走 lib/project/commission-offline.ts，不进编辑项目、导入、批量；撤销时清空",
-    commissionOfflinePendingAt: "提成「待判定」标记时刻（迁移 200，E-566）：存量脚本 --mode pending 打；结清时销售管理 / 系统管理员在提成卡上选线下 / 系统算，只走 lib/project/commission-offline.ts，不进编辑项目、导入、批量；选完清空",
+    commissionOfflineSettledAt: "提成已线下结清的标记时刻（迁移 196，E-564）：项目详情提成卡上系统管理员标 / 撤销，只走 packs/finance/lib/commission-offline.ts，不进编辑项目、导入、批量；撤销时清空",
+    commissionOfflinePendingAt: "提成「待判定」标记时刻（迁移 200，E-566）：存量脚本 --mode pending 打；结清时销售管理 / 系统管理员在提成卡上选线下 / 系统算，只走 packs/finance/lib/commission-offline.ts，不进编辑项目、导入、批量；选完清空",
     commissionOfflineSettledById: "标「提成已线下结清」的那个人，系统打上；撤销时清空",
     closedAt: "有结局的那一刻，系统打上；回到进行中清掉",
     pooledAt: "放回公海的那一刻，系统打上；有人领取或老板重新指派时清掉",

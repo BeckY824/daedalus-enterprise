@@ -7,8 +7,8 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 // 只有这一行用 总览收吗，拿它造读取出错
-vi.mock("@/lib/project/finance-board/board-sum", async (原) => {
-  const m = await 原<typeof import("@/lib/project/finance-board/board-sum")>();
+vi.mock("@/packs/finance/lib/board/board-sum", async (原) => {
+  const m = await 原<typeof import("@/packs/finance/lib/board/board-sum")>();
   return { ...m, 总览收吗: async (id: string) => { if (mocks.读坏) throw new Error("编造的读取错误"); return m.总览收吗(id); } };
 });
 
@@ -18,7 +18,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
-import { 启用时间键 } from "@/lib/project/finance-board/settings";
+import { 启用时间键 } from "@/packs/finance/lib/board/settings";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 
 let 项目id = "", 合同id = "";
@@ -97,7 +97,7 @@ describe("提成卡：还有多少没到账", () => {
     expect(await 读行()).toBeNull();
   });
   it("看不到合同金额：只说还有款没到账（页面现在走不到，函数层测）", async () => {
-    const { 读未到账 } = await import("@/lib/project/finance-board/commission-unpaid");
+    const { 读未到账 } = await import("@/packs/finance/lib/board/commission-unpaid");
     await 收(40000);
     expect(await 以谁的身份(mocks.user.id, () => 读未到账(项目id, true))).toEqual({ 段: null });
   });

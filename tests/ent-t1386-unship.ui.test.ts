@@ -18,8 +18,8 @@ const plugin: Plugin = { name: "stub", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import ShipList from '@/app/(app)/shipping/ShipList';
-    import ShipmentCard from '@/app/(app)/projects/[id]/finance/ShipmentCard';
+    import ShipList from '@/packs/finance/ui/shipping/ShipList';
+    import ShipmentCard from '@/packs/finance/ui/projects/id/finance/ShipmentCard';
     const {页,可撤,退}=window.__景;
     const 行=(id,status,可)=>({id,版本:'v',status,客户:'编造客户'+id,content:'编造货',期望日:null,method:'自提',address:null,receiverName:null,receiverPhone:null,到车:null,trackingNo:null,arrangeNote:null,可撤:可,批:id==='b'?2:null});
     const 单=(id,seq,status)=>({id,seq,status,版本:'v',content:'编造货',method:'自提',可撤:可撤&&status==='已发货',已请代办:false,可记退回:!!退&&status==='已发货',退回原因:退?.原因??null});

@@ -21,8 +21,8 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 改节点 } from "@/lib/project/db";
-import { 存建议价 } from "@/lib/project/finance-board/price-db";
-import { 财务步还差 } from "@/lib/project/finance-required-db";
+import { 存建议价 } from "@/packs/finance/lib/board/price-db";
+import { 财务步还差 } from "@/packs/finance/lib/finance-required-db";
 import { 看全部 } from "@/lib/team-scope";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -44,7 +44,7 @@ const 项目 = async () => (await 看全部(() => prisma.project.findUnique({ wh
 const 停在 = (phase: string, node: string) => 改({ phase, node });
 const 推走 = () => 以(销售, () => 改节点(销售, 项目id, { phase: "商机", node: "成交推进", result: null }));
 const 定价 = () => 以(财务, () => 存建议价(财务, 项目id, { price: 100000, currency: "CNY", quotedBy: "编造报价人" }, T0));
-const 待办 = () => 以(财务, async () => (await (await import("@/lib/project/finance-board/board-todo")).读财务待办(财务 as never, T0))!.底价.map((r) => r.id));
+const 待办 = () => 以(财务, async () => (await (await import("@/packs/finance/lib/board/board-todo")).读财务待办(财务 as never, T0))!.底价.map((r) => r.id));
 const 催 = () => 看全部(() => prisma.entNotice.count({ where: { dedupeKey: { startsWith: "price-need:" } } }));
 const 走进 = async () => {
   const { 改项目节点 } = await import("@/lib/project/node-write");
@@ -98,10 +98,10 @@ describe("方案敲定", () => {
     expect(await 待办()).toEqual([]);
     await 改({ node: "成交推进" }); await 走进();
     expect(await 催()).toBe(0);
-    const 点通知 = () => 以(财务, async () => (await import("@/lib/project/finance-board/todo-detail")).读待办详情(财务 as never, "底价", 项目id));
+    const 点通知 = () => 以(财务, async () => (await import("@/packs/finance/lib/board/todo-detail")).读待办详情(财务 as never, "底价", 项目id));
     const 等选 = "等负责人选好需求类型；选的是标品就不用填";
     expect(await 点通知()).toEqual({ ok: false, error: 等选 });
-    const { 读建议价 } = await import("@/lib/project/finance-board/price-db");
+    const { 读建议价 } = await import("@/packs/finance/lib/board/price-db");
     expect(await 以(财务, () => 读建议价(财务 as never, 项目id))).toMatchObject({ 话: 等选, 能填: true });
     await 需求("硬件定制"); expect(await 待办()).toEqual([项目id]);
     expect(await 点通知()).toMatchObject({ ok: true });
@@ -123,8 +123,8 @@ describe("方案敲定", () => {
 
 describe("点旧的底价通知（T-1712）", () => {
   const 问 = () => 以(财务, async () => {
-    const { 读财务待办 } = await import("@/lib/project/finance-board/board-todo");
-    const { 说办不了 } = await import("@/lib/project/finance-board/todo-target");
+    const { 读财务待办 } = await import("@/packs/finance/lib/board/board-todo");
+    const { 说办不了 } = await import("@/packs/finance/lib/board/todo-target");
     return (await 说办不了(财务 as never, await 读财务待办(财务 as never, T0), `底价:${项目id}`)).话;
   });
   const 原句 = "这一条现在不用办了";
@@ -188,7 +188,7 @@ describe("交付结清", () => {
     await 改({ createdAt: 早, balanceSettled: true, acceptancePassed: true }); await 需求("硬件定制");
     const r = await 以(销售, () => 改节点(销售, 项目id, { phase: "订单", node: "尾款结算", result: "交付结清" }));
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("参考底价") });
-    const { 拦的话与提醒 } = await import("@/lib/project/finance-required-db");
+    const { 拦的话与提醒 } = await import("@/packs/finance/lib/finance-required-db");
     const { 读组织 } = await import("@/lib/enterprise/org");
     const t = await 看全部(async () => 拦的话与提醒(prisma, await 读组织(), { id: 项目id, name: "编造项目甲" }, "交付结清", ["参考底价"]));
     await t.发提醒();
@@ -203,10 +203,10 @@ describe("交付结清", () => {
     // 财务名单后来换了人：新来的也看得到（不靠当时发给谁的通知）
     const 新财务 = await 造人("fin2", "测试财务乙", "SALES", "admin");
     开票列表财务.add(新财务.id); await setSetting(可标已开票键, [新财务.id]); 刷(); await 载入能力开关(); 忘掉企业版范围();
-    expect(await 以(新财务, async () => (await (await import("@/lib/project/finance-board/board-todo")).读财务待办(新财务 as never, T0))!.底价.map((r) => r.id))).toEqual([项目id]);
+    expect(await 以(新财务, async () => (await (await import("@/packs/finance/lib/board/board-todo")).读财务待办(新财务 as never, T0))!.底价.map((r) => r.id))).toEqual([项目id]);
     开票列表财务.delete(新财务.id); await setSetting(可标已开票键, [财务.id]); 刷(); await 载入能力开关(); 忘掉企业版范围();
     expect(await 待办()).toEqual([项目id]);
-    const { 读待办详情 } = await import("@/lib/project/finance-board/todo-detail");
+    const { 读待办详情 } = await import("@/packs/finance/lib/board/todo-detail");
     expect(await 以(财务, () => 读待办详情(财务 as never, "底价" as never, 项目id))).toMatchObject({ ok: true });
     await 需求("常规标品"); expect(await 待办()).toEqual([]);
     await 需求(); expect(await 待办()).toEqual([]);

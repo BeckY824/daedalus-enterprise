@@ -34,8 +34,8 @@ import { 哈希密码, 核对密码串 } from "@/lib/password";
 import { 飞书推送开关键, 清飞书推送令牌, 推通知们, 推汇总, 换推送队列, 等推送队列空 } from "@/packs/feishu/lib/feishu-push";
 import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 进生产备货建发货单 } from "@/lib/project/finance-board/shipment-enter";
-import { 需要发货 } from "@/lib/project/finance-board/shipment-db";
+import { 进生产备货建发货单 } from "@/packs/finance/lib/board/shipment-enter";
+import { 需要发货 } from "@/packs/finance/lib/board/shipment-db";
 import { 看得到的客户数, 看得到的非公海数, 看得到的公海数, 看得到的跟进数, 最近跟进的客户, 不限定时最近跟进的客户, 看得到的下拉值 } from "@/lib/scope-sql";
 import { 客户页签数 } from "@/lib/pool-db";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
@@ -213,7 +213,7 @@ describe("岗位账号改自己的密码", () => {
   it("壳上有改密码的入口", async () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { createElement } = await import("react");
-    const { default: PostShell } = await import("@/app/(app)/shipping/PostShell");
+    const { default: PostShell } = await import("@/packs/finance/ui/shipping/PostShell");
     expect(renderToStaticMarkup(createElement(PostShell, { 名: "测试", children: null }))).toContain("改密码");
   });
 });

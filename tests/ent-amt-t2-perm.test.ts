@@ -29,8 +29,8 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 建合同, 列合同 } from "@/lib/project/contracts-db";
-import { 建发票, 列发票, 传凭证附件, 确认回款, 撤销回款确认, 列回款确认, 列凭证附件, 认凭证挂件 } from "@/lib/project/proof-db";
-import { 手填回款汇率, 重取回款汇率 } from "@/lib/project/payment-fx-db";
+import { 建发票, 列发票, 传凭证附件, 确认回款, 撤销回款确认, 列回款确认, 列凭证附件, 认凭证挂件 } from "@/packs/finance/lib/proof-db";
+import { 手填回款汇率, 重取回款汇率 } from "@/packs/finance/lib/payment-fx-db";
 
 const { 读项目详情 } = await import("@/app/(app)/projects/[id]/load");
 

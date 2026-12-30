@@ -23,7 +23,7 @@ const 不留草稿: Record<string, string> = {
   "src/app/(app)/delete-requests/DeleteRequestsView.tsx": "删除申请的拒绝理由框：一句话（200 字内）、点拒绝就发出去；丢了重写一句，不值得留草稿",
   "src/app/(app)/projects/ShareConfirmBar.tsx": "共享确认的拒绝理由框：一句话（200 字内）、点确定拒绝就发出去；丢了重写一句，不值得留草稿",
   "src/packs/coach/ui/script-library/StarPending.tsx": "待确认录音的话术摘要框（确认人几句话写成话术）和驳回理由框：摘要由录音要点摘出、驳回一句话；录音原处还在，丢了重写；摘要来自带号码的通话，不留在浏览器里",
-  "src/app/(app)/projects/[id]/ProjectSettle.tsx": "撤销结算确认的原因框：一次性的短原因，写错了重打一句；不该把一句操作原因留在浏览器里",
+  "src/packs/finance/ui/projects/id/ProjectSettle.tsx": "撤销结算确认的原因框：一次性的短原因，写错了重打一句；不该把一句操作原因留在浏览器里",
   "src/app/(app)/customers/[id]/LineWithdrawBox.tsx": "条线总管理撤回转让的理由框：一句话、点撤回就发出去；丢了重写一句，不值得留草稿",
   "src/app/(app)/customers/HandoverLineWithdrawDialog.tsx": "条线总管理撤回交接的理由框：一句话、点撤回就发出去；丢了重写一句，不值得留草稿",
   "src/app/(app)/customers/HandoverRejectDialog.tsx": "拒绝移交、拒收交接的一句原因：没办成框不关、字还在；丢了重写一句，同共享确认、删除申请的拒绝理由",
@@ -38,7 +38,7 @@ const 不留草稿: Record<string, string> = {
   "src/app/(app)/objections/ObjectionsView.tsx": "转让异议理由（200 字以内一句话），框关了丢了重写一句；提交不成不关框，不值得为它留草稿",
   "src/app/(app)/customers/TransferItemized.tsx": "转让框里的必填原因（200 字以内的一句客户原话摘要），框关了丢了重写一句；转让不成不关框，不值得为它留草稿",
   "src/app/(app)/projects/[id]/GiveUpDialog.tsx": "豁免框里选「其他」时补一句原因（100 字以内、一月一次），丢了重写一句；不值得为它留草稿",
-  "src/app/(app)/invoicing/InvoicingView.tsx": "手改可开票金额框里必填的一句原因（200 字以内），丢了重写一句；不值得为它留草稿",
+  "src/packs/finance/ui/invoicing/InvoicingView.tsx": "手改可开票金额框里必填的一句原因（200 字以内），丢了重写一句；不值得为它留草稿",
 };
 
 /** 交出去时框本来就清空、草稿跟着删（useFormDraft：改回空就删），不另调 存好了 */

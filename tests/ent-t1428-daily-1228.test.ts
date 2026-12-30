@@ -4,8 +4,8 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string } }));
 /** 插在「查完再写」中间：动作在事务外读完、进财务写段之前跑一次 */
 const 写前 = vi.hoisted(() => ({ fn: null as null | (() => Promise<unknown>) }));
-vi.mock("@/lib/project/finance-board/write", async (orig) => {
-  const m = await orig<typeof import("@/lib/project/finance-board/write")>();
+vi.mock("@/packs/finance/lib/board/write", async (orig) => {
+  const m = await orig<typeof import("@/packs/finance/lib/board/write")>();
   const 插队 = async () => { const f = 写前.fn; 写前.fn = null; await f?.(); };
   return {
     ...m,
@@ -31,14 +31,14 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 改项目, 改节点, 异常类别字典 } from "@/lib/project/db";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import * as 货 from "@/lib/project/finance-board/shipment-db";
-import { 内容版本 } from "@/lib/project/finance-board/content-version";
-import { 备货只能点话, 没放行物流话, 没放行推进话 } from "@/lib/project/finance-board/shipment-gate";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import * as 货 from "@/packs/finance/lib/board/shipment-db";
+import { 内容版本 } from "@/packs/finance/lib/board/content-version";
+import { 备货只能点话, 没放行物流话, 没放行推进话 } from "@/packs/finance/lib/board/shipment-gate";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
-import { 岗位发货单们 } from "@/lib/project/finance-board/shipment-read";
+import { 岗位发货单们 } from "@/packs/finance/lib/board/shipment-read";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 钱 } from "@/lib/project/finance-board/merge-money";
+import { 钱 } from "@/packs/finance/lib/board/merge-money";
 import { 阶段和钱拦 } from "@/lib/enterprise/project-merge";
 import { 建项目, 改项目 as 导入改项目, 跳过位置格, 导入没放行话 } from "@/lib/enterprise-import/project-target";
 
@@ -93,15 +93,15 @@ beforeEach(async () => {
   项目id = (await prisma.project.create({ data: { name: "编造项目甲", customerId: 客户id, ownerId: 销售.id, creatorId: 销售.id, phase: "订单", node: "生产备货", amount: 10000, currency: "CNY", contractAmount: 10000, contractCurrency: "CNY" } })).id;
   刷(); 忘掉企业版范围(); mocks.user = { ...管 };
 });
-import { 建发票, 作废发票, 确认回款, 撤销回款确认 } from "@/lib/project/proof-db";
-import { 存开票意向, 提开票申请, 退回开票申请, 读开票卡, 读待开申请们 } from "@/lib/project/finance-board/invoice-ask-db";
-import { 发起变更, 审变更, 传签好件 } from "@/lib/project/finance-board/contract-change-db";
-import { 财务撤回放行, 取消发货 } from "@/lib/project/finance-board/shipment-withdraw";
-import { 确认取消 } from "@/lib/project/finance-board/cancel-db";
-import { 发起退款 } from "@/lib/project/finance-board/refund-new";
-import { 确认退款 } from "@/lib/project/finance-board/refund-db";
-import { 读财务待办 } from "@/lib/project/finance-board/board-todo";
-import { 财务提醒扫一遍, 忘掉财务提醒节流 } from "@/lib/project/finance-board/due-remind";
+import { 建发票, 作废发票, 确认回款, 撤销回款确认 } from "@/packs/finance/lib/proof-db";
+import { 存开票意向, 提开票申请, 退回开票申请, 读开票卡, 读待开申请们 } from "@/packs/finance/lib/board/invoice-ask-db";
+import { 发起变更, 审变更, 传签好件 } from "@/packs/finance/lib/board/contract-change-db";
+import { 财务撤回放行, 取消发货 } from "@/packs/finance/lib/board/shipment-withdraw";
+import { 确认取消 } from "@/packs/finance/lib/board/cancel-db";
+import { 发起退款 } from "@/packs/finance/lib/board/refund-new";
+import { 确认退款 } from "@/packs/finance/lib/board/refund-db";
+import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
+import { 财务提醒扫一遍, 忘掉财务提醒节流 } from "@/packs/finance/lib/board/due-remind";
 
 const 天 = 86_400_000;
 const 票表 = (补 = {}) => ({ title: "编造抬头公司", taxNo: "91000000TEST", invoiceKind: "专票", taxRate: 13, amount: 5000, currency: "CNY", ...补 });

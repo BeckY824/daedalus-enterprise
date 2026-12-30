@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ 带验收事件: vi.fn(), 删到账凭证: vi.fn(), 认批次附件: vi.fn(), 删验收报告行: vi.fn(), 待办原件: vi.fn(), 认凭证挂件: vi.fn(), 凭证所在: vi.fn(), 能看改价全部: vi.fn() }));
-vi.mock("@/lib/project/finance-board/stage-db", () => ({ 带验收事件: h.带验收事件 }));
-vi.mock("@/lib/project/finance-board/platform-attach", () => ({ 删到账凭证: h.删到账凭证, 认批次附件: h.认批次附件, 已确认凭证不能删话: "已确认" }));
-vi.mock("@/lib/project/finance-board/accept-day", () => ({ 删验收报告行: h.删验收报告行 }));
-vi.mock("@/lib/project/finance-board/todo-detail", () => ({ 待办原件: h.待办原件 }));
-vi.mock("@/lib/project/proof-db", () => ({ 认凭证挂件: h.认凭证挂件, 凭证所在: h.凭证所在 }));
-vi.mock("@/lib/project/finance-board/price-read", () => ({ 能看改价全部: h.能看改价全部 }));
+vi.mock("@/packs/finance/lib/board/stage-db", () => ({ 带验收事件: h.带验收事件 }));
+vi.mock("@/packs/finance/lib/board/platform-attach", () => ({ 删到账凭证: h.删到账凭证, 认批次附件: h.认批次附件, 已确认凭证不能删话: "已确认" }));
+vi.mock("@/packs/finance/lib/board/accept-day", () => ({ 删验收报告行: h.删验收报告行 }));
+vi.mock("@/packs/finance/lib/board/todo-detail", () => ({ 待办原件: h.待办原件 }));
+vi.mock("@/packs/finance/lib/proof-db", () => ({ 认凭证挂件: h.认凭证挂件, 凭证所在: h.凭证所在 }));
+vi.mock("@/packs/finance/lib/board/price-read", () => ({ 能看改价全部: h.能看改价全部 }));
 vi.mock("@/packs/feishu/lib/feishu-attach", () => ({ 原文附件名: "原文.txt" }));
 
 import { 附件口of } from "@/packs/attachment-steps";

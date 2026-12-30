@@ -23,13 +23,13 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 确认结算 } from "@/lib/project/settle-write";
+import { 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 公式补上就固定话, 公式补齐还没固定话, 公式没固定找谁话, 公式补齐了话 } from "@/lib/project/settle-words";
 import { 结算底价名 } from "@/lib/project/settle-names";
-import { 读项目提成 } from "@/lib/project/commission-db";
-import { 读按人提成数据 } from "@/lib/project/commission-formula-settings";
-import { 存提成公式, 读公式试算 } from "@/app/(app)/projects/commission-formula-actions";
-import type { 公式, 公式项id } from "@/lib/project/commission-formula";
+import { 读项目提成 } from "@/packs/finance/lib/commission-db";
+import { 读按人提成数据 } from "@/packs/finance/lib/commission-formula-settings";
+import { 存提成公式, 读公式试算 } from "@/packs/finance/ui/projects/commission-formula-actions";
+import type { 公式, 公式项id } from "@/packs/finance/lib/commission-formula";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 财务: 人, 销管: 人, 甲: 人, 乙: 人, pid = "", 客户id = "";
@@ -71,8 +71,8 @@ const 桩: Plugin = { name: "t0699joint", setup(b) {
 beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import Card from '@/app/(app)/settings/seg/PerUserRates';
-    import {ProjectCommissionCard} from '@/app/(app)/projects/[id]/ProjectCommission';
+    import Card from '@/packs/finance/ui/settings/seg/PerUserRates';
+    import {ProjectCommissionCard} from '@/packs/finance/ui/projects/id/ProjectCommission';
     const root=createRoot(document.getElementById('root'));
     const 壳=(x)=>root.render(<ConfigProvider locale={zhCN}><App><div style={{padding:12}}>{x}</div></App></ConfigProvider>);
     window.__设=(值)=>壳(<Card {...值} 能改 忙={false} 存={async f=>f()}/>);

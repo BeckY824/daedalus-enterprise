@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // 包里的函数换成记名字和入参的假件：这里只验口——装着原样转调，没装回空值且不调
 const 调过 = vi.hoisted(() => [] as [string, unknown[]][]);
 const 假 = vi.hoisted(() => (名: string) => (...参: unknown[]) => { 调过.push([名, 参]); return 名; });
-vi.mock("@/lib/project/invoiced", () => ({ 开票和结算动作们: ["开票动作"], 已开票历史文: 假("历史文"), 已开票明细人: 假("明细人") }));
-vi.mock("@/lib/project/commission", () => ({ 提成负责人: 假("提成负责人") }));
-vi.mock("@/lib/project/commission-db", () => ({ 能看提成: 假("能看提成"), 底价对我隐藏: 假("隐藏") }));
-vi.mock("@/lib/project/fee-values", () => ({ 费用值动作: "费用动作", 我看得到的费用字段ids: 假("字段ids"), 我看得到的费用字段集: 假("字段集") }));
-vi.mock("@/lib/project/finance-board/invoice-ask-taken", () => ({ 告诉接手人退回的开票: 假("告诉") }));
+vi.mock("@/packs/finance/lib/invoiced", () => ({ 开票和结算动作们: ["开票动作"], 已开票历史文: 假("历史文"), 已开票明细人: 假("明细人") }));
+vi.mock("@/packs/finance/lib/commission", () => ({ 提成负责人: 假("提成负责人") }));
+vi.mock("@/packs/finance/lib/commission-db", () => ({ 能看提成: 假("能看提成"), 底价对我隐藏: 假("隐藏") }));
+vi.mock("@/packs/finance/lib/fee-values", () => ({ 费用值动作: "费用动作", 我看得到的费用字段ids: 假("字段ids"), 我看得到的费用字段集: 假("字段集") }));
+vi.mock("@/packs/finance/lib/board/invoice-ask-taken", () => ({ 告诉接手人退回的开票: 假("告诉") }));
 
 const { 客户历史口of } = await import("@/packs/customer-history");
 

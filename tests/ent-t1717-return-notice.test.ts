@@ -5,8 +5,8 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 
 const 坏 = vi.hoisted(() => ({ on: false }));
 const 登录 = vi.hoisted(() => ({ u: null as null | { id: string; role: string } }));
-vi.mock("@/lib/project/finance-board/owner-notify", async (orig) => {
-  const m = await orig<typeof import("@/lib/project/finance-board/owner-notify")>();
+vi.mock("@/packs/finance/lib/board/owner-notify", async (orig) => {
+  const m = await orig<typeof import("@/packs/finance/lib/board/owner-notify")>();
   return { ...m, 发项目通知: (async (...a: Parameters<typeof m.发项目通知>) => { if (坏.on) throw new Error("编造的发送故障"); return m.发项目通知(...a); }) as typeof m.发项目通知 };
 });
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), requireUser: async () => null, getCurrentUser: async () => null, 岗位登录人: async () => 登录.u }));
@@ -26,9 +26,9 @@ import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能看发货待办 } from "@/lib/enterprise/finance-people";
-import { 客户退回 } from "@/lib/project/finance-board/shipment-return";
-import { 我的停下通知 } from "@/lib/project/finance-board/stop-notice";
-import { 知道停下了动作 } from "@/app/(app)/shipping/stop-actions";
+import { 客户退回 } from "@/packs/finance/lib/board/shipment-return";
+import { 我的停下通知 } from "@/packs/finance/lib/board/stop-notice";
+import { 知道停下了动作 } from "@/packs/finance/ui/shipping/stop-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 生产: 人, 发运: 人, 项目id: string;

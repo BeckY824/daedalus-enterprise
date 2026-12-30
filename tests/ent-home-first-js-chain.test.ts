@@ -50,7 +50,7 @@ describe("首页首屏不带财务板块的表单和规则", () => {
   const 链 = 浏览器里的(["app/layout.tsx", "app/(app)/layout.tsx", "app/(app)/dashboard/page.tsx", "app/(app)/@pane/dashboard/page.tsx"]);
   it("链走得到首页本体", () => {
     expect(链).toContain("app/(app)/dashboard/HomeChat.tsx");
-    expect(链).toContain("app/(app)/shipping/PostPassword.tsx");
+    expect(链).toContain("packs/finance/ui/shipping/PostPassword.tsx");
   });
   it("确认卡出卡时才载入，不在首屏链里", () => {
     expect(链.filter((f) => /components\/Proposal(Card|Batch)\.tsx$/.test(f))).toEqual([]);

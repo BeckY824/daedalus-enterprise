@@ -6,8 +6,8 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string } }));
 /** 插在「查完再写」中间：动作在事务外读完、进财务写段之前跑一次 */
 const 写前 = vi.hoisted(() => ({ fn: null as null | (() => Promise<unknown>) }));
-vi.mock("@/lib/project/finance-board/write", async (orig) => {
-  const m = await orig<typeof import("@/lib/project/finance-board/write")>();
+vi.mock("@/packs/finance/lib/board/write", async (orig) => {
+  const m = await orig<typeof import("@/packs/finance/lib/board/write")>();
   const 插队 = async () => { const f = 写前.fn; 写前.fn = null; await f?.(); };
   return {
     ...m,
@@ -33,12 +33,12 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 看全部 } from "@/lib/team-scope";
 import { 改项目 } from "@/lib/project/db";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import { 内容版本 } from "@/lib/project/finance-board/content-version";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 改字典项, 加字典项 } from "@/lib/enterprise/dict";
-import * as 货 from "@/lib/project/finance-board/shipment-db";
-import { 备货只能点话 } from "@/lib/project/finance-board/shipment-gate";
+import * as 货 from "@/packs/finance/lib/board/shipment-db";
+import { 备货只能点话 } from "@/packs/finance/lib/board/shipment-gate";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 主管: 人, 财务: 人, 生产: 人, 发运: 人, 项目id: string, 客户id: string;

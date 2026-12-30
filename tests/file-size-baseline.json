@@ -62,11 +62,9 @@
   "src/lib/enterprise/visibility.ts": 662,
   "src/lib/llm.ts": 696,
   "src/lib/project/blocker.ts": 810,
-  "src/lib/project/commission-db.ts": 902,
   "src/lib/project/db.ts": 2533,
   "src/lib/project/list.ts": 1322,
   "src/lib/project/org-rules.ts": 622,
-  "src/lib/project/proof-db.ts": 668,
   "src/lib/research/run.ts": 919,
   "src/lib/review/metrics.ts": 859,
   "src/lib/search-keyword.ts": 686,
@@ -74,5 +72,7 @@
   "src/lib/team-scope.ts": 1149,
   "src/lib/tenant/credits.ts": 639,
   "src/lib/tenant/sync-scoped.ts": 601,
-  "src/packs/channels/ui/ChannelsView.tsx": 1067
+  "src/packs/channels/ui/ChannelsView.tsx": 1067,
+  "src/packs/finance/lib/commission-db.ts": 902,
+  "src/packs/finance/lib/proof-db.ts": 668
 }

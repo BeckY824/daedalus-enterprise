@@ -10,8 +10,8 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 // 「看的人看不到其中一张」：照真的圈，再从里面拿掉点名的单
-vi.mock("@/lib/agent/commission-unfixed", async (原) => {
-  const 真 = await 原<typeof import("@/lib/agent/commission-unfixed")>();
+vi.mock("@/packs/finance/lib/agent/commission-unfixed", async (原) => {
+  const 真 = await 原<typeof import("@/packs/finance/lib/agent/commission-unfixed")>();
   return { ...真, 钱表收到项目: async (...a: Parameters<typeof 真.钱表收到项目>) => { const r = await 真.钱表收到项目(...a); return { ...r, 看得到提成: r.看得到提成.filter((id) => !mocks.看不到.has(id)) }; } };
 });
 
@@ -23,8 +23,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import type { 公式, 公式项id } from "@/lib/project/commission-formula";
-import { 公式没固定名单, 存提成公式 } from "@/app/(app)/projects/commission-formula-actions";
+import type { 公式, 公式项id } from "@/packs/finance/lib/commission-formula";
+import { 公式没固定名单, 存提成公式 } from "@/packs/finance/ui/projects/commission-formula-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 财务: 人, 销管: 人, 甲: 人, 乙: 人;

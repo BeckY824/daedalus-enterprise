@@ -17,9 +17,9 @@ const plugin: Plugin = { name: "landing-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import ShipmentCard from '@/app/(app)/projects/[id]/finance/ShipmentCard';
-    import ContractChangeCard from '@/app/(app)/projects/[id]/finance/ContractChangeCard';
-    import PreShippedList from '@/app/(app)/projects/pre-shipped/PreShippedList';
+    import ShipmentCard from '@/packs/finance/ui/projects/id/finance/ShipmentCard';
+    import ContractChangeCard from '@/packs/finance/ui/projects/id/finance/ContractChangeCard';
+    import PreShippedList from '@/packs/finance/ui/projects/pre-shipped/PreShippedList';
     const 单={id:'s1',seq:1,status:'待放行',method:'叫车',expectedDay:'2000-01-01',content:'设备一套',receiverName:'收货甲',receiverPhone:'13800000009',address:'编造地址',已请代办:true};
     const 批=()=><PreShippedList 单们={[{id:'p1',项目:'编造项目',客户:'编造客户',节点:'生产备货',代:null}]}/>;
     const 数={单们:[单],当前:'s1',能:{请代办:true,标开通前:true},开通前:null,摆数:null,先取消才能标:false};

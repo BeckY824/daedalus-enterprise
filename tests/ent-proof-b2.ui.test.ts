@@ -29,9 +29,9 @@ const plugin: Plugin = { name: "proof-b2", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import {ProjectInvoiceCard} from '@/app/(app)/projects/[id]/ProjectInvoiceCard';
-    import {ProjectPaymentsCard} from '@/app/(app)/projects/[id]/finance/PaymentsCard';
-    import {回款行} from '@/app/(app)/projects/[id]/ProjectAmountCard';
+    import {ProjectInvoiceCard} from '@/packs/finance/ui/projects/id/ProjectInvoiceCard';
+    import {ProjectPaymentsCard} from '@/packs/finance/ui/projects/id/finance/PaymentsCard';
+    import {回款行} from '@/packs/finance/ui/projects/id/ProjectAmountCard';
     const root=createRoot(document.getElementById('root'));
     window.__行=(p)=>root.render(<div>{回款行({p,资料行:()=>({}),键:{},待填:()=>'—'},true)}</div>);
     window.__render=(kind,props)=>root.render(<ConfigProvider locale={zhCN}><App>{kind==='inv'?<ProjectInvoiceCard {...props}/>:<ProjectPaymentsCard {...props}/>}</App></ConfigProvider>);

@@ -19,15 +19,15 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 确认回款, 列发票 } from "@/lib/project/proof-db";
-import { 记回款 } from "@/lib/project/payment-db";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import { 读应收 } from "@/lib/project/finance-board/stage-receivable";
-import { 填结算, 确认结算, 撤销确认结算 } from "@/lib/project/settle-write";
-import { 提成范围of } from "@/lib/project/commission";
-import { 存提成分配, 改提成比例 } from "@/app/(app)/projects/commission-actions";
-import * as 退动 from "@/app/(app)/projects/[id]/finance/refund-actions";
-import { 建发票Action, 作废发票Action } from "@/app/(app)/projects/[id]/proof-actions";
+import { 确认回款, 列发票 } from "@/packs/finance/lib/proof-db";
+import { 记回款 } from "@/packs/finance/lib/payment-db";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 读应收 } from "@/packs/finance/lib/board/stage-receivable";
+import { 填结算, 确认结算, 撤销确认结算 } from "@/packs/finance/lib/settle-write";
+import { 提成范围of } from "@/packs/finance/lib/commission";
+import { 存提成分配, 改提成比例 } from "@/packs/finance/ui/projects/commission-actions";
+import * as 退动 from "@/packs/finance/ui/projects/id/finance/refund-actions";
+import { 建发票Action, 作废发票Action } from "@/packs/finance/ui/projects/id/proof-actions";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

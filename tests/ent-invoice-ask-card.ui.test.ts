@@ -18,7 +18,7 @@ const 假件: Plugin = { name: "stub", setup(b) {
 } };
 
 beforeAll(async () => {
-  const 入口 = `import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';import C from '@/app/(app)/projects/[id]/finance/InvoiceAskCard';import {我Provider} from '@/lib/me-client';
+  const 入口 = `import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';import C from '@/packs/finance/ui/projects/id/finance/InvoiceAskCard';import {我Provider} from '@/lib/me-client';
   createRoot(document.getElementById('root')).render(<App><我Provider value={{id:'u1',name:'甲'}}><C projectId="p1" 数据={window.__数}/></我Provider></App>);`;
   bundle = (await build({ stdin: { contents: 入口, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [假件], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();

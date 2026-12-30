@@ -4,12 +4,12 @@ import { 合同口of } from "@/packs/contract-steps";
 
 const 假 = vi.hoisted(() => new Map<string, ReturnType<typeof vi.fn>>());
 const 造 = vi.hoisted(() => (...名们: string[]) => Object.fromEntries(名们.map((n) => { const f = vi.fn(); 假.set(n, f); return [n, f]; })));
-vi.mock("@/lib/project/finance-board/price-db", () => 造("查低价"));
-vi.mock("@/lib/project/finance-board/stage-db", () => 造("调平付款阶段", "后来签过加款"));
-vi.mock("@/lib/project/finance-board/change-guard", () => 造("要走改合同", "拒补话", "是补零", "取消不补零", "记补零"));
-vi.mock("@/lib/project/finance-board/contract-change-db", () => 造("能发起"));
-vi.mock("@/lib/project/commission-formula-autofix", () => 造("公式补齐补固定"));
-vi.mock("@/lib/project/finance-board/invoice-ask-taken", () => 造("告诉接手人退回的开票", "收回接手退回开票"));
+vi.mock("@/packs/finance/lib/board/price-db", () => 造("查低价"));
+vi.mock("@/packs/finance/lib/board/stage-db", () => 造("调平付款阶段", "后来签过加款"));
+vi.mock("@/packs/finance/lib/board/change-guard", () => 造("要走改合同", "拒补话", "是补零", "取消不补零", "记补零"));
+vi.mock("@/packs/finance/lib/board/contract-change-db", () => 造("能发起"));
+vi.mock("@/packs/finance/lib/commission-formula-autofix", () => 造("公式补齐补固定"));
+vi.mock("@/packs/finance/lib/board/invoice-ask-taken", () => 造("告诉接手人退回的开票", "收回接手退回开票"));
 
 type 任意口 = Record<string, (...参: unknown[]) => unknown>;
 const 参 = [1, 2, 3, 4, 5];

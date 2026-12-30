@@ -22,18 +22,18 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 确认结算 } from "@/lib/project/settle-write";
-import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
+import { 确认结算 } from "@/packs/finance/lib/settle-write";
+import { 遮日志底价 } from "@/packs/finance/lib/base-price-log-mask";
 import { TOOLS } from "@/lib/agent/tools";
 import { 认字段, 查询表 } from "@/lib/agent/query";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 读项目提成 } from "@/lib/project/commission-db";
-import { ProjectCommissionCard } from "@/app/(app)/projects/[id]/ProjectCommission";
-import { 存提成公式 } from "@/lib/project/commission-formula-db";
+import { 读项目提成 } from "@/packs/finance/lib/commission-db";
+import { ProjectCommissionCard } from "@/packs/finance/ui/projects/id/ProjectCommission";
+import { 存提成公式 } from "@/packs/finance/lib/commission-formula-db";
 import { 读操作日志 } from "@/lib/enterprise/log-read";
 import { 公式没固定找谁话, 公式补齐了话, 没固定原因 } from "@/lib/project/settle-words";
 import { 服务端出错行 } from "@/lib/telemetry/server";
-import type { 公式, 公式项id } from "@/lib/project/commission-formula";
+import type { 公式, 公式项id } from "@/packs/finance/lib/commission-formula";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 财务: 人, 销管: 人, 甲: 人, 乙: 人;

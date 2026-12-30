@@ -22,7 +22,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 只有财务能判话 } from "@/lib/project/commission-offline-words";
 import { 开票列表财务 } from "@/lib/project/finance-board/people";
 import { 结算状态值 } from "@/lib/project/order-amount";
-import { 确认结算 } from "@/lib/project/settle-write";
+import { 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 北京时刻 } from "./helpers/beijing-date";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

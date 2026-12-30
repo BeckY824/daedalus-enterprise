@@ -6,8 +6,8 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string } }));
 /** 插在「查完再写」中间：动作在事务外读完、进财务写段之前跑一次 */
 const 写前 = vi.hoisted(() => ({ fn: null as null | (() => Promise<unknown>) }));
-vi.mock("@/lib/project/finance-board/write", async (orig) => {
-  const m = await orig<typeof import("@/lib/project/finance-board/write")>();
+vi.mock("@/packs/finance/lib/board/write", async (orig) => {
+  const m = await orig<typeof import("@/packs/finance/lib/board/write")>();
   const 先 = async () => { const f = 写前.fn; 写前.fn = null; await f?.(); };
   return { ...m, 按单办: async (...a: Parameters<typeof m.按单办>) => { await 先(); return m.按单办(...a); }, 按身份写: async (...a: Parameters<typeof m.按身份写>) => { const f = 写前.fn; 写前.fn = null; await f?.(); return m.按身份写(...a); } };
 });
@@ -27,12 +27,12 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import * as 货 from "@/lib/project/finance-board/shipment-db";
-import { 撤销备好 } from "@/lib/project/finance-board/shipment-unready";
-import { 撤销已发货 } from "@/lib/project/finance-board/shipment-unship";
-import { 记备着的货 } from "@/lib/project/finance-board/shipment-gate";
-import { 内容版本 } from "@/lib/project/finance-board/content-version";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import * as 货 from "@/packs/finance/lib/board/shipment-db";
+import { 撤销备好 } from "@/packs/finance/lib/board/shipment-unready";
+import { 撤销已发货 } from "@/packs/finance/lib/board/shipment-unship";
+import { 记备着的货 } from "@/packs/finance/lib/board/shipment-gate";
+import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -169,7 +169,7 @@ async function 办(a: 动, 现在 = 过(1000), 补: Record<string, unknown> = {}
     case "备好": return 以(生产, () => 货.货已备好(生产, id, version, 现在));
     case "撤备好": return 以(生产, () => 撤销备好(生产, id, version, 现在));
     case "送财务": {
-      const { 改单 } = await import("@/lib/project/finance-board/shipment-write");
+      const { 改单 } = await import("@/packs/finance/lib/board/shipment-write");
       return 系统写(() => 看全部(() => prisma.$transaction((tx) => 改单(tx, { 动作: "送财务", id, me: 销售 }))));
     }
     case "放行": return 以(财务, () => 货.放行发货(财务, id, { version, confirmUnjudged: true, verdict: "同意" }, 现在));
@@ -416,7 +416,7 @@ describe("静态：改发货单只有一个口", () => {
   const 全部 = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? (p.endsWith("generated") ? [] : 全部(p)) : /\.tsx?$/.test(p) ? [p] : []; });
   const 找 = (re: RegExp) => 全部("src").flatMap((p) => [...readFileSync(p, "utf8").matchAll(re)].map(() => p.split("\\").join("/")));
   it("改（含嵌套写、生 SQL）只在 shipment-write.ts 一处；新建只在两处", () => {
-    expect([...new Set(找(/entShipment\s*\.\s*(update|updateMany|updateManyAndReturn|upsert)\b|entShipments\s*:\s*\{\s*(update|updateMany|upsert)\b|UPDATE\s+["`]?EntShipment\b/g))]).toEqual(["src/lib/project/finance-board/shipment-write.ts"]);
-    expect([...new Set(找(/entShipment\s*\.\s*(create|createMany|createManyAndReturn)\b/g))].sort()).toEqual(["src/lib/project/finance-board/shipment-db.ts", "src/lib/project/finance-board/shipment-enter.ts"]);
+    expect([...new Set(找(/entShipment\s*\.\s*(update|updateMany|updateManyAndReturn|upsert)\b|entShipments\s*:\s*\{\s*(update|updateMany|upsert)\b|UPDATE\s+["`]?EntShipment\b/g))]).toEqual(["src/packs/finance/lib/board/shipment-write.ts"]);
+    expect([...new Set(找(/entShipment\s*\.\s*(create|createMany|createManyAndReturn)\b/g))].sort()).toEqual(["src/packs/finance/lib/board/shipment-db.ts", "src/packs/finance/lib/board/shipment-enter.ts"]);
   });
 });

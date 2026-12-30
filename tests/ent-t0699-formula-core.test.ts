@@ -2,8 +2,8 @@
  * T-0699 提成「自定义公式」的计算核心（Even E-1481-1、E-1486-1、E-1487 二、E-1540）：纯函数，不碰库。金额都是编的。
  */
 import { describe, it, expect } from "vitest";
-import { 公式问题, 规整公式, 规整按人公式, 看到的版本of, 算公式, 公式引用, 读公式快照, 费用项id, type 公式, type 公式取值, type 公式费用项 } from "@/lib/project/commission-formula";
-import { 两位 } from "@/lib/project/commission";
+import { 公式问题, 规整公式, 规整按人公式, 看到的版本of, 算公式, 公式引用, 读公式快照, 费用项id, type 公式, type 公式取值, type 公式费用项 } from "@/packs/finance/lib/commission-formula";
+import { 两位 } from "@/packs/finance/lib/commission";
 
 const 费用们: 公式费用项[] = [{ id: "f1", name: "编造运费", enabled: true }, { id: "f2", name: "编造佣金", enabled: false }, { id: "f3", name: "其他费用", enabled: true, 不可选: true }];
 const 例: 公式 = {

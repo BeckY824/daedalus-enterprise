@@ -20,9 +20,9 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
-import { 财务提醒扫一遍 } from "@/lib/project/finance-board/due-remind";
-import { 认凭证挂件, 列凭证附件 } from "@/lib/project/proof-db";
-import { 凭证卡数据of } from "@/lib/project/proof-card-db";
+import { 财务提醒扫一遍 } from "@/packs/finance/lib/board/due-remind";
+import { 认凭证挂件, 列凭证附件 } from "@/packs/finance/lib/proof-db";
+import { 凭证卡数据of } from "@/packs/finance/lib/proof-card-db";
 import { 权限组织 } from "@/lib/enterprise/org";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

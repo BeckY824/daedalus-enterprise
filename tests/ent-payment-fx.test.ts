@@ -29,9 +29,9 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 北京日, 北京日期, 北京时刻 } from "./helpers/beijing-date";
-import { 记回款, 列回款, 改回款到账日, 核对改回款 } from "@/lib/project/payment-db";
-import { 取回款汇率, 手填回款汇率 } from "@/lib/project/payment-fx-db";
-import { 汇率说明, 折人民币, 没率话, 汇率待补, 汇率已锁, 回款汇率可改, 规整手填, 已确认话, 折算口径话, 月日 } from "@/lib/project/payment-fx";
+import { 记回款, 列回款, 改回款到账日, 核对改回款 } from "@/packs/finance/lib/payment-db";
+import { 取回款汇率, 手填回款汇率 } from "@/packs/finance/lib/payment-fx-db";
+import { 汇率说明, 折人民币, 没率话, 汇率待补, 汇率已锁, 回款汇率可改, 规整手填, 已确认话, 折算口径话, 月日 } from "@/packs/finance/lib/payment-fx";
 import { 算回款 } from "@/lib/project/review-extras";
 import { 回款 as 层回款 } from "@/lib/review/metrics";
 

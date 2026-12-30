@@ -20,9 +20,9 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 看全部 } from "@/lib/team-scope";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import * as 货 from "@/lib/project/finance-board/shipment-db";
-import { 内容版本 } from "@/lib/project/finance-board/content-version";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import * as 货 from "@/packs/finance/lib/board/shipment-db";
+import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -80,7 +80,7 @@ const 到已放行 = async () => {
 const 停 = (u: 人) => prisma.entNotice.findMany({ where: { userId: u.id, dedupeKey: { startsWith: "ship-stop:" } } });
 
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
-import { 我的停下通知, 知道停下了 } from "@/lib/project/finance-board/stop-notice";
+import { 我的停下通知, 知道停下了 } from "@/packs/finance/lib/board/stop-notice";
 
 let 钟 = 0;
 const 过 = () => vi.setSystemTime(new Date(T0.getTime() + (++钟) * 60_000));

@@ -1119,16 +1119,16 @@ model Project {
   acceptancePassed     Boolean                   @default(false)
   acceptancePassedById String?
   acceptancePassedAt   DateTime?
-  /// 验收日期（T-1157）：人改过才有，存那天北京 00:00。取值顺序见 lib/project/finance-board/accept-day.ts 验收时刻
+  /// 验收日期（T-1157）：人改过才有，存那天北京 00:00。取值顺序见 packs/finance/lib/board/accept-day.ts 验收时刻
   acceptanceDate       DateTime?
   /// 已开票（企业版 12-15 第三批，迁移 176，客户 E-335 / E-337 / E-363）：谁勾的、何时。勾了这个项目不能做项目合并（两边任一勾了都拦）。
-  /// 能勾 = 系统管理员 + 设置「组织架构 → 可标已开票」名单里的人；取消 = 勾后 30 天内只有系统管理员，过了 30 天谁都不能改（lib/project/invoiced.ts）。
+  /// 能勾 = 系统管理员 + 设置「组织架构 → 可标已开票」名单里的人；取消 = 勾后 30 天内只有系统管理员，过了 30 天谁都不能改（packs/finance/lib/invoiced.ts）。
   /// 勾、取消各记一条操作日志（AuditLog entity Project，action invoice / invoice-undo），客户详情「历史变更」项目块按它列
   invoiced             Boolean                   @default(false)
   invoicedById         String?
   invoicedAt           DateTime?
   /// 提成已线下结清（企业版，迁移 196，客户 E-564 第 1 条）：标了就不再生成实际提成（底价照填照存）。空 = 没标。
-  /// 只有系统管理员能标 / 撤销（lib/project/commission-offline.ts，写操作日志 commission-offline / commission-offline-undo）；撤销时两列清空
+  /// 只有系统管理员能标 / 撤销（packs/finance/lib/commission-offline.ts，写操作日志 commission-offline / commission-offline-undo）；撤销时两列清空
   commissionOfflineSettledAt   DateTime?
   commissionOfflineSettledById String?
   /// 提成「待判定」（E-566）：还在推进的老订单打的第三态，不阻断、不算默认提成、不固定实际提成；结清那刻提醒销售管理选线下 / 系统算。
@@ -2009,7 +2009,7 @@ model EntLeadVerifyLog {
 }
 
 /// 企业版提成表（2026-10-26，迁移 051）：每个项目一份。成交金额就是 Project.amount（同币种），这里只存人填的项目底价，
-/// 和赢单（商机 → 订单）那一刻按当时的比例算出来固定的实际提成。比例存 Setting（entCommissionRates），算法在 lib/project/commission.ts。
+/// 和赢单（商机 → 订单）那一刻按当时的比例算出来固定的实际提成。比例存 Setting（entCommissionRates），算法在 packs/finance/lib/commission.ts。
 /// 只在企业版写；企业版进了订单不能退回商机（10-27 定），固定后不再变。指向人的列不建外键
 model EntCommission {
   projectId        String    @id
@@ -2051,7 +2051,7 @@ model EntCommission {
 /// 企业版提成分配（2026-10-26，迁移 051）：组长（项目负责人）分给已进组（JOINED）组员的百分比，合计 ≤ 100，剩下的归组长。
 /// 组长自己不占一行；人退组 / 没同意时他那一行不算，那份回到组长。指向人的列不建外键
 /// 企业版项目回款（2026-10-31，迁移 100）：一笔一行，时间、币种、金额都必填；项目上的「当前回款」按币种把它们加起来。
-/// 只加、删，不改（记错了删掉重记）；改动走 lib/project/payment-db.ts，权限同项目的「商机金额」那组字段。指向人的列不建外键
+/// 只加、删，不改（记错了删掉重记）；改动走 packs/finance/lib/payment-db.ts，权限同项目的「商机金额」那组字段。指向人的列不建外键
 model EntProjectPayment {
   id        String   @id @default(cuid())
   projectId String
@@ -2563,7 +2563,7 @@ model EntPlatformReceipt {
   @@index([receiptNo])
 }
 
-/// 发货申请：一个项目同时只有一份在走的（部分唯一索引，迁移 20261224103100，Prisma 写不出来）；这次不做分批。待备货 → 已备好 → 待放行 → 已放行 / 不同意（能再提回到待放行）→ 已安排 → 已发货 → 已签收；出车前能撤回到已备好，也能取消。生产管理和发运不能直接读整行：只走 lib/project/finance-board/shipment-read.ts 的 岗位发货单们
+/// 发货申请：一个项目同时只有一份在走的（部分唯一索引，迁移 20261224103100，Prisma 写不出来）；这次不做分批。待备货 → 已备好 → 待放行 → 已放行 / 不同意（能再提回到待放行）→ 已安排 → 已发货 → 已签收；出车前能撤回到已备好，也能取消。生产管理和发运不能直接读整行：只走 packs/finance/lib/board/shipment-read.ts 的 岗位发货单们
 model EntShipment {
   id             String    @id @default(cuid())
   projectId      String

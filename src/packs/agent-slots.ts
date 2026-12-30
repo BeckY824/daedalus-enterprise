@@ -7,12 +7,12 @@
 import { 装着 } from "./installed";
 import { list_coach_topics } from "@/packs/coach/lib/agent/coach-topic-tool";
 import { 项目渠道签约表 } from "@/packs/channels/lib/agent/channel-signed";
-import { 刷新其他费用迁出镜像 } from "@/lib/project/fee-algo";
-import { 换开票字, 平台单账 } from "@/lib/project/finance-board/platform-show";
-import { 红冲清零号们 } from "@/lib/project/red-zero";
-import { 回款合计 } from "@/lib/agent/payment-totals";
-import { 钱表收到项目, 没算出来的提成, 旧零底价当没填 } from "@/lib/agent/commission-unfixed";
-import { 打不开的本人提成, 配提成币种 } from "@/lib/agent/commission-own-fixed";
+import { 刷新其他费用迁出镜像 } from "@/packs/finance/lib/fee-algo";
+import { 换开票字, 平台单账 } from "@/packs/finance/lib/board/platform-show";
+import { 红冲清零号们 } from "@/packs/finance/lib/red-zero";
+import { 回款合计 } from "@/packs/finance/lib/agent/payment-totals";
+import { 钱表收到项目, 没算出来的提成, 旧零底价当没填 } from "@/packs/finance/lib/agent/commission-unfixed";
+import { 打不开的本人提成, 配提成币种 } from "@/packs/finance/lib/agent/commission-own-fixed";
 import { 看得到的项目号 } from "@/lib/agent/records-reply";
 import type { Tool } from "@/lib/agent/tools";
 import type { 包名 } from "@/lib/pack-slots";

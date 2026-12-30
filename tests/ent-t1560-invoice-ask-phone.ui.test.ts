@@ -24,7 +24,7 @@ const 行们 = [
 ];
 
 beforeAll(async () => {
-  const 入口 = `import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';import L from '@/app/(app)/invoicing/InvoiceAskList';
+  const 入口 = `import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';import L from '@/packs/finance/ui/invoicing/InvoiceAskList';
   createRoot(document.getElementById('root')).render(<App><L 行={window.__行}/></App>);`;
   bundle = (await build({ stdin: { contents: 入口, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [假件] })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -36,7 +36,7 @@ const 开 = async (宽: number, 看: object | null = null) => {
   p.setDefaultTimeout(5000);
   await p.route("http://t.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await p.goto("http://t.test/invoicing");
-  await p.addStyleTag({ content: 读全局样式() + readFileSync("src/app/(app)/invoicing/invoicing-page.css", "utf8") });
+  await p.addStyleTag({ content: 读全局样式() + readFileSync("src/packs/finance/ui/invoicing/invoicing-page.css", "utf8") });
   await p.evaluate(([行, 看]) => { Object.assign(window, { __行: 行, __看: 看 }); }, [行们, 看] as const);
   await p.addScriptTag({ content: bundle });
   await p.getByTestId("invoice-ask-list").waitFor();

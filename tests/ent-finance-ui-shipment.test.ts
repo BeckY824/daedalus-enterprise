@@ -21,9 +21,9 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 看全部 } from "@/lib/team-scope";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import { 读发货卡 } from "@/lib/project/finance-board/shipment-card";
-import * as 动 from "@/app/(app)/projects/[id]/finance/shipment-actions";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 读发货卡 } from "@/packs/finance/lib/board/shipment-card";
+import * as 动 from "@/packs/finance/ui/projects/id/finance/shipment-actions";
 import type { SessionUser } from "@/lib/auth";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

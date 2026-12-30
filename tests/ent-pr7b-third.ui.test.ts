@@ -39,7 +39,7 @@ beforeAll(async () => {
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import AttachmentsPanel from '@/components/AttachmentsPanel';
     import {ProjectTeamCard} from '@/app/(app)/projects/[id]/ProjectTeam';
-    import {SplitModal,ProjectCommissionCard} from '@/app/(app)/projects/[id]/ProjectCommission';
+    import {SplitModal,ProjectCommissionCard} from '@/packs/finance/ui/projects/id/ProjectCommission';
     import InlineField from '@/app/(app)/customers/[id]/InlineField';
     const root=createRoot(document.getElementById('root'));
     const 壳=(x)=><ConfigProvider locale={zhCN}><App><div style={{padding:16,maxWidth:560}}>{x}</div></App></ConfigProvider>;

@@ -24,8 +24,8 @@ vi.mock("@/app/(app)/projects/blocker-actions", async (原) => {
   const m = await 原<typeof import("@/app/(app)/projects/blocker-actions")>();
   return { ...m, 完成卡点Action: vi.fn(m.完成卡点Action) };
 });
-vi.mock("@/app/(app)/projects/payment-actions", async (原) => {
-  const m = await 原<typeof import("@/app/(app)/projects/payment-actions")>();
+vi.mock("@/packs/finance/ui/projects/payment-actions", async (原) => {
+  const m = await 原<typeof import("@/packs/finance/ui/projects/payment-actions")>();
   return { ...m, 记回款: vi.fn(m.记回款), 删回款: vi.fn(m.删回款) };
 });
 vi.mock("@/app/(app)/customers/[id]/actions", async (原) => {
@@ -50,10 +50,10 @@ import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import * as 项目动作 from "@/app/(app)/projects/actions";
 import * as 卡点动作 from "@/app/(app)/projects/blocker-actions";
-import * as 回款动作 from "@/app/(app)/projects/payment-actions";
+import * as 回款动作 from "@/packs/finance/ui/projects/payment-actions";
 import * as 联系人动作 from "@/app/(app)/customers/[id]/actions";
 import * as 客户动作 from "@/app/(app)/customers/actions";
-import { 记回款 as 库记回款 } from "@/lib/project/payment-db";
+import { 记回款 as 库记回款 } from "@/packs/finance/lib/payment-db";
 import { 记项目沟通 } from "@/lib/project/db";
 import { 发卡点判断, 能发卡点 } from "@/lib/project/blocker";
 import { 字典of } from "@/lib/project/nodes";

@@ -28,7 +28,7 @@ beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {Alert,App,Button,Checkbox,ConfigProvider,DatePicker,Input,InputNumber,Modal,Select,Table,Card,Tag} from 'antd';
     import {themeConfig} from '@/lib/theme';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {看板分列} from '@/lib/project/board';
-    import Projects from '@/app/(app)/projects/ProjectsView';import InvoicingView from '@/app/(app)/invoicing/InvoicingView';
+    import Projects from '@/app/(app)/projects/ProjectsView';import InvoicingView from '@/packs/finance/ui/invoicing/InvoicingView';
     const 行=Array.from({length:3},(_,i)=>({id:'p'+i,name:'编造项目'+i,customerId:'c'+i,customerName:'编造客户'+i,ownerId:'u0',ownerName:'编造甲',phase:'线索',node:'潜客培育',result:null,exceptionCategory:null,exceptionReason:null,pooled:false,amount:100,currency:'CNY',updatedAt:'2000-01-02T00:00:00.000Z',下一步时间:null}));
     const 票=(i)=>({id:'i'+i,客户Id:'c'+i,客户:'编造客户'+i,订单号:'订单'+i,可开票金额:100,已手改:false,合同金额:100,居间费:0,其他费用:null,币种:'CNY',已开票:false,取消不给:null,开票态:'none',开票:{已开票金额:0,已开票币种:'CNY',开票比:0}});
     const 一套=(size)=><div data-size={size}><Button size={size}>键</Button><Button size={size} type="primary" danger>键</Button><Input size={size}/><Input size={size} allowClear/><InputNumber size={size}/><Select size={size} style={{width:120}}/><DatePicker size={size}/></div>;

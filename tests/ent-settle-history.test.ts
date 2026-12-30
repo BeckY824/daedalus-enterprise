@@ -1,5 +1,5 @@
 /**
- * 金额第一刀·历史迁移（1212A-67E，src/lib/project/settle-history.ts、settle-history-run.ts、scripts/ent-settle-history.ts）：
+ * 金额第一刀·历史迁移（1212A-67E，src/packs/finance/lib/settle-history.ts、settle-history-run.ts、scripts/ent-settle-history.ts）：
  *   只数不写；期望数缺 / 不符就停（什么都不写、不落名单）；范围（阶段、已删、金额 0、已有结算、历史成交・无合同排掉）；
  *   三档各对（已确认写确认时刻 = 写入那一刻、确认人空、来源历史迁移；待确认不写确认时刻；币种不同那一档待确认）；
  *   名单 600 权限、不覆盖；每个项目一条留痕；不碰提成（已固定的 2 类原样）；重跑 0 条；整批一个事务（一行已变整批回滚）；
@@ -26,12 +26,12 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 填结算, 确认结算, 撤销确认结算 } from "@/lib/project/settle-write";
-import { 存项目底价 } from "@/lib/project/commission-db";
+import { 填结算, 确认结算, 撤销确认结算 } from "@/packs/finance/lib/settle-write";
+import { 存项目底价 } from "@/packs/finance/lib/commission-db";
 import { 历史成交无合同来源 } from "@/lib/project/system-created";
 import { 订单展示金额含来源 } from "@/lib/project/order-amount";
-import { 分档, 写入, 迁移动作, 迁移撤回动作, type 名单文件 } from "@/lib/project/settle-history";
-import { 跑迁移, 跑撤回, 跑核对 } from "@/lib/project/settle-history-run";
+import { 分档, 写入, 迁移动作, 迁移撤回动作, type 名单文件 } from "@/packs/finance/lib/settle-history";
+import { 跑迁移, 跑撤回, 跑核对 } from "@/packs/finance/lib/settle-history-run";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 财务: 人;
@@ -501,7 +501,7 @@ describe("六、脚本入口的参数和环境", () => {
     expect(s).toContain("--external:./src/generated/prisma --external:@/generated/prisma");
   });
   it("事务限时 15 秒；写入和撤回都没有 300 秒", () => {
-    const r = 读文件(path.resolve(__dirname, "../src/lib/project/settle-history-run.ts"), "utf8");
+    const r = 读文件(path.resolve(__dirname, "../src/packs/finance/lib/settle-history-run.ts"), "utf8");
     expect(r).toContain("timeout: 15_000");
     expect(r).not.toContain("300_000");
   });

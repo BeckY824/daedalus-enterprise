@@ -1,5 +1,5 @@
 /**
- * 项目「提成已线下结清」标记（E-564 第 1 条做法 A，迁移 196，lib/project/commission-offline.ts）：
+ * 项目「提成已线下结清」标记（E-564 第 1 条做法 A，迁移 196，packs/finance/lib/commission-offline.ts）：
  *   标了之后再填底价不生成（固定）提成、底价照存；没标的照常；撤销后再填照常；只有系统管理员能标 / 撤销，别人调接口被拒；
  *   已固定的不能标；标 / 撤各一条操作日志；提成卡不算预估 / 实际；合并项目标记跟着走、撤回合并时清回。测试数据都是编的。
  */
@@ -16,10 +16,10 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 存项目底价, 读项目提成 } from "@/lib/project/commission-db";
+import { 存项目底价, 读项目提成 } from "@/packs/finance/lib/commission-db";
 import { 改节点 } from "@/lib/project/db";
 import { 标项目提成已线下结清, 判项目提成待判定 } from "@/app/(app)/projects/actions";
-import { 线下结清文案, 只有系统管理员能标话, 待判定改由谁办 } from "@/lib/project/commission-offline";
+import { 线下结清文案, 只有系统管理员能标话, 待判定改由谁办 } from "@/packs/finance/lib/commission-offline";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";
 import * as 通知件 from "@/lib/enterprise/notify";
 import { 带签约 } from "./sign-date-fixture";

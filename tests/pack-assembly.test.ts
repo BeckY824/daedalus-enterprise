@@ -54,7 +54,7 @@ vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 收拾卡住的推送: 活("�
 vi.mock("@/packs/feishu/lib/feishu-repush", () => ({ 处理重推请求: 活("飞书补推") }));
 vi.mock("@/lib/enterprise/objection-judge", () => ({ 钟上特殊裁定月通知: 活("特殊裁定月通知") }));
 vi.mock("@/lib/enterprise/objection-remind", () => ({ 钟上待裁提醒: 活("异议待裁提醒"), 钟上手工退回提醒: 活("异议手工退回提醒") }));
-vi.mock("@/lib/project/finance-board/due-remind", () => ({ 钟上财务提醒: 活("财务提醒") }));
+vi.mock("@/packs/finance/lib/board/due-remind", () => ({ 钟上财务提醒: 活("财务提醒") }));
 
 import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/project/nightly";
 

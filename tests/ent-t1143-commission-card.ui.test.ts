@@ -20,7 +20,7 @@ const 桩: Plugin = { name: "t1143card", setup(b) {
 beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import {ProjectCommissionCard} from '@/app/(app)/projects/[id]/ProjectCommission';
+    import {ProjectCommissionCard} from '@/packs/finance/ui/projects/id/ProjectCommission';
     const root=createRoot(document.getElementById('root'));
     window.__卡=(改)=>root.render(<ConfigProvider locale={zhCN}><App><ProjectCommissionCard projectId='p1' 忙={false} 跑={async()=>true} 订单阶段 t={{币种:'CNY',成交币种:'CNY',成交金额:100000,项目底价:70000,比例:{底价比例:2,溢价比例:30},范围:'不限',单设:null,预估:null,实际:null,
       每人:[],组员:[],分配:{},线下结清:null,待判定:null,结算金额比例:null,结算金额预估:null,结算金额实际:null,...改}}/></App></ConfigProvider>);

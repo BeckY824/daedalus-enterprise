@@ -1,5 +1,5 @@
 /**
- * 财务核对表导出（T-0575，lib/project/recon-export.ts + recon-sheet.ts）：
+ * 财务核对表导出（T-0575，packs/finance/lib/recon-export.ts + recon-sheet.ts）：
  *   主表一行一个订单，回款 / 发票 / 合同各一页；数和开票页、列回款、列发票、列合同逐项一致；只有系统管理员和名单里的财务能导；
  *   币种不混加、空和 0 分开、日期按北京、数字是数字格、= 开头的字不成公式；三个开关开和关各导什么；每行能认回系统、白底被改过认得出。
  * 数据都是编的。
@@ -22,13 +22,13 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 读开票页 } from "@/lib/project/invoice-list";
-import { 列回款 } from "@/lib/project/payment-db";
-import { 列发票 } from "@/lib/project/proof-db";
+import { 读开票页 } from "@/packs/finance/lib/invoice-list";
+import { 列回款 } from "@/packs/finance/lib/payment-db";
+import { 列发票 } from "@/packs/finance/lib/proof-db";
 import { 列合同 } from "@/lib/project/contracts-db";
-import { 能导核对表, 财务管理关着话, type 核对表结果 } from "@/lib/project/recon-export";
-import { 成表, 行校验of, 底价头们, 核对列们, 校验头, 编号头, 订单编号头 } from "@/lib/project/recon-sheet";
-import { 导出核对表Action } from "@/app/(app)/invoicing/actions";
+import { 能导核对表, 财务管理关着话, type 核对表结果 } from "@/packs/finance/lib/recon-export";
+import { 成表, 行校验of, 底价头们, 核对列们, 校验头, 编号头, 订单编号头 } from "@/packs/finance/lib/recon-sheet";
+import { 导出核对表Action } from "@/packs/finance/ui/invoicing/actions";
 import { 写xlsx, type 工作表 } from "@/lib/xlsx-write";
 import { 读xlsx各表 } from "@/lib/import/xlsx";
 import { 每人选口径键, 隐底价键 } from "@/lib/project/settle-pick-switch";

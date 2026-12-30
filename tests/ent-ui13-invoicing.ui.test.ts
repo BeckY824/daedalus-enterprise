@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "inv13", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import InvoicingView from '@/app/(app)/invoicing/InvoicingView';
+    import InvoicingView from '@/packs/finance/ui/invoicing/InvoicingView';
     const 行=[{id:'a',客户:'编造客户甲',订单号:'编造订单甲',可开票金额:1000,已手改:false,合同金额:1100,居间费:100,其他费用:null,币种:'CNY',已开票:false,取消不给:null}];
     createRoot(document.getElementById('root')).render(<App><InvoicingView 行={行} 总数={1} 页={1} 每页={20} 能勾={true} 条件={{keyword:'',status:'',createdFrom:'',createdTo:''}}/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
@@ -30,7 +30,7 @@ async function 开(宽: number) {
   const page = await browser.newPage({ viewport: { width: 宽, height: 800 } }); page.setDefaultTimeout(5000);
   await page.route("http://inv13.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div style='display:flex'><nav style='width:" + (宽 >= 768 ? 220 : 0) + "px;flex:none'></nav><main style='flex:1;min-width:0;padding:24px'><div id='root'></div></main></div>" }));
   await page.goto("http://inv13.test/");
-  await page.addStyleTag({ content: 读全局样式() + fs.readFileSync(path.resolve("src/app/(app)/invoicing/invoicing-page.css"), "utf8") });
+  await page.addStyleTag({ content: 读全局样式() + fs.readFileSync(path.resolve("src/packs/finance/ui/invoicing/invoicing-page.css"), "utf8") });
   await page.addScriptTag({ content: bundle });
   await page.locator(".fp-search").waitFor();
   return page;

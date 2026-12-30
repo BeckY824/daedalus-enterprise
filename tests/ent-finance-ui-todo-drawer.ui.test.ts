@@ -32,8 +32,8 @@ const plugin: Plugin = { name: "todo-drawer", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import Todo from '@/app/(app)/invoicing/board/Todo';
-    import TodoFocus from '@/app/(app)/invoicing/board/TodoFocus';
+    import Todo from '@/packs/finance/ui/invoicing/board/Todo';
+    import TodoFocus from '@/packs/finance/ui/invoicing/board/TodoFocus';
     import {原因手写Provider} from '@/components/ReasonWriteGate';
     const root=createRoot(document.getElementById('root'));
     window.__render=(d)=>{const [类,id]=(new URLSearchParams(location.search).get('todo')||'').split(':');

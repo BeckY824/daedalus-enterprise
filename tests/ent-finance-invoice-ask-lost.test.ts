@@ -15,8 +15,8 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
-import { 建发票 } from "@/lib/project/proof-db";
-import { 提开票申请, 撤回开票申请, 退回开票申请, 退回待开, 读待开申请们, 读开票卡 } from "@/lib/project/finance-board/invoice-ask-db";
+import { 建发票 } from "@/packs/finance/lib/proof-db";
+import { 提开票申请, 撤回开票申请, 退回开票申请, 退回待开, 读待开申请们, 读开票卡 } from "@/packs/finance/lib/board/invoice-ask-db";
 import { 改项目节点 as 收口改节点 } from "@/lib/project/node-write";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
 

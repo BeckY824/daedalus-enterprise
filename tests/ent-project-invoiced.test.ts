@@ -1,5 +1,5 @@
 /**
- * 项目「已开票」勾选（12-15 第三批 A 件，lib/project/invoiced.ts）：
+ * 项目「已开票」勾选（12-15 第三批 A 件，packs/finance/lib/invoiced.ts）：
  *   能勾 = 系统管理员 + 可标已开票名单（名单只限系统管理员和财务的人：职位含「财务」或部门链含「财务」，E-373 ② / E-375）；只读管理员、销售教练、只看某人的人在名单里也不给；
  *   看得到的项目都能勾（E-373 ①：别人名下、别的团队的也行），看不到的回「不在了」；日志写清谁勾的、负责人是谁，负责人打开项目看得到（E-373 ③）；
  *   取消 = 勾后 30 天内只有系统管理员，过了 30 天谁都不能改；勾 / 取消各一条操作日志（和改项目同一事务），进客户详情「历史变更」项目块。
@@ -24,7 +24,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键, 只看某人键 } from "@/lib/enterprise/org";
-import { 勾已开票, 已开票撤回天数, 已开票拦合并, 不能标已开票话, 不再是财务话, 名单只限财务话, 已开票格of } from "@/lib/project/invoiced";
+import { 勾已开票, 已开票撤回天数, 已开票拦合并, 不能标已开票话, 不再是财务话, 名单只限财务话, 已开票格of } from "@/packs/finance/lib/invoiced";
 import { 能进开票名单, 只读的财务, 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图只读话 } from "@/lib/enterprise/view-as-words";

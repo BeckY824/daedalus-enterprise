@@ -18,20 +18,20 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 确认结算 } from "@/lib/project/settle-write";
+import { 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 补固定动作, 公式没固定找谁话 } from "@/lib/project/settle-words";
 import { 建合同, 改合同, 作废合同 } from "@/lib/project/contracts-db";
-import { 存项目费用值 } from "@/lib/project/fee-values";
-import { 停启费用字段 } from "@/lib/project/fee-fields-admin";
-import { 改可开票金额 } from "@/lib/project/invoice-adjust";
+import { 存项目费用值 } from "@/packs/finance/lib/fee-values";
+import { 停启费用字段 } from "@/packs/finance/lib/fee-fields-admin";
+import { 改可开票金额 } from "@/packs/finance/lib/invoice-adjust";
 import { 改项目 } from "@/lib/project/db";
 import { 带钩写, 查完再写 } from "@/lib/check-then-write";
 import { 看全部 } from "@/lib/team-scope";
 import { 读操作日志 } from "@/lib/enterprise/log-read";
-import { 读项目提成, 存项目底价 } from "@/lib/project/commission-db";
-import { 公式补齐补固定 } from "@/lib/project/commission-formula-autofix";
-import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
-import type { 公式, 公式项id } from "@/lib/project/commission-formula";
+import { 读项目提成, 存项目底价 } from "@/packs/finance/lib/commission-db";
+import { 公式补齐补固定 } from "@/packs/finance/lib/commission-formula-autofix";
+import { 遮日志底价 } from "@/packs/finance/lib/base-price-log-mask";
+import type { 公式, 公式项id } from "@/packs/finance/lib/commission-formula";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 财务: 人, 销管: 人, 甲: 人, 乙: 人;

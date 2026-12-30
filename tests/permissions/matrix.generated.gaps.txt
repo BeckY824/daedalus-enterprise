@@ -35,7 +35,7 @@
   库函数文件：
     src/lib/agent/autofilled-note.ts
     src/lib/agent/coach-people.ts
-    src/lib/agent/commission-unfixed.ts
+    src/packs/finance/lib/agent/commission-unfixed.ts
     src/lib/agent/find-name.ts
     src/lib/agent/plan-to-project.ts
     src/lib/agent/query.ts
@@ -152,22 +152,22 @@
     src/lib/project/blocker-rules.ts
     src/lib/project/blocker.ts
     src/lib/project/board-member.ts
-    src/lib/project/commission-db.ts
-    src/lib/project/commission-formula-db.ts
-    src/lib/project/commission-offline.ts
+    src/packs/finance/lib/commission-db.ts
+    src/packs/finance/lib/commission-formula-db.ts
+    src/packs/finance/lib/commission-offline.ts
     src/lib/project/customer-list-projects.ts
     src/lib/project/customer-new-data.ts
     src/lib/project/db.ts
     src/packs/board/lib/eff-talk.ts
-    src/lib/project/fee-algo.ts
-    src/lib/project/fee-fields-admin.ts
-    src/lib/project/fee-settings.ts
-    src/lib/project/fee-values.ts
+    src/packs/finance/lib/fee-algo.ts
+    src/packs/finance/lib/fee-fields-admin.ts
+    src/packs/finance/lib/fee-settings.ts
+    src/packs/finance/lib/fee-values.ts
     src/lib/project/finance-board/people.ts
-    src/lib/project/finance-board/platform-attach.ts
-    src/lib/project/finance-board/refund-db.ts
-    src/lib/project/finance-board/stage-card.ts
-    src/lib/project/finance-board/stage-db.ts
+    src/packs/finance/lib/board/platform-attach.ts
+    src/packs/finance/lib/board/refund-db.ts
+    src/packs/finance/lib/board/stage-card.ts
+    src/packs/finance/lib/board/stage-db.ts
     src/lib/project/finance-board/write-scopes.ts
     src/lib/project/follow-needs-project.ts
     src/lib/project/home-cards-db.ts
@@ -177,15 +177,15 @@
     src/lib/project/lead-verify.ts
     src/lib/project/new-cust-assign.ts
     src/lib/project/nightly.ts
-    src/lib/project/other-fee-migrate.ts
+    src/packs/finance/lib/other-fee-migrate.ts
     src/lib/project/pool-owner.ts
     src/lib/project/profile-receipts.ts
-    src/lib/project/proof-db.ts
+    src/packs/finance/lib/proof-db.ts
     src/lib/project/quick-project-check.ts
     src/lib/project/recon-scope.ts
     src/lib/project/self-assign-mode.ts
-    src/lib/project/settle-history.ts
-    src/lib/project/settle-write.ts
+    src/packs/finance/lib/settle-history.ts
+    src/packs/finance/lib/settle-write.ts
     src/lib/reason-write-scope.ts
     src/lib/research/ent-store.ts
     src/lib/research/stream.ts

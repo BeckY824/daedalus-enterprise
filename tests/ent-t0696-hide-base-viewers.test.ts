@@ -24,7 +24,7 @@ import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 本人填过底价话, 隐底价不能写底价话, 订单底价谁填话, 填数对不上话 } from "@/lib/project/settle-words";
 import { 项目结算可见 } from "@/app/(app)/customers/[id]/history-data";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 存项目底价 } from "@/app/(app)/projects/commission-actions";
+import { 存项目底价 } from "@/packs/finance/ui/projects/commission-actions";
 import { 补填项目底价 } from "@/app/(app)/projects/actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

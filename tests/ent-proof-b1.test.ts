@@ -31,7 +31,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 列附件, 项目分类附件数 } from "@/lib/attachments";
 import { 阶段和钱拦, 钱 } from "@/lib/enterprise/project-merge";
 import { 项目挂件 } from "@/lib/enterprise-import/project-target";
-import { 记回款, 删回款 } from "@/lib/project/payment-db";
+import { 记回款, 删回款 } from "@/packs/finance/lib/payment-db";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 import {
   规整发票, 已开票合计of, 能传凭证口径, 确认后能改发票, 回款已确认, 手填话, 超可开票, 凭证谁能传, 发票录金额, 确认后财务能改已开票,
@@ -40,7 +40,7 @@ import {
 import {
   口径, 列发票, 建发票, 改发票, 作废发票, 改写已开票列, 已开票合计们of, 传凭证附件, 删凭证附件, 列凭证附件, 认凭证挂件,
   确认回款, 撤销回款确认, 列回款确认, 条件确认, 条件撤销,
-} from "@/lib/project/proof-db";
+} from "@/packs/finance/lib/proof-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 销管: 人, 财务: 人, 只读: 人, 教练: 人, 市管: 人, 渠运: 人;

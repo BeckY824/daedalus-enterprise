@@ -55,7 +55,7 @@ export type 组织 = {
   无主线索复核人?: string | null;
   /**
    * 可标已开票（12-15 第三批，客户 E-337「系统管理员能勾，并可给指定的人开『可标已开票』，不新增角色」）：系统管理员之外能勾项目「已开票」的人。
-   * Setting enterprise.invoice_markers（JSON 数组 userId），org.ts 读组织 填；只留在职的。取消勾选不看这份（只有系统管理员，lib/project/invoiced.ts）
+   * Setting enterprise.invoice_markers（JSON 数组 userId），org.ts 读组织 填；只留在职的。取消勾选不看这份（只有系统管理员，packs/finance/lib/invoiced.ts）
    */
   可标已开票?: ReadonlySet<string>;
   /** 财务板块的指定人（T-1056，finance-people.ts）：用之前先判 finance-board 开没开，关着当没设；没填的那份 = 用默认（财务 = permissions.ts 开票列表财务，其余 = 没有人） */

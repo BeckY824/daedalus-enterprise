@@ -22,14 +22,14 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 看全部 } from "@/lib/team-scope";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import * as 货 from "@/lib/project/finance-board/shipment-db";
-import { 内容版本 } from "@/lib/project/finance-board/content-version";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import * as 货 from "@/packs/finance/lib/board/shipment-db";
+import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
-import { 建发票, 改发票, 作废发票, 确认回款 } from "@/lib/project/proof-db";
-import * as 退动 from "@/app/(app)/projects/[id]/finance/refund-actions";
-import * as 平台 from "@/app/(app)/projects/[id]/finance/platform-actions";
-import { 取消后对一下 } from "@/lib/project/finance-board/cancel-tell";
+import { 建发票, 改发票, 作废发票, 确认回款 } from "@/packs/finance/lib/proof-db";
+import * as 退动 from "@/packs/finance/ui/projects/id/finance/refund-actions";
+import * as 平台 from "@/packs/finance/ui/projects/id/finance/platform-actions";
+import { 取消后对一下 } from "@/packs/finance/lib/board/cancel-tell";
 import { 执行项目合并 } from "@/lib/enterprise/project-merge";
 import { 改项目 as 导入改项目, 读项目 } from "@/lib/enterprise-import/project-target";
 

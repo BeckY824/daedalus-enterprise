@@ -63,7 +63,7 @@ beforeAll(async () => {
   `, 详情桩);
   区包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';
-    import {钱组行} from '@/app/(app)/projects/[id]/ProjectAmountCard';
+    import {钱组行} from '@/packs/finance/ui/projects/id/ProjectAmountCard';
     const p={id:'p1',企业版:true,phase:'订单',currency:'CNY',成交钱:{contractAmount:130,contractCurrency:'CNY',depositAmount:null,depositCurrency:null,别币:[{币种:'EUR',数:50}]}};
     const c={p,资料行:()=>({className:'proj-info-row'}),键:{className:'proj-info-k'},字段能改:()=>false,存钱格:()=>{},待填:()=>'—',折钱:false,钱展开:false,set钱展开:()=>{}};
     createRoot(document.getElementById('root')).render(<div className="proj-info" style={{width:300}}>{钱组行(c)}</div>);

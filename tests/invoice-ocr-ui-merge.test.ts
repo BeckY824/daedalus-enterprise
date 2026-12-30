@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { 认出的值, 填进去, 清上次, 认出说明, 失败话, 不一致话, 摆着的格, type 草稿格 } from "@/lib/invoice-ocr/ui-merge";
-import { 空字段 } from "@/lib/invoice-ocr/fields";
+import { 认出的值, 填进去, 清上次, 认出说明, 失败话, 不一致话, 摆着的格, type 草稿格 } from "@/packs/finance/lib/invoice-ocr/ui-merge";
+import { 空字段 } from "@/packs/finance/lib/invoice-ocr/fields";
 
 const 币 = (c: string) => ["CNY", "USD"].includes(c);
 const 空 = (): 草稿格 => ({ 号: "", 数: null, 币: "CNY", 日: null });

@@ -13,7 +13,7 @@ import { 写能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { TOOLS } from "@/lib/agent/tools";
-import { 回款合计 } from "@/lib/agent/payment-totals";
+import { 回款合计 } from "@/packs/finance/lib/agent/payment-totals";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 

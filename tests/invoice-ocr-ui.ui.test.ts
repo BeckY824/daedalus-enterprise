@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect as pw } from "@playwright/test";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
-import { 识别超时毫秒 } from "@/app/(app)/projects/[id]/InvoiceOcr";
+import { 识别超时毫秒 } from "@/packs/finance/ui/projects/id/InvoiceOcr";
 /*
   金额第二刀 B2：发票卡、回款每笔的凭证 / 财务确认（真浏览器，固定数据，不依赖今天的日期）。
     发票卡：列每张发票、合计分币种、手填对不上的一句话、作废灰显在最后并能看原因；新增带对参数；只能看的人不摆按钮；
@@ -31,9 +31,9 @@ const plugin: Plugin = { name: "proof-b2", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import {ProjectInvoiceCard} from '@/app/(app)/projects/[id]/ProjectInvoiceCard';
-    import {ProjectPaymentsCard} from '@/app/(app)/projects/[id]/finance/PaymentsCard';
-    import {排进发票录入} from '@/app/(app)/projects/[id]/invoice-handoff';
+    import {ProjectInvoiceCard} from '@/packs/finance/ui/projects/id/ProjectInvoiceCard';
+    import {ProjectPaymentsCard} from '@/packs/finance/ui/projects/id/finance/PaymentsCard';
+    import {排进发票录入} from '@/packs/finance/ui/projects/id/invoice-handoff';
     window.__排=排进发票录入;
     const root=createRoot(document.getElementById('root'));
     window.__render=(kind,props)=>root.render(<ConfigProvider locale={zhCN}><App>{kind==='inv'?<ProjectInvoiceCard {...props}/>:<ProjectPaymentsCard {...props}/>}</App></ConfigProvider>);

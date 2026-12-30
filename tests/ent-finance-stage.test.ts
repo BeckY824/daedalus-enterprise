@@ -17,15 +17,15 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 确认回款, 撤销回款确认 } from "@/lib/project/proof-db";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { 确认回款, 撤销回款确认 } from "@/packs/finance/lib/proof-db";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 能力表 } from "@/lib/capability";
-import { 发起变更, 审变更, 传签好件 } from "@/lib/project/finance-board/contract-change-db";
-import { 写一步 } from "@/lib/project/recon-steps";
+import { 发起变更, 审变更, 传签好件 } from "@/packs/finance/lib/board/contract-change-db";
+import { 写一步 } from "@/packs/finance/lib/recon-steps";
 import { 存签约日期 } from "@/lib/project/sign-date-db";
-import { 存付款阶段, 改冲抵, 记阶段事件, 调平付款阶段, 重冲付款阶段, 算应收日, 阶段话, 两份欠款, 老单吗, type 阶段输入 } from "@/lib/project/finance-board/stage-db";
-import { 付款情况, 转抵多收, 退多收 } from "@/lib/project/finance-board/stage-view-db";
-import { 撤销退款确认, 退款话 } from "@/lib/project/finance-board/refund-db";
+import { 存付款阶段, 改冲抵, 记阶段事件, 调平付款阶段, 重冲付款阶段, 算应收日, 阶段话, 两份欠款, 老单吗, type 阶段输入 } from "@/packs/finance/lib/board/stage-db";
+import { 付款情况, 转抵多收, 退多收 } from "@/packs/finance/lib/board/stage-view-db";
+import { 撤销退款确认, 退款话 } from "@/packs/finance/lib/board/refund-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 别人: 人, 项目id = "";

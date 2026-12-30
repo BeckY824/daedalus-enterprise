@@ -7,7 +7,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 读xlsx各表 } from "@/lib/import/xlsx";
 import { 写xlsx, type 工作表 } from "@/lib/xlsx-write";
-import { 改成, 编号头, 页名, type 数据页 } from "@/lib/project/recon-sheet";
+import { 改成, 编号头, 页名, type 数据页 } from "@/packs/finance/lib/recon-sheet";
 
 export type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 export const 开关们 = ["finance-mgmt", "multi-contract", "payment-fx", "invoice-by-amount", "finance-proof"];

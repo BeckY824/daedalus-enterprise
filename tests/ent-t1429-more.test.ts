@@ -6,8 +6,8 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string } }));
 /** 插在「查完再写」中间：动作在事务外读完、进财务写段之前跑一次 */
 const 写前 = vi.hoisted(() => ({ fn: null as null | (() => Promise<unknown>) }));
-vi.mock("@/lib/project/finance-board/write", async (orig) => {
-  const m = await orig<typeof import("@/lib/project/finance-board/write")>();
+vi.mock("@/packs/finance/lib/board/write", async (orig) => {
+  const m = await orig<typeof import("@/packs/finance/lib/board/write")>();
   const 插队 = async () => { const f = 写前.fn; 写前.fn = null; await f?.(); };
   return {
     ...m,
@@ -51,19 +51,19 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 看全部, 系统写 } from "@/lib/team-scope";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import * as 货 from "@/lib/project/finance-board/shipment-db";
-import { 撤销已发货, 撤发话 } from "@/lib/project/finance-board/shipment-unship";
-import { 内容版本 } from "@/lib/project/finance-board/content-version";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import * as 货 from "@/packs/finance/lib/board/shipment-db";
+import { 撤销已发货, 撤发话 } from "@/packs/finance/lib/board/shipment-unship";
+import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 岗位发货单们 } from "@/lib/project/finance-board/shipment-read";
+import { 岗位发货单们 } from "@/packs/finance/lib/board/shipment-read";
 import { 阶段和钱拦 } from "@/lib/enterprise/project-merge";
-import { 钱 as 合并数钱 } from "@/lib/project/finance-board/merge-money";
-import { 读发货卡 } from "@/lib/project/finance-board/shipment-card";
+import { 钱 as 合并数钱 } from "@/packs/finance/lib/board/merge-money";
+import { 读发货卡 } from "@/packs/finance/lib/board/shipment-card";
 import { SignJWT } from "jose";
 import { readSecret } from "@/lib/secret";
 import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";
-import { 收件串 } from "@/lib/project/finance-board/receiver-key";
+import { 收件串 } from "@/packs/finance/lib/board/receiver-key";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 主管: 人, 财务: 人, 生产: 人, 发运: 人, 项目id: string, 客户id: string;
@@ -124,7 +124,7 @@ const 放行好 = async () => { const id = await 申请好(); 成(await 备好(i
 const 通知 = (前缀: string) => 看全部(() => prisma.entNotice.findMany({ where: { OR: [{ title: { contains: 前缀 } }] }, orderBy: { id: "asc" } }));
 const 收人 = async (词: string) => (await 通知(词)).map((x) => x.userId).sort();
 const 到账 = (确认于: Date) => 看全部(() => 系统写(() => prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: T0, amount: 5000, currency: "CNY", confirmedAt: 确认于, confirmedById: 财务.id } })));
-const 撤到账 = async (pid: string) => { const { 撤销回款确认 } = await import("@/lib/project/proof-db"); 成(await 以(管, () => 撤销回款确认({ ...管 }, pid, "记错了一笔到账", 后(2)))); };
+const 撤到账 = async (pid: string) => { const { 撤销回款确认 } = await import("@/packs/finance/lib/proof-db"); 成(await 以(管, () => 撤销回款确认({ ...管 }, pid, "记错了一笔到账", 后(2)))); };
 const 撤账话 = "到账撤销了确认";
 
 const 安排好 = async () => { const id = await 放行好(); 成(await 以(发运, () => 货.安排发运(发运, id, { pickupAt: `${北京日(T0)}T09:00`, trackingNo: "编造单号2" }, 后(1)))); return id; };
@@ -168,7 +168,7 @@ describe("改地址补格", () => {
 
 describe("到账撤销提醒补格", () => {
   const 第二个管 = () => 造人("dir2", "测试管乙", "ADMIN", "director");
-  const 撤 = async (pid: string, u: 人) => { const { 撤销回款确认 } = await import("@/lib/project/proof-db"); 成(await 以(u, () => 撤销回款确认({ ...u }, pid, "记错了一笔到账", 后(2)))); };
+  const 撤 = async (pid: string, u: 人) => { const { 撤销回款确认 } = await import("@/packs/finance/lib/proof-db"); 成(await 以(u, () => 撤销回款确认({ ...u }, pid, "记错了一笔到账", 后(2)))); };
   it("货已发出后撤销：不发", async () => {
     const 款 = await 到账(后(-1)); await 发一张();
     await 撤到账(款.id);

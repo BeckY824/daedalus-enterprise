@@ -33,7 +33,7 @@ const plugin: Plugin = { name: "todo-price", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import Todo from '@/app/(app)/invoicing/board/Todo';
+    import Todo from '@/packs/finance/ui/invoicing/board/Todo';
     const root=createRoot(document.getElementById('root'));
     window.__render=(d)=>root.render(<ConfigProvider locale={zhCN}><App><Todo 数据={d}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", loader: { ".css": "empty" }, alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;

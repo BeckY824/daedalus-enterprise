@@ -20,7 +20,7 @@ const 假件: Plugin = { name: "stub", setup(b) {
 } };
 
 beforeAll(async () => {
-  const 入口 = `import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';import C from '@/app/(app)/projects/[id]/finance/RefundCard';import {我Provider} from '@/lib/me-client';
+  const 入口 = `import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';import C from '@/packs/finance/ui/projects/id/finance/RefundCard';import {我Provider} from '@/lib/me-client';
   createRoot(document.getElementById('root')).render(<App><我Provider value={{id:'u1',name:'甲'}}><C projectId="p1" 数据={window.__数}/></我Provider></App>);`;
   bundle = (await build({ stdin: { contents: 入口, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [假件], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -36,7 +36,7 @@ const 页 = async (数据: object, 宽: number): Promise<Page> => {
   p.setDefaultTimeout(5000);
   await p.route("http://t.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='padding:12px'></div>" }));
   await p.goto("http://t.test/x");
-  await p.addStyleTag({ content: 读全局样式() + readFileSync("src/app/(app)/projects/[id]/finance/finance.css", "utf8") + readFileSync("src/app/(app)/projects/[id]/finance/RefundCard.css", "utf8") });
+  await p.addStyleTag({ content: 读全局样式() + readFileSync("src/packs/finance/ui/projects/id/finance/finance.css", "utf8") + readFileSync("src/packs/finance/ui/projects/id/finance/RefundCard.css", "utf8") });
   await p.evaluate((x) => { (window as unknown as { __数: unknown }).__数 = x; }, 数据);
   await p.addScriptTag({ content: bundle });
   await p.getByTestId("refund-card").waitFor();

@@ -27,7 +27,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 能补底价 } from "@/lib/project/settle-view";
+import { 能补底价 } from "@/packs/finance/lib/settle-view";
 
 afterAll(async () => { await prisma.$disconnect(); });
 

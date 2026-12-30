@@ -1,6 +1,6 @@
 /** T-1409：发票号被回收站里的订单占着，提示先恢复订单。数据都是编的 */
 import { describe, expect, it } from "vitest";
-import { 判号 } from "@/lib/project/proof-number";
+import { 判号 } from "@/packs/finance/lib/proof-number";
 
 const 号行 = (在回收站: boolean, orderCount: number | null) => ({ projectId: "p1", noHead: 1, orderCount, invoiceTotal: orderCount ? 100 : null, currency: "CNY", amount: 10, 说: { 订单名: "示例甲", 登记人: "财务甲", 在回收站, 在公海: false } }) as unknown as Parameters<typeof 判号>[0][number];
 const 录 = (行: ReturnType<typeof 号行>, orderCount: number | null = null) =>

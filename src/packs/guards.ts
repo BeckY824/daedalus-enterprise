@@ -3,14 +3,14 @@
  * 底座里能引它的只有 tests/block-boundary.test.ts 名单里的文件。登记表同样只许写死的 import 常量。
  */
 import { 装着 } from "./installed";
-import { 有财务记录 } from "@/lib/project/finance-board/has-records";
-import { 钱 } from "@/lib/project/finance-board/merge-money";
-import { 发货堵走 } from "@/lib/project/finance-board/shipment-gate";
-import { 读财务数据 } from "@/lib/project/finance-required-db";
-import { 取消改回拦 } from "@/lib/project/finance-board/cancel-revert";
-import { 已开票了, 开票按金额开着, 开票条件 } from "@/lib/project/invoiced-state";
-import { 改写已开票列 } from "@/lib/project/proof-db";
-import { 红冲清零号们 } from "@/lib/project/red-zero";
+import { 有财务记录 } from "@/packs/finance/lib/board/has-records";
+import { 钱 } from "@/packs/finance/lib/board/merge-money";
+import { 发货堵走 } from "@/packs/finance/lib/board/shipment-gate";
+import { 读财务数据 } from "@/packs/finance/lib/finance-required-db";
+import { 取消改回拦 } from "@/packs/finance/lib/board/cancel-revert";
+import { 已开票了, 开票按金额开着, 开票条件 } from "@/packs/finance/lib/invoiced-state";
+import { 改写已开票列 } from "@/packs/finance/lib/proof-db";
+import { 红冲清零号们 } from "@/packs/finance/lib/red-zero";
 import type { 包名, 拦位置, 拦料, 拦检查, 合并数钱项, 钱库 } from "@/lib/pack-slots";
 
 /** 同一位置内按这里的先后跑，第一句话就停 */

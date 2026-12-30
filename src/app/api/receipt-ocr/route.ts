@@ -10,9 +10,9 @@ import { 包库 } from "@/lib/pack-db";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 import { 到账截图开着 } from "@/lib/project/receipt-ocr-switch";
 import { 能管项目 } from "@/lib/project/db";
-import { 能传回款凭证, 财务能管回款 } from "@/lib/project/proof-db";
+import { 能传回款凭证, 财务能管回款 } from "@/packs/finance/lib/proof-db";
 import { 处理本机识图 } from "@/lib/local-ocr/handle";
-import { 认收款 } from "@/lib/local-ocr/receipt";
+import { 认收款 } from "@/packs/finance/lib/local-ocr/receipt";
 
 const prisma = 包库("财务");
 

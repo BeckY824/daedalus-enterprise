@@ -6,13 +6,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {}, replace() {}, prefetch() {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 
 import { 切换视图Provider } from "@/components/ViewAsContext";
-import Todo from "@/app/(app)/invoicing/board/Todo";
-import InvoiceAskList from "@/app/(app)/invoicing/InvoiceAskList";
-import ShipList from "@/app/(app)/shipping/ShipList";
-import PreShippedList from "@/app/(app)/projects/pre-shipped/PreShippedList";
-import StageCard from "@/app/(app)/projects/[id]/finance/StageCard";
-import RefundCard from "@/app/(app)/projects/[id]/finance/RefundCard";
-import InvoiceAskCard from "@/app/(app)/projects/[id]/finance/InvoiceAskCard";
+import Todo from "@/packs/finance/ui/invoicing/board/Todo";
+import InvoiceAskList from "@/packs/finance/ui/invoicing/InvoiceAskList";
+import ShipList from "@/packs/finance/ui/shipping/ShipList";
+import PreShippedList from "@/packs/finance/ui/projects/pre-shipped/PreShippedList";
+import StageCard from "@/packs/finance/ui/projects/id/finance/StageCard";
+import RefundCard from "@/packs/finance/ui/projects/id/finance/RefundCard";
+import InvoiceAskCard from "@/packs/finance/ui/projects/id/finance/InvoiceAskCard";
 
 const 画 = (组件: unknown, props: object, 看别人: boolean) =>
   renderToStaticMarkup(createElement(切换视图Provider, { value: 看别人 }, createElement(组件 as ComponentType<object>, props)));

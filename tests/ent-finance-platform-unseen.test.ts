@@ -17,11 +17,11 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 规则 } from "@/lib/enterprise/rules";
-import * as 动 from "@/app/(app)/projects/[id]/finance/platform-actions";
-import { 存开票意向, 提开票申请, 退回开票申请 } from "@/lib/project/finance-board/invoice-ask-db";
-import { 存销售订单号 } from "@/lib/project/finance-board/order-no";
+import * as 动 from "@/packs/finance/ui/projects/id/finance/platform-actions";
+import { 存开票意向, 提开票申请, 退回开票申请 } from "@/packs/finance/lib/board/invoice-ask-db";
+import { 存销售订单号 } from "@/packs/finance/lib/board/order-no";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 财务: 人, 外人: 人, 管: 人, 客户id = "";

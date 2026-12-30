@@ -40,7 +40,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 规则 } from "@/lib/enterprise/rules";
 import { 认合同, 确认过的金额 } from "@/lib/contract-ocr/fields";
 import { 合同最大字节, 处理合同识别, type 合同依赖 } from "@/lib/contract-ocr/handle";
-import { 最大字节 as 发票最大字节 } from "@/lib/invoice-ocr/handle";
+import { 最大字节 as 发票最大字节 } from "@/packs/finance/lib/invoice-ocr/handle";
 import { 备好解析线程, 拼对象们 } from "./helpers/invoice-pdf-worker";
 import { POST } from "@/app/api/contract/ocr/route";
 import { 设粘贴开关 } from "@/app/(app)/settings/paste-switch-actions";

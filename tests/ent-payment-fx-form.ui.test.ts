@@ -1,4 +1,4 @@
-import { 认收款 } from "@/lib/local-ocr/receipt";
+import { 认收款 } from "@/packs/finance/lib/local-ocr/receipt";
 import { 北京日 } from "./helpers/beijing-date";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -22,7 +22,7 @@ const plugin: Plugin = { name: "pay-fx-form", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import {ProjectPaymentsCard} from '@/app/(app)/projects/[id]/finance/PaymentsCard';
+    import {ProjectPaymentsCard} from '@/packs/finance/ui/projects/id/finance/PaymentsCard';
     const root=createRoot(document.getElementById('root'));
     window.__render=(props)=>root.render(<ConfigProvider locale={zhCN}><App><ProjectPaymentsCard {...props}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;

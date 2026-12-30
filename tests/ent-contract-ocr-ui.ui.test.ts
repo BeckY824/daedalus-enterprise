@@ -23,7 +23,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {ProjectContractsCard} from '@/app/(app)/projects/[id]/ProjectContractsCard';
-    import StageCard from '@/app/(app)/projects/[id]/finance/StageCard';
+    import StageCard from '@/packs/finance/ui/projects/id/finance/StageCard';
     const root=createRoot(document.getElementById('root'));
     window.__render=(卡,阶段)=>root.render(<ConfigProvider locale={zhCN}><App><ProjectContractsCard 数据={卡}/>{阶段&&<StageCard projectId="p1" 数据={阶段}/>}</App></ConfigProvider>);
   ` }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
