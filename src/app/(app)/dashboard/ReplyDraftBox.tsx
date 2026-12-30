@@ -10,6 +10,16 @@ import { 取回复建议状态, 设回复建议, 记复制回复 } from "./reply
 
 type 果 = { 稿: string; 出处?: string; 要核?: string[] } | { 等客户: true } | { 错: string };
 
+/** 挨着给价话的数最要紧，排最前 */
+function 给价的在前(稿: string, 要核: string[]) {
+  const 话 = "(?:给您|(?<![预打])算|到手|报您|优惠)", 隔 = "[^，。,.！!？?；;\\n]{0,3}";
+  const 挨 = (项: string) => {
+    const x = 项.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return Number(new RegExp(`${话}${隔}${x}|${x}${隔}${话}`).test(稿));
+  };
+  return [...要核].sort((a, b) => 挨(b) - 挨(a));
+}
+
 export default function ReplyDraftBox({ 聊天 }: { 聊天: string }) {
   const [态, set态] = useState<{ 可用: boolean; 开着: boolean } | null>(null);
   const [忙, set忙] = useState(false);
@@ -79,7 +89,7 @@ export default function ReplyDraftBox({ 聊天 }: { 聊天: string }) {
               <p className="muted">草稿，发之前看一眼；不会替你发出去</p>
               <p className="reply-draft-t" data-testid="reply-draft-text">{出.稿}</p>
               {!!出.要核?.length && (
-                <p className="muted">这几处资料里没有，发之前核一下：{出.要核.slice(0, 5).join("、")}</p>
+                <p className="muted">这几处资料里没有，发之前核一下：{给价的在前(出.稿, 出.要核).join("、")}</p>
               )}
               {出.出处 && <p className="muted">{出.出处.trim()}</p>}
               <div className="reply-draft-a">
