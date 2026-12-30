@@ -393,7 +393,9 @@ export const 非上级不能转让话 = "只有负责人本人、他的直属上
 export function 转让为什么不给(me: 谁, ownerId: string | null | undefined, org: 组织 | null): string | null {
   if (老() || !org || !ownerId || ownerId === me.id || 是系统管理员(me, org) || 只读角色(me, org) || 没设业务角色(org, me.id) || 只看的人(org, me.id)) return null;
   if (能转让名下(me, ownerId, org)) return null;
-  return 全部下级(org, me.id).经虚线.has(ownerId) ? 虚线上级只读转让话 : 非上级不能转让话;
+  // 实线下属（含隔级）和「经虚线」可能重叠（下面的人把虚线挂在另一个下属身上）：实线管得到的是隔级、不是虚线上级
+  const 下级 = 全部下级(org, me.id);
+  return 下级.经虚线.has(ownerId) && !下级.实线.has(ownerId) ? 虚线上级只读转让话 : 非上级不能转让话;
 }
 
 /**
