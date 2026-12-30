@@ -5,6 +5,7 @@
  * 从 HomeChat 里拆出来（2026-10-24）：输入框里的字、命令单选到第几条这些状态，
  * 原来和整列对话放在同一个组件里，打一个字整屏都跟着重渲。现在它们只让这一块重渲。
  */
+import { 像一段聊天 } from "@/lib/chat-shape";
 import { 页面没装 } from "@/lib/pack-keys";
 import { 点快捷提问 } from "@/lib/home-suggest";
 import { useFormDraft, useHeldFiles } from "@/components/FormDraft";
@@ -82,7 +83,6 @@ function 跑命令(typed: string, c: { 几个模型: number; turns: Turn[]; scop
   // 打错命令：原文留着，下面那行「没有这个命令」已经说了（审查 D3）。原来整行静默清空
   return x ? x.question : null;
 }
-
 /** 对话记录那边要借输入框发一句（回答里点的追问）：走同一条路，命令、背调意图、排队都认 */
 export type ComposerHandle = { 问: (q: string) => void };
 
@@ -268,8 +268,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
       调.set邮件框({ 初值: 全文 });
       return;
     }
-    const 行数 = 全文.split(/\r?\n/).filter((l) => l.trim()).length;
-    if (行数 >= 3 && 全文.trim().length >= 60) 粘.提示(全文, 行数);
+    if (像一段聊天(全文)) 粘.提示(全文, 全文.split(/\r?\n/).filter((l) => l.trim()).length);
   }
 
   /**
