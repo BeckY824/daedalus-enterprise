@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { 首页卡链接带起算, type 首页卡数 } from "@/lib/project/home-cards";
+import HomeIdeas from "./HomeIdeas";
 import TodoChip, { type 抽屉内容, type 本人数 } from "./TodoChip";
 
 export default function TodaySentence({ 待办数 = 0, 到期, 卡, 抽屉 }: { 待办数?: number; 到期?: { 逾期: number; 今天: number }; 卡: 首页卡数; 抽屉?: 抽屉内容 }) {
@@ -31,6 +32,7 @@ export default function TodaySentence({ 待办数 = 0, 到期, 卡, 抽屉 }: { 
           <LinkPending />
         </Link>
       )}
+      <HomeIdeas />
     </>
   );
 }

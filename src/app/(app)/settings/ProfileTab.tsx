@@ -10,6 +10,7 @@ import { CardSave } from "./SaveBar";
 import { avatarColor, initial, AVATAR_TEXT } from "@/lib/utils";
 import { 改我的资料 } from "./actions";
 import ReceiveBlock, { type 接收档 } from "./ReceiveBlock";
+import { IdeaKinds } from "../dashboard/HomeIdeas";
 import MyAiUsage from "./MyAiUsage";
 import McpKeyBlock from "./McpKeyBlock";
 import type { 我的用量 } from "@/lib/enterprise/my-ai-usage";
@@ -97,6 +98,7 @@ export default function ProfileTab({ me, 接收设置 = null, 接收档 = null, 
       </Form>
       <McpKeyBlock />
       {接收设置 && <ReceiveBlock 初值={接收设置} 档={接收档} />}
+      <IdeaKinds />
       {AI用量 && <MyAiUsage 用量={AI用量} />}
     </div>
   );

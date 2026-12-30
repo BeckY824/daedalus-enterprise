@@ -17,6 +17,9 @@ export type 想法类 = (typeof 想法类别)[number];
 /** 键 = 类 + 哪一件，「当周不再出」认它 */
 export type 想法 = { 键: string; 类: 想法类; 标题: string; 依据: string; 打法?: string };
 
+/** 浏览器送回来的键只认这几类开头、后面是编号 */
+export const 是想法键 = (k: unknown): k is string => typeof k === "string" && /^(见面|报价|换思路):[\w-]{1,40}$/.test(k);
+
 export type 想法料 = {
   /** 本人名下在推项目（不含公海、有结局的）。节点停自 = 进当前节点的时间 */
   跟进: { id: string; 名: string; 阶段: string; 节点停自: Date; 沟通们: { 方式: string | null; at: Date }[] }[];
