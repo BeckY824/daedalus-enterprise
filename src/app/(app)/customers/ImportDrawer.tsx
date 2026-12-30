@@ -1,6 +1,5 @@
 "use client";
 
-import ReplyDraftBox from "./ReplyDraftBox";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Progress, Segmented, Steps, Typography, Upload } from "antd";
 import SideDrawer from "@/components/kit/SideDrawer";
@@ -73,7 +72,7 @@ export default function ImportDrawer({
   有别的成员 = false,
   初始来路,
   初始文本,
-  拟回复草稿 = false,
+  贴聊天底,
   企业 = false,
 }: {
   open: boolean;
@@ -103,7 +102,7 @@ export default function ImportDrawer({
    */
   初始文本?: string;
   /** 首页「粘一段聊天」才给：底下多一块「建议回复」（T-0660） */
-  拟回复草稿?: boolean;
+  贴聊天底?: (原文: string) => React.ReactNode;
   /**
    * 企业版（服务端 企业版() 一路传下来，11-19）：客户全称选填、不标「（必填）」；「联系人 / 姓名」列对到联系人姓名，
    * 不进全称（P-抬头-13）。和落库那一步（import-actions 排好）同一份字段表。桌面端不传
@@ -603,7 +602,7 @@ export default function ImportDrawer({
         </>
       )}
 
-      {拟回复草稿 && aiEnabled && 来路 === "文本" && open && <ReplyDraftBox 聊天={原文} />}
+      {来路 === "文本" && open && 贴聊天底?.(原文)}
       {步 === 1 && 认列话 && (
         <div role="status" className={认列话.警 ? "cu-said cu-said-warn" : "cu-said"}>{认列话.话}</div>
       )}

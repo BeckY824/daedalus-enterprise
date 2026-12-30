@@ -35,7 +35,7 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 取回复建议状态, 设回复建议, 拟回复, 记复制回复 } from "@/app/(app)/customers/reply-actions";
+import { 取回复建议状态, 设回复建议, 拟回复, 记复制回复 } from "@/app/(app)/dashboard/reply-actions";
 import { resetAiQuota } from "@/lib/ai-quota";
 
 const 聊 = "王测：您好\n赵样例：这个怎么卖";

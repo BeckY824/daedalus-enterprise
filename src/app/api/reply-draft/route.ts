@@ -1,5 +1,5 @@
 import { getCurrentUser } from "@/lib/auth";
-import { 拟回复 } from "@/app/(app)/customers/reply-actions";
+import { 拟回复 } from "@/app/(app)/dashboard/reply-actions";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

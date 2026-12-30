@@ -90,6 +90,7 @@ const 可引装配表的底座 = [
   "src/lib/project/contract-card-change.ts",
   "src/lib/project/contracts-db.ts",
   "src/lib/project/db.ts",
+  "src/lib/project/ideas-db.ts", // 首页新想法：打法在教练包、金额那把尺在财务包，没装就少出一类（T-1691）
   "src/lib/project/nightly.ts",
   "src/lib/project/node-back-gate.ts",
   "src/lib/project/node-write.ts",
@@ -137,6 +138,7 @@ const 可引装配表的页面 = [
   "src/app/(app)/dashboard/apply.ts",
   "src/app/(app)/dashboard/dots-actions.ts",
   "src/app/(app)/dashboard/page.tsx",
+  "src/app/(app)/dashboard/reply-actions.ts", // 建议回复要用审过的打法，教练包没装就不带（T-0660）
   "src/app/(app)/layout.tsx",
   "src/app/(app)/notice-actions.ts",
   "src/app/(app)/projects/[id]/CoachRecUpload.tsx",

@@ -63,10 +63,10 @@ type 拟回 = { ok: true; 稿: string; 出处?: string } | { ok: true; 等客户
 
 export async function 拟回复(input: { 聊天: string; 要求?: string }): Promise<拟回> {
   const 聊天 = typeof input?.聊天 === "string" ? input.聊天.trim().slice(-聊天上限) : "";
-  if (!聊天) return { ok: false, error: "先贴一段聊天" };
   const 要求 = typeof input.要求 === "string" ? input.要求.trim().slice(0, 要求上限) : "";
   const me = await 能用的人();
   if (!me || !(await 本人开着(me))) return { ok: false, error: 不可用话 };
+  if (!聊天) return { ok: false, error: "先贴一段聊天" };
   if (最后是我方(聊天, me.name)) return { ok: true, 等客户: true };
   return 带额度("reply", () => 计量回执(计量调用({ 入口: "ai-reply", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-reply") }, () => 起草回复(me, 聊天, 要求))));
 }

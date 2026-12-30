@@ -6,7 +6,9 @@ import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 不在了 } from "@/lib/not-there";
 import { 读偏好文, 验偏好, type 偏好值 } from "@/lib/user-pref";
 import { 是胶囊页, type 胶囊, type 胶囊操作, type 胶囊页 } from "@/lib/quick-chips";
-import { 写账号偏好, 改账号常用, 首次带上, 改想法偏好 } from "@/lib/user-pref-db";
+import { 写账号偏好, 改账号常用, 首次带上 } from "@/lib/user-pref-db";
+import { 改想法偏好 } from "@/lib/project/ideas-pref";
+import { getBusiness } from "@/lib/business";
 import { 开关类别, 想法类别, 是想法键, 记看过, type 想法类 } from "@/lib/project/ideas-rules";
 
 /**
@@ -46,7 +48,7 @@ export async function 改我的常用筛选(页: 胶囊页, 操作: 胶囊操作
 export async function 记想法看过(键们: string[]): Promise<{ ok: true } | { ok: false; error: string }> {
   const me = await requireUser();
   try {
-    if (!有规矩("首页和外壳")) return { ok: false, error: "这个版本没有新想法" };
+    if ((await getBusiness()).projectMode !== true) return { ok: false, error: "这个版本没有新想法" };
     await 视图写拦("UserPref");
     const 认得 = Array.isArray(键们) ? 键们.slice(0, 10).filter(是想法键) : [];
     if (!认得.length) return { ok: false, error: "没有这条想法" };
@@ -61,7 +63,7 @@ export async function 记想法看过(键们: string[]): Promise<{ ok: true } | 
 export async function 开关想法类(类: 想法类, 开: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
   const me = await requireUser();
   try {
-    if (!有规矩("首页和外壳")) return { ok: false, error: "这个版本没有新想法" };
+    if ((await getBusiness()).projectMode !== true) return { ok: false, error: "这个版本没有新想法" };
     await 视图写拦("UserPref");
     if (!想法类别.includes(类)) return { ok: false, error: "没有这一类想法" };
     await 改想法偏好(me.id, (旧) => 开关类别(旧, 类, 开 === true));

@@ -6,7 +6,6 @@ import { prisma } from "@/lib/prisma";
 import { 提交号前缀 } from "@/lib/enterprise/submit-once";
 import { randomUUID } from "node:crypto";
 import { 偏好值上限, 偏好键类, 读偏好文, type 存着的值 } from "@/lib/user-pref";
-import { 读想法偏好, type 想法偏好 } from "@/lib/project/ideas-rules";
 import { 改胶囊, 读胶囊文, type 胶囊, type 胶囊页 } from "@/lib/quick-chips";
 
 /** 这个人存过的全部偏好 { 键: 值 }：一条查询。布局随页面带下去 */
@@ -68,13 +67,4 @@ export async function 改账号常用(userId: string, 页: 胶囊页, 操作: un
     }
   }
   return { ok: false, error: "别的设备正在改，请再点一次", 值: 旧 };
-}
-
-/** 首页新想法的那一项（T-1691）。不进 读账号偏好：别的页用不上 */
-const 想法键 = "ideas";
-export async function 读想法偏好of(userId: string): Promise<想法偏好> {
-  return 读想法偏好((await prisma.userPref.findUnique({ where: { userId_key: { userId, key: 想法键 } }, select: { value: true } }))?.value);
-}
-export async function 改想法偏好(userId: string, 改: (旧: 想法偏好) => 想法偏好): Promise<void> {
-  await 写账号偏好(userId, 想法键, JSON.stringify(改(await 读想法偏好of(userId))));
 }
