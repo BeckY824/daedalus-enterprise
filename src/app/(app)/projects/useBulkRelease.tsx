@@ -45,7 +45,7 @@ export function useBulkRelease() {
     router.refresh();
     if (话) void message.info(话, 6);
   }
-  return (ids: string[], 清空: () => void, 选中行: { 能退回?: true }[]) => {
+  return function 批量退回按钮(ids: string[], 清空: () => void, 选中行: { 能退回?: true }[]) {
     // 别页勾的看不到能不能退，先算能退，服务端逐个判
     const 能退数 = ids.length - 选中行.filter((r) => !r.能退回).length;
     return 能退数 ? <Button size="small" icon={<InboxOutlined />} onClick={() => void 退(ids, 能退数, 清空)}>退回公海</Button> : null;
