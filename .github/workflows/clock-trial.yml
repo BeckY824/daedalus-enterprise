@@ -1,9 +1,9 @@
 name: 拨钟试验
 
-# 只手动触发，不设定时、不随推送跑：把系统时间往后拨 N 天跑全套单测，提前查出「过了某天就红」的用例。
+# 不设定时；只有手动或推试验分支才跑：把系统时间往后拨 N 天跑全套单测，提前查出「过了某天就红」的用例。
 # 两个入口：
 #   1. 文件已在默认分支：Actions 里点 Run workflow（workflow_dispatch）
-#   2. 文件只在试验分支：开草稿 PR，给它打标签 clock-shift（打一次跑一次；再跑先摘掉再打）
+#   2. 文件只在试验分支：推 exp/1230-clock 就跑一次，不开 PR（不带起整套检查）
 # 单测用的是进程内 SQLite，没有单独的数据库进程：LD_PRELOAD 挂在 vitest 这一步上，node、Prisma 引擎、SQLite 一起拨。
 on:
   workflow_dispatch:
@@ -11,13 +11,12 @@ on:
       days:
         description: 往后拨几天
         default: "20"
-  pull_request:
-    types: [labeled]
+  push:
+    branches: [exp/1230-clock]
 
 jobs:
   unit:
     name: 拨钟单测 ${{ matrix.shard }}/20
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'clock-shift'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
