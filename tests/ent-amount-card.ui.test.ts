@@ -439,7 +439,7 @@ describe("总览单独成卡（E-1601）", () => {
       await page.getByRole("button", { name: "收起项目金额总览" }).click();
       const 块 = page.locator("#proj-settle");
       await 块.waitFor({ state: "hidden" });
-      const 钮 = page.locator(".proj-head").getByRole("button", { name: "没填底价" });
+      const 钮 = page.locator(".proj-head").getByRole("button", { name: "没填结算底价", exact: true });
       if (法 === "回车") await 钮.press("Enter"); else await 钮.click();
       const 框 = page.locator(".proj-settle-modal");
       await 框.getByText("改结算", { exact: true }).waitFor();

@@ -123,6 +123,7 @@ it("原型 st.switch：一项在存时只灰这一项（抽屉里这位的框）
     await page.getByTestId("member-drawer").waitFor();
     await page.getByRole("combobox", { name: "小王 的业务线" }).click();
     await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "外贸" }).click();
+    await page.locator(".ant-select-dropdown:visible").waitFor({ state: "detached" }).catch(() => {}); // 等下拉收完，慢机器上它会挡住「保存」
     await page.locator('[data-set-id="member.drawer.save"]').click();
     await expect.poll(() => page.getByRole("combobox", { name: "小王 的业务线" }).isDisabled()).toBe(true);
     // 在存的只灰这位抽屉里的框；组织规则开关、别的成员的打开入口这时都还能动

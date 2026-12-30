@@ -4565,14 +4565,14 @@ describe("结算块（财务管理）", () => {
     const { page, errors } = await 打开页();
     try {
       await 摆(page, { 结算: { ...结算基, 底价: { 值: null, 币种: null, 已固定: false } }, 底价提示: { 能填: true } });
-      const 钮 = page.locator(".proj-head").getByRole("button", { name: "没填底价" });
+      const 钮 = page.locator(".proj-head").getByRole("button", { name: "没填结算底价", exact: true });
       await 钮.hover();
       await page.locator(".ant-tooltip").getByText("由项目负责人本人填，没填时你可以补，确认结算后才固定提成").waitFor();
       await 钮.click();
       await page.locator(".proj-settle-modal").getByText("改结算", { exact: true }).waitFor();
       await page.locator(".proj-settle-modal").getByRole("button", { name: /取\s*消/ }).click();
       await 摆(page, { 结算: { ...结算基, 状态: "已确认", 底价: { 值: null, 币种: null, 已固定: false } }, 底价提示: { 能填: true } });
-      await page.locator(".proj-head").getByRole("button", { name: "没填底价" }).click();
+      await page.locator(".proj-head").getByRole("button", { name: "没填结算底价", exact: true }).click();
       await page.locator(".proj-settle-modal").getByText("补结算底价", { exact: true }).first().waitFor();
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -4623,7 +4623,7 @@ describe("结算块（财务管理）", () => {
       const { 隐底价: _隐, 预估合计: _合, ...明 } = 隐卡;
       const 提成 = { ...明, 比例: { 底价比例: 2, 溢价比例: 30 }, 能填底价: true, 待补底价: true, 本人填: { 币: "USD", 看到的 } };
       await 摆(page, { 结算: { ...没底价, 币种: "USD", 底价: { 值: null, 币种: null, 已固定: false } }, 提成, 底价提示: { 能填: true, 本人: true } });
-      const 钮 = page.locator(".proj-head").getByRole("button", { name: "没填底价" });
+      const 钮 = page.locator(".proj-head").getByRole("button", { name: "没填结算底价", exact: true });
       await 钮.hover();
       await page.locator(".ant-tooltip").getByText("由你本人在提成卡里填").waitFor();
       await 钮.click();
@@ -4689,7 +4689,7 @@ describe("结算块（财务管理）", () => {
     const { page, errors } = await 打开页();
     try {
       await 摆(page, { 结算: { ...结算基, 金额: null, 币种: null, 状态: null, 已开票金额: null, 开票比: null, 底价: { 值: null, 币种: null, 已固定: false } }, 底价提示: { 能填: true } });
-      await page.locator(".proj-head").getByRole("button", { name: "没填底价" }).click();
+      await page.locator(".proj-head").getByRole("button", { name: "没填结算底价", exact: true }).click();
       await page.locator(".proj-settle-modal").getByText("填结算", { exact: true }).waitFor();
       expect(errors).toEqual([]);
     } finally { await page.close(); }

@@ -96,7 +96,7 @@ import { 文字格改动, 沟通正文改动 } from "@/lib/project/inline-edit";
 import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
 import { 钱格存法 } from "./money-cell";
 import { 折叠合同与财务 } from "@/lib/project/money-fold";
-import { 底价名 } from "@/lib/project/settle-names";
+import { 底价名, 结算底价名 } from "@/lib/project/settle-names";
 import type { 结算格 } from "@/packs/project-cards";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { 补默认钟点, 选择器取值 } from "@/lib/project/next-step-time";
@@ -1570,12 +1570,13 @@ export default 看别人时收(function ProjectDetail({
     if (p.结算?.订单 && !p.底价提示?.本人) { 定位到模块("proj-settle"); set结算请求((n) => n + 1); return; }
     去提成卡填底价(提成落点, 底价名(!!p.结算, p.结算?.订单));
   };
+  const 缺价字 = 底价名(!!p.结算, p.结算?.订单) === 结算底价名 ? `没填${结算底价名}` : "没填底价"; // 订单阶段写全：旁边还有「参考底价」，两个挨着会看混（T-1728）
   const 底价标 = p.企业版 && p.底价提示 ? (
     <Tooltip title={p.phase === "商机" ? `已过要填底价的进程，还没填底价${p.底价提示.能填 ? "，点一下去填" : "（由有编辑权的项目负责人填）"}` : p.底价提示.本人 ? "由你本人在提成卡里填，确认结算后才固定提成，点一下去填" : p.结算?.订单 ? (p.底价提示.能填 ? "由项目负责人本人填，没填时你可以补，确认结算后才固定提成，点一下去补" : "由项目负责人本人填，没填时财务可以补，确认结算后才固定提成") : p.底价提示.能填 ? "这个订单还没填底价，填上就固定提成，点一下去填" : "这个订单还没填底价，填上就固定提成（由项目负责人填）"}>
       {p.底价提示.能填 ? (
-        <Tag color="warning" className="pd-nobase is-act" role="button" tabIndex={0} data-testid="proj-nobase" onClick={去填底价} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); 去填底价(); } }}>没填底价</Tag>
+        <Tag color="warning" className="pd-nobase is-act" role="button" tabIndex={0} data-testid="proj-nobase" onClick={去填底价} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); 去填底价(); } }}>{缺价字}</Tag>
       ) : (
-        <Tag color="warning" className="pd-nobase" data-testid="proj-nobase">没填底价</Tag>
+        <Tag color="warning" className="pd-nobase" data-testid="proj-nobase">{缺价字}</Tag>
       )}
     </Tooltip>
   ) : null;
