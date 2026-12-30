@@ -35,6 +35,7 @@ const 白名单 = new Set<string>([
   "src/lib/enterprise/notice-sources.ts",
   "src/lib/enterprise/objection-judge.ts",
   "src/lib/enterprise/offboard-handover.ts",
+  "src/lib/enterprise/handover-split.ts", // 分两条线交接时，只按计划挂的客户 / 项目认它跟哪一笔走（T-1734）；不判有没有下一步，项目下一步是项目自己的字段，随项目转
   "src/lib/enterprise/plan-project-guard.ts",
   "src/lib/enterprise/prebrief-push.ts", // 见面提醒只认计划的「方式」是见面、线上会议（T-0738）；项目下一步没有方式这一格，认不出是不是见面
   "src/lib/pack-tables.ts", // 只是各功能包能碰哪些表的声明，不查计划

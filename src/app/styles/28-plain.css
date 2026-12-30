@@ -93,8 +93,7 @@
 .cr-miss-go { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 @media (max-width: 767px) {
   .cr-miss-go { min-height: var(--hit-touch); }
-  :root:root:root:root:root[style*="--kb-lift"] .ant-modal-container:has(.cr-foot) .ant-modal-body { margin-bottom: calc(var(--cr-foot-h) + var(--kb-lift)); }
-  :root:root:root:root:root[style*="--kb-lift"] .ant-modal-container .cr-foot { bottom: var(--kb-lift); }
+  :root:root:root:root:root[style*="--kb-lift"] .ant-modal-container:has(.cr-foot) .ant-modal-body { margin-bottom: var(--kb-lift); }
 }
 /* 新建客户弹窗最上面「粘贴聊天」「拍名片」（T-1457） */
 .cr-prefill { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
