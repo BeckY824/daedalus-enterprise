@@ -13,7 +13,7 @@
   "app/(app)/customers/merge-actions.ts": 9,
   "app/(app)/customers/page.tsx": 1,
   "app/(app)/customers/pool-actions.ts": 15,
-  "app/(app)/customers/query.ts": 5,
+  "app/(app)/customers/query.ts": 2,
   "app/(app)/customers/repeat-inquiry-actions.ts": 1,
   "app/(app)/global-search.ts": 1,
   "app/(app)/leads/actions.ts": 3,

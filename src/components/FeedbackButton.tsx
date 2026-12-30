@@ -3,6 +3,7 @@
  * 侧栏最下面那枚反馈键：点了开 GitHub issues（那也是 README 里写的那条路）。
  * 坐在账号那一行的右端；平时很淡，指上去才明显。企业版不画它（AppShell 反馈去向 = none）。
  */
+import { Tooltip } from "antd";
 import { useEffect } from "react";
 
 const ISSUES = "https://github.com/BeckY824/daedalus-crm/issues/new";
@@ -32,8 +33,10 @@ export default function FeedbackButton() {
   }, []);
 
   return (
-    <button type="button" className="rail-fb" onClick={开} aria-label="反馈：说说哪儿不好用" title="反馈：到 GitHub 提 issue">
-      <气泡 />
-    </button>
+    <Tooltip title="反馈：到 GitHub 提 issue" trigger={["hover", "focus"]}>
+      <button type="button" className="rail-fb" onClick={开} aria-label="反馈：说说哪儿不好用">
+        <气泡 />
+      </button>
+    </Tooltip>
   );
 }

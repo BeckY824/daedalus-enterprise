@@ -27,6 +27,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
 type 人 = { id: string; role: string; name: string };
 let 甲: 人, 乙: 人;
+const 那时 = new Date(0); // 只要个固定时刻，这几条都不按时间筛
 
 const 以 = <T,>(谁: 人, fn: () => Promise<T>): Promise<T> => {
   mocks.user = 谁;
@@ -93,7 +94,7 @@ describe("企业版普通销售看不到同事的", () => {
   it("拿同事的客户编号、跟进编号读跟进历史：读不到内容", async () => {
     const mine = await 建客户("甲的客户", 甲);
     const peer = await 建客户("乙的客户", 乙);
-    const f = await prisma.followUp.create({ data: { customerId: peer, ownerId: 乙.id, type: "PHONE", title: "同事的沟通标题", content: "同事的沟通内容", occurredAt: new Date() } });
+    const f = await prisma.followUp.create({ data: { customerId: peer, ownerId: 乙.id, type: "PHONE", title: "同事的沟通标题", content: "同事的沟通内容", occurredAt: 那时 } });
     const 回们 = [
       await 以(甲, () => loadFollowHistory(peer)),
       await 以(甲, () => readFollowHistoryRow(peer, f.id)),
@@ -117,8 +118,8 @@ describe("企业版普通销售看不到同事的", () => {
     const peer = await 建客户("乙的大客户", 乙);
     await prisma.contract.createMany({
       data: [
-        { customerId: mine, amount: 1, signedAt: new Date() },
-        { customerId: peer, amount: 999999, signedAt: new Date() },
+        { customerId: mine, amount: 1, signedAt: 那时 },
+        { customerId: peer, amount: 999999, signedAt: 那时 },
       ],
     });
     const page = await 以(甲, () => CustomersPage({ searchParams: Promise.resolve({ sort: "amount-desc", scope: "all", pageSize: "1" }) }));
