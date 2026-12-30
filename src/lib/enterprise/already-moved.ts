@@ -6,6 +6,10 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "./org";
 import { 只看的人, 只读角色 } from "./permissions";
+import { requireUser, type SessionUser } from "@/lib/auth";
+import { 企业版只用项目 } from "./project-only";
+import { 仅项目可见 } from "./project-only-customers";
+import { 读卡底子 } from "./customer-readonly-card";
 
 const 一天 = 24 * 3600_000;
 
@@ -25,4 +29,24 @@ export async function 已经转走话(me: Parameters<typeof 只读角色>[0], id
   const 能说名字 = c.salesOwnerId === 痕.toOwnerId || (await prisma.customer.count({ where: { id } })) > 0;
   const 人 = 能说名字 ? await prisma.user.findUnique({ where: { id: c.salesOwnerId }, select: { name: true, active: true } }) : null;
   return 人?.active ? `这位客户已经转给 ${人.name} 了，没再转一次` : "这位客户已经转走了，没再转一次";
+}
+
+/** 转走之后我还打不打得开这位的客户页（T-1757）：同 page.tsx——看得到客户，或项目模式下有自己负责项目的受限详情（同 读受限客户详情 的放行条件） */
+export async function 还看得到这位(me: SessionUser, id: string): Promise<boolean> {
+  try {
+    if (await prisma.customer.count({ where: { id } })) return true;
+    if (!(await 企业版只用项目()) || !(await 仅项目可见(me, id))?.length) return false;
+    const 底 = await 读卡底子(id, me.id);
+    return !!底 && !底.在公海;
+  } catch (e) {
+    // 已经转成了：查不出不能把这一下报成失败，当还看得到（页面照旧刷新）
+    console.warn("[转让] 查还看不看得到失败：", id, e);
+    return true;
+  }
+}
+
+/** 客户页转让（一位）转成了：回话带上还看得到吗（T-1757） */
+export async function 带上还看得到<T extends { ok: boolean; updated?: number }>(ids: string[], res: T): Promise<T> {
+  if (ids.length !== 1 || !res.ok || !res.updated) return res;
+  return { ...res, 还看得到: await 还看得到这位(await requireUser(), ids[0]) };
 }
