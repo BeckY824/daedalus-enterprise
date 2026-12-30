@@ -138,9 +138,14 @@ describe("待我裁定 + 裁定的规矩", () => {
     // 外贸那单：同一位提交人（同事）在外贸客户里也有项目，外贸销售管理转给接手人
     const 外客 = await 客户(外销售.id, { bizLine: "外贸" });
     await 项目(外客.id, 外销售.id);
+    const 外自项 = (await prisma.project.findFirstOrThrow({ where: { customerId: 外客.id } })).id;
     const 外转 = await 项目(外客.id, 同事.id, { bizLine: "外贸" }); // 1212A-70h：项目标外贸才跟着外贸客户走（没标按负责人的线 = 同事是内贸，会被当别线项目留下）
     当(外组长);
-    const r = await assignSalesOwner([外客.id], 外接手.id, null, undefined, { 说明: "外贸线转让", 随转: [外转.id] });
+    const r = await assignSalesOwner([外客.id], 外接手.id, null, undefined, { 说明: "外贸线转让", 随转: [外转.id], 确认: [
+      { 种: "客户", id: 外客.id, 原负责人: 外销售.id, 原线: "外贸", 新线: "外贸" },
+      { 种: "项目", id: 外自项, 原负责人: 外销售.id, 原线: null, 新线: "外贸" },
+      { 种: "项目", id: 外转.id, 原负责人: 同事.id, 原线: "外贸", 新线: "外贸" },
+    ] });
     expect(r).toMatchObject({ ok: true, updated: 1 });
     const 外项目行 = (await prisma.entTransferObjection.findMany({ where: { customerId: 外客.id } })).find((x) => x.kind === "项目")!;
     expect(外项目行).toBeTruthy();

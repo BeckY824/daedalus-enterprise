@@ -39,7 +39,7 @@ import { 交接全部, 交接客户, 交接前留别线 } from "@/app/(app)/proj
 import { 恢复回收站 } from "@/app/(app)/settings/trash-actions";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";
 import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
-import { 留别线话, 本人没设线句 } from "@/lib/enterprise/owner-same-line-core";
+import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 系统: 人, 市场: 人, 内甲: 人, 内乙: 人, 外丙: 人, 无线: 人, 销管: 人, 离职: 人;
@@ -302,15 +302,13 @@ describe("8 交接确认只判此刻还归交出人的", () => {
 });
 
 describe("9 提示文案", () => {
-  it("接手人是本人、还没设业务线：确认交接的提示写「你还没设业务线」，不写「接手人还没设」", async () => {
+  it("接手人是本人、没设业务角色：确认交接拒，说还没设业务角色（有角色没设线 = 两边都做，能接）", async () => {
+    await prisma.entMember.delete({ where: { userId: 无线.id } });
     const c = await 客户(离职.id, "内贸");
     const h = await prisma.entHandover.create({ data: { kind: "离职", way: "客户", fromUserId: 离职.id, toUserId: 无线.id, byUserId: 系统.id, customerIds: JSON.stringify([c]), counts: JSON.stringify({ 客户: 1 }) } });
     const r = await 以(无线, () => 确认交接(h.id));
     expect(r.ok).toBe(false);
-    const 话 = (r as { error: string }).error;
-    expect(话).toContain("你还没设业务线");
-    expect(话).not.toContain("接手人还没设业务线");
-    expect(本人没设线句).toContain("你还没设业务线");
+    expect((r as { error: string }).error).toContain("你现在接不了这笔离职交接（该成员还没设业务角色，不能当负责人，请找总管理设置");
   });
   it("项目和客户的业务线标签相反：自动分配回的提示不写「可以手动指派」", async () => {
     const c = await 客户(市场.id, "外贸");
