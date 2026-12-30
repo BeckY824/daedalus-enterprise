@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button, Input, Select, Typography } from "antd";
 import { 交接人工指定 } from "./actions";
 import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
-import HandoverCrossLine, { use交前看, type 交接预看函数, type 跨线单 } from "./HandoverCrossLine";
+import HandoverCrossLine, { useCrossAsk, type 交接预看函数, type 跨线单 } from "./HandoverCrossLine";
 import { WhyOff } from "@/components/SchemeC";
 import { 选接手人话 } from "@/lib/disabled-why";
 
@@ -23,7 +23,7 @@ export function ManualAssign({ 人, 候选, 单条等确认, 忙, 做, 跨线预
 }) {
   const [给, set给] = useState<string | undefined>();
   const [因, set因] = useState("");
-  const 先看 = use交前看();
+  const 先看 = useCrossAsk();
   const [跨, set跨] = useState<跨线单 | null>(null);
   const 名 = (id: string) => 候选.find((u) => u.id === id)?.name ?? "";
   const 发 = (to: string, 确认?: 线确认[]) => 做("manual", async () => {

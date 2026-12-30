@@ -32,7 +32,7 @@ import { HandoverSplit, 分线在等话 } from "./HandoverSplit";
 import { 成行, type 待交接行 } from "./handover-rows";
 import { 滚到并闪 } from "@/lib/flash";
 import CardTable from "../attach/CardTable";
-import HandoverCrossLine, { use交前看, 平均前看, type 交接预看函数, type 平均预看函数, type 跨线单 } from "./HandoverCrossLine";
+import HandoverCrossLine, { useCrossAsk, 平均前看, type 交接预看函数, type 平均预看函数, type 跨线单 } from "./HandoverCrossLine";
 
 type 人 = { id: string; name: string; 暂停话?: string; 线?: string | null }; // 线：名字后标的业务线（T-1752 起选人两条线都列） // 暂停话：被管理员暂停接收的原因，有 = 下拉置灰（服务端另有同一道拦）
 export type 同线料 = { 行线: Record<string, 线名 | null>; 线成员: Record<线名, string[]> };
@@ -198,7 +198,7 @@ function PersonCard({ p, 候选, 同线, 平均候选, 冷却, 项目模式, 定
     void 问后果({ 题: `交给「${名(to)}」`, 后果: [{ 标: "留在原处", 级: "警", 话: 留.话 }, { 标: "之后", 话: `「${名(to)}」确认后才转过去，确认前还在「${p.name}」名下` }], 是: `交给 ${名(to)}`, 危: false, 做: 交 });
   };
 
-  const 先看 = use交前看();
+  const 先看 = useCrossAsk();
   const [平均问, set平均问] = useState(false);
   /** 点了取消就换号：还没回来的那次预看作废，不许再发起、再弹框 */
   const 平均号 = useRef(0);
