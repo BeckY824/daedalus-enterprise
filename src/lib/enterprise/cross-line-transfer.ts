@@ -7,6 +7,8 @@ import { 算市场转客户 } from "./market-transfer";
 import { 是系统管理员of, 直属上级of, type 组织 } from "./org-core";
 import { 条线范围of } from "./line-viewer";
 import { 算跨线, 对确认, type 线确认 } from "./cross-line-confirm";
+import { 客户跨线问题 } from "./owner-same-line";
+import { 换成本人话 } from "./owner-same-line-core";
 
 export const 请上级转话 = "跨业务线请直属上级来转";
 export const 市场混批话 = "市场的客户和跨业务线的客户请分开转";
@@ -47,7 +49,13 @@ export async function 转客户跨线(
   const 位们 = await 算跨线(接手人, await 转客户范围(db, 换, 接手人, 随转), db, org);
   const 需 = new Set(位们.filter((x) => x.需确认).map((x) => x.客户id));
   if (需.size) {
-    if (换.some((c) => 算市场转客户(org, { salesOwnerId: c.salesOwnerId, pool: null }, 接手人))) return { 拒: 市场混批话 };
+    const 市场 = 换.filter((c) => 算市场转客户(org, { salesOwnerId: c.salesOwnerId, pool: null }, 接手人)).length;
+    // 整批（含只转一位）全是市场的客户：不走确认，照旧守卫（放行就和以前一样，别线项目留下）
+    if (市场 === 换.length) {
+      const 旧 = await 客户跨线问题(接手人, 换.map((c) => c.id), db, org);
+      return 旧 ? { 拒: 换成本人话(旧, 接手人 === 我) } : { 线: [] };
+    }
+    if (市场) return { 拒: 市场混批话 };
     if (换.some((c) => 需.has(c.id) && !能发起跨线(org, 我, c.salesOwnerId))) return { 拒: 请上级转话 };
   }
   const 拒 = 对确认(位们, 确认 as 线确认[] | undefined);
