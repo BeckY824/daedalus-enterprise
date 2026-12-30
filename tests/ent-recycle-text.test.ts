@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { 回公海文案, 预演回收日 } from "@/lib/enterprise/recycle-text";
+import { dayjs } from "@/lib/utils";
 import { 超时回收日 } from "@/lib/project/timeout";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 
@@ -25,6 +26,13 @@ describe("回公海文案", () => {
   });
   it("跨年写全年份", () => {
     expect(回公海文案("2027-01-03", "2026-12-30T10:00:00+08:00").文字).toBe("2027-01-03 回公海 · 还剩 4 天");
+  });
+  it("列表里的短文字：带了今天 / 明天 / 已过，跨年也不写年份（写了那格放不下）", () => {
+    const 年底 = new Date(1_704_000_000_000); // 注入的固定时钟：某年 12-31
+    const 日 = (n: number) => dayjs(年底).add(n, "day").format("YYYY-MM-DD");
+    expect(回公海文案(日(1), 年底).短文字).toBe("明天回公海（01-01）");
+    const 元旦 = dayjs(年底).add(1, "day").toDate();
+    expect(回公海文案(日(0), 元旦).短文字).toBe("已过回收日（12-31）");
   });
 });
 
