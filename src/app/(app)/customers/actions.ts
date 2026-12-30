@@ -50,6 +50,8 @@ import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
 import { 接收方式of } from "@/lib/enterprise/receive-self";
 import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 客户跨线问题, 改成别线问题 } from "@/lib/enterprise/owner-same-line";
+import { 转客户跨线 } from "@/lib/enterprise/cross-line-transfer";
+import { 写确认线, 线已变, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 会分出去, 换成本人话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
 import { getBusiness } from "@/lib/business";
@@ -1518,11 +1520,11 @@ async function 指定方向挡(me: Awaited<ReturnType<typeof requireUser>>, ids:
 // 改客户挡（企业版改客户资料：负责人本人或系统管理员，公海里的先领）11-18 挪到 lib/enterprise/follow-perm.ts，关联客户也用
 
 /** 批量改销售负责人 */
-export async function assignSalesOwner(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[]; 去掉过?: boolean }): Promise<BulkResult> {
+export async function assignSalesOwner(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[]; 去掉过?: boolean; 确认?: 线确认[] }): Promise<BulkResult> {
   // E-503：一次人手批量操作 = 一轮，同一人收到的不同类型飞书合成 1 条、每类一行（站内照旧逐条）
   return 在一轮里(() => assignSalesOwner内(ids, salesOwnerId, 原因, 方向, 逐项));
 }
-async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[]; 去掉过?: boolean }): Promise<BulkResult> {
+async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[]; 去掉过?: boolean; 确认?: 线确认[] }): Promise<BulkResult> {
   const me = await requireUser();
   // 重复 id 去重：跨页全选 / 手选混着点会带重复，重复的会让「已是他的 / 转成了」几个数对不上
   ids = [...new Set(ids)];
@@ -1558,8 +1560,16 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   if (冷却满) return { ok: false, ...冷却满 };
   // 1212A-70：不跨业务线当负责人（批量 / 单个 / 客户页转让、申请移交发起都走这里；确认那一刻在 handover-actions 再判）。
   // 放在转让挡、公海挡之后（1212A-70i）：没有权限转、看不到的客户，不能从这句提示里知道客户名
-  const 跨线 = await 客户跨线问题(salesOwnerId, ids);
-  if (跨线) return { ok: false, error: 换成本人话(跨线, salesOwnerId === me.id) };
+  // T-1752：企业版跨线的要带确认、只有上级能发起；事务里再核一次。老写法只剩非企业版走
+  const 线org = 有规矩("客户") ? await 权限组织() : null;
+  const 随转的 = Array.isArray(逐项?.随转) ? 逐项.随转.filter((x): x is string => typeof x === "string") : [];
+  if (线org) {
+    const 核 = await 转客户跨线(prisma, 线org, me.id, salesOwnerId, 判时, 随转的, 逐项?.确认);
+    if (核.拒 !== undefined) return { ok: false, error: 核.拒 };
+  } else {
+    const 跨线 = await 客户跨线问题(salesOwnerId, ids);
+    if (跨线) return { ok: false, error: 换成本人话(跨线, salesOwnerId === me.id) };
+  }
   const 验 = await 验证中挡(ids, salesOwnerId);
   if (验) return { ok: false, error: 验 };
   // 12-22 异议：未裁定的异议挂着，客户不能再转（申请移交那一路也一样，所以放在分路之前）
@@ -1608,9 +1618,9 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   // 改负责人、名下的活跟着走、核持有上限（接待分配），一个事务做完（M-公海-18，11-11）：超了整批回滚，一个都没转
   const 留痕 = 要说明 ? await 取转让留痕(ids, 说明) : undefined;
   // 本线非下属的客户写范围不含（只读名单里），转让权限已在上面逐位判过：只有这几位在写库时放开限定（接待分配写 里按 本线放行 分开处理，事务里再核一次没被别人转走），别的客户照旧限定
-  const 写 = await 接待分配写(ids, salesOwnerId, me.id, 要说明 ? { 随转: 勾的, 留痕 } : undefined, 本线放行, 本人等确认.行);
+  const 写 = await 接待分配写(ids, salesOwnerId, me.id, 要说明 ? { 随转: 勾的, 留痕 } : undefined, 本线放行, 本人等确认.行, 逐项?.确认);
   if (!写.ok) return { ok: false, error: 写.超 };
-  const { res, 换成了, 带: { 数: 带走, 记下: 带过来, 没转成, 留下, 同事待分配 } } = 写.值;
+  const { res, 换成了, 带: { 数: 带走, 记下: 带过来, 没转成, 留下, 同事待分配 }, 改线 } = 写.值;
   // 改完又被别人改走的不算转成：不通知、不计数、不进撤销（撤销会把别人的改动盖掉）
   const 转成了 = 换成了.filter((c) => !没转成.includes(c.id));
   // 12-22 审查 M1：系统管理员把客户改回给异议人（待手工退回里的），顺带记成「已退回」
@@ -1657,7 +1667,7 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
       user: me, action: "assign", entity: "Customer", targets: { ids: 转成了.map((c) => c.id) },
       summary: `把 ${转成了.length} 名${b.customer}的销售负责人改为「${(await prisma.user.findUnique({ where: { id: salesOwnerId }, select: { name: true } }))?.name ?? salesOwnerId}」${reason ? `（${reason}）` : ""}${没转成.length ? `（${没转成.length} 名刚被别人改了负责人，没转）` : ""}`,
       // 原值也记下：撤销提示条过了时限（6 秒，≥100 位 10 秒），还能照着这里手工改回去（排查 D1）
-      detail: { ids, salesOwnerId, 原负责人: 转成了.map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId })), ...(没转成.length ? { 没转成 } : {}), ...(reason ? { 转让原因: reason } : {}), ...(说明 ? { 转让说明: 说明, 随客户转的项目: 勾的 } : {}) },
+      detail: { ids, salesOwnerId, 原负责人: 转成了.map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId })), ...(没转成.length ? { 没转成 } : {}), ...(reason ? { 转让原因: reason } : {}), ...(说明 ? { 转让说明: 说明, 随客户转的项目: 勾的 } : {}), ...(改线.length ? { 改线: 改线.map((x) => ({ 种: x.种, id: x.id, 原线: x.原线, 新线: x.新线 })), 确认人: me.id } : {}) },
     });
     归?.交();
   }
@@ -1694,7 +1704,7 @@ async function 接待分配核上限(tx: Pick<Prisma.TransactionClient, "custome
  * 批量直接转客户的写入（assignSalesOwner）：一个事务里核接待分配的持有上限、改负责人、名下的活和项目跟着走；超了抛 整批超上限 整批回滚。
  * 限定着改（企业版虚线上级只能看、团队版同事互看）：看得到的客户里有改不动的，那几位没换人，下面的项目和活也不能跟着走
  */
-async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: string, 逐项?: 逐项选项, 本线放行: ReadonlyMap<string, string> = new Map(), 已知移交: readonly 等确认的申请[] = []) {
+async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: string, 逐项?: 逐项选项, 本线放行: ReadonlyMap<string, string> = new Map(), 已知移交: readonly 等确认的申请[] = [], 确认?: 线确认[]) {
   const 规则 = await 生效组织规则();
   const org = 有规矩("客户") ? await 权限组织() : null;
   return 整批或不做(() => 查完再写(async (tx) => {
@@ -1716,8 +1726,14 @@ async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: s
     const 读放开 = <R,>(f: () => Promise<R>) => (放.length ? 看全部(f) : f());
     await 读放开(() => 接待分配核上限(tx, 规则, 换人的.map((c) => c.id), salesOwnerId));
     // 1212A-70f：判线和写入在同一个事务里（组织事务外已读好）；事务外那道 客户跨线问题 只是提前报错
-    const 跨线 = org ? await 读放开(() => 客户跨线问题(salesOwnerId, 换人的.map((c) => c.id), tx, org)) : null;
-    if (跨线) throw new 整批超上限(换成本人话(跨线, salesOwnerId === 操作人));
+    // T-1752：核确认 → 写确认线 → 换负责人 → 带走，出错整批回滚
+    let 改线: 线确认[] = [];
+    if (org) {
+      const 核 = await 读放开(() => 转客户跨线(tx, org, 操作人, salesOwnerId, 换人的, 逐项?.随转 ?? [], 确认));
+      if (核.拒 !== undefined) throw new 整批超上限(核.拒);
+      改线 = 核.线;
+      try { await 写确认线(tx, 改线); } catch (e) { throw e instanceof 线已变 ? new 整批超上限(e.message) : e; }
+    }
     const res = { count: 0 };
     for (const 段 of 分片(换人的.map((c) => c.id).filter((id) => !放集.has(id)))) res.count += (await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, data: { salesOwnerId } })).count;
     for (const 段 of 分片(换人的.map((c) => c.id).filter((id) => 放集.has(id)))) res.count += (await 看全部(() => tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, data: { salesOwnerId } }))).count;
@@ -1725,9 +1741,9 @@ async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: s
       const 已换 = new Set((await 分段查(换人的.map((c) => c.id), (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId }, select: { id: true } }))).map((c) => c.id));
       return 换人的.filter((c) => 已换.has(c.id));
     });
-    const 带 = await 带走并记下在事务里(tx, 换成了.map((c) => ({ customerId: c.id, 旧: c.salesOwnerId })), salesOwnerId, 操作人, "assign", org, 逐项);
+    const 带 = await 带走并记下在事务里(tx, 换成了.map((c) => ({ customerId: c.id, 旧: c.salesOwnerId })), salesOwnerId, 操作人, "assign", org, { ...逐项, 已确认的项目: 改线.filter((x) => x.种 === "项目").map((x) => x.id) });
     await 原状态记到出公海痕(tx, new Map(换成了.map((c) => [c.id, c.custStatus])), 动手时);
-    return { res, 换成了, 带 };
+    return { res, 换成了, 带, 改线 };
   }, { timeout: 30_000 }));
 }
 

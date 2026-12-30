@@ -59,7 +59,7 @@ export function 判一位(
   const 四样 = {
     转出人线: [...(换客户 ? [组.客户.ownerId] : []), ...可写项目.map((p) => p.ownerId)].map((id) => 接手人的线(org, id)),
     接手人线: 接,
-    客户标签: 组.客户.bizLine,
+    客户标签: 组.转客户 ? 组.客户.bizLine : null,
     项目标签: 可写项目.map((p) => p.bizLine),
   };
   const 旧守卫话 = (行: 线行, 种: "客户" | "项目") => (接 ? 同线话(对象的线(行, org), 接, 种) : null);

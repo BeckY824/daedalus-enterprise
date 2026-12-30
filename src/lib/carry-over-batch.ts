@@ -99,7 +99,9 @@ export async function 带走一批(tx: Prisma.TransactionClient, 换: { customer
     const 别线行 = 判 ? await tx.project.findMany({ where: { AND: [{ customerId: { in: 段 } }, 判] }, select: { id: true, ownerId: true, result: true, customerId: true } }) : [];
     const 别线都 = new Map<string, Set<string>>();
     const 留下数 = new Map<string, number>();
+    const 认了 = new Set(逐项?.已确认的项目);
     for (const p of 别线行) {
+      if (认了.has(p.id)) continue;
       (别线都.get(p.customerId) ?? 别线都.set(p.customerId, new Set()).get(p.customerId)!).add(p.id);
       if (算留别线(p, 主们(p.customerId))) 留下数.set(p.customerId, (留下数.get(p.customerId) ?? 0) + 1);
     }

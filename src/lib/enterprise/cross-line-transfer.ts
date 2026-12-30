@@ -1,0 +1,55 @@
+/** 转客户接上跨线确认（T-1752 甲二a）：这次换负责人的范围、谁能发起、核确认。只给企业版用 */
+import type { Prisma } from "@/generated/prisma";
+import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 公海前负责人们 } from "@/lib/owner-log-db";
+import { 算市场转客户 } from "./market-transfer";
+import { 是系统管理员of, 直属上级of, type 组织 } from "./org-core";
+import { 条线范围of } from "./line-viewer";
+import { 算跨线, 对确认, type 线确认 } from "./cross-line-confirm";
+
+export const 请上级转话 = "跨业务线请直属上级来转";
+export const 市场混批话 = "市场的客户和跨业务线的客户请分开转";
+
+/** 能发起跨线的只有：系统管理员、原负责人的直属上级、管到 TA 的条线总管理（正向判，别的都拒） */
+export function 能发起跨线(org: 组织, 我: string, 原负责人: string): boolean {
+  if (是系统管理员of(org, 我)) return true;
+  return 原负责人 !== 我 && (直属上级of(org, 原负责人) === 我 || !!条线范围of(org, 我)?.转让人们.includes(原负责人));
+}
+
+type 换人 = { id: string; salesOwnerId: string };
+
+/**
+ * 这次真换负责人的客户、项目。换负责人之前算。项目 = 原负责人（含进公海前那位）名下不在公海、没结局的全部（别线的也算，确认了跟着走）
+ * + 同事待分配的 + 勾了随客户转的。公海项目按接手人的线带，不进范围
+ */
+async function 转客户范围(db: Prisma.TransactionClient, 换: readonly 换人[], 接手人: string, 随转: readonly string[]) {
+  const 项目 = await 看全部(async () => {
+    const 主 = await 公海前负责人们(db, 换.map((c) => ({ id: c.id, 旧: c.salesOwnerId })));
+    const 原 = new Map(换.map((c) => [c.id, [c.salesOwnerId, 主.get(c.id)!]]));
+    const 行 = await 分段查(换.map((c) => c.id), (段) => db.project.findMany({
+      where: { customerId: { in: 段 }, pooledAt: null, deletedAt: null, result: null, ownerId: { not: 接手人 } },
+      select: { id: true, ownerId: true, customerId: true, awaitAssignAt: true },
+    }));
+    const 勾 = new Set(随转);
+    return 行.filter((p) => 原.get(p.customerId)!.includes(p.ownerId) || (p.awaitAssignAt && p.ownerId !== "") || 勾.has(p.id)).map((p) => p.id);
+  });
+  return { 客户: 换.map((c) => c.id), 项目 };
+}
+
+/**
+ * 放行 = { 线: 要写的确认线 }（不需确认 = 空）；拒 = { 拒 }，一行都别写。换 只给这次真换负责人的客户（已归接手人的先滤掉，连点两次不报错）
+ */
+export async function 转客户跨线(
+  db: Prisma.TransactionClient, org: 组织, 我: string, 接手人: string, 换: readonly 换人[], 随转: readonly string[], 确认: unknown,
+): Promise<{ 拒: string } | { 拒?: undefined; 线: 线确认[] }> {
+  if (!换.length) return { 线: [] };
+  const 位们 = await 算跨线(接手人, await 转客户范围(db, 换, 接手人, 随转), db, org);
+  const 需 = new Set(位们.filter((x) => x.需确认).map((x) => x.客户id));
+  if (需.size) {
+    if (换.some((c) => 算市场转客户(org, { salesOwnerId: c.salesOwnerId, pool: null }, 接手人))) return { 拒: 市场混批话 };
+    if (换.some((c) => 需.has(c.id) && !能发起跨线(org, 我, c.salesOwnerId))) return { 拒: 请上级转话 };
+  }
+  const 拒 = 对确认(位们, 确认 as 线确认[] | undefined);
+  return 拒 ? { 拒 } : { 线: (确认 ?? []) as 线确认[] };
+}
