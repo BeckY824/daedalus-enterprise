@@ -142,14 +142,14 @@ describe("3 只按这次实际交的那批判线", () => {
     // 没筛 = 名下全部，两条线都有，也说清各几位
     expect(await 交接挡(me, 离职.id, 内乙.id, { 全部: true })).toContain("内贸 3 位、外贸 1 位");
   });
-  it("平均移交：这批两条线 = 不发并说清各几位", async () => {
+  it("平均移交：分到别线接手人的要选业务线，没选不发（T-1752）", async () => {
     await prisma.entMember.update({ where: { userId: 离职.id }, data: { managerId: 系统.id } });
     const me = { id: 系统.id, role: "ADMIN" };
     await 客户(离职.id, "内贸");
     await 客户(离职.id, "外贸");
     const r = await 发起平均交给(me, 离职.id, [内甲.id, 内乙.id], [], null);
     expect(r.ok).toBe(false);
-    expect((r as { error: string }).error).toContain("内贸 1 位、外贸 1 位");
+    expect((r as { error: string }).error).toBe("还有 1 处要选业务线，没有发起");
     expect(await prisma.entHandover.count()).toBe(0);
   });
   it("平均移交：这批只一条线（另一条线的已单独指定排除）= 能发给内贸的人", async () => {

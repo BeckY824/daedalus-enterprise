@@ -96,10 +96,10 @@ describe("服务端实际交出的和页面筛出的同一批", () => {
     const id = await 建(无线走, "暂不分配");
     expect(交出(await 交(无线走, 内接, "未标"))).toEqual([id]);
   });
-  it("不筛时两条线（含按地址判出的）都有：请分两次交", async () => {
+  it("不筛时两条线（含按地址判出的）都有：别线那位要选业务线（T-1752）", async () => {
     await 建(外走, "暂不分配", "美国");
     await 建(外走, "暂不分配", null, "广东省");
     const r = await 发起平均交给({ id: 老板, role: "ADMIN" } as never, 外走, [外接]);
-    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("分两次交") });
+    expect(r).toMatchObject({ ok: false, error: "还有 1 处要选业务线，没有发起" });
   });
 });
