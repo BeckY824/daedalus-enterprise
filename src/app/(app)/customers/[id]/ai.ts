@@ -1,5 +1,6 @@
 "use server";
 
+import { 改写粘贴聊天 } from "@/lib/ask-chat-file";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import { AI可读沟通, 别线计划们 } from "@/lib/enterprise/pool-line-ai";
@@ -29,7 +30,6 @@ function 取值表(b: Pick<BusinessConfig, "statusLabels">, 值们: readonly str
 import { formatTimeline } from "@/lib/ai-context";
 import { stepStart, stepDone, type Emit } from "@/lib/ai-steps";
 import type { BriefRecord } from "@/lib/ai-draft";
-import { 带额度 } from "@/lib/tenant/ai-allowance";
 import { 带币种, 签约合计 } from "@/lib/money-db";
 import { 合计文字 } from "@/lib/currency";
 import { AI客户输入错误, AI文本输入错误 } from "@/lib/ai-input";
@@ -46,12 +46,10 @@ import { 抹金额 } from "@/lib/ai-card-money";
  * 速记解析的结果回到表单由人核对后走原有的 saveFollowUp / saveTask / savePlan，
  * 保证 AI 辅助的写入和手工写入走完全相同的校验与留痕路径。
  *
- * 两个都套了 带额度（lib/tenant/ai-allowance.ts）：托管版各占一次 AI 次数，没给出结果的那次退回去。
  * 简报**只在这里扣**——/api/ai/stream 的 brief 那一支直接调它，路由那边不再另扣。
  */
 
 /* ---------------- 跟进速记 ---------------- */
-
 export async function parseFollowUpDraft(input: {
   customerId: string;
   text: string;
@@ -60,7 +58,7 @@ export async function parseFollowUpDraft(input: {
   if (error) return { ok: false, error };
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  return 带额度("parse", () => 计量回执(计量调用({ 入口: "ai-parse", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-parse") }, () => 解析速记(input))));
+  return 计量回执(计量调用({ 入口: "ai-parse", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-parse") }, () => 解析速记(input)));
 }
 
 async function 解析速记(input: {
@@ -77,6 +75,9 @@ async function 解析速记(input: {
   const text = input.text.trim();
   if (text.length < 5) return { ok: false, error: "内容太短，AI 没有可整理的信息" };
   if (text.length > 5000) return { ok: false, error: "内容过长（超过 5000 字），请分段录入" };
+
+  // WhatsApp 导出的消息头日期先换成年-月-日，按文件里写的读（T-1643）；原文照旧由页面留着
+  const 进模型 = 改写粘贴聊天(text, undefined).问;
 
   const customer = await prisma.customer.findUnique({
     where: { id: input.customerId },
@@ -102,7 +103,7 @@ ${contactLines}
 
 【销售的原话】
 """
-${text}
+${进模型}
 """
 
 原话有两种可能：销售自己的口头转述，或直接粘贴的微信聊天记录（含双方多条消息、
@@ -168,7 +169,7 @@ export async function generateBrief(input: {
   if (error) return { ok: false, error };
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  return 带额度("brief", () => 计量回执(计量调用({ 入口: "ai-brief", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-brief") }, () => 生成简报(input, emit))));
+  return 计量回执(计量调用({ 入口: "ai-brief", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-brief") }, () => 生成简报(input, emit)));
 }
 
 async function 生成简报(input: {

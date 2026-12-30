@@ -15,7 +15,7 @@ import { 设字段权限, 设改权限, 设回收站副手, 设职务对照 } fr
 import { saveBusinessSettings } from "@/app/(app)/settings/actions";
 import { 存公司自定日 } from "@/app/(app)/settings/holiday-actions";
 import { 存重要日子, 读重要日子 } from "@/app/(app)/settings/important-days-actions";
-import { saveChannel, saveMainChannel } from "@/app/(app)/channels/actions";
+import { saveChannel, saveMainChannel } from "@/packs/channels/ui/actions";
 import { 版本冲突 } from "@/lib/edit-version";
 import { 字段权限key } from "@/lib/enterprise/field-perm-table";
 import { 改权限key } from "@/lib/enterprise/edit-perm-table";

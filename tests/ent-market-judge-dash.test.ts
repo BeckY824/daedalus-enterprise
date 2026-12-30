@@ -12,8 +12,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {},
 // 说明和市场判定收进 ⓘ（antd Tooltip，静态渲染不出浮层）：这里把浮层内容摆在原地一起断言
 vi.mock("antd", async (原) => ({ ...(await 原<typeof import("antd")>()), Tooltip: ({ title, children }: { title?: ReactNode; children?: ReactNode }) => createElement(Fragment, null, children, title) }));
 
-import ChannelDash from "@/app/(app)/channels/ChannelDash";
-import { 算看板底数, 算看板, type 看板项目, type 看板渠道 } from "@/lib/enterprise/channel-dash";
+import ChannelDash from "@/packs/channels/ui/ChannelDash";
+import { 算看板底数, 算看板, type 看板项目, type 看板渠道 } from "@/packs/channels/lib/channel-dash";
 import { 起算后的判定 } from "@/lib/enterprise/market-judge-core";
 
 const H = 3_600_000;

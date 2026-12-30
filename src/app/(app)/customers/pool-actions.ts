@@ -620,7 +620,7 @@ async function 移交中不能领(ids: string[], 动作: "领" | "分"): Promise
   const 中 = await 看全部(() => 交接中的客户([...new Set(ids)]));
   if (!中.size) return null;
   const b = await getBusiness();
-  return `${中.size} 名${b.customer}正在移交（等接手人确认），${动作 === "领" ? "不能领取" : "不能分配"}；等对方确认、拒收或撤回后再${动作 === "领" ? "领" : "分"}${中.size < new Set(ids).size ? "，整批已阻止" : ""}`;
+  return `${中.size} 名${b.customer}正在移交（等审核或接手人确认），${动作 === "领" ? "不能领取" : "不能分配"}；等移交办完、驳回、拒收或撤回后再${动作 === "领" ? "领" : "分"}${中.size < new Set(ids).size ? "，整批已阻止" : ""}`;
 }
 
 /**

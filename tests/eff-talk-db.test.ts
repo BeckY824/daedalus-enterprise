@@ -14,8 +14,8 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 清首页缓存 } from "@/lib/home-cache";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 看板的人 } from "@/lib/project/board-member";
-import { 最近几周, type 周 } from "@/lib/project/eff-talk";
-import { 有效沟通of, 有效沟通钻取of } from "@/lib/project/eff-talk-db";
+import { 最近几周, type 周 } from "@/packs/board/lib/eff-talk";
+import { 有效沟通of, 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
 import { 超时自动转理由, 放弃转理由 } from "@/lib/project/timeout";
 
 const 现在串 = "2020-12-30T04:00:00.000Z"; // 北京周三中午
@@ -204,7 +204,7 @@ describe("钻取：点某人的数看那些沟通", () => {
 describe("句数不随人数涨（按代码结构钉；Prisma 客户端带扩展，spy 截不到 groupBy）", () => {
   it("有效沟通of 只用按人分组的聚合：每周一句有效、一句无效、一句超时转走，人再多只多分段、不逐人查、不拉行回内存", async () => {
     const fs = await import("node:fs");
-    const 源 = fs.readFileSync("src/lib/project/eff-talk-db.ts", "utf8");
+    const 源 = fs.readFileSync("src/packs/board/lib/eff-talk-db.ts", "utf8");
     const 主 = 源.slice(源.indexOf("export async function 有效沟通of"), 源.indexOf("export type 钻取行"));
     expect(主).not.toMatch(/followUp\.(findMany|findFirst|count)\(/);
     expect(主.match(/groupBy\(/g)).toHaveLength(2); // 沟通一处、转走一处，都在 周们.map 里按周各发一次

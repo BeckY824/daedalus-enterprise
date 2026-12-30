@@ -33,11 +33,11 @@ beforeAll(async () => {
     import Composer from '@/app/(app)/dashboard/Composer';
     import DedupeKey from '@/app/(app)/dashboard/DedupeKey';
     import AuditTab from '@/app/(app)/settings/AuditTab';
-    import InvoicingView from '@/app/(app)/invoicing/InvoicingView';
+    import InvoicingView from '@/packs/finance/ui/invoicing/InvoicingView';
     import ObjectionsView from '@/app/(app)/objections/ObjectionsView';
     import AttachView from '@/app/(app)/projects/attach/AttachView';
     import LeadsView from '@/app/(app)/leads/LeadsView';
-    import {StartReviewButton} from '@/app/(app)/projects/[id]/CoachTopics';
+    import {StartReviewButton} from '@/packs/coach/ui/projects/id/CoachTopics';
     import ProposalCard from '@/components/ProposalCard';
     import {记下回执,记下建议结果} from '@/lib/ai-jobs';
     import TrashTab from '@/app/(app)/settings/TrashTab';

@@ -28,7 +28,7 @@ const 首语句是 = (src: string, 指令: string) =>
 
 const 内建 = new Set(builtinModules.flatMap((m) => [m, `node:${m}`]));
 const 禁用包 = new Set(["@prisma/client", "server-only"]);
-/** 生成的 prisma 客户端（@/generated/prisma、@/generated/control 及其子路径）同样不许进浏览器包 */
+/** 生成的 prisma 客户端（@/generated/prisma 及其子路径）同样不许进浏览器包 */
 const 禁用前缀 = ["@/generated/", "@prisma/client/"];
 
 /** 白名单：「客户端文件 → ... → 违规 import」的完整链路。只许减不许增，写理由。 */
@@ -118,7 +118,7 @@ describe("客户端组件不许把服务端模块带进浏览器包", () => {
     expect(首语句是(`// c\n"use client"`, "use client")).toBe(true);
   });
   it("守卫认得 @/generated/prisma（含子路径）和 @prisma/client 子路径，类型导入不算", () => {
-    for (const spec of ["@/generated/prisma", "@/generated/prisma/client", "@/generated/control", "@prisma/client/runtime/library"]) {
+    for (const spec of ["@/generated/prisma", "@/generated/prisma/client", "@prisma/client/runtime/library"]) {
       expect(是禁用(spec, null), spec).toBe(true);
     }
     expect(是禁用("@/lib/format", null)).toBe(false);

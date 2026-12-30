@@ -16,7 +16,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 名字打过码 } from "@/lib/enterprise/name-mask";
 import { 同号再次录入, 同号只记备注 } from "@/lib/enterprise/same-number-collab";
-import { draftInvite } from "@/app/(app)/channels/ai";
+import { draftInvite } from "@/packs/channels/ui/ai";
 
 const 客户号 = "13900000001";
 const 渠道号 = "13900001234";

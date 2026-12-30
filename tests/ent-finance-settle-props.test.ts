@@ -9,14 +9,13 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 const 注错 = vi.hoisted(() => ({ 开: false }));
 // 只为注入「调平时出错」：开关关着原样走
-vi.mock("@/lib/project/finance-board/money", async (原) => {
-  const m = await 原<typeof import("@/lib/project/finance-board/money")>();
+vi.mock("@/packs/finance/lib/board/money", async (原) => {
+  const m = await 原<typeof import("@/packs/finance/lib/board/money")>();
   const 炸 = <A extends unknown[], R>(f: (...a: A) => R) => (...a: A): R => { if (注错.开) throw new Error("编造的调平出错"); return f(...a); };
   return { ...m, 按底调到应收: 炸(m.按底调到应收), 按减款前调到应收: 炸(m.按减款前调到应收) };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -27,15 +26,15 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 确认回款 } from "@/lib/project/proof-db";
-import { 改冲抵 } from "@/lib/project/finance-board/stage-db";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import { 存付款阶段, 调平付款阶段 } from "@/lib/project/finance-board/stage-db";
-import { 付款情况 } from "@/lib/project/finance-board/stage-view-db";
-import { 录赢单汇率 } from "@/lib/project/order-fx-db";
+import { 确认回款 } from "@/packs/finance/lib/proof-db";
+import { 改冲抵 } from "@/packs/finance/lib/board/stage-db";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 存付款阶段, 调平付款阶段 } from "@/packs/finance/lib/board/stage-db";
+import { 付款情况 } from "@/packs/finance/lib/board/stage-view-db";
+import { 录赢单汇率 } from "@/packs/finance/lib/order-fx-db";
 import { 建合同, 改合同, 作废合同 } from "@/lib/project/contracts-db";
-import { 发起变更, 审变更, 传签好件 } from "@/lib/project/finance-board/contract-change-db";
-import { 算一份, 一份多收, 冲抵, 整单款齐of, 按底调到应收, type 到账, type 退款, type 阶段 } from "@/lib/project/finance-board/money";
+import { 发起变更, 审变更, 传签好件 } from "@/packs/finance/lib/board/contract-change-db";
+import { 算一份, 一份多收, 冲抵, 整单款齐of, 按底调到应收, type 到账, type 退款, type 阶段 } from "@/packs/finance/lib/board/money";
 
 // ---------------------------------------------------------------- 造数和口径
 

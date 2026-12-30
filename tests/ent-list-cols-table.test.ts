@@ -13,7 +13,7 @@ const 源: Record<string, string[]> = {
   projects: ["src/app/(app)/projects/ProjectsView.tsx"],
   leads: ["src/app/(app)/projects/ProjectsView.tsx"],
   pool: ["src/app/(app)/pool/PoolView.tsx"],
-  channels: ["src/app/(app)/channels/ChannelsView.tsx"],
+  channels: ["src/packs/channels/ui/ChannelsView.tsx"],
 };
 const 读 = (id: string) => 源[id].map((f) => fs.readFileSync(path.join(根, f), "utf8")).join("\n");
 

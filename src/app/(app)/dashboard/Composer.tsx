@@ -39,6 +39,7 @@ import { 是免费邮箱 } from "@/lib/research/verify/domain";
 import { ComposerFoot, ComposerTools, ComposerTop, QueueChip, SendKey, useViewAs, 视图外部话 } from "./ComposerParts";
 import ComposerPlus from "./ComposerPlus";
 import { ImportDrawer, 预载导入抽屉 } from "./import-drawer-lazy";
+import ReplyDraftBox from "@/components/ReplyDraftBox";
 import { useNarrow } from "@/lib/roster";
 import { 加引用, 引用事件 } from "./TurnMenu";
 import type { Suggestion } from "./HomeChat";
@@ -640,6 +641,7 @@ function ComposerDoors({ 粘, 调, aiEnabled, q, setQ, taRef, 企业版 }: {
           aiEnabled={aiEnabled}
           初始来路="文本"
           初始文本={粘.粘来的}
+          贴聊天底={(原文) => aiEnabled && <ReplyDraftBox 聊天={原文} />}
           企业={企业版}
           onClose={粘.关粘贴}
           onDone={() => router.refresh()}

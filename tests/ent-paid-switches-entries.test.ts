@@ -11,11 +11,11 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 新功能开着, 注入授权读取, type 授权 } from "@/lib/capability";
 import { 能看附件占比 } from "@/lib/enterprise/attach-usage";
 import { 读引导状态 } from "@/lib/enterprise/guide";
-import { 复盘卡已开通 } from "@/lib/project/review-card";
+import { 复盘卡已开通 } from "@/packs/board/lib/review-card";
 import { 查重留痕卡开着 } from "@/lib/enterprise/dupe-trail";
 import { 手机底栏开关 } from "@/lib/enterprise/mobile-tabs";
 import { 直写功能键 } from "@/lib/agent/direct-write";
-import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
+import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 能导出个人资产 } from "@/lib/enterprise/personal-export";
 
 const 九键 = ["guide-agent", 手机底栏开关, "attach-usage", "onboarding-guide", "prebrief", "review-card", "dedup-trace-card", "scene-pack", 直写功能键];

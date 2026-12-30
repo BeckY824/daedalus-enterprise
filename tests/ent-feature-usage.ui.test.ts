@@ -20,7 +20,7 @@ afterAll(async () => { await browser?.close(); });
 const props = (给: boolean) => ({
   users: [], me: { id: "u0", name: "成员0", email: "u0@example.com", role: "ADMIN", title: "" },
   isAdmin: true, 只读: false, 只个人: false, 身份: "系统管理员", 企业版: true, 我的角色: ["director"], logs: [], 导出记录: [],
-  llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 机器: null, 给,
+  llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 给,
 });
 /** 页面打开前装好假动作：第一次拉就拿到数；window.__坏 = true 时读失败 */
 const 装假 = (坏 = false) => async (page: Page) => {

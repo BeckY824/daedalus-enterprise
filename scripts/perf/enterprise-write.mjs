@@ -82,7 +82,6 @@ const 环境 = {
 };
 delete 环境.DESKTOP_DATA;
 delete 环境.DESKTOP_LOCAL;
-delete 环境.MULTI_TENANT;
 
 const 跑 = (cmd, args, env = 环境) => execFileSync(cmd, args, { cwd: 仓库, env, stdio: "inherit" });
 const 秒表 = () => { const t = Date.now(); return () => +((Date.now() - t) / 1000).toFixed(1); };

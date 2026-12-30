@@ -21,7 +21,7 @@ vi.mock("@/lib/enterprise/permissions", async (原) => ({
   能编辑项目: () => true,
 }));
 
-import { 读底价提示 } from "@/lib/project/commission-db";
+import { 读底价提示 } from "@/packs/finance/lib/commission-db";
 
 const 假库 = { projectNodeLog: { findFirst: async () => null }, entCommission: { findUnique: async () => null }, setting: { findUnique: async () => null }, user: { findUnique: async () => null } } as never;
 const p = { id: "p1", ownerId: "u1", pooledAt: null, phase: "订单", result: null };

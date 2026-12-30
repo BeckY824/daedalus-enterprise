@@ -6,13 +6,13 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
-import { 处理入站消息 } from "@/lib/enterprise/feishu-direct";
-import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
+import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
+import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
 
 const 原开关 = process.env.CRM_ENTERPRISE;
 let 甲 = "";

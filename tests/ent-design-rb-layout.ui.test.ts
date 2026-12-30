@@ -33,14 +33,14 @@ const plugin: Plugin = { name: "ent-design-rb-layout", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import DataShell from '@/app/(app)/overview/DataShell';
-    import BoardTodos from '@/app/(app)/overview/BoardTodos';
-    import BoardTalks from '@/app/(app)/overview/BoardTalks';
-    import BoardTopics from '@/app/(app)/overview/BoardTopics';
-    import {ProjectNowView, ProjectPeriodView} from '@/app/(app)/overview/ProjectStatsView';
+    import DataShell from '@/packs/board/ui/overview/DataShell';
+    import BoardTodos from '@/packs/board/ui/overview/BoardTodos';
+    import BoardTalks from '@/packs/board/ui/overview/BoardTalks';
+    import BoardTopics from '@/packs/board/ui/overview/BoardTopics';
+    import {ProjectNowView, ProjectPeriodView} from '@/packs/board/ui/overview/ProjectStatsView';
     import {阶段们, 节点们} from '@/lib/project/nodes';
     import {BusinessProvider} from '@/lib/business-client';
-    import {项目漏斗of} from '@/app/(app)/overview/funnel';
+    import {项目漏斗of} from '@/packs/board/ui/overview/funnel';
     import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const 长='某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域销售总监';
     const 人数=14;
@@ -159,6 +159,8 @@ it.each([1024, 1280, 1366, 390])("数据·现在 %ipx：「现在手上」6 格 
   expect(await 阶段.locator(".kit-metric", { hasText: "商机阶段" }).locator(".kit-metric-n").innerText()).toMatch(/进行中的 · .*亿/);
   // 异常格：公海链接在小字里
   expect(await 阶段.locator(".kit-metric", { hasText: "异常状态" }).getByRole("link", { name: "公海里还有 2 个" }).getAttribute("href")).toBe("/pool?open=1");
+  // 数字点进异常名单：公海里有项目时也要点得动
+  expect(decodeURIComponent(await 阶段.locator(".kit-metric", { hasText: "异常状态" }).locator("a.kit-metric-v").getAttribute("href") ?? "")).toContain("node=异常状态");
   expect(await 不横滚(page)).toBe(true);
   expect(errors).toEqual([]); await page.close();
 });

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import { 设置项们 } from "@/lib/enterprise/settings-registry";
 
-const 源 = fs.readFileSync("src/app/(app)/settings/SkillScoreCard.tsx", "utf8");
+const 源 = fs.readFileSync("src/packs/coach/ui/settings/SkillScoreCard.tsx", "utf8");
 
 describe("1214A-04 能力打分卡「放弃修改」编号", () => {
   const 编号们 = [...源.matchAll(/data-set-id="(business\.act\.skillscorecard\d+)"[^>]*>放弃修改</g)].map((m) => m[1]);

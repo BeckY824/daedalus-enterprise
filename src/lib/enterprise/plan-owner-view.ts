@@ -1,4 +1,4 @@
-import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
+import { 角色名, type 业务角色 } from "@/lib/role-policy";
 
 /**
  * 客户详情页计划块的归属标注（E-560 第 6 项）：市场把客户转给销售后，市场留下的计划不搬（P-转-10），

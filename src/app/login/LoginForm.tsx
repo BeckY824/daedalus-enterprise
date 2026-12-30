@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useSystemReducedMotion } from "@/lib/reduced-motion";
 import { Input, Button, Alert } from "antd";
@@ -10,7 +9,6 @@ import { 登录之后 } from "./after-login";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { PixelLogo } from "@/components/Logo";
 import AuthSide from "./AuthSide";
-import {记找回邮箱,useLoginEmail} from "@/lib/auth-email-prefill";
 import { useLoginClearsListMemory } from "@/lib/local-pref";
 import { 飞书登录地址 } from "@/lib/safe-next";
 
@@ -18,21 +16,17 @@ import { 飞书登录地址 } from "@/lib/safe-next";
 const 请求超时毫秒 = 20000;
 
 /**
- * 网页版的登录（托管版 / 自部署）。页面壳子在 page.tsx——那里是服务端组件，
+ * 网页版的登录。页面壳子在 page.tsx——那里是服务端组件，
  * 由它读运行时环境决定要不要画「忘记密码」：这个部署发不出信时，
  * 那个链接点进去只能看到「请联系我们」，不如不摆。
  *
- * 左栏品牌 + 右边一张表（见 AuthSide）。托管版是共享工作区的固定账号、自部署是管理员建的用户名。
+ * 左栏品牌 + 右边一张表（见 AuthSide）。账号是管理员建的用户名。
  *
  * 企业版（居中）：不要左栏，页面正中一张卡（U-登录-01，10-31）。配了飞书（11-03 客户定）：只有一个「用飞书登录」，
  * 底下一行「无法登录请联系管理员」，页面上没有账号密码框；系统管理员走 /login?admin=1（管理员入口）才是账号密码那张表。
  * 没配飞书（本机、演示实例）：直接是账号密码那张表。
  */
 export default function LoginForm({
-  可找回密码,
-  用邮箱,
-  可注册 = false,
-  注册地址,
   页脚,
   产品名,
   飞书登录 = false,
@@ -41,11 +35,6 @@ export default function LoginForm({
   管理员入口 = false,
   去处,
 }: {
-  可找回密码: boolean;
-  用邮箱: boolean;
-  /** 托管版收不收新注册。收就摆一条注册入口（开的是桌面端用的云端账号） */
-  可注册?: boolean;
-  注册地址?: string;
   /** 商业版页脚一行字（授权有效期原样显示）；不传不画 */
   页脚?: string;
   /** 左栏的产品名。企业版部署可换（CRM_PRODUCT_NAME，lib/enterprise/brand.ts），不传是默认名 */
@@ -64,9 +53,8 @@ export default function LoginForm({
   const { 曲线, 时长 } = useMotionTheme();
   // 到了登录页就是换人 / 没人了：上一个人列表记的勾选、筛选、地址清掉（#381）
   useLoginClearsListMemory();
-  /** 托管版的账号是邮箱，自部署是管理员建的登录名。见 page.tsx */
-  const 账号名 = 用邮箱 ? "邮箱" : "用户名";
-  const [账号, set账号] = useLoginEmail(用邮箱);
+  const 账号名 = "用户名";
+  const [账号, set账号] = useState("");
   const [密码, set密码] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(初始错误 ?? null);
@@ -143,7 +131,7 @@ export default function LoginForm({
 
   return (
     <div className={居中 ? "auth auth-solo" : "auth"}>
-      {!居中 && <AuthSide 门={用邮箱 ? "托管版" : "自部署"} 产品名={产品名} />}
+      {!居中 && <AuthSide 门="自部署" 产品名={产品名} />}
 
       <main className="auth-main">
         <form
@@ -160,19 +148,7 @@ export default function LoginForm({
           <div className="auth-step">
             <h1>{居中 && 产品名 ? <span className="auth-solo-name">{产品名}</span> : "登录"}</h1>
             {管理员登录 && <p className="auth-hint">系统管理员和没接入飞书的销售教练用账号密码登录。</p>}
-            {居中 ? null : <p className="auth-hint">
-              {用邮箱 ? (
-                <>
-                  这里是 Daedalus 账号和云端服务。CRM 请到
-                  <a href="https://ai-daedalus.com/download.html" target="_blank" rel="noopener noreferrer">
-                    下载页
-                  </a>
-                  下载桌面端使用。
-                </>
-              ) : (
-                "使用此部署中的账号登录。"
-              )}
-            </p>}
+            {居中 ? null : <p className="auth-hint">使用此部署中的账号登录。</p>}
             {只飞书 && (
               <>
                 {/* 整页跳走（不是客户端路由）：去的是接口，它再跳飞书授权页 */}
@@ -208,8 +184,7 @@ export default function LoginForm({
               aria-invalid={格错?.格 === "账号" || undefined}
               aria-describedby={格错?.格 === "账号" ? "auth-account-err" : undefined}
               placeholder={账号名}
-              autoComplete={用邮箱 ? "email" : "username"}
-              inputMode={用邮箱 ? "email" : undefined}
+              autoComplete="username"
               autoFocus
             />
             <div className="auth-slot">{格错?.格 === "账号" && <div id="auth-account-err" className="auth-field-err" role="alert">{格错.话}</div>}</div>
@@ -239,23 +214,6 @@ export default function LoginForm({
             {管理员登录 && (
               <p className="auth-alt auth-solo-alt">
                 <a href={飞书登录地址(去处)}>改用飞书登录</a>
-              </p>
-            )}
-            {!只飞书 && (可找回密码 || (可注册 && 注册地址)) && (
-              <p className="auth-alt">
-                {可找回密码 && <Link href="/forgot" onClick={()=>记找回邮箱(账号)}>忘记密码？</Link>}
-                {/* 注册已经在桌面端里做（2026-10-14 对外口径）：浏览器里的注册入口指向下载页，
-                    装好桌面端在软件里注册。/signup 这条路本身还在，老版本桌面端会开它 */}
-                {可注册 && 注册地址 && (
-                  <>
-                    {可找回密码 && " · "}
-                    还没有账号？
-                    <a href="https://ai-daedalus.com/download.html" target="_blank" rel="noopener noreferrer">
-                      下载桌面端
-                    </a>
-                    ，在软件里注册
-                  </>
-                )}
               </p>
             )}
           </div>

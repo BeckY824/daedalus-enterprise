@@ -15,7 +15,7 @@ vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
-vi.mock("@/app/(app)/overview/DataShell", () => ({ default: () => null }));
+vi.mock("@/packs/board/ui/overview/DataShell", () => ({ default: () => null }));
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
   const { 加上限定 } = await import("@/lib/team-scope");

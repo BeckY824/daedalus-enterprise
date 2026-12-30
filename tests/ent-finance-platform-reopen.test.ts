@@ -14,12 +14,11 @@ vi.mock("@/lib/check-then-write", async (原) => {
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { defaultClient as raw } from "@/lib/prisma";
-import { 改回清取消 } from "@/lib/project/finance-board/cancel-revert";
+import { 改回清取消 } from "@/packs/finance/lib/board/cancel-revert";
 import { resetDb } from "./reset";
 import { 北京日 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
@@ -27,8 +26,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import * as 动 from "@/app/(app)/projects/[id]/finance/platform-actions";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import * as 动 from "@/packs/finance/ui/projects/id/finance/platform-actions";
 import { 改项目节点, 看板推进预检 } from "@/app/(app)/projects/actions";
 import { 字典of } from "@/lib/project/nodes";
 import { TOOLS } from "@/lib/agent/tools";

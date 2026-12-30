@@ -17,7 +17,7 @@ vi.mock("@/lib/auth", () => ({
 
 import { parseFollowUpDraft, generateBrief } from "@/app/(app)/customers/[id]/ai";
 import { draftWakeup } from "@/app/(app)/dashboard/ai";
-import { draftInvite } from "@/app/(app)/channels/ai";
+import { draftInvite } from "@/packs/channels/ui/ai";
 import { llmEnabled } from "@/lib/llm";
 import { resetAiQuota, AI_LIMIT } from "@/lib/ai-quota";
 

@@ -21,7 +21,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { prisma } from "./prisma";
 import { readSecret } from "./secret";
-import { multiTenant, currentTenant } from "./tenant/context";
 import { 库指纹 } from "./home-cache";
 import { 读通道开着 } from "./read-pool";
 import { 从设置换上待认领起点 } from "./project/pending-claim-start";
@@ -30,7 +29,7 @@ import { 从设置换上交接痕起点 } from "./enterprise/offboard-creator";
 /**
  * 一格缓存：载入时的库指纹（lib/home-cache 库指纹，-shm 里的 WAL 索引头，任何进程、任何脚本提交都会变）。
  * 多个进程共用一个库（11-16 用满 4 核）：别的进程改了权限、规则、记号，本进程不能没有时限地用旧副本——
- * 读之前比一下指纹，变了就重读整张表（几十行，一句 SELECT）。拿不到指纹（不是 WAL、相对路径、托管版）时最多用 兜底毫秒。
+ * 读之前比一下指纹，变了就重读整张表（几十行，一句 SELECT）。拿不到指纹（不是 WAL、相对路径）时最多用 兜底毫秒。
  */
 type 份 = { 值: Map<string, string>; 指纹: string | null; 到: number };
 const g = globalThis as unknown as {
@@ -42,29 +41,16 @@ const g = globalThis as unknown as {
 /** 拿不到库指纹时，一份设置最多用几毫秒 */
 export const 兜底毫秒 = 3_000;
 
-/** 托管版每个工作区一个库，默认库的指纹说明不了什么，一律按时限 */
 function 现指纹(): string | null {
-  return multiTenant() ? null : 库指纹();
+  return 库指纹();
 }
 
 function 还新(x: 份, 指纹: string | null): boolean {
   return 指纹 !== null && x.指纹 !== null ? x.指纹 === 指纹 : x.到 > Date.now();
 }
 
-/**
- * 这一次读取该用哪一格缓存。
- *
- * 自部署版只有一个库，固定一格。托管版按工作区分格——解析不出工作区时
- * 用一格谁也读不到的 `:未知`，而不是退回公用那一格：
- * 那正是串库的来路。（真解析不出来时 prisma 自己会抛，见 lib/prisma.ts。）
- */
-async function 缓存格(): Promise<string> {
-  if (!multiTenant()) return ":single";
-  const ctx = currentTenant();
-  if (ctx) return ctx.workspaceId;
-  const { resolveCurrentTenant } = await import("./tenant/resolve");
-  return (await resolveCurrentTenant())?.workspaceId ?? ":未知";
-}
+/** 只有一个库，固定一格 */
+const 缓存格 = ":single";
 
 /**
  * 旧了怎么办：
@@ -74,7 +60,7 @@ async function 缓存格(): Promise<string> {
  * 本进程自己写过设置（invalidateSettingsCache）不给旧的：整格清掉，下一次一定现读
  */
 async function loadAll(): Promise<Map<string, string>> {
-  const 格 = await 缓存格();
+  const 格 = 缓存格;
   const 有 = (g.__settingsCache ??= new Map()).get(格);
   if (有 && 还新(有, 现指纹())) return 有.值;
   if (有 && !读通道开着()) {
@@ -98,8 +84,8 @@ function 重读(格: string): Promise<Map<string, string>> {
       // 读的过程中本进程写过设置（整个换了一份）：这次读到的可能是写之前的，不放
       if (g.__settingsCache === 全部) 全部.set(格, { 值: m, 指纹, 到: Date.now() + 兜底毫秒 });
       // 待认领两个沟通起点与导入回填两个起点（12-05 起存 Setting、不写死在代码里）：同步取用的 where 要用，读到就换上进程里那份（托管版多工作区不换）
-      if (!multiTenant()) 从设置换上待认领起点((k) => m.get(k));
-      if (!multiTenant()) 从设置换上交接痕起点((k) => m.get(k));
+      从设置换上待认领起点((k) => m.get(k));
+      从设置换上交接痕起点((k) => m.get(k));
       return m;
     })
     .finally(() => {

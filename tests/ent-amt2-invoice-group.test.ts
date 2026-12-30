@@ -11,7 +11,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -25,8 +24,8 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 已开票合计of, 确认后不能改话, 发票号码要填话, 本项目同号话, 同号没声明话, 同号订单满话, 同号币种不同话, 同号超整张话, 同号被引用话, 同号声明不能改话, 已开票跟发票走话 } from "@/lib/project/proof-rules";
 import { 改开票要原因话 } from "@/lib/project/settle-words";
-import { 口径, 列发票, 建发票, 改发票, 作废发票, 改写已开票列, 已开票合计们of, 发票已开票合计 } from "@/lib/project/proof-db";
-import { 改已开票金额 } from "@/lib/project/settle-write";
+import { 口径, 列发票, 建发票, 改发票, 作废发票, 改写已开票列, 已开票合计们of, 发票已开票合计 } from "@/packs/finance/lib/proof-db";
+import { 改已开票金额 } from "@/packs/finance/lib/settle-write";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人;

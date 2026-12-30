@@ -20,11 +20,11 @@ vi.mock("@/lib/business", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 存项目底价, 改提成比例, 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
-import { 读项目提成, 读按人提成比例, 节点变了的提成 } from "@/lib/project/commission-db";
+import { 存项目底价, 改提成比例, 改按人提成比例 } from "@/packs/finance/ui/projects/commission-actions";
+import { 读项目提成, 读按人提成比例, 节点变了的提成 } from "@/packs/finance/lib/commission-db";
 import { 改节点 } from "@/lib/project/db";
-import { 读按人提成数据 } from "@/lib/project/commission-formula-settings";
-import { 规整按人提成比例, 按人提成比例问题, 取提成比例, 默认提成比例, 算提成 } from "@/lib/project/commission";
+import { 读按人提成数据 } from "@/packs/finance/lib/commission-formula-settings";
+import { 规整按人提成比例, 按人提成比例问题, 取提成比例, 默认提成比例, 算提成 } from "@/packs/finance/lib/commission";
 import { 读组织 } from "@/lib/enterprise/org";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 带签约 } from "./sign-date-fixture";
@@ -361,9 +361,9 @@ describe("未填底价提示按能不能填分两句（11-29；E-560 挪到项�
   it("头部标记：能填的点一下去底价格，不能填的（如组员）只看；提成卡里不再重复一条", async () => {
     const { readFileSync } = await import("node:fs");
     const 头 = readFileSync("src/app/(app)/projects/[id]/ProjectDetail.tsx", "utf8");
-    expect(头).toContain("p.底价提示.能填 ? \"这个订单还没填底价，填上就固定提成，点一下去填\"");
+    expect(头).toContain("p.底价提示.能填 ? `这个订单还${缺价字}，填上就固定提成，点一下去填`");
     expect(头).toContain("由项目负责人填");
-    const 卡 = readFileSync("src/app/(app)/projects/[id]/ProjectCommission.tsx", "utf8");
+    const 卡 = readFileSync("src/packs/finance/ui/projects/id/ProjectCommission.tsx", "utf8");
     expect(卡).not.toContain("未填底价，请补上");
   });
 });

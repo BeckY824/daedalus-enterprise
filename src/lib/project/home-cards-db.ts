@@ -10,7 +10,6 @@
 import { 非别线项目条件 } from "@/lib/enterprise/pool-line-view";
 import { 签约日期开着 } from "@/lib/project/sign-date-on";
 import { prisma } from "@/lib/prisma";
-import { 有规矩 } from "@/lib/house-rules";
 import { 生效组织规则 } from "./org-rules-store";
 import { 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕 } from "./db";
 import { 字典of } from "./stage-dict";
@@ -53,7 +52,7 @@ export async function 暂未跟进负责人们(圈的人: readonly string[] | un
 
 /** 库里先筛（即将逾期紧筛）出来的项目里，回收日真在 即将逾期天数 以内的 id（项目页 f=due-soon 也用它）；圈 = 首页卡范围（undefined = 不另筛） */
 export async function 即将逾期的项目(规则: 组织规则, 今: Date = new Date(), 圈?: Prisma.ProjectWhereInput): Promise<string[]> {
-  const 粗 = 即将逾期紧筛(规则, 字典of(有规矩("首页和外壳")), 今);
+  const 粗 = 即将逾期紧筛(规则, 字典of(true), 今);
   if (!粗) return [];
   const [们, 成员] = await Promise.all([prisma.project.findMany({ where: { AND: [粗, ...(圈 ? [圈] : [])] }, select: 算超时要的 }).then((x) => 补回收起点留痕(x, prisma, 今)), 超时成员线(规则)]);
   return 们.filter((p) => 即将逾期(项目回收日(规则, p, 成员), 今)).map((p) => p.id);
@@ -83,7 +82,7 @@ export const 数首页卡 = (...a: Parameters<typeof 数首页卡内>): ReturnTy
 async function 数首页卡内(user: { id: string; role: string }, 今: Date = new Date(), 摆的: readonly 首页卡键[] = 首页摆的卡, 挡?: Prisma.ProjectWhereInput): Promise<首页卡数> {
   const [规则, 谁, 起算] = await Promise.all([生效组织规则(), 首页卡的人(user), 统计起算条件()]);
   const 圈: Prisma.ProjectWhereInput | undefined = 谁 ? { ownerId: { in: [...谁] } } : undefined;
-  const 字典 = 字典of(有规矩("首页和外壳"));
+  const 字典 = 字典of(true);
   // 别线公海项目不数，和点卡进去的名单同一条（list.ts，T-1153）
   const 别 = await 非别线项目条件(user.id);
   const 数 = async (键: 首页卡键): Promise<number> => {

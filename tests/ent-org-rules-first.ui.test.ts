@@ -19,9 +19,9 @@ const plugin: Plugin = { name: "org-rules-first", setup(b) {
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^\.\.?\/LeadAssignCard$/, "export default function C(){return <div data-testid='lead-assign-card'/>}");
-  stub(/^\.\.?\/FeishuConnectCard$|^@\/app\/\(app\)\/settings\/FeishuConnectCard$/, "export default function F(){return null}");
-  stub(/^\.\.?\/FeishuPushSwitch$|^@\/app\/\(app\)\/settings\/FeishuPushSwitch$/, "export default function P(){return null}export const useFeishuPush=()=>null;");
-  stub(/^\.\.?\/org-actions$/, 补全动作桩("src/app/(app)/settings/org-actions.ts", `const f=${空跑};export const 建部门=f,改部门=f,删部门=f,设规则=f,设字段权限=f,设改权限=f,设市场部门=f,设只看某人=f,设回收站副手=f,设成员=async()=>{if(window.__慢)await new Promise(r=>{window.__放=r});return{ok:true}},
+  stub(/^\.\.?\/FeishuConnectCard$/, "export default function F(){return null}");
+  stub(/^\.\.?\/FeishuPushSwitch$/, "export default function P(){return null}export const useFeishuPush=()=>null;");
+  stub(/^\.\.?\/org-actions$|^@\/app\/\(app\)\/settings\/org-actions$/, 补全动作桩("src/app/(app)/settings/org-actions.ts", `const f=${空跑};export const 建部门=f,改部门=f,删部门=f,设规则=f,设字段权限=f,设改权限=f,设市场部门=f,设只看某人=f,设回收站副手=f,设成员=async()=>{if(window.__慢)await new Promise(r=>{window.__放=r});return{ok:true}},
     设通讯录同步=f,立即同步通讯录=f,设职务对照=f,设通讯录凭据=f,设通讯录间隔=f,飞书表概况=async()=>({ok:false,error:'没接'}),
     通讯录概况=async()=>({ok:true,角色们:[],来源们:[{源:'feishu',名:'飞书',开:false,上次:null,角色对照:{},职务们:[],间隔分钟:60,凭据:{齐了:false,字段:[]}}]});`));
   stub(/^\.\.\/paste-switch-actions$/, `export const 设粘贴开关=${空跑};`);
@@ -51,7 +51,7 @@ beforeAll(async () => {
       const 们=成员.map(m=>({id:m.id,name:m.name,email:m.id,title:'',role:'SALES',active:true,customerCount:1,oppCount:0,业务角色:[m.bizRole],系统管理员:{on:false,有线:true},不管设置:false,followCount:3}));
       const 组织={部门:[],成员,能改:true,是老板:true,规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:true},字段权限:{},字段权限挡:null,改权限:{},线索分配:null,可标已开票:[],可标已开票停用:[],可标已开票候选:[]};
       createRoot(document.getElementById('root')).render(<App><div className="set-body" style={{maxWidth:1100}}>
-        <MembersTab users={们} me={{id:'a',name:'某某超长名字的业务员',email:'a',role:'SALES',title:'',avatar:null}} isAdmin 用邮箱登录={false} 企业版 下属可停用={[]} 部门={组织.部门} 组织={组织}/>
+        <MembersTab users={们} me={{id:'a',name:'某某超长名字的业务员',email:'a',role:'SALES',title:'',avatar:null}} isAdmin 企业版 下属可停用={[]} 部门={组织.部门} 组织={组织}/>
         <OrgTab value={组织}/>
       </div></App>);
     };`);
@@ -123,6 +123,7 @@ it("原型 st.switch：一项在存时只灰这一项（抽屉里这位的框）
     await page.getByTestId("member-drawer").waitFor();
     await page.getByRole("combobox", { name: "小王 的业务线" }).click();
     await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "外贸" }).click();
+    await page.locator(".ant-select-dropdown:visible").waitFor({ state: "detached" }).catch(() => {}); // 等下拉收完，慢机器上它会挡住「保存」
     await page.locator('[data-set-id="member.drawer.save"]').click();
     await expect.poll(() => page.getByRole("combobox", { name: "小王 的业务线" }).isDisabled()).toBe(true);
     // 在存的只灰这位抽屉里的框；组织规则开关、别的成员的打开入口这时都还能动

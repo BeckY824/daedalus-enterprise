@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Dropdown, Tooltip } from "antd";
 import { ArrowLeftOutlined, CloseOutlined, EllipsisOutlined, FormOutlined } from "@/components/icons";
@@ -10,7 +10,7 @@ import { 新起一屏, 首页屏 } from "@/lib/home-thread";
 import { 聚焦问话框 } from "./home-look";
 import { 重命名对话 } from "./threads";
 import { useDeleteChat } from "./use-delete-chat";
-import TodoChip from "./TodoChip";
+import TodoChip, { type 抽屉内容 } from "./TodoChip";
 import { 真回车 } from "@/lib/enter-key";
 
 /**
@@ -23,14 +23,14 @@ import { 真回车 } from "@/lib/enter-key";
  *
  * 切换视图（P-全局-01）时不给改名、删除：屏上这段是自己的，但列表那边是空的，改了删了人找不到对应。
  */
-export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 待办到期, 相关客户 }: {
+export default function ChatHead({ 标题, 对话id, 能改, 抽屉, 待办数, 待办到期, 相关客户 }: {
   标题: string;
   /** 落库后的对话 id；还没落库 = null */
   对话id: string | null;
   /** false = 切换视图中：不出改名、删除 */
   能改: boolean;
-  /** 顶部待办那几行（AwaitAssignTodo 等），原样递进来；它们各自没数据时画空，这里数真画出来几行 */
-  待办?: ReactNode;
+  /** 抽屉「今天」两组的内容和件数（HomeChat 备好） */
+  抽屉?: 抽屉内容;
   /** 本人没做完的待办 + 计划几条（首页数好的） */
   待办数?: number;
   待办到期?: { 逾期: number; 今天: number };
@@ -122,7 +122,7 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 
         </Tooltip>
       )}
       <span className="cli-head-sp" />
-      <TodoChip 待办数={待办数} 到期={待办到期} 相关客户={相关客户}>{待办}</TodoChip>
+      <TodoChip 待办数={待办数} 到期={待办到期} 相关客户={相关客户} 抽屉={抽屉} />
       {!中栏.露着 && (
         <Tooltip title="新建对话" placement="bottom">
           <button type="button" className="cli-head-ib" aria-label="新建对话" onClick={开新的}>

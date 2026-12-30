@@ -1,17 +1,17 @@
 /** 装配层：项目的动作（projects/actions.ts）要财务包做的事（解耦，T-1707）。没装时办事的回「没有开通财务」，判断回能力关着的值；顶层不许调用口；出错照原样往外抛，不许 catch */
 import { 装着 } from "./installed";
-import { 勾已开票 } from "@/lib/project/invoiced";
-import { 填结算, 确认结算, 撤销确认结算, 改已开票金额 } from "@/lib/project/settle-write";
-import { 清看到的 } from "@/lib/project/settle-view";
-import { 标提成已线下结清, 判待判定提成 } from "@/lib/project/commission-offline";
-import { 存项目底价 } from "@/app/(app)/projects/commission-actions";
-import { 删回款 } from "@/app/(app)/projects/payment-actions";
-import { 只提醒话 } from "@/lib/project/finance-required-db";
-import { 结清会清取消金额 } from "@/lib/project/finance-board/cancel-revert";
+import { 勾已开票 } from "@/packs/finance/lib/invoiced";
+import { 填结算, 确认结算, 撤销确认结算, 改已开票金额 } from "@/packs/finance/lib/settle-write";
+import { 清看到的 } from "@/packs/finance/lib/settle-view";
+import { 标提成已线下结清, 判待判定提成 } from "@/packs/finance/lib/commission-offline";
+import { 存项目底价 } from "@/packs/finance/ui/projects/commission-actions";
+import { 删回款 } from "@/packs/finance/ui/projects/payment-actions";
+import { 只提醒话 } from "@/packs/finance/lib/finance-required-db";
+import { 结清会清取消金额 } from "@/packs/finance/lib/board/cancel-revert";
 import type { 包名 } from "@/lib/pack-slots";
 
-export type { 结算填入 } from "@/lib/project/settle-write";
-export type { 判定选择 } from "@/lib/project/commission-offline";
+export type { 结算填入 } from "@/packs/finance/lib/settle-write";
+export type { 判定选择 } from "@/packs/finance/lib/commission-offline";
 
 export function 项目动作口of(装: (包: 包名) => boolean = 装着) {
   const 没开通 = () => ({ ok: false as const, error: "没有开通财务" });

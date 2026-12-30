@@ -3,11 +3,11 @@
  * project/nightly.ts（名单写死在 tests/block-boundary.test.ts）。
  * 登记表只许写死的 import 常量：Next 把 instrumentation 和页面打成不同的包，模块级变量不共用，启动时往数组里注册会对不上。
  */
-import { 每天清飞书暂存 } from "@/lib/enterprise/feishu-card-flow";
-import { 收拾卡住的推送 } from "@/lib/enterprise/feishu-push";
-import { 处理重推请求 } from "@/lib/enterprise/feishu-repush";
-import { 财务通知判 } from "@/lib/project/finance-board/notice-judge";
-import { 钟上财务提醒 } from "@/lib/project/finance-board/due-remind";
+import { 每天清飞书暂存 } from "@/packs/feishu/lib/feishu-card-flow";
+import { 收拾卡住的推送 } from "@/packs/feishu/lib/feishu-push";
+import { 处理重推请求 } from "@/packs/feishu/lib/feishu-repush";
+import { 财务通知判 } from "@/packs/finance/lib/board/notice-judge";
+import { 钟上财务提醒 } from "@/packs/finance/lib/board/due-remind";
 import { 装着 } from "./installed";
 import type { 包名, 夜间任务, 夜间位置, 通知判 } from "@/lib/pack-slots";
 

@@ -25,15 +25,9 @@ import { 外贸精简 } from "@/lib/business-config";
 /** 没设自定产品名（CRM_PRODUCT_NAME）时「欢迎使用 …」里的名字；企业版首页的欢迎语也用它 */
 export const 默认产品名 = "Daedalus CRM";
 
-export default 看别人时收(function StartCard({ 自己服务器 = false, 去导入 = false, 只看挡话, 企业版 = false, 产品名 = 默认产品名, 能新建 = true }: {
+export default 看别人时收(function StartCard({ 去导入 = false, 只看挡话, 企业版 = false, 产品名 = 默认产品名, 能新建 = true }: {
   /** 能不能新建客户 / 项目（服务端 能新建，1212A-71；不能的不摆「手动录一位」「新建项目」） */
   能新建?: boolean;
-  /**
-   * 跑在客户自己部署的服务器上（企业版私有部署、自部署的网页版，2026-10-25）：
-   * 第三句不能再说「数据只在你的电脑上」「账号用来记 AI 次数和团队版同步」——
-   * 那是桌面端的话，企业版没有我们的云端账号、AI 也不计次。page.tsx 按 !multiTenant() 传
-   */
-  自己服务器?: boolean;
   /**
    * 企业版（CRM_ENTERPRISE=1）的管理员（2026-10-25 总控定）：主按钮换成「导入」，去设置里的企业版导入。
    * 企业版是客户的正式库，演示数据接口直接拒绝（demo-data.ts），空库的第一步就是把真实数据导进来。
@@ -90,17 +84,10 @@ export default 看别人时收(function StartCard({ 自己服务器 = false, 去
           <b>AI 帮你盯跟进</b>
           <span>谁该联系了、上次聊到哪、下一句怎么说，问一句就知道。</span>
         </li>
-        {自己服务器 ? (
-          <li>
-            <b>数据在你们自己的服务器上</b>
-            <span>{b.customer}资料存在部署这套系统的服务器上，用 AI 时只把你让它看的那一段发给服务器上配好的模型。</span>
-          </li>
-        ) : (
-          <li>
-            <b>数据只在你的电脑上</b>
-            <span>账号用来记 AI 次数和团队版同步。{b.customer}资料存在这台电脑上，用 AI 时只发你让它看的那一段；开了团队同步才加密经过云端。</span>
-          </li>
-        )}
+        <li>
+          <b>数据在你们自己的服务器上</b>
+          <span>{b.customer}资料存在部署这套系统的服务器上，用 AI 时只把你让它看的那一段发给服务器上配好的模型。</span>
+        </li>
       </ul>
       <div className="start">
         <span className="start-badge">第 1 步</span>

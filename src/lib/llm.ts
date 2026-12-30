@@ -13,16 +13,14 @@ import { 已知AI用完, 记AI余额 } from "./ai-credit-cache";
  * 只在 Server Action / 服务端调用，key 不会下发到浏览器。
  */
 import { getBusiness } from "./business";
-import { 记托管版一次 } from "./tenant/ai-cost";
 import { 当前计量, 内容字符数, 记请求字符, 记模型用量, 截断超长输入, 标超时 } from "./enterprise/credit-meter-ctx";
 import { 有DSML, 解析DSML } from "./llm-dsml";
 import { 抹掉密钥 } from "./secret";
 import { AI报错人话, 旧网关上游状态 } from "./llm-error-text";
-import { 记调用, 记调用失败, 记输入字符, 记结束原因, 记流状态, 记流中断, 标已记 } from "./ai-call-log";
+import { 记调用, 记调用失败, 记输入字符, 记结束原因, 记流状态, 记流中断, 标已记, 读正文 } from "./ai-call-log";
 import type { AI功能 } from "./ai-features";
 import { getLlmConfig, type LlmConfig } from "./llm-config";
 import { 降输出上限, type 输出封顶 } from "./llm-token-cap";
-import { 本地模式 } from "./desktop/cloud";
 import { 视图外部拦 } from "./enterprise/view-as";
 import { 换断供话, 记上游错, 记AI恢复 } from "./enterprise/ai-balance";
 import { 备用给多久, 备用模型名, 到截止, 换备用的原因 } from "./llm-fallback";
@@ -386,7 +384,7 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
     const 网关的 = /\/api\/gateway\/v1\/?$/.test(cfg.baseUrl) || /"type"\s*:\s*"gateway_error"/.test(errText);
     const 简 = `接口返回 ${res.status}（${errText.match(/"type"\s*:\s*"([\w.-]{1,40})"/)?.[1] ?? "没给类型"}）`; if (!网关的) console.warn(`[llm] ${简}`);
     记调用失败({ status: res.status }, 模型, opts.feature, 起);
-    const 错 = Object.assign(new Error(网关的 ? AI报错人话(res.status, errText) : opts.不换备用 ? `接口返回 ${res.status}：${errText}` : 简), { status: res.status });
+    const 错 = Object.assign(new Error(网关的 ? AI报错人话(res.status, errText) : opts.不换备用 ? `接口返回 ${res.status}：${errText}` : res.status === 429 || res.status >= 500 ? AI报错人话(res.status, "") : 简), { status: res.status });
     throw opts.不换备用 ? 错 : 记上游错(错, res.status, errText); // 余额不足等整次没成再认（chatRaw）；测试连接照给原文、不发通知（T-0925）
   }
   if (!opts.不换备用) await 记AI恢复(cfg, 起);
@@ -408,7 +406,7 @@ async function chatOnce(cfg: LlmConfig, system: string, prompt: string, opts: Ch
  * 读回模型接口的 JSON。读不出来的（酒店 / 公司网的登录页、反代回的 HTML）说人话，不摆英文的 SyntaxError（第二轮 AI）
  */
 async function 读回JSON<T>(res: Response): Promise<T> {
-  const text = await res.text();
+  const text = await 读正文(res);
   try {
     const j = JSON.parse(text) as T;
     记结束原因(res, j);
@@ -435,7 +433,6 @@ async function chatMessagesOnce(cfg: LlmConfig, messages: ToolMessage[], opts: C
   }
 
   // 成本账。fire-and-forget，不 await、不判断成败——记不上不该影响这次回答
-  await 记托管版一次(data, model, opts.feature);
   记模型用量(res, (data as { usage?: unknown }).usage, (data.choices?.[0]?.message?.content ?? "").length, model);
   记调用(res, (data as { usage?: unknown }).usage, (data.choices?.[0]?.message?.content ?? "").length, model, opts.feature);
 
@@ -527,7 +524,6 @@ export async function chatTools(
     choices?: { message?: { content?: string | null; tool_calls?: 工具调用[] }; finish_reason?: string }[];
   }>(res);
   const 模型 = 实际模型(res, opts.model ?? cfg.model);
-  await 记托管版一次(data, 模型, opts.feature);
   const m = data.choices?.[0]?.message;
   记模型用量(res, (data as { usage?: unknown }).usage, (m?.content ?? "").length + (当前计量() && m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 模型);
   记调用(res, (data as { usage?: unknown }).usage, (m?.content ?? "").length + (m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 模型, opts.feature);
@@ -690,7 +686,5 @@ export async function chatJSON(prompt: string, opts: ChatOpts = {}): Promise<unk
 
 /** 没有可用的 AI 配置时那句话。桌面端没有「管理员」也没有「设置管理」：那里是没登录、或登录信息坏了（第二轮 AI） */
 function AI未启用说法(): string {
-  return 本地模式()
-    ? "AI 要先登录云端账号：在设置里退出登录，再登录一次"
-    : "AI 功能未启用：请管理员到「设置 → AI 接入」填写接口地址与 API Key";
+  return "AI 功能未启用：请管理员到「设置 → AI 接入」填写接口地址与 API Key";
 }

@@ -16,20 +16,16 @@ const ROOT = path.resolve(__dirname, "..");
 /** 不用进容器的，各写一句为什么。新加一个变量想放这儿，先想清楚托管版上它不配会怎样 */
 const 不用进容器: Record<string, string> = {
   // 企业版授权文件位置（lib/license.ts）：企业版是独立 node + systemd 部署不走 compose；不配就读 CRM_DATA_DIR/license.json
-  // 组织内教练预览开关（6.3，lib/enterprise/coach-preview.ts）：企业版 systemd 部署用，只在 3704 预览实例的环境里设；不配 = 关
+  // 组织内教练预览开关（6.3，packs/coach/lib/coach-preview.ts）：企业版 systemd 部署用，只在 3704 预览实例的环境里设；不配 = 关
   CRM_COACH_PREVIEW: "企业版 systemd 部署用，预览实例才设；不配 = 关",
   ENT_LICENSE_PATH: "企业版 systemd 部署用，不走 compose；不配走默认位置",
   // 导入每趟写多久（2026-10-21 上万条导入）：只给测试调短用，不配就是 2 秒
   IMPORT_SEGMENT_MS: "测试调短每趟时长用，不配走默认 2 秒",
   // 发票 PDF 解析线程的路径（lib/file-ocr/pdf.ts）：只给用例 / 排查指到别处
   INVOICE_PDF_WORKER: "用例 / 排查用，不配走默认 ocr-server/pdf-worker.mjs",
-  // 桌面端壳（desktop/main.js）起本地服务时传的，托管版没有这回事
-  DESKTOP_LOCAL: "桌面端壳传",
+  // 桌面端壳传的
   CRM_DATA_DIR: "桌面端壳传",
-  CRM_CLOUD_URL: "桌面端壳传（本机联调指到别处）",
-  CRM_SERVER_FILE: "桌面端壳传（数据根里专属服务器的设置文件）",
   CRM_APP_VERSION: "桌面端壳传",
-  CRM_MACHINE_HASH: "桌面端壳传",
   // 背调走模拟数据（e2e、演示）。托管版不配 = 托管版本来就背调不了（lib/research/channel.ts 只认桌面端）
   CRM_RESEARCH_CHANNEL: "e2e / 演示用，托管版不配",
   RESEARCH_CACHE_DIR: "制裁名单缓存目录，默认 /data/research-cache（跟着数据卷走）；只给本机实验脚本换地方",
@@ -61,7 +57,7 @@ const 不用进容器: Record<string, string> = {
   ENT_FEISHU_BOT_VERIFICATION_TOKEN: "企业版收微信聊天的飞书机器人（乙应用）的Verification Token：企业版 c2 用 run.sh 起进程、不走 compose，由部署手册写在服务器的环境文件里（feishu-bot.ts）；部署包不映射，凭据不进 compose",
   ENT_FEISHU_APP_ENCRYPT_KEY: "企业版通知应用（甲）提醒卡按钮回调的Encrypt Key（T-0468，feishu-notice-card.ts）：企业版 c2 用 run.sh 起进程、不走 compose，写在服务器的环境文件里；不配 = 照旧发文字提醒、回调 503",
   ENT_FEISHU_APP_VERIFICATION_TOKEN: "企业版通知应用（甲）提醒卡按钮回调的Verification Token（T-0468，feishu-notice-card.ts）：企业版 c2 用 run.sh 起进程、不走 compose，写在服务器的环境文件里；不配 = 照旧发文字提醒、回调 503",
-  ENT_FEISHU_RATE: "飞书推送每个进程每秒上限，默认 4（lib/enterprise/feishu-queue.ts）；企业版 c2 用 run.sh 起进程、不走 compose，平时不用设，只在要临时调限速时手动 export",
+  ENT_FEISHU_RATE: "飞书推送每个进程每秒上限，默认 4（packs/feishu/lib/feishu-queue.ts）；企业版 c2 用 run.sh 起进程、不走 compose，平时不用设，只在要临时调限速时手动 export",
   CRM_ENT_VIEW_AS: "切换视图（以某人的视角查看）的关闭开关：企业版默认有这个功能，只有设成 0 才关；平时不用设，企业版部署包故意不映射（lib/enterprise/view-as.ts）",
   NEXT_RUNTIME: "Next 自己设的（nodejs / edge），不是我们配的",
   CRM_JOBS: "多进程部署时哪个进程跑后台任务（1 跑 / 0 不跑，不设 = 跑）：企业版多进程由部署脚本的 run.sh 按进程号设，不经 compose；单容器不设就是原来的单进程行为（lib/jobs.ts）",
@@ -84,14 +80,7 @@ const 不用进容器: Record<string, string> = {
   CRM_TELEMETRY_SLOW_MS: "企业版运行记录里「慢请求」的门槛，默认 500 毫秒；只在排查时调（lib/telemetry/server.ts）",
   CRM_CROSS_REQ_CACHE: "组织 / 市场成员跨请求缓存的关闭开关（=0 关）：私有部署出怪事时按需写在服务器的 .env 里；根目录各 compose 不开企业版、读了也不起作用",
   CRM_HOME_CACHE: "企业版首页缓存的关闭开关，只在企业版生效：企业版私有部署按需写在服务器的 .env 里，根目录各 compose 不开企业版、读了也不起作用",
-  CRM_SCOPED_SYNC: "范围同步灰度开关，默认关；须老板迁移流程验收、服务器备份及回退方案就绪后由运维显式加入 compose",
-  CRM_SCOPED_SYNC_LEGACY_TEAMS: "范围同步开着时仍走旧协议的团队（回滚逃生口），默认空；需要时由运维和 CRM_SCOPED_SYNC 一起加入 compose",
-  SYNC_DIR: "默认在 WORKSPACE_DIR 下的 sync/，跟着数据卷走",
-  ATTACH_DIR: "团队版图片密文默认在 WORKSPACE_DIR 旁边的 attach/（线上 /data/attach），跟着数据卷走",
-  WORKSPACE_TEMPLATE: "默认 WORKSPACE_DIR/_template.db，entrypoint 每次启动重建",
   SMTP_PRODUCT_NAME: "邮件里的产品名，默认 Daedalus CRM",
-  LLM_PRICE_IN: "运营台估成本用的单价，有默认",
-  LLM_PRICE_OUT: "运营台估成本用的单价，有默认",
   LEAD_TO: "预约表单收件箱，缺了退到 LEGAL_CONTACT（已映射）",
   OCR_WORKERS: "服务器认名片同时认几张，默认 1（docker --cpus=2 实测定的，同机还有别的服务）；要调由运维加进 compose",
   OCR_QUEUE_MAX: "服务器认名片最多排几张，默认 30，超了手机改本机认",
@@ -148,7 +137,7 @@ describe("环境变量进得了容器", () => {
 
   it("扫得到东西（防止正则或目录改了以后整条测试变空）", () => {
     expect(读的.size).toBeGreaterThan(30);
-    expect(有的.has("GATEWAY_API_KEY") && 有的.has("SHARED_WORKSPACE") && 有的.has("MULTI_TENANT")).toBe(true);
+    expect(有的.has("GATEWAY_API_KEY") && 有的.has("DATABASE_URL")).toBe(true);
   });
 
   it("代码读的每一个都映射进了容器，或者写清了为什么不用", () => {

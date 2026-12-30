@@ -4,7 +4,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 企业版范围, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 项目一段 } from "@/app/(app)/overview/project-stats";
+import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 本月起止 } from "@/lib/project/home-cards";
 import { 读项目列表 } from "@/lib/project/list";

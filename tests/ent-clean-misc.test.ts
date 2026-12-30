@@ -68,7 +68,7 @@ describe("B1 渠道页（2026-10-29 渠道改版后）", () => {
     const s = await 读("src/app/(app)/channels/page.tsx");
     expect(s).not.toContain("buildReferralRadar");
     expect(s).not.toContain("radar");
-    expect(s).toContain('import { 读渠道分期统计, 取渠道底, 读客户数们, 读回收站用量 } from "@/lib/enterprise/channel-stats-db";');
+    expect(s).toContain('import { 读渠道分期统计, 取渠道底, 读客户数们, 读回收站用量 } from "@/packs/channels/lib/channel-stats-db";');
     // 11-18 提速：项目、投入、名单落点只读一趟（取渠道底），列表统计和看板共用
     expect(s).toContain("const 底 = 取渠道底(渠道ids, me);");
     expect(s).toContain("读渠道分期统计(统计渠道们, new Date(), 区间, me, 底)");
@@ -76,11 +76,11 @@ describe("B1 渠道页（2026-10-29 渠道改版后）", () => {
   });
 
   it("列表：推荐链三列、雷达、副标题都没了；空态只讲渠道清单和投入", async () => {
-    const s = await 读("src/app/(app)/channels/ChannelsView.tsx");
+    const s = await 读("src/packs/channels/ui/ChannelsView.tsx");
     for (const k of ['key: "directCount"', 'key: "chainCount"', 'key: "chainAmount"', "ReferralRadar", "radar", "外部推荐来源与转介绍"]) expect(s).not.toContain(k);
     expect(s).toContain("在渠道详情里录投入，这里就算得出投入产出比。不再用的渠道停用即可。");
     expect(s).toContain("之后由该渠道新增的${b.customer}归此人；已有的归属不变");
-    expect(existsSync("src/app/(app)/channels/ReferralRadar.tsx")).toBe(false);
+    expect(existsSync("src/packs/channels/ui/ReferralRadar.tsx")).toBe(false);
   });
 });
 

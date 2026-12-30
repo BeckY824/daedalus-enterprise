@@ -17,8 +17,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>()), 粘贴直写后续: async () => ({}) }));
 
-import { 处理入站消息, 读草稿, 飞书写前确认键 } from "@/lib/enterprise/feishu-direct";
-import { 读卡片态 } from "@/lib/enterprise/feishu-card-flow";
+import { 处理入站消息, 读草稿, 飞书写前确认键 } from "@/packs/feishu/lib/feishu-direct";
+import { 读卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import type { Proposal } from "@/lib/agent/proposals";

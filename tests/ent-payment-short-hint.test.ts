@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { 还应收, 回款少于应收 } from "@/lib/project/payment-hint";
+import { 还应收, 回款少于应收 } from "@/packs/finance/lib/payment-hint";
 
 describe("录回款少于应收提示（A5-4）", () => {
   it("应收 = 合同金额减同币种已回；没合同金额 / 已收齐不提示", () => {

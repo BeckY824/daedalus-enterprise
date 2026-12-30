@@ -14,7 +14,7 @@ vi.mock("@/lib/capability-store", async (原) => ({
   ...(await 原<object>()),
   读能力开关: (k: string) => 开关.get(k),
 }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({
   ...(await 原<object>()),
   飞书入站能力开着: () => true,
   飞书直写开着: () => 开关.get("feishu-inbound") === true,
@@ -26,8 +26,8 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 let 取文字抛 = false;
-vi.mock("@/lib/enterprise/feishu-extract", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/feishu-extract")>();
+vi.mock("@/packs/feishu/lib/feishu-extract", async (原) => {
+  const m = await 原<typeof import("@/packs/feishu/lib/feishu-extract")>();
   return {
     ...m,
     事件取文字: (...a: Parameters<typeof m.事件取文字>) => {
@@ -40,8 +40,8 @@ vi.mock("@/lib/agent/paste-autofill", () => ({
   粘贴直写后续: async () => ({}),
 }));
 
-import { 处理入站消息 } from "@/lib/enterprise/feishu-direct";
-import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
+import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
+import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
 import {
   回执已写入,
   回执待挑话,
@@ -49,13 +49,13 @@ import {
   回执未绑成员话,
   回执标题,
   回执没取到文字话,
-} from "@/lib/enterprise/feishu-receipt-text";
+} from "@/packs/feishu/lib/feishu-receipt-text";
 import {
   不支持文件话,
   过大话,
   编码不支持话,
   type 飞书接口,
-} from "@/lib/enterprise/feishu-extract";
+} from "@/packs/feishu/lib/feishu-extract";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";

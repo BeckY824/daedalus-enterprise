@@ -11,14 +11,13 @@ vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: false }) };
 });
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读本地索引 } from "@/lib/enterprise-import/report";
-import { 按编号认 } from "@/lib/enterprise/feishu-write-mark";
+import { 按编号认 } from "@/packs/feishu/lib/feishu-write-mark";
 import { convertLead } from "@/app/(app)/leads/actions";
 
 const 整号名 = "139 0000 0202";

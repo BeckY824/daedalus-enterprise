@@ -41,6 +41,6 @@ export async function consumeAiQuotaPersist(key: string, now = Date.now()): Prom
   }
 }
 
-export async function consumeUserAiQuotaPersist(user: { id: string; accountId?: string; workspaceId?: string }, now = Date.now()): Promise<number | null> {
+export async function consumeUserAiQuotaPersist(user: { id: string }, now = Date.now()): Promise<number | null> {
   return consumeAiQuotaPersist(userAiQuotaKey(user), now);
 }

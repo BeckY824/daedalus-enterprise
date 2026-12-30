@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { 固定行说明 } from "@/lib/project/commission";
+import { 固定行说明 } from "@/packs/finance/lib/commission";
 import { 谁能配比例, 待配比例话, 只有谁能改话 } from "@/lib/project/commission-rate-words";
 
 const 底价实际 = { 成交金额: 200000, 项目底价: 100000, 项目溢价: 100000, 底价提成: 2000, 溢价提成: 30000, 合计: 32000, 比例: { 底价比例: 2, 溢价比例: 30 }, 固定于: "x" };
@@ -17,15 +17,15 @@ describe("T-0675 一、谁能配比例一处定", () => {
     expect(只有谁能改话).toBe(`只有${谁能配比例}能改`);
   });
   it("提成卡、按人设置页、开关说明都引用这一处，不再各写一句", () => {
-    const 卡 = readFileSync("src/app/(app)/projects/[id]/ProjectCommission.tsx", "utf8");
-    const 设置 = readFileSync("src/app/(app)/settings/seg/PerUserRates.tsx", "utf8");
+    const 卡 = readFileSync("src/packs/finance/ui/projects/id/ProjectCommission.tsx", "utf8");
+    const 设置 = readFileSync("src/packs/finance/ui/settings/seg/PerUserRates.tsx", "utf8");
     const 开关 = readFileSync("src/lib/enterprise/switch-table.ts", "utf8");
     expect(卡).toContain("待配比例话");
     expect(卡).not.toContain("由总管理在「设置");
     expect(设置).toContain("只有谁能改话");
     expect(设置).not.toContain("只有总管理能改");
-    const 比例页 = readFileSync("src/app/(app)/settings/seg/Rates.tsx", "utf8");
-    const 库 = readFileSync("src/lib/project/commission-db.ts", "utf8");
+    const 比例页 = readFileSync("src/packs/finance/ui/settings/seg/Rates.tsx", "utf8");
+    const 库 = readFileSync("src/packs/finance/lib/commission-db.ts", "utf8");
     expect(比例页).toContain("只有总管理能改话");
     expect(比例页).not.toContain(">只有总管理能改<");
     expect(库).not.toContain('"只有总管理能改提成比例"');

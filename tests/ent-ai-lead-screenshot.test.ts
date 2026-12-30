@@ -20,8 +20,6 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => mocks.user, requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/card-scan/ocr", () => ({
   切成块: async (f: Blob) => ({ 块们: [f], 截了: false }),
   认图里的字: async () => [{ text: "咨询大空间开店", score: 0.9, side: 0, cx: 10, cy: 10, w: 80, h: 20 }],

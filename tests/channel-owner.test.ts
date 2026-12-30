@@ -18,7 +18,7 @@ vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "tester-id", name: "测试员", email: "t", role: "ADMIN", title: "" }),
 }));
 
-import { saveChannel } from "@/app/(app)/channels/actions";
+import { saveChannel } from "@/packs/channels/ui/actions";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 

@@ -9,7 +9,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { 北京时刻 } from "./helpers/beijing-date";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 const 登录 = vi.hoisted(() => ({ 人: null as null | { id: string; name: string; role: string } }));
 /** 执行那一刻才进交接：从第 从第几次 次查「交接中的客户」起，把 客户id 算进交接中（0 = 照原样查） */

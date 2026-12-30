@@ -3,7 +3,7 @@ import { recordAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 合着存设置 } from "@/lib/settings-merge-save";
-import { 角色名 } from "@/lib/sync/dept-policy";
+import { 角色名 } from "@/lib/role-policy";
 import { 字段, 字段名们, 字段级别of, 字段权限key, 规整字段配置, type 字段配置, type 字段名 } from "./field-perm-table";
 import { 改权限key, 规整改权限, 设置项, 设置项们, 谁能改, 谁能改的话, type 改权限配置, type 设置项名 } from "./edit-perm-table";
 import { 规整市场部门 } from "./market";

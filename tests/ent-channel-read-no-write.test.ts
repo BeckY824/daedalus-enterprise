@@ -39,11 +39,11 @@ describe("读页面不写库：主渠道只在建渠道时挂", () => {
   });
 
   it("建主渠道的函数只在写路径里调：channel-main.ts 自己、渠道 server action", () => {
-    const 许 = new Set(["src/lib/enterprise/channel-main.ts", "src/app/(app)/channels/actions.ts"]);
+    const 许 = new Set(["src/lib/enterprise/channel-main.ts", "src/packs/channels/ui/actions.ts"]);
     const 调了的 = 源们.filter((x) => 建主函数.test(x.s)).map((x) => x.f);
     expect(调了的.filter((f) => !许.has(f))).toEqual([]);
     // 渠道 server action 是 "use server" 写入口，不是页面
-    expect(读("src/app/(app)/channels/actions.ts").trimStart().startsWith('"use server"')).toBe(true);
+    expect(读("src/packs/channels/ui/actions.ts").trimStart().startsWith('"use server"')).toBe(true);
   });
 
   it("页面（page / layout）里不调建主渠道、不写渠道和主渠道表", () => {
@@ -53,7 +53,7 @@ describe("读页面不写库：主渠道只在建渠道时挂", () => {
   });
 
   it("读清单的模块（来源下拉、筛选选项、渠道统计、看板）里不调建主渠道、不写渠道和主渠道表", () => {
-    for (const f of ["src/lib/options.ts", "src/lib/enterprise/channel-options.ts", "src/lib/enterprise/channel-stats-db.ts", "src/lib/enterprise/channel-dash-db.ts"]) {
+    for (const f of ["src/lib/options.ts", "src/lib/enterprise/channel-options.ts", "src/packs/channels/lib/channel-stats-db.ts", "src/packs/channels/lib/channel-dash-db.ts"]) {
       const s = 读(f);
       expect(建主函数.test(s), f).toBe(false);
       expect(写渠道表.test(s), f).toBe(false);

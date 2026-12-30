@@ -23,18 +23,18 @@ vi.mock("@/lib/prisma", async () => {
 });
 const 视图 = vi.hoisted(() => ({ 中: false }));
 vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => 视图.中 }));
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 import { 现在, 上月钟, 下月钟, 下月初 } from "./helpers/score-clock";
 import { defaultClient as raw } from "@/lib/prisma";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读能力矩阵, 设公司权重 as 设公司原, 设个人权重 as 设个人原, 设参与方 as 设参与方原, 读参与基准, 能力矩阵入口of, 设打分开关, 读权重存档, 读打分设置 } from "@/lib/enterprise/skill-score-db";
+import { 读能力矩阵, 设公司权重 as 设公司原, 设个人权重 as 设个人原, 设参与方 as 设参与方原, 读参与基准, 能力矩阵入口of, 设打分开关, 读权重存档, 读打分设置 } from "@/packs/coach/lib/skill-score-db";
 import { 读操作日志 } from "@/lib/enterprise/log-read";
-import { 提交分数 } from "@/lib/enterprise/skill-score-entry";
-import { 能给他打 } from "@/lib/enterprise/skill-score-who";
-import { 生效存档, 解读权重存档 } from "@/lib/enterprise/skill-score-rules";
-import { 开关键, 校验分数, 合成综合, 挪月, 月份标签, 分数范围 } from "@/lib/enterprise/skill-score-rules";
+import { 提交分数 } from "@/packs/coach/lib/skill-score-entry";
+import { 能给他打 } from "@/packs/coach/lib/skill-score-who";
+import { 生效存档, 解读权重存档 } from "@/packs/coach/lib/skill-score-rules";
+import { 开关键, 校验分数, 合成综合, 挪月, 月份标签, 分数范围 } from "@/packs/coach/lib/skill-score-rules";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 
@@ -424,7 +424,7 @@ describe("6 审后修（占比留痕 / 开过键 / 版本号 / 我打过的人 /
     expect((await 看("老板", "甲"))!.无人能打).toBe(true);
   });
   it("自评弹窗文案：上级打分后就不能再改", () => {
-    const 源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/skill-score/ScoreEditor.tsx"), "utf8");
+    const 源 = fs.readFileSync(path.resolve(__dirname, "../src/packs/coach/ui/skill-score/ScoreEditor.tsx"), "utf8");
     expect(源).toContain("上级打分后就不能再改");
   });
 });

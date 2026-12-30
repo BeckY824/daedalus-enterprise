@@ -110,8 +110,8 @@ const 读 = new Set([
   "src/app/(app)/projects/[id]/ProjectDetail.tsx",
   "src/app/(app)/projects/[id]/load.ts",
   "src/lib/agent/query.ts",
-  "src/lib/enterprise/channel-dash-db.ts",
-  "src/lib/enterprise/channel-dash.ts",
+  "src/packs/channels/lib/channel-dash-db.ts",
+  "src/packs/channels/lib/channel-dash.ts",
   "src/lib/enterprise/coach-scope-closed.ts", // 教练范围：只读结束后第一条转让 / pool-release 留痕的原负责人，不写
   "src/lib/enterprise/cust-status-undo.ts",
   "src/lib/enterprise/delete-request.ts", // 删除申请失效判定：只读最近一条 pool-release 的操作人（系统收回的保留），不写（T-1025）
@@ -145,11 +145,11 @@ const 读 = new Set([
   "src/lib/project/import-history-db.ts", // 只读最近一条 pool-release 标「导入未沟通放回」，不写
   "src/lib/project/node-log-text.ts",
   "src/lib/project/pool-owner.ts",
-  "src/lib/project/review-card.ts", // 只读节点日志里的 pool-release 翻成「放回公海」文字，不写
+  "src/packs/board/lib/review-card.ts", // 只读节点日志里的 pool-release 翻成「放回公海」文字，不写
   "src/lib/project/recycle-count.ts",
   "src/lib/enterprise/why-qa-core.ts", // 「为什么？」纯函数：只把留痕种类枚举转成句子，不写
   "src/app/(app)/customers/[id]/history-why-actions.ts", // 「为什么？」只读留痕，不写
-  "src/lib/project/review-card.ts", // 复盘卡：只读最近一条 pool-release 判原负责人回避，不写
+  "src/packs/board/lib/review-card.ts", // 复盘卡：只读最近一条 pool-release 判原负责人回避，不写
 ]);
 
 const 源 = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf8");

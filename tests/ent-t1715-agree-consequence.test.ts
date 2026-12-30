@@ -17,8 +17,8 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 看不全提示 } from "@/lib/project/finance-board/change-guard";
-import { 读待办详情Action } from "@/app/(app)/invoicing/board/todo-detail-actions";
+import { 看不全提示 } from "@/packs/finance/lib/board/change-guard";
+import { 读待办详情Action } from "@/packs/finance/ui/invoicing/board/todo-detail-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 项目id: string;

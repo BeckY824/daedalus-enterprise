@@ -135,9 +135,10 @@ describe("设置页 6 组一组一页", () => {
   it("B4 守门：一组一页卸载会丢草稿，这些卡都登记未保存；跳转不绕过 去；有未保存挂 beforeunload；离开提示三个按钮", () => {
     const 根 = path.join(__dirname, "../src/app/(app)/settings");
     const 卡们 = ["Timeout", "StageRule", "Advance", "HoldCap", "Rates", "PerUserRates", "BlockerDefaults", "BlockerRoles", "AssignTable", "BlockerReasons", "DeptSeg"];
+    const 根们 = [根, ...fs.readdirSync(path.join(__dirname, "../src/packs")).map((n) => path.join(__dirname, "../src/packs", n, "ui/settings"))].filter((d) => fs.existsSync(d)); // 功能包的设置卡在各自的包里
     const keys: string[] = [];
     for (const n of 卡们) {
-      const src = fs.readFileSync(path.join(根, "seg", `${n}.tsx`), "utf8");
+      const src = fs.readFileSync(根们.map((d) => path.join(d, "seg", `${n}.tsx`)).find((p) => fs.existsSync(p))!, "utf8");
       const m = [...src.matchAll(/useDirtyMark\(\s*[`"]([^`"]+)[`"]/g)];
       expect(m.length, n).toBeGreaterThan(0);
       keys.push(...m.map((x) => x[1]));
@@ -145,7 +146,7 @@ describe("设置页 6 组一组一页", () => {
     const 全 = walkKeys();
     function walkKeys() {
       const out: string[] = [];
-      for (const f of 走(根, [])) for (const x of fs.readFileSync(f, "utf8").matchAll(/useDirtyMark\(\s*[`"]([^`"]+)[`"]/g)) out.push(x[1]);
+      for (const f of 根们.flatMap((d) => 走(d, []))) for (const x of fs.readFileSync(f, "utf8").matchAll(/useDirtyMark\(\s*[`"]([^`"]+)[`"]/g)) out.push(x[1]);
       return out;
     }
     expect(new Set(全).size, "useDirtyMark 的 key 不能重名").toBe(全.length);

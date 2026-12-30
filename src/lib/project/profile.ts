@@ -2,7 +2,6 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
-import { 有规矩 } from "@/lib/house-rules";
 import { 可选项, 选的原因 } from "@/lib/enterprise/dict";
 import { 项目画像项, 去不填, type 项目画像键 } from "@/lib/enterprise/dict-kinds";
 import { 能管项目, 按必填推进详, 带推进 } from "./db";
@@ -51,7 +50,6 @@ export async function 改项目画像(me: 谁, projectId: string, patch: 画像�
   const 留 = 店 && !店.用过 ? 店 : undefined;
   if (店) 店.用过 = true;
   const org = await 权限组织();
-  if (!有规矩("麦麦")) return { ok: false, error: "此版本没有项目画像" };
   if (!patch || typeof patch !== "object") return { ok: false, error: "要改什么？" };
   const id = String(projectId ?? "");
   // 事务外先按可见范围读一遍：看不到的项目和不存在一样
@@ -93,7 +91,7 @@ export async function 改项目画像(me: 谁, projectId: string, patch: 画像�
   return 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id }, select: { id: true, ownerId: true, pooledAt: true, customerId: true } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
-    if (!能管项目(me, p, org)) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 有规矩("麦麦") ? 只看换话(org, me.id, "只有项目负责人能改") : "只有项目负责人、老板或主管能改" };
+    if (!能管项目(me, p, org)) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 只看换话(org, me.id, "只有项目负责人能改") };
     if (留?.期望) {
       // 撤回：写前在事务里再核一遍「现值仍是写进去的值」，不一样就不写（外面的核对到这里之间可能被人改了）
       const 现 = 读现值((await tx.project.findUnique({ where: { id }, select: 画像列 })) as unknown as Record<string, unknown>);

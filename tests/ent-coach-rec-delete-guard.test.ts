@@ -36,7 +36,7 @@ const 登记: Record<string, number> = {
   "lib/enterprise/recording/rec-shrink.ts 直删": 1,
   "lib/enterprise/recording/rec-shrink.ts 本地删": 7,
   "lib/enterprise/recording/rec-store.ts 直删": 9,
-  "lib/enterprise/coach-topic-db.ts 删法": 1,
+  "packs/coach/lib/coach-topic-db.ts 删法": 1,
   "lib/enterprise/follow-rec-saved.ts 删法": 1,
 };
 

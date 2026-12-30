@@ -18,7 +18,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => mocks.企业版 }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
@@ -285,16 +284,13 @@ describe("要库", () => {
       expect(r.待写.map((w) => w.外部ID)).toEqual(["R3"]);
       for (const id of ["R1", "R2"]) expect(r.问题.find((q) => q.外部ID === id && q.级别 === "跳过")?.说明).toMatch(/回收站里的客户，这一条不导.*捞回/);
     });
-    it("对照：在用的撞了照旧按在用的报；回收站里没有的不拦；不是企业版不查", async () => {
+    it("对照：在用的撞了照旧按在用的报；回收站里没有的不拦", async () => {
       const 在用的 = await prisma.customer.create({ data: { name: "在用的", phone: "", salesOwnerId: 销售 } });
       await prisma.contact.create({ data: { name: "在用的联系人", phone: "13755550011", customerId: 在用的.id } });
       const 索引: 本地索引 = { ...(await 读本地索引("excel")) };
       const r = 清洗([条({ 外部: "S1", 名称: "别的名字", 电话: "13755550011" })], 映射样({ 电话: "phone" }), 索引);
       expect(r.问题.find((q) => q.外部ID === "S1")?.说明).toMatch(/和我们这边已有的客户撞了/);
       expect(撞回收站({ 回收站号: new Set(["13755550099"]) }, ["13755550011", "1111", null])).toBeNull();
-      mocks.企业版 = false;
-      await prisma.customer.create({ data: { name: "删了的", phone: "13755550012", salesOwnerId: 销售, deletedAt: new Date() } });
-      expect((await 读回收站号键()).size).toBe(0);
     });
   });
 

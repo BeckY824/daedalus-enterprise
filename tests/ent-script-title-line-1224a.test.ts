@@ -12,9 +12,9 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 注入授权读取 } from "@/lib/capability";
 import { 清能力缓存, 注入能力载入器, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
-import { 存话术库名单, 存新话术, 存话术修改 } from "@/app/(app)/script-library/actions";
+import { 存话术库名单, 存新话术, 存话术修改 } from "@/packs/coach/ui/script-library/actions";
 import ScriptLibraryPage from "@/app/(app)/script-library/page";
-import ScriptLibraryView from "@/app/(app)/script-library/ScriptLibraryView";
+import ScriptLibraryView from "@/packs/coach/ui/script-library/ScriptLibraryView";
 
 const 人们: Record<string, { id: string; name: string }> = {};
 const 还原们: (() => void)[] = [];

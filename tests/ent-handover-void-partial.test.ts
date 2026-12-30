@@ -15,6 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 等确认的申请移交, 作废申请移交 } from "@/lib/enterprise/handover-void";
 import { 补内贸线 } from "./helpers/seed-line";
 
@@ -68,7 +69,17 @@ async function 发起(n: number) {
   const cs = [];
   for (let i = 0; i < n; i++) cs.push(await 客户(销售.id));
   await assignSalesOwner(cs.map((c) => c.id), 接手.id, null, undefined, { 说明: "测试原因" });
+  await 过审();
   return cs.map((c) => c.id);
+}
+
+/** T-1752：本人发起的先是待审核，由直属上级过审后才是待确认 */
+async function 过审() {
+  const h = await 一笔();
+  expect(h.status).toBe("待审核");
+  当(组长);
+  expect(await 审核通过交接(h.id, h.toUserId)).toMatchObject({ ok: true });
+  当(销售);
 }
 
 describe("部分作废、全部作废的通知", () => {

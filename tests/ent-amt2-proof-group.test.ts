@@ -11,7 +11,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -24,8 +23,8 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 记回款, 删回款 } from "@/lib/project/payment-db";
-import { 确认回款, 撤销回款确认, 退回凭证, 传凭证附件, 删凭证附件, 列回款确认, 列凭证附件 } from "@/lib/project/proof-db";
+import { 记回款, 删回款 } from "@/packs/finance/lib/payment-db";
+import { 确认回款, 撤销回款确认, 退回凭证, 传凭证附件, 删凭证附件, 列回款确认, 列凭证附件 } from "@/packs/finance/lib/proof-db";
 import { 没凭证要选话, 退回要原因话, 已确认不能退回话, 退回的不能删话, 已确认锁住话, 凭证已退回话, 不能退回凭证话 } from "@/lib/project/proof-rules";
 import { 彻底删除, 清过期, 恢复, 回收站列表 } from "@/lib/enterprise/soft-delete";
 import fs from "node:fs";

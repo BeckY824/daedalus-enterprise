@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 
 const 桩 = vi.hoisted(() => ({ 我: "" }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: () => true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: () => true }));
 vi.mock("@/lib/auth", async (原) => {
   const 谁 = async () => ({ id: 桩.我, name: `名${桩.我}`, email: `${桩.我}@t`, role: "SALES", title: "", avatar: null });
   return { ...(await 原<object>()), requireUser: 谁, getCurrentUser: 谁 };
@@ -26,7 +26,7 @@ import { 字典of } from "@/lib/project/stage-dict";
 import { 角色字典, 异常类别字典 } from "@/lib/project/db";
 import { 可选原因们 } from "@/lib/project/blocker";
 import { 客户沟通汇总 } from "@/lib/enterprise/customer-follow-feed";
-import { 待确认列表 } from "@/lib/enterprise/feishu-inbox";
+import { 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";
 
 const 现在 = new Date("2001-01-31T04:00:00.000Z");
 const 刚才 = new Date(现在.getTime() - 600_000);

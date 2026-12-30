@@ -17,8 +17,8 @@ const plugin: Plugin = { name: "chan-period-26", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   // 抽屉换成一块牌子：只看它拿到的是哪一档的数、标题写哪一段
-  stub(/^\.\/ChannelDrawer$/, "export default function D(p){return <div data-testid='drawer-stub'>{(p.时段名??'全部')+'|'+String(p.row.统计?.关联线索??'空')}</div>}");
-  stub(/^(\.\/|\.\.\/)actions$/, `const f=${空跑};export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,listChannelFunnel=f;`);
+  stub(/^\.\/ChannelDrawer$|^@\/packs\/channels\/ui\/ChannelDrawer$/, "export default function D(p){return <div data-testid='drawer-stub'>{(p.时段名??'全部')+'|'+String(p.row.统计?.关联线索??'空')}</div>}");
+  stub(/^(\.\/|\.\.\/)actions$|^@\/packs\/channels\/ui\/actions$/, `const f=${空跑};export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,listChannelFunnel=f;`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -26,7 +26,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import ChannelsView from '@/app/(app)/channels/ChannelsView';
+    import ChannelsView from '@/packs/channels/ui/ChannelsView';
     const 长名=${JSON.stringify(长名)};
     const users=[{id:'me',name:'小王',email:'s1',role:'ADMIN',active:true},{id:'u2',name:'小李',email:'s2',role:'SALES',active:true}];
     const 统=(n,成)=>({关联线索:n,有效线索:n,关联商机:n?1:0,关联订单:0,关联项目:n,累计成交:成?[{币种:'CNY',合计:成}]:[],当前投入:[],产出比:null,产出比说明:'还没录投入',累计运营天数:30,线索转商机:{分子:n?1:0,分母:n,比例:n?1/n:null},商机转订单:{分子:0,分母:0,比例:null},

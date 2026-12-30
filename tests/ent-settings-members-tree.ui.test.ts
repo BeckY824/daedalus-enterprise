@@ -19,7 +19,7 @@ beforeAll(async () => {
         成员:[人('boss','老板','d1','director'),人('u1','销售甲','d1','sales','boss'),人('u2','销售乙','d3','sales'),人('u3','销售丙',null,'sales')],
         只看某人:停用设着?{u1:'u4',u4:'u2'}:{u1:'u4'},只看某人停用:[{id:'u4',name:'走了的丁'}],能改:true,是老板:true,规则开着:{},字段权限:{},字段权限挡:null,改权限:{}};
       createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><div className="set-body" style={{width:宽,boxSizing:'border-box'}}>
-        <MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin 用邮箱登录={false} 企业版 下属可停用={[]} 部门={组织.部门} 组织={组织}/>
+        <MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin 企业版 下属可停用={[]} 部门={组织.部门} 组织={组织}/>
       </div></App></ConfigProvider>);
     };`);
   browser = await chromium.launch();

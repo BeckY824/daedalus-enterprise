@@ -25,11 +25,11 @@ import { resetDb } from "./reset";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 设提醒天数Action } from "@/app/(app)/settings/finance-gate-actions";
-import { 到期提前天数键, 催验收天数键 } from "@/lib/project/finance-board/due-remind";
-import { 启用时间键 } from "@/lib/project/finance-board/settings";
-import FinanceGateMode from "@/app/(app)/settings/seg/FinanceGateMode";
-import FinancePeople from "@/app/(app)/settings/seg/FinancePeople";
+import { 设提醒天数Action } from "@/packs/finance/ui/settings/finance-gate-actions";
+import { 到期提前天数键, 催验收天数键 } from "@/packs/finance/lib/board/due-remind";
+import { 启用时间键 } from "@/packs/finance/lib/board/settings";
+import FinanceGateMode from "@/packs/finance/ui/settings/seg/FinanceGateMode";
+import FinancePeople from "@/packs/finance/ui/settings/seg/FinancePeople";
 
 type 人 = { id: string; name: string; role: string };
 const 造 = async (key: string, bizRole: string, role = "SALES"): Promise<人> => {

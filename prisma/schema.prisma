@@ -1119,16 +1119,16 @@ model Project {
   acceptancePassed     Boolean                   @default(false)
   acceptancePassedById String?
   acceptancePassedAt   DateTime?
-  /// 验收日期（T-1157）：人改过才有，存那天北京 00:00。取值顺序见 lib/project/finance-board/accept-day.ts 验收时刻
+  /// 验收日期（T-1157）：人改过才有，存那天北京 00:00。取值顺序见 packs/finance/lib/board/accept-day.ts 验收时刻
   acceptanceDate       DateTime?
   /// 已开票（企业版 12-15 第三批，迁移 176，客户 E-335 / E-337 / E-363）：谁勾的、何时。勾了这个项目不能做项目合并（两边任一勾了都拦）。
-  /// 能勾 = 系统管理员 + 设置「组织架构 → 可标已开票」名单里的人；取消 = 勾后 30 天内只有系统管理员，过了 30 天谁都不能改（lib/project/invoiced.ts）。
+  /// 能勾 = 系统管理员 + 设置「组织架构 → 可标已开票」名单里的人；取消 = 勾后 30 天内只有系统管理员，过了 30 天谁都不能改（packs/finance/lib/invoiced.ts）。
   /// 勾、取消各记一条操作日志（AuditLog entity Project，action invoice / invoice-undo），客户详情「历史变更」项目块按它列
   invoiced             Boolean                   @default(false)
   invoicedById         String?
   invoicedAt           DateTime?
   /// 提成已线下结清（企业版，迁移 196，客户 E-564 第 1 条）：标了就不再生成实际提成（底价照填照存）。空 = 没标。
-  /// 只有系统管理员能标 / 撤销（lib/project/commission-offline.ts，写操作日志 commission-offline / commission-offline-undo）；撤销时两列清空
+  /// 只有系统管理员能标 / 撤销（packs/finance/lib/commission-offline.ts，写操作日志 commission-offline / commission-offline-undo）；撤销时两列清空
   commissionOfflineSettledAt   DateTime?
   commissionOfflineSettledById String?
   /// 提成「待判定」（E-566）：还在推进的老订单打的第三态，不阻断、不算默认提成、不固定实际提成；结清那刻提醒销售管理选线下 / 系统算。
@@ -1187,7 +1187,7 @@ model Project {
   signOwnerId          String?
   /// 项目来源（企业版，迁移 077）：这个项目是哪个渠道带来的，存渠道 id，界面写渠道全称。
   /// 客户来源（Customer.channelId）记第一次的渠道、不再改；每个项目各记各的。新建项目时默认带客户来源、建档时可另选；建好有值就锁（不能换、不能清空），空着的可补一次（P-删-03）。
-  /// 渠道统计按它算；老项目没填的退回去用客户来源（lib/enterprise/channel-stats.ts 项目算哪个渠道）
+  /// 渠道统计按它算；老项目没填的退回去用客户来源（packs/channels/lib/channel-stats.ts 项目算哪个渠道）
   channelId            String?
   channel              Channel?                  @relation("ProjectChannel", fields: [channelId], references: [id], onDelete: SetNull)
   /// 项目画像（企业版，迁移 087）：都可空，存选项名；选项在企业字典里（projBudget / projPrice / projDecision / projDemand / projProduct），
@@ -1757,7 +1757,7 @@ model EntDept {
 model EntMember {
   userId          String   @id
   deptId          String?
-  /// 业务角色，取值同团队版 lib/sync/dept-policy.ts 的 业务角色。管理员三类 = sales_mgr 销售管理 / marketing_mgr 市场管理 / director 总管理员
+  /// 业务角色，取值同团队版 lib/role-policy.ts 的 业务角色。管理员三类 = sales_mgr 销售管理 / marketing_mgr 市场管理 / director 总管理员
   bizRole         String   @default("sales")
   /// 业务线：内贸 / 外贸；null = 两边都做（线索分配用）
   line            String?
@@ -2009,7 +2009,7 @@ model EntLeadVerifyLog {
 }
 
 /// 企业版提成表（2026-10-26，迁移 051）：每个项目一份。成交金额就是 Project.amount（同币种），这里只存人填的项目底价，
-/// 和赢单（商机 → 订单）那一刻按当时的比例算出来固定的实际提成。比例存 Setting（entCommissionRates），算法在 lib/project/commission.ts。
+/// 和赢单（商机 → 订单）那一刻按当时的比例算出来固定的实际提成。比例存 Setting（entCommissionRates），算法在 packs/finance/lib/commission.ts。
 /// 只在企业版写；企业版进了订单不能退回商机（10-27 定），固定后不再变。指向人的列不建外键
 model EntCommission {
   projectId        String    @id
@@ -2051,7 +2051,7 @@ model EntCommission {
 /// 企业版提成分配（2026-10-26，迁移 051）：组长（项目负责人）分给已进组（JOINED）组员的百分比，合计 ≤ 100，剩下的归组长。
 /// 组长自己不占一行；人退组 / 没同意时他那一行不算，那份回到组长。指向人的列不建外键
 /// 企业版项目回款（2026-10-31，迁移 100）：一笔一行，时间、币种、金额都必填；项目上的「当前回款」按币种把它们加起来。
-/// 只加、删，不改（记错了删掉重记）；改动走 lib/project/payment-db.ts，权限同项目的「商机金额」那组字段。指向人的列不建外键
+/// 只加、删，不改（记错了删掉重记）；改动走 packs/finance/lib/payment-db.ts，权限同项目的「商机金额」那组字段。指向人的列不建外键
 model EntProjectPayment {
   id        String   @id @default(cuid())
   projectId String
@@ -2563,7 +2563,7 @@ model EntPlatformReceipt {
   @@index([receiptNo])
 }
 
-/// 发货申请：一个项目同时只有一份在走的（部分唯一索引，迁移 20261224103100，Prisma 写不出来）；这次不做分批。待备货 → 已备好 → 待放行 → 已放行 / 不同意（能再提回到待放行）→ 已安排 → 已发货 → 已签收；出车前能撤回到已备好，也能取消。生产管理和发运不能直接读整行：只走 lib/project/finance-board/shipment-read.ts 的 岗位发货单们
+/// 发货申请：一个项目同时只有一份在走的（部分唯一索引，迁移 20261224103100，Prisma 写不出来）；这次不做分批。待备货 → 已备好 → 待放行 → 已放行 / 不同意（能再提回到待放行）→ 已安排 → 已发货 → 已签收；出车前能撤回到已备好，也能取消。生产管理和发运不能直接读整行：只走 packs/finance/lib/board/shipment-read.ts 的 岗位发货单们
 model EntShipment {
   id             String    @id @default(cuid())
   projectId      String
@@ -2719,9 +2719,14 @@ model EntHandover {
   projectIds  String    @default("[]")
   /// 跨业务线转让确认的线（JSON，lib/enterprise/cross-line-confirm.ts 的 线确认 数组，T-1752）：发起时存、接手人确认时再核；不跨线、旧单为空
   lineConfirm String?
+  /// 直属上级审核（T-1752 第二步）：审核人、审核时刻；不走审核的单、旧单为空
+  reviewerId  String?
+  reviewedAt  DateTime?
+  /// 转让时选了「原负责人留在项目组」（T-1752）：接手人确认时把原负责人加进跟着走的项目；空 = 不留
+  keepInTeam  Boolean?
   /// 发起时清点的个数（JSON），给接手人看「要接几位客户、几个项目」
   counts      String    @default("{}")
-  /// 待确认 / 已确认 / 已撤回 / 已拒收 / 已作废（只有申请移交会作废；离职交接不作废）
+  /// 待审核（负责人本人发起、等直属上级审核）/ 待确认 / 已确认 / 已撤回 / 已拒收 / 已作废（只有申请移交会作废；离职交接不作废）
   status      String    @default("待确认")
   createdAt   DateTime  @default(now())
   doneAt      DateTime?
@@ -2854,7 +2859,7 @@ model EntScanTrigger {
 /// 一张表按 kind 分。默认值由 lib/enterprise/dict.ts 第一次读时补上（迁移不许 INSERT），只停用不删。
 /// 只给选项、不设必填；谁能改同项目字典（「后台设置谁能改」的字典一行）
 /// 企业版渠道投入（2026-10-29，迁移 071）：一条一笔。渠道负责人、管理员、设置里勾了「录入渠道投入」的角色能录。
-/// 总投入产出比 = 累计成交 ÷ 消耗合计（充值不算），口径在 lib/enterprise/channel-stats.ts 的 消耗投入 / 算产出比。
+/// 总投入产出比 = 累计成交 ÷ 消耗合计（充值不算），口径在 packs/channels/lib/channel-stats.ts 的 消耗投入 / 算产出比。
 /// kind（迁移 20261203040100）：消耗或充值。老行加列后都是消耗，现有产出比、合计不变。
 model EntChannelInvest {
   id        String   @id @default(cuid())
@@ -3098,7 +3103,7 @@ model EntFollowUpDup {
   at         DateTime @default(now())
 }
 
-/// 企业版教练主题（2026-11-17，迁移 144，判定在 lib/enterprise/coach-topic.ts）：销售教练、上级、系统管理员在项目「沟通记录」卡里发起的点评或建议，
+/// 企业版教练主题（2026-11-17，迁移 144，判定在 packs/coach/lib/coach-topic.ts）：销售教练、上级、系统管理员在项目「沟通记录」卡里发起的点评或建议，
 /// 项目负责人在主题下回复。**不是沟通记录**：不拨三态钟、不清冷标、不重置额度、不顶替下一步计划、不算节点推进的有效沟通，跟进统计也不算。
 /// 回复人永远是当时的项目负责人（不另存「谁来回复」）：转让、交接、公海领取后待回复的跟到新负责人名下。
 /// 状态：待回复 / 已回复 / 已关闭。发出后不能改、不能删；只有系统管理员软删（deletedAt 只打记号，第一版不进回收站、不能恢复）。
@@ -3215,8 +3220,36 @@ model EntCoachReply {
   userId    String
   body      String
   createdAt DateTime      @default(now())
+  nods      EntCoachNod[]
+  edits     EntCoachEdit[]
 
   @@index([topicId, createdAt])
+}
+
+/// 教练主题回复上的「认可」（T-0664，迁移 20261230110000）：一人对一条回复一行，撤回即删。回复真删时级联
+model EntCoachNod {
+  id      String        @id @default(cuid())
+  replyId String
+  reply   EntCoachReply @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  userId  String
+  at      DateTime      @default(now())
+
+  @@unique([replyId, userId])
+}
+
+/// 回复上的「改一句」（T-0664）：每改一次一行，回复原文不动；界面每一句取最新一版。回复真删时级联
+model EntCoachEdit {
+  id       String        @id @default(cuid())
+  replyId  String
+  reply    EntCoachReply @relation(fields: [replyId], references: [id], onDelete: Cascade)
+  userId   String
+  /// 改的是回复里的第几句（从 0 起，断法见 coach-topic.ts 断句）
+  sentence Int
+  original String
+  revised  String
+  at       DateTime      @default(now())
+
+  @@index([replyId, at])
 }
 
 /// 企业版必填拦截记录（迁移 164）：往前推节点被「缺必填」拦下时记一行（客户要：时间、客户 / 项目编号、节点、缺哪几项；先只记录不报警，之后按天按节点出数）。
@@ -3661,6 +3694,25 @@ model EntAiCardOnce {
   @@unique([userId, key])
 }
 
+/// 麦麦出卡留底（T-1672）：首页出的卡记原样（card），确认 / 忽略记结果和人改了哪几格。只在开关 ai-card-trace 开着时写；不建外键，页面不读
+model EntAiCardTrace {
+  id        String    @id @default(cuid())
+  userId    String
+  cardNo    String
+  kind      String
+  card      String
+  result    String    @default("")
+  changed   String    @default("")
+  /// 人点 / 自动（粘贴直写自动确认）；没确认的为空
+  confirmMode String @default("")
+  /// 系统补的几格：出卡原样和卡画出来时的不同（建客户卡）
+  systemFilled String @default("")
+  at        DateTime  @default(now())
+  decidedAt DateTime?
+
+  @@unique([userId, cardNo])
+}
+
 /// 二阶段 8.3 AI 调用落库频控：每放行一次记一行（key = 用户 / 网关账号键，at = 放行时刻毫秒）；只在授权有效且开关 ai-rate-limit 开时写。不建外键
 model EntAiHit {
   id  String @id @default(cuid())
@@ -3773,7 +3825,7 @@ model InboundCommunicationIngest {
 }
 
 /// 话术库的场景字典（6.3 组织内教练·话术库，迁移 20261211120000）：默认四项（首次联系、价格异议、催回复、复购）首次读取时补进；
-/// 只停用不真删（停用后话术并入「未分类」仍可搜）；谁能增改见 lib/enterprise/script-perm.ts 的 话术口径。不建外键（创建人是 User.id 字符串）
+/// 只停用不真删（停用后话术并入「未分类」仍可搜）；谁能增改见 packs/coach/lib/script-perm.ts 的 话术口径。不建外键（创建人是 User.id 字符串）
 model EntScriptScene {
   id          String    @id @default(cuid())
   name        String
@@ -4125,4 +4177,50 @@ model EntTenure {
   updatedAt DateTime  @updatedAt
 
   @@index([userId])
+}
+
+/// 打法（T-0670 甲，迁移 20261229120000）：行业 / 教练两层，和客户数据分开存。软删；不建外键
+model EntPlaybook {
+  id          String    @id @default(cuid())
+  /// 行业 / 教练
+  layer       String
+  /// 行业层没有作者
+  authorId    String?
+  title       String
+  /// 内贸 / 外贸，空 = 不分
+  bizLine     String?
+  stage       String?
+  /// 什么情况用
+  signal      String
+  /// 正在用第几版，空 = 还没审过任何一版
+  liveVersion Int?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([layer, deletedAt])
+  @@index([authorId])
+}
+
+/// 打法的一版：草稿 / 待审 / 生效过 / 没通过 / 作废
+model EntPlaybookVersion {
+  id          String    @id @default(cuid())
+  playbookId  String
+  no          Int
+  judge       String
+  say         String
+  avoid       String
+  /// 这一版最后改的人
+  editorId    String?
+  /// 改过这一版的所有人（JSON 数组）；这些人都不能审
+  editorIds   String?
+  status      String    @default("草稿")
+  submittedAt DateTime?
+  reviewerId  String?
+  reviewedAt  DateTime?
+  rejectNote  String?
+  createdAt   DateTime  @default(now())
+
+  @@unique([playbookId, no])
+  @@index([status])
 }

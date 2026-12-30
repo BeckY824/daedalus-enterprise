@@ -1,6 +1,6 @@
 /** 确认交接那一刻的跨线两道（旧单确认线、1212A-70）：判到了通知发起人，回给接手人的拒话；null = 放行。只给企业版用 */
 import { prisma } from "@/lib/prisma";
-import { 旧单跨线, 旧单要确认话 } from "./cross-line-transfer";
+import { 旧单跨线, 旧单要确认话, 线变过话 } from "./cross-line-transfer";
 import { 交接跨线挡 } from "./handover-line-confirm";
 import { 换成本人话 } from "./owner-same-line-core";
 import { 读ids, 是分线行 } from "./handover-db";
@@ -18,8 +18,8 @@ export async function 确认时跨线拒(
   const 要核 = h.kind === "转让" ? await 权限组织() : null;
   const 已确认线 = 要核 ? await 旧单跨线(prisma, 要核, me.id, 单) : [];
   if (已确认线 === null) {
-    await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的移交：${旧单要确认话}。请撤回，请直属上级重新转让`, link: "/customers", key: `handover:${h.id}:跨线:${me.id}` }).catch((e) => console.warn("[通知] 跨线拒收没发出：", e));
-    return `你现在接不了这笔交接（${旧单要确认话}）；交接还在等确认，已通知发起人撤回、请上级重转`;
+    await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的移交：${单.lineConfirm ? 线变过话 : `${旧单要确认话}，请撤回后重新发起`}`, link: "/customers", key: `handover:${h.id}:跨线:${me.id}` }).catch((e) => console.warn("[通知] 跨线拒收没发出：", e));
+    return `你现在接不了这笔交接（${单.lineConfirm ? "客户的业务线变过了" : 旧单要确认话}）；交接还在等确认，已通知发起人撤回后重新发起`;
   }
   // 1212A-70：不跨业务线当负责人——发起后客户 / 项目的线被改了、或接手人的线被改了，在确认这一刻再判；拒了通知发起人，交接留在待确认、线索不丢
   if (!已确认线.length) {

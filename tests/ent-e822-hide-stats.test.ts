@@ -12,7 +12,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
+import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 不进统计, 已排除历史导入字, 历史分析来源, 留痕不算历史分析 } from "@/lib/project/system-created";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

@@ -42,7 +42,7 @@ describe("源码守卫", () => {
         fs.readFileSync(p, "utf8").split("\n").forEach((l, i) => { if (/\b(c|col|column|列)\.title\b/.test(l) && /String\(|\$\{|\.join\(/.test(l) && !/c\.title === ""/.test(l)) 坏.push(`${p}:${i + 1}`); });
       }
     } };
-    走("src/app"); 走("src/components");
+    走("src/app"); 走("src/components"); 走("src/packs");
     expect(坏).toEqual([]);
   });
 });

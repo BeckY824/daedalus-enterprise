@@ -2,8 +2,8 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 谁是谁说明, 总结提示 } from "@/lib/enterprise/feishu-summary";
-import { 推我方昵称, 推我方昵称含两人, 按昵称定客户 } from "@/lib/enterprise/feishu-who";
+import { 谁是谁说明, 总结提示 } from "@/packs/feishu/lib/feishu-summary";
+import { 推我方昵称, 推我方昵称含两人, 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
 
 const 两人 = "阿杰：你们六座多少钱\n小鱼儿：9.8 万含安装";
 const 群 = "阿杰：你们六座多少钱\n小鱼儿：9.8 万含安装\n老周：我也要一台";

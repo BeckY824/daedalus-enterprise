@@ -22,7 +22,7 @@ import { 无效交给, 实际待, type 待哪步 } from "@/lib/project/lead-veri
 import { 卡点显示名 } from "@/lib/project/blocker-rules";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 合同口 } from "@/packs/contract-steps";
-import { 交接客户名 } from "./handover-names"; import { 到卡, 点评落点, 沟通卡落点, 项目组落点, 验证落点 } from "@/lib/project/proof-card";
+import { 交接客户名 } from "./handover-names"; import { 撤回待审通知 } from "./handover-review"; import { 到卡, 点评落点, 沟通卡落点, 项目组落点, 验证落点 } from "@/lib/project/proof-card";
 import { 不跟着转的提醒, 同事在推的项目 } from "@/lib/carry-over-db";
 import { 快轮到提醒 } from "./assign-eta";
 import { 异议期天数, 异议链接 } from "./objection-core";
@@ -613,11 +613,11 @@ export type 交接事件 = "发起" | "已确认" | "已拒收" | "已撤回";
  */
 export type 离职确认说 = { 段: string; 跳过: string };
 
-export async function 交接通知(me: 人, handoverId: string, 事件: 交接事件, 留下?: readonly 留下的活[], 实转?: readonly string[], 离职实?: 离职确认说, 拒因?: string): Promise<void> {
+export async function 交接通知(me: 人, handoverId: string, 事件: 交接事件, 留下?: readonly 留下的活[], 实转?: readonly string[], 离职实?: 离职确认说, 拒因?: string, 原待审?: boolean): Promise<void> {
   await 验证待办跟人();
   await 稳("交接通知", async () => {
     const h = await 看全部(() => prisma.entHandover.findUnique({ where: { id: handoverId } }));
-    if (!h) return;
+    if (!h || 原待审) return h ? 撤回待审通知(me, h) : undefined;
     const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [h.fromUserId, h.toUserId] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
     let 客户 = 0;
     let 个数: Record<string, number> = {};

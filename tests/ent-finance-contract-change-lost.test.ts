@@ -4,7 +4,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -14,8 +13,8 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 发起变更, 审变更, 丢单话 } from "@/lib/project/finance-board/contract-change-db";
-import { 读财务待办 } from "@/lib/project/finance-board/board-todo";
+import { 发起变更, 审变更, 丢单话 } from "@/packs/finance/lib/board/contract-change-db";
+import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

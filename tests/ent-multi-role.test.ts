@@ -25,7 +25,7 @@ import { 能改设置, 能改时限的节点 } from "@/lib/enterprise/edit-perm-
 import { 能分配, 能改参与, 接手问题 } from "@/lib/enterprise/lead-assign";
 import { 能用分配方式, 分配方式id } from "@/lib/enterprise/assign-use";
 import { 字段权限of, 字段权限key } from "@/lib/enterprise/field-perm";
-import { 能更正提成, 能改提成比例 } from "@/lib/project/commission-db";
+import { 能更正提成, 能改提成比例 } from "@/packs/finance/lib/commission-db";
 import { 设成员 } from "@/app/(app)/settings/org-actions";
 
 const 组 = (rows: [string, string][]): 组织 =>

@@ -19,7 +19,7 @@ export const 公海入口 = "/pool";
 
 export type 根目录图 = "首页" | "复盘" | "渠道" | "公海" | "客户" | "项目" | "开票" | "教练台" | "能力矩阵" | "话术" | "发货";
 
-/** 财务开票列表（E-593 一）：只给财务和系统管理员（lib/project/invoice-list.ts 能用开票列表），左栏最后一项 */
+/** 财务开票列表（E-593 一）：只给财务和系统管理员（packs/finance/lib/invoice-list.ts 能用开票列表），左栏最后一项 */
 export const 开票入口 = "/invoicing";
 /** 发货待办（T-1056）：生产、发运名单里的人和系统管理员；没有业务角色的岗位账号登录只有这一页 */
 export const 发货待办入口 = "/shipping";

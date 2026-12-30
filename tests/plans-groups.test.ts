@@ -2,7 +2,7 @@
  * 计划页分组改成「每条只解析一次时间」（lib/plans-groups.ts 分组，2026-10-25 企业版压测）和原来的写法对拍：
  * 原来每条 dayjs 一次、是逾期() 每条重算今天零点、排序每比一次新建两个 dayjs。
  * 随机数据：只有日期的、带时间的 ISO、没定时间的、解析不了的、同一时刻一大片、今天 / 本周边界；
- * 本机时钟和北京业务钟（MULTI_TENANT=1）各跑一遍。分出来的组、每组的先后（含同一时刻按传进来的先后）都要一模一样。
+ * 本机时钟和北京业务钟（CRM_ENTERPRISE=1）各跑一遍。分出来的组、每组的先后（含同一时刻按传进来的先后）都要一模一样。
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { dayjs } from "@/lib/utils";
@@ -57,17 +57,17 @@ function 造行(r: () => number, now: ReturnType<typeof dayjs>, n: number) {
   });
 }
 
-const 原 = process.env.MULTI_TENANT;
+const 原 = process.env.CRM_ENTERPRISE;
 afterEach(() => {
-  if (原 === undefined) delete process.env.MULTI_TENANT;
-  else process.env.MULTI_TENANT = 原;
+  if (原 === undefined) delete process.env.CRM_ENTERPRISE;
+  else process.env.CRM_ENTERPRISE = 原;
 });
 
 describe("分组：每条只解析一次，和原来的写法分得一模一样", () => {
   for (const 钟 of ["本机", "北京业务钟"] as const) {
     it(钟, () => {
-      if (钟 === "北京业务钟") process.env.MULTI_TENANT = "1";
-      else delete process.env.MULTI_TENANT;
+      if (钟 === "北京业务钟") process.env.CRM_ENTERPRISE = "1";
+      else delete process.env.CRM_ENTERPRISE;
       for (let 种子 = 1; 种子 <= 40; 种子++) {
         const r = 随机(种子);
         // 今天是周日（本周只剩今天）、周一、普通一天、快到半夜都要有

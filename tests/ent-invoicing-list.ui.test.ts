@@ -16,13 +16,13 @@ const plugin: Plugin = { name: "invoicing-ui", setup(b) {
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(u){window.__去=[...(window.__去||[]),u]},refresh(){},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/actions$/, "export const 导出核对表Action=async()=>{window.__导=(window.__导||0)+1;return window.__导错?{ok:false,error:window.__导错}:{ok:true,订单数:1450,文件名:'财务核对表-编造.xlsx',表们:[{名:'主表',表头:['客户'],行:[['编造客户']]}]}};export const 勾开票列表=async(id,勾,恢复)=>{window.__点=[...(window.__点||[]),恢复?[id,勾,恢复]:[id,勾]];return {ok:true,变了:true}};export const 改开票金额=async(id,值,因)=>{window.__改=[...(window.__改||[]),[id,值,因]];return {ok:true,变了:true}};");
+  stub(/^\.\/actions$|^@\/packs\/finance\/ui\/invoicing\/actions$/, "export const 导出核对表Action=async()=>{window.__导=(window.__导||0)+1;return window.__导错?{ok:false,error:window.__导错}:{ok:true,订单数:1450,文件名:'财务核对表-编造.xlsx',表们:[{名:'主表',表头:['客户'],行:[['编造客户']]}]}};export const 勾开票列表=async(id,勾,恢复)=>{window.__点=[...(window.__点||[]),恢复?[id,勾,恢复]:[id,勾]];return {ok:true,变了:true}};export const 改开票金额=async(id,值,因)=>{window.__改=[...(window.__改||[]),[id,值,因]];return {ok:true,变了:true}};");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import InvoicingView from '@/app/(app)/invoicing/InvoicingView';
+    import InvoicingView from '@/packs/finance/ui/invoicing/InvoicingView';
     const 行=[
       {id:'a',客户:'编造客户有限公司'.repeat(8),订单号:'编造项目订单名称很长很长'.repeat(6),可开票金额:123456.5,已手改:false,合同金额:130000,居间费:6000,其他费用:543.5,币种:'CNY',已开票:false,取消不给:null},
       {id:'b',客户:'编造客户乙',订单号:'编造项目乙',可开票金额:1800,已手改:true,合同金额:2000,居间费:100,其他费用:null,币种:'USD',已开票:true,取消不给:null},

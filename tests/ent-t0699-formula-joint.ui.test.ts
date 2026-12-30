@@ -12,7 +12,6 @@ import { chromium, type Browser, type Page } from "playwright";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -23,13 +22,13 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 确认结算 } from "@/lib/project/settle-write";
+import { 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 公式补上就固定话, 公式补齐还没固定话, 公式没固定找谁话, 公式补齐了话 } from "@/lib/project/settle-words";
 import { 结算底价名 } from "@/lib/project/settle-names";
-import { 读项目提成 } from "@/lib/project/commission-db";
-import { 读按人提成数据 } from "@/lib/project/commission-formula-settings";
-import { 存提成公式, 读公式试算 } from "@/app/(app)/projects/commission-formula-actions";
-import type { 公式, 公式项id } from "@/lib/project/commission-formula";
+import { 读项目提成 } from "@/packs/finance/lib/commission-db";
+import { 读按人提成数据 } from "@/packs/finance/lib/commission-formula-settings";
+import { 存提成公式, 读公式试算 } from "@/packs/finance/ui/projects/commission-formula-actions";
+import type { 公式, 公式项id } from "@/packs/finance/lib/commission-formula";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 财务: 人, 销管: 人, 甲: 人, 乙: 人, pid = "", 客户id = "";
@@ -64,15 +63,15 @@ const 桩: Plugin = { name: "t0699joint", setup(b) {
   stub(/^@\/components\/NavProgress$/, "export const LinkPending=()=>null;");
   stub(/commission-formula-actions$/, "export const 公式没固定名单=async id=>{(window.__查名单??=[]).push(id);return window.__名单??{ok:true,单:null}};export const 存提成公式=x=>window.__存真(x);export const 读公式试算=async(id,f)=>{const r=await window.__试真(id,f);return r.ok?{...r,项目们:r.项目们.map(p=>({...p,取值:{...p.取值,费用:new Map(p.取值.费用)}}))}:r};");
   stub(/commission-actions$/, "const f=async()=>({ok:true});export const 改按人提成比例=f,存项目底价=f,存提成分配=f,更正实际提成=f;");
-  stub(/(^|\/)\.\.\/actions$/, "const f=async()=>({ok:true});export const 标项目提成已线下结清=f,判项目提成待判定=f;");
+  stub(/(^|\/)\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "const f=async()=>({ok:true});export const 标项目提成已线下结清=f,判项目提成待判定=f;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
 beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import Card from '@/app/(app)/settings/seg/PerUserRates';
-    import {ProjectCommissionCard} from '@/app/(app)/projects/[id]/ProjectCommission';
+    import Card from '@/packs/finance/ui/settings/seg/PerUserRates';
+    import {ProjectCommissionCard} from '@/packs/finance/ui/projects/id/ProjectCommission';
     const root=createRoot(document.getElementById('root'));
     const 壳=(x)=>root.render(<ConfigProvider locale={zhCN}><App><div style={{padding:12}}>{x}</div></App></ConfigProvider>);
     window.__设=(值)=>壳(<Card {...值} 能改 忙={false} 存={async f=>f()}/>);

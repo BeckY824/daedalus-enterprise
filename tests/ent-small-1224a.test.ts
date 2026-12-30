@@ -10,7 +10,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "甲", email: "a@x", role: "SALES", title: "", avatar: null }, 行: [] as Record<string, unknown>[], 撤销条: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => mocks.user, requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/components/UndoBar", () => ({ showUndo: mocks.撤销条 }));
 vi.mock("@/lib/telemetry/store", async (原) => ({ ...(await 原<object>()), 遥测开着: () => true, 写一条: (x: Record<string, unknown>) => { mocks.行.push(x); return true; } }));
 

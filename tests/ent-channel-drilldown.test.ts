@@ -19,8 +19,8 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
-import { 名单链接, 名单差话, 名单键们, 不点开键, type 名单键 } from "@/lib/enterprise/channel-stats";
+import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
+import { 名单链接, 名单差话, 名单键们, 不点开键, type 名单键 } from "@/packs/channels/lib/channel-stats";
 import { 读项目列表 } from "@/lib/project/list";
 
 type 人 = { id: string; name: string; role: string };

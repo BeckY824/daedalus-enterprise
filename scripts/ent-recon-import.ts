@@ -1,5 +1,5 @@
 /**
- * 财务核对表导入（T-0576）。服务方脚本，不属于上线代码；比对、写、撤都在 src/lib/project/recon-import.ts、recon-batch.ts，页面（T-0611）用的是同一份。
+ * 财务核对表导入（T-0576）。服务方脚本，不属于上线代码；比对、写、撤都在 src/packs/finance/lib/recon-import.ts、recon-batch.ts，页面（T-0611）用的是同一份。
  * 库只由 DATABASE_URL 指定，还要 CRM_ENTERPRISE=1；开头打印连到的库文件，先核再往下。
  *
  *   预演：node ent-recon-import.cjs <表.xlsx> --as <用户编号> [--dry-run] [--with-confirm] [--detail <明细文件>]
@@ -21,10 +21,10 @@ import "@/lib/capability"; // 加载即把「新功能开着」注册给权限�
 import { 接上能力授权 } from "@/lib/capability-license";
 import { 载入能力开关 } from "@/lib/capability-store";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 比对核对表, 没取到汇率不固定话, 计划摘要, 读核对表 } from "@/lib/project/recon-import";
-import { 带确认拒话, 接着写拒话 } from "@/lib/project/recon-formula-note";
-import { 开核对批次, 写核对批次, 撤核对批次, type 没成 } from "@/lib/project/recon-batch";
-import { 改成, 页名 } from "@/lib/project/recon-sheet";
+import { 比对核对表, 没取到汇率不固定话, 计划摘要, 读核对表 } from "@/packs/finance/lib/recon-import";
+import { 带确认拒话, 接着写拒话 } from "@/packs/finance/lib/recon-formula-note";
+import { 开核对批次, 写核对批次, 撤核对批次, type 没成 } from "@/packs/finance/lib/recon-batch";
+import { 改成, 页名 } from "@/packs/finance/lib/recon-sheet";
 
 const 退 = (话: string): never => { console.error(`${话}，不跑（什么都没写）`); process.exit(2); };
 const 带值 = ["--as", "--detail", "--fingerprint", "--approver", "--basis", "--backup-dir", "--continue", "--undo"];

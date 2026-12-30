@@ -177,7 +177,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS "Customer_code_uq" ON "Customer"("code") WHERE
 
   it("仓库现有迁移里只有十二个已知例外（066 删表、107 重建、141 回填删索引行、20261203200000 重建手机号键索引和搜索触发器、20261215021400 与财务 6 份单看一份时看不到同批新表或带拦写入触发器）不算只加", () => {
     const 不只加: string[] = [];
-    for (const d of ["migrations", "control-migrations"]) {
+    for (const d of ["migrations"]) {
       for (const f of fs.readdirSync(d).filter((x) => x.endsWith(".sql"))) {
         if (判(fs.readFileSync(path.join(d, f), "utf8")).length) 不只加.push(f);
       }

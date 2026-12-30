@@ -7,11 +7,11 @@ import { 建组织 } from "@/lib/enterprise/org-core";
 import {
   只读角色, 是教练, 是兼教练, 教练看全部, 能看全部, 能看项目, 能编辑项目, 能当负责人, 能领公海, 能新建和领取, 只读话of,
 } from "@/lib/enterprise/permissions";
-import { 角色组合问题, 是只读角色们 } from "@/lib/sync/dept-policy";
+import { 角色组合问题, 是只读角色们 } from "@/lib/role-policy";
 import { 按教练字段 } from "@/lib/enterprise/field-perm-table";
 import { 组织范围of } from "@/lib/enterprise/visibility";
-import { 能看提成 } from "@/lib/project/commission-db";
-import { 发起身份of } from "@/lib/enterprise/coach-topic";
+import { 能看提成 } from "@/packs/finance/lib/commission-db";
+import { 发起身份of } from "@/packs/coach/lib/coach-topic";
 import { 去教练 } from "@/lib/enterprise/coach-union-phone";
 import { 要打码, 给人看的文件名, 给人看的文字 } from "@/lib/enterprise/recording/rec";
 

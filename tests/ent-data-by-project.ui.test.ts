@@ -26,11 +26,11 @@ const plugin: Plugin = { name: "ent-data-by-project", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import DataShell from '@/app/(app)/overview/DataShell';
-    import {ProjectNowView, ProjectPeriodView} from '@/app/(app)/overview/ProjectStatsView';
+    import DataShell from '@/packs/board/ui/overview/DataShell';
+    import {ProjectNowView, ProjectPeriodView} from '@/packs/board/ui/overview/ProjectStatsView';
     import {阶段们, 节点们} from '@/lib/project/nodes';
     import {BusinessProvider} from '@/lib/business-client';
-    import {项目漏斗of} from '@/app/(app)/overview/funnel';
+    import {项目漏斗of} from '@/packs/board/ui/overview/funnel';
     import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const 长='某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域销售总监';
     // 同 project-stats.ts 统计节点们：线索阶段潜客培育后面插后售培育

@@ -2,7 +2,7 @@
    1-五-1/2/3 深色三穿帮的 token 仍挂在现在的页面样式上（细节断言在 dark-mode.test.ts）；
    1-一-3 卡点「级别与影响」一行省略；1-一-4 漏斗极小值 4px 小圆角矩形；2-一-3a 切 Tab 地址栏同步（已有，钉住）。 */
 import { describe, expect, it } from "vitest";
-import { 换页签查询 } from "@/lib/project/board-todos";
+import { 换页签查询 } from "@/packs/board/lib/board-todos";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -34,7 +34,7 @@ describe("1-一-3 卡点「级别与影响」一行省略", () => {
 
 describe("1-一-4 漏斗极小值", () => {
   it("全周期漏斗有数就至少占一点、圆角 4px，0 不画", () => {
-    const 漏 = 读("src/app/(app)/overview/ProjectFunnel.tsx");
+    const 漏 = 读("src/packs/board/ui/overview/ProjectFunnel.tsx");
     expect(漏).toMatch(/Math\.max\(\(n \/ 头\) \* 100, 5\)/);
     expect(漏).toMatch(/g\.count > 0 && <rect [^\n]*rx="4"/);
   });
@@ -42,7 +42,7 @@ describe("1-一-4 漏斗极小值", () => {
 
 describe("2-一-3a 复盘切 Tab 地址栏同步（已有，钉住）", () => {
   it("点页签 = router.push 新地址（刷新 / 后退停在原页签），别的页签的参数清掉", () => {
-    const 壳 = 读("src/app/(app)/overview/DataShell.tsx");
+    const 壳 = 读("src/packs/board/ui/overview/DataShell.tsx");
     expect(壳).toMatch(/const 换页签 = \(k: string\) => \{[\s\S]*?router\.push\(url, \{ scroll: false \}\)/);
     expect(壳).toContain("换页签查询(底(), 读页签(tab))"); // 底() = 还没落定的那条地址，没有就是当前地址（T-1765）
     const q = 换页签查询("tab=talk&t=30&m=VISIT&p=2&ownerId=u1", "todo");

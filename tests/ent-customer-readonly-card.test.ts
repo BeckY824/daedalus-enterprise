@@ -17,8 +17,6 @@ vi.mock("next/navigation", () => ({
   redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); },
 }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
@@ -43,7 +41,7 @@ import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 项目关联们 } from "@/lib/project/relate";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 读项目列表 } from "@/lib/project/list";
-import { 复盘待办of } from "@/lib/project/board-todos-db";
+import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { 全局搜索 } from "@/app/(app)/global-search";
 import { 导出客户 } from "@/app/(app)/customers/export-action";

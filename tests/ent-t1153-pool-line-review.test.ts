@@ -33,7 +33,7 @@ import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 全局搜索 } from "@/app/(app)/global-search";
 import { 搜客户 } from "@/app/(app)/customers/[id]/pick";
-import { 按昵称定客户 } from "@/lib/enterprise/feishu-who";
+import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
 import { 查号码 } from "@/app/(app)/customers/number-actions";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 认客户 } from "@/lib/agent/direct-write";

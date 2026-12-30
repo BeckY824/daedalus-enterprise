@@ -15,8 +15,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 清首页缓存 } from "@/lib/home-cache";
 import { dayjs } from "@/lib/utils";
 import { 看板的人 } from "@/lib/project/board-member";
-import { 沟通条件, 读卡点看板筛, 读沟通段, 夹页 } from "@/lib/project/review-tabs";
-import { 复盘沟通of } from "@/lib/project/review-tabs-db";
+import { 沟通条件, 读卡点看板筛, 读沟通段, 夹页 } from "@/packs/board/lib/review-tabs";
+import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 卡点看板, type 卡点看板数 } from "@/lib/project/blocker";
 
 const 总管 = "rv_boss";

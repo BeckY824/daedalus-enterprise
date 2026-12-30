@@ -14,7 +14,7 @@ process.env.CRM_ENTERPRISE = "1";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => { throw new Error("请求已结束"); } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/enterprise/switch", async (原) => ({ ...(await 原<object>()), 企业版: () => true }));
@@ -23,7 +23,7 @@ vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>())
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "../reset";
-import { 处理入站消息 } from "@/lib/enterprise/feishu-direct";
+import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import type { Proposal } from "@/lib/agent/proposals";

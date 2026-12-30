@@ -163,7 +163,7 @@ describe("落点同一个闪法、导入导出一对图标", () => {
     const 图 = 读("components/IoIcons.tsx");
     expect(图).toContain('import { 件 } from "@/components/icons/base"');
     expect(读("components/icons/base.tsx")).toContain("strokeWidth: 1.8");
-    for (const f of ["app/(app)/customers/ImportHeadButton.tsx", "app/(app)/customers/CustomersView.tsx", "app/(app)/invoicing/InvoicingView.tsx", "app/(app)/invoicing/ReconImport.tsx", "app/(app)/customers/ImportDrawer.tsx"]) {
+    for (const f of ["app/(app)/customers/ImportHeadButton.tsx", "app/(app)/customers/CustomersView.tsx", "packs/finance/ui/invoicing/InvoicingView.tsx", "packs/finance/ui/invoicing/ReconImport.tsx", "app/(app)/customers/ImportDrawer.tsx"]) {
       expect(读(f), f).toContain('from "@/components/IoIcons"');
     }
     expect(读("app/(app)/customers/ImportHeadButton.tsx")).not.toContain("UploadOutlined");

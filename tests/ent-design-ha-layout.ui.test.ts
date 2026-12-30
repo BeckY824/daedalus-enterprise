@@ -36,7 +36,7 @@ beforeAll(async () => {
     import AwaitAssignTodo from '@/app/(app)/leads/AwaitAssignTodo';
     import HomeTodoGroup from '@/app/(app)/dashboard/HomeTodoGroup';
     import CapOverMark from '@/app/(app)/dashboard/CapOverMark';
-    import CoachTopicTodo from '@/app/(app)/dashboard/CoachTopicTodo';
+    import CoachTopicTodo from '@/packs/coach/ui/dashboard/CoachTopicTodo';
     import ReplyDueTodo from '@/app/(app)/dashboard/ReplyDueTodo';
     import AssignEtaLine from '@/app/(app)/dashboard/AssignEtaLine';
     import VerifyInbox from '@/app/(app)/projects/VerifyInbox';

@@ -8,12 +8,12 @@ import { invalidateSettingsCache } from "@/lib/settings";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
 vi.mock("next/headers", () => ({ cookies: async () => { throw new Error("请求已结束"); } }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/agent/paste-autofill", () => ({ 粘贴直写后续: async () => ({}) }));
 
-import { 处理入站消息, 只读回执话, 只读原因话 } from "@/lib/enterprise/feishu-direct";
+import { 处理入站消息, 只读回执话, 只读原因话 } from "@/packs/feishu/lib/feishu-direct";
 import { 只读角色话 } from "@/lib/enterprise/permissions";
 
 const 事件 = JSON.stringify({ event: { message: { message_id: "om_1", message_type: "text", content: JSON.stringify({ text: "星河贸易有限公司报价" }) } } });

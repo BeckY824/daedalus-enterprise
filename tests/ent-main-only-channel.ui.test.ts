@@ -23,8 +23,8 @@ const plugin: Plugin = { name: "main-only-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/ChannelDrawer$/, "export default function D(){return null}");
-  stub(/^\.\/actions$/, `const 记=(名)=>async x=>{(window.__存=window.__存||[]).push([名,x]);return{ok:true,id:'x'}};
+  stub(/^\.\/ChannelDrawer$|^@\/packs\/channels\/ui\/ChannelDrawer$/, "export default function D(){return null}");
+  stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, `const 记=(名)=>async x=>{(window.__存=window.__存||[]).push([名,x]);return{ok:true,id:'x'}};
     export const saveChannel=记('saveChannel'),toggleChannel=记('toggleChannel'),deleteChannel=记('deleteChannel'),saveMainChannel=记('saveMainChannel'),toggleMainChannel=记('toggleMainChannel'),deleteMainChannel=记('deleteMainChannel');`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -33,7 +33,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import ChannelsView from '@/app/(app)/channels/ChannelsView';import TruncTip from '@/components/TruncTip';
+    import ChannelsView from '@/packs/channels/ui/ChannelsView';import TruncTip from '@/components/TruncTip';
     const root=createRoot(document.getElementById('root'));
     const 长主=${JSON.stringify(长主)},长人=${JSON.stringify(长人)};
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u1',name:'运营甲',email:'a',role:'SALES',active:true},{id:'u2',name:长人,email:'b',role:'SALES',active:true}];

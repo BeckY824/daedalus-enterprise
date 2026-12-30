@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "pr5b-ch-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/actions$/, `const 记=(名)=>async (...x)=>{(window.__存=window.__存||[]).push([名,x]);return window.__挡?{ok:false,error:'没有权限改这个渠道'}:{ok:true,id:'x'}};
+  stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, `const 记=(名)=>async (...x)=>{(window.__存=window.__存||[]).push([名,x]);return window.__挡?{ok:false,error:'没有权限改这个渠道'}:{ok:true,id:'x'}};
     export const saveChannel=记('saveChannel'),toggleChannel=记('toggleChannel'),deleteChannel=记('deleteChannel'),saveMainChannel=记('saveMainChannel'),toggleMainChannel=记('toggleMainChannel'),deleteMainChannel=记('deleteMainChannel'),addChannelInvest=记('addChannelInvest'),deleteChannelInvest=记('deleteChannelInvest');
     export const listChannelInvests=async()=>({ok:true,能录:true,rows:[{id:'i1',amount:1200,currency:'CNY',date:'2026-11-01',remark:'十月投流',userName:'小王',createdAt:'2026-11-01T00:00:00Z'},{id:'i2',amount:300,currency:'CNY',date:'2026-11-02',remark:null,userName:'小王',createdAt:'2026-11-02T00:00:00Z'}]});`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -28,7 +28,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import ChannelsView from '@/app/(app)/channels/ChannelsView';import AttachmentsPanel from '@/components/AttachmentsPanel';
+    import ChannelsView from '@/packs/channels/ui/ChannelsView';import AttachmentsPanel from '@/components/AttachmentsPanel';
     const root=createRoot(document.getElementById('root'));
     const 长名=${JSON.stringify(长名)};
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u1',name:'运营甲',email:'a',role:'SALES',active:true}];

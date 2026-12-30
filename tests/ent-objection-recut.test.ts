@@ -3,7 +3,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/enterprise/objection-guard", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/objection-guard")>();
   return { ...m, 读全部待裁定行: vi.fn(m.读全部待裁定行), 项目有未裁定异议: vi.fn(m.项目有未裁定异议) };
@@ -17,6 +16,7 @@ import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 待确认的交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 读全部待裁定行, 项目有未裁定异议 } from "@/lib/enterprise/objection-guard";
 import { 超时转扫一遍, 客户随线索, 超时转生效key, 超时通知种类 } from "@/lib/enterprise/reply-overdue";
 
@@ -46,6 +46,12 @@ const 记待裁定 = (customerId: string, 异议人: string, 接手人: string, 
       objectorUserId: 异议人, operatorUserId: 老板.id, toOwnerId: 接手人, status: "待裁定", expiresAt: new Date(Date.now() + 30 * 日), reason: "不同意",
     },
   });
+/** 本人发起的移交先是待审核：直属上级审过，接手人才看得到、能确认 */
+const 审过 = async () => {
+  当(组长);
+  const h = await prisma.entHandover.findFirstOrThrow({ where: { status: "待审核" } });
+  expect(await 审核通过交接(h.id, h.toUserId)).toMatchObject({ ok: true });
+};
 const 裁完 = (id: string) => prisma.entTransferObjection.update({ where: { id }, data: { status: "维持" } });
 
 beforeEach(async () => {
@@ -81,6 +87,7 @@ describe("确认交接：客户上有待裁定异议时拦，裁定后放行", (
     const c = await 客户(销售.id);
     当(销售);
     expect(await assignSalesOwner([c.id], 接手.id, null, undefined, { 说明: "我想交给他" })).toMatchObject({ ok: true, 申请移交: true });
+    await 审过();
     const 异议 = await 记待裁定(c.id, 销售.id, 同事.id);
     当(接手);
     const 交接 = (await 待确认的交接()).等我确认[0];
@@ -97,6 +104,7 @@ describe("确认交接：客户上有待裁定异议时拦，裁定后放行", (
     const p = await prisma.project.create({ data: { name: "某项目", customerId: c.id, ownerId: 同事.id, creatorId: 同事.id, phase: "线索" } });
     当(销售);
     expect(await assignSalesOwner([c.id], 接手.id, null, undefined, { 说明: "交出去" })).toMatchObject({ ok: true, 申请移交: true });
+    await 审过();
     await 记待裁定(c.id, 同事.id, 接手.id, p.id);
     当(接手);
     const 交接 = (await 待确认的交接()).等我确认[0];
@@ -109,6 +117,7 @@ describe("确认交接：客户上有待裁定异议时拦，裁定后放行", (
     const 乙 = await 客户(销售.id);
     当(销售);
     expect(await assignSalesOwner([甲.id, 乙.id], 接手.id, null, undefined, { 说明: "交出去" })).toMatchObject({ ok: true, 申请移交: true });
+    await 审过();
     await prisma.customer.update({ where: { id: 乙.id }, data: { salesOwnerId: 同事.id } });
     await 记待裁定(乙.id, 同事.id, 接手.id);
     当(接手);
@@ -123,6 +132,7 @@ describe("确认交接：客户上有待裁定异议时拦，裁定后放行", (
     const 乙 = await 客户(销售.id);
     当(销售);
     expect(await assignSalesOwner([甲.id, 乙.id], 接手.id, null, undefined, { 说明: "交出去" })).toMatchObject({ ok: true, 申请移交: true });
+    await 审过();
     await 记待裁定(乙.id, 销售.id, 同事.id);
     当(接手);
     const 交接 = (await 待确认的交接()).等我确认[0];

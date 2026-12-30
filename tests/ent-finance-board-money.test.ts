@@ -1,7 +1,7 @@
 /** 财务板块算钱（T-1056）：方案 v7「二之二」验算表每行一条，加几条边角。金额都是编的，时间是注入的毫秒数 */
 import { describe, it, expect } from "vitest";
-import { 分, 应收of, 算一份, 冲抵, 款齐of, 阶段调到应收, 平台结转, 平台合计, 批到账of, 拆老单, 默认归, 合计们, type 到账, type 退款, type 阶段, 期初分, type 平台单, type 平台批 } from "@/lib/project/finance-board/money";
-import { 是老单 } from "@/lib/project/finance-board/order-age";
+import { 分, 应收of, 算一份, 冲抵, 款齐of, 阶段调到应收, 平台结转, 平台合计, 批到账of, 拆老单, 默认归, 合计们, type 到账, type 退款, type 阶段, 期初分, type 平台单, type 平台批 } from "@/packs/finance/lib/board/money";
+import { 是老单 } from "@/packs/finance/lib/board/order-age";
 
 const 万 = (n: number) => 分(n * 10000);
 const T0 = 1_900_000_000_000;

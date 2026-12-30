@@ -1,12 +1,12 @@
 /** 装配层：附件接口（api/attachments）要财务、飞书两个包做的事（解耦，T-1707）。没装时找不到、不放行，或原样返回入参：财务的附件不许因此落到别的查看规矩上；顶层不许调用口；出错照原样往外抛，不许 catch */
 import { 装着 } from "./installed";
-import { 带验收事件 } from "@/lib/project/finance-board/stage-db";
-import { 删到账凭证, 认批次附件, 已确认凭证不能删话 } from "@/lib/project/finance-board/platform-attach";
-import { 删验收报告行 } from "@/lib/project/finance-board/accept-day";
-import { 待办原件 } from "@/lib/project/finance-board/todo-detail";
-import { 认凭证挂件, 凭证所在 } from "@/lib/project/proof-db";
-import { 能看改价全部 } from "@/lib/project/finance-board/price-read";
-import { 原文附件名 } from "@/lib/enterprise/feishu-attach";
+import { 带验收事件 } from "@/packs/finance/lib/board/stage-db";
+import { 删到账凭证, 认批次附件, 已确认凭证不能删话 } from "@/packs/finance/lib/board/platform-attach";
+import { 删验收报告行 } from "@/packs/finance/lib/board/accept-day";
+import { 待办原件 } from "@/packs/finance/lib/board/todo-detail";
+import { 认凭证挂件, 凭证所在 } from "@/packs/finance/lib/proof-db";
+import { 能看改价全部 } from "@/packs/finance/lib/board/price-read";
+import { 原文附件名 } from "@/packs/feishu/lib/feishu-attach";
 import type { 包名 } from "@/lib/pack-slots";
 
 export function 附件口of(装: (包: 包名) => boolean = 装着) {

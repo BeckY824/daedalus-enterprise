@@ -20,7 +20,7 @@ beforeAll(async () => {
       功能开关:{market_judge:true,scan_detect:true,auto_assign:true,finance_mgmt:false,feishu_inbound:false,paste_direct_write:false,paste_autofill:false}};
     window.__render=()=>createRoot(document.getElementById('root')).render(<App><main className="main app-content" style={{padding:'var(--main-pad, 22px 26px)'}}>
       <V business={DEFAULT_BUSINESS} users={[]} me={{id:'u1',name:'编造甲',email:'u1',role:'SALES',title:''}} isAdmin 身份="系统管理员" 企业版 我的角色={['director']} 组织架构={组织架构}
-        logs={[]} llm={{source:null,baseUrl:'',model:'',keyMasked:null,options:[]}} aiUsage={[]} 机器={null}/></main></App>);`);
+        logs={[]} llm={{source:null,baseUrl:'',model:'',keyMasked:null,options:[]}} aiUsage={[]} /></main></App>);`);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });

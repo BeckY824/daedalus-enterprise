@@ -48,7 +48,7 @@ vi.mock("@/lib/prisma", async () => {
 // 计量授权：默认缺失 = 非计量（c2 现状，其余用例不受影响）；计量那条用例临时放一份只记账授权
 const 授权桩 = vi.hoisted(() => ({ 状态: { 状态: "缺失", 原因: "x" } as unknown }));
 vi.mock("@/lib/license", async (原) => ({ ...(await 原<Record<string, unknown>>()), 读授权: () => 授权桩.状态 }));
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 vi.mock("@/lib/enterprise/recording/rec-store", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/recording/rec-store")>();
   return { ...m, 拼段: async (...a: Parameters<typeof m.拼段>) => { if (钩.拼段前) await 钩.拼段前(); return m.拼段(...a); } };
@@ -75,7 +75,7 @@ import { resetAiQuota, consumeAiQuota, AI_LIMIT } from "@/lib/ai-quota";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 取给转写, 样例编号头, 样例目录 } from "@/lib/enterprise/recording/rec-read";
-import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
+import { 读项目主题 } from "@/packs/coach/lib/coach-topic-db";
 import { 录音根, 写片, 片读超时 } from "@/lib/enterprise/recording/rec-store";
 import { 转写一轮, 清转写内存, 大文件交法键, 读任务们, 拼全文, 整理一轮 } from "@/lib/enterprise/recording/rec-jobs";
 import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写连接, 重试转写失败, 上次测试键 } from "@/lib/enterprise/recording/rec-asr-settings";

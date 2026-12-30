@@ -8,7 +8,7 @@ import { NextRequest } from "next/server";
 import { SignJWT, decodeJwt } from "jose";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 认飞书用户, 换飞书身份, 飞书登录凭据, 飞书授权地址, 对外地址, 飞书登录出错 } from "../src/lib/enterprise/feishu-login";
+import { 认飞书用户, 换飞书身份, 飞书登录凭据, 飞书授权地址, 对外地址, 飞书登录出错 } from "@/packs/feishu/lib/feishu-login";
 import { proxy } from "../src/proxy";
 
 afterAll(() => prisma.$disconnect());

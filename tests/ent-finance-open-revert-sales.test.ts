@@ -23,7 +23,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 改节点 } from "@/lib/project/db";
-import { 财务步还差 } from "@/lib/project/finance-required-db";
+import { 财务步还差 } from "@/packs/finance/lib/finance-required-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 客户: string;

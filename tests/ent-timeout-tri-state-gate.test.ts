@@ -5,7 +5,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "乙", email: "yi", role: "SALES", title: "", avatar: null as string | null } }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
@@ -23,7 +22,7 @@ import { 项目沟通须知 } from "@/app/(app)/projects/actions";
 import { 建档向导数据 } from "@/app/(app)/projects/new/wizard-data";
 import { 即将逾期粗筛, 即将逾期紧筛 } from "@/lib/project/home-cards";
 import { 回收提醒 } from "@/lib/review/metrics";
-import { 复盘概况of } from "@/lib/project/review-extras-db";
+import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 回收条们 } from "@/lib/project/review-extras";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";

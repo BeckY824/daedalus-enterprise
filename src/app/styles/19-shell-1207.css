@@ -343,7 +343,7 @@
 .cu-ho-row .cu-ho-desc { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
 .cu-ho-row .cu-ho-acts { flex: none; margin-left: auto; justify-content: flex-end; min-width: 132px; }
 .sc-panel-wrapmain { white-space: normal; }
-.sc-panel-full { flex-basis: 100%; }
+.sc-panel-full { flex-basis: 100%; min-width: 0; }
 .sc-bar-sub-flush::before { content: none; }
 .sc-panel-row-block { display: block; }
 .sc-panel-row-block .sc-bar-sub-flush { color: var(--text-muted); white-space: normal; overflow-wrap: anywhere; }

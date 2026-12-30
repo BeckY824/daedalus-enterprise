@@ -21,7 +21,6 @@ vi.mock("@/generated/prisma", async (原) => {
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams(), redirect: (u: string) => { throw new Error(`redirect:${u}`); } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -34,8 +33,8 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
 import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
-import { 发起变更, 审变更, 撤回变更, 传签好件 } from "@/lib/project/finance-board/contract-change-db";
-import { 告诉接手人要传签好件 } from "@/lib/project/finance-board/change-sign-taken";
+import { 发起变更, 审变更, 撤回变更, 传签好件 } from "@/packs/finance/lib/board/contract-change-db";
+import { 告诉接手人要传签好件 } from "@/packs/finance/lib/board/change-sign-taken";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 
 type 人 = { id: string; name: string; email: string; role: string };

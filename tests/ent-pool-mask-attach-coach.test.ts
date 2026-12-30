@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 
 const 桩 = vi.hoisted(() => ({ 我: "" }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: () => true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: () => true }));
 vi.mock("@/lib/auth", async (原) => {
   const 谁 = async () => ({ id: 桩.我, name: `名${桩.我}`, email: `${桩.我}@t`, role: "SALES", title: "", avatar: null });
   return { ...(await 原<object>()), requireUser: 谁, getCurrentUser: 谁 };
@@ -23,14 +23,14 @@ import { GET as 列, POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取 } from "@/app/api/attachments/[id]/route";
 import { 附件文件, 存附件 } from "@/lib/attachments";
 import { 客户沟通汇总 } from "@/lib/enterprise/customer-follow-feed";
-import { 待回复主题of, 复盘主题of, 读一条主题, 读项目主题 } from "@/lib/enterprise/coach-topic-db";
+import { 待回复主题of, 复盘主题of, 读一条主题, 读项目主题 } from "@/packs/coach/lib/coach-topic-db";
 import { 卡点看板, 可选原因们 } from "@/lib/project/blocker";
-import { 待确认列表 } from "@/lib/enterprise/feishu-inbox";
+import { 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";
 import { 角色字典, 异常类别字典 } from "@/lib/project/db";
 import { 公海附件名 } from "@/lib/enterprise/pool-attach-name";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 列凭证附件 } from "@/lib/project/proof-db";
+import { 列凭证附件 } from "@/packs/finance/lib/proof-db";
 
 const 现在 = new Date("2001-01-31T04:00:00.000Z");
 const 刚才 = new Date(现在.getTime() - 600_000);

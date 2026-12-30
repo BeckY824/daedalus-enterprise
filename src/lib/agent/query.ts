@@ -233,7 +233,7 @@ export const 表们 = {
       下一步: { 列: "nextStepText", 名: "下一步", 型: "文本" },
       尾款结清: { 列: "balanceSettled", 名: "是否尾款结清", 型: "真假" },
       验收通过: { 列: "acceptancePassed", 名: "是否验收通过", 型: "真假" },
-      // 已开票（12-15 第三批，迁移 176）：只能查，AI 不代勾（lib/project/invoiced.ts）
+      // 已开票（12-15 第三批，迁移 176）：只能查，AI 不代勾（packs/finance/lib/invoiced.ts）
       已开票: { 列: "invoiced", 名: "是否已开票", 型: "真假" },
       开票勾选时间: { 列: "invoicedAt", 名: "勾已开票的时间", 型: "日期" },
       提成待判定时间: { 列: "commissionOfflinePendingAt", 名: "标提成待判定的时间（空 = 没标；标了的项目不阻断、不固定提成，结清时提醒财务判定；和「已交付结清」一起筛 = 待判定且已结清）", 型: "日期" },

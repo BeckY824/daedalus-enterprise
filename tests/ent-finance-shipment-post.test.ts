@@ -16,8 +16,8 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 看全部 } from "@/lib/team-scope";
-import { 内容版本 } from "@/lib/project/finance-board/content-version";
-import * as 动作 from "@/app/(app)/projects/[id]/finance/shipment-actions";
+import { 内容版本 } from "@/packs/finance/lib/board/content-version";
+import * as 动作 from "@/packs/finance/ui/projects/id/finance/shipment-actions";
 
 const T0 = new Date(1_900_000_000_000);
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

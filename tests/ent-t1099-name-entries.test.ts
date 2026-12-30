@@ -45,7 +45,7 @@ import { 合并客户 } from "@/app/(app)/customers/merge-actions";
 import { convertLead, mergeLeadInto } from "@/app/(app)/leads/actions";
 import { 预览导入, 执行导入 } from "@/app/(app)/customers/import-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
-import { 挑客户写入飞书入站 } from "@/app/(app)/feishu-inbox/actions";
+import { 挑客户写入飞书入站 } from "@/packs/feishu/ui/feishu-inbox/actions";
 import { 猜列, 字段表 } from "@/lib/import/fields";
 import { 导出客户, 开始完整导出, 读取完整导出批次 } from "@/app/(app)/customers/export-action";
 import OverviewPage from "@/app/(app)/overview/page";
@@ -56,7 +56,7 @@ import { 北京日期 } from "./helpers/beijing-date";
 
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: () => true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: () => true }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
 
 const 人 = { 老板: "ne_boss", 教练: "ne_coach", 甲: "ne_a", 乙: "ne_b" } as const;
 type 谁 = keyof typeof 人;

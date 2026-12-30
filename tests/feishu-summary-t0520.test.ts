@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { 校对日期, 换算表, 换算说明, 聊天日们, 写日 } from "@/lib/enterprise/feishu-summary-date";
-import { 认我方, 说话人们, 谁是谁说明, 总结提示, 出总结 } from "@/lib/enterprise/feishu-summary";
+import { 认我方, 说话人们, 谁是谁说明, 总结提示, 出总结 } from "@/packs/feishu/lib/feishu-summary";
 
 const 年 = 2031;
 const 两位 = (n: number) => String(n).padStart(2, "0");

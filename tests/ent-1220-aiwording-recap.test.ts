@@ -7,7 +7,6 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 const 态 = vi.hoisted(() => ({ user: { id: "", name: "测试销售甲", email: "s1@x", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 态.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/report-run", async (原) => {
   const 模 = await 原<typeof import("@/lib/report-run")>();
   return {

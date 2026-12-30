@@ -13,7 +13,7 @@ import { prisma } from "../prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 是系统管理员, type 谁 } from "./permissions";
 import type { 组织 } from "./org-core";
-import type { 业务线 } from "@/lib/sync/dept-policy";
+import type { 业务线 } from "@/lib/role-policy";
 import { 客户属线条件, 客户说不清线, 项目属线条件, 项目说不清线 } from "./line-viewer";
 import { 看全部 } from "@/lib/team-scope";
 import { 按主键取没删的 } from "./soft-delete-core";

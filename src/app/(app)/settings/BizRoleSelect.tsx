@@ -1,7 +1,7 @@
 "use client";
 
 import { Select, type SelectProps } from "antd";
-import { 角色名, 业务角色, 角色组合问题 } from "@/lib/sync/dept-policy";
+import { 角色名, 业务角色, 角色组合问题 } from "@/lib/role-policy";
 
 /**
  * 业务角色多选框（企业版）：组织架构每人一行、团队成员「新增成员」两处共用一份，选项、灰掉的规则、每项下面那行说明都在这里，

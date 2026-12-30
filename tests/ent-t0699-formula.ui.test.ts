@@ -20,16 +20,16 @@ const 桩: Plugin = { name: "t0699u3", setup(b) {
   stub(/^@\/components\/NavProgress$/, "export const LinkPending=()=>null;");
   stub(/commission-formula-actions$/, "export const 公式没固定名单=async id=>{(window.__查名单??=[]).push(id);return window.__名单??{ok:true,单:null}};export const 存提成公式=async x=>{(window.__公式??=[]).push(x);return window.__回??{ok:true,变了:true,补固定:1}};export const 读公式试算=async(id,f)=>{(window.__试过??=[]).push([id,f]);return window.__试回??window.__默认试()};");
   stub(/commission-actions$/, "const f=async()=>({ok:true});export const 改按人提成比例=async x=>{(window.__按人??=[]).push(x);return window.__回按人??{ok:true,变了:true}};export const 存项目底价=f,存提成分配=f,更正实际提成=f;");
-  stub(/(^|\/)\.\.\/actions$/, "const f=async()=>({ok:true});export const 标项目提成已线下结清=f,判项目提成待判定=f;");
+  stub(/(^|\/)\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "const f=async()=>({ok:true});export const 标项目提成已线下结清=f,判项目提成待判定=f;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
 beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import Card from '@/app/(app)/settings/seg/PerUserRates';
-    import {ProjectCommissionCard} from '@/app/(app)/projects/[id]/ProjectCommission';
-    import {试算公式,公式白话,底价溢价公式} from '@/lib/project/commission-formula-words';
+    import Card from '@/packs/finance/ui/settings/seg/PerUserRates';
+    import {ProjectCommissionCard} from '@/packs/finance/ui/projects/id/ProjectCommission';
+    import {试算公式,公式白话,底价溢价公式} from '@/packs/finance/lib/commission-formula-words';
     const root=createRoot(document.getElementById('root'));
     const 壳=(x)=>root.render(<ConfigProvider locale={zhCN}><App><div style={{padding:12}}>{x}</div></App></ConfigProvider>);
     const 人们=[{id:'u1',name:'甲同学',范围:'内贸'},{id:'u2',name:'乙同学',范围:'外贸'}];

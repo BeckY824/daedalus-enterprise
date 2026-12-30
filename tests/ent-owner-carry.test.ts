@@ -26,8 +26,6 @@ vi.mock("@/lib/enterprise/field-perm", async (原) => {
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/lib/project/org-rules-store", async (原) => {
   const 真 = await 原<typeof import("@/lib/project/org-rules-store")>();
@@ -52,6 +50,7 @@ import { 分配线索, 自动分配线索, 向导自动分配, 批量自动分�
 import { 自动分配不参与key, 不设配额key, 本月加额, 本月已分, 我分出去的 } from "@/lib/enterprise/lead-assign";
 import { assignSalesOwner, patchCustomer, saveCustomer, 撤销改负责人, 转走项目预览of } from "@/app/(app)/customers/actions";
 import { 待确认的交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 批量结果说法, 转走项目说法 } from "@/lib/carry-over";
 import { 换负责人怎么来的 } from "@/lib/owner-log";
 import { 持有数 } from "@/lib/project/db";
@@ -109,6 +108,15 @@ const 项目 = async (customerId: string, ownerId: string, extra: Record<string,
 };
 const 待办 = async (customerId: string, ownerId: string, title = "打电话") => (await prisma.task.create({ data: { title, customerId, ownerId } })).id;
 const 计划 = async (customerId: string, ownerId: string, subject = "回访") => (await prisma.followPlan.create({ data: { subject, plannedAt: new Date(), customerId, ownerId } })).id;
+
+/** T-1752：本人发起的那笔先是待审核，由记下的直属上级过审（没有的由总管理过） */
+const 过审 = async (发起人: string) => {
+  const h = await prisma.entHandover.findFirstOrThrow({ where: { byUserId: 发起人, fromUserId: 发起人, status: "待审核" } });
+  const u = h.reviewerId ? await prisma.user.findUniqueOrThrow({ where: { id: h.reviewerId } }) : null;
+  const 审: 人 = u ? { id: u.id, name: u.name, email: u.email, role: u.role, title: "", avatar: null } : 总管;
+  expect(await 以(审, () => 审核通过交接(h.id, h.toUserId))).toMatchObject({ ok: true });
+  return 审;
+};
 
 const 客户负责人 = async (c: string) => (await prisma.customer.findUniqueOrThrow({ where: { id: c } })).salesOwnerId;
 const 项目of = (p: string) => prisma.project.findUniqueOrThrow({ where: { id: p } });
@@ -1689,6 +1697,10 @@ describe("市场转销售：客户层三个入口的通知也写条数（P-转-1
   it("确认交接：接手人发起时那条就写，确认后发起人那条也写（按确认那刻数）", async () => {
     const c = await 市场带活();
     const { h, 组长 } = await 混批走交接([c], 甲);
+    // 组长转自己名下那条先审核（T-1752）：审过前接手人收不到，审核人收到一条
+    expect((await 交接(甲)).map((n) => n.body)).toEqual([`确认之前这些客户还在原负责人名下，确认后才转到你名下。${句}`]);
+    expect((await 交接(总管)).filter((n) => n.title.includes("等你审核"))).toHaveLength(1);
+    await 过审(组长.id);
     // 陪着的销售客户那条不说；那条是组长转自己名下的，按申请移交写（P-转-16）
     expect((await 交接(甲)).map((n) => n.body).sort()).toEqual([申请那句, `确认之前这些客户还在原负责人名下，确认后才转到你名下。${句}`].sort());
     await 待办(c, 市场.id, "发起后又多一条");
@@ -1706,7 +1718,10 @@ describe("市场转销售：客户层三个入口的通知也写条数（P-转-1
     await 以(市场, () => assignSalesOwner([c], 甲.id, null, undefined, { 说明: "测试原因" }));
     expect((await 分配(甲))[0].body).toBe(因);
     const d = await 客户(市场.id);
-    await 混批走交接([d], 乙);
+    const { 组长 } = await 混批走交接([d], 乙);
+    expect((await 交接(乙)).map((n) => n.body)).toEqual(["确认之前这些客户还在原负责人名下，确认后才转到你名下。"]);
+    expect((await 交接(总管)).filter((n) => n.title.includes("等你审核"))).toHaveLength(1);
+    await 过审(组长.id);
     expect((await 交接(乙)).map((n) => n.body).sort()).toEqual([申请那句, "确认之前这些客户还在原负责人名下，确认后才转到你名下。"].sort());
   });
 
@@ -2140,6 +2155,7 @@ describe("转客户：名下全部项目（含同事在推的）随客户给接�
       await 项目(c, 甲.id);
       // P-转-16 起总管理批量转直接转；负责人本人（甲）转自己的走申请
       expect(await 以(甲, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: true, 交接中: 1 });
+      await 过审(甲.id);
       const [h] = (await 以(丙, () => 待确认的交接())).等我确认;
       const r = await 以(丙, () => 确认交接(h.id));
       expect(r.ok).toBe(false);
@@ -2386,6 +2402,7 @@ describe("转客户：名下全部项目（含同事在推的）随客户给接�
       const c = await 客户(甲.id);
       await 项目(c, 甲.id);
       expect(await 以(甲, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: true, 交接中: 1 });
+      await 过审(甲.id);
       const [h] = (await 以(丙, () => 待确认的交接())).等我确认;
       const r = await 以(丙, () => 确认交接(h.id));
       expect(r.ok).toBe(false);
@@ -2436,6 +2453,8 @@ describe("负责人兼任市场和销售：按销售算，转出时待办和计�
       const 兼任 = await 造兼任(写法);
       const x = await 他的客户(兼任.id);
       expect(await 以(兼任, () => assignSalesOwner([x.c], 甲.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: true, 交接中: 1 });
+      await 都归(x, 兼任.id);
+      await 过审(兼任.id);
       await 都归(x, 兼任.id);
       const h = (await 以(甲, () => 待确认的交接())).等我确认[0];
       expect(h.确认说明).toContain("没做完的待办和计划，都转到你名下");

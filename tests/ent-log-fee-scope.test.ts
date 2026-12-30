@@ -5,7 +5,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -16,8 +15,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 日志范围of } from "@/lib/enterprise/log-scope";
 import { 读操作日志, 日志取数上限 } from "@/lib/enterprise/log-read";
-import { 加费用字段 } from "@/lib/project/fee-fields-admin";
-import { 费用值动作 } from "@/lib/project/fee-values";
+import { 加费用字段 } from "@/packs/finance/lib/fee-fields-admin";
+import { 费用值动作 } from "@/packs/finance/lib/fee-values";
 
 const 起点 = 1_700_000_000_000;
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

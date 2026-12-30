@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const 目录 = join(__dirname, "../src/lib/enterprise");
+const 目录 = join(__dirname, "../src/packs/feishu/lib");
 const 文件们 = readdirSync(目录).filter((f) => /^feishu.*\.ts$/.test(f));
 const 读 = (f: string) => readFileSync(join(目录, f), "utf8");
 

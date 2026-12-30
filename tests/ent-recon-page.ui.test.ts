@@ -12,10 +12,10 @@ let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "recon-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷||0)+1}});");
-  stub(/^\.\/recon-actions$/, `
+  stub(/^\.\/recon-actions$|^@\/packs\/finance\/ui\/invoicing\/recon-actions$/, `
     const 段=(名)=>async(...a)=>{window.__调.push([名,...a]);await new Promise(r=>setTimeout(r,20));return window.__果[名].shift()};
     export const 写核对表一段=段('写'), 撤核对表一段=段('撤');`);
-  stub(/^\.\/import-unfixed-actions$/, "export const 导入没固定名单=async()=>({ok:true,单:null});");
+  stub(/^\.\/import-unfixed-actions$|^@\/packs\/finance\/ui\/settings\/import-unfixed-actions$/, "export const 导入没固定名单=async()=>({ok:true,单:null});");
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   stub(/^@\/components\/NavProgress$/, "export const LinkPending=()=>null;");
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -23,7 +23,7 @@ const plugin: Plugin = { name: "recon-ui", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import ReconImport from '@/app/(app)/invoicing/ReconImport';
+    import ReconImport from '@/packs/finance/ui/invoicing/ReconImport';
     createRoot(document.getElementById('root')).render(<App><ReconImport 批次们={window.__批||[]} 还有更早={!!window.__早}/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
@@ -55,7 +55,7 @@ async function 打开(宽: number, { 批次 = [] as unknown[], 果 = {} as Recor
   });
   await page.goto("http://inv.test/");
   await page.evaluate(([批次, 果, 早]) => Object.assign(window, { __批: 批次, __果: 果, __早: 早, __调: [] }), [批次, 果, 早] as const);
-  await page.addStyleTag({ content: `${读全局样式().match(/:root\s*\{[^}]*\}/g)?.join("\n") ?? ""}\n${fs.readFileSync("src/app/(app)/invoicing/invoicing-page.css", "utf8")}` });
+  await page.addStyleTag({ content: `${读全局样式().match(/:root\s*\{[^}]*\}/g)?.join("\n") ?? ""}\n${fs.readFileSync("src/packs/finance/ui/invoicing/invoicing-page.css", "utf8")}` });
   await page.addScriptTag({ content: bundle });
   return { page, 提交, errors, 调: () => page.evaluate(() => (window as unknown as { __调: unknown[][] }).__调) };
 }

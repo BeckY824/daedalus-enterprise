@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { 处理飞书事件请求, 预检飞书事件 } from "@/lib/enterprise/feishu-events";
-import { 限量读 } from "@/lib/enterprise/feishu-read-body";
+import { 处理飞书事件请求, 预检飞书事件 } from "@/packs/feishu/lib/feishu-events";
+import { 限量读 } from "@/packs/feishu/lib/feishu-read-body";
 import { 包没装 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";

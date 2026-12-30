@@ -11,8 +11,6 @@ import { businessValueOf } from "@/lib/business-clock";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/app/(app)/follow-ups/plans/PlansView", () => ({ default: () => null }));
 
@@ -21,7 +19,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 复盘待办of } from "@/lib/project/board-todos-db";
+import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
 import { 回访计划去项目 } from "@/lib/project/after-sale-plan-link";
 import { 到期提醒扫一遍, 忘掉到期提醒节流 } from "@/lib/enterprise/due-notice";
 import { 等通知推完 } from "@/lib/enterprise/notify";

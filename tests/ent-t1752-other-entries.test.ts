@@ -1,7 +1,6 @@
 /** T-1752 甲四：带不了确认的入口（编辑页、就地改、AI 卡、撤销、旧转让单）。数据全是编的，不依赖今天 */
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath() {}, revalidateTag() {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 const 当前 = vi.hoisted(() => ({ 我: { id: "sys", name: "sys", role: "SALES" } }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUser: async () => 当前.我 }));
@@ -66,13 +65,13 @@ const 单 = (from: string, to: string, lineConfirm: string | null = null, kind =
 const 项 = (ownerId: string, bizLine: string) => prisma.project.create({ data: { id: "p", name: "p", customerId: "c", ownerId, creatorId: ownerId, bizLine, phase: "商机", node: "痛点挖掘" } });
 const 状态 = async () => (await prisma.entHandover.findUniqueOrThrow({ where: { id: "h" } })).status;
 
-it("旧转让单带内贸项目：确认时拒，通知发起人撤回、请上级重转", async () => {
+it("旧转让单带内贸项目：确认时拒，通知发起人撤回后重新发起", async () => {
   await 客("c", "w1", "外贸");
   await 项("w1", "内贸");
   await 单("w1", "w2");
-  expect(await 做("w2", () => 确认交接("h"))).toMatchObject({ ok: false, error: expect.stringContaining("请上级重转") });
+  expect(await 做("w2", () => 确认交接("h"))).toMatchObject({ ok: false, error: expect.stringContaining("撤回后重新发起") });
   expect([await 负责人("c"), await 状态()]).toEqual(["w1", "待确认"]);
-  expect(await prisma.entNotice.findFirst({ where: { userId: "sys", title: { contains: "重新转让" } } })).not.toBeNull();
+  expect(await prisma.entNotice.findFirst({ where: { userId: "sys", title: { contains: "撤回后重新发起" } } })).not.toBeNull();
 });
 it("单上有 lineConfirm：照常确认，写确认的线", async () => {
   await 客("c", "w1", "外贸");
@@ -85,7 +84,7 @@ it("单上有 lineConfirm：照常确认，写确认的线", async () => {
 it("改接手人后变跨线：拒", async () => {
   await 客("c", "n1", "内贸");
   await 单("n1", "n2", null, "转让", "n1");
-  expect(await 做("n1", () => 改接手人("h", "w1"))).toMatchObject({ ok: false, error: expect.stringContaining("重新转让") });
+  expect(await 做("n1", () => 改接手人("h", "w1"))).toMatchObject({ ok: false, error: expect.stringContaining("撤回后重新发起") });
   expect((await prisma.entHandover.findUniqueOrThrow({ where: { id: "h" } })).toUserId).toBe("n2");
 });
 it("同线改接手人照旧", async () => {

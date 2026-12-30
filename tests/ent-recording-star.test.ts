@@ -13,11 +13,11 @@ import { 清能力缓存 } from "@/lib/capability-store";
 import { 注入授权读取, 现状放行新增, 能力表 } from "@/lib/capability";
 import { 注入能力载入器, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
 import { 读组织于 } from "@/lib/enterprise/org";
-import { 查话术, 删话术 } from "@/lib/enterprise/script-lib";
-import { 能改话术 } from "@/lib/enterprise/script-perm";
+import { 查话术, 删话术 } from "@/packs/coach/lib/script-lib";
+import { 能改话术 } from "@/packs/coach/lib/script-perm";
 import {
   录音加精开着, 下级闭包, 我的确认角色, 读确认设置, 存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 查待确认, 默认确认角色, 默认业务线, 是确认人, 能进待确认,
-} from "@/lib/enterprise/recording-star";
+} from "@/packs/coach/lib/recording-star";
 
 type 人 = { id: string; role: string; name: string };
 const 人们: Record<string, 人> = {};
@@ -307,7 +307,7 @@ describe("确认人设置变更", () => {
 describe("开关两态与入口（源码守）", () => {
   const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "../src", p), "utf8");
   it("每个动作先过 门（开关 + 视图），写动作 门(true)；读动作关着回 null / 空", () => {
-    const 动作 = 读("app/(app)/script-library/star-actions.ts");
+    const 动作 = 读("packs/coach/ui/script-library/star-actions.ts");
     expect(动作).toMatch(/if \(!录音加精开着\(\)\) return \{ ok: false, 错: 没开话 \}/);
     expect((动作.match(/await 门\(true\)/g) ?? []).length).toBe(5);
     expect((动作.match(/await 门\(false\)/g) ?? []).length).toBe(3);
@@ -319,7 +319,7 @@ describe("开关两态与入口（源码守）", () => {
   });
   it("来源录音可见：页面按附件同一判定（认附件父记录），看不到只给文字", () => {
     expect(读("app/(app)/script-library/page.tsx")).toContain("认附件父记录(a, false)");
-    expect(读("app/(app)/script-library/ScriptLibraryView.tsx")).toContain("slib-source-hidden");
+    expect(读("packs/coach/ui/script-library/ScriptLibraryView.tsx")).toContain("slib-source-hidden");
   });
 });
 
@@ -445,7 +445,7 @@ describe("待确认入口 = 勾选的确认类别里真能确认的人（1212A-6
     const 重 = await 提名(人们.other, org, 录音, "", 可见);
     expect(重).toMatchObject({ ok: false });
     expect(JSON.stringify(重)).not.toContain("话术库");
-    const 按钮 = fs.readFileSync(path.resolve(__dirname, "../src/components/RecordingStarButton.tsx"), "utf8");
+    const 按钮 = fs.readFileSync(path.resolve(__dirname, "../src/packs/coach/ui/components/RecordingStarButton.tsx"), "utf8");
     expect(按钮).toContain("撤销录音提名");
     expect(按钮).toContain('data-testid="star-withdraw-inline"');
   });

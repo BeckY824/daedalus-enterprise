@@ -1,8 +1,8 @@
 /** T-0699 U3：公式的白话、草稿哪一行不对、试算、快照拆成算式（纯函数）。数都是编的 */
 import { describe, expect, it } from "vitest";
-import { 固定行说明 } from "@/lib/project/commission";
-import type { 公式, 公式费用项, 公式项id } from "@/lib/project/commission-formula";
-import { 公式白话, 底价溢价公式, 快照白话, 快照行话, 快照限额话, 空公式, 草稿问题, 试算公式, 试算要填, type 公式草稿 } from "@/lib/project/commission-formula-words";
+import { 固定行说明 } from "@/packs/finance/lib/commission";
+import type { 公式, 公式费用项, 公式项id } from "@/packs/finance/lib/commission-formula";
+import { 公式白话, 底价溢价公式, 快照白话, 快照行话, 快照限额话, 空公式, 草稿问题, 试算公式, 试算要填, type 公式草稿 } from "@/packs/finance/lib/commission-formula-words";
 
 const 费用们: 公式费用项[] = [{ id: "f1", name: "打样费", enabled: true }, { id: "f2", name: "旧费用", enabled: false }];
 const 钱 = (n: number) => n.toLocaleString("en-US");

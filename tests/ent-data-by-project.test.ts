@@ -9,7 +9,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { prisma } from "@/lib/prisma";
 import { businessDayjs, businessValueOf } from "@/lib/business-clock";
 import { resetDb } from "./reset";
-import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
+import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
 
 let 王: { id: string }, 李: { id: string }, 客户: { id: string };
 

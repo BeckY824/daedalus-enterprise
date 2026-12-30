@@ -1,11 +1,10 @@
 // T-1750（Even E-1745）：麦麦查「提成分配」和提成卡一致：没固定的单上离职组员那行不给；已固定的、市场成员照旧
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 const 查人 = vi.hoisted(() => ({ 次: 0 }));
-vi.mock("@/lib/project/commission-left", async (原) => {
-  const 真 = await 原<typeof import("@/lib/project/commission-left")>();
+vi.mock("@/lib/enterprise/left-members", async (原) => {
+  const 真 = await 原<typeof import("@/lib/enterprise/left-members")>();
   return { ...真, 去掉离职组员: (...a: Parameters<typeof 真.去掉离职组员>) => { 查人.次++; return 真.去掉离职组员(...a); } };
 });
 const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>() }));
@@ -22,7 +21,7 @@ vi.mock("@/generated/prisma", async (原) => {
 });
 import { 都等齐, 是连接探测 } from "./query-log";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 固定实际提成, 读项目提成 } from "@/lib/project/commission-db";
+import { 固定实际提成, 读项目提成 } from "@/packs/finance/lib/commission-db";
 import { 移出组员 } from "@/lib/project/db";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -30,7 +29,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 清能力缓存 } from "@/lib/capability-store";
-import { 钱表收到项目 } from "@/lib/agent/commission-unfixed";
+import { 钱表收到项目 } from "@/packs/finance/lib/agent/commission-unfixed";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 

@@ -15,7 +15,6 @@ import { 看全部 } from "../team-scope";
 import { 去掉锁定的分配方式, 开现场, 落值, 建, 改, 说明跟进随项目, 记没写的格, 读现值, 引用键, 无主客户进公海, 换人带走键, 号码待补, 补号码待补的, 待补行, 库里样, 冲突说明键, 金额没写标记, 是金额没写标记, type 现场, type 改的批 } from "./apply";
 import { 负责人被异议拦, 换负责人碰上移交 } from "./owner-blocks";
 import { 对照被项目合并改指, 对照已随合并话 } from "../enterprise/project-merge-guard";
-import { 有规矩 } from "@/lib/house-rules";
 import { 不接收的负责人们, 导入落暂停话 } from "../enterprise/receive-pause";
 import { 写不进, 没处挂, 规, type 值表 } from "./values";
 import { 别的在写, 重算最近跟进, type 定的一笔 } from "./revert";
@@ -117,7 +116,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
       let 改了 = 0;
       let 建了 = 0;
       // 号码全公司唯一（P-全局-09）：这一组客户、联系人冲突的号一次查完被谁占着（wa-taken.ts），不一笔一查
-      const 号表 = 选 === "采用原系统" && 有规矩("导入")
+      const 号表 = 选 === "采用原系统"
         ? await 号占用(tx, (await 分段查(ids, (段) => tx.entConflict.findMany({ where: { id: { in: 段 }, status: "待定", entity: { in: ["customer", "contact"] } }, select: { incoming: true, fields: true } })))
           .flatMap((c) => { const w = 解<待写 | null>(c.incoming, null); const 格 = 拆说明(c.fields).字段; const 改号 = (["phone", "email", "wechat"] as const).flatMap((k) => (格[k]?.原系统 ? [清号(k, 格[k].原系统)] : [])); return w ? [{ ...w, 没变: undefined, 另号: [...(w.另号 ?? []), ...改号] }] : []; }), 待补行)
         : undefined;
@@ -249,7 +248,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
           新上次[k] = 原系统(k);
           占上(号表, [改号], c.targetId);
           // 企业版客户没有电话（E-260）：老冲突里的客户电话采用原系统 = 号记成待补落到主联系人，客户主表不写
-          if (e === "customer" && k === "phone" && 有规矩("导入")) {
+          if (e === "customer" && k === "phone") {
             if (选 === "采用原系统") await 号码待补(tx, 批.id, c.targetId, 原系统(k));
             continue;
           }

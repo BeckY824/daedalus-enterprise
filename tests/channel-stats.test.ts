@@ -1,12 +1,12 @@
 /**
  * 企业版渠道统计（2026-10-29 渠道改版）：列表那一排数的口径钉在这里，
- * 见 src/lib/enterprise/channel-stats.ts 文件头。
+ * 见 src/packs/channels/lib/channel-stats.ts 文件头。
  */
 import { describe, it, expect } from "vitest";
 import {
   算渠道统计, 算产出比, 运营天数, 拼全称, 拆来源, 产出比分布, 是有效线索, 算成交, 全称分隔, 能录投入, 能管渠道,
   type 统计用项目, type 渠道统计,
-} from "@/lib/enterprise/channel-stats";
+} from "@/packs/channels/lib/channel-stats";
 import { 建组织 } from "@/lib/enterprise/org-core";
 
 const 日 = (s: string) => new Date(`${s}T00:00:00`);

@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => mocks.user, requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/enterprise/recycle-cap", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/recycle-cap")>();
   return { ...m, 回收暂停们: async () => new Map([...mocks.回收满].map((id) => [id, { 超时: 1, 沉睡: 0 }])) as Awaited<ReturnType<typeof m.回收暂停们>> };

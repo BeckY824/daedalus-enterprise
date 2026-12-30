@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`REDIRECT:${u}`); }, notFound: () => { throw new Error("NOT_FOUND"); } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -18,8 +17,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 读项目列表 } from "@/lib/project/list";
 import { 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project/stage-dict";
-import { 项目现在 } from "../src/app/(app)/overview/project-stats";
-import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
+import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
+import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 异常不计金额说明 } from "@/lib/project/amount-pending-words";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

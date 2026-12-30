@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { 可签地址, 签JSAPI, 签名出错 } from "@/lib/enterprise/feishu-jsapi";
+import { 可签地址, 签JSAPI, 签名出错 } from "@/packs/feishu/lib/feishu-jsapi";
 import { 站点源 } from "@/lib/enterprise/site-origin";
 import { 录音点评开着 } from "@/lib/enterprise/recording/rec-db";
 
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /**
- * 飞书网页 JSAPI 鉴权签名（11-21 给录音实测页 /mic-test.html；11-22 PR3 起客户页、独立项目页的按住说话也用，lib/enterprise/feishu-jsapi.ts）。
+ * 飞书网页 JSAPI 鉴权签名（11-21 给录音实测页 /mic-test.html；11-22 PR3 起客户页、独立项目页的按住说话也用，packs/feishu/lib/feishu-jsapi.ts）。
  *
  * - 必须登录（/api 不经 proxy，这里自己查会话），未登录 401，一次飞书请求都不发
  * - 只返回 appId、timestamp、nonceStr、signature；jsapi_ticket 不出服务端

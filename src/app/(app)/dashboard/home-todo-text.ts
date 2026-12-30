@@ -1,5 +1,5 @@
 import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
-import { 待分配筛名 } from "@/lib/enterprise/await-assign-core";
+import { 待分配筛名, 待分配链接 } from "@/lib/enterprise/await-assign-core";
 import type { 待回复主题数 } from "@/lib/enterprise/coach-todo-type";
 import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
 
@@ -40,4 +40,30 @@ export function 提醒话们(x: { 删除: number; 划转: number; 共享: number
     ...段(x.超上限, `名下 ${x.超上限} 人超持有上限`),
     ...段(x.待补 ?? 0, `客户名称待补 ${x.待补} 位`),
   ];
+}
+
+export type 提醒数们 = Parameters<typeof 提醒话们>[0] & { 错线?: number; 待补去?: string };
+/** 有页面的给 去；只在首页摘要条上能办的给 滚（那一行的选择器） */
+export type 今天项 = { key: string; 名: string; 数: number; 去?: string; 滚?: string };
+
+/** 抽屉「今天」的两组（T-1690）：件数只在这里算。本人待办不在这里（抽屉里自己列、自己数）；超持有上限不计数 */
+export function 今天两组(x: 提醒数们 | undefined): { 定: 今天项[]; 办: 今天项[] } {
+  if (!x) return { 定: [], 办: [] };
+  const 有 = (们: 今天项[]) => 们.filter((y) => y.数 > 0);
+  return {
+    定: 有([
+      { key: "line-fix", 名: "分错业务线", 数: x.错线 ?? 0, 去: "/line-fixes" },
+      { key: "delete", 名: "删除申请", 数: x.删除, 去: "/delete-requests" },
+      { key: "transfer", 名: "历史留存划转", 数: x.划转, 去: "/pool/approvals" },
+      { key: "share", 名: "待你确认的项目", 数: x.共享, 滚: "[data-testid=home-share-confirm]" },
+      { key: "giveup", 名: "新分到你可豁免", 数: x.放弃, 滚: "[data-testid=home-giveup]" },
+      { key: "verify", 名: "待复核的线索", 数: x.复核, 滚: "#verify-inbox" },
+    ]),
+    办: 有([
+      { key: "await", 名: 待分配筛名, 数: x.待分配?.条数 ?? 0, 去: 待分配链接 },
+      { key: "coach", 名: "待回复主题", 数: (x.主题?.最早 && x.主题.条数) || 0, 滚: "[data-testid=home-coach-topics]" },
+      { key: "reply", 名: "待回复客户", 数: (x.客户?.最早 && x.客户.条数) || 0, 滚: "[data-testid=home-reply-due]" },
+      { key: "name", 名: "客户名称待补", 数: x.待补 ?? 0, 去: x.待补去 },
+    ]),
+  };
 }

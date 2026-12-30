@@ -36,7 +36,7 @@ it.each(['query_records', 'find_person', 'get_customer'])("%s 搜空后，模型
   expect(r.emitted).not.toContain('不是权限问题');
   expect(r.emitted).not.toContain('系统里不存在');
   expect(r.customers).toEqual([]); expect(r.records).toEqual([]);
-  expect(model.prompts[0]).toContain('不能断言全系统不存在');
+  expect(model.prompts[0]).toContain('不能判断全系统不存在');
 });
 it("一次参数错误后成功搜空，仍按可访问范围表述", async () => {
   model.calls = [

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { 暂存附件们, 读暂存清单, 清暂存, 清过期暂存, 挂附件们, 定类型, 暂存保留毫秒, type 挂依赖 } from "@/lib/enterprise/feishu-attach";
+import { 暂存附件们, 读暂存清单, 清暂存, 清过期暂存, 挂附件们, 定类型, 暂存保留毫秒, type 挂依赖 } from "@/packs/feishu/lib/feishu-attach";
 
 let 根: string;
 beforeEach(() => { 根 = fs.mkdtempSync(path.join(os.tmpdir(), "stage-")); });

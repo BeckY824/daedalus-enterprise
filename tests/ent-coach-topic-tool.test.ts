@@ -26,18 +26,18 @@ vi.mock("@/lib/prisma", async () => {
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
 // 飞书推送不出网
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 发主题动作, 回复主题动作, 关闭主题动作 } from "@/app/(app)/customers/[id]/coach-topic-actions";
-import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
+import { 发主题动作, 回复主题动作, 关闭主题动作 } from "@/packs/coach/ui/customers/id/coach-topic-actions";
+import { 读项目主题 } from "@/packs/coach/lib/coach-topic-db";
 import { 名字打过码 } from "@/lib/enterprise/name-mask";
 import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
-import { 复盘列表每页 } from "@/lib/project/review-tabs";
-import { 读复盘材料 } from "@/lib/project/review-card";
+import { 复盘列表每页 } from "@/packs/board/lib/review-tabs";
+import { 读复盘材料 } from "@/packs/board/lib/review-card";
 import { 这一家的工具 } from "@/lib/agent/run";
 import { 只读SCHEMAS, SCHEMAS } from "@/lib/agent/schemas";
 import type { ToolContext } from "@/lib/agent/tools";
@@ -205,7 +205,7 @@ describe("list_coach_topics（T-0888）", () => {
     expect(只读SCHEMAS).not.toHaveProperty("list_coach_topics");
     const 源 = (f: string) => fs.readFileSync(path.resolve(__dirname, "../src", f), "utf8");
     expect(源("app/api/ai/stream/route.ts")).toContain("问教练主题: true");
-    expect(源("lib/enterprise/feishu-direct.ts")).not.toContain("问教练主题");
+    expect(源("packs/feishu/lib/feishu-direct.ts")).not.toContain("问教练主题");
   });
 
   it("复盘卡、速览、简报不含主题文字", async () => {
@@ -215,7 +215,7 @@ describe("list_coach_topics（T-0888）", () => {
     const p = await raw.project.findUniqueOrThrow({ where: { id: 项目 } });
     const 材料 = await 读复盘材料(项目, [], { ...p, amount: Number(p.amount ?? 0) } as never, { id: 人.甲 } as never);
     expect(JSON.stringify(材料)).not.toMatch(/主题标题甲|主题正文甲|回复内容甲/);
-    for (const f of ["lib/agent/prebrief.ts", "app/(app)/customers/[id]/ai.ts", "lib/project/review-card.ts"])
+    for (const f of ["lib/agent/prebrief.ts", "app/(app)/customers/[id]/ai.ts", "packs/board/lib/review-card.ts"])
       expect(fs.readFileSync(path.resolve(__dirname, "../src", f), "utf8")).not.toMatch(/coach-topic|entCoachTopic|list_coach_topics/);
   });
 

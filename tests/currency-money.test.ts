@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 造本人, 造客户 } from "./r2-data-helpers";
 import { saveContract, listContractLinks } from "@/app/(app)/customers/actions";
-import { 加载复盘 } from "@/app/(app)/overview/data";
+import { 加载复盘 } from "@/packs/board/ui/overview/data";
 import { runQuery } from "@/lib/report-run";
 import { buildProposal, describeProposal } from "@/lib/agent/proposals";
 import { 签约合计 } from "@/lib/money-db";

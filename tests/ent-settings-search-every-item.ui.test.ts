@@ -34,7 +34,7 @@ const 组织架构 = {
 const props = {
   users: [人("u1", "周宁")], me: { id: "u1", name: "周宁", email: "u1", role: "ADMIN", title: "" },
   isAdmin: true, 只读: false, 只个人: false, 身份: "系统管理员", 企业版: true, 我的角色: ["director"], 回收站: true,
-  logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 机器: null, 导出记录: [], 组织架构,
+  logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 导出记录: [], 组织架构,
 };
 
 /** 页面上摆着的段（左目录 tab 的 id = set-tab-<段>） */

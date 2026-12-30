@@ -93,7 +93,7 @@ describe("岗位账号逐个入口", () => {
     await 登录(岗);
     const { 全局搜索 } = await import("@/app/(app)/global-search");
     const { 导出客户, 开始完整导出 } = await import("@/app/(app)/customers/export-action");
-    const { 导出核对表Action } = await import("@/app/(app)/invoicing/actions");
+    const { 导出核对表Action } = await import("@/packs/finance/ui/invoicing/actions");
     for (const 做 of [() => 全局搜索("编的"), () => 导出客户({}), () => 开始完整导出({}), () => 导出核对表Action()]) expect(await 去处(做)).toBe("/shipping");
   });
   it("附件下载和接口直开：一律 401", async () => {

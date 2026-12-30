@@ -14,13 +14,13 @@ import { prisma } from "@/lib/prisma";
 import { encryptSecret, invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 连接键 } from "@/lib/enterprise-import/adapter";
 import { POST } from "../src/app/api/feishu/events/route";
-import { 加密飞书事件, 入站串行队列, 算飞书事件签名 } from "@/lib/enterprise/feishu-events";
+import { 加密飞书事件, 入站串行队列, 算飞书事件签名 } from "@/packs/feishu/lib/feishu-events";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { resetDb } from "./reset";
 
 const { 直写探针 } = vi.hoisted(() => ({ 直写探针: vi.fn() }));
-vi.mock("@/lib/enterprise/feishu-direct", async (orig) => {
-  const m = await orig<typeof import("@/lib/enterprise/feishu-direct")>();
+vi.mock("@/packs/feishu/lib/feishu-direct", async (orig) => {
+  const m = await orig<typeof import("@/packs/feishu/lib/feishu-direct")>();
   直写探针.mockImplementation(m.处理入站消息);
   return { ...m, 处理入站消息: 直写探针 };
 });

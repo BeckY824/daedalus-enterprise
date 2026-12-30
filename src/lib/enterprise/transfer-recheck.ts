@@ -11,8 +11,12 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { defaultClient } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 公海先领话 } from "./follow-perm";
-import { 交接中的客户, 读ids } from "./handover-db";
+import { 交接中的客户, 读ids, 待审核 } from "./handover-db";
 import { 等确认的申请移交, type 等确认的申请 } from "./handover-void";
+import { 发起时审核人, 自己转不另审 } from "./handover-review";
+import type { 组织 } from "./org-core";
+import { prisma } from "@/lib/prisma";
+import { 申请确认线, 看得到的项目 } from "./cross-line-transfer"; import { 有自己的项目 } from "./keep-in-team";
 
 export const 刚进公海没转话 = "有客户刚被放进公海了，这一批都没转，请刷新后重来";
 export const 刚换人没转话 = "有客户刚被别人转走了，这一批都没转，请刷新后重来";
@@ -38,11 +42,13 @@ async function 挂移交前复核(tx: Prisma.TransactionClient, 们: readonly { 
 
 export const 接手人刚停用话 = "接手人刚被停用了，这次没发起，请另选接手人";
 
-export type 挂上的 = { id: string; from: string; customerIds: string[] };
+export type 挂上的 = { id: string; from: string; customerIds: string[]; 待审: boolean };
 
 /** 按原负责人一人一行记待确认的移交；已经在另一笔交接里的跳过（已在 = 几位）。复核、查、写在同一笔事务里 */
-export function 挂移交(发起人: string, 候选: readonly { id: string; salesOwnerId: string }[], to: string, reason: string | null): Promise<{ ok: true; 值: { 发起: 挂上的[]; 已在: number } } | { ok: false; 超: string }> {
-  return 整批或不做(() => 看全部(() => 查完再写(async (tx) => {
+export function 挂移交(发起人: string, 候选: readonly { id: string; salesOwnerId: string }[], to: string, reason: string | null, org: 组织 | null = null, 确认?: unknown, 留组 = false): Promise<{ ok: true; 值: { 发起: 挂上的[]; 已在: number } } | { ok: false; 超: string }> {
+  return 整批或不做(async () => {
+    const 看得到 = await 看得到的项目(prisma, 候选.map((c) => c.id)); // 放开前查：本人看不到的项目另记
+    return 看全部(() => 查完再写(async (tx) => {
     await 挂移交前复核(tx, 候选);
     if (!(await tx.user.findUnique({ where: { id: to }, select: { active: true } }))?.active) throw new 整批超上限(接手人刚停用话);
     const 已在 = await 交接中的客户(候选.map((c) => c.id), tx);
@@ -50,13 +56,22 @@ export function 挂移交(发起人: string, 候选: readonly { id: string; sale
     for (const c of 候选) if (!已在.has(c.id)) 按人.set(c.salesOwnerId, [...(按人.get(c.salesOwnerId) ?? []), c.id]);
     const 发起: 挂上的[] = [];
     for (const [from, customerIds] of 按人) {
+      // 跨线的记下选的业务线，接手人确认时按它改标签
+      const 核 = org ? await 申请确认线(tx, org, 发起人, to, 候选.filter((c) => c.salesOwnerId === from && !已在.has(c.id)), 确认, 看得到) : null;
+      if (核 && 核.拒 !== undefined) throw new 整批超上限(核.拒);
+      // 条线总管理转自己的不另审，直接等接手人确认（系统管理员转自己的是当场转，走不到这）
+      const 待审 = !!org && from === 发起人 && !自己转不另审(org, 发起人);
       const h = await tx.entHandover.create({
-        data: { kind: "转让", fromUserId: from, toUserId: to, byUserId: 发起人, customerIds: JSON.stringify(customerIds), counts: JSON.stringify({ 客户: customerIds.length }), reason },
+        data: { kind: "转让", fromUserId: from, toUserId: to, byUserId: 发起人, customerIds: JSON.stringify(customerIds), counts: JSON.stringify({ 客户: customerIds.length }), reason, ...(留组 && (await 有自己的项目(tx, customerIds)) ? { keepInTeam: true } : {}),
+          // 负责人本人发起的先过审核（T-1752）：审核人记直属上级；没有在职直属上级的记空，由他那条线的总管理审
+          ...(核?.线.length ? { lineConfirm: JSON.stringify(核.线) } : {}),
+          ...(待审 ? { status: 待审核, reviewerId: 发起时审核人(org, from) } : {}) },
       });
-      发起.push({ id: h.id, from, customerIds });
+      发起.push({ id: h.id, from, customerIds, 待审 });
     }
     return { 发起, 已在: 已在.size };
-  })));
+    }));
+  });
 }
 
 /** 直接换负责人之前：事务外查过之后又冒出来的申请移交（已知 = 查到过的，转成后由 作废申请移交 收掉），整批不转；不然客户归了新负责人、那笔移交还挂着 */

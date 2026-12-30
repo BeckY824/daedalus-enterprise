@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 加载复盘 } from "../src/app/(app)/overview/data";
+import { 加载复盘 } from "@/packs/board/ui/overview/data";
 
 let sales: { id: string };
 let 学员: { id: string };

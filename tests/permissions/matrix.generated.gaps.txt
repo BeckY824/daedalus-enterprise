@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 172 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 167 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -35,7 +35,6 @@
   库函数文件：
     src/lib/agent/autofilled-note.ts
     src/lib/agent/coach-people.ts
-    src/lib/agent/commission-unfixed.ts
     src/lib/agent/find-name.ts
     src/lib/agent/plan-to-project.ts
     src/lib/agent/query.ts
@@ -56,11 +55,7 @@
     src/lib/enterprise/assign-line.ts
     src/lib/enterprise/assign-use.ts
     src/lib/enterprise/attach-approval.ts
-    src/lib/enterprise/channel-stats.ts
-    src/lib/enterprise/coach-desk.ts
     src/lib/enterprise/coach-scope.ts
-    src/lib/enterprise/coach-topic-db.ts
-    src/lib/enterprise/coach-topic.ts
     src/lib/enterprise/contact-dedupe.ts
     src/lib/enterprise/copy-hint.ts
     src/lib/enterprise/create-why.ts
@@ -87,11 +82,13 @@
     src/lib/enterprise/guide.ts
     src/lib/enterprise/handover-db.ts
     src/lib/enterprise/handover-line-confirm.ts
+    src/lib/enterprise/handover-review.ts
     src/lib/enterprise/health-run.ts
     src/lib/enterprise/import-perm.ts
     src/lib/enterprise/lead-assign.ts
     src/lib/enterprise/lead-full-notice.ts
     src/lib/enterprise/leave-manual-assign.ts
+    src/lib/enterprise/left-members.ts
     src/lib/enterprise/line-viewer.ts
     src/lib/enterprise/list-cols-table.ts
     src/lib/enterprise/log-scope.ts
@@ -123,7 +120,6 @@
     src/lib/enterprise/pool-say.ts
     src/lib/enterprise/post-handover-core.ts
     src/lib/enterprise/receive-self.ts
-    src/lib/enterprise/recording-star.ts
     src/lib/enterprise/repeat-inquiry-v1-board.ts
     src/lib/enterprise/repeat-inquiry.ts
     src/lib/enterprise/reply-overdue.ts
@@ -131,12 +127,9 @@
     src/lib/enterprise/rules-table.ts
     src/lib/enterprise/same-number-collab.ts
     src/lib/enterprise/scheduled-assign.ts
-    src/lib/enterprise/script-perm.ts
-    src/lib/enterprise/script-roles.ts
     src/lib/enterprise/settings-registry.ts
     src/lib/enterprise/settings-scope-data.ts
     src/lib/enterprise/settings-scope.ts
-    src/lib/enterprise/skill-score-who.ts
     src/lib/enterprise/submit-follow.ts
     src/lib/enterprise/switch-table.ts
     src/lib/enterprise/transfer-why-off.ts
@@ -155,23 +148,10 @@
     src/lib/project/blocker-rules.ts
     src/lib/project/blocker.ts
     src/lib/project/board-member.ts
-    src/lib/project/commission-db.ts
-    src/lib/project/commission-formula-db.ts
-    src/lib/project/commission-left.ts
-    src/lib/project/commission-offline.ts
     src/lib/project/customer-list-projects.ts
     src/lib/project/customer-new-data.ts
     src/lib/project/db.ts
-    src/lib/project/eff-talk.ts
-    src/lib/project/fee-algo.ts
-    src/lib/project/fee-fields-admin.ts
-    src/lib/project/fee-settings.ts
-    src/lib/project/fee-values.ts
     src/lib/project/finance-board/people.ts
-    src/lib/project/finance-board/platform-attach.ts
-    src/lib/project/finance-board/refund-db.ts
-    src/lib/project/finance-board/stage-card.ts
-    src/lib/project/finance-board/stage-db.ts
     src/lib/project/finance-board/write-scopes.ts
     src/lib/project/follow-needs-project.ts
     src/lib/project/home-cards-db.ts
@@ -181,27 +161,42 @@
     src/lib/project/lead-verify.ts
     src/lib/project/new-cust-assign.ts
     src/lib/project/nightly.ts
-    src/lib/project/other-fee-migrate.ts
     src/lib/project/pool-owner.ts
     src/lib/project/profile-receipts.ts
-    src/lib/project/proof-db.ts
     src/lib/project/quick-project-check.ts
     src/lib/project/recon-scope.ts
     src/lib/project/self-assign-mode.ts
-    src/lib/project/settle-history.ts
-    src/lib/project/settle-write.ts
     src/lib/reason-write-scope.ts
     src/lib/research/ent-store.ts
     src/lib/research/stream.ts
+    src/lib/role-policy.ts
     src/lib/search-keyword.ts
-    src/lib/sync/client.ts
-    src/lib/sync/dept-policy.ts
     src/lib/team-scope.ts
     src/lib/telemetry/fields.ts
     src/lib/telemetry/who.ts
-    src/lib/tenant/ai-allowance.ts
-    src/lib/tenant/members.ts
-    src/lib/tenant/resolve.ts
-    src/lib/tenant/sync-relay.ts
-    src/lib/tenant/team-dept.ts
-    src/lib/tenant/test-accounts.ts
+    src/packs/board/lib/eff-talk.ts
+    src/packs/channels/lib/channel-stats.ts
+    src/packs/coach/lib/coach-desk.ts
+    src/packs/coach/lib/coach-topic-db.ts
+    src/packs/coach/lib/coach-topic.ts
+    src/packs/coach/lib/playbook-gate.ts
+    src/packs/coach/lib/recording-star.ts
+    src/packs/coach/lib/script-perm.ts
+    src/packs/coach/lib/script-roles.ts
+    src/packs/coach/lib/skill-score-who.ts
+    src/packs/finance/lib/agent/commission-unfixed.ts
+    src/packs/finance/lib/board/platform-attach.ts
+    src/packs/finance/lib/board/refund-db.ts
+    src/packs/finance/lib/board/stage-card.ts
+    src/packs/finance/lib/board/stage-db.ts
+    src/packs/finance/lib/commission-db.ts
+    src/packs/finance/lib/commission-formula-db.ts
+    src/packs/finance/lib/commission-offline.ts
+    src/packs/finance/lib/fee-algo.ts
+    src/packs/finance/lib/fee-fields-admin.ts
+    src/packs/finance/lib/fee-settings.ts
+    src/packs/finance/lib/fee-values.ts
+    src/packs/finance/lib/other-fee-migrate.ts
+    src/packs/finance/lib/proof-db.ts
+    src/packs/finance/lib/settle-history.ts
+    src/packs/finance/lib/settle-write.ts

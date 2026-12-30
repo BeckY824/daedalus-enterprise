@@ -1,5 +1,5 @@
 import { 查可挂录音, 挂上录音 } from "@/lib/enterprise/follow-rec-attach";
-import { 先过, 回 } from "../../common";
+import { 先过, 回 } from "@/packs/coach/ui/api/coach-rec/common";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

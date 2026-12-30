@@ -9,7 +9,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { 建组织 } from "@/lib/enterprise/org-core";
-import { 我带的人 } from "@/lib/enterprise/coach-desk";
+import { 我带的人 } from "@/packs/coach/lib/coach-desk";
 
 process.env.CRM_ENTERPRISE = "1";
 type 成 = { userId: string; deptId: null; bizRole: string; line: string | null; managerId: string | null; dottedManagerId: string | null };

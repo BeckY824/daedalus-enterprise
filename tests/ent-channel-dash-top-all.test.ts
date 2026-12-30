@@ -17,8 +17,8 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 读看板底数 } from "@/lib/enterprise/channel-dash-db";
-import { 算看板, 榜最多, type 周期 } from "@/lib/enterprise/channel-dash";
+import { 读看板底数 } from "@/packs/channels/lib/channel-dash-db";
+import { 算看板, 榜最多, type 周期 } from "@/packs/channels/lib/channel-dash";
 
 const 今 = new Date("2026-11-16T04:00:00Z"); // 北京 11-16 中午
 const 本月建 = new Date("2026-11-05T04:00:00Z");

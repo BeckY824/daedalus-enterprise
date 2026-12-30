@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SA
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`REDIRECT:${u}`); }, notFound: () => { throw new Error("NOT_FOUND"); } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", async (原) => ({
   ...(await 原<typeof import("@/lib/llm")>()),
   llmEnabled: async () => true,
@@ -36,8 +35,8 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { setSetting } from "@/lib/settings";
 import { loadWatchlistPage } from "@/lib/sentinel-data";
 import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";
-import { 飞书推送开关键, 清飞书推送令牌, 换推送队列, 推通知们, 推汇总, 等推送队列空 } from "@/lib/enterprise/feishu-push";
-import { 发前拼卡 } from "@/lib/enterprise/feishu-notice-card";
+import { 飞书推送开关键, 清飞书推送令牌, 换推送队列, 推通知们, 推汇总, 等推送队列空 } from "@/packs/feishu/lib/feishu-push";
+import { 发前拼卡 } from "@/packs/feishu/lib/feishu-notice-card";
 import { 北京日 } from "./helpers/beijing-date";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

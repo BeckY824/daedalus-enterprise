@@ -14,14 +14,14 @@ const 罐 = vi.hoisted(() => ({
   凭据: { appId: "cli_test", appSecret: "s-test", 基址: "https://open.feishu.test" } as null | { appId: string; appSecret: string; 基址: string },
 }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn(async () => 罐.用户) }));
-vi.mock("@/lib/enterprise/feishu-push", () => ({
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({
   推送凭据: vi.fn(async () => 罐.凭据),
   飞书租户令牌: vi.fn(async () => "t-token"),
 }));
 vi.mock("@/lib/enterprise/recording/rec-db", () => ({ 录音点评开着: vi.fn(async () => 罐.录音开) }));
 
 import { GET } from "../src/app/api/feishu/jsapi-sign/route";
-import { 可签地址, 算签名, 清JSAPI票 } from "@/lib/enterprise/feishu-jsapi";
+import { 可签地址, 算签名, 清JSAPI票 } from "@/packs/feishu/lib/feishu-jsapi";
 import { 站点源 } from "@/lib/enterprise/site-origin";
 
 const 页 = "https://crm.example.test/mic-test.html?x=1";

@@ -16,7 +16,7 @@ const 出口 = [
   "src/lib/plans-page.ts",
   "src/lib/reminders-db.ts",
   "src/lib/enterprise/notice-sources.ts",
-  "src/lib/enterprise/feishu-push.ts",
+  "src/packs/feishu/lib/feishu-push.ts",
   "src/lib/enterprise/digest-round.ts",
   "src/lib/enterprise/tri-state-notice.ts",
   "src/lib/enterprise/due-notice.ts",
@@ -25,9 +25,9 @@ const 出口 = [
   "src/lib/enterprise/objection-judge.ts",
   "src/lib/enterprise/customer-merge.ts",
   "src/lib/agent/find-name.ts",
-  "src/app/(app)/overview/data.ts",
+  "src/packs/board/ui/overview/data.ts",
   "src/lib/project/blocker.ts",
-  "src/lib/enterprise/coach-topic-db.ts",
+  "src/packs/coach/lib/coach-topic-db.ts",
 ];
 
 describe("E-772 公海号码型名字打码出口守卫", () => {

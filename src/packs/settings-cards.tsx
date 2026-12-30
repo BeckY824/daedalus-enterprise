@@ -2,27 +2,28 @@
 /** 装配层：设置页上财务、教练、飞书的卡（解耦，T-1707）。薄壳在模块顶层建好，切页签不重新挂载；没装渲染为空；顶层不许调装着 */
 import type { ComponentProps } from "react";
 import { 装着 } from "./installed";
-import FinanceRatesTab from "@/app/(app)/settings/FinanceRatesTab";
-import InvoiceMarkersCard from "@/app/(app)/settings/seg/InvoiceMarkers";
-import FinancePeopleCard from "@/app/(app)/settings/seg/FinancePeople";
-import FinanceGateMode from "@/app/(app)/settings/seg/FinanceGateMode";
-import ImportUnfixed from "@/app/(app)/settings/ImportUnfixed";
-import RatesCard from "@/app/(app)/settings/seg/Rates";
-import PerUserRatesCard from "@/app/(app)/settings/seg/PerUserRates";
-import RecordingStarCard from "@/app/(app)/settings/RecordingStarCard";
-import CoachDeskCard from "@/app/(app)/settings/CoachDeskCard";
-import SkillScoreCard from "@/app/(app)/settings/SkillScoreCard";
-import FeishuConnectCard from "@/app/(app)/settings/FeishuConnectCard";
-import FeishuPushSwitch from "@/app/(app)/settings/FeishuPushSwitch";
-import FeeAlgoCard from "@/components/FeeAlgoCard";
+import FinanceRatesTab from "@/packs/finance/ui/settings/FinanceRatesTab";
+import InvoiceMarkersCard from "@/packs/finance/ui/settings/seg/InvoiceMarkers";
+import FinancePeopleCard from "@/packs/finance/ui/settings/seg/FinancePeople";
+import FinanceGateMode from "@/packs/finance/ui/settings/seg/FinanceGateMode";
+import ImportUnfixed from "@/packs/finance/ui/settings/ImportUnfixed";
+import RatesCard from "@/packs/finance/ui/settings/seg/Rates";
+import PerUserRatesCard from "@/packs/finance/ui/settings/seg/PerUserRates";
+import RecordingStarCard from "@/packs/coach/ui/settings/RecordingStarCard";
+import PlaybookReviewersCard from "@/packs/coach/ui/settings/PlaybookReviewersCard";
+import CoachDeskCard from "@/packs/coach/ui/settings/CoachDeskCard";
+import SkillScoreCard from "@/packs/coach/ui/settings/SkillScoreCard";
+import FeishuConnectCard from "@/packs/feishu/ui/settings/FeishuConnectCard";
+import FeishuPushSwitch from "@/packs/feishu/ui/settings/FeishuPushSwitch";
+import FeeAlgoCard from "@/packs/finance/ui/components/FeeAlgoCard";
 import type { 包名 } from "@/lib/pack-slots";
 
-export type { 财务提成比例 } from "@/app/(app)/settings/FinanceRatesTab";
-export type { 指定人卡数据 } from "@/app/(app)/settings/seg/FinancePeople";
-export type { 费用设置数据 } from "@/lib/project/fee-settings";
-export type { 设置页拦法 } from "@/lib/project/finance-board/settings";
-export type { 三套提成比例, 提成范围, 按人提成比例 } from "@/lib/project/commission";
-export type { 公式设置 } from "@/lib/project/commission-formula-words";
+export type { 财务提成比例 } from "@/packs/finance/ui/settings/FinanceRatesTab";
+export type { 指定人卡数据 } from "@/packs/finance/ui/settings/seg/FinancePeople";
+export type { 费用设置数据 } from "@/packs/finance/lib/fee-settings";
+export type { 设置页拦法 } from "@/packs/finance/lib/board/settings";
+export type { 三套提成比例, 提成范围, 按人提成比例 } from "@/packs/finance/lib/commission";
+export type { 公式设置 } from "@/packs/finance/lib/commission-formula-words";
 
 export function 设置卡口of(装: (包: 包名) => boolean = 装着) {
   return {
@@ -52,6 +53,9 @@ export function 设置卡口of(装: (包: 包名) => boolean = 装着) {
     },
     RecordingStarCard: function RecordingStarCard壳() {
       return 装("教练") ? <RecordingStarCard /> : null;
+    },
+    PlaybookReviewersCard: function PlaybookReviewersCard壳() {
+      return 装("教练") ? <PlaybookReviewersCard /> : null;
     },
     CoachDeskCard: function CoachDeskCard壳() {
       return 装("教练") ? <CoachDeskCard /> : null;

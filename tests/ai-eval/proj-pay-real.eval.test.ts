@@ -7,7 +7,6 @@ import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 
 const 有真接口 = !!process.env.LLM_API_KEY;
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "../reset";

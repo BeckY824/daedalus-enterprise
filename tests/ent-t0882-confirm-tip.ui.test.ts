@@ -13,10 +13,9 @@ const mocks = vi.hoisted(() => ({ 预告坏: false, user: { id: "", name: "", em
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); }, redirect: (u: string) => { throw new Error(`REDIRECT:${u}`); } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => mocks.user, requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
-vi.mock("@/lib/project/order-fx-db", async (原) => {
-  const 真 = await 原<typeof import("@/lib/project/order-fx-db")>();
+vi.mock("@/packs/finance/lib/order-fx-db", async (原) => {
+  const 真 = await 原<typeof import("@/packs/finance/lib/order-fx-db")>();
   return { ...真, 确认汇率门: (...a: Parameters<typeof 真.确认汇率门>) => { if (mocks.预告坏) throw new Error("编造的读库出错"); return 真.确认汇率门(...a); } };
 });
 vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null }));
@@ -29,10 +28,10 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 确认结算 } from "@/lib/project/settle-write";
+import { 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 确认项目结算 } from "@/app/(app)/projects/actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import type { 公式, 公式项id } from "@/lib/project/commission-formula";
+import type { 公式, 公式项id } from "@/packs/finance/lib/commission-formula";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 财务: 人, 销管: 人, 甲: 人, pid = "", 密费 = "";
@@ -60,16 +59,16 @@ const 没底价 = () => prisma.entCommission.deleteMany({ where: { projectId: pi
 const 桩: Plugin = { name: "t0882", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1},push(){}});");
-  stub(/^\.\.\/actions$/, "const f=async()=>({ok:true});export const 填项目结算=f,确认项目结算=async(...a)=>{(window.__确认||=[]).push(a);return window.__确认回??{ok:true}},撤销项目结算确认=f,改项目已开票金额=f,补填项目底价=f;export const 项目沟通须知=async()=>({ok:false});");
-  stub(/^\.\.\/commission-actions$|^@\/app\/\(app\)\/projects\/commission-actions$/, "export const 存项目底价=async()=>({ok:true});");
-  stub(/^\.\/ProjectInvoiceCard$|^@\/app\/\(app\)\/projects\/\[id\]\/ProjectInvoiceCard$/, "export const 已开票只读格=()=>null;");
-  stub(/^\.\/ProjectFillRequired$/, "export const 定位到模块=()=>{};");
+  stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "const f=async()=>({ok:true});export const 填项目结算=f,确认项目结算=async(...a)=>{(window.__确认||=[]).push(a);return window.__确认回??{ok:true}},撤销项目结算确认=f,改项目已开票金额=f,补填项目底价=f;export const 项目沟通须知=async()=>({ok:false});");
+  stub(/^\.\.\/commission-actions$|^@\/packs\/finance\/ui\/projects\/commission-actions$/, "export const 存项目底价=async()=>({ok:true});");
+  stub(/^\.\/ProjectInvoiceCard$|^@\/packs\/finance\/ui\/projects\/id\/ProjectInvoiceCard$/, "export const 已开票只读格=()=>null;");
+  stub(/^\.\/ProjectFillRequired$|^@\/app\/\(app\)\/projects\/\[id\]\/ProjectFillRequired$/, "export const 定位到模块=()=>{};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import ProjectSettle from '@/app/(app)/projects/[id]/ProjectSettle';
+    import ProjectSettle from '@/packs/finance/ui/projects/id/ProjectSettle';
     window.__画=(结算)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><div style={{padding:12}}><ProjectSettle projectId='p1' 结算={结算}/></div></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [桩], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();

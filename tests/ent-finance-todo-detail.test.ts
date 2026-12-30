@@ -18,8 +18,8 @@ import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
-import { 读财务待办 } from "@/lib/project/finance-board/board-todo";
-import { 读待办详情Action } from "@/app/(app)/invoicing/board/todo-detail-actions";
+import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
+import { 读待办详情Action } from "@/packs/finance/ui/invoicing/board/todo-detail-actions";
 import { POST as 传 } from "@/app/api/attachments/route";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

@@ -11,7 +11,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "SALES", title: "" } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -107,9 +106,5 @@ describe("系统建项目分配方式（线索转化、老线索转项目同一�
     expect(await 系统建项目分配方式(prisma, 老板.id, 老板.id, 记)).toBe("个人自持");
     expect(await 系统建项目分配方式(prisma, 销售.id, 市场.id, 记)).toBe("指定分配");
     expect([...记.keys()].sort()).toEqual([销售.id, 老板.id].sort());
-  });
-  it("不是企业版 → 个人自持（不读组织）", async () => {
-    vi.unstubAllEnvs();
-    expect(await 系统建项目分配方式(prisma, 市场.id, 市场.id)).toBe("个人自持");
   });
 });

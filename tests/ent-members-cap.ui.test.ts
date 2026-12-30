@@ -19,7 +19,7 @@ beforeAll(async () => {
       const u=(v)=>有上限?v:undefined;
       const 们=[人('boss','老板',['director','sales'],u(null)),人('u1','销售甲',['sales'],u(300)),人('u2','销售乙',['sales'],u(null)),{...人('u3','走了的丙',['sales'],u(null)),active:false}];
       createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><div className="set-body" style={{width:宽,boxSizing:'border-box'}}>
-        <MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin={管理员} 用邮箱登录={false} 企业版 下属可停用={[]}/>
+        <MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin={管理员} 企业版 下属可停用={[]}/>
       </div></App></ConfigProvider>);
     };
     window.__act=(名,...参)=>{ if(名==='设成员月上限Action'){ const 值=参[1]; return {ok:true,旧值:null,新值:值===''||值===null?null:Number(值),变了:true}; } return {ok:true}; };`);

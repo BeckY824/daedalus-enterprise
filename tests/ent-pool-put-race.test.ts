@@ -19,7 +19,6 @@ const mocks = await vi.hoisted(async () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ ...mocks.user, ...mocks.谁在点.getStore() }) }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/contract-owner", async (原) => {
   const 真 = await 原<typeof import("@/lib/contract-owner")>();
   return { ...真, 钉住老签约: async () => { await 真.钉住老签约(); const 插 = mocks.中间; mocks.中间 = null; if (插) await 插(); } };
@@ -210,7 +209,8 @@ describe("负责人本人申请移交途中变了：整批不挂", () => {
   const 各自 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => mocks.谁在点.run(u, () => 以谁的身份(u.id, fn));
   const 移交 = (c: string[]) => 各自(乙, () => assignSalesOwner(c, 丁.id));
   const 直转 = (c: string) => 各自(上级, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }));
-  const 挂着 = async (c: string) => (await raw.entHandover.findMany({ where: { status: "待确认" } })).filter((h) => h.customerIds.includes(c)).length;
+  /** 这位客户上还没了结的移交，各是什么状态（本人刚发起的是待审核） */
+  const 挂着 = async (c: string) => (await raw.entHandover.findMany({ where: { status: { in: ["待审核", "待确认"] } } })).filter((h) => h.customerIds.includes(c)).map((h) => h.status);
   const 备 = async (名: string) => { const c = await 客户(乙.id, 名); await 项目(乙.id, c, "线索"); return c; };
 
   it("途中被退回公海：拒、请刷新，不留待确认的移交；一批里别的也不挂", async () => {
@@ -238,12 +238,12 @@ describe("负责人本人申请移交途中变了：整批不挂", () => {
     expect(await raw.entHandover.count()).toBe(0);
   });
 
-  it("反过来：上级直接转的途中本人刚发起移交，直接转整批拒，移交照旧等确认", async () => {
+  it("反过来：上级直接转的途中本人刚发起移交，直接转整批拒，移交照旧等审核", async () => {
     const c = await 备("先挂上");
     mocks.中间 = async () => { expect(await 移交([c])).toMatchObject({ ok: true, 交接中: 1 }); };
     expect(await 直转(c)).toMatchObject({ ok: false, error: expect.stringMatching(/移交.*请刷新/) });
     expect((await 态(c)).主).toBe(乙.id);
-    expect(await 挂着(c)).toBe(1);
+    expect(await 挂着(c)).toEqual(["待审核"]);
   });
 
   it("真并发：移交和退回同时到，只成一边", async () => {
@@ -252,7 +252,7 @@ describe("负责人本人申请移交途中变了：整批不挂", () => {
       const c = await 备(`并发退${i}`);
       await Promise.allSettled([移交([c]), 各自(i % 2 ? 乙 : 上级, () => 放进公海([c], 因))]);
       const 池 = (await 态(c)).池;
-      expect([池, await 挂着(c)], `第 ${i} 次`).toEqual(池 ? [true, 0] : [false, 1]);
+      expect([池, await 挂着(c)], `第 ${i} 次`).toEqual(池 ? [true, []] : [false, ["待审核"]]);
     }
   });
 
@@ -261,16 +261,16 @@ describe("负责人本人申请移交途中变了：整批不挂", () => {
       const c = await 备(`并发转${i}`);
       await Promise.allSettled([移交([c]), 直转(c)]);
       const 主 = (await 态(c)).主;
-      expect([主, await 挂着(c)], `第 ${i} 次`).toEqual(主 === 丙.id ? [丙.id, 0] : [乙.id, 1]);
+      expect([主, await 挂着(c)], `第 ${i} 次`).toEqual(主 === 丙.id ? [丙.id, []] : [乙.id, ["待审核"]]);
     }
   });
 
   it("没人插进来：照旧挂上一笔；本人挂着时上级直接转，照旧成并作废那笔", async () => {
     const c = await 备("正常移交");
     expect(await 移交([c])).toMatchObject({ ok: true, 交接中: 1, 申请移交: true });
-    expect(await 挂着(c)).toBe(1);
+    expect(await 挂着(c)).toEqual(["待审核"]);
     expect(await 直转(c)).toMatchObject({ ok: true, updated: 1 });
-    expect(await 挂着(c)).toBe(0);
+    expect(await 挂着(c)).toEqual([]);
   });
 });
 

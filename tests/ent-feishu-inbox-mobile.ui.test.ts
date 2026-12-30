@@ -11,7 +11,7 @@ let browser: Browser, bundle: string;
 beforeAll(async () => {
   bundle = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import FeishuInboxView from '@/app/(app)/feishu-inbox/FeishuInboxView';
+    import FeishuInboxView from '@/packs/feishu/ui/feishu-inbox/FeishuInboxView';
     const 长名='示例展会客户有限公司特别特别长的名字用来测试一行省略号是否生效-最终版本-再改一次';
     const 行=(id)=>({id,发送人:'示例销售甲乙丙丁戊己庚辛',时间:'2000-03-05T01:00:00.000Z',摘要:'示例展会客户有限公司报价聊了很长很长的一段内容用来撑满摘要这一列，还要再多写一些字确保比手机宽度长很多很多很多',客户:null,项目:null,状态:'draft',原因:'认出多位可能的客户，请挑一位',候选:[{id:'c1',name:长名},{id:'c2',name:'示例展会客户乙'}],能挑:true,跟进id:null,附件数:0,附名们:[]});
     window.__render=()=>{
@@ -44,7 +44,7 @@ describe("飞书消息页：手机排版", () => {
   it("390 宽：不横滚（文档和外层都不）、卡片式、按钮 ≥40 高、长摘要一行省略号", async () => {
     const { page, errors } = await 开页(browser, bundle, {}, 390);
     try {
-      await page.addStyleTag({ path: path.resolve("src/app/(app)/feishu-inbox/feishu-inbox.css") });
+      await page.addStyleTag({ path: path.resolve("src/packs/feishu/ui/feishu-inbox/feishu-inbox.css") });
       await page.locator("table tbody tr").first().waitFor();
       const r = await page.evaluate(量);
       expect(r.文档溢出, "文档横向溢出").toBeLessThanOrEqual(0);
@@ -60,7 +60,7 @@ describe("飞书消息页：手机排版", () => {
   it("1280 宽：版面不变（表头在、表宽 ≥900、按钮 32 高，T-0919）", async () => {
     const { page } = await 开页(browser, bundle, {}, 1280);
     try {
-      await page.addStyleTag({ path: path.resolve("src/app/(app)/feishu-inbox/feishu-inbox.css") });
+      await page.addStyleTag({ path: path.resolve("src/packs/feishu/ui/feishu-inbox/feishu-inbox.css") });
       await page.locator("table tbody tr").first().waitFor();
       const r = await page.evaluate(量);
       expect(r.表头可见).toBe(true);
@@ -72,7 +72,7 @@ describe("飞书消息页：手机排版", () => {
   it.each([390, 1280, 1440])("%i 宽：点「写入」弹出的联系人钮，长名折行撑高、不压到下一个钮；手机高 ≥44，电脑短名仍是 32 高", async (w) => {
     const { page, errors } = await 开页(browser, bundle, {}, w);
     try {
-      await page.addStyleTag({ path: path.resolve("src/app/(app)/feishu-inbox/feishu-inbox.css") });
+      await page.addStyleTag({ path: path.resolve("src/packs/feishu/ui/feishu-inbox/feishu-inbox.css") });
       const 头行 = page.locator("table tbody tr").first();
       await 头行.waitFor();
       await page.evaluate(() => {

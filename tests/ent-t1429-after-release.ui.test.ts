@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "stub", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import ShipmentCard from '@/app/(app)/projects/[id]/finance/ShipmentCard';
+    import ShipmentCard from '@/packs/finance/ui/projects/id/finance/ShipmentCard';
     const {status,能,撤回人}=window.__景;
     const 单={id:'n',seq:1,status,版本:'v',content:'编造货',method:'叫车',expectedDay:null,address:'编造旧地址',receiverName:'收货甲',receiverPhone:'13900000001',withdrawReason:撤回人?'编造原因':null,撤回人,已请代办:false,可撤:false,可记退回:false,退回原因:null};
     createRoot(document.getElementById('root')).render(<App><ShipmentCard projectId='p' 数据={{单们:[单],当前:'n',能,开通前:null,摆数:null,先取消才能标:false,追款人们:[],默认追款人:'',默认币:'CNY'}}/></App>);

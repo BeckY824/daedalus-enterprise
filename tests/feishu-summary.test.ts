@@ -14,7 +14,7 @@ vi.mock("@/lib/capability-store", async (原) => ({
   ...(await 原<object>()),
   读能力开关: (k: string) => 开关.get(k),
 }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({
   ...(await 原<object>()),
   飞书入站能力开着: () => true,
   飞书直写开着: () => 开关.get("feishu-inbound") === true,
@@ -26,6 +26,8 @@ vi.mock("next/headers", () => ({
     return { get: () => undefined };
   },
 }));
+const 模型调用 = vi.fn(async (_p: unknown, _o?: unknown) => ({ 总结: "谈了什么：问报价" }));
+vi.mock("@/lib/llm", async (原) => ({ ...(await 原<object>()), chatJSON: (p: unknown, o?: unknown) => 模型调用(p, o) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 const 后续 = vi.fn(async (_u: unknown, _i: unknown): Promise<{ 话?: string }> => ({}));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({
@@ -33,13 +35,13 @@ vi.mock("@/lib/agent/paste-autofill", async (原) => ({
   粘贴直写后续: (u: unknown, i: unknown) => 后续(u, i),
 }));
 
-import { 处理入站消息, 读草稿 } from "@/lib/enterprise/feishu-direct";
-import { 挑客户写入, 待确认列表 } from "@/lib/enterprise/feishu-inbox";
+import { 处理入站消息, 读草稿 } from "@/packs/feishu/lib/feishu-direct";
+import { 挑客户写入, 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 
-import { 没总结话, 出总结, 组正文 } from "@/lib/enterprise/feishu-summary";
+import { 没总结话, 出总结, 组正文 } from "@/packs/feishu/lib/feishu-summary";
 
 const 卡 = (customerId: string): Proposal =>
   ({ id: "c1", kind: "add_followup", customerId, customerName: "x", type: "WECHAT", title: "", content: "AI写的", occurredAt: "", reason: "r" }) as unknown as Proposal;
@@ -113,7 +115,7 @@ describe("总结（231A）", () => {
 
 describe("挂附件跨进程占位（230 第 6 条补）", () => {
   it("两个独立连接同时占：只有一个占到，释放后才能再占；满 2 分钟的旧占位可接走", async () => {
-    const { 占挂位, 挂位闲置毫秒 } = await import("@/lib/enterprise/feishu-write-mark");
+    const { 占挂位, 挂位闲置毫秒 } = await import("@/packs/feishu/lib/feishu-write-mark");
     const { PrismaClient } = await import("@/generated/prisma");
     const 另一个 = new PrismaClient({ datasourceUrl: process.env.DATABASE_URL }) as unknown as typeof prisma;
     try {
@@ -131,7 +133,7 @@ describe("挂附件跨进程占位（230 第 6 条补）", () => {
     }
   });
   it("挂附件们：占不到时一份都不挂，原因写明", async () => {
-    const { 挂附件们 } = await import("@/lib/enterprise/feishu-attach");
+    const { 挂附件们 } = await import("@/packs/feishu/lib/feishu-attach");
     let 存数 = 0;
     const r = await 挂附件们("fu", [1], "in1", { 认权: async () => null, 已有: async () => 0, 存: async () => { 存数++; return { id: "a" }; }, 占挂位: async () => null }, "/nonexistent-stage");
     expect(存数).toBe(0);
@@ -150,5 +152,16 @@ describe("飞书消息页每条分得清（230 第 7 条）", () => {
     expect(这条.能挑).toBe(true);
     expect(typeof 这条.昵称).toBe("string");
     expect(这条.上次选的).toBe("");
+  });
+});
+
+describe("总结调模型的参数", () => {
+  it("走默认模型时按短输出算（卡住 15 秒就重发），并关掉思考，不会占掉 1800 的额度（D-063）", async () => {
+    模型调用.mockClear();
+    await 出总结("客户：六座多少钱", { 配了: async () => true });
+    expect(模型调用).toHaveBeenCalledTimes(1);
+    expect(模型调用.mock.calls[0][1]).toMatchObject({ maxTokens: 1800 });
+    // 上限压在默认以下，就得关掉思考：思考和正文共用这份额度（D-063）
+    expect(模型调用.mock.calls[0][1]).toMatchObject({ thinking: false });
   });
 });

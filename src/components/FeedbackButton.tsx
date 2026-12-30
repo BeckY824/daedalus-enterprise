@@ -1,34 +1,13 @@
 "use client";
 /**
- * 侧栏最下面那枚反馈键。**它是「哪儿不好用」离开这台机器的唯一一条路**——
- * 在这之前，用得别扭的人只能截个图发微信，或者什么都不说就不用了。
- *
- * 坐在账号那一行的右端、更新键的右边：形状照 Claude / Codex 桌面端那枚小虫子，
- * 平时很淡，指上去才明显——它是个出口，不是一直举着手要人点的东西。
- *
- * 一起发出去的只有定位问题必须的几样：版本、系统、**当时在哪一页**。
- * 弹窗里把这句话写给人看，然后这里就得真的只发这些——不发学员、不发正文、不发日志。
- *
- * 自部署的开源版（去向 = github）不发请求：他的实例不该认识我们的云，
- * 点了直接开 GitHub issues，那也是 README 里写的那条路。
- *
- * 我们回了（2026-10-19）：键上出一个红点。有红点时点它直接去「我的反馈」里那一串（人点它就是为了看回复）；
- * 没红点照旧弹写反馈的框，框的右上角有「我的反馈」进去看发过的。看过了红点就没了（已读记在本机）。
+ * 侧栏最下面那枚反馈键：点了开 GitHub issues（那也是 README 里写的那条路）。
+ * 坐在账号那一行的右端；平时很淡，指上去才明显。企业版不画它（AppShell 反馈去向 = none）。
  */
-import { RightOutlined } from "@/components/icons";
-import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
-import { useShellNavGo } from "@/lib/nav-pending";
-import { Modal, Input, Button } from "antd";
-import SaveButton from "@/components/SaveButton";
-import { WhyOff } from "@/components/SchemeC";
-import { useBusiness } from "@/lib/business-client";
-import { useMyFeedback, 刷新我的反馈 } from "./feedback/store";
-import { useFormDraft } from "@/components/FormDraft";
-import { 给人看的错 } from "@/lib/action-error";
-import { 真回车 } from "@/lib/enter-key";
+import { Tooltip } from "antd";
+import { useEffect } from "react";
 
 const ISSUES = "https://github.com/BeckY824/daedalus-crm/issues/new";
+const 开 = () => window.open(ISSUES, "_blank", "noopener,noreferrer");
 
 /**
  * 一只空的对话气泡。**不用小虫子**——那说的是「这里有 bug」，
@@ -44,152 +23,20 @@ function 气泡() {
   );
 }
 
-/** 叫开反馈框的事件名。桌面端主进程用 executeJavaScript 派发它（desktop/main.js 的「反馈问题…」） */
+/** 叫开反馈的事件名：别处要开这条路时派发它 */
 export const 反馈事件 = "feedback:open";
 
-export default function FeedbackButton({ 去向 }: { 去向: "cloud" | "github" }) {
-  const [open, setOpen] = useState(false);
-  const [文字, set文字] = useState("");
-  const [发送中, set发送中] = useState(false);
-  // 写了没发的留草稿（复盘第 1 类：刷新、发版后再点开带回）；发出去了就删
-  const 稿 = useFormDraft({ 键: "反馈", 开: open, 值: { 文字 }, 带回: (v) => { if (v.文字 !== undefined) set文字(v.文字); } });
-  const pathname = usePathname();
-  /** 去「我的反馈」：弹窗关了等待条照样挂到新页提交（壳里那份 useNavGo，lib/nav-pending.ts） */
-  const 去页 = useShellNavGo();
-  const 在我的反馈 = pathname === "/feedback";
-  const b = useBusiness();
-  /** ⌘Enter 也走「发送」那颗键：转圈、对勾、没发出去的原因都在键上（原型 g.save） */
-  const 发送键 = useRef<HTMLSpanElement>(null);
-  const 我的 = useMyFeedback(去向 === "cloud");
-  const 头一条没看的 = 我的.反馈.find((f) => f.未读);
-
-  function 点开() {
-    if (去向 === "github") {
-      window.open(ISSUES, "_blank", "noopener,noreferrer");
-      return;
-    }
-    if (头一条没看的) {
-      去页.push(`/feedback?id=${encodeURIComponent(头一条没看的.id)}`);
-      return;
-    }
-    setOpen(true);
-  }
-
-  /*
-    别处也能叫开这个框：桌面端菜单「帮助 → 反馈问题…」、设置 → 桌面端「反馈问题」（2026-10-04，D-106）。
-    原来那两处开的是公开的 GitHub issue，菜单那条还预填了带系统用户名的本机数据路径——用户一点就公开了。
-    现在都走这一个框，发到我们的运营台，不公开
-  */
+export default function FeedbackButton() {
   useEffect(() => {
-    const 开 = () => (去向 === "github" ? window.open(ISSUES, "_blank", "noopener,noreferrer") : setOpen(true));
     window.addEventListener(反馈事件, 开);
     return () => window.removeEventListener(反馈事件, 开);
-  }, [去向]);
-
-  /** 发送：成了键上打对勾再关框；没发出去原因浮在键上方、框不关（原型 g.save，不弹顶部提示） */
-  async function 发送(): Promise<{ ok: boolean; error?: string }> {
-    const body = 文字.trim();
-    if (!body || 发送中) return { ok: false, error: "先写几句" }; // ⌘Enter 不看按钮转圈，连按会发两条
-    set发送中(true);
-    try {
-      const r = await fetch("/api/feedback", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body, path: pathname, platform: navigator.userAgent }),
-      });
-      const 回 = (await r.json().catch(() => ({}))) as { error?: string };
-      if (!r.ok) return { ok: false, error: 回.error || "没发出去" };
-      if (我的.可用) void 刷新我的反馈({ 新: true });
-      return { ok: true };
-    } catch (e) {
-      return { ok: false, error: 给人看的错(e, "没发出去", "反馈") };
-    } finally {
-      set发送中(false);
-    }
-  }
+  }, []);
 
   return (
-    <>
-      <button
-        type="button"
-        className={`rail-fb${我的.未读数 > 0 ? " has-dot" : ""}${在我的反馈 ? " on" : ""}`}
-        aria-current={在我的反馈 ? "page" : undefined}
-        onClick={点开}
-        aria-label={我的.未读数 > 0 ? `反馈：我们回复了你的反馈，${我的.未读数} 条没看` : "反馈：说说哪儿不好用"}
-        title={去向 === "github" ? "反馈：到 GitHub 提 issue" : 我的.未读数 > 0 ? "我们回复了你的反馈，点开看看" : "反馈：说说哪儿不好用，或者哪儿出错了"}
-      >
+    <Tooltip title="反馈：到 GitHub 提 issue" trigger={["hover", "focus"]}>
+      <button type="button" className="rail-fb" onClick={开} aria-label="反馈：说说哪儿不好用">
         <气泡 />
-        {我的.未读数 > 0 && <span className="rail-fb-dot" data-testid="feedback-dot" aria-hidden />}
       </button>
-
-      <Modal
-        open={open}
-        onCancel={() => setOpen(false)}
-        title={
-          <span className="fb-title">
-            反馈
-            {我的.可用 && 我的.反馈.length > 0 && (
-              <button
-                type="button"
-                className="fb-title-link"
-                onClick={() => {
-                  setOpen(false);
-                  去页.push("/feedback");
-                }}
-              >
-                我的反馈 <RightOutlined aria-hidden />
-              </button>
-            )}
-          </span>
-        }
-        width={520}
-        footer={null}
-        destroyOnHidden
-      >
-        {稿.提示}
-        <Input.TextArea
-          autoFocus
-          value={文字}
-          onChange={(e) => set文字(e.target.value)}
-          placeholder="说说哪儿不好用，或者哪儿出错了。越具体越好：你点了什么、以为会怎样、实际怎样"
-          autoSize={{ minRows: 5, maxRows: 12 }}
-          maxLength={4000}
-          /* ⌘/Ctrl+Enter 发送：这是个只有一个输入框的框，手不必离开键盘 */
-          onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && 真回车(e)) 发送键.current?.querySelector("button")?.click();
-          }}
-        />
-        {/* 承诺写在人看得见的地方，不写在隐私政策的第七条里 */}
-        <p className="fb-note">
-          会一起发过去：版本、系统、你正在看的页面（{pathname}）。<b>不含任何{b.customer}、商机或跟进数据。</b>
-          {/* 收下了就说收下了，不额外承诺「我们会尽快回复」——回不回得看是什么事。只说回了会在哪儿看到（原来是发完弹的顶部提示） */}
-          {我的.可用 && " 我们回复的话，会出现在「我的反馈」里。"}
-        </p>
-        <div className="fb-foot">
-          <a href={ISSUES} target="_blank" rel="noopener noreferrer">
-            也可以去 GitHub 提 issue
-          </a>
-          <span style={{ flex: 1 }} />
-          <Button onClick={() => setOpen(false)}>取消</Button>
-          <span ref={发送键}>
-            <WhyOff why={!文字.trim() && "先写一句，才能发送"} placement="topRight">
-              <SaveButton
-                做={发送}
-                disabled={!文字.trim()}
-                已保存="收到了，谢谢"
-                没保存="没发出去"
-                成了={() => {
-                  稿.存好了();
-                  setOpen(false);
-                  set文字("");
-                }}
-              >
-                发送
-              </SaveButton>
-            </WhyOff>
-          </span>
-        </div>
-      </Modal>
-    </>
+    </Tooltip>
   );
 }

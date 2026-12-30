@@ -59,19 +59,24 @@ const 可写: Record<string, string[]> = {
   // 企业版教练主题（11-17）：发起时填主题、内容，回复时填内容（customers/[id]/coach-topic-actions.ts）；发出后都不能改
   EntCoachTopic: ["title", "body"],
   EntCoachReply: ["body"],
-  // 话术库（2026-12-11）：新建 / 编辑话术、场景改名（script-library/actions.ts → lib/enterprise/script-lib.ts）
+  // 老手点评「改一句」填的改后那句（T-0664）
+  EntCoachEdit: ["revised"],
+  // 打法（T-0670）：话术库「打法」页签里填；退回时填意见（packs/coach/ui/playbook-actions.ts）
+  EntPlaybook: ["title", "bizLine", "stage", "signal"],
+  EntPlaybookVersion: ["judge", "say", "avoid", "rejectNote"],
+  // 话术库（2026-12-11）：新建 / 编辑话术、场景改名（script-library/actions.ts → packs/coach/lib/script-lib.ts）
   EntScript: ["title", "body", "sceneId", "bizLine"],
   EntScriptScene: ["name"],
-  // 录音加精（2026-12-11）：提名理由、驳回理由由人填（script-library/star-actions.ts → lib/enterprise/recording-star.ts）
+  // 录音加精（2026-12-11）：提名理由、驳回理由由人填（script-library/star-actions.ts → packs/coach/lib/recording-star.ts）
   EntRecordingStar: ["note", "rejectNote"],
-  // 能力打分（2026-12-13）：上级 / 本人打的五项分（skill-score/actions.ts 提交能力分 → lib/enterprise/skill-score-entry.ts）
+  // 能力打分（2026-12-13）：上级 / 本人打的五项分（skill-score/actions.ts 提交能力分 → packs/coach/lib/skill-score-entry.ts）
   EntSkillScore: ["cognition", "expertise", "relationship", "negotiation", "execution"],
   // 企业版沟通标记（2026-10-26）：记项目沟通 / 建档向导一起写，沟通弹窗里选阶段、选客户是否明确回复
   EntFollowUpMark: ["phase", "replied"],
   // 企业版提成（2026-10-26）：projects/commission-actions.ts 的 存项目底价 / 存提成分配
   EntCommission: ["basePrice"],
   EntCommissionSplit: ["userId", "percent"],
-  // 自定义费用字段（1217A-187）：设置页 lib/project/fee-fields-admin.ts 的 加 / 改 / 停启 / 排序 费用字段；项目上的值 lib/project/fee-values.ts 存项目费用值
+  // 自定义费用字段（1217A-187）：设置页 packs/finance/lib/fee-fields-admin.ts 的 加 / 改 / 停启 / 排序 费用字段；项目上的值 packs/finance/lib/fee-values.ts 存项目费用值
   EntCustomFeeField: ["name", "sortOrder", "enabled", "fillRoles", "viewRoles"],
   EntProjectFeeValue: ["amount", "currency"],
   // 企业版线索有效性验证（2026-10-29，P12）：projects/actions.ts 的 线索初判 / 市场复核 / 销售终验 / 总管理终判 收的说明和无效原因
@@ -448,7 +453,10 @@ const 派生: Record<string, Record<string, string>> = {
     status: "待确认 → 已确认 / 已撤回 / 已拒收，只有确认、撤回、拒收三个动作能改",
     doneAt: "了结那一刻，系统打上",
     doneById: "谁了结的，系统打上",
+    reviewerId: "由谁审核，发起时按直属上级算好，审过后是实际审核的人，系统打上",
+    reviewedAt: "审核那一刻，系统打上",
     reason: "转让原因，发起时从字典「转让原因」里选（可不选），存当时的叫法，不改",
+    keepInTeam: "原负责人留在项目组，发起时勾的（默认不勾），确认时照它办，不改",
     lineConfirm: "跨业务线转让确认过的线，服务端按发起那一刻算的记（发起侧还没接写入，空 = 没确认过）；确认交接、改接手人时只拿来核，任何入口不能改",
   },
   /*
@@ -524,6 +532,18 @@ const 派生: Record<string, Record<string, string>> = {
     status: "未用 → 已用 / 作废；兑换时条件 UPDATE（带「未用」条件，只成一次），作废由我方处理",
     usedBy: "谁兑换的，兑换时打上",
     usedAt: "兑换那一刻，系统打上",
+  },
+  EntAiCardTrace: {
+    userId: "出卡给谁，出卡时系统打上",
+    cardNo: "卡号，出卡时系统发",
+    kind: "卡的种类，出卡时定，之后不改",
+    card: "出卡原样，出卡时系统存，之后不改",
+    result: "空 / 确认 / 忽略，人点确认或忽略时系统记",
+    changed: "确认时系统比出人改了哪几格",
+    confirmMode: "确认那一刻系统记是人点的还是自动确认的",
+    systemFilled: "确认时系统比出建客户卡系统补了哪几格",
+    at: "出卡时刻，系统打上",
+    decidedAt: "确认或忽略那一刻，系统打上",
   },
   EntAiCardOnce: {
     userId: "确认这张卡的人，写成那一刻打上",
@@ -667,11 +687,11 @@ const 派生: Record<string, Record<string, string>> = {
     balanceSettledAt: "勾尾款结清的那一刻，系统打上",
     acceptancePassedById: "勾验收通过的那个人，系统打上",
     acceptancePassedAt: "勾验收通过的那一刻，系统打上",
-    acceptanceDate: "验收日期（T-1157）：项目详情「验收通过」那一行改，只走 lib/project/finance-board/accept-day.ts 改验收日期（权限同勾验收，留操作日志），不进编辑项目、导入、批量",
-    invoiced: "已开票（12-15 第三批，迁移 176）：项目详情「项目资料」那一格勾 / 取消，只走 lib/project/invoiced.ts 勾已开票（系统管理员 + 可标已开票名单；取消限系统管理员、30 天内），不进编辑项目、导入、批量",
+    acceptanceDate: "验收日期（T-1157）：项目详情「验收通过」那一行改，只走 packs/finance/lib/board/accept-day.ts 改验收日期（权限同勾验收，留操作日志），不进编辑项目、导入、批量",
+    invoiced: "已开票（12-15 第三批，迁移 176）：项目详情「项目资料」那一格勾 / 取消，只走 packs/finance/lib/invoiced.ts 勾已开票（系统管理员 + 可标已开票名单；取消限系统管理员、30 天内），不进编辑项目、导入、批量",
     amountPending: "金额待核（12-02，迁移 202，E-658 二）：项目详情金额旁「标为待核 / 取消待核」，只走 lib/project/amount-pending.ts 切换（系统管理员，写操作日志改前改后）；仍计入各合计、列头注「含待核 N 单」，不进编辑项目、导入、批量",
     brokerContactId: "居间费承接联系人（T-0499）：只走 lib/project/broker-contact.ts 的 存承接联系人（项目详情总览卡「居间费承接联系人」，财务管理开着才有；留操作日志），不进编辑项目、导入、批量、首页 AI",
-    invoiceAmountOverride: "财务手改的可开票金额（E-628，迁移 203）：只走 lib/project/invoice-adjust.ts 改可开票金额（必填原因、留操作日志），不进编辑项目、导入、批量",
+    invoiceAmountOverride: "财务手改的可开票金额（E-628，迁移 203）：只走 packs/finance/lib/invoice-adjust.ts 改可开票金额（必填原因、留操作日志），不进编辑项目、导入、批量",
     invoicedById: "勾已开票的那个人，系统打上；取消时清空",
     settleAmount: "结算金额（1212A-67A，金额第一刀）：订单阶段由财务另填，写入口在 C 单（lib/project/结算写入.ts，开着「财务管理」才许写）；A 单只建列，现在没有任何界面或脚本能写；不进编辑项目、导入、批量",
     settleCurrency: "结算币种：跟结算金额一起写（填的时候默认人民币），和合同币种各是各的；不进编辑项目、导入、批量",
@@ -684,8 +704,8 @@ const 派生: Record<string, Record<string, string>> = {
     invoicedAmount: "已开票金额（1212A-67A，金额第一刀）：财务在系统里填，币种跟合同币种（和居间费同一做法）；写入口在 D / C 单，开着「财务管理」才许写，不进编辑项目、导入、批量",
     invoicedAt: "勾已开票的那一刻，系统打上；取消时清空（30 天撤回期按它算）",
     legacyAt: "历史留存标记（T-0219，迁移 20261222090000）：只由一次性打标脚本写入，界面、导入、接口都不写；带标记的项目能走免必填划转（lib/enterprise/legacy-transfer.ts 只读它）",
-    commissionOfflineSettledAt: "提成已线下结清的标记时刻（迁移 196，E-564）：项目详情提成卡上系统管理员标 / 撤销，只走 lib/project/commission-offline.ts，不进编辑项目、导入、批量；撤销时清空",
-    commissionOfflinePendingAt: "提成「待判定」标记时刻（迁移 200，E-566）：存量脚本 --mode pending 打；结清时销售管理 / 系统管理员在提成卡上选线下 / 系统算，只走 lib/project/commission-offline.ts，不进编辑项目、导入、批量；选完清空",
+    commissionOfflineSettledAt: "提成已线下结清的标记时刻（迁移 196，E-564）：项目详情提成卡上系统管理员标 / 撤销，只走 packs/finance/lib/commission-offline.ts，不进编辑项目、导入、批量；撤销时清空",
+    commissionOfflinePendingAt: "提成「待判定」标记时刻（迁移 200，E-566）：存量脚本 --mode pending 打；结清时销售管理 / 系统管理员在提成卡上选线下 / 系统算，只走 packs/finance/lib/commission-offline.ts，不进编辑项目、导入、批量；选完清空",
     commissionOfflineSettledById: "标「提成已线下结清」的那个人，系统打上；撤销时清空",
     closedAt: "有结局的那一刻，系统打上；回到进行中清掉",
     pooledAt: "放回公海的那一刻，系统打上；有人领取或老板重新指派时清掉",
@@ -798,7 +818,7 @@ const 派生: Record<string, Record<string, string>> = {
     dedupeKey: "同一事件不重复发的键，系统生成", readAt: "铃铛里点已读 / 全部已读时系统写",
     feishuStatus: "推飞书的结果，系统写", feishuError: "没推 / 失败的原因，系统写", feishuAt: "推飞书的时刻，系统写",
   },
-  // 企业版教练主题（2026-11-17，迁移 144）：lib/enterprise/coach-topic-db.ts 系统写
+  // 企业版教练主题（2026-11-17，迁移 144）：packs/coach/lib/coach-topic-db.ts 系统写
   EntCoachTopic: {
     projectId: "发在哪个项目，发起时定", node: "发起那一刻项目在哪个节点，系统写", authorId: "填写人，当前登录账号（不能代别人发）",
     authorRole: "发起身份（销售教练 / 实线上级……），发起那一刻系统写，署名按它",
@@ -806,6 +826,22 @@ const 派生: Record<string, Record<string, string>> = {
     closedAt: "关闭的时刻，系统写", deletedAt: "系统管理员删除时系统写（只打记号）",
   },
   EntCoachReply: { topicId: "回在哪个主题下，系统定", userId: "回复人，当前登录账号" },
+  // 老手点评（T-0664）：packs/coach/lib/coach-topic-db.ts 写；只增不改，改第二次是再加一行
+  EntCoachNod: { replyId: "认可的是哪条回复，点「认可」时定", userId: "点认可的人，当前登录账号", at: "点认可的时刻，系统写" },
+  EntCoachEdit: {
+    replyId: "改的是哪条回复，点「改一句」时定", userId: "改的人，当前登录账号", sentence: "点的是第几句，按断句算",
+    original: "那一句的原文，存时从回复正文里取，留着对照", at: "改的时刻，系统写",
+  },
+  // 打法（T-0670）：packs/coach/lib/playbook-db.ts 写；标题、情况、正文在「打法」页签里填
+  EntPlaybook: {
+    layer: "行业 / 教练，新建时定，之后不能换层", authorId: "教练层的作者，新建时当前登录账号；行业层空",
+    liveVersion: "正在用第几版：审过、退回到某版时系统改", deletedAt: "只打删除记号，系统写",
+  },
+  EntPlaybookVersion: {
+    playbookId: "哪条打法的版本，系统定", no: "第几版，系统递增", editorId: "这一版最后改的人，当前登录账号",
+    editorIds: "改过这一版的所有人，系统记；这些人都不能审", status: "草稿 / 待审 / 生效……：送审、撤回、审过、退回时系统改",
+    submittedAt: "送审时刻，系统写", reviewerId: "审的人，当前登录账号", reviewedAt: "审的时刻，系统写",
+  },
   // 企业版录音点评的录音（2026-11-22，迁移 162，录音点评 PR2）：lib/enterprise/recording/rec-db.ts 系统写，界面只传文件、点放弃
   EntCoachRecording: {
     projectId: "在哪个项目上开始的，开始时定", authorId: "录 / 传的人，当前登录账号（不能代别人）", status: "上传中 / 待提交 / 已放弃……：传完、放弃时系统改",
@@ -1021,46 +1057,46 @@ const 派生: Record<string, Record<string, string>> = {
  */
 type 系统事实项 = { 写入方: string[]; 说明: string; 仓库外?: string; 漏写?: string };
 const 系统事实: Record<string, Record<string, 系统事实项>> = {
-  // 话术库（2026-12-11，迁移 20261211120000）：lib/enterprise/script-lib.ts 系统写
+  // 话术库（2026-12-11，迁移 20261211120000）：packs/coach/lib/script-lib.ts 系统写
   EntScript: {
-    sourceKind: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "手写 / 录音：新建时按入口定，用户界面不选（录音加精确认时写）" },
-    sourceRecordingId: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "来源录音 id：录音加精时系统写，手写为空" },
-    createdById: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "创建人，当前登录账号（不能代别人）" },
-    deletedAt: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "删除时系统写的软删时刻" },
+    sourceKind: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "手写 / 录音：新建时按入口定，用户界面不选（录音加精确认时写）" },
+    sourceRecordingId: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "来源录音 id：录音加精时系统写，手写为空" },
+    createdById: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "创建人，当前登录账号（不能代别人）" },
+    deletedAt: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "删除时系统写的软删时刻" },
   },
-  // 录音加精（2026-12-11，迁移 20261211130000）：lib/enterprise/recording-star.ts 系统写
+  // 录音加精（2026-12-11，迁移 20261211130000）：packs/coach/lib/recording-star.ts 系统写
   EntRecordingStar: {
-    attachmentId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "被提名的录音附件，提名时按所点的录音定" },
-    followUpId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "录音所在沟通记录，提名时系统带上" },
-    status: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "待确认 / 已确认 / 驳回 / 撤销，随提名、确认、驳回、撤销动作系统改" },
-    nominatorId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "提名人，提名时记当前登录账号（不能代别人）" },
-    decidedById: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "确认 / 驳回的人，当前登录账号" },
-    decidedAt: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "确认 / 驳回时刻，系统写" },
-    scriptId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "确认后生成的话术 id，系统写" },
+    attachmentId: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "被提名的录音附件，提名时按所点的录音定" },
+    followUpId: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "录音所在沟通记录，提名时系统带上" },
+    status: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "待确认 / 已确认 / 驳回 / 撤销，随提名、确认、驳回、撤销动作系统改" },
+    nominatorId: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "提名人，提名时记当前登录账号（不能代别人）" },
+    decidedById: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "确认 / 驳回的人，当前登录账号" },
+    decidedAt: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "确认 / 驳回时刻，系统写" },
+    scriptId: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "确认后生成的话术 id，系统写" },
   },
   EntRecordingStarVote: {
-    starId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "这张票属于哪条提名，投票时系统带上" },
-    userId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "投票人，投票时记当前登录账号（不能代别人）" },
-    roles: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "这张票顶的确认人类别，系统按投票人身份算" },
+    starId: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "这张票属于哪条提名，投票时系统带上" },
+    userId: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "投票人，投票时记当前登录账号（不能代别人）" },
+    roles: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "这张票顶的确认人类别，系统按投票人身份算" },
   },
-  // 能力打分（2026-12-13，迁移 20261213100000）：lib/enterprise/skill-score-entry.ts 系统写
+  // 能力打分（2026-12-13，迁移 20261213100000）：packs/coach/lib/skill-score-entry.ts 系统写
   EntSkillScore: {
-    month: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "月份，提交时按注入时钟（北京时间）算，不能选别的月" },
-    subjectId: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "被评人，提交时按所点的那一行定，服务端核过在打分范围内" },
-    party: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "上级 / 自评，按点的是「打分」还是「自评」定" },
-    raterId: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "打分人，当前登录账号（不能代别人）" },
-    revision: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "第几次写，首次 1、每覆盖一次 +1，系统算" },
-    ratedAt: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "最近一次提交时刻，系统写（注入时钟）" },
-    weightSource: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "当月用的权重来源（公司默认 / 单独一套），该人该月第一次有分时按当时设置锁定" },
-    weightVersion: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "当月用的权重版本号，同上锁定" },
-    weights: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "当月用的五项权重快照，同上锁定，之后改权重不回改" },
-    parties: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "写这一行时的参与方设置快照，系统写" },
+    month: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "月份，提交时按注入时钟（北京时间）算，不能选别的月" },
+    subjectId: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "被评人，提交时按所点的那一行定，服务端核过在打分范围内" },
+    party: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "上级 / 自评，按点的是「打分」还是「自评」定" },
+    raterId: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "打分人，当前登录账号（不能代别人）" },
+    revision: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "第几次写，首次 1、每覆盖一次 +1，系统算" },
+    ratedAt: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "最近一次提交时刻，系统写（注入时钟）" },
+    weightSource: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "当月用的权重来源（公司默认 / 单独一套），该人该月第一次有分时按当时设置锁定" },
+    weightVersion: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "当月用的权重版本号，同上锁定" },
+    weights: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "当月用的五项权重快照，同上锁定，之后改权重不回改" },
+    parties: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "写这一行时的参与方设置快照，系统写" },
   },
   EntScriptScene: {
-    sortOrder: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "场景顺序，新增时排最后、默认四项按 0–3 补，界面暂不改顺序" },
-    preset: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "默认四项补进时置 true（可改名、不可停用），用户新增的为 false" },
-    disabledAt: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "系统管理员点停用时系统写的时刻" },
-    createdById: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "新增场景的人，当前登录账号" },
+    sortOrder: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "场景顺序，新增时排最后、默认四项按 0–3 补，界面暂不改顺序" },
+    preset: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "默认四项补进时置 true（可改名、不可停用），用户新增的为 false" },
+    disabledAt: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "系统管理员点停用时系统写的时刻" },
+    createdById: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "新增场景的人，当前登录账号" },
   },
   Customer: {
     poolPrevOwnerId: {

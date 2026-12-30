@@ -11,7 +11,6 @@ const 态 = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 态.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/project/sign-date-on", async (原) => {
   const 模 = await 原<{ 签约日期开着: () => boolean }>();
   return { ...模, 签约日期开着: () => (态.签约日开 === null ? 模.签约日期开着() : 态.签约日开) };

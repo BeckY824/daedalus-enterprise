@@ -17,6 +17,8 @@ import { 认枚举 } from "../import/plan";
 import { 阶段值, type BusinessConfig } from "../business-config";
 import { 标准字段, 字段中文, 实体名, type 原始记录, type 实体, type 列映射, type 映射, type 值对照名 } from "./types";
 import { 项目阶段值, 项目节点对值 } from "./project-values";
+import { 打码 } from "./sample-mask";
+export { 打码 };
 
 /** 列映射里的特殊值：这一列不单独落字段，「表头：值」拼进备注（跟进拼进内容），一格信息都不丢 */
 export const 进备注 = "+remark";
@@ -182,7 +184,7 @@ export const 别名: Record<实体, Record<string, string[]>> = {
     customerName: ["客户名称", "所属客户", "关联客户", "公司名称", "客户", "公司"],
     name: ["商机名称", "机会名称", "项目名称", "名称"],
     amount: ["商机金额", "预计成交金额", "预计金额", "销售金额", "金额"],
-    stage: ["商机阶段", "销售阶段", "阶段"],
+    stage: ["商机阶段", "销售阶段", "阶段", "当前进程", "项目节点", "当前节点", "项目阶段"], // 后四个是我们自己界面上的叫法（T-1729），同表有前三个时让位
     status: ["商机状态", "状态", "赢单状态"],
     probability: ["赢率", "成交概率", "赢单率"],
     expectedDealAt: ["预计成交日期", "预计成交时间", "预计签约日期"],
@@ -232,11 +234,12 @@ export function 规则猜列(e: 实体, 表头: readonly string[]): 列映射 {
   }
   const 用掉 = new Set<string>();
   const 列: 列映射 = {};
+  const 让位的 = 表头.some((h) => ["商机阶段", "销售阶段", "阶段"].includes(规整表头(h))) ? ["当前进程", "项目节点", "当前节点", "项目阶段"] : [];
   // 我们自己导出的客户表（带「系统 ID」一列，11-17 客户抬头 PR-1）：「客户编号」是系统发的号（NO.00012），不用——不当原系统 ID、也不进备注
   const 自家导出 = e === "customer" && 表头.some((h) => 规整表头(h) === 规整表头("系统ID"));
   for (const h of 表头) {
     if (自家导出 && 规整表头(h) === 规整表头("客户编号")) { 列[h] = ""; continue; } if (自家导出 && !用掉.has("name") && 是自家名字列(h, 表头)) { 用掉.add("name"); 列[h] = "name"; continue; }
-    const hit = 索引.get(规整表头(h));
+    const hit = 让位的.includes(规整表头(h)) ? undefined : 索引.get(规整表头(h));
     if (hit && !用掉.has(hit)) {
       用掉.add(hit);
       列[h] = hit;
@@ -423,24 +426,6 @@ export function 收集原值(记录: readonly 原始记录[], 列: 映射["列"]
 }
 
 /* ───────────────────────── AI 这一步 ───────────────────────── */
-
-/**
- * 一格样例打码：号码只留头 3 尾 2，邮箱只留域名，长文本截到 24 个字。
- *
- * 号码按「一段数字连着 + - 空格 括号」认：138-1234-5678、138 1234 5678、+86 138 1234 5678、(010) 8888-6666
- * 去掉分隔符后数位 ≥6 就打码。只放过 2026-10-24（可带一个钟点）这种日期：AI 认日期列要看得出它是日期
- */
-export function 打码(v: string): string {
-  let s = v.trim().replace(/\s+/g, " ");
-  s = s.replace(/[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g, "***@$1");
-  s = s.replace(/\+?\(?\d[\d\s()-]*\d\)?/g, (段) => {
-    if (/^\d{4}-\d{1,2}-\d{1,2}( \d{1,2})?$/.test(段)) return 段;
-    const d = 段.replace(/\D/g, "");
-    if (d.length < 6) return 段;
-    return `${段.startsWith("+") ? "+" : ""}${d.slice(0, 3)}${"*".repeat(d.length - 5)}${d.slice(-2)}`;
-  });
-  return s.length > 24 ? `${s.slice(0, 24)}…` : s;
-}
 
 export type AI输入 = {
   /** 规则没认出来的列：每类给列名 + 最多 3 格打过码的样例 */

@@ -1,5 +1,5 @@
 /**
- * 企业版门口（登录、忘记密码、演示选人）：不出现旧品牌，不说「开发信」「部署」。非企业版照旧。
+ * 企业版门口（登录、忘记密码、演示选人）：不出现旧品牌，不说「开发信」「部署」。
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { createElement } from "react";
@@ -24,7 +24,7 @@ const 文字 = (html: string) => html.replace(/<[^>]+>/g, " ") + (html.match(/ar
 
 describe("企业版门口", () => {
   it("登录（没配飞书）：不说部署", () => {
-    const html = renderToStaticMarkup(createElement(LoginForm, { 可找回密码: false, 用邮箱: false, 居中: true }));
+    const html = renderToStaticMarkup(createElement(LoginForm, { 居中: true }));
     expect(文字(html)).not.toMatch(不许);
   });
 
@@ -54,12 +54,4 @@ describe("企业版门口", () => {
     expect(企业版门口()).toEqual({ 名: "测试产品" });
   });
 
-  it("非企业版照旧：左栏还在", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    vi.stubEnv("MULTI_TENANT", "");
-    expect(企业版门口()).toBeNull();
-    const html = renderToStaticMarkup(await ForgotPage());
-    expect(html).toContain("auth-side");
-    expect(html).toContain("开发信");
-  });
 });

@@ -12,7 +12,6 @@ vi.mock("@/app/(app)/leads/assign-actions", async (orig) => {
   return { ...m, 超时转出: (...a: Parameters<typeof m.超时转出>) => { if (抛一次.要抛) { 抛一次.要抛 = false; return Promise.reject(new Error("boom")); } return m.超时转出(...a); } };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -26,7 +25,7 @@ import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 快轮到kind } from "@/lib/enterprise/assign-eta";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 飞书推送开关键, 清飞书推送令牌 } from "@/lib/enterprise/feishu-push";
+import { 飞书推送开关键, 清飞书推送令牌 } from "@/packs/feishu/lib/feishu-push";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 const 令牌地址 = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal";

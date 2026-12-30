@@ -26,7 +26,7 @@ import { 钟上见面提醒 } from "@/lib/enterprise/prebrief-push";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 指定回复提醒扫一遍 } from "@/lib/enterprise/reply-notice";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 飞书推送开关键, 清飞书推送令牌 } from "@/lib/enterprise/feishu-push";
+import { 飞书推送开关键, 清飞书推送令牌 } from "@/packs/feishu/lib/feishu-push";
 import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
 
 const 基 = new Date(Date.now());

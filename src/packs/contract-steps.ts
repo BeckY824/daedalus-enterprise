@@ -1,11 +1,11 @@
 /** 装配层：合同保存、合同改动、接手通知时要财务给的检查和动作（解耦，T-1707）。登记只许写死的 import；顶层不许调用口；出错照原样往外抛，不许 catch */
 import { 装着 } from "./installed";
-import { 查低价 } from "@/lib/project/finance-board/price-db";
-import { 调平付款阶段, 后来签过加款 } from "@/lib/project/finance-board/stage-db";
-import { 要走改合同, 拒补话, 是补零, 取消不补零, 记补零 } from "@/lib/project/finance-board/change-guard";
-import { 能发起 } from "@/lib/project/finance-board/contract-change-db";
-import { 公式补齐补固定 } from "@/lib/project/commission-formula-autofix";
-import { 告诉接手人退回的开票, 收回接手退回开票 } from "@/lib/project/finance-board/invoice-ask-taken";
+import { 查低价 } from "@/packs/finance/lib/board/price-db";
+import { 调平付款阶段, 后来签过加款 } from "@/packs/finance/lib/board/stage-db";
+import { 要走改合同, 拒补话, 是补零, 取消不补零, 记补零 } from "@/packs/finance/lib/board/change-guard";
+import { 能发起 } from "@/packs/finance/lib/board/contract-change-db";
+import { 公式补齐补固定 } from "@/packs/finance/lib/commission-formula-autofix";
+import { 告诉接手人退回的开票, 收回接手退回开票 } from "@/packs/finance/lib/board/invoice-ask-taken";
 import type { 包名 } from "@/lib/pack-slots";
 
 export function 合同口of(装: (包: 包名) => boolean = 装着) {

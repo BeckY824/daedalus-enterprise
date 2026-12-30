@@ -17,7 +17,7 @@ import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 北京日, 公司自定日key, 刷新公司自定日, 设公司自定日 } from "@/lib/enterprise/cn-workday";
-import { 财务提醒扫一遍, 发货过期起算键 } from "@/lib/project/finance-board/due-remind";
+import { 财务提醒扫一遍, 发货过期起算键 } from "@/packs/finance/lib/board/due-remind";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 
 const T0 = 1_900_000_000_000, 时 = 3_600_000, 天 = 24 * 时;

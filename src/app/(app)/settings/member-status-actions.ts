@@ -15,9 +15,7 @@ import { 停用分拣, type 停用方式 } from "@/lib/offboard-db";
 import { 停用会作废的转让 } from "@/lib/enterprise/offboard-void";
 import { 离职交接中, 了结 } from "@/lib/enterprise/handover-db";
 import { 恢复启用撤回交接通知 } from "@/lib/enterprise/notice-sources";
-import { 托管版, requireAdmin, 能办离职 } from "./member-gate";
-import { resolveCurrentTenant } from "@/lib/tenant/resolve";
-import { 复成员 } from "@/lib/tenant/members";
+import { requireAdmin, 能办离职 } from "./member-gate";
 import { getBusiness } from "@/lib/business";
 import { 是历史创建人账号, 历史创建人话 } from "@/lib/pool";
 import { deactivateUser } from "./actions";
@@ -93,28 +91,11 @@ export async function reactivateUser(id: string, 入职日?: string) {
       撤了.push({ id: 在交接.id, toUserId: 在交接.toUserId });
     }
   }
-  // 托管版：停用时撤掉的成员资格要加回来，否则他登录会被告知「没有工作区」
-  if (托管版()) {
-    const t = await resolveCurrentTenant();
-    const link = await prisma.workspaceAccount.findFirst({ where: { userId: id } });
-    if (!t || !link) return { ok: false as const, error: "无法恢复成员的登录资格，请刷新重试或联系管理员" };
-    try {
-      段 = await prisma.$transaction(async (tx) => {
-        const 开了 = await 真恢复(tx);
-        await 复成员(link.accountId, t.workspaceId, u.role);
-        return 开了;
-      });
-    } catch (error) {
-      console.error("恢复托管成员失败：", error);
-      return { ok: false as const, error: "成员恢复失败，仍保持停用，请稍后重试" };
-    }
-  } else {
-    try {
-      段 = await prisma.$transaction(真恢复, { maxWait: 15_000, timeout: 20_000 });
-    } catch (error) {
-      if (error instanceof 入职日错) return { ok: false as const, error: error.message };
-      throw error;
-    }
+  try {
+    段 = await prisma.$transaction(真恢复, { maxWait: 15_000, timeout: 20_000 });
+  } catch (error) {
+    if (error instanceof 入职日错) return { ok: false as const, error: error.message };
+    throw error;
   }
   if (!段) return { ok: true as const };
   // 企业版：停用时系统管理员标记不摘，复职回来还是系统管理员，留痕里说一句（P-判定-06）

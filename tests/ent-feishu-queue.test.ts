@@ -1,5 +1,5 @@
 /**
- * 飞书发送队列（11-21 批次 33 批 1 · B01，lib/enterprise/feishu-queue.ts + feishu-push.ts）。
+ * 飞书发送队列（11-21 批次 33 批 1 · B01，packs/feishu/lib/feishu-queue.ts + feishu-push.ts）。
  * 钉的是：本进程每秒不超过 N 条、同一收件人两条之间至少隔 1 秒、按先后出队（超时类先出）、不重试；
  * 每个进程每秒上限就是 N（默认 4，不按进程数折算）；排太久（积压上限 8 分钟，< 收拾卡住的推送的 10 分钟）的记失败不发；
  * 进程中途退出：残留的「待推」「推送中」10 分钟后由「收拾卡住的推送」记成失败。
@@ -12,11 +12,11 @@ vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
 import { prisma } from "@/lib/prisma";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { resetDb } from "./reset";
-import { 推送队列, 本进程每秒, type 排队条 } from "@/lib/enterprise/feishu-queue";
+import { 推送队列, 本进程每秒, type 排队条 } from "@/packs/feishu/lib/feishu-queue";
 import {
   飞书推送开关键, 清飞书推送令牌, 推通知们, 换推送队列, 等推送队列空, 收拾卡住的推送,
   推送积压上限分钟, 推送卡住分钟, 推送卡住话, 排太久话,
-} from "@/lib/enterprise/feishu-push";
+} from "@/packs/feishu/lib/feishu-push";
 import { 推送先后, 知会类先后 } from "@/lib/enterprise/notice-kinds";
 import { 超时通知种类 } from "@/lib/enterprise/reply-overdue";
 import { 快轮到kind } from "@/lib/enterprise/assign-eta";

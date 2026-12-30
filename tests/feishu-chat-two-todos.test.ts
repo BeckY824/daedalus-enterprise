@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { TOOLS, type ToolContext } from "@/lib/agent/tools";
-import { 约了就拟, 聊天下次 } from "@/lib/enterprise/feishu-card-prompt";
+import { 约了就拟, 聊天下次 } from "@/packs/feishu/lib/feishu-card-prompt";
 import { 北京日 } from "./helpers/beijing-date";
 
 const 此刻 = 1_800_000_000_000;

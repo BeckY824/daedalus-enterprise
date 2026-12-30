@@ -7,7 +7,6 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 const 登录 = vi.hoisted(() => ({ user: { id: "", name: "老板", email: "boss", role: "ADMIN", title: "", avatar: null } }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 登录.user }));
 

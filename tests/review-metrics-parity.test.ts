@@ -4,19 +4,19 @@
  * 数据：固定种子的伪随机（mulberry32），每族几百组；时钟注入（vi.setSystemTime），日期都按「基准时刻所在北京月 1 日 + N 天」推，不写死日历日期。
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import * as 页统 from "@/lib/enterprise/channel-stats";
-import * as 页板 from "@/lib/enterprise/channel-dash";
-import { 线索节点of as 页线索节点, 线索转商机of as 页线索转商机 } from "@/app/(app)/overview/project-stats";
-import { 项目漏斗of as 页漏斗 } from "@/app/(app)/overview/funnel";
-import { 按id汇总 as 页按id, 签约总额 as 页签约总额 } from "@/app/(app)/overview/data";
+import * as 页统 from "@/packs/channels/lib/channel-stats";
+import * as 页板 from "@/packs/channels/lib/channel-dash";
+import { 线索节点of as 页线索节点, 线索转商机of as 页线索转商机 } from "@/packs/board/ui/overview/project-stats";
+import { 项目漏斗of as 页漏斗 } from "@/packs/board/ui/overview/funnel";
+import { 按id汇总 as 页按id, 签约总额 as 页签约总额 } from "@/packs/board/ui/overview/data";
 import * as 基统 from "./fixtures/review-baseline/channel-stats";
 import * as 基板 from "./fixtures/review-baseline/channel-dash";
 import * as 基总 from "./fixtures/review-baseline/overview";
 import { 加总一段 as 基加总一段 } from "./fixtures/review-baseline/overview-project-stats";
-import { 加总一段 as 页加总一段 } from "@/app/(app)/overview/project-stats";
+import { 加总一段 as 页加总一段 } from "@/packs/board/ui/overview/project-stats";
 import * as 层 from "@/lib/review/metrics";
 import { 项目起步阶段, 线索已转, 每项目取第一次 } from "@/lib/report-run";
-import { 沟通有效数 } from "@/lib/project/review-tabs";
+import { 沟通有效数 } from "@/packs/board/lib/review-tabs";
 import { 排卡点分布, 排客户分布, 算回款, 回收条们, 按节点数 as 页按节点数 } from "@/lib/project/review-extras";
 import { 是交付 } from "@/lib/project/stage-dict";
 import { 默认组织规则 } from "@/lib/project/org-rules";
@@ -24,8 +24,8 @@ import { 企业版字典 } from "@/lib/project/stage-dict";
 import { 历史分析来源, 补建创建人 } from "@/lib/project/system-created";
 import { rateRows, sumRows } from "@/lib/report-query";
 import { 字典of } from "@/lib/project/stage-dict";
-import type { 统计用项目, 统计用投入, 统计用渠道 } from "@/lib/enterprise/channel-stats";
-import type { 看板项目, 看板投入, 看板渠道 } from "@/lib/enterprise/channel-dash";
+import type { 统计用项目, 统计用投入, 统计用渠道 } from "@/packs/channels/lib/channel-stats";
+import type { 看板项目, 看板投入, 看板渠道 } from "@/packs/channels/lib/channel-dash";
 
 const 基 = Date.now(); // 模块加载时取一次，随后用注入时钟冻住；其余日期都按它推
 const 八时 = 8 * 3600_000;

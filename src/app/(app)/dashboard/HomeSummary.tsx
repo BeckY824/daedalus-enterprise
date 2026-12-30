@@ -21,6 +21,12 @@ export default function HomeSummary({ 话们 = [], 原样, children }: { 话们?
       requestAnimationFrame(() => document.getElementById("verify-inbox")?.scrollIntoView({ block: "center" }));
     });
   }, []);
+  // 抽屉「今天」里点了只在这条上能办的那一行（TodayRows）：摊开
+  useEffect(() => {
+    const 摊 = () => set展(true);
+    window.addEventListener("home-remind-open", 摊);
+    return () => window.removeEventListener("home-remind-open", 摊);
+  }, []);
   if (原样) return <>{children}</>;
   const 话 = 话们.join(" · ");
   return (

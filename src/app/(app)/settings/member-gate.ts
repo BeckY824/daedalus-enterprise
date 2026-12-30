@@ -1,16 +1,10 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { multiTenant } from "@/lib/tenant/context";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, 直属上级of, 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置, 是总管理, 只读角色 } from "@/lib/enterprise/permissions";
 
 // 设置动作共用的权限判断（从 actions.ts 搬出来）。不是 "use server" 文件：这几个不能变成可直接调的接口
-
-/** 这个部署是不是托管版。托管版的「能不能登录」由控制面说了算，见 lib/tenant/members.ts */
-export function 托管版(): boolean {
-  return multiTenant();
-}
 
 /** 能改设置：企业版只认业务角色（QA #9，11-01）= 总管理 director，勾了「不管设置」的不行；管理员 admin 能进来看、不能改。别的版本照旧账号 ADMIN */
 export async function 能改设置(me: { id: string; role: string }): Promise<boolean> {

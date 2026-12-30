@@ -1,6 +1,6 @@
 /** 客户详情上「移交给某某，等对方确认」（T-1217）：给发起人本人看，系统管理员也看得到、能撤回（T-1588：提示里叫人找的就是 TA）；状态和撤回还是移交那一套（EntHandover、撤回交接） */
 import { prisma } from "@/lib/prisma";
-import { 待确认, 离职盖住的客户 } from "./handover-db";
+import { 在路上条件, 离职盖住的客户 } from "./handover-db";
 
 /** 位数 = 这一笔里一共几位客户（撤回是整笔撤） */
 export type 移交等确认 = { id: string; 给: string; 位数: number };
@@ -12,7 +12,7 @@ export type 移交等确认 = { id: string; 给: string; 位数: number };
 export async function 客户移交两样(客户id: string, 我: string | null, 负责人: string | null, 看别人发起的 = false): Promise<{ 移交中: 移交等确认 | null; 离职等: string | null }> {
   if (!我 && !负责人) return { 移交中: null, 离职等: null };
   const 行 = await prisma.entHandover.findMany({
-    where: { status: 待确认, OR: [
+    where: { status: 在路上条件, OR: [
       我 ? { kind: "转让", ...(看别人发起的 ? {} : { byUserId: 我 }), customerIds: { contains: JSON.stringify(客户id) } } : { id: { in: [] } },
       负责人 ? { kind: "离职", fromUserId: 负责人 } : { id: { in: [] } },
     ] },

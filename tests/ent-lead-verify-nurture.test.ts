@@ -11,7 +11,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -415,12 +414,10 @@ describe("潜客培育 / 线索验证判无效、终止进程 = 判无效（销�
       expect(await 能推吗(id)).toEqual(前);
     });
 
-    it("非企业版：不看验证行（等复核拦 返回 null），自动推判断照旧", async () => {
+    it("判无效待复核：等复核拦给出理由", async () => {
       const id = await 项目({ budgetLevel: "预算充足" });
       await 判无效(id);
       expect(await 等复核拦(prisma, id)).toContain("等管理员复核");
-      vi.stubEnv("CRM_ENTERPRISE", "");
-      expect(await 等复核拦(prisma, id)).toBeNull();
     });
   });
 

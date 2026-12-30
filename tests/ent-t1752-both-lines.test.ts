@@ -12,6 +12,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 交接客户, 交接项目, 交接全部 } from "@/app/(app)/projects/handover/actions";
 import { 交接平均, 交接分线 } from "@/app/(app)/projects/handover/actions";
 import { 确认交接, 改接手人 } from "@/app/(app)/customers/handover-actions";
+import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
 
@@ -53,10 +54,16 @@ const 自己转 = async (到: string) => {
   expect(await assignSalesOwner([客], 到, null, undefined, { 说明: "客户要求换人对接" })).toMatchObject({ ok: true });
   expect(await 客主()).toBe(内);
 };
+/** 负责人发起的先由直属上级审核，通过才到接手人手里 */
+const 审过 = async (到: string) => {
+  const id = (await prisma.entHandover.findFirstOrThrow({ where: { status: "待审核" } })).id;
+  以(老板, "ADMIN");
+  expect(await 审核通过交接(id, 到)).toMatchObject({ ok: true });
+};
 
 describe("接手人两边都做", () => {
   it("负责人发起的转让：确认成，客户和项目换人", async () => {
-    await 自己转(双);
+    await 自己转(双); await 审过(双);
     expect(await 确认()).toMatchObject({ ok: true });
     expect([await 客主(), await 项主()]).toEqual([双, 双]);
   });
@@ -74,7 +81,7 @@ describe("接手人两边都做", () => {
   });
 
   it.each([
-    ["转让", async () => { await 自己转(内2); }, () => 内],
+    ["转让", async () => { await 自己转(内2); await 审过(内2); }, () => 内],
     ["离职单条", async () => { expect(await 交接客户(走, 客, 内2)).toMatchObject({ ok: true }); }, () => 老板],
     ["离职分线", async () => { expect(await 交接分线(走, { 内贸: 内2, 外贸: 外 })).toMatchObject({ ok: true }); }, () => 老板],
   ] as const)("%s改接手人：能改、能确认", async (_, 发, 改的人) => {
@@ -83,12 +90,13 @@ describe("接手人两边都做", () => {
     const id = await 单();
     以(改的人(), 改的人() === 老板 ? "ADMIN" : "SALES");
     expect(await 改接手人(id, 双)).toMatchObject({ ok: true });
+    if (改的人() !== 老板) await 审过(双); // 负责人自己换人的，上级要重新审
     expect(await 确认()).toMatchObject({ ok: true });
     expect(await 客主()).toBe(双);
   });
 
   it("连业务角色都没设：确认仍拒，话不变", async () => {
-    await 自己转(双);
+    await 自己转(双); await 审过(双);
     await prisma.entMember.update({ where: { userId: 双 }, data: { bizRole: "" } });
     const r = await 确认();
     expect(r).toMatchObject({ ok: false });

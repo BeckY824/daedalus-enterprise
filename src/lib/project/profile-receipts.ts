@@ -15,6 +15,7 @@ import { 能管项目 } from "./db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 没设业务角色, 能领公海, 只读角色, 能进设置, 能看项目, 权限项目选, 带已加入, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 公海规则 } from "@/lib/enterprise/pool-rules";
+import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 历史负责人 } from "./pool-owner";
 import { 项目管不了话, 写入人管不了话, 推进下一步, 改过下一步, type 撤销指引 } from "./profile-undo-hint";
 import { 原负责人挡着 } from "./pool-owner";
@@ -270,7 +271,10 @@ export async function 取项目补画像记录们(projectId: string, 看?: Param
 
 /** 项目是他放回公海的、还在冷却里（满天数那天起他也能领，不能再说「还在冷却期」，T-1722）。算法只用 pool-cooldown 那一份；没记进公海时刻的照旧算在冷却 */
 async function 自己放的还在冷却(我: string, projectId: string, 进公海: Date | null): Promise<boolean> {
-  return !公海规则.原负责人能领回 && 还在冷却(进公海, undefined, await 读冷却天数()) && (await 历史负责人(prisma, projectId)) === 我;
+  if (公海规则.原负责人能领回) return false;
+  if (还在冷却(进公海, undefined, await 读冷却天数()) && (await 历史负责人(prisma, projectId)) === 我) return true;
+  // 他更早那次放回、或所在客户还在他冷却里：真去领也会被挡，和领取问同一处（T-1724）
+  return !!进公海 && !!(await 项目冷却问题([projectId], 我, 我, undefined, false));
 }
 
 /** 撤销现况：这个人此刻管不管得了这个项目、现在谁负责、能不能领回（服务端撤销接口的失败文案用，口径和记录里的指引同一套） */

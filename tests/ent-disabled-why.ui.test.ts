@@ -15,7 +15,7 @@ const 桩: Plugin = { name: "why-off", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/customers\/pool-actions$/, "export const 批准放回=async()=>({ok:true,批了:1,没成:[]}),驳回放回=async()=>({ok:true});");
-  stub(/^\.\.\/payment-actions$|^(?:\.\.\/\.\.\/payment-actions|@\/app\/\(app\)\/projects\/payment-actions)$/, "export const 手填回款汇率=async()=>({ok:true}),重取回款汇率=async()=>({ok:true,取到:true});");
+  stub(/^\.\.\/payment-actions$|^@\/packs\/finance\/ui\/projects\/payment-actions$/, "export const 手填回款汇率=async()=>({ok:true}),重取回款汇率=async()=>({ok:true,取到:true});");
   stub(/^\.\/pick$/, "export const 搜客户=async()=>[];");
   stub(/^\.\/link-actions$/, "export const 关联客户=async()=>({ok:true}),改关联说明=关联客户,取消关联=关联客户;");
   stub(/^\.\/contract-actions$/, "export const 建合同Action=async()=>({ok:true}),改合同Action=建合同Action,作废合同Action=建合同Action;");
@@ -28,7 +28,7 @@ beforeAll(async () => {
       import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,Button,ConfigProvider,Input,Popover} from 'antd';import zhCN from 'antd/locale/zh_CN';
       import {ThunderboltOutlined} from '@ant-design/icons';import AiCost from '@/components/AiCost';import {WhyOff} from '@/components/SchemeC';import Consequence from '@/components/ConsequenceDialog';
       import Transfer from '@/app/(app)/customers/TransferDialog';import Approvals from '@/app/(app)/pool/approvals/ReleaseApprovalView';
-      import Linked from '@/app/(app)/customers/[id]/LinkedCustomers';import {PayFxLine} from '@/app/(app)/projects/[id]/PaymentFx';
+      import Linked from '@/app/(app)/customers/[id]/LinkedCustomers';import {PayFxLine} from '@/packs/finance/ui/projects/id/PaymentFx';
       import {ProjectContractsCard as Contracts} from '@/app/(app)/projects/[id]/ProjectContractsCard';
       const 申请={id:'r1',userId:'u1',申请人:'申请人甲',kind:'customer',targetId:'t1',名称:'客户甲',reason:'客户要求',createdAt:'2000-01-02T03:04:05.000Z',day:'2000-01-02'};
       function 壳(){const [灰,set灰]=useState(true);return <div onClick={()=>{window.__行=(window.__行??0)+1}} style={{padding:80}}>
@@ -67,7 +67,7 @@ async function 开(景: string, width = 1280, 触屏 = false) {
   const page = await ctx.newPage(); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://why-off.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width'><div id='root'></div>" }));
-  await page.goto("http://why-off.test"); await page.addStyleTag({ content: 读全局样式() + fs.readFileSync(path.resolve("src/app/(app)/projects/[id]/contract-card.css"), "utf8") + fs.readFileSync(path.resolve("src/app/(app)/feishu-inbox/feishu-inbox.css"), "utf8") }); await page.addScriptTag({ content: 包 });
+  await page.goto("http://why-off.test"); await page.addStyleTag({ content: 读全局样式() + fs.readFileSync(path.resolve("src/app/(app)/projects/[id]/contract-card.css"), "utf8") + fs.readFileSync(path.resolve("src/packs/feishu/ui/feishu-inbox/feishu-inbox.css"), "utf8") }); await page.addScriptTag({ content: 包 });
   await page.evaluate((n) => (window as unknown as { __go: (n: string) => void }).__go(n), 景);
   return { page, errors, 关: () => ctx.close() };
 }

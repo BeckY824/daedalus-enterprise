@@ -17,7 +17,7 @@ vi.mock("@/lib/enterprise/wechat-zip", async (原) => {
     }),
   };
 });
-import { 事件取文字, type 飞书接口 } from "@/lib/enterprise/feishu-extract";
+import { 事件取文字, type 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
 
 describe("取微信包 太大", () => {
   it("第二个附件报太大：返回不支持，暂存目录不留", async () => {

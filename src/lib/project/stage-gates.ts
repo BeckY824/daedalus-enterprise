@@ -6,7 +6,6 @@
  * 标记存 EntFollowUpMark（迁移 055），团队版、桌面端那张表一直空着。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 有规矩 } from "@/lib/house-rules";
 import { 节点序号, 是往前推, 字典of, 是阶段, 本套位置, 同名们, type 位置 } from "./nodes";
 import type { 组织规则 } from "./org-rules";
 import { 必填叫法, 节点必填 } from "./required";
@@ -55,7 +54,7 @@ export const 缺本节点沟通 = (node: string) => `「${node}」要先记一�
  */
 export async function 企业版推进关(tx: Prisma.TransactionClient, p: 位置 & { id: string }, 到: 位置, 规则?: 组织规则, 有效沟通差?: () => Promise<string[]>): Promise<string | null> {
   // 有结局的改回到后面的节点也照拦（11-03 A5-1）；结局本身不归这里管（到.result 有值不算往前推）
-  if (!有规矩("权限") || 到.result) return null;
+  if (到.result) return null;
   const 字典 = 字典of(true);
   if (!是往前推(到, p, 字典)) return null;
   // 库里存着旧名的项目（企业版 10-31 改名）先对到新名；沟通挂的节点新旧名都算
@@ -75,7 +74,6 @@ export async function 企业版推进关(tx: Prisma.TransactionClient, p: 位置
 
 /** 企业版记沟通：阶段要选、要是项目当前阶段（11-05 起不再问客户是否明确回复）。不是企业版 null */
 export function 记沟通阶段问题(input: { 阶段?: unknown }, p: { phase: string }): string | null {
-  if (!有规矩("权限")) return null;
   if (!是阶段(input.阶段)) return "记沟通要选项目当前所在的阶段";
   if (input.阶段 !== p.phase) return `项目现在在${p.phase}阶段，沟通只能记在${p.phase}阶段`;
   return null;
@@ -83,6 +81,5 @@ export function 记沟通阶段问题(input: { 阶段?: unknown }, p: { phase: s
 
 /** 记下这条沟通的阶段（replied 11-05 起界面不再问，一律 false，列留着不删）；不是企业版不写 */
 export async function 记沟通标记(tx: Prisma.TransactionClient, followUpId: string, projectId: string, phase: string, replied: boolean): Promise<void> {
-  if (!有规矩("权限")) return;
   await tx.entFollowUpMark.create({ data: { followUpId, projectId, phase, replied } });
 }

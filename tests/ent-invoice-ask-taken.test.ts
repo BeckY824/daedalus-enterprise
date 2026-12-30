@@ -15,8 +15,8 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 转项目通知 } from "@/lib/enterprise/notice-sources";
-import { 接手退回开票键头, 收回接手退回开票 } from "@/lib/project/finance-board/invoice-ask-taken";
-import { 通知开好了, 读开票卡 } from "@/lib/project/finance-board/invoice-ask-db";
+import { 接手退回开票键头, 收回接手退回开票 } from "@/packs/finance/lib/board/invoice-ask-taken";
+import { 通知开好了, 读开票卡 } from "@/packs/finance/lib/board/invoice-ask-db";
 
 const T0 = 1_900_000_000_000;
 type 人 = { id: string; name: string; email: string; role: string };

@@ -1,0 +1,25 @@
+/**
+ * T-0642：list_channels 的「各渠道签约额」。企业版只用项目时合同表是空的，签约额只能按项目签约口径算，
+ * 和 query_metric（contract_amount 按渠道）走同一个取数函数 runQuery、同一组入参（含「只因创建人看得到」遮金额），一处判。
+ * 要「按签约排」时必须先在服务端聚合全部渠道再排序截取，不能先按建档时间截 50 个再算（实操 3703：17 个有签约渠道漏了 8 个）。
+ */
+import type { BusinessConfig } from "@/lib/business-config";
+import { runQuery } from "@/lib/report-run";
+import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { 仅创建人ids } from "@/lib/project/list";
+import { 已转行键 } from "@/lib/project/sign-stats-db";
+
+import type { 渠道币额 } from "@/lib/pack-slots";
+
+/** 渠道 id → 各币种签约额（两位小数、按币种分开不换汇）。没有签约的渠道不在表里 */
+export async function 项目渠道签约表(b: BusinessConfig, userId: string): Promise<Map<string, 渠道币额[]>> {
+  const 口 = await 开AI口(userId); // 别线公海项目的签约不算进渠道（T-0803）
+  const rows = await runQuery({ metric: "contract_amount", groupBy: "channel", from: null, to: null }, b, undefined, await 仅创建人ids({ id: userId }), undefined, true, 口.项目());
+  const 表 = new Map<string, 渠道币额[]>();
+  for (const r of rows) {
+    const id = (r.key ?? "").split("|")[0];
+    if (!id || id === 已转行键) continue; // 已转给同事的单不属于哪个渠道
+    表.set(id, [...(表.get(id) ?? []), { 币种: r.currency ?? "CNY", 合计: Math.round(r.value * 100) / 100 }]);
+  }
+  return 表;
+}

@@ -7,8 +7,8 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { 算渠道统计, 合并统计, 有效线索显示, type 统计用项目 } from "@/lib/enterprise/channel-stats";
-import { 算分期统计 } from "@/lib/enterprise/channel-dash";
+import { 算渠道统计, 合并统计, 有效线索显示, type 统计用项目 } from "@/packs/channels/lib/channel-stats";
+import { 算分期统计 } from "@/packs/channels/lib/channel-dash";
 import { 字典of } from "@/lib/project/stage-dict";
 
 const 今 = new Date("2026-11-18T10:00:00+08:00");
@@ -50,8 +50,8 @@ describe("有效线索：没判过写「—」，判过才给数（同看板）"
 });
 
 describe("渠道列表、渠道详情：关联线索、有效线索各成一列，表头说清口径", () => {
-  const 列表 = readFileSync(path.resolve(__dirname, "../src/app/(app)/channels/ChannelsView.tsx"), "utf8");
-  const 详情 = readFileSync(path.resolve(__dirname, "../src/app/(app)/channels/ChannelDrawer.tsx"), "utf8");
+  const 列表 = readFileSync(path.resolve(__dirname, "../src/packs/channels/ui/ChannelsView.tsx"), "utf8");
+  const 详情 = readFileSync(path.resolve(__dirname, "../src/packs/channels/ui/ChannelDrawer.tsx"), "utf8");
   it("列表不再把两列合成一列（每行一样时也分开摆）", () => {
     expect(列表).not.toMatch(/线索一样/);
     expect(列表).toMatch(/数列<Row>\("关联线索"/);

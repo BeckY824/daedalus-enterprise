@@ -1,6 +1,8 @@
 /** 包挂到底座上的插口（解耦，T-1704）：底座这边只写类型，不引任何包。谁挂在哪个插口上写在 src/packs/assembly.ts、guards.ts */
 
 import type { Prisma } from "@/generated/prisma";
+/** 判「看得到金额」要的项目行（项目口.看得到金额的）：权限项目选 查回来的（那几列都要选上），另带 id、poolPrevOwnerId。这里不引权限模块（块和块的界线） */
+export type 金额尺行 = { id: string; ownerId: string; creatorId: string | null; pooledAt: Date | null; poolPrevOwnerId: string | null; members: { userId: string }[] };
 
 export type 包名 = "财务" | "教练" | "飞书" | "渠道" | "看板";
 

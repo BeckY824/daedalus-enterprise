@@ -11,7 +11,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import fs from "node:fs";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
+import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 后售培育名 } from "@/lib/project/stage-dict";
 
 const 客户数 = 85_000;

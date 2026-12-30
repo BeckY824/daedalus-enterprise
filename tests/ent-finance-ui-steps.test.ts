@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -12,9 +11,9 @@ import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 读发货进度 } from "@/lib/project/finance-board/ship-steps";
-import { 改发货申请, 只存货 } from "@/lib/project/finance-board/shipment-db";
-import ShipSteps from "@/app/(app)/projects/[id]/finance/ShipSteps";
+import { 读发货进度 } from "@/packs/finance/lib/board/ship-steps";
+import { 改发货申请, 只存货 } from "@/packs/finance/lib/board/shipment-db";
+import ShipSteps from "@/packs/finance/ui/projects/id/finance/ShipSteps";
 import type { SessionUser } from "@/lib/auth";
 
 const T0 = 1_900_000_000_000, 时 = 3_600_000, 天 = 24 * 时;

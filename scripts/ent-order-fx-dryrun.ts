@@ -5,7 +5,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { getFxRate, memoryFxCache } from "@/lib/fx";
-import { 空跑赢单汇率 } from "@/lib/project/order-fx-dryrun";
+import { 空跑赢单汇率 } from "@/packs/finance/lib/order-fx-dryrun";
 
 async function main() {
   if (!process.env.DATABASE_URL || !process.env.CRM_ENTERPRISE) { console.error("要同时设 DATABASE_URL 和 CRM_ENTERPRISE=1"); process.exit(2); }

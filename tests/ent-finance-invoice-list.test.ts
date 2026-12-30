@@ -1,5 +1,5 @@
 /**
- * 财务「开票」列表（E-593 一，lib/project/invoice-list.ts + app/(app)/invoicing/actions.ts）：
+ * 财务「开票」列表（E-593 一，packs/finance/lib/invoice-list.ts + packs/finance/ui/invoicing/actions.ts）：
  *   财务和系统管理员能列全部订单（含看不到的客户的），接口只返回 客户 / 订单号 / 可开票金额（及明细）/ 开票状态（没有沟通、提成、联系人、负责人），
  *   能勾、能取消（30 天规则照现有）且留操作日志；销售 / 市场 / 销管一律 403；财务原有可见范围不放宽（项目详情照旧看不到别人的）。
  * 测试数据都是编的。
@@ -9,7 +9,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -20,9 +19,9 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 已开票撤回天数 } from "@/lib/project/invoiced";
-import { 读开票页, 能用开票列表, 没权限话 } from "@/lib/project/invoice-list";
-import { 勾开票列表, 改开票金额 } from "@/app/(app)/invoicing/actions";
+import { 已开票撤回天数 } from "@/packs/finance/lib/invoiced";
+import { 读开票页, 能用开票列表, 没权限话 } from "@/packs/finance/lib/invoice-list";
+import { 勾开票列表, 改开票金额 } from "@/packs/finance/ui/invoicing/actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, name: string, role: string, bizRole: string, deptId: string | null = null): Promise<人> => {
@@ -141,7 +140,7 @@ describe("财务开票列表", () => {
 
   it("开票列表「开票%」表头说明和分母同一口径：写可开票金额，不再写结算金额", async () => {
     const { readFileSync } = await import("node:fs");
-    const 文 = readFileSync("src/app/(app)/invoicing/InvoicingView.tsx", "utf8");
+    const 文 = readFileSync("src/packs/finance/ui/invoicing/InvoicingView.tsx", "utf8");
     expect(文).toContain("已开票金额 ÷ 可开票金额；可开票金额没有或不大于 0 时不算");
     expect(文).not.toContain("已确认的结算金额");
   });

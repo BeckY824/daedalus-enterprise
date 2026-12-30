@@ -41,8 +41,8 @@ vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
 
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
 import * as 公用联动 from "@/lib/enterprise/notice-settle";
-import * as 财务联动 from "@/lib/project/finance-board/notice-settle-finance";
-import * as 教练联动 from "@/lib/enterprise/coach-topic-settle";
+import * as 财务联动 from "@/packs/finance/lib/board/notice-settle-finance";
+import * as 教练联动 from "@/packs/coach/lib/coach-topic-settle";
 
 const 联动 = { ...公用联动, ...财务联动, ...教练联动 };
 

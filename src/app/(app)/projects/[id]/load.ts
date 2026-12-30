@@ -14,8 +14,7 @@ import { 项目业务线 } from "@/lib/enterprise/assign-line"; import { 回收�
 import { 项目按必填走, 按必填走, 豁免节点必填, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, 所属联系人缺联系方式, type 必填数据 } from "@/lib/project/required";
 import { 是导入项目 } from "@/lib/project/imported-db";
 import { 负责人候选 } from "@/lib/owners";
-import { 能发起跨线 } from "@/lib/enterprise/cross-line-transfer";
-import { 对象的线, 只留同线 } from "@/lib/enterprise/owner-same-line-core";
+import { 转项目可选的人 } from "@/lib/enterprise/project-transfer-people";
 import { 有规矩 } from "@/lib/house-rules";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们, 审批人看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view";
 import { 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
@@ -347,9 +346,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 项目转让 / 换负责人下拉把暂停接收的人置灰写原因（T-0384）；现任负责人不灰；自己也灰（转给自己照样查暂停，project/db.ts，T-0384 审后改）
   // 系统管理员手工退回给这个项目「待手工退回」的异议人：手拨暂停的放开（服务端 1215A-06c 放行）；回收满、异议已结、非系统管理员照灰
   const 暂停话们 = org ? (手工退回放灰(await 暂停置灰话们除(p.ownerId), await 手工退回放行们(me.id, { projectIds: [p.id] }), [p.id]) ?? {}) : {};
-  // T-1752：能发起跨线的人两条线都列（和客户转让同一批人），转时在框里确认业务线；服务端照旧再核
-  const 可跨线 = !!org && !p.pooledAt && !原负责人在市场手里(org, p.ownerId) && 能发起跨线(org, me.id, p.ownerId);
-  const 候选同线 = org && !可跨线 ? 候选.filter((u) => u.id === p.ownerId || 只留同线([u], org, 对象的线({ bizLine: p.bizLine, ownerId: p.ownerId, 在公海: !!p.pooledAt }, org)).length > 0) : 候选;
+  const 候选同线 = org ? 转项目可选的人(候选, org, me.id, p) : 候选;
   const 类别名 = new Map(类别们.map((c) => [c.id, c.name]));
   // 10-26 验收 #13：线索转出来的项目记着是哪条线索来的。线索后来删了就只说「已删除」
   const 来源线索 = !p.sourceLeadId || !露资料 ? null
@@ -454,12 +451,12 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 不给推谁能推 = !不给推 ? null : me.id !== p.ownerId && 负责人可推(规则) ? "负责人" : "上级";
   // 企业版：线索验证往后推要先有有效沟通 = 线索验证节点配的其他必填项都齐（没配看需求状态，11-05；经理和缺必填一样不拦；和 lib/project/db.ts 有效沟通差of 同一个算法）
   const 有效沟通差 = 企业 && !创建只读 && p.phase === "线索" && !p.result ? 有效沟通还差(await 必填数据()).map(必填叫法) : [];
-  // 企业版提成卡：只给组长、已进组的组员、管理员、主管和负责人的上级（lib/project/commission-db.ts 能看提成）；不是企业版不查
+  // 企业版提成卡：只给组长、已进组的组员、管理员、主管和负责人的上级（packs/finance/lib/commission-db.ts 能看提成）；不是企业版不查
   const 提成 = 企业 && !钱遮 ? await 项目页口.读项目提成(me, 套合同合计(p, 合同后), p.members.filter((m) => m.inviteStatus === "JOINED").map((m) => m.userId), org, (uid) => 叫(uid)!, prisma) : null;
   if (提成) 提成.未到账 = await 项目页口.读未到账(p.id, 钱遮);
   // 头部「没填底价」标记（E-560 订单阶段；E-1436 商机阶段过了配底价的节点）：能打开项目的人都给，不跟提成卡的可见范围走
   const 底价提示 = 企业 && !钱遮 ? (await 项目页口.读底价提示(me, p, org, prisma)) ?? (await 项目页口.商机漏底价(规则, me, p, org, prisma)) : null;
-  // 企业版教练主题（11-17，lib/enterprise/coach-topic-db.ts）：看得到的才给；没有、也发不了的只剩登录人编号，页面凭它列本机没传上去的录音（T-0871），没编号（切换视图）就不给
+  // 企业版教练主题（11-17，packs/coach/lib/coach-topic-db.ts）：看得到的才给；没有、也发不了的只剩登录人编号，页面凭它列本机没传上去的录音（T-0871），没编号（切换视图）就不给
   const 主题们 = 企业 ? await 项目页口.读项目主题(me, p.id) : null;
   const 教练主题 = 主题们 && (主题们.能发 || 主题们.们.length || 主题们.我) ? 主题们 : null;
 
@@ -472,7 +469,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 联系人附件 = 企业 && 露资料 && p.contact ? await 联系人附件入口(p.contact.id) : null;
   // 企业版字典下拉（10-27）：不是企业版 可选项 给空
   const [回收原因们, 无效原因们, 丢单原因们] = await Promise.all([页面可选项("recycle"), 页面可选项("invalid"), 页面可选项("lost")]);
-  // 企业版项目来源 / 已立项天数 / AI 录入（10-29 P6）：项目自己选了渠道就用它，没选跟客户来源走（和渠道统计 lib/enterprise/channel-stats.ts 同一条规则）
+  // 企业版项目来源 / 已立项天数 / AI 录入（10-29 P6）：项目自己选了渠道就用它，没选跟客户来源走（和渠道统计 packs/channels/lib/channel-stats.ts 同一条规则）
   // 痛点标注、合同状态（迁移 101）：字段权限「藏」的那一项不给值（界面不摆那一行、编辑框不交那一项）
   const 权限 = 企业 ? await 字段权限of(me.id) : null; const 教练码 = await 教练文字打码法([p.remark, p.dealDemand, p.painPoints], me.id);
   const 企业项目字段 = !企业 ? {} : {
@@ -680,7 +677,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     放回的是我: 公海 && (最近放回 ? 最近放回.userId === me.id : 上一任 === me.id),
     balanceSettled: p.balanceSettled, balanceSettledBy: 叫(p.balanceSettledById), balanceSettledAt: p.balanceSettledAt?.toISOString() ?? null,
     acceptancePassed: p.acceptancePassed, acceptancePassedBy: 叫(p.acceptancePassedById), acceptancePassedAt: p.acceptancePassedAt?.toISOString() ?? null, ...(企业 ? await 项目页口.读验收日格(p) : {}),
-    // 已开票（12-15 第三批）：企业版才有；创建人只读不下发（E-1122，和金额同类，记录里还带负责人名）；能不能勾 / 取消按 lib/project/invoiced.ts（服务端 勾已开票 再判一遍）
+    // 已开票（12-15 第三批）：企业版才有；创建人只读不下发（E-1122，和金额同类，记录里还带负责人名）；能不能勾 / 取消按 packs/finance/lib/invoiced.ts（服务端 勾已开票 再判一遍）
     ...(企业 && !钱遮 ? { 已开票: await 项目页口.已开票格of(me, org, (await 项目页口.改写已开票列([p]))[0], 叫(p.invoicedById)) } : {}), ...(企业 && (项目页口.开票按金额开着() || 迁出其他费用) ? { 费用显: { ...项目页口.费用口径of(), 其他费用: 项目页口.费用口径of().其他费用 && !迁出其他费用 } } : {}), // 费用显：居间费 / 其他费用摆不摆（金额第二刀 F；其他费用已迁成自定义字段 T-0499 也不摆）
     // 金额待核（E-658 二）：企业版才有；角标谁都看得到，切换只给系统管理员（服务端 切金额待核 再判一遍）
     ...(企业 && !钱遮 ? { 金额待核: { 待核: p.amountPending, 能切: 能切金额待核(me, org) } } : {}),

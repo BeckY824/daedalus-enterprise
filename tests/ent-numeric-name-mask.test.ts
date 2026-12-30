@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
@@ -29,7 +28,7 @@ import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { 找人详 } from "@/lib/agent/find-name";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import ContactsPage from "@/app/(app)/contacts/page";
-import { 复盘沟通of } from "@/lib/project/review-tabs-db";
+import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 关键词分页 } from "@/app/(app)/customers/query";
 import { 项目写工具 } from "@/lib/agent/project-tools";
 import { 搜项目联系人 } from "@/app/(app)/projects/relate-actions";

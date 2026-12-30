@@ -26,8 +26,8 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';import {App,ConfigProvider,Modal,Form,Select,Input,Button} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {themeConfig} from '@/lib/theme';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import ChannelDash from '@/app/(app)/channels/ChannelDash';
-    import DataShell from '@/app/(app)/overview/DataShell';
+    import ChannelDash from '@/packs/channels/ui/ChannelDash';
+    import DataShell from '@/packs/board/ui/overview/DataShell';
     import CreatedRangeFilter from '@/components/CreatedRangeFilter';
     import {批次下拉项} from '@/lib/project/import-batch';
     const root=createRoot(document.getElementById('root'));
@@ -48,7 +48,7 @@ beforeAll(async () => {
 }, 180_000);
 afterAll(async () => { await browser?.close(); });
 
-const 页面样式 = ["src/app/(app)/channels/chan-kpi-cards.css", "src/app/(app)/channels/chan-cell-cards.css", "src/app/(app)/invoicing/invoicing-page.css"];
+const 页面样式 = ["src/packs/channels/ui/chan-kpi-cards.css", "src/packs/channels/ui/chan-cell-cards.css", "src/packs/finance/ui/invoicing/invoicing-page.css"];
 async function open(width: number, 钩: string, 参?: unknown) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   page.setDefaultTimeout(5000);

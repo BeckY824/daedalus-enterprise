@@ -25,8 +25,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); }, redirect: (u: string) => { throw new Error(`REDIRECT:${u}`); } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 登录.user, getCurrentUser: async () => 登录.user }));
 // 写入本身别处测过；这里只看写完带回的那一行
-vi.mock("@/lib/enterprise/feishu-page-flow", async (原) => ({ ...(await 原<object>()), 页上挑客户写入: async () => ({ ok: true, message: "已记下" }) }));
-vi.mock("@/lib/enterprise/feishu-contact-pick", async (原) => ({ ...(await 原<object>()), 页上记进程: async () => ({ ok: true, message: "已记下" }) }));
+vi.mock("@/packs/feishu/lib/feishu-page-flow", async (原) => ({ ...(await 原<object>()), 页上挑客户写入: async () => ({ ok: true, message: "已记下" }) }));
+vi.mock("@/packs/feishu/lib/feishu-contact-pick", async (原) => ({ ...(await 原<object>()), 页上记进程: async () => ({ ok: true, message: "已记下" }) }));
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
   const { 加上限定 } = await import("@/lib/team-scope");
@@ -40,8 +40,8 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
 import FeishuInboxPage from "@/app/(app)/feishu-inbox/page";
-import { 处理飞书入站, 挑客户写入飞书入站, 飞书入站记进程 } from "@/app/(app)/feishu-inbox/actions";
-import type { 入站行 } from "@/lib/enterprise/feishu-inbox";
+import { 处理飞书入站, 挑客户写入飞书入站, 飞书入站记进程 } from "@/packs/feishu/ui/feishu-inbox/actions";
+import type { 入站行 } from "@/packs/feishu/lib/feishu-inbox";
 
 const 人 = { 教练: "ib_coach", 甲: "ib_a", 空: "ib_none" } as const;
 type 谁 = keyof typeof 人;

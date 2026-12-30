@@ -96,7 +96,7 @@ it("「更多筛选（N）」：1440 写全、1024 只剩数字", async () => {
 });
 
 it("五页在用的 .row-act：行上不标红、不另设 primary（一种款）", () => {
-  const 文件 = ["src/app/(app)/channels/ChannelsView.tsx", "src/app/(app)/customers/CustomersView.tsx", "src/app/(app)/pool/PoolView.tsx", "src/app/(app)/settings/MembersTab.tsx"];
+  const 文件 = ["src/packs/channels/ui/ChannelsView.tsx", "src/app/(app)/customers/CustomersView.tsx", "src/app/(app)/pool/PoolView.tsx", "src/app/(app)/settings/MembersTab.tsx"];
   let 数 = 0;
   for (const f of 文件) {
     const s = readFileSync(path.resolve(f), "utf8");

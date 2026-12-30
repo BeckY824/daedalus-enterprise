@@ -44,8 +44,8 @@ describe("选项个数", () => {
 describe("列表页筛选行都用 FilterSelect", () => {
   const 根 = path.resolve("src");
   const 清单: Record<string, { 含: string; 因: string }[]> = {
-    "app/(app)/channels/ChannelDash.tsx": [],
-    "app/(app)/channels/ChannelsView.tsx": [
+    "packs/channels/ui/ChannelDash.tsx": [],
+    "packs/channels/ui/ChannelsView.tsx": [
       { 含: "options={表单属性.map(", 因: "新建 / 编辑渠道弹窗里的渠道属性，表单项" },
       { 含: "options={表单策略.map(", 因: "新建 / 编辑渠道弹窗里的运营策略，表单项" },
       { 含: "<Select placeholder=\"请选择\" options={成员选项(users)} />", 因: "新建 / 编辑渠道弹窗里的负责人，表单项" },
@@ -56,10 +56,10 @@ describe("列表页筛选行都用 FilterSelect", () => {
       { 含: "<Select options={LEAD_STATUSES.filter(", 因: "新建 / 编辑线索弹窗里的状态，表单项" },
       { 含: "<Select options={成员选项(users)} disabled={线索分配开着} />", 因: "新建 / 编辑线索弹窗里的负责人，表单项" },
     ],
-    "app/(app)/overview/BoardBlockers.tsx": [],
-    "app/(app)/overview/BoardTalks.tsx": [],
-    "app/(app)/overview/BoardTopics.tsx": [],
-    "app/(app)/overview/DataShell.tsx": [],
+    "packs/board/ui/overview/BoardBlockers.tsx": [],
+    "packs/board/ui/overview/BoardTalks.tsx": [],
+    "packs/board/ui/overview/BoardTopics.tsx": [],
+    "packs/board/ui/overview/DataShell.tsx": [],
     "app/(app)/pool/PoolView.tsx": [],
     "app/(app)/projects/ProjectsView.tsx": [],
     "components/CustomFilters.tsx": [],

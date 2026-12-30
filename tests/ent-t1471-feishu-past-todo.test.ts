@@ -12,7 +12,7 @@ let 客 = "";
 let 认不出 = false;
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -31,9 +31,9 @@ vi.mock("@/lib/agent/run", async (原) => ({
   },
 }));
 
-import { 处理入站消息 } from "@/lib/enterprise/feishu-direct";
-import { 处理卡片回调 } from "@/lib/enterprise/feishu-card-action";
-import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
+import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
+import { 处理卡片回调 } from "@/packs/feishu/lib/feishu-card-action";
+import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
 
 const T0 = 1_800_000_000_000; // 固定时钟（北京当天下午）
 const 天 = (n: number) => new Date(T0 + n * 864e5).toISOString();

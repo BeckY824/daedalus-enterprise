@@ -12,8 +12,8 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 市场成员key } from "@/lib/enterprise/market";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
-import { 配置键, 开关键, 复制默认 } from "@/lib/enterprise/coach-desk-rules";
-import { 读教练台 } from "@/lib/enterprise/coach-desk-db";
+import { 配置键, 开关键, 复制默认 } from "@/packs/coach/lib/coach-desk-rules";
+import { 读教练台 } from "@/packs/coach/lib/coach-desk-db";
 import { 读项目列表 } from "@/lib/project/list";
 
 const 现在 = new Date("2001-01-31T04:00:00.000Z");

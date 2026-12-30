@@ -10,7 +10,7 @@ let browser: Browser, 包: string;
 beforeAll(async () => {
   包 = await 打包(`
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider,Modal,Input} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import * as C from '@/components/SchemeC';import Roles from '@/app/(app)/script-library/ScriptRolesCard';import Dict from '@/app/(app)/settings/seg/DictCard';
+    import * as C from '@/components/SchemeC';import Roles from '@/packs/coach/ui/script-library/ScriptRolesCard';import Dict from '@/app/(app)/settings/seg/DictCard';
     import {ManualAssign} from '@/app/(app)/projects/handover/HandoverManual';import {SendKey} from '@/app/(app)/dashboard/ComposerParts';import DedupeKey from '@/app/(app)/dashboard/DedupeKey';
     function 底栏(){const [字,set字]=useState('');return <Modal open title='改接手人' okText='改' cancelText='取消' onOk={()=>{window.__改=1}} okButtonProps={{disabled:!字}} footer={C.说明脚?.(!字&&'先选新接手人')}><Input aria-label='接手人' value={字} onChange={(e)=>set字(e.target.value)}/></Modal>}
     const 景={

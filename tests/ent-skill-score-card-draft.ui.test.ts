@@ -12,7 +12,7 @@ let browser: Browser, 包: string;
 beforeAll(async () => {
   包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import C from '@/app/(app)/settings/SkillScoreCard';
+    import C from '@/packs/coach/ui/settings/SkillScoreCard';
     const 均={cognition:20,expertise:20,relationship:20,negotiation:20,execution:20};
     const st={标:0,版本:1,开:true,上级评:true,自评:false,按人:{}};
     window.__st=st;

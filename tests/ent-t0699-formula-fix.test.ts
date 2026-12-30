@@ -7,7 +7,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ 视图: false, user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 视图外部拒: async () => (mocks.视图 ? { ok: false, error: "切换视图里不给" } : null) }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
@@ -19,17 +18,17 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 确认结算, 撤销确认结算 } from "@/lib/project/settle-write";
-import { 没固定的原因 } from "@/lib/project/settle-unfixed";
+import { 确认结算, 撤销确认结算 } from "@/packs/finance/lib/settle-write";
+import { 没固定的原因 } from "@/packs/finance/lib/settle-unfixed";
 import { 退回已更正提成动作, 补固定动作, 没固定原因, 公式补齐了话, 公式补上就固定话, 公式补齐还没固定话, 公式没固定找谁话 } from "@/lib/project/settle-words";
-import { 算固定, 读项目提成, 读底价提示, 提醒补底价, 存项目底价, 更正实际提成, 底价对我隐藏们, 节点变了的提成 } from "@/lib/project/commission-db";
-import { 读底价格, 底价没填话 } from "@/lib/project/base-price-required";
-import { 汇率补上补固定 } from "@/lib/project/commission-fx-autofix";
-import { 读公式试算 } from "@/lib/project/commission-formula-trial";
-import { 存提成公式 } from "@/lib/project/commission-formula-db";
-import { 固定行说明, 规整按人提成比例 } from "@/lib/project/commission";
-import { 算公式, 读公式快照, type 公式, type 公式项id } from "@/lib/project/commission-formula";
-import { 没算出来的提成 } from "@/lib/agent/commission-unfixed";
+import { 算固定, 读项目提成, 读底价提示, 提醒补底价, 存项目底价, 更正实际提成, 底价对我隐藏们, 节点变了的提成 } from "@/packs/finance/lib/commission-db";
+import { 读底价格, 底价没填话 } from "@/packs/finance/lib/base-price-required";
+import { 汇率补上补固定 } from "@/packs/finance/lib/commission-fx-autofix";
+import { 读公式试算 } from "@/packs/finance/lib/commission-formula-trial";
+import { 存提成公式 } from "@/packs/finance/lib/commission-formula-db";
+import { 固定行说明, 规整按人提成比例 } from "@/packs/finance/lib/commission";
+import { 算公式, 读公式快照, type 公式, type 公式项id } from "@/packs/finance/lib/commission-formula";
+import { 没算出来的提成 } from "@/packs/finance/lib/agent/commission-unfixed";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 财务: 人, 销管: 人, 甲: 人, 乙: 人;

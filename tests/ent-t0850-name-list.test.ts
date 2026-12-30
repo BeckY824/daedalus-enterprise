@@ -14,7 +14,6 @@ vi.mock("@/lib/prisma", async (原) => {
   const 坏表 = () => new Proxy(m.prisma.auditLog, { get: (t, k) => (k === "findMany" ? 坏查 : Reflect.get(t, k)) });
   return { ...m, prisma: new Proxy(m.prisma, { get: (t, k) => (k === "auditLog" && mocks.坏日志 ? 坏表() : Reflect.get(t, k)) }) };
 });
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";

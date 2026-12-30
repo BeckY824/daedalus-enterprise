@@ -21,7 +21,7 @@ import { scheduleValue } from "@/lib/schedule-date";
 const 原环境 = { ...process.env };
 afterEach(() => {
   vi.useRealTimers();
-  for (const k of ["CRM_ENTERPRISE", "MULTI_TENANT", "TZ"]) {
+  for (const k of ["CRM_ENTERPRISE", "TZ"]) {
     if (原环境[k] === undefined) delete process.env[k];
     else process.env[k] = 原环境[k];
   }
@@ -103,13 +103,13 @@ function 永久共用() {
 const 每组 = 读每组(undefined);
 const 默认每组 = 每组;
 const 看多了 = 读每组("100,50,150,200");
-const 开企业版 = () => { process.env.CRM_ENTERPRISE = "1"; delete process.env.MULTI_TENANT; };
+const 开企业版 = () => { process.env.CRM_ENTERPRISE = "1"; };
 
 describe("取计划页：分好的组记在共用的轻列表上", () => {
   for (const 钟 of ["北京业务钟", "本机"] as const) {
     it(`对拍（${钟}）：跨过几个时刻、几个人轮着开，共用和每次现分逐字一样`, async () => {
       if (钟 === "北京业务钟") 开企业版();
-      else { delete process.env.CRM_ENTERPRISE; delete process.env.MULTI_TENANT; }
+      else { delete process.env.CRM_ENTERPRISE; }
       vi.useFakeTimers({ toFake: ["Date"] });
       for (let 种子 = 1; 种子 <= 4; 种子++) {
         const { db, 老写法要 } = 造库(种子);
@@ -181,7 +181,7 @@ describe("分组日键", () => {
 
   it("本机钟：按本机零点换", () => {
     delete process.env.CRM_ENTERPRISE;
-    delete process.env.MULTI_TENANT;
+   
     process.env.TZ = "Europe/London";
     vi.useFakeTimers({ toFake: ["Date"] });
     const 键 = (t: number) => (vi.setSystemTime(t), 分组日键());

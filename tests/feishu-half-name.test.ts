@@ -10,22 +10,22 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>()), 粘贴直写后续: async () => ({}) }));
 /** 搜客户被调用时先跑一下的钩子：模拟「读到草稿之后、写之前」别处动了这张卡 */
 const 搜时钩: { f: (() => Promise<void>) | null } = { f: null };
-vi.mock("@/lib/enterprise/feishu-inbox", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/feishu-inbox")>();
+vi.mock("@/packs/feishu/lib/feishu-inbox", async (原) => {
+  const m = await 原<typeof import("@/packs/feishu/lib/feishu-inbox")>();
   return { ...m, 搜客户: async (q: string, me?: { id: string }) => { await 搜时钩.f?.(); return m.搜客户(q, me); } };
 });
 vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent: async () => ({ proposals: [], text: "" }) }));
 
-import { 处理入站消息, 读草稿 } from "@/lib/enterprise/feishu-direct";
-import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
-import { 清认人缓存 } from "@/lib/enterprise/feishu-identity";
+import { 处理入站消息, 读草稿 } from "@/packs/feishu/lib/feishu-direct";
+import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
+import { 清认人缓存 } from "@/packs/feishu/lib/feishu-identity";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 

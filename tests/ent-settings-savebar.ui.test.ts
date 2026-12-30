@@ -18,7 +18,7 @@ beforeAll(async () => {
   两卡包 = await 打包(`
     import React, {useState} from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import SaveBar, {浮条在} from '@/app/(app)/settings/SaveBar';
-    import {业务角色} from '@/lib/sync/dept-policy';import A from '@/app/(app)/settings/seg/BlockerRoles';import B from '@/app/(app)/settings/seg/BlockerDefaults';
+    import {业务角色} from '@/lib/role-policy';import A from '@/app/(app)/settings/seg/BlockerRoles';import B from '@/app/(app)/settings/seg/BlockerDefaults';
     window.__act=(n,a)=>{window.__args=a;return {ok:true}};
     function H(){
       const [开关,set开关]=useState({启用:Object.fromEntries(业务角色.map((r)=>[r,false])),范围:{}});const [默认,set默认]=useState({默认类型:'甲',默认影响:'乙'});
@@ -102,7 +102,7 @@ it("放弃：两张卡的草稿都退回现值，浮条收起", async () => {
 
 it("整页接上了浮条：个人资料改名字，卡上没有保存钮，点浮条保存真调到动作", async () => {
   const 我 = { id: "u1", name: "周宁", email: "u1", role: "SALES", title: "" };
-  const { page, errors } = await 开页(browser, 页包, { users: [], me: 我, isAdmin: false, 只读: false, 只个人: true, 身份: "成员", 企业版: true, 我的角色: ["sales_mgr"], logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 机器: null }, 1280, "?tab=profile");
+  const { page, errors } = await 开页(browser, 页包, { users: [], me: 我, isAdmin: false, 只读: false, 只个人: true, 身份: "成员", 企业版: true, 我的角色: ["sales_mgr"], logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [] }, 1280, "?tab=profile");
   try {
     const 名 = page.locator('[data-set-id="profile.name"]');
     await 名.waitFor();

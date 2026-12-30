@@ -2,10 +2,10 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { 事件取文字, type 飞书接口 } from "@/lib/enterprise/feishu-extract";
-import { 读暂存清单, 读暂存字节, 挂附件们, type 挂依赖 } from "@/lib/enterprise/feishu-attach";
+import { 事件取文字, type 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
+import { 读暂存清单, 读暂存字节, 挂附件们, type 挂依赖 } from "@/packs/feishu/lib/feishu-attach";
 import { 原件留下话 } from "@/lib/enterprise/feishu-raw-note";
-import { 初始态, 画卡, 收到话, 挂附件并转已写入 } from "@/lib/enterprise/feishu-card-flow";
+import { 初始态, 画卡, 收到话, 挂附件并转已写入 } from "@/packs/feishu/lib/feishu-card-flow";
 
 // 221：单发的图 / 文件 / 视频 / 语音、富文本夹图——原件走压缩包同一套暂存，识不出字也留
 let 根: string;
@@ -123,14 +123,14 @@ describe("卡片：文案数图、重复挂不挂两份", () => {
 describe("上线前的旧单发消息：按消息 id 补取原件", () => {
   const 原 = (类型: string, 内容: object) => 事件(类型, 内容);
   it("还能下载：补取落暂存", async () => {
-    const { 补取单发原件 } = await import("@/lib/enterprise/feishu-extract");
+    const { 补取单发原件 } = await import("@/packs/feishu/lib/feishu-extract");
     const r = await 补取单发原件(原("image", { image_key: "k1" }), 环({ k1: png }, null));
     expect(r?.附).toHaveLength(1);
     expect(r?.没存).toEqual([]);
     expect(读暂存清单(ID, 根)).toHaveLength(1);
   });
   it("飞书取不到：不假装有，写明「原图没有留下」", async () => {
-    const { 补取单发原件, 旧原件没留话 } = await import("@/lib/enterprise/feishu-extract");
+    const { 补取单发原件, 旧原件没留话 } = await import("@/packs/feishu/lib/feishu-extract");
     const r = await 补取单发原件(原("image", { image_key: "k1" }), 环({}, null));
     expect(r?.附).toEqual([]);
     expect(r?.没存[0].原因).toBe(旧原件没留话);
@@ -138,7 +138,7 @@ describe("上线前的旧单发消息：按消息 id 补取原件", () => {
     expect(读暂存清单(ID, 根)).toEqual([]);
   });
   it("纯文字消息：不用补（回 null）", async () => {
-    const { 补取单发原件 } = await import("@/lib/enterprise/feishu-extract");
+    const { 补取单发原件 } = await import("@/packs/feishu/lib/feishu-extract");
     expect(await 补取单发原件(原("text", { text: "hi" }), 环({}, null))).toBeNull();
   });
 });

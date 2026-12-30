@@ -4,7 +4,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -14,13 +13,13 @@ import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 读财务挂载, type 卡上下文 } from "@/app/(app)/projects/[id]/finance/load";
+import { 读财务挂载, type 卡上下文 } from "@/packs/finance/ui/projects/id/finance/load";
 import { 合同卡数据of } from "@/lib/project/contract-card-db";
 import { 改合同Action } from "@/app/(app)/projects/[id]/contract-actions";
-import { 发起变更Action, 审变更Action } from "@/app/(app)/projects/[id]/finance/contract-change-actions";
+import { 发起变更Action, 审变更Action } from "@/packs/finance/ui/projects/id/finance/contract-change-actions";
 import { POST } from "@/app/api/finance/contract-change/route";
 import { 合同格要跳过, 合同格没写话 } from "@/lib/enterprise-import/contract-cell-skip";
-import { 要走改合同话 } from "@/lib/project/finance-board/change-guard";
+import { 要走改合同话 } from "@/packs/finance/lib/board/change-guard";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 财务: 人, 旁人: 人, 项目id = "", 客户id = "", 合同id = "";

@@ -41,7 +41,7 @@ vi.mock("@/lib/prisma", async () => {
 vi.mock("@/lib/enterprise/asr/channel", async (原) => ({ ...(await 原<object>()), 选通道: async () => ({}) }));
 vi.mock("@/lib/enterprise/asr/ffmpeg", async (原) => ({ ...(await 原<object>()), ffmpeg自检: async () => ({ ok: true }) }));
 vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/lib/business")>(); return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) }; });
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 import { SignJWT } from "jose";
 import { readSecret } from "@/lib/secret";
@@ -51,7 +51,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";
 import { 录音点评开关键, 我的录音草稿 } from "@/lib/enterprise/recording/rec-db";
-import { 发录音点评 } from "@/lib/enterprise/coach-topic-db";
+import { 发录音点评 } from "@/packs/coach/lib/coach-topic-db";
 import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 附件of } from "@/lib/follow-attach-kind";

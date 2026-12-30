@@ -760,7 +760,7 @@ export async function 恢复一批(批次Id: string, 用户: Actor, opts: { 段�
   // 企业版客户没有电话（E-260）：数据脚本之前撤回的批次，快照里客户电话不是空的，建回来又带着号（建回 照快照写）。
   // 整批都建回完再挪（这一批的联系人也建回了，号落到他们身上，不另按客户名建一位）：照回收站捞回那样落到主联系人、客户电话置空。
   // 每 100 位一个小事务；断了再调一次接着来（挪过的客户电话已经空了，不会再挪）
-  if (有规矩("导入")) await 建回的客户号落主联系人(批次Id);
+  await 建回的客户号落主联系人(批次Id);
 
   const n = await prisma.$transaction(async (tx) => {
     const n = await tx.entImportBatch.updateMany({ where: { id: 批次Id, status: "restoring" }, data: { status: "done", revertedAt: null } });

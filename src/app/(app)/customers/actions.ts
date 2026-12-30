@@ -1,6 +1,6 @@
 "use server";
 
-import { 带卡记号, 记卡记号, 状态记录, 卡写记号 } from "@/lib/enterprise/ai-card-once"; import { 通知里的客户名 } from "@/lib/enterprise/notice-mask";
+import { 审核通知, 自己转不另审 } from "@/lib/enterprise/handover-review"; import { 带卡记号, 记卡记号, 状态记录, 卡写记号 } from "@/lib/enterprise/ai-card-once"; import { 通知里的客户名 } from "@/lib/enterprise/notice-mask";
 import { 原因填写开着, 收可不填原因, 转让原因缺 } from "@/lib/enterprise/reason-text-db"; import { 按客户打过码 } from "@/lib/enterprise/name-mask";
 import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 随日志登原因 } from "@/lib/enterprise/reason-class-run";
@@ -25,9 +25,7 @@ import { 钉住老签约 } from "@/lib/contract-owner";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 看得到, 读的我, 同事的客户, 只读话, 虚线只读挡, 虚线只读的 } from "@/lib/team-scope";
-import { 同事撞号说法, type 查重种类 } from "@/lib/sync/dedupe";
 import { 离职负责人找谁 } from "@/lib/enterprise/departed-owner";
-import { 问同事 } from "@/lib/sync/dedupe-client";
 import { requireUser } from "@/lib/auth";
 import { 可选客户 } from "@/lib/options";
 import { resolveAttribution, wouldCreateCycle } from "@/lib/attribution";
@@ -67,7 +65,7 @@ import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 查并改跟进状态 } from "@/lib/enterprise/bulk-follow-status-db";
 import { 带走并记下在事务里, 还带过来的活, 还项目, 重建带走的, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
 import { 等确认的申请移交, 作废申请移交, type 等确认的申请 } from "@/lib/enterprise/handover-void";
-import { 公海挡, 挂移交, 直转前复核移交, 撤转让前查移交, 刚进公海没转话 } from "@/lib/enterprise/transfer-recheck";
+import { 原归项目, 按人留组, 撤回时撤留组, 有自己的项目 } from "@/lib/enterprise/keep-in-team"; import { 公海挡, 挂移交, 直转前复核移交, 撤转让前查移交, 刚进公海没转话 } from "@/lib/enterprise/transfer-recheck";
 import { 收回撤销转让的通知 } from "@/lib/enterprise/notice-recall";
 import { 记转让异议入口 } from "@/lib/enterprise/objection";
 import { 自动记已退回后补, 通知撤销作废异议 } from "@/lib/enterprise/objection-judge";
@@ -285,11 +283,7 @@ export async function checkDuplicate(phone: string, excludeId?: string): Promise
     where: { AND: [await 同号条件(prisma, 号, 起), ...(excludeId ? [{ id: { not: excludeId } }] : [])] },
     select: { school: true, createdAt: true, ...撞到的字段 },
   }));
-  if (!hit) {
-    // 范围同步下同事名下的客户本机没有：问一下服务端（2026-10-19 跨成员查重，lib/sync/dedupe-client.ts）。断网 / 没开团队版当没撞
-    const 撞 = await 问同事("phone", 号, excludeId);
-    return 撞 ? { id: null, name: 撞.客户名 || null, school: null, salesOwnerName: 撞.同事, createdAt: null } : null;
-  }
+  if (!hit) return null;
   const 看得见 = 看得到(hit, await 读的我(defaultClient));
   const 找谁 = await 离职负责人找谁(hit.salesOwnerId);
   return {
@@ -608,20 +602,6 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   if (查阿里) {
     const 撞 = await 撞别人(() => 同阿里条件(prisma, 交的阿里), `阿里 ID ${交的阿里}`, { 类型: "旺旺ID", 值: 交的阿里 });
     if (撞) return { ok: false, error: 撞.话, ...(撞.撞 ? { 撞号: { 撞: 撞.撞 } } : {}) };
-  }
-
-  /*
-    跨成员查重（2026-10-19 用户拍板）：范围同步下业务员电脑上只有本人 + 公海，同事名下的号码上面查不到。
-    本机没撞的再问一下服务端（号码 / 邮箱 / 微信号的哈希，规则同上面：有电话只按电话）；断网、没开团队版当没撞
-  */
-  const 问的: [查重种类, string, string] | null = phone && !(改前 && phone === 改前.phone) ? ["phone", phone, `手机号 ${phone}`]
-    : 查邮箱 ? ["email", 交的邮箱, `邮箱 ${交的邮箱}`]
-    : 查微信 ? ["wechat", 交的微信, `微信 ${交的微信}`]
-    : 查阿里 ? ["alibaba", 交的阿里, `阿里 ID ${交的阿里}`]
-    : null;
-  if (问的) {
-    const 撞 = await 问同事(问的[0], 问的[1], input.id);
-    if (撞) return { ok: false, error: 同事撞号说法(问的[2], 撞.同事, b.customer, false) };
   }
 
   /*
@@ -1452,7 +1432,7 @@ export async function 转走项目预览of(ids: string[], 新负责人?: string,
   const [预览, 走法] = await Promise.all([数转走的项目(们, 新, [], !转让框 || (!!新 && (await 都是市场转销售(们, 新))), undefined, 认了), 新 ? 转让走交接(me, 新, 们) : null]);
   // T-1102：重复咨询次数给转让框作参考，不用直接转也带；只给这次转得了的人（同一个 转让挡）
   const 参考 = 转让框 && 们.length === 1 && !(await 转让挡(me, 们, 新 || undefined)) ? (await 取转让留痕(们, "")).get(们[0]) : undefined;
-  const 基 = { ...预览, 要确认: 走法 === "申请", ...(参考 ? { 重复咨询: 参考.重复咨询 ?? undefined } : {}) }, 打 = <T,>(x: T) => 按客户打过码(x, 们.length === 1 ? 们[0] : ""); // 打：多位一起转时行里认不出是哪位，从严（T-1099）
+  const 基 = { ...预览, 要确认: 走法 === "申请", ...(走法 === "申请" && !自己转不另审((await 权限组织())!, me.id) ? { 要审核: true } : {}), ...(转让框 && 新 && 预览.项目数 > 0 && (await 有自己的项目(prisma, 们)) ? { 可留组: true } : {}), ...(参考 ? { 重复咨询: 参考.重复咨询 ?? undefined } : {}) }, 打 = <T,>(x: T) => 按客户打过码(x, 们.length === 1 ? 们[0] : ""); // 打：多位一起转时行里认不出是哪位，从严（T-1099）
   if (!转让框 || !新 || 走法 || !(await 直转要说明(me, 新, 们)) || (await 转让挡(me, 们, 新))) return 打(基);
   // 直接转（上级 / 条线总管理 / 系统管理员）：原因必填；只选了一位客户时列同事在推的项目、自动带最近跟进和重复咨询
   const 说明 = { 要说明: true as const };
@@ -1525,11 +1505,11 @@ async function 指定方向挡(me: Awaited<ReturnType<typeof requireUser>>, ids:
 // 改客户挡（企业版改客户资料：负责人本人或系统管理员，公海里的先领）11-18 挪到 lib/enterprise/follow-perm.ts，关联客户也用
 
 /** 批量改销售负责人 */
-export async function assignSalesOwner(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[]; 去掉过?: boolean; 确认?: 线确认[] }): Promise<BulkResult> {
+export async function assignSalesOwner(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[]; 去掉过?: boolean; 确认?: 线确认[]; 留组?: boolean }): Promise<BulkResult> {
   // E-503：一次人手批量操作 = 一轮，同一人收到的不同类型飞书合成 1 条、每类一行（站内照旧逐条）
   return 带上还看得到(ids, await 在一轮里(() => assignSalesOwner内(ids, salesOwnerId, 原因, 方向, 逐项)));
 }
-async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[]; 去掉过?: boolean; 确认?: 线确认[] }): Promise<BulkResult> {
+async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[]; 去掉过?: boolean; 确认?: 线确认[]; 留组?: boolean }): Promise<BulkResult> {
   const me = await requireUser();
   // 重复 id 去重：跨页全选 / 手选混着点会带重复，重复的会让「已是他的 / 转成了」几个数对不上
   ids = [...new Set(ids)];
@@ -1593,7 +1573,7 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
     if (勾的.length) return { ok: false, error: "负责人本人转客户，同事在推的项目不随客户转；要带请上级在转让时逐项勾选" };
     const 缺 = salesOwnerId === me.id ? null : await 转让原因缺(reason ?? "");
     if (缺) return { ok: false, error: 缺 };
-    return 发起转让交接(me, ids, 判时, salesOwnerId, already, reason, 走法 === "申请");
+    return 发起转让交接(me, ids, 判时, salesOwnerId, already, reason, 走法 === "申请", 逐项?.确认, 逐项?.留组 === true);
   }
   // 12-22：上级 / 条线总管理 / 系统管理员直接转别人的客户，原因必填（客户原话摘要），留在换负责人记录上
   const 要说明 = await 直转要说明(me, salesOwnerId, ids);
@@ -1616,9 +1596,9 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   // 改负责人、名下的活跟着走、核持有上限（接待分配），一个事务做完（M-公海-18，11-11）：超了整批回滚，一个都没转
   const 留痕 = 要说明 ? await 取转让留痕(ids, 说明) : undefined;
   // 本线非下属的客户写范围不含（只读名单里），转让权限已在上面逐位判过：只有这几位在写库时放开限定（接待分配写 里按 本线放行 分开处理，事务里再核一次没被别人转走），别的客户照旧限定
-  const 写 = await 接待分配写(ids, salesOwnerId, me.id, 要说明 ? { 随转: 勾的, 留痕 } : undefined, 本线放行, 本人等确认.行, 逐项?.确认);
+  const 写 = await 接待分配写(ids, salesOwnerId, me.id, 要说明 ? { 随转: 勾的, 留痕 } : undefined, 本线放行, 本人等确认.行, 逐项?.确认, 逐项?.留组 === true);
   if (!写.ok) return { ok: false, error: 写.超 };
-  const { res, 换成了, 带: { 数: 带走, 记下: 带过来, 没转成, 留下, 同事待分配 }, 改线 } = 写.值;
+  const { res, 换成了, 带: { 数: 带走, 记下: 带过来, 没转成, 留下, 同事待分配 }, 改线, 进组 } = 写.值;
   // 改完又被别人改走的不算转成：不通知、不计数、不进撤销（撤销会把别人的改动盖掉）
   const 转成了 = 换成了.filter((c) => !没转成.includes(c.id));
   // 12-22 审查 M1：系统管理员把客户改回给异议人（待手工退回里的），顺带记成「已退回」
@@ -1665,7 +1645,7 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
       user: me, action: "assign", entity: "Customer", targets: { ids: 转成了.map((c) => c.id) },
       summary: `把 ${转成了.length} 名${b.customer}的销售负责人改为「${(await prisma.user.findUnique({ where: { id: salesOwnerId }, select: { name: true } }))?.name ?? salesOwnerId}」${改线说法(改线)}${reason ? `（${reason}）` : ""}${没转成.length ? `（${没转成.length} 名刚被别人改了负责人，没转）` : ""}`,
       // 原值也记下：撤销提示条过了时限（6 秒，≥100 位 10 秒），还能照着这里手工改回去（排查 D1）
-      detail: { ids, salesOwnerId, 原负责人: 转成了.map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId })), ...(没转成.length ? { 没转成 } : {}), ...(reason ? { 转让原因: reason } : {}), ...(说明 ? { 转让说明: 说明, 随客户转的项目: 勾的 } : {}), ...(改线.length ? { 改线: 改线.map((x) => ({ 种: x.种, id: x.id, 原线: x.原线, 新线: x.新线 })), 确认人: me.id } : {}) },
+      detail: { ids, salesOwnerId, 原负责人: 转成了.map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId })), ...(没转成.length ? { 没转成 } : {}), ...(reason ? { 转让原因: reason } : {}), ...(说明 ? { 转让说明: 说明, 随客户转的项目: 勾的 } : {}), ...(改线.length ? { 改线: 改线.map((x) => ({ 种: x.种, id: x.id, 原线: x.原线, 新线: x.新线 })), 确认人: me.id } : {}), ...(进组.length ? { 进项目组: 进组 } : {}) },
     });
     归?.交();
   }
@@ -1702,7 +1682,7 @@ async function 接待分配核上限(tx: Pick<Prisma.TransactionClient, "custome
  * 批量直接转客户的写入（assignSalesOwner）：一个事务里核接待分配的持有上限、改负责人、名下的活和项目跟着走；超了抛 整批超上限 整批回滚。
  * 限定着改（企业版虚线上级只能看、团队版同事互看）：看得到的客户里有改不动的，那几位没换人，下面的项目和活也不能跟着走
  */
-async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: string, 逐项?: 逐项选项, 本线放行: ReadonlyMap<string, string> = new Map(), 已知移交: readonly 等确认的申请[] = [], 确认?: 线确认[]) {
+async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: string, 逐项?: 逐项选项, 本线放行: ReadonlyMap<string, string> = new Map(), 已知移交: readonly 等确认的申请[] = [], 确认?: 线确认[], 留组 = false) {
   const 规则 = await 生效组织规则();
   const org = 有规矩("客户") ? await 权限组织() : null;
   return 整批或不做(() => 查完再写(async (tx) => {
@@ -1734,10 +1714,10 @@ async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: s
     const 换成了 = res.count === 换人的.length ? 换人的 : await 看全部(async () => {
       const 已换 = new Set((await 分段查(换人的.map((c) => c.id), (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId }, select: { id: true } }))).map((c) => c.id));
       return 换人的.filter((c) => 已换.has(c.id));
-    });
-    const 带 = await 带走并记下在事务里(tx, 换成了.map((c) => ({ customerId: c.id, 旧: c.salesOwnerId })), salesOwnerId, 操作人, "assign", org, { ...逐项, 已确认的项目: 改线.filter((x) => x.种 === "项目").map((x) => x.id) });
+    }); const 换 = 换成了.map((c) => ({ customerId: c.id, 旧: c.salesOwnerId })), 原归 = 留组 ? await 看全部(() => 原归项目(tx, 换)) : null;
+    const 带 = await 带走并记下在事务里(tx, 换, salesOwnerId, 操作人, "assign", org, { ...逐项, 已确认的项目: 改线.filter((x) => x.种 === "项目").map((x) => x.id) });
     await 原状态记到出公海痕(tx, new Map(换成了.map((c) => [c.id, c.custStatus])), 动手时);
-    return { res, 换成了, 带, 改线 };
+    return { res, 换成了, 带, 改线, 进组: 原归 ? await 看全部(() => 按人留组(tx, 原归, 带.记下.项目 ?? [], 操作人)) : [] };
   }, { timeout: 30_000 }));
 }
 
@@ -1783,7 +1763,7 @@ async function 移交中挡(ids: string[], to: string): Promise<string | null> {
   const 中 = await 交接中的客户(要换);
   if (!中.size) return null;
   const b = await getBusiness();
-  return `${中.size} 名${b.customer}正在移交（等接手人确认），不能再转；要换人先撤回，或等对方拒收${中.size < 要换.length ? "，整批已阻止" : ""}`;
+  return `${中.size} 名${b.customer}正在移交（等审核或接手人确认），不能再转；要换人先撤回，或等驳回、拒收${中.size < 要换.length ? "，整批已阻止" : ""}`;
 }
 
 /** 换负责人前（当场换、发起交接都问）：要换人的客户名下有验证中的线索就整批拦（X-77，同 移交中挡 只看真要换的） */
@@ -1805,10 +1785,10 @@ function 交接结果(r: BulkResult): { 交接中?: number; 交接已在路上?:
  * 判时 = 判权限之前读到的各归谁。已经在另一笔交接里的客户这次不再发起：同一位客户不能同时交给两个人（查和写在同一笔事务里，两人同时发起只成一笔）。
  * 只读的客户（虚线下属的）上面 虚线只读挡 已经整批拦了（条线总管理的本线非下属客户除外：本线能转的 放行，进得来、能发起）；企业版没有互看，这里看得到的就是改得动的或能转的
  */
-async function 发起转让交接(me: { id: string; name: string }, ids: string[], 判时: readonly { id: string; salesOwnerId: string }[], to: string, already: number, reason: string | null, 申请 = false): Promise<BulkResult> {
+async function 发起转让交接(me: { id: string; name: string }, ids: string[], 判时: readonly { id: string; salesOwnerId: string }[], to: string, already: number, reason: string | null, 申请 = false, 确认?: 线确认[], 留组 = false): Promise<BulkResult> {
   const b = await getBusiness();
   const 候选 = 判时.filter((c) => c.salesOwnerId !== to);
-  const 写 = await 挂移交(me.id, 候选, to, reason);
+  const 写 = await 挂移交(me.id, 候选, to, reason, await 权限组织(), 确认, 留组);
   if (!写.ok) return { ok: false, error: 写.超 };
   const { 发起, 已在 } = 写.值;
   const n = 发起.reduce((a, h) => a + h.customerIds.length, 0);
@@ -1816,7 +1796,7 @@ async function 发起转让交接(me: { id: string; name: string }, ids: string[
   const org = n ? await 权限组织() : null;
   for (const h of 发起) {
     const 算市场 = !!org && 算市场转客户(org, { salesOwnerId: h.from, pool: null }, to);
-    await 交接通知(me, h.id, "发起", 算市场 ? h.customerIds.map((customerId) => ({ customerId, 原: h.from })) : undefined);
+    await (h.待审 ? 审核通知(me, h.id) : 交接通知(me, h.id, "发起", 算市场 ? h.customerIds.map((customerId) => ({ customerId, 原: h.from })) : undefined));
   }
   if (n) {
     const 接手 = (await prisma.user.findUnique({ where: { id: to }, select: { name: true } }))?.name ?? to;
@@ -1824,7 +1804,7 @@ async function 发起转让交接(me: { id: string; name: string }, ids: string[
     await recordAudit({
       同笔: 归?.同笔,
       user: me, action: "assign", entity: "Customer", targets: { ids: 发起.flatMap((h) => h.customerIds) }, // 真发起了交接的客户（已在交接中 / 本来就是接手人的不记）
-      summary: `把 ${n} 名${b.customer}${申请 ? "申请移交" : "交接"}给「${接手}」，等对方确认后才换销售负责人${reason ? `（${reason}）` : ""}`,
+      summary: `把 ${n} 名${b.customer}${申请 ? "申请移交" : "交接"}给「${接手}」，${发起.some((h) => h.待审) ? "直属上级审核通过、" : "等"}对方确认后才换销售负责人${reason ? `（${reason}）` : ""}`,
       detail: { ids, salesOwnerId: to, 交接中: true, ...(申请 ? { 申请移交: true } : {}), 交接: 发起.map((h) => ({ id: h.id, 原负责人: h.from, 客户: h.customerIds })), ...(reason ? { 转让原因: reason } : {}) },
     });
     归?.交();
@@ -1915,7 +1895,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
         const 这几位 = { in: cs };
         await 还带过来的活(tx, 带过来, 这几位, 新负责人, 原);
         if (严) await 还待分配状态(tx, 带过来, cs, 新负责人);
-        await 还项目(tx, 带过来.项目, cs, 新负责人, 原, me.id);
+        await 还项目(tx, 带过来.项目, cs, 新负责人, 原, me.id); if (严) await 撤回时撤留组(tx, 带过来.项目 ?? [], cs, 原, me.id, 转让时刻);
         // 转客户时一起从线索公海带过来的（P-转-07）：放回线索公海；放不回去整批回滚
         if (严) {
           const 公海项目ids = (带过来.公海项目 ?? []).filter((p) => typeof p === "string");
@@ -2002,7 +1982,7 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
     // 带过来的活和项目也还给原负责人（M-公海-48：撤销 = 没发生过）；第三方拿不到浏览器清单，服务端按 carriedFrom / 转让痕重建
     const 带 = await 重建带走的(tx, customerId, 判.原负责人, 判.接手方, 判.转让时刻, 判.发起人);
     await 还带过来的活(tx, 带, customerId, 判.接手方, 判.原负责人);
-    await 还项目(tx, 带.项目, customerId, 判.接手方, 判.原负责人, me.id);
+    await 还项目(tx, 带.项目, customerId, 判.接手方, 判.原负责人, me.id); await 撤回时撤留组(tx, 带.项目 ?? [], [customerId], 判.原负责人, 判.发起人, new Map([[customerId, 判.转让时刻]]));
     作废的待裁定.push(...(await 作废转让异议(tx, { 记录们: [判.记录id], 客户们: [customerId], 发起人: 判.发起人, 接手方: 判.接手方 }, "转让已被条线总管理撤回，异议作废")));
     return true;
   }));
@@ -2602,8 +2582,6 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
         select: 撞到的字段,
       }));
       if (dup) return { ok: false, error: await 撞号说法(`手机号 ${电话.phone}`, dup, await 读的我(defaultClient), b.customer, me.id) };
-      const 撞 = await 问同事("phone", 电话.phone, id);
-      if (撞) return { ok: false, error: 同事撞号说法(`手机号 ${电话.phone}`, 撞.同事, b.customer, false) };
     }
     data.phone = 电话.phone;
   } else if (key === "addrDetail") {

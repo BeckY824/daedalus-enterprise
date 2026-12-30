@@ -13,8 +13,8 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
-import { 市场合格率, SQL有效率, 合并统计 } from "@/lib/enterprise/channel-stats";
+import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
+import { 市场合格率, SQL有效率, 合并统计 } from "@/packs/channels/lib/channel-stats";
 import { 市场判定开关key, 市场判定起点key, 市场判定步 } from "@/lib/enterprise/market-judge-core";
 
 const 今 = new Date(2_000_000_000_000);

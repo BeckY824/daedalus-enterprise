@@ -7,16 +7,16 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "settle-fx-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷||0)+1},push(){}});");
-  stub(/^\.\.\/actions$/, "export const 填项目结算=async(...a)=>{(window.__填||=[]).push(a);if(window.__断)throw window.__断==='网'?new TypeError('Failed to fetch'):new Error('x');return window.__填回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async()=>({ok:true}),撤销项目结算确认=async()=>({ok:true}),改项目已开票金额=async()=>({ok:true});export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
-  stub(/^\.\.\/commission-actions$/, "export const 存项目底价=async()=>({ok:true});");
-  stub(/^\.\/ProjectInvoiceCard$/, "export const 已开票只读格=()=>null;");
-  stub(/^\.\/ProjectFillRequired$/, "export const 定位到模块=()=>{};");
+  stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "export const 填项目结算=async(...a)=>{(window.__填||=[]).push(a);if(window.__断)throw window.__断==='网'?new TypeError('Failed to fetch'):new Error('x');return window.__填回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async()=>({ok:true}),撤销项目结算确认=async()=>({ok:true}),改项目已开票金额=async()=>({ok:true});export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});");
+  stub(/^\.\.\/commission-actions$|^@\/packs\/finance\/ui\/projects\/commission-actions$/, "export const 存项目底价=async()=>({ok:true});");
+  stub(/^\.\/ProjectInvoiceCard$|^@\/packs\/finance\/ui\/projects\/id\/ProjectInvoiceCard$/, "export const 已开票只读格=()=>null;");
+  stub(/^\.\/ProjectFillRequired$|^@\/app\/\(app\)\/projects\/\[id\]\/ProjectFillRequired$/, "export const 定位到模块=()=>{};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import ProjectSettle from '@/app/(app)/projects/[id]/ProjectSettle';
+    import ProjectSettle from '@/packs/finance/ui/projects/id/ProjectSettle';
     const 结算={订单:true,金额:null,币种:null,状态:null,确认人:null,确认于:null,已开票金额:null,已开票币种:'CNY',可开票金额:null,开票比:null,底价:null,能填:true,能撤销:false};
     window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><ProjectSettle projectId='p1' 结算={结算}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;

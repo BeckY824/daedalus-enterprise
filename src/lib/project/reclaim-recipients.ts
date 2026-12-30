@@ -1,6 +1,5 @@
 /** 回收、将回收的铃铛发给谁，从 db.ts 搬出 */
 import { prisma } from "@/lib/prisma";
-import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, 负责人和上级, type 组织 } from "@/lib/enterprise/org";
 
 export type 回收收件人查 = (ownerId: string) => Promise<{ 人们: string[]; 说明: string }>;
@@ -16,7 +15,6 @@ export function 回收通知收件人(): 回收收件人查 {
     return { org, 名: new Map(人们.map((u) => [u.id, u.name])) };
   };
   return async (ownerId) => {
-    if (!有规矩("公海")) return { 人们: [ownerId], 说明: "" };
     底 ??= 读().catch((e) => {
       console.warn("[通知] 读组织失败，回收提醒只发负责人：", e instanceof Error ? e.message : e);
       return null;

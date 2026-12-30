@@ -8,7 +8,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -65,7 +64,7 @@ describe("E-1122 创建人只读：不下发开票状态", () => {
   it("界面：开票区只在没有 钱不给 时渲染", () => {
     const src = readFileSync("src/app/(app)/projects/[id]/ProjectDetail.tsx", "utf8");
     // 1217A-179：已开票一行搬进 ProjectAmountCard.tsx；详情页关着时只调它
-    const 卡 = readFileSync("src/app/(app)/projects/[id]/ProjectAmountCard.tsx", "utf8");
+    const 卡 = readFileSync("src/packs/finance/ui/projects/id/ProjectAmountCard.tsx", "utf8");
     expect(卡).toMatch(/if \(!p\.已开票 \|\| p\.钱不给\) return null;/);
     expect(src).toContain("已开票行(金额格)");
   });

@@ -11,15 +11,15 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
-vi.mock("@/app/(app)/channels/ChannelsView", () => ({ default: () => null }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/channels/ui/ChannelsView", () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { runQuery } from "@/lib/report-run";
 import { getBusiness } from "@/lib/business";
-import { 加载复盘 } from "@/app/(app)/overview/data";
+import { 加载复盘 } from "@/packs/board/ui/overview/data";
 import Page from "@/app/(app)/channels/page";
 import { readFileSync } from "node:fs";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
@@ -141,7 +141,7 @@ describe("报表按渠道维度：历史渠道不出现，不按渠道分组的�
 });
 
 describe("没统计的历史渠道显示「—」不是 0（源码守卫，界面渲染由实操看）", () => {
-  const 读 = (f: string) => readFileSync(`src/app/(app)/channels/${f}`, "utf8");
+  const 读 = (f: string) => readFileSync(`src/packs/channels/ui/${f}`, "utf8");
   it("列表：数字 / 转化 / 钱 / 产出比列和主渠道汇总行，没有统计（或历史汇总行）一律返回「—」", () => {
     const v = 读("ChannelsView.tsx");
     expect(v).toContain("const 无统计 = ");

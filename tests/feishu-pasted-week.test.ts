@@ -12,7 +12,7 @@ vi.mock("@/lib/ai-quota-db", () => ({ consumeUserAiQuotaPersist: async () => nul
 vi.mock("@/lib/ai-usage", () => ({ recordAiUse: async () => {} }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true }) }));
 
-import { 默认出卡 } from "@/lib/enterprise/feishu-direct";
+import { 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
 import { POST } from "@/app/api/ai/stream/route";
 import { resetDb } from "./reset";
 import { 时刻转北京墙钟 } from "@/lib/project/time-fields";

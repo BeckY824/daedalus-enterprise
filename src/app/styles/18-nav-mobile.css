@@ -247,8 +247,8 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
 /* ---------- 首页手机点击区（T-1110 第 6 条）：摘要条、待办行、卡片展开里的矮钮和字链接，可点高撑到 44 ----------
    只撑上下、不改盒子和字；左右照旧（同意 / 驳回并排，左右撑会互抢）。上下两行都能点、行距装不下两个热区的，在行上留够 44。 */
 @media (pointer: coarse) and (max-width: 767px) {
-  :root:root :is(.home-todo-sum .sc-act, .home-cth-todo .sc-act, .home-cth-todo-a, .home-kpi-go, .home-kpi-close, .kit-row-meta a, .home-todo-proj, .home-giveup .sc-act, .home-giveup .sc-info, .home-share-confirm .sc-act) { position: relative; }
-  :root:root :is(.home-todo-sum .sc-act, .home-cth-todo .sc-act, .home-cth-todo-a, .home-kpi-go, .home-kpi-close, .kit-row-meta a, .home-todo-proj, .home-giveup .sc-act, .home-giveup .sc-info, .home-share-confirm .sc-act)::after {
+  :root:root :is(.home-todo-sum .sc-act, .home-cth-todo .sc-act, .home-cth-todo-a, .home-today-row-a, .home-kpi-go, .home-kpi-close, .kit-row-meta a, .home-todo-proj, .home-giveup .sc-act, .home-giveup .sc-info, .home-share-confirm .sc-act) { position: relative; }
+  :root:root :is(.home-todo-sum .sc-act, .home-cth-todo .sc-act, .home-cth-todo-a, .home-today-row-a, .home-kpi-go, .home-kpi-close, .kit-row-meta a, .home-todo-proj, .home-giveup .sc-act, .home-giveup .sc-info, .home-share-confirm .sc-act)::after {
     content: ""; position: absolute; inset-inline: 0; inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
   }
   /* 卡片展开那一行上面紧挨着整张可点的卡头：链接和「收起」盒子本身就高 44（下面还有一行口径，只给内容区留高挡不住热区往上伸进卡头） */

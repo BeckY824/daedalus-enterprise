@@ -1,12 +1,12 @@
-import "./skill-score.css";
+import "@/packs/coach/ui/skill-score/skill-score.css";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { 读能力矩阵 } from "@/lib/enterprise/skill-score-db";
-import { 分数范围, 挪月, 能力们, 权重串 } from "@/lib/enterprise/skill-score-rules";
+import { 读能力矩阵 } from "@/packs/coach/lib/skill-score-db";
+import { 分数范围, 挪月, 能力们, 权重串 } from "@/packs/coach/lib/skill-score-rules";
 import { PageHead } from "@/components/ui";
 import { InfoTip } from "@/components/SchemeC";
-import ScoreEditor from "./ScoreEditor";
+import ScoreEditor from "@/packs/coach/ui/skill-score/ScoreEditor";
 
 export const dynamic = "force-dynamic";
 

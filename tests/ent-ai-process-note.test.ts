@@ -26,7 +26,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { TOOLS } from "@/lib/agent/tools";
 import { 生成战前速览 } from "@/lib/agent/prebrief";
-import { 读复盘材料, 提示词 } from "@/lib/project/review-card";
+import { 读复盘材料, 提示词 } from "@/packs/board/lib/review-card";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 

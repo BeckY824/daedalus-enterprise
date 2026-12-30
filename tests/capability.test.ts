@@ -198,11 +198,11 @@ describe("底线三层", () => {
       expect(二阶段前已有.includes(k) ? 能力(k) : 新功能开着(k), k).toBe(二阶段前已有.includes(k));
     }
     for (const k of 底线) expect(能力(k)).toBe(true);
-    const 引用 = (fs.readdirSync("src/lib", { recursive: true }) as string[])
+    const 引用 = ["lib", "packs"].flatMap((根) => (fs.readdirSync(`src/${根}`, { recursive: true }) as string[]).map((f) => `${根}/${f}`))
       .filter((f) => /\.tsx?$/.test(f))
-      .filter((f) => fs.readFileSync("src/lib/" + f, "utf8").includes("轻量预设"))
+      .filter((f) => fs.readFileSync("src/" + f, "utf8").includes("轻量预设"))
       .sort();
-    expect(引用).toEqual(["capability-data.ts", "capability.ts", "scene-packs.ts"]);
+    expect(引用).toEqual(["lib/capability-data.ts", "lib/capability.ts", "lib/scene-packs.ts"]);
   });
 });
 

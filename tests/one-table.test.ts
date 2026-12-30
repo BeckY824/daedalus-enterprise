@@ -14,7 +14,7 @@ import { readFile, readdir } from "node:fs/promises";
 const 列表页 = [
   "src/app/(app)/customers/CustomersView.tsx",
   "src/app/(app)/leads/LeadsView.tsx",
-  "src/app/(app)/channels/ChannelsView.tsx",
+  "src/packs/channels/ui/ChannelsView.tsx",
   "src/app/(app)/contacts/ContactsView.tsx",
   // 冷项目三选一列表（1213A-cold180，E-990 三）：到点要选的冷项目，走 DataList、不自己碰 antd 的 Table
   "src/app/(app)/projects/cold/ColdListView.tsx",
@@ -32,19 +32,19 @@ const 不算列表页 = [
   "src/components/DataList.tsx",
   // PR4 的 FlipRows：只在注释里写了用法「<FlipRows><Table …/></FlipRows>」，自己不画表格
   "src/components/FlipRows.tsx",
-  "src/app/(app)/reports/ReportsView.tsx",
+  "src/packs/board/ui/reports/ReportsView.tsx",
   // 企业版「数据」页按项目统计（2026-10-26）：按负责人的两张统计小表，同复盘，列的是汇总数不是业务记录
-  "src/app/(app)/overview/ProjectStatsView.tsx",
+  "src/packs/board/ui/overview/ProjectStatsView.tsx",
   // 企业版复盘页「待办」页签（P15，10-29）：计划页那份未完成事项按卡切开的一页，列固定、分页在服务端；
   // 没有批量、列设置、筛选栏（筛选是上面四张指标卡），业务记录本身的列表页还是跟进计划页。
   // 10-29 试过换 DataList，撑不住三样：rowKey 写死 id（计划和待办的 id 会撞，这里用 key）、
   // 服务端分页强开每页条数且一页也画分页条（这里每页固定、单页不画）、行没有 Tab / 回车进入（这里 role=link）
-  "src/app/(app)/overview/BoardTodos.tsx",
+  "src/packs/board/ui/overview/BoardTodos.tsx",
   // 企业版复盘页「沟通」页签（10-31 会议 U-复盘-01）：同上一页，只读、分页在服务端、点行去项目页；
   // 没有批量、列设置、筛选栏（按人、按时间筛在页签上面），沟通记录原来的列表页（/follow-ups）11-15 删了，沟通在客户档案里看
-  "src/app/(app)/overview/BoardTalks.tsx",
+  "src/packs/board/ui/overview/BoardTalks.tsx",
   // 复盘页「卡点」页签（U-复盘-01）：同上，只读、分页在服务端；卡点本身的看板在项目页
-  "src/app/(app)/overview/BoardBlockers.tsx",
+  "src/packs/board/ui/overview/BoardBlockers.tsx",
   // 设置里的成员、登录机器、操作日志：都是一页就放得下的小表，没有筛选分页批量
   "src/app/(app)/settings/MembersTab.tsx",
   // 单 3（12-07）成员表搬进「成员与部门」的 MemberTree：只有部门树筛选、没有分页和列设置
@@ -94,7 +94,7 @@ const 不算列表页 = [
   "src/app/(app)/settings/FeatureUsageTab.tsx",
   // 企业版主渠道弹窗（11-08 渠道两层）：管的是主渠道字典（名字、可设子渠道、支持自拓、停用），一页放得下；
   // 只有搜索和改名停用，没有分页、批量、列设置，渠道本身的列表页还是 ChannelsView
-  "src/app/(app)/channels/MainChannels.tsx",
+  "src/packs/channels/ui/MainChannels.tsx",
 ];
 
 async function 全部源码(dir: string): Promise<string[]> {

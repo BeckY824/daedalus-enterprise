@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { 占比字, 千分 } from "@/app/(app)/overview/data-fmt";
+import { 占比字, 千分 } from "@/packs/board/ui/overview/data-fmt";
 
-const 读 = (f: string) => readFileSync(join(process.cwd(), "src/app/(app)/overview", f), "utf8");
+const 读 = (f: string) => readFileSync(join(process.cwd(), "src/packs/board/ui/overview", f), "utf8");
 
 describe("复盘数据页 D4 守卫", () => {
   it("线索瀑布、各进程不再画 echarts：图例是一行 HTML，小值有最小长度", () => {

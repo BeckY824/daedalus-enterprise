@@ -24,9 +24,9 @@ const plugin: Plugin = { name: "ent-review-tabs", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import BoardBlockers from '@/app/(app)/overview/BoardBlockers';
-    import BoardTalks from '@/app/(app)/overview/BoardTalks';
-    import {复盘概况排, 复盘提醒排} from '@/app/(app)/overview/ReviewSummary';
+    import BoardBlockers from '@/packs/board/ui/overview/BoardBlockers';
+    import BoardTalks from '@/packs/board/ui/overview/BoardTalks';
+    import {复盘概况排, 复盘提醒排} from '@/packs/board/ui/overview/ReviewSummary';
     const 长='某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域销售中心';
     const 前天=new Date(Date.now()-2*86400000).toISOString(), 后天=new Date(Date.now()+2*86400000).toISOString();
     const 卡=(i,status)=>({id:'b'+i,code:'BLK-20261101-0'+i,title:'报价卡住'+长,projectId:'p'+i,项目:'华东二期产线改造项目'+长,followUpId:'f'+i,phase:'订单',type:'重要卡点',impact:'可能丢单',
@@ -327,7 +327,7 @@ it("卡点 D2：bv=list 出只读列表（有认领钮、没有三栏）；点�
 for (const 暗 of [false, true]) it(`卡点四个、沟通方式下拉带边框，悬停、聚焦同列表筛选行（${暗 ? "深色" : "玻璃"}）`, async () => {
   for (const [页, 选, 个数, 名] of [["block", ".rbk-sels .ant-select", 4, "blockers"], ["talk", ".rtalk-m.ant-select", 1, "talks"]] as const) {
     const { page, errors } = await 打开({ 页 }, 1440, `/overview?tab=${页}`);
-    await page.addStyleTag({ path: path.resolve("src/app/(app)/overview/review-cards.css") });
+    await page.addStyleTag({ path: path.resolve("src/packs/board/ui/overview/review-cards.css") });
     if (暗) { await page.addStyleTag({ content: 读样式文件("dark.css") + 读样式文件("antd-dark.css") }); await page.evaluate(() => document.documentElement.setAttribute("data-mode", "dark")); }
     const 变量 = (css: string) => page.evaluate((v) => { const d = document.createElement("i"); d.style.cssText = `border:1px solid;${v}`; document.body.append(d); const c = getComputedStyle(d); const r = [c.borderTopColor, c.borderTopLeftRadius]; d.remove(); return r; }, css);
     const [线] = await 变量("border-color:var(--input-line)"), [悬] = await 变量("border-color:var(--text-muted)"), [主] = await 变量("border-color:var(--brand)"), [, 圆] = await 变量("border-radius:var(--r-ctl)");

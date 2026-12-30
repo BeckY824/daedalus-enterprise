@@ -13,11 +13,12 @@ import { setSetting } from "@/lib/settings";
 import type { 授权状态 } from "@/lib/license";
 
 const 入口们: [计量入口名, string, number][] = [
+  ["ai-reply", "src/lib/agent/reply-actions.ts", 1],
   ["ai-paste", "src/app/(app)/customers/ai.ts", 1],
   ["ai-parse", "src/app/(app)/customers/[id]/ai.ts", 1],
   ["ai-brief", "src/app/(app)/customers/[id]/ai.ts", 1],
   ["ai-wakeup", "src/app/(app)/dashboard/ai.ts", 1],
-  ["ai-invite", "src/app/(app)/channels/ai.ts", 1],
+  ["ai-invite", "src/packs/channels/ui/ai.ts", 1],
   ["ai-research", "src/lib/research/stream.ts", 2],
   ["ai-coach-rec", "src/lib/enterprise/recording/rec-jobs.ts", 1],
   ["ai-follow-rec", "src/lib/enterprise/follow-rec-summary.ts", 1],
@@ -25,7 +26,7 @@ const 入口们: [计量入口名, string, number][] = [
   ["ai-ask", "src/app/api/ai/stream/route.ts", 1],
   ["asr", "src/lib/enterprise/recording/rec-jobs.ts", 1],
   ["ai-prebrief", "src/lib/agent/prebrief.ts", 1],
-  ["ai-review-card", "src/lib/project/review-card.ts", 1],
+  ["ai-review-card", "src/packs/board/lib/review-card.ts", 1],
 ];
 
 /** 模块加载时取的真实今天（假时钟之前） */

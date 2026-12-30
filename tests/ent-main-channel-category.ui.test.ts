@@ -17,7 +17,7 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "main-channels-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});");
-  stub(/^\.\/actions$/, "export const saveMainChannel=async x=>{(window.__存=window.__存||[]).push(x);return{ok:true}},toggleMainChannel=async()=>({ok:true}),deleteMainChannel=async()=>({ok:true}),listChannelFunnel=async()=>[];");
+  stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, "export const saveMainChannel=async x=>{(window.__存=window.__存||[]).push(x);return{ok:true}},toggleMainChannel=async()=>({ok:true}),deleteMainChannel=async()=>({ok:true}),listChannelFunnel=async()=>[];");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -33,7 +33,7 @@ const 主渠道们 = [
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import MainChannels from '@/app/(app)/channels/MainChannels';
+    import MainChannels from '@/packs/channels/ui/MainChannels';
     const root=createRoot(document.getElementById('root'));
     window.__render=(行)=>root.render(<ConfigProvider locale={zhCN}><App><MainChannels 主渠道们={行} 子渠道数={new Map([['m1',1]])} onClose={()=>{}}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;

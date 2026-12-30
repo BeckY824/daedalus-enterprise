@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PayCheckState } from "@/app/(app)/projects/[id]/PayCheckState";
-import { 列回款, 列回款们, type 回款 } from "@/lib/project/payment-db";
+import { PayCheckState } from "@/packs/finance/ui/projects/id/PayCheckState";
+import { 列回款, 列回款们, type 回款 } from "@/packs/finance/lib/payment-db";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 

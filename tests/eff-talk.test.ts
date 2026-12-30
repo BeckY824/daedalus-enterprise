@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { 建组织 } from "@/lib/enterprise/org-core";
 import {
   周一of, 加天, 最近几周, 读周数, 读哪一周, 读状态, 组长of, 看得到的组们, 收到这一组, 拼人行, 数的写法, 默认周数,
-} from "@/lib/project/eff-talk";
+} from "@/packs/board/lib/eff-talk";
 
 const 瞬间 = (s: string) => new Date(s);
 /** [UTC 瞬间, 北京所在周的周一] */

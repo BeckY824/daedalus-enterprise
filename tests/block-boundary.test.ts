@@ -17,13 +17,19 @@ const 基线: Record<string, number> = 基线们;
 type 文件 = { 路径: string; 正文: string };
 
 /** 文件（src/ 开头的路径）属于哪一块 */
+/** 留在 app 里当入口的页面、接口，归它那个包（归属表里点名的） */
+const 入口归包 = new Map<string, string>(Object.values(归属表.包).flatMap((v) => { const 包 = v.匹配.find((x) => x.startsWith("packs/"))?.replace(/\/$/, "") ?? ""; return v.匹配.filter((x) => !x.startsWith("packs/")).map((x) => [`src/${x}`, 包] as const); }));
+
 export function 归块(p: string): string {
+  const 入口 = 入口归包.get(p) ?? 入口归包.get(`${p}.tsx`) ?? 入口归包.get(`${p}.ts`);
+  if (入口) return 入口;
   const q = p.split("/");
   if (q[1] === "lib") return q.length > 3 ? `lib/${q[2]}` : "lib/(根)";
   if (q[1] === "app") {
     if (q[2] !== "(app)") return `app/${q.length > 3 ? q[2] : "(根)"}`;
     return q.length > 4 ? `app/${q[3]}` : "app/(根)";
   }
+  if (q[1] === "packs" && q.length > 3) return `packs/${q[2]}`; // 一个包一块；src/packs 根下的是装配层
   return q.length > 2 ? q[1] : "(根)";
 }
 
@@ -44,13 +50,15 @@ function 引用(们: readonly 文件[]): [string, string][] {
 }
 
 /** 装配层：专门把各包接到底座上，引谁都行；它引出去的不算块和块、包和包的引用。底座里能引它的只有下面这几个文件 */
-const 装配表们 = ["src/packs/agent-ports.ts", "src/packs/agent-slots.ts", "src/packs/ask-finance-card.tsx", "src/packs/assembly.ts", "src/packs/attach-upload.ts", "src/packs/attachment-steps.ts", "src/packs/board-steps.ts", "src/packs/channel-form.ts", "src/packs/channel-steps.ts", "src/packs/coach-cards.tsx", "src/packs/coach-confirm-card.tsx", "src/packs/coach-todo-card.tsx", "src/packs/coach-topics.ts", "src/packs/contract-ocr.ts", "src/packs/contract-steps.ts", "src/packs/customer-history.ts", "src/packs/feishu-push-hook.ts", "src/packs/guards.ts", "src/packs/misc-server-steps.ts", "src/packs/misc-steps.ts", "src/packs/node-steps.ts", "src/packs/price-cards.tsx", "src/packs/project-actions.ts", "src/packs/project-cards.tsx", "src/packs/project-page.ts", "src/packs/project-steps.ts", "src/packs/push.ts", "src/packs/recording-gate.ts", "src/packs/recording-star-card.tsx", "src/packs/settings-cards.tsx", "src/packs/settings-server.ts", "src/packs/shell-cards.tsx", "src/packs/shell-entries.ts"];
+const 装配表们 = ["src/packs/agent-ports.ts", "src/packs/agent-slots.ts", "src/packs/ask-finance-card.tsx", "src/packs/assembly.ts", "src/packs/attach-upload.ts", "src/packs/attachment-steps.ts", "src/packs/board-steps.ts", "src/packs/channel-form.ts", "src/packs/channel-steps.ts", "src/packs/coach-cards.tsx", "src/packs/coach-confirm-card.tsx", "src/packs/coach-todo-card.tsx", "src/packs/coach-topics.ts", "src/packs/contract-ocr.ts", "src/packs/contract-steps.ts", "src/packs/customer-history.ts", "src/packs/feishu-push-hook.ts", "src/packs/guards.ts", "src/packs/misc-server-steps.ts", "src/packs/misc-steps.ts", "src/packs/node-steps.ts", "src/packs/price-cards.tsx", "src/packs/project-actions.ts", "src/packs/project-cards.tsx", "src/packs/project-css.ts", "src/packs/project-page.ts", "src/packs/project-steps.ts", "src/packs/push.ts", "src/packs/recording-gate.ts", "src/packs/recording-star-card.tsx", "src/packs/settings-cards.tsx", "src/packs/settings-server.ts", "src/packs/shell-cards.tsx", "src/packs/shell-entries.ts"];
 const 可引装配表的底座 = [
   "src/lib/agent/apply-project.ts",
   "src/lib/agent/follow-board.ts",
+  "src/lib/agent/material.ts",
   "src/lib/agent/paste-autofill.ts",
   "src/lib/agent/project-node-hints.ts",
   "src/lib/agent/query.ts",
+  "src/lib/agent/reply-actions.ts", // 建议回复要用审过的打法，教练包没装就不带（T-0660）
   "src/lib/agent/run.ts",
   "src/lib/agent/tools.ts",
   "src/lib/agent/usage-tool.ts",
@@ -83,6 +91,7 @@ const 可引装配表的底座 = [
   "src/lib/project/contract-card-change.ts",
   "src/lib/project/contracts-db.ts",
   "src/lib/project/db.ts",
+  "src/lib/project/ideas-db.ts", // 首页新想法：打法在教练包、看得到金额在财务包，没装就不带（T-1691）
   "src/lib/project/nightly.ts",
   "src/lib/project/node-back-gate.ts",
   "src/lib/project/node-write.ts",
@@ -120,9 +129,10 @@ const 可引装配表的页面 = [
   "src/app/(app)/customers/[id]/actions.ts",
   "src/app/(app)/customers/[id]/history-actions.ts",
   "src/app/(app)/customers/[id]/history-data.ts",
+  "src/app/(app)/customers/[id]/page.tsx",
   "src/app/(app)/customers/board-actions.ts",
   "src/app/(app)/customers/form-data-action.ts",
-  "src/app/(app)/customers/handover-actions.ts",
+  "src/app/(app)/customers/handover-accept.ts",
   "src/app/(app)/customers/page.tsx",
   "src/app/(app)/dashboard/HomeTodoGroup.tsx",
   "src/app/(app)/dashboard/apply-by-card.ts",
@@ -225,7 +235,7 @@ function 全部(d: string): 文件[] {
   return readdirSync(d, { withFileTypes: true }).flatMap((x) => {
     const p = `${d}/${x.name}`;
     if (x.isDirectory()) return p === "src/generated" ? [] : 全部(p);
-    return /\.tsx?$/.test(x.name) ? [{ 路径: p, 正文: readFileSync(p, "utf8") }] : [];
+    return /\.(tsx?|css)$/.test(x.name) ? [{ 路径: p, 正文: readFileSync(p, "utf8") }] : []; // 样式也归包：底座页面不许直接引包里的样式
   });
 }
 

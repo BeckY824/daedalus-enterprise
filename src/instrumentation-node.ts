@@ -15,6 +15,8 @@ export async function register() {
   (await import("./lib/antd-css-disk")).装样式落盘();
   // 慢请求日志（CRM_REQ_LOG=1 才开，见 lib/request-log.ts）：不看企业版开关，开着就记
   if (process.env.CRM_REQ_LOG === "1") await (await import("./lib/request-log")).开请求日志();
+  // 事件循环堵塞记录（T-0747，lib/loop-delay.ts）：每个进程都开；慢查询、慢事务那两种行在 lib/prisma 建客户端时挂（lib/slow-log.ts）
+  (await import("./lib/loop-delay")).起堵塞监视();
   // 企业版运行记录（28-⑤，lib/telemetry/server.ts）：超过 500 ms 的请求按路由落盘，每个进程都开；不是企业版、CRM_TELEMETRY=0 不开
   if (process.env.CRM_ENTERPRISE === "1" && process.env.CRM_TELEMETRY !== "0") await (await import("./lib/telemetry/server")).开慢请求记录();
   if (process.env.CRM_ENTERPRISE !== "1") return;

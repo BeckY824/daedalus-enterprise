@@ -5,18 +5,15 @@
  *   - 有电话的照旧只按电话认：两位联系人留了同一个阿里 ID 不挡
  *   - 通用模版不收这一格：电话照旧必填
  *   - Excel 导入认「阿里 ID / 国际站 ID / Alibaba ID / Buyer ID」这类表头；只有阿里 ID 的行进得来，再导一次认出是同一位
- *   - 团队：问同事用「alibaba」这一种（服务端只见哈希）
  * 和老版本客户端同步（最要紧的一条）在 tests/alibaba-id-sync.test.ts。
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "甲", email: "a@x", role: "ADMIN", title: "管理员", avatar: null },
-  问同事: vi.fn(async (..._: unknown[]): Promise<{ 同事: string; 客户名: string; k: string } | null> => null),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, requireAdmin: async () => mocks.user }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: mocks.问同事 }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -27,7 +24,6 @@ import { 执行导入, 预览导入 } from "@/app/(app)/customers/import-actions
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { 摊开, 并重复行 } from "@/lib/import/plan";
 import { 规整阿里ID, 外贸键 } from "@/lib/customer-extra";
-import { 客户查重值, 查重键 } from "@/lib/sync/dedupe";
 import { 客户导出表 } from "@/app/(app)/customers/export-table";
 
 const 外贸配置 = BUSINESS_PRESETS["外贸出口"];
@@ -39,8 +35,6 @@ async function 外贸() {
 beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
-  mocks.问同事.mockReset();
-  mocks.问同事.mockResolvedValue(null);
   const jia = await prisma.user.create({ data: { email: "jia", name: "甲", title: "销售", role: "ADMIN", password: "x" } });
   mocks.user = { id: jia.id, name: "甲", email: "jia", role: "ADMIN", title: "管理员", avatar: null };
 });
@@ -102,16 +96,6 @@ describe("表单（saveCustomer）", () => {
     const 补 = await 编辑(r.id, { phone: "+44 7700 900123", extra: { alibabaId: "" } });
     expect(补.ok).toBe(true);
     expect(await 阿里(r.id)).toBeNull();
-  });
-
-  it("团队：本机没撞的再问服务端，种类是 alibaba；撞到同事名下的照现有规矩那句话挡下", async () => {
-    await 外贸();
-    mocks.问同事.mockResolvedValueOnce({ 同事: "赵业务", 客户名: "Globex", k: "c_other" });
-    const r = await 新建("Globex 2", { alibabaId: "de555" });
-    expect(mocks.问同事).toHaveBeenCalledWith("alibaba", "de555", undefined);
-    expect(!r.ok && r.error).toBe("阿里 ID de555 已是同事名下的客户（赵业务负责），请勿重复录入；请找负责人");
-    expect(!r.ok && r.error).not.toContain("Globex");
-    expect(await prisma.customer.count()).toBe(0);
   });
 
   it("记录页单格改阿里 ID：写进去、留痕叫「阿里国际站 ID」", async () => {
@@ -177,13 +161,5 @@ describe("导入", () => {
     expect(列).toBeGreaterThan(0);
     expect(body[0][列]).toBe("us42");
     expect(猜列(head, 字段表(外贸配置))[列]).toBe("alibabaId");
-  });
-});
-
-describe("团队查重索引", () => {
-  it("一位客户报上去的几样里有阿里 ID（不分大小写），和电话、微信分开", () => {
-    expect(客户查重值({ phone: "", email: "", wechat: "", alibaba: "US001" })).toEqual([{ 种: "alibaba", 键: "us001" }]);
-    expect(客户查重值({ phone: "13900009100", alibaba: "us001" }).map((x) => x.种)).toEqual(["phone", "alibaba"]);
-    expect(查重键("alibaba", " AbC ")).toBe("abc");
   });
 });

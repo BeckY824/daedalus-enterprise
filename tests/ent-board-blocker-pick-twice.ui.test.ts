@@ -17,7 +17,7 @@ beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';
     import {__挂,慢} from 'next/navigation';
-    import BoardBlockers from '@/app/(app)/overview/BoardBlockers';
+    import BoardBlockers from '@/packs/board/ui/overview/BoardBlockers';
     function 页(){
       const [换,set]=React.useState(false);
       __挂(()=>set(true));

@@ -13,7 +13,6 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "SALES", title: "" } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -25,7 +24,7 @@ import { calendarDay } from "@/lib/schedule-date";
 import { 认出备注里的号码, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 客户编号文字 } from "@/lib/customer-no";
 import { 查重提示 } from "@/lib/enterprise/contact-format";
-import { 同事撞号说法 } from "@/lib/sync/dedupe";
+import { 同事撞号说法 } from "@/lib/dupe-words";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
 import { 新建客户并存背调 } from "@/lib/research/actions";

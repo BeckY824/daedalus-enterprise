@@ -5,7 +5,6 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
@@ -173,6 +172,18 @@ describe("三选一汇总行：选择结果只给直属上级", () => {
     expect((await 冷行(人.乙, 档.三选一 + 1)).filter((l) => l.includes("选了"))).toEqual([]);
     expect(await 冷行(人.总内, 档.三选一 + 1)).toEqual([]);
     expect((await 当天汇总(人.甲, 档.三选一 + 1))[0].title).toContain("1 条冷项目选择结果");
+  });
+
+  it("两家同名客户同一天都选了继续跟：各出一行，不并成一行", async () => {
+    vi.setSystemTime(过(档.三选一));
+    await 造活跃钟();
+    const 客二 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000002", salesOwnerId: 人.乙, createdAt: 过(-1) } })).id;
+    const 项二 = (await prisma.project.create({ data: { name: "线索二", customerId: 客二, ownerId: 人.乙, creatorId: 人.乙, createdAt: 过(0) } })).id;
+    await prisma.entCustomerClock.create({ data: { customerId: 客二, state: "活跃", enteredDay: beijingDay(过(-1)) } });
+    for (const p of [项目, 项二]) expect((await 冷项目继续跟(await 用(人.乙), p, 过(档.三选一))).ok).toBe(true);
+    await 审计落到(档.三选一);
+    await 跑(档.三选一 + 1, 1);
+    expect((await 冷行(人.甲, 档.三选一 + 1)).filter((l) => l.includes("选了继续跟"))).toHaveLength(2);
   });
 
   it("同一条结果只报一次：再往后一天不重复", async () => {

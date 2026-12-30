@@ -10,16 +10,16 @@ const plugin: Plugin = { name: "landing-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>'/projects';export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>};export const useLinkStatus=()=>({pending:false});");
-  stub(/^\.\/shipment-actions$/, "const f=async()=>({ok:true});export const 改备货状态动作=f,撤销备好动作=f,撤销已发货动作=f,只存货动作=f,需要发货动作=f,改发货申请动作=f,再提发货动作=f,改完再提动作=f,撤回发货动作=f,财务撤回放行动作=f,取消发货动作=f,请代办动作=f,填自提时间动作=f,签收动作=f,开通前已发货动作=f,退回开通前已发货动作=f,客户退回动作=f,放行摆数动作=f,放行发货动作=f;");
-  stub(/^\.\/contract-change-actions$/, "const f=async()=>({ok:true});export const 发起变更Action=f,撤回变更Action=f,审变更Action=f;");
+  stub(/^\.\/shipment-actions$|^@\/packs\/finance\/ui\/projects\/id\/finance\/shipment-actions$/, "const f=async()=>({ok:true});export const 改备货状态动作=f,批量开通前已发货动作=f,撤销备好动作=f,撤销已发货动作=f,只存货动作=f,需要发货动作=f,改发货申请动作=f,再提发货动作=f,改完再提动作=f,撤回发货动作=f,财务撤回放行动作=f,取消发货动作=f,请代办动作=f,填自提时间动作=f,签收动作=f,开通前已发货动作=f,退回开通前已发货动作=f,客户退回动作=f,放行摆数动作=f,放行发货动作=f;");
+  stub(/^\.\/contract-change-actions$|^@\/packs\/finance\/ui\/projects\/id\/finance\/contract-change-actions$/, "const f=async()=>({ok:true});export const 发起变更Action=f,撤回变更Action=f,审变更Action=f;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import ShipmentCard from '@/app/(app)/projects/[id]/finance/ShipmentCard';
-    import ContractChangeCard from '@/app/(app)/projects/[id]/finance/ContractChangeCard';
-    import PreShippedList from '@/app/(app)/projects/pre-shipped/PreShippedList';
+    import ShipmentCard from '@/packs/finance/ui/projects/id/finance/ShipmentCard';
+    import ContractChangeCard from '@/packs/finance/ui/projects/id/finance/ContractChangeCard';
+    import PreShippedList from '@/packs/finance/ui/projects/pre-shipped/PreShippedList';
     const 单={id:'s1',seq:1,status:'待放行',method:'叫车',expectedDay:'2000-01-01',content:'设备一套',receiverName:'收货甲',receiverPhone:'13800000009',address:'编造地址',已请代办:true};
     const 批=()=><PreShippedList 单们={[{id:'p1',项目:'编造项目',客户:'编造客户',节点:'生产备货',代:null}]}/>;
     const 数={单们:[单],当前:'s1',能:{请代办:true,标开通前:true},开通前:null,摆数:null,先取消才能标:false};
@@ -31,7 +31,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-const 样 = () => 读全局样式() + 读样式文件("(app)/projects/[id]/contract-card.css") + 读样式文件("(app)/projects/[id]/finance/finance.css") + 读样式文件("(app)/projects/[id]/finance/shipment.css");
+const 样 = () => 读全局样式() + 读样式文件("(app)/projects/[id]/contract-card.css") + 读样式文件("../packs/finance/ui/projects/id/finance/finance.css") + 读样式文件("../packs/finance/ui/projects/id/finance/shipment.css");
 async function 开(width: number, 尾 = "/", 宽 = 0, 垫 = false) {
   const page = await browser.newPage({ viewport: { width, height: 844 } }); page.setDefaultTimeout(5000);
   await page.route("http://land.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><meta name='viewport' content='width=device-width'><head><script>${落点保住脚本}</script></head><body style='margin:0'>${垫 ? "<div style='height:1500px'></div>" : ""}<div id='root' style='${宽 ? `width:${宽}px` : "padding:12px"}'></div>${垫 ? "<div style='height:2000px'></div>" : ""}` }));

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { 挂聊天原文, 原文附件名, type 挂依赖 } from "@/lib/enterprise/feishu-attach";
+import { 挂聊天原文, 原文附件名, type 挂依赖 } from "@/packs/feishu/lib/feishu-attach";
 
 const 造 = (拒: string | null = null, 抛 = false) => {
   const 存们: { name: string; tag: string | null; 字节: Uint8Array }[] = [];

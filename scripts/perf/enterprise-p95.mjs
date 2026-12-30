@@ -23,7 +23,7 @@
  *   1. <输出目录>/crm.db 新建一份空库（prisma db push），enterprise-seed.ts 造 30 人 + SCALE 倍数据；
  *      --extra 再加一组逾期跟进计划（带节点的订单 2026-10-29 随订单表删了）（见 enterprise-seed.ts，2026-10-25 起），不加就和原来一样、旧基线能比。
  *      --reuse-db 时库里是哪种数据看 <输出目录>/seed.json（没有就是不加的那种），和这次要的对不上就报错
- *   2. next build + next start，按企业版部署包的样子起：CRM_ENTERPRISE=1，不设 DESKTOP_DATA / MULTI_TENANT，TZ=Asia/Shanghai
+ *   2. next build + next start，按企业版部署包的样子起：CRM_ENTERPRISE=1，不设 DESKTOP_DATA，TZ=Asia/Shanghai
  *   3. 用同一个 AUTH_SECRET 给 30 个人各签一张会话票据（和 createSession 一样的 HS256 + {sub, ims}），不走登录、不碰密码
  *   4. 单人基线：一个销售按顺序把每页开 15 次（前 3 次热身不算）
  *   5. 压测：30 人同时用，每人打开一页、停 1–3 秒再开下一页，持续 --duration 秒；
@@ -87,7 +87,6 @@ const 环境 = {
 };
 delete 环境.DESKTOP_DATA;
 delete 环境.DESKTOP_LOCAL;
-delete 环境.MULTI_TENANT;
 
 const 跑 = (cmd, args, env = 环境) => execFileSync(cmd, args, { cwd: 仓库, env, stdio: "inherit" });
 const 秒表 = () => { const t = Date.now(); return () => +((Date.now() - t) / 1000).toFixed(1); };

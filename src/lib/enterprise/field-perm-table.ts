@@ -4,7 +4,7 @@
  * 别在这里 import 任何服务端模块，动态 import 也不行：Turbopack 会顺着打进浏览器包，next build 报错。
  * 读库的 字段权限of / 挡字段 在 field-perm.ts，规则说明也在那边。
  */
-import { 是业务角色, type 业务角色 } from "@/lib/sync/dept-policy";
+import { 是业务角色, type 业务角色 } from "@/lib/role-policy";
 
 export const 字段 = {
   电话: { 名: "电话 / WhatsApp", 用在: "客户、联系人、线索", 能藏: true },

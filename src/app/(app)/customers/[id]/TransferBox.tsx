@@ -51,6 +51,7 @@ export default function TransferBox({
   定向,
   标签线 = null,
   要申请,
+  要审核 = false,
   提醒 = null,
   作废天数,
   原因选项, 门槛, 草稿键,
@@ -75,6 +76,8 @@ export default function TransferBox({
   /** 1212A-70ui：这位客户自己标的业务线（内贸 / 外贸；没标 = null）。手选方向和它相反的那条线不能选，写明原因（服务端同样拒） */
   标签线?: 线 | null;
   要申请: boolean;
+  /** 负责人本人转自己的、还要先过直属上级审核（条线总管理转自己的不用审） */
+  要审核?: boolean;
   /** 转之前要先知道的一句（正在离职交接）；只提示，不拦 */
   提醒?: string | null;
   作废天数: number;
@@ -86,7 +89,7 @@ export default function TransferBox({
   取预览: (接手人: string, 换线?: { 确认?: boolean; 随转?: string[] }) => Promise<转走项目预览 | null | undefined>;
   /** T-1752：给了 = 接手人别线时框里做「业务线确认」 */
   跨线?: { 客户: string; 预看: 跨线预看函数 };
-  做: (o: { value: string; label: string }, 原因: string | null, 方向?: 线, 逐项?: { 说明?: string; 随转?: string[]; 确认?: 线确认[] }) => Promise<转让结果>;
+  做: (o: { value: string; label: string }, 原因: string | null, 方向?: 线, 逐项?: { 说明?: string; 随转?: string[]; 确认?: 线确认[]; 留组?: boolean }) => Promise<转让结果>;
   /** 市场成员转暂不分配的客户才给：摆「指定分配 / 自动分配」。取预览 = 还没挑人时会一起转走的项目 */
   自动?: {
     做: (原因: string | null, 方向?: 线) => Promise<转让结果>; 取预览: () => Promise<转走项目预览 | null | undefined>;
@@ -111,6 +114,8 @@ export default function TransferBox({
   const [选, set选] = useState<string | null>(null);
   const [写, set写] = useState("");
   const [忙, set忙] = useState(false);
+  /** 原负责人留在项目组（T-1752）：默认不勾 */
+  const [留, set留] = useState(false);
   const [错, set错] = useState("");
   const 错条 = useScrollErr<HTMLDivElement>(错);
   const [发出, set发出] = useState<string | null>(null);
@@ -125,7 +130,7 @@ export default function TransferBox({
   const [上次开, set上次开] = useState(open);
   if (open !== 上次开) {
     set上次开(open);
-    if (open) { set谁(undefined); set预览(null); set逐项({}); set选(null); set写(""); set忙(false); set错(""); set发出(null); set法("指定"); set自动预览(null); set向(null); }
+    if (open) { set谁(undefined); set预览(null); set逐项({}); set选(null); set写(""); set忙(false); set错(""); set发出(null); set法("指定"); set自动预览(null); set向(null); set留(false); }
   }
   const 自动中 = !!自动 && 法 === "自动";
   /** 市场分配（摆了「指定 / 自动」）选指定：只列能被指定的；普通转让照旧 */
@@ -182,6 +187,8 @@ export default function TransferBox({
   const 说 = 自动中 ? 自动预览?.说 ?? null : 预览 && 预览.谁 === 谁 ? (预览.原 ? 转走项目说法(含勾选(预览.原, 逐项)) : 预览.说) : null;
   /** 「一起转」那格：还在取 / 取到了 */
   const 取到了 = 自动中 ? !!自动预览 : !!预览 && 预览.谁 === 谁;
+  /** 原负责人自己有项目跟着走才给勾「留在项目组」 */
+  const 可留 = !自动中 && !!预览 && 预览.谁 === 谁 && !!预览.原?.可留组;
 
   const 错线 = useLineFix(open, 分错线);
   async function 发错线() {
@@ -197,9 +204,10 @@ export default function TransferBox({
     set忙(true);
     set错("");
     let r: 转让结果;
+    const 基 = 要说明 || 跨.确认.length ? { ...(要说明 ? { 说明: 写.trim(), 随转: 随转的(逐项) } : { 随转: 随转的(逐项) }), ...(跨.确认.length ? { 确认: 跨.确认 } : {}) } : undefined;
     const 因 = 要说明 ? null : 门槛 ? 规整手填原因(写) || null : 原因选项.length ? 合其他(选, 补) : null;
     try {
-      r = 自动中 && 自动 ? await 自动.做(因, 向 ?? undefined) : await 做(o!, 因, 定向中 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 || 跨.确认.length ? { ...(要说明 ? { 说明: 写.trim(), 随转: 随转的(逐项) } : { 随转: 随转的(逐项) }), ...(跨.确认.length ? { 确认: 跨.确认 } : {}) } : undefined);
+      r = 自动中 && 自动 ? await 自动.做(因, 向 ?? undefined) : await 做(o!, 因, 定向中 ? 向 ?? 限.唯一线 ?? undefined : undefined, 可留 && 留 ? { ...基, 留组: true } : 基);
     } catch (出错) {
       r = { ok: false, error: (await 登录失效话()) ?? 动作出错话(出错, "没转成，请稍后再试") };
     }
@@ -325,6 +333,7 @@ export default function TransferBox({
                   {说.同事还有 && <div className="cd-transfer-mut">{说.同事还有}</div>}
                 </>
               )}
+              {可留 && <button type="button" role="checkbox" aria-checked={留} className="csq-chip" disabled={忙} onClick={() => set留(!留)}>{要申请 ? "我留在项目组" : "原负责人留在项目组"}</button>}
             </div>
           </div>
           {(最近话 || 重复次数 !== undefined) && (
@@ -396,7 +405,7 @@ export default function TransferBox({
           <div className="cd-transfer-cq">
             {自动中
               ? 自动分配生效话
-              : 要申请 ? `接手人确认后生效，之前仍在你名下；${作废天数} 天不确认自动作废` : "转了马上换负责人，几秒内可以撤销"}
+              : 要申请 ? `${要审核 ? "先由直属上级审核，" : ""}接手人确认后生效，之前仍在你名下；${作废天数} 天不确认自动作废` : "转了马上换负责人，几秒内可以撤销"}
           </div>
           {错 && <div ref={错条} className="csq-err" role="alert">{错}<失效复制钮 话={错} /></div>}
           </>}

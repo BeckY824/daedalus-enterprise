@@ -16,19 +16,19 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => { throw new Error("请求已结束"); } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent: async () => ({ proposals: [], text: "" }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>()), 粘贴直写后续: async () => ({}) }));
 
-import { 处理入站消息, 读草稿 } from "@/lib/enterprise/feishu-direct";
-import { 读卡片态 } from "@/lib/enterprise/feishu-card-flow";
-import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
-import { 清过期暂存, 读暂存清单 } from "@/lib/enterprise/feishu-attach";
+import { 处理入站消息, 读草稿 } from "@/packs/feishu/lib/feishu-direct";
+import { 读卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
+import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
+import { 清过期暂存, 读暂存清单 } from "@/packs/feishu/lib/feishu-attach";
 import { 直写功能键 } from "@/lib/agent/direct-write";
-import type { 飞书接口 } from "@/lib/enterprise/feishu-extract";
+import type { 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 
@@ -205,7 +205,7 @@ describe("1/8 读不出消息的包：附件先暂存、带回草稿", () => {
 
 describe("2 单条消息的包用收到时间", () => {
   it("收到时间文：本地 YYYY-MM-DD HH:mm", async () => {
-    const { 收到时间文 } = await import("@/lib/enterprise/feishu-receipt-names");
+    const { 收到时间文 } = await import("@/packs/feishu/lib/feishu-receipt-names");
     expect(收到时间文(new Date(年, 4, 6, 7, 8))).toBe(`${年}-05-06 07:08`);
     expect(收到时间文(null)).toBeUndefined();
   });

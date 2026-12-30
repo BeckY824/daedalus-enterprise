@@ -34,10 +34,10 @@ beforeAll(async () => {
     import {useContactAskBox} from '@/app/(app)/customers/[id]/useContactAskBox';
     import {useQuickSave} from '@/app/(app)/customers/[id]/useQuickSave';
     import CompletePlanModal from '@/app/(app)/customers/[id]/CompletePlanModal';
-    import BoardTodos from '@/app/(app)/overview/BoardTodos';
+    import BoardTodos from '@/packs/board/ui/overview/BoardTodos';
     import FollowCardContact from '@/components/FollowCardContact';
     import {装提交监听,记请求} from '@/lib/stale-submit';window.__认=(a)=>记请求(JSON.stringify(a,(_,v)=>v===undefined?'$undefined':v))();window.__装=装提交监听;
-    import FeishuInboxView from '@/app/(app)/feishu-inbox/FeishuInboxView';import ProposalCandidates from '@/components/ProposalCandidates';
+    import FeishuInboxView from '@/packs/feishu/ui/feishu-inbox/FeishuInboxView';import ProposalCandidates from '@/components/ProposalCandidates';
     const 画=(x)=>createRoot(document.getElementById('root')).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>{x}</BusinessProvider></App>);
     function 大表单(){
       const [form]=Form.useForm();

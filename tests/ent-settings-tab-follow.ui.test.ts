@@ -21,7 +21,7 @@ afterAll(async () => { await browser?.close(); });
 const props = {
   users: [], me: { id: "u1", name: "周宁", email: "u1", role: "SALES", title: "" },
   isAdmin: false, 只读: false, 只个人: true, 身份: "成员", 企业版: true, 我的角色: ["sales_mgr"],
-  logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 机器: null,
+  logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [],
 };
 
 it("进页后被带偏到前一栏：高亮仍是地址那一栏；人滚了再跟着走", async () => {

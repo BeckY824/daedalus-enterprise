@@ -16,8 +16,6 @@ vi.mock("next/navigation", () => ({
   redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); },
 }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/llm", () => ({
   llmEnabled: async () => false,
   chatJSON: async (p: string) => { mocks.prompt = p; return { story: "故事", current: "现在", talkingPoints: ["要点 [1]"], risks: [] }; },
@@ -34,7 +32,7 @@ import { 取客户近况 } from "@/app/(app)/customers/[id]/pick";
 import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import { 按序取客户行, 成列表行 } from "@/app/(app)/customers/query";
-import { 复盘沟通of } from "@/lib/project/review-tabs-db";
+import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { deleteContact } from "@/app/(app)/customers/[id]/actions";
 
 const 备注号 = "13711112222";

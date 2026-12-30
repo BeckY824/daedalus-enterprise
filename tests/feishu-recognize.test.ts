@@ -9,7 +9,7 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({
   ...(await 原<object>()),
   飞书入站能力开着: () => true,
   飞书直写开着: () => 开关.get("feishu-inbound") === true,
@@ -24,10 +24,10 @@ vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>())
 const 跑模型 = vi.fn();
 vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent: (...a: unknown[]) => 跑模型(...a) }));
 
-import { 处理入站消息, 飞书写前确认键, 读草稿 } from "@/lib/enterprise/feishu-direct";
-import { 对上几位话 } from "@/lib/enterprise/feishu-ask-judge";
-import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
-import { 回执待挑话, 回执AI没跑完话, 给人看的原因 } from "@/lib/enterprise/feishu-receipt-text";
+import { 处理入站消息, 飞书写前确认键, 读草稿 } from "@/packs/feishu/lib/feishu-direct";
+import { 对上几位话 } from "@/packs/feishu/lib/feishu-ask-judge";
+import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
+import { 回执待挑话, 回执AI没跑完话, 给人看的原因 } from "@/packs/feishu/lib/feishu-receipt-text";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";

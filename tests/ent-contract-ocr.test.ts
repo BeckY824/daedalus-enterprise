@@ -14,7 +14,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => mocks.视图 }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/card-scan/server/pool", async (原) => ({
   ...(await 原<object>()),
   取识别池: () => ({ 认: async () => { mocks.认次数++; return mocks.认 ? mocks.认() : mocks.行.map((text, i) => ({ text, poly: [[10, i * 30], [600, i * 30], [600, i * 30 + 14], [10, i * 30 + 14]] })); } }),
@@ -40,7 +39,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 规则 } from "@/lib/enterprise/rules";
 import { 认合同, 确认过的金额 } from "@/lib/contract-ocr/fields";
 import { 合同最大字节, 处理合同识别, type 合同依赖 } from "@/lib/contract-ocr/handle";
-import { 最大字节 as 发票最大字节 } from "@/lib/invoice-ocr/handle";
+import { 最大字节 as 发票最大字节 } from "@/packs/finance/lib/invoice-ocr/handle";
 import { 备好解析线程, 拼对象们 } from "./helpers/invoice-pdf-worker";
 import { POST } from "@/app/api/contract/ocr/route";
 import { 设粘贴开关 } from "@/app/(app)/settings/paste-switch-actions";

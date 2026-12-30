@@ -35,13 +35,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { 全进程上下文 } from "@/lib/process-als";
-import { 钱写放行, 财务板块表, 财务段中, 核财务板块写段 } from "@/lib/project/finance-board/write-scopes";
+import { 钱写放行, 财务板块表, 财务段中, 核财务板块写段 } from "@/lib/project/finance-board/write-scopes"; import { 打法写放行 } from "@/lib/playbook-write-scope";
 import { 全空条件于 } from "./team-scope-empty";
 export { 回款汇率写, 凭证写, 财务板块写 } from "@/lib/project/finance-board/write-scopes";
 import { Prisma, type PrismaClient } from "@/generated/prisma";
-import { 读 as 读云端凭据 } from "./desktop/cloud";
-import { 团队身份id } from "./desktop/me";
-import { 互看可加, 范围父表 } from "./sync/scope-policy";
+import { 互看可加, 范围父表 } from "./scope-tables";
 import { 有规矩 } from "@/lib/house-rules";
 import { 打码名把关, 带着事务 } from "./enterprise/name-restore"; import { 分片 } from "./sql-chunk";
 import { 去掉已删, 去掉待确认, 在看待确认, 在看已删 } from "./enterprise/soft-delete-core";
@@ -120,7 +118,7 @@ export function 系统写<T>(fn: () => Promise<T>): Promise<T> {
 /** 管理员（admin）只读时，这几张表的写照样放：留痕、自己的 AI 对话、自己的账号（登录改密、改名；别人的账号在设置 action 里按 能改后台设置 拦）、铃铛通知（标已读，只改得到自己那几行）、
  *  撞号台账（查重撞了系统记一笔，也是留痕；11-10）、自己的界面偏好（T-0289，只有 pref-actions.ts 写，存谁的只认会话）、
  *  自己确认过的 AI 卡记号（T-1361：和回款同一事务写，只读的财务记回款不能因它整笔被拒） */
-const 只读也能写 = new Set(["AuditLog", "AiConversation", "AiMessage", "AiProject", "User", "EntNotice", "EntDupeHit", "UserPref", "EntAiCardOnce"]);
+const 只读也能写 = new Set(["AuditLog", "AiConversation", "AiMessage", "AiProject", "User", "EntNotice", "EntDupeHit", "UserPref", "EntAiCardOnce", "EntAiCardTrace"]);
 /**
  * 切换视图的写拦：系统写这段**也拦**（11-12 起；原来放行，第一次读字典要建默认项）。
  * 页面渲染时顺手的种子写（字典、角色、异常类别）在切换视图时自己跳过、内存里给默认（dict.ts、project/db.ts；渠道页补主渠道 11-17 已拿掉，改在建渠道时挂），
@@ -134,9 +132,9 @@ const 主题写这段 = 全进程上下文<true>("主题写");
  * 教练主题的两张表（11-17）：只读角色（销售教练）也要能发主题、回复、关自己的。只认 主题写 包着的写。
  * 录音点评的录音表（11-22，迁移 162）同理：销售教练能传录音，判定在 lib/enterprise/recording/rec.ts，写在 rec-db.ts 里包 主题写
  */
-const 主题表 = new Set(["EntCoachTopic", "EntCoachReply", "EntCoachRecording"]);
+const 主题表 = new Set(["EntCoachTopic", "EntCoachReply", "EntCoachRecording", "EntCoachNod", "EntCoachEdit"]);
 /**
- * 这一段里写教练主题两张表：已经过了 lib/enterprise/coach-topic.ts 的判定（coach-topic-db.ts 才调），只读角色的写也放。
+ * 这一段里写教练主题两张表：已经过了 packs/coach/lib/coach-topic.ts 的判定（coach-topic-db.ts 才调），只读角色的写也放。
  * 只放 主题表 那几张；包在里面写别的表照样拦。直接拿 prisma 写这几张表（没包）照样拦；切换视图照样拦（视图拦 在前、不看这里）
  */
 export function 主题写<T>(fn: () => Promise<T>): Promise<T> {
@@ -145,7 +143,7 @@ export function 主题写<T>(fn: () => Promise<T>): Promise<T> {
 const 结算写这段 = 全进程上下文<true>("结算写");
 /**
  * 这一段里写 Project / EntCommission（金额第一刀 1212A-67C）：财务（业务角色是只读管理员）填 / 确认结算、订单阶段补底价、确认当场固定提成。
- * 身份已在 lib/project/settle-write.ts / commission-db.ts 存项目底价 里按 能填结算 判过；只放这两张表，包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
+ * 身份已在 packs/finance/lib/settle-write.ts / commission-db.ts 存项目底价 里按 能填结算 判过；只放这两张表，包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
  */
 export function 结算写<T>(fn: () => Promise<T>): Promise<T> {
   return 结算写这段.run(true, async () => await fn());
@@ -153,7 +151,7 @@ export function 结算写<T>(fn: () => Promise<T>): Promise<T> {
 const 比例写这段 = 全进程上下文<true>("比例写");
 /**
  * 这一段里写 Setting（提成比例那一格）：财务（业务角色是只读管理员）配每人提成比例（T-0697，E-1486 第 4 点 B）。
- * 身份已在 lib/project/commission-db.ts 改按人提成比例 里按 能配每人提成比例 判过；只放 Setting 表里 按人提成比例键、提成公式键（T-0699，commission-formula-db.ts 存提成公式）两个键（按键放行，写别的键照样拦），
+ * 身份已在 packs/finance/lib/commission-db.ts 改按人提成比例 里按 能配每人提成比例 判过；只放 Setting 表里 按人提成比例键、提成公式键（T-0699，commission-formula-db.ts 存提成公式）两个键（按键放行，写别的键照样拦），
  * 包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
  */
 export function 比例写<T>(fn: () => Promise<T>): Promise<T> {
@@ -180,7 +178,7 @@ export function 加精写<T>(fn: () => Promise<T>): Promise<T> {
 }
 const 开票写这段 = 全进程上下文<true>("开票写");
 /**
- * 这一段里写 Project（只改已开票那三个字段）：只读管理员里「财务的」勾 / 取消已开票（E-593），身份已在 lib/project/invoiced.ts 勾已开票 里判过（能标已开票 / 取消已开票不给）。
+ * 这一段里写 Project（只改已开票那三个字段）：只读管理员里「财务的」勾 / 取消已开票（E-593），身份已在 packs/finance/lib/invoiced.ts 勾已开票 里判过（能标已开票 / 取消已开票不给）。
  * 只放 Project 一张表；包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
  */
 export function 开票写<T>(fn: () => Promise<T>): Promise<T> {
@@ -203,7 +201,7 @@ async function 只读拦(db: PrismaClient, model?: string, args?: unknown): Prom
   if ((model === "Project" || model === "EntCommission") && 结算写这段.getStore()) return;
   if (model === "Setting" && 比例写这段.getStore() && 是按人提成比例的写(args)) return;
   if (model === "EntProjectContract" && 合同写这段.getStore()) return;
-  if (钱写放行(model)) return; // 回款汇率、发票回款凭证、财务板块新表，见 finance-board/write-scopes.ts
+  if (钱写放行(model) || 打法写放行(model)) return; // 回款汇率、发票回款凭证、财务板块新表，见 finance-board/write-scopes.ts
   if (model === "EntReasonClass" && 原因登记写这段.getStore()) return;
   if (model && 主题表.has(model) && 主题写这段.getStore()) return;
   if (model && 加精表.has(model) && 加精写这段.getStore()) return;
@@ -215,7 +213,7 @@ async function 只读拦(db: PrismaClient, model?: string, args?: unknown): Prom
  * 不是企业版网页（桌面端、团队版）没有这个角色
  */
 async function 只读的话(db: PrismaClient): Promise<string | undefined> {
-  if (process.env.DESKTOP_LOCAL === "1" || !有规矩("权限")) return undefined;
+  if (!有规矩("权限")) return undefined;
   return (await (await import("./enterprise/visibility")).企业版范围(db))?.只读;
 }
 
@@ -298,28 +296,6 @@ const 全空条件 = (model: string): Record<string, unknown> | null => 全空�
 const 不限定: 限定 = { 我: null, 互看: false, 别人的: new Set() };
 /** 待分配对本线管理放开（P-转-42）的新线索：只能看和分配，直接改 / 删读得到、改不到时那一句（不说成「不在了」） */
 export const 待分配只能看话 = "改不了：这一条是还在待分配的新线索，你只能看和分配（改、推进、删要先分给负责人），或者已经在别处删了，刷新看看";
-const g = globalThis as unknown as { __限定?: 限定 & { 到: number }; __限定刷新?: Promise<限定> };
-
-/** 角色刚对过 / 刚进出团队：别等缓存过期 */
-export function 忘掉限定() {
-  g.__限定 = undefined;
-  g.__限定刷新 = undefined;
-}
-
-function 在团队(): boolean {
-  const dir = process.env.CRM_DATA_DIR;
-  return !!dir && fs.existsSync(path.join(dir, ".team.json"));
-}
-
-/** .team.json 里记的互看开关（lib/sync/client.ts 记互看）。读不出 = 关 */
-function 团队开了互看(): boolean {
-  try {
-    return JSON.parse(fs.readFileSync(path.join(process.env.CRM_DATA_DIR ?? "", ".team.json"), "utf8")).互看 === true;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * 现在要不要限定、限定成谁：业务员返回本机我的 id，其余（老板、没进团队、网页版、托管版）返回 null。
  * 缓存 3 秒：每条查询都会问一次，不能每次都读库。
@@ -517,64 +493,8 @@ export async function 只读身份中(db: PrismaClient): Promise<boolean> {
 
 export async function 现在的限定(db: PrismaClient): Promise<限定> {
   if (不限.getStore()) return 不限定;
-  if (process.env.DESKTOP_LOCAL !== "1") {
-    if (!有规矩("权限")) return 不限定;
-    return (await (await import("./enterprise/visibility")).企业版范围(db)) ?? 不限定;
-  }
-  // 文件丢失不能等缓存到期，更不能把「认不出我」解释成老板。
-  if (在团队() && !读云端凭据()?.accountId) throw new Error("团队身份缺失，请重新登录");
-  const 现 = g.__限定;
-  if (现 && 现.到 > Date.now()) return 现;
-  if (现) {
-    void 认一次(db).catch(() => {});
-    return 现;
-  }
-  return 认一次(db);
-}
-
-function 认一次(db: PrismaClient): Promise<限定> {
-  if (g.__限定刷新) return g.__限定刷新;
-  const 票 = { p: undefined as Promise<限定> | undefined };
-  const 是这次 = () => g.__限定刷新 === 票.p;
-  票.p = (async () => {
-    await Promise.resolve(); // 让 票.p 先挂上，下面的「是这次」才认得出
-    let 我: string | null = null;
-    let 互看 = false;
-    let 别人的: ReadonlySet<string> = 不限定.别人的;
-    if (在团队()) {
-      const 账号 = 读云端凭据()?.accountId;
-      if (账号) {
-        const u = await 不限.run(true, () => db.user.findUnique({ where: { id: 团队身份id(账号) }, select: { id: true, role: true, active: true } }));
-        if (!u || !u.active) throw new Error("团队身份不存在或已停用，请重新登录");
-        if (u.role !== "ADMIN" && u.role !== "MANAGER") 我 = u.id;
-      }
-      // 只拿编号：钩子里不能现查（SQLite 只开一个连接，交互式事务里再查会等到事务超时），新建前按这份判
-      if (我 && 团队开了互看()) {
-        互看 = true;
-        const 我的 = 我;
-        // 不用 where NOT(可见客户)：channelOwnerId 是 NULL 时 SQL 里 NOT(… OR NULL …) 算不出真，同事的客户一个都捞不到
-        const 全部 = await 不限.run(true, () => db.customer.findMany({ select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } }));
-        别人的 = new Set(全部.filter((c) => !看得到(c, 我的)).map((c) => c.id));
-      }
-    }
-    const 新: 限定 = { 我, 互看, 别人的 };
-    // 认的过程中被忘掉过（刚进出团队 / 角色刚对过）：这次的结果可能是旧的，不写，下一句再认
-    if (是这次()) g.__限定 = { ...新, 到: Date.now() + 3000 };
-    return 新;
-  })()
-    .catch((e) => {
-      console.warn("[team-scope] 认不出我：", e?.message ?? e);
-      // 有旧的用旧的；一次都没认出来就让这句查询报错——不能悄悄当成「不限定」，业务员会看到全队
-      // 只有旧的业务员限定可继续使用；旧的「不限」不能作为身份失败时的退路。
-      if (g.__限定?.我 && !/身份不存在或已停用/.test(String(e?.message))) return g.__限定;
-      g.__限定 = undefined;
-      throw e;
-    })
-    .finally(() => {
-      if (是这次()) g.__限定刷新 = undefined;
-    });
-  g.__限定刷新 = 票.p;
-  return 票.p;
+  if (!有规矩("权限")) return 不限定;
+  return (await (await import("./enterprise/visibility")).企业版范围(db)) ?? 不限定;
 }
 
 /**
@@ -984,33 +904,6 @@ function 拦同事客户下新建(model: string, operation: string, args: 查询
     if (c && 拦?.has(c) && !(教练 && model === "Project" && 教练已入组客户?.has(c))) throw new 只读错误(话);
   }
 }
-const 推 = globalThis as unknown as { __推送计时?: ReturnType<typeof setTimeout> };
-
-/**
- * 「这是同步自己那一轮里的写」（回放别人的改动）。2026-10-04 多台实测脚本抓到：原来用一个全进程共用的 __同步中 标记，
- * 同步那一轮跑着的时候，**用户自己**写的也被当成回放、一条推送都不排——同事最长十几秒才看到。
- * 换成异步上下文：只有在 在同步里() 里面发生的写才不算（lib/sync/client.ts 同步一轮 用它包住 跑一轮）
- */
-const 同步这一轮 = 全进程上下文<true>("在同步里");
-export function 在同步里<T>(fn: () => Promise<T>): Promise<T> {
-  return 同步这一轮.run(true, async () => await fn());
-}
-
-/**
- * 一改完就推（2026-10-04 五人实测：写的那台要等自己的下一轮才推，看的那台再等它的下一轮才拉，平均十几秒）。
- * 本机在团队里、有人写了库：1.5 秒后（连着改只算一次）推一下，同事那边下一次拉就看得到。
- * 同步自己回放时写的不算（在同步里()），不然收一轮又推一轮。
- * 到点时上一轮还没跑完：推一下() 记「欠一轮」，那一轮结束马上补一轮——原来直接复用那一轮，而它早推完了，这次的改动就被吞了
- */
-function 改完推一下() {
-  if (process.env.DESKTOP_LOCAL !== "1" || 同步这一轮.getStore() || !在团队()) return;
-  clearTimeout(推.__推送计时);
-  推.__推送计时 = setTimeout(() => {
-    void import("./sync/client").then((m) => m.推一下()).catch(() => undefined);
-  }, 1500);
-  推.__推送计时.unref?.();
-}
-
 /** 给一个客户端套上业务员限定（lib/prisma.ts 用；测试拿拷出来的库套同一层） */
 export function 加上限定(db: PrismaClient): PrismaClient {
   const c = db.$extends({
@@ -1049,7 +942,6 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           const 财务段 = 写操作.has(operation) ? 财务段中() : undefined;
           if (财务段) 原参数 = 核财务板块写段(财务段, model, operation, 原参数, { 别的放行: 只读也能写.has(model) || (model === "EntReasonClass" && !!原因登记写这段.getStore()) || !!系统写这段.getStore() || 钱写放行(model) || (model === "EntProjectContract" && !!合同写这段.getStore()) || 核对账放行(model), 拒: () => { throw new 只读错误(段外话); }, 并限定 });
           if (写操作.has(operation)) { const 教练状态 = 教练建这笔.getStore(); if (教练状态) 核教练建事务的写(model, operation, 原参数, 教练状态); }
-          if (写操作.has(operation)) 改完推一下();
           // 写库版本前后各加一次（公海分组计数的短时缓存认它作废，enterprise/pool-count-cache.ts）：写着的时候开始读、读到旧数的那份也作废
           if (写操作.has(operation)) 记一次写库(model);
           // 企业版软删（P9）：回收站里的统一滤掉，比业务员范围先算（老板也看不到删了的，除非在 看已删() 里）

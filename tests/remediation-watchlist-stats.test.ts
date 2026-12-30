@@ -25,7 +25,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { TOOLS } from "@/lib/agent/tools";
 import { 认意图 } from "@/lib/agent/intents";
 import DashboardPage from "@/app/(app)/dashboard/page";
-import { 加载复盘 } from "@/app/(app)/overview/data";
+import { 加载复盘 } from "@/packs/board/ui/overview/data";
 let otherId: string; let customerId: string;
 beforeEach(async () => {
   vi.useFakeTimers({toFake:["Date"]}); vi.setSystemTime(new Date("2026-10-08T12:00:00+08:00")); await resetDb();

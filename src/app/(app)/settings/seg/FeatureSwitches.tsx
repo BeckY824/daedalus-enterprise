@@ -12,9 +12,9 @@ import { 设教练范围开关, 设教练范围名单 } from "../coach-scope-act
 import { 设粘贴开关 } from "../paste-switch-actions";
 import { 设置卡口 } from "@/packs/settings-cards";
 import { 设停表总开关 } from "../stop-clock-switch-actions";
-import { 角色名 } from "@/lib/sync/dept-policy";
+import { 角色名 } from "@/lib/role-policy";
 import { 能加进教练名单, 有销售角色们, 名单展开后人数 } from "@/lib/enterprise/coach-scope";
-import type { 业务角色 } from "@/lib/sync/dept-policy";
+import type { 业务角色 } from "@/lib/role-policy";
 import type { OrgCtx } from "./org-shared";
 import { LastLine } from "../SegExtras";
 import { DescLine, GoDetail } from "./SwitchDesc";

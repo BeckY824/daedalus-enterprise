@@ -45,7 +45,7 @@ import ContactsPage from "@/app/(app)/contacts/page";
 import { 背调标题前缀 } from "@/lib/research/report";
 import { 初始状态 } from "@/lib/research/state";
 import { parseFollowUpDraft, generateBrief } from "@/app/(app)/customers/[id]/ai";
-import { draftInvite } from "@/app/(app)/channels/ai";
+import { draftInvite } from "@/packs/channels/ui/ai";
 
 const 老板 = "p3_boss";
 const 内销 = "p3_in";

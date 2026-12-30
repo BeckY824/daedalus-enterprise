@@ -137,7 +137,6 @@ export function 记调用(res: object | undefined, usage: unknown, 输出字符:
   try {
     模型 = (res && 模型表.get(res)) || 模型;
     结束原因 = 结束原因 ?? (res ? 结束原因表.get(res) ?? 流状态表.get(res)?.finishReason : undefined);
-    if (process.env.MULTI_TENANT === "1") return; // 托管版的账在网关那边（tenant/ai-cost），这里不记
     const ctx = 存.getStore();
     const 输入字符 = 输入字符覆盖 ?? (res ? 输入字符表.get(res) ?? 0 : 0);
     const 数 = 算用量(usage, 输入字符, 输出字符);
@@ -155,7 +154,6 @@ export function 记调用(res: object | undefined, usage: unknown, 输出字符:
 /** 一次模型调用没拿到回包（超时、连不上、上游 4xx / 5xx / 429）：记一行，token 记 0。人点停不记。原因只认 name 和 status，不读 message */
 export function 记调用失败(原因: unknown, 模型: string, 功能兜底?: string, 起ms?: number): void {
   try {
-    if (process.env.MULTI_TENANT === "1") return;
     const e = (原因 && typeof 原因 === "object" ? 原因 : {}) as { name?: unknown; status?: unknown };
     if (e.name === "AbortError") return;
     const 码 = typeof e.status === "number" ? e.status : undefined;
@@ -187,7 +185,7 @@ export function 整轮失败也记<F extends (input: any, ...rest: any[]) => Pro
       try {
         const 已记 = e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError" || (e as { 超时?: unknown }).超时 === true || 已记表.has(e) || typeof (e as { status?: unknown }).status === "number");
         const 停了 = (rest[0] as { signal?: AbortSignal } | undefined)?.signal?.aborted === true;
-        if (!已记 && !停了 && process.env.MULTI_TENANT !== "1") {
+        if (!已记 && !停了) {
           const ctx = 存.getStore();
           入账({ 功能: ctx?.功能 ?? 功能兜底, 模型: "", 输入: 0, 输出: 0, 估: false, 结果: "本地出错", 错误类型: 错误类型名(e), 耗时ms: Date.now() - 起, 整轮: true }, ctx?.谁 ?? input?.user);
         }
@@ -235,5 +233,13 @@ async function 写(r: 调用记录, 谁: 谁 | undefined): Promise<void> {
       ...(r.结果 ? { 结果: r.结果 } : {}), ...(r.finish_reason ? { finish_reason: r.finish_reason } : {}), ...(r.耗时ms !== undefined ? { 耗时ms: r.耗时ms } : {}),
       ...(r.状态 !== undefined ? { 状态: r.状态 } : {}), ...(r.错误类型 ? { 错误类型: r.错误类型 } : {}), ...(r.整轮 ? { 整轮: true } : {}),
     },
+  });
+}
+
+/** 读非流式回包的正文。超时、人点了停原样抛（调用方按 name 认）；其余是收到一半断了，不把英文原话给人看 */
+export async function 读正文(res: Response): Promise<string> {
+  return res.text().catch((e) => {
+    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e;
+    throw new Error("AI 服务回到一半断了（网络不稳），再试一次");
   });
 }

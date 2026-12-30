@@ -9,7 +9,7 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("@/lib/agent/run", async (原) => ({
   ...(await 原<object>()),
   // 默认出卡 走到模型这一步：回一张年份写错的计划卡，过一遍真的 去过期日子（今天固定）
@@ -28,14 +28,14 @@ vi.mock("@/lib/auth", async (原) => ({
   requireUser: async () => ({ id: 我, name: "becky", email: "me", role: "SALES", title: "" }),
 }));
 
-import { 处理卡片回调, type 回调依赖 } from "@/lib/enterprise/feishu-card-action";
-import { 存态, 读卡片态, 初始态, 画卡, AI总限毫秒 } from "@/lib/enterprise/feishu-card-flow";
-import { 约了时间, 没拟出话 } from "@/lib/enterprise/feishu-late-plan-state";
-import { 处理入站消息, 默认出卡 } from "@/lib/enterprise/feishu-direct";
-import { 按回复认客户 } from "@/lib/enterprise/feishu-reply-name";
-import { 页上挑客户写入 } from "@/lib/enterprise/feishu-page-flow";
+import { 处理卡片回调, type 回调依赖 } from "@/packs/feishu/lib/feishu-card-action";
+import { 存态, 读卡片态, 初始态, 画卡, AI总限毫秒 } from "@/packs/feishu/lib/feishu-card-flow";
+import { 约了时间, 没拟出话 } from "@/packs/feishu/lib/feishu-late-plan-state";
+import { 处理入站消息, 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
+import { 按回复认客户 } from "@/packs/feishu/lib/feishu-reply-name";
+import { 页上挑客户写入 } from "@/packs/feishu/lib/feishu-page-flow";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 入站串行队列 } from "@/lib/enterprise/feishu-events";
+import { 入站串行队列 } from "@/packs/feishu/lib/feishu-events";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";

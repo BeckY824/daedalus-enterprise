@@ -1,5 +1,5 @@
 import { 取原声 } from "@/lib/enterprise/recording/rec-read";
-import { 先过, 发文件 } from "../../common";
+import { 先过, 发文件 } from "@/packs/coach/ui/api/coach-rec/common";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

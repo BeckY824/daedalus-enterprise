@@ -10,7 +10,7 @@
  *               名下联系人、沟通记录、项目、没做完的活照转让客户的老规矩一起走（带走并记下）
  * 确认之前数据还归原负责人，接手人的列表里自然没有；接手人只在「等你确认的交接」里看到个数和客户名。
  * 状态：待确认 → 已确认（接手人）/ 已撤回（发起人、管理员；成员重新启用也会撤）/ 已拒收（接手人）/
- *       已作废（系统：负责人本人的申请移交挂满 7 天没人处理，handover-expire.ts，11-10）。
+ *       已驳回（审核人，只在待审核时，T-1752）/ 已作废（系统：负责人本人的申请移交挂满 7 天没人处理，handover-expire.ts，11-10）。
  * 离职交接撤回或拒收后成员仍是停用的，数据留在他名下：要换接手人就再办一次离职，或先恢复成员
  */
 import type { Prisma } from "@/generated/prisma";
@@ -26,9 +26,14 @@ export async function 能撤回别人的交接(我: { id: string; role: string }
 }
 
 export type 交接种类 = "离职" | "转让";
-export type 交接状态 = "待确认" | "已确认" | "已撤回" | "已拒收" | "已作废";
+export type 交接状态 = "待审核" | "待确认" | "已确认" | "已撤回" | "已拒收" | "已作废" | "已驳回";
 export const 待确认: 交接状态 = "待确认";
+export const 待审核: 交接状态 = "待审核";
 export const 已作废: 交接状态 = "已作废";
+/** 还没了结的两种：待审核（等直属上级）、待确认（等接手人）。这期间客户不能再动 */
+export const 在路上: 交接状态[] = [待审核, 待确认];
+/** 查「在路上」的条件，固定两个值 */
+export const 在路上条件 = { in: [待审核, 待确认] };
 
 export function 读ids(s: string): string[] {
   try {
@@ -49,7 +54,7 @@ type 库 = Pick<Prisma.TransactionClient, "entHandover">;
 export async function 交接中的客户(ids: string[], db: Pick<Prisma.TransactionClient, "entHandover" | "customer"> = prisma): Promise<Set<string>> {
   if (!ids.length) return new Set();
   const 要 = new Set(ids);
-  const 行 = await 看全部(() => db.entHandover.findMany({ where: { kind: "转让", status: 待确认 }, select: { customerIds: true } }));
+  const 行 = await 看全部(() => db.entHandover.findMany({ where: { kind: "转让", status: 在路上条件 }, select: { customerIds: true } }));
   const 中 = [...new Set(行.flatMap((r) => 读ids(r.customerIds)).filter((id) => 要.has(id)))];
   if (!中.length) return new Set();
   return new Set((await 分段查(中, (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true } }))).map((c) => c.id));
@@ -138,11 +143,11 @@ export async function 离职交接中的客户(cs: { id: string; salesOwnerId: s
  * 不是这几位的一律改不成、返回 false（和「已经被别人了结」同一个说法）。
  * 撤回才读组织表；撤回不在事务里调（SQLite 只有一个连接，事务里再读会卡住）
  */
-export async function 了结(db: 库, id: string, 状态: Exclude<交接状态, "待确认" | "已作废">, 我: { id: string; role: string }, 线撤放行 = false): Promise<boolean> {
+export async function 了结(db: 库, id: string, 状态: Exclude<交接状态, "待审核" | "待确认" | "已作废">, 我: { id: string; role: string }, 线撤放行 = false): Promise<boolean> {
   // 线撤放行：条线总管理撤回本线同事发起的待生效转让交接（P-转-59），资格已由调用方核过
   const 谁能 = 状态 === "已撤回" ? ((线撤放行 || (await 能撤回别人的交接(我))) ? {} : { byUserId: 我.id }) : { toUserId: 我.id };
   const r = await db.entHandover.updateMany({
-    where: { id, status: 待确认, ...谁能 },
+    where: { id, status: 状态 === "已撤回" ? 在路上条件 : 待确认, ...谁能 },
     data: { status: 状态, doneAt: new Date(), doneById: 我.id },
   });
   return r.count === 1;

@@ -8,11 +8,11 @@ import { prisma } from "@/lib/prisma";
 import { encryptSecret, invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 连接键 } from "@/lib/enterprise-import/adapter";
 import { POST } from "../src/app/api/feishu/events/route";
-import { 加密飞书事件, 算飞书事件签名 } from "@/lib/enterprise/feishu-events";
-import { 读机器人配置 } from "@/lib/enterprise/feishu-bot";
+import { 加密飞书事件, 算飞书事件签名 } from "@/packs/feishu/lib/feishu-events";
+import { 读机器人配置 } from "@/packs/feishu/lib/feishu-bot";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
-import { 入站凭据, 推送凭据, 发飞书卡, 清飞书推送令牌 } from "@/lib/enterprise/feishu-push";
-import { 真查, 清认人缓存 } from "@/lib/enterprise/feishu-identity";
+import { 入站凭据, 推送凭据, 发飞书卡, 清飞书推送令牌 } from "@/packs/feishu/lib/feishu-push";
+import { 真查, 清认人缓存 } from "@/packs/feishu/lib/feishu-identity";
 import { resetDb } from "./reset";
 
 const 乙钥 = "bot-fake-encrypt-key-0123456789ab";
@@ -191,7 +191,7 @@ describe("令牌与发卡：乙 / 甲各用各的", () => {
     const 假 = 假飞书();
     await 发飞书卡("ou_x", { a: 1 }, "u1");
     await 发飞书卡("ou_x", { a: 1 }, "u2");
-    const { 飞书租户令牌 } = await import("@/lib/enterprise/feishu-push");
+    const { 飞书租户令牌 } = await import("@/packs/feishu/lib/feishu-push");
     await 飞书租户令牌((await 推送凭据())!); // 甲（通知 / 登录 / jsapi 用的）
     await 发飞书卡("ou_x", { a: 1 }, "u3");
     await 飞书租户令牌((await 推送凭据())!);

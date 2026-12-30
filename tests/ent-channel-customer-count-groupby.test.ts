@@ -6,13 +6,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读客户数们 } from "@/lib/enterprise/channel-stats-db";
+import { 读客户数们 } from "@/packs/channels/lib/channel-stats-db";
 import { 看全部 } from "@/lib/team-scope";
 
 /** 改前的写法（原样保留当对照）：把来源 / 归属不为空的客户逐行读出来，在内存里数 */

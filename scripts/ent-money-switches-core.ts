@@ -18,8 +18,8 @@ import type { FxDeps } from "@/lib/fx";
 import { 系统操作人 } from "@/lib/project/contract-seed";
 import { 多合同开着 } from "@/lib/project/contracts-switch";
 import { 开票按金额开着 } from "@/lib/project/invoice-by-amount-switch";
-import { 汇率待补 } from "@/lib/project/payment-fx";
-import { 取回款汇率 } from "@/lib/project/payment-fx-db";
+import { 汇率待补 } from "@/packs/finance/lib/payment-fx";
+import { 取回款汇率 } from "@/packs/finance/lib/payment-fx-db";
 import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 import { 结算开着 } from "@/lib/project/settle-switch";
@@ -66,7 +66,7 @@ export async function 探汇率(币种: string, 日: string, deps: Partial<FxDep
 
 export type T0573结果 = "有" | "没有" | "查不了";
 /**
- * T-0573（推进必填加财务项）在不在这份构建里：找它独有的通知键前缀 fin-req:（src/lib/project/finance-required-db.ts；字符串压缩后原样留着）。
+ * T-0573（推进必填加财务项）在不在这份构建里：找它独有的通知键前缀 fin-req:（src/packs/finance/lib/finance-required-db.ts；字符串压缩后原样留着）。
  * 看的是磁盘上 目录/.next/server 的 js，不是进程内存；换过构建要确认进程都重启过。没有目录、一个 js 都没有、读出错 = 查不了
  */
 export function 查T0573(目录: string): T0573结果 {

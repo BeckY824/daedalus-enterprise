@@ -6,7 +6,6 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "../prisma";
 import { recordAudit, type Actor } from "../audit";
 import { getBusiness } from "../business";
-import { 有规矩 } from "@/lib/house-rules";
 import { 客户项目按必填推进, 按必填推进详, 带推进, 能改节点 } from "./db";
 import { 查完再写 } from "../check-then-write";
 import { 权限组织 } from "../enterprise/org";
@@ -66,7 +65,7 @@ export async function 填底价后推进(me: Actor & { role: string }, projectId
  * 不是企业版、项目模式没开：直接回，不查库。出错不影响客户那边已经存好的
  */
 export async function 客户存了推项目(me: Actor, customerId: string | null | undefined, opt: { 新建的?: string; 沟通?: string } = {}): Promise<自动推进了[]> {
-  if (!customerId || !有规矩("项目")) return [];
+  if (!customerId) return [];
   try {
     if ((await getBusiness()).projectMode !== true) return [];
     const 推了 = await 客户项目按必填推进(me, customerId, opt);

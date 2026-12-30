@@ -20,7 +20,6 @@ const 临时 = vi.hoisted(() => {
   return { dir, 视图中: false };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
   const { 加上限定 } = await import("@/lib/team-scope");
@@ -37,7 +36,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 到期提醒扫一遍, 忘掉到期提醒节流, 只有下属的计划页 } from "@/lib/enterprise/due-notice";
 import { 等通知推完, 我的通知, 未读通知数, 标通知已读, 全部通知已读, 铃铛最新时间 } from "@/lib/enterprise/notify";
-import { 清飞书推送令牌 } from "@/lib/enterprise/feishu-push";
+import { 清飞书推送令牌 } from "@/packs/feishu/lib/feishu-push";
 import { 停夜扫 } from "@/lib/project/nightly";
 import { 北京日 } from "./helpers/beijing-date";
 import { 撤培育计划们, 培育计划来源 } from "@/lib/project/nurture-plan";

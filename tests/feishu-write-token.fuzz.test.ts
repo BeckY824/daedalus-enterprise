@@ -19,15 +19,15 @@ const 开关 = new Map<string, boolean>();
 const 身 = vi.hoisted(() => ({ 我: "", 偏: 0 }));
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => ({ id: 身.我, name: "测试销售", email: "me", role: "SALES", title: "" }) }));
 
 import * as 提醒模块 from "@/lib/project/db";
-import { 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
-import { 处理入站消息 } from "@/lib/enterprise/feishu-direct";
+import { 挑客户写入 } from "@/packs/feishu/lib/feishu-inbox";
+import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 直写功能键 } from "@/lib/agent/direct-write";

@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND
 for (const m of [
   "@/app/(app)/follow-ups/plans/PlansView",
   "@/app/(app)/contacts/ContactsView", "@/app/(app)/leads/LeadsView",
-  "@/app/(app)/channels/ChannelsView", "@/app/(app)/customers/CustomersView",
+  "@/packs/channels/ui/ChannelsView", "@/app/(app)/customers/CustomersView",
 ]) vi.doMock(m, () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
@@ -34,7 +34,7 @@ import {
   saveContact, detachContact, undoDetachContact, saveUnassignedContact, deleteContact, deleteUnassignedContact, restoreContact,
 } from "@/app/(app)/customers/[id]/actions";
 import { saveLead, convertLead, deleteLeads } from "@/app/(app)/leads/actions";
-import { saveChannel, deleteChannel } from "@/app/(app)/channels/actions";
+import { saveChannel, deleteChannel } from "@/packs/channels/ui/actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 执行导入, 撤销批次 } from "@/app/(app)/customers/import-actions";
 import { 解析CSV, 成表 } from "@/lib/import/parse";
@@ -43,7 +43,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 取提醒项 } from "@/lib/reminders-db";
 import { 算提醒 } from "@/lib/reminders";
 import { 数逾期跟进 } from "@/lib/overdue";
-import { 加载复盘 } from "@/app/(app)/overview/data";
+import { 加载复盘 } from "@/packs/board/ui/overview/data";
 import { dayjs } from "@/lib/utils";
 
 let 我: string;

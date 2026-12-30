@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { notify, 等通知推完, 我的通知, 未读通知数, 标通知已读, 全部通知已读 } from "@/lib/enterprise/notify";
-import { 飞书推送开关键, 清飞书推送令牌, 完整链接 } from "@/lib/enterprise/feishu-push";
+import { 飞书推送开关键, 清飞书推送令牌, 完整链接 } from "@/packs/feishu/lib/feishu-push";
 import { 设飞书推送, 读飞书推送 } from "@/app/(app)/notice-actions";
 import { 分配线索, 自动分配线索, 批量自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
@@ -208,7 +208,7 @@ describe("飞书推送", () => {
   });
 
   it("第一次飞书登录按邮箱绑上之后（11-03）：同一批里绑了的推到人，没绑的只站内、不报错", async () => {
-    const { 认飞书用户 } = await import("@/lib/enterprise/feishu-login");
+    const { 认飞书用户 } = await import("@/packs/feishu/lib/feishu-login");
     const 丙 = (await prisma.user.create({ data: { email: "c@corp.test", name: "丙", title: "", role: "SALES", password: "x" } })).id;
     await 认飞书用户({ openId: "ou_bing", name: "飞书名", 邮箱们: ["c@corp.test"] });
     await setSetting(飞书推送开关键, true);

@@ -14,7 +14,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 
 const mocks = vi.hoisted(() => ({ 开: true }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: mocks.开 }) };

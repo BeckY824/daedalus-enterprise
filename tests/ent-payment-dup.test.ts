@@ -7,13 +7,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 记回款 } from "@/lib/project/payment-db";
-import { 看不见的同款话 } from "@/lib/project/payment-dup";
-import { 记回款 as 记回款动作 } from "@/app/(app)/projects/payment-actions";
+import { 记回款 } from "@/packs/finance/lib/payment-db";
+import { 看不见的同款话 } from "@/packs/finance/lib/payment-dup";
+import { 记回款 as 记回款动作 } from "@/packs/finance/ui/projects/payment-actions";
 import { 做项目卡 } from "@/lib/agent/apply-project";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { getBusiness } from "@/lib/business";

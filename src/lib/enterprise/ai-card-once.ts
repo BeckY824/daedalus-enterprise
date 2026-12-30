@@ -7,9 +7,11 @@ import type { 分配方向 } from "./customer-region";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
+import { 新功能开着 } from "@/lib/capability";
 import { 全进程上下文 } from "@/lib/process-als";
+import { 出卡留底功能键, 记撤销, 记确认 } from "./ai-card-trace";
 
-type 卡记号 = { 用户id: string; key: string; 摘要: string; /** 原话段号（T-1431） */ 段号?: string };
+type 卡记号 = { 用户id: string; key: string; 摘要: string; /** 原话段号（T-1431） */ 段号?: string; /** 确认时交来的整张卡：出卡留底用（T-1672） */ 交?: object; /** 确认选项，出卡留底取其中几项 */ 附?: { 初稿?: unknown; 来源?: unknown } };
 export const 卡写记号 = 全进程上下文<卡记号>("AI卡记号");
 /** 带卡记号 写之前在同一事务里先跑的核对，抛错就不写（plan-same-time.ts 用） */
 export const 写前核 = 全进程上下文<(tx: Prisma.TransactionClient) => Promise<void>>("AI卡写前核");
@@ -32,6 +34,7 @@ export async function 记卡记号(tx: 记事务, 用户id: string, 到: 写到)
   const 记 = 卡写记号.getStore();
   if (!记 || 记.用户id !== 用户id) return;
   await tx.entAiCardOnce.create({ data: { userId: 用户id, key: 记.key, result: JSON.stringify({ ...到, 摘要: 记.摘要, ...(记.段号 ? { 段号: 记.段号 } : {}) } satisfies 记下的卡), at: new Date() } });
+  if (记.交) await 记确认(tx as unknown as Prisma.TransactionClient, 用户id, 记.key.replace(/:1$/, ""), 记.交, 记.附);
 }
 
 /** 原来不开事务的单笔写：带卡号时包一个事务、和记号一起成；没带卡号照原样写。计划卡另在事务里先核同一时刻排过没有（T-1578） */
@@ -75,14 +78,46 @@ export async function 补卡撤销(userId: string, key: string, 撤销: unknown)
   } catch { /* 不影响已经写成的 */ }
 }
 
+/**
+ * 删记号照原来一句删；开着留底才另查、删成后走单独连接标「撤销」，标不上不影响撤销（撤的东西这时已经提交了）。
+ * 改状态卡按「客户 + 哪一格」找，同一格可能有几张卡的记号：开着留底时只删撤的那一张、只标它，别张的记号留着，轮到它撤时还认得出。
+ * 撤的是哪张：凭据里的号 → 确认那条留痕 → 卡号；没有号（老凭据）认最近那条。
+ */
+async function 删记号们(where: Prisma.EntAiCardOnceWhereInput & { userId: string }, 号?: string): Promise<void> {
+  if (!新功能开着(出卡留底功能键)) {
+    await prisma.entAiCardOnce.deleteMany({ where });
+    return;
+  }
+  let 查错 = false; // 留痕没查出来：照旧删最近那条（能重新写），但不知道撤的是哪张，不标
+  const 痕卡 = 号 ? await 留痕卡号(where.userId, 号).catch(() => { 查错 = true; return undefined; }) : undefined;
+  // 找到了留痕但上面没卡号：撤的这次不是从带号的卡写的，别张的记号一条不动
+  if (痕卡 === null) return;
+  const key = 痕卡 ? `${痕卡}:1` : (await prisma.entAiCardOnce.findFirst({ where, select: { key: true }, orderBy: { at: "desc" } }).catch(() => null))?.key;
+  const 删 = await prisma.entAiCardOnce.deleteMany({ where: key ? { ...where, key } : where });
+  if (key && 删.count && !查错) await 记撤销(where.userId, [key.replace(/:1$/, "")]);
+}
+/** 确认那条留痕上记的卡号；没这条留痕返回 undefined，有留痕没卡号返回 null */
+async function 留痕卡号(userId: string, 号: string): Promise<string | null | undefined> {
+  const 痕 = await prisma.auditLog.findFirst({ where: { id: 号, userId, action: "ai_apply" }, select: { detail: true } });
+  return 痕 ? 认卡号((JSON.parse(痕.detail ?? "{}") as { 卡号?: unknown }).卡号) : undefined;
+}
+/** 补画像卡不记记号，撤完凭写入留痕里的卡号去标留底 */
+export async function 画像卡撤了(userId: string, u: object): Promise<void> {
+  if (!新功能开着(出卡留底功能键)) return;
+  try {
+    const 行 = await prisma.auditLog.findMany({ where: { userId, action: "ai_apply", detail: { contains: `"撤":${JSON.stringify(撤键(u))}` } }, select: { detail: true }, take: 5 });
+    await 记撤销(userId, 行.flatMap((x) => 认卡号((JSON.parse(x.detail ?? "{}") as { 卡号?: unknown }).卡号) ?? []));
+  } catch { /* 留底而已，不影响已经撤成的 */ }
+}
+
 /** 撤销成功：同一张卡能重新写 */
-export async function 删卡记号(userId: string, 记录id: string): Promise<void> {
-  await prisma.entAiCardOnce.deleteMany({ where: { userId, OR: ["记录", "跟进"].map((格) => ({ result: { contains: `"${格}":${JSON.stringify(记录id)}` } })) } });
+export async function 删卡记号(userId: string, 记录id: string, 号?: string): Promise<void> {
+  await 删记号们({ userId, OR: ["记录", "跟进"].map((格) => ({ result: { contains: `"${格}":${JSON.stringify(记录id)}` } })) }, 号);
 }
 
 /** 只删这一张卡的记号（T-1463：记号的记录是项目，按记录删会连同项目的别的卡一起删） */
 export async function 删本卡记号(userId: string, key: string): Promise<void> {
-  await prisma.entAiCardOnce.deleteMany({ where: { userId, key } });
+  await 删记号们({ userId, key });
 }
 
 /** 出卡时发一个随机编号，跟着这张卡走；重新出的卡是新号 */

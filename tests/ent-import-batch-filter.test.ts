@@ -17,8 +17,8 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
-import { 导入批次们, 数据页批次 } from "../src/app/(app)/overview/import-batches";
+import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
+import { 导入批次们, 数据页批次 } from "@/packs/board/ui/overview/import-batches";
 import { 看板的人 } from "@/lib/project/board-member";
 import { 读公海页筛, 按名单 } from "../src/app/(app)/pool/filters";
 import { 读批次, 批次参数, 批次条件, 批次名, 批次下拉项, 带批次 } from "@/lib/project/import-batch";

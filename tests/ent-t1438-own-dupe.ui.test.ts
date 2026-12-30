@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "ent-t1438-own-dupe", setup(b) { 时间线动作�
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/form-data-action$/, 补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取客户页表单料=async()=>({channels:[],建档:null});", "async()=>null"));
-  stub(/channels\/actions$/, `export const saveChannel=${空};`);
+  stub(/channels\/actions$|^@\/packs\/channels\/ui\/actions$/, `export const saveChannel=${空};`);
   // 向导（../actions = 建档向导）和客户页表单（./actions、../actions = 保存）共用一份
   stub(/^(\.\/|\.\.\/)actions$|customers\/actions$/, `const 记=(n,x)=>(window.__调||=[]).push([n,x]);
     export const 建档向导=async(x)=>{记('建档向导',x);return {ok:true,customerId:'c1',projectId:'p1'}};export const 建档只建客户=async()=>({ok:true});export const 补填项目底价=async()=>({ok:true});export const 项目沟通须知=async()=>({ok:false});

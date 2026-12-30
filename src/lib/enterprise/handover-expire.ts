@@ -20,7 +20,9 @@ import { 有规矩 } from "@/lib/house-rules";
 import { notify } from "./notify";
 import { 交接客户名 } from "./handover-names";
 import { 视图中跳过 } from "./view-as";
-import { 待确认, 已作废, 读ids } from "./handover-db";
+import { 读组织于 } from "./org";
+import { 审核人们 } from "./handover-review";
+import { 待审核, 已作废, 在路上条件, 读ids } from "./handover-db";
 
 import { 移交作废天数 } from "./handover-expire-days";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
@@ -65,23 +67,28 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
     const 行 = (
       await 看全部(() =>
         prisma.entHandover.findMany({
-          where: { kind: "转让", status: 待确认, createdAt: { lte: 预告线 } },
-          select: { id: true, fromUserId: true, toUserId: true, byUserId: true, customerIds: true, createdAt: true },
+          where: { kind: "转让", status: 在路上条件, createdAt: { lte: 预告线 } },
+          select: { id: true, fromUserId: true, toUserId: true, byUserId: true, customerIds: true, createdAt: true, status: true, reviewerId: true, reviewedAt: true },
           orderBy: { createdAt: "asc" },
           take: 200,
         }),
       )
-    ).filter((h) => h.byUserId === h.fromUserId);
+    ).filter((h) => h.byUserId === h.fromUserId && (h.reviewedAt ?? h.createdAt).getTime() <= 预告线.getTime());
     if (!行.length) return 0;
+    const 组 = 行.some((h) => h.status === 待审核) ? await 读组织于(prisma) : null;
+    const 审们 = new Map<string, string[]>();
+    for (const h of 行) if (组 && h.status === 待审核) 审们.set(h.id, await 审核人们(组, h));
+    // 待审核阶段的预告键单独加后缀：通过以后那一轮预告照样发得出去
+    const 键of = (h: { id: string; status: string }) => 移交预告键(h.id) + (h.status === 待审核 ? ":审核" : "");
     const 人 = new Map(
       (
-        await prisma.user.findMany({ where: { id: { in: [...new Set(行.flatMap((h) => [h.byUserId, h.toUserId]))] } }, select: { id: true, name: true, active: true } })
+        await prisma.user.findMany({ where: { id: { in: [...new Set([...行.flatMap((h) => [h.byUserId, h.toUserId]), ...[...审们.values()].flat()])] } }, select: { id: true, name: true, active: true } })
       ).map((u) => [u.id, u]),
     );
     // 已发的预告：谁收过、这一笔最早哪一刻发的
     const 收过 = new Set<string>();
     const 最早预告 = new Map<string, number>();
-    for (const n of await prisma.entNotice.findMany({ where: { dedupeKey: { in: 行.map((h) => 移交预告键(h.id)) } }, select: { userId: true, dedupeKey: true, createdAt: true } })) {
+    for (const n of await prisma.entNotice.findMany({ where: { dedupeKey: { in: 行.map(键of) } }, select: { userId: true, dedupeKey: true, createdAt: true } })) {
       收过.add(`${n.userId}\n${n.dedupeKey}`);
       最早预告.set(n.dedupeKey, Math.min(最早预告.get(n.dedupeKey) ?? Infinity, n.createdAt.getTime()));
     }
@@ -91,13 +98,27 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
       const 接手人 = 人.get(h.toUserId);
       const ids = 读ids(h.customerIds);
       const 几位 = ids.length ? ` ${ids.length} 位客户` : "客户";
-      const 预告键 = 移交预告键(h.id);
-      const 在职的 = [发起人, 接手人].filter((u): u is NonNullable<typeof u> => !!u?.active);
+      const 预告键 = 键of(h);
+      // 待审核：接手人还不知道这笔，只找审核人和发起人
+      const 待审 = h.status === 待审核;
+      const 起 = h.reviewedAt ?? h.createdAt;
+      const 在职的 = (待审 ? [发起人, ...(审们.get(h.id) ?? []).map((u) => 人.get(u))] : [发起人, 接手人]).filter((u): u is NonNullable<typeof u> => !!u?.active);
       const 要预告 = 在职的.filter((u) => !收过.has(`${u.id}\n${预告键}`));
       if (要预告.length) {
-        const 已超 = h.createdAt.getTime() <= 截止.getTime();
+        const 已超 = 起.getTime() <= 截止.getTime();
         const 何时 = 已超 ? `已超过 ${移交作废天数} 天没人处理，24 小时后自动作废` : `明天（满 ${移交作废天数} 天）自动作废`;
         for (const u of 要预告) {
+          if (待审) {
+            const 给发起人 = u.id === h.byUserId;
+            await 轮.记([u.id], 预告汇总种, 给发起人 ? `你移交给 ${接手人?.name ?? ""} 的${几位}` : `${发起人?.name ?? ""} 移交给 ${接手人?.name ?? ""} 的${几位}`, {
+              kind: "交接",
+              title: 给发起人 ? `你申请移交给 ${接手人?.name ?? ""} 的${几位}还没审核，${何时}` : `${发起人?.name ?? ""} 申请移交给 ${接手人?.name ?? ""} 的${几位}等你审核，${何时}`,
+              body: 给发起人 ? "到时还没审核，申请自动作废，客户仍在你名下；也可以现在撤回。" : "请审核通过或驳回；到时还没处理，申请自动作废，客户留在原负责人名下。",
+              link: "/customers",
+              key: 预告键,
+            }, 1, false);
+            continue;
+          }
           const 给接手人 = u.id === h.toUserId;
           await 轮.记([u.id], 预告汇总种, 给接手人 ? `${发起人?.name ?? ""} 移交给你的${几位}` : `你移交给 ${接手人?.name ?? ""} 的${几位}`, {
             kind: "交接",
@@ -111,11 +132,11 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
         await prisma.entNotice.updateMany({ where: { dedupeKey: 预告键, userId: { in: 要预告.map((u) => u.id) } }, data: { createdAt: 现在 } });
       }
       // 满 7 天、预告发出满 24 小时才作废；没人可预告（两位都停用）的不等预告
-      if (h.createdAt.getTime() > 截止.getTime()) continue;
+      if (起.getTime() > 截止.getTime()) continue;
       const 预告于 = 最早预告.get(预告键);
       if (预告于 === undefined ? 在职的.length > 0 : 预告于 > 预告满一天) continue;
       const r = await 看全部(() =>
-        prisma.entHandover.updateMany({ where: { id: h.id, status: 待确认 }, data: { status: 已作废, doneAt: 现在, doneById: 系统.id } }),
+        prisma.entHandover.updateMany({ where: { id: h.id, status: h.status }, data: { status: 已作废, doneAt: 现在, doneById: 系统.id } }),
       );
       // 刚被人确认 / 拒绝 / 撤回了：不动
       if (r.count !== 1) continue;
@@ -126,10 +147,10 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
         detail: { 交接: h.id, kind: "转让", 状态: 已作废, fromUserId: h.fromUserId, toUserId: h.toUserId, 客户: ids },
         targets: { ids },
       });
-      await prisma.entNotice.updateMany({ where: { userId: h.toUserId, dedupeKey: `handover:${h.id}:发起`, readAt: null }, data: { readAt: 现在 } });
+      await prisma.entNotice.updateMany({ where: { dedupeKey: { in: [`handover:${h.id}:发起`, `handover:${h.id}:审核`] }, readAt: null }, data: { readAt: 现在 } });
       // F-077：超时作废也告诉接手人（原来只通知申请人）：等确认的那条已标已读，再给一条「已作废、不用确认」站内（飞书照开关）。
       // 键同上级直转作废（handover-void.ts）的接手人那条，同一笔只记一次；只在作废发生的这一遍发，不补历史
-      if (接手人?.active && h.toUserId !== h.byUserId) {
+      if (!待审 && 接手人?.active && h.toUserId !== h.byUserId) {
         await notify([h.toUserId], {
           kind: "交接",
           title: `${发起人?.name ?? ""} 申请移交给你的${几位}已因超过 ${移交作废天数} 天没处理自动作废${await 交接客户名(ids)}`,

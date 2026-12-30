@@ -8,7 +8,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/lib/enterprise/field-perm", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/field-perm")>();
@@ -34,7 +33,7 @@ import { 发起交一个项目 } from "@/lib/enterprise/offboard-handover";
 import { 项目换客户 } from "@/lib/enterprise/project-move-customer";
 import { 执行项目合并 } from "@/lib/enterprise/project-merge";
 import { 项目挂件 } from "@/lib/enterprise-import/project-target";
-import { 传凭证附件 } from "@/lib/project/proof-db";
+import { 传凭证附件 } from "@/packs/finance/lib/proof-db";
 import { 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
 
 const { 读项目详情 } = await import("@/app/(app)/projects/[id]/load");

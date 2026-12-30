@@ -9,7 +9,7 @@
  *   - 操作人一律是「系统」（timeout.ts 系统，QA #16）：夜扫不靠哪个账号，权限只认业务角色后找账号老板找不到人也照样扫（11-02）
  *   - 同一个钟顺带清回收站（P9）：删了满 30 天的真删掉，每天一遍，不看项目模式（lib/enterprise/soft-delete.ts 每天清一次）
  *   - 同一个钟顺带发到期提醒（lib/enterprise/due-notice.ts）：北京 09:00 起，跟进计划、项目下一步今天到期的和昨天逾期的
- *   - 同一个钟顺带发财务板块提醒（lib/project/finance-board/due-remind.ts，T-1056）：北京 09:00 起
+ *   - 同一个钟顺带发财务板块提醒（packs/finance/lib/board/due-remind.ts，T-1056）：北京 09:00 起
  *   - 同一个钟顺带作废挂满 7 天没人处理的申请移交（lib/enterprise/handover-expire.ts，11-10 新口径）：作废、通知申请人一次，归属不变
  *   - 客户三态（M-公海-16 起，lib/enterprise/tri-state-db.ts）：00:05 那一遍按客户算状态、写钟和留痕，待回收期满的自动进客户公海；
  *     组织规则里三态关着这一段完全不跑。三态开着时项目超时回收不再跑（db.ts 按规则收回 直接返回）
@@ -34,7 +34,6 @@
  */
 import { 公海评级钟一遍 } from "@/lib/enterprise/pool-rating-db";
 import { getBusiness } from "../business";
-import { 有规矩 } from "@/lib/house-rules";
 import { 公海超时收回明细, type 超时收回明细 } from "./db";
 import { 系统 } from "./timeout";
 import { 每天清一次 } from "@/lib/enterprise/soft-delete";
@@ -86,7 +85,7 @@ export async function 夜里扫超时(现在: Date = new Date()): Promise<number
 
 /** 同上，带明细；没到点 / 没开 = null */
 async function 夜里扫超时明细(现在: Date): Promise<超时收回明细 | null> {
-  if (!有规矩("通知") || !过了夜扫时刻(现在)) { 记夜扫没跑("超时回收"); return null; }
+  if (!过了夜扫时刻(现在)) { 记夜扫没跑("超时回收"); return null; }
   if ((await getBusiness()).projectMode !== true) { 记夜扫没跑("超时回收"); return null; }
   return 公海超时收回明细(系统, 现在);
 }
@@ -96,7 +95,7 @@ export type 一遍明细 = { 超时: 超时收回明细 | null; 回收站: numbe
 
 /** 三态那一段：到了 00:05 才跑；三态没开 / 不是企业版 = null */
 export async function 夜里扫三态(现在: Date): Promise<三态夜扫明细 | null> {
-  if (!有规矩("通知") || !过了夜扫时刻(现在)) { 记夜扫没跑("客户三态"); return null; }
+  if (!过了夜扫时刻(现在)) { 记夜扫没跑("客户三态"); return null; }
   return 三态夜扫(现在);
 }
 
@@ -136,7 +135,7 @@ export function 夜扫在跑(): Promise<void> | undefined {
  * 先等 = 启动时那几件只做一次的老数据活：SQLite 只有一个写锁，起钟那遍等它们做完再跑，别抢锁；最多等一个间隔（原来第一遍也是这时候来）
  */
 export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>, 装: (包: 包名) => boolean = 装着): void {
-  if (!有规矩("通知") || g.__entNightlyTimer) return;
+  if (g.__entNightlyTimer) return;
   /** 一遍：几样活各管各的，一样出错不拦别的。启动 = 起钟那一遍（一定写日志） */
   const 跑一遍 = (启动: boolean) => {
     const 现在 = new Date();

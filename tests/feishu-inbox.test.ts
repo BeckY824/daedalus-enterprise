@@ -22,8 +22,8 @@ const 临时 = vi.hoisted(() => {
 });
 const 登录 = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null } }));
 const 占前 = vi.hoisted(() => ({ 钩: null as null | (() => Promise<void>) }));
-vi.mock("@/lib/enterprise/feishu-write-mark", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/feishu-write-mark")>();
+vi.mock("@/packs/feishu/lib/feishu-write-mark", async (原) => {
+  const m = await 原<typeof import("@/packs/feishu/lib/feishu-write-mark")>();
   return { ...m, 占位: async (id: string) => { await 占前.钩?.(); return m.占位(id); } };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -39,11 +39,11 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 注入授权读取, 注入开关读取, type 授权 } from "@/lib/capability";
-import { 待确认列表, 处理入站, 入站摘要, 列表上限, 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
-import { 处理飞书入站 } from "@/app/(app)/feishu-inbox/actions";
-import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
-import { 初始态 } from "@/lib/enterprise/feishu-card-flow";
-import { 原因查不到 } from "@/lib/enterprise/feishu-receipt-text";
+import { 待确认列表, 处理入站, 入站摘要, 列表上限, 挑客户写入 } from "@/packs/feishu/lib/feishu-inbox";
+import { 处理飞书入站 } from "@/packs/feishu/ui/feishu-inbox/actions";
+import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
+import { 初始态 } from "@/packs/feishu/lib/feishu-card-flow";
+import { 原因查不到 } from "@/packs/feishu/lib/feishu-receipt-text";
 import FeishuInboxPage from "@/app/(app)/feishu-inbox/page";
 
 const 销售A = "fi_a";
@@ -358,14 +358,14 @@ describe("摘要", () => {
 describe("源码守卫", () => {
   const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "..", p), "utf8");
   it("回调落表保持 main 条件；直写 / 页面 / 列表 / 动作走 飞书直写开着（feishu-inbound 开关）", () => {
-    const 事件码 = 读("src/lib/enterprise/feishu-events.ts");
+    const 事件码 = 读("src/packs/feishu/lib/feishu-events.ts");
     expect(事件码).toMatch(/新功能开着\(能力表\.飞书入站\)/);
     expect(事件码).toMatch(/有规矩\("[^"]+"\)\s*&&\s*!multiTenant\(\)/);
     expect(读("src/app/(app)/feishu-inbox/page.tsx")).toMatch(/飞书直写开着\(\)/);
-    expect(读("src/lib/enterprise/feishu-inbox.ts")).toMatch(/飞书直写开着\(\)/);
+    expect(读("src/packs/feishu/lib/feishu-inbox.ts")).toMatch(/飞书直写开着\(\)/);
   });
   it("动作与列表代码不碰跟进表", () => {
-    for (const f of ["src/lib/enterprise/feishu-inbox.ts", "src/app/(app)/feishu-inbox/actions.ts"]) {
+    for (const f of ["src/packs/feishu/lib/feishu-inbox.ts", "src/packs/feishu/ui/feishu-inbox/actions.ts"]) {
       const 码 = 读(f).split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
       // 只读 / 记 followUpId 这一列可以；不碰跟进表本身（写跟进走 applyProposal）
       expect(码).not.toMatch(/prisma\.followUp|跟进表/);

@@ -19,7 +19,6 @@ vi.mock("next/headers", 假头);
 vi.mock("next/headers.js", 假头);
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ COOKIE: "crm_session", COOKIE_SECURE: false, requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user, getSessionUser: async () => { if (!罐.开) throw new Error("不在请求里"); return mocks.user; } }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 // 短句送 AI 那几条要「AI 配好了」；其余用例照原样读设置
 const 假AI = vi.hoisted(() => ({ 开: false }));
 vi.mock("@/lib/llm", async (原) => { const m = await 原<typeof import("@/lib/llm")>(); return { ...m, getLlmConfig: async () => (假AI.开 ? ({ model: "假" } as never) : m.getLlmConfig()) }; });

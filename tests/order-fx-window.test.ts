@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/fx/rate", () => ({ 最多往前天数: 7 }));
-import { 取不到话 } from "@/lib/project/order-fx";
+import { 取不到话 } from "@/packs/finance/lib/order-fx";
 
 describe("取不到话：no_quote_in_window", () => {
   it("天数取自常量", () => {

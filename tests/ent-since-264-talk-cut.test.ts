@@ -13,9 +13,9 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 清首页缓存 } from "@/lib/home-cache";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 最近几周 } from "@/lib/project/eff-talk";
-import { 有效沟通of } from "@/lib/project/eff-talk-db";
-import { 复盘沟通of } from "@/lib/project/review-tabs-db";
+import { 最近几周 } from "@/packs/board/lib/eff-talk";
+import { 有效沟通of } from "@/packs/board/lib/eff-talk-db";
+import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 统计起算key, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
 import { beijingDay } from "@/lib/business-clock";
 
@@ -67,10 +67,10 @@ describe("沟通一种截法（264-3）", () => {
 /** 264-4：钱的明细（提成、开票、结算）不按起算日截，和项目名单一样全列；守卫里登记理由，不能悄悄接上起算条件 */
 describe("钱的明细不截（264-4）", () => {
   const 钱的明细不截: Record<string, string> = {
-    "src/lib/project/commission-db.ts": "提成明细：钱的逐笔记录，和项目名单一样全列，不按起算日截",
-    "src/lib/project/invoice-list.ts": "开票明细：钱的逐笔记录，全列，不截",
+    "src/packs/finance/lib/commission-db.ts": "提成明细：钱的逐笔记录，和项目名单一样全列，不按起算日截",
+    "src/packs/finance/lib/invoice-list.ts": "开票明细：钱的逐笔记录，全列，不截",
     "src/app/(app)/invoicing/page.tsx": "开票页：钱的明细，全列，不截",
-    "src/app/(app)/projects/[id]/ProjectSettle.tsx": "结算页：钱的明细，全列，不截",
+    "src/packs/finance/ui/projects/id/ProjectSettle.tsx": "结算页：钱的明细，全列，不截",
   };
   for (const [p, 理由] of Object.entries(钱的明细不截)) {
     it(`${p}：${理由.slice(0, 4)}没接起算条件`, async () => {
@@ -84,7 +84,7 @@ describe("钱的明细不截（264-4）", () => {
 describe("文案（264-6）", () => {
   it("任务页签小字写「更早的到计划页看」，其他页签仍写项目页", async () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
-    const { default: 小字 } = await import("@/app/(app)/overview/SinceNote");
+    const { default: 小字 } = await import("@/packs/board/ui/overview/SinceNote");
     expect(renderToStaticMarkup(小字({ 日: "d", 去: "计划页" }) as never)).toContain("更早的到计划页看");
     expect(renderToStaticMarkup(小字({ 日: "d" }) as never)).toContain("更早的到项目页看");
     const { readFileSync } = await import("node:fs");

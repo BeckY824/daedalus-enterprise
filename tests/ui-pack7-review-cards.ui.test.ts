@@ -36,10 +36,10 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import DataShell from '@/app/(app)/overview/DataShell';
-    import BoardTodos from '@/app/(app)/overview/BoardTodos';
+    import DataShell from '@/packs/board/ui/overview/DataShell';
+    import BoardTodos from '@/packs/board/ui/overview/BoardTodos';
     import FilterSelect from '@/components/FilterSelect';
-    import {KPI排,复盘提醒排} from '@/app/(app)/overview/ReviewSummary';
+    import {KPI排,复盘提醒排} from '@/packs/board/ui/overview/ReviewSummary';
     const root=createRoot(document.getElementById('root'));
     const 包=(x)=><ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><div style={{padding:'0 16px'}}>{x}</div></BusinessProvider></App></ConfigProvider>;
     const 行=(n)=>Array.from({length:n},(_,i)=>({key:'task:'+i,kind:'task',id:String(i),时间:null,明确钟点:true,内容:'第'+i+'条跟进',customerId:'c'+i,customerName:'客户'+i,projectName:null,ownerId:'u1',ownerName:'负责人',组:'逾期',去:'/projects/p'+i}));
@@ -71,7 +71,7 @@ async function 开(width: number, 画: "__任务" | "__数据" | "__下拉", 暗
   if (暗) await page.evaluate(() => document.documentElement.setAttribute("data-mode", "dark"));
   await page.addStyleTag({ content: 读全局样式() });
   if (暗) await page.addStyleTag({ content: 读样式文件("dark.css") });
-  await page.addStyleTag({ path: path.resolve("src/app/(app)/overview/review-cards.css") });
+  await page.addStyleTag({ path: path.resolve("src/packs/board/ui/overview/review-cards.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((k) => (window as unknown as Record<string, () => void>)[k](), 画);
   return { page, errors };
@@ -187,7 +187,7 @@ it("渠道 6 格 KPI：一条公用数字条放在一张玻璃模块里，里面
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await page.setContent("<!doctype html><meta charset='utf-8'><div id='x'></div>");
   await page.addStyleTag({ content: 读全局样式() });
-  await page.addStyleTag({ path: path.resolve("src/app/(app)/channels/chan-kpi-cards.css") });
+  await page.addStyleTag({ path: path.resolve("src/packs/channels/ui/chan-kpi-cards.css") });
   await page.evaluate(() => { document.getElementById("x")!.innerHTML = `<section class="chan-dash"><div class="chan-dash-nums"><div class="kit-metrics"><ul class="kit-metrics-l">${"<li class='kit-metric'><span class='kit-metric-k'>标签</span><span class='kit-metric-v'><span class='chan-dash-kv'>1</span></span></li>".repeat(6)}</ul></div></div></section>`; });
   const 条 = await 样式(page, ".chan-dash-nums");
   expect([条.边, 条.圆角, 条.影]).toEqual([[1, 1, 1, 1], "16px", await 玻璃影(page)]);

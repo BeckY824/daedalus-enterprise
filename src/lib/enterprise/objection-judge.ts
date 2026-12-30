@@ -36,7 +36,7 @@ import { notify } from "./notify";
 import { 异议通知 } from "./objection-notify";
 import { 读组织, type 组织 } from "./org";
 import { 原负责人在市场手里 } from "./market-transfer";
-import { 重算裁定人们 } from "./objection";
+import { 重算裁定人们 } from "./objection"; import { 撤回时撤留组 } from "./keep-in-team";
 import { 客户显名, 显名列 } from "./customer-title";
 import { 公海名打码, 在公海的客户们 } from "./phone-mask";
 import { 引号里的号码型名 } from "@/lib/pool-phone-mask";
@@ -128,7 +128,8 @@ async function 执行退回(tx: Db, org: 组织, 行: EntTransferObjection, 评�
   for (const p of 评估.项目) {
     const 几条 = await 换负责人待办(tx, { id: p.id, customerId: p.customerId, name: p.name, pooledAt: null }, 行.toOwnerId, 评估.还给, 搬);
     const 动 = await 转项目(tx, { id: p.id, ownerId: 行.toOwnerId, pooledAt: null, result: null }, 评估.还给, 裁定人, true, 接上待办痕(待办痕(搬, 几条) ?? 手动转让痕, 话));
-    if (!动.length) throw new 裁定拦(`「${p.name}」刚被别人改过，这次没退，请刷新再裁定`);
+    // 转项目 回的是读到的编号，写没写进去再核一眼
+    if (!动.length || (await tx.project.count({ where: { id: p.id, ownerId: 评估.还给 } })) !== 1) throw new 裁定拦(`「${p.name}」刚被别人改过，这次没退，请刷新再裁定`);
   }
   if (行.kind !== "客户") return { 项目数: 评估.项目.length, 退了客户: false };
   const r = await tx.customer.updateMany({ where: { id: 行.customerId, salesOwnerId: 行.toOwnerId }, data: { salesOwnerId: 评估.还给 } });
@@ -138,6 +139,8 @@ async function 执行退回(tx: Db, org: 组织, 行: EntTransferObjection, 评�
   // 按条件找：这位客户 + 现在归接手人 + 没做完 + 转让时刻前就有（接手人转让后自己新建的不退）+ 转让那一刻被换过手（updatedAt ≥ 转让时刻前一点，
   // 接手人转让前就有、没被带动过的不算）；已完成的不动；转让时不跟着转的提醒待办也不动。同一事务里做
   const 日志 = await tx.customerOwnerLog.findUnique({ where: { id: 行.ownerLogId ?? "" }, select: { at: true } });
+  // 转让时勾了「原负责人留在项目组」加进去的，退回时一起去掉（T-1752）
+  if (日志) await 撤回时撤留组(tx, 评估.项目.map((p) => p.id), [行.customerId], 评估.还给, 行.operatorUserId, new Map([[行.customerId, 日志.at]]));
   if (!日志 || !搬) return { 项目数: 评估.项目.length, 退了客户: true, 计划数: 0, 待办数: 0 };
   const 起 = new Date(日志.at.getTime() - 当次窗口毫秒);
   const 带 = { customerId: 行.customerId, ownerId: 行.toOwnerId, done: false, createdAt: { lte: 日志.at }, updatedAt: { gte: 起 } };
@@ -412,7 +415,11 @@ export async function 裁定(me: { id: string; name: string; role?: string }, id
           if (e instanceof 拦下) throw new 裁定拦(e.message);
           throw e;
         }
-      } else if (评?.自动) 盒.退 = await 执行退回(tx, org, 行, 评, me.id, 话);
+      } else if (评?.自动) {
+        // 能不能裁上面判过了。条线总管理读得到整条线、只改得到自己下面的人：客户、项目、计划、待办整段包 看全部，不然有的退不回去（T-1775）
+        const 退回 = 评;
+        盒.退 = await 看全部(() => 执行退回(tx, org, 行, 退回, me.id, 话));
+      }
       else if (评) 手工原因 = 评.原因;
     }, { timeout: 30_000 });
   } catch (e) {

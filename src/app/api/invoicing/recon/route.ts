@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { 库忙错误 } from "@/lib/check-then-write";
-import { 导入拒 } from "@/lib/project/recon-import";
-import { 预览核对表, 确认核对表, 表大小上限, 表太大话 } from "@/lib/project/recon-page";
+import { 导入拒 } from "@/packs/finance/lib/recon-import";
+import { 预览核对表, 确认核对表, 表大小上限, 表太大话 } from "@/packs/finance/lib/recon-page";
 import { 包没装 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";

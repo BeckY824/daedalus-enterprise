@@ -81,7 +81,7 @@ export type 渠道统计 = {
 /** 能点开看名单的那几个数（落到哪个阶段见 channel-stats.ts 名单键们） */
 export type 名单键 = "关联线索" | "有效线索" | "关联商机" | "关联订单" | "关联项目";
 
-/* 渠道看板（口径见 enterprise/channel-dash.ts 文件头） */
+/* 渠道看板（口径见 packs/channels/lib/channel-dash.ts 文件头） */
 export type 周期 = "本月" | "本季" | "全部";
 /** 三个预设之外多一个「自定义」（channel-dash.ts 自定义） */
 export type 档 = 周期 | "自定义";

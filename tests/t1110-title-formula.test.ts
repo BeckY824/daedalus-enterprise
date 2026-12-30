@@ -10,12 +10,12 @@ vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/lib/license", () => ({ 读授权: () => (客户名 ? { 状态: "有效", 授权: { 客户: 客户名 } } : { 状态: "缺失", 原因: "无" }) }));
 vi.mock("@/app/(app)/projects/[id]/ProjectInlineField", () => ({ default: () => null }));
 vi.mock("@/app/(app)/projects/[id]/ProjectSignDateRow", () => ({ default: () => null }));
-vi.mock("@/app/(app)/projects/[id]/ProjectFeeRows", () => ({ FeeRows: () => null, 币种不同提示: () => null }));
+vi.mock("@/packs/finance/ui/projects/id/ProjectFeeRows", () => ({ FeeRows: () => null, 币种不同提示: () => null }));
 
 import { readFileSync } from "node:fs";
 import { generateMetadata } from "@/app/layout";
 import { generateMetadata as 找不到页标题 } from "@/app/not-found";
-import { 钱组行, type 金额格上下文 } from "@/app/(app)/projects/[id]/ProjectAmountCard";
+import { 钱组行, type 金额格上下文 } from "@/packs/finance/ui/projects/id/ProjectAmountCard";
 
 afterEach(() => { vi.unstubAllEnvs(); 客户名 = ""; });
 

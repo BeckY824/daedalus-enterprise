@@ -17,6 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { assignSalesOwner, patchCustomer, saveCustomer, 转走项目预览of } from "@/app/(app)/customers/actions";
+import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 历史负责人of } from "@/lib/owner-log-db";
 import { 转让留痕一句 } from "@/lib/owner-log";
 import { 补内贸线 } from "./helpers/seed-line";
@@ -38,6 +39,13 @@ const 项目 = (customerId: string, ownerId: string, extra: Record<string, unkno
 const 负责人of = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId;
 const 归谁 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).salesOwnerId;
 const 通知们 = (userId: string) => prisma.entNotice.findMany({ where: { userId } });
+/** T-1752：本人发起的先是待审核，由直属上级过审后才是待确认 */
+async function 过审(id: string) {
+  const h = await prisma.entHandover.findUniqueOrThrow({ where: { id } });
+  expect(h.status).toBe("待审核");
+  当(组长);
+  expect(await 审核通过交接(id, h.toUserId)).toMatchObject({ ok: true });
+}
 
 beforeEach(async () => {
   await resetDb();
@@ -152,6 +160,7 @@ describe("上级直接转时作废负责人本人等确认的申请（终审 5�
     const a = await 客户(销售.id);
     expect(await assignSalesOwner([a.id], 同事.id)).toMatchObject({ ok: true, 申请移交: true });
     const 申请 = await prisma.entHandover.findFirstOrThrow();
+    await 过审(申请.id);
     当(组长);
     expect(await 转走项目预览of([a.id], 接手.id, true)).toMatchObject({ 要说明: true });
     expect(await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "上级直接定" })).toMatchObject({ ok: true, updated: 1 });
@@ -203,6 +212,7 @@ describe("审查修复（12-22 阶段 1 复审）", () => {
     const b = await 客户(销售.id);
     expect(await assignSalesOwner([a.id, b.id], 同事.id)).toMatchObject({ ok: true, 申请移交: true });
     const 申请 = await prisma.entHandover.findFirstOrThrow();
+    await 过审(申请.id);
     当(组长);
     expect(await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "上级直接定" })).toMatchObject({ ok: true, updated: 1 });
     const 后 = await prisma.entHandover.findUniqueOrThrow({ where: { id: 申请.id } });
@@ -226,6 +236,7 @@ describe("审查修复（12-22 阶段 1 复审）", () => {
     const a = await 客户(销售.id);
     await assignSalesOwner([a.id], 同事.id);
     const 申请 = await prisma.entHandover.findFirstOrThrow();
+    await 过审(申请.id);
     当(组长);
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "上级直接定" });
     const 发起 = await prisma.entNotice.findFirstOrThrow({ where: { userId: 同事.id, dedupeKey: `handover:${申请.id}:发起` } });

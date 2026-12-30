@@ -1,6 +1,6 @@
 import { 收一片 } from "@/lib/enterprise/recording/rec-db";
 import { 读段片, 片上限字节 } from "@/lib/enterprise/recording/rec";
-import { 先过, 回, 占片位, 还片位 } from "../../../../common";
+import { 先过, 回, 占片位, 还片位 } from "@/packs/coach/ui/api/coach-rec/common";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

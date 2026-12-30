@@ -7,10 +7,10 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: () => true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: () => true }));
 const 桩 = vi.hoisted(() => ({ 我: "", 总结: "" }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => ({ id: 桩.我, name: `名${桩.我}`, email: `${桩.我}@t`, role: "SALES", title: "", avatar: null }) }));
-vi.mock("@/lib/enterprise/feishu-summary", async (原) => ({ ...(await 原<object>()), 出总结: async () => ({ 种: "有", 文: 桩.总结 }) }));
+vi.mock("@/packs/feishu/lib/feishu-summary", async (原) => ({ ...(await 原<object>()), 出总结: async () => ({ 种: "有", 文: 桩.总结 }) }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -18,11 +18,11 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { getBusiness } from "@/lib/business";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { TOOLS } from "@/lib/agent/tools";
-import { 待确认列表 } from "@/lib/enterprise/feishu-inbox";
-import { 没总结话 } from "@/lib/enterprise/feishu-summary";
-import { 再总结飞书入站 } from "@/app/(app)/feishu-inbox/actions";
-import { 有效沟通钻取of } from "@/lib/project/eff-talk-db";
-import { 最近几周 } from "@/lib/project/eff-talk";
+import { 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";
+import { 没总结话 } from "@/packs/feishu/lib/feishu-summary";
+import { 再总结飞书入站 } from "@/packs/feishu/ui/feishu-inbox/actions";
+import { 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
+import { 最近几周 } from "@/packs/board/lib/eff-talk";
 
 const 现在 = new Date("2001-01-31T04:00:00.000Z");
 const 刚才 = new Date(现在.getTime() - 3600_000);

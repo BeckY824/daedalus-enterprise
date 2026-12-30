@@ -11,15 +11,15 @@ const plugin: Plugin = { name: "price-hit-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>'/projects';export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^next\/dynamic$/, "import React from 'react';export default function d(f){const L=React.lazy(f);return p=><React.Suspense fallback={null}><L {...p}/></React.Suspense>}");
-  stub(/^\.\/price-actions$/, "export const 读请财务填Action=async()=>'可请',请财务填Action=async()=>'已提醒',存建议价Action=async()=>({ok:true}),存比价汇率Action=async()=>({ok:true});");
-  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `
+  stub(/^\.\/price-actions$|^@\/packs\/finance\/ui\/projects\/id\/finance\/price-actions$/, "export const 读请财务填Action=async()=>'可请',请财务填Action=async()=>'已提醒',存建议价Action=async()=>({ok:true}),存比价汇率Action=async()=>({ok:true});");
+  stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `
     export const 编辑项目=async()=>({ok:true}),改项目画像Action=async()=>({ok:true}),勾项目交付=async()=>({ok:true}),补填项目底价=async()=>({ok:false,error:window.__缺汇率话});`));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider,Modal} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import PriceCard from '@/app/(app)/projects/[id]/finance/PriceCard';
+    import PriceCard from '@/packs/finance/ui/projects/id/finance/PriceCard';
     import {ProjectFillRequired} from '@/app/(app)/projects/[id]/ProjectFillRequired';
     const p=值=>({id:'p1',name:'编造项目',amount:0,currency:'CNY',phase:'商机',customer:{id:'c1'},contact:null,渠道们:[],项目附件:{},回款们:[],线索验证:{},只能看字段:[],
       画像:{项们:[{键:'productNeeds',选项:['常规标品','硬件定制']}],值:{productNeeds:值}},成交钱:{},项目新字段:{},备货物流:{物流状态:{选项:[]}},财务板块:{卡:{建议成交价:{}}},必填:{配了:['建议成交价'],还差:['建议成交价']}});

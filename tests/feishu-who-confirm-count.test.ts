@@ -22,8 +22,8 @@ vi.mock("@/lib/prisma", async (原) => { const m = await 原<{ prisma: Record<st
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>()), 粘贴直写后续: async () => ({}) }));
 
-import { 处理入站消息, 读草稿, 飞书写前确认键 } from "@/lib/enterprise/feishu-direct";
-import { 读卡片态, 画卡 } from "@/lib/enterprise/feishu-card-flow";
+import { 处理入站消息, 读草稿, 飞书写前确认键 } from "@/packs/feishu/lib/feishu-direct";
+import { 读卡片态, 画卡 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import type { Proposal } from "@/lib/agent/proposals";
@@ -129,7 +129,7 @@ const 收文字 = async (text: string, 出给: string) => {
 
 
 
-import { 按昵称定客户 } from "@/lib/enterprise/feishu-who";
+import { 按昵称定客户 } from "@/packs/feishu/lib/feishu-who";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 
 type 看果 = { 模式: string; 候选: string[]; 钮: string[]; 写: Record<string, number>; 状态: string };

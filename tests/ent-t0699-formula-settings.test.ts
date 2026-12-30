@@ -7,7 +7,7 @@ import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 读公式设置, 读按人提成数据 } from "@/lib/project/commission-formula-settings";
+import { 读公式设置, 读按人提成数据 } from "@/packs/finance/lib/commission-formula-settings";
 
 const 原开票财务 = [...开票列表财务];
 beforeEach(async () => { await resetDb(); invalidateSettingsCache(); 清能力缓存(); vi.stubEnv("CRM_ENTERPRISE", "1"); });

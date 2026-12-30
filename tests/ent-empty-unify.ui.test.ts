@@ -33,10 +33,10 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {themeConfig} from '@/lib/theme';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import Dupes from '@/app/(app)/customers/dupes/DupesView';import Merge from '@/app/(app)/customers/merge-requests/MergeRequestsView';
-    import Lib from '@/app/(app)/script-library/ScriptLibraryView';import Star from '@/app/(app)/script-library/StarPending';
-    import Feishu from '@/app/(app)/feishu-inbox/FeishuInboxView';import Attach from '@/app/(app)/projects/attach/AttachView';
+    import Lib from '@/packs/coach/ui/script-library/ScriptLibraryView';import Star from '@/packs/coach/ui/script-library/StarPending';
+    import Feishu from '@/packs/feishu/ui/feishu-inbox/FeishuInboxView';import Attach from '@/app/(app)/projects/attach/AttachView';
     import Handover from '@/app/(app)/projects/handover/HandoverView';import Release from '@/app/(app)/pool/approvals/ReleaseApprovalView';
-    import Obj from '@/app/(app)/objections/ObjectionsView';import Invoicing from '@/app/(app)/invoicing/InvoicingView';import DataList from '@/components/DataList';
+    import Obj from '@/app/(app)/objections/ObjectionsView';import Invoicing from '@/packs/finance/ui/invoicing/InvoicingView';import DataList from '@/components/DataList';
     import {复核} from '@/app/(app)/customers/import-steps';import Restricted from '@/app/(app)/customers/[id]/RestrictedCustomerDetail';
     import EntImport from '@/app/(app)/settings/EnterpriseImportTab';import AttachUsage from '@/app/(app)/settings/AttachUsageTab';
     const 受限={客户:{id:'a',name:'客户A'},卡:{客户:{name:'客户A',shortName:'A',school:null,customerType:null,customerAttr:null,地区:'',addrDetail:null,website:null},联系人:[]},

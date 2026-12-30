@@ -17,7 +17,7 @@ import { 撤回一批 } from "@/lib/enterprise-import/revert";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 改项目节点 } from "@/lib/project/node-write";
 import { 改节点 } from "@/lib/project/db";
-import { 固定实际提成, 读底价提示, 读项目提成, 补底价键 } from "@/lib/project/commission-db";
+import { 固定实际提成, 读底价提示, 读项目提成, 补底价键 } from "@/packs/finance/lib/commission-db";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体 } from "@/lib/enterprise-import/types";
 

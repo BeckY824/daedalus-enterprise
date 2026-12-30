@@ -1,6 +1,6 @@
 /**
  * E-564 第 1 条（做法 A）存量打标：把名单里的项目标成「提成已线下结清」（Project.commissionOfflineSettledAt，迁移 196）或「提成待判定」，
- * 标了的项目 固定实际提成（src/lib/project/commission-db.ts）不再生成提成记录。一次性数据脚本，只依赖 node:sqlite（Node ≥ 22.13）。
+ * 标了的项目 固定实际提成（src/packs/finance/lib/commission-db.ts）不再生成提成记录。一次性数据脚本，只依赖 node:sqlite（Node ≥ 22.13）。
  *
  * 用法（先空跑，拿它打印的指纹再写）：
  *   npx tsx scripts/ent-commission-offline-mark.ts <crm.db> --ids <项目id名单> --dry-run [--mode offline|pending] [--allow-settled] [--exclude-ids <排除名单>] [--basis <依据>] [--log <文件>]

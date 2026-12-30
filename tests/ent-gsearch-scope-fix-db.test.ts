@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SA
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`REDIRECT:${u}`); }, notFound: () => { throw new Error("NOT_FOUND"); } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
@@ -26,8 +25,8 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
 import { 全局搜索 } from "@/app/(app)/global-search";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
-import { 加费用字段 } from "@/lib/project/fee-fields-admin";
-import { 读项目费用, 存项目费用值 } from "@/lib/project/fee-values";
+import { 加费用字段 } from "@/packs/finance/lib/fee-fields-admin";
+import { 读项目费用, 存项目费用值 } from "@/packs/finance/lib/fee-values";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, o: { managerId?: string; active?: boolean } = {}): Promise<人> => {

@@ -18,11 +18,13 @@ const 走 = (目录: string): string[] =>
 /** 统计入口所在的位置（正则，对相对仓库根的路径）：数据页 / 复盘 / 渠道 / 首页卡 / 问数 / 看板取数 */
 const 统计入口文件们: RegExp[] = [
   /^src\/app\/\(app\)\/overview\/[^/]+\.tsx?$/,
+  /^src\/packs\/(board|channels)\/ui\/(overview\/)?[^/]+\.tsx?$/,
+  /^src\/packs\/(board|channels)\/lib\/[^/]+-db\.ts$/,
   /^src\/lib\/project\/(review-[a-z-]+|eff-talk|home-cards)-db\.ts$/,
   /^src\/lib\/project\/(eff-talk-db|board-todos-db|blocker)\.ts$/,
   /^src\/lib\/enterprise\/channel-[a-z-]+-db\.ts$/,
   /^src\/lib\/report-run\.ts$/,
-  /^src\/lib\/enterprise\/coach-topic-db\.ts$/,
+  /^src\/packs\/coach\/lib\/coach-topic-db\.ts$/,
   /^src\/lib\/agent\/tools\.ts$/,
   /^src\/lib\/enterprise\/(coach-scope-stats|reply-overdue-stats|repeat-inquiry-v1-board)\.ts$/,
 ];
@@ -33,7 +35,7 @@ const 接了 = /统计起算条件\(|统计起算客户条件\(|统计起算沟�
 const 不截: Record<string, string> = {
   "src/lib/enterprise/reply-overdue-stats.ts": "超时未回复提醒的内部计数（提醒动作，数的是提醒表行数，不是业务统计）",
   "src/lib/enterprise/repeat-inquiry-v1-board.ts": "重复咨询待选 / 待审批：待办提醒，数 = 要办的件数，不截",
-  "src/app/(app)/overview/import-batches.ts": "只列库里有哪些导入批次给下拉用，不显示数",
+  "src/packs/board/ui/overview/import-batches.ts": "只列库里有哪些导入批次给下拉用，不显示数",
   "src/lib/enterprise/coach-scope-stats.ts": "只给统计包一层「按未收窄范围算」的权限壳，自己不数数",
 };
 
@@ -69,7 +71,7 @@ describe("起算日全站统计入口守卫", () => {
 
   /** 函数级不截：同一文件里别的函数接了起算日，所以不能写进文件级「不截」表（会被判过期），在这里按函数写理由 */
   const 函数不截: Record<string, { 文件: string; 理由: string }> = {
-    待回复主题of: { 文件: "src/lib/enterprise/coach-topic-db.ts", 理由: "首页「待回复主题」是待办提醒：数 = 要回复的件数、点开去最早那条，不是统计；截了会让起算前建档的待回复主题被藏起来、没人回" },
+    待回复主题of: { 文件: "src/packs/coach/lib/coach-topic-db.ts", 理由: "首页「待回复主题」是待办提醒：数 = 要回复的件数、点开去最早那条，不是统计；截了会让起算前建档的待回复主题被藏起来、没人回" },
   };
   it.each(Object.keys(函数不截))("函数级不截：%s 写了理由，且函数体确实没接起算日", (名) => {
     const { 文件, 理由 } = 函数不截[名];
@@ -87,8 +89,8 @@ describe("起算日全站统计入口守卫", () => {
    */
   const 单元切法: Record<string, RegExp> = {
     "src/lib/agent/tools.ts": /^ {4}name: "([^"]+)"/,
-    "src/lib/project/review-extras-db.ts": /^(?:export )?(?:async )?function (\S+?)\(|^(?:export )?const (\S+?) = (?:async )?\(/,
-    "src/lib/project/eff-talk-db.ts": /^(?:export )?(?:async )?function (\S+?)\(|^(?:export )?const (\S+?) = (?:async )?\(/,
+    "src/packs/board/lib/review-extras-db.ts": /^(?:export )?(?:async )?function (\S+?)\(|^(?:export )?const (\S+?) = (?:async )?\(/,
+    "src/packs/board/lib/eff-talk-db.ts": /^(?:export )?(?:async )?function (\S+?)\(|^(?:export )?const (\S+?) = (?:async )?\(/,
   };
   const 读库 = /\.(count|groupBy|aggregate|findMany)\(/;
   const 单元接了 = /统计起算条件\(|统计起算客户条件\(|统计起算沟通条件\(|投入起算条件读\(|读统计起算日\(/;
@@ -100,7 +102,7 @@ describe("起算日全站统计入口守卫", () => {
     "src/lib/agent/tools.ts#list_contracts": "签约列表：按签约日列出，签约金额统计走 query_metric（已接）；这里是明细",
     "src/lib/agent/tools.ts#list_users": "成员名单：人员目录，不是业务统计",
     "src/lib/agent/tools.ts#say_read_only": "切分尾部的辅助函数（不是工具），没有业务计数",
-    "src/lib/project/review-extras-db.ts#叫们": "按 id 查姓名的辅助取数，不数业务数字",
+    "src/packs/board/lib/review-extras-db.ts#叫们": "按 id 查姓名的辅助取数，不数业务数字",
   };
   const 单元们 = Object.entries(单元切法).flatMap(([文件, 正则]) => {
     const 组: Record<string, string[]> = {};

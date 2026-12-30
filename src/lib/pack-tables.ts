@@ -12,7 +12,7 @@ export const 包表 = {
     也写: [],
   },
   教练: {
-    自己的: ["entCoachTopic", "entCoachReply", "entSkillScore", "entRecordingStar", "entRecordingStarVote", "entScript", "entScriptScene", "entCoachRecording"],
+    自己的: ["entCoachTopic", "entCoachReply", "entCoachNod", "entCoachEdit", "entSkillScore", "entRecordingStar", "entRecordingStarVote", "entScript", "entScriptScene", "entCoachRecording", "entPlaybook", "entPlaybookVersion"],
     只看: ["attachment", "customer", "entBlocker", "followUp", "project", "projectNodeLog", "user"],
     也写: ["setting", "auditLog"],
   },
@@ -28,5 +28,14 @@ export const 包表 = {
     自己的: ["inboundCommunicationIngest"],
     只看: ["auditLog", "customer", "entFollowUpMeta", "entProjectNote", "followPlan", "followUpProject", "project"],
     也写: ["attachment", "entNotice", "followUp", "setting", "user"],
+  },
+  财务: {
+    自己的: [
+      "entCommission", "entCommissionSplit", "entContractChange", "entCustomFeeField", "entCustomerBilling", "entInvoiceRequest", "entPaymentAlloc",
+      "entPaymentStage", "entPlatformReceipt", "entPlatformSettle", "entPlatformSettleItem", "entPriceLog", "entProjectFeeValue",
+      "entProjectFinance", "entProjectFx", "entProjectInvoice", "entProjectPayment", "entRefund", "entShipment",
+    ],
+    只看: ["customer", "entDept", "entDictItem", "entLegacyTransfer", "entMember", "entRequiredBlock", "projectMember", "projectNodeLog", "user"],
+    也写: ["attachment", "auditLog", "entImportBatch", "entImportRow", "entNotice", "entProjectContract", "project", "setting"],
   },
 } as const satisfies Record<string, 声明>;

@@ -27,7 +27,7 @@ const plugin: Plugin = { name: "ent-board-morph", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import BoardTodos from '@/app/(app)/overview/BoardTodos';
+    import BoardTodos from '@/packs/board/ui/overview/BoardTodos';
     import {BusinessProvider} from '@/lib/business-client';
     import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const 组们=['逾期','今天','本周'];

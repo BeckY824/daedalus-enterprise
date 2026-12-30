@@ -27,9 +27,9 @@ const plugin: Plugin = { name: "ent-review-look-1227", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import DataShell from '@/app/(app)/overview/DataShell';
-    import BoardTodos from '@/app/(app)/overview/BoardTodos';
-    import BoardProjectNext from '@/app/(app)/overview/BoardProjectNext';
+    import DataShell from '@/packs/board/ui/overview/DataShell';
+    import BoardTodos from '@/packs/board/ui/overview/BoardTodos';
+    import BoardProjectNext from '@/packs/board/ui/overview/BoardProjectNext';
     import {BusinessProvider} from '@/lib/business-client';
     import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const 长=location.search.includes('short')?'样例客户':'某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域销售中心';
@@ -69,7 +69,7 @@ async function 打开(o: Record<string, unknown> = {}, width = 1280, 地址 = "/
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://ent.test${地址}`);
   await page.addStyleTag({ content: 读全局样式() });
-  await page.addStyleTag({ content: fs.readFileSync(path.resolve("src/app/(app)/overview/review-cards.css"), "utf8") });
+  await page.addStyleTag({ content: fs.readFileSync(path.resolve("src/packs/board/ui/overview/review-cards.css"), "utf8") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);
   await page.locator(".btodo-strip").waitFor();

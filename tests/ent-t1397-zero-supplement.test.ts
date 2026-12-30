@@ -4,12 +4,11 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { 合计合同, 规整合同 } from "@/lib/project/contracts";
 import { 改合同, 建合同 } from "@/lib/project/contracts-db";
-import { 应收of } from "@/lib/project/finance-board/money";
+import { 应收of } from "@/packs/finance/lib/board/money";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -17,21 +16,21 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 发起变更, 撤回变更, 审变更, 传签好件, 先撤结算话, 丢单话, 没开话, 已有在走话, 不能审自己话, 不能审话, 被抢话, 没签完话 } from "@/lib/project/finance-board/contract-change-db";
+import { 发起变更, 撤回变更, 审变更, 传签好件, 先撤结算话, 丢单话, 没开话, 已有在走话, 不能审自己话, 不能审话, 被抢话, 没签完话 } from "@/packs/finance/lib/board/contract-change-db";
 
 import { GET as 列 } from "@/app/api/attachments/route";
 import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 项目附件入口 } from "@/app/api/attachments/access";
 import { 改项目 } from "@/lib/enterprise-import/project-target";
-import { 读财务待办 } from "@/lib/project/finance-board/board-todo";
-import { 填结算, 确认结算, 撤销确认结算 } from "@/lib/project/settle-write";
-import { 退多收 } from "@/lib/project/finance-board/stage-view-db";
-import { 读合同变更卡 } from "@/lib/project/finance-board/contract-change-read";
+import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
+import { 填结算, 确认结算, 撤销确认结算 } from "@/packs/finance/lib/settle-write";
+import { 退多收 } from "@/packs/finance/lib/board/stage-view-db";
+import { 读合同变更卡 } from "@/packs/finance/lib/board/contract-change-read";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 读应收 } from "@/lib/project/finance-board/stage-receivable";
-import { 订单额分 } from "@/lib/project/finance-board/cancel-db";
-import { 读开票卡 } from "@/lib/project/finance-board/invoice-ask-db";
-import { 取公式取值 } from "@/lib/project/commission-formula-calc";
+import { 读应收 } from "@/packs/finance/lib/board/stage-receivable";
+import { 订单额分 } from "@/packs/finance/lib/board/cancel-db";
+import { 读开票卡 } from "@/packs/finance/lib/board/invoice-ask-db";
+import { 取公式取值 } from "@/packs/finance/lib/commission-formula-calc";
 import { businessDayjs } from "@/lib/business-clock";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

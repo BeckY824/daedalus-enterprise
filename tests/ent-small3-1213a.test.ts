@@ -69,6 +69,6 @@ describe("件3 报错条滚进视野（共用一处）", () => {
 describe("件4 能力打分弹窗 Esc：说明浮层是 antd Tooltip，Esc 先收最上层是通用行为，不改", () => {
   it("说明按钮走 InfoTip（antd Tooltip），打分弹窗没有自己的 Esc 处理", () => {
     expect(读("src/components/SchemeC.tsx")).toContain("<Tooltip title={text}");
-    expect(读("src/app/(app)/skill-score/ScoreEditor.tsx")).not.toMatch(/Escape|keyboard=|onKeyDown/);
+    expect(读("src/packs/coach/ui/skill-score/ScoreEditor.tsx")).not.toMatch(/Escape|keyboard=|onKeyDown/);
   });
 });

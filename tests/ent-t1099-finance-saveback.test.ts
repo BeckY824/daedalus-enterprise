@@ -19,12 +19,12 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
-import { 存开票意向, 提开票申请, 撤回开票申请, 退回开票申请, 读开票卡 } from "@/lib/project/finance-board/invoice-ask-db";
+import { 存开票意向, 提开票申请, 撤回开票申请, 退回开票申请, 读开票卡 } from "@/packs/finance/lib/board/invoice-ask-db";
 
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
-import { 需要发货, 改发货申请 } from "@/lib/project/finance-board/shipment-db";
-import { 存付款阶段 } from "@/lib/project/finance-board/stage-db";
+import { 需要发货, 改发货申请 } from "@/packs/finance/lib/board/shipment-db";
+import { 存付款阶段 } from "@/packs/finance/lib/board/stage-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 财务: 人, 项目id: string, 客户id: string;

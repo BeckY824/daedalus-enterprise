@@ -123,87 +123,64 @@ describe("AI整理名片（服务器调模型）", () => {
 
 // ---------- 接口 ----------
 const 假 = vi.hoisted(() => ({
-  多租户: true, 令牌: new Map<string, string>(), 资格: new Map<string, string>(), 答: null as unknown,
+  答: null as unknown,
   我: null as null | { id: string; name: string },
   设置模型: null as null | { apiKey: string; baseUrl: string; model: string },
 }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => 假.我 }));
 vi.mock("@/lib/llm-config", () => ({ getLlmConfig: async () => 假.设置模型 }));
-vi.mock("@/lib/tenant/context", () => ({ multiTenant: () => 假.多租户 }));
-vi.mock("@/lib/tenant/device-token", () => ({
-  取Bearer: (req: Request) => /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "")?.[1] ?? null,
-  认领: async (t: string | null) => (t && 假.令牌.has(t) ? { id: "tok", accountId: 假.令牌.get(t)! } : null),
-}));
-vi.mock("@/lib/tenant/mobile-link", () => ({ 连手机资格: async (a: string) => 假.资格.get(a) ?? "no-team" }));
 
 describe("/api/mobile/scan/ai", () => {
   let 路由: typeof import("@/app/api/mobile/scan/ai/route");
   beforeEach(async () => {
-    假.多租户 = true;
-    假.令牌 = new Map([["dk_team", "acct_team"], ["dk_solo", "acct_solo"]]);
-    假.资格 = new Map([["acct_team", "ok"]]);
+    假.我 = { id: "u1", name: "乙" };
+    假.设置模型 = null;
+    vi.stubEnv("CRM_ENTERPRISE", "1");
     假.答 = { 公司: [[0]], 联系人: [], 行业: "制造业" };
     vi.stubEnv("CARD_SCAN_AI_KEY", "k");
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(假.答) } }] }))));
     vi.resetModules();
     路由 = await import("@/app/api/mobile/scan/ai/route");
   });
-  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
-  const 发 = (令牌: string | null, body: unknown = { 行们: 行们.slice(0, 3), 行业们: TRADE }) =>
-    路由.POST(new Request("http://x/api/mobile/scan/ai", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: 令牌 ? { authorization: `Bearer ${令牌}` } : {} }));
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); 假.我 = null; 假.设置模型 = null; });
+  const 发 = (body: unknown = { 行们: 行们.slice(0, 3), 行业们: TRADE }) =>
+    路由.POST(new Request("http://x/api/mobile/scan/ai", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) }));
 
-  it("团队版：回验过的答；行业不在这个团队的选项里就丢掉", async () => {
-    const r = await 发("dk_team");
+  it("回验过的答；行业不在选项里就丢掉", async () => {
+    const r = await 发();
     expect(r.status).toBe(200);
     expect((await r.json()).答).toMatchObject({ 公司: [[0]], 行业: "制造业" });
-    const r2 = await 发("dk_team", { 行们: 行们.slice(0, 3), 行业们: ["其他"] });
+    const r2 = await 发({ 行们: 行们.slice(0, 3), 行业们: ["其他"] });
     expect((await r2.json()).答.行业).toBe("");
   });
-  it("自部署 404、没令牌 401、不是团队版 403；GET 报能不能用", async () => {
-    expect((await 发(null)).status).toBe(401);
-    expect((await 发("dk_solo")).status).toBe(403);
-    const g = await 路由.GET(new Request("http://x/api/mobile/scan/ai", { headers: { authorization: "Bearer dk_team" } }));
-    expect(await g.json()).toEqual({ ok: true });
-    假.多租户 = false;
-    expect((await 发("dk_team")).status).toBe(404);
-  });
-  it("服务器没配模型：404（手机记下不再问）", async () => {
-    vi.stubEnv("CARD_SCAN_AI_KEY", "");
-    vi.stubEnv("GATEWAY_API_KEY", "");
-    expect((await 发("dk_team")).status).toBe(404);
-  });
   it("看不懂 400、太长 413、行太多 400", async () => {
-    expect((await 发("dk_team", "{不是 json")).status).toBe(400);
-    expect((await 发("dk_team", { 行们: [{ 字号: 3 }] })).status).toBe(400);
-    expect((await 发("dk_team", { 行们: Array.from({ length: 81 }, () => ({ text: "x" })) })).status).toBe(400);
-    expect((await 发("dk_team", { 行们: [{ text: "x".repeat(20_000) }] })).status).toBe(413);
+    expect((await 发("{不是 json")).status).toBe(400);
+    expect((await 发({ 行们: [{ 字号: 3 }] })).status).toBe(400);
+    expect((await 发({ 行们: Array.from({ length: 81 }, () => ({ text: "x" })) })).status).toBe(400);
+    expect((await 发({ 行们: [{ text: "x".repeat(20_000) }] })).status).toBe(413);
   });
   it("模型没回：答 null（手机用规则），不是错", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("bad gateway", { status: 502 })));
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const r = await 发("dk_team");
+    const r = await 发();
     expect(r.status).toBe(200);
     expect((await r.json()).答).toBeNull();
     warn.mockRestore();
   });
-  it("按账号 10 分钟 60 张：第 61 张 429", async () => {
-    for (let i = 0; i < 60; i++) expect((await 发("dk_team")).status).toBe(200);
-    expect((await 发("dk_team")).status).toBe(429);
+  it("按人 10 分钟 60 张：第 61 张 429", async () => {
+    for (let i = 0; i < 60; i++) expect((await 发()).status).toBe(200);
+    expect((await 发()).status).toBe(429);
   });
 
   describe("企业版", () => {
     beforeEach(() => {
-      假.多租户 = false;
-      假.我 = { id: "u1", name: "乙" };
       假.设置模型 = { apiKey: "s", baseUrl: "https://llm.example/v1", model: "deepseek-chat" };
-      vi.stubEnv("CRM_ENTERPRISE", "1");
       vi.stubEnv("CARD_SCAN_AI_KEY", "");
       vi.stubEnv("GATEWAY_API_KEY", "");
     });
-    afterEach(() => { 假.我 = null; 假.设置模型 = null; });
 
     it("登录了就能用；用设置里配的模型和地址", async () => {
-      const r = await 发(null);
+      const r = await 发();
       expect(r.status).toBe(200);
       expect((await r.json()).答).toMatchObject({ 行业: "制造业" });
       const [url, init] = vi.mocked(fetch).mock.calls[0] as unknown as [string, RequestInit];
@@ -214,23 +191,23 @@ describe("/api/mobile/scan/ai", () => {
     it("配了名片专用模型：用专用的", async () => {
       vi.stubEnv("CARD_SCAN_AI_KEY", "k");
       vi.stubEnv("CARD_SCAN_AI_BASE_URL", "https://up.example/v1");
-      await 发(null);
+      await 发();
       expect(vi.mocked(fetch).mock.calls[0][0]).toBe("https://up.example/v1/chat/completions");
     });
     it("没登录 401；设置里也没配 404；CARD_SCAN_AI_OFF=1 404", async () => {
       假.我 = null;
-      expect((await 发(null)).status).toBe(401);
+      expect((await 发()).status).toBe(401);
       假.我 = { id: "u1", name: "乙" };
       假.设置模型 = null;
-      expect((await 发(null)).status).toBe(404);
+      expect((await 发()).status).toBe(404);
       假.设置模型 = { apiKey: "s", baseUrl: "https://llm.example/v1", model: "m" };
       vi.stubEnv("CARD_SCAN_AI_OFF", "1");
-      expect((await 发(null)).status).toBe(404);
+      expect((await 发()).status).toBe(404);
       expect(fetch).not.toHaveBeenCalled();
     });
     it("开关关：照旧 404，不碰设置里的模型", async () => {
       vi.stubEnv("CRM_ENTERPRISE", "");
-      expect((await 发(null)).status).toBe(404);
+      expect((await 发()).status).toBe(404);
     });
   });
 });

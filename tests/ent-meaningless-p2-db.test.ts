@@ -26,7 +26,6 @@ vi.mock("@/generated/prisma", async (原) => {
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "乙", email: "乙", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 /** 同事的客户（团队互看「加跟进」档）那条拼接 SQL 分支：单测里凑不出团队互看，开了这个开关就让 只读客户 直接说「加跟进」 */
 const 互看 = vi.hoisted(() => ({ 加跟进: false }));
 vi.mock("@/lib/team-scope", async (原) => {
@@ -321,7 +320,7 @@ describe("二期启用时刻、无效标记与统计分列", () => {
   it("复盘沟通页签：总数照旧，另给无效数", async () => {
     await 记跟进("客户确认下周来厂验货");
     await 记跟进("哈哈哈哈哈哈");
-    const { 复盘沟通of } = await import("@/lib/project/review-tabs-db");
+    const { 复盘沟通of } = await import("@/packs/board/lib/review-tabs-db");
     const r = await 复盘沟通of(undefined, { 段: "all" });
     expect(r.总数).toBe(2);
     expect(r.无效数).toBe(1);

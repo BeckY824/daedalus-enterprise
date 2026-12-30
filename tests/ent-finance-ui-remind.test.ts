@@ -7,7 +7,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -20,9 +19,9 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
-import { 财务提醒扫一遍 } from "@/lib/project/finance-board/due-remind";
-import { 认凭证挂件, 列凭证附件 } from "@/lib/project/proof-db";
-import { 凭证卡数据of } from "@/lib/project/proof-card-db";
+import { 财务提醒扫一遍 } from "@/packs/finance/lib/board/due-remind";
+import { 认凭证挂件, 列凭证附件 } from "@/packs/finance/lib/proof-db";
+import { 凭证卡数据of } from "@/packs/finance/lib/proof-card-db";
 import { 权限组织 } from "@/lib/enterprise/org";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
