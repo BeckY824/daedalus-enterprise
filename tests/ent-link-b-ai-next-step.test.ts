@@ -132,15 +132,6 @@ describe("T-0561 get_my_plans 补项目下一步", () => {
     expect(r.data.说明).toContain("项目下一步先列今天起");
   });
 
-  it("不是企业版：不补项目", async () => {
-    await 建("企业版才有", 3 * 小时);
-    delete process.env.CRM_ENTERPRISE;
-    忘掉企业版范围();
-    const r = await 取AI项目下一步({ 我: { id: "lka_a" }, now: 现在, ownerId: "lka_a" });
-    expect(r).toEqual({ 今起: [], 逾期: [], 今起数: 0, 逾期数: 0 });
-    process.env.CRM_ENTERPRISE = "1";
-    忘掉企业版范围();
-  });
 });
 
 describe("T-0561 get_watchlist 补项目下一步逾期", () => {

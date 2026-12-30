@@ -38,7 +38,7 @@ it("旧号码原样和准确打码返回可编辑，未知打码/非法新号拒
  const c=await prisma.channel.create({data:{name:"QA渠道",phone:"旧号待核对",channelOwnerId:"acct_phone-scope"}});
  expect(await channel(c.phone,c.id,"改备注")).toMatchObject({ok:true});
  await prisma.channel.update({where:{id:c.id},data:{phone:"+86 138 0000 1111"}});
- expect(await channel(maskPhone("+86 138 0000 1111"),c.id)).toMatchObject({ok:true});
+ expect(await channel(maskPhone("+86 138 0000 1111"),c.id)).toMatchObject({ok:true});expect((await prisma.channel.findUniqueOrThrow({where:{id:c.id}})).phone).toBe("+86 138 0000 1111");
  for(const raw of ["138****9999","138O0001111","名字"]){expect(await channel(raw,c.id)).toMatchObject({ok:false})}
  expect((await prisma.channel.findUniqueOrThrow({where:{id:c.id}})).phone).toBe("+86 138 0000 1111");
 });

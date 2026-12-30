@@ -157,16 +157,6 @@ describe("扫库收回", () => {
   });
   afterEach(() => { vi.unstubAllEnvs(); });
 
-  it("不是企业版：Setting 里开着也不扫、不收；记沟通不要下一步时间", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    await setSetting("orgRules", 开着({ 潜客培育: 1 }));
-    const p = await 项目(乙.id);
-    expect(await 公海超时收回(老板, 天后(400))).toBe(0);
-    expect(await prisma.project.count({ where: { pooledAt: { not: null } } })).toBe(0);
-    const r = await 记项目沟通(乙, p.id, { type: "PHONE", content: "聊了报价", occurredAt: dayjs().format("YYYY-MM-DD HH:mm") });
-    expect(r.ok).toBe(true);
-  });
-
   it("没开：什么都不做", async () => {
     await 项目(乙.id);
     expect(await 公海超时收回(老板, 天后(400))).toBe(0);

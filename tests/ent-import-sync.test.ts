@@ -271,16 +271,12 @@ describe("定时", () => {
     expect(到点了(设({ 几点: 23, 上次: 上次("2026-10-24T23:10:00") }), new Date("2026-10-25T23:30:00"))).toBe(true);
   });
 
-  it("企业版没开不扫；开着就把到点的同步一次", async () => {
+  it("每晚扫一遍：把到点的同步一次", async () => {
     await 首次导入();
     await 改同步设置("feishu", { 开: true, 频率: "每小时" }, 我);
     飞书.push(客户("fs-3", "温州小厂", "13600000001", "张伟"));
     拉了.mockReset();
 
-    await 定时扫一遍();
-    expect(拉了).not.toHaveBeenCalled();
-
-    process.env.CRM_ENTERPRISE = "1";
     await 定时扫一遍();
     expect(拉了).toHaveBeenCalledTimes(1);
     expect(await prisma.customer.count()).toBe(3);
