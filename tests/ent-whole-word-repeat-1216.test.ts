@@ -90,7 +90,7 @@ describe("238 乙1：回收预警入口记了不算有效的沟通一律弹（E-
     expect(源).toMatch(/不提超时/);
   });
   it("回收预警入口源码用的是专用函数", () => {
-    expect(readFileSync("src/app/(app)/overview/BoardTodos.tsx", "utf8")).toMatch(/提醒超时未计入\(r, undefined, 内容\)/);
+    expect(readFileSync("src/packs/board/ui/overview/BoardTodos.tsx", "utf8")).toMatch(/提醒超时未计入\(r, undefined, 内容\)/);
   });
 });
 

@@ -13,7 +13,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "乙", email: "yi", role: "SALES", title: "", avatar: null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -110,13 +109,6 @@ describe("改节点 被拦下记一行", () => {
     const p = await 项目();
     expect((await 改项目节点(p.id, { phase: "线索", node: "线索验证", result: null }, null, null, "首页AI")).ok).toBe(false);
     expect((await 记录()).map((x) => x.entry)).toEqual(["首页AI"]);
-  });
-
-  it("不是企业版：不记", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    const p = await 项目();
-    expect(await 记必填拦截(prisma, { userId: 乙.id, p, 种: "节点必填", 缺: ["项目级别"], 入口: "其他" })).toBe(false);
-    expect(await 记录()).toEqual([]);
   });
 });
 

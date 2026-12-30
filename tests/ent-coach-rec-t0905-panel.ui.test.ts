@@ -17,14 +17,14 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "rec-panel-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷??0)+1},push(){}});export const usePathname=()=>window.__路??'/customers/c1';");
-  stub(/coach-topic-actions$/, "export const 发主题动作=async()=>({ok:true});export const 回复主题动作=async()=>({ok:true});export const 关闭主题动作=async()=>({ok:true});export const 删主题动作=async()=>({ok:true});");
+  stub(/coach-topic-actions$/, "export const 发主题动作=async()=>({ok:true});export const 回复主题动作=async()=>({ok:true});export const 关闭主题动作=async()=>({ok:true});export const 删主题动作=async()=>({ok:true});export const 认可回复动作=async()=>({ok:true});export const 撤回认可动作=async()=>({ok:true});export const 改一句动作=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import CoachTopics,{StartReviewButton} from '@/app/(app)/projects/[id]/CoachTopics';
+    import CoachTopics,{StartReviewButton} from '@/packs/coach/ui/projects/id/CoachTopics';
     import {RecPanelHost} from '@/components/CoachRecorder/panel-host';
     import {开录音面板} from '@/components/CoachRecorder/panel-store';
     const root=createRoot(document.getElementById('root'));

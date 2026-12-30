@@ -3,7 +3,6 @@
  */
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath() {}, revalidateTag() {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 const 当前 = vi.hoisted(() => ({ 我: { id: "sys", name: "sys", role: "SALES" }, 插队: null as null | (() => Promise<unknown>), 坏: false }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUser: async () => 当前.我 }));
@@ -26,6 +25,7 @@ import { assignSalesOwner, 撤销改负责人, 条线撤回转让 } from "@/app/
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 请上级转话, 市场混批话 } from "@/lib/enterprise/cross-line-transfer";
+import { 跨线转的 } from "@/lib/enterprise/cross-line-changed";
 import { 缺确认话, 线已变话, 线名不认话, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 
 type 线 = "内贸" | "外贸";
@@ -89,6 +89,19 @@ it("审1 同线转让、标签内改外后撤销：整批拒，一行不写", as
   expect(u.ok).toBe(false);
   expect([await 看客("c"), await 看项("p")]).toEqual(["w2/外贸", "w2/外贸"]);
   expect(await 全貌()).toEqual(前);
+});
+it("跨线转、业务线选回原来那条：撤销照样被拒，页面也不给撤销钮；同线转的有钮也撤得了", async () => {
+  await 客("c", "n1", "内贸");
+  const 认 = [认客("c", "n1", "内贸", "内贸")];
+  const r = await 转("sys", ["c"], "w1", 认);
+  expect(r.ok).toBe(true);
+  expect(await 看客("c")).toBe("w1/内贸");
+  expect((await 撤([["c", "n1"]], "w1", r)).ok).toBe(false);
+  expect(跨线转的(认)).toBe(true);
+  await 客("d", "n1", "内贸");
+  const 同 = await 转("sys", ["d"], "n2");
+  expect((await 撤([["d", "n1"]], "n2", 同)).ok).toBe(true);
+  expect([跨线转的(undefined), 跨线转的([])]).toEqual([false, false]);
 });
 it("审2 两条线的客户一批转给两边都做的人（没改线），撤销照常", async () => {
   await 客("a", "n1", "内贸"); await 项("pa", "a", "n1", "内贸"); await 客("b", "w1", "外贸"); await 项("pb", "b", "w1", "外贸");

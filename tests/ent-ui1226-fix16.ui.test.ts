@@ -22,7 +22,7 @@ beforeAll(async () => {
     stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
       import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,Button,ConfigProvider,Form,Input,Segmented,Select,Tag} from 'antd';
       import BizOptions from '@/app/(app)/settings/seg/BizOptions';
-      import ChannelDash from '@/app/(app)/channels/ChannelDash';
+      import ChannelDash from '@/packs/channels/ui/ChannelDash';
       const 画=(x)=>createRoot(document.getElementById('root')).render(<ConfigProvider><App>{x}</App></ConfigProvider>);
       const 间={margin:'40px 20px',width:300};
       const 项=['甲','乙','丙'].map((v)=>({value:v,label:v}));
@@ -61,7 +61,7 @@ async function 开(画: string, width = 390): Promise<Page> {
   await page.goto("http://src.test");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ content: 展开导入("src/app/dark.css") });
-  for (const f of ["src/app/(app)/channels/chan-kpi-cards.css", "src/app/(app)/settings/settings-drawer.css"]) await page.addStyleTag({ content: fs.readFileSync(f, "utf8") });
+  for (const f of ["src/packs/channels/ui/chan-kpi-cards.css", "src/app/(app)/settings/settings-drawer.css"]) await page.addStyleTag({ content: fs.readFileSync(f, "utf8") });
   await page.addScriptTag({ content: 包 });
   await page.evaluate((n) => (window as unknown as Record<string, () => void>)[n](), 画);
   return page;

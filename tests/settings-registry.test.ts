@@ -7,10 +7,12 @@ import { 开关of } from "@/lib/enterprise/switch-table";
 import { 旧深链们, 段别名 } from "@/lib/enterprise/settings-groups";
 
 const 目录 = path.join(__dirname, "../src/app/(app)/settings");
+/** 各功能包自己的设置卡，键同样是相对 settings/ 的路径 */
+const 包设置 = fs.readdirSync(path.join(__dirname, "../src/packs")).map((n) => path.join(__dirname, "../src/packs", n, "ui/settings")).filter((d) => fs.existsSync(d));
 /** 递归读：段文件在 settings/seg/*.tsx（单 2 拆段），键是相对 settings/ 的路径 */
-const 读树 = (子: string): string[] => fs.readdirSync(path.join(目录, 子), { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? 读树(path.join(子, d.name)) : d.name.endsWith(".tsx") ? [path.join(子, d.name)] : []));
-const 源文件 = 读树("");
-const 源码 = Object.fromEntries(源文件.map((f) => [f, fs.readFileSync(path.join(目录, f), "utf8")]));
+const 读树 = (子: string, 底 = 目录): string[] => fs.readdirSync(path.join(底, 子), { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? 读树(path.join(子, d.name), 底) : d.name.endsWith(".tsx") ? [path.join(子, d.name)] : []));
+const 源码 = Object.fromEntries([目录, ...包设置].flatMap((底) => 读树("", 底).map((f) => [f, fs.readFileSync(path.join(底, f), "utf8")])));
+const 源文件 = Object.keys(源码);
 const 全部源码 = Object.values(源码).join("\n");
 
 /** 现行段 + 并进别段的旧 key（settings-groups） */

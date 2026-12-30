@@ -6,20 +6,20 @@
 import type { ComponentType } from "react";
 import { 装着 } from "./installed";
 import type { 包名 } from "@/lib/pack-slots";
-import { ProjectPaymentsCard } from "@/app/(app)/projects/[id]/finance/PaymentsCard";
-import ProjectAmountCard, { 摆金额总览卡, 预计成交行, 钱组行, 回款行, 已开票行, type 金额格上下文 } from "@/app/(app)/projects/[id]/ProjectAmountCard";
-import { OrderFxDetail } from "@/app/(app)/projects/[id]/OrderFx";
-import { FinanceSlots, 进程尾条 } from "@/app/(app)/projects/[id]/finance/FinanceSlots";
-import { AcceptDayCell } from "@/app/(app)/projects/[id]/finance/AcceptDay";
-import { ProjectCommissionCard } from "@/app/(app)/projects/[id]/ProjectCommission";
-import { ProjectInvoiceCard } from "@/app/(app)/projects/[id]/ProjectInvoiceCard";
+import { ProjectPaymentsCard } from "@/packs/finance/ui/projects/id/finance/PaymentsCard";
+import ProjectAmountCard, { 摆金额总览卡, 预计成交行, 钱组行, 回款行, 已开票行, type 金额格上下文 } from "@/packs/finance/ui/projects/id/ProjectAmountCard";
+import { OrderFxDetail } from "@/packs/finance/ui/projects/id/OrderFx";
+import { FinanceSlots, 进程尾条 } from "@/packs/finance/ui/projects/id/finance/FinanceSlots";
+import { AcceptDayCell } from "@/packs/finance/ui/projects/id/finance/AcceptDay";
+import { ProjectCommissionCard } from "@/packs/finance/ui/projects/id/ProjectCommission";
+import { ProjectInvoiceCard } from "@/packs/finance/ui/projects/id/ProjectInvoiceCard";
 
-export type { 财务板块数据 } from "@/app/(app)/projects/[id]/finance/load";
-export type { 关着可开票格 } from "@/lib/project/invoice-closed";
-export type { 结算格 } from "@/lib/project/settle-view";
-export type { 提成卡 } from "@/lib/project/commission";
-export type { 已退款 } from "@/lib/project/payment-pct";
-export type { 回款 } from "@/lib/project/payment-db";
+export type { 财务板块数据 } from "@/packs/finance/ui/projects/id/finance/load";
+export type { 关着可开票格 } from "@/packs/finance/lib/invoice-closed";
+export type { 结算格 } from "@/packs/finance/lib/settle-view";
+export type { 提成卡 } from "@/packs/finance/lib/commission";
+export type { 已退款 } from "@/packs/finance/lib/payment-pct";
+export type { 回款 } from "@/packs/finance/lib/payment-db";
 
 export function 财务卡口of(装: (包: 包名) => boolean = 装着) {
   const 壳 = <P extends object>(卡: ComponentType<P>) =>

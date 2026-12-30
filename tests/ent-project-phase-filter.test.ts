@@ -4,6 +4,7 @@
  *   - 进程：选节点 = 停在这个节点、没结局的；选结局 = 这个结局的
  *   - 乱传当没筛；filters 里回认出的值
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -80,14 +81,10 @@ describe("渠道和级别（11-06 自定义筛选）", () => {
     expect((await 读项目列表(老板, { channelId: "x" })).filters.channelId).toBe("x");
   });
 
-  it("渠道和级别的下拉只给企业版；开关关着 channelId、level 都当没带", async () => {
+  it("渠道和级别的下拉带得出渠道", async () => {
     const A = await 造渠道("渠道A");
     await prisma.project.updateMany({ where: { name: "项目需求" }, data: { channelId: A, level: "A" } });
     expect((await 读项目列表(老板, {})).渠道筛选项.map((x: { value: string }) => x.value)).toContain(A);
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    expect(await 名们筛({ channelId: A })).toHaveLength(7);
-    expect(await 名们筛({ level: "A" })).toHaveLength(7);
-    expect((await 读项目列表(老板, {})).渠道筛选项).toEqual([]);
   });
 });
 
@@ -115,14 +112,6 @@ describe("公海项目只在 /pool（11-02）", () => {
     const r = await 读名单项目(老板, 字典of(true));
     expect(r.rows.map((x) => x.name)).not.toContain("项目公海");
     expect(r.rows.length).toBe(7);
-  });
-
-  it("没开企业版时不动：默认列表照旧带上公海项目，pool=1 照旧只列公海", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    const c = await prisma.customer.findFirstOrThrow();
-    await prisma.project.create({ data: { name: "项目公海", customerId: c.id, ownerId: 老板.id, creatorId: 老板.id, phase: "线索", node: "潜客培育", pooledAt: new Date() } });
-    expect((await 读项目列表(老板, {})).行.map((r) => r.name)).toContain("项目公海");
-    expect((await 读项目列表(老板, { pool: "1" })).行.map((r) => r.name)).toEqual(["项目公海"]);
   });
 });
 

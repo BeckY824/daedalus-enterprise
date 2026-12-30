@@ -2,6 +2,7 @@
  * 「跟进提醒 / 跟进任务」填了时间：同时建一条待办，到点才真会提醒（2026-10-02 排查 3-2）。
  * 原来那个时间只是记录上的一格，Dock、早报、到点通知、计划页都看不到它。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

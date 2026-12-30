@@ -5,7 +5,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -15,12 +14,12 @@ import { 写能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 读开票页 } from "@/lib/project/invoice-list";
+import { 读开票页 } from "@/packs/finance/lib/invoice-list";
 import { 可开票金额, type 可开票算法 } from "@/lib/project/invoice-amount";
-import { 存算法设置, 加费用字段, 改费用字段, 停启费用字段, 排序费用字段 } from "@/lib/project/fee-fields-admin";
-import { 读项目费用, 存项目费用值, 读费用日志 } from "@/lib/project/fee-values";
-import { 读算法包 } from "@/lib/project/fee-algo";
-import { 停用影响项目数 } from "@/lib/project/fee-impact";
+import { 存算法设置, 加费用字段, 改费用字段, 停启费用字段, 排序费用字段 } from "@/packs/finance/lib/fee-fields-admin";
+import { 读项目费用, 存项目费用值, 读费用日志 } from "@/packs/finance/lib/fee-values";
+import { 读算法包 } from "@/packs/finance/lib/fee-algo";
+import { 停用影响项目数 } from "@/packs/finance/lib/fee-impact";
 import { 钱 } from "@/lib/enterprise/project-merge";
 
 const 固定 = new Date(1_700_000_000_000);

@@ -19,7 +19,7 @@ const plugin: Plugin = { name: "main-stopped-boundaries", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   // 详情抽屉照真的画（要看渠道状态那一格），投入记录那几个调用给空
-  stub(/^\.\/actions$/, `const 记=(名)=>async(...x)=>{(window.__存=window.__存||[]).push([名,...x]);return{ok:true,id:'x'}};
+  stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, `const 记=(名)=>async(...x)=>{(window.__存=window.__存||[]).push([名,...x]);return{ok:true,id:'x'}};
     export const saveChannel=记('saveChannel'),toggleChannel=记('toggleChannel'),deleteChannel=记('deleteChannel'),saveMainChannel=记('saveMainChannel'),toggleMainChannel=记('toggleMainChannel'),deleteMainChannel=记('deleteMainChannel');
     export const listChannelInvests=async()=>({ok:true,rows:[],能录:false}),addChannelInvest=记('addChannelInvest'),deleteChannelInvest=记('deleteChannelInvest');`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -29,7 +29,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import ChannelsView from '@/app/(app)/channels/ChannelsView';
+    import ChannelsView from '@/packs/channels/ui/ChannelsView';
     const root=createRoot(document.getElementById('root'));
     const users=[{id:'me',name:'小王',email:'s1',role:'ADMIN',active:true}];
     const 统={关联线索:0,有效线索:0,关联商机:0,关联订单:0,关联项目:0,累计成交:[],当前投入:[],产出比:null,产出比说明:'还没录投入',累计运营天数:3,线索转商机:{分子:0,分母:0,比例:null},商机转订单:{分子:0,分母:0,比例:null}};

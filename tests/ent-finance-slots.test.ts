@@ -27,18 +27,18 @@ import { 按必填推进, 改节点, 勾交付, 记项目沟通, 读必填数据
 import { 还差 } from "@/lib/project/required";
 import { 看板推进预检, 改项目节点 } from "@/app/(app)/projects/actions";
 import { 存签约日期 } from "@/lib/project/sign-date-db";
-import { 取新老单时刻, 两道拦老单 } from "@/lib/project/finance-board/order-age-db";
-import { 是老单 } from "@/lib/project/finance-board/order-age";
-import { 设首款结清拦法 } from "@/app/(app)/settings/finance-gate-actions";
-import { 没放行推进话 } from "@/lib/project/finance-board/shipment-gate";
-import { 读财务挂载 } from "@/app/(app)/projects/[id]/finance/load";
-import { FinanceSlots, 进程尾条 } from "@/app/(app)/projects/[id]/finance/FinanceSlots";
-import CardMissing from "@/app/(app)/projects/[id]/finance/CardMissing";
+import { 取新老单时刻, 两道拦老单 } from "@/packs/finance/lib/board/order-age-db";
+import { 是老单 } from "@/packs/finance/lib/board/order-age";
+import { 设首款结清拦法 } from "@/packs/finance/ui/settings/finance-gate-actions";
+import { 没放行推进话 } from "@/packs/finance/lib/board/shipment-gate";
+import { 读财务挂载 } from "@/packs/finance/ui/projects/id/finance/load";
+import { FinanceSlots, 进程尾条 } from "@/packs/finance/ui/projects/id/finance/FinanceSlots";
+import CardMissing from "@/packs/finance/ui/projects/id/finance/CardMissing";
 import { 发货后才付 } from "@/lib/project/finance-board/gate-rules";
-import { 两道拦怎么拦, 两道拦键, 设两道拦, 设低价办法, 设置页两道拦, 记启用时间 } from "@/lib/project/finance-board/settings";
-import { 老单吗 } from "@/lib/project/finance-board/stage-db";
-import { 财务拦下 } from "@/lib/project/finance-required-db";
-import FinanceGateMode from "@/app/(app)/settings/seg/FinanceGateMode";
+import { 两道拦怎么拦, 两道拦键, 设两道拦, 设低价办法, 设置页两道拦, 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 老单吗 } from "@/packs/finance/lib/board/stage-db";
+import { 财务拦下 } from "@/packs/finance/lib/finance-required-db";
+import FinanceGateMode from "@/packs/finance/ui/settings/seg/FinanceGateMode";
 import { 做项目卡 } from "@/lib/agent/apply-project";
 import { getBusiness } from "@/lib/business";
 import type { SessionUser } from "@/lib/auth";
@@ -91,7 +91,7 @@ afterAll(async () => { await resetDb(); await prisma.$disconnect(); });
 
 describe("财务卡的懒加载", () => {
   it("不走 next/dynamic（它按构建清单发预取，清单里缺文件就 404）", () => {
-    for (const f of ["FinanceSlots", "PriceJump", "lazyCard"]) expect(readFileSync(`src/app/(app)/projects/[id]/finance/${f}.tsx`, "utf8")).not.toMatch(/from "next\/dynamic"/);
+    for (const f of ["FinanceSlots", "PriceJump", "lazyCard"]) expect(readFileSync(`src/packs/finance/ui/projects/id/finance/${f}.tsx`, "utf8")).not.toMatch(/from "next\/dynamic"/);
   });
 });
 

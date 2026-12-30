@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import fs from "node:fs";
-import { 漏斗链接, 漏斗渠道上限 } from "@/lib/enterprise/channel-stats";
+import { 漏斗链接, 漏斗渠道上限 } from "@/packs/channels/lib/channel-stats";
 import { 北京日 } from "./helpers/beijing-date";
 import { 读看板位置, 写看板位置, 清看板位置, 还原上限, 设看板用户 } from "@/lib/board-more-keep";
 

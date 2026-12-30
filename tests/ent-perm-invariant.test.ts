@@ -17,7 +17,6 @@ vi.mock("@/lib/auth", async (原) => ({
   requireUser: async () => { if (!mocks.user) throw new Error("REDIRECT:/login"); return mocks.user; },
   getCurrentUser: async () => mocks.user,
 }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
@@ -42,7 +41,7 @@ import { 全局搜索 } from "@/app/(app)/global-search";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { patchCustomer } from "@/app/(app)/customers/actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
-import { 确认回款Action } from "@/app/(app)/projects/[id]/proof-actions";
+import { 确认回款Action } from "@/packs/finance/ui/projects/id/proof-actions";
 
 // 固定时钟（某个周三北京 10:00；只假 Date，定时器照走）
 vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(1_949_767_200_000);

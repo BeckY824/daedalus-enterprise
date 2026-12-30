@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "stub", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import StopNotices from '@/app/(app)/shipping/StopNotices';
+    import StopNotices from '@/packs/finance/ui/shipping/StopNotices';
     const 长='很长的编造项目名'.repeat(8);
     createRoot(document.getElementById('root')).render(<App><i>好了</i><StopNotices 行们={window.__空?[]:[{id:'a',title:'项目「甲」取消了，先停下'},{id:'b',title:'项目「'+长+'」取消了，先停下'}]}/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, plugins: [plugin] })).outputFiles[0].text;

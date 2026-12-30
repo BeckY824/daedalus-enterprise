@@ -289,13 +289,13 @@ async function 名称(tx: Tx, e: 实体, id: string, written: 值表): Promise<s
   const 现 = await 读现值(tx, e, id);
   const v = 现 ?? written;
   const 名 = String((e === "followup" ? v.title : v.name) ?? "").trim();
-  if (名) return 名;
-  // 客户全称选填（11-19）：没全称的客户报简称 → 客户编号（同 客户显名），不报 cuid
+  // 没名字的也不报 cuid。客户全称选填（11-19）：报简称 → 客户编号（同 客户显名）；联系人（客户电话带出来的常没姓名）：报是哪位客户的
   if (e === "customer") {
     const c = await tx.customer.findUnique({ where: { id }, select: { ...显名列, pool: { select: { customerId: true } } } });
-    if (c) return 公海名打码(客户显名(c), !!c.pool);
+    if (c) return 公海名打码(名 || 客户显名(c), !!c.pool);
   }
-  return id;
+  if (名) return 名;
+  return e === "contact" && v.customerId ? `${await 名称(tx, "customer", String(v.customerId), {})}的联系人` : id;
 }
 
 /** 跟进删了 / 建回来了：客户的「最近跟进」按剩下的重算（同合并客户）；同号备注不算（same-number-mark.ts，同 apply.ts 收尾） */
@@ -760,7 +760,7 @@ export async function 恢复一批(批次Id: string, 用户: Actor, opts: { 段�
   // 企业版客户没有电话（E-260）：数据脚本之前撤回的批次，快照里客户电话不是空的，建回来又带着号（建回 照快照写）。
   // 整批都建回完再挪（这一批的联系人也建回了，号落到他们身上，不另按客户名建一位）：照回收站捞回那样落到主联系人、客户电话置空。
   // 每 100 位一个小事务；断了再调一次接着来（挪过的客户电话已经空了，不会再挪）
-  if (有规矩("导入")) await 建回的客户号落主联系人(批次Id);
+  await 建回的客户号落主联系人(批次Id);
 
   const n = await prisma.$transaction(async (tx) => {
     const n = await tx.entImportBatch.updateMany({ where: { id: 批次Id, status: "restoring" }, data: { status: "done", revertedAt: null } });

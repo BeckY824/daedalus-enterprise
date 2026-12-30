@@ -15,8 +15,6 @@ import { getBusiness } from "@/lib/business";
 import { BusinessProvider } from "@/lib/business-client";
 import { 开票叫财务Provider } from "@/components/BackToList";
 import { businessTimeZone } from "@/lib/business-clock";
-import { 本地模式, 归属对不上, 读 as 读云端凭据 } from "@/lib/desktop/cloud";
-import { multiTenant } from "@/lib/tenant/context";
 import { 有规矩 } from "@/lib/house-rules";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 手机底栏开关 } from "@/lib/enterprise/mobile-tabs";
@@ -29,7 +27,6 @@ import { 全局搜索, 最近客户 } from "./global-search";
 import { 读视图名单, 有切换视图, 视图身份说明 } from "@/lib/enterprise/view-as-menu";
 import { 当前视图 } from "@/lib/enterprise/view-as";
 import { 开始视图, 退出视图 } from "./view-as-actions";
-import { accessibleWorkspacesFor } from "@/lib/tenant/workspace-access";
 import { llmEnabled, listModelOptions } from "@/lib/llm";
 import { 读AI计次, 不计次 } from "@/lib/ai-meter";
 import { AiMeterProvider } from "@/components/AiCost";
@@ -96,18 +93,6 @@ export default async function AppLayout({
     if (岗) return <PostShell 名={岗.name}>{children}</PostShell>;
     redirect("/api/auth/logout");
   }
-  /**
-   * 桌面端本地模式：身份是云端账号，业务会话只是它的影子。影子还在、本体没了
-   * （令牌被吊销后壳清了文件，而 cookie 还有几天寿命）就不给进——否则人会带着
-   * 一个失效的账号用上半天，只有 AI 在背后 401。
-   */
-  if (本地模式() && !读云端凭据()) redirect("/api/auth/logout?reason=revoked");
-  /**
-   * 换了账号登录，但数据目录还是上一个账号那份（壳还没换完、或者压根没接到那一声）。
-   * **这时进来看到的会是上一个账号的客户**——2026-09-20 报的就是这个。
-   * 宁可把人挡在门口：壳换完目录、本地服务重起之后，这里自然就放行了。
-   */
-  if (归属对不上()) redirect("/api/auth/logout?reason=switched");
   /*
     要跟的数：我名下逾期 + 今天到期、还没做的计划和待办。左栏「跟进」上的红数字、手机顶栏的日历、
     桌面端 Dock 上的数都是这一个（lib/reminders-db.ts）。layout 在客户端导航时不重算，
@@ -146,15 +131,15 @@ export default async function AppLayout({
   const 有教练台入口 = await 外壳口.教练台入口of(user);
   const 有能力矩阵入口 = await 外壳口.能力矩阵入口of(user);
   // 话术库（6.3）：功能开关开着才有左栏入口；关着时页面本身也是 404
-  // 能进话术库的人，或只因勾了录音确认角色而要去「待确认」的人（左栏入口直达待确认，页面只给待确认）
-  const 有话术库入口 = 是企业版 && 新功能开着(能力表.话术库) && ((await 外壳口.能进话术库(user, await 权限组织())) || (await 外壳口.能进待确认(user, await 权限组织())));
+  // 能进话术库的人，或只因录音确认角色、打法（销售教练、审打法的人）要进来的人（页面只给他那个页签）
+  const 有话术库入口 = 是企业版 && 新功能开着(能力表.话术库) && ((await 外壳口.能进话术库(user, await 权限组织())) || (await 外壳口.能进待确认(user, await 权限组织())) || (await 外壳口.能看打法页(user, false)));
   const 业务 = getBusiness();
   const 有AIP = llmEnabled();
   /*
     剩下这些决定壳长什么样（菜单、账号菜单里的名单、项目收藏），照旧等，但一起起、不再一样等完再起下一样：
     记下分机留存起、业务术语、UA、AI 面板要的模型清单和计次、项目收藏、切换视图、演示名单、工作区
   */
-  const [, business, ua, 有AI, models, 项目收藏, 视图, AI计次, 演示名单, workspaces, 成员名, 偏好] = await Promise.all([
+  const [, business, ua, 有AI, models, 项目收藏, 视图, AI计次, 演示名单, 成员名, 偏好] = await Promise.all([
     // 升级后第一次进来：记下「号码从这一刻起留着分机」，查重据此只拿主号认这之前的老记录（lib/phone-dedupe）。只写一次
     记下分机留存起(),
     // 业务术语（学员/客户、院校/年级/专业…）：全站客户端组件从这里拿
@@ -182,7 +167,6 @@ export default async function AppLayout({
     */
     有AIP.then((有) => (有 ? 读AI计次({ 问余额: false }) : 不计次)),
     读演示名单(),
-    user.accountId ? accessibleWorkspacesFor(user.accountId) : Promise.resolve([]),
     // AI 面板把地址栏的负责人 id 说成人名用；只企业版查
     有AIP.then((有) => (有 ? 在职成员名() : {})),
     // 列显示、哪些筛选摆外面跟账号走（T-0289）：一条查询，随页面带下去首屏不闪；切换视图时 user 就是被看的人。读不出来按 null = 照旧用本机那份
@@ -201,7 +185,6 @@ export default async function AppLayout({
    * 壳据此把红黄绿钮的位置留出来。只影响布局，不影响任何权限。
    */
   const desktop = /Electron\//.test(ua);
-  const workspace = workspaces.find(w => w.id === user.workspaceId);
   // 场景引导（7.1）：开关开着 && 这个账号没有「已看过」标记才查；会话里已带 guideSeen，老账号 / 已看过 / 开关关 = 一次查询都不加
   const 引导 = 带通知 && !user.视图由 ? await 读引导状态(user.id, user.guideSeen) : null;
   const 引导props = 引导?.弹
@@ -246,10 +229,9 @@ export default async function AppLayout({
       <UserPrefProvider value={偏好 && { 人: user.id, 视图中: !!正在视图, 值: 偏好, 存: 存我的偏好, 改常用: 改我的常用筛选 }}>
       <AppShell
         user={user}
-        workspace={workspace ? { name: workspace.name } : undefined}
         要跟={要跟}
         desktop={desktop}
-        反馈去向={是企业版 ? "none" : multiTenant() ? "cloud" : "github"}
+        反馈去向={是企业版 ? "none" : "github"}
         // 企业版只用项目一条线：左栏和 ⌘K 没有商机，线索叫「新线索」（lib/enterprise/project-only.ts）
         企业版项目={是企业版 && business.projectMode === true}
         企业版={是企业版}

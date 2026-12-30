@@ -1,12 +1,12 @@
 /**
  * T-1436：项目丢单（含线索流失）自动关负责人点名的待办和挂着的计划，改回在推带回（lib/project/lost-tasks.ts）
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "乙", email: "yi", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
@@ -151,15 +151,6 @@ describe("丢单关活", () => {
     const t = await 待办("「样本项目一」报价");
     await 改(null, "线索流失", 1, { 不关活: true });
     expect((await 看待办(t)).done).toBe(false);
-  });
-
-  it("开源版什么都不做", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    忘掉企业版范围();
-    const t = await 待办("「样本项目一」报价");
-    await 丢();
-    expect((await 看待办(t)).done).toBe(false);
-    expect(await 日志()).toHaveLength(0);
   });
 
   it("X³ 改节点丢单：落库一样关", async () => {

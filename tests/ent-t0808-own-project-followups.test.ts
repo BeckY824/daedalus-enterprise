@@ -52,7 +52,7 @@ import { saveFollowUp, 沟通可选项目 } from "@/app/(app)/customers/[id]/act
 import { POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取 } from "@/app/api/attachments/[id]/route";
 import { TOOLS } from "@/lib/agent/tools";
-import { 挂后收尾 } from "@/lib/enterprise/feishu-attach";
+import { 挂后收尾 } from "@/packs/feishu/lib/feishu-attach";
 import { 本人改沟通过时话 } from "@/lib/enterprise/follow-edit-text";
 import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";

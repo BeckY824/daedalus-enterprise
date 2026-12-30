@@ -30,17 +30,17 @@ vi.mock("@/lib/prisma", async () => {
   const raw = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1` });
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
-import { 读教练台 } from "@/lib/enterprise/coach-desk-db";
-import { 教练台开着, 教练台入口of, 设教练台开关, 设触发配置, 读触发配置 } from "@/lib/enterprise/coach-desk-config";
-import { 配置键, 开关键, 复制默认 } from "@/lib/enterprise/coach-desk-rules";
-import { 工作台发主题 } from "@/app/(app)/coach-desk/coach-desk-actions";
+import { 读教练台 } from "@/packs/coach/lib/coach-desk-db";
+import { 教练台开着, 教练台入口of, 设教练台开关, 设触发配置, 读触发配置 } from "@/packs/coach/lib/coach-desk-config";
+import { 配置键, 开关键, 复制默认 } from "@/packs/coach/lib/coach-desk-rules";
+import { 工作台发主题 } from "@/packs/coach/ui/coach-desk/coach-desk-actions";
 
 const 人 = {
   老板: "cd_boss", 线总: "cd_line", 大组长: "cd_big", 组长: "cd_mgr", 虚管: "cd_dot", 甲: "cd_a", 乙: "cd_b", 丙: "cd_c",

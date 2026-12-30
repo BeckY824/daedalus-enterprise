@@ -8,11 +8,11 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 建合同, 改合同, 作废合同 } from "@/lib/project/contracts-db";
 import { 改项目 } from "@/lib/project/db";
-import { 核对改项目钱 } from "@/lib/project/recon-steps";
-import { 比对核对表, 读核对表 } from "@/lib/project/recon-import";
-import { 导出核对表 } from "@/lib/project/recon-export";
+import { 核对改项目钱 } from "@/packs/finance/lib/recon-steps";
+import { 比对核对表, 读核对表 } from "@/packs/finance/lib/recon-import";
+import { 导出核对表 } from "@/packs/finance/lib/recon-export";
 import { 写xlsx } from "@/lib/xlsx-write";
-import { 要走改合同话, AI改合同提示 } from "@/lib/project/finance-board/change-guard";
+import { 要走改合同话, AI改合同提示 } from "@/packs/finance/lib/board/change-guard";
 import { 造核对数据, 填表, 北京, type 人, type 填 } from "./helpers/recon-seed";
 
 const 原开票财务 = [...开票列表财务];

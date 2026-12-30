@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SA
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`REDIRECT:${u}`); }, notFound: () => { throw new Error("NOT_FOUND"); } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", async (原) => ({
   ...(await 原<typeof import("@/lib/llm")>()),
   llmEnabled: async () => true,
@@ -24,7 +23,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import { draftWakeup } from "@/app/(app)/dashboard/ai";
-import { draftInvite } from "@/app/(app)/channels/ai";
+import { draftInvite } from "@/packs/channels/ui/ai";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 生成战前速览 } from "@/lib/agent/prebrief";

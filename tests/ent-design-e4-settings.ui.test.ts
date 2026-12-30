@@ -25,7 +25,7 @@ beforeAll(async () => {
     const 们=[人('boss','老板'+长,['director']),人('u1','销售甲',['sales']),人('u2','管理员乙',['admin']),人('u3','走了的丙',['sales'],false)];
     const 日志=[{id:'a1',at:'2026-11-28T10:00:00.000Z',userName:'系统管理员',action:'update',entity:'Setting',summary:'改组织规则：超长摘要'+'x'.repeat(80),detail:JSON.stringify({公海:{持有上限开:true,默认上限:3},超长键:'v'.repeat(120)})}];
     window.__render=({页,宽,isAdmin,并入,回款})=>(window.__并入=并入,window.__回款=回款,createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className="set-body" style={{width:宽,boxSizing:'border-box'}}>
-      {页==='零件'?<><Typography.Title level={5}>状态显示名</Typography.Title><span className='set-lock-sent'>已发给总管理</span><span className='mp-note'>备注</span><div className='setm' data-k='setm'><Select open aria-label='下拉' options={[{value:'a',label:'甲'}]}/></div></>:页==='回收站'?<TrashTab/>:页==='日志'?<AuditTab logs={日志}/>:<MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin={isAdmin!==false} 用邮箱登录={false} 企业版 下属可停用={isAdmin===false?['u1']:[]}/>}
+      {页==='零件'?<><Typography.Title level={5}>状态显示名</Typography.Title><span className='set-lock-sent'>已发给总管理</span><span className='mp-note'>备注</span><div className='setm' data-k='setm'><Select open aria-label='下拉' options={[{value:'a',label:'甲'}]}/></div></>:页==='回收站'?<TrashTab/>:页==='日志'?<AuditTab logs={日志}/>:<MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin={isAdmin!==false} 企业版 下属可停用={isAdmin===false?['u1']:[]}/>}
     </div></BusinessProvider></App></ConfigProvider>));`);
   browser = await chromium.launch();
 }, 120_000);

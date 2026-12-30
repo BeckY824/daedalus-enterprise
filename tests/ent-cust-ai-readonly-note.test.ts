@@ -15,8 +15,6 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 视图中跳过: async () => mocks.视图中 }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/app/(app)/customers/[id]/CustomerDetail", () => ({ default: () => null }));
 

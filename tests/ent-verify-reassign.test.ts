@@ -13,13 +13,13 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 恢复, 看已删 } from "@/lib/enterprise/soft-delete";
 import { 销售初判, 撤回验证, 读线索验证 } from "@/lib/project/lead-verify";
@@ -46,6 +46,13 @@ const 挂验证 = (projectId: string, pending = "市场复核") =>
   prisma.entLeadVerify.create({ data: { projectId, verdict: "初验无效", invalidReason: "联系方式无效", pending, verifiedById: 销售.id, verifiedAt: new Date() } });
 const 归谁 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).salesOwnerId;
 const 负责 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId;
+/** T-1752：本人发起的先是待审核，由直属上级过审后才是待确认 */
+async function 过审(id: string) {
+  const h = await prisma.entHandover.findUniqueOrThrow({ where: { id } });
+  expect(h.status).toBe("待审核");
+  当(组长);
+  expect(await 审核通过交接(id, h.toUserId)).toMatchObject({ ok: true });
+}
 
 beforeEach(async () => {
   await resetDb();
@@ -98,6 +105,7 @@ describe("X-77 客户转让：名下有验证中的线索不能换负责人", ()
     当(销售);
     expect(await assignSalesOwner([a], 接手.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, 交接中: 1, 申请移交: true });
     const h = await prisma.entHandover.findFirstOrThrow();
+    await 过审(h.id);
     await 挂验证(p);
     当(接手);
     expect(await 确认交接(h.id)).toMatchObject({ ok: false, error: expect.stringContaining("验证中") });
@@ -174,15 +182,14 @@ describe("撤回验证", () => {
     expect(await 负责(p)).toBe(接手.id);
   });
 
-  it("系统管理员能撤（等销售终验、等认领也算验证中）；不是企业版一律拦", async () => {
+  it("系统管理员能撤（等销售终验、等认领也算验证中）", async () => {
     const p = await 项目(await 客户(销售.id), 销售.id);
     await 挂验证(p, "销售认领");
     expect(await 撤回验证(老板, p)).toEqual({ ok: true });
     expect((await prisma.entLeadVerify.findUniqueOrThrow({ where: { projectId: p } })).pending).toBeNull();
     await prisma.entLeadVerify.update({ where: { projectId: p }, data: { pending: "销售终验", verifiedById: 销售.id } });
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    expect((await 撤回验证(老板, p)).ok).toBe(false);
-    expect((await prisma.entLeadVerify.findUniqueOrThrow({ where: { projectId: p } })).pending).toBe("销售终验");
+    expect(await 撤回验证(老板, p)).toEqual({ ok: true });
+    expect((await prisma.entLeadVerify.findUniqueOrThrow({ where: { projectId: p } })).pending).toBeNull();
   });
 });
 

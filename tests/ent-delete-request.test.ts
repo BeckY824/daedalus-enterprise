@@ -1,4 +1,5 @@
 /** T-1025 删客户、删项目改申请（服务端）：走法、提交、撤回、同意、拒绝、作废、并发；开关关着时照旧。时钟由测试注入，名字都是编造的 */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { readFileSync } from "node:fs";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -11,7 +12,6 @@ vi.mock("@/lib/enterprise/view-as", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/view-as")>();
   return { ...m, 视图写拦: async () => { if (视图.中) throw new m.视图只读错误(); }, 视图中跳过: async () => 视图.中 };
 });
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";

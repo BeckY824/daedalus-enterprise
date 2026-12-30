@@ -16,9 +16,9 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { deleteChannel, deleteMainChannel, toggleChannel, toggleMainChannel } from "@/app/(app)/channels/actions";
+import { deleteChannel, deleteMainChannel, toggleChannel, toggleMainChannel } from "@/packs/channels/ui/actions";
 import { 新数据渠道不行 } from "@/lib/enterprise/channel-main";
-import { 筛渠道 } from "@/lib/enterprise/channel-dash";
+import { 筛渠道 } from "@/packs/channels/lib/channel-dash";
 
 let 老板: string;
 let 负责人: string;

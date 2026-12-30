@@ -146,6 +146,18 @@ describe("改密后旧会话作废", () => {
     expect((await prisma.user.findUnique({ where: { id: 我.id } }))?.passwordChangedAt).toBeInstanceOf(Date);
   });
 
+  it("停用账号：手上的旧票立刻不认，密码对也登不上", async () => {
+    vi.stubEnv("CRM_ENTERPRISE", "1");
+    const 他 = await 建号("销售丙", "old-pass-123");
+    await createSession(他.id);
+    expect((await getSessionUser())?.id).toBe(他.id);
+    await prisma.user.update({ where: { id: 他.id }, data: { active: false } });
+    expect(await getSessionUser()).toBeNull();
+    jar.clear();
+    expect((await login(他.email, "old-pass-123")).ok).toBeFalsy();
+    expect(jar.get("crm_session")).toBeUndefined();
+  });
+
   it("管理员重置别人的密码（写了改密时刻）：那人改密前的票作废，之后登的票能用；没 ims 的老票也作废", async () => {
     const 他 = await 建号("销售甲", "old-pass-123");
     await createSession(他.id);

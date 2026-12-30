@@ -4,7 +4,7 @@
  * 不碰数据库，所以 Prisma 那一层的限定（lib/enterprise/visibility.ts）也能直接用，不会绕回 lib/prisma.ts；
  * 从库里读组织在 org.ts。
  */
-import { 业务角色 as 角色顺序, 部门最多层数, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
+import { 业务角色 as 角色顺序, 部门最多层数, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/role-policy";
 import type { 组织部门 } from "./org-tree";
 import { 建接任表, 建快照表, type 接任行 } from "./post-handover-core";
 
@@ -55,7 +55,7 @@ export type 组织 = {
   无主线索复核人?: string | null;
   /**
    * 可标已开票（12-15 第三批，客户 E-337「系统管理员能勾，并可给指定的人开『可标已开票』，不新增角色」）：系统管理员之外能勾项目「已开票」的人。
-   * Setting enterprise.invoice_markers（JSON 数组 userId），org.ts 读组织 填；只留在职的。取消勾选不看这份（只有系统管理员，lib/project/invoiced.ts）
+   * Setting enterprise.invoice_markers（JSON 数组 userId），org.ts 读组织 填；只留在职的。取消勾选不看这份（只有系统管理员，packs/finance/lib/invoiced.ts）
    */
   可标已开票?: ReadonlySet<string>;
   /** 财务板块的指定人（T-1056，finance-people.ts）：用之前先判 finance-board 开没开，关着当没设；没填的那份 = 用默认（财务 = permissions.ts 开票列表财务，其余 = 没有人） */

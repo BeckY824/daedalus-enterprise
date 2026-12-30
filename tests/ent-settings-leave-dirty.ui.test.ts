@@ -25,7 +25,7 @@ const props = (身份: "系统管理员" | "只读管理员" | "成员", extra: 
   me: { id: "u1", name: "周宁", email: "u1", role: "SALES", title: "" },
   isAdmin: 身份 === "系统管理员", 只读: 身份 === "只读管理员", 只个人: 身份 !== "系统管理员", 身份, 企业版: true,
   我的角色: 身份 === "系统管理员" ? ["director"] : 身份 === "只读管理员" ? ["admin"] : ["sales_mgr"],
-  logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 机器: null,
+  logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [],
   ...extra,
 });
 

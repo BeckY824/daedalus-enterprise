@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({ 关项目: false, user: { id: "", name: "", em
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/lib/business")>(); return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), ...(mocks.关项目 ? { projectMode: false } : {}) }) }; });
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

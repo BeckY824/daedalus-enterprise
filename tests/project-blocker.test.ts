@@ -14,9 +14,9 @@
  *   - 阻碍原因字典：11 个种子、增删改停合并，前台新加的进待审核
  * 测试数据全是虚构的人名
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import dayjs from "dayjs";
 import { prisma } from "@/lib/prisma";
@@ -623,15 +623,12 @@ describe("企业版卡点", () => {
       expect(await 谁认领(甲.id)).toEqual([散.id]);
     });
 
-    it("进公海清组员（X-72）：没负责人，组员的认领行原样留着；不是企业版什么都不挪", async () => {
+    it("进公海清组员（X-72）：没负责人，组员的认领行原样留着", async () => {
       const 甲 = await 发();
       await 认领卡点(组员, 甲.id);
       expect(await 放回公海(销售, 项目)).toEqual({ ok: true });
       expect(await prisma.projectMember.count({ where: { projectId: 项目, userId: 组员.id } })).toBe(0);
       expect(await prisma.$transaction((tx) => 卡点随项目换人(tx, 项目, 组员.id, "", 总管.id))).toBe(0);
-      expect(await 谁认领(甲.id)).toEqual([组员.id]);
-      vi.stubEnv("CRM_ENTERPRISE", "");
-      expect(await prisma.$transaction((tx) => 卡点随项目换人(tx, 项目, 组员.id, 散.id))).toBe(0);
       expect(await 谁认领(甲.id)).toEqual([组员.id]);
     });
   });
@@ -830,19 +827,6 @@ describe("企业版卡点", () => {
     expect([await prisma.entBlockerClaim.count(), await prisma.entBlockerReasonLink.count()]).toEqual([认领数, 链数]);
     // 改版后的卡点照新流程走
     expect(await 认领卡点(组长, 处理中)).toMatchObject({ ok: true });
-  });
-
-  it("不是企业版：发不了、一行不写，交接、改版什么都不做", async () => {
-    const f = await 沟通();
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    expect(await 发布卡点(销售, f, 卡)).toMatchObject({ ok: false, error: "卡点是企业版的功能" });
-    expect(await 项目的卡点(销售, 项目)).toEqual([]);
-    expect((await 卡点看板(总管)).开).toBe(false);
-    expect(await 原因字典()).toEqual([]);
-    expect(await prisma.$transaction((tx) => 交接卡点(tx, 销售.id, 组长.id, 总管.id, []))).toBe(0);
-    expect(await 卡点改版()).toBe(0);
-    expect(await prisma.entBlocker.count()).toBe(0);
-    expect(await prisma.entBlockerReason.count()).toBe(0);
   });
 
   it("E-772 号码型项目名：客户在公海时看板卡片和项目筛选下拉都打码，正常名原样", async () => {

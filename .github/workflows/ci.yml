@@ -44,10 +44,6 @@ jobs:
         # 上线用到的依赖有高危及以上漏洞就红（H-068，10-04 起）。修不了上游的用 package.json 的 overrides 钉住
       - run: npm audit --omit=dev --audit-level=high
       - run: npx prisma generate
-        # 托管版的控制面客户端也要生成，否则 import @/generated/control 编译不过
-      - run: npx prisma generate --schema=prisma/control.prisma
-        env:
-          CONTROL_DATABASE_URL: file:/tmp/control-ci.db
       - run: npx tsc --noEmit
       - run: npx eslint .
 
@@ -109,7 +105,7 @@ jobs:
   unit:
     # 11-17：4 片各 10–14 分钟，是 CI 关键路径；仓库公开、runner 免费，拆成 8 片
     # 12-06：vitest 自带 --shard 按文件哈希切、不看耗时（12 轮实测各片中位 687～1148 秒，最长 1498），改成 10 片、
-    # 按 scripts/ci/unit-timing.json 的逐文件实测秒数均分（scripts/ci/unit-shards.mjs，每片自己算、结果一致），各片估算同为 ~590 秒
+    # 按 scripts/ci/unit-timing.json 的逐文件实测秒数均分（scripts/ci/unit-shards.mjs，每片自己算、结果一致），各片估算同为 ~740 秒
     # 12-23：用例涨到两千多份，按 12-09 的旧表分，各片实际 19–42 分钟。换成最近 5 轮的中位数、每个文件另计 2 秒启动，改 12 片，估各 ~23 分钟。
     # 12-23 又一轮：12 片合计约 272 分钟机器时间，分得再匀每片也要 ~25 分钟；改 20 片，估最慢 ~16.5 分钟（目标每片 ≤18 分）。
     # 代价：同时最多 20 台，E2E / 排版要等单测让出机器，整轮估 ~30 分钟，不比 12 片短
@@ -160,10 +156,6 @@ jobs:
         run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
       - if: steps.scope.outputs.run == 'true'
         run: npx prisma generate
-      - if: steps.scope.outputs.run == 'true'
-        run: npx prisma generate --schema=prisma/control.prisma
-        env:
-          CONTROL_DATABASE_URL: file:/tmp/control-ci.db
       # 浏览器按 Playwright 版本缓存：命中了下面那步只补系统依赖，不再每次下载 Chromium（10-24 提速）
       - name: 缓存 Playwright 浏览器
         if: steps.scope.outputs.run == 'true'
@@ -259,10 +251,6 @@ jobs:
           restore-keys: |
             next-${{ github.job }}-${{ hashFiles('package-lock.json') }}-
       - run: npx prisma generate
-        # 托管版的控制面客户端也要生成，否则 import @/generated/control 编译不过
-      - run: npx prisma generate --schema=prisma/control.prisma
-        env:
-          CONTROL_DATABASE_URL: file:/tmp/control-ci.db
       # 默认网页验生产构建，避免只验证 dev server；仍使用隔离 E2E 库。
       # 每片各自 next build、各自跑 globalSetup 建空库；片内仍按文件串行
       # 网页用例在开着企业版开关的服务器上跑（2026-10-27）：桌面端 / 团队版攒下的流程就是企业版的回归标准。
@@ -320,9 +308,6 @@ jobs:
       # 装依赖断网（Prisma 引擎下载 ECONNRESET，10-28 #47 后 main 红过）重试 2 次，别整轮重跑
       - run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
       - run: npx prisma generate
-      - run: npx prisma generate --schema=prisma/control.prisma
-        env:
-          CONTROL_DATABASE_URL: file:/tmp/control-ci.db
       # 只有企业版才有的流程（2026-10-27）：四类账号、导入导出权限、跳转、组织设置、项目公海整体转让。
       # 自己的库和种子（e2e-ent/global-setup.ts），测试密码每轮随机、不进仓库
       - run: npm run test:ent -- ${{ matrix.files }} ${{ env.ENT_CI_FULL != 'true' && '--max-failures=2' || '' }}
@@ -367,9 +352,6 @@ jobs:
           restore-keys: |
             next-${{ github.job }}-${{ hashFiles('package-lock.json') }}-
       - run: npx prisma generate
-      - run: npx prisma generate --schema=prisma/control.prisma
-        env:
-          CONTROL_DATABASE_URL: file:/tmp/control-ci.db
       # 发版前排版闸门（10-19）：企业版服务（e2e-layout/企业版.ts 建库灌数据，10-28 起）+ 像真客户的数据，1024/1280/1366 × AI 栏常驻 / 左栏最宽量主要页面越界、被盖住。
       # 这几天的显示 bug 都是客户先发现的，以后让它在这里先红。规则见 e2e/layout-audit.ts，不许为了变绿放宽
       # 不用 --shard：它按用例条数切、不看耗时。哪片跑哪几份写在 playwright.layout.config.ts 的分片表里，按实测秒数排（10-28）
@@ -419,9 +401,6 @@ jobs:
           restore-keys: |
             next-${{ github.job }}-${{ hashFiles('package-lock.json') }}-
       - run: npx prisma generate
-      - run: npx prisma generate --schema=prisma/control.prisma
-        env:
-          CONTROL_DATABASE_URL: file:/tmp/control-ci.db
       - name: A：全员看全部 + 首屏 JS
         # 红了也把这轮的表留下，Summary 里看得到
         run: |
@@ -468,9 +447,6 @@ jobs:
           restore-keys: |
             next-${{ github.job }}-${{ hashFiles('package-lock.json') }}-
       - run: npx prisma generate
-      - run: npx prisma generate --schema=prisma/control.prisma
-        env:
-          CONTROL_DATABASE_URL: file:/tmp/control-ci.db
       - name: B：按组织看（第一台）
         id: gate
         # 线 400（11-02 用户放宽）：同一份代码 CI 上 114～367 ms，300 太贴机器波动；A 还是 300
@@ -533,9 +509,6 @@ jobs:
           restore-keys: |
             next-${{ github.job }}-${{ hashFiles('package-lock.json') }}-
       - run: npx prisma generate
-      - run: npx prisma generate --schema=prisma/control.prisma
-        env:
-          CONTROL_DATABASE_URL: file:/tmp/control-ci.db
       - name: B：按组织看（重测，新机器）
         # 同一提交、新机器、整轮重压，线仍 400；这一步红 = B 最终红（两台都红）
         run: |

@@ -4,6 +4,7 @@
  * 企业版「按组织看客户」开着；范围写在快路径的 SQL 里，可见范围一改这里就红。
  * 用拷出来的一份库、显式单连接，不碰共用的测试库。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -183,7 +184,7 @@ describe("关键词分页 = 老路", () => {
   });
 
   it("接不住的组合回 null，调用方走老路", async () => {
-    for (const sp of [{}, { keyword: "  " }, { keyword: "甲", batch: "b" }, { keyword: "甲", level: "A" }, { keyword: "甲", dept: "d" }, { keyword: "甲", createdWithin: "month" }, { keyword: "甲", directOf: "x" }, { keyword: "甲", country: "CN" }, { keyword: "甲", source: "s" }] as 客户条件[])
+    for (const sp of [{}, { keyword: "  " }, { keyword: "甲", batch: "b" }, { keyword: "甲", level: "A" }, { keyword: "甲", createdWithin: "month" }, { keyword: "甲", directOf: "x" }, { keyword: "甲", country: "CN" }, { keyword: "甲", source: "s" }] as 客户条件[])
       expect(await 以谁的身份(老板, () => 关键词分页(sp, 1, 20))).toBeNull();
   });
 

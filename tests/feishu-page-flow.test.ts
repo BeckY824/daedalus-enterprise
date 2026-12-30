@@ -13,17 +13,17 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 二期起键, 首条起键 } from "@/lib/enterprise/tri-state-quota";
-import { 未计入话of } from "@/lib/enterprise/feishu-short-raw";
-import { 页上挑客户写入, 页上处理入站 } from "@/lib/enterprise/feishu-page-flow";
-import { 待确认列表 } from "@/lib/enterprise/feishu-inbox";
-import { 初始态, 存态, 读卡片态, type 附项, type 发卡依赖 } from "@/lib/enterprise/feishu-card-flow";
-import { 暂存附件们, 读暂存清单 } from "@/lib/enterprise/feishu-attach";
-import type { 挂依赖 } from "@/lib/enterprise/feishu-attach";
+import { 未计入话of } from "@/packs/feishu/lib/feishu-short-raw";
+import { 页上挑客户写入, 页上处理入站 } from "@/packs/feishu/lib/feishu-page-flow";
+import { 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";
+import { 初始态, 存态, 读卡片态, type 附项, type 发卡依赖 } from "@/packs/feishu/lib/feishu-card-flow";
+import { 暂存附件们, 读暂存清单 } from "@/packs/feishu/lib/feishu-attach";
+import type { 挂依赖 } from "@/packs/feishu/lib/feishu-attach";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { SessionUser } from "@/lib/auth";
 
@@ -330,7 +330,7 @@ describe("271-5 聊天原文太短也弹", () => {
   });
   it("网页表单记「在吗」（没有聊天原文）：照旧走轻提示判断，不被聊天原文判断插手", async () => {
     const { 短沟通提示 } = await import("@/lib/enterprise/tri-state-detail");
-    const { 未计入判, 原文不足字数 } = await import("@/lib/enterprise/feishu-short-raw");
+    const { 未计入判, 原文不足字数 } = await import("@/packs/feishu/lib/feishu-short-raw");
     const { 客户 } = await 造行("选人");
     const f = await prisma.followUp.create({ data: { customerId: 客户.id, ownerId: 我.id, type: "OTHER", title: "微信", content: "在吗" } });
     expect(await 原文不足字数(f.id)).toBeNull();

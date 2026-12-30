@@ -8,6 +8,7 @@
  *   2. 必填只管新建、和原来就有号码的；原来没电话的人改备注不用先编一个号码
  *   3. **查重没有被放宽**：规整后精确比对照旧拦；空电话不拿来比（两个没留电话的人不是同一个人）
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

@@ -6,6 +6,7 @@
  *   - 飞书开关关着：只有站内行（飞书状态「没推」）、不发请求
  * 钟用假 Date，不写死日历日期。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
@@ -17,6 +18,7 @@ import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 交接通知 } from "@/lib/enterprise/notice-sources";
 import { 等通知推完 } from "@/lib/enterprise/notify";
@@ -35,6 +37,16 @@ const 一笔 = () => prisma.entHandover.findFirstOrThrow();
 const 落空们 = (userId: string, hid: string) => prisma.entNotice.findMany({ where: { userId, dedupeKey: `handover:${hid}:落空` } });
 const 作废接手们 = (userId: string, hid: string) => prisma.entNotice.findMany({ where: { userId, dedupeKey: `handover:${hid}:作废:接手` } });
 const 天 = 24 * 60 * 60_000;
+
+/** 负责人本人发起的先过直属上级审核（T-1752）：组长走真的 审核通过交接；审完换回原来登录的人，返回审过的那一行 */
+async function 过审() {
+  const h = await prisma.entHandover.findFirstOrThrow({ where: { status: "待审核" } });
+  const 原 = mocks.user;
+  当(组长);
+  expect(await 审核通过交接(h.id, h.toUserId)).toMatchObject({ ok: true });
+  mocks.user = 原;
+  return prisma.entHandover.findUniqueOrThrow({ where: { id: h.id } });
+}
 
 beforeEach(async () => {
   await resetDb();
@@ -66,7 +78,7 @@ describe("确认移交落空 → 通知确认人", () => {
   it("客户在等确认期间被转走：确认人收到一条落空通知（站内），重复走通知不重发", async () => {
     const a = await 客户(销售.id);
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     // 模拟等确认期间被自动流转走
     await prisma.customer.update({ where: { id: a.id }, data: { salesOwnerId: 同事.id } });
     当(接手);
@@ -87,7 +99,7 @@ describe("确认移交落空 → 通知确认人", () => {
     const a = await 客户(销售.id);
     const b = await 客户(销售.id);
     await assignSalesOwner([a.id, b.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     await prisma.customer.update({ where: { id: a.id }, data: { salesOwnerId: 同事.id } });
     当(接手);
     expect(await 确认交接(h.id)).toMatchObject({ ok: true, 客户: 1 });
@@ -99,7 +111,7 @@ describe("确认移交落空 → 通知确认人", () => {
   it("按时确认、客户都还在：不发落空通知", async () => {
     const a = await 客户(销售.id);
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     当(接手);
     expect(await 确认交接(h.id)).toMatchObject({ ok: true, 客户: 1 });
     expect(await 落空们(接手.id, h.id)).toHaveLength(0);
@@ -111,7 +123,7 @@ describe("确认移交落空 → 通知确认人", () => {
     try {
       const a = await 客户(销售.id);
       await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-      const h = await 一笔();
+      const h = await 过审();
       await prisma.customer.update({ where: { id: a.id }, data: { salesOwnerId: 同事.id } });
       当(接手);
       await 确认交接(h.id);
@@ -127,16 +139,17 @@ describe("确认移交落空 → 通知确认人", () => {
 });
 
 describe("申请超时作废 → 接手人也收到", () => {
-  const 过了 = async (h: { createdAt: Date }, 毫秒: number) => {
+  /** 7 天从审核通过那一刻起算（handover-expire.ts：reviewedAt ?? createdAt） */
+  const 过了 = async (h: { reviewedAt: Date | null }, 毫秒: number) => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(h.createdAt.getTime() + 毫秒));
+    vi.setSystemTime(new Date(h.reviewedAt!.getTime() + 毫秒));
     return 挂起移交作废();
   };
 
   it("作废那一遍给接手人记一条「已作废、不用确认」；再扫不重发；作废前（预告期）不发", async () => {
     const a = await 客户(销售.id);
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     await 过了(h, 6 * 天 + 60_000);
     expect(await 作废接手们(接手.id, h.id)).toHaveLength(0);
     expect(await 过了(h, 7 * 天 + 60_000)).toBe(1);

@@ -7,6 +7,7 @@
  * 走的是和界面一样的管线：文件字节 → 读xlsx / 解码CSV+解析CSV → 成表 → 猜列 → 预览 / 执行 / 撤销。
  * xlsx 夹具由 tests/fixtures/r2-data-make.py 用 openpyxl 生成。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";

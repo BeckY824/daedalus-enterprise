@@ -26,13 +26,13 @@ vi.mock("@/lib/prisma", async () => {
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
 // 飞书推送不出网
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
-import { 发主题动作, 回复主题动作, 关闭主题动作 } from "@/app/(app)/customers/[id]/coach-topic-actions";
+import { 读项目主题 } from "@/packs/coach/lib/coach-topic-db";
+import { 发主题动作, 回复主题动作, 关闭主题动作 } from "@/packs/coach/ui/customers/id/coach-topic-actions";
 import { 北京时刻 } from "./helpers/beijing-date";
 import { invalidateSettingsCache } from "@/lib/settings";
 

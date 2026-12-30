@@ -13,8 +13,8 @@ import ts from "typescript";
 /** 「文件:列 key」→ 为什么原值能直接给人看 */
 const 直接显示原值: Record<string, string> = {
   "src/app/(app)/projects/cold/ColdListView.tsx:项目": "项目名，电脑表格同样显示原值；行由 读冷项目列表 按可见范围读出",
-  "src/app/(app)/invoicing/InvoiceAskList.tsx:客户": "客户显名，只给财务看，电脑表格同样显示原值",
-  "src/app/(app)/invoicing/InvoiceAskList.tsx:title": "开票抬头，只给财务看，电脑表格同样显示原值",
+  "src/packs/finance/ui/invoicing/InvoiceAskList.tsx:客户": "客户显名，只给财务看，电脑表格同样显示原值",
+  "src/packs/finance/ui/invoicing/InvoiceAskList.tsx:title": "开票抬头，只给财务看，电脑表格同样显示原值",
 };
 
 const 根 = path.resolve(__dirname, "..");

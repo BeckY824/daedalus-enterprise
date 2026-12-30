@@ -89,7 +89,7 @@ const 项归段: ReadonlyArray<readonly [string, string]> = [
   ...分到("editwho", "org.settings_who"),
   ...分到("duties", "org.trash_helpers", "org.invoice_markers", "org.finance_people"),
   ...分到("feishu", "org.sync", "org.feishu_push", "org.act.orgsynccard", "org.act.feishuconnectcard"),
-  ...分到("ai", "org.switch.recording_star", "business.star_confirmers", "business.coach_desk", "business.skill_score", "business.act.skillscorecard"),
+  ...分到("ai", "org.switch.recording_star", "business.star_confirmers", "business.playbook_reviewers", "business.coach_desk", "business.skill_score", "business.act.skillscorecard"),
   ...分到("recycle", "project.limit", "project.timeout", "project.multi_pool"),
   ...分到("commission", "project.act.projectsettingstab14", "org.switch.finance_board", "org.finance_gate", "org.finance_low_price", "org.finance_days", "project.commission"),
   ...分到("members", "org.stats_start", "org.act.statsstartrow"),

@@ -3,6 +3,7 @@
  * 另把「直接带来客户数」说成「签约笔数」。修法：合计由工具算好、与各行之和相等；提示词写死「合计照抄、指标名照工具口径名」。
  * 入口：首页 X³ 与飞书卡入站同走 runAgent，这里经 runAgent 原问法（意图直连）走一遍。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -21,7 +22,7 @@ const 抄 = (ms: { role: string; content: unknown }[]) => ms.map((m) => ({ role:
 const authMock = vi.hoisted(() => ({ user: { id: "", name: "老板", email: "boss@local", role: "ADMIN", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => authMock.user }));
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 vi.mock("@/lib/llm", () => ({
   buildSystemPrompt: () => "系统提示",

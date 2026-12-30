@@ -3,10 +3,7 @@
  * 原来和云端「我的反馈」接口、运营台回复一起钉在 tests/feedback-thread.test.ts，那两处 12c 删了，纯规则挪到这里。
  */
 import { describe, it, expect } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
 
-const 根 = path.resolve(__dirname, "..");
 
 describe("纯规则", () => {
   const 回 = (id: string, at: string) => ({ id, at, 谁: "团队" as const, body: `回复${id}` });
@@ -42,13 +39,5 @@ describe("纯规则", () => {
     expect(规整反馈([{ id: 1 }, { id: "a", at: "t", body: "b", 消息: [{ id: "m", at: "t", 谁: "黑客", body: "x" }, 回("ok", "t")] }])).toEqual([
       { id: "a", at: "t", body: "b", 消息: [回("ok", "t")] },
     ]);
-  });
-});
-
-describe("存量库", () => {
-  it("control.prisma 和 control-migrations/ 都有 FeedbackMessage", () => {
-    expect(fs.readFileSync(path.join(根, "prisma/control.prisma"), "utf8")).toContain("model FeedbackMessage");
-    const sql = fs.readFileSync(path.join(根, "control-migrations/027-feedback-message.sql"), "utf8");
-    expect(sql).toContain('CREATE TABLE IF NOT EXISTS "FeedbackMessage"');
   });
 });

@@ -1,9 +1,9 @@
 /** 装配层：首页、客户页、项目页要看板包给的东西（解耦，T-1707），只在服务端用。没装回空的、说没开通；出错照原样往外抛 */
 import dayjs from "dayjs";
 import { 装着 } from "./installed";
-import { 复盘点阵of } from "@/lib/project/review-tabs-db";
-import { 看板三态点 } from "@/lib/project/board-tri-dots";
-import { 生成项目复盘卡, type 复盘结果 } from "@/lib/project/review-card";
+import { 复盘点阵of } from "@/packs/board/lib/review-tabs-db";
+import { 看板三态点 } from "@/packs/board/lib/board-tri-dots";
+import { 生成项目复盘卡, type 复盘结果 } from "@/packs/board/lib/review-card";
 import { 算点阵 } from "@/lib/project/follow-dots";
 import type { 包名 } from "@/lib/pack-slots";
 

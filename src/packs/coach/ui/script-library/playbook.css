@@ -1,0 +1,21 @@
+/* 话术库「打法」页签：类名带 pb- 前缀；只用现有变量，深色跟着走 */
+.pb-block { padding: var(--s3) 0; min-width: 0; }
+.pb-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 0 var(--card-pad) var(--s2); }
+.pb-follow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pb-follow .ant-select { min-width: 200px; }
+.pb-row { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; width: 100%; padding: 10px var(--card-pad); border: 0; border-top: 1px solid var(--line-soft); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pb-row:hover { background: var(--row-hover); }
+.pb-title { flex: 1 1 200px; min-width: 0; font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+.pb-meta { color: var(--muted); font-size: var(--fs-note); overflow-wrap: anywhere; }
+.pb-tag { font-size: var(--fs-note); white-space: nowrap; }
+.pb-tag-warn { color: var(--warning-text); }
+.pb-field { margin-bottom: 12px; min-width: 0; }
+.pb-field > b { display: block; margin-bottom: 4px; font-weight: var(--fw-strong); }
+.pb-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pb-err { color: var(--danger-text); font-size: var(--fs-note); }
+.pb-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--s3); }
+.pb-drawer .ant-drawer-title { white-space: normal; overflow-wrap: anywhere; }
+.pb-drawer .ant-select, .pb-drawer .pb-back { width: 100%; }
+@media (max-width: 767px) {
+  .pb-drawer .ant-btn, .pb-tools .ant-btn { min-height: 44px; }
+}

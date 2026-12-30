@@ -6,7 +6,6 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -15,13 +14,13 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 改项目节点 } from "@/lib/project/node-write";
-import { 补底价键, 读底价提示, 读项目提成, 存项目底价, 更正实际提成 } from "@/lib/project/commission-db";
-import { 补发补底价提醒 } from "@/lib/project/commission-baseprice-resend";
-import { 标提成已线下结清 } from "@/lib/project/commission-offline";
+import { 补底价键, 读底价提示, 读项目提成, 存项目底价, 更正实际提成 } from "@/packs/finance/lib/commission-db";
+import { 补发补底价提醒 } from "@/packs/finance/lib/commission-baseprice-resend";
+import { 标提成已线下结清 } from "@/packs/finance/lib/commission-offline";
 import { 读组织 } from "@/lib/enterprise/org";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 项目一段 } from "../src/app/(app)/overview/project-stats";
+import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
 
 type 人 = { id: string; name: string; role: string };
 let 总管: 人, 经理: 人, 乙: 人;

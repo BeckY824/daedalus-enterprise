@@ -6,7 +6,7 @@ import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Segmented, Space, Switch } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { CardSave } from "../SaveBar";
-import { 角色名, 业务角色 as 业务角色们 } from "@/lib/sync/dept-policy";
+import { 角色名, 业务角色 as 业务角色们 } from "@/lib/role-policy";
 import { 存卡点角色开关Action } from "@/app/(app)/projects/blocker-actions";
 import { type 卡点角色开关, type 卡点范围 } from "@/lib/project/blocker-rules";
 import { 存法 } from "./project-shared";

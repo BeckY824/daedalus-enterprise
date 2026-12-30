@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 读组织 } from "@/lib/enterprise/org";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 固定实际提成, 存提成分配, 读项目提成 } from "@/lib/project/commission-db";
+import { 固定实际提成, 存提成分配, 读项目提成 } from "@/packs/finance/lib/commission-db";
 import { 停用分拣 } from "@/lib/offboard-db";
 
 // 固定时钟（某个周三北京 10:00；只假 Date）

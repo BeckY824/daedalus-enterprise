@@ -13,7 +13,6 @@ vi.mock("@/lib/check-then-write", async (原) => {
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -24,21 +23,21 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import * as 动 from "@/app/(app)/projects/[id]/finance/platform-actions";
-import { 确认回款 } from "@/lib/project/proof-db";
-import { 记回款 } from "@/app/(app)/projects/payment-actions";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import * as 动 from "@/packs/finance/ui/projects/id/finance/platform-actions";
+import { 确认回款 } from "@/packs/finance/lib/proof-db";
+import { 记回款 } from "@/packs/finance/ui/projects/payment-actions";
 import { 不能彻底删话, 进了批次话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 批次作废不能确认话 } from "@/lib/project/finance-board/states";
-import { 应收of, 拆老单, 分 } from "@/lib/project/finance-board/money";
+import { 应收of, 拆老单, 分 } from "@/packs/finance/lib/board/money";
 import { 财务免了 } from "@/lib/project/finance-board/required-slots";
-import { 导出核对表 } from "@/lib/project/recon-export";
-import { 比对核对表, 读核对表, 平台单开票不写话 } from "@/lib/project/recon-import";
+import { 导出核对表 } from "@/packs/finance/lib/recon-export";
+import { 比对核对表, 读核对表, 平台单开票不写话 } from "@/packs/finance/lib/recon-import";
 import { 写xlsx } from "@/lib/xlsx-write";
 import { 填表 } from "./helpers/recon-seed";
-import { 读财务必填 } from "@/lib/project/finance-board/gate-db";
+import { 读财务必填 } from "@/packs/finance/lib/board/gate-db";
 import { 平台单提示 } from "@/lib/project/finance-board/required-slots";
-import { 换平台开票字, 批次分表 } from "@/lib/project/finance-board/platform-show";
+import { 换平台开票字, 批次分表 } from "@/packs/finance/lib/board/platform-show";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 别人: 人, 主管: 人, 只读: 人, 财务: 人, 管: 人, 生产: 人, 发运: 人, 客户id = "";
@@ -318,7 +317,7 @@ describe("别处跟着", () => {
     await 以(销售, () => 记回款(q, { paidAt: 今, currency: "CNY", amount: 2 }));
     const 普 = await prisma.entProjectPayment.findFirstOrThrow({ where: { projectId: q } });
     expect(await 以(财务, () => 确认回款(财务, 普.id, new Date(T0), "platform"))).toMatchObject({ ok: false });
-    const { 凭证卡数据of } = await import("@/lib/project/proof-card-db");
+    const { 凭证卡数据of } = await import("@/packs/finance/lib/proof-card-db");
     const { 读组织 } = await import("@/lib/enterprise/org");
     const 行 = await prisma.project.findUniqueOrThrow({ where: { id: p } });
     expect((await 以(财务, async () => 凭证卡数据of(财务, await 读组织(), 行)))!.回款.平台单).toBe(true);

@@ -9,7 +9,6 @@ vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`
 vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("next-auth", () => ({ default: () => ({ handlers: {}, signIn: () => {}, signOut: () => {}, auth: async () => (mocks.user ? { user: mocks.user } : null) }) }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -23,15 +22,15 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import { 读财务待办 } from "@/lib/project/finance-board/board-todo";
-import { 读待办详情 } from "@/lib/project/finance-board/todo-detail";
-import { 平台待核取消SQL, 平台待确认退货SQL } from "@/lib/project/finance-board/platform-rule.mjs";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
+import { 读待办详情 } from "@/packs/finance/lib/board/todo-detail";
+import { 平台待核取消SQL, 平台待确认退货SQL } from "@/packs/finance/lib/board/platform-rule.mjs";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
-import { 确认回款 } from "@/lib/project/proof-db";
-import * as 退动 from "@/app/(app)/projects/[id]/finance/refund-actions";
-import { 登记话 } from "@/lib/project/finance-board/refund-new";
-import * as 平台 from "@/app/(app)/projects/[id]/finance/platform-actions";
+import { 确认回款 } from "@/packs/finance/lib/proof-db";
+import * as 退动 from "@/packs/finance/ui/projects/id/finance/refund-actions";
+import { 登记话 } from "@/packs/finance/lib/board/refund-new";
+import * as 平台 from "@/packs/finance/ui/projects/id/finance/platform-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 财二: 人, 生产: 人, 发运: 人, 项目id = "", 客户id = "";

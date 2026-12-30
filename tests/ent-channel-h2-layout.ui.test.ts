@@ -14,7 +14,7 @@ const plugin: Plugin = { name: "h2-layout", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/actions$/, `const f=async()=>({ok:true,id:'x'});
+  stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, `const f=async()=>({ok:true,id:'x'});
     export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,addChannelInvest=f,deleteChannelInvest=f;
     export const listChannelInvests=async()=>({ok:true,能录:window.__能录!==false,rows:[]});`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -24,7 +24,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import ChannelsView from '@/app/(app)/channels/ChannelsView';
+    import ChannelsView from '@/packs/channels/ui/ChannelsView';
     const 长='某某超长跨境电商直播间合作渠道华东区旗舰店'.repeat(2);
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'李小花',email:'s2',role:'SALES',active:true}];
     const 统=(n)=>({关联线索:n,有效线索:n,已判定:n,关联商机:1,关联订单:1,关联项目:n,累计成交:[{币种:'CNY',合计:1200}],当前投入:[{币种:'CNY',合计:600}],产出比:2,产出比说明:'还没录投入',累计运营天数:3,线索转商机:{分子:1,分母:n,比例:1/n},商机转订单:{分子:0,分母:0,比例:null}});
@@ -51,7 +51,7 @@ async function 打开(width: number, o: Record<string, unknown> = {}, 触屏 = f
   const 壳 = 窄 ? "padding:0 16px" : "margin-left:232px;padding:0 24px";
   await page.route("http://h2.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='${壳}'></div>` }));
   await page.goto("http://h2.test/channels");
-  await page.addStyleTag({ content: 读全局样式() + ["chan-kpi-cards", "chan-cell-cards", "chan-default-cols"].map((n) => readFileSync(`src/app/(app)/channels/${n}.css`, "utf8")).join("\n") });
+  await page.addStyleTag({ content: 读全局样式() + ["chan-kpi-cards", "chan-cell-cards", "chan-default-cols"].map((n) => readFileSync(`src/packs/channels/ui/${n}.css`, "utf8")).join("\n") });
   await page.evaluate((x) => { (window as unknown as { __能录: boolean }).__能录 = x; }, o.能录 !== false);
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);

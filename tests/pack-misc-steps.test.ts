@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const 包里 = vi.hoisted(() => ({ 凭据: vi.fn(async () => ({ appId: "a", appSecret: "b" })), 邀请: vi.fn(async () => ({ ok: true as const, message: "话" })) }));
-vi.mock("@/lib/enterprise/feishu-login", async (原) => ({ ...(await 原<object>()), 飞书登录凭据: 包里.凭据 }));
-vi.mock("@/app/(app)/channels/ai", () => ({ draftInvite: 包里.邀请 }));
+vi.mock("@/packs/feishu/lib/feishu-login", async (原) => ({ ...(await 原<object>()), 飞书登录凭据: 包里.凭据 }));
+vi.mock("@/packs/channels/ui/ai", () => ({ draftInvite: 包里.邀请 }));
 import { 服务端零散口of } from "@/packs/misc-server-steps";
 import { 零散口of } from "@/packs/misc-steps";
 

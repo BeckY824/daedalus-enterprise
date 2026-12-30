@@ -29,10 +29,10 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {themeConfig} from '@/lib/theme';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import DataShell from '@/app/(app)/overview/DataShell';
-    import BoardTodos from '@/app/(app)/overview/BoardTodos';
-    import {ProjectNowView} from '@/app/(app)/overview/ProjectStatsView';
-    import {项目漏斗of} from '@/app/(app)/overview/funnel';
+    import DataShell from '@/packs/board/ui/overview/DataShell';
+    import BoardTodos from '@/packs/board/ui/overview/BoardTodos';
+    import {ProjectNowView} from '@/packs/board/ui/overview/ProjectStatsView';
+    import {项目漏斗of} from '@/packs/board/ui/overview/funnel';
     const root=createRoot(document.getElementById('root'));
     const 数={阶段:[{phase:'线索',count:5,amount:0}],节点:[],流失拆出:{项目合并:0,重复线索:0},结局:[],公海:0,外币:7,待核:{商机:0,订单:0},漏斗:项目漏斗of([{phase:'线索',result:null}]),按人:[],线索节点:[],线索转商机:0};
     const 行=['逾期','今天','之后'].map((组,i)=>({key:'task:'+i,kind:'task',id:String(i),时间:null,明确钟点:true,内容:'跟进',customerId:'c'+i,customerName:'客户',projectName:null,ownerId:'u1',ownerName:'负责人',组,去:'/projects/p'+i}));
@@ -51,7 +51,7 @@ async function 开(width: number, 页签: "todo" | "data", 带选人: boolean): 
   await page.route("http://ui1226.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='padding:0 12px'></div>" }));
   await page.goto("http://ui1226.test/overview");
   await page.addStyleTag({ content: 读全局样式() });
-  await page.addStyleTag({ path: path.resolve("src/app/(app)/overview/review-cards.css") });
+  await page.addStyleTag({ path: path.resolve("src/packs/board/ui/overview/review-cards.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([a, b]) => (window as unknown as { __画: (x: string, y: boolean) => void }).__画(a as string, b as boolean), [页签, 带选人] as const);
   await page.locator(".data-shell-tabs .ant-tabs-tab").first().waitFor();

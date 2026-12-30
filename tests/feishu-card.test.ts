@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { 卡_已写入, 卡_选客户, 卡_写前确认, 卡_结果, 卡消息体, 勾选项们, 读键, 读表单勾选, 键of } from "@/lib/enterprise/feishu-card";
+import { 卡_已写入, 卡_选客户, 卡_写前确认, 卡_结果, 卡消息体, 勾选项们, 读键, 读表单勾选, 键of } from "@/packs/feishu/lib/feishu-card";
 
 const 项们 = 勾选项们({
   文字条数: 6,

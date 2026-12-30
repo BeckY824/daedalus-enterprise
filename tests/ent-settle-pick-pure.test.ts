@@ -5,7 +5,7 @@
  * 边界表（输入 → 期望）写在各用例里，断言带期望值。
  */
 import { describe, it, expect } from "vitest";
-import { 取结算口径, 底价对我隐藏, 算结算金额提成, 规整按人提成比例, 按人提成比例问题, 结算口径们, 固定行说明 } from "@/lib/project/commission";
+import { 取结算口径, 底价对我隐藏, 算结算金额提成, 规整按人提成比例, 按人提成比例问题, 结算口径们, 固定行说明 } from "@/packs/finance/lib/commission";
 
 const 全关 = { 每人选: false, 隐底价: false };
 const 只选 = { 每人选: true, 隐底价: false };

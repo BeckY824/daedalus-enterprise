@@ -7,7 +7,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -16,12 +15,12 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import { 读财务总览, type 额 } from "@/lib/project/finance-board/board-sum";
-import { 付款情况 } from "@/lib/project/finance-board/stage-view-db";
-import { 放行摆数们 } from "@/lib/project/finance-board/shipment-amounts";
-import { 阶段话 } from "@/lib/project/finance-board/stage-db";
-import { 存销售订单号Action } from "@/app/(app)/invoicing/board/order-no-actions";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 读财务总览, type 额 } from "@/packs/finance/lib/board/board-sum";
+import { 付款情况 } from "@/packs/finance/lib/board/stage-view-db";
+import { 放行摆数们 } from "@/packs/finance/lib/board/shipment-amounts";
+import { 阶段话 } from "@/packs/finance/lib/board/stage-db";
+import { 存销售订单号Action } from "@/packs/finance/ui/invoicing/board/order-no-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 别人: 人, 财务: 人, 管: 人, 客户id = "";

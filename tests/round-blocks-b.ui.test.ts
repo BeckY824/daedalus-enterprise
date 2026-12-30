@@ -15,7 +15,7 @@ import { 导出名 } from "./helpers/action-stubs";
 import { 读全局样式, 读样式文件 } from "./css-read";
 
 const 区 = path.resolve("src/app/(app)");
-const 样式们 = ["invoicing/invoicing-page.css", "customers/merge.css", "customers/dupes/dupes.css", "projects/handover/handover.css", "feishu-inbox/feishu-inbox.css", "customers/[id]/detail-1210.css", "tri-state-ui.css"];
+const 样式们 = ["../../packs/finance/ui/invoicing/invoicing-page.css", "customers/merge.css", "customers/dupes/dupes.css", "projects/handover/handover.css", "../../packs/feishu/ui/feishu-inbox/feishu-inbox.css", "customers/[id]/detail-1210.css", "tri-state-ui.css"];
 let browser: Browser, 包: string;
 
 const 桩: Plugin = { name: "round-blocks-b", setup(b) {
@@ -40,11 +40,11 @@ beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {themeConfig} from '@/lib/theme';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import InvoicingView from '@/app/(app)/invoicing/InvoicingView';import ReconImport from '@/app/(app)/invoicing/ReconImport';
+    import InvoicingView from '@/packs/finance/ui/invoicing/InvoicingView';import ReconImport from '@/packs/finance/ui/invoicing/ReconImport';
     import ColdListView from '@/app/(app)/projects/cold/ColdListView';import ReleaseApprovalView from '@/app/(app)/pool/approvals/ReleaseApprovalView';import {LegacyTransferList} from '@/app/(app)/projects/LegacyTransfer';
     import MergeRequestsView from '@/app/(app)/customers/merge-requests/MergeRequestsView';import ProjectMergeRequests from '@/app/(app)/customers/merge-requests/ProjectMergeRequests';
     import DupesView from '@/app/(app)/customers/dupes/DupesView';import PlansView from '@/app/(app)/follow-ups/plans/PlansView';import ContactsView from '@/app/(app)/contacts/ContactsView';
-    import ObjectionsView from '@/app/(app)/objections/ObjectionsView';import FeishuInboxView from '@/app/(app)/feishu-inbox/FeishuInboxView';
+    import ObjectionsView from '@/app/(app)/objections/ObjectionsView';import FeishuInboxView from '@/packs/feishu/ui/feishu-inbox/FeishuInboxView';
     import AttachView from '@/app/(app)/projects/attach/AttachView';import HandoverView from '@/app/(app)/projects/handover/HandoverView';
     import NoAccessPage from '@/components/NoAccessPage';import NotFoundIn from '@/app/(app)/not-found';import NotFoundTop from '@/app/not-found';
     const 长='编造的超长名字智能装备系统集成有限公司华东区域项目';

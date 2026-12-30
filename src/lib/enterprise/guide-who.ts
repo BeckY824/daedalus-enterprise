@@ -1,6 +1,6 @@
 import { 能管设置of } from "./org-core";
 import { 读组织 } from "./org";
-import { 只读业务角色 } from "@/lib/sync/dept-policy";
+import { 只读业务角色 } from "@/lib/role-policy";
 import type { 引导身份 } from "./guide-core";
 
 /** 按业务角色算引导身份：只读 = 有只读角色且不兼总管理；能分配 / 看复盘 = 总管理、销售管理（复盘再加只读管理员） */

@@ -2,7 +2,7 @@
  * 企业版复盘页四个页签（U-复盘-01，10-31 会议）：任务 | 卡点 | 沟通 | 数据。这里测新加的「卡点」「沟通」两个页签：
  *   - 读卡点看板筛 / 沟通条件（纯函数）：卡点看板的地址栏只认 bm/bo/br/bt/bi/bp；沟通按 看板的人 的 谁 圈、时间段筛
  *   - 卡点看板（11-01 改成三栏，谁看得到按卡点的角色开关）：成员看自己发的 / 自己项目上的 / 认领的；
- *     经理加上直属下属发的、看不到外人的；总管理员（可看全部）全部；不是企业版给空
+ *     经理加上直属下属发的、看不到外人的；总管理员（可看全部）全部
  *   - 复盘沟通of：只列挂在项目上的沟通，按项目负责人圈（11-01 同项目列表），谁记的都算（11-03 C6-2）；成员只看到自己项目上的；经理看到自己 + 下属的；总管理全部；时间倒序；最近几天筛；自定义一段（t=custom&tf&tt，V3.5.1 P-界面-10）两头都算
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,8 +15,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 清首页缓存 } from "@/lib/home-cache";
 import { dayjs } from "@/lib/utils";
 import { 看板的人 } from "@/lib/project/board-member";
-import { 沟通条件, 读卡点看板筛, 读沟通段, 夹页 } from "@/lib/project/review-tabs";
-import { 复盘沟通of } from "@/lib/project/review-tabs-db";
+import { 沟通条件, 读卡点看板筛, 读沟通段, 夹页 } from "@/packs/board/lib/review-tabs";
+import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 卡点看板, type 卡点看板数 } from "@/lib/project/blocker";
 
 const 总管 = "rv_boss";
@@ -142,7 +142,7 @@ describe("库里取数和数据范围", () => {
     expect(板描述(await 卡点看板({ id: 经理, role: "SALES" }, { 我的认领: true }))).toEqual(["外人的经理认领"]);
   });
 
-  it("卡点看板：总管理员（可看全部）全部、三栏分好、统计对；不是企业版给空", async () => {
+  it("卡点看板：总管理员（可看全部）全部、三栏分好、统计对", async () => {
     const 全 = await 卡点看板({ id: 总管, role: "ADMIN" });
     expect(全.全部).toBe(true);
     expect(板描述(全)).toEqual(["总管的卡点", "经理的卡点", "小王的卡点", "外人的卡点", "外人的经理认领", "小王解决了"].sort());
@@ -151,9 +151,6 @@ describe("库里取数和数据范围", () => {
     // 这些都是没挂原因的老卡点：未解决的统计全进「未分类（老数据）」（T-0311 只数未解决，已解决那条不计）
     expect(全.统计.按原因).toEqual([{ id: "__未分类", 名: "未分类（老数据）", 状态: "未分类", 数: 5 }]);
     expect(全.栏.待接受[0].原阻碍主体).toBe("客户");
-
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    expect(await 卡点看板({ id: 总管, role: "ADMIN" })).toMatchObject({ 开: false, 已解决共: 0 });
   });
 
   it("沟通：只列挂在项目上的；成员只看到自己项目上的，经理自己 + 下属，总管理员全部；时间倒序，带项目、节点、负责人", async () => {

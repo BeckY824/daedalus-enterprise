@@ -5,8 +5,8 @@ import { 算可见列 } from "@/lib/list-select";
 
 /* 渠道页 1208-h 守卫：静态扫源码 / 样式，不依赖浏览器 */
 const css = 读全局样式();
-const dash = readFileSync("src/app/(app)/channels/ChannelDash.tsx", "utf8");
-const view = readFileSync("src/app/(app)/channels/ChannelsView.tsx", "utf8");
+const dash = readFileSync("src/packs/channels/ui/ChannelDash.tsx", "utf8");
+const view = readFileSync("src/packs/channels/ui/ChannelsView.tsx", "utf8");
 
 describe("渠道页 1208-h", () => {
   it("Modal 内容区和 Drawer 面板用实底，不用半透明 glass", () => {

@@ -14,7 +14,6 @@ vi.mock("@/lib/prisma", async (原) => {
   const 坏表 = () => new Proxy(m.prisma.auditLog, { get: (t, k) => (k === "findMany" ? 坏查 : Reflect.get(t, k)) });
   return { ...m, prisma: new Proxy(m.prisma, { get: (t, k) => (k === "auditLog" && mocks.坏日志 ? 坏表() : Reflect.get(t, k)) }) };
 });
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -106,12 +105,6 @@ describe("[P-抬头-26] 迁移导入 / 同步的报告", () => {
     expect(待核.map((p) => [p.实体, p.外部ID])).toEqual([["lead", "L1"]]);
     expect(await prisma.customer.count({ where: { name: "佘园园" } })).toBe(1);
     expect(await prisma.customer.count({ where: { name: "佘方方" } })).toBe(0);
-  });
-
-  it("不是企业版：不出这一类", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    const { 报告 } = await 试跑({ 来源: "excel", 用户Id: 我.id, 表: [客户表([["C1", "巩总", "", "13900000101", 我.name]])], 建议器: null });
-    expect(报告.问题.some((p) => p.类别 === "名称待核")).toBe(false);
   });
 });
 

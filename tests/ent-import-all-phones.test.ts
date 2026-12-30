@@ -6,6 +6,7 @@
  *   - 普通导入（没映射归档档位）电话格里的占位号同样去掉
  * 名字、号码全是编造的
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, expect, it } from "vitest";
 import { 清洗, 空索引, 名键, 归档号键, 撞已有客户 } from "@/lib/enterprise-import/clean";
 import { 规则猜列 } from "@/lib/enterprise-import/mapping";
@@ -104,7 +105,7 @@ describe("占位号不进电话、不参与查重（M-导入-36）", () => {
     expect(r.待写.map((w) => w.外部ID)).toEqual(["Q1", "Q2", "Q3"]);
     expect(r.待写.every((w) => !w.并入)).toBe(true);
     expect(r.问题.filter((q) => q.级别 === "跳过")).toHaveLength(0);
-    expect(r.待写[2].值.whatsapp).toBeNull();
+    expect(r.待写[2].值.whatsapp ?? null).toBeNull();
   });
 
   it("撞已有客户：占位号段不拿来比", () => {

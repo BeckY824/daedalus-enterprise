@@ -7,20 +7,19 @@ const 票 = new Map<string, string>();
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (k: string) => (票.has(k) ? { value: 票.get(k) } : undefined), set: (k: string, v: string) => void 票.set(k, v), delete: (k: string) => void 票.delete(k) }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent: async () => ({ proposals: [], text: "" }) }));
 
 import { createSession } from "@/lib/auth";
-import { 页上挑客户写入 } from "@/lib/enterprise/feishu-page-flow";
-import { 处理入站消息 } from "@/lib/enterprise/feishu-direct";
-import { 处理卡片回调 } from "@/lib/enterprise/feishu-card-action";
-import { 存态, 初始态, 读卡片态 } from "@/lib/enterprise/feishu-card-flow";
-import { 清别家补拟 } from "@/lib/enterprise/feishu-late-plan-state";
-import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
-import { 清认人缓存 } from "@/lib/enterprise/feishu-identity";
+import { 页上挑客户写入 } from "@/packs/feishu/lib/feishu-page-flow";
+import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
+import { 处理卡片回调 } from "@/packs/feishu/lib/feishu-card-action";
+import { 存态, 初始态, 读卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
+import { 清别家补拟 } from "@/packs/feishu/lib/feishu-late-plan-state";
+import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
+import { 清认人缓存 } from "@/packs/feishu/lib/feishu-identity";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -30,7 +29,7 @@ import { 北京日 } from "./helpers/beijing-date";
 const T0 = 1_800_000_000_000;
 const 号 = "ou_me";
 const 刻 = (n: number, 点 = "10:00") => new Date(`${北京日(new Date(T0 + n * 864e5))}T${点}:00+08:00`).toISOString();
-const 模块 = "../src/lib/enterprise/feishu-late-resched"; // 走变量引入：旧代码上入口用例照样能跑红
+const 模块 = "../src/packs/feishu/lib/feishu-late-resched"; // 走变量引入：旧代码上入口用例照样能跑红
 let 我 = "", 客 = "", 项 = "", 次 = 0;
 
 beforeEach(async () => {
@@ -360,7 +359,7 @@ describe("两条入口", () => {
     await prisma.followUp.update({ where: { id: followUpId! }, data: { createdAt: new Date(T0 - 30_000) } });
     await prisma.auditLog.updateMany({ where: { action: "ai_apply", entityId: "add_followup" }, data: { at: new Date(T0 - 30_000) } });
     await createSession(我);
-    const { 页上撤销 } = await import("@/lib/enterprise/feishu-page-flow");
+    const { 页上撤销 } = await import("@/packs/feishu/lib/feishu-page-flow");
     const u = await prisma.user.findUniqueOrThrow({ where: { id: 我 } });
     return 页上撤销(u as never, id, { 现在: () => T0, 卡: { 更新卡: async (_h: unknown, c: unknown) => void 更新们.push(JSON.stringify(c)) } as never });
   };

@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect as pw } from "@playwright/test";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
-import { 识别超时毫秒 } from "@/app/(app)/projects/[id]/InvoiceOcr";
+import { 识别超时毫秒 } from "@/packs/finance/ui/projects/id/InvoiceOcr";
 /*
   金额第二刀 B2：发票卡、回款每笔的凭证 / 财务确认（真浏览器，固定数据，不依赖今天的日期）。
     发票卡：列每张发票、合计分币种、手填对不上的一句话、作废灰显在最后并能看原因；新增带对参数；只能看的人不摆按钮；
@@ -24,16 +24,16 @@ const plugin: Plugin = { name: "proof-b2", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/(^|\/)proof-actions$/, `const rec=(n,d)=>async(...a)=>{(window.__calls||=[]).push([n,...a]);return (window.__回&&window.__回[n])||d};
     export const 退回凭证Action=rec('退回',{ok:true}),建发票Action=rec('建',{ok:true,id:'n1'}),改发票Action=rec('改',{ok:true}),作废发票Action=rec('作废',{ok:true}),记手续费Action=async()=>({ok:true}),确认回款Action=rec('确认',{ok:true,变了:true}),撤销回款确认Action=rec('撤销',{ok:true}),删凭证Action=rec('删凭证',{ok:true}),列凭证Action=rec('列',{ok:true,能传:true,附件们:[{id:'f1',name:'回单.pdf',mime:'application/pdf',size:10,删得了:true},{id:'f2',name:'别人传的.png',mime:'image/png',size:10,删得了:false}]});`);
-  stub(/^\.\.\/payment-actions$|^(?:\.\.\/\.\.\/payment-actions|@\/app\/\(app\)\/projects\/payment-actions)$/, `const f=${空跑};export const 记回款=f,删回款=f,手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;`);
-  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
+  stub(/^\.\.\/payment-actions$|^@\/packs\/finance\/ui\/projects\/payment-actions$/, `const f=${空跑};export const 记回款=f,删回款=f,手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;`);
+  stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import {ProjectInvoiceCard} from '@/app/(app)/projects/[id]/ProjectInvoiceCard';
-    import {ProjectPaymentsCard} from '@/app/(app)/projects/[id]/finance/PaymentsCard';
-    import {排进发票录入} from '@/app/(app)/projects/[id]/invoice-handoff';
+    import {ProjectInvoiceCard} from '@/packs/finance/ui/projects/id/ProjectInvoiceCard';
+    import {ProjectPaymentsCard} from '@/packs/finance/ui/projects/id/finance/PaymentsCard';
+    import {排进发票录入} from '@/packs/finance/ui/projects/id/invoice-handoff';
     window.__排=排进发票录入;
     const root=createRoot(document.getElementById('root'));
     window.__render=(kind,props)=>root.render(<ConfigProvider locale={zhCN}><App>{kind==='inv'?<ProjectInvoiceCard {...props}/>:<ProjectPaymentsCard {...props}/>}</App></ConfigProvider>);

@@ -4,6 +4,7 @@
  * 框至少和卡列一样高（没待办时和原来一样齐），内容多了框跟着长，不越框、框里不出滚动条。
  * 不开浏览器：只钉样式规则和待办挂在框里这两件；布局实测在 3703 用浏览器做（ent-home-frame.ui.test.ts 量没待办时等高）
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { 读全局样式 } from "./css-read";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -52,9 +53,9 @@ describe("首页左框高度：至少和卡列一样高，内容多了跟着长"
     const 列 = /const 对话列 = \(([\s\S]*?)\n  \);/.exec(src)?.[1] ?? "";
     expect(列).toMatch(/cli-col\$\{外框 \? " cli-frame" : ""\}/);
     // HC-1：待办那几行收成一份 待办，还没问时原样摆在框顶，问过之后（一张纸）递给框头「待办 N」
-    expect(列).toMatch(/\{一张纸 \? \(\s*<>\s*<ChatHead [\s\S]*?待办=\{待办\} \/>[\s\S]*?<\/>\s*\) : 待办\}/);
+    expect(列).toMatch(/\{一张纸 \? \(\s*<>\s*<ChatHead [\s\S]*?抽屉=\{抽屉\} \/>[\s\S]*?<\/>\s*\) : 待办\}/);
     expect(列).toContain("<Composer");
-    const 待办 = /const 待办 = !窄 && \(([\s\S]*?)\n  \);/.exec(src)?.[1] ?? "";
-    for (const 件 of ["放弃条", "<HomeTodoGroup", "待复核", "<AssignEtaLine"]) expect(待办).toContain(件);
+    const 待办 = /const 待办 = !窄 && !一张纸 && \(([\s\S]*?)\n  \);/.exec(src)?.[1] ?? "";
+    for (const 件 of ["放弃条", "组件条", "待复核", "<AssignEtaLine"]) expect(待办).toContain(件);
   });
 });

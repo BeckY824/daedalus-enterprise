@@ -6,7 +6,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 
@@ -15,8 +14,8 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 加费用字段 } from "@/lib/project/fee-fields-admin";
-import { 费用值动作, 费用日志翻页上限 } from "@/lib/project/fee-values";
+import { 加费用字段 } from "@/packs/finance/lib/fee-fields-admin";
+import { 费用值动作, 费用日志翻页上限 } from "@/packs/finance/lib/fee-values";
 import { 读操作日志页, 日志取数上限 } from "@/lib/enterprise/log-read";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 日志范围of } from "@/lib/enterprise/log-scope";

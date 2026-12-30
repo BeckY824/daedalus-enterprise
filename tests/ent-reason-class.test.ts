@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const 桩 = vi.hoisted(() => ({ 我: { id: "", name: "", role: "SALES" }, 开: true, 视图: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 桩.我, getCurrentUser: async () => 桩.我 }));
 // 桩在开关那一层：桩 reason-text-db 会因循环引用让归类那边拿到没桩的那份
 vi.mock("@/lib/capability", async (原) => {

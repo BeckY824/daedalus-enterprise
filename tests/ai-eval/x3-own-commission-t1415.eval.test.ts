@@ -16,9 +16,9 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { runAgent } from "@/lib/agent/run";
 import { 规则 } from "@/lib/enterprise/rules";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 固定实际提成 } from "@/lib/project/commission-db";
-import { 打不开的本人提成 } from "@/lib/agent/commission-own-fixed";
-import { 钱表收到项目 } from "@/lib/agent/commission-unfixed";
+import { 固定实际提成 } from "@/packs/finance/lib/commission-db";
+import { 打不开的本人提成 } from "@/packs/finance/lib/agent/commission-own-fixed";
+import { 钱表收到项目 } from "@/packs/finance/lib/agent/commission-unfixed";
 
 const b = { ...DEFAULT_BUSINESS, projectMode: true };
 const 建人 = async (email: string) => {

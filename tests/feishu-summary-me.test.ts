@@ -1,4 +1,5 @@
 /** T-0520 甲补：飞书推送没有登录会话，我方由调用处传本人；整条路（直写 / 再总结）送给模型的提示里写明谁是我方。固定输入、模型替身 */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -7,15 +8,15 @@ import type { SessionUser } from "@/lib/auth";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => { throw new Error("没有登录会话"); } }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => null }));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>()), 粘贴直写后续: async () => ({}) }));
 
-import { 处理入站消息 } from "@/lib/enterprise/feishu-direct";
-import { 再总结一次 } from "@/lib/enterprise/feishu-resummary";
-import { 没总结话 } from "@/lib/enterprise/feishu-summary";
+import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
+import { 再总结一次 } from "@/packs/feishu/lib/feishu-resummary";
+import { 没总结话 } from "@/packs/feishu/lib/feishu-summary";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 
 let 我id = "";

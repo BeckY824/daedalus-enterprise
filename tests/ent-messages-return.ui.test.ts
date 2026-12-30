@@ -36,11 +36,11 @@ const plugin: Plugin = { name: "messages-return", setup(b) {
     [/enterprise\/org$/, "export const 权限组织=async()=>({});"],
     [/enterprise\/finance-people$/, "export const 能办=()=>true;export const 能看发货待办=()=>true;"],
     [/finance-board\/switch$/, "export const 财务板块开着=()=>true;"],
-    [/finance-board\/shipment-read$/, "export const 岗位发货单们=async()=>[];"],
+    [/finance-board\/shipment-read$|^@\/packs\/finance\/lib\/board\/shipment-read$/, "export const 岗位发货单们=async()=>[];"],
+    [/finance-board\/stop-notice$|^@\/packs\/finance\/lib\/board\/stop-notice$/, "export const 我的停下通知=async()=>[];"],
+    [/^\.\/StopNotices$|^@\/packs\/finance\/ui\/shipping\/StopNotices$/, "export default function StopNotices(){return null}"],
+    [/^\.\/ShipList$|^@\/packs\/finance\/ui\/shipping\/ShipList$/, "export default function ShipList(){return <div style={{height:2400}}>内容</div>}"],
     [/enterprise\/status-dict-read$/, "export const 页面状态选项=async()=>[];"],
-    [/finance-board\/stop-notice$/, "export const 我的停下通知=async()=>[];"],
-    [/^\.\/StopNotices$/, "export default function StopNotices(){return null}"],
-    [/^\.\/ShipList$/, "export default function ShipList(){return <div style={{height:2400}}>内容</div>}"],
   ];
   for (const [filter, code] of 发货桩) b.onResolve({ filter }, (a) => (/shipping[\\/]page\.tsx$/.test(a.importer) ? { path: a.path, namespace: "stub", pluginData: code } : undefined));
   stub(/^next\/link$/, "import React from 'react';import {走} from 'next/navigation';export default React.forwardRef(function L({prefetch,href,onClick,...p},r){return <a ref={r} {...p} href={href} onClick={(e)=>{onClick?.(e);e.preventDefault();走(href)}}/>});export const useLinkStatus=()=>({pending:false});");

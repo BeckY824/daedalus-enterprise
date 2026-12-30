@@ -8,7 +8,6 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -181,15 +180,11 @@ describe("节点必填自动推进", () => {
     没推(await 改节点(乙, p.id, { phase: "线索", node: "线索验证" }));
   });
 
-  it("没开 / 不是企业版：和原来一样，Setting 里配着也不推、不拦", async () => {
+  it("没开：和原来一样，Setting 里配着也不推、不拦", async () => {
     await setSetting("orgRules", { ...开着({ 线索验证: ["金额"] }), 节点推进: { 开: false, 必填: { 线索验证: ["金额"] } } });
     const p = await 项目({ node: "线索验证" });
+    await 记有效沟通(p.id); // 越过线索验证要先有有效沟通，和「节点推进」开没开无关
     没推(await 改项目(乙, p.id, { name: "一号项目", amount: 10 }));
-
-    invalidateSettingsCache();
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    await setSetting("orgRules", 开着({ 线索验证: ["金额"] }));
-    没推(await 改项目(乙, p.id, { name: "一号项目", amount: 11 }));
     expect(await 客户项目按必填推进(乙, 客户)).toEqual([]);
     expect(await 改节点(乙, p.id, { phase: "线索", node: "线索推进" })).toMatchObject({ ok: true });
   });

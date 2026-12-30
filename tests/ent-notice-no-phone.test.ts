@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { notify, 等通知推完 } from "@/lib/enterprise/notify";
-import { 飞书推送开关键, 清飞书推送令牌, 推通知们 } from "@/lib/enterprise/feishu-push";
+import { 飞书推送开关键, 清飞书推送令牌, 推通知们 } from "@/packs/feishu/lib/feishu-push";
 import { 通知文字打码, 通知里的客户名, 撞的写法, 名字是号码 } from "@/lib/enterprise/notice-mask";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 挂靠进公海状态 } from "@/lib/owner-log-db";

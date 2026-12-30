@@ -11,6 +11,8 @@ export default defineConfig({
     env: {
       DATABASE_URL: `file:${path.resolve(__dirname, "prisma/test.db").replaceAll("\\", "/")}`,
       NODE_ENV: "test",
+      // 本仓只发企业版：测试默认也按企业版跑；要验开关关着的用例自己 stubEnv(T-1688)
+      CRM_ENTERPRISE: "1",
       /**
        * 时区要和生产一致（Dockerfile 里是 ENV TZ=Asia/Shanghai）。
        *

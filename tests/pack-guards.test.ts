@@ -2,11 +2,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const 台 = vi.hoisted(() => ({ 查过: [] as string[], 递: [] as unknown[][], 坏: false, 开票: false, 话: null as string | null }));
-vi.mock("@/lib/project/finance-board/merge-money", () => ({ 钱: async (...a: unknown[]) => { 台.递.push(["钱", ...a]); 台.查过.push("钱"); return { 回款: 2, 提成: 1, 合同: 1, 发票: 0, 费用: 0 }; } }));
-vi.mock("@/lib/project/finance-board/shipment-gate", () => ({ 发货堵走: async (...a: unknown[]) => { 台.递.push(["发货", ...a]); 台.查过.push("发货"); return 台.话; } }));
-vi.mock("@/lib/project/finance-board/cancel-revert", () => ({ 取消改回拦: async (...a: unknown[]) => { 台.递.push(["取消", ...a]); 台.查过.push("取消"); if (台.坏) throw new Error("假故障"); return 台.话; } }));
-vi.mock("@/lib/project/invoiced-state", () => ({ 开票按金额开着: () => 台.开票, 已开票了: (p: { invoiced?: boolean }) => !!p.invoiced }));
-vi.mock("@/lib/project/proof-db", () => ({ 改写已开票列: async (行: unknown[]) => 行 }));
+vi.mock("@/packs/finance/lib/board/merge-money", () => ({ 钱: async (...a: unknown[]) => { 台.递.push(["钱", ...a]); 台.查过.push("钱"); return { 回款: 2, 提成: 1, 合同: 1, 发票: 0, 费用: 0 }; } }));
+vi.mock("@/packs/finance/lib/board/shipment-gate", () => ({ 发货堵走: async (...a: unknown[]) => { 台.递.push(["发货", ...a]); 台.查过.push("发货"); return 台.话; } }));
+vi.mock("@/packs/finance/lib/board/cancel-revert", () => ({ 取消改回拦: async (...a: unknown[]) => { 台.递.push(["取消", ...a]); 台.查过.push("取消"); if (台.坏) throw new Error("假故障"); return 台.话; } }));
+vi.mock("@/packs/finance/lib/invoiced-state", () => ({ 开票按金额开着: () => 台.开票, 已开票了: (p: { invoiced?: boolean }) => !!p.invoiced }));
+vi.mock("@/packs/finance/lib/proof-db", () => ({ 改写已开票列: async (行: unknown[]) => 行 }));
 
 import { 过拦, 合并数钱 } from "@/packs/guards";
 

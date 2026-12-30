@@ -9,7 +9,7 @@ import CustomersView from "./CustomersView";
 import "./cust-default-cols.css";
 import VerifyInbox from "../projects/VerifyInbox";
 import HandoverPending from "./HandoverPendingLazy"; import { Fragment } from "react"; import LandingNote from "@/components/LandingNote";
-import { 待确认的交接 } from "./handover-actions";
+import { 待确认的交接 } from "./handover-actions"; import { 审核相关 } from "./handover-review-read";
 import { 有规矩 } from "@/lib/house-rules";
 import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
 import { 负责人候选, 公海分配候选 } from "@/lib/owners";
@@ -32,13 +32,11 @@ import { 看得到的下拉值 } from "@/lib/scope-sql";
 import { getBusiness } from "@/lib/business";
 import { 读的我, 虚线只读的 } from "@/lib/team-scope";
 import { 本线能转的 } from "@/lib/enterprise/line-transfer";
-import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能管公海, 能转出自己的, 能删除, 能新建, 能新建和领取, 能放回客户公海, 能领公海, 只读角色, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions"; import { 只看新建挡话, 新建拦话 } from "@/lib/enterprise/create-why"; import DeniedNote from "./DeniedNote"; import { 不能导入导出 } from "@/lib/enterprise/import-perm"; import { 读删除设定, 带删除标 } from "../delete-requests/setting";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server"; import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围, 回显负责人 } from "@/lib/enterprise/customer-scope";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
-import { 摊平部门 } from "@/lib/sync/dept-policy";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
 import { 回显可见 } from "@/lib/enterprise/visibility";
 import { 规则开着 } from "@/lib/enterprise/rules";
@@ -145,14 +143,14 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
       const 落 = { 基址: "/customers", 标题: b.customer, 换回客户列表: true, 能新建客户: 能新建(me, await 权限组织()) };
       // F-078b：这一支（市场角色 / 被挡转来，两样的前提都是企业版）不走 CustomersView，「等你确认 / 移交申请中」条要自己挂在看板上面（和列表视图同一个组件、同一份数据），否则停在看板视图时接手人看不到。
       // 条作为 顶条 传进项目页、由它画在页首，不在外面包一层 Fragment（返回的还是那一个 ProjectsView 元素，按 props 取页数据的用例不受影响）
-      const [交接们, 候选们] = await Promise.all([待确认的交接(), 负责人候选()]);
-      const 条 = <Fragment><LandingNote 路径="/customers" /><HandoverPending 等我确认={交接们.等我确认} 我发起的={交接们.我发起的} 候选={候选们} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), 候选们)} 我={me.id} /></Fragment>;
+      const [交接们, 候选们, 审核们] = await Promise.all([待确认的交接(), 负责人候选(), 审核相关()]);
+      const 条 = <Fragment><LandingNote 路径="/customers" /><HandoverPending 等我确认={交接们.等我确认} 我发起的={交接们.我发起的} 审核={审核们} 候选={候选们} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), 候选们)} 我={me.id} /></Fragment>;
       return 项目页(me, sp as 项目页参数, undefined, { ...落, 顶条: 条 });
     }
   }
   if (要项目视图 && !市场角色) {
-    const [交接们, 候选们] = await Promise.all([待确认的交接(), 负责人候选()]);
-    const 条 = <Fragment><LandingNote 路径="/customers" /><HandoverPending 等我确认={交接们.等我确认} 我发起的={交接们.我发起的} 候选={候选们} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), 候选们)} 我={me.id} /></Fragment>;
+    const [交接们, 候选们, 审核们] = await Promise.all([待确认的交接(), 负责人候选(), 审核相关()]);
+    const 条 = <Fragment><LandingNote 路径="/customers" /><HandoverPending 等我确认={交接们.等我确认} 我发起的={交接们.我发起的} 审核={审核们} 候选={候选们} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), 候选们)} 我={me.id} /></Fragment>;
     return 项目页(me, sp as 项目页参数, undefined, { 基址: "/customers", 标题: b.customer, 项目视图: true, 顶条: 条 });
   }
 
@@ -285,7 +283,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
   if (企) 预读页面字典(["custStatus", "assign", "custType", "transfer", "custAttr"]);
   const [
     rows, users, channels, 用着的职位, 用着的国家,
-    号, aiEnabled, 交接, 可导入导出, 只给自己, 客户状态选项, 分配方式选项, 客户类型选项, 只读ids, 转让选项, 直接推荐, 业务员,
+    号, aiEnabled, 交接, 审核们, 可导入导出, 只给自己, 客户状态选项, 分配方式选项, 客户类型选项, 只读ids, 转让选项, 直接推荐, 业务员,
     建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接入口, 重复待处理, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
     公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原, 代判, 疑似重复数, 转入时间们, 组邀请,
   ] = await Promise.all([
@@ -303,6 +301,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
     llmEnabled(),
     // 企业版「交接中」（D10）：等我确认 / 我发起的交接，客户页顶上一条。不是企业版不查、不放
     企 ? 待确认的交接() : null,
+    企 ? 审核相关() : null,
     能导入导出(me),
     新建只给自己(me),
     页面可选项("custStatus"),
@@ -397,11 +396,6 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
   }) : users;
   // 业务配置里删掉了、库里还有人在用的职位：筛选下拉照样给（第 2 期 2b「删选项后老记录照样能筛」）
   const 旧职位 = 用着的职位.map((g) => g.trim()).filter((g) => g && !b.grades.includes(g)).sort();
-  // 团队有两个以上一级部门才摆「全部部门」（10-23：总管理默认看全公司，列表加部门筛选）；只有一个时等于没分部门
-  const 编制 = 读团队()?.编制;
-  const 部门选项 = 编制 && new Set(编制.部门.map((d) => d.top).filter(Boolean)).size >= 2
-    ? 摊平部门(编制.部门).map(({ d, 层 }) => ({ value: d.id, label: `${"　".repeat(层 - 1)}${d.name}` }))
-    : [];
 
   // 「待我复核」：上面 Promise.all 里一起取的
   const 待复核们 = 并代判(待复核原, 代判);
@@ -412,7 +406,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
       跨线预看={企 ? 跨线预看 : undefined}
       取标签线数={企 ? 取标签线数 : undefined}
       取离职交接数={企 ? 取离职交接数 : undefined}
-      交接条={企 ? <><DeniedNote 话={新建拦 ?? 导入拦} /><HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 候选={users} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), users)} 我={me.id} 待交接概况={待交接入口?.概况 ?? undefined} /></> : undefined}
+      交接条={企 ? <><DeniedNote 话={新建拦 ?? 导入拦} /><HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 审核={审核们 ?? undefined} 候选={users} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), users)} 我={me.id} 待交接概况={待交接入口?.概况 ?? undefined} /></> : undefined}
       待复核={组邀请 || 待复核们.length || 代判.还有 ? <>{组邀请 && <InviteInbox 邀请们={组邀请.邀请们} 申请们={组邀请.申请们} />}{(待复核们.length > 0 || 代判.还有) && <VerifyInbox 们={待复核们} 还有={代判.还有} />}</> : undefined}
       // 公海里的直接分给同事：只给管理员（团队版的老板）。业务员那边不摆（2026-10-20）
       能分配公海={能管公海(me, 删权限org)}
@@ -480,7 +474,6 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
         country: sp.country ?? "",
         source: sp.source ?? "",
         level: sp.level ?? "",
-        dept: sp.dept ?? "",
         createdFrom: sp.createdFrom ?? "",
         createdTo: sp.createdTo ?? "",
         // 电话藏着的人（字段权限 Y27）不按号码筛：服务端不认，这里也不回显，页面不摆这一项
@@ -507,7 +500,6 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
       客户属性选项={客户属性选项}
       客户属性字典={客户属性字典.map((x) => ({ name: x.name, active: x.active }))}
       字典释义={字典释义}
-      部门选项={部门选项}
       只读ids={只读ids}
       只读能转ids={只读能转ids}
       只能看={企 && 只读角色(me, 删权限org)}
@@ -522,11 +514,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
       本批={sp.batch ? { 几位: total } : null}
       公海数={公海总数}
       客户数={非公海总数}
-      /*
-        第一个页签叫「我的 / 团队客户」：和数据限定同一个来源——读的我() 有值 = 团队业务员、团队没开互看（lib/team-scope.ts，
-        按中转名单对出来的本机角色；开了互看列表就是全队的，叫「团队」），读团队() 有 = 进了团队（.team.json）。都是缓存 / 读文件，不多查库
-      */
-      客户页签={客户页签归属({ 业务员: !!业务员, 在团队: !!读团队() })}
+      客户页签={客户页签归属({ 业务员: !!业务员, 在团队: false })}
       公海里匹配={公海里匹配}
       公海里隐藏={公海里隐藏}
       aiEnabled={aiEnabled}

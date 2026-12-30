@@ -4,7 +4,7 @@
  * 放在单独文件、不引 market-view-db：提醒收件人判定（review-progress-notice / coach-topic-db）要用，而 market-view-db 会绕回节点写入。
  * 带痕的调用方（详情页、费用、列表、提醒收件人）和数据层（offboard-creator.ts 条件）同一口径：交接走的旧上级不再因「下级建的」看到。
  */
-import type { Prisma } from "@/generated/prisma";
+import type { 只读库 } from "@/lib/pack-db";
 import { defaultClient } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -12,7 +12,7 @@ import type { 组织 } from "./org-core";
 import { 是停用直属上级 } from "./offboard-scope";
 import { 交接痕条件 } from "./offboard-creator";
 
-type 读库 = Pick<Prisma.TransactionClient, "projectNodeLog">;
+type 读库 = 只读库<"projectNodeLog">;
 
 /** 一个项目：我是创建人（停用者）的直属上级才查库；别的人回空数组（能看项目 那条路径不看它）。db 默认 defaultClient，事务里调传 tx */
 export async function 读离职交接自(org: 组织 | null, 我: string, p: { id: string; creatorId: string | null }, db: 读库 = defaultClient): Promise<string[]> {

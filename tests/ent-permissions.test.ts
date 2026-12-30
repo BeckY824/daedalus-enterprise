@@ -17,7 +17,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { 建组织, 规整只看某人, 上级设置问题, 填组织设置, 管理员类别们of, 能市场复核, type 组织 } from "@/lib/enterprise/org-core";
-import { 能管渠道, 能录投入 } from "@/lib/enterprise/channel-stats";
+import { 能管渠道, 能录投入 } from "@/packs/channels/lib/channel-stats";
 import { 满额提醒收件人 } from "@/lib/enterprise/lead-full-notice";
 import { 能拍板, 有市场管理 } from "@/lib/project/lead-verify";
 import {
@@ -27,7 +27,7 @@ import {
 } from "@/lib/enterprise/permissions";
 import { 能切换视图 } from "@/lib/enterprise/view-as";
 import { 能加组员 } from "@/lib/project/db";
-import { 角色名 } from "@/lib/sync/dept-policy";
+import { 角色名 } from "@/lib/role-policy";
 
 type 行 = { id: string; role?: string; bizRole?: string; line?: string | null; managerId?: string | null; dottedManagerId?: string | null; noSettings?: boolean };
 

@@ -24,8 +24,8 @@ const plugin: Plugin = { name: "card-refine-review", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import DataShell from '@/app/(app)/overview/DataShell';
-    import BoardTodos from '@/app/(app)/overview/BoardTodos';
+    import DataShell from '@/packs/board/ui/overview/DataShell';
+    import BoardTodos from '@/packs/board/ui/overview/BoardTodos';
     import HomeCards from '@/app/(app)/dashboard/HomeCards';
     import {BusinessProvider} from '@/lib/business-client';
     import {DEFAULT_BUSINESS} from '@/lib/business-config';
@@ -68,7 +68,7 @@ async function 开(width: number, o: 参 = {}) {
   await page.goto(`http://card-refine.test/${o.首页 ? "dashboard" : "overview"}`);
   // 和 layout.tsx 同序：globals → antd-dark → dark（dark.css 只在 data-mode="dark" 下生效，浅色也挂上无妨）
   for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ content: 读样式文件(f) });
-  if (!o.首页) await page.addStyleTag({ path: path.resolve("src/app/(app)/overview/review-cards.css") }); // 和 overview/page.tsx 一样
+  if (!o.首页) await page.addStyleTag({ path: path.resolve("src/packs/board/ui/overview/review-cards.css") }); // 和 overview/page.tsx 一样
   await page.addStyleTag({ content: 手 ? ".app-content{display:block}" : ".app-content{display:block;margin-left:220px;padding:22px 26px}" });
   await page.addScriptTag({ content: bundle });
   if (o.首页) { await page.evaluate(() => (window as unknown as { __首页: () => void }).__首页()); await page.locator(".home-cards").waitFor(); }

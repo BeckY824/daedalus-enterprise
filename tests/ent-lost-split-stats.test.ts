@@ -24,7 +24,7 @@ import { 线索流失细分详, 细分候选行, 归列容差毫秒 } from "@/li
 import { 读项目列表 } from "@/lib/project/list";
 import { 看板分列, 流失细分列键, 卡片小字, 拆出的流失of, type 看板卡片 } from "@/lib/project/board";
 import { 字典of, 带流失细分 } from "@/lib/project/stage-dict";
-import { 项目现在, 项目一段, type 线索节点格 } from "@/app/(app)/overview/project-stats";
+import { 项目现在, 项目一段, type 线索节点格 } from "@/packs/board/ui/overview/project-stats";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 
 type 人 = { id: string; name: string; role: string };

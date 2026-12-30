@@ -9,7 +9,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/lib/enterprise/field-perm", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/field-perm")>();
@@ -25,7 +24,7 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 北京日, 北京日期, 北京时刻 } from "./helpers/beijing-date";
-import { 登记赢单汇率, 补取赢单汇率, 录赢单汇率, 重取赢单汇率, 解锁赢单汇率, 读赢单汇率 } from "@/lib/project/order-fx-db";
+import { 登记赢单汇率, 补取赢单汇率, 录赢单汇率, 重取赢单汇率, 解锁赢单汇率, 读赢单汇率 } from "@/packs/finance/lib/order-fx-db";
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const { 读项目详情 } = await import("@/app/(app)/projects/[id]/load");
 

@@ -17,7 +17,6 @@ vi.mock("@/lib/llm", async (原) => ({
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/headers", () => ({ cookies: async () => { throw new Error("请求已结束"); } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => false, 视图外部拦: async () => {} }));
 vi.mock("@/lib/ai-quota-db", () => ({ consumeUserAiQuotaPersist: async () => null }));
 vi.mock("@/lib/ai-usage", () => ({ recordAiUse: async () => {} }));
@@ -26,7 +25,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 默认出卡 } from "@/lib/enterprise/feishu-direct";
+import { 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
 import { POST } from "@/app/api/ai/stream/route";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 核日子 } from "@/lib/agent/plan-week-check";

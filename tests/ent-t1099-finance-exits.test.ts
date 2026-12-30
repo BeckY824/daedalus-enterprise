@@ -24,12 +24,12 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 读开票页 } from "@/lib/project/invoice-list";
-import { 开通前可点的单 } from "@/lib/project/finance-board/pre-shipped-list";
+import { 读开票页 } from "@/packs/finance/lib/invoice-list";
+import { 开通前可点的单 } from "@/packs/finance/lib/board/pre-shipped-list";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 权限组织 } from "@/lib/enterprise/org";
-import * as 动 from "@/app/(app)/projects/[id]/finance/platform-actions";
+import * as 动 from "@/packs/finance/ui/projects/id/finance/platform-actions";
 import ShippingPage from "@/app/(app)/shipping/page";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

@@ -1,13 +1,14 @@
 /** T-0389 复审后修：重名选人卡候选按钮「客户名 · NO.编号 · 区分项」；长名截断、编号完整；公海号码名打码；/feishu-inbox 候选带编号 */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: () => true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: () => true }));
 import { 候选按钮文们 } from "@/lib/enterprise/customer-candidate-label";
-import { 卡_选客户 } from "@/lib/enterprise/feishu-card";
-import { 搜客户 } from "@/lib/enterprise/feishu-inbox";
+import { 卡_选客户 } from "@/packs/feishu/lib/feishu-card";
+import { 搜客户 } from "@/packs/feishu/lib/feishu-inbox";
 
 beforeEach(async () => { await resetDb(); });
 afterAll(async () => { await prisma.$disconnect(); });

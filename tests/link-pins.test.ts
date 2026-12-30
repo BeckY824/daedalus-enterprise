@@ -29,7 +29,7 @@ vi.mock("@/lib/llm", async (原) => ({
   },
 }));
 for (const m of [
-  "@/app/(app)/channels/ChannelsView", "@/app/(app)/customers/CustomersView",
+  "@/packs/channels/ui/ChannelsView", "@/app/(app)/customers/CustomersView",
 ]) vi.doMock(m, () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
@@ -70,7 +70,7 @@ describe("L-039 客户列表 directOf = 直接从这个渠道来的那几位", (
     expect(列表.rows.map((r) => r.name).sort()).toEqual(["乙", "甲"]);
     expect(列表.直接推荐).toBe("林老师");
     // 渠道页不再摆推荐链那几列，也就不再往客户列表带 directOf
-    expect(readFileSync(path.join(ROOT, "src/app/(app)/channels/ChannelsView.tsx"), "utf8")).not.toMatch(/directOf/);
+    expect(readFileSync(path.join(ROOT, "src/packs/channels/ui/ChannelsView.tsx"), "utf8")).not.toMatch(/directOf/);
   });
 });
 
@@ -105,7 +105,7 @@ describe("L-070 表单里不留教培例子", () => {
         else if (p.endsWith(".tsx")) 文件.push(p);
       }
     };
-    走(path.join(ROOT, "src/app"));
+    走(path.join(ROOT, "src/app")); 走(path.join(ROOT, "src/packs"));
     expect(文件.length).toBeGreaterThan(30);
     const 坏 = 文件.filter((f) => {
       const s = readFileSync(f, "utf8");

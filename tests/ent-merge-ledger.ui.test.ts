@@ -26,7 +26,7 @@ const 行 = (i: number, 状态 = "已合并") => ({
 const props = (给台账: boolean) => ({
   users: [], me: { id: "u0", name: "成员0", email: "u0@example.com", role: "ADMIN", title: "" },
   isAdmin: true, 只读: false, 只个人: false, 身份: "系统管理员", 企业版: true, 我的角色: ["director"], logs: [], 导出记录: [],
-  llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 机器: null, 给台账,
+  llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 给台账,
 });
 const 装假 = `var 长=${JSON.stringify(长)};window.__act=(n,c)=>n==='查合并台账'||n==='导出合并台账Action'?{ok:true,截断:false,行们:(c?.词?[0]:[0,1,2]).map(i=>(${行.toString()})(i,i===2?'已撤回':'已合并'))}:{ok:true};`;
 

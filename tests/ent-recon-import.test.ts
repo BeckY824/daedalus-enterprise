@@ -1,5 +1,5 @@
 /**
- * 核对表导入 · 读表和比对（T-0576，lib/project/recon-read.ts + recon-import.ts；只预演、不写库；写和撤在 ent-recon-write.test.ts），以及导出版本 2 的两列状态和下拉。
+ * 核对表导入 · 读表和比对（T-0576，packs/finance/lib/recon-read.ts + recon-import.ts；只预演、不写库；写和撤在 ent-recon-write.test.ts），以及导出版本 2 的两列状态和下拉。
  * tests/fixtures/recon/v1.xlsx 是用改前的代码（46d09e4185）按 helpers/recon-seed.ts 导出的旧版表，plain.xlsx 是改前写出来的两张普通表：不能用现在的代码重做。
  * 数据都是编的。
  */
@@ -20,12 +20,12 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 写xlsx, type 工作表 } from "@/lib/xlsx-write";
-import { 导出核对表 } from "@/lib/project/recon-export";
-import { 编号头, 备注头, 页名 } from "@/lib/project/recon-sheet";
+import { 导出核对表 } from "@/packs/finance/lib/recon-export";
+import { 编号头, 备注头, 页名 } from "@/packs/finance/lib/recon-sheet";
 import {
   比对核对表, 计划摘要, 读核对表, 白底改过话, 整单不写话, 首批不确认话, 首批不补底价话, 撤销再改话, 去合同明细话, 作废要原因话, 不能导入话,
   type 核对计划,
-} from "@/lib/project/recon-import";
+} from "@/packs/finance/lib/recon-import";
 import { 造核对数据, 造人, 拨, 填表, 开关们, 北京, type 人, type 填 } from "./helpers/recon-seed";
 
 const 样 = (名: string) => new Uint8Array(readFileSync(path.join(__dirname, "fixtures/recon", 名)));

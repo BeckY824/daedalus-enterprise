@@ -1,6 +1,6 @@
 /**
  * 企业版项目来源与项目字段（10-29 P6）：
- *   - 渠道统计按项目来源算，项目没填的退回客户来源（lib/enterprise/channel-stats.ts 项目算哪个渠道）
+ *   - 渠道统计按项目来源算，项目没填的退回客户来源（packs/channels/lib/channel-stats.ts 项目算哪个渠道）
  *   - 建档向导：项目来源默认 = 客户来源，可以换；停用的渠道拦下
  *   - 编辑项目（11-10 P-删-03，同客户来源）：空着可补一次；有值就锁，换、清空都拦下；停用的拦下；不是企业版不收这一格
  *   - 已立项天数、按预计成交排、AI 草稿 → 记一条沟通的预填
@@ -14,8 +14,6 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: mocks.开 }) };
@@ -24,8 +22,8 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 项目算哪个渠道 } from "@/lib/enterprise/channel-stats";
-import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
+import { 项目算哪个渠道 } from "@/packs/channels/lib/channel-stats";
+import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { 项目来源默认 } from "@/lib/project/wizard";
 import { 改项目, 项目来源不能改, 项目来源不能清空 } from "@/lib/project/db";
@@ -167,7 +165,7 @@ describe("编辑项目：项目来源", () => {
 });
 
 describe("项目列表的企业版字段", () => {
-  it("企业版带预计成交、已立项、项目来源（项目没填跟客户）；不是企业版不带", async () => {
+  it("企业版带预计成交、已立项、项目来源（项目没填跟客户）", async () => {
     const c = await 客户(抖音);
     await 项目(c, { name: "跟客户", expectedDealAt: new Date("2026-12-01T00:00:00") });
     await 项目(c, { name: "自己的", channelId: 小红 });
@@ -186,14 +184,6 @@ describe("项目列表的企业版字段", () => {
     // 真渠道 id 照旧筛
     const 筛二 = await 读项目列表(我(), { channelId: 小红 });
     expect([筛二.行.map((x) => x.name), 筛二.filters.channelId]).toEqual([["自己的"], 小红]);
-
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    const 团队版 = await 读项目列表(我(), {});
-    for (const r of 团队版.行) {
-      expect(r).not.toHaveProperty("项目来源");
-      expect(r).not.toHaveProperty("expectedDealAt");
-      expect(r).not.toHaveProperty("已立项天数");
-    }
   });
 });
 

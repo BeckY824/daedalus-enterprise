@@ -10,7 +10,7 @@
  * - 每个渠道建时就挂好主渠道（按渠道名称找，没有就建同名主渠道），不留没挂主渠道的。
  * - 负责人、创建人按员工姓名对；对不上留空。负责人是机器人、没填、对不上的该由管理员指定，
  *   但库里必填，先挂给 --owner 指的人（不给就第一个在职管理员），报告里写「负责人留空待管理员指定」。
- * 规矩全在 src/lib/enterprise/channel-import.ts（有单测），这个脚本只管读文件、读库、写库。
+ * 规矩全在 src/packs/channels/lib/channel-import.ts（有单测），这个脚本只管读文件、读库、写库。
  *
  * 直接连 DATABASE_URL 指的那个库（企业版私有部署就一个库），不走请求上下文。
  */
@@ -20,7 +20,7 @@ import { PrismaClient } from "@/generated/prisma";
 import { 读xlsx带行号 } from "@/lib/import/xlsx";
 import { 解码CSV, 解析CSV带行号 } from "@/lib/import/parse";
 import { 字典定义 } from "@/lib/enterprise/dict-kinds";
-import { 排导入, 计划报告, 认人 } from "@/lib/enterprise/channel-import";
+import { 排导入, 计划报告, 认人 } from "@/packs/channels/lib/channel-import";
 import { 建渠道挂主 } from "@/lib/enterprise/channel-main";
 
 function 用法(话?: string): never {

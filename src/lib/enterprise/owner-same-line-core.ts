@@ -11,7 +11,7 @@
  */
 import { 是市场成员of, 是系统管理员of, 管理指定不限of, type 组织 } from "./org-core";
 import { 是业务线 } from "./assign-line";
-import type { 业务角色 } from "@/lib/sync/dept-policy";
+import type { 业务角色 } from "@/lib/role-policy";
 
 export type 线名 = "内贸" | "外贸";
 

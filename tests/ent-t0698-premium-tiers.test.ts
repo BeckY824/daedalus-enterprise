@@ -10,10 +10,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 const 取率 = vi.hoisted(() => ({ rate: null as number | null }));
-vi.mock("@/lib/project/payment-fx-db", async (原) => ({
+vi.mock("@/packs/finance/lib/payment-fx-db", async (原) => ({
   ...(await 原<object>()),
   取回款汇率: async (_币: string, 日: string) => (取率.rate == null ? { ok: false, reason: "network" } : { ok: true, 列: { fxRate: 取率.rate, fxRateDay: 日 } }),
 }));
@@ -26,19 +25,19 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 确认结算, 撤销确认结算 } from "@/lib/project/settle-write";
-import { 没固定的原因 } from "@/lib/project/settle-unfixed";
-import { 录赢单汇率, 重取赢单汇率, 补取赢单汇率 } from "@/lib/project/order-fx-db";
-import { 读项目提成, 更正实际提成 } from "@/lib/project/commission-db";
-import { 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
-import { 提成项目数 } from "@/lib/project/commission-tiers-db";
+import { 确认结算, 撤销确认结算 } from "@/packs/finance/lib/settle-write";
+import { 没固定的原因 } from "@/packs/finance/lib/settle-unfixed";
+import { 录赢单汇率, 重取赢单汇率, 补取赢单汇率 } from "@/packs/finance/lib/order-fx-db";
+import { 读项目提成, 更正实际提成 } from "@/packs/finance/lib/commission-db";
+import { 改按人提成比例 } from "@/packs/finance/ui/projects/commission-actions";
+import { 提成项目数 } from "@/packs/finance/lib/commission-tiers-db";
 import { 查询表, 认字段, 底价已隐藏话 } from "@/lib/agent/query";
 import { 项目口of } from "@/packs/project-steps";
-import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
+import { 遮日志底价 } from "@/packs/finance/lib/base-price-log-mask";
 import { TOOLS } from "@/lib/agent/tools";
 import { 没固定原因 } from "@/lib/project/settle-words";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 算提成, 算分档溢价, 溢价分档问题, 规整按人提成比例, 取提成比例, 分到每人, 默认提成比例, 两位, 看到的溢价of, 固定行说明, type 溢价档 } from "@/lib/project/commission";
+import { 算提成, 算分档溢价, 溢价分档问题, 规整按人提成比例, 取提成比例, 分到每人, 默认提成比例, 两位, 看到的溢价of, 固定行说明, type 溢价档 } from "@/packs/finance/lib/commission";
 
 const 两档: 溢价档[] = [{ 起: 0, 比例: 30 }, { 起: 100000, 比例: 40 }];
 const 比 = (溢价分档: 溢价档[]) => ({ 底价比例: 2, 溢价比例: null, 溢价分档 });
@@ -480,7 +479,7 @@ describe("五、隐藏结算底价开着", () => {
     }
   });
   it("看操作日志的入口都从项目口遮，不直接引遮的函数", () => {
-    const 直引 = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && readFileSync(`src/${f}`, "utf8").includes('from "@/lib/project/base-price-log-mask"'));
+    const 直引 = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && readFileSync(`src/${f}`, "utf8").includes('from "@/packs/finance/lib/base-price-log-mask"'));
     expect(直引).toEqual(["packs/project-steps.ts"]);
   });
 });

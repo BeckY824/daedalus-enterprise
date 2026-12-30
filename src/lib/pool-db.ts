@@ -6,7 +6,6 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { getSetting, setSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
-import { 读团队 } from "@/lib/sync/client";
 import { 看全部, 只读身份中 } from "@/lib/team-scope";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 看得到的客户数, 看得到的公海数 } from "@/lib/scope-sql";
@@ -42,8 +41,7 @@ async function 按天扫(me: { id: string; name: string }, 今: Date): Promise<n
   const b = await getBusiness();
   if (!b.poolDays) return 0;
   const 今天 = dayjs(今).format("YYYY-MM-DD");
-  const 只扫 = 读团队() ? me.id : undefined;
-  const 键 = 只扫 ? `${扫过键}:${只扫}` : 扫过键;
+  const 键 = 扫过键;
   if ((await getSetting<string>(键)) === 今天) return 0;
 
   const 截止 = 公海截止(b.poolDays, 今);
@@ -51,7 +49,6 @@ async function 按天扫(me: { id: string; name: string }, 今: Date): Promise<n
     where: {
       pool: null,
       followStatus: { notIn: [...不掉公海的状态] },
-      ...(只扫 ? { salesOwnerId: 只扫 } : {}),
       OR: [{ lastFollowAt: { lt: 截止 } }, { lastFollowAt: null, createdAt: { lt: 截止 } }],
       // 领走以后也从领的那天重新算：领走当天没跟进，第二天不会又被扫回去（复查）
       AND: [{ OR: [{ claim: null }, { claim: { at: { lt: 截止 } } }] }],

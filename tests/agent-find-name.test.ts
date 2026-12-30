@@ -8,6 +8,7 @@
  * 而首页正是这个 agent 的主场。所以这一组钉的是工具层那条路：
  * 不带任何页面上下文，模型只调一次 search_customers，回来的那条消息里就该有电话。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

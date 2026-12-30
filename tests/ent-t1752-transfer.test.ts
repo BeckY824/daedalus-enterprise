@@ -3,7 +3,6 @@
  */
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath() {}, revalidateTag() {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 const 当前 = vi.hoisted(() => ({ 我: { id: "sys", name: "sys", role: "SALES" }, 插队: null as null | (() => Promise<unknown>), 坏: false }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUser: async () => 当前.我 }));
@@ -23,7 +22,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
-import { 请上级转话, 市场混批话 } from "@/lib/enterprise/cross-line-transfer";
+import { 市场混批话 } from "@/lib/enterprise/cross-line-transfer";
 import { 缺确认话, 线已变话, 线名不认话, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 
 type 线 = "内贸" | "外贸";
@@ -106,13 +105,43 @@ it("提交时标签刚被改（事务开始前一刻）：整批不动", async (
   expect(await 看项("p2")).toBe("n1/null");
 });
 
-it("负责人本人、市场管理发起各拒，话对且不露客户名", async () => {
-  const 确认 = await 一套();
-  const 本人 = await 转("n1", ["c"], "w1", 确认);
-  await 拒(本人, 请上级转话);
-  const 市场 = await 转("mk", ["c"], "w1", 确认);
+it("市场管理发起拒，话对且不露客户名", async () => {
+  const 市场 = await 转("mk", ["c"], "w1", await 一套());
   await 拒(市场, /./);
   if (!市场.ok) expect(市场.error).not.toContain("名-c");
+  await 原样();
+});
+
+const 单们 = () => prisma.entHandover.findMany({ select: { status: true, lineConfirm: true, reviewerId: true } });
+
+it("负责人本人跨线发起：单子待审核、记下选的线，归属和标签先不动", async () => {
+  const 确认 = await 一套();
+  expect(await 转("n1", ["c"], "w1", 确认)).toMatchObject({ ok: true, 申请移交: true });
+  const [单] = await 单们();
+  expect(单).toMatchObject({ status: "待审核", reviewerId: "mgr" });
+  expect((JSON.parse(单.lineConfirm!) as 线确认[]).map((x) => x.id).sort()).toEqual(["c", "p"]);
+  await 原样();
+});
+
+it("负责人本人跨线不带确认：不挂单", async () => {
+  await 一套();
+  expect(await 转("n1", ["c"], "w1")).toMatchObject({ ok: false, error: 缺确认话 });
+  expect(await 单们()).toEqual([]);
+});
+
+it("系统管理员转自己的：照旧当场转，不挂单", async () => {
+  const 确认 = await 一套("", "sys");
+  expect((await 转("sys", ["c"], "w1", 确认)).ok).toBe(true);
+  expect(await 单们()).toEqual([]);
+  expect((await prisma.customer.findUniqueOrThrow({ where: { id: "c" } })).salesOwnerId).toBe("w1");
+});
+
+it("条线总管理转自己的：不另审，直接等接手人确认", async () => {
+  await prisma.entMember.update({ where: { userId: "n1" }, data: { bizRole: "director" } });
+  忘掉企业版范围();
+  const 确认 = await 一套();
+  expect(await 转("n1", ["c"], "w1", 确认)).toMatchObject({ ok: true, 申请移交: true });
+  expect(await 单们()).toMatchObject([{ status: "待确认", reviewerId: null }]);
   await 原样();
 });
 

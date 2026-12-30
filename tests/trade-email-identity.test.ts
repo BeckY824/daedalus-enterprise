@@ -3,6 +3,7 @@
  * 小满导出里邮件开发来的客户常常只有邮箱，原来整行进不来、表单也存不了。
  * 钉的是：表单 / 导入 / 线索转客户三条路都收、都按邮箱查重（不分大小写），有电话的照旧只按电话认，通用模版不变。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

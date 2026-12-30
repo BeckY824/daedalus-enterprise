@@ -29,8 +29,8 @@ const 版面门槛: Record<string, string> = {
   "app/styles/16-pool.css (max-width: 1799px)": "AI 面板常驻时 xl 栅格重映射：正文 = 窗口 - 左栏 220 - 面板 380，窗口 1800 正文才有 1200",
   "app/styles/22-rail-narrow.css (max-width: 1120px)": "UI-16 左栏收成 64px 图标栏的门槛（用户定）：窗口 ≤1120 时 192 的左栏让出 128px 给正文；768 起是桌面壳、手机底栏另走 767 档",
   "components/AppShell.tsx (max-width: 1599px)": "AI 面板能不能常驻（面板放不下），面板 380 + 左栏 220 + 正文下限",
-  "app/(app)/channels/ChannelsView.tsx (max-width: 1599px)": "T-0098：市场判定开关开着，渠道表多了 MQL / SQL 两列，1200–1599 宽默认态收「当前投入」「投入产出比」（同客户表那条线）；1600 起各列放得下",
-  "app/(app)/channels/chan-default-cols.css (max-width: 1599px)": "T-0098 首帧：与上一条同一条线——1200–1599 且没动过「列」设置时由 CSS 收起这两列（服务端始终出列，首帧与稳定后一致）",
+  "packs/channels/ui/ChannelsView.tsx (max-width: 1599px)": "T-0098：市场判定开关开着，渠道表多了 MQL / SQL 两列，1200–1599 宽默认态收「当前投入」「投入产出比」（同客户表那条线）；1600 起各列放得下",
+  "packs/channels/ui/chan-default-cols.css (max-width: 1599px)": "T-0098 首帧：与上一条同一条线——1200–1599 且没动过「列」设置时由 CSS 收起这两列（服务端始终出列，首帧与稳定后一致）",
   "app/(app)/customers/CustomersView.tsx (max-width: 1599px)": "UI-08 1e：客户表 1200–1599 宽用紧凑列宽、项目数 / 预计签约默认收进「列」；1600 起各列放得下（同 AppShell 面板放不下的那条线）",
   "app/styles/14-cust-detail-d.css (max-width: 1599px)": "T-1098 渠道看板笔记本屏收起第三排和进公海：和客户表同一条线（面板放不下 = 笔记本屏），1600 起的大屏照常全展开；另要高不过 1000（见高度门槛）",
   "app/(app)/customers/cust-default-cols.css (max-width: 1599px)": "UI-08 1e 首帧：与上一条同一条线——1200–1599 且没动过「列」设置时，项目数 / 预计签约由 CSS 收起（服务端始终出这两列，首帧与稳定后一致、不藏表格区）"

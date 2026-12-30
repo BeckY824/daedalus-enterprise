@@ -15,7 +15,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 const 当前 = vi.hoisted(() => ({ me: { id: "", name: "", email: "x", role: "SALES", title: "" } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.me, getCurrentUser: async () => 当前.me }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -32,7 +31,7 @@ import { 不能导入导出 } from "@/lib/enterprise/import-perm";
 import { 不能改客户事项话 } from "@/lib/enterprise/follow-perm";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 彻底删除 } from "@/lib/enterprise/soft-delete";
-import { 将回公海of } from "@/lib/project/review-extras-db";
+import { 将回公海of } from "@/packs/board/lib/review-extras-db";
 import { 存组织规则 } from "@/lib/project/org-rules-store";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 

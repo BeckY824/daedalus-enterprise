@@ -17,7 +17,7 @@ const 临时 = vi.hoisted(() => {
 const 登录 = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => 登录.user, requireUser: async () => 登录.user }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: () => true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: () => true }));
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
   const { 加上限定 } = await import("@/lib/team-scope");
@@ -30,7 +30,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { 全局搜索 } from "@/app/(app)/global-search";
 import { 搜客户 } from "@/app/(app)/customers/[id]/pick";
-import { 搜客户 as 飞书搜 } from "@/lib/enterprise/feishu-inbox";
+import { 搜客户 as 飞书搜 } from "@/packs/feishu/lib/feishu-inbox";
 import { 别线公海客户条件, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 
 const 老板 = "t1153_boss", 内销 = "t1153_in";

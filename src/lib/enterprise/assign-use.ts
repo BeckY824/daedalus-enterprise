@@ -14,7 +14,7 @@
  * 存 Setting `enterprise.assign_use`：{ 选项 id: 业务角色[] }，没存的项 = 默认。
  * 纯数据和纯函数，客户端组件也 import；读库、存库在 dict.ts。
  */
-import { 角色名, 是兼管理员们, type 业务角色 } from "@/lib/sync/dept-policy";
+import { 角色名, 是兼管理员们, type 业务角色 } from "@/lib/role-policy";
 import type { 组织 } from "./org-core";
 
 /** 能勾的业务角色；总管理、管理员总能用，不列 */

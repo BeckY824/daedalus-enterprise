@@ -1,6 +1,6 @@
 import { 取给转写 } from "@/lib/enterprise/recording/rec-read";
 import { 验取文件签名 } from "@/lib/enterprise/recording/rec-sign";
-import { 发文件 } from "../../common";
+import { 发文件 } from "@/packs/coach/ui/api/coach-rec/common";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

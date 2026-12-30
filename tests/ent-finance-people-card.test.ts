@@ -98,7 +98,7 @@ describe("财务名单下拉", () => {
   it("没有业务角色的人置灰并写清原因；已经在名单里的标出来提示补角色", async () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { createElement } = await import("react");
-    const { default: Card } = await import("@/app/(app)/settings/seg/FinancePeople");
+    const { default: Card } = await import("@/packs/finance/ui/settings/seg/FinancePeople");
     const 成员 = [{ id: "a", name: "测试甲" }, { id: "b", name: "测试乙" }, { id: "c", name: "测试丙" }];
     const 数据 = { 名单: { 财务: ["b"], 生产: [], 发运: [] }, 停用: [], 财务候选: ["a", "b", "c"], 可进: ["a", "b", "c"], 财务缺角色: ["a", "b"], 能改: true };
     const ctx = { value: { 成员 }, 能改: true, 只看: null, 忙: () => false, 存: () => {} };

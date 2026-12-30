@@ -7,7 +7,6 @@
  */
 import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
-import { 有规矩 } from "@/lib/house-rules";
 import { 北京今天零点 } from "@/lib/roster-week";
 import { 市场进不了详情的, 被遮项目们 } from "@/lib/enterprise/market-view-db";
 import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
@@ -27,7 +26,6 @@ export type AI项目下一步结果 = { 今起: AI项目下一步[]; 逾期: AI�
 const 空: AI项目下一步结果 = { 今起: [], 逾期: [], 今起数: 0, 逾期数: 0 };
 
 export async function 取AI项目下一步(a: { 我: { id: string; role?: string | null }; now: Date; ownerId?: string; customerId?: string; 只逾期?: boolean; 上限?: number; 脱敏?: (s: string | null) => string | null }): Promise<AI项目下一步结果> {
-  if (!有规矩("麦麦")) return 空;
   const 零点 = 北京今天零点(a.now);
   const 上限 = a.上限 ?? AI项目下一步每段上限;
   // 个人视角（给了 ownerId：「我的」计划 / 盯盘我名下）：客户在公海的项目不算（P-看-03，与 F-085 customer.pool is null 同口径）；待确认的共享项目借软删存在（EntShareConfirm），带限定的 prisma 已挡，这里再明写 deletedAt: null，在看已删时也不漏进来

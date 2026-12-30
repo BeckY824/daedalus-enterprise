@@ -2,11 +2,11 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 档自地址 } from "@/lib/enterprise/channel-dash";
+import { 档自地址 } from "@/packs/channels/lib/channel-dash";
 
 const 读 = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
-const 面 = 读("src/app/(app)/channels/ChannelDash.tsx");
-const 视图 = 读("src/app/(app)/channels/ChannelsView.tsx");
+const 面 = 读("src/packs/channels/ui/ChannelDash.tsx");
+const 视图 = 读("src/packs/channels/ui/ChannelsView.tsx");
 
 describe("1215A-26", () => {
   it("档自地址：本月 / 本季 / 全部 / 自定义原样，没写、认不出 = 全部", () => {

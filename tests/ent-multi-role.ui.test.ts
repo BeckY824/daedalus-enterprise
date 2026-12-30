@@ -33,7 +33,7 @@ beforeAll(async () => {
         ...(开票?{只看某人:{e:'b'},可标已开票:['f','h'],可标已开票停用:[{id:'h',name:'离职甲'}],可标已开票候选:['a','g'],财务管理开:!!财务开}:{}),
         规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:true},字段权限:{},字段权限挡:null,改权限:{},线索分配:null};
       createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><div className="set-body" style={{maxWidth:1100}}>
-        <MembersTab users={们} me={{id:'a',name:长,email:'a',role:'SALES',title:'',avatar:null}} isAdmin 用邮箱登录={false} 企业版 下属可停用={[]} 部门={组织.部门} 组织={组织}/>
+        <MembersTab users={们} me={{id:'a',name:长,email:'a',role:'SALES',title:'',avatar:null}} isAdmin 企业版 下属可停用={[]} 部门={组织.部门} 组织={组织}/>
         {开票 && <OrgTab value={组织}/>}
       </div></App></ConfigProvider>);
     };`);

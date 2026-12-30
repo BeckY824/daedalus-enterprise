@@ -1,10 +1,10 @@
 /** X³ 写作和记录类答错（T-1233）。素材全部编造，时钟注入 */
 import { describe, it, expect } from "vitest";
 import dayjs from "dayjs";
-import { 初始态, 画卡 } from "@/lib/enterprise/feishu-card-flow";
+import { 初始态, 画卡 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 要发出去 } from "@/lib/agent/empty-answer";
-import { 回执认出没写话 } from "@/lib/enterprise/feishu-receipt-text";
-import { 直写没开话 } from "@/lib/enterprise/feishu-receipt-text";
+import { 回执认出没写话 } from "@/packs/feishu/lib/feishu-receipt-text";
+import { 直写没开话 } from "@/packs/feishu/lib/feishu-receipt-text";
 import { 只读直答 } from "@/lib/agent/readonly-reply";
 import { 去过期日子 } from "@/lib/agent/past-day";
 import { 空写作正文 } from "@/lib/agent/empty-answer";

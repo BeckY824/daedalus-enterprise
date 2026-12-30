@@ -1,6 +1,6 @@
 /** 261-7：超长聊天留头留尾（尾多于头）、中间写明省略；原文里的围栏标记先去掉再送 AI */
 import { describe, it, expect } from "vitest";
-import { 总结提示, 截取 } from "@/lib/enterprise/feishu-summary";
+import { 总结提示, 截取 } from "@/packs/feishu/lib/feishu-summary";
 
 describe("送 AI 的聊天截取", () => {
   it("超过 20000 字：留头留尾、尾比头多、写明省略多少字，总长不超限", () => {

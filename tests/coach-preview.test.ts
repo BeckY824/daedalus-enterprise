@@ -10,9 +10,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { createElement as h } from "react";
 import { renderToString } from "react-dom/server";
-import { 教练预览开着, 教练块们, 能力维度们, 能力权重, 示例下属们, 示例录音们, 示例话术们 } from "@/lib/enterprise/coach-preview";
-import { 默认公司权重 } from "@/lib/enterprise/skill-score-rules";
-import CoachPreviewView from "@/app/(app)/coach-preview/CoachPreviewView";
+import { 教练预览开着, 教练块们, 能力维度们, 能力权重, 示例下属们, 示例录音们, 示例话术们 } from "@/packs/coach/lib/coach-preview";
+import { 默认公司权重 } from "@/packs/coach/lib/skill-score-rules";
+import CoachPreviewView from "@/packs/coach/ui/coach-preview/CoachPreviewView";
 
 const 旧 = { e: process.env.CRM_ENTERPRISE, p: process.env.CRM_COACH_PREVIEW };
 afterEach(() => {
@@ -45,7 +45,7 @@ describe("开关", () => {
 
 describe("不写数据", () => {
   it("预览页和数据文件不 import 库、服务端动作、AI", () => {
-    for (const f of ["src/app/(app)/coach-preview/page.tsx", "src/app/(app)/coach-preview/CoachPreviewView.tsx", "src/lib/enterprise/coach-preview.ts"]) {
+    for (const f of ["src/app/(app)/coach-preview/page.tsx", "src/packs/coach/ui/coach-preview/CoachPreviewView.tsx", "src/packs/coach/lib/coach-preview.ts"]) {
       const s = 读(f);
       expect(s, f).not.toMatch(/from "@\/lib\/(db|prisma)|prisma|"use server"|from "[^"]*actions"|fetch\(|\bllm\b|from "@\/lib\/ai/i);
     }
@@ -65,8 +65,8 @@ describe("示例数据", () => {
   it("五项能力名称照 Even 定的（E-1197），权重占位 = 默认公司权重，矩阵页签不再写「等业务定」", () => {
     expect([...能力维度们]).toEqual(["认知力", "专业力", "关系力", "谈判力", "执行力"]);
     expect(能力权重).toBe(默认公司权重().cognition);
-    expect(读("src/app/(app)/coach-preview/CoachPreviewView.tsx")).not.toContain("等业务定");
-    expect(读("src/app/(app)/coach-preview/CoachPreviewView.tsx")).toContain("后台可配");
+    expect(读("src/packs/coach/ui/coach-preview/CoachPreviewView.tsx")).not.toContain("等业务定");
+    expect(读("src/packs/coach/ui/coach-preview/CoachPreviewView.tsx")).toContain("后台可配");
   });
   it("没有手机号形状的数字串", () => {
     const 全 = JSON.stringify([示例下属们, 示例录音们, 示例话术们]);
@@ -83,7 +83,7 @@ describe("视图", () => {
     expect(html).toContain("复制我的选择");
   });
   it("样式文件不写 !important、不写死色值", () => {
-    const css = 读("src/app/(app)/coach-preview/coach-preview.css");
+    const css = 读("src/packs/coach/ui/coach-preview/coach-preview.css");
     expect(css).not.toMatch(/!important|#[0-9a-fA-F]{3,6}\b/);
   });
 });

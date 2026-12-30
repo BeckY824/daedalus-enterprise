@@ -2,6 +2,7 @@
  * T-0388 认客户五处（飞书入口）：回执说真话、写入前确认落待挑页带候选、多卡只写跟进卡、AI 断线重试 1 次、写入不重试。
  * 模型用注入替身 / mock 的 runAgent，不连网、不连真飞书；客户名全是编造。不读真实今天。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -9,7 +10,7 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({
   ...(await 原<object>()),
   飞书入站能力开着: () => true,
   飞书直写开着: () => 开关.get("feishu-inbound") === true,
@@ -24,10 +25,10 @@ vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>())
 const 跑模型 = vi.fn();
 vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent: (...a: unknown[]) => 跑模型(...a) }));
 
-import { 处理入站消息, 飞书写前确认键, 读草稿 } from "@/lib/enterprise/feishu-direct";
-import { 对上几位话 } from "@/lib/enterprise/feishu-ask-judge";
-import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
-import { 回执待挑话, 回执AI没跑完话, 给人看的原因 } from "@/lib/enterprise/feishu-receipt-text";
+import { 处理入站消息, 飞书写前确认键, 读草稿 } from "@/packs/feishu/lib/feishu-direct";
+import { 对上几位话 } from "@/packs/feishu/lib/feishu-ask-judge";
+import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
+import { 回执待挑话, 回执AI没跑完话, 给人看的原因 } from "@/packs/feishu/lib/feishu-receipt-text";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";

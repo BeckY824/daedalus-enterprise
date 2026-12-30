@@ -36,7 +36,7 @@ import { 能改后台设置, 只读角色, 能进开票名单, 是销售角色, 
 import { 改角色名下提醒, type 名下提醒 } from "@/lib/enterprise/role-change-holdings";
 import { getBusiness } from "@/lib/business";
 import { 名单只限财务话 } from "@/lib/project/invoiced-words";
-import { 是业务角色, 角色名, 角色组合问题, type 业务角色 } from "@/lib/sync/dept-policy";
+import { 是业务角色, 角色名, 角色组合问题, type 业务角色 } from "@/lib/role-policy";
 import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/enterprise/market";
 import { 挡改设置, 设置项, type 设置项名 } from "@/lib/enterprise/edit-perm";
 import {
@@ -782,7 +782,7 @@ export async function 设通讯录间隔(源: 通讯录来源, 分钟: number): 
   }
 }
 
-/* ── 飞书连接：测试连接 + 多维表格对表（lib/enterprise/feishu-connect.ts） ── */
+/* ── 飞书连接：测试连接 + 多维表格对表（packs/feishu/lib/feishu-connect.ts） ── */
 
 /** 测试连接：填 = 页面上还没存的 App ID / Secret（Secret 空着用存着的）；链接不填就不测多维表格 */
 export async function 测试飞书连接动作(p: { 填?: { appId?: string; appSecret?: string }; 链接?: string }): Promise<{ ok: true; 结果: 测试结果 } | { ok: false; error: string }> {

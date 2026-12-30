@@ -1,4 +1,5 @@
 /** 登录页商业版页脚（10.1）：只企业版且非托管才有；读授权出错显示「—」；页面里用的就是这个条件 */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { 登录页页脚 } from "@/lib/license-view";
@@ -18,9 +19,9 @@ describe("登录页页脚", () => {
   it("读授权抛错：不抛，显示「—」", () => {
     expect(登录页页脚(true, () => { throw new Error("boom"); })).toBe("商业版 · 有效期至 —");
   });
-  it("page.tsx 用的条件与「居中」一致：企业版() && !multiTenant()", () => {
+  it("page.tsx 用的条件与「居中」一致", () => {
     const src = readFileSync("src/app/login/page.tsx", "utf8");
-    expect(src).toContain('const 居中卡 = 有规矩("部署") && !multiTenant();');
+    expect(src).toContain('const 居中卡 = 有规矩("部署");');
     expect(src).toContain("登录页页脚(居中卡, 读授权)");
     expect(src).toContain("居中={居中卡}");
   });

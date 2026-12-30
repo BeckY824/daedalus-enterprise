@@ -12,7 +12,6 @@ const 处数 = (文: string, 式: RegExp) => (文.match(new RegExp(式.source, "
 
 /** 写 lastFollowAt 却不用清标记的文件（理由写死）。 */
 const 不用清: Record<string, string> = {
-  "src/lib/sync/local.ts": "团队同步回放重算派生列；企业版不同步",
 };
 /** 必须调帮手的现有入口（钉住，防正则失效后守卫形同虚设） */
 const 必调 = [

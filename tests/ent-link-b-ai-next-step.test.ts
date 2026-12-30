@@ -3,6 +3,7 @@
  * 只测工具函数 / 取数函数，不调模型（D19：真接口实操另走）。真库、真组织架构；时钟 = 固定注入 new Date(1_700_000_000_000)（北京 06:13，早于 08:30），不写日历日期。
  * 与日程页对拍：同一份夹具，AI 取到的「今起 / 逾期」前 N 条与日程页（取计划页属性）同序同集合。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -131,15 +132,6 @@ describe("T-0561 get_my_plans 补项目下一步", () => {
     expect(r.data.说明).toContain("项目下一步先列今天起");
   });
 
-  it("不是企业版：不补项目", async () => {
-    await 建("企业版才有", 3 * 小时);
-    delete process.env.CRM_ENTERPRISE;
-    忘掉企业版范围();
-    const r = await 取AI项目下一步({ 我: { id: "lka_a" }, now: 现在, ownerId: "lka_a" });
-    expect(r).toEqual({ 今起: [], 逾期: [], 今起数: 0, 逾期数: 0 });
-    process.env.CRM_ENTERPRISE = "1";
-    忘掉企业版范围();
-  });
 });
 
 describe("T-0561 get_watchlist 补项目下一步逾期", () => {

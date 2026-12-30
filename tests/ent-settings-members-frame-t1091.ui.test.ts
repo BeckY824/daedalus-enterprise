@@ -20,7 +20,7 @@ it("四档：不横滚、白底到右边；390 点击区不小于 40", async () 
       功能开关:{market_judge:true,scan_detect:true,auto_assign:true,finance_mgmt:false,feishu_inbound:false,paste_direct_write:false,paste_autofill:false}};
     window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><main className="main app-content" style={window.innerWidth<768?{padding:'12px'}:{padding:'var(--main-pad, 22px 26px)'}}>
       <V business={DEFAULT_BUSINESS} users={们} me={{id:'boss',name:'编造总',email:'boss',role:'SALES',title:''}} isAdmin 身份="系统管理员" 企业版 我的角色={['director']} 组织架构={组织架构}
-        logs={[]} llm={{source:null,baseUrl:'',model:'',keyMasked:null,options:[]}} aiUsage={[]} 机器={null}/></main></App></ConfigProvider>);`);
+        logs={[]} llm={{source:null,baseUrl:'',model:'',keyMasked:null,options:[]}} aiUsage={[]} /></main></App></ConfigProvider>);`);
   const browser = await chromium.launch();
   try {
     for (const 宽 of [1366, 1440, 1920, 390]) {

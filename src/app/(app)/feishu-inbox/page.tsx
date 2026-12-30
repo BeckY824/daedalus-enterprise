@@ -1,9 +1,9 @@
-import "./feishu-inbox.css";
+import "@/packs/feishu/ui/feishu-inbox/feishu-inbox.css";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
-import { 待确认列表, 行拷平 } from "@/lib/enterprise/feishu-inbox";
-import FeishuInboxView from "./FeishuInboxView"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
+import { 待确认列表, 行拷平 } from "@/packs/feishu/lib/feishu-inbox";
+import FeishuInboxView from "@/packs/feishu/ui/feishu-inbox/FeishuInboxView"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
 
 export const dynamic = "force-dynamic";
 

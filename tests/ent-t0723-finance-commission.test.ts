@@ -10,7 +10,6 @@ import { readFileSync } from "node:fs";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -21,9 +20,9 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 读项目提成, 能看提成 } from "@/lib/project/commission-db";
-import { 存提成分配, 更正实际提成, 改提成比例 } from "@/app/(app)/projects/commission-actions";
-import { 标提成已线下结清, 判待判定提成 } from "@/lib/project/commission-offline";
+import { 读项目提成, 能看提成 } from "@/packs/finance/lib/commission-db";
+import { 存提成分配, 更正实际提成, 改提成比例 } from "@/packs/finance/ui/projects/commission-actions";
+import { 标提成已线下结清, 判待判定提成 } from "@/packs/finance/lib/commission-offline";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
@@ -162,7 +161,7 @@ describe("三、只放看：财务的写权限不变", () => {
 describe("四、没有别的入口留着旧开关", () => {
   it("permissions.ts 不再导出 是看不到提成的财务；commission-db.ts 不再引用它（别名入口也一并清）", () => {
     const 权限 = readFileSync("src/lib/enterprise/permissions.ts", "utf8");
-    const 提成库 = readFileSync("src/lib/project/commission-db.ts", "utf8");
+    const 提成库 = readFileSync("src/packs/finance/lib/commission-db.ts", "utf8");
     expect(权限.includes("export function 是看不到提成的财务"), "permissions.ts 还导出旧开关").toBe(false);
     expect(提成库.includes("是看不到提成的财务"), "commission-db.ts 还在用旧开关").toBe(false);
   });

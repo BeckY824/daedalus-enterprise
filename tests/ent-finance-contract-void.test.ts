@@ -6,7 +6,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -16,12 +15,12 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 确认回款 } from "@/lib/project/proof-db";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import { 存付款阶段, 调平付款阶段, 阶段话, type 阶段输入 } from "@/lib/project/finance-board/stage-db";
-import { 读应收 } from "@/lib/project/finance-board/stage-receivable";
-import { 付款情况, 退多收 } from "@/lib/project/finance-board/stage-view-db";
-import { 财务提醒扫一遍 } from "@/lib/project/finance-board/due-remind";
+import { 确认回款 } from "@/packs/finance/lib/proof-db";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 存付款阶段, 调平付款阶段, 阶段话, type 阶段输入 } from "@/packs/finance/lib/board/stage-db";
+import { 读应收 } from "@/packs/finance/lib/board/stage-receivable";
+import { 付款情况, 退多收 } from "@/packs/finance/lib/board/stage-view-db";
+import { 财务提醒扫一遍 } from "@/packs/finance/lib/board/due-remind";
 import { 建合同, 作废合同 } from "@/lib/project/contracts-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vites
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 发飞书卡, 更新飞书卡, 清飞书推送令牌 } from "@/lib/enterprise/feishu-push";
+import { 发飞书卡, 更新飞书卡, 清飞书推送令牌 } from "@/packs/feishu/lib/feishu-push";
 
 const 基址 = "https://open.feishu.invalid";
 type 调 = { url: string; method: string; body: unknown; auth: string | null };

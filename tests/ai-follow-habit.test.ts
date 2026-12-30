@@ -3,6 +3,7 @@
  *   AI 没给类型 → 用这个人最近 20 条里用得最多的那种（企业版连方式一起带上）；一条都没有 → 照旧电话；AI 给了类型 → 用 AI 的
  *   卡上人换了类型：原来带的方式和类型对不上，确认时不作数（buildProposal 重新校验）
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

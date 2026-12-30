@@ -9,6 +9,7 @@
  * 而它是必填项——整条路走不通。根因不是渠道页，是**同一份名单被抄了好几处**，
  * 有的走回退、有的没走。所以这组用例直接盯真函数，不再另抄一份逻辑来验。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -137,7 +138,7 @@ describe("新建时负责人默认是我（T-015 / T-025）", () => {
     // 新建商机原来写成 默认负责人(我, users) ?? users[0]?.id：网页多人管理员不在候选里，默认就是名单第一个销售（商机框 2026-11-11 删了）
     const 表单 = {
       "src/app/(app)/customers/CustomerForm.tsx": "salesOwnerId",
-      "src/app/(app)/channels/ChannelsView.tsx": "channelOwnerId",
+      "src/packs/channels/ui/ChannelsView.tsx": "channelOwnerId",
     };
     for (const [文件, 字段] of Object.entries(表单)) {
       const 源 = fs.readFileSync(path.resolve(__dirname, "..", 文件), "utf8");

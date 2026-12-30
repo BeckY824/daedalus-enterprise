@@ -157,7 +157,7 @@ describe("各入口接了同一处判断（读源码）", () => {
       "src/lib/project/list.ts",
       "src/app/(app)/customers/[id]/history-data.ts",
       "src/lib/agent/tools.ts",
-      "src/lib/project/review-card.ts",
+      "src/packs/board/lib/review-card.ts",
       "src/lib/report-run.ts",
     ]) expect(读(p), p).toContain("amount-mask");
   });

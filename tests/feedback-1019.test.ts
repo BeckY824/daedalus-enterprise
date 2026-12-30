@@ -6,6 +6,7 @@
  *   4. 录入弹窗草稿（lib/form-guard 的存取；弹窗行为在 feedback-1019.ui.test.ts 里用真浏览器钉）
  *   5. 外贸新建客户：电话 / WhatsApp / 邮箱 / 微信至少填一个；只有微信的按微信认人（表单、导入同一条规矩）
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

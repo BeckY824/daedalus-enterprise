@@ -3,8 +3,8 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 固定实际提成 } from "@/lib/project/commission-db";
-import { 存提成分配 } from "@/app/(app)/projects/commission-actions";
+import { 固定实际提成 } from "@/packs/finance/lib/commission-db";
+import { 存提成分配 } from "@/packs/finance/ui/projects/commission-actions";
 
 vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(1_949_767_200_000);
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "甲", email: "a@t", role: "SALES" } }));

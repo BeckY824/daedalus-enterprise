@@ -6,9 +6,9 @@
  *   - 停机漏了「回收前一天」提醒的：先补发提醒、宽限一天，次日再收（11-10），只宽限一次
  *   - 不是企业版：不起钟、扫也不收；没有账号老板照扫（11-02 操作人用 系统）
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "乙", email: "yi", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
@@ -136,21 +136,6 @@ describe("夜里定时扫", () => {
     expect(await prisma.projectNodeLog.count()).toBe(1);
   });
 
-  it("不是企业版：不起钟，扫也不收（Setting 里开着、项目早超时了也一样）", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    const p = await 项目("2026-10-01 10:00");
-    expect(await 夜里扫超时(时("2026-10-25 00:05"))).toBe(0);
-
-    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
-    vi.setSystemTime(时("2026-10-25 00:04"));
-    启动夜扫();
-    await vi.advanceTimersByTimeAsync(10 * 60_000);
-    expect(夜扫在跑()).toBeUndefined();
-    expect(await 在公海(p.id)).toBe(false);
-    expect(await prisma.projectNodeLog.count()).toBe(0);
-    expect(await prisma.setting.findUnique({ where: { key: "projectTimeoutSweptOn" } })).toBeNull();
-  });
-
   it("企业版项目模式锁着开：存着关也照扫", async () => {
     const p = await 项目("2026-10-01 10:00");
     await setSetting("business", { projectMode: false });
@@ -227,15 +212,6 @@ describe("回收前一天提醒 + 即将回收（10-27）", () => {
     expect(await 提醒们()).toEqual([expect.objectContaining({ done: true })]);
   });
 
-  it("不是企业版：记沟通不碰待办（同样标题的也不勾）", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    const p = await 项目("2026-10-23 10:00");
-    await prisma.task.create({ data: { title: 将回收提醒("一号项目", "潜客培育", "2026-10-26"), dueOn: "2026-10-25", customerId: 客户, ownerId: 乙 } });
-    const r = await 记项目沟通({ id: 乙, name: "乙", role: "SALES" } as never, p.id, { type: "PHONE", content: "聊了", occurredAt: "2026-10-25 09:00", 下一步时间: "2026-10-28" }, 时("2026-10-25 10:00"));
-    expect(r).toMatchObject({ ok: true });
-    expect((await 提醒们()).map((t) => t.done)).toEqual([false]);
-  });
-
   it("项目列表 / 看板：明天要收的行带回收日，其余不带；公海里的不标", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(时("2026-10-25 09:00"));
@@ -252,16 +228,6 @@ describe("回收前一天提醒 + 即将回收（10-27）", () => {
     expect(Object.fromEntries(列.行.map((r) => [r.id, r.即将回收]))).toEqual({ [明天收.id]: "2026-10-26", [还早.id]: null });
     const 公海列 = await 读项目列表(老板我, { pool: "1" });
     expect(Object.fromEntries(公海列.行.map((r) => [r.id, r.即将回收]))).toEqual({ [公海里.id]: null });
-  });
-
-  it("不是企业版：不提醒，列表行不带这个字段", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    await setSetting("orgRules", 开着({ 潜客培育: 3 }));
-    const p = await 项目("2026-10-22 10:00");
-    expect(await 夜里扫超时(时("2026-10-25 00:05"))).toBe(0);
-    expect(await 提醒们()).toHaveLength(0);
-    const 列 = await 读项目列表({ id: 老板.id, name: 老板.name, role: "ADMIN" } as never, {});
-    expect(列.行.find((r) => r.id === p.id)).not.toHaveProperty("即将回收");
   });
 });
 

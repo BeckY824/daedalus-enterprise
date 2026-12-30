@@ -41,7 +41,7 @@ import { 钟上共享确认 } from "@/lib/enterprise/share-confirm";
 import { 钟上见面提醒 } from "@/lib/enterprise/prebrief-push";
 import { 钟上待补建提醒 } from "@/lib/enterprise/repeat-unbuilt-clock";
 import { 夜里分析链表, 忘掉链表分析记号 } from "@/lib/enterprise/reply-overdue-stats";
-import { 处理重推请求 } from "@/lib/enterprise/feishu-repush";
+import { 处理重推请求 } from "@/packs/feishu/lib/feishu-repush";
 import { 钟上余额提醒 } from "@/lib/enterprise/ai-balance-low";
 
 const 时 = 3_600_000;

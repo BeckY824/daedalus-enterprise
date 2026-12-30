@@ -9,6 +9,7 @@
  * 注意：vitest.config.ts 用 test.env 把 TZ 钉成了 Asia/Shanghai，**命令行上的 TZ=… 会被它盖掉**，
  * 所以这里在用例里改 process.env.TZ（Node 会当场换时区），跑完换回去。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -24,7 +25,7 @@ import { 数逾期跟进, 是逾期 } from "@/lib/overdue";
 import { 取提醒项 } from "@/lib/reminders-db";
 import { 算提醒, 定了时刻 } from "@/lib/reminders";
 import { 截止说法 } from "@/lib/deadline";
-import { 加载复盘 } from "@/app/(app)/overview/data";
+import { 加载复盘 } from "@/packs/board/ui/overview/data";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
 import { savePlan } from "@/app/(app)/customers/[id]/actions";
 import { saveContract } from "@/app/(app)/customers/actions";

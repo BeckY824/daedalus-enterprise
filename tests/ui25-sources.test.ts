@@ -22,7 +22,7 @@ describe("T-0254 沟通页片段用的真类名还在 RecordView 里", () => {
 
 describe("T-0257 圆角：菜单和关联选择器挂的类", () => {
   it("发起点评、更多操作的下拉都挂 rec-head-menu；关联组织选择器弹层挂 rec-link-pop", () => {
-    expect(读("src/app/(app)/projects/[id]/CoachTopics.tsx")).toContain('className: "rec-head-menu"');
+    expect(读("src/packs/coach/ui/projects/id/CoachTopics.tsx")).toContain('className: "rec-head-menu"');
     expect(读("src/app/(app)/customers/[id]/RestrictedCustomerDetail.tsx")).toContain('className: "rec-head-menu"');
     expect(读("src/app/(app)/customers/[id]/LinkedCustomers.tsx")).toContain('popup: { root: "rec-link-pop" }');
   });
@@ -42,7 +42,7 @@ describe("T-0275 条线总管理页头徽章", () => {
     expect(读("src/app/(app)/customers/CustomersView.tsx")).toContain("<PageHead 条线范围");
     expect(读("src/app/(app)/projects/ProjectsView.tsx")).toContain("<PageHead 条线范围");
     expect(读("src/app/(app)/pool/PoolView.tsx")).toContain("<PageHead 条线范围");
-    expect(读("src/app/(app)/overview/DataShell.tsx")).toContain("<PageHead 条线范围={项目}");
+    expect(读("src/packs/board/ui/overview/DataShell.tsx")).toContain("<PageHead 条线范围={项目}");
   });
   it("业务线名只认业务角色（条线的线），用布局已读的组织，不查库、不看账号角色", () => {
     const 布局 = 读("src/app/(app)/layout.tsx");

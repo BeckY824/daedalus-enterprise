@@ -1,10 +1,10 @@
 /**
  * 企业版渠道批量导入的规矩（2026-10-29）：用自己造的小 CSV 走一遍 解析CSV → 排导入，
- * 见 src/lib/enterprise/channel-import.ts 文件头。脚本 scripts/import-channels.ts 只管读写库，不在这里测。
+ * 见 src/packs/channels/lib/channel-import.ts 文件头。脚本 scripts/import-channels.ts 只管读写库，不在这里测。
  */
 import { describe, it, expect } from "vitest";
 import { 解析CSV带行号, 解码CSV } from "@/lib/import/parse";
-import { 排导入, 计划报告, 认人, 认状态, 像机器人, 名里的年份, type 导入用员工 } from "@/lib/enterprise/channel-import";
+import { 排导入, 计划报告, 认人, 认状态, 像机器人, 名里的年份, type 导入用员工 } from "@/packs/channels/lib/channel-import";
 import { 字典定义 } from "@/lib/enterprise/dict-kinds";
 
 const 员工们: 导入用员工[] = [

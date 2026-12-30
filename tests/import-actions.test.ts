@@ -14,6 +14,7 @@
  * 外加一条这套 schema 特有的：phone **没有**唯一约束（家长和学生共用号码是真实场景）。
  * 库里同号两条时按手机号认不出人来，那就谁也不动——和重名不猜是同一条。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

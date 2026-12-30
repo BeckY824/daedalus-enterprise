@@ -1,3 +1,4 @@
+import "./helpers/ent-off"; // 照没开企业版写的
 import {afterAll,afterEach,beforeEach,expect,it,vi} from "vitest";
 const state=vi.hoisted(()=>({user:{id:"acct_amount",name:"QA",email:"amount@qa.local",role:"ADMIN",title:"管理员"}}));
 vi.mock("next/cache",()=>({revalidatePath(){}}));
@@ -7,18 +8,17 @@ vi.mock("@/app/(app)/customers/CustomersView",()=>({default:()=>null}));
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {忘掉限定} from "@/lib/team-scope";
 import {defaultClient as db} from "@/lib/prisma";
 import {resetDb} from "./reset";
 import {客户金额分页} from "@/app/(app)/customers/query";
 import Page from "@/app/(app)/customers/page";
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),"crm-amount-sort-"));
 beforeEach(async()=>{
- vi.stubEnv("DESKTOP_LOCAL","0");vi.stubEnv("MULTI_TENANT","0");忘掉限定();state.user.role="ADMIN"; await resetDb();await db.user.create({data:{...state.user,password:"qa"}});
+ vi.stubEnv("DESKTOP_LOCAL","0");vi.stubEnv("MULTI_TENANT","0");state.user.role="ADMIN"; await resetDb();await db.user.create({data:{...state.user,password:"qa"}});
  await db.customer.createMany({data:Array.from({length:25},(_,i)=>({id:`amount-${String(i).padStart(3,"0")}`,name:`客户${i}`,school:i<15?"组A":"组B",phone:`138${String(i).padStart(8,"0")}`,salesOwnerId:state.user.id,createdAt:new Date(Date.UTC(2026,0,26-i))}))});
  await db.contract.createMany({data:Array.from({length:25},(_,i)=>({id:`contract-${i}`,customerId:`amount-${String(i).padStart(3,"0")}`,amount:i+1,signedAt:new Date("2026-01-01")}))});
 });
-afterEach(()=>{忘掉限定();vi.unstubAllEnvs()});
+afterEach(()=>{vi.unstubAllEnvs()});
 afterAll(async()=>{await db.$disconnect();fs.rmSync(dir,{recursive:true,force:true})});
 it("全范围金额降序后再分页，第二页不重复；筛选先于排序",async()=>{
  const first=await Page({searchParams:Promise.resolve({sort:"amount-desc",sortCurrency:"CNY",pageSize:"10"})});
@@ -55,17 +55,6 @@ it.each(["abc","0","-1","999","","01"])("B6 非规范页码 %s 归一化且不�
  const result=await Page({searchParams:Promise.resolve(sp)});
  expect(result.props.page).toBe(1);expect(result.props.requestedPage).toBe(page);expect(result.props.filters.keyword).toBe("组B");
 });
-it("排序扫描与最终页均受业务员限定，不能用对方大金额挤掉自己的结果",async()=>{
- const other=await db.user.create({data:{name:"同事",email:"amount-other",password:"qa",role:"SALES"}});
- await db.customer.create({data:{id:"hidden-amount",name:"不应可见",phone:"13899999999",salesOwnerId:other.id,contracts:{create:{amount:999999,signedAt:new Date()}}}});
- await db.user.update({where:{id:state.user.id},data:{role:"SALES"}});state.user.role="SALES";
- fs.writeFileSync(path.join(dir,".cloud.json"),JSON.stringify({baseUrl:"http://fake",token:"dk_qa",accountId:"amount",name:"QA",contact:state.user.email,models:[],loggedAt:new Date().toISOString()}));
- fs.writeFileSync(path.join(dir,".team.json"),JSON.stringify({teamId:"amount-team",key:"k".repeat(43),joinSecret:"qa",device:"amount-device",pulled:0}));
- vi.stubEnv("DESKTOP_LOCAL","1");vi.stubEnv("CRM_DATA_DIR",dir);忘掉限定();
- const page=await Page({searchParams:Promise.resolve({sort:"amount-desc",pageSize:"10"})});
- expect(page.props.total).toBe(25);expect(page.props.rows.map((r:{id:string})=>r.id)).not.toContain("hidden-amount");expect(page.props.rows[0].id).toBe("amount-024");
-});
-
 it("超过1000客户按有界批次扫描，最大金额在末批仍排第一，同额稳定且无跨页重复",async()=>{
  await db.customer.createMany({data:Array.from({length:1001},(_,i)=>({id:`large-${String(i).padStart(4,"0")}`,name:"大库",phone:"",salesOwnerId:state.user.id,createdAt:new Date("2026-01-01")}))});
  await db.contract.create({data:{customerId:"large-1000",amount:5000,signedAt:new Date("2026-01-01")}});

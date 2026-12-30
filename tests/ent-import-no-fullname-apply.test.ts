@@ -2,6 +2,7 @@
  * 客户抬头 PR-7（P-抬头-16）写库这一半：没有全称的客户照建（全称落空串、不补名），子表按外部 ID 挂上；
  * 报告里数得出「没有全称」「按名称挂不上」；以前导过的、原系统这次全称空着，不清我们这边的全称、不算冲突。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -58,9 +59,12 @@ describe("没有全称的客户写进库", () => {
     expect(报告.问题.find((p) => p.外部ID === "P2")).toMatchObject({ 类别: "按名称挂不上", 行号: 3 });
     expect(r).toMatchObject({ 失败: 0 });
 
-    const c1 = await prisma.customer.findFirstOrThrow({ where: { phone: "13800000001" }, include: { contacts: true } });
+    const c1 = await prisma.customer.findFirstOrThrow({ where: { name: "" }, include: { contacts: true } });
     expect(c1.name).toBe("");
     expect(c1.contacts.map((c) => c.name)).toEqual(["王经理"]);
+    // 客户那格的号码没丢：客户卡不存电话，挂在主联系人身上
+    const 号们 = await prisma.contactMethod.findMany({ where: { customerId: c1.id }, select: { value: true, contactId: true } });
+    expect(号们).toContainEqual({ value: "13800000001", contactId: c1.contacts[0].id });
     const c2 = await prisma.customer.findFirstOrThrow({ where: { name: "宁波海川贸易" }, include: { contacts: true } });
     // 有全称的老做法不变：按客户名称照挂
     expect(c2.contacts.map((c) => c.name)).toEqual(["赵经理"]);
@@ -69,8 +73,8 @@ describe("没有全称的客户写进库", () => {
 
   it("以前导过、这次原系统全称空着：不清我们这边的全称，不记冲突；原系统给了全称照三方比对补上", async () => {
     await 导([客户表([["C1", "杭州云帆科技有限公司", "13800000001", "张伟"], ["C2", "", "13800000002", "张伟"]])]);
-    const c1 = await prisma.customer.findFirstOrThrow({ where: { phone: "13800000001" } });
-    const c2 = await prisma.customer.findFirstOrThrow({ where: { phone: "13800000002" } });
+    const c1 = await prisma.customer.findFirstOrThrow({ where: { contacts: { some: { phone: "13800000001" } } } });
+    const c2 = await prisma.customer.findFirstOrThrow({ where: { contacts: { some: { phone: "13800000002" } } } });
     expect(c2.name).toBe("");
 
     const { 报告, r } = await 导([客户表([["C1", "", "13800000001", "张伟"], ["C2", "宁波海川贸易", "13800000002", "张伟"]])]);

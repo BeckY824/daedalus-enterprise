@@ -7,6 +7,7 @@
  *   - 但桌面端上**已经灌过**的老库还得留着「清除」那条路，否则灌进去的假数据删不掉
  *   - **企业版不给**（2026-10-25 总控定）。客户的正式库，管理员也不给灌，接口直接拒绝（status 403）
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

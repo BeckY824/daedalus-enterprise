@@ -3,7 +3,7 @@ import { zipSync, strToU8 } from "fflate";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { 事件取文字, 不支持文件话, type 飞书接口 } from "@/lib/enterprise/feishu-extract";
+import { 事件取文字, 不支持文件话, type 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
 
 const 事件 = (名: string) => JSON.stringify({ event: { message: { message_id: "m1", message_type: "file", content: JSON.stringify({ file_key: "k", file_name: 名 }) } } });
 const 文 = ["·客户A", "2000年3月5日 09:05", "要40座", "", "·我方", "2000年3月5日 09:06", "[图片] a.jpg"].join("\n");

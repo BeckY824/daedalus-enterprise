@@ -19,7 +19,6 @@
  * 见隐私政策第三节：这两类是分开讲的。
  */
 import { TypeSafeClient, type ChoiceQuestion } from "@typesafe-ai/sdk";
-import { 本地模式, 云端地址, 读 as 读云端凭据 } from "../desktop/cloud";
 import { 正在切换视图 } from "../enterprise/view-as";
 
 /** 一次判断最多等这么久。超了就当没有——让人多点两下下拉框，好过让导入卡住 */
@@ -43,20 +42,12 @@ type 接法 = { apiKey: string; baseURL: string };
  *
  *   1. **本机有 key**（托管版、自部署版里运维自己配的）→ 直连上游。
  *      放在前面是为了让自部署的人能用自己的 key，也让本机联调能指到别处。
- *   2. **桌面端本地模式** → 走我们的网关，拿设备令牌当 key。
- *      用户手上不会有 TypeSafe 的 key，而我们的 key 不能打进安装包——
- *      打进去就能被扒出来，谁拿到谁花我们的钱。和 DeepSeek 那条路同一个道理。
  *
  * 两条都不成立就返回 null，调用方回落规则。
  */
 function 接法(): 接法 | null {
   const key = process.env.JEV_API_KEY?.trim();
   if (key) return { apiKey: key, baseURL: JEV上游() };
-  if (本地模式()) {
-    const 凭据 = 读云端凭据();
-    // 没登录云端账号就没有令牌。那时桌面端本来也调不了 AI，行为一致
-    if (凭据) return { apiKey: 凭据.token, baseURL: `${(凭据.baseUrl || 云端地址()).replace(/\/+$/, "")}/api/gateway` };
-  }
   return null;
 }
 

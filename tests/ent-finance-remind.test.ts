@@ -7,7 +7,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "测试s1", email: "s1@x", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,8 +19,8 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 财务提醒扫一遍, 财务合并键前缀 } from "@/lib/project/finance-board/due-remind";
-import { 存付款阶段, 算应收日 } from "@/lib/project/finance-board/stage-db";
+import { 财务提醒扫一遍, 财务合并键前缀 } from "@/packs/finance/lib/board/due-remind";
+import { 存付款阶段, 算应收日 } from "@/packs/finance/lib/board/stage-db";
 import { 勾交付 } from "@/lib/project/db";
 import { 改项目附件类型 } from "@/lib/project/attach-kind-db";
 import { POST as 传附件 } from "@/app/api/attachments/route";

@@ -1,5 +1,5 @@
 /**
- * 金额第一刀·结算金额历史迁移（1212A-67E，拆单第 5 节）。规则、分档、撤回条件见 src/lib/project/settle-history.ts 头注。
+ * 金额第一刀·结算金额历史迁移（1212A-67E，拆单第 5 节）。规则、分档、撤回条件见 src/packs/finance/lib/settle-history.ts 头注。
  * 默认只数不写（不改库、不落文件）。输出只有条数和项目 id，不写名称、号码、具体金额（金额只报合计差）。
  *
  * 用法：库只由环境变量 DATABASE_URL 指定（不接受库路径参数，带了就拒）；CRM_ENTERPRISE=1 和 DATABASE_URL 缺一个就停。开头第一行打印连到的库文件真实路径，先核再往下。
@@ -25,8 +25,8 @@
  *   cd /opt/crm-enterprise/app && CRM_ENTERPRISE=1 DATABASE_URL=file:/opt/crm-enterprise/data/crm.db /opt/crm-enterprise/node/bin/node ent-settle-history.cjs
  */
 import { prisma } from "@/lib/prisma";
-import { 跑迁移, 跑撤回, 跑核对 } from "@/lib/project/settle-history-run";
-import { 档们 } from "@/lib/project/settle-history";
+import { 跑迁移, 跑撤回, 跑核对 } from "@/packs/finance/lib/settle-history-run";
+import { 档们 } from "@/packs/finance/lib/settle-history";
 import * as 前缀件 from "./ent-batch-audit-prefix";
 import { randomBytes } from "node:crypto";
 

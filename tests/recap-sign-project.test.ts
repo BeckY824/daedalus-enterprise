@@ -3,6 +3,7 @@
  * 企业版 + 项目模式 + 签约日期开着时复用报表 runQuery；不满足条件时按合同表、输出逐字不变。
  * 固定时钟、编造样本，不依赖真实今天。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const 态 = vi.hoisted(() => ({
@@ -11,7 +12,6 @@ const 态 = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 态.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/project/sign-date-on", async (原) => {
   const 模 = await 原<{ 签约日期开着: () => boolean }>();
   return { ...模, 签约日期开着: () => (态.签约日开 === null ? 模.签约日期开着() : 态.签约日开) };

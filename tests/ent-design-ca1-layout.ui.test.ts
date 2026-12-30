@@ -21,7 +21,7 @@ const plugin: Plugin = { name: "ca1-layout", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/actions$/, `const f=async()=>({ok:true,id:'x'});
+  stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, `const f=async()=>({ok:true,id:'x'});
     export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,addChannelInvest=f,deleteChannelInvest=f;
     export const listChannelInvests=async()=>({ok:true,能录:window.__能录!==false,rows:[]});`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -31,7 +31,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import ChannelsView from '@/app/(app)/channels/ChannelsView';
+    import ChannelsView from '@/packs/channels/ui/ChannelsView';
     const 长='某某超长跨境电商直播间合作渠道华东区旗舰店'.repeat(2);
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'小李',email:'s2',role:'SALES',active:true}]; // 两个人：负责人列才会摆（单人库不问归属，列藏起来）
     const 统=(n)=>({关联线索:n,有效线索:n,已判定:n,关联商机:1,关联订单:0,关联项目:n,累计成交:[],当前投入:[],产出比:null,产出比说明:'还没录投入',累计运营天数:3,线索转商机:{分子:1,分母:n,比例:1/n},商机转订单:{分子:0,分母:0,比例:null}});
@@ -60,7 +60,7 @@ async function 打开(width: number, o: Record<string, unknown> = {}, 触屏 = f
   await page.goto("http://ca1.test/channels");
   await page.addStyleTag({ content: 读全局样式() });
   // 页面自己 import 的渠道页样式（page.tsx）
-  for (const f of ["chan-kpi-cards", "chan-drawer", "chan-cell-cards", "chan-default-cols"]) await page.addStyleTag({ path: path.resolve(`src/app/(app)/channels/${f}.css`) });
+  for (const f of ["chan-kpi-cards", "chan-drawer", "chan-cell-cards", "chan-default-cols"]) await page.addStyleTag({ path: path.resolve(`src/packs/channels/ui/${f}.css`) });
   await page.evaluate((x) => { (window as unknown as { __能录: boolean }).__能录 = x; }, o.能录 !== false);
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);
@@ -350,7 +350,10 @@ it("390 触屏：点按数字条缩写金额出全值；抽屉里「投入产出
 /** 依据（用户 12-25 一轮审看）：负责人写在名下、独立列默认收起；量这一列先从「列」里勾出来 */
 const 开负责人列 = async (page: Page) => {
   await page.getByRole("button", { name: "选择要显示的列" }).click();
-  await page.locator(".ant-dropdown:not(.ant-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)").getByText("负责人", { exact: true }).click();
+  const 层 = page.locator(".ant-dropdown:not(.ant-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)");
+  await expect.poll(() => page.locator("[class*='-enter-active'], [class*='-appear-active']").count()).toBe(0); // 面板还在展开就点会点空（T-1303）
+  await 层.getByText("负责人", { exact: true }).click();
+  await expect.poll(() => 层.getByRole("checkbox", { name: "负责人", exact: true }).isChecked()).toBe(true);
   await page.keyboard.press("Escape");
   await page.locator(".chan-list .ant-table-thead th", { hasText: "负责人" }).waitFor();
   await page.waitForTimeout(400);

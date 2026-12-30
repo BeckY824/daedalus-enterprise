@@ -17,11 +17,11 @@ import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibil
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 看全部 } from "@/lib/team-scope";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import { 读发货卡 } from "@/lib/project/finance-board/shipment-card";
-import { 内容版本 } from "@/lib/project/finance-board/content-version";
-import { 进生产备货建发货单 } from "@/lib/project/finance-board/shipment-enter";
-import * as 动 from "@/app/(app)/projects/[id]/finance/shipment-actions";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 读发货卡 } from "@/packs/finance/lib/board/shipment-card";
+import { 内容版本 } from "@/packs/finance/lib/board/content-version";
+import { 进生产备货建发货单 } from "@/packs/finance/lib/board/shipment-enter";
+import * as 动 from "@/packs/finance/ui/projects/id/finance/shipment-actions";
 import ShippingPage from "@/app/(app)/shipping/page";
 import PreShippedPage from "@/app/(app)/projects/pre-shipped/page";
 import type { SessionUser } from "@/lib/auth";

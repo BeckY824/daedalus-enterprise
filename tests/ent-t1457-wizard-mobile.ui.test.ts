@@ -37,8 +37,8 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(w: number, 设: Record<string, unknown> = {}): Promise<Page> {
-  const page = await browser.newPage({ viewport: { width: w, height: 800 } }); page.setDefaultTimeout(5000);
+async function 开(w: number, 设: Record<string, unknown> = {}, 触屏 = false): Promise<Page> {
+  const page = await browser.newPage({ viewport: { width: w, height: 800 }, hasTouch: 触屏, isMobile: 触屏 }); page.setDefaultTimeout(5000);
   await page.route("http://npm.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://npm.test");
   await page.addStyleTag({ content: 读全局样式() });
@@ -94,6 +94,19 @@ it("手机：底栏粘在滚动框底边、不用绝对定位（苹果手机会�
       return { 定位: getComputedStyle(栏).position, 贴底: Math.abs(b.bottom - 框.bottom) <= 1, 通栏: Math.abs(b.width - 框.width) <= 2, 点得到: 钮.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) };
     }, 到底);
     for (const 到底 of [false, true]) expect(await 量(到底)).toEqual({ 定位: "sticky", 贴底: true, 通栏: true, 点得到: true });
+  } finally { await page.close(); }
+});
+
+it("820 触屏开新建客户：「新建客户」「取消」在屏内、点得到（T-1762）", async () => {
+  const page = await 开(820, { __开关: "关", __标题: "新建客户" }, true);
+  try {
+    await page.getByRole("dialog").locator(".cr-foot button").last().waitFor();
+    await page.waitForTimeout(600); // 弹窗缩放动画走完再量
+    const 量 = await page.evaluate(() => [...document.querySelectorAll(".cr-foot > button, .cr-foot > :not(.cr-miss) button")].map((钮) => {
+      const r = 钮.getBoundingClientRect();
+      return { 字: 钮.textContent!.replace(/\s/g, ""), 屏内: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, 点得到: 钮.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) };
+    }));
+    expect(量).toEqual([{ 字: "取消", 屏内: true, 点得到: true }, { 字: "新建客户", 屏内: true, 点得到: true }]);
   } finally { await page.close(); }
 });
 

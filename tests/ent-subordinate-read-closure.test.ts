@@ -12,7 +12,7 @@ import { describe, it, expect } from "vitest";
 import { 建组织, 全部下级 } from "@/lib/enterprise/org-core";
 import { 组织范围of } from "@/lib/enterprise/visibility";
 import { 看得到下属的, 能看项目, 能转让项目, 能编辑项目, 能代选三态 } from "@/lib/enterprise/permissions";
-import { 发起身份of } from "@/lib/enterprise/coach-topic";
+import { 发起身份of } from "@/packs/coach/lib/coach-topic";
 import { 按线范围of, 条线范围of } from "@/lib/enterprise/line-viewer";
 import { 只读原因of } from "@/lib/enterprise/readonly-reason";
 import { 复盘负责人of } from "@/lib/project/board-member";

@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "chan-zero-bar", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import ChannelDash from '@/app/(app)/channels/ChannelDash';
+    import ChannelDash from '@/packs/channels/ui/ChannelDash';
     const 空={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0,起有效转商机:0};
     const 实={...空,线索:10,已判定:5,有效:0,起线索:10};
     const 渠道们=['c0','c1','c2'].map((id,i)=>({id,name:'渠道'+id,attr:null,channelOwnerName:'—',投入数:1,mainId:i<2?'m1':'m2',platform:null}));

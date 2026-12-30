@@ -12,7 +12,7 @@ vi.mock("@/lib/team-scope", () => ({ 看全部: (f: () => unknown) => f(), 结�
 vi.mock("@/lib/prisma", () => ({ prisma: {}, default: {} }));
 vi.mock("@/lib/check-then-write", () => ({ 查完再写: (f: unknown) => f }));
 
-import { 结算格of } from "@/lib/project/settle-card";
+import { 结算格of } from "@/packs/finance/lib/settle-card";
 
 const 行 = { id: "p1", phase: "订单", currency: "CNY", contractCurrency: "CNY", settleAmount: 100, settleCurrency: "CNY", settleStatus: "待确认", settleConfirmedById: null, settleConfirmedAt: null, invoicedAmount: null };
 const 假库 = (c: object | null) => ({ entCommission: { findUnique: async () => c } }) as never;

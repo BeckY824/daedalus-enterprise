@@ -27,7 +27,7 @@ const 授权状态值: 授权状态 = { 状态: "有效", 授权: { 版本: 1, �
 vi.mock("@/lib/license", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 读授权: () => 授权状态值 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
-const { 生成项目复盘卡 } = await import("@/lib/project/review-card");
+const { 生成项目复盘卡 } = await import("@/packs/board/lib/review-card");
 const 单项字数上限Check = 200;
 
 type 例 = {

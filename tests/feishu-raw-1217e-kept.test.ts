@@ -11,14 +11,14 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
-import { 事件取文字, 不支持文件话, 没认出图话, 过大话, 没取下来话, 编码不支持话, type 飞书接口 } from "@/lib/enterprise/feishu-extract";
+import { 事件取文字, 不支持文件话, 没认出图话, 过大话, 没取下来话, 编码不支持话, type 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
 import { 原件留下话, 显示原因 } from "@/lib/enterprise/feishu-raw-note";
-import { 回执原件留下话 } from "@/lib/enterprise/feishu-receipt-text";
-import { 待确认列表 } from "@/lib/enterprise/feishu-inbox";
-import { 初始态, 存态, 画卡 } from "@/lib/enterprise/feishu-card-flow";
+import { 回执原件留下话 } from "@/packs/feishu/lib/feishu-receipt-text";
+import { 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";
+import { 初始态, 存态, 画卡 } from "@/packs/feishu/lib/feishu-card-flow";
 import type { SessionUser } from "@/lib/auth";
 
 const 根 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-kept1217e-"));

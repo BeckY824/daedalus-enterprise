@@ -334,7 +334,7 @@ test("字段权限：销售的备注只能看就改不了；电话看不到就�
 });
 
 // 负责人本人转自己的客户 = 申请移交（P-转-16，不看「交接要确认」开关；系统管理员、上级转的直接转）：先挂起，接手人接受了才换人，项目跟着走。放在字段权限后面（那条要销售甲还管着这位客户）
-test("申请移交：销售甲把自己的客户转给销售乙，接受前还归销售甲、销售乙看不到；销售乙接受后客户和项目都归他", async ({ page }) => {
+test("申请移交：销售甲把自己的客户转给销售乙，先由直属上级审核；接受前还归销售甲、销售乙看不到；销售乙接受后客户和项目都归他", async ({ page }) => {
   const 正文 = page.getByRole("main");
   const 归谁 = async () => (await db.customer.findUniqueOrThrow({ where: { id: 种.自己客户 } })).salesOwnerId;
   const [销售1, 销售2] = await Promise.all([账号.销售1, 账号.销售2].map((email) => db.user.findFirstOrThrow({ where: { email } })));
@@ -361,7 +361,24 @@ test("申请移交：销售甲把自己的客户转给销售乙，接受前还�
   await 正文.getByTestId("cu-handover-toggle").click();
   const 待对方行 = 正文.getByTestId("cu-handover-panel").getByTestId(/^cu-ho-row-/);
   await expect(待对方行.getByText("移交申请中", { exact: true })).toBeVisible();
-  await expect(待对方行.getByText(new RegExp(`待「${种.名字.销售2}」确认`))).toBeVisible();
+  // 12-30 起（E-1747）销售转自己的先过直属上级：条上写等谁审核，通过之前接手人收不到
+  await expect(待对方行.getByText(new RegExp(`等 ${种.名字.经理} 审核`))).toBeVisible();
+  expect(await 归谁()).toBe(销售1.id);
+
+  await page.context().clearCookies();
+  await 登录(page, "销售2");
+  await page.goto("/customers");
+  await expect(正文.locator(".page-head")).toBeVisible();
+  await expect(正文.getByTestId("cu-handover-bar")).toHaveCount(0);
+
+  await page.context().clearCookies();
+  await 登录(page, "经理");
+  // 点消息进来的地址：交接条自己展开
+  await page.goto("/customers?handover=review");
+  const 待审行 = 正文.getByTestId("cu-handover-panel").getByTestId(/^cu-ho-row-/);
+  await expect(待审行.getByText("等你审核", { exact: true })).toBeVisible();
+  await 待审行.getByRole("button", { name: "通过" }).click();
+  await expect.poll(async () => (await db.entHandover.findFirstOrThrow({ where: { fromUserId: 销售1.id }, orderBy: { createdAt: "desc" } })).status).toBe("待确认");
   expect(await 归谁()).toBe(销售1.id);
 
   await page.context().clearCookies();

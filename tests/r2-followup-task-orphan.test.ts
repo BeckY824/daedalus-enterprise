@@ -15,6 +15,8 @@ let customerId: string;
 beforeEach(async () => {
   await resetDb();
   await prisma.user.create({ data: { id: "tester-id", email: "t", name: "测试员", title: "", role: "ADMIN", password: "x" } });
+  // 待办类的记录只有当负责人的销售管理能改；销售自己在待办里点完成
+  await prisma.entMember.create({ data: { userId: "tester-id", bizRole: "sales_mgr" } });
   customerId = (await prisma.customer.create({ data: { name: "王总", phone: "13800000001", salesOwnerId: "tester-id" } })).id;
 });
 afterAll(async () => {
@@ -37,7 +39,7 @@ describe("复查：顺带建的待办跟不上跟进记录", () => {
     const 到点 = new Date(Date.now() + 5 * 60_000).toISOString();
     const r = await saveFollowUp({ customerId, type: "TASK", title: "发报价", content: "发报价", status: "待处理", occurredAt: 时, dueAt: 到点 });
     if (!r.ok) throw new Error("没存上");
-    await saveFollowUp({ id: r.id, customerId, type: "TASK", title: "发报价", content: "发报价", status: "已完成", occurredAt: 时, dueAt: 到点 });
+    expect(await saveFollowUp({ id: r.id, customerId, type: "TASK", title: "发报价", content: "发报价", status: "已完成", occurredAt: 时, dueAt: 到点 })).toMatchObject({ ok: true });
     expect(await prisma.task.count({ where: { customerId, done: false } })).toBe(0); // 实际：1
   });
 });

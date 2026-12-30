@@ -51,7 +51,7 @@ describe("点过名的文件不再自写格式", () => {
     "app/(app)/projects/attach/AttachView.tsx",
     "app/(app)/projects/attach/RepeatCards.tsx",
     "app/(app)/projects/attach/UnbuiltCard.tsx",
-    "lib/project/invoiced.ts",
+    "packs/finance/lib/invoiced.ts",
   ])("「时刻」函数走 fmtDateTime：%s", (f) => {
     expect(读(f)).not.toMatch(/format\(\s*["'`]YYYY-MM-DD HH:mm["'`]/);
     expect(读(f)).toMatch(/fmtDateTime\(/);

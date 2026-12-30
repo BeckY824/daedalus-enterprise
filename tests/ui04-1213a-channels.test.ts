@@ -6,9 +6,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 const 读 = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
-const 面 = 读("src/app/(app)/channels/ChannelDash.tsx");
-const 视图 = 读("src/app/(app)/channels/ChannelsView.tsx");
-const 卡样式 = 读("src/app/(app)/channels/chan-kpi-cards.css");
+const 面 = 读("src/packs/channels/ui/ChannelDash.tsx");
+const 视图 = 读("src/packs/channels/ui/ChannelsView.tsx");
+const 卡样式 = 读("src/packs/channels/ui/chan-kpi-cards.css");
 const TT = /<(?:span|div|a|button|li|td|th|p|h[1-6]|label|Tag|Button|Avatar|Link|i|b|strong|em|section|Badge)\b[^<>]*?\stitle=/g;
 
 describe("1-二-2 KPI 标签 / 说明 / 副标题", () => {
@@ -60,7 +60,7 @@ describe("分段名原生 title → antd Tooltip + scheme-c 白名单", () => {
     expect(面).not.toContain("title={s.名}>{s.名}");
   });
   it("白名单里 ChannelDash.tsx 的数 = 现在的实数（收紧到底，不留空额）", () => {
-    const 白 = JSON.parse(读("tests/fixtures/scheme-c-whitelist.json")).title["src/app/(app)/channels/ChannelDash.tsx"];
+    const 白 = JSON.parse(读("tests/fixtures/scheme-c-whitelist.json")).title["src/packs/channels/ui/ChannelDash.tsx"];
     expect(白).toBe(面.match(TT)?.length ?? 0);
   });
 });

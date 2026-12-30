@@ -38,7 +38,7 @@ vi.mock("@/lib/prisma", async () => {
   const raw = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1` });
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 import { SignJWT } from "jose";
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
@@ -48,9 +48,9 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
-import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
+import { 读项目主题 } from "@/packs/coach/lib/coach-topic-db";
 import { 录音根, 录音目录, 写片, 片读超时 } from "@/lib/enterprise/recording/rec-store";
-import { 占片位, 还片位 } from "@/app/api/coach-rec/common";
+import { 占片位, 还片位 } from "@/packs/coach/ui/api/coach-rec/common";
 import { 签取文件地址 } from "@/lib/enterprise/recording/rec-sign";
 import { 片上限字节, 文件上限字节 } from "@/lib/enterprise/recording/rec";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";

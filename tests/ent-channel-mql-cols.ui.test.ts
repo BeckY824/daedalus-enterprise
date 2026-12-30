@@ -13,13 +13,13 @@ import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 
 let browser: Browser, bundle: string;
-const 默认列样式 = readFileSync("src/app/(app)/channels/chan-default-cols.css", "utf8") + readFileSync("src/app/(app)/channels/chan-kpi-cards.css", "utf8");
+const 默认列样式 = readFileSync("src/packs/channels/ui/chan-default-cols.css", "utf8") + readFileSync("src/packs/channels/ui/chan-kpi-cards.css", "utf8");
 const plugin: Plugin = { name: "mql-cols", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/actions$/, `const f=async()=>({ok:true,id:'x'});
+  stub(/^\.\/actions$|^@\/packs\/channels\/ui\/actions$/, `const f=async()=>({ok:true,id:'x'});
     export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,addChannelInvest=f,deleteChannelInvest=f;
     export const listChannelInvests=async()=>({ok:true,能录:true,rows:[]});`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -30,7 +30,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';import {themeConfig} from '@/lib/theme';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
     import {列表默认列Provider} from '@/lib/list-cols-client';
-    import ChannelsView from '@/app/(app)/channels/ChannelsView';
+    import ChannelsView from '@/packs/channels/ui/ChannelsView';
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'李四五',email:'s2',role:'SALES',active:true}];
     const 统=(i)=>({关联线索:1234+i,已流失:12,有效线索:199,已判定:200,市场判过:200,市场判合格:199,关联商机:234+i,关联订单:123+i,关联项目:1567+i,累计成交:[{币种:'CNY',合计:12345678+i}],累计成交待核:0,当前投入:[{币种:'CNY',合计:2345678+i}],产出比:5.26,产出比说明:null,累计运营天数:365,线索转商机:{分子:1,分母:40,比例:0.1234},商机转订单:{分子:0,分母:0,比例:null}});
     const 行=(i)=>({id:'c'+i,name:'渠道'+i+'某某跨境直播间合作渠道',phone:null,remark:null,active:true,attr:'公域引流',platform:'平台甲',mainId:'m1',strategies:[],endDate:null,createdAt:'2000-10-01T00:00:00.000Z',updatedAt:'2000-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:i%2?'u2':'me',channelOwnerName:i%2?'李四五':'小王',统计:统(i),客户数:0,投入数:0,项目数:0});

@@ -4,7 +4,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -14,21 +13,21 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 发起变更, 撤回变更, 审变更, 传签好件, 先撤结算话, 丢单话, 没开话, 已有在走话, 不能审自己话, 不能审话, 被抢话, 没签完话 } from "@/lib/project/finance-board/contract-change-db";
+import { 发起变更, 撤回变更, 审变更, 传签好件, 先撤结算话, 丢单话, 没开话, 已有在走话, 不能审自己话, 不能审话, 被抢话, 没签完话 } from "@/packs/finance/lib/board/contract-change-db";
 
 import { GET as 列 } from "@/app/api/attachments/route";
 import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 项目附件入口 } from "@/app/api/attachments/access";
-import { 到账待办, 节点财务待办, 结算对一下 } from "@/lib/project/finance-board/todo-notice";
+import { 到账待办, 节点财务待办, 结算对一下 } from "@/packs/finance/lib/board/todo-notice";
 import { 消息现况们 } from "@/lib/enterprise/notice-live";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { 改项目, 读项目 } from "@/lib/enterprise-import/project-target";
 import { 终止进程, 改节点, 异常类别字典 } from "@/lib/project/db";
-import { 删回款 } from "@/lib/project/payment-db";
+import { 删回款 } from "@/packs/finance/lib/payment-db";
 import { 默认异常类别id } from "@/lib/project/db";
-import { 平台到账待办 } from "@/lib/project/finance-board/todo-notice";
-import { 认待办目标, 说办不了 } from "@/lib/project/finance-board/todo-target";
-import { 读财务待办 } from "@/lib/project/finance-board/board-todo";
+import { 平台到账待办 } from "@/packs/finance/lib/board/todo-notice";
+import { 认待办目标, 说办不了 } from "@/packs/finance/lib/board/todo-target";
+import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 财务: 人, 旁人: 人, 项目id = "";

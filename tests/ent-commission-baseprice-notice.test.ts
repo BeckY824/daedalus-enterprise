@@ -5,7 +5,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
@@ -14,8 +13,8 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 改项目节点 } from "@/lib/project/node-write";
-import { 补底价键, 读底价提示, 读项目提成, 存项目底价 } from "@/lib/project/commission-db";
-import { 补发补底价提醒 } from "@/lib/project/commission-baseprice-resend";
+import { 补底价键, 读底价提示, 读项目提成, 存项目底价 } from "@/packs/finance/lib/commission-db";
+import { 补发补底价提醒 } from "@/packs/finance/lib/commission-baseprice-resend";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 改项目, 读项目, 建项目 } from "@/lib/enterprise-import/project-target";
 

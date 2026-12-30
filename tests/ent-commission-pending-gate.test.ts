@@ -1,13 +1,13 @@
 /**
  * T-1486 第三趟：判「提成待判定」前先核看不看得到项目、回收站的不给判；系统算没当场固定要说差什么。财务板块真开着。数据都是编的。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, 视图中: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 视图写拦: async () => { if (mocks.视图中) throw new Error("正在看别人的视角，不能改"); } }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -22,7 +22,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 只有财务能判话 } from "@/lib/project/commission-offline-words";
 import { 开票列表财务 } from "@/lib/project/finance-board/people";
 import { 结算状态值 } from "@/lib/project/order-amount";
-import { 确认结算 } from "@/lib/project/settle-write";
+import { 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 北京时刻 } from "./helpers/beijing-date";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

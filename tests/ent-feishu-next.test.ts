@@ -23,8 +23,8 @@ vi.mock("@/lib/auth", () => ({
   getCurrentUser: async () => (mocks.已登录 ? { id: "u1" } : null),
   createSession: async () => {},
 }));
-vi.mock("@/lib/enterprise/feishu-login", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/feishu-login")>();
+vi.mock("@/packs/feishu/lib/feishu-login", async (原) => {
+  const m = await 原<typeof import("@/packs/feishu/lib/feishu-login")>();
   return {
     ...m,
     飞书登录凭据: async () => (mocks.有凭据 ? { appId: "cli_x", appSecret: "s" } : null),
@@ -38,8 +38,8 @@ vi.mock("@/lib/enterprise/feishu-login", async (原) => {
 
 import { GET as 入口 } from "../src/app/api/auth/feishu/route";
 import { GET as 回调 } from "../src/app/api/auth/feishu/callback/route";
-import { 状态Cookie, 去处Cookie } from "../src/app/api/auth/feishu/state";
-import { 飞书登录出错 } from "../src/lib/enterprise/feishu-login";
+import { 状态Cookie, 去处Cookie } from "@/packs/feishu/ui/api/auth/feishu/state";
+import { 飞书登录出错 } from "@/packs/feishu/lib/feishu-login";
 
 const 请求 = (p: string) => new NextRequest(new URL(p, "http://crm.example.test"));
 const 去向 = (r: Response) => r.headers.get("location")!;

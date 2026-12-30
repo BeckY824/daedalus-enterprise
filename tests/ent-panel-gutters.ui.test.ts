@@ -8,7 +8,7 @@ import { 读全局样式, 读样式文件 } from "./css-read";
 
 let browser: Browser; let css = "";
 beforeAll(async () => {
-  css = 读全局样式() + ["(app)/invoicing/board/drawer.css", "(app)/invoicing/board/batches.css", "(app)/settings/settings-drawer.css"].map((f) => 读样式文件(f)).join("\n");
+  css = 读全局样式() + ["../packs/finance/ui/invoicing/board/drawer.css", "../packs/finance/ui/invoicing/board/batches.css", "(app)/settings/settings-drawer.css"].map((f) => 读样式文件(f)).join("\n");
   browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
 }, 120_000);
 afterAll(async () => { await browser?.close(); });

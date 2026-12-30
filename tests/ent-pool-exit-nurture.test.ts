@@ -15,7 +15,6 @@ import { afterAll, describe, it, expect, beforeEach, afterEach, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -33,12 +32,12 @@ import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 恢复 } from "@/lib/enterprise/soft-delete";
 import { 无负责人占位邮箱, 无负责人占位名 } from "@/lib/pool";
 import { 首页卡条件 } from "@/lib/project/home-cards";
-import { 项目一段 } from "@/app/(app)/overview/project-stats";
+import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 补建创建人, 历史分析来源 } from "@/lib/project/system-created";
 import { 领取公海项目 } from "@/lib/project/db";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 算分期统计, 算看板底数, type 看板项目 } from "@/lib/enterprise/channel-dash";
-import type { 统计用项目 } from "@/lib/enterprise/channel-stats";
+import { 算分期统计, 算看板底数, type 看板项目 } from "@/packs/channels/lib/channel-dash";
+import type { 统计用项目 } from "@/packs/channels/lib/channel-stats";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人;

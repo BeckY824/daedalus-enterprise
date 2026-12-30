@@ -4,6 +4,7 @@
  * 钉住：本人唯一同名才直写（同事 / 公海同名不碍事、本人两位同名不直写）；AI 出的卡指向别人也换回系统定的那位；没出卡用兜底卡并写明；
  *       写前确认开着只出确认；没定客户照旧走 AI 并带「记成跟进」指令；昵称规整（空格不删、全半角、大小写、重音）；号码认人；我方昵称从历史推。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
@@ -15,7 +16,7 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => { throw new Error("请求已结束"); } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 const 问们: string[] = [];
@@ -23,11 +24,11 @@ vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent:
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>()), 粘贴直写后续: async () => ({}) }));
 
-import { 处理入站消息, 读草稿, 默认出卡 } from "@/lib/enterprise/feishu-direct";
-import { 规整昵称, 比对键, 归位到定客户 } from "@/lib/enterprise/feishu-who";
-import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
+import { 处理入站消息, 读草稿, 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
+import { 规整昵称, 比对键, 归位到定客户 } from "@/packs/feishu/lib/feishu-who";
+import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
 import { 直写功能键 } from "@/lib/agent/direct-write";
-import type { 飞书接口 } from "@/lib/enterprise/feishu-extract";
+import type { 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 

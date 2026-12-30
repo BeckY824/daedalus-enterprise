@@ -40,3 +40,17 @@ describe("回答写明了第几位：只列那几位，不排到前面、不挤�
   });
   it("写了完整名字后又提到别的第几位：只列写完整的", () => expect(收([位(1), 位(2)], "样例户（同名第 2 位）没人跟，金额排第 1 位")).toEqual(["t2"]));
 });
+
+it("答话带记号、只写裸名：界面见不到记号，「涉及客户」只出对的那一位", async () => {
+  await prisma.user.create({ data: { id: "qa-user", email: "qa@example.invalid", name: "QA", password: "unused", role: "ADMIN" } });
+  const 建 = async (天: number) => (await prisma.customer.create({ data: { name: "重名样例户", phone: "", salesOwnerId: "qa-user", createdAt: new Date(天 * 86_400_000) } })).id;
+  await 建(20_000); await 建(20_001);
+  model.calls = [{ name: "search_customers", args: { query: "重名样例户" } }];
+  model.answer = "重名样例户[[客2]]还在跟进，另一位[[客9]]查不到。";
+  const { runAgent } = await import("@/lib/agent/run");
+  let 流 = "";
+  const r = await runAgent({ question: "重名样例户", user: { id: "qa-user", name: "QA" }, b: DEFAULT_BUSINESS }, { onToken: (t: string) => { 流 += t; } });
+  expect(r.text).toBe("重名样例户还在跟进，另一位查不到。");
+  expect(流).not.toContain("[[");
+  expect(r.customers).toHaveLength(1);
+});

@@ -33,6 +33,9 @@ const plugin: Plugin = { name: "ent-hc1", setup(b) {
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
+/** 固定基准：纪元后第 10 天 12:00（北京）；页面时钟和造的时刻都从它算 */
+const 基 = (9 * 24 + 4) * 3_600_000;
+
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
@@ -44,8 +47,10 @@ beforeAll(async () => {
     import AwaitAssignTodo from '@/app/(app)/leads/AwaitAssignTodo';
     import ReplyDueTodo from '@/app/(app)/dashboard/ReplyDueTodo';
     import AssignEtaLine from '@/app/(app)/dashboard/AssignEtaLine';
+    import { 今天两组 } from '@/app/(app)/dashboard/home-todo-text';
     import { configureBrowserBusinessTimeZone } from '@/lib/business-clock';
     configureBrowserBusinessTimeZone('Asia/Shanghai');
+    const 基 = ${基};
     const 长 = '某某超长贸易进出口有限公司'.repeat(4);
     const 卡数 = { "month-new": 591, key: 123, "no-follow": 4802, "due-soon": 0 };
     const 示例们 = [
@@ -54,8 +59,8 @@ beforeAll(async () => {
       { label: "哪些项目 3 天内回公海", question: "我手上哪些项目 3 天内回公海", kind: "fill" },
     ];
     const 待办们 = (n) => n ? <>
-      <AwaitAssignTodo 数据={{ 条数: 128, 最早: '11-22 09:30', 最早At: new Date().toISOString() }} />
-      <ReplyDueTodo 数据={{ 条数: window.__长时段 ? 1 : 8, 超时: window.__长时段 ? 0 : 3, 最早: { projectId: 'p2', name: 长, 时: '11-22 21:00 – 22:00', 始: window.__长时段 ? new Date(Date.now() - 3 * 864e5).toISOString() : new Date().toISOString(), 终: window.__长时段 ? new Date(Date.now() + 3 * 864e5).toISOString() : new Date().toISOString(), 超时: true } }} />
+      <AwaitAssignTodo 数据={{ 条数: 128, 最早: '11-22 09:30', 最早At: new Date(基).toISOString() }} />
+      <ReplyDueTodo 数据={{ 条数: window.__长时段 ? 1 : 8, 超时: window.__长时段 ? 0 : 3, 最早: { projectId: 'p2', name: 长, 时: '11-22 21:00 – 22:00', 始: window.__长时段 ? new Date(基 - 3 * 864e5).toISOString() : new Date(基).toISOString(), 终: window.__长时段 ? new Date(基 + 3 * 864e5).toISOString() : new Date(基).toISOString(), 超时: true } }} />
       {n > 2 && <AssignEtaLine 轮到={{ 数: 12, 待补: 0, 放弃待补: 0 }} />}
       {null}
     </> : null;
@@ -68,6 +73,15 @@ beforeAll(async () => {
         <ComposerFoot 摆建议={空} suggestions={示例们} suggIdx={-1} 空={空} 在跑={false} 背调模式={false} 背调价={null} AI已用完={false} on问={() => {}} />
       </div>
     );
+    // 问过后抽屉的内容和件数（T-1690）：行和件数出自同一份数据，件数走页面同一个 今天两组；「快轮到」照 HomeChat 放在不计数的「另」
+    const 抽屉内容 = (n) => {
+      if (!n) return undefined;
+      const 待分配 = { 条数: 128, 最早: '11-22 09:30', 最早At: new Date(基).toISOString() };
+      const 客户 = { 条数: window.__长时段 ? 1 : 8, 超时: window.__长时段 ? 0 : 1, 最早: { projectId: 'p2', name: 长, 时: '11-22 21:00 – 22:00', 始: window.__长时段 ? new Date(基 - 3 * 864e5).toISOString() : new Date(基).toISOString(), 终: window.__长时段 ? new Date(基 + 3 * 864e5).toISOString() : new Date(基).toISOString(), 超时: true } };
+      const 两组 = 今天两组({ 删除: 0, 划转: 0, 共享: 0, 放弃: 0, 待分配, 主题: null, 客户, 复核: 0, 超上限: 0 });
+      const 件 = (们) => 们.reduce((s, x) => s + x.数, 0);
+      return { 定数: 件(两组.定), 办数: 件(两组.办), 办: <><AwaitAssignTodo 数据={待分配} /><ReplyDueTodo 数据={客户} /></>, 另: n > 2 ? <AssignEtaLine 轮到={{ 数: 12, 待补: 0, 放弃待补: 0 }} /> : undefined };
+    };
     function 问过({ 轮数, 待办, 新, 对话 }) {
       // 照 HomeChat：key 按这一屏装着的对话 id 换，认领（空 → 真 id、刚发的还在）不换
       const 键 = useToLatestKey(对话 === undefined ? 'c1' : 对话, !!新);
@@ -75,7 +89,7 @@ beforeAll(async () => {
       return (
         <div className="cli cli-paper"><div className="cli-ck"><div className="cli-ck-g">
           <div className="cli-col cli-frame">
-            <ChatHead 标题="今天该跟谁" 对话id="c1" 能改 待办={待办们(待办)} />
+            <ChatHead 标题="今天该跟谁" 对话id="c1" 能改 抽屉={抽屉内容(待办)} />
             <div className="cli-log">
               {轮们.map((i) => (
                 <div key={i} className={'cli-turn' + (新 && i === 轮数 - 1 ? ' cli-turn-new' : '')} data-i={i}>
@@ -115,6 +129,7 @@ afterAll(async () => { await browser?.close(); });
 type 开参 = { 宽: number; 高?: number; 样?: "问过" | "没问"; 轮数?: number; 待办?: number; 新?: boolean; 收列表?: boolean; 长时段?: boolean };
 async function 开(o: 开参): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: o.宽, height: o.高 ?? 900 }, reducedMotion: "reduce", timezoneId: "Europe/London" });
+  await page.clock.setFixedTime(基);
   page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   const 手机 = o.宽 < 768;
@@ -291,13 +306,14 @@ it("C1（改名失败）：「改不了这条对话」不一直挂着——鼠�
   } finally { await page.close(); }
 });
 
-it("C3：顶部待办收成「待办 N」（N = 真画出来的行），点开抽屉每行原样，Esc / 点外面收；没有待办不出钮", async () => {
+it("C3：顶部待办收成「待办 N」（N = 两组件数合计，状态行不计数），点开抽屉每行原样，Esc / 点外面收；没有待办不出钮", async () => {
   const { page, errors } = await 开({ 宽: 1366, 待办: 3 });
   try {
     // 待办行不再挂在对话上面
     expect(await page.locator(".cli-log .home-cth-todo").count()).toBe(0);
     const 钮 = page.locator(".cli-head-chip");
-    expect(await 钮.textContent()).toBe("待办 3");
+    // 件数合计：待分配 128 + 待回复客户 8；「快轮到」是状态行、不计数（T-1690）
+    expect(await 钮.textContent()).toBe("待办 136");
     expect(await page.locator(".cli-head-pop").isVisible()).toBe(false);
     await 钮.click();
     expect(await page.locator(".cli-head-pop").isVisible()).toBe(true);
@@ -619,7 +635,7 @@ it("C13（390）：全站顶栏下一条对话栏 52 高、钮 44；框铺满、
       expect(r.width, 名).toBeGreaterThanOrEqual(44);
       expect(r.height, 名).toBeGreaterThanOrEqual(44);
     }
-    expect(await page.locator(".cli-head-chip").textContent()).toBe("待办 2");
+    expect(await page.locator(".cli-head-chip").textContent()).toBe("待办 136");
     // 标题不把右边的钮挤出去
     const 末 = await 盒(page, ".cli-head > :last-child");
     expect(末.r).toBeLessThanOrEqual(390);

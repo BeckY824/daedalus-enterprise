@@ -11,13 +11,16 @@ const 替身: Record<string, string> = {
 };
 替身["./price-actions"] = "export const 读请财务填Action=async()=>null,请财务填Action=async()=>null;";
 替身["../../actions"] = "export const 编辑项目=async(id,改)=>{(window.交过||=[]).push([id,改]);return {ok:true}};";
+替身["@/packs/finance/ui/projects/id/finance/contract-extra-actions"] = 替身["./contract-extra-actions"]!;
+替身["@/packs/finance/ui/projects/id/finance/price-actions"] = 替身["./price-actions"]!;
+替身["@/app/(app)/projects/actions"] = 替身["../../actions"]!;
 const plugin: Plugin = { name: "stub", setup(b) {
-  b.onResolve({ filter: /^(next\/navigation|\.\/contract-extra-actions|\.\/price-actions|\.\.\/\.\.\/actions)$/ }, (a) => ({ path: a.path, namespace: "stub" }));
+  b.onResolve({ filter: /^(next\/navigation|\.\/contract-extra-actions|\.\/price-actions|\.\.\/\.\.\/actions)$|^(?:@\/app\/\(app\)\/projects\/actions|@\/packs\/finance\/ui\/projects\/id\/finance\/contract-extra-actions|@\/packs\/finance\/ui\/projects\/id\/finance\/price-actions)$/ }, (a) => ({ path: a.path, namespace: "stub" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: 替身[a.path] }));
 } };
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `import React from 'react';import {createRoot} from 'react-dom/client';
-    import C from '@/app/(app)/projects/[id]/finance/ContractExtraCard';
+    import C from '@/packs/finance/ui/projects/id/finance/ContractExtraCard';
     createRoot(document.getElementById('root')).render(<C projectId="p1" 数据={window.数??{版:'',零合同:{币:'CNY'},无定金:false,能设无定金:true,件们:[],能确认:false,展开:false,能退回:false,能请重传:false,重传版:''}}/>);`, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);

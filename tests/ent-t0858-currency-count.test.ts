@@ -8,7 +8,7 @@ const 轮 = vi.hoisted(() => ({ 回答: [] as string[] }));
 const authMock = vi.hoisted(() => ({ user: { id: "", name: "老板", email: "boss@local", role: "ADMIN", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => authMock.user }));
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 vi.mock("@/lib/llm", () => ({
   buildSystemPrompt: () => "系统提示",
   chatMessagesJSON: async () => ({ final: true }),

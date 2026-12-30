@@ -15,7 +15,6 @@ import { prisma } from "../prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "../team-scope";
 import { 全进程上下文 } from "../process-als";
-import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "../enterprise/org";
 import type { 组织 } from "../enterprise/org-core";
 import { 占着待分配, 能编辑项目, 只读角色, 没设业务角色, 只看的人, 只看某人话, type 谁 } from "../enterprise/permissions";
@@ -56,7 +55,7 @@ export function 能往项目记沟通(me: 谁, p: { ownerId: string; pooledAt?: 
   // 待分配期间占着负责人一格的建的人只能看和改字段，不能记沟通（P-转-21、29M）
   if (占着待分配(me, p)) return false;
   if (能编辑项目(me, p, org)) return true;
-  return 有规矩("跟进") && !!org && !p.pooledAt && 组员状态 === "JOINED" && !只读角色(me, org) && !没设业务角色(org, me.id) && !只看的人(org, me.id);
+  return !!org && !p.pooledAt && 组员状态 === "JOINED" && !只读角色(me, org) && !没设业务角色(org, me.id) && !只看的人(org, me.id);
 }
 
 /**
@@ -70,7 +69,7 @@ export function 能记售后回访(
   p: { ownerId: string; result?: string | null; 客户负责人: string | null | undefined; 客户在公海: boolean },
   org: 组织 | null, 组员状态: string | null | undefined,
 ): boolean {
-  if (!有规矩("跟进") || !org || !是交付(p.result) || p.客户在公海) return false;
+  if (!org || !是交付(p.result) || p.客户在公海) return false;
   if (能编辑项目(me, { ownerId: p.ownerId, pooledAt: null }, org)) return true;
   if (只读角色(me, org) || 没设业务角色(org, me.id) || 只看的人(org, me.id)) return false;
   return 组员状态 === "JOINED" || (!!p.客户负责人 && p.客户负责人 === me.id);
@@ -145,7 +144,7 @@ export async function 可记沟通项目们(me: 谁, customerId: string, 现在:
     select: { id: true, name: true, createdAt: true, updatedAt: true, phase: true, node: true, ownerId: true, pooledAt: true, poolPrevOwnerId: true, awaitAssignAt: true, result: true, members: { where: { userId: me.id }, select: { inviteStatus: true } } },
   }));
   const 在推 = 们.filter((p) => !p.result && !p.pooledAt);
-  const 交付 = 有规矩("跟进") ? 们.filter((p) => 是交付(p.result)) : [];
+  const 交付 = 们.filter((p) => 是交付(p.result));
   const 客 = 交付.length ? await 售后客户(customerId) : null;
   const 能记 = 在推.filter((p) => 能往项目记沟通(me, p, org, p.members[0]?.inviteStatus));
   // 只有一个时不用排，也就不用查沟通
@@ -158,7 +157,7 @@ export async function 可记沟通项目们(me: 谁, customerId: string, 现在:
     // 公海里我是原负责人、还领不回的几个（同 领一个公海项目 的拦法）：只用来把话说准
     领不回数: 拦原负责人() ? 们.filter((p) => !p.result && p.pooledAt && 回避人of(p, p.ownerId, 天) === me.id).length : 0,
     // 在推项目里我占着待分配的几个：只用来把「都不能记」的提示说准（不影响权限判断）
-    占位数: 有规矩("跟进") ? 在推.filter((p) => 占着待分配(me, p)).length : 0,
+    占位数: 在推.filter((p) => 占着待分配(me, p)).length,
     可记: 排好.map((p) => ({ id: p.id, name: p.name, 阶段: `${p.phase} · ${p.node}`, 建: p.createdAt.getTime() })),
     售后: 客 ? 交付.filter((p) => 能记售后回访(me, { ...p, ...客 }, org, p.members[0]?.inviteStatus)).map((p) => ({ id: p.id, name: p.name, 建: p.createdAt.getTime() })) : [],
   };
@@ -213,13 +212,13 @@ export async function 核沟通项目(me: 谁, customerId: string, projectId: st
   }));
   if (!p || p.customerId !== customerId) return 沟通项目不在话;
   if (p.pooledAt) return 沟通项目在公海话;
-  if (有规矩("跟进") && 是交付(p.result)) return 核售后回访(me, p, 售后回访);
+  if (是交付(p.result)) return 核售后回访(me, p, 售后回访);
   if (p.result) return 沟通项目已结束话;
   if (售后回访) return 售后只在交付结清话;
   const org = await 权限组织();
   // 设了「只看某人」的进了组也只能看（P-看-19）：说只读那句，不说「只有组员能记」
-  if (有规矩("跟进") && 只看的人(org, me.id)) return 只看某人话;
-  if (有规矩("跟进") && 占着待分配(me, p)) return 待分配不能动;
+  if (只看的人(org, me.id)) return 只看某人话;
+  if (占着待分配(me, p)) return 待分配不能动;
   if (!能往项目记沟通(me, p, org, p.members[0]?.inviteStatus)) return 沟通不是组员话;
   return null;
 }

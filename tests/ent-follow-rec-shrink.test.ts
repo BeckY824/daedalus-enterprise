@@ -29,7 +29,7 @@ vi.mock("@/lib/prisma", async () => {
   const raw = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1` });
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 const 盘 = vi.hoisted(() => ({ 剩: null as number | null }));
 vi.mock("@/lib/enterprise/recording/rec-store", async (原) => ({ ...(await 原<object>()), 磁盘剩字节: async () => 盘.剩 }));
 import { defaultClient as raw } from "@/lib/prisma";

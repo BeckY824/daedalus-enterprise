@@ -21,7 +21,6 @@ vi.mock("@/lib/team-scope", async (原) => {
     },
   };
 });
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";

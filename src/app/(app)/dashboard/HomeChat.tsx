@@ -19,6 +19,8 @@ import TurnLog, { type 一轮的动作 } from "./TurnLog";
 import Composer, { type ComposerHandle } from "./Composer";
 import { useHomeTurns } from "./useHomeTurns";
 import HomeTodoGroup from "./HomeTodoGroup";
+import TodayRows from "./TodayRows";
+import { 今天两组, type 提醒数们 } from "./home-todo-text";
 import HomeSummary from "./HomeSummary";
 import { getJob } from "@/lib/ai-jobs";
 import type { StreamJob } from "@/lib/ai-stream";
@@ -66,7 +68,7 @@ export type 首页信号 = {
   逾期: number; 高意向: number; 本月签约: { 币种: string; 合计: number }[]; 高意向标签: string;
 };
 
-export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 只看挡话, 企业版 = false, 能新建 = true, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 超上限们, 回收暂停 = null, 接收状态 = null, 提醒话们, 待办数 = 0, 待办到期, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 新线索取数话 = null, 产品名, 指标卡, 点阵取, 最近客户, 用户id }: {
+export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 去导入 = false, 只看挡话, 企业版 = false, 能新建 = true, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 待补条, 提醒数, 没读出, 超上限们, 回收暂停 = null, 接收状态 = null, 提醒话们, 待办数 = 0, 待办到期, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 新线索取数话 = null, 产品名, 指标卡, 点阵取, 最近客户, 用户id }: {
   /** 地址上 ?c= 指的那条对话，服务端读好传进来。null = 一屏新对话 */
   会话: { id: string; title: string; messages: 历史消息[] } | null;
   userName: string;
@@ -100,8 +102,6 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
    * 光看问题本身认不出是在哪一页问的。
    */
   标题前缀?: string;
-  /** 空库那张「开始」卡用：跑在客户自己部署的服务器上（见 StartCard） */
-  自己服务器?: boolean;
   /** 空库那张「开始」卡用：企业版管理员，主按钮去企业版导入（见 StartCard） */
   去导入?: boolean;
   /** 空库「开始」卡用：本人设了「只看某人」（见 StartCard） */
@@ -124,6 +124,12 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   放弃条?: ReactNode;
   /** 首页一行「名下 N 人超持有上限」（客户 11-29，CapOverMark）：管理角色才有数据；空 = 不画 */
   超上限们?: readonly 超上限的人[];
+  /** 「客户名称待补」那一行：和放弃条分开递，问过话后抽屉里它归「要办的」 */
+  待补条?: ReactNode;
+  /** 首页这次没读出来的几种待办：抽屉里各写一行 */
+  没读出?: string[];
+  /** 抽屉「今天」两组的件数（home-todo-text.ts 今天两组） */
+  提醒数?: 提醒数们;
   /** 首页顶部提示「本月被系统收回 N 次，已暂停…」（E-926）：只给被暂停本人；null 不画 */
   回收暂停?: 回收暂停提示 | null;
   /** 首页接收状态小框（T-0423）：按人停表总开关开着才有；别的 = null 不画 */
@@ -211,19 +217,29 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   });
   const 视图中 = useViewAs();
   const 标题 = (会话 && 会话.id === 对话id ? 会话.title : null) ?? 截标题(turns[0]?.question ?? "");
-  // 问过之后整份进「待办 N」抽屉（原样逐条）；还没问时收成摘要条，状态胶囊留在条外
-  const 待办 = !窄 && (
+  // 还没问时页面上收成摘要条（唯一能操作的那份），状态胶囊留在条外；问过之后这份进抽屉「今天」、分两组，页面上就没有了
+  const 组件条 = <HomeTodoGroup 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 汇总={!一张纸} />;
+  const 超上限条 = 超上限们?.length ? <CapOverMark 们={超上限们} /> : null;
+  const 待办 = !窄 && !一张纸 && (
     <>
-      <HomeSummary 话们={提醒话们} 原样={一张纸}>
+      <HomeSummary 话们={提醒话们}>
         {放弃条}
-        <HomeTodoGroup 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 汇总={!一张纸} />
+        {待补条}
+        {组件条}
         {待复核}
-        {一张纸 && <AssignEtaLine 轮到={轮到} />}
-        {超上限们?.length ? <CapOverMark 们={超上限们} /> : null}
+        {超上限条}
       </HomeSummary>
-      {!一张纸 && <><RecyclePauseLine 提示={回收暂停} /><AssignEtaLine 轮到={轮到} />{!驾驶舱 && <ReceiveStatusLine 状态={接收状态} />}</>}
+      <RecyclePauseLine 提示={回收暂停} /><AssignEtaLine 轮到={轮到} />{!驾驶舱 && <ReceiveStatusLine 状态={接收状态} />}
     </>
   );
+  const 两组 = 今天两组(提醒数);
+  const 件数 = { 定数: 两组.定.reduce((n, x) => n + x.数, 0), 办数: 两组.办.reduce((n, x) => n + x.数, 0) };
+  // 欢迎态只列「种类 · 几件」；问过话后放能操作的提醒行（这时页面上只有这一份）
+  // 代判还有没列出的、复核却是 0 件：放在不计数那块，免得「要定的」数是 0、整组没题
+  const 不计数复核 = 提醒数?.复核 ? null : 待复核;
+  const 抽屉 = 一张纸
+    ? { ...件数, 没读出, 定: <>{放弃条}{不计数复核 ? null : 待复核}</>, 办: <>{组件条}{待补条}</>, 另: (轮到 || 超上限条 || 不计数复核) ? <><AssignEtaLine 轮到={轮到} />{超上限条}{不计数复核}</> : undefined }
+    : { ...件数, 没读出, 定: <TodayRows 项们={两组.定} />, 办: <TodayRows 项们={两组.办} /> };
   const 指标条 = 指标卡 && 显示指标列({ 驾驶舱, 消息数: turns.length }) ? <HomeCards 数={指标卡} /> : null;
   const 相关客户 = () => turns.flatMap((t) => getJob<StreamJob<AgentAnswer>>(`home:${t.id}`)?.value?.answer?.customers?.filter((c) => !c.无权限).map((c) => c.id) ?? []);
 
@@ -231,7 +247,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
     <div className={`cli-col${外框 ? " cli-frame" : ""}`}>
       {一张纸 ? (
         <>
-          <ChatHead 标题={标题} 对话id={对话id} 能改={!视图中} 待办数={待办数} 待办到期={待办到期} 相关客户={相关客户} 待办={待办} />
+          <ChatHead 标题={标题} 对话id={对话id} 能改={!视图中} 待办数={待办数} 待办到期={待办到期} 相关客户={相关客户} 抽屉={抽屉} />
           {/* 暂停提示走自己的位置（标题下一行、占位不浮在消息上），不进「待办 N」浮层，点待办不再弹它 */}
           <RecyclePauseLine 提示={回收暂停} />
         </>
@@ -253,10 +269,10 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
       ) : empty && 空库 ? (
         /* 一条业务数据都没有：不摆信号、不摆建议问题，只有一张「开始」卡 */
         <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-          <StartCard 自己服务器={自己服务器} 去导入={去导入} 只看挡话={只看挡话} 企业版={企业版} 产品名={产品名} 能新建={能新建} />
+          <StartCard 去导入={去导入} 只看挡话={只看挡话} 企业版={企业版} 产品名={产品名} 能新建={能新建} />
         </motion.div>
       ) : empty ? (
-        <Welcome userName={userName} 信号={信号} context={context} 欢迎={驾驶舱 ? <TodaySentence 待办数={待办数} 到期={待办到期} 卡={指标卡} /> : undefined} />
+        <Welcome userName={userName} 信号={信号} context={context} 欢迎={驾驶舱 ? <TodaySentence 待办数={待办数} 到期={待办到期} 卡={指标卡} 抽屉={抽屉} /> : undefined} />
       ) : (
         <TurnLog turns={turns} 刚发的={刚发的} scope={scope} 动作={动作} userName={userName} />
       )}

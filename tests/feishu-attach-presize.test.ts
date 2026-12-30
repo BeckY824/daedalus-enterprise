@@ -3,7 +3,7 @@
  * 判断用暂存时记下的大小，不读文件。纯函数 + 画卡，不连库、不连飞书；全是编造的文件名。
  */
 import { describe, it, expect } from "vitest";
-import { 初始态, 先挑掉存不了的附件, 项们of, 画卡 } from "@/lib/enterprise/feishu-card-flow";
+import { 初始态, 先挑掉存不了的附件, 项们of, 画卡 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 附件上限字节, 每条最多 } from "@/lib/attachment-rules";
 
 const 项 = (序号: number, 大小: number, 名 = `f${序号}.pdf`) => ({ 序号, 类: "文件" as const, 名, 识出: null, 大小 });

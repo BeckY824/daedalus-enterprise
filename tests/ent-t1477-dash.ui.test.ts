@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "creator-deals", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';
-    import CreatorDeals from '@/app/(app)/channels/CreatorDeals';
+    import CreatorDeals from '@/packs/channels/ui/CreatorDeals';
     const 合=(个人,单数,遮)=>({channelId:'c',creatorId:'其他同事',个人,单数,遮});
     const 单=(id,个人,钱)=>({id,channelId:'c',creatorId:'u',个人,名:'很长的项目名'.repeat(8),成交时刻:'2000-01-01T04:00:00.000Z',...(钱?{钱:{amount:钱,currency:'CNY'}}:{})});
     const 底={人:{u:{name:'名字很长的同事'.repeat(3),停用:true},v:{name:'小王',停用:false}},单:{a:单('a',false,123456789),b:{...单('b',true),creatorId:'v'}},
@@ -34,7 +34,7 @@ it.each([1280, 390])("%ipx：各行、点开明细、不撑宽", async (width) =
   try {
     await page.route("http://deals.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width'><div id='root' style='padding:0 16px'></div>" }));
     await page.goto("http://deals.test");
-    await page.addStyleTag({ content: 读全局样式() + readFileSync("src/app/(app)/channels/creator-deals.css", "utf8") });
+    await page.addStyleTag({ content: 读全局样式() + readFileSync("src/packs/channels/ui/creator-deals.css", "utf8") });
     await page.addScriptTag({ content: bundle });
     const 卡 = page.getByTestId("creator-deals");
     await 卡.waitFor();

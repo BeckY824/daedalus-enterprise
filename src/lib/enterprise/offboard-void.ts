@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 客户显名, 显名列 } from "./customer-title";
-import { 待确认, 已作废, 读ids, 离职范围of, 离职盖住的客户, 离职盖住的项目, 是分线行 } from "./handover-db";
+import { 待审核, 已作废, 在路上条件, 读ids, 离职范围of, 离职盖住的客户, 离职盖住的项目, 是分线行 } from "./handover-db";
 import type { 离职待交接 } from "./offboard-handover";
 import { 去掉过的, 点名客户 } from "./handover-missed";
 import { 读组织于 } from "./org";
@@ -22,10 +22,10 @@ import { 待我接手链接 } from "./handover-link";
 export const 停用作废记号 = "停用作废";
 const 本次记号 = `"${停用作废记号}":`;
 
-export type 了结掉的 = { id: string; fromUserId: string; toUserId: string; byUserId: string; 去掉: string[]; 余: number };
+export type 了结掉的 = { id: string; fromUserId: string; toUserId: string; byUserId: string; 去掉: string[]; 余: number; 待审: boolean };
 
-const 列 = { id: true, fromUserId: true, toUserId: true, byUserId: true, customerIds: true, counts: true } as const;
-const 停用条件 = (id: string) => ({ kind: "转让", status: 待确认, OR: [{ toUserId: id }, { fromUserId: id }] });
+const 列 = { id: true, fromUserId: true, toUserId: true, byUserId: true, customerIds: true, counts: true, status: true } as const;
+const 停用条件 = (id: string) => ({ kind: "转让", status: 在路上条件, OR: [{ toUserId: id }, { fromUserId: id }] });
 
 /** 停用这位会作废哪几笔（确认框数笔数用） */
 export async function 停用会作废的转让(id: string): Promise<string[]> {
@@ -43,10 +43,10 @@ export async function 停用作废转让(tx: Prisma.TransactionClient, id: strin
     for (const h of await tx.entHandover.findMany({ where: 停用条件(id), select: 列 })) {
       const 客户 = 读ids(h.customerIds);
       const r = await tx.entHandover.updateMany({
-        where: { id: h.id, status: 待确认 },
+        where: { id: h.id, status: h.status },
         data: { status: 已作废, doneAt: new Date(), doneById: 操作人, counts: JSON.stringify({ 客户: 客户.length, [停用作废记号]: 1 }) },
       });
-      if (r.count === 1) 出.push({ id: h.id, fromUserId: h.fromUserId, toUserId: h.toUserId, byUserId: h.byUserId, 去掉: 客户, 余: 0 });
+      if (r.count === 1) 出.push({ id: h.id, fromUserId: h.fromUserId, toUserId: h.toUserId, byUserId: h.byUserId, 去掉: 客户, 余: 0, 待审: h.status === 待审核 });
     }
     return 出;
   });
@@ -57,18 +57,18 @@ export async function 离职前了结旧转让(tx: Prisma.TransactionClient, 客
   const 要 = new Set(客户ids);
   return 看全部(async () => {
     const 出: 了结掉的[] = [];
-    for (const h of await tx.entHandover.findMany({ where: { kind: "转让", status: 待确认 }, select: 列 })) {
+    for (const h of await tx.entHandover.findMany({ where: { kind: "转让", status: 在路上条件 }, select: 列 })) {
       const 全 = 读ids(h.customerIds);
       const 去掉 = 全.filter((c) => 要.has(c));
       if (!去掉.length) continue;
       const 余 = 全.filter((c) => !要.has(c));
       const r = await tx.entHandover.updateMany({
-        where: { id: h.id, status: 待确认 },
+        where: { id: h.id, status: h.status },
         data: 余.length
           ? { customerIds: JSON.stringify(余), counts: JSON.stringify({ 客户: 余.length, 去掉: [...去掉过的(h.counts), ...去掉] }) }
           : { status: 已作废, doneAt: new Date(), doneById: 操作人, counts: JSON.stringify({ 客户: 全.length, [停用作废记号]: 1 }) },
       });
-      if (r.count === 1) 出.push({ id: h.id, fromUserId: h.fromUserId, toUserId: h.toUserId, byUserId: h.byUserId, 去掉, 余: 余.length });
+      if (r.count === 1) 出.push({ id: h.id, fromUserId: h.fromUserId, toUserId: h.toUserId, byUserId: h.byUserId, 去掉, 余: 余.length, 待审: h.status === 待审核 });
     }
     return 出;
   });
@@ -90,8 +90,8 @@ export async function 旧转让作废通知(行: readonly 了结掉的[], 停用
       // 只去掉一部分的：写到名字（按收的人打码，T-1226）
       const 哪几位 = async (u: string) => { const 话 = h.余 ? await 点名客户(h.去掉, u) : ""; return 话 ? `作废的是：${话}。` : ""; };
       if (收(h.byUserId)) await notify([h.byUserId], { kind: "交接", title: `${名}已停用，${这笔}已作废${h.toUserId === 停用的 ? "，请另选接手人" : ""}`, body: (await 哪几位(h.byUserId)) + (h.toUserId === 停用的 ? "客户仍在原负责人名下。" : "这些客户走离职交接，不用你再处理。"), link: "/customers", key });
-      if (!h.余) await prisma.entNotice.updateMany({ where: { userId: h.toUserId, dedupeKey: `handover:${h.id}:发起`, readAt: null }, data: { readAt: new Date() } });
-      if (h.toUserId !== h.byUserId && 收(h.toUserId)) await notify([h.toUserId], { kind: "交接", title: `${名}已停用，发给你的${h.余 ? `转让里有 ${h.去掉.length} 位客户` : "转让"}已作废`, body: h.余 ? `${await 哪几位(h.toUserId)}其余仍待你确认。` : "不用再确认。", link: h.余 ? 待我接手链接 : "/customers", key });
+      if (!h.余) await prisma.entNotice.updateMany({ where: { dedupeKey: { in: [`handover:${h.id}:发起`, `handover:${h.id}:审核`] }, readAt: null }, data: { readAt: new Date() } });
+      if (!h.待审 && h.toUserId !== h.byUserId && 收(h.toUserId)) await notify([h.toUserId], { kind: "交接", title: `${名}已停用，发给你的${h.余 ? `转让里有 ${h.去掉.length} 位客户` : "转让"}已作废`, body: h.余 ? `${await 哪几位(h.toUserId)}其余仍待你确认。` : "不用再确认。", link: h.余 ? 待我接手链接 : "/customers", key });
     }
   } catch (e) {
     console.warn("[停用] 转让作废通知没发成：", e instanceof Error ? e.message : e);

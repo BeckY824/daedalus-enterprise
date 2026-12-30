@@ -68,7 +68,6 @@ import { 超时回收日, 已超时, 即将回收, 将回收提醒, 将回收提
 import { getSetting, setSetting } from "../settings"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { recordAudit } from "../audit";
 import { 项目们撤培育计划 } from "./nurture-plan";
-import { 读团队 } from "../sync/client";
 import { dayjs } from "../utils";
 import { 看全部, 只读身份中, 系统写 } from "../team-scope";
 import { 条线的线, 条线范围of } from "@/lib/enterprise/line-viewer";
@@ -893,6 +892,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     let 确认线: import("./../enterprise/cross-line-confirm").线确认[] = [];
     // 换负责人的跨线判断：排在权限判断之后（没权限的人先看到权限话）
     if (好.ownerId !== p.ownerId) {
+      const 移交 = !p.pooledAt && 有规矩("项目") ? await import("@/lib/enterprise/transfer-recheck") : null; if (移交 && (await 移交.名下挂着移交(tx, [p.customerId], p.ownerId))) return { ok: false as const, error: 移交.客户移交中项目话 }; // T-1777
       const 核 = await (await import("@/lib/enterprise/cross-line-transfer")).改项目换人跨线(tx, org, me.id, 好.ownerId, p, 确认, 改线 ? 线 : undefined);
       if (核.拒 !== undefined) return { ok: false as const, error: 核.拒 };
       确认线 = 核.线;
@@ -1717,8 +1717,7 @@ async function 按规则收回(me: { id: string; name: string }, 今: Date): Pro
   const 规则 = await 生效组织规则();
   // 客户三态开着时不再按项目超时回收（三态落地计划 P4：钟挂在客户身上，唯一的自动动作是待回收期满进客户公海，见 enterprise/tri-state-db.ts）
   if (!超时回收在跑(规则)) { 记夜扫没跑("超时回收"); return 没扫(); }
-  const 只扫 = 读团队() ? me.id : undefined;
-  const 键 = 只扫 ? `${超时扫过键}:${只扫}` : 超时扫过键;
+  const 键 = 超时扫过键;
   const 今天 = dayjs(今).format("YYYY-MM-DD");
   const 记号 = `${今天} ${JSON.stringify(规则.超时回收)}`;
   const 旧记号 = await getSetting<string>(键);
@@ -1730,7 +1729,7 @@ async function 按规则收回(me: { id: string; name: string }, 今: Date): Pro
   const 成员 = await 超时成员线(规则);
   // 候选只取一遍，收回和「明天收」提醒共用（原来各取一遍，正式库快照上整遍 1.4 秒里一半是第二遍）：
   // 这一遍收走的、宽限一天的都是已超时的，提醒那边本来就跳过；提醒建之前在事务里按现在的库再算一次回收日
-  const 候选 = await 会收的项目(规则, 成员, 只扫, 今);
+  const 候选 = await 会收的项目(规则, 成员, undefined, 今);
   const 们 = 候选.filter((p) => 超时了(规则, p, 今, 成员));
   const 查收件人 = 回收通知收件人();
   const 收了: string[] = [];

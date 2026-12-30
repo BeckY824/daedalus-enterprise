@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "ime-enter", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import FinanceGateMode from '@/app/(app)/settings/seg/FinanceGateMode';
+    import FinanceGateMode from '@/packs/finance/ui/settings/seg/FinanceGateMode';
     import PhoneFilter from '@/components/PhoneFilter';
     const ctx={能改:true,忙:()=>false,占:()=>{},刷新:()=>{},就地:{success(){},error(){}},
       value:{财务两道拦:{起作用:true,推进开:true,识别开:false,低价:'一律不能低于',拦法:{首款到账:'照旧拦',交付结清:'照旧拦'},天数:{到期:7,验收:7}}}};

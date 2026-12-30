@@ -21,7 +21,7 @@ const plugin: Plugin = { name: "old-orders", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import Todo from '@/app/(app)/invoicing/board/Todo';
+    import Todo from '@/packs/finance/ui/invoicing/board/Todo';
     const root=createRoot(document.getElementById('root'));
     window.__render=(d)=>root.render(<ConfigProvider locale={zhCN}><App><Todo 数据={d}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", loader: { ".css": "empty" }, alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
@@ -40,7 +40,7 @@ async function open(width: number, 总数: number, 设: Partial<W> = {}) {
   const page = await browser.newPage({ viewport: { width, height: 800 } }); page.setDefaultTimeout(5000);
   await page.route("http://todo.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><body style='margin:0;padding:12px'><div id='root'></div>" }));
   await page.goto("http://todo.test");
-  await page.addStyleTag({ content: 读全局样式() + fs.readFileSync(path.resolve("src/app/(app)/invoicing/board/todo.css"), "utf8") });
+  await page.addStyleTag({ content: 读全局样式() + fs.readFileSync(path.resolve("src/packs/finance/ui/invoicing/board/todo.css"), "utf8") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([d, s]) => { Object.assign(window, s); (window as unknown as W).__render(d as object); }, [数据(总数), 设] as const);
   return page;

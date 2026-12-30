@@ -1,6 +1,7 @@
 /**
  * T-0520 乙 A：记住的昵称直接出确认卡（只出卡、不直写）。真入口、编造数据、注入替身、固定时钟。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
@@ -12,20 +13,20 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent: async () => ({ proposals: [], text: "" }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>()), 粘贴直写后续: async () => ({}) }));
 
-import { 处理入站消息, 读草稿 } from "@/lib/enterprise/feishu-direct";
-import { 读卡片态 } from "@/lib/enterprise/feishu-card-flow";
-import { 含我名的我方键们 } from "@/lib/enterprise/feishu-pick-hints";
-import { 处理卡片回调 } from "@/lib/enterprise/feishu-card-action";
-import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
+import { 处理入站消息, 读草稿 } from "@/packs/feishu/lib/feishu-direct";
+import { 读卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
+import { 含我名的我方键们 } from "@/packs/feishu/lib/feishu-pick-hints";
+import { 处理卡片回调 } from "@/packs/feishu/lib/feishu-card-action";
+import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
 import { 直写功能键 } from "@/lib/agent/direct-write";
-import type { 飞书接口 } from "@/lib/enterprise/feishu-extract";
+import type { 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 
@@ -91,7 +92,7 @@ describe("A1 记住的昵称：恰好一位 → 确认卡，本人点了才写",
     expect(态?.记忆话).toBe("上次「路人乙」选的是这位");
   });
   it("卡上的话：蓝卡标题 + 上次选的那句 + 不是这位按钮", async () => {
-    const { 画卡 } = await import("@/lib/enterprise/feishu-card-flow");
+    const { 画卡 } = await import("@/packs/feishu/lib/feishu-card-flow");
     const a = await 建客户("示例甲");
     await 旧行(a.id, "路人乙");
     const { 态 } = await 跑("路人乙");
@@ -211,7 +212,7 @@ describe("审后修：9 / 11 / 7", () => {
     expect(草?.上次选的 ?? null).toBeNull();
   });
   it("9 聊天里已有与本人系统姓名完全相同的昵称：别的含名昵称不再当我方", async () => {
-    const { 含我名的我方键们 } = await import("@/lib/enterprise/feishu-pick-hints");
+    const { 含我名的我方键们 } = await import("@/packs/feishu/lib/feishu-pick-hints");
     const 谁 = (n: string) => ({ 谁: n });
     expect([...(await 含我名的我方键们(我, "becky", [谁("becky"), 谁("becky 的助理"), 谁("路人乙")]))]).toEqual([]);
     expect([...(await 含我名的我方键们(我, "becky", [谁("becky 的助理"), 谁("路人乙")]))]).toEqual(["becky 的助理"]);

@@ -1,4 +1,5 @@
 /** 266：没写入的卡（选人卡、写前确认卡）没总结出来时也给「再总结一次」；只认发送人本人。固定时钟 + 模型替身，不连真 AI */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -6,14 +7,14 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true }) }));
 
-import { 处理卡片回调 } from "@/lib/enterprise/feishu-card-action";
-import { 存态, 读卡片态, 初始态, 画卡 } from "@/lib/enterprise/feishu-card-flow";
-import { 没总结话 } from "@/lib/enterprise/feishu-summary";
-import { 再总结一次 } from "@/lib/enterprise/feishu-resummary";
+import { 处理卡片回调 } from "@/packs/feishu/lib/feishu-card-action";
+import { 存态, 读卡片态, 初始态, 画卡 } from "@/packs/feishu/lib/feishu-card-flow";
+import { 没总结话 } from "@/packs/feishu/lib/feishu-summary";
+import { 再总结一次 } from "@/packs/feishu/lib/feishu-resummary";
 import type { SessionUser } from "@/lib/auth";
 
 const T0 = 1_800_000_000_000;

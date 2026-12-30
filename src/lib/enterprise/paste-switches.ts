@@ -14,7 +14,7 @@ export const 粘贴开关们: readonly { k: 粘贴开关键; 键: string; 名: s
   { k: "paste_confirm_first", 键: "home-paste-confirm-first", 名: "写入前确认", 默认: false },
   { k: "paste_autofill", 键: "home-paste-autofill", 名: "自动填入字段（付费）", 默认: true },
   { k: "paste_autoadvance", 键: "home-paste-autoadvance", 名: "自动推进（付费）", 默认: true },
-  // 飞书入站总入口（现状放行新增白名单，P-全局-18）：没设 = 关，显式 true 才开（lib/enterprise/feishu-events.ts 飞书直写开着）
+  // 飞书入站总入口（现状放行新增白名单，P-全局-18）：没设 = 关，显式 true 才开（packs/feishu/lib/feishu-events.ts 飞书直写开着）
   { k: "feishu_inbound", 键: "feishu-inbound", 名: "飞书消息直写（总入口）", 默认: false },
   { k: "feishu_notice_card", 键: "feishu-notice-card", 名: "飞书提醒带按钮", 默认: false },
   // 话术库（6.3，12-11）：库里是能力开关键 enterprise.cap.script-library，没设 = 关，显式 true 才开（新功能开着）

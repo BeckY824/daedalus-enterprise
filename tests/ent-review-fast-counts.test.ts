@@ -12,8 +12,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 清首页缓存 } from "@/lib/home-cache";
 import { dayjs } from "@/lib/utils";
 import { 看板的人 } from "@/lib/project/board-member";
-import { 沟通条件, 沟通条件拆, type 沟通段, type 沟通方式 } from "@/lib/project/review-tabs";
-import { 复盘沟通of } from "@/lib/project/review-tabs-db";
+import { 沟通条件, 沟通条件拆, type 沟通段, type 沟通方式 } from "@/packs/board/lib/review-tabs";
+import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 只算无效 } from "@/lib/enterprise/meaningless-dup";
 import { 看全部 } from "@/lib/team-scope";
 

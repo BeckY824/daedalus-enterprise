@@ -14,8 +14,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, revalidatePath: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -218,6 +216,16 @@ describe("给不给入口", () => {
     expect(r).toMatchObject({ 可: false });
     expect(r?.为什么).toContain("验证中");
     expect(await 放弃(甲, id, 现在)).toMatchObject({ ok: false, error: expect.stringContaining("验证中") });
+    expect((await 项目(id)).ownerId).toBe(甲.id);
+    expect(await prisma.entLeadGiveUp.count()).toBe(0);
+  });
+
+  it("客户正在移交（T-1777）：点了不成，线索不动、不扣次数", async () => {
+    const 现在 = 京(基日 + " 10:10");
+    const { id } = await 分来的(甲, 京(基日 + " 10:00"));
+    const { customerId } = await 项目(id);
+    await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 甲.id, toUserId: 乙.id, byUserId: 甲.id, customerIds: JSON.stringify([customerId]), status: "待审核" } });
+    expect(await 放弃(甲, id, 现在)).toMatchObject({ ok: false, error: expect.stringContaining("客户正在移交") });
     expect((await 项目(id)).ownerId).toBe(甲.id);
     expect(await prisma.entLeadGiveUp.count()).toBe(0);
   });

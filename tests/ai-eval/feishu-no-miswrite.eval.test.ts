@@ -1,7 +1,7 @@
 /**
  * AI 评估集 2/3：飞书 5.1「误写 0 条」（T-0087）。
  *
- * 走飞书真入口 lib/enterprise/feishu-direct.ts 的「处理入站消息」：落一条飞书入站行，用「依赖」注入固定模型卡（录放，
+ * 走飞书真入口 packs/feishu/lib/feishu-direct.ts 的「处理入站消息」：落一条飞书入站行，用「依赖」注入固定模型卡（录放，
  * 不调模型、不连网）与一个会真往库里建跟进的「写卡」。全是「应当拒写」的输入（编造的公司 / 联系人 / 号码），
  * 逐条断言：写卡没被调、结果不是「已写入」、跟进 0 条、客户 / 联系人数不增。
  * 断言有效性：同一套路的正样本（唯一客户）会让跟进变 1 条，见末尾「对照」用例。
@@ -20,7 +20,7 @@ vi.mock("@/lib/capability-store", async () => {
   const 真 = await vi.importActual<typeof import("@/lib/capability-store")>("@/lib/capability-store");
   return { ...真, 读能力开关: (k: string) => 开关.get(k) };
 });
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({
   ...(await 原<object>()),
   飞书入站能力开着: () => true,
   飞书直写开着: () => 开关.get("feishu-inbound") === true,
@@ -37,7 +37,7 @@ vi.mock("@/lib/agent/paste-autofill", async (原) => ({
 }));
 
 import { 认客户, 直写功能键, 写前确认键 } from "@/lib/agent/direct-write";
-import { 处理入站消息 } from "@/lib/enterprise/feishu-direct";
+import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 
@@ -57,6 +57,7 @@ beforeEach(async () => {
   开关.set(直写功能键, true);
   const u = await prisma.user.create({ data: { email: "eval-o", name: "评估员", title: "销售", role: "SALES", password: "x", feishuOpenId: 号我 } });
   我 = u.id;
+  await 原库.entMember.create({ data: { userId: 我, bizRole: "sales" } });
 });
 afterAll(async () => {
   await prisma.$disconnect();

@@ -11,7 +11,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -24,10 +23,10 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 规整发票号码, 本项目同号话, 同号没声明话, 同号没声明回收站话, 同号超整张话, 同号声明不能改话, 同号要核对话, 确认后发票附件不能删话 } from "@/lib/project/proof-rules";
-import { 口径, 列发票, 建发票, 改发票, 作废发票, 传凭证附件, 删凭证附件, 列凭证附件 } from "@/lib/project/proof-db";
-import { 读开票页 } from "@/lib/project/invoice-list";
-import { 改可开票金额 } from "@/lib/project/invoice-adjust";
-import { 凭证卡数据of } from "@/lib/project/proof-card-db";
+import { 口径, 列发票, 建发票, 改发票, 作废发票, 传凭证附件, 删凭证附件, 列凭证附件 } from "@/packs/finance/lib/proof-db";
+import { 读开票页 } from "@/packs/finance/lib/invoice-list";
+import { 改可开票金额 } from "@/packs/finance/lib/invoice-adjust";
+import { 凭证卡数据of } from "@/packs/finance/lib/proof-card-db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 看全部 } from "@/lib/team-scope";
 import { 列合同 } from "@/lib/project/contracts-db";

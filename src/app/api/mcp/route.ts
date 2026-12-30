@@ -3,7 +3,6 @@ import { version } from "../../../../package.json";
 import { 处理, type 请求 } from "@/lib/mcp/rpc";
 import { 认令牌 } from "@/lib/mcp/token";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
-import { multiTenant } from "@/lib/tenant/context";
 import { 认钥匙 } from "@/lib/mcp/ent-keys";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
 import { 有规矩 } from "@/lib/house-rules";
@@ -28,16 +27,12 @@ export const runtime = "nodejs";
  *   - **只读**：开出去的是九个查询工具，写入一律没有（见 lib/mcp/tools.ts 的说明）
  *   - **要令牌**：`Authorization: Bearer`，在「设置 → AI 接入」里生成，重新生成即作废旧的。
  *     令牌不放地址栏——地址会进历史、进日志、进别人的截图
- *   - **托管版不开**：那边是多租户，一个 URL 背后有好几个工作区，
- *     而这条协议里没有工作区这个概念。它是给桌面端和自部署的
  */
 
 const 拒绝 = (status: number, message: string) =>
   NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32001, message } }, { status });
 
 export async function POST(req: Request) {
-  if (multiTenant()) return 拒绝(404, "托管版不提供 MCP 接口");
-
   const 头 = req.headers.get("authorization") ?? "";
   const 给的 = 头.toLowerCase().startsWith("bearer ") ? 头.slice(7).trim() : null;
   let who: { id: string; name: string } | null = null;

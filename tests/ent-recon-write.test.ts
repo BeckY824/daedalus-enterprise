@@ -1,9 +1,9 @@
 /**
- * 核对表导入 · 写入、快照、撤回、批次锁（T-0576 第二段，lib/project/recon-steps.ts + recon-batch.ts），和两个补的写函数。数据都是编的，汇率从 deps 注入、不连网。
+ * 核对表导入 · 写入、快照、撤回、批次锁（T-0576 第二段，packs/finance/lib/recon-steps.ts + recon-batch.ts），和两个补的写函数。数据都是编的，汇率从 deps 注入、不连网。
  */
 import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { 凭证卡数据of } from "@/lib/project/proof-card-db";
+import { 凭证卡数据of } from "@/packs/finance/lib/proof-card-db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { AsyncResource } from "node:async_hooks";
 import { spawnSync } from "node:child_process";
@@ -12,8 +12,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 const mocks = vi.hoisted(() => ({ 坏: null as null | (() => Promise<void>) }));
-vi.mock("@/lib/project/payment-db", async (原) => {
-  const m = await 原<typeof import("@/lib/project/payment-db")>();
+vi.mock("@/packs/finance/lib/payment-db", async (原) => {
+  const m = await 原<typeof import("@/packs/finance/lib/payment-db")>();
   return { ...m, 核对改回款: async (...a: Parameters<typeof m.核对改回款>) => { await mocks.坏?.(); return m.核对改回款(...a); } };
 });
 
@@ -27,18 +27,18 @@ import type { FxDeps } from "@/lib/fx";
 import { 写xlsx } from "@/lib/xlsx-write";
 import { 写一批 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
-import { 导出核对表 } from "@/lib/project/recon-export";
-import { 比对核对表, 格键, 计划摘要, 读核对表, 外币缺汇率话, 没取到汇率不固定话, 首批不确认话, type 核对计划 } from "@/lib/project/recon-import";
-import { 开核对批次, 写核对批次, 撤核对批次, 断了毫秒, type 开批选项 } from "@/lib/project/recon-batch";
-import { 页面改过话 } from "@/lib/project/recon-steps";
+import { 导出核对表 } from "@/packs/finance/lib/recon-export";
+import { 比对核对表, 格键, 计划摘要, 读核对表, 外币缺汇率话, 没取到汇率不固定话, 首批不确认话, type 核对计划 } from "@/packs/finance/lib/recon-import";
+import { 开核对批次, 写核对批次, 撤核对批次, 断了毫秒, type 开批选项 } from "@/packs/finance/lib/recon-batch";
+import { 页面改过话 } from "@/packs/finance/lib/recon-steps";
 import { 核对写 } from "@/lib/project/recon-scope";
 import { 回款汇率写 } from "@/lib/team-scope";
-import { 备注头 } from "@/lib/project/recon-sheet";
-import { 填结算, 确认结算 } from "@/lib/project/settle-write";
+import { 备注头 } from "@/packs/finance/lib/recon-sheet";
+import { 填结算, 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 没固定原因 } from "@/lib/project/settle-words";
-import { 确认回款, 建发票, 改发票, 发票已开票合计 } from "@/lib/project/proof-db";
+import { 确认回款, 建发票, 改发票, 发票已开票合计 } from "@/packs/finance/lib/proof-db";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 核对改回款 } from "@/lib/project/payment-db";
+import { 核对改回款 } from "@/packs/finance/lib/payment-db";
 import { 减款混币话 } from "@/lib/project/contracts";
 import { 造核对数据, 造人, 造单, 拨, 填表, 开关们, 北京, type 人, type 填 } from "./helpers/recon-seed";
 
@@ -346,7 +346,7 @@ describe("提成、底价", () => {
   it("按公式提成、已确认没固定的单补齐合同金额：预览写明不会自动固定；开关关着没有这句；脚本带 --with-confirm 时开关开着直接拒（T-0699）", async () => {
     for (const [key, v] of [["entCommissionRatesByUser", { [销售.id]: { 口径: "公式" } }], ["entCommissionFormulaByUser", { [销售.id]: { 版本: 1, 行: [{ 项们: [{ 项: "合同金额", 号: "+" }], 比例: 10 }], 下限: null, 上限: null } }]] as const) await prisma.setting.create({ data: { key, value: JSON.stringify(v) } });
     const { 写能力开关 } = await import("@/lib/capability-store");
-    const { 带确认拒话, 补齐不固定话 } = await import("@/lib/project/recon-formula-note");
+    const { 带确认拒话, 补齐不固定话 } = await import("@/packs/finance/lib/recon-formula-note");
     await prisma.project.update({ where: { id: "o-bing" }, data: { settleAmount: 800, settleCurrency: "CNY", settleStatus: "已确认", settleConfirmedAt: new Date(1_700_013_600_000), ownerId: 销售.id } });
     invalidateSettingsCache();
     const 表 = await 表of({ 主表: { "o-bing": { 居间费: 25 } } });
@@ -695,7 +695,7 @@ describe("脚本", () => {
   it("--continue：批次带确认、「每人选结算口径」开着就拒，不备份、不写；关着照常接着写；不带确认的批次不拦（T-0833）", async () => {
     const 夹 = mkdtempSync(path.join(tmpdir(), "recon-t0833-")), 根 = path.resolve(__dirname, "..");
     const { 写能力开关 } = await import("@/lib/capability-store");
-    const { 接着写拒话 } = await import("@/lib/project/recon-formula-note");
+    const { 接着写拒话 } = await import("@/packs/finance/lib/recon-formula-note");
     const 确表 = await 表of({ 主表: { "o-jia": { 结算金额: 905, 结算确认状态: "已确认" } } });
     const 带 = 好(await 开(确表, { 带确认: true })).批次Id!;
     await 写能力开关("settle-pick", true);
@@ -795,10 +795,10 @@ describe("红字发票（财务板块，T-1056）", () => {
 
   it("全额红冲后，列表算的和库里筛的要一样", async () => {
     await 板块(true); await 写能力开关("invoice-by-amount", true); invalidateSettingsCache();
-    const { 开票条件, 已开票了, 开票状态of } = await import("@/lib/project/invoiced-state");
+    const { 开票条件, 已开票了, 开票状态of } = await import("@/packs/finance/lib/invoiced-state");
     好(await 建({ amount: -(await 合())! }));
     const n = await 合();
-    const { 红冲清零号们 } = await import("@/lib/project/red-zero");
+    const { 红冲清零号们 } = await import("@/packs/finance/lib/red-zero");
     const 库说已开 = await prisma.project.count({ where: { id: "o-jia", ...开票条件.已开(await 红冲清零号们(prisma)) } });
     expect(await prisma.project.count({ where: { id: "o-jia", ...开票条件.没开(await 红冲清零号们(prisma)) } })).toBe(1);
     await 写能力开关("invoice-by-amount", undefined);

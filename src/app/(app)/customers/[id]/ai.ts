@@ -1,16 +1,13 @@
 "use server";
 
+import { 改写粘贴聊天 } from "@/lib/ask-chat-file";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
-import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
-import { AI可读沟通, 别线计划们 } from "@/lib/enterprise/pool-line-ai";
-import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
-import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { 无负责人占位名 } from "@/lib/pool";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
-import { 取AI项目下一步, 项目下一步合起来, 项目下一步提示段 } from "@/lib/project/next-step-ai";
+import { 项目下一步提示段 } from "@/lib/project/next-step-ai";
 import { recordAiUse, 简报名 } from "@/lib/ai-usage";
 import { chatJSON } from "@/lib/llm";
 import { sanitizeFollowUpDraft, sanitizeBrief, type FollowUpDraft, type CustomerBrief } from "@/lib/ai-draft";
@@ -29,29 +26,24 @@ function 取值表(b: Pick<BusinessConfig, "statusLabels">, 值们: readonly str
 import { formatTimeline } from "@/lib/ai-context";
 import { stepStart, stepDone, type Emit } from "@/lib/ai-steps";
 import type { BriefRecord } from "@/lib/ai-draft";
-import { 带额度 } from "@/lib/tenant/ai-allowance";
-import { 带币种, 签约合计 } from "@/lib/money-db";
+import { 签约合计 } from "@/lib/money-db";
 import { 合计文字 } from "@/lib/currency";
 import { AI客户输入错误, AI文本输入错误 } from "@/lib/ai-input";
+import { 取简报材料 } from "./brief-load";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 名字打码器, 备注打码 } from "@/lib/enterprise/name-mask";
-import { 正文号打码 } from "@/lib/enterprise/talk-mask";
+import { 备注打码, 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
-import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
-import { 抹金额 } from "@/lib/ai-card-money";
 
 /**
  * AI 只起草、不落库：这两个 action 都不写业务表。
  * 速记解析的结果回到表单由人核对后走原有的 saveFollowUp / saveTask / savePlan，
  * 保证 AI 辅助的写入和手工写入走完全相同的校验与留痕路径。
  *
- * 两个都套了 带额度（lib/tenant/ai-allowance.ts）：托管版各占一次 AI 次数，没给出结果的那次退回去。
  * 简报**只在这里扣**——/api/ai/stream 的 brief 那一支直接调它，路由那边不再另扣。
  */
 
 /* ---------------- 跟进速记 ---------------- */
-
 export async function parseFollowUpDraft(input: {
   customerId: string;
   text: string;
@@ -60,7 +52,7 @@ export async function parseFollowUpDraft(input: {
   if (error) return { ok: false, error };
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  return 带额度("parse", () => 计量回执(计量调用({ 入口: "ai-parse", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-parse") }, () => 解析速记(input))));
+  return 计量回执(计量调用({ 入口: "ai-parse", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-parse") }, () => 解析速记(input)));
 }
 
 async function 解析速记(input: {
@@ -77,6 +69,9 @@ async function 解析速记(input: {
   const text = input.text.trim();
   if (text.length < 5) return { ok: false, error: "内容太短，AI 没有可整理的信息" };
   if (text.length > 5000) return { ok: false, error: "内容过长（超过 5000 字），请分段录入" };
+
+  // WhatsApp 导出的消息头日期先换成年-月-日，按文件里写的读（T-1643）；原文照旧由页面留着
+  const 进模型 = 改写粘贴聊天(text, undefined).问;
 
   const customer = await prisma.customer.findUnique({
     where: { id: input.customerId },
@@ -102,7 +97,7 @@ ${contactLines}
 
 【销售的原话】
 """
-${text}
+${进模型}
 """
 
 原话有两种可能：销售自己的口头转述，或直接粘贴的微信聊天记录（含双方多条消息、
@@ -168,7 +163,7 @@ export async function generateBrief(input: {
   if (error) return { ok: false, error };
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  return 带额度("brief", () => 计量回执(计量调用({ 入口: "ai-brief", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-brief") }, () => 生成简报(input, emit))));
+  return 计量回执(计量调用({ 入口: "ai-brief", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-brief") }, () => 生成简报(input, emit)));
 }
 
 async function 生成简报(input: {
@@ -183,65 +178,13 @@ async function 生成简报(input: {
   if (wait !== null) return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
   stepStart(emit, "load", "读取记录");
 
-  // 企业版：挂在我看不到的项目上的沟通不进简报（同客户页沟通记录，审核 11-18 权限 P1-5）
-  const 可见跟进 = await 客户跟进可见条件(user, input.customerId);
-  const 口 = await 开AI口(user); // 同事写在别线公海项目上的先排掉再取，不然占了名额、自己更早写的出不来（T-0803）
-  const customer = await prisma.customer.findUnique({
-    where: { id: input.customerId },
-    include: {
-      salesOwner: { select: { name: true } },
-      referrerCustomer: { select: { id: true, name: true } },
-      channel: { select: { name: true } },
-      contracts: { select: { amount: true, signedAt: true, ...带币种.签约 } },
-      // 外贸档案（2026-10-05）：简报里写国家和来源
-      extra: { select: { country: true, source: true } },
-      tasks: { where: { done: false }, select: { title: true, dueAt: true, dueOn: true }, orderBy: { dueAt: { sort: "asc", nulls: "last" } } },
-      plans: { where: { done: false }, select: { id: true, subject: true, plannedAt: true, plannedOn: true, method: true, ownerId: true } },
-      followUps: {
-        where: 口.沟通({}, 可见跟进),
-        orderBy: { occurredAt: "desc" },
-        take: 30,
-        select: {
-          id: true,
-          ownerId: true,
-          type: true,
-          title: true,
-          content: true,
-          occurredAt: true,
-          duration: true,
-          owner: { select: { name: true } },
-          source: { select: { text: true } },
-        },
-      },
-    },
-  });
-  if (!customer) return { ok: false, error: `${b.customer}不存在` };
-  // 挂在别线公海项目上的（T-0803）：同事的计划不进简报，留下的沟通是自己写的、打码
-  customer.followUps = await AI可读沟通(user, customer.followUps, customer.id);
-  const 别线计划 = await 别线计划们(user, customer.plans);
-  customer.plans = customer.plans.filter((p) => !别线计划.has(p.id));
-  if (customer.followUps.length === 0) {
-    const 别线话 = await 口.沟通空话(customer.id, 可见跟进, 0);
+  const 材料 = await 取简报材料(user, input.customerId);
+  if (材料.状 === "无客户") return { ok: false, error: `${b.customer}不存在` };
+  if (材料.状 === "无沟通") {
+    const 别线话 = await 材料.口.沟通空话(材料.customerId, 材料.可见跟进, 0);
     return { ok: false, error: `该${b.customer}${别线话 ?? "还没有任何沟通记录"}，暂时没有可提炼的内容` };
   }
-
-  // 时间线倒序给太多没意义，取最近 30 条、每条内容截断，控制 prompt 体量。
-  // 不携带电话号码等联系方式——简报用不上，最小上下文原则。
-  // 公海客户：时间线、原文摘录、备注、待办、计划里写的号码也打公海码（E-628 三 审查必改 1）
-  const 公 = (await 在公海的客户们([customer.id])).has(customer.id);
-  // 企业版：这位客户名下「进行中有下一步」的项目（客户级计划之外的另一份下一步，联动-B）；看不到的项目由带限定的 prisma 挡掉
-  const 下一步们 = 项目下一步合起来(await 取AI项目下一步({ 我: { id: user.id, role: user.role }, now: new Date(), customerId: input.customerId }));
-  // 看不到金额的人（E-1266，判断同战前速览）：送模型的材料、回界面的摘录里钱数都抹掉
-  const 金额遮 = await 客户材料金额遮(user, customer.id, customer.followUps.map((f) => f.id), 下一步们.map((p) => p.projectId));
-  const 抹 = <T extends string | null | undefined>(x: T): T => (金额遮 ? 抹金额(x) : x);
-  const 打 = <T extends string | null | undefined>(x: T): T => 公海文字打码(抹(x), 公);
-  // 推荐人在公海：名字整串是号码的按公海码打（E-628）
-  const 推荐人 = customer.referrerCustomer;
-  const 打名 = await 名字打码器();
-  const 推荐人名 = 推荐人 ? 打名.名(公海名打码(推荐人.name, (await 在公海的客户们([推荐人.id])).has(推荐人.id)), 推荐人.id) : null;
-  // 喂给模型和回给看的人的用打过码的这份；使用痕迹落库仍取 customer 原名
-  const 看的 = 打名.深(customer, customer.id, 打名.全藏);
-  const followUps = 看的.followUps.map((f) => ({ ...f, title: 打(f.title), content: 打(f.content), source: f.source ? { ...f.source, text: 打(打名.纯教练 && f.ownerId !== 打名.纯教练 ? 正文号打码(f.source.text) : f.source.text) } : f.source }));
+  const { customer, 看的, followUps, 打名, 打, 抹, 金额遮, 下一步们, 推荐人名 } = 材料;
   const timeline = formatTimeline(followUps, { numbered: true });
   const question = input.question?.trim().slice(0, 200);
   const records: BriefRecord[] = followUps.map((f, i) => ({

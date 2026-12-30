@@ -8,7 +8,7 @@ import { useViewAs, ViewOnlyArea } from "@/components/ViewAsContext";
 import { SchemeBar, WhyOff } from "@/components/SchemeC";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { UserCell } from "@/components/ui";
-import { 角色组合问题 } from "@/lib/sync/dept-policy";
+import { 角色组合问题 } from "@/lib/role-policy";
 import { 拆角色, 合角色 } from "@/lib/enterprise/org-core";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 没改话 } from "@/lib/disabled-why";
@@ -194,7 +194,7 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
         <section className="member-drawer-sec wmod kit-mod" aria-label="账号">
           <h4>账号</h4>
           <Form form={账号.form} layout={手机 ? "vertical" : "horizontal"} labelCol={手机 ? undefined : { flex: "96px" }} wrapperCol={手机 ? undefined : { flex: "1 1 0" }} labelAlign="left" labelWrap colon={false} component="div">
-            <栅><MemberFields editing={行} 账号={账号} 用邮箱登录={环境.用邮箱登录} 按业务角色={环境.按业务角色} span={24} /></栅>
+            <栅><MemberFields editing={行} 账号={账号} 按业务角色={环境.按业务角色} span={24} /></栅>
           </Form>
           <MemberFeishu editing={行} 就地={就地} />
           <MemberTenure editing={行} isAdmin 就地={就地} />

@@ -8,12 +8,13 @@ import os from "node:os";
 import path from "node:path";
 import { zipSync, strToU8 } from "fflate";
 import { prisma } from "@/lib/prisma";
+import { 补业务角色 } from "./helpers/ent-role-fill";
 import { resetDb } from "./reset";
 
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => { throw new Error("请求已结束"); } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 const 问们: string[] = [];
@@ -21,12 +22,12 @@ vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent:
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>()), 粘贴直写后续: async () => ({}) }));
 
-import { 处理入站消息, 读草稿 } from "@/lib/enterprise/feishu-direct";
+import { 处理入站消息, 读草稿 } from "@/packs/feishu/lib/feishu-direct";
 
-import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
+import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
 import { 直写功能键 } from "@/lib/agent/direct-write";
-import { 建档理由标, 标建档, 合并候选 } from "@/lib/enterprise/feishu-pick-hints";
-import type { 飞书接口 } from "@/lib/enterprise/feishu-extract";
+import { 建档理由标, 标建档, 合并候选 } from "@/packs/feishu/lib/feishu-pick-hints";
+import type { 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 
@@ -65,6 +66,7 @@ beforeEach(async () => {
   开关.set(直写功能键, true);
   写们.length = 0;
   我 = (await prisma.user.create({ data: { email: "me", name: "becky", title: "销售", role: "SALES", password: "x", feishuOpenId: 号我 } })).id;
+  await 补业务角色();
 });
 
 describe("231B B2：聊天开始前后 24 小时内本人新建的客户进候选", () => {
@@ -131,7 +133,7 @@ describe("231B B2：聊天开始前后 24 小时内本人新建的客户进候�
     expect(草?.候选 ?? []).not.toContain(近首条.id);
   });
   it("单条转发（没有昵称，时间是收到那一刻）：不用它当聊天开始时刻", async () => {
-    const { 聊天开始时刻 } = await import("@/lib/enterprise/feishu-pick-hints");
+    const { 聊天开始时刻 } = await import("@/packs/feishu/lib/feishu-pick-hints");
     expect(聊天开始时刻([{ 谁: "", 时间: "2000-03-05 09:05", 文: "转发的一句话" }])).toBeNull();
     expect(聊天开始时刻([{ 谁: "路人乙", 时间: "2000-03-05 09:05", 文: "你好" }])).toBe(北京("2000-03-05 09:05").getTime());
   });

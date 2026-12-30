@@ -13,7 +13,6 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SA
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`REDIRECT:${u}`); }, notFound: () => { throw new Error("NOT_FOUND"); } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -23,9 +22,9 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 读项目列表 } from "@/lib/project/list";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 取渠道底 } from "@/lib/enterprise/channel-stats-db";
-import { 项目现在 } from "../src/app/(app)/overview/project-stats";
-import { 复盘概况of } from "@/lib/project/review-extras-db";
+import { 取渠道底 } from "@/packs/channels/lib/channel-stats-db";
+import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
+import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, managerId?: string, active = true, role = "SALES"): Promise<人> => {

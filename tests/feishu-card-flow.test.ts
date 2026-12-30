@@ -4,6 +4,7 @@
  * 钉住：多候选草稿存 add_followup；挑客户写到人挑的那位而不是卡里原来的；待办卡不丢并在回执提到；跟进写成后收尾失败落 failed 记 followUpId；
  *       发卡失败退回文字回执；昵称补候选只作候选；夜扫清暂存；抢忙 / 放忙 / 发卡并记 / 更新卡。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
@@ -15,20 +16,20 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => { throw new Error("请求已结束"); } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>()), 粘贴直写后续: async () => ({}) }));
 
-import { 处理入站消息, 读草稿 } from "@/lib/enterprise/feishu-direct";
-import { 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
-import { 页上挑客户写入 } from "@/lib/enterprise/feishu-page-flow";
-import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
-import { 初始态, 存态, 读卡片态, 抢忙, 放忙, 发卡并记, 更新卡, 昵称候选, 每天清飞书暂存, 画卡, 忙超时毫秒 } from "@/lib/enterprise/feishu-card-flow";
-import { 暂存附件们, 读暂存清单, 暂存保留毫秒, 挂附件们 } from "@/lib/enterprise/feishu-attach";
+import { 处理入站消息, 读草稿 } from "@/packs/feishu/lib/feishu-direct";
+import { 挑客户写入 } from "@/packs/feishu/lib/feishu-inbox";
+import { 页上挑客户写入 } from "@/packs/feishu/lib/feishu-page-flow";
+import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
+import { 初始态, 存态, 读卡片态, 抢忙, 放忙, 发卡并记, 更新卡, 昵称候选, 每天清飞书暂存, 画卡, 忙超时毫秒 } from "@/packs/feishu/lib/feishu-card-flow";
+import { 暂存附件们, 读暂存清单, 暂存保留毫秒, 挂附件们 } from "@/packs/feishu/lib/feishu-attach";
 import { 直写功能键 } from "@/lib/agent/direct-write";
-import type { 飞书接口 } from "@/lib/enterprise/feishu-extract";
+import type { 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import type { SessionUser } from "@/lib/auth";
@@ -285,7 +286,7 @@ describe("卡片态：抢忙 / 放忙 / 发卡并记 / 更新卡", () => {
     expect(JSON.stringify(画卡({ ...态, 终: "忽略", 已记话: "已记下 1 条待办", 已写待办: ["0"] }))).not.toContain(句);
   });
   it("取字时已按聊天顺序落暂存；暂存没成的进态里的 没存", async () => {
-    const { 事件取文字 } = await import("@/lib/enterprise/feishu-extract");
+    const { 事件取文字 } = await import("@/packs/feishu/lib/feishu-extract");
     const r = await 事件取文字(包事件, { 接口: 接(微包("示例甲", "你好")), 识图: async () => "字", 谁: async () => "x", 暂存: { 入站id: "abcdefgh2", 根 } });
     if (!r.ok) throw new Error("应取到");
     expect(r.微信?.附).toEqual([{ 序号: 0, 类: "图片", 名: "a.png", 识出: "字", 大小: 7 }]);

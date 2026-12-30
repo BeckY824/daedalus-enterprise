@@ -2,6 +2,7 @@
 
 import TransferModal from "./TransferModal"; import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 离开记录去哪 } from "@/lib/record-from"; import { 盖着办 } from "@/lib/leaving"; import { 列表种of } from "@/lib/list-return";
+import PastedChatAsk from "@/components/PastedChatAsk"; import ReplyDraftBox from "@/components/ReplyDraftBox"; import { 像一段聊天, 要问聊天 } from "@/lib/enterprise/chat-shape";
 import { 叫停话, 清取消金额话, 取消类别, 留下待核话 } from "@/lib/project/finance-board/states";
 import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import 失效复制钮 from "@/components/LoginExpiredCopy"; import { 记滚过 } from "@/components/scroll-fade"; import { 带录音话, 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
@@ -60,7 +61,7 @@ import { 历史待补详情提示 } from "@/lib/project/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { NoReachField, useNoReach } from "@/components/NoReachField"; import { useDetailNote, 框里原因, 登录失效话, type 跑法, type 就地回执 } from "./detail-note";
-import { useViewAs, 看别人时收, 项目只看 } from "./view-only"; import NextStepFocus from "./NextStepFocus"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
+import { useViewAs, 看别人时收, 项目只看 } from "./view-only"; import { useOwnEditWindow } from "./own-edit-window"; import NextStepFocus from "./NextStepFocus"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
 import { useFocusLoop } from "@/components/FocusLoop";
@@ -98,7 +99,7 @@ import { 文字格改动, 沟通正文改动 } from "@/lib/project/inline-edit";
 import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
 import { 钱格存法 } from "./money-cell";
 import { 折叠合同与财务 } from "@/lib/project/money-fold";
-import { 底价名 } from "@/lib/project/settle-names";
+import { 底价名, 结算底价名 } from "@/lib/project/settle-names";
 import type { 结算格 } from "@/packs/project-cards";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { 补默认钟点, 选择器取值 } from "@/lib/project/next-step-time";
@@ -328,11 +329,11 @@ export type 项目详情 = {
   原是市场成员?: true;
   balanceSettled: boolean; balanceSettledBy: string | null; balanceSettledAt: string | null;
   acceptancePassed: boolean; acceptancePassedBy: string | null; acceptancePassedAt: string | null; 验收日?: string;
-  /** 企业版「已开票」（12-15 第三批，lib/project/invoiced.ts）：不是企业版不传。能勾 / 取消不给 由服务端算，点了服务端再判 */
+  /** 企业版「已开票」（12-15 第三批，packs/finance/lib/invoiced.ts）：不是企业版不传。能勾 / 取消不给 由服务端算，点了服务端再判 */
   已开票?: 已开票格;
   /** 去勾选能力开关开着才传（金额第二刀 F）：居间费 / 其他费用摆不摆、扣不扣；不传 = 都摆都扣 */
   费用显?: { 居间费: boolean; 其他费用: boolean };
-  /** 企业版「结算」（金额第一刀·界面，lib/project/settle-card.ts）：「财务管理」关着 / 创建人只读视图不传；订单 = false 时只带开关，给底价、预计成交金额改叫法用 */
+  /** 企业版「结算」（金额第一刀·界面，packs/finance/lib/settle-card.ts）：「财务管理」关着 / 创建人只读视图不传；订单 = false 时只带开关，给底价、预计成交金额改叫法用 */
   结算?: 结算格;
   /** 企业版「金额待核」（E-658 二，lib/project/amount-pending.ts）：不是企业版不传。待核 = 角标；能切 = 系统管理员才给，服务端再判 */
   金额待核?: { 待核: boolean; 能切: boolean };
@@ -1574,12 +1575,13 @@ export default 看别人时收(function ProjectDetail({
     if (p.结算?.订单 && !p.底价提示?.本人) { 定位到模块("proj-settle"); set结算请求((n) => n + 1); return; }
     去提成卡填底价(提成落点, 底价名(!!p.结算, p.结算?.订单));
   };
+  const 缺价字 = 底价名(!!p.结算, p.结算?.订单) === 结算底价名 ? `没填${结算底价名}` : "没填底价"; // 订单阶段写全：旁边还有「参考底价」，两个挨着会看混（T-1728）
   const 底价标 = p.企业版 && p.底价提示 ? (
-    <Tooltip title={p.phase === "商机" ? `已过要填底价的进程，还没填底价${p.底价提示.能填 ? "，点一下去填" : "（由有编辑权的项目负责人填）"}` : p.底价提示.本人 ? "由你本人在提成卡里填，确认结算后才固定提成，点一下去填" : p.结算?.订单 ? (p.底价提示.能填 ? "由项目负责人本人填，没填时你可以补，确认结算后才固定提成，点一下去补" : "由项目负责人本人填，没填时财务可以补，确认结算后才固定提成") : p.底价提示.能填 ? "这个订单还没填底价，填上就固定提成，点一下去填" : "这个订单还没填底价，填上就固定提成（由项目负责人填）"}>
+    <Tooltip title={p.phase === "商机" ? `已过要填底价的进程，还没填底价${p.底价提示.能填 ? "，点一下去填" : "（由有编辑权的项目负责人填）"}` : p.底价提示.本人 ? "由你本人在提成卡里填，确认结算后才固定提成，点一下去填" : p.结算?.订单 ? (p.底价提示.能填 ? "由项目负责人本人填，没填时你可以补，确认结算后才固定提成，点一下去补" : "由项目负责人本人填，没填时财务可以补，确认结算后才固定提成") : p.底价提示.能填 ? `这个订单还${缺价字}，填上就固定提成，点一下去填` : `这个订单还${缺价字}，填上就固定提成（由项目负责人填）`}>
       {p.底价提示.能填 ? (
-        <Tag color="warning" className="pd-nobase is-act" role="button" tabIndex={0} data-testid="proj-nobase" onClick={去填底价} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); 去填底价(); } }}>没填底价</Tag>
+        <Tag color="warning" className="pd-nobase is-act" role="button" tabIndex={0} data-testid="proj-nobase" onClick={去填底价} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); 去填底价(); } }}>{缺价字}</Tag>
       ) : (
-        <Tag color="warning" className="pd-nobase" data-testid="proj-nobase">没填底价</Tag>
+        <Tag color="warning" className="pd-nobase" data-testid="proj-nobase">{缺价字}</Tag>
       )}
     </Tooltip>
   ) : null;
@@ -2665,28 +2667,6 @@ export default 看别人时收(function ProjectDetail({
 }, 项目只看);
 
 /**
- * 记录人本人限时改（11-19）：给每条的「能改到几点」，返回判一条现在还能不能改，和 钟差（服务器钟 − 本机钟，毫秒）。
- * 服务端渲染和首帧一律当不能改（钟不一样，免得水合对不上），挂上以后按「本机钟 + 钟差」判（低-1：本机钟不准也按服务器的 30 分钟收），
- * 最早那个到点时重渲一次把「修改」收起。钟差按拿到页面那一刻量（服务器现在 没给 = 0），刷新页面重量
- */
-function useOwnEditWindow(到点们: readonly (string | undefined)[], 服务器现在?: string): { 能改: (到?: string) => boolean; 钟差: number } {
-  const [量过, set量过] = useState<{ 现在: number; 差: number; 按: string | undefined } | null>(null);
-  const 键 = 到点们.filter(Boolean).join("|");
-  useEffect(() => {
-    // 首帧挂上（或换了一页数据）就量一次钟差；之后只在下一个还没过的点到了再量
-    if (量过 === null || 量过.按 !== 服务器现在) {
-      const t = setTimeout(() => { const 差 = 服务器现在 ? Date.parse(服务器现在) - Date.now() : 0; set量过({ 现在: Date.now() + 差, 差, 按: 服务器现在 }); }, 0);
-      return () => clearTimeout(t);
-    }
-    const 下一个 = 键 ? 键.split("|").map((x) => Date.parse(x)).filter((t) => t > 量过.现在).sort((a, b) => a - b)[0] : undefined;
-    if (下一个 === undefined) return;
-    const t = setTimeout(() => set量过({ ...量过, 现在: Date.now() + 量过.差 }), Math.min(下一个 - (Date.now() + 量过.差) + 200, 2 ** 31 - 1));
-    return () => clearTimeout(t);
-  }, [键, 量过, 服务器现在]);
-  return { 能改: (到) => !!到 && 量过 !== null && 量过.现在 <= Date.parse(到), 钟差: 量过?.差 ?? 0 };
-}
-
-/**
  * 改项目上的一条沟通（「…」→ 修改，10-29）：沟通方式、时间、内容三格，别的（阶段、下一步）不在这里改。
  * 打开时的 updatedAt 一起交回去，别人先改了就报版本冲突，不悄悄盖掉
  */
@@ -2991,16 +2971,19 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     clearJob(任务键);
     onClose();
   };
-  const AI解析 = async () => {
+  // T-1643：沟通内容框里粘进聊天，问一句；点了才整理。原文没整理出来就留在框里
+  const 看别人 = useViewAs(), [问聊天, set问聊天] = useState(false), [贴的聊天, set贴的聊天] = useState(""); // 贴的聊天：建议回复用（T-1773），整理后内容框换掉了也留着
+  const AI解析 = async (框里?: string) => {
     if (!p.customer || AI已用完) return;
-    if (原话.trim().length < 5) {
+    const 话 = 框里 ?? 原话;
+    if (话.trim().length < 5) {
       set解析({ 起: Date.now(), 出错: "先把沟通过程随手写几句" });
       return;
     }
     const 轮 = ++这一次.current;
     const 起 = Date.now();
     set解析({ 起 });
-    const 请求 = parseFollowUpDraft({ customerId: p.customer.id, text: 原话 });
+    const 请求 = parseFollowUpDraft({ customerId: p.customer.id, text: 话 });
     runJob<null>(任务键, () => 请求.then((r) => (r.ok ? { ok: true as const, value: null } : { ok: false as const, error: r.error })), undefined, { 名: "解析项目沟通", 去: 回处 ?? `/projects/${p.id}` });
     let r: Awaited<typeof 请求>;
     try {
@@ -3013,10 +2996,12 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     const 填 = 项目沟通预填(r.draft, 能选类型.map((t) => t.value));
     // AI 认不出方式（回 OTHER）：留着现在的（个人习惯 / 默认），不改成「其他」
     if (填.type && 填.type !== "OTHER") { setType(填.type); setMethod(null); 人改过方式.current = true; }
-    if (填.content) setContent(填.content);
+    // 从内容框整理的：原话挪进 AI 录入那一框留着；等的时候人又改了内容就不盖
+    if (框里 !== undefined) { set原话(框里); set问聊天(false); }
+    if (填.content) setContent((旧) => (框里 === undefined || 旧 === 框里 ? 填.content! : 旧));
     if (填.occurredAt) setOccurredAt(填.occurredAt);
-    if (填.下一步) set下一步文字(填.下一步);
-    if (填.下一步时间) set下一步时间(补默认钟点(填.下一步时间));
+    if (填.下一步) set下一步文字((旧) => (框里 !== undefined && 旧.trim() ? 旧 : 填.下一步!));
+    if (填.下一步时间 && (框里 === undefined || !下一步文字.trim())) set下一步时间(补默认钟点(填.下一步时间));
     const 摘要 = [填.type && "方式", 填.occurredAt && "时间", 填.content && "内容", 填.下一步 && "下一步", 填.下一步时间 && "下一步时间"].filter(Boolean);
     set解析({ 起, 结果: 摘要.length ? `已预填：${摘要.join(" · ")}，核对无误再保存` : "没认出能填的，手动填吧" });
   };
@@ -3284,7 +3269,8 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
         )}
         <div data-fk="沟通内容">
           <格标签 名={记进程 ? "做了什么、结论是什么" : "沟通内容"} 必填={记进程 || (!附件们.some((f) => !是原文件(f)) && !录音.id)} 标={稿.标} />
-          <Input.TextArea aria-label={记进程 ? "做了什么、结论是什么" : "沟通内容"} rows={4} status={格错("沟通内容") ? "error" : undefined} value={content} onChange={(e) => setContent(e.target.value)} placeholder={记进程 ? "比如：和技术过了交付周期，能压到 6 周" : "这次聊了什么"} />
+          <Input.TextArea aria-label={记进程 ? "做了什么、结论是什么" : "沟通内容"} rows={4} status={格错("沟通内容") ? "error" : undefined} value={content} onChange={(e) => { setContent(e.target.value); if (!e.target.value.trim()) set贴的聊天(""); }} placeholder={记进程 ? "比如：和技术过了交付周期，能压到 6 周" : "这次聊了什么"} onPaste={(e) => { const 贴 = e.clipboardData.getData("text"); if (像一段聊天(贴)) { set问聊天(true); set贴的聊天(贴); } }} />
+          {问聊天 && !记进程 && 要问聊天(content, { aiEnabled: 给AI, 已用完: AI已用完, 视图中: !!看别人, 只读: false }) && <PastedChatAsk 整理中={解析中} 出错={解析?.出错} on整理={() => void AI解析(content)} on不用={() => set问聊天(false)} />}{贴的聊天 && 给AI && !记进程 && <ReplyDraftBox key={贴的聊天} 聊天={贴的聊天} />}
           {错行("沟通内容")}
           {/* 无意义沟通（F-052）：边写边说一行，判为无意义的服务端不存 */}
           {!记进程 && !格错("沟通内容") && <FollowMeaningLine 内容={content} 类型={type} 判定={判定} 没联系上={顺.勾} 附件={录音.id ? { ...附件of(附件们), 录音通话: true } : 附件of(附件们)} 说结果 复制={复制} />}

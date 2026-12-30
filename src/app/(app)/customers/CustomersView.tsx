@@ -32,6 +32,7 @@ import { RowLink, FollowStatusTag, PageHead, UserCell, DecisionStatusTag } from 
 import DataList, { type 列 } from "@/components/DataList";
 import type { CustomerRow } from "./CustomerForm";
 import { 签约各币 } from "./export-table";
+import { 跨线转的, 跨线尾 } from "@/lib/enterprise/cross-line-changed";
 import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, 转走项目预览of, type BulkResult } from "./actions";
 import { useDeleteCustomers } from "./useDeleteCustomers"; import type { 删除设定 } from "@/components/DeleteAsk"; import 删申名 from "./DeletePendingName";
 import { useTransferConfirm } from "./useTransferConfirm";
@@ -238,8 +239,6 @@ type Props = {
     source: string;
     /** 客户等级（2026-10-16）：A–D 或「未分级」 */
     level: string;
-    /** 团队版部门（1b，2026-10-23） */
-    dept: string;
     /** 客户状态（企业版才有这一格） */
     custStatus?: string;
     /** 客户类型（企业版才有这一格，字典 custType，P13） */
@@ -309,8 +308,6 @@ type Props = {
   /** 客户来源筛选的选项（企业版）；含已停用的渠道 */
   /** 「客户来源」下拉：「未填」、渠道触点一组、渠道一组（lib/enterprise/customer-source-filter.ts 客户来源筛选项） */
   渠道筛选项?: 来源筛选组[];
-  /** 团队有两个以上一级部门时的部门下拉（带缩进）；空 = 不摆 */
-  部门选项?: { value: string; label: string }[];
   /** 能删客户：企业版有能删的角色（系统管理员；销售、销管、渠运删自己负责的，V3.5.1）；别的版本 true。false 时行菜单、批量工具条都不摆删除 */
   能删?: boolean; /** 删除走法（T-1025） */ 删除设定?: 删除设定 | null;
   /** 企业版这一页里我删不了的（不是我负责的、在公海的；系统管理员一律空）：行菜单不摆删除，批量勾到了先说清 */
@@ -385,7 +382,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default 看别人时收(function CustomersView({
-  切星, 存下一步, rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 删除设定, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 新建挡话, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 跨线预看, 取标签线数, 取离职交接数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  切星, 存下一步, rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 删除设定, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 新建挡话, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 跨线预看, 取标签线数, 取离职交接数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context); const { 停用筛选项, 取停用 } = useOldOptions();
@@ -442,7 +439,7 @@ export default 看别人时收(function CustomersView({
   const { 问删除 } = useDeleteCustomers((话) => 说(话, true), 删除设定);
   /** 确认框、按钮读屏名里叫这一行（11-19 企业版全称选填：空着兜简称 / 客户编号） */
   const 叫 = (r: CustomerRow) => (企业 ? 客户显名(r) : r.name);
-  const { 先问转走的项目 } = useTransferConfirm(转让原因);
+  const { 先问转走的项目 } = useTransferConfirm();
   const { 问放回公海 } = usePoolReturnConfirm();
   /** 批量转让框（原型 cu.transfer：选人、一起转走的项目、原因合成一个框）：开着时记住勾的是谁 */
   const [转让框, set转让框] = useState<{ ids: string[]; 清空: () => void } | null>(null);
@@ -490,7 +487,7 @@ export default 看别人时收(function CustomersView({
    * 撤销 = 按原值分组再调一次同一个批量动作（改状态）；改负责人不能这样撤——反向再转一次会把新负责人本来就有的活
    * 一起带走，传 整批退回 走 撤销改负责人，只还这次带过来的（2026-10-04 T-018）
    */
-  function 可撤销提示(res: Extract<BulkResult, { ok: true }>, 文案: string, 退回: (ids: string[], 值: string) => Promise<BulkResult>, 整批退回?: () => Promise<BulkResult>) {
+  function 可撤销提示(res: Extract<BulkResult, { ok: true }>, 文案: string, 退回: (ids: string[], 值: string) => Promise<BulkResult>, 整批退回?: (() => Promise<BulkResult>) | null) {
     const 原值 = res.原值 ?? [];
     // 没改动的（都已是这个值）：没有可撤的，也不弹顶部提示——列表刷新就是反馈（11-15 原型 g.save）
     if (!原值.length) return;
@@ -499,7 +496,7 @@ export default 看别人时收(function CustomersView({
       话: 文案,
       // 批量转让一次转几百上千位，6 秒偏短（12-08 起默认 8 秒）：转 ≥100 位停 10 秒，<100 位 8 秒（悬停暂停照旧）
       毫秒: 整批退回 && 原值.length >= 100 ? 10000 : 8000,
-      撤销: async () => {
+      撤销: 整批退回 === null ? undefined : async () => {
         if (整批退回) {
           const r = await 整批退回();
           router.refresh();
@@ -814,18 +811,6 @@ export default 看别人时收(function CustomersView({
           ),
         }]
       : []),
-    // 团队版部门（1b）：总管理、管理员默认看全公司，按部门挑着看。选上级部门连下级一起
-    // 地址栏里的部门删掉了：列表不按它筛（query.ts 部门条件），下拉也显示「全部部门」，两边对得上
-    ...(部门选项.length > 0
-      ? [{
-          键: "dept", 名: "部门", 宽: 140, 默认外露: true, 挤: true, 有值: 部门选项.some((o) => o.value === f.dept),
-          渲染: (style: CSSProperties) => (
-            <FilterSelect style={style} placeholder="全部部门" allowClear aria-label="部门"
-              value={部门选项.some((o) => o.value === f.dept) ? f.dept : undefined} onChange={(v) => apply({ dept: v ?? "" })}
-              options={部门选项} />
-          ),
-        }]
-      : []),
     // 公海原来是这个下拉的第一项，2026-10-13 起由页签代替。「公海」页签上不摆（除非地址上正筛着某人，不然看不见自己筛了什么）
     ...(!不问归属 && (!f.pool || 子集 || f.salesOwnerId)
       ? [{
@@ -988,7 +973,7 @@ export default 看别人时收(function CustomersView({
       : []),
     // 按字段类型筛（E-1095 第 3 条）：条目只给这个人看得到的字段，默认收着
     ...额外筛选项们(客户额外条目们({ 企业版: 企业, 看得到电话: 能按号码筛, 分配方式名们: 分配方式筛选名 }), f.xf ?? "", (xf) => apply({ xf })),
-  ], { 手机面板: true }); const 能存常用 = !!useQuickChips("customers")?.能改; const 常用筛 = 企业 && !空库 && { f, 套: (x: Record<string, string>) => apply(x), 客户范围, 进程们: 阶段们.flatMap((x) => 进程组(x).options.map((o) => o.value)), 外贸, b, 能按号码筛, 取停用, 候选: { 状态: [...客户状态选项, ...停用筛选项.custStatus, ...读多选(f.custStatus)], 类型: [...客户类型选项, ...停用筛选项.customerType, ...(f.customerType ? [f.customerType] : [])], 旧职位, 分配方式: 分配方式筛选名, 来源: 渠道筛选项, 负责人: 胶囊负责人 ?? users.map((u) => u.id), 部门: 部门选项, 国家: 国家们 } };
+  ], { 手机面板: true }); const 能存常用 = !!useQuickChips("customers")?.能改; const 常用筛 = 企业 && !空库 && { f, 套: (x: Record<string, string>) => apply(x), 客户范围, 进程们: 阶段们.flatMap((x) => 进程组(x).options.map((o) => o.value)), 外贸, b, 能按号码筛, 取停用, 候选: { 状态: [...客户状态选项, ...停用筛选项.custStatus, ...读多选(f.custStatus)], 类型: [...客户类型选项, ...停用筛选项.customerType, ...(f.customerType ? [f.customerType] : [])], 旧职位, 分配方式: 分配方式筛选名, 来源: 渠道筛选项, 负责人: 胶囊负责人 ?? users.map((u) => u.id), 国家: 国家们 } };
   // 单格没填（含导入占位的 "-"）一律写「—」（11-01 用户定，lib/empty-value.ts）
   const 空 = <span className="muted">{空值符}</span>;
   const 外贸列: 列<CustomerRow>[] = [
@@ -1489,14 +1474,14 @@ export default 看别人时收(function CustomersView({
           // 企业版「交接中」（D10）：一位都没发起 = 没成，原因写在框里
           if (res.交接中 === 0) {
             router.refresh();
-            const 已在 = (res.交接已在路上 ? `${res.交接已在路上} 名已在移交中（等对方确认）` : "") + (res.没转 ? `；${res.没转} 名刚被别人改了负责人` : "") + (res.missing ? `；${res.missing} 名已不存在` : "");
+            const 已在 = (res.交接已在路上 ? `${res.交接已在路上} 名已在移交中` : "") + (res.没转 ? `；${res.没转} 名刚被别人改了负责人` : "") + (res.missing ? `；${res.missing} 名已不存在` : "");
             return { ok: false, error: `没有发起新的交接${已在 ? `：${已在}` : "：选中的都已归 " + 名}` };
           }
           转让框.清空();
           router.refresh();
           // 发起了交接：负责人还没换，等接手人确认——没有可撤销的；页顶「移交申请中」横幅就是反馈，可在那撤回
           if (res.交接中 !== undefined) return;
-          可撤销提示(res, `${批量结果说法(res, `已转给 ${名}`)}${去掉 ? `，另 ${去掉.length} 位没转` : ""}`, assignSalesOwner, () => 撤销改负责人(res.原值 ?? [], 人id, res.带过来));
+          可撤销提示(res, `${批量结果说法(res, `已转给 ${名}`)}${去掉 ? `，另 ${去掉.length} 位没转` : ""}${跨线尾(逐项?.确认)}`, assignSalesOwner, 跨线转的(逐项?.确认) ? null : () => 撤销改负责人(res.原值 ?? [], 人id, res.带过来));
         }}
       />}
       {交接条}

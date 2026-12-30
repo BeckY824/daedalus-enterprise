@@ -9,12 +9,12 @@ const T = 1_900_000_000_000 + 9 * 3_600_000, 天 = 86_400_000;
 const 日 = (n: number) => 北京日(new Date(T + n * 天));
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "stub", setup(b) {
-  b.onResolve({ filter: /^\.\/accept-day-actions$/ }, (a) => ({ path: a.path, namespace: "stub" }));
+  b.onResolve({ filter: /^\.\/accept-day-actions$|^@\/packs\/finance\/ui\/projects\/id\/finance\/accept-day-actions$/ }, (a) => ({ path: a.path, namespace: "stub" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export const 改验收日期Action=async(id,d)=>{(window.交过||=[]).push([id,d]);return {ok:true}};" }));
 } };
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `import React from 'react';import {createRoot} from 'react-dom/client';
-    import {AcceptDayCell} from '@/app/(app)/projects/[id]/finance/AcceptDay';
+    import {AcceptDayCell} from '@/packs/finance/ui/projects/id/finance/AcceptDay';
     createRoot(document.getElementById('root')).render(<AcceptDayCell projectId="p1" 日="${日(-3)}" 能改={window.能改} 忙={false} 跑={(f)=>f()}/>);`, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);

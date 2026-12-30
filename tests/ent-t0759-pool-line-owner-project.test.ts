@@ -57,10 +57,10 @@ import { 列表最近一句们, 客户页沟通两样, 跟进去处们 } from "@
 import { 客户名单数据 } from "@/app/(app)/@pane/roster-data";
 import { 项目合并单们 } from "@/app/(app)/customers/merge-actions";
 import { 项目单 } from "@/lib/enterprise/project-merge-guard";
-import { 复盘沟通of } from "@/lib/project/review-tabs-db";
+import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 看全部 } from "@/lib/team-scope";
-import { 有效沟通钻取of } from "@/lib/project/eff-talk-db";
-import { 最近几周 } from "@/lib/project/eff-talk";
+import { 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
+import { 最近几周 } from "@/packs/board/lib/eff-talk";
 import { 读项目列表, 读名单项目 } from "@/lib/project/list";
 import { 附件文件 } from "@/lib/attachments";
 import { GET as 取附件, HEAD as 探附件, DELETE as 删附件口 } from "@/app/api/attachments/[id]/route";

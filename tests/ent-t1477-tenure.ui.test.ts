@@ -16,7 +16,7 @@ beforeAll(async () => {
       const 们=[行('boss','老板',['director'],{入职日期:null}),行('u1','销售甲',['sales'],{入职日期:null,恢复过日:'2000-03-01'}),行('u2','销售乙',['sales'],{入职日期:'2000-02-01'}),行('u4','走了的丁',['sales'],{active:false,上次离职日:'2000-02-10'})];
       const 组织={部门:[{id:'d1',name:'内贸',parentId:null,sort:0}],成员:[人('boss','老板','director'),人('u1','销售甲','sales'),人('u2','销售乙','sales')],能改,是老板:能改,规则开着:{},字段权限:{},字段权限挡:null,改权限:{}};
       (window.__root??=createRoot(document.getElementById('root'))).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><div className="set-body" style={{width:宽,boxSizing:'border-box'}}>
-        <MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin={能改} 用邮箱登录={false} 企业版 部门={组织.部门} 组织={组织}/>
+        <MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin={能改} 企业版 部门={组织.部门} 组织={组织}/>
       </div></App></ConfigProvider>);
     };`);
   browser = await chromium.launch();

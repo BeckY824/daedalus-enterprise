@@ -3,7 +3,7 @@
  * 角色：渠道运营只看到自己负责的几个子渠道、市场管理看得到更多（可见范围由页面读库时收，这里证明聚合只并「传进来的行」，不把没传的子渠道补回来）
  */
 import { describe, expect, it } from "vitest";
-import { 按主渠道算看板, 算看板, 漏斗柱宽类, 合并期数, type 看板底数, type 渠道期数, type 看板子渠道 } from "@/lib/enterprise/channel-dash";
+import { 按主渠道算看板, 算看板, 漏斗柱宽类, 合并期数, type 看板底数, type 渠道期数, type 看板子渠道 } from "@/packs/channels/lib/channel-dash";
 import type { 主渠道行 } from "@/lib/enterprise/channel-main-core";
 
 const 数 = (线索: number, 商机: number, 订单 = 0, 名单?: 渠道期数["名单"]): 渠道期数 => ({

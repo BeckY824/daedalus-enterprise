@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, 坏: new Set<string>(), 试过: [] as string[], 刷新: 0 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => { m.刷新++; }, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => m.user, getCurrentUser: async () => m.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/lib/enterprise/restore-count", async (原) => {
   const 真 = await 原<typeof import("@/lib/enterprise/restore-count")>();

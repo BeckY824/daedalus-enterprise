@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { 待确认字, 待财务确认 } from "@/lib/project/payment-pct";
+import { 待确认字, 待财务确认 } from "@/packs/finance/lib/payment-pct";
 
 const 笔 = (amount: number, 财务看过?: boolean, currency = "CNY") => ({ amount, currency, ...(财务看过 === undefined ? {} : { 财务看过 }) });
 

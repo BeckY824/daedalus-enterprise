@@ -107,7 +107,7 @@ type Base = {
   /** T-0392：人在卡上把客户换成了重名 / 很像的另一位时，记着最初出卡的那位 id；服务端据此核「换的这位还在候选里」。不落库 */
   换自?: string;
   /** T-1361：服务端出卡时发的随机编号，确认时当「卡号」交回；老卡没有 */
-  卡号?: string;
+  卡号?: string; /** 记了原样（T-1672），忽略时回报 */ 留样?: true;
   /** T-1431：原话段号和「刚记过」那句，服务端出卡时给 */
   段号?: string; 记过?: string;
 };
@@ -158,7 +158,8 @@ function 收线索多的格(args: Record<string, unknown>): 线索卡多的格 {
  * kind = ContactMethod.kind（customer-v2.ts 内置号码种类），顺序、叫法照号码类型字典的默认八项（V-号码类型）。
  * 确认后按类型记进联系人的联系方式子表（dashboard/apply.ts 建成项目 → 建档向导），和手工加联系人存的一样
  */
-export type 线索联系方式 = { kind: string; value: string };
+export type { 线索联系方式 };
+export { 线索号码行 };
 export const 线索号码种类: readonly { kind: string; 名: string }[] = 内置号码种类.flatMap((x, i) => (已去掉的号码种类.has(x.kind) ? [] : [{ kind: x.kind, 名: 内置号码叫法(i) }]));
 export const 线索号码上限 = 每人最多号码;
 /**
@@ -179,16 +180,6 @@ export function 认号码种类名(v: unknown): string | null {
   const 小 = s.toLowerCase().replace(/\s+/g, "");
   const 有 = 线索号码种类.find((x) => x.kind === 小 || x.名.toLowerCase().replace(/\s+/g, "") === 小);
   return 有?.kind ?? 号码类型别名[小] ?? null;
-}
-
-/**
- * 这张卡的联系方式几行（空号去掉）。新卡用「联系方式」；老卡（11-17 之前生成的、名片认出来的）没有这格，
- * 按老格子算：电话当手机，微信、邮箱、WhatsApp 各自那一类
- */
-export function 线索号码行(p: { 联系方式?: 线索联系方式[]; phone?: string; wechat?: string; email?: string; whatsapp?: string }): 线索联系方式[] {
-  if (Array.isArray(p.联系方式)) return p.联系方式.filter((x) => x.value.trim());
-  return ([["phone", p.phone], ["wechat", p.wechat], ["email", p.email], ["phone", p.whatsapp]] as const)
-    .flatMap(([kind, v]) => (v?.trim() ? [{ kind, value: v.trim() }] : []));
 }
 
 /** 模型给 numbers: [{type, value}]，卡片回传 联系方式: [{kind, value}]；类型认不出当场拒（让模型重说），空号丢掉 */
@@ -324,6 +315,7 @@ import { 北京墙钟转时刻 } from "@/lib/project/time-fields";
 import { 收金额 } from "./take-amount"; import { 改期标记 } from "./plan-order";
 import type { 改下一步标记 } from "./plan-to-project";
 import { 沟通不在将来 } from "./follow-not-future";
+import { 线索号码行, type 线索联系方式 } from "@/lib/enterprise/lead-contact-rows";
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 

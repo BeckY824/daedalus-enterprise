@@ -1,4 +1,5 @@
 /** 271-2/3：真实直写时模型失败也存「总结」（待确认列表能再总结）；草稿原文上限 20 万字，尾部不被截掉。固定输入、模型替身 */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -12,7 +13,7 @@ vi.mock("@/lib/capability-store", async (原) => ({
   ...(await 原<object>()),
   读能力开关: (k: string) => 开关.get(k),
 }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({
   ...(await 原<object>()),
   飞书入站能力开着: () => true,
   飞书直写开着: () => 开关.get("feishu-inbound") === true,
@@ -31,9 +32,9 @@ vi.mock("@/lib/agent/paste-autofill", async (原) => ({
   粘贴直写后续: (u: unknown, i: unknown) => 后续(u, i),
 }));
 
-import { 处理入站消息 } from "@/lib/enterprise/feishu-direct";
-import { 待确认列表 } from "@/lib/enterprise/feishu-inbox";
-import { 再总结一次 } from "@/lib/enterprise/feishu-resummary";
+import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
+import { 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";
+import { 再总结一次 } from "@/packs/feishu/lib/feishu-resummary";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";

@@ -30,7 +30,7 @@ const 时间字 = (x: 首页待办项) => {
   };
 };
 
-export default function TodoList({ 开, 相关客户, 去了, 数到 }: { 开: boolean; 相关客户?: () => string[]; 去了: () => void; /** 取到准数后告诉抽屉标题 */ 数到?: (逾期: number) => void }) {
+export default function TodoList({ 开, 相关客户, 去了, 数到, 上面有 }: { 开: boolean; /** 抽屉里上面已经列了要定、要办的：清单空着就什么都不写，免得和上面打架 */ 上面有?: boolean; 相关客户?: () => string[]; 去了: () => void; /** 取到准数、勾完成、撤销后告诉外面的钮和那一句 */ 数到?: (总数: number, 到期: { 逾期: number; 今天: number }) => void }) {
   const 视图中 = useViewAs();
   const [数据, set数据] = useState<Awaited<ReturnType<typeof 取首页待办>> | null>(null);
   const [错, set错] = useState(false);
@@ -41,10 +41,9 @@ export default function TodoList({ 开, 相关客户, 去了, 数到 }: { 开: b
     取首页待办(相关取.current?.()).then((r) => { set数据(r); set错(false); }).catch(() => set错(true));
   }, []);
   useEffect(() => { if (开) 取(); }, [开, 取]);
-  const 逾期数 = 数据?.到期.逾期;
   const 报 = useRef(数到);
   useEffect(() => { 报.current = 数到; });
-  useEffect(() => { if (逾期数 !== undefined) 报.current?.(逾期数); }, [逾期数]);
+  useEffect(() => { if (数据) 报.current?.(数据.总数, 数据.到期); }, [数据]);
 
   const { 存着, 错: 行错, 完成 } = useComplete<首页待办项>({
     勾,
@@ -109,7 +108,7 @@ export default function TodoList({ 开, 相关客户, 去了, 数到 }: { 开: b
       {组("今天", 其余.filter((x) => x.状态 === "今天"), "home-todo-today")}
       {组("以后", 其余.filter((x) => !x.状态), "home-todo-later")}
       {各数[当前] > 在列.length && <Link className="link-strong home-todo-proj" data-testid="home-todo-more" href="/follow-ups/plans?scope=mine" onClick={去了}>这里只列最早到期的，{当前 === "全部" ? "" : 当前}共 {各数[当前]} 条，去跟进页看全部 <RightOutlined aria-hidden /></Link>}
-      {!数据.项.length && !数据.总数 && <p className="notice-empty muted">没有没做完的待办和计划</p>}
+      {!上面有 && !数据.项.length && !数据.总数 && <p className="notice-empty muted">没有没做完的待办和计划</p>}
       {数据.项目 > 0 && <Link className="link-strong home-todo-proj" href="/follow-ups/plans?scope=mine" onClick={去了}>项目下一步今天到期或逾期 {数据.项目} 个 <RightOutlined aria-hidden /></Link>}
     </div>
   );

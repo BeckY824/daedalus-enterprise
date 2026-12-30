@@ -1,9 +1,9 @@
-import "./coach-desk.css";
+import "@/packs/coach/ui/coach-desk/coach-desk.css";
 import NoAccessPage from "@/components/NoAccessPage";
 import { requireUser } from "@/lib/auth";
-import { 读教练台 } from "@/lib/enterprise/coach-desk-db";
-import { 教练台开着 } from "@/lib/enterprise/coach-desk-config";
-import CoachDeskView from "./CoachDeskView";
+import { 读教练台 } from "@/packs/coach/lib/coach-desk-db";
+import { 教练台开着 } from "@/packs/coach/lib/coach-desk-config";
+import CoachDeskView from "@/packs/coach/ui/coach-desk/CoachDeskView";
 import { 名字打码页 } from "@/lib/enterprise/name-mask";
 
 export const dynamic = "force-dynamic";

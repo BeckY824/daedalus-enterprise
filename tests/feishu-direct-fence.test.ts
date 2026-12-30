@@ -7,7 +7,7 @@ vi.mock("@/lib/agent/run", () => ({ runAgent: async (x: { question: string; 原�
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), 代某人跑: async (_u: unknown, f: () => unknown) => f() }));
 vi.mock("@/lib/enterprise/visibility", async (原) => ({ ...(await 原<object>()), 以谁的身份: async (_i: string, f: () => unknown) => f() }));
 
-import { 默认出卡 } from "@/lib/enterprise/feishu-direct";
+import { 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
 
 const 我 = { id: "u1", name: "我" } as never;
 describe("默认出卡 围栏", () => {

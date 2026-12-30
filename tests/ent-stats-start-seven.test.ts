@@ -21,10 +21,10 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 统计起算key } from "@/lib/enterprise/stats-start";
 import { runQuery } from "@/lib/report-run";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 复盘概况of, 卡点分布of } from "@/lib/project/review-extras-db";
-import { 复盘沟通of } from "@/lib/project/review-tabs-db";
-import { 有效沟通of } from "@/lib/project/eff-talk-db";
-import { 复盘主题of } from "@/lib/enterprise/coach-topic-db";
+import { 复盘概况of, 卡点分布of } from "@/packs/board/lib/review-extras-db";
+import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
+import { 有效沟通of } from "@/packs/board/lib/eff-talk-db";
+import { 复盘主题of } from "@/packs/coach/lib/coach-topic-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { TOOLS } from "@/lib/agent/tools";
 import { dayjs } from "@/lib/utils";

@@ -3,16 +3,13 @@
  *
  * 整条线（桌面端 → 网关 → 假上游）照旧接起来，上游剧本扮演一个不守规矩的 DeepSeek：
  * 把调用写成 DSML 文本、写半截、调不存在的工具、参数类型乱给、无限循环、正文和 tool_calls 一起给。
- * 每条都验：有结果回来（不卡死）、屏幕上没有协议残片、没写库、只扣一次。
+ * 每条都验：有结果回来（不卡死）、屏幕上没有协议残片、没写库。
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { closeTestDatabases } from "./close-databases";
+import "./helpers/ent-off"; // 照没开企业版写的
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { resetDb } from "./reset";
 import {
-  建控制库, 网关环境, 建账号带令牌, 用掉, 装桌面端, 拆桌面端, 标准凭据, 接线, 是人话,
+  配好AI, 拆AI, 标准凭据, 接线, 是人话,
   回JSON, 回文本, 回工具, 回流, 问AI, 种类, type 上游请求,
 } from "./r2-ai-harness";
 
@@ -21,19 +18,10 @@ vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "tester-id", name: "测试员", email: "t", role: "ADMIN", title: "" }),
 }));
 
-const 根 = path.join(os.tmpdir(), `r2-ai-tools-${process.pid}`);
 let 目录 = "";
 let 客户 = "";
-let 账号: Awaited<ReturnType<typeof 建账号带令牌>>;
-
-beforeAll(() => 建控制库(根));
-afterAll(async () => {
-  await closeTestDatabases(根);
-  fs.rmSync(根, { recursive: true, force: true });
-});
 
 beforeEach(async () => {
-  网关环境();
   process.env.AGENT_INTENTS = "0"; // 绕开意图直连，专测模型那条路
   (await import("@/lib/ai-quota")).resetAiQuota();
   (await import("@/lib/rate-limit")).重置限流();
@@ -42,14 +30,13 @@ beforeEach(async () => {
   const { prisma } = await import("@/lib/prisma");
   await prisma.user.create({ data: { id: "tester-id", email: "t@t", name: "测试员", role: "ADMIN", password: "x" } });
   客户 = (await prisma.customer.create({ data: { name: "李文龙", phone: "13800000001", salesOwnerId: "tester-id", followStatus: "跟进中" } })).id;
-  账号 = await 建账号带令牌();
-  目录 = 装桌面端(标准凭据(账号.token));
+  目录 = 配好AI(标准凭据("dk_test"));
 });
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   delete process.env.AGENT_INTENTS;
-  拆桌面端(目录);
+  拆AI(目录);
 });
 
 const 查过几次工具 = (r: 上游请求) => (r.body.messages as { role: string }[]).filter((m) => m.role === "tool").length;
@@ -84,7 +71,6 @@ describe("DSML 文本调用", () => {
     const ans = result && result.ok ? result.answer : null;
     expect(ans?.proposals.map((p) => p.kind)).toEqual(["add_plan"]);
     expect((await 写库了吗()).计划).toBe(0);
-    expect(await 用掉(账号.acc.id)).toBe(1);
   });
 
   it("残缺的 DSML（没有收尾标签）：不跑、不当调用，屏幕上也没有标记残片", async () => {
@@ -220,7 +206,7 @@ describe("工具自己抛异常", () => {
 });
 
 describe("无限循环", () => {
-  it("每一步都换个参数调工具：8 步封顶（11-01 全库查询从 6 调到 8），然后回答；只扣 1 次", async () => {
+  it("每一步都换个参数调工具：8 步封顶（11-01 全库查询从 6 调到 8），然后回答", async () => {
     const 线 = 接线({
       上游: (r) => {
         const k = 种类(r);
@@ -233,7 +219,6 @@ describe("无限循环", () => {
     expect(result?.ok).toBe(true);
     expect(线.上游.filter((r) => 种类(r) === "决策")).toHaveLength(8);
     expect(工具步(steps).length).toBeLessThanOrEqual(8);
-    expect(await 用掉(账号.acc.id)).toBe(1);
   });
 
   it("同一个工具同一套参数反复调：第二次起不再执行，8 步内收住", async () => {
@@ -303,7 +288,6 @@ describe("tool_calls 和正文同时有", () => {
     expect(打算们.some((t) => /DSML/.test(t)), `过程条里的「打算」：${打算们.filter(Boolean).join(" | ")}`).toBe(false);
   });
 });
-
 
 it("页面筛选从SSE传到真实工具，去掉上下文后恢复全库", async () => {
   const { prisma } = await import("@/lib/prisma");

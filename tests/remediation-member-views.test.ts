@@ -1,15 +1,16 @@
+import "./helpers/ent-off"; // 照没开企业版写的
 import { beforeEach, afterEach, afterAll, it, expect, vi } from "vitest";
 const state = vi.hoisted(() => ({ user: { id: "", name: "老板", email: "boss", role: "ADMIN", title: "管理员" } }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => state.user }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/app/(app)/contacts/ContactsView", () => ({ default: () => null }));
-vi.mock("@/app/(app)/overview/DataShell", () => ({ default: () => null }));
-vi.mock("@/app/(app)/reports/ReportsView", () => ({ default: () => null }));
+vi.mock("@/packs/board/ui/overview/DataShell", () => ({ default: () => null }));
+vi.mock("@/packs/board/ui/reports/ReportsView", () => ({ default: () => null }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import ContactsPage from "@/app/(app)/contacts/page";
 import DataPage from "@/app/(app)/overview/page";
-import { 加载复盘 } from "@/app/(app)/overview/data";
+import { 加载复盘 } from "@/packs/board/ui/overview/data";
 let salesId: string; let customerId: string;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-10-08T12:00:00+08:00"));

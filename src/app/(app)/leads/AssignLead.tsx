@@ -66,14 +66,14 @@ export function useBatchAutoAssign(
   选项?: { 项目?: true; 先问?: true; /** 没开通每人每月限额（T-0813）：后果框不提配额 */ 不显配额?: boolean; 写进行里?: (结果们: 批量自动分配结果[]) => void },
 ) {
   const router = useRouter();
-  const { modal } = App.useApp();
+  const { modal, message } = App.useApp();
   const [问后果, 后果框] = useConsequence();
   /** 不先问的那条路没分成：原因就地摆在列表上方（原型 g.notice：不弹顶部提示），可以收 */
   const [批错, set批错] = useState<string | null>(null);
   /** 先问那种（线索页，ls.ld.batch）：分完的名单就地摆在列表上方，可以收，不弹 modal.info */
   const [名单, set名单] = useState<Extract<Awaited<ReturnType<typeof 批量自动分配>>, { ok: true }>["结果"] | null>(null);
   const 传给服务端 = 选项?.项目 ? { 项目: true as const } : {};
-  const 批量自动分 = async function 批量自动分(ids: string[], 清空: () => void, 选中行: readonly { id: string; ownerId: string | null; 待分配?: boolean }[] = []) {
+  const 批量自动分 = async function 批量自动分(ids: string[], 清空: () => void, 选中行: readonly { id: string; ownerId: string | null; 待分配?: boolean; customerId?: string | null; 虚线只读?: string }[] = []) {
     const 原负责人们 = Object.fromEntries(选中行.map((r) => [r.id, r.ownerId]));
     // 新线索（项目）勾选时看到的是待分配的：带上，服务端核「现在已不是待分配」= 别人刚分好，不覆盖（单条分配同）；线索（老表）没有这一说
     const 待们 = 选项?.项目 ? Object.fromEntries(选中行.filter((r) => r.待分配).map((r) => [r.id, true as const])) : {};
@@ -111,17 +111,22 @@ export function useBatchAutoAssign(
       // 原型 pr.autobatch（P-界面-40 后果确认框）：分出去不能撤回，所以事前一个框写清「将分 N 条」、
       // 会一起转走的项目（P-转-07，原来另叠的「一起转」框并进来）、接手人会收到通知；点「分出去 N 条」才分。
       // 没分成原因写在框里、框不关（ConsequenceDialog）
+      // 虚线下属名下的只能看不能分（服务端逐行拦）：按能分的报条数。同一位客户有另一条能分的，可能随客户带走，不算进去
+      const 能分客户 = new Set(选中行.filter((r) => !r.虚线只读).map((r) => r.customerId));
+      const 只看 = new Set(选中行.filter((r) => r.虚线只读 && !能分客户.has(r.customerId)).map((r) => r.id));
+      const 能分 = ids.filter((id) => !只看.has(id));
+      if (!能分.length) return void message.warning(`勾选的 ${ids.length} 条你只能看、不分`);
       let 说法: ReturnType<typeof 转走项目说法> = null;
-      try { 说法 = 转走项目说法(await 分配带走的项目(ids)); } catch { /* 取不到不拦着：分本身照样会带走项目 */ }
+      try { 说法 = 转走项目说法(await 分配带走的项目(能分)); } catch { /* 取不到不拦着：分本身照样会带走项目 */ }
       let 分完: Extract<typeof res, { ok: true }> | null = null;
       const 好 = await 问后果({
         题: `自动分配 ${ids.length} 条线索`,
         后果: [
-          { 标: "会发生", 级: "警", 话: "按规则分给销售，分出去不能撤回" },
+          { 标: "会发生", 级: "警", 话: `${只看.size ? `分出 ${能分.length} 条，${只看.size} 条你只能看、不分；` : ""}按规则分给销售，分出去不能撤回` },
           { 标: "通知", 话: "接手人会收到通知" },
         ],
         补充: 说法 ? <div className="assign-sure" data-testid="auto-assign-sure"><一起转说明 说法={说法} /></div> : <div className="assign-sure" data-testid="auto-assign-sure" />,
-        是: `分出去 ${ids.length} 条`,
+        是: `分出去 ${能分.length} 条`,
         危: false,
         宽: 520,
         async 做() {
@@ -146,8 +151,12 @@ export function useBatchAutoAssign(
     清空();
     router.refresh();
     // 原型 pr.autobatch（11-15）：结果原地写进每一行（分给谁 / 没分的原因），不再弹清单
-    if (选项?.写进行里) return void 选项.写进行里(res.结果);
     const 成 = res.结果.filter((x) => x.ok).length;
+    if (选项?.写进行里) {
+      选项.写进行里(res.结果);
+      const 原因 = 没分原因汇总(res.结果);
+      return void message[原因 ? "warning" : "success"](`自动分配：${成} 条分出去了${原因 ? `。${原因}` : ""}`);
+    }
     modal.info({
       title: `自动分配：${成} 条分出去了${成 < res.结果.length ? `，${res.结果.length - 成} 条没分` : ""}`,
       width: 560,

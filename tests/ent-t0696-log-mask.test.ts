@@ -14,7 +14,6 @@ vi.mock("@/generated/prisma", async (orig) => {
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -34,8 +33,8 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 发起合并申请, 处理合并申请 } from "@/lib/enterprise/merge-request";
 import { 按客户编号读操作日志 } from "@/app/(app)/settings/audit-customer-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 存项目底价, 改提成比例 } from "@/app/(app)/projects/commission-actions";
-import { 固定行说明 } from "@/lib/project/commission";
+import { 存项目底价, 改提成比例 } from "@/packs/finance/ui/projects/commission-actions";
+import { 固定行说明 } from "@/packs/finance/lib/commission";
 import { 认字段, 查询表 } from "@/lib/agent/query";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

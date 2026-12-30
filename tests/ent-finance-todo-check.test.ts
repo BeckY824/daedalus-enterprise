@@ -18,13 +18,13 @@ import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
-import { 读待办详情Action } from "@/app/(app)/invoicing/board/todo-detail-actions";
+import { 读待办详情Action } from "@/packs/finance/ui/invoicing/board/todo-detail-actions";
 import { POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取件 } from "@/app/api/attachments/[id]/route";
-import { 确认回款Action } from "@/app/(app)/projects/[id]/proof-actions";
-import { 确认退款 } from "@/app/(app)/projects/[id]/finance/refund-actions";
+import { 确认回款Action } from "@/packs/finance/ui/projects/id/proof-actions";
+import { 确认退款 } from "@/packs/finance/ui/projects/id/finance/refund-actions";
 import { 附件文件 } from "@/lib/attachments";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import fs from "node:fs";
 import path from "node:path";
 

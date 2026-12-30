@@ -3,6 +3,7 @@
  * 分机现在留在号码里（「01012345678转801」），0.46.15 之前的老记录存的是主号「01012345678」。
  * 主号只认「分机开始留着」那一刻之前建的记录；之后新录的总机是另一个人。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));

@@ -1,6 +1,7 @@
 /**
  * T-1462 真入口：处理入站消息（系统按昵称定客户）+ 处理卡片回调 / 挑客户写入。数据全是编造的。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll, afterEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
@@ -13,7 +14,7 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => { throw new Error("请求已结束"); } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
@@ -21,13 +22,13 @@ vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>())
 const 后 = vi.hoisted(() => ({ 值: {} as Record<string, unknown> }));
 
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 处理入站消息 } from "@/lib/enterprise/feishu-direct";
-import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
-import { 读卡片态 } from "@/lib/enterprise/feishu-card-flow";
-import { 处理卡片回调 } from "@/lib/enterprise/feishu-card-action";
-import { 飞书写前确认键 } from "@/lib/enterprise/feishu-direct";
+import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
+import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
+import { 读卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
+import { 处理卡片回调 } from "@/packs/feishu/lib/feishu-card-action";
+import { 飞书写前确认键 } from "@/packs/feishu/lib/feishu-direct";
 import { 直写功能键 } from "@/lib/agent/direct-write";
-import type { 飞书接口 } from "@/lib/enterprise/feishu-extract";
+import type { 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 
@@ -475,7 +476,7 @@ describe("T-1537 原文还提到别的客户：整段原文不挂到选定那位
   });
   it("不挂原文也照样收尾：按入站行里的原文补记首次有效", async () => {
     const [甲, 乙] = await 两位();
-    const { 挂附件并转已写入 } = await import("@/lib/enterprise/feishu-card-flow");
+    const { 挂附件并转已写入 } = await import("@/packs/feishu/lib/feishu-card-flow");
     const f = await prisma.followUp.create({ data: { customerId: 甲.id, ownerId: 我, occurredAt: new Date(0), type: "WECHAT", title: "记", content: "好" } });
     const 行 = await 落();
     await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { followUpId: f.id, draftJson: JSON.stringify({ 文: "编造公司甲想要下周看报价和交期，另外编造公司乙要两份样品先试用", 总结: "好", 分客: 两沟(甲, 乙) }) } });

@@ -19,13 +19,13 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目列表 } from "@/lib/project/list";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 读渠道分期统计, 渠道项目条件 } from "@/lib/enterprise/channel-stats-db";
-import { 读看板底数, 读公海底数 } from "@/lib/enterprise/channel-dash-db";
+import { 读渠道分期统计, 渠道项目条件 } from "@/packs/channels/lib/channel-stats-db";
+import { 读看板底数, 读公海底数 } from "@/packs/channels/lib/channel-dash-db";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 首页卡链接, 首页卡链接带起算 } from "@/lib/project/home-cards";
 import { 统计起算key, 统计起算条件, 投入起算条件读 } from "@/lib/enterprise/stats-start";
 import { 不进统计 } from "@/lib/project/system-created";
-import { listChannelInvests, addChannelInvest, deleteChannelInvest, deleteChannel } from "@/app/(app)/channels/actions";
+import { listChannelInvests, addChannelInvest, deleteChannelInvest, deleteChannel } from "@/packs/channels/ui/actions";
 
 const 年 = 2099;
 const 起算日 = `${年}-03-10`;

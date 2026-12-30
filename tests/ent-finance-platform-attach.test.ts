@@ -10,7 +10,6 @@ import path from "node:path";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -21,8 +20,8 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import * as 动 from "@/app/(app)/projects/[id]/finance/platform-actions";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import * as 动 from "@/packs/finance/ui/projects/id/finance/platform-actions";
 import { GET as 列, POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 清孤儿 } from "@/lib/attachments";

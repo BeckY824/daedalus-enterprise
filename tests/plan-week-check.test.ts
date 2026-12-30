@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { TOOLS, type ToolContext } from "@/lib/agent/tools";
 import { 按旧聊天拟 } from "@/lib/agent/past-day";
-import { 约了就拟 } from "@/lib/enterprise/feishu-card-prompt";
+import { 约了就拟 } from "@/packs/feishu/lib/feishu-card-prompt";
 import { 北京日 } from "./helpers/beijing-date";
 
 const 此刻 = 1_800_000_000_000;

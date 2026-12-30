@@ -8,7 +8,7 @@ import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
-import { chromium, type Browser, type Page } from "playwright";
+import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
 
 let browser: Browser, bundle: string;
@@ -16,17 +16,17 @@ const 老版本错 = `throw new 老版本类('Server Action "7f00aa11bb22cc33dd4
 const plugin: Plugin = { name: "follow-habit-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   const 空跑 = "async()=>({ok:true})";
-  stub(/coach-topic-actions$/, "const f=async()=>({ok:true});export const 发主题动作=f,回复主题动作=f,关闭主题动作=f,删主题动作=f;");
+  stub(/coach-topic-actions$/, "const f=async()=>({ok:true});export const 发主题动作=f,回复主题动作=f,关闭主题动作=f,删主题动作=f,认可回复动作=f,撤回认可动作=f,改一句动作=f;");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>window.__方式们??null;export const 发起主体选项=async()=>window.__主体们??null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `import {UnrecognizedActionError as 老版本类} from 'next/dist/client/components/unrecognized-action-error';const f=${空跑};export const 改项目节点=f,终止项目进程=f,勾项目交付=f,勾项目已开票=f,删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=async(...a)=>{(window.__记||=[]).push(a);if(window.__老版本){${老版本错}}return{ok:true,followUpId:'f9'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);if(window.__老版本){${老版本错}}return{ok:true}},改项目画像Action=f,改项目沟通=f,删项目沟通=f,加项目组员=f,换项目组员角色=f,移出项目组员=f;`));
-  stub(/^\.\.\/commission-actions$|^@\/app\/\(app\)\/projects\/commission-actions$/, `const f=${空跑};export const 存项目底价=f,存提成分配=f,更正实际提成=f;`);
+  stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `import {UnrecognizedActionError as 老版本类} from 'next/dist/client/components/unrecognized-action-error';const f=${空跑};export const 改项目节点=f,终止项目进程=f,勾项目交付=f,勾项目已开票=f,删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=async(...a)=>{(window.__记||=[]).push(a);if(window.__老版本){${老版本错}}return{ok:true,followUpId:'f9'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);if(window.__老版本){${老版本错}}return{ok:true}},改项目画像Action=f,改项目沟通=f,删项目沟通=f,加项目组员=f,换项目组员角色=f,移出项目组员=f;`));
+  stub(/^\.\.\/commission-actions$|^@\/packs\/finance\/ui\/projects\/commission-actions$/, `const f=${空跑};export const 存项目底价=f,存提成分配=f,更正实际提成=f;`);
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
-  stub(/^\.\.\/payment-actions$|^(?:\.\.\/\.\.\/payment-actions|@\/app\/\(app\)\/projects\/payment-actions)$/, `const f=${空跑};export const 记回款=f,删回款=f; export const 手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;`);
+  stub(/^\.\.\/payment-actions$|^@\/packs\/finance\/ui\/projects\/payment-actions$/, `const f=${空跑};export const 记回款=f,删回款=f; export const 手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;`);
   stub(/readonly-card-actions$/, 补全动作桩("src/app/(app)/projects/[id]/readonly-card-actions.ts", "export const 打开客户只读卡Action=async()=>({ok:false,error:'打不开'});"));
   stub(/contract-actions$/, 补全动作桩("src/app/(app)/projects/[id]/contract-actions.ts", ""));
-  stub(/proof-actions$/, 补全动作桩("src/app/(app)/projects/[id]/proof-actions.ts", ""));
+  stub(/proof-actions$/, 补全动作桩("src/packs/finance/ui/projects/id/proof-actions.ts", ""));
   stub(/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", ""));
   stub(/^\.\/blocker-actions$/, `const f=${空跑};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/customers\/\[id\]\/ai$/, `export const parseFollowUpDraft=async()=>window.__解析??({ok:false,error:"未启用"});`);
@@ -50,7 +50,7 @@ beforeAll(async () => {
       logs:[],followUps:[{id:'f1',type:'PHONE',content:'上一次沟通',occurredAt:'2026-10-03T00:00:00.000Z',who:'组长甲',node:'方案报价',code:'FUL0001',提醒:null}],
       members:[],删前清点:{留痕:0,组员:0,沟通:1},企业版:true,能记沟通:true,提成:null,项目来源:null,channelId:null,已立项天数:3,渠道们:[],aiEnabled:false,level:null,所在地:null};
     const root=createRoot(document.getElementById('root'));
-    window.__render=()=>(p.aiEnabled=!!window.__解析,root.render(<ConfigProvider locale={zhCN}><App><我Provider value={{id:'qa',name:'组长甲'}}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
+    window.__render=()=>(p.aiEnabled=!!window.__解析,p.可改沟通=!!window.__可改,root.render(<ConfigProvider locale={zhCN}><App><我Provider value={{id:'qa',name:'组长甲'}}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
       <UpdateBanner 载入时="build-A"/>
       <ProjectDetail p={p} 能改={true} 候选={[]} 在职={[]} 联系人们={[{id:'k1',name:'联系人甲',position:null}]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>
     </BusinessProvider></我Provider></App></ConfigProvider>));
@@ -60,9 +60,9 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 窗 = Window & { __render: () => void; __方式们?: string[] | null; __习惯?: { type: string; method: string | null } | null; __主体们?: string[] | null; __解析?: unknown };
+type 窗 = Window & { __render: () => void; __方式们?: string[] | null; __习惯?: { type: string; method: string | null } | null; __主体们?: string[] | null; __解析?: unknown; __可改?: boolean };
 
-async function 开(设: { 方式们?: string[] | null; 习惯?: { type: string; method: string | null } | null; 主体们?: string[] | null; 解析?: unknown }, 预存?: Record<string, string>) {
+async function 开(设: { 方式们?: string[] | null; 习惯?: { type: string; method: string | null } | null; 主体们?: string[] | null; 解析?: unknown; 可改?: boolean }, 预存?: Record<string, string>) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 860 } });
   page.setDefaultTimeout(5000);
   const errors: string[] = [];
@@ -72,7 +72,7 @@ async function 开(设: { 方式们?: string[] | null; 习惯?: { type: string; 
   if (预存) await page.evaluate(x => { for (const [k, v] of Object.entries(x)) localStorage.setItem(k, v); }, 预存);
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
-  await page.evaluate(x => { const w = window as unknown as 窗; w.__方式们 = x.方式们 ?? null; w.__习惯 = x.习惯 ?? null; w.__主体们 = x.主体们 ?? null; w.__解析 = x.解析; w.__render(); }, 设);
+  await page.evaluate(x => { const w = window as unknown as 窗; w.__方式们 = x.方式们 ?? null; w.__习惯 = x.习惯 ?? null; w.__主体们 = x.主体们 ?? null; w.__解析 = x.解析; w.__可改 = x.可改; w.__render(); }, 设);
   await page.getByTestId("follow-card-new").waitFor();
   await page.getByTestId("follow-card-new").click();
   const 框 = page.getByRole("dialog", { name: "新建沟通" });
@@ -169,4 +169,38 @@ it("AI 认出电话、留着草稿再打开：方式还是电话，不变回微�
     await page.waitForTimeout(500);
     expect(await 选中的方式(page)).toBe(前);
   } finally { await page.close(); }
+});
+
+/* T-1643：记一条沟通的内容框里粘进聊天 */
+const 聊天 = "阿甲:\n样品能不能先寄两个过来试一下？\n\n小乙:\n可以，您把收件地址发我。";
+const 提示 = (page: Page) => page.getByTestId("pasted-chat-ask");
+/** 把一段字放进框里，再发一次带同样内容的粘贴事件 */
+async function 粘进(框: Locator, 文: string) {
+  await 框.fill(文);
+  await 框.evaluate((el, t) => { const d = new DataTransfer(); d.setData("text", t); el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true })); }, 文);
+}
+
+it("粘聊天问一句，点整理后 AI 没成：原文还在框里，写没整理出来", async () => {
+  const { page, errors, 框 } = await 开({ 方式们, 解析: { ok: false, error: "AI 暂时不可用" } });
+  const 内容 = 框.getByRole("textbox", { name: "沟通内容" });
+  await 粘进(内容, 聊天);
+  await 提示(page).getByRole("button", { name: /整理/ }).click();
+  await expect.poll(() => 提示(page).innerText()).toContain("没整理出来：AI 暂时不可用");
+  expect(await 内容.inputValue()).toBe(聊天);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("改旧记录的弹窗：粘聊天不出提示", async () => {
+  const { page, errors, 框 } = await 开({ 方式们, 解析: { ok: false, error: "AI 暂时不可用" }, 可改: true });
+  await 框.getByRole("button", { name: /取\s*消/ }).click();
+  await 框.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "这条沟通的更多操作" }).click();
+  await page.getByRole("menuitem", { name: /修\s*改/ }).click();
+  const 改框 = page.getByRole("dialog", { name: "修改这条沟通" });
+  await 粘进(改框.getByRole("textbox", { name: "沟通内容" }), 聊天);
+  await page.waitForTimeout(300);
+  expect(await 提示(page).count()).toBe(0);
+  expect(errors).toEqual([]);
+  await page.close();
 });

@@ -8,11 +8,13 @@ import { prisma } from "@/lib/prisma";
 import { 不在了 } from "@/lib/not-there";
 import { saveContact, savePlan, saveTask, toggleTask } from "@/app/(app)/customers/[id]/actions";
 import { resetDb } from "./reset";
+import { 补业务角色 } from "./helpers/ent-role-fill";
 
 beforeEach(async () => {
   await resetDb();
   const user = await prisma.user.create({ data: { email: state.user.email, name: state.user.name, password: "qa", role: "ADMIN" } });
   state.user.id = user.id;
+  await 补业务角色();
 });
 afterAll(async () => { await prisma.$disconnect(); });
 
@@ -23,7 +25,7 @@ describe("J-098 真实外键失败与记录消失分别说明", () => {
     ["计划", () => savePlan({ customerId: "deleted-customer", subject: "验收计划", plannedAt: "2026-11-01", method: "电话" })],
   ] as const)("新建%s时关联客户已消失：不谎称新建记录已删除，不留数据或成功日志", async (_name, save) => {
     const result = await save();
-    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("关联") });
+    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/关联|客户已经不在了/) });
     if (!result.ok) expect(result.error).not.toContain("这一条已经不在了");
     expect(await prisma.contact.count()).toBe(0);
     expect(await prisma.task.count()).toBe(0);

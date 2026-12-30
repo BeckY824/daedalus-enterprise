@@ -2,6 +2,7 @@
  * T-1576：飞书回「记错了」只指路、不多出一条沟通；兜底写入明说打了电话的记手机通话；名字只差最后一个字的两位都列。
  * 真入口、编造数据、固定时钟。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -11,27 +12,27 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>()), 粘贴直写后续: async () => ({}) }));
 /** 搜客户被调用时先跑一下的钩子：模拟「读到草稿之后、写之前」别处动了这张卡 */
 const 搜时钩: { f: (() => Promise<void>) | null } = { f: null };
-vi.mock("@/lib/enterprise/feishu-inbox", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/feishu-inbox")>();
+vi.mock("@/packs/feishu/lib/feishu-inbox", async (原) => {
+  const m = await 原<typeof import("@/packs/feishu/lib/feishu-inbox")>();
   return { ...m, 搜客户: async (q: string, me?: { id: string }) => { await 搜时钩.f?.(); return m.搜客户(q, me); } };
 });
 vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent: async () => ({ proposals: [], text: "" }) }));
 
-import { 处理入站消息, 读草稿 } from "@/lib/enterprise/feishu-direct";
-import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
-import { 清认人缓存 } from "@/lib/enterprise/feishu-identity";
+import { 处理入站消息, 读草稿 } from "@/packs/feishu/lib/feishu-direct";
+import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
+import { 清认人缓存 } from "@/packs/feishu/lib/feishu-identity";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 
-import { 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
-import { 初始态 } from "@/lib/enterprise/feishu-card-flow";
+import { 挑客户写入 } from "@/packs/feishu/lib/feishu-inbox";
+import { 初始态 } from "@/packs/feishu/lib/feishu-card-flow";
 
 afterAll(() => prisma.$disconnect());
 
@@ -197,7 +198,7 @@ describe("回「记错了」", () => {
   });
   it("转发来的、群里的：照旧", async () => {
     await 写过(3);
-    const { 挡记错 } = await import("@/lib/enterprise/feishu-wrong-customer");
+    const { 挡记错 } = await import("@/packs/feishu/lib/feishu-wrong-customer");
     const 转 = JSON.stringify({ event: { message: { message_type: "merge_forward", content: "记错了" } } });
     const 群 = JSON.stringify({ event: { message: { chat_type: "group", message_type: "text", content: JSON.stringify({ text: "记错了" }) } } });
     for (const rawContent of [转, 群]) expect(await 挡记错({ 行: { id: "x", senderExternalId: 号我, rawContent, attachmentRef: null }, 我: { id: 我 } as never, 现在: T0 })).toBe(false);

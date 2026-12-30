@@ -27,8 +27,8 @@ import { randomUUID } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { 待核取消SQL, 挑待核取消 } from "../src/lib/project/finance-board/cancel-rule.mjs";
-import { 平台待核取消SQL, 平台待确认退货SQL } from "../src/lib/project/finance-board/platform-rule.mjs";
+import { 待核取消SQL, 挑待核取消 } from "@/packs/finance/lib/board/cancel-rule.mjs";
+import { 平台待核取消SQL, 平台待确认退货SQL } from "@/packs/finance/lib/board/platform-rule.mjs";
 
 /** 软链、硬链接都认得出 */
 const 同一文件 = (a: string, b: string) => { const x = statSync(a), y = statSync(b); return x.dev === y.dev && x.ino === y.ino; };

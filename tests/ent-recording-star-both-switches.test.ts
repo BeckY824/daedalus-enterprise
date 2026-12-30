@@ -15,11 +15,11 @@ import { 清能力缓存 } from "@/lib/capability-store";
 import { 注入授权读取, 新功能开着, 能力表 } from "@/lib/capability";
 import { 注入能力载入器, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
 import { 读组织于 } from "@/lib/enterprise/org";
-import { 查话术 } from "@/lib/enterprise/script-lib";
-import { 能进话术库 } from "@/lib/enterprise/script-roles";
+import { 查话术 } from "@/packs/coach/lib/script-lib";
+import { 能进话术库 } from "@/packs/coach/lib/script-roles";
 import {
   存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 能进待确认,
-} from "@/lib/enterprise/recording-star";
+} from "@/packs/coach/lib/recording-star";
 
 type 人 = { id: string; role: string; name: string };
 const 人们: Record<string, 人> = {};
@@ -83,7 +83,7 @@ describe("两个开关一起开：销售不在话术库名单", () => {
     expect(await 左栏有入口(人们.sales, org)).toBe(false);
     // 页面规则（源码守）：进库 或 只待确认 才不 404；销售两样都不是
     const 页 = 读("src/app/(app)/script-library/page.tsx");
-    expect(页).toMatch(/if \(!进库 && !只待确认\) return <NoScriptAccess \/>/);
+    expect(页).toMatch(/if \(!进库 && !只待确认 && !打法页\) return <NoScriptAccess \/>/);
     // 管理员 / 销售管理 / 总管理照常有入口
     for (const k of ["director", "sales_mgr"]) expect(await 左栏有入口(人们[k], org), k).toBe(true);
   });
@@ -112,7 +112,7 @@ describe("两个开关一起开：销售不在话术库名单", () => {
     expect(再.ok).toBe(false);
     expect(JSON.stringify(再)).not.toContain("话术库");
     // 按钮组件里用户看得到的字（去掉注释行）不含「话术库」
-    const 按钮 = 读("src/components/RecordingStarButton.tsx").split("\n").filter((l) => !/^\s*(\/\*\*|\*|\/\/)/.test(l)).join("\n");
+    const 按钮 = 读("src/packs/coach/ui/components/RecordingStarButton.tsx").split("\n").filter((l) => !/^\s*(\/\*\*|\*|\/\/)/.test(l)).join("\n");
     expect(按钮).not.toContain("话术库");
   });
   it("确认后销售看得到「已加精」，话术进了话术库（名单里的人查得到），销售本人仍进不去", async () => {

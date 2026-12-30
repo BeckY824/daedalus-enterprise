@@ -5,6 +5,7 @@
  *   - 查重：同日同额要**同币种**才算可能重复
  *   - 合计：数据页回看只算一种币、给切换；AI 问数据按币种分行；建议卡带币种
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -17,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 造本人, 造客户 } from "./r2-data-helpers";
 import { saveContract, listContractLinks } from "@/app/(app)/customers/actions";
-import { 加载复盘 } from "@/app/(app)/overview/data";
+import { 加载复盘 } from "@/packs/board/ui/overview/data";
 import { runQuery } from "@/lib/report-run";
 import { buildProposal, describeProposal } from "@/lib/agent/proposals";
 import { 签约合计 } from "@/lib/money-db";

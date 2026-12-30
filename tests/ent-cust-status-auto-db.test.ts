@@ -12,7 +12,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 
 const 开关 = vi.hoisted(() => ({ 项目模式关: false }));
 
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "tester-id", name: "测试员", email: "t", role: "ADMIN", title: "" }),

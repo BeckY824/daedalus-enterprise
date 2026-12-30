@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SA
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`REDIRECT:${u}`); }, notFound: () => { throw new Error("NOT_FOUND"); } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/license", async (o) => ({ ...(await o<Record<string, unknown>>()), 读授权: () => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: false, 启用功能: ["*"], 签发时间: new Date(0).toISOString() } }) }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => true, chatJSON: async (p: string) => { mocks.提示.push(p); return { 结论: "好", 关键节点: [], 卡点: [], 下次可以怎么做: [], 依据记录ids: [] }; } }));
 import { prisma } from "@/lib/prisma";
@@ -25,7 +24,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 注入开关读取, 注入授权读取 } from "@/lib/capability";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 认附件父记录, 认父记录, 项目附件入口 } from "@/app/api/attachments/access";
-import { 生成项目复盘卡 } from "@/lib/project/review-card";
+import { 生成项目复盘卡 } from "@/packs/board/lib/review-card";
 import { 读名单项目 } from "@/lib/project/list";
 import { 团队版字典 } from "@/lib/project/stage-dict";
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

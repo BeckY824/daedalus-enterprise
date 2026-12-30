@@ -2,6 +2,7 @@
  * 1214A-09 AI 调用明细：每次真调模型记一行（谁、功能、模型、输入 / 输出 token、实数还是估的），只记录。
  * 假模型接口（换 globalThis.fetch），真测试库；没有计量授权（授权状态注入「缺失」）时回答、请求体和以前一字不差。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -167,13 +168,6 @@ describe("记录失败 / 托管版 / 隐私", () => {
     expect(await chatMessagesJSON([{ role: "user", content: "x" }], { feature: "parse" })).toEqual({ ok: 1 });
     await 等记完();
     expect(warn).toHaveBeenCalled();
-  });
-
-  it("托管版（MULTI_TENANT=1）不记：那边的账在网关", async () => {
-    vi.stubEnv("MULTI_TENANT", "1");
-    装(() => 回应({ choices: [{ message: { content: "{}" }, finish_reason: "stop" }] }));
-    await chatMessagesJSON([{ role: "user", content: "x" }], { feature: "parse" });
-    expect(await 明细行们()).toHaveLength(0);
   });
 
   it("不存问题和回答原文：detail 只有数字 / 标记字段（T-0651 起多了 结果 / finish_reason / 耗时ms）", async () => {

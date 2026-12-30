@@ -22,6 +22,7 @@ const 值最长 = 1000;
 /** 每页能存的筛选键 → 跳过时说给人听的名字 */
 export const 胶囊键名: Record<胶囊页, Record<string, string>> = {
   customers: {
+    // dept：存过的旧筛选靠它跳过并说明，别删
     custStatus: "客户状态", salesOwnerId: "负责人", dept: "部门", scope: "范围", phase: "阶段", node: "进程", triState: "回收状态", grade: "职位",
     level: "级别", customerType: "客户类型", archiveTier: "归档档位", channelId: "客户来源", country: "国家", source: "来源", idleDays: "久未跟进",
     createdFrom: "创建时间", createdTo: "创建时间", xf: "更多条件",

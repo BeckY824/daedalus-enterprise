@@ -3,6 +3,7 @@
  * 4xx 参数错、人点停不换；不设变量行为不变；备用也失败时报主模型那次的原错误话术。
  * fetch 打桩，不连真接口。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("@/lib/settings", () => ({ getSetting: async () => null, setSetting: async () => {} }));
@@ -11,6 +12,7 @@ const 记账 = vi.hoisted(() => ({ 模型: [] as string[] }));
 vi.mock("@/lib/ai-call-log", () => ({
   记输入字符: () => {},
   // T-0651 新增的导出：llm.ts 会调，这里全是空替身（失败记行不是本用例要看的）
+  读正文: (r: Response) => r.text(),
   记调用失败: () => {},
   记结束原因: () => {},
   记流状态: () => {},
@@ -116,13 +118,13 @@ describe("备用模型 LLM_FALLBACK_MODEL", () => {
   it("未设 LLM_FALLBACK_MODEL：503 两次后照旧报错，不换", async () => {
     delete process.env.LLM_FALLBACK_MODEL;
     打桩(() => 回应({ error: { message: "bad gateway" } }, 503));
-    await expect(问()).rejects.toThrow(/503/);
+    await expect(问()).rejects.toThrow("AI 服务暂时不可用");
     expect(请求.map((b) => b.model)).toEqual([主, 主]);
   });
 
   it("备用也失败：报主模型那次的原错误话术", async () => {
     打桩((m) => (m === 主 ? 回应({ error: { message: "bad gateway" } }, 503) : 回应({ error: { message: "backup down" } }, 500)));
-    await expect(问()).rejects.toThrow(/503/);
+    await expect(问()).rejects.toThrow("AI 服务暂时不可用");
     await expect(问()).rejects.not.toThrow(/backup down/);
     expect(请求.some((b) => b.model === 备)).toBe(true);
   });
@@ -130,7 +132,7 @@ describe("备用模型 LLM_FALLBACK_MODEL", () => {
   it("备用名与主模型相同：不重复发", async () => {
     process.env.LLM_FALLBACK_MODEL = 主;
     打桩(() => 回应({ error: { message: "slow down" } }, 429));
-    await expect(问()).rejects.toThrow(/429/);
+    await expect(问()).rejects.toThrow("问得太快了");
     expect(请求.length).toBe(1);
   });
 

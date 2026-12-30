@@ -6,7 +6,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -19,9 +18,9 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 记回款, 删回款 } from "@/lib/project/payment-db";
-import { 确认回款, 撤销回款确认, 退回凭证, 传凭证附件, 删凭证附件, 列回款确认, 列凭证附件, 作废发票 } from "@/lib/project/proof-db";
-import { 作废发票Action, 改发票Action, 撤销回款确认Action, 列凭证Action } from "@/app/(app)/projects/[id]/proof-actions";
+import { 记回款, 删回款 } from "@/packs/finance/lib/payment-db";
+import { 确认回款, 撤销回款确认, 退回凭证, 传凭证附件, 删凭证附件, 列回款确认, 列凭证附件, 作废发票 } from "@/packs/finance/lib/proof-db";
+import { 作废发票Action, 改发票Action, 撤销回款确认Action, 列凭证Action } from "@/packs/finance/ui/projects/id/proof-actions";
 import { 作废合同Action } from "@/app/(app)/projects/[id]/contract-actions";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 读原因门槛 } from "@/lib/enterprise/reason-text-db";

@@ -524,7 +524,7 @@ export async function 项目历史页(projectId: string, 号: 号码器, before?
     看全部(() => prisma.projectNodeLog.findMany({ where: where({ projectId }), orderBy: 倒序, take })),
     看全部(() => prisma.entLeadVerifyLog.findMany({ where: where({ projectId, step: { not: 市场判定步 } }), orderBy: 倒序, take })),
     看全部(() => prisma.entBlockerLog.findMany({ where: where({ blocker: { projectId } }), orderBy: 倒序, take, include: { blocker: { select: { title: true, code: true } } } })),
-    // 已开票勾 / 撤回（12-15 第三批）：留痕就是那条操作日志（lib/project/invoiced.ts），不另建表
+    // 已开票勾 / 撤回（12-15 第三批）：留痕就是那条操作日志（packs/finance/lib/invoiced.ts），不另建表
     看全部(() => prisma.auditLog.findMany({ where: where({ entity: "Project", entityId: projectId, OR: [...(不给钱 ? [] : [{ action: { in: [...客户历史口.开票和结算动作们()] } }, ...费用可看ids.map((id) => ({ action: 客户历史口.费用值动作(), detail: { contains: `"字段Id":"${id}"` } }))]), { action: "update", detail: { contains: 放回留痕标识 } }, { action: 公海捞取历史动作 }] }), orderBy: 倒序, take, select: { id: true, at: true, userId: true, userName: true, action: true, summary: true, detail: true } })),
     before ? null : 项目建档(projectId, 不给钱),
     生效组织规则(),

@@ -29,10 +29,10 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京日 } from "./helpers/beijing-date";
 import { 是连接探测, 都等齐 } from "./query-log";
-import Todo, { 放行清单 } from "@/app/(app)/invoicing/board/Todo";
-import { 放行摆数, 放行摆数们 } from "@/lib/project/finance-board/shipment-db";
-import { 发货话 } from "@/lib/project/finance-board/shipment-write";
-import { 审变更 } from "@/lib/project/finance-board/contract-change-db";
+import Todo, { 放行清单 } from "@/packs/finance/ui/invoicing/board/Todo";
+import { 放行摆数, 放行摆数们 } from "@/packs/finance/lib/board/shipment-db";
+import { 发货话 } from "@/packs/finance/lib/board/shipment-write";
+import { 审变更 } from "@/packs/finance/lib/board/contract-change-db";
 import { 看全部 } from "@/lib/team-scope";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -41,9 +41,9 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import { 读财务待办 } from "@/lib/project/finance-board/board-todo";
-import * as 动 from "@/app/(app)/projects/[id]/finance/shipment-actions";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 读财务待办 } from "@/packs/finance/lib/board/board-todo";
+import * as 动 from "@/packs/finance/ui/projects/id/finance/shipment-actions";
 import type { SessionUser } from "@/lib/auth";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -220,7 +220,7 @@ describe("财务待办", () => {
   });
 
   it("样式：待办整列不被里面的表撑宽", () => {
-    expect(readFileSync("src/app/(app)/invoicing/board/todo.css", "utf8")).toMatch(/\.ftd \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+    expect(readFileSync("src/packs/finance/ui/invoicing/board/todo.css", "utf8")).toMatch(/\.ftd \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
   });
 
   it("版本是摘要：收货人、电话、地址原文不出现；改了内容版本就变", async () => {

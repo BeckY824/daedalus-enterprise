@@ -9,7 +9,7 @@ import { getBusiness } from "@/lib/business";
 import { TOOLS } from "@/lib/agent/tools";
 import { runQuery, type 签约组成 } from "@/lib/report-run";
 import { 看板的人 } from "@/lib/project/board-member";
-import { 有效沟通of } from "@/lib/project/eff-talk-db";
+import { 有效沟通of } from "@/packs/board/lib/eff-talk-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 北京时刻 } from "./helpers/beijing-date";
 

@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { 事件取文字, 过大话, type 飞书接口 } from "@/lib/enterprise/feishu-extract";
-import { 读暂存清单 } from "@/lib/enterprise/feishu-attach";
+import { 事件取文字, 过大话, type 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
+import { 读暂存清单 } from "@/packs/feishu/lib/feishu-attach";
 import { 原件留下话, 显示原因 } from "@/lib/enterprise/feishu-raw-note";
 
 // 1217e：单发图没认出字但原件已留下 → 统一一句；10–20 MB 不识图但原图留，超 20 MB 照旧

@@ -23,15 +23,15 @@ import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 改项目, 改节点, 读必填数据 } from "@/lib/project/db";
 import { 还差, 节点必填, 节点推进生效 } from "@/lib/project/required";
 import { 建合同, 改合同 } from "@/lib/project/contracts-db";
-import { 写一步, 核对改项目钱 } from "@/lib/project/recon-steps";
+import { 写一步, 核对改项目钱 } from "@/packs/finance/lib/recon-steps";
 import { saveContract } from "@/app/(app)/customers/actions";
-import { 存建议价, 附同意, 读建议价, 查低价, type 同意图 } from "@/lib/project/finance-board/price-db";
-import { 读建议价Action, 存建议价Action } from "@/app/(app)/projects/[id]/finance/price-actions";
-import { 读财务挂载 } from "@/app/(app)/projects/[id]/finance/load";
-import { 改价记录们 } from "@/lib/project/finance-board/price-read";
-import { 设低价办法 } from "@/lib/project/finance-board/settings";
-import { 设低价办法动作 } from "@/app/(app)/settings/finance-gate-actions";
-import { 要附同意话, 不能低于话 } from "@/lib/project/finance-board/price-rules";
+import { 存建议价, 附同意, 读建议价, 查低价, type 同意图 } from "@/packs/finance/lib/board/price-db";
+import { 读建议价Action, 存建议价Action } from "@/packs/finance/ui/projects/id/finance/price-actions";
+import { 读财务挂载 } from "@/packs/finance/ui/projects/id/finance/load";
+import { 改价记录们 } from "@/packs/finance/lib/board/price-read";
+import { 设低价办法 } from "@/packs/finance/lib/board/settings";
+import { 设低价办法动作 } from "@/packs/finance/ui/settings/finance-gate-actions";
+import { 要附同意话, 不能低于话 } from "@/packs/finance/lib/board/price-rules";
 import { 附件文件, 清孤儿 } from "@/lib/attachments";
 import { 彻底删除, 清过期, 回收站列表 } from "@/lib/enterprise/soft-delete";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
@@ -96,9 +96,9 @@ afterEach(async () => {
 afterAll(async () => { await resetDb(); await prisma.$disconnect(); });
 
 import { 改项目节点 as 改节点动作, 看板推进预检 } from "@/app/(app)/projects/actions";
-import { 标平台单Action, 读平台单Action, 填订单金额Action } from "@/app/(app)/projects/[id]/finance/platform-actions";
-import { 拦的话与提醒 } from "@/lib/project/finance-required-db";
-import { 名单空话 } from "@/lib/project/finance-board/finance-send";
+import { 标平台单Action, 读平台单Action, 填订单金额Action } from "@/packs/finance/ui/projects/id/finance/platform-actions";
+import { 拦的话与提醒 } from "@/packs/finance/lib/finance-required-db";
+import { 名单空话 } from "@/packs/finance/lib/board/finance-send";
 import { 平台单照比话 } from "@/lib/project/finance-board/price-words";
 
 const 备 = async (node: string, 板块 = true) => {

@@ -5,6 +5,7 @@
  * 删线索（已转化）之后：库里不能有悬空引用，各页的取数不能报错，各处数字跟着变。
  * 「各页」用的是真实的 page.tsx（服务端组件，只跑它的取数，View 换成空壳），这样页面里自己写的查询也覆盖到。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -17,7 +18,7 @@ vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND
 for (const m of [
   "@/app/(app)/follow-ups/plans/PlansView",
   "@/app/(app)/contacts/ContactsView", "@/app/(app)/leads/LeadsView",
-  "@/app/(app)/channels/ChannelsView", "@/app/(app)/customers/CustomersView", "@/app/(app)/customers/[id]/RecordView",
+  "@/packs/channels/ui/ChannelsView", "@/app/(app)/customers/CustomersView", "@/app/(app)/customers/[id]/RecordView",
 ]) vi.doMock(m, () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
@@ -27,7 +28,7 @@ import { deleteCustomers, 删除前清点, saveContract } from "@/app/(app)/cust
 import { saveFollowUp, deleteFollowUp, savePlan, saveTask, saveContact, deleteContact, restoreContact, detachContact } from "@/app/(app)/customers/[id]/actions";
 import { setOppStatus } from "@/app/(app)/opportunities/actions";
 import { saveLead, convertLead, deleteLeads } from "@/app/(app)/leads/actions";
-import { saveChannel, deleteChannel, toggleChannel } from "@/app/(app)/channels/actions";
+import { saveChannel, deleteChannel, toggleChannel } from "@/packs/channels/ui/actions";
 import { 执行导入, 撤销批次 } from "@/app/(app)/customers/import-actions";
 import { 解析CSV, 成表 } from "@/lib/import/parse";
 import { 字段表, 猜列 } from "@/lib/import/fields";
@@ -35,7 +36,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 取提醒项 } from "@/lib/reminders-db";
 import { 数逾期跟进 } from "@/lib/overdue";
 import { loadWatchlistPage } from "@/lib/sentinel-data";
-import { 加载复盘 } from "@/app/(app)/overview/data";
+import { 加载复盘 } from "@/packs/board/ui/overview/data";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 import { dayjs } from "@/lib/utils";
 

@@ -1,8 +1,9 @@
 /**
  * SQLite 只开 1 个连接（2026-10-05，见 src/lib/sqlite-url.ts）。
  * 多连接时交互式事务和别的写库在 Linux 上互相卡死（tests/stress.test.ts 在 CI 上整批「Socket timeout」）。
- * 这里钉两件：连接串怎么改；三个 PrismaClient 都走这个函数——以后新加一个客户端忘了，这条会红。
+ * 这里钉两件：连接串怎么改；业务库的 PrismaClient 走这个函数——以后新加一个客户端忘了，这条会红。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -24,11 +25,9 @@ describe("单连接", () => {
     expect(带等锁("postgresql://x")).toBe("postgresql://x");
   });
 
-  it("业务库、工作区库、控制面库三个客户端都走 单连接", () => {
+  it("业务库客户端走 单连接", () => {
     const 读 = (f: string) => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
     expect(读("src/lib/prisma.ts")).toMatch(/datasourceUrl:\s*单连接\(process\.env\.DATABASE_URL\)/);
-    expect(读("src/lib/tenant/clients.ts")).toMatch(/url:\s*单连接\(`file:\$\{file\}`\)/);
-    expect(读("src/lib/tenant/control.ts")).toMatch(/datasourceUrl:\s*单连接\(process\.env\.CONTROL_DATABASE_URL\)/);
     // 新加的 new PrismaClient 也要过这一道
     const 源码 = (dir: string): string[] =>
       fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -38,7 +37,7 @@ describe("单连接", () => {
       });
     const 建客户端的 = 源码(path.resolve(__dirname, "../src")).filter((f) => /new PrismaClient\(/.test(fs.readFileSync(f, "utf8")));
     expect(建客户端的.map((f) => path.relative(path.resolve(__dirname, ".."), f).replaceAll("\\", "/")).sort()).toEqual(
-      ["src/lib/prisma.ts", "src/lib/read-pool.ts", "src/lib/tenant/clients.ts", "src/lib/tenant/control.ts"],
+      ["src/lib/enterprise/ai-card-trace.ts", "src/lib/prisma.ts", "src/lib/read-pool.ts"], // ai-card-trace：留底旁路，自带 connection_limit=1、等锁 1 秒
     );
   });
 

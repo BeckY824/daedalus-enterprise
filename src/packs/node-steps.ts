@@ -4,16 +4,16 @@
  * 同一位置内按表里的先后跑（钱和货的账有次序讲究，别换）。任何一步抛错整笔退回，这里不许 catch。
  */
 import { 装着 } from "./installed";
-import { 节点变了的提成 } from "@/lib/project/commission-db";
-import { 导入进订单记号 } from "@/lib/project/commission-import-skip";
-import { 改回清取消 } from "@/lib/project/finance-board/cancel-revert";
-import { 改回接着发货 } from "@/lib/project/finance-board/cancel-resume";
-import { 登记赢单汇率 } from "@/lib/project/order-fx-db";
-import { 进生产备货建发货单 } from "@/lib/project/finance-board/shipment-enter";
-import { 进方案敲定问财务 } from "@/lib/project/finance-board/price-ask";
-import { 节点财务待办 } from "@/lib/project/finance-board/todo-notice";
-import { 丢单撤变更, 丢单撤开票申请 } from "@/lib/project/finance-board/change-lost";
-import { 取消叫停发货, 取消前提成, 取消提醒提成 } from "@/lib/project/finance-board/cancel-tell";
+import { 节点变了的提成 } from "@/packs/finance/lib/commission-db";
+import { 导入进订单记号 } from "@/packs/finance/lib/commission-import-skip";
+import { 改回清取消 } from "@/packs/finance/lib/board/cancel-revert";
+import { 改回接着发货 } from "@/packs/finance/lib/board/cancel-resume";
+import { 登记赢单汇率 } from "@/packs/finance/lib/order-fx-db";
+import { 进生产备货建发货单 } from "@/packs/finance/lib/board/shipment-enter";
+import { 进方案敲定问财务 } from "@/packs/finance/lib/board/price-ask";
+import { 节点财务待办 } from "@/packs/finance/lib/board/todo-notice";
+import { 丢单撤变更, 丢单撤开票申请 } from "@/packs/finance/lib/board/change-lost";
+import { 取消叫停发货, 取消前提成, 取消提醒提成 } from "@/packs/finance/lib/board/cancel-tell";
 import type { 包名, 节点位置, 节点步, 节点走动料 } from "@/lib/pack-slots";
 
 /** 取消前提成读到的数，带给后面的取消提醒提成；没结局时不读 = 两个空 */
@@ -25,7 +25,7 @@ const 财务 = "财务" satisfies 包名;
 const 节点步表: { readonly [位 in 节点位置]: readonly 节点步[] } = {
   写节点后: [
     { 包: 财务, 名: "读提成", 当: ({ 到 }) => !!到.result, 做: async ({ tx, 项目id, 带 }) => void 带.set(提成前键, await 取消前提成(tx, 项目id)) },
-    // 企业版提成：进订单（赢单）固定实际提成（lib/project/commission-db.ts）
+    // 企业版提成：进订单（赢单）固定实际提成（packs/finance/lib/commission-db.ts）
     {
       包: 财务,
       名: "提成",

@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "stub", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import R from '@/app/(app)/projects/[id]/finance/ShipRelease';
+    import R from '@/packs/finance/ui/projects/id/finance/ShipRelease';
     createRoot(document.getElementById('root')).render(<App><R projectId='p' 单={{id:'s',版本:'v'}} 数={{平台单:false,款齐:window.__款齐,不自动判:null,提示:null,按币:[]}} 追款人们={[{id:'u',name:'甲'}]} 默认追款人='u' 默认币='CNY'/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, plugins: [plugin] })).outputFiles[0].text;
   browser = await chromium.launch();

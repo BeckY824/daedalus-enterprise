@@ -136,9 +136,6 @@ jobs:
           restore-keys: node-cache-Linux-x64-npm-
       - run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
       - run: npx prisma generate
-      - run: npx prisma generate --schema=prisma/control.prisma
-        env:
-          CONTROL_DATABASE_URL: file:/tmp/control-ci.db
       - run: npx tsc --noEmit
       - name: 改动文件 eslint
         if: ${{ !cancelled() }}
@@ -182,9 +179,6 @@ jobs:
           restore-keys: node-cache-Linux-x64-npm-
       - run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
       - run: npx prisma generate
-      - run: npx prisma generate --schema=prisma/control.prisma
-        env:
-          CONTROL_DATABASE_URL: file:/tmp/control-ci.db
       - name: 取 Playwright 浏览器缓存（只读，由 ci.yml 写）
         uses: actions/cache/restore@v4
         with:

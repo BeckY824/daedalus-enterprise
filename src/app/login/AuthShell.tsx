@@ -2,7 +2,7 @@ import { PixelLogo } from "@/components/Logo";
 import AuthSide, { type 门口 } from "./AuthSide";
 
 /**
- * 网页版几扇门（注册、找回密码、找回不了时那张说明）的外壳：左栏品牌、右边一张表。
+ * 网页版登录之外的门（忘记密码那张说明）的外壳：左栏品牌、右边一张表。
  * 和登录页（LoginForm）同一套样子，表单本身各管各的。
  */
 export default function AuthShell({ 门, 标题, 说明, 居中, children }: { 门: 门口; 标题: React.ReactNode; 说明?: React.ReactNode; 居中?: boolean; children: React.ReactNode }) {

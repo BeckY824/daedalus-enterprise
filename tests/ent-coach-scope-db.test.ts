@@ -310,8 +310,8 @@ describe("已结束项目按结束时的负责人（E-1220）", () => {
 
 describe("统计按未收窄范围算：设名单前后汇总数一致（E-1220 不收统计）", () => {
   it("数据页汇总、待办计数不因设名单变；明细（项目列表）仍收窄", async () => {
-    const { 项目现在 } = await import("@/app/(app)/overview/project-stats");
-    const { 复盘待办计数 } = await import("@/lib/project/board-todos-db");
+    const { 项目现在 } = await import("@/packs/board/ui/overview/project-stats");
+    const { 复盘待办计数 } = await import("@/packs/board/lib/board-todos-db");
     await 存(教练范围开关key, true);
     await 存(教练范围名单key, {});
     const 前 = JSON.stringify(await 以谁的身份(人.纯教练, () => 项目现在("CNY")));
@@ -341,8 +341,8 @@ describe("汇总点开的逐条明细按未收窄列（E-1220 第二条：名单
     expect(await 项目名们("纯教练", { keyword: "丙" })).toEqual([]);
   });
   it("任务页签（待办列表）、超时未跟、缺沟通、将回公海：设名单前后条数相等，也等于总管理", async () => {
-    const { 复盘待办of } = await import("@/lib/project/board-todos-db");
-    const { 缺沟通of, 将回公海of } = await import("@/lib/project/review-extras-db");
+    const { 复盘待办of } = await import("@/packs/board/lib/board-todos-db");
+    const { 缺沟通of, 将回公海of } = await import("@/packs/board/lib/review-extras-db");
     await raw.task.create({ data: { title: "丙在丙客户", customerId: 丙客户id, ownerId: 人.丙 } });
     忘掉企业版范围();
     const 取 = (谁id: string) => 以谁的身份(谁id, async () => JSON.stringify([(await 复盘待办of(undefined, {})).总数, (await 缺沟通of(undefined)).总数, (await 将回公海of(undefined)).预警.length]));
@@ -355,14 +355,14 @@ describe("汇总点开的逐条明细按未收窄列（E-1220 第二条：名单
 describe("提醒只发给还能看项目的人 / 勾了「销售教练」的教练确认加精（E-1220 审后修）", () => {
   beforeEach(async () => { await 存(教练范围开关key, true); await 设名单({ 纯教练: ["甲"] }); });
   it("主题提醒：项目移出教练范围（负责人不在名单）后不发给教练，负责人照发", async () => {
-    const { 过能看项目的收件人 } = await import("@/lib/enterprise/coach-topic-db");
+    const { 过能看项目的收件人 } = await import("@/packs/coach/lib/coach-topic-db");
     const 项目行 = (名: string) => raw.project.findFirstOrThrow({ where: { name: 名 }, select: { id: true, name: true, node: true, ...权限项目选, customer: { select: { pool: { select: { customerId: true } } } } } });
     const org = await 读组织();
     expect((await 过能看项目的收件人([人.纯教练, 人.甲], (await 项目行("甲项目")) as never, org)).sort()).toEqual([人.纯教练, 人.甲].sort());
     expect(await 过能看项目的收件人([人.纯教练, 人.丙], (await 项目行("丙项目")) as never, org)).toEqual([人.丙]);
   });
   it("勾了销售教练：负责人在名单内的录音能确认（写库不被只读拦），名单外的不能；没勾 / 没设人时照旧不能", async () => {
-    const { 确认提名, 我的确认角色 } = await import("@/lib/enterprise/recording-star");
+    const { 确认提名, 我的确认角色 } = await import("@/packs/coach/lib/recording-star");
     const 跟进 = await raw.followUp.create({ data: { type: "PHONE", title: "", content: "x", customerId: 甲客户id, ownerId: 人.甲, occurredAt: new Date(1_000_000_000_000) } });
     const 附件 = await raw.attachment.create({ data: { followUpId: 跟进.id, name: "a.mp3", mime: "audio/mpeg", size: 1, sha256: "0".repeat(64), userId: 人.甲 } });
     const 星 = await raw.entRecordingStar.create({ data: { attachmentId: 附件.id, followUpId: 跟进.id, nominatorId: 人.乙 } });

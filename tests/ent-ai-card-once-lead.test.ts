@@ -1,4 +1,5 @@
 /** T-1361 包3：带卡号的 AI 建客户卡只落一次库；建成了、分配没成的再点只补分配 */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "SALES", title: "" }, 分配坏: 0 }));

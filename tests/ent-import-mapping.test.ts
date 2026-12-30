@@ -72,6 +72,16 @@ describe("规则猜列", () => {
     expect(m).toMatchObject({ 客户名称: "customerName", 跟进内容: "content", 创建时间: "occurredAt", 创建人: "owner" });
   });
 
+  it.each(["当前进程", "项目节点", "当前节点", "项目阶段"])("项目表列头写「%s」：当进程认，不进备注（T-1729）", (头) => {
+    expect(规则猜列("opportunity", ["项目名称", 头])[头]).toBe("stage");
+  });
+  it.each(["商机阶段", "销售阶段", "阶段"].flatMap((原) => ["当前进程", "项目节点"].flatMap((新) => [[原, 新], [新, 原]])))("两列并存「%s」「%s」：原来的叫法优先，另一列进备注", (甲, 乙) => {
+    const m = 规则猜列("opportunity", [甲, 乙]);
+    const [原, 新] = ["当前进程", "项目节点"].includes(甲) ? [乙, 甲] : [甲, 乙];
+    expect(m[原]).toBe("stage");
+    expect(m[新]).toBe(进备注);
+  });
+
   it("全角、括号里的说明、空格不影响认列", () => {
     const m = 规则猜列("opportunity", ["商机名称（必填）", "预计成交金额 (元)", "客户 名称"]);
     expect(m).toMatchObject({ "商机名称（必填）": "name", "预计成交金额 (元)": "amount", "客户 名称": "customerName" });

@@ -3,6 +3,7 @@
  * 钉住：写入后取单条带客户真名和剩余撤销毫秒；撤销走和飞书卡同一判定（过时 / 被改过 / 已撤 / 别人 / 视图模式都拒）；
  *       成功后行 = 已忽略、跟进撤掉、卡片态落「撤销」且卡改灰；页上两次、页与卡同时点只生效一次。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
@@ -13,17 +14,17 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
-import { 默认写卡 } from "@/lib/enterprise/feishu-direct";
-import { 页上挑客户写入, 页上撤销 } from "@/lib/enterprise/feishu-page-flow";
+import { 默认写卡 } from "@/packs/feishu/lib/feishu-direct";
+import { 页上挑客户写入, 页上撤销 } from "@/packs/feishu/lib/feishu-page-flow";
 import { 卡片撤销过时话 } from "@/lib/enterprise/follow-perm";
-import { 已变动话 } from "@/lib/enterprise/feishu-card-action";
-import { 待确认列表, 取单条, 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
-import { 初始态, 存态, 读卡片态, type 附项, type 发卡依赖 } from "@/lib/enterprise/feishu-card-flow";
-import { 暂存附件们 } from "@/lib/enterprise/feishu-attach";
-import type { 挂依赖 } from "@/lib/enterprise/feishu-attach";
+import { 已变动话 } from "@/packs/feishu/lib/feishu-card-action";
+import { 待确认列表, 取单条, 挑客户写入 } from "@/packs/feishu/lib/feishu-inbox";
+import { 初始态, 存态, 读卡片态, type 附项, type 发卡依赖 } from "@/packs/feishu/lib/feishu-card-flow";
+import { 暂存附件们 } from "@/packs/feishu/lib/feishu-attach";
+import type { 挂依赖 } from "@/packs/feishu/lib/feishu-attach";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { SessionUser } from "@/lib/auth";
 

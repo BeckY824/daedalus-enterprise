@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 补内贸线 } from "./helpers/seed-line";
 
@@ -44,6 +45,10 @@ it("本人 1100 位申请移交 → 接手人确认：整批换到接手人，�
   expect(申).toMatchObject({ ok: true, updated: 0, 交接中: N, 申请移交: true });
   expect(await prisma.customer.count({ where: { salesOwnerId: "r-s1" } })).toBe(N);
   const h = await prisma.entHandover.findFirstOrThrow();
+  // T-1752：本人发起的先是待审核，由直属上级过审后接手人才能确认
+  expect(h.status).toBe("待审核");
+  当前.我 = { id: "r-mgr", name: "销管", role: "SALES" };
+  expect(await 以谁的身份("r-mgr", () => 审核通过交接(h.id, h.toUserId))).toMatchObject({ ok: true });
   当前.我 = { id: "r-s2", name: "乙", role: "SALES" };
   const 确 = await 以谁的身份("r-s2", () => 确认交接(h.id));
   expect(确).toMatchObject({ ok: true });

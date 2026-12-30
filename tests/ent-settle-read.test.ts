@@ -20,7 +20,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目列表 } from "@/lib/project/list";
-import { 项目现在 } from "@/app/(app)/overview/project-stats";
+import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 import { runQuery } from "@/lib/report-run";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
@@ -28,7 +28,7 @@ import { 合计金额, 待核算数, 是无合同单, 订单展示金额含来�
 import { 历史成交无合同来源 } from "@/lib/project/system-created";
 import { 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project/stage-dict";
-import { 提示词, 读复盘材料 } from "@/lib/project/review-card";
+import { 提示词, 读复盘材料 } from "@/packs/board/lib/review-card";
 
 type 人 = { id: string; name: string; role: string };
 const 人们: Record<string, 人> = {};

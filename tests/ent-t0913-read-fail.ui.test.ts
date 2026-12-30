@@ -32,7 +32,7 @@ beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import Star from '@/app/(app)/script-library/StarPending';import EntImport from '@/app/(app)/settings/EnterpriseImportTab';
+    import Star from '@/packs/coach/ui/script-library/StarPending';import EntImport from '@/app/(app)/settings/EnterpriseImportTab';
     const 屏={录音:()=><Star 场景们={[]} 视图中={false}/>,冲突:()=><EntImport/>};
     window.__画=(名)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><BusinessProvider value={DEFAULT_BUSINESS}>{屏[名]()}</BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [桩], loader: { ".css": "empty" }, logLevel: "error" })).outputFiles[0].text;

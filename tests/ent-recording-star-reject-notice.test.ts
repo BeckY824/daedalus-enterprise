@@ -9,7 +9,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读组织于 } from "@/lib/enterprise/org";
-import { 提名, 驳回提名, 读按钮状态 } from "@/lib/enterprise/recording-star";
+import { 提名, 驳回提名, 读按钮状态 } from "@/packs/coach/lib/recording-star";
 
 type 人 = { id: string; role: string; name: string };
 const 人们: Record<string, 人> = {};

@@ -8,6 +8,7 @@
  *   - 挂满 7 天没人处理（11-10 新口径，覆盖 X-46 ⑥）：自动作废、通知申请人，归属不变；作废前发起人可撤回，也可改接手人
  *   - 不是企业版：照旧当场换
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -41,6 +42,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { assignSalesOwner, patchCustomer, saveCustomer, deleteCustomers, 撤销改负责人, 转走项目预览of } from "@/app/(app)/customers/actions";
 import { 待确认的交接, 确认交接, 撤回交接, 拒收交接, 改接手人 } from "@/app/(app)/customers/handover-actions";
+import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 挂起移交作废, 移交作废键, 移交预告键 } from "@/lib/enterprise/handover-expire";
 import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 自动掉公海 } from "@/lib/pool-db";
@@ -64,6 +66,16 @@ const 客户 = (salesOwnerId: string) =>
 const 归谁 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).salesOwnerId;
 const 一笔 = () => prisma.entHandover.findFirstOrThrow();
 const 通知 = (userId: string, 事件: string, hid: string) => prisma.entNotice.findFirst({ where: { userId, dedupeKey: `handover:${hid}:${事件}` } });
+
+/** 负责人本人发起的先过审核（T-1752）：记下的直属上级（没有就总管理）走真的 审核通过交接；审完换回原来登录的人，返回审过的那一行 */
+async function 过审() {
+  const h = await prisma.entHandover.findFirstOrThrow({ where: { status: "待审核" } });
+  const 原 = mocks.user;
+  当(h.reviewerId ? { id: h.reviewerId, role: "MANAGER" } : 老板);
+  expect(await 审核通过交接(h.id, h.toUserId)).toMatchObject({ ok: true });
+  mocks.user = 原;
+  return prisma.entHandover.findUniqueOrThrow({ where: { id: h.id } });
+}
 
 beforeEach(async () => {
   await resetDb();
@@ -111,10 +123,13 @@ describe("负责人本人转客户 = 申请移交", () => {
     expect(await assignSalesOwner([a.id, b.id], 接手.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, updated: 0, 交接中: 2, 申请移交: true });
     expect([await 归谁(a.id), await 归谁(b.id)]).toEqual([销售.id, 销售.id]);
     const h = await 一笔();
-    expect(h).toMatchObject({ kind: "转让", fromUserId: 销售.id, toUserId: 接手.id, byUserId: 销售.id, status: "待确认" });
-    expect((await 通知(接手.id, "发起", h.id))?.title).toContain("申请");
+    expect(h).toMatchObject({ kind: "转让", fromUserId: 销售.id, toUserId: 接手.id, byUserId: 销售.id, status: "待审核" });
+    expect(await prisma.entNotice.count({ where: { userId: 接手.id } })).toBe(0);
+    expect(await prisma.entNotice.count({ where: { userId: 组长.id, dedupeKey: `handover:${h.id}:审核` } })).toBe(1);
 
     expect((await 待确认的交接()).我发起的[0]).toMatchObject({ id: h.id, 自己的: true, 我能撤回: true });
+    await 过审();
+    expect((await 通知(接手.id, "发起", h.id))?.title).toContain("申请");
     当(接手);
     expect((await 待确认的交接()).等我确认[0]).toMatchObject({ id: h.id, 自己的: true, 我能确认: true, 客户总数: 2 });
   });
@@ -123,7 +138,7 @@ describe("负责人本人转客户 = 申请移交", () => {
     const a = await 客户(销售.id);
     const p = await prisma.project.create({ data: { name: "项目a", customerId: a.id, ownerId: 销售.id, creatorId: 销售.id, phase: "线索" } });
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
 
     当(接手);
     expect(await 确认交接(h.id)).toMatchObject({ ok: true, 客户: 1 });
@@ -145,7 +160,7 @@ describe("负责人本人转客户 = 申请移交", () => {
     const 结束 = await 项("同事结束的", 同事.id, { result: "丢单" });
     const 负责 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId;
     expect(await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, 交接中: 1, 申请移交: true });
-    const h = await 一笔();
+    const h = await 过审();
 
     当(接手);
     const 说明 = (await 待确认的交接()).等我确认[0].确认说明;
@@ -173,7 +188,7 @@ describe("负责人本人转客户 = 申请移交", () => {
     await prisma.project.create({ data: { name: "本人的", customerId: a.id, ownerId: 销售.id, creatorId: 销售.id, phase: "线索" } });
     await prisma.project.create({ data: { name: "同事在推的", customerId: a.id, ownerId: 同事.id, creatorId: 同事.id, phase: "线索" } });
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     await prisma.project.create({ data: { name: "本人的二", customerId: a.id, ownerId: 销售.id, creatorId: 销售.id, phase: "线索" } });
     await 上限(2);
     当(接手);
@@ -189,7 +204,7 @@ describe("负责人本人转客户 = 申请移交", () => {
   it("拒收：不生效，本人收到「拒绝了移交申请」", async () => {
     const a = await 客户(销售.id);
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     当(接手);
     expect(await 拒收交接(h.id, "手上客户太多")).toMatchObject({ ok: true });
     expect(await 归谁(a.id)).toBe(销售.id);
@@ -204,7 +219,7 @@ describe("负责人本人转客户 = 申请移交", () => {
   it("T-1565 拒收要写原因：空的、超长、旧页面不带都拦；通知和日志带原因，号码打码；后点的不再发", async () => {
     const a = await 客户(销售.id), b = await 客户(销售.id);
     await assignSalesOwner([a.id, b.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     当(同事);
     expect(await 拒收交接(h.id, "")).toEqual({ ok: false, error: "只有接手人自己能拒收" });
     当(接手);
@@ -233,7 +248,7 @@ describe("负责人本人转客户 = 申请移交", () => {
   it("拒收时这位已不归本人：点进去到客户列表，不落到打不开的详情（T-1544）", async () => {
     const a = await 客户(销售.id);
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     await prisma.customer.update({ where: { id: a.id }, data: { salesOwnerId: 同事.id } });
     当(接手);
     expect(await 拒收交接(h.id, "手上客户太多")).toMatchObject({ ok: true });
@@ -243,7 +258,7 @@ describe("负责人本人转客户 = 申请移交", () => {
   it("一次转两位被拒收：名字都写上，点进去到客户列表（T-1544）", async () => {
     const a = await 客户(销售.id), b = await 客户(销售.id);
     await assignSalesOwner([a.id, b.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     当(接手);
     expect(await 拒收交接(h.id, "手上客户太多")).toMatchObject({ ok: true });
     const n = await 通知(销售.id, "已拒收", h.id);
@@ -254,7 +269,7 @@ describe("负责人本人转客户 = 申请移交", () => {
   it("本人撤回：不生效，接手人收到「撤回了移交申请」；别的业务员撤不了", async () => {
     const a = await 客户(销售.id);
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     当(同事);
     expect(await 撤回交接(h.id)).toMatchObject({ ok: false });
     当(销售);
@@ -278,7 +293,7 @@ describe("负责人本人转客户 = 申请移交", () => {
       const res = await saveCustomer({ id: a.id, updatedAt: r.updatedAt.toISOString(), base, ...base, salesOwnerId: 接手.id } as Parameters<typeof saveCustomer>[0]);
       expect(res).toMatchObject({ ok: false, error: expect.stringContaining("请用「转让」") });
       expect(await 归谁(a.id)).toBe(销售.id);
-      expect(await prisma.entHandover.count({ where: { status: "待确认" } })).toBe(0);
+      expect(await prisma.entHandover.count()).toBe(0);
     }
   });
 
@@ -343,7 +358,7 @@ describe("白名单 ②③④ 直接转（不走申请）", () => {
     expect(await prisma.entHandover.count()).toBe(0);
   });
 
-  it("纯总管理（条线总管理）是负责人：能转自己的客户，走申请移交，和销售本人一样（P-转-01 ①）", async () => {
+  it("纯总管理（条线总管理）是负责人：能转自己的客户，走申请移交（P-转-01 ①）、不另审直接等接手人确认（E-1747）", async () => {
     const 条总 = await 建("linehead", "ADMIN");
     await prisma.entMember.create({ data: { userId: 条总.id, bizRole: "director", line: "外贸" } });
     await 补内贸线();
@@ -402,7 +417,7 @@ describe("申请中（X-38 / P-转-05）：能编辑，不能再转、领、分�
     expect(await patchCustomer(a.id, "salesOwnerId", 同事.id)).toMatchObject({ ok: false, error: expect.stringContaining("请用「转让」") });
     expect(await assignSalesOwner([a.id], 同事.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, updated: 1 });
     expect(await 归谁(a.id)).toBe(同事.id);
-    expect(await prisma.entHandover.count({ where: { status: "待确认" } })).toBe(0);
+    expect(await prisma.entHandover.count({ where: { status: { in: ["待审核", "待确认"] } } })).toBe(0);
   });
 
   it("万一进了公海（自动回收）：领不走、分不出去；撤回后能领", async () => {
@@ -475,10 +490,11 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
   const 天 = 24 * 60 * 60_000;
   const 作废通知 = (userId: string, hid: string) => prisma.entNotice.findMany({ where: { userId, dedupeKey: 移交作废键(hid) } });
   const 预告 = (userId: string, hid: string) => prisma.entNotice.findMany({ where: { userId, dedupeKey: 移交预告键(hid) } });
-  /** 钟拨到发起后这么久（只假 Date，库照常走），按「现在」扫一遍 */
-  const 过了 = async (h: { createdAt: Date }, 毫秒: number) => {
+  /** 钟拨到审过后这么久（T-1752：7 天从审核通过那一刻起算）（只假 Date，库照常走），按「现在」扫一遍 */
+  const 起 = (h: { createdAt: Date; reviewedAt?: Date | null }) => (h.reviewedAt ?? h.createdAt).getTime();
+  const 过了 = async (h: { createdAt: Date; reviewedAt?: Date | null }, 毫秒: number) => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(h.createdAt.getTime() + 毫秒));
+    vi.setSystemTime(new Date(起(h) + 毫秒));
     return 挂起移交作废();
   };
   afterEach(() => { vi.useRealTimers(); 撞车.读完后 = null; });
@@ -487,7 +503,7 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
     const a = await 客户(销售.id);
     const p = await prisma.project.create({ data: { name: "项目甲", customerId: a.id, ownerId: 销售.id, creatorId: 销售.id } });
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     expect(await 过了(h, 5 * 天 + 23 * 3_600_000)).toBe(0);
     expect(await prisma.entNotice.count({ where: { dedupeKey: 移交预告键(h.id) } })).toBe(0);
     // 第 6 天：预告两人各一条，说清明天作废；再扫不重发；还是待确认
@@ -506,7 +522,7 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
     expect(await 过了(h, 7 * 天 + 60_000)).toBe(1);
     const 后 = await 一笔();
     expect(后).toMatchObject({ status: "已作废", doneById: "system" });
-    expect(后.doneAt?.getTime()).toBe(h.createdAt.getTime() + 7 * 天 + 60_000);
+    expect(后.doneAt?.getTime()).toBe(起(h) + 7 * 天 + 60_000);
     // 客户、项目归属不变
     expect(await 归谁(a.id)).toBe(销售.id);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).ownerId).toBe(销售.id);
@@ -539,13 +555,13 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
     expect(await 归谁(a.id)).toBe(销售.id);
     当(销售);
     expect(await assignSalesOwner([a.id], 同事.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true });
-    expect(await prisma.entHandover.count({ where: { status: "待确认", toUserId: 同事.id } })).toBe(1);
+    expect(await prisma.entHandover.count({ where: { status: "待审核", toUserId: 同事.id } })).toBe(1);
   });
 
   it("作废的申请：申请人的客户页上显示「已作废（超 7 天未处理）」，不再是待确认；接手人那边没有了", async () => {
     const a = await 客户(销售.id);
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     expect(await 过了(h, 6 * 天)).toBe(0);
     expect(await 过了(h, 7 * 天 + 60_000)).toBe(1);
     const 列 = await 待确认的交接();
@@ -558,24 +574,24 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
     expect(await 待确认的交接()).toEqual({ 等我确认: [], 我发起的: [] });
     // 作废满 7 天后不再显示
     当(销售);
-    vi.setSystemTime(new Date(h.createdAt.getTime() + 14 * 天 + 120_000));
+    vi.setSystemTime(new Date(起(h) + 14 * 天 + 120_000));
     expect((await 待确认的交接()).我发起的).toEqual([]);
   });
 
   it("人工先处理了就不动：接手人已确认、已拒绝、发起人已撤回的，满 7 天也不作废、不通知", async () => {
     const [a, b, c] = [await 客户(销售.id), await 客户(销售.id), await 客户(销售.id)];
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const ha = await 一笔();
+    const ha = await 过审();
     当(接手);
     expect(await 确认交接(ha.id)).toMatchObject({ ok: true, 客户: 1 });
     当(销售);
     await assignSalesOwner([b.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const hb = await prisma.entHandover.findFirstOrThrow({ where: { status: "待确认" } });
+    const hb = await 过审();
     当(接手);
     expect(await 拒收交接(hb.id, "手上客户太多")).toMatchObject({ ok: true });
     当(销售);
     await assignSalesOwner([c.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const hc = await prisma.entHandover.findFirstOrThrow({ where: { status: "待确认" } });
+    const hc = await 过审();
     expect(await 撤回交接(hc.id)).toMatchObject({ ok: true });
 
     expect(await 过了(hc, 8 * 天)).toBe(0);
@@ -587,7 +603,7 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
   it("扫到之后、写之前被人确认了（撞车）：按「还待确认」条件写，命中 0 行就跳过，不通知、不留痕", async () => {
     const a = await 客户(销售.id);
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     expect(await 过了(h, 6 * 天)).toBe(0);
     // 扫的那一读回来还是待确认，写之前接手人确认了
     let 撞了 = false;
@@ -605,7 +621,7 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
   it("存量已经挂了 10 天（上线前没预告过）：第一遍只预告不作废；不满 24 小时不作废；预告满 24 小时才作废", async () => {
     const a = await 客户(销售.id);
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     expect(await 过了(h, 10 * 天)).toBe(0);
     expect((await 一笔()).status).toBe("待确认");
     for (const u of [销售, 接手]) {
@@ -628,9 +644,9 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
   it("预告之后人工处理了就不作废：接手人确认 / 发起人撤回的，预告满 24 小时也不动、不发作废通知", async () => {
     const [a, b] = [await 客户(销售.id), await 客户(销售.id)];
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const ha = await 一笔();
+    const ha = await 过审();
     await assignSalesOwner([b.id], 同事.id, null, undefined, { 说明: "测试原因" });
-    const hb = await prisma.entHandover.findFirstOrThrow({ where: { toUserId: 同事.id } });
+    const hb = await 过审();
     expect(await 过了(hb, 6 * 天 + 60_000)).toBe(0);
     expect(await 预告(接手.id, ha.id)).toHaveLength(1);
     expect(await 预告(同事.id, hb.id)).toHaveLength(1);
@@ -647,17 +663,21 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
     expect(await 归谁(b.id)).toBe(销售.id);
   });
 
-  it("改过接手人：新接手人没收过预告的补一条；作废仍按最早那条预告满 24 小时算；两位都停用的不等预告", async () => {
+  it("改过接手人：新接手人没收过预告的补一条；换人重审后重新起算、重新预告，预告满 24 小时才作废；两位都停用的不等预告", async () => {
     const [a, b] = [await 客户(销售.id), await 客户(同事.id)];
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     expect(await 过了(h, 6 * 天 + 60_000)).toBe(0);
     vi.useRealTimers();
     expect(await 改接手人(h.id, 同事.id)).toEqual({ ok: true, 客户: 0 });
-    expect(await 过了(h, 6 * 天 + 12 * 3_600_000)).toBe(0);
+    await 过审(); // 换人要重审，7 天从这次审过起算
+    const 重审后 = await 一笔();
+    expect(await 过了(重审后, 6 * 天 + 12 * 3_600_000)).toBe(0);
     expect(await 预告(同事.id, h.id)).toHaveLength(1);
     expect(await 预告(销售.id, h.id)).toHaveLength(1);
-    expect(await 过了(h, 7 * 天 + 60_000)).toBe(1);
+    // 上一轮的预告已让开（handover-actions.ts 改接手人要重审那段），这一轮的刚发 12 小时：满 7 天也不作废，满 24 小时才作废
+    expect(await 过了(重审后, 7 * 天 + 60_000)).toBe(0);
+    expect(await 过了(重审后, 7 * 天 + 12 * 3_600_000 + 60_000)).toBe(1);
     // 两位都停用：没人可预告，满 7 天直接作废
     vi.useRealTimers();
     const 没人 = await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 同事.id, toUserId: 接手.id, byUserId: 同事.id, customerIds: JSON.stringify([b.id]) } });
@@ -672,7 +692,7 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
     const 上级发的 = await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 同事.id, toUserId: 接手.id, byUserId: 组长.id, customerIds: JSON.stringify([a.id]) } });
     const 离职的 = await prisma.entHandover.create({ data: { kind: "离职", fromUserId: 同事.id, toUserId: 接手.id, byUserId: 同事.id, way: "转交", customerIds: JSON.stringify([c.id]) } });
     await assignSalesOwner([b.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const 申 = await prisma.entHandover.findFirstOrThrow({ where: { byUserId: 销售.id } });
+    const 申 = await 过审();
     await prisma.user.update({ where: { id: 销售.id }, data: { active: false } });
     expect(await 过了(申, 7 * 天)).toBe(0);
     expect(await 预告(销售.id, 申.id)).toHaveLength(0);
@@ -688,7 +708,7 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
   it("发起人改接手人：新接手人收到、能确认；原接手人不用管了、确认不了；别人改不了", async () => {
     const a = await 客户(销售.id);
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h = await 一笔();
+    const h = await 过审();
     expect((await 待确认的交接()).我发起的[0]).toMatchObject({ id: h.id, 我能改接手人: true, 接手人id: 接手.id });
     当(组长);
     expect(await 改接手人(h.id, 同事.id)).toMatchObject({ ok: false });
@@ -696,7 +716,9 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
     expect(await 改接手人(h.id, 接手.id)).toMatchObject({ ok: false });
     expect(await 改接手人(h.id, 销售.id)).toMatchObject({ ok: false });
     expect(await 改接手人(h.id, 同事.id)).toEqual({ ok: true, 客户: 0 });
-    expect(await 一笔()).toMatchObject({ toUserId: 同事.id, status: "待确认", byUserId: 销售.id });
+    expect(await 一笔()).toMatchObject({ toUserId: 同事.id, status: "待审核", byUserId: 销售.id });
+    expect(await 通知(同事.id, "发起", h.id)).toBeNull();
+    await 过审();
     expect((await 通知(接手.id, "发起", h.id))?.readAt).not.toBeNull();
     expect((await 通知(同事.id, "发起", h.id))?.title).toContain("申请");
     expect(await prisma.entNotice.count({ where: { userId: 接手.id, dedupeKey: { startsWith: `handover:${h.id}:改走:` } } })).toBe(1);
@@ -711,7 +733,7 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
   it("F-078 确认后返回接手名单（最多前 3 位 + 总数）；申请通知只 1 位时标题带客户名、多位只写个数，链接都留 /customers", async () => {
     const 一 = await 客户(销售.id);
     await assignSalesOwner([一.id], 接手.id, null, undefined, { 说明: "测试原因" });
-    const h1 = await 一笔();
+    const h1 = await 过审();
     const 发 = await 通知(接手.id, "发起", h1.id);
     expect(发?.title).toContain(`1 位客户：${一.name}`);
     expect(发?.link).toBe("/customers?handover=1");
@@ -724,7 +746,7 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
     await prisma.entHandover.deleteMany();
     await prisma.customer.updateMany({ where: { id: { in: 多.map((c) => c.id) } }, data: { salesOwnerId: 销售.id } });
     await assignSalesOwner(多.map((c) => c.id), 接手.id, null, undefined, { 说明: "测试原因" });
-    const h2 = await 一笔();
+    const h2 = await 过审();
     const 发2 = await 通知(接手.id, "发起", h2.id);
     expect(发2?.title).toContain("5 位客户");
     expect(发2?.title).not.toContain("：");

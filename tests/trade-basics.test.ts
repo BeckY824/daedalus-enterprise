@@ -7,6 +7,7 @@
  *   5. 客户官网字段，可点开
  * 团队同步（新列跨版本）见 tests/trade-basics-sync.test.ts；界面走一遍见 e2e/trade-basics.spec.ts。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

@@ -8,10 +8,10 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 统计起算key } from "@/lib/enterprise/stats-start";
-import { 按人异常of, 超时未跟项目of, 复盘概况of } from "@/lib/project/review-extras-db";
-import { 复盘待办of, 复盘待办计数, 复盘逾期按人of } from "@/lib/project/board-todos-db";
+import { 按人异常of, 超时未跟项目of, 复盘概况of } from "@/packs/board/lib/review-extras-db";
+import { 复盘待办of, 复盘待办计数, 复盘逾期按人of } from "@/packs/board/lib/board-todos-db";
 import { dayjs } from "@/lib/utils";
-import { 有效沟通of } from "@/lib/project/eff-talk-db";
+import { 有效沟通of } from "@/packs/board/lib/eff-talk-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
@@ -98,7 +98,7 @@ describe("249-D 逾期任务：概况数、按人数、点开名单一个条件�
 describe("249-E 页签小字一行；主题「等我回的」不截", () => {
   it("设了起算日：小字写明从哪天起、一行省略号；不设不渲染", async () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
-    const { default: 起算小字 } = await import("@/app/(app)/overview/SinceNote");
+    const { default: 起算小字 } = await import("@/packs/board/ui/overview/SinceNote");
     expect(renderToStaticMarkup(起算小字({ 日: null }) as never)).toBe("");
     const html = renderToStaticMarkup(起算小字({ 日: 起算 }) as never);
     expect(html).toContain(`只列 ${起算} 起建档的，更早的到项目页看`);
@@ -117,7 +117,7 @@ describe("249-E 页签小字一行；主题「等我回的」不截", () => {
   });
 
   it("复盘主题：设了起算日，「等我回的」(wait) 仍列起算日前建档项目上的待回复主题，和首页「待回复主题」一致；别的范围照截", async () => {
-    const { 复盘主题of } = await import("@/lib/enterprise/coach-topic-db");
+    const { 复盘主题of } = await import("@/packs/coach/lib/coach-topic-db");
     for (const [名, 建] of [["旧", 旧建], ["新", 新建]] as const) {
       const c = await prisma.customer.create({ data: { name: `${名}主题客户`, phone: `1395${String(++序).padStart(7, "0")}`, salesOwnerId: 老板, createdAt: 建 } });
       const p = await prisma.project.create({ data: { name: `${名}主题项目`, customerId: c.id, ownerId: 老板, creatorId: 老板, createdAt: 建 } as never });

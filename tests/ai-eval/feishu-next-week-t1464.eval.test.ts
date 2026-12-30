@@ -7,7 +7,6 @@ import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 const 有真接口 = !!process.env.LLM_API_KEY;
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "SALES", title: "" } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
@@ -15,7 +14,7 @@ import { resetDb } from "../reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 默认出卡 } from "@/lib/enterprise/feishu-direct";
+import { 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
 import { 解析相对日期 } from "@/lib/agent/plan-relative-date";
 import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
 import { 字典of } from "@/lib/project/nodes";

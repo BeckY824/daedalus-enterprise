@@ -18,8 +18,6 @@ vi.mock("next/navigation", () => ({
   redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); },
 }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
@@ -37,7 +35,7 @@ import ProjectPage from "@/app/(app)/projects/[id]/page";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 项目链接们, 改直达链接们, 补项目去, 项目页地址 } from "@/lib/project/customer-detail-direct";
 import { 读我的通知 } from "@/app/(app)/notice-actions";
-import { 缺沟通of } from "@/lib/project/review-extras-db";
+import { 缺沟通of } from "@/packs/board/lib/review-extras-db";
 import { 读项目收藏, 项目收藏键 } from "@/lib/favorites";
 import { 项目名单数据 } from "@/app/(app)/@pane/roster-data";
 
@@ -143,11 +141,6 @@ describe("项目链接们 = /projects/<id> 重定向的落点", () => {
     const 链 = await 以(乙, () => 项目链接们(乙 as never, [项.别家的]));
     expect(链.get(项.别家的)).toBe(`/customers/${别家}?project=${项.别家的}`);
     expect(await 打开落点(乙, 项.别家的)).toBe(链.get(项.别家的));
-  });
-
-  it("非企业版：一律照旧 /projects/<id>（项目页不跳）", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    expect((await 以(甲, () => 项目链接们(甲 as never, [项.我的]))).get(项.我的)).toBe(`/projects/${项.我的}`);
   });
 });
 

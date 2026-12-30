@@ -9,7 +9,6 @@ import { DatabaseSync } from "node:sqlite";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -21,18 +20,18 @@ import { 开票列表财务, 在财务名单 } from "@/lib/enterprise/permission
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 存指定人, 能办, 读指定人原文, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 按身份写, 不能办话, 看不到项目话 } from "@/lib/project/finance-board/write";
+import { 按身份写, 不能办话, 看不到项目话 } from "@/packs/finance/lib/board/write";
 import { 财务板块写 } from "@/lib/team-scope";
-import { 岗位发货单们, 项目发货单们 } from "@/lib/project/finance-board/shipment-read";
-import { 确认回款 } from "@/lib/project/proof-db";
+import { 岗位发货单们, 项目发货单们 } from "@/packs/finance/lib/board/shipment-read";
+import { 确认回款 } from "@/packs/finance/lib/proof-db";
 import { 设粘贴开关 } from "@/app/(app)/settings/paste-switch-actions";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 启用时间, 记启用时间, 两道拦怎么拦, 设两道拦 } from "@/lib/project/finance-board/settings";
+import { 启用时间, 记启用时间, 两道拦怎么拦, 设两道拦 } from "@/packs/finance/lib/board/settings";
 import { 变更走向, 发货走向, 能走 } from "@/lib/project/finance-board/states";
 import { 是无凭证原因, 没凭证要选话 } from "@/lib/project/proof-rules";
 import { 阶段和钱拦, 钱 } from "@/lib/enterprise/project-merge";
 
-import { 开票条件 } from "@/lib/project/invoiced-state";
+import { 开票条件 } from "@/packs/finance/lib/invoiced-state";
 import { 发票合计生效 } from "@/lib/project/proof-switch";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

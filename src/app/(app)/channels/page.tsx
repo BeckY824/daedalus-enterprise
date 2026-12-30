@@ -1,27 +1,27 @@
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 包库 } from "@/lib/pack-db";
 import { requireUser } from "@/lib/auth";
-import ChannelsView from "./ChannelsView";
-import { listChannelFunnel } from "./actions";
+import ChannelsView from "@/packs/channels/ui/ChannelsView";
+import { listChannelFunnel } from "@/packs/channels/ui/actions";
 import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 负责人候选 } from "@/lib/owners";
 import { 有规矩 } from "@/lib/house-rules";
 import { 可选项, 字典定义 } from "@/lib/enterprise/dict";
-import { 读渠道分期统计, 取渠道底, 读客户数们, 读回收站用量 } from "@/lib/enterprise/channel-stats-db";
-import { 读看板底数, 读公海底数 } from "@/lib/enterprise/channel-dash-db";
-import { 读创成底 } from "@/lib/enterprise/creator-deals-db";
+import { 读渠道分期统计, 取渠道底, 读客户数们, 读回收站用量 } from "@/packs/channels/lib/channel-stats-db";
+import { 读看板底数, 读公海底数 } from "@/packs/channels/lib/channel-dash-db";
+import { 读创成底 } from "@/packs/channels/lib/creator-deals-db";
 import { 读市场身份 } from "@/lib/enterprise/market-view-db";
 import { 读日期段, 日期段界 } from "@/lib/custom-date-range";
-import { 自定义 } from "@/lib/enterprise/channel-dash";
-import { 能录投入, 能管渠道 } from "@/lib/enterprise/channel-stats";
+import { 自定义 } from "@/packs/channels/lib/channel-dash";
+import { 能录投入, 能管渠道 } from "@/packs/channels/lib/channel-stats";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读主渠道们 } from "@/lib/enterprise/channel-main";
 import { 读策略, 沿用主渠道属性, 渠道不进分组统计 } from "@/lib/enterprise/channel-main-core";
-import "./chan-kpi-cards.css";
-import "./chan-drawer.css"; import "./creator-deals.css";
-import "./chan-cell-cards.css";
-import "./chan-default-cols.css"; import { 名字打码页 } from "@/lib/enterprise/name-mask";
+import "@/packs/channels/ui/chan-kpi-cards.css";
+import "@/packs/channels/ui/chan-drawer.css"; import "@/packs/channels/ui/creator-deals.css";
+import "@/packs/channels/ui/chan-cell-cards.css";
+import "@/packs/channels/ui/chan-default-cols.css"; import { 名字打码页 } from "@/lib/enterprise/name-mask";
 
 const prisma = 包库("渠道");
 
@@ -62,7 +62,7 @@ export default 名字打码页(async function ChannelsPage({ searchParams }: { s
 
   /*
     统计一次读完（2026-10-29 渠道改版）：项目一趟、投入一趟，按渠道在内存里分组，
-    口径全在 lib/enterprise/channel-stats.ts 的 算渠道统计。原来的转介绍链汇总、雷达整个不算了——
+    口径全在 packs/channels/lib/channel-stats.ts 的 算渠道统计。原来的转介绍链汇总、雷达整个不算了——
     企业版的渠道是预设的来源清单，没有推荐链。
     统计只数「我看得见的」项目（10-30 B2）：和客户列表同一套「按组织看客户」范围，见 channel-stats-db.ts 文件头
   */

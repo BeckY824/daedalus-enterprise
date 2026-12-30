@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "销售", email: "sa", role: "SALES", title: "", avatar: null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", async (原) => ({ ...(await 原<object>()), llmEnabled: async () => false }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
@@ -18,7 +17,7 @@ import { 指纹 } from "@/lib/enterprise/ai-judge";
 import { 留痕号 } from "@/lib/enterprise/reason-class-read";
 import { 重算客户状态, 重复线索名们, 重复线索id, 重复线索不算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 线索流失细分 } from "@/lib/enterprise/lost-split";
-import { 读公海底数 } from "@/lib/enterprise/channel-dash-db";
+import { 读公海底数 } from "@/packs/channels/lib/channel-dash-db";
 import { 核手填原因, 原因门槛of } from "@/lib/enterprise/reason-text";
 import { 认放弃原因, 走判无效话, 认手填放弃 } from "@/lib/enterprise/lead-giveup-core";
 import { 保留回收原因话, 已撤回收原因话 } from "@/lib/enterprise/dict-kinds";

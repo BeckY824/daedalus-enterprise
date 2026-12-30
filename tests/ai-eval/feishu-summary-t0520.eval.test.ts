@@ -7,7 +7,7 @@ import { appendFileSync } from "node:fs";
 import { describe, it, expect, vi } from "vitest";
 vi.mock("@/lib/business", async () => ({ getBusiness: async () => (await import("@/lib/business-config")).DEFAULT_BUSINESS }));
 import { 判编造, 提了指令 } from "./summary-judge";
-import { 出总结 } from "@/lib/enterprise/feishu-summary";
+import { 出总结 } from "@/packs/feishu/lib/feishu-summary";
 import { 换算说明, 写日 } from "@/lib/enterprise/feishu-summary-date";
 
 const 记 = (x: string) => { console.log(x); if (process.env.EVAL_LOG) appendFileSync(process.env.EVAL_LOG, x + "\n"); };

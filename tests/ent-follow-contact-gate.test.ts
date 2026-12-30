@@ -17,7 +17,7 @@ const 临时 = vi.hoisted(() => {
 const 登录 = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => 登录.user, requireUser: async () => 登录.user }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: () => true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: () => true }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
@@ -37,7 +37,7 @@ import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 记项目沟通 } from "@/lib/project/db";
 import { 查重领取记沟通 } from "@/lib/enterprise/dedupe-claim";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
-import { 要问联系人, 卡上记进程, 刚记过一样的沟通, 页上记进程, 刚记过一样的话 } from "@/lib/enterprise/feishu-contact-pick";
+import { 要问联系人, 卡上记进程, 刚记过一样的沟通, 页上记进程, 刚记过一样的话 } from "@/packs/feishu/lib/feishu-contact-pick";
 
 const 负责人 = "cg_owner";
 const 我 = { id: 负责人, role: "SALES", name: 负责人 };

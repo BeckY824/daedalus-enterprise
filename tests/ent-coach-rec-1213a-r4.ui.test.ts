@@ -15,7 +15,7 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "coach-rec-r4-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷??0)+1},push(){}});");
-  stub(/coach-topic-actions$/, "export const 发主题动作=async()=>({ok:true});export const 回复主题动作=async()=>({ok:true});export const 关闭主题动作=async()=>({ok:true});export const 删主题动作=async()=>({ok:true});");
+  stub(/coach-topic-actions$/, "export const 发主题动作=async()=>({ok:true});export const 回复主题动作=async()=>({ok:true});export const 关闭主题动作=async()=>({ok:true});export const 删主题动作=async()=>({ok:true});export const 认可回复动作=async()=>({ok:true});export const 撤回认可动作=async()=>({ok:true});export const 改一句动作=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -25,7 +25,7 @@ beforeAll(async () => {
     import {CoachRecDrafts} from '@/app/(app)/projects/[id]/CoachRecUpload';
     import {HoldToTalkPanel} from '@/components/CoachRecorder/HoldToTalkPanel';
     import {建浏览器片存储} from '@/components/CoachRecorder/chunk-store';
-    import CoachTopics from '@/app/(app)/projects/[id]/CoachTopics';
+    import CoachTopics from '@/packs/coach/ui/projects/id/CoachTopics';
     const root=createRoot(document.getElementById('root'));
     window.__库=建浏览器片存储();
     const 数据={们:[],能发:true,填写人:{id:'u1',name:'教练',身份:'销售教练'},负责人:{id:'u2',name:'负责人'},项目名:'项目一',当前节点:'线索验证',待回复数:0,冻结:false,录音:{可录:true,草稿们:[]}};

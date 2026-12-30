@@ -9,7 +9,7 @@ import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { deleteChannel } from "@/app/(app)/channels/actions";
+import { deleteChannel } from "@/packs/channels/ui/actions";
 
 const 删时刻 = new Date(992_570_400_000);
 let 渠: string;

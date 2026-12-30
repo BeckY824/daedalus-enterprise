@@ -22,7 +22,7 @@ export const 能力表 = {
   自动分配: "auto-assign", // enterprise/cust-auto-assign.ts、assign-*.ts
   批量转让: "bulk-transfer", // enterprise/paid-assign.ts：客户列表勾几位一起转（电脑、手机），T-0813；单条转让、离职交接是标准版，不看它
   每人限额: "lead-quota", // enterprise/paid-assign.ts：每人每月配额，T-0813；关着 = 不设上限
-  渠道: "channel", // app/(app)/channels、enterprise/channel-*.ts
+  渠道: "channel", // packs/channels
   提成: "commission", // project/commission-db.ts
   项目阻塞: "project-blocker", // project/blocker.ts
   逾期回复: "reply-overdue", // enterprise/reply-overdue.ts
@@ -70,7 +70,10 @@ export const 能力表 = {
   合同识别: "contract-ocr", // 合同自动识别：project/contract-ocr-switch.ts（新增，用 新功能开着()：没设 = 关；还要财务板块开着）
   财务确认: "finance-proof", // project/proof-switch.ts（还要财务管理、开票按金额开着）
   原因填写: "reason-write", // T-1041 原因改手填 + AI 归类（enterprise/reason-text-db.ts）
+  打法: "playbook", // T-0670 打法装进麦麦（packs/coach/lib/playbook-gate.ts；新增，默认关，还没有设置页界面）
+  建议回复: "suggest-reply", // T-0660（lib/agent/reply-actions.ts；新增，默认关，买了本人还要自己打开）
   分错业务线: "line-fix", // T-0435 转让里的「分错业务线」（enterprise/line-fix.ts）：默认关；关着只是不收新申请，已有的照样能处理
+  出卡留底: "ai-card-trace", // T-1672 麦麦出卡、确认、忽略留底（enterprise/ai-card-trace.ts；内部记录，没界面，新增，默认关）
   删除申请: "delete-request", // T-1025 删客户、删项目改成申请（enterprise/delete-request.ts）；关着 = 照旧直接删。关掉前请先处理完待处理的申请，关掉后没有页面能看
 
   豁免: "lead-exempt", // T-0737 豁免付费档（新增，E-1412 第 9 条、E-1413）：只当授权层用；开关仍是组织规则 enterprise.rule.lead_giveup 一个，enterprise.cap.lead-exempt 判断时不看（lead-giveup.ts 主动放弃开着）
@@ -79,8 +82,8 @@ export const 能力表 = {
   战前速览: "prebrief", // agent/prebrief.ts、agent/prebrief-actions.ts（新增，授权含它才开；增强层，可关）
   见面提醒: "prebrief-push", // T-0738 见客户前 1 小时提醒：enterprise/prebrief-push.ts（付费，新增，用 新功能开着()：没设 = 关；还要战前速览开着）
   个人资产导出: "personal-export", // enterprise/personal-export.ts（新增，同上；无页面入口）
-  主管工作台: "coach-desk", // 二阶段 6.3 主管工作台（lib/enterprise/coach-desk-config.ts；新增，默认关，用 新功能开着()：没设 = 关；设置页开关写这一键）
-  能力打分: "skill-score", // 二阶段 6.3 第四块 五项能力打分（lib/enterprise/skill-score-db.ts；新增，默认关，用 新功能开着()：没设 = 关；与主管工作台 coach-desk、话术库各自一键）
+  主管工作台: "coach-desk", // 二阶段 6.3 主管工作台（packs/coach/lib/coach-desk-config.ts；新增，默认关，用 新功能开着()：没设 = 关；设置页开关写这一键）
+  能力打分: "skill-score", // 二阶段 6.3 第四块 五项能力打分（packs/coach/lib/skill-score-db.ts；新增，默认关，用 新功能开着()：没设 = 关；与主管工作台 coach-desk、话术库各自一键）
   场景引导: "onboarding-guide", // 新成员场景引导浮层（二阶段 7.1，lib/enterprise/guide.ts；新增，现状模式关）
 } as const;
 
@@ -122,7 +125,7 @@ export const 新客户默认关: readonly 能力key[] = Object.freeze([
 
 /** 没有设置页界面、开关由我方直接写库的（T-0818）：默认关、现状放行、开通脚本不替人开，也不进开关全览（那里的「开回」开不了它们） */
 // 同样只能直接写库、但不是能力（不走授权、不进这张表）的设置键：enterprise.coachRec.keepOld（设 "1" 停用录音旧草稿清理，T-1150，lib/enterprise/recording/rec-housekeep.ts）
-export const 没界面的能力: readonly 能力key[] = Object.freeze([能力表.首页引导助手, 能力表.手机底栏, 能力表.冷项目新口径, 能力表.开票按金额, 能力表.财务确认, 能力表.原因填写, 能力表.删除申请, 能力表.分错业务线] as 能力key[]);
+export const 没界面的能力: readonly 能力key[] = Object.freeze([能力表.首页引导助手, 能力表.手机底栏, 能力表.冷项目新口径, 能力表.开票按金额, 能力表.财务确认, 能力表.原因填写, 能力表.出卡留底, 能力表.删除申请, 能力表.分错业务线, 能力表.打法, 能力表.建议回复] as 能力key[]);
 
 /** 二阶段新功能（用 新功能开着() 判断、没签字不开）：轻量预设也写 false，开通新客户时不会被预设成开。和 E-771 那五项分开列，不动原件 */
 export const 新功能默认关: readonly 能力key[] = Object.freeze([能力表.查重留痕卡, 能力表.场景引导, 能力表.个人资产导出, 能力表.主管工作台, 能力表.能力打分, 能力表.话术库, 能力表.录音加精, 能力表.财务管理, 能力表.多合同, 能力表.发票识别, 能力表.接收日历, 能力表.豁免, 能力表.每人选结算口径, 能力表.藏底价, 能力表.财务板块, 能力表.到账截图, 能力表.合同识别, 能力表.回款汇率, 能力表.附件占比, 能力表.粘贴直写, 能力表.飞书提醒按钮, 能力表.见面提醒, ...没界面的能力] as 能力key[]);

@@ -7,7 +7,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "编造销售乙", email: "yi", role: "SALES", title: "", avatar: null }, 刷新坏: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => { if (mocks.刷新坏) throw new Error("刷新坏了"); }, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

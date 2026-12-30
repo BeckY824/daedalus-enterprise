@@ -17,11 +17,11 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { TOOLS } from "@/lib/agent/tools";
-import { 回款直答 } from "@/lib/agent/payment-direct";
+import { 回款直答 } from "@/packs/finance/lib/agent/payment-direct";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 import { beijingDay } from "@/lib/business-clock";
 
 const 人: Record<string, { id: string; name: string }> = {};

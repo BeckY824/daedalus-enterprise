@@ -22,7 +22,7 @@ const 最多 = 200;
 const 超了话 = `一次最多转 ${最多} 位，请分批转`;
 const 串们 = (x: unknown): string[] => (Array.isArray(x) ? [...new Set(x.filter((v): v is string => typeof v === "string" && !!v))] : []);
 
-export type 预看位 = Omit<跨线位, "对象"> & { 客户名: string; 对象: (跨线位["对象"][number] & { 名: string })[] };
+export type 预看位 = Omit<跨线位, "对象"> & { 客户名: string; /** 本人看不到、会一起转的项目数（只给个数） */ 看不到?: number; 对象: (跨线位["对象"][number] & { 名: string })[] };
 type 结果 = { 位们: 预看位[]; 能发起: boolean; 拒: string | null };
 
 /** 给了 客户 = 转客户（随转 = 勾了随客户转的项目）；否则按 项目 单转。批量 = 项目列表勾选转让：一个个转，这里只列真要确认、也轮得到这个人确认的，别的留给真转逐个拒 */
@@ -37,19 +37,21 @@ export async function 跨线预看(接手人: string, 选: { 客户?: string[]; 
 
   let 位们: 跨线位[] = [];
   let 拒: string | null = null;
+  const 藏 = new Map<string, number>(); // 客户 → 看不到的项目数
   if (客户.length) {
     // 已归接手人的、公海里的不算换人
     const 换 = await 分段查(客户, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null, pool: null, salesOwnerId: { not: 接手人 } }, select: { id: true, salesOwnerId: true } }));
     if (!换.length) return 空;
     const 随转 = (await 看得到项目(串们(选?.随转).slice(0, 2000))).map((p) => p.id);
     位们 = await 算跨线(接手人, await 转客户范围(prisma, 换, 接手人, 随转), prisma, org);
-    const 判 = await 判转客户(prisma, org, me.id, 接手人, 换, 位们);
+    const 判 = await 判转客户(prisma, org, me.id, 接手人, 换, 位们, true);
     拒 = 判.拒 ?? null;
     if (判.市场整批) 位们 = 位们.map((x) => ({ ...x, 需确认: false, 拒话: null }));
     // 拼请求来问的：发起不了跨线的人，客户下自己看不到的项目一概不带（编号、名字、业务线都不带）；能发起的照旧全列，真转会带走
     const 主 = new Map(换.map((c) => [c.id, c.salesOwnerId]));
     const 能全看 = (x: 跨线位) => 能发起跨线(org, me.id, 主.get(x.客户id) ?? me.id);
     const 可见 = new Set((await 看得到项目(位们.filter((x) => !能全看(x)).flatMap((x) => x.对象.filter((o) => o.种 === "项目").map((o) => o.id)))).map((p) => p.id));
+    for (const x of 位们) if (x.需确认 && 主.get(x.客户id) === me.id && !能全看(x)) 藏.set(x.客户id, x.对象.filter((o) => o.种 === "项目" && !可见.has(o.id)).length);
     位们 = 位们.map((x) => (能全看(x) ? x : { ...x, 四样: { ...x.四样, 项目标签: [] }, 对象: x.对象.filter((o) => o.种 !== "项目" || 可见.has(o.id)) }));
   } else if (选.批量) {
     if (项目.length > 批量转让一次最多) return { 位们: [], 能发起: false, 拒: 批量超量话(项目.length) };
@@ -83,7 +85,7 @@ export async function 跨线预看(接手人: string, 选: { 客户?: string[]; 
   return {
     位们: 位们.map((x) => {
       const 客户名 = 名.get(x.客户id) ?? "";
-      return { ...x, 客户名, 对象: x.对象.map((o) => ({ ...o, 名: o.种 === "客户" ? 客户名 : 项目名.get(o.id) ?? "" })) };
+      return { ...x, 客户名, ...(藏.get(x.客户id) ? { 看不到: 藏.get(x.客户id) } : {}), 对象: x.对象.map((o) => ({ ...o, 名: o.种 === "客户" ? 客户名 : 项目名.get(o.id) ?? "" })) };
     }),
     能发起: 拒 === null,
     拒,

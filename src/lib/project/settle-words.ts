@@ -1,5 +1,5 @@
 /**
- * 结算写入的常量和话术（金额第一刀，1212A-67C；不碰库，界面、项目合并、服务端共用）。规矩见 lib/project/settle-write.ts 文件头。
+ * 结算写入的常量和话术（金额第一刀，1212A-67C；不碰库，界面、项目合并、服务端共用）。规矩见 packs/finance/lib/settle-write.ts 文件头。
  * 谁改这里的话，tests/ent-settle-write.test.ts 里逐句钉着。
  */
 import { 结算底价名 } from "./settle-names";

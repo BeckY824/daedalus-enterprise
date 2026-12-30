@@ -49,7 +49,7 @@ import DashboardPage from "@/app/(app)/dashboard/page";
 import { 项目页 } from "@/app/(app)/projects/board-page";
 import { 读客户历史 } from "@/app/(app)/customers/[id]/history-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
-import { saveChannel, saveMainChannel } from "@/app/(app)/channels/actions";
+import { saveChannel, saveMainChannel } from "@/packs/channels/ui/actions";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 两级渠道树 } from "@/components/ChannelPicker";

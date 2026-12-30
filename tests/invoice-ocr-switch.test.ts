@@ -12,7 +12,7 @@ import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
 import { 能力表, 新功能默认关, 现状放行新增 } from "@/lib/capability-data";
 import { 开关表 } from "@/lib/enterprise/switch-table";
 import { 设置项们 } from "@/lib/enterprise/settings-registry";
-import { 处理发票识别 } from "@/lib/invoice-ocr/handle";
+import { 处理发票识别 } from "@/packs/finance/lib/invoice-ocr/handle";
 
 const ROOT = path.resolve(__dirname, "..");
 const 开 = async (财务管理: boolean, 识别: boolean | undefined) => { await 写能力开关("finance-mgmt", 财务管理); await 写能力开关("invoice-ocr", 识别); invalidateSettingsCache(); };
@@ -42,8 +42,8 @@ describe("发票自动识别开关", () => {
   });
 
   it("发票卡的旗来自这个开关（proof-card-db 里取，不看别的）", () => {
-    expect(fs.readFileSync(path.join(ROOT, "src/lib/project/proof-card-db.ts"), "utf8")).toContain("识别开: 发票识别开着()");
-    expect(fs.readFileSync(path.join(ROOT, "src/app/(app)/projects/[id]/ProjectInvoiceCard.tsx"), "utf8")).toContain("识别用={数据.识别开}");
+    expect(fs.readFileSync(path.join(ROOT, "src/packs/finance/lib/proof-card-db.ts"), "utf8")).toContain("识别开: 发票识别开着()");
+    expect(fs.readFileSync(path.join(ROOT, "src/packs/finance/ui/projects/id/ProjectInvoiceCard.tsx"), "utf8")).toContain("识别用={数据.识别开}");
   });
 
   it("登记齐：能力表、默认关、现状放行、开关总览（财务那组，挂在财务管理下）、设置搜索项", () => {

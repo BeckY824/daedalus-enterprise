@@ -3,13 +3,14 @@
  * 顺带：上游报错里回显的密钥先抹掉再截短，跨在截断处也不露半截。
  * fetch 打桩、钟表注入（假 setTimeout），不真等、不连真接口。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 
 vi.mock("@/lib/settings", () => ({ getSetting: async () => null, setSetting: async () => {} }));
 vi.mock("@/lib/ai-call-log", () => ({
-  记输入字符: () => {}, 记调用失败: () => {}, 记结束原因: () => {}, 记流状态: () => {}, 记流中断: () => {}, 记调用: () => {}, 标已记: <E,>(e: E): E => e,
+  读正文: (r: Response) => r.text(), 记输入字符: () => {}, 记调用失败: () => {}, 记结束原因: () => {}, 记流状态: () => {}, 记流中断: () => {}, 记调用: () => {}, 标已记: <E,>(e: E): E => e,
 }));
 
 const 秒 = 1000;

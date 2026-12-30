@@ -3,9 +3,9 @@
  * 号码、金额全是编的。
  */
 import { describe, expect, it } from "vitest";
-import { 认字段, 金额核对提示, 没读到大写话 } from "@/lib/invoice-ocr/fields";
+import { 认字段, 金额核对提示, 没读到大写话 } from "@/packs/finance/lib/invoice-ocr/fields";
 import { 大写成数 } from "@/lib/file-ocr/daxie";
-import { 识别发票 } from "@/lib/invoice-ocr/recognize";
+import { 识别发票 } from "@/packs/finance/lib/invoice-ocr/recognize";
 
 const 票 = (大: string, 小: string) => ["发票号码：25317000000087654321", `价税合计（大写） ${大} （小写）${小}`];
 const 看 = (行们: string[]) => ({ 金额: 认字段(行们).金额, 提示: 金额核对提示(行们) });

@@ -32,7 +32,7 @@
 import { 开票列表财务, 在财务名单, 可标已开票的人, 是可标已开票的人, 财务的 } from "@/lib/project/finance-board/people";
 import { 创建人算市场成员 } from "./creator-market";
 import { 教练范围人们, 教练名单内项目 } from "./coach-scope";
-import { 销售角色们, 是只读角色们, 是兼教练们, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
+import { 销售角色们, 是只读角色们, 是兼教练们, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/role-policy";
 import { 项目业务线 } from "./assign-line";
 import { 本线放开看得到 } from "./await-assign-open";
 import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";
@@ -388,12 +388,12 @@ export const 非上级不能转让话 = "只有负责人本人、他的直属上
 
 /**
  * 转让按钮灰着时悬停写的那句（按钮不给点就说清为什么，不等点了才报错）：只在 能转让客户 / 能转让项目 为 false 时用，调用方先判「转让入口对他摆着」（能管公海）。
- * 负责人在你的虚线下属里 = 虚线上级只读（E-1226）；别的 = 你不是负责人本人 / 直属上级 / 条线总管理。能转的、本人、系统管理员、只读、没业务角色、只看某人返回 null
+ * 负责人在你的虚线下属里（又是实线隔级的不算，按隔级说）= 虚线上级只读（E-1226）；别的 = 你不是负责人本人 / 直属上级 / 条线总管理。能转的、本人、系统管理员、只读、没业务角色、只看某人返回 null
  */
 export function 转让为什么不给(me: 谁, ownerId: string | null | undefined, org: 组织 | null): string | null {
-  if (老() || !org || !ownerId || ownerId === me.id || 是系统管理员(me, org) || 只读角色(me, org) || 没设业务角色(org, me.id) || 只看的人(org, me.id)) return null;
-  if (能转让名下(me, ownerId, org)) return null;
-  return 全部下级(org, me.id).经虚线.has(ownerId) ? 虚线上级只读转让话 : 非上级不能转让话;
+  if (老() || !org || !ownerId || ownerId === me.id || 是系统管理员(me, org) || 只读角色(me, org) || 没设业务角色(org, me.id) || 只看的人(org, me.id) || 能转让名下(me, ownerId, org)) return null;
+  const { 实线, 经虚线 } = 全部下级(org, me.id);
+  return 经虚线.has(ownerId) && !实线.has(ownerId) ? 虚线上级只读转让话 : 非上级不能转让话;
 }
 
 /**
@@ -563,7 +563,7 @@ export function 能进开票名单(id: string, org: 组织 | null): boolean {
  * 勾项目「已开票」（12-15 第三批，客户 E-337 / E-373）：系统管理员 + 设置「组织架构 → 可标已开票」名单里、当下还是财务的人（org.可标已开票，不新增角色）。
  * 销售教练、设了「只看某人」的人、非财务的只读管理员一律不给（名单里有也不给）；财务的只读管理员可以（只读的财务，开票是只读管理员唯一放开的写）；
  * 切换视图期间写库在 lib/team-scope.ts 统一拦。不是企业版没有这一项。
- * 看得到的项目都能勾（E-373 ①，lib/project/invoiced.ts 先按读范围核、再越过写范围写）
+ * 看得到的项目都能勾（E-373 ①，packs/finance/lib/invoiced.ts 先按读范围核、再越过写范围写）
  */
 export function 能标已开票(me: 谁, org: 组织 | null): boolean {
   if (老() || !org || (只读角色(me, org) && !只读的财务(me.id, org)) || 只看的人(org, me.id)) return false;
@@ -572,7 +572,7 @@ export function 能标已开票(me: 谁, org: 组织 | null): boolean {
 
 /**
  * 取消「已开票」（客户 E-363 四②，E-599 三改）：勾后 30 天内财务（能标已开票的人）和系统管理员都能取消；超过 30 天只有系统管理员能取消。
- * 能取消 = null，不能 = 那一句。天数在 lib/project/invoiced.ts（已开票撤回天数）；这里只认身份和时刻，调用方传「勾的那一刻」和现在
+ * 能取消 = null，不能 = 那一句。天数在 packs/finance/lib/invoiced.ts（已开票撤回天数）；这里只认身份和时刻，调用方传「勾的那一刻」和现在
  */
 export function 取消已开票不给(me: 谁, org: 组织 | null, 勾的时刻: Date | null, 现在: Date, 天数: number): string | null {
   if (老() || !org || (只读角色(me, org) && !只读的财务(me.id, org)) || 只看的人(org, me.id)) return "你只能看，不能取消已开票";
@@ -586,7 +586,7 @@ export function 取消已开票不给(me: 谁, org: 组织 | null, 勾的时刻:
 /**
  * 填结算金额 / 币种 / 已开票金额 / 底价、确认结算（金额第一刀，1212A-67C，E-1242 / E-1250）：只有财务和系统管理员——和 能标已开票 同一批人
  * （系统管理员 + 可标已开票名单里、当下仍是两位财务之一的人；销售教练、只看某人的人、非财务的只读管理员不给）。
- * 「财务管理」开关、订单阶段这些在 lib/project/settle-write.ts 判；这里只认身份。别的角色（销售、销售管理、条线总管理、只读）看，不写
+ * 「财务管理」开关、订单阶段这些在 packs/finance/lib/settle-write.ts 判；这里只认身份。别的角色（销售、销售管理、条线总管理、只读）看，不写
  */
 export function 能填结算(me: 谁, org: 组织 | null): boolean {
   return 能标已开票(me, org);

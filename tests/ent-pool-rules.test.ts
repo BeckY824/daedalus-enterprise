@@ -14,11 +14,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "老板", email: "boss@local", role: "ADMIN", title: "", avatar: null as string | null },
-  团队: null as null | { teamId: string; key: string; device: string },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => mocks.团队 }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -84,7 +82,6 @@ beforeEach(async () => {
   公海规则.单项目客户跟着进公海 = true;
   公海规则.领项目带走单项目客户 = true;
   vi.stubEnv("CRM_ENTERPRISE", "1");
-  mocks.团队 = null;
   老板 = await 造人("boss", "老板", "ADMIN");
   经理 = await 造人("mkt", "经理", "MANAGER");
   乙 = await 造人("yi", "乙", "SALES");
@@ -112,18 +109,6 @@ describe("自动掉公海（按天数）", () => {
     expect(await 在客户公海(丙的)).toBe(false);
   });
 
-  it("团队模式每台只扫自己名下的：乙扫过了不挡丙同一天扫自己的", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    mocks.团队 = { teamId: "t", key: "k", device: "d" };
-    const 乙的 = await 客户(乙.id, { lastFollowAt: 天前(40, 今) });
-    const 丙的 = await 客户(丙.id, { lastFollowAt: 天前(40, 今) });
-    expect(await 自动掉公海(乙, 今)).toBe(1);
-    expect(await 在客户公海(丙的)).toBe(false);
-    expect(await 自动掉公海(丙, 今)).toBe(1);
-    expect(await 在客户公海(乙的)).toBe(true);
-    expect(await 在客户公海(丙的)).toBe(true);
-    expect(await 自动掉公海(丙, 今)).toBe(0);
-  });
 });
 
 describe("单项目客户（D6）", () => {

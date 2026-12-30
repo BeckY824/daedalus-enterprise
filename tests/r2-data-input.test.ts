@@ -5,6 +5,7 @@
  * 日期边界、手机号各种写法——直接打真实的 Server Action，看存进去的是什么、拦没拦、拦的话说的什么。
  * 表单那一层（antd 的 required）**不拦只有空格的值**（没有 whitespace: true），所以服务端是最后一道。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -19,7 +20,7 @@ import { 造本人, 造客户, 结局 } from "./r2-data-helpers";
 import { saveCustomer, saveContract, patchCustomer, checkDuplicate } from "@/app/(app)/customers/actions";
 import { saveFollowUp, saveTask, savePlan, saveContact } from "@/app/(app)/customers/[id]/actions";
 import { saveLead, convertLead } from "@/app/(app)/leads/actions";
-import { saveChannel } from "@/app/(app)/channels/actions";
+import { saveChannel } from "@/packs/channels/ui/actions";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
 
 let 我: string;

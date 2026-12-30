@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import type { 线确认, 跨线位 } from "@/lib/enterprise/cross-line-confirm";
 
 /** 同两个预看动作回的位（组件层不引业务块，这里照写） */
-type 预看位 = Omit<跨线位, "对象"> & { 客户名: string; 对象: (跨线位["对象"][number] & { 名: string })[] };
+type 预看位 = Omit<跨线位, "对象"> & { 客户名: string; /** 本人看不到、会一起转的项目数 */ 看不到?: number; 对象: (跨线位["对象"][number] & { 名: string })[] };
 
 type 线 = 线确认["新线"];
 const 两线: readonly 线[] = ["内贸", "外贸"];
@@ -50,7 +50,7 @@ export default function CrossLineConfirm({ 位们, 去掉, 忙, 交接, 归, 组
   useEffect(() => { 回.current = on变; });
   useEffect(() => { 回.current(算结果(记.位们.filter((x) => !去掉?.includes(x.客户id)), 记.选)); }, [记, 去掉]);
 
-  const 组 = 位们.filter((x) => x.需确认 && !去掉?.includes(x.客户id)).map((位) => ({ 位, 行: 要选的(位) })).filter((x) => x.行.length);
+  const 组 = 位们.filter((x) => x.需确认 && !去掉?.includes(x.客户id)).map((位) => ({ 位, 行: 要选的(位) })).filter((x) => x.行.length || x.位.看不到);
   if (!组.length) return null;
   const 全部 = 组.flatMap((x) => x.行);
   const 接 = 组[0].位.四样.接手人线;
@@ -72,6 +72,7 @@ export default function CrossLineConfirm({ 位们, 去掉, 忙, 交接, 归, 组
             {组名 && (i === 0 || 组名(组[i - 1].位.客户id) !== 组名(位.客户id)) && <div className="cl-taker">交给「{组名(位.客户id)}」</div>}
             <div className="cl-who ti-ell">{位.客户名}</div>
             {交接 && !位.对象.some((o) => o.种 === "客户") && <div className="cd-transfer-mut">客户负责人不变</div>}
+            {!!位.看不到 && <div className="cd-transfer-mut" data-testid="cross-line-hidden">还有 {位.看不到} 个你看不到的项目会一起转</div>}
             {行.map((o) => (
               <div key={键(o)} data-testid="cross-line-row" className="ti-row cl-row">
                 <div className="ti-grow ti-ell">{o.种 === "项目" ? o.名 : "客户"}</div>

@@ -3,7 +3,7 @@
  * 每条是审查给的一个反例；认错比认不出严重。公司名、号码全是编的，不写近期日期。
  */
 import { describe, expect, it, beforeAll } from "vitest";
-import { 认字段, 像有两张票 } from "@/lib/invoice-ocr/fields";
+import { 认字段, 像有两张票 } from "@/packs/finance/lib/invoice-ocr/fields";
 import { 成行, type 文字块 } from "@/lib/file-ocr/blocks";
 import { 备好解析线程, 文字层PDF } from "./helpers/invoice-pdf-worker";
 import { 开PDF } from "@/lib/file-ocr/pdf";

@@ -6,6 +6,7 @@
  * 修法：库里的值和新值都去掉分隔符再比（号键）——只按「去掉分隔符后的整串」相等判，**不做后缀 / 去区号之类的模糊匹配**；
  * 不回填、不改老数据。库那一侧走表达式索引（migrations/021），1 万客户的库也不全表拉进内存。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";

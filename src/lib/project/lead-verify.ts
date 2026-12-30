@@ -17,7 +17,6 @@ import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope"; import { 分段查 } from "../sql-chunk";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, 管理员类别们of, 能市场复核, 市场复核要读的, type 复核看的项目, type 组织 } from "@/lib/enterprise/org";
 import { 市场复核人们, 是系统管理员of, 初判代判者, 是市场成员of } from "@/lib/enterprise/org-core";
 import { 同名们 } from "./stage-dict";
@@ -54,7 +53,6 @@ export type 验证步 = "销售初判" | 待哪步;
 /** 痕里的步：四步之外还有撤回验证 */
 type 痕步 = 验证步 | "撤回验证";
 export const 说明上限 = 原因上限;
-const 开不了 = { ok: false as const, error: "线索验证只在企业版有" };
 const 作废 = { ok: false as const, error: "这条线索已经不在「线索验证」了（可能改了进程、点了结局或回了公海），这次复核作废，刷新看看" };
 /** 同一步两个人前后脚判（X-81，M-线索-02）：后到的写不进去，回这句，不盖先到的 */
 export const 判过了 = { ok: false as const, error: "这条线索已被别人判过，刷新看看" };
@@ -291,7 +289,6 @@ export async function 销售初判(
   附: { invalidReason?: unknown; 凭证?: unknown; verifyNote?: unknown; 下一步时间?: string | null; 计划内容?: string | null } = {},
   now: Date = new Date(),
 ): Promise<结果> {
-  if (!有规矩("线索分配")) return 开不了;
   if (判 !== "有效" && 判 !== "无效" && 判 !== "还需培育") return { ok: false, error: "请选有效、无效或还需培育" };
   const { p, v, org, 待, 已并入 } = await 读当前(projectId);
   const 读 = 快照(v);
@@ -334,7 +331,6 @@ export async function 销售初判(
 
 /** 复核两步（市场复核、总管理终判）共用：先核是不是轮到这一步、这人能不能拍板 */
 async function 核复核(me: 谁, projectId: string, 步: "市场复核" | "总管理终判") {
-  if (!有规矩("线索分配")) return 开不了;
   const { p, v, org, 待, 已并入 } = await 读当前(projectId);
   if (!p || (await 不该知道(me, 步, p, org))) return 看不到;
   if (已并入) return { ok: false as const, error: 已并入 };
@@ -368,7 +364,6 @@ export async function 总管理终判(me: 谁, projectId: string, 有效: boolea
 
 /** 销售两步（终验、认领）共用的核 */
 async function 核销售(me: 谁, projectId: string, 步: "销售终验" | "销售认领") {
-  if (!有规矩("线索分配")) return 开不了;
   const { p, v, org, 待, 已并入 } = await 读当前(projectId);
   if (!p || (await 不该知道(me, 步, p, org))) return 看不到;
   if (已并入) return { ok: false as const, error: 已并入 };
@@ -442,7 +437,6 @@ export async function 被等的人们(projectId: string, 步: "市场复核" | "
  * 销售终验这步被改节点拦下（必填缺、被并……）回 卡住: true（扫描据此只通知负责人一次，不每分钟重试）；别人先判了不算卡住
  */
 export async function 到期落定(projectId: string, 步: "市场复核" | "销售终验" | "总管理终判", 现在: Date = new Date()): Promise<结果 & { 卡住?: boolean }> {
-  if (!有规矩("线索分配")) return 开不了;
   const { p, v, 待, 已并入 } = await 读当前(projectId);
   if (!p) return { ok: false, error: "这个项目已经不在了" };
   if (已并入) return { ok: false, error: 已并入 };
@@ -483,7 +477,6 @@ function 能撤回(me: 谁, v: { pending: string | null; verifiedById: string | 
  * 和别人判同一步前后脚：抢这一步，后到的回「已被别人判过」
  */
 export async function 撤回验证(me: 谁, projectId: string): Promise<结果> {
-  if (!有规矩("线索分配")) return 开不了;
   // 回收站里的项目也能撤（恢复要换负责人、验证中拦着，回收站那头先撤再恢复）
   return 看已删(() => 撤回这条(me, projectId));
 }
@@ -499,7 +492,6 @@ async function 撤回这条(me: 谁, projectId: string): Promise<结果> {
 
 /** 详情页读：验证状态 + 时间线 + 我现在能做哪一步。不是企业版 null */
 export async function 读线索验证(me: 谁, p: 项目基): Promise<线索验证 | null> {
-  if (!有规矩("线索分配")) return null;
   const [v, 痕, org, 客创] = await 看全部(() => Promise.all([
     prisma.entLeadVerify.findUnique({ where: { projectId: p.id } }),
     prisma.entLeadVerifyLog.findMany({ where: { projectId: p.id, step: { not: 市场判定步 } }, orderBy: { at: "asc" } }),
@@ -548,7 +540,6 @@ export const 有等着判的 = async (ids: string[]): Promise<Set<string>> =>
 /** 列表顶上的「待复核的线索」：我能拍板的那几条（市场复核、总管理终判，以及我负责的销售终验、销售认领）。不是企业版空 */
 /** 原名们：项目编号 → 打码前的项目名，只给服务端按名字找线索用，不进返回值 */
 export async function 待我复核的(me: 谁, 原名们?: Map<string, string>): Promise<待复核项[]> {
-  if (!有规矩("线索分配")) return [];
   const 行 = await 看全部(() => prisma.entLeadVerify.findMany({
     where: 在等判的(),
     include: { project: { select: 项目列 } },

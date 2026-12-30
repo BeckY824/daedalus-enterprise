@@ -8,7 +8,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "SALES", title: "" } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -246,7 +245,7 @@ describe("T-0563 审后修复", () => {
     expect(批).not.toContain("已占客户.current.clear");
     const 卡 = readFileSync("src/components/ProposalCard.tsx", "utf8");
     expect(卡).toContain("批?.已占客户?.current.delete(占着.current)");
-    expect(readFileSync("src/lib/enterprise/feishu-card-action.ts", "utf8")).not.toContain('split("；").pop()');
+    expect(readFileSync("src/packs/feishu/lib/feishu-card-action.ts", "utf8")).not.toContain('split("；").pop()');
   });
 });
 

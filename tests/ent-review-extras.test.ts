@@ -7,6 +7,7 @@
  *   - 沟通：沟通条件 / 复盘沟通of 多一个「方式」筛；缺沟通of 同首页「暂未跟进」口径、按负责人圈
  *   - 将回公海of：3 天内要回公海的项目（同首页卡口径）、按负责人圈
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -18,12 +19,12 @@ import { 清首页缓存 } from "@/lib/home-cache";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { 看板的人 } from "@/lib/project/board-member";
-import { 挑看板, 逾天数, 读布局, 复盘地址, 看板列的卡 } from "@/lib/project/board-todos";
-import { 沟通条件, 读沟通方式 } from "@/lib/project/review-tabs";
-import { 复盘沟通of } from "@/lib/project/review-tabs-db";
+import { 挑看板, 逾天数, 读布局, 复盘地址, 看板列的卡 } from "@/packs/board/lib/board-todos";
+import { 沟通条件, 读沟通方式 } from "@/packs/board/lib/review-tabs";
+import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 卡点看板 } from "@/lib/project/blocker";
 import { 负责人条件, 回收条们, 按节点数, 排卡点分布, 算回款 } from "@/lib/project/review-extras";
-import { 将回公海of, 缺沟通of, 卡点分布of, 复盘概况of, 按人异常of, 超时未跟项目of } from "@/lib/project/review-extras-db";
+import { 将回公海of, 缺沟通of, 卡点分布of, 复盘概况of, 按人异常of, 超时未跟项目of } from "@/packs/board/lib/review-extras-db";
 import { 排原因行 } from "@/lib/project/blocker-rules";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 存组织规则 } from "@/lib/project/org-rules-store";
@@ -230,7 +231,7 @@ describe("库里取数和范围", () => {
     expect(全.行.map((x) => x.名).sort()).toEqual(["外人的项目", "小王的项目", "老板的项目"].sort());
   });
 
-  it("卡点分布：和卡点看板同一圈（角色开关），只数未解决的，按主体 / 状态数；不是企业版给空", async () => {
+  it("卡点分布：和卡点看板同一圈（角色开关），只数未解决的，按主体 / 状态数", async () => {
     await 发卡点(小王, "客户");
     await 发卡点(小王, "内部", "处理中");
     await 发卡点(小王, "", "处理中");
@@ -247,8 +248,6 @@ describe("库里取数和范围", () => {
     const 全 = await 卡点分布of({ id: 老板, role: "SALES" });
     expect(全.总数).toBe(5);
     expect(全.按主体.at(-1)).toEqual({ 主体: "未分类（老数据）", 数: 1 });
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    expect(await 卡点分布of({ id: 老板, role: "SALES" })).toEqual({ 总数: 0, 按主体: [], 按状态: [] });
   });
 
   it("T-0081 卡点前三：数据页和卡点页按原因计数一致（同一份数据：多原因各算、未分类放最后、只取未解决）；总数仍是卡点条数；可见范围不变", async () => {

@@ -5,6 +5,7 @@
  *   - 换负责人、标待分配、转让痕、占的那次写上接手人、停超时链：同一个事务；负责人已不是本人（先被转走 / 改派）= 不成
  *   - 客户随线索（同超时转那套判法，只多一条：占位的人没设线，客户也跟着走）；通知能分配的人和豁免的人；不记待补（没有自动分配就没有「下一条先补」）
  */
+import { 名下挂着移交, 客户移交中项目话 } from "./transfer-recheck";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -57,6 +58,7 @@ export async function 豁免退回待分配(
     if (!行 || 行.deletedAt || 行.ownerId !== me.id) return 不在手上了;
     const 验证中 = await 验证中不能改派(tx, p.id);
     if (验证中) return 验证中;
+    if (await 名下挂着移交(tx, [行.customerId], me.id)) return `${客户移交中项目话}（${没扣话}）`;
     const 改 = await tx.project.updateMany({
       where: { id: p.id, ownerId: me.id, phase: "线索", result: null, ...项目不在公海, awaitAssignAt: null },
       data: { ...换负责人(回给), awaitAssignAt: 现在 },

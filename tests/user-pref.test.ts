@@ -79,7 +79,7 @@ describe("键和值", () => {
   it("src 里每个 DataList 的页、每个 useCustomFilters 的页都在白名单（漏登记的页会悄悄只存本机）", () => {
     const 源们 = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "generated" ? [] : 源们(path.join(d, e.name))) : e.name.endsWith(".tsx") ? [path.join(d, e.name)] : []));
     const 列页 = new Set<string>(), 筛页 = new Set<string>();
-    for (const f of 源们("src/app")) {
+    for (const f of [...源们("src/app"), ...源们("src/packs")]) {
       const s = fs.readFileSync(f, "utf8");
       if (/<DataList[\s<]/.test(s)) for (const m of s.matchAll(/\s页=(?:"([^"]+)"|\{([^}]*)\})/g)) for (const k of m[1] ? [m[1]] : [...m[2].matchAll(/"([^"]+)"/g)].map((x) => x[1])) 列页.add(k);
       for (const m of s.matchAll(/useCustomFilters\(\s*([^[]*?)\[/g)) for (const k of m[1].matchAll(/"([^"]+)"/g)) 筛页.add(k[1]);
@@ -90,13 +90,13 @@ describe("键和值", () => {
     expect([...筛页].filter((p) => !账号键of(`list-filters:${p}`))).toEqual([]);
   });
 
-  it("写库只有 user-pref-db.ts 一处（防重复提交的占号行除外），它的写函数只有 pref-actions.ts 调", () => {
+  it("写库只有 user-pref-db.ts 一处（防重复提交的占号行除外），它的写函数只有点名的几处调，存的都是登录的本人", () => {
     const 源们 = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "generated" ? [] : 源们(path.join(d, e.name))) : /\.tsx?$/.test(e.name) ? [path.join(d, e.name)] : []));
     const 含 = (re: RegExp) => 源们("src").filter((f) => re.test(fs.readFileSync(f, "utf8"))).map((f) => path.basename(f)).sort();
     // submit-once.ts：防重复提交的占号行，借这张表存，不是账号偏好
     // ent-keys.ts：外部 AI 工具的个人钥匙（只存指纹），也是借这张表存，不走账号偏好那套键
     expect(含(/userPref\.(create|update|upsert)/)).toEqual(["ent-keys.ts", "submit-once.ts", "user-pref-db.ts"]);
-    expect(含(/(写账号偏好|首次带上)\(/)).toEqual(["pref-actions.ts", "user-pref-db.ts"]);
+    expect(含(/(写账号偏好|首次带上)\(/)).toEqual(["ideas-pref.ts", "playbook-actions.ts", "pref-actions.ts", "reply-actions.ts", "user-pref-db.ts"]);
   });
 });
 

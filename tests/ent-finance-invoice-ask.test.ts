@@ -22,12 +22,12 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
-import { 建发票, 作废发票 } from "@/lib/project/proof-db";
-import { 存开票意向, 提开票申请, 撤回开票申请, 退回开票申请, 读开票卡, 读待开申请们, 已有新申请话, 不要票了话, 只要票话, 已有在途话, 处理过话 } from "@/lib/project/finance-board/invoice-ask-db";
-import { 读财务挂载 } from "@/app/(app)/projects/[id]/finance/load";
+import { 建发票, 作废发票 } from "@/packs/finance/lib/proof-db";
+import { 存开票意向, 提开票申请, 撤回开票申请, 退回开票申请, 读开票卡, 读待开申请们, 已有新申请话, 不要票了话, 只要票话, 已有在途话, 处理过话 } from "@/packs/finance/lib/board/invoice-ask-db";
+import { 读财务挂载 } from "@/packs/finance/ui/projects/id/finance/load";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import InvoiceAskCard from "@/app/(app)/projects/[id]/finance/InvoiceAskCard";
+import InvoiceAskCard from "@/packs/finance/ui/projects/id/finance/InvoiceAskCard";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 财务: 人, 项目id: string, 客户id: string;

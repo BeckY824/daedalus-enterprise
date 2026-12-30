@@ -19,7 +19,8 @@ const 区桩: Plugin = { name: "money-rows", setup(b) {
     ProjectFeeRows: "export const 币种不同提示=()=>null,FeeRows=()=>null;", ProjectContractsCard: "export const 合同格=(字)=>字;", ProjectInvoiceCard: "export const 发票卡落点='';",
     ProjectFillRequired: "export const 定位到模块=()=>{};", OrderFx: "export const 折人民币后缀=()=>null,OrderFxDetail=()=>null;", "money-cell": "export const 钱编辑器=()=>null,钱字=(x)=>x,费编辑器=()=>null;",
   };
-  b.onResolve({ filter: /^\.\// }, (a) => (壳[a.path.slice(2)] ? { path: a.path, namespace: "shell", pluginData: 壳[a.path.slice(2)] } : undefined));
+  const 名 = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+  b.onResolve({ filter: /^(\.|@\/packs\/finance\/ui\/projects\/id|@\/app\/\(app\)\/projects\/\[id\])\// }, (a) => (壳[名(a.path)] ? { path: a.path, namespace: "shell", pluginData: 壳[名(a.path)] } : undefined));
   b.onLoad({ filter: /.*/, namespace: "shell" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 const 详情桩: Plugin = { name: "customer-modules", setup(b) { 时间线动作桩(b);
@@ -63,7 +64,7 @@ beforeAll(async () => {
   `, 详情桩);
   区包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';
-    import {钱组行} from '@/app/(app)/projects/[id]/ProjectAmountCard';
+    import {钱组行} from '@/packs/finance/ui/projects/id/ProjectAmountCard';
     const p={id:'p1',企业版:true,phase:'订单',currency:'CNY',成交钱:{contractAmount:130,contractCurrency:'CNY',depositAmount:null,depositCurrency:null,别币:[{币种:'EUR',数:50}]}};
     const c={p,资料行:()=>({className:'proj-info-row'}),键:{className:'proj-info-k'},字段能改:()=>false,存钱格:()=>{},待填:()=>'—',折钱:false,钱展开:false,set钱展开:()=>{}};
     createRoot(document.getElementById('root')).render(<div className="proj-info" style={{width:300}}>{钱组行(c)}</div>);

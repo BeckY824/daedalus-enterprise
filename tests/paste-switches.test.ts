@@ -12,8 +12,8 @@ import path from "node:path";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
-vi.mock("@/lib/enterprise/feishu-inbox", () => ({ 待确认列表: async () => [], 行拷平: (r: unknown) => r }));
-vi.mock("@/app/(app)/feishu-inbox/FeishuInboxView", () => ({ default: () => null }));
+vi.mock("@/packs/feishu/lib/feishu-inbox", () => ({ 待确认列表: async () => [], 行拷平: (r: unknown) => r }));
+vi.mock("@/packs/feishu/ui/feishu-inbox/FeishuInboxView", () => ({ default: () => null }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";

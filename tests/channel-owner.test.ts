@@ -9,6 +9,7 @@
  * 顺带钉住一个后门：去掉级联之后，saveCustomer 每次保存都重算归属的话，
  * 改一下备注就会从换过人的渠道重新算一遍，学员照样静默换主。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -18,7 +19,7 @@ vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "tester-id", name: "测试员", email: "t", role: "ADMIN", title: "" }),
 }));
 
-import { saveChannel } from "@/app/(app)/channels/actions";
+import { saveChannel } from "@/packs/channels/ui/actions";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 

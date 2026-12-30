@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 /** T-0389 复审后修：重出要点围栏标记 / 「其余」附件固定 / 页面收尾去忙锁。真测试库 + 注入替身，固定时钟。 */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -7,12 +8,12 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 
-import { 处理卡片回调, 已变动话, type 回调依赖 } from "@/lib/enterprise/feishu-card-action";
-import { 存态, 读卡片态, 初始态, 抢忙详, 项们of } from "@/lib/enterprise/feishu-card-flow";
+import { 处理卡片回调, 已变动话, type 回调依赖 } from "@/packs/feishu/lib/feishu-card-action";
+import { 存态, 读卡片态, 初始态, 抢忙详, 项们of } from "@/packs/feishu/lib/feishu-card-flow";
 import type { Proposal } from "@/lib/agent/proposals";
 
 const T0 = 1_800_000_000_000; // 固定时钟
@@ -101,7 +102,7 @@ describe("复审后修", () => {
     await 跑(点(消息号, "update", { 表单 }), 依);  expect(删).toEqual(["a0"]);
   });
   it("页面收尾时读到卡片忙锁：写回后不该还带忙", async () => {
-    const { 行, 消息号 } = await 草稿行("选人", [客户]); const { 页上挑客户写入 } = await import("@/lib/enterprise/feishu-page-flow");
+    const { 行, 消息号 } = await 草稿行("选人", [客户]); const { 页上挑客户写入 } = await import("@/packs/feishu/lib/feishu-page-flow");
     const u = (await prisma.user.findUnique({ where: { id: 我 } }))!;
     await 页上挑客户写入(u as any, 行.id, 客户, { 写卡: async (c: any) => { const r = await 真写(null, c); await 抢忙详(行.id, T0, "evX"); return r; }, 卡: { 更新卡: 依赖().更新卡 } as any });
     const t = await 态of(行.id); expect(t.忙).toBeUndefined();

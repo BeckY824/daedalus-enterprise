@@ -8,7 +8,7 @@
  *
  * 留上一版的前提：
  *   1. 两版都有部署号（next.config.ts 的 部署号），而且不一样
- *   2. 这次新加 / 改过的迁移（migrations/、control-migrations/ 里按文件名和内容比）只「加」：
+ *   2. 这次新加 / 改过的迁移（migrations/ 里按文件名和内容比）只「加」：
  *      建表 / 建虚表 / 建普通索引（都带 IF NOT EXISTS）、加列（不许 NOT NULL 不带 DEFAULT）、
  *      不带 RAISE 的触发器、INSERT、PRAGMA、BEGIN / COMMIT。
  *      其余一律当「会让上一版出错」：DROP、RENAME、UPDATE、DELETE、改表重建（CREATE TABLE 不带 IF NOT EXISTS）、
@@ -21,7 +21,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 
-const 迁移目录 = ["migrations", "control-migrations"];
+const 迁移目录 = ["migrations"];
 
 /** 程序目录里构建时记下的部署号；没有回 "" */
 export function 读部署号(appDir) {

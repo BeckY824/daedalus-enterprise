@@ -1,6 +1,5 @@
 /**
- * 包和表的界线（解耦，T-1704 丁）：四个包只能经 lib/pack-db 拿库，能碰哪些表写在 lib/pack-tables.ts。
- * 财务还没收进来：直接引 lib/prisma 的文件数只许减不许增。
+ * 包和表的界线（解耦，T-1704 丁）：五个包只能经 lib/pack-db 拿库，能碰哪些表写在 lib/pack-tables.ts。
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -10,9 +9,6 @@ import { 包表 } from "@/lib/pack-tables";
 import 归属表 from "./pack-map.json";
 
 const 引库 = /(?:\bfrom|\bimport\s*\(?|\brequire\s*\()\s*["'`](?:@\/lib\/prisma|(?:\.\.?\/)+(?:lib\/)?prisma)["'`]/;
-/** 财务的基线：改少了就把数调小 */
-const 基线 = { 财务: 116 };
-
 /** 包的文件里不点名、由传进去的底座函数读的表 */
 const 经底座读: Record<string, readonly string[]> = {
   渠道: ["entReasonClass"], // 有效类别们
@@ -35,10 +31,6 @@ describe("包和表的界线", () => {
   it.each(包们)("%s 包不直接引 lib/prisma", (名) => {
     expect(包的文件(名).length).toBeGreaterThan(0);
     expect(包的文件(名).filter((f) => 引库.test(f.正文)).map((f) => f.路径)).toEqual([]);
-  });
-
-  it.each(Object.keys(基线) as (keyof typeof 基线)[])("%s 包直接引 lib/prisma 的文件只减不增", (名) => {
-    expect(包的文件(名).filter((f) => 引库.test(f.正文)).length).toBeLessThanOrEqual(基线[名]);
   });
 
   it.each(包们)("%s 包声明了的表都用到了", (名) => {
@@ -64,5 +56,18 @@ describe("包和表的界线", () => {
   it("一张表只归一个包", () => {
     const 全 = 包们.flatMap((名): readonly string[] => 包表[名].自己的);
     expect(全.filter((表, i) => 全.indexOf(表) !== i)).toEqual([]);
+  });
+});
+
+/** 整个客户端和强转只降不升（T-1704 辛三）：降了把数改小；剩下的是按可见范围认人的底座函数、飞书写别家表那两处 */
+describe("包里绕过表声明的口子", () => {
+  const 次数 = (式: RegExp) => 源.filter((f) => f.路径.startsWith("packs/")).reduce((n, f) => n + (f.正文.match(式)?.length ?? 0), 0);
+
+  it("整库 / 整库不限范围 的调用不再增加", () => {
+    expect(次数(/整库(?:不限范围)?\s*\(/g)).toBeLessThanOrEqual(6);
+  });
+
+  it("强转成事务客户端不再增加", () => {
+    expect(次数(/\bas\s+Prisma\s*\.\s*TransactionClient\b/g)).toBeLessThanOrEqual(1);
   });
 });

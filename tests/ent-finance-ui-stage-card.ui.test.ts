@@ -21,7 +21,7 @@ const 假件: Plugin = { name: "stub", setup(b) {
 } };
 
 beforeAll(async () => {
-  const 入口 = `import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';import C from '@/app/(app)/projects/[id]/finance/StageCard';import R from '@/app/(app)/projects/[id]/finance/RefundCard';import {我Provider} from '@/lib/me-client';
+  const 入口 = `import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';import C from '@/packs/finance/ui/projects/id/finance/StageCard';import R from '@/packs/finance/ui/projects/id/finance/RefundCard';import {我Provider} from '@/lib/me-client';
   const 根=createRoot(document.getElementById('root'));const 画=()=>根.render(<App><我Provider value={{id:'u1',name:'甲'}}><C projectId="p1" 数据={window.__数}/>{window.__退 && <R projectId="p1" 数据={window.__退}/>}</我Provider></App>);window.__画=画;画();`;
   bundle = (await build({ stdin: { contents: 入口, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [假件], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -40,7 +40,7 @@ const 页 = async (x: object = 数, 退: object | null = null): Promise<Page> =>
   p.setDefaultTimeout(5000);
   await p.route("http://t.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width'><div id='root'></div>" }));
   await p.goto("http://t.test/x");
-  await p.addStyleTag({ content: 读全局样式() + ["StageCard", "RefundCard", "finance"].map((n) => readFileSync(`src/app/(app)/projects/[id]/finance/${n}.css`, "utf8")).join("") });
+  await p.addStyleTag({ content: 读全局样式() + ["StageCard", "RefundCard", "finance"].map((n) => readFileSync(`src/packs/finance/ui/projects/id/finance/${n}.css`, "utf8")).join("") });
   await p.evaluate(([v, r]) => { Object.assign(window, { __数: v, __退: r }); }, [x, 退] as const);
   await p.addScriptTag({ content: bundle });
   await p.getByTestId("stage-card").waitFor();

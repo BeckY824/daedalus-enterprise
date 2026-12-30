@@ -24,7 +24,6 @@ vi.mock("@/generated/prisma", async (原) => {
 });
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -33,10 +32,10 @@ import { 都等齐 } from "./query-log";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { runQuery, type 签约组成 } from "@/lib/report-run";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 读看板底数 } from "@/lib/enterprise/channel-dash-db";
-import { 项目一段 } from "@/app/(app)/overview/project-stats";
+import { 读看板底数 } from "@/packs/channels/lib/channel-dash-db";
+import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 本位币份 } from "@/lib/project/order-amount";
-import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
+import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 订单金额合计 } from "@/lib/agent/records-reply";
 import { 签约组成回答 } from "@/lib/agent/metric-parts";
 import { 签约口径说明 } from "@/lib/report-query";

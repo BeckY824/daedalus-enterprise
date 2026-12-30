@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "SALES", title: "" }, 炸: "" }));
 // 写库之前抛一次：模拟服务端出错、什么都没写成
-vi.mock("@/lib/enterprise/feishu-card-key", async (原) => { const m = await 原<typeof import("@/lib/enterprise/feishu-card-key")>(); return { ...m, 卡键of: (...a: Parameters<typeof m.卡键of>) => { const 话 = mocks.炸; mocks.炸 = ""; if (话) throw new Error(话); return m.卡键of(...a); } }; });
+vi.mock("@/packs/feishu/lib/feishu-card-key", async (原) => { const m = await 原<typeof import("@/packs/feishu/lib/feishu-card-key")>(); return { ...m, 卡键of: (...a: Parameters<typeof m.卡键of>) => { const 话 = mocks.炸; mocks.炸 = ""; if (话) throw new Error(话); return m.卡键of(...a); } }; });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => false }));

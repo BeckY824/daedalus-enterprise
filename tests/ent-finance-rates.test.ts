@@ -10,7 +10,6 @@ import { readFile } from "node:fs/promises";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
@@ -26,8 +25,8 @@ import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 比例写 } from "@/lib/team-scope";
-import { 改按人提成比例, 改提成比例, 存提成分配, 更正实际提成 as 更正动作 } from "@/app/(app)/projects/commission-actions";
-import { 能配每人提成比例, 能改提成比例, 能改提成, 能更正提成, 能看提成, 读项目提成 } from "@/lib/project/commission-db";
+import { 改按人提成比例, 改提成比例, 存提成分配, 更正实际提成 as 更正动作 } from "@/packs/finance/ui/projects/commission-actions";
+import { 能配每人提成比例, 能改提成比例, 能改提成, 能更正提成, 能看提成, 读项目提成 } from "@/packs/finance/lib/commission-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 财务: 人, 线财务: 人, 销售: 人, 销管: 人, 条线: 人, 只读: 人, 教练: 人, 乙: 人, 丙: 人, 他客户: string;

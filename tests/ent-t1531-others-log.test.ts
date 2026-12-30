@@ -5,7 +5,6 @@ import type { ReactElement } from "react";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -18,13 +17,13 @@ import { 回收站副手键 } from "@/lib/enterprise/org";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 超上限标记 } from "@/lib/enterprise/market-transfer";
 import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 读发货进度 } from "@/lib/project/finance-board/ship-steps";
+import { 读发货进度 } from "@/packs/finance/lib/board/ship-steps";
 import { 公海页主体 } from "@/app/(app)/pool/pool-body";
 import { 恢复有效客户, 标无效客户 } from "@/app/(app)/pool/actions";
 import { 读公司自定日, 存公司自定日 } from "@/app/(app)/settings/holiday-actions";
 import { 恢复过要计数 } from "@/lib/enterprise/restore-count";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
-import { 两道拦老单 } from "@/lib/project/finance-board/order-age-db";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
+import { 两道拦老单 } from "@/packs/finance/lib/board/order-age-db";
 import { 北京日, 北京时刻 } from "./helpers/beijing-date";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

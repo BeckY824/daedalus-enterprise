@@ -21,7 +21,6 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => mocks.视图中 }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
@@ -167,7 +166,7 @@ describe("星标的客户：打开列表就看得到，停在哪个范围、在�
       expect(p.total).toBe(3);
     }
     const 全 = await 当(总管, () => 取全部客户ids({ star: "1", scope: "mine" }));
-    // 这里的 总管 是 bizRole=admin（管理员，只读，lib/sync/dept-policy.ts 是只读角色们）：全选是给批量操作挑人的，无权转让的照旧全剔
+    // 这里的 总管 是 bizRole=admin（管理员，只读，lib/role-policy.ts 是只读角色们）：全选是给批量操作挑人的，无权转让的照旧全剔
     expect(全.ok && [全.ids, 全.只读 + 全.无权]).toEqual([[], 3]);
     // 系统管理员（director、不设线）能转：三位都全选得到，不受「我负责的」限
     const 系 = await 造人("xi", "director");

@@ -39,6 +39,7 @@ import { 方向限制, type 标签分布 } from "@/lib/enterprise/direction-labe
 import { 真回车 } from "@/lib/enter-key";
 import { useCrossLine, type 跨线预看函数 } from "@/components/useCrossLine";
 import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import { 归拢 } from "./transfer-group";
 
 export type 人 = { value: string; label: string };
 /** 批量自动分配预看：勾的里能自动分的有几位、不能的是谁为什么 */
@@ -51,12 +52,6 @@ export type 自动预看 = { 可: number; 不可: { name: string; error: string 
 /** 批量自动分配的结果：分给了谁、哪几位没分成为什么 */
 export type 自动结果 = { ok: false; error: string } | { ok: true; 分成: { name: string; 接手人: string }[]; 没成: { name: string; error: string }[] };
 type 方式 = "指定" | "自动";
-/** 按某一格归拢成行：「接手人：客户A、客户B」「客户A、客户B：原因」，同一句不重复刷屏 */
-function 归拢<T>(们: readonly T[], 键: (x: T) => string, 名: (x: T) => string, 拼: (键: string, 名们: string) => string): string[] {
-  const m = new Map<string, string[]>();
-  for (const x of 们) m.set(键(x), [...(m.get(键(x)) ?? []), 名(x)]);
-  return [...m].map(([k, ns]) => 拼(k, ns.join("、")));
-}
 export default function TransferDialog({
   open,
   onClose,
@@ -105,7 +100,7 @@ export default function TransferDialog({
   自己?: string;
   /** 确认键的字；不给 = 「转给 X」 */
   是字?: string;
-  做: (人id: string, 原因: string | null, 方向?: 线, 逐项?: { 说明?: string; 随转?: string[]; 确认?: 线确认[] }, 去掉?: string[]) => 做的结果 | Promise<做的结果>;
+  做: (人id: string, 原因: string | null, 方向?: 线, 逐项?: { 说明?: string; 随转?: string[]; 确认?: 线确认[]; 留组?: boolean }, 去掉?: string[]) => 做的结果 | Promise<做的结果>;
   /** 这次一起转几位。给了、且 做 回 挡住（被公海转回冷却整批拦下的那几位）= 框里给「去掉这 N 位，转其余 M 位」（T-1217） */
   位数?: number;
   /**
@@ -136,6 +131,8 @@ export default function TransferDialog({
   const [转走, set转走] = useState<{ 谁: string; 说法: ReturnType<typeof 转走项目说法>; 要确认?: boolean; 原?: 转走项目预览 | null; 没取到?: boolean } | null>(null);
   /** 12-22 逐项选（只选了一位客户时服务端才列同事项目）+ 上级直接转必填的原因和选人前那格是同一个 写（T-1102：换框字不丢） */
   const [逐项, set逐项] = useState<逐项选择>({});
+  /** 原负责人留在项目组（T-1752）：默认不勾 */
+  const [留, set留] = useState(false);
   const [法, set法] = useState<方式>("指定");
   /** 指定分配的方向（P-转-26）：人改了才有；没改 = 预看给的默认线 */
   const [向, set向] = useState<线 | null>(null);
@@ -148,7 +145,6 @@ export default function TransferDialog({
   const 写框 = useRef<HTMLInputElement>(null);
   /** 同线可选：undefined = 还没回；null = 不筛 / 取不到（不拦，服务端转时照样拒跨线） */
   const [同线, set同线] = useState<{ 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> } | null | undefined>(undefined);
-
   const [离职数, set离职数] = useState(0);
   const [报了, set报了] = useState<string | null>(null);
 
@@ -165,6 +161,7 @@ export default function TransferDialog({
       set忙(false);
       set转走(null);
       set逐项({});
+      set留(false);
       set法("指定");
       set向(null);
       set预看(null);
@@ -276,6 +273,7 @@ export default function TransferDialog({
   const 灰因 = 忙 || 能转 ? null : 转让缺话({ 要选人: !自动中 && !谁, 混线话: 定向 && 限.混话, 等预览, 原因缺: 原因齐 ? null : 手填缺 ?? 原因缺话({ 选项: 原因选项, 叫: "转让原因" }, 选, 写), 要说明, 说明: 写 }) ?? 跨.缺话;
   /** true 要确认 / false 直接生效 / undefined 说不清（还在取、取不到） */
   const 是申请: boolean | undefined = !谁 ? undefined : 申请 ?? (转走好了 ? 转走?.要确认 : undefined);
+  const 可留 = !固定人 && !自动中 && !!转走好了 && !!(跨.显原 ?? 转走?.原)?.可留组; // 原负责人自己有项目跟着走才给勾（T-1752）
 
   async function 自动分() {
     if (!能转 || !自动) return;
@@ -302,8 +300,9 @@ export default function TransferDialog({
     set错("");
     let 拦下: string[] = [];
     const { 去掉, 确认 } = 跨.交(本次);
+    const 基 = 要说明 || 确认.length ? { ...(要说明 ? { 说明: 写.trim(), 随转: 随转的(逐项) } : {}), ...(确认.length ? { 确认 } : {}) } : undefined;
     const 因 = await 跑出原因(async () => {
-      const r = await 做(谁, 要原因 && !要说明 ? 交的原因() : null, 定向 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 || 确认.length ? { ...(要说明 ? { 说明: 写.trim(), 随转: 随转的(逐项) } : {}), ...(确认.length ? { 确认 } : {}) } : undefined, 去掉);
+      const r = await 做(谁, 要原因 && !要说明 ? 交的原因() : null, 定向 ? 向 ?? 限.唯一线 ?? undefined : undefined, 可留 && 留 ? { ...基, 留组: true } : 基, 去掉);
       拦下 = (r && "挡住" in r && r.挡住) || [];
       return r;
     });
@@ -500,6 +499,7 @@ export default function TransferDialog({
                     <转走项目列表 说法={转走说法} />
                     {转走说法.同事 && <div className="cu-carry-more">{转走说法.同事}</div>}
                     <同事项目列表 说法={转走说法} />
+                    {可留 && <div><button type="button" role="checkbox" aria-checked={留} className="csq-chip" disabled={忙} onClick={() => set留(!留)}>{是申请 === true ? "我留在项目组" : "原负责人留在项目组"}</button></div>}
                   </span>
                 </li>
               )}
@@ -509,7 +509,7 @@ export default function TransferDialog({
                 </span>
                 <span className="csq-t">
                   {是申请 === true
-                    ? `要「${名}」点接受：接手人确认后生效，确认前仍在你名下；${移交作废天数} 天内不确认自动作废，归属不变`
+                    ? `要「${名}」点接受：${转走?.原?.要审核 ? "先审核，再由" : ""}接手人确认后生效，确认前仍在你名下；${移交作废天数} 天内不确认自动作废，归属不变`
                     : 是申请 === false
                       ? `马上转到「${名}」名下，名下联系人、项目一起转过去`
                       // 判定没取到：不猜，两种都说

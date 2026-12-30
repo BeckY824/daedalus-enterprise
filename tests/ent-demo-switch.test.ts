@@ -16,25 +16,19 @@ import { 演示切换, 分组演示名单, 读演示名单 } from "@/lib/enterpr
 import { 演示登录 } from "@/app/login/demo-actions";
 
 const 环境 = { ...process.env };
-const 开 = () => Object.assign(process.env, { CRM_DEMO_SWITCH: "1", CRM_ENTERPRISE: "1", MULTI_TENANT: "", DESKTOP_LOCAL: "" });
+const 开 = () => Object.assign(process.env, { CRM_DEMO_SWITCH: "1", CRM_ENTERPRISE: "1" });
 afterEach(() => {
   process.env = { ...环境 };
 });
 
 describe("开关", () => {
-  it("三个条件都满足才开", () => {
+  it("两个条件都满足才开", () => {
     开();
     expect(演示切换()).toBe(true);
     process.env.CRM_DEMO_SWITCH = "";
     expect(演示切换()).toBe(false);
     开();
     process.env.CRM_ENTERPRISE = "";
-    expect(演示切换()).toBe(false);
-    开();
-    process.env.MULTI_TENANT = "1";
-    expect(演示切换()).toBe(false);
-    开();
-    process.env.DESKTOP_LOCAL = "1";
     expect(演示切换()).toBe(false);
   });
 });

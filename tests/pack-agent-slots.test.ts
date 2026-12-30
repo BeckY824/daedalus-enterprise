@@ -12,26 +12,28 @@ import { resetDb } from "./reset";
 
 // 包里的函数换成记次数的空壳，看没装时是不是一个都没调
 const 包里 = vi.hoisted(() => ({ 渠道签约: vi.fn(), 刷新: vi.fn(), 开票字: vi.fn(), 单账: vi.fn(), 红冲: vi.fn(), 回款: vi.fn(), 圈: vi.fn(), 没算: vi.fn(), 本人: vi.fn(), 零底价: vi.fn(), 币种: vi.fn(), 号: vi.fn(async () => ["p1"]) }));
-vi.mock("@/lib/agent/commission-unfixed", async (原) => ({ ...(await 原<object>()), 钱表收到项目: 包里.圈, 没算出来的提成: 包里.没算, 旧零底价当没填: 包里.零底价 }));
-vi.mock("@/lib/agent/commission-own-fixed", async (原) => ({ ...(await 原<object>()), 打不开的本人提成: 包里.本人, 配提成币种: 包里.币种 }));
+vi.mock("@/packs/finance/lib/agent/commission-unfixed", async (原) => ({ ...(await 原<object>()), 钱表收到项目: 包里.圈, 没算出来的提成: 包里.没算, 旧零底价当没填: 包里.零底价 }));
+vi.mock("@/packs/finance/lib/agent/commission-own-fixed", async (原) => ({ ...(await 原<object>()), 打不开的本人提成: 包里.本人, 配提成币种: 包里.币种 }));
 vi.mock("@/lib/agent/records-reply", async (原) => ({ ...(await 原<object>()), 看得到的项目号: 包里.号 }));
-vi.mock("@/lib/agent/payment-totals", async (原) => ({ ...(await 原<object>()), 回款合计: 包里.回款 }));
-vi.mock("@/lib/agent/channel-signed", async (原) => ({ ...(await 原<object>()), 项目渠道签约表: 包里.渠道签约 }));
-vi.mock("@/lib/project/fee-algo", async (原) => ({ ...(await 原<object>()), 刷新其他费用迁出镜像: 包里.刷新 }));
-vi.mock("@/lib/project/finance-board/platform-show", async (原) => ({ ...(await 原<object>()), 换开票字: 包里.开票字, 平台单账: 包里.单账 }));
-vi.mock("@/lib/project/red-zero", async (原) => ({ ...(await 原<object>()), 红冲清零号们: 包里.红冲 }));
+vi.mock("@/packs/finance/lib/agent/payment-totals", async (原) => ({ ...(await 原<object>()), 回款合计: 包里.回款 }));
+vi.mock("@/packs/channels/lib/agent/channel-signed", async (原) => ({ ...(await 原<object>()), 项目渠道签约表: 包里.渠道签约 }));
+vi.mock("@/packs/finance/lib/fee-algo", async (原) => ({ ...(await 原<object>()), 刷新其他费用迁出镜像: 包里.刷新 }));
+vi.mock("@/packs/finance/lib/board/platform-show", async (原) => ({ ...(await 原<object>()), 换开票字: 包里.开票字, 平台单账: 包里.单账 }));
+vi.mock("@/packs/finance/lib/red-zero", async (原) => ({ ...(await 原<object>()), 红冲清零号们: 包里.红冲 }));
 
 const 端 = vi.hoisted(() => ({ 记回款: vi.fn(), 删回款: vi.fn(), 直答: vi.fn(), 飞书: vi.fn(() => true) }));
-vi.mock("@/app/(app)/projects/payment-actions", async (原) => ({ ...(await 原<object>()), 记回款: 端.记回款, 删回款: 端.删回款 }));
-vi.mock("@/lib/agent/payment-direct", async (原) => ({ ...(await 原<object>()), 回款直答: 端.直答 }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: 端.飞书 }));
+vi.mock("@/packs/finance/ui/projects/payment-actions", async (原) => ({ ...(await 原<object>()), 记回款: 端.记回款, 删回款: 端.删回款 }));
+vi.mock("@/packs/finance/lib/agent/payment-direct", async (原) => ({ ...(await 原<object>()), 回款直答: 端.直答 }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: 端.飞书 }));
 vi.mock("@/lib/enterprise/project-only", async (原) => ({ ...(await 原<object>()), 企业版只用项目: async () => true }));
 
 const 指纹 = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).digest("hex");
 
 describe("工具名单和改前一样", () => {
-  it("名字、次序、说明、参数逐字不变", () => {
+  it("名字、次序、说明、参数逐字不变（指纹按开关关着时取的）", () => {
+    vi.stubEnv("CRM_ENTERPRISE", "");
     expect(指纹(TOOLS.map((t) => [t.name, t.description, t.args]))).toBe("0f299aeed9142967055eb0c00942424cc995a9450e7157c3f1932f388c096123");
+    vi.unstubAllEnvs();
   });
 });
 

@@ -6,6 +6,7 @@
  *   - 客户名下、和客户同一个负责人的项目跟着客户走：负责人同样不换；本来就归别人的项目照旧换
  * 人名、客户名都是编造的。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

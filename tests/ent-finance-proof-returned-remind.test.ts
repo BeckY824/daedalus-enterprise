@@ -5,7 +5,6 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -15,8 +14,8 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 财务提醒扫一遍 } from "@/lib/project/finance-board/due-remind";
-import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { 财务提醒扫一遍 } from "@/packs/finance/lib/board/due-remind";
+import { 记启用时间 } from "@/packs/finance/lib/board/settings";
 
 const T0 = 1_900_000_000_000, 时 = 3_600_000, 天 = 24 * 时;
 /** T0 + n 天的北京 10:46（T0 本身是周一凌晨） */

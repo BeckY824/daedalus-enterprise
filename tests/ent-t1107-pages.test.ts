@@ -5,18 +5,18 @@ import { beforeEach, expect, it, vi } from "vitest";
 const 态 = vi.hoisted(() => ({ 开: false, 数据: null as unknown }));
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: () => 态.开 }));
 vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 读组织: async () => ({}) }));
-vi.mock("@/lib/enterprise/script-roles", async (原) => ({ ...(await 原<object>()), 能进话术库: async () => false }));
-vi.mock("@/lib/enterprise/recording-star", async (原) => ({ ...(await 原<object>()), 能进待确认: async () => false }));
+vi.mock("@/packs/coach/lib/script-roles", async (原) => ({ ...(await 原<object>()), 能进话术库: async () => false }));
+vi.mock("@/packs/coach/lib/recording-star", async (原) => ({ ...(await 原<object>()), 能进待确认: async () => false }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); } }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "u1", role: "SALES" }) }));
-vi.mock("@/lib/enterprise/coach-desk-config", () => ({ 教练台开着: async () => 态.开 }));
-vi.mock("@/lib/enterprise/coach-desk-db", () => ({ 读教练台: async () => (态.开 ? 态.数据 : null) }));
-vi.mock("@/app/(app)/coach-desk/CoachDeskView", () => ({ default: () => null }));
+vi.mock("@/packs/coach/lib/coach-desk-config", () => ({ 教练台开着: async () => 态.开 }));
+vi.mock("@/packs/coach/lib/coach-desk-db", () => ({ 读教练台: async () => (态.开 ? 态.数据 : null) }));
+vi.mock("@/packs/coach/ui/coach-desk/CoachDeskView", () => ({ default: () => null }));
 
 import Page from "@/app/(app)/coach-desk/page";
 import NoAccessPage from "@/components/NoAccessPage";
 import ScriptPage from "@/app/(app)/script-library/page";
-import NoScriptAccess from "@/app/(app)/script-library/NoScriptAccess";
+import NoScriptAccess from "@/packs/coach/ui/script-library/NoScriptAccess";
 
 beforeEach(() => { 态.开 = false; 态.数据 = null; });
 const 出 = async () => { const el = (await Page()) as { type: unknown; props: { 类型?: string; 数据?: unknown } }; return el; };
@@ -47,7 +47,7 @@ it("话术库开着但不在名单 → 照旧的没权限说明", async () => {
   expect((await 话术页()).type).toBe(NoScriptAccess);
 });
 it("给人看的字里没有「主管工作台」（注释和搜索别名除外）", () => {
-  const 文件 = ["app/(app)/settings/CoachDeskCard.tsx", "app/(app)/coach-desk/CoachDeskView.tsx", "app/(app)/coach-desk/coach-desk-actions.ts", "lib/enterprise/nav.ts", "lib/enterprise/coach-preview.ts", "lib/enterprise/settings-registry.ts", "lib/enterprise/coach-desk-config.ts"];
+  const 文件 = ["packs/coach/ui/settings/CoachDeskCard.tsx", "packs/coach/ui/coach-desk/CoachDeskView.tsx", "packs/coach/ui/coach-desk/coach-desk-actions.ts", "lib/enterprise/nav.ts", "packs/coach/lib/coach-preview.ts", "lib/enterprise/settings-registry.ts", "packs/coach/lib/coach-desk-config.ts"];
   for (const f of 文件) {
     const 文 = readFileSync(`src/${f}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/"别名":\[[^\]]*\]/g, "").replace(/能力表\.主管工作台/g, ""); // 能力表的键是代码里的键，不改名
     expect(文, f).not.toContain("主管工作台");

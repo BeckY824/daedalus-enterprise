@@ -234,7 +234,7 @@ async function 并进选择结果(org: 组织, 现在: Date, 间隔: number, 取
     let d: { 三选一?: string; 负责人?: string; 线?: string | null; 客户名?: string; 客户id?: string; 客户主?: string | null } = {};
     try { d = JSON.parse(r.detail ?? "{}"); } catch { continue; }
     if (!d.三选一 || !d.负责人 || !r.entityId) continue;
-    const k = `${d.客户名 ?? ""}\n${d.负责人}\n${d.三选一}`;
+    const k = `${d.客户id ?? ""}\n${d.客户名 ?? ""}\n${d.负责人}\n${d.三选一}`; // 带客户编号：同名的两家不并成一行
     const 项 = { id: r.entityId, 线: d.线 ?? org.成员.get(d.负责人)?.line ?? null };
     const 有 = 合.get(k);
     if (有) { 有.项.push(项); continue; }

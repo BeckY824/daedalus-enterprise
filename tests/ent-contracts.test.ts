@@ -15,7 +15,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
@@ -199,7 +198,7 @@ describe("四、对拍：关着一分不差；开着有行取合计、没行取�
     expect(m.分币种).toEqual([{ 币种: "CNY", 数: 900 }, { 币种: "USD", 数: 9 }]);
   });
   it("读合同金额清单里已接的三处文件都经 改写合同列（开着才查、关着原样）", () => {
-    for (const f of ["src/app/(app)/projects/[id]/load.ts", "src/lib/project/invoice-list.ts", "src/lib/project/review-extras-db.ts"]) {
+    for (const f of ["src/app/(app)/projects/[id]/load.ts", "src/packs/finance/lib/invoice-list.ts", "src/packs/board/lib/review-extras-db.ts"]) {
       expect(fs.readFileSync(path.join(ROOT, f), "utf8"), f).toMatch(/改写合同列|换合同合计/);
     }
   });

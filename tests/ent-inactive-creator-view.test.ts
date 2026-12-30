@@ -27,7 +27,6 @@ vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
   const { 加上限定 } = await import("@/lib/team-scope");
@@ -63,7 +62,7 @@ import { 离职交接不放行条件 } from "@/lib/enterprise/offboard-hidden";
 import { 分片 } from "@/lib/sql-chunk";
 import { DEFAULT_BUSINESS } from "@/lib/business";
 import { 字典of } from "@/lib/project/stage-dict";
-import { 读项目费用, 存项目费用值, 只能看话 } from "@/lib/project/fee-values";
+import { 读项目费用, 存项目费用值, 只能看话 } from "@/packs/finance/lib/fee-values";
 
 const 市管 = "t565_sg";
 const 别组市管 = "t565_sg2";

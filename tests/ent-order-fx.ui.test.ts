@@ -8,13 +8,13 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "order-fx-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
-  stub(/^\.\.\/payment-actions$/, "export const 录赢单日汇率=async(...a)=>{(window.__录||=[]).push(a);return window.__录回??{ok:true}},重取赢单日汇率=async()=>{window.__重取数=(window.__重取数||0)+1;return window.__重取回??{ok:true,取到:true}};");
+  stub(/^\.\.\/payment-actions$|^@\/packs\/finance\/ui\/projects\/payment-actions$/, "export const 录赢单日汇率=async(...a)=>{(window.__录||=[]).push(a);return window.__录回??{ok:true}},重取赢单日汇率=async()=>{window.__重取数=(window.__重取数||0)+1;return window.__重取回??{ok:true,取到:true}};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import {OrderFxDetail} from '@/app/(app)/projects/[id]/OrderFx';
+    import {OrderFxDetail} from '@/packs/finance/ui/projects/id/OrderFx';
     const 行=(c,rate)=>({currency:c,rate,day:'2000-01-05',rateDay:rate?'2000-01-05':null,source:'auto',确认人:null,确认于:null});
     window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><OrderFxDetail projectId='p1' 汇率={{行:window.__行??[行('USD',7.1),行('JPY',null)],能录:true}}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;

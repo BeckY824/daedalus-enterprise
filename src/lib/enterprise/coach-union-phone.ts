@@ -11,7 +11,7 @@
  */
 import { 分片 } from "@/lib/sql-chunk";
 import { prisma } from "@/lib/prisma";
-import { 是兼教练们 } from "@/lib/sync/dept-policy";
+import { 是兼教练们 } from "@/lib/role-policy";
 import { 管理员类别们of, type 组织 } from "./org-core";
 import { 市场部门key, 市场成员key, 市场相关客户 } from "./market";
 

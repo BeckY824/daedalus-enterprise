@@ -25,6 +25,7 @@ import { deactivateUser } from "@/app/(app)/settings/actions";
 import { reactivateUser, 停用清点 } from "@/app/(app)/settings/member-status-actions";
 import { assignSalesOwner, patchCustomer, saveCustomer, deleteCustomers } from "@/app/(app)/customers/actions";
 import { 待确认的交接, 确认交接, 撤回交接, 拒收交接 } from "@/app/(app)/customers/handover-actions";
+import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 了结, 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 可选项 } from "@/lib/enterprise/dict";
@@ -47,6 +48,12 @@ const 客户 = (salesOwnerId: string, followStatus = "待跟进") =>
 const 归谁 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).salesOwnerId;
 const 接手看得到 = () => 以谁的身份(接手.id, () => prisma.customer.findMany({ select: { id: true } }));
 const 一笔 = () => prisma.entHandover.findFirstOrThrow();
+/** 负责人本人发起的先待审核（T-1752）：销售的直属上级走真的审核通过，之后当前身份是组长 */
+async function 过审() {
+  const h = await prisma.entHandover.findFirstOrThrow({ where: { fromUserId: 销售.id, byUserId: 销售.id, status: "待审核" } });
+  当(组长);
+  expect(await 审核通过交接(h.id, h.toUserId)).toMatchObject({ ok: true });
+}
 /** 升级前（11-03 C4-4 之前）发起、还没了结的离职交接：人已停用，名下留着，记一行待确认 */
 async function 老离职交接(way = "转交") {
   await prisma.user.update({ where: { id: 销售.id }, data: { active: false } });
@@ -177,6 +184,8 @@ describe("转让交接中", () => {
     expect(await prisma.entHandover.count()).toBe(1);
 
     expect((await 待确认的交接()).我发起的).toHaveLength(1);
+    await 过审();
+    expect(await 接手看得到()).toEqual([]);
     // 交接期间 b 被直接改给了组长（自己转给自己，不走交接）
     当(组长);
     await prisma.customer.update({ where: { id: b.id }, data: { salesOwnerId: 组长.id } });
@@ -198,6 +207,7 @@ describe("转让交接中", () => {
     expect(await prisma.entHandover.count()).toBe(0);
     expect(await assignSalesOwner([a.id], 接手.id, 原因, null, { 说明: "测试原因" })).toMatchObject({ ok: true, 交接中: 1 });
     expect((await 一笔()).reason).toBe(原因);
+    await 过审();
     当(接手);
     expect((await 待确认的交接()).等我确认[0]).toMatchObject({ reason: 原因 });
     expect(await prisma.auditLog.count({ where: { summary: { contains: `（${原因}）` } } })).toBeGreaterThan(0);
@@ -248,6 +258,9 @@ describe("转让交接中放公海（11-03 完成度 C3-2）", () => {
     当(销售);
     expect(await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, 交接中: 1 });
 
+    expect(await 放进公海([a.id])).toMatchObject({ ok: false, error: expect.stringContaining("交接") });
+    await 过审();
+    当(销售);
     expect(await 放进公海([a.id])).toMatchObject({ ok: false, error: expect.stringContaining("交接") });
     expect(await 放回公海(销售, p)).toMatchObject({ ok: false, error: expect.stringContaining("交接") });
     expect(await prisma.customerPool.count()).toBe(0);
@@ -344,8 +357,11 @@ describe("单条换负责人（P-转-16，客户 11-09 回执 X4 / 11-10 答复�
     expect(await 备注(c.id)).toBe("改个备注");
     expect(await 编辑(c.id, { salesOwnerId: 接手.id })).toMatchObject({ ok: true, 交接中: 1, 申请移交: true });
     expect(await 归谁(c.id)).toBe(销售.id);
-    expect(await 一笔()).toMatchObject({ kind: "转让", fromUserId: 销售.id, toUserId: 接手.id, byUserId: 销售.id, status: "待确认" });
+    expect(await 一笔()).toMatchObject({ kind: "转让", fromUserId: 销售.id, toUserId: 接手.id, byUserId: 销售.id, status: "待审核" });
 
+    await 过审();
+    expect(await 一笔()).toMatchObject({ status: "待确认" });
+    expect(await 归谁(c.id)).toBe(销售.id);
     当(接手);
     const 列 = await 待确认的交接();
     expect(await 确认交接(列.等我确认[0].id)).toMatchObject({ ok: true, 客户: 1 });
@@ -435,30 +451,17 @@ describe("单条换负责人（P-转-16，客户 11-09 回执 X4 / 11-10 答复�
 
 // 规则「交接要接手人确认」11-13 拿掉（企业版办离职原地不动、不读它）：库里还留着这一行开着也不影响
 describe("办离职、上级转让都不建交接", () => {
-  for (const 情形 of ["企业版", "不是企业版"] as const) {
-    it(`${情形}：离职、转让当场转，一行交接都不写`, async () => {
-      if (情形 === "企业版") await setSetting("enterprise.rule.handover_confirm", true);
-      else vi.stubEnv("CRM_ENTERPRISE", "");
-      const a = await 客户(销售.id);
-      const b = await 客户(组长.id);
+  it("离职原地不动、上级转让当场转，一行交接都不写", async () => {
+    await setSetting("enterprise.rule.handover_confirm", true);
+    const a = await 客户(销售.id);
+    const b = await 客户(组长.id);
 
-      expect(await deactivateUser(销售.id, 接手.id)).toEqual({ ok: true });
-      // 企业版办离职原地不动（11-03 C4-4），不是企业版照旧当场转
-      expect(await 归谁(a.id)).toBe(情形 === "企业版" ? 销售.id : 接手.id);
-      expect(await assignSalesOwner([b.id], 接手.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, updated: 1 });
-      expect(await 归谁(b.id)).toBe(接手.id);
-      expect(await prisma.entHandover.count()).toBe(0);
-
-      if (情形 === "不是企业版") {
-        当(接手);
-        expect(await 待确认的交接()).toEqual({ 等我确认: [], 我发起的: [] });
-        // 库里有一行（比如企业版时留下的）也不认
-        const h = await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 组长.id, toUserId: 接手.id, byUserId: 老板.id, customerIds: "[]", counts: "{}" } });
-        expect(await 确认交接(h.id)).toMatchObject({ ok: false });
-        expect(await 撤回交接(h.id)).toMatchObject({ ok: false });
-      }
-    });
-  }
+    expect(await deactivateUser(销售.id, 接手.id)).toEqual({ ok: true });
+    expect(await 归谁(a.id)).toBe(销售.id); // 11-03 C4-4
+    expect(await assignSalesOwner([b.id], 接手.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, updated: 1 });
+    expect(await 归谁(b.id)).toBe(接手.id);
+    expect(await prisma.entHandover.count()).toBe(0);
+  });
 });
 
 describe("交接通知（11-03 C3-3 / C3-5 / C4-7 / C8-1）", () => {
@@ -521,6 +524,11 @@ describe("交接通知（11-03 C3-3 / C3-5 / C4-7 / C8-1）", () => {
     当(销售);
     expect(await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, 交接中: 1 });
     const h = await 一笔();
+    // T-1752：发起时只告诉审核人，审过了接手人才收到
+    expect(await 通知(接手.id, "发起", h.id)).toBeNull();
+    expect(await prisma.entNotice.count({ where: { userId: 组长.id, dedupeKey: `handover:${h.id}:审核` } })).toBe(1);
+    await 过审();
+    expect((await 通知(接手.id, "发起", h.id))?.readAt).toBeNull();
     // C3-4：发起人转的是自己名下的，横幅据此写「自己名下」
     当(接手);
     expect((await 待确认的交接()).等我确认[0]).toMatchObject({ 自己的: true });
@@ -538,6 +546,7 @@ describe("交接通知（11-03 C3-3 / C3-5 / C4-7 / C8-1）", () => {
     当(销售);
     expect(await assignSalesOwner(ids, 接手.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, 交接中: 4 });
     const h = await 一笔();
+    await 过审();
     当(老板);
     expect(await 撤回交接(h.id)).toMatchObject({ ok: true });
     const t = (await 通知(接手.id, "已撤回", h.id))?.title ?? "";

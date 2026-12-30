@@ -15,7 +15,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 const 障 = vi.hoisted(() => ({ 第几次: 0, 中了: false, 我: "" }));
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => k === "feishu-inbound" }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => k === "feishu-inbound" }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -31,10 +31,10 @@ vi.mock("@/lib/team-scope", async (原) => {
 
 import { defaultClient as 库 } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 处理卡片回调, type 回调依赖 } from "@/lib/enterprise/feishu-card-action";
-import { 存态, 读卡片态, 初始态, 画卡, type 卡片态 } from "@/lib/enterprise/feishu-card-flow";
-import { 判项目 } from "@/lib/enterprise/feishu-project-pick";
-import { 挑客户写入, 处理入站 } from "@/lib/enterprise/feishu-inbox";
+import { 处理卡片回调, type 回调依赖 } from "@/packs/feishu/lib/feishu-card-action";
+import { 存态, 读卡片态, 初始态, 画卡, type 卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
+import { 判项目 } from "@/packs/feishu/lib/feishu-project-pick";
+import { 挑客户写入, 处理入站 } from "@/packs/feishu/lib/feishu-inbox";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 定沟通挂哪个项目, 可记沟通项目们 } from "@/lib/project/follow-needs-project";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";

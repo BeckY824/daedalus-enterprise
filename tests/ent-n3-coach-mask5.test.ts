@@ -26,7 +26,6 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`REDIRECT:${u}`); }, notFound: () => { throw new Error("NOT_FOUND"); }, useRouter: () => ({}), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -35,7 +34,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 注入授权读取 } from "@/lib/capability";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
-import { 开关键 } from "@/lib/enterprise/coach-desk-rules";
+import { 开关键 } from "@/packs/coach/lib/coach-desk-rules";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
 import { 正文号打码 } from "@/lib/enterprise/talk-mask";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";

@@ -4,7 +4,6 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "SALES", title: "" } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 const 插 = vi.hoisted(() => ({ f: null as null | (() => Promise<unknown>) }));
 vi.mock("@/lib/agent/plan-reschedule", async (原) => { const m = await 原<typeof import("@/lib/agent/plan-reschedule")>(); return { ...m, 下一步给看: async (...a: Parameters<typeof m.下一步给看>) => { const r = await m.下一步给看(...a); const f = 插.f; 插.f = null; if (f) await f(); return r; } }; });

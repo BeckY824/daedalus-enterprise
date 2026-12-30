@@ -17,9 +17,9 @@ const plugin: Plugin = { name: "stubs", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {Input,ConfigProvider} from 'antd';
-    import PostShell from '@/app/(app)/shipping/PostShell';
+    import PostShell from '@/packs/finance/ui/shipping/PostShell';
     import ResetFilters from '@/components/ResetFilters';
-    import R from '@/app/(app)/projects/[id]/finance/ShipRelease';
+    import R from '@/packs/finance/ui/projects/id/finance/ShipRelease';
     const 币={币种:'CNY',合同总额:12880000,已收:3864000,发货前应收:9016000,还差:5152000};
     const 景={放:<R projectId='p' 单={{id:'s',版本:'v'}} 数={{平台单:false,款齐:false,不自动判:null,提示:null,追加款欠:[],按币:[币]}} 追款人们={[]} 默认追款人='u' 默认币='CNY'/>,岗:<PostShell 名='岗位甲'><h1>发货待办</h1></PostShell>,
       条:<div><div className='list-bar'><Input className='fp-search'/><ResetFilters 显示={false}/><span className='list-bar-gap'/></div><div id='下'>卡片</div></div>,
@@ -33,7 +33,7 @@ afterAll(async () => { await browser?.close(); });
 async function 开(景: string, width: number) {
   const page = await browser.newPage({ viewport: { width, height: 844 } }); page.setDefaultTimeout(5000);
   await page.setContent("<meta charset='utf-8'><body style='margin:0'><div id='root'></div>");
-  await page.addStyleTag({ content: 读全局样式() + 读样式文件("(app)/projects/[id]/finance/shipment.css") });
+  await page.addStyleTag({ content: 读全局样式() + 读样式文件("../packs/finance/ui/projects/id/finance/shipment.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(n => (window as unknown as { __开: (x: string) => void }).__开(n), 景);
   await page.locator("#root *").first().waitFor();

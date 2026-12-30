@@ -8,7 +8,7 @@ import { resetDb } from "./reset";
 const mocks = vi.hoisted(() => ({ 模型次数: 0, 抛: false, 不挂项目: false, 等模型时: undefined as (() => Promise<void>) | undefined }));
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability-store", async (orig) => ({ ...(await orig<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (orig) => ({ ...(await orig<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (orig) => ({ ...(await orig<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/business", async (orig) => {
@@ -27,8 +27,8 @@ vi.mock("@/lib/llm", () => ({
 vi.mock("@/lib/project/required", async (orig) => ({ ...(await orig<object>()), 节点推进生效: () => false }));
 
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 处理卡片回调, type 回调依赖 } from "@/lib/enterprise/feishu-card-action";
-import { 存态, 存态持锁, 读卡片态, 初始态 } from "@/lib/enterprise/feishu-card-flow";
+import { 处理卡片回调, type 回调依赖 } from "@/packs/feishu/lib/feishu-card-action";
+import { 存态, 存态持锁, 读卡片态, 初始态 } from "@/packs/feishu/lib/feishu-card-flow";
 import type { Proposal } from "@/lib/agent/proposals";
 
 const 现在 = 1_700_000_000_000;

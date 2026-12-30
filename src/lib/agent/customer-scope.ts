@@ -18,6 +18,7 @@ import { 统计起算客户条件 } from "../enterprise/stats-start";
 import type { ToolContext } from "./tool-context";
 import { 公海页位数 } from "./pool-page-scope";
 import { statusLabel } from "../business-config";
+import { 数客户的问法 } from "./empty-answer";
 import { DECISION_STATUSES, FOLLOW_STATUSES } from "../constants";
 
 const 不只本人 = /我们|咱们|团队|下属|手下|同事|部门|小组|我这?组|大家|别人|他人|其他人|所有人|全公司|公司|公海|每个|各|谁|看得?[到见]|能看|可见|权限|排名|对比|相比|建的|建档|创建|录的|录入|导入/;
@@ -82,6 +83,18 @@ export const 查客户表口径 = (ctx: Pick<ToolContext, "userId" | "问题" | 
   有规矩("麦麦") && 表 === "客户" && !点了别人 && 问的是我的客户(ctx.问题, ctx.b.customer) ? 我负责.条件(ctx.userId) : undefined;
 /** 问自己查出 0 位时给人看的话（run.ts 空查询照这句答，不说「未找到」）；起算话 = 起算说明话，设了数据核算起始时间时要说明从哪天起算，不然人以为名下真没有 */
 export const 本人零位话 = (带条件: boolean, 起算话 = ""): string => `${带条件 ? "您负责的客户里，符合这次条件的有" : "您负责的客户有"} 0 位（不含公海）${起算话}。`;
+
+/** 这几种里的「我」不是在问自己名下：我们、我看得到的、我的团队 / 下属、帮我查、我想知道 */
+const 不算说自己 = /我们|我(?:能够?|可以)?看(?:得)?[到见]|我(?:的)?(?:团队|下属)|(?:帮|请|告诉|麻烦)我(?!的)|给我(?=查|看|数|算|统计|汇总|列|说)|我(?:想要?|要)(?:知道|问|看|查|了解)/g;
+/** 数客户的问法() 不认、这里也要答总数的两种说法 */
+const 另几种数法 = /(?:多少|几)(?:位|个|家|名)?客户在跟进|(?:统计|汇总)(?:一下|下)?客户(?=$|[了呢啊呀吧吗，,。；;！!？?])/;
+
+/** 问总数、句子里没说到自己，名下 0 位但看得到别人名下的（T-1764）：固定话给看得到的数。说到自己的 = null，照 本人零位话 */
+export function 看得到零位话(问: string | undefined, 客户叫法: string, 看得到: number, 带条件: boolean, 起算话 = ""): string | null {
+  const s = (问 ?? "").replace(/\s+/g, "").replace(/俺/g, "我");
+  if (!看得到 || !(数客户的问法(s) || 另几种数法.test(s)) || 问的是我的客户(s, 客户叫法) || /我|名下/.test(s.replace(不算说自己, ""))) return null;
+  return `${带条件 ? "符合这次条件的客户里，您看得到的有" : "您看得到的客户有"} ${看得到} 位，其中您负责的 0 位（不含公海）${起算话}。`;
+}
 
 /** 跟进状态（决策状态同样）写了个没有的值：说写错了，不照着查出「0 位」（T-1236）。query_records 那边由 query.ts 的取值表挡 */
 export function 跟进状态写错(写的: string, 值: string, b: Parameters<typeof statusLabel>[0], 类: "跟进状态" | "决策状态" = "跟进状态") {

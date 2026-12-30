@@ -1,6 +1,6 @@
 import { 读项目话和联系人负责人, 页面待办计划 } from "./todo-page-data";
 import { 客户移交两样 } from "@/lib/enterprise/handover-waiting"; import { 能报分错线, 客户的分错线 } from "@/lib/enterprise/line-fix";
-import "./detail-1210.css"; import "../merge-soft.css"; import "../../projects/[id]/contract-card.css"; import "../../projects/[id]/timeline.css"; import "../../projects/[id]/proof-card.css"; import "../../projects/[id]/fee-card.css"; import "../../projects/[id]/finance/finance.css"; import "../../projects/[id]/finance/shipment.css"; import "../../projects/[id]/finance/PlatformCard.css"; import "../../projects/[id]/finance/RefundCard.css"; import "../../projects/[id]/finance/StageCard.css"; import "../../projects/[id]/finance/contract-ocr.css"; import "../../projects/[id]/finance/ShipSteps.css"; // 项目页会跳到这里显示同一套卡（T-0832）
+import "./detail-1210.css"; import "../merge-soft.css"; import "../../projects/[id]/contract-card.css"; import "../../projects/[id]/timeline.css"; import "../../projects/[id]/proof-card.css"; import "../../projects/[id]/fee-card.css"; import "@/packs/project-css"; // 项目页会跳到这里显示同一套卡（T-0832）
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { 后售项目们 } from "@/lib/project/after-sale"; import { 负责人显示名 } from "@/lib/pool";
@@ -59,7 +59,7 @@ import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 能发起客户背调 } from "@/lib/research/ent-store";
 import { 客户背调开着 } from "@/lib/research/ent-switch";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
-import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能给客户建项目, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人, 只看某人要改话 } from "@/lib/enterprise/permissions"; import { 转让置灰话 } from "@/lib/enterprise/transfer-why-off";
+import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能给客户建项目, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人, 只看某人要改话 } from "@/lib/enterprise/permissions"; import { 转让置灰话 } from "@/lib/enterprise/transfer-why-off"; import { 自己转不另审 } from "@/lib/enterprise/handover-review";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard"; import { 别线计划们 } from "@/lib/enterprise/pool-line-ai"; import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
 import { 恢复有效客户 } from "../../pool/actions";
 import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
@@ -452,7 +452,7 @@ export default 名字打码页(async function CustomerDetailPage({
       转让要申请={
         企 && !customer.pool && !!customer.salesOwnerId && customer.salesOwnerId === me.id && 转自己客户要申请(me, 组织)
         && !客户在市场手里(组织!, { salesOwnerId: customer.salesOwnerId, pool: null })
-      }
+      } 转让要审核={企 && !自己转不另审(组织!, me.id)}
       自动分配={能自动分 ? 客户自动分配 : undefined}
       指定定向={指定定向}
       // 分配方向的默认值（11-18）：客户区域 → 那条暂不分配项目的所在地 → 客户的号 → 我的事业部；框里可以改

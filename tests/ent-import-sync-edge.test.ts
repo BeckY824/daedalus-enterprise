@@ -15,7 +15,7 @@ import dingtalkFixture from "./fixtures/ent-dingtalk.json";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 写一批 } from "@/lib/enterprise-import/apply";
+import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 换联网, 换适配器, 连接键 } from "@/lib/enterprise-import/adapter";
 import { 钉钉适配器, type 钉钉配置 } from "@/lib/enterprise-import/dingtalk";
 import { 飞书适配器, type 飞书配置 } from "@/lib/enterprise-import/feishu";
@@ -267,8 +267,10 @@ beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
   await prisma.user.create({ data: { id: 我.id, email: "t@x", name: 我.name, title: "管理员", role: "ADMIN", password: "x" } });
-  await prisma.user.create({ data: { email: "zw@x", name: "张伟", title: "销售", role: "SALES", password: "x" } });
-  await prisma.user.create({ data: { email: "ln@x", name: "李娜", title: "销售", role: "SALES", password: "x" } });
+  for (const [email, name] of [["zw@x", "张伟"], ["ln@x", "李娜"]]) {
+    const u = await prisma.user.create({ data: { email, name, title: "销售", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: u.id, bizRole: "sales" } });
+  }
 });
 
 afterEach(() => {
@@ -295,6 +297,7 @@ const 钉钉接 = (先给: Record<string, 响应[]> = {}, 改: Record<string, �
 /** 首次导入：拉全量试跑 + 正式导入（映射就此认下） */
 async function 首次导入(源: 来源) {
   const { 批次Id } = await 拉全量试跑(源, 我.id);
+  await 定这批业务线(批次Id, "内贸");
   const r = await 写一批(批次Id, 我);
   expect(r.完了).toBe(true);
 }
@@ -319,6 +322,10 @@ async function 出错没动(源: 来源, 话: RegExp | string) {
   return r;
 }
 
+/** 号码存在联系人上（主格或他的其他号码），客户卡不存 */
+const 有号 = async (客户名: string, 号: string) =>
+  (await prisma.contact.count({ where: { phone: 号, customer: { name: 客户名 } } })) + (await prisma.contactMethod.count({ where: { value: 号, customer: { name: 客户名 } } })) > 0;
+
 describe("同步 · 断网", () => {
   it("飞书一直连不上：出错，说连不上飞书，不挪起点、不留批次；网好了下一次照常同步", async () => {
     飞书接();
@@ -328,7 +335,7 @@ describe("同步 · 断网", () => {
 
     飞书接({}, 青禾补电话);
     expect((await 同步一次("feishu", { 用户: 我 })).结果).toBe("成功");
-    expect((await prisma.customer.findFirstOrThrow({ where: { name: "青禾食品有限公司" } })).phone).toBe("13800000003");
+    expect(await 有号("青禾食品有限公司", "13800000003")).toBe(true);
     expect((await 读同步设置("feishu")).拉到).not.toBeNull();
   });
 
@@ -342,7 +349,7 @@ describe("同步 · 断网", () => {
     改后.data.items[0].last_modified_time = 4102444800000;
     飞书接({ [客户第二页]: 断三次("ECONNRESET") }, { [客户第一页]: 第一页 });
     await 出错没动("feishu", "连接被断开");
-    expect(await prisma.customer.count({ where: { phone: "13900000009" } })).toBe(0);
+    expect(await prisma.contact.count({ where: { phone: "13900000009" } })).toBe(0);
   });
 
   it("钉钉超时：出错，说等了 30 秒没响应，不挪起点、不留批次", async () => {
@@ -364,7 +371,7 @@ describe("同步 · 限流 / 令牌过期", () => {
     const r = await 同步一次("feishu", { 用户: 我 });
     expect(r.结果).toBe("成功");
     expect(n.等过).toEqual([1000, 1000]);
-    expect((await prisma.customer.findFirstOrThrow({ where: { name: "青禾食品有限公司" } })).phone).toBe("13800000003");
+    expect(await 有号("青禾食品有限公司", "13800000003")).toBe(true);
     expect(await 同步批数()).toBe(1);
   });
 
@@ -387,7 +394,7 @@ describe("同步 · 限流 / 令牌过期", () => {
     );
     expect((await 同步一次("feishu", { 用户: 我 })).结果).toBe("成功");
     expect(n.调过(令牌路由)).toHaveLength(3);
-    expect((await prisma.customer.findFirstOrThrow({ where: { name: "青禾食品有限公司" } })).phone).toBe("13800000003");
+    expect(await 有号("青禾食品有限公司", "13800000003")).toBe(true);
   });
 
   it("钉钉限流 + 翻页中途令牌到期：这次就同步，不出错", async () => {

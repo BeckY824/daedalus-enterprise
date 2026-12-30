@@ -4,7 +4,6 @@ import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; role: string; email: string } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}, unstable_cache: (f: unknown) => f }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { renderToStaticMarkup } from "react-dom/server";
 import SameNumberBanner from "@/app/(app)/projects/[id]/SameNumberBanner";

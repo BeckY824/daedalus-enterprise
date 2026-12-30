@@ -2,8 +2,8 @@ import { describe, it, expect } from "vitest";
 import { zipSync, strToU8 } from "fflate";
 import { 解析WhatsApp, 像WhatsApp, 留最近 } from "@/lib/enterprise/chat-export";
 import { 开微信压缩包 } from "@/lib/enterprise/wechat-zip";
-import { 事件取文字, type 飞书接口 } from "@/lib/enterprise/feishu-extract";
-import { 初始态, 画卡 } from "@/lib/enterprise/feishu-card-flow";
+import { 事件取文字, type 飞书接口 } from "@/packs/feishu/lib/feishu-extract";
+import { 初始态, 画卡 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 收文件, 文件字数上限 } from "@/lib/ask-files";
 
 const 无 = () => false;

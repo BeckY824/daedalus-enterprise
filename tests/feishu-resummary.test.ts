@@ -2,10 +2,10 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 再总结一次, 再失败话, 在总结话, 被改过话, 正在写入话 } from "@/lib/enterprise/feishu-resummary";
-import { 没总结话 } from "@/lib/enterprise/feishu-summary";
-import { 卡_已写入 } from "@/lib/enterprise/feishu-card";
-import { 回执没办成话 } from "@/lib/enterprise/feishu-receipt-text";
+import { 再总结一次, 再失败话, 在总结话, 被改过话, 正在写入话 } from "@/packs/feishu/lib/feishu-resummary";
+import { 没总结话 } from "@/packs/feishu/lib/feishu-summary";
+import { 卡_已写入 } from "@/packs/feishu/lib/feishu-card";
+import { 回执没办成话 } from "@/packs/feishu/lib/feishu-receipt-text";
 import type { SessionUser } from "@/lib/auth";
 
 afterAll(() => prisma.$disconnect());

@@ -5,11 +5,12 @@
  *   一段：新建按 createdAt；转商机 / 转订单一个项目只数一次（来回改不重复算）；结局按 closedAt，只算现在还是这个结局的
  *   按人：按项目现在的负责人；人删了写「已不在的成员」
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { businessDayjs, businessValueOf } from "@/lib/business-clock";
 import { resetDb } from "./reset";
-import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
+import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
 
 let 王: { id: string }, 李: { id: string }, 客户: { id: string };
 

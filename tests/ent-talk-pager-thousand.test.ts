@@ -4,5 +4,5 @@ import path from "node:path";
 import { expect, it } from "vitest";
 
 it.each(["BoardTalks", "BoardEffTalk", "BoardTopics"])("%s 的「共 N 条」带千分位", (f) => {
-  expect(readFileSync(path.resolve("src/app/(app)/overview", `${f}.tsx`), "utf8")).toContain("showTotal={(n) => `共 ${千分(n)} 条`}");
+  expect(readFileSync(path.resolve("src/packs/board/ui/overview", `${f}.tsx`), "utf8")).toContain("showTotal={(n) => `共 ${千分(n)} 条`}");
 });

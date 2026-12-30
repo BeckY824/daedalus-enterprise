@@ -29,12 +29,12 @@ vi.mock("@/lib/prisma", async () => {
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 复盘待办of, 复盘看板of } from "@/lib/project/board-todos-db";
+import { 复盘待办of, 复盘看板of } from "@/packs/board/lib/board-todos-db";
 import { 读项目列表, 读名单项目, 列表里的项目 } from "@/lib/project/list";
 import { 字典of } from "@/lib/project/stage-dict";
 import { loadWatchlistPage } from "@/lib/sentinel-data";
-import { 复盘沟通of } from "@/lib/project/review-tabs-db";
-import { 有效沟通钻取of } from "@/lib/project/eff-talk-db";
+import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
+import { 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
 import { dayjs } from "@/lib/utils";
 import { 清首页缓存 } from "@/lib/home-cache";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";

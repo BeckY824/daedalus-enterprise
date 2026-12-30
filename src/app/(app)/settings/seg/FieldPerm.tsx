@@ -5,7 +5,7 @@ import { useCallback, useState } from "react";
 import { Button, Card, Select, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { CardSave } from "../SaveBar";
-import { 角色名, 业务角色 } from "@/lib/sync/dept-policy";
+import { 角色名, 业务角色 } from "@/lib/role-policy";
 import { 规则 } from "@/lib/enterprise/rules-table";
 import { 字段, 字段名们, 字段级别of, 推荐字段配置, 教练字段级别, type 字段配置, type 字段名 } from "@/lib/enterprise/field-perm-table";
 import { 设字段权限 } from "../org-actions";

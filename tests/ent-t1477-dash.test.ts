@@ -11,10 +11,10 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 取渠道底 } from "@/lib/enterprise/channel-stats-db";
-import { 读看板底数 } from "@/lib/enterprise/channel-dash-db";
-import { 读创成底 } from "@/lib/enterprise/creator-deals-db";
-import { 算创成表 } from "@/lib/enterprise/creator-deals";
+import { 取渠道底 } from "@/packs/channels/lib/channel-stats-db";
+import { 读看板底数 } from "@/packs/channels/lib/channel-dash-db";
+import { 读创成底 } from "@/packs/channels/lib/creator-deals-db";
+import { 算创成表 } from "@/packs/channels/lib/creator-deals";
 import { 离职日话 } from "@/lib/enterprise/tenure";
 import { 北京日, 北京时刻 } from "./helpers/beijing-date";
 

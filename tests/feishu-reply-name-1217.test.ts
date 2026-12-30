@@ -1,6 +1,7 @@
 /**
  * T-0520 乙 B：在飞书里回一句客户名认人。真入口（处理入站消息）、编造数据、注入替身、固定时钟；配了机器人应用 / 没配两种都跑。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -8,25 +9,25 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 const 出卡次数 = { n: 0 };
 const 搜过: { 词: string; 谁: string | undefined }[] = [];
-vi.mock("@/lib/enterprise/feishu-inbox", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/feishu-inbox")>();
+vi.mock("@/packs/feishu/lib/feishu-inbox", async (原) => {
+  const m = await 原<typeof import("@/packs/feishu/lib/feishu-inbox")>();
   return { ...m, 搜客户: (q: string, me?: { id: string }) => (搜过.push({ 词: q, 谁: me?.id }), m.搜客户(q, me)) };
 });
 vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent: async () => (出卡次数.n++, { proposals: [], text: "" }) }));
 
-import { 处理入站消息 } from "@/lib/enterprise/feishu-direct";
-import { 读卡片态, 初始态, 存态 } from "@/lib/enterprise/feishu-card-flow";
-import { 像客户名, 读短文字, 回复有效毫秒 } from "@/lib/enterprise/feishu-reply-name";
-import { 处理卡片回调 } from "@/lib/enterprise/feishu-card-action";
-import { 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
-import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
-import { 清认人缓存 } from "@/lib/enterprise/feishu-identity";
+import { 处理入站消息 } from "@/packs/feishu/lib/feishu-direct";
+import { 读卡片态, 初始态, 存态 } from "@/packs/feishu/lib/feishu-card-flow";
+import { 像客户名, 读短文字, 回复有效毫秒 } from "@/packs/feishu/lib/feishu-reply-name";
+import { 处理卡片回调 } from "@/packs/feishu/lib/feishu-card-action";
+import { 挑客户写入 } from "@/packs/feishu/lib/feishu-inbox";
+import { 清回执记录 } from "@/packs/feishu/lib/feishu-receipt";
+import { 清认人缓存 } from "@/packs/feishu/lib/feishu-identity";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 

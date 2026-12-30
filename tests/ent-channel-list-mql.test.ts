@@ -3,10 +3,11 @@
  * 判合格 ÷ 判过（未判不进分母，一条没判 null）；主渠道 = 子渠道按条数合起来；和顶部看板同一个算法函数、同一批项目；
  * 开关关着（项目不带 市场判）结果和原来一模一样；起算前的判定不进（起算过滤在 起算后的判定）；时钟一律固定毫秒常量。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { 算渠道统计, 合并统计, 市场合格率, SQL有效率, type 统计用项目, type 统计用渠道 } from "@/lib/enterprise/channel-stats";
-import { 算分期统计, 算看板底数, 算看板, type 看板项目 } from "@/lib/enterprise/channel-dash";
+import { 算渠道统计, 合并统计, 市场合格率, SQL有效率, type 统计用项目, type 统计用渠道 } from "@/packs/channels/lib/channel-stats";
+import { 算分期统计, 算看板底数, 算看板, type 看板项目 } from "@/packs/channels/lib/channel-dash";
 import { 起算后的判定 } from "@/lib/enterprise/market-judge-core";
 import { 列表目录 } from "@/lib/enterprise/list-cols-table";
 
@@ -96,21 +97,21 @@ describe("渠道列表 SQL 有效率", () => {
 describe("读库与登记守卫", () => {
   const 读 = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
   it("列表和看板共用 取渠道底 读的那份判定：已删 / 被并掉的项目不在 行 里，判定行不挪也不进分子分母", () => {
-    const db = 读("src/lib/enterprise/channel-stats-db.ts");
+    const db = 读("src/packs/channels/lib/channel-stats-db.ts");
     expect(db).toMatch(/判们[^\n]*读市场判定们\(行\.filter/);
-    expect(读("src/lib/enterprise/channel-dash-db.ts")).not.toContain("读市场判定们(");
+    expect(读("src/packs/channels/lib/channel-dash-db.ts")).not.toContain("读市场判定们(");
   });
   it("收列：默认态按宽收只在开关开着传；缩列查询开关开着或窄屏时传；1200–1599 收「渠道属性」「当前投入」，样式文件和页面引入对得上", () => {
-    const v = 读("src/app/(app)/channels/ChannelsView.tsx");
+    const v = 读("src/packs/channels/ui/ChannelsView.tsx");
     expect(v.match(/默认态按宽收=\{判开 \? \{ 类: "chan-mid-hide", 查询: 收列查询 \} : undefined\}/g)?.length).toBe(2);
     expect(v).toContain('缩列查询={判开 || 窄 ? "(min-width: 768px)" : undefined}');
     expect(v).toContain('const 收列查询 = "(min-width: 1200px) and (max-width: 1599px)"');
     expect(v.match(/默认态按宽收: true/g)?.length).toBe(4); // 渠道属性、当前投入两类列
     expect(v).toContain("最小宽: 判开 ? 140 : 156"); // 关着名字列最小宽不变
-    const css = 读("src/app/(app)/channels/chan-default-cols.css");
+    const css = 读("src/packs/channels/ui/chan-default-cols.css");
     expect(css).toContain("(min-width: 1200px) and (max-width: 1599px)");
     expect(css).toContain("chan-mid-hide");
-    expect(读("src/app/(app)/channels/page.tsx")).toContain('import "./chan-default-cols.css"');
+    expect(读("src/app/(app)/channels/page.tsx")).toContain('import "@/packs/channels/ui/chan-default-cols.css"');
   });
   it("列说明注册：列表目录 channels 登记了这一列，页面上列键、列名与登记一致", () => {
     const 列 = 列表目录.channels.列.find((c) => c.键 === "市场合格率");
@@ -119,7 +120,7 @@ describe("读库与登记守卫", () => {
     // 两列相邻、并列
     const 键们 = 列表目录.channels.列.map((c) => c.键);
     expect(键们.indexOf("SQL有效率")).toBe(键们.indexOf("市场合格率") + 1);
-    const v = 读("src/app/(app)/channels/ChannelsView.tsx");
+    const v = 读("src/packs/channels/ui/ChannelsView.tsx");
     expect(v).toContain('key: "市场合格率"');
     expect(v).toContain('列名: "MQL 合格率"');
     expect(v).toContain('key: "SQL有效率"');

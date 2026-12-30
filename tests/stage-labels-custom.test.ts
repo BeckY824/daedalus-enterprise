@@ -4,6 +4,7 @@
  *   - 外贸、通用模版都能改；老外贸库没存过阶段名 → 照旧「询盘」那套；存过空的 → 原名
  *   - 不能空、不能超 6 字、不能重复、不能借别的阶段的名字（含外贸默认叫法）
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ user: { id: "", name: "QA", email: "qa-stage", role: "ADMIN", title: "管理员", avatar: null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

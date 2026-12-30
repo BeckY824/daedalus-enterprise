@@ -21,7 +21,7 @@ describe("UI-1208e C 首页：展示层兜底", () => {
     expect(是裸ID或JSON("cat")).toBe(false);
   });
   it("待回复主题 / 客户两个组件接了兜底，不改存储", () => {
-    expect(读("src/app/(app)/dashboard/CoachTopicTodo.tsx")).toContain("展示兜底(数据.最早.title");
+    expect(读("src/packs/coach/ui/dashboard/CoachTopicTodo.tsx")).toContain("展示兜底(数据.最早.title");
     expect(读("src/app/(app)/dashboard/ReplyDueTodo.tsx")).toContain("展示兜底(早.name)");
   });
 });

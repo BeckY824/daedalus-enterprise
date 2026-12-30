@@ -11,8 +11,9 @@
  *
  * 所以第一步空手时顶回去一次；再空手就放行，免得「你能做什么」这种问题被卡住。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { 不是答案, 日期对照, 有卡时的要求, 声称已写入, 摘掉已写入 } from "@/lib/agent/run";
+import { 不是答案, 日期对照, 有卡时的要求, 声称已写入, 摘掉已写入, 声称有卡片, 没出卡片 } from "@/lib/agent/run";
 import { dayjs } from "@/lib/utils";
 
 let 决策轮次: { messages: { role: string; content: string }[] }[] = [];
@@ -300,6 +301,27 @@ describe("说有卡片但没有卡片", () => {
     expect(屏幕).toBe(没出卡片);
   });
 
+  it("没出卡却说「拟好了」「点确认」：一样算说有卡片", () => {
+    for (const t of ["拟好了，你点确认才会改。", "记录拟好了。", "在下面点确认就会写入。"]) expect(声称有卡片(t), t).toBe(true);
+  });
+  it("操作步骤的许诺、按钮步骤、拟话术不算", () => {
+    for (const t of [
+      "也可以直接告诉我内容，我出一张确认卡，你点确认才写入。手动做：左栏「客户」→ 保存。",
+      "把沟通内容发给我，我来记，你点确认才写入。",
+      "打开客户详情 → 选退回原因 → 点确认。",
+      "跟进话术拟好了：您好，上次聊的方案您看了吗？",
+      "拟好了一段开场白，您看看。",
+    ]) expect(声称有卡片(t), t).toBe(false);
+  });
+  it("没出卡说「拟好了，你点确认才会改」：抹掉重答；还这么说换成实话", async () => {
+    剧本 = ["调工具"];
+    回答剧本 = ["拟好了，你点确认才会改。", "拟好了，你点确认才会改。"];
+    const { runAgent } = await import("@/lib/agent/run");
+    const r = await runAgent({ question: "给王五记一笔", user, b });
+    expect(回答轮次[1]).toContain("不许出现");
+    expect(回答轮次[1]).toContain("拟好了");
+    expect(r.text).toBe(没出卡片);
+  });
   it("没提卡片的回答不受影响", async () => {
     剧本 = ["调工具"];
     回答剧本 = ["查到 3 个渠道。"];

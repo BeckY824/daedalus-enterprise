@@ -8,7 +8,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 统计起算key } from "@/lib/enterprise/stats-start";
-import { 固定实际提成 } from "@/lib/project/commission-db";
+import { 固定实际提成 } from "@/packs/finance/lib/commission-db";
 
 const 年 = 2099;
 let 老板 = "";

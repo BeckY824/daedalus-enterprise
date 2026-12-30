@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { 订单展示金额含来源 } from "@/lib/project/order-amount";
-import { 算提成, 默认提成比例 } from "@/lib/project/commission";
+import { 算提成, 默认提成比例 } from "@/packs/finance/lib/commission";
 import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switches";
 import { 能力, 能力表, 授权模式判定, 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import type { 授权, 授权状态 } from "@/lib/capability";

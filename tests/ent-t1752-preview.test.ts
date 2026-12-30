@@ -3,7 +3,6 @@
  */
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath() {}, revalidateTag() {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 const 当前 = vi.hoisted(() => ({ 我: { id: "sys", name: "sys", role: "SALES" } }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUser: async () => 当前.我 }));
@@ -77,10 +76,12 @@ it("内贸客户给外贸人：要确认，建议线按地址；预看不写库"
   await 对照("mgr", ["c"], "w1", "外贸");
 });
 
-it("负责人本人、不是上级：请上级转，真转也拒", async () => {
+it("负责人本人、不是上级：客户能跨线发起（先由上级审核），预看和真转一致", async () => {
   await 客("c", "n1", "内贸");
   const 看 = await 对照("n1", ["c"], "w1", "外贸");
-  expect(看).toMatchObject({ 能发起: false, 拒: 请上级转话 });
+  expect(看).toMatchObject({ 能发起: true, 拒: null });
+  expect((await prisma.customer.findUniqueOrThrow({ where: { id: "c" } })).salesOwnerId).toBe("n1"); // 审过、接手人确认了才换
+  expect(await prisma.entHandover.count({ where: { status: "待审核" } })).toBe(1);
 });
 
 it("整批市场的客户：不走确认", async () => {

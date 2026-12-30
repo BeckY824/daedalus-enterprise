@@ -12,13 +12,12 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 const 当前 = vi.hoisted(() => ({ me: { id: "", name: "", email: "x", role: "SALES", title: "" } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.me, getCurrentUser: async () => 当前.me }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { saveLead, convertLead, mergeLeadInto } from "@/app/(app)/leads/actions";
-import { 角色组合问题 } from "@/lib/sync/dept-policy";
+import { 角色组合问题 } from "@/lib/role-policy";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";

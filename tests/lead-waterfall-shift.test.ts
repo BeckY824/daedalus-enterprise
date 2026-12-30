@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { 排段 } from "@/app/(app)/overview/LeadWaterfall";
+import { 排段 } from "@/packs/board/ui/overview/LeadWaterfall";
 
 /** 每段都看得见、谁也不盖谁、不出条尾 */
 const 查 = (数们: number[], 底: number, 合计: number, 宽: number) => {

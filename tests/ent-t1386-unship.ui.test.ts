@@ -18,8 +18,8 @@ const plugin: Plugin = { name: "stub", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import ShipList from '@/app/(app)/shipping/ShipList';
-    import ShipmentCard from '@/app/(app)/projects/[id]/finance/ShipmentCard';
+    import ShipList from '@/packs/finance/ui/shipping/ShipList';
+    import ShipmentCard from '@/packs/finance/ui/projects/id/finance/ShipmentCard';
     import {切换视图Provider} from '@/components/ViewAsContext';
     const {页,可撤,退,备=true,看=false}=window.__景;
     const 备货项=[{value:'未生产',label:'未生产'},{value:'生产中',label:'生产中'}];

@@ -5,10 +5,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }), usePathname: () => "/invoicing", useSearchParams: () => new URLSearchParams() }));
 
-import Todo from "@/app/(app)/invoicing/board/Todo";
-import Overview from "@/app/(app)/invoicing/board/Overview";
-import type { 财务总览数据 } from "@/lib/project/finance-board/board-sum";
-import type { 财务待办数据 } from "@/lib/project/finance-board/board-todo";
+import Todo from "@/packs/finance/ui/invoicing/board/Todo";
+import Overview from "@/packs/finance/ui/invoicing/board/Overview";
+import type { 财务总览数据 } from "@/packs/finance/lib/board/board-sum";
+import type { 财务待办数据 } from "@/packs/finance/lib/board/board-todo";
 
 const 变更 = (id: string, 种类: string, 金额: number) => ({
   id, projectId: id, 客户: "编造客户", 项目: `编造项目${id}`, 链: "#", 金额, 币种: "CNY", 原金额: 880000, 原币种: "CNY", 提人: "销售甲", 天: 0, 看到的: "待审" as never, 能办: true, 自己提: false, 种类,

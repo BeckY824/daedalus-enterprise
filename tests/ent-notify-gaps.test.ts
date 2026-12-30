@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => ({
   读组织出错: false,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
@@ -24,7 +23,7 @@ vi.mock("@/lib/enterprise/org", async (原) => {
 
 import dayjs from "dayjs";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
-import { 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
+import { 飞书推送开关键 } from "@/packs/feishu/lib/feishu-push";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";

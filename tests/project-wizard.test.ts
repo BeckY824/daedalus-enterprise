@@ -3,6 +3,7 @@
  * 钉的是「最后一步一笔落库」：成功时客户、主要联系人、项目、首条跟进全有且连好；
  * 开关关着、客户撞号、中途哪一步写失败，都一行不留。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -11,7 +12,6 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: mocks.开 }) };
@@ -111,13 +111,6 @@ describe("建档向导", () => {
     const 开着超时 = { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 7 } } };
     const 带下一步 = (下一步时间: string) => 输入({ 跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: `${北京日期(-3)} 10:00`, 下一步时间 } });
     const 项目的 = async (r: Awaited<ReturnType<typeof 建档向导>>) => r.ok ? (await prisma.project.findUniqueOrThrow({ where: { id: r.projectId } })).nextStepAt : "没建成";
-
-    it("不是企业版：Setting 里开着也不要、老草稿里留着的（过期的也一样）不认，项目不写下一步时间", async () => {
-      await setSetting("orgRules", 开着超时);
-      expect(await 项目的(await 建档向导(输入()))).toBeNull();
-      expect(await 项目的(await 建档向导({ ...带下一步(将来日), 客户: { ...输入().客户, phone: "13900000011" } }))).toBeNull();
-      expect(await 项目的(await 建档向导({ ...带下一步(距今日(-3650)), 客户: { ...输入().客户, phone: "13900000012" } }))).toBeNull();
-    });
 
     it("企业版开了超时回收：下一步时间、下一步计划都要填（11-05），填了写上项目", async () => {
       vi.stubEnv("CRM_ENTERPRISE", "1");

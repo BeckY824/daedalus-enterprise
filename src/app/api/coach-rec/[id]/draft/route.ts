@@ -1,5 +1,5 @@
 import { 存录音草稿 } from "@/lib/enterprise/recording/rec-db";
-import { 先过, 回 } from "../../common";
+import { 先过, 回 } from "@/packs/coach/ui/api/coach-rec/common";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

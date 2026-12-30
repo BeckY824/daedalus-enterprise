@@ -4,7 +4,6 @@
  */
 import { prisma } from "../prisma";
 import { 看全部 } from "../team-scope";
-import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
@@ -49,7 +48,7 @@ const 有在等的代判 = async () => (await prisma.$queryRawUnsafe<unknown[]>(
 
 export async function 我能代判的(me: 谁, 现在: Date = new Date()): Promise<{ 们: 代判项[]; 还有: boolean }> {
   const 空 = { 们: [], 还有: false };
-  if (!有规矩("线索分配") || !(await 有在等的代判())) return 空;
+  if (!(await 有在等的代判())) return 空;
   // 看不看得到项目、凭证要按本人的范围算，所以放在 看全部 外面（同 待我复核的）
   const 客户of = new Map<string, string>();
   const { 行, 还有 } = await 看全部(async () => {
@@ -133,7 +132,6 @@ export const 并代判 = (复核: 待复核项[], 代: { 们: 代判项[] }) => 
 
 /** 项目页打不开时去不去「待复核的线索」：现在轮到他代判就去；去向是「无」（没有别处可去）的，收过这条线索的 90 分钟代判通知也去（含已判完）；「转向」的判完照旧转向 */
 export async function 代判去列表(meId: string, projectId: string, 去向: "无" | "转向"): Promise<boolean> {
-  if (!有规矩("线索分配")) return false;
   if (await 我能代判(meId, projectId)) return true;
   if (去向 === "转向") return false;
   return !!(await prisma.entNotice.findFirst({

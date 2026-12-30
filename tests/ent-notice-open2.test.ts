@@ -1,7 +1,6 @@
 /** 通知链接只给打得开的收件人（通知-链接二）：线索验证、创建人代判、让同事结束项目 */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 

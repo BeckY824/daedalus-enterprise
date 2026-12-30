@@ -15,15 +15,16 @@ const 另加 = ["src/lib/report-run.ts", "src/lib/project/next-step-ai.ts", "src
 /** 文件 → [没过口子的条数, 理由] */
 const 例外: Record<string, [number, string]> = {
   "src/app/(app)/customers/[id]/history-why-actions.ts": [1, "只查 客户页可看项目 里不是「只给名」的那几个项目的换人留痕"],
+  "src/app/(app)/customers/[id]/stuck-ai.ts": [1, "只数这位客户有没有项目，用来挑「没有你能记的项目」还是「先建项目」那句话，数目和名字都不带出去"],
   "src/lib/agent/apply-project.ts": [14, "人点了确认以后按卡上的项目 id 写库、核对和留痕（其中一处只数看不看得到，回「不在了」），能不能写由各个写入动作自己判，不回给模型"],
   "src/lib/agent/customer-money-mask.ts": [2, "取沟通挂的项目 id 和查有没有要遮的项目，只回要不要抹金额的是或否，项目内容不带出去；不限公海是为了多遮，过口子会少看到项目、变成少遮"],
   "src/lib/agent/autofilled-note.ts": [1, "只认查项目、问数已经过了口子查出来的那几个项目 id，再按上下级和公海收窄，只回哪几格是自动填的"],
-  "src/lib/agent/coach-topic-tool.ts": [1, "只按 找项目 过了口子的项目 id 排掉已删的"],
-  "src/lib/agent/commission-own-fixed.ts": [4, "只取本人固定时负责或分到份的提成，回本人自己那份（固定时记着本人的、看得到的项目各查一次）；按这些 id 认只因建档看得到的；给已经过了口子的提成行补币种，只带币种"],
-  "src/lib/agent/payment-direct.ts": [1, "只取本人负责、不在公海的项目挂的客户，用来认客户名"],
+  "src/packs/coach/lib/agent/coach-topic-tool.ts": [1, "只按 找项目 过了口子的项目 id 排掉已删的"],
+  "src/packs/finance/lib/agent/commission-own-fixed.ts": [4, "只取本人固定时负责或分到份的提成，回本人自己那份（固定时记着本人的、看得到的项目各查一次）；按这些 id 认只因建档看得到的；给已经过了口子的提成行补币种，只带币种"],
+  "src/packs/finance/lib/agent/payment-direct.ts": [1, "只取本人负责、不在公海的项目挂的客户，用来认客户名"],
   "src/lib/agent/plan-reschedule.ts": [1, "认改期：在公海的、已结束的先去掉，只剩一个且自己能改下一步才回，文字按人打码、遮金额"],
   "src/lib/agent/plan-same-time.ts": [1, "人点了确认、写库的同一事务里核对：只取这张卡要写进去的那个项目的下一步，时刻和标题都对上才说已经排过，能不能写由写入动作自己判"],
-  "src/lib/agent/commission-unfixed.ts": [2, "只按过了口子的项目 id 取组员和提成分行，判提成给不给看、分行在不在快照里"],
+  "src/packs/finance/lib/agent/commission-unfixed.ts": [2, "只按过了口子的项目 id 取组员和提成分行，判提成给不给看、分行在不在快照里"],
   "src/lib/agent/recap-moved.ts": [3, "条件由 my_recap 用 口.沟通 拼好传进来、写死记录人是本人；这里只数几笔几位，不带出客户和内容（T-1507）"],
   "src/lib/agent/find-name.ts": [1, "裸 SQL 只按号码找联系人、渠道，不碰项目和跟进"],
   "src/lib/agent/process-notes.ts": [1, "只取自己记过进程的项目名；给不给看、出不出名字全由 批读进程（项目页同一套判断）定"],
@@ -36,7 +37,7 @@ const 例外: Record<string, [number, string]> = {
   "src/lib/agent/tools.ts": [1, "query_records 按表名动态取表，条件在上面按表过口子；每张表都由 ent-t0803-one-gate.test.ts 逐个跑"],
   "src/lib/project/next-step-ai.ts": [1, "只按过了口子的项目 id 取权限行"],
   "src/lib/project/profile-suggest.ts": [4, "在公海的一律不出建议，只给项目负责人本人"],
-  "src/lib/project/review-card.ts": [5, "别线公海项目在 生成() 里整张拒，过了才读材料；沟通再过 AI可读沟通"],
+  "src/packs/board/lib/review-card.ts": [5, "别线公海项目在 生成() 里整张拒，过了才读材料；沟通再过 AI可读沟通"],
   "src/lib/report-run.ts": [6, "条件由调用处传（项目挡、沟通挡），本守卫查每一处 runQuery 都带了口子；沟通条数另两处是同一组条件（沟通挡 都带着），用来分出看得到和看不到的（T-1507）"],
 };
 
@@ -48,7 +49,7 @@ export function 全部(目录: string): string[] {
   });
 }
 const 调模型 = /import\s*\{[^}]*\bchat(?:JSON|MessagesJSON|Tools|TextStream)\b[^}]*\}\s*from\s*"[^"]*llm"/;
-const 是AI侧 = (f: string, 文: string) => f.startsWith("src/lib/agent/") || f.startsWith("src/lib/mcp/") || 另加.includes(f) || (调模型.test(文) && f !== "src/lib/llm.ts");
+const 是AI侧 = (f: string, 文: string) => f.startsWith("src/lib/agent/") || /^src\/packs\/[a-z]+\/lib\/agent\//.test(f) || f.startsWith("src/lib/mcp/") || 另加.includes(f) || (调模型.test(文) && f !== "src/lib/llm.ts");
 
 /** 从开括号起到配对的闭括号 */
 function 括起来(文: string, 起: number): string {

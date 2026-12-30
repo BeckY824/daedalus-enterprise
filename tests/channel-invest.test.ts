@@ -16,9 +16,9 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 改权限key } from "@/lib/enterprise/edit-perm";
 import { 系统管理员标记键 } from "@/lib/enterprise/org-core";
-import { saveChannel, deleteChannel, listChannelInvests, addChannelInvest, deleteChannelInvest } from "@/app/(app)/channels/actions";
-import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
-import { 渠道余额 } from "@/lib/enterprise/channel-stats";
+import { saveChannel, deleteChannel, listChannelInvests, addChannelInvest, deleteChannelInvest } from "@/packs/channels/ui/actions";
+import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
+import { 渠道余额 } from "@/packs/channels/lib/channel-stats";
 import { 北京时刻 } from "./helpers/beijing-date";
 
 let 老板: string;

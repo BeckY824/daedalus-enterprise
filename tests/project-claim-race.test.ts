@@ -3,6 +3,7 @@
  * 带限定查是空的。没领到的人要看到「被人领走了」，不是「不在了，刷新看看」；真删了的照旧说不在了。
  * 限定层换成假的：被藏起来的项目只有 看全部() 里看得到（和 lib/team-scope.ts 线上行为一致）。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const 藏 = vi.hoisted(() => ({ ids: new Set<string>(), 看全部中: false }));

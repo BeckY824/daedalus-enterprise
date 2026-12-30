@@ -3,7 +3,7 @@
  * 名单和「全员平均」两边都去掉；统计总数、漏斗、TOP5 照算；子渠道视图、主渠道视图都要排除。
  */
 import { describe, expect, it } from "vitest";
-import { 按主渠道算看板, 算看板, type 看板底数, type 渠道期数, type 看板子渠道 } from "@/lib/enterprise/channel-dash";
+import { 按主渠道算看板, 算看板, type 看板底数, type 渠道期数, type 看板子渠道 } from "@/packs/channels/lib/channel-dash";
 import { 是历史未分店, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
 
 /** 已判定 0：分母固定用总线索，数好算 */

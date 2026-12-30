@@ -16,6 +16,7 @@ import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 待分配不能转让, 待分配转让不能生效, 待分配占位的客户, 占着待分配的项目在内 } from "@/lib/enterprise/await-assign";
 import { 补内贸线 } from "./helpers/seed-line";
 
@@ -35,6 +36,13 @@ const 归谁 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ 
 const 待分配项目 = (customerId: string, ownerId: string) =>
   prisma.project.create({ data: { name: `项目${++号}`, customerId, ownerId, creatorId: ownerId, phase: "线索", node: "线索验证", awaitAssignAt: new Date() } });
 const 说明 = { 说明: "测试原因" };
+/** T-1752：本人发起的先是待审核，由直属上级过审后才是待确认 */
+async function 过审(id: string) {
+  const h = await prisma.entHandover.findUniqueOrThrow({ where: { id } });
+  expect(h.status).toBe("待审核");
+  当(组长);
+  expect(await 审核通过交接(id, h.toUserId)).toMatchObject({ ok: true });
+}
 
 beforeEach(async () => {
   await resetDb();
@@ -91,6 +99,7 @@ describe("待分配期间建档人不能转让客户（P-转-21、29M）", () =>
     const c = await 客户(销售.id);
     expect(await assignSalesOwner([c.id], 接手.id, null, undefined, 说明)).toMatchObject({ ok: true, 交接中: 1 });
     const h = await prisma.entHandover.findFirstOrThrow();
+    await 过审(h.id);
     await 待分配项目(c.id, 销售.id);
     当(接手);
     expect(await 确认交接(h.id)).toEqual({ ok: false, error: 待分配转让不能生效 });
@@ -105,6 +114,7 @@ describe("待分配期间建档人不能转让客户（P-转-21、29M）", () =>
     await prisma.project.update({ where: { id: p.id }, data: { awaitAssignAt: null } });
     expect(await assignSalesOwner([c.id], 接手.id, null, undefined, 说明)).toMatchObject({ ok: true, 交接中: 1 });
     const h = await prisma.entHandover.findFirstOrThrow();
+    await 过审(h.id);
     当(接手);
     expect(await 确认交接(h.id)).toMatchObject({ ok: true });
     expect(await 归谁(c.id)).toBe(接手.id);

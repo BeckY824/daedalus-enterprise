@@ -4,6 +4,7 @@
  *       人挑的客户去文字后能更新、选人卡带搜索链接和 AI 要点、待办逐条记已写、勾选项超 30 个合成一行、真改内容 / 真撤销 / 真删附件走真函数。
  * 时间一律注入固定时钟；客户名、聊天内容都是编造。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
@@ -12,12 +13,12 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true }) }));
 
-import { 处理卡片回调, type 回调依赖 } from "@/lib/enterprise/feishu-card-action";
-import { 存态, 读卡片态, 初始态, 忙超时毫秒, 画卡, 项们of, type 卡片态 } from "@/lib/enterprise/feishu-card-flow";
+import { 处理卡片回调, type 回调依赖 } from "@/packs/feishu/lib/feishu-card-action";
+import { 存态, 读卡片态, 初始态, 忙超时毫秒, 画卡, 项们of, type 卡片态 } from "@/packs/feishu/lib/feishu-card-flow";
 import type { Proposal } from "@/lib/agent/proposals";
 
 const T0 = 1_800_000_000_000;

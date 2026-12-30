@@ -11,18 +11,10 @@ import fs from "node:fs";
 import path from "node:path";
 
 const 状态 = vi.hoisted(() => ({
-  多租户: false,
   来源: null as "ui" | "cloud" | "env" | null,
   余额: null as { 还剩: number; 上限: number } | null,
-  受限: true,
 }));
 
-vi.mock("@/lib/tenant/context", () => ({ multiTenant: () => 状态.多租户 }));
-vi.mock("@/lib/tenant/resolve", () => ({ resolveCurrentTenant: async () => ({ workspaceId: "ws1" }) }));
-vi.mock("@/lib/tenant/ai-allowance", () => ({
-  查额度: async () => ({ 上限: 30, 用掉: 3, 还剩: 27, 受限: 状态.受限 }),
-  自带Key: async () => 状态.来源 === "ui",
-}));
 vi.mock("@/lib/llm-config", () => ({
   模型来源: async () => 状态.来源,
   describeLlmConfig: async () => ({ source: 状态.来源, credits: 状态.余额 ? { ...状态.余额, 用掉: 0 } : null }),
@@ -31,10 +23,8 @@ vi.mock("@/lib/llm-config", () => ({
 import { 读AI计次 } from "@/lib/ai-meter";
 
 beforeEach(() => {
-  状态.多租户 = false;
   状态.来源 = null;
   状态.余额 = null;
-  状态.受限 = true;
 });
 
 describe("谁计次", () => {
@@ -60,19 +50,6 @@ describe("谁计次", () => {
     expect((await 读AI计次({ 问余额: true })).计次).toBe(false);
   });
 
-  it("托管版：试用中计次，数从控制面库直接查；付费工作区不计", async () => {
-    状态.多租户 = true;
-    状态.来源 = "env";
-    expect(await 读AI计次({ 问余额: false })).toEqual({ 计次: true, 还剩: 27, 上限: 30 });
-    状态.受限 = false;
-    expect((await 读AI计次({ 问余额: false })).计次).toBe(false);
-  });
-
-  it("托管版：工作区在设置里填了自己的 Key——花他自己的钱，不计次", async () => {
-    状态.多租户 = true;
-    状态.来源 = "ui";
-    expect((await 读AI计次({ 问余额: false })).计次).toBe(false);
-  });
 });
 
 describe("会调模型的按钮都挂着「1 次」", () => {

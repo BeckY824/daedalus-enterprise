@@ -6,15 +6,15 @@ import { describe, expect, it, vi } from "vitest";
 const 收到 = vi.hoisted(() => [] as [string, unknown][]);
 const 假 = vi.hoisted(() => (名: string) => (p: unknown) => { 收到.push([名, p]); return 名; });
 const P = "@/app/(app)/projects/[id]";
-vi.mock("@/app/(app)/projects/[id]/finance/PaymentsCard", () => ({ ProjectPaymentsCard: 假("回款卡") }));
-vi.mock("@/app/(app)/projects/[id]/ProjectAmountCard", () => ({
+vi.mock("@/packs/finance/ui/projects/id/finance/PaymentsCard", () => ({ ProjectPaymentsCard: 假("回款卡") }));
+vi.mock("@/packs/finance/ui/projects/id/ProjectAmountCard", () => ({
   default: 假("金额卡"), 摆金额总览卡: () => true, 预计成交行: 假("预计行"), 钱组行: 假("钱组行"), 回款行: 假("回款行"), 已开票行: 假("开票行"),
 }));
-vi.mock("@/app/(app)/projects/[id]/OrderFx", () => ({ OrderFxDetail: 假("汇率") }));
-vi.mock("@/app/(app)/projects/[id]/finance/FinanceSlots", () => ({ FinanceSlots: 假("板块"), 进程尾条: 假("尾条") }));
-vi.mock("@/app/(app)/projects/[id]/finance/AcceptDay", () => ({ AcceptDayCell: 假("验收日") }));
-vi.mock("@/app/(app)/projects/[id]/ProjectCommission", () => ({ ProjectCommissionCard: 假("提成卡") }));
-vi.mock("@/app/(app)/projects/[id]/ProjectInvoiceCard", () => ({ ProjectInvoiceCard: 假("发票卡") }));
+vi.mock("@/packs/finance/ui/projects/id/OrderFx", () => ({ OrderFxDetail: 假("汇率") }));
+vi.mock("@/packs/finance/ui/projects/id/finance/FinanceSlots", () => ({ FinanceSlots: 假("板块"), 进程尾条: 假("尾条") }));
+vi.mock("@/packs/finance/ui/projects/id/finance/AcceptDay", () => ({ AcceptDayCell: 假("验收日") }));
+vi.mock("@/packs/finance/ui/projects/id/ProjectCommission", () => ({ ProjectCommissionCard: 假("提成卡") }));
+vi.mock("@/packs/finance/ui/projects/id/ProjectInvoiceCard", () => ({ ProjectInvoiceCard: 假("发票卡") }));
 
 const { 财务卡口of } = await import("@/packs/project-cards");
 
