@@ -133,6 +133,25 @@ describe("全部交给另一条线的人", () => {
     const r = await 全交(走, 接, { 省: ["甲省"] });
     expect(r.ok ? r.message : r.error).toContain("筛出的 1 位客户、2 个项目");
   });
+  // 复现：单条 / 平均 / 带筛选的回执漏数已停用同事进行中的项目（发起前的数和接手确认后实际过去的都含它）
+  it.fails("回执项目数含已停用同事进行中的项目，和发起前一个数", async () => {
+    await prisma.entMember.update({ where: { userId: 接 }, data: { line: "内贸" } });
+    const 停 = await 建人("off", "sales", "内贸", false, mocks.user.id);
+    await 建项目(客, 停, "内贸");
+    const r = await 全交(走, 接, { 省: ["甲省"] });
+    expect(r.ok ? r.message : r.error).toContain("筛出的 1 位客户、2 个项目");
+  });
+  it("已停用同事进行中的项目：发起前数在内，接手确认后随客户过去", async () => {
+    await prisma.entMember.update({ where: { userId: 接 }, data: { line: "内贸" } });
+    const 停 = await 建人("off", "sales", "内贸", false, mocks.user.id);
+    const 停项 = await 建项目(客, 停, "内贸");
+    const p = (await 读离职交接(mocks.user)).find((x) => x.id === 走)!;
+    const c = p.客户.find((x) => x.id === 客)!;
+    expect(c.在推项目数 ?? c.项目数).toBe(2);
+    expect(await 全交(走, 接, { 省: ["甲省"] })).toMatchObject({ ok: true });
+    expect(await 接手确认()).toMatchObject({ ok: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 停项 } })).ownerId).toBe(接);
+  });
   it("同线：不带确认照旧发起、确认，单上没有 lineConfirm", async () => {
     await prisma.entMember.update({ where: { userId: 接 }, data: { line: "内贸" } });
     expect(await 全交(走, 接)).toMatchObject({ ok: true });
