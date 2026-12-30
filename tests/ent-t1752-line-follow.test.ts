@@ -184,6 +184,15 @@ it("格 6：两条线总管理都看得到：按项目的线各收各的", async
   await 看得到("总外", 全(出, "总外"));
 });
 
+it("项目线「暂不分配」：按客户的业务线发", async () => {
+  await prisma.entMember.update({ where: { userId: "孤" }, data: { dottedManagerId: "总外" } });
+  await 客("c", "孤", "外贸"); await 项("p", "c", "孤", "暂不分配");
+  const 出 = await 到档("c");
+  expect(简(全(出, "总外"))).toEqual([["名-c", 1, "p"]]);
+  expect(全(出, "总内")).toEqual([]);
+  await 看得到("总外", 全(出, "总外"));
+});
+
 it("格 7：项目和客户都没标线的和标外贸的合一行：按负责人的线算，写「内贸、外贸共有」", async () => {
   await 客("c", "n1", null); await 项("p1", "c", "n1", null); await 项("p2", "c", "n1", "外贸");
   const 行 = 全(await 到档("c"), "mgr");
