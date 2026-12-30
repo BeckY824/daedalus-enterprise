@@ -144,7 +144,7 @@ it("点一行：有页面的给链接；只在摘要条上的关抽屉、摊开�
 it("只有办：没有「要定的」，句子照旧写法，件数含别的要办", async () => {
   const { page, errors, close } = await 开(1366, 900, [], { __数: { ...零, 待分配: { 条数: 3 } } });
   try {
-    expect(await 句文(page)).toBe("今天有 6 条待办要处理，其中 1 条已逾期");
+    expect(await 句文(page)).toBe("今天有 6 条待办 要处理，其中 1 条已逾期");
     await 打开(page);
     expect([await 有题(page, "要定的"), await 有题(page, "要办的")]).toEqual([0, 1]);
     expect(errors).toEqual([]);
@@ -186,7 +186,7 @@ it("勾完成后钮和那句的数减少，撤销加回", async () => {
   } finally { await close(); }
 });
 
-it("看别人时没有操作钮：欢迎态和问过话后，本人待办都没有完成圈，行里只有去处理", async () => {
+it("看别人时没有操作钮：对话框锁着问不了话，本人待办没有完成圈，行里只有去处理", async () => {
   const { page, errors, close } = await 开(1366, 900, [], { __看别人: true, __数: { ...零, 删除: 1 } });
   try {
     const 圈 = page.locator(".home-todo-drawer button.kit-row-done");
@@ -194,11 +194,7 @@ it("看别人时没有操作钮：欢迎态和问过话后，本人待办都没�
     await page.locator("[data-testid=home-todo-item]").first().waitFor();
     expect(await 圈.count()).toBe(0);
     expect((await page.locator(".home-todo-drawer [data-testid^=today-row-] :is(a, button)").allInnerTexts()).map((x) => x.trim())).toEqual(["去处理"]);
-    await page.keyboard.press("Escape");
-    await 问(page);
-    await page.locator(".cli-head-chip").click();
-    await page.locator(".home-todo-drawer [data-testid=home-todo-item]").first().waitFor();
-    expect(await 圈.count()).toBe(0);
+    expect(await page.locator(".cli-composer textarea").first().isDisabled()).toBe(true);
     expect(errors).toEqual([]);
   } finally { await close(); }
 });
@@ -213,6 +209,15 @@ it("每种 1 件时：N = 抽屉里画出来的行（种类行 + 本人待办）
     await page.keyboard.press("Escape");
     await 问(page);
     await expect.poll(() => page.locator(".cli-head-chip").textContent()).toBe(`待办 ${行数}`);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("一件要办的都没有、抽屉里只剩状态提示：钮还在，只写「待办」不带 0", async () => {
+  const { page, errors, close } = await 开(1366, 900, [], { __数: 零, __待办数: 0, __项: [], __到期: { 逾期: 0, 今天: 0 }, __超: [{}] });
+  try {
+    await 问(page);
+    expect(await page.locator(".cli-head-chip").textContent()).toBe("待办");
     expect(errors).toEqual([]);
   } finally { await close(); }
 });

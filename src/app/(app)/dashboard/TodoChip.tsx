@@ -2,7 +2,7 @@
 /**
  * 「待办 N」/ 欢迎态那一句（T-1092、T-1690）：点开右侧抽屉「今天」（手机全屏），分 要定的 / 要办的；本人没做完的待办和计划（TodoList，点开才取）在要办里。
  * 欢迎态两组里只列「种类 · 几件」（操作仍在首页摘要条上）；问过话后放能操作的提醒行。提醒行一直挂着（forceRender），各自没数据时画空。
- * N = 两组件数之和（home-todo-text.ts 今天两组 + 本人待办数）。数字颜色：本人有逾期的用逾期红，只有今天到期的用琥珀。
+ * N = 两组件数之和（home-todo-text.ts 今天两组 + 本人待办数）。一件没有、只剩状态提示（快轮到、超上限）时只写「待办」不带 0。数字颜色：本人有逾期的用逾期红，只有今天到期的用琥珀。
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -48,7 +48,7 @@ export default function TodoChip({ 抽屉, 待办数 = 0, 到期, 相关客户, 
   return (
     <div className={句 ? "home-today-todo" : "cli-head-todo"} hidden={!句 && 数 === 0 && !抽屉?.另 && !开 ? true : undefined}>
       <button ref={钮} type="button" className={句 ? "home-today-go" : "cli-head-chip"} aria-expanded={开} aria-haspopup="dialog" onClick={() => { set开过(true); set开(true); }}>
-        {句 ? 句(本人) : <>待办 <b className={本人.逾期 ? "is-over" : 本人.今天 ? "is-today" : undefined}>{数}</b></>}
+        {句 ? 句(本人) : 数 > 0 ? <>待办 <b className={本人.逾期 ? "is-over" : 本人.今天 ? "is-today" : undefined}>{数}</b></> : "待办"}
       </button>
       <SideDrawer
         open={开}
