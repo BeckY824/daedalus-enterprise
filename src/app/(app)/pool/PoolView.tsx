@@ -46,7 +46,7 @@ import { useUrlFilters } from "@/lib/url-filters"; import { useListKeep } from "
 import BatchFilterTag from "@/components/BatchFilterTag";
 import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 同事项目列表, 转走项目列表 } from "../customers/useCarryConfirm";
-import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话, 并入无效说明 } from "@/lib/enterprise/pool-rules";
+import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话, 并入无效说明 } from "@/lib/enterprise/pool-rules"; import { 领不回冷却话 } from "@/lib/enterprise/return-cooldown";
 import { 导入未沟通小标, 公海属性们, 快捷们, 默认排序, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
@@ -139,7 +139,7 @@ type Props = {
   /** 能看「导入后未沟通即放回」小标和筛选（销售管理、总管理、系统管理员，E-604 三）；销售没有，行上不带这一格、筛选不摆 */
   能看小标?: boolean;
   /** E-990：系统管理员 / 条线总管理（本线）才有的「退回记录」轻链接，直达审批页的退回记录段 */
-  能看退回记录?: boolean;
+  能看退回记录?: boolean; /** 退回公海的冷却天数（null = 永久），领取后果那句用 */ 冷却天数?: number | null;
   /**
    * 领客户前数「会一起转走的项目」（customers/actions 转走项目预览of，页面当参数递进来）：行内点「领取」时原地确认里列出来，
    * 和客户详情页领取前那个框同一份数（P-转-07 / M-公海-05）。不给 = 不列（老调用方、界面测试）
@@ -169,7 +169,7 @@ type 动手结果 =
   | { ok: false; error: string; 没领到: 没到[]; 挡住?: string[] }
   | { ok: true; 文案: string; 没领到: 没到[]; 撤销: () => Promise<做的结果>; 到行: string[]; 字: React.ReactNode; 限时?: boolean; 撤不了?: string };
 
-export default 看别人时收(function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, 当前页, pageSize, 快捷数: 快捷数0, 属性数: 属性数0, 截断, 库里有, 评级可筛, 别线有 = false, 隐藏历史数: 隐藏历史数0, 计数, 计数键, 有历史隐藏, 有分线, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数: 本线数0, 别线数: 别线数0, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数: 号码不全数0 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
+export default 看别人时收(function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, 当前页, pageSize, 快捷数: 快捷数0, 属性数: 属性数0, 截断, 库里有, 评级可筛, 别线有 = false, 隐藏历史数: 隐藏历史数0, 计数, 计数键, 有历史隐藏, 有分线, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数: 本线数0, 别线数: 别线数0, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数: 号码不全数0 = null, 能看小标 = false, 能看退回记录 = false, 冷却天数 }: Props) {
   const 晚 = useLateCounts(计数, 计数键);
   // 池组：四个池的数、被隐藏数；总组：总数、入池方式的数、号码不全、本线 / 别线（两组各自等 / 到 / 败，键没变的留旧数）
   const 总等 = 晚.总.态 === "等", 总败 = 晚.总.态 === "败";
@@ -539,7 +539,7 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
     const 线: string[] = [];
     if (持有 && 项目数) 线.push(`占 ${项目数} 个名额（${持有.有 + 项目数} / ${持有.上限}）`);
     线.push(项目数 ? "没跟进按节点天数收回公海" : "超时没跟进会收回公海");
-    线.push("以后退回公海就不能再领回");
+    线.push(领不回冷却话("以后退回公海", 冷却天数));
     if (公海规则.换负责人带待办) 线.push(带待办 ? "原负责人关掉的待办由你接着办" : "原负责人关掉的待办不带过来");
     const 不全 = 三态开 ? 们.filter((r) => r.号码不全).length : 0;
     if (不全) 线.push(们.length === 1 ? "号码不全，领到后记得补全" : `其中 ${不全} 位号码不全，领到后记得补全`);

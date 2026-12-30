@@ -4870,6 +4870,8 @@ it("T-0466 商机丢单：字典有「丢单原因」就能点选（390 / 1280 �
       const 定 = 框.getByRole("button", { name: /^确\s*定$/ });
       expect(await 定.isDisabled()).toBe(true);
       await 框.getByRole("combobox", { name: "丢单原因" }).click();
+      // 下拉还在展开时点会点空：等动画停了再点
+      await page.waitForFunction(() => { const e = document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)"); return !!e && !/-(enter|appear)/.test(e.className) && e.getAnimations({ subtree: true }).every((a) => a.playState !== "running"); });
       await page.locator(".ant-select-item-option").filter({ hasText: "选了别家" }).click();
       await expect.poll(() => 定.isDisabled(), { message: `宽 ${w} 选了原因，「确定」能点` }).toBe(false);
       expect(await page.evaluate(() => [...document.querySelectorAll(".ant-modal-content, .ant-modal-container, .pd-lost-reason")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5))).toBe(true);

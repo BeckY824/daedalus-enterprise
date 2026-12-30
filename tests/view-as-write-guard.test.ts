@@ -29,6 +29,7 @@ const 免判: Record<string, string[]> = {
   "src/components/NoticeBell.tsx": ["读通知动静"], // 只读：未读数和最新时间
   "src/app/(app)/customers/[id]/TodoProjectField.tsx": ["待办项目选项"], // 只读：待办能挂的项目和现挂的那个
   "src/components/AssignReplyHint.tsx": ["读分配回复提示"], // 只读：分配前的回复时长提示
+  "src/app/(app)/customers/HandoverGoneNote.tsx": ["最近移交结局"], // 只读：点旧移交消息时说清为什么没有要确认的；只有一颗收起的钮
   "src/components/NoticeSeenListener.tsx": ["看过消息"], // 不画钮；看别人时服务端直接返回、不写库（notice-seen-actions）
   "src/app/(app)/projects/new/slots/PoolClaimMarket.tsx": ["查重领取", "查重领取框数据", "查重领取复制上一条", "出口C建线索", "出口C框数据"], // 只长在新建表单里，看别人时打不开新建
   "src/app/(app)/projects/new/slots/PoolClaimSales.tsx": ["领取", "向导查号码"], // 同上
