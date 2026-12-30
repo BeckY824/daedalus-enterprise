@@ -1,6 +1,6 @@
 /**
  * T-1752：单条客户 / 单个项目 /「全部交给」的离职交接带跨线确认。发起和接手人确认两处同一套范围和判断。
- * 原负责人在市场手里的、平均 / 分线交接不走这里（仍按旧守卫）。
+ * 平均交给按分到谁逐位接手人核，一张单各带自己那几条。原负责人在市场手里的、分线交接不走这里（仍按旧守卫）。
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -14,7 +14,9 @@ import type { 组织 } from "./org-core";
 import { 离职盖住的客户, 待确认 } from "./handover-db";
 import { 原负责人在市场手里 } from "./market-transfer";
 import { 能发起跨线, 请上级转话 } from "./cross-line-transfer";
-import { 算跨线, 对确认, 缺确认话, 线已变话, type 线确认, type 跨线范围 } from "./cross-line-confirm";
+import { 交接跨线问题 } from "./owner-same-line";
+import { 交接两线问题, type 交接线行 } from "./handover-line-filter";
+import { 算跨线, 对确认, 缺确认话, 线已变话, type 线确认, type 跨线位, type 跨线范围 } from "./cross-line-confirm";
 
 export type 单条对象 = { 客户: string } | { 项目: string };
 type Db = Prisma.TransactionClient;
@@ -39,14 +41,14 @@ export async function 整批范围(db: Db, 客户ids: readonly string[], 带项�
 export async function 发起核线确认(
   db: Db, org: 组织 | null, 我: string, fromId: string, toId: string, 对象: 单条对象, 确认: readonly 线确认[] | null | undefined,
 ): Promise<发起核果> {
-  return 发起核(db, org, 我, fromId, toId, () => 范围of(db, 对象, fromId, toId), 确认);
+  return 发起核(org, 我, fromId, async () => 算跨线(toId, await 范围of(db, 对象, fromId, toId), db, org), 确认);
 }
 
 type 发起核果 = { 拒: string } | { 拒: null; 确认: 线确认[] } | null;
 
-async function 发起核(db: Db, org: 组织 | null, 我: string, fromId: string, toId: string, 取范围: () => Promise<跨线范围>, 确认: readonly 线确认[] | null | undefined): Promise<发起核果> {
+async function 发起核(org: 组织 | null, 我: string, fromId: string, 取位们: () => Promise<跨线位[]>, 确认: readonly 线确认[] | null | undefined): Promise<发起核果> {
   if (!org || 原负责人在市场手里(org, fromId)) return null;
-  const 位们 = await 算跨线(toId, await 取范围(), db, org);
+  const 位们 = await 取位们();
   const 要 = 位们.filter((x) => x.需确认);
   if (要.length && !能发起跨线(org, 我, fromId) && org.离职上级?.get(fromId) !== 我 /* 离职的人不在成员里，直属上级从这份认 */) return { 拒: 请上级转话 };
   const 话 = 对确认(位们, 确认);
@@ -58,7 +60,7 @@ async function 发起核(db: Db, org: 组织 | null, 我: string, fromId: string
 export async function 发起带确认(
   db: Db, org: 组织 | null, 我: string, fromId: string, toId: string, 客户ids: readonly string[], 批: { 确认?: readonly 线确认[]; 带项目: boolean },
 ): Promise<发起核果> {
-  return 批.确认?.length ? 发起核(db, org, 我, fromId, toId, () => 整批范围(db, 客户ids, 批.带项目, fromId, toId), 批.确认) : null;
+  return 批.确认?.length ? 发起核(org, 我, fromId, async () => 算跨线(toId, await 整批范围(db, 客户ids, 批.带项目, fromId, toId), db, org), 批.确认) : null;
 }
 
 /** 去掉已在别的待确认交接里的客户：带筛选的整批发起时不交这些，预看和发起前的核也不能算上 */
@@ -69,14 +71,55 @@ export async function 未在等的(db: Db, fromId: string, ids: readonly string[
 
 /** 整批预看用：和带确认发起同一套拒法（还没选的那句由界面处理）；null = 不归这里管 */
 export const 整批预核 = (db: Db, org: 组织 | null, 我: string, fromId: string, toId: string, 客户ids: readonly string[], 带项目: boolean): Promise<发起核果> =>
-  发起核(db, org, 我, fromId, toId, () => 整批范围(db, 客户ids, 带项目, fromId, toId), null);
+  发起核(org, 我, fromId, async () => 算跨线(toId, await 整批范围(db, 客户ids, 带项目, fromId, toId), db, org), null);
 
 /** 「全部交给」发起前的挡：旧守卫会拒、或传了确认，才按整批核；否则还是旧守卫那句（客户同线、只有项目别线 = 项目照旧留下） */
 export async function 整批挡(旧话: string | null, org: 组织 | null, 我: string, fromId: string, toId: string, 客户ids: readonly string[], 确认?: readonly 线确认[]): Promise<string | null> {
   if (!旧话 && !确认?.length) return null;
   const 带项目 = (await getBusiness()).projectMode === true;
-  const 核 = await 看全部(() => 发起核(prisma, org, 我, fromId, toId, async () => 整批范围(prisma, await 未在等的(prisma, fromId, 客户ids), 带项目, fromId, toId), 确认));
+  const 核 = await 看全部(() => 发起核(org, 我, fromId, async () => 算跨线(toId, await 整批范围(prisma, await 未在等的(prisma, fromId, 客户ids), 带项目, fromId, toId), prisma, org), 确认));
   return 核 ? 核.拒 : 旧话;
+}
+
+/** 平均交给：接手人 → 分到的客户 */
+export type 分到 = ReadonlyMap<string, readonly string[]>;
+
+/** 旧守卫逐位接手人看：自己那批两条线都有、或和 TA 不同线 = 那句话；每人分到的都同线 = null（整批两条线也放行） */
+export async function 平均旧挡(db: Db, org: 组织 | null, 分: 分到, 离职线: string | null | undefined, 行: ReadonlyMap<string, 交接线行>): Promise<string | null> {
+  for (const [to, ids] of 分) {
+    if (!ids.length) continue;
+    const 话 = 交接两线问题(ids.map((id) => 行.get(id)!), 离职线, org) ?? (await 交接跨线问题(to, { 客户: [...ids] }, db, org));
+    if (话) return 话;
+  }
+  return null;
+}
+
+/**
+ * 平均交给按分到谁核确认（发起和预看同一个）。旧守卫放得过又没带确认、或非企业版 = null，照旧；市场手里的仍是旧守卫那句。
+ * 放行时 各 = 每位接手人那张单要带的几条
+ */
+export async function 平均核线(
+  db: Db, org: 组织 | null, 我: string, fromId: string, 分: 分到, 带项目: boolean, 确认: readonly 线确认[] | null | undefined,
+  离职线: string | null | undefined, 行: ReadonlyMap<string, 交接线行>,
+): Promise<null | { 位们: 跨线位[]; 拒: string; /** 选了线也发不了 */ 硬?: true; 各?: undefined } | { 位们: 跨线位[]; 拒: null; 各: Map<string, 线确认[]> }> {
+  const 旧话 = await 平均旧挡(db, org, 分, 离职线, 行);
+  if (!org || (!旧话 && !确认?.length)) return null;
+  if (原负责人在市场手里(org, fromId)) return 旧话 ? { 位们: [], 拒: 旧话, 硬: true } : null;
+  const 位们: 跨线位[] = [], 归: [string, Set<string>][] = [];
+  let 两线: string | null = null;
+  for (const [to, ids] of 分) {
+    if (!ids.length) continue;
+    const 范围 = await 整批范围(db, ids, 带项目, fromId, to);
+    归.push([to, new Set([...范围.客户.map((id) => `客户:${id}`), ...范围.项目.map((id) => `项目:${id}`)])]);
+    const 他的位 = await 算跨线(to, 范围, db, org);
+    // 按地址判是两条线、却没有一处可选的（标签空 / 暂不分配）：照旧请分两次交
+    if (!他的位.some((x) => x.需确认)) 两线 ??= 交接两线问题(ids.map((id) => 行.get(id)!), 离职线, org);
+    位们.push(...他的位);
+  }
+  if (两线) return { 位们, 拒: 两线, 硬: true };
+  const 核 = (await 发起核(org, 我, fromId, async () => 位们, 确认))!;
+  if (核.拒 !== null) return { 位们, 拒: 核.拒 };
+  return { 位们, 拒: null, 各: new Map(归.map(([to, 键]) => [to, 核.确认.filter((x) => 键.has(`${x.种}:${x.id}`))])) };
 }
 
 /** 放行且有确认条目才写进单子 */

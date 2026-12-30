@@ -18,10 +18,26 @@ import { 发起核线确认, 整批预核, 整批范围, 范围of, 未在等的,
 import { 整理筛选, 筛选了, type 交接筛选 } from "@/lib/enterprise/handover-filter";
 import { 停用分拣 } from "@/lib/offboard-db";
 import { getBusiness } from "@/lib/business";
+import { 平均预看, type 分法 } from "@/lib/enterprise/handover-average-send";
+import { 整理线筛选, type 线筛选 } from "@/lib/enterprise/handover-line-filter";
 
 /** 同 customers/cross-line-preview.ts 的 预看位（块界线不许从客户块引，这里照写） */
 type 预看位 = Omit<跨线位, "对象"> & { 客户名: string; 对象: (跨线位["对象"][number] & { 名: string })[] };
 type 结果 = { 位们: 预看位[]; 能发起: boolean; 拒: string | null };
+
+/** 位们配上给人看的名字（按看的人打码）。要在 看全部 里调 */
+async function 带名(位们: 跨线位[]): Promise<预看位[]> {
+  const 打 = await 名字打码器();
+  const 行 = await prisma.customer.findMany({ where: { id: { in: 位们.map((x) => x.客户id) } }, select: { ...显名列, pool: { select: { customerId: true } } } });
+  const 名 = new Map(行.map((c) => [c.id, 打.名(公海名打码(客户显名(c), !!c.pool), c.id)]));
+  const 项目ids = 位们.flatMap((x) => x.对象.filter((o) => o.种 === "项目").map((o) => o.id));
+  const 项目行 = await prisma.project.findMany({ where: { id: { in: 项目ids } }, select: { id: true, name: true, customerId: true } });
+  const 项目名 = new Map(项目行.map((p) => [p.id, 打.名(p.name, p.customerId)]));
+  return 位们.map((x) => {
+    const 客户名 = 名.get(x.客户id) ?? "";
+    return { ...x, 客户名, 对象: x.对象.map((o) => ({ ...o, 名: o.种 === "客户" ? 客户名 : 项目名.get(o.id) ?? "" })) };
+  });
+}
 
 export async function 交接跨线预看(fromId: string, toId: string, 对象: 单条对象 | { 全部: true; 筛?: 交接筛选 }): Promise<结果> {
   const me = await requireUser();
@@ -57,20 +73,7 @@ export async function 交接跨线预看(fromId: string, toId: string, 对象: �
     // 「还差几处要选」是要界面去选，不算拒
     const 拒 = 核.拒 === 请上级转话 ? 请上级转话 : 位们.find((x) => x.拒话)?.拒话 ?? null;
 
-    const 打 = await 名字打码器();
-    const 行 = await prisma.customer.findMany({ where: { id: { in: 位们.map((x) => x.客户id) } }, select: { ...显名列, pool: { select: { customerId: true } } } });
-    const 名 = new Map(行.map((c) => [c.id, 打.名(公海名打码(客户显名(c), !!c.pool), c.id)]));
-    const 项目ids = 位们.flatMap((x) => x.对象.filter((o) => o.种 === "项目").map((o) => o.id));
-    const 项目行 = await prisma.project.findMany({ where: { id: { in: 项目ids } }, select: { id: true, name: true, customerId: true } });
-    const 项目名 = new Map(项目行.map((p) => [p.id, 打.名(p.name, p.customerId)]));
-    return {
-      位们: 位们.map((x) => {
-        const 客户名 = 名.get(x.客户id) ?? "";
-        return { ...x, 客户名, 对象: x.对象.map((o) => ({ ...o, 名: o.种 === "客户" ? 客户名 : 项目名.get(o.id) ?? "" })) };
-      }),
-      能发起: 拒 === null,
-      拒,
-    };
+    return { 位们: await 带名(位们), 能发起: 拒 === null, 拒 };
   });
 }
 
@@ -78,4 +81,15 @@ export async function 交接跨线预看(fromId: string, toId: string, 对象: �
 async function 整批客户(fromId: string, 筛: 交接筛选 | null): Promise<string[]> {
   if (!筛选了(筛)) return (await 停用分拣(prisma, fromId, "转交", true)).客户;
   return 未在等的(prisma, fromId, await 筛后名下客户ids(fromId, 筛));
+}
+
+/** 平均交给发起前看一眼（只读）：照此刻怎么分、哪几处要确认。发起时把 分法 原样带回 交接平均 */
+export async function 交接平均预看(fromId: string, toIds: string[], 排除: string[] = [], 筛选?: 线筛选): Promise<结果 & { 分法: 分法; 单列: string[] }> {
+  const me = await requireUser();
+  if (!(await 能交接(me, typeof fromId === "string" ? fromId : ""))) throw new Error("FORBIDDEN"); // 先认人、先挡没资格的
+  const 们 = [...new Set((Array.isArray(toIds) ? toIds : []).filter((x): x is string => typeof x === "string" && !!x && x !== fromId))];
+  if (!们.length) return { 位们: [], 能发起: true, 拒: null, 分法: [], 单列: [] };
+  const 去 = Array.isArray(排除) ? 排除.filter((x): x is string => typeof x === "string") : [];
+  const r = await 平均预看(me, fromId, 们, 去, 整理线筛选(筛选));
+  return { ...r, 位们: await 看全部(() => 带名(r.位们)) };
 }
