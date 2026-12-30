@@ -1,3 +1,4 @@
+import LeavingCover from "@/components/LeavingCover";
 import NavGone from "@/components/NavGone";
 import StatePage from "@/components/StatePage";
 import { getBusiness } from "@/lib/business";
@@ -9,11 +10,11 @@ import { getBusiness } from "@/lib/business";
 export default async function NotFound() {
   const b = await getBusiness();
   return (
-    <NavGone><StatePage
+    <NavGone><LeavingCover><StatePage
       标题="没有找到这条记录"
       说明={`这条记录可能已转给别人、已删除，或链接中的编号不正确。回${b.customer}列表按名字搜一下。`}
       动作={{ label: `回${b.customer}列表`, href: "/customers" }}
       次动作={{ label: "回首页", href: "/dashboard" }}
-    /></NavGone>
+    /></LeavingCover></NavGone>
   );
 }

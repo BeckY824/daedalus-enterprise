@@ -1,6 +1,6 @@
 "use client";
 
-import { 离开记录去哪 } from "@/lib/record-from"; import { 列表种of } from "@/lib/list-return";
+import { 离开记录去哪 } from "@/lib/record-from"; import { 盖着办 } from "@/lib/leaving"; import { 列表种of } from "@/lib/list-return";
 import { 叫停话, 清取消金额话, 取消类别, 留下待核话 } from "@/lib/project/finance-board/states";
 import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import 失效复制钮 from "@/components/LoginExpiredCopy"; import { 记滚过 } from "@/components/scroll-fade"; import { 带录音话, 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
@@ -1300,11 +1300,12 @@ export default 看别人时收(function ProjectDetail({
   };
   const 确认转给 = async (新: string) => {
     const 名 = 候选.find((m) => m.id === 新)?.name ?? "TA";
-    const ok = await 跑(() => 编辑项目(p.id, { ownerId: 新, 看到的: { ownerId: p.ownerId } }), `已转给 ${名}`, 框报错);
+    // 转完自己看不到了才走开（总管理、上级还看得到就留在这页）
+    const 要走 = !p.转后都能看 && !p.转后还能看?.includes(新);
+    const ok = await 盖着办(() => 跑(() => 编辑项目(p.id, { ownerId: 新, 看到的: { ownerId: p.ownerId } }), `已转给 ${名}`, 框报错), (x) => !!x && 要走);
     if (!ok) return;
     set转给框(false);
-    // 转完自己还看得到（总管理、上级）就留在这页，看不到才回列表
-    if (!p.转后都能看 && !p.转后还能看?.includes(新)) 走开();
+    if (要走) 走开();
   };
   const 转给名 = 转给谁 ? (候选.find((m) => m.id === 转给谁)?.name ?? "TA") : null;
 
@@ -1312,7 +1313,7 @@ export default 看别人时收(function ProjectDetail({
   const 删 = async (原因?: string) => {
     set忙(true);
     try {
-      const r = await (原因 === undefined ? 删除项目(p.id) : 删除项目(p.id, 原因));
+      const r = await 盖着办(() => (原因 === undefined ? 删除项目(p.id) : 删除项目(p.id, 原因)), (x) => x.ok);
       if (!r.ok) return r;
       走开();
     } finally {
@@ -2475,7 +2476,7 @@ export default 看别人时收(function ProjectDetail({
         onCancel={() => set放回框(false)}
         onOk={async () => {
           if (是判无效(放回判)) { set放回框(false); 开终止(); return; } // 走现有判无效：写原因、该复核的照送，不进公海
-          const ok = await 跑(() => (放回判?.选 ? 放回项目公海(p.id, 回收原因, 放回判.选) : 放回项目公海(p.id, 回收原因)), undefined, 框报错);
+          const ok = await 盖着办(() => 跑(() => (放回判?.选 ? 放回项目公海(p.id, 回收原因, 放回判.选) : 放回项目公海(p.id, 回收原因)), undefined, 框报错), (x) => !!x);
           // 企业版放回后原负责人看不到这个项目了（C-01，lib/project/pool-owner.ts 原负责人回避），回项目列表
           if (ok) { 放回稿.current?.(); set放回框(false); 走开(); }
         }}

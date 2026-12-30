@@ -1,6 +1,6 @@
 "use client";
 
-import { 离开记录去哪 } from "@/lib/record-from";
+import { 离开记录去哪 } from "@/lib/record-from"; import { 盖着办 } from "@/lib/leaving";
 import { 留落地话 } from "@/lib/landing-note";
 import { 请收起画像建议 } from "@/lib/profile-suggest-event";
 import { 认标签线 } from "@/lib/enterprise/direction-label";
@@ -858,7 +858,7 @@ export default 看别人时收(function RecordView({
       ...(手写门槛 ? { 填写: 手写设定(手写门槛, "客户退公海", "退回原因", `客户退公海:${customer.id}`) } : 选项.length ? { 原因: { 选项, 叫: "退回原因（必选）" } } : {}),
       ...预.框, 是: "退回公海",
       做: async (原因, _凭证, 线索判断) => {
-        const r = await (线索判断 ? 放进公海([customer.id], 原因 ?? null, 线索判断) : 放进公海([customer.id], 原因 ?? null));
+        const r = await 盖着办(() => (线索判断 ? 放进公海([customer.id], 原因 ?? null, 线索判断) : 放进公海([customer.id], 原因 ?? null)), (x) => x.ok && !!x.updated);
         if (!r.ok) return r;
         if (!r.updated && !r.待审批) return { ok: false, error: 没退成话(r) };
         结果 = r;
@@ -888,7 +888,7 @@ export default 看别人时收(function RecordView({
    * 回 ok:false = 框里写原因不关框；申请移交回一句话、框里原地说；直接转的给顶部撤销条
    */
   async function 发转让(o: { value: string; label: string }, 原因: string | null, 方向?: "内贸" | "外贸", 逐项?: { 说明?: string; 随转?: string[] }): Promise<转让结果> {
-    const res = await assignSalesOwner([customer.id], o.value, 原因, 方向, 逐项);
+    const res = await 盖着办(() => assignSalesOwner([customer.id], o.value, 原因, 方向, 逐项), (x) => x.ok && x.还看得到 === false);
     // 转走后自己打不开这位了：回原来那张列表（T-1757），撤销条还在
     if (res.ok && res.还看得到 === false) router.push(离开记录去哪(window.location.pathname, "/customers"));
     else router.refresh();
@@ -922,7 +922,7 @@ export default 看别人时收(function RecordView({
     可指定: 自动指定候选,
     暂停可指定: 自动暂停可指定,
     做: async (原因: string | null, 方向?: "内贸" | "外贸"): Promise<转让结果> => {
-      const r = await 自动分配(customer.id, 原因, 方向);
+      const r = await 盖着办(() => 自动分配(customer.id, 原因, 方向), (x) => x.ok && x.还看得到 === false);
       if (!r.ok) {
         router.refresh();
         return { ok: false, error: r.error };
