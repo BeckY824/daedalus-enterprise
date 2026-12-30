@@ -1,5 +1,5 @@
 /**
- * T-1752 甲二a：批量、单条转客户接上跨线确认。断言读库里的负责人、标签、操作记录。数据全是编的，不依赖今天。
+ * T-1752 第 1 轮审查补的用例：改过线的撤销、条线撤回整批拒且一行不写；两条线一批、项目改给两边都做的人照常。断言读库里的负责人、标签、操作记录。数据全是编的，不依赖今天。
  */
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath() {}, revalidateTag() {} }));
@@ -22,7 +22,8 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, 撤销改负责人, 条线撤回转让 } from "@/app/(app)/customers/actions";
+import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 请上级转话, 市场混批话 } from "@/lib/enterprise/cross-line-transfer";
 import { 缺确认话, 线已变话, 线名不认话, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 
@@ -60,6 +61,7 @@ const 认项 = (id: string, 原负责人: string, 原线: string | null, 新线:
 const 看客 = async (id: string) => { const c = await prisma.customer.findUniqueOrThrow({ where: { id } }); return `${c.salesOwnerId}/${c.bizLine}`; };
 const 看项 = async (id: string) => { const p = await prisma.project.findUniqueOrThrow({ where: { id } }); return `${p.ownerId}/${p.bizLine}`; };
 const 记录 = async () => (await prisma.auditLog.findMany({ where: { action: "assign", entity: "Customer" } })).map((l) => ({ userId: l.userId, ...JSON.parse(l.detail ?? "{}") as { 改线?: unknown[]; 确认人?: string; salesOwnerId?: string } }));
+const 话 = async () => (await prisma.auditLog.findFirstOrThrow({ where: { action: "assign", entity: "Customer" } })).summary;
 const 拒 = async (r: Awaited<ReturnType<typeof 转>>, 话: string | RegExp) => {
   expect(r.ok).toBe(false);
   if (!r.ok) typeof 话 === "string" ? expect(r.error).toBe(话) : expect(r.error).toMatch(话);
@@ -70,27 +72,31 @@ const 一套 = async (尾 = "", 主 = "n1") => { await 客(`c${尾}`, 主, "内�
 const 原样 = async (尾 = "", 主 = "n1") => { expect(await 看客(`c${尾}`)).toBe(`${主}/内贸`); expect(await 看项(`p${尾}`)).toBe(`${主}/内贸`); };
 
 
-import { 撤销改负责人, 条线撤回转让 } from "@/app/(app)/customers/actions";
-import { 编辑项目 } from "@/app/(app)/projects/actions";
 const 撤 = (原: [string, string][], 到: string, r: Awaited<ReturnType<typeof 转>>) => 以谁的身份("sys", () => 撤销改负责人(原.map(([id, 值]) => ({ id, 值 })), 到, r.ok ? r.带过来 : undefined));
-it("审1 同线转让、标签内改外后撤销：要么拒，要么标签也还原", async () => {
+/** 库里和操作记录的快照：被拒时前后应一样 */
+const 全貌 = async () => ({
+  客户: await prisma.customer.findMany({ select: { id: true, salesOwnerId: true, bizLine: true }, orderBy: { id: "asc" } }),
+  项目: await prisma.project.findMany({ select: { id: true, ownerId: true, bizLine: true }, orderBy: { id: "asc" } }),
+  记录数: await prisma.auditLog.count(),
+});
+it("审1 同线转让、标签内改外后撤销：整批拒，一行不写", async () => {
   await 客("c", "w1", "内贸"); await 项("p", "c", "w1", "内贸");
   const r = await 转("sys", ["c"], "w2", [认客("c", "w1", "内贸", "外贸"), 认项("p", "w1", "内贸", "外贸")]);
   expect(r.ok).toBe(true);
+  const 前 = await 全貌();
   const u = await 撤([["c", "w1"]], "w2", r);
-  console.log("审1", JSON.stringify(u), await 看客("c"), await 看项("p"));
-  expect(u.ok ? await 看客("c") : "拒").toMatch(/^(拒|w1\/内贸)$/);
+  expect(u.ok).toBe(false);
+  expect([await 看客("c"), await 看项("p")]).toEqual(["w2/外贸", "w2/外贸"]);
+  expect(await 全貌()).toEqual(前);
 });
 it("审2 两条线的客户一批转给两边都做的人（没改线），撤销照常", async () => {
   await 客("a", "n1", "内贸"); await 项("pa", "a", "n1", "内贸"); await 客("b", "w1", "外贸"); await 项("pb", "b", "w1", "外贸");
   const r = await 转("sys", ["a", "b"], "x");
-  console.log("审2转", JSON.stringify(r).slice(0, 300));
   expect(r.ok).toBe(true);
   const u = await 撤([["a", "n1"], ["b", "w1"]], "x", r);
-  console.log("审2", JSON.stringify(u));
   expect(u.ok).toBe(true);
 });
-it("审3 条线总管理撤回改过线的转让：要么拒，要么标签也还原", async () => {
+it("审3 条线总管理撤回改过线的转让：整批拒，一行不写", async () => {
   await prisma.user.create({ data: { id: "zn", name: "zn", email: "zn@x", password: "x", role: "SALES" } });
   await prisma.entMember.create({ data: { userId: "zn", bizRole: "director", line: "外贸" } });
   await prisma.entMember.update({ where: { userId: "mgr" }, data: { line: "外贸" } });
@@ -98,14 +104,30 @@ it("审3 条线总管理撤回改过线的转让：要么拒，要么标签也�
   const r = await 转("mgr", ["c"], "w2", [认客("c", "w1", "内贸", "外贸")]);
   expect(r.ok).toBe(true);
   当前.我 = { id: "zn", name: "zn", role: "SALES" }; 忘掉企业版范围();
+  const 前 = await 全貌();
   const u = await 以谁的身份("zn", () => 条线撤回转让("c", "转错了"));
-  console.log("审3", JSON.stringify(u), await 看客("c"));
-  expect(u.ok ? await 看客("c") : "拒").toBe("w1/内贸");
+  expect(u.ok).toBe(false);
+  expect(await 看客("c")).toBe("w2/外贸");
+  expect(await 全貌()).toEqual(前);
 });
 it("审4 上级把项目转给两边都做的人，线都一致", async () => {
   await 客("c", "n1", "内贸"); await 项("p", "c", "n1", "内贸");
   当前.我 = { id: "mgr", name: "mgr", role: "SALES" }; 忘掉企业版范围();
   const u = await 以谁的身份("mgr", () => 编辑项目("p", { ownerId: "x" }));
-  console.log("审4", JSON.stringify(u));
   expect(u.ok).toBe(true);
+});
+it("改线同时转给两边都做的人：按确认的线写，操作记录写明改了哪条线", async () => {
+  await 客("c", "n1", "外贸"); await 项("p", "c", "n1", "内贸");
+  const r = await 转("sys", ["c"], "x", [认客("c", "n1", "外贸", "外贸"), 认项("p", "n1", "内贸", "外贸")]);
+  expect(r.ok).toBe(true);
+  expect([await 看客("c"), await 看项("p")]).toEqual(["x/外贸", "x/外贸"]);
+  // 客户那一项只是确认、没改线，不算进话里
+  expect(await 话()).toContain("，业务线由内贸改为外贸");
+  expect(await 话()).not.toContain("由外贸改为");
+});
+it("只确认、线都没改：操作记录不加业务线那句", async () => {
+  await 客("c", "n1", "内贸");
+  const r = await 转("sys", ["c"], "w1", [认客("c", "n1", "内贸", "内贸")]);
+  expect(r.ok).toBe(true);
+  expect(await 话()).not.toContain("业务线由");
 });

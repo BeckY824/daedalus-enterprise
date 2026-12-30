@@ -1662,10 +1662,12 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
 
   if (res.count) {
     const 归 = reason && 原因填写开着() ? 随日志登原因("转让", 转成了.map((c) => c.id), reason, me.id) : null;
+    // 确认里没改线的项不提；客户和项目改法相同的只说一次
+    const 改了线 = [...new Set(改线.filter((x) => x.原线 !== x.新线).map((x) => `由${x.原线 || "—"}改为${x.新线}`))];
     await recordAudit({
       同笔: 归?.同笔,
       user: me, action: "assign", entity: "Customer", targets: { ids: 转成了.map((c) => c.id) },
-      summary: `把 ${转成了.length} 名${b.customer}的销售负责人改为「${(await prisma.user.findUnique({ where: { id: salesOwnerId }, select: { name: true } }))?.name ?? salesOwnerId}」${reason ? `（${reason}）` : ""}${没转成.length ? `（${没转成.length} 名刚被别人改了负责人，没转）` : ""}`,
+      summary: `把 ${转成了.length} 名${b.customer}的销售负责人改为「${(await prisma.user.findUnique({ where: { id: salesOwnerId }, select: { name: true } }))?.name ?? salesOwnerId}」${改了线.length ? `，业务线${改了线.join("、")}` : ""}${reason ? `（${reason}）` : ""}${没转成.length ? `（${没转成.length} 名刚被别人改了负责人，没转）` : ""}`,
       // 原值也记下：撤销提示条过了时限（6 秒，≥100 位 10 秒），还能照着这里手工改回去（排查 D1）
       detail: { ids, salesOwnerId, 原负责人: 转成了.map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId })), ...(没转成.length ? { 没转成 } : {}), ...(reason ? { 转让原因: reason } : {}), ...(说明 ? { 转让说明: 说明, 随客户转的项目: 勾的 } : {}), ...(改线.length ? { 改线: 改线.map((x) => ({ 种: x.种, id: x.id, 原线: x.原线, 新线: x.新线 })), 确认人: me.id } : {}) },
     });

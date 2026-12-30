@@ -33,6 +33,7 @@ import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead
 import { 批分两次交话, 留别线话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
+import { 缺确认话 } from "@/lib/enterprise/cross-line-confirm";
 import { 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -188,15 +189,25 @@ describe("4 留给原负责人的别线项目：挂着它的待办和跟进计�
     f1: (await prisma.followPlan.findUnique({ where: { id: 活.f1.id } }))?.ownerId, f2: (await prisma.followPlan.findUnique({ where: { id: 活.f2.id } }))?.ownerId,
     f3: (await prisma.followPlan.findUnique({ where: { id: 活.f3.id } }))?.ownerId, f4: (await prisma.followPlan.findUnique({ where: { id: 活.f4.id } }))?.ownerId,
   });
-  it("转让（assignSalesOwner）：内贸客户转内贸接手人，外贸项目和它挂的待办、计划留在原负责人，别的随客户走", async () => {
+  it("转让（assignSalesOwner）：带外贸项目要确认业务线；不带确认一行不写，带了项目连同待办、计划跟着走", async () => {
     const c = await 客户(内甲.id, "内贸");
     const 内 = await 项目(c, 内甲.id, "内贸");
     const 外 = await 项目(c, 内甲.id, "外贸");
     const 活 = await 造活(c, 内甲.id, 内, 外);
-    const r = await 以(系统, () => assignSalesOwner([c], 内乙.id, null, undefined, { 说明: "摘要" }));
+    const 原 = await 谁的(活);
+    const 拒 = await 以(系统, () => assignSalesOwner([c], 内乙.id, null, undefined, { 说明: "摘要" }));
+    expect(拒).toEqual({ ok: false, error: 缺确认话 });
+    expect((await prisma.customer.findUnique({ where: { id: c } }))?.salesOwnerId).toBe(内甲.id);
+    expect(await 谁的(活)).toEqual(原);
+    const 确认 = [
+      { 种: "客户" as const, id: c, 原负责人: 内甲.id, 原线: "内贸", 新线: "内贸" as const },
+      { 种: "项目" as const, id: 内, 原负责人: 内甲.id, 原线: "内贸", 新线: "内贸" as const },
+      { 种: "项目" as const, id: 外, 原负责人: 内甲.id, 原线: "外贸", 新线: "外贸" as const },
+    ];
+    const r = await 以(系统, () => assignSalesOwner([c], 内乙.id, null, undefined, { 说明: "摘要", 确认 }));
     expect(r.ok).toBe(true);
-    expect(await 谁的(活)).toEqual({ t1: 内甲.id, t2: 内乙.id, t3: 内乙.id, f1: 内甲.id, f2: 内甲.id, f3: 内乙.id, f4: 内乙.id });
-    expect((await prisma.project.findUnique({ where: { id: 外 } }))?.ownerId).toBe(内甲.id);
+    expect(await 谁的(活)).toEqual({ t1: 内乙.id, t2: 内乙.id, t3: 内乙.id, f1: 内乙.id, f2: 内乙.id, f3: 内乙.id, f4: 内乙.id });
+    expect((await prisma.project.findUnique({ where: { id: 外 } }))?.ownerId).toBe(内乙.id);
   });
   it("离职交接（交接客户 → 接手人确认交接）：同一条规矩，回执说清留下几个别线项目", async () => {
     const c = await 客户(离职.id, "内贸");
@@ -283,13 +294,14 @@ describe("8 回收站恢复项目：别线不跟客户走", () => {
 });
 
 describe("批量转让混着两条线：提示点名第一位、说还有几位、说清整批没有分", () => {
-  it("assignSalesOwner：一位同线、两位别线 = 整批不动，话里点名第一位别线客户、另有 1 位、整批没有分配", async () => {
+  it("assignSalesOwner：一位同线、两位别线、没带确认 = 整批不动；点名第一位别线客户、另有几位的话仍由 客户跨线问题 给", async () => {
     const a = await 客户(内甲.id, "内贸");
     const b = await 客户(内甲.id, "外贸");
     const c = await 客户(内甲.id, "外贸");
     const r = await 以(系统, () => assignSalesOwner([a, b, c], 内乙.id, null, undefined, { 说明: "摘要" }));
-    expect(r.ok).toBe(false);
-    const 话 = (r as { error: string }).error;
+    // T-1752：上级跨线转先要确认业务线
+    expect(r).toEqual({ ok: false, error: 缺确认话 });
+    const 话 = (await 以(系统, () => 客户跨线问题(内乙.id, [a, b, c]))) ?? "";
     const 名 = (await prisma.customer.findMany({ where: { id: { in: [b, c] } }, select: { name: true } })).map((x) => x.name);
     expect(名.some((n) => 话.includes(`「${n}」`))).toBe(true);
     expect(话).toContain("另有 1 位也不是同一条线");

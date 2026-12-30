@@ -116,8 +116,9 @@ describe("P-转-65 各写入口", () => {
   });
   it("编辑项目换负责人：跨线拒、同线过", async () => {
     const 拒 = await 以(管, () => 编辑项目(ids.pP1, { ownerId: 外甲.id }));
-    expect(拒).toMatchObject({ ok: false });
-    expect(String((拒 as { error: string }).error)).toContain("邀请他做组员");
+    // T-1752：系统管理员可带确认跨线转，不带就一行不写
+    expect(拒).toEqual({ ok: false, error: 缺确认话 });
+    expect((await prisma.project.findUnique({ where: { id: ids.pP1 } }))?.ownerId).toBe(内甲.id);
     expect((await 以(管, () => 编辑项目(ids.pP1, { ownerId: 内乙.id }))).ok).toBe(true);
   });
   it("公海分配（客户、项目）：跨线拒；公海领取本件不拦（交给 pool_by_line 开关）", async () => {
