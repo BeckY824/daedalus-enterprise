@@ -192,7 +192,7 @@ function 阶段条件(sp: { phase?: string; open?: string }, 字典: 阶段字�
   return { 阶段, where };
 }
 
-/** 项目详情页中栏名单最多列这么多个项目（按最近改过排，读名单项目）；项目列表 11-11 起服务端分页，不再受它限 */
+/** 项目详情页中栏名单最多列这么多个项目（新建的在前，读名单项目）；项目列表 11-11 起服务端分页，不再受它限 */
 export const 项目上限 = 500;
 /** 中栏名单先筛后截时最多往后取几批（每批 项目上限 个，最多扫 2000 行；读名单项目） */
 export const 名单最多批 = 4;
@@ -1252,7 +1252,7 @@ export type 名单项目 = {
 };
 
 /**
- * 企业版项目详情页的中栏名单（P11）：和项目页同一个范围——同一个按可见范围筛过的 prisma、同样按最近改过排、同样最多 项目上限 个，
+ * 企业版项目详情页的中栏名单（P11）：和项目页同一个范围——同一个按可见范围筛过的 prisma、同样按列表默认序（新建的在前）排、同样最多 项目上限 个，
  * 不另开权限口子。不跑超时回收（那是项目页列表的事，详情页每点一个都扫一遍太重）
  */
 async function 读名单项目未打码(me: { id: string; role?: string }, 字典: 阶段字典): Promise<{ rows: 名单项目[]; 取到上限: boolean }> {
@@ -1262,8 +1262,8 @@ async function 读名单项目未打码(me: { id: string; role?: string }, 字�
   const where = 市场 ? { AND: [{ ...项目不在公海 }, 市场项目条件(me.id, 市场.圈), { OR: [{ ownerId: { in: 市场.圈 } }, { members: { some: { userId: me.id, inviteStatus: "JOINED" } } }] }] } : { ...项目不在公海 };
   const 取一批 = (批: number) => prisma.project.findMany({
     where,
-    // 分批往后取要排得稳：同一时刻改过的按 id 再排一道，批和批之间不重不漏
-    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    // 和项目列表默认序一样（记沟通不挪位置）；同一时刻建的按 id 再排一道，分批往后取时批和批之间不重不漏
+    orderBy: 列表默认序,
     skip: 批 * 项目上限,
     take: 项目上限,
     select: {
@@ -1293,7 +1293,7 @@ async function 读名单项目未打码(me: { id: string; role?: string }, 字�
   const [可见, 后售们] = await Promise.all([看得到的客户(列.map((r) => r.customerId)), org ? 后售项目们(列) : Promise.resolve(new Set<string>())]);
   const 最近ids = 列.flatMap((r) => (有规矩("项目") && r.followUps[0] ? [r.followUps[0].followUp.id] : [])); const 被遮 = 最近ids.length ? await 被遮的沟通们(me, 最近ids) : new Set<string>(); const 档 = await 沟通给看档(me, 最近ids.length ? 列.flatMap((r) => (r.followUps[0] ? [{ ...r.followUps[0].followUp, customerId: r.customerId }] : [])) : [], undefined, new Set(列.filter((r) => r.customer.pool).map((r) => r.customerId))); // 「最近一句」按项目详情同一判定遮（被遮的沟通们：隔级建的、市场视角进不了详情的项目上别人记的）：一批取完，不逐行查
   return {
-    // 筛后超了上限被截掉，或封顶时后面还没取完：提示「这里只有最近改过的 N 个」（N = 筛后列出的条数）
+    // 筛后超了上限被截掉，或封顶时后面还没取完：提示「这里只有最近新建的 N 个」（N = 筛后列出的条数）
     取到上限: 进得去.length > 项目上限 || 后面还有,
     rows: 列.map((r) => {
       const 露 = 露客户(me, r, 可见);
