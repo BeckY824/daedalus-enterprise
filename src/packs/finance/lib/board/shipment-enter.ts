@@ -4,8 +4,7 @@
  */
 import { 通知文字打码, 通知里的项目名 } from "@/lib/enterprise/notice-mask";
 import { randomUUID } from "node:crypto";
-import type { Prisma } from "@/generated/prisma";
-import { 包库带原始 } from "@/lib/pack-db";
+import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织于 } from "@/lib/enterprise/org";
@@ -31,7 +30,7 @@ const 提交后推 = (ids: readonly string[]) => prisma.$transaction(async () =>
   .then(() => 推通知们(ids))
   .catch((e: unknown) => console.warn("[发货] 通知没推出：", e instanceof Error ? e.name : "未知错误"));
 
-export async function 进生产备货建发货单(tx: Prisma.TransactionClient, projectId: string, 从: { phase: string; node: string }, 到: { phase: string; node: string; result: string | null }): Promise<void> {
+export async function 进生产备货建发货单(tx: 包库型<"财务">, projectId: string, 从: { phase: string; node: string }, 到: { phase: string; node: string; result: string | null }): Promise<void> {
   if (!财务板块开着() || 到.result || 到.phase !== 备货位.phase || 到.node !== 备货位.node || (节点序号(从, 企业版字典) >= 节点序号(备货位, 企业版字典) && !是往前推(到, 从, 企业版字典)) || (await 视图中跳过())) return;
   await 系统写(() => 看全部(async () => {
     // 有在走的、或已经发过签收过的（退回来重走不再建空单，真要再发由负责人点「需要发货」）

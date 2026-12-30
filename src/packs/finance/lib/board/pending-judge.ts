@@ -2,7 +2,7 @@
  * 财务待办「老订单提成待定」（T-1488，E-1692）：已交付结清、还没选线下 / 系统算的老订单，财务逐个或勾多个一起选。
  * 看得到 = 能判待判定（财务名单和系统管理员）且打得开这个项目。选的时候逐个走 判待判定提成，这里不另写判定。
  */
-import { 包库, 整库 } from "@/lib/pack-db";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
@@ -69,7 +69,7 @@ export async function 读老订单提成待定(me: 判的人, 现在: Date = new
     const 行: 老订单行[] = [];
     for (const c of 这页) {
       const p = 项目of.get(c.id)!;
-      const 差什么 = await 系统算差什么(整库("财务"), p);
+      const 差什么 = await 系统算差什么(包库("财务"), p);
       行.push({
         id: p.id, projectId: p.id, 客户: p.customer?.name ?? null, 项目: p.name, 链: `/projects/${encodeURIComponent(p.id)}`,
         ...(p.settleAmount != null ? { 金额: p.settleAmount, 币种: p.settleCurrency ?? p.currency } : { 金额: 取项目合同金额(p).数, 币种: 合同格币种(p) }),

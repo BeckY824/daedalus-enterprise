@@ -12,6 +12,7 @@ import { 只取合同格, type 项目合同格 } from "@/lib/project/order-amoun
 import { 算一份, 分, 元, type 到账, type 币额 } from "@/packs/finance/lib/board/money";
 
 import { 要走改合同话 } from "@/lib/project/settle-words";
+import type { 包库型 } from "@/lib/pack-db";
 export { 要走改合同话 };
 /** 首页 AI 的系统提示里加的一句；总开关关着是空串 */
 export const AI改合同提示 = (): string => (财务板块开着() ? "\n- 「签订合同」完成以后，合同金额和币种你改不了，要请人到项目页走「发起变更」" : "");
@@ -55,7 +56,7 @@ export const 跟着办的事 = (话: readonly string[]): string[] =>
 export const 看不全提示 = "改完以后有要跟着办的事（退款、发票或提成），请看得到这个项目的人核对";
 
 /** 合同改了以后要人跟着办的事（只提示，不动账）：多收了要退款、多开了票要作废重开、已固定的提成差多少。加减都走 money.ts */
-export async function 连带提示(tx: Prisma.TransactionClient, projectId: string, 原: 合同金额, 后: 合同金额): Promise<string[]> {
+export async function 连带提示(tx: 包库型<"财务">, projectId: string, 原: 合同金额, 后: 合同金额): Promise<string[]> {
   if (钱没变(原, 后)) return [];
   const 应收 = 币额们(后), 话: string[] = [];
   const 收 = await tx.entProjectPayment.findMany({ where: { projectId, confirmedAt: { not: null } } });
@@ -91,7 +92,7 @@ export function 改前合同们<T extends { id: string; amount: number; currency
 }
 
 /** 生效以后卡上写的：和生效那一刻同一套算法、按现在的款和票算。提成是生效以后才固定的，已经按新合同算，不提 */
-export async function 生效后提示(tx: Prisma.TransactionClient, projectId: string, 原: 合同金额, 现: 合同金额, 生效于: Date | null): Promise<string[]> {
+export async function 生效后提示(tx: 包库型<"财务">, projectId: string, 原: 合同金额, 现: 合同金额, 生效于: Date | null): Promise<string[]> {
   const 话 = await 连带提示(tx, projectId, 原, 现);
   const 固定 = (await tx.entCommission.findUnique({ where: { projectId }, select: { fixedAt: true } }))?.fixedAt;
   return 固定 && 生效于 && 固定 >= 生效于 ? 话.filter((h) => !h.startsWith("提成")) : 话;

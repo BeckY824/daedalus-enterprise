@@ -3,7 +3,7 @@ import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import type { Prisma } from "@/generated/prisma";
 import type { 没算出来说明 } from "@/lib/pack-slots";
 import { 看得到的项目号 } from "@/lib/agent/records-reply";
-import { 包库, 包库不限范围, 整库, 整库不限范围 } from "@/lib/pack-db";
+import { 包库, 包库不限范围, 整库 } from "@/lib/pack-db";
 import { 限定的我 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -42,7 +42,7 @@ export async function 钱表收到项目(userId: string, 提成表: boolean, 查
   if (!提成表) return { ids: await 看得到的项目号(userId), 看得到提成: [] };
   const 视 = 提成表 ? await 视图外部拒() : null;
   if (视) return { ids: [], 看得到提成: [], 拒: 视.error };
-  const 我 = await 限定的我(整库不限范围("财务"));
+  const 我 = await 限定的我(包库不限范围("财务"));
   const 本人 = 提成表 ? await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } }) : null;
   // 企业版提成一律按 能看提成 过（11-01 只认业务角色，账号管理员不再整张放行）；别的版本照旧老板看全部
   if (我 === null && !(有规矩("财务") || 本人?.role !== "ADMIN")) return { ids: null, 看得到提成: [] };
@@ -115,23 +115,23 @@ export async function 没算出来的提成(userId: string, 看得到提成: str
   const 开 = 结算开着();
   const 我 = await defaultClient.user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
   const 问的人 = 我 ?? { id: userId, role: "" }, org = await 读组织();
-  const 藏 = await 底价对我隐藏们(问的人, 们.map((p) => p.ownerId), org, 整库不限范围("财务")), 藏公式 = !一律看得到底价(问的人, org);
+  const 藏 = await 底价对我隐藏们(问的人, 们.map((p) => p.ownerId), org, 包库不限范围("财务")), 藏公式 = !一律看得到底价(问的人, org);
   const 按公式的 = new Set<string>();
-  for (const id of new Set(们.map((p) => p.ownerId))) if ((await 事务里负责人的口径(整库不限范围("财务"), id)).口径 === "公式") 按公式的.add(id);
+  for (const id of new Set(们.map((p) => p.ownerId))) if ((await 事务里负责人的口径(包库不限范围("财务"), id)).口径 === "公式") 按公式的.add(id);
   const 原因of = async (p: (typeof 们)[number]): Promise<string> => {
     const 不计 = 不计提原因(p);
     if (不计) return 不计;
     if (p.phase !== "订单") return 没固定原因.没进订单;
-    if (!p.entCommission?.fixedMode && (await 是导入单不计(整库不限范围("财务"), p.id))) return 没固定原因.导入单;
+    if (!p.entCommission?.fixedMode && (await 是导入单不计(包库不限范围("财务"), p.id))) return 没固定原因.导入单;
     if (开 && !(p.settleStatus === 结算状态值.已确认 && p.settleAmount != null)) return 没固定原因.没确认;
     if (口径关着(p)) return 口径关着话;
     // 按公式提成：缺什么、谁能看到缺的是哪一项，都照提成卡那一份（T-0699）
     if (按公式的.has(p.ownerId)) {
-      const t = await 读项目提成(问的人, p, p.members.map((m) => m.userId), org, () => "", 整库不限范围("财务"));
+      const t = await 读项目提成(问的人, p, p.members.map((m) => m.userId), org, () => "", 包库不限范围("财务"));
       return 公式没算出来话(t?.提示 ?? t?.公式?.没数, t?.公式?.后);
     }
     // 旧的底价 0 当没填：没固定的原因 判不出来时按没底价说
-    return (await 没固定的原因(整库不限范围("财务"), p, 藏.get(p.ownerId) ?? true, 藏公式)) ?? (p.entCommission?.basePrice === 0 ? 没固定原因.没底价 : 没固定原因.说不准);
+    return (await 没固定的原因(包库不限范围("财务"), p, 藏.get(p.ownerId) ?? true, 藏公式)) ?? (p.entCommission?.basePrice === 0 ? 没固定原因.没底价 : 没固定原因.说不准);
   };
   const 行: { 项目: string; 原因: string }[] = [];
   for (let i = 0; i < 们.length; i += 一批)

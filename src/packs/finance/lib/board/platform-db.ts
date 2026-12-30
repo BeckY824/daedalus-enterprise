@@ -29,11 +29,12 @@ import { 过节点订单低价话, 订单金额带到预计 } from "@/packs/fina
 import { 名字号打码 } from "@/lib/name-phone";
 import { 有打码样子 } from "@/lib/enterprise/name-restore";
 import { 只财务话, 作废批次话, 作废不能加单话, 进批锁话, 有到账不能作废话, 流水号重复话, 没开话, 批不在话, 到账不在话, 别人先点话, 到账多了话, 已结清话 } from "@/lib/project/finance-board/platform-words";
+import type { 包库型 } from "@/lib/pack-db";
 
 export { 只财务话, 作废批次话, 作废不能加单话, 进批锁话, 有到账不能作废话, 流水号重复话 };
 
 type 操作人 = 谁 & { name: string };
-type Tx = Prisma.TransactionClient;
+type Tx = 包库型<"财务">;
 export type 结果 = { ok: true } | { ok: false; error: string };
 const 拒 = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const 好 = { ok: true as const };
@@ -431,7 +432,7 @@ export async function 作废到账(me: 操作人, receiptId: string, reason: str
   if (!头.ok) return 头;
   const 前 = await prisma.entPlatformReceipt.findUnique({ where: { id: String(receiptId ?? "") }, select: { settleId: true, settle: { select: { status: true } } } });
   if (!前) return 拒(到账不在话);
-  const 单 = 前.settle.status === "已结清" ? await 批里活单(prisma as unknown as Tx, 前.settleId) : []; // 只有撤已结清批次的到账才写各单
+  const 单 = 前.settle.status === "已结清" ? await 批里活单(prisma, 前.settleId) : []; // 只有撤已结清批次的到账才写各单
   const 果 = await 头.写(() => 查完再写(async (tx) => {
     const r = await tx.entPlatformReceipt.findUnique({ where: { id: String(receiptId ?? "") }, include: { settle: { select: { platform: true, status: true } } } });
     if (!r) return 拒(到账不在话);
@@ -474,7 +475,7 @@ async function 还是那几个数(tx: Tx, settleId: string, 看到: 结清看到
 export async function 结清批次(me: 操作人, settleId: string, 看到: 结清看到, 现在: Date = new Date()): Promise<结果> {
   const 头 = await 财务开头(me);
   if (!头.ok) return 头;
-  const 单 = await 批里活单(prisma as unknown as Tx, String(settleId ?? ""));
+  const 单 = await 批里活单(prisma, String(settleId ?? ""));
   return 头.写(() => 查完再写(async (tx) => {
     const b = await 读批(tx, settleId);
     if (!b) return 拒(批不在话);
@@ -498,7 +499,7 @@ export async function 作废批次(me: 操作人, settleId: string, reason: stri
   if (!因) return 拒("写一下为什么作废");
   const 头 = await 财务开头(me);
   if (!头.ok) return 头;
-  const 单 = await 批里活单(prisma as unknown as Tx, String(settleId ?? ""));
+  const 单 = await 批里活单(prisma, String(settleId ?? ""));
   const 果 = await 头.写(() => 查完再写(async (tx) => {
     const b = await 读批(tx, settleId);
     if (!b) return 拒(批不在话);

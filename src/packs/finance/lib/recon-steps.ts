@@ -35,6 +35,7 @@ import { 结算底价名 } from "@/lib/project/settle-names";
 import { 填结算, 改已开票金额, 确认结算 } from "@/packs/finance/lib/settle-write";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 不提醒底价 } from "@/packs/finance/lib/board/base-price-tell";
+import type { 包库型 } from "@/lib/pack-db";
 
 export type 值 = string | number | boolean | null;
 export type 列值 = Record<string, 值>;
@@ -77,7 +78,7 @@ const 空底价行: 列值 = Object.fromEntries(["basePrice", "basePriceCurrency
 
 export type 现状 = { 列: 列值; 项: { id: string; name: string; 在: boolean; 已确认: boolean; 固定: boolean } };
 /** 一行现在的样子 + 它那个订单的状态。行没了 = 空 */
-export async function 读现状(tx: Prisma.TransactionClient, 实: 实体, id: string): Promise<现状 | null> {
+export async function 读现状(tx: 包库型<"财务">, 实: 实体, id: string): Promise<现状 | null> {
   return 看全部(async () => {
     const 行 = 实 === "项目" ? { projectId: id }
       : 实 === "合同" ? await tx.entProjectContract.findUnique({ where: { id } })
@@ -111,7 +112,7 @@ export function 拆两表(数据: 列值): { 主: Record<string, unknown>; 底�
   return { 主, 底价行 };
 }
 /** 撤回时还项目那几列。列名写明（没给的是 undefined = 不动）：project-node-write-guard 要看得出没写节点、结局 */
-export async function 还项目(tx: Prisma.TransactionClient, id: string, 主: Record<string, unknown>): Promise<void> {
+export async function 还项目(tx: 包库型<"财务">, id: string, 主: Record<string, unknown>): Promise<void> {
   const 列 = 主 as Prisma.ProjectUncheckedUpdateInput;
   await tx.project.update({ where: { id }, data: {
     contractAmount: 列.contractAmount, contractCurrency: 列.contractCurrency, brokerFee: 列.brokerFee, invoiceAmountOverride: 列.invoiceAmountOverride, invoicedAmount: 列.invoicedAmount,

@@ -1,5 +1,4 @@
 /** 项目丢单 / 取消时，等财务审的合同变更自动撤回（T-1395）；丢单时待开的开票申请同样（T-1411）。改项目节点里调：事务里，只用 tx；通知只发站内 */
-import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织于 } from "@/lib/enterprise/org";
@@ -12,14 +11,15 @@ import { 丢了 } from "@/packs/finance/lib/board/change-guard";
 import { 已取消项目 } from "@/packs/finance/lib/board/refund-new";
 import { 变更状态们 } from "@/lib/project/finance-board/states";
 import { 财务名单们 } from "@/packs/finance/lib/finance-required-db";
+import type { 包库型 } from "@/lib/pack-db";
 
 /** 提的人、现任负责人里还打得开这个项目的：换过负责人的单，原来那位不再收 */
-async function 还能看的(tx: Prisma.TransactionClient, org: Awaited<ReturnType<typeof 读组织于>>, projectId: string, ids: (string | null)[]): Promise<string[]> {
+async function 还能看的(tx: 包库型<"财务">, org: Awaited<ReturnType<typeof 读组织于>>, projectId: string, ids: (string | null)[]): Promise<string[]> {
   const 人们 = await 分段查(ids.filter((x): x is string => !!x), (段) => tx.user.findMany({ where: { id: { in: 段 } }, select: { id: true, role: true } }));
   return (await 打得开的(org, 人们, projectId, tx)).map((u) => u.id);
 }
 
-export async function 丢单撤变更(tx: Prisma.TransactionClient, projectId: string, byId: string, 现在: Date = new Date()): Promise<void> {
+export async function 丢单撤变更(tx: 包库型<"财务">, projectId: string, byId: string, 现在: Date = new Date()): Promise<void> {
   if (!财务板块开着()) return;
   await 看全部(async () => {
     const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, result: true, exceptionCategoryId: true, ownerId: true } });
@@ -49,7 +49,7 @@ export async function 丢单撤变更(tx: Prisma.TransactionClient, projectId: s
 export const 丢单留了钱 = (f: { cancelStatus: string | null; cancelKeepAmount: number | null } | null): boolean => f?.cancelStatus === "已核" && (f.cancelKeepAmount ?? 0) > 0;
 
 /** 只管丢单；订单取消（异常状态）不撤，由财务看 */
-export async function 丢单撤开票申请(tx: Prisma.TransactionClient, projectId: string, byId: string, 现在: Date = new Date()): Promise<void> {
+export async function 丢单撤开票申请(tx: 包库型<"财务">, projectId: string, byId: string, 现在: Date = new Date()): Promise<void> {
   if (!财务板块开着()) return;
   await 看全部(async () => {
     const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, result: true, ownerId: true } });

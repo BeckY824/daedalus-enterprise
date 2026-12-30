@@ -16,6 +16,7 @@ import { 结算开着 } from "@/lib/project/settle-switch";
 import { 节点必填, 节点推进管, 拼缺必填话, type 必填数据, type 必填项 } from "@/lib/project/required";
 import { 字典of, 节点序号 } from "@/lib/project/nodes";
 import type { 组织规则 } from "@/lib/project/org-rules";
+import type { 包库型 } from "@/lib/pack-db";
 
 type 谁 = { id: string; role?: string | null; name?: string };
 type 项目 = { ownerId: string; pooledAt?: Date | null; phase: string };
@@ -25,7 +26,7 @@ type 项目 = { ownerId: string; pooledAt?: Date | null; phase: string };
  *   - 大于 0 才算填了（E-1540 第 4 条），空和旧的 0 都是没填；提成已经固定的不再要（那时底价改不了）
  *   - 不要底价：提成已线下结清（不在系统计提）、负责人此刻按结算金额、或没用到底价的自定义公式提成（T-0699；用到底价的公式照要；「每人选结算口径」没开 = 都按底价）
  */
-export async function 读底价格(tx: Prisma.TransactionClient, projectId: string): Promise<{ 填了: boolean; 不要: boolean }> {
+export async function 读底价格(tx: 包库型<"财务">, projectId: string): Promise<{ 填了: boolean; 不要: boolean }> {
   // 只判填没填、不回给页面：绕开可见范围读（同 读必填数据 读客户）
   const p = await 看全部(() => tx.project.findUnique({ where: { id: projectId }, select: { ownerId: true, commissionOfflineSettledAt: true, entCommission: { select: { basePrice: true, fixedAt: true } } } }));
   if (!p) return { 填了: false, 不要: false };
@@ -69,7 +70,7 @@ export async function 缺必填话(tx: Pick<Prisma.TransactionClient, "user" | "
  * 没配底价、节点推进不管这个项目：直接回，不查库
  */
 export async function 商机漏底价(
-  规则: 组织规则, me: 谁, p: 项目 & { id: string; node: string; result?: string | null; createdAt: Date; commissionOfflineSettledAt?: Date | null; commissionOfflinePendingAt?: Date | null }, org: 组织 | null, db: Prisma.TransactionClient,
+  规则: 组织规则, me: 谁, p: 项目 & { id: string; node: string; result?: string | null; createdAt: Date; commissionOfflineSettledAt?: Date | null; commissionOfflinePendingAt?: Date | null }, org: 组织 | null, db: 包库型<"财务">,
 ): Promise<{ 能填: boolean } | null> {
   if (p.phase !== "商机" || p.result || p.pooledAt || 不催底价(p) || !节点推进管(规则, p)) return null;
   const 字典 = 字典of(true), 在 = 节点序号(p, 字典);

@@ -38,6 +38,7 @@ import { 公式引用, 看到的版本of, type 存的公式 } from "@/packs/fina
 import { 取档汇率, 固定行算式, 固定行算式合计, 清固定列, 写回按人设置 } from "@/packs/finance/lib/commission-tiers-db";
 import { 卡上的组员, 去掉离职组员, 固定那位的账号, 能分的人 } from "@/packs/finance/lib/commission-left";
 import { 到卡, 提成落点 } from "@/lib/project/proof-card"; import { type 每人一份, 提成负责人, 读分配快照, 快照分配, 记分配快照, 固定提成币种,
+import type { 包库型 } from "@/lib/pack-db";
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成, 底价对我隐藏 as 底价对我隐藏纯, 有效底价, 显示底价,
   看到的溢价对得上, 会冲掉公式, 提成公式键, 档一样, type 结算口径, type 结算金额实际, type 有效比例, type 提成算式,
@@ -325,7 +326,7 @@ export async function 改按人提成比例(me: 谁, input: unknown): Promise<�
  *   - 每固定一个项目留一条操作记录（action = 补固定动作，同事务，要么都有要么都没有）
  */
 async function 配好比例补固定(
-  tx: Prisma.TransactionClient, me: 谁,
+  tx: 包库型<"财务">, me: 谁,
   改了: { userId: string; 前: 单设比例 | null; 后: 单设比例 | null }[],
   前全: 按人提成比例, 后全: 按人提成比例,
 ): Promise<补固定条[]> {
@@ -512,7 +513,7 @@ export type 固定假设 = { settleAmount: number | null; settleCurrency: string
 type 固定列 = { fixedAt: Date; fixedOwnerId: string; fixedDeal: number; fixedBase: number | null; fixedRateBase: number | null; fixedRatePremium: number | null; fixedTotal: number; fixedMode?: string; fixedRateAmount?: number | null; fixedCurrency?: string; fixedPremiumTiers: string | null; fixedTierFxRate: number | null; fixedFormula?: string };
 
 /** 此刻固定会写进去什么，不会固定就回原因。只读：固定实际提成 和核对表预演都走这里，不另写一份判断。试公式 = 保存前试算：当负责人已经按这条公式提成。人核过 = 财务确认结算、保存公式：公式用到的费用空着按 0；别的都是系统自己补，没人核对，空着就先不固定（T-0699） */
-export async function 算固定(tx: Prisma.TransactionClient, projectId: string, 此刻?: Date, 设?: 固定假设, 试公式?: 存的公式, 人核过 = !!试公式, 这次是导入?: boolean): Promise<{ 数据: 固定列; /** 公式用到、空着按 0 算的费用 */ 缺费?: 缺费项[] } | { 因: string }> {
+export async function 算固定(tx: 包库型<"财务">, projectId: string, 此刻?: Date, 设?: 固定假设, 试公式?: 存的公式, 人核过 = !!试公式, 这次是导入?: boolean): Promise<{ 数据: 固定列; /** 公式用到、空着按 0 算的费用 */ 缺费?: 缺费项[] } | { 因: string }> {
   const 有 = await tx.entCommission.findUnique({ where: { projectId } });
   if (有?.fixedAt) return { 因: 没固定原因.已固定 };
   const c = 设 ? 设 : 有;
@@ -559,7 +560,7 @@ export async function 算固定(tx: Prisma.TransactionClient, projectId: string,
   return { 数据: { fixedAt, fixedOwnerId: p.ownerId, fixedDeal: 算.成交金额, fixedBase: 算.项目底价, fixedRateBase: 比例.底价比例, fixedRatePremium: 比例.溢价比例, fixedTotal: 算.合计, fixedPremiumTiers: 比例.溢价分档 ? JSON.stringify(比例.溢价分档) : null, fixedTierFxRate: 算.档汇率 ?? null } };
 }
 /** 按此刻的成交金额、底价、比例（负责人单设的 → 业务线那一套）把实际提成固定下来。底价没填、已经固定过 → 不动，返回 false */
-export async function 固定实际提成(tx: Prisma.TransactionClient, projectId: string, 此刻?: Date, 人核过 = false, 这次是导入?: boolean): Promise<boolean> {
+export async function 固定实际提成(tx: 包库型<"财务">, projectId: string, 此刻?: Date, 人核过 = false, 这次是导入?: boolean): Promise<boolean> {
   const r = await 算固定(tx, projectId, 此刻, undefined, undefined, 人核过, 这次是导入);
   if (!("数据" in r)) return false;
   const 分 = await tx.entCommissionSplit.findMany({ where: { projectId }, orderBy: { percent: "desc" } });
@@ -663,7 +664,7 @@ export async function 分到人补底价提醒(tx: Pick<Prisma.TransactionClient
  * 退出订单清掉已固定的实际提成时写一条操作记录（E-531）：谁（操作人）、从哪、改到哪、清了几条、清掉的金额合计；一条没清到不写
  */
 export async function 节点变了的提成(
-  tx: Prisma.TransactionClient, projectId: string,
+  tx: 包库型<"财务">, projectId: string,
   从: { phase: string; node: string; result?: string | null }, 到: { phase: string; node: string; result?: string | null }, 操作人: { id: string },
   at?: Date,
   /** 不发本人：导入改项目进订单时传，补底价提醒不发负责人本人。这次是导入：进订单时节点记录还没写、读不得，调用方明确传是或否（否也要传，别读到上一次的记录）；同阶段不传，照记录判 */
@@ -694,7 +695,7 @@ export async function 节点变了的提成(
  * 金额、币种、填的人留着（待确认），重新确认时财务可核对
  */
 async function 退出订单退结算确认(
-  tx: Prisma.TransactionClient, projectId: string,
+  tx: 包库型<"财务">, projectId: string,
   从: { phase: string; node: string }, 到: { phase: string; node: string }, 操作人: { id: string }, at: Date | undefined,
 ): Promise<void> {
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, settleStatus: true, settleAmount: true, settleCurrency: true, settleConfirmedById: true, settleConfirmedAt: true } });
@@ -729,7 +730,7 @@ export async function 分档卡在哪(db: Pick<Prisma.TransactionClient, "projec
 
 /** 清掉已固定的实际提成并写操作记录（E-531；退出订单用）：条数、金额放句首；一条没清到不写 */
 async function 清已固定提成(
-  tx: Prisma.TransactionClient, projectId: string,
+  tx: 包库型<"财务">, projectId: string,
   从: { phase: string; node: string; result?: string | null }, 到: { phase: string; node: string; result?: string | null }, 操作人: { id: string },
   at: Date | undefined,
 ): Promise<void> {
@@ -785,7 +786,7 @@ export async function 读项目提成(
   在组ids: readonly string[],
   org: 组织 | null,
   叫: (uid: string) => string,
-  db: Prisma.TransactionClient,
+  db: 包库型<"财务">,
 ): Promise<提成卡 | null> {
   if (!有规矩("财务")) return null;
   const 待判定 = !!p.commissionOfflinePendingAt && !p.commissionOfflineSettledAt;

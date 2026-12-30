@@ -4,7 +4,6 @@
  * 和写入在同一个事务里判（查完再写）：两个人同时记、换页重记，后到的那个一定查得到先到的。
  * 「照记」带回的是看过的那几笔的 id：之后又多出一笔（连点两下「照记」、别人也照记了）就再问一次。
  */
-import type { Prisma } from "@/generated/prisma";
 import { dayjs } from "@/lib/utils";
 import { 金额 } from "@/lib/currency";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -14,6 +13,7 @@ import { 能看项目, 创建人只读看, 权限项目选, 带已加入, type �
 import type { 组织 } from "@/lib/enterprise/org";
 
 import type { 同款回款 } from "@/lib/project/payment-dup-type";
+import type { 包库型 } from "@/lib/pack-db";
 export type { 同款回款 };
 
 export const 同款话 = (x: 同款回款) => `同样金额的回款可能已经记过：${x.笔.join("；")}。`;
@@ -21,7 +21,7 @@ export const 看不见的同款话 = "这位客户的另一个项目也有一笔
 
 const 前后天数 = 3;
 
-export async function 查同款回款(tx: Prisma.TransactionClient, me: 谁, org: 组织 | null, 这个: { id: string; customerId: string }, 好: { paidAt: Date; currency: string; amount: number }, 见过: unknown): Promise<同款回款 | null> {
+export async function 查同款回款(tx: 包库型<"财务">, me: 谁, org: 组织 | null, 这个: { id: string; customerId: string }, 好: { paidAt: Date; currency: string; amount: number }, 见过: unknown): Promise<同款回款 | null> {
   const 天 = 日字(好.paidAt);
   const 近 = (d: Date) => Math.abs(Date.parse(日字(d)) - Date.parse(天)) <= 前后天数 * 86_400_000;
   // 看全部：别的项目里的那一笔，记的人看不见那个项目也要问到

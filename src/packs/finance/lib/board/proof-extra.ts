@@ -4,8 +4,7 @@
  */
 import { 到卡, 金额总览落点 } from "@/lib/project/proof-card";
 import { 到账待办 } from "@/packs/finance/lib/board/todo-notice";
-import type { Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { notify } from "@/lib/enterprise/notify";
@@ -92,7 +91,7 @@ export function 发票附加(x: unknown): { error: string } | { 列: { invoiceKi
 }
 
 /** 这张发票分给了几单：同号码、还有效的别的行（连回收站里的订单） */
-export const 同号别行们 = (tx: Prisma.TransactionClient, i: { id: string; invoiceNo: string | null }) =>
+export const 同号别行们 = (tx: 包库型<"财务">, i: { id: string; invoiceNo: string | null }) =>
   i.invoiceNo ? 跨单(() => tx.entProjectInvoice.findMany({ where: { invoiceNo: i.invoiceNo, voidedAt: null, id: { not: i.id } }, select: { id: true, projectId: true } })) : Promise.resolve([]);
 
 /** 作废前要报给财务写段的项目：这张发票这一单，加同号还有效的别的单（回收站里的不报，写的时候会整张拒） */

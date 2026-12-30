@@ -2,7 +2,6 @@
  * 每人提成公式的读写（T-0699）。只在服务端用；算法和校验在 commission-formula.ts，谁能配在 commission-db.ts 能配每人提成比例。
  * 公式存 Setting 提成公式键，口径「公式」存在 按人提成比例键 那一格，两处同一笔写事务
  */
-import type { Prisma } from "@/generated/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -16,6 +15,7 @@ import { 公式一样, 公式引用, 公式问题, 看到的版本of, 规整存�
 import { 结算状态值 } from "@/lib/project/order-amount";
 import { 每人选口径开着 } from "@/lib/project/settle-pick-switch";
 import { 提成公式动作 } from "@/lib/project/settle-words";
+import type { 包库型 } from "@/lib/pack-db";
 
 type 谁 = { id: string; role: string; name?: string };
 type 错 = { ok: false; error: string };
@@ -30,7 +30,7 @@ export type 公式改动 = { userId: string; 前: { 口径: 结算口径; 公式
 export const 就绪 = (f: 存的公式 | "坏" | null, 费用们: readonly 公式费用项[]): boolean => !!f && f !== "坏" && 公式问题({ 行: f.行, 下限: f.下限, 上限: f.上限 }, 费用们) === null;
 
 /** 结算已确认、按原来那条公式算不出所以一直没固定的单（T-1633）：公式改到算得出时要补上，不然没人再碰它；原来就算得出的不在里面 */
-export async function 旧公式算不出的(db: Prisma.TransactionClient, userId: string, 旧: 存的公式): Promise<{ id: string; name: string }[]> {
+export async function 旧公式算不出的(db: 包库型<"财务">, userId: string, 旧: 存的公式): Promise<{ id: string; name: string }[]> {
   const 出: { id: string; name: string }[] = [];
   for (const p of await 待固定的项目(db, userId, { settleStatus: 结算状态值.已确认 })) if (!("数据" in (await 算固定(db, p.id, undefined, undefined, 旧)))) 出.push(p);
   return 出;

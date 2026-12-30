@@ -48,6 +48,7 @@ import {
   撤销要原因话, 原因太长话, 原因上限, 币种必填话, 币种不认话, 金额格式话, 金额负数话, 金额零话, 金额太大话, 小数位话,
   提成已固定不能改底价话, 本人填过底价话, 填数对不上话, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "@/lib/project/settle-words";
+import type { 包库型 } from "@/lib/pack-db";
 
 /** 谁在操作：id、角色、名字（名字写进留痕） */
 export type 结算操作人 = 谁 & { name: string };
@@ -213,7 +214,7 @@ async function 开头(me: 结算操作人, 谁能: "填" | "撤"): Promise<{ ok:
 }
 
 /** 找项目（按我的读范围；看不到的、真删了的回「不在了」）并核阶段：只许订单阶段、没删、不是异常状态 */
-async function 找订单(tx: Prisma.TransactionClient, projectId: string): Promise<{ ok: true; p: 项目行 } | 错> {
+async function 找订单(tx: 包库型<"财务">, projectId: string): Promise<{ ok: true; p: 项目行 } | 错> {
   const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目列 });
   if (!p || p.deletedAt) return 拒(项目不在话);
   if (p.phase !== "订单") return 拒(不是订单话);

@@ -1,9 +1,9 @@
 /** 项目合并前数一数两边挂着哪些钱的记录（lib/enterprise/project-merge.ts 用，从那里照旧导出） */
-import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 有财务记录 } from "@/packs/finance/lib/board/has-records";
+import type { 包库型 } from "@/lib/pack-db";
 
-type Tx = Prisma.TransactionClient;
+type Tx = 包库型<"财务">;
 
 export async function 钱(db: Pick<Tx, "entProjectPayment" | "entCommission" | "entCommissionSplit" | "entProjectContract" | "entProjectInvoice" | "entProjectFeeValue" | "project">, projectId: string) {
   const [回款, 提成, 分配, 合同, 发票, 费用, 财务] = await 看全部(() => Promise.all([

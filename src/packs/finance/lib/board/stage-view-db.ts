@@ -1,9 +1,8 @@
 /**
  * 付款阶段的多收处理和读取（从 stage-db.ts 分出来）：多收转抵还是退、退款单盖不盖得住、给界面和发货放行读的 付款情况。
  */
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
-import type { Prisma } from "@/generated/prisma";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import type { 谁 } from "@/lib/enterprise/permissions";
@@ -20,7 +19,7 @@ const prisma = 包库("财务");
 
 type 错 = { ok: false; error: string };
 const 拒 = (error: string): 错 => ({ ok: false, error });
-type Tx = Prisma.TransactionClient;
+type Tx = 包库型<"财务">;
 
 // ---------------------------------------------------------------- 多收：转抵还是退
 
@@ -145,7 +144,7 @@ export async function 退多收(me: 阶段操作人, projectId: string, 币种: 
 export async function 付款情况(me: 谁, projectId: string, 预?: { db: Tx; org: Awaited<ReturnType<typeof 权限组织>>; 老单: (id: string) => boolean }) {
   if (!财务板块开着()) return null;
   const org = 预 ? 预.org : await 权限组织();
-  const tx = 预?.db ?? (prisma as unknown as Tx);
+  const tx = 预?.db ?? prisma;
   const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目列 });
   if (!p || p.deletedAt || !能改(me, org, p)) return null;
   const 老 = 预 ? 预.老单(p.id) : await 老单吗(p.id);

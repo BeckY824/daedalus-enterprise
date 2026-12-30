@@ -2,6 +2,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 补固定动作 } from "@/lib/project/settle-words";
+import type { 包库型 } from "@/lib/pack-db";
 
 export type 补固定条 = { userId: string; projectId: string; 合计: number };
 
@@ -14,8 +15,8 @@ export const 待固定的项目 = (db: Pick<Prisma.TransactionClient, "project">
 
 /** 另 = 只补其中几单。每固定一个项目留一条操作记录（action = 补固定动作，同事务）；已固定的 固定 一开头就返回，一分不动 */
 export async function 补固定名下(
-  tx: Prisma.TransactionClient, me: { id: string; name?: string }, userId: string,
-  固定: (tx: Prisma.TransactionClient, projectId: string) => Promise<boolean>,
+  tx: 包库型<"财务">, me: { id: string; name?: string }, userId: string,
+  固定: (tx: 包库型<"财务">, projectId: string) => Promise<boolean>,
   说: (项目名: string, 钱: string, 固定比例: number | null) => { summary: string; detail: Record<string, unknown> },
   另?: Prisma.ProjectWhereInput,
 ): Promise<补固定条[]> {

@@ -3,7 +3,7 @@
  * 加一张卡：在自己那行注释下面写「名: 读法」（读法放 lib/project/finance-board/<名>-db.ts），再到 FinanceSlots.tsx 同名注释下摆卡片。
  * 看不看得到由各读法自己在服务端判，看不到就回 null：这里不下发它，也别把金额发下去再靠界面藏。
  */
-import { 整库 } from "@/lib/pack-db";
+import { 包库 } from "@/lib/pack-db";
 import { 方案敲定老单 } from "@/packs/finance/lib/board/order-age-db";
 import { 页面财务等待 } from "@/packs/finance/lib/finance-required-db";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
@@ -63,7 +63,7 @@ export async function 读财务挂载(x: 卡上下文): Promise<{ 财务等待?:
   if (!财务板块开着()) return 拦着;
   const 卡 = (await Promise.all(Object.entries(读卡们 as Record<string, (x: 卡上下文) => Promise<object | null>>).map(async ([名, 读]) => [名, await 读(x)] as const))).filter(([, v]) => v);
   const 价卡 = (卡.find(([名]) => 名 === "建议成交价")?.[1] ?? null) as { 能看: boolean; 价?: object | null; 话?: string } | null;
-  const 催价 = !x.p.result && !!价卡?.能看 && !价卡.价 && !价卡.话 && await 方案敲定老单(x.p.id, 整库("财务"));
+  const 催价 = !x.p.result && !!价卡?.能看 && !价卡.价 && !价卡.话 && await 方案敲定老单(x.p.id, 包库("财务"));
   const 要核 = await 取消要财务确认(x.p.id);
   const 丢要核 = !x.p.result && await 丢单要财务确认(x.p.id);
   const 没发 = await 取消前没发批数(x.p.id);

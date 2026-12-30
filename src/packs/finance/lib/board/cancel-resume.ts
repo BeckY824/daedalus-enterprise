@@ -1,6 +1,5 @@
 /** 取消的订单改回进行中：告诉收过「先停下」的生产、发运接着办（T-1617）。叫停在 cancel-tell.ts。只发站内 */
 import { 还没发出, 已取消项目 } from "@/lib/project/finance-board/states";
-import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织于 } from "@/lib/enterprise/org";
@@ -8,6 +7,7 @@ import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 岗位人 } from "@/packs/finance/lib/board/shipment-notify";
+import type { 包库型 } from "@/lib/pack-db";
 
 const 时刻 = (键们: readonly { dedupeKey: string }[]) => 键们.reduce((m, x) => Math.max(m, Number(x.dedupeKey.split(":")[2]) || 0), 0);
 
@@ -16,7 +16,7 @@ const 时刻 = (键们: readonly { dedupeKey: string }[]) => 键们.reduce((m, x
  * 只有上一次叫停以后还没说过「接着办」的单才发（中间先改到项目停滞、再改回进行中的也算）。
  * 发给现在办得了这一步的人：停用、移出名单的不发，换上来的发。
  */
-export async function 改回接着发货(tx: Prisma.TransactionClient, projectId: string, 现在: Date = new Date()): Promise<void> {
+export async function 改回接着发货(tx: 包库型<"财务">, projectId: string, 现在: Date = new Date()): Promise<void> {
   if (!财务板块开着()) return;
   await 看全部(async () => {
     const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, result: true, exceptionCategoryId: true } });

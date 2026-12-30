@@ -11,6 +11,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 事务里读组织规则 } from "@/lib/project/org-rules-store";
 import { 读产品需求 } from "@/lib/project/profile-rules";
+import type { 包库型 } from "@/lib/pack-db";
 
 export type 底价情况 = { 历史: boolean; 类: "标品" | "非标" | "没选" };
 type 读库 = Pick<Prisma.TransactionClient, "setting" | "entDictItem">;
@@ -29,7 +30,7 @@ export const 结清要底价 = (x: 底价情况): boolean => x.历史 && x.类 !
 
 export async function 底价情况们(项目们: readonly 项目行[], db: 读库): Promise<Map<string, 底价情况>> {
   if (!项目们.length) return new Map();
-  const 起算日 = (await 事务里读组织规则(db as Prisma.TransactionClient)).超时回收.起算日;
+  const 起算日 = (await 事务里读组织规则(db as 包库型<"财务">)).超时回收.起算日;
   const 现名 = await 分段查(标品号, (段) => db.entDictItem.findMany({ where: { id: { in: 段 } }, select: { name: true } }));
   const 标品名 = new Set([...标品默认名, ...现名.map((x) => x.name)]);
   return new Map(项目们.map((p) => {

@@ -1,14 +1,14 @@
 /** 点「已发货」时带出去了什么（T-1386）：撤回时照它还原。记在操作日志里，写法同 shipment-ready-before */
-import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 读备着的货, type 备着的 } from "@/packs/finance/lib/board/shipment-gate";
 import { 写项目货 } from "@/packs/finance/lib/board/shipment-write";
+import type { 包库型 } from "@/lib/pack-db";
 
 export type 项目货 = { logisticsStatus: string | null; trackingNo: string | null };
 /** 发于 = 这次点的时刻（毫秒） */
 export type 发前 = { 单号: string; 发于: number; 原: 项目货; 写: 项目货; 备着: 备着的 | null };
 const 记号 = "shipment-shipped-before";
-type 事务 = Prisma.TransactionClient;
+type 事务 = 包库型<"财务">;
 
 /** 写项目之前读 */
 export async function 读发前(tx: 事务, projectId: string): Promise<{ 原: 项目货; 备着: 备着的 | null }> {

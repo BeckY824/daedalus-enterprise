@@ -14,7 +14,7 @@
  * | 别的附件改成验收                   | 它比原依据都早：晚于它的挪；对不上凭据的也挪 | 它比原依据都早：晚于它的挪；没记过的记上 |
  * | 人改验收日期                       | 挪                                           | 挪                                       |
  */
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
 import { beijingDay } from "@/lib/business-clock";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -69,7 +69,7 @@ export async function 验收时刻(db: 读口, projectId: string): Promise<Date 
 }
 
 /** 勾 / 取消「验收通过」写完以后、同一笔事务里调。p = 写之前读到的项目 */
-export async function 验收勾选事件在(tx: Prisma.TransactionClient, p: { id: string; acceptancePassedAt: Date | null; acceptanceDate: Date | null }, 勾: boolean): Promise<void> {
+export async function 验收勾选事件在(tx: 包库型<"财务">, p: { id: string; acceptancePassedAt: Date | null; acceptanceDate: Date | null }, 勾: boolean): Promise<void> {
   if (勾) {
     if (!财务板块开着()) return;
     const 时刻 = await 验收时刻(tx, p.id);
@@ -85,7 +85,7 @@ export async function 验收勾选事件在(tx: Prisma.TransactionClient, p: { i
  * 一份验收报告删掉 / 改走（增 = false）或别的附件改成验收（增 = true）以后，同一笔事务里调。
  * 不算验收过了：日期和应收日一起清。还算的：只有这份附件原来就是起算依据、或它比原来的依据都早，应收日才挪（老单不因为动了无关附件而变）
  */
-export async function 对齐验收在(tx: Prisma.TransactionClient, projectId: string, 件: { id: string; createdAt: Date }, 增 = false): Promise<void> {
+export async function 对齐验收在(tx: 包库型<"财务">, projectId: string, 件: { id: string; createdAt: Date }, 增 = false): Promise<void> {
   const 后 = await 凭据(tx, projectId);
   if (!后) {
     await 清验收事件在(tx, projectId);

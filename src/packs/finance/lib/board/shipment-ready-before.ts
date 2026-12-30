@@ -1,11 +1,11 @@
 /** 点「货已备好」之前项目备货状态、备着的货是什么（T-1194）：撤销时照它还原。记在操作日志里 */
-import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 读备着的货, type 备着的 } from "@/packs/finance/lib/board/shipment-gate";
+import type { 包库型 } from "@/lib/pack-db";
 
 export type 点前 = { 备货: string | null; 备着: 备着的 | null };
 const 记号 = "shipment-ready-before";
-type 事务 = Prisma.TransactionClient;
+type 事务 = 包库型<"财务">;
 const 头 = (单号: string) => JSON.stringify({ 单号 }).slice(0, -1) + ",";
 
 export async function 读点前(tx: 事务, projectId: string): Promise<点前> {

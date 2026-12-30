@@ -4,7 +4,7 @@
  * 不列：经导入进订单的单（不计提成）、线下已发过提成和提成待判定的单——叫人撤销重确认也固定不了。
  * 同一套名单和原因，改完提成公式也用（T-1517，某人没固定）：只看这个人当负责人的单。
  */
-import { 包库, 整库 } from "@/lib/pack-db";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
@@ -44,9 +44,9 @@ async function 那句(开头: string, projectId: string, 管理员: boolean, 只
     const p = await prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { id: true, result: true, ownerId: true, currency: true, settleCurrency: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
     const 汇率错 = await 确认汇率门(prisma, p.id, p.settleCurrency);
     if (汇率错) return 开头 + 缺汇率话;
-    const r = await 算固定(整库("财务"), p.id, undefined, undefined, undefined, true);
+    const r = await 算固定(包库("财务"), p.id, undefined, undefined, undefined, true);
     if ("数据" in r) return 开头 + 重确认话(管理员);
-    return 开头 + 谁能补((await 没固定的原因(整库("财务"), p, false, false, 只看得到)) ?? r.因);
+    return 开头 + 谁能补((await 没固定的原因(包库("财务"), p, false, false, 只看得到)) ?? r.因);
   });
 }
 
@@ -81,7 +81,7 @@ async function 摆名单(me: Parameters<typeof 是系统管理员>[0], 单: { id
   if (!单.length) return null;
   const 能看 = new Set((await 钱表收到项目(me.id, true)).看得到提成);
   const 看得到的 = 单.filter((p) => 能看.has(p.id));
-  const 不计 = await 导入单不计的(整库("财务"), 看得到的.map((p) => p.id));
+  const 不计 = await 导入单不计的(包库("财务"), 看得到的.map((p) => p.id));
   const 列 = 看得到的.filter((p) => !不计.has(p.id));
   if (!列.length) return null;
   列.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || a.id.localeCompare(b.id));

@@ -1,5 +1,5 @@
 /** 核对表导入和提成公式碰在一起的两件事（T-0699）：补齐了也不自动固定，要先说；带确认的脚本先不让跑。T-0826 做完再拆 */
-import { 包库, 整库 } from "@/lib/pack-db";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 事务里负责人的口径 } from "@/packs/finance/lib/commission-db";
 import { 结算状态值 } from "@/lib/project/order-amount";
@@ -18,7 +18,7 @@ export async function 补齐不固定提示(写格: readonly { 订单编号: str
   for (const id of new Set(写格.filter((g) => 会影响公式的头.has(g.字段)).map((g) => g.订单编号))) {
     const p = 单们.get(id);
     if (!p || p.settleStatus !== 结算状态值.已确认 || 不算(id)) continue;
-    if (!口径.has(p.ownerId)) 口径.set(p.ownerId, (await 事务里负责人的口径(整库("财务"), p.ownerId)).口径);
+    if (!口径.has(p.ownerId)) 口径.set(p.ownerId, (await 事务里负责人的口径(包库("财务"), p.ownerId)).口径);
     if (口径.get(p.ownerId) === "公式") n++;
   }
   return n ? [补齐不固定话(n)] : [];

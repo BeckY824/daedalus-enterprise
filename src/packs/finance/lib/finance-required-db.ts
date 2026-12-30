@@ -3,7 +3,7 @@
  * 关着（凭证开着 = false）时第一行就返回，不查库、不提醒。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 包库, 整库 } from "@/lib/pack-db";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 能进开票名单, 可标已开票的人 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org";
@@ -135,7 +135,7 @@ export async function 页面财务等待(规则: 组织规则, org: 组织 | nul
   if (p.result) return null;
   const 去向 = 是首款节点(p.node) ? { 往前: true, 点交付结清: false } : 同名们("尾款结算").includes(p.node) ? { 往前: false, 点交付结清: true } : null;
   if (!去向) return null;
-  const r = await 财务步还差(整库("财务"), 规则, p, 去向);
+  const r = await 财务步还差(包库("财务"), 规则, p, 去向);
   return r ? { ...r, ...(await 在等谁(org, p.id)) } : null;
 }
 

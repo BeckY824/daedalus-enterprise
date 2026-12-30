@@ -7,9 +7,8 @@
  *   用服务端密钥签、绑项目和看的人：不能用裸哈希，金额就那么些可能，拿页面上的串一个个试就猜得出来。
  */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import type { Prisma } from "@/generated/prisma";
 import { 默认币种 } from "@/lib/currency";
-import { 整库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { readSecretStrict } from "@/lib/secret";
 import { 看全部 } from "@/lib/team-scope";
@@ -28,7 +27,7 @@ type 看得到集 = ReadonlySet<string> | undefined;
 export const 预告只看得到 = async (me: 谁): Promise<看得到集> => (每人选口径开着() && !(await 全部费用看得到(me)) ? await 我看得到的费用字段集(me) : undefined);
 
 /** 果 = 算固定 的整个结果，只进核对码，不给页面 */
-async function 算预告(tx: Prisma.TransactionClient, projectId: string, 只看得到: 看得到集): Promise<{ 会固定: boolean; 话: string; 果: unknown } | undefined> {
+async function 算预告(tx: 包库型<"财务">, projectId: string, 只看得到: 看得到集): Promise<{ 会固定: boolean; 话: string; 果: unknown } | undefined> {
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { id: true, result: true, ownerId: true, currency: true, settleAmount: true, settleCurrency: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
   if (!p) return undefined;
   // 外币没有赢单日汇率：点确认会被拒，先把那句说出来
@@ -49,7 +48,7 @@ const 签 = (me: 谁, projectId: string, 内容: unknown[]): string =>
 const 同串 = (甲: string, 乙: string): boolean => { const a = Buffer.from(甲), b = Buffer.from(乙); return a.length === b.length && timingSafeEqual(a, b); };
 
 /** 确认会锁住的那行汇率签成一段；人民币、没填结算币种、「回款汇率」关着 = 空串（不锁，不用核） */
-async function 汇率段(tx: Prisma.TransactionClient, me: 谁, projectId: string): Promise<string> {
+async function 汇率段(tx: 包库型<"财务">, me: 谁, projectId: string): Promise<string> {
   if (!回款汇率开着()) return "";
   const 币 = (await tx.project.findUnique({ where: { id: projectId }, select: { settleCurrency: true } }))?.settleCurrency;
   if (!币 || 币 === 默认币种) return "";
@@ -61,9 +60,9 @@ const 提成段 = (me: 谁, projectId: string, 预: { 会固定: boolean; 话: s
 /** 交给 结算格of 的取法（同 费用卡取）：只有摆「确认」按钮时才调 */
 export const 确认后提成取 = (me: 谁) => async (projectId: string): Promise<确认后提成 | undefined> => {
   const 只看得到 = await 预告只看得到(me);
-  const 预 = await 看全部(() => 算预告(整库("财务"), projectId, 只看得到));
+  const 预 = await 看全部(() => 算预告(包库("财务"), projectId, 只看得到));
   if (!预) return undefined;
-  const 提 = 每人选口径开着() ? 提成段(me, projectId, 预) : "", 汇 = await 看全部(() => 汇率段(整库("财务"), me, projectId));
+  const 提 = 每人选口径开着() ? 提成段(me, projectId, 预) : "", 汇 = await 看全部(() => 汇率段(包库("财务"), me, projectId));
   return { 会固定: 预.会固定, 话: 预.话, ...(提 || 汇 ? { 核对码: 汇 ? `${提}.${汇}` : 提 } : {}) };
 };
 
@@ -71,7 +70,7 @@ export const 确认后提成取 = (me: 谁) => async (projectId: string): Promis
  * 确认结算在事务里、写库之前调：现在重算一遍，和页面带回的核对码比；回要说的那句，null = 没变。只看得到 = 进事务前用 预告只看得到 算好的。
  * 汇率先比：分档、带上限的公式两段会一起变，说「汇率已变」才说到点上。没带码（旧页面）没法说是哪样变了，说通用那句
  */
-export async function 预告变了话(tx: Prisma.TransactionClient, me: 谁, projectId: string, 只看得到: 看得到集, 码: string): Promise<string | null> {
+export async function 预告变了话(tx: 包库型<"财务">, me: 谁, projectId: string, 只看得到: 看得到集, 码: string): Promise<string | null> {
   const 汇 = await 汇率段(tx, me, projectId);
   if (!码 && !汇 && !每人选口径开着()) return null; // 两样都不用核，和原来一样
   const [提码 = "", 汇码 = ""] = 码.split(".");

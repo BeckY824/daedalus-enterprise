@@ -19,7 +19,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 负责人和上级 } from "@/lib/enterprise/org-core";
 import { 打得开的 } from "@/lib/project/finance-board/visible";
 import { notify } from "@/lib/enterprise/notify";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 固定实际提成, 算固定, 提醒补底价, 补底价键, 能判待判定, 待判定的人们 } from "@/packs/finance/lib/commission-db";
 import { 是交付 } from "@/lib/project/nodes";
 import { 打得开项目 } from "@/lib/project/finance-board/visible";
@@ -175,7 +175,7 @@ export async function 判待判定提成(me: 谁 & { name: string }, projectId: 
  * 选系统算当场固定不了的话差什么、谁去补；只读。先按「待判定已去掉、结算没确认的当成已确认」用 算固定 试一遍（和真选同一套判断），
  * 试得出就不说原因，试不出才取原因。回空 = 会固定
  */
-export async function 系统算差什么(db: Prisma.TransactionClient, p: Parameters<typeof 没固定的原因>[1] & { settleStatus: string | null; settleAmount: number | null }): Promise<string[]> {
+export async function 系统算差什么(db: 包库型<"财务">, p: Parameters<typeof 没固定的原因>[1] & { settleStatus: string | null; settleAmount: number | null }): Promise<string[]> {
   const 开 = 结算开着(), 缺结算 = 开 && !(p.settleStatus === 结算状态值.已确认 && p.settleAmount != null);
   const c = await db.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, basePriceCurrency: true } });
   // 结算还没填金额的，试算先拿合同金额顶上
@@ -197,7 +197,7 @@ export async function 系统算差什么(db: Prisma.TransactionClient, p: Parame
 }
 
 /** 选了系统算、没当场固定时接在「已按系统算」后面的话 */
-async function 说没固定(tx: Prisma.TransactionClient, p: Parameters<typeof 系统算差什么>[1]): Promise<string> {
+async function 说没固定(tx: 包库型<"财务">, p: Parameters<typeof 系统算差什么>[1]): Promise<string> {
   const 话 = await 系统算差什么(tx, p);
   return 话.length ? `提成还没算出来：${话.join("；")}` : "提成还没算出来";
 }

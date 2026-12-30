@@ -4,7 +4,7 @@
  * 退回再进订单：没确认的重置重取（日期换成再进那天），已确认的不动。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 包库, 整库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import type { FxDeps } from "@/lib/fx";
 import { 默认币种 } from "@/lib/currency";
@@ -58,7 +58,7 @@ export async function 赢单日(db: Pick<Prisma.TransactionClient, "projectNodeL
  * 进订单那一刻（节点写入收口调，同事务）：每个外币一行，没确认的重置成「没取」+ 新日期，已确认的不动。不连网。
  * 开关关着 / 不是进订单 / 没有外币 = 什么都不做。返回有没有要补取的行
  */
-export async function 登记赢单汇率(tx: Prisma.TransactionClient, projectId: string, 从: { phase: string }, 到: { phase: string }, 现在: Date): Promise<boolean> {
+export async function 登记赢单汇率(tx: 包库型<"财务">, projectId: string, 从: { phase: string }, 到: { phase: string }, 现在: Date): Promise<boolean> {
   if (!回款汇率开着() || 到.phase !== "订单" || 从.phase === "订单") return false;
   const 币们 = await 外币们(tx, projectId);
   const 日 = 日字(现在);
@@ -78,7 +78,7 @@ async function 补建赢单汇率行(projectId: string): Promise<string[]> {
   const 有 = new Set((await prisma.entProjectFx.findMany({ where: { projectId }, select: { currency: true } })).map((r) => r.currency));
   const 缺 = 币们.filter((c) => !有.has(c));
   if (!缺.length) return [];
-  const 日 = (await 赢单日(整库("财务"), projectId)) ?? "";
+  const 日 = (await 赢单日(包库("财务"), projectId)) ?? "";
   const 建 = await 回款汇率写(() => prisma.entProjectFx.createMany({ data: 缺.map((currency) => ({ projectId, currency, day: 日 })) }));
   return 建.count ? 缺 : [];
 }
@@ -179,7 +179,7 @@ export async function 重取赢单汇率(me: 写人, projectId: string, deps?: P
   const 币们 = await 外币们(prisma, p.id);
   const 有率 = new Set((await prisma.entProjectFx.findMany({ where: { projectId: p.id, rate: { not: null } }, select: { currency: true } })).map((x) => x.currency));
   const 取到 = 新取 > 0 || 币们.every((c) => 有率.has(c));
-  if (!取到 && !(await 赢单日(整库("财务"), p.id))) return 拒(不知哪天话);
+  if (!取到 && !(await 赢单日(包库("财务"), p.id))) return 拒(不知哪天话);
   return { ok: true, 取到, ...(!取到 && 原因 ? { 没取到原因: 原因 } : {}) };
 }
 
@@ -196,7 +196,7 @@ export async function 结算汇率预取(projectId: string, 币种: string, deps
   if (!回款汇率开着() || 币种 === 默认币种) return null;
   const 有 = await prisma.entProjectFx.findUnique({ where: { projectId_currency: { projectId, currency: 币种 } } });
   if (有?.rate != null) return null;
-  const day = 有?.day || (await 赢单日(整库("财务"), projectId));
+  const day = 有?.day || (await 赢单日(包库("财务"), projectId));
   if (!day) return { 取到: null, day: null };
   const 取 = await 取回款汇率(币种, day, deps);
   return { 取到: 取.ok && 取.列.fxRate !== null ? { rate: 取.列.fxRate, rateDay: 取.列.fxRateDay } : null, day };
@@ -206,7 +206,7 @@ export async function 结算汇率预取(projectId: string, 币种: string, deps
  * 填结算在事务里的门（回款汇率开着才管、外币才管）：已有率放行；预取到了就落一行（自动）；没取到但同一张表里带了汇率 + 原因就落手录（不锁，确认结算时再锁）；都没有就拒。
  * 调用方在 结算写 里调，写库自己包 回款汇率写
  */
-export async function 结算汇率门(tx: Prisma.TransactionClient, me: 写人, p: { id: string; name: string }, 币种: string, 取: 预取 | null, 手录: { rate?: unknown; reason?: unknown } | undefined, 现在: Date, 提示?: { 话?: string }): Promise<string | null> {
+export async function 结算汇率门(tx: 包库型<"财务">, me: 写人, p: { id: string; name: string }, 币种: string, 取: 预取 | null, 手录: { rate?: unknown; reason?: unknown } | undefined, 现在: Date, 提示?: { 话?: string }): Promise<string | null> {
   if (!回款汇率开着() || 币种 === 默认币种) return null;
   const 有 = await tx.entProjectFx.findUnique({ where: { projectId_currency: { projectId: p.id, currency: 币种 } } });
   if (有?.rate != null) return null;

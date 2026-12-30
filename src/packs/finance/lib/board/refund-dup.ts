@@ -3,10 +3,10 @@
  * 和写入在同一个事务里判。「照记」带回看过的单号：之后又多出一张就再问一次。已确认、退回、撤回、作废的不算。
  */
 import { 分段查 } from "@/lib/sql-chunk";
-import type { Prisma } from "@/generated/prisma";
 import { dayjs } from "@/lib/utils";
 import { 金额 } from "@/lib/currency";
 import { 分, 原到账编号 } from "@/packs/finance/lib/board/money";
+import type { 包库型 } from "@/lib/pack-db";
 
 export type 同款退款 = { ids: string[]; 笔: string[] };
 
@@ -15,7 +15,7 @@ export const 同款退款话 = (x: 同款退款) => `这笔到账已经有同样
 type 在等单 = { id: string; paymentId: string; amount: number; currency: string; byUserId: string; createdAt: Date };
 
 /** 占 = 这个项目在等确认的退款单 */
-export async function 查同款退款(tx: Prisma.TransactionClient, 占: readonly 在等单[], 好: { paymentId: string; amount: number }, 见过: unknown): Promise<同款退款 | null> {
+export async function 查同款退款(tx: 包库型<"财务">, 占: readonly 在等单[], 好: { paymentId: string; amount: number }, 见过: unknown): Promise<同款退款 | null> {
   const 同 = 占.filter((r) => 原到账编号(r.paymentId) === 原到账编号(好.paymentId) && 分(r.amount) === 分(好.amount));
   const 看过 = new Set(Array.isArray(见过) ? 见过 : []);
   if (同.every((r) => 看过.has(r.id))) return null;

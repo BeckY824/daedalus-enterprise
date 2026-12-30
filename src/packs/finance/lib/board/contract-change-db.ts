@@ -6,7 +6,7 @@ import { 变更卡落点 } from "@/lib/project/contract-card";
 import { 到卡 } from "@/lib/project/proof-card";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 存附件 } from "@/lib/attachments";
 import { 不收说明, 规整文件名, 超限说明, 每条最多 } from "@/lib/attachment-rules";
@@ -97,7 +97,7 @@ async function 通知变更(org: 组织, id: string, 状态: 变更状态, 知: 
 }
 const 知of = (p: 项目, byUserId: string): 知会 => ({ projectId: p.id, name: p.name, ownerId: p.ownerId, byUserId });
 
-async function 记日志(tx: Prisma.TransactionClient, me: 合同操作人, action: string, p: { id: string; name: string }, 摘要: string, detail: unknown) {
+async function 记日志(tx: 包库型<"财务">, me: 合同操作人, action: string, p: { id: string; name: string }, 摘要: string, detail: unknown) {
   await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）`, detail: JSON.stringify(detail) } });
 }
 
@@ -160,9 +160,9 @@ export async function 发起变更(me: 合同操作人, projectId: string, x: �
   return 结;
 }
 
-const 取变更 = (tx: Prisma.TransactionClient, id: string) => tx.entContractChange.findUnique({ where: { id: String(id ?? "") }, include: { project: { select: 项目选 } } });
+const 取变更 = (tx: 包库型<"财务">, id: string) => tx.entContractChange.findUnique({ where: { id: String(id ?? "") }, include: { project: { select: 项目选 } } });
 /** 带原状态改；0 行 = 别人先点了 */
-async function 转(tx: Prisma.TransactionClient, c: { id: string; status: string }, 到: 变更状态, data: Prisma.EntContractChangeUncheckedUpdateManyInput): Promise<boolean> {
+async function 转(tx: 包库型<"财务">, c: { id: string; status: string }, 到: 变更状态, data: Prisma.EntContractChangeUncheckedUpdateManyInput): Promise<boolean> {
   if (!能走(变更走向, c.status, 到)) return false;
   return (await tx.entContractChange.updateMany({ where: { id: c.id, status: c.status }, data: { ...data, status: 到 } })).count === 1;
 }

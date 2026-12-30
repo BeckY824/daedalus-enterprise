@@ -4,8 +4,7 @@
  */
 import { 按财务页分 } from "@/packs/finance/lib/board/invoicing-link";
 import { 到卡, 退款卡落点 } from "@/lib/project/proof-card";
-import type { Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -30,7 +29,7 @@ import { 打得开的 } from "@/lib/project/finance-board/visible";
 
 const prisma = 包库("财务");
 
-type Tx = Prisma.TransactionClient;
+type Tx = 包库型<"财务">;
 type 结果 = { ok: true; projectId: string } | { ok: false; error: string; 同款?: 同款退款 };
 const 拒 = (error: string) => ({ ok: false as const, error });
 export const 登记话 = {

@@ -2,8 +2,7 @@
 import { 到卡, 提成落点 } from "@/lib/project/proof-card";
 import { 还没发出 } from "@/lib/project/finance-board/states";
 import { 分段查 } from "@/lib/sql-chunk";
-import type { Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 指定人们 } from "@/lib/enterprise/finance-people";
 import { 读组织, 读组织于 } from "@/lib/enterprise/org";
@@ -26,7 +25,7 @@ const prisma = 包库("财务");
  * 项目这一下变成取消 / 丢单：还在走的发货单（已发货、已签收、已取消的不算）单子不动，生产、发运里收过这张单通知的人发一条先停下，原来没读的标已读。
  * 改项目节点里调：事务里，只用 tx。原来就取消着的（丢单转取消之类）发过就不再发；改回进行中、或停在项目停滞这类再取消，能再收到。
  */
-export async function 取消叫停发货(tx: Prisma.TransactionClient, projectId: string, 原已取消: boolean, 现在: Date = new Date()): Promise<void> {
+export async function 取消叫停发货(tx: 包库型<"财务">, projectId: string, 原已取消: boolean, 现在: Date = new Date()): Promise<void> {
   if (!财务板块开着()) return;
   await 看全部(async () => {
     const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, result: true, exceptionCategoryId: true } });
@@ -57,7 +56,7 @@ export async function 取消叫停发货(tx: Prisma.TransactionClient, projectId
 type 提成前 = { 算定于: Date | null; 线下结清于: Date | null };
 
 /** 改节点事务里、「节点变了的提成」之前读：这一下同时退出订单阶段的会把算定清掉 */
-export async function 取消前提成(tx: Prisma.TransactionClient, projectId: string): Promise<提成前> {
+export async function 取消前提成(tx: 包库型<"财务">, projectId: string): Promise<提成前> {
   if (!财务板块开着()) return { 算定于: null, 线下结清于: null };
   return 看全部(async () => ({
     算定于: (await tx.entCommission.findUnique({ where: { projectId }, select: { fixedAt: true } }))?.fixedAt ?? null,
@@ -69,7 +68,7 @@ export async function 取消前提成(tx: Prisma.TransactionClient, projectId: s
  * 提成算定或线下结清过的单取消 / 丢单：告诉财务（T-1435）。不写金额、不动提成的数。改回不算取消的，原来那条标已读。
  * 改项目节点里调：事务里，只用 tx。原来就结束着的发过就不再发；改回进行中再取消，能再收到。
  */
-export async function 取消提醒提成(tx: Prisma.TransactionClient, projectId: string, 原结局: string | null, 前: 提成前, 现在: Date = new Date()): Promise<void> {
+export async function 取消提醒提成(tx: 包库型<"财务">, projectId: string, 原结局: string | null, 前: 提成前, 现在: Date = new Date()): Promise<void> {
   if (!财务板块开着()) return;
   await 看全部(async () => {
     const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, result: true, exceptionCategoryId: true } });

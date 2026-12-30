@@ -2,7 +2,7 @@
  * 提成卡那一行「还有 ¥X 没到账」（T-1398，E-1671）：发提成的人发放前看得见。只读，不拦发放、不碰提成怎么算。
  * 应收、已收都是财务板块现成的算法（读钱、拆老单、算一份），已收按扣掉退款的净额；老单只算启用后那份。
  */
-import { 包库, 整库 } from "@/lib/pack-db";
+import { 包库 } from "@/lib/pack-db";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 老单吗, 读变更 } from "@/packs/finance/lib/board/stage-receivable";
 import { 读钱 } from "@/packs/finance/lib/board/stage-db";
@@ -33,13 +33,13 @@ async function 算未到账(projectId: string, 金额遮: boolean): Promise<未�
   const 丢 = await prisma.project.findFirst({ where: { id: projectId, result: { in: ["丢单", "异常状态"] } }, select: { entFinance: { select: { cancelStatus: true } } } });
   if (丢 && 丢.entFinance?.cancelStatus !== "已核") return null;
   const 老 = await 老单吗(projectId);
-  const x = await 读钱(整库("财务"), projectId, 老);
+  const x = await 读钱(包库("财务"), projectId, 老);
   if (!x.应收) return null;
   const { 行们, 来源 } = x.应收, 赢单汇率 = x.赢单汇率;
   const 钱 = { 到账们: x.到账们, 退款们: x.退款们 };
   let 份们 = [{ 应收: 行们, ...钱 }];
   if (老) {
-    const { 变更们 } = await 读变更(整库("财务"), projectId);
+    const { 变更们 } = await 读变更(包库("财务"), projectId);
     const 份 = 拆老单({ 应收: 行们, 来源, 原来没填: 变更们.length > 0 && !变更们.some((r) => r.分 < 0), 变更们, // 分份时 读钱 已经拆过转抵，再拆会多扣一遍
       ...(x.分份 ? 钱 : 拆转抵(钱.到账们, 钱.退款们)), 已取消: 来源 === "取消", 赢单汇率 });
     // 只算启用后那份：历史单系统里没登记过到账，算进去会误报成没到账

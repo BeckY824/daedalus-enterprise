@@ -15,6 +15,7 @@ import { 字典of, 结局叫法, 是交付 } from "@/lib/project/stage-dict";
 import { 取消类别 } from "@/lib/project/finance-board/states";
 import { 分 } from "@/packs/finance/lib/board/money";
 import { 规整组织规则 } from "@/lib/project/org-rules";
+import type { 包库型 } from "@/lib/pack-db";
 
 const 异常 = "异常状态";
 type 读库 = Pick<Prisma.TransactionClient, "project" | "entProjectFinance" | "entPlatformSettleItem" | "entProjectPayment" | "entRefund">;
@@ -80,7 +81,7 @@ export async function 结清会清取消金额(db: 读库, projectId: string): P
 }
 
 /** 改项目节点 用（项目已经从异常状态写成别的了）：清取消、通知财务 */
-export async function 改回清取消(tx: Prisma.TransactionClient, projectId: string, 现在: Date = new Date()): Promise<void> {
+export async function 改回清取消(tx: 包库型<"财务">, projectId: string, 现在: Date = new Date()): Promise<void> {
   if (!财务板块开着()) return;
   await 看全部(async () => {
     const f = await tx.entProjectFinance.findUnique({ where: { projectId }, select: { cancelStatus: true, cancelAt: true } });

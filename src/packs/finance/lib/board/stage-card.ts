@@ -2,7 +2,7 @@
  * 项目页「付款阶段」卡的读法（T-1056 界面-04）。看不看得到、能点什么都在这里按 付款情况 和业务角色判；算钱不在这里。
  */
 import type { SessionUser } from "@/lib/auth";
-import { 包库, 整库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
@@ -12,7 +12,6 @@ import { 付款情况 } from "@/packs/finance/lib/board/stage-view-db";
 import { 老单吗, 段版本, 读钱, 分组 } from "@/packs/finance/lib/board/stage-db";
 import { 原到账编号 } from "@/packs/finance/lib/board/money";
 import { 冲抵串 } from "@/packs/finance/lib/board/alloc-seen";
-import type { Prisma } from "@/generated/prisma";
 import { 各段开票 } from "@/packs/finance/lib/board/stage-invoiced";
 import { 读应收, 项目列 } from "@/packs/finance/lib/board/stage-receivable";
 import { 分, 元 } from "@/packs/finance/lib/board/money";
@@ -29,7 +28,7 @@ export async function 读付款阶段卡(me: SessionUser, projectId: string) {
   if (!财务板块开着()) return null;
   const 情 = await 付款情况(me, projectId);
   if (!情 || (!情.段们.length && !情.按币.length)) return null;
-  if ((await 读应收(整库("财务"), projectId)) === "平台单") return null;
+  if ((await 读应收(包库("财务"), projectId)) === "平台单") return null;
   const [org, p, 老, 款们, 冲行们, 票们] = await Promise.all([
     权限组织(),
     prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { ...项目列, invoicedAmount: true } }),
@@ -46,7 +45,7 @@ export async function 读付款阶段卡(me: SessionUser, projectId: string) {
   const 开票 = 旧登记 ? new Map<string, null>() : 各段开票(情.段们, 票们.filter((t) => !t.voidedAt));
   // 多收那行的「退款」和退款卡是同一套登记框，能退哪几笔也用它的读法
   const 退 = 财 && !公海 && 情.按币.some((b) => b.多收) ? await 读退款卡(me, projectId) : null;
-  const 付足 = 情.按币.some((b) => b.多收) ? await 读合同付足(prisma as unknown as Prisma.TransactionClient, projectId) : {};
+  const 付足 = 情.按币.some((b) => b.多收) ? await 读合同付足(prisma, projectId) : {};
   const 段们 = 情.段们.map((s) => {
     const 数 = 已冲.get(s.id) ?? 0, 额 = s.amount ?? 0;
     return {
@@ -56,7 +55,7 @@ export async function 读付款阶段卡(me: SessionUser, projectId: string) {
       到账: !额 ? null : 数 >= 额 ? ("到齐" as const) : 数 > 0 ? ("部分" as const) : ("没到" as const),
     };
   });
-  const 分到 = 分到回款(情.段们, await 读钱(prisma as unknown as Prisma.TransactionClient, projectId, 老), 冲行们.filter((x) => x.manual),
+  const 分到 = 分到回款(情.段们, await 读钱(prisma, projectId, 老), 冲行们.filter((x) => x.manual),
     // 只分真到账的钱，手续费补的那部分不算哪笔回款冲来的
     new Map([...已冲].map(([id, n]) => [id, 元(分(n) - 分(手续费.get(id) ?? 0))])));
   return {

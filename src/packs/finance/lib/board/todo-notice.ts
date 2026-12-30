@@ -1,6 +1,5 @@
 /** 到账、结算、取消三类财务待办的消息（T-1237）：只发站内；收件 = 能办财务 + 看得到这单，动手的人自己不收。办没办由 notice-live 现读 */
-import type { Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织, 读组织于 } from "@/lib/enterprise/org";
 import type { 组织 } from "@/lib/enterprise/org-core";
@@ -39,7 +38,7 @@ export async function 到账待办(byId: string, paymentId: string, 现在: Date
 }
 
 /** 改项目节点里调（事务里，只用 tx）：刚结清、结算还没确认 = 结算；刚取消、要财务核 = 取消 */
-export async function 节点财务待办(tx: Prisma.TransactionClient, projectId: string, 从: { result: string | null }, 到: { result: string | null }, byId: string, 现在: Date = new Date(), 发 = true): Promise<void> {
+export async function 节点财务待办(tx: 包库型<"财务">, projectId: string, 从: { result: string | null }, 到: { result: string | null }, byId: string, 现在: Date = new Date(), 发 = true): Promise<void> {
   if (!财务板块开着() || 从.result === 到.result) return;
   const 结清 = (r: string | null) => r === "交付结清" || r === "成功交付";
   await 看全部(async () => {

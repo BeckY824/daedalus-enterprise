@@ -3,7 +3,6 @@
  * 没填参考底价的、订单填 0 的不比。平台单一样：填过参考底价的照样比，不管谁标的（不然先被拦再标一下就过去了）。
  * 平台单填了订单金额就一定拿它比，合同金额也填过的两个都比，任一低就拦（不然合同金额随手填个不低的数就绕过了）。
  */
-import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 是往前推, 结局叫法, type 阶段字典 } from "@/lib/project/nodes";
 import { 企业版字典, 同名们 } from "@/lib/project/stage-dict";
@@ -12,6 +11,7 @@ import { 合同格列 } from "@/lib/project/order-amount";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 查低价, 单笔 } from "@/packs/finance/lib/board/price-db";
 import { 平台单照比话 } from "@/lib/project/finance-board/price-words";
+import type { 包库型 } from "@/lib/pack-db";
 
 type 位 = { phase: string; node: string };
 
@@ -24,7 +24,7 @@ export function 结局带往前话(p: 位, 到: 位 & { result?: string | null }
   return `「${结局叫法(到.result, 字典)}」只能停在现在这一步点，不能同时往前推进程；刷新看看现在在哪一步`;
 }
 
-export async function 推进低价话(tx: Prisma.TransactionClient, p: 位 & { id: string }, 到: 位): Promise<string | null> {
+export async function 推进低价话(tx: 包库型<"财务">, p: 位 & { id: string }, 到: 位): Promise<string | null> {
   if (!财务板块开着() || !是往前推(到, p, 企业版字典)) return null;
   if (!同名们("方案敲定").includes(p.node) && !同名们("签订合同").includes(p.node)) return null;
   return 看全部(async () => {

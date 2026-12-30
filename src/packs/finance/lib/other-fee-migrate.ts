@@ -17,8 +17,7 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { 包库带原始 } from "@/lib/pack-db";
-import type { Prisma } from "@/generated/prisma";
+import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 费用口径of } from "@/packs/finance/lib/invoiced-state";
@@ -36,7 +35,7 @@ export const 迁出字段名 = "其他费用";
 export const 标记键 = 其他费用迁出标记键;
 export const 迁移动作 = "other-fee-migrate";
 const 事务选项 = { timeout: 15_000, maxWait: 15_000 };
-type 库 = Prisma.TransactionClient;
+type 库 = 包库型<"财务">;
 export type 操作人 = { id: string; name: string };
 
 export type 数结果 = {

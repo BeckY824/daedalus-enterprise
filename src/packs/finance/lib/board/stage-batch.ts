@@ -2,8 +2,7 @@
  * 放行列表用（T-1056）：付款情况 要读的几张表一批读好（in 分段），交给它当数据源；判法一个字不动。
  * 只认下面这几种读法，多读一张表、多一个条件就抛错，不会悄悄当成没有。
  */
-import type { Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 是老单 } from "@/packs/finance/lib/board/order-age";
@@ -56,6 +55,6 @@ export async function 预读款项(projectIds: readonly string[]) {
     entRefund: { findMany: async ({ where }: 参) => 退(where) },
     entProjectFx: { findMany: async ({ where }: 参) => 汇(where) },
     entContractChange: { findMany: async ({ where }: 参) => 变(where, { status: "已生效" }) },
-  } as unknown as Prisma.TransactionClient;
+  } as unknown as 包库型<"财务">;
   return { db, org: await 权限组织(), 老单: (id: string) => 是老单(时刻.get(id)!), 平台单: (id: string) => !!财({ projectId: id })[0]?.platformOrder };
 }

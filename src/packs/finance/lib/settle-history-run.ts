@@ -5,7 +5,7 @@
  */
 import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync } from "node:fs";
 import path from "node:path";
-import { 包库带原始, 整库 } from "@/lib/pack-db";
+import { 包库带原始, 包库 } from "@/lib/pack-db";
 import {
   读范围, 汇总, 核期望, 造名单, 写入, 回读, 算撤回, 撤回, 回读撤, 核操作人, 核对,
   type 期望数, type 名单文件, type 操作人, type 留痕写法, type 数结果, type 撤回跳过原因, type 核对结果,
@@ -49,7 +49,7 @@ export async function 跑迁移(o: 迁移选项): Promise<迁移结果> {
   const 停 = (原因: string[]): 迁移结果 => ({ 状态: "停", 原因, 数 });
   // 只数时给了操作人也核一遍（上线链空跑就把 OP 问题挑出来，不等到写）
   if (!o.apply) {
-    if (o.操作) { const 话 = await 核操作人(整库("财务"), o.操作.id); if (话) return 停([话]); }
+    if (o.操作) { const 话 = await 核操作人(包库("财务"), o.操作.id); if (话) return 停([话]); }
     return { 状态: "只数", 数 };
   }
   const 缺: string[] = [];
@@ -57,7 +57,7 @@ export async function 跑迁移(o: 迁移选项): Promise<迁移结果> {
   if (!o.名单路径) 缺.push("写入要给改前名单的路径");
   if (!o.批次 || !o.依据 || !o.操作) 缺.push("写入要给批次、依据、操作人");
   if (缺.length) return 停(缺);
-  const 人话 = await 核操作人(整库("财务"), o.操作!.id);
+  const 人话 = await 核操作人(包库("财务"), o.操作!.id);
   if (人话) return 停([人话]);
   const 不符 = 核期望(数, o.期望!);
   if (不符.length) return 停(["期望数对不上，什么都没写：", ...不符]);
@@ -96,7 +96,7 @@ export async function 跑撤回(o: 撤回选项): Promise<撤回结果> {
   }
   if (o.期望名单数 === undefined) return { 状态: "停", 原因: ["撤回写入要给 --expect <名单行数>（名单 N = 可撤 + 各类跳过）"] };
   if (!o.批次 || !o.依据 || !o.操作) return { 状态: "停", 原因: ["撤回要给批次、依据、操作人"] };
-  const 人话 = await 核操作人(整库("财务"), o.操作.id);
+  const 人话 = await 核操作人(包库("财务"), o.操作.id);
   if (人话) return { 状态: "停", 原因: [人话] };
   // 算撤回、撤、回读都在同一个事务里：算完到写之间没人能插进来；回读不符整批回滚
   const 做 = await prisma.$transaction(async (tx) => {

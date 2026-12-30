@@ -6,8 +6,7 @@
 import { 分段写 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { createHash } from "node:crypto";
-import type { Prisma } from "@/generated/prisma";
-import { 包库带原始 } from "@/lib/pack-db";
+import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 是币种 } from "@/lib/currency";
@@ -56,7 +55,7 @@ const 给岗位看 = (x: 推进结果): 推进结果 => {
 };
 const 拒 = (error: string): 错 => ({ ok: false, error });
 export type 发货操作人 = 谁 & { name: string };
-type 事务 = Prisma.TransactionClient;
+type 事务 = 包库型<"财务">;
 
 const 读项目 = (id: unknown) => 看全部(() => prisma.project.findFirst({ where: { id: String(id ?? ""), deletedAt: null }, select: 项目列 }));
 const 读单 = (id: unknown) => 看全部(() => prisma.entShipment.findUnique({ where: { id: String(id ?? "") } }));

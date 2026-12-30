@@ -3,15 +3,15 @@
  * 过了「签订合同」就没有比价节点了，写进去之前先比参考底价；
  * 没有合同金额的单，成交额、在跟金额、数据页读的是项目的「预计成交金额」，一起改成订单金额。
  */
-import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 节点序号 } from "@/lib/project/nodes";
 import { 企业版字典 } from "@/lib/project/stage-dict";
 import { 合同格列 } from "@/lib/project/order-amount";
 import { 查低价, 单笔 } from "@/packs/finance/lib/board/price-db";
 import { 平台单照比话 } from "@/lib/project/finance-board/price-words";
+import type { 包库型 } from "@/lib/pack-db";
 
-type Tx = Prisma.TransactionClient;
+type Tx = 包库型<"财务">;
 
 /** 回拦截话 = 别写。还没过「签订合同」的放行，推进时再比（price-advance.ts） */
 export async function 过节点订单低价话(tx: Tx, projectId: string, amount: number, currency: string): Promise<string | null> {

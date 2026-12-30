@@ -1,5 +1,5 @@
 /** 项目页退款卡（界面-05）的读法：退款单、能退的到账、普通单取消，连同能点哪几个按钮。只给能看合同金额的人；回 null 就不下发、不画 */
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import type { SessionUser } from "@/lib/auth";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -18,7 +18,6 @@ import { 是减款, 已取消项目 } from "@/packs/finance/lib/board/refund-new
 import { 能核取消 } from "@/packs/finance/lib/board/cancel-pending";
 import { 发票超留下 } from "@/packs/finance/lib/board/cancel-tell";
 import { 凭证开着 } from "@/lib/project/proof-switch";
-import type { Prisma } from "@/generated/prisma";
 
 const prisma = 包库("财务");
 
@@ -45,7 +44,7 @@ export async function 读退款卡(me: SessionUser, projectId: string): Promise<
   if (!财务板块开着()) return null;
   const org = await 权限组织();
   if (!(await 看得到金额(me, org, projectId))) return null;
-  const tx = prisma as unknown as Prisma.TransactionClient;
+  const tx = prisma;
   const [p, f, 单们, 款们] = await Promise.all([
     prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { ownerId: true, pooledAt: true, currency: true, result: true, exceptionCategoryId: true, ...合同格列 } }),
     prisma.entProjectFinance.findUnique({ where: { projectId }, select: { platformOrder: true, cancelStatus: true, cancelKeepAmount: true, cancelKeepCurrency: true } }),

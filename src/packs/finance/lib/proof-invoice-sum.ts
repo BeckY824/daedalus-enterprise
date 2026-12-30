@@ -1,7 +1,6 @@
 /** 录 / 改发票后回给界面的已开票合计和超开提醒。从 proof-db.ts 搬出（T-1056，只为它不再变长） */
 import { 范围里的一行 } from "@/lib/request-rows";
-import type { Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 口径, 发票合计生效 } from "@/lib/project/proof-switch";
@@ -20,7 +19,7 @@ export async function 发票合计们(tx: { entProjectInvoice: typeof prisma.ent
 }
 
 /** 录 / 改发票后的超开提醒：已开票合计（同币种）超过可开票金额 = 一句话，只提醒、不拦（超开、预开票是有的）；币种对不上、算不出 = 不提 */
-export async function 超开提醒(tx: Prisma.TransactionClient, p: 项目行, 合: 已开票合计结果): Promise<{ 提醒?: string }> {
+export async function 超开提醒(tx: 包库型<"财务">, p: 项目行, 合: 已开票合计结果): Promise<{ 提醒?: string }> {
   if (合.来源 !== "发票") return {};
   return 超可开票(合.数, await 开票分母含算法(tx, p, 费用口径of()), 合.币种, p.contractCurrency || p.currency) ? { 提醒: 开票超可开票话 } : {};
 }

@@ -7,7 +7,7 @@ import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部, 系统写, 财务板块写 } from "@/lib/team-scope";
 import { 岗位开头, 记日志, type 发货操作人 } from "@/packs/finance/lib/board/shipment-db";
 import { 改单, 写项目货, 发货话 } from "@/packs/finance/lib/board/shipment-write";
@@ -17,7 +17,6 @@ import { 给负责人, 收件 } from "@/packs/finance/lib/board/shipment-notify"
 import { 发前们, 追原, 货同 } from "@/packs/finance/lib/board/shipment-ship-before";
 import { 重算发货应收在 } from "@/packs/finance/lib/board/ship-due";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import type { Prisma } from "@/generated/prisma";
 
 const prisma = 包库("财务");
 
@@ -29,7 +28,7 @@ export const 撤发话 = {
 const 先取消 = (seq: number | null) => `先取消${seq === null ? "后提的那" : `第 ${seq} `}批，再撤这一批`;
 
 /** 撤回「已发货」（T-1386）：发货起算的应收日按剩下的批次重算。手填过、到账冲在上面的不动，回 false */
-async function 撤发货事件在(tx: Prisma.TransactionClient, projectId: string, 发于: Date): Promise<boolean> {
+async function 撤发货事件在(tx: 包库型<"财务">, projectId: string, 发于: Date): Promise<boolean> {
   if (!财务板块开着()) return true;
   // 调用方在发运的写段里，碰不到阶段表：照 stage-db 写快照 换成只限这一个项目的财务段
   return 财务板块写("财务", [projectId], async () => {

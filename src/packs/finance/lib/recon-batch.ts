@@ -11,7 +11,7 @@ import { 红冲清零号们 } from "@/packs/finance/lib/red-zero";
 import { 照记的红字, type 照记红字 } from "@/packs/finance/lib/recon-red";
 import { randomUUID } from "node:crypto";
 import type { EntImportBatch, Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 带钩写, 库忙错误, 查完再写, type 事务钩 } from "@/lib/check-then-write";
 import type { FxDeps } from "@/lib/fx";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -50,7 +50,7 @@ const 在动 = ["applying", "reverting"];
 const 在动的: Prisma.EntImportBatchWhereInput = { OR: 在动.map((status) => ({ status })) };
 const 还新 = (b: { finishedAt: Date | null; createdAt: Date }) => Date.now() - (b.finishedAt ?? b.createdAt).getTime() < 断了毫秒;
 /** 占住：别的批次最近有进度 = 拒；断了的那些把执行号抹掉（旧进程醒来就让出）。要在事务里、写自己那行之前调 */
-async function 占住(tx: Prisma.TransactionClient, 自己?: string): Promise<string | null> {
+async function 占住(tx: 包库型<"财务">, 自己?: string): Promise<string | null> {
   const 别的 = await tx.entImportBatch.findMany({ where: { kind: "recon", ...在动的, ...(自己 ? { id: { not: 自己 } } : {}) }, select: { id: true, userId: true, status: true, createdAt: true, finishedAt: true } });
   const 忙 = 别的.find(还新);
   if (忙) {
@@ -61,7 +61,7 @@ async function 占住(tx: Prisma.TransactionClient, 自己?: string): Promise<st
   return null;
 }
 /** 往前走：执行号、状态、位置都对得上才算数，对不上 = 别处接走了，这一笔整个回滚 */
-async function 走(tx: Prisma.TransactionClient, id: string, 执行: string, 状态: string, 位: { 从?: number }, data: Prisma.EntImportBatchUpdateManyMutationInput): Promise<void> {
+async function 走(tx: 包库型<"财务">, id: string, 执行: string, 状态: string, 位: { 从?: number }, data: Prisma.EntImportBatchUpdateManyMutationInput): Promise<void> {
   const n = await tx.entImportBatch.updateMany({ where: { id, status: 状态, mapping: 执行, ...(位.从 !== undefined ? { cursor: 位.从 } : {}) }, data: { finishedAt: new Date(), ...data } });
   if (n.count !== 1) throw new 让位();
 }
@@ -267,7 +267,7 @@ export async function 撤核对批次(me: 操作人, 批次Id: string, 原因: s
         if (做了 && Date.now() >= 截止) break;
         const i = Number(行.externalId), 照 = JSON.parse(行.written) as 快照;
         let 待: 留[] = [];
-        const 记 = async (tx: Prisma.TransactionClient, 撤了: boolean, 新留: 留[]) => {
+        const 记 = async (tx: 包库型<"财务">, 撤了: boolean, 新留: 留[]) => {
           待 = 新留; // 事务撞上别的写入会整段重来：先放一边，提交了再并进去
           const n = await tx.entImportRow.updateMany({ where: { id: 行.id, undo: null }, data: { undo: 撤了 ? "撤了" : "留下" } });
           if (n.count !== 1) throw new 让位();
@@ -296,7 +296,7 @@ export async function 撤核对批次(me: 操作人, 批次Id: string, 原因: s
   });
 }
 
-type 记账 = (tx: Prisma.TransactionClient, 撤了: boolean, 留: 留[]) => Promise<void>;
+type 记账 = (tx: 包库型<"财务">, 撤了: boolean, 留: 留[]) => Promise<void>;
 /** 撤一步：确认走现成的撤销函数（提成跟着退回），别的按组还原。整步撤不了 = 回原因 */
 async function 撤一步(me: 操作人, s: 步, i: number, 照: 快照, 说: string, 记: 记账): Promise<string | null> {
   if (s.类 === "结算确认" || s.类 === "回款确认") {
@@ -343,7 +343,7 @@ async function 撤一步(me: 操作人, s: 步, i: number, 照: 快照, 说: str
 }
 
 /** 数没变、但后来被用掉了：整步不撤 */
-async function 整步不能撤(tx: Prisma.TransactionClient, s: 步, 照: 快照, 现: 现状): Promise<string | null> {
+async function 整步不能撤(tx: 包库型<"财务">, s: 步, 照: 快照, 现: 现状): Promise<string | null> {
   if (照.组.includes("固定的提成")) return "补底价那一刻固定了提成，由系统管理员撤销确认后再改";
   if (["结算", "补底价", "已开票"].includes(s.类) && ((现.项.已确认 && !照.已确认) || (现.项.固定 && !照.固定))) return 先撤确认话;
   if (s.类 === "可开票" && (await tx.project.count({ where: { AND: [{ id: s.行编号 }, 开票条件.已开(await 红冲清零号们(tx))] } }))) return "写入后这一单已经开过票，可开票金额留着现在的";

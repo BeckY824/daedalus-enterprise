@@ -20,6 +20,7 @@ import { 结算开着 } from "@/lib/project/settle-switch";
 import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
 import { 公式没固定找谁话, 公式没算出来话, 藏底价费用没填话, 公式补上就固定话, 公式补齐还没固定话, 公式算不出找谁话, 公式补齐了话, 公式要重确认话, 没固定原因 } from "@/lib/project/settle-words";
 import { 谁能配比例 } from "@/lib/project/commission-rate-words";
+import type { 包库型 } from "@/lib/pack-db";
 
 type 设置库 = Pick<Prisma.TransactionClient, "setting">;
 export type 公式库 = Pick<Prisma.TransactionClient, "setting" | "project" | "entCustomFeeField" | "entProjectFeeValue" | "entProjectFx" | "entProjectContract">;
@@ -124,7 +125,7 @@ export function 公式没固定话(r: Exclude<按公式算结果, { ok: true }>)
 }
 
 /** 按公式提成的没固定是卡在哪（settle-unfixed.ts 没固定的原因 用）：和 算固定 同一次计算；算得出 = 确认那一刻还算不出、后来齐了却没赶上自动补。只看得到 = 看的人看不到全部费用时传他看得到的：照提成卡的 看不全的人听到 说，不点他看不到的（T-0836） */
-export async function 公式卡在哪(db: Prisma.TransactionClient, projectId: string, 公式: 存的公式 | "坏" | null, 只看得到?: ReadonlySet<string>, /** 确认之前预告用：成交金额按确认之后的结算金额算 */ 当已确认 = false): Promise<string | undefined> {
+export async function 公式卡在哪(db: 包库型<"财务">, projectId: string, 公式: 存的公式 | "坏" | null, 只看得到?: ReadonlySet<string>, /** 确认之前预告用：成交金额按确认之后的结算金额算 */ 当已确认 = false): Promise<string | undefined> {
   const 开 = 结算开着();
   const p = await db.project.findUnique({ where: { id: projectId }, select: { ...订单金额列of(开), entCommission: { select: { basePrice: true, basePriceCurrency: true } } } });
   if (!p) return undefined;

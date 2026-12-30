@@ -6,7 +6,7 @@
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 到卡, 发票卡落点, 开票申请落点 } from "@/lib/project/proof-card";
 import type { Prisma } from "@/generated/prisma";
-import { 包库带原始 } from "@/lib/pack-db";
+import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 是币种 } from "@/lib/currency";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -103,7 +103,7 @@ function 规整申请(x: 申请表单) {
   return { ok: true as const, 值: { title, taxNo, billingInfo, invoiceKind: x.invoiceKind, taxRate: (率 ?? null) as number | null, amount, currency: x.currency as string, note: 字(x.note, 500) || null }, 付款方: 字(x.payerName, 100) };
 }
 
-async function 记客户资料(tx: Prisma.TransactionClient, me: 操作人, customerId: string, kind: "抬头" | "付款方", name: string, 补: Record<string, unknown>, 现在: Date) {
+async function 记客户资料(tx: 包库型<"财务">, me: 操作人, customerId: string, kind: "抬头" | "付款方", name: string, 补: Record<string, unknown>, 现在: Date) {
   const 有 = await tx.entCustomerBilling.findFirst({ where: { customerId, kind, name }, select: { id: true } });
   if (有) await tx.entCustomerBilling.update({ where: { id: 有.id }, data: { ...补, lastUsedAt: 现在 } });
   else await tx.entCustomerBilling.create({ data: { customerId, kind, name, ...补, createdById: me.id, createdAt: 现在, lastUsedAt: 现在 } });
@@ -199,7 +199,7 @@ export async function 退回开票申请(me: 操作人, requestId: string, 原�
 
 // ---------------------------------------------------------------- 和发票的对应（proof-db 在它的事务里调）
 
-type 事务 = Prisma.TransactionClient;
+type 事务 = 包库型<"财务">;
 
 /** 录发票前核：申请还在待开、是这一单的。回拒绝话，null = 能对 */
 export async function 对申请话(tx: 事务, askId: string, projectId: string): Promise<string | null> {

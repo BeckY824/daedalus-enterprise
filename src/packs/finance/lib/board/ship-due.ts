@@ -2,12 +2,12 @@
  * 发货 / 签收起算的应收日（T-1637，E-1674 题一 A、E-1703）：指定了第几批按那一批，没指定按最后一批；
  * 交付以后补发的、取消的不算；退回后重发（换货）的顶原来那一批的号，日子仍按原来那张。
  */
-import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分, 拆转抵 } from "@/packs/finance/lib/board/money";
 import { 手续费抵 } from "@/packs/finance/lib/board/bank-fee";
 import { 换到账, 换退款 } from "@/packs/finance/lib/board/stage-receivable";
 import { 换段, 段查, 算应收日 } from "@/packs/finance/lib/board/stage-db";
+import type { 包库型 } from "@/lib/pack-db";
 
 export const 是发货起算 = (t: string | null | undefined): t is "发货" | "签收" => t === "发货" || t === "签收";
 
@@ -40,7 +40,7 @@ export function 起算时刻(批们: readonly 批次[], 事件: "发货" | "签�
 /** 「发货」「签收」前面写清哪一批 */
 export const 起算叫法 = (事件: string, 第几批: number | null | undefined): string => (是发货起算(事件) ? `${第几批 ? `第 ${第几批} 批` : "最后一批"}${事件}` : 事件);
 
-export async function 读批次(tx: Prisma.TransactionClient, projectId: string): Promise<批次[]> {
+export async function 读批次(tx: 包库型<"财务">, projectId: string): Promise<批次[]> {
   return 看全部(async () => {
     const p = await tx.project.findUnique({ where: { id: projectId }, select: { closedAt: true } });
     const 单们 = await tx.entShipment.findMany({ where: { projectId }, select: { seq: true, status: true, requestedAt: true, returnedAt: true, shippedAt: true, signedAt: true, afterClose: true } });
@@ -49,7 +49,7 @@ export async function 读批次(tx: Prisma.TransactionClient, projectId: string)
 }
 
 /** 每段收了多少分：到账冲的，加上财务记的银行手续费补的（和付款阶段卡同一口径） */
-export async function 段已收(tx: Prisma.TransactionClient, projectId: string): Promise<Map<string, number>> {
+export async function 段已收(tx: 包库型<"财务">, projectId: string): Promise<Map<string, number>> {
   const 收 = new Map<string, number>();
   for (const a of await tx.entPaymentAlloc.findMany({ where: { projectId }, select: { stageId: true, amount: true } })) 收.set(a.stageId, (收.get(a.stageId) ?? 0) + 分(a.amount));
   const 带费 = await tx.entProjectPayment.findMany({ where: { projectId, bankFee: { not: null }, confirmedAt: { not: null } } });
@@ -68,7 +68,7 @@ export async function 段已收(tx: Prisma.TransactionClient, projectId: string)
 }
 
 /** 这几段里已经收满的 */
-export async function 到齐的段(tx: Prisma.TransactionClient, projectId: string, 段们: readonly { id: string; amount: number | null }[]): Promise<Set<string>> {
+export async function 到齐的段(tx: 包库型<"财务">, projectId: string, 段们: readonly { id: string; amount: number | null }[]): Promise<Set<string>> {
   const 收 = await 段已收(tx, projectId);
   return new Set(段们.filter((s) => 分(s.amount ?? 0) > 0 && (收.get(s.id) ?? 0) >= 分(s.amount ?? 0)).map((s) => s.id));
 }
@@ -77,7 +77,7 @@ export async function 到齐的段(tx: Prisma.TransactionClient, projectId: stri
  * 按现在的发货单重算发货 / 签收起算的段。手填过应收日的应收日不动，到齐的段不动。
  * 撤回 = 撤回已发货时调：手填过、到账冲在上面的整段不动。冲过账的段算不出新日子时留着原来的（清空就不催剩下的钱了），存付款阶段同此。
  */
-export async function 重算发货应收在(tx: Prisma.TransactionClient, projectId: string, 撤回 = false): Promise<void> {
+export async function 重算发货应收在(tx: 包库型<"财务">, projectId: string, 撤回 = false): Promise<void> {
   const 段们 = (await tx.entPaymentStage.findMany({ where: { projectId, voidedAt: null }, include: { allocs: { select: { id: true } } } })).filter((s) => 是发货起算(s.triggerEvent));
   if (!段们.length) return;
   const 批们 = await 读批次(tx, projectId), 到齐 = await 到齐的段(tx, projectId, 段们);

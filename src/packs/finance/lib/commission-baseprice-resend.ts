@@ -1,7 +1,7 @@
 /** 补底价提醒的存量补发（E-534），从 commission-db.ts 搬出 */
 import { 分段查, 分片 } from "@/lib/sql-chunk";
-import type { Prisma } from "@/generated/prisma";
 import { 不催底价, 提醒补底价 } from "@/packs/finance/lib/commission-db";
+import type { 包库型 } from "@/lib/pack-db";
 
 /**
  * 存量补发（E-534）：当前在订单阶段、没填底价、负责人在职、且在 since（含）之后进入订单阶段的项目，各给负责人补一条同样的提醒（同 key，重跑不重复）。
@@ -9,7 +9,7 @@ import { 不催底价, 提醒补底价 } from "@/packs/finance/lib/commission-db
  * 写 = false 只数不写。逐个项目调 逐行（项目 id、是否新记），脚本拿去写日志；返回 { 符合, 新记, 来源 }（来源 = 按进入时刻出处分组的条数）
  */
 export async function 补发补底价提醒(
-  db: Prisma.TransactionClient, 写: boolean, since: Date, 逐行?: (projectId: string, 新记: boolean) => void,
+  db: 包库型<"财务">, 写: boolean, since: Date, 逐行?: (projectId: string, 新记: boolean) => void,
 ): Promise<{ 符合: number; 新记: number; 来源: { 节点记录: number; 创建时间: number } }> {
   if (!(since instanceof Date) || Number.isNaN(since.getTime())) throw new Error("补发补底价提醒：since 必须是有效日期");
   const 们 = await db.project.findMany({

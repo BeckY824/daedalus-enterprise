@@ -4,8 +4,7 @@
  */
 import { 到卡, 退款卡落点 } from "@/lib/project/proof-card";
 import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
-import type { Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 财务板块写, 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -48,7 +47,7 @@ export const 退款话 = {
 } as const;
 
 export type 退款操作人 = 谁 & { name: string };
-type Tx = Prisma.TransactionClient;
+type Tx = 包库型<"财务">;
 type 结果 = { ok: true; projectId: string } | { ok: false; error: string };
 const 拒 = (error: string) => ({ ok: false as const, error });
 type 项目 = { id: string; name: string };

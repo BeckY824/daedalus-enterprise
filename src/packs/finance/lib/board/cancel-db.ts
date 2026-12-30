@@ -5,7 +5,7 @@
 import { 取消对一下 } from "@/packs/finance/lib/board/todo-notice";
 import { 取消后对一下 } from "@/packs/finance/lib/board/cancel-tell";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
@@ -15,7 +15,6 @@ import { 按单办, 看不到项目话, 公海话 } from "@/packs/finance/lib/bo
 import { 分, 元 } from "@/packs/finance/lib/board/money";
 import { 合同格币种, 合同格列, type 项目合同格 } from "@/lib/project/order-amount";
 import { 取项目合同金额 } from "@/lib/project/contracts";
-import type { Prisma } from "@/generated/prisma";
 import { 调平付款阶段 } from "@/packs/finance/lib/board/stage-db";
 import { 读应收 } from "@/packs/finance/lib/board/stage-receivable";
 import { 已取消项目, 登记话 } from "@/packs/finance/lib/board/refund-new";
@@ -45,7 +44,7 @@ export type 取消入参 = { keep?: unknown; 清掉?: unknown; 看到留下?: un
 const 留下 = (v: unknown): number | null | undefined => (v == null ? null : v === 0 ? 0 : typeof v === "number" && Number.isFinite(v) && 分(v) > 0 ? 元(分(v)) : undefined);
 
 /** 这一单按 币 签了多少（分）：结算确认过的按结算金额；没有就生效合同合计，没录合同看合同金额那格；对不上币种 = null，不拿它卡 */
-export async function 订单额分(tx: Prisma.TransactionClient, p: 项目合同格 & { id: string; currency: string; settleStatus: string | null; settleAmount: number | null; settleCurrency: string | null }, 币: string): Promise<number | null> {
+export async function 订单额分(tx: 包库型<"财务">, p: 项目合同格 & { id: string; currency: string; settleStatus: string | null; settleAmount: number | null; settleCurrency: string | null }, 币: string): Promise<number | null> {
   if (结算开着() && p.settleStatus === "已确认" && p.settleAmount != null) return (p.settleCurrency || p.currency) === 币 ? 分(p.settleAmount) : null;
   const 合同们 = await tx.entProjectContract.findMany({ where: { projectId: p.id, status: "生效", amount: { not: 0 } }, select: { amount: true, currency: true } });
   if (合同们.length) {
