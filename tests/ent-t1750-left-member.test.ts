@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 读组织 } from "@/lib/enterprise/org";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 固定实际提成, 读项目提成 } from "@/lib/project/commission-db";
+import { 固定实际提成, 存提成分配, 读项目提成 } from "@/lib/project/commission-db";
 import { 停用分拣 } from "@/lib/offboard-db";
 
 // 固定时钟（某个周三北京 10:00；只假 Date）
@@ -52,6 +52,22 @@ describe("T-1750 离职组员的提成", () => {
   });
   it("停用前已固定的不变", async () => {
     expect(await 固定()).toBe(true);
+    await 停(员);
+    expect(await 份()).toEqual({ [长]: 5200, [员]: 2000, [运]: 800 });
+  });
+  it("改分配时不能分给离职组员", async () => {
+    await 停(员);
+    const r = await 存提成分配({ id: 长, name: "长", email: "长", role: "SALES" }, 项目id, { [员]: 30 });
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("没离职") });
+  });
+  it("兼做销售的市场成员算组员，停用也归零", async () => {
+    await prisma.entMember.update({ where: { userId: 运 }, data: { bizRole: "channel_ops,sales" } });
+    await 停(运);
+    expect(await 份()).toEqual({ [长]: 6000, [员]: 2000 });
+  });
+  it("老单已固定、没存快照：停用后数不变", async () => {
+    expect(await 固定()).toBe(true);
+    await prisma.entCommission.update({ where: { projectId: 项目id }, data: { fixedShares: null } });
     await 停(员);
     expect(await 份()).toEqual({ [长]: 5200, [员]: 2000, [运]: 800 });
   });

@@ -487,7 +487,7 @@ export async function 存提成分配(me: 谁, projectId: string, 分: 分配): 
     const 进组 = (await tx.projectMember.findMany({ where: { projectId: p.id, inviteStatus: "JOINED" }, select: { userId: true } })).map((m) => m.userId);
     const 在组 = c?.fixedAt ? new Set(进组) : await 去掉离职组员(tx, 进组);
     // 固定时就在分配里的人，退组了也还能留着、改他那份
-    if (Object.keys(后).some((uid) => !在组.has(uid) && !照?.在组.has(uid))) return { ok: false as const, error: "只能分给已经进组（同意了邀请）的组员，刷新看看" };
+    if (Object.keys(后).some((uid) => !在组.has(uid) && !照?.在组.has(uid))) return { ok: false as const, error: "只能分给已经进组（同意了邀请）、没离职的组员，刷新看看" };
     const 旧 = await tx.entCommissionSplit.findMany({ where: { projectId: p.id } });
     const 前: 分配 = Object.fromEntries((照?.分 ?? 旧).map((s) => [s.userId, s.percent]));
     const 一样 = Object.keys(前).length === Object.keys(后).length && Object.entries(后).every(([uid, v]) => 前[uid] === v);

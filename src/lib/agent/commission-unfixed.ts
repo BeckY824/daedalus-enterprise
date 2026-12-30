@@ -13,6 +13,7 @@ import { 一律看得到底价, 能看提成, 底价对我隐藏们, 事务里�
 import { 提成负责人, 读分配快照, 快照分配 } from "../project/commission";
 import { 没固定的原因 } from "../project/settle-unfixed";
 import { 是导入单不计 } from "../project/commission-import-skip";
+import { 去掉离职组员 } from "../project/commission-left";
 import { 公式没算出来话, 没固定原因 } from "../project/settle-words";
 import { 每人选口径开着 } from "../project/settle-pick-switch";
 import { 视图外部拒 } from "../enterprise/view-as";
@@ -24,7 +25,7 @@ const 最多列 = 20;
 /** 逐个细查原因（要读底价、口径）时一批几个 */
 const 一批 = 20;
 
-type 圈 = { /** 提成分配表里固定快照之外的行（固定时不在组里的人），不出 */ 不在快照?: { projectId: string; userId: string }[]; /** 表的行收到这些项目上；null = 不收 */ ids: string[] | null; /** 看得到提成的全部项目（含不列行的线下结清 / 待判定 / 异常）；不是提成表 = 空 */ 看得到提成: string[]; /** 提成表在切换视图里一个数都不给：回这句 */ 拒?: string };
+type 圈 = { /** 提成分配表里不出的行：固定快照之外的人；没固定的单上的离职组员（E-1745） */ 不出的分行?: { projectId: string; userId: string }[]; /** 表的行收到这些项目上；null = 不收 */ ids: string[] | null; /** 看得到提成的全部项目（含不列行的线下结清 / 待判定 / 异常）；不是提成表 = 空 */ 看得到提成: string[]; /** 提成表在切换视图里一个数都不给：回这句 */ 拒?: string };
 
 /** 「每人选结算口径」关着：按公式固定过的单 X³ 不给数（T-0699） */
 const 口径关着话 = "提成是按公式固定的，「每人选结算口径」关着，这里不给数，请到项目页的提成卡看";
@@ -55,9 +56,12 @@ export async function 钱表收到项目(userId: string, 提成表: boolean): Pr
   // 标了「提成已线下结清」或「待判定」（E-566）的项目不在系统计提（E-564），提成 / 提成分配两张表都不列；结局「异常状态」（E-789）同样不列，改回进程后再出现。
   // 不列的这三类由下面 没算出来的提成 说明原因（T-0756），不让模型答「没有提成记录」
   const 快of = new Map(看得到.flatMap((p) => { const 快 = 读分配快照(p.entCommission); return 快 ? [[p.id, 快照分配(快).在组] as const] : []; }));
-  const 分行 = await 分段查([...快of.keys()], (段) => prisma.entCommissionSplit.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, userId: true } }));
-  const 不在快照 = 分行.filter((s) => !快of.get(s.projectId)!.has(s.userId));
-  return { ids: 看得到.filter((p) => !不计提原因(p) && !口径关着(p)).map((p) => p.id), 看得到提成: 看得到.map((p) => p.id), ...(不在快照.length ? { 不在快照 } : {}) };
+  const 没固定 = new Set(看得到.filter((p) => !p.entCommission?.fixedAt).map((p) => p.id));
+  const 分行 = await 分段查([...快of.keys(), ...没固定], (段) => prisma.entCommissionSplit.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, userId: true } }));
+  // 离职的人几个项目合成一次查
+  const 没离职 = await 去掉离职组员(prisma, [...new Set(分行.filter((s) => 没固定.has(s.projectId)).map((s) => s.userId))]);
+  const 不出 = 分行.filter((s) => (没固定.has(s.projectId) ? !没离职.has(s.userId) : !快of.get(s.projectId)!.has(s.userId)));
+  return { ids: 看得到.filter((p) => !不计提原因(p) && !口径关着(p)).map((p) => p.id), 看得到提成: 看得到.map((p) => p.id), ...(不出.length ? { 不出的分行: 不出 } : {}) };
 }
 
 export const 口径关着 = (p: { entCommission: { fixedMode: string | null } | null }) => p.entCommission?.fixedMode === "公式" && !每人选口径开着();
@@ -125,7 +129,7 @@ export async function 没算出来的提成(userId: string, 看得到提成: str
   const 按原因: Record<string, number> = {};
   for (const x of 行) 按原因[x.原因] = (按原因[x.原因] ?? 0) + 1;
   return {
-    说明: "这些项目用户看得到，只是提成还没算出来（或不在系统计提），没进上面的结果和总数；回答时照「原因」说清卡在哪（原因里说要撤销确认的照说，别说成会自动固定），不要说「没有提成记录」，也不要说成 0。只按问到的项目 / 成员收，没按时间、金额条件筛",
+    说明: "这些项目用户看得到，只是提成还没算出来（或不在系统计提），没进上面的结果和总数；回答时照「原因」说清卡在哪（原因里说要撤销确认的照说，别说成会自动固定），不要说「没有提成记录」，也不要说成 0。只按问到的项目 / 成员收，没按时间、金额条件筛。离职组员（市场成员除外）在没固定的单上不再分提成、归项目负责人，问到的人已离职就照这句说",
     按原因,
     项目: 行.slice(0, 最多列),
     ...(行.length > 最多列 ? { 没列出: 行.length - 最多列 } : {}),
