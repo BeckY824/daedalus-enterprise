@@ -46,7 +46,7 @@ beforeAll(async () => {
       const 客户回收={三态:规.三态,超时回收开:false,挡:挡话,占位词:null,敷衍词:null};
       (根??=createRoot(document.getElementById('root'))).render(<App><main className="main app-content">
         <V business={DEFAULT_BUSINESS} users={[]} me={{id:'u1',name:'编造甲',email:'u1',role:'SALES',title:''}} isAdmin 只读={!!p.只读} 身份="系统管理员" 企业版 场景包 我的角色={['director']}
-          组织架构={组织架构} 项目设置={项目设置} 客户回收={客户回收} logs={[]} llm={{source:null,baseUrl:'',model:'',keyMasked:null,options:[]}} aiUsage={[]} 机器={null}/></main></App>);
+          组织架构={组织架构} 项目设置={项目设置} 客户回收={客户回收} logs={[]} llm={{source:null,baseUrl:'',model:'',keyMasked:null,options:[]}} aiUsage={[]} /></main></App>);
     };`);
   browser = await chromium.launch();
 }, 120_000);

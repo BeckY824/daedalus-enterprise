@@ -15,7 +15,7 @@ export default function PostPassword() {
   return (
     <>
       <Button type="link" size="small" data-testid="post-password-open" aria-expanded={开} onClick={() => set开(!开)}>{开 ? "收起" : "改密码"}</Button>
-      {开 && <PasswordTab 机器={null} />}
+      {开 && <PasswordTab />}
     </>
   );
 }

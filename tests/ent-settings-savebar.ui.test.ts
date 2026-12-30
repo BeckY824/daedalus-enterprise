@@ -102,7 +102,7 @@ it("放弃：两张卡的草稿都退回现值，浮条收起", async () => {
 
 it("整页接上了浮条：个人资料改名字，卡上没有保存钮，点浮条保存真调到动作", async () => {
   const 我 = { id: "u1", name: "周宁", email: "u1", role: "SALES", title: "" };
-  const { page, errors } = await 开页(browser, 页包, { users: [], me: 我, isAdmin: false, 只读: false, 只个人: true, 身份: "成员", 企业版: true, 我的角色: ["sales_mgr"], logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 机器: null }, 1280, "?tab=profile");
+  const { page, errors } = await 开页(browser, 页包, { users: [], me: 我, isAdmin: false, 只读: false, 只个人: true, 身份: "成员", 企业版: true, 我的角色: ["sales_mgr"], logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [] }, 1280, "?tab=profile");
   try {
     const 名 = page.locator('[data-set-id="profile.name"]');
     await 名.waitFor();

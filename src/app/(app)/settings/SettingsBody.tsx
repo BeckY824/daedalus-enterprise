@@ -7,7 +7,6 @@ import { 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { requireUser } from "@/lib/auth";
 import SettingsView from "./SettingsView";
 import { 系统管理员提供 } from "./ProfileTab";
-import { 我的机器 } from "./actions";
 import { describeLlmConfig } from "@/lib/llm";
 import { getBusiness } from "@/lib/business";
 import { 角色字典, 异常类别字典, 算持有 } from "@/lib/project/db";
@@ -131,16 +130,12 @@ async function 设置页财务板块() {
 async function SettingsBody() {
   const me = await requireUser();
 
-  /**
-   * 机器那一栏：托管版里用这个账号登录过桌面端的机器。
-   * 自部署版拿到的是 null，界面上那一栏整个不出现（见 actions.ts 的 我的控制面账号）。
-   */
   /*
     1214A-03：下面这些取数互不依赖、也不依赖「谁能看什么」的判断（组织块、成员行等原来就是人人都取），一起发出去，不再一句等一句。
     凡要先过权限判断才取的（操作日志、导出记录、项目设置、企业选项、必填拦截记录），仍排在 范围 / 可进 / 日志范围 算出来之后（见下面第二批）。
   */
-  const [[llm, business, aiUsage, 机器], users, 无效数们, [项目数, 待认领们], 成员行, 权限org, org结果] = await Promise.all([
-    Promise.all([describeLlmConfig(), getBusiness(), aiUsageThisMonth(), 我的机器()]),
+  const [[llm, business, aiUsage], users, 无效数们, [项目数, 待认领们], 成员行, 权限org, org结果] = await Promise.all([
+    Promise.all([describeLlmConfig(), getBusiness(), aiUsageThisMonth()]),
     prisma.user.findMany({
       // 占位账号（lib/pool.ts）不是成员：不进团队成员表，也就不会被人点「启用」
       where: { email: { not: 无负责人占位邮箱 }, ...非历史创建人账号 },
@@ -519,7 +514,6 @@ async function SettingsBody() {
       aiUsage={可看 ? aiUsage : [] /* 全公司合计只发给看得到「AI 接入」的人（同 isAdmin） */}
       我的AI用量={我的用量}
       用量明细={用量明细}
-      机器={机器}
       logs={logs.map(成日志行)}
       销管看日志={销管看日志}
       日志更早={日志更早}

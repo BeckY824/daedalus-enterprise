@@ -51,7 +51,7 @@ const 人 = { id: "u1", name: "成员甲", email: "u1", title: "" };
 const 设置参 = {
   users: [{ ...人, role: "ADMIN", active: true, customerCount: 0, oppCount: 0, followCount: 0, 业务角色: ["director"] }], me: { ...人, role: "ADMIN" },
   isAdmin: true, 只读: false, 只个人: false, 身份: "系统管理员", 企业版: true, 我的角色: ["director"], 回收站: true,
-  logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 机器: null, 导出记录: [],
+  logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 导出记录: [],
 };
 const 横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 /** 右沿那层渐隐：没有 = null；有 = 渐变和页签条底色 */

@@ -33,7 +33,7 @@ const 人 = { id: "u1", name: "周宁", email: "u1", title: "", role: "SALES", a
 const props = (身份: "系统管理员" | "成员", extra: Record<string, unknown> = {}) => ({
   users: 身份 === "系统管理员" ? [人] : [], me: { id: "u1", name: "周宁", email: "u1", role: "ADMIN", title: "" },
   isAdmin: 身份 === "系统管理员", 只读: false, 只个人: 身份 !== "系统管理员", 身份, 企业版: true,
-  我的角色: 身份 === "系统管理员" ? ["director"] : ["sales_mgr"], logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 机器: null, ...extra,
+  我的角色: 身份 === "系统管理员" ? ["director"] : ["sales_mgr"], logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], ...extra,
 });
 const 段们 = (page: import("playwright").Page) => page.locator(".set-body > section.set-sec:visible").evaluateAll((es) => es.map((e) => e.id));
 
