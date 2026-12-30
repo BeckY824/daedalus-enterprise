@@ -12,7 +12,11 @@ const 格子 = cache((_范围: unknown, _已删: boolean, _种: string, _id: str
 
 async function 记着取<T>(范围: unknown, 种: string, id: string, 查: () => PromiseLike<T>): Promise<T> {
   const 格 = 格子(范围, 在看已删(), 种, id);
-  return structuredClone(await ((格.值 ??= (async () => await 查())()) as Promise<T>));
+  const 值 = (格.值 ??= (async () => await 查())()) as Promise<T>;
+  值.catch(() => {
+    if (格.值 === 值) 格.值 = undefined; // 失败不记（同 request-memo.ts），下一次现查
+  });
+  return structuredClone(await 值);
 }
 
 /** 查法自己包了 看全部（范围定死）的那种 */

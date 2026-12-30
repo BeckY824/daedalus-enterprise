@@ -80,6 +80,13 @@ describe("同一次打开里按 id 取一行（T-1759）", () => {
     expect(await 看已删(() => 全部里的一行(prisma, "种", "p3", async () => "连回收站"))).toBe("连回收站");
   });
 
+  it("第一次查询失败，后面再问重新查", async () => {
+    const 查 = vi.fn(async () => "好了").mockRejectedValueOnce(new Error("库忙"));
+    await expect(全部里的一行(prisma, "种", "p5", 查)).rejects.toThrow("库忙");
+    expect(await 全部里的一行(prisma, "种", "p5", 查)).toBe("好了");
+    expect(查).toHaveBeenCalledTimes(2);
+  });
+
   it("事务里改完再读，读到新值", async () => {
     const tx = {};
     let 值 = 1;
