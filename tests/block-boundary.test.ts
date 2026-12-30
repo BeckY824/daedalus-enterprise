@@ -90,7 +90,7 @@ const 可引装配表的底座 = [
   "src/lib/project/contract-card-change.ts",
   "src/lib/project/contracts-db.ts",
   "src/lib/project/db.ts",
-  "src/lib/project/ideas-db.ts", // 首页新想法：打法在教练包，没装就不带（T-1691）
+  "src/lib/project/ideas-db.ts", // 首页新想法：打法在教练包、看得到金额在财务包，没装就不带（T-1691）
   "src/lib/project/nightly.ts",
   "src/lib/project/node-back-gate.ts",
   "src/lib/project/node-write.ts",

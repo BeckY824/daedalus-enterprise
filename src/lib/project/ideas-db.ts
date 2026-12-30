@@ -6,15 +6,12 @@ import { prisma } from "@/lib/prisma";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { 端口 } from "@/packs/agent-ports";
+import { 项目口 } from "@/packs/project-steps";
+import type { 金额尺行 } from "@/lib/pack-slots";
+import { 权限项目选 } from "@/lib/enterprise/permissions";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 没装的 } from "@/lib/packs-off";
 import { 在推项目条件 } from "./active";
 import { 待核算数, 订单展示金额, 订单金额列 } from "./order-amount";
-import { 能看项目, 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
-import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
-import type { 组织 } from "@/lib/enterprise/org-core";
-import { 创建人只读看带豁免 } from "./pool-owner";
-import { 项目金额遮 } from "./amount-mask";
 import { 想法规则, 北京日, 出想法, type 想法料, type 想法偏好 } from "./ideas-rules";
 
 const 天 = 86_400_000;
@@ -61,8 +58,7 @@ export async function 读想法料(me: { id: string; role: string; 视图由?: u
   return 料;
 }
 
-type 尺行 = Omit<Parameters<typeof 带已加入>[0], "members"> & { members: { userId: string }[]; id: string; ownerId: string; creatorId: string | null; pooledAt: Date | null; poolPrevOwnerId: string | null };
-type 在推 = 尺行 & { name: string; phase: string; node: string; bizLine: string | null; currency: string; createdAt: Date; followUps: { followUp: { occurredAt: Date } }[] };
+type 在推 = 金额尺行 & { name: string; phase: string; node: string; bizLine: string | null; currency: string; createdAt: Date; followUps: { followUp: { occurredAt: Date } }[] };
 
 /** 每个项目只取两条节点记录的时间：进当前节点最近那次、进成交推进最近那次。在库里聚合，不带回全部日志 */
 async function 读进节点时间(在推们: 在推[]): Promise<(id: string, 节点: string) => Date | undefined> {
@@ -85,17 +81,6 @@ async function 读进节点时间(在推们: 在推[]): Promise<(id: string, 节
   return (id, 节点) => 表.get(`${id}\n${节点}`);
 }
 
-/** 整批判「看得到金额」，条件和财务包 看得到金额 一样（用例对着它比）。行是带限定的 prisma 查回来的、没删的 */
-async function 看得到金额的(me: { id: string; role: string }, org: 组织 | null, 行们: 尺行[]): Promise<Set<string>> {
-  const 痕们 = await 读离职交接批(org, me.id, 行们);
-  const 出 = new Set<string>();
-  for (const r of 行们) {
-    const p = 带交接痕(带已加入(r), 痕们);
-    if (能看项目(me, p, org) && !(await 创建人只读看带豁免(prisma, me, p, org)) && !项目金额遮(me, org, p)) 出.add(r.id);
-  }
-  return 出;
-}
-
 async function 读报价(me: { id: string; role: string }, 在推们: 在推[], 进节点于: (id: string, 节点: string) => Date | undefined, 偏好: 想法偏好, 现在: Date, 要几条: number): Promise<想法料["报价"]> {
   // 先挑静默够久的，没有就一条不多查
   const 候选 = 在推们.flatMap((p) => {
@@ -106,10 +91,10 @@ async function 读报价(me: { id: string; role: string }, 在推们: 在推[], 
     const 起 = 最后沟通 && 最后沟通 > 报价于 ? 最后沟通 : 报价于;
     return 现在.getTime() - 起.getTime() > 想法规则.报价静默天数 * 天 ? [{ p, 报价于, 最后沟通 }] : [];
   });
-  // 同类金额是财务包的东西，没装就不出这一类
-  if (!候选.length || 没装的().has("财务")) return [];
+  if (!候选.length) return [];
   const org = await 权限组织();
-  const 能看的 = await 看得到金额的(me, org, 候选.map((x) => x.p));
+  // 看得到金额是财务包的东西：没装回空集合，这一类就不出
+  const 能看的 = await 项目口.看得到金额的(me, org, 候选.map((x) => x.p));
   /** 业务线 → 看得到金额的同类单。同一业务线只查一次，币种在内存里分 */
   const 同类缓存 = new Map<string, { 数: number; 币种: string }[]>();
   const 读同类 = async (业务线: string | null) => {
@@ -122,7 +107,7 @@ async function 读报价(me: { id: string; role: string }, 在推们: 在推[], 
         orderBy: { updatedAt: "desc" }, take: 同类上限,
         select: { ...尺列, amountPending: true, ...订单金额列 },
       });
-      const 可 = await 看得到金额的(me, org, 行们);
+      const 可 = await 项目口.看得到金额的(me, org, 行们);
       有 = 行们.flatMap((r) => {
         if (待核算数(r) || !可.has(r.id)) return [];
         const 额 = 订单展示金额(r);
