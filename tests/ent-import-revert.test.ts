@@ -162,6 +162,15 @@ describe("撤回", () => {
     expect(await prisma.entImportRow.count({ where: { batchId: id, undo: "留下" } })).toBe(2);
   });
 
+  it("客户电话带出来的联系人没姓名、撤不动：留下明细里说是哪位客户的联系人，不报内部编号", async () => {
+    const id = await 导([客户表([["C1", "温州小厂", "13900000001", "李娜", "A", ""]])]);
+    const 联 = await prisma.contact.findFirstOrThrow({ where: { customer: { name: "温州小厂" } } });
+    await prisma.contact.update({ where: { id: 联.id }, data: { remark: "导入后补的" } });
+    const r = await 撤回一批(id, 我);
+    expect(r.留下.filter((x) => x.实体 === "contact").map((x) => x.名称)).toEqual(["温州小厂的联系人"]);
+    expect(联.name).toBe("");
+  });
+
   it("客户名下有外面手记的跟进 / 任务：客户留下，本批的跟进照删，最近跟进按剩下的重算", async () => {
     const id = await 导([客户表(), 跟进表()]);
     const c1 = (await 客户("杭州云帆科技有限公司"))!;
