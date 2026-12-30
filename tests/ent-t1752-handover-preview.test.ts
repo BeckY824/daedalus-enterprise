@@ -9,7 +9,7 @@ vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 交接客户, 交接项目 } from "@/app/(app)/projects/handover/actions";
+import { 交接客户, 交接项目, 交接全部 } from "@/app/(app)/projects/handover/actions";
 import { 交接跨线预看 } from "@/app/(app)/projects/handover/cross-line-preview";
 import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 
@@ -118,4 +118,26 @@ it("进不了交接页的人、管不到这位离职同事的经理：拒", asyn
     await expect(交接跨线预看(走, 外, { 客户: 客 })).rejects.toThrow("FORBIDDEN");
     await expect(交接跨线预看(走, 外, { 项目: 项 })).rejects.toThrow("FORBIDDEN");
   }
+});
+
+describe("全部交给：整批预看给的几处直接拿去发起要能成", () => {
+  it("不带筛选：每位客户和随客户走的项目都列", async () => {
+    await prisma.customer.create({ data: { name: "客户乙", phone: "13900000002", salesOwnerId: 走, bizLine: "内贸" } });
+    const r = await 交接跨线预看(走, 外, { 全部: true });
+    expect(r).toMatchObject({ 能发起: true, 拒: null });
+    expect(处(r)).toEqual(["客户:客户乙", "客户:客户甲", "项目:项目甲"].sort());
+    expect(await prisma.entHandover.count()).toBe(0);
+    expect(await 交接全部(走, 外, undefined, 照选(r, "外贸"))).toMatchObject({ ok: true });
+  });
+
+  it("带筛选：只列筛中的，已在别的待确认交接里的不列", async () => {
+    await prisma.customer.update({ where: { id: 客 }, data: { addrProvince: "甲省" } });
+    const 建 = async (name: string, phone: string, addrProvince: string) => (await prisma.customer.create({ data: { name, phone, addrProvince, salesOwnerId: 走, bizLine: "内贸" } })).id;
+    const 等着的 = await 建("客户乙", "13900000002", "甲省");
+    await 建("客户丙", "13900000003", "乙省");
+    expect(await 交接客户(走, 等着的, 内)).toMatchObject({ ok: true });
+    const r = await 交接跨线预看(走, 外, { 全部: true, 筛: { 省: ["甲省"] } });
+    expect(处(r)).toEqual(["客户:客户甲", "项目:项目甲"]);
+    expect(await 交接全部(走, 外, { 省: ["甲省"] }, 照选(r, "外贸"))).toMatchObject({ ok: true });
+  });
 });

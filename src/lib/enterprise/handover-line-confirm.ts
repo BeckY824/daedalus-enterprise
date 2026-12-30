@@ -11,6 +11,7 @@ import { getBusiness } from "@/lib/business";
 import { 停用分拣 } from "@/lib/offboard-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 组织 } from "./org-core";
+import { 离职盖住的客户, 待确认 } from "./handover-db";
 import { 原负责人在市场手里 } from "./market-transfer";
 import { 能发起跨线, 请上级转话 } from "./cross-line-transfer";
 import { 算跨线, 对确认, 缺确认话, 线已变话, type 线确认, type 跨线范围 } from "./cross-line-confirm";
@@ -60,11 +61,21 @@ export async function 发起带确认(
   return 批.确认?.length ? 发起核(db, org, 我, fromId, toId, () => 整批范围(db, 客户ids, 批.带项目, fromId, toId), 批.确认) : null;
 }
 
+/** 去掉已在别的待确认交接里的客户：带筛选的整批发起时不交这些，预看和发起前的核也不能算上 */
+export async function 未在等的(db: Db, fromId: string, ids: readonly string[]): Promise<string[]> {
+  const 盖 = (await db.entHandover.findMany({ where: { kind: "离职", fromUserId: fromId, status: 待确认 }, select: { way: true, customerIds: true } })).map(离职盖住的客户);
+  return ids.filter((id) => !盖.some((s) => s?.has(id)));
+}
+
+/** 整批预看用：和带确认发起同一套拒法（还没选的那句由界面处理）；null = 不归这里管 */
+export const 整批预核 = (db: Db, org: 组织 | null, 我: string, fromId: string, toId: string, 客户ids: readonly string[], 带项目: boolean): Promise<发起核果> =>
+  发起核(db, org, 我, fromId, toId, () => 整批范围(db, 客户ids, 带项目, fromId, toId), null);
+
 /** 「全部交给」发起前的挡：旧守卫会拒、或传了确认，才按整批核；否则还是旧守卫那句（客户同线、只有项目别线 = 项目照旧留下） */
 export async function 整批挡(旧话: string | null, org: 组织 | null, 我: string, fromId: string, toId: string, 客户ids: readonly string[], 确认?: readonly 线确认[]): Promise<string | null> {
   if (!旧话 && !确认?.length) return null;
   const 带项目 = (await getBusiness()).projectMode === true;
-  const 核 = await 看全部(() => 发起核(prisma, org, 我, fromId, toId, () => 整批范围(prisma, 客户ids, 带项目, fromId, toId), 确认));
+  const 核 = await 看全部(() => 发起核(prisma, org, 我, fromId, toId, async () => 整批范围(prisma, await 未在等的(prisma, fromId, 客户ids), 带项目, fromId, toId), 确认));
   return 核 ? 核.拒 : 旧话;
 }
 

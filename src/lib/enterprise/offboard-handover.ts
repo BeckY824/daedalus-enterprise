@@ -418,7 +418,7 @@ async function 发起冷却问题(me: 谁, fromId: string, toId: string, 对象:
 }
 
 /** 带筛选的「全部交给」实际会交的客户（和 发起平均交给 同一份：名下、不在公海、按条件筛中；不扣在等确认的，那种发起时另有话说） */
-async function 筛后名下客户ids(fromId: string, 筛?: 线筛选 | null, org?: Awaited<ReturnType<typeof 权限组织>>): Promise<string[]> {
+export async function 筛后名下客户ids(fromId: string, 筛?: 线筛选 | null, org?: Awaited<ReturnType<typeof 权限组织>>): Promise<string[]> {
   const o = org === undefined ? await 权限组织() : org;
   const 行们 = await prisma.customer.findMany({ where: { salesOwnerId: fromId, pool: { is: null } }, select: { id: true, bizLine: true, salesOwnerId: true, ownerLogs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } }, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, extra: { select: { level: true } } } });
   const 离职线 = await 离职人线of(fromId);
