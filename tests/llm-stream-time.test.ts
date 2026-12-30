@@ -9,7 +9,7 @@ import type { AddressInfo } from "node:net";
 
 vi.mock("@/lib/settings", () => ({ getSetting: async () => null, setSetting: async () => {} }));
 vi.mock("@/lib/ai-call-log", () => ({
-  记输入字符: () => {}, 记调用失败: () => {}, 记结束原因: () => {}, 记流状态: () => {}, 记流中断: () => {}, 记调用: () => {}, 标已记: <E,>(e: E): E => e,
+  读正文: (r: Response) => r.text(), 记输入字符: () => {}, 记调用失败: () => {}, 记结束原因: () => {}, 记流状态: () => {}, 记流中断: () => {}, 记调用: () => {}, 标已记: <E,>(e: E): E => e,
 }));
 
 const 秒 = 1000;
