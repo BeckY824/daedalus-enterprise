@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 待确认 } from "@/lib/enterprise/handover-db";
 import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
-import { type 交接对象, 交接挡, 能交接, 离职交接留别线数, 平均接手人们, 发起交一位客户, 发起交一个项目, 发起全部交给, 发起平均交给, 发起分线交给 } from "@/lib/enterprise/offboard-handover";
+import { type 交接对象, 交接挡, 平均接手人们, 发起交一位客户, 发起交一个项目, 发起全部交给, 发起平均交给, 发起分线交给 } from "@/lib/enterprise/offboard-handover";
 import { 整理线筛选 as 整理筛选, 筛了 as 筛选了, type 线筛选 as 交接筛选 } from "@/lib/enterprise/handover-line-filter";
 import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
 import { 交接通知 } from "@/lib/enterprise/notice-sources";
@@ -164,15 +164,6 @@ export async function 交接平均(fromId: string, toIds: string[], 排除: stri
   const 单列话 = r.单列.length ? `；另有 ${r.单列.length} 位客户接手人都在冷却期内，这几位需单独交接` : "";
   const 留话 = r.留别线 ? `；${留别线话(r.留别线)}` : "";
   return { ok: true, message: `已平均交给 ${r.发起.length} 位，等 TA 们确认后才转过去${单列话}${留话}`, ...(r.留别线 ? { 留别线: r.留别线 } : {}), 分: r.发起.map((x) => ({ 接手人: x.接手人, 客户数: x.客户.length })) };
-}
-
-/** 发起前的后果提示（1212A-70f）：这次交会留下几个别线项目、留在原负责人名下；没有 = null。和发起时回执同一句 */
-export async function 交接前留别线(fromId: string, toId: string, 对象?: 交接对象): Promise<{ 数: number; 话: string } | null> {
-  const me = await requireUser();
-  if (!(await 能交接(me, typeof fromId === "string" ? fromId : ""))) throw new Error("FORBIDDEN"); // 先认人、先挡没资格的（同 交接平均）
-  if (typeof fromId !== "string" || typeof toId !== "string" || !fromId || !toId) return null;
-  const 筛 = 对象?.筛 ? 整理筛选(对象.筛) : null;
-  return 离职交接留别线数(fromId, toId, 对象 ? { ...(typeof 对象.客户 === "string" ? { 客户: 对象.客户 } : {}), ...(typeof 对象.项目 === "string" ? { 项目: 对象.项目 } : {}), ...(对象.全部 ? { 全部: true as const } : {}), 筛 } : undefined);
 }
 
 /**

@@ -43,7 +43,7 @@ async function 带名(位们: 跨线位[]): Promise<预看位[]> {
 
 export async function 交接跨线预看(fromId: string, toId: string, 对象: 单条对象 | { 全部: true; 筛?: 交接筛选 }): Promise<结果> {
   const me = await requireUser();
-  if (!(await 能交接(me, typeof fromId === "string" ? fromId : ""))) throw new Error("FORBIDDEN"); // 先认人、先挡没资格的（同 交接前留别线）
+  if (!(await 能交接(me, typeof fromId === "string" ? fromId : ""))) throw new Error("FORBIDDEN"); // 先认人、先挡没资格的（同 交接平均）
   const 空: 结果 = { 位们: [], 能发起: true, 拒: null };
   const org = await 权限组织();
   if (!org || typeof toId !== "string" || !toId || toId === fromId) return 空;

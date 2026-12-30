@@ -539,16 +539,6 @@ async function 留下别线项目(tx: Prisma.TransactionClient, 分: Awaited<Ret
   return [...留.values()].filter((o) => o === fromId).length;
 }
 
-/** 发起前的后果提示（界面在确认框里调）：这次交接会留下几个别线项目、那句话；没有 = null。对象同 交接挡 */
-export async function 离职交接留别线数(fromId: string, toId: string, 对象?: 交接对象): Promise<{ 数: number; 话: string } | null> {
-  if (对象?.项目) return null;
-  // 整包全部（没筛）：项目也跟着交，数法按名下全部在推的别线项目（和确认时一致）；筛选 / 单条按筛出的客户
-  const 整包 = !对象?.客户 && !!对象?.全部 && !筛选了(对象.筛);
-  const 客户 = 对象?.客户 ? [对象.客户] : 对象?.全部 && 筛选了(对象.筛) ? await 筛后名下客户ids(fromId, 对象.筛) : await 名下客户ids(fromId);
-  const 数 = 整包 ? await 全部留别线数(fromId, toId) : await 留别线数(客户, fromId, toId);
-  return 数 ? { 数, 话: 留别线话(数) } : null;
-}
-
 /** 交一位客户（发起）：负责人还是他、不在公海才能发起；客户先不换负责人，等接手人确认 */
 export async function 发起交一位客户(me: 谁, fromId: string, customerId: string, toId: string, reason?: string, 确认?: readonly 线确认[]): Promise<发起结果> {
   const r = await 发起交一位客户写(me, fromId, customerId, toId, reason, 确认);
