@@ -16,8 +16,25 @@ type 格们 = Record<string, unknown>;
 const 不比 = new Set(["id", "卡号", "段号", "记过", "现值", "reason", "候选", "换自", "customerName", "targetName", "手写门槛", "录音", "走申请", "留样"]);
 
 const 记错 = (在: string, e: unknown) => console.error(`[ai-card-trace] ${在}失败：${e instanceof Error ? e.name : "未知错误"}`);
-/** 没填、清空、null 算同一个意思 */
-const 归一 = (v: unknown) => (v === undefined || v === null || v === "" ? "null" : JSON.stringify(v));
+/** 化成可比的样子：空串、null、空数组、空格子丢掉；对象键排序；带时分的日期串按时刻比 */
+function 化形(v: unknown): unknown {
+  if (v === undefined || v === null || v === "") return undefined;
+  if (typeof v === "string") {
+    const 时 = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(v) ? Date.parse(v) : NaN;
+    return Number.isNaN(时) ? v : { 时刻: 时 };
+  }
+  if (typeof v !== "object") return v;
+  if (Array.isArray(v)) {
+    const 项 = v.map(化形).filter((x) => x !== undefined);
+    return 项.length ? 项 : undefined;
+  }
+  const 格 = Object.keys(v).sort().flatMap((k) => {
+    const x = 化形((v as 格们)[k]);
+    return x === undefined ? [] : [[k, x] as const];
+  });
+  return 格.length ? Object.fromEntries(格) : undefined;
+}
+const 归一 = (v: unknown) => JSON.stringify(化形(v) ?? null);
 
 export function 逐格比(原: 格们, 交: 格们): Record<string, { 原: unknown; 新: unknown }> {
   const 改了: Record<string, { 原: unknown; 新: unknown }> = {};

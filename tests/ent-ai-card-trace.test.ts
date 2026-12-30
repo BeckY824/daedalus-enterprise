@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 const 开 = vi.hoisted(() => ({ v: true }));
 vi.mock("@/lib/capability", async (orig) => ({ ...(await orig<typeof import("@/lib/capability")>()), 新功能开着: () => 开.v }));
 
-import { 记原卡, 记忽略, 记确认 } from "@/lib/enterprise/ai-card-trace";
+import { 记原卡, 记忽略, 记确认, 逐格比 } from "@/lib/enterprise/ai-card-trace";
 import { 卡写记号, 带卡记号 } from "@/lib/enterprise/ai-card-once";
 import { resetDb } from "./reset";
 
@@ -103,5 +103,13 @@ describe("麦麦出卡留底", () => {
     await 记原卡({ ...我, 视图由: { id: "boss" } }, [c]);
     expect(c.留样).toBeUndefined();
     expect(await prisma.entAiCardTrace.count()).toBe(0);
+  });
+
+  it("只是写法不同（时间写法、键序、空串、空数组、空格子）：改了＝空", () => {
+    expect(逐格比(
+      { nextAt: "2027-01-05 10:00", 现: { a: 1, b: "x" }, 表: [{ kind: "phone", value: "1" }], 备: "", 空表: [], 格: {} },
+      { nextAt: "2027-01-05T10:00:00", 现: { b: "x", a: 1, c: "" }, 表: [{ value: "1", kind: "phone" }], 备: null, 格: { d: undefined, e: [] } },
+    )).toEqual({});
+    expect(Object.keys(逐格比({ nextAt: "2027-01-05 10:00", at: "2027-01-05" }, { nextAt: "2027-01-05 11:00", at: "2027-01-06" }))).toEqual(["nextAt", "at"]);
   });
 });
