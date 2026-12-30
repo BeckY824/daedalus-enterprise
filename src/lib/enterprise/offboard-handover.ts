@@ -38,7 +38,7 @@ import { 客户冷却问题, 项目冷却问题, 名下冷却问题, 客户冷�
 import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
 import { 人工原因of } from "@/lib/enterprise/leave-manual-assign";
 import { 筛中, type 交接筛选 } from "@/lib/enterprise/handover-filter";
-import { 筛了 as 筛选了, 线合, type 线筛选 } from "@/lib/enterprise/handover-line-filter";
+import { 筛了 as 筛选了, 线合, 客户交接行, 交接两线问题, type 线筛选 } from "@/lib/enterprise/handover-line-filter";
 import { 沉默天数, 读交接最近有效沟通 } from "@/lib/enterprise/handover-silence";
 import { 汇总待交接, type 待交接口径 } from "@/lib/enterprise/handover-count";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
@@ -169,13 +169,15 @@ const 按人分 = <T,>(们: readonly T[], 谁: (x: T) => string | null): Map<str
  * 看板的数据：只列名下还有东西（客户、项目、线索、渠道、待办）的人。
  * 所有离职成员一起查、内存里按人分（代码体检 5.2 N+1 第 3 条）：查库次数不随人数涨（过 一批人 位才多一轮），每位的数和原来逐位查的一样
  */
-export async function 读离职交接(me: 谁, 现在: Date = new Date()): Promise<离职待交接[]> {
+export async function 读离职交接(me: 谁, 现在: Date = new Date(), 收离职线?: Map<string, string | null>): Promise<离职待交接[]> {
   const { ids, org } = await 我管的离职of(me);
   if (!ids.length) return [];
   const 带项目 = await 项目模式();
   return 看全部(async () => {
     const 人们 = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true }, orderBy: { name: "asc" } });
-    const 上级of = new Map((await prisma.entMember.findMany({ where: { userId: { in: ids } }, select: { userId: true, managerId: true } })).map((m) => [m.userId, m.managerId]));
+    const 成员行 = await prisma.entMember.findMany({ where: { userId: { in: ids } }, select: { userId: true, managerId: true, line: true } });
+    const 上级of = new Map(成员行.map((m) => [m.userId, m.managerId]));
+    for (const m of 成员行) 收离职线?.set(m.userId, m.line);
     // 还在等接手人确认的离职交接：先读出来，接手人的名字和上级的名字一句取（不另查）；同一位有几笔的，几笔清点的客户合起来算（同 tri-state-db.ts 离职交接中的）
     const 交接们: { id: string; fromUserId: string; toUserId: string; byUserId: string; createdAt: Date; customerIds: string; projectIds: string; way: string | null }[] = [];
     for (const 批 of 分批(ids)) {
@@ -397,9 +399,13 @@ async function 发起冷却问题(me: 谁, fromId: string, toId: string, 对象:
 /** 带筛选的「全部交给」实际会交的客户（和 发起平均交给 同一份：名下、不在公海、按条件筛中；不扣在等确认的，那种发起时另有话说） */
 async function 筛后名下客户ids(fromId: string, 筛?: 线筛选 | null, org?: Awaited<ReturnType<typeof 权限组织>>): Promise<string[]> {
   const o = org === undefined ? await 权限组织() : org;
-  const 行们 = await prisma.customer.findMany({ where: { salesOwnerId: fromId, pool: { is: null } }, select: { id: true, bizLine: true, salesOwnerId: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, extra: { select: { level: true } } } });
-  return 行们.filter((c) => 筛中({ 国家: c.addrCountry, 省: c.addrProvince, 市: c.addrCity, 区: c.addrDistrict, 级别: c.extra?.level }, 筛) && 线合({ bizLine: c.bizLine, ownerId: c.salesOwnerId }, 筛, o)).map((c) => c.id);
+  const 行们 = await prisma.customer.findMany({ where: { salesOwnerId: fromId, pool: { is: null } }, select: { id: true, bizLine: true, salesOwnerId: true, ownerLogs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } }, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, extra: { select: { level: true } } } });
+  const 离职线 = await 离职人线of(fromId);
+  return 行们.filter((c) => 筛中({ 国家: c.addrCountry, 省: c.addrProvince, 市: c.addrCity, 区: c.addrDistrict, 级别: c.extra?.level }, 筛) && 线合(客户交接行(c), 筛, o, 离职线)).map((c) => c.id);
 }
+
+/** 离职的人自己的业务线：停用的人不在 权限组织 的成员里，单查成员表 */
+const 离职人线of = async (userId: string) => (await prisma.entMember.findUnique({ where: { userId }, select: { line: true } }))?.line;
 
 async function 名下客户ids(fromId: string): Promise<string[]> {
   return (await prisma.customer.findMany({ where: { salesOwnerId: fromId, pool: { is: null } }, select: { id: true } })).map((c) => c.id);
@@ -635,19 +641,20 @@ export async function 发起平均交给(me: 谁, fromId: string, 接手们: rea
   // E-926：冷却表和设置事务前读好（事务里读会占着唯一连接）；名单以事务里重查为准，事务前读到之后才进名下的客户没有冷却表项（= 不冷却），分完还会按每人实际拿到的那批再核一遍
   const 设置 = await 读冷却设置();
   const 冷表 = await 客户冷却表(await 名下客户ids(fromId), 现在, prisma, 设置, true);
+  const 离职线 = await 离职人线of(fromId);
   let 旧: 了结掉的[] = [];
   const 结 = await 看全部(() => 查完再写(async (tx) => {
     const 行们: 待确认行[] = await tx.entHandover.findMany({ where: { kind: "离职", fromUserId: fromId, status: 待确认 }, select: { id: true, way: true, toUserId: true, customerIds: true, projectIds: true } });
     const 整包 = 行们.find((h) => 离职范围of(h.way) === "全部");
     if (整包) return { ok: false as const, error: "TA 名下的已经全部交给别人、在等确认：先撤回这笔，或等对方确认" };
     const 盖 = 行们.map((h) => 离职盖住的客户(h)).filter((x): x is Set<string> => !!x);
-    const 他的 = await tx.customer.findMany({ where: { salesOwnerId: fromId, pool: { is: null } }, select: { id: true, bizLine: true, salesOwnerId: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, extra: { select: { level: true } } }, orderBy: [{ name: "asc" }, { id: "asc" }] });
+    const 他的 = await tx.customer.findMany({ where: { salesOwnerId: fromId, pool: { is: null } }, select: { id: true, bizLine: true, salesOwnerId: true, ownerLogs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } }, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, extra: { select: { level: true } } }, orderBy: [{ name: "asc" }, { id: "asc" }] });
     // E-805 第二阶段：筛了只在筛出的里面分（名单在这里按条件重算，前端传来的客户 id 一概不认）
-    const 在内 = 他的.filter((c) => 筛中({ 国家: c.addrCountry, 省: c.addrProvince, 市: c.addrCity, 区: c.addrDistrict, 级别: c.extra?.level }, 筛) && 线合({ bizLine: c.bizLine, ownerId: c.salesOwnerId }, 筛, org));
+    const 在内 = 他的.filter((c) => 筛中({ 国家: c.addrCountry, 省: c.addrProvince, 市: c.addrCity, 区: c.addrDistrict, 级别: c.extra?.level }, 筛) && 线合(客户交接行(c), 筛, org, 离职线));
     const 要 = 在内.filter((c) => !不带.has(c.id) && !盖.some((s) => s.has(c.id)));
     if (!要.length) return { ok: false as const, error: 筛选了(筛) ? "筛出的客户里没有可以交的（筛选后没有客户，或都已单独指定、在等确认）" : "没有可以平均移交的客户（都已单独指定或在等确认）" };
     // 1212A-70d：只按这次实际交的这批判线：两条线都有 = 不发，说清各几位、请按业务线分两次交
-    const 两线 = await 批两线问题(要.map((c) => c.id), tx, org);
+    const 两线 = 交接两线问题(要.map(客户交接行), 离职线, org);
     if (两线) return { ok: false as const, error: 两线 };
     const { 分, 单列 } = 平均分配带冷却(要.map((c) => ({ id: c.id, 级别: c.extra?.level })), 接手们, 冷表);
     if (单列.length === 要.length) return { ok: false as const, error: `这 ${单列.length} 位客户谁都接不了（接手人都在冷却期内），需单独交接` };
