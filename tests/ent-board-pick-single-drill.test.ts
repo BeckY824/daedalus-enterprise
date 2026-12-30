@@ -83,7 +83,10 @@ describe("只看一个人", () => {
 
   it("没选人：链接一个都不带 ownerId", async () => {
     const { 链 } = await 页();
-    expect(链.filter((x) => /^\/(projects|leads|overview\?tab=todo)/.test(x) && !x.includes("ownerId=sd_")).length).toBeGreaterThan(3);
+const 名单 = 链.filter((x) => /^\/(projects|leads|overview\?tab=todo)/.test(x));
+    expect(名单.length).toBeGreaterThan(3);
+    // dz=1 = 按人分行的那几条，本来就带各自的人
+    expect(名单.filter((x) => 参(x).ownerId && 参(x).dz !== "1")).toEqual([]);
     expect(找(链, "/projects?open=1")).not.toContain("ownerId");
   });
 

@@ -17,11 +17,11 @@ export function usePendingParams() {
   const 底 = () => 在途 ?? 已到;
   /** 发出去之前记一笔；和当前地址一样的不会有「新地址到了」，不记 */
   const 记 = (查询: string) => { 在途 = 查询 === 已到 ? null : 查询; };
-  /** 页签里的筛选用：替换地址，不进历史 */
-  const 换 = (q: URLSearchParams) => {
+  /** 页签里的筛选用：替换地址，不进历史；进历史 = 按返回能退回来（点开明细框） */
+  const 换 = (q: URLSearchParams, 进历史 = false) => {
     const t = q.toString();
     记(t);
-    router.replace(`/overview${t ? `?${t}` : ""}`, { scroll: false });
+    router[进历史 ? "push" : "replace"](`/overview${t ? `?${t}` : ""}`, { scroll: false });
   };
   return { 底, 起: () => new URLSearchParams(底()), 记, 换 };
 }

@@ -33,21 +33,26 @@ export default function BoardEffTalk({ 数, 周数, 钻 }: {
     q.delete("p");
     start(() => 换(q));
   };
-  const 链 = (人: string, 周: string, 状: "ok" | "bad") => {
-    const q = new URLSearchParams(sp.toString());
+  const 拼钻 = (q: URLSearchParams, 人: string, 周: string, 状: "ok" | "bad") => {
     q.set("eo", 人); q.set("ek", 周); q.set("es", 状); q.delete("p");
     if (!周) q.delete("ek");
-    return `/overview?${q.toString()}`;
+    return q;
   };
+  // href 给新标签页打开用；就地点的从最后一次发出去的地址拼，刚勾的人还没到也不丢
+  const 链 = (人: string, 周: string, 状: "ok" | "bad") => ({
+    href: `/overview?${拼钻(new URLSearchParams(sp.toString()), 人, 周, 状).toString()}`,
+    scroll: false,
+    onNavigate: (e: { preventDefault: () => void }) => { e.preventDefault(); start(() => 换(拼钻(起(), 人, 周, 状), true)); },
+  });
   const { 周们, 人们, 周合计, 合计 } = 数;
   const 没数 = 合计.有效 + 合计.无效 + 合计.转走 === 0;
 
   const 格 = (人: string, 周: string, g: { 有效: number; 无效: number }) =>
     !g.有效 && !g.无效 ? "—" : (
       <>
-        {g.有效 ? <Link className="eff-n" href={链(人, 周, "ok")} scroll={false}>{g.有效.toLocaleString("zh-CN")}</Link> : <span className="eff-n">0</span>}
+        {g.有效 ? <Link className="eff-n" {...链(人, 周, "ok")}>{g.有效.toLocaleString("zh-CN")}</Link> : <span className="eff-n">0</span>}
         <span className="eff-sep">/</span>
-        {g.无效 ? <Link className="eff-n eff-bad" href={链(人, 周, "bad")} scroll={false}>{g.无效.toLocaleString("zh-CN")}</Link> : <span className="eff-n eff-bad">0</span>}
+        {g.无效 ? <Link className="eff-n eff-bad" {...链(人, 周, "bad")}>{g.无效.toLocaleString("zh-CN")}</Link> : <span className="eff-n eff-bad">0</span>}
       </>
     );
   const 数格 = (n: number) => (n ? n.toLocaleString("zh-CN") : "—");
