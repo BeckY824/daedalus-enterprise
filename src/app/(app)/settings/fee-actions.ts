@@ -15,6 +15,7 @@ import { 包没装 } from "@/lib/packs-off";
 
 type 入 = { name?: unknown; fillRoles?: unknown; viewRoles?: unknown };
 async function 做<T extends { ok: boolean }>(f: (me: Awaited<ReturnType<typeof requireUser>>) => Promise<T>): Promise<T | { ok: false; error: string }> {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const r = await f(await requireUser());
     if (r.ok) { revalidatePath("/settings"); revalidatePath("/projects"); revalidatePath("/invoicing"); }

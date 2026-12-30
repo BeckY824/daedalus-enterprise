@@ -16,6 +16,7 @@ export async function 读建议价Action(projectId: string) {
 }
 
 export async function 存建议价Action(projectId: string, x: { price: number | null; currency: string; quotedBy: string; 看到的?: { price: number; currency: string; quotedBy: string } | null }): Promise<{ ok: true } | { ok: false; error: string; 刚填?: { price: number; currency: string; quotedBy: string } | null }> {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const r = await 存建议价(await requireUser(), projectId, x);
     if (r.ok) revalidatePath(`/projects/${projectId}`);
@@ -28,6 +29,7 @@ export async function 存建议价Action(projectId: string, x: { price: number |
 }
 
 export async function 存比价汇率Action(projectId: string, 改: 汇率改[]) {
+  if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" };
   try {
     const r = await 存比价汇率(await requireUser(), projectId, 改);
     if (r.ok) revalidatePath(`/projects/${projectId}`);

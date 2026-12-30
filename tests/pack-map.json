@@ -124,7 +124,6 @@
         "app/api/coach-rec/",
         "app/(app)/coach-desk/",
         "app/(app)/coach-preview/",
-        "app/(app)/objections/",
         "app/(app)/script-library/",
         "app/(app)/skill-score/",
         "app/(app)/settings/CoachDeskCard.tsx",
@@ -138,7 +137,6 @@
         "app/(app)/dashboard/CoachTopicTodo.tsx",
         "app/(app)/@pane/coach-desk/",
         "app/(app)/@pane/coach-preview/",
-        "app/(app)/@pane/objections/",
         "app/(app)/@pane/script-library/",
         "app/(app)/@pane/skill-score/"
       ],

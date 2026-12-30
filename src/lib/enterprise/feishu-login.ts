@@ -63,7 +63,7 @@ export class 飞书登录出错 extends Error {
 }
 
 /** 登录页按这个显示人话（/login?reason=feishu-<原因>）；URL 里不带姓名 */
-export type 飞书登录失败 = "off" | "state" | "denied" | "exchange" | "nomatch" | "dup" | "taken" | "inactive";
+export type 飞书登录失败 = "off" | "state" | "denied" | "exchange" | "nomatch" | "dup" | "taken" | "inactive" | "nopack";
 
 const 超时毫秒 = 15_000;
 

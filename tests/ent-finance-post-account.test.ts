@@ -78,6 +78,8 @@ describe("岗位账号", () => {
     expect(await 跳去()).toBe("/api/auth/logout");
     await 登录(兼);
     expect((await getCurrentUser())?.id).toBe(兼.id);
+    const org = (await 读组织())!;
+    expect([能被看(org, 岗.id), 能被看(org, 兼.id)]).toEqual([false, true]); // 切视图也一样，不然管理员会被送去退出
   });
   it("接口真打一遍：附件、通知都是 401", async () => {
     await 登录(岗);

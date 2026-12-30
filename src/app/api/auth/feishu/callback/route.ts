@@ -1,3 +1,4 @@
+import { 是岗位账号 } from "@/lib/enterprise/finance-people";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
@@ -34,6 +35,7 @@ export async function GET(request: NextRequest) {
   try {
     const 身份 = await 换飞书身份(code, 对外地址(request.headers) + 回调路径, 凭据);
     const 用户 = await 认飞书用户(身份);
+    if (包没装("财务") && (await 是岗位账号(用户.id))) return 没成("nopack"); // 只有发货待办一页的人，这里没地方可去（T-1704）
     await createSession(用户.id);
   } catch (e) {
     if (e instanceof 飞书登录出错) return 没成(e.原因);

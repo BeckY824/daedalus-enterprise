@@ -12,8 +12,10 @@ export async function 读教练台设置(): Promise<教练台设置概况 | null
   return 读(await requireUser());
 }
 export async function 设教练台开关(开: boolean) {
+  if (包没装("教练")) return { ok: false as const, error: "这个版本没有开通教练" };
   return 设开关(await requireUser(), 开);
 }
 export async function 设教练台触发(配置: 触发配置) {
+  if (包没装("教练")) return { ok: false as const, error: "这个版本没有开通教练" };
   return 设配置(await requireUser(), 配置);
 }

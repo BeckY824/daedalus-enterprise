@@ -13,7 +13,7 @@ const 包的键: Record<包名, readonly 能力key[]> = {
 
 const 包的页面: Record<包名, readonly string[]> = {
   财务: ["/invoicing", "/shipping"],
-  教练: ["/coach-desk", "/coach-preview", "/objections", "/script-library", "/skill-score"],
+  教练: ["/coach-desk", "/coach-preview", "/script-library", "/skill-score"],
   飞书: ["/feishu-inbox"],
   渠道: ["/channels"],
   看板: ["/overview", "/reports"],

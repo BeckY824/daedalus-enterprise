@@ -48,6 +48,7 @@ export async function 读加精状态(attachmentId: string): Promise<按钮状�
 }
 
 export async function 提名录音(attachmentId: string, 理由: string): Promise<结果> {
+  if (包没装("教练")) return { ok: false as const, error: "这个版本没有开通教练" };
   try {
     const g = await 门(true);
     if (!g.ok) return { ok: false, error: g.错 };
@@ -61,6 +62,7 @@ export async function 提名录音(attachmentId: string, 理由: string): Promis
 }
 
 export async function 撤销录音提名(starId: string): Promise<结果> {
+  if (包没装("教练")) return { ok: false as const, error: "这个版本没有开通教练" };
   try {
     const g = await 门(true);
     if (!g.ok) return { ok: false, error: g.错 };
@@ -73,6 +75,7 @@ export async function 撤销录音提名(starId: string): Promise<结果> {
 }
 
 export async function 驳回录音提名(starId: string, 理由: string): Promise<结果> {
+  if (包没装("教练")) return { ok: false as const, error: "这个版本没有开通教练" };
   try {
     const g = await 门(true);
     if (!g.ok) return { ok: false, error: g.错 };
@@ -85,6 +88,7 @@ export async function 驳回录音提名(starId: string, 理由: string): Promis
 }
 
 export async function 确认录音提名(starId: string, title: string, body: string, sceneId: string | null, bizLine: string | null): Promise<{ ok: true; 已入库: boolean } | { ok: false; error: string }> {
+  if (包没装("教练")) return { ok: false as const, error: "这个版本没有开通教练" };
   try {
     const g = await 门(true);
     if (!g.ok) return { ok: false, error: g.错 };
@@ -113,6 +117,7 @@ export async function 读加精设置(): Promise<{ 角色: 确认角色[] } | nu
 }
 
 export async function 存加精设置(角色: string[]): Promise<结果> {
+  if (包没装("教练")) return { ok: false as const, error: "这个版本没有开通教练" };
   try {
     const g = await 门(true);
     if (!g.ok) return { ok: false, error: g.错 };
