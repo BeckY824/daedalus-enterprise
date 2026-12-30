@@ -17,13 +17,14 @@ import { 规则开着 } from "@/lib/enterprise/rules";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 建留下判 } from "@/lib/project/carry-stay";
 import { 撞了, type 待确认行 } from "@/lib/enterprise/handover-clash";
-import { 待确认, 了结, 读ids, 离职范围of, 离职盖住的客户, 离职盖住的项目, 离职段 } from "@/lib/enterprise/handover-db";
+import { 待确认, 了结, 读ids, 离职范围of, 是分线行, 离职盖住的客户, 离职盖住的项目, 离职段 } from "@/lib/enterprise/handover-db";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 
 export { 离职段 };
-export { 发起分线交给, type 分线结果 } from "@/lib/enterprise/handover-split";
+import { 分线分拣, type 离职确认, type 离职确认跨线 } from "@/lib/enterprise/handover-split";
+export { 发起分线交给, type 分线结果, type 离职确认, type 离职确认跨线 } from "@/lib/enterprise/handover-split";
 import { 离职前了结旧转让, 旧转让作废通知, 作废前接手人, 加交接提示, 不能处理离职, type 了结掉的 } from "@/lib/enterprise/offboard-void";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 交接分出后只能销售, 名下有已分出的 } from "@/lib/enterprise/owner-sales-only";
@@ -694,24 +695,6 @@ export async function 发起平均交给(me: 谁, fromId: string, 接手们: rea
  */
 export const 确认超上限尾 = "这笔交接没有确认、还在等你确认；先推进或退回一些再确认，或者请发起人撤回后换人";
 
-export type 离职确认 = {
-  客户: string[];
-  项目: string[];
-  /** 实际转过去的「N 位客户、M 个项目…」；一样没转成为空 */
-  段: string;
-  /** 转不了跳过的（交接期间被放回公海、换了人、结束了、删了）：几位客户、几个项目，没有为空 */
-  跳过: string;
-  /** 全部那种的分拣明细（留痕用） */
-  分?: Awaited<ReturnType<typeof 停用分拣>>;
-  /** 随客户带走的同事待分配项目（E-339）：事务提交后调用方发 离职带走待分配通知 */
-  同事待分配: 同事待分配条[];
-  /** 别线项目不随客户交、留在原负责人名下的个数（1212A-70f）；没有 = 缺省 */
-  留别线?: number;
-};
-
-/** 确认那一刻在写入同一事务里判到跨线：整笔不写，交接还是待确认（1212A-70f） */
-export type 离职确认跨线 = { 跨线: string; 点: { 字?: string; 编号?: string } };
-
 /**
  * 接手人确认一笔 11-13 起发起的离职交接（way = 客户 / 项目 / 全部），一个事务：先把「待确认 → 已确认」带条件改了（和撤回、拒收同时点只成一个），
  * 再按此刻的数据转（被别的路径动过的跳过），核持有上限（超了抛 整批超上限、整笔回滚，交接还是待确认），交过去的客户备注留一行。
@@ -729,7 +712,10 @@ export async function 确认离职交接(me: { id: string; role: string }, h: { 
   return 看全部(() => 查完再写(async (tx) => {
     // 1212A-70f：判线和写入在同一个事务里（发起到确认之间客户 / 项目 / 接手人的线被改了，这一下还是挡得住）；先判、挡了一行不写
     // 只判此刻还归交出人的（已换人 / 进公海的下面照旧跳过，1212A-70i）；「全部」只判客户，别线在推的项目留下不整批拒
-    const 点: 离职确认跨线["点"] = {}; const 跨线 = await 交接跨线问题(to, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(范围 === "全部" ? { 名下客户: from } : {}), 还归: from }, tx, org, 点);
+    // T-1734：分线行按清单和此刻的线核（项目跟客户走，不按项目标签拒），同时分出这一笔该搬的
+    const 分线 = 是分线行(h.way) ? await 分线分拣(tx, h, to, 带项目, org) : null;
+    if (分线 && "不符" in 分线) return { 跨线: 分线.不符, 点: {} };
+    const 点: 离职确认跨线["点"] = {}; const 跨线 = 分线 ? null : await 交接跨线问题(to, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(范围 === "全部" ? { 名下客户: from } : {}), 还归: from }, tx, org, 点);
     if (跨线) return { 跨线, 点 };
     if (!(await 了结(tx, h.id, "已确认", me))) return null;
     const 起 = await 持有上限起点(tx, 规则, to);
@@ -755,10 +741,11 @@ export async function 确认离职交接(me: { id: string; role: string }, h: { 
       return { 客户: [], 项目: 转了, 同事待分配: [], 段: 离职段({ 项目: 转了.length }), 跳过: 跳 ? `${跳} 个项目` : "" };
     }
     // 全部：按此刻重新分拣（发起之后他名下又多出、少了的都对得上；进了公海的不转，谁领谁接）
-    const 分 = await 停用分拣(tx, from, "转交", true);
+    const 分 = 分线 ? 分线.分 : await 停用分拣(tx, from, "转交", true);
     if (!带项目) 分.项目 = [];
     // 1212A-70i：别线在推的项目留在原负责人名下，不整批拒（和单条交客户、平均一致）
     const 留别线 = 带项目 ? await 留下别线项目(tx, 分, from, to) : 0;
+    if (分线) { 分.项目 = [...分线.跟.项目, ...分.项目]; 分.待办 = [...分线.跟.待办, ...分.待办]; 分.计划 = [...分线.跟.计划, ...分.计划]; }
     const 同事待分配: 同事待分配条[] = [];
     const 项目 = await 离职转给接手人(tx, 分, from, to, 操作人, 记分配, 同事待分配);
     await 整批核上限(tx, 起, "交接", 确认超上限尾);
