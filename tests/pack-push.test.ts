@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const 台 = vi.hoisted(() => ({ 记: [] as unknown[][], 开: true, 库: [] as unknown[], 取过: 0 }));
-vi.mock("@/lib/enterprise/feishu-push", () => ({
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({
   get 推通知们() { 台.取过++; return async (...a: unknown[]) => { 台.记.push(["几条", ...a]); }; },
   get 推汇总() { 台.取过++; return async (...a: unknown[]) => { 台.记.push(["汇总", ...a]); }; },
   get 飞书推送开着() { 台.取过++; return async () => 台.开; },

@@ -25,13 +25,13 @@ import { 能标已开票, 能填结算, 在财务名单, 开票列表财务 } fr
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 存指定人, 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 读成员 } from "@/lib/enterprise/feishu-identity";
+import { 读成员 } from "@/packs/feishu/lib/feishu-identity";
 import { 能被看 } from "@/lib/enterprise/view-as";
-import { 按成员id读 } from "@/lib/enterprise/feishu-identity";
+import { 按成员id读 } from "@/packs/feishu/lib/feishu-identity";
 import { 生成钥匙, 认钥匙, 设总开关, 设可接 } from "@/lib/mcp/ent-keys";
 import { changeMyPassword } from "@/app/(app)/settings/actions";
 import { 哈希密码, 核对密码串 } from "@/lib/password";
-import { 飞书推送开关键, 清飞书推送令牌, 推通知们, 推汇总, 换推送队列, 等推送队列空 } from "@/lib/enterprise/feishu-push";
+import { 飞书推送开关键, 清飞书推送令牌, 推通知们, 推汇总, 换推送队列, 等推送队列空 } from "@/packs/feishu/lib/feishu-push";
 import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 进生产备货建发货单 } from "@/lib/project/finance-board/shipment-enter";

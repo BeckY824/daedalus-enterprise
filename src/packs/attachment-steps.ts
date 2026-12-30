@@ -6,7 +6,7 @@ import { 删验收报告行 } from "@/lib/project/finance-board/accept-day";
 import { 待办原件 } from "@/lib/project/finance-board/todo-detail";
 import { 认凭证挂件, 凭证所在 } from "@/lib/project/proof-db";
 import { 能看改价全部 } from "@/lib/project/finance-board/price-read";
-import { 原文附件名 } from "@/lib/enterprise/feishu-attach";
+import { 原文附件名 } from "@/packs/feishu/lib/feishu-attach";
 import type { 包名 } from "@/lib/pack-slots";
 
 export function 附件口of(装: (包: 包名) => boolean = 装着) {

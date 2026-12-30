@@ -16,7 +16,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { runAgent } from "@/lib/agent/run";
-import { 默认出卡 } from "@/lib/enterprise/feishu-direct";
+import { 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
 import { 网页问话 } from "@/lib/enterprise/feishu-paste-day";
 import { 解析相对日期 } from "@/lib/agent/plan-relative-date";
 import { 时刻转北京墙钟 } from "@/lib/project/time-fields";

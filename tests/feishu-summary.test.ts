@@ -14,7 +14,7 @@ vi.mock("@/lib/capability-store", async (原) => ({
   ...(await 原<object>()),
   读能力开关: (k: string) => 开关.get(k),
 }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({
   ...(await 原<object>()),
   飞书入站能力开着: () => true,
   飞书直写开着: () => 开关.get("feishu-inbound") === true,
@@ -33,13 +33,13 @@ vi.mock("@/lib/agent/paste-autofill", async (原) => ({
   粘贴直写后续: (u: unknown, i: unknown) => 后续(u, i),
 }));
 
-import { 处理入站消息, 读草稿 } from "@/lib/enterprise/feishu-direct";
-import { 挑客户写入, 待确认列表 } from "@/lib/enterprise/feishu-inbox";
+import { 处理入站消息, 读草稿 } from "@/packs/feishu/lib/feishu-direct";
+import { 挑客户写入, 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 
-import { 没总结话, 出总结, 组正文 } from "@/lib/enterprise/feishu-summary";
+import { 没总结话, 出总结, 组正文 } from "@/packs/feishu/lib/feishu-summary";
 
 const 卡 = (customerId: string): Proposal =>
   ({ id: "c1", kind: "add_followup", customerId, customerName: "x", type: "WECHAT", title: "", content: "AI写的", occurredAt: "", reason: "r" }) as unknown as Proposal;
@@ -113,7 +113,7 @@ describe("总结（231A）", () => {
 
 describe("挂附件跨进程占位（230 第 6 条补）", () => {
   it("两个独立连接同时占：只有一个占到，释放后才能再占；满 2 分钟的旧占位可接走", async () => {
-    const { 占挂位, 挂位闲置毫秒 } = await import("@/lib/enterprise/feishu-write-mark");
+    const { 占挂位, 挂位闲置毫秒 } = await import("@/packs/feishu/lib/feishu-write-mark");
     const { PrismaClient } = await import("@/generated/prisma");
     const 另一个 = new PrismaClient({ datasourceUrl: process.env.DATABASE_URL }) as unknown as typeof prisma;
     try {
@@ -131,7 +131,7 @@ describe("挂附件跨进程占位（230 第 6 条补）", () => {
     }
   });
   it("挂附件们：占不到时一份都不挂，原因写明", async () => {
-    const { 挂附件们 } = await import("@/lib/enterprise/feishu-attach");
+    const { 挂附件们 } = await import("@/packs/feishu/lib/feishu-attach");
     let 存数 = 0;
     const r = await 挂附件们("fu", [1], "in1", { 认权: async () => null, 已有: async () => 0, 存: async () => { 存数++; return { id: "a" }; }, 占挂位: async () => null }, "/nonexistent-stage");
     expect(存数).toBe(0);

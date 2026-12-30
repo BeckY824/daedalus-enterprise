@@ -24,7 +24,7 @@ vi.mock("@/lib/telemetry/store", () => ({
 
 import { 盯夜扫任务, 记夜扫结果, 记夜扫没跑, 重置夜扫连败, 夜扫出错行, 夜扫出错类, 夜扫跑成类 } from "@/lib/telemetry/job-error";
 import { 钟上到期提醒明细 } from "@/lib/enterprise/due-notice";
-import { 收拾卡住的推送 } from "@/lib/enterprise/feishu-push";
+import { 收拾卡住的推送 } from "@/packs/feishu/lib/feishu-push";
 import { 钟上定时分配 } from "@/lib/enterprise/scheduled-assign";
 import { 钟上指定回复提醒 } from "@/lib/enterprise/reply-notice";
 import { 钟上超时自动转 } from "@/lib/enterprise/reply-overdue";

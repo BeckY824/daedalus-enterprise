@@ -16,7 +16,7 @@ const 出口 = [
   "src/lib/plans-page.ts",
   "src/lib/reminders-db.ts",
   "src/lib/enterprise/notice-sources.ts",
-  "src/lib/enterprise/feishu-push.ts",
+  "src/packs/feishu/lib/feishu-push.ts",
   "src/lib/enterprise/digest-round.ts",
   "src/lib/enterprise/tri-state-notice.ts",
   "src/lib/enterprise/due-notice.ts",

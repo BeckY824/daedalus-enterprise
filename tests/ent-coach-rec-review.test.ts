@@ -35,7 +35,7 @@ vi.mock("@/lib/prisma", async () => {
   const raw = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1` });
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 const 模型回 = vi.hoisted(() => ({ 值: null as unknown, 抛: null as Error | null }));
 vi.mock("@/lib/llm", async (原) => ({ ...(await 原<object>()), chatJSON: async () => { if (模型回.抛) throw 模型回.抛; return 模型回.值; } }));
 

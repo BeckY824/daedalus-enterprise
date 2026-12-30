@@ -16,7 +16,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 清飞书推送令牌, 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
+import { 清飞书推送令牌, 飞书推送开关键 } from "@/packs/feishu/lib/feishu-push";
 import { 走重复咨询分支, 记沉睡材料, 已挂项目话 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 import { 跨客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 

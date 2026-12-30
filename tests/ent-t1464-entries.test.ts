@@ -26,7 +26,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 默认出卡 } from "@/lib/enterprise/feishu-direct";
+import { 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
 import { POST } from "@/app/api/ai/stream/route";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 核日子 } from "@/lib/agent/plan-week-check";

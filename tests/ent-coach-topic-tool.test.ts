@@ -26,7 +26,7 @@ vi.mock("@/lib/prisma", async () => {
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
 // 飞书推送不出网
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -205,7 +205,7 @@ describe("list_coach_topics（T-0888）", () => {
     expect(只读SCHEMAS).not.toHaveProperty("list_coach_topics");
     const 源 = (f: string) => fs.readFileSync(path.resolve(__dirname, "../src", f), "utf8");
     expect(源("app/api/ai/stream/route.ts")).toContain("问教练主题: true");
-    expect(源("lib/enterprise/feishu-direct.ts")).not.toContain("问教练主题");
+    expect(源("packs/feishu/lib/feishu-direct.ts")).not.toContain("问教练主题");
   });
 
   it("复盘卡、速览、简报不含主题文字", async () => {

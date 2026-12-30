@@ -26,7 +26,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 找总管理开通 } from "@/app/(app)/settings/actions";
 import { 系统管理员标记键, 建组织, 负责人和上级, 在职负责人或上级 } from "@/lib/enterprise/org";
-import { 飞书推送开关键, 清飞书推送令牌, 推通知们, 收拾卡住的推送, 推送卡住话 } from "@/lib/enterprise/feishu-push";
+import { 飞书推送开关键, 清飞书推送令牌, 推通知们, 收拾卡住的推送, 推送卡住话 } from "@/packs/feishu/lib/feishu-push";
 import { 验证待办通知 } from "@/lib/enterprise/notice-sources";
 import { 夜里扫超时 } from "@/lib/project/nightly";
 import { 默认组织规则 } from "@/lib/project/org-rules";

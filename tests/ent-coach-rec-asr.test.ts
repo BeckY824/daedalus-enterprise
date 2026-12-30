@@ -48,7 +48,7 @@ vi.mock("@/lib/prisma", async () => {
 // 计量授权：默认缺失 = 非计量（c2 现状，其余用例不受影响）；计量那条用例临时放一份只记账授权
 const 授权桩 = vi.hoisted(() => ({ 状态: { 状态: "缺失", 原因: "x" } as unknown }));
 vi.mock("@/lib/license", async (原) => ({ ...(await 原<Record<string, unknown>>()), 读授权: () => 授权桩.状态 }));
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 vi.mock("@/lib/enterprise/recording/rec-store", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/recording/rec-store")>();
   return { ...m, 拼段: async (...a: Parameters<typeof m.拼段>) => { if (钩.拼段前) await 钩.拼段前(); return m.拼段(...a); } };

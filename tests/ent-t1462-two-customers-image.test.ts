@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { 提到几位, 分客, 按选定分 } from "@/lib/enterprise/feishu-two-customers";
+import { 提到几位, 分客, 按选定分 } from "@/packs/feishu/lib/feishu-two-customers";
 import { 判沟通无意义 } from "@/lib/enterprise/tri-state-quota";
 import { 首条默认字数 } from "@/lib/enterprise/not-counted-words";
 import type { Proposal } from "@/lib/agent/proposals";

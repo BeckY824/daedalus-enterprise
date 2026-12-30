@@ -76,14 +76,14 @@ import { 查合并台账, 导出合并台账Action } from "@/app/(app)/settings/
 import { 客户删除预检, 转走项目预览of, 推荐人候选 } from "@/app/(app)/customers/actions";
 import DeleteRequestsPage from "@/app/(app)/delete-requests/page";
 import FeishuInboxPage from "@/app/(app)/feishu-inbox/page";
-import { 搜飞书挑客户 } from "@/app/(app)/feishu-inbox/actions";
+import { 搜飞书挑客户 } from "@/packs/feishu/ui/feishu-inbox/actions";
 import { 回收站列表动作 } from "@/app/(app)/settings/trash-actions";
 import { 分配带走的项目 } from "@/app/(app)/leads/assign-actions";
 import { loadFollowHistory, loadCustomerFeed, readFollowHistoryRow, readCustomerFeedRow } from "@/app/(app)/customers/[id]/follow-history-actions";
-import { 回执客户名, 回执名字 } from "@/lib/enterprise/feishu-receipt-names";
-import { 判项目 } from "@/lib/enterprise/feishu-project-pick";
-import { 要问联系人, 卡上记进程 } from "@/lib/enterprise/feishu-contact-pick";
-import { 按编号认 } from "@/lib/enterprise/feishu-write-mark";
+import { 回执客户名, 回执名字 } from "@/packs/feishu/lib/feishu-receipt-names";
+import { 判项目 } from "@/packs/feishu/lib/feishu-project-pick";
+import { 要问联系人, 卡上记进程 } from "@/packs/feishu/lib/feishu-contact-pick";
+import { 按编号认 } from "@/packs/feishu/lib/feishu-write-mark";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 

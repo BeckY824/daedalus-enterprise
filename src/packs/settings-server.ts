@@ -5,8 +5,8 @@ import { 读费用设置 } from "@/lib/project/fee-settings";
 import { 读提成比例, 能改提成比例, 能配每人提成比例 } from "@/lib/project/commission-db";
 import { 读按人提成数据 } from "@/lib/project/commission-formula-settings";
 import { 导入后没固定 } from "@/lib/project/import-unfixed";
-import { 测试飞书连接, 读飞书表配置, 存飞书表, 主表们, type 测试结果, type 飞书表概况 } from "@/lib/enterprise/feishu-connect";
-import { 解绑飞书 } from "@/lib/enterprise/feishu-login";
+import { 测试飞书连接, 读飞书表配置, 存飞书表, 主表们, type 测试结果, type 飞书表概况 } from "@/packs/feishu/lib/feishu-connect";
+import { 解绑飞书 } from "@/packs/feishu/lib/feishu-login";
 import type { 包名 } from "@/lib/pack-slots";
 
 export type { 测试结果, 飞书表概况 };

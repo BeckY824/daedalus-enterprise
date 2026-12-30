@@ -49,9 +49,9 @@ vi.mock("@/lib/enterprise/merge-request", () => ({ 钟上扫过期合并申请: 
 vi.mock("@/lib/enterprise/project-merge-request", () => ({ 钟上扫过期跨并申请: 活("跨并申请扫过期") }));
 vi.mock("@/lib/enterprise/ai-balance-low", () => ({ 钟上余额提醒: async () => {} }));
 vi.mock("@/lib/enterprise/reason-class-run", () => ({ 钟上归原因: async () => {} }));
-vi.mock("@/lib/enterprise/feishu-card-flow", () => ({ 每天清飞书暂存: 活("飞书暂存清理") }));
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 收拾卡住的推送: 活("飞书推送") }));
-vi.mock("@/lib/enterprise/feishu-repush", () => ({ 处理重推请求: 活("飞书补推") }));
+vi.mock("@/packs/feishu/lib/feishu-card-flow", () => ({ 每天清飞书暂存: 活("飞书暂存清理") }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 收拾卡住的推送: 活("飞书推送") }));
+vi.mock("@/packs/feishu/lib/feishu-repush", () => ({ 处理重推请求: 活("飞书补推") }));
 vi.mock("@/lib/enterprise/objection-judge", () => ({ 钟上特殊裁定月通知: 活("特殊裁定月通知") }));
 vi.mock("@/lib/enterprise/objection-remind", () => ({ 钟上待裁提醒: 活("异议待裁提醒"), 钟上手工退回提醒: 活("异议手工退回提醒") }));
 vi.mock("@/lib/project/finance-board/due-remind", () => ({ 钟上财务提醒: 活("财务提醒") }));

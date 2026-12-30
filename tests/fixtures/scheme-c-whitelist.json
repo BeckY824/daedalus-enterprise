@@ -118,7 +118,7 @@
   "src/app/(app)/settings/AuditTab.tsx": 4,
   "src/app/(app)/settings/EnterpriseImportReport.tsx": 1,
   "src/app/(app)/settings/EnterpriseImportTab.tsx": 5,
-  "src/app/(app)/settings/FeishuConnectCard.tsx": 2,
+  "src/packs/feishu/ui/settings/FeishuConnectCard.tsx": 2,
   "src/app/(app)/settings/HistoryFromRow.tsx": 2,
   "src/app/(app)/settings/HolidayCard.tsx": 1,
   "src/app/(app)/settings/LeadAssignCard.tsx": 8,

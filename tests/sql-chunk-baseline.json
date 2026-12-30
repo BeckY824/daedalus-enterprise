@@ -58,8 +58,6 @@
   "lib/enterprise/due-notice.ts": 1,
   "lib/enterprise/dupe-groups.ts": 9,
   "lib/enterprise/dupe-ledger.ts": 2,
-  "lib/enterprise/feishu-login.ts": 1,
-  "lib/enterprise/feishu-push.ts": 8,
   "lib/enterprise/flow-line.ts": 2,
   "lib/enterprise/follow-edited.ts": 1,
   "lib/enterprise/follow-perm.ts": 1,
@@ -171,5 +169,7 @@
   "packs/channels/lib/channel-dash-db.ts": 1,
   "packs/channels/lib/channel-stats-db.ts": 2,
   "packs/channels/ui/actions.ts": 2,
-  "packs/coach/lib/coach-topic-db.ts": 5
+  "packs/coach/lib/coach-topic-db.ts": 5,
+  "packs/feishu/lib/feishu-login.ts": 1,
+  "packs/feishu/lib/feishu-push.ts": 8
 }

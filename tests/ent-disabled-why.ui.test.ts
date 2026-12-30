@@ -67,7 +67,7 @@ async function 开(景: string, width = 1280, 触屏 = false) {
   const page = await ctx.newPage(); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://why-off.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width'><div id='root'></div>" }));
-  await page.goto("http://why-off.test"); await page.addStyleTag({ content: 读全局样式() + fs.readFileSync(path.resolve("src/app/(app)/projects/[id]/contract-card.css"), "utf8") + fs.readFileSync(path.resolve("src/app/(app)/feishu-inbox/feishu-inbox.css"), "utf8") }); await page.addScriptTag({ content: 包 });
+  await page.goto("http://why-off.test"); await page.addStyleTag({ content: 读全局样式() + fs.readFileSync(path.resolve("src/app/(app)/projects/[id]/contract-card.css"), "utf8") + fs.readFileSync(path.resolve("src/packs/feishu/ui/feishu-inbox/feishu-inbox.css"), "utf8") }); await page.addScriptTag({ content: 包 });
   await page.evaluate((n) => (window as unknown as { __go: (n: string) => void }).__go(n), 景);
   return { page, errors, 关: () => ctx.close() };
 }

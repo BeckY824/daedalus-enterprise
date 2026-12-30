@@ -61,7 +61,7 @@ const 不用进容器: Record<string, string> = {
   ENT_FEISHU_BOT_VERIFICATION_TOKEN: "企业版收微信聊天的飞书机器人（乙应用）的Verification Token：企业版 c2 用 run.sh 起进程、不走 compose，由部署手册写在服务器的环境文件里（feishu-bot.ts）；部署包不映射，凭据不进 compose",
   ENT_FEISHU_APP_ENCRYPT_KEY: "企业版通知应用（甲）提醒卡按钮回调的Encrypt Key（T-0468，feishu-notice-card.ts）：企业版 c2 用 run.sh 起进程、不走 compose，写在服务器的环境文件里；不配 = 照旧发文字提醒、回调 503",
   ENT_FEISHU_APP_VERIFICATION_TOKEN: "企业版通知应用（甲）提醒卡按钮回调的Verification Token（T-0468，feishu-notice-card.ts）：企业版 c2 用 run.sh 起进程、不走 compose，写在服务器的环境文件里；不配 = 照旧发文字提醒、回调 503",
-  ENT_FEISHU_RATE: "飞书推送每个进程每秒上限，默认 4（lib/enterprise/feishu-queue.ts）；企业版 c2 用 run.sh 起进程、不走 compose，平时不用设，只在要临时调限速时手动 export",
+  ENT_FEISHU_RATE: "飞书推送每个进程每秒上限，默认 4（packs/feishu/lib/feishu-queue.ts）；企业版 c2 用 run.sh 起进程、不走 compose，平时不用设，只在要临时调限速时手动 export",
   CRM_ENT_VIEW_AS: "切换视图（以某人的视角查看）的关闭开关：企业版默认有这个功能，只有设成 0 才关；平时不用设，企业版部署包故意不映射（lib/enterprise/view-as.ts）",
   NEXT_RUNTIME: "Next 自己设的（nodejs / edge），不是我们配的",
   CRM_JOBS: "多进程部署时哪个进程跑后台任务（1 跑 / 0 不跑，不设 = 跑）：企业版多进程由部署脚本的 run.sh 按进程号设，不经 compose；单容器不设就是原来的单进程行为（lib/jobs.ts）",

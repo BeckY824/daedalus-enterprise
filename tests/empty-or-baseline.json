@@ -9,8 +9,6 @@
   "lib/enterprise/cold-days.ts": 1,
   "lib/enterprise/customer-follow-feed.ts": 3,
   "lib/enterprise/customer-lookalike.ts": 4,
-  "lib/enterprise/feishu-inbox.ts": 4,
-  "lib/enterprise/feishu-who.ts": 1,
   "lib/enterprise/follow-next-step.ts": 1,
   "lib/enterprise/lost-split.ts": 1,
   "lib/enterprise/merge-ledger.ts": 1,
@@ -35,5 +33,7 @@
   "lib/project/order-amount.ts": 2,
   "lib/project/recon-batch.ts": 2,
   "lib/project/recon-page.ts": 1,
-  "lib/team-scope.ts": 5
+  "lib/team-scope.ts": 5,
+  "packs/feishu/lib/feishu-inbox.ts": 4,
+  "packs/feishu/lib/feishu-who.ts": 1
 }

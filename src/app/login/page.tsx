@@ -68,7 +68,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <LoginForm
       页脚={页脚}
-      /* 企业版配了飞书应用才有「用飞书登录」（lib/enterprise/feishu-login.ts） */
+      /* 企业版配了飞书应用才有「用飞书登录」（packs/feishu/lib/feishu-login.ts） */
       飞书登录={有飞书}
       初始错误={飞书没成}
       可找回密码={能找回密码()}

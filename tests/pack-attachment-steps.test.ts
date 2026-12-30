@@ -7,7 +7,7 @@ vi.mock("@/lib/project/finance-board/accept-day", () => ({ 删验收报告行: h
 vi.mock("@/lib/project/finance-board/todo-detail", () => ({ 待办原件: h.待办原件 }));
 vi.mock("@/lib/project/proof-db", () => ({ 认凭证挂件: h.认凭证挂件, 凭证所在: h.凭证所在 }));
 vi.mock("@/lib/project/finance-board/price-read", () => ({ 能看改价全部: h.能看改价全部 }));
-vi.mock("@/lib/enterprise/feishu-attach", () => ({ 原文附件名: "原文.txt" }));
+vi.mock("@/packs/feishu/lib/feishu-attach", () => ({ 原文附件名: "原文.txt" }));
 
 import { 附件口of } from "@/packs/attachment-steps";
 

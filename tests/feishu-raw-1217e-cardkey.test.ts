@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import type { Proposal } from "@/lib/agent/proposals";
-import { 挂附件们, 开暂存 } from "@/lib/enterprise/feishu-attach";
+import { 挂附件们, 开暂存 } from "@/packs/feishu/lib/feishu-attach";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -18,8 +18,8 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 import { applyProposal } from "@/app/(app)/dashboard/apply";
-import { 写入记号 } from "@/lib/enterprise/feishu-write-mark";
-import { 卡键of } from "@/lib/enterprise/feishu-card-key";
+import { 写入记号 } from "@/packs/feishu/lib/feishu-write-mark";
+import { 卡键of } from "@/packs/feishu/lib/feishu-card-key";
 
 let 客户 = "";
 let 序 = 0;

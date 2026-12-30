@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { 验飞书请求, 飞书入站能力开着 } from "@/lib/enterprise/feishu-events";
-import { 限量读 } from "@/lib/enterprise/feishu-read-body";
-import { 回调密钥 } from "@/lib/enterprise/feishu-notice-card";
-import { 处理通知卡点击 } from "@/lib/enterprise/feishu-notice-click";
-import { 推送凭据 } from "@/lib/enterprise/feishu-push";
+import { 验飞书请求, 飞书入站能力开着 } from "@/packs/feishu/lib/feishu-events";
+import { 限量读 } from "@/packs/feishu/lib/feishu-read-body";
+import { 回调密钥 } from "@/packs/feishu/lib/feishu-notice-card";
+import { 处理通知卡点击 } from "@/packs/feishu/lib/feishu-notice-click";
+import { 推送凭据 } from "@/packs/feishu/lib/feishu-push";
 import { 包没装 } from "@/lib/packs-off";
 
 export const dynamic = "force-dynamic";

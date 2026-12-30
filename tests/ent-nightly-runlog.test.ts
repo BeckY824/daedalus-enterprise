@@ -34,13 +34,13 @@ vi.mock("@/lib/enterprise/prebrief-push", () => ({ 钟上见面提醒: 活("见�
 vi.mock("@/lib/enterprise/scheduled-assign", () => ({ 钟上定时分配: 活("定时分配") }));
 vi.mock("@/lib/enterprise/reply-overdue", () => ({ 钟上超时自动转: 活("超时自动转") }));
 vi.mock("@/lib/project/lead-verify-timeout", () => ({ 钟上验证时限: 活("验证时限") }));
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 收拾卡住的推送: 活("飞书推送") }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 收拾卡住的推送: 活("飞书推送") }));
 vi.mock("@/lib/enterprise/merge-request", () => ({ 钟上扫过期合并申请: 活("合并申请") }));
 vi.mock("@/lib/enterprise/unread-cc", () => ({ 钟上未读抄送: 活("未读抄送") }));
 vi.mock("@/lib/enterprise/share-confirm", () => ({ 钟上共享确认: 活("共享确认") }));
 vi.mock("@/lib/enterprise/repeat-unbuilt-clock", () => ({ 钟上待补建提醒: 活("待补建提醒") }));
 vi.mock("@/lib/enterprise/reply-overdue-stats", () => ({ 夜里分析链表: 活("链表统计") }));
-vi.mock("@/lib/enterprise/feishu-repush", () => ({ 处理重推请求: 活("飞书补推") }));
+vi.mock("@/packs/feishu/lib/feishu-repush", () => ({ 处理重推请求: 活("飞书补推") }));
 vi.mock("@/lib/enterprise/ai-balance-low", () => ({ 钟上余额提醒: async () => {} })); // 在一遍之后跑，见 r4
 vi.mock("@/lib/telemetry/store", () => ({
   遥测开着: () => true,

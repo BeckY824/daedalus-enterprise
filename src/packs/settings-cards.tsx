@@ -12,8 +12,8 @@ import PerUserRatesCard from "@/app/(app)/settings/seg/PerUserRates";
 import RecordingStarCard from "@/packs/coach/ui/settings/RecordingStarCard";
 import CoachDeskCard from "@/packs/coach/ui/settings/CoachDeskCard";
 import SkillScoreCard from "@/packs/coach/ui/settings/SkillScoreCard";
-import FeishuConnectCard from "@/app/(app)/settings/FeishuConnectCard";
-import FeishuPushSwitch from "@/app/(app)/settings/FeishuPushSwitch";
+import FeishuConnectCard from "@/packs/feishu/ui/settings/FeishuConnectCard";
+import FeishuPushSwitch from "@/packs/feishu/ui/settings/FeishuPushSwitch";
 import FeeAlgoCard from "@/components/FeeAlgoCard";
 import type { 包名 } from "@/lib/pack-slots";
 

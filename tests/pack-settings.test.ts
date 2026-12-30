@@ -9,8 +9,8 @@ vi.mock("@/lib/project/fee-settings", () => ({ 读费用设置: 桩.读费用设
 vi.mock("@/lib/project/commission-db", () => ({ 读提成比例: 桩.读提成比例, 能改提成比例: 桩.能改提成比例, 能配每人提成比例: 桩.能配每人提成比例 }));
 vi.mock("@/lib/project/commission-formula-settings", () => ({ 读按人提成数据: 桩.读按人提成数据 }));
 vi.mock("@/lib/project/import-unfixed", () => ({ 导入后没固定: 桩.导入后没固定 }));
-vi.mock("@/lib/enterprise/feishu-connect", () => ({ 测试飞书连接: 桩.测试飞书连接, 读飞书表配置: 桩.读飞书表配置, 存飞书表: 桩.存飞书表, 主表们: [{ 槽: "customer" }] }));
-vi.mock("@/lib/enterprise/feishu-login", () => ({ 解绑飞书: 桩.解绑飞书 }));
+vi.mock("@/packs/feishu/lib/feishu-connect", () => ({ 测试飞书连接: 桩.测试飞书连接, 读飞书表配置: 桩.读飞书表配置, 存飞书表: 桩.存飞书表, 主表们: [{ 槽: "customer" }] }));
+vi.mock("@/packs/feishu/lib/feishu-login", () => ({ 解绑飞书: 桩.解绑飞书 }));
 vi.mock("@/app/(app)/settings/FinanceRatesTab", () => ({ default: function FinanceRatesTab() { return null; } }));
 vi.mock("@/app/(app)/settings/seg/InvoiceMarkers", () => ({ default: function InvoiceMarkersCard() { return null; } }));
 vi.mock("@/app/(app)/settings/seg/FinancePeople", () => ({ default: function FinancePeopleCard() { return null; } }));
@@ -21,8 +21,8 @@ vi.mock("@/app/(app)/settings/seg/PerUserRates", () => ({ default: function PerU
 vi.mock("@/packs/coach/ui/settings/RecordingStarCard", () => ({ default: function RecordingStarCard() { return null; } }));
 vi.mock("@/packs/coach/ui/settings/CoachDeskCard", () => ({ default: function CoachDeskCard() { return null; } }));
 vi.mock("@/packs/coach/ui/settings/SkillScoreCard", () => ({ default: function SkillScoreCard() { return null; } }));
-vi.mock("@/app/(app)/settings/FeishuConnectCard", () => ({ default: function FeishuConnectCard() { return null; } }));
-vi.mock("@/app/(app)/settings/FeishuPushSwitch", () => ({ default: function FeishuPushSwitch() { return null; } }));
+vi.mock("@/packs/feishu/ui/settings/FeishuConnectCard", () => ({ default: function FeishuConnectCard() { return null; } }));
+vi.mock("@/packs/feishu/ui/settings/FeishuPushSwitch", () => ({ default: function FeishuPushSwitch() { return null; } }));
 
 import { 设置口of } from "@/packs/settings-server";
 import { 设置卡口of } from "@/packs/settings-cards";

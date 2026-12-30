@@ -6,7 +6,7 @@
 import { 装着 } from "./installed";
 import { prisma } from "@/lib/prisma";
 import { 分段写 } from "@/lib/sql-chunk";
-import { 推通知们 as 飞书推几条, 推汇总 as 飞书推汇总, 飞书推送开着 } from "@/lib/enterprise/feishu-push";
+import { 推通知们 as 飞书推几条, 推汇总 as 飞书推汇总, 飞书推送开着 } from "@/packs/feishu/lib/feishu-push";
 import type { 包名, 外推, 汇总消息 } from "@/lib/pack-slots";
 
 const 外推表: readonly 外推[] = [

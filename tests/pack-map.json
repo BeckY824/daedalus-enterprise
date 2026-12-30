@@ -143,20 +143,16 @@
     },
     "飞书": {
       "匹配": [
-        "lib/enterprise/feishu-",
-        "app/(app)/feishu-inbox/",
-        "app/(app)/@pane/feishu-inbox/",
-        "app/api/feishu/",
-        "app/api/auth/feishu/",
-        "app/(app)/settings/FeishuConnectCard.tsx",
-        "app/(app)/settings/FeishuPushSwitch.tsx"
+        "packs/feishu/",
+        "app/(app)/@pane/feishu-inbox/page.tsx",
+        "app/(app)/feishu-inbox/page.tsx",
+        "app/api/auth/feishu/callback/route.ts",
+        "app/api/auth/feishu/route.ts",
+        "app/api/feishu/events/route.ts",
+        "app/api/feishu/jsapi-sign/route.ts",
+        "app/api/feishu/notice-card/route.ts"
       ],
-      "除外": [
-        "lib/enterprise/feishu-paste-day.ts",
-        "lib/enterprise/feishu-summary-date.ts",
-        "lib/enterprise/feishu-raw-judge.ts",
-        "lib/enterprise/feishu-raw-note.ts"
-      ]
+      "除外": []
     },
     "渠道": {
       "匹配": [

@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => mocks.user, requireUser: async () => mocks.user }));
 // 飞书不真发：只记合成的那条发给谁、合了几条，和逐条推的（发送队列按钟节流，假时钟下不走）
-vi.mock("@/lib/enterprise/feishu-push", async (原) => ({
+vi.mock("@/packs/feishu/lib/feishu-push", async (原) => ({
   ...(await 原<object>()),
   推汇总: async (人: string, ids: string[]) => { mocks.汇总.push({ 人, 条: ids.length }); },
   推通知们: async (ids: string[]) => { mocks.单条.push(ids); },

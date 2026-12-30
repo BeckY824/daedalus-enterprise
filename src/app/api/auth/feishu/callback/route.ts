@@ -3,9 +3,9 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { createSession } from "@/lib/auth";
-import { 飞书登录凭据, 换飞书身份, 认飞书用户, 对外地址, 回调路径, 飞书登录出错 } from "@/lib/enterprise/feishu-login";
+import { 飞书登录凭据, 换飞书身份, 认飞书用户, 对外地址, 回调路径, 飞书登录出错 } from "@/packs/feishu/lib/feishu-login";
 import { 站内路径 } from "@/lib/safe-next";
-import { 状态Cookie, 状态Cookie选项, 去处Cookie } from "../state";
+import { 状态Cookie, 状态Cookie选项, 去处Cookie } from "@/packs/feishu/ui/api/auth/feishu/state";
 import { 包没装 } from "@/lib/packs-off";
 
 /**

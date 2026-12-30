@@ -5,8 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 暂存附件们, type 挂依赖 } from "@/lib/enterprise/feishu-attach";
-import { 初始态, 挂附件并转已写入 } from "@/lib/enterprise/feishu-card-flow";
+import { 暂存附件们, type 挂依赖 } from "@/packs/feishu/lib/feishu-attach";
+import { 初始态, 挂附件并转已写入 } from "@/packs/feishu/lib/feishu-card-flow";
 
 afterAll(() => prisma.$disconnect());
 let 根: string;

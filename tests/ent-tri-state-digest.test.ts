@@ -14,7 +14,7 @@ import { 待交接理由 } from "@/lib/enterprise/tri-state-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 飞书推送开关键, 清飞书推送令牌 } from "@/lib/enterprise/feishu-push";
+import { 飞书推送开关键, 清飞书推送令牌 } from "@/packs/feishu/lib/feishu-push";
 import { beijingDay } from "@/lib/business-clock";
 import { 钟上三态提醒, 钟上交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";

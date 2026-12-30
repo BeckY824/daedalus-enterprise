@@ -37,7 +37,7 @@ import { resetDb } from "./reset";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 到期提醒扫一遍, 钟上到期提醒, 忘掉到期提醒节流, 过了提醒时刻, 到期汇总文 } from "@/lib/enterprise/due-notice";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 飞书推送开关键, 清飞书推送令牌, 推通知们, 换推送队列, 等推送队列空 } from "@/lib/enterprise/feishu-push";
+import { 飞书推送开关键, 清飞书推送令牌, 推通知们, 换推送队列, 等推送队列空 } from "@/packs/feishu/lib/feishu-push";
 import { 启动夜扫, 停夜扫, 夜扫在跑 } from "@/lib/project/nightly";
 import { 北京日 } from "./helpers/beijing-date";
 

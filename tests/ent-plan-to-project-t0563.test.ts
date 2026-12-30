@@ -246,7 +246,7 @@ describe("T-0563 审后修复", () => {
     expect(批).not.toContain("已占客户.current.clear");
     const 卡 = readFileSync("src/components/ProposalCard.tsx", "utf8");
     expect(卡).toContain("批?.已占客户?.current.delete(占着.current)");
-    expect(readFileSync("src/lib/enterprise/feishu-card-action.ts", "utf8")).not.toContain('split("；").pop()');
+    expect(readFileSync("src/packs/feishu/lib/feishu-card-action.ts", "utf8")).not.toContain('split("；").pop()');
   });
 });
 

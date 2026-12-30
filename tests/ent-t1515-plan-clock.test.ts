@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { 标默认钟点, 话里有钟点 } from "@/lib/agent/plan-keep-clock";
 import { 钟点注 } from "@/lib/agent/plan-clock-note";
-import { 卡_已写入 } from "@/lib/enterprise/feishu-card";
+import { 卡_已写入 } from "@/packs/feishu/lib/feishu-card";
 import { 北京墙钟转时刻 } from "@/lib/project/time-fields";
 import { 北京日 } from "./helpers/beijing-date";
 

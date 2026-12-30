@@ -6,8 +6,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { resetDb } from "./reset";
-import { 飞书推送开关键, 清飞书推送令牌, 换推送队列 } from "@/lib/enterprise/feishu-push";
-import { 处理重推请求, 补推请求键, 补推上限 } from "@/lib/enterprise/feishu-repush";
+import { 飞书推送开关键, 清飞书推送令牌, 换推送队列 } from "@/packs/feishu/lib/feishu-push";
+import { 处理重推请求, 补推请求键, 补推上限 } from "@/packs/feishu/lib/feishu-repush";
 import { notify, 等通知推完 } from "@/lib/enterprise/notify";
 
 const 令牌地址 = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal";

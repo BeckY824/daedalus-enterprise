@@ -18,7 +18,7 @@ vi.mock("@/lib/capability-store", async (原) => ({
   ...(await 原<object>()),
   读能力开关: (k: string) => 开关.get(k),
 }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({
   ...(await 原<object>()),
   飞书入站能力开着: () => true,
   飞书直写开着: () => 开关.get("feishu-inbound") === true,
@@ -37,9 +37,9 @@ vi.mock("@/lib/agent/paste-autofill", async (原) => ({
   粘贴直写后续: (u: unknown, i: unknown) => 后续(u, i),
 }));
 
-import { 回执待挑话 } from "@/lib/enterprise/feishu-receipt-text";
-import { 处理入站消息, 读草稿, 飞书写前确认键 } from "@/lib/enterprise/feishu-direct";
-import { 挑客户写入, 待确认列表 } from "@/lib/enterprise/feishu-inbox";
+import { 回执待挑话 } from "@/packs/feishu/lib/feishu-receipt-text";
+import { 处理入站消息, 读草稿, 飞书写前确认键 } from "@/packs/feishu/lib/feishu-direct";
+import { 挑客户写入, 待确认列表 } from "@/packs/feishu/lib/feishu-inbox";
 import {
   事件取文字,
   不支持文件话,
@@ -48,7 +48,7 @@ import {
   编码不支持话,
   type 飞书接口,
   type 飞书子消息,
-} from "@/lib/enterprise/feishu-extract";
+} from "@/packs/feishu/lib/feishu-extract";
 import { strToU8, zipSync } from "fflate";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";

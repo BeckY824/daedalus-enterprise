@@ -10,12 +10,12 @@ import { 二期起键 } from "@/lib/enterprise/tri-state-quota";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 
-import { 处理卡片回调, type 回调依赖 } from "@/lib/enterprise/feishu-card-action";
-import { 存态, 读卡片态, 初始态 } from "@/lib/enterprise/feishu-card-flow";
+import { 处理卡片回调, type 回调依赖 } from "@/packs/feishu/lib/feishu-card-action";
+import { 存态, 读卡片态, 初始态 } from "@/packs/feishu/lib/feishu-card-flow";
 import type { Proposal } from "@/lib/agent/proposals";
 
 const T0 = 1_800_000_000_000; // 固定时钟

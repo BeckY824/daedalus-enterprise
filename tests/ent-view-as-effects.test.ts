@@ -37,7 +37,7 @@ import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { chatJSON } from "@/lib/llm";
 import { draftInvite } from "@/packs/channels/ui/ai";
 import { POST as AI流 } from "@/app/api/ai/stream/route";
-import { 推通知们, 清飞书推送令牌, 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
+import { 推通知们, 清飞书推送令牌, 飞书推送开关键 } from "@/packs/feishu/lib/feishu-push";
 import { 换联网 } from "@/lib/enterprise-import/adapter";
 import { 请求, type 联网 } from "@/lib/enterprise-import/net";
 import { 立即同步通讯录, 测试飞书连接动作 } from "@/app/(app)/settings/org-actions";

@@ -13,15 +13,15 @@ import { resetDb } from "./reset";
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 首条起键, 短沟通话, 超时短沟通话 } from "@/lib/enterprise/tri-state-quota";
-import { 页上挑客户写入 } from "@/lib/enterprise/feishu-page-flow";
-import { 待确认列表, 取单条 } from "@/lib/enterprise/feishu-inbox";
-import { 初始态, 存态, type 发卡依赖 } from "@/lib/enterprise/feishu-card-flow";
-import { 开暂存 } from "@/lib/enterprise/feishu-attach";
+import { 页上挑客户写入 } from "@/packs/feishu/lib/feishu-page-flow";
+import { 待确认列表, 取单条 } from "@/packs/feishu/lib/feishu-inbox";
+import { 初始态, 存态, type 发卡依赖 } from "@/packs/feishu/lib/feishu-card-flow";
+import { 开暂存 } from "@/packs/feishu/lib/feishu-attach";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { SessionUser } from "@/lib/auth";
 

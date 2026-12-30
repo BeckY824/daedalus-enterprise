@@ -33,7 +33,7 @@ vi.mock("@/lib/prisma", async () => {
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
 vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/lib/business")>(); return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) }; });
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 vi.mock("@/lib/enterprise/recording/rec-store", async (原) => {
   const 真 = await 原<typeof import("@/lib/enterprise/recording/rec-store")>();
   return { ...真, 删录音文件: async (...a: Parameters<typeof 真.删录音文件>) => { const 做 = 钩.删文件前; 钩.删文件前 = null; await 做?.(); return 真.删录音文件(...a); } };

@@ -18,11 +18,11 @@ import { 北京时刻 } from "./helpers/beijing-date";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { calendarDay } from "@/lib/schedule-date";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 飞书推送开关键, 清飞书推送令牌, 换推送队列, 推通知们, 推汇总 } from "@/lib/enterprise/feishu-push";
-import { 提醒按钮名单键, 解计划键 } from "@/lib/enterprise/feishu-notice-card";
-import { 处理通知卡点击, 顺延日, 请到系统办话, 不能操作话 } from "@/lib/enterprise/feishu-notice-click";
-import { 卡片字节上限 } from "@/lib/enterprise/feishu-card";
-import { 加密飞书事件, 算飞书事件签名 } from "@/lib/enterprise/feishu-events";
+import { 飞书推送开关键, 清飞书推送令牌, 换推送队列, 推通知们, 推汇总 } from "@/packs/feishu/lib/feishu-push";
+import { 提醒按钮名单键, 解计划键 } from "@/packs/feishu/lib/feishu-notice-card";
+import { 处理通知卡点击, 顺延日, 请到系统办话, 不能操作话 } from "@/packs/feishu/lib/feishu-notice-click";
+import { 卡片字节上限 } from "@/packs/feishu/lib/feishu-card";
+import { 加密飞书事件, 算飞书事件签名 } from "@/packs/feishu/lib/feishu-events";
 import { completePlan } from "@/app/(app)/customers/[id]/actions";
 import { 代某人跑 } from "@/lib/auth";
 import { POST } from "../src/app/api/feishu/notice-card/route";
@@ -575,7 +575,7 @@ describe("重画：发给上级的下属提醒只写条数", () => {
   });
   it("P7 真的到期扫描、发卡、再点：下属的名字全程不出现，三种转手后也没有", async () => {
     const { 到期提醒扫一遍 } = await import("@/lib/enterprise/due-notice");
-    const { 等推送队列空 } = await import("@/lib/enterprise/feishu-push");
+    const { 等推送队列空 } = await import("@/packs/feishu/lib/feishu-push");
     const 自 = await 计划("boss"), 自逾 = await 计划("boss", -1), 下 = await 计划("sales", -1);
     const 建 = (name: string, owner: string, customerId: string, nextStepText: string) => prisma.project.create({ data: { name, customerId, ownerId: 人[owner], creatorId: 人[owner], nextStepAt: new Date(T0 - 天), nextStepText } });
     const 项 = await 建("下属项目名", "other", 下.customerId, "约 · 到期日 见面 · 负责人：某"), 自项 = await 建("自己项目名", "boss", 自.customerId, "寄样");

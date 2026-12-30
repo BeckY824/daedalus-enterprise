@@ -22,7 +22,7 @@ import { 是工作日 } from "@/lib/enterprise/cn-workday";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 等通知推完, notify } from "@/lib/enterprise/notify";
-import { 飞书推送开关键, 清飞书推送令牌 } from "@/lib/enterprise/feishu-push";
+import { 飞书推送开关键, 清飞书推送令牌 } from "@/packs/feishu/lib/feishu-push";
 import { 指定回复提醒扫一遍 } from "@/lib/enterprise/reply-notice";
 import { 挂起移交作废, 移交预告键 } from "@/lib/enterprise/handover-expire";
 import { 钟上扫库检测 } from "@/lib/enterprise/scan-notice";

@@ -13,7 +13,7 @@ import type { 同款回款 } from "@/lib/project/payment-dup";
 import { 录音点评开着 } from "@/lib/enterprise/recording/rec-db";
 import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 沟通有效数 } from "@/packs/board/lib/review-tabs";
-import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
+import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import type { 包名 } from "@/lib/pack-slots";
 
 export type { 同款回款 };

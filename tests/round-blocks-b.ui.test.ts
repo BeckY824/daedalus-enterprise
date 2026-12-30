@@ -44,7 +44,7 @@ beforeAll(async () => {
     import ColdListView from '@/app/(app)/projects/cold/ColdListView';import ReleaseApprovalView from '@/app/(app)/pool/approvals/ReleaseApprovalView';import {LegacyTransferList} from '@/app/(app)/projects/LegacyTransfer';
     import MergeRequestsView from '@/app/(app)/customers/merge-requests/MergeRequestsView';import ProjectMergeRequests from '@/app/(app)/customers/merge-requests/ProjectMergeRequests';
     import DupesView from '@/app/(app)/customers/dupes/DupesView';import PlansView from '@/app/(app)/follow-ups/plans/PlansView';import ContactsView from '@/app/(app)/contacts/ContactsView';
-    import ObjectionsView from '@/app/(app)/objections/ObjectionsView';import FeishuInboxView from '@/app/(app)/feishu-inbox/FeishuInboxView';
+    import ObjectionsView from '@/app/(app)/objections/ObjectionsView';import FeishuInboxView from '@/packs/feishu/ui/feishu-inbox/FeishuInboxView';
     import AttachView from '@/app/(app)/projects/attach/AttachView';import HandoverView from '@/app/(app)/projects/handover/HandoverView';
     import NoAccessPage from '@/components/NoAccessPage';import NotFoundIn from '@/app/(app)/not-found';import NotFoundTop from '@/app/not-found';
     const 长='编造的超长名字智能装备系统集成有限公司华东区域项目';

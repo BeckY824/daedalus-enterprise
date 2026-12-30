@@ -15,7 +15,7 @@ import { 复盘卡已开通 } from "@/packs/board/lib/review-card";
 import { 查重留痕卡开着 } from "@/lib/enterprise/dupe-trail";
 import { 手机底栏开关 } from "@/lib/enterprise/mobile-tabs";
 import { 直写功能键 } from "@/lib/agent/direct-write";
-import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
+import { 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 能导出个人资产 } from "@/lib/enterprise/personal-export";
 
 const 九键 = ["guide-agent", 手机底栏开关, "attach-usage", "onboarding-guide", "prebrief", "review-card", "dedup-trace-card", "scene-pack", 直写功能键];

@@ -49,8 +49,6 @@
   "app/(app)/settings/BusinessSettingsTab.tsx": 2,
   "app/(app)/settings/EnterpriseImportReport.tsx": 17,
   "app/(app)/settings/EnterpriseImportTab.tsx": 13,
-  "app/(app)/settings/FeishuConnectCard.tsx": 11,
-  "app/(app)/settings/FeishuPushSwitch.tsx": 2,
   "app/(app)/settings/ImportsTab.tsx": 3,
   "app/(app)/settings/KeymapTab.tsx": 3,
   "app/(app)/settings/LeadAssignCard.tsx": 5,
@@ -113,5 +111,7 @@
   "packs/board/ui/reports/ReportsView.tsx": 11,
   "packs/channels/ui/ChannelDrawer.tsx": 7,
   "packs/channels/ui/ChannelsView.tsx": 10,
-  "packs/channels/ui/MainChannels.tsx": 9
+  "packs/channels/ui/MainChannels.tsx": 9,
+  "packs/feishu/ui/settings/FeishuConnectCard.tsx": 11,
+  "packs/feishu/ui/settings/FeishuPushSwitch.tsx": 2
 }

@@ -163,7 +163,7 @@ describe("看不到客户被拒时说清原因（T-1466）", () => {
     return 以(谁, () => saveFollowUp({ id: f, customerId: 别人客, type: "PHONE", title: "", content: "改后的内容，约了下次看样", status: "已完成", occurredAt: 此刻.toISOString() } as never));
   };
   const 卡片改 = async (谁: string, id: string) => {
-    const { 真能改内容 } = await import("@/lib/enterprise/feishu-card-perm");
+    const { 真能改内容 } = await import("@/packs/feishu/lib/feishu-card-perm");
     const f = await raw.followUp.findUniqueOrThrow({ where: { id } });
     return 以(谁, () => 真能改内容(登录.user as never, f, 此刻));
   };

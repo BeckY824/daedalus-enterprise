@@ -34,7 +34,7 @@ beforeAll(async () => {
     import {themeConfig} from '@/lib/theme';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import Dupes from '@/app/(app)/customers/dupes/DupesView';import Merge from '@/app/(app)/customers/merge-requests/MergeRequestsView';
     import Lib from '@/packs/coach/ui/script-library/ScriptLibraryView';import Star from '@/packs/coach/ui/script-library/StarPending';
-    import Feishu from '@/app/(app)/feishu-inbox/FeishuInboxView';import Attach from '@/app/(app)/projects/attach/AttachView';
+    import Feishu from '@/packs/feishu/ui/feishu-inbox/FeishuInboxView';import Attach from '@/app/(app)/projects/attach/AttachView';
     import Handover from '@/app/(app)/projects/handover/HandoverView';import Release from '@/app/(app)/pool/approvals/ReleaseApprovalView';
     import Obj from '@/app/(app)/objections/ObjectionsView';import Invoicing from '@/app/(app)/invoicing/InvoicingView';import DataList from '@/components/DataList';
     import {复核} from '@/app/(app)/customers/import-steps';import Restricted from '@/app/(app)/customers/[id]/RestrictedCustomerDetail';

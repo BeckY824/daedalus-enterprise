@@ -80,7 +80,7 @@
  "src/app/(app)/settings/AuditFeeMore.tsx",
  "src/app/(app)/settings/BusinessSettingsTab.tsx",
  "src/packs/coach/ui/settings/CoachDeskCard.tsx",
- "src/app/(app)/settings/FeishuPushSwitch.tsx",
+ "src/packs/feishu/ui/settings/FeishuPushSwitch.tsx",
  "src/app/(app)/settings/HealthTab.tsx",
  "src/app/(app)/settings/HistoryFromRow.tsx",
  "src/app/(app)/settings/HolidayCard.tsx",

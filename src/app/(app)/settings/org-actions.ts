@@ -782,7 +782,7 @@ export async function 设通讯录间隔(源: 通讯录来源, 分钟: number): 
   }
 }
 
-/* ── 飞书连接：测试连接 + 多维表格对表（lib/enterprise/feishu-connect.ts） ── */
+/* ── 飞书连接：测试连接 + 多维表格对表（packs/feishu/lib/feishu-connect.ts） ── */
 
 /** 测试连接：填 = 页面上还没存的 App ID / Secret（Secret 空着用存着的）；链接不填就不测多维表格 */
 export async function 测试飞书连接动作(p: { 填?: { appId?: string; appSecret?: string }; 链接?: string }): Promise<{ ok: true; 结果: 测试结果 } | { ok: false; error: string }> {

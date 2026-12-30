@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { 断线重试一次 } from "@/lib/agent/ai-retry";
-import { 给人看的原因 } from "@/lib/enterprise/feishu-receipt-text";
+import { 给人看的原因 } from "@/packs/feishu/lib/feishu-receipt-text";
 
 describe("回执原因过滤", () => {
   it("customerId 这类驼峰字段名换通用话，含 -id 结尾的英文名不误伤", () => {

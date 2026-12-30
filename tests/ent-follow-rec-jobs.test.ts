@@ -31,7 +31,7 @@ vi.mock("@/lib/prisma", async () => {
 vi.mock("@/lib/llm", async (原) => ({ ...(await 原<object>()), chatJSON: async (提示: string) => { 模型.提示.push(提示); return 模型.值; } }));
 vi.mock("@/lib/enterprise/asr/channel", async (原) => ({ ...(await 原<object>()), 选通道: async () => ({}) }));
 vi.mock("@/lib/enterprise/asr/ffmpeg", async (原) => ({ ...(await 原<object>()), ffmpeg自检: async () => ({ ok: true, 版本: "假" }) }));
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 推通知们: async () => {} }));
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";

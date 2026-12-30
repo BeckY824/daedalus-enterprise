@@ -13,7 +13,7 @@ const 入口 = `import React, {useState} from 'react';import {createRoot} from '
   import {业务角色} from '@/lib/sync/dept-policy';
   import Roles from '@/app/(app)/settings/seg/BlockerRoles';import Defaults from '@/app/(app)/settings/seg/BlockerDefaults';
   import Biz from '@/app/(app)/settings/BusinessSettingsTab';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-  import Feishu from '@/app/(app)/settings/FeishuConnectCard';
+  import Feishu from '@/packs/feishu/ui/settings/FeishuConnectCard';
   import Ai from '@/app/(app)/settings/AiSettingsTab';import {PROVIDERS} from '@/lib/providers';
   import Recycle from '@/app/(app)/settings/RecycleTab';import {默认三态规则} from '@/lib/project/org-rules';
   const 挂 = (内) => { const 根 = createRoot(document.getElementById('root')); 根.render(<App><浮条在.Provider value>{内}<SaveBar/></浮条在.Provider></App>); return 根; };

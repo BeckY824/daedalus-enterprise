@@ -1,6 +1,6 @@
 /** T-1365 「名字 09:05」这类行：钟点里的冒号不当「名字：话」的分隔。纯函数，数据编造。 */
 import { describe, it, expect } from "vitest";
-import { 说话人们, 总结提示 } from "@/lib/enterprise/feishu-summary";
+import { 说话人们, 总结提示 } from "@/packs/feishu/lib/feishu-summary";
 
 describe("说话人们遇到钟点", () => {
   it("「名字 时间」单独一行：人名不带钟点（半角、全角、带秒、带日期）", () => {

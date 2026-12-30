@@ -23,9 +23,9 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>()), 粘贴直写后续: async () => ({}) }));
 
-import { 处理入站消息, 读草稿, 飞书写前确认键 } from "@/lib/enterprise/feishu-direct";
-import { 处理卡片回调 } from "@/lib/enterprise/feishu-card-action";
-import { 读卡片态, 画卡 } from "@/lib/enterprise/feishu-card-flow";
+import { 处理入站消息, 读草稿, 飞书写前确认键 } from "@/packs/feishu/lib/feishu-direct";
+import { 处理卡片回调 } from "@/packs/feishu/lib/feishu-card-action";
+import { 读卡片态, 画卡 } from "@/packs/feishu/lib/feishu-card-flow";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
@@ -127,7 +127,7 @@ const 跑点击 = async (事件: Record<string, unknown>) => {
   return r.响应.toast;
 };
 
-import { 按昵称定客户, 宽松键 } from "@/lib/enterprise/feishu-who";
+import { 按昵称定客户, 宽松键 } from "@/packs/feishu/lib/feishu-who";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 const 定 = (谁们: string[], 名 = "becky") => 以谁的身份(我, () => 按昵称定客户({ 条: 谁们.map((谁) => ({ 谁, 时: "", 文: "x" })) as never, 我: { id: 我, name: 名 }, 发送人号: 号我 }));
 const 收文字 = async (text: string, 出给: string) => {

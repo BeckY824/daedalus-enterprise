@@ -9,10 +9,10 @@ vi.mock("@/app/(app)/projects/[id]/finance/PriceLink", () => ({ 去价链: () =>
 vi.mock("@/app/(app)/projects/[id]/finance/AskFinance", () => ({ default: () => null }));
 vi.mock("@/app/(app)/projects/[id]/proof-actions", () => ({ 列凭证Action: 假.列 }));
 vi.mock("@/app/(app)/projects/[id]/invoice-handoff", () => ({ 排进发票录入: 假.排 }));
-vi.mock("@/lib/enterprise/feishu-login", () => ({ 飞书登录凭据: vi.fn() }));
-vi.mock("@/lib/enterprise/feishu-push", () => ({ 飞书推送开着: 假.推, 推送凭据: 假.凭 }));
-vi.mock("@/lib/enterprise/feishu-write-mark", () => ({ 写入记号: { getStore: () => ({ 入站id: "x" }) }, 记入站编号: 假.记 }));
-vi.mock("@/lib/enterprise/feishu-card-key", () => ({ 卡键of: 假.键 }));
+vi.mock("@/packs/feishu/lib/feishu-login", () => ({ 飞书登录凭据: vi.fn() }));
+vi.mock("@/packs/feishu/lib/feishu-push", () => ({ 飞书推送开着: 假.推, 推送凭据: 假.凭 }));
+vi.mock("@/packs/feishu/lib/feishu-write-mark", () => ({ 写入记号: { getStore: () => ({ 入站id: "x" }) }, 记入站编号: 假.记 }));
+vi.mock("@/packs/feishu/lib/feishu-card-key", () => ({ 卡键of: 假.键 }));
 
 import { 去价卡, 去价链 } from "@/packs/price-cards";
 import AskFinance from "@/packs/ask-finance-card";
