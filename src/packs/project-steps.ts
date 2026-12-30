@@ -15,7 +15,7 @@ import { 公式补齐补固定 } from "@/packs/finance/lib/commission-formula-au
 import { 分到人补底价提醒, 提醒补底价, 一律看得到底价 } from "@/packs/finance/lib/commission-db";
 import { 是导入单不计 } from "@/packs/finance/lib/commission-import-skip";
 import { 记历史补录放行 } from "@/packs/finance/lib/board/has-records";
-import { 读可见费用日志页带扫到, 看得到金额 } from "@/packs/finance/lib/fee-values";
+import { 读可见费用日志页带扫到, 看得到金额, 看得到金额的 } from "@/packs/finance/lib/fee-values";
 import { 遮日志底价 } from "@/packs/finance/lib/base-price-log-mask";
 import { 补底价提醒标已读 } from "@/packs/finance/lib/commission-offline";
 import { 合同附件后推进 } from "@/packs/finance/lib/payment-db";
@@ -59,6 +59,7 @@ export function 项目口of(装: (包: 包名) => boolean = 装着) {
     遮日志底价: <T extends Parameters<typeof 遮日志底价>[2][number]>(看的人: Parameters<typeof 遮日志底价>[0], org: Parameters<typeof 遮日志底价>[1], 行们: T[]) => 遮日志底价(看的人, org, 行们, !装("财务")),
     读可见费用日志页带扫到: async (...参: Parameters<typeof 读可见费用日志页带扫到>) => (装("财务") ? 读可见费用日志页带扫到(...参) : null),
     看得到金额: async (...参: Parameters<typeof 看得到金额>) => (装("财务") ? 看得到金额(...参) : null),
+    看得到金额的: async (...参: Parameters<typeof 看得到金额的>) => (装("财务") ? 看得到金额的(...参) : new Set<string>()),
     补底价提醒标已读: async (...参: Parameters<typeof 补底价提醒标已读>) => void (装("财务") && (await 补底价提醒标已读(...参))),
     合同附件后推进: async (...参: Parameters<typeof 合同附件后推进>) => (装("财务") ? 合同附件后推进(...参) : []),
     对齐验收在: async (...参: Parameters<typeof 对齐验收在>) => void (装("财务") && (await 对齐验收在(...参))),

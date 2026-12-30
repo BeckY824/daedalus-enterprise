@@ -6,7 +6,7 @@
  * 看 = 先看得到这个项目的金额（能看项目 + 不被金额遮 + 不是创建人只读，同项目页那把尺），再过字段自己的谁能看（没设 = 到此为止）；
  * 填 = 字段启用 + 我有可填角色 + 我看得到这个项目的金额。全部随「财务管理」：关着 = 回空 / 拒绝
  */
-import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
+import { 读离职交接批, 带交接痕, 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { 包库 } from "@/lib/pack-db";
 import { 范围里的一行 } from "@/lib/request-rows";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -24,6 +24,7 @@ import { 结算开着 } from "@/lib/project/settle-switch";
 import { 读费用字段们, 财务名单键, 费用不可填角色, type 费用字段行 } from "@/packs/finance/lib/fee-algo";
 
 import { 费用值动作, 没看到话, 只能看话 } from "@/lib/project/settle-words";
+import type { 金额尺行 } from "@/lib/pack-slots";
 
 const prisma = 包库("财务");
 
@@ -34,13 +35,23 @@ const 金额上限 = 1e12;
 /** 只因停用下属才看得到的项目（负责人是停用下属 / 创建人是停用直属下属，T-0565）：同时去掉这两条路径后看不到（同 隔级才看得到 的判法） */
 const 只因停用下属才看得到 = (me: 谁, org: 组织 | null, p: 权限项目) => !!org && (停用下属的项目原上级可看(org, me.id, p.ownerId) || 是停用直属上级(org, me.id, p.creatorId)) && !能看项目(me, { ...p, ownerId: "", creatorId: 是停用直属上级(org, me.id, p.creatorId) ? null : p.creatorId }, org);
 
+/** 金额这把尺只有这一份：逐个版、批量版只差取数。p = 带已加入、交接痕之后的项目 */
+const 金额看得见 = async (me: 谁, org: 组织 | null, p: 权限项目 & { id: string; poolPrevOwnerId: string | null }) =>
+  能看项目(me, p, org) && !(await 创建人只读看带豁免(prisma, me, p, org)) && !项目金额遮(me, org, p);
+
+/** 批量版（首页新想法用）：收项目行（权限项目选 + id、poolPrevOwnerId，没删的），不另查项目；回看得到金额的 id */
+export async function 看得到金额的(me: 谁, org: 组织 | null, 行们: readonly 金额尺行[]): Promise<Set<string>> {
+  const 痕们 = await 读离职交接批(org, me.id, 行们);
+  const 出 = new Set<string>();
+  for (const r of 行们) if (await 金额看得见(me, org, 带交接痕(带已加入(r), 痕们))) 出.add(r.id);
+  return 出;
+}
+
 export async function 看得到金额(me: 谁, org: 组织 | null, projectId: string): Promise<{ ownerId: string; name: string; 只能看: boolean } | null> {
   const r = await 范围里的一行(prisma, "金额项目", projectId, () => prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { name: true, poolPrevOwnerId: true, ...权限项目选 } }));
   if (!r) return null;
   const p = await 带交接痕于(org, me.id, { ...带已加入(r), id: projectId }); // T-0643：交接走的旧上级不再看到金额
-  if (!能看项目(me, p, org)) return null;
-  if (await 创建人只读看带豁免(prisma, me, { ...p, id: projectId }, org)) return null;
-  if (项目金额遮(me, org, p)) return null;
+  if (!(await 金额看得见(me, org, p))) return null;
   return { ownerId: r.ownerId, name: r.name, 只能看: 只因停用下属才看得到(me, org, p) };
 }
 const 有角色 = (me: 谁, org: 组织 | null, 们: readonly string[]) => 有业务角色(me, org, ...(们.filter((k) => (业务角色 as readonly string[]).includes(k)) as (typeof 业务角色)[number][]));
