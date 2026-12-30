@@ -17,7 +17,7 @@ import { 规则开着 } from "@/lib/enterprise/rules";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 建留下判 } from "@/lib/project/carry-stay";
 import { 撞了, type 待确认行 } from "@/lib/enterprise/handover-clash";
-import { 待确认, 了结, 读ids, 离职范围of, 是分线行, 离职盖住的客户, 离职盖住的项目, 离职段 } from "@/lib/enterprise/handover-db";
+import { 待确认, 了结, 读ids, 离职范围of, 是分线行, 分线记, 离职盖住的客户, 离职盖住的项目, 离职段 } from "@/lib/enterprise/handover-db";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
@@ -91,6 +91,8 @@ export type 交接客户 = {
  */
 export type 等确认 = {
   id: string; 起日: string; 接手人: string | null; 接手人id: string; 挂起天数: number; 挂起工作日: number; 超期: boolean; 我能撤回: boolean;
+  /** T-1734：分线交给的那一笔是哪条线 */
+  线?: "内贸" | "外贸";
 };
 /** 项目去：项目页会跳去的最终地址（交接页服务端按 lib/project/customer-detail-direct.ts 算好，跳转优化 PR-A）；没给 = /projects/<id> */
 export type 交接项目 = { id: string; name: string; 客户: string; 交接中?: 等确认; 项目去?: string; 沉默天数?: number };
@@ -105,6 +107,8 @@ export type 离职待交接 = {
   整包?: 等确认;
   /** 单条交客户 / 交项目还在等确认的笔数：有的时候「全部交给」先不让点 */
   单条等确认: number;
+  /** T-1734：分线交给里还在等确认的那几笔（也算在 单条等确认 里）；没有 = 缺省 */
+  分线等?: 等确认[];
   客户: 交接客户[];
   /** 他负责、不跟着他名下客户走的项目（项目模式才有） */
   项目: 交接项目[];
@@ -185,7 +189,7 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date(), 收离
     for (const 批 of 分批(ids)) {
       交接们.push(...(await prisma.entHandover.findMany({
         where: { kind: "离职", fromUserId: { in: 批 }, status: 待确认 },
-        select: { id: true, fromUserId: true, toUserId: true, byUserId: true, createdAt: true, customerIds: true, projectIds: true, way: true },
+        select: { id: true, fromUserId: true, toUserId: true, byUserId: true, createdAt: true, customerIds: true, projectIds: true, way: true, counts: true },
         orderBy: { createdAt: "asc" },
       })));
     }
@@ -274,13 +278,17 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date(), 收离
         const 挂: 等确认 = {
           id: h.id, 起日, 接手人: 上级名.get(h.toUserId) ?? null, 接手人id: h.toUserId,
           挂起天数: 差天(起日, 今天), 挂起工作日: 工作日数(起日, 今天), 超期: 交接挂起超了(起日, 今天), 我能撤回: 管 || h.byUserId === me.id,
+          ...(是分线行(h.way) ? { 线: 分线记(h.counts).线 } : {}),
         };
-        return { 整包: 离职范围of(h.way) === "全部", 客户: 离职盖住的客户(h), 项目: 离职盖住的项目(h), 挂 };
+        // T-1734：分线行只盖自己清单里的那些，不算整包
+        return { 整包: !是分线行(h.way) && 离职范围of(h.way) === "全部", 客户: 离职盖住的客户(h), 项目: 离职盖住的项目(h), 挂 };
       });
       const 挂of = (cid: string) => 这几笔.find((x) => !x.客户 || x.客户.has(cid))?.挂;
       const 项目挂of = (pid: string) => 这几笔.find((x) => !x.项目 || x.项目.has(pid))?.挂;
       const 整包 = 这几笔.find((x) => x.整包)?.挂;
+      const 分线等 = 这几笔.filter((x) => x.挂.线).map((x) => x.挂);
       结果.push({
+        ...(分线等.length ? { 分线等 } : {}),
         id: u.id,
         name: u.name,
         上级: 上级of.get(u.id) ? 上级名.get(上级of.get(u.id)!) ?? null : null,

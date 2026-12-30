@@ -27,6 +27,7 @@ import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-sile
 import { 企业客户级别 } from "@/lib/enterprise/customer-v2";
 import FilterSelect from "@/components/FilterSelect"; import { useNarrow } from "@/lib/roster"; import LevelLetter from "@/components/LevelLetter";
 import { 筛人们, 分页 } from "./people-filter"; import { ManualAssign, type 人工料 } from "./HandoverManual"; import { 汇总待交接, 待交接说 } from "@/lib/enterprise/handover-count"; import { WhyOff, 说明脚 } from "@/components/SchemeC"; import { 选接手人话 } from "@/lib/disabled-why";
+import { HandoverSplit, 分线在等话 } from "./HandoverSplit";
 import { 成行, type 待交接行 } from "./handover-rows";
 import { 滚到并闪 } from "@/lib/flash";
 import CardTable from "../attach/CardTable";
@@ -179,6 +180,9 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
     const 人们 = 候选全.filter((u) => 同线.线成员[线].includes(u.id));
     return { 人们, ...(人们.length ? {} : { 话: 没同线可选话(线) }) };
   })();
+  /** T-1734：没筛、两条线都有、没有分线笔在等 = 内贸外贸各选一位，一次交完 */
+  const 分两线 = !!同线 && !筛着 && !p.分线等 && new Set([...p.客户.map((c) => 同线.行线[`c:${c.id}`]), ...p.项目.map((x) => 同线.行线[`p:${x.id}`])].filter(Boolean)).size > 1;
+  const 在等话 = p.分线等 ? 分线在等话(p.分线等) : `还有 ${p.单条等确认} 笔在等接手人确认`;
   const [问后果, 后果框] = useConsequence();
   /** 没交成 / 没撤回成的原因：写在卡顶就地（g.save：不弹顶部提示）；成了不提示，行里直接变「等 X 确认」 */
   const [错, set错] = useState<string | null>(null);
@@ -200,14 +204,14 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   const 名 = (id: string) => 候选.find((u) => u.id === id)?.name ?? "";
 
   /** 成了回 { ok:true }（行里自己变「等 X 确认」/ 回到可交，不弹提示）；没成原因写在卡顶，也回给调用的确认组件 */
-  async function 做(key: string, f: () => Promise<{ ok: true; message?: string; 留别线?: number } | { ok: false; error: string }>): Promise<{ ok: boolean; error?: string }> {
+  async function 做(key: string, f: () => Promise<{ ok: true; message?: string; 留别线?: number; 跳过?: number } | { ok: false; error: string }>): Promise<{ ok: boolean; error?: string }> {
     if (忙) return { ok: false, error: "上一笔还在办，稍等" };
     set忙(key);
     set错(null);
     set回执(null);
     try {
       const r = await f();
-      if (r.ok) { if (r.留别线 && r.message) set回执(r.message); router.refresh(); return { ok: true }; }
+      if (r.ok) { if ((r.留别线 || r.跳过) && r.message) set回执(r.message); router.refresh(); return { ok: true }; }
       set错(r.error);
       return r;
     } catch {
@@ -407,14 +411,18 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
         <Typography.Paragraph type="warning" style={{ fontSize: 13 }}>
           TA 还有一笔离职交接在等接手人确认：先在{b.customer}页「交接中」里撤回，再在这里交。
         </Typography.Paragraph>
-      ) : 视图中 ? null : (
+      ) : 视图中 ? null : 分两线 ? (
+        <HandoverSplit p={p} 同线={同线!} 候选={候选全} 忙={!!忙} 做={做} 问后果={问后果}>
+          <WhyOff why={无法平均}><Button className="ls-ho-avg" disabled={!!无法平均} onClick={() => set平均开(true)}>平均移交</Button></WhyOff>
+        </HandoverSplit>
+      ) : (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
           <Typography.Text style={{ fontSize: 13 }}>全部交给</Typography.Text>
           <PickTaker 候选={整包候选.人们} 无人话={整包候选.话} 不要={p.id} value={全部给} onChange={set全部给} style={{ width: 220 }} />
           <WhyOff why={无法平均}><Button className="ls-ho-avg" disabled={!!无法平均} onClick={() => set平均开(true)}>{`平均移交${筛出话}`}</Button></WhyOff>
-          <WhyOff why={p.单条等确认 > 0 ? `还有 ${p.单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给` : !全部给 ? 选接手人话 : 筛着 && 筛出可交 === 0 && "筛出的里没有能交的"}><Button type="primary" disabled={p.单条等确认 > 0 || !全部给 || (筛着 && 筛出可交 === 0)} loading={忙 === "all"} onClick={一键}>{`全部交给${筛出话}`}</Button></WhyOff>
+          <WhyOff why={p.单条等确认 > 0 ? `${在等话}，确认或撤回后才能全部交给` : !全部给 ? 选接手人话 : 筛着 && 筛出可交 === 0 && "筛出的里没有能交的"}><Button type="primary" disabled={p.单条等确认 > 0 || !全部给 || (筛着 && 筛出可交 === 0)} loading={忙 === "all"} onClick={一键}>{`全部交给${筛出话}`}</Button></WhyOff>
           {p.单条等确认 > 0
-            ? <Typography.Text type="secondary" className="ofb-hint" title={`还有 ${p.单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给`}>还有 {p.单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给</Typography.Text>
+            ? <Typography.Text type="secondary" className="ofb-hint" title={`${在等话}，确认或撤回后才能全部交给`}>{在等话}，确认或撤回后才能全部交给</Typography.Text>
             : 筛着
               ? (不动话 && <Typography.Text type="secondary" className="ls-ho-avg-p">{不动话}</Typography.Text>)
               : 其余 && <Typography.Text type="secondary" className="ls-ho-avg-p">另有 {其余}，「全部交给」时一起走</Typography.Text>}
