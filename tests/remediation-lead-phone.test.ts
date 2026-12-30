@@ -12,7 +12,7 @@ import {客户关键词条件,线索关键词条件} from "@/lib/search-keyword"
 import {maskPhone} from "@/lib/utils";
 import {电话夹字母话,电话带字话} from "@/lib/phone";
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),"crm-phone-scope-"));
-beforeEach(async()=>{vi.stubEnv("DESKTOP_LOCAL","0");vi.stubEnv("MULTI_TENANT","0");state.user.role="ADMIN";await resetDb();await prisma.user.create({data:{id:"acct_phone-scope",name:"QA",email:"phone@local",password:"x",role:"ADMIN"}})});
+beforeEach(async()=>{vi.stubEnv("DESKTOP_LOCAL","0");vi.stubEnv("MULTI_TENANT","0");state.user.role="ADMIN";await resetDb();await prisma.user.create({data:{id:"acct_phone-scope",name:"QA",email:"phone@local",password:"x",role:"ADMIN"}});await prisma.entMember.create({data:{userId:"acct_phone-scope",bizRole:"director"}})});
 afterEach(()=>{vi.unstubAllEnvs()});
 afterAll(async()=>{await prisma.$disconnect();fs.rmSync(dir,{recursive:true,force:true})});
 // 老线索表企业版不再写（只用项目），这里只测渠道；线索项目的号码规整在联系人那几份用例里
@@ -46,6 +46,8 @@ const 找线索=async(词:string)=>(await prisma.lead.findMany({where:await 线�
 it("线索和客户号码搜索兼容旧分隔符/全角与完整国家码，字面特殊词不扩大匹配",async()=>{
  await prisma.lead.createMany({data:[{id:"old-phone",name:"旧号码",phone:"＋８６ １３８－００００－１１１１",ownerId:"acct_phone-scope"},{id:"literal-lead",name:"Firma ÄÖ 100%_[QA]*?",phone:"13900002222",ownerId:"acct_phone-scope"},{id:"wrong-lead",name:"Firma äö 100XYZQa",phone:"",ownerId:"acct_phone-scope"}]});
  await prisma.customer.create({data:{id:"old-customer",name:"旧号码",phone:"＋８６ １３８－００００－１１１１",salesOwnerId:"acct_phone-scope"}});
+ // 企业版客户的号在联系人上
+ await prisma.contact.create({data:{customerId:"old-customer",name:"联系人",phone:"＋８６ １３８－００００－１１１１"}});
  for(const keyword of ["138 0000","＋８６ １３８－００００－１１１１"]){expect(await 找线索(keyword)).toEqual(["old-phone"]);expect(await prisma.customer.findMany({where:await 客户关键词条件(keyword),select:{id:true}})).toEqual([{id:"old-customer"}])}
  expect(await 找线索("firma äö 100%_[QA]*?")).toEqual(["literal-lead"]);
 });

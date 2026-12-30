@@ -4,7 +4,6 @@
  */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { 补业务角色 } from "./helpers/ent-role-fill";
 import { resetDb } from "./reset";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -16,7 +15,8 @@ let customerId: string;
 beforeEach(async () => {
   await resetDb();
   await prisma.user.create({ data: { id: "tester-id", email: "t", name: "测试员", title: "", role: "ADMIN", password: "x" } });
-  await 补业务角色();
+  // 待办类的记录只有当负责人的销售管理能改；销售自己在待办里点完成
+  await prisma.entMember.create({ data: { userId: "tester-id", bizRole: "sales_mgr" } });
   customerId = (await prisma.customer.create({ data: { name: "王总", phone: "13800000001", salesOwnerId: "tester-id" } })).id;
 });
 afterAll(async () => {

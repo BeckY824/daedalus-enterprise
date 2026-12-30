@@ -221,7 +221,7 @@ describe("本地已删", () => {
     expect((await 对照("customer", "C2"))!.targetId).toBe(旧.id);
     expect((await prisma.entConflict.findUniqueOrThrow({ where: { id: 冲.id } })).status).toBe("待定");
 
-    expect(await 恢复一批(r.批次Id!, 我)).toMatchObject({ 状态: "done", 恢复: 1 });
+    expect(await 恢复一批(r.批次Id!, 我)).toMatchObject({ 状态: "done", 恢复: 2 }); // 客户和带号的联系人
     expect((await 客户("宁波海川贸易"))!.id).toBe(新.id);
     expect((await 对照("customer", "C2"))!.targetId).toBe(新.id);
     expect((await prisma.entConflict.findUniqueOrThrow({ where: { id: 冲.id } })).status).toBe("采用原系统");
