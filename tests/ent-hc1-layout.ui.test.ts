@@ -76,8 +76,8 @@ beforeAll(async () => {
     // 问过后抽屉的内容和件数（T-1690）：行和件数出自同一份数据，件数走页面同一个 今天两组；「快轮到」照 HomeChat 放在不计数的「另」
     const 抽屉内容 = (n) => {
       if (!n) return undefined;
-      const 待分配 = { 条数: 1, 最早: '11-22 09:30', 最早At: new Date(基).toISOString() };
-      const 客户 = { 条数: 1, 超时: window.__长时段 ? 0 : 1, 最早: { projectId: 'p2', name: 长, 时: '11-22 21:00 – 22:00', 始: window.__长时段 ? new Date(基 - 3 * 864e5).toISOString() : new Date(基).toISOString(), 终: window.__长时段 ? new Date(基 + 3 * 864e5).toISOString() : new Date(基).toISOString(), 超时: true } };
+      const 待分配 = { 条数: 128, 最早: '11-22 09:30', 最早At: new Date(基).toISOString() };
+      const 客户 = { 条数: window.__长时段 ? 1 : 8, 超时: window.__长时段 ? 0 : 1, 最早: { projectId: 'p2', name: 长, 时: '11-22 21:00 – 22:00', 始: window.__长时段 ? new Date(基 - 3 * 864e5).toISOString() : new Date(基).toISOString(), 终: window.__长时段 ? new Date(基 + 3 * 864e5).toISOString() : new Date(基).toISOString(), 超时: true } };
       const 两组 = 今天两组({ 删除: 0, 划转: 0, 共享: 0, 放弃: 0, 待分配, 主题: null, 客户, 复核: 0, 超上限: 0 });
       const 件 = (们) => 们.reduce((s, x) => s + x.数, 0);
       return { 定数: 件(两组.定), 办数: 件(两组.办), 办: <><AwaitAssignTodo 数据={待分配} /><ReplyDueTodo 数据={客户} /></>, 另: n > 2 ? <AssignEtaLine 轮到={{ 数: 12, 待补: 0, 放弃待补: 0 }} /> : undefined };
@@ -306,14 +306,14 @@ it("C1（改名失败）：「改不了这条对话」不一直挂着——鼠�
   } finally { await page.close(); }
 });
 
-it("C3：顶部待办收成「待办 N」（N = 真画出来的行），点开抽屉每行原样，Esc / 点外面收；没有待办不出钮", async () => {
+it("C3：顶部待办收成「待办 N」（N = 两组件数合计，状态行不计数），点开抽屉每行原样，Esc / 点外面收；没有待办不出钮", async () => {
   const { page, errors } = await 开({ 宽: 1366, 待办: 3 });
   try {
     // 待办行不再挂在对话上面
     expect(await page.locator(".cli-log .home-cth-todo").count()).toBe(0);
     const 钮 = page.locator(".cli-head-chip");
-    // 画了 3 行：两行待办各 1 件，「快轮到」是状态行、不计数（T-1690）
-    expect(await 钮.textContent()).toBe("待办 2");
+    // 件数合计：待分配 128 + 待回复客户 8；「快轮到」是状态行、不计数（T-1690）
+    expect(await 钮.textContent()).toBe("待办 136");
     expect(await page.locator(".cli-head-pop").isVisible()).toBe(false);
     await 钮.click();
     expect(await page.locator(".cli-head-pop").isVisible()).toBe(true);
@@ -635,7 +635,7 @@ it("C13（390）：全站顶栏下一条对话栏 52 高、钮 44；框铺满、
       expect(r.width, 名).toBeGreaterThanOrEqual(44);
       expect(r.height, 名).toBeGreaterThanOrEqual(44);
     }
-    expect(await page.locator(".cli-head-chip").textContent()).toBe("待办 2");
+    expect(await page.locator(".cli-head-chip").textContent()).toBe("待办 136");
     // 标题不把右边的钮挤出去
     const 末 = await 盒(page, ".cli-head > :last-child");
     expect(末.r).toBeLessThanOrEqual(390);

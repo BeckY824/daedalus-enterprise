@@ -51,7 +51,7 @@ beforeAll(async () => {
     const 复核 = <div id="verify-inbox">待复核的线索</div>;
     window.__画 = (el) => createRoot(el).render(<ConfigProvider locale={zhCN}><App component={false}><切换视图Provider value={!!window.__看别人}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><要跟Context.Provider value={window.__要跟}>
       <HomeChat userName="测试" suggestions={[]} context="" models={[]} 空库={false} 企业版 指标卡={{ "month-new": 1, key: 2, "no-follow": 3, "due-soon": 4 }}
-        渠道名们={[]} 放弃条={行} 待复核={复核} 提醒话们={window.__话} 提醒数={window.__数} 超上限们={window.__超} 待办数={window.__待办数??3} 待办到期={window.__到期} />
+        渠道名们={[]} 放弃条={行} 待复核={window.__复核话 ? <div id="verify-inbox">{window.__复核话}</div> : 复核} 没读出={window.__没读出} 提醒话们={window.__话} 提醒数={window.__数} 超上限们={window.__超} 待办数={window.__待办数??3} 待办到期={window.__到期} />
     </要跟Context.Provider></BusinessProvider></切换视图Provider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, plugins: [plugin], logLevel: "silent" });
   bundle = "window.process = { env: {} };\n" + r.outputFiles[0].text;
@@ -230,4 +230,40 @@ it("375 宽：两组的行不横滚", async () => {
     expect(await page.evaluate(() => [...document.querySelectorAll(".home-todo-drawer .ant-drawer-body, .home-todo-drawer .home-today-row")].every((e) => e.scrollWidth <= e.clientWidth + 1))).toBe(true);
     expect(errors).toEqual([]);
   } finally { await close(); }
+});
+
+it("只有代判还有别的没列出（复核 0 件）：问过后它在不计数那块，钮写「待办」不带 0、点开看得到", async () => {
+  const 话 = "可能还有等你代判的线索，去项目列表看";
+  const { page, errors, close } = await 开(1366, 900, [], { ...全空项, __数: 零, __复核话: 话 });
+  try {
+    await 问(page);
+    await expect.poll(() => page.locator(".cli-head-chip").isVisible()).toBe(true);
+    expect(await page.locator(".cli-head-chip").textContent()).toBe("待办");
+    await page.locator(".cli-head-chip").click();
+    await expect.poll(() => page.locator(".home-todo-drawer #verify-inbox").isVisible()).toBe(true);
+    expect(await page.locator(".home-todo-drawer [data-testid=today-decide] #verify-inbox").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("有一种没读出来：抽屉里写「某某没读出来」，那句不写「没有」，问过后钮还在", async () => {
+  const { page, errors, close } = await 开(1366, 900, [], { ...全空项, __数: 零, __没读出: ["删除申请", "待分配新线索"] });
+  try {
+    expect(await 句文(page)).toBe("待办");
+    await 打开(page);
+    const 话 = () => page.locator(".home-todo-drawer [data-testid=today-unread]").allInnerTexts();
+    expect(await 话()).toEqual(["删除申请没读出来", "待分配新线索没读出来"]);
+    await page.keyboard.press("Escape");
+    await 问(page);
+    await expect.poll(() => page.locator(".cli-head-chip").isVisible()).toBe(true);
+    await page.locator(".cli-head-chip").click();
+    await expect.poll(话).toEqual(["删除申请没读出来", "待分配新线索没读出来"]);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("首页接线：七种取数出错各记一个名字，递给 HomeChat", () => {
+  const 首页 = readFileSync(path.resolve("src/app/(app)/dashboard/page.tsx"), "utf8");
+  for (const 名 of ["分错业务线", "删除申请", "待分配新线索", "待复核的线索", "等你代判的线索", "待你确认的项目", "客户名称待补"]) expect(首页).toContain(`没读出.push("${名}")`);
+  expect(首页).toMatch(/没读出=\{没读出\}/);
 });

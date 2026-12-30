@@ -101,7 +101,7 @@ for (const [宽, 高] of [[1366, 900], [390, 760]] as const) {
       expect((await 条.boundingBox())!.height, "只占一行").toBeLessThanOrEqual(宽 < 768 ? 60 : 52);
       await page.getByRole("button", { name: "查看全部" }).click();
       expect(await page.locator(".home-cth-todo:visible").count()).toBe(2);
-      expect(await page.locator(".home-remind-panel .home-cth-todo-a").evaluateAll((a) => a.map((x) => x.getAttribute("href")))).toEqual(["/delete-requests", "/pool/approvals"]);
+      expect(await page.locator(".home-cth-todo-a").evaluateAll((a) => a.map((x) => x.getAttribute("href")))).toEqual(["/delete-requests", "/pool/approvals"]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await close(); }
