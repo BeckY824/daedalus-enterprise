@@ -34,12 +34,12 @@ const 号 = "13800001111";
 const 公海号 = "13700002222";
 const 别人号 = "13600003333";
 
-const 读 = async (谁: 人) => {
+const 读 = async (谁: 人, sp: Record<string, string> = {}) => {
   mocks.user = { ...mocks.user, id: 谁.id, name: 谁.name, role: 谁.role };
   忘掉企业版范围();
-  return 以谁的身份(谁.id, () => 读项目列表(谁, { pageSize: "100" }));
+  return 以谁的身份(谁.id, () => 读项目列表(谁, { pageSize: "100", ...sp }));
 };
-const 电话们 = async (谁: 人) => Object.fromEntries((await 读(谁)).行.map((r) => [r.name, r.phone]));
+const 电话们 = async (谁: 人, sp: Record<string, string> = {}) => Object.fromEntries((await 读(谁, sp)).行.map((r) => [r.name, r.phone]));
 
 const 建人 = async (名: string, role: string, bizRole: string, managerId?: string) => {
   const id = (await prisma.user.create({ data: { email: `${名}@t`, name: 名, title: "", role, password: "x" } })).id;
@@ -56,6 +56,8 @@ beforeAll(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   invalidateSettingsCache();
+  await setSetting("business", { projectMode: true });
+  await setSetting("enterprise.rule.org_scope", true); // 不开 = 全员看得到全部客户，打码和看不看得到都测不出
   await 建人("销管", "SALES", "sales_mgr");
   await 建人("甲", "SALES", "sales", 人们.销管.id);
   await 建人("乙", "SALES", "sales");
@@ -94,7 +96,7 @@ describe("项目行联系电话", () => {
   });
 
   it("项目在公海（客户还在本人名下）：只出公海打码", async () => {
-    const t = await 电话们(人们.销管);
+    const t = await 电话们(人们.销管, { pool: "1" }); // 公海里的项目只在公海页签列
     expect(t.公海项).toContain("*");
     expect(t.公海项).not.toBe(公海号);
   });
@@ -124,7 +126,7 @@ describe("项目行联系电话", () => {
 
   it("字段权限把电话设成看不到的角色：打码，页面数据里没有原号", async () => {
     await setSetting(规则.字段权限.key, true);
-    await setSetting(字段权限key, JSON.stringify({ 电话: { sales: "藏" } }));
+    await setSetting(字段权限key, { 电话: { sales: "藏" } });
     invalidateSettingsCache();
     try {
       const d = await 读(人们.甲);
