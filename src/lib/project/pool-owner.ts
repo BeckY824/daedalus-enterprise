@@ -143,7 +143,7 @@ export function 原负责人回避(): boolean {
 }
 
 type 读痕 = Pick<Prisma.TransactionClient, "projectNodeLog">;
-type 读项目 = Pick<Prisma.TransactionClient, "project">;
+type 读项目 = { project: Pick<Prisma.TransactionClient["project"], "findMany" | "findFirst" | "findUnique"> };
 
 /**
  * 按 id 查的大名单一批多少个：SQLite 一句最多 999 个参数，留足范围层那些条件的位置（11-02）。

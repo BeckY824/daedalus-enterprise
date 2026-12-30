@@ -3,7 +3,7 @@
  * 不认聊天里的字、不替人决定改不改：卡上的待办和这位客户唯一能写的进行中项目的下一步是同一件事、日子又不同才记。
  * 记在单独的字段上，人不点就什么都不变。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { getBusiness } from "@/lib/business";
 import { 认改期 } from "@/lib/agent/plan-reschedule";
 import { 实词对得上 } from "@/lib/agent/plan-same-thing";
@@ -11,6 +11,9 @@ import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
 import type { Proposal } from "@/lib/agent/proposals";
 
 import type { 原有记 } from "./feishu-late-resched-words";
+
+const prisma = 包库("飞书");
+
 export type { 原有记 };
 export const 读原有 = (卡: Proposal): 原有记 | undefined => (卡 as { 原有?: 原有记 }).原有;
 export const 去原有 = (卡: Proposal): Proposal => {

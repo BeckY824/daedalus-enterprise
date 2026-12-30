@@ -4,7 +4,7 @@
  * 「在推」= 没有结局、不在公海、没进回收站。命中的判定全在 coach-desk-rules.ts，这里只负责把事实凑齐。
  * 「没沟通」按最近一条沟通记录（挂项目、没删、不是任务 / 提醒）的生效时刻算，不看内容长短（简化，和冷项目那套不同）。
  */
-import { prisma, defaultClient } from "@/lib/prisma";
+import { 包库, 包库不限范围带原始 } from "@/lib/pack-db";
 import { 读组织 } from "./org";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 能发主题, type 主题项目 } from "./coach-topic";
@@ -16,6 +16,9 @@ import { 教练文字打码法 } from "./name-mask";
 import { 教练台开着, 读触发配置 } from "./coach-desk-config";
 import { 能看教练台, 我带的人, type 带人来源 } from "./coach-desk";
 import { 判项目, type 命中, type 触发配置, type 卡点事实, type 主题事实, type 项目事实 } from "./coach-desk-rules";
+
+const prisma = 包库("教练");
+const defaultClient = 包库不限范围带原始("教练");
 
 export type 教练台项目 = {
   id: string; 名: string; 节点: string; 命中: 命中[]; 能发主题: boolean;

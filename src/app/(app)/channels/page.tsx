@@ -1,5 +1,5 @@
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { requireUser } from "@/lib/auth";
 import ChannelsView from "./ChannelsView";
 import { listChannelFunnel } from "./actions";
@@ -22,6 +22,8 @@ import "./chan-kpi-cards.css";
 import "./chan-drawer.css"; import "./creator-deals.css";
 import "./chan-cell-cards.css";
 import "./chan-default-cols.css"; import { 名字打码页 } from "@/lib/enterprise/name-mask";
+
+const prisma = 包库("渠道");
 
 export const dynamic = "force-dynamic";
 

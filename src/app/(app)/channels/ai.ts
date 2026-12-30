@@ -1,7 +1,7 @@
 "use server";
 
 import { 风格要求, 话术上限, type 起草风格 } from "@/lib/draft-style"; import { 名字打码器, 名字打过码, 备注打码 } from "@/lib/enterprise/name-mask";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { requireUser } from "@/lib/auth";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { recordAiUse } from "@/lib/ai-usage";
@@ -22,6 +22,8 @@ import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/l
 import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
 import { 抹金额 } from "@/lib/ai-card-money";
 import { 包没装 } from "@/lib/packs-off";
+
+const prisma = 包库("渠道");
 
 /**
  * 转介绍雷达的「起草邀请」：给已签约学员写一条请求转介绍的微信草稿。

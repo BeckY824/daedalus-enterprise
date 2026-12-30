@@ -2,7 +2,7 @@
  * T-1576：飞书里刚记完沟通，接着回一句「记错了，是某某」：不当新沟通记，只回一句怎么改。
  * 只认本人单聊里自己打的一条短文字（转发、图片、群里的不算），且 30 分钟内刚由飞书写进过一条；别的一律照旧。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { SessionUser } from "@/lib/auth";
 import { 读卡片态, 待办还在话 } from "./feishu-card-flow";
@@ -12,6 +12,8 @@ import { 读事件边信息 } from "./feishu-reply-name";
 import { 回执客户名 } from "./feishu-receipt-names";
 import { 回执, type 回执发送 } from "./feishu-receipt";
 import { 读自己打的字 } from "./feishu-typed-text";
+
+const prisma = 包库("飞书");
 
 const 刚写毫秒 = 30 * 60_000;
 const 最长 = 40;

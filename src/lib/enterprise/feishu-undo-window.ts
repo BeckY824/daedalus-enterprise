@@ -3,10 +3,12 @@
  * 再加卡上那几条前提——行是已写入、卡片态还活着、跟进还在、正文还是我们写进去的那份、客户没变。算出来的是「离截止还剩多少毫秒」（服务器钟算好给页面倒计时，页面不比对两边时钟）。
  * 只读这几条跟进，不写库。时钟注入。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读卡片态 } from "./feishu-card-flow";
 import { 卡片刚记的能撤, 卡片撤销窗口分钟 } from "./follow-perm";
+
+const prisma = 包库("飞书");
 
 type 行 = { id: string; status: string; customerId: string | null; followUpId: string | null; draftJson: string | null };
 

@@ -1,4 +1,4 @@
-import { prisma, defaultClient } from "@/lib/prisma";
+import { 包库, 整库不限范围 } from "@/lib/pack-db";
 import { 限定的我 } from "@/lib/team-scope";
 import { 缓存着 } from "@/lib/home-cache";
 import { 未完成轻列表, 取详情 } from "@/lib/plans-page";
@@ -18,6 +18,8 @@ import {
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 统计起算客户条件 } from "@/lib/enterprise/stats-start";
 
+const prisma = 包库("看板");
+
 /**
  * 复盘页「待办」页签四处（概况「逾期任务」、按负责人表、点开的名单 / 看板、四张卡）共用的轻列表：
  * 设了数据核算起始时间（E-1372）按待办 / 计划所属客户的建档日截，数 = 点开名单；没设 = 和以前同一份（走共用缓存，逐字不变）。
@@ -25,7 +27,7 @@ import { 统计起算客户条件 } from "@/lib/enterprise/stats-start";
  */
 async function 复盘轻列表() {
   const 起算 = await 统计起算客户条件();
-  const 共用 = (await 限定的我(defaultClient)) || 起算 ? undefined : 缓存着;
+  const 共用 = (await 限定的我(整库不限范围("看板"))) || 起算 ? undefined : 缓存着;
   return 未完成轻列表(prisma, 共用, 起算 ? { customer: 起算 } : undefined);
 }
 

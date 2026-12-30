@@ -15,7 +15,7 @@
  *    和默认不同时留痕（话术库同一种审计写法：话术「x」业务线 A → B）
  * 看不到那条沟通记录的人：话术里只给文字，不给来源录音（判定在调用方注入 可见，这里不碰登录态，便于测）
  */
-import { prisma } from "@/lib/prisma";
+import { 包库带原始 } from "@/lib/pack-db";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 新功能开着, 能力表 } from "@/lib/capability";
@@ -29,6 +29,8 @@ import { 通知文字打码, 文件名打码 } from "./notice-mask";
 import { 新建话术, 业务线们 } from "./script-lib";
 import { 录音提名驳回通知 } from "./notice-recording-rejected";
 import type { 线部门 } from "./assign-line";
+
+const prisma = 包库带原始("教练");
 
 /** 录音加精开着：话术库（script-library）和录音加精（recording-star）两个能力开关都显式开才算开，任一关着都不可用 */
 export function 录音加精开着(): boolean {

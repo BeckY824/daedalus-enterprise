@@ -85,7 +85,7 @@ export async function 列附件(db: PrismaClient, 挂在: 归属, 目录 = 附�
 
 /** 先写临时文件、改名到位，再插行；插行失败把文件删掉 */
 export async function 存附件(
-  db: PrismaClient,
+  db: Pick<PrismaClient, "attachment">,
   x: { 挂在: 归属; name: string; mime: string; 字节: Uint8Array; width?: number | null; height?: number | null; userId?: string | null; tag?: string | null },
   目录 = 附件目录(),
 ): Promise<附件> {
@@ -119,7 +119,7 @@ export async function 存附件(
 }
 
 /** 删行、删文件。团队版：删行会作为一条删除同步上去，云端收到就删它那份密文（tenant/sync-attach.ts 删云端附件） */
-export async function 删附件(db: PrismaClient, id: string, 目录 = 附件目录()): Promise<void> {
+export async function 删附件(db: Pick<PrismaClient, "attachment">, id: string, 目录 = 附件目录()): Promise<void> {
   await db.attachment.deleteMany({ where: { id } });
   fs.rmSync(附件文件(id, 目录), { force: true });
 }

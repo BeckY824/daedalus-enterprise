@@ -4,9 +4,11 @@
  * 「本人记的、10 分钟内才能撤」那一条在 follow-perm 的 卡片刚记的能撤，两边都先调它。不看真实今天。
  */
 import type { SessionUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import type { 卡片态, 抢到 } from "./feishu-card-flow";
 import { 退改日, 没退回话 } from "./feishu-late-resched-undo";
+
+const prisma = 包库("飞书");
 
 export type 撤依赖 = (我: SessionUser, 跟进: { customerId: string; id: string }) => Promise<{ ok: true; 另说?: string } | { ok: false; error: string }>;
 

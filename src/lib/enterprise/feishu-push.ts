@@ -19,7 +19,7 @@
  * - 发出去之前标题、正文再过一遍号码打码（notice-mask.ts）：notify 写库时已经打过，这里防着别处直接写进表的行
  */
 import { createHash } from "node:crypto";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { getSetting } from "@/lib/settings";
 import { multiTenant } from "@/lib/tenant/context";
 import { 读连接配置 } from "@/lib/enterprise-import/adapter";
@@ -35,6 +35,9 @@ import { 有放弃参数, 去放弃参数 } from "./lead-giveup-core";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 
 import { 飞书推送开关键 } from "@/lib/settings-pack-words";
+
+const prisma = 包库("飞书");
+
 export { 飞书推送开关键 };
 const 默认基址 = "https://open.feishu.cn";
 /** 飞书说令牌不对 / 过期了：清缓存重拿一次 */

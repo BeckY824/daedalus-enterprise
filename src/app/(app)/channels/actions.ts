@@ -6,7 +6,7 @@ import { hasVisibleText } from "@/lib/form-validation";
 
 import { 版本冲突, 版本条件 } from "@/lib/edit-version";
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 认回打码号, 录入电话 } from "@/lib/phone";
 import { requireUser } from "@/lib/auth";
@@ -26,6 +26,8 @@ import { 主渠道名上限, 写策略, 读策略, 子渠道名, 拆主子 } fro
 import { parseDateInput } from "@/lib/date-input";
 import { 规整币种, 是币种 } from "@/lib/currency";
 import { 包没装 } from "@/lib/packs-off";
+
+const prisma = 包库("渠道");
 
 /**
  * 成功时回传渠道 id（新建是新 id，编辑是原 id）。

@@ -3,9 +3,11 @@
  * 入站行落「已忽略」（discarded，现有状态），不进待挑、不写跟进，回一句请到系统里问 X³。
  * 拿不准的一律当沟通：客户原话常是问句（「能不能便宜点？」「什么时候发货？」），问号结尾不算数。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "../sql-chunk";
 import { 回执, type 回执发送 } from "./feishu-receipt";
+
+const prisma = 包库("飞书");
 
 export const 提问回话 = "这里只记沟通，查数请到系统里问 X³";
 /** 只认整句就是在问系统的几种说法。「安排」「开票 / 成交」客户也常这么问，句子里带「我」「我们」才算 */

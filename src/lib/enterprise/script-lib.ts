@@ -4,10 +4,12 @@
  * 场景字典：默认四项首次读取时补进（库里一行都没有才补，一个事务）；只停用不真删，停用后话术并入「未分类」。
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库带原始 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "./view-as";
+
+const prisma = 包库带原始("教练");
 
 export const 默认场景们: readonly string[] = ["首次联系", "价格异议", "催回复", "复购"];
 export const 标题上限 = 40;

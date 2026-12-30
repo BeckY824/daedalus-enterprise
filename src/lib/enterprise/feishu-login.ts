@@ -14,12 +14,14 @@
  * 宁可登不进，也不能登成别人。导入建的号邮箱多是占位，所以邮箱认不出时还按姓名。
  * 手机号：CRM 的账号没有手机号这一格，没法按它认。
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 非历史创建人账号 } from "@/lib/pool";
 import { recordAudit } from "@/lib/audit";
 import { 有规矩 } from "@/lib/house-rules";
 import { multiTenant } from "@/lib/tenant/context";
 import { 读连接配置 } from "@/lib/enterprise-import/adapter";
+
+const prisma = 包库("飞书");
 
 export type 飞书凭据 = { appId: string; appSecret: string };
 

@@ -3,7 +3,7 @@
  * 清单存在卡片态里，回调只带序号；写的时候总闸和写入链照样重核。都在发送人身份下调。
  */
 import type { SessionUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { recordAudit } from "@/lib/audit";
 import { 记项目进程 } from "@/lib/project/process-note";
@@ -16,6 +16,8 @@ import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
 import { 按总结文组 } from "./feishu-summary";
 import { 取本人判, 是本人的 } from "./feishu-inbox";
 import { 读卡片态, 存态, 画卡, 更新卡, type 卡片态, type 发卡依赖 } from "./feishu-card-flow";
+
+const prisma = 包库("飞书");
 
 export type 选联系人 = { 客户id: string; 项们: { id: string; name: string }[]; 进程项目们: { id: string; name: string }[]; 项目id?: string };
 
