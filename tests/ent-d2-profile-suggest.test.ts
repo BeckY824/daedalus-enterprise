@@ -23,6 +23,8 @@ import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 整理建议, 画像落笔, 取画像建议, 忽略动作 } from "@/lib/project/profile-suggest";
 import { 项目卡缺, buildProjectProposal, 不可撤销 } from "@/lib/agent/project-proposals";
 import { 写能力开关 } from "@/lib/capability-store";
+import { 换负责人 } from "@/lib/project/owner-write";
+import { 进公海后负责人 } from "@/lib/project/pool-owner";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 const mocks = vi.hoisted(() => ({ 回: null as unknown, 抛: false, 当前人: { id: "", role: "SALES" } as { id: string; role: string }, 推到: [] as string[], 选项们: [] as unknown[] }));
@@ -853,7 +855,7 @@ describe("取建议、确认落库（真库）", () => {
           await 放公海(false);
           expect((await 取撤销态(我(), 审))!.指引.推进).toBe(`项目在公海，领取（或分配）后可在项目画像里逐项直接改画像项；${后能领}`);
           await 放公海(true);
-          expect((await 取撤销态(我(), 审))!.指引.推进).toBe(`项目在公海，你退回的项目还在冷却期，暂时不能领回，请找销售管理、条线总管理或系统管理员领取（分配）后，在项目画像里逐项直接改画像项；${后}`);
+          expect((await 取撤销态(我(), 审))!.指引.推进).toBe(`项目在公海，你还在冷却期，暂时不能领回，请找销售管理、条线总管理或系统管理员领取（分配）后，在项目画像里逐项直接改画像项；${后}`);
           await prisma.projectNodeLog.deleteMany({ where: { kind: "pool-release" } });
           await 改角色("marketing_mgr");
           expect((await 取撤销态(我(), 审))!.指引.推进).toBe(`项目在公海，你的角色不能领取，请找销售管理、条线总管理或系统管理员领取（分配）后，在项目画像里逐项直接改画像项；${后}`);
@@ -879,7 +881,7 @@ describe("取建议、确认落库（真库）", () => {
           const 原 = 公海规则.原负责人看得到公海项目;
           (公海规则 as { 原负责人看得到公海项目: boolean }).原负责人看得到公海项目 = true;
           try {
-            expect(await 句()).toBe("现在是「预算不足」。项目在公海，你退回的项目还在冷却期，暂时不能领回，请找销售管理、条线总管理或系统管理员领取（分配）后，在项目画像里直接改这一项");
+            expect(await 句()).toBe("现在是「预算不足」。项目在公海，你还在冷却期，暂时不能领回，请找销售管理、条线总管理或系统管理员领取（分配）后，在项目画像里直接改这一项");
             await prisma.projectNodeLog.deleteMany({ where: { kind: "pool-release" } });
             await 改角色("marketing_mgr");
             expect(await 句()).toBe("现在是「预算不足」。项目在公海，你的角色不能领取，请找销售管理、条线总管理或系统管理员领取（分配）后，在项目画像里直接改这一项");
@@ -897,6 +899,27 @@ describe("取建议、确认落库（真库）", () => {
           await setSetting("enterprise.pool_return_cooldown", { 冷却天数: null });
           try { expect(await 取撤销现况(我(), 项目id)).toMatchObject({ 自己放的: true, 能领: false }); } // 永久：一直不给领
           finally { await setSetting("enterprise.pool_return_cooldown", { 冷却天数: 90 }); }
+        });
+
+        it("自己放过、别人领走又放回，自己那次冷却没满：不说能领（T-1724）", async () => {
+          await 带推进();
+          const 审 = await 审号();
+          await 放公海(true);
+          await prisma.projectNodeLog.create({ data: { projectId: 项目id, userId: 丙.id, toPhase: "线索", toNode: "潜客培育", kind: "pool-release", fromOwnerId: 丙.id } });
+          await prisma.project.update({ where: { id: 项目id }, data: { ...换负责人(进公海后负责人(乙.id)), poolPrevOwnerId: 丙.id } });
+          await 写能力开关("customer-pool", true);
+          const { 项目冷却问题 } = await import("@/lib/enterprise/return-cooldown-db");
+          expect(await 项目冷却问题([项目id], 乙.id, 乙.id)).toBeTruthy(); // 真去领会被挡
+          expect(await 取撤销现况(我(), 项目id)).toMatchObject({ 能领: false });
+          expect((await 取撤销态(我(), 审))!.指引.推进).toContain("暂时不能领回");
+          // 所在客户还在他冷却里、项目自己没有他的留痕：一样领不了
+          await prisma.projectNodeLog.deleteMany({ where: { kind: "pool-release", fromOwnerId: 乙.id } });
+          expect(await 取撤销现况(我(), 项目id)).toMatchObject({ 能领: true });
+          const { customerId } = await prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { customerId: true } });
+          await prisma.customerOwnerLog.create({ data: { customerId, userId: 乙.id, kind: "pool-release", fromOwnerId: 乙.id } });
+          await prisma.customer.update({ where: { id: customerId }, data: { salesOwnerId: 丙.id } });
+          expect(await 项目冷却问题([项目id], 乙.id, 乙.id)).toBeTruthy();
+          expect(await 取撤销现况(我(), 项目id)).toMatchObject({ 能领: false });
         });
 
         it("4 越权：写入人看不到项目时不发谁和现值，只留「请找现在的负责人 某某」（负责人名可见、改它的人和现值不可见）；项目页能看的人照旧", async () => {
