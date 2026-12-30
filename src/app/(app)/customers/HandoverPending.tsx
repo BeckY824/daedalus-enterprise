@@ -70,7 +70,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   const [审掉, set审掉] = useState<Map<string, "过" | "驳">>(() => new Map());
   const [审说, set审说] = useState<Map<string, { r: 审核行; 说: string }>>(() => new Map());
   const 条框 = useRef<HTMLDivElement>(null);
-  const 有等我的 = 等我确认.length > 0;
+  const 有等我的 = 等我确认.length > 0 || !!审核?.等我审核.length;
   // 展开在渲染时改（不在 effect 里 setState）：每次「带着参数且有等我的」从无到有开一次，之后手动收起照旧
   const 要开 = !!直达 && 有等我的;
   const [开过, set开过] = useState(false);

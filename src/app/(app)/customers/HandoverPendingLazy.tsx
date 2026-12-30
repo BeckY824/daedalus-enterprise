@@ -18,14 +18,15 @@ export default function HandoverPendingLazy(p: Omit<ComponentProps<typeof Handov
   const 直达 = useSearchParams()?.get("handover") === "1";
   // 带参数进来、一笔等我的都没有：记下来说一句为什么（T-1720）。参数马上会被去掉，所以要记在状态里；不带参数不载这块、不查库
   const [落空, set落空] = useState<"没有" | "要说" | "知道了">("没有");
-  const 要说 = 直达 && !p.等我确认.length;
+  const 有等我的 = p.等我确认.length > 0 || !!p.审核?.等我审核.length; // 等我审核的也算（T-1752）
+  const 要说 = 直达 && !有等我的;
   // 同一页里再点一次消息（参数重新出现）照样再说
   if (要说 && 落空 === "没有") set落空("要说");
   // 又来了等我确认的：这句作废，办完新的那笔不再冒出来
-  if (落空 !== "没有" && (p.等我确认.length || (!直达 && 落空 === "知道了"))) set落空("没有");
+  if (落空 !== "没有" && (有等我的 || (!直达 && 落空 === "知道了"))) set落空("没有");
   return (
     <>
-      {落空 === "要说" && !p.等我确认.length && <HandoverGone 关={() => set落空("知道了")} />}
+      {落空 === "要说" && !有等我的 && <HandoverGone 关={() => set落空("知道了")} />}
       <HandoverPending {...p} 直达={直达} 取候选={取改接手人候选} />
     </>
   );
