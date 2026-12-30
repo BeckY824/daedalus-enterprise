@@ -343,7 +343,7 @@ function PersonCard({ p, 候选, 同线, 平均候选, 冷却, 项目模式, 定
     if (!全部给) return;
     const 给 = 全部给;
     const 对象 = 筛着 ? { 全部: true as const, 筛 } : { 全部: true as const };
-    const 发 = (to: string, 确认?: 线确认[]) => 做("all", () => 交接全部(p.id, to, ...((确认 ? [筛着 ? 筛 : undefined, 确认] : 筛着 ? [筛] : []) as [交接筛选?, 线确认[]?])));
+    const 发 = (to: string, 确认?: 线确认[]) => 做("all", () => 交接全部(p.id, to, ...((确认 ? [筛着 ? 筛 : undefined, 确认] : 筛着 ? [筛] : []) as [交接筛选?, 线确认[]?])), true);
     const 段 = 筛着 ? `筛出的 ${筛出可交} 位${b.customer}` : [
       p.客户.length && `${p.客户.length} 位${b.customer}`,
       p.项目.length && `${p.项目.length} 个项目`,

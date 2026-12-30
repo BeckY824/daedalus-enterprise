@@ -109,6 +109,7 @@ describe("全部交给另一条线的人", () => {
     expect(拒.ok ? "" : 拒.error).toBe("还有 2 处要选业务线，没有发起");
     const r = await 全交(走, 接, 筛, [认("客户", 客), 认("项目", 项, "内贸")]);
     expect(r).toMatchObject({ ok: true });
+    expect((r as { message: string }).message).toContain("筛出的 1 位客户、1 个项目");
     expect(r).not.toHaveProperty("留别线");
     expect(await 接手确认()).toMatchObject({ ok: true });
     expect(await 归()).toEqual({ 客户: [[接, "外贸"], [走, "内贸"]], 项目: [[接, "内贸"], [走, "内贸"]] });

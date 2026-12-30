@@ -231,6 +231,24 @@ it.each([[1280, "light"], [390, "light"], [1280, "dark"]] as const)("整批 30 �
   await page.close();
 }, 90_000);
 
+it.each([1280, 390])("全部交给 %i：没选业务线点不了并说原因；没发成不写已交；发成写服务端回的位数和个数，不横滚", async (w) => {
+  const { page, errors } = await 开页(2, true, w);
+  await 选全部(page);
+  await page.getByText("业务线还差 2 处没选").waitFor();
+  expect(await 主(page).isDisabled()).toBe(true);
+  await page.getByRole("button", { name: "整批选内贸" }).click();
+  await page.evaluate(() => { Reflect.set(window, "__回", [{ ok: false, error: "接手乙暂停接收" }, { ok: true, message: "已把 2 位客户、3 个项目 交给 接手乙，等 TA 确认后才转过去" }]); });
+  await 主(page).click();
+  await page.getByRole("alert").filter({ hasText: "接手乙暂停接收" }).last().waitFor();
+  expect(await page.getByTestId("ho-left-line").count()).toBe(0);
+  expect(await page.locator("body").innerText()).not.toContain("已把");
+  await 主(page).click();
+  await page.getByTestId("ho-left-line").filter({ hasText: "已把 2 位客户、3 个项目 交给 接手乙" }).waitFor();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+  await page.close();
+}, 60_000);
+
 async function 点平均(page: Page) {
   await page.locator(".ls-ho-avg").first().click();
   await page.locator(".ls-ho-avg-pop:visible").waitFor();

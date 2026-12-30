@@ -44,7 +44,7 @@ export type { 平均结果 } from "@/lib/enterprise/handover-average-send";
 import { 人工原因of } from "@/lib/enterprise/leave-manual-assign";
 import { 留别线数, 全部留别线数 } from "@/lib/enterprise/handover-stay-count";
 export { 留别线数, 全部留别线数 };
-import { 发起核线确认, 确认时核线确认, 确认过的项目, 发起带确认, 整批挡, 记确认, 交接跨线挡, type 单条对象 } from "@/lib/enterprise/handover-line-confirm";
+import { 发起核线确认, 确认时核线确认, 确认过的项目, 发起带确认, 整批挡, 记确认, 交接跨线挡, 整批范围, type 单条对象 } from "@/lib/enterprise/handover-line-confirm";
 import { 写确认线, 线已变, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 筛中 } from "@/lib/enterprise/handover-filter";
 import { 筛了 as 筛选了, 线合, 客户交接行, type 线筛选 } from "@/lib/enterprise/handover-line-filter";
@@ -594,7 +594,8 @@ export async function 发起全部交给(me: 谁, fromId: string, toId: string, 
     const r = await 发起平均交给(me, fromId, [toId], [], 筛, undefined, { 确认, 带项目 });
     if (!r.ok) return r;
     const 客户 = r.发起.flatMap((x) => x.客户);
-    return { ok: true as const, 交接: r.发起[0]?.交接 ?? "", 客户, 项目: [], 段: `筛出的 ${客户.length} 位客户`, ...(r.留别线 ? { 留别线: r.留别线 } : {}) };
+    const 项目 = (await 看全部(() => 整批范围(prisma, 客户, 带项目, fromId, toId))).项目; // 随客户走的项目，回执写个数
+    return { ok: true as const, 交接: r.发起[0]?.交接 ?? "", 客户, 项目, 段: `筛出的 ${客户.length} 位客户${项目.length ? `、${项目.length} 个项目` : ""}`, ...(r.留别线 ? { 留别线: r.留别线 } : {}) };
   }
   const org = await 权限组织();
   let 旧: 了结掉的[] = [];
