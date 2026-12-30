@@ -199,7 +199,95 @@ describe("出卡留底：撤销（T-1672）", () => {
     }
     await 删卡记号(mocks.user.id, 键);
     expect((await prisma.entAiCardTrace.findMany({ orderBy: { cardNo: "asc" }, select: { result: true } })).map((x) => x.result)).toEqual(["确认", "撤销"]);
+    expect(await prisma.entAiCardOnce.count()).toBe(1);
+    await 删卡记号(mocks.user.id, 键);
+    expect((await prisma.entAiCardTrace.findMany({ select: { result: true } })).map((x) => x.result)).toEqual(["撤销", "撤销"]);
     expect(await prisma.entAiCardOnce.count()).toBe(0);
+  });
+
+  // 真走确认和撤销两个入口：两张改跟进状态的卡
+  const 甲 = "home:u:1", 乙 = "home:u:2";
+  const 改到 = async (卡号: string, to: string) => {
+    const 卡片 = { id: "set_status-1", kind: "set_status" as const, customerId: 客户, customerName: "客户甲", field: "followStatus" as const, to, reason: "测试" };
+    留底.开 = true;
+    await 记原卡(mocks.user, [{ ...卡片, 卡号 }]);
+    const r = await applyProposal(卡片, { 卡号 });
+    成(r);
+    return (r as { 撤销: Parameters<typeof undoProposal>[0] }).撤销;
+  };
+  const 改回 = (followStatus: string) => prisma.customer.update({ where: { id: 客户 }, data: { followStatus } });
+  const 现状 = async () => (await prisma.customer.findUniqueOrThrow({ where: { id: 客户 } })).followStatus;
+  const 结果们 = async () => (await prisma.entAiCardTrace.findMany({ orderBy: { cardNo: "asc" }, select: { result: true } })).map((x) => x.result);
+  const 记号们 = async () => (await prisma.entAiCardOnce.findMany({ orderBy: { key: "asc" }, select: { key: true } })).map((x) => x.key);
+
+  it("甲改一次、乙再改一次：撤乙只标乙，再撤甲也标到甲", async () => {
+    const 原 = await 现状();
+    const a = await 改到(甲, "跟进中");
+    const b = await 改到(乙, "意向较高");
+    成(await undoProposal(b));
+    expect(await 结果们()).toEqual(["确认", "撤销"]);
+    expect(await 记号们()).toEqual([`${甲}:1`]);
+    成(await undoProposal(a));
+    expect(await 现状()).toBe(原);
+    expect(await 结果们()).toEqual(["撤销", "撤销"]);
+    expect(await 记号们()).toEqual([]);
+  });
+
+  it.each([
+    ["凭据带号：点甲的撤销标到甲", true, ["撤销", "确认"], 乙],
+    ["老凭据没有号：按最近那条", false, ["确认", "撤销"], 甲],
+  ])("同一格两次改成同一个值，%s", async (_, 带号, 期望, 剩) => {
+    const 原 = await 现状();
+    const a = await 改到(甲, "跟进中");
+    await 改回(原);
+    await 改到(乙, "跟进中");
+    expect((a as { 号?: string }).号).toBeTruthy();
+    成(await undoProposal(带号 ? a : ({ ...a, 号: undefined } as never)));
+    expect(await 结果们()).toEqual(期望);
+    expect(await 记号们()).toEqual([`${剩}:1`]);
+  });
+
+  const 造两张 = async (几: number) => {
+    const 键 = 状态记录("c9", "level");
+    const 张们 = [];
+    for (let i = 0; i < 几; i++) {
+      const n = `home:r:${i}`;
+      留底.开 = true;
+      await 记原卡(mocks.user, [{ ...卡("x"), 卡号: n }]);
+      await 记确认(null, mocks.user.id, n, 卡("x"));
+      await prisma.entAiCardOnce.create({ data: { userId: mocks.user.id, key: `${n}:1`, result: JSON.stringify({ 记录: 键, 客户: "c9", 摘要: "x" }), at: new Date(1_700_000_000_000 + i * 1000) } });
+      const 痕 = await prisma.auditLog.create({ data: { userId: mocks.user.id, userName: "x", action: "ai_apply", entity: "Ai", entityId: "set_status", summary: "x", detail: JSON.stringify({ 卡号: n }) } });
+      张们.push({ i, 号: 痕.id });
+    }
+    return { 键, 张们 };
+  };
+
+  it("随机顺序撤同一格的几张：撤过的正好是撤销，记号只剩没撤的", async () => {
+    const 种子 = Math.floor(Math.random() * 1e9);
+    let x = 种子;
+    const 随 = () => (x = (x * 48271 + 1) % 2147483647) / 2147483647;
+    const { 键, 张们 } = await 造两张(4);
+    const 剩 = [...张们], 序: number[] = [];
+    while (剩.length) {
+      const [张] = 剩.splice(Math.floor(随() * 剩.length), 1);
+      序.push(张.i);
+      await 删卡记号(mocks.user.id, 键, 张.号);
+      const 话 = `种子 ${种子}，撤的顺序 ${序.join(",")}`;
+      expect(await 结果们(), 话).toEqual(张们.map((z) => (序.includes(z.i) ? "撤销" : "确认")));
+      expect(await 记号们(), 话).toEqual(张们.filter((z) => !序.includes(z.i)).map((z) => `home:r:${z.i}:1`));
+    }
+  });
+
+  it("开关关着：带号撤也只跑那一句删，不另查、不开事务、不建单独连接", async () => {
+    const { 键, 张们 } = await 造两张(2);
+    留底.开 = false;
+    await 关留底连接();
+    const 查 = [vi.spyOn(prisma.auditLog, "findFirst"), vi.spyOn(prisma.entAiCardOnce, "findFirst"), vi.spyOn(prisma, "$transaction")];
+    await 删卡记号(mocks.user.id, 键, 张们[0].号);
+    for (const s of 查) { expect(s).not.toHaveBeenCalled(); s.mockRestore(); }
+    expect((globalThis as { __留底连接?: unknown }).__留底连接).toBeUndefined();
+    expect(await 记号们()).toEqual([]);
+    expect(await 结果们()).toEqual(["确认", "确认"]);
   });
 
   it.each([false, true])("主连接被别的事务占住 3 秒，删记号照样成（留底开关 %s）", async (开) => {
