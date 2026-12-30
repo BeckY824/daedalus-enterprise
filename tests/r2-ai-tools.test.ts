@@ -5,14 +5,10 @@
  * 把调用写成 DSML 文本、写半截、调不存在的工具、参数类型乱给、无限循环、正文和 tool_calls 一起给。
  * 每条都验：有结果回来（不卡死）、屏幕上没有协议残片、没写库。
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { closeTestDatabases } from "./close-databases";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { resetDb } from "./reset";
 import {
-  建控制库, 配好AI, 拆AI, 标准凭据, 接线, 是人话,
+  配好AI, 拆AI, 标准凭据, 接线, 是人话,
   回JSON, 回文本, 回工具, 回流, 问AI, 种类, type 上游请求,
 } from "./r2-ai-harness";
 
@@ -21,15 +17,8 @@ vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "tester-id", name: "测试员", email: "t", role: "ADMIN", title: "" }),
 }));
 
-const 根 = path.join(os.tmpdir(), `r2-ai-tools-${process.pid}`);
 let 目录 = "";
 let 客户 = "";
-
-beforeAll(() => 建控制库(根));
-afterAll(async () => {
-  await closeTestDatabases(根);
-  fs.rmSync(根, { recursive: true, force: true });
-});
 
 beforeEach(async () => {
   process.env.AGENT_INTENTS = "0"; // 绕开意图直连，专测模型那条路
@@ -298,7 +287,6 @@ describe("tool_calls 和正文同时有", () => {
     expect(打算们.some((t) => /DSML/.test(t)), `过程条里的「打算」：${打算们.filter(Boolean).join(" | ")}`).toBe(false);
   });
 });
-
 
 it("页面筛选从SSE传到真实工具，去掉上下文后恢复全库", async () => {
   const { prisma } = await import("@/lib/prisma");

@@ -8,14 +8,10 @@
  *   chatJSON 那条（起草话术 draftWakeup；解析、简报、解读、邀请、粘贴同一条路）
  *   agent 那条（首页对话框 → /api/ai/stream → runAgent：chatTools 失败会退回 JSON 协议再试）
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { closeTestDatabases } from "./close-databases";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { resetDb } from "./reset";
 import {
-  建控制库, 配好AI, 拆AI, 标准凭据, 接线, 是人话, 等一下,
+  配好AI, 拆AI, 标准凭据, 接线, 是人话, 等一下,
   回JSON, 回文本, 回工具, 回流, 问AI, 种类,
 } from "./r2-ai-harness";
 
@@ -24,7 +20,6 @@ vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "tester-id", name: "测试员", email: "t", role: "ADMIN", title: "" }),
 }));
 
-const 根 = path.join(os.tmpdir(), `r2-ai-gw-${process.pid}`);
 let 目录 = "";
 let 客户 = "";
 let 序号 = 0;
@@ -34,12 +29,6 @@ const 拒绝 = (status: number, message: string) => (url: string) =>
   url.includes("/chat/completions") ? 回JSON({ error: { message, type: "gateway_error" } }, status) : null;
 const 令牌被吊销 = 拒绝(401, "设备令牌无效或已被吊销，请在桌面端重新登录");
 const 次数用完 = 拒绝(402, "免费的 AI 次数已经用完（共 100 次）。可以在设置里填自己的模型 API Key");
-
-beforeAll(() => 建控制库(根));
-afterAll(async () => {
-  await closeTestDatabases(根);
-  fs.rmSync(根, { recursive: true, force: true });
-});
 
 beforeEach(async () => {
   (await import("@/lib/ai-quota")).resetAiQuota();

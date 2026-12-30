@@ -8,14 +8,10 @@
  *       502 之后的那次重发只给 15 秒，必定超时；再叠上一，用户还被扣 1 次
  *   三、客户端：「坏 JSON 让模型修一次」那一步 `.catch(() => 降级再来)` 不看错误种类，5xx 时一次调用打到 5 次
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { closeTestDatabases } from "./close-databases";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { resetDb } from "./reset";
 import {
-  建控制库, 配好AI, 拆AI, 标准凭据, 接线,
+  配好AI, 拆AI, 标准凭据, 接线,
   回文本, 回JSON, 
 } from "./r2-ai-harness";
 
@@ -24,15 +20,8 @@ vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "tester-id", name: "测试员", email: "t", role: "ADMIN", title: "" }),
 }));
 
-const 根 = path.join(os.tmpdir(), `r4-review-ai-${process.pid}`);
 let 目录 = "";
 let 客户 = "";
-
-beforeAll(() => 建控制库(根));
-afterAll(async () => {
-  await closeTestDatabases(根);
-  fs.rmSync(根, { recursive: true, force: true });
-});
 
 beforeEach(async () => {
   (await import("@/lib/ai-quota")).resetAiQuota();

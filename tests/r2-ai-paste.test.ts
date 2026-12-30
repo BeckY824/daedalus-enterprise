@@ -5,15 +5,11 @@
  * tests/import-paste.test.ts 已经钉了它们管得住的那些；这里专找**它们管不住的**：
  * 号码配错了人、没留手机号的人被漏掉、名单太长被截断。最后一组走一遍桌面端整条线（粘成表格 → 网关 → 假上游）。
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { 核对, 粘贴行数上限, 粘贴字数上限, 分批粘贴, 合并粘贴批次, 粘贴单批字数 } from "@/lib/import/paste";
-import { closeTestDatabases } from "./close-databases";
 import { resetDb } from "./reset";
 import {
-  建控制库, 配好AI, 拆AI, 标准凭据, 接线, 是人话, 回JSON, 回文本,
+  配好AI, 拆AI, 标准凭据, 接线, 是人话, 回JSON, 回文本,
 } from "./r2-ai-harness";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -119,13 +115,7 @@ describe("超长名单", () => {
 });
 
 describe("桌面端整条线：粘成表格 → 网关 → 假上游", () => {
-  const 根 = path.join(os.tmpdir(), `r2-ai-paste-${process.pid}`);
   let 目录 = "";
-  beforeAll(() => 建控制库(根));
-  afterAll(async () => {
-    await closeTestDatabases(根);
-    fs.rmSync(根, { recursive: true, force: true });
-  });
   beforeEach(async () => {
     (await import("@/lib/ai-quota")).resetAiQuota();
     (await import("@/lib/rate-limit")).重置限流();

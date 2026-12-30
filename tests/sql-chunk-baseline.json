@@ -149,8 +149,6 @@
   "lib/search-keyword.ts": 2,
   "lib/sentinel-data.ts": 2,
   "lib/team-scope.ts": 14,
-  "lib/tenant/mobile-link.ts": 2,
-  "lib/tenant/test-accounts.ts": 1,
   "packs/board/lib/board-todos-db.ts": 2,
   "packs/board/lib/review-extras-db.ts": 2,
   "packs/board/lib/review-tabs-db.ts": 1,

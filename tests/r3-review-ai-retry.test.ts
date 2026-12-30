@@ -4,14 +4,10 @@
  * 只钉「修法本身」引出来的问题。红的保持红，等修。
  *   一、客户端：同一问题的请求总数封顶 2 次——超时重发和 5xx 重发叠起来、chatMessagesJSON 的降级叠起来
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { closeTestDatabases } from "./close-databases";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { resetDb } from "./reset";
 import {
-  建控制库, 配好AI, 拆AI, 标准凭据, 接线,
+  配好AI, 拆AI, 标准凭据, 接线,
   回JSON, 问AI, 种类, 
 } from "./r2-ai-harness";
 
@@ -20,15 +16,8 @@ vi.mock("@/lib/auth", () => ({
   requireUser: async () => ({ id: "tester-id", name: "测试员", email: "t", role: "ADMIN", title: "" }),
 }));
 
-const 根 = path.join(os.tmpdir(), `r3-review-ai-${process.pid}`);
 let 目录 = "";
 let 客户 = "";
-
-beforeAll(() => 建控制库(根));
-afterAll(async () => {
-  await closeTestDatabases(根);
-  fs.rmSync(根, { recursive: true, force: true });
-});
 
 beforeEach(async () => {
   (await import("@/lib/ai-quota")).resetAiQuota();

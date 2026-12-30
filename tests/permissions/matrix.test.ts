@@ -68,14 +68,6 @@ vi.mock("node:dns/promises", async (orig) => {
   const 拒 = async () => Promise.reject(new Error("测试里不许连网：DNS"));
   return { ...真, default: { ...真, lookup: 拒, resolveMx: 拒, resolve: 拒, resolve4: 拒, resolve6: 拒 }, lookup: 拒, resolveMx: 拒, resolve: 拒, resolve4: 拒, resolve6: 拒 };
 });
-vi.mock("@/lib/tenant/control", () => ({
-  control: new Proxy({}, {
-    get(_t, k) {
-      if (typeof k === "symbol" || k === "then") return undefined;
-      throw new Error(`控制面库不该被碰：control.${String(k)}`);
-    },
-  }),
-}));
 
 import { SignJWT } from "jose";
 import { NextRequest } from "next/server";

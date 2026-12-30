@@ -9,10 +9,13 @@
  * 唯一的例外是本地开发（NODE_ENV !== production），方便自测。
  */
 
-import { isEmail } from "./accounts";
 import { palette } from "@/lib/palette";
 
 export type SendResult = { ok: true; channel: "sms" | "email" | "log" } | { ok: false; error: string };
+
+export function isEmail(v: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+}
 
 export function smsConfigured(): boolean {
   return Boolean(process.env.SMS_ACCESS_KEY_ID && process.env.SMS_ACCESS_KEY_SECRET && process.env.SMS_SIGN_NAME && process.env.SMS_TEMPLATE_CODE);
@@ -20,7 +23,7 @@ export function smsConfigured(): boolean {
 
 /**
  * SMTP 四件套齐了才算配好。阿里云邮件推送、腾讯云 SES、企业邮箱都是这一套。
- * 收 env 参数是为了能被测试直接喂一份假环境，见 lib/tenant/password-reset.ts。
+ * 收 env 参数是为了能被测试直接喂一份假环境。
  */
 export function smtpConfigured(env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env): boolean {
   return Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS && env.SMTP_FROM);

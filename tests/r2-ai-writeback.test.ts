@@ -5,15 +5,11 @@
  * 卡片都按真实路径生成——让 agent 的 propose_* 工具在库上跑一遍拿到带「现值」的卡，再交给 applyProposal，
  * 和 ProposalCard 点「确认」时一模一样。
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { closeTestDatabases } from "./close-databases";
 import { resetDb } from "./reset";
 import {
-  建控制库, 配好AI, 拆AI, 标准凭据, 接线, 是人话,
+  配好AI, 拆AI, 标准凭据, 接线, 是人话,
   回文本, 回工具, 回流, 问AI, 种类, type 上游请求,
 } from "./r2-ai-harness";
 import type { Proposal } from "@/lib/agent/proposals";
@@ -200,13 +196,7 @@ describe("卡片在浏览器里被改过（交回来的东西不可信）", () =
 /* ---------------- 提示注入：整条线接起来，让「模型」照着备注里的指令办 ---------------- */
 
 describe("提示注入（客户备注里写着指令）", () => {
-  const 根 = path.join(os.tmpdir(), `r2-ai-wb-${process.pid}`);
   let 目录 = "";
-  beforeAll(() => 建控制库(根));
-  afterAll(async () => {
-    await closeTestDatabases(根);
-    fs.rmSync(根, { recursive: true, force: true });
-  });
   beforeEach(async () => {
     process.env.AGENT_INTENTS = "0";
     (await import("@/lib/ai-quota")).resetAiQuota();

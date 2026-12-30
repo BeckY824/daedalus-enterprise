@@ -11,29 +11,8 @@ import { vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
 
 export const 云 = "http://cloud.test";
-
-/** 建一份空的控制面库（账号、工作区都在里面） */
-export function 建控制库(根: string) {
-  fs.mkdirSync(根, { recursive: true });
-  process.env.CONTROL_DATABASE_URL = `file:${path.join(根, "control.db")}`;
-  const sql = execFileSync(
-    process.execPath,
-    [path.resolve("node_modules/prisma/build/index.js"), "migrate", "diff", "--from-empty", "--to-schema-datamodel", "prisma/control.prisma", "--script"],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
-  );
-  const ddl = path.join(根, "control.sql");
-  fs.writeFileSync(ddl, sql);
-  execFileSync("node", ["--experimental-sqlite", "-e", `
-    const { DatabaseSync } = require('node:sqlite');
-    const fs = require('node:fs');
-    const db = new DatabaseSync(process.argv[1]);
-    db.exec(fs.readFileSync(process.argv[2], 'utf8'));
-    db.close();
-  `, path.join(根, "control.db"), ddl], { stdio: "pipe" });
-}
 
 /** 按「设置里填好了 AI 接入」的样子配好环境：接口地址指到假上游。返回临时目录，用完自己删 */
 export function 配好AI(凭据: { token: string; models?: string[] }): string {
