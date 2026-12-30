@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import { 想法规则, 出想法, 记看过, 开关类别, 读想法偏好, 北京日, type 想法料 } from "@/lib/project/ideas-rules";
 
 const 天 = 86_400_000;
-// 这一周的周三 10:00（北京），按跑的那天推
-const 现在 = (() => { const d = new Date(); d.setUTCHours(2, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + 2); return d; })();
+// 固定的一个周三 10:00（北京）：按纪元起第几天算（第 0 天是周四，余 6 的是周三），不读今天
+const 现在 = new Date(20_005 * 天 + 2 * 3_600_000);
 const 前 = (n: number) => new Date(现在.getTime() - n * 天);
 const 空料: 想法料 = { 跟进: [], 打法们: [], 报价: [], 见面: [] };
 const 空 = 读想法偏好(null);
