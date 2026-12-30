@@ -235,6 +235,8 @@ function 写退路(目录, 内存盘, 退, 现在) {
   for (const f of 退路文件们(目录, 内存盘)) {
     try {
       换上(f, JSON.stringify({ ...退, 写于: 现在 }));
+      // 另一处的旧记录删掉：留着的话，这一处日后被清掉它就成了「最新」，多发「已恢复」「服务挂了」（T-1057）
+      for (const 另 of 退路文件们(目录, 内存盘)) if (另 !== f) try { fs.rmSync(另, { force: true }); } catch { /* 删不掉就靠写于分先后 */ }
       return true;
     } catch {
       /* 试下一处 */

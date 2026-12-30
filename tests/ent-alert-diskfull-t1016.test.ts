@@ -244,7 +244,7 @@ describe("退路有两处：临时目录和内存盘（T-1057）", () => {
 
   it("旧格式的状态和退路照常用：不多发", async () => {
     通 = false;
-    fs.writeFileSync(path.join(目录, "alert-state.json"), JSON.stringify({ health: { "http://127.0.0.1:3010/api/health": 5 }, alerts: {} }));
+    fs.writeFileSync(path.join(目录, "alert-state.json"), JSON.stringify({ health: { "http://127.0.0.1:3010/api/health": { fails: 5 } }, alerts: {} }));
     await 跑(0, 0);
     const 状态 = JSON.parse(fs.readFileSync(path.join(目录, "alert-state.json"), "utf8"));
     expect(Object.keys(状态.alerts).some((k) => k.startsWith("R4:"))).toBe(true);
