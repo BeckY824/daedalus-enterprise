@@ -53,5 +53,10 @@ export function useCrossLine({ 开, 预看, 接手人, 客户, 随转, 忙 }: { 
   ) : null;
   // 齐 = 要确认的都选完了：取「一起转」时带上，按换线后的规则数
   const 齐 = 确认.length > 0;
-  return { 块, 缺话, 确认, 重查, 齐 };
+  /** 去掉几位客户再转时用：清单里只留剩下各位的对象（多带一条服务端整批拒） */
+  const 剔 = (去掉: readonly string[]): 线确认[] => {
+    const 没了 = new Set((位们 ?? []).filter((x) => 去掉.includes(x.客户id)).flatMap((x) => x.对象.map((o) => `${o.种}:${o.id}`)));
+    return 确认.filter((c) => !没了.has(`${c.种}:${c.id}`));
+  };
+  return { 块, 缺话, 确认, 重查, 齐, 剔 };
 }

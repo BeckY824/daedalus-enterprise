@@ -333,7 +333,9 @@ type Props = {
   /** 企业版批量转给别人时可选的转让原因（字典「转让原因」）；选项空 = 不问（别的版本） */
   转让原因?: { 选项: string[]; 自己: string; 门槛?: import("@/lib/enterprise/reason-text").原因门槛 };
   /** 1212A-70c：服务端动作，转让框打开时取选中客户同线能接的人（page 传下来；没给 = 不筛） */
-  取同线可选人?: (范围: { 客户?: string[]; 项目?: string[]; 公海?: boolean; 换人?: boolean }) => Promise<{ 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> }>;
+  取同线可选人?: (范围: { 客户?: string[]; 项目?: string[]; 公海?: boolean; 换人?: boolean; 两线?: boolean }) => Promise<{ 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> }>;
+  /** T-1752：批量转让框的跨线预看（企业版 page 传）；给了 = 接手人列两条线、别线的在框里确认业务线 */
+  跨线预看?: import("./useCrossLine").跨线预看函数;
   /** 1212A-70g：转让框跨页全选时取选中客户标的业务线各几位（企业版 page 传；没给 = 页外的当没标、不限，服务端拦） */
   取标签线数?: (客户ids: string[]) => Promise<{ 内贸: number; 外贸: number }>;
   /** T-1277：转让框打开时问选中的客户里几位正在离职交接中（企业版 page 传） */
@@ -386,7 +388,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default 看别人时收(function CustomersView({
-  切星, 存下一步, rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 删除设定, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 新建挡话, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 取离职交接数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  切星, 存下一步, rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 删除设定, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 新建挡话, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 跨线预看, 取标签线数, 取离职交接数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context); const { 停用筛选项, 取停用 } = useOldOptions();
@@ -455,10 +457,11 @@ export default 看别人时收(function CustomersView({
     set行放回过({ id });
     取同线可选人?.({ 客户: [id], 公海: true }).then((x) => set行放回过((现) => (现?.id === id ? { id, 值: x.放回过 } : 现)), () => {});
   };
-  const 取同线可选 = useCallback(() => (取同线可选人 ? 取同线可选人({ 客户: 转让框?.ids ?? [], 换人: true }) : Promise.resolve(null)), [取同线可选人, 转让框]);
+  const 取同线可选 = useCallback(() => (取同线可选人 ? 取同线可选人({ 客户: 转让框?.ids ?? [], 换人: true, ...(跨线预看 ? { 两线: true } : {}) }) : Promise.resolve(null)), [取同线可选人, 跨线预看, 转让框]);
+  const 转让跨线 = useMemo(() => (跨线预看 && 转让框 ? { 客户: 转让框.ids, 预看: 跨线预看 } : undefined), [跨线预看, 转让框]);
   const 取离职数 = useMemo(() => (取离职交接数 && 转让框 ? () => 取离职交接数(转让框.ids) : undefined), [取离职交接数, 转让框]);
   const 转让标签分布 = useTransferLabelDist(转让框 ? 转让框.ids : null, rows, 企业, 取标签线数);
-  const 取转走 = useCallback((人id: string) => 转走项目预览of(转让框?.ids ?? [], 人id, true), [转让框]);
+  const 取转走 = useCallback((人id: string, 换线?: { 确认?: boolean; 随转?: string[] }) => 转走项目预览of(转让框?.ids ?? [], 人id, true, 换线), [转让框]);
   /**
    * 批量转让框的自动分配（客户 11-17）：页面递了两个动作才有。预看 = 勾的里几位能自动分、别的为什么不行；
    * 做 = 一位一位自动分，结果框里原地列（分给了谁、几位没分成）。分出去了就清勾选、刷新列表；没有撤销条（同单个转让框的自动分配）。
@@ -1469,6 +1472,7 @@ export default 看别人时收(function CustomersView({
         题={`把 ${转让框?.ids.length ?? 0} 位${b.customer}转给`}
         人们={成员选项(带暂停(users, 手工退回放灰(暂停话们, 待退回异议人, 转让框?.ids ?? [])))}
         取同线可选={取同线可选}
+        跨线={转让跨线}
         取离职数={取离职数} 分错客户={转让框?.ids.length === 1 ? 转让框.ids[0] : null}
         标签分布={转让标签分布}
         取转走={取转走}
