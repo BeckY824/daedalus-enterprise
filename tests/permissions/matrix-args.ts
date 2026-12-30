@@ -272,6 +272,9 @@ export const 入参表: Record<string, 入参条目> = {
   "动作 app/(app)/customers/pick-actions.ts#取离职交接数": [[夹具.客户]],
   "动作 app/(app)/customers/export-action.ts#开始完整导出": [{}, [客]],
   [`${PL}分配公海`]: [[公海夹具.客户], 公海夹具.分给],
+  // 离职交接跨线预看（T-1752）：传一位在职的人当「离职的人」，各角色都该挡，不露客户名
+  "动作 app/(app)/projects/handover/cross-line-preview.ts#交接跨线预看": ["p_sales", "p_mgr", { 客户: 夹具.客户 }],
+  "动作 app/(app)/projects/handover/cross-line-preview.ts#交接平均预看": ["p_sales", ["p_mgr"]],
   // 只读：不存在的沟通 id，过了登录门一律回 { 话: null }
   "动作 app/(app)/settings/exempt-actions.ts#设豁免次数": [2, 1],
   "动作 app/(app)/settings/no-reach-actions.ts#设顺延次数": [3, 2],

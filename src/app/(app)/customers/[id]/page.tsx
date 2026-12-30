@@ -395,7 +395,7 @@ export default 名字打码页(async function CustomerDetailPage({
     };
   };
 
-  const { 能自动分, 指定定向, 转让同线 } = await 计("转让框", 转让框料(me, customer, 企));
+  const { 能自动分, 指定定向, 转让两样 } = await 计("转让框", 转让框料(me, customer, 企));
   // 权限组织、仅创建人看得到的各只算一次（只读话、只读横幅、一串按钮判定共用）
   // 兼教练已入组的同事客户（P-教练-26）：只读客户才问，页头「新建项目」和服务端 给客户建项目 同口径
   const 教练建项目 = 企 && !!只读 && (await 计("教练可建项目", 教练可建项目(defaultClient, customer.id)));
@@ -432,7 +432,7 @@ export default 名字打码页(async function CustomerDetailPage({
       sourceLead={sourceLead}
       users={users}
       暂停话们={企 ? 只留候选的暂停话(await 计("暂停置灰话", 暂停置灰话们()), users) : undefined} 待退回异议人={企 ? await 计("手工退回放行", 手工退回放行们(me.id, { customerIds: [customer.id] })) : undefined}
-      转让同线={转让同线}
+      {...转让两样}
       channels={channels}
       aiEnabled={aiEnabled}
       上次背调={上次背调}

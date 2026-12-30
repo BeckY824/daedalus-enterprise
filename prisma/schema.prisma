@@ -2717,6 +2717,8 @@ model EntHandover {
   customerIds String    @default("[]")
   /// 离职交接单条交项目（way = 项目）要转的项目 id（JSON 数组，migrations/136，11-13）；别的行为空数组
   projectIds  String    @default("[]")
+  /// 跨业务线转让确认的线（JSON，lib/enterprise/cross-line-confirm.ts 的 线确认 数组，T-1752）：发起时存、接手人确认时再核；不跨线、旧单为空
+  lineConfirm String?
   /// 发起时清点的个数（JSON），给接手人看「要接几位客户、几个项目」
   counts      String    @default("{}")
   /// 待确认 / 已确认 / 已撤回 / 已拒收 / 已作废（只有申请移交会作废；离职交接不作废）

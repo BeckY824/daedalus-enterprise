@@ -95,6 +95,7 @@ import PaneToggle from "@/components/PaneToggle";
 import BackToList from "@/components/BackToList";
 import { 登记详情名 } from "@/lib/page-rows";
 import Heat, { 冷热说法, 要看冷热 } from "@/components/Heat";
+import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { deleteContract, 删签约前清点, assignSalesOwner, 撤销改负责人, 转走项目预览of } from "../actions";
 import type { RecordProps, FollowUpRow, ContactRow } from "./types";
 import TriStateBar from "./TriStateBar";
@@ -255,6 +256,7 @@ export default 看别人时收(function RecordView({
   跟进去处 = null,
   转让原因,
   转让同线,
+  跨线预看,
   待办计划 = [],
   同事待办数 = 0,
   醒目条 = null,
@@ -887,11 +889,17 @@ export default 看别人时收(function RecordView({
    * 「客户转让」（dt.transfer）：选人、一起转走的项目、原因在同一个框里（TransferBox），assignSalesOwner（权限、虚线只读、交接要确认都在服务端挡）。
    * 回 ok:false = 框里写原因不关框；申请移交回一句话、框里原地说；直接转的给顶部撤销条
    */
+<<<<<<< 3cb0e4a3cae7b7de58b55cb02af150b6e354ff7c
   async function 发转让(o: { value: string; label: string }, 原因: string | null, 方向?: "内贸" | "外贸", 逐项?: { 说明?: string; 随转?: string[] }): Promise<转让结果> {
     const res = await 盖着办(() => assignSalesOwner([customer.id], o.value, 原因, 方向, 逐项), (x) => x.ok && x.还看得到 === false);
     // 转走后自己打不开这位了：回原来那张列表（T-1757），撤销条还在
     if (res.ok && res.还看得到 === false) router.push(离开记录去哪(window.location.pathname, "/customers"));
     else router.refresh();
+=======
+  async function 发转让(o: { value: string; label: string }, 原因: string | null, 方向?: "内贸" | "外贸", 逐项?: { 说明?: string; 随转?: string[]; 确认?: 线确认[] }): Promise<转让结果> {
+    const res = await assignSalesOwner([customer.id], o.value, 原因, 方向, 逐项);
+    router.refresh();
+>>>>>>> ec9e06e8997f13c6e5a242e28330c99615529543
     if (!res.ok) return { ok: false, error: res.error };
     // 企业版「交接中」（D10）：负责人还没换，等接手人确认，没有可撤销的——框里原地说一句
     if (res.交接中 !== undefined) {
@@ -911,7 +919,7 @@ export default 看别人时收(function RecordView({
     });
     return { ok: true };
   }
-  const 取转走预览 = useCallback((接手人: string) => 转走项目预览of([customer.id], 接手人, true), [customer.id]);
+  const 取转走预览 = useCallback((接手人: string, 换线?: { 确认?: boolean; 随转?: string[] }) => 转走项目预览of([customer.id], 接手人, true, 换线), [customer.id]);
   /**
    * 客户转让框选「自动分配」（客户 11-17：市场成员给暂不分配的客户）：服务端挑人、整客户给挑中的销售，只通知接手人；
    * 成了框里原地说分给了谁（「已自动分配给 X」），没挑到人原因写在框里、什么都没动。
@@ -2181,7 +2189,7 @@ export default 看别人时收(function RecordView({
           if (saved) router.refresh();
         }}
       />
-      <TransferBox open={转让开} 最近={最近一条已发生的(followUps)} 客户名={叫这位} 候选={转让候选} 无候选话={转让同线?.话 ?? null} 放回过={转让同线?.放回过} 定向={指定定向} 标签线={认标签线(customer.bizLine, 企业)} 要申请={转让要申请} 提醒={离职等 ? `这位正在离职交接，转走后就不交给「${离职等}」了` : null} 作废天数={移交作废天数} 原因选项={转让原因?.选项 ?? []} 门槛={转让原因?.门槛} 草稿键={`转让:${customer.id}`} 取预览={取转走预览} 做={发转让} 自动={转让框自动} 分错线={可报分错线 && !视图中 ? { ...可报分错线, 提交: async (理由) => { const r = await 提交分错线Action(customer.id, 理由); if (r.ok) router.refresh(); return r; } } : null} 同事不给={能转让 ? 转让灰原 : 转让灰原 ?? "没有能转的同事"} onClose={() => set转让开(false)} />
+      <TransferBox open={转让开} 最近={最近一条已发生的(followUps)} 客户名={叫这位} 候选={转让候选} 无候选话={转让同线?.话 ?? null} 放回过={转让同线?.放回过} 定向={指定定向} 标签线={认标签线(customer.bizLine, 企业)} 要申请={转让要申请} 提醒={离职等 ? `这位正在离职交接，转走后就不交给「${离职等}」了` : null} 作废天数={移交作废天数} 原因选项={转让原因?.选项 ?? []} 门槛={转让原因?.门槛} 草稿键={`转让:${customer.id}`} 取预览={取转走预览} 做={发转让} 跨线={跨线预看 ? { 客户: customer.id, 预看: 跨线预看 } : undefined} 自动={转让框自动} 分错线={可报分错线 && !视图中 ? { ...可报分错线, 提交: async (理由) => { const r = await 提交分错线Action(customer.id, 理由); if (r.ok) router.refresh(); return r; } } : null} 同事不给={能转让 ? 转让灰原 : 转让灰原 ?? "没有能转的同事"} onClose={() => set转让开(false)} />
       {头部框 && (
         <Modal open title={`${头部框 === "关联客户" && 去项目跟进 ? 客户详情左栏.关联 : 客户头部框叫法[头部框]} · ${叫这位}`} footer={null} width={头部框 === "转让" ? 480 : 640} onCancel={() => set头部框(null)}>
           {头部框 === "管理联系人" && (

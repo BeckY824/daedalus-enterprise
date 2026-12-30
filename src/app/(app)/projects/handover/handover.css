@@ -37,3 +37,24 @@
   :root:root .ho-split :is(.ho-split-go, .ls-ho-avg) { width: 100%; }
   :root:root .ho-split :is(.ls-ho-avg, .ofb-wait-btn) { min-height: 44px; }
 }
+/* T-1752：单条交接的业务线确认框 */
+.ho-xl-body { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; max-height: calc(100dvh - 260px); overflow-y: auto; }
+.ho-xl-body > * { flex: none; }
+.ho-xl .cl-list { max-height: none; overflow: visible; } /* 框里只留框体这一层滚动 */
+.ho-xl-foot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); }
+.ho-xl-foot:not(:empty) { margin-top: var(--s2); }
+.ho-xl-who { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.ho-xl-who > .ant-select { flex: 1; min-width: 0; }
+.ho-xl .ti-head { flex-wrap: wrap; }
+.ho-xl .ti-head .csq-chip { flex: none; }
+.ho-xl-miss { color: var(--text-muted); font-size: var(--fs-note); }
+/* 手机：点区不小于 44 */
+@media (max-width: 767px) {
+  :root:root .ho-xl :is(.csq-chip, .ant-modal-footer .ant-btn) { height: 44px; min-width: 44px; }
+  :root:root .ho-xl .ti-head > b { flex: 0 0 100%; }
+  :root:root .ho-xl .ti-head > .ti-grow { display: none; }
+  :root:root .ho-xl .ant-select { min-height: 44px; }
+  :root:root .ho-xl .ant-modal-close { width: 44px; height: 44px; top: var(--s2); inset-inline-end: var(--s2); }
+}
+/* 平均交给：按接手人分组的那一行 */
+.ho-xl .cl-taker { font-weight: 600; padding: 8px 0 4px; }
