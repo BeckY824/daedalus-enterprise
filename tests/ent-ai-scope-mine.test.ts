@@ -106,6 +106,16 @@ describe("search_customers 默认范围（P-看-03）", () => {
     expect(JSON.stringify(团队.data)).not.toContain("公海客户");
   });
 
+  it("名下一位都没有的人（管理、教练）问一共有多少：另有说明让答看得到的数，名下有的人照旧不混（T-0728）", async () => {
+    const 问 = async () => (await 跑("search_customers", { scope: "mine", query: "客户" }, 经理)).data as { total: number; 另有?: number; 另有说明?: string };
+    const 有 = await 问();
+    expect([有.total, 有.另有]).toEqual([1, 3]);
+    expect(有.另有说明).not.toContain("就答看得到的");
+    await prisma.customer.deleteMany({ where: { salesOwnerId: 经理.id } });
+    const 无 = await 问();
+    expect([无.total, 无.另有]).toEqual([0, 3]);
+    expect(无.另有说明).toContain("就答看得到的 3 位");
+  });
   it("老参数 mine=true 照旧只给我负责的", async () => {
     const r = await 跑("search_customers", { mine: true }, 乙);
     expect(名字们(r)).toEqual(["乙的客户A", "乙的客户B"]);

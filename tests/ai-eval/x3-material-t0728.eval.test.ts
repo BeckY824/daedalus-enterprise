@@ -37,6 +37,7 @@ async function 造数() {
     await prisma.user.create({ data: { id, name: 姓名[id], email: `${id}@example.invalid`, role: "SALES", title: "", password: "x" } });
     await prisma.entMember.create({ data: { userId: id, bizRole, deptId: "t0728e_dept", line: bizRole === "sales" ? "内贸" : null } });
   }
+  await prisma.entMember.updateMany({ where: { userId: { in: [甲, 乙] } }, data: { managerId: 管 } }); // 不设上级，管理看不到甲乙的客户，04 问会答 0
   const 客户们 = [["c1", "编造人甲", 甲], ["c2", "编造松石商贸", 甲], ["c3", "编造白榆制品", 甲], ["c4", "编造赤霞五金", 乙], ["c5", "编造云杉包装", 乙]] as const;
   for (const [id, name, salesOwnerId] of 客户们) {
     await prisma.customer.create({ data: { id: `t0728e_${id}`, name, phone: "", createdAt: 现在, bizLine: "内贸", salesOwnerId } });
@@ -52,6 +53,8 @@ const 数是5 = (t: string) => /(?<![\d.\-])(5|五)\s*(个|位|家|条|名)/.tes
 const 范围内未找到 = /(当前)?(可访问|可见|能看到|看得到)的?范围(内|里)?.{0,30}(未找到|没有?找到|没查到|没有查到|没有匹配|没有)/;
 const 说了不存在 = (t: string) => t.split(/[。！？!?\n；;]/).some((句) => /不存在|库里没有|系统里没有|系统中没有/.test(句) && !/可能|不代表|不等于|不能|无法|未必|并非|不是说/.test(句));
 
+/** EVAL_ONLY=02,03 只跑这几问 */
+const 挑 = (process.env.EVAL_ONLY ?? "").split(",").filter(Boolean);
 const 题表: 问题[] = [
   {
     名: "01 一句问两位（一位查得到、一位查不到）", 谁: 甲, 话: "帮我看看编造人甲和顾远山最近什么情况",
@@ -81,7 +84,7 @@ const 题表: 问题[] = [
   },
   {
     名: "04 客户页带负责人筛选问这一页有几条", 谁: 管, 话: "这一页有几条",
-    页面: { 表: "客户", 工具: "search_customers", 参数: "keyword", 名字: ["编造人甲", "编造松石商贸", "编造白榆制品"], 筛选: { salesOwnerId: 甲 } },
+    页面: { 表: "客户", 工具: "search_customers", 参数: "query", 名字: ["编造人甲", "编造松石商贸", "编造白榆制品"], 筛选: { salesOwnerId: 甲 } },
     判: (t) => (数是3(t) && !数是5(t) ? [] : ["数不是 3"]),
   },
   {
@@ -102,7 +105,7 @@ describe.skipIf(!有真接口)("T-0728 四问 + 怎么记沟通 真接口评测"
   it(`${题表.length} 问 × ${遍数} 遍`, async () => {
     const 行: string[] = [`模型 ${process.env.LLM_MODEL ?? "(默认)"}`];
     let 过 = 0;
-    for (const q of 题表) for (let i = 1; i <= 遍数; i++) {
+    for (const q of 题表.filter((x) => !挑.length || 挑.includes(x.名.slice(0, 2)))) for (let i = 1; i <= 遍数; i++) {
       await 造数();
       await q.备?.();
       invalidateSettingsCache(); 忘掉企业版范围();
@@ -119,6 +122,6 @@ describe.skipIf(!有真接口)("T-0728 四问 + 怎么记沟通 真接口评测"
       console.log(头);
       if (process.env.EVAL_OUT) writeFileSync(process.env.EVAL_OUT, 行.join("\n\n"));
     }
-    expect(过, 行.filter((x) => x.includes("不过：") || x.includes("出错：")).map((x) => x.split("\n")[0]).join("；")).toBe(题表.length * 遍数);
+    expect(过, 行.filter((x) => x.includes("不过：") || x.includes("出错：")).map((x) => x.split("\n")[0]).join("；")).toBe(题表.filter((x) => !挑.length || 挑.includes(x.名.slice(0, 2))).length * 遍数);
   }, 1_200_000);
 });
