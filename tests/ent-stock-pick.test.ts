@@ -257,7 +257,10 @@ describe("T-1756 改不了备货状态的人只显示，发过货空着的仍能
     // 主管得是负责人的直属上级，才打得开这个项目
     await prisma.entMember.update({ where: { userId: 销售.id }, data: { managerId: 主管.id } });
     刷(); 忘掉企业版范围();
-    for (const u of [销售, 主管, 总管理]) expect((await 看(u)).只看?.话).toBeTruthy();
+    for (const u of [销售, 总管理]) expect((await 看(u)).只看?.话, u.name).toBeTruthy();
+    // 主管对下属的项目整页只能看（能改 = false）：本来就没有下拉，不另写找谁改；服务端照样拒
+    expect((await 页(主管)).能改).toBe(false);
+    expect((await 以(主管, () => 改项目(主管, 项目id, { stockStatus: "生产中" }))).ok).toBe(false);
     expect((await 看(生产)).只看).toBeUndefined();
     expect((await 看(管)).只看).toBeUndefined();
   });
