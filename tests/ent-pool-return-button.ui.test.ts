@@ -55,7 +55,7 @@ const 详情桩: Plugin = { name: "customer-modules", setup(b) { 时间线动作
   stub(/^\.\/link-actions$/, "export const 关联客户=async()=>({ok:true}),改关联说明=关联客户,取消关联=关联客户;");
   stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({});export const ContactRemoveInline=()=>null;");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
-  stub(/(^|\/)pool-actions$/, "export const 放进公海=async(ids,因)=>{window.__放因=因;return window.__放回??{ok:false}},领取=async()=>({ok:false}),撤销公海=领取,退回原因选项=async()=>[];");
+  stub(/(^|\/)pool-actions$/, "export const 放进公海=async(ids,因)=>{window.__放因=因;window.__办时记号=window.__在离开(location.pathname);return window.__放回??{ok:false}},领取=async()=>({ok:false}),撤销公海=领取,退回原因选项=async()=>[];");
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});"));
   stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});"));
@@ -88,6 +88,7 @@ beforeAll(async () => {
     import Record from '@/app/(app)/customers/[id]/RecordView';import {记来处} from '@/lib/record-from';import {原因手写Provider} from '@/components/ReasonWriteGate';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const root=createRoot(document.getElementById('root'));
     window.__记来处=记来处;
+    import {正在离开} from '@/lib/leaving';window.__在离开=正在离开;
     const 长='某某超长贸易进出口有限公司'.repeat(6);
     const users=[{id:'qa',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'小张',email:'s2',role:'SALES',active:true}];
     const 项目们=[{id:'p1',name:'项目一',phase:'进行中',node:'报价',result:null,pooledAt:null,amount:0,currency:'CNY'}];
@@ -256,6 +257,9 @@ it.each([
       await expect.poll(() => page.locator("body").innerText()).toContain(话);
       expect(await 跳()).toBe(null);
     }
+    // 办的时候记号在（404 页据此只说「正在返回」）；走开的留着，没成、挂审批的撤掉
+    expect(await page.evaluate(() => (window as unknown as { __办时记号?: boolean }).__办时记号)).toBe(true);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __在离开: (p: string) => boolean }).__在离开("/customers/a"))).toBe(!!去);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
