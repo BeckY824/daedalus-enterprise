@@ -107,7 +107,7 @@ it("批量预看：没资格发起跨线的不列", async () => {
 });
 
 const 名单 = async (我: string) => {
-  const r = await 以(我, () => 读项目详情(当前.我, "p1"));
+  const r = await 以(我, () => 读项目详情(当前.我 as Parameters<typeof 读项目详情>[0], "p1"));
   return (r as unknown as { props: { 候选: { id: string }[] } }).props.候选.map((u) => u.id);
 };
 
