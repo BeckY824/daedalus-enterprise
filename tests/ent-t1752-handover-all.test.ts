@@ -8,9 +8,11 @@ vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 规则 } from "@/lib/enterprise/rules";
 
-import { 交接全部, 交接平均 } from "@/app/(app)/projects/handover/actions";
+import { 交接全部, 交接平均, 交接客户, 交接人工指定 } from "@/app/(app)/projects/handover/actions";
 import { 读离职交接 } from "@/lib/enterprise/offboard-handover";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 
@@ -134,12 +136,35 @@ describe("全部交给另一条线的人", () => {
     expect(r.ok ? r.message : r.error).toContain("筛出的 1 位客户、2 个项目");
   });
   // 复现：单条 / 平均 / 带筛选的回执漏数已停用同事进行中的项目（发起前的数和接手确认后实际过去的都含它）
-  it.fails("回执项目数含已停用同事进行中的项目，和发起前一个数", async () => {
+  it("回执项目数含已停用同事进行中的项目，和发起前一个数", async () => {
     await prisma.entMember.update({ where: { userId: 接 }, data: { line: "内贸" } });
     const 停 = await 建人("off", "sales", "内贸", false, mocks.user.id);
     await 建项目(客, 停, "内贸");
     const r = await 全交(走, 接, { 省: ["甲省"] });
     expect(r.ok ? r.message : r.error).toContain("筛出的 1 位客户、2 个项目");
+  });
+  const 停两项 = async () => {
+    await prisma.entMember.update({ where: { userId: 接 }, data: { line: "内贸" } });
+    const 停 = await 建人("off", "sales", "内贸", false, mocks.user.id);
+    await 建项目(客, 停, "内贸");
+    await 建项目(客, 停, "外贸"); // 别线：接手时留下，不数
+  };
+  const 话 = (r: Awaited<ReturnType<typeof 交接全部>>) => (r.ok ? r.message : r.error);
+  it("单条交客户：回执含已停用同事进行中的、不含其别线项目", async () => {
+    await 停两项();
+    expect(话(await 交接客户(走, 客, 接))).toContain("1 位客户、2 个项目");
+  });
+  it("平均交：回执含已停用同事进行中的、不含其别线项目", async () => {
+    await 停两项();
+    expect(话(await 交接平均(走, [接], [客2]))).toContain("1 位客户、2 个项目");
+  });
+  it("人工指定：回执含已停用同事进行中的、不含其别线项目", async () => {
+    await 停两项();
+    await prisma.entMember.update({ where: { userId: mocks.user.id }, data: { line: null } }); // 系统管理员 = 没设线的总管理
+    await setSetting(规则.线索分配.key, true);
+    await setSetting(自动分配不参与key, Object.fromEntries((await prisma.user.findMany({ where: { active: true }, select: { id: true } })).map((u) => [u.id, "暂停"])));
+    invalidateSettingsCache();
+    expect(话(await 交接人工指定(走, 接, { 客户: 客 }, "没别人可接"))).toContain("1 位客户、2 个项目");
   });
   it("已停用同事进行中的项目：发起前数在内，接手确认后随客户过去", async () => {
     await prisma.entMember.update({ where: { userId: 接 }, data: { line: "内贸" } });
