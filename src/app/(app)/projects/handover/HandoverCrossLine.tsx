@@ -30,7 +30,7 @@ export type 跨线单 = {
   /** 框里换了接手人：行里的下拉跟着换 */
   选: (给: string) => void;
   /** 「全部交给」整批：框标题和后果几条（跟着框里换的接手人变） */
-  整批?: (给: string) => { 题: string; 后果: { 标: string; 级?: "警"; 话: string }[] };
+  整批?: (给: string, 看: 预看结果) => { 题: string; 后果: { 标: string; 级?: "警"; 话: string }[] };
 };
 
 /** 没有要人选的：需确认却处处和接手人同线时，按原线带上 */
@@ -57,6 +57,16 @@ function 排好(果: 预看结果): 预看结果["位们"] {
   return [...果.位们].sort((a, b) => (序.get(a.客户id) ?? 0) - (序.get(b.客户id) ?? 0));
 }
 
+/** 连点只认第一下：上一次预看没回来时回 null，什么都不做 */
+export function use交前看() {
+  const 在问 = useRef(false);
+  return async (...x: Parameters<typeof 交前看>) => {
+    if (在问.current) return null;
+    在问.current = true;
+    try { return await 交前看(...x); } finally { 在问.current = false; }
+  };
+}
+
 export async function 交前看(预看: 交接预看函数 | undefined, fromId: string, to: string, 对象: 对象): Promise<{ 弹?: 预看结果; 确认?: 线确认[] }> {
   const 看 = 预看 ? await 预看(fromId, to, 对象).catch(() => null) : null;
   if (!看) return {};
@@ -78,6 +88,8 @@ export default function HandoverCrossLine({ 单, fromId, 预看, 名, 问留, �
   /** 最近一次到了的预看；果 = null 是没问到。换人 / 重查期间仍摆旧的那份（灰着），已选的才留得住 */
   const [记, set记] = useState<{ 键: string; 果: 预看结果 | null }>({ 键: `${单.to}:0`, 果: 单.看 });
   const [位们, set位们] = useState(() => 排好(单.看));
+  /** 最近一次问到的预看：换人、重查期间仍是旧的那份，和 位们 同进退 */
+  const [近, set近] = useState(单.看);
   const [选, set选] = useState<(线确认结果 & { 位们: 预看结果["位们"] }) | null>(null);
   const [留, set留] = useState<{ 给: string; 话: string } | null>(null);
   const [错, set错] = useState<string | null>(null);
@@ -88,7 +100,7 @@ export default function HandoverCrossLine({ 单, fromId, 预看, 名, 问留, �
     if (!次) return; // 头一份用点「交这行」时取到的
     let 作废 = false;
     (单.平均 ? 单.平均.预看() : 函.current.预看(fromId, to, 单.对象)).then(
-      (果) => { if (!作废) { set记({ 键, 果 }); if (果) set位们(排好(果)); } },
+      (果) => { if (!作废) { set记({ 键, 果 }); if (果) { set位们(排好(果)); set近(果); } } },
       () => { if (!作废) set记({ 键, 果: null }); },
     );
     return () => { 作废 = true; };
@@ -118,8 +130,8 @@ export default function HandoverCrossLine({ 单, fromId, 预看, 名, 问留, �
     set次((n) => n + 1);
   };
 
-  const 整批 = 单.整批?.(to);
-  const 归 = new Map((记.果?.分法 ?? 单.看.分法 ?? []).flatMap((g) => g.客户.map((id) => [id, g.接手人] as const)));
+  const 整批 = 单.整批?.(to, 近);
+  const 归 = new Map((近.分法 ?? []).flatMap((g) => g.客户.map((id) => [id, g.接手人] as const)));
   const 钮 = 单.平均?.钮 ?? `${整批 ? "全部交给" : "交给"} ${名(to)}`;
   return (
     <Modal open centered title={整批?.题 ?? `交给「${名(to)}」`} onCancel={办 ? undefined : 关} width={520} className="ho-xl" destroyOnHidden
@@ -131,7 +143,7 @@ export default function HandoverCrossLine({ 单, fromId, 预看, 名, 问留, �
         {!单.平均 && <div className="ho-xl-who"><span>接手人</span>{选人(to, 换)}</div>}
         {整批 && <ul className="csq-list">{整批.后果.map((x) => <li key={x.标} className="csq-row"><span className="csq-tag" data-level={x.级 ?? "常"}>{x.标}</span><span className="csq-t">{x.话}</span></li>)}</ul>}
         {留?.给 === to && <Typography.Text type="warning">{留.话}</Typography.Text>}
-        <CrossLineConfirm 位们={位们} 忙={办 || !到了} 交接 组名={单.平均 && ((id) => 名(归.get(id) ?? ""))} on变={(r) => set选({ ...r, 位们 })} />
+        <CrossLineConfirm 位们={位们} 忙={办 || !到了} 交接 归={(id) => 归.get(id) ?? to} 组名={单.平均 && ((id) => 名(归.get(id) ?? ""))} on变={(r) => set选({ ...r, 位们 })} />
       </div>
       {/* 原因、还差几处不跟着滚：客户多时也一直看得见 */}
       <div className="ho-xl-foot">

@@ -1,5 +1,5 @@
 /**
- * T-1752 离职交接单条的业务线确认框：不用确认的不弹；没选齐不能发；整批两个钮；换人留住还适用的；拒 / 没发成写原因；390 点区够大。数据全是编的。
+ * T-1752 离职交接单条的业务线确认框：不用确认的不弹；没选齐不能发；整批两个钮；换人清掉已选；拒 / 没发成写原因；390 点区够大。数据全是编的。
  */
 import { 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -75,14 +75,14 @@ it("没选齐灰着并说差几处；整批两个钮、选完能改；发出的�
   await page.close();
 });
 
-it("换接手人：还适用的留着、不适用的清掉；回拒写原因、不能确认", async () => {
+it("换接手人：已选全部清掉（线是给原来那位选的）；回拒写原因、不能确认", async () => {
   const { page } = await 开({ u2: 看(null, 三处), u3: 看("内贸", 三处), u4: 看(null, 三处, "请上级来发起") });
   await page.getByRole("button", { name: "整批选外贸" }).click();
   await page.getByLabel("换接手人").selectOption("u3"); // 内贸接手：原来内贸的两处不用选了
-  await expect.poll(() => 选中(page)).toEqual(["外贸"]);
-  await page.getByLabel("换接手人").selectOption("u2"); // 换回来：那两处清掉了，没标的那处还在
-  await expect.poll(() => 选中(page)).toEqual([null, null, "外贸"]);
-  await page.getByText("业务线还差 2 处没选").waitFor();
+  await expect.poll(() => 选中(page)).toEqual([null]);
+  await page.getByLabel("换接手人").selectOption("u2"); // 换回来也要重选
+  await expect.poll(() => 选中(page)).toEqual([null, null, null]);
+  await page.getByText("业务线还差 3 处没选").waitFor();
   await page.getByLabel("换接手人").selectOption("u4");
   await page.getByText("请上级来发起").waitFor();
   expect(await 主(page).isDisabled()).toBe(true);
@@ -147,7 +147,7 @@ const 打页 = () => (页包 ??= build({ stdin: { loader: "tsx", resolveDir: pro
     const 预看=async(f,to,对象)=>{window.__看=对象;return {能发起:true,拒:null,位们:客户.map((c,i)=>({客户id:c.id,客户名:c.name,需确认:要确认,四样:{接手人线:null},对象:[{种:'客户',id:c.id,原负责人:'a',原线:线(i),名:c.name}]}))}};
     // 平均：第 i 位客户轮流给；__漏 = 名单变了、少最后一位
     const 平均预看=async(f,to,排,筛)=>{(window.__平看=window.__平看||[]).push([f,to,排,筛??null]);const 批=window.__漏?客户.slice(0,-1):客户;
-      const 归=(i)=>to[i%to.length],人线=(id)=>id==='x'?'内贸':id==='z'?'外贸':null;
+      if(window.__等)await new Promise((r)=>{window.__放=r});const 归=(i)=>to[(i+(window.__错位||0))%to.length],人线=(id)=>id==='x'?'内贸':id==='z'?'外贸':null;
       return {能发起:true,拒:null,单列:[],分法:to.map((t)=>({接手人:t,客户:批.filter((_,i)=>归(i)===t).map((c)=>c.id)})),
         位们:批.map((c,i)=>({客户id:c.id,客户名:c.name,需确认:要确认,四样:{接手人线:人线(归(i))},对象:[{种:'客户',id:c.id,原负责人:'a',原线:线(i),名:c.name}]}))}};
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={{algorithm:document.documentElement.dataset.mode==='dark'?theme.darkAlgorithm:theme.defaultAlgorithm}}><App><BusinessProvider value={DEFAULT_BUSINESS}>
@@ -277,3 +277,35 @@ it.each([[1280, "light"], [390, "light"], [1280, "dark"]] as const)("平均移�
   expect(errors).toEqual([]);
   await page.close();
 }, 90_000);
+
+it("平均移交重看后：换了接手人的客户清掉已选，没换的留着；一起走的位数跟着最近一次", async () => {
+  const { page, errors } = await 开页(9, true);
+  await 点平均(page);
+  const 框 = page.locator(".ant-modal.ho-xl");
+  await 框.getByText("9 位客户，连同", { exact: false }).waitFor();
+  await page.getByRole("button", { name: "整批选内贸" }).click();
+  await page.evaluate(() => { Reflect.set(window, "__回", [{ ok: false, error: "名单刚变过，请重新看一下" }]); Reflect.set(window, "__错位", 1); Reflect.set(window, "__漏", true); });
+  await 框.locator(".ant-modal-footer .ant-btn-primary").click();
+  await 框.getByText("8 位客户，连同", { exact: false }).waitFor();
+  expect((await 选中(page)).every((x) => x === null)).toBe(true); // 每位都换了人
+  expect(await 框.locator(".ant-modal-footer .ant-btn-primary").isDisabled()).toBe(true);
+  expect(errors).toEqual([]);
+  await page.close();
+}, 60_000);
+
+it.each([[false, "不用确认"], [true, "要确认"]] as const)("平均移交还在核对就点取消（%s %s）：不发起、不再弹框", async (要确认) => {
+  const { page, errors } = await 开页(4, 要确认);
+  await page.evaluate(() => { Reflect.set(window, "__等", true); });
+  await page.locator(".ls-ho-avg").first().click();
+  const 框 = page.locator(".ls-ho-avg-pop");
+  await 框.locator(".ant-btn-primary").click();
+  await expect.poll(() => 取(page, "__放").then(() => page.evaluate(() => typeof Reflect.get(window, "__放")))).toBe("function");
+  expect(await 框.getByRole("checkbox").first().isDisabled()).toBe(true);
+  await 框.getByRole("button", { name: /取\s*消/ }).click();
+  await page.evaluate(() => { (Reflect.get(window, "__放") as () => void)(); });
+  await page.waitForTimeout(500);
+  expect(await 取(page, "__调")).toBeUndefined();
+  expect(await page.locator(".ant-modal.ho-xl").count()).toBe(0);
+  expect(errors).toEqual([]);
+  await page.close();
+}, 60_000);
