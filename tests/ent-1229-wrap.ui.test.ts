@@ -31,7 +31,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-const 样 = () => 读全局样式() + ["finance/finance.css", "finance/shipment.css", "finance/StageCard.css", "proof-card.css"].map(f => 读样式文件(`(app)/projects/[id]/${f}`)).join("");
+const 样 = () => 读全局样式() + ["../../../../packs/finance/ui/projects/id/finance/finance.css", "../../../../packs/finance/ui/projects/id/finance/shipment.css", "../../../../packs/finance/ui/projects/id/finance/StageCard.css", "proof-card.css"].map(f => 读样式文件(`(app)/projects/[id]/${f}`)).join("");
 async function 开(景: string, width: number, 宽?: number) {
   const page = await browser.newPage({ viewport: { width, height: 844 } }); page.setDefaultTimeout(5000);
   await page.setContent(`<meta charset='utf-8'><body style='margin:0'><div id='root'${宽 ? ` style='width:${宽}px'` : ""}></div>`);

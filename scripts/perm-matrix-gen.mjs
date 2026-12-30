@@ -20,7 +20,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { 判断特征, 是动作文件 } from "./perm-matrix-shared.mjs";
+import { 判断特征, 是动作文件, 是库文件 } from "./perm-matrix-shared.mjs";
 
 const 仓库 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const 源根 = path.join(仓库, "src");
@@ -48,10 +48,11 @@ const 是路由文件 = (f) => path.basename(f) === "route.ts" && f.startsWith(p
 
 /** 共享的权限判定文件：入口文件本身没变、判定库变了，生成文件也该重生成。= src/lib 下命中 判断特征 的全部文件（B2-8 修复）+ 原来按文件名认的那几份（auth / team-scope / scope-sql 和 lib/enterprise 下 perm / role / visib / scope / guard / rules / permissions 类，判断特征没命中的也留着） */
 function 共享判定文件() {
-  const 集 = new Set(全部().map(相对).filter((r) => r.startsWith("src/lib/") && 判断特征.test(fs.readFileSync(path.join(仓库, r), "utf8"))));
-  const 目录 = path.join(源根, "lib/enterprise");
+  const 集 = new Set(全部().map(相对).filter((r) => 是库文件(r) && 判断特征.test(fs.readFileSync(path.join(仓库, r), "utf8"))));
   const 名 = /(perm|role|visib|scope|guard|rules|permissions)/i;
-  for (const n of fs.readdirSync(目录)) if (n.endsWith(".ts") && 名.test(n)) 集.add(相对(path.join(目录, n)));
+  const 包根 = path.join(源根, "packs");
+  const 目录们 = [path.join(源根, "lib/enterprise"), ...fs.readdirSync(包根).map((n) => path.join(包根, n, "lib")).filter((d) => fs.existsSync(d))];
+  for (const 目录 of 目录们) for (const n of fs.readdirSync(目录)) if (n.endsWith(".ts") && 名.test(n)) 集.add(相对(path.join(目录, n)));
   for (const f of [path.join(源根, "lib/auth.ts"), path.join(源根, "lib/team-scope.ts"), path.join(源根, "lib/scope-sql.ts")]) if (fs.existsSync(f)) 集.add(相对(f));
   return [...集].sort();
 }
@@ -91,7 +92,7 @@ function 缺口() {
     if (是路由文件(f) || 是动作文件(s) || !判断特征.test(s)) continue;
     const r = 相对(f);
     if (/\/(page|layout)\.tsx$/.test(r)) 页面.push(r);
-    else if (/\/(actions?|.*-actions?)\.ts$/.test(r) || r.startsWith("src/lib/")) 库.push(r);
+    else if (/\/(actions?|.*-actions?)\.ts$/.test(r) || 是库文件(r)) 库.push(r);
   }
   return { 页面: 页面.sort(), 库函数文件: 库.sort() };
 }

@@ -10,9 +10,9 @@ import { chromium, type Browser } from "playwright";
 import { 读全局样式, 读样式文件, 源 } from "./css-read";
 
 let browser: Browser; let bundle = ""; let css = "";
-const 页面样式 = ["(app)/customers/merge.css", "(app)/customers/[id]/history-changes.css", "(app)/customers/[id]/detail-1210.css", "(app)/invoicing/invoicing-page.css",
-  "(app)/invoicing/board/batches.css", "(app)/invoicing/board/todo.css", "(app)/overview/review-cards.css", "(app)/script-library/script-library-page.css",
-  "(app)/settings/settings.css", "(app)/settings/settings-frame.css", "(app)/channels/chan-kpi-cards.css", "dark.css"];
+const 页面样式 = ["(app)/customers/merge.css", "(app)/customers/[id]/history-changes.css", "(app)/customers/[id]/detail-1210.css", "../packs/finance/ui/invoicing/invoicing-page.css",
+  "../packs/finance/ui/invoicing/board/batches.css", "../packs/finance/ui/invoicing/board/todo.css", "../packs/board/ui/overview/review-cards.css", "../packs/coach/ui/script-library/script-library-page.css",
+  "(app)/settings/settings.css", "(app)/settings/settings-frame.css", "../packs/channels/ui/chan-kpi-cards.css", "dark.css"];
 
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `

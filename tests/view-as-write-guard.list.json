@@ -132,7 +132,7 @@
  "src/app/login/LoginForm.tsx",
  "src/components/CustomerSearchSelect.tsx",
  "src/components/EmptyState.tsx",
- "src/packs/finance/lib/components/FeeAlgoCard.tsx",
+ "src/packs/finance/ui/components/FeeAlgoCard.tsx",
  "src/components/FollowMethodSelect.tsx",
  "src/components/MobileNoteSheet.tsx",
  "src/components/NeedPhoneHint.tsx",

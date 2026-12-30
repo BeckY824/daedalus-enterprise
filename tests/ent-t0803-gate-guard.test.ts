@@ -48,7 +48,7 @@ export function 全部(目录: string): string[] {
   });
 }
 const 调模型 = /import\s*\{[^}]*\bchat(?:JSON|MessagesJSON|Tools|TextStream)\b[^}]*\}\s*from\s*"[^"]*llm"/;
-const 是AI侧 = (f: string, 文: string) => f.startsWith("src/lib/agent/") || f.startsWith("src/lib/mcp/") || 另加.includes(f) || (调模型.test(文) && f !== "src/lib/llm.ts");
+const 是AI侧 = (f: string, 文: string) => f.startsWith("src/lib/agent/") || /^src\/packs\/[a-z]+\/lib\/agent\//.test(f) || f.startsWith("src/lib/mcp/") || 另加.includes(f) || (调模型.test(文) && f !== "src/lib/llm.ts");
 
 /** 从开括号起到配对的闭括号 */
 function 括起来(文: string, 起: number): string {

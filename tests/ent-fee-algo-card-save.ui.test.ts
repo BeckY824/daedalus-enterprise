@@ -19,7 +19,7 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';
     import { App, ConfigProvider } from 'antd'; import zhCN from 'antd/locale/zh_CN';
-    import FeeAlgoCard from '@/packs/finance/lib/packs/finance/lib/components/FeeAlgoCard';
+    import FeeAlgoCard from '@/packs/finance/ui/components/FeeAlgoCard';
     const 造数据 = () => ({ 设置: { 模式: '算法', 居间费: true, 其他费用: true, 勾的字段: [] }, 扣: { 居间费: true, 其他费用: true }, 字段们: [], 角色选项: [], 填角色选项: [] });
     let root; const 画 = (d) => { root = root || createRoot(document.getElementById('root')); root.render(<ConfigProvider locale={zhCN}><App><FeeAlgoCard 数据={d} 能改={true}/></App></ConfigProvider>); };
     window.__画=()=>画(造数据());

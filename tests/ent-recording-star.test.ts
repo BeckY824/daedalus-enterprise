@@ -445,7 +445,7 @@ describe("待确认入口 = 勾选的确认类别里真能确认的人（1212A-6
     const 重 = await 提名(人们.other, org, 录音, "", 可见);
     expect(重).toMatchObject({ ok: false });
     expect(JSON.stringify(重)).not.toContain("话术库");
-    const 按钮 = fs.readFileSync(path.resolve(__dirname, "../src/packs/coach/lib/components/RecordingStarButton.tsx"), "utf8");
+    const 按钮 = fs.readFileSync(path.resolve(__dirname, "../src/packs/coach/ui/components/RecordingStarButton.tsx"), "utf8");
     expect(按钮).toContain("撤销录音提名");
     expect(按钮).toContain('data-testid="star-withdraw-inline"');
   });

@@ -47,7 +47,7 @@ async function 开(屏: string, 深 = false): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(10_000);
   await page.route("http://radius.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html${深 ? ' data-mode="dark"' : ""}><meta charset='utf-8'><div id='root'></div></html>` }));
   await page.goto(`http://radius.test/${encodeURIComponent(屏)}`);
-  for (const f of ["globals.css", "dark.css", "antd-dark.css", "(app)/invoicing/invoicing-page.css"]) await page.addStyleTag({ content: 读样式文件(f) });
+  for (const f of ["globals.css", "dark.css", "antd-dark.css", "../packs/finance/ui/invoicing/invoicing-page.css"]) await page.addStyleTag({ content: 读样式文件(f) });
   await page.addScriptTag({ content: 包 });
   await page.evaluate((k) => (window as unknown as { __画: (k: string) => void }).__画(k), 屏);
   await page.locator("#root .ant-btn:visible").first().waitFor();

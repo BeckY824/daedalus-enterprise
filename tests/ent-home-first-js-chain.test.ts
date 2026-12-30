@@ -56,7 +56,7 @@ describe("首页首屏不带财务板块的表单和规则", () => {
     expect(链.filter((f) => /components\/Proposal(Card|Batch)\.tsx$/.test(f))).toEqual([]);
   });
   it("没有财务表单、金额核算、发票凭证规则、改密码表单", () => {
-    const 不许 = /projects\/\[id\]\/finance\/(?!PriceLink)|invoicing\/|settings\/PasswordTab|finance-board\/money\.ts|lib\/project\/(finance-required|payment-pct|payment-fx|proof-rules)\.ts/;
+    const 不许 = /projects\/(\[id\]|id)\/finance\/(?!PriceLink)|invoicing\/|settings\/PasswordTab|packs\/finance\/lib\/board\/money\.ts|lib\/(project\/)?(finance-required|payment-pct|payment-fx|proof-rules)\.ts/;
     expect(链.filter((f) => 不许.test(f))).toEqual([]);
   });
 });

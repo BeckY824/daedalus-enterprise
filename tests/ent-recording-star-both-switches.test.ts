@@ -112,7 +112,7 @@ describe("两个开关一起开：销售不在话术库名单", () => {
     expect(再.ok).toBe(false);
     expect(JSON.stringify(再)).not.toContain("话术库");
     // 按钮组件里用户看得到的字（去掉注释行）不含「话术库」
-    const 按钮 = 读("src/packs/coach/lib/components/RecordingStarButton.tsx").split("\n").filter((l) => !/^\s*(\/\*\*|\*|\/\/)/.test(l)).join("\n");
+    const 按钮 = 读("src/packs/coach/ui/components/RecordingStarButton.tsx").split("\n").filter((l) => !/^\s*(\/\*\*|\*|\/\/)/.test(l)).join("\n");
     expect(按钮).not.toContain("话术库");
   });
   it("确认后销售看得到「已加精」，话术进了话术库（名单里的人查得到），销售本人仍进不去", async () => {

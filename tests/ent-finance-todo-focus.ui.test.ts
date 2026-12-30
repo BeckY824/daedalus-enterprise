@@ -21,7 +21,7 @@ afterAll(async () => { await browser?.close(); });
 async function 开页(q: { 类?: string; id: string; 在: boolean; 页: number; 话?: string }) {
   const page = await browser.newPage(); page.setDefaultTimeout(5000);
   await page.setContent("<meta charset='utf-8'><div id='root'></div>");
-  await page.addStyleTag({ content: 读样式文件("(app)/invoicing/board/todo.css") });
+  await page.addStyleTag({ content: 读样式文件("../packs/finance/ui/invoicing/board/todo.css") });
   await page.addScriptTag({ content: `window.q=${JSON.stringify(q)};` });
   await page.addScriptTag({ content: bundle });
   await page.locator('[data-id="c"]').waitFor({ state: "attached" });

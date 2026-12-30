@@ -1,6 +1,6 @@
 import { 读项目话和联系人负责人, 页面待办计划 } from "./todo-page-data";
 import { 客户移交两样 } from "@/lib/enterprise/handover-waiting"; import { 能报分错线, 客户的分错线 } from "@/lib/enterprise/line-fix";
-import "./detail-1210.css"; import "../merge-soft.css"; import "../../projects/[id]/contract-card.css"; import "../../projects/[id]/timeline.css"; import "../../projects/[id]/proof-card.css"; import "../../projects/[id]/fee-card.css"; import "@/packs/finance/ui/projects/id/finance/finance.css"; import "@/packs/finance/ui/projects/id/finance/shipment.css"; import "@/packs/finance/ui/projects/id/finance/PlatformCard.css"; import "@/packs/finance/ui/projects/id/finance/RefundCard.css"; import "@/packs/finance/ui/projects/id/finance/StageCard.css"; import "@/packs/finance/ui/projects/id/finance/contract-ocr.css"; import "@/packs/finance/ui/projects/id/finance/ShipSteps.css"; // 项目页会跳到这里显示同一套卡（T-0832）
+import "./detail-1210.css"; import "../merge-soft.css"; import "../../projects/[id]/contract-card.css"; import "../../projects/[id]/timeline.css"; import "../../projects/[id]/proof-card.css"; import "../../projects/[id]/fee-card.css"; import "@/packs/project-css"; // 项目页会跳到这里显示同一套卡（T-0832）
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { 后售项目们 } from "@/lib/project/after-sale"; import { 负责人显示名 } from "@/lib/pool";

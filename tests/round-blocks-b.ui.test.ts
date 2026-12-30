@@ -15,7 +15,7 @@ import { 导出名 } from "./helpers/action-stubs";
 import { 读全局样式, 读样式文件 } from "./css-read";
 
 const 区 = path.resolve("src/app/(app)");
-const 样式们 = ["invoicing/invoicing-page.css", "customers/merge.css", "customers/dupes/dupes.css", "projects/handover/handover.css", "feishu-inbox/feishu-inbox.css", "customers/[id]/detail-1210.css", "tri-state-ui.css"];
+const 样式们 = ["../../packs/finance/ui/invoicing/invoicing-page.css", "customers/merge.css", "customers/dupes/dupes.css", "projects/handover/handover.css", "../../packs/feishu/ui/feishu-inbox/feishu-inbox.css", "customers/[id]/detail-1210.css", "tri-state-ui.css"];
 let browser: Browser, 包: string;
 
 const 桩: Plugin = { name: "round-blocks-b", setup(b) {

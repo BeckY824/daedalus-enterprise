@@ -1,13 +1,9 @@
 import "../../customers/[id]/detail-1210.css";
-import "./contract-card.css"; import "@/packs/finance/ui/projects/id/finance/contract-ocr.css"; import "@/packs/finance/ui/projects/id/finance/ShipSteps.css";
+import "./contract-card.css";
 import "./timeline.css";
 import "./proof-card.css";
 import "./fee-card.css";
-import "@/packs/finance/ui/projects/id/finance/finance.css";
-import "@/packs/finance/ui/projects/id/finance/shipment.css";
-import "@/packs/finance/ui/projects/id/finance/PlatformCard.css";
-import "@/packs/finance/ui/projects/id/finance/RefundCard.css";
-import "@/packs/finance/ui/projects/id/finance/StageCard.css";
+import "@/packs/project-css";
 import { notFound, redirect } from "next/navigation";
 import { Result } from "antd";
 import { 项目页口 } from "@/packs/project-page";

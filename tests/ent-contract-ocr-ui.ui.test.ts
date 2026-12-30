@@ -45,7 +45,7 @@ async function 开(识别: object | null = { 已有阶段: false }, 队: object[
   await page.route("http://cocr.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.route("**/api/contract/ocr**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(队.shift() ?? { ok: false, error: "没有了" }) }));
   await page.route("**/api/attachments**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
-  await page.goto("http://cocr.test/"); await page.addStyleTag({ content: 读全局样式() + ["contract-card.css", "finance/contract-ocr.css", "finance/StageCard.css"].map((f) => fs.readFileSync(path.resolve("src/app/(app)/projects/[id]", f), "utf8")).join("") });
+  await page.goto("http://cocr.test/"); await page.addStyleTag({ content: 读全局样式() + ["contract-card.css", "../../../../packs/finance/ui/projects/id/finance/contract-ocr.css", "../../../../packs/finance/ui/projects/id/finance/StageCard.css"].map((f) => fs.readFileSync(path.resolve("src/app/(app)/projects/[id]", f), "utf8")).join("") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([a, b]) => (window as unknown as W).__render(a as object, b as object), [卡(识别 ?? undefined), 阶段数据]);
   return page;

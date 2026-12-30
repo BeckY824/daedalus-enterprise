@@ -10,7 +10,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { 读全局样式 } from "./css-read";
 
 let browser: Browser, 包: string;
-const 页样式 = ["channels/chan-drawer.css", "settings/scene-pack.css", "settings/settings.css", "settings/settings-1214.css"]
+const 页样式 = ["../../packs/channels/ui/chan-drawer.css", "settings/scene-pack.css", "settings/settings.css", "settings/settings-1214.css"]
   .map((f) => readFileSync(path.resolve("src/app/(app)", f), "utf8")).join("\n");
 
 const plugin: Plugin = { name: "audit", setup(b) {

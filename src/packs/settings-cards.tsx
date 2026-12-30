@@ -14,7 +14,7 @@ import CoachDeskCard from "@/packs/coach/ui/settings/CoachDeskCard";
 import SkillScoreCard from "@/packs/coach/ui/settings/SkillScoreCard";
 import FeishuConnectCard from "@/packs/feishu/ui/settings/FeishuConnectCard";
 import FeishuPushSwitch from "@/packs/feishu/ui/settings/FeishuPushSwitch";
-import FeeAlgoCard from "@/packs/finance/lib/packs/finance/lib/components/FeeAlgoCard";
+import FeeAlgoCard from "@/packs/finance/ui/components/FeeAlgoCard";
 import type { 包名 } from "@/lib/pack-slots";
 
 export type { 财务提成比例 } from "@/packs/finance/ui/settings/FinanceRatesTab";

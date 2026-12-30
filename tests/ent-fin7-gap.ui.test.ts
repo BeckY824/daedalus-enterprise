@@ -33,7 +33,7 @@ afterAll(async () => { await browser?.close(); });
 async function 开(景: string, width: number) {
   const page = await browser.newPage({ viewport: { width, height: 844 } }); page.setDefaultTimeout(5000);
   await page.setContent("<meta charset='utf-8'><body style='margin:0'><div id='root'></div>");
-  await page.addStyleTag({ content: 读全局样式() + 读样式文件("(app)/projects/[id]/finance/shipment.css") });
+  await page.addStyleTag({ content: 读全局样式() + 读样式文件("../packs/finance/ui/projects/id/finance/shipment.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(n => (window as unknown as { __开: (x: string) => void }).__开(n), 景);
   await page.locator("#root *").first().waitFor();

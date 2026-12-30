@@ -43,7 +43,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-const 样式 = () => 读全局样式() + ["todo.css", "drawer.css"].map((f) => fs.readFileSync(path.resolve("src/app/(app)/invoicing/board", f), "utf8")).join("");
+const 样式 = () => 读全局样式() + ["todo.css", "drawer.css"].map((f) => fs.readFileSync(path.resolve("src/packs/finance/ui/invoicing/board", f), "utf8")).join("");
 const 合同行 = { id: "甲", projectId: "p-甲", 客户: "编造客户", 项目: "编造项目甲", 金额: 2000, 原金额: 10000, 币种: "CNY", 原币种: "CNY", 种类: "改金额", 看到的: "待审", 提人: "测试销售甲", 天: 1, 链: "/x", 能办: true };
 const 数据 = { 放行: [], 底价: [], 到账: [], 退款: [], 合同: [合同行], 开票: [], 取消: [], 退货: [], 结算: [], 追款人们: [] };
 type W = typeof globalThis & { __calls?: unknown[][]; __详?: unknown; __render: (d: object) => void };

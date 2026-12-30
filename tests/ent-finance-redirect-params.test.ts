@@ -39,7 +39,7 @@ describe("项目页转客户页：财务参数", () => {
 
 it("财务消息带的落点（到卡）转到客户页都带得过去（T-1549）", async () => {
   const { readdirSync, readFileSync } = await import("node:fs");
-  const 目 = "src/lib/project/finance-board/";
+  const 目 = "src/packs/finance/lib/board/";
   const 名们 = [...new Set(readdirSync(目).filter((n) => n.endsWith(".ts")).flatMap((n) => [...readFileSync(目 + n, "utf8").matchAll(/到卡\([^,]+, (\S+落点)\)/g)].map((m) => m[1])))];
   const 值: Record<string, string> = { ...(await import("@/lib/project/proof-card")), ...(await import("@/lib/project/contract-card")), ...(await import("@/lib/project/finance-board/states")) } as never;
   expect(名们.sort()).toEqual(["发货卡落点", "发票卡落点", "变更卡落点", "开票申请落点", "退款卡落点", "金额总览落点", "回款落点", "合同补充落点", "交付落点", "提成落点", "付款阶段落点"].sort());

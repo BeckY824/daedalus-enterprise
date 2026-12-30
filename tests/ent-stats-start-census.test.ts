@@ -18,6 +18,8 @@ const 走 = (目录: string): string[] =>
 /** 统计入口所在的位置（正则，对相对仓库根的路径）：数据页 / 复盘 / 渠道 / 首页卡 / 问数 / 看板取数 */
 const 统计入口文件们: RegExp[] = [
   /^src\/app\/\(app\)\/overview\/[^/]+\.tsx?$/,
+  /^src\/packs\/(board|channels)\/ui\/(overview\/)?[^/]+\.tsx?$/,
+  /^src\/packs\/(board|channels)\/lib\/[^/]+-db\.ts$/,
   /^src\/lib\/project\/(review-[a-z-]+|eff-talk|home-cards)-db\.ts$/,
   /^src\/lib\/project\/(eff-talk-db|board-todos-db|blocker)\.ts$/,
   /^src\/lib\/enterprise\/channel-[a-z-]+-db\.ts$/,

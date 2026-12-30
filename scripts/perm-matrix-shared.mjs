@@ -9,6 +9,9 @@ import path from "node:path";
 export const 判断特征 = /\b(requireUser|requireAdmin|getCurrentUser|getSessionUser|bizRole|isAdmin)\b|是总管理|是销售管理|业务角色|role\s*(===|!==)\s*["'](ADMIN|MANAGER|SALES)["']/;
 export const 是动作文件 = (s) => /^(\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*["']use server["']/.test(s);
 
+/** 库文件：底座的 src/lib/，和各功能包自己的 src/packs/<包名>/lib/ */
+export const 是库文件 = (rel) => rel.startsWith("src/lib/") || /^src\/packs\/[^/]+\/lib\//.test(rel);
+
 /** 固定要选中的两份矩阵测试 */
 export const 矩阵用例 = ["tests/permissions/matrix.test.ts", "tests/permissions/matrix-generated.test.ts"];
 
@@ -18,9 +21,9 @@ export function 矩阵相关(root, rel) {
   if (/(^|\/)route\.ts$/.test(rel)) return true;
   const f = path.join(root, rel);
   // 文件已删（无内容可读）：src/app/ 或 src/lib/ 下任何 .ts/.tsx 被删都算矩阵相关（route.ts 上面已按路径判）；宁多选不漏选
-  if (!fs.existsSync(f)) return /^src\/(app|lib)\//.test(rel);
+  if (!fs.existsSync(f)) return /^src\/(app|lib|packs)\//.test(rel);
   const s = fs.readFileSync(f, "utf8");
-  return 是动作文件(s) || (rel.startsWith("src/lib/") && 判断特征.test(s));
+  return 是动作文件(s) || (是库文件(rel) && 判断特征.test(s));
 }
 
 /** 改动文件们命中矩阵相关 → 两份矩阵测试；否则空 */

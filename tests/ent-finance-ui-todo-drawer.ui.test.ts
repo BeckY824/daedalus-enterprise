@@ -43,7 +43,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-const 样式 = () => 读全局样式() + ["todo.css", "drawer.css"].map((f) => fs.readFileSync(path.resolve("src/app/(app)/invoicing/board", f), "utf8")).join("");
+const 样式 = () => 读全局样式() + ["todo.css", "drawer.css"].map((f) => fs.readFileSync(path.resolve("src/packs/finance/ui/invoicing/board", f), "utf8")).join("");
 const 行 = (id: string, n: number, 证 = true) => ({
   id, projectId: `p-${id}`, 客户: "编造客户", 项目: `编造项目${id}`, 金额: n, 币种: "CNY", 提人: "测试销售甲", 天: 1, 链: "/x", 能办: true,
   付款方: "编造付款方", 到账日: "D", 凭证: 证 ? [{ id: `f-${id}`, name: "回单.png" }] : [], 凭证退回过: false, 平台单: false,

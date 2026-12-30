@@ -31,7 +31,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-const 样 = () => 读全局样式() + 读样式文件("(app)/projects/[id]/contract-card.css") + 读样式文件("(app)/projects/[id]/finance/finance.css") + 读样式文件("(app)/projects/[id]/finance/shipment.css");
+const 样 = () => 读全局样式() + 读样式文件("(app)/projects/[id]/contract-card.css") + 读样式文件("../packs/finance/ui/projects/id/finance/finance.css") + 读样式文件("../packs/finance/ui/projects/id/finance/shipment.css");
 async function 开(width: number, 尾 = "/", 宽 = 0, 垫 = false) {
   const page = await browser.newPage({ viewport: { width, height: 844 } }); page.setDefaultTimeout(5000);
   await page.route("http://land.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><meta name='viewport' content='width=device-width'><head><script>${落点保住脚本}</script></head><body style='margin:0'>${垫 ? "<div style='height:1500px'></div>" : ""}<div id='root' style='${宽 ? `width:${宽}px` : "padding:12px"}'></div>${垫 ? "<div style='height:2000px'></div>" : ""}` }));
