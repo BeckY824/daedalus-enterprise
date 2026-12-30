@@ -31,9 +31,13 @@ const 稿上限 = 600;
 const 等多久毫秒 = 45_000;
 const 不可用话 = "建议回复现在用不了";
 
-/** 抹联系方式 认不全的微信号写法（「加我V abc123」「薇信：abc123」） */
+/** 抹联系方式 认不全的微信号写法（「加我V abc123」「薇信：abc123」「我的v是abc123」） */
 const 漏网微信 = /((?:加(?:我|一下)?(?:个)?[ \t]*(?:v|微|薇信|威信)|微信|薇信|v信)[^A-Za-z0-9\n\[]{0,6})[A-Za-z][-_A-Za-z0-9]{5,19}/gi;
-const 打码 = (s: string) => 抹联系方式(s).replace(漏网微信, "$1[账号]");
+// 「加我」「企微」后面常跟产品词，账号里带数字或下划线才遮
+const 漏网账号 = /((?:加我|企微|(?<![A-Za-z])v[ \t]*(?:是|号是?))[ \t:：]{0,3})(?=[-A-Za-z]*[\d_])[A-Za-z][-_A-Za-z0-9]{5,19}/gi;
+/** 「这是我微信号」下一行整行是号 */
+const 下行账号 = /((?:微信|薇信|威信|企微|v信|加我)[^\n]{0,6}\r?\n[ \t]*)[A-Za-z][-_A-Za-z0-9]{5,19}(?=[ \t\r]*(?:\n|$))/gi;
+const 打码 = (s: string) => 抹联系方式(s).replace(漏网微信, "$1[账号]").replace(漏网账号, "$1[账号]").replace(下行账号, "$1[账号]");
 
 type 人 = Awaited<ReturnType<typeof requireUser>>;
 
@@ -87,19 +91,24 @@ async function 起草回复(me: 人, 聊天: string, 要求: string): Promise<�
 ${净聊天}
 </聊天>
 ${净要求 ? `\n销售这次的要求：${净要求}\n` : ""}
-要求：像微信里人打的字，简短自然；价格、交期、数量只能用聊天和打法里有的，没有就别报；[号码]、[账号]、[邮箱] 是遮住的内容，不要写进回复；不编没聊过的事。${打法.段}
+要求：像微信里人打的字，简短自然；价格、交期、数量只能用聊天和打法里有的，没有就别报；[号码]、[账号]、[邮箱] 是遮住的内容，不要写进回复；不编没聊过的事。
+聊天最后一句如果其实是你（销售「${me.name}」）自己说的（聊天里可能显示的是你的昵称），就不用拟，message 回空字符串。${打法.段}
 
 输出严格 JSON：{"message": "..."}（打法编号那一行写在 message 的最后）`;
 
   let 稿: string;
+  let 回空 = false;
   try {
     const raw = (await chatJSON(prompt, { feature: "draft", timeoutMs: 等多久毫秒 })) as { message?: unknown } | null;
     稿 = typeof raw?.message === "string" ? raw.message.trim() : "";
+    回空 = typeof raw?.message === "string" && !稿;
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "没拟出来，请稍后再试" };
   }
   const { 正文, 尾 } = 出处滤(打法.名单, () => {}).收尾(稿);
   const 成稿 = 编数换空位(正文.trim().slice(0, 稿上限), `${净聊天}\n${净要求}\n${打法.原文}`).replace(/\[+(号码|账号|邮箱)\]+/g, "〔$1〕");
+  // 只带了打法编号那一行也算回空
+  if (回空 || (稿 && !正文.trim())) return { ok: true, 等客户: true };
   if (!成稿) return { ok: false, error: "没拟出来，请再试一次" };
   await recordAiUse(me, "reply", "拟了一条建议回复");
   return { ok: true, 稿: 成稿, ...(尾 ? { 出处: 尾 } : {}) };
