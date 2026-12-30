@@ -24,6 +24,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 分给你通知 } from "@/lib/enterprise/notice-sources";
 import { 飞书推送开关键, 清飞书推送令牌 } from "@/packs/feishu/lib/feishu-push";
 import { assignSalesOwner, patchCustomer, saveCustomer } from "@/app/(app)/customers/actions";
+import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 建档向导, 编辑项目, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 无负责人占位邮箱 } from "@/lib/pool";
@@ -172,8 +173,16 @@ describe("assignSalesOwner（直接换负责人）", () => {
     invalidateSettingsCache();
     const c = await 客户("客户一", 销售);
     // P-转-16（11-10）起批量转同单条：系统管理员直接转，负责人本人转自己的走申请——由负责人本人发起
+    await prisma.entMember.update({ where: { userId: 销售 }, data: { managerId: 老板 } });
+    忘掉企业版范围();
     当(销售, "销售甲");
     expect(await assignSalesOwner([c], 另一销售, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true });
+    expect(await 分配通知们()).toEqual([]);
+    // 先过直属上级审核（T-1752）：审过之前接手人收不到，审过才收到交接通知
+    const h = await prisma.entHandover.findFirstOrThrow({ where: { status: "待审核" } });
+    expect(await prisma.entNotice.count({ where: { kind: "交接", userId: 另一销售 } })).toBe(0);
+    当(老板, "老板", "ADMIN");
+    expect(await 审核通过交接(h.id, h.toUserId)).toMatchObject({ ok: true });
     expect(await 分配通知们()).toEqual([]);
     expect(await prisma.entNotice.count({ where: { kind: "交接", userId: 另一销售 } })).toBe(1);
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).salesOwnerId).toBe(销售);

@@ -15,6 +15,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 审核通过交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 转项目通知 } from "@/lib/enterprise/notice-sources";
 import { 接手退回开票键头, 收回接手退回开票 } from "@/packs/finance/lib/board/invoice-ask-taken";
 import { 通知开好了, 读开票卡 } from "@/packs/finance/lib/board/invoice-ask-db";
@@ -44,6 +45,8 @@ const 提醒 = () => prisma.entNotice.findMany({ where: { userId: 乙.id, dedupe
 const 移交确认 = async (ids: string[]) => {
   当(甲); await assignSalesOwner(ids, 乙.id, null, undefined, { 说明: "测试原因" });
   const h = await prisma.entHandover.findFirstOrThrow();
+  // 本人发起的先过直属上级审核（T-1752）
+  当(管); expect(await 审核通过交接(h.id, h.toUserId)).toMatchObject({ ok: true });
   当(乙); return 确认交接(h.id);
 };
 
