@@ -6,7 +6,7 @@
  *   - 取数批量：一批项目一次查 EntProjectFeeValue（分段），不是每个项目多查一次
  * 字段增删改和值的存取在 fee-fields-admin.ts / fee-values.ts
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { getSetting } from "@/lib/settings";
 import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -14,6 +14,8 @@ import { 结算开着 } from "./settle-switch";
 import { 设其他费用已迁出镜像 } from "./fee-other-mirror";
 import { 业务角色 } from "@/lib/sync/dept-policy";
 import { 开票比分母, type 可开票算法, type 费用扣口径 } from "./invoice-amount";
+
+const prisma = 包库("财务");
 
 export const 算法设置键 = "feeAlgo";
 

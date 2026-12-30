@@ -19,7 +19,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 负责人和上级 } from "@/lib/enterprise/org-core";
 import { 打得开的 } from "./finance-board/visible";
 import { notify } from "@/lib/enterprise/notify";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 固定实际提成, 算固定, 提醒补底价, 补底价键, 能判待判定, 待判定的人们 } from "./commission-db";
 import { 是交付 } from "./nodes";
 import { 打得开项目 } from "./finance-board/visible";
@@ -39,6 +39,9 @@ import { 线下结清动作, 撤销线下结清动作 } from "./settle-words";
 export { 线下结清动作, 撤销线下结清动作 };
 import { 到卡, 提成落点 } from "./proof-card";
 import { 只有系统管理员能标话, 只有财务能判话 } from "./commission-offline-words";
+
+const prisma = 包库("财务");
+
 export { 线下结清文案, 只有系统管理员能标话, 待判定文案, 只有财务能判话 } from "./commission-offline-words";
 export const 判待判定线下动作 = "commission-pending-offline";
 export const 判待判定系统算动作 = "commission-pending-system";

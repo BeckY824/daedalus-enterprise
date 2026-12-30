@@ -17,7 +17,7 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { prisma } from "@/lib/prisma";
+import { 包库带原始 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 结算开着 } from "./settle-switch";
@@ -29,6 +29,8 @@ import { 字段权限key, 字段级别of, 规整字段配置 } from "@/lib/enter
 import { getSetting } from "@/lib/settings";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+
+const prisma = 包库带原始("财务");
 
 export const 迁出字段名 = "其他费用";
 export const 标记键 = 其他费用迁出标记键;

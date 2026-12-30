@@ -7,7 +7,7 @@
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import type { EntProjectPayment } from "@/generated/prisma";
 import { 分段查 } from "../sql-chunk";
-import { prisma } from "../prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 查完再写 } from "../check-then-write";
 import { beijingDay, beijingWallIso } from "../business-clock";
 import { 记卡记号 } from "@/lib/enterprise/ai-card-once";
@@ -38,6 +38,8 @@ import { 启用后登记, 启用时间 } from "./finance-board/settings";
 import type { 已退款 } from "./payment-pct";
 import type { 归哪份 } from "./finance-board/money";
 import { 查同款回款, 同款话, type 同款回款 } from "./payment-dup";
+
+const prisma = 包库("财务");
 
 type 谁 = { id: string; role: string };
 

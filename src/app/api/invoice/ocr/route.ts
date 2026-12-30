@@ -9,7 +9,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
 import { 处理发票识别 } from "@/lib/invoice-ocr/handle";
 import { 外贸项目 } from "@/lib/project/foreign-line";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
+
+const prisma = 包库("财务");
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

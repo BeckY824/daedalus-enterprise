@@ -9,7 +9,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Prisma } from "@/generated/prisma";
 import { 默认币种 } from "@/lib/currency";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { readSecretStrict } from "@/lib/secret";
 import { 看全部 } from "@/lib/team-scope";
@@ -20,6 +20,8 @@ import { 没固定的原因 } from "./settle-unfixed";
 import { 每人选口径开着 } from "./settle-pick-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 确认会固定话, 确认不固定话, 提成设置刚改过话, 汇率刚改过话 } from "./settle-words";
+
+const prisma = 包库("财务");
 
 export type 确认后提成 = { 会固定: boolean; 话: string; 核对码?: string };
 type 看得到集 = ReadonlySet<string> | undefined;

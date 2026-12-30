@@ -9,7 +9,7 @@
  *   - 外币结算没有赢单日汇率：知道哪天进的订单 = 写之前自动取；不知道 = 这一单不写，先在项目里补。
  */
 import { createHash } from "node:crypto";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能填结算, 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
@@ -39,6 +39,8 @@ import { 结算底价名 } from "./settle-names";
 import { 能导核对表, 取核对行们, type 核对行们 } from "./recon-export";
 import { 作废字, 备注头, 已确认字, 底价头们, 底价币种头, 核对列们, 校验头, 编号头, 行校验of, 规整文字, 订单编号头, 页名, 改成, type 格值, type 数据页 } from "./recon-sheet";
 import { 可填列们, 数据页们, 规整格, 认改成格, type 读到的表 } from "./recon-read";
+
+const prisma = 包库("财务");
 
 export { 读核对表 } from "./recon-read";
 

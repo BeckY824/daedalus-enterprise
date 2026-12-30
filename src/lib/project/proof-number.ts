@@ -1,6 +1,6 @@
 /** 同号发票：查现在已录的、判能不能用这个号码、要不要财务核对（从 proof-db.ts 拆出）。服务端专用，只给 proof-db.ts 用 */
 import { createHash } from "node:crypto";
-import type { prisma } from "@/lib/prisma";
+import type { PrismaClient } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
@@ -13,7 +13,7 @@ export type 号行 = { id: string; projectId: string; amount: number | null; cur
  * 这个号码现在有效（没作废）的发票，可排除一行（改自己时）。连回收站里的订单一起查（唯一索引不看回收站，查重也不能看不见），
  * 每行带「录在哪个订单、谁录的」（订单名按公海名打码处理）。只有财务名单和系统管理员走到这里，写订单名不算越权。
  */
-export const 查号 = (tx: { entProjectInvoice: typeof prisma.entProjectInvoice; user: typeof prisma.user }, 号: string, 排除: string | null): Promise<号行[]> =>
+export const 查号 = (tx: { entProjectInvoice: PrismaClient["entProjectInvoice"]; user: PrismaClient["user"] }, 号: string, 排除: string | null): Promise<号行[]> =>
   看已删(() => 看全部(async () => {
     const 行们 = await tx.entProjectInvoice.findMany({
       where: { invoiceNo: 号, voidedAt: null, ...(排除 ? { id: { not: 排除 } } : {}) }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],

@@ -1,6 +1,6 @@
 /** 录 / 改发票后回给界面的已开票合计和超开提醒。从 proof-db.ts 搬出（T-1056，只为它不再变长） */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 口径, 发票合计生效 } from "./proof-switch";
@@ -8,6 +8,8 @@ import { 开票分母含算法 } from "./fee-algo";
 import { 费用口径of } from "./invoiced-state";
 import { 开票超可开票话 } from "./settle-view";
 import { 已开票合计of, 超可开票, type 已开票合计结果 } from "./proof-rules";
+
+const prisma = 包库("财务");
 
 type 项目行 = Parameters<typeof 开票分母含算法>[1] & { invoicedAmount: number | null; currency: string; contractCurrency: string | null };
 

@@ -1,5 +1,5 @@
 /** 提成固定以后改了分配（T-1572）或更正了合计（T-1573）：告诉金额变了的人和财务。只补通知，谁能改不变。改完、记完日志再调，从不抛 */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 金额 as 金额格式 } from "@/lib/currency";
@@ -15,6 +15,8 @@ import { 财务名单们 } from "./finance-required-db";
 import { 订单展示金额含来源, 订单金额列 } from "./order-amount";
 import { 到卡, 提成落点 } from "./proof-card";
 import { 结算开着 } from "./settle-switch";
+
+const prisma = 包库("财务");
 
 const 数of = (们: readonly 每人一份[], id: string) => 们.find((x) => x.userId === id)?.金额 ?? 0;
 

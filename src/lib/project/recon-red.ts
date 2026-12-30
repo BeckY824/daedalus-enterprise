@@ -3,11 +3,13 @@
  * 按读结果时的发票现状算，只给订单名和发票号码；不落批次表。
  */
 import { 分段查 } from "@/lib/sql-chunk";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 单名 } from "./finance-board/proof-extra";
 import { 红字要问, 作废要问 } from "./proof-rules";
 import type { 步 } from "./recon-steps";
+
+const prisma = 包库("财务");
 
 export type 照记红字 = { 订单: string; 号码: string };
 

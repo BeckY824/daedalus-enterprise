@@ -3,12 +3,14 @@
  * 只数没删的、没手改过的项目（手改值不动）；币种和合同币种不同的自定义费用本来就不减，另数一句。
  * 用的是和真算同一个 可开票金额()，旧设置 = 库里现在存的（没存过 = 默认），新设置 = 传进来的；不写库
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 费用口径of } from "./invoiced-state";
 import { 可开票金额, type 可开票算法 } from "./invoice-amount";
 import { 改写合同列 } from "./contracts-db";
 import { 读已存算法设置, 默认算法设置, 规整算法设置, type 算法设置, type 费用库 } from "./fee-algo";
+
+const prisma = 包库("财务");
 
 export type 影响数 = { 影响: number; 币种不同: number };
 

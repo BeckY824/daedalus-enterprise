@@ -12,7 +12,7 @@ import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 红冲清零号们 } from "./red-zero";
 import { 改写合同列 } from "./contracts-db";
 import { 改写已开票列 } from "./proof-db";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -32,6 +32,8 @@ import type { 费用扣口径 } from "./invoice-amount";
 import { 读算法包, 带自定义费用, type 算法包 } from "./fee-algo";
 import { 实际扣口径, 算式文字 } from "./fee-formula";
 import { 我看得到的费用字段集 } from "./fee-values";
+
+const prisma = 包库("财务");
 
 /** yes / no 是去勾选之前的两档（去勾选开着时 yes = 已开票金额 > 0、no = 未开）；后四档按已开票金额算，只在去勾选开着时认 */
 export const 开票状态们 = ["", "yes", "no", ...开票三态们] as const;

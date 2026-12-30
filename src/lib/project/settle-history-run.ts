@@ -5,11 +5,13 @@
  */
 import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync } from "node:fs";
 import path from "node:path";
-import { prisma } from "@/lib/prisma";
+import { 包库带原始 } from "@/lib/pack-db";
 import {
   读范围, 汇总, 核期望, 造名单, 写入, 回读, 算撤回, 撤回, 回读撤, 核操作人, 核对,
   type 期望数, type 名单文件, type 操作人, type 留痕写法, type 数结果, type 撤回跳过原因, type 核对结果,
 } from "./settle-history";
+
+const prisma = 包库带原始("财务");
 
 export type 迁移选项 = {
   现在: Date;

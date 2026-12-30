@@ -9,7 +9,7 @@ import { type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 不在了 } from "@/lib/not-there";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -17,6 +17,8 @@ import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 建发票, 改发票, 作废发票, 确认回款, 撤销回款确认, 退回凭证, 列凭证附件, 删凭证附件, type 凭证挂在 } from "@/lib/project/proof-db";
 import { 记手续费 } from "@/lib/project/bank-fee-db";
 import { 作废要原因话, 撤销要原因话, 退回要原因话, 撤销原因上限 } from "@/lib/project/proof-rules";
+
+const prisma = 包库("财务");
 
 function 刷新(projectId: string) {
   revalidatePath("/projects");

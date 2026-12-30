@@ -7,7 +7,7 @@
  */
 import { 分段查 } from "@/lib/sql-chunk";
 import dayjs from "dayjs";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 合计文字 } from "@/lib/currency";
 import { 要写东西 } from "./empty-answer";
 import { 看全部 } from "@/lib/team-scope";
@@ -22,6 +22,8 @@ import type { 提到的客户 } from "./run";
 import type { ToolContext } from "./tool-context";
 import { TOOLS } from "./tools";
 import { 回款合计, type 回款料 } from "./payment-totals";
+
+const prisma = 包库("财务");
 
 /** 疑 = 名字里带「公司」「合同」这类字，可能问的不只是名字：只在原样等于一位客户或一个项目时接。
  *  类 = 末尾是「客户」「项目」又没带引号（「重点客户」「本地的项目」），多半问的是一类：要原样相等，或「客户 + 项目里的词」对得上才接。整个名字正好在一对引号里的不受这两条限制 */

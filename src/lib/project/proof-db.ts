@@ -20,7 +20,7 @@ import { 金额改过话, type 看到的钱 } from "./finance-board/states";
 import { 恢复未读 } from "@/lib/enterprise/notice-settle";
 import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
 import type { Prisma, PrismaClient } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db"; const prisma = 包库("财务");
 import { getCurrentUser } from "@/lib/auth";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";

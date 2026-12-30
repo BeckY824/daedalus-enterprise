@@ -1,7 +1,7 @@
 /**
  * 设置页配提成公式时的两样只读数（T-0699）：拿他名下真实项目试算要的取值、存了会当场固定几个。只给能配公式的人（能配每人提成比例），切换视图里不给；一个字不写库
  */
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 看全部 } from "@/lib/team-scope";
@@ -15,6 +15,8 @@ import { 订单展示金额含来源, 订单金额列of, 结算状态值 } from 
 import { 项目不在公海 } from "./pool-cond";
 import { 每人选口径开着 } from "./settle-pick-switch";
 import { 结算开着 } from "./settle-switch";
+
+const prisma = 包库("财务");
 
 export const 试算项目上限 = 20, 会固定上限 = 200;
 export type 试算项目 = { id: string; 名: string; 阶段: string; /** 直接交给 算公式；费用是所有能挑的费用项 */ 取值: 公式取值; /** 结算还没确认时，「结算金额」这一格的数是从哪来的 */ 结算注?: string; /** 没填的项叫什么（居间费、费用项没填按 0 算，别的没填算不出） */ 缺: string[] };

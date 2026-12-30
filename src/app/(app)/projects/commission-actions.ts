@@ -6,7 +6,7 @@
  * 读写和谁能改在 lib/project/commission-db.ts、算法在 lib/project/commission.ts，这里只管登录、开关、操作记录和刷新
  */
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
@@ -20,6 +20,8 @@ import { 底价名 } from "@/lib/project/settle-names";
 import { 填底价后推进 } from "@/lib/project/auto-advance";
 import { 核对算式 } from "@/lib/money-formula";
 import { 档一样, 分档话, type 分配, type 三套提成提交, type 按人提成提交, type 单设比例 } from "@/lib/project/commission";
+
+const prisma = 包库("财务");
 
 const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
 const 不是企业版 = { ok: false as const, error: "提成是企业版的功能" };

@@ -1,11 +1,11 @@
 /** 红冲到 0 的项目（T-1056）。服务端专用 */
-import type { prisma } from "@/lib/prisma";
+import type { PrismaClient } from "@/generated/prisma";
 import { 分段查 } from "../sql-chunk";
 import { 发票合计生效, 口径 } from "./proof-switch";
 import { 已开票合计of } from "./proof-rules";
 
 /** 红字发票把已开票合计冲到 0 以下的项目（开票条件 用；和页面同一把尺 已开票合计of）。没有红字票只查一句 */
-export async function 红冲清零号们(db: { entProjectInvoice: typeof prisma.entProjectInvoice }): Promise<string[]> {
+export async function 红冲清零号们(db: { entProjectInvoice: PrismaClient["entProjectInvoice"] }): Promise<string[]> {
   if (!发票合计生效()) return [];
   const 红 = await db.entProjectInvoice.findMany({ where: { voidedAt: null, amount: { lt: 0 } }, select: { projectId: true } });
   if (!红.length) return [];

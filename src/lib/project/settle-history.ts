@@ -24,6 +24,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 历史成交无合同来源 } from "./system-created";
 import { 结算状态值 } from "./order-amount";
 import { 结算来源 } from "./settle-words";
+import type { PrismaClient } from "@/generated/prisma";
 
 export const 迁移动作 = "settle-migrate";
 export const 迁移撤回动作 = "settle-migrate-revert";
@@ -238,7 +239,7 @@ export async function 撤回(tx: 库, 计划: 撤回计划, 操作: 操作人, �
 }
 
 /** 操作人必须在职（active）且是系统管理员（业务角色总管理、没设业务线或带系统管理员标记）；返回话，空 = 通过 */
-export async function 核操作人(db: Pick<typeof import("@/lib/prisma").prisma, "user" | "entMember" | "entDept" | "setting">, id: string): Promise<string | null> {
+export async function 核操作人(db: Pick<PrismaClient, "user" | "entMember" | "entDept" | "setting">, id: string): Promise<string | null> {
   const u = await db.user.findUnique({ where: { id }, select: { id: true, active: true } });
   if (!u) return `找不到操作人「${id}」（--操作人 要填账号的 userId）`;
   if (!u.active) return "操作人账号已停用，不能用";

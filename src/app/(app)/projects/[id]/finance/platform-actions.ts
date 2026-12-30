@@ -7,9 +7,11 @@ import { getBusiness } from "@/lib/business";
 import * as 库 from "@/lib/project/finance-board/platform-db";
 import { 读平台单 } from "@/lib/project/finance-board/platform-read";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
-import { prisma } from "@/lib/prisma";
+import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
+
+const prisma = 包库("财务");
 
 type 我 = Parameters<typeof 库.标平台单>[0];
 async function 做<T extends 库.结果>(fn: (me: 我) => Promise<T>) {
