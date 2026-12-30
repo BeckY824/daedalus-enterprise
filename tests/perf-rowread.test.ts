@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
-// @ts-expect-error 纯 .mjs 脚本，没有类型
 import { 解析参数, 代入, 是读语句, 数行, 出预算, 比预算, 比倍数, 取最小, 重放读行数 } from "../scripts/perf/rowread.mjs";
 
 // 读行数预算（T-0580）：全是假数据

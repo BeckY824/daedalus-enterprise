@@ -426,7 +426,7 @@ async function 探活(取, 地址) {
 const 规则名 = { "R2:total": "服务端报错总量", "R2:people": "多位员工撞上报错", "R3:db": "数据库类报错" };
 
 /**
- * @param {{ 目录: string; dry?: boolean; 现在?: number; 取?: typeof fetch; 输出?: (s: string) => void }} 选项
+ * @param {{ 目录: string; dry?: boolean; 现在?: number; 取?: typeof fetch; 输出?: (s: string) => void; 内存盘?: string }} 选项
  * @returns {Promise<{ 发出: { 内容: string; 客户: boolean }[] }>} 本次发的（dry 时是将发的）
  */
 export async function 运行(选项) {
