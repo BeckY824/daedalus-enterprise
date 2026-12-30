@@ -17,7 +17,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
 import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
-import { 发卡号, 画像卡撤了, 删本卡记号, 记卡记号, 卡写记号 } from "@/lib/enterprise/ai-card-once";
+import { 发卡号, 画像卡撤了, 删卡记号, 状态记录, 删本卡记号, 记卡记号, 卡写记号 } from "@/lib/enterprise/ai-card-once";
 import { 记原卡, 记确认, 关留底连接 } from "@/lib/enterprise/ai-card-trace";
 
 let 客户 = "", 项目 = "";
@@ -187,6 +187,30 @@ describe("出卡留底：撤销（T-1672）", () => {
     await 画像卡撤了(mocks.user.id, { 号: "q1" });
     expect((await 行()).result).toBe("撤销");
   });
+
+  it("同一客户同一格确认过两张改状态卡：撤后一张，只有它标撤销", async () => {
+    留底.开 = true;
+    const 号们 = ["home:s:1", "home:s:2"];
+    await 记原卡(mocks.user, 号们.map((n) => ({ ...卡("x"), 卡号: n })));
+    const 键 = 状态记录("c9", "level");
+    for (const [i, n] of 号们.entries()) {
+      await 记确认(null, mocks.user.id, n, 卡("x"));
+      await prisma.entAiCardOnce.create({ data: { userId: mocks.user.id, key: `${n}:1`, result: JSON.stringify({ 记录: 键, 客户: "c9", 摘要: "x" }), at: new Date(1_700_000_000_000 + i * 1000) } });
+    }
+    await 删卡记号(mocks.user.id, 键);
+    expect((await prisma.entAiCardTrace.findMany({ orderBy: { cardNo: "asc" }, select: { result: true } })).map((x) => x.result)).toEqual(["确认", "撤销"]);
+    expect(await prisma.entAiCardOnce.count()).toBe(0);
+  });
+
+  it.each([false, true])("主连接被别的事务占住 3 秒，删记号照样成（留底开关 %s）", async (开) => {
+    if (开) await 出();
+    await prisma.entAiCardOnce.create({ data: { userId: mocks.user.id, key: `${号}:1`, result: JSON.stringify({ 记录: "r7", 客户: "c1", 摘要: "x" }), at: new Date() } });
+    const 占 = prisma.$transaction(async (tx) => { await tx.user.count(); await new Promise((r) => setTimeout(r, 3000)); }, { timeout: 8000 });
+    await new Promise((r) => setTimeout(r, 50));
+    await 删卡记号(mocks.user.id, "r7");
+    await 占;
+    expect(await prisma.entAiCardOnce.count()).toBe(0);
+  }, 15000);
 
   it("只删本卡记号（下一步撤销走这条）：留底标撤销", async () => {
     await 出();

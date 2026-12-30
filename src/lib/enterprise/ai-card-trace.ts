@@ -40,7 +40,7 @@ const 记错 = (在: string, e: unknown) => console.error(`[ai-card-trace] ${在
 function 化形(v: unknown): unknown {
   if (v === undefined || v === null || v === "") return undefined;
   if (typeof v === "string") {
-    const 时 = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(v) ? Date.parse(v) : NaN;
+    const 时 = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/.test(v) ? Date.parse(v) : NaN;
     return Number.isNaN(时) ? v : { 时刻: 时 };
   }
   if (typeof v !== "object") return v;
@@ -123,11 +123,11 @@ export async function 记忽略(userId: string, 卡号: string): Promise<void> {
   }
 }
 
-/** 确认的写入撤掉了（和撤掉在同一个事务里）。再确认会照新的重记 */
-export async function 记撤销(库: 留底库, userId: string, 卡号们: string[]): Promise<void> {
+/** 确认的写入撤掉之后调。再确认会照新的重记 */
+export async function 记撤销(userId: string, 卡号们: string[]): Promise<void> {
   if (!卡号们.length || !新功能开着(出卡留底功能键)) return;
   try {
-    await 库.entAiCardTrace.updateMany({ where: { userId, cardNo: { in: 卡号们 }, result: "确认" }, data: { result: "撤销", decidedAt: new Date() } });
+    await 旁路().entAiCardTrace.updateMany({ where: { userId, cardNo: { in: 卡号们 }, result: "确认" }, data: { result: "撤销", decidedAt: new Date() } });
   } catch (e) {
     记错("记撤销", e);
   }

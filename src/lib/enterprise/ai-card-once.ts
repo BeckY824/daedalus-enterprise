@@ -78,20 +78,21 @@ export async function 补卡撤销(userId: string, key: string, 撤销: unknown)
   } catch { /* 不影响已经写成的 */ }
 }
 
-/** 删记号和留底标「撤销」一起成 */
+/**
+ * 删记号照原来一句删；开着留底才另查一次、删成后走单独连接标「撤销」，标不上不影响撤销（撤的东西这时已经提交了）。
+ * 改状态卡按「客户 + 哪一格」找，会找到同一格更早确认的卡：只标最近那一张。
+ */
 async function 删记号们(where: Prisma.EntAiCardOnceWhereInput & { userId: string }): Promise<void> {
-  await prisma.$transaction(async (tx) => {
-    const 行 = await tx.entAiCardOnce.findMany({ where, select: { key: true } });
-    await tx.entAiCardOnce.deleteMany({ where });
-    await 记撤销(tx, where.userId, 行.map((x) => x.key.replace(/:1$/, "")));
-  });
+  const 近 = 新功能开着(出卡留底功能键) ? await prisma.entAiCardOnce.findFirst({ where, select: { key: true }, orderBy: { at: "desc" } }).catch(() => null) : null;
+  await prisma.entAiCardOnce.deleteMany({ where });
+  if (近) await 记撤销(where.userId, [近.key.replace(/:1$/, "")]);
 }
 /** 补画像卡不记记号，撤完凭写入留痕里的卡号去标留底 */
 export async function 画像卡撤了(userId: string, u: object): Promise<void> {
   if (!新功能开着(出卡留底功能键)) return;
   try {
     const 行 = await prisma.auditLog.findMany({ where: { userId, action: "ai_apply", detail: { contains: `"撤":${JSON.stringify(撤键(u))}` } }, select: { detail: true }, take: 5 });
-    await 记撤销(prisma, userId, 行.flatMap((x) => 认卡号((JSON.parse(x.detail ?? "{}") as { 卡号?: unknown }).卡号) ?? []));
+    await 记撤销(userId, 行.flatMap((x) => 认卡号((JSON.parse(x.detail ?? "{}") as { 卡号?: unknown }).卡号) ?? []));
   } catch { /* 留底而已，不影响已经撤成的 */ }
 }
 
