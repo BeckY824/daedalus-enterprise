@@ -26,8 +26,11 @@ function 减弱动态块() {
   for (let k = css.indexOf("{", i); k < css.length; k++) {
     if (css[k] === "{") 深++;
     else if (css[k] === "}" && --深 === 0) {
-      const 块 = css.slice(i, k + 1);
-      expect(块).toMatch(/\n {2}\*, \*::before, \*::after \{[^}]*transition-duration: 0\.01ms !important;/);
+      // 时长归零那几条认 less-motion（T-1763），排在这个 @media 前面，一起带上
+      const 起 = css.lastIndexOf(":where(.less-motion, .less-motion *):not(", i);
+      expect(起).toBeGreaterThan(-1);
+      const 块 = css.slice(起, k + 1);
+      expect(块).toMatch(/transition-duration: 0\.01ms !important;/);
       return 块;
     }
   }
@@ -45,7 +48,7 @@ afterAll(async () => { await browser?.close(); });
 async function 第一次量(规则: string) {
   const ctx = await browser.newContext({ reducedMotion: "reduce" });
   const page = await ctx.newPage(); page.setDefaultTimeout(5000);
-  await page.route("http://autosize.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><style>body{margin:0;font-size:14px}${规则}</style><div id='root'></div>` }));
+  await page.route("http://autosize.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<html class='less-motion'><meta charset='utf-8'><style>body{margin:0;font-size:14px}${规则}</style><div id='root'></div>` }));
   await page.goto("http://autosize.test");
   // antd 每次量完把 height 写进框的 style；只要第一次那个
   await page.addScriptTag({ content: `window.__高=[];new MutationObserver(()=>{const t=document.querySelector('#root textarea');const h=t&&t.style.height;if(h&&window.__高[window.__高.length-1]!==h)window.__高.push(h);}).observe(document.getElementById('root'),{subtree:true,attributes:true,childList:true});` });
