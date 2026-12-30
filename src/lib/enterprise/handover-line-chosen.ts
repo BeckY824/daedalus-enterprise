@@ -3,4 +3,4 @@
  * 改接手人一律拒，撤回后重新交。纯函数和话，页面和服务端同一份
  */
 export const 选过线了 = (h: { lineConfirm?: string | null }): boolean => !!h.lineConfirm;
-export const 选过线不能换话 = "这笔已选过业务线，换人请撤回后重新交";
+export const 选过线不能换话 = "这笔已记下业务线，换人请撤回后重新交";

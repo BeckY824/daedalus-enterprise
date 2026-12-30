@@ -30,17 +30,21 @@ function 算结果(位们: readonly 预看位[], 选: Record<string, 线>): 线�
   return { 确认: 还差 ? null : 确认, 还差 };
 }
 
-/** 换一份位们时还适用的已选：这处还要选、现在的线没变 */
-function 留下(旧: { 位们: readonly 预看位[]; 选: Record<string, 线> }, 位们: readonly 预看位[]) {
-  const 原 = new Map(旧.位们.flatMap((x) => x.对象.map((o) => [键(o), o.原线] as const)));
+type 归谁 = (客户id: string) => string;
+type 记着 = { 位们: readonly 预看位[]; 选: Record<string, 线>; /** 选的时候这位客户归哪位接手人 */ 归: Map<string, string> };
+const 归表 = (位们: readonly 预看位[], 归?: 归谁) => new Map(归 ? 位们.map((x) => [x.客户id, 归(x.客户id)] as const) : []);
+
+/** 换一份位们时还适用的已选：这处还要选、现在的线没变、接手人没换（线是给原来那位选的） */
+function 留下(旧: 记着, 位们: readonly 预看位[], 归: Map<string, string>) {
+  const 原 = new Map(旧.位们.filter((x) => 旧.归.get(x.客户id) === 归.get(x.客户id)).flatMap((x) => x.对象.map((o) => [键(o), o.原线] as const)));
   return Object.fromEntries(位们.filter((x) => x.需确认).flatMap(要选的).filter((o) => 旧.选[键(o)] && 原.get(键(o)) === o.原线).map((o) => [键(o), 旧.选[键(o)]]));
 }
 
 /** 交接 = 离职交接的框：两条线都能整批选；换一份位们时还适用的已选留着。不给 = 客户转让框原样 */
 /** 去掉 = 这回不转的客户：只是不列、不算，位们 引用不变，剩下各位已选的不丢 */
-export default function CrossLineConfirm({ 位们, 去掉, 忙, 交接, 组名, on变 }: { /** 平均交给：这位客户归哪位接手人；位们要先按接手人排好，换人的地方插一行 */ 组名?: (客户id: string) => string; 位们: readonly 预看位[]; 去掉?: readonly string[]; 忙?: boolean; 交接?: boolean; on变: (r: 线确认结果) => void }) {
-  const [记, 存] = useState<{ 位们: readonly 预看位[]; 选: Record<string, 线> }>({ 位们, 选: {} });
-  if (记.位们 !== 位们) 存({ 位们, 选: 交接 ? 留下(记, 位们) : {} });
+export default function CrossLineConfirm({ 位们, 去掉, 忙, 交接, 归, 组名, on变 }: { /** 离职交接：这位客户归哪位接手人（id），换了人的清掉已选 */ 归?: 归谁; /** 平均交给：这位客户归哪位接手人；位们要先按接手人排好，换人的地方插一行 */ 组名?: (客户id: string) => string; 位们: readonly 预看位[]; 去掉?: readonly string[]; 忙?: boolean; 交接?: boolean; on变: (r: 线确认结果) => void }) {
+  const [记, 存] = useState<记着>(() => ({ 位们, 选: {}, 归: 归表(位们, 归) }));
+  if (记.位们 !== 位们) { const 新归 = 归表(位们, 归); 存({ 位们, 选: 交接 ? 留下(记, 位们, 新归) : {}, 归: 新归 }); }
   const 选 = 记.位们 === 位们 ? 记.选 : {};
   const 回 = useRef(on变);
   useEffect(() => { 回.current = on变; });
@@ -57,7 +61,7 @@ export default function CrossLineConfirm({ 位们, 去掉, 忙, 交接, 组名, 
         <span className="ti-grow" />
         {全部.length > 1 && (接 && !交接 ? [接] : 两线).map((线) => (
           <button key={线} type="button" className="csq-chip" disabled={忙}
-            onClick={() => 存({ 位们, 选: Object.fromEntries(全部.map((o) => [键(o), 线])) })}>
+            onClick={() => 存({ ...记, 选: Object.fromEntries(全部.map((o) => [键(o), 线])) })}>
             {交接 ? `整批选${线}` : `全部转后为${线}`}
           </button>
         ))}
@@ -74,7 +78,7 @@ export default function CrossLineConfirm({ 位们, 去掉, 忙, 交接, 组名, 
                 <div className="csq-chips ti-chips" role="radiogroup" aria-label={`${位.客户名} ${o.种 === "项目" ? o.名 : "客户"} 转后业务线`}>
                   {两线.map((线) => (
                     <button key={线} type="button" role="radio" aria-checked={选[键(o)] === 线} className="csq-chip" disabled={忙}
-                      onClick={() => 存({ 位们, 选: { ...选, [键(o)]: 线 } })}>{线}</button>
+                      onClick={() => 存({ ...记, 选: { ...选, [键(o)]: 线 } })}>{线}</button>
                   ))}
                 </div>
               </div>
