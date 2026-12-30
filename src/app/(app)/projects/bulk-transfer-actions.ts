@@ -8,13 +8,15 @@ import { 批量转让写时能用 } from "@/lib/enterprise/paid-assign";
 import { 编辑项目 } from "./actions";
 
 const 一次最多 = 100;
+const 没看到话 = "没带上打开时看到的负责人，请刷新页面再转";
 const 没开通话 = "公司没有开通批量转让（付费功能），请一个一个转：打开项目详情，用「项目转让」";
 
 export type 批量转让结果 =
   | { ok: true; 转了: number; 没成: { 原因: string; 个数: number }[] }
   | { ok: false; error: string };
 
-export async function 批量转让项目(ids: string[], 接手人: string): Promise<批量转让结果> {
+/** 看到的 = 点「转让」时页面上每行的负责人（项目 id → ownerId）；被别人转走的那行由 编辑项目 的撞车比对拒，没带到的行直接拒 */
+export async function 批量转让项目(ids: string[], 接手人: string, 看到的?: Record<string, string | null>): Promise<批量转让结果> {
   await requireUser();
   const 们 = [...new Set(ids)];
   if (!接手人) return { ok: false, error: "请选一位接手人" };
@@ -30,7 +32,8 @@ export async function 批量转让项目(ids: string[], 接手人: string): Prom
       if (p?.result) { 记("项目已结束"); continue; }
       if (p?.pooledAt) { 记("项目在公海里，要走分配"); continue; }
       if (p?.ownerId === 接手人) { 记("本来就是接手人负责"); continue; }
-      const r = await 编辑项目(id, { ownerId: 接手人 });
+      if (!看到的 || !Object.hasOwn(看到的, id)) { 记(没看到话); continue; }
+      const r = await 编辑项目(id, { ownerId: 接手人, 看到的: { ownerId: 看到的[id] } });
       if (r.ok) 转了++;
       else 记("error" in r && r.error ? String(r.error) : "没转成");
     }

@@ -155,6 +155,9 @@ describe("批量退回公海", () => {
 });
 
 const 负责人们 = async (ids: string[]) => { const m = new Map((await raw.project.findMany({ where: { id: { in: ids } }, select: { id: true, ownerId: true } })).map((p) => [p.id, p.ownerId])); return ids.map((i) => m.get(i)); };
+/** 页面上看到的负责人：调动作前现读一遍 */
+const 看 = async (ids: string[]) => Object.fromEntries((await raw.project.findMany({ where: { id: { in: ids } }, select: { id: true, ownerId: true } })).map((p) => [p.id, p.ownerId]));
+const 批转 = async (ids: string[], 到: string) => 批量转让项目(ids, 到, await 看(ids));
 const 关付费 = () => raw.setting.create({ data: { key: `${能力键前缀}bulk-transfer`, value: "false" } });
 
 describe("批量转让", () => {
@@ -164,7 +167,7 @@ describe("批量转让", () => {
     const [c] = await 多个客户(乙.id, 1);
     const 勾 = [await 项目(乙.id, c, "转一"), await 项目(乙.id, c, "转二"), await 项目(乙.id, c, "转三")];
     const 留 = await 项目(乙.id, c, "留");
-    expect(await 以(上级, () => 批量转让项目(勾, 丙.id))).toEqual({ ok: true, 转了: 3, 没成: [] });
+    expect(await 以(上级, () => 批转(勾, 丙.id))).toEqual({ ok: true, 转了: 3, 没成: [] });
     expect(await 负责人们([...勾, 留])).toEqual([丙.id, 丙.id, 丙.id, 乙.id]);
     expect(await 负责人(c)).toBe(乙.id);
   });
@@ -176,7 +179,7 @@ describe("批量转让", () => {
     const 海 = await 项目(乙.id, c, "公海");
     await raw.project.update({ where: { id: 完 }, data: { result: "丢单" } });
     await raw.project.update({ where: { id: 海 }, data: { pooledAt: new Date(0) } });
-    const r = await 以(上级, () => 批量转让项目([好, 本, 完, 海], 丙.id));
+    const r = await 以(上级, () => 批转([好, 本, 完, 海], 丙.id));
     expect(r).toEqual({ ok: true, 转了: 1, 没成: [{ 原因: "本来就是接手人负责", 个数: 1 }, { 原因: "项目已结束", 个数: 1 }, { 原因: "项目在公海里，要走分配", 个数: 1 }] });
     expect(await 负责人们([好, 完, 海])).toEqual([丙.id, 乙.id, 乙.id]);
   });
@@ -184,11 +187,11 @@ describe("批量转让", () => {
     const [c] = await 多个客户(乙.id, 1);
     const ids = [await 项目(乙.id, c, "付一"), await 项目(乙.id, c, "付二")];
     await 关付费();
-    expect(await 以(上级, () => 批量转让项目(ids, 丙.id))).toMatchObject({ ok: false, error: expect.stringContaining("付费") });
-    const 话 = await 以(上级, () => 批量转让项目(ids, 丙.id));
+    expect(await 以(上级, () => 批转(ids, 丙.id))).toMatchObject({ ok: false, error: expect.stringContaining("付费") });
+    const 话 = await 以(上级, () => 批转(ids, 丙.id));
     expect(话).not.toMatchObject({ error: expect.stringContaining("打开客户") });
     expect(await 负责人们(ids)).toEqual([乙.id, 乙.id]);
-    expect(await 以(上级, () => 批量转让项目([ids[0]], 丙.id))).toEqual({ ok: true, 转了: 1, 没成: [] });
+    expect(await 以(上级, () => 批转([ids[0]], 丙.id))).toEqual({ ok: true, 转了: 1, 没成: [] });
   });
   it("接手人是别的业务线：和单个转让同一句话", async () => {
     const 丁 = await 造人("ding@x", "销售丁", "SALES", "sales", 上级.id);
@@ -198,7 +201,7 @@ describe("批量转让", () => {
     const id = await 项目(乙.id, c, "跨线");
     const 单 = await 以(上级, () => 编辑项目(id, { ownerId: 丁.id }));
     expect(单).toMatchObject({ ok: false, error: expect.stringContaining("业务线") });
-    expect(await 以(上级, () => 批量转让项目([id], 丁.id))).toEqual({ ok: true, 转了: 0, 没成: [{ 原因: (单 as { error: string }).error, 个数: 1 }] });
+    expect(await 以(上级, () => 批转([id], 丁.id))).toEqual({ ok: true, 转了: 0, 没成: [{ 原因: (单 as { error: string }).error, 个数: 1 }] });
   });
   it("接手人没设业务线：拒，和单个转让同一句话", async () => {
     await 设线(丙, null);
@@ -206,8 +209,25 @@ describe("批量转让", () => {
     const id = await 项目(乙.id, c, "没设线");
     const 单 = await 以(上级, () => 编辑项目(id, { ownerId: 丙.id }));
     expect(单).toMatchObject({ ok: false, error: expect.stringContaining("接手人还没设业务线") });
-    expect(await 以(上级, () => 批量转让项目([id], 丙.id))).toEqual({ ok: true, 转了: 0, 没成: [{ 原因: (单 as { error: string }).error, 个数: 1 }] });
+    expect(await 以(上级, () => 批转([id], 丙.id))).toEqual({ ok: true, 转了: 0, 没成: [{ 原因: (单 as { error: string }).error, 个数: 1 }] });
     expect(await 负责人们([id])).toEqual([乙.id]);
+  });
+  it("勾选后被别人转给另一位：那一条拒并说明，其余照转", async () => {
+    const 戊 = await 造人("wu@x", "销售戊", "SALES", "sales", 上级.id);
+    const [c] = await 多个客户(乙.id, 1);
+    const ids = [await 项目(乙.id, c, "撞一"), await 项目(乙.id, c, "撞二"), await 项目(乙.id, c, "撞三")];
+    const 看到 = await 看(ids);
+    await raw.project.update({ where: { id: ids[1] }, data: { ownerId: 戊.id } });
+    expect(await 以(上级, () => 批量转让项目(ids, 丙.id, 看到))).toEqual({ ok: true, 转了: 2, 没成: [{ 原因: "这次没保存：负责人（别人改过，现在是「销售戊」）", 个数: 1 }] });
+    expect(await 负责人们(ids)).toEqual([丙.id, 戊.id, 丙.id]);
+  });
+  it("直接构造请求、没带看到的负责人：拒", async () => {
+    const [c] = await 多个客户(乙.id, 1);
+    const ids = [await 项目(乙.id, c, "没带一"), await 项目(乙.id, c, "没带二")];
+    const 话 = "没带上打开时看到的负责人，请刷新页面再转";
+    expect(await 以(上级, () => 批量转让项目(ids, 丙.id))).toEqual({ ok: true, 转了: 0, 没成: [{ 原因: 话, 个数: 2 }] });
+    expect(await 以(上级, () => 批量转让项目(ids, 丙.id, { [ids[0]]: 乙.id }))).toEqual({ ok: true, 转了: 1, 没成: [{ 原因: 话, 个数: 1 }] });
+    expect(await 负责人们(ids)).toEqual([丙.id, 乙.id]);
   });
   it("只读、市场直接调：一个都转不动", async () => {
     const [c] = await 多个客户(乙.id, 1);
@@ -215,7 +235,7 @@ describe("批量转让", () => {
     for (const [邮, 角色] of [["ro@x", "coach"], ["mk@x", "market"]]) {
       const u = await 造人(邮, 角色, "SALES", 角色);
       忘掉企业版范围();
-      const r = await 以(u, () => 批量转让项目(ids, 丙.id));
+      const r = await 以(u, () => 批转(ids, 丙.id));
       expect(r.ok ? r.转了 : 0).toBe(0);
     }
     expect(await 负责人们(ids)).toEqual([乙.id, 乙.id]);

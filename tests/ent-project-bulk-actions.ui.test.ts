@@ -11,7 +11,7 @@ const 桩: Plugin = { name: "project-bulk", setup(b) {
   stub(/customers\/pool-actions$/, "export const 退回原因选项=async()=>[];");
   stub(/ReasonWriteGate$/, "export const useReasonGate=()=>null,手写设定=()=>undefined;");
   stub(/^\.\/bulk-release-actions$/, "export const 批量项目退回预告=async()=>window.__断?null:{已用:0,会挂起:0,原因选项:[]},批量放回项目公海=async(ids)=>{(window.__调??=[]).push(['退',ids]);return{ok:true,退了:ids.length,挂审批:0,没成:[]}};");
-  stub(/^\.\/bulk-transfer-actions$/, "export const 批量转让项目=async(ids,to)=>{(window.__调??=[]).push(['转',ids,to]);return{ok:true,转了:ids.length,没成:[]}};");
+  stub(/^\.\/bulk-transfer-actions$/, "export const 批量转让项目=async(ids,to,看到)=>{(window.__调??=[]).push(['转',ids,to,看到]);return{ok:true,转了:ids.length,没成:[]}};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -23,18 +23,19 @@ beforeAll(async () => {
     const users=[{id:'u2',name:'小张',email:'a'},{id:'u3',name:'小停',email:'b'}];
     function 页({n}){const 退=useBulkRelease();const 转=useBulkTransfer(users,{u3:'暂停接收'});
       const [选,set选]=React.useState(Array.from({length:n},(_,i)=>'p'+i));
-      const 行=选.map(()=>({能退回:true,能批量转:true}));
-      return <div><span id="n">{选.length}</span>{退(选,()=>set选([]),行)}{转.钮(选,()=>set选([]),行)}{转.框}</div>}
+      const [页,set页]=React.useState(0);const 行=选.map((id)=>({id,ownerId:'原'+id,能退回:true,能批量转:true})).filter((_,i)=>!window.__分页||(页?i>=2:i<2));
+      return <div><span id="n">{选.length}</span><button onClick={()=>set页(1)}>翻页</button>{退(选,()=>set选([]),行)}{转.钮(选,()=>set选([]),行)}{转.框}</div>}
     window.__render=(n)=>createRoot(document.getElementById('root')).render(<App><页 n={n}/></App>);
   ` }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [桩], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(n: number) {
+async function 开(n: number, 分页 = false) {
   const page = await browser.newPage(); page.setDefaultTimeout(5000);
   await page.route("http://project-bulk.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://project-bulk.test/projects?page=2"); await page.addScriptTag({ content: 包 });
+  if (分页) await page.evaluate(() => Reflect.set(window, "__分页", true));
   await page.evaluate((k) => (window as unknown as { __render: (k: number) => void }).__render(k), n);
   await page.locator("#n").waitFor();
   return page;
@@ -86,5 +87,18 @@ it("转让：暂停接收的人置灰；做完停在原页、勾选清空", asyn
     await expect.poll(() => page.locator("#n").innerText()).toBe("0");
     expect(await 读(page, "__刷")).toBe(1);
     expect(await 读(page, "__跳")).toBeUndefined();
+  } finally { await page.close(); }
+});
+
+it("转让：翻过页的勾选也带上各自看到的负责人", async () => {
+  const page = await 开(3, true);
+  try {
+    await page.getByRole("button", { name: "翻页" }).click();
+    await page.getByRole("button", { name: /转让/ }).click();
+    await page.getByRole("combobox", { name: "转给谁" }).click();
+    await page.locator(".ant-select-item-option", { hasText: "小张" }).click();
+    await page.getByRole("button", { name: "确认转让" }).click();
+    await expect.poll(() => page.locator("#n").innerText()).toBe("0");
+    expect(await 读(page, "__调")).toEqual([["转", ["p0", "p1", "p2"], "u2", { p0: "原p0", p1: "原p1", p2: "原p2" }]]);
   } finally { await page.close(); }
 });

@@ -12,7 +12,9 @@ import { 批量转让项目 } from "./bulk-transfer-actions";
 export function useBulkTransfer(users: 可选成员[], 暂停话们?: Record<string, string>, 待退回异议人?: Record<string, string[]>) {
   const router = useRouter();
   const { message } = App.useApp();
-  const [开着, set开着] = useState<{ ids: string[]; 清空: () => void } | null>(null);
+  const [开着, set开着] = useState<{ ids: string[]; 看到的: Record<string, string | null>; 清空: () => void } | null>(null);
+  // 勾选跨页保留，选中行只有本页的：每页见到的负责人都记下，点「转让」时按勾的取
+  const [见过] = useState(() => new Map<string, string | null>());
   const [给谁, set给谁] = useState<string | null>(null);
   const [错, set错] = useState("");
   const [忙, set忙] = useState(false);
@@ -20,7 +22,7 @@ export function useBulkTransfer(users: 可选成员[], 暂停话们?: Record<str
     if (!开着 || !给谁) return;
     set忙(true);
     set错("");
-    const r = await 批量转让项目(开着.ids, 给谁).catch(() => ({ ok: false as const, error: "没转成，请重试" }));
+    const r = await 批量转让项目(开着.ids, 给谁, 开着.看到的).catch(() => ({ ok: false as const, error: "没转成，请重试" }));
     set忙(false);
     if (!r.ok) return set错(r.error);
     const 没 = r.没成.reduce((n, x) => n + x.个数, 0);
@@ -42,10 +44,11 @@ export function useBulkTransfer(users: 可选成员[], 暂停话们?: Record<str
   );
   return {
     框,
-    钮(ids: string[], 清空: () => void, 选中行: { 能批量转?: true }[]) {
+    钮(ids: string[], 清空: () => void, 选中行: { id: string; ownerId: string | null; 能批量转?: true }[]) {
+      for (const r of 选中行) 见过.set(r.id, r.ownerId);
       // 别页勾的看不到能不能转，服务端逐个判
       const 能转数 = ids.length - 选中行.filter((r) => !r.能批量转).length;
-      return 能转数 ? <Button size="small" icon={<SwapOutlined />} onClick={() => { set给谁(null); set错(""); set开着({ ids, 清空 }); }}>转让</Button> : null;
+      return 能转数 ? <Button size="small" icon={<SwapOutlined />} onClick={() => { set给谁(null); set错(""); set开着({ ids, 看到的: Object.fromEntries(ids.flatMap((id) => (见过.has(id) ? [[id, 见过.get(id) ?? null]] : []))), 清空 }); }}>转让</Button> : null;
     },
   };
 }
