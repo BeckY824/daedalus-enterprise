@@ -14,6 +14,7 @@
  */
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 包库 } from "@/lib/pack-db";
+import { 读客户 } from "@/lib/pack-read";
 import type { Prisma } from "@/generated/prisma";
 import { 统计起算条件, 投入起算条件读 } from "@/lib/enterprise/stats-start";
 import { 算渠道统计, 项目算哪个渠道, type 统计用渠道, type 统计用项目, type 渠道统计 } from "@/packs/channels/lib/channel-stats";
@@ -172,7 +173,7 @@ async function 读渠道分期统计内(渠道们: 统计用渠道[], 今天: Da
  * 旧写法把来源 / 归属不为空的客户逐行读出来在内存里数（4 万行转对象）；现在交给库按（来源，归属）分组数，只回几十行
  */
 export async function 读客户数们(限定: { deletedAt?: { not: null } } = {}): Promise<Map<string, number>> {
-  const 组们 = await 看全部(() => prisma.customer.groupBy({
+  const 组们 = await 看全部(() => 读客户("渠道").customer.groupBy({
     by: ["channelId", "attributionChannelId"],
     where: { ...限定, OR: [{ channelId: { not: null } }, { attributionChannelId: { not: null } }] },
     _count: { _all: true },

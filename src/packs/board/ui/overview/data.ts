@@ -1,4 +1,4 @@
-import { 包库 } from "@/lib/pack-db";
+import { 读金额 } from "@/lib/pack-read";
 import { 按维汇总, 合同签约额 } from "@/lib/review/metrics";
 import { 签约归属人 } from "@/lib/contract-owner";
 import { 空显 } from "@/lib/empty-value";
@@ -22,7 +22,6 @@ export type Agg = { id: string; name: string; amount: number; count: number };
 import type { 明细行 } from "@/packs/board/ui/overview/drill";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 
-const prisma = 包库("看板");
 export { 按人明细, type 明细行 } from "@/packs/board/ui/overview/drill";
 
 export type 复盘 = {
@@ -97,7 +96,7 @@ export function 签约总额(笔们: readonly { amount: number }[]): { amount: n
  */
 export const 加载复盘 = (...a: Parameters<typeof 加载复盘内>): ReturnType<typeof 加载复盘内> => 统计按未收窄范围算(() => 加载复盘内(...a));
 async function 加载复盘内(from: Date, to: Date, 粒: 粒度, 币: { 想看?: string; 本位币: string } = { 本位币: "CNY" }): Promise<复盘> {
-  const 全部 = await prisma.contract.findMany({
+  const 全部 = await 读金额("看板").contract.findMany({
     where: { signedAt: { gte: from, lt: to } },
     orderBy: { signedAt: "asc" },
     select: {

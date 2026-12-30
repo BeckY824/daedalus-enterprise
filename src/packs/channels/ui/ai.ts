@@ -1,7 +1,7 @@
 "use server";
 
 import { 风格要求, 话术上限, type 起草风格 } from "@/lib/draft-style"; import { 名字打码器, 名字打过码, 备注打码 } from "@/lib/enterprise/name-mask";
-import { 包库 } from "@/lib/pack-db";
+import { 读客户 } from "@/lib/pack-read";
 import { requireUser } from "@/lib/auth";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { recordAiUse } from "@/lib/ai-usage";
@@ -23,7 +23,6 @@ import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
 import { 抹金额 } from "@/lib/ai-card-money";
 import { 包没装 } from "@/lib/packs-off";
 
-const prisma = 包库("渠道");
 
 /**
  * 转介绍雷达的「起草邀请」：给已签约学员写一条请求转介绍的微信草稿。
@@ -53,7 +52,7 @@ async function 起草邀请(input: {
   // 企业版：挂在我看不到 / 被遮的项目上的沟通不进起草的上文（同客户页沟通记录，P-看-12、P-看-20）；不是企业版只用项目 = 不滤
   const 可见跟进 = await 客户跟进可见条件(user, input.customerId);
   const 口 = await 开AI口(user); // 同事写在别线公海项目上的先排掉再取最近几条（T-0803）
-  const customer = await prisma.customer.findUnique({
+  const customer = await 读客户("渠道").customer.findUnique({
     where: { id: input.customerId },
     select: {
       // 提示词里叫这位：全称或显名（11-19 客户名称选填）
@@ -62,7 +61,6 @@ async function 起草邀请(input: {
       remark: true,
       referrerCustomer: { select: { id: true, name: true } },
       channel: { select: { name: true } },
-      contracts: { select: { amount: true }, orderBy: { signedAt: "desc" }, take: 1 },
       followUps: {
         where: 口.沟通({}, 可见跟进),
         orderBy: { occurredAt: "desc" },

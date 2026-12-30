@@ -12,6 +12,7 @@
 import { X读进程, 沟通让出, 进程是资料 } from "@/lib/agent/process-notes";
 import type { SessionUser } from "@/lib/auth";
 import { 包库 } from "@/lib/pack-db";
+import { 读沟通原文, 读联系人号码, 读客户 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
@@ -141,15 +142,15 @@ async function 取已知联系方式(projectId: string, customerId: string, cont
   return 看全部(async () => {
     const [关联客户行, 关联联系人行] = await Promise.all([
       prisma.projectCustomer.findMany({ where: { projectId }, select: { customerId: true } }),
-      prisma.projectContact.findMany({ where: { projectId }, select: { contactId: true } }),
+      读联系人号码("看板").projectContact.findMany({ where: { projectId }, select: { contactId: true } }),
     ]);
     const 客户ids = [...new Set([customerId, ...关联客户行.map((r) => r.customerId)].filter(Boolean))];
     const 联系人ids = [...new Set([...(contactId ? [contactId] : []), ...关联联系人行.map((r) => r.contactId)].filter(Boolean))];
     const [客户方式, 客户们, 关联联系人们, 联系人方式] = await Promise.all([
-      分段查(客户ids, (段) => prisma.contactMethod.findMany({ where: { customerId: { in: 段 } }, select: { value: true, numberKey: true } })),
-      分段查(客户ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { phone: true, extra: { select: { whatsapp: true, wechat: true, email: true, alibabaId: true } }, contacts: { select: { phone: true, email: true, wechat: true } } } })),
-      联系人ids.length ? 分段查(联系人ids, (段) => prisma.contact.findMany({ where: { id: { in: 段 } }, select: { phone: true, email: true, wechat: true } })) : Promise.resolve([]),
-      联系人ids.length ? 分段查(联系人ids, (段) => prisma.contactMethod.findMany({ where: { contactId: { in: 段 } }, select: { value: true, numberKey: true } })) : Promise.resolve([]),
+      分段查(客户ids, (段) => 读联系人号码("看板").contactMethod.findMany({ where: { customerId: { in: 段 } }, select: { value: true, numberKey: true } })),
+      分段查(客户ids, (段) => 读客户("看板").customer.findMany({ where: { id: { in: 段 } }, select: { phone: true, extra: { select: { whatsapp: true, wechat: true, email: true, alibabaId: true } }, contacts: { select: { phone: true, email: true, wechat: true } } } })),
+      联系人ids.length ? 分段查(联系人ids, (段) => 读联系人号码("看板").contact.findMany({ where: { id: { in: 段 } }, select: { phone: true, email: true, wechat: true } })) : Promise.resolve([]),
+      联系人ids.length ? 分段查(联系人ids, (段) => 读联系人号码("看板").contactMethod.findMany({ where: { contactId: { in: 段 } }, select: { value: true, numberKey: true } })) : Promise.resolve([]),
     ]);
     return [
       ...客户方式.flatMap((c) => [c.value, c.numberKey]),
@@ -177,7 +178,7 @@ export async function 读复盘材料(projectId: string, 已知值: string[], p:
   const 洗 = (s: string) => (p.创建只读 ? 抹金额(脱敏(s, 已知值)) : 脱敏(s, 已知值));
   const [最近日志, 全挂行, 最近卡点] = await 看全部(() => Promise.all([
     prisma.projectNodeLog.findMany({ where: { projectId }, orderBy: { at: "desc" }, take: 60, select: { id: true, at: true, kind: true, fromNode: true, toNode: true, toResult: true, reason: true, fromOwnerId: true, toOwnerId: true } }),
-    prisma.followUpProject.findMany({
+    读沟通原文("看板").followUpProject.findMany({
       where: { projectId, followUp: { deletedAt: null } },
       orderBy: [{ followUp: { occurredAt: "desc" } }, { followUpId: "desc" }],
       take: 沟通取条数,
