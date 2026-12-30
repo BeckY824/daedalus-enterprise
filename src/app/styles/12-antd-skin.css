@@ -530,7 +530,7 @@
   :root:root:root .ant-modal:has(.cr-sheet) { max-width: calc(100vw - 2 * var(--s3)); margin-inline: auto; }
   :root:root:root:root:root:root .ant-modal-container:has(.cr-sheet) { padding-inline: var(--s3); }
   :root:root:root:root:root:root .ant-modal-container:has(.cr-sheet) .ant-modal-body { margin-inline-end: calc(-1 * var(--s3)); padding-inline-end: var(--s3); scrollbar-width: none; scrollbar-gutter: auto; }
-  :root:root:root:root:root:root .ant-modal-container:has(.cr-sheet) .cr-foot { margin-inline: 0; padding-inline: var(--s3); }
+  :root:root:root:root:root:root .ant-modal-container:has(.cr-sheet) .cr-foot { margin-inline: calc(-1 * var(--s3)); padding-inline: var(--s3); }
 }
 .cr-old { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 0; }
 .cr-old-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
