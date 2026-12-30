@@ -286,14 +286,14 @@ async function 还在(tx: Tx, e: 实体, id: string): Promise<boolean> {
 
 /** 给人看的名字：撤不动时报得出是哪一条 */
 async function 名称(tx: Tx, e: 实体, id: string, written: 值表): Promise<string> {
-  const v = (await 读现值(tx, e, id)) ?? written;
+  const 现 = await 读现值(tx, e, id), v = 现 ?? written; // 已不在库里（现 = null）：名字取自快照、查不出在不在公海，一律打码
   const 名 = String((e === "followup" ? v.title : v.name) ?? "").trim();
   if (e === "customer") {
     const c = await tx.customer.findUnique({ where: { id }, select: { ...显名列, pool: { select: { customerId: true } } } });
     if (c) return 公海名打码(名 || 客户显名(c), !!c.pool); // 全称选填（11-19）：没全称报简称 → 客户编号，不报 cuid
   }
   // 联系人、项目、跟进的名字里也可能带着客户的号：客户或项目在公海就打码；没姓名的联系人报是哪位客户的
-  const 池 = 名 && ((v.customerId && (await tx.customerPool.count({ where: { customerId: String(v.customerId) } }))) || (await tx.project.count({ where: { id: String(v.projectId ?? id), pooledAt: { not: null } } })));
+  const 池 = 名 && (!现 || (v.customerId && (await tx.customerPool.count({ where: { customerId: String(v.customerId) } }))) || (await tx.project.count({ where: { id: String(v.projectId ?? id), pooledAt: { not: null } } })));
   return 名 ? 公海名打码(名, !!池) : e === "contact" && v.customerId ? `${await 名称(tx, "customer", String(v.customerId), {})}的联系人` : id;
 }
 
