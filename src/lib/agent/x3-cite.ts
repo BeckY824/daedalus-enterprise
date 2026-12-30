@@ -8,17 +8,34 @@ import type { 提到的客户 } from "./run";
 
 type 行 = Record<string, unknown>;
 
-const 记号 = /\[\[\s*[客项沟]\s*\d+(?:\s*[、,，]\s*[客项沟]?\s*\d+)*\s*\]\]/g;
-/** 流尾上可能是半截记号的：先扣着；到头了还只是半截、又已经写出两个方括号的，丢掉 */
-const 可能半截 = /\[(?:\[(?:\s*[客项沟][客项沟\d\s、,，]*\]?)?)?$/;
-const 丢掉半截 = /\[\[(?:\s*[客项沟][客项沟\d\s、,，]*\]?)?$/;
+/** 一个号：客1；「客户1」也认。括号放宽到模型常写错的几种（单层、圆括号、方头、中文方括号），类字加数字才算，正文里别的括号不动 */
+const 号 = String.raw`[客项沟](?:户|目|通)?\s*\d+`;
+const 隔 = String.raw`\s*(?:[、,，~\-–到至]|[\]］】)）]{1,2}\s*[\[［【(（]{1,2})?\s*`;
+const 身 = String.raw`[\[［【(（]{1,2}\s*${号}(?:${隔}(?:${号}|(?<=[、,，~\-–到至]\s*)\d+))*\s*`;
+const 右 = String.raw`[\]］】)）]`;
+const 记号 = new RegExp(`${身}${右}{1,2}`, "g");
+/** 逐字流用：刚好停在末尾的先不动，后面可能还有一个右括号 */
+const 写完的 = new RegExp(`${身}(?:${右}{2}|${右}(?!${右}|$))`, "g");
+const 里头 = String.raw`[客户项目沟通\d\s、,，~\-–到至\]］】)）\[［【(（]`;
+/** 流尾上可能是半截记号的：先扣着；到头了还只是半截、又看得出是记号的，丢掉 */
+const 可能半截 = new RegExp(String.raw`[\[［【(（]{1,2}\s*(?:[客项沟]${里头}*)?$`);
+const 丢掉半截 = new RegExp(String.raw`(?:[\[［【]{2}\s*(?:[客项沟]${里头}*)?|[\[［【(（]{1,2}\s*[客项沟](?:户|目|通)?\s*\d${里头}*)$`);
+/** 写完的记号后面可能还连着下一个（[[客1]][[客2]]）：不影响，逐个去掉 */
+export const 抠记号 = (s: string) => s.replace(记号, "").replace(丢掉半截, "");
+/** 模型给的参数里也可能带记号（提议卡点确认会写进库）：进工具前去掉 */
+const 去深 = (v: unknown): unknown =>
+  typeof v === "string" ? v.replace(记号, "") : Array.isArray(v) ? v.map(去深) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, 去深(x)])) : v;
+
+/** 别线公海、只给了名字的行：查询工具自己登记，这里不给记号（行上没有别的特征可认） */
+const 只给名的 = new WeakSet<object>();
+export const 记只给名 = <T extends object>(o: T, 是: boolean): T => (是 && 只给名的.add(o), o);
 
 const 裸名 = (名: string) => 名.replace(/（同名第\s*\d+\s*位）$/, "");
 const 字 = (v: unknown) => (typeof v === "string" ? v : "");
 
 /** 这一行是哪位客户、叫什么；认不出、看不到、打了码的回 null。可带姓名 = 这一行的「姓名 / name」就是客户名 */
 function 认客户行(o: 行, 工具: string, 组: string, 可带姓名: boolean): 提到的客户 | null {
-  if (o.说明 !== undefined) return null; // 别线只给名字的行
+  if (o.说明 !== undefined || 只给名的.has(o)) return null; // 别线只给名字的行
   let id = 字(o.customerId); // 有的行挂的是不可枚举属性（记客户），直接读得到
   const 找人 = 组 === "客户" && typeof o.负责人 === "string";
   if (!id && (找人 || 组 === "customers" || (工具 === "get_customer" && typeof o.profile === "string"))) id = 字(o.id);
@@ -28,6 +45,9 @@ function 认客户行(o: 行, 工具: string, 组: string, 可带姓名: boolean
   const lastFollowAt = 字(o.lastFollowAt);
   return { id, name, followStatus: 字(o.跟进状态) || 字(o.followStatus), ...(owner ? { owner } : {}), ...(lastFollowAt ? { lastFollowAt } : {}) };
 }
+
+/** 一个记号字段最多占几个字："记号":"客123", */
+const 每个最长 = 14;
 
 export function 新引() {
   const 号表 = new Map<string, 提到的客户>(); // 记号 → 客户
@@ -44,12 +64,17 @@ export function 新引() {
     }
     return 号;
   };
-  const 抠 = (s: string) => s.replace(记号, "").replace(丢掉半截, "");
-
   return {
-    /** 回给模型看的那份：认得出客户的行前面加「记号」 */
-    标(data: unknown, 工具: string, args: 行): unknown {
+    /** 模型给的参数进工具前去掉记号 */
+    去: (args: 行) => 去深(args) as 行,
+    /** 换成固定话时：上一版答话用的号作废 */
+    清() {
+      用号 = [];
+    },
+    /** 回给模型看的那份：认得出客户的行前面加「记号」。给了上限就只在放得下时加，不把后面的行挤掉 */
+    标(data: unknown, 工具: string, args: 行, 上限 = Infinity): unknown {
       if (工具.startsWith("propose_")) return data;
+      let 余 = 上限 === Infinity ? Infinity : 上限 - (JSON.stringify(data) ?? "").length;
       const 表 = 字(args.表);
       const 类 = 工具 === "list_projects" || 表 === "项目" ? "项" : 工具 === "search_followups" || 表 === "跟进记录" ? "沟" : "客";
       const 可带姓名 = ["search_customers", "search_followups", "get_watchlist", "get_my_plans", "get_customer"].includes(工具) || 表 === "客户" || 表 === "公海";
@@ -61,7 +86,10 @@ export function 新引() {
         const 出 = Object.fromEntries(Object.entries(o).map(([k, x]) => [k, 走(x, k === "记录" ? 字(o.表) : k)]));
         const 客 = 认客户行(o, 工具, 组, 可带姓名);
         if (!客) return 出;
-        return { 记号: 给号(类, 类 === "客" ? 客.id : 客.id + JSON.stringify(o), 客), ...出 };
+        if (余 < 每个最长) return 出;
+        const 记 = 给号(类, 类 === "客" ? 客.id : 客.id + JSON.stringify(o), 客);
+        余 -= `"记号":"${记}",`.length;
+        return { 记号: 记, ...出 };
       };
       return 走(data, "");
     },
@@ -72,7 +100,7 @@ export function 新引() {
       return {
         推入(t: string) {
           全 += t;
-          const s = (扣着 + t).replace(记号, "");
+          const s = (扣着 + t).replace(写完的, "");
           const 切 = s.search(可能半截);
           扣着 = 切 < 0 ? "" : s.slice(切);
           const 放 = 切 < 0 ? s : s.slice(0, 切);
@@ -80,14 +108,14 @@ export function 新引() {
         },
         /** 传整段回答（带记号的），记下用了哪些号，回抠干净的 */
         收尾(整段: string): string {
-          const 尾 = 扣着.replace(丢掉半截, "");
+          const 尾 = 抠记号(扣着);
           扣着 = "";
           if (尾) 推(尾);
           用号 = [...(整段 || 全).matchAll(记号)].flatMap((m) => {
             let 类 = "";
             return [...m[0].matchAll(/([客项沟])?\s*(\d+)/g)].map((x) => (类 = x[1] ?? 类) + x[2]);
           });
-          return 抠(整段);
+          return 抠记号(整段);
         },
       };
     },

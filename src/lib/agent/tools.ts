@@ -62,7 +62,7 @@ import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 取AI项目下一步, 项目下一步合起来 } from "../project/next-step-ai";
 import { prisma, defaultClient } from "../prisma";
 import { 放得下的回答, 按项目名查回款写法, 没按项目筛, 数没登记签订日期, 订单金额合计, 数被遮订单, 被遮前置, 合计说明按列出, 空则异常说明, 带待核话, 金额看不到标记, 金额看不到工具说明, 金额看不到合计说明, 签约金额看不到话 } from "./records-reply";
-export { 工具结果字数上限 } from "./records-reply";
+export { 工具结果字数上限 } from "./records-reply"; import { 记只给名 } from "./x3-cite";
 import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP, LEAD_STATUSES, 是待办类型, 待办走计划话 } from "../constants";
 import { formatTimeline } from "../ai-context"; import { X读进程, X读我的进程, 沟通让出 } from "./process-notes";
@@ -1632,7 +1632,7 @@ export const TOOLS: Tool[] = [
       const 可给行 = 规格.表 === "客户" || 规格.表 === "项目" ? rows : rows.filter((r) => !行别线(r));
       // 项目表里别线公海客户名下的项目：只留项目名和所属客户名（同全局搜索项目组）
       const 项目只给名列 = new Set([主键, "name", "customer"]); const 记行 = <T extends object>(行: T, r: Record<string, unknown>): T => (规格.表 === "跟进记录" ? 记写的人(String(r.ownerId ?? ""), 行) : 行); // 标题按写的人打（T-1209 丙）
-      const 结果 = 可给行.map((r) => 记客户(记行({ ...(不计.has(String(r.id)) ? { 计入合计: 不计.get(String(r.id)) } : {}), ...(别线们.size && 规格.表 === "客户" && 行别线(r) ? Object.fromEntries(Object.entries(r).filter(([k]) => 只给名列.has(k)).map(([k, v]) => [中文[k] ?? k, (k === "name" || k === "shortName") && typeof v === "string" ? 公海名打码(v, true) : v])) : 
+      const 结果 = 可给行.map((r) => 记只给名(记客户(记行({ ...(不计.has(String(r.id)) ? { 计入合计: 不计.get(String(r.id)) } : {}), ...(别线们.size && 规格.表 === "客户" && 行别线(r) ? Object.fromEntries(Object.entries(r).filter(([k]) => 只给名列.has(k)).map(([k, v]) => [中文[k] ?? k, (k === "name" || k === "shortName") && typeof v === "string" ? 公海名打码(v, true) : v])) : 
         Object.fromEntries(
           Object.entries(r).filter(([k]) => !内部日历列.includes(k) && k !== "customerId" && !(规格.表 === "项目" && 行别线(r) && !项目只给名列.has(k))).map(([k, v]) => [
             k === "project" ? "所属项目" : k === "customer" ? "所属客户" : 中文[k] ?? k,
@@ -1641,7 +1641,7 @@ export const TOOLS: Tool[] = [
               : (k === "name" || k === "shortName") && typeof v === "string" ? 公海名打码(v, 行在公海(r))
               : 叫(k, v) ?? (是电话(k) && typeof v === "string" ? 公海脱敏(脱敏客户(ctx, String(规格.表 === "客户" ? r[主键] : r.customerId ?? "")), 行在公海(r))(v) : k === "wechat" && typeof v === "string" && (规格.表 === "客户" || 规格.表 === "联系人") ? ((x: string) => (行在公海(r) ? 公海打码文字(x) : x))(微(String(规格.表 === "客户" ? r[主键] : r.customerId ?? ""))(v)) : (k === "wechat" || k === "email") && typeof v === "string" && 行在公海(r) ? 公海打码文字(v) : 打文字(r, k, 日历列[k] && typeof r[日历列[k]] === "string" ? r[日历列[k]] : v instanceof Date ? dayjs(v).format("YYYY-MM-DD") : 显示(k, v))),
           ]),
-        )) }, r), 规格.表 === "客户" ? r[主键] : r.customerId ?? (r.project as { customerId?: string } | undefined)?.customerId),
+        )) }, r), 规格.表 === "客户" ? r[主键] : r.customerId ?? (r.project as { customerId?: string } | undefined)?.customerId), 别线们.size > 0 && 行别线(r)),
       );
       // 项目表（E-789）：订单金额合计由服务端按全量条件算好交给模型（不含异常状态、无合同老单，按币种分开）。
       // 再并一次不进统计，只用于合计（list_projects 的计数 where 同一句）；编译里项目表已经排过，这里再并一次，免得以后有人从编译拿掉、合计又把历史回填算进去。

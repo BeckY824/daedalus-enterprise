@@ -27,7 +27,7 @@ import { 新功能开着 } from "@/lib/capability";
 import { 按删除开关说, 项目写工具名, 原因名列多少 } from "./project-tools";
 import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
-import { listCustomers } from "./list-customers"; import { 新引 } from "./x3-cite"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
+import { listCustomers } from "./list-customers"; import { 新引, 抠记号 } from "./x3-cite"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
 import { 新别线记, 记别线, 别线句, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
 import { 换分组头句, 补本人句 } from "./follow-mine"; import { 备打法, 出处滤, 接出处 } from "./playbook-prompt"; import { 只读直答 } from "./readonly-reply"; import { 状态写错直答, 原话状态注 } from "./customer-scope";
 
@@ -454,7 +454,8 @@ async function runAgent内(
   };
 
   /** 真正跑一个工具：记步数、画过程条、收集记录和提到的人。循环里和「回答里吐了调用」那条路共用 */
-  const 执行 = async (tool: NonNullable<ReturnType<typeof TOOL_MAP.get>>, args: Record<string, unknown>, thought: string, stepId: string) => {
+  const 执行 = async (tool: NonNullable<ReturnType<typeof TOOL_MAP.get>>, 原参: Record<string, unknown>, 原想: string, stepId: string) => {
+    const thought = 抠记号(原想); let args = 引.去(原参);
     steps += 1; args = 本页参数(input.原话 ?? input.question, 页面范围, tool.name, args);
     const argText = Object.values(args).filter((v) => typeof v === "string" && v).join(", ");
     ev.emit?.({ id: stepId, label: `${tool.name}(${argText.slice(0, 40)})`, status: "running", thought: thought || undefined });
@@ -665,10 +666,10 @@ async function runAgent内(
     if (!("待重调" in result && result.待重调)) 调过的.set(签名, result.summary); // 「先核对再调一次」的参数可能原样重来（T-1373）
     // 直连摘出的名字查空了就交回模型。结果交回去：原生按 tool_call_id 对上，JSON 协议还是一条 user 消息
     const 交回 = Boolean(直连) && !待跑.length && 直达落空(直连!, result.data);
-    const 结果文本 = `工具 ${tool.name} 的结果：\n${JSON.stringify(引.标(result.data, tool.name, args)).slice(0, 工具结果字数上限)}`;
+    const 结果文本 = `工具 ${tool.name} 的结果：\n${JSON.stringify(引.标(result.data, tool.name, args, 工具结果字数上限)).slice(0, 工具结果字数上限)}`;
     const 回执 = 选择.回执;
     const 末 = 回执[回执.length - 1] as { role: string; content: string };
-    末.content = 末.role === "tool" ? JSON.stringify(引.标(result.data, tool.name, args)).slice(0, 工具结果字数上限) : 结果文本;
+    末.content = 末.role === "tool" ? JSON.stringify(引.标(result.data, tool.name, args, 工具结果字数上限)).slice(0, 工具结果字数上限) : 结果文本;
     messages.push(...回执);
 
     /*
@@ -806,7 +807,7 @@ async function runAgent内(
       const 签名 = `${tool.name}:${JSON.stringify(args)}`;
       const 结果 = 调过的.has(签名) ? { summary: 调过的.get(签名)!, data: "（这个刚才已经查过，结果见上文）" } : await 执行(tool, args, "", `tool-late-${n++}`);
       if (!("待重调" in 结果 && 结果.待重调)) 调过的.set(签名, 结果.summary);
-      回执.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(引.标(结果.data, tool.name, args)).slice(0, 工具结果字数上限) });
+      回执.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(引.标(结果.data, tool.name, args, 工具结果字数上限)).slice(0, 工具结果字数上限) });
     }
     if (调用们.length) messages.push(...回执);
     text = await 组织回答(
@@ -892,6 +893,7 @@ async function runAgent内(
   text = 去内部编号((头句 ?? "") + 补尾(text, 本轮范围注(范围注, 查过的工具)));
   if (要说写满) { const 尾 = `\n\n${写满话}`; ev.onToken?.(尾); text += 尾; }
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
+  if ([没答成, 没出卡片, 空查询话()].some((t) => text.startsWith(t))) 引.清();
   await 补序号([...customers.values(), ...mentioned.values(), ...引.用到()], ctx);
   引.收(customers, mentioned, text); text = 接出处(text, 出处行, [没答成, 没出卡片, 空查询话()], ev.onToken);
   return { text, records, customers: [...customers.values()], proposals: await 提议卡打过码(ctx.proposals), steps, ...出同名(ctx), ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };

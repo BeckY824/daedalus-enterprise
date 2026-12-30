@@ -1,6 +1,6 @@
 /** T-1225：答话带出处记号。素材全编造。 */
 import { describe, expect, it } from "vitest";
-import { 新引 } from "@/lib/agent/x3-cite";
+import { 新引, 记只给名 } from "@/lib/agent/x3-cite";
 
 const 挂 = <T extends object>(o: T, id: string): T => Object.defineProperty(o, "customerId", { value: id });
 type 带号 = { 记号?: string };
@@ -71,4 +71,33 @@ describe("收「涉及客户」", () => {
   it("只写第 2 位、没写名字：按记号收", () => expect(收("第 2 位[[客2]]没人跟")).toEqual(["b"]));
   it("同名两位只写名字、带记号：只出对的那一位", () => expect(收("重名样例[[客2]]没人跟")).toEqual(["b"]));
   it("没带记号：照旧按名字找", () => expect(收("重名样例没人跟")).toEqual(["a", "b"]));
+});
+
+describe("审查第二轮（T-1225）", () => {
+  it("放不下就不给后面的行加记号，不把行挤掉", () => {
+    const 行们 = Array.from({ length: 40 }, (_, i) => 挂({ 所属客户: `样例户${i}`, 金额: i }, `c${i}`));
+    const 原长 = JSON.stringify(行们).length;
+    const 出 = 新引().标(行们, "query_records", { 表: "回款" }, 原长 + 60) as 带号[];
+    expect(JSON.stringify(出).length).toBeLessThanOrEqual(原长 + 60);
+    expect(出.filter((r) => r.记号).length).toBeGreaterThan(0);
+    expect(出).toHaveLength(40);
+  });
+  it("登记成只给名字的行不给记号", () => {
+    expect(新引().标([记只给名(挂({ 编号: "c1", 姓名: "别线户" }, "c1"), true), 挂({ 编号: "c2", 姓名: "本人户" }, "c2")], "query_records", { 表: "客户" })).toMatchObject([{ 姓名: "别线户" }, { 记号: "客1" }]);
+  });
+  it.each(["［［客1］］", "[客1]", "（客1）", "[[客户1]]", "[[客1][客2]]", "[[客1-客3]]", "[[客1, 2]]", "【客1】"])("写走样的 %s：整段和逐字流都不露", (记) => {
+    const 全 = `样例甲${记}说好了（重点）`;
+    const r = 答(新引(), [...全]);
+    expect(r.正文).toBe("样例甲说好了（重点）");
+    expect(r.流()).toBe("样例甲说好了（重点）");
+  });
+  it("参数和打算里的记号去掉；固定话清掉用号", () => {
+    const 引 = 新引();
+    expect(引.去({ 客户: "样例甲[[客1]]", 项: [{ 内容: "聊了[[沟2]]" }], n: 1 })).toEqual({ 客户: "样例甲", 项: [{ 内容: "聊了" }], n: 1 });
+    引.标({ customers: [{ id: "c1", name: "样例甲" }] }, "search_customers", {});
+    答(引, ["样例甲[[客1]]"]);
+    expect(引.用到()).toHaveLength(1);
+    引.清();
+    expect(引.用到()).toHaveLength(0);
+  });
 });
