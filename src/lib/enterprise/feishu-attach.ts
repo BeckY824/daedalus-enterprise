@@ -284,7 +284,7 @@ export async function 真挂依赖(我: { id: string; name: string; email?: stri
 /** 挂完后收尾：重算停表、无效标记、三态（和网页上传同三件，出错吞掉） */
 export async function 挂后收尾(followUpId: string): Promise<void> {
   try {
-    const [{ 包库 }, { 附件落库后重算停表 }, { 记无效标记 }, { 存沟通后重算三态, 补记首次有效 }] = await Promise.all([
+    const [{ 包库, 整库 }, { 附件落库后重算停表 }, { 记无效标记 }, { 存沟通后重算三态, 补记首次有效 }] = await Promise.all([
       import("@/lib/pack-db"),
       import("./reply-overdue"),
       import("./meaningless-dup"),
@@ -292,10 +292,10 @@ export async function 挂后收尾(followUpId: string): Promise<void> {
     ]);
     const prisma = 包库("飞书");
     await 附件落库后重算停表(followUpId);
-    await 记无效标记(prisma, followUpId).catch(() => null);
+    await 记无效标记(整库("飞书"), followUpId).catch(() => null);
     // 248：附件是写完跟进才挂的，写的时候纪要短被判无效 → 挂完按原文再算一次首次有效（拨钟在下面的重算三态里一起补）
     const { 看全部 } = await import("@/lib/team-scope");
-    await 看全部(() => 补记首次有效(prisma, followUpId)).catch(() => null); // 只负责项目的人限定读读不到这条（T-0808）
+    await 看全部(() => 补记首次有效(整库("飞书"), followUpId)).catch(() => null); // 只负责项目的人限定读读不到这条（T-0808）
     const f = await 看全部(() => prisma.followUp.findUnique({ where: { id: followUpId }, select: { customerId: true } })); // 只负责项目的人看不到客户（T-0806）
     await 存沟通后重算三态(f?.customerId);
   } catch (e) {

@@ -25,6 +25,10 @@ export function 包库不限范围<P extends 包>(_包: P): 包库型<P> {
 export function 整库不限范围(_包: 包): PrismaClient {
   return defaultClient;
 }
+/** 同上，带可见范围的整个客户端：底座的重算函数要写自己的好几张表。只当参数传 */
+export function 整库(_包: 包): PrismaClient {
+  return prisma;
+}
 export function 包库带原始<P extends 包>(_包: P): 包库型<P> & 原始 {
   return prisma;
 }
