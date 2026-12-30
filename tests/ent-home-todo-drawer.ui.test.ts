@@ -51,7 +51,7 @@ beforeAll(async () => {
     const 行 = <><div className="home-cth-todo">删除申请 1 条<a className="home-cth-todo-a" href="/delete-requests">去处理</a></div><div className="home-cth-todo">历史留存划转 2 条<a className="home-cth-todo-a" href="/pool/approvals">去审核</a></div></>;
     window.__画 = (el) => createRoot(el).render(<ConfigProvider locale={zhCN}><App component={false}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><要跟Context.Provider value={window.__要跟}>
       <HomeChat userName="测试" suggestions={[]} context="" models={[]} 空库={false} 企业版 指标卡={{ "month-new": 1, key: 2, "no-follow": 3, "due-soon": 4 }}
-        渠道名们={[]} 放弃条={行} 提醒话们={window.__话} 提醒数={{删除:1,划转:1,共享:0,放弃:0,待分配:null,主题:null,客户:null,复核:0,超上限:0}} 待办数={window.__待办数??3} 待办到期={window.__到期} />
+        渠道名们={[]} 放弃条={行} 提醒话们={window.__话} 提醒数={window.__数??{删除:1,划转:1,共享:0,放弃:0,待分配:null,主题:null,客户:null,复核:0,超上限:0}} 待办数={window.__待办数??3} 待办到期={window.__到期} />
     </要跟Context.Provider></BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, plugins: [plugin], logLevel: "silent" });
   bundle = "window.process = { env: {} };\n" + r.outputFiles[0].text;
@@ -101,7 +101,7 @@ for (const [宽, 高] of [[1366, 900], [390, 760]] as const) {
       expect((await 条.boundingBox())!.height, "只占一行").toBeLessThanOrEqual(宽 < 768 ? 60 : 52);
       await page.getByRole("button", { name: "查看全部" }).click();
       expect(await page.locator(".home-cth-todo:visible").count()).toBe(2);
-      expect(await page.locator(".home-cth-todo-a").evaluateAll((a) => a.map((x) => x.getAttribute("href")))).toEqual(["/delete-requests", "/pool/approvals"]);
+      expect(await page.locator(".home-remind-panel .home-cth-todo-a").evaluateAll((a) => a.map((x) => x.getAttribute("href")))).toEqual(["/delete-requests", "/pool/approvals"]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await close(); }
@@ -317,7 +317,7 @@ it("条数多只列前面的：底下写明总数并能点去跟进页；标完�
 });
 
 it("首页那句：本人没有待办和计划（只有项目下一步到期）也点得开抽屉，看得到项目下一步那一条", async () => {
-  const { page, errors, close } = await 开(1366, 900, [], { __项: [], __待办数: 0, __到期: { 逾期: 0, 今天: 0 } });
+  const { page, errors, close } = await 开(1366, 900, [], { __数: { 删除: 0, 划转: 0, 共享: 0, 放弃: 0, 复核: 0, 超上限: 0 }, __项: [], __待办数: 0, __到期: { 逾期: 0, 今天: 0 } });
   try {
     await page.getByRole("button", { name: "没有没做完的待办和计划" }).click();
     await page.getByRole("link", { name: /项目下一步今天到期或逾期 2 个/ }).waitFor();
