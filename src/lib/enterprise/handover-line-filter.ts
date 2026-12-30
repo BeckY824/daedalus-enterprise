@@ -6,7 +6,8 @@
  */
 import type { 组织 } from "./org-core";
 import { 对象的线, 批分两次交话, type 线行, type 线名 } from "./owner-same-line-core";
-import { 区域线of, type 客户地址 } from "./customer-region";
+import { 区域线of } from "./customer-region";
+import type { 客户地址 } from "./customer-v2";
 import { 整理筛选, 筛选了, type 交接筛选 } from "./handover-filter";
 
 export type 业务线筛 = "内贸" | "外贸" | "未标";
