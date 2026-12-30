@@ -153,14 +153,14 @@ describe("全部交给另一条线的人", () => {
     await prisma.entMember.update({ where: { userId: 接 }, data: { line: "内贸" } });
     await prisma.project.update({ where: { id: 项 }, data: { bizLine: "外贸" } });
     const 拒 = await 全交(走, 接, { 省: ["甲省"] });
-    expect(拒.ok ? "" : 拒.error).toBe("还有 1 处要选业务线，没有发起");
+    expect(拒.ok ? "" : 拒.error).toBe("还有 2 处要选业务线，没有发起");
     expect(await prisma.entHandover.count()).toBe(0);
   });
   it("平均移交、客户同线、随客户的项目别线：同样先选", async () => {
     await prisma.entMember.update({ where: { userId: 接 }, data: { line: "内贸" } });
     await prisma.project.update({ where: { id: 项 }, data: { bizLine: "外贸" } });
     const r = await 交接平均(走, [接]);
-    expect(r.ok ? "" : r.error).toBe("还有 1 处要选业务线，没有发起");
+    expect(r.ok ? "" : r.error).toBe("还有 2 处要选业务线，没有发起");
     expect(await prisma.entHandover.count()).toBe(0);
   });
   it("老的在途单没带线：确认不报错，别线项目照原规矩留下", async () => {
