@@ -172,11 +172,11 @@ describe("7 放假日里的周六日算节假日", () => {
 });
 
 describe("8 例外只许设周末和节假日", () => {
-  it("工作日点灭、点亮都拒（点灭给话：请用请假）；休息日可以；清除不限", async () => {
+  it("工作日点灭、点亮都拒（点灭给话：关接收新线索）；休息日可以；清除不限", async () => {
     const a = await 建人("甲");
     const 工作 = 北京日(await 找日(false));
     const 休 = 北京日(await 找日(true));
-    expect(await 设日例外(a, 工作, false)).toMatch(/请假/);
+    expect(await 设日例外(a, 工作, false)).toMatch(/关掉「接收新线索」/);
     expect(await 设日例外(a, 工作, true)).not.toBeNull();
     expect(await 设日例外(a, 休, false)).toBeNull();
     expect(await 设日例外(a, 工作, null)).toBeNull();

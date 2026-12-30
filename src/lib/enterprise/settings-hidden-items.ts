@@ -1,7 +1,7 @@
 /** 本版设置页不渲染的项，从 settings-registry.ts 搬出 */
 
 /** 接收日历里的项（默认收着，搜到 / 带 # 指过来要先展开）；付费项 receive-calendar 关着时整块不渲染 */
-export const 接收日历项ids: readonly string[] = ["profile.receive_night", "profile.receive_cal_weekend", "profile.receive_holiday", "profile.receive_leave_on", "profile.receive_leave_from", "profile.receive_leave_to"];
+export const 接收日历项ids: readonly string[] = ["profile.receive_night", "profile.receive_cal_weekend", "profile.receive_holiday"];
 
 /**
  * 本版这一页不渲染的项（T-1120）：登记不删，只是别让人搜到。条件和各卡的渲染条件一一对应：
