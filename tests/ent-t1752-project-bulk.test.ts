@@ -14,7 +14,6 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 批量转让项目 } from "@/app/(app)/projects/bulk-transfer-actions";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 请上级转话 } from "@/lib/enterprise/cross-line-transfer";
 import { 线已变话, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 
 type 线 = "内贸" | "外贸";
@@ -68,11 +67,11 @@ it("跨线没带确认：它留下、话写要确认业务线，同线照转", a
   expect([await 看("p1"), await 看("p2")]).toEqual(["n1/内贸", "w1/外贸"]);
 });
 
-it("普通销售：跨线的拒并写请直属上级来转，同线照转", async () => {
+it("普通销售转自己的（T-1777）：跨线没选业务线的留下并写要确认，同线的进待审核，负责人都不变", async () => {
   await 项目("p1", "n1", "内贸");
   await 项目("p3", "n1", "外贸");
-  expect(await 批量("n1", "n2", { p1: "n1", p3: "n1" }, [])).toEqual({ ok: true, 转了: 1, 没成: [{ 原因: 请上级转话, 个数: 1 }] });
-  expect([await 看("p1"), await 看("p3")]).toEqual(["n2/内贸", "n1/外贸"]);
+  expect(await 批量("n1", "n2", { p1: "n1", p3: "n1" }, [])).toEqual({ ok: true, 转了: 0, 待审: 1, 没成: [{ 原因: 线已变话, 个数: 1 }] });
+  expect([await 看("p1"), await 看("p3")]).toEqual(["n1/内贸", "n1/外贸"]);
 });
 
 it("预看时同线、之后业务线被改：不转那个，话写请刷新重来", async () => {
@@ -100,9 +99,10 @@ it("批量预看：只列跨线的；同一客户下同线的不带进来，已�
   expect(await 列了("mgr", "w1", ["p1", "p2", "p4"])).toEqual(["p1"]);
 });
 
-it("批量预看：没资格发起跨线的不列", async () => {
+it("批量预看：负责人本人的列出来选业务线（T-1777），没资格发起跨线的同事不列", async () => {
   await 项目("p1", "n1", "内贸");
-  expect(await 列了("n1", "w1", ["p1"])).toEqual([]);
+  expect(await 列了("n1", "w1", ["p1"])).toEqual(["p1"]);
+  expect(await 列了("n2", "w1", ["p1"])).toEqual([]);
 });
 
 const 名单 = async (我: string) => {

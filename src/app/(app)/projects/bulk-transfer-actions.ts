@@ -19,7 +19,7 @@ const 没看到话 = "没带上打开时看到的负责人，请刷新页面再�
 const 没开通话 = "公司没有开通批量转让（付费功能），请一个一个转：打开项目详情，用「项目转让」";
 
 export type 批量转让结果 =
-  | { ok: true; 转了: number; /** 本人名下的：等直属上级审核 / 条线总管理的等接手人确认，负责人还没变 */ 待审: number; 待确认: number; 没成: { 原因: string; 个数: number }[] }
+  | { ok: true; 转了: number; /** 本人名下的：等直属上级审核 / 条线总管理的等接手人确认，负责人还没变；没有就不带 */ 待审?: number; 待确认?: number; 没成: { 原因: string; 个数: number }[] }
   | { ok: false; error: string };
 
 /** 看到的 = 点「转让」时页面上每行的负责人（项目 id → ownerId）；被别人转走的那行由 编辑项目 的撞车比对拒，没带到的行直接拒 */
@@ -64,7 +64,7 @@ export async function 批量转让项目(ids: string[], 接手人: string, 看�
         revalidatePath("/projects"); revalidatePath("/customers");
       }
     }
-    return { ok: true as const, 转了, 待审, 待确认, 没成: [...没成].map(([原因, 个数]) => ({ 原因, 个数 })) };
+    return { ok: true as const, 转了, ...(待审 ? { 待审 } : {}), ...(待确认 ? { 待确认 } : {}), 没成: [...没成].map(([原因, 个数]) => ({ 原因, 个数 })) };
   });
 }
 

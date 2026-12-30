@@ -158,7 +158,12 @@ describe("编辑项目 · 改名称：负责人、系统管理员（规则开、
 });
 
 describe("编辑项目 · 改负责人（转让）：负责人转自己的、实线上级、总管理", () => {
-  const 表: [谁, boolean][] = [["销售甲", true], ["组长", true], ["老板", true], ["闲总", true], ["销售乙", false], ["组长二", false], ["管理员", false], ["教练", false], ["没角色", false], ["市场", false]];
+  // 负责人本人转自己的先过审核、接手人确认才换（T-1777）：发得出移交，这时负责人不变
+  it("销售甲 把自己的项目转给销售乙 → 进待审核，负责人不变", async () => {
+    expect(await 试("销售甲", () => 编辑项目(项目.甲的, { ownerId: 人.销售乙 } as never))).toMatchObject({ 回: { ok: true, 移交: "待审核" } });
+    expect(await 项目负责人()).toBe(人.销售甲);
+  });
+  const 表: [谁, boolean][] = [["组长", true], ["老板", true], ["闲总", true], ["销售乙", false], ["组长二", false], ["管理员", false], ["教练", false], ["没角色", false], ["市场", false]];
   for (const [r, 应] of 表) {
     it(`${r} 把甲的项目转给销售乙 → ${应 ? "能" : "拒"}`, async () => {
       const x = await 试(r, () => 编辑项目(项目.甲的, { name: "甲的项目", ownerId: 人.销售乙 } as never));
