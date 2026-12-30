@@ -25,5 +25,5 @@ export const 我相关的交接 = (我: string): Promise<EntHandover[]> =>
 
 export const 等我接的 = (h: EntHandover, 我: string) => h.status === 待确认 && h.toUserId === 我;
 /** 我发起、还没了结或刚作废的；转给自己又等自己确认的归上一类 */
-export const 我发起在等的 = (h: EntHandover, 我: string) => h.byUserId === 我 && !等我接的(h, 我) && [待审核, 待确认, 已作废].includes(h.status);
+export const 我发起在等的 = (h: EntHandover, 我: string) => h.byUserId === 我 && !等我接的(h, 我) && ([待审核, 待确认, 已作废] as string[]).includes(h.status);
 export const 审核要看的 = (h: EntHandover, 我: string) => h.kind === "转让" && (h.status === 待审核 || (h.status === 已驳回 && h.byUserId === 我));

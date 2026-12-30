@@ -4,6 +4,7 @@ import { 改写粘贴聊天 } from "@/lib/ask-chat-file";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { 无负责人占位名 } from "@/lib/pool";
+import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { 项目下一步提示段 } from "@/lib/project/next-step-ai";
@@ -31,7 +32,7 @@ import { AI客户输入错误, AI文本输入错误 } from "@/lib/ai-input";
 import { 取简报材料 } from "./brief-load";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 备注打码 } from "@/lib/enterprise/name-mask";
+import { 备注打码, 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
 
 /**
