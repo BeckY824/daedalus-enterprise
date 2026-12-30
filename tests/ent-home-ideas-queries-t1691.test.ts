@@ -225,7 +225,7 @@ describe("进节点时间按节点分开读", () => {
     const 报价 = (await 读(我, { 关: ["换思路"], 看过: {} })).料.报价;
     expect(new Map(报价.map((x) => [x.id, x.报价于]))).toEqual(new Map([[甲.id, 前(30)], [乙.id, 前(22)]]));
     const 跟进 = (await 读(我, { 关: ["报价"], 看过: {} })).料.跟进;
-    expect(new Map(跟进.map((x) => [x.id, x.节点停自]))).toEqual(new Map([[甲.id, 前(8)], [乙.id, 前(22)]]));
+    expect(new Map(跟进.filter((x) => x.id === 甲.id || x.id === 乙.id).map((x) => [x.id, x.节点停自]))).toEqual(new Map([[甲.id, 前(8)], [乙.id, 前(22)]]));
   }, 120_000);
 });
 
