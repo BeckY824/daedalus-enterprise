@@ -29,7 +29,7 @@ beforeAll(async () => {
     if (bizRole) await prisma.entMember.create({ data: { userId: id, bizRole, line } });
   }
   for (const [k, bizLine, owner] of [["内", "内贸", "n1"], ["外", "外贸", "w1"]] as const) 客[k] = (await prisma.customer.create({ data: { name: `客户${k}`, phone: "", salesOwnerId: owner, bizLine } })).id;
-  项目id = (await prisma.project.create({ data: { customerId: 客.内, name: "项目甲", ownerId: "n1", bizLine: "内贸" } })).id;
+  项目id = (await prisma.project.create({ data: { customerId: 客.内, name: "项目甲", ownerId: "n1", creatorId: "n1", bizLine: "内贸" } })).id;
 }, 60_000);
 afterAll(async () => { vi.unstubAllEnvs(); await prisma.$disconnect(); });
 
