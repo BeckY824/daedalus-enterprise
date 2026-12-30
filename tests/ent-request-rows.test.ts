@@ -52,7 +52,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 看全部 } from "@/lib/team-scope";
 import { 看得到金额 } from "@/lib/project/fee-values";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 看已删, 看待确认 } from "@/lib/enterprise/soft-delete-core";
 
 describe("同一次打开里按 id 取一行（T-1759）", () => {
   it("同一行只查一次；拿到的是复制件", async () => {
@@ -78,6 +78,12 @@ describe("同一次打开里按 id 取一行（T-1759）", () => {
   it("看已删里外各查各的", async () => {
     expect(await 全部里的一行(prisma, "种", "p3", async () => "没删的")).toBe("没删的");
     expect(await 看已删(() => 全部里的一行(prisma, "种", "p3", async () => "连回收站"))).toBe("连回收站");
+  });
+
+  it("看待确认里外各查各的", async () => {
+    // 看待确认 里面同时也算 看已删，要和「只看已删」分开
+    expect(await 看已删(() => 全部里的一行(prisma, "种", "p6", async () => "连回收站"))).toBe("连回收站");
+    expect(await 看待确认(() => 全部里的一行(prisma, "种", "p6", async () => "连待确认"))).toBe("连待确认");
   });
 
   it("第一次查询失败，后面再问重新查", async () => {
