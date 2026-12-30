@@ -30,7 +30,7 @@ const 时间字 = (x: 首页待办项) => {
   };
 };
 
-export default function TodoList({ 开, 相关客户, 去了, 数到 }: { 开: boolean; 相关客户?: () => string[]; 去了: () => void; /** 取到准数后告诉抽屉标题 */ 数到?: (逾期: number) => void }) {
+export default function TodoList({ 开, 相关客户, 去了, 数到 }: { 开: boolean; 相关客户?: () => string[]; 去了: () => void; /** 取到准数、勾完成、撤销后告诉外面的钮和那一句 */ 数到?: (总数: number, 到期: { 逾期: number; 今天: number }) => void }) {
   const 视图中 = useViewAs();
   const [数据, set数据] = useState<Awaited<ReturnType<typeof 取首页待办>> | null>(null);
   const [错, set错] = useState(false);
@@ -41,10 +41,9 @@ export default function TodoList({ 开, 相关客户, 去了, 数到 }: { 开: b
     取首页待办(相关取.current?.()).then((r) => { set数据(r); set错(false); }).catch(() => set错(true));
   }, []);
   useEffect(() => { if (开) 取(); }, [开, 取]);
-  const 逾期数 = 数据?.到期.逾期;
   const 报 = useRef(数到);
   useEffect(() => { 报.current = 数到; });
-  useEffect(() => { if (逾期数 !== undefined) 报.current?.(逾期数); }, [逾期数]);
+  useEffect(() => { if (数据) 报.current?.(数据.总数, 数据.到期); }, [数据]);
 
   const { 存着, 错: 行错, 完成 } = useComplete<首页待办项>({
     勾,

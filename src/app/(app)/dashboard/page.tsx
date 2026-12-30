@@ -135,14 +135,16 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
   const 删除们 = await 读删除待办(user, await 权限组织(), new Date()).catch((e) => { console.error("[删除申请] 首页待办没读出来", e); return []; });
   // 名下「名称待补」的客户（T-1457）：按正在看的这个人现数，读不出来不挡首页
   const 待补 = 能力("dashboard") ? await 数待补名(user.id).catch((e) => { console.error("[名称待补] 首页没数出来", e); return 0; }) : 0;
-  const 放弃条 = 有规矩("首页和外壳") ? <><LineFixHomeTodo 数={错线数} /><DeleteRequestHomeTodo 们={删除们} /><LegacyTransferHomeTodo 们={划转们} /><ShareConfirmHomeTodo 们={共享待确认们} /><GiveUpHomeTodo 们={能放弃们} /><NameTodoHomeTodo 数={待补} 去={待补名列表} /></> : undefined;
+  const 放弃条 = 有规矩("首页和外壳") ? <><LineFixHomeTodo 数={错线数} /><DeleteRequestHomeTodo 们={删除们} /><LegacyTransferHomeTodo 们={划转们} /><ShareConfirmHomeTodo 们={共享待确认们} /><GiveUpHomeTodo 们={能放弃们} /></> : undefined;
+  const 待补条 = 有规矩("首页和外壳") ? <NameTodoHomeTodo 数={待补} 去={待补名列表} /> : undefined;
   // 首页一行「名下 N 人超持有上限」（客户 11-29）：能管公海的管理角色才有，只读查询，读不出来不挡首页
   const 回收暂停 = await 我的回收暂停(user.id).catch((e) => { console.error("[回收次数] 首页提示没读出来", e); return null; });
   // 首页接收状态小框（T-0423）：按人停表总开关开着、且能接收线索的人才有；回收满暂停另有红点那一行，不重复画
   const 接收状态 = !回收暂停 && !(await 不能当负责人(user.id)) ? await 我的接收状态(user.id, new Date()).catch((e) => { console.error("[接收状态] 首页没读出来", e); return null; }) : null;
   const 超上限们 = 有规矩("首页和外壳") ? await 名下超上限的人(user).catch((e) => { console.error("[超上限标记] 首页没读出来", e); return []; }) : [];
   // 提醒 ≥ 2 段收成一条摘要条（T-1092）
-  const 话 = 提醒话们({ 删除: 删除们.length, 划转: 划转们.length, 共享: 共享待确认们.length, 放弃: 能放弃们.length, 待分配, 主题: 待回复主题, 客户: 待回复客户, 复核: 待复核们.length, 超上限: 超上限们.length, 待补 });
+  const 提醒数 = { 删除: 删除们.length, 划转: 划转们.length, 共享: 共享待确认们.length, 放弃: 能放弃们.length, 待分配, 主题: 待回复主题, 客户: 待回复客户, 复核: 待复核们.length, 超上限: 超上限们.length, 待补 , 错线: 错线数, 待补去: 待补名列表 };
+  const 话 = 提醒话们(提醒数);
   // 企业版项目：首页是对话 + 右侧四张指标卡（10-29 首页改版），其余数据在「复盘」页
   const 只用项目 = await 企业版只用项目();
   if (!(await llmEnabled())) {
@@ -158,7 +160,7 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
     }
     // 老的数据看板（Board / DashboardView）10-28 删了：企业版只用项目，没配 AI 的首页一律是这一屏
     // 「去设置里配 AI」那个按钮：能改后台设置的人才摆（企业版 = 总管理，11-01 只认业务角色）
-    return <NoAiHome 企业版={有规矩("首页和外壳")} 管理员={有规矩("首页和外壳") ? 能改后台设置(user, await 权限组织()) : user.role === "ADMIN"} 能新建={!新建拦(user, await 权限组织())} 找谁={有规矩("首页和外壳") ? "总管理" : "管理员"} 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 轮到={轮到} 待复核={待复核} 放弃条={放弃条} 超上限们={超上限们} 回收暂停={回收暂停} 接收状态={接收状态} 提醒话们={话} />;
+    return <NoAiHome 企业版={有规矩("首页和外壳")} 管理员={有规矩("首页和外壳") ? 能改后台设置(user, await 权限组织()) : user.role === "ADMIN"} 能新建={!新建拦(user, await 权限组织())} 找谁={有规矩("首页和外壳") ? "总管理" : "管理员"} 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 轮到={轮到} 待复核={待复核} 放弃条={<>{放弃条}{待补条}</>} 超上限们={超上限们} 回收暂停={回收暂停} 接收状态={接收状态} 提醒话们={话} />;
   }
 
   if (只用项目) {
@@ -197,6 +199,8 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
         轮到={轮到}
         待复核={待复核}
         放弃条={放弃条}
+        待补条={待补条}
+        提醒数={提醒数}
         超上限们={超上限们}
         回收暂停={回收暂停}
         接收状态={接收状态}
