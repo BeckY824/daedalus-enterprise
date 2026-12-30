@@ -2,7 +2,7 @@
  * 一条记录（客户 / 项目详情）是从哪一页点进来的（T-1107）：详情页左上「← 返回…」写的、回的都是那一页。
  * 存法同 lib/list-return.ts：sessionStorage、带人()、crm:list-return 前缀（退出时 清列表记忆 一并清）；外壳的 ListMemory 换页时记
  */
-import { 带人, 是记录页 } from "@/lib/list-return";
+import { 带人, 是记录页, 解析地址们, 地址快照, 列表路径 } from "@/lib/list-return";
 
 const 键 = () => 带人("crm:list-return-from:v1");
 const 内存: Record<string, string> = {};
@@ -10,6 +10,18 @@ const 听的 = new Set<() => void>();
 export function 订阅来处(cb: () => void): () => void {
   听的.add(cb);
   return () => void 听的.delete(cb);
+}
+
+/**
+ * 在记录页里处理完、自己看不到这条了（退回公海、删除…）去哪：回来处那一页；没有来处回最近看的那张列表
+ * （同 components/BackToList.tsx）；都没记过才回 默认。来处是这条记录自己或别的记录页（可能一起没了）不认
+ */
+export function 离开记录去哪(pathname: string, 默认: string): string {
+  const 来处 = 读来处(pathname);
+  const 来路 = 路径of(来处);
+  if (来处 && 来路 !== pathname && !是记录页(来路)) return 来处;
+  const 地址们 = 解析地址们(地址快照());
+  return 地址们.最近 ? (地址们[地址们.最近] ?? 列表路径[地址们.最近]) : 默认;
 }
 
 function 读表(): Record<string, unknown> {

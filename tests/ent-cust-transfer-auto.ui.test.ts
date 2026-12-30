@@ -49,6 +49,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import Record from '@/app/(app)/customers/[id]/RecordView';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const root=createRoot(document.getElementById('root'));
+    import {正在离开} from '@/lib/leaving';window.__在离开=()=>正在离开(location.pathname);
     const 长='某某超长贸易进出口有限公司'.repeat(6);
     window.__长=长;
     const users=[{id:'qa',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'小张',email:'s2',role:'SALES',active:true},{id:'u3',name:'小李',email:'s3',role:'SALES',active:true}];
@@ -298,4 +299,30 @@ it("记沟通框「关联项目」按服务端给的记序排（最近在跟的�
     expect(await page.locator(".ant-select-item-option").allInnerTexts()).toEqual(["项目二", "项目一"]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+const 记号 = (page: Page) => page.evaluate(() => (window as unknown as { __在离开: () => boolean }).__在离开());
+it.each([
+  ["办成、自己看不到了：记号在", { ok: true, updated: 1, 还看得到: false, 原值: [] }, true],
+  ["办成、还看得到：撤掉", { ok: true, updated: 1, 还看得到: true, 原值: [] }, false],
+  ["没办成：撤掉", { ok: false, error: "测试：没办成" }, false],
+] as const)("T-1757 客户转让与自动分配 %s", async (_名, 回, 在) => {
+  for (const 走法 of ["指定分配", "自动分配"] as const) {
+    const { page, errors } = await 开(1280, { 自回: { ...回, toUserId: "u2", 接手人: "小张" } });
+    try {
+      await page.evaluate((x) => Reflect.set(window, "__转回", x), 回);
+      const 框 = await 点转让(page);
+      await 框.getByRole("radiogroup", { name: "分配方式" }).getByRole("radio", { name: 走法 }).click();
+      if (走法 === "指定分配") {
+        await 框.getByRole("combobox", { name: "转给谁" }).click();
+        await page.locator(".ant-select-item-option").filter({ hasText: "小张" }).first().click();
+      }
+      await 框.getByRole("radiogroup", { name: /转让原因/ }).getByRole("radio", { name: "客户迁移" }).click();
+      expect(await 记号(page), 走法).toBe(false);
+      await 框.getByRole("button", { name: 走法 === "指定分配" ? /^转\s*让$/ : /^自动分配$/ }).click();
+      await expect.poll(() => 取(page, 走法 === "指定分配" ? "__转" : "__自"), { message: 走法 }).not.toBeNull();
+      await expect.poll(() => 记号(page), { message: 走法 }).toBe(在);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
 });

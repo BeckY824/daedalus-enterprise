@@ -1,5 +1,7 @@
 "use client";
 
+import { 离开记录去哪 } from "@/lib/record-from"; import { 盖着办 } from "@/lib/leaving";
+import { 留落地话 } from "@/lib/landing-note";
 import { 请收起画像建议 } from "@/lib/profile-suggest-event";
 import { 认标签线 } from "@/lib/enterprise/direction-label";
 import { 待审批话, 领不回话, 客户退回待办条 } from "@/lib/enterprise/release-cap-words";
@@ -702,7 +704,7 @@ export default 看别人时收(function RecordView({
     if (问 === false) return;
     const res = 动作 === "放进" ? await 放进公海([customer.id], 问?.原因) : await 领取([customer.id]);
     // 原负责人放进公海后自己就看不到这位了（11-03），留在详情页刷新是 404：回列表，提示条上的撤销还在
-    if (企业 && 动作 === "放进" && res.ok && res.updated) router.push("/customers");
+    if (企业 && 动作 === "放进" && res.ok && res.updated) router.push(离开记录去哪(window.location.pathname, "/customers"));
     else router.refresh();
     if (!res.ok) return void 说就地(res.error, true);
     if (!res.updated) return void 说就地(动作 === "放进" ? "已经在公海里了" : "已经被别人领走了");
@@ -856,7 +858,7 @@ export default 看别人时收(function RecordView({
       ...(手写门槛 ? { 填写: 手写设定(手写门槛, "客户退公海", "退回原因", `客户退公海:${customer.id}`) } : 选项.length ? { 原因: { 选项, 叫: "退回原因（必选）" } } : {}),
       ...预.框, 是: "退回公海",
       做: async (原因, _凭证, 线索判断) => {
-        const r = await (线索判断 ? 放进公海([customer.id], 原因 ?? null, 线索判断) : 放进公海([customer.id], 原因 ?? null));
+        const r = await 盖着办(() => (线索判断 ? 放进公海([customer.id], 原因 ?? null, 线索判断) : 放进公海([customer.id], 原因 ?? null)), (x) => x.ok && !!x.updated);
         if (!r.ok) return r;
         if (!r.updated && !r.待审批) return { ok: false, error: 没退成话(r) };
         结果 = r;
@@ -878,7 +880,7 @@ export default 看别人时收(function RecordView({
         return u;
       },
     });
-    router.push("/customers");
+    router.push(离开记录去哪(window.location.pathname, "/customers"));
   }
 
   /**
@@ -886,8 +888,10 @@ export default 看别人时收(function RecordView({
    * 回 ok:false = 框里写原因不关框；申请移交回一句话、框里原地说；直接转的给顶部撤销条
    */
   async function 发转让(o: { value: string; label: string }, 原因: string | null, 方向?: "内贸" | "外贸", 逐项?: { 说明?: string; 随转?: string[] }): Promise<转让结果> {
-    const res = await assignSalesOwner([customer.id], o.value, 原因, 方向, 逐项);
-    router.refresh();
+    const res = await 盖着办(() => assignSalesOwner([customer.id], o.value, 原因, 方向, 逐项), (x) => x.ok && x.还看得到 === false);
+    // 转走后自己打不开这位了：回原来那张列表（T-1757），撤销条还在
+    if (res.ok && res.还看得到 === false) router.push(离开记录去哪(window.location.pathname, "/customers"));
+    else router.refresh();
     if (!res.ok) return { ok: false, error: res.error };
     // 企业版「交接中」（D10）：负责人还没换，等接手人确认，没有可撤销的——框里原地说一句
     if (res.交接中 !== undefined) {
@@ -918,10 +922,19 @@ export default 看别人时收(function RecordView({
     可指定: 自动指定候选,
     暂停可指定: 自动暂停可指定,
     做: async (原因: string | null, 方向?: "内贸" | "外贸"): Promise<转让结果> => {
-      const r = await 自动分配(customer.id, 原因, 方向);
-      router.refresh();
-      if (!r.ok) return { ok: false, error: r.error };
-      return { ok: true, 话: `已自动分配给 ${r.接手人}${r.为什么 ? `（${r.为什么}）` : ""}` };
+      const r = await 盖着办(() => 自动分配(customer.id, 原因, 方向), (x) => x.ok && x.还看得到 === false);
+      if (!r.ok) {
+        router.refresh();
+        return { ok: false, error: r.error };
+      }
+      const 话 = `已自动分配给 ${r.接手人}${r.为什么 ? `（${r.为什么}）` : ""}`;
+      if (r.还看得到 === false) {
+        // 本页要走了，框里那句带到要回的那张列表上说
+        const 到 = 离开记录去哪(window.location.pathname, "/customers");
+        留落地话(到, 话);
+        router.push(到);
+      } else router.refresh();
+      return { ok: true, 话 };
     },
     取预览: () => 转走项目预览of([customer.id], ""),
   } : undefined, [自动分配, 自动分配方向, 自动指定候选, 自动暂停可指定, customer.id, router]);
@@ -944,7 +957,7 @@ export default 看别人时收(function RecordView({
     // 合并客户第一批（11-25）：把另一家并进这位；能不能并（同事的项目、交接中、业务线不同……）在预览里说
     ...(合并口 && 能合并?.客户 ? [{ key: "cust-merge", label: 两行("合并客户", "把另一家重复的客户并进这位"), onClick: () => 开合并({ 种: "客户" }) }] : []),
     // 删除客户（T-1040 / T-1025）：给谁由 page.tsx 判，要审的人叫「申请删除」；和列表同一个预检、确认框、删除动作。删完回列表，后退也不回到已删的这页
-    ...(能删客户 && !视图中 ? [{ key: "cust-delete", danger: true, label: 删除设定?.申请 ? `申请删除${b.customer}` : `删除${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.replace("/customers")) }] : []),
+    ...(能删客户 && !视图中 ? [{ key: "cust-delete", danger: true, label: 删除设定?.申请 ? `申请删除${b.customer}` : `删除${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.replace(离开记录去哪(window.location.pathname, "/customers"))) }] : []),
   ];
   /**
    * 「更多操作 ▾」里项目那一组（原「项目操作 ▾」，11-12 用户）：只在项目区（客户详情合并）里有。小标题「项目 · 名字（节点）」（D2 · M1-b），再是新建项目、当前项目的几项；
@@ -1527,7 +1540,7 @@ export default 看别人时收(function RecordView({
                 ...(!独自一人(users) && 能放公海 && !customer.pool
                   ? [{ type: "divider" as const }, { key: "pool", icon: <InboxOutlined />, danger: true, label: 企业 ? "退回公海" : "放回公海", onClick: () => void 公海动作("放进") }]
                   : [{ type: "divider" as const }]),
-                { key: "delete", icon: <DeleteOutlined />, danger: true, label: 删除设定?.申请 ? "申请删除" : `删除这位${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.push("/customers")) },
+                { key: "delete", icon: <DeleteOutlined />, danger: true, label: 删除设定?.申请 ? "申请删除" : `删除这位${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.push(离开记录去哪(window.location.pathname, "/customers"))) },
                 ]),
               ],
             }}

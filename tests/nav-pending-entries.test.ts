@@ -161,6 +161,8 @@ const 路由白名单: { 文件: string; 参数: string; 理由: string }[] = [
   { 文件: "src/app/(app)/dashboard/StartCard.tsx", 参数: "u", 理由: "首页起步卡（企业版开始）：只去设置、客户列表、新建线索这几个列表类的页，不去详情" },
   { 文件: "src/app/(app)/customers/dupes/DupesView.tsx", 参数: "s ? `${疑似重复页}", 理由: "疑似重复清单本页换页签 / 页码（/customers/dupes?…），不去详情" },
   { 文件: "src/components/AppShell.tsx", 参数: "路径", 理由: "桌面壳原生菜单（window.desktopNav）发来的跳转；企业版网页里没有 desktopNav" },
+  { 文件: "src/app/(app)/customers/[id]/RecordView.tsx", 参数: '离开记录去哪(window.location.pathname, "/customers")', 理由: "退回公海、转让、删除后自己看不到这位了：回来处那一页或最近看的列表，来处是记录页的不认（lib/record-from.ts），不去详情" },
+  { 文件: "src/app/(app)/customers/[id]/RecordView.tsx", 参数: "到", 理由: "框里自动分配后看不到了：到 = 离开记录去哪(…)，同上回来处列表（还要拿它留落地话），不去详情" },
 ];
 
 /**

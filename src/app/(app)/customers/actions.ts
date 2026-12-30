@@ -72,7 +72,7 @@ import { 客户有未裁定异议, 改回异议人记已退回, 手工退回放�
 import { 作废转让异议 } from "@/lib/enterprise/objection-void";
 import { 还待分配状态, 算市场转客户 } from "@/lib/enterprise/market-transfer";
 import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公海前负责人, 取转让留痕 } from "@/lib/owner-log-db";
-import { 已经转走话 } from "@/lib/enterprise/already-moved";
+import { 已经转走话, 带上还看得到 } from "@/lib/enterprise/already-moved";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 有规矩 } from "@/lib/house-rules";
 import { 能力 } from "@/lib/capability";
@@ -1400,6 +1400,8 @@ export type BulkResult =
       ok: true;
       /** 真正被改动的条数 */
       updated: number;
+      /** 只有转一位客户时给：转完我还打不打得开这位（T-1757） */
+      还看得到?: boolean;
       /** 改负责人时跟着走的没做完的活（排查 B3） */
       带走?: 带走数;
       /** 跟着走的是哪几条：撤销只还这几条（T-018，见 撤销改负责人） */
@@ -1520,7 +1522,7 @@ async function 指定方向挡(me: Awaited<ReturnType<typeof requireUser>>, ids:
 /** 批量改销售负责人 */
 export async function assignSalesOwner(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[]; 去掉过?: boolean }): Promise<BulkResult> {
   // E-503：一次人手批量操作 = 一轮，同一人收到的不同类型飞书合成 1 条、每类一行（站内照旧逐条）
-  return 在一轮里(() => assignSalesOwner内(ids, salesOwnerId, 原因, 方向, 逐项));
+  return 带上还看得到(ids, await 在一轮里(() => assignSalesOwner内(ids, salesOwnerId, 原因, 方向, 逐项)));
 }
 async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[]; 去掉过?: boolean }): Promise<BulkResult> {
   const me = await requireUser();
@@ -1846,6 +1848,7 @@ async function 发起转让交接(me: { id: string; name: string }, ids: string[
  * 看全部（团队版，lib/team-scope.ts）：业务员把自己的客户转给同事，客户一换人他就看不到了，限定着查撤不回来。
  * 所以要撤哪几位不靠限定定：要么是还给我自己（我刚转出去的），要么是我现在看得到的（公海里的）；
  * 并且这位最近一条换负责人记录得是我把他从原负责人换给新负责人的（是我刚换的）——原值是前端传的，不能光信它。
+ * 企业版不再要后两样之一（T-1757）：主管把下属的客户转出自己团队，原值不是自己、转完也看不到，核过记录且仍归新负责人就能撤。
  * 企业版按原样回滚、不半撤（P-撤销-01，4B）：这一批里有一位撤不了、或带过来的活有一条已经不是转过去时的样子
  * （被删、被人改走、做完了），整批不动、回原因让人手工改；团队版照旧能撤的撤、撤不了的跳过。
  * 写都在一个事务里，按原负责人分组成批改（原来一位客户一个事务、项目逐个查逐个改）
@@ -1864,7 +1867,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   const 在职的 = new Set((await prisma.user.findMany({ where: { id: { in: [...new Set(去重.map((x) => x.值))] }, OR: [{ active: true }, { email: 无负责人占位邮箱 }] }, select: { id: true } })).map((u) => u.id));
   // 只撤我自己刚才那一下（2026-10-28 越权排查）：原值、新负责人都是前端传的，不对上换负责人记录，业务员能把同事的客户「撤」给自己
   const 我换的 = await 是我刚换的(去重.map((x) => ({ customerId: x.id, 原: x.值, 现: 新负责人 })), me.id);
-  const 能撤 = (x: { id: string; 值: string }) => 我换的.has(x.id) && 还归他.has(x.id) && (x.值 === me.id || 看得到.has(x.id));
+  const 能撤 = (x: { id: string; 值: string }) => 我换的.has(x.id) && 还归他.has(x.id) && (严 || x.值 === me.id || 看得到.has(x.id));
   const 退 = 去重.filter((x) => 能撤(x) && 在职的.has(x.值));
   const 拒 = (原因: string) => ({ ok: false as const, error: `${原因}${ids.length > 1 ? "；为了不撤一半，这次一条都没改" : ""}，要改回请手工改` });
   if (严 && 退.length < ids.length) {

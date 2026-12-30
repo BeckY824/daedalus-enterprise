@@ -10,7 +10,7 @@ let browser: Browser, bundle: string;
 const 假: Plugin = { name: "stub", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},replace(){},refresh(){}});");
-  stub(/^\.\/actions$/, "export const 客户删除预检=async()=>({ok:true});export const 删除前清点=async()=>({});export const deleteCustomers=async()=>({ok:true,deleted:1});");
+  stub(/^\.\/actions$/, "export const 客户删除预检=async()=>({ok:true});export const 删除前清点=async()=>({});export const deleteCustomers=async()=>{window.__删过=true;return window.__删回??{ok:true,deleted:1}};");
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "js", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -19,6 +19,7 @@ beforeAll(async () => {
     import { useConsequence } from '@/components/ConsequenceDialog';
     import { App } from 'antd';
     import { 问删项目 } from '@/components/DeleteAsk';
+    import { 正在离开 } from '@/lib/leaving';
     import { useDeleteCustomers } from '@/app/(app)/customers/useDeleteCustomers';
     window.__调 = [];
     const 门槛 = { 字: 10, 词: 5 };
@@ -47,6 +48,13 @@ beforeAll(async () => {
       return <>{框}</>;
     }
     window.__挡直 = () => createRoot(document.getElementById('root')).render(<挡直页 />);
+    function 删页() {
+      const { 问删除 } = useDeleteCustomers();
+      useEffect(() => { 问删除([{ id: 'c1', name: '甲公司' }], () => window.__调.push(['删完'])); }, []);
+      return null;
+    }
+    window.__在离开 = () => 正在离开(location.pathname);
+    window.__删客户 = () => createRoot(document.getElementById('root')).render(<App><删页 /></App>);
     window.__画 = (种) => createRoot(document.getElementById('root')).render(<页 种={种} />);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, plugins: [假], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -129,4 +137,17 @@ describe("删除框按走法", () => {
     expect(await 调过(page)).toEqual([["清勾选"]]);
     await page.close();
   });
+});
+
+it.each([["删成了：记号在", { ok: true, deleted: 1 }, true], ["没删成：撤掉", { ok: false, error: "测试：没删成" }, false]] as const)("T-1757 详情删客户%s", async (_名, 回, 在) => {
+  const page = await browser.newPage(); page.setDefaultTimeout(5000);
+  try {
+    await page.route("http://kit.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
+    await page.goto("http://kit.test");
+    await page.addScriptTag({ content: bundle });
+    await page.evaluate((x) => { (window as any).__删回 = x; (window as any).__删客户(); }, 回);
+    await page.getByRole("dialog").getByRole("button", { name: /删\s*除/ }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__删过 ?? false)).toBe(true);
+    await expect.poll(() => page.evaluate(() => (window as any).__在离开())).toBe(在);
+  } finally { await page.close(); }
 });
