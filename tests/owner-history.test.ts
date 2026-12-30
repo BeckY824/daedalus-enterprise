@@ -5,6 +5,7 @@
  * 去年的业绩榜上这 50 万就成了李四的；停用张三更是整批搬走。这和 09 月拍板
  * 「谁的数据没动，谁的归属就不变」矛盾。现在签约那一刻记下是谁的单（ContractOwner）。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

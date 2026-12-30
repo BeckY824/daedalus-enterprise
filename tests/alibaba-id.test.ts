@@ -7,6 +7,7 @@
  *   - Excel 导入认「阿里 ID / 国际站 ID / Alibaba ID / Buyer ID」这类表头；只有阿里 ID 的行进得来，再导一次认出是同一位
  * 和老版本客户端同步（最要紧的一条）在 tests/alibaba-id-sync.test.ts。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

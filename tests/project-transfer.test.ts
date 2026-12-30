@@ -6,6 +6,7 @@
  *   - 停用成员：项目跟着转走的客户一起整体转；企业版办离职原地不动（11-03 C4-4），离职交接「全部交给」时
  *     另把他负责、挂在别人客户上、没结局的也给接手人（D-36，10-24）
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

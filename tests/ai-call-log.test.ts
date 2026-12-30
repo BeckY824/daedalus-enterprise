@@ -2,6 +2,7 @@
  * 1214A-09 AI 调用明细：每次真调模型记一行（谁、功能、模型、输入 / 输出 token、实数还是估的），只记录。
  * 假模型接口（换 globalThis.fetch），真测试库；没有计量授权（授权状态注入「缺失」）时回答、请求体和以前一字不差。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";

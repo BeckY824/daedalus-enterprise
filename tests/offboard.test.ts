@@ -5,6 +5,7 @@
  * 停用前的清点和全部交给同一套分法，数要对得上；200 条以内一次做完不卡
  * 不是企业版（CRM_ENTERPRISE 不设）：没有公海方式、不清点，转交和原来一样（别处的项目不动）
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

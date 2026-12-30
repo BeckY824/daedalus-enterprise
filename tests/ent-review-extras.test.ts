@@ -7,6 +7,7 @@
  *   - 沟通：沟通条件 / 复盘沟通of 多一个「方式」筛；缺沟通of 同首页「暂未跟进」口径、按负责人圈
  *   - 将回公海of：3 天内要回公海的项目（同首页卡口径）、按负责人圈
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

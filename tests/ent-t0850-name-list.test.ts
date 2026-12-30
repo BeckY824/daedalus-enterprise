@@ -2,6 +2,7 @@
  * T-0850：导入 / 同步进来的客户名照常写入，像称呼、像人名、和联系人同名的在报告 / 导入结果里逐条列出「名称待核」。
  * 只记不拦；同步只在名字真改了时记；操作日志里确认过「是单位名称」的不记；不是企业版一条都不出。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; role: string; email: string }, 坏日志: false, 坏了几次: 0 }));

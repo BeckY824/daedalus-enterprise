@@ -6,6 +6,7 @@
  *   - 普通导入（没映射归档档位，M-导入-29）查重和归档导入一样：撞了整条跳过，不再「同号连上只补空、同名只提醒」
  * 名字、号码全是编造的
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

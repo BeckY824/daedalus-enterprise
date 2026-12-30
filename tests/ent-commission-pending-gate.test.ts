@@ -1,6 +1,7 @@
 /**
  * T-1486 第三趟：判「提成待判定」前先核看不看得到项目、回收站的不给判；系统算没当场固定要说差什么。财务板块真开着。数据都是编的。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, 视图中: false }));

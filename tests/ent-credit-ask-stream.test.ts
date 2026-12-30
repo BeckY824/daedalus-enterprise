@@ -3,6 +3,7 @@
  * 模型用 fetch 假回包（chat/completions），runAgent 换成「先非流式一次、再流式一次」的两步脚本，
  * 其余（计量调用、llm.ts、credit 账本、带额度）全是真的。授权状态通过 mock 读授权 注入。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

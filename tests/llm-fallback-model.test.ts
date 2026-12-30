@@ -3,6 +3,7 @@
  * 4xx 参数错、人点停不换；不设变量行为不变；备用也失败时报主模型那次的原错误话术。
  * fetch 打桩，不连真接口。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("@/lib/settings", () => ({ getSetting: async () => null, setSetting: async () => {} }));

@@ -2,6 +2,7 @@
  * T-1576：飞书回「记错了」只指路、不多出一条沟通；兜底写入明说打了电话的记手机通话；名字只差最后一个字的两位都列。
  * 真入口、编造数据、固定时钟。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

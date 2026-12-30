@@ -6,6 +6,7 @@
  *   - 普通导入（没映射归档档位）电话格里的占位号同样去掉
  * 名字、号码全是编造的
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, expect, it } from "vitest";
 import { 清洗, 空索引, 名键, 归档号键, 撞已有客户 } from "@/lib/enterprise-import/clean";
 import { 规则猜列 } from "@/lib/enterprise-import/mapping";

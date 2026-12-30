@@ -12,6 +12,7 @@
  *
  * 没定稿的（字段权限、必填清单、企划线索……）写 it.todo，不猜。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

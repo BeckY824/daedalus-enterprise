@@ -4,6 +4,7 @@
  *     按组织看客户开着时，打开页面的请求带着这个人的范围（只看得到自己 + 下属的项目），扫的时候不能跟着这个范围走（质量 3700 复测）
  *   - 团队模式（每台只扫自己名下的）：一个人先扫过，不能让同一天别人（以及全公司扫）跳过
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 

@@ -1,3 +1,4 @@
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterEach, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ queries: [] as string[], business: {} as Record<string, unknown> }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => ({ id: "qa", name: "QA", role: "ADMIN" }) }));

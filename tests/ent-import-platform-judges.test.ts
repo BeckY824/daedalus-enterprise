@@ -8,6 +8,7 @@
  *
  * 对照表里填什么是测试这边的事（模拟客户填表），src 里不写死任何一家的阶段名、负责人。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

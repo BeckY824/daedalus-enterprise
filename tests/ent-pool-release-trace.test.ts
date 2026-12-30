@@ -3,6 +3,7 @@
  *   2. 改联系人后 2 分钟内放回：打标记，只标不拦；超过 2 分钟不标
  *   3. 管理员（别人的客户）代放回：留痕写明操作人、原负责人、原因；自己放自己的、没有标记的不多记
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "甲", email: "a@x", role: "ADMIN", title: "管理员", avatar: null } }));

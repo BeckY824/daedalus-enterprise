@@ -7,6 +7,7 @@
  *   - 不是企业版：只认管理员，和原来一样；批量停用不给
  *   - 「线索分配」开着：全部交给接手人时没转化线索各记一行分配（不算数、种类沿用上次）；关着不记
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

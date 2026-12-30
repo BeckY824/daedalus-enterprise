@@ -3,6 +3,7 @@
  * 四个分发口：直接换负责人、新建时指定别人、编辑换负责人、整格改负责人；建档向导指定别人。
  * 钉住：不发给自己、不带手机号、一次分发只一条（不和 分配通知 / 交接通知 双发）。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

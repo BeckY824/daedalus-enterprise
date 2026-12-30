@@ -1,4 +1,5 @@
 // 1214A-03 设置页提速第一步：索引迁移幂等 + 取数顺序（权限判断在取数之前，互不依赖的并行）
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

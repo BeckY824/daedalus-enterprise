@@ -1,6 +1,7 @@
 /**
  * 系统设置：键值读写与缓存、敏感值加解密、业务配置回退、AI 配置两级读取。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { getSetting, setSetting, invalidateSettingsCache, encryptSecret, decryptSecret, maskSecret } from "@/lib/settings";

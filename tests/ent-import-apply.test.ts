@@ -2,6 +2,7 @@
  * 企业版导入 · 正式写入：试跑出 preview 批次 → 写一批。
  * 新建五类、撞了已有客户的号整条跳过（M-导入-29）、本批同号并入、重跑不重复、三方比对 / 冲突、本地已删、结单日期、负责人退回、分段续写。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

@@ -3,6 +3,7 @@
  * 写失败不影响功能、夜扫只清 180 天前；登记表和调用处一一对应、SQL 文件里的功能名和登记表一致、路由不收客户端传的人。
  * 时钟一律注入（北京时刻 + 远期固定日），不依赖真实今天。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";

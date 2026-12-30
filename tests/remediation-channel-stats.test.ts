@@ -2,6 +2,7 @@
  * 渠道页取数趟数（原 remediation-channel-radar，2026-10-29 渠道改版后转介绍雷达整个去掉了）：
  * 渠道再多，项目只读一趟、投入只读一趟，不按渠道一个个查；交给界面的 props 里也不再有 radar。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ user: { id: "qa_radar", name: "QA", email: "qa-radar", role: "ADMIN", title: "管理员" } }));
 vi.mock("next/cache", () => ({ revalidatePath() {} }));

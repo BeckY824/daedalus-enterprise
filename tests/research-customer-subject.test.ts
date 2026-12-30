@@ -5,6 +5,7 @@
  * 现在背调谁以档案为准（lib/research/subject.ts），服务器（stream.ts 背调一次）不信浏览器传的公司名：
  *   有公司 → 主体是公司，客户名是联系人；没公司有电话 → 先找公司；都没有 → 不跑、不扣
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { 客户背调对象, 对象说明 } from "@/lib/research/subject";
 

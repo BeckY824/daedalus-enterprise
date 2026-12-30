@@ -10,6 +10,7 @@
  *
  * 绿的钉住：预览和执行的数对得上（随机老库 + 随机表，跑 40 份）、撤销后再导一次数一样
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

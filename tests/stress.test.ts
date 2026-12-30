@@ -9,6 +9,7 @@
  * 每个「人」做的是真实动作的混合：建档、录跟进、改资料、批量改状态、翻列表，
  * 而不是单纯狂写一张表——只压一种写法压不出真实的锁竞争。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

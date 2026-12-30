@@ -5,6 +5,7 @@
  * 幂等：同一批再导一次，库里一条不多、一格不变。
  * 来回：两批都撤回后，除了日志表，库里每张表和导入前逐行一样。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

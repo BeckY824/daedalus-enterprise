@@ -4,6 +4,7 @@
  * 钉住：本人唯一同名才直写（同事 / 公海同名不碍事、本人两位同名不直写）；AI 出的卡指向别人也换回系统定的那位；没出卡用兜底卡并写明；
  *       写前确认开着只出确认；没定客户照旧走 AI 并带「记成跟进」指令；昵称规整（空格不删、全半角、大小写、重音）；号码认人；我方昵称从历史推。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import fs from "node:fs";
 import os from "node:os";

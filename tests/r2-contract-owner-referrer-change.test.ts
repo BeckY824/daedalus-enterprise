@@ -3,6 +3,7 @@
  * 改推荐链（来源渠道 / 推荐人）也会重算 channelOwnerId（attribution），这条路没钉——
  * 老签约（没有 ContractOwner 的）的渠道负责人业绩随之整笔搬到新渠道的负责人头上。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

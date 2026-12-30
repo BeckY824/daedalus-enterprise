@@ -2,6 +2,7 @@
  * 飞书转聊天的总结（231A）：收到就总结，正文 = 总结 + 收起的原文；三条路同一个组法。
  * 模型与真实写入（applyProposal，权限在 apply-proposal.test.ts 钉）用注入替身，这里钉流程分支。不写死日期。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

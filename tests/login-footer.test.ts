@@ -1,4 +1,5 @@
 /** 登录页商业版页脚（10.1）：只企业版且非托管才有；读授权出错显示「—」；页面里用的就是这个条件 */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { 登录页页脚 } from "@/lib/license-view";

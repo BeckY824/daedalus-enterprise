@@ -11,6 +11,7 @@
  * 写出来的列必须这么变，**没写出来的列必须一点没变**。能撤销的，撤完再看一遍必须和删之前一模一样。
  * 矩阵表（每格钉在哪条用例上）见 ~/CRM/上线前测试分期/删除矩阵.md。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

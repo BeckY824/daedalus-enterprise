@@ -1,4 +1,5 @@
 /** 接手客户后，之前被退回、还没重提的开票申请告诉接手人；撤销转让收掉；开好了不发给停用的申请人（T-1555） */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string } }));

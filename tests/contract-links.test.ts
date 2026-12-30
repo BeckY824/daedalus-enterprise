@@ -6,6 +6,7 @@
  * 服务端**只照勾选的做**。这一组钉的就是这句话的两半：勾了就动，不勾就不动；
  * 以及只动属于这位客户、还没收尾的——id 是从浏览器来的。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

@@ -1,4 +1,5 @@
 /** T-1025 删客户、删项目改申请（服务端）：走法、提交、撤回、同意、拒绝、作废、并发；开关关着时照旧。时钟由测试注入，名字都是编造的 */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { readFileSync } from "node:fs";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";

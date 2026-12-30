@@ -5,6 +5,7 @@
  *     经理加上直属下属发的、看不到外人的；总管理员（可看全部）全部；不是企业版给空
  *   - 复盘沟通of：只列挂在项目上的沟通，按项目负责人圈（11-01 同项目列表），谁记的都算（11-03 C6-2）；成员只看到自己项目上的；经理看到自己 + 下属的；总管理全部；时间倒序；最近几天筛；自定义一段（t=custom&tf&tt，V3.5.1 P-界面-10）两头都算
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

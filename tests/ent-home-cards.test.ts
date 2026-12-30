@@ -11,6 +11,7 @@
  *   - 今日待办不再是卡：今天 + 逾期只有 数提醒 一个数（首页问候、左栏角标、Dock），和复盘页待办的逾期 + 今天到期对得上
  *   - f 乱传当没筛；不是企业版不认 f
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

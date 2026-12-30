@@ -4,6 +4,7 @@
  * 企业版「按组织看客户」开着；范围写在快路径的 SQL 里，可见范围一改这里就红。
  * 用拷出来的一份库、显式单连接，不碰共用的测试库。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";

@@ -3,6 +3,7 @@
  * 两个入口都走真的服务端动作：客户行（分配公海 / 撤销公海）、项目行整包（分配公海项目 / 撤销公海项目），「按组织看客户」开着。
  * 只退这一次分配写的那行、只退一次；跨月退的是分配那个月；没撤成的一个不退；限额关着也退。人名、客户名都是编造的。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = await vi.hoisted(async () => ({

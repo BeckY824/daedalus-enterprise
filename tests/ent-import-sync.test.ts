@@ -4,6 +4,7 @@
  * 照已认的映射写（新建 / 更新 / 跳过 / 冲突不覆盖），全没变的不留批次；接着写完半截的；同来源在撤先不拉；
  * 开的人停用了报错；同步批能整批撤回；到点规则（每小时 / 每晚补跑）；定时只在企业版开着时扫。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

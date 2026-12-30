@@ -14,6 +14,7 @@
  *   - 阻碍原因字典：11 个种子、增删改停合并，前台新加的进待审核
  * 测试数据全是虚构的人名
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 

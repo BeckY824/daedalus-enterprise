@@ -7,6 +7,7 @@
  *   - 新建项目向导：新项目分配数据 带「客户有交付结清」，下拉的潜客培育那项显示后售培育，存的仍是潜客培育
  *   - 只改显示：库里的 node 一直是潜客培育
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import type { ReactElement } from "react";
 

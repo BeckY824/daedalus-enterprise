@@ -3,6 +3,7 @@
  * 覆盖：认出 / 没绑定 / 暂时查不到（权限、网络、没带 union_id）分开；缓存（注入时钟）与解绑 / 停用立刻不认；
  * 飞书消息页列表可见（乙 open_id 的行本人看得到）；卡片点击；入站直写的回执话；没配乙回归。假飞书、编造数据，不依赖今天。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

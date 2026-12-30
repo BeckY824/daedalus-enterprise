@@ -7,6 +7,7 @@
  *   - 同文件内、归档导入和普通导入同一条规则；已有客户的号含联系人和联系方式子表
  * 名字、号码全是编造的
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

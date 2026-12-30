@@ -13,6 +13,7 @@
  *   - 字段权限表：两列各挂自己那一行、能藏
  * 项目方案附件的传、列、删、权限在 ent-project-attachments.test.ts
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

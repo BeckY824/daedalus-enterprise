@@ -3,6 +3,7 @@
  * 五类全撤再恢复（同 id、对照、结单、最近跟进）、导入后改过 / 挂了外面的记录留下、同号补空改回去、本批同号并入、
  * 之后的同步挡住前一批、同步批撤回改回旧值和旧对照、冲突已撤回、本地已删、分段续撤、两边同时撤、恢复时跳过又导进来的、撤完重导。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

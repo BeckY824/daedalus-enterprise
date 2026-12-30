@@ -4,6 +4,7 @@
  *  销售管理 / 总管理 / 系统管理员能确认，确认后进话术库；教练按现有规则（范围没设，不能确认）；只读管理员不能确认。
  * 时刻用注入的固定 Date；可见判定注入桩（真实判定在 api/attachments/access.ts，另有用例）。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";

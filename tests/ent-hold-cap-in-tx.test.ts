@@ -6,6 +6,7 @@
  * 每处：超限 → 一个都没做、数据没变、提示说清上限 / 现有 / 这次要几个 / 最多还能几个；刚好到上限 → 成功；
  * 和另一个领取 / 分配并发、合计超限 → 恰好一个成功、另一个整批失败（跑 5 轮）；回滚时没有留下通知、待办没被搬
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));

@@ -4,6 +4,7 @@
  * 共同点：用户只做了一件小事（改备注、改年级、改一笔签约的备注……），
  * 别的字段被悄悄换掉，界面只说「已保存」。这里每条钉一个具体场景。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

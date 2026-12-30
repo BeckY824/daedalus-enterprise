@@ -3,6 +3,7 @@
  * 钉住：写入后取单条带客户真名和剩余撤销毫秒；撤销走和飞书卡同一判定（过时 / 被改过 / 已撤 / 别人 / 视图模式都拒）；
  *       成功后行 = 已忽略、跟进撤掉、卡片态落「撤销」且卡改灰；页上两次、页与卡同时点只生效一次。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import fs from "node:fs";
 import os from "node:os";

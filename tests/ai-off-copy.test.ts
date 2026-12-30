@@ -4,6 +4,7 @@
  * 原来不管哪种部署都说「请管理员到『设置管理 → AI 接入』填写」：桌面端没有管理员、也没有「设置管理」，
  * 断网或登录信息坏了的人照着找半天找不到。桌面端那句改成「登录云端账号」，单测一直没钉。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import fs from "node:fs";
 import os from "node:os";

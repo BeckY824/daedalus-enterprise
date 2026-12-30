@@ -7,6 +7,7 @@
  *
  * 这里把主机钟拨到伦敦，钉住：企业版开 → 北京；开关全关（个人版、团队版、开源自部署）→ 还是本机，不动。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

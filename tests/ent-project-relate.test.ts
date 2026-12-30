@@ -9,6 +9,7 @@
  *   - 读：项目关联们 主的排第一、其余按挂上的先后；客户参与的项目 带 主 标记、概览名称
  * 可见范围（同事看不到、占位名）见 ent-project-relate-scope.test.ts
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

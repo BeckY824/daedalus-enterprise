@@ -9,6 +9,7 @@
  * 而它是必填项——整条路走不通。根因不是渠道页，是**同一份名单被抄了好几处**，
  * 有的走回退、有的没走。所以这组用例直接盯真函数，不再另抄一份逻辑来验。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

@@ -2,6 +2,7 @@
  * T-0976：本库 Prisma 版本对空的 OR / AND 各查出什么（记下事实，升级 Prisma 后变了这里会红）。
  * 库里固定 3 位编造客户、各挂 1 个项目；值 = 查到几位。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { writeFileSync } from "node:fs";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import type { Prisma } from "@/generated/prisma";

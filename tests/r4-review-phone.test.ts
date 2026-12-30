@@ -8,6 +8,7 @@
  *   四、大陆手机号后面带英文分机（「13800001111 ext 8」）：分机被丢了，也不进备注（中文「转 8」会进备注）
  *   五、分机后面再带一点字（「x12 (office)」）：整格被拒
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

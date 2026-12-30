@@ -1,3 +1,4 @@
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ user: { id: "sign-qa", name: "QA", email: "sign-qa", role: "ADMIN", title: "管理员" } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));

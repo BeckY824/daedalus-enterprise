@@ -3,6 +3,7 @@
  * 只测工具函数 / 取数函数，不调模型（D19：真接口实操另走）。真库、真组织架构；时钟 = 固定注入 new Date(1_700_000_000_000)（北京 06:13，早于 08:30），不写日历日期。
  * 与日程页对拍：同一份夹具，AI 取到的「今起 / 逾期」前 N 条与日程页（取计划页属性）同序同集合。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";

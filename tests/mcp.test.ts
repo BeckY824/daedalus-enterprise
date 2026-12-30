@@ -8,6 +8,7 @@
  *   3. 协议的形要对：initialize 回能力、tools/list 回 JSON Schema、
  *      工具自己出的错回 isError 的结果而不是 JSON-RPC 的 error
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));

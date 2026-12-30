@@ -4,6 +4,7 @@
  * 钉住：多候选草稿存 add_followup；挑客户写到人挑的那位而不是卡里原来的；待办卡不丢并在回执提到；跟进写成后收尾失败落 failed 记 followUpId；
  *       发卡失败退回文字回执；昵称补候选只作候选；夜扫清暂存；抢忙 / 放忙 / 发卡并记 / 更新卡。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import fs from "node:fs";
 import os from "node:os";

@@ -2,6 +2,7 @@
  * 飞书入站直写（E-1083）：转文字 → 认客户 → 唯一直写 / 其余进待挑页；挑客户写入只有发送人本人能点。
  * 模型与真实写入（applyProposal，权限在 apply-proposal.test.ts 钉）用注入替身，这里钉流程分支。不写死日期。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 import dayjs from "dayjs";
 import { prisma } from "@/lib/prisma";

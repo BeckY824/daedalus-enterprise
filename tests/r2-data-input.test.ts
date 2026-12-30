@@ -5,6 +5,7 @@
  * 日期边界、手机号各种写法——直接打真实的 Server Action，看存进去的是什么、拦没拦、拦的话说的什么。
  * 表单那一层（antd 的 required）**不拦只有空格的值**（没有 whitespace: true），所以服务端是最后一道。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

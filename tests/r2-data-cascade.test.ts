@@ -5,6 +5,7 @@
  * 删线索（已转化）之后：库里不能有悬空引用，各页的取数不能报错，各处数字跟着变。
  * 「各页」用的是真实的 page.tsx（服务端组件，只跑它的取数，View 换成空壳），这样页面里自己写的查询也覆盖到。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

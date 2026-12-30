@@ -6,6 +6,7 @@
  *  - 2：单条消息的包没有时间，用这条消息的收到时间。
  * 走 处理入站消息 真入口，飞书接口、模型、写卡都是注入替身；名字、号码全部编造。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import fs from "node:fs";
 import os from "node:os";

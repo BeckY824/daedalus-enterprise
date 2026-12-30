@@ -10,6 +10,7 @@
  * 三字索引那条路和整表 GLOB 那条路结果一样（对拍）。
  * 用拷出来的一份库、显式单连接，不碰共用的测试库。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";

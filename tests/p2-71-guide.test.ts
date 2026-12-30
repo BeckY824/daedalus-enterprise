@@ -2,6 +2,7 @@
  * 场景引导第一段（二阶段 7.1）：纯逻辑 + 源码守卫。没有时间比较、不写日历日期。
  * 按路径读源码的用例对应验收 1 / 2 / 3 / 6 / 9；节点触发、角色集合、跳过对应 5 / 8。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { 读全局样式 } from "./css-read";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";

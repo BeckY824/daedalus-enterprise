@@ -2,6 +2,7 @@
  * 客户抬头 PR-7（P-抬头-16）写库这一半：没有全称的客户照建（全称落空串、不补名），子表按外部 ID 挂上；
  * 报告里数得出「没有全称」「按名称挂不上」；以前导过的、原系统这次全称空着，不清我们这边的全称、不算冲突。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

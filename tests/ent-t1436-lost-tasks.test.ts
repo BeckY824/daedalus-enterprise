@@ -1,6 +1,7 @@
 /**
  * T-1436：项目丢单（含线索流失）自动关负责人点名的待办和挂着的计划，改回在推带回（lib/project/lost-tasks.ts）
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "乙", email: "yi", role: "SALES", title: "", avatar: null as string | null } }));

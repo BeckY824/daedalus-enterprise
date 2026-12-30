@@ -1,4 +1,5 @@
 /** 266：没写入的卡（选人卡、写前确认卡）没总结出来时也给「再总结一次」；只认发送人本人。固定时钟 + 模型替身，不连真 AI */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

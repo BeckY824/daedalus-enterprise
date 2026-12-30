@@ -7,6 +7,7 @@
  *   - 失败要「说一句」而不是抛异常（抛出去在界面上多半是按钮转完圈什么都没发生）——B 档。
  * 测出来真坏的保留失败用例，报告见 scratchpad/audit/r2-data.md。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

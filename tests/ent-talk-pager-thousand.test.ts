@@ -1,4 +1,5 @@
 /** T-1117：复盘「沟通」页签三处分页的总条数走千分位（卡头、表格里的数原来就带）。 */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, it } from "vitest";

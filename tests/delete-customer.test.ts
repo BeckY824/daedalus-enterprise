@@ -2,6 +2,7 @@
  * 删客户（2026-10-02 排查 B1）：先照实数清会一起删掉什么，联系人不跟着删、搬进未归属。
  * 和那条「删联系人，联系人页也没了」是同一类：人还是那个人，客户档案没了不等于这个人没了。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

@@ -6,6 +6,7 @@
  *   同步层：同一套真适配器经 换适配器 接进 同步一次，看结果、话、「拉到」挪没挪、留没留批次、库里写没写
  * 裁判：出错时「拉到」不动、不留同步批次、库不变，下一次能接着来；能自己恢复的（限流、令牌过期、断一下）这次就同步成功。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

@@ -2,6 +2,7 @@
  * 「@xxx」账号名不能当联系方式（用户 12-23，Even）：各入口同一句拦下；导入不写进去、同格手机号不丢；
  * 撤掉的那一类：老库里补过的字典项不再给选，已有的行照原样显示、不报错、退不了公海
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

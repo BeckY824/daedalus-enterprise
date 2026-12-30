@@ -4,6 +4,7 @@
  *   - 拉的过程中 正在同步 报谁、什么时候开始；完了（成功、出错都算）清掉
  *   - 响应头回了、内容一直不来：读JSON 到点抛 接口出错，不一直挂着
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

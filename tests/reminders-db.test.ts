@@ -4,6 +4,7 @@
  * 用真库（prisma/test.db）跑 saveFollowUp / savePlan / deletePlan，看到点还叫不叫。
  * 壳那一半（desktop/reminders.js 每分钟问一次、睡眠补叫、早报）在桌面端仓库里钉，企业库不带壳。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import { 算提醒 } from "@/lib/reminders";
 import { prisma } from "@/lib/prisma";

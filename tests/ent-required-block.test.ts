@@ -7,6 +7,7 @@
  *   - 导出：卡了多久按之后第一次离开这个节点的节点变更算；卡超 24 小时的项目数；按节点分布
  *   - 不是企业版不记
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { 北京时刻 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 

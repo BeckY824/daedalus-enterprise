@@ -2,6 +2,7 @@
  * T-0388 认客户五处（飞书入口）：回执说真话、写入前确认落待挑页带候选、多卡只写跟进卡、AI 断线重试 1 次、写入不重试。
  * 模型用注入替身 / mock 的 runAgent，不连网、不连真飞书；客户名全是编造。不读真实今天。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

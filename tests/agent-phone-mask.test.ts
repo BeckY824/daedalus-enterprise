@@ -12,6 +12,7 @@
  *
  * hosted 的 e2e 只验了表格那一处，验不到这里。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

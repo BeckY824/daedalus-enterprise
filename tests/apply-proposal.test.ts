@@ -9,6 +9,7 @@
  * 所以下面测的不是"字段有没有被改成新值"（那太容易过），
  * 而是"那些**本该跟着一起变的东西**变了没有、那些**本该拦住的**拦住了没有"。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

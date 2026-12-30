@@ -7,6 +7,7 @@
  * 没改动的那几支（值和原来一样）不写库也不 revalidate，界面本来就是对的，不在这里钉。
  * 例外：负责人走交接那一支直接回、没 revalidate 客户详情，界面（InlineField）按 交接中 / 交接已在路上 自己 refresh。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const m = vi.hoisted(() => ({

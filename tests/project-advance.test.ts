@@ -6,6 +6,7 @@
  *   - 客户那边补了资料：客户名下停在配了节点上的项目跟着推
  *   - 不是企业版 / 没开：和原来一样
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 

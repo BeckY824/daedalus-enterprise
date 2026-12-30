@@ -5,6 +5,7 @@
  *   - 断了接着导：同一批、从断处（哪怕重复送了已写过的那段）往下，不多建、新建 / 补空不重复计
  *   - 撤销过的批、别人的批不能接着导；分段导完照样整批撤销、再导一遍全算重复
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

@@ -1,6 +1,7 @@
 /**
  * 飞书卡片点击回调（T-0389 第三段甲）：真测试库 + 注入替身（飞书发 / 更新、写卡、撤销、AI）。固定注入时钟，不碰真实今天。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

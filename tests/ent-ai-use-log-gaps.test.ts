@@ -5,6 +5,7 @@
  * 每处一条；日志里只记行数 / 工具名 / 格数，不记名片文字、工具参数、格子原值（操作日志全员可读）。
  * 导入清洗只在真调了模型时记（模拟清洗、调用方自带的清洗器不记）。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

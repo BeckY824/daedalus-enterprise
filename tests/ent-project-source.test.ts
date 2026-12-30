@@ -6,6 +6,7 @@
  *   - 已立项天数、按预计成交排、AI 草稿 → 记一条沟通的预填
  *   - AI 解析只出草稿、不写库；项目模式关着时建档向导照旧拦下、什么都不建
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

@@ -14,6 +14,7 @@
  *   - 11-09（M-必填-03）：「暂未确认」从默认字典删掉，只留四项，没选显示「—」；已经建好的库里那一项不由代码删（整库备份后服务器上删），删了再读不补回来
  *   - 10-31：画像加七项单选（迁移 102）：取值顺序、存取、「不填」提交存 null
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -136,14 +137,11 @@ describe("改项目画像（真库、企业字典）", () => {
     expect((await 读()).budgetLevel).toBe("预算充足");
   });
 
-  it("不是企业版不认；项目不在了报不在", async () => {
+  it("项目不在了报不在；所在地不从画像这条路改", async () => {
     expect(await 改项目画像(乙, "no-such", { budgetLevel: "预算充足" })).toMatchObject({ ok: false, error: expect.stringContaining("不在了") });
     // 所在地不再从画像这条路改：混在 patch 里也不写
     expect(await 改项目画像(乙, 项目id, { budgetLevel: "预算充足", location: "北京" } as Parameters<typeof 改项目画像>[2])).toEqual({ ok: true, 变了: ["budgetLevel"] });
     expect((await 读()).location).toBeNull();
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    expect(await 改项目画像(乙, 项目id, { budgetLevel: "预算匹配" })).toMatchObject({ ok: false, error: "此版本没有项目画像" });
-    expect((await 读()).budgetLevel).toBe("预算充足");
   });
 });
 

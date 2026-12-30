@@ -2,6 +2,7 @@
  * 界面偏好跟账号走（T-0289，P-界面-81）的服务端这一半：键白名单、上限、存谁的只认会话、只读角色能存自己的、
  * 切换视图拒写且读到被看的人那份、首次带上只插不覆盖、迁移连跑两遍。真 加上限定 + 真会话票（同 ent-view-as-scan）。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";

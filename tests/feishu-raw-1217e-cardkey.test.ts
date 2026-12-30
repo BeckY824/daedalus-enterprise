@@ -3,6 +3,7 @@
  * 卡键 平时只认「谁 + 卡的内容」；从飞书消息写入时再带上消息编号（写入记号 里的 入站id）。
  * 走真实 applyProposal（真库）；占位表在进程内存里，resetDb 清不掉它，所以每条用例换新客户。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

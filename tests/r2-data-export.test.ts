@@ -5,6 +5,7 @@
  * 导出的取数是 customers/export-action.ts 的 导出客户()，拼文件是 tests/helpers/csv.ts 的 toCsv()——两样都在这里打。
  * 列表页上那段 exportCsv（拼表头、文件名）是组件内部函数，没法单测，问题写在报告里（代码审读）。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

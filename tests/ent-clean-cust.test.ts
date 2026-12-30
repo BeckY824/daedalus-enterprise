@@ -7,6 +7,7 @@
  *   - 本月成交：一个项目转订单又成功交付，只数一次
  *   - 列表按客户状态筛：开关关着地址栏带了也当没带
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const 开关 = vi.hoisted(() => ({ 项目模式关: false }));

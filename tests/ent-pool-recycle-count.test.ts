@@ -5,6 +5,7 @@
  *   - 只在项目公海视图生效（pool=1）；不在公海视图传了也不筛
  *   - 开关关着：列表行里没有收回次数，传 recycled 也不筛
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

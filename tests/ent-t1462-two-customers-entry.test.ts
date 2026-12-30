@@ -1,6 +1,7 @@
 /**
  * T-1462 真入口：处理入站消息（系统按昵称定客户）+ 处理卡片回调 / 挑客户写入。数据全是编造的。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll, afterEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";

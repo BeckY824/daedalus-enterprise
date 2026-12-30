@@ -1,3 +1,4 @@
+import "./helpers/ent-off"; // 照没开企业版写的
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
