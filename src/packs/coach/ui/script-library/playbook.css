@@ -7,8 +7,8 @@
 .pb-row:hover { background: var(--row-hover); }
 .pb-title { flex: 1 1 200px; min-width: 0; font-weight: var(--fw-strong); overflow-wrap: anywhere; }
 .pb-meta { color: var(--muted); font-size: var(--fs-note); overflow-wrap: anywhere; }
-.pb-tag { padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-tag); font-size: var(--fs-note); white-space: nowrap; }
-.pb-tag-warn { border-color: var(--warning-line); background: var(--warning-bg); color: var(--warning-text); }
+.pb-tag { font-size: var(--fs-note); white-space: nowrap; }
+.pb-tag-warn { color: var(--warning-text); }
 .pb-field { margin-bottom: 12px; min-width: 0; }
 .pb-field > b { display: block; margin-bottom: 4px; font-weight: var(--fw-strong); }
 .pb-text { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -10,6 +10,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { fmtDateTime } from "@/lib/utils";
 import { 回复上限, 断句, type 句 } from "@/packs/coach/lib/coach-topic";
 import type { 主题回复给界面 } from "@/packs/coach/lib/coach-topic-db";
+import { CheckOutlined } from "@/components/icons";
 import { 认可回复动作, 撤回认可动作, 改一句动作 } from "@/packs/coach/ui/customers/id/coach-topic-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
@@ -97,7 +98,7 @@ export function CoachReply({ r }: { r: 主题回复给界面 }) {
       <span className="cth-meta"> · {fmtDateTime(r.createdAt)}</span>
       {改 && 选 === null && <div className="cth-meta">点要改的那一句</div>}
       {另列.map((e) => <div key={e.句} className="cth-reply-body cth-edit-line">{改后画(e)}</div>)}
-      {r.认可.length > 0 && <div className="cth-meta" data-testid="coach-reply-nods">✓ {r.认可.map((n) => n.name).join("、")} 认可</div>}
+      {r.认可.length > 0 && <div className="cth-meta" data-testid="coach-reply-nods"><CheckOutlined /> {r.认可.map((n) => n.name).join("、")} 认可</div>}
       {r.能点评 && !看别人 && (
         <div className="cth-nod-acts">
           <Button size="small" type="text" className="cth-nod-btn" aria-pressed={r.我认可了} disabled={忙} onClick={() => void 跑(() => (r.我认可了 ? 撤回认可动作 : 认可回复动作)(r.id))}>{r.我认可了 ? "已认可" : "认可"}</Button>

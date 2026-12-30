@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { App, Button, Drawer, Input, Select } from "antd";
+import { App, Button, Input, Select } from "antd";
 import EmptyBlock from "@/components/EmptyBlock";
+import SideDrawer from "@/components/kit/SideDrawer";
 import { SchemeAct, SchemeBar } from "@/components/SchemeC";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useViewAs } from "@/components/ViewAsContext";
@@ -186,9 +187,9 @@ export default function PlaybookTab({ 我, 能写行业, 能写教练, 能审, �
           {状态们(x).map((s) => <span key={s} className={s === "用中的" ? "pb-tag" : "pb-tag pb-tag-warn"}>{s}</span>)}
         </button>
       ))}
-      <Drawer open={!!开 && (开.id === null || !!这条)} onClose={关} size="min(560px, 100vw)" rootClassName="pb-drawer" destroyOnHidden title={开?.id === null ? "写一条打法" : 这条?.标题}>
+      <SideDrawer 宽={560} 模块 open={!!开 && (开.id === null || !!这条)} onClose={关} rootClassName="pb-drawer" destroyOnHidden title={开?.id === null ? "写一条打法" : 这条?.标题}>
         {开?.改 && 能写 ? <PlaybookForm key={开.id ?? "新"} 草稿键={`打法:${开.id ?? "新"}`} 锁={!!这条 && 这条.生效版 !== null} 可选层={可选层} 起始={起始} 存={存} on改过={(b) => { 改过.current = b; }} /> : 详情}
-      </Drawer>
+      </SideDrawer>
     </div>
   );
 }
