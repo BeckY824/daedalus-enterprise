@@ -6,7 +6,6 @@
  *   - 普通导入（没映射归档档位，M-导入-29）查重和归档导入一样：撞了整条跳过，不再「同号连上只补空、同名只提醒」
  * 名字、号码全是编造的
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -223,7 +222,8 @@ describe("归档导入：试跑 → 写入（读本地索引 + apply）", () => 
     };
     const { 批次Id } = await 试跑({ 来源: "excel", 用户Id: 我.id, 建议器: null, 表: [普通表] });
     await 定这批业务线(批次Id, "内贸");
-    const 后来 = await prisma.customer.create({ data: { name: "示例后来建的", phone: "13900000021", salesOwnerId: 销售 } });
+    // 客户没有电话（E-260）：号在联系人身上，认同号比的是联系人号码
+    const 后来 = await prisma.customer.create({ data: { name: "示例后来建的", phone: "", salesOwnerId: 销售, contacts: { create: { name: "示例联系人", phone: "13900000021", isPrimary: true } } } });
     const r = await 写一批(批次Id, 我);
     expect(r).toMatchObject({ 新建: 0, 更新: 0, 失败: 0 });
     expect(await prisma.customer.count()).toBe(1);

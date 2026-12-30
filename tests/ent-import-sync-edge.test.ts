@@ -6,7 +6,6 @@
  *   同步层：同一套真适配器经 换适配器 接进 同步一次，看结果、话、「拉到」挪没挪、留没留批次、库里写没写
  * 裁判：出错时「拉到」不动、不留同步批次、库不变，下一次能接着来；能自己恢复的（限流、令牌过期、断一下）这次就同步成功。
  */
-import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -16,7 +15,7 @@ import dingtalkFixture from "./fixtures/ent-dingtalk.json";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 写一批 } from "@/lib/enterprise-import/apply";
+import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 换联网, 换适配器, 连接键 } from "@/lib/enterprise-import/adapter";
 import { 钉钉适配器, type 钉钉配置 } from "@/lib/enterprise-import/dingtalk";
 import { 飞书适配器, type 飞书配置 } from "@/lib/enterprise-import/feishu";
@@ -268,8 +267,10 @@ beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
   await prisma.user.create({ data: { id: 我.id, email: "t@x", name: 我.name, title: "管理员", role: "ADMIN", password: "x" } });
-  await prisma.user.create({ data: { email: "zw@x", name: "张伟", title: "销售", role: "SALES", password: "x" } });
-  await prisma.user.create({ data: { email: "ln@x", name: "李娜", title: "销售", role: "SALES", password: "x" } });
+  for (const [email, name] of [["zw@x", "张伟"], ["ln@x", "李娜"]]) {
+    const u = await prisma.user.create({ data: { email, name, title: "销售", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: u.id, bizRole: "sales" } });
+  }
 });
 
 afterEach(() => {
@@ -296,6 +297,7 @@ const 钉钉接 = (先给: Record<string, 响应[]> = {}, 改: Record<string, �
 /** 首次导入：拉全量试跑 + 正式导入（映射就此认下） */
 async function 首次导入(源: 来源) {
   const { 批次Id } = await 拉全量试跑(源, 我.id);
+  await 定这批业务线(批次Id, "内贸");
   const r = await 写一批(批次Id, 我);
   expect(r.完了).toBe(true);
 }
