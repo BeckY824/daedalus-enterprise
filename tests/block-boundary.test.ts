@@ -126,6 +126,7 @@ const 可引装配表的页面 = [
   "src/app/(app)/customers/[id]/actions.ts",
   "src/app/(app)/customers/[id]/history-actions.ts",
   "src/app/(app)/customers/[id]/history-data.ts",
+  "src/app/(app)/customers/[id]/page.tsx",
   "src/app/(app)/customers/board-actions.ts",
   "src/app/(app)/customers/form-data-action.ts",
   "src/app/(app)/customers/handover-actions.ts",
