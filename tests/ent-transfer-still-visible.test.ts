@@ -35,7 +35,7 @@ beforeEach(async () => {
 });
 afterAll(() => vi.unstubAllEnvs());
 
-const 转 = (to: string) => 以("sv-mgr", () => assignSalesOwner(["sv-c"], to, "测试转让原因记录", undefined, { 说明: "客户要求换人跟进对接" }));
+const 转 = (to: string) => 以("sv-mgr", () => assignSalesOwner(["sv-c"], to, null, undefined, { 说明: "客户要求换人跟进对接" }));
 
 it("主管转给另一位下属：还看得到", async () => {
   expect(await 转("sv-b")).toMatchObject({ ok: true, updated: 1, 还看得到: true });
@@ -49,7 +49,7 @@ it("主管转出自己团队：看不到；撤销后又看得到", async () => {
   expect(await 以("sv-mgr", () => prisma.customer.count({ where: { id: "sv-c" } }))).toBe(1);
 });
 it("销售转自己的客户 = 申请移交，负责人没换：不带「看不到」，留在原页", async () => {
-  const res = await 以("sv-a", () => assignSalesOwner(["sv-c"], "sv-b", "测试转让原因记录"));
-  expect(res).toMatchObject({ ok: true });
+  const res = await 以("sv-a", () => assignSalesOwner(["sv-c"], "sv-b", null));
+  expect(res, JSON.stringify(res)).toMatchObject({ ok: true });
   expect(res).not.toHaveProperty("还看得到", false);
 });
