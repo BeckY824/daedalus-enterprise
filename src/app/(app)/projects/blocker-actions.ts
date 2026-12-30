@@ -12,6 +12,7 @@ import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import { 有规矩 } from "@/lib/house-rules";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 import {
   发布卡点, 读卡点默认, 可选原因们, 认领卡点, 完成卡点, 删卡点, 存卡点默认, 存卡点角色开关, 新增原因, 改原因名, 改原因状态, 删原因, 合并原因, 原因字典, 发卡点判断,
   type 卡点结果,
@@ -103,7 +104,7 @@ export async function 卡点登记料Action() {
     if (挡) return 挡;
     // 和项目沟通须知给原因名单是同一个判断（能发），这里没有指定项目：看得到的项目里有一个能发就算
     const 判 = await 发卡点判断(me);
-    const 能发 = !!判 && (await prisma.project.findMany({ where: { pooledAt: null }, select: { ownerId: true, pooledAt: true }, distinct: ["ownerId"] })).some(判);
+    const 能发 = !!判 && (await prisma.project.findMany({ where: 项目不在公海, select: { ownerId: true, pooledAt: true }, distinct: ["ownerId"] })).some(判);
     if (!能发) return { ok: true as const, 默认: null, 原因们: [] };
     return { ok: true as const, 默认: await 读卡点默认(), 原因们: await 可选原因们() };
   } catch (e) { return 不在了(e); }
