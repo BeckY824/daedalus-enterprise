@@ -67,12 +67,13 @@ export function 读外观(raw: string | null | undefined): 外观 {
 /**
  * 老电脑轻量显示（T-1763）和实底。
  * lite-fx：电脑（精确指针）且核数 ≤ 4 或内存 ≤ 4G——不画毛玻璃和动画（styles/31-lite.css、reduced-motion.ts）。取不到核数不挂。
+ *   服务端环境变量 CRM_LITE_FX=0 时 <html> 带 data-lite="off"，谁都不挂（出问题时的总开关；端到端检查也用它，跑机只有 4 核）
  * solid-bg：lite-fx 或系统开了「减少透明度」——层面退回实底（01-tokens.css、12-antd-skin.css 只认这一个类，实底只写一份）
  */
 export const 轻量类 = "lite-fx";
 export const 实底类 = "solid-bg";
 const 少透明查询 = "(prefers-reduced-transparency: reduce)";
-const 轻量段 = `try{var n=navigator,q=function(s){try{return matchMedia(s).matches}catch(_){return false}},L=q("(pointer: fine)")&&n.hardwareConcurrency>0&&(n.hardwareConcurrency<=4||n.deviceMemory<=4);if(L)e.classList.add(${JSON.stringify(轻量类)});if(L||q(${JSON.stringify(少透明查询)}))e.classList.add(${JSON.stringify(实底类)});}catch(_){}`;
+const 轻量段 = `try{var n=navigator,q=function(s){try{return matchMedia(s).matches}catch(_){return false}},L=e.dataset.lite!=="off"&&q("(pointer: fine)")&&n.hardwareConcurrency>0&&(n.hardwareConcurrency<=4||n.deviceMemory<=4);if(L)e.classList.add(${JSON.stringify(轻量类)});if(L||q(${JSON.stringify(少透明查询)}))e.classList.add(${JSON.stringify(实底类)});}catch(_){}`;
 
 /** 开着页面时系统的「减少透明度」换了：实底跟着换（lite-fx 的机器一直挂着）。返回取消函数 */
 export function 听实底(el: HTMLElement = document.documentElement) {

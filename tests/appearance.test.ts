@@ -162,13 +162,13 @@ it("界面质感撤了：存过白瓷 / 玻璃的照常读出明暗，不挂 dat
 
 describe("轻量显示（T-1763：老电脑不画毛玻璃和动画）", () => {
   const 少透明 = "(prefers-reduced-transparency: reduce)";
-  function 机(nav: Record<string, unknown>, 中: string[] = ["(pointer: fine)"]) {
+  function 机(nav: Record<string, unknown>, 中: string[] = ["(pointer: fine)"], dataset: Record<string, string> = {}) {
     const 类 = new Set<string>();
     vm.runInNewContext(外观预设脚本, {
       localStorage: { getItem: () => null },
       navigator: { userAgent: MAC, ...nav },
       matchMedia: (q: string) => ({ matches: 中.includes(q) }),
-      document: { documentElement: { dataset: {}, classList: { add: (c: string) => 类.add(c) } } },
+      document: { documentElement: { dataset, classList: { add: (c: string) => 类.add(c) } } },
     });
     return [...类].sort();
   }
@@ -182,6 +182,11 @@ describe("轻量显示（T-1763：老电脑不画毛玻璃和动画）", () => {
     expect(机({ hardwareConcurrency: 8 })).toEqual([]);
     expect(机({ deviceMemory: 2 })).toEqual([]);
     expect(机({})).toEqual([]);
+  });
+  it("服务端关了轻量显示（data-lite=off）：4 核也不挂；减少透明度的实底不受影响", () => {
+    expect(机({ hardwareConcurrency: 4 }, undefined, { lite: "off" })).toEqual([]);
+    expect(机({ hardwareConcurrency: 4 }, ["(pointer: fine)", 少透明], { lite: "off" })).toEqual(["solid-bg"]);
+    expect(fs.readFileSync(path.resolve(__dirname, "../src/app/layout.tsx"), "utf8")).toContain('data-lite={process.env.CRM_LITE_FX === "0" ? "off" : undefined}');
   });
   it("系统开了减少透明度只挂实底；减弱动态归样式表的 @media，不挂类", () => {
     expect(机({ hardwareConcurrency: 8 }, [少透明])).toEqual(["solid-bg"]);
@@ -206,6 +211,12 @@ describe("轻量显示（T-1763：老电脑不画毛玻璃和动画）", () => {
     const { themeConfig, 轻量主题 } = await import("@/lib/theme");
     expect(轻量主题.token).toEqual({ ...themeConfig.token, motionDurationFast: "0.001s", motionDurationMid: "0.001s", motionDurationSlow: "0.001s" });
     expect({ ...轻量主题, token: 0 }).toEqual({ ...themeConfig, token: 0 });
+  });
+  it("一直转的动画，时长不用被 lite-fx 压短的变量（1ms 一圈会乱闪）", () => {
+    const 转 = [...css.matchAll(/animation(?:-duration)?\s*:([^;}]*)/g)].flatMap((m) => m[1].split(/,(?![^(]*\))/)).filter((x) => /\binfinite\b/.test(x));
+    expect(转.length).toBeGreaterThan(5);
+    expect(转.filter((x) => /var\(--t(-press|-fast|-morph|-pop|-leave|-seal)?\)/.test(x))).toEqual([]);
+    expect(css).toContain(".att-ring-fg { animation-duration: 2560ms; }");
   });
   it("滚法() / 少动() 认 lite-fx", () => {
     const 有 = new Set<string>();
