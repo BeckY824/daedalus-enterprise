@@ -16,9 +16,9 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 读看板底数 } from "@/lib/enterprise/channel-dash-db";
-import { 读漏斗名单 } from "@/lib/enterprise/channel-funnel-list";
-import { 自定义 } from "@/lib/enterprise/channel-dash";
+import { 读看板底数 } from "@/packs/channels/lib/channel-dash-db";
+import { 读漏斗名单 } from "@/packs/channels/lib/channel-funnel-list";
+import { 自定义 } from "@/packs/channels/lib/channel-dash";
 
 /** 固定时钟：从纪元起算的某一天 */
 const 第几天 = (偏: number): Date => new Date((12_000 + 偏) * 86_400_000 + 4 * 3_600_000);

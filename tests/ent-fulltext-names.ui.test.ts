@@ -23,7 +23,7 @@ const plugin: Plugin = { name: "fulltext-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import ChannelsView from '@/app/(app)/channels/ChannelsView';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    import ChannelsView from '@/packs/channels/ui/ChannelsView';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import {我Provider} from '@/lib/me-client';import {themeConfig} from '@/lib/theme';import ChannelPicker from '@/components/ChannelPicker';
     const root=createRoot(document.getElementById('root'));
     const 行=(id,name,attr,active)=>({id,name,phone:null,remark:'备注',active,attr,platform:null,endDate:null,createdAt:'2000-01-01T00:00:00.000Z',updatedAt:'2000-01-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'qa',channelOwnerName:'QA',统计:{关联线索:12,有效线索:8,已判定:10,关联商机:3,关联订单:2,关联项目:17,累计成交:[{币种:'CNY',合计:1200}],当前投入:[{币种:'CNY',合计:600}],产出比:2,产出比说明:'',累计运营天数:30,线索转商机:{分子:3,分母:12,比例:0.25},商机转订单:{分子:2,分母:3,比例:2/3},名单:{关联线索:{列表:12,公海:0},有效线索:{列表:8,公海:0},关联商机:{列表:3,公海:0},关联订单:{列表:2,公海:0},关联项目:{列表:17,公海:0}}}});

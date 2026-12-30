@@ -3,13 +3,13 @@
  * 和 query_metric（contract_amount 按渠道）走同一个取数函数 runQuery、同一组入参（含「只因创建人看得到」遮金额），一处判。
  * 要「按签约排」时必须先在服务端聚合全部渠道再排序截取，不能先按建档时间截 50 个再算（实操 3703：17 个有签约渠道漏了 8 个）。
  */
-import type { BusinessConfig } from "../business-config";
-import { runQuery } from "../report-run";
-import { 开AI口 } from "../enterprise/pool-line-gate";
-import { 仅创建人ids } from "../project/list";
-import { 已转行键 } from "../project/sign-stats-db";
+import type { BusinessConfig } from "@/lib/business-config";
+import { runQuery } from "@/lib/report-run";
+import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { 仅创建人ids } from "@/lib/project/list";
+import { 已转行键 } from "@/lib/project/sign-stats-db";
 
-import type { 渠道币额 } from "../pack-slots";
+import type { 渠道币额 } from "@/lib/pack-slots";
 
 /** 渠道 id → 各币种签约额（两位小数、按币种分开不换汇）。没有签约的渠道不在表里 */
 export async function 项目渠道签约表(b: BusinessConfig, userId: string): Promise<Map<string, 渠道币额[]>> {

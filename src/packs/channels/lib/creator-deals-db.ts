@@ -7,19 +7,19 @@
 import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 看板项目们 } from "./channel-dash-db";
-import { 看板各档, 订单时间, type 看板区间 } from "./channel-dash";
-import { 算成交 } from "./channel-stats";
-import { 名单落点, type 渠道底 } from "./channel-stats-db";
-import { 教练收窄中 } from "./coach-scope";
-import { 按名单收窄算 } from "./coach-scope-stats";
-import { 公海名打码 } from "./phone-mask";
-import { 名字打码器 } from "./name-mask";
+import { 看板项目们 } from "@/packs/channels/lib/channel-dash-db";
+import { 看板各档, 订单时间, type 看板区间 } from "@/packs/channels/lib/channel-dash";
+import { 算成交 } from "@/packs/channels/lib/channel-stats";
+import { 名单落点, type 渠道底 } from "@/packs/channels/lib/channel-stats-db";
+import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
+import { 按名单收窄算 } from "@/lib/enterprise/coach-scope-stats";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 看板范围of } from "@/lib/project/board-member";
 import { 按币种合计 } from "@/lib/money-sum";
-import { 读组织 } from "./org";
-import { 算不算个人, type 在职段 } from "./tenure";
-import { 其他同事id, type 创成单, type 创成合单, type 创成底 } from "./creator-deals";
+import { 读组织 } from "@/lib/enterprise/org";
+import { 算不算个人, type 在职段 } from "@/lib/enterprise/tenure";
+import { 其他同事id, type 创成单, type 创成合单, type 创成底 } from "@/packs/channels/lib/creator-deals";
 
 const prisma = 包库("渠道");
 

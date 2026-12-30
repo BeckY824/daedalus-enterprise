@@ -106,7 +106,8 @@
         "lib/project/invoice-amount.ts",
         "lib/project/finance-board/required-slots.ts",
         "lib/project/finance-board/gate-rules.ts",
-        "lib/project/finance-board/cents.ts", "lib/project/finance-board/origin-no.ts",
+        "lib/project/finance-board/cents.ts",
+        "lib/project/finance-board/origin-no.ts",
         "lib/project/proof-card.ts",
         "lib/project/proof-rules.ts"
       ]
@@ -140,7 +141,9 @@
         "app/(app)/@pane/script-library/",
         "app/(app)/@pane/skill-score/"
       ],
-      "除外": ["app/(app)/projects/[id]/CoachRecUpload.tsx"]
+      "除外": [
+        "app/(app)/projects/[id]/CoachRecUpload.tsx"
+      ]
     },
     "飞书": {
       "匹配": [
@@ -161,21 +164,11 @@
     },
     "渠道": {
       "匹配": [
-        "lib/enterprise/channel-",
-        "lib/enterprise/creator-",
-        "lib/agent/channel-signed.ts",
-        "app/(app)/channels/",
-        "app/(app)/@pane/channels/"
+        "packs/channels/",
+        "app/(app)/@pane/channels/page.tsx",
+        "app/(app)/channels/page.tsx"
       ],
-      "除外": [
-        "lib/enterprise/creator-market.ts",
-        "lib/enterprise/channel-main-core.ts",
-        "lib/enterprise/channel-main.ts",
-        "lib/enterprise/channel-options.ts",
-        "lib/enterprise/channel-mask.ts",
-        "lib/enterprise/channel-name.ts",
-        "lib/enterprise/channel-match.ts"
-      ]
+      "除外": []
     },
     "看板": {
       "匹配": [
@@ -194,7 +187,9 @@
       ],
       "除外": [
         "lib/review/",
-        "lib/project/review-extras.ts","lib/project/board-search.ts"]
+        "lib/project/review-extras.ts",
+        "lib/project/board-search.ts"
+      ]
     }
   }
 }

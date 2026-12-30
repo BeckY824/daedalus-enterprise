@@ -187,7 +187,7 @@ it("渠道 6 格 KPI：一条公用数字条放在一张玻璃模块里，里面
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await page.setContent("<!doctype html><meta charset='utf-8'><div id='x'></div>");
   await page.addStyleTag({ content: 读全局样式() });
-  await page.addStyleTag({ path: path.resolve("src/app/(app)/channels/chan-kpi-cards.css") });
+  await page.addStyleTag({ path: path.resolve("src/packs/channels/ui/chan-kpi-cards.css") });
   await page.evaluate(() => { document.getElementById("x")!.innerHTML = `<section class="chan-dash"><div class="chan-dash-nums"><div class="kit-metrics"><ul class="kit-metrics-l">${"<li class='kit-metric'><span class='kit-metric-k'>标签</span><span class='kit-metric-v'><span class='chan-dash-kv'>1</span></span></li>".repeat(6)}</ul></div></div></section>`; });
   const 条 = await 样式(page, ".chan-dash-nums");
   expect([条.边, 条.圆角, 条.影]).toEqual([[1, 1, 1, 1], "16px", await 玻璃影(page)]);

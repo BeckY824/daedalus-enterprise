@@ -29,7 +29,7 @@ vi.mock("@/lib/llm", async (原) => ({
   },
 }));
 for (const m of [
-  "@/app/(app)/channels/ChannelsView", "@/app/(app)/customers/CustomersView",
+  "@/packs/channels/ui/ChannelsView", "@/app/(app)/customers/CustomersView",
 ]) vi.doMock(m, () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
@@ -70,7 +70,7 @@ describe("L-039 客户列表 directOf = 直接从这个渠道来的那几位", (
     expect(列表.rows.map((r) => r.name).sort()).toEqual(["乙", "甲"]);
     expect(列表.直接推荐).toBe("林老师");
     // 渠道页不再摆推荐链那几列，也就不再往客户列表带 directOf
-    expect(readFileSync(path.join(ROOT, "src/app/(app)/channels/ChannelsView.tsx"), "utf8")).not.toMatch(/directOf/);
+    expect(readFileSync(path.join(ROOT, "src/packs/channels/ui/ChannelsView.tsx"), "utf8")).not.toMatch(/directOf/);
   });
 });
 

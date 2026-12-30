@@ -2,7 +2,7 @@
 
 /**
  * 渠道页的总览看板（11-03，企业版）：摆在页头和渠道列表之间，渠道们 = 全部渠道（去掉历史专用），不跟列表的筛选（T-1179）；
- * 本月 / 本季 / 全部 / 自定义 在页头切（ChannelsView）。数怎么算全在 lib/enterprise/channel-dash.ts，这里只摆。
+ * 本月 / 本季 / 全部 / 自定义 在页头切（ChannelsView）。数怎么算全在 packs/channels/lib/channel-dash.ts，这里只摆。
  * 三个预设三份底数都在手上，切了不回服务端；「自定义」写地址栏 view=自定义&from=&to=（读法同数据页，lib/custom-date-range.ts），
  * 服务端按那一段多算一份。市场成员 / 市场管理多一段「进公海」（P-界面-09），只读、不跳公海。
  * 颜色都取主题变量；字一律正文色 / 次要色，不拿系列色写字。
@@ -18,14 +18,14 @@ import { beijingDay } from "@/lib/business-clock";
 import {
   周期起点, 算看板, 按主渠道算看板, 漏斗柱宽类, type 看板子渠道, 判够占比, 预警线索下限, 自定义, 算进公海, 进公海明细, 原因最多, 看板时段, 榜链接, 榜最多,
   type 档, type 看板底数, type 看板渠道, type 看板公海,
-} from "@/lib/enterprise/channel-dash";
-import { 名单段, 总线索只计数, 总线索只计数话, 总线索三项话, 总线索悬停, 漏斗公海链接, 漏斗链接, 漏斗渠道上限 } from "@/lib/enterprise/channel-stats";
+} from "@/packs/channels/lib/channel-dash";
+import { 名单段, 总线索只计数, 总线索只计数话, 总线索三项话, 总线索悬停, 漏斗公海链接, 漏斗链接, 漏斗渠道上限 } from "@/packs/channels/lib/channel-stats";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { RosterNote } from "./RosterNote";
-import FunnelList, { type 取漏斗名单 } from "./FunnelList";
-import type { 漏斗层, 漏斗名单参数 } from "@/lib/enterprise/channel-funnel-list";
-import { useSinceLink } from "./since-ctx";
+import { RosterNote } from "@/packs/channels/ui/RosterNote";
+import FunnelList, { type 取漏斗名单 } from "@/packs/channels/ui/FunnelList";
+import type { 漏斗层, 漏斗名单参数 } from "@/packs/channels/lib/channel-funnel-list";
+import { useSinceLink } from "@/packs/channels/ui/since-ctx";
 import CountUp from "@/components/CountUp";
 import Skeleton from "@/components/Skeleton";
 import FilterSelect from "@/components/FilterSelect";

@@ -46,7 +46,7 @@ import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";
 import { 读对话 } from "@/app/(app)/dashboard/threads";
 import { dayjs } from "@/lib/utils";
 import { draftWakeup } from "@/app/(app)/dashboard/ai";
-import { draftInvite } from "@/app/(app)/channels/ai";
+import { draftInvite } from "@/packs/channels/ui/ai";
 import { 取客户近况 } from "@/app/(app)/customers/[id]/pick";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import { 到期提醒扫一遍 } from "@/lib/enterprise/due-notice";

@@ -40,7 +40,7 @@ beforeAll(async () => {
     import DataShell from '@/app/(app)/overview/DataShell';import BoardTodos from '@/app/(app)/overview/BoardTodos';import BoardTalks from '@/app/(app)/overview/BoardTalks';
     import BoardTopics from '@/app/(app)/overview/BoardTopics';import BoardEffTalk from '@/app/(app)/overview/BoardEffTalk';import BoardBlockers from '@/app/(app)/overview/BoardBlockers';
     import {ProjectNowView,ProjectPeriodView} from '@/app/(app)/overview/ProjectStatsView';import {项目漏斗of} from '@/app/(app)/overview/funnel';import {阶段们,节点们} from '@/lib/project/nodes';
-    import ChannelsView from '@/app/(app)/channels/ChannelsView';
+    import ChannelsView from '@/packs/channels/ui/ChannelsView';
     import CoachDeskView from '@/app/(app)/coach-desk/CoachDeskView';import CoachPreviewView from '@/app/(app)/coach-preview/CoachPreviewView';import SkillScorePage from '@/app/(app)/skill-score/page';
     import ScriptLibraryView from '@/app/(app)/script-library/ScriptLibraryView';import ScriptRolesCard from '@/app/(app)/script-library/ScriptRolesCard';import StarTabs from '@/app/(app)/script-library/StarTabs';import { PageHead } from '@/components/ui';
     import StarPending from '@/app/(app)/script-library/StarPending';import NoScriptAccess from '@/app/(app)/script-library/NoScriptAccess';import SlotSkeleton from '@/components/SlotSkeleton';

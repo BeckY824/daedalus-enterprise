@@ -7,7 +7,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { getBusiness } from "@/lib/business";
 import { TOOLS } from "@/lib/agent/tools";
-import { 项目渠道签约表 } from "@/lib/agent/channel-signed";
+import { 项目渠道签约表 } from "@/packs/channels/lib/agent/channel-signed";
 import { 看板的人 } from "@/lib/project/board-member";
 import { 项目一段 } from "@/app/(app)/overview/project-stats";
 import { 数首页卡 } from "@/lib/project/home-cards-db";

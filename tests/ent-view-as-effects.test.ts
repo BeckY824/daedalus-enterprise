@@ -35,7 +35,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 视图票, 签视图票, 正在切换视图, 视图外部拒, 视图拒绝响应 } from "@/lib/enterprise/view-as";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { chatJSON } from "@/lib/llm";
-import { draftInvite } from "@/app/(app)/channels/ai";
+import { draftInvite } from "@/packs/channels/ui/ai";
 import { POST as AI流 } from "@/app/api/ai/stream/route";
 import { 推通知们, 清飞书推送令牌, 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
 import { 换联网 } from "@/lib/enterprise-import/adapter";

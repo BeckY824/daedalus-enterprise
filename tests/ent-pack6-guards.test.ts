@@ -23,7 +23,7 @@ describe("UI 包 6", () => {
     expect(读("src/app/(app)/projects/ProjectsView.tsx")).toContain('r.创建人只读 || r.金额遮 ? "，金额不可见" :');
   });
   it("渠道抽屉：录投入展开时 Esc 挂 window、Drawer 自带 keyboard 让位", () => {
-    const s = 读("src/app/(app)/channels/ChannelDrawer.tsx");
+    const s = 读("src/packs/channels/ui/ChannelDrawer.tsx");
     expect(s).toContain("keyboard={!录}");
     expect(s).toContain('window.addEventListener("keydown", 按, true)');
   });

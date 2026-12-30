@@ -9,8 +9,8 @@ import path from "node:path";
 import {
   合计, 算产出比, 算渠道统计, 消耗投入, 是消耗, 渠道余额, 余额预警, 算CPL, 渠道CPL,
   type 统计用项目, type 统计用投入,
-} from "@/lib/enterprise/channel-stats";
-import { 算分期统计, 算看板底数, 算看板, type 看板项目, type 看板投入 } from "@/lib/enterprise/channel-dash";
+} from "@/packs/channels/lib/channel-stats";
+import { 算分期统计, 算看板底数, 算看板, type 看板项目, type 看板投入 } from "@/packs/channels/lib/channel-dash";
 
 /** 固定取「明年 1 月」（31 天、不跨月），不写死日历年份；用例里的日子都是它的第几天 */
 const 明年 = new Date().getFullYear() + 1;

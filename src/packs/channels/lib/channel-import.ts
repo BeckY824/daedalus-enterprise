@@ -21,7 +21,7 @@
  */
 import { businessDayjs } from "@/lib/business-clock";
 import { 认日期 } from "@/lib/import/plan";
-import { 拼全称, 全称上限 } from "./channel-stats";
+import { 拼全称, 全称上限 } from "@/packs/channels/lib/channel-stats";
 
 export type 导入用员工 = { id: string; name: string; active: boolean };
 

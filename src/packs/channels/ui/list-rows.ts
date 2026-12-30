@@ -1,9 +1,9 @@
 /** 渠道页列表摆哪些行、行上删除为什么灰着（从 ChannelsView 拆出来） */
-import { 筛渠道 } from "@/lib/enterprise/channel-dash";
-import { 按主渠道汇总 } from "@/lib/enterprise/channel-main-sum";
+import { 筛渠道 } from "@/packs/channels/lib/channel-dash";
+import { 按主渠道汇总 } from "@/packs/channels/lib/channel-main-sum";
 import type { 主渠道行 } from "@/lib/enterprise/channel-main-core";
-import type { 主渠道筛选 } from "@/lib/enterprise/channel-main-sum";
-import type { 渠道行 } from "./channel-row";
+import type { 主渠道筛选 } from "@/packs/channels/lib/channel-main-sum";
+import type { 渠道行 } from "@/packs/channels/ui/channel-row";
 
 type 行 = Parameters<typeof 筛渠道>[0][number] & { mainId?: string | null };
 

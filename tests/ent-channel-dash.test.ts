@@ -22,13 +22,13 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
-import { 读看板底数, 读公海底数 } from "@/lib/enterprise/channel-dash-db";
+import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
+import { 读看板底数, 读公海底数 } from "@/packs/channels/lib/channel-dash-db";
 import {
   周期起点, 商机时间, 订单时间, 算看板底数, 算看板, 筛渠道, 环形of, 判够, 预警线索下限,
   算公海底数, 算进公海, 进公海明细, 看板各档,
   type 看板项目, type 看板渠道, type 渠道期数, type 看板入池,
-} from "@/lib/enterprise/channel-dash";
+} from "@/packs/channels/lib/channel-dash";
 import { 北京日 } from "./helpers/beijing-date";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 

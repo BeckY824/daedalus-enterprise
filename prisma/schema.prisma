@@ -1187,7 +1187,7 @@ model Project {
   signOwnerId          String?
   /// 项目来源（企业版，迁移 077）：这个项目是哪个渠道带来的，存渠道 id，界面写渠道全称。
   /// 客户来源（Customer.channelId）记第一次的渠道、不再改；每个项目各记各的。新建项目时默认带客户来源、建档时可另选；建好有值就锁（不能换、不能清空），空着的可补一次（P-删-03）。
-  /// 渠道统计按它算；老项目没填的退回去用客户来源（lib/enterprise/channel-stats.ts 项目算哪个渠道）
+  /// 渠道统计按它算；老项目没填的退回去用客户来源（packs/channels/lib/channel-stats.ts 项目算哪个渠道）
   channelId            String?
   channel              Channel?                  @relation("ProjectChannel", fields: [channelId], references: [id], onDelete: SetNull)
   /// 项目画像（企业版，迁移 087）：都可空，存选项名；选项在企业字典里（projBudget / projPrice / projDecision / projDemand / projProduct），
@@ -2852,7 +2852,7 @@ model EntScanTrigger {
 /// 一张表按 kind 分。默认值由 lib/enterprise/dict.ts 第一次读时补上（迁移不许 INSERT），只停用不删。
 /// 只给选项、不设必填；谁能改同项目字典（「后台设置谁能改」的字典一行）
 /// 企业版渠道投入（2026-10-29，迁移 071）：一条一笔。渠道负责人、管理员、设置里勾了「录入渠道投入」的角色能录。
-/// 总投入产出比 = 累计成交 ÷ 消耗合计（充值不算），口径在 lib/enterprise/channel-stats.ts 的 消耗投入 / 算产出比。
+/// 总投入产出比 = 累计成交 ÷ 消耗合计（充值不算），口径在 packs/channels/lib/channel-stats.ts 的 消耗投入 / 算产出比。
 /// kind（迁移 20261203040100）：消耗或充值。老行加列后都是消耗，现有产出比、合计不变。
 model EntChannelInvest {
   id        String   @id @default(cuid())

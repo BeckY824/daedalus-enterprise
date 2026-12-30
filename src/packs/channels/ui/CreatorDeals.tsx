@@ -1,12 +1,12 @@
 "use client";
-/** 渠道看板下面「创建人成交」那张表（T-1477）：按项目创建人归，不算个人的合成一行、点开看每笔。口径见 lib/enterprise/creator-deals.ts */
+/** 渠道看板下面「创建人成交」那张表（T-1477）：按项目创建人归，不算个人的合成一行、点开看每笔。口径见 packs/channels/lib/creator-deals.ts */
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { 合计文字 } from "@/lib/currency";
 import { 按币种合计 } from "@/lib/money-sum";
 import { beijingDay } from "@/lib/business-clock";
-import type { 档 } from "@/lib/enterprise/channel-dash";
-import { 人名, 算创成表, type 创成底, type 创成行 } from "@/lib/enterprise/creator-deals";
+import type { 档 } from "@/packs/channels/lib/channel-dash";
+import { 人名, 算创成表, type 创成底, type 创成行 } from "@/packs/channels/lib/creator-deals";
 import { LinkPending } from "@/components/NavProgress";
 
 const 数 = (n: number) => n.toLocaleString("zh-CN");

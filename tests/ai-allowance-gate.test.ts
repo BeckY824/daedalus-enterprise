@@ -225,7 +225,7 @@ describe("五个 AI 动作都接上了闸门", () => {
     await 用光(ws); const before = await 用掉(ws);
     const { parseFollowUpDraft, generateBrief } = await import("@/app/(app)/customers/[id]/ai");
     const { draftWakeup } = await import("@/app/(app)/dashboard/ai");
-    const { draftInvite } = await import("@/app/(app)/channels/ai");
+    const { draftInvite } = await import("@/packs/channels/ui/ai");
     const { 粘成表格 } = await import("@/app/(app)/customers/ai");
     const results = [
       await parseFollowUpDraft({ customerId: "c", text: "   " }),
@@ -256,7 +256,7 @@ describe("五个 AI 动作都接上了闸门", () => {
     const 那句话 = await 用光(ws);
     const { parseFollowUpDraft, generateBrief } = await import("@/app/(app)/customers/[id]/ai");
     const { draftWakeup } = await import("@/app/(app)/dashboard/ai");
-    const { draftInvite } = await import("@/app/(app)/channels/ai");
+    const { draftInvite } = await import("@/packs/channels/ui/ai");
     const { 粘成表格 } = await import("@/app/(app)/customers/ai");
     const 结果 = {
       AI解析: await parseFollowUpDraft({ customerId: "c", text: "刚跟家长聊了二十分钟" }),

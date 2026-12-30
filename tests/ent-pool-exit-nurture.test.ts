@@ -37,8 +37,8 @@ import { 项目一段 } from "@/app/(app)/overview/project-stats";
 import { 补建创建人, 历史分析来源 } from "@/lib/project/system-created";
 import { 领取公海项目 } from "@/lib/project/db";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 算分期统计, 算看板底数, type 看板项目 } from "@/lib/enterprise/channel-dash";
-import type { 统计用项目 } from "@/lib/enterprise/channel-stats";
+import { 算分期统计, 算看板底数, type 看板项目 } from "@/packs/channels/lib/channel-dash";
+import type { 统计用项目 } from "@/packs/channels/lib/channel-stats";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人;

@@ -37,7 +37,7 @@ const 主渠道们 = [
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import MainChannels from '@/app/(app)/channels/MainChannels';
+    import MainChannels from '@/packs/channels/ui/MainChannels';
     const root=createRoot(document.getElementById('root'));
     window.__render=(行,users)=>root.render(<ConfigProvider locale={zhCN}><App><MainChannels 主渠道们={行} users={users} 属性选项={['公域引流','主动自拓']} 子渠道数={new Map()} onClose={()=>{}}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;

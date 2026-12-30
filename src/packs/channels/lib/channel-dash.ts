@@ -27,16 +27,16 @@
  * 低效渠道预警：同期线索（不算系统补建的）≥ 30，并且下面三条占一条——转商机率不到全员的一半、有效率不到全员的一半（渠道和全员的有效率也不算补建的）、转商机是 0%。
  * 「全员」= 看板这批渠道合起来的比例（不是各渠道比例的平均）；渠道的转商机率和全员用同一个分母口径。最多 3 个，线索多的在前。
  */
-import { 合并合计, type 币种合计 } from "../currency";
-import { beijingDay } from "../business-clock";
-import { 判定落定, type 渠道统计, type 统计用渠道, type 统计用项目, type 统计用投入 } from "./channel-stats";
+import { 合并合计, type 币种合计 } from "@/lib/currency";
+import { beijingDay } from "@/lib/business-clock";
+import { 判定落定, type 渠道统计, type 统计用渠道, type 统计用项目, type 统计用投入 } from "@/packs/channels/lib/channel-stats";
 import {
   低效预警 as 层低效预警, 周期起点 as 层周期起点, 商机时间 as 层商机时间, 订单时间 as 层订单时间, 渠道分期数, 环形 as 层环形,
   看板一屏, 看板各档 as 层看板各档, 看板底数 as 层看板底数,
-} from "../review/metrics";
-import type { 阶段字典 } from "../project/stage-dict";
-import { 渠道启用, 主渠道显示名, 是历史未分店, type 主渠道行 } from "./channel-main-core";
-import type { 周期, 档, 看板区间, 看板项目, 看板投入, 渠道期数, 期名单, 看板底数, 看板渠道, 环形, 预警项, 预警, 看板 } from "../stat-types";
+} from "@/lib/review/metrics";
+import type { 阶段字典 } from "@/lib/project/stage-dict";
+import { 渠道启用, 主渠道显示名, 是历史未分店, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
+import type { 周期, 档, 看板区间, 看板项目, 看板投入, 渠道期数, 期名单, 看板底数, 看板渠道, 环形, 预警项, 预警, 看板 } from "@/lib/stat-types";
 export type { 周期, 档, 看板区间, 看板项目, 看板投入, 渠道期数, 期名单, 看板底数, 看板渠道, 环形, 预警项, 预警, 看板 };
 
 export const 周期们 = ["本月", "本季", "全部"] as const satisfies readonly 周期[];

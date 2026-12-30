@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
-import { 前几个不同的, 标常用 } from "@/lib/enterprise/channel-recent";
+import { 前几个不同的, 标常用 } from "@/packs/channels/lib/channel-recent";
 import { 常用的渠道, type 可选渠道 } from "@/components/ChannelPicker";
 import { 可用的每页 } from "@/lib/url-filters";
 

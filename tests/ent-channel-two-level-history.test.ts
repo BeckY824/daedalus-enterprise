@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { 主渠道显示名, 渠道显示名, 是历史渠道, 历史渠道分类, 历史渠道报错 } from "@/lib/enterprise/channel-main-core";
-import { 合并统计, type 渠道统计 } from "@/lib/enterprise/channel-stats";
+import { 合并统计, type 渠道统计 } from "@/packs/channels/lib/channel-stats";
 import { 两级渠道树, type 可选渠道 } from "@/components/ChannelPicker";
 
 describe("来源列只显示主渠道、不带竖线", () => {

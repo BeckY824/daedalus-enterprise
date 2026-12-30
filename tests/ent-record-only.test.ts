@@ -35,7 +35,7 @@ import {
 } from "@/lib/project/system-created";
 import { 持有数, 算一个持有, 超上限, 记项目沟通, 客户项目按必填推进 } from "@/lib/project/db";
 import { 首页卡条件 } from "@/lib/project/home-cards";
-import { 渠道项目条件 } from "@/lib/enterprise/channel-stats-db";
+import { 渠道项目条件 } from "@/packs/channels/lib/channel-stats-db";
 import { 超时回收日, 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 默认组织规则, 规整组织规则, 合上改动, type 组织规则 } from "@/lib/project/org-rules";
 import { 企业版字典 } from "@/lib/project/nodes";

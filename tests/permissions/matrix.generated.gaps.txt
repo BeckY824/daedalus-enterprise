@@ -55,7 +55,7 @@
     src/lib/enterprise/assign-line.ts
     src/lib/enterprise/assign-use.ts
     src/lib/enterprise/attach-approval.ts
-    src/lib/enterprise/channel-stats.ts
+    src/packs/channels/lib/channel-stats.ts
     src/lib/enterprise/coach-desk.ts
     src/lib/enterprise/coach-scope.ts
     src/lib/enterprise/coach-topic-db.ts

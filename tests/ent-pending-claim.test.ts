@@ -18,7 +18,7 @@ import { 首页卡条件 } from "@/lib/project/home-cards";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 项目现在 } from "@/app/(app)/overview/project-stats";
-import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
+import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 
 let 王: { id: string }, 渠道: string;
 let 手机序 = 0; // 固定递增，不用随机号（随机号有撞号的可能）

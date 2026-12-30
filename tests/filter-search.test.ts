@@ -44,8 +44,8 @@ describe("选项个数", () => {
 describe("列表页筛选行都用 FilterSelect", () => {
   const 根 = path.resolve("src");
   const 清单: Record<string, { 含: string; 因: string }[]> = {
-    "app/(app)/channels/ChannelDash.tsx": [],
-    "app/(app)/channels/ChannelsView.tsx": [
+    "packs/channels/ui/ChannelDash.tsx": [],
+    "packs/channels/ui/ChannelsView.tsx": [
       { 含: "options={表单属性.map(", 因: "新建 / 编辑渠道弹窗里的渠道属性，表单项" },
       { 含: "options={表单策略.map(", 因: "新建 / 编辑渠道弹窗里的运营策略，表单项" },
       { 含: "<Select placeholder=\"请选择\" options={成员选项(users)} />", 因: "新建 / 编辑渠道弹窗里的负责人，表单项" },

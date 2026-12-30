@@ -55,7 +55,7 @@ import CustomersPage from "@/app/(app)/customers/page";
 import { patchCustomer, saveCustomer } from "@/app/(app)/customers/actions";
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
-import { saveChannel } from "@/app/(app)/channels/actions";
+import { saveChannel } from "@/packs/channels/ui/actions";
 import ContactsPage from "@/app/(app)/contacts/page";
 import { 读我的通知 } from "@/app/(app)/notice-actions";
 import { 点得开的项目 } from "@/lib/favorites";

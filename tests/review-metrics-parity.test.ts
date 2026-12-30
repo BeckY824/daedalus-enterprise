@@ -4,8 +4,8 @@
  * 数据：固定种子的伪随机（mulberry32），每族几百组；时钟注入（vi.setSystemTime），日期都按「基准时刻所在北京月 1 日 + N 天」推，不写死日历日期。
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import * as 页统 from "@/lib/enterprise/channel-stats";
-import * as 页板 from "@/lib/enterprise/channel-dash";
+import * as 页统 from "@/packs/channels/lib/channel-stats";
+import * as 页板 from "@/packs/channels/lib/channel-dash";
 import { 线索节点of as 页线索节点, 线索转商机of as 页线索转商机 } from "@/app/(app)/overview/project-stats";
 import { 项目漏斗of as 页漏斗 } from "@/app/(app)/overview/funnel";
 import { 按id汇总 as 页按id, 签约总额 as 页签约总额 } from "@/app/(app)/overview/data";
@@ -24,8 +24,8 @@ import { 企业版字典 } from "@/lib/project/stage-dict";
 import { 历史分析来源, 补建创建人 } from "@/lib/project/system-created";
 import { rateRows, sumRows } from "@/lib/report-query";
 import { 字典of } from "@/lib/project/stage-dict";
-import type { 统计用项目, 统计用投入, 统计用渠道 } from "@/lib/enterprise/channel-stats";
-import type { 看板项目, 看板投入, 看板渠道 } from "@/lib/enterprise/channel-dash";
+import type { 统计用项目, 统计用投入, 统计用渠道 } from "@/packs/channels/lib/channel-stats";
+import type { 看板项目, 看板投入, 看板渠道 } from "@/packs/channels/lib/channel-dash";
 
 const 基 = Date.now(); // 模块加载时取一次，随后用注入时钟冻住；其余日期都按它推
 const 八时 = 8 * 3600_000;

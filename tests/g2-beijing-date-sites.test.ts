@@ -134,7 +134,7 @@ describe("G2 北京日期串：业务代码不再手写 +8 小时取日", () => 
   });
 
   it("渠道看板用的就是 beijingDay", () => {
-    const s = fs.readFileSync(path.join(__dirname, "..", "src/app/(app)/channels/ChannelDash.tsx"), "utf8");
+    const s = fs.readFileSync(path.join(__dirname, "..", "src/packs/channels/ui/ChannelDash.tsx"), "utf8");
     expect(s).toMatch(/import \{ beijingDay \} from "@\/lib\/business-clock"/);
   });
 });

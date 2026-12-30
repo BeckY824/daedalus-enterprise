@@ -5,8 +5,8 @@
  * - 按主渠道合计也加得上；时段里只数这一档新建的。
  */
 import { describe, expect, it } from "vitest";
-import { 已流失公式, 已流失话, 总线索三项话, 总线索悬停, 合并统计, 算渠道统计, type 统计用项目 } from "@/lib/enterprise/channel-stats";
-import { 算分期统计, 算看板, 算看板底数, type 看板项目 } from "@/lib/enterprise/channel-dash";
+import { 已流失公式, 已流失话, 总线索三项话, 总线索悬停, 合并统计, 算渠道统计, type 统计用项目 } from "@/packs/channels/lib/channel-stats";
+import { 算分期统计, 算看板, 算看板底数, type 看板项目 } from "@/packs/channels/lib/channel-dash";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 const 渠 = { id: "c1", createdAt: 京("2026-01-01 00:00"), endDate: null };

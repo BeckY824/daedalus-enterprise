@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND
 for (const m of [
   "@/app/(app)/follow-ups/plans/PlansView",
   "@/app/(app)/contacts/ContactsView", "@/app/(app)/leads/LeadsView",
-  "@/app/(app)/channels/ChannelsView", "@/app/(app)/customers/CustomersView",
+  "@/packs/channels/ui/ChannelsView", "@/app/(app)/customers/CustomersView",
 ]) vi.doMock(m, () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
@@ -34,7 +34,7 @@ import {
   saveContact, detachContact, undoDetachContact, saveUnassignedContact, deleteContact, deleteUnassignedContact, restoreContact,
 } from "@/app/(app)/customers/[id]/actions";
 import { saveLead, convertLead, deleteLeads } from "@/app/(app)/leads/actions";
-import { saveChannel, deleteChannel } from "@/app/(app)/channels/actions";
+import { saveChannel, deleteChannel } from "@/packs/channels/ui/actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 执行导入, 撤销批次 } from "@/app/(app)/customers/import-actions";
 import { 解析CSV, 成表 } from "@/lib/import/parse";

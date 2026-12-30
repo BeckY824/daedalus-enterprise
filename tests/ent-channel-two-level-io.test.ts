@@ -6,8 +6,8 @@
  */
 import { describe, it, expect } from "vitest";
 import { type 主渠道行 } from "@/lib/enterprise/channel-main-core";
-import { 按主渠道汇总 } from "@/lib/enterprise/channel-main-sum";
-import type { 渠道统计 } from "@/lib/enterprise/channel-stats";
+import { 按主渠道汇总 } from "@/packs/channels/lib/channel-main-sum";
+import type { 渠道统计 } from "@/packs/channels/lib/channel-stats";
 import { 摊开 } from "@/lib/import/plan";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { 客户导出表, 拆导出渠道, type 导出行 } from "@/app/(app)/customers/export-table";

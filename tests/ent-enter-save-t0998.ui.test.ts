@@ -24,7 +24,7 @@ const plugin: Plugin = { name: "enter-save-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import {MainChannelEdit} from '@/app/(app)/channels/MainChannels';
+    import {MainChannelEdit} from '@/packs/channels/ui/MainChannels';
     import BlockerReasons from '@/app/(app)/settings/seg/BlockerReasons';
     import TransferDialog from '@/app/(app)/customers/TransferDialog';
     import UnbuiltCard from '@/app/(app)/projects/attach/UnbuiltCard';

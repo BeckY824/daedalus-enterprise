@@ -17,9 +17,9 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { saveChannel, toggleChannel, deleteChannel } from "@/app/(app)/channels/actions";
-import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
-import { 算转化, 算渠道统计, 不能管渠道, type 统计用项目 } from "@/lib/enterprise/channel-stats";
+import { saveChannel, toggleChannel, deleteChannel } from "@/packs/channels/ui/actions";
+import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
+import { 算转化, 算渠道统计, 不能管渠道, type 统计用项目 } from "@/packs/channels/lib/channel-stats";
 import { 转化率字 } from "../src/app/(app)/overview/funnel";
 
 let 老板: string, 管员: string, 总管: string, 市场经理: string, 销售经理: string, 负责人: string, 销售: string, 销售乙: string;

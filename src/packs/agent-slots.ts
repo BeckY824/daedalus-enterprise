@@ -6,7 +6,7 @@
  */
 import { 装着 } from "./installed";
 import { list_coach_topics } from "@/lib/agent/coach-topic-tool";
-import { 项目渠道签约表 } from "@/lib/agent/channel-signed";
+import { 项目渠道签约表 } from "@/packs/channels/lib/agent/channel-signed";
 import { 刷新其他费用迁出镜像 } from "@/lib/project/fee-algo";
 import { 换开票字, 平台单账 } from "@/lib/project/finance-board/platform-show";
 import { 红冲清零号们 } from "@/lib/project/red-zero";

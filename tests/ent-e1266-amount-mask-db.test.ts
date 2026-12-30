@@ -23,7 +23,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 读项目列表 } from "@/lib/project/list";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 取渠道底 } from "@/lib/enterprise/channel-stats-db";
+import { 取渠道底 } from "@/packs/channels/lib/channel-stats-db";
 import { 项目现在 } from "../src/app/(app)/overview/project-stats";
 import { 复盘概况of } from "@/lib/project/review-extras-db";
 

@@ -12,7 +12,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 执行合并, 撤回合并 } from "@/lib/enterprise/customer-merge";
-import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
+import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 
 type 人 = { id: string; name: string; role: string };
 let 乙: 人;

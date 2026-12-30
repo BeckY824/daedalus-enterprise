@@ -24,7 +24,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import { draftWakeup } from "@/app/(app)/dashboard/ai";
-import { draftInvite } from "@/app/(app)/channels/ai";
+import { draftInvite } from "@/packs/channels/ui/ai";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 生成战前速览 } from "@/lib/agent/prebrief";

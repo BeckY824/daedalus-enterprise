@@ -25,14 +25,14 @@
  * - 统计范围（10-30 B2）：数的是「我看得见的」项目——读库那边走 prisma 的范围扩展，和客户列表「按组织看客户」是同一套，
  *   老板、总管理员看全部，别人只数自己和下属的。这个文件只管算，不管范围。
  */
-import type { 转化 } from "../stat-types";
-import { 管理员类别们of, 是系统管理员of, type 组织 } from "./org-core";
-import { 项目在阶段, type 阶段字典 } from "../project/stage-dict";
+import type { 转化 } from "@/lib/stat-types";
+import { 管理员类别们of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
+import { 项目在阶段, type 阶段字典 } from "@/lib/project/stage-dict";
 import {
   产出比 as 层产出比, 产出比分布数, 进累计成交, 判定已落定, 合并渠道数, 按币种合计, 是有效线索 as 层有效线索, 最远阶段 as 层最远阶段,
   有效线索格, 市场合格率 as 层市场合格率, SQL有效率 as 层SQL有效率, 渠道列表数, 渠道转化, 消耗投入 as 层消耗投入, 运营天数 as 层运营天数,
-} from "../review/metrics";
-import type { 币种合计, 统计用项目, 统计用投入, 统计用渠道, 渠道统计, 名单键 } from "../stat-types";
+} from "@/lib/review/metrics";
+import type { 币种合计, 统计用项目, 统计用投入, 统计用渠道, 渠道统计, 名单键 } from "@/lib/stat-types";
 export type { 币种合计, 统计用项目, 统计用投入, 统计用渠道, 渠道统计, 名单键 };
 
 /**
@@ -57,7 +57,7 @@ export function 能管渠道(org: 组织, 我: { id: string; role: string }): bo
 }
 export const 不能管渠道 = "只有系统管理员、市场管理能新建、编辑、停用、删除渠道，别的角色只能看";
 
-export { 项目算哪个渠道, 全称上限, 全称分隔, 拼全称, 拆来源 } from "./channel-name";
+export { 项目算哪个渠道, 全称上限, 全称分隔, 拼全称, 拆来源 } from "@/lib/enterprise/channel-name";
 
 /**
  * 产出比的平均值 / 最高值 / 最低值三列（10-29 P16 打开）：摆在「投入产出比」后面，抽屉统计里也有。

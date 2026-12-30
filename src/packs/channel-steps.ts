@@ -1,7 +1,7 @@
 /** 装配层：建客户、建项目、首页 AI 要渠道包给的东西（解耦，T-1707），只在服务端用。没装：渠道原样、没有最近用过、改不了渠道 */
 import { 装着 } from "./installed";
-import { 带常用, 我的最近用过, type 最近用过 } from "@/lib/enterprise/channel-recent";
-import { saveChannel } from "@/app/(app)/channels/actions";
+import { 带常用, 我的最近用过, type 最近用过 } from "@/packs/channels/lib/channel-recent";
+import { saveChannel } from "@/packs/channels/ui/actions";
 import type { 包名 } from "@/lib/pack-slots";
 
 export function 渠道口of(装: (包: 包名) => boolean = 装着) {

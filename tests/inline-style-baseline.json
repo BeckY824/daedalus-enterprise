@@ -1,7 +1,4 @@
 {
-  "app/(app)/channels/ChannelDrawer.tsx": 7,
-  "app/(app)/channels/ChannelsView.tsx": 10,
-  "app/(app)/channels/MainChannels.tsx": 9,
   "app/(app)/contacts/ContactsView.tsx": 11,
   "app/(app)/customers/CustomerBoard.tsx": 2,
   "app/(app)/customers/CustomerForm.tsx": 15,
@@ -113,5 +110,8 @@
   "components/StatePage.tsx": 1,
   "components/UserAvatar.tsx": 1,
   "components/research/ResearchCard.tsx": 1,
-  "components/ui.tsx": 11
+  "components/ui.tsx": 11,
+  "packs/channels/ui/ChannelDrawer.tsx": 7,
+  "packs/channels/ui/ChannelsView.tsx": 10,
+  "packs/channels/ui/MainChannels.tsx": 9
 }

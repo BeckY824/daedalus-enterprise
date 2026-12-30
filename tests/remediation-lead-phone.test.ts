@@ -10,7 +10,7 @@ import {忘掉限定} from "@/lib/team-scope";
 import {prisma} from "@/lib/prisma";
 import {resetDb} from "./reset";
 import {saveLead} from "@/app/(app)/leads/actions";
-import {saveChannel} from "@/app/(app)/channels/actions";
+import {saveChannel} from "@/packs/channels/ui/actions";
 import LeadsPage from "@/app/(app)/leads/page";
 import {客户关键词条件} from "@/lib/search-keyword";
 import {maskPhone} from "@/lib/utils";

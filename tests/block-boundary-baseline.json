@@ -47,12 +47,10 @@
   "lib/agent ↔ lib/enterprise": 34,
   "lib/agent ↔ lib/project": 12,
   "lib/card-scan ↔ lib/enterprise": 4,
-  "lib/enterprise ↔ lib/enterprise-import": 17,
-  "lib/enterprise ↔ lib/import": 1,
+  "lib/enterprise ↔ lib/enterprise-import": 16,
   "lib/enterprise ↔ lib/jev": 1,
   "lib/enterprise ↔ lib/mcp": 1,
-  "lib/enterprise ↔ lib/project": 389,
-  "lib/enterprise ↔ lib/review": 1,
+  "lib/enterprise ↔ lib/project": 374,
   "lib/enterprise ↔ lib/telemetry": 1,
   "lib/enterprise-import ↔ lib/import": 6
 }

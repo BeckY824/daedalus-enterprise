@@ -66,7 +66,7 @@ describe("一个问题多步只扣一次", () => {
     const line = 接线({ 上游: () => 回文本(JSON.stringify({ message: "你好" })) });
     const actions = await import("@/app/(app)/dashboard/ai");
     expect((await actions.draftWakeup({ customerId: 客户, reason: "QA" })).ok).toBe(true);
-    expect((await (await import("@/app/(app)/channels/ai")).draftInvite({ customerId: 客户 })).ok).toBe(true);
+    expect((await (await import("@/packs/channels/ui/ai")).draftInvite({ customerId: 客户 })).ok).toBe(true);
     expect(line.网关.map((r) => r.feature)).toEqual(["wakeup", "invite"]);
     const { control } = await import("@/lib/tenant/control");
     expect((await control.aiCall.findMany({ where: { ownerId: 账号.acc.id } })).map((r) => r.feature).sort()).toEqual(["invite", "wakeup"]);

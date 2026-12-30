@@ -18,31 +18,31 @@ import { 列表不问归属 } from "@/lib/solo";
 import { PageHead, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList";
 import { 全列手机卡 } from "@/components/DataListCards";
-import { useMobileSort, useMobile收次要 } from "./mobile-sort";
+import { useMobileSort, useMobile收次要 } from "@/packs/channels/ui/mobile-sort";
 import { 合计文字 } from "@/lib/currency";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { dayjs, fmtDate, 成员选项, 独自一人, 可选成员 } from "@/lib/utils";
-import { saveChannel, toggleChannel, deleteChannel } from "./actions";
-import type { 取漏斗名单 } from "./FunnelList";
-import type { 渠道行 } from "./channel-row";
+import { saveChannel, toggleChannel, deleteChannel } from "@/packs/channels/ui/actions";
+import type { 取漏斗名单 } from "@/packs/channels/ui/FunnelList";
+import type { 渠道行 } from "@/packs/channels/ui/channel-row";
 import { useBusiness } from "@/lib/business-client";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import Link from "next/link";
-import { RosterNote } from "./RosterNote"; import { 起算开Provider, 链起算of } from "./since-ctx";
-import { 拼全称, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 市场合格率, SQL有效率, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
+import { RosterNote } from "@/packs/channels/ui/RosterNote"; import { 起算开Provider, 链起算of } from "@/packs/channels/ui/since-ctx";
+import { 拼全称, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 市场合格率, SQL有效率, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/packs/channels/lib/channel-stats";
 import { 转化率字 } from "@/lib/project/stage-reach";
 import OptionInput from "@/components/OptionInput";
 import { 子渠道提示, 主渠道名上限, 渠道启用, 渠道状态文字, 是历史渠道, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
-import { 按主渠道汇总, 只有主渠道的, type 主渠道汇总 } from "@/lib/enterprise/channel-main-sum";
-import MainChannels, { MainChannelEdit, 主渠道编辑初值, type 主渠道编辑中 } from "./MainChannels";
-import ChannelDrawer from "./ChannelDrawer";
-import { 名字宽, 编辑初值 } from "./channel-form-init";
-import ChannelDash, { 百分, 时段字 } from "./ChannelDashBlock";
+import { 按主渠道汇总, 只有主渠道的, type 主渠道汇总 } from "@/packs/channels/lib/channel-main-sum";
+import MainChannels, { MainChannelEdit, 主渠道编辑初值, type 主渠道编辑中 } from "@/packs/channels/ui/MainChannels";
+import ChannelDrawer from "@/packs/channels/ui/ChannelDrawer";
+import { 名字宽, 编辑初值 } from "@/packs/channels/ui/channel-form-init";
+import ChannelDash, { 百分, 时段字 } from "@/packs/channels/ui/ChannelDashBlock";
 import SaveButton from "@/components/SaveButton";
 import InlineConfirm, { 露出来 } from "@/components/InlineConfirm";
-import { 列表行, 删不了 } from "./list-rows";
-import { 看板时段, 周期们, 自定义, 档自地址, type 档, type 看板底数, type 看板公海 } from "@/lib/enterprise/channel-dash";
+import { 列表行, 删不了 } from "@/packs/channels/ui/list-rows";
+import { 看板时段, 周期们, 自定义, 档自地址, type 档, type 看板底数, type 看板公海 } from "@/packs/channels/lib/channel-dash";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import FilterSelect from "@/components/FilterSelect";
@@ -126,7 +126,7 @@ function ChannelsView({
   /** 总览看板的底数（企业版才有，channel-dash.ts）；没有就不摆看板 */
   看板底数?: 看板底数 | null;
   /** 看板选着「自定义」时那一段（服务端读好地址栏）；没选 = null */
-  看板段?: 日期段 | null; 创成?: import("@/lib/enterprise/creator-deals").创成底 | null;
+  看板段?: 日期段 | null; 创成?: import("@/packs/channels/lib/creator-deals").创成底 | null;
   /** 看板的「进公海」那段（11-04 P-界面-09，只给市场成员 / 市场管理）；别人 null 不摆 */
   公海?: 看板公海 | null;
   /** 主渠道清单（企业版渠道两层，11-08）；是不是两层看下面的「两层」，不看这里空不空 */

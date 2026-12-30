@@ -19,7 +19,7 @@ import { 读项目列表 } from "@/lib/project/list";
 import { 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 项目现在 } from "../src/app/(app)/overview/project-stats";
-import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
+import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 无合同不计金额说明, 列头金额说明 } from "@/lib/project/amount-pending-words";
 import { 来源字, 历史成交无合同来源, 是历史成交无合同 } from "@/lib/project/system-created";
 import { 读项目详情 } from "../src/app/(app)/projects/[id]/load";

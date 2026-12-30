@@ -9,7 +9,7 @@ const 项目查 = vi.fn();
 const 客户查 = vi.fn();
 vi.mock("@/lib/prisma", () => ({ prisma: { project: { findMany: (...a: unknown[]) => 项目查(...a) }, customer: { findMany: (...a: unknown[]) => 客户查(...a) } } }));
 
-import { 我的最近用过, 我的常用渠道ids } from "@/lib/enterprise/channel-recent";
+import { 我的最近用过, 我的常用渠道ids } from "@/packs/channels/lib/channel-recent";
 import { 置顶 } from "@/lib/enterprise/recent-pick";
 
 const 起 = 1_000_000;

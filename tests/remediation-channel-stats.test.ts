@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ user: { id: "qa_radar", name: "QA", email: "qa-radar", role: "ADMIN", title: "管理员" } }));
 vi.mock("next/cache", () => ({ revalidatePath() {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => state.user }));
-vi.mock("@/app/(app)/channels/ChannelsView", () => ({ default: () => null }));
+vi.mock("@/packs/channels/ui/ChannelsView", () => ({ default: () => null }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";

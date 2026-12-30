@@ -1,6 +1,6 @@
 /** 渠道页「按主渠道」看时的并行和筛选（从 channel-main-core 挪出，T-1706）。纯函数，客户端组件也 import */
 import { type 主渠道行, 是历史渠道, 主渠道显示名 } from "@/lib/enterprise/channel-main-core";
-import { 合并统计, type 渠道统计 } from "@/lib/enterprise/channel-stats";
+import { 合并统计, type 渠道统计 } from "@/packs/channels/lib/channel-stats";
 
 /** 渠道页「按主渠道」看时的一行（P-渠道-01 附.5 统计按两层） */
 export type 主渠道汇总 = {

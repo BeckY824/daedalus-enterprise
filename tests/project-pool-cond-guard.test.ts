@@ -31,7 +31,7 @@ const 允许: Record<string, number> = {
   "lib/enterprise/auto-assign-undo.ts": 1,
   "lib/enterprise/await-assign-core.ts": 1,
   "lib/enterprise/await-assign.ts": 3,
-  "lib/enterprise/channel-dash-db.ts": 2,
+  "packs/channels/lib/channel-dash-db.ts": 2,
   "lib/enterprise/coach-desk-db.ts": 1,
   "lib/enterprise/coach-topic-db.ts": 2,
   "lib/enterprise/cold-choice-list.ts": 1,

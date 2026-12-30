@@ -30,7 +30,7 @@ beforeAll(async () => {
     import React, {useState, use} from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import * as echarts from 'echarts/core';
     import {themeConfig} from '@/lib/theme';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import ChannelDash from '@/app/(app)/channels/ChannelDash';
+    import ChannelDash from '@/packs/channels/ui/ChannelDash';
     import DataShell from '@/app/(app)/overview/DataShell';
     import {ProjectNowView} from '@/app/(app)/overview/ProjectStatsView';
     import {项目漏斗of} from '@/app/(app)/overview/funnel';

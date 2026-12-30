@@ -4,8 +4,8 @@
  * 看不到的项目不逐笔给：单数合到同事行，金额只合到渠道这一层（下发时就不带同事，免得拆出单笔）；看不到业绩的同事在服务端并成「其他同事」。
  */
 import { 按币种合计 } from "@/lib/money-sum";
-import type { 币种合计 } from "./channel-stats";
-import type { 档 } from "./channel-dash";
+import type { 币种合计 } from "@/packs/channels/lib/channel-stats";
+import type { 档 } from "@/packs/channels/lib/channel-dash";
 
 export const 离职前行名 = "离职前建的线索（不计个人）";
 

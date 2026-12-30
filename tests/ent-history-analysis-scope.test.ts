@@ -5,7 +5,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
+import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 首页卡条件 } from "@/lib/project/home-cards";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of } from "@/lib/project/stage-dict";

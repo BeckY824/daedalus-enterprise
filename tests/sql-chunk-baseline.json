@@ -1,6 +1,5 @@
 {
   "app/(app)/@pane/roster-data.ts": 1,
-  "app/(app)/channels/actions.ts": 2,
   "app/(app)/channels/page.tsx": 2,
   "app/(app)/customers/[id]/actions.ts": 2,
   "app/(app)/customers/[id]/history-data.ts": 8,
@@ -46,9 +45,7 @@
   "lib/enterprise/attach-approval.ts": 2,
   "lib/enterprise/auto-assign-undo.ts": 7,
   "lib/enterprise/await-assign-open.ts": 2,
-  "lib/enterprise/channel-dash-db.ts": 1,
   "lib/enterprise/channel-main.ts": 3,
-  "lib/enterprise/channel-stats-db.ts": 2,
   "lib/enterprise/coach-topic-db.ts": 5,
   "lib/enterprise/contact-dedupe.ts": 10,
   "lib/enterprise/contact-merge.ts": 7,
@@ -171,5 +168,8 @@
   "lib/tenant/sync-scoped.ts": 6,
   "lib/tenant/team-dept.ts": 2,
   "lib/tenant/team-plan.ts": 2,
-  "lib/tenant/test-accounts.ts": 1
+  "lib/tenant/test-accounts.ts": 1,
+  "packs/channels/lib/channel-dash-db.ts": 1,
+  "packs/channels/lib/channel-stats-db.ts": 2,
+  "packs/channels/ui/actions.ts": 2
 }

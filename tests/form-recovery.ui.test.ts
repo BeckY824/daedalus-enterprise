@@ -45,7 +45,7 @@ beforeAll(async () => {
     import Customer from '@/app/(app)/customers/CustomerForm';
     import Contract from '@/app/(app)/customers/[id]/ContractForm';
     import Profile from '@/app/(app)/settings/ProfileTab';
-    import Channels from '@/app/(app)/channels/ChannelsView';
+    import Channels from '@/packs/channels/ui/ChannelsView';
     const done=()=>window.__saved++;
     const forms={inlineSign:<Inline customerId="c1" field="expectedSignAt" label="预计签约" value="2026-10-08" kind="date"/>,inlineEmpty:<Inline customerId="c1" field="major" label="专业" value={null} 空时横线/>,inlineEmptyOld:<Inline customerId="c1" field="major" label="专业" value={null}/>,calendarPlan:<Plan open customerId="c1" record={window.__calendarRecord} onSaved={done} onClose={()=>{}}/>,
       calendarTask:<Task open customerId="c1" record={window.__calendarRecord} onSaved={done} onClose={()=>{}}/>,

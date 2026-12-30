@@ -3,8 +3,8 @@
  * 新函数在 src/lib/review/metrics.ts，页面函数原样不动。对不上的同名指标只记录、不改口径。
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { 算产出比, 算成交, 算转化, 算渠道统计, 合并统计, 产出比分布, 是有效线索, 判定落定, 有效线索显示, 合计, 运营天数, type 统计用项目 } from "@/lib/enterprise/channel-stats";
-import { 算看板, 算看板底数, 算分期统计, 周期起点, 看板各档 as 页看板各档, 商机时间, 订单时间, type 看板项目, type 看板渠道 } from "@/lib/enterprise/channel-dash";
+import { 算产出比, 算成交, 算转化, 算渠道统计, 合并统计, 产出比分布, 是有效线索, 判定落定, 有效线索显示, 合计, 运营天数, type 统计用项目 } from "@/packs/channels/lib/channel-stats";
+import { 算看板, 算看板底数, 算分期统计, 周期起点, 看板各档 as 页看板各档, 商机时间, 订单时间, type 看板项目, type 看板渠道 } from "@/packs/channels/lib/channel-dash";
 import { 项目漏斗of } from "@/app/(app)/overview/funnel";
 import { 线索节点of, 线索转商机of, 加总一段, type 一段留痕行, type 一段结局行 } from "@/app/(app)/overview/project-stats";
 import { 按id汇总, 签约总额 } from "@/app/(app)/overview/data";

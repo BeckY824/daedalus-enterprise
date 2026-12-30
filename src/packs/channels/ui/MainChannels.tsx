@@ -14,7 +14,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Form, Input, Modal, Select, Space, Switch, Table, Tag, Tooltip } from "antd";
 import { PlusOutlined, SearchOutlined } from "@/components/icons";
-import { saveMainChannel, toggleMainChannel, deleteMainChannel } from "./actions";
+import { saveMainChannel, toggleMainChannel, deleteMainChannel } from "@/packs/channels/ui/actions";
 import SaveButton from "@/components/SaveButton";
 import InlineConfirm from "@/components/InlineConfirm";
 import { isFormValidationError, 跳到第一处 } from "@/lib/form-validation";

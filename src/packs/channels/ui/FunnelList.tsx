@@ -7,7 +7,7 @@ import { Modal } from "antd";
 import { LinkPending } from "@/components/NavProgress";
 import Skeleton from "@/components/Skeleton";
 import { smartTime } from "@/lib/utils";
-import type { 漏斗名单参数, 漏斗名单行 } from "@/lib/enterprise/channel-funnel-list";
+import type { 漏斗名单参数, 漏斗名单行 } from "@/packs/channels/lib/channel-funnel-list";
 
 export type 取漏斗名单 = (参: 漏斗名单参数) => Promise<漏斗名单行[]>;
 

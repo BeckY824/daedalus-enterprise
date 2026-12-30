@@ -1,7 +1,7 @@
 [
  "src/app/(app)/@pane/panes.tsx",
- "src/app/(app)/channels/ChannelDrawer.tsx",
- "src/app/(app)/channels/MainChannels.tsx",
+ "src/packs/channels/ui/ChannelDrawer.tsx",
+ "src/packs/channels/ui/MainChannels.tsx",
  "src/app/(app)/customers/CustomerForm.tsx",
  "src/app/(app)/customers/DedupeClaimKey.tsx",
  "src/app/(app)/customers/HandoverPendingLazy.tsx",

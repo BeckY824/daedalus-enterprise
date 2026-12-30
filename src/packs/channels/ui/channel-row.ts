@@ -1,5 +1,5 @@
-import type { 渠道统计 } from "@/lib/enterprise/channel-stats";
-import type { 档 } from "@/lib/enterprise/channel-dash";
+import type { 渠道统计 } from "@/packs/channels/lib/channel-stats";
+import type { 档 } from "@/packs/channels/lib/channel-dash";
 
 /** 渠道列表一行（ChannelsView、详情抽屉共用） */
 export type 渠道行 = {

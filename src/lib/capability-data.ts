@@ -22,7 +22,7 @@ export const 能力表 = {
   自动分配: "auto-assign", // enterprise/cust-auto-assign.ts、assign-*.ts
   批量转让: "bulk-transfer", // enterprise/paid-assign.ts：客户列表勾几位一起转（电脑、手机），T-0813；单条转让、离职交接是标准版，不看它
   每人限额: "lead-quota", // enterprise/paid-assign.ts：每人每月配额，T-0813；关着 = 不设上限
-  渠道: "channel", // app/(app)/channels、enterprise/channel-*.ts
+  渠道: "channel", // packs/channels
   提成: "commission", // project/commission-db.ts
   项目阻塞: "project-blocker", // project/blocker.ts
   逾期回复: "reply-overdue", // enterprise/reply-overdue.ts

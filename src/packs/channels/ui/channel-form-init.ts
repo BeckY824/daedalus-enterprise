@@ -1,7 +1,7 @@
 import { dayjs } from "@/lib/utils";
-import { 拆来源 } from "@/lib/enterprise/channel-stats";
+import { 拆来源 } from "@/packs/channels/lib/channel-stats";
 import { 子渠道名 } from "@/lib/enterprise/channel-main-core";
-import type { 渠道行 } from "./channel-row";
+import type { 渠道行 } from "@/packs/channels/ui/channel-row";
 
 /** 估一个渠道名一行要多宽，按 16px 的字宽估（宁宽勿窄，省得刚好差一点被省略）：中文、全角字 16，其余 9，两边留白 24 */
 export function 名字宽(名: string): number {

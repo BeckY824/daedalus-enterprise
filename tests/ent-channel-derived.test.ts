@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 启用渠道条件, 新数据渠道不行 } from "@/lib/enterprise/channel-main";
 import { 渠道启用, 渠道状态文字 } from "@/lib/enterprise/channel-main-core";
-import { 筛渠道 } from "@/lib/enterprise/channel-dash";
+import { 筛渠道 } from "@/packs/channels/lib/channel-dash";
 import { 可选渠道 } from "@/lib/options";
 import { 可选渠道们, 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 

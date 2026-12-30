@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const 读 = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
-const 视图 = 读("src/app/(app)/channels/ChannelsView.tsx");
+const 视图 = 读("src/packs/channels/ui/ChannelsView.tsx");
 
 describe("T-0249 渠道列表个数一律千分位", () => {
   it("表格里的个数不再直接写 {n} / {v} / {有效}（走 千分）", () => {
@@ -24,7 +24,7 @@ describe("渠道页白卡样式接线（T-0236 / T-0240）", () => {
     expect(视图).not.toMatch(/import\s+["'][^"']+\.css["']/);
   });
   it("两块是白玻璃模块（12-26 用户） + 漏斗 subgrid", () => {
-    const 表 = 读("src/app/(app)/channels/chan-cell-cards.css");
+    const 表 = 读("src/packs/channels/ui/chan-cell-cards.css");
     expect(表).toMatch(/\.chan-dash \.chan-dash-cell \{[^}]*var\(--glass-line\)[^}]*box-shadow: var\(--glass-shadow\)/);
     expect(表).toMatch(/\.chan-dash-fun > li \{[^}]*grid-template-columns: subgrid/);
   });

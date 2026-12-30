@@ -14,7 +14,7 @@ import { readFile, readdir } from "node:fs/promises";
 const 列表页 = [
   "src/app/(app)/customers/CustomersView.tsx",
   "src/app/(app)/leads/LeadsView.tsx",
-  "src/app/(app)/channels/ChannelsView.tsx",
+  "src/packs/channels/ui/ChannelsView.tsx",
   "src/app/(app)/contacts/ContactsView.tsx",
   // 冷项目三选一列表（1213A-cold180，E-990 三）：到点要选的冷项目，走 DataList、不自己碰 antd 的 Table
   "src/app/(app)/projects/cold/ColdListView.tsx",
@@ -92,7 +92,7 @@ const 不算列表页 = [
   "src/app/(app)/settings/FeatureUsageTab.tsx",
   // 企业版主渠道弹窗（11-08 渠道两层）：管的是主渠道字典（名字、可设子渠道、支持自拓、停用），一页放得下；
   // 只有搜索和改名停用，没有分页、批量、列设置，渠道本身的列表页还是 ChannelsView
-  "src/app/(app)/channels/MainChannels.tsx",
+  "src/packs/channels/ui/MainChannels.tsx",
 ];
 
 async function 全部源码(dir: string): Promise<string[]> {

@@ -22,7 +22,7 @@ import { 读项目列表, 测试用设客户名单一次取全线 } from "@/lib/
 import { 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
-import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
+import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 读项目提成, 节点变了的提成, 存项目底价 } from "@/lib/project/commission-db";
 import { 读组织 } from "@/lib/enterprise/org";
 

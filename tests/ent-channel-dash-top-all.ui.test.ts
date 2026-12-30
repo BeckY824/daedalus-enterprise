@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "chan-dash-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import ChannelDash from '@/app/(app)/channels/ChannelDash';
+    import ChannelDash from '@/packs/channels/ui/ChannelDash';
     const 空={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0,起有效转商机:0};
     const 渠道们=Array.from({length:13},(_,i)=>({id:'c'+i,name:'超长渠道名'+'很'.repeat(60)+i,attr:null,channelOwnerName:'—',投入数:1}));
     // 全部：c0..c11 各 i+1 条（c12 没有）；本月：只有 c0..c6
@@ -129,7 +129,7 @@ it("子渠道模式（默认）：榜单行名按钮悬停出 antd Tooltip 全�
 
 it("两种模式的行名（榜单 / 预警）都走 antd Tooltip，本文件不剩原生 title 行名", async () => {
   const { readFileSync } = await import("node:fs");
-  const 源 = readFileSync(path.resolve("src/app/(app)/channels/ChannelDash.tsx"), "utf8");
+  const 源 = readFileSync(path.resolve("src/packs/channels/ui/ChannelDash.tsx"), "utf8");
   expect(源).not.toMatch(/<button[^>]*title=\{[wx]\.name\}/);
   expect(源).toContain("<Tooltip title={x.name}><button");
   expect(源).toContain("<Tooltip title={w.name}><button");

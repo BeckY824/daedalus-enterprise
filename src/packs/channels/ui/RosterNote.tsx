@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useSinceLink } from "./since-ctx";
-import { 名单段, 名单链接, 公海名单链接, type 名单键, type 名单时段 } from "@/lib/enterprise/channel-stats";
+import { useSinceLink } from "@/packs/channels/ui/since-ctx";
+import { 名单段, 名单链接, 公海名单链接, type 名单键, type 名单时段 } from "@/packs/channels/lib/channel-stats";
 
 /**
  * 渠道数字下的差额说明（11-11）：「项目列表里 N 条」链到项目列表，「另 M 条在公海」链到公海页的渠道名单（筛好渠道 + 同口径阶段，

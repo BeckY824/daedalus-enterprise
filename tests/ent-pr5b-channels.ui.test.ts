@@ -28,7 +28,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import ChannelsView from '@/app/(app)/channels/ChannelsView';import AttachmentsPanel from '@/components/AttachmentsPanel';
+    import ChannelsView from '@/packs/channels/ui/ChannelsView';import AttachmentsPanel from '@/components/AttachmentsPanel';
     const root=createRoot(document.getElementById('root'));
     const 长名=${JSON.stringify(长名)};
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u1',name:'运营甲',email:'a',role:'SALES',active:true}];

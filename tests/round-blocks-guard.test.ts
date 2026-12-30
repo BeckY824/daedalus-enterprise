@@ -52,7 +52,7 @@ const 现有框 = [
   "settings/settings.css .receive-cal-nav, .receive-cal-gear", "settings/settings.css .receive-cal-day", "settings/settings.css .receive-cal-set", "settings/settings.css .receive-leave input", "settings/settings-frame.css .sw-chip",
   "projects/[id]/proof-card.css .pi-cross", "projects/[id]/proof-card.css .pi-ocr-img",
   // 12-26 用户：内容不直接落在大底上——渠道漏斗 / 分布、卡点看板卡是定稿的白玻璃模块，细边是模块本身的样子
-  "channels/chan-cell-cards.css :root:root:root:root .chan-dash .chan-dash-cell", "overview/review-cards.css :root:root:root:root .data-shell-body .rbk .rbk-card",
+  "packs/channels/ui/chan-cell-cards.css :root:root:root:root .chan-dash .chan-dash-cell", "overview/review-cards.css :root:root:root:root .data-shell-body .rbk .rbk-card",
   "projects/[id]/finance/ShipSteps.css .ship-steps-dot", // 发货进度的 10px 圆点，不是卡
   "coach-preview/coach-preview.css .cp-btn", "coach-preview/coach-preview.css .cp-chip.btn", "coach-preview/coach-preview.css .cp-input",
 ];
