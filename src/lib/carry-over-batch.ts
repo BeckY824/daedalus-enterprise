@@ -14,11 +14,11 @@ import { 标接手带来, 跟着客户痕, 离职交接痕 } from "@/lib/project
 import { 记换负责人, 公海前负责人们, type 换负责人种类 } from "@/lib/owner-log-db";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 项目口 } from "@/packs/project-steps";
-import { 分片 } from "@/lib/sql-chunk";
+import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 交接痕种类 } from "@/lib/enterprise/offboard-creator";
 import { 建留下判们 } from "@/lib/project/carry-stay";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
-import { 别线判, 算留别线, 带走公海项目, 不跟着转的提醒, 转项目, type 这位带走的, type 逐项选项 } from "@/lib/carry-over-db";
+import { 别线判, 算留别线, 带走公海项目, 不跟着转的提醒, 转项目, type 这位带走的, type 逐项选项, 跟着客户转的项目 } from "@/lib/carry-over-db";
 
 export const 转项目要的列 = { id: true, name: true, customerId: true, ownerId: true, phase: true, node: true, result: true } as const;
 export type 转项目行 = { id: string; name: string; customerId: string; ownerId: string; phase: string; node: string; result: string | null };
@@ -99,7 +99,9 @@ export async function 带走一批(tx: Prisma.TransactionClient, 换: { customer
     const 别线行 = 判 ? await tx.project.findMany({ where: { AND: [{ customerId: { in: 段 } }, 判] }, select: { id: true, ownerId: true, result: true, customerId: true } }) : [];
     const 别线都 = new Map<string, Set<string>>();
     const 留下数 = new Map<string, number>();
+    const 认了 = new Set(逐项?.已确认的项目);
     for (const p of 别线行) {
+      if (认了.has(p.id)) continue;
       (别线都.get(p.customerId) ?? 别线都.set(p.customerId, new Set()).get(p.customerId)!).add(p.id);
       if (算留别线(p, 主们(p.customerId))) 留下数.set(p.customerId, (留下数.get(p.customerId) ?? 0) + 1);
     }
@@ -182,3 +184,21 @@ export async function 带走一批(tx: Prisma.TransactionClient, 换: { customer
   return 出;
 }
 
+type 换人 = { id: string; salesOwnerId: string };
+
+/**
+ * 这次真换负责人的客户、项目。换负责人之前算。项目 = 原负责人（含进公海前那位）名下不在公海、没结局的全部（别线的也算，确认了跟着走）
+ * + 同事待分配的 + 勾了随客户转的。公海项目按接手人的线带，不进范围
+ */
+export async function 转客户范围(db: Prisma.TransactionClient, 换: readonly 换人[], 接手人: string, 随转: readonly string[]) {
+  const 项目 = await 看全部(async () => {
+    const 主 = await 公海前负责人们(db, 换.map((c) => ({ id: c.id, 旧: c.salesOwnerId })));
+    const 原 = new Map(换.map((c) => [c.id, [c.salesOwnerId, 主.get(c.id)!]]));
+    const 行 = await 分段查(换.map((c) => c.id), (段) => db.project.findMany({ where: { ...跟着客户转的项目(""), customerId: { in: 段 }, deletedAt: null, result: null, ownerId: { not: 接手人 } },
+      select: { id: true, ownerId: true, customerId: true, awaitAssignAt: true },
+    }));
+    const 勾 = new Set(随转);
+    return 行.filter((p) => 原.get(p.customerId)!.includes(p.ownerId) || (p.awaitAssignAt && p.ownerId !== "") || 勾.has(p.id)).map((p) => p.id);
+  });
+  return { 客户: 换.map((c) => c.id), 项目 };
+}

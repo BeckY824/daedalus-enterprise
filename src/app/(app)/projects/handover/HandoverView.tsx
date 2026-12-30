@@ -1,7 +1,7 @@
 "use client";
 
 import { useViewAs, Self才摆 } from "@/components/ViewAsContext";
-import { 没同线可选话, 批分两次交话, type 线名 } from "@/lib/enterprise/owner-same-line-core";
+import { 选过线不能换话 } from "@/lib/enterprise/handover-line-chosen"; import { type 线名 } from "@/lib/enterprise/owner-same-line-core";
 import { 空值符 } from "@/lib/empty-value";
 import { type HTMLAttributes, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -15,7 +15,7 @@ import PageBack from "@/components/PageBack";
 import InlineConfirm from "@/components/InlineConfirm";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useBusiness } from "@/lib/business-client";
-import type { 离职待交接, 交接客户, 交接项目, 等确认 } from "@/lib/enterprise/offboard-handover";
+import type { 离职待交接, 交接客户, 交接项目, 等确认 } from "@/lib/enterprise/offboard-handover"; import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import * as 成员动作 from "../../settings/actions"; import { 停用录音后果 } from "@/lib/enterprise/rec-pending-words"; import { 停用转让后果 } from "@/lib/enterprise/offboard-void-words";
 import { 停用清点 } from "../../settings/member-status-actions";
 import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
@@ -29,11 +29,11 @@ import { 企业客户级别 } from "@/lib/enterprise/customer-v2";
 import FilterSelect from "@/components/FilterSelect"; import { useNarrow } from "@/lib/roster"; import LevelLetter from "@/components/LevelLetter";
 import { 筛人们, 分页 } from "./people-filter"; import { ManualAssign, type 人工料 } from "./HandoverManual"; import { 汇总待交接, 待交接说 } from "@/lib/enterprise/handover-count"; import { WhyOff, 说明脚 } from "@/components/SchemeC"; import { 选接手人话 } from "@/lib/disabled-why";
 import { HandoverSplit, 分线在等话 } from "./HandoverSplit";
-import { 成行, type 待交接行 } from "./handover-rows";
+import TriPending from "./TriPending";
 import { 滚到并闪 } from "@/lib/flash";
-import CardTable from "../attach/CardTable";
+import HandoverCrossLine, { useCrossAsk, 平均前看, type 交接预看函数, type 平均预看函数, type 跨线单 } from "./HandoverCrossLine";
 
-type 人 = { id: string; name: string; 暂停话?: string }; // 暂停话：被管理员暂停接收的原因，有 = 下拉置灰（服务端另有同一道拦）
+type 人 = { id: string; name: string; 暂停话?: string; 线?: string | null }; // 线：名字后标的业务线（T-1752 起选人两条线都列） // 暂停话：被管理员暂停接收的原因，有 = 下拉置灰（服务端另有同一道拦）
 export type 同线料 = { 行线: Record<string, 线名 | null>; 线成员: Record<线名, string[]> };
 
 /**
@@ -42,14 +42,17 @@ export type 同线料 = { 行线: Record<string, 线名 | null>; 线成员: Reco
  * 11-13 起交了只是发起：接手人确认前这一行显示「等 X 确认」（满 7 天带「已等 N 天」），不能再交，发起人 / 总管理可改接手人、撤回。
  * 名字、客户名都可能很长：表格固定列宽、单元格省略号，1024 宽也不横向溢出
  */
-export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均冷却 = {}, 同线, 项目模式, 系统管理员, 下属, 三态开 = false, 定位id, 人工 = null }: {
-  /** 1212A-70c：服务端算好的对象线（键「c:客户id」「p:项目id」）和各线能接的人，下拉只列同线的人 */
+export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均冷却 = {}, 同线, 项目模式, 系统管理员, 下属, 三态开 = false, 定位id, 人工 = null, 跨线预看, 平均预看 }: {
+  平均预看?: 平均预看函数;
+  /** T-1752：单条交接前的跨线预看（page 传）；没给 = 点了直接走 */
+  跨线预看?: 交接预看函数;
+  /** 1212A-70c：服务端算好的对象线（键「c:客户id」「p:项目id」）和各线能接的人（分线交给、平均移交按它筛） */
   同线?: 同线料;
   /** 通知链接带来的 ?focus=<停用同事 id>：滚到那张卡并高亮（E-945 二） */
   定位id?: string;
   人们: 离职待交接[]; 人工?: 人工料 | null; /* 人工指定入口数据：服务端判定找不到人且我是系统管理员才有 */
   候选: 人[];
-  /** 平均移交的接手人范围（E-805）：离职成员 id → TA 直属上级名下具备承接资格的成员；服务端算好，页面默认全勾、只能去掉不能加 */
+  /** 平均移交的接手人范围（E-805）：离职成员 id → TA 直属上级名下具备承接资格的成员；服务端算好，页面默认全勾（别线的不勾），只能在这份名单里选 */
   平均候选?: Record<string, 人[]>;
   /** 平均移交预览用（E-926）：离职成员 id → 客户 id → 此刻还在冷却的接手人 id；服务端给，预览和真发起用同一个 平均分配带冷却 */
   平均冷却?: Record<string, Record<string, string[]>>;
@@ -101,7 +104,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
       {人们.length && !筛后.length ? (
         <Card className="wmod"><FilterEmpty 话="没有符合条件的离职成员" 重置={() => { set词(""); set成员(undefined); set页(1); }} /></Card>
       ) : 人们.length ? (
-        <>{本页.map((p) => <PersonCard key={p.id} p={p} 人工={人工} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}</>
+        <>{本页.map((p) => <PersonCard key={p.id} p={p} 跨线预看={跨线预看} 平均预看={平均预看} 人工={人工} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}</>
       ) : (
         <Card className="wmod"><EmptyBlock title="没有待交接的离职成员" hint="有人离职、名下还有没交走的，会列在这里" /></Card>
       )}
@@ -127,6 +130,8 @@ function 等确认说(w: 等确认): { 字: string; 全: string; 久: boolean } 
   return { 字, 全: `${w.起日} 交给 ${w.接手人 ?? "接手人"}，${w.挂起天数 ? `已等 ${w.挂起天数} 天` : "今天发起"}；接手人确认后才转过去`, 久 };
 }
 
+const 带线 = (u: 人) => (u.线 ? `${u.name} · ${u.线}` : u.name);
+
 function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手人", style, className, 无人话 }: {
   /** 1212A-70c：同线筛完没人时下拉里写的原因 */
   无人话?: string;
@@ -141,45 +146,20 @@ function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手�
       style={{ minWidth: 0, ...style }}
       popupMatchSelectWidth={false}
       notFoundContent={无人话}
-      options={候选.filter((u) => u.id !== 不要).map((u) => (u.暂停话 ? { value: u.id, label: `${u.name}（${u.暂停话}）`, disabled: true } : { value: u.id, label: u.name }))}
+      options={候选.filter((u) => u.id !== 不要).map((u) => (u.暂停话 ? { value: u.id, label: `${带线(u)}（${u.暂停话}）`, disabled: true } : { value: u.id, label: 带线(u) }))}
     />
   );
 }
 
-function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目模式, 定位 = false, 人工 = null }: { 人工?: 人工料 | null; 同线?: 同线料; p: 离职待交接; 候选: 人[]; 平均候选: 人[]; 冷却?: Record<string, string[]>; 项目模式: boolean; 定位?: boolean }) {
+function PersonCard({ p, 候选, 同线, 平均候选, 冷却, 项目模式, 定位 = false, 人工 = null, 跨线预看, 平均预看 }: { 平均预看?: 平均预看函数; 跨线预看?: 交接预看函数; 人工?: 人工料 | null; 同线?: 同线料; p: 离职待交接; 候选: 人[]; 平均候选: 人[]; 冷却?: Record<string, string[]>; 项目模式: boolean; 定位?: boolean }) {
   const 视图中 = useViewAs();
   const b = useBusiness();
-  // 1212A-70c：候选只列和这一行 / 这一包同线的人
-  const 候选 = 候选全; // 整包（全部交给）用；每行见 行候选
-  const 行候选 = (kind: "c" | "p", id: string): { 人们: 人[]; 话?: string } => {
-    const 线 = 同线?.行线[`${kind}:${id}`];
-    if (!同线 || !线) return { 人们: 候选全 };
-    const 人们 = 候选全.filter((u) => 同线.线成员[线].includes(u.id));
-    return { 人们, ...(人们.length ? {} : { 话: 没同线可选话(线) }) };
-  };
   /** E-805 第二阶段：这一页上的筛选（国家 / 省 / 市 / 区 / 级别、业务线，每项可多选），只在本页、刷新就没，不存；先过服务端同一个 整理筛选（超长、超个数的会被丢掉），两边判「筛着」才一致 */
   const [选的筛, set筛] = useState<交接筛选>({});
   const 筛: 交接筛选 = 整理筛选(选的筛) ?? {};
   const 筛着 = 筛选了(筛);
   /** 筛出的客户（没筛 = 全部）；业务线用服务端算好的对象线（说不清 = 未标） */
   const 筛出 = 筛着 ? p.客户.filter((c) => 筛中(c, 筛) && 业务线中(同线?.行线[`c:${c.id}`], 筛)) : p.客户;
-  /** 1212A-70ui：筛着时「全部交给」只交筛出的客户（项目不动），候选人只按筛出的客户算；没筛按名下全部（客户 + 项目） */
-  const 整包候选 = ((): { 人们: 人[]; 话?: string } => {
-    if (!同线) return { 人们: 候选全 };
-    const 客户线们 = (筛着 ? 筛出 : p.客户).map((c) => 同线.行线[`c:${c.id}`]);
-    const 项目线们 = 筛着 ? [] : p.项目.map((x) => 同线.行线[`p:${x.id}`]);
-    const 线们 = new Set([...客户线们, ...项目线们].filter((x): x is 线名 => !!x));
-    if (线们.size > 1) {
-      const 数 = (l: 线名) => 客户线们.filter((x) => x === l).length;
-      const 项目数 = (l: 线名) => 项目线们.filter((x) => x === l).length;
-      const 项目段 = 项目线们.length ? `（另有项目内贸 ${项目数("内贸")} 个、外贸 ${项目数("外贸")} 个）` : "";
-      return { 人们: [], 话: `这批里内贸 ${数("内贸")} 位、外贸 ${数("外贸")} 位${项目段}，请先按业务线筛，再分两次交` };
-    }
-    const 线 = [...线们][0];
-    if (!线) return { 人们: 候选全 };
-    const 人们 = 候选全.filter((u) => 同线.线成员[线].includes(u.id));
-    return { 人们, ...(人们.length ? {} : { 话: 没同线可选话(线) }) };
-  })();
   /** T-1734：没筛、两条线都有、没有分线笔在等 = 内贸外贸各选一位，一次交完 */
   const 分两线 = !!同线 && !筛着 && !p.分线等 && new Set([...p.客户.map((c) => 同线.行线[`c:${c.id}`]), ...p.项目.map((x) => 同线.行线[`p:${x.id}`])].filter(Boolean)).size > 1;
   const 在等话 = p.分线等 ? 分线在等话(p.分线等) : `还有 ${p.单条等确认} 笔在等接手人确认`;
@@ -190,6 +170,8 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   const [平均开, set平均开] = useState(false);
   /** 平均移交里被去掉勾的接手人（默认全勾 = 空） */
   const [去掉, set去掉] = useState<string[]>([]);
+  /** 只有一条线时，别线的接手人里勾上的（默认不勾） */
+  const [加上, set加上] = useState<string[]>([]);
   /** 从通知点进来（?focus=<停用同事 id>）：滚到这张卡并高亮；没有这张卡（已交完）就停在看板顶 */
   const 卡Ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -202,12 +184,25 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   /** ls.ho.one：选人框挑好人，按钮写明「交给 X」，点了就交；交后这一行变「等 X 确认」 */
   const 交这行 = async (kind: "c" | "p", id: string, to: string | undefined) => {
     if (!to) return;
-    const 交 = () => 做(`${kind}:${id}`, () => (kind === "c" ? 交客户(p.id, id, to) : 交项目(p.id, id, to)));
+    const 对象 = kind === "c" ? { 客户: id } : { 项目: id };
+    const 发 = (给: string, 确认?: 线确认[]) => 做(`${kind}:${id}`, () => (kind === "c" ? 交客户 : 交项目)(p.id, id, 给, ...(确认 ? [确认] : [])));
+    // T-1752：要确认业务线（或预看回拒）的弹框办；不用确认的和原来一样往下走
+    const 看 = await 先看(跨线预看, p.id, to, 对象);
+    if (!看) return;
+    if (看.弹) return set跨({ 对象, to, 看: 看.弹, 发, 选: (v) => set选了((m) => ({ ...m, [`${kind}:${id}`]: v })), 人们: 候选 });
+    const 交 = () => 发(to, 看.确认);
     // 1212A-70g：发起前问服务端「有没有别线项目要留下」；有就先摆出来让人确认，没有（或问不到）= 和原来一样直接交
-    const 留 = await 交接前留别线(p.id, to, kind === "c" ? { 客户: id } : { 项目: id }).catch(() => null);
+    const 留 = await 交接前留别线(p.id, to, 对象).catch(() => null);
     if (!留) return 交();
     void 问后果({ 题: `交给「${名(to)}」`, 后果: [{ 标: "留在原处", 级: "警", 话: 留.话 }, { 标: "之后", 话: `「${名(to)}」确认后才转过去，确认前还在「${p.name}」名下` }], 是: `交给 ${名(to)}`, 危: false, 做: 交 });
   };
+
+  const 先看 = useCrossAsk();
+  const [平均问, set平均问] = useState(false);
+  /** 点了取消就换号：还没回来的那次预看作废，不许再发起、再弹框 */
+  const 平均号 = useRef(0);
+  const 平均名 = (id: string) => 名(id) || (平均候选.find((u) => u.id === id)?.name ?? "");
+  const [跨, set跨] = useState<跨线单 | null>(null);
 
   const 改成 = async () => {
     if (!改 || !新) return;
@@ -224,7 +219,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
         <Typography.Text type={w.超期 ? "danger" : t.久 ? "warning" : "secondary"} title={w.超期 ? `${t.全}。已超过 15 个工作日或 30 个自然日（哪条先到算哪条）` : t.全} className="ofb-wait-t">{t.字}</Typography.Text>
         {!视图中 && w.我能撤回 && (
           <>
-            <Button size="small" type="link" className="ofb-wait-btn" disabled={!!忙} onClick={() => { set新(undefined); set改(w); }}>改人</Button>
+            <WhyOff why={w.选过线 && 选过线不能换话}><Button size="small" type="link" className="ofb-wait-btn" disabled={!!忙 || w.选过线} onClick={() => { set新(undefined); set改(w); }}>改人</Button></WhyOff>
             {/* ls.ho.revoke：就地确认撤回，不弹框（P-界面-40 原地确认） */}
             <InlineConfirm 问="撤回这笔交接？" 是="撤回" 做={() => 做(`w:${w.id}`, () => 撤回交接(w.id))}>
               <Button size="small" type="link" className="ofb-wait-btn" disabled={!!忙}>撤回</Button>
@@ -249,11 +244,10 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
       if (r.交接中) return 等着(r.交接中);
       if (视图中) return null;
       // 停用时作废掉的转让原来选的接手人，默认带出（T-1220）；不算「单独指定」，全部交给 / 平均移交照旧
-      const 人们 = 行候选(kind, r.id).人们;
-      const 值 = 选了[`${kind}:${r.id}`] ?? (人们.some((u) => u.id === r.原接手) ? r.原接手 : undefined);
+      const 值 = 选了[`${kind}:${r.id}`] ?? (候选.some((u) => u.id === r.原接手) ? r.原接手 : undefined);
       return (<>
       <div style={{ display: "flex", flexDirection: 窄 ? "column" : "row", gap: 8, minWidth: 0 }}>
-        <PickTaker 候选={人们} 无人话={行候选(kind, r.id).话} 不要={p.id} value={值} onChange={(v) => set选了((m) => ({ ...m, [`${kind}:${r.id}`]: v }))} style={{ flex: 1 }} />
+        <PickTaker 候选={候选} 不要={p.id} value={值} onChange={(v) => set选了((m) => ({ ...m, [`${kind}:${r.id}`]: v }))} style={{ flex: 1 }} />
         <WhyOff why={!p.交接中 && !值 && 选接手人话} placement="topRight" className="ls-ho-give-w"><Button className="ls-ho-give" disabled={p.交接中 || !值} loading={忙 === `${kind}:${r.id}`} onClick={() => 交这行(kind, r.id, 值)}
           title={值 ? `交给 ${名(值)}` : undefined}>
           {值 ? `交给 ${名(值)}` : "交接"}
@@ -310,51 +304,72 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   /** E-805 平均移交：接手人 = TA 直属上级名下具备承接资格的成员（服务端算好的 平均候选），页面默认全勾、可去掉个别人；已单独选了接手人、已在等确认的客户不参与；筛了只在筛出的里面分 */
   const 单独指定 = 筛出.filter((c) => 选了[`c:${c.id}`]).length;
   const 参与 = 筛出.filter((c) => !c.交接中 && !选了[`c:${c.id}`]);
-  // 1212A-70d：只按这次实际参与分配的这批判线：只有一条线 = 接手人只留这条线的；两条线 = 说清各几位、请按业务线分两次交（先筛一条线再交）
+  // T-1752：两条线都能分，分到别线的发起前弹框逐处选。只有一条线时别线的人默认不勾，要勾才分给 TA
   const 参与线数 = { 内贸: 0, 外贸: 0 };
   if (同线) for (const c of 参与) { const l = 同线.行线[`c:${c.id}`]; if (l) 参与线数[l]++; }
   const 参与两线 = 参与线数.内贸 > 0 && 参与线数.外贸 > 0;
   const 参与单线: 线名 | null = 参与两线 ? null : 参与线数.内贸 ? "内贸" : 参与线数.外贸 ? "外贸" : null;
-  const 同线候选 = 平均候选.filter((u) => !参与单线 || !同线 || 同线.线成员[参与单线].includes(u.id));
-  const 接手们 = 平均候选.filter((u) => u.id !== p.id && !u.暂停话 && !去掉.includes(u.id) && (!参与单线 || !同线 || 同线.线成员[参与单线].includes(u.id)));
+  const 默认勾 = (id: string) => !参与单线 || !同线 || 同线.线成员[参与单线].includes(id);
+  const 勾了 = (u: 人) => !u.暂停话 && (默认勾(u.id) ? !去掉.includes(u.id) : 加上.includes(u.id));
+  const 改勾 = (id: string, 勾: boolean) => (默认勾(id) ? set去掉((xs) => (勾 ? xs.filter((x) => x !== id) : [...xs, id])) : set加上((xs) => (勾 ? [...xs, id] : xs.filter((x) => x !== id))));
+  const 平均人们 = [...平均候选.filter((u) => 默认勾(u.id)), ...平均候选.filter((u) => !默认勾(u.id))];
+  const 接手们 = 平均人们.filter((u) => u.id !== p.id && 勾了(u));
   const 冷表 = new Map(Object.entries(冷却 ?? {}).map(([id, 人们]) => [id, new Set(人们)]));
   const { 分: 分到, 单列 } = 平均分配带冷却(参与.map((c) => ({ id: c.id, 级别: c.级别 })), 接手们.map((u) => u.id), 冷表);
-  const 无法平均 = 参与两线 ? 批分两次交话(参与线数.内贸, 参与线数.外贸) : 同线候选.length > 0 && 同线候选.every((u) => u.暂停话) ? `能分的人现在都接不了：${同线候选.map((u) => `${u.name}（${u.暂停话}）`).join("、")}` : 参与单线 && 平均候选.length > 0 && 接手们.length === 0 && 去掉.length === 0 ? 没同线可选话(参与单线) : 平均候选.length === 0 ? "TA 的直属上级名下没有具备承接资格的成员，没法平均移交" : 参与.length === 0 ? (筛着 ? "筛出的客户里没有可以平均移交的（筛选后没有客户，或都已单独指定、在等确认）" : "没有可以平均移交的（都已单独指定或在等确认）") : "";
+  const 无法平均 = 平均人们.length > 0 && 平均人们.every((u) => u.暂停话) ? `能分的人现在都接不了：${平均人们.map((u) => `${u.name}（${u.暂停话}）`).join("、")}` : 平均候选.length === 0 ? "TA 的直属上级名下没有具备承接资格的成员，没法平均移交" : 参与.length === 0 ? (筛着 ? "筛出的客户里没有可以平均移交的（筛选后没有客户，或都已单独指定、在等确认）" : "没有可以平均移交的（都已单独指定或在等确认）") : "";
   /** 单独选了接手人的客户 id：弹框判走不走整包、真发起传给服务端，同一份 */
   const 排除 = p.客户.filter((c) => 选了[`c:${c.id}`]).map((c) => c.id);
   const 整包交 = 平均走整包({ 接手数: 接手们.length, 单独指定数: 排除.length, 筛着, 在等笔数: p.单条等确认 });
   const 平均留 = useAvgStay({ 离职id: p.id, 整包给: 整包交 ? 接手们[0].id : null, 开着: 平均开, 同线 });
   const 别处项目 = p.项目.filter((x) => !x.交接中 && !平均留.别线(x.id)).length;
   const 客户以外 = [其余, 别处项目 && `${别处项目} 个在别人${b.customer}上的项目`].filter(Boolean).join("、");
+  /** T-1752：分到别线的先弹框逐处选业务线；预看时的分法原样带回，名单变了服务端会拒、框里重看 */
   const 平均交 = async () => {
-    const r = await 做("avg", () => 交接平均(p.id, 接手们.map((u) => u.id), 排除, ...(筛着 ? [筛] : [])));
+    const ids = 接手们.map((u) => u.id), 筛给 = 筛着 ? 筛 : undefined;
+    const 发 = (_: string, 确认?: 线确认[], 分法?: Parameters<typeof 交接平均>[5]) => 做("avg", () => 交接平均(p.id, ids, 排除, ...((确认 ? [筛给, 确认, 分法] : 筛着 ? [筛] : []) as [交接筛选?, 线确认[]?, typeof 分法?])));
+    const 问 = 平均预看 && (() => 平均预看(p.id, ids, 排除, 筛给));
+    const 号 = ++平均号.current;
+    set平均问(true);
+    const 看 = 问 ? await 平均前看(问) : {};
+    if (号 !== 平均号.current) return;
+    set平均问(false);
+    if (看.弹) {
+      set平均开(false);
+      const 题 = 接手们.length === 1 ? `交给「${平均名(ids[0])}」` : `平均移交给 ${接手们.length} 位`;
+      return set跨({ 对象: { 全部: true }, to: ids[0], 看: 看.弹, 人们: [], 选: () => {}, 发: async (to, 确认, 分法) => 发(to, 确认 ?? [], 分法), 平均: { 预看: 问!, 钮: 接手们.length === 1 ? `交给 ${平均名(ids[0])}` : "平均移交" },
+        整批: (_, 果) => ({ 题, 后果: [{ 标: "一起走", 级: "警", 话: `${[`${(果.分法 ?? []).reduce((n, g) => n + g.客户.length, 0)} 位${b.customer}`, 整包交 && 客户以外].filter(Boolean).join("、")}，连同进行中的商机、没做完的计划和待办` }, { 标: "之后", 话: "每位接手人各收到一笔，确认后才转过去" }] }) });
+    }
+    const r = await 发(ids[0], 看.确认, 看.分法);
     if (r.ok) set平均开(false);
   };
 
-  /** ls.ho.all：后果框（P-界面-40「全部交给」），分条写清几位客户、几个项目跟着走、业绩还算谁 */
+  /** ls.ho.all：后果框（P-界面-40「全部交给」），分条写清几位客户、几个项目跟着走、业绩还算谁。T-1752：要确认业务线的走单条那个弹框，这几条写进框里 */
   const 一键 = async () => {
     if (!全部给) return;
-    // 1212A-70g：发起前问一次别线项目留下的个数（按筛出的这批），有就写进后果；问不到不拦
-    const 留 = await 交接前留别线(p.id, 全部给, 筛着 ? { 全部: true, 筛 } : { 全部: true }).catch(() => null);
+    const 给 = 全部给;
+    const 对象 = 筛着 ? { 全部: true as const, 筛 } : { 全部: true as const };
+    const 发 = (to: string, 确认?: 线确认[]) => 做("all", () => 交接全部(p.id, to, ...((确认 ? [筛着 ? 筛 : undefined, 确认] : 筛着 ? [筛] : []) as [交接筛选?, 线确认[]?])));
     const 段 = 筛着 ? `筛出的 ${筛出可交} 位${b.customer}` : [
       p.客户.length && `${p.客户.length} 位${b.customer}`,
       p.项目.length && `${p.项目.length} 个项目`,
       其余,
     ].filter(Boolean).join("、");
-    const 谁 = 名(全部给);
-    void 问后果({
-      题: 筛着 ? `把「${p.name}」名下筛出的 ${筛出可交} 位${b.customer}交给「${谁}」` : `把「${p.name}」名下的全部交给「${谁}」`,
+    const 整批 = (to: string) => ({
+      题: 筛着 ? `把「${p.name}」名下筛出的 ${筛出可交} 位${b.customer}交给「${名(to)}」` : `把「${p.name}」名下的全部交给「${名(to)}」`,
       后果: [
-        { 标: "一起走", 级: "警", 话: `${段 || "名下剩下的"}，连同进行中的商机、没做完的计划和待办` },
+        { 标: "一起走", 级: "警" as const, 话: `${段 || "名下剩下的"}，连同进行中的商机、没做完的计划和待办` },
         ...(不动话 ? [{ 标: "这次不动", 话: 不动话 }] : []),
-        { 标: "之后", 话: `「${谁}」确认后才转过去，确认前还在「${p.name}」名下` },
+        { 标: "之后", 话: `「${名(to)}」确认后才转过去，确认前还在「${p.name}」名下` },
         { 标: "不动", 话: `已经签下的业绩、有结局的项目还算在「${p.name}」头上` },
-        ...(留 ? [{ 标: "留在原处", 级: "警" as const, 话: 留.话 }] : []),
       ],
-      是: "全部交给",
-      危: false,
-      做: () => 做("all", () => (筛着 ? 交接全部(p.id, 全部给, 筛) : 交接全部(p.id, 全部给))),
     });
+    const 看 = await 先看(跨线预看, p.id, 给, 对象);
+    if (!看) return;
+    if (看.弹) return set跨({ 对象, to: 给, 看: 看.弹, 发, 选: set全部给, 人们: 候选, 整批 });
+    // 1212A-70g：发起前问一次别线项目留下的个数（按筛出的这批），有就写进后果；问不到不拦
+    const 留 = await 交接前留别线(p.id, 给, 对象).catch(() => null);
+    const { 题, 后果 } = 整批(给);
+    void 问后果({ 题, 后果: [...后果, ...(留 ? [{ 标: "留在原处", 级: "警" as const, 话: 留.话 }] : [])], 是: "全部交给", 危: false, 做: () => 发(给, 看.确认) });
   };
 
   return (
@@ -388,24 +403,25 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
         <Typography.Paragraph type="warning" style={{ fontSize: 13 }}>
           TA 还有一笔离职交接在等接手人确认：先在{b.customer}页「交接中」里撤回，再在这里交。
         </Typography.Paragraph>
-      ) : 视图中 ? null : 分两线 ? (
-        <HandoverSplit p={p} 同线={同线!} 候选={候选全} 忙={!!忙} 做={做} 问后果={问后果}>
-          <WhyOff why={无法平均}><Button className="ls-ho-avg" disabled={!!无法平均} onClick={() => set平均开(true)}>平均移交</Button></WhyOff>
-        </HandoverSplit>
-      ) : (
+      ) : 视图中 ? null : (<>
+        {分两线 && (
+          <HandoverSplit p={p} 同线={同线!} 候选={候选} 忙={!!忙} 做={做} 问后果={问后果}>
+            <WhyOff why={无法平均}><Button className="ls-ho-avg" disabled={!!无法平均} onClick={() => set平均开(true)}>平均移交</Button></WhyOff>
+          </HandoverSplit>
+        )}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
           <Typography.Text style={{ fontSize: 13 }}>全部交给</Typography.Text>
-          <PickTaker 候选={整包候选.人们} 无人话={整包候选.话} 不要={p.id} value={全部给} onChange={set全部给} style={{ width: 220 }} />
-          <WhyOff why={无法平均}><Button className="ls-ho-avg" disabled={!!无法平均} onClick={() => set平均开(true)}>{`平均移交${筛出话}`}</Button></WhyOff>
-          <WhyOff why={p.单条等确认 > 0 ? `${在等话}，确认或撤回后才能全部交给` : !全部给 ? 选接手人话 : 筛着 && 筛出可交 === 0 && "筛出的里没有能交的"}><Button type="primary" disabled={p.单条等确认 > 0 || !全部给 || (筛着 && 筛出可交 === 0)} loading={忙 === "all"} onClick={一键}>{`全部交给${筛出话}`}</Button></WhyOff>
+          <PickTaker 候选={候选} 不要={p.id} value={全部给} onChange={set全部给} style={{ width: 220 }} />
+          {!分两线 && <WhyOff why={无法平均}><Button className="ls-ho-avg" disabled={!!无法平均} onClick={() => set平均开(true)}>{`平均移交${筛出话}`}</Button></WhyOff>}
+          <WhyOff why={p.单条等确认 > 0 ? `${在等话}，确认或撤回后才能全部交给` : !全部给 ? 选接手人话 : 筛着 && 筛出可交 === 0 && "筛出的里没有能交的"}><Button type={分两线 ? "default" : "primary"} disabled={p.单条等确认 > 0 || !全部给 || (筛着 && 筛出可交 === 0)} loading={忙 === "all"} onClick={一键}>{`全部交给${筛出话}`}</Button></WhyOff>
           {p.单条等确认 > 0
             ? <Typography.Text type="secondary" className="ofb-hint" title={`${在等话}，确认或撤回后才能全部交给`}>{在等话}，确认或撤回后才能全部交给</Typography.Text>
             : 筛着
               ? (不动话 && <Typography.Text type="secondary" className="ls-ho-avg-p">{不动话}</Typography.Text>)
-              : 其余 && <Typography.Text type="secondary" className="ls-ho-avg-p">另有 {其余}，「全部交给」时一起走</Typography.Text>}
+              : !分两线 && 其余 && <Typography.Text type="secondary" className="ls-ho-avg-p">另有 {其余}，「全部交给」时一起走</Typography.Text>}
         </div>
-      )}
-      {!视图中 && 人工 && !p.整包 && !p.交接中 && <ManualAssign 人={p.id} 候选={人工.候选} 单条等确认={p.单条等确认} 忙={忙 === "manual"} 做={做} />}
+      </>)}
+      {!视图中 && 人工 && !p.整包 && !p.交接中 && <ManualAssign 人={p.id} 候选={人工.候选} 单条等确认={p.单条等确认} 忙={忙 === "manual"} 做={做} 跨线预看={跨线预看} 问留={(给) => 交接前留别线(p.id, 给, { 全部: true }).catch(() => null)} />}
       {p.客户.length > 0 && (
         <div className="ls-ho-filter list-bar" role="group" aria-label={`筛选${b.customer}`}>
           {(["国家", "省", "市", "区", "级别"] as const).map((k) => (
@@ -461,19 +477,21 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
         <p>这笔交接改给另一位，等新接手人确认；原接手人「{改?.接手人 ?? ""}」不用再确认。</p>
         <PickTaker 候选={候选.filter((u) => u.id !== 改?.接手人id)} 不要={p.id} value={新} onChange={set新} placeholder="选新接手人" className="ofb-full" />
       </Modal>
-      <Modal open={平均开} title={`把「${p.name}」名下${筛着 ? "筛出的" : "的"}${b.customer}平均移交${筛出话}`} okText={接手们.length === 1 ? (整包交 ? "全部交给 TA" : `交给 TA${筛出话}`) : `平均移交${筛出话}`} cancelText="取消" onCancel={() => set平均开(false)} onOk={平均交}
-        okButtonProps={{ loading: 忙 === "avg" || 平均留.在问, disabled: 接手们.length === 0 }} destroyOnHidden width={560} className="ls-ho-avg-pop">
+      <Modal open={平均开} title={`把「${p.name}」名下${筛着 ? "筛出的" : "的"}${b.customer}平均移交${筛出话}`} okText={接手们.length === 1 ? (整包交 ? "全部交给 TA" : `交给 TA${筛出话}`) : `平均移交${筛出话}`} cancelText="取消" onCancel={() => { 平均号.current++; set平均问(false); set平均开(false); }} onOk={平均交}
+        okButtonProps={{ loading: 忙 === "avg" || 平均问 || 平均留.在问, disabled: 接手们.length === 0 }} destroyOnHidden width={560} className="ls-ho-avg-pop">
         <Typography.Paragraph className="ls-ho-avg-p">
           {平均说明({ 客户叫: b.customer, 接手名: 接手们.map((u) => u.name), 整包: 整包交, 参与: 参与.length, 单独指定, 单列: 单列.length, 项目模式, 筛着, 不动话, 客户以外 })}{平均留.话}
+          {参与两线 && 接手们.length > 1 && ` 内贸 ${参与线数.内贸} 位、外贸 ${参与线数.外贸} 位会混着分；想各归各的线，先按业务线筛选再分两次交。`}
         </Typography.Paragraph>
-        <Collapse size="small" items={同线候选.map((u) => {
-          const 勾 = !u.暂停话 && !去掉.includes(u.id);
+        <Collapse size="small" items={平均人们.map((u) => {
+          const 勾 = 勾了(u);
+          const 线 = 同线 && 候选.find((x) => x.id === u.id)?.线;
           return {
             key: u.id,
             label: (
               <span className="ls-ho-avg-row">
-                <Checkbox checked={勾} disabled={!!u.暂停话} onClick={(e) => e.stopPropagation()} onChange={(e) => set去掉((xs) => (e.target.checked ? xs.filter((x) => x !== u.id) : [...xs, u.id]))} style={{ marginRight: 8 }} />
-                {u.name}{u.暂停话 ? `（${u.暂停话}）` : `：${勾 ? 分到.get(u.id)?.length ?? 0 : 0} 位${b.customer}`}
+                <Checkbox checked={勾} disabled={!!u.暂停话 || 平均问} onClick={(e) => e.stopPropagation()} onChange={(e) => 改勾(u.id, e.target.checked)} style={{ marginRight: 8 }} />
+                {线 ? `${u.name} · ${线}` : u.name}{u.暂停话 ? `（${u.暂停话}）` : `：${勾 ? 分到.get(u.id)?.length ?? 0 : 0} 位${b.customer}`}
               </span>
             ),
             children: <div className="ls-ho-avg-list">{(勾 ? 分到.get(u.id) ?? [] : []).map((id) => { const c = 筛出.find((x) => x.id === id); return <div key={id} title={c?.name} style={省略}>{c?.级别 ? `${c.级别} · ` : ""}{c?.name}</div>; })}</div>,
@@ -481,6 +499,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
         })} />
       </Modal>
       {后果框}
+      {跨 && <HandoverCrossLine 单={跨} fromId={p.id} 预看={跨线预看!} 名={平均名} 问留={(给) => 交接前留别线(p.id, 给, 跨.对象).catch(() => null)} 选人={(值, on变) => <PickTaker 候选={跨.人们} 无人话={跨.话} 不要={p.id} value={值} onChange={on变} />} 关={() => set跨(null)} />}
     </Card>
   );
 }
@@ -528,56 +547,6 @@ function OffboardReport({ 下属 }: { 下属: 人[] }) {
         </Button></WhyOff>
         {后果框}
       </div>
-    </Card>
-  );
-}
-
-/**
- * 「待交接」（M-公海-49 / 50 / 52：客户定的三态上线前置）：两种来源合成一张表——
- *   停用账号名下、被三态夜扫标了「待交接」的客户（T12）；离职交接还在等接手人确认的客户（T6，挂起天数从发起那天算）。
- * 四列必须有：待交接（客户）、挂起天数、原负责人、原直属上级；另加一列状态区分来源。挂起超过 15 个工作日或 30 个自然日（先到者）的行标红。
- * 只读：交给谁照旧在下面各人的卡片里交（用户 11-12 定）。久挂的排前面；一个都没有就不摆
- */
-function TriPending({ 人们 }: { 人们: 离职待交接[] }) {
-  const b = useBusiness();
-  const 窄 = useNarrow("(max-width: 767px)"), 省 = 窄 ? undefined : 省略; // 手机是卡片，字要看全、不省略
-  const 行们: 待交接行[] = 人们
-    .flatMap((p) => p.客户.flatMap((c) => { const r = 成行(p, c); return r ? [r] : []; }))
-    .sort((a, b2) => b2.挂起天数 - a.挂起天数 || (a.name < b2.name ? -1 : a.name > b2.name ? 1 : 0));
-  if (!行们.length) return null;
-  const 超期数 = 行们.filter((r) => r.超期).length;
-  const 列: ColumnsType<待交接行> = [
-    { title: "待交接", dataIndex: "name", ellipsis: true, render: (v: string, r) => <Link href={`/customers/${r.id}`} title={v} style={省}>{v}<LinkPending /></Link> },
-    { title: "状态", dataIndex: "状态", width: "18%", ellipsis: true, render: (v: string, r) => <span title={r.状态说明} style={省}>{v}</span> },
-    {
-      // 超期的行除了底色，格子里也写「超期」（不靠颜色认），放最前免得窄屏被省略掉
-      title: "挂起天数", key: "days", width: 204, ellipsis: true,
-      render: (_: unknown, r) => {
-        const 字 = `${r.超期 ? "超期 · " : ""}${r.挂起天数} 天 · ${r.挂起工作日} 个工作日`;
-        return (
-          <span className={r.超期 ? "tri-overdue-n" : undefined} style={省} title={r.超期 ? `${字}：已超过 15 个工作日或 30 个自然日（哪条先到算哪条）` : 字}>
-            {字}
-          </span>
-        );
-      },
-    },
-    { title: "原负责人", dataIndex: "原负责人", width: "16%", ellipsis: true, render: (v: string) => <span title={`${v}（已停用）`} style={省}>{v}（已停用）</span> },
-    { title: "原直属上级", dataIndex: "原直属上级", width: "16%", ellipsis: true, render: (v: string | null) => <span title={v ?? undefined} style={省}>{v ?? 空值符}</span> },
-  ];
-  return (
-    <Card size="small" className="tri-pending wmod" title={`已标待交接 / 等确认（${行们.length}）${超期数 ? ` · 超期 ${超期数}` : ""}`}>
-      <Typography.Paragraph type="secondary" className="tri-pending-p">
-        已停用账号名下、到了回收节点被标「待交接」的{b.customer}，和离职交接还在等接手人确认的{b.customer}。挂起超过 15 个工作日或 30 个自然日（哪条先到算哪条）的标红；交给谁在下面各人的卡片里交。
-      </Typography.Paragraph>
-      {窄 ? <CardTable<待交接行> rowKey="id" 列={列} 行={行们} 名="name" x={0} /> : <Table<待交接行>
-        size="small"
-        rowKey="id"
-        tableLayout="fixed"
-        columns={列}
-        dataSource={行们}
-        rowClassName={(r) => (r.超期 ? "tri-overdue" : "")}
-        pagination={行们.length > 20 ? { pageSize: 20, size: "small", showSizeChanger: false } : false}
-      />}
     </Card>
   );
 }

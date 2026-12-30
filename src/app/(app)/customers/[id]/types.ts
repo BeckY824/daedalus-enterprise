@@ -323,6 +323,8 @@ export type RecordProps = {
   转让原因?: { 选项: string[]; 自己: string; 门槛?: import("@/lib/enterprise/reason-text").原因门槛 };
   /** 1212A-70c：转让框只列和这位客户同线的人（服务端算好的）；可选 = null 不筛，话 = 筛完没人的原因 */
   转让同线?: { 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> };
+  /** T-1752：给了 = 转让框接手人别线时做「业务线确认」 */
+  跨线预看?: import("../useCrossLine").跨线预看函数;
   /** 企业版只用项目（P14 第 2 条）：待办卡里摆的跟进计划，这位客户所有没完成的（只读，到计划页去办）。不给 = 别的版本 */
   待办计划?: { id: string; 项目?: string; subject: string; plannedAt: string | null; plannedHasTime?: boolean | null; 接手自?: string; 他人?: boolean; 可操作?: boolean; 标签?: string | null }[];
   /** 同事在他们项目上排的、我看不到的待办计划条数（P-看-12、P-界面-62：只给个数，不给标题、负责人、链接） */

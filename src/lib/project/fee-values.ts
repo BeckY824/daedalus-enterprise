@@ -8,6 +8,7 @@
  */
 import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
+import { 范围里的一行 } from "@/lib/request-rows";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
@@ -31,7 +32,7 @@ const 金额上限 = 1e12;
 const 只因停用下属才看得到 = (me: 谁, org: 组织 | null, p: 权限项目) => !!org && (停用下属的项目原上级可看(org, me.id, p.ownerId) || 是停用直属上级(org, me.id, p.creatorId)) && !能看项目(me, { ...p, ownerId: "", creatorId: 是停用直属上级(org, me.id, p.creatorId) ? null : p.creatorId }, org);
 
 export async function 看得到金额(me: 谁, org: 组织 | null, projectId: string): Promise<{ ownerId: string; name: string; 只能看: boolean } | null> {
-  const r = await prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { name: true, poolPrevOwnerId: true, ...权限项目选 } });
+  const r = await 范围里的一行(prisma, "金额项目", projectId, () => prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { name: true, poolPrevOwnerId: true, ...权限项目选 } }));
   if (!r) return null;
   const p = await 带交接痕于(org, me.id, { ...带已加入(r), id: projectId }); // T-0643：交接走的旧上级不再看到金额
   if (!能看项目(me, p, org)) return null;

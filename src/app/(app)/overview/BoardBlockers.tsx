@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Button, Drawer, Segmented } from "antd";
 import { CloseOutlined, DownOutlined, FilterOutlined, CheckOutlined, RightOutlined, UpOutlined } from "@/components/icons";
 import { 卡点类型们, 影响等级们, type 卡点状态 } from "@/lib/project/blocker-rules";
@@ -11,6 +11,7 @@ import { BlockerList, BlockerTable, type 卡点卡 } from "../projects/BlockerPa
 import { useListKeep } from "@/lib/list-keep";
 import FilterSelect from "@/components/FilterSelect";
 import { 千分 } from "./data-fmt";
+import { usePendingParams } from "./pending-params";
 
 /**
  * 复盘页「卡点」页签（11-01 定稿 B15）：三栏看板（待接受 / 处理中 / 已解决）+ 筛选 + 统计。
@@ -72,20 +73,14 @@ function BarRow({ 名, 数, 底, 标, 选中, 点, 说 }: { 名: string; 数: nu
 }
 
 export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 项目们, 原因们, 筛, 能管 }: Props) {
-  const router = useRouter();
   const sp = useSearchParams();
   const [换着, start] = useTransition();
   const [筛开, set筛开] = useState(false);
   const [原因全开, set原因全开] = useListKeep("list-keep:overview:blk-reasons", false);
   const [待接受全开, set待接受全开] = useListKeep("list-keep:overview:blk-wait", false);
-  /** 上一次改过、还没回来的查询串：连着选两项时从它往上加，不从还没变的当前地址起算 */
-  const 在路上 = useRef("");
-  const 起点 = () => new URLSearchParams(换着 ? 在路上.current : sp.toString());
-  const 去 = (q: URLSearchParams) => {
-    const t = q.toString();
-    在路上.current = t;
-    start(() => router.replace(`/overview${t ? `?${t}` : ""}`, { scroll: false }));
-  };
+  // 连着选两项时从上一次发出去的往上加，不从还没变的当前地址起算
+  const { 起: 起点, 换 } = usePendingParams();
+  const 去 = (q: URLSearchParams) => start(() => 换(q));
   // 看板 | 列表：地址栏 bv=list（刷新、深链保留），默认看板
   const 列表视图 = sp.get("bv") === "list";
   const 换视图 = (v: string) => {

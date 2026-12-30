@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
+import { 停链 } from "./StopLink";
 import { 首页卡链接 } from "@/lib/project/home-cards";
 
 /**
@@ -21,13 +22,13 @@ function 名单链接(参: 名单链接参数 | undefined): string {
   return 串 ? `${基}&${串}` : 基;
 }
 
-export default function UnsignedDateNote({ n, 暂按 = 0, 链接 }: { n: number; 暂按?: number; 链接?: 名单链接参数 }) {
+export default function UnsignedDateNote({ n, 暂按 = 0, 链接, 停 }: { n: number; 暂按?: number; 链接?: 名单链接参数; 停?: boolean }) {
   if (!(n > 0) && !(暂按 > 0)) return null;
   return (
     <span className="unsigned-date-note" data-testid="unsigned-date-note">
       {暂按 > 0 && <span data-testid="unsigned-date-temp">{暂按} 单还没填签约日期，暂按点进订单那天算</span>}
       {暂按 > 0 && n > 0 && "；"}
-      {n > 0 && <><Link href={名单链接(链接)}>{n} 单还没填签约日期<LinkPending /></Link>，没算进业绩；能改项目的人从名单进项目填上，就按签约日期算</>}
+      {n > 0 && <>{停 ? <停链>{n} 单还没填签约日期</停链> : <Link href={名单链接(链接)}>{n} 单还没填签约日期<LinkPending /></Link>}，没算进业绩；能改项目的人从名单进项目填上，就按签约日期算</>}
     </span>
   );
 }

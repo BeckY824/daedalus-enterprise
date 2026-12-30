@@ -1,5 +1,6 @@
 "use client";
 
+import { 离开记录去哪 } from "@/lib/record-from"; import { 盖着办 } from "@/lib/leaving"; import { 列表种of } from "@/lib/list-return";
 import { 叫停话, 清取消金额话, 取消类别, 留下待核话 } from "@/lib/project/finance-board/states";
 import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import 失效复制钮 from "@/components/LoginExpiredCopy"; import { 记滚过 } from "@/components/scroll-fade"; import { 带录音话, 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
@@ -89,7 +90,7 @@ import { 指定回复文字, 北京墙钟转时刻, 回复晚于回收, 短时�
 import type { 关着可开票格 } from "@/packs/project-cards"; import { 成交需求上限, 详细地址上限, 详细地址提示, 项目区域, 项目地址尾, type 项目成交钱 } from "@/lib/project/profile-rules";
 import { 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
 import { 已开票撤回天数, type 已开票格 } from "@/lib/project/invoiced-words";
-import StockWhere from "./StockWhere";
+import StockWhere, { 备货下拉 } from "./StockWhere";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 默认运输中, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
 import { 备注上限 } from "@/lib/project/wizard";
 import { 文字格改动, 沟通正文改动 } from "@/lib/project/inline-edit"; import { 文字格看到的, type 刚存的 } from "@/lib/project/edit-seen";
@@ -293,7 +294,7 @@ export type 项目详情 = {
    * 物流状态 = 存的选项名 + 字典 projLogistics 启用着的（同项目标签）；物流单号一行文字；
    * 已签收 = 物流状态里算「已签收」的（客户 11-19 定稿，load.ts 备货物流格）；运输中 = 算「运输中」的名字（选它时物流单号必填，没给 = 只认默认名）
    */
-  备货物流?: { 备货状态: string | null; /** 备货状态下拉（字典，4.1）；没传 = 原来三项 */ 备货选项?: 状态下拉行[]; 备货去哪?: string; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null; 已签收?: 已签收格; 运输中?: readonly string[] };
+  备货物流?: { 备货状态: string | null; /** 备货状态下拉（字典，4.1）；没传 = 原来三项 */ 备货选项?: 状态下拉行[]; 备货去哪?: string; 备货只能补?: boolean; 备货只看?: { 话?: string }; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null; 已签收?: 已签收格; 运输中?: readonly string[] };
   /**
    * 企业版节点必填：这个节点配了必填才有（没开 / 没配 / 有结局 / 在公海 = null）。填齐了自动往前推一格；
    * 缺着必填谁都不能手动往前推（客户 11-19 定稿，全员统一；往后退、点结局照旧）
@@ -1291,17 +1292,20 @@ export default 看别人时收(function ProjectDetail({
   const 走开 = () => {
     if (嵌入?.走后去) {
       // 这一下就跳去客户列表（受限详情里最后一个项目走了），本页没地方写：带一句过去，客户列表落地后在原处说（lib/landing-note.ts、LandingNote）
-      留落地话(嵌入.走后去.到, 嵌入.走后去.说法);
-      去页.push(嵌入.走后去.到);
-    } else 去页.push(嵌入?.客户页 ?? "/projects");
+      // 后半句是「已回到客户列表」：回的不是客户列表只说前半句
+      const 到 = 离开记录去哪(window.location.pathname, 嵌入.走后去.到);
+      留落地话(到, 列表种of(到) === "客户" ? 嵌入.走后去.说法 : 嵌入.走后去.说法.split("，")[0]);
+      去页.push(到);
+    } else 去页.push(嵌入?.客户页 ?? 离开记录去哪(window.location.pathname, "/projects"));
   };
   const 确认转给 = async (新: string) => {
     const 名 = 候选.find((m) => m.id === 新)?.name ?? "TA";
-    const ok = await 跑(() => 编辑项目(p.id, { ownerId: 新, 看到的: { ownerId: p.ownerId } }), `已转给 ${名}`, 框报错);
+    // 转完自己看不到了才走开（总管理、上级还看得到就留在这页）
+    const 要走 = !p.转后都能看 && !p.转后还能看?.includes(新);
+    const ok = await 盖着办(() => 跑(() => 编辑项目(p.id, { ownerId: 新, 看到的: { ownerId: p.ownerId } }), `已转给 ${名}`, 框报错), (x) => !!x && 要走);
     if (!ok) return;
     set转给框(false);
-    // 转完自己还看得到（总管理、上级）就留在这页，看不到才回列表
-    if (!p.转后都能看 && !p.转后还能看?.includes(新)) 走开();
+    if (要走) 走开();
   };
   const 转给名 = 转给谁 ? (候选.find((m) => m.id === 转给谁)?.name ?? "TA") : null;
 
@@ -1309,7 +1313,7 @@ export default 看别人时收(function ProjectDetail({
   const 删 = async (原因?: string) => {
     set忙(true);
     try {
-      const r = await (原因 === undefined ? 删除项目(p.id) : 删除项目(p.id, 原因));
+      const r = await 盖着办(() => (原因 === undefined ? 删除项目(p.id) : 删除项目(p.id, 原因)), (x) => x.ok);
       if (!r.ok) return r;
       走开();
     } finally {
@@ -1971,14 +1975,15 @@ export default 看别人时收(function ProjectDetail({
             <ProjectInlineField<string | null>
               名="备货状态"
               值={备货物流.备货状态}
-              能改={能就地改}
+              能改={能就地改 && !备货物流.备货只看}
               显示={(v) => (有值(v) ? <span className="proj-one">{状态名(备货物流.备货选项, v)}</span> : (p.必填?.还差.includes("备货状态") || p.必填?.还差.includes("已备货")) ? 占位确认("备货状态") : 待填("备货状态"))}
               存={(v) => 存项目项({ stockStatus: v })}
               编辑器={({ 草稿, 提交, 忙 }) => (
-                <Select aria-label="备货状态" autoFocus defaultOpen allowClear disabled={忙} placeholder={未选占位} style={满宽} value={草稿 ?? undefined} options={[不填项, ...(备货物流.备货选项 ?? 种子下拉(备货状态们))]} onChange={(v?: string) => 提交(去不填(v))} popupRender={(菜单) => <>{菜单}<StockWhere 话={备货物流.备货去哪} /></>} />
+                <Select aria-label="备货状态" autoFocus defaultOpen disabled={忙} placeholder={未选占位} style={满宽} value={草稿 ?? undefined} {...备货下拉(备货物流.备货选项 ?? 种子下拉(备货状态们), 备货物流.备货只能补)} onChange={(v?: string) => 提交(去不填(v))} popupRender={(菜单) => <>{菜单}<StockWhere 话={备货物流.备货去哪} /></>} />
               )}
             />
           </div>
+          <StockWhere 话={备货物流.备货只看?.话} />
           <div {...交付行}>
             <span {...键}>物流状态</span>
             <ProjectInlineField<string | null>
@@ -2391,7 +2396,7 @@ export default 看别人时收(function ProjectDetail({
           重复线索名={p.重复咨询?.重复线索名}
           有效还差={没有效沟通 ? p.有效沟通差 : []}
           沟通半句={沟通半句}
-          on去填={能去填 ? (叫) => { 关验证(); window.setTimeout(() => 去填(叫法到键(叫)), 80); } : undefined}
+          on去填={能去填 ? (叫) => 去填(叫法到键(叫)) : undefined}
         />
       )}
       {可改 && 编辑开着 && (
@@ -2472,7 +2477,7 @@ export default 看别人时收(function ProjectDetail({
         onCancel={() => set放回框(false)}
         onOk={async () => {
           if (是判无效(放回判)) { set放回框(false); 开终止(); return; } // 走现有判无效：写原因、该复核的照送，不进公海
-          const ok = await 跑(() => (放回判?.选 ? 放回项目公海(p.id, 回收原因, 放回判.选) : 放回项目公海(p.id, 回收原因)), undefined, 框报错);
+          const ok = await 盖着办(() => 跑(() => (放回判?.选 ? 放回项目公海(p.id, 回收原因, 放回判.选) : 放回项目公海(p.id, 回收原因)), undefined, 框报错), (x) => !!x);
           // 企业版放回后原负责人看不到这个项目了（C-01，lib/project/pool-owner.ts 原负责人回避），回项目列表
           if (ok) { 放回稿.current?.(); set放回框(false); 走开(); }
         }}

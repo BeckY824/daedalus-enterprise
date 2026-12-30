@@ -644,6 +644,57 @@ describe("完成节点框：一窗填完", () => {
     await expect.poll(() => page.getByRole("combobox", { name: "预算能力" }).count()).toBe(1);
     await page.close();
   }, 60_000);
+
+  const 备货下拉项 = ["未生产", "生产中", "已备货"].map((x) => ({ value: x, label: x }));
+  it("负责人改不了备货状态（T-1756）：只显示现在的值、写明由谁改，没有下拉；别的必填照样能存", async () => {
+    const 话 = "备货状态归生产管理（编造的指路话）";
+    const { page, errors } = await 开({ 还差: ["已备货", "物流单号"], p: { 备货物流: { 备货状态: "生产中", 备货选项: 备货下拉项, 备货只看: { 话 }, 物流状态: { 值: null, 选项: ["待发货"] }, 物流单号: null } } });
+    const 备货行 = page.locator('[data-required="已备货"]');
+    await 备货行.locator(".stock-where", { hasText: 话 }).waitFor();
+    expect(await 备货行.innerText()).toContain("生产中");
+    expect(await 备货行.getByRole("combobox").count()).toBe(0);
+    // 这一格他改不了：不叫他去选
+    expect(await 备货行.innerText()).not.toContain("才算填上");
+    await page.getByRole("textbox", { name: "物流单号" }).fill("SF100");
+    // 备货这一项没到「已备货」，节点完不成；别的照样先存，备货状态不跟着交
+    expect(await 主按钮(page).isDisabled()).toBe(true);
+    await page.getByRole("button", { name: "先保存已填的" }).click();
+    await expect.poll(() => 窗口变量(page, "__存")).toEqual([["项目", { trackingNo: "SF100" }]]);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
+  it("带回旧草稿、草稿里选过「已备货」、现在只看（T-1756）：丢掉草稿里的备货，主按钮灰着", async () => {
+    const 货 = { 备货状态: "生产中", 备货选项: 备货下拉项, 物流状态: { 值: null, 选项: ["待发货"] }, 物流单号: null };
+    const { page, errors } = await 开({ 还差: ["已备货"], p: { id: "p旧稿", 备货物流: 货 } });
+    await 选(page, "已备货", "已备货");
+    expect(await 主按钮(page).isDisabled()).toBe(false);
+    await page.evaluate((a) => (window as unknown as W).__开(a), { 还差: ["已备货"], p: { id: "p旧稿", 备货物流: { ...货, 备货只看: { 话: "编造的指路话" } } } });
+    const 备货行 = page.locator('[data-required="已备货"]');
+    await 备货行.locator(".stock-where").waitFor();
+    await expect.poll(() => 主按钮(page).isDisabled()).toBe(true);
+    expect(await 备货行.innerText()).toContain("生产中");
+    expect(await page.getByRole("button", { name: "先保存已填的" }).count()).toBe(0);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
+  it("发过货、还没到「已备货」的单（T-1756）：负责人下拉里别的项灰着，只能选「已备货」", async () => {
+    const 选项 = 备货下拉项.map((o) => (o.value === "已备货" ? o : { ...o, disabled: true }));
+    const { page, errors } = await 开({ 还差: ["已备货"], p: { 备货物流: { 备货状态: "生产中", 备货选项: 选项, 备货只能补: true, 物流状态: { 值: null, 选项: ["待发货"] }, 物流单号: null } } });
+    await page.getByRole("combobox", { name: "已备货" }).click();
+    const 项 = (名: string) => page.locator(".ant-select-dropdown:visible").getByTitle(名, { exact: true });
+    await 项("已备货").waitFor();
+    // 「不填」选了会被拒：灰着，也没有清空的叉
+    expect(await 项("—").getAttribute("class")).toContain("ant-select-item-option-disabled");
+    expect(await page.locator('[data-required="已备货"] .ant-select-clear').count()).toBe(0);
+    for (const 名 of ["未生产", "生产中"]) expect(await 项(名).getAttribute("class")).toContain("ant-select-item-option-disabled");
+    await 项("已备货").click();
+    await 主按钮(page).click();
+    await expect.poll(() => 窗口变量(page, "__存")).toEqual([["项目", { stockStatus: "已备货" }]]);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
 });
 
 describe("完成节点框：所属联系人缺联系方式时说清原因", () => {

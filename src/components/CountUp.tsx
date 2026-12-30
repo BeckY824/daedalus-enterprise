@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { animate, useReducedMotion } from "motion/react";
+import { animate } from "motion/react";
+import { useSystemReducedMotion } from "@/lib/reduced-motion";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 默认过渡 } from "@/lib/motion";
 
@@ -42,7 +43,7 @@ export default function CountUp({
   只滚变化?: boolean;
 }) {
   const { 曲线 } = useMotionTheme();
-  const 少动 = useReducedMotion();
+  const 少动 = useSystemReducedMotion();
   const [显示, set显示] = useState(值);
   /** 上一次落定的数：数变了从它滚起。null = 还没落定过（第一次挂上） */
   const 上次 = useRef<number | null>(null);

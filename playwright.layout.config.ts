@@ -84,6 +84,7 @@ export default defineConfig({
         AUTH_SECRET: "e2e-layout-ent-secret-not-used-in-production-0123",
         // http://localhost 下必须关，否则会话 cookie 被浏览器丢掉
         COOKIE_SECURE: "false",
+        CRM_LITE_FX: "0", // 跑机 4 核会被当成老电脑，检查要看平常的样子（T-1763）
         // 服务端和浏览器（use.timezoneId）同一个时区，「今天」「逾期」两边对得上
         TZ: "Asia/Shanghai",
         /*

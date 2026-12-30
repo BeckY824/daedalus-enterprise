@@ -5,12 +5,12 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { 连着才刷新 } from "@/lib/refresh-online";
-import { Button, Input, Tooltip } from "antd";
+import { Button, Input, Select, Tooltip } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
 import { 给人看的错 } from "@/lib/action-error";
 import { 没说原因 } from "@/lib/confirm-result";
 import { showUndo } from "@/components/UndoBar";
-import { 货已备好动作, 撤销备好动作, 安排发车动作, 点已发货动作, 撤销已发货动作 } from "../projects/[id]/finance/shipment-actions";
+import { 货已备好动作, 撤销备好动作, 安排发车动作, 点已发货动作, 撤销已发货动作, 改备货状态动作 } from "../projects/[id]/finance/shipment-actions";
 
 export type 待办行 = {
   id: string; /** 第几批，和项目页发货卡同一个数；第 1 批不写 */ 批: number | null; 版本: string; status: string; 客户: string | null; content: string | null; 期望日: string | null; method: string | null;
@@ -20,11 +20,13 @@ export type 待办行 = {
   trackingNo: string | null; arrangeNote: string | null;
   /** 已发货没签收、这个人能撤（T-1386），服务端算好 */
   可撤: boolean;
+  /** 项目上现在的备货状态（值） */
+  备货?: string | null;
 };
 type 回 = { ok: boolean; error?: string; 提示?: string; 还差?: string[]; 原单号?: string; 安排版本?: string };
 type 办 = (id: string, fn: () => Promise<回>, 存好?: () => void) => Promise<回 | null>;
 
-export default function ShipList({ 行们, 备, 运 }: { 行们: 待办行[]; 备: boolean; 运: boolean }) {
+export default function ShipList({ 行们, 备, 运, 备货项 = [] }: { 行们: 待办行[]; 备: boolean; 运: boolean; /** 「未生产 / 生产中」，显示名取备货状态字典（T-1756） */ 备货项?: { value: string; label: string }[] }) {
   const router = useRouter();
   const 看 = useViewAs();
   const [忙, set忙] = useState<string | null>(null);
@@ -73,7 +75,9 @@ export default function ShipList({ 行们, 备, 运 }: { 行们: 待办行[]; �
       {要备.map((x) => (
         <div key={x.id} className="slist-row">
           <单行 x={x} />
+          {看 && <div className="slist-line">备货状态 {备货项.find((o) => o.value === x.备货)?.label ?? x.备货 ?? "—"}</div>}
           {!看 && <div className="slist-acts">
+            <Select aria-label="备货状态" className="slist-prep" placeholder="备货状态" disabled={!!忙} value={x.备货 ?? undefined} options={备货项} onChange={(v: string) => void 办事(x.id, () => 改备货状态动作(x.id, v))} />
             <Button type="primary" loading={忙 === x.id} disabled={!!忙} onClick={() => void 备好(x)}>货已备好</Button>
           </div>}
           {说(x.id)}

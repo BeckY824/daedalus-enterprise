@@ -45,6 +45,7 @@ export default defineConfig({
       DATABASE_URL: `file:${DB}`,
       AUTH_SECRET: "e2e-only-secret-not-used-in-production-0123456789",
       COOKIE_SECURE: "false",
+      CRM_LITE_FX: "0", // 跑机 4 核会被当成老电脑，检查要看平常的样子（T-1763）
       // 接在外面已有的后面（CI 靠它放大内存），不能盖掉
       NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import="${长连接预载}"`.trim(),
       TZ: "Asia/Shanghai",

@@ -13,6 +13,7 @@ import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-tex
 import { 核手填原因 } from "@/lib/enterprise/reason-text";
 import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
 import { prisma } from "@/lib/prisma";
+import { 范围里的一行 } from "@/lib/request-rows";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -81,7 +82,8 @@ export async function 合同金额们of(rows: readonly 带钱行[], 库: { entPr
     for (const r of rows) 出.set(r.id, 取项目合同金额(r));
     return 出;
   }
-  const 行们 = await 看已删(() => 分段查(rows.map((r) => r.id), (段) => 库.entProjectContract.findMany({ where: { projectId: { in: 段 } }, select: 取合同行, orderBy: [{ createdAt: "asc" }, { id: "asc" }] })));
+  const 查 = () => 分段查(rows.map((r) => r.id), (段) => 库.entProjectContract.findMany({ where: { projectId: { in: 段 } }, select: 取合同行, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }));
+  const 行们 = await 看已删(() => (rows.length === 1 ? 范围里的一行(库, "合同行", rows[0].id, 查) : 查()));
   const 按项目 = new Map<string, 合同行[]>();
   for (const c of 行们) (按项目.get(c.projectId) ?? 按项目.set(c.projectId, []).get(c.projectId)!).push(c);
   for (const r of rows) 出.set(r.id, 合计合同(按项目.get(r.id) ?? [], r));

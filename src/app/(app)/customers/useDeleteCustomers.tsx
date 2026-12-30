@@ -1,5 +1,6 @@
 "use client";
 
+import { 盖着办 } from "@/lib/leaving";
 import { App } from "antd";
 import { 合计文字 } from "@/lib/currency";
 import { useRouter } from "next/navigation";
@@ -76,7 +77,8 @@ export function useDeleteCustomers(报错?: (话: string) => void, 设定?: 删�
     }
     const 填 = 设定 ? { 填写: 删除原因格(设定, "customer", ids) } : {};
     const 做 = async (原因?: string) => {
-      const res = await (原因 === undefined ? deleteCustomers(ids) : deleteCustomers(ids, 原因));
+      // 详情页删自己这条：删完就走，别先闪 404（lib/leaving.ts）
+      const res = await 盖着办(() => (原因 === undefined ? deleteCustomers(ids) : deleteCustomers(ids, 原因)), (x) => x.ok && !!删完);
       if (!res.ok) return res;
       删完?.();
       if (数.进回收站) message.success(删完说法(rows.map((r) => r.name), res.deleted, b.customer, 数.保留天数));

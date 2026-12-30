@@ -37,8 +37,8 @@ export function agent口(装: (包: 包名) => boolean = 装着) {
     /** 回款表附的合计；财务没装不给数，只给一句看不到 */
     回款合计: async (...参: Parameters<typeof 回款合计>): Promise<Record<string, unknown>> => (装("财务") ? 回款合计(...参) : { 回款合计: 看不到回款合计 }),
     /** 回款、线索验证、提成表收到哪些项目上。财务没装：提成、回款明细回 拒；线索验证照样按看得到的项目收窄 */
-    钱表收到项目: async (userId: string, 提成表: boolean, 回款表 = false): ReturnType<typeof 钱表收到项目> => {
-      if (装("财务")) return 钱表收到项目(userId, 提成表);
+    钱表收到项目: async (userId: string, 提成表: boolean, 回款表 = false, 查分行 = true): ReturnType<typeof 钱表收到项目> => {
+      if (装("财务")) return 钱表收到项目(userId, 提成表, 查分行);
       const 拒 = 提成表 ? "这家没装财务，看不到提成（不是没有提成，不要说成没有提成）" : 回款表 ? "这家没装财务，看不到回款（不是没有回款，不要说成没有回款或 0）" : undefined;
       return 拒 ? { ids: [], 看得到提成: [], 拒 } : { ids: await 看得到的项目号(userId), 看得到提成: [] };
     },

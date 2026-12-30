@@ -12,7 +12,7 @@ import Link from "next/link";
 import { useHoverPrefetch } from "@/lib/prefetch-full";
 import { Button, Pagination, Space, Segmented, Tag, Tooltip, Typography, type SelectProps } from "antd";
 import { WhyOff } from "@/components/SchemeC";
-import { RightOutlined, PlusOutlined, ThunderboltOutlined } from "@/components/icons";
+import { RightOutlined, PlusOutlined } from "@/components/icons";
 import { PageHead, CustomerLink, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList"; import EmptyState from "@/components/EmptyState";
 import ListSearch from "@/components/ListSearch";
@@ -61,6 +61,7 @@ import { 再看一列 } from "../customers/board-actions";
 import { 看板查询串, 读看板位置, 写看板位置, 刷新则清, 设看板用户 } from "@/lib/board-more-keep";
 import { 再看项目页一列, 项目标签筛选项 } from "./board-actions";
 import { 停用选项 } from "@/lib/enterprise/old-options";
+import { useProjectBulk } from "./useProjectBulk";
 import { useNewProjectFlow } from "./NewProjectFlow";
 import { 项目视图参数 } from "@/lib/enterprise/project-view";
 import { 离开项目视图 } from "@/lib/customers-view-pref";
@@ -74,6 +75,7 @@ import { 待认领筛名, 待认领筛选项of } from "@/lib/enterprise/pending-
 import { 历史待补叫法, 历史待补短叫法, 历史待补提示 } from "@/lib/project/import-history"; import { 记一次使用 } from "@/lib/use-count-client";
 import { 等到就闪 } from "@/lib/flash";
 import FilterChip from "@/components/kit/FilterChip";
+import { 项目电话列 } from "./project-phone-column";
 
 
 /** 老客户重复咨询（重复咨询第一步）的小标签：列表项目名前、看板卡片第二行，紫色（globals.css .proj-repeat-tag） */
@@ -326,7 +328,7 @@ export default 看别人时收(function ProjectsView({
     url.searchParams.set("page", String(页));
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
   }, [页, 要的页, 客户页]);
-  // 表头排序：在全部筛选结果里排（服务端），再点一次回到默认（最近改过在前）
+  // 表头排序：在全部筛选结果里排（服务端），再点一次回到默认（新建的在前）
   const 排序键: Record<string, string> = { createdAt: "created", expectedDealAt: "deal", node: "node", amount: "amount", level: "level" };
   const 点排序 = (key: string, order: "ascend" | "descend" | null) => {
     const 前 = 排序键[key];
@@ -623,6 +625,7 @@ export default 看别人时收(function ProjectsView({
   const 行钮 = { className: "row-act", size: "small" } as const;
   // 企业版默认只摆 7 列（项目、客户、进程、下一步时间、金额、负责人、回公海日），其余收在「列」里（默认: false）；1366 宽不横向滚
   const 收起 = 企业版 ? { 默认: false } : {};
+  const 摆电话 = 项目视图 || 新线索; // 联系电话只在「项目」视图和新线索页（T-1760）
   const 普通列表: 列<项目行>[] = [
     // 常驻：第一列是「这一行是谁」，钉左边、表格按列宽排；不钉的话长客户名、长负责人名把它和「进程」挤成两个字一行
     // 项目名整段显示、放不下折行（10-30 用户：「要显示完整」，原来两行截断）；企业版每格一行、放不下省略号悬停看全（11-01 会议 §11，DataList 单行）
@@ -632,6 +635,7 @@ export default 看别人时收(function ProjectsView({
     { title: "项目", dataIndex: "name", ...(行.some((r) => r.只看进度 || r.重复咨询 || r.待认领 || r.历史待补) ? { width: 240, 最小宽: 206 } : { width: 170, 最小宽: 160 }), 常驻: true, render: (v: string, r: 项目行) => (r.只看进度 || r.重复咨询 || r.待认领 || r.历史待补
       ? <span className="proj-name-tagged"><span className="fulltext" title={r.只看进度 ? `${v}：${只看进度说明}` : v}>{v}</span>{r.重复咨询 && 重复咨询标}{r.待认领 && 待认领标}{r.历史待补 && 历史待补标}{r.只看进度 && <span className="proj-ro-note" title={只看进度说明}>只看进度</span>}</span>
       : <span className="fulltext" title={v}>{v}</span>) },
+    ...(摆电话 ? [项目电话列(行, 无)] : []),
     { title: b.customer, key: "customer", width: 160, 最小宽: 148, render: (_, r) => (r.customerName == null ? <span style={{ color: "var(--text-muted)" }}>{领了再看(r)}</span> : <CustomerLink id={r.进不了客户详情 ? null : r.customerId} name={r.customerName} />) },
     // P11：阶段、进程分两列；新线索页全是线索阶段，不摆阶段列
     ...(新线索 ? [] : [{ title: "阶段", key: "phase", width: 72, ...收起, render: (_: unknown, r: 项目行) => 阶段与进程(r, 字典).阶段 }]),
@@ -704,7 +708,7 @@ export default 看别人时收(function ProjectsView({
   const 线索摆 = new Set(线索进来 ? ["nextStepAt", "recycleAt"] : []);
   // 原新线索页本来就不摆阶段（全是线索）、渠道、最近更新：这个入口默认收着，要看在「列」里勾；同样另记一份键
   const 线索收 = new Set(线索进来 ? ["phase", "source", "updatedAt"] : []);
-  const 市场默认 = ["name", "customer", "phase", "node", "nextStepAt", "verify", "owner", "recycleAt", "amount", "source", "updatedAt"].filter((k) => !线索收.has(k) && (线索摆.has(k) || (k !== "nextStepAt" && k !== "recycleAt")));
+  const 市场默认 = ["name", "phone", "customer", "phase", "node", "nextStepAt", "verify", "owner", "recycleAt", "amount", "source", "updatedAt"].filter((k) => !线索收.has(k) && (线索摆.has(k) || (k !== "nextStepAt" && k !== "recycleAt")));
   const 市场锁定 = new Set(["name", "phase", "node", "verify", "owner"]);
   // 判无效的写「叫法 · 原因」一行放不下就省略，悬停看每一步谁、哪天、判了什么（客户 11-05（X-09），lib/project/list.ts 读验证痕们）
   const 验证列: 列<项目行> = { title: "验证结果", key: "verify", width: 120, render: (_, r) => (有值(r.验证结果) ? <span className="fulltext" title={r.验证全文 || r.验证结果}>{r.验证结果}</span> : 无) };
@@ -906,11 +910,7 @@ export default 看别人时收(function ProjectsView({
     </Button>
   );
 
-  /** 列表的批量动作，电脑批量条和手机卡片批量条共用 */
-  const 批量钮 = 可分 && !没开通自动 ? (选中: string[], 清空: () => void, 选中行: 项目行[]) => (
-    <Button size="small" icon={<ThunderboltOutlined />} onClick={() => void 批量自动分(选中, 清空, 选中行)}>自动分配</Button>
-  ) : undefined;
-
+  const { 批量钮, 电脑批量钮, 批量框 } = useProjectBulk({ 行, users, 自动分: 可分 && !没开通自动 ? 批量自动分 : undefined });
   return (
     // cust-market：市场管理的客户页（我分出去的），手机宽页头标题不挤（K9，globals.css）
     // leads-page：新线索页（D37 占位字墨色、D06 手机宽筛选摆法，globals.css 设计语言 E3 · 新线索）
@@ -964,7 +964,7 @@ export default 看别人时收(function ProjectsView({
           列={列表}
           行={行}
           // T-0465：手机上企业版新线索页一行一张卡（格子直接用上面这些列的画法），勾选、批量同客户列表那一套
-          手机卡={企业版 && (新线索 || 项目视图 || 线索进来) ? { 名: "name", 节点: "node", 负责人: 不问归属 ? undefined : "owner", 附: [{ 标: b.customer, 格: "customer" }, { 标: "下一步", 格: "nextStepAt" }, { 标: "回公海日", 格: "recycleAt" }, { 标: "", 格: "act" }], 单位: "条", 批量: 批量钮 } : undefined}
+          手机卡={企业版 && (新线索 || 项目视图 || 线索进来) ? { 名: "name", 节点: "node", 负责人: 不问归属 ? undefined : "owner", 附: [{ 标: b.customer, 格: "customer" }, ...(摆电话 ? [{ 标: "电话", 格: "phone" }] : []), { 标: "下一步", 格: "nextStepAt" }, { 标: "回公海日", 格: "recycleAt" }, { 标: "", 格: "act" }], 单位: "条", 批量: 批量钮 } : undefined}
           空库={总数 === 0 && !在筛}
           加载中={pending}
           // 只看进度（已分给圈外的人）：行在、点不进详情（服务端详情页另挡，P-看-06）
@@ -983,7 +983,7 @@ export default 看别人时收(function ProjectsView({
                 }
           }
           筛选={客户页 ? undefined : 筛选} 汇总={总数 > 0 || 在筛 ? 常用行 : undefined}
-          批量={批量钮}
+          批量={电脑批量钮}
         />
       ) : (
         <div className={客户页 ? "pipe-bare" : "list wmod list-wmod"}>
@@ -1129,6 +1129,7 @@ export default 看别人时收(function ProjectsView({
       {新项目.弹框}
       {/* 批量自动分配的事前后果框（hook 里画的，摆在这里才看得见） */}
       {批量自动分.框}
+      {批量框}
       {可分 && <AssignLeadModal lead={分配中 && { id: 分配中.id, name: 分配中.name, ownerId: 分配中.ownerId, 项目: true, 待分配: 分配中.待分配 }} 关={() => set分配中(null)} 不看配额={项目页分}
         分好了={(名) => { if (分配中) 记果({ [分配中.id]: { ok: true, 接手人: 名 } }); }} />}
     </div>

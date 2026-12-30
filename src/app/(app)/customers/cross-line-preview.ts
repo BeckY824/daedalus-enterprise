@@ -1,0 +1,78 @@
+"use server";
+/**
+ * T-1752 跨线预看（只读）：转让框提交前问一次，哪几位要确认业务线、能不能由这个人发起。
+ * 判断和真转同一套（cross-line-transfer.ts）；只管跨线这一关，转让权限、接手人能不能接收等仍由真转拦。
+ * 编号都是浏览器传来的：客户、项目、随转项目只留自己看得到的，看不到的当没传。
+ */
+import { requireUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 算跨线, type 跨线位 } from "@/lib/enterprise/cross-line-confirm";
+import { 转客户范围 } from "@/lib/carry-over-batch";
+import { 判转客户, 能发起跨线, 请上级转话 } from "@/lib/enterprise/cross-line-transfer";
+import { 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
+import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
+
+const 最多 = 200;
+const 超了话 = `一次最多转 ${最多} 位，请分批转`;
+const 串们 = (x: unknown): string[] => (Array.isArray(x) ? [...new Set(x.filter((v): v is string => typeof v === "string" && !!v))] : []);
+
+export type 预看位 = Omit<跨线位, "对象"> & { 客户名: string; 对象: (跨线位["对象"][number] & { 名: string })[] };
+type 结果 = { 位们: 预看位[]; 能发起: boolean; 拒: string | null };
+
+/** 给了 客户 = 转客户（随转 = 勾了随客户转的项目）；否则按 项目 单转 */
+export async function 跨线预看(接手人: string, 选: { 客户?: string[]; 项目?: string[]; 随转?: string[] }): Promise<结果> {
+  const me = await requireUser();
+  const 空: 结果 = { 位们: [], 能发起: true, 拒: null };
+  const org = await 权限组织(); // 非企业版 = null
+  if (!org || typeof 接手人 !== "string" || !接手人) return 空;
+  const 客户 = 串们(选?.客户), 项目 = 串们(选?.项目);
+  // 不带 看全部 查 = 只留看得到的
+  const 看得到项目 = async (ids: string[]) => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, ownerId: true, pooledAt: true } }));
+
+  let 位们: 跨线位[] = [];
+  let 拒: string | null = null;
+  if (客户.length) {
+    // 已归接手人的、公海里的不算换人
+    const 换 = await 分段查(客户, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null, pool: null, salesOwnerId: { not: 接手人 } }, select: { id: true, salesOwnerId: true } }));
+    if (!换.length) return 空;
+    const 随转 = (await 看得到项目(串们(选?.随转).slice(0, 2000))).map((p) => p.id);
+    位们 = await 算跨线(接手人, await 转客户范围(prisma, 换, 接手人, 随转), prisma, org);
+    const 判 = await 判转客户(prisma, org, me.id, 接手人, 换, 位们);
+    拒 = 判.拒 ?? null;
+    if (判.市场整批) 位们 = 位们.map((x) => ({ ...x, 需确认: false, 拒话: null }));
+  } else {
+    // 公海里的项目走分配 / 领取，不归这里
+    const 换 = (await 看得到项目(项目)).filter((p) => !p.pooledAt && p.ownerId !== 接手人);
+    const 市场的 = 换.filter((p) => 原负责人在市场手里(org, p.ownerId)).map((p) => p.id);
+    const 别的 = 换.filter((p) => !原负责人在市场手里(org, p.ownerId)).map((p) => p.id);
+    const 走确认 = await 算跨线(接手人, { 项目: 别的 }, prisma, org);
+    if (走确认.some((x) => x.需确认 && x.对象.some((o) => !能发起跨线(org, me.id, o.原负责人)))) 拒 = 请上级转话;
+    // 原负责人在市场手里：不走确认，照旧守卫
+    拒 ??= await 项目跨线问题(接手人, 市场的, prisma, org);
+    位们 = [...走确认, ...(await 算跨线(接手人, { 项目: 市场的 }, prisma, org)).map((x) => ({ ...x, 需确认: false, 拒话: null }))];
+  }
+  // 同线的大批照常能转；超量且有要确认的，一屏点不完
+  if ((客户.length > 最多 || 项目.length > 最多) && 位们.some((x) => x.需确认)) return { 位们: [], 能发起: false, 拒: 超了话 };
+  拒 ??= 位们.find((x) => x.拒话)?.拒话 ?? null;
+
+  const 打 = await 名字打码器();
+  const 行 = await 看全部(() => 分段查([...new Set(位们.map((x) => x.客户id))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } })));
+  const 名 = new Map(行.map((c) => [c.id, 打.名(公海名打码(客户显名(c), !!c.pool), c.id)]));
+  const 项目ids = 位们.flatMap((x) => x.对象.filter((o) => o.种 === "项目").map((o) => o.id));
+  const 项目行 = await 看全部(() => 分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customerId: true } })));
+  const 项目名 = new Map(项目行.map((p) => [p.id, 打.名(p.name, p.customerId)]));
+  return {
+    位们: 位们.map((x) => {
+      const 客户名 = 名.get(x.客户id) ?? "";
+      return { ...x, 客户名, 对象: x.对象.map((o) => ({ ...o, 名: o.种 === "客户" ? 客户名 : 项目名.get(o.id) ?? "" })) };
+    }),
+    能发起: 拒 === null,
+    拒,
+  };
+}

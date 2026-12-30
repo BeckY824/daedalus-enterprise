@@ -3,7 +3,7 @@
  * 留白、复制键尺寸按 theme.ts / CSS 的真实值写，不跟实现里的常量走。
  */
 import { it, expect } from "vitest";
-import { 电话列宽, 号码文字估宽 } from "@/app/(app)/customers/phone-col-width";
+import { 电话列宽, 号码文字估宽 } from "@/lib/phone-col-width";
 
 const 格留白 = 14 * 2; // theme.ts Table.cellPaddingInline 14，左右各一
 const 键加间隙 = 20 + 2; // .copy-val-b 20 + .copy-val gap 2

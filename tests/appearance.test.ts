@@ -3,11 +3,12 @@
  * 两边对不上的后果：刷新时先按脚本认的挂一个样子，React 起来后又换成另一个——闪一下。
  */
 import { 读全局样式 } from "./css-read";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import vm from "node:vm";
 import fs from "node:fs";
 import path from "node:path";
-import { 读外观, 外观预设脚本, 外观键, 默认外观, 解明暗, 明暗表 } from "@/lib/appearance";
+import { 读外观, 外观预设脚本, 外观键, 默认外观, 解明暗, 明暗表, 听实底 } from "@/lib/appearance";
+import { 少动, 滚法 } from "@/lib/reduced-motion";
 
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 const WIN = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
@@ -101,18 +102,9 @@ describe("外观", () => {
     expect(跑(JSON.stringify({ mode: "dark" }), WIN).dataset).toEqual({ mode: "dark" });
   });
 
-  it("D-55（11-23）毛玻璃全删：低配机不再挂 lite-fx；所有样式表（含行内 style）不留 backdrop-filter", () => {
-    const 机 = (nav: Record<string, unknown>) => {
-      const 类 = new Set<string>();
-      vm.runInNewContext(外观预设脚本, {
-        localStorage: { getItem: () => null },
-        navigator: { userAgent: MAC, ...nav },
-        document: { documentElement: { dataset: {}, classList: { add: (c: string) => 类.add(c) } } },
-      });
-      return 类;
-    };
-    expect(机({ hardwareConcurrency: 4, deviceMemory: 2 }).has("lite-fx")).toBe(false);
-    expect(外观预设脚本).not.toMatch(/lite-fx|hardwareConcurrency|deviceMemory/);
+  // 原来这里还断言「低配机不挂 lite-fx、脚本里不出现核数」：那是 11-23 毛玻璃全删时的约定。12-25 毛玻璃回来了（T-1763），
+  // 老电脑重新按机器退回实底，见下面「轻量显示」几条；本条只留毛玻璃能用在哪的名单
+  it("毛玻璃只许用在名单里的地方（含行内 style）", () => {
     const 源 = path.resolve(__dirname, "../src");
     const 文件 = (fs.readdirSync(源, { recursive: true }) as string[]).filter((f) => /\.(css|tsx?)$/.test(f));
     const 去注释 = (f: string) => fs.readFileSync(path.join(源, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -166,4 +158,98 @@ it("界面质感撤了：存过白瓷 / 玻璃的照常读出明暗，不挂 dat
     vm.runInNewContext(外观预设脚本, { localStorage: { getItem: (k: string) => (k === 外观键 ? raw : null) }, document: { documentElement: el }, navigator: { userAgent: "" }, matchMedia: () => ({ matches: false }) });
     expect(el.dataset).toEqual({ mode: "dark" });
   }
+});
+
+describe("轻量显示（T-1763：老电脑不画毛玻璃和动画）", () => {
+  const 少透明 = "(prefers-reduced-transparency: reduce)";
+  function 机(nav: Record<string, unknown>, 中: string[] = ["(pointer: fine)"], dataset: Record<string, string> = {}) {
+    const 类 = new Set<string>();
+    vm.runInNewContext(外观预设脚本, {
+      localStorage: { getItem: () => null },
+      navigator: { userAgent: MAC, ...nav },
+      matchMedia: (q: string) => ({ matches: 中.includes(q) }),
+      document: { documentElement: { dataset, classList: { add: (c: string) => 类.add(c) } } },
+    });
+    return [...类].sort();
+  }
+  it("电脑且核数 ≤ 4 或内存 ≤ 4：首次绘制前挂 lite-fx 和实底", () => {
+    for (const nav of [{ hardwareConcurrency: 4, deviceMemory: 8 }, { hardwareConcurrency: 4 }, { hardwareConcurrency: 8, deviceMemory: 4 }])
+      expect(机(nav), JSON.stringify(nav)).toEqual(["lite-fx", "solid-bg"]);
+  });
+  it("手机平板、好电脑、取不到核数：什么都不挂", () => {
+    expect(机({ hardwareConcurrency: 4, deviceMemory: 2 }, [])).toEqual([]);
+    expect(机({ hardwareConcurrency: 8, deviceMemory: 8 })).toEqual([]);
+    expect(机({ hardwareConcurrency: 8 })).toEqual([]);
+    expect(机({ deviceMemory: 2 })).toEqual([]);
+    expect(机({})).toEqual([]);
+  });
+  it("服务端关了轻量显示（data-lite=off）：4 核也不挂；减少透明度的实底不受影响", () => {
+    expect(机({ hardwareConcurrency: 4 }, undefined, { lite: "off" })).toEqual([]);
+    expect(机({ hardwareConcurrency: 4 }, ["(pointer: fine)", 少透明], { lite: "off" })).toEqual(["solid-bg"]);
+    expect(fs.readFileSync(path.resolve(__dirname, "../src/app/layout.tsx"), "utf8")).toContain('data-lite={process.env.CRM_LITE_FX === "0" ? "off" : undefined}');
+  });
+  it("系统开了减少透明度只挂实底；减弱动态归样式表的 @media，不挂类", () => {
+    expect(机({ hardwareConcurrency: 8 }, [少透明])).toEqual(["solid-bg"]);
+    expect(机({ hardwareConcurrency: 8 }, ["(prefers-reduced-motion: reduce)"])).toEqual([]);
+  });
+  const css = 读全局样式().replace(/\/\*[\s\S]*?\*\//g, "");
+  it("实底只有一份写法：减少透明度和 lite-fx 都走 .solid-bg，不另有 reduce 媒体块", () => {
+    expect(css).not.toContain("@media (prefers-reduced-transparency: reduce)");
+    expect(css).toMatch(/html:root:where\(\.solid-bg\):not\(\[data-mode="dark"\]\) \{[^}]*--shell-blur: none;[^}]*--pop-bg: var\(--panel\)/);
+    expect(css).toMatch(/html:root:where\(\.solid-bg\)\[data-mode="dark"\] \{[^}]*--shell-blur: none/);
+  });
+  it("毛玻璃的值收在变量里，lite-fx 时是 none；没开时和原来一样", () => {
+    expect(css).toContain("--float-blur: blur(14px) saturate(1.4); --modal-blur: blur(22px) saturate(1.4);");
+    expect(css).toContain("html:root:where(.lite-fx) { --float-blur: none; --modal-blur: none; }");
+    expect(css).not.toMatch(/backdrop-filter:\s*blur\(/);
+  });
+  it("lite-fx 关动画过渡只改时长变量：七档都压到 1ms，不加 !important；antd 三个时长另给 0.001s", async () => {
+    const 档 = ["--t-press", "--t-fast", "--t", "--t-morph", "--t-pop", "--t-leave", "--t-seal"];
+    expect(css).toContain(`html.lite-fx { ${档.map((x) => `${x}: 1ms;`).join(" ")} }`);
+    expect(css).not.toMatch(/\.lite-fx\)?[^{}]*\{[^}]*!important/);
+    expect(css).not.toContain("less-motion");
+    const { themeConfig, 轻量主题 } = await import("@/lib/theme");
+    expect(轻量主题.token).toEqual({ ...themeConfig.token, motionDurationFast: "0.001s", motionDurationMid: "0.001s", motionDurationSlow: "0.001s" });
+    expect({ ...轻量主题, token: 0 }).toEqual({ ...themeConfig, token: 0 });
+  });
+  it("一直转的动画，时长不用被 lite-fx 压短的变量（1ms 一圈会乱闪）", () => {
+    const 转 = [...css.matchAll(/animation(?:-duration)?\s*:([^;}]*)/g)].flatMap((m) => m[1].split(/,(?![^(]*\))/)).filter((x) => /\binfinite\b/.test(x));
+    expect(转.length).toBeGreaterThan(5);
+    expect(转.filter((x) => /var\(--t(-press|-fast|-morph|-pop|-leave|-seal)?\)/.test(x))).toEqual([]);
+    expect(css).toContain(".att-ring-fg { animation-duration: 2560ms; }");
+  });
+  it("滚法() / 少动() 认 lite-fx", () => {
+    const 有 = new Set<string>();
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("document", { documentElement: { classList: { contains: (c: string) => 有.has(c) } } });
+    try {
+      expect(滚法()).toBe("smooth");
+      有.add("lite-fx");
+      expect(少动()).toBe(true);
+      expect(滚法()).toBe("auto");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it("开着页面切系统的减少透明度：实底跟着换；lite-fx 的机器一直挂着", () => {
+    const 类 = new Set<string>();
+    const q = { matches: false, f: () => {}, addEventListener(_: string, f: () => void) { this.f = f; }, removeEventListener() {} };
+    vi.stubGlobal("matchMedia", () => q);
+    const el = { classList: { contains: (c: string) => 类.has(c), toggle: (c: string, on: boolean) => (on ? 类.add(c) : 类.delete(c)) } } as unknown as HTMLElement;
+    try {
+      听实底(el);
+      q.matches = true; q.f(); expect(类.has("solid-bg")).toBe(true);
+      q.matches = false; q.f(); expect(类.has("solid-bg")).toBe(false);
+      类.add("lite-fx"); q.f(); expect(类.has("solid-bg")).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+it("JS 动画认老电脑：不直接用 motion 的 useReducedMotion（它只读系统设置），走 useSystemReducedMotion", () => {
+  const 源 = path.resolve(__dirname, "../src");
+  const 直用 = (fs.readdirSync(源, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !f.startsWith("generated"))
+    .filter((f) => /import \{[^}]*\buseReducedMotion\b[^}]*\} from "motion\/react"/.test(fs.readFileSync(path.join(源, f), "utf8")));
+  expect(直用).toEqual([]);
 });

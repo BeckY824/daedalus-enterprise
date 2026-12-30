@@ -1,6 +1,7 @@
 /** 财务板块各处读之前判「这个人打不打得开这个项目」（T-1056）。和项目详情页同一套 能看项目：数据层在「按组织看客户」关着时不限定，单靠查得到不算数 */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
+import { 全部里的一行 } from "@/lib/request-rows";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
@@ -11,7 +12,7 @@ type 库 = Pick<Prisma.TransactionClient, "project" | "projectNodeLog">;
 
 export async function 打得开项目(me: 谁, org: 组织 | null, projectId: string, db: 库 = prisma): Promise<boolean> {
   if (!org) return false;
-  const p = await 看全部(() => db.project.findUnique({ where: { id: projectId }, select: { id: true, ...权限项目选 } }));
+  const p = await 全部里的一行(db, "打得开", projectId, () => 看全部(() => db.project.findUnique({ where: { id: projectId }, select: { id: true, ...权限项目选 } })));
   return !!p && 能看项目(me, await 带交接痕于(org, me.id, 带已加入(p), db), org);
 }
 
