@@ -1052,7 +1052,7 @@ async function 自动分一位客户(
   const 能 = await 能自动分配客户(me, org, c);
   if (!能.ok) return 能;
   // 同指定转让（assignSalesOwner）：正在移交的不能再转，名下有验证中的线索不能改派
-  if ((await 交接中的客户([c.id])).size) return { ok: false, error: "这位客户正在移交（等接手人确认），不能再转；要换人先撤回，或等对方拒收" };
+  if ((await 交接中的客户([c.id])).size) return { ok: false, error: "这位客户正在移交（等审核或接手人确认），不能再转；要换人先撤回，或等驳回、拒收" };
   const 验证中 = await 客户有验证中线索(prisma, [c.id]);
   if (验证中) return { ok: false, error: 验证中 };
   const r = await 自动分给(me, org, { projectId: 能.projectId }, null, "营销", c.salesOwnerId, undefined, undefined, undefined, 方向 ? { 线: 方向, 来源: "手动" } : undefined);

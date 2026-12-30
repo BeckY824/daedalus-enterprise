@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 待审核, 读ids } from "@/lib/enterprise/handover-db";
 import { 在途单们 } from "@/lib/enterprise/handover-mine";
-import { 是项目单 } from "@/lib/enterprise/handover-object";
 import { 审核人们, 自己转不另审 } from "@/lib/enterprise/handover-review";
 import { 是系统管理员of, type 组织 } from "@/lib/enterprise/org-core";
 import { 本人要移交 } from "./handover";
@@ -19,7 +18,7 @@ export async function 项目转让两样(org: 组织, 我: string, p: { id: stri
 
 /** 这个项目单独移交、还没走完的那一笔（T-1777）；企业版门在调用处。能打开这个项目的人都看得到在等谁，撤回只给发起人和系统管理员 */
 export async function 项目移交中(项目id: string, 我: string, org: 组织): Promise<项目移交行 | null> {
-  const h = (await 在途单们()).filter((x) => 是项目单(x) && 读ids(x.projectIds).includes(项目id)).at(-1);
+  const h = (await 在途单们()).filter((x) => x.kind === "转让" && x.customerIds === "[]" && 读ids(x.projectIds).includes(项目id)).at(-1);
   if (!h) return null;
   const 审 = h.status === 待审核 ? await 审核人们(org, h) : [];
   const 名 = new Map((await 分段查([h.toUserId, ...审], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
