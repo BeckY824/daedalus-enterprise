@@ -11,11 +11,12 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { patchCustomer, saveCustomer, assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
-import { 请走转让话 } from "@/lib/enterprise/cross-line-transfer";
+import { 确认交接, 改接手人 } from "@/app/(app)/customers/handover-actions";
 
 const 人们: [string, string, string | null, string | null][] = [
   ["sys", "director", null, null], ["mgr", "sales_mgr", null, null],
   ["n1", "sales", "内贸", "mgr"], ["n2", "sales", "内贸", "mgr"], ["w1", "sales", "外贸", "mgr"],
+  ["n3", "sales", "内贸", "mgr"], ["w2", "sales", "外贸", "mgr"],
 ];
 beforeAll(() => { vi.stubEnv("CRM_ENTERPRISE", "1"); });
 afterAll(async () => { vi.unstubAllEnvs(); await prisma.$disconnect(); });
@@ -58,4 +59,46 @@ it("撤销：转完改了线，拒，要改回请再转一次", async () => {
 it("撤销：没改线照常撤", async () => {
   expect(await 转后撤(false)).toMatchObject({ ok: true, updated: 1 });
   expect(await 负责人("c")).toBe("n1");
+});
+
+// 旧转让单：直接落库（发起那一侧还不写 lineConfirm）
+const 单 = (from: string, to: string, lineConfirm: string | null = null, kind = "转让", by = "sys") => prisma.entHandover.create({ data: { id: "h", kind, way: kind === "离职" ? "客户" : null, fromUserId: from, toUserId: to, byUserId: by, customerIds: '["c"]', lineConfirm } });
+const 项 = (ownerId: string, bizLine: string) => prisma.project.create({ data: { id: "p", name: "p", customerId: "c", ownerId, creatorId: ownerId, bizLine, phase: "商机", node: "痛点挖掘" } });
+const 状态 = async () => (await prisma.entHandover.findUniqueOrThrow({ where: { id: "h" } })).status;
+
+it("旧转让单带内贸项目：确认时拒，通知发起人撤回、请上级重转", async () => {
+  await 客("c", "w1", "外贸");
+  await 项("w1", "内贸");
+  await 单("w1", "w2");
+  expect(await 做("w2", () => 确认交接("h"))).toMatchObject({ ok: false, error: expect.stringContaining("请上级重转") });
+  expect([await 负责人("c"), await 状态()]).toEqual(["w1", "待确认"]);
+  expect(await prisma.entNotice.findFirst({ where: { userId: "sys", title: { contains: "重新转让" } } })).not.toBeNull();
+});
+it("单上有 lineConfirm：照常确认，写确认的线", async () => {
+  await 客("c", "w1", "外贸");
+  await 项("w1", "内贸");
+  await 单("w1", "w2", JSON.stringify([{ 种: "客户", id: "c", 原负责人: "w1", 原线: "外贸", 新线: "外贸" }, { 种: "项目", id: "p", 原负责人: "w1", 原线: "内贸", 新线: "外贸" }]));
+  expect(await 做("w2", () => 确认交接("h"))).toMatchObject({ ok: true });
+  expect(await 负责人("c")).toBe("w2");
+  expect((await prisma.project.findUniqueOrThrow({ where: { id: "p" } })).bizLine).toBe("外贸");
+});
+it("改接手人后变跨线：拒", async () => {
+  await 客("c", "n1", "内贸");
+  await 单("n1", "n2", null, "转让", "n1");
+  expect(await 做("n1", () => 改接手人("h", "w1"))).toMatchObject({ ok: false, error: expect.stringContaining("重新转让") });
+  expect((await prisma.entHandover.findUniqueOrThrow({ where: { id: "h" } })).toUserId).toBe("n2");
+});
+it("同线改接手人照旧", async () => {
+  await 客("c", "n1", "内贸");
+  await 单("n1", "n2", null, "转让", "n1");
+  expect(await 做("n1", () => 改接手人("h", "n3"))).toMatchObject({ ok: true });
+});
+// 停用账号顺带交接落的也是离职单，走同一条确认路
+it("离职单照旧守卫：别线项目不要确认业务线", async () => {
+  await 客("c", "n1", "内贸");
+  await 项("n1", "外贸");
+  await prisma.user.update({ where: { id: "n1" }, data: { active: false } });
+  await 单("n1", "n2", null, "离职");
+  expect(await 做("n2", () => 确认交接("h"))).toMatchObject({ ok: true });
+  expect(await 负责人("c")).toBe("n2");
 });

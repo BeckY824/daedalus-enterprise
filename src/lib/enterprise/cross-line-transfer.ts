@@ -39,6 +39,22 @@ async function 转客户范围(db: Prisma.TransactionClient, 换: readonly 换�
   return { 客户: 换.map((c) => c.id), 项目 };
 }
 
+export const 旧单要确认话 = "跨业务线要先确认业务线";
+
+/** 旧转让单（确认交接、改接手人）：需确认而单上 lineConfirm 对不上 = null（拒）；否则 = 要写的确认线（不需确认 = 空） */
+export async function 旧单跨线(
+  db: Prisma.TransactionClient, org: 组织, 接手人: string,
+  单: { fromUserId: string; customerIds: readonly string[]; projectIds: readonly string[]; lineConfirm: string | null },
+): Promise<线确认[] | null> {
+  if (原负责人在市场手里(org, 单.fromUserId) || 单.fromUserId === 接手人) return [];
+  const 换 = await 看全部(() => 分段查(单.customerIds, (段) => db.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 单.fromUserId, pool: null, deletedAt: null }, select: { id: true, salesOwnerId: true } })));
+  if (!换.length) return [];
+  let 确认: unknown;
+  try { 确认 = JSON.parse(单.lineConfirm ?? "[]"); } catch { return null; }
+  const 位们 = await 算跨线(接手人, await 转客户范围(db, 换, 接手人, 单.projectIds), db, org);
+  return 对确认(位们, 确认 as 线确认[]) ? null : (确认 as 线确认[] | null) ?? [];
+}
+
 export const 请走转让话 = "跨业务线要先确认业务线，这里改不了；请到客户页点「客户转让」";
 
 /** 带不了确认的入口（编辑页、就地改、撤销）：按新规矩要确认 = true。已归接手人、原负责人在市场手里的不算。项目 = null 时按转客户会带走的范围 */

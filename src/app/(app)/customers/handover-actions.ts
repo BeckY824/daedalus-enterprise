@@ -28,8 +28,10 @@ import { 交接卡点 } from "@/lib/project/blocker";
 import { 带走并记下在事务里 } from "@/lib/carry-over-db";
 import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 交接跨线问题 } from "@/lib/enterprise/owner-same-line";
+import { 旧单跨线, 旧单要确认话 } from "@/lib/enterprise/cross-line-transfer";
+import { 写确认线, 线已变, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 留别线话, 换成本人话 } from "@/lib/enterprise/owner-same-line-core";
-import { 持有上限起点, 整批核上限, 整批或不做 } from "@/lib/project/db";
+import { 持有上限起点, 整批核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
@@ -299,8 +301,16 @@ export async function 确认交接(id: string): Promise<结果> {
     const 非销售 = await 交接分出后只能销售(me.id, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下全部: h.fromUserId } : {}) });
     if (非销售) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${非销售}）；交接还在等确认，请发起人改接手人或撤回` };
   }
+  // T-1752：旧转让单按现在的线重算，需确认而单上没对上的拒；对上了的不再走下面的旧守卫（确认的线可以和接手人的不一样）
+  const 要核 = h.kind === "转让" ? await 权限组织() : null;
+  const 单 = { fromUserId: h.fromUserId, customerIds: 读ids(h.customerIds), projectIds: 读ids(h.projectIds), lineConfirm: h.lineConfirm };
+  const 已确认线 = 要核 ? await 旧单跨线(prisma, 要核, me.id, 单) : [];
+  if (已确认线 === null) {
+    await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的移交：${旧单要确认话}。请撤回，请直属上级重新转让`, link: "/customers", key: `handover:${h.id}:跨线:${me.id}` }).catch((e) => console.warn("[通知] 跨线拒收没发出：", e));
+    return { ok: false, error: `你现在接不了这笔交接（${旧单要确认话}）；交接还在等确认，已通知发起人撤回、请上级重转` };
+  }
   // 1212A-70：不跨业务线当负责人——发起后客户 / 项目的线被改了、或接手人的线被改了，在确认这一刻再判；拒了通知发起人，交接留在待确认、线索不丢
-  {
+  if (!已确认线.length) {
     // 只判此刻还归交出人的（交接期间已换人 / 进公海的照旧跳过，不拦确认，1212A-70i）；离职「全部」的项目不判，别线在推的留在原负责人名下
     const 点: { 字?: string; 编号?: string } = {};
     const 原跨线 = await 交接跨线问题(me.id, { 客户: 读ids(h.customerIds), 项目: 是分线行(h.way) ? [] : 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId }, undefined, undefined, 点);
@@ -416,13 +426,16 @@ export async function 确认交接(id: string): Promise<结果> {
     // 1212A-70f：判线和写入在同一个事务里（了结之前判，挡了一行不写；组织事务外读好）；事务外那道（上面，会通知发起人）是提前拦
     // 只判此刻还归交出人的（已换人 / 进公海的下面照旧跳过，不拦确认，1212A-70i）
     const 点: { 字?: string; 编号?: string } = {};
-    const 原跨线 = org ? await 交接跨线问题(me.id, { 客户: 名单, 项目: 读ids(h.projectIds), 还归: h.fromUserId }, tx, org, 点) : null;
+    const 改线: 线确认[] | null = org ? await 旧单跨线(tx, org, me.id, { ...单, customerIds: 名单 }) : [];
+    if (改线 === null) return { 名: undefined, 话: `你现在接不了这笔交接（${旧单要确认话}）；交接还在等确认，请发起人撤回、请上级重转` };
+    const 原跨线 = org && !改线.length ? await 交接跨线问题(me.id, { 客户: 名单, 项目: 读ids(h.projectIds), 还归: h.fromUserId }, tx, org, 点) : null;
     const 跨线 = 原跨线 === null ? null : 换成本人话(原跨线, true);
     if (跨线) return { 名: 点.编号 ? (点 as { 字: string; 编号: string }) : undefined, 话: `你现在接不了这笔交接（${跨线}）；交接还在等确认，请发起人改接手人或撤回` };
     if (!(await 了结(tx, h.id, "已确认", me))) return null;
     const 起 = await 持有上限起点(tx, 规则, me.id);
     // 交接期间进了公海的不转（11-03 完成度 C3-2）：转了负责人是接手人、人却在公海里，他看不到也领不到
     const 还归他 = (await 分段查(名单, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: h.fromUserId, pool: null }, select: { id: true } }))).map((c) => c.id);
+    try { await 写确认线(tx, 改线); } catch (e) { throw e instanceof 线已变 ? new 整批超上限(e.message) : e; }
     for (const 段 of 分片(还归他)) await tx.customer.updateMany({ where: { id: { in: 段 } }, data: { salesOwnerId: me.id } });
     // 名下的活、项目跟着走，每位记一行换负责人（操作人记发起的那位：是他定的转给谁）
     const 带 = await 带走并记下在事务里(tx, 还归他.map((customerId) => ({ customerId, 旧: h.fromUserId })), me.id, h.byUserId, "assign", org);
@@ -520,7 +533,10 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
     const 非销售 = await 交接分出后只能销售(toUserId, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下全部: h.fromUserId } : {}) });
     if (非销售) return { ok: false, error: 非销售 };
   }
-  { // 1212A-70：改接手人同样不跨业务线
+  const 要核 = 离职 ? null : await 权限组织();
+  const 已确认线 = 要核 ? await 旧单跨线(prisma, 要核, toUserId, { fromUserId: h.fromUserId, customerIds: 读ids(h.customerIds), projectIds: 读ids(h.projectIds), lineConfirm: h.lineConfirm }) : [];
+  if (已确认线 === null) return { ok: false, error: `${旧单要确认话}，不能改给这位；请撤回，请直属上级重新转让` };
+  if (!已确认线.length) { // 1212A-70：改接手人同样不跨业务线
     const 点: { 字?: string; 编号?: string } = {};
     const 跨线 = await 交接跨线问题(toUserId, { 客户: 读ids(h.customerIds), 项目: 是分线行(h.way) ? [] : 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId }, undefined, undefined, 点);
     if (跨线) return { ok: false, error: await 点名打过码(跨线, 点, me.id) };
