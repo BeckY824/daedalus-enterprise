@@ -23,7 +23,7 @@ vi.mock("@/lib/project/commission-offline", () => 造("待判定改由谁办"));
 type 任意口 = Record<string, (...参: unknown[]) => unknown>;
 const 格 = { 备货选项: [] };
 const 行们 = [{ id: "a" }];
-const 参们: Record<string, unknown[]> = { 挂备货灰项: [格, {}], 改写已开票列: [行们] };
+const 参们: Record<string, unknown[]> = { 挂备货灰项: [格, {}, {}], 改写已开票列: [行们] };
 const 参 = (名: string) => 参们[名] ?? [1, 2, 3];
 const 没装回: Record<string, unknown> = {
   读财务挂载: {}, 读未到账: null, 读验收日格: {}, 挂备货灰项: 格,

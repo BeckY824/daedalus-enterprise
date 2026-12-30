@@ -94,7 +94,7 @@ describe("全部交给另一条线的人", () => {
     expect(await 全交(走, 接, undefined, 齐())).toMatchObject({ ok: true });
     await prisma.customer.create({ data: { name: "客户丁", phone: "13900000004", salesOwnerId: 走, bizLine: "内贸" } });
     const r = await 接手确认();
-    expect(r.ok ? "" : r.error).toMatch(/刚被改过/);
+    expect(r.ok ? "" : r.error).toMatch(/在发起后被改过/);
   });
   it("发起后有一位客户已换给别人：其余照确认的转", async () => {
     expect(await 全交(走, 接, undefined, 齐())).toMatchObject({ ok: true });

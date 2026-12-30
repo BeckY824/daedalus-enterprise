@@ -636,7 +636,7 @@ export default 看别人时收(function ProjectsView({
       ? <span className="proj-name-tagged"><span className="fulltext" title={r.只看进度 ? `${v}：${只看进度说明}` : v}>{v}</span>{r.重复咨询 && 重复咨询标}{r.待认领 && 待认领标}{r.历史待补 && 历史待补标}{r.只看进度 && <span className="proj-ro-note" title={只看进度说明}>只看进度</span>}</span>
       : <span className="fulltext" title={v}>{v}</span>) },
     ...(摆电话 ? [项目电话列(行, 无)] : []),
-    { title: b.customer, key: "customer", width: 160, 最小宽: 148, render: (_, r) => (r.customerName == null ? <span style={{ color: "var(--text-muted)" }}>{领了再看(r)}</span> : <CustomerLink id={r.进不了客户详情 ? null : r.customerId} name={r.customerName} />) },
+    { title: b.customer, key: "customer", width: 160, 最小宽: 摆电话 ? 100 : 148, /* 多了电话列，窄屏由客户名、负责人两列让出来（悬停看全），1280 不横滚 */ render: (_, r) => (r.customerName == null ? <span style={{ color: "var(--text-muted)" }}>{领了再看(r)}</span> : <CustomerLink id={r.进不了客户详情 ? null : r.customerId} name={r.customerName} />) },
     // P11：阶段、进程分两列；新线索页全是线索阶段，不摆阶段列
     ...(新线索 ? [] : [{ title: "阶段", key: "phase", width: 72, ...收起, render: (_: unknown, r: 项目行) => 阶段与进程(r, 字典).阶段 }]),
     { title: "进程", key: "node", width: 130, 最小宽: 104, sorter: true, sortOrder: 序of("node"), render: (_, r) => <>{节点文字(r, 字典)}{!企业版 && r.即将回收 && <> <将收标 日={r.即将回收} /></>}</> },
@@ -668,7 +668,7 @@ export default 看别人时收(function ProjectsView({
       { title: "创建时间", key: "createdAt", width: 116, 默认: false, sorter: true, sortOrder: 序of("createdAt"), render: (_: unknown, r: 项目行) => (r.createdAt ? <span className="nowrap">{fmtDate(r.createdAt)}</span> : 无) },
     ] : []),
     ...(企业版 && filters.pool === "1" ? [{ title: "收回次数", key: "recycled", width: 90, 默认: false, align: "right" as const, render: (_: unknown, r: 项目行) => r.收回次数 ?? 0 }] : []),
-    ...(不问归属 ? [] : [{ title: "负责人", key: "owner", width: 110, render: (_: unknown, r: 项目行) => (r.pooled ? <Tag title={`原负责人 ${r.ownerName}`}>在公海</Tag> : r.待分配 ? <待分配格 r={r} /> : <UserCell name={r.ownerName} />) }]),
+    ...(不问归属 ? [] : [{ title: "负责人", key: "owner", width: 110, ...(摆电话 ? { 最小宽: 96 } : {}), render: (_: unknown, r: 项目行) => (r.pooled ? <Tag title={`原负责人 ${r.ownerName}`}>在公海</Tag> : r.待分配 ? <待分配格 r={r} /> : <UserCell name={r.ownerName} />) }]),
     // 回公海日：明天（或今天）就回的直接写「明天回公海（11-06）」，再往后只写日期；不会收的（已结束、在订单阶段、在公海）是 —
     ...(企业版 ? [{ title: "回公海日", key: "recycleAt", width: 行.some((r) => r.即将回收) ? 170 : 112, /* 有「明天回公海（日期）」那种长的才放宽 */ render: (_: unknown, r: 项目行) => (r.即将回收 ? <将收标 日={r.即将回收} /> : r.回收日 ? fmtMonthDay(r.回收日) : 无) }] : []),
     { title: "最近更新", key: "updatedAt", width: 116, ...收起, render: (_, r) => fmtDate(r.updatedAt) },

@@ -793,7 +793,7 @@ export async function 读项目提成(
   const c = await db.entCommission.findUnique({ where: { projectId: p.id } });
   // 固定了的：比例、口径、谁看得到底价、分到每人都认固定时记下的那位（T-1291）；改、填那几样仍看现负责人
   const 归 = 提成负责人(p.ownerId, c);
-  const { 进组, 在组 } = await 卡上的组员(db, 在组ids, !!c?.fixedAt);
+  const { 进组, 在组 } = await 卡上的组员(db, 在组ids, !!c?.fixedAt, org);
   if (!能看提成(me, p, 进组, org, 归) && !(待判定 && 能判待判定(me, org))) return null;
   const 账号 = c?.fixedAt ? await 固定那位的账号(db, 归) : null;
   const 归人 = 账号 && (账号.active ? (归 !== p.ownerId ? 账号.name : null) : `${账号.name}（已停用）`);

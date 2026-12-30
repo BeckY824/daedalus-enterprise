@@ -60,6 +60,12 @@ function 查(文件: string, 源码: string) {
     ts.forEachChild(n, 走);
   };
   走(sf);
+  // 单独放一个文件的列（./xxx-column）：打开那份一起收，它照样要有 render
+  for (const st of sf.statements) {
+    if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier) || !/^\.\/[\w-]+-column$/.test(st.moduleSpecifier.text)) continue;
+    const 路 = path.join(根, path.dirname(文件), `${st.moduleSpecifier.text}.tsx`);
+    走(ts.createSourceFile(路, fs.readFileSync(路, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+  }
   if (全列) 用.push(...列.map((c) => c.key));
 
   const 错 = 判不准.map((t) => `${文件}：卡格判不准「${t}」`);
