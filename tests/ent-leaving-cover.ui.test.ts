@@ -19,6 +19,7 @@ beforeAll(async () => {
     let root;
     window.__办=(走)=>盖着办(async()=>{if(走==='抛')throw new Error('x');return 走},x=>x===true).catch(()=>{});
     window.__在=正在离开;
+    window.__慢办=()=>{window.__办完=盖着办(()=>new Promise(r=>setTimeout(()=>r(true),10000)),x=>x)};
     window.__左栏回来=()=>{root?.unmount();记左栏去(location.pathname,'/customers');root=createRoot(document.getElementById('root'));root.render(<NavGone><LeavingCover><p>没有找到这条记录</p></LeavingCover></NavGone>)};
     window.__摆=()=>{root?.unmount();root=createRoot(document.getElementById('root'));root.render(<LeavingCover><p>没有找到这条记录</p></LeavingCover>)};
   ` }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [桩], logLevel: "silent" })).outputFiles[0].text;
@@ -102,4 +103,14 @@ it("左栏回来、不是刚办的、真看不到了：照旧送回列表并说�
   await 左栏回来(page);
   await expect.poll(() => 跳到(page)).toBe("/customers");
   expect(await page.evaluate(() => sessionStorage.getItem("crm:landing-note"))).toContain("现在看不到了");
+}));
+
+it("动作 10 秒才回来：照样盖；从办成那一刻起算 8 秒", () => 开(async (page) => {
+  await page.evaluate(() => { (window as unknown as { __慢办: () => void }).__慢办(); });
+  await page.clock.runFor(10_000);
+  await page.evaluate(() => (window as unknown as { __办完: Promise<unknown> }).__办完);
+  await page.clock.runFor(7000);
+  expect(await 在(page)).toBe(true);
+  await 摆(page);
+  await expect.poll(() => 字(page)).toBe("正在返回");
 }));
