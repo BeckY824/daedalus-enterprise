@@ -29,6 +29,8 @@ import { useSwapStore, useProjectFetch, type 同换 } from "@/components/swap-st
 import { 备注还差 } from "@/lib/swap-remark";
 import { 卡可确认, 在换, 写给谁, 草稿对得上, 项目提示 } from "@/lib/swap-state";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
+import { 记AI卡忽略 } from "@/app/(app)/dashboard/ignore-card";
+import { 系统补格 } from "@/lib/enterprise/ai-card-filled";
 import { applyProposal, undoProposal, 记AI有用, type 撤销凭据, type 附件去处 } from "@/app/(app)/dashboard/apply";
 import { 有名片原图, 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";
 import { 存名片原图, 存名片原图到沟通, 存对话截图, type 原图没传上 } from "./proposal-attach-upload";
@@ -212,6 +214,7 @@ function Card({
       业务线: proposal.业务线 ?? 建议业务线({ addrCountry: proposal.country, addrCity: proposal.city }) ?? undefined,
     };
   });
+  const [初稿] = useState(draft); // 系统补过、人还没动的样子：确认时带回补的几格，出卡留底用（T-1672）
   // 右侧面板的几格晚于卡到（T-1380）：没到之前整张不给改、不读不写草稿，到了由外面那层重新挂，和首页一样
   const 取数话 = useContext(新线索取数); const 等几格 = proposal.kind === "add_lead" ? 取数话 : null;
   const 账 = useSyncExternalStore(订阅写入, () => (记号 && (建议结果(记号) ?? (在写入(记号) ? "saving" : null))) || "idle", () => "idle" as const);
@@ -230,7 +233,7 @@ function Card({
   });
   const setState = (s: "idle" | "saving" | "done" | "denied") => {
     set状态(s);
-    if (s === "denied") 忽略时?.();
+    if (s === "denied") { 忽略时?.(); if (proposal.留样 && proposal.卡号) void 记AI卡忽略(proposal.卡号).catch(() => {}); }
     if (s === "done" || s === "denied") 稿.存好了();
     if (记号 && (s === "done" || s === "denied")) 记下建议结果(记号, s);
     if (记号) 记下写入中(记号, s === "saving");
@@ -422,7 +425,7 @@ function Card({
     /* 断网 / 服务端抛错：卡片回到能再点一次的样子，原因写在卡上（不然一直「写入中…」，合并清单也跟着锁死） */
     let r: Awaited<ReturnType<typeof applyProposal>>;
     try {
-      const 选项 = { ...(proposal.卡号 ? { 卡号: proposal.卡号 } : {}), ...(proposal.段号 ? { 段号: proposal.段号 } : {}), ...(要存截图 || (记到客户 && 有名片原图(proposal.id)) ? { 首条附件: true } : {}), ...(记到客户 ? { 记到客户 } : {}), ...(首联 ? { 首联 } : {}), ...(自动 ? { 来源: "粘贴直写" as const } : {}), ...(批?.已占客户 && 要提交的.kind === "add_plan" && 批.已占客户.current.size ? { 同批已占客户: [...批.已占客户.current] } : {}), ...(批 && 要提交的.kind === "add_plan" ? 批计划选项(批, 写给谁(读换(), proposal.id) || 要提交的.customerId) : {}) };
+      const 选项 = { ...(proposal.卡号 ? { 卡号: proposal.卡号 } : {}), ...(proposal.段号 ? { 段号: proposal.段号 } : {}), ...(proposal.留样 && 初稿.kind === "add_lead" ? { 初稿: Object.fromEntries(系统补格.map((k) => [k, 初稿[k]])) } : {}), ...(要存截图 || (记到客户 && 有名片原图(proposal.id)) ? { 首条附件: true } : {}), ...(记到客户 ? { 记到客户 } : {}), ...(首联 ? { 首联 } : {}), ...(自动 ? { 来源: "粘贴直写" as const } : {}), ...(批?.已占客户 && 要提交的.kind === "add_plan" && 批.已占客户.current.size ? { 同批已占客户: [...批.已占客户.current] } : {}), ...(批 && 要提交的.kind === "add_plan" ? 批计划选项(批, 写给谁(读换(), proposal.id) || 要提交的.customerId) : {}) };
       // 写入用的客户编号只认换人状态里的那位
       const 写给 = 写给谁(读换(), proposal.id);
       // 换人刚落定、草稿（编号 / 现值 / 项目）还没跟上：不写，免得编号是新那位、现值和项目是旧那位

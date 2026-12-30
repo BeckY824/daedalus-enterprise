@@ -29,6 +29,7 @@ async function 清空() {
   await prisma.customerStar.deleteMany(); // 客户星标（T-0553）
   await prisma.userPref.deleteMany(); // 界面偏好（T-0289）：不挂外键，单独清
   await prisma.entAiCardOnce.deleteMany(); // AI 卡只落一次（T-1361）：不挂外键
+  await prisma.entAiCardTrace.deleteMany(); // 麦麦出卡留底（T-1672）：不挂外键
   await prisma.entPlatformSettle.deleteMany(); // 平台批次（T-1056）：不挂项目，单独清；单项、逐次到账随批次级联删
   await prisma.entCustomFeeField.deleteMany(); // 自定义费用字段（1217A-187）：值随字段 / 项目级联删
   await prisma.auditLog.deleteMany();

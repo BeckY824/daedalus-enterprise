@@ -50,6 +50,8 @@ export const 不同步表 = [
   "CustomerPoolRating", "CustomerPoolRatingClaim",
   // AI 建议卡只落一次的记号（T-1361）：企业版一台服务器
   "EntAiCardOnce",
+  // 麦麦出卡留底（T-1672）：企业版一台服务器
+  "EntAiCardTrace",
   // 成员在职分段（T-1477）：企业版一台服务器
   "EntTenure",
   "AiConversation", "AiMessage", "AiProject", "ImportBatch", "ImportRow", "WorkspaceAccount",
@@ -272,6 +274,8 @@ export const 指向人的列: [string, string][] = [
   ["EntNotice", "userId"],
   // AI 建议卡只落一次库的记号（T-1361）：不建外键
   ["EntAiCardOnce", "userId"],
+  // 麦麦出卡留底（T-1672）：不建外键
+  ["EntAiCardTrace", "userId"],
   // 成员在职分段（T-1477）：谁的、谁改的；不建外键
   ["EntTenure", "userId"],
   ["EntTenure", "byUserId"],
