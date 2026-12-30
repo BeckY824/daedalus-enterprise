@@ -120,7 +120,10 @@ describe("D1 批量改负责人、批量改状态：回原值，撤销能改回�
     if (!r.ok) throw new Error(r.error);
     await prisma.customer.update({ where: { id: 客户.id }, data: { salesOwnerId: 丙.id } });
     await prisma.user.update({ where: { id: 丁.id }, data: { active: false } });
-    expect(await 撤销改负责人(r.原值!, 乙.id, r.带过来)).toMatchObject({ ok: true, updated: 0, unchanged: 2 });
+    // 企业版整批不撤一半，话里写清几位、为什么
+    const 撤 = await 撤销改负责人(r.原值!, 乙.id, r.带过来);
+    if (撤.ok) throw new Error("不该撤成");
+    expect(撤.error).toContain("1 位客户现在撤不了（负责人又改过，或过了撤销时限）；1 位客户的原负责人已停用；为了不撤一半，这次一条都没改");
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: 客户.id } })).salesOwnerId).toBe(丙.id);
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: 丁的客户.id } })).salesOwnerId).toBe(乙.id);
   });
