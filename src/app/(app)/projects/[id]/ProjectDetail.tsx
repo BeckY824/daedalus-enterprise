@@ -881,6 +881,7 @@ export default 看别人时收(function ProjectDetail({
   const 存项目项 = async (patch: Parameters<typeof 编辑项目>[1]): Promise<string | null> => {
     const r = await 编辑项目(p.id, { ...patch, ...文字格看到的(patch, p, 刚存文字.current) });
     if (!r.ok) return r.error ?? "没存上，请稍后再试";
+    if ("移交" in r) { router.refresh(); return null; } // 只有换负责人才回这种（T-1777），没写字段：不记成刚存的字
     刚存文字.current = { 页上: p, 值: { ...(刚存文字.current?.页上 === p ? 刚存文字.current.值 : {}), ...patch } };
     if (r.自动推到?.length) 就地.success(`必填齐了，自动推进到 ${r.自动推到.join(" → ")}`);
     router.refresh();
