@@ -1,9 +1,6 @@
 name: 拨钟试验
 
-# 不设定时；只有手动或推试验分支才跑：把系统时间往后拨 N 天跑全套单测，提前查出「过了某天就红」的用例。
-# 两个入口：
-#   1. 文件已在默认分支：Actions 里点 Run workflow（workflow_dispatch）
-#   2. 文件只在试验分支：推 exp/1230-clock 就跑一次，不开 PR（不带起整套检查）
+# 不设定时；只有在 Actions 里点 Run workflow（workflow_dispatch）才跑：把系统时间往后拨 N 天跑全套单测，提前查出「过了某天就红」的用例。
 # 单测用的是进程内 SQLite，没有单独的数据库进程：LD_PRELOAD 挂在 vitest 这一步上，node、Prisma 引擎、SQLite 一起拨。
 on:
   workflow_dispatch:
@@ -11,8 +8,6 @@ on:
       days:
         description: 往后拨几天
         default: "20"
-  push:
-    branches: [exp/1230-clock]
 
 jobs:
   unit:
