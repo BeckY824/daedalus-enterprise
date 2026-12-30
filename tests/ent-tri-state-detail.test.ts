@@ -88,9 +88,9 @@ describe("C10 状态条", () => {
   });
 
   it("上级看过了第一天、到期今晚进公海的客户：旁注写代选只在第几天，不写「只有沉睡待定、即将回收时」", async () => {
-    await 三态夜扫(早(95));
-    const 条甲 = (await 条("甲", 400))!;
-    expect(条甲).toMatchObject({ 状态: "待回收", 按钮们: [] });
+    await 三态夜扫(早(180));
+    const 条甲 = (await 条("甲", 210))!;
+    expect(条甲).toMatchObject({ 状态: "待回收", 按钮们: [], 文字: expect.stringContaining("今晚自动进公海") });
     expect(条甲.旁注).toContain("直属上级只在即将回收第一天（第 180 天）能代选「我还在跟」");
     expect(条甲.旁注).not.toContain("只有沉睡待定");
   });
