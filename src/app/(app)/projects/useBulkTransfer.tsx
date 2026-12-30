@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, App, Button, Modal, Select } from "antd";
 import { SwapOutlined } from "@ant-design/icons";
 import { useRouter } from "next/navigation";
@@ -16,6 +16,7 @@ export function useBulkTransfer(users: 可选成员[]) {
   // 勾选跨页保留，选中行只有本页的：每页见到的负责人都记下，点「转让」时按勾的取
   const [见过] = useState(() => new Map<string, string | null>());
   const [灰, set灰] = useState<Partial<Awaited<ReturnType<typeof 取批量接手置灰>>>>({});
+  const 第几次 = useRef(0); // 先发的那次晚回来不盖后一次
   const [给谁, set给谁] = useState<string | null>(null);
   const [错, set错] = useState("");
   const [忙, set忙] = useState(false);
@@ -50,7 +51,7 @@ export function useBulkTransfer(users: 可选成员[]) {
       for (const r of 选中行) 见过.set(r.id, r.ownerId);
       // 别页勾的看不到能不能转，服务端逐个判
       const 能转数 = ids.length - 选中行.filter((r) => !r.能批量转).length;
-      return 能转数 ? <Button size="small" icon={<SwapOutlined />} onClick={() => { set给谁(null); set错(""); set开着({ ids, 看到的: Object.fromEntries(ids.flatMap((id) => (见过.has(id) ? [[id, 见过.get(id) ?? null]] : []))), 清空 }); set灰({}); void 取批量接手置灰(ids).then(set灰, () => {}); }}>转让</Button> : null;
+      return 能转数 ? <Button size="small" icon={<SwapOutlined />} onClick={() => { set给谁(null); set错(""); set开着({ ids, 看到的: Object.fromEntries(ids.flatMap((id) => (见过.has(id) ? [[id, 见过.get(id) ?? null]] : []))), 清空 }); set灰({}); const 次 = ++第几次.current; void 取批量接手置灰(ids).then((x) => { if (次 === 第几次.current) set灰(x); }, () => {}); }}>转让</Button> : null;
     },
   };
 }

@@ -4,7 +4,7 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
-import { 批量转让写时能用 } from "@/lib/enterprise/paid-assign";
+import { 批量转让能用, 批量转让写时能用 } from "@/lib/enterprise/paid-assign";
 import { 暂停置灰话们, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
 import { 负责人候选 } from "@/lib/owners";
 import { 编辑项目 } from "./actions";
@@ -46,6 +46,7 @@ export async function 批量转让项目(ids: string[], 接手人: string, 看�
 /** 接手人下拉里暂停接收的人置灰（和详情页一样）：点「转让」时才取，平时开列表不查 */
 export async function 取批量接手置灰(ids: string[]) {
   const me = await requireUser();
+  if (!批量转让能用()) return { 暂停话们: {}, 待退回异议人: {} };
   const [话, 候选] = await Promise.all([暂停置灰话们(), 负责人候选()]);
   return { 暂停话们: 只留候选的暂停话(话, 候选), 待退回异议人: await 手工退回放行们(me.id, { projectIds: ids.slice(0, 一次最多) }) };
 }

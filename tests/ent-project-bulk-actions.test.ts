@@ -23,9 +23,10 @@ import { 批量放回项目公海, 批量项目退回预告 } from "@/app/(app)/
 import { 放回公海 } from "@/lib/project/db";
 import { saveBusiness, getBusiness } from "@/lib/business";
 import { 持有数 } from "@/lib/project/db";
-import { 批量转让项目 } from "@/app/(app)/projects/bulk-transfer-actions";
+import { 批量转让项目, 取批量接手置灰 } from "@/app/(app)/projects/bulk-transfer-actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
-import { 能力键前缀 } from "@/lib/capability-store";
+import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 能力键前缀, 写能力开关 } from "@/lib/capability-store";
 import { 待审批的项目ids, 待我批的放回 } from "@/lib/enterprise/release-cap";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { beijingDay } from "@/lib/business-clock";
@@ -192,6 +193,15 @@ describe("批量转让", () => {
     expect(话).not.toMatchObject({ error: expect.stringContaining("打开客户") });
     expect(await 负责人们(ids)).toEqual([乙.id, 乙.id]);
     expect(await 以(上级, () => 批转([ids[0]], 丙.id))).toEqual({ ok: true, 转了: 1, 没成: [] });
+  });
+  it("置灰名单：没开通批量转让的直接调也拿不到", async () => {
+    await setSetting(规则.线索分配.key, true);
+    await setSetting(自动分配不参与key, { [丙.id]: "暂停" });
+    invalidateSettingsCache();
+    expect((await 以(上级, () => 取批量接手置灰([]))).暂停话们[丙.id]).toBeTruthy();
+    await 写能力开关("bulk-transfer", false);
+    invalidateSettingsCache();
+    expect(await 以(上级, () => 取批量接手置灰([]))).toEqual({ 暂停话们: {}, 待退回异议人: {} });
   });
   it("接手人是别的业务线：和单个转让同一句话", async () => {
     const 丁 = await 造人("ding@x", "销售丁", "SALES", "sales", 上级.id);
