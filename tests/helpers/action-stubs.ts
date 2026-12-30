@@ -18,6 +18,9 @@ import { buildSync } from "esbuild";
 const 仓库 = path.resolve(__dirname, "../..");
 export const 空跑 = "async()=>({ok:true})";
 
+/** 客户详情的 project-actions：按完整模块匹配。写 /project-actions$/ 会连 todo-project-actions、packs/project-actions 一起替掉（T-1190） */
+export const 客户项目动作 = /^\.\/project-actions$|customers\/\[id\]\/project-actions$/;
+
 /** 去掉注释，免得注释里的 export 被当真 */
 const 去注释 = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/[^\n]*/g, "$1");
 

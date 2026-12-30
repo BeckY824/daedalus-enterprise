@@ -1,7 +1,7 @@
 /** tests/helpers/action-stubs.ts：UI 测试的动作桩按源码补全导出（11-17） */
 import { describe, expect, it } from "vitest";
 import { buildSync } from "esbuild";
-import { 导出名, 文件导出名, 补全动作桩 } from "./helpers/action-stubs";
+import { 导出名, 文件导出名, 补全动作桩, 客户项目动作 } from "./helpers/action-stubs";
 
 const 导出of = (代码: string) =>
   Object.values(buildSync({ stdin: { contents: 代码, loader: "jsx" }, write: false, metafile: true, format: "esm", logLevel: "silent" }).metafile.outputs).flatMap((o) => o.exports).sort();
@@ -42,5 +42,12 @@ describe("补全动作桩", () => {
 
   it("源文件不在了直接报错", () => {
     expect(() => 补全动作桩("src/app/(app)/不存在-actions.ts")).toThrow(/不存在/);
+  });
+});
+
+describe("客户项目动作", () => {
+  it("只认客户详情的 project-actions，不误替同尾名的别的模块", () => {
+    for (const p of ["./project-actions", "../../customers/[id]/project-actions", "@/app/(app)/customers/[id]/project-actions"]) expect(客户项目动作.test(p), p).toBe(true);
+    for (const p of ["./todo-project-actions", "@/packs/project-actions"]) expect(客户项目动作.test(p), p).toBe(false);
   });
 });
