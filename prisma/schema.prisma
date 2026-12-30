@@ -3659,6 +3659,21 @@ model EntAiCardOnce {
   @@unique([userId, key])
 }
 
+/// 麦麦出卡留底（T-1672）：首页出的卡记原样（card），确认 / 忽略记结果和人改了哪几格。只在开关 ai-card-trace 开着时写；不建外键，页面不读
+model EntAiCardTrace {
+  id        String    @id @default(cuid())
+  userId    String
+  cardNo    String
+  kind      String
+  card      String
+  result    String    @default("")
+  changed   String    @default("")
+  at        DateTime  @default(now())
+  decidedAt DateTime?
+
+  @@unique([userId, cardNo])
+}
+
 /// 二阶段 8.3 AI 调用落库频控：每放行一次记一行（key = 用户 / 网关账号键，at = 放行时刻毫秒）；只在授权有效且开关 ai-rate-limit 开时写。不建外键
 model EntAiHit {
   id  String @id @default(cuid())
