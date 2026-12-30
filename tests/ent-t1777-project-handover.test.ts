@@ -16,13 +16,15 @@ import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 批量转让项目 } from "@/app/(app)/projects/bulk-transfer-actions";
 import { 发起项目移交 } from "@/app/(app)/projects/project-handover-actions";
 import { 审核通过交接, 审核驳回交接 } from "@/app/(app)/customers/handover-review-actions";
+import { 审核相关 } from "@/app/(app)/customers/handover-review-read";
+import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 import { 撤回交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 挂起移交作废, 移交作废天数 } from "@/lib/enterprise/handover-expire";
 
 type 线 = "内贸" | "外贸";
 const 人们: [string, string, 线 | null, string | null][] = [
   ["sys", "director", null, null],
-  ["dir", "line_director", "内贸", "sys"],
+  ["dir", "director", "内贸", "sys"],
   ["mgr", "sales_mgr", null, "sys"],
   ["n1", "sales", "内贸", "mgr"], ["n2", "sales", "内贸", "mgr"],
   ["w1", "sales", "外贸", "mgr"],
@@ -156,6 +158,29 @@ it("跨线的单审核时改业务线：按改后的记", async () => {
   const h = await 只一张();
   expect(h.status).toBe("待确认");
   expect(JSON.parse(h.lineConfirm!)).toMatchObject([{ 种: "项目", id: "p1", 新线: "内贸" }]);
+});
+
+it("直属上级的审核条、发起人的审核中：看得到转谁、项目名、业务线、理由", async () => {
+  await 发起("n1", ["p1"], "w1", 线确认("p1", "外贸"), "转岗");
+  const 上级 = await 当("mgr", () => 审核相关());
+  expect(上级.等我审核).toMatchObject([{ 从谁: "n1", 给谁: "w1", 理由: "转岗", 客户名: "", 项目们: [{ id: "p1", 名: "项-p1", 业务线: "内贸" }], 线们: [{ 种: "项目", id: "p1", 名: "项-p1", 原线: "内贸", 新线: "外贸" }] }]);
+  const 本人 = await 当("n1", () => 审核相关());
+  expect(本人.我发起的审核中).toMatchObject([{ 项目们: [{ id: "p1", 名: "项-p1" }], 线们: [{ id: "p1" }] }]);
+});
+
+it("跨线预看：负责人本人单个、勾选都能去选业务线", async () => {
+  for (const 批量 of [false, true]) {
+    const r = await 当("n1", () => 跨线预看("w1", { 项目: ["p1"], 批量 }));
+    expect(r).toMatchObject({ 能发起: true, 拒: null });
+    expect(r.位们.some((x) => x.需确认)).toBe(true);
+  }
+});
+
+it("不相干的同事审不了", async () => {
+  await 发起();
+  const { id } = await 只一张();
+  expect(await 当("w1", () => 审核通过交接(id, "n2"))).toMatchObject({ ok: false });
+  expect((await 只一张()).status).toBe("待审核");
 });
 
 it("驳回：负责人不变，发起人收到的话说项目不说客户", async () => {

@@ -116,6 +116,7 @@ import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 字典定义, 项目画像项, 认跟进方式 } from "@/lib/enterprise/dict";
 import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write";
 import { 合无效原因 } from "@/lib/project/end-reason";
+import { 挂项目单 } from "@/lib/enterprise/project-handover";
 import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/project/profile";
 import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/project/blocker";
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
@@ -1099,6 +1100,12 @@ export async function 编辑项目(projectId: string, patch: 编辑项目改动)
       : null;    if (typeof patch?.name === "string" && patch.name.includes("*")) patch = { ...patch, name: 名字打码还原(patch.name, (await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { name: true } }))?.name) }; // 名字格回填的是打过码的（T-1099）：没动的号换回原号
     if (typeof patch?.看到的?.name === "string" && patch.看到的.name.includes("*")) patch = { ...patch, 看到的: { ...patch.看到的, name: 名字打码还原(patch.看到的.name, (await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { name: true } }))?.name) } };
     const 回复账 = await 回复留痕(projectId, patch), r = await 改项目(me, projectId, patch);
+    if (!r.ok && r.要审核) { // 本人转自己负责的（T-1777）：没换负责人，挂一张移交单等审核
+      const 挂 = await 挂项目单(me, [String(projectId)], String(patch.ownerId), r.要审核.线, null);
+      if (!挂.ok) return { ok: false as const, error: 挂.error };
+      刷新项目(projectId);
+      return { ok: true as const, 移交: 挂.移交, 项目: 挂.项目 };
+    }
     if (!r.ok && r.撞) return { ok: false as const, ...(await 说撞车(me, String(projectId), r.撞, 项目字段名)) };
     if (r.ok && r.变了?.length) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });

@@ -763,7 +763,8 @@ async function 在职(tx: Prisma.TransactionClient, userId: string) {
  */
 export type 编辑项目改动 = Partial<向导项目> & { contactId?: string | null; expectedDealAt?: string | null; projTag?: string | null; logisticsStatus?: string | null } & Partial<Record<keyof 项目级别和地址, string | null>>
   & Partial<{ [K in keyof 项目成交钱]: 项目成交钱[K] }> & Partial<项目新字段> & Partial<备货单号> & { 看到的?: 看到值; 确认?: import("./../enterprise/cross-line-confirm").线确认[] };
-export async function 改项目(me: 谁, projectId: string, patch: 编辑项目改动): Promise<结果 & { 变了?: string[]; 自动推到?: string[]; 原约?: string; 撞?: { 键: string[]; 现: 看到值; 在公海: boolean } }> {
+/** 选.只核（T-1777，只由服务端传）：本人移交项目前把闸全走一遍，不写库；不是本人要移交的直接拒 */
+export async function 改项目(me: 谁, projectId: string, patch: 编辑项目改动, 选?: { 只核?: boolean }): Promise<结果 & { 要审核?: { 线: import("./../enterprise/cross-line-confirm").线确认[] }; 变了?: string[]; 自动推到?: string[]; 原约?: string; 撞?: { 键: string[]; 现: 看到值; 在公海: boolean } }> {
   if (!patch || typeof patch !== "object") return { ok: false, error: "要改什么？" };
   const { 要改, 看到, 旧整份 } = 分出看到的(patch);
   const { 确认, ...其余 } = 要改; // T-1752：跨线确认不是项目的字段，单独拿出来
@@ -890,10 +891,15 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (变了.includes("ownerId") && !能转) return { ok: false as const, error: "只有负责人本人、直属上级、条线总管理或系统管理员能转让这个项目" };
     if (变了.some((k) => k !== "ownerId" && !(录入人改回复 && (回复键们 as readonly string[]).includes(k))) && !能改) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 只看换话(org, me.id, "只能转让负责人，项目内容只有负责人能改") };
     let 确认线: import("./../enterprise/cross-line-confirm").线确认[] = [];
+    // T-1777：本人转自己负责的项目不当场换，核完回「要审核」由调用方挂移交单；哪个入口调进来都一样
+    const 移交口 = 好.ownerId !== p.ownerId && 有规矩("项目") ? await import("@/lib/enterprise/project-handover") : null;
+    const 本人移交 = !!移交口?.本人要移交(org, me.id, p);
+    if (选?.只核 && !本人移交) return { ok: false as const, error: 移交口?.只能移交自己的话 ?? "本来就是接手人负责" };
+    if (本人移交 && 变了.some((k) => k !== "ownerId")) return { ok: false as const, error: 移交口!.先过审核话 };
     // 换负责人的跨线判断：排在权限判断之后（没权限的人先看到权限话）
     if (好.ownerId !== p.ownerId) {
       const 移交 = !p.pooledAt && 有规矩("项目") ? await import("@/lib/enterprise/transfer-recheck") : null; if (移交 && (await 移交.名下挂着移交(tx, [p.customerId], p.ownerId))) return { ok: false as const, error: 移交.客户移交中项目话 }; // T-1777
-      const 核 = await (await import("@/lib/enterprise/cross-line-transfer")).改项目换人跨线(tx, org, me.id, 好.ownerId, p, 确认, 改线 ? 线 : undefined);
+      const 核 = await (await import("@/lib/enterprise/cross-line-transfer")).改项目换人跨线(tx, org, me.id, 好.ownerId, p, 确认, 改线 ? 线 : undefined, 本人移交);
       if (核.拒 !== undefined) return { ok: false as const, error: 核.拒 };
       确认线 = 核.线;
     }
@@ -932,6 +938,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
       // 12-22 异议：这个项目有没裁定的转让异议，裁定前不能再转（判定页 #20）
       const 异议拦 = await 项目有未裁定异议(tx, [{ id: p.id, customerId: p.customerId, ownerId: p.ownerId }], "再转");
       if (异议拦) return { ok: false as const, error: 异议拦 };
+      if (本人移交) return { ok: false as const, error: 移交口!.先过审核话, 要审核: { 线: 确认线 } }; // 到这一行都没写库；持有上限留到接手人确认时核
       // 这里改不了阶段和结局（规整项目只出名称、负责人、金额、备注），p 的阶段 / 结局就是改完的
       const 超 = await 超上限(tx, 规则, 新.ownerId, p);
       if (超) return { ok: false as const, error: 超 };

@@ -24,6 +24,7 @@ import { 带走并记下在事务里 } from "@/lib/carry-over-db";
 import { 原归项目, 按人留组 } from "@/lib/enterprise/keep-in-team";
 import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 交接跨线挡 } from "@/lib/enterprise/handover-line-confirm";
+import { 是项目单 } from "@/lib/enterprise/handover-object";
 import { 旧单跨线, 旧单要确认话, 线变过话 } from "@/lib/enterprise/cross-line-transfer";
 import { 确认时跨线拒, 记确认线审计 } from "@/lib/enterprise/handover-cross-line";
 import { 写确认线, 线已变, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
@@ -88,6 +89,7 @@ export async function 接手(me: Awaited<ReturnType<typeof requireUser>>, id: st
   const h = await 看全部(() => prisma.entHandover.findUnique({ where: { id } }));
   if (!h || h.status !== 起态 || (起态 === 待审核 && h.kind !== "转让")) return { ok: false, error: 已处理 };
   if (h.toUserId !== me.id) return { ok: false, error: "只有接手人自己能确认" };
+  if (是项目单(h)) return { ok: false, error: "项目移交还不能确认" }; // T-1777 占位：下一笔接上换负责人；放过去会记成已确认、项目却没换
   // 接手人此刻还得能接（发起之后被停用、摘了业务角色、改成只读的，确认不了），同看板发起时那道闸；交接留在待确认。
   // 转让 / 申请移交同样复查（审核 11-18 权限 P2-6：原来只查离职）
   {

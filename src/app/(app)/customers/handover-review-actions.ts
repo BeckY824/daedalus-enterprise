@@ -2,7 +2,8 @@
 
 /** 企业版移交审核（T-1752）：审核通过、审核驳回两个动作（从 handover-actions.ts 拆出） */
 import { 审核人们 } from "@/lib/enterprise/handover-review";
-import { 客户冷却问题 } from "@/lib/enterprise/return-cooldown-db";
+import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物 } from "@/lib/enterprise/handover-object";
+import { 客户冷却问题, 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -39,16 +40,17 @@ async function 审核门(me: { id: string }, id: string) {
 }
 
 /** 审核通过那一刻接手人接不接得了：和他确认时的闸同一批（持有上限留到确认时核）。接得了 = null */
-async function 接手人接不了(me: Awaited<ReturnType<typeof requireUser>>, h: { toUserId: string; byUserId: string; fromUserId: string; customerIds: string; projectIds: string; lineConfirm: string | null }, org: NonNullable<Awaited<ReturnType<typeof 权限组织>>>): Promise<string | null> {
+async function 接手人接不了(me: Awaited<ReturnType<typeof requireUser>>, h: { kind: string; toUserId: string; byUserId: string; fromUserId: string; customerIds: string; projectIds: string; lineConfirm: string | null }, org: NonNullable<Awaited<ReturnType<typeof 权限组织>>>): Promise<string | null> {
   const to = h.toUserId;
   if (!(await prisma.user.findUnique({ where: { id: to }, select: { active: true } }))?.active) return "该成员已停用";
-  const 单 = { fromUserId: h.fromUserId, customerIds: 读ids(h.customerIds), projectIds: 读ids(h.projectIds), lineConfirm: h.lineConfirm };
+  const 单 = { fromUserId: h.fromUserId, customerIds: 读ids(h.customerIds), projectIds: 读ids(h.projectIds), lineConfirm: h.lineConfirm, 项目单: 是项目单(h) };
   const 不行 = 公海分不给话(me, org, to) ?? (await 回收暂停问题(to, undefined, "主动"))
     ?? (await 交接分出后只能销售(to, { 客户: 单.customerIds, 项目: 单.projectIds }))
-    ?? (await 客户冷却问题(单.customerIds, to, h.byUserId, undefined, false));
+    ?? (await 客户冷却问题(单.customerIds, to, h.byUserId, undefined, false))
+    ?? (单.项目单 ? await 项目冷却问题(单.projectIds, to, h.byUserId, undefined, false) : null);
   if (不行) return 不行;
   const 已确认线 = await 旧单跨线(prisma, org, to, 单);
-  if (已确认线 === null) return 单.lineConfirm ? 线变过话 : 旧单要确认话;
+  if (已确认线 === null) return 单.lineConfirm ? 线变过话.replace("客户", 移交物(h)) : 旧单要确认话;
   if (已确认线.length) return null;
   const 点: { 字?: string; 编号?: string } = {};
   const 跨线 = await 交接跨线挡(to, h.fromUserId, { 客户: 单.customerIds, 项目: 单.projectIds, 还归: h.fromUserId }, undefined, undefined, 点);
@@ -75,7 +77,7 @@ export async function 审核通过交接(id: string, 看到的接手人: string,
   if (!改) return { ok: false, error: "刷新再审" };
   const 审 = { 接手人: h.toUserId, 原确认: h.lineConfirm, 新确认: 改.新确认 };
   const 改后 = { ...h, lineConfirm: 改.新确认 };
-  if (h.toUserId === me.id) {
+  if (h.toUserId === me.id && !是项目单(h)) { // 单独转项目的：先到待确认，由他再点确认
     // 审核人就是接手人：先过一遍不发通知的闸。确认那一套的话和通知叫人「改接手人」，待审核的单子改不了
     const 接不了 = await 接手人接不了(me, 改后, org);
     if (接不了) return { ok: false, error: `你现在接不了这笔移交（${接不了}）；单子仍待审核` };
@@ -92,9 +94,9 @@ export async function 审核通过交接(id: string, 看到的接手人: string,
   if (!(await 看全部(() => 过审(prisma, h.id, me.id, 审)))) return { ok: false, error: 审过了 };
   const ids = 读ids(h.customerIds);
   await 尽力("写审计", () => recordAudit({
-    user: me, action: "assign", entity: "Customer", targets: { ids },
-    summary: `审核通过移交申请（${ids.length} 位客户），等接手人确认后才换销售负责人`,
-    detail: { 交接: h.id, 审核: "通过", fromUserId: h.fromUserId, toUserId: h.toUserId, 客户: ids },
+    user: me, action: "assign", ...移交审计(h),
+    summary: `审核通过移交申请（${移交几个(h)}），等接手人确认后才换${是项目单(h) ? "" : "销售"}负责人`,
+    detail: { 交接: h.id, 审核: "通过", fromUserId: h.fromUserId, toUserId: h.toUserId, ...移交名单(h) },
   }));
   await 尽力("审核通知已读", () => 审核已读(h.id));
   await 记审核改线(me, h, 改.改了);
@@ -123,13 +125,13 @@ export async function 审核驳回交接(id: string, 理由: string, 看到的�
   if (r.count !== 1) return { ok: false, error: 审过了 };
   const ids = 读ids(h.customerIds);
   await 尽力("写审计", () => recordAudit({
-    user: me, action: "assign", entity: "Customer", targets: { ids },
-    summary: `驳回移交申请（${ids.length} 位客户），数据留在原负责人名下`,
-    detail: { 交接: h.id, 审核: "驳回", fromUserId: h.fromUserId, toUserId: h.toUserId, 客户: ids, 原因: 因 },
+    user: me, action: "assign", ...移交审计(h),
+    summary: `驳回移交申请（${移交几个(h)}），数据留在原负责人名下`,
+    detail: { 交接: h.id, 审核: "驳回", fromUserId: h.fromUserId, toUserId: h.toUserId, ...移交名单(h), 原因: 因 },
   }));
   await 尽力("审核通知已读", () => 审核已读(h.id));
   await 尽力("驳回通知", async () => notify([h.byUserId].filter((u) => u !== me.id), {
-    kind: "交接", title: `${me.name} 驳回了你的移交申请${await 交接客户名(ids)}`, body: `客户仍在原负责人名下。理由：${因}`, link: "/customers", key: `handover:${h.id}:已驳回`,
+    kind: "交接", title: `${me.name} 驳回了你的移交申请${await 交接客户名(ids)}`, body: `${移交物(h)}仍在原负责人名下。理由：${因}`, link: "/customers", key: `handover:${h.id}:已驳回`,
   }));
   刷新();
   return { ok: true, 客户: 0 };

@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 读ids } from "./handover-db";
+import { 移交审计 } from "./handover-object";
 import { 客户显名, 显名列 } from "./customer-title";
 import { 公海名打码 } from "./phone-mask";
 import { notify } from "./notify";
@@ -51,12 +51,12 @@ async function 对象名(改了: readonly 改了项[]): Promise<Map<string, stri
 /** 过审已经写成之后：记操作日志、告诉发起人。没改线什么都不做；出错只记日志 */
 export async function 记审核改线(
   me: Parameters<typeof recordAudit>[0]["user"] & { id: string; name: string },
-  h: { id: string; byUserId: string; toUserId: string; customerIds: string }, 改了: readonly 改了项[],
+  h: { id: string; kind: string; byUserId: string; toUserId: string; customerIds: string; projectIds: string }, 改了: readonly 改了项[],
 ): Promise<void> {
   if (!改了.length) return;
   try {
     await recordAudit({
-      user: me, action: "assign", entity: "Customer", targets: { ids: 读ids(h.customerIds) },
+      user: me, action: "assign", ...移交审计(h),
       summary: `审核移交申请时改了业务线 ${改了.length} 处`,
       detail: { 交接: h.id, 审核改线: 改了 },
     });
