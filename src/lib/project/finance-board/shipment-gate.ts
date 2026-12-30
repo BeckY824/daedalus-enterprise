@@ -18,7 +18,9 @@ export const 发了不能改备货话 = "这一单已经发过货了，「已备
 /** T-1756：备货状态归生产管理（名单里的人和系统管理员）；名单还没设人时说清去哪里设 */
 export const 备货归生产话 = "备货状态由生产管理在「发货待办」里改，系统管理员也能改";
 export const 生产名单空话 = "备货状态由生产管理改，生产名单还没设人：请系统管理员到「设置 · 特殊职责」的生产管理名单里添加";
-export const 谁改备货话 = (org: 组织 | null): string => (org?.指定人?.生产?.size ? 备货归生产话 : 生产名单空话);
+/** 发货待办里没有这一单（没有「待备货」的发货单）：不指过去 */
+export const 备货找管理员话 = "备货状态归生产管理，要改请找系统管理员";
+export const 谁改备货话 = (org: 组织 | null, 待办里有: boolean): string => (!org?.指定人?.生产?.size ? 生产名单空话 : 待办里有 ? 备货归生产话 : 备货找管理员话);
 export const 没放行物流话 = "财务还没同意发货，物流状态改不成运输中、已签收。先在项目上点「需要发货」";
 export const 没放行推进话 = "财务还没同意发货，这一单过不了「生产备货」。先在项目上点「需要发货」；开通前就发过货的点「开通前已发货」";
 
@@ -134,7 +136,7 @@ export async function 发货堵改(tx: 库, p: 位 & { id: string }, 变了: rea
     // 发过货、这一格不是「已备货」的（误提又取消、发货前手改过、取消的那批留下「生产中」），谁能改项目谁能补成「已备货」：货已发出，备货必然完成
     const 补 = 原 !== 已备货的备货状态 && 新.stockStatus === 已备货的备货状态 && (await 发过货(tx, p.id));
     if (!补) {
-      if (!(人 && 能办("生产", 人.me, 人.org))) return 谁改备货话(人?.org ?? null);
+      if (!(人 && 能办("生产", 人.me, 人.org))) return 谁改备货话(人?.org ?? null, (await tx.entShipment.count({ where: { projectId: p.id, status: "待备货" } })) > 0);
       if (新.stockStatus === 已备货的备货状态) {
         if (await 备货点不了(tx, p.id)) return 备货只能点话;
       } else if (原 === 已备货的备货状态 && (await 发过货(tx, p.id))) return 发了不能改备货话;

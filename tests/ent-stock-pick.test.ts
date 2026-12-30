@@ -254,6 +254,17 @@ describe("T-1756 改不了备货状态的人只显示，发过货空着的仍能
     expect((await 看(销售)).只看?.话).toContain("开通前已发货");
   });
 
+  it("老单过了「物流运输」：发货待办里没有，话和拒绝话都不指过去", async () => {
+    await 开(true);
+    await prisma.projectNodeLog.updateMany({ where: { projectId: 项目id }, data: { at: new Date(900_000_000_000) } });
+    await raw.project.update({ where: { id: 项目id }, data: { node: "安装实施" } });
+    const 话 = (await 看(销售)).只看?.话;
+    expect(话).toContain("系统管理员");
+    expect(话).not.toContain("发货待办");
+    const r = await 以(销售, () => 改项目(销售, 项目id, { stockStatus: "生产中" }));
+    expect(!r.ok && r.error).toBe(话);
+  });
+
   it("生产名单是空的：说清去设置的哪一页加人", async () => {
     await 开(true);
     await setSetting(指定人键, { 生产: [], 发运: [发运.id] });
@@ -268,6 +279,9 @@ describe("T-1756 改不了备货状态的人只显示，发过货空着的仍能
     expect(r.只看).toBeUndefined();
     expect(r.灰).not.toContain("已备货");
     expect(r.灰.length).toBe(2);
+    await raw.project.update({ where: { id: 项目id }, data: { stockStatus: "生产中" } });
+    const 中 = await 看(销售);
+    expect([中.只看, 中.灰]).toEqual([undefined, r.灰]);
   });
 
   it("财务板块开关关着：和原来一样，不摆只看、不灰", async () => {

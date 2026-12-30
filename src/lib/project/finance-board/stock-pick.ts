@@ -8,7 +8,7 @@ import { 已备货的备货状态, type 状态下拉行 } from "../proj-fields";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
-import { 备货归生产话, 备货点不了, 生产名单空话 } from "./shipment-gate";
+import { 备货找管理员话, 备货点不了, 生产名单空话 } from "./shipment-gate";
 import { 财务板块开着 } from "./switch";
 import { 老单吗 } from "./stage-receivable";
 import { 原状态, type 发货原状态 } from "./states";
@@ -36,7 +36,7 @@ export async function 挂备货灰项<T extends { 备货选项: 状态下拉行[
   if (p.stockStatus !== 已备货的备货状态 && !(await 看全部(() => 备货点不了(prisma, p.id)))) return { ...灰后, 备货选项: 格.备货选项.map((o) => (o.value === 已备货的备货状态 ? o : { ...o, disabled: true })) };
   // 已备货、有了结局的不写话：没有下一步要办的
   if (p.stockStatus === 已备货的备货状态 || p.result) return { ...灰后, 备货只看: {} };
-  return { ...灰后, 备货只看: { 话: 人.org?.指定人?.生产?.size ? (灰后.备货去哪 ?? 备货归生产话) : 生产名单空话 } };
+  return { ...灰后, 备货只看: { 话: 人.org?.指定人?.生产?.size ? (灰后.备货去哪 ?? 备货找管理员话) : 生产名单空话 } };
 }
 
 async function 挂灰项<T extends { 备货选项: 状态下拉行[] }>(格: T, p: 项): Promise<T & { 备货去哪?: string }> {
