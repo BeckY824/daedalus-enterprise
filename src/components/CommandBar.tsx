@@ -51,7 +51,11 @@ function 在输入框里(e: KeyboardEvent) {
   return t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName);
 }
 
-export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜索, 最近客户, 用户id }: { 有AI: boolean; 企业版项目?: boolean; 全局搜索?: (q: string) => Promise<全局搜索结果>; 最近客户?: (ids: string[]) => Promise<搜到的一条[]>; 用户id?: string }) {
+/** 下面企业版那组已经写了的根目录页，左栏里的同名项不再重复 */
+const 固定页 = new Set(["/dashboard", "/overview", "/channels", 公海入口, "/customers"]);
+const 没左栏: readonly { key: string; label: string }[] = [];
+
+export default function CommandBar({ 有AI, 企业版项目 = false, 左栏 = 没左栏, 全局搜索, 最近客户, 用户id }: { 有AI: boolean; 企业版项目?: boolean; /** 左栏给这个人看的那几项：按人才有的页（财务、发货待办…）跟着它搜得到（T-1727） */ 左栏?: readonly { key: string; label: string }[]; 全局搜索?: (q: string) => Promise<全局搜索结果>; 最近客户?: (ids: string[]) => Promise<搜到的一条[]>; 用户id?: string }) {
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 去页 = useNavGo();
   const b = useBusiness();
@@ -81,6 +85,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
           { 名: "公海", 去: 公海入口, 说明: `没人跟的${b.customer}，谁都能领` },
           { 名: b.customer, 去: "/customers", 说明: "全部档案与跟进" },
           { 名: "项目", 去: 项目视图地址, 说明: "线索、商机、订单三个阶段" },
+          ...左栏.filter((n) => !固定页.has(n.key)).map((n) => ({ 名: n.label, 去: n.key, 说明: "" })),
           { 名: "新建", 去: "/customers?new=1", 说明: `${b.customer}、项目、线索一张表` },
           { 名: "联系人", 去: "/contacts", 说明: "客户那边对接的人" },
           { 名: "跟进计划", 去: "/follow-ups/plans", 说明: "排好还没做的" },
@@ -98,7 +103,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
       { 名: "跟进计划", 去: "/follow-ups/plans", 说明: "排好还没做的" },
       { 名: "设置", 去: "/settings", 说明: "账号、密码、AI 接入、业务配置" },
         ]).filter((x) => !页面没装(x.去.split("?")[0])), // 没装的包（T-1704）搜不到它的页
-    [b, 企业版项目],
+    [b, 企业版项目, 左栏],
   );
 
   /** K2-6：打开客户详情就记一笔（按当前用户分键，最多 20 条，最近在前）；只企业版项目模式记；切换视图（以别人身份查看）时 AppShell 不给用户id，就不记也不读 */
