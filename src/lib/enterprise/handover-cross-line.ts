@@ -13,6 +13,7 @@ export async function 确认时跨线拒(
   h: { id: string; kind: string; way: string | null; byUserId: string; fromUserId: string; customerIds: string; projectIds: string },
   单: Parameters<typeof 旧单跨线>[3],
 ): Promise<string | null> {
+  if (h.kind === "离职" && 单.lineConfirm) return null; // T-1752：带确认的单在确认事务里重算（确认离职交接）
   // T-1752：旧转让单按现在的线重算，需确认而单上没对上的拒；对上了的不再走下面的旧守卫（确认的线可以和接手人的不一样）
   const 要核 = h.kind === "转让" ? await 权限组织() : null;
   const 已确认线 = 要核 ? await 旧单跨线(prisma, 要核, me.id, 单) : [];
@@ -33,3 +34,5 @@ export async function 确认时跨线拒(
   }
   return null;
 }
+
+export { 记确认线审计 } from "./handover-line-confirm";

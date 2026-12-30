@@ -13,6 +13,7 @@ import { recordAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 待确认 } from "@/lib/enterprise/handover-db";
+import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { type 交接对象, 交接挡, 能交接, 离职交接留别线数, 平均接手人们, 发起交一位客户, 发起交一个项目, 发起全部交给, 发起平均交给, 发起分线交给 } from "@/lib/enterprise/offboard-handover";
 import { 整理线筛选 as 整理筛选, 筛了 as 筛选了, type 线筛选 as 交接筛选 } from "@/lib/enterprise/handover-line-filter";
 import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
@@ -31,10 +32,10 @@ const 查移交开着 = () => {
   if (!有规矩("移交")) throw new Error("FORBIDDEN");
 };
 
-async function 先挡(fromId: string, toId: string, 对象?: 交接对象) {
+async function 先挡(fromId: string, toId: string, 对象?: 交接对象, 确认?: 线确认[]) {
   查移交开着();
   const me = await requireUser();
-  const 话 = await 交接挡(me, fromId, toId, 对象);
+  const 话 = await 交接挡(me, fromId, toId, 对象, undefined, { 确认 });
   if (话 === "FORBIDDEN") throw new Error("FORBIDDEN");
   const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [fromId, toId].filter((x) => typeof x === "string" && x) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   return { me, 话, 从: 名.get(fromId) ?? "", 给: 名.get(toId) ?? "" };
@@ -42,11 +43,11 @@ async function 先挡(fromId: string, toId: string, 对象?: 交接对象) {
 
 const 等确认 = (给: string) => `已交给 ${给}，等 TA 确认后才转过去`;
 
-export async function 交接客户(fromId: string, customerId: string, toId: string): Promise<结果> {
-  const { me, 话, 从, 给 } = await 先挡(fromId, toId, typeof customerId === "string" && customerId ? { 客户: customerId } : undefined);
+export async function 交接客户(fromId: string, customerId: string, toId: string, 确认?: 线确认[]): Promise<结果> {
+  const { me, 话, 从, 给 } = await 先挡(fromId, toId, typeof customerId === "string" && customerId ? { 客户: customerId } : undefined, 确认);
   if (话) return { ok: false, error: 话 };
   if (typeof customerId !== "string" || !customerId) return { ok: false, error: "这位客户已不在 TA 名下" };
-  const r = await 发起交一位客户(me, fromId, customerId, toId);
+  const r = await 发起交一位客户(me, fromId, customerId, toId, undefined, 确认);
   if (!r.ok) return r;
   const 客户行 = await prisma.customer.findUnique({ where: { id: customerId }, select: 显名列 });
   const 客户 = 客户行 ? 客户显名(客户行) : "";
@@ -56,11 +57,11 @@ export async function 交接客户(fromId: string, customerId: string, toId: str
   return { ok: true, message: 等确认(给) + (r.留别线 ? `；${留别线话(r.留别线)}` : ""), 交接: r.交接, ...(r.留别线 ? { 留别线: r.留别线 } : {}) };
 }
 
-export async function 交接项目(fromId: string, projectId: string, toId: string): Promise<结果> {
-  const { me, 话, 从, 给 } = await 先挡(fromId, toId, typeof projectId === "string" && projectId ? { 项目: projectId } : undefined);
+export async function 交接项目(fromId: string, projectId: string, toId: string, 确认?: 线确认[]): Promise<结果> {
+  const { me, 话, 从, 给 } = await 先挡(fromId, toId, typeof projectId === "string" && projectId ? { 项目: projectId } : undefined, 确认);
   if (话) return { ok: false, error: 话 };
   if (typeof projectId !== "string" || !projectId) return { ok: false, error: "这个项目已不在 TA 名下，刷新看看" };
-  const r = await 发起交一个项目(me, fromId, projectId, toId);
+  const r = await 发起交一个项目(me, fromId, projectId, toId, undefined, 确认);
   if (!r.ok) return r;
   const 项目 = (await prisma.project.findUnique({ where: { id: projectId }, select: { name: true } }))?.name ?? "";
   await recordAudit({ user: me, action: "handover", entity: "Project", entityId: projectId, summary: `离职交接：项目「${项目}」从「${从}」交给「${给}」，等对方确认`, detail: { from: fromId, to: toId, 交接: r.交接, 待确认: true } });
