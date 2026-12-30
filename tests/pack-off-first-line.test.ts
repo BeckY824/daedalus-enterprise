@@ -44,4 +44,13 @@ describe("没装的包：动作第一句就拒", () => {
   it.each(["财务", "教练", "飞书", "渠道"])("%s", (包) => {
     expect(漏们(包), `这些动作开头补 if (包没装("${包}")) return …`).toEqual([]);
   });
+  it("动作只许写成 export async function：别的写法上面扫不到", () => {
+    const 出: string[] = [];
+    for (const q of 文件们.filter((x) => Object.keys(表).some((包) => 在(x, 包)))) {
+      const s = readFileSync(path.join(根, q), "utf8");
+      if (是动作文件(s) && /^export (?:const|let|default|\{)/m.test(s)) 出.push(q);
+      if (!是动作文件(s) && /^[ \t]+["']use server["']/m.test(s)) 出.push(`${q}（函数里写 use server）`);
+    }
+    expect(出).toEqual([]);
+  });
 });
