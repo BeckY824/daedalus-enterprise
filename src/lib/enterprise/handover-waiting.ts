@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { 在路上条件, 待审核, 离职盖住的客户 } from "./handover-db";
 
 /** 位数 = 这一笔里一共几位客户（撤回是整笔撤） */
-export type 移交等确认 = { id: string; 给: string; 位数: number; /** 还没过审（T-1752）：写「等直属上级审核」 */ 审核中?: true };
+export type 移交等确认 = { id: string; 给: string; 位数: number; /** 还没过审（T-1752）：写「等审核」，谁审看客户列表那条（审核人不一定是直属上级） */ 审核中?: true };
 
 /**
  * 客户详情页的两句（企业版门在调用处）：我发起、还在等确认的移交（移交中），和这位客户正在离职交接时接手人的名字（离职等）。

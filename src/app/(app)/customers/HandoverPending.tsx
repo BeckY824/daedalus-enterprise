@@ -29,9 +29,11 @@ const 拒收框 = dynamic(() => import("./HandoverRejectDialog"));
  * 发起人、总管理在「我发起的」里能撤回、改接手人。
  * 没有待确认的交接 = 什么都不显示（不是企业版的页面根本不放这个组件）
  */
-export default function HandoverPending({ 等我确认, 我发起的, 候选 = [], 暂停话们, 我, 待交接概况, 取候选, 直达, 审核 }: {
+export default function HandoverPending({ 等我确认, 我发起的, 候选 = [], 暂停话们, 我, 待交接概况, 取候选, 直达, 直达有, 审核 }: {
   /** 从「要我确认」的消息点进来（地址带 handover=1）：有等我确认的就展开、滚到眼前；用过就从地址里去掉 */
   直达?: boolean;
+  /** 消息说的那一种（等我确认 / 等我审核）现在有没有；不给 = 只看等我确认 */
+  直达有?: boolean;
   /** 和页头角标、离职交接页同一份口径（lib/enterprise/handover-count.ts）；没有待交接客户（接手人、普通销售）就不给，横幅照旧只写这几笔涉及几位 */
   待交接概况?: 待交接口径;
   等我确认: 交接行[]; 我发起的: 交接行[];
@@ -70,7 +72,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   const [审掉, set审掉] = useState<Map<string, "过" | "驳">>(() => new Map());
   const [审说, set审说] = useState<Map<string, { r: 审核行; 说: string }>>(() => new Map());
   const 条框 = useRef<HTMLDivElement>(null);
-  const 有等我的 = 等我确认.length > 0 || !!审核?.等我审核.length;
+  const 有等我的 = 直达有 ?? 等我确认.length > 0;
   // 展开在渲染时改（不在 effect 里 setState）：每次「带着参数且有等我的」从无到有开一次，之后手动收起照旧
   const 要开 = !!直达 && 有等我的;
   const [开过, set开过] = useState(false);

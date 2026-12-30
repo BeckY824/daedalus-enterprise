@@ -14,7 +14,7 @@ export default function HandoverWaiting({ id, 给, 位数, 审核中 }: { id: st
   const [错, set错] = useState<string | null>(null); // 确认条自己不写原因（T-1588）
   return (
     <div className="muted" data-testid="handover-waiting">
-      移交给「{给}」，{审核中 ? "等直属上级审核" : "等对方确认"}
+      移交给「{给}」，{审核中 ? "等审核" : "等对方确认"}
       {!视图中 && <InlineConfirm 问={位数 > 1 ? `撤回这笔交接？这笔一共 ${位数} 位，会一起撤回` : "撤回这笔交接？"} 是="撤回" 做={async () => { set错(null); const 因 = await 跑出原因(() => 撤回交接(id)); set错(因); if (因) return { ok: false, error: 因 }; router.refresh(); }}>
         <Button type="link" size="small">撤回</Button>
       </InlineConfirm>}

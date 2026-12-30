@@ -82,7 +82,7 @@ describe("最近移交结局", () => {
 });
 
 describe("客户详情那句移交中（T-1752）", () => {
-  it("还没过审：标审核中，页面写等直属上级审核；过审后等对方确认：不标", async () => {
+  it("还没过审：标审核中，过审后等对方确认：不标", async () => {
     const h = await 建笔({ status: "待审核", 建: 1 });
     await raw.entHandover.update({ where: { id: h.id }, data: { customerIds: JSON.stringify(["c1"]) } });
     expect(await 客户移交中(甲, "c1")).toEqual({ id: h.id, 给: "人-me", 位数: 1, 审核中: true });
