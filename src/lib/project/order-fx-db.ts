@@ -4,7 +4,7 @@
  * 退回再进订单：没确认的重置重取（日期换成再进那天），已确认的不动。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, 整库 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import type { FxDeps } from "@/lib/fx";
 import { 默认币种 } from "@/lib/currency";
@@ -78,7 +78,7 @@ async function 补建赢单汇率行(projectId: string): Promise<string[]> {
   const 有 = new Set((await prisma.entProjectFx.findMany({ where: { projectId }, select: { currency: true } })).map((r) => r.currency));
   const 缺 = 币们.filter((c) => !有.has(c));
   if (!缺.length) return [];
-  const 日 = (await 赢单日(prisma, projectId)) ?? "";
+  const 日 = (await 赢单日(整库("财务"), projectId)) ?? "";
   const 建 = await 回款汇率写(() => prisma.entProjectFx.createMany({ data: 缺.map((currency) => ({ projectId, currency, day: 日 })) }));
   return 建.count ? 缺 : [];
 }
@@ -179,7 +179,7 @@ export async function 重取赢单汇率(me: 写人, projectId: string, deps?: P
   const 币们 = await 外币们(prisma, p.id);
   const 有率 = new Set((await prisma.entProjectFx.findMany({ where: { projectId: p.id, rate: { not: null } }, select: { currency: true } })).map((x) => x.currency));
   const 取到 = 新取 > 0 || 币们.every((c) => 有率.has(c));
-  if (!取到 && !(await 赢单日(prisma, p.id))) return 拒(不知哪天话);
+  if (!取到 && !(await 赢单日(整库("财务"), p.id))) return 拒(不知哪天话);
   return { ok: true, 取到, ...(!取到 && 原因 ? { 没取到原因: 原因 } : {}) };
 }
 
@@ -196,7 +196,7 @@ export async function 结算汇率预取(projectId: string, 币种: string, deps
   if (!回款汇率开着() || 币种 === 默认币种) return null;
   const 有 = await prisma.entProjectFx.findUnique({ where: { projectId_currency: { projectId, currency: 币种 } } });
   if (有?.rate != null) return null;
-  const day = 有?.day || (await 赢单日(prisma, projectId));
+  const day = 有?.day || (await 赢单日(整库("财务"), projectId));
   if (!day) return { 取到: null, day: null };
   const 取 = await 取回款汇率(币种, day, deps);
   return { 取到: 取.ok && 取.列.fxRate !== null ? { rate: 取.列.fxRate, rateDay: 取.列.fxRateDay } : null, day };

@@ -9,7 +9,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Prisma } from "@/generated/prisma";
 import { 默认币种 } from "@/lib/currency";
-import { 包库 } from "@/lib/pack-db";
+import { 整库 } from "@/lib/pack-db";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { readSecretStrict } from "@/lib/secret";
 import { 看全部 } from "@/lib/team-scope";
@@ -20,8 +20,6 @@ import { 没固定的原因 } from "./settle-unfixed";
 import { 每人选口径开着 } from "./settle-pick-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 确认会固定话, 确认不固定话, 提成设置刚改过话, 汇率刚改过话 } from "./settle-words";
-
-const prisma = 包库("财务");
 
 export type 确认后提成 = { 会固定: boolean; 话: string; 核对码?: string };
 type 看得到集 = ReadonlySet<string> | undefined;
@@ -63,9 +61,9 @@ const 提成段 = (me: 谁, projectId: string, 预: { 会固定: boolean; 话: s
 /** 交给 结算格of 的取法（同 费用卡取）：只有摆「确认」按钮时才调 */
 export const 确认后提成取 = (me: 谁) => async (projectId: string): Promise<确认后提成 | undefined> => {
   const 只看得到 = await 预告只看得到(me);
-  const 预 = await 看全部(() => 算预告(prisma, projectId, 只看得到));
+  const 预 = await 看全部(() => 算预告(整库("财务"), projectId, 只看得到));
   if (!预) return undefined;
-  const 提 = 每人选口径开着() ? 提成段(me, projectId, 预) : "", 汇 = await 看全部(() => 汇率段(prisma, me, projectId));
+  const 提 = 每人选口径开着() ? 提成段(me, projectId, 预) : "", 汇 = await 看全部(() => 汇率段(整库("财务"), me, projectId));
   return { 会固定: 预.会固定, 话: 预.话, ...(提 || 汇 ? { 核对码: 汇 ? `${提}.${汇}` : 提 } : {}) };
 };
 

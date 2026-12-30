@@ -1,7 +1,7 @@
 /**
  * 设置页配提成公式时的两样只读数（T-0699）：拿他名下真实项目试算要的取值、存了会当场固定几个。只给能配公式的人（能配每人提成比例），切换视图里不给；一个字不写库
  */
-import { 包库 } from "@/lib/pack-db";
+import { 包库, 整库 } from "@/lib/pack-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 看全部 } from "@/lib/team-scope";
@@ -33,7 +33,7 @@ export async function 读公式试算(me: { id: string; role: string }, userId: 
   const org = await 读组织();
   if (!能配每人提成比例(me, org)) return { ok: false, error: "没有权限改提成公式" };
   if (!每人选口径开着()) return { ok: false, error: "「每人选结算口径」没开，先打开再配公式" };
-  if (typeof userId !== "string" || !(await 可配的人(prisma, org, userId, await 读按人提成比例()))) return { ok: false, error: "有人已经不在组织里了（离职或停用），刷新看看" };
+  if (typeof userId !== "string" || !(await 可配的人(整库("财务"), org, userId, await 读按人提成比例()))) return { ok: false, error: "有人已经不在组织里了（离职或停用），刷新看看" };
   return 看全部(async () => {
     const 费用们 = await 读公式费用项们(prisma);
     const 问题 = 公式 === undefined ? null : 公式问题(公式, 费用们);
@@ -63,12 +63,12 @@ export async function 读公式试算(me: { id: string; role: string }, userId: 
 
 /** 和保存时补固定同一批项目、同一个判断（算固定），只是不写 */
 async function 数会固定(userId: string, f: 公式, 费用们: Parameters<typeof 就绪>[1]): Promise<会固定数> {
-  const 口 = await 事务里负责人的口径(prisma, userId);
+  const 口 = await 事务里负责人的口径(整库("财务"), userId);
   const 已配 = 口.口径 === "公式" && 就绪(口.公式 ?? null, 费用们);
-  const 待 = 已配 ? await 旧公式算不出的(prisma, userId, 口.公式 as 存的公式) : await 待固定的项目(prisma, userId, { settleStatus: 结算状态值.已确认 }), 合 = new Map<string, number>();
+  const 待 = 已配 ? await 旧公式算不出的(整库("财务"), userId, 口.公式 as 存的公式) : await 待固定的项目(prisma, userId, { settleStatus: 结算状态值.已确认 }), 合 = new Map<string, number>();
   let 条数 = 0;
   for (const p of 待.slice(0, 会固定上限)) {
-    const r = await 算固定(prisma, p.id, undefined, undefined, { 版本: 1, ...f });
+    const r = await 算固定(整库("财务"), p.id, undefined, undefined, { 版本: 1, ...f });
     if (!("数据" in r)) continue;
     条数++;
     const 币 = r.数据.fixedCurrency ?? "CNY";

@@ -9,7 +9,7 @@
  *   - 外币结算没有赢单日汇率：知道哪天进的订单 = 写之前自动取；不知道 = 这一单不写，先在项目里补。
  */
 import { createHash } from "node:crypto";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, 整库 } from "@/lib/pack-db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能填结算, 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
@@ -234,7 +234,7 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
       if (底格) {
         if (Number(底格.新) < 0) 停(底格, "底价要大于 0");
         else if (底?.fixedAt) 停(底格, 撤销再改话);
-        else if (me.id !== p.ownerId && !(await 看全部(() => 财务能写底价(prisma, p.ownerId, 底, org)))) 停(底格, 本人填过底价话);
+        else if (me.id !== p.ownerId && !(await 看全部(() => 财务能写底价(整库("财务"), p.ownerId, 底, org)))) 停(底格, 本人填过底价话);
         else if (已确认 && !选项.带确认) 停(底格, 首批不补底价话, "暂缓");
       }
       if (凭证 && 有票单.has(p.id)) 停(取("已开票金额"), "这一单录了发票，已开票金额跟发票走，请在「发票明细」里改");
@@ -252,7 +252,7 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
       const 写结算 = !已确认 && 后("结算金额") !== null && [...结算格们, 结算底价名, "已开票金额"].some((k) => 取(k));
       if (汇率开 && 结币 && 结币 !== "CNY" && (写结算 || 取("结算确认状态")) && !原行.汇率.has(`${p.id} ${结币}`)) {
         // 只填确认、没动结算金额的也一样：知道哪天就自动取（确认那一步同事务先落汇率再确认），不知道就拒
-        const 日 = await 看全部(() => 赢单日(prisma, p.id));
+        const 日 = await 看全部(() => 赢单日(整库("财务"), p.id));
         外币缺汇率.push({ 订单编号: p.id, 币种: 结币, 日 });
         if (!写结算 && 日 === null) 停(取("结算确认状态"), 外币缺汇率话);
       }
@@ -327,7 +327,7 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
     const p = 单们.get(r.订单编号)!, 底 = 底价行.get(p.id), 底格 = 有(结算底价名);
     if (!有("结算确认状态") && !(底格 && p.settleStatus === 已确认字)) continue;
     const 币 = (有("结算币种")?.新 as string | undefined) ?? p.settleCurrency ?? p.currency;
-    const f = await 看全部(() => 算固定(prisma, p.id, 现在, {
+    const f = await 看全部(() => 算固定(整库("财务"), p.id, 现在, {
       settleAmount: (有("结算金额")?.新 as number | undefined) ?? p.settleAmount, settleCurrency: 币,
       basePrice: (底格?.新 as number | undefined) ?? 底?.basePrice ?? null, basePriceCurrency: 底格 ? 币 : 底?.basePriceCurrency ?? null,
       会取汇率: 待取.get(p.id) ?? null, 项目改: 公式项目改of(r, 有),
