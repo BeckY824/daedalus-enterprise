@@ -59,6 +59,11 @@ const 可写: Record<string, string[]> = {
   // 企业版教练主题（11-17）：发起时填主题、内容，回复时填内容（customers/[id]/coach-topic-actions.ts）；发出后都不能改
   EntCoachTopic: ["title", "body"],
   EntCoachReply: ["body"],
+  // 老手点评「改一句」填的改后那句（T-0664）
+  EntCoachEdit: ["revised"],
+  // 打法（T-0670）：话术库「打法」页签里填；退回时填意见（packs/coach/ui/playbook-actions.ts）
+  EntPlaybook: ["title", "bizLine", "stage", "signal"],
+  EntPlaybookVersion: ["judge", "say", "avoid", "rejectNote"],
   // 话术库（2026-12-11）：新建 / 编辑话术、场景改名（script-library/actions.ts → packs/coach/lib/script-lib.ts）
   EntScript: ["title", "body", "sceneId", "bizLine"],
   EntScriptScene: ["name"],
@@ -817,6 +822,22 @@ const 派生: Record<string, Record<string, string>> = {
     closedAt: "关闭的时刻，系统写", deletedAt: "系统管理员删除时系统写（只打记号）",
   },
   EntCoachReply: { topicId: "回在哪个主题下，系统定", userId: "回复人，当前登录账号" },
+  // 老手点评（T-0664）：packs/coach/lib/coach-topic-db.ts 写；只增不改，改第二次是再加一行
+  EntCoachNod: { replyId: "认可的是哪条回复，点「认可」时定", userId: "点认可的人，当前登录账号", at: "点认可的时刻，系统写" },
+  EntCoachEdit: {
+    replyId: "改的是哪条回复，点「改一句」时定", userId: "改的人，当前登录账号", sentence: "点的是第几句，按断句算",
+    original: "那一句的原文，存时从回复正文里取，留着对照", at: "改的时刻，系统写",
+  },
+  // 打法（T-0670）：packs/coach/lib/playbook-db.ts 写；标题、情况、正文在「打法」页签里填
+  EntPlaybook: {
+    layer: "行业 / 教练，新建时定，之后不能换层", authorId: "教练层的作者，新建时当前登录账号；行业层空",
+    liveVersion: "正在用第几版：审过、退回到某版时系统改", deletedAt: "只打删除记号，系统写",
+  },
+  EntPlaybookVersion: {
+    playbookId: "哪条打法的版本，系统定", no: "第几版，系统递增", editorId: "这一版最后改的人，当前登录账号",
+    editorIds: "改过这一版的所有人，系统记；这些人都不能审", status: "草稿 / 待审 / 生效……：送审、撤回、审过、退回时系统改",
+    submittedAt: "送审时刻，系统写", reviewerId: "审的人，当前登录账号", reviewedAt: "审的时刻，系统写",
+  },
   // 企业版录音点评的录音（2026-11-22，迁移 162，录音点评 PR2）：lib/enterprise/recording/rec-db.ts 系统写，界面只传文件、点放弃
   EntCoachRecording: {
     projectId: "在哪个项目上开始的，开始时定", authorId: "录 / 传的人，当前登录账号（不能代别人）", status: "上传中 / 待提交 / 已放弃……：传完、放弃时系统改",

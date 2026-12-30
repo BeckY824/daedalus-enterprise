@@ -26,9 +26,9 @@ beforeAll(async () => {
     import CoachTopics from '@/packs/coach/ui/projects/id/CoachTopics';
     const root=createRoot(document.getElementById('root'));
     window.__render=(回复们,暗)=>{
-      let 们=回复们.map((r,i)=>({id:'r'+i,name:'项目负责人甲',createdAt:'2026-11-17T03:00:00.000Z',是负责人:true,认可:[],我认可了:false,能点评:true,改句:[],...r}));
+      let 们=回复们.map((r,i)=>({id:'r'+i,name:'项目负责人甲',createdAt:new Date(3*36e5).toISOString(),是负责人:true,认可:[],我认可了:false,能点评:true,改句:[],...r}));
       const 画=()=>root.render(<ConfigProvider theme={{algorithm:暗?theme.darkAlgorithm:theme.defaultAlgorithm}}><App><div style={{maxWidth:'min(640px, calc(100vw - 24px))',margin:'12px auto'}}>
-        <CoachTopics 数据={{能发:false,项目名:'示例项目',当前节点:'线索验证',待回复数:0,冻结:false,填写人:null,负责人:null,们:[{id:'t1',node:'线索验证',title:'先问清预算',body:'下次沟通先确认预算范围',status:'已回复',createdAt:'2026-11-17T02:00:00.000Z',closedAt:null,
+        <CoachTopics 数据={{能发:false,项目名:'示例项目',当前节点:'线索验证',待回复数:0,冻结:false,填写人:null,负责人:null,们:[{id:'t1',node:'线索验证',title:'先问清预算',body:'下次沟通先确认预算范围',status:'已回复',createdAt:new Date(2*36e5).toISOString(),closedAt:null,
           作者:{id:'u1',name:'教练甲',身份:'销售教练'},关的人:null,回复们:们,能回:false,能关:false,能删:false}]}}/></div></App></ConfigProvider>);
       window.__改数据=(n,id,句,原句,改后)=>{们=们.map((r)=>r.id!==id?r:n==='认可'?{...r,我认可了:true,认可:[...r.认可,{id:'me',name:'我本人',at:''}]}
         :n==='撤回'?{...r,我认可了:false,认可:r.认可.filter((x)=>x.id!=='me')}:{...r,改句:[...r.改句.filter((e)=>e.句!==句),{句,原句,改后,name:'我本人',at:''}]});};

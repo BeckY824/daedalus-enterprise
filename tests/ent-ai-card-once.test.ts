@@ -291,7 +291,7 @@ describe("出卡留底：撤销（T-1672）", () => {
 
   it.each([false, true])("主连接被别的事务占住 3 秒，删记号照样成（留底开关 %s）", async (开) => {
     if (开) await 出();
-    await prisma.entAiCardOnce.create({ data: { userId: mocks.user.id, key: `${号}:1`, result: JSON.stringify({ 记录: "r7", 客户: "c1", 摘要: "x" }), at: new Date() } });
+    await prisma.entAiCardOnce.create({ data: { userId: mocks.user.id, key: `${号}:1`, result: JSON.stringify({ 记录: "r7", 客户: "c1", 摘要: "x" }), at: new Date(0) } });
     const 占 = prisma.$transaction(async (tx) => { await tx.user.count(); await new Promise((r) => setTimeout(r, 3000)); }, { timeout: 8000 });
     await new Promise((r) => setTimeout(r, 50));
     await 删卡记号(mocks.user.id, "r7", "没有这个号");

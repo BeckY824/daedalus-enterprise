@@ -34,8 +34,8 @@ beforeAll(async () => {
     const root=createRoot(document.getElementById('root'));
     const 长名='销售教练'+'X'.repeat(50), 长项目='项目名很长'+'Y'.repeat(120), 长题='主题'+'很长'.repeat(19);
     const 长文='建议先问清预算'.repeat(30)+'Z'.repeat(200);
-    const 条=(id,status,能,extra={})=>({id,node:'线索验证',title:长题+id,body:长文,status,createdAt:'2026-11-17T02:00:00.000Z',closedAt:status==='已关闭'?'2026-11-17T05:00:00.000Z':null,
-      作者:{id:'u1',name:长名,身份:'销售教练'},关的人:null,回复们:[{id:'r'+id,name:'负责人'+'W'.repeat(40),body:'收到'+'N'.repeat(150),createdAt:'2026-11-17T03:00:00.000Z',是负责人:true,认可:[],我认可了:false,能点评:false,改句:[]}],
+    const 条=(id,status,能,extra={})=>({id,node:'线索验证',title:长题+id,body:长文,status,createdAt:new Date(2*36e5).toISOString(),closedAt:status==='已关闭'?new Date(5*36e5).toISOString():null,
+      作者:{id:'u1',name:长名,身份:'销售教练'},关的人:null,回复们:[{id:'r'+id,name:'负责人'+'W'.repeat(40),body:'收到'+'N'.repeat(150),createdAt:new Date(3*36e5).toISOString(),是负责人:true,认可:[],我认可了:false,能点评:false,改句:[]}],
       能回:能,能关:能,能删:能,...extra});
     const 数据={们:[条('1','待回复',true),条('2','已回复',true),条('3','已关闭',false),条('4','已关闭',false,{关的人:'组长甲'})],能发:true,
       填写人:{id:'u1',name:长名,身份:'销售教练'},负责人:{id:'u2',name:'负责人'+'W'.repeat(40)},项目名:长项目,当前节点:'线索验证',待回复数:1,冻结:false};

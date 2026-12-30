@@ -5,7 +5,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 包库带原始 } from "@/lib/pack-db";
-import { 打法写 } from "@/lib/team-scope";
+import { 打法写 } from "@/lib/playbook-write-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 一条打法, 打法层 } from "@/lib/playbook-slot";
 

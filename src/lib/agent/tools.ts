@@ -26,7 +26,7 @@ import { 不含已隐藏句 } from "@/lib/enterprise/history-hide-text";
 import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { calendarColumns, readCalendarSorted } from "./calendar-query";
-import { 公海页名单, 公海页位数, 按本页范围, 按本页说法, 没按本页, 页面范围条件 } from "./pool-page-scope"; import { 查数口径, 查表口径, 记本人数 } from "./follow-mine"; import { 记复盘数 } from "./follow-board"; import { 客户数口径, 查客户表口径, 补零行, 本人零位话, 跟进状态写错 } from "./customer-scope"; import { 归属分组, 数客户的问法, 范围零位话, 范围说法, 查表零位话, type 客户范围 } from "./empty-answer";
+import { 公海页名单, 公海页位数, 按本页范围, 按本页说法, 没按本页, 页面范围条件 } from "./pool-page-scope"; import { 查数口径, 查表口径, 记本人数 } from "./follow-mine"; import { 记复盘数 } from "./follow-board"; import { 客户数口径, 查客户表口径, 补零行, 本人零位话, 看得到零位话, 跟进状态写错 } from "./customer-scope"; import { 归属分组, 数客户的问法, 范围零位话, 范围说法, 查表零位话, type 客户范围 } from "./empty-answer";
 import { beijingDay } from "@/lib/business-clock";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 公海页回收默认我的, 回收匹配们, 回收前几位, 回收排好, 回收收尾, 认回收天内 } from "./recycle-answer";
@@ -357,7 +357,7 @@ export const TOOLS: Tool[] = [
       const cond = [页 && 页.话.replace("；", ""), q && `「${q}」`, channel && `渠道 ${channel}`, owner && `负责人 ${owner}`, status && `状态 ${status}`, decision && `决策 ${decision}`, 区间说法(建档, "建档"), 区间说法(预签, "预计签约"), 回收天内 !== null && `${回收天内} 天内进公海`, 回收模式 && 回收天内 === null && "即将回收按剩余天数排"].filter(Boolean).join("、") || "全部";
       const 起算话 = 起算客户 ? 起算说明话(await 读统计起算日()) : "";
       if (起算话) (data as Record<string, unknown>).起算说明 = 回收模式 ? `total 和 customers 都只算建档在起算日及以后的${起算话}` : `上面的 total / 分组只算建档在起算日及以后的；下面 customers 列出来的行没按起算日截，可能含起算日以前建档的${起算话}`;
-      if (!total && !rows.length && 企 && !q && !owner && !channel && (范围 === "mine" || 数客户的问法(ctx.问题) || 公话)) (data as Record<string, unknown>).本人零位 = 范围 === "mine" ? 本人零位话(cond !== "全部", 起算话) : 范围零位话(范围, cond !== "全部", `${隐藏数 ? `（${不含已隐藏句(隐藏数)}）` : ""}${公话}${起算话}`);
+      if (!total && !rows.length && 企 && !q && !owner && !channel && (范围 === "mine" || 数客户的问法(ctx.问题) || 公话)) (data as Record<string, unknown>).本人零位 = 范围 === "mine" ? 看得到零位话(ctx.问题, ctx.b.customer, 另有, cond !== "全部", 起算话) ?? 本人零位话(cond !== "全部", 起算话) : 范围零位话(范围, cond !== "全部", `${隐藏数 ? `（${不含已隐藏句(隐藏数)}）` : ""}${公话}${起算话}`);
       if (total || ((非别 || 起算客户) && rows.length)) {
         // 开关开着：人数只认 total（不含别线公海客户）；列出的行里有别线只给名的，补一句不带数字的说明；total 为 0 时直说可算进来的没有
         const 别话 = 别线.size ? "；另有别业务线公海客户只给名、没算进计数" : "";

@@ -135,8 +135,8 @@ describe("竖线：列数、正文、已知盲区", () => {
 
 describe("产出方：回答提示词要求模型把格子里的 | 写成 \\|", () => {
   it("finalPrompt 里有这条，且模板字符串里写的是 \\\\|（到模型那儿是 \\|）", () => {
-    const 源码 = readFileSync("src/lib/agent/run.ts", "utf8");
-    const 段 = 源码.slice(源码.indexOf("const finalPrompt = `"), 源码.indexOf("const 组织回答"));
+    const 源码 = readFileSync("src/lib/agent/material.ts", "utf8");
+    const 段 = 源码.slice(源码.indexOf("export function 最终要求"));
     expect(段).toContain("写成 \\\\|，例如 区域\\\\|主体；全角「｜」照原样写");
   });
 });

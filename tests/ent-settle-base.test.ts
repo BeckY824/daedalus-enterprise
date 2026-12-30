@@ -307,7 +307,6 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/app/(app)/customers/[id]/ai.ts": "误中：客户详情 AI 取签约记录 amount",
     "src/app/(app)/dashboard/page.tsx": "不改：首页「本月签约」读旧签约表 contract.amount，不是项目金额（拆单第 3 节，上线前在 3703 核一眼）",
     "src/packs/board/ui/overview/data.ts": "误中：团队版复盘读签约表 contract.amount",
-    "src/packs/channels/ui/ai.ts": "误中：渠道 AI 取签约记录 amount",
     "src/lib/enterprise/merge-request.ts": "误中：项目回款（entProjectPayment）的 amount，不是项目金额",
     "src/lib/agent/project-tools.ts": "误中：项目回款的 amount",
     "src/lib/enterprise-import/apply.ts": "C：导入写入侧；这里命中的 amount: true 是商机预览读数，不是展示金额",

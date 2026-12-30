@@ -24,6 +24,9 @@ beforeEach(async () => {
   vi.restoreAllMocks();
 });
 
+/** 第几天，只拿来当格式样本 */
+const 日 = (n: number) => new Date(n * 864e5).toISOString().slice(0, 10);
+
 describe("麦麦出卡留底", () => {
   it("开关关着：一行不写，卡一字不动", async () => {
     开.v = false;
@@ -129,14 +132,14 @@ describe("麦麦出卡留底", () => {
 
   it("只是写法不同（时间写法、键序、空串、空数组、空格子）：改了＝空", () => {
     expect(逐格比(
-      { nextAt: "2027-01-05 10:00", 现: { a: 1, b: "x" }, 表: [{ kind: "phone", value: "1" }], 备: "", 空表: [], 格: {} },
-      { nextAt: "2027-01-05T10:00:00", 现: { b: "x", a: 1, c: "" }, 表: [{ value: "1", kind: "phone" }], 备: null, 格: { d: undefined, e: [] } },
+      { nextAt: `${日(5)} 10:00`, 现: { a: 1, b: "x" }, 表: [{ kind: "phone", value: "1" }], 备: "", 空表: [], 格: {} },
+      { nextAt: `${日(5)}T10:00:00`, 现: { b: "x", a: 1, c: "" }, 表: [{ value: "1", kind: "phone" }], 备: null, 格: { d: undefined, e: [] } },
     )).toEqual({});
-    expect(Object.keys(逐格比({ nextAt: "2027-01-05 10:00", at: "2027-01-05" }, { nextAt: "2027-01-05 11:00", at: "2027-01-06" }))).toEqual(["nextAt", "at"]);
+    expect(Object.keys(逐格比({ nextAt: `${日(5)} 10:00`, at: 日(5) }, { nextAt: `${日(5)} 11:00`, at: 日(6) }))).toEqual(["nextAt", "at"]);
   });
 
   it("时刻后面带文字的按文字比：改了文字要比得出来", () => {
-    expect(Object.keys(逐格比({ at: "2027-01-05 10:00 上午" }, { at: "2027-01-05 10:00（改在门口）" }))).toEqual(["at"]);
+    expect(Object.keys(逐格比({ at: `${日(5)} 10:00 上午` }, { at: `${日(5)} 10:00（改在门口）` }))).toEqual(["at"]);
   });
 
   // 建客户卡：出卡原样 → 卡画出来时系统补五格、号码并进联系方式几行
