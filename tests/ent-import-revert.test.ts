@@ -141,6 +141,16 @@ describe("撤回", () => {
     expect(留?.名称).not.toBe(c.id);
   });
 
+  it("客户名里夹着号码、又在公海：留下明细里打码，不露原号", async () => {
+    const id = await 导([客户表([["C4", "编的厂 13800000004", "13800000004", "张伟", "A", ""]])]);
+    const c = await prisma.customer.findFirstOrThrow({ where: { contacts: { some: { phone: "13800000004" } } } });
+    await prisma.customer.update({ where: { id: c.id }, data: { remark: "我们补的备注" } });
+    await prisma.customerPool.create({ data: { customerId: c.id } });
+    const 名 = (await 撤回一批(id, 我)).留下.find((x) => x.外部ID === "C4")?.名称;
+    expect(名).toContain("编的厂");
+    expect(名).not.toContain("13800000004");
+  });
+
   it("导入后改过的、导入不碰的格子被填过的：留下不动，原因记下来；别的照撤", async () => {
     const id = await 导([客户表(), 线索表()]);
     await prisma.customer.updateMany({ where: { name: "宁波海川贸易" }, data: { remark: "我们补的备注" } });

@@ -289,12 +289,12 @@ async function 名称(tx: Tx, e: 实体, id: string, written: 值表): Promise<s
   const 现 = await 读现值(tx, e, id);
   const v = 现 ?? written;
   const 名 = String((e === "followup" ? v.title : v.name) ?? "").trim();
-  if (名) return 名;
   // 没名字的也不报 cuid。客户全称选填（11-19）：报简称 → 客户编号（同 客户显名）；联系人（客户电话带出来的常没姓名）：报是哪位客户的
   if (e === "customer") {
     const c = await tx.customer.findUnique({ where: { id }, select: { ...显名列, pool: { select: { customerId: true } } } });
-    if (c) return 公海名打码(客户显名(c), !!c.pool);
+    if (c) return 公海名打码(名 || 客户显名(c), !!c.pool);
   }
+  if (名) return 名;
   return e === "contact" && v.customerId ? `${await 名称(tx, "customer", String(v.customerId), {})}的联系人` : id;
 }
 
