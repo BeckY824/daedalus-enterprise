@@ -12,11 +12,11 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 新功能开着, 能力表, 注入授权读取 } from "@/lib/capability";
 import { 读组织于 } from "@/lib/enterprise/org";
-import { 可看的线, 能看这条话术, 能看话术库, 能写话术, 能改话术, 能管场景, 话术口径 } from "@/lib/enterprise/script-perm";
-import { 读话术库角色, 存话术库角色, 能进话术库, 话术库默认角色 } from "@/lib/enterprise/script-roles";
+import { 可看的线, 能看这条话术, 能看话术库, 能写话术, 能改话术, 能管场景, 话术口径 } from "@/packs/coach/lib/script-perm";
+import { 读话术库角色, 存话术库角色, 能进话术库, 话术库默认角色 } from "@/packs/coach/lib/script-roles";
 import { 企业版根目录, 企业版亮项, 企业版页名 } from "@/lib/enterprise/nav";
 import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switches";
-import { 默认场景们, 读场景, 查话术, 新建话术, 改话术, 删话术, 读一条, 新增场景, 改场景名, 停用场景 } from "@/lib/enterprise/script-lib";
+import { 默认场景们, 读场景, 查话术, 新建话术, 改话术, 删话术, 读一条, 新增场景, 改场景名, 停用场景 } from "@/packs/coach/lib/script-lib";
 
 type 人 = { id: string; role: string };
 const 角色们 = ["director", "sales_mgr", "sales", "coach", "admin", "marketing_mgr"] as const;
@@ -77,7 +77,7 @@ describe("功能开关两态", () => {
   });
   it("页面和每个动作都先看开关（源码守：未打开页 / 没开话）", () => {
     const 页 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/script-library/page.tsx"), "utf8");
-    const 动作 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/script-library/actions.ts"), "utf8");
+    const 动作 = fs.readFileSync(path.resolve(__dirname, "../src/packs/coach/ui/script-library/actions.ts"), "utf8");
     expect(页).toMatch(/if \(!新功能开着\(能力表\.话术库\)\) return <NoAccessPage 类型="未打开" \/>;/);
     expect(动作).toMatch(/if \(!新功能开着\(能力表\.话术库\)\) return \{ ok: false, 错: 没开话 \}/);
     expect((动作.match(/const g = await 门\(\)/g) ?? []).length).toBe(6);
@@ -111,7 +111,7 @@ describe("权限各角色", () => {
     expect(await 能进话术库(人们.director, org)).toBe(true);
   });
   it("接口：六个动作的门、页面、左栏入口都过 能进话术库；录音加精提名不经这一道", () => {
-    const 动作 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/script-library/actions.ts"), "utf8");
+    const 动作 = fs.readFileSync(path.join(process.cwd(), "src/packs/coach/ui/script-library/actions.ts"), "utf8");
     const 页 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/script-library/page.tsx"), "utf8");
     const 壳 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/layout.tsx"), "utf8");
     expect(动作).toMatch(/if \(!\(await 能进话术库\(me, org\)\)\) return \{ ok: false, 错: 没开话 \}/);
@@ -121,7 +121,7 @@ describe("权限各角色", () => {
     expect(动作).toMatch(/只有系统管理员能改谁能用话术库/);
   });
   it("存话术库名单：先查开关、权限用 能改后台设置（不管设置的系统管理员不能改）、一个角色都不勾拦下（1212A-65b）", () => {
-    const 动作 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/script-library/actions.ts"), "utf8");
+    const 动作 = fs.readFileSync(path.join(process.cwd(), "src/packs/coach/ui/script-library/actions.ts"), "utf8");
     const 段 = 动作.slice(动作.indexOf("export async function 存话术库名单"));
     expect(段.indexOf("新功能开着(能力表.话术库)")).toBeGreaterThan(0);
     expect(段.indexOf("新功能开着(能力表.话术库)")).toBeLessThan(段.indexOf("能改后台设置(me, org)"));
@@ -131,8 +131,8 @@ describe("权限各角色", () => {
     expect(段.indexOf("至少选一个角色")).toBeLessThan(段.indexOf("存话术库角色("));
   });
   it("名单卡：用共享 Card + SaveButton，类名对得上 CSS（sl-roles 已没有）；页面里按 能改后台设置 显示", () => {
-    const 卡 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/script-library/ScriptRolesCard.tsx"), "utf8");
-    const css = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/script-library/script-library-page.css"), "utf8");
+    const 卡 = fs.readFileSync(path.join(process.cwd(), "src/packs/coach/ui/script-library/ScriptRolesCard.tsx"), "utf8");
+    const css = fs.readFileSync(path.join(process.cwd(), "src/packs/coach/ui/script-library/script-library-page.css"), "utf8");
     const 页 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/script-library/page.tsx"), "utf8");
     expect(卡).toContain('import SaveButton from "@/components/SaveButton"');
     expect(卡).toMatch(/<Card [^>]*className="wmod slib-roles"/);
@@ -262,7 +262,7 @@ describe("业务线可见：两线都做 / 部门判线 / 越线改删", () => {
     expect(能看这条话术(人们.sales_mgr, org, { bizLine: "通用" })).toBe(true);
   });
   it("动作层：改 / 删 / 新建都过 能看这条话术（源码守）", () => {
-    const 动作 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/script-library/actions.ts"), "utf8");
+    const 动作 = fs.readFileSync(path.resolve(__dirname, "../src/packs/coach/ui/script-library/actions.ts"), "utf8");
     expect((动作.match(/能改话术\(g\.me, g\.org, 条, g\.设\)/g) ?? []).length).toBe(2);
     expect((动作.match(/能看这条话术\(g\.me, g\.org, \{ bizLine: 场景值\(bizLine\) \}, g\.设\)/g) ?? []).length).toBe(2);
   });

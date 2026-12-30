@@ -18,7 +18,7 @@ const 例外: Record<string, [number, string]> = {
   "src/lib/agent/apply-project.ts": [14, "人点了确认以后按卡上的项目 id 写库、核对和留痕（其中一处只数看不看得到，回「不在了」），能不能写由各个写入动作自己判，不回给模型"],
   "src/lib/agent/customer-money-mask.ts": [2, "取沟通挂的项目 id 和查有没有要遮的项目，只回要不要抹金额的是或否，项目内容不带出去；不限公海是为了多遮，过口子会少看到项目、变成少遮"],
   "src/lib/agent/autofilled-note.ts": [1, "只认查项目、问数已经过了口子查出来的那几个项目 id，再按上下级和公海收窄，只回哪几格是自动填的"],
-  "src/lib/agent/coach-topic-tool.ts": [1, "只按 找项目 过了口子的项目 id 排掉已删的"],
+  "src/packs/coach/lib/agent/coach-topic-tool.ts": [1, "只按 找项目 过了口子的项目 id 排掉已删的"],
   "src/lib/agent/commission-own-fixed.ts": [4, "只取本人固定时负责或分到份的提成，回本人自己那份（固定时记着本人的、看得到的项目各查一次）；按这些 id 认只因建档看得到的；给已经过了口子的提成行补币种，只带币种"],
   "src/lib/agent/payment-direct.ts": [1, "只取本人负责、不在公海的项目挂的客户，用来认客户名"],
   "src/lib/agent/plan-reschedule.ts": [1, "认改期：在公海的、已结束的先去掉，只剩一个且自己能改下一步才回，文字按人打码、遮金额"],

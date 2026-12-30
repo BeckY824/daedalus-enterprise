@@ -123,7 +123,7 @@ export const 沟通有效数 = (数: { 总数: number; 无效数?: number }): { 
 
 /**
  * 地址栏：tv=topic 看主题（不给 = 沟通）；tw=mine（我发起的）| wait（待我回复）| all（全部，默认）；ts=待回复 | 已回复 | 已关闭（不给 = 全部状态）；p=页码。
- * 谁看得到哪条照 lib/enterprise/coach-topic.ts 能看主题（先判能看项目），取数在 coach-topic-db.ts 复盘主题of
+ * 谁看得到哪条照 packs/coach/lib/coach-topic.ts 能看主题（先判能看项目），取数在 coach-topic-db.ts 复盘主题of
  */
 export const 沟通档们 = ["talk", "topic", "eff"] as const;
 export type 沟通档 = (typeof 沟通档们)[number];

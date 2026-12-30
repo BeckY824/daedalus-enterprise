@@ -19,5 +19,5 @@ it("设置页样式里的 .set-nav 都圈在设置页里", () => {
 it("客户列表的列距只认自己的列，教练工作台不占客户页空状态的类名", () => {
   const 列 = readFileSync("src/app/(app)/customers/cust-default-cols.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   expect((列.match(/t[hd][^\s,{]*\.dl-col-\w+/g) ?? []).filter((s) => !s.includes(".cust-col"))).toEqual([]);
-  expect(readFileSync("src/app/(app)/coach-desk/coach-desk.css", "utf8")).not.toMatch(/\.cd-empty/);
+  expect(readFileSync("src/packs/coach/ui/coach-desk/coach-desk.css", "utf8")).not.toMatch(/\.cd-empty/);
 });

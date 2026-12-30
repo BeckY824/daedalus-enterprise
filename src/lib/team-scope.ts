@@ -136,7 +136,7 @@ const 主题写这段 = 全进程上下文<true>("主题写");
  */
 const 主题表 = new Set(["EntCoachTopic", "EntCoachReply", "EntCoachRecording"]);
 /**
- * 这一段里写教练主题两张表：已经过了 lib/enterprise/coach-topic.ts 的判定（coach-topic-db.ts 才调），只读角色的写也放。
+ * 这一段里写教练主题两张表：已经过了 packs/coach/lib/coach-topic.ts 的判定（coach-topic-db.ts 才调），只读角色的写也放。
  * 只放 主题表 那几张；包在里面写别的表照样拦。直接拿 prisma 写这几张表（没包）照样拦；切换视图照样拦（视图拦 在前、不看这里）
  */
 export function 主题写<T>(fn: () => Promise<T>): Promise<T> {

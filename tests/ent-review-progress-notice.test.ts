@@ -25,7 +25,7 @@ import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
 import { 点评后有进展, 点评进展种类, 合成摘要, 静音点评进展, 静音键, 静音项目of, 进展键 } from "@/lib/enterprise/review-progress-notice";
 import { 我的通知 } from "@/lib/enterprise/notify";
-import { 过能看项目的收件人 } from "@/lib/enterprise/coach-topic-db";
+import { 过能看项目的收件人 } from "@/packs/coach/lib/coach-topic-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 权限项目选 } from "@/lib/enterprise/permissions";
 import { 北京今天零点 } from "@/lib/research/ent-limits";

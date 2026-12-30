@@ -24,7 +24,7 @@ const plugin: Plugin = { name: "rec-panel-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import CoachTopics,{StartReviewButton} from '@/app/(app)/projects/[id]/CoachTopics';
+    import CoachTopics,{StartReviewButton} from '@/packs/coach/ui/projects/id/CoachTopics';
     import {RecPanelHost} from '@/components/CoachRecorder/panel-host';
     import {开录音面板} from '@/components/CoachRecorder/panel-store';
     const root=createRoot(document.getElementById('root'));

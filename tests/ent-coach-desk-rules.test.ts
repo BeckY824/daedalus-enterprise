@@ -1,12 +1,12 @@
 /**
- * 6.3 主管工作台触发规则（lib/enterprise/coach-desk-rules.ts）纯判定：默认值、五条各自开 / 关 / 改天数、时刻跨点（注入时钟）、存值校验。
+ * 6.3 主管工作台触发规则（packs/coach/lib/coach-desk-rules.ts）纯判定：默认值、五条各自开 / 关 / 改天数、时刻跨点（注入时钟）、存值校验。
  * 时钟全是注入的固定时刻，期望值按输入算，不写死日历日期。
  */
 import { describe, it, expect } from "vitest";
 import {
   默认触发配置, 复制默认, 解读配置, 规整整份, 判项目, 触发键们,
   type 项目事实, type 触发配置, type 卡点事实, type 主题事实,
-} from "@/lib/enterprise/coach-desk-rules";
+} from "@/packs/coach/lib/coach-desk-rules";
 
 const 天 = 24 * 3600 * 1000;
 const 现在 = new Date(4_000_000_000_000);

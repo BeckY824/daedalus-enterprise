@@ -79,8 +79,8 @@ export const 能力表 = {
   战前速览: "prebrief", // agent/prebrief.ts、agent/prebrief-actions.ts（新增，授权含它才开；增强层，可关）
   见面提醒: "prebrief-push", // T-0738 见客户前 1 小时提醒：enterprise/prebrief-push.ts（付费，新增，用 新功能开着()：没设 = 关；还要战前速览开着）
   个人资产导出: "personal-export", // enterprise/personal-export.ts（新增，同上；无页面入口）
-  主管工作台: "coach-desk", // 二阶段 6.3 主管工作台（lib/enterprise/coach-desk-config.ts；新增，默认关，用 新功能开着()：没设 = 关；设置页开关写这一键）
-  能力打分: "skill-score", // 二阶段 6.3 第四块 五项能力打分（lib/enterprise/skill-score-db.ts；新增，默认关，用 新功能开着()：没设 = 关；与主管工作台 coach-desk、话术库各自一键）
+  主管工作台: "coach-desk", // 二阶段 6.3 主管工作台（packs/coach/lib/coach-desk-config.ts；新增，默认关，用 新功能开着()：没设 = 关；设置页开关写这一键）
+  能力打分: "skill-score", // 二阶段 6.3 第四块 五项能力打分（packs/coach/lib/skill-score-db.ts；新增，默认关，用 新功能开着()：没设 = 关；与主管工作台 coach-desk、话术库各自一键）
   场景引导: "onboarding-guide", // 新成员场景引导浮层（二阶段 7.1，lib/enterprise/guide.ts；新增，现状模式关）
 } as const;
 

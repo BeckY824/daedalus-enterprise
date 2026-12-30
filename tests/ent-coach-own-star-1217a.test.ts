@@ -11,8 +11,8 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 清能力缓存, 注入能力载入器, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
 import { 注入授权读取 } from "@/lib/capability";
 import { 读组织于 } from "@/lib/enterprise/org";
-import { 能进话术库 } from "@/lib/enterprise/script-roles";
-import { 提名, 撤销提名, 驳回提名, 确认提名, 查待确认, 能进待确认 } from "@/lib/enterprise/recording-star";
+import { 能进话术库 } from "@/packs/coach/lib/script-roles";
+import { 提名, 撤销提名, 驳回提名, 确认提名, 查待确认, 能进待确认 } from "@/packs/coach/lib/recording-star";
 
 type 人 = { id: string; role: string; name: string };
 const 人们: Record<string, 人> = {};

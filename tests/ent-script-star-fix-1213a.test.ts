@@ -34,9 +34,9 @@ import { 注入授权读取 } from "@/lib/capability";
 import { 清能力缓存 } from "@/lib/capability-store";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";
-import { 读场景, 查话术, 改场景名, 停用场景, 确保默认场景 } from "@/lib/enterprise/script-lib";
-import { 提名, 撤销提名, 确认提名, 查待确认 } from "@/lib/enterprise/recording-star";
-import { 删话术 } from "@/lib/enterprise/script-lib";
+import { 读场景, 查话术, 改场景名, 停用场景, 确保默认场景 } from "@/packs/coach/lib/script-lib";
+import { 提名, 撤销提名, 确认提名, 查待确认 } from "@/packs/coach/lib/recording-star";
+import { 删话术 } from "@/packs/coach/lib/script-lib";
 
 type 人 = { id: string; role: string; name: string };
 const 人们: Record<string, 人> = {};
@@ -215,7 +215,7 @@ describe("④ 补种四条一个事务", () => {
 
 describe("⑤⑥⑦ 重提：条件带 scriptId、审计带原话术和原确认人、待确认「提名于」按这一次", () => {
   it("源码：重提的条件更新 where 带 scriptId", () => {
-    const 源 = fs.readFileSync(path.resolve(__dirname, "../src/lib/enterprise/recording-star.ts"), "utf8");
+    const 源 = fs.readFileSync(path.resolve(__dirname, "../src/packs/coach/lib/recording-star.ts"), "utf8");
     expect(源).toMatch(/updateMany\(\{ where: \{ id: 有\.id, status: 重提自, scriptId: 有\.scriptId \}/);
   });
   it("话术被删后重提：审计 detail 带原话术 id、原确认人 id", async () => {

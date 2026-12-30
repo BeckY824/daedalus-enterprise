@@ -59,12 +59,12 @@ const 可写: Record<string, string[]> = {
   // 企业版教练主题（11-17）：发起时填主题、内容，回复时填内容（customers/[id]/coach-topic-actions.ts）；发出后都不能改
   EntCoachTopic: ["title", "body"],
   EntCoachReply: ["body"],
-  // 话术库（2026-12-11）：新建 / 编辑话术、场景改名（script-library/actions.ts → lib/enterprise/script-lib.ts）
+  // 话术库（2026-12-11）：新建 / 编辑话术、场景改名（script-library/actions.ts → packs/coach/lib/script-lib.ts）
   EntScript: ["title", "body", "sceneId", "bizLine"],
   EntScriptScene: ["name"],
-  // 录音加精（2026-12-11）：提名理由、驳回理由由人填（script-library/star-actions.ts → lib/enterprise/recording-star.ts）
+  // 录音加精（2026-12-11）：提名理由、驳回理由由人填（script-library/star-actions.ts → packs/coach/lib/recording-star.ts）
   EntRecordingStar: ["note", "rejectNote"],
-  // 能力打分（2026-12-13）：上级 / 本人打的五项分（skill-score/actions.ts 提交能力分 → lib/enterprise/skill-score-entry.ts）
+  // 能力打分（2026-12-13）：上级 / 本人打的五项分（skill-score/actions.ts 提交能力分 → packs/coach/lib/skill-score-entry.ts）
   EntSkillScore: ["cognition", "expertise", "relationship", "negotiation", "execution"],
   // 企业版沟通标记（2026-10-26）：记项目沟通 / 建档向导一起写，沟通弹窗里选阶段、选客户是否明确回复
   EntFollowUpMark: ["phase", "replied"],
@@ -797,7 +797,7 @@ const 派生: Record<string, Record<string, string>> = {
     dedupeKey: "同一事件不重复发的键，系统生成", readAt: "铃铛里点已读 / 全部已读时系统写",
     feishuStatus: "推飞书的结果，系统写", feishuError: "没推 / 失败的原因，系统写", feishuAt: "推飞书的时刻，系统写",
   },
-  // 企业版教练主题（2026-11-17，迁移 144）：lib/enterprise/coach-topic-db.ts 系统写
+  // 企业版教练主题（2026-11-17，迁移 144）：packs/coach/lib/coach-topic-db.ts 系统写
   EntCoachTopic: {
     projectId: "发在哪个项目，发起时定", node: "发起那一刻项目在哪个节点，系统写", authorId: "填写人，当前登录账号（不能代别人发）",
     authorRole: "发起身份（销售教练 / 实线上级……），发起那一刻系统写，署名按它",
@@ -1020,46 +1020,46 @@ const 派生: Record<string, Record<string, string>> = {
  */
 type 系统事实项 = { 写入方: string[]; 说明: string; 仓库外?: string; 漏写?: string };
 const 系统事实: Record<string, Record<string, 系统事实项>> = {
-  // 话术库（2026-12-11，迁移 20261211120000）：lib/enterprise/script-lib.ts 系统写
+  // 话术库（2026-12-11，迁移 20261211120000）：packs/coach/lib/script-lib.ts 系统写
   EntScript: {
-    sourceKind: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "手写 / 录音：新建时按入口定，用户界面不选（录音加精确认时写）" },
-    sourceRecordingId: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "来源录音 id：录音加精时系统写，手写为空" },
-    createdById: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "创建人，当前登录账号（不能代别人）" },
-    deletedAt: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "删除时系统写的软删时刻" },
+    sourceKind: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "手写 / 录音：新建时按入口定，用户界面不选（录音加精确认时写）" },
+    sourceRecordingId: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "来源录音 id：录音加精时系统写，手写为空" },
+    createdById: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "创建人，当前登录账号（不能代别人）" },
+    deletedAt: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "删除时系统写的软删时刻" },
   },
-  // 录音加精（2026-12-11，迁移 20261211130000）：lib/enterprise/recording-star.ts 系统写
+  // 录音加精（2026-12-11，迁移 20261211130000）：packs/coach/lib/recording-star.ts 系统写
   EntRecordingStar: {
-    attachmentId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "被提名的录音附件，提名时按所点的录音定" },
-    followUpId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "录音所在沟通记录，提名时系统带上" },
-    status: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "待确认 / 已确认 / 驳回 / 撤销，随提名、确认、驳回、撤销动作系统改" },
-    nominatorId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "提名人，提名时记当前登录账号（不能代别人）" },
-    decidedById: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "确认 / 驳回的人，当前登录账号" },
-    decidedAt: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "确认 / 驳回时刻，系统写" },
-    scriptId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "确认后生成的话术 id，系统写" },
+    attachmentId: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "被提名的录音附件，提名时按所点的录音定" },
+    followUpId: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "录音所在沟通记录，提名时系统带上" },
+    status: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "待确认 / 已确认 / 驳回 / 撤销，随提名、确认、驳回、撤销动作系统改" },
+    nominatorId: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "提名人，提名时记当前登录账号（不能代别人）" },
+    decidedById: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "确认 / 驳回的人，当前登录账号" },
+    decidedAt: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "确认 / 驳回时刻，系统写" },
+    scriptId: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "确认后生成的话术 id，系统写" },
   },
   EntRecordingStarVote: {
-    starId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "这张票属于哪条提名，投票时系统带上" },
-    userId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "投票人，投票时记当前登录账号（不能代别人）" },
-    roles: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "这张票顶的确认人类别，系统按投票人身份算" },
+    starId: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "这张票属于哪条提名，投票时系统带上" },
+    userId: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "投票人，投票时记当前登录账号（不能代别人）" },
+    roles: { 写入方: ["src/packs/coach/lib/recording-star.ts"], 说明: "这张票顶的确认人类别，系统按投票人身份算" },
   },
-  // 能力打分（2026-12-13，迁移 20261213100000）：lib/enterprise/skill-score-entry.ts 系统写
+  // 能力打分（2026-12-13，迁移 20261213100000）：packs/coach/lib/skill-score-entry.ts 系统写
   EntSkillScore: {
-    month: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "月份，提交时按注入时钟（北京时间）算，不能选别的月" },
-    subjectId: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "被评人，提交时按所点的那一行定，服务端核过在打分范围内" },
-    party: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "上级 / 自评，按点的是「打分」还是「自评」定" },
-    raterId: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "打分人，当前登录账号（不能代别人）" },
-    revision: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "第几次写，首次 1、每覆盖一次 +1，系统算" },
-    ratedAt: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "最近一次提交时刻，系统写（注入时钟）" },
-    weightSource: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "当月用的权重来源（公司默认 / 单独一套），该人该月第一次有分时按当时设置锁定" },
-    weightVersion: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "当月用的权重版本号，同上锁定" },
-    weights: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "当月用的五项权重快照，同上锁定，之后改权重不回改" },
-    parties: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "写这一行时的参与方设置快照，系统写" },
+    month: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "月份，提交时按注入时钟（北京时间）算，不能选别的月" },
+    subjectId: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "被评人，提交时按所点的那一行定，服务端核过在打分范围内" },
+    party: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "上级 / 自评，按点的是「打分」还是「自评」定" },
+    raterId: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "打分人，当前登录账号（不能代别人）" },
+    revision: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "第几次写，首次 1、每覆盖一次 +1，系统算" },
+    ratedAt: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "最近一次提交时刻，系统写（注入时钟）" },
+    weightSource: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "当月用的权重来源（公司默认 / 单独一套），该人该月第一次有分时按当时设置锁定" },
+    weightVersion: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "当月用的权重版本号，同上锁定" },
+    weights: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "当月用的五项权重快照，同上锁定，之后改权重不回改" },
+    parties: { 写入方: ["src/packs/coach/lib/skill-score-entry.ts"], 说明: "写这一行时的参与方设置快照，系统写" },
   },
   EntScriptScene: {
-    sortOrder: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "场景顺序，新增时排最后、默认四项按 0–3 补，界面暂不改顺序" },
-    preset: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "默认四项补进时置 true（可改名、不可停用），用户新增的为 false" },
-    disabledAt: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "系统管理员点停用时系统写的时刻" },
-    createdById: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "新增场景的人，当前登录账号" },
+    sortOrder: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "场景顺序，新增时排最后、默认四项按 0–3 补，界面暂不改顺序" },
+    preset: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "默认四项补进时置 true（可改名、不可停用），用户新增的为 false" },
+    disabledAt: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "系统管理员点停用时系统写的时刻" },
+    createdById: { 写入方: ["src/packs/coach/lib/script-lib.ts"], 说明: "新增场景的人，当前登录账号" },
   },
   Customer: {
     poolPrevOwnerId: {

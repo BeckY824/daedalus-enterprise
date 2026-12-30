@@ -31,7 +31,7 @@ const 主题 = (x: object = {}) => ({ id: "t1", node: "线索验证", title: "�
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import CoachTopics from '@/app/(app)/projects/[id]/CoachTopics';
+    import CoachTopics from '@/packs/coach/ui/projects/id/CoachTopics';
     const root=createRoot(document.getElementById('root'));
     window.__render=(数据)=>root.render(<App><div style={{maxWidth:'min(560px, calc(100vw - 32px))',margin:'0 auto',padding:16}}><CoachTopics 数据={数据} projectId='p1'/></div></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;

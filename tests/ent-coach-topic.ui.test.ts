@@ -29,7 +29,7 @@ const plugin: Plugin = { name: "coach-topic-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import CoachTopics,{StartReviewButton} from '@/app/(app)/projects/[id]/CoachTopics';import {ProjectFold} from '@/app/(app)/projects/[id]/ProjectFold';
+    import CoachTopics,{StartReviewButton} from '@/packs/coach/ui/projects/id/CoachTopics';import {ProjectFold} from '@/app/(app)/projects/[id]/ProjectFold';
     const root=createRoot(document.getElementById('root'));
     const 长名='销售教练'+'X'.repeat(50), 长项目='项目名很长'+'Y'.repeat(120), 长题='主题'+'很长'.repeat(19);
     const 长文='建议先问清预算'.repeat(30)+'Z'.repeat(200);

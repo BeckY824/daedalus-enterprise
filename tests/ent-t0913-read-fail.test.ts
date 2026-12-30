@@ -4,9 +4,9 @@ import { expect, it, vi } from "vitest";
 const 态 = vi.hoisted(() => ({ 开: true }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "u1" }) }));
 vi.mock("@/lib/enterprise/org", async (原) => ({ ...(await 原<object>()), 读组织: async () => ({}) }));
-vi.mock("@/lib/enterprise/recording-star", () => ({ 录音加精开着: () => 态.开, 查待确认: async () => { throw new Error("库读不到"); } }));
+vi.mock("@/packs/coach/lib/recording-star", () => ({ 录音加精开着: () => 态.开, 查待确认: async () => { throw new Error("库读不到"); } }));
 
-import { 读待确认录音 } from "@/app/(app)/script-library/star-actions";
+import { 读待确认录音 } from "@/packs/coach/ui/script-library/star-actions";
 
 it("读取出错往外抛，不回空名单", async () => {
   await expect(读待确认录音()).rejects.toThrow("库读不到");

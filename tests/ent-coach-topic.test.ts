@@ -1,5 +1,5 @@
 /**
- * 企业版教练主题（11-17，销售教练角色 PR2）：判定（lib/enterprise/coach-topic.ts）+ 读写（coach-topic-db.ts）+ 动作。
+ * 企业版教练主题（11-17，销售教练角色 PR2）：判定（packs/coach/lib/coach-topic.ts）+ 读写（coach-topic-db.ts）+ 动作。
  * 钉的是：
  *   - 谁能发：教练全部（第一版设了线也看全部）、系统管理员全部、条线总管理本线、实线上级整条下属链、虚线上级其虚线下属的项目；
  *     上级按关系认（市场管理是负责人的上级也能发）；负责人本人、同级、组员、没上下级关系的市场管理、只读管理员、没角色的不能；账号 ADMIN 不放行
@@ -48,11 +48,11 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 主题写 } from "@/lib/team-scope";
-import { 发起身份of, 能发主题, 能看主题, 能回主题, 能关主题, 能删主题, 冻结了, 回复后状态, 发起通知谁, 回复通知谁, 关闭通知谁 } from "@/lib/enterprise/coach-topic";
-import { 读项目主题, 读一条主题, 待回复主题of, 复盘主题of } from "@/lib/enterprise/coach-topic-db";
+import { 发起身份of, 能发主题, 能看主题, 能回主题, 能关主题, 能删主题, 冻结了, 回复后状态, 发起通知谁, 回复通知谁, 关闭通知谁 } from "@/packs/coach/lib/coach-topic";
+import { 读项目主题, 读一条主题, 待回复主题of, 复盘主题of } from "@/packs/coach/lib/coach-topic-db";
 import { 放回公海 } from "@/lib/project/db";
 import { 进公海关主题动作 } from "@/lib/project/pool-owner";
-import { 发主题动作, 回复主题动作, 关闭主题动作, 删主题动作 } from "@/app/(app)/customers/[id]/coach-topic-actions";
+import { 发主题动作, 回复主题动作, 关闭主题动作, 删主题动作 } from "@/packs/coach/ui/customers/id/coach-topic-actions";
 import { 教练只读话 } from "@/lib/enterprise/permissions";
 import { invalidateSettingsCache } from "@/lib/settings";
 

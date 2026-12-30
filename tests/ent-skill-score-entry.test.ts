@@ -35,10 +35,10 @@ import { 现在, 上月钟, 下月钟, 下月初 } from "./helpers/score-clock";
 import { defaultClient as raw } from "@/lib/prisma";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读能力矩阵, 设公司权重 as 设公司权重原, 设参与方 as 设参与方原, 读参与基准, 设个人权重 as 设个人权重原 } from "@/lib/enterprise/skill-score-db";
-import { 提交分数 } from "@/lib/enterprise/skill-score-entry";
-import { 能给他打 } from "@/lib/enterprise/skill-score-who";
-import { 开关键, 校验分数, 合成综合, 挪月, 月份标签, 分数范围 } from "@/lib/enterprise/skill-score-rules";
+import { 读能力矩阵, 设公司权重 as 设公司权重原, 设参与方 as 设参与方原, 读参与基准, 设个人权重 as 设个人权重原 } from "@/packs/coach/lib/skill-score-db";
+import { 提交分数 } from "@/packs/coach/lib/skill-score-entry";
+import { 能给他打 } from "@/packs/coach/lib/skill-score-who";
+import { 开关键, 校验分数, 合成综合, 挪月, 月份标签, 分数范围 } from "@/packs/coach/lib/skill-score-rules";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 
@@ -283,7 +283,7 @@ describe("存分、改分留痕、同一格并发", () => {
     expect(记).toHaveLength(1);
     expect(记[0]).toMatchObject({ action: "create", entityId: 行.id, userId: 人.组长 });
     expect(记[0].summary).toContain("上级评打了");
-    expect(fs.readFileSync("src/lib/enterprise/skill-score-entry.ts", "utf8") + fs.readFileSync("src/app/(app)/skill-score/page.tsx", "utf8")).not.toMatch(/\$?\{(方|r\.仅)\}评/); // 方 = 自评 时会写成「自评评」
+    expect(fs.readFileSync("src/packs/coach/lib/skill-score-entry.ts", "utf8") + fs.readFileSync("src/app/(app)/skill-score/page.tsx", "utf8")).not.toMatch(/\$?\{(方|r\.仅)\}评/); // 方 = 自评 时会写成「自评评」
     const 甲 = await 看("组长", "甲");
     expect(甲.格子).toEqual({ cognition: 5, expertise: 1, relationship: 1, negotiation: 1, execution: 1 });
     expect(甲.合计).toBe(36);
@@ -554,20 +554,20 @@ describe("入口清单（源码守）：AI / 导出不碰存分表；写入口�
   it("只有 skill-score-entry.ts 写存分表；动作文件只转调它；迁移只加表不建外键", () => {
     const 写的: string[] = [];
     for (const f of 递归("src")) if (!f.startsWith("src/generated") && /\.(ts|tsx)$/.test(f) && /entSkillScore\.(create|update|upsert|delete)/.test(读(f))) 写的.push(f.replace(/\\/g, "/"));
-    expect(写的).toEqual(["src/lib/enterprise/skill-score-entry.ts"]);
-    expect(读("src/app/(app)/skill-score/actions.ts")).toContain("提交分数(await requireUser()");
+    expect(写的).toEqual(["src/packs/coach/lib/skill-score-entry.ts"]);
+    expect(读("src/packs/coach/ui/skill-score/actions.ts")).toContain("提交分数(await requireUser()");
     const 迁 = 读("migrations/20261213100000-ent-skill-score.sql");
     expect(迁).toContain('CREATE TABLE IF NOT EXISTS "EntSkillScore"');
     expect(迁).not.toMatch(/FOREIGN KEY|REFERENCES|DROP|ALTER/i);
   });
   it("存分走仓库的「查完再写」（排队 10 秒、撞库忙重来），不再直接开事务（默认排队 2 秒会误报）；seed 脚本先写 undo 再改设置不在仓库里，由实操单查", () => {
-    const 录入 = 读("src/lib/enterprise/skill-score-entry.ts");
+    const 录入 = 读("src/packs/coach/lib/skill-score-entry.ts");
     expect(录入).toContain('import { 查完再写 } from "@/lib/check-then-write"');
     expect(录入).toContain("await 查完再写(async (tx) =>");
     expect(录入).not.toMatch(/\$transaction/);
   });
   it("文案：设置页说清权重怎么沿用；页头 / 权重列按旧月和本人两种情况写（源码断言，真页由脚本实操看）", () => {
-    const 卡 = 读("src/app/(app)/settings/SkillScoreCard.tsx");
+    const 卡 = 读("src/packs/coach/ui/settings/SkillScoreCard.tsx");
     expect(卡).toContain("这个月所有人（打过的、没打的）仍用原来那一套");
     expect(卡).toContain("两边都开时的上级占比从下个月起生效");
     expect(卡).not.toContain("现在还不按月保存");

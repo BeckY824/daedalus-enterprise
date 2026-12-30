@@ -22,7 +22,7 @@ const plugin: Plugin = { name: "coach-topic-home-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import CoachTopicTodo from '@/app/(app)/dashboard/CoachTopicTodo';
+    import CoachTopicTodo from '@/packs/coach/ui/dashboard/CoachTopicTodo';
     import BoardTopics,{TalkKindSwitch} from '@/packs/board/ui/overview/BoardTopics';
     const root=createRoot(document.getElementById('root'));
     const 长='很长'.repeat(40)+'X'.repeat(120);

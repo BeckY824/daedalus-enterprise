@@ -1,8 +1,8 @@
-import "./coach-preview.css";
+import "@/packs/coach/ui/coach-preview/coach-preview.css";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { 教练预览开着 } from "@/lib/enterprise/coach-preview";
-import CoachPreviewView from "./CoachPreviewView";
+import { 教练预览开着 } from "@/packs/coach/lib/coach-preview";
+import CoachPreviewView from "@/packs/coach/ui/coach-preview/CoachPreviewView";
 
 export const dynamic = "force-dynamic";
 

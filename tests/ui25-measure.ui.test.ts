@@ -48,7 +48,7 @@ beforeAll(async () => {
       <div className="proj-stage-head"><ProjectStages 字典={典} 所在阶段="商机" 所在进程={典.节点们.商机[1]} 成功交付={false} 结局={null} 不摆阶段页签 停留天数={参.天} 动作={()=><button className="ant-btn">完成节点</button>} /></div></div></App>)};`);
   菜单包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider,Dropdown,Button} from 'antd';import {themeConfig} from '@/lib/theme';
-    import {StartReviewButton} from '@/app/(app)/projects/[id]/CoachTopics';import {更多操作菜单} from '@/app/(app)/projects/[id]/project-menu';
+    import {StartReviewButton} from '@/packs/coach/ui/projects/id/CoachTopics';import {更多操作菜单} from '@/app/(app)/projects/[id]/project-menu';
     import LinkedCustomers from '@/app/(app)/customers/[id]/LinkedCustomers';
     const 数据={们:[],能发:true,填写人:null,负责人:null,项目名:'某某超长贸易进出口有限公司的长项目名称',当前节点:'方案敲定',待回复数:0,冻结:false,录音:null};
     const 项们=[{key:'transfer',字:'项目转让',注:'只转当前项目，客户不动'},{key:'release',字:'退回公海'},{key:'delete',字:'删除项目'}];

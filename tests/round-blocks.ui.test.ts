@@ -41,9 +41,9 @@ beforeAll(async () => {
     import BoardTopics from '@/packs/board/ui/overview/BoardTopics';import BoardEffTalk from '@/packs/board/ui/overview/BoardEffTalk';import BoardBlockers from '@/packs/board/ui/overview/BoardBlockers';
     import {ProjectNowView,ProjectPeriodView} from '@/packs/board/ui/overview/ProjectStatsView';import {项目漏斗of} from '@/packs/board/ui/overview/funnel';import {阶段们,节点们} from '@/lib/project/nodes';
     import ChannelsView from '@/packs/channels/ui/ChannelsView';
-    import CoachDeskView from '@/app/(app)/coach-desk/CoachDeskView';import CoachPreviewView from '@/app/(app)/coach-preview/CoachPreviewView';import SkillScorePage from '@/app/(app)/skill-score/page';
-    import ScriptLibraryView from '@/app/(app)/script-library/ScriptLibraryView';import ScriptRolesCard from '@/app/(app)/script-library/ScriptRolesCard';import StarTabs from '@/app/(app)/script-library/StarTabs';import { PageHead } from '@/components/ui';
-    import StarPending from '@/app/(app)/script-library/StarPending';import NoScriptAccess from '@/app/(app)/script-library/NoScriptAccess';import SlotSkeleton from '@/components/SlotSkeleton';
+    import CoachDeskView from '@/packs/coach/ui/coach-desk/CoachDeskView';import CoachPreviewView from '@/packs/coach/ui/coach-preview/CoachPreviewView';import SkillScorePage from '@/app/(app)/skill-score/page';
+    import ScriptLibraryView from '@/packs/coach/ui/script-library/ScriptLibraryView';import ScriptRolesCard from '@/packs/coach/ui/script-library/ScriptRolesCard';import StarTabs from '@/packs/coach/ui/script-library/StarTabs';import { PageHead } from '@/components/ui';
+    import StarPending from '@/packs/coach/ui/script-library/StarPending';import NoScriptAccess from '@/packs/coach/ui/script-library/NoScriptAccess';import SlotSkeleton from '@/components/SlotSkeleton';
     const 长='编造的超长名字智能装备系统集成有限公司华东区域项目', 日='2000-01-01T01:00:00.000Z';
     const 列=(n,f)=>Array.from({length:n},(_,i)=>f(i));
     const 待办=(n)=>列(n,i=>({key:'task:'+i,kind:'task',id:''+i,时间:日,明确钟点:true,内容:'第'+i+'条：'+长+'的报价确认',customerId:'c'+i,customerName:'客户'+i,projectName:i%2?'项目'+i:长,ownerId:'u1',ownerName:'编造甲',组:i%2?'今天':'逾期',去:'/projects/p'+i}));

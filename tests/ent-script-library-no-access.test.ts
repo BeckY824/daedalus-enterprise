@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import React from "react";
-import NoScriptAccess from "@/app/(app)/script-library/NoScriptAccess";
+import NoScriptAccess from "@/packs/coach/ui/script-library/NoScriptAccess";
 
 const 页 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/script-library/page.tsx"), "utf8");
 

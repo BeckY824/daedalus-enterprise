@@ -1,6 +1,4 @@
 {
-  "app/(app)/coach-desk/coach-desk.css": 1,
-  "app/(app)/coach-preview/coach-preview.css": 1,
   "app/(app)/projects/[id]/proof-card.css": 1,
   "app/styles/02-base-auth.css": 2,
   "app/styles/03-shell.css": 11,
@@ -17,5 +15,7 @@
   "app/styles/19-shell-1207.css": 1,
   "app/styles/20-home-final.css": 4,
   "components/research/research.css": 2,
-  "packs/board/ui/reports/ReportsView.tsx": 1
+  "packs/board/ui/reports/ReportsView.tsx": 1,
+  "packs/coach/ui/coach-desk/coach-desk.css": 1,
+  "packs/coach/ui/coach-preview/coach-preview.css": 1
 }

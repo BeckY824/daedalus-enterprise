@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 const 假 = vi.hoisted(() => ({ 主题: vi.fn(), 推: vi.fn() }));
-vi.mock("@/lib/enterprise/coach-topic-db", () => ({ 复盘主题of: 假.主题 }));
+vi.mock("@/packs/coach/lib/coach-topic-db", () => ({ 复盘主题of: 假.主题 }));
 vi.mock("@/packs/push", () => ({ 推通知们: 假.推 }));
 
 import { 教练主题口of } from "@/packs/coach-topics";

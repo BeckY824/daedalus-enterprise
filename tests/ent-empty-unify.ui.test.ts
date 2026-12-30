@@ -33,7 +33,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {themeConfig} from '@/lib/theme';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import Dupes from '@/app/(app)/customers/dupes/DupesView';import Merge from '@/app/(app)/customers/merge-requests/MergeRequestsView';
-    import Lib from '@/app/(app)/script-library/ScriptLibraryView';import Star from '@/app/(app)/script-library/StarPending';
+    import Lib from '@/packs/coach/ui/script-library/ScriptLibraryView';import Star from '@/packs/coach/ui/script-library/StarPending';
     import Feishu from '@/app/(app)/feishu-inbox/FeishuInboxView';import Attach from '@/app/(app)/projects/attach/AttachView';
     import Handover from '@/app/(app)/projects/handover/HandoverView';import Release from '@/app/(app)/pool/approvals/ReleaseApprovalView';
     import Obj from '@/app/(app)/objections/ObjectionsView';import Invoicing from '@/app/(app)/invoicing/InvoicingView';import DataList from '@/components/DataList';

@@ -45,7 +45,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { resetAiQuota } from "@/lib/ai-quota";
 import { 录音点评开关键 } from "@/lib/enterprise/recording/rec-db";
-import { 读项目主题, 复盘主题of } from "@/lib/enterprise/coach-topic-db";
+import { 读项目主题, 复盘主题of } from "@/packs/coach/lib/coach-topic-db";
 import { 录音根 } from "@/lib/enterprise/recording/rec-store";
 import { 整理一轮, 清转写内存, 整理写失败等毫秒 } from "@/lib/enterprise/recording/rec-jobs";
 import { 正文字数, 认整理结果, 整理提示词, 要第四段, 没听清话, AI整理, 回的不对话, 回的不对错 } from "@/lib/enterprise/recording/rec-summary";

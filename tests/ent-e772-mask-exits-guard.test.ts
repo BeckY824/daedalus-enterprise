@@ -27,7 +27,7 @@ const 出口 = [
   "src/lib/agent/find-name.ts",
   "src/packs/board/ui/overview/data.ts",
   "src/lib/project/blocker.ts",
-  "src/lib/enterprise/coach-topic-db.ts",
+  "src/packs/coach/lib/coach-topic-db.ts",
 ];
 
 describe("E-772 公海号码型名字打码出口守卫", () => {

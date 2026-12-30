@@ -33,7 +33,7 @@ const plugin: Plugin = { name: "coach-rec-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import CoachTopics,{StartReviewButton} from '@/app/(app)/projects/[id]/CoachTopics';import {RecPanelHost} from '@/components/CoachRecorder/panel-host';
+    import CoachTopics,{StartReviewButton} from '@/packs/coach/ui/projects/id/CoachTopics';import {RecPanelHost} from '@/components/CoachRecorder/panel-host';
     import {忙数} from '@/lib/swap-guard';window.__忙数=忙数;
     const root=createRoot(document.getElementById('root'));
     const 基=(录音)=>({们:[],能发:true,填写人:{id:'u1',name:'教练',身份:'销售教练'},负责人:{id:'u2',name:'负责人'},项目名:'项目一',当前节点:'线索验证',待回复数:0,冻结:false,...(录音?{录音:{可录:true,...录音}}:{})});

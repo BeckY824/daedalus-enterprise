@@ -45,7 +45,6 @@
   "lib/enterprise/auto-assign-undo.ts": 7,
   "lib/enterprise/await-assign-open.ts": 2,
   "lib/enterprise/channel-main.ts": 3,
-  "lib/enterprise/coach-topic-db.ts": 5,
   "lib/enterprise/contact-dedupe.ts": 10,
   "lib/enterprise/contact-merge.ts": 7,
   "lib/enterprise/contact-number-detach.ts": 4,
@@ -171,5 +170,6 @@
   "packs/board/ui/overview/project-stats.ts": 3,
   "packs/channels/lib/channel-dash-db.ts": 1,
   "packs/channels/lib/channel-stats-db.ts": 2,
-  "packs/channels/ui/actions.ts": 2
+  "packs/channels/ui/actions.ts": 2,
+  "packs/coach/lib/coach-topic-db.ts": 5
 }

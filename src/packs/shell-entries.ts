@@ -2,11 +2,11 @@
 import { 装着 } from "./installed";
 import { 岗位登录人 } from "@/lib/auth";
 import { 能用开票列表 } from "@/lib/project/invoice-list";
-import { 教练台入口of } from "@/lib/enterprise/coach-desk-config";
-import { 能力矩阵入口of } from "@/lib/enterprise/skill-score-db";
-import { 能进话术库 } from "@/lib/enterprise/script-roles";
-import { 能进待确认 } from "@/lib/enterprise/recording-star";
-import { 待回复主题of } from "@/lib/enterprise/coach-topic-db";
+import { 教练台入口of } from "@/packs/coach/lib/coach-desk-config";
+import { 能力矩阵入口of } from "@/packs/coach/lib/skill-score-db";
+import { 能进话术库 } from "@/packs/coach/lib/script-roles";
+import { 能进待确认 } from "@/packs/coach/lib/recording-star";
+import { 待回复主题of } from "@/packs/coach/lib/coach-topic-db";
 import type { 包名 } from "@/lib/pack-slots";
 
 export function 外壳口of(装: (包: 包名) => boolean = 装着) {

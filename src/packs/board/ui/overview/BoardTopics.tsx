@@ -47,7 +47,7 @@ const 状态色: Record<string, string> = { 待回复: "orange", 已回复: "blu
 
 /**
  * 复盘「沟通」页签的「主题」一档：我发起的 / 待我回复 / 全部 + 状态筛选，时间倒序，点一条去项目（主题钉在沟通卡最上面）。
- * 只读：回复、关闭在项目里做。数据在 lib/enterprise/coach-topic-db.ts 复盘主题of，每条都过了 能看主题
+ * 只读：回复、关闭在项目里做。数据在 packs/coach/lib/coach-topic-db.ts 复盘主题of，每条都过了 能看主题
  */
 export default function BoardTopics({ 数, 范围, 状态 = "" }: { 数: 复盘主题; 范围: 主题范围; 状态?: 主题状态筛 | "" }) {
   // 设计语言 R-B（R3）：「沟通 / 主题」和「谁的主题」挪到卡外筛选条，卡头「教练主题（N）」+ 状态下拉

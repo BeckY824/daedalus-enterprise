@@ -22,7 +22,7 @@ const 统计入口文件们: RegExp[] = [
   /^src\/lib\/project\/(eff-talk-db|board-todos-db|blocker)\.ts$/,
   /^src\/lib\/enterprise\/channel-[a-z-]+-db\.ts$/,
   /^src\/lib\/report-run\.ts$/,
-  /^src\/lib\/enterprise\/coach-topic-db\.ts$/,
+  /^src\/packs\/coach\/lib\/coach-topic-db\.ts$/,
   /^src\/lib\/agent\/tools\.ts$/,
   /^src\/lib\/enterprise\/(coach-scope-stats|reply-overdue-stats|repeat-inquiry-v1-board)\.ts$/,
 ];
@@ -69,7 +69,7 @@ describe("起算日全站统计入口守卫", () => {
 
   /** 函数级不截：同一文件里别的函数接了起算日，所以不能写进文件级「不截」表（会被判过期），在这里按函数写理由 */
   const 函数不截: Record<string, { 文件: string; 理由: string }> = {
-    待回复主题of: { 文件: "src/lib/enterprise/coach-topic-db.ts", 理由: "首页「待回复主题」是待办提醒：数 = 要回复的件数、点开去最早那条，不是统计；截了会让起算前建档的待回复主题被藏起来、没人回" },
+    待回复主题of: { 文件: "src/packs/coach/lib/coach-topic-db.ts", 理由: "首页「待回复主题」是待办提醒：数 = 要回复的件数、点开去最早那条，不是统计；截了会让起算前建档的待回复主题被藏起来、没人回" },
   };
   it.each(Object.keys(函数不截))("函数级不截：%s 写了理由，且函数体确实没接起算日", (名) => {
     const { 文件, 理由 } = 函数不截[名];

@@ -22,7 +22,7 @@ describe("T-0254 沟通页片段用的真类名还在 RecordView 里", () => {
 
 describe("T-0257 圆角：菜单和关联选择器挂的类", () => {
   it("发起点评、更多操作的下拉都挂 rec-head-menu；关联组织选择器弹层挂 rec-link-pop", () => {
-    expect(读("src/app/(app)/projects/[id]/CoachTopics.tsx")).toContain('className: "rec-head-menu"');
+    expect(读("src/packs/coach/ui/projects/id/CoachTopics.tsx")).toContain('className: "rec-head-menu"');
     expect(读("src/app/(app)/customers/[id]/RestrictedCustomerDetail.tsx")).toContain('className: "rec-head-menu"');
     expect(读("src/app/(app)/customers/[id]/LinkedCustomers.tsx")).toContain('popup: { root: "rec-link-pop" }');
   });

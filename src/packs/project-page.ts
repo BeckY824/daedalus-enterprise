@@ -9,7 +9,7 @@ import { 底价谁填, 商机漏底价 } from "@/lib/project/base-price-required
 import { 结算格of, 费用卡取, 确认后提成取 } from "@/lib/project/settle-card";
 import { 读算法包, 其他费用已迁出 } from "@/lib/project/fee-algo";
 import { 关着可开票格of } from "@/lib/project/invoice-closed";
-import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
+import { 读项目主题 } from "@/packs/coach/lib/coach-topic-db";
 import { 列回款, 列已退 } from "@/lib/project/payment-db";
 import { 已开票格of, 已开票了, 开票按金额开着, 费用口径of } from "@/lib/project/invoiced";
 import { 改写已开票列 } from "@/lib/project/proof-db";

@@ -9,7 +9,7 @@ let browser: Browser, 包: string;
 const 入口 = `import React, {useState} from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
   import SaveBar, {浮条在, DirtyMark} from '@/app/(app)/settings/SaveBar';
   import {清没存} from '@/lib/settings-dirty';
-  import Skill from '@/app/(app)/settings/SkillScoreCard';
+  import Skill from '@/packs/coach/ui/settings/SkillScoreCard';
   import {业务角色} from '@/lib/sync/dept-policy';
   import Roles from '@/app/(app)/settings/seg/BlockerRoles';import Defaults from '@/app/(app)/settings/seg/BlockerDefaults';
   import Biz from '@/app/(app)/settings/BusinessSettingsTab';import {DEFAULT_BUSINESS} from '@/lib/business-config';

@@ -134,7 +134,7 @@ describe("T-0901 可点的东西不画蓝框", () => {
     const 全 = globals + 样式们.filter((f) => !f.startsWith("src/app/styles/")).map(读).join("\n");
     // 文件 → [个数, 焦点样式（或去掉自带框、由外层画细边）写在哪条规则]
     const 登记: Record<string, [number, string]> = {
-      "src/app/(app)/coach-preview/CoachPreviewView.tsx": [1, ":root:root .cp-input:focus"],
+      "src/packs/coach/ui/coach-preview/CoachPreviewView.tsx": [1, ":root:root .cp-input:focus"],
       "src/app/(app)/dashboard/ChatHead.tsx": [1, ":root:root .cli-head-in"],
       "src/app/(app)/dashboard/ConversationList.tsx": [1, ":root:root .chat-row-edit"],
       "src/app/(app)/settings/ReceiveCalendar.tsx": [2, ":root:root :is(.rs-pick, .rs-save, .receive-leave) input:focus"],

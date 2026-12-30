@@ -456,7 +456,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   if (提成) 提成.未到账 = await 项目页口.读未到账(p.id, 钱遮);
   // 头部「没填底价」标记（E-560 订单阶段；E-1436 商机阶段过了配底价的节点）：能打开项目的人都给，不跟提成卡的可见范围走
   const 底价提示 = 企业 && !钱遮 ? (await 项目页口.读底价提示(me, p, org, prisma)) ?? (await 项目页口.商机漏底价(规则, me, p, org, prisma)) : null;
-  // 企业版教练主题（11-17，lib/enterprise/coach-topic-db.ts）：看得到的才给；没有、也发不了的只剩登录人编号，页面凭它列本机没传上去的录音（T-0871），没编号（切换视图）就不给
+  // 企业版教练主题（11-17，packs/coach/lib/coach-topic-db.ts）：看得到的才给；没有、也发不了的只剩登录人编号，页面凭它列本机没传上去的录音（T-0871），没编号（切换视图）就不给
   const 主题们 = 企业 ? await 项目页口.读项目主题(me, p.id) : null;
   const 教练主题 = 主题们 && (主题们.能发 || 主题们.们.length || 主题们.我) ? 主题们 : null;
 

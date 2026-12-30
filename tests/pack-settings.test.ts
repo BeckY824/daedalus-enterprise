@@ -18,9 +18,9 @@ vi.mock("@/app/(app)/settings/seg/FinanceGateMode", () => ({ default: function F
 vi.mock("@/app/(app)/settings/ImportUnfixed", () => ({ default: function ImportUnfixed() { return null; } }));
 vi.mock("@/app/(app)/settings/seg/Rates", () => ({ default: function RatesCard() { return null; } }));
 vi.mock("@/app/(app)/settings/seg/PerUserRates", () => ({ default: function PerUserRatesCard() { return null; } }));
-vi.mock("@/app/(app)/settings/RecordingStarCard", () => ({ default: function RecordingStarCard() { return null; } }));
-vi.mock("@/app/(app)/settings/CoachDeskCard", () => ({ default: function CoachDeskCard() { return null; } }));
-vi.mock("@/app/(app)/settings/SkillScoreCard", () => ({ default: function SkillScoreCard() { return null; } }));
+vi.mock("@/packs/coach/ui/settings/RecordingStarCard", () => ({ default: function RecordingStarCard() { return null; } }));
+vi.mock("@/packs/coach/ui/settings/CoachDeskCard", () => ({ default: function CoachDeskCard() { return null; } }));
+vi.mock("@/packs/coach/ui/settings/SkillScoreCard", () => ({ default: function SkillScoreCard() { return null; } }));
 vi.mock("@/app/(app)/settings/FeishuConnectCard", () => ({ default: function FeishuConnectCard() { return null; } }));
 vi.mock("@/app/(app)/settings/FeishuPushSwitch", () => ({ default: function FeishuPushSwitch() { return null; } }));
 

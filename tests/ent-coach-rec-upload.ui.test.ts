@@ -29,7 +29,7 @@ const plugin: Plugin = { name: "coach-rec-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import CoachTopics,{StartReviewButton} from '@/app/(app)/projects/[id]/CoachTopics';
+    import CoachTopics,{StartReviewButton} from '@/packs/coach/ui/projects/id/CoachTopics';
     import {configureBrowserBusinessTimeZone} from '@/lib/business-clock';
     configureBrowserBusinessTimeZone('Asia/Shanghai'); // 企业版页面由 BusinessProvider 设成北京钟，这里照样设
     const root=createRoot(document.getElementById('root'));

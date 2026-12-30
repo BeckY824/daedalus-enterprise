@@ -16,7 +16,7 @@ import { 补全动作桩 } from "./helpers/action-stubs";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "form-draft-25c-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/coach-topic-actions$/, 补全动作桩("src/app/(app)/customers/[id]/coach-topic-actions.ts", "export const 回复主题动作=async(...a)=>{(window.__回||=[]).push(a);return{ok:true}};"));
+  stub(/coach-topic-actions$/, 补全动作桩("src/packs/coach/ui/customers/id/coach-topic-actions.ts", "export const 回复主题动作=async(...a)=>{(window.__回||=[]).push(a);return{ok:true}};"));
   stub(/same-number-actions$/, 补全动作桩("src/app/(app)/customers/same-number-actions.ts", "export const 同号协同录入=async(...a)=>{(window.__同号||=[]).push(a);return{ok:true,反馈:'已写进现有项目'}};"));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
@@ -26,7 +26,7 @@ const plugin: Plugin = { name: "form-draft-25c-ui", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import ConvertProjectModal from '@/app/(app)/leads/ConvertProjectModal';import CoachTopics from '@/app/(app)/projects/[id]/CoachTopics';
+    import ConvertProjectModal from '@/app/(app)/leads/ConvertProjectModal';import CoachTopics from '@/packs/coach/ui/projects/id/CoachTopics';
     import SameNumberEntry from '@/app/(app)/projects/new/SameNumberEntry';import {我Provider} from '@/lib/me-client';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const 主题={id:'t1',node:'方案报价',title:'报价太慢',body:'下次先给区间价',status:'待回复',createdAt:'2026-11-17T01:00:00.000Z',closedAt:null,

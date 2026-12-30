@@ -1,12 +1,12 @@
-import { 发录音点评 } from "@/lib/enterprise/coach-topic-db";
-import { 先过, 回 } from "../../common";
+import { 发录音点评 } from "@/packs/coach/lib/coach-topic-db";
+import { 先过, 回 } from "@/packs/coach/ui/api/coach-rec/common";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /**
  * 发出录音点评（11-22 录音点评 PR5）：{ title, body }。只有录的人；待确认、整理失败的才能发；
- * 走发主题同一套权限、上限、通知（lib/enterprise/coach-topic-db.ts 发录音点评），录音改成已发出、记上主题编号
+ * 走发主题同一套权限、上限、通知（packs/coach/lib/coach-topic-db.ts 发录音点评），录音改成已发出、记上主题编号
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const me = await 先过();

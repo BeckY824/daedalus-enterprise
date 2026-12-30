@@ -56,10 +56,10 @@
     src/lib/enterprise/assign-use.ts
     src/lib/enterprise/attach-approval.ts
     src/packs/channels/lib/channel-stats.ts
-    src/lib/enterprise/coach-desk.ts
+    src/packs/coach/lib/coach-desk.ts
     src/lib/enterprise/coach-scope.ts
-    src/lib/enterprise/coach-topic-db.ts
-    src/lib/enterprise/coach-topic.ts
+    src/packs/coach/lib/coach-topic-db.ts
+    src/packs/coach/lib/coach-topic.ts
     src/lib/enterprise/contact-dedupe.ts
     src/lib/enterprise/copy-hint.ts
     src/lib/enterprise/create-why.ts
@@ -120,7 +120,7 @@
     src/lib/enterprise/pool-say.ts
     src/lib/enterprise/post-handover-core.ts
     src/lib/enterprise/receive-self.ts
-    src/lib/enterprise/recording-star.ts
+    src/packs/coach/lib/recording-star.ts
     src/lib/enterprise/repeat-inquiry-v1-board.ts
     src/lib/enterprise/repeat-inquiry.ts
     src/lib/enterprise/reply-overdue.ts
@@ -128,12 +128,12 @@
     src/lib/enterprise/rules-table.ts
     src/lib/enterprise/same-number-collab.ts
     src/lib/enterprise/scheduled-assign.ts
-    src/lib/enterprise/script-perm.ts
-    src/lib/enterprise/script-roles.ts
+    src/packs/coach/lib/script-perm.ts
+    src/packs/coach/lib/script-roles.ts
     src/lib/enterprise/settings-registry.ts
     src/lib/enterprise/settings-scope-data.ts
     src/lib/enterprise/settings-scope.ts
-    src/lib/enterprise/skill-score-who.ts
+    src/packs/coach/lib/skill-score-who.ts
     src/lib/enterprise/submit-follow.ts
     src/lib/enterprise/switch-table.ts
     src/lib/enterprise/transfer-why-off.ts
