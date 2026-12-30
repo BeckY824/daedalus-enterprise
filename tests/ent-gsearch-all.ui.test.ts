@@ -18,16 +18,16 @@ beforeAll(async () => {
     import {BusinessProvider} from '@/lib/business-client';import {BUSINESS_PRESETS} from '@/lib/business-config';import C from '@/components/CommandBar';
     const 一条=(组,i)=>({id:组+i,name:组+'名'+i,附注:null,去:'/customers/'+组+i});
     const 搜=async(q)=>{const 超=window.__超||{};return {客户:[一条('客户',1)],项目:[一条('项目',1)],联系人:[一条('联系人',1)],超:{客户:!!超.客户,项目:!!超.项目,联系人:!!超.联系人}}};
-    createRoot(document.getElementById('root')).render(<BusinessProvider value={BUSINESS_PRESETS['通用销售']}><i id="ready"/><C 有AI={true} 企业版项目={true} 全局搜索={搜}/></BusinessProvider>);`, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
+    createRoot(document.getElementById('root')).render(<BusinessProvider value={BUSINESS_PRESETS['通用销售']}><i id="ready"/><C 有AI={true} 企业版项目={true} 左栏={window.__左栏} 全局搜索={搜}/></BusinessProvider>);`, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(超: Record<string, boolean>, 存看法?: string) {
+async function 开(超: Record<string, boolean>, 存看法?: string, 左栏?: { key: string; label: string }[]) {
   const page = await browser.newPage(); page.setDefaultTimeout(5000);
   await page.route("http://gs.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://gs.test");
-  await page.evaluate(([c, v]) => { Object.assign(window, { __route: "", __超: c }); if (v) localStorage.setItem("projects-view", v); else localStorage.removeItem("projects-view"); }, [超, 存看法] as const);
+  await page.evaluate(([c, v, 栏]) => { Object.assign(window, { __route: "", __超: c, __左栏: 栏 }); if (v) localStorage.setItem("projects-view", v); else localStorage.removeItem("projects-view"); }, [超, 存看法, 左栏] as const);
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.locator("#ready").waitFor({ state: "attached" });
@@ -68,4 +68,20 @@ it("三组都超：各组各去各的列表；项目没记过看法进列表视�
   expect(await 去("项目")).toBe("/projects?keyword=%E6%90%9C%E8%AF%8D&vw=list");
   expect(await 去("项目", JSON.stringify("看板"))).toBe("/projects?keyword=%E6%90%9C%E8%AF%8D");
   expect(await 去("项目", JSON.stringify("列表"))).toBe("/projects?keyword=%E6%90%9C%E8%AF%8D");
+});
+
+it("左栏给了财务才搜得到财务页，点了去得到；已有的页不重复（T-1727）", async () => {
+  const 有 = await 开({}, undefined, [{ key: "/overview", label: "复盘" }, { key: "/invoicing", label: "财务" }]);
+  const 行 = (d: typeof 有.dialog, 名: string) => d.locator(".cmdk-row:not(.cmdk-hit) b").getByText(名, { exact: true });
+  await 有.dialog.locator("input").fill("复盘");
+  await expect.poll(() => 行(有.dialog, "复盘").count()).toBe(1);
+  await 有.dialog.locator("input").fill("财务");
+  await 行(有.dialog, "财务").click();
+  await expect.poll(() => 有.page.evaluate(() => (window as unknown as { __route: string }).__route)).toBe("/invoicing");
+  await 有.page.close();
+  const 没 = await 开({});
+  await 没.dialog.locator("input").fill("财务");
+  await 没.dialog.locator(".cmdk-hit").first().waitFor();
+  expect(await 行(没.dialog, "财务").count()).toBe(0);
+  await 没.page.close();
 });
