@@ -33,7 +33,7 @@ import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 自动分配线索 } from "@/app/(app)/leads/assign-actions";
-import { 交接全部, 交接客户, 交接前留别线 } from "@/app/(app)/projects/handover/actions";
+import { 交接全部, 交接客户 } from "@/app/(app)/projects/handover/actions";
 import { 恢复回收站 } from "@/app/(app)/settings/trash-actions";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";
 import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
@@ -178,13 +178,12 @@ describe("3 「全部交给」不被已结束的别线项目永久拦住", () =>
 });
 
 describe("4 「另有 N 个别线项目留在原负责人名下」只数原负责人的、没结局的", () => {
-  it("离职交接：发起前提示是 1；没选业务线不发起，选好后别线项目一起走（已结束的、同事的不动）", async () => {
+  it("离职交接：没选业务线不发起，选好后别线项目一起走（已结束的、同事的不动）", async () => {
     const c = await 客户(离职.id, "内贸");
     const 内 = await 项目(c, 离职.id, "内贸");
     const 外 = await 项目(c, 离职.id, "外贸"); // 原负责人的、在推 → 一起转，要选业务线
     const 结束 = await 项目(c, 离职.id, "外贸", { result: "线索流失", closedAt: new Date(0) }); // 已结束 → 不动
     const 同事的 = await 项目(c, 内甲.id, "外贸"); // 同事的 → 不动
-    expect(await 以(系统, () => 交接前留别线(离职.id, 内乙.id, { 客户: c }))).toEqual({ 数: 1, 话: 留别线话(1) });
     // E-1747：跨线没选业务线 = 不发起
     const 拒 = await 以(系统, () => 交接客户(离职.id, c, 内乙.id));
     expect(拒.ok ? "" : 拒.error).toMatch(/还有 \d+ 处要选业务线/);
@@ -245,26 +244,29 @@ describe("6 撤回导入不判线（还原）", () => {
   });
 });
 
-describe("7 「全部交给」遇到在推的别线项目：留下并说明 N 个，不整批拒", () => {
-  it("名下有在推的外贸项目：发起成功、回执说另有 1 个留在原负责人名下；确认后客户和同线项目过去，外贸项目和它挂的待办留下", async () => {
+describe("7 「全部交给」遇到在推的别线项目：先选业务线，选好一起走", () => {
+  it("名下有在推的外贸项目：没选业务线不发起；选好后发起；确认后客户、两个项目和待办一起走", async () => {
     const c = await 客户(离职.id, "内贸");
     const 内 = await 项目(c, 离职.id, "内贸");
     const 外 = await 项目(c, 离职.id, "外贸");
     const 外名 = (await prisma.project.findUniqueOrThrow({ where: { id: 外 } })).name;
     const 留任务 = await prisma.task.create({ data: { title: `跟进「${外名}」报价`, customerId: c, ownerId: 离职.id } });
     const 走任务 = await prisma.task.create({ data: { title: "没挂项目的待办", customerId: c, ownerId: 离职.id } });
-    expect(await 以(系统, () => 交接前留别线(离职.id, 内乙.id, { 全部: true }))).toEqual({ 数: 1, 话: 留别线话(1) });
-    const 发 = await 以(系统, () => 交接全部(离职.id, 内乙.id));
-    expect(发.ok).toBe(true);
-    expect((发 as { message: string }).message).toContain(留别线话(1));
+    const 拒 = await 以(系统, () => 交接全部(离职.id, 内乙.id));
+    expect(拒.ok ? "" : 拒.error).toMatch(/还有 \d+ 处要选业务线/);
+    expect(await prisma.entHandover.count()).toBe(0);
+    const 认 = (种: "客户" | "项目", id: string, 原线: "内贸" | "外贸") => ({ 种, id, 原负责人: 离职.id, 原线, 新线: "内贸" as const });
+    const 发 = await 以(系统, () => 交接全部(离职.id, 内乙.id, undefined, [认("客户", c, "内贸"), 认("项目", 内, "内贸"), 认("项目", 外, "外贸")]));
+    expect(发).toMatchObject({ ok: true });
+    expect((发 as { message: string }).message).toContain("1 位客户、2 个项目");
     const h = await prisma.entHandover.findFirstOrThrow({ where: { fromUserId: 离职.id } });
     const 确 = await 以(内乙, () => 确认交接(h.id));
     expect(确.ok).toBe(true);
-    expect((确 as { 说?: string }).说).toContain(留别线话(1));
+    expect((确 as { 说?: string }).说 ?? "").not.toContain(留别线话(1));
     expect((await prisma.customer.findUnique({ where: { id: c } }))?.salesOwnerId).toBe(内乙.id);
     expect((await prisma.project.findUnique({ where: { id: 内 } }))?.ownerId).toBe(内乙.id);
-    expect((await prisma.project.findUnique({ where: { id: 外 } }))?.ownerId).toBe(离职.id);
-    expect((await prisma.task.findUnique({ where: { id: 留任务.id } }))?.ownerId).toBe(离职.id);
+    expect(await prisma.project.findUnique({ where: { id: 外 } })).toMatchObject({ ownerId: 内乙.id, bizLine: "内贸" });
+    expect((await prisma.task.findUnique({ where: { id: 留任务.id } }))?.ownerId).toBe(内乙.id);
     expect((await prisma.task.findUnique({ where: { id: 走任务.id } }))?.ownerId).toBe(内乙.id);
   });
   it("客户本身两条线都有仍整批拒（客户那一半不变）", async () => {

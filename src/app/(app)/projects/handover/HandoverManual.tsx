@@ -12,14 +12,13 @@ import { 选接手人话 } from "@/lib/disabled-why";
 export type 人工料 = { 候选: { id: string; name: string; 话: string }[] };
 
 /** 离职交接卡里的「人工指定」一行：只在服务端判定找不到人时才会渲染；原因必填；服务端另有同一道判断，这里只是入口 */
-export function ManualAssign({ 人, 候选, 单条等确认, 忙, 做, 跨线预看, 问留 }: {
+export function ManualAssign({ 人, 候选, 单条等确认, 忙, 做, 跨线预看 }: {
   跨线预看?: 交接预看函数;
-  问留: (给: string) => Promise<{ 话: string } | null>;
   人: string;
   候选: 人工料["候选"];
   单条等确认: number;
   忙: boolean;
-  做: (key: string, f: () => ReturnType<typeof 交接人工指定>) => Promise<{ ok: boolean; error?: string }>;
+  做: (key: string, f: () => ReturnType<typeof 交接人工指定>, 报?: boolean) => Promise<{ ok: boolean; error?: string }>;
 }) {
   const [给, set给] = useState<string | undefined>();
   const [因, set因] = useState("");
@@ -30,7 +29,7 @@ export function ManualAssign({ 人, 候选, 单条等确认, 忙, 做, 跨线预
     const r = await 交接人工指定(人, to, { 全部: true }, 因, ...(确认 ? [确认] : []));
     if (r.ok) { set给(undefined); set因(""); }
     return r;
-  });
+  }, true);
   /** T-1752：要确认业务线的先弹同一个框，确认带上；不用的和原来一样 */
   const 交 = async () => {
     const to = 给 ?? "";
@@ -49,7 +48,7 @@ export function ManualAssign({ 人, 候选, 单条等确认, 忙, 做, 跨线预
       {下拉(给, set给)}
       <Input className="ofb-manual-why" placeholder="原因（必填）" maxLength={200} value={因} onChange={(e) => set因(e.target.value)} />
       <WhyOff why={!给 ? 选接手人话 : !因.trim() ? "先写原因" : 单条等确认 > 0 && `还有 ${单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给`}><Button disabled={!给 || !因.trim() || 单条等确认 > 0} loading={忙} onClick={交}>人工指定并全部交给</Button></WhyOff>
-      {跨 && <HandoverCrossLine 单={跨} fromId={人} 预看={跨线预看!} 名={名} 问留={问留} 选人={下拉} 关={() => set跨(null)} />}
+      {跨 && <HandoverCrossLine 单={跨} fromId={人} 预看={跨线预看!} 名={名} 选人={下拉} 关={() => set跨(null)} />}
     </div>
   );
 }

@@ -36,7 +36,7 @@ import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户
 import { useDeleteCustomers } from "./useDeleteCustomers"; import type { 删除设定 } from "@/components/DeleteAsk"; import 删申名 from "./DeletePendingName";
 import { useTransferConfirm } from "./useTransferConfirm";
 import { 转让草稿键 } from "@/lib/enterprise/transfer-ref";
-import { useCrossLineProps, type 跨线框Props } from "./useCrossLine";
+import { useCrossLineProps, type 跨线框Props } from "@/components/useCrossLine";
 import { usePoolReturnConfirm, 批量退回题 } from "./usePoolReturnConfirm";
 import ImportHeadButton from "./ImportHeadButton";
 import { showUndo } from "@/components/UndoBar"; import { 能再撤 } from "@/lib/confirm-result";

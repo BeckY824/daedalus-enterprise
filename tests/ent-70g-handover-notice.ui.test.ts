@@ -1,6 +1,6 @@
 /**
  * 1212A-70g 离职交接 / 回收站接上服务端新字段（接口约定 70-接口.md 第 3、5 节）：
- *   - 离职交接页发起前：「全部交给」「交这一位」先问 交接前留别线，有就把那句摆进后果框；没有就和原来一样
+ *   - 离职交接页发起前不再提「留在原处」（T-1752：别线项目在确认框里选线一起走）；回执带 留别线 时卡顶照写
  *   - 发起后的回执：带 留别线 时，卡顶写出回执那句（另有 N 个别线项目留在原负责人名下…）
  *   - 接手人确认后的回执：确认交接 回的 说 末尾带同一句，横幅里写出来
  *   - 回收站恢复后：服务端回了 说明（别线不跟客户走的原因）就用提醒样式原样写出
@@ -20,8 +20,7 @@ const plugin: Plugin = { name: "70g-notice", setup(b) {
   stub(/settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
   stub(/^\.\/actions$/, `
     const 记=(名)=>async(...x)=>{(window.__调=window.__调||[]).push([名,...x]);return window.__回||{ok:true,message:'好了'}};
-    export const 交接分线=async()=>({ok:true}),交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定');
-    export const 交接前留别线=async(...x)=>{(window.__问=window.__问||[]).push(x);return window.__留??null};`);
+    export const 交接分线=async()=>({ok:true}),交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定');`);
   stub(/handover-actions$/, `
     const 记=(名)=>async(...x)=>{(window.__调=window.__调||[]).push([名,...x]);return{ok:true,message:'好了'}};
     export const 确认交接=async()=>window.__确认,撤回交接=记('撤回交接'),拒收交接=记('拒收交接'),改接手人=记('改接手人');`);
@@ -43,7 +42,7 @@ beforeAll(async () => {
     const 客户=[1,2].map((i)=>({id:'c'+i,name:'客户'+i,项目数:1}));
     const 人们=[{id:'a',name:'离职甲',上级:'上级',交接中:false,单条等确认:0,客户,项目:[],其余:{线索:0,渠道:0,主渠道:0,待办:0}}];
     const 候选=[{id:'a',name:'离职甲'},{id:'x',name:'接手甲'}];
-    window.__交接页=()=>root.render(外(<HandoverView 人们={人们} 候选={候选} 平均候选={{a:[{id:'x',name:'接手甲'}]}} 项目模式={false} 系统管理员 下属={[]}/>));
+    window.__交接页=()=>root.render(外(<HandoverView 人们={人们} 候选={候选} 平均候选={{a:[{id:'x',name:'接手甲'}]}} 人工={window.__人工} 项目模式={false} 系统管理员 下属={[]}/>));
     const 行={id:'h1',kind:'离职',要理由:false,从:'离职甲',给:'接手甲',发起人:'上级',自己的:false,way:'客户',reason:null,个数:{},确认说明:'确认后转给你',客户:['客户1'],客户总数:2,离职说:'2 位客户',createdAt:new Date(0).toISOString(),我能确认:true,我能撤回:false,我能改接手人:false,接手人id:'x',状态:'待确认'};
     window.__确认页=()=>root.render(外(<HandoverPending 等我确认={[行]} 我发起的={[]} 候选={[]} 我='x'/>));
     window.__回收站=()=>root.render(外(<TrashTab/>));
@@ -68,18 +67,17 @@ async function 选接手(page: Page) {
   await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手甲$/ }).click();
 }
 
-it("离职交接 全部交给：发起前问 交接前留别线，有就把那句写进后果框；点确认才交；回执带 留别线 时卡顶写出来（1280 / 390 不横滚）", async () => {
+it("离职交接 全部交给：后果框不写「留在原处」；点确认才交；回执带 留别线 时卡顶写出来（1280 / 390 不横滚）", async () => {
   for (const w of [1280, 390]) {
-    const { page, errors } = await 开("__交接页", { __留: { 数: 2, 话: 留话 }, __回: { ok: true, message: `已把 2 位客户交给 接手甲，等 TA 确认后才转过去；${留话}`, 留别线: 2 } }, w);
+    const { page, errors } = await 开("__交接页", { __回: { ok: true, message: `已把 2 位客户交给 接手甲，等 TA 确认后才转过去；${留话}`, 留别线: 2 } }, w);
     try {
       await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
       await 选接手(page);
       await page.getByRole("button", { name: /^全部交给/ }).click();
       const 弹 = page.locator(".ant-modal:visible");
       await 弹.waitFor();
-      expect(await 弹.innerText()).toContain(留话);
+      expect(await 弹.innerText()).not.toContain("留在原处");
       expect(await 调(page)).toEqual([]);
-      expect(await page.evaluate(() => Reflect.get(window, "__问"))).toEqual([["a", "x", { 全部: true }]]);
       await 弹.getByRole("button", { name: "全部交给" }).click();
       await expect.poll(() => 调(page)).toEqual([["交接全部", "a", "x"]]);
       expect(await page.getByTestId("ho-left-line").innerText()).toContain(留话);
@@ -89,48 +87,51 @@ it("离职交接 全部交给：发起前问 交接前留别线，有就把那�
   }
 }, 90_000);
 
-it("离职交接：没有别线项目要留（问回 null）→ 后果框里没有「留在原处」，回执没有 留别线 → 卡顶不写", async () => {
-  const { page, errors } = await 开("__交接页", { __留: null });
+it("离职交接 交这一位客户：点了直接交，不弹「留在原处」", async () => {
+  const { page } = await 开("__交接页", {});
   try {
     await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
-    await 选接手(page);
-    await page.getByRole("button", { name: /^全部交给/ }).click();
-    const 弹 = page.locator(".ant-modal:visible");
-    await 弹.waitFor();
-    expect(await 弹.innerText()).not.toContain("留在原处");
-    await 弹.getByRole("button", { name: "全部交给" }).click();
-    await expect.poll(() => 调(page)).toEqual([["交接全部", "a", "x"]]);
-    expect(await page.getByTestId("ho-left-line").count()).toBe(0);
-    expect(errors).toEqual([]);
+    const 行 = page.locator(".ant-table-tbody tr.ant-table-row").first();
+    await 行.locator(".ant-select").click();
+    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手甲$/ }).click();
+    await 行.getByRole("button", { name: "交给 接手甲" }).click();
+    await expect.poll(() => 调(page)).toEqual([["交接客户", "a", "c1", "x"]]);
+    expect(await page.locator(".ant-modal:visible").count()).toBe(0);
   } finally { await page.close(); }
 }, 60_000);
 
-it("离职交接 交这一位客户：有别线项目要留 → 先摆后果框，确认了才发起；没有 → 点了直接交", async () => {
-  const 有 = await 开("__交接页", { __留: { 数: 2, 话: 留话 } });
-  try {
-    await 有.page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
-    const 行 = 有.page.locator(".ant-table-tbody tr.ant-table-row").first();
-    await 行.locator(".ant-select").click();
-    await 有.page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手甲$/ }).click();
-    await 行.getByRole("button", { name: "交给 接手甲" }).click();
-    const 弹 = 有.page.locator(".ant-modal:visible");
-    await 弹.waitFor();
-    expect(await 弹.innerText()).toContain(留话);
-    expect(await 调(有.page)).toEqual([]);
-    expect(await 有.page.evaluate(() => Reflect.get(window, "__问"))).toEqual([["a", "x", { 客户: "c1" }]]);
-    await 弹.getByRole("button", { name: "交给 接手甲" }).click();
-    await expect.poll(() => 调(有.page)).toEqual([["交接客户", "a", "c1", "x"]]);
-  } finally { await 有.page.close(); }
-  const 无 = await 开("__交接页", { __留: null });
-  try {
-    await 无.page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
-    const 行 = 无.page.locator(".ant-table-tbody tr.ant-table-row").first();
-    await 行.locator(".ant-select").click();
-    await 无.page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手甲$/ }).click();
-    await 行.getByRole("button", { name: "交给 接手甲" }).click();
-    await expect.poll(() => 调(无.page)).toEqual([["交接客户", "a", "c1", "x"]]);
-    expect(await 无.page.locator(".ant-modal:visible").count()).toBe(0);
-  } finally { await 无.page.close(); }
+it.each(["交这行", "平均交", "人工指定"] as const)("T-1752 %s：发起成功后卡顶写交了几位客户、几个项目；失败不写已交", async (路) => {
+  const 成话 = "已把 2 位客户、3 个项目 交给 接手甲，等 TA 确认后才转过去";
+  for (const 成 of [false, true]) {
+    const { page, errors } = await 开("__交接页", {
+      __回: 成 ? { ok: true, message: 成话 } : { ok: false, error: "接手甲暂停接收" },
+      ...(路 === "人工指定" ? { __人工: { 候选: [{ id: "x", name: "接手甲", 话: "暂停接收" }] } } : {}),
+    });
+    try {
+      const 行 = page.locator(".ant-table-tbody tr.ant-table-row").first();
+      await 行.waitFor();
+      const 选 = () => page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手甲/ }).click();
+      if (路 === "交这行") {
+        await 行.locator(".ant-select").click(); await 选();
+        await 行.getByRole("button", { name: "交给 接手甲" }).click();
+      } else if (路 === "平均交") {
+        await page.getByRole("button", { name: "平均移交" }).click();
+        await page.locator(".ls-ho-avg-pop .ant-modal-footer .ant-btn-primary").click();
+      } else {
+        const 区 = page.getByTestId("ho-manual-a");
+        await 区.locator(".ofb-manual-pick").click(); await 选();
+        await 区.getByPlaceholder("原因（必填）").fill("编造的原因");
+        await 区.getByRole("button", { name: "人工指定并全部交给" }).click();
+      }
+      await expect.poll(async () => (await 调(page)).map((x) => x[0])).toEqual([{ 交这行: "交接客户", 平均交: "交接平均", 人工指定: "交接人工指定" }[路]]);
+      if (成) await page.getByTestId("ho-left-line").filter({ hasText: "已把 2 位客户、3 个项目 交给 接手甲" }).waitFor();
+      else {
+        await page.getByRole("alert").filter({ hasText: "接手甲暂停接收" }).first().waitFor();
+        expect(await page.locator("body").innerText()).not.toContain("已把");
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
 }, 90_000);
 
 it("接手人确认后：回执 说 末尾带 留别线 那句，横幅里写出来（1280 / 390 不横滚）", async () => {

@@ -15,7 +15,7 @@ import type { 停表上下文, 版本 } from "./stop-clock-engine";
 export const 接收日历开着 = (): boolean => 新功能开着(能力表.接收日历);
 
 export const 付费项们 = ["夜间", "周末", "节假日", "请假"] as const;
-export const 付费项话 = "接收日历、请假、夜间 / 周末 / 节假日时段是付费功能，当前版本只有「接收新线索」一个开关";
+export const 付费项话 = "接收日历、夜间 / 周末 / 节假日时段是付费功能，当前版本只有「接收新线索」一个开关";
 
 /** 改动里带了付费项（接收之外的开关）、或点名是日历类操作（传 "日历"）而付费关着 → 返回拒绝的话；放行 = null */
 export function 付费项被拦话(改: Readonly<Partial<Record<"接收" | (typeof 付费项们)[number], boolean>>> | "日历"): string | null {

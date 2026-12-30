@@ -294,7 +294,7 @@ describe("批量改接收设置", () => {
     try {
       await 预览(page, { 停表: true, 日历: true, 仍停: [{ name: "销售甲", 因: "正在请假" }], 会变一样: ["销售甲"] });
       const t = await 弹框话(page, "打开「周末、节假日也接收」");
-      for (const 句 of ["这次操作不收回手上已有的；计时跟着各人的接收设置走", "单独点亮、点灭的日子和请假照旧", "还停着", "销售甲（正在请假）", "销售甲 的周末和节假日原来设得不一样"]) expect(t).toContain(句);
+      for (const 句 of ["这次操作不收回手上已有的；计时跟着各人的接收设置走", "单独点亮、点灭的日子照旧", "还停着", "销售甲（正在请假）", "销售甲 的周末和节假日原来设得不一样"]) expect(t).toContain(句);
       expect(t).not.toContain("计时照走");
       expect(errors).toEqual([]);
     } finally { await page.close(); }

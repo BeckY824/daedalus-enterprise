@@ -37,7 +37,7 @@ import { 按方向挑, 指定方向话, type 指定候选表 } from "@/lib/enter
 import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 方向限制, type 标签分布 } from "@/lib/enterprise/direction-label";
 import { 真回车 } from "@/lib/enter-key";
-import { useCrossLine, type 跨线预看函数 } from "./useCrossLine";
+import { useCrossLine, type 跨线预看函数 } from "@/components/useCrossLine";
 import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 
 export type 人 = { value: string; label: string };

@@ -632,11 +632,11 @@ export default 看别人时收(function ProjectsView({
     // 老客户重复咨询（重复咨询第一步）：项目名前一枚小标签「重复咨询」，悬停说清来历；名字照旧放不下省略号
     // 只看进度（已分给销售、点不进详情）：名字悬停说明 + 行尾小字「只看进度」（手机没有悬停，小字就是提示），不靠颜色；小标照常带
     // T-1627：名字打头、小标跟在后面，各行名字左边对齐；这一页有带小标的就放宽，两枚小标时名字也剩得下几个字
-    { title: "项目", dataIndex: "name", ...(行.some((r) => r.只看进度 || r.重复咨询 || r.待认领 || r.历史待补) ? { width: 240, 最小宽: 206 } : { width: 170, 最小宽: 160 }), 常驻: true, render: (v: string, r: 项目行) => (r.只看进度 || r.重复咨询 || r.待认领 || r.历史待补
+    { title: "项目", dataIndex: "name", ...(行.some((r) => r.只看进度 || r.重复咨询 || r.待认领 || r.历史待补) ? { width: 240, 最小宽: 摆电话 ? 211 : 206 } : { width: 170, 最小宽: 160 }), 常驻: true, render: (v: string, r: 项目行) => (r.只看进度 || r.重复咨询 || r.待认领 || r.历史待补
       ? <span className="proj-name-tagged"><span className="fulltext" title={r.只看进度 ? `${v}：${只看进度说明}` : v}>{v}</span>{r.重复咨询 && 重复咨询标}{r.待认领 && 待认领标}{r.历史待补 && 历史待补标}{r.只看进度 && <span className="proj-ro-note" title={只看进度说明}>只看进度</span>}</span>
       : <span className="fulltext" title={v}>{v}</span>) },
     ...(摆电话 ? [项目电话列(行, 无)] : []),
-    { title: b.customer, key: "customer", width: 160, 最小宽: 摆电话 ? 100 : 148, /* 多了电话列，窄屏由客户名、负责人两列让出来（悬停看全），1280 不横滚 */ render: (_, r) => (r.customerName == null ? <span style={{ color: "var(--text-muted)" }}>{领了再看(r)}</span> : <CustomerLink id={r.进不了客户详情 ? null : r.customerId} name={r.customerName} />) },
+    { title: b.customer, key: "customer", width: 160, 最小宽: 摆电话 ? 94 : 148, /* 多了电话列，窄屏由客户名、负责人两列让出来（悬停看全），1280 不横滚 */ render: (_, r) => (r.customerName == null ? <span style={{ color: "var(--text-muted)" }}>{领了再看(r)}</span> : <CustomerLink id={r.进不了客户详情 ? null : r.customerId} name={r.customerName} />) },
     // P11：阶段、进程分两列；新线索页全是线索阶段，不摆阶段列
     ...(新线索 ? [] : [{ title: "阶段", key: "phase", width: 72, ...收起, render: (_: unknown, r: 项目行) => 阶段与进程(r, 字典).阶段 }]),
     { title: "进程", key: "node", width: 130, 最小宽: 104, sorter: true, sortOrder: 序of("node"), render: (_, r) => <>{节点文字(r, 字典)}{!企业版 && r.即将回收 && <> <将收标 日={r.即将回收} /></>}</> },

@@ -71,10 +71,11 @@ export default function CrossLineConfirm({ 位们, 去掉, 忙, 交接, 归, 组
           <div key={位.客户id} data-testid="cross-line-group" className="cl-group">
             {组名 && (i === 0 || 组名(组[i - 1].位.客户id) !== 组名(位.客户id)) && <div className="cl-taker">交给「{组名(位.客户id)}」</div>}
             <div className="cl-who ti-ell">{位.客户名}</div>
+            {交接 && !位.对象.some((o) => o.种 === "客户") && <div className="cd-transfer-mut">客户负责人不变</div>}
             {行.map((o) => (
               <div key={键(o)} data-testid="cross-line-row" className="ti-row cl-row">
                 <div className="ti-grow ti-ell">{o.种 === "项目" ? o.名 : "客户"}</div>
-                <span className="cd-transfer-mut">现在 {o.原线 ?? "没标"} → 转后</span>
+                <span className="cd-transfer-mut">现在 {o.原线 ?? "没标"}{交接 && ` · 接手人 ${位.四样.接手人线 ?? "两边都做"}`} → 转后</span>
                 <div className="csq-chips ti-chips" role="radiogroup" aria-label={`${位.客户名} ${o.种 === "项目" ? o.名 : "客户"} 转后业务线`}>
                   {两线.map((线) => (
                     <button key={线} type="button" role="radio" aria-checked={选[键(o)] === 线} className="csq-chip" disabled={忙}

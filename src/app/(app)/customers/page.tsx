@@ -15,7 +15,7 @@ import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
 import { 负责人候选, 公海分配候选 } from "@/lib/owners";
 import { 暂停置灰话们, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
 import { 取同线可选人, 取标签线数, 取离职交接数 } from "./pick-actions";
-import { 跨线预看 } from "./cross-line-preview";
+import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 import { 可选渠道 } from "@/lib/options";
 import { 渠道口 } from "@/packs/channel-steps";
 import { 号码脱敏器按客户, 微信脱敏器 } from "@/lib/enterprise/phone-mask";

@@ -15,7 +15,7 @@ beforeAll(async () => {
     import HandoverView from '@/app/(app)/projects/handover/HandoverView';
     import HandoverPending from '@/app/(app)/customers/HandoverPending';
     import TransferBox from '@/app/(app)/customers/[id]/TransferBox';
-    window.__act=(名)=>名==='交接前留别线'?null:名==='停用清点'?{ok:true,原地:{客户:1,项目:0},录音:0,作废转让:['h1','h2']}:{ok:true,message:'好了'};
+    window.__act=(名)=>名==='停用清点'?{ok:true,原地:{客户:1,项目:0},录音:0,作废转让:['h1','h2']}:{ok:true,message:'好了'};
     const 外=(n)=>{(window.__root??=createRoot(document.getElementById('root'))).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><BusinessProvider value={DEFAULT_BUSINESS}>{n}</BusinessProvider></App></ConfigProvider>)};
     const 行=(id,name)=>({id,name,email:'login-'+id,title:'',role:'SALES',active:true,customerCount:1,oppCount:0,项目阶段:{线索:0,商机:0,订单:0},待认领:0,业务角色:['sales'],系统管理员:{on:false,有线:true},不管设置:false,followCount:0});
     const 人们=[{id:'a',name:'离职甲',上级:'上级',交接中:false,单条等确认:0,拒收过:['接手乙'],客户:[{id:'c1',name:'客户一',项目数:0,原接手:'x',原定:'接手甲'},{id:'c2',name:'客户二',项目数:0}],项目:[],其余:{线索:0,渠道:0,主渠道:0,待办:0}}];

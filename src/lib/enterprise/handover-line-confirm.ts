@@ -29,11 +29,14 @@ export async function 范围of(db: Db, 对象: 单条对象, fromId: string, toI
 
 /**
  * 「全部交给」整批要核的范围：这批客户 + 随客户走的项目（和单条交客户同一把尺）。
- * 挂在别人客户上的项目不在内：照旧规矩，别线的留在原处。没开项目模式不带项目。界面预看用同一个
+ * 全部 = 没带筛选的整包：他名下挂在别人客户上的项目也跟着交，一样在内（别线的不留在离职人名下）。没开项目模式不带项目。界面预看用同一个
  */
-export async function 整批范围(db: Db, 客户ids: readonly string[], 带项目: boolean, fromId: string, toId: string): Promise<{ 客户: string[]; 项目: string[] }> {
+export async function 整批范围(db: Db, 客户ids: readonly string[], 带项目: boolean, fromId: string, toId: string, 全部?: boolean): Promise<{ 客户: string[]; 项目: string[] }> {
   const 范围 = await 转客户范围(db, 客户ids.map((id) => ({ id, salesOwnerId: fromId })), toId, []);
-  return 带项目 ? 范围 : { 客户: 范围.客户, 项目: [] };
+  if (!带项目) return { 客户: 范围.客户, 项目: [] };
+  if (!全部) return 范围;
+  const 他的 = (await 看全部(() => 停用分拣(db, fromId, "转交", true))).项目;
+  return { 客户: 范围.客户, 项目: [...new Set([...范围.项目, ...他的])] };
 }
 
 /**
@@ -71,11 +74,13 @@ async function 发起核(org: 组织 | null, 我: string, fromId: string, 取位
   return 话 ? { 拒: 话 } : { 拒: null, 确认: [...(确认 ?? [])] };
 }
 
-/** 「全部交给」发起事务里核。没带确认 = null（旧守卫在事务外挡过了） */
+/** 「全部交给」发起事务里核。没带确认又没有要选的 = null（照旧守卫） */
 export async function 发起带确认(
-  db: Db, org: 组织 | null, 我: string, fromId: string, toId: string, 客户ids: readonly string[], 批: { 确认?: readonly 线确认[]; 带项目: boolean },
+  db: Db, org: 组织 | null, 我: string, fromId: string, toId: string, 客户ids: readonly string[], 批: { 确认?: readonly 线确认[]; 带项目: boolean; 全部?: boolean },
 ): Promise<发起核果> {
-  return 批.确认?.length ? 发起核(org, 我, fromId, async () => 算跨线(toId, await 整批范围(db, 客户ids, 批.带项目, fromId, toId), db, org), 批.确认) : null;
+  if (!批.确认?.length && !批.带项目) return null;
+  const 核 = await 发起核(org, 我, fromId, async () => 算跨线(toId, await 整批范围(db, 客户ids, 批.带项目, fromId, toId, 批.全部), db, org), 批.确认);
+  return 批.确认?.length || 核?.拒 != null ? 核 : null;
 }
 
 /** 去掉已在别的待确认交接里的客户：带筛选的整批发起时不交这些，预看和发起前的核也不能算上 */
@@ -85,14 +90,14 @@ export async function 未在等的(db: Db, fromId: string, ids: readonly string[
 }
 
 /** 整批预看用：和带确认发起同一套拒法（还没选的那句由界面处理）；null = 不归这里管 */
-export const 整批预核 = (db: Db, org: 组织 | null, 我: string, fromId: string, toId: string, 客户ids: readonly string[], 带项目: boolean): Promise<发起核果> =>
-  发起核(org, 我, fromId, async () => 算跨线(toId, await 整批范围(db, 客户ids, 带项目, fromId, toId), db, org), null);
+export const 整批预核 = (db: Db, org: 组织 | null, 我: string, fromId: string, toId: string, 客户ids: readonly string[], 带项目: boolean, 全部?: boolean): Promise<发起核果> =>
+  发起核(org, 我, fromId, async () => 算跨线(toId, await 整批范围(db, 客户ids, 带项目, fromId, toId, 全部), db, org), null);
 
-/** 「全部交给」发起前的挡：旧守卫会拒、或传了确认，才按整批核；否则还是旧守卫那句（客户同线、只有项目别线 = 项目照旧留下） */
-export async function 整批挡(旧话: string | null, org: 组织 | null, 我: string, fromId: string, toId: string, 客户ids: readonly string[], 确认?: readonly 线确认[]): Promise<string | null> {
-  if (!旧话 && !确认?.length) return null;
+/** 「全部交给」发起前的挡：开了项目模式总按整批核（客户同线、只有项目别线也要先选）；没开的，旧守卫会拒或传了确认才核 */
+export async function 整批挡(旧话: string | null, org: 组织 | null, 我: string, fromId: string, toId: string, 客户ids: readonly string[], 确认?: readonly 线确认[], 全部?: boolean): Promise<string | null> {
   const 带项目 = (await getBusiness()).projectMode === true;
-  const 核 = await 看全部(() => 发起核(org, 我, fromId, async () => 算跨线(toId, await 整批范围(prisma, await 未在等的(prisma, fromId, 客户ids), 带项目, fromId, toId), prisma, org), 确认));
+  if (!旧话 && !确认?.length && !带项目) return null;
+  const 核 = await 看全部(() => 发起核(org, 我, fromId, async () => 算跨线(toId, await 整批范围(prisma, await 未在等的(prisma, fromId, 客户ids), 带项目, fromId, toId, 全部), prisma, org), 确认));
   return 核 ? 核.拒 : 旧话;
 }
 
@@ -118,7 +123,7 @@ export async function 平均核线(
   离职线: string | null | undefined, 行: ReadonlyMap<string, 交接线行>,
 ): Promise<null | { 位们: 跨线位[]; 拒: string; /** 选了线也发不了 */ 硬?: true; 各?: undefined } | { 位们: 跨线位[]; 拒: null; 各: Map<string, 线确认[]> }> {
   const 旧话 = await 平均旧挡(db, org, 分, 离职线, 行);
-  if (!org || (!旧话 && !确认?.length)) return null;
+  if (!org || (!旧话 && !确认?.length && !带项目)) return null;
   if (原负责人在市场手里(org, fromId)) return 旧话 ? { 位们: [], 拒: 旧话, 硬: true } : null;
   const 位们: 跨线位[] = [], 归: [string, Set<string>][] = [];
   let 两线: string | null = null;
@@ -132,6 +137,7 @@ export async function 平均核线(
     位们.push(...他的位);
   }
   if (两线) return { 位们, 拒: 两线, 硬: true };
+  if (!旧话 && !确认?.length && !位们.some((x) => x.需确认 || x.拒话)) return null;
   const 核 = (await 发起核(org, 我, fromId, async () => 位们, 确认))!;
   if (核.拒 !== null) return { 位们, 拒: 核.拒 };
   return { 位们, 拒: null, 各: new Map(归.map(([to, 键]) => [to, 核.确认.filter((x) => 键.has(`${x.种}:${x.id}`))])) };
@@ -156,7 +162,7 @@ export async function 确认时核线确认(
     确认 = JSON.parse(h.lineConfirm) as 线确认[];
     清单 = JSON.parse(h.way === "项目" ? h.projectIds : h.customerIds) as string[];
   } catch { return { 拒: 交接线已变话 }; }
-  if (!清单.length) return { 拒: 交接线已变话 };
+  if (!清单.length && h.way !== "全部") return { 拒: 交接线已变话 }; // 全部：可以一位客户没有、只有别人客户上的项目
   let 范围: 跨线范围;
   if (h.way === "项目") {
     const 还在手 = await 看全部(() => tx.project.findFirst({ where: { id: 清单[0], ownerId: h.fromUserId, deletedAt: null, result: null }, select: { pooledAt: true } }));
@@ -167,7 +173,7 @@ export async function 确认时核线确认(
       ? (await 停用分拣(tx, h.fromUserId, "转交", true)).客户
       : (await 看全部(() => 分段查(清单, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: h.fromUserId, pool: { is: null }, deletedAt: null }, select: { id: true } })))).map((c) => c.id);
     // 单子上确认过项目 = 照样带上（单条交客户没开项目模式也核项目）
-    const 现 = await 整批范围(tx, 还归, 带项目 || 确认.some((x) => x.种 === "项目"), h.fromUserId, toId);
+    const 现 = await 整批范围(tx, 还归, 带项目 || 确认.some((x) => x.种 === "项目"), h.fromUserId, toId, h.way === "全部");
     const 在内 = { 客户: new Set(现.客户), 项目: new Set(现.项目) };
     确认 = 确认.filter((x) => 在内[x.种].has(x.id));
     范围 = 现;
