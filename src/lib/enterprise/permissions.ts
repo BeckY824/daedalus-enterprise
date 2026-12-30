@@ -388,14 +388,12 @@ export const 非上级不能转让话 = "只有负责人本人、他的直属上
 
 /**
  * 转让按钮灰着时悬停写的那句（按钮不给点就说清为什么，不等点了才报错）：只在 能转让客户 / 能转让项目 为 false 时用，调用方先判「转让入口对他摆着」（能管公海）。
- * 负责人在你的虚线下属里 = 虚线上级只读（E-1226）；别的 = 你不是负责人本人 / 直属上级 / 条线总管理。能转的、本人、系统管理员、只读、没业务角色、只看某人返回 null
+ * 负责人在你的虚线下属里（又是实线隔级的不算，按隔级说）= 虚线上级只读（E-1226）；别的 = 你不是负责人本人 / 直属上级 / 条线总管理。能转的、本人、系统管理员、只读、没业务角色、只看某人返回 null
  */
 export function 转让为什么不给(me: 谁, ownerId: string | null | undefined, org: 组织 | null): string | null {
-  if (老() || !org || !ownerId || ownerId === me.id || 是系统管理员(me, org) || 只读角色(me, org) || 没设业务角色(org, me.id) || 只看的人(org, me.id)) return null;
-  if (能转让名下(me, ownerId, org)) return null;
-  // 实线下属（含隔级）和「经虚线」可能重叠（下面的人把虚线挂在另一个下属身上）：实线管得到的是隔级、不是虚线上级
-  const 下级 = 全部下级(org, me.id);
-  return 下级.经虚线.has(ownerId) && !下级.实线.has(ownerId) ? 虚线上级只读转让话 : 非上级不能转让话;
+  if (老() || !org || !ownerId || ownerId === me.id || 是系统管理员(me, org) || 只读角色(me, org) || 没设业务角色(org, me.id) || 只看的人(org, me.id) || 能转让名下(me, ownerId, org)) return null;
+  const { 实线, 经虚线 } = 全部下级(org, me.id);
+  return 经虚线.has(ownerId) && !实线.has(ownerId) ? 虚线上级只读转让话 : 非上级不能转让话;
 }
 
 /**

@@ -84,11 +84,11 @@ it("没带参数（老消息、刷新、回来）：照旧收着；这一笔已�
 it("从「等你审核」的消息进来（handover=review）：有等我审核的就展开；审完了、只剩别的等我确认：说的是审核那句，不替接手那种说话", async () => {
   const 审行 = { id: "r1", 客户名: "编的客户", 从谁: "甲", 给谁: "乙", 接手人id: "u2", 线们: [], 理由: null, 留组: false, 审核人名: null, 驳回理由: null, at: new Date(0).toISOString() };
   const a = await 开("/customers?handover=review", [], undefined, [审行]);
-  await a.page.getByRole("button", { name: "通过" }).waitFor();
+  await a.page.getByRole("button", { name: /^通\s*过$/ }).waitFor();
   expect(await a.page.getByTestId("cu-handover-gone").count()).toBe(0);
   await expect.poll(() => new URL(a.page.url()).search).toBe("");
   await a.page.getByTestId("cu-handover-toggle").click();
-  await expect.poll(() => a.page.getByRole("button", { name: "通过" }).count()).toBe(0);
+  await expect.poll(() => a.page.getByRole("button", { name: /^通\s*过$/ }).count()).toBe(0);
   expect(a.errors).toEqual([]);
   await a.page.close();
   const b = await 开("/customers?handover=review", [行("h1")], "已撤回");
