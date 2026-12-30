@@ -3,6 +3,7 @@
  * 不改 src：在 Prisma 查询引擎（.node）加载处把它的构造器包一层，打开引擎自带的查询日志，每条 SQL 和参数写一行 JSON。
  * 只给本机 / CI 的压测假库用（参数原样落盘）。
  */
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- NODE_OPTIONS --require 只能挂 CommonJS
 const fs = require("node:fs");
 
 const 出 = process.env.ROWREAD_LOG;
