@@ -66,7 +66,7 @@ export type 首页信号 = {
   逾期: number; 高意向: number; 本月签约: { 币种: string; 合计: number }[]; 高意向标签: string;
 };
 
-export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 只看挡话, 企业版 = false, 能新建 = true, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 超上限们, 回收暂停 = null, 接收状态 = null, 提醒话们, 待办数 = 0, 待办到期, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 新线索取数话 = null, 产品名, 指标卡, 点阵取, 最近客户, 用户id }: {
+export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 去导入 = false, 只看挡话, 企业版 = false, 能新建 = true, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 超上限们, 回收暂停 = null, 接收状态 = null, 提醒话们, 待办数 = 0, 待办到期, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 新线索取数话 = null, 产品名, 指标卡, 点阵取, 最近客户, 用户id }: {
   /** 地址上 ?c= 指的那条对话，服务端读好传进来。null = 一屏新对话 */
   会话: { id: string; title: string; messages: 历史消息[] } | null;
   userName: string;
@@ -100,8 +100,6 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
    * 光看问题本身认不出是在哪一页问的。
    */
   标题前缀?: string;
-  /** 空库那张「开始」卡用：跑在客户自己部署的服务器上（见 StartCard） */
-  自己服务器?: boolean;
   /** 空库那张「开始」卡用：企业版管理员，主按钮去企业版导入（见 StartCard） */
   去导入?: boolean;
   /** 空库「开始」卡用：本人设了「只看某人」（见 StartCard） */
@@ -253,7 +251,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
       ) : empty && 空库 ? (
         /* 一条业务数据都没有：不摆信号、不摆建议问题，只有一张「开始」卡 */
         <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-          <StartCard 自己服务器={自己服务器} 去导入={去导入} 只看挡话={只看挡话} 企业版={企业版} 产品名={产品名} 能新建={能新建} />
+          <StartCard 去导入={去导入} 只看挡话={只看挡话} 企业版={企业版} 产品名={产品名} 能新建={能新建} />
         </motion.div>
       ) : empty ? (
         <Welcome userName={userName} 信号={信号} context={context} 欢迎={驾驶舱 ? <TodaySentence 待办数={待办数} 到期={待办到期} 卡={指标卡} /> : undefined} />
