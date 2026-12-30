@@ -13,7 +13,7 @@ import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings"
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules-table";
 import { 存回收上限, 记回收, 解除回收暂停, 回收事件key, 回收解除key } from "@/lib/enterprise/recycle-cap";
-import { 存停表设置, 加请假, 设停表开关, 读停表起, 读停表版本, 下一步时刻, 读停表上下文, 真日历, 手拨后追加版本, 扫管理员暂停, 认停表设置, 停表开关key } from "@/lib/enterprise/stop-clock-settings";
+import { 存停表设置, 设停表开关, 读停表起, 读停表版本, 下一步时刻, 读停表上下文, 真日历, 手拨后追加版本, 扫管理员暂停, 认停表设置, 停表开关key } from "@/lib/enterprise/stop-clock-settings";
 import { 到点可执行, 走表毫秒分段, 这天接收, 默认停表设置 } from "@/lib/enterprise/stop-clock-engine";
 
 const 日 = 24 * 3600 * 1000;
@@ -58,11 +58,6 @@ describe("1 首次改设置不倒改历史（没有版本的人）", () => {
   it("第一次关接收：关之前走的照算、关之后停", async () => {
     const a = await 建人("甲"); const d = await 周一();
     await 存停表设置(a, { 接收: false }, 时(d, "10:00"));
-    expect(走表毫秒分段(时(d, "09:50"), 时(d, "15:00"), await 读停表版本(a, 时(d, "15:00")))).toBe(10 * 分);
-  });
-  it("第一次加当天请假：加之前走的照算、之后停", async () => {
-    const a = await 建人("甲"); const d = await 周一();
-    await 加请假(a, d, d, 时(d, "10:00"));
     expect(走表毫秒分段(时(d, "09:50"), 时(d, "15:00"), await 读停表版本(a, 时(d, "15:00")))).toBe(10 * 分);
   });
 });
@@ -114,12 +109,12 @@ describe("3 两处同时改：最后一版始终是现在的设置", () => {
     await 存停表设置(a, { 夜间: true }, 时(d, "12:00"));
     await 存停表设置(a, { 周末: false }, 时(d, "10:00"));
     await 存停表设置(a, { 节假日: false }, 时(d, "10:00"));
-    await 存停表设置(a, { 请假: true }, 时(d, "10:00"));
+    await 存停表设置(a, { 接收: false }, 时(d, "10:00"));
     const 行 = await prisma.entReceiveVersion.findMany({ where: { userId: a }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     for (let i = 1; i < 行.length; i++) expect(行[i]!.effectiveAt.getTime()).toBeGreaterThan(行[i - 1]!.effectiveAt.getTime());
     const 末 = JSON.parse(行.at(-1)!.snapshot).设置;
     expect(末).toEqual(认停表设置((await getSetting<Record<string, unknown>>(本人接收key))![a]));
-    expect(末).toMatchObject({ 夜间: true, 周末: false, 节假日: false, 请假: true });
+    expect(末).toMatchObject({ 接收: false, 夜间: true, 周末: false, 节假日: false, 请假: false });
   });
 });
 
