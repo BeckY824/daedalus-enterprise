@@ -159,7 +159,7 @@ export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; 
    * null / 不给 = 这类行不参与。和 客户 一样不是地址栏参数，服务端（customers/board-query.ts）给
    */
   仅项目客户?: Prisma.CustomerWhereInput | null;
-  /** 服务端分页（11-11，同客户列表）：第几页、每页几条（10–100）、按哪列排（认项目排序；不给 = 最近改过在前） */
+  /** 服务端分页（11-11，同客户列表）：第几页、每页几条（10–100）、按哪列排（认项目排序；不给 = 新建的在前，和客户列表一样） */
   page?: string; pageSize?: string; sort?: string };
 
 /**
@@ -217,7 +217,10 @@ function 认页码(v: unknown): number {
   return Number.isSafeInteger(n) && n > 0 ? n : 1;
 }
 
+/** 看板列里（和负责人排序的同值）：最近改过在前 */
 const 默认序: Prisma.ProjectOrderByWithRelationInput[] = [{ updatedAt: "desc" }, { id: "desc" }];
+/** 列表的默认序：新建的在前、再按编号，同客户列表（customers/query.ts）。记沟通、改下一步、改进程不挪位置 */
+const 列表默认序: Prisma.ProjectOrderByWithRelationInput[] = [{ createdAt: "desc" }, { id: "desc" }];
 
 /** 客户页看板的客户条件里一共带了多少个 in / notIn 的值（关键词、批次那几串编号名单）：超过 客户名单一次取全线 看板改一句取全（读项目列表） */
 export function 绑定名单长度(w: unknown): number {
@@ -242,10 +245,16 @@ const 到分 = (x: number) => Math.round(x * 100) / 100;
 function 排序of(排: 项目排序): Prisma.ProjectOrderByWithRelationInput[] {
   if (排 === "created-asc") return [{ createdAt: "asc" }, { id: "asc" }];
   if (排 === "created-desc") return [{ createdAt: "desc" }, { id: "desc" }];
-  // 预计成交：没填的两头都在最后（同原来浏览器里的 按预计成交排）；同一天的照默认最近改过在前
-  if (排 === "deal-asc" || 排 === "deal-desc") return [{ expectedDealAt: { sort: 排 === "deal-asc" ? "asc" : "desc", nulls: "last" } }, ...默认序];
+  // 预计成交：没填的两头都在最后（同原来浏览器里的 按预计成交排）；同一天的照列表默认序
+  if (排 === "deal-asc" || 排 === "deal-desc") return [{ expectedDealAt: { sort: 排 === "deal-asc" ? "asc" : "desc", nulls: "last" } }, ...列表默认序];
   return 默认序;
 }
+/** 列表用：没点表头 = 列表默认序（排序of 的空值留给看板列，仍是最近改过在前） */
+const 列表排序of = (排: 项目排序) => (排 ? 排序of(排) : 列表默认序);
+/** 已经取到内存里的行按看板列的默认序重排（同 默认序） */
+const 按最近改过排 = <T extends { id: string; updatedAt: Date }>(行们: readonly T[]) => [...行们].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || (a.id < b.id ? 1 : -1));
+/** 已经取到内存里的行按列表默认序重排（同 列表默认序） */
+const 按列表默认排 = <T extends { id: string; createdAt: Date }>(行们: readonly T[]) => [...行们].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1));
 
 /**
  * 「露客户」（db.ts 露客户）的库里写法：客户在我读客户的范围里，或项目不在公海、负责人是我。不限定（全看得到）= null。
@@ -499,8 +508,8 @@ async function 后筛候选(c: 列表条件包, 排: 项目排序, 超时线们:
   const 按负责人 = 排 === "owner-asc" || 排 === "owner-desc";
   const 候选 = await 补回收起点留痕(await 换合同合计(await prisma.project.findMany({
     where: c.where,
-    orderBy: 排序of(按负责人 ? "" : 排),
-    select: { ...算超时要的, amount: true, currency: true, contractAmount: true, contractCurrency: true, amountPending: true, closedAt: true, source: true, ...(结算开着() ? 结算金额列 : {}) },
+    orderBy: 按负责人 ? 默认序 : 列表排序of(排),
+    select: { ...算超时要的, updatedAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, amountPending: true, closedAt: true, source: true, ...(结算开着() ? 结算金额列 : {}) },
   })), prisma, c.今);
   const 收回 = c.收回筛 ? await 数收回次数(候选.map((r) => r.id), prisma) : null;
   let 剩 = 候选.filter((p) => 合收回次数(收回?.get(p.id) ?? 0, c.收回筛) && (c.卡 !== "due-soon" || (!!c.规则 && 即将逾期(项目回收日(c.规则, p, 超时线们), c.今))));
@@ -976,7 +985,7 @@ async function 读项目列表内(
   const 后筛 = !!收回筛 || 卡 === "due-soon";
   // 宽词看板先试一次取全（按默认序只取分列要的几列，最多 上限 + 1 行）：超过 一次取全行数上限 退回最后那条分列各取的路
   const 全 = !后筛 && 看板 && 绑定名单长度(sp.客户) > 客户名单一次取全线
-    ? await 换合同合计(await prisma.project.findMany({ where, orderBy: 默认序, take: 一次取全行数上限 + 1, select: { id: true, phase: true, node: true, result: true, currency: true, amount: true, contractAmount: true, contractCurrency: true, amountPending: true, source: true, ...(结算开着() ? 结算金额列 : {}) } }))
+    ? await 换合同合计(await prisma.project.findMany({ where, orderBy: 默认序, take: 一次取全行数上限 + 1, select: { id: true, createdAt: true, phase: true, node: true, result: true, currency: true, amount: true, contractAmount: true, contractCurrency: true, amountPending: true, source: true, ...(结算开着() ? 结算金额列 : {}) } }))
     : null;
   if (后筛) {
     const 剩 = await 后筛候选(条件, 排, 超时线们);
@@ -984,8 +993,8 @@ async function 读项目列表内(
     页 = 要列表页 ? Math.min(要页, Math.max(1, Math.ceil(总数 / 每页))) : 1;
     列表ids = 要列表页 ? 剩.slice((页 - 1) * 每页, 页 * 每页).map((r) => r.id) : [];
     if (看板) 分 = await 拆后筛候选(剩, 列键们);
-    // 看板列里按默认序：列表按别的排时另取一遍候选（后筛本来就窄）
-    if (看板) 列ids = 分到列(排 ? await 后筛候选(条件, "", 超时线们) : 剩);
+    // 看板列里按默认序（最近改过在前），和列表的序分开排
+    if (看板) 列ids = 分到列(按最近改过排(剩));
     const 组 = new Map<string, 看板合计组>();
     const 遮们 = await 展开金额遮(仅创, 剩.map((r) => r.id));
     for (const 原 of 剩) {
@@ -1044,8 +1053,8 @@ async function 读项目列表内(
     else if (按负责人) {
       const 数 = new Map((await prisma.project.groupBy({ by: ["ownerId"], where, _count: { _all: true } })).map((g) => [g.ownerId, g._count._all]));
       列表ids = await 按负责人取ids(where, await 负责人顺序([...数.keys()], 排 === "owner-desc"), 数, (页 - 1) * 每页, 每页);
-    } else if (!排) 列表ids = 全.slice((页 - 1) * 每页, 页 * 每页).map((r) => r.id);
-    else 列表ids = 是新排序(排) ? await 新排序页ids(where, 排, 企, 开, 页, 每页) : (await prisma.project.findMany({ where, orderBy: 排序of(排), skip: (页 - 1) * 每页, take: 每页, select: { id: true } })).map((r) => r.id);
+    } else if (!排) 列表ids = 按列表默认排(全).slice((页 - 1) * 每页, 页 * 每页).map((r) => r.id);
+    else 列表ids = 是新排序(排) ? await 新排序页ids(where, 排, 企, 开, 页, 每页) : (await prisma.project.findMany({ where, orderBy: 列表排序of(排), skip: (页 - 1) * 每页, take: 每页, select: { id: true } })).map((r) => r.id);
     列ids = 分到列(全);
   } else {
     // 一句 groupBy 出总数（各组相加）和看板列头；按负责人排时再按负责人数一遍，用来定这一页落在哪几位名下
@@ -1063,10 +1072,10 @@ async function 读项目列表内(
       列表ids = await 按负责人取ids(where, await 负责人顺序([...数.keys()], 排 === "owner-desc"), 数, (页 - 1) * 每页, 每页);
     } else if (是新排序(排)) { 列表ids = await 新排序页ids(where, 排, 企, 开, 页, 每页);
     } else if (!看板) {
-      直接取 = await 补回收起点留痕(await prisma.project.findMany({ where, orderBy: 排序of(排), skip: (页 - 1) * 每页, take: 每页, include }), prisma, 条件.今);
+      直接取 = await 补回收起点留痕(await prisma.project.findMany({ where, orderBy: 列表排序of(排), skip: (页 - 1) * 每页, take: 每页, include }), prisma, 条件.今);
       列表ids = 直接取.map((r) => r.id);
     } else {
-      列表ids = (await prisma.project.findMany({ where, orderBy: 排序of(排), skip: (页 - 1) * 每页, take: 每页, select: { id: true } })).map((r) => r.id);
+      列表ids = (await prisma.project.findMany({ where, orderBy: 列表排序of(排), skip: (页 - 1) * 每页, take: 每页, select: { id: true } })).map((r) => r.id);
     }
     if (看板) {
       /*
