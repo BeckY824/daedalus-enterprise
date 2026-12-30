@@ -235,8 +235,10 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   const 两组 = 今天两组(提醒数);
   const 件数 = { 定数: 两组.定.reduce((n, x) => n + x.数, 0), 办数: 两组.办.reduce((n, x) => n + x.数, 0) };
   // 欢迎态只列「种类 · 几件」；问过话后放能操作的提醒行（这时页面上只有这一份）
+  // 代判还有没列出的、复核却是 0 件：放在不计数那块，免得「要定的」数是 0、整组没题
+  const 不计数复核 = 提醒数?.复核 ? null : 待复核;
   const 抽屉 = 一张纸
-    ? { ...件数, 定: <>{放弃条}{待复核}</>, 办: <>{组件条}{待补条}</>, 另: (轮到 || 超上限条) ? <><AssignEtaLine 轮到={轮到} />{超上限条}</> : undefined }
+    ? { ...件数, 定: <>{放弃条}{不计数复核 ? null : 待复核}</>, 办: <>{组件条}{待补条}</>, 另: (轮到 || 超上限条 || 不计数复核) ? <><AssignEtaLine 轮到={轮到} />{超上限条}{不计数复核}</> : undefined }
     : { ...件数, 定: <TodayRows 项们={两组.定} />, 办: <TodayRows 项们={两组.办} /> };
   const 指标条 = 指标卡 && 显示指标列({ 驾驶舱, 消息数: turns.length }) ? <HomeCards 数={指标卡} /> : null;
   const 相关客户 = () => turns.flatMap((t) => getJob<StreamJob<AgentAnswer>>(`home:${t.id}`)?.value?.answer?.customers?.filter((c) => !c.无权限).map((c) => c.id) ?? []);
