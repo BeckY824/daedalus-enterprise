@@ -72,7 +72,8 @@ it("能点评 / 不能点评：有两个钮 / 一个都没有，已有的认可�
   await 能.page.close();
   const { page, errors } = await open([{ ...已有, 能点评: false }]);
   expect(await page.locator("[data-testid=coach-reply] button").count()).toBe(0);
-  expect(await page.getByTestId("coach-reply-nods").innerText()).toBe("✓ 组长甲、总监乙 认可");
+  expect((await page.getByTestId("coach-reply-nods").innerText()).trim()).toBe("组长甲、总监乙 认可");
+  expect(await page.getByTestId("coach-reply-nods").locator(".anticon-check").count()).toBe(1);
   expect(await page.locator("del").innerText()).toBe("周三再约一次！");
   expect(errors).toEqual([]);
   await page.close();
@@ -84,7 +85,8 @@ it("点认可、再点一次：调认可、调撤回各一次；连点两下不�
   await 认可钮(page).evaluate((el: HTMLButtonElement) => { el.click(); el.click(); });
   await page.getByRole("button", { name: "已认可" }).and(page.locator(":enabled")).waitFor();
   expect(await 调过(page)).toEqual([["认可", "r0"]]);
-  expect(await page.getByTestId("coach-reply-nods").innerText()).toBe("✓ 我本人 认可");
+  expect((await page.getByTestId("coach-reply-nods").innerText()).trim()).toBe("我本人 认可");
+  expect(await page.getByTestId("coach-reply-nods").locator(".anticon-check").count()).toBe(1);
   await 认可钮(page).click();
   await page.getByRole("button", { name: "认可", exact: true }).waitFor();
   expect(await 调过(page)).toEqual([["认可", "r0"], ["撤回", "r0"]]);
