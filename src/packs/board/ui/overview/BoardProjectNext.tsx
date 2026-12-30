@@ -5,8 +5,8 @@ import { RowLink } from "@/components/ui";
 import { 项目每批 } from "@/lib/plans-project-light";
 import { 截止说法 } from "@/lib/deadline";
 import { fmtDateTime } from "@/lib/utils";
-import { 千分 } from "./data-fmt";
-import type { 项目下一步 } from "../follow-ups/plans/PlansView";
+import { 千分 } from "@/packs/board/ui/overview/data-fmt";
+import type { 项目下一步 } from "@/app/(app)/follow-ups/plans/PlansView";
 
 /**
  * 复盘页「任务」页签下方的「项目下一步逾期」（T-0562）：范围里的人名下进行中项目、下一步早于北京今天零点的。

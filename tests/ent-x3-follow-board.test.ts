@@ -22,8 +22,8 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { beijingDay } from "@/lib/business-clock";
-import { 复盘沟通of } from "@/lib/project/review-tabs-db";
-import { 沟通有效数 } from "@/lib/project/review-tabs";
+import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
+import { 沟通有效数 } from "@/packs/board/lib/review-tabs";
 import { dayjs } from "@/lib/utils";
 import { resetDb } from "./reset";
 

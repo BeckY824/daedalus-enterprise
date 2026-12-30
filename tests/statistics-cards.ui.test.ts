@@ -14,7 +14,7 @@ const plugin: Plugin = {name:"stats-ui",setup(b){
 beforeAll(async()=>{
   const r=await build({stdin:{contents:`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import Reports from '@/app/(app)/reports/ReportsView';
+    import Reports from '@/packs/board/ui/reports/ReportsView';
     createRoot(document.getElementById('root')).render(<App>
       <Reports trend={[{label:'10-01',amount:0,count:0},{label:'10-02',amount:100,count:1}]} 明细={{}} bySales={[]} byChannelOwner={[]} byChannel={[]} byAttribution={[]} total={{amount:100,count:1}} 未来={{amount:9900,count:1}} 口径="测试月" 币种="CNY" 币种们={[]}/>
     </App>);`,loader:"tsx",resolveDir:process.cwd()},bundle:true,write:false,format:"iife",jsx:"automatic",alias:{"@":path.resolve("src")},define:{"process.env.NODE_ENV":'"production"'},plugins:[plugin],logLevel:"silent"});

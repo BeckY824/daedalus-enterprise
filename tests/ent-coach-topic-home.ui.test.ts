@@ -23,7 +23,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import CoachTopicTodo from '@/app/(app)/dashboard/CoachTopicTodo';
-    import BoardTopics,{TalkKindSwitch} from '@/app/(app)/overview/BoardTopics';
+    import BoardTopics,{TalkKindSwitch} from '@/packs/board/ui/overview/BoardTopics';
     const root=createRoot(document.getElementById('root'));
     const 长='很长'.repeat(40)+'X'.repeat(120);
     const 行=(id,状态)=>({id,时间:'2026-11-17T02:00:00.000Z',projectId:'p'+id,项目:'项目'+长,节点:'线索验证',状态,标题:'主题'+长,发起人:'教练'+'Y'.repeat(60),身份:'销售教练',回复数:2});

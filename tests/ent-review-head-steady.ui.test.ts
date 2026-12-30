@@ -21,7 +21,7 @@ const plugin: Plugin = { name: "ent-review-head-steady", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import DataShell from '@/app/(app)/overview/DataShell';
+    import DataShell from '@/packs/board/ui/overview/DataShell';
     import {BusinessProvider} from '@/lib/business-client';
     import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const 选项=[{value:'u2',label:'某某超长名字的华东区域销售管理'},{value:'u3',label:'Alexandria-Konstantinopoulou-华东华南两大区域渠道拓展专员'}];
@@ -39,7 +39,7 @@ async function 打开(页签: string, width = 1024, 当前 = ""): Promise<{ page
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/overview");
   await page.addStyleTag({ content: 读全局样式() });
-  await page.addStyleTag({ path: path.resolve("src/app/(app)/overview/review-cards.css") }); // 和 overview/page.tsx 一样
+  await page.addStyleTag({ path: path.resolve("src/packs/board/ui/overview/review-cards.css") }); // 和 overview/page.tsx 一样
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([t, d]) => (window as unknown as { __画: (t: string, d: string) => void }).__画(t, d), [页签, 当前] as const);
   await page.getByRole("tab", { name: "卡点" }).waitFor();

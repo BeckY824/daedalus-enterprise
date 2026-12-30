@@ -1,8 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { 转化率字 } from "./funnel";
-import type { 人行一段 } from "./project-stats";
+import { 转化率字 } from "@/packs/board/ui/overview/funnel";
+import type { 人行一段 } from "@/packs/board/ui/overview/project-stats";
 import type { 率 } from "@/lib/enterprise/response-rates";
 
 /** 按人三个率（T-0865）：只展示，不给排序。算法放在「按负责人」标题旁的说明里（data-tip 只在字被截时才浮，看不到） */

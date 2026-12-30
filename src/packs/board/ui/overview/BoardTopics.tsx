@@ -10,9 +10,9 @@ import EmptyState from "@/components/EmptyState";
 import {
   主题范围们, 主题范围叫法, 主题状态们, 复盘列表每页,
   type 沟通档, type 主题范围, type 主题状态筛, type 复盘主题, type 复盘主题行,
-} from "@/lib/project/review-tabs";
+} from "@/packs/board/lib/review-tabs";
 import FilterSelect from "@/components/FilterSelect";
-import { 千分 } from "./data-fmt";
+import { 千分 } from "@/packs/board/ui/overview/data-fmt";
 
 /** 这几个键只属于某一档：换档时丢掉，页码也回第一页 */
 const 沟通键 = ["t", "tf", "tt", "m"];

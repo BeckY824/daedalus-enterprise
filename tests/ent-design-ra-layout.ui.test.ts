@@ -26,7 +26,7 @@ const plugin: Plugin = { name: "ent-design-ra-layout", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import BoardBlockers from '@/app/(app)/overview/BoardBlockers';
+    import BoardBlockers from '@/packs/board/ui/overview/BoardBlockers';
     import {BlockerList} from '@/app/(app)/projects/BlockerPanel';
     const 长='某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域销售中心';
     const 网址='https://example.com/'+'abcdefghij'.repeat(19);
@@ -155,7 +155,7 @@ it("筛选行：1366 一行；1024 范围一行、四个下拉一行；390 范�
       expect(块框.y).toBeGreaterThanOrEqual(范.y + 范.height - 1);
       await 块.click();
       expect(await page.evaluate(() => (window as unknown as { __去: string[] }).__去.at(-1))).not.toContain("br=");
-      await page.addStyleTag({ path: path.resolve("src/app/(app)/overview/review-cards.css") }); // 面板里下拉的样子在这份表里
+      await page.addStyleTag({ path: path.resolve("src/packs/board/ui/overview/review-cards.css") }); // 面板里下拉的样子在这份表里
       await page.locator(".rbk-pick").click();
       await page.locator(".rbk-sheet .rbk-sel").first().waitFor();
       expect(await page.locator(".rbk-sheet .rbk-sel:visible").count()).toBe(4);
@@ -273,7 +273,7 @@ it("任务看板：悬停逾期卡，没有左侧红条、和普通卡四边一�
   try {
     await page.setContent(`<div class="data-shell-body" style="padding:24px"><ul class="btodo-col-list"><li class="kit-row" data-over="true">逾期卡</li><li class="kit-row">普通卡</li></ul></div>`);
     await page.addStyleTag({ content: 读全局样式() });
-    await page.addStyleTag({ path: path.resolve("src/app/(app)/overview/review-cards.css") });
+    await page.addStyleTag({ path: path.resolve("src/packs/board/ui/overview/review-cards.css") });
     await page.addStyleTag({ content: "*{transition:none!important}" });
     const 卡 = page.locator(".kit-row[data-over]"), 左宽 = () => 卡.evaluate((e) => getComputedStyle(e).borderLeftWidth);
     expect(await 左宽()).toBe("0px");

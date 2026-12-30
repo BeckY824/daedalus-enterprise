@@ -33,7 +33,7 @@ import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 恢复 } from "@/lib/enterprise/soft-delete";
 import { 无负责人占位邮箱, 无负责人占位名 } from "@/lib/pool";
 import { 首页卡条件 } from "@/lib/project/home-cards";
-import { 项目一段 } from "@/app/(app)/overview/project-stats";
+import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { 补建创建人, 历史分析来源 } from "@/lib/project/system-created";
 import { 领取公海项目 } from "@/lib/project/db";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";

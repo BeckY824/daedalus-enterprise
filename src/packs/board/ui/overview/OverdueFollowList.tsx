@@ -2,7 +2,7 @@ import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import EmptyState from "@/components/EmptyState";
 import { dayjs } from "@/lib/utils";
-import type { 超时未跟行 } from "@/lib/project/review-extras-db";
+import type { 超时未跟行 } from "@/packs/board/lib/review-extras-db";
 
 /**
  * 任务页签 f=overdue-follow：超时未跟进的项目清单（数据页签「按负责人」表「超时未跟」列的钻取去处，UI-03 3c）。

@@ -20,9 +20,9 @@ import { setSetting } from "@/lib/settings";
 import { 清首页缓存 } from "@/lib/home-cache";
 import { dayjs } from "@/lib/utils";
 import { 看板范围of, 看板的人 } from "@/lib/project/board-member";
-import { 挑一页, 状态of, 复盘待办每页, 读页签, 读卡, 读页码, 复盘地址 } from "@/lib/project/board-todos";
-import { 复盘待办of } from "@/lib/project/board-todos-db";
-import { 项目现在, 项目一段, 线索节点of } from "../src/app/(app)/overview/project-stats";
+import { 挑一页, 状态of, 复盘待办每页, 读页签, 读卡, 读页码, 复盘地址 } from "@/packs/board/lib/board-todos";
+import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
+import { 项目现在, 项目一段, 线索节点of } from "@/packs/board/ui/overview/project-stats";
 
 const 老板 = "b_boss";
 const 主管 = "b_mgr_role";
@@ -106,7 +106,7 @@ describe("线索节点of（纯函数）", () => {
     expect(r.map((x) => [x.count, x.流失, x.判无效, x.退回公海])).toEqual([[0, 1, 0, 1], [0, 0, 0, 0], [0, 1, 1, 0], [1, 0, 0, 0]]);
   });
   it("线索转商机of：进了商机 / 订单的，有结局也算（丢单、成功交付），线索流失的不算", async () => {
-    const { 线索转商机of } = await import("../src/app/(app)/overview/project-stats");
+    const { 线索转商机of } = await import("@/packs/board/ui/overview/project-stats");
     expect(线索转商机of([
       { phase: "线索", node: "潜客培育", result: null },
       { phase: "商机", node: "共识方案", result: null },

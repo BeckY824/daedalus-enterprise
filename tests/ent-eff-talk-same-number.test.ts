@@ -6,7 +6,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { getBusiness } from "@/lib/business";
 import { TOOLS } from "@/lib/agent/tools";
-import { 有效沟通of } from "@/lib/project/eff-talk-db";
+import { 有效沟通of } from "@/packs/board/lib/eff-talk-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 北京时刻 } from "./helpers/beijing-date";
 

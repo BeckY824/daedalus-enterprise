@@ -31,7 +31,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 看板的人 } from "@/lib/project/board-member";
-import { 复盘项目下一步逾期of } from "@/lib/project/board-project-next-db";
+import { 复盘项目下一步逾期of } from "@/packs/board/lib/board-project-next-db";
 import { 北京今天零点 } from "@/lib/roster-week";
 
 const 现在 = new Date(1_700_000_000_000);
@@ -114,7 +114,7 @@ describe("T-0562 复盘页任务页签：下属逾期的项目下一步", () => 
   });
 
   it("轻取后详情为空（总数 > 0、行为空）时不出空标题", async () => {
-    const { default: BoardProjectNext } = await import("@/app/(app)/overview/BoardProjectNext");
+    const { default: BoardProjectNext } = await import("@/packs/board/ui/overview/BoardProjectNext");
     expect(BoardProjectNext({ 行: [], 总数: 3, 范围词: "团队", 只有我: false })).toBeNull();
   });
 

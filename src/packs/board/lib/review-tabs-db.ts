@@ -12,10 +12,10 @@ import { 看全部 } from "@/lib/team-scope";
 import {
   沟通条件, 沟通条件拆, 夹页, 复盘列表每页,
   type 沟通段, type 沟通方式, type 复盘沟通,
-} from "./review-tabs";
+} from "@/packs/board/lib/review-tabs";
 import type { 日期段 } from "@/lib/custom-date-range";
 import { beijingDay } from "@/lib/business-clock";
-import { 算点阵, 点阵起日, type 点阵 } from "./follow-dots";
+import { 算点阵, 点阵起日, type 点阵 } from "@/lib/project/follow-dots";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 

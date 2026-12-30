@@ -10,14 +10,14 @@ import { 待认领条件, 成员表项目数条件 } from "@/lib/project/pending
 import { 注入待认领起点, 测试补建起点 as 待认领沟通起点 } from "./helpers/pending-claim-start";
 import { 取补建起点, 取卡着起点, 取卡着建于起点, 取小标上线时刻, 设待认领起点, 补建起点key, 卡着起点key, 卡着建于key, 小标上线key } from "@/lib/project/pending-claim-start";
 import { invalidateSettingsCache, setSetting, 设置原值们 } from "@/lib/settings";
-import { 复盘概况of } from "@/lib/project/review-extras-db";
+import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 待认领的ids, 各人待认领数 } from "@/lib/project/pending-claim-db";
 import { 补建批次 } from "@/lib/project/system-created";
 import { 数新线索 } from "@/lib/project/list";
 import { 首页卡条件 } from "@/lib/project/home-cards";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of } from "@/lib/project/stage-dict";
-import { 项目现在 } from "@/app/(app)/overview/project-stats";
+import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 
 let 王: { id: string }, 渠道: string;

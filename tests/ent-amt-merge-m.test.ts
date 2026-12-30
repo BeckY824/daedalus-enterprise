@@ -36,7 +36,7 @@ import { 列发票, 建发票, 改发票, 作废发票, 传凭证附件, 列凭�
 import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 改已开票金额 } from "@/lib/project/settle-write";
 import { 项目挂件 } from "@/lib/enterprise-import/project-target";
-import { 复盘概况of } from "@/lib/project/review-extras-db";
+import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 按展示金额分组 } from "@/lib/project/order-amount";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };

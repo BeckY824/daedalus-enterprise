@@ -175,6 +175,6 @@ it("四个入口存好后都发信号", () => {
   const 读 = (f: string) => fs.readFileSync(path.resolve(__dirname, "..", "src", f), "utf8");
   expect(读("app/(app)/customers/[id]/useQuickSave.tsx")).toContain('请画像建议(res.挂到 ?? "", res.id, true)');
   expect(读("app/(app)/customers/[id]/CompletePlanModal.tsx")).toContain('请画像建议(r.挂到 ?? "", r.id, true)');
-  expect(读("app/(app)/overview/BoardTodos.tsx")).toContain("请画像建议(p.id, r.followUpId, true)");
+  expect(读("packs/board/ui/overview/BoardTodos.tsx")).toContain("请画像建议(p.id, r.followUpId, true)");
   expect(读("components/ProposalCard.tsx")).toContain("if (r.画像待补) 请画像建议(r.画像待补.项目, r.画像待补.跟进, true)");
 });

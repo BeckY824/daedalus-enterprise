@@ -36,7 +36,7 @@ const 例外: Record<string, [number, string]> = {
   "src/lib/agent/tools.ts": [1, "query_records 按表名动态取表，条件在上面按表过口子；每张表都由 ent-t0803-one-gate.test.ts 逐个跑"],
   "src/lib/project/next-step-ai.ts": [1, "只按过了口子的项目 id 取权限行"],
   "src/lib/project/profile-suggest.ts": [4, "在公海的一律不出建议，只给项目负责人本人"],
-  "src/lib/project/review-card.ts": [5, "别线公海项目在 生成() 里整张拒，过了才读材料；沟通再过 AI可读沟通"],
+  "src/packs/board/lib/review-card.ts": [5, "别线公海项目在 生成() 里整张拒，过了才读材料；沟通再过 AI可读沟通"],
   "src/lib/report-run.ts": [6, "条件由调用处传（项目挡、沟通挡），本守卫查每一处 runQuery 都带了口子；沟通条数另两处是同一组条件（沟通挡 都带着），用来分出看得到和看不到的（T-1507）"],
 };
 

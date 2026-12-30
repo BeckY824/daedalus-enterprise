@@ -5,9 +5,9 @@ import { Tooltip } from "antd";
 import EmptyState from "@/components/EmptyState";
 import Section from "@/components/kit/Section";
 import { InfoTip } from "@/components/SchemeC";
-import type { 线索节点格 } from "./project-stats";
+import type { 线索节点格 } from "@/packs/board/ui/overview/project-stats";
 import { 后售培育名 } from "@/lib/project/stage-dict";
-import { 千分 } from "./data-fmt";
+import { 千分 } from "@/packs/board/ui/overview/data-fmt";
 
 /**
  * 复盘页 · 线索瀑布（P15；10-29 定稿：横向瀑布要看得出每个节点流出去多少）：和左边的漏斗并排。

@@ -33,7 +33,7 @@ describe("1-一-3 卡点「级别与影响」一行省略", () => {
 
 describe("1-一-4 漏斗极小值", () => {
   it("全周期漏斗有数就至少占一点、圆角 4px，0 不画", () => {
-    const 漏 = 读("src/app/(app)/overview/ProjectFunnel.tsx");
+    const 漏 = 读("src/packs/board/ui/overview/ProjectFunnel.tsx");
     expect(漏).toMatch(/Math\.max\(\(n \/ 头\) \* 100, 5\)/);
     expect(漏).toMatch(/g\.count > 0 && <rect [^\n]*rx="4"/);
   });
@@ -41,7 +41,7 @@ describe("1-一-4 漏斗极小值", () => {
 
 describe("2-一-3a 复盘切 Tab 地址栏同步（已有，钉住）", () => {
   it("点页签 = router.push 新地址（刷新 / 后退停在原页签），别的页签的参数清掉", () => {
-    const 壳 = 读("src/app/(app)/overview/DataShell.tsx");
+    const 壳 = 读("src/packs/board/ui/overview/DataShell.tsx");
     expect(壳).toMatch(/const 换页签 = \(k: string\) => \{[\s\S]*?router\.push\(url, \{ scroll: false \}\)/);
     expect(壳).toContain("换页签查询(sp.toString(), 读页签(tab))");
   });

@@ -9,8 +9,8 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 项目漏斗of, 转化率字 } from "../src/app/(app)/overview/funnel";
-import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
+import { 项目漏斗of, 转化率字 } from "@/packs/board/ui/overview/funnel";
+import { 项目现在, 项目一段 } from "@/packs/board/ui/overview/project-stats";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";

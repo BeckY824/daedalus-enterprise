@@ -36,10 +36,10 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import DataShell from '@/app/(app)/overview/DataShell';
-    import BoardTodos from '@/app/(app)/overview/BoardTodos';
+    import DataShell from '@/packs/board/ui/overview/DataShell';
+    import BoardTodos from '@/packs/board/ui/overview/BoardTodos';
     import FilterSelect from '@/components/FilterSelect';
-    import {KPI排,复盘提醒排} from '@/app/(app)/overview/ReviewSummary';
+    import {KPI排,复盘提醒排} from '@/packs/board/ui/overview/ReviewSummary';
     const root=createRoot(document.getElementById('root'));
     const 包=(x)=><ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><div style={{padding:'0 16px'}}>{x}</div></BusinessProvider></App></ConfigProvider>;
     const 行=(n)=>Array.from({length:n},(_,i)=>({key:'task:'+i,kind:'task',id:String(i),时间:null,明确钟点:true,内容:'第'+i+'条跟进',customerId:'c'+i,customerName:'客户'+i,projectName:null,ownerId:'u1',ownerName:'负责人',组:'逾期',去:'/projects/p'+i}));
@@ -71,7 +71,7 @@ async function 开(width: number, 画: "__任务" | "__数据" | "__下拉", 暗
   if (暗) await page.evaluate(() => document.documentElement.setAttribute("data-mode", "dark"));
   await page.addStyleTag({ content: 读全局样式() });
   if (暗) await page.addStyleTag({ content: 读样式文件("dark.css") });
-  await page.addStyleTag({ path: path.resolve("src/app/(app)/overview/review-cards.css") });
+  await page.addStyleTag({ path: path.resolve("src/packs/board/ui/overview/review-cards.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((k) => (window as unknown as Record<string, () => void>)[k](), 画);
   return { page, errors };

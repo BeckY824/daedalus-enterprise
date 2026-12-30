@@ -116,7 +116,7 @@ describe("长表单默认留草稿", () => {
   it("复盘第 1 类点名的那几处都接上了", () => {
     const 点名 = [
       "src/app/(app)/leads/ConvertProjectModal.tsx", // 线索转项目弹窗
-      "src/app/(app)/overview/BoardTodos.tsx", // 首页回收预警「记一条沟通」
+      "src/packs/board/ui/overview/BoardTodos.tsx", // 首页回收预警「记一条沟通」
       "src/app/(app)/projects/new/SameNumberEntry.tsx", // 同号再录
       "src/app/(app)/customers/[id]/CompletePlanModal.tsx", // 完成跟进计划
       "src/app/(app)/projects/[id]/CoachTopics.tsx", // 教练主题回复

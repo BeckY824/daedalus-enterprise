@@ -24,7 +24,7 @@ import { resetDb } from "./reset";
 import { 认首页卡, 本月起止, 即将逾期, 即将逾期粗筛, 首页卡条件, 首页卡键们, 首页卡口径, 首页摆的卡, 首页卡色, 首页卡链接, type 首页卡键 } from "@/lib/project/home-cards";
 import { 数首页卡 as 数卡 } from "@/lib/project/home-cards-db";
 import { 数提醒 } from "@/lib/reminders-db";
-import { 复盘待办of } from "@/lib/project/board-todos-db";
+import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
 import { 读项目列表 } from "@/lib/project/list";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 存组织规则 } from "@/lib/project/org-rules-store";

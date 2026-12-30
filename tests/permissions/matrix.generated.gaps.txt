@@ -158,7 +158,7 @@
     src/lib/project/customer-list-projects.ts
     src/lib/project/customer-new-data.ts
     src/lib/project/db.ts
-    src/lib/project/eff-talk.ts
+    src/packs/board/lib/eff-talk.ts
     src/lib/project/fee-algo.ts
     src/lib/project/fee-fields-admin.ts
     src/lib/project/fee-settings.ts

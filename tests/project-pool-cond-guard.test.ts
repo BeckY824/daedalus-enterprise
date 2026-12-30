@@ -98,8 +98,8 @@ const 允许: Record<string, number> = {
   "lib/project/pending-claim.ts": 1,
   "lib/project/pool-owner.ts": 1,
   "lib/project/required-trial.ts": 2,
-  "lib/project/review-extras-db.ts": 3,
-  "lib/project/review-tabs.ts": 1,
+  "packs/board/lib/review-extras-db.ts": 3,
+  "packs/board/lib/review-tabs.ts": 1,
   };
 
 function 走(dir: string, out: string[] = []): string[] {

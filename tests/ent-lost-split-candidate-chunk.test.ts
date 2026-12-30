@@ -28,7 +28,7 @@ import { 细分候选行, 线索流失细分详 } from "@/lib/enterprise/lost-sp
 import { 读项目列表, 读看板一列 } from "@/lib/project/list";
 import { 流失细分列键, 看板分列 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project/stage-dict";
-import { 项目现在 } from "@/app/(app)/overview/project-stats";
+import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 
 const 被并数 = 600; // > 500
 const 其他数 = 1500; // 手动点的其他线索流失：不该被读

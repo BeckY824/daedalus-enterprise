@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { 千分 } from "./data-fmt";
+import { 千分 } from "@/packs/board/ui/overview/data-fmt";
 
 /**
  * 数据页签「按负责人」表的「逾期任务 / 超时未跟」两列（UI-03 2-一-3c）。

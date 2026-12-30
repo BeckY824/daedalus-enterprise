@@ -34,8 +34,8 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 读开票页 } from "@/lib/project/invoice-list";
 import { 读项目列表 } from "@/lib/project/list";
 import { 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
-import { 项目现在 } from "../src/app/(app)/overview/project-stats";
-import { 复盘概况of } from "@/lib/project/review-extras-db";
+import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
+import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 

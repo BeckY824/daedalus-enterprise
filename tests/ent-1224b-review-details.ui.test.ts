@@ -29,10 +29,10 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import {themeConfig} from '@/lib/theme';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import BoardTalks from '@/app/(app)/overview/BoardTalks';
-    import BoardTopics from '@/app/(app)/overview/BoardTopics';
-    import BoardTodos from '@/app/(app)/overview/BoardTodos';
-    import ProjectFunnel from '@/app/(app)/overview/ProjectFunnel';
+    import BoardTalks from '@/packs/board/ui/overview/BoardTalks';
+    import BoardTopics from '@/packs/board/ui/overview/BoardTopics';
+    import BoardTodos from '@/packs/board/ui/overview/BoardTodos';
+    import ProjectFunnel from '@/packs/board/ui/overview/ProjectFunnel';
     const 天前=(n)=>new Date(${此刻}-n*86400000).toISOString();
     const 沟通=[{id:'f1',时间:天前(3),projectId:'p1',项目:'项目一',节点:'潜客培育',客户:'某某',方式:'线下拜访',标题:'回访',内容:'回访',负责人:'记录人',发起:null,编号:null,附件:0}];
     const 主题=[{id:'t1',时间:天前(3),projectId:'p1',项目:'项目一',节点:'潜客培育',状态:'待回复',标题:'想请教',发起人:'小王',身份:'销售',回复数:0}];
@@ -86,7 +86,7 @@ it("主题卡时间写相对写法、悬停看全；沟通时间线按天下只�
     expect(await t.innerText()).toMatch(/^\d{2}:\d{2}$/);
     expect(await t.getAttribute("title")).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
   } finally { await 沟.close(); }
-  expect(readFileSync("src/app/(app)/overview/BoardEffTalk.tsx", "utf8")).toContain("title={fmtDateTime(x.时间)}>{smartTime(x.时间)}");
+  expect(readFileSync("src/packs/board/ui/overview/BoardEffTalk.tsx", "utf8")).toContain("title={fmtDateTime(x.时间)}>{smartTime(x.时间)}");
 });
 
 it("漏斗：万分之一也看得见，0 不画；各进程、瀑布不再用 echarts", async () => {

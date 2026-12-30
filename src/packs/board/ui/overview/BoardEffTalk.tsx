@@ -7,16 +7,16 @@ import { Pagination, Segmented, Tooltip } from "antd";
 import EmptyState from "@/components/EmptyState";
 import { LinkPending } from "@/components/NavProgress";
 import FilterSelect from "@/components/FilterSelect";
-import { 复盘列表每页 } from "@/lib/project/review-tabs";
-import { 周数们, 数的写法, type 有效沟通数 } from "@/lib/project/eff-talk";
-import type { 钻取数 } from "@/lib/project/eff-talk-db";
+import { 复盘列表每页 } from "@/packs/board/lib/review-tabs";
+import { 周数们, 数的写法, type 有效沟通数 } from "@/packs/board/lib/eff-talk";
+import type { 钻取数 } from "@/packs/board/lib/eff-talk-db";
 import { fmtDateTime, smartTime } from "@/lib/utils";
-import { TalkKindSwitch } from "./BoardTopics";
-import { 千分 } from "./data-fmt";
+import { TalkKindSwitch } from "@/packs/board/ui/overview/BoardTopics";
+import { 千分 } from "@/packs/board/ui/overview/data-fmt";
 
 /**
  * 复盘页「沟通」页签 · 「有效沟通」一档（T-0206，E-1137 第五节）：每位销售每周「有效 X 条、无效 Y 条」，不算百分比；
- * 另一块是超时被自动转走的条数按周走势。范围、判定、周怎么划见 lib/project/eff-talk.ts / eff-talk-db.ts。
+ * 另一块是超时被自动转走的条数按周走势。范围、判定、周怎么划见 packs/board/lib/eff-talk.ts / eff-talk-db.ts。
  * 点格子里的数进去看那些沟通（地址栏 eo= ek= es=），范围同「沟通」页签本来能看的。
  */
 export default function BoardEffTalk({ 数, 周数, 钻 }: {

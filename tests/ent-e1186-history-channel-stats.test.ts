@@ -19,7 +19,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { runQuery } from "@/lib/report-run";
 import { getBusiness } from "@/lib/business";
-import { 加载复盘 } from "@/app/(app)/overview/data";
+import { 加载复盘 } from "@/packs/board/ui/overview/data";
 import Page from "@/app/(app)/channels/page";
 import { readFileSync } from "node:fs";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";

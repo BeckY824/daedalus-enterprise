@@ -13,9 +13,9 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 清首页缓存 } from "@/lib/home-cache";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 最近几周 } from "@/lib/project/eff-talk";
-import { 有效沟通of } from "@/lib/project/eff-talk-db";
-import { 复盘沟通of } from "@/lib/project/review-tabs-db";
+import { 最近几周 } from "@/packs/board/lib/eff-talk";
+import { 有效沟通of } from "@/packs/board/lib/eff-talk-db";
+import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
 import { 统计起算key, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
 import { beijingDay } from "@/lib/business-clock";
 
@@ -84,7 +84,7 @@ describe("钱的明细不截（264-4）", () => {
 describe("文案（264-6）", () => {
   it("任务页签小字写「更早的到计划页看」，其他页签仍写项目页", async () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
-    const { default: 小字 } = await import("@/app/(app)/overview/SinceNote");
+    const { default: 小字 } = await import("@/packs/board/ui/overview/SinceNote");
     expect(renderToStaticMarkup(小字({ 日: "d", 去: "计划页" }) as never)).toContain("更早的到计划页看");
     expect(renderToStaticMarkup(小字({ 日: "d" }) as never)).toContain("更早的到项目页看");
     const { readFileSync } = await import("node:fs");

@@ -25,7 +25,7 @@ const 入口们: [计量入口名, string, number][] = [
   ["ai-ask", "src/app/api/ai/stream/route.ts", 1],
   ["asr", "src/lib/enterprise/recording/rec-jobs.ts", 1],
   ["ai-prebrief", "src/lib/agent/prebrief.ts", 1],
-  ["ai-review-card", "src/lib/project/review-card.ts", 1],
+  ["ai-review-card", "src/packs/board/lib/review-card.ts", 1],
 ];
 
 /** 模块加载时取的真实今天（假时钟之前） */

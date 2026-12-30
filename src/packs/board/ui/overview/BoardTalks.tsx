@@ -15,15 +15,15 @@ import { 筛选方式名 } from "@/lib/follow-method";
 import {
   沟通段们, 沟通段叫法, 沟通方式们, 复盘列表每页, 沟通有效数,
   type 沟通段, type 沟通方式, type 复盘沟通, type 复盘沟通行,
-} from "@/lib/project/review-tabs";
+} from "@/packs/board/lib/review-tabs";
 import type { 缺沟通 } from "@/lib/project/review-extras";
 import CustomRangePicker from "@/components/CustomRangePicker";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
 import { 沟通按天, 有字 } from "@/lib/project/talk-days";
-import { 项目名另写 } from "@/lib/project/board-todos";
-import { TalkKindSwitch } from "./BoardTopics";
+import { 项目名另写 } from "@/packs/board/lib/board-todos";
+import { TalkKindSwitch } from "@/packs/board/ui/overview/BoardTopics";
 import FilterSelect from "@/components/FilterSelect";
-import { 千分 } from "./data-fmt";
+import { 千分 } from "@/packs/board/ui/overview/data-fmt";
 
 /**
  * 复盘页「沟通」页签（P7 U-复盘-01；11-01 参考复盘稿融合改成时间线）：这一圈负责人的项目上记的跟进（谁记的都算：11-03 C6-2 推翻了 11-02「别人记的不算」，换负责人后前任记的跟着项目走；首页 AI 的「跟进次数」只数本人记的，口径不同），时间倒序。

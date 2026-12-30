@@ -30,7 +30,7 @@ const 长 = "某某超长名字的智能制造装备与工业自动化系统集�
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import BoardTodos from '@/app/(app)/overview/BoardTodos';
+    import BoardTodos from '@/packs/board/ui/overview/BoardTodos';
     import HomeCards from '@/app/(app)/dashboard/HomeCards';
     import {BusinessProvider} from '@/lib/business-client';
     import {DEFAULT_BUSINESS} from '@/lib/business-config';

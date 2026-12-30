@@ -21,7 +21,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 复盘待办of } from "@/lib/project/board-todos-db";
+import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
 import { 回访计划去项目 } from "@/lib/project/after-sale-plan-link";
 import { 到期提醒扫一遍, 忘掉到期提醒节流 } from "@/lib/enterprise/due-notice";
 import { 等通知推完 } from "@/lib/enterprise/notify";

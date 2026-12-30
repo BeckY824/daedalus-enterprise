@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 import path from "node:path";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
-import { 加载复盘 } from "@/app/(app)/overview/data";
+import { 加载复盘 } from "@/packs/board/ui/overview/data";
 import { runWithTenant } from "@/lib/tenant/context";
 import { dropWorkspaceClient } from "@/lib/tenant/clients";
 import nativeDayjs from "dayjs";

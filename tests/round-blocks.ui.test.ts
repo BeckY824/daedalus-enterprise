@@ -37,9 +37,9 @@ beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {themeConfig} from '@/lib/theme';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import DataShell from '@/app/(app)/overview/DataShell';import BoardTodos from '@/app/(app)/overview/BoardTodos';import BoardTalks from '@/app/(app)/overview/BoardTalks';
-    import BoardTopics from '@/app/(app)/overview/BoardTopics';import BoardEffTalk from '@/app/(app)/overview/BoardEffTalk';import BoardBlockers from '@/app/(app)/overview/BoardBlockers';
-    import {ProjectNowView,ProjectPeriodView} from '@/app/(app)/overview/ProjectStatsView';import {项目漏斗of} from '@/app/(app)/overview/funnel';import {阶段们,节点们} from '@/lib/project/nodes';
+    import DataShell from '@/packs/board/ui/overview/DataShell';import BoardTodos from '@/packs/board/ui/overview/BoardTodos';import BoardTalks from '@/packs/board/ui/overview/BoardTalks';
+    import BoardTopics from '@/packs/board/ui/overview/BoardTopics';import BoardEffTalk from '@/packs/board/ui/overview/BoardEffTalk';import BoardBlockers from '@/packs/board/ui/overview/BoardBlockers';
+    import {ProjectNowView,ProjectPeriodView} from '@/packs/board/ui/overview/ProjectStatsView';import {项目漏斗of} from '@/packs/board/ui/overview/funnel';import {阶段们,节点们} from '@/lib/project/nodes';
     import ChannelsView from '@/packs/channels/ui/ChannelsView';
     import CoachDeskView from '@/app/(app)/coach-desk/CoachDeskView';import CoachPreviewView from '@/app/(app)/coach-preview/CoachPreviewView';import SkillScorePage from '@/app/(app)/skill-score/page';
     import ScriptLibraryView from '@/app/(app)/script-library/ScriptLibraryView';import ScriptRolesCard from '@/app/(app)/script-library/ScriptRolesCard';import StarTabs from '@/app/(app)/script-library/StarTabs';import { PageHead } from '@/components/ui';

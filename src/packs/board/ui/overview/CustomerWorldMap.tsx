@@ -18,7 +18,7 @@ let 边界: Promise<地图要素[]> | null = null;
 /** 边界和 echarts 地图件一页只拉一次；注册过的地图 echarts 自己记着 */
 function 拉地图() {
   边界 ??= Promise.all([
-    import("./customer-map-echarts"),
+    import("@/packs/board/ui/overview/customer-map-echarts"),
     fetch("/geo/world-chn.json").then((r) => {
       if (!r.ok) throw new Error(`world-chn.json ${r.status}`);
       return r.json() as Promise<{ features: { properties: 地图要素 }[] }>;
@@ -133,7 +133,7 @@ export default function CustomerWorldMap({ 全部国家, 出错 }: { 全部国�
     let 清 = () => {};
     拉地图()
       .then(async (要素们) => {
-        const { echarts } = await import("./customer-map-echarts");
+        const { echarts } = await import("@/packs/board/ui/overview/customer-map-echarts");
         if (停 || !ref.current) return;
         const { 区 } = 地图数据(全部国家, 要素们);
         const 档们 = 色档们(Math.max(0, ...区.map((x) => x.value)));

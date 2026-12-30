@@ -19,11 +19,11 @@ import { 渠道不进分组统计 } from "@/lib/enterprise/channel-main-core";
 export type Bucket = { label: string; amount: number; count: number };
 export type Agg = { id: string; name: string; amount: number; count: number };
 // 明细行和「按人点进去」放在不引库的那份里：数据页的正文（ReportsView）是客户端组件，要用它挑明细（T-030）
-import type { 明细行 } from "./drill";
+import type { 明细行 } from "@/packs/board/ui/overview/drill";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 
 const prisma = 包库("看板");
-export { 按人明细, type 明细行 } from "./drill";
+export { 按人明细, type 明细行 } from "@/packs/board/ui/overview/drill";
 
 export type 复盘 = {
   trend: Bucket[];

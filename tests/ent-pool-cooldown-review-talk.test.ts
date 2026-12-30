@@ -14,9 +14,9 @@ import { getBusiness } from "@/lib/business";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 冷却设置键, 导入入池理由 } from "@/lib/enterprise/return-cooldown";
 import { TOOLS } from "@/lib/agent/tools";
-import { 有效沟通钻取of } from "@/lib/project/eff-talk-db";
-import { 复盘沟通of } from "@/lib/project/review-tabs-db";
-import { 最近几周 } from "@/lib/project/eff-talk";
+import { 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
+import { 复盘沟通of } from "@/packs/board/lib/review-tabs-db";
+import { 最近几周 } from "@/packs/board/lib/eff-talk";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
 import { 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
 

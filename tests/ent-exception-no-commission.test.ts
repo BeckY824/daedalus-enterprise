@@ -21,7 +21,7 @@ import { 标提成已线下结清 } from "@/lib/project/commission-offline";
 import { 读组织 } from "@/lib/enterprise/org";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 项目一段 } from "../src/app/(app)/overview/project-stats";
+import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
 
 type 人 = { id: string; name: string; role: string };
 let 总管: 人, 经理: 人, 乙: 人;

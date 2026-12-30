@@ -156,7 +156,7 @@ const 路由白名单: { 文件: string; 参数: string; 理由: string }[] = [
   { 文件: "src/app/(app)/projects/ProjectsView.tsx", 参数: "q.size ? `${window.location.pathname}", 理由: "列表本页改筛选参数（replace 同一页）" },
   { 文件: "src/app/(app)/follow-ups/plans/PlansView.tsx", 参数: "`${window.location.pathname}", 理由: "计划页本页改筛选参数，外面已经包着 开始翻 的 transition" },
   { 文件: "src/packs/channels/ui/ChannelsView.tsx", 参数: "`${路径}?", 理由: "渠道页页头换自定义时间段（本页改地址参数），外面包着 开换 的 transition" },
-  { 文件: "src/app/(app)/overview/DataShell.tsx", 参数: "url", 理由: "复盘页本页换页签 / 筛选（/overview?…）" },
+  { 文件: "src/packs/board/ui/overview/DataShell.tsx", 参数: "url", 理由: "复盘页本页换页签 / 筛选（/overview?…）" },
   { 文件: "src/lib/url-filters.ts", 参数: "址", 理由: "各列表页共用的筛选写地址（拼列表地址 拼出来的）：翻页 / 排序 / 改筛选是同页参数切换，不去详情，外面包着 startTransition" },
   { 文件: "src/app/(app)/dashboard/StartCard.tsx", 参数: "u", 理由: "首页起步卡（企业版开始）：只去设置、客户列表、新建线索这几个列表类的页，不去详情" },
   { 文件: "src/app/(app)/customers/dupes/DupesView.tsx", 参数: "s ? `${疑似重复页}", 理由: "疑似重复清单本页换页签 / 页码（/customers/dupes?…），不去详情" },
@@ -167,14 +167,14 @@ const 路由白名单: { 文件: string; 参数: string; 理由: string }[] = [
  * <Link> 的 href 不是字面量、确定不去详情的（文件 + href 开头）。去详情或说不准的挂 <LinkPending />，不进这里
  */
 const 链接白名单: { 文件: string; 参数: string; 理由: string }[] = [
-  { 文件: "src/app/(app)/overview/BoardEffTalk.tsx", 参数: "链(人, 周, \"ok\")", 理由: "有效沟通表里的数点进去：同一页换地址栏 eo / ek / es 展开那人的沟通明细，不去详情页" },
-  { 文件: "src/app/(app)/overview/BoardEffTalk.tsx", 参数: "链(人, 周, \"bad\")", 理由: "同上：无效数也是同页展开明细" },
+  { 文件: "src/packs/board/ui/overview/BoardEffTalk.tsx", 参数: "链(人, 周, \"ok\")", 理由: "有效沟通表里的数点进去：同一页换地址栏 eo / ek / es 展开那人的沟通明细，不去详情页" },
+  { 文件: "src/packs/board/ui/overview/BoardEffTalk.tsx", 参数: "链(人, 周, \"bad\")", 理由: "同上：无效数也是同页展开明细" },
   { 文件: "src/packs/channels/ui/ChannelDrawer.tsx", 参数: "链起算(数字链接(", 理由: "渠道数字点进去是带筛选的项目 / 公海列表（packs/channels/lib/channel-stats.ts 数字链接），不去详情" },
   { 文件: "src/packs/channels/ui/ChannelsView.tsx", 参数: "链起算of(起算开)(数字链接(", 理由: "同上：渠道表里的数字链到列表" },
   { 文件: "src/packs/channels/ui/RosterNote.tsx", 参数: "去.列表", 理由: "「项目列表里 N 条」：链到带筛选的项目列表" },
   { 文件: "src/packs/channels/ui/RosterNote.tsx", 参数: "去.公海", 理由: "「N 条在公海」：链到公海页" },
-  { 文件: "src/app/(app)/overview/ProjectStatsView.tsx", 参数: "在跟链(`/leads", 理由: "复盘统计里的人名链到线索列表（按负责人筛）" },
-  { 文件: "src/app/(app)/overview/ProjectStatsView.tsx", 参数: "带批次(带统计起算(\"/pool", 理由: "复盘统计里的数字链到公海页（带批次筛选）" },
+  { 文件: "src/packs/board/ui/overview/ProjectStatsView.tsx", 参数: "在跟链(`/leads", 理由: "复盘统计里的人名链到线索列表（按负责人筛）" },
+  { 文件: "src/packs/board/ui/overview/ProjectStatsView.tsx", 参数: "带批次(带统计起算(\"/pool", 理由: "复盘统计里的数字链到公海页（带批次筛选）" },
   { 文件: "src/app/(app)/customers/[id]/RecordView.tsx", 参数: "疑似重复只公海 ? 疑似重复公海页 : 疑似重复页", 理由: "客户页顶上「去疑似重复清单 ›」：链到清单页（/customers/dupes），不去详情" },
   { 文件: "src/components/CustomerRoster.tsx", 参数: "底句.href", 理由: "名单底下「看全部」那句：/customers?scope=…（lib/enterprise/customer-scope.ts 名单底句）" },
   { 文件: "src/components/BackToList.tsx", 参数: "href", 理由: "详情页头的「回列表」：只回各模块的列表页" },

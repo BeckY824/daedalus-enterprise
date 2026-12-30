@@ -42,7 +42,7 @@ describe("T-0275 条线总管理页头徽章", () => {
     expect(读("src/app/(app)/customers/CustomersView.tsx")).toContain("<PageHead 条线范围");
     expect(读("src/app/(app)/projects/ProjectsView.tsx")).toContain("<PageHead 条线范围");
     expect(读("src/app/(app)/pool/PoolView.tsx")).toContain("<PageHead 条线范围");
-    expect(读("src/app/(app)/overview/DataShell.tsx")).toContain("<PageHead 条线范围={项目}");
+    expect(读("src/packs/board/ui/overview/DataShell.tsx")).toContain("<PageHead 条线范围={项目}");
   });
   it("业务线名只认业务角色（条线的线），用布局已读的组织，不查库、不看账号角色", () => {
     const 布局 = 读("src/app/(app)/layout.tsx");

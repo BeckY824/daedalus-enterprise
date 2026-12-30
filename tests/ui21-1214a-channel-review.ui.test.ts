@@ -27,7 +27,7 @@ beforeAll(async () => {
     import {themeConfig} from '@/lib/theme';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import ChannelDash from '@/packs/channels/ui/ChannelDash';
-    import DataShell from '@/app/(app)/overview/DataShell';
+    import DataShell from '@/packs/board/ui/overview/DataShell';
     import CreatedRangeFilter from '@/components/CreatedRangeFilter';
     import {批次下拉项} from '@/lib/project/import-batch';
     const root=createRoot(document.getElementById('root'));

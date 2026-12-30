@@ -13,8 +13,8 @@ import Section from "@/components/kit/Section";
 import { InfoTip } from "@/components/SchemeC";
 import MetricStrip from "@/components/kit/MetricStrip";
 import CountUp from "@/components/CountUp";
-import CustomerWorldMap from "./CustomerWorldMap";
-import { 占比字 } from "./data-fmt";
+import CustomerWorldMap from "@/packs/board/ui/overview/CustomerWorldMap";
+import { 占比字 } from "@/packs/board/ui/overview/data-fmt";
 import { 超时回收被接管话, type 复盘概况, type 预警行, type 卡点分布, type 客户分布 } from "@/lib/project/review-extras";
 
 /** 复盘页「数据 · 现在」多出来的三块（企业版按项目才传，团队版「数据」页不出）。口径见 review-extras.ts */

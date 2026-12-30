@@ -33,14 +33,14 @@ const plugin: Plugin = { name: "ent-design-rb-layout", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import DataShell from '@/app/(app)/overview/DataShell';
-    import BoardTodos from '@/app/(app)/overview/BoardTodos';
-    import BoardTalks from '@/app/(app)/overview/BoardTalks';
-    import BoardTopics from '@/app/(app)/overview/BoardTopics';
-    import {ProjectNowView, ProjectPeriodView} from '@/app/(app)/overview/ProjectStatsView';
+    import DataShell from '@/packs/board/ui/overview/DataShell';
+    import BoardTodos from '@/packs/board/ui/overview/BoardTodos';
+    import BoardTalks from '@/packs/board/ui/overview/BoardTalks';
+    import BoardTopics from '@/packs/board/ui/overview/BoardTopics';
+    import {ProjectNowView, ProjectPeriodView} from '@/packs/board/ui/overview/ProjectStatsView';
     import {阶段们, 节点们} from '@/lib/project/nodes';
     import {BusinessProvider} from '@/lib/business-client';
-    import {项目漏斗of} from '@/app/(app)/overview/funnel';
+    import {项目漏斗of} from '@/packs/board/ui/overview/funnel';
     import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const 长='某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域销售总监';
     const 人数=14;

@@ -19,8 +19,8 @@ const plugin: Plugin = { name: "ui-1208f-d3", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import BoardTalks from '@/app/(app)/overview/BoardTalks';
-    import BoardTopics from '@/app/(app)/overview/BoardTopics';
+    import BoardTalks from '@/packs/board/ui/overview/BoardTalks';
+    import BoardTopics from '@/packs/board/ui/overview/BoardTopics';
     const 行=(i,o)=>({id:'f'+i,时间:'2000-03-0'+(i+1)+'T09:00:00.000Z',projectId:'p'+i,项目:'项目'+i,节点:'潜客培育',客户:'客户'+i,方式:'线下拜访',标题:'标题'+i,内容:'内容'+i,负责人:'记录人'+i,发起:null,编号:null,附件:0,...o});
     const 缺行=[{id:'q0',名:'没沟通的项目',客户:'某客户',节点:'潜客培育',负责人:'小',建于:'2000-03-01T09:00:00.000Z'}];
     window.__画=(o)=>{

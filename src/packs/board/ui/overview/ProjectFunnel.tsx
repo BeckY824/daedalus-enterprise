@@ -4,7 +4,7 @@ import { useId, type ReactNode } from "react";
 import EmptyState from "@/components/EmptyState";
 import Section from "@/components/kit/Section";
 import { InfoTip } from "@/components/SchemeC";
-import { 转化率字, type 漏斗格 } from "./funnel";
+import { 转化率字, type 漏斗格 } from "@/packs/board/ui/overview/funnel";
 
 /**
  * 复盘页的全周期项目漏斗（定稿 #15）：四段横向流动，段的宽窄 = 这一段占第一段的比例。

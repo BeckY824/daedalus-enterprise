@@ -13,7 +13,7 @@ import { showUndo } from "@/components/UndoBar";
 import SaveButton from "@/components/SaveButton";
 import { useFormDraft } from "@/components/FormDraft";
 import BusinessDatePicker from "@/components/BusinessDatePicker";
-import { 记项目沟通Action, 读项目客户上一条, 项目沟通须知 } from "../projects/actions";
+import { 记项目沟通Action, 读项目客户上一条, 项目沟通须知 } from "@/app/(app)/projects/actions";
 import { 现看到的版, 存后换版 } from "@/lib/project/next-step-ver"; import { 原约提示 } from "@/components/OldAppointment";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 超时短沟通话of } from "@/lib/enterprise/tri-state-quota";
@@ -26,7 +26,7 @@ import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSe
 import { 跟进类型们 } from "@/lib/constants";
 import type { 预警行 } from "@/lib/project/review-extras";
 import { dayjs, fmtDateTime } from "@/lib/utils";
-import { 到期字 } from "../dashboard/todo-time";
+import { 到期字 } from "@/app/(app)/dashboard/todo-time";
 
 import EmptyState, { 表格空态 } from "@/components/EmptyState";
 import { MetricStrip, TaskList, TaskRow } from "@/components/kit";
@@ -34,18 +34,18 @@ import { ProjectOutlined, CheckOutlined, RightOutlined } from "@/components/icon
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 动画行上限 } from "@/components/FlipRows";
 import { 少动 } from "@/lib/reduced-motion";
-import { toggleTask, completePlan } from "../customers/[id]/actions";
+import { toggleTask, completePlan } from "@/app/(app)/customers/[id]/actions";
 import { 给人看的错 } from "@/lib/action-error";
 import {
   项目名另写, 待办卡们, 待办卡叫法, 状态of, 复盘待办每页,
   看板列们, 看板列叫法, 看板列的卡, 逾天数,
   type 待办卡, type 待办布局, type 复盘待办, type 复盘待办行, type 复盘看板,
-} from "@/lib/project/board-todos";
+} from "@/packs/board/lib/board-todos";
 import { 企业级别, 企业级别说明 } from "@/lib/enterprise/customer-v2";
 import { useListKeep } from "@/lib/list-keep";
 import { 超时回收被接管话, type 回收提醒 } from "@/lib/project/review-extras";
 import { 即将逾期天数, 项目页回收筛 } from "@/lib/project/home-cards";
-import { 千分 } from "./data-fmt";
+import { 千分 } from "@/packs/board/ui/overview/data-fmt";
 
 /** 看板 ↔ 列表变形时对得上的件：看板行按 testid「btodo:<key>」，表格行按 rowKey */
 const 变形件 = "[data-testid^='btodo:'], tr[data-row-key]";
@@ -54,7 +54,7 @@ const 变形键 = (el: HTMLElement) => el.dataset.testid?.slice("btodo:".length)
 /**
  * 复盘页「待办」页签（P15，10-29 用户定）：没做完的跟进计划（FollowPlan）+ 待办事项（Task）。
  * 顶上四张指标卡（逾期 / 今天到期 / 本周到期 / 全部待办）本身就是筛选。
- * 卡、页码都在地址栏（f / p），条数、先后、分页在服务端排好（lib/project/board-todos.ts），这里只换地址。
+ * 卡、页码都在地址栏（f / p），条数、先后、分页在服务端排好（packs/board/lib/board-todos.ts），这里只换地址。
  * 行首的勾直接完成（复用客户页 / 计划页那两个动作，带撤销）；点一行去项目页，客户没有进行中的项目去客户页。
  * 1024 宽 + AI 栏常驻时这块只剩四五百：内容、客户名省略号截断，再窄在表格里横滚，不伸出页面。
  *

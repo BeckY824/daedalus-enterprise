@@ -41,7 +41,7 @@ async function 打开(版: "light" | "dark"): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: 390, height: 640 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
   const 属 = 版 === "dark" ? ` data-mode="dark"` : "";
   await page.setContent(`<!doctype html><html${属}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div></body></html>`);
-  for (const f of [null, "src/app/(app)/overview/review-cards.css", "src/app/dark.css"]) await page.addStyleTag({ content: f ? fs.readFileSync(path.resolve(f), "utf8") : 读全局样式() });
+  for (const f of [null, "src/packs/board/ui/overview/review-cards.css", "src/app/dark.css"]) await page.addStyleTag({ content: f ? fs.readFileSync(path.resolve(f), "utf8") : 读全局样式() });
   page.setDefaultTimeout(8000);
   await page.addScriptTag({ content: bundle });
   await page.locator(".btodo-strip").waitFor();

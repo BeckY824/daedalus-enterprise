@@ -3,9 +3,9 @@ import { 看板口of } from "@/packs/board-steps";
 import { 渠道口of } from "@/packs/channel-steps";
 
 const 包里 = vi.hoisted(() => ({ 点阵: vi.fn(), 三态: vi.fn(), 复盘卡: vi.fn(), 常用: vi.fn(), 最近: vi.fn(), 存渠道: vi.fn() }));
-vi.mock("@/lib/project/review-tabs-db", () => ({ 复盘点阵of: 包里.点阵 }));
-vi.mock("@/lib/project/board-tri-dots", () => ({ 看板三态点: 包里.三态 }));
-vi.mock("@/lib/project/review-card", () => ({ 生成项目复盘卡: 包里.复盘卡 }));
+vi.mock("@/packs/board/lib/review-tabs-db", () => ({ 复盘点阵of: 包里.点阵 }));
+vi.mock("@/packs/board/lib/board-tri-dots", () => ({ 看板三态点: 包里.三态 }));
+vi.mock("@/packs/board/lib/review-card", () => ({ 生成项目复盘卡: 包里.复盘卡 }));
 vi.mock("@/packs/channels/lib/channel-recent", () => ({ 带常用: 包里.常用, 我的最近用过: 包里.最近 }));
 vi.mock("@/packs/channels/ui/actions", () => ({ saveChannel: 包里.存渠道 }));
 

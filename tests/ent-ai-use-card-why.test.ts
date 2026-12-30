@@ -21,7 +21,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
 import { 生成战前速览 } from "@/lib/agent/prebrief";
-import { 生成项目复盘卡 } from "@/lib/project/review-card";
+import { 生成项目复盘卡 } from "@/packs/board/lib/review-card";
 import { 问为什么 } from "@/app/(app)/customers/[id]/history-why-actions";
 
 const 客户名 = "编造客户甲", 正文 = "编造的沟通正文";

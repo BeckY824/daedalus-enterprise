@@ -1,5 +1,5 @@
 /**
- * P2-L1l / P2-L1l-r1：项目一键 AI 复盘卡（lib/project/review-card.ts + projects/review-card-actions.ts）。
+ * P2-L1l / P2-L1l-r1：项目一键 AI 复盘卡（packs/board/lib/review-card.ts + projects/review-card-actions.ts）。
  * 真库、模型打桩（chatJSON）、授权状态打桩（读授权）；用户 id 编造。每条结尾 对账（afterEach）。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -31,7 +31,7 @@ vi.mock("@/lib/license", async (orig) => ({ ...(await orig<Record<string, unknow
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: mocks.当前人, name: "测试人", role: "SALES" }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
-const { 生成项目复盘卡, 脱敏, 整理复盘卡 } = await import("@/lib/project/review-card");
+const { 生成项目复盘卡, 脱敏, 整理复盘卡 } = await import("@/packs/board/lib/review-card");
 const { 项目复盘卡Action } = await import("@/app/(app)/projects/review-card-actions");
 
 /** 注入时钟：「现在」固定为加载时刻，所有日期、时刻从它推算，不写死日历日期 */

@@ -26,7 +26,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 企业字典, 可选项, 字典定义 } from "@/lib/enterprise/dict";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
-import { 项目一段 } from "../src/app/(app)/overview/project-stats";
+import { 项目一段 } from "@/packs/board/ui/overview/project-stats";
 
 const 新默认 = ["潜在", "意向", "成交", "交付", "复购", "忠诚", "丢单", "流失", "异常"];
 /** 2026-10-29 P13 调了默认顺序（流失放到丢单前面），默认表的序号不动，只改排序 */

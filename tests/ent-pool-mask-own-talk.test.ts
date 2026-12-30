@@ -21,8 +21,8 @@ import { TOOLS } from "@/lib/agent/tools";
 import { 待确认列表 } from "@/lib/enterprise/feishu-inbox";
 import { 没总结话 } from "@/lib/enterprise/feishu-summary";
 import { 再总结飞书入站 } from "@/app/(app)/feishu-inbox/actions";
-import { 有效沟通钻取of } from "@/lib/project/eff-talk-db";
-import { 最近几周 } from "@/lib/project/eff-talk";
+import { 有效沟通钻取of } from "@/packs/board/lib/eff-talk-db";
+import { 最近几周 } from "@/packs/board/lib/eff-talk";
 
 const 现在 = new Date("2001-01-31T04:00:00.000Z");
 const 刚才 = new Date(现在.getTime() - 3600_000);

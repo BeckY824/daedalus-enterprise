@@ -8,9 +8,9 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { dayjs } from "@/lib/utils";
-import { 换页签查询, 逾期按人 } from "@/lib/project/board-todos";
+import { 换页签查询, 逾期按人 } from "@/packs/board/lib/board-todos";
 import { 按负责人数 } from "@/lib/project/review-extras";
-import { 异常数格, 异常去处 } from "@/app/(app)/overview/OwnerAnomalyCell";
+import { 异常数格, 异常去处 } from "@/packs/board/ui/overview/OwnerAnomalyCell";
 
 const 查 = (s: string) => new URLSearchParams(s);
 

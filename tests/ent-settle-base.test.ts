@@ -293,7 +293,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/db.ts": "C：改项目字段的服务端（写），订单阶段预计成交金额只读在这里拦",
     "src/lib/project/required.ts": "不改：必填「金额」发生在赢单前（拆单第 3 节）",
     "src/lib/project/payment-sum.ts": "从 review-extras.ts 原样搬来（T-1706丁），不改（B 单核过）：复盘待办的回款判断，按合同金额算应收（回款口径），不是展示金额；第二刀回款凭证再议",
-    "src/lib/project/review-extras-db.ts": "不改（B 单核过）：同上（取合同金额 / 币种给回款判断）",
+    "src/packs/board/lib/review-extras-db.ts": "不改（B 单核过）：同上（取合同金额 / 币种给回款判断）",
     "src/lib/project/history-deal-fill.ts": "不改：历史成交无合同补合同金额的脚本入口，只认合同金额",
     "src/lib/project/amount-pending.ts": "不改：金额待核标记，管预计成交金额，和结算无关（拆单第 3 节）",
     "src/lib/project/system-created.ts": "不改：判定「历史成交・无合同」（来源 + 订单阶段 + 合同金额空），只认合同金额",
@@ -307,7 +307,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/app/(app)/customers/query.ts": "误中：客户列表的签约记录 amount",
     "src/app/(app)/customers/[id]/ai.ts": "误中：客户详情 AI 取签约记录 amount",
     "src/app/(app)/dashboard/page.tsx": "不改：首页「本月签约」读旧签约表 contract.amount，不是项目金额（拆单第 3 节，上线前在 3703 核一眼）",
-    "src/app/(app)/overview/data.ts": "误中：团队版复盘读签约表 contract.amount",
+    "src/packs/board/ui/overview/data.ts": "误中：团队版复盘读签约表 contract.amount",
     "src/packs/channels/ui/ai.ts": "误中：渠道 AI 取签约记录 amount",
     "src/lib/enterprise/merge-request.ts": "误中：项目回款（entProjectPayment）的 amount，不是项目金额",
     "src/lib/agent/project-tools.ts": "误中：项目回款的 amount",
@@ -341,7 +341,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
   const 全 = [...扫(path.join(ROOT, "src")), ...扫(path.join(ROOT, "scripts"))].map((f) => ({ 相对: path.relative(ROOT, f), 文: fs.readFileSync(f, "utf8") }));
   const 已接仍直读: Record<string, { 处: number; 因: string }> = {
     "src/app/(app)/customers/[id]/project-zone.ts": { 处: 3, 因: "客户页项目列表 select（结算三列随开关一起带上，展示走唯一函数）；清看不到项目的金额里置空合同金额（遮钱，不取数）；给 换合同合计 传空值占位，不读" },
-    "src/app/(app)/overview/project-stats.ts": { 处: 10, 因: "类型 / 内存分组的 _sum.amount 结构（已是展示金额）、后售行 select（随开关带结算三列）、遮金额分组的组类型（E-1266，遮的那批记 0），取数都经唯一函数与 SQL 孪生" },
+    "src/packs/board/ui/overview/project-stats.ts": { 处: 10, 因: "类型 / 内存分组的 _sum.amount 结构（已是展示金额）、后售行 select（随开关带结算三列）、遮金额分组的组类型（E-1266，遮的那批记 0），取数都经唯一函数与 SQL 孪生" },
     "src/packs/channels/lib/channel-stats-db.ts": { 处: 2, 因: "取渠道底 select（随开关带结算三列，合计走 合计金额）；渠道投入表 amount 不是项目金额" },
     "src/lib/agent/tools.ts": { 处: 11, 因: "签约记录 / 回款表 amount 不是项目金额（6 处）；创建人遮钱列名单；list_projects select 随开关带结算三列；创建人只读遮钱（含结算三列）" },
     "src/lib/project/commission-db.ts": { 处: 3, 因: "固定实际提成的 select 与参数类型、固定实际提成函数的项目参数类型（67C 第三轮带币种）：固定时的成交金额口径归 C 单（加「已确认」门），读卡已走 订单展示金额含来源" },

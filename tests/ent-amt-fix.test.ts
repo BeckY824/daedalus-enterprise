@@ -39,7 +39,7 @@ import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
 import { 确认回款, 撤销回款确认, 换已开票合计 } from "@/lib/project/proof-db";
 import { 改可开票金额 } from "@/lib/project/invoice-adjust";
 import { 项目挂件 } from "@/lib/enterprise-import/project-target";
-import { 复盘概况of } from "@/lib/project/review-extras-db";
+import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 算回款 } from "@/lib/project/review-extras";
 import { 回款 as 层回款 } from "@/lib/review/metrics";
 import { 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";

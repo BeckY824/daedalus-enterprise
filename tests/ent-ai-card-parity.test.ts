@@ -35,7 +35,7 @@ vi.mock("@/lib/business", async (原) => {
 });
 vi.mock("@/lib/license", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 读授权: () => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: false, 启用功能: ["*"], 签发时间: "2000-12-01T00:00:00Z" } }) }));
 
-const { 生成项目复盘卡 } = await import("@/lib/project/review-card");
+const { 生成项目复盘卡 } = await import("@/packs/board/lib/review-card");
 const { 生成战前速览 } = await import("@/lib/agent/prebrief");
 const { 项目复盘卡Action } = await import("@/app/(app)/projects/review-card-actions");
 const { generatePrebrief } = await import("@/app/(app)/agent/prebrief-actions");

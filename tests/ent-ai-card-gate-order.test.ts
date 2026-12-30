@@ -44,7 +44,7 @@ vi.mock("@/lib/business", async (原) => {
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
 
-const { 生成项目复盘卡 } = await import("@/lib/project/review-card");
+const { 生成项目复盘卡 } = await import("@/packs/board/lib/review-card");
 const { 生成战前速览 } = await import("@/lib/agent/prebrief");
 const { 项目复盘卡Action } = await import("@/app/(app)/projects/review-card-actions");
 const { generatePrebrief } = await import("@/app/(app)/agent/prebrief-actions");

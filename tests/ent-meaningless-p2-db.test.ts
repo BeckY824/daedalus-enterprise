@@ -321,7 +321,7 @@ describe("二期启用时刻、无效标记与统计分列", () => {
   it("复盘沟通页签：总数照旧，另给无效数", async () => {
     await 记跟进("客户确认下周来厂验货");
     await 记跟进("哈哈哈哈哈哈");
-    const { 复盘沟通of } = await import("@/lib/project/review-tabs-db");
+    const { 复盘沟通of } = await import("@/packs/board/lib/review-tabs-db");
     const r = await 复盘沟通of(undefined, { 段: "all" });
     expect(r.总数).toBe(2);
     expect(r.无效数).toBe(1);

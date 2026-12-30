@@ -1,38 +1,38 @@
 import type { Prisma } from "@/generated/prisma";
 import { 复盘在跟口径, 统计起算条件, 统计起算客户条件 } from "@/lib/enterprise/stats-start";
-import { 换合同合计 } from "./contracts-db";
-import { 多合同开着 } from "./contracts-switch";
+import { 换合同合计 } from "@/lib/project/contracts-db";
+import { 多合同开着 } from "@/lib/project/contracts-switch";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 包库带原始 } from "@/lib/pack-db";
 import { 未分类原因名 } from "@/lib/project/blocker-rules";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 展开金额遮, 新增金额遮名单 } from "./amount-mask";
+import { 展开金额遮, 新增金额遮名单 } from "@/lib/project/amount-mask";
 import { 看全部 } from "@/lib/team-scope";
 import { 有规矩 } from "@/lib/house-rules";
 import { 我超时未跟进们, 超时自动转开着 } from "@/lib/enterprise/reply-overdue";
 import { dayjs } from "@/lib/utils";
-import { 生效组织规则 } from "./org-rules-store";
-import { 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕 } from "./db";
-import { 超时回收在跑 } from "./timeout";
-import { 字典of } from "./stage-dict";
-import { 首页卡条件, 即将逾期, 即将逾期紧筛 } from "./home-cards";
-import { 暂未跟进负责人们 } from "./home-cards-db";
-import { 卡点看板范围 } from "./blocker";
-import { 复盘待办计数, 复盘逾期按人of } from "./board-todos-db";
-import { 补项目去 } from "./customer-detail-direct";
-import { 仅记录用的 } from "./system-created";
-import { 待认领条件 } from "./pending-claim";
+import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕 } from "@/lib/project/db";
+import { 超时回收在跑 } from "@/lib/project/timeout";
+import { 字典of } from "@/lib/project/stage-dict";
+import { 首页卡条件, 即将逾期, 即将逾期紧筛 } from "@/lib/project/home-cards";
+import { 暂未跟进负责人们 } from "@/lib/project/home-cards-db";
+import { 卡点看板范围 } from "@/lib/project/blocker";
+import { 复盘待办计数, 复盘逾期按人of } from "@/packs/board/lib/board-todos-db";
+import { 补项目去 } from "@/lib/project/customer-detail-direct";
+import { 仅记录用的 } from "@/lib/project/system-created";
+import { 待认领条件 } from "@/lib/project/pending-claim";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 回款汇率开着 } from "./payment-fx-switch";
-import { 财务板块开着 } from "./finance-board/switch";
+import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
+import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 type 谁 = { id: string; role: string };
 import {
   负责人条件, 回收条们, 按负责人数, 按节点数, 排卡点分布, 排客户分布, 算回款, 预警最多, 缺沟通最多,
   type 按人异常, type 回收提醒, type 预警行, type 缺沟通, type 卡点分布, type 复盘概况, type 客户分布,
-} from "./review-extras";
+} from "@/lib/project/review-extras";
 
 const prisma = 包库带原始("看板");
 

@@ -25,7 +25,7 @@ import { 读渠道统计 } from "@/packs/channels/lib/channel-stats-db";
 import { 总线索只计数, 总线索只计数话, 漏斗公海链接, 漏斗链接, 名单链接, 公海名单链接, 数字链接, 名单段, 名单键们, 不点开键, type 名单键 } from "@/packs/channels/lib/channel-stats";
 import { 公海名单候选, 读项目列表 } from "@/lib/project/list";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 项目现在 } from "@/app/(app)/overview/project-stats";
+import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 import { 读看板底数 } from "@/packs/channels/lib/channel-dash-db";
 import { 算看板, 看板时段, 榜链接, 自定义, type 档 } from "@/packs/channels/lib/channel-dash";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";

@@ -310,8 +310,8 @@ describe("已结束项目按结束时的负责人（E-1220）", () => {
 
 describe("统计按未收窄范围算：设名单前后汇总数一致（E-1220 不收统计）", () => {
   it("数据页汇总、待办计数不因设名单变；明细（项目列表）仍收窄", async () => {
-    const { 项目现在 } = await import("@/app/(app)/overview/project-stats");
-    const { 复盘待办计数 } = await import("@/lib/project/board-todos-db");
+    const { 项目现在 } = await import("@/packs/board/ui/overview/project-stats");
+    const { 复盘待办计数 } = await import("@/packs/board/lib/board-todos-db");
     await 存(教练范围开关key, true);
     await 存(教练范围名单key, {});
     const 前 = JSON.stringify(await 以谁的身份(人.纯教练, () => 项目现在("CNY")));
@@ -341,8 +341,8 @@ describe("汇总点开的逐条明细按未收窄列（E-1220 第二条：名单
     expect(await 项目名们("纯教练", { keyword: "丙" })).toEqual([]);
   });
   it("任务页签（待办列表）、超时未跟、缺沟通、将回公海：设名单前后条数相等，也等于总管理", async () => {
-    const { 复盘待办of } = await import("@/lib/project/board-todos-db");
-    const { 缺沟通of, 将回公海of } = await import("@/lib/project/review-extras-db");
+    const { 复盘待办of } = await import("@/packs/board/lib/board-todos-db");
+    const { 缺沟通of, 将回公海of } = await import("@/packs/board/lib/review-extras-db");
     await raw.task.create({ data: { title: "丙在丙客户", customerId: 丙客户id, ownerId: 人.丙 } });
     忘掉企业版范围();
     const 取 = (谁id: string) => 以谁的身份(谁id, async () => JSON.stringify([(await 复盘待办of(undefined, {})).总数, (await 缺沟通of(undefined)).总数, (await 将回公海of(undefined)).预警.length]));

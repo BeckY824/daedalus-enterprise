@@ -43,7 +43,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 取提醒项 } from "@/lib/reminders-db";
 import { 算提醒 } from "@/lib/reminders";
 import { 数逾期跟进 } from "@/lib/overdue";
-import { 加载复盘 } from "@/app/(app)/overview/data";
+import { 加载复盘 } from "@/packs/board/ui/overview/data";
 import { dayjs } from "@/lib/utils";
 
 let 我: string;

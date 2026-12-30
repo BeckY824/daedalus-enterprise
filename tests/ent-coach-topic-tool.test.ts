@@ -36,8 +36,8 @@ import { 发主题动作, 回复主题动作, 关闭主题动作 } from "@/app/(
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
 import { 名字打过码 } from "@/lib/enterprise/name-mask";
 import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
-import { 复盘列表每页 } from "@/lib/project/review-tabs";
-import { 读复盘材料 } from "@/lib/project/review-card";
+import { 复盘列表每页 } from "@/packs/board/lib/review-tabs";
+import { 读复盘材料 } from "@/packs/board/lib/review-card";
 import { 这一家的工具 } from "@/lib/agent/run";
 import { 只读SCHEMAS, SCHEMAS } from "@/lib/agent/schemas";
 import type { ToolContext } from "@/lib/agent/tools";
@@ -215,7 +215,7 @@ describe("list_coach_topics（T-0888）", () => {
     const p = await raw.project.findUniqueOrThrow({ where: { id: 项目 } });
     const 材料 = await 读复盘材料(项目, [], { ...p, amount: Number(p.amount ?? 0) } as never, { id: 人.甲 } as never);
     expect(JSON.stringify(材料)).not.toMatch(/主题标题甲|主题正文甲|回复内容甲/);
-    for (const f of ["lib/agent/prebrief.ts", "app/(app)/customers/[id]/ai.ts", "lib/project/review-card.ts"])
+    for (const f of ["lib/agent/prebrief.ts", "app/(app)/customers/[id]/ai.ts", "packs/board/lib/review-card.ts"])
       expect(fs.readFileSync(path.resolve(__dirname, "../src", f), "utf8")).not.toMatch(/coach-topic|entCoachTopic|list_coach_topics/);
   });
 

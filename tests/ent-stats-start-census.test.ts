@@ -33,7 +33,7 @@ const 接了 = /统计起算条件\(|统计起算客户条件\(|统计起算沟�
 const 不截: Record<string, string> = {
   "src/lib/enterprise/reply-overdue-stats.ts": "超时未回复提醒的内部计数（提醒动作，数的是提醒表行数，不是业务统计）",
   "src/lib/enterprise/repeat-inquiry-v1-board.ts": "重复咨询待选 / 待审批：待办提醒，数 = 要办的件数，不截",
-  "src/app/(app)/overview/import-batches.ts": "只列库里有哪些导入批次给下拉用，不显示数",
+  "src/packs/board/ui/overview/import-batches.ts": "只列库里有哪些导入批次给下拉用，不显示数",
   "src/lib/enterprise/coach-scope-stats.ts": "只给统计包一层「按未收窄范围算」的权限壳，自己不数数",
 };
 
@@ -87,8 +87,8 @@ describe("起算日全站统计入口守卫", () => {
    */
   const 单元切法: Record<string, RegExp> = {
     "src/lib/agent/tools.ts": /^ {4}name: "([^"]+)"/,
-    "src/lib/project/review-extras-db.ts": /^(?:export )?(?:async )?function (\S+?)\(|^(?:export )?const (\S+?) = (?:async )?\(/,
-    "src/lib/project/eff-talk-db.ts": /^(?:export )?(?:async )?function (\S+?)\(|^(?:export )?const (\S+?) = (?:async )?\(/,
+    "src/packs/board/lib/review-extras-db.ts": /^(?:export )?(?:async )?function (\S+?)\(|^(?:export )?const (\S+?) = (?:async )?\(/,
+    "src/packs/board/lib/eff-talk-db.ts": /^(?:export )?(?:async )?function (\S+?)\(|^(?:export )?const (\S+?) = (?:async )?\(/,
   };
   const 读库 = /\.(count|groupBy|aggregate|findMany)\(/;
   const 单元接了 = /统计起算条件\(|统计起算客户条件\(|统计起算沟通条件\(|投入起算条件读\(|读统计起算日\(/;
@@ -100,7 +100,7 @@ describe("起算日全站统计入口守卫", () => {
     "src/lib/agent/tools.ts#list_contracts": "签约列表：按签约日列出，签约金额统计走 query_metric（已接）；这里是明细",
     "src/lib/agent/tools.ts#list_users": "成员名单：人员目录，不是业务统计",
     "src/lib/agent/tools.ts#say_read_only": "切分尾部的辅助函数（不是工具），没有业务计数",
-    "src/lib/project/review-extras-db.ts#叫们": "按 id 查姓名的辅助取数，不数业务数字",
+    "src/packs/board/lib/review-extras-db.ts#叫们": "按 id 查姓名的辅助取数，不数业务数字",
   };
   const 单元们 = Object.entries(单元切法).flatMap(([文件, 正则]) => {
     const 组: Record<string, string[]> = {};

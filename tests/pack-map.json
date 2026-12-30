@@ -172,24 +172,11 @@
     },
     "看板": {
       "匹配": [
-        "app/(app)/overview/",
-        "app/(app)/reports/",
-        "app/(app)/@pane/overview/",
-        "lib/review/",
-        "lib/project/board-project-next-db.ts",
-        "lib/project/board-search.ts",
-        "lib/project/board-todos",
-        "lib/project/board-tri-dots.ts",
-        "lib/project/review-card.ts",
-        "lib/project/review-extras",
-        "lib/project/review-tabs",
-        "lib/project/eff-talk"
+        "packs/board/",
+        "app/(app)/@pane/overview/page.tsx",
+        "app/(app)/overview/page.tsx"
       ],
-      "除外": [
-        "lib/review/",
-        "lib/project/review-extras.ts",
-        "lib/project/board-search.ts"
-      ]
+      "除外": []
     }
   }
 }

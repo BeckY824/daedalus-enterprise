@@ -23,7 +23,7 @@ import { 项目沟通须知 } from "@/app/(app)/projects/actions";
 import { 建档向导数据 } from "@/app/(app)/projects/new/wizard-data";
 import { 即将逾期粗筛, 即将逾期紧筛 } from "@/lib/project/home-cards";
 import { 回收提醒 } from "@/lib/review/metrics";
-import { 复盘概况of } from "@/lib/project/review-extras-db";
+import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 回收条们 } from "@/lib/project/review-extras";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";

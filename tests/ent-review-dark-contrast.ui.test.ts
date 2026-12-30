@@ -29,12 +29,12 @@ const plugin: Plugin = { name: "review-dark-contrast", setup(b) {
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import DataShell from '@/app/(app)/overview/DataShell';
-    import BoardTodos from '@/app/(app)/overview/BoardTodos';
-    import BoardBlockers from '@/app/(app)/overview/BoardBlockers';
-    import BoardTalks from '@/app/(app)/overview/BoardTalks';
-    import BoardTopics, {TalkKindSwitch} from '@/app/(app)/overview/BoardTopics';
-    import {ProjectNowView, ProjectPeriodView} from '@/app/(app)/overview/ProjectStatsView';
+    import DataShell from '@/packs/board/ui/overview/DataShell';
+    import BoardTodos from '@/packs/board/ui/overview/BoardTodos';
+    import BoardBlockers from '@/packs/board/ui/overview/BoardBlockers';
+    import BoardTalks from '@/packs/board/ui/overview/BoardTalks';
+    import BoardTopics, {TalkKindSwitch} from '@/packs/board/ui/overview/BoardTopics';
+    import {ProjectNowView, ProjectPeriodView} from '@/packs/board/ui/overview/ProjectStatsView';
     import AntdConfig from '@/components/AntdConfig';
     import {BusinessProvider} from '@/lib/business-client';
     import {DEFAULT_BUSINESS} from '@/lib/business-config';
@@ -225,7 +225,7 @@ it.each([["talk", 1440], ["talk", 390], ["data", 1440], ["data", 390]] as const)
   const { page, errors, close } = await 开暗(宽, 页名);
   try {
     await page.evaluate(() => document.querySelector(".has-ai-fab")!.classList.add("shell"));
-    await page.addStyleTag({ content: fs.readFileSync(path.resolve("src/app/(app)/overview/review-cards.css"), "utf8") });
+    await page.addStyleTag({ content: fs.readFileSync(path.resolve("src/packs/board/ui/overview/review-cards.css"), "utf8") });
     const r = await page.evaluate(() => {
       const 有底 = [...document.querySelectorAll(".data-shell-body :is(.rtalk-bar, .fdots, .btodo-list, .rv-sheet, .rkpi-i)")]
         .filter((e) => !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(e).backgroundColor)).map((e) => e.className);

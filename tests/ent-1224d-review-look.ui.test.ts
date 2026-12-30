@@ -31,9 +31,9 @@ beforeAll(async () => {
     import * as echarts from 'echarts/core';
     import {themeConfig} from '@/lib/theme';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import ChannelDash from '@/packs/channels/ui/ChannelDash';
-    import DataShell from '@/app/(app)/overview/DataShell';
-    import {ProjectNowView} from '@/app/(app)/overview/ProjectStatsView';
-    import {项目漏斗of} from '@/app/(app)/overview/funnel';
+    import DataShell from '@/packs/board/ui/overview/DataShell';
+    import {ProjectNowView} from '@/packs/board/ui/overview/ProjectStatsView';
+    import {项目漏斗of} from '@/packs/board/ui/overview/funnel';
     import PlansView from '@/app/(app)/follow-ups/plans/PlansView';
     window.__echarts=echarts;
     const 渠道=()=>{

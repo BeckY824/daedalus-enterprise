@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { 占比字, 千分 } from "@/app/(app)/overview/data-fmt";
+import { 占比字, 千分 } from "@/packs/board/ui/overview/data-fmt";
 
 const 读 = (f: string) => readFileSync(join(process.cwd(), "src/app/(app)/overview", f), "utf8");
 

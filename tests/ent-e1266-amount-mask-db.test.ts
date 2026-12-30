@@ -24,8 +24,8 @@ import { 读项目列表 } from "@/lib/project/list";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 取渠道底 } from "@/packs/channels/lib/channel-stats-db";
-import { 项目现在 } from "../src/app/(app)/overview/project-stats";
-import { 复盘概况of } from "@/lib/project/review-extras-db";
+import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
+import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, managerId?: string, active = true, role = "SALES"): Promise<人> => {
