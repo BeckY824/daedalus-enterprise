@@ -120,6 +120,8 @@ describe("批量退回公海", () => {
   it("批量退回的线索判断选项里没有「无效」", async () => {
     const [c] = await 多个客户(乙.id, 1);
     const id = await 项目(乙.id, c, "线索项目");
+    await setSetting(规则.退回前判断.key, true);
+    invalidateSettingsCache();
     const r = await 以(乙, () => 批量项目退回预告([id]));
     expect(r.线索判断?.length).toBeGreaterThan(0);
     expect(r.线索判断).not.toContain("无效");
@@ -132,6 +134,14 @@ describe("批量退回公海", () => {
     const 原 = await 原因();
     expect(await 以(乙, () => 批量放回项目公海(ids, 原))).toEqual({ ok: true, 退了: 1, 挂审批: 2, 没成: [] });
     expect(await 在公海(ids)).toEqual([ids[0]]);
+  });
+  it("退不了的不算进挂审批：上限 20、已退 15、勾 10 个其中 5 个已结束", async () => {
+    const [c] = await 多个客户(乙.id, 1);
+    const ids: string[] = [];
+    for (let i = 0; i < 10; i++) ids.push(await 项目(乙.id, c, `预告${i}`));
+    await raw.project.updateMany({ where: { id: { in: ids.slice(5) } }, data: { result: "丢单" } });
+    await 垫(乙, 15);
+    expect(await 以(乙, () => 批量项目退回预告(ids))).toMatchObject({ 已用: 15, 会挂起: 0 });
   });
   it("上级代退：每个项目各记一行代放回，和单个一样", async () => {
     const [c] = await 多个客户(乙.id, 1);

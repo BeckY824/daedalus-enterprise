@@ -2,6 +2,9 @@
 
 /** 项目列表勾选批量退回公海（T-1760）：只动项目这一层（P-界面-16）。一个个走单个的 放回项目公海，权限、阶段、已结束、联系方式、额度、留痕、通知都在那边，不另写规则 */
 import { requireUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 能放回公海 } from "@/lib/enterprise/permissions";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 算放回额度 } from "@/lib/enterprise/release-cap";
 import { 可选项 } from "@/lib/enterprise/dict";
@@ -24,7 +27,11 @@ export async function 批量项目退回预告(ids: string[]) {
     线索判断 = (await 单条退回预告(me, id)).线索判断;
     if (线索判断) break;
   }
-  return { ...(await 算放回额度(me, 们.length, "project", 们)), 线索判断: 线索判断?.filter((x) => x !== 无效项), // 批量不给「无效」：判无效要一条条写原因
+  // 只数真会退的：已结束、在公海、阶段不对、没权限的提交时本来就被拒，不算进「几个会挂审批」
+  const org = await 权限组织();
+  const 查 = await prisma.project.findMany({ where: { id: { in: 们 } }, select: { id: true, ownerId: true, pooledAt: true, phase: true, result: true, awaitAssignAt: true } });
+  const 能退 = 查.filter((p) => !p.result && !p.pooledAt && (p.phase === "线索" || p.phase === "商机") && 能放回公海(me, p, org)).map((p) => p.id);
+  return { ...(await 算放回额度(me, 能退.length, "project", 能退)), 线索判断: 线索判断?.filter((x) => x !== 无效项), // 批量不给「无效」：判无效要一条条写原因
     原因选项: await 可选项("recycle") };
 }
 
