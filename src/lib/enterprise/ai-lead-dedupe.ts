@@ -20,7 +20,7 @@ import { 读的我, 看全部 } from "@/lib/team-scope";
 import { parseScheduleDate, calendarDay } from "@/lib/schedule-date";
 import { recordAudit } from "@/lib/audit";
 import { 查重提示 } from "./contact-format";
-import { 全公司查号, 撞号结论, 首条撞的, 问同事撞没撞, 回收站撞没撞 } from "./contact-dedupe";
+import { 全公司查号, 撞号结论, 首条撞的, 回收站撞没撞 } from "./contact-dedupe";
 import { notify } from "./notify";
 import { 同号再次录入, 我刚领取新建, type 录入信息 } from "./same-number-collab";
 import { 已批准二次新建可放行, 撞的都点过否, 点过不是的客户 } from "./repeat-inquiry-v1";
@@ -53,8 +53,6 @@ export async function AI建档查重详(号们: 认出的号[], 我: { id: strin
     if (!ids.length) {
       const 回收站 = await 回收站撞没撞(prisma, 号);
       if (回收站) return { 话: 回收站.提示, 回收站: 号 };
-      const 那边 = await 问同事撞没撞(号.类型, 号.值);
-      if (那边?.撞) return { 话: 查重提示.AI建档重复(那边.撞.salesOwnerName) };
       continue;
     }
     // 点过「不是」+ 理由的（T-1438），含批准过的二次新建：都点过（或批准放行）= 放行；只点过一部分的跳过它们，出下一位的卡

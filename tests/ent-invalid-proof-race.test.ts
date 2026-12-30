@@ -6,7 +6,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const 钩 = vi.hoisted(() => ({ 核完: null as null | (() => Promise<void>) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/lib/enterprise/invalid-attach-gate", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/invalid-attach-gate")>();

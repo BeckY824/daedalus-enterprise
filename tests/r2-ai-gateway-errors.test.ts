@@ -15,7 +15,7 @@ import path from "node:path";
 import { closeTestDatabases } from "./close-databases";
 import { resetDb } from "./reset";
 import {
-  建控制库, 装桌面端, 拆桌面端, 标准凭据, 接线, 是人话, 等一下,
+  建控制库, 配好AI, 拆AI, 标准凭据, 接线, 是人话, 等一下,
   回JSON, 回文本, 回工具, 回流, 问AI, 种类,
 } from "./r2-ai-harness";
 
@@ -51,11 +51,11 @@ beforeEach(async () => {
   const c = await prisma.customer.create({ data: { name: "王同学", phone: "13800000001", salesOwnerId: "tester-id", remark: "上次聊到报价" } });
   客户 = c.id;
   // 每条换一枚令牌：「次数已知是 0」按 地址+令牌 记 30 秒，别串到下一条
-  目录 = 装桌面端(标准凭据(`dk_test_${++序号}`));
+  目录 = 配好AI(标准凭据(`dk_test_${++序号}`));
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  拆桌面端(目录);
+  拆AI(目录);
 });
 
 const 起草 = async () => (await import("@/app/(app)/dashboard/ai")).draftWakeup({ customerId: 客户, reason: "沉睡 20 天" });
@@ -74,60 +74,6 @@ describe("基线：一切正常时", () => {
 });
 
 describe("chatJSON 那条路（起草话术）", () => {
-  it("401 令牌被吊销：说「重新登录」，不打上游", async () => {
-    const 线 = 接线({ 上游: () => 回文本("{}"), 云端回: 令牌被吊销 });
-    const r = await 起草();
-    expect(r.ok).toBe(false);
-    expect(是人话(错误(r)), 错误(r)).toBe(true);
-    expect(错误(r)).toContain("重新登录");
-    expect(线.上游).toHaveLength(0);
-  });
-
-  it("402 次数用完：说「用完」和怎么办，不打上游", async () => {
-    const 线 = 接线({ 上游: () => 回文本("{}"), 云端回: 次数用完 });
-    const r = await 起草();
-    expect(错误(r)).toContain("用完");
-    expect(是人话(错误(r)), 错误(r)).toBe(true);
-    expect(线.上游).toHaveLength(0);
-  });
-
-  // 【下一版】回归核对 D-058 后半：次数已经是 0 时按钮照样能点、照样往网关发一趟（网关回 402、不扣、说人话，上面那条钉着）。
-  // 输入框下那行和左栏用量条会变红，但按钮不置灰。不伤数据、不扣次，排下一版；做了「0 次本地就拦」后去掉 skip
-  it("D-058 次数已知是0本地拦，刷新到补赠后可恢复", async () => {
-    let 云端次数 = 0;
-    let 还剩 = 0;
-    接线({
-      上游: () => 回文本("{}"),
-      云端回: (url) => {
-        if (url.endsWith("/credits")) return 回JSON({ 还剩 });
-        if (!url.includes("/chat/completions")) return null;
-        云端次数++;
-        return 次数用完(url);
-      },
-    });
-    await 起草(); // 第一次：从云端知道了是 0
-    const 之前 = 云端次数;
-    expect(之前).toBeGreaterThan(0);
-    const r = await 起草();
-    expect(错误(r)).toContain("用完");
-    expect(云端次数, "已经知道是 0 了，第二次不该再去云端").toBe(之前);
-    还剩 = 2;
-    await (await import("@/lib/desktop/cloud")).余额();
-    const recover = 接线({ 上游: () => 回文本('{"message":"恢复成功"}') });
-    expect((await 起草()).ok).toBe(true);
-    expect(recover.云端).toHaveLength(1);
-  });
-
-  it("云端的频率闸（429）：说「太频繁、等几秒」", async () => {
-    const 线 = 接线({
-      上游: () => 回文本("{}"),
-      云端回: (url) => (url.includes("/chat/completions") ? 回JSON({ error: { message: "请求太频繁，请 8 秒后再试", type: "gateway_error" } }, 429) : null),
-    });
-    const r = await 起草();
-    expect(错误(r)).toMatch(/频繁.*秒/);
-    expect(是人话(错误(r)), 错误(r)).toBe(true);
-    expect(线.上游).toHaveLength(0);
-  });
 
   it("【坏】上游 429（上游在限我们）：给人看的话里不带上游的英文原文", async () => {
     接线({ 上游: () => new Response('{"error":{"message":"Rate limit reached for requests","type":"requests"}}', { status: 429 }) });
@@ -258,34 +204,6 @@ describe("agent 那条路（首页对话框）", () => {
     expect(屏幕).toContain("王同学");
     expect(线.上游.length).toBeGreaterThanOrEqual(3);
     expect(new Set(线.云端.map((g) => g.questionId)).size).toBe(1);
-  });
-
-  it("402 次数用完：说「用完」；不打上游；多打几次网关可以接受但别超过 3 次", async () => {
-    let 云端次数 = 0;
-    const 线 = 接线({
-      上游: 正常剧本,
-      云端回: (url) => {
-        if (!url.includes("/chat/completions")) return null;
-        云端次数++;
-        return 次数用完(url);
-      },
-    });
-    const { result } = await 问AI("王同学现在怎么样了");
-    expect(result?.ok).toBe(false);
-    const msg = result && !result.ok ? result.error : "";
-    expect(msg).toContain("用完");
-    expect(是人话(msg), msg).toBe(true);
-    expect(线.上游).toHaveLength(0);
-    // chatTools 失败 → 退 JSON 协议 → 降级再试：一共 3 次网关请求（都被 402 挡下，不花钱，只是白跑）
-    expect(云端次数).toBeLessThanOrEqual(3);
-  });
-
-  it("401 令牌被吊销：说「重新登录」", async () => {
-    接线({ 上游: 正常剧本, 云端回: 令牌被吊销 });
-    const { result } = await 问AI("王同学现在怎么样了");
-    const msg = result && !result.ok ? result.error : "";
-    expect(msg).toContain("重新登录");
-    expect(是人话(msg)).toBe(true);
   });
 
   it("断网：「连不上 AI 服务」，有结果回来（不卡住）", async () => {

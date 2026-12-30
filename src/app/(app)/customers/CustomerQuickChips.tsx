@@ -28,14 +28,14 @@ export default function CustomerQuickChips({ 存 = false, f, 套, 客户范围, 
   能按号码筛: boolean;
   /** 存过的条件里有停用或改名前的状态、类型时先取一次再认（T-1504）；没取到照现有的认 */
   取停用: () => Promise<停用筛选 | null>;
-  候选: { 状态: readonly string[]; 类型: readonly string[]; 旧职位: readonly string[]; 分配方式: readonly string[]; 来源: readonly 来源筛选组[]; 负责人: readonly string[]; 部门: readonly { value: string }[]; 国家: readonly string[] };
+  候选: { 状态: readonly string[]; 类型: readonly string[]; 旧职位: readonly string[]; 分配方式: readonly string[]; 来源: readonly 来源筛选组[]; 负责人: readonly string[]; 国家: readonly string[] };
 }) {
   const 额外条目 = 客户额外条目们({ 企业版: true, 看得到电话: 能按号码筛, 分配方式名们: 候选.分配方式 });
   const 来源 = 候选.来源.flatMap((x) => ("options" in x ? x.options : [x])).map((x) => x.value);
   const 块 = 存 ? SaveChip : QuickChips;
   return (
     <块 页="customers" 筛={f} 套={(x) => 套({ ...x, ...久未跟进顺带(x.idleDays, f.sort) })} 默认={客户范围 ? { scope: 客户范围.默认 } : undefined} 认={{
-      custStatus: 认选项(候选.状态, true), salesOwnerId: 认选项(候选.负责人), dept: 认选项(候选.部门.map((o) => o.value)),
+      custStatus: 认选项(候选.状态, true), salesOwnerId: 认选项(候选.负责人),
       ...(客户范围 ? { scope: 认选项(客户范围.选项) } : {}),
       // 这几项不摆的时候（项目模式关着、三态关着、看板视图）f 里就没有这一格
       ...(f.phase !== undefined ? { phase: 认选项(阶段们), node: 认选项(进程们, true) } : {}),

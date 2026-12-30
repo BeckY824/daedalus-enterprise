@@ -7,7 +7,6 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "老板", email: "a@x", role: "ADMIN", title: "", avatar: null }, 通知坏: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/enterprise/notify", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/notify")>();
   return { ...m, notify: async (...a: Parameters<typeof m.notify>) => { if (mocks.通知坏) throw new Error("通知坏了"); return m.notify(...a); } };

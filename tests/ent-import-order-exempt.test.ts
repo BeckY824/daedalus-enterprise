@@ -16,7 +16,6 @@ import { afterAll, beforeEach, afterEach, describe, expect, it, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "乙", email: "yi@x", role: "SALES", title: "", avatar: null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 // 包一层只数调用，行为照旧（公海项目不该走到查库这一步）
 vi.mock("@/lib/project/imported-db", async (原) => {
   const m = await 原<typeof import("@/lib/project/imported-db")>();

@@ -35,20 +35,18 @@ export function 建控制库(根: string) {
   `, path.join(根, "control.db"), ddl], { stdio: "pipe" });
 }
 
-/** 装一台「已登录」的桌面端：数据目录里放 .cloud.json。返回目录，用完自己删 */
-export function 装桌面端(凭据: Record<string, unknown> | string): string {
-  const 目录 = fs.mkdtempSync(path.join(os.tmpdir(), "r2-ai-desk-"));
-  process.env.DESKTOP_LOCAL = "1";
-  process.env.CRM_DATA_DIR = 目录;
-  process.env.CRM_CLOUD_URL = 云;
-  fs.writeFileSync(path.join(目录, ".cloud.json"), typeof 凭据 === "string" ? 凭据 : JSON.stringify(凭据, null, 2));
-  return 目录;
+/** 按「设置里填好了 AI 接入」的样子配好环境：接口地址指到假上游。返回临时目录，用完自己删 */
+export function 配好AI(凭据: { token: string; models?: string[] }): string {
+  process.env.LLM_API_KEY = 凭据.token;
+  process.env.LLM_BASE_URL = 云;
+  process.env.LLM_MODEL = 凭据.models?.[0] ?? "deepseek-v4.1-flash";
+  return fs.mkdtempSync(path.join(os.tmpdir(), "r2-ai-"));
 }
 
-export function 拆桌面端(目录?: string) {
-  delete process.env.DESKTOP_LOCAL;
-  delete process.env.CRM_DATA_DIR;
-  delete process.env.CRM_CLOUD_URL;
+export function 拆AI(目录?: string) {
+  delete process.env.LLM_API_KEY;
+  delete process.env.LLM_BASE_URL;
+  delete process.env.LLM_MODEL;
   if (目录) fs.rmSync(目录, { recursive: true, force: true });
 }
 

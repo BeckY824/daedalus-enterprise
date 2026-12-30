@@ -4,7 +4,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, 写库前: null as null | (() => Promise<void>) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 /** 钉住老签约 在各道事务前检查之后、写库事务之前跑：借它造「两个人同时操作」 */
 vi.mock("@/lib/contract-owner", async (原) => ({ ...(await 原<object>()), 钉住老签约: async () => { await mocks.写库前?.(); } }));

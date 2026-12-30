@@ -12,7 +12,7 @@ import path from "node:path";
 import { closeTestDatabases } from "./close-databases";
 import { resetDb } from "./reset";
 import {
-  建控制库, 装桌面端, 拆桌面端, 标准凭据, 接线, 是人话,
+  建控制库, 配好AI, 拆AI, 标准凭据, 接线, 是人话,
   回JSON, 回文本, 回工具, 回流, 问AI, 种类, type 上游请求,
 } from "./r2-ai-harness";
 
@@ -40,13 +40,13 @@ beforeEach(async () => {
   const { prisma } = await import("@/lib/prisma");
   await prisma.user.create({ data: { id: "tester-id", email: "t@t", name: "测试员", role: "ADMIN", password: "x" } });
   客户 = (await prisma.customer.create({ data: { name: "李文龙", phone: "13800000001", salesOwnerId: "tester-id", followStatus: "跟进中" } })).id;
-  目录 = 装桌面端(标准凭据("dk_test"));
+  目录 = 配好AI(标准凭据("dk_test"));
 });
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   delete process.env.AGENT_INTENTS;
-  拆桌面端(目录);
+  拆AI(目录);
 });
 
 const 查过几次工具 = (r: 上游请求) => (r.body.messages as { role: string }[]).filter((m) => m.role === "tool").length;

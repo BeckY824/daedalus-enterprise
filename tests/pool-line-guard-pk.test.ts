@@ -17,7 +17,7 @@ import { 加上限定, 看全部 } from "@/lib/team-scope";
 import { 建组织, 填组织设置, type 组织 } from "@/lib/enterprise/org-core";
 import { 公海别线的, 公海操作限线 } from "@/lib/enterprise/pool-line-guard";
 import { 客户属线条件, 客户说不清线, 项目属线条件, 项目说不清线 } from "@/lib/enterprise/line-viewer";
-import type { 业务线 } from "@/lib/sync/dept-policy";
+import type { 业务线 } from "@/lib/role-policy";
 
 const 人们 = [
   { id: "plg-in-mgr", bizRole: "sales_mgr", line: "内贸" },

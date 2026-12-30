@@ -11,7 +11,6 @@ vi.mock("@/lib/enterprise/view-as", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/view-as")>();
   return { ...m, 视图写拦: async () => { if (视图.中) throw new m.视图只读错误(); }, 视图中跳过: async () => 视图.中 };
 });
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";

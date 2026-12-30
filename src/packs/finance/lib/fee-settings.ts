@@ -6,7 +6,7 @@ import { 结算开着 } from "@/lib/project/settle-switch";
 import { 读已存算法设置, 默认算法设置, 读费用字段们, 可填角色键们, 财务名单键, 其他费用已迁出, type 算法设置 } from "@/packs/finance/lib/fee-algo";
 import { 费用口径of } from "@/packs/finance/lib/invoiced-state";
 import type { 费用扣口径 } from "@/lib/project/invoice-amount";
-import { 业务角色, 角色名 } from "@/lib/sync/dept-policy";
+import { 业务角色, 角色名 } from "@/lib/role-policy";
 
 export type 费用设置字段 = { id: string; name: string; enabled: boolean; fillRoles: string[]; viewRoles: string[] | null; /** 老设置里勾过、现在已按没勾处理的只读角色（管理员、销售教练）；没有 = 不出现 */ 只读已勾?: string[] };
 export type 费用设置数据 = {

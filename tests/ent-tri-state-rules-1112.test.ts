@@ -6,7 +6,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const 坏人 = vi.hoisted(() => new Set<string>());
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 // 模拟发到一半断掉：坏人里的人那条没记上

@@ -17,7 +17,7 @@ import { 创建人只读看带豁免 } from "@/lib/project/pool-owner";
 import { 停用下属的项目原上级可看, 是停用直属上级 } from "@/lib/enterprise/offboard-scope";
 import { 项目金额遮 } from "@/lib/project/amount-mask";
 import { 公式补齐补固定 } from "@/packs/finance/lib/commission-formula-autofix";
-import { 业务角色 } from "@/lib/sync/dept-policy";
+import { 业务角色 } from "@/lib/role-policy";
 import { 认币种, 默认币种, 金额 } from "@/lib/currency";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 读费用字段们, 财务名单键, 费用不可填角色, type 费用字段行 } from "@/packs/finance/lib/fee-algo";

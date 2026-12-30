@@ -16,7 +16,6 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import dayjs from "dayjs";
 import { prisma } from "@/lib/prisma";

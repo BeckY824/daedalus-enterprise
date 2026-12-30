@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button, Card, Input, Select, Space, Switch, Tag } from "antd";
 import { fmtDateTime } from "@/lib/utils";
 import { HeadBadge, LastLine } from "./SegExtras";
-import { 部门最多层数 } from "@/lib/sync/dept-policy";
+import { 部门最多层数 } from "@/lib/role-policy";
 import { 通讯录概况, 飞书表概况, 设通讯录同步, 立即同步通讯录, 设职务对照, 设通讯录凭据, 设通讯录间隔, type 通讯录一栏 } from "./org-actions";
 import { 设置卡口 } from "@/packs/settings-cards";
 import { createSharedRead } from "./seg/shared-read";

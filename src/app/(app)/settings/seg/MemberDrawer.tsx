@@ -8,7 +8,7 @@ import { useViewAs, ViewOnlyArea } from "@/components/ViewAsContext";
 import { SchemeBar, WhyOff } from "@/components/SchemeC";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { UserCell } from "@/components/ui";
-import { 角色组合问题 } from "@/lib/sync/dept-policy";
+import { 角色组合问题 } from "@/lib/role-policy";
 import { 拆角色, 合角色 } from "@/lib/enterprise/org-core";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 没改话 } from "@/lib/disabled-why";

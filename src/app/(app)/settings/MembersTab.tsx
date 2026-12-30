@@ -20,7 +20,7 @@ import { 设不管设置, 设系统管理员 } from "./org-actions";
 import { 按阶段说, 三阶段 } from "@/lib/project/member-count";
 import { 按部门分组 } from "@/lib/enterprise/settings-page";
 import type { 组织部门 } from "@/lib/enterprise/org-tree";
-import { 角色名, 是只读角色们, type 业务角色 } from "@/lib/sync/dept-policy";
+import { 角色名, 是只读角色们, type 业务角色 } from "@/lib/role-policy";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import FilterSelect from "@/components/FilterSelect";
 import MemberTree from "./seg/MemberTree";

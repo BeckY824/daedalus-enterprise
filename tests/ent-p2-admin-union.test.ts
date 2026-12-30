@@ -9,7 +9,7 @@ import {
   只读角色, 是兼管理员, 管理员看全部, 兼看全部, 能看全部, 能看项目, 能编辑项目, 能转让项目, 能转让客户, 能改客户, 能当负责人, 不能当负责人话,
   公海分不给话, 能领公海, 能新建和领取, 能进设置, 能改后台设置, 是系统管理员,
 } from "@/lib/enterprise/permissions";
-import { 角色组合问题, 是只读角色们, 是兼管理员们, 是兼教练们 } from "@/lib/sync/dept-policy";
+import { 角色组合问题, 是只读角色们, 是兼管理员们, 是兼教练们 } from "@/lib/role-policy";
 import { 按教练字段 } from "@/lib/enterprise/field-perm-table";
 import { 能用分配方式, 分配方式id } from "@/lib/enterprise/assign-use";
 import { 管理员同事只读话 } from "@/lib/enterprise/visibility";

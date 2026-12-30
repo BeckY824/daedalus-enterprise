@@ -1,7 +1,6 @@
 /** T-1334 丙：停用账号名下客户没交接，到期前先催停用前的直属上级。时钟 = 传进去的「今天」，从跑的那天往后推，不写日历日期 */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 

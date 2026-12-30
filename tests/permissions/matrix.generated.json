@@ -414,7 +414,7 @@
       "src/lib/scope-sql.ts": "a313f66e5b7ee748",
       "src/lib/search-keyword.ts": "cc616a1d46a68d8a",
       "src/lib/sync/client.ts": "5d4e057a0e7a47e6",
-      "src/lib/sync/dept-policy.ts": "4ae16de991961efe",
+      "src/lib/role-policy.ts": "4ae16de991961efe",
       "src/lib/team-scope.ts": "14a463bf0a9f2ef3",
       "src/lib/telemetry/fields.ts": "7f8567c0f0f86ed1",
       "src/lib/telemetry/who.ts": "ca5879d765c6b846",

@@ -47,7 +47,7 @@ import { PermTab, RulesTab } from "./IdentityTabs";
 import { 段头位, SwitchLastProvider, SettingsBack, useSegList } from "./SegExtras";
 import HolidayCard from "./HolidayCard";
 import ImportantDaysCard from "./ImportantDaysCard";
-import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
+import { 角色名, type 业务角色 } from "@/lib/role-policy";
 import type { BusinessConfig } from "@/lib/business-config";
 import type { AiUsage } from "@/lib/ai-usage";
 import { 滚法 } from "@/lib/reduced-motion";

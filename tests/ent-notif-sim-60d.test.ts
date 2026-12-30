@@ -15,7 +15,6 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 

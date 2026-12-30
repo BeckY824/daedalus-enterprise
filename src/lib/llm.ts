@@ -22,7 +22,6 @@ import { 记调用, 记调用失败, 记输入字符, 记结束原因, 记流状
 import type { AI功能 } from "./ai-features";
 import { getLlmConfig, type LlmConfig } from "./llm-config";
 import { 降输出上限, type 输出封顶 } from "./llm-token-cap";
-import { 本地模式 } from "./desktop/cloud";
 import { 视图外部拦 } from "./enterprise/view-as";
 import { 换断供话, 记上游错, 记AI恢复 } from "./enterprise/ai-balance";
 import { 备用给多久, 备用模型名, 到截止, 换备用的原因 } from "./llm-fallback";
@@ -386,7 +385,7 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
     const 网关的 = /\/api\/gateway\/v1\/?$/.test(cfg.baseUrl) || /"type"\s*:\s*"gateway_error"/.test(errText);
     const 简 = `接口返回 ${res.status}（${errText.match(/"type"\s*:\s*"([\w.-]{1,40})"/)?.[1] ?? "没给类型"}）`; if (!网关的) console.warn(`[llm] ${简}`);
     记调用失败({ status: res.status }, 模型, opts.feature, 起);
-    const 错 = Object.assign(new Error(网关的 ? AI报错人话(res.status, errText) : opts.不换备用 ? `接口返回 ${res.status}：${errText}` : 简), { status: res.status });
+    const 错 = Object.assign(new Error(网关的 ? AI报错人话(res.status, errText) : opts.不换备用 ? `接口返回 ${res.status}：${errText}` : res.status === 429 || res.status >= 500 ? AI报错人话(res.status, "") : 简), { status: res.status });
     throw opts.不换备用 ? 错 : 记上游错(错, res.status, errText); // 余额不足等整次没成再认（chatRaw）；测试连接照给原文、不发通知（T-0925）
   }
   if (!opts.不换备用) await 记AI恢复(cfg, 起);
@@ -690,7 +689,5 @@ export async function chatJSON(prompt: string, opts: ChatOpts = {}): Promise<unk
 
 /** 没有可用的 AI 配置时那句话。桌面端没有「管理员」也没有「设置管理」：那里是没登录、或登录信息坏了（第二轮 AI） */
 function AI未启用说法(): string {
-  return 本地模式()
-    ? "AI 要先登录云端账号：在设置里退出登录，再登录一次"
-    : "AI 功能未启用：请管理员到「设置 → AI 接入」填写接口地址与 API Key";
+  return "AI 功能未启用：请管理员到「设置 → AI 接入」填写接口地址与 API Key";
 }

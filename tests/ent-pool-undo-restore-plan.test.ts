@@ -23,7 +23,6 @@ const { 句, db } = await vi.hoisted(async () => {
 const 点 = vi.hoisted(() => ({ 我: {} as Record<string, unknown> }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 点.我 }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 const 领取时刻 = 北京时刻("2001-01-10 11:00"); // 编的时刻，只当参数传进去
 const 前 = (分: number) => new Date(领取时刻.getTime() - 分 * 60_000);

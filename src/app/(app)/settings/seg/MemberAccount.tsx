@@ -6,7 +6,7 @@ import { Button, Col, Form, Input, InputNumber, Select, Switch, Typography } fro
 import InlineConfirm from "@/components/InlineConfirm";
 import { 跳到第一处 } from "@/lib/form-validation";
 import { ROLES } from "@/lib/constants";
-import { 角色组合问题 } from "@/lib/sync/dept-policy";
+import { 角色组合问题 } from "@/lib/role-policy";
 import type { useConsequence } from "@/components/ConsequenceDialog";
 import type { useSettingsNote } from "../InlineNote";
 import BizRoleSelect from "../BizRoleSelect";

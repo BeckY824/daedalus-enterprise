@@ -11,7 +11,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 const 当前 = vi.hoisted(() => ({ 我: { id: "", name: "", email: "", role: "ADMIN", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 当前.我, getCurrentUser: async () => 当前.我 }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 // 判完权限、真写库之前 assignSalesOwner 会调一次 钉住老签约：借它在这个缝里插一手（模拟别人刚把客户转走）
 const 缝 = vi.hoisted(() => ({ 插: null as null | (() => Promise<void>), 改项目插: null as null | (() => Promise<void>) }));

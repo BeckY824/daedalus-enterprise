@@ -13,7 +13,6 @@ vi.mock("@/app/(app)/leads/assign-actions", async (orig) => {
   return { ...m, 定时分出去: vi.fn(async () => { throw new Error("SQLITE_BUSY: database is locked"); }) };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

@@ -167,7 +167,7 @@ export const prisma: PrismaClient = new Proxy(defaultClient, {
 
     // 自部署 / 桌面端：没有租户这一层；桌面端团队版的业务员限定、企业版按组织看客户在 scopedClient 里
     if (!multiTenant()) {
-      const c = process.env.DESKTOP_LOCAL === "1" || 有规矩("部署") ? scopedClient : target;
+      const c = 有规矩("部署") ? scopedClient : target;
       // 企业版的只读通道（lib/read-pool.ts）：查询分到另外 4 个连接，写入 / 事务照旧在这一个上。关着时下面一行不走
       if (c === scopedClient && 读通道开着()) return 分流(prop, c);
       const v = Reflect.get(c, prop, c);

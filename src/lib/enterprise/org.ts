@@ -1,7 +1,7 @@
 /**
  * 企业版组织架构（2026-10-24）：部门、业务角色、直属 / 虚线上级、下属。
  *
- * 数据在租户库的 EntDept / EntMember（迁移 044）。团队版的同一套概念在控制库（lib/sync/dept-policy.ts），
+ * 数据在租户库的 EntDept / EntMember（迁移 044）。团队版的同一套概念在控制库（lib/role-policy.ts），
  * 角色取值、部门层数沿用那边的，规则不另起一套。
  *
  * 纯函数在 org-core.ts（测试和 Prisma 那一层直接用），这里转出去；最下面几个 async 的从库里读——

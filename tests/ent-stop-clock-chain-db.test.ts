@@ -5,7 +5,6 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 const 读版本次数 = vi.hoisted(() => ({ n: 0 }));
 vi.mock("@/lib/enterprise/stop-clock-version", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/stop-clock-version")>();

@@ -9,8 +9,6 @@
 import { 沟通不是组员话, 沟通项目在公海话 } from "@/lib/project/follow-needs-project";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ 团队: false }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => (mocks.团队 ? { teamId: "t", key: "k", device: "d" } : null) }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -147,7 +145,6 @@ describe("扫库收回", () => {
   beforeEach(async () => {
     await resetDb();
     invalidateSettingsCache();
-    mocks.团队 = false;
     老板 = await 人("boss", "ADMIN");
     乙 = await 人("yi", "SALES");
     丙 = await 人("bing", "SALES");
@@ -308,16 +305,6 @@ describe("扫库收回", () => {
     await setSetting("projectTimeoutSweptOn", null);
     expect(await 公海超时收回(老板, 那天("2026-11-04"))).toBe(1);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).pooledAt).not.toBeNull();
-  });
-
-  it("团队模式只扫自己名下的", async () => {
-    mocks.团队 = true;
-    await setSetting("orgRules", 开着({ 潜客培育: 3 }));
-    await 项目(乙.id);
-    const 丙的 = await 项目(丙.id);
-    expect(await 公海超时收回(丙, 天后(5))).toBe(1);
-    expect((await prisma.project.findUniqueOrThrow({ where: { id: 丙的.id } })).pooledAt).not.toBeNull();
-    expect(await prisma.project.count({ where: { pooledAt: null } })).toBe(1);
   });
 
   describe("记项目沟通", () => {

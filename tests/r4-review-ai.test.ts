@@ -15,7 +15,7 @@ import path from "node:path";
 import { closeTestDatabases } from "./close-databases";
 import { resetDb } from "./reset";
 import {
-  建控制库, 装桌面端, 拆桌面端, 标准凭据, 接线,
+  建控制库, 配好AI, 拆AI, 标准凭据, 接线,
   回文本, 回JSON, 
 } from "./r2-ai-harness";
 
@@ -42,14 +42,14 @@ beforeEach(async () => {
   const { prisma } = await import("@/lib/prisma");
   await prisma.user.create({ data: { id: "tester-id", email: "t@t", name: "测试员", role: "ADMIN", password: "x" } });
   客户 = (await prisma.customer.create({ data: { name: "王同学", phone: "13800000001", salesOwnerId: "tester-id" } })).id;
-  目录 = 装桌面端(标准凭据("dk_test"));
+  目录 = 配好AI(标准凭据("dk_test"));
 });
 afterEach(() => {
   // 两份网关请求并发时各自的 finally 会把 MULTI_TENANT 写回对方的值，这里兜底关掉
   delete process.env.MULTI_TENANT;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  拆桌面端(目录);
+  拆AI(目录);
 });
 
 const 超时 = () => new DOMException("The operation was aborted due to timeout", "TimeoutError");

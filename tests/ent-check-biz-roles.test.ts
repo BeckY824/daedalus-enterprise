@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { 业务角色 } from "@/lib/sync/dept-policy";
+import { 业务角色 } from "@/lib/role-policy";
 import { 核对, 报告, 认的角色, 解标记 } from "../scripts/check-biz-roles.mjs";
 
 const 账号 = (id: string, active = 1) => ({ id, name: `${id}名`, email: `${id}@t`, role: "SALES", active });

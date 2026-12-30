@@ -15,7 +15,6 @@ import { getBusiness } from "@/lib/business";
 import { BusinessProvider } from "@/lib/business-client";
 import { 开票叫财务Provider } from "@/components/BackToList";
 import { businessTimeZone } from "@/lib/business-clock";
-import { 本地模式, 归属对不上, 读 as 读云端凭据 } from "@/lib/desktop/cloud";
 import { multiTenant } from "@/lib/tenant/context";
 import { 有规矩 } from "@/lib/house-rules";
 import { 新功能开着, 能力表 } from "@/lib/capability";
@@ -96,18 +95,6 @@ export default async function AppLayout({
     if (岗) return <PostShell 名={岗.name}>{children}</PostShell>;
     redirect("/api/auth/logout");
   }
-  /**
-   * 桌面端本地模式：身份是云端账号，业务会话只是它的影子。影子还在、本体没了
-   * （令牌被吊销后壳清了文件，而 cookie 还有几天寿命）就不给进——否则人会带着
-   * 一个失效的账号用上半天，只有 AI 在背后 401。
-   */
-  if (本地模式() && !读云端凭据()) redirect("/api/auth/logout?reason=revoked");
-  /**
-   * 换了账号登录，但数据目录还是上一个账号那份（壳还没换完、或者压根没接到那一声）。
-   * **这时进来看到的会是上一个账号的客户**——2026-09-20 报的就是这个。
-   * 宁可把人挡在门口：壳换完目录、本地服务重起之后，这里自然就放行了。
-   */
-  if (归属对不上()) redirect("/api/auth/logout?reason=switched");
   /*
     要跟的数：我名下逾期 + 今天到期、还没做的计划和待办。左栏「跟进」上的红数字、手机顶栏的日历、
     桌面端 Dock 上的数都是这一个（lib/reminders-db.ts）。layout 在客户端导航时不重算，

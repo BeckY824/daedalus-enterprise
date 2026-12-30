@@ -1,5 +1,5 @@
 /**
- * 团队版项目模式 1b（2026-10-23）：部门、业务角色、「角色 × 范围」配置表。只有纯函数，云端（sync-scoped）和测试都用。
+ * 团队版项目模式 1b（2026-10-23）：部门、业务角色、「角色 × 范围」配置表。只有纯函数。
  *
  * 隔离按「一级部门」算，由云端按负责人所在的部门推，不往密文里写（不加路由字段：老客户端的 核对范围 会把多一个字段的包当成伪造）：
  * - 客户：销售 / 渠道负责人所在的一级部门，两人分在两个部门时两边都算；
@@ -7,8 +7,6 @@
  * - 公海客户照旧带着放进公海前的负责人（pool-actions），所以跟原部门走。
  * 团队只有 0 / 1 个一级部门时不隔离：老团队升级前后人人看到的数据完全一样。
  */
-import type { 范围 } from "./scope-policy";
-
 /**
  * coach = 销售教练（企业版 11-17）：看全部、只读（另能在项目沟通卡里发起教练主题）。
  * 排在最后：老角色的顺序（主角色 = 排最前的那个、设置页下拉的前几项）不动；教练只兼总管理、管理员，主角色照旧是那两个
@@ -99,92 +97,7 @@ export function 默认一级部门(depts: readonly 部门行[]): string | null {
   return tops[0]?.id ?? null;
 }
 
-export type 部门判定 = (scope: 范围) => boolean;
 export type 成员部门 = { accountId: string; deptId: string | null };
-/**
- * 「这个范围在不在我的一级部门里」。返回 undefined = 不隔离：团队少于两个一级部门、或我是全公司范围。
- * 「team」范围（成员、设置、渠道、供应商）全队共用，永远算在。范围的负责人是本机用户编号 acct_<账号>
- */
-export function 部门判定(o: { 我: string; 我的范围: 数据范围; depts: readonly 部门行[]; members: readonly 成员部门[] }): 部门判定 | undefined {
-  if (o.我的范围 === "all") return undefined;
-  const 顶 = 一级部门表(o.depts);
-  if (new Set(顶.values()).size < 2) return undefined;
-  const 默认 = 默认一级部门(o.depts);
-  const 人顶 = new Map<string, string>();
-  for (const m of o.members) {
-    const t = (m.deptId && 顶.get(m.deptId)) || 默认;
-    if (t) 人顶.set(`acct_${m.accountId}`, t);
-  }
-  const 我的 = 人顶.get(`acct_${o.我}`) ?? 默认;
-  return (scope) => {
-    if (scope.id === "team") return true;
-    const 部门们 = scope.owners.map((x) => 人顶.get(x)).filter((x): x is string => !!x);
-    return 部门们.length ? 部门们.includes(我的!) : 默认 === 我的;
-  };
-}
-
-/**
- * 按数据范围给读写档（和原来 sync-scoped auth 回的三样同一套意思，外加部门判定）：
- * - all：读全队客户、全队客户能改（= 原来的业务主管）；
- * - dept：同上，限本一级部门；
- * - self_share：自己的 + 团队开了互看时同部门同事的（只许加跟进）；
- * - self / self_reports：只看自己的。
- * 公海客户各档都按部门限（团队只有一个一级部门时不限）
- */
-export function 读写档(o: { 建的人: boolean; 范围: 数据范围; 互看开关: boolean; 部门?: 部门判定 }): { owner: boolean; manager: boolean; share: boolean; 部门?: 部门判定 } {
-  if (o.建的人) return { owner: true, manager: false, share: o.互看开关 };
-  if (o.范围 === "all") return { owner: false, manager: true, share: o.互看开关 };
-  if (o.范围 === "dept") return { owner: false, manager: true, share: o.互看开关, 部门: o.部门 };
-  if (o.范围 === "self_share") return { owner: false, manager: false, share: o.互看开关, 部门: o.部门 };
-  return { owner: false, manager: false, share: false, 部门: o.部门 };
-}
-
-/** 云端发给桌面端的部门行（GET /api/sync/team 的 编制.部门）：top = 它的一级部门，断链、成环的是 null */
-export type 编制部门 = { id: string; name: string; parentId: string | null; sort: number; top: string | null };
-
-/** 部门树摊平成带层级的列表（按 sort、名字），成环 / 断链的（top 为 null）放最后、不缩进。设置卡片和客户列表的部门下拉共用 */
-export function 摊平部门<T extends 编制部门>(部门: readonly T[]): { d: T; 层: number }[] {
-  const 子 = new Map<string | null, T[]>();
-  for (const d of 部门) {
-    const k = d.top ? d.parentId : "__坏";
-    子.set(k, [...(子.get(k) ?? []), d]);
-  }
-  const 排 = (xs: T[]) => [...xs].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, "zh"));
-  const 出: { d: T; 层: number }[] = [];
-  const 走 = (p: string | null, 层: number) => {
-    for (const d of 排(子.get(p) ?? [])) {
-      出.push({ d, 层 });
-      if (层 < 部门最多层数) 走(d.id, 层 + 1);
-    }
-  };
-  走(null, 1);
-  for (const d of 排(子.get("__坏") ?? [])) 出.push({ d, 层: 1 });
-  return 出;
-}
-
-/**
- * 客户列表「按部门筛」（10-23 拍板：总管理默认看全公司，列表加部门筛选）：这个部门连下级里的人（账号）。
- * 和隔离一个口径（部门判定）：选的是默认一级部门时，没分部门、部门断链的人算在里面，负责人都不在团队里（没负责人、已离队）的客户也算——含无主
- */
-export function 部门里的人(编制: { 部门: readonly 编制部门[]; 默认: string | null; 成员编制: Record<string, { deptId: string | null }> }, deptId: string): { 人: string[]; 全员: string[]; 含无主: boolean } {
-  const by = new Map(编制.部门.map((d) => [d.id, d]));
-  const 在下面 = (id: string | null) => {
-    for (let cur = id, i = 0; cur && i < 部门最多层数 + 2; i++) {
-      if (cur === deptId) return true;
-      cur = by.get(cur)?.parentId ?? null;
-    }
-    return false;
-  };
-  const 是默认 = !!编制.默认 && deptId === 编制.默认;
-  const 全员 = Object.keys(编制.成员编制);
-  const 人 = 全员.filter((a) => {
-    const d = 编制.成员编制[a].deptId;
-    const 有顶 = !!d && !!by.get(d)?.top;
-    return 有顶 ? 在下面(d) : 是默认;
-  });
-  return { 人, 全员, 含无主: 是默认 };
-}
-
 /**
  * 虚线上级（2026-10-23 总控转用户拍板）：能看虚线链上所有人的客户，只读。默认整条链往下（A 虚线管 B、B 虚线管 C，A 也看 C），跨部门照样看。
  * 留口子不做界面：层数（1 = 只看直接虚线下属）、可改（「加跟进」= 像互看那样能在他们客户下加跟进）。

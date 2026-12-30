@@ -9,7 +9,7 @@ import { WhyOff } from "@/components/SchemeC";
 import { 改企业选项, 存分配谁能用 } from "../ent-dict-actions";
 import { 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 分配可选角色, 谁能用, type 分配谁能用配置 } from "@/lib/enterprise/assign-use";
-import { 角色名 } from "@/lib/sync/dept-policy";
+import { 角色名 } from "@/lib/role-policy";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { 没改话 } from "@/lib/disabled-why";
 import { 真回车 } from "@/lib/enter-key";

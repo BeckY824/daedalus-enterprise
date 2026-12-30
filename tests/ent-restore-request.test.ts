@@ -12,7 +12,6 @@ vi.mock("@/lib/enterprise/dedupe-claim", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/dedupe-claim")>();
   return { ...m, 查重可恢复: async (...a: Parameters<typeof m.查重可恢复>) => { const r = await m.查重可恢复(...a); await mocks.查完可恢复后?.(); return r; } };
 });
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

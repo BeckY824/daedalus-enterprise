@@ -148,7 +148,6 @@
   "lib/report-run.ts": 1,
   "lib/search-keyword.ts": 2,
   "lib/sentinel-data.ts": 2,
-  "lib/sync/local.ts": 1,
   "lib/team-scope.ts": 14,
   "lib/tenant/mobile-link.ts": 2,
   "lib/tenant/test-accounts.ts": 1,

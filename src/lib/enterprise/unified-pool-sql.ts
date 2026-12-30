@@ -16,7 +16,7 @@
 import { 自动理由 } from "@/lib/pool";
 import { 名整号SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
 import type { 跟进范围 } from "./pool-follow-filter";
-import type { 业务线 } from "@/lib/sync/dept-policy";
+import type { 业务线 } from "@/lib/role-policy";
 import { 三种业务线 } from "./assign-line";
 import { 离职理由们, 多次退回起, 快捷们, type 快捷, type 公海属性 } from "./unified-pool";
 

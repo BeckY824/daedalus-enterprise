@@ -27,7 +27,7 @@ import {
 } from "@/lib/enterprise/permissions";
 import { 能切换视图 } from "@/lib/enterprise/view-as";
 import { 能加组员 } from "@/lib/project/db";
-import { 角色名 } from "@/lib/sync/dept-policy";
+import { 角色名 } from "@/lib/role-policy";
 
 type 行 = { id: string; role?: string; bizRole?: string; line?: string | null; managerId?: string | null; dottedManagerId?: string | null; noSettings?: boolean };
 

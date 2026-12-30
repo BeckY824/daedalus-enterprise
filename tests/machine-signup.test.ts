@@ -476,11 +476,3 @@ describe("控制面的两条安装路径要一致", () => {
     }
   });
 });
-
-describe("服务端带上机器标识", () => {
-  it("登录时从 CRM_MACHINE_HASH 取机器哈希带给云端（壳那一半在桌面端仓库里钉）", () => {
-    const 服务端 = fs.readFileSync(path.join(根, "src/lib/desktop/cloud.ts"), "utf8");
-    expect(服务端, "服务端要从同一个环境变量名里取").toContain("CRM_MACHINE_HASH");
-    expect(服务端, "登录时要把它带上，否则云端永远不知道是哪台机器").toMatch(/machine: 机器哈希\(\)/);
-  });
-});

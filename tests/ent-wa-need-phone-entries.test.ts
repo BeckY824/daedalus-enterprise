@@ -11,7 +11,6 @@ vi.mock("@/lib/enterprise/notify", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/notify")>();
   return { ...m, notify: async (...a: Parameters<typeof m.notify>) => { if (mocks.提醒坏 && a[1].key?.startsWith("repeat-unbuilt-phone:")) throw new Error("提醒没发成"); return m.notify(...a); } };
 });
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 // 老线索表的入口企业版一进门就拦：这里放开，只核转客户那一判（同 lead-convert-project.test.ts）
 vi.mock("@/lib/enterprise/project-only", async (原) => {

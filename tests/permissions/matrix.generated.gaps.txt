@@ -166,7 +166,7 @@
     src/lib/research/stream.ts
     src/lib/search-keyword.ts
     src/lib/sync/client.ts
-    src/lib/sync/dept-policy.ts
+    src/lib/role-policy.ts
     src/lib/team-scope.ts
     src/lib/telemetry/fields.ts
     src/lib/telemetry/who.ts

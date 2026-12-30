@@ -18,7 +18,6 @@ vi.mock("@/lib/enterprise/lost-split", async (原) => {
     线索流失细分详: ((行们: readonly unknown[], ...rest: unknown[]) => { 判过.n += 行们.length; return (m.线索流失细分详 as (...a: unknown[]) => unknown)(行们, ...rest); }) as typeof m.线索流失细分详,
   };
 });
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

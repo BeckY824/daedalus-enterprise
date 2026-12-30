@@ -10,7 +10,6 @@ vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), �
 vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (k: string) => (票.has(k) ? { value: 票.get(k) } : undefined), set: (k: string, v: string) => void 票.set(k, v), delete: (k: string) => void 票.delete(k) }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent: async () => ({ proposals: [], text: "" }) }));
 
 import { createSession } from "@/lib/auth";

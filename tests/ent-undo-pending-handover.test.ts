@@ -13,8 +13,6 @@ const mocks = await vi.hoisted(async () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => ({ email: "", title: "", avatar: null, ...mocks.谁在点.getStore() }) }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/lib/contract-owner", async (原) => {
   const 真 = await 原<typeof import("@/lib/contract-owner")>();

@@ -11,7 +11,7 @@
  * 另外只打印、不判过不过：哪几位总管理勾了「不管设置」、规则「按组织看客户」开着还是关着。
  * 不过 = 退出码 1；用法错 = 2；全过 = 0。
  * 只用 node 自带的 node:sqlite（只读打开），服务器上不用装别的：scp 这一个文件过去跑，跑完删掉。
- * 认的业务角色和 src/lib/sync/dept-policy.ts 的 业务角色 是同一份（tests/ent-check-biz-roles.test.ts 钉着）。
+ * 认的业务角色和 src/lib/role-policy.ts 的 业务角色 是同一份（tests/ent-check-biz-roles.test.ts 钉着）。
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";

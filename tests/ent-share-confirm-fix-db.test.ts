@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: 
 const 记 = vi.hoisted(() => ({ 变了: [] as { ids: string[]; 隐: (Date | null)[] }[], 推: [] as { 人: string; 客户: string; 新建的?: string }[] }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };

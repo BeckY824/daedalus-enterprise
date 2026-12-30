@@ -6,7 +6,6 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 // 取数出错用例：开了就让 回收匹配们 抛错，别处照旧
 const 炸 = vi.hoisted(() => ({ 开: false }));
 vi.mock("@/lib/agent/recycle-answer", async (原) => {

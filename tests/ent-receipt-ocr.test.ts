@@ -5,7 +5,6 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SA
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => mocks.视图 }));
-vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/card-scan/server/pool", async (原) => ({
   ...(await 原<object>()),
   取识别池: () => ({ 认: async () => mocks.认 ? mocks.认() : ["转账成功", "金额 USD 500.00"].map((text, i) => ({ text, poly: [[10, i * 30], [300, i * 30], [300, i * 30 + 14], [10, i * 30 + 14]] })) }),

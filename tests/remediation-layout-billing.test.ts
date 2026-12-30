@@ -9,7 +9,6 @@ vi.mock("@/lib/research/ent-switch", () => ({ 客户背调开着: async () => fa
 vi.mock("@/lib/favorites", () => ({ 读项目收藏: async () => {state.queries.push("project-favorites");return []} }));
 vi.mock("@/lib/reminders-db", () => ({ 取提醒项: async () => [], 数提醒: async () => ({ 逾期: 0, 今天: 0 }), 数角标: async () => ({ 逾期: 0, 今天: 0, 通知未读: undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => state.business }));
-vi.mock("@/lib/desktop/cloud", () => ({ 本地模式: () => false, 归属对不上: () => false, 读: () => null }));
 vi.mock("@/lib/tenant/context", () => ({ multiTenant: () => state.hosted }));
 vi.mock("@/lib/tenant/workspace-access", () => ({ accessibleWorkspacesFor: async () => state.workspaces }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false, listModelOptions: async () => [] }));

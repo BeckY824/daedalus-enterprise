@@ -5,7 +5,7 @@ import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Dropdown, Input, Select, Space, Tag } from "antd";
 import { EllipsisOutlined, PlusOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
-import { 部门最多层数 } from "@/lib/sync/dept-policy";
+import { 部门最多层数 } from "@/lib/role-policy";
 import { type 组织部门 } from "@/lib/enterprise/org-tree";
 import { 改名兜底提醒 } from "@/lib/enterprise/assign-line";
 import { 建部门, 改部门, 删部门 } from "../org-actions";

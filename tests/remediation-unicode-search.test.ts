@@ -6,7 +6,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {defaultClient as db,prisma} from "@/lib/prisma";
-import {忘掉限定} from "@/lib/team-scope";
 import {resetDb} from "./reset";
 import {客户筛选条件} from "@/app/(app)/customers/query";
 import {搜客户} from "@/app/(app)/customers/[id]/pick";
@@ -16,13 +15,13 @@ import {DEFAULT_BUSINESS} from "@/lib/business-config";
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),"crm-unicode-"));
 const search=async(keyword:string)=>prisma.customer.findMany({where:await 客户筛选条件({keyword}),select:{id:true},orderBy:{id:"asc"}});
 beforeEach(async()=>{
- vi.stubEnv("DESKTOP_LOCAL","0");vi.stubEnv("MULTI_TENANT","0");忘掉限定();state.user.role="ADMIN";await resetDb();await db.user.create({data:{...state.user,password:"qa"}});
+ vi.stubEnv("DESKTOP_LOCAL","0");vi.stubEnv("MULTI_TENANT","0");state.user.role="ADMIN";await resetDb();await db.user.create({data:{...state.user,password:"qa"}});
  await db.customer.createMany({data:[{id:"german",name:"MÜLLER",school:"STRAẞE"},{id:"russian",name:"МОСКВА"},{id:"literal",name:"字面档案"},{id:"decoy",name:"另一个档案"}].map(row=>({...row,phone:"",salesOwnerId:state.user.id}))});
  await db.contact.create({data:{customerId:"literal",name:"ЖАН_100%[A]*?",phone:"",isPrimary:true}});
  await db.customerExtra.create({data:{customerId:"literal",country:"ÖSTERREICH"}});
  await db.contact.create({data:{customerId:"decoy",name:"ЖАНx100分Axyz",phone:""}});
 });
-afterEach(()=>{忘掉限定();vi.unstubAllEnvs()});
+afterEach(()=>{vi.unstubAllEnvs()});
 afterAll(async()=>{await db.$disconnect();fs.rmSync(dir,{recursive:true,force:true})});
 it("德文、俄文及大写ẞ小写ß双向一致，导出和AI沿用同一搜索范围",async()=>{
  expect(await search("müller")).toEqual([{id:"german"}]);expect(await search("straße")).toEqual([{id:"german"}]);expect(await search("москва")).toEqual([{id:"russian"}]);
@@ -39,18 +38,6 @@ it("按需选择也支持Unicode大小写、规整号码和百分号字面，不
  await db.customer.update({where:{id:"german"},data:{phone:"13800001111"}});
  expect((await 搜客户("müller")).map(c=>c.id)).toEqual(["german"]);expect((await 搜客户("138 0000")).map(c=>c.id)).toEqual(["german"]);
  expect(await 搜客户("100%")).toEqual([]);expect(await 搜客户("жан")).toEqual([]);
-});
-it("搜索后的筛选与导入批次同时生效，真实业务员权限不泄漏不可见客户",async()=>{
- const other=await db.user.create({data:{email:"unicode-other",name:"同事",role:"SALES",password:"qa"}});
- await db.customer.create({data:{id:"hidden",name:"MÜLLER",phone:"",salesOwnerId:other.id}});
- const batch=await db.importBatch.create({data:{fileName:"QA.csv",userId:state.user.id,userName:"QA"}});
- await db.importRow.create({data:{batchId:batch.id,customerId:"german",kind:"create"}});
- expect(await prisma.customer.findMany({where:await 客户筛选条件({keyword:"müller",batch:batch.id}),select:{id:true}})).toEqual([{id:"german"}]);
- await db.user.update({where:{id:state.user.id},data:{role:"SALES"}});state.user.role="SALES";
- fs.writeFileSync(path.join(dir,".cloud.json"),JSON.stringify({baseUrl:"http://fake",token:"dk_qa",accountId:"unicode",name:"QA",contact:state.user.email,models:[],loggedAt:new Date().toISOString()}));
- fs.writeFileSync(path.join(dir,".team.json"),JSON.stringify({teamId:"unicode-team",key:"k".repeat(43),joinSecret:"qa",device:"unicode-device",pulled:0}));
- vi.stubEnv("DESKTOP_LOCAL","1");vi.stubEnv("CRM_DATA_DIR",dir);忘掉限定();
- expect(await search("müller")).toEqual([{id:"german"}]);expect((await 搜客户("müller")).map(c=>c.id)).toEqual(["german"]);
 });
 it("20001项匹配不会被SQL参数上限截断，计数/分页/关系筛选正确",async()=>{
  await db.customer.createMany({data:Array.from({length:20001},(_,i)=>({id:`unicode-${String(i).padStart(5,"0")}`,name:"MÜLLER",phone:"",salesOwnerId:state.user.id}))});

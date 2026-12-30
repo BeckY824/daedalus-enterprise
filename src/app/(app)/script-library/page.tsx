@@ -6,7 +6,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 读线部门 } from "@/lib/enterprise/assign-eta";
 import { 能写话术, 能改话术, 能管场景, 能看这条话术, 我的业务线, 新建可选业务线 } from "@/packs/coach/lib/script-perm";
 import { 查话术, 读场景 } from "@/packs/coach/lib/script-lib";
-import { 角色名 } from "@/lib/sync/dept-policy";
+import { 角色名 } from "@/lib/role-policy";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 能进话术库, 读话术库角色, 话术库可选角色 } from "@/packs/coach/lib/script-roles";
 import NoScriptAccess from "@/packs/coach/ui/script-library/NoScriptAccess";

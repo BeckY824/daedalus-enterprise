@@ -18,7 +18,6 @@ vi.mock("@/lib/enterprise/restore-number-to-contact", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/restore-number-to-contact")>();
   return { ...m, 捞回客户号落主联系人: vi.fn(m.捞回客户号落主联系人) };
 });
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";

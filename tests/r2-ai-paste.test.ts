@@ -13,7 +13,7 @@ import { 核对, 粘贴行数上限, 粘贴字数上限, 分批粘贴, 合并粘
 import { closeTestDatabases } from "./close-databases";
 import { resetDb } from "./reset";
 import {
-  建控制库, 装桌面端, 拆桌面端, 标准凭据, 接线, 是人话, 回JSON, 回文本,
+  建控制库, 配好AI, 拆AI, 标准凭据, 接线, 是人话, 回JSON, 回文本,
 } from "./r2-ai-harness";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -133,11 +133,11 @@ describe("桌面端整条线：粘成表格 → 网关 → 假上游", () => {
     await resetDb();
     const { prisma } = await import("@/lib/prisma");
     await prisma.user.create({ data: { id: "tester-id", email: "t@t", name: "测试员", role: "ADMIN", password: "x" } });
-    目录 = 装桌面端(标准凭据("dk_test"));
+    目录 = 配好AI(标准凭据("dk_test"));
   });
   afterEach(() => {
     vi.unstubAllGlobals();
-    拆桌面端(目录);
+    拆AI(目录);
   });
   const 粘 = async (s: string) => (await import("@/app/(app)/customers/ai")).粘成表格(s);
   const 长名单 = Array.from({ length: 150 }, (_, i) => `学员${i} 13912${String(i).padStart(6, "0")} 某某公司第${i}分部`).join("\n");

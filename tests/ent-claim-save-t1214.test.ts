@@ -10,7 +10,6 @@ vi.mock("@/lib/auth", () => {
   const 现在 = async () => ({ ...mocks.user, id: mocks.是谁.getStore() ?? mocks.user.id });
   return { requireUser: 现在, getCurrentUser: 现在 };
 });
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/lib/business")>(); return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) }; });
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

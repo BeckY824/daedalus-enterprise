@@ -7,7 +7,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null as string | null }, 冷表看空: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
-vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 // 模拟「事务前读的冷却表之后名单变过」：开了就让 客户冷却表 回空表（分配时看不到冷却），事务里的兜底核仍读真库
 vi.mock("@/lib/enterprise/return-cooldown-db", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/return-cooldown-db")>();

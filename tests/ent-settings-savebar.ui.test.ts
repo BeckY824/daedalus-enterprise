@@ -18,7 +18,7 @@ beforeAll(async () => {
   两卡包 = await 打包(`
     import React, {useState} from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import SaveBar, {浮条在} from '@/app/(app)/settings/SaveBar';
-    import {业务角色} from '@/lib/sync/dept-policy';import A from '@/app/(app)/settings/seg/BlockerRoles';import B from '@/app/(app)/settings/seg/BlockerDefaults';
+    import {业务角色} from '@/lib/role-policy';import A from '@/app/(app)/settings/seg/BlockerRoles';import B from '@/app/(app)/settings/seg/BlockerDefaults';
     window.__act=(n,a)=>{window.__args=a;return {ok:true}};
     function H(){
       const [开关,set开关]=useState({启用:Object.fromEntries(业务角色.map((r)=>[r,false])),范围:{}});const [默认,set默认]=useState({默认类型:'甲',默认影响:'乙'});

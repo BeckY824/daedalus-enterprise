@@ -178,7 +178,7 @@ export async function 号码藏着(userId?: string): Promise<boolean> {
   // 「按组织看客户」关着时兼教练不受限（号码不会按组织收窄，没有试出别人号码的口子）
   if (!(await (await import("./enterprise/rules")).规则开着("按组织看客户"))) return false;
   const 们 = (await (await import("./enterprise/org")).读组织()).成员.get(id)?.角色们;
-  return !!们 && (await import("./sync/dept-policy")).是兼教练们(们);
+  return !!们 && (await import("./role-policy")).是兼教练们(们);
 }
 
 /** 小in组成一个OR，整条查询保留一次全局orderBy/skip/take。 */
