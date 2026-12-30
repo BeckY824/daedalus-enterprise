@@ -18,6 +18,7 @@ vi.mock("@/packs/finance/lib/payment-db", () => 造("列回款", "列已退"));
 vi.mock("@/packs/finance/lib/invoiced", () => 造("已开票格of", "已开票了", "开票按金额开着", "费用口径of"));
 vi.mock("@/packs/finance/lib/proof-db", () => 造("改写已开票列"));
 vi.mock("@/packs/finance/lib/proof-card-db", () => 造("凭证卡数据of", "撤销确认入口of"));
+vi.mock("@/packs/finance/lib/commission-offline", () => 造("待判定改由谁办"));
 
 type 任意口 = Record<string, (...参: unknown[]) => unknown>;
 const 格 = { 备货选项: [] };
@@ -30,7 +31,7 @@ const 没装回: Record<string, unknown> = {
   底价谁填: { 能填: false, 话: "" }, 商机漏底价: null, 结算格of: undefined, 费用卡取: undefined, 确认后提成取: undefined,
   读算法包: undefined, 其他费用已迁出: false, 关着可开票格of: null, 读项目主题: null, 列回款: [], 列已退: [],
   已开票格of: undefined, 已开票了: false, 开票按金额开着: false, 费用口径of: { 居间费: true, 其他费用: true }, 改写已开票列: 行们,
-  凭证卡数据of: null, 撤销确认入口of: null,
+  凭证卡数据of: null, 撤销确认入口of: null, 待判定改由谁办: null,
 };
 
 describe("项目页口", () => {
