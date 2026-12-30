@@ -889,17 +889,11 @@ export default 看别人时收(function RecordView({
    * 「客户转让」（dt.transfer）：选人、一起转走的项目、原因在同一个框里（TransferBox），assignSalesOwner（权限、虚线只读、交接要确认都在服务端挡）。
    * 回 ok:false = 框里写原因不关框；申请移交回一句话、框里原地说；直接转的给顶部撤销条
    */
-<<<<<<< 3cb0e4a3cae7b7de58b55cb02af150b6e354ff7c
-  async function 发转让(o: { value: string; label: string }, 原因: string | null, 方向?: "内贸" | "外贸", 逐项?: { 说明?: string; 随转?: string[] }): Promise<转让结果> {
+  async function 发转让(o: { value: string; label: string }, 原因: string | null, 方向?: "内贸" | "外贸", 逐项?: { 说明?: string; 随转?: string[]; 确认?: 线确认[] }): Promise<转让结果> {
     const res = await 盖着办(() => assignSalesOwner([customer.id], o.value, 原因, 方向, 逐项), (x) => x.ok && x.还看得到 === false);
     // 转走后自己打不开这位了：回原来那张列表（T-1757），撤销条还在
     if (res.ok && res.还看得到 === false) router.push(离开记录去哪(window.location.pathname, "/customers"));
     else router.refresh();
-=======
-  async function 发转让(o: { value: string; label: string }, 原因: string | null, 方向?: "内贸" | "外贸", 逐项?: { 说明?: string; 随转?: string[]; 确认?: 线确认[] }): Promise<转让结果> {
-    const res = await assignSalesOwner([customer.id], o.value, 原因, 方向, 逐项);
-    router.refresh();
->>>>>>> ec9e06e8997f13c6e5a242e28330c99615529543
     if (!res.ok) return { ok: false, error: res.error };
     // 企业版「交接中」（D10）：负责人还没换，等接手人确认，没有可撤销的——框里原地说一句
     if (res.交接中 !== undefined) {
