@@ -1,12 +1,11 @@
 /** 组织规则的读写（只在服务端用；规整和类型在 org-rules.ts，界面能引那份） */
 import type { Prisma } from "@/generated/prisma";
 import { getSetting, setSetting, invalidateSettingsCache } from "../settings";
-import { 有规矩 } from "@/lib/house-rules";
 import { 规整组织规则, type 组织规则 } from "./org-rules";
 import { 字典of } from "./stage-dict";
 
 /** 这套（企业版 / 通用版）的节点字典 */
-const 本套 = () => 字典of(有规矩("设置"));
+const 本套 = () => 字典of(true);
 
 /** 存着的节点天数、必填按这套的节点名对上（企业版 10-31 改名：旧 key 读出来就是新名） */
 export async function 读组织规则(): Promise<组织规则> {
@@ -18,7 +17,7 @@ export async function 读组织规则(): Promise<组织规则> {
  * 设置页显示、改规则合并时用上面的 读组织规则
  */
 export async function 生效组织规则(): Promise<组织规则> {
-  return 有规矩("设置") ? 读组织规则() : 规整组织规则(null);
+  return 读组织规则();
 }
 
 export async function 存组织规则(规则: 组织规则): Promise<void> {

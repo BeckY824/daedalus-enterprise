@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
 import { 成员选项 } from "@/lib/utils";
-import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
 import { 组织范围of } from "@/lib/enterprise/visibility";
 import { 兼看全部 } from "@/lib/enterprise/permissions";
@@ -41,7 +40,7 @@ export function 看板范围of(org: 组织, _账号角色: string | null, 我: s
 export type 看板的人 = {
   /** 选了看哪一个人；undefined = 看「全部」（全部 = 谁） */
   只看?: string;
-  /** 这次数哪些负责人的：选了人 = [只看]；全部 = 能选的这些人；[] = 谁都不数（没设业务角色）；undefined = 不限（总管理、管理员看全部，或不是企业版） */
+  /** 这次数哪些负责人的：选了人 = [只看]；全部 = 能选的这些人；[] = 谁都不数（没设业务角色）；undefined = 不限（总管理、管理员看全部） */
   谁?: readonly string[];
   /** 下拉里的人（同名带邮箱）；null = 不给选（业务员、能选的只有自己、不是企业版） */
   选项: { value: string; label: string }[] | null;
@@ -51,7 +50,6 @@ export type 看板的人 = {
 
 /** 复盘页、首页卡这一次按谁算。管理层默认看全部（10-29 定稿） */
 export async function 看板的人(user: { id: string; role: string }, 要看?: string | null): Promise<看板的人> {
-  if (!有规矩("权限")) return { 选项: null };
   const { 管理层, 全看, 可选 } = 看板范围of(await 读组织(), user.role, user.id);
   if (!可选.length) return { 谁: [], 选项: null };
   if (!管理层) return { 只看: user.id, 谁: [user.id], 选项: null };

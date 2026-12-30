@@ -8,7 +8,6 @@
  * 取建议（取画像建议）读库 + 调模型，取失败一律返回 null（静默，不影响保存）。
  */
 import { prisma } from "@/lib/prisma";
-import { 有规矩 } from "@/lib/house-rules";
 import { 授权允许 } from "@/lib/capability";
 import { 能力表 } from "@/lib/capability-data";
 import { 可选项 } from "@/lib/enterprise/dict";
@@ -148,7 +147,7 @@ type 取结果 = { 卡: Extract<项目卡, { kind: "project_profile" }> | null }
 export async function 取画像建议(me: { id: string; name: string; role: string }, projectId: string, followUpId: string, 直填 = false): Promise<取结果> {
   const 无: 取结果 = { 卡: null };
   try {
-    if (!有规矩("麦麦") || !projectId || !followUpId) return 无;
+    if (!projectId || !followUpId) return 无;
     // 付费项（T-0814）：授权不含不出卡。只看授权不看开关——管理员关了自动填入，建议卡照旧
     if (!授权允许(能力表.自动填入)) return 无;
     const 项目 = await prisma.project.findFirst({ where: { id: projectId }, select: { id: true, name: true, ownerId: true, pooledAt: true, customerId: true, customer: { select: { name: true } }, ...画像列 } });

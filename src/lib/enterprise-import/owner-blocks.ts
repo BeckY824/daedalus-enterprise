@@ -1,6 +1,5 @@
 /** 导入换负责人的两道拦（从 apply.ts 搬出）：转让异议待裁定、现负责人的移交没了结。再导入、定冲突、恢复共用 */
 import type { Prisma } from "@/generated/prisma";
-import { 有规矩 } from "@/lib/house-rules";
 import { 客户有未裁定异议, 项目有未裁定异议 } from "../enterprise/objection-guard";
 import { 名下挂着移交 } from "../enterprise/transfer-recheck";
 import { 是项目 } from "./project-target";
@@ -16,7 +15,6 @@ const 串 = (v: 标量): string | null => (v === null ? null : String(v));
  * 只看改动里真变了的负责人格；同一客户别的格不动的行不受影响
  */
 export async function 负责人被异议拦(tx: Tx, e: 实体, id: string, 改动: 值表, 现值: 值表 | null): Promise<string | null> {
-  if (!有规矩("导入")) return null;
   const 变 = (k: string) => k in 改动 && 串(改动[k] ?? null) !== 串(现值?.[k] ?? null);
   if (e === "customer") return 变("salesOwnerId") ? 客户有未裁定异议(tx, [id]) : null;
   if (e !== "opportunity" || !(变("ownerId") || 变("customerId")) || !(await 是项目(tx, id))) return null;
@@ -30,7 +28,7 @@ export async function 负责人被异议拦(tx: Tx, e: 实体, id: string, 改�
  * 项目：和所属客户同一个负责人的跟着客户走，也不换，不然客户没换、项目换了，拆成两个人；本来就归别人的不拦
  */
 export async function 换负责人碰上移交(tx: Tx, e: 实体, id: string, 改动: 值表, 现值: 值表 | null): Promise<"salesOwnerId" | "ownerId" | null> {
-  if (!有规矩("导入") || (e !== "customer" && e !== "opportunity")) return null;
+  if ((e !== "customer" && e !== "opportunity")) return null;
   const 键 = e === "customer" ? "salesOwnerId" : "ownerId";
   const 现 = 串(现值?.[键] ?? null);
   if (!现 || !(键 in 改动) || 串(改动[键] ?? null) === 现) return null;

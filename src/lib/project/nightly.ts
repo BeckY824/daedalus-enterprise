@@ -34,7 +34,6 @@
  */
 import { 公海评级钟一遍 } from "@/lib/enterprise/pool-rating-db";
 import { getBusiness } from "../business";
-import { 有规矩 } from "@/lib/house-rules";
 import { 公海超时收回明细, type 超时收回明细 } from "./db";
 import { 系统 } from "./timeout";
 import { 每天清一次 } from "@/lib/enterprise/soft-delete";
@@ -86,7 +85,7 @@ export async function 夜里扫超时(现在: Date = new Date()): Promise<number
 
 /** 同上，带明细；没到点 / 没开 = null */
 async function 夜里扫超时明细(现在: Date): Promise<超时收回明细 | null> {
-  if (!有规矩("通知") || !过了夜扫时刻(现在)) { 记夜扫没跑("超时回收"); return null; }
+  if (!过了夜扫时刻(现在)) { 记夜扫没跑("超时回收"); return null; }
   if ((await getBusiness()).projectMode !== true) { 记夜扫没跑("超时回收"); return null; }
   return 公海超时收回明细(系统, 现在);
 }
@@ -96,7 +95,7 @@ export type 一遍明细 = { 超时: 超时收回明细 | null; 回收站: numbe
 
 /** 三态那一段：到了 00:05 才跑；三态没开 / 不是企业版 = null */
 export async function 夜里扫三态(现在: Date): Promise<三态夜扫明细 | null> {
-  if (!有规矩("通知") || !过了夜扫时刻(现在)) { 记夜扫没跑("客户三态"); return null; }
+  if (!过了夜扫时刻(现在)) { 记夜扫没跑("客户三态"); return null; }
   return 三态夜扫(现在);
 }
 
@@ -136,7 +135,7 @@ export function 夜扫在跑(): Promise<void> | undefined {
  * 先等 = 启动时那几件只做一次的老数据活：SQLite 只有一个写锁，起钟那遍等它们做完再跑，别抢锁；最多等一个间隔（原来第一遍也是这时候来）
  */
 export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>, 装: (包: 包名) => boolean = 装着): void {
-  if (!有规矩("通知") || g.__entNightlyTimer) return;
+  if (g.__entNightlyTimer) return;
   /** 一遍：几样活各管各的，一样出错不拦别的。启动 = 起钟那一遍（一定写日志） */
   const 跑一遍 = (启动: boolean) => {
     const 现在 = new Date();

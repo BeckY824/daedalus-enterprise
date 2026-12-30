@@ -10,7 +10,6 @@ import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 号键 } from "@/lib/phone";
 import { 看全部 } from "@/lib/team-scope";
-import { 有规矩 } from "@/lib/house-rules";
 import { 判客户名, 日志里确认过的, 确认日志标, 简称格 } from "@/lib/enterprise/customer-name-rule";
 import type { 本地索引, 清洗结果 } from "./clean";
 import { 去联系人名渠道词 } from "./contact-name";
@@ -65,7 +64,6 @@ function 解(v: string): Record<string, unknown> {
 
 /** 迁移导入 / 同步：清洗完、出报告前调。要记的排在问题最前面（报告只列前 5000 条，别被别的提醒挤掉），一位客户一条 */
 export async function 记名称待核(结果: 清洗结果, 源: 来源, 项目: boolean, 本地: Pick<本地索引, "客户号">): Promise<void> {
-  if (!有规矩("导入")) return;
   try {
     await 记(结果, 源, 项目, 本地);
   } catch (e) {

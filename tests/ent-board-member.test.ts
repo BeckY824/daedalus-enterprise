@@ -248,10 +248,8 @@ describe("库里取数和权限", () => {
 
   const 内容 = (d: { 行: { 内容: string }[] }) => d.行.map((x) => x.内容).sort();
 
-  it("看板的人：业务员强制只看自己，带了别人也不认；不是企业版不给选", async () => {
+  it("看板的人：业务员强制只看自己，带了别人也不认", async () => {
     expect(await 看板的人({ id: 外人, role: "SALES" }, 老板)).toEqual({ 只看: 外人, 谁: [外人], 选项: null });
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    expect(await 看板的人({ id: 老板, role: "ADMIN" }, 外人)).toEqual({ 选项: null });
   });
 
   it("看板的人：老板默认看全部，能选所有人（自己排第一）；选的人不在范围里当没选", async () => {
