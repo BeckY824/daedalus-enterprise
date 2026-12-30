@@ -100,7 +100,7 @@ const 能选 = async () => {
 describe("「已备货」下发：和服务端拦的一致（T-1414）", () => {
   /** 自造一张停在这一步的单 */
   const 造单 = (status: string, 提了 = true) => prisma.entShipment.create({ data: { projectId: 项目id, seq: 1, status, createdById: 销售.id, ...(提了 ? { requestedById: 销售.id, requestedAt: T0 } : {}) } });
-  const 等生产 = "等生产管理点「货已备好」", 先需要 = "要负责人先点「需要发货」", 再提 = "要负责人在「财务办理」的发货里点「再提」", 先撤 = "要负责人先点「撤回」，再点「再提」";
+  const 等生产 = "等生产管理在「发货待办」点「货已备好」", 先需要 = "要负责人先点「需要发货」", 再提 = "要负责人在「财务办理」的发货里点「再提」", 先撤 = "要负责人先点「撤回」，再点「再提」";
 
   it("没有在走的发货单：先要负责人点「需要发货」；上一张取消了也一样；服务端同样拦", async () => {
     await 开(true);
@@ -141,7 +141,7 @@ describe("「已备货」下发：和服务端拦的一致（T-1414）", () => {
   it("提了申请、生产没点备好：写等生产管理点；备好后是已备货，选项不灰", async () => {
     await 开(true);
     const id = await 申请好();
-    expect((await 页()).去哪).toBe("等生产管理点「货已备好」");
+    expect((await 页()).去哪).toBe("等生产管理在「发货待办」点「货已备好」");
     expect(await 备好(id)).toEqual({ ok: true });
     const x = await 页();
     expect([x.货.备货状态, x.灰, x.去哪]).toEqual(["已备货", [], undefined]);
@@ -234,8 +234,8 @@ describe("备货状态谁能改（T-1756）", () => {
 describe("T-1756 改不了备货状态的人只显示，发过货空着的仍能补", () => {
   const 看 = async (u: 人) => {
     const r = await 以(u, () => 读项目详情(u as never, 项目id));
-    const { p } = (r as unknown as { props: { p: { 备货物流: { 备货选项: { value: string; disabled?: boolean }[]; 备货只看?: { 话?: string } } } } }).props;
-    return { 只看: p.备货物流.备货只看, 灰: p.备货物流.备货选项.filter((o) => o.disabled).map((o) => o.value) };
+    const { p } = (r as unknown as { props: { p: { 备货物流: { 备货选项: { value: string; disabled?: boolean }[]; 备货只看?: { 话?: string }; 备货只能补?: boolean } } } }).props;
+    return { 只能补: p.备货物流.备货只能补, 只看: p.备货物流.备货只看, 灰: p.备货物流.备货选项.filter((o) => o.disabled).map((o) => o.value) };
   };
   const 发过 = () => prisma.entShipment.create({ data: { projectId: 项目id, status: "已发货", method: "叫车", content: "设备一套", requestedById: 销售.id, requestedAt: T0 } });
 
@@ -279,6 +279,8 @@ describe("T-1756 改不了备货状态的人只显示，发过货空着的仍能
     expect(r.只看).toBeUndefined();
     expect(r.灰).not.toContain("已备货");
     expect(r.灰.length).toBe(2);
+    expect(r.只能补).toBe(true);
+    expect((await 看(生产)).只能补).toBeUndefined();
     await raw.project.update({ where: { id: 项目id }, data: { stockStatus: "生产中" } });
     const 中 = await 看(销售);
     expect([中.只看, 中.灰]).toEqual([undefined, r.灰]);
@@ -286,6 +288,6 @@ describe("T-1756 改不了备货状态的人只显示，发过货空着的仍能
 
   it("财务板块开关关着：和原来一样，不摆只看、不灰", async () => {
     await 开(false);
-    expect(await 看(销售)).toEqual({ 只看: undefined, 灰: [] });
+    expect(await 看(销售)).toEqual({ 只能补: undefined, 只看: undefined, 灰: [] });
   });
 });

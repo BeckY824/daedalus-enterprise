@@ -89,7 +89,7 @@ import { 指定回复文字, 北京墙钟转时刻, 回复晚于回收, 短时�
 import type { 关着可开票格 } from "@/packs/project-cards"; import { 成交需求上限, 详细地址上限, 详细地址提示, 项目区域, 项目地址尾, type 项目成交钱 } from "@/lib/project/profile-rules";
 import { 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
 import { 已开票撤回天数, type 已开票格 } from "@/lib/project/invoiced-words";
-import StockWhere from "./StockWhere";
+import StockWhere, { 备货下拉 } from "./StockWhere";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 默认运输中, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
 import { 备注上限 } from "@/lib/project/wizard";
 import { 文字格改动, 沟通正文改动 } from "@/lib/project/inline-edit"; import { 文字格看到的, type 刚存的 } from "@/lib/project/edit-seen";
@@ -293,7 +293,7 @@ export type 项目详情 = {
    * 物流状态 = 存的选项名 + 字典 projLogistics 启用着的（同项目标签）；物流单号一行文字；
    * 已签收 = 物流状态里算「已签收」的（客户 11-19 定稿，load.ts 备货物流格）；运输中 = 算「运输中」的名字（选它时物流单号必填，没给 = 只认默认名）
    */
-  备货物流?: { 备货状态: string | null; /** 备货状态下拉（字典，4.1）；没传 = 原来三项 */ 备货选项?: 状态下拉行[]; 备货去哪?: string; 备货只看?: { 话?: string }; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null; 已签收?: 已签收格; 运输中?: readonly string[] };
+  备货物流?: { 备货状态: string | null; /** 备货状态下拉（字典，4.1）；没传 = 原来三项 */ 备货选项?: 状态下拉行[]; 备货去哪?: string; 备货只能补?: boolean; 备货只看?: { 话?: string }; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null; 已签收?: 已签收格; 运输中?: readonly string[] };
   /**
    * 企业版节点必填：这个节点配了必填才有（没开 / 没配 / 有结局 / 在公海 = null）。填齐了自动往前推一格；
    * 缺着必填谁都不能手动往前推（客户 11-19 定稿，全员统一；往后退、点结局照旧）
@@ -1975,7 +1975,7 @@ export default 看别人时收(function ProjectDetail({
               显示={(v) => (有值(v) ? <span className="proj-one">{状态名(备货物流.备货选项, v)}</span> : (p.必填?.还差.includes("备货状态") || p.必填?.还差.includes("已备货")) ? 占位确认("备货状态") : 待填("备货状态"))}
               存={(v) => 存项目项({ stockStatus: v })}
               编辑器={({ 草稿, 提交, 忙 }) => (
-                <Select aria-label="备货状态" autoFocus defaultOpen allowClear disabled={忙} placeholder={未选占位} style={满宽} value={草稿 ?? undefined} options={[不填项, ...(备货物流.备货选项 ?? 种子下拉(备货状态们))]} onChange={(v?: string) => 提交(去不填(v))} popupRender={(菜单) => <>{菜单}<StockWhere 话={备货物流.备货去哪} /></>} />
+                <Select aria-label="备货状态" autoFocus defaultOpen disabled={忙} placeholder={未选占位} style={满宽} value={草稿 ?? undefined} {...备货下拉(备货物流.备货选项 ?? 种子下拉(备货状态们), 备货物流.备货只能补)} onChange={(v?: string) => 提交(去不填(v))} popupRender={(菜单) => <>{菜单}<StockWhere 话={备货物流.备货去哪} /></>} />
               )}
             />
           </div>

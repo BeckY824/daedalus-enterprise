@@ -31,7 +31,7 @@ import type { 撞了 } from "@/lib/project/edit-seen-db";
 import { 有字 } from "@/lib/form-draft";
 import { 跑给按钮, type 跑法 } from "./detail-note";
 import { useFormDraft } from "@/components/FormDraft";
-import StockWhere from "./StockWhere";
+import StockWhere, { 备货下拉 } from "./StockWhere";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 计数题 } from "./ProjectFold";
 
@@ -82,7 +82,7 @@ export function ProjectEditModal({
     /** 企业版才传；里面哪个键没有 = 那一项不摆、不交 */
     项目新字段?: { painPoints?: string | null; contractStatus?: string | null; 合同选项?: 状态下拉行[] };
     /** 企业版、订单阶段才传（迁移 154，同交付卡）：备货状态、物流状态（现值 + 字典选项）、物流单号；不传 = 不摆、不交；没改的那格不交 */
-    备货物流?: { 备货状态: string | null; 备货选项?: 状态下拉行[]; 备货去哪?: string; 备货只看?: { 话?: string }; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null };
+    备货物流?: { 备货状态: string | null; 备货选项?: 状态下拉行[]; 备货去哪?: string; 备货只看?: { 话?: string }; 备货只能补?: boolean; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null };
   };
   候选: 可选成员[];
   联系人们: 联系人[];
@@ -347,7 +347,7 @@ export function ProjectEditModal({
       {钱 && (p.费用显?.居间费 ?? true) && 行("居间费（与合同金额同币种）", <AmountInput className="cr-full" aria-label="居间费" min={0} placeholder="没有可不填" currency={钱.contractCurrency} value={钱.brokerFee} onChange={(v) => 改钱({ brokerFee: v })} />)}
       {钱 && (p.费用显?.其他费用 ?? true) && 行("其他费用（与合同金额同币种）", <AmountInput className="cr-full" aria-label="其他费用" min={0} placeholder="没有可不填" currency={钱.contractCurrency} value={钱.otherFee} onChange={(v) => 改钱({ otherFee: v })} />)}
       {新?.contractStatus !== undefined && 行("合同状态", <Select style={{ width: "100%" }} aria-label="合同状态" allowClear placeholder={未选占位} value={合同 ?? undefined} options={[不填项, ...(新.合同选项 ?? 种子下拉(合同状态们))]} onChange={(v?: string) => set合同(去不填(v))} />)}
-      {货 && 行("备货状态", 货.备货只看 ? <span>{状态名(货.备货选项, 货.备货状态) ?? 空值符}</span> : <Select style={满宽} aria-label="备货状态" allowClear placeholder={未选占位} value={备货 ?? undefined} options={[不填项, ...(货.备货选项 ?? 种子下拉(备货状态们))]} onChange={(v?: string) => set备货(去不填(v))} />)}
+      {货 && 行("备货状态", 货.备货只看 ? <span>{状态名(货.备货选项, 货.备货状态) ?? 空值符}</span> : <Select style={满宽} aria-label="备货状态" placeholder={未选占位} value={备货 ?? undefined} {...备货下拉(货.备货选项 ?? 种子下拉(备货状态们), 货.备货只能补)} onChange={(v?: string) => set备货(去不填(v))} />)}
       <StockWhere 话={货?.备货只看 ? 货.备货只看.话 : 货?.备货去哪} />
       {货 && 行("物流状态", <Select style={满宽} aria-label="物流状态" allowClear placeholder={未选占位} value={物流 ?? undefined} options={[不填项, ...货.物流状态.选项.map((v) => ({ value: v, label: v }))]} onChange={(v?: string) => set物流(去不填(v))} />)}
       {货 && 行("物流单号", <Input aria-label="物流单号" maxLength={物流单号上限} placeholder="几个单号用逗号隔开" value={单号} onChange={(e) => set单号(e.target.value)} />)}

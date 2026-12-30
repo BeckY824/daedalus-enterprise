@@ -681,10 +681,13 @@ describe("完成节点框：一窗填完", () => {
 
   it("发过货、还没到「已备货」的单（T-1756）：负责人下拉里别的项灰着，只能选「已备货」", async () => {
     const 选项 = 备货下拉项.map((o) => (o.value === "已备货" ? o : { ...o, disabled: true }));
-    const { page, errors } = await 开({ 还差: ["已备货"], p: { 备货物流: { 备货状态: "生产中", 备货选项: 选项, 物流状态: { 值: null, 选项: ["待发货"] }, 物流单号: null } } });
+    const { page, errors } = await 开({ 还差: ["已备货"], p: { 备货物流: { 备货状态: "生产中", 备货选项: 选项, 备货只能补: true, 物流状态: { 值: null, 选项: ["待发货"] }, 物流单号: null } } });
     await page.getByRole("combobox", { name: "已备货" }).click();
     const 项 = (名: string) => page.locator(".ant-select-dropdown:visible").getByTitle(名, { exact: true });
     await 项("已备货").waitFor();
+    // 「不填」选了会被拒：灰着，也没有清空的叉
+    expect(await 项("—").getAttribute("class")).toContain("ant-select-item-option-disabled");
+    expect(await page.locator('[data-required="已备货"] .ant-select-clear').count()).toBe(0);
     for (const 名 of ["未生产", "生产中"]) expect(await 项(名).getAttribute("class")).toContain("ant-select-item-option-disabled");
     await 项("已备货").click();
     await 主按钮(page).click();

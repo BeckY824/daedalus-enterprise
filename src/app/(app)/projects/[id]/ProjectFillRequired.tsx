@@ -35,7 +35,7 @@ import { 没推话, 到别处话 } from "./fill-advance";
 import type { 项目详情 } from "./ProjectDetail";
 import type { 联系人 } from "./ProjectTeam";
 import { useFormDraft } from "@/components/FormDraft";
-import StockWhere from "./StockWhere";
+import StockWhere, { 备货下拉 } from "./StockWhere";
 import { 页面现值, type 看到值 } from "@/lib/project/edit-seen";
 import { 少动, 滚法 } from "@/lib/reduced-motion";
 import { 滚到并闪 } from "@/lib/flash";
@@ -372,7 +372,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
         return <Select aria-label={名} style={满宽} allowClear placeholder={未选占位} value={字 || undefined} options={[不填项, ...(p.项目标签?.选项 ?? []).map((x) => ({ value: x, label: x }))]} onChange={(x?: string) => 改(k, 去不填(x))} />;
       case "备货":
         if (p.备货物流?.备货只看) return <><span>{状态名(p.备货物流.备货选项, p.备货物流.备货状态) ?? 空值符}</span><StockWhere 话={p.备货物流.备货只看.话} /></>;
-        return <><Select aria-label={名} style={满宽} allowClear value={字 || undefined} placeholder={未选占位} options={[不填项, ...(p.备货物流?.备货选项 ?? 种子下拉(备货状态们))]} onChange={(x?: string) => 改(k, 去不填(x))} /><StockWhere 话={p.备货物流?.备货去哪} /></>;
+        return <><Select aria-label={名} style={满宽} value={字 || undefined} placeholder={未选占位} {...备货下拉(p.备货物流?.备货选项 ?? 种子下拉(备货状态们), p.备货物流?.备货只能补)} onChange={(x?: string) => 改(k, 去不填(x))} /><StockWhere 话={p.备货物流?.备货去哪} /></>;
       case "物流":
         return <Select aria-label={名} style={满宽} allowClear value={字 || undefined} placeholder={未选占位} options={[不填项, ...(p.备货物流?.物流状态.选项 ?? []).map((x) => ({ value: x, label: x }))]} onChange={(x?: string) => 改(k, 去不填(x))} />;
       case "单号":

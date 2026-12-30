@@ -27,13 +27,13 @@ const 单上的话: Partial<Record<发货原状态, string>> = {
 
 type 项 = { id: string; phase: string; node: string; result: string | null; stockStatus: string | null };
 
-type 结果<T> = T & { 备货去哪?: string; /** 有 = 这个人改不了备货状态，只显示；话 = 下一步谁点、点哪里 */ 备货只看?: { 话?: string } };
+type 结果<T> = T & { 备货去哪?: string; /** 有 = 这个人改不了备货状态，只显示；话 = 下一步谁点、点哪里 */ 备货只看?: { 话?: string }; /** 改不了的人只能补成「已备货」 */ 备货只能补?: boolean };
 
 /** T-1756：备货状态归生产管理（名单里的人和系统管理员，同 发货堵改）。别人只显示；发过货、这一格不是「已备货」的仍能补成「已备货」 */
 export async function 挂备货灰项<T extends { 备货选项: 状态下拉行[] }>(格: T, p: 项, 人: { me: 谁; org: 组织 | null }): Promise<结果<T>> {
   const 灰后 = await 挂灰项(格, p);
   if (p.phase !== "订单" || !财务板块开着() || 能办("生产", 人.me, 人.org)) return 灰后;
-  if (p.stockStatus !== 已备货的备货状态 && !(await 看全部(() => 备货点不了(prisma, p.id)))) return { ...灰后, 备货选项: 格.备货选项.map((o) => (o.value === 已备货的备货状态 ? o : { ...o, disabled: true })) };
+  if (p.stockStatus !== 已备货的备货状态 && !(await 看全部(() => 备货点不了(prisma, p.id)))) return { ...灰后, 备货只能补: true, 备货选项: 格.备货选项.map((o) => (o.value === 已备货的备货状态 ? o : { ...o, disabled: true })) };
   // 已备货、有了结局的不写话：没有下一步要办的
   if (p.stockStatus === 已备货的备货状态 || p.result) return { ...灰后, 备货只看: {} };
   return { ...灰后, 备货只看: { 话: 人.org?.指定人?.生产?.size ? (灰后.备货去哪 ?? 备货找管理员话) : 生产名单空话 } };
