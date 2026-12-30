@@ -14,7 +14,9 @@ import type { 组织 } from "./org-core";
 import { 离职盖住的客户, 待确认 } from "./handover-db";
 import { 原负责人在市场手里 } from "./market-transfer";
 import { 能发起跨线, 请上级转话 } from "./cross-line-transfer";
-import { 交接跨线问题 } from "./owner-same-line";
+import { 交接跨线问题, 交接范围对象, type 交接范围, type 点名 } from "./owner-same-line";
+import { 两边都做 } from "./owner-same-line-core";
+import { 权限组织 } from "./org";
 import { 交接两线问题, type 交接线行 } from "./handover-line-filter";
 import { 算跨线, 对确认, 缺确认话, 线已变话, type 线确认, type 跨线位, type 跨线范围 } from "./cross-line-confirm";
 
@@ -32,6 +34,19 @@ export async function 范围of(db: Db, 对象: 单条对象, fromId: string, toI
 export async function 整批范围(db: Db, 客户ids: readonly string[], 带项目: boolean, fromId: string, toId: string): Promise<{ 客户: string[]; 项目: string[] }> {
   const 范围 = await 转客户范围(db, 客户ids.map((id) => ({ id, salesOwnerId: fromId })), toId, []);
   return 带项目 ? 范围 : { 客户: 范围.客户, 项目: [] };
+}
+
+/**
+ * 接手人「两边都做」（有业务角色、没设线）时旧守卫不该拒：按此刻的数据没有要确认业务线的才放行。
+ * 别的情况（设了线、没业务角色、原负责人在市场手里、还有要确认的）原话照回
+ */
+export async function 交接跨线挡(toId: string, fromId: string, 范围: 交接范围, db: Db = prisma as Db, org?: 组织 | null, 点名?: 点名): Promise<string | null> {
+  const o = org === undefined ? await 权限组织() : org;
+  const 话 = await 交接跨线问题(toId, 范围, db, o, 点名);
+  if (!话 || !o || !两边都做(o, toId) || 原负责人在市场手里(o, fromId)) return 话;
+  const { 客户, 项目 } = await 交接范围对象(范围, db);
+  const 随 = await 整批范围(db, 客户, true, fromId, toId); // 随客户走的项目也要看
+  return (await 算跨线(toId, { 客户: 随.客户, 项目: [...new Set([...随.项目, ...项目])] }, db, o)).some((x) => x.需确认) ? 话 : null;
 }
 
 /**

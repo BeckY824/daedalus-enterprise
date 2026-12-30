@@ -24,6 +24,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 仅项目客户们, 仅项目可见 } from "@/lib/enterprise/project-only-customers";
 import { 读受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { 带走一位 } from "@/lib/carry-over-db";
+import { 看全部 } from "@/lib/team-scope";
 import { 自动分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 离职带走一批客户 } from "@/lib/offboard-move";
@@ -130,17 +132,19 @@ describe("3 只按这次实际交的那批判线", () => {
     expect(await 批两线问题([a, b, w])).toBe(批分两次交话(2, 1));
     expect(批分两次交话(2, 1)).toContain("分两次交");
   });
-  it("筛选交：离职者两条线客户都有，筛出的这批只有内贸 = 内贸接手人能接；筛出的这批两条线 = 挡并说清", async () => {
+  it("筛选交：离职者两条线客户都有，筛出的这批只有内贸 = 内贸接手人能接；筛出的这批两条线 = 不带确认仍挡、带确认一次交（T-1752）", async () => {
     await prisma.entMember.update({ where: { userId: 离职.id }, data: { managerId: 系统.id } });
     await 客户(离职.id, "内贸", "广东省");
     await 客户(离职.id, "内贸", "广东省");
     await 客户(离职.id, "内贸", "浙江省");
-    await 客户(离职.id, "外贸", "浙江省");
+    const 外 = await 客户(离职.id, "外贸", "浙江省");
     const me = { id: 系统.id, role: "ADMIN" };
     expect(await 交接挡(me, 离职.id, 内乙.id, { 全部: true, 筛: { 省: ["广东省"] } })).toBeNull();
-    expect(await 交接挡(me, 离职.id, 内乙.id, { 全部: true, 筛: { 省: ["浙江省"] } })).toContain("分两次交");
-    // 没筛 = 名下全部，两条线都有，也说清各几位
-    expect(await 交接挡(me, 离职.id, 内乙.id, { 全部: true })).toContain("内贸 3 位、外贸 1 位");
+    expect(await 交接挡(me, 离职.id, 内乙.id, { 全部: true, 筛: { 省: ["浙江省"] } })).toBe("还有 1 处要选业务线，没有发起");
+    const 确认 = [{ 种: "客户" as const, id: 外, 原负责人: 离职.id, 原线: "外贸", 新线: "内贸" as const }];
+    expect(await 交接挡(me, 离职.id, 内乙.id, { 全部: true, 筛: { 省: ["浙江省"] } }, new Date(), { 确认 })).toBeNull();
+    // 没筛 = 名下全部，两条线都有，不带确认同样挡
+    expect(await 交接挡(me, 离职.id, 内乙.id, { 全部: true })).toBe("还有 1 处要选业务线，没有发起");
   });
   it("平均移交：分到别线接手人的要选业务线，没选不发（T-1752）", async () => {
     await prisma.entMember.update({ where: { userId: 离职.id }, data: { managerId: 系统.id } });
@@ -182,14 +186,31 @@ describe("二 超时转带走客户也判客户的线", () => {
 });
 
 describe("三 别线项目留给原负责人后，他还能跟进自己的项目", () => {
-  const 转走 = async () => {
+  // T-1752 起带确认转让会把别线在推项目一起带走（下面第一条）；项目留在原负责人名下的是此前转过的客户，用同一个带走函数（不带「已确认的项目」）造出来
+  const 造 = async () => {
     const c = await 客户(内甲.id, "内贸");
     const 内 = await 项目(c, 内甲.id, "内贸");
     const 外 = await 项目(c, 内甲.id, "外贸");
-    const r = await 以(系统, () => assignSalesOwner([c], 内乙.id, null, undefined, { 说明: "摘要" }));
-    expect(r.ok).toBe(true);
     return { c, 内, 外 };
   };
+  const 转走 = async () => {
+    const x = await 造();
+    await 看全部(() => prisma.$transaction(async (tx) => {
+      await tx.customer.update({ where: { id: x.c }, data: { salesOwnerId: 内乙.id } });
+      await 带走一位(tx, x.c, 内甲.id, 内乙.id, 系统.id, "assign");
+    }));
+    忘掉企业版范围();
+    return x;
+  };
+  it("上级带确认转让：别线在推项目一起给接手人，原负责人不再看得到这位客户的项目（T-1752）", async () => {
+    const { c, 内, 外 } = await 造();
+    const 转 = (确认?: Parameters<typeof assignSalesOwner>[4]) => 以(系统, () => assignSalesOwner([c], 内乙.id, null, undefined, { 说明: "摘要", ...确认 }));
+    expect((await 转()).ok).toBe(false);
+    const 认 = (种: "客户" | "项目", id: string, 原线: string) => ({ 种, id, 原负责人: 内甲.id, 原线, 新线: "内贸" as const });
+    expect((await 转({ 确认: [认("客户", c, "内贸"), 认("项目", 内, "内贸"), 认("项目", 外, "外贸")] })).ok).toBe(true);
+    expect(await 以(内甲, () => prisma.project.findMany({ select: { id: true } }))).toEqual([]);
+    expect((await 以(内乙, () => prisma.project.findMany({ select: { id: true } }))).map((x) => x.id).sort()).toEqual([内, 外].sort());
+  });
   it("转让后原负责人仍看得到、能打开自己手上的外贸项目，看不到已带走的内贸项目；接手人看得到带走的内贸项目", async () => {
     const { 内, 外 } = await 转走();
     const 项看 = (await 以(内甲, () => prisma.project.findMany({ select: { id: true } }))).map((x) => x.id);

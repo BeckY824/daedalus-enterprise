@@ -43,7 +43,7 @@ export type { 平均结果 } from "@/lib/enterprise/handover-average-send";
 import { 人工原因of } from "@/lib/enterprise/leave-manual-assign";
 import { 留别线数, 全部留别线数 } from "@/lib/enterprise/handover-stay-count";
 export { 留别线数, 全部留别线数 };
-import { 发起核线确认, 确认时核线确认, 确认过的项目, 发起带确认, 整批挡, 记确认, type 单条对象 } from "@/lib/enterprise/handover-line-confirm";
+import { 发起核线确认, 确认时核线确认, 确认过的项目, 发起带确认, 整批挡, 记确认, 交接跨线挡, type 单条对象 } from "@/lib/enterprise/handover-line-confirm";
 import { 写确认线, 线已变, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 筛中 } from "@/lib/enterprise/handover-filter";
 import { 筛了 as 筛选了, 线合, 客户交接行, type 线筛选 } from "@/lib/enterprise/handover-line-filter";
@@ -660,7 +660,7 @@ export async function 确认离职交接(me: { id: string; role: string }, h: { 
     const 带确认 = await 确认时核线确认(tx, org, h, to, 带项目);
     if (带确认?.拒 != null) return { 跨线: 带确认.拒, 点: {} };
     const 改线 = 带确认?.确认 ?? [];
-    const 点: 离职确认跨线["点"] = {}; const 跨线 = 分线 || 带确认 ? null : await 交接跨线问题(to, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(范围 === "全部" ? { 名下客户: from } : {}), 还归: from }, tx, org, 点);
+    const 点: 离职确认跨线["点"] = {}; const 跨线 = 分线 || 带确认 ? null : await 交接跨线挡(to, from, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(范围 === "全部" ? { 名下客户: from } : {}), 还归: from }, tx, org, 点);
     if (跨线) return { 跨线, 点 };
     if (!(await 了结(tx, h.id, "已确认", me))) return null;
     const 起 = await 持有上限起点(tx, 规则, to);
