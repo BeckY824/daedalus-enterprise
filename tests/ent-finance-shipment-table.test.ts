@@ -302,7 +302,7 @@ describe("第三轮审查两条和建议项", () => {
   });
   it("发过货以后「已备货」改不掉；还没发的照改", async () => {
     await 开(true);
-    const 改 = () => 以(销售, () => 改项目(销售, 项目id, { stockStatus: null }));
+    const 改 = () => 以(管, () => 改项目(管, 项目id, { stockStatus: null }));
     await 摆("已放行", "发货");
     expect(await 改()).toMatchObject({ ok: true });
     for (const s of ["已发货", "已签收"] as const) {
@@ -328,6 +328,7 @@ describe("第三轮审查两条和建议项", () => {
 const 必填开 = async () => { await setSetting("orgRules", { 节点推进: { 开: true, 必填: { 生产备货: ["已备货"], 物流运输: ["已签收", "物流单号"] }, 生效时刻: new Date(1).toISOString(), 范围: "全部" } }); 刷(); await 载入能力开关(); };
 const 推 = () => 以(销售, () => 改节点(销售, 项目id, { phase: "订单", node: "物流运输" }));
 const 改备 = (stockStatus: string) => 以(销售, () => 改项目(销售, 项目id, { stockStatus }));
+const 管改备 = (stockStatus: string) => 以(管, () => 改项目(管, 项目id, { stockStatus }));
 /** 「已备货」空着时节点过不去；填回以后过得去 */
 async function 补回并推走() {
   await 推();
@@ -361,7 +362,7 @@ describe("第四轮审查：发过货的单", () => {
   it("放行前负责人手动改掉备货状态再发货：发出去以后填得回", async () => {
     await 开(true); await 必填开();
     await 摆("待放行", "放行");
-    expect(await 改备("生产中")).toMatchObject({ ok: true });
+    expect(await 管改备("生产中")).toMatchObject({ ok: true });
     expect(await 改备("已备货"), "还没发货，填不回").toMatchObject({ ok: false });
     for (const [i, a] of (["放行", "发货", "签收"] as const).entries()) expect((await 办(a, 过(1000 * (i + 1)))).ok, a).toBe(true);
     await 补回并推走();

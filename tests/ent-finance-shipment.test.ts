@@ -70,6 +70,8 @@ const 放行 = async (id: string, x: Record<string, unknown> = { verdict: "同�
 const 批 = async (u: 人, id: string) => { const version = await 版(id); return 以(u, () => 货.批量放行(u, [{ id, version }], T0)); };
 const 到待放行 = async () => { const id = await 申请好(); expect(await 备好(id)).toEqual({ ok: true }); return id; };
 const 改 = (patch: Record<string, unknown>) => 以(销售, () => 改项目(销售, 项目id, patch));
+/** 备货状态只归生产名单和系统管理员改（T-1756） */
+const 管改 = (patch: Record<string, unknown>) => 以(管, () => 改项目(管, 项目id, patch));
 const 推 = () => 以(销售, () => 改节点(销售, 项目id, { phase: "订单", node: "物流运输" }));
 const 段 = async (金额: number, 收: number) => {
   await prisma.entPaymentStage.create({ data: { projectId: 项目id, sort: 1, name: "发货前款", amount: 金额, currency: "CNY", triggerEvent: "签约", beforeShip: true, source: "手填" } });
@@ -1042,9 +1044,9 @@ describe("第五轮审查：真发过货的、最近真备好过的", () => {
     await 开(true); await 发完(); await 项改({ node: "生产备货" });
     // 有在走的单时才清得掉（发过货、没有在走的单，系统本来就不许改这一格）
     const id = await 备一张("设备两套");
-    await 办成(改({ stockStatus: "生产中" }));
+    await 办成(管改({ stockStatus: "生产中" }));
     await 销(id);
-    await 办成(改({ stockStatus: "已备货" }));
+    await 办成(管改({ stockStatus: "已备货" }));
     await 应重备("设备两套");
   });
   it("关着：人手改备货状态一条记录也不写", async () => {
@@ -1113,7 +1115,7 @@ describe("第五轮审查：真发过货的、最近真备好过的", () => {
         if (单上办) id = await 备一张("设备两套");
       } else if (单上办) {
         id = await 备一张("设备两套");
-        await 办成(改({ stockStatus: "生产中" }));
+        await 办成(管改({ stockStatus: "生产中" }));
         await 项改({ stockStatus: "已备货" });
       } else await 项改({ stockStatus: "已备货" });
       if (动 === "再提") await 办成(撤(id));
