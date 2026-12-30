@@ -8,6 +8,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 记有效沟通 } from "./helpers/ent-valid-followup";
 import {
   改节点, 勾交付, 角色字典, 加角色, 改角色, 企业版默认角色们, 企业版默认角色id, 客户的项目数, 能管项目, 改项目, 加组员, 换组员角色, 移出组员,
   异常类别字典, 加异常类别, 改异常类别, 默认异常类别们, 放回公海, 领取公海项目, 公海超时收回, 持有数, 各人持有数,
@@ -51,20 +52,24 @@ describe("改节点", () => {
   // 这一段只测流转本身；节点必填另有 project-advance、ent-required-block
   beforeEach(async () => { await setSetting("orgRules", { 节点推进: { 开: false, 必填: {} } }); });
 
-  it("往前一步一步走、往后随便退，每改一次记一行；没变的不记；往前跳拦下不记", async () => {
-    const p = await 项目(乙.id, 客户甲, { demandStatus: "明确需求" }); // 过线索验证要先有需求状态
+  it("往前一步一步走、同一阶段里能往后退、进了商机退不回线索，每改一次记一行；没变的不记；往前跳拦下不记", async () => {
+    const p = await 项目(乙.id);
     expect(await 改节点(乙, p.id, { phase: "商机", node: "签约审批" })).toMatchObject({ ok: false, error: expect.stringContaining("只能先推到「线索验证」") });
     expect(await 改节点(乙, p.id, { phase: "线索", node: "线索验证" })).toEqual({ ok: true, 变了: true });
+    await 记有效沟通(p.id); // 越过线索验证要先有有效沟通
+    expect(await 改节点(乙, p.id, { phase: "线索", node: "线索推进" })).toEqual({ ok: true, 变了: true });
+    expect(await 改节点(乙, p.id, { phase: "线索", node: "线索验证" })).toEqual({ ok: true, 变了: true });
+    expect(await 改节点(乙, p.id, { phase: "线索", node: "线索验证" })).toEqual({ ok: true, 变了: false });
     expect(await 改节点(乙, p.id, { phase: "线索", node: "线索推进" })).toEqual({ ok: true, 变了: true });
     expect(await 改节点(乙, p.id, { phase: "商机", node: "明确需求" })).toEqual({ ok: true, 变了: true });
-    expect(await 改节点(乙, p.id, { phase: "线索", node: "潜客培育" })).toEqual({ ok: true, 变了: true });
-    expect(await 改节点(乙, p.id, { phase: "线索", node: "潜客培育" })).toEqual({ ok: true, 变了: false });
+    expect(await 改节点(乙, p.id, { phase: "线索", node: "潜客培育" })).toEqual({ ok: false, error: "项目已经进了商机阶段，不能退回线索阶段" });
     const logs = await prisma.projectNodeLog.findMany({ where: { projectId: p.id }, orderBy: { at: "asc" } });
     expect(logs.map((l) => [l.kind, l.fromNode, l.toNode, l.userId])).toEqual([
       ["node", "潜客培育", "线索验证", 乙.id],
       ["node", "线索验证", "线索推进", 乙.id],
-      ["node", "线索推进", "明确需求", 乙.id],
-      ["node", "明确需求", "潜客培育", 乙.id],
+      ["node", "线索推进", "线索验证", 乙.id],
+      ["node", "线索验证", "线索推进", 乙.id],
+      ["node", "线索推进", "痛点挖掘", 乙.id], // 写库一律用新节点名
     ]);
   });
 
