@@ -204,8 +204,8 @@
   }
   /* 关闭钮是方的，左右一起撑；它自己本来就是 absolute */
   :root:root .ant-modal-close::after { inset-inline: min(0px, calc((100% - var(--hit-touch)) / 2)); }
-  /* 确认框正文外层是 overflow: hidden，会裁掉钮下沿那截热区：往下多留 6 再用负外边距收回，版面不动 */
-  :root:root .ant-modal-confirm-body-wrapper { padding-bottom: var(--s2); margin-bottom: calc(-1 * var(--s2)); }
+  /* 弹窗正文是滚动框（10-feel.css），会裁掉确认框钮下沿那截热区：正文往下多留一档再用负外边距收回，版面不动 */
+  :root:root .ant-modal-confirm .ant-modal-body { padding-bottom: var(--s2); margin-bottom: calc(-1 * var(--s2)); }
   /* 上下两排钮：热区各往外多 6，行距留 12 */
   :root:root :is(.page-head, .list-bar, .bar-space) .ant-space, :root:root .bar-space.ant-space { row-gap: var(--s3); }
   /* 胶囊 28 高、上下各撑 8：行距留 16 */
