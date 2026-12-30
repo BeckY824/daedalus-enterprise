@@ -4,14 +4,15 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 拆角色, 角色们算市场成员 } from "@/lib/enterprise/org-core";
+import { 分段查 } from "../sql-chunk";
 
 /** 从已进组的人里去掉离职组员 */
 export async function 去掉离职组员(db: Pick<Prisma.TransactionClient, "user" | "entMember">, ids: readonly string[]): Promise<Set<string>> {
   const 出 = new Set(ids);
   if (!ids.length) return 出;
-  const 停 = (await db.user.findMany({ where: { id: { in: [...ids] }, active: false }, select: { id: true } })).map((u) => u.id);
+  const 停 = (await 分段查([...ids], (段) => db.user.findMany({ where: { id: { in: 段 }, active: false }, select: { id: true } }))).map((u) => u.id);
   if (!停.length) return 出;
-  const 角色 = new Map((await db.entMember.findMany({ where: { userId: { in: 停 } }, select: { userId: true, bizRole: true } })).map((m) => [m.userId, m.bizRole]));
+  const 角色 = new Map((await 分段查(停, (段) => db.entMember.findMany({ where: { userId: { in: 段 } }, select: { userId: true, bizRole: true } }))).map((m) => [m.userId, m.bizRole]));
   for (const id of 停) if (!角色们算市场成员(拆角色(角色.get(id)))) 出.delete(id);
   return 出;
 }
