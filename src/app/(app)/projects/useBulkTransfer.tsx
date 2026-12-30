@@ -6,15 +6,16 @@ import { SwapOutlined } from "@ant-design/icons";
 import { useRouter } from "next/navigation";
 import { 带暂停, 成员选项, type 可选成员 } from "@/lib/utils";
 import { 手工退回放灰 } from "@/lib/enterprise/designate-options";
-import { 批量转让项目 } from "./bulk-transfer-actions";
+import { 批量转让项目, 取批量接手置灰 } from "./bulk-transfer-actions";
 
 /** 项目列表勾选后的「转让」（T-1760，只转勾的项目）。和单个项目转让一样点确认就生效。勾里一个都转不了就不摆 */
-export function useBulkTransfer(users: 可选成员[], 暂停话们?: Record<string, string>, 待退回异议人?: Record<string, string[]>) {
+export function useBulkTransfer(users: 可选成员[]) {
   const router = useRouter();
   const { message } = App.useApp();
   const [开着, set开着] = useState<{ ids: string[]; 看到的: Record<string, string | null>; 清空: () => void } | null>(null);
   // 勾选跨页保留，选中行只有本页的：每页见到的负责人都记下，点「转让」时按勾的取
   const [见过] = useState(() => new Map<string, string | null>());
+  const [灰, set灰] = useState<Partial<Awaited<ReturnType<typeof 取批量接手置灰>>>>({});
   const [给谁, set给谁] = useState<string | null>(null);
   const [错, set错] = useState("");
   const [忙, set忙] = useState(false);
@@ -28,7 +29,8 @@ export function useBulkTransfer(users: 可选成员[], 暂停话们?: Record<str
     const 没 = r.没成.reduce((n, x) => n + x.个数, 0);
     const 原因们 = r.没成.map((x) => `${x.个数} 个：${x.原因}`).join("；");
     // 一个都没动：原因写在框里、框不关
-    if (!r.转了) return set错(原因们);
+    // 也刷新列表：关掉重开带的是现在的负责人
+    if (!r.转了) { router.refresh(); return set错(原因们); }
     开着.清空();
     set开着(null);
     router.refresh();
@@ -38,7 +40,7 @@ export function useBulkTransfer(users: 可选成员[], 暂停话们?: Record<str
     <Modal open={!!开着} title={`把 ${开着?.ids.length ?? 0} 个项目转让给同事`} okText="确认转让" cancelText="取消" destroyOnHidden
       okButtonProps={{ disabled: !给谁, loading: 忙 }} onCancel={() => set开着(null)} onOk={() => void 确认()}>
       <p>只转勾的这几个项目，客户和别的项目不动</p>
-      <Select aria-label="转给谁" showSearch optionFilterProp="label" placeholder="选一位接手人" style={{ width: "100%" }} value={给谁} onChange={(v: string) => { set给谁(v); set错(""); }} options={成员选项(带暂停(users, 手工退回放灰(暂停话们, 待退回异议人, 开着?.ids ?? [])))} />
+      <Select aria-label="转给谁" showSearch optionFilterProp="label" placeholder="选一位接手人" style={{ width: "100%" }} value={给谁} onChange={(v: string) => { set给谁(v); set错(""); }} options={成员选项(带暂停(users, 手工退回放灰(灰.暂停话们, 灰.待退回异议人, 开着?.ids ?? [])))} />
       {错 ? <Alert type="error" message={错} style={{ marginTop: 12 }} /> : null}
     </Modal>
   );
@@ -48,7 +50,7 @@ export function useBulkTransfer(users: 可选成员[], 暂停话们?: Record<str
       for (const r of 选中行) 见过.set(r.id, r.ownerId);
       // 别页勾的看不到能不能转，服务端逐个判
       const 能转数 = ids.length - 选中行.filter((r) => !r.能批量转).length;
-      return 能转数 ? <Button size="small" icon={<SwapOutlined />} onClick={() => { set给谁(null); set错(""); set开着({ ids, 看到的: Object.fromEntries(ids.flatMap((id) => (见过.has(id) ? [[id, 见过.get(id) ?? null]] : []))), 清空 }); }}>转让</Button> : null;
+      return 能转数 ? <Button size="small" icon={<SwapOutlined />} onClick={() => { set给谁(null); set错(""); set开着({ ids, 看到的: Object.fromEntries(ids.flatMap((id) => (见过.has(id) ? [[id, 见过.get(id) ?? null]] : []))), 清空 }); set灰({}); void 取批量接手置灰(ids).then(set灰, () => {}); }}>转让</Button> : null;
     },
   };
 }

@@ -11,7 +11,7 @@ const 桩: Plugin = { name: "project-bulk", setup(b) {
   stub(/customers\/pool-actions$/, "export const 退回原因选项=async()=>[];");
   stub(/ReasonWriteGate$/, "export const useReasonGate=()=>null,手写设定=()=>undefined;");
   stub(/^\.\/bulk-release-actions$/, "export const 批量项目退回预告=async()=>window.__断?null:{已用:0,会挂起:0,原因选项:[]},批量放回项目公海=async(ids)=>{(window.__调??=[]).push(['退',ids]);return{ok:true,退了:ids.length,挂审批:0,没成:[]}};");
-  stub(/^\.\/bulk-transfer-actions$/, "export const 批量转让项目=async(ids,to,看到)=>{(window.__调??=[]).push(['转',ids,to,看到]);return{ok:true,转了:ids.length,没成:[]}};");
+  stub(/^\.\/bulk-transfer-actions$/, "export const 批量转让项目=async(ids,to,看到)=>{(window.__调??=[]).push(['转',ids,to,看到]);return window.__全拒?{ok:true,转了:0,没成:[{原因:'换过负责人了',个数:ids.length}]}:{ok:true,转了:ids.length,没成:[]}},取批量接手置灰=async(ids)=>{(window.__取??=[]).push(ids);return{暂停话们:{u3:'暂停接收'},待退回异议人:{}}};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -21,7 +21,7 @@ beforeAll(async () => {
     import {useBulkRelease} from '@/app/(app)/projects/useBulkRelease';
     import {useBulkTransfer} from '@/app/(app)/projects/useBulkTransfer';
     const users=[{id:'u2',name:'小张',email:'a'},{id:'u3',name:'小停',email:'b'}];
-    function 页({n}){const 退=useBulkRelease();const 转=useBulkTransfer(users,{u3:'暂停接收'});
+    function 页({n}){const 退=useBulkRelease();const 转=useBulkTransfer(users);
       const [选,set选]=React.useState(Array.from({length:n},(_,i)=>'p'+i));
       const [页,set页]=React.useState(0);const 行=选.map((id)=>({id,ownerId:'原'+id,能退回:true,能批量转:true})).filter((_,i)=>!window.__分页||(页?i>=2:i<2));
       return <div><span id="n">{选.length}</span><button onClick={()=>set页(1)}>翻页</button>{退(选,()=>set选([]),行)}{转.钮(选,()=>set选([]),行)}{转.框}</div>}
@@ -78,7 +78,9 @@ it("退回：预告没取到写明原因、能重试，取到后照常退", asyn
 it("转让：暂停接收的人置灰；做完停在原页、勾选清空", async () => {
   const page = await 开(3);
   try {
+    expect(await 读(page, "__取")).toBeUndefined(); // 开列表不查，点「转让」才查
     await page.getByRole("button", { name: /转让/ }).click();
+    expect(await 读(page, "__取")).toEqual([["p0", "p1", "p2"]]);
     await page.getByRole("combobox", { name: "转给谁" }).click();
     const 灰 = page.locator(".ant-select-item-option-disabled");
     await expect.poll(() => 灰.innerText()).toContain("小停（暂停接收）");
@@ -100,5 +102,18 @@ it("转让：翻过页的勾选也带上各自看到的负责人", async () => {
     await page.getByRole("button", { name: "确认转让" }).click();
     await expect.poll(() => page.locator("#n").innerText()).toBe("0");
     expect(await 读(page, "__调")).toEqual([["转", ["p0", "p1", "p2"], "u2", { p0: "原p0", p1: "原p1", p2: "原p2" }]]);
+  } finally { await page.close(); }
+});
+
+it("转让：一个都没成也刷新列表，框不关、写明原因", async () => {
+  const page = await 开(3);
+  try {
+    await page.evaluate(() => Reflect.set(window, "__全拒", true));
+    await page.getByRole("button", { name: /转让/ }).click();
+    await page.getByRole("combobox", { name: "转给谁" }).click();
+    await page.locator(".ant-select-item-option", { hasText: "小张" }).click();
+    await page.getByRole("button", { name: "确认转让" }).click();
+    await expect.poll(() => page.getByRole("dialog").innerText()).toContain("换过负责人了");
+    expect(await 读(page, "__刷")).toBe(1);
   } finally { await page.close(); }
 });

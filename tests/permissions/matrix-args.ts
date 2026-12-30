@@ -206,6 +206,7 @@ export const 入参表: Record<string, 入参条目> = {
   [`${P}放回项目公海`]: ["pj_perm_pool", "测试"],
   ["动作 app/(app)/projects/bulk-release-actions.ts#批量项目退回预告"]: [["pj_perm_pool"]],
   ["动作 app/(app)/projects/bulk-release-actions.ts#批量放回项目公海"]: [["pj_perm_pool"], "测试"],
+  ["动作 app/(app)/projects/bulk-transfer-actions.ts#取批量接手置灰"]: [["pj_perm_pool"]],
   ["动作 app/(app)/projects/bulk-transfer-actions.ts#批量转让项目"]: [["pj_perm_pool"], "u_perm_sales2"],
   [`${P}终止项目进程`]: [项, { 无效原因: "测试" }],
   [`${P}编辑项目`]: [项, { name: "测试改名" }],

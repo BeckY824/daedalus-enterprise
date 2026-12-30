@@ -2,13 +2,13 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null as string | null } }));
-const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>() }));
+const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 参: [] as { query: string; params: string }[], 毫秒: 0, 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>() }));
 vi.mock("@/generated/prisma", async (原) => {
   const m = await 原<typeof import("@/generated/prisma")>();
   class 记数Client extends m.PrismaClient {
     constructor(o: ConstructorParameters<typeof m.PrismaClient>[0] = {}) {
       super({ ...o, log: [{ emit: "event", level: "query" }, ...((o?.log as never[]) ?? [])] } as never);
-      (this as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (记.开 && !是连接探测(e.query)) 记.句.push(e.query); });
+      (this as unknown as { $on: (e: string, f: (x: { query: string; params: string }) => void) => void }).$on("query", (e) => { if (记.开 && !是连接探测(e.query)) { 记.句.push(e.query); 记.参.push(e); } });
       记.们.add(this as never);
     }
   }
@@ -33,6 +33,7 @@ const 人们: Record<string, 人> = {};
 const 号 = "13800001111";
 const 公海号 = "13700002222";
 const 别人号 = "13600003333";
+const 公海客号 = "13500004444";
 
 const 读 = async (谁: 人, sp: Record<string, string> = {}) => {
   mocks.user = { ...mocks.user, id: 谁.id, name: 谁.name, role: 谁.role };
@@ -64,7 +65,7 @@ beforeAll(async () => {
   await 建人("教练", "SALES", "coach", 人们.销管.id);
   await 建("有号", "甲", "甲", 号);
   await 建("没号", "甲", "甲", null);
-  await 建("公海客", null, "甲", 公海号);
+  await 建("公海客", null, "甲", 公海客号);
   // 项目在公海（客户还在甲名下）
   await 建("公海项", "甲", "甲", 公海号);
   await prisma.project.updateMany({ where: { name: "公海项" }, data: { pooledAt: new Date(0) } });
@@ -73,12 +74,16 @@ beforeAll(async () => {
 afterAll(() => vi.unstubAllEnvs());
 
 describe("项目行联系电话", () => {
-  it("销售看自己的：取主联系人号、全出；没号 = null；公海客户不出原号；看不到客户的不出", async () => {
+  it("销售看自己的：取主联系人号、全出；没号 = null；看不到客户的不出", async () => {
     const t = await 电话们(人们.甲);
     expect(t.有号).toBe(号);
     expect(t.没号).toBeNull();
-    expect(t.公海客).not.toBe(号);
     expect(t.别人客 ?? null).toBeNull();
+  });
+  it("客户在公海：这一行在，页面数据里没有原号", async () => {
+    const d = await 读(人们.甲);
+    expect(d.行.map((r) => r.name)).toContain("公海客");
+    expect(JSON.stringify(d.行)).not.toContain(公海客号);
   });
   it("主管看下属的：全出", async () => {
     expect((await 电话们(人们.销管)).有号).toBe(号);
@@ -149,6 +154,23 @@ describe("项目行联系电话", () => {
     expect(卡.length).toBeGreaterThan(0);
     for (const r of 卡) expect("phone" in r).toBe(false);
     expect(记.句.filter((q) => /ContactMethod|`Customer`\.`phone`/.test(q))).toEqual([]);
+  });
+
+  it("看板卡片多于一页：联系人只查列表页那几位客户", async () => {
+    await 建人("戊", "SALES", "sales");
+    for (let i = 0; i < 15; i++) await 建(`戊项${i}`, "戊", "戊", `134000000${String(i).padStart(2, "0")}`);
+    invalidateSettingsCache();
+    mocks.user = { ...mocks.user, id: 人们.戊.id, name: "戊", role: "SALES" };
+    忘掉企业版范围();
+    记.开 = true; await 都等齐(记.们, 记.句); 记.句 = []; 记.参 = [];
+    const d = await 以谁的身份(人们.戊.id, () => 读项目列表(人们.戊, { pageSize: "10", page: "2" }, undefined, { 每列: true, 要列表页: true }));
+    await 都等齐(记.们, 记.句); 记.开 = false;
+    const 页客户 = d.行.map((r) => r.customerId).sort();
+    expect(页客户.length).toBe(5);
+    expect(d.行.every((r) => !!r.phone)).toBe(true);
+    const 全部 = (await prisma.customer.findMany({ where: { salesOwnerId: 人们.戊.id }, select: { id: true } })).map((c) => c.id);
+    const 查过 = 记.参.filter((q) => /(FROM|JOIN) [^ ]*`Contact`/.test(q.query)).map((q) => q.params).join();
+    expect(全部.filter((id) => 查过.includes(id)).sort()).toEqual(页客户);
   });
 
   it("查询条数和行数无关：2 行和 50 行一样多", async () => {

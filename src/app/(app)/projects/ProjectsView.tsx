@@ -119,7 +119,7 @@ function 待分配格({ r }: { r: 项目行 }) {
 }
 
 export default 看别人时收(function ProjectsView({
-  新建挡话, 行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 代判还有, 阶段, 线索分配开着 = false, 能自动分配 = false, 没开通自动 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 项目视图 = false, 顶条, 三态点, 每列, 我id, 暂停话们, 待退回异议人,
+  新建挡话, 行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 代判还有, 阶段, 线索分配开着 = false, 能自动分配 = false, 没开通自动 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 项目视图 = false, 顶条, 三态点, 每列, 我id,
 }: {
   /** 当前登录用户 id（F-075 看板位置记忆的键带它） */
   我id?: string;
@@ -135,7 +135,6 @@ export default 看别人时收(function ProjectsView({
   要的页?: string;
   排序?: string; 金额可排?: boolean; // 金额可排：金额藏 / 按行遮的人 = false，金额列不给箭头；不给 = 能
   users: 可选成员[];
-  暂停话们?: Record<string, string>; 待退回异议人?: Record<string, string[]>;
   /** f：企业版首页指标卡点进来的筛选（lib/project/home-cards.ts），或首页待办「待分配新线索」点进来的 await-assign，页头标出来、能清掉 */
   filters: { keyword: string; ownerId: string; pool: string; recycled: string; f: string; phase: string; node: string; creator?: string; channelId?: string; channelIds?: string; level?: string; projTag?: string; source?: string; createdFrom?: string; createdTo?: string; phone?: string;
     /** 导入批次（11-19，lib/project/import-batch.ts）：数据页卡片点进来带的，页头挂一枚能关掉的标签，不进筛选栏 */
@@ -911,7 +910,7 @@ export default 看别人时收(function ProjectsView({
     </Button>
   );
 
-  const { 批量钮, 电脑批量钮, 批量框 } = useProjectBulk({ 行, users, 暂停话们, 待退回异议人, 自动分: 可分 && !没开通自动 ? 批量自动分 : undefined });
+  const { 批量钮, 电脑批量钮, 批量框 } = useProjectBulk({ 行, users, 自动分: 可分 && !没开通自动 ? 批量自动分 : undefined });
   return (
     // cust-market：市场管理的客户页（我分出去的），手机宽页头标题不挤（K9，globals.css）
     // leads-page：新线索页（D37 占位字墨色、D06 手机宽筛选摆法，globals.css 设计语言 E3 · 新线索）
