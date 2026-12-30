@@ -48,6 +48,7 @@ const 人们: [string, string, "内贸" | "外贸" | null, string | null, boolea
   ["孤", "sales", "内贸", null, true],
   ["走", "sales", "内贸", null, false],
   ["n2", "sales", "内贸", "总内", true],
+  ["无", "sales", null, null, true],
 ];
 
 let 还原: (() => void) | null = null;
@@ -183,6 +184,15 @@ it("格 6：两条线总管理都看得到：按项目的线各收各的", async
   await 看得到("总外", 全(出, "总外"));
 });
 
+it("项目线「暂不分配」：按客户的业务线发", async () => {
+  await prisma.entMember.update({ where: { userId: "孤" }, data: { dottedManagerId: "总外" } });
+  await 客("c", "孤", "外贸"); await 项("p", "c", "孤", "暂不分配");
+  const 出 = await 到档("c");
+  expect(简(全(出, "总外"))).toEqual([["名-c", 1, "p"]]);
+  expect(全(出, "总内")).toEqual([]);
+  await 看得到("总外", 全(出, "总外"));
+});
+
 it("格 7：项目和客户都没标线的和标外贸的合一行：按负责人的线算，写「内贸、外贸共有」", async () => {
   await 客("c", "n1", null); await 项("p1", "c", "n1", null); await 项("p2", "c", "n1", "外贸");
   const 行 = 全(await 到档("c"), "mgr");
@@ -204,6 +214,15 @@ it("格 8：三选一关着时第 120 / 210 天：收件人和改动前一样（
   开();
   await 看得到("总内", 一.get("总内")!.上级, 120);
   await 看得到("总内", 二.get("总内")!.总管, 210);
+});
+
+it("负责人没业务线、没上级，项目外贸：系统管理员收到催办", async () => {
+  await 客("c", "无", null); await 项("p", "c", "无", "外贸");
+  const 出 = await 到档("c");
+  expect(简(全(出, "sys"))).toEqual([["名-c", 1, "p"]]);
+  expect(全(出, "总内")).toEqual([]);
+  expect(全(出, "总外")).toEqual([]);
+  await 看得到("sys", 全(出, "sys"));
 });
 
 it("只有一条线：行和原来一样，不带线", async () => {

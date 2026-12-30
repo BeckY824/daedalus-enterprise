@@ -42,7 +42,7 @@ beforeAll(async () => {
     const 客户=[1,2].map((i)=>({id:'c'+i,name:'客户'+i,项目数:1}));
     const 人们=[{id:'a',name:'离职甲',上级:'上级',交接中:false,单条等确认:0,客户,项目:[],其余:{线索:0,渠道:0,主渠道:0,待办:0}}];
     const 候选=[{id:'a',name:'离职甲'},{id:'x',name:'接手甲'}];
-    window.__交接页=()=>root.render(外(<HandoverView 人们={人们} 候选={候选} 平均候选={{a:[{id:'x',name:'接手甲'}]}} 项目模式={false} 系统管理员 下属={[]}/>));
+    window.__交接页=()=>root.render(外(<HandoverView 人们={人们} 候选={候选} 平均候选={{a:[{id:'x',name:'接手甲'}]}} 人工={window.__人工} 项目模式={false} 系统管理员 下属={[]}/>));
     const 行={id:'h1',kind:'离职',要理由:false,从:'离职甲',给:'接手甲',发起人:'上级',自己的:false,way:'客户',reason:null,个数:{},确认说明:'确认后转给你',客户:['客户1'],客户总数:2,离职说:'2 位客户',createdAt:new Date(0).toISOString(),我能确认:true,我能撤回:false,我能改接手人:false,接手人id:'x',状态:'待确认'};
     window.__确认页=()=>root.render(外(<HandoverPending 等我确认={[行]} 我发起的={[]} 候选={[]} 我='x'/>));
     window.__回收站=()=>root.render(外(<TrashTab/>));
@@ -99,6 +99,40 @@ it("离职交接 交这一位客户：点了直接交，不弹「留在原处」
     expect(await page.locator(".ant-modal:visible").count()).toBe(0);
   } finally { await page.close(); }
 }, 60_000);
+
+it.each(["交这行", "平均交", "人工指定"] as const)("T-1752 %s：发起成功后卡顶写交了几位客户、几个项目；失败不写已交", async (路) => {
+  const 成话 = "已把 2 位客户、3 个项目 交给 接手甲，等 TA 确认后才转过去";
+  for (const 成 of [false, true]) {
+    const { page, errors } = await 开("__交接页", {
+      __回: 成 ? { ok: true, message: 成话 } : { ok: false, error: "接手甲暂停接收" },
+      ...(路 === "人工指定" ? { __人工: { 候选: [{ id: "x", name: "接手甲", 话: "暂停接收" }] } } : {}),
+    });
+    try {
+      const 行 = page.locator(".ant-table-tbody tr.ant-table-row").first();
+      await 行.waitFor();
+      const 选 = () => page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手甲/ }).click();
+      if (路 === "交这行") {
+        await 行.locator(".ant-select").click(); await 选();
+        await 行.getByRole("button", { name: "交给 接手甲" }).click();
+      } else if (路 === "平均交") {
+        await page.getByRole("button", { name: "平均移交" }).click();
+        await page.locator(".ls-ho-avg-pop .ant-modal-footer .ant-btn-primary").click();
+      } else {
+        const 区 = page.getByTestId("ho-manual-a");
+        await 区.locator(".ofb-manual-pick").click(); await 选();
+        await 区.getByPlaceholder("原因（必填）").fill("编造的原因");
+        await 区.getByRole("button", { name: "人工指定并全部交给" }).click();
+      }
+      await expect.poll(async () => (await 调(page)).map((x) => x[0])).toEqual([{ 交这行: "交接客户", 平均交: "交接平均", 人工指定: "交接人工指定" }[路]]);
+      if (成) await page.getByTestId("ho-left-line").filter({ hasText: "已把 2 位客户、3 个项目 交给 接手甲" }).waitFor();
+      else {
+        await page.getByRole("alert").filter({ hasText: "接手甲暂停接收" }).first().waitFor();
+        expect(await page.locator("body").innerText()).not.toContain("已把");
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+}, 90_000);
 
 it("接手人确认后：回执 说 末尾带 留别线 那句，横幅里写出来（1280 / 390 不横滚）", async () => {
   for (const w of [1280, 390]) {
