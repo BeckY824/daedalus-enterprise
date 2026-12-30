@@ -38,12 +38,12 @@ import { 公式引用, 看到的版本of, type 存的公式 } from "@/packs/fina
 import { 取档汇率, 固定行算式, 固定行算式合计, 清固定列, 写回按人设置 } from "@/packs/finance/lib/commission-tiers-db";
 import { 卡上的组员, 去掉离职组员, 固定那位的账号, 能分的人 } from "@/packs/finance/lib/commission-left";
 import { 到卡, 提成落点 } from "@/lib/project/proof-card"; import { type 每人一份, 提成负责人, 读分配快照, 快照分配, 记分配快照, 固定提成币种,
-import type { 包库型 } from "@/lib/pack-db";
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成, 底价对我隐藏 as 底价对我隐藏纯, 有效底价, 显示底价,
   看到的溢价对得上, 会冲掉公式, 提成公式键, 档一样, type 结算口径, type 结算金额实际, type 有效比例, type 提成算式,
   type 提成比例, type 三套提成比例, type 分配, type 提成卡, type 按人提成比例, type 按人提成提交, type 单设比例, type 三套提成提交,
 } from "@/packs/finance/lib/commission";
+import type { 包库型 } from "@/lib/pack-db";
 
 type 谁 = { id: string; role: string; name?: string };
 type 错 = { ok: false; error: string };
