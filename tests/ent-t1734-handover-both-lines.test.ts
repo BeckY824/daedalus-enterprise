@@ -1,0 +1,153 @@
+/** T-1734 离职交接分线交给：确认只搬自己那条线，「其余」那一笔另带线索、渠道、别人客户上的项目。数据编造 */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/lib/business")>(); return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) }; });
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { invalidateSettingsCache } from "@/lib/settings";
+import { 发起分线交给, 发起交一位客户, 确认离职交接 } from "@/lib/enterprise/offboard-handover";
+
+let 号 = 0, 老板 = "", 走 = "", 内接 = "", 外接 = "", 旁人 = "";
+const 建人 = async (email: string, bizRole: string, line: "内贸" | "外贸" | null, active = true, managerId: string | null = null, role = "SALES") => {
+  const id = (await prisma.user.create({ data: { email, name: email, title: "", role, password: "x", active } })).id;
+  await prisma.entMember.create({ data: { userId: id, bizRole, line, managerId } });
+  return id;
+};
+const 我 = () => ({ id: 老板, role: "ADMIN" }) as never;
+const 客 = async (bizLine: string | null, owner = 走) =>
+  (await prisma.customer.create({ data: { name: `客户${++号}`, phone: `1390000${String(号).padStart(4, "0")}`, salesOwnerId: owner, bizLine } })).id;
+const 项 = async (customerId: string, bizLine: string) =>
+  (await prisma.project.create({ data: { name: `项目${++号}`, customerId, ownerId: 走, creatorId: 走, bizLine } })).id;
+const 办 = async (customerId: string) => (await prisma.task.create({ data: { title: `待办${++号}`, customerId, ownerId: 走 } })).id;
+const 计 = async (customerId: string) => (await prisma.followPlan.create({ data: { subject: `计划${++号}`, plannedAt: new Date(), customerId, ownerId: 走 } })).id;
+
+const 造 = async () => {
+  const 内 = await 客("内贸"), 外 = await 客("外贸"), 别客 = await 客("外贸", 旁人);
+  return {
+    内, 外, 别客,
+    // 项目标签和客户相反
+    内项: await 项(内, "外贸"), 外项: await 项(外, "内贸"), 别项: await 项(别客, "外贸"),
+    内办: await 办(内), 外办: await 办(外), 别办: await 办(别客), 内计: await 计(内), 外计: await 计(外),
+    线索: (await prisma.lead.create({ data: { name: "线索甲", ownerId: 走 } })).id,
+    渠道: (await prisma.channel.create({ data: { name: "渠道甲", channelOwnerId: 走 } })).id,
+    主渠: (await prisma.entChannelMain.create({ data: { name: "主渠道甲", ownerId: 走 } })).id,
+  };
+};
+type 物 = Awaited<ReturnType<typeof 造>>;
+const 归 = async (m: 物) => {
+  const 客主 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).salesOwnerId;
+  const 项主 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId;
+  const 办主 = async (id: string) => (await prisma.task.findUniqueOrThrow({ where: { id } })).ownerId;
+  const 计主 = async (id: string) => (await prisma.followPlan.findUniqueOrThrow({ where: { id } })).ownerId;
+  const 名 = new Map([[走, "走"], [内接, "内接"], [外接, "外接"], [旁人, "旁人"]]);
+  const 原 = {
+    内: await 客主(m.内), 外: await 客主(m.外),
+    内项: await 项主(m.内项), 外项: await 项主(m.外项), 别项: await 项主(m.别项),
+    内办: await 办主(m.内办), 外办: await 办主(m.外办), 别办: await 办主(m.别办), 内计: await 计主(m.内计), 外计: await 计主(m.外计),
+    线索: (await prisma.lead.findUniqueOrThrow({ where: { id: m.线索 } })).ownerId,
+    渠道: (await prisma.channel.findUniqueOrThrow({ where: { id: m.渠道 } })).channelOwnerId,
+    主渠: (await prisma.entChannelMain.findUniqueOrThrow({ where: { id: m.主渠 } })).ownerId,
+  };
+  return Object.fromEntries(Object.entries(原).map(([k, v]) => [k, 名.get(v ?? "") ?? v]));
+};
+const 全在走 = { 内: "走", 外: "走", 内项: "走", 外项: "走", 别项: "走", 内办: "走", 外办: "走", 别办: "走", 内计: "走", 外计: "走", 线索: "走", 渠道: "走", 主渠: "走" };
+const 甲搬后 = { ...全在走, 内: "内接", 内项: "内接", 内办: "内接", 内计: "内接" };
+
+const 发起 = () => 发起分线交给(我(), 走, { 内贸: 内接, 外贸: 外接, 其余给: "外贸" });
+const 行 = (to: string) => prisma.entHandover.findFirstOrThrow({ where: { fromUserId: 走, toUserId: to, way: "分线全部" } });
+const 确认 = async (to: string) => 确认离职交接({ id: to, role: "SALES" }, await 行(to));
+const 待确认数 = () => prisma.entHandover.count({ where: { status: "待确认" } });
+
+beforeEach(async () => {
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  await resetDb();
+  invalidateSettingsCache();
+  号 = 0;
+  老板 = await 建人("boss", "director", null, true, null, "ADMIN");
+  走 = await 建人("gone", "sales", "内贸", false, 老板);
+  内接 = await 建人("to-in", "sales", "内贸", true, 老板);
+  外接 = await 建人("to-out", "sales", "外贸", true, 老板);
+  旁人 = await 建人("other", "sales", "外贸", true, 老板);
+});
+afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+
+describe("确认分线行", () => {
+  it("甲确认、乙没确认只搬甲那条线；乙再确认，其余全过去、名下清空", async () => {
+    const m = await 造();
+    expect((await 发起()).ok).toBe(true);
+    expect(await 确认(内接)).toMatchObject({ 客户: [m.内], 项目: [m.内项] });
+    expect(await 归(m)).toEqual(甲搬后);
+    expect(await 待确认数()).toBe(1);
+    expect(await 确认(外接)).toMatchObject({ 客户: [m.外] });
+    expect(await 归(m)).toEqual({ ...甲搬后, 外: "外接", 外项: "外接", 别项: "外接", 外办: "外接", 别办: "外接", 外计: "外接", 线索: "外接", 渠道: "外接", 主渠: "外接" });
+  });
+  it("乙先确认：甲那条线一件不动", async () => {
+    const m = await 造();
+    await 发起();
+    await 确认(外接);
+    const 后 = await 归(m);
+    expect([后.内, 后.内项, 后.内办, 后.内计, 后.线索, 后.别项]).toEqual(["走", "走", "走", "走", "外接", "外接"]);
+  });
+  it("发起后清单里客户的线改了：拒，什么都不搬", async () => {
+    const m = await 造();
+    await 发起();
+    await prisma.customer.update({ where: { id: m.内 }, data: { bizLine: "外贸" } });
+    expect(await 确认(内接)).toHaveProperty("跨线", expect.stringContaining("业务线改了"));
+    expect(await 归(m)).toEqual(全在走);
+    expect(await 待确认数()).toBe(2);
+  });
+  it("发起后接手人的线改了：拒，什么都不搬", async () => {
+    const m = await 造();
+    await 发起();
+    await prisma.entMember.update({ where: { userId: 内接 }, data: { line: "外贸" } });
+    expect(await 确认(内接)).toHaveProperty("跨线", expect.stringContaining("外贸线"));
+    expect(await 归(m)).toEqual(全在走);
+    expect(await 待确认数()).toBe(2);
+  });
+  it("发起后名下多了客户：按线归到对应那笔", async () => {
+    await 造();
+    await 发起();
+    const 新内 = await 客("内贸"), 新外 = await 客("外贸");
+    const 主 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).salesOwnerId;
+    await 确认(内接);
+    expect([await 主(新内), await 主(新外)]).toEqual([内接, 走]);
+    await 确认(外接);
+    expect([await 主(新内), await 主(新外)]).toEqual([内接, 外接]);
+  });
+  it("被单条待确认盖住的客户和它的项目、待办：不搬", async () => {
+    const m = await 造();
+    const 单 = await 客("内贸"), 单项 = await 项(单, "内贸"), 单办 = await 办(单);
+    expect((await 发起交一位客户(我(), 走, 单, 内接)).ok).toBe(true);
+    await 发起();
+    const h = await prisma.entHandover.findFirstOrThrow({ where: { way: "分线全部", toUserId: 内接 } });
+    await 确认离职交接({ id: 内接, role: "SALES" }, h);
+    await 确认(外接);
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 单 } })).salesOwnerId).toBe(走);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 单项 } })).ownerId).toBe(走);
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: 单办 } })).ownerId).toBe(走);
+    expect((await 归(m)).内).toBe("内接");
+  });
+});
+
+describe("发起分线交给：不成的一笔都不建", () => {
+  const 不建 = async (r: Awaited<ReturnType<typeof 发起>>, 话: RegExp, 原有 = 0) => {
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(话);
+    expect(await 待确认数()).toBe(原有);
+  };
+  it("线不符", async () => {
+    await 造();
+    await 不建(await 发起分线交给(我(), 走, { 内贸: 外接, 外贸: 内接 }), /不能接/);
+  });
+  it("点两次", async () => {
+    await 造();
+    await 发起();
+    await 不建(await 发起(), /等/, 2);
+  });
+  it("冷却中的接手人", async () => {
+    const m = await 造();
+    await prisma.customerOwnerLog.create({ data: { customerId: m.外, userId: 外接, fromOwnerId: 外接, toOwnerId: "占位", kind: "pool-release", at: new Date(Date.now() - 10 * 86_400_000) } });
+    await 不建(await 发起(), /天/);
+  });
+});
