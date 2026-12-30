@@ -77,7 +77,7 @@ export async function 审核通过交接(id: string, 看到的接手人: string,
   if (!改) return { ok: false, error: "刷新再审" };
   const 审 = { 接手人: h.toUserId, 原确认: h.lineConfirm, 新确认: 改.新确认 };
   const 改后 = { ...h, lineConfirm: 改.新确认 };
-  if (h.toUserId === me.id && !是项目单(h)) { // 单独转项目的：先到待确认，由他再点确认
+  if (h.toUserId === me.id) {
     // 审核人就是接手人：先过一遍不发通知的闸。确认那一套的话和通知叫人「改接手人」，待审核的单子改不了
     const 接不了 = await 接手人接不了(me, 改后, org);
     if (接不了) return { ok: false, error: `你现在接不了这笔移交（${接不了}）；单子仍待审核` };

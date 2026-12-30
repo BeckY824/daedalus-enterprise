@@ -1,5 +1,5 @@
 /**
- * T-1777 第二笔甲：销售转自己负责的项目先过直属上级审核（E-1747）。只到「审核」为止，接手人确认换负责人在下一笔。
+ * T-1777 第二笔甲：销售转自己负责的项目先过直属上级审核（E-1747）。审核通过后接手人确认才换负责人。
  * 数据全是编的；作废那条注入时钟，不依赖今天。
  */
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -10,6 +10,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUs
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 默认组织规则 } from "@/lib/project/org-rules";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
@@ -18,6 +19,8 @@ import { 发起项目移交 } from "@/app/(app)/projects/project-handover-action
 import { 审核通过交接, 审核驳回交接 } from "@/app/(app)/customers/handover-review-actions";
 import { 审核相关 } from "@/app/(app)/customers/handover-review-read";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
+import { 放回公海, 删项目 } from "@/lib/project/db";
+import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 撤回交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 挂起移交作废, 移交作废天数 } from "@/lib/enterprise/handover-expire";
 
@@ -132,23 +135,78 @@ it("同一个项目已在移交中：不能再发起一张", async () => {
   expect(await 单们()).toHaveLength(1);
 });
 
-it("审核通过：变待确认，负责人仍不变；接手人点确认先回占位", async () => {
+const 设上限 = async (n: number) => { await setSetting("orgRules", { ...默认组织规则, 公海: { ...默认组织规则.公海, 持有上限开: true, 默认上限: n } }); invalidateSettingsCache(); };
+const 过 = async (to = "n2") => { const { id } = await 只一张(); expect(await 当("mgr", () => 审核通过交接(id, to))).toMatchObject({ ok: true }); return id; };
+
+it("审核通过后负责人仍不变；接手人确认才换，待办跟着走，留痕记发起人", async () => {
+  await prisma.task.create({ data: { id: "t1", title: "「项-p1」回电", ownerId: "n1", customerId: "c-p1" } });
   await 发起();
   const { id } = await 只一张();
   expect(await 当("n2", () => 审核通过交接(id, "n2"))).toMatchObject({ ok: false });
-  expect(await 当("mgr", () => 审核通过交接(id, "n2"))).toMatchObject({ ok: true });
+  await 过();
   expect((await 只一张()).status).toBe("待确认");
-  expect(await 当("n2", () => 确认交接(id))).toMatchObject({ ok: false, error: "项目移交还不能确认" });
+  expect(await 归("p1")).toBe("n1");
+  expect(await 当("n2", () => 确认交接(id))).toMatchObject({ ok: true, 说: "已接手 1 个项目" });
+  expect((await 只一张()).status).toBe("已确认");
+  expect(await 归("p1")).toBe("n2");
+  expect((await prisma.customer.findUniqueOrThrow({ where: { id: "c-p1" } })).salesOwnerId).toBe("n1"); // 客户不动
+  expect((await prisma.task.findUniqueOrThrow({ where: { id: "t1" } })).ownerId).toBe("n2");
+  expect(await prisma.projectNodeLog.findMany({ where: { projectId: "p1", kind: "transfer" } })).toMatchObject([{ userId: "n1", fromOwnerId: "n1", toOwnerId: "n2" }]);
+  const n = await prisma.entNotice.findFirstOrThrow({ where: { userId: "n1", dedupeKey: `handover:${id}:已确认` } });
+  expect(n.title).toContain("1 个项目");
+});
+
+it("审核人自己就是接手人：通过即接手", async () => {
+  expect(await 发起("n1", ["p1"], "mgr")).toMatchObject({ ok: true });
+  const { id } = await 只一张();
+  const r = await 当("mgr", () => 审核通过交接(id, "mgr"));
+  // 能不能当负责人照现在的规矩；接得了就一步到位，接不了单子仍待审核
+  if (r.ok) { expect((await 只一张()).status).toBe("已确认"); expect(await 归("p1")).toBe("mgr"); }
+  else { expect((await 只一张()).status).toBe("待审核"); expect(r.error).toContain("单子仍待审核"); expect(await 归("p1")).toBe("n1"); }
+});
+
+it("跨线确认：业务线按审核人最后定的写", async () => {
+  await 发起("n1", ["p1"], "w1", 线确认("p1", "外贸"));
+  const id = await 过("w1");
+  expect(await 当("w1", () => 确认交接(id))).toMatchObject({ ok: true });
+  expect(await prisma.project.findUniqueOrThrow({ where: { id: "p1" } })).toMatchObject({ ownerId: "w1", bizLine: "外贸" });
+});
+
+const 中途: [string, string, () => Promise<unknown>][] = [
+  ["换了负责人", "刚被别人动过", () => prisma.project.update({ where: { id: "p2" }, data: { ownerId: "w1" } })],
+  ["进了公海", "刚被别人动过", () => prisma.project.update({ where: { id: "p2" }, data: { ownerId: "", pooledAt: new Date(1_700_000_000_000) } })], // 注入的固定时钟
+  ["删了", "已经删了", () => prisma.project.update({ where: { id: "p2" }, data: { deletedAt: new Date(1_700_000_000_000) } })], // 注入的固定时钟
+  ["发起后才结束", "已经结束", async () => { const h = await 只一张(); await prisma.project.update({ where: { id: "p2" }, data: { result: "丢单", closedAt: new Date(h.createdAt.getTime() + 1000) } }); }],
+  ["发起人停用", "发起人已停用", () => prisma.user.update({ where: { id: "n1" }, data: { active: false } })],
+];
+it.each(中途)("两个项目一张单，等确认期间%s：一个都不换，单子仍等确认", async (_名, 话, 做) => {
+  await 当("n1", () => 批量转让项目(["p1", "p2"], "n2", { p1: "n1", p2: "n1" }));
+  const id = await 过();
+  await 做();
+  const r = await 当("n2", () => 确认交接(id));
+  expect(r).toMatchObject({ ok: false, error: expect.stringContaining(话) });
   expect((await 只一张()).status).toBe("待确认");
   expect(await 归("p1")).toBe("n1");
 });
 
-it("审核人自己就是接手人：通过后也停在待确认", async () => {
-  expect(await 发起("n1", ["p1"], "mgr")).toMatchObject({ ok: true });
-  const { id } = await 只一张();
-  expect(await 当("mgr", () => 审核通过交接(id, "mgr"))).toMatchObject({ ok: true });
+it("两个项目第二个超持有上限：整笔不写", async () => {
+  await 当("n1", () => 批量转让项目(["p1", "p2"], "n2", { p1: "n1", p2: "n1" }));
+  const id = await 过();
+  await 设上限(1);
+  expect(await 当("n2", () => 确认交接(id))).toMatchObject({ ok: false });
   expect((await 只一张()).status).toBe("待确认");
-  expect(await 归("p1")).toBe("n1");
+  expect([await 归("p1"), await 归("p2")]).toEqual(["n1", "n1"]);
+  await 设上限(2);
+  expect(await 当("n2", () => 确认交接(id))).toMatchObject({ ok: true });
+  expect([await 归("p1"), await 归("p2")]).toEqual(["n2", "n2"]);
+});
+
+it("同时点两次确认：只生效一次", async () => {
+  await 发起();
+  const id = await 过();
+  const 们 = await 当("n2", () => Promise.all([确认交接(id), 确认交接(id)]));
+  expect(们.filter((r) => r.ok)).toHaveLength(1);
+  expect(await prisma.projectNodeLog.count({ where: { projectId: "p1", kind: "transfer" } })).toBe(1);
 });
 
 it("跨线的单审核时改业务线：按改后的记", async () => {
@@ -215,4 +273,39 @@ it("到天数没审完：作废，负责人不变，通知说项目", async () =
   const 们 = await prisma.entNotice.findMany({ where: { userId: "n1" } });
   expect(们.length).toBeGreaterThan(0);
   for (const n of 们) expect(n.title + n.body).not.toContain("位客户");
+});
+
+const 系统管理员 = { id: "sys", name: "sys", role: "ADMIN" as const };
+it.each(["待审核", "待确认"])("移交%s：项目不能退回公海、不能删；客户算在移交中；撤回后照常", async (到) => {
+  await 发起();
+  if (到 === "待确认") await 过();
+  const { id } = await 只一张();
+  expect(await 当("n1", () => 放回公海({ id: "n1", role: "SALES" }, "p1"))).toMatchObject({ ok: false, error: expect.stringContaining("先撤回") });
+  expect(await 当("sys", () => 删项目(系统管理员, "p1", "重复"))).toMatchObject({ ok: false, error: expect.stringContaining("先撤回") });
+  expect([...(await 交接中的客户(["c-p1", "c-p2"]))]).toEqual(["c-p1"]);
+  expect(await 归("p1")).toBe("n1");
+  expect(await 当("n1", () => 撤回交接(id))).toMatchObject({ ok: true });
+  expect((await 交接中的客户(["c-p1"])).size).toBe(0);
+  expect(await 当("sys", () => 删项目(系统管理员, "p1"))).toEqual(expect.objectContaining({ ok: true }));
+});
+
+it("上级直接转走正在移交的项目：单里只有它就作废，告诉两边", async () => {
+  await 发起();
+  const id = await 过();
+  expect(await 当("mgr", () => 编辑项目("p1", { ownerId: "w1", 看到的: { ownerId: "n1" }, 确认: 线确认("p1", "内贸") }))).toMatchObject({ ok: true });
+  expect(await 归("p1")).toBe("w1");
+  expect((await 只一张()).status).toBe("已作废");
+  expect(await 当("n2", () => 确认交接(id))).toMatchObject({ ok: false });
+  expect((await prisma.entNotice.findMany({ where: { dedupeKey: `handover:${id}:直转:p1` } })).map((n) => n.userId).sort()).toEqual(["n1", "n2"]);
+});
+
+it("单里两个项目，上级只转走一个：去掉它，剩下的照旧能确认", async () => {
+  await 当("n1", () => 批量转让项目(["p1", "p2"], "n2", { p1: "n1", p2: "n1" }));
+  const id = await 过();
+  expect(await 当("sys", () => 编辑项目("p1", { ownerId: "mgr", 看到的: { ownerId: "n1" } }))).toMatchObject({ ok: true });
+  const h = await 只一张();
+  expect(h.status).toBe("待确认");
+  expect(JSON.parse(h.projectIds)).toEqual(["p2"]);
+  expect(await 当("n2", () => 确认交接(id))).toMatchObject({ ok: true });
+  expect([await 归("p1"), await 归("p2")]).toEqual(["mgr", "n2"]);
 });

@@ -50,12 +50,15 @@ type 库 = Pick<Prisma.TransactionClient, "entHandover">;
  * 这几位里正在转让交接中的（同一位客户不能同时交给两个人）。交接那张表看全部：别人发起的交接也要数上；
  * 报出来的只留调用人看得到的那几位（2026-10-28：函数自己挡，不靠入口）——客户表限定着查一遍。
  * 在 看全部 里调（发起转让交接，候选已经按限定取过）= 调用方明说不限，照原样全报
+ * 名下有项目正在单独移交的也算（T-1777）：退公海、删除、合并、转客户都会把那个项目带走，要先撤回移交
  */
-export async function 交接中的客户(ids: string[], db: Pick<Prisma.TransactionClient, "entHandover" | "customer"> = prisma): Promise<Set<string>> {
+export async function 交接中的客户(ids: string[], db: Pick<Prisma.TransactionClient, "entHandover" | "customer" | "project"> = prisma): Promise<Set<string>> {
   if (!ids.length) return new Set();
   const 要 = new Set(ids);
-  const 行 = await 看全部(() => db.entHandover.findMany({ where: { kind: "转让", status: 在路上条件 }, select: { customerIds: true } }));
-  const 中 = [...new Set(行.flatMap((r) => 读ids(r.customerIds)).filter((id) => 要.has(id)))];
+  const 行 = await 看全部(() => db.entHandover.findMany({ where: { kind: "转让", status: 在路上条件 }, select: { customerIds: true, projectIds: true } }));
+  const 单转 = 行.flatMap((r) => (读ids(r.customerIds).length ? [] : 读ids(r.projectIds)));
+  const 随项目 = 单转.length ? await 看全部(() => 分段查([...new Set(单转)], (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { customerId: true } }))) : [];
+  const 中 = [...new Set([...行.flatMap((r) => 读ids(r.customerIds)), ...随项目.map((p) => p.customerId)].filter((id) => 要.has(id)))];
   if (!中.length) return new Set();
   return new Set((await 分段查(中, (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true } }))).map((c) => c.id));
 }
