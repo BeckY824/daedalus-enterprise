@@ -347,7 +347,7 @@ export const TOOLS: Tool[] = [
         ...(客户没算 ? { 别线客户说明: 别线客户不算说明 } : {}),
         ...(公话 ? { 总数说明: `客户 ${total} 位${公话}` } : {}), ...(隐藏数 ? { 已隐藏历史导入: 隐藏数 } : {}), ...(隐话 ? { 已隐藏说明: 隐话.slice(1) } : {}),
         ...归属分组(范围, !回收, { 我: 我的数, 别人: total - 我的数 - 公海数, 公海: 公海数 }), // 没查的归属不给数（T-0939）
-        ...(另有 ? { 另有, 另有说明: `另有 ${另有} 位你看得到、但不归你负责（同事或下属负责的、你在组里的项目挂的）；${total ? "用户问团队 / 下属 / 同事的才用 scope=team 查，别混进「我的客户」" : `用户没说「我负责的」、只问一共有多少，就答看得到的 ${另有} 位，并说明名下 0 位`}` } : {}),
+        ...(另有 ? { 另有, 另有说明: `另有 ${另有} 位你看得到、但不归你负责（同事或下属负责的、你在组里的项目挂的）；用户问团队 / 下属 / 同事的才用 scope=team 查，别混进「我的客户」` } : {}),
         customers: rows.map((r) => 别线.has(r.id) ? { id: r.id, name: 公海名打码(客户显名(r), true), 归属: 客户归属(me, r) } : ({ id: r.id, name: 公海名打码(客户显名(r), !!r.pool), 归属: 客户归属(me, r), phone: 公海脱敏(脱敏客户(ctx, r.id), !!r.pool)(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel ? 渠打.名(r.channel.name, r.channel.id) : null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null }) ),
       };
       // 回收日、剩余天数：和客户列表「N 天后进公海」同一个函数；客户回收没开的只在问回收时才说一句，不往每行加字
