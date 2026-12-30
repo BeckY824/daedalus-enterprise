@@ -57,6 +57,16 @@ it("列出卡点、原话和日期；记到项目打开登记框并预填", () =
   for (const t of ["重度卡点", "短期不影响", "价格"]) expect(文).toContain(t);
 }), 30_000);
 
+it("记过的那条换成「已记到」，别的照样能记；重找一遍又能记", () => 开({ __答: 成([一条(), 一条({ 话: "排期排不上" })]) }, async (page) => {
+  await 找(page);
+  await 记钮(page).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: /保\s*存/ }).click();
+  await page.getByText("已记到「项目甲」").waitFor();
+  expect(await 记钮(page).count()).toBe(1);
+  await 找(page);
+  await expect.poll(() => 记钮(page).count()).toBe(2);
+}), 30_000);
+
 it("没找到", () => 开({ __答: 成([]) }, async (page) => {
   await 找(page);
   await page.getByText("最近的沟通里没看到明显的卡点").waitFor();

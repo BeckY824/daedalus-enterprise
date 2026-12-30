@@ -30,7 +30,7 @@ const 不能记话: Record<NonNullable<卡点线索["不能记"]>, string> = {
 };
 const 别处话 = "原话来自别的沟通，会挂在该项目最近一条";
 type 可记 = 卡点线索["可记"][number];
-type 开着的 = { 线索: 卡点线索; 项: 可记; 默认: 卡点默认; 原因们: string[] };
+type 开着的 = { 钮: string; 线索: 卡点线索; 项: 可记; 默认: 卡点默认; 原因们: string[] };
 
 export default function StuckSection({ customerId, 叫, fingerprint, 能记 }: { customerId: string; 叫: string; fingerprint: string; /** 只读账号、切换别人视角 = false：能看，不摆「记到项目」 */ 能记: boolean }) {
   const b = useBusiness();
@@ -43,6 +43,8 @@ export default function StuckSection({ customerId, 叫, fingerprint, 能记 }: {
   const job = useJob<StreamJob<答>>(key);
   const [开, set开] = useState<开着的 | null>(null);
   const [取中, set取中] = useState<string | null>(null);
+  /** 这次结果里已经记过的那几条 -> 记到了哪个项目：换成一句话，免得同一条记两次。重找一遍就清空 */
+  const [记过, set记过] = useState<Record<string, string>>({});
   if (!b.projectMode) return null;
 
   const loading = job?.status === "loading";
@@ -51,6 +53,7 @@ export default function StuckSection({ customerId, 叫, fingerprint, 能记 }: {
   const 们 = job?.status === "done" ? job.value?.answer?.stuck : undefined;
   const 找 = () => {
     if (AI已用完) return;
+    set记过({});
     runStream<答>(key, { mode: "stuck", customerId }, undefined, { 名: `${叫} 的找卡点`, 去: `/customers/${customerId}` });
   };
   const 记 = async (线索: 卡点线索, 项: 可记, 钮: string) => {
@@ -59,7 +62,7 @@ export default function StuckSection({ customerId, 叫, fingerprint, 能记 }: {
       const r = await 卡点登记料Action();
       if (!r.ok) return void message.error(r.error);
       if (!r.默认) return void message.error("你现在记不了卡点");
-      set开({ 线索, 项, 默认: r.默认, 原因们: r.原因们 });
+      set开({ 钮, 线索, 项, 默认: r.默认, 原因们: r.原因们 });
     } catch {
       message.error("没打开，请检查网络后重试");
     } finally {
@@ -102,7 +105,9 @@ export default function StuckSection({ customerId, 叫, fingerprint, 能记 }: {
             <div className="rec-ai-draft-t">麦麦概括：{x.话}</div>
             <div>{x.日期}「{x.原话}」</div>
             {能记 && (
-              x.不能记 ? (
+              记过[钮] ? (
+                <div>已记到「{记过[钮]}」</div>
+              ) : x.不能记 ? (
                 <div>{不能记话[x.不能记]}</div>
               ) : !单 ? (
                 <Dropdown trigger={["click"]} menu={{ items: x.可记.map((p) => ({ key: p.项目id, label: !p.别处 ? `${p.项目名}（原话在这）` : p.项目名 })), onClick: ({ key: id }) => void 记(x, x.可记.find((p) => p.项目id === id)!, 钮) }}>
@@ -128,6 +133,7 @@ export default function StuckSection({ customerId, 叫, fingerprint, 能记 }: {
           沟通们={[开.项.沟通]}
           说明={`记到「${开.项.项目名}」${开.项.别处 ? `。${别处话}` : ""}`}
           预填={{ 键: 开.线索.话, type: 开.线索.类型, impact: 开.线索.影响, reasons: 开.线索.原因, resourceRequest: 开.线索.资源 }}
+          on存好={() => set记过((旧) => ({ ...旧, [开.钮]: 开.项.项目名 }))}
           onClose={() => set开(null)}
         />
       )}
