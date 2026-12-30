@@ -15,7 +15,7 @@ import PageBack from "@/components/PageBack";
 import InlineConfirm from "@/components/InlineConfirm";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useBusiness } from "@/lib/business-client";
-import type { 离职待交接, 交接客户, 交接项目, 等确认 } from "@/lib/enterprise/offboard-handover";
+import type { 离职待交接, 交接客户, 交接项目, 等确认 } from "@/lib/enterprise/offboard-handover"; import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import * as 成员动作 from "../../settings/actions"; import { 停用录音后果 } from "@/lib/enterprise/rec-pending-words"; import { 停用转让后果 } from "@/lib/enterprise/offboard-void-words";
 import { 停用清点 } from "../../settings/member-status-actions";
 import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
@@ -32,6 +32,7 @@ import { HandoverSplit, 分线在等话 } from "./HandoverSplit";
 import { 成行, type 待交接行 } from "./handover-rows";
 import { 滚到并闪 } from "@/lib/flash";
 import CardTable from "../attach/CardTable";
+import HandoverCrossLine, { 交前看, type 交接预看函数, type 跨线单 } from "./HandoverCrossLine";
 
 type 人 = { id: string; name: string; 暂停话?: string }; // 暂停话：被管理员暂停接收的原因，有 = 下拉置灰（服务端另有同一道拦）
 export type 同线料 = { 行线: Record<string, 线名 | null>; 线成员: Record<线名, string[]> };
@@ -42,7 +43,9 @@ export type 同线料 = { 行线: Record<string, 线名 | null>; 线成员: Reco
  * 11-13 起交了只是发起：接手人确认前这一行显示「等 X 确认」（满 7 天带「已等 N 天」），不能再交，发起人 / 总管理可改接手人、撤回。
  * 名字、客户名都可能很长：表格固定列宽、单元格省略号，1024 宽也不横向溢出
  */
-export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均冷却 = {}, 同线, 项目模式, 系统管理员, 下属, 三态开 = false, 定位id, 人工 = null }: {
+export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均冷却 = {}, 同线, 项目模式, 系统管理员, 下属, 三态开 = false, 定位id, 人工 = null, 跨线预看 }: {
+  /** T-1752：单条交接前的跨线预看（page 传）；没给 = 点了直接走 */
+  跨线预看?: 交接预看函数;
   /** 1212A-70c：服务端算好的对象线（键「c:客户id」「p:项目id」）和各线能接的人，下拉只列同线的人 */
   同线?: 同线料;
   /** 通知链接带来的 ?focus=<停用同事 id>：滚到那张卡并高亮（E-945 二） */
@@ -101,7 +104,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
       {人们.length && !筛后.length ? (
         <Card className="wmod"><FilterEmpty 话="没有符合条件的离职成员" 重置={() => { set词(""); set成员(undefined); set页(1); }} /></Card>
       ) : 人们.length ? (
-        <>{本页.map((p) => <PersonCard key={p.id} p={p} 人工={人工} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}</>
+        <>{本页.map((p) => <PersonCard key={p.id} p={p} 跨线预看={跨线预看} 人工={人工} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}</>
       ) : (
         <Card className="wmod"><EmptyBlock title="没有待交接的离职成员" hint="有人离职、名下还有没交走的，会列在这里" /></Card>
       )}
@@ -146,7 +149,7 @@ function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手�
   );
 }
 
-function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目模式, 定位 = false, 人工 = null }: { 人工?: 人工料 | null; 同线?: 同线料; p: 离职待交接; 候选: 人[]; 平均候选: 人[]; 冷却?: Record<string, string[]>; 项目模式: boolean; 定位?: boolean }) {
+function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目模式, 定位 = false, 人工 = null, 跨线预看 }: { 跨线预看?: 交接预看函数; 人工?: 人工料 | null; 同线?: 同线料; p: 离职待交接; 候选: 人[]; 平均候选: 人[]; 冷却?: Record<string, string[]>; 项目模式: boolean; 定位?: boolean }) {
   const 视图中 = useViewAs();
   const b = useBusiness();
   // 1212A-70c：候选只列和这一行 / 这一包同线的人
@@ -202,12 +205,19 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   /** ls.ho.one：选人框挑好人，按钮写明「交给 X」，点了就交；交后这一行变「等 X 确认」 */
   const 交这行 = async (kind: "c" | "p", id: string, to: string | undefined) => {
     if (!to) return;
-    const 交 = () => 做(`${kind}:${id}`, () => (kind === "c" ? 交客户(p.id, id, to) : 交项目(p.id, id, to)));
+    const 对象 = kind === "c" ? { 客户: id } : { 项目: id };
+    const 发 = (给: string, 确认?: 线确认[]) => 做(`${kind}:${id}`, () => (kind === "c" ? 交客户 : 交项目)(p.id, id, 给, ...(确认 ? [确认] : [])));
+    // T-1752：要确认业务线（或预看回拒）的弹框办；不用确认的和原来一样往下走
+    const 看 = await 交前看(跨线预看, p.id, to, 对象);
+    if (看.弹) return set跨({ 对象, to, 看: 看.弹, 发, 选: (v) => set选了((m) => ({ ...m, [`${kind}:${id}`]: v })), ...行候选(kind, id) });
+    const 交 = () => 发(to, 看.确认);
     // 1212A-70g：发起前问服务端「有没有别线项目要留下」；有就先摆出来让人确认，没有（或问不到）= 和原来一样直接交
-    const 留 = await 交接前留别线(p.id, to, kind === "c" ? { 客户: id } : { 项目: id }).catch(() => null);
+    const 留 = await 交接前留别线(p.id, to, 对象).catch(() => null);
     if (!留) return 交();
     void 问后果({ 题: `交给「${名(to)}」`, 后果: [{ 标: "留在原处", 级: "警", 话: 留.话 }, { 标: "之后", 话: `「${名(to)}」确认后才转过去，确认前还在「${p.name}」名下` }], 是: `交给 ${名(to)}`, 危: false, 做: 交 });
   };
+
+  const [跨, set跨] = useState<跨线单 | null>(null);
 
   const 改成 = async () => {
     if (!改 || !新) return;
@@ -481,6 +491,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
         })} />
       </Modal>
       {后果框}
+      {跨 && <HandoverCrossLine 单={跨} fromId={p.id} 预看={跨线预看!} 名={名} 问留={(给) => 交接前留别线(p.id, 给, 跨.对象).catch(() => null)} 选人={(值, on变) => <PickTaker 候选={跨.人们} 无人话={跨.话} 不要={p.id} value={值} onChange={on变} />} 关={() => set跨(null)} />}
     </Card>
   );
 }
