@@ -52,6 +52,18 @@ it("搜到收着的接收日历项：跳到项事件 / 地址 # 都把它展开�
   }
 }, 60_000);
 
+it("接收日历不再登记请假：展开后只剩三个时段开关，下面那句指向「接收新线索」", async () => {
+  const { page, errors } = await 开页(browser, 日历包, {}, 390, "#profile.receive_night");
+  try {
+    await page.getByTestId("receive-cal-set").waitFor({ timeout: 3000 });
+    expect(await page.getByTestId("receive-cal-set").getByRole("switch").count()).toBe(3);
+    expect(await page.locator('[data-testid^="receive-leave"], [data-testid="receive-sw-请假"]').count()).toBe(0);
+    expect(await page.locator(".receive-cal-legend").textContent()).toContain("请假或工作日不想接收，关掉「接收新线索」；回来记得打开");
+    expect(搜到("请假开始日期")).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
 it("390：只看星标空表不能左右拖，提示还在", async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
   try {

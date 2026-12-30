@@ -246,7 +246,6 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
   const 冷天数 = 冷档of(规则);
   for (const u of 冷.keys()) if (!给.has(u)) 给.set(u, []);
   const key = `tri-daily:${今天}`;
-  const 角色 = new Map<string, string>(新功能开着(冷项目三选一开关) ? (await 分段查([...冷.keys()], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, role: true } }))).map((x) => [x.id, x.role] as [string, string]) : []);
   const 名 = 给.size ? await 人名([...new Set([...给.values()].flat().map((x) => x.负责人)), ...[...冷.values()].flatMap((c) => [...c.代收, ...c.上级, ...c.总管, ...(c.用满 ?? []), ...(c.结果 ?? [])].map((x) => x.负责人))]) : new Map<string, string>();
   let 记了 = 0;
   for (const [u, 条们] of 给) {
@@ -254,7 +253,7 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
     // 把冷项目行单独成第二条通知（链接 = 冷项目页、仍是每天一条，不按项目发）；只有冷项目行就一条、链接直接指列表。
     // 只有「选择结果」或「负责人已停用代收」的行不指列表（结束 / 放回的项目、停用负责人的项目列表里看不到）
     let 冷收 = 冷.get(u);
-    if (冷收 && 新功能开着(冷项目三选一开关)) 冷收 = await 按人写客户名(冷收, u, 角色.get(u) ?? "SALES");
+    if (冷收 && 新功能开着(冷项目三选一开关)) 冷收 = await 按人写客户名(冷收, u);
     const 有冷行 = !!冷收 && Object.values(冷收).some((x) => (x as unknown[] | undefined)?.length);
     const 列表看得到 = !!冷收 && 新功能开着(冷项目三选一开关) && !!(冷收.负责.length || 冷收.代收.length || 冷收.上级.length || 冷收.总管.length || 冷收.待选?.length || 冷收.用满?.length);
     const 冷链接 = 列表看得到 ? 冷项目页 : "/customers";

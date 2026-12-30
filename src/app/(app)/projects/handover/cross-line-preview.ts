@@ -23,7 +23,7 @@ import { getBusiness } from "@/lib/business";
 import { 平均预看, type 分法 } from "@/lib/enterprise/handover-average-send";
 import { 整理线筛选, type 线筛选 } from "@/lib/enterprise/handover-line-filter";
 
-/** 同 customers/cross-line-preview.ts 的 预看位（块界线不许从客户块引，这里照写） */
+/** 同 lib/enterprise/cross-line-preview.ts 的 预看位（块界线不许从客户块引，这里照写） */
 type 预看位 = Omit<跨线位, "对象"> & { 客户名: string; 对象: (跨线位["对象"][number] & { 名: string })[] };
 type 结果 = { 位们: 预看位[]; 能发起: boolean; 拒: string | null };
 
@@ -43,7 +43,7 @@ async function 带名(位们: 跨线位[]): Promise<预看位[]> {
 
 export async function 交接跨线预看(fromId: string, toId: string, 对象: 单条对象 | { 全部: true; 筛?: 交接筛选 }): Promise<结果> {
   const me = await requireUser();
-  if (!(await 能交接(me, typeof fromId === "string" ? fromId : ""))) throw new Error("FORBIDDEN"); // 先认人、先挡没资格的（同 交接前留别线）
+  if (!(await 能交接(me, typeof fromId === "string" ? fromId : ""))) throw new Error("FORBIDDEN"); // 先认人、先挡没资格的（同 交接平均）
   const 空: 结果 = { 位们: [], 能发起: true, 拒: null };
   const org = await 权限组织();
   if (!org || typeof toId !== "string" || !toId || toId === fromId) return 空;
@@ -55,12 +55,13 @@ export async function 交接跨线预看(fromId: string, toId: string, 对象: �
     let 核: Awaited<ReturnType<typeof 整批预核>>;
     let 范围: Awaited<ReturnType<typeof 范围of>>;
     if (!单) {
-      const 客户ids = await 整批客户(fromId, 整理筛选(给.筛));
-      if (!客户ids.length) return 空;
+      const 筛 = 整理筛选(给.筛), 全部 = !筛选了(筛);
+      const 客户ids = await 整批客户(fromId, 筛);
+      if (!客户ids.length && !全部) return 空; // 整包：没有客户也可能有别人客户上的项目
       const 带项目 = (await getBusiness()).projectMode === true;
-      核 = await 整批预核(prisma, org, me.id, fromId, toId, 客户ids, 带项目);
+      核 = await 整批预核(prisma, org, me.id, fromId, toId, 客户ids, 带项目, 全部);
       if (!核) return 空;
-      范围 = await 整批范围(prisma, 客户ids, 带项目, fromId, toId);
+      范围 = await 整批范围(prisma, 客户ids, 带项目, fromId, toId, 全部);
     } else {
     // 和发起时认的「还在 TA 名下」同一个条件
     const 还归 = "项目" in 单

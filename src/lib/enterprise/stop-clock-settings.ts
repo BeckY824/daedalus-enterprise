@@ -156,13 +156,13 @@ export async function 删请假(userId: string, id: string, 现在: Date = 接�
 }
 /**
  * 点亮 / 点灭某一天（付费）；receive = null 清掉这一天的例外。只许设周末和节假日那几天：
- * 工作日点灭要拒（请用请假），工作日点亮没有意义也拒（E-1144）
+ * 工作日点灭要拒（不想接收关「接收新线索」），工作日点亮没有意义也拒（E-1144）
  */
 export async function 设日例外(userId: string, 日: string, receive: boolean | null, 现在: Date = 接收现在()): Promise<string | null> {
   if (!校日(日)) return "日期格式不对";
   if (receive !== null) {
     await 刷新公司自定日();
-    if (真日历().日类型(日) === "工作日") return receive ? "这天是工作日，本来就接收，不用点亮" : "工作日不能点灭，请用「请假」";
+    if (真日历().日类型(日) === "工作日") return receive ? "这天是工作日，本来就接收，不用点亮" : "工作日不能点灭，不想接收请关掉「接收新线索」";
   }
   await 改并记版本(userId, 现在, async (tx) => {
     if (receive === null) return (await tx.entReceiveDay.deleteMany({ where: { userId, day: 日 } })).count > 0;
