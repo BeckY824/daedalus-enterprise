@@ -34,7 +34,7 @@ const 打包 = async () => (await build({
     const 客户=级别.map((l,i)=>({id:'c'+(i+1),name:'某某超长公司名'.repeat(i===0?8:1)+(i+1),项目数:i,...(l?{级别:l}:{})}));
     const 人们=[{id:'a',name:'离职甲',上级:'上级',交接中:false,单条等确认,客户,项目,其余:{线索:2,渠道:0,主渠道:0,待办:0}}];
     window.__go=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
-      <HandoverView 人们={人们} 候选={候选} 平均候选={{a:候选.filter((u)=>u.id!=='a')}} 平均冷却={{a:冷却}} 同线={同线} 项目模式 系统管理员 下属={[]}/></BusinessProvider></App></ConfigProvider>);
+      <HandoverView 人们={人们} 候选={候选} 平均候选={{a:候选.filter((u)=>u.id!=='a')}} 平均冷却={{a:冷却}} 同线={同线} 跨线预看={window.__跨} 平均预看={window.__跨&&(async()=>({位们:[],能发起:true,拒:null,分法:[],单列:[]}))} 项目模式 系统管理员 下属={[]}/></BusinessProvider></App></ConfigProvider>);
   ` }, bundle: true, write: false, format: "iife", jsx: "automatic",
   alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent",
 })).outputFiles[0].text;
@@ -226,6 +226,27 @@ it("T-0877 只勾 1 位走整包、有和 TA 不同业务线的项目：打开�
     await expect.poll(() => 框.innerText()).toContain("别线项目留在原负责人名下");
     await 框.getByRole("button", { name: "全部交给 TA" }).click();
     await expect.poll(() => 调(page)).toEqual([["交接平均", "a", ["x"], []]]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("T-1752 只勾 1 位走整包、别人客户上的别线项目：问的是 跨线预看（全部），框里列得出、选完能发起", async () => {
+  const { page, errors } = await 开(1280, 有项目);
+  try {
+    // 页面已经挂上，重挂一次带上预看
+    await page.goto("http://src.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 有项目 });
+    await page.evaluate(() => {
+      Object.assign(window, { __跨: async () => ({ 能发起: true, 拒: null, 位们: [{ 客户id: "o", 客户名: "同事的客户", 需确认: true, 四样: { 接手人线: "内贸" }, 对象: [{ 种: "项目", id: "p1", 原负责人: "a", 原线: "外贸", 名: "虚构项目" }] }] }) });
+      (window as unknown as Record<string, () => void>).__go();
+    });
+    const { 框 } = await 只勾(page, 1);
+    await 框.getByRole("button", { name: "全部交给 TA" }).click();
+    const 弹 = page.getByRole("dialog").filter({ has: page.getByTestId("cross-line") });
+    expect(await 弹.innerText()).toContain("7 位客户");
+    expect(await 弹.innerText()).not.toContain("交给「」");
+    await 弹.getByRole("radio", { name: "内贸" }).click();
+    await 弹.getByRole("button", { name: "交给 接手甲" }).click();
+    await expect.poll(() => 调(page)).toEqual([["交接平均", "a", ["x"], [], undefined, [{ 种: "项目", id: "p1", 原负责人: "a", 原线: "外贸", 新线: "内贸" }], undefined]]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);
