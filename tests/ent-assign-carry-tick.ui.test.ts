@@ -25,7 +25,7 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import {AssignLeadModal,AssignedOutButton,useBatchAutoAssign} from '@/app/(app)/leads/AssignLead';
-    function 批量({选项,名}){const 分=useBatchAutoAssign(()=>'分了',选项);return <>{分.框}<button onClick={()=>void 分(['p1','p2'],()=>{},[{id:'p1',ownerId:'m1'},{id:'p2',ownerId:null}])}>{名}</button></>}
+    function 批量({选项,名}){const 分=useBatchAutoAssign(()=>'分了',选项);return <>{分.框}<button onClick={()=>void 分(['p1','p2'],()=>{},window.__行||[{id:'p1',ownerId:'m1'},{id:'p2',ownerId:null}])}>{名}</button></>}
     function 壳(){const [lead,set]=React.useState(null);return <App><button onClick={()=>set({id:'p1',name:'某项目',ownerId:'m1',项目:true})}>开弹窗</button><button onClick={()=>set({id:'l1',name:'老线索',ownerId:'m1'})}>开老线索</button><批量 选项={{项目:true}} 名="批量分项目"/><批量 名="批量分老线索"/><AssignLeadModal lead={lead} 关={()=>set(null)}/><AssignedOutButton/></App>}
     window.__画=()=>createRoot(document.getElementById('root')).render(<壳/>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
@@ -254,6 +254,23 @@ it("批量自动分配·项目：先一个框写清「将分 N 条」、一起�
   await page.getByRole("button", { name: "批量分项目" }).click();
   await 批量框(page).getByRole("button", { name: "分出去 2 条" }).click();
   await page.waitForFunction(() => ((window as unknown as 窗).__调 ?? []).some((x) => x[0] === "批量自动分配"));
+  expect(errors).toEqual([]); await page.close();
+});
+
+it("批量自动分配·有虚线下属的行：框里和按钮按能分的条数算，分完一句汇总；全是只能看的不出框", async () => {
+  const { page, errors } = await 开页({ 带走: 带走预览 });
+  const 设行 = (行: unknown) => page.evaluate((v) => { (window as unknown as { __行: unknown }).__行 = v; }, 行);
+  await 设行([{ id: "p1", ownerId: "m1", customerId: "c1", 虚线只读: "虚线上级只读" }, { id: "p2", ownerId: null, customerId: "c2" }]);
+  await page.getByRole("button", { name: "批量分项目" }).click();
+  await 批量框(page).waitFor();
+  expect(await 批量框(page).innerText()).toContain("分出 1 条，1 条你只能看、不分");
+  expect(await 调了(page, "分配带走的项目")).toEqual([["分配带走的项目", ["p2"]]]);
+  await 批量框(page).getByRole("button", { name: "分出去 1 条" }).click();
+  await page.locator(".ant-message", { hasText: "自动分配：" }).waitFor();
+  await 设行([{ id: "p1", ownerId: "m1", customerId: "c1", 虚线只读: "虚线上级只读" }, { id: "p2", ownerId: "m1", customerId: "c2", 虚线只读: "虚线上级只读" }]);
+  await page.getByRole("button", { name: "批量分项目" }).click();
+  await page.locator(".ant-message", { hasText: "勾选的 2 条你只能看、不分" }).waitFor();
+  expect((await 调了(page, "批量自动分配")).length).toBe(1);
   expect(errors).toEqual([]); await page.close();
 });
 
