@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     const 偏好 = await 读想法偏好of(me.id);
     if (new URL(req.url).searchParams.get("kinds")) return 回({ 开着: true, 想法: [], 关: 偏好.关 });
     const 现在 = new Date();
-    const 料 = await 读想法料(me, 现在);
+    const 料 = await 读想法料(me, 现在, 偏好);
     return 回({ 开着: true, 想法: 料 ? 出想法(料, 偏好, 现在) : [], 关: 偏好.关 });
   } catch (e) {
     console.error("[home-ideas] 没取到", (e as Error | null)?.name ?? "未知错误");
