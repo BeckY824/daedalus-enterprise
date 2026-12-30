@@ -1,7 +1,7 @@
 /**
  * T-0423 接收设置分档（E-1414 / E-1416 选 A）· 连库用例：
- * 标准版只认「接收新线索」一个开关；接收日历、单日点亮、请假起止、夜间 / 周末 / 节假日三个时段开关挂付费开关 receive-calendar。
- * 付费开关关着：分配侧只看「接收」（请假、点灭、周末假日关都不挡分配），计时侧用旧口径（夜里、休息日一律顺延）；开着：照原来细判断。
+ * 标准版只认「接收新线索」一个开关；接收日历、单日点亮、夜间 / 周末 / 节假日三个时段开关挂付费开关 receive-calendar。
+ * 付费开关关着：分配侧只看「接收」（点灭、周末假日关都不挡分配），计时侧用旧口径（夜里、休息日一律顺延）；开着：照原来细判断。
  * 日子全从「今天往后现扫」，时钟用注入的时刻，不写死日历日期。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -11,7 +11,7 @@ import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { 北京日, 是工作日, 刷新公司自定日, 设公司自定日, 设免打扰 } from "@/lib/enterprise/cn-workday";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 设停表开关, 存停表设置, 加请假, 设日例外, 停表不接收原因, 停表不接收名单, 读停表版本 } from "@/lib/enterprise/stop-clock-settings";
+import { 设停表开关, 存停表设置, 设日例外, 停表不接收原因, 停表不接收名单, 读停表版本 } from "@/lib/enterprise/stop-clock-settings";
 import { 接收日历开着, 付费项被拦话, 付费项们 } from "@/lib/enterprise/receive-tier";
 
 const 日 = 24 * 3600 * 1000;
@@ -46,17 +46,6 @@ describe("1 付费开关本身：没设 = 关，显式 true 才开", () => {
 });
 
 describe("2 分配侧：标准版只看「接收」", () => {
-  it("请假中：标准版照分（请假是付费项），付费开着才挡", async () => {
-    const u = await 建人("请假人");
-    const d = await 找日(false);
-    await 加请假(u, d, d, 中午(d));
-    await 付费(false);
-    expect(await 停表不接收原因(u, 中午(d)), "标准版请假不挡分配").toBeNull();
-    expect(await 停表不接收名单(中午(d)), "名单里也没有他").not.toContain(u);
-    await 付费(true);
-    expect(await 停表不接收原因(u, 中午(d)), "付费开着：请假中不接收").toBe("请假中");
-    expect(await 停表不接收名单(中午(d))).toContain(u);
-  });
   it("休息日关了周末接收 / 点灭某天：标准版照分，付费开着才挡", async () => {
     const u = await 建人("周末人");
     const 休 = await 找日(true);
@@ -83,14 +72,18 @@ describe("2 分配侧：标准版只看「接收」", () => {
   });
 });
 
-describe("3 计时侧：标准版用旧口径（夜里、休息日一律顺延，请假和点亮不算）", () => {
+describe("3 计时侧：标准版用旧口径（夜里、休息日一律顺延，历史请假和点亮不算）", () => {
   it("付费关：版本表里最后一份是 接收 + 其余全关、无请假无例外；付费开：按本人存的", async () => {
     const u = await 建人("计时人");
     const d = await 找日(false);
     await 存停表设置(u, { 周末: true, 节假日: true, 夜间: true }, 中午(d));
-    await 加请假(u, d, d, 中午(d));
     const 休 = await 找日(true);
     await 设日例外(u, 休, true, 中午(d));
+    // 请假已不能登记：直接写一行带请假的旧版本，接在最后一版后面
+    const 末版 = await prisma.entReceiveVersion.findFirstOrThrow({ where: { userId: u }, orderBy: { effectiveAt: "desc" } });
+    await prisma.entReceiveVersion.create({
+      data: { userId: u, effectiveAt: new Date(末版.effectiveAt.getTime() + 1), snapshot: JSON.stringify({ ...JSON.parse(末版.snapshot), 请假: [{ 起: d, 止: d }] }) },
+    });
     await 付费(false);
     const 窄 = (await 读停表版本(u, 中午(d))).at(-1)!.上下文;
     expect(窄.设置, "标准版：只剩接收").toEqual({ 接收: true, 夜间: false, 周末: false, 节假日: false, 请假: false });
@@ -112,15 +105,15 @@ describe("3 计时侧：标准版用旧口径（夜里、休息日一律顺延�
 });
 
 describe("4 付费项改动被拦：接收之外的任何一项都要付费开着", () => {
-  it("付费项们 = 夜间 / 周末 / 节假日 / 请假；只改「接收」不拦；带付费项的按付费开关判", async () => {
-    expect([...付费项们].sort()).toEqual(["夜间", "节假日", "请假", "周末"].sort());
+  it("付费项们 = 夜间 / 周末 / 节假日；只改「接收」不拦；带付费项的按付费开关判", async () => {
+    expect([...付费项们].sort()).toEqual(["夜间", "节假日", "周末"].sort());
     await 付费(false);
     expect(付费项被拦话({ 接收: false })).toBeNull();
     expect(付费项被拦话({ 接收: true, 周末: false })).toMatch(/付费/);
-    expect(付费项被拦话({ 请假: true })).toMatch(/付费/);
+    expect(付费项被拦话({ 节假日: true })).toMatch(/付费/);
     expect(付费项被拦话("日历")).toMatch(/付费/);
     await 付费(true);
-    expect(付费项被拦话({ 夜间: true, 请假: true })).toBeNull();
+    expect(付费项被拦话({ 夜间: true, 节假日: true })).toBeNull();
     expect(付费项被拦话("日历")).toBeNull();
   });
 });
