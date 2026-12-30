@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   stub(/coach-topic-actions$/, "const f=async()=>({ok:true});export const 发主题动作=f,回复主题动作=f,关闭主题动作=f,删主题动作=f,认可回复动作=f,撤回认可动作=f,改一句动作=f;");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   const 空跑 = "async()=>({ok:true})";
-  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新&&window.__刷新()},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新&&window.__刷新()},push(u){window.__push=u;window.__走时记号=window.__在离开?.(location.pathname)},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "/* 顺序同真的 next/link：a 自己的 onClick 里就跳，外层冒泡再拦来不及 */export default function L({prefetch,onClick,...p}){return <a {...p} onClick={e=>{onClick&&onClick(e);if(!window.__跳||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();window.__跳.push(p.href)}}/>}");
   stub(/^\.{1,2}\/actions$|^@\/app\/\(app\)\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};export const 看板推进预检=async(...a)=>{(window.__预检||=[]).push(a);return window.__预检回??{ok:true,还差:[]}},改项目节点=async(...a)=>{(window.__改节点||=[]).push(a);return window.__改节点回??{ok:true}},记完成节点被拦=async(...a)=>{(window.__被拦||=[]).push(a)},终止项目进程=async(...a)=>{(window.__终止||=[]).push(a);return window.__终止回??{ok:true}},勾项目交付=f,勾项目已开票=async(...a)=>{(window.__开票||=[]).push(a);return window.__开票回??{ok:true,变了:true}},删除项目=f,放回项目公海=async(...a)=>{(window.__放回||=[]).push(a);return{ok:true}},项目放回额度预告=async(...a)=>window.__放回预告??{会挂起:0,已用:0,审批人:null},领取项目=f,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);return window.__编辑回||{ok:true}},改项目画像Action=async(...a)=>{(window.__画像存||=[]).push(a);return window.__画像回||{ok:true}},改项目沟通=async(...a)=>{(window.__改沟通||=[]).push(a);return window.__改沟通回??{ok:true}},删项目沟通=async(...a)=>{(window.__删沟通||=[]).push(a);return{ok:true}},加项目组员=f,换项目组员角色=f,移出项目组员=f,填项目结算=async(...a)=>{(window.__填结算||=[]).push(a);if(window.__填结算抛)throw new Error('断网');return window.__填结算回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async(...a)=>{(window.__确认结算||=[]).push(a);await new Promise(r=>setTimeout(r,60));if(window.__确认结算抛)throw new Error('断网');return window.__确认结算回??{ok:true,变了:true,状态:'已确认',固定了提成:true}},撤销项目结算确认=async(...a)=>{(window.__撤销结算||=[]).push(a);if(window.__撤销结算抛)throw new Error('断网');return window.__撤销结算回??{ok:true,变了:true,状态:'待确认',退回提成:1}},改项目已开票金额=async(...a)=>{(window.__改开票||=[]).push(a);return window.__改开票回??{ok:true,变了:true,状态:'已确认'}};`));
   stub(/^\.\.\/commission-actions$|^@\/packs\/finance\/ui\/projects\/commission-actions$/, `const f=${空跑};export const 存项目底价=async(...a)=>{(window.__存底价||=[]).push(a);if(window.__存底价抛)throw new Error('断网');return window.__存底价回??{ok:true,变了:true}},存提成分配=f,更正实际提成=f;`);
@@ -60,6 +60,7 @@ beforeAll(async () => {
     const 详情=(企业)=><ProjectDetail p={{...基,企业版:企业,能记沟通:企业,提成:企业?提成:null,...(企业?{项目来源:{name:'渠道'+串,跟客户:true},channelId:null,已立项天数:28,渠道们:[],aiEnabled:true,level:'A',所在地:{addrCountry:'中国',addrProvince:'广东省',addrCity:'深圳市'+'市'.repeat(30),addrDistrict:'南山区',location:'科技园'+串}}:{})}} 能改={true} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={企业?{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}:null}/>;
     const 包=(x)=><ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><原因手写Provider 门槛={window.__手写||null}>{x}</原因手写Provider></BusinessProvider></App></ConfigProvider>;
     window.__render=(企业)=>root.render(包(详情(企业)));
+    import {正在离开} from '@/lib/leaving';window.__在离开=正在离开;
     /* 10-29 沟通「…」→ 修改 / 删除；下一步 = 一句话 + 可选时间 */
     /* 合并客户第二批 2a：项目详情页「⋯」里的「并进另一个项目」点了经 merge-bridge 叫 合并口 开框；合并口 放个探针，把请求写出来 */
     const 并探针=()=>{const {请求,收}=React.useContext(合并桥);return 请求?<div data-testid="pm-probe">{请求.种+'|'+请求.projectId}<button onClick={收}>收</button></div>:null};
@@ -556,7 +557,7 @@ for (const 宽 of [390, 1024, 1280, 1366]) {
 it("390px 交付卡「已备货」手上点不了（T-1414）：下拉里灰着，面板底下写现在该谁办，点了不发请求", async () => {
   const { page, errors } = await open(true, 390);
   try {
-    const 话 = "等生产管理点「货已备好」";
+    const 话 = "等生产管理在「发货待办」点「货已备好」";
     await page.evaluate((v) => (window as unknown as { __over: (x: object) => void }).__over({ 备货物流: { 备货状态: "生产中", 备货选项: [{ value: "生产中", label: "生产中" }, { value: "已备货", label: "已备货", disabled: true }], 备货去哪: v, 物流状态: { 值: null, 选项: ["待发货"] }, 物流单号: null } }), 话);
     const 编辑们 = () => page.evaluate(() => ((window as unknown as { __编辑?: unknown[] }).__编辑 ?? []).length);
     const 卡 = page.locator(".ant-card").filter({ has: page.locator(".ant-card-head-title", { hasText: /^交付$/ }) }).first();
@@ -5622,3 +5623,126 @@ it("单独的项目页：点「去客户页补联系方式」照旧跳到客户�
     await expect.poll(() => 跳过(page)).toEqual(["/customers/c1"]);
   } finally { await page.close(); }
 }, 60_000);
+
+/* T-1757：办完自己看不到这个项目了，跳走时记号在（404 页据此只说「正在返回」，不闪「没有找到」） */
+type 走窗 = { __push?: string; __走时记号?: boolean; __在离开: (p: string) => boolean; __编辑回?: unknown; __转: () => void };
+const 走了没 = (page: import("playwright").Page) => page.evaluate(() => { const w = window as unknown as 走窗; return { 去: w.__push ?? null, 记号: w.__走时记号 ?? null }; });
+async function 办转让(page: import("playwright").Page) {
+  await page.evaluate(() => (window as unknown as 走窗).__转());
+  await page.locator(".page-head-a").getByRole("button", { name: "项目转让" }).click();
+  const 窗 = page.getByRole("dialog").filter({ hasText: "项目转让" });
+  await 窗.getByRole("combobox", { name: "转给谁" }).click();
+  const 下拉 = page.locator(".ant-select-dropdown:visible .ant-select-item-option");
+  await expect.poll(() => 下拉.allInnerTexts()).toEqual(["接手乙"]);
+  await 下拉.first().click();
+  await 窗.getByRole("button", { name: /确认转让/ }).click();
+}
+
+it("T-1757 项目转让后自己看不到：回项目列表，记号在", async () => {
+  const { page, errors } = await open(true, 1280);
+  try {
+    await 办转让(page);
+    await expect.poll(() => 走了没(page)).toEqual({ 去: "/projects", 记号: true });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("T-1757 项目转让没成：留在详情，记号撤掉", async () => {
+  const { page, errors } = await open(true, 1280);
+  try {
+    await page.evaluate(() => { (window as unknown as 走窗).__编辑回 = { ok: false, error: "测试：没转成" }; });
+    await 办转让(page);
+    await expect.poll(() => page.locator("body").innerText()).toContain("测试：没转成");
+    expect(await 走了没(page)).toEqual({ 去: null, 记号: null });
+    expect(await page.evaluate(() => (window as unknown as 走窗).__在离开(location.pathname))).toBe(false);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("T-1757 项目退回公海：回项目列表，记号在", async () => {
+  const { page, errors } = await 覆盖(1280, { 能放公海: true });
+  try {
+    await page.locator(".page-head-a").getByRole("button", { name: "项目退回公海" }).click();
+    await page.getByRole("dialog").filter({ hasText: "把项目退回公海？" }).getByRole("button", { name: "项目退回公海" }).click();
+    await expect.poll(() => 走了没(page)).toEqual({ 去: "/projects", 记号: true });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("T-1757 删除项目：回项目列表，记号在", async () => {
+  const { page, errors } = await 覆盖(1280, { 企业版: false, 能删: true });
+  try {
+    await page.getByRole("button", { name: /更多/ }).first().click();
+    await page.getByRole("menuitem", { name: "删除项目" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /删\s*除/ }).click();
+    await expect.poll(() => 走了没(page)).toEqual({ 去: "/projects", 记号: true });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+/* T-1758：判定弹窗里点缺项，弹窗关完才去填；这一次不把焦点还给「打开线索验证」，平常关掉照旧还 */
+describe("判定弹窗里点缺项去填（T-1758）", () => {
+  const 四项 = ["需求描述（成交需求）", "需求（需求状态）", "项目级别", "项目标签"];
+  const 场 = { phase: "线索", node: "线索验证", level: null, 必填: null, 有效沟通差: 四项,
+    成交钱: { dealDemand: null, contractAmount: null, contractCurrency: "CNY", depositAmount: null, depositCurrency: "CNY" },
+    项目新字段: { painPoints: null, contractStatus: null }, 项目标签: { 值: null, 选项: ["重点"] },
+    线索验证: { 判定: "暂未判定", 待: null, 无效原因: null, 复核结果: null, 最终结果: null, 终验: null, 初判即终判: true, 叫法: "暂未验证", 我能: "初判", 痕: [] } };
+  const 开场 = async (width: number, 少动 = false) => {
+    const { page, errors } = await open(true, width);
+    if (少动) await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate((v) => (window as unknown as { __缺: (x: unknown, e: boolean) => void }).__缺(v, false), 场);
+    return { page, errors };
+  };
+  const 开钮 = (page: Page) => page.getByRole("button", { name: "打开线索验证" });
+  const 弹窗 = (page: Page) => page.locator(".ant-modal").filter({ has: page.getByTestId("lead-verify") });
+  const 打开 = async (page: Page) => { await 开钮(page).click(); await 弹窗(page).getByTestId("lead-verify-miss").waitFor(); };
+  /** 焦点在一个能填的控件里，回它所在那一格的名字；否则回焦点元素的字 */
+  const 焦点格 = (page: Page) => page.evaluate(() => {
+    const a = document.activeElement as HTMLElement | null;
+    const 格 = a?.matches("input, textarea") ? a.closest("[data-inline-field], [data-required]") : null;
+    return 格?.getAttribute("data-inline-field") ?? 格?.getAttribute("data-required") ?? `没在编辑：${a?.tagName} ${a?.textContent?.slice(0, 20)}`;
+  });
+  const 去填一项 = async (page: Page, 叫: string) => {
+    await 打开(page);
+    await 弹窗(page).getByRole("button", { name: 叫, exact: true }).click();
+    await 弹窗(page).waitFor({ state: "hidden" });
+    await expect.poll(() => 焦点格(page), { timeout: 3000 }).not.toContain("没在编辑");
+    const 格 = await 焦点格(page);
+    await page.waitForTimeout(1000);
+    expect(await 焦点格(page)).toBe(格);
+    return 格;
+  };
+  const 回到钮 = async (page: Page) => {
+    await 弹窗(page).waitFor({ state: "hidden" });
+    await expect.poll(() => page.evaluate(() => document.activeElement?.textContent?.replace(/\s/g, "")), { timeout: 3000 }).toBe("打开线索验证");
+  };
+
+  it.each([
+    [1280, false, 四项[0]], [1280, false, 四项[1]], [1280, false, 四项[2]], [1280, false, 四项[3]],
+    [390, false, 四项[0]], [1280, true, 四项[0]], [1280, true, 四项[2]],
+  ] as const)("%ipx 减弱动态=%s 点「%s」：弹窗关掉，那一格停在编辑，1 秒后还在", async (w, 少动, 叫) => {
+    const { page, errors } = await 开场(w, 少动);
+    try {
+      await 去填一项(page, 叫);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it("点右上角关、按 Esc 焦点回到「打开线索验证」；去填之后再打开又关掉照旧", async () => {
+    const { page, errors } = await 开场(1280);
+    try {
+      await 打开(page);
+      await 弹窗(page).locator(".ant-modal-close").click();
+      await 回到钮(page);
+      await 打开(page);
+      await page.keyboard.press("Escape");
+      await 回到钮(page);
+      await 去填一项(page, 四项[2]);
+      await page.keyboard.press("Escape");
+      await 打开(page);
+      await page.keyboard.press("Escape");
+      await 回到钮(page);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+});

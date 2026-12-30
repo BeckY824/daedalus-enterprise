@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useLocalPref } from "@/lib/local-pref";
-import { 外观键, 默认外观, 读外观, 解明暗, 听系统明暗, type 外观 } from "@/lib/appearance";
+import { 外观键, 默认外观, 读外观, 解明暗, 听系统明暗, 听实底, type 外观 } from "@/lib/appearance";
 
 /**
  * 明暗选了「跟随系统」：系统一换（白天↔夜间、手动拨），<html data-mode> 当场跟着换，不用刷新。
@@ -12,6 +12,7 @@ import { 外观键, 默认外观, 读外观, 解明暗, 听系统明暗, type �
 export default function ModeFollow() {
   const [存的] = useLocalPref<Partial<外观>>(外观键, 默认外观);
   const mode = 读外观(JSON.stringify(存的)).mode;
+  useEffect(() => 听实底(), []);
   useEffect(() => {
     if (mode !== "system") return;
     return 听系统明暗(() => {

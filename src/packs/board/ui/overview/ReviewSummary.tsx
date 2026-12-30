@@ -1,5 +1,7 @@
 "use client";
 
+import { 停链 } from "@/components/StopLink";
+import { 钻格, 钻链 } from "@/app/(app)/overview/multi-drill";
 import { RightOutlined } from "@/components/icons";
 import { 带统计起算 } from "@/lib/enterprise/stats-start-pure";
 import { useState, type ReactNode } from "react";
@@ -22,7 +24,7 @@ export type 复盘概况数 = { 概况: 复盘概况; 预警: 预警行[]; 分�
 
 /** 数 = 这一格背后的那个数：给了就在变化时从旧值滚到新值（PR2 外壳 g.numbers），值 是它的写法、也是服务端那一趟的样子 */
 /** 小 = 数下面常显的一行小字（阶段排用）；全 = 缩写了的金额的全值（悬停、点按看） */
-export type 格 = { k: string; 值: string; 数?: number; 写法?: (n: number) => string; 注: string; 去?: string; 急?: boolean; 小?: ReactNode; 全?: string };
+export type 格 = { k: string; 值: string; 数?: number; 写法?: (n: number) => string; 注: string; 去?: string; 急?: boolean; 小?: ReactNode; 全?: string; 停?: boolean };
 
 /** KPI 的整数带千分位（19,532），和漏斗个数同一写法（3703 实操：KPI 写 19532、漏斗写 21,654） */
 const 千分 = (n: number) => n.toLocaleString("zh-CN");
@@ -35,7 +37,7 @@ function 滚动写法(终: number, 写法: (n: number) => string = String) {
 /** 最上面那排六格：在跟项目 / 逾期任务 / 未解决卡点 / 已回款 / 待回款 / 3 天内回公海 */
 /** 不算 = 待回款不算哪些结局（按企业版叫法传进来） */
 export const 复盘概况排 = ReviewSummaryRow;
-function ReviewSummaryRow({ 数, 本位币, 不算 = "商机丢单 / 线索流失", 起算 }: { 数: 复盘概况; 本位币: string; 不算?: string; 起算?: boolean }) {
+function ReviewSummaryRow({ 数, 本位币, 不算 = "商机丢单 / 线索流失", 起算, 多位 }: { 数: 复盘概况; 本位币: string; 不算?: string; 起算?: boolean; 多位?: string }) {
   // 金额窄格缩写「¥ 1.68 亿」，全值进悬停 / 点按（D39，原来「¥167,599,5…」被截）
   const 钱 = (n: number) => 金额缩写(n, 本位币);
   const 全 = (n: number) => 金额(n, 本位币);
@@ -51,7 +53,7 @@ function ReviewSummaryRow({ 数, 本位币, 不算 = "商机丢单 / 线索流�
       ? { k: 项目页回收筛.名, 值: "—", 注: 数.回收接管 ? 超时回收被接管话 : "组织规则里没开超时回收" }
       : { k: 项目页回收筛.名, 值: String(数.将回公海), 数: 数.将回公海, 注: "按项目数 · 按节点天数没跟进就收回", 去: "/projects?f=due-soon", 急: 数.将回公海 > 0 },
   ];
-  return <KPI排 格们={格们} 名="现在手上" />;
+  return <KPI排 格们={格们.map((g) => 钻格(g, 多位))} 名="现在手上" />;
 }
 
 /**
@@ -70,7 +72,7 @@ export function KPI排({ 格们, 名 }: { 格们: 格[]; 名: string }) {
           key: g.k,
           标签: g.k,
           读数: g.值,
-          数: g.数 === undefined ? g.值 : <Tooltip title={g.全}><span><CountUp 值={g.数} 记号={`rkpi:${g.k}`} 只滚变化 格式={滚动写法(g.数, g.写法 ?? 千分)} /></span></Tooltip>,
+          数: g.停 ? <停链>{g.值}</停链> : g.数 === undefined ? g.值 : <Tooltip title={g.全}><span><CountUp 值={g.数} 记号={`rkpi:${g.k}`} 只滚变化 格式={滚动写法(g.数, g.写法 ?? 千分)} /></span></Tooltip>,
           注: g.小,
           href: g.去,
           语气: g.数 === 0 || g.值 === "—" ? "淡" : g.急 ? "逾期" : undefined,
@@ -88,7 +90,7 @@ const 不跟批次话 = "不跟导入批次";
 
 /** 卡点分布 + 超时预警，并排（窄了上下）。不跟批次：数据页正按导入批次筛，标题旁写一句「不跟导入批次」 */
 export const 复盘提醒排 = ReviewAlertRow;
-function ReviewAlertRow({ 分布, 预警, 将回公海, 回收接管, 不跟批次 = false }: { 分布: 卡点分布; 预警: 预警行[]; 将回公海: number | null; 回收接管?: true; 不跟批次?: boolean }) {
+function ReviewAlertRow({ 分布, 预警, 将回公海, 回收接管, 不跟批次 = false, 多位 }: { 分布: 卡点分布; 预警: 预警行[]; 将回公海: number | null; 回收接管?: true; 不跟批次?: boolean; 多位?: string }) {
   // R-新5，U-复盘-01：卡点不再在数据页签重画一份，收成一行摘要 + 去卡点页签的链接，数不变
   const 前三 = 分布.按主体.slice(0, 3);
   return (
@@ -115,7 +117,7 @@ function ReviewAlertRow({ 分布, 预警, 将回公海, 回收接管, 不跟批�
             <b className="section-title">超时预警</b>
             {不跟批次 && <span className="muted rkpi-cap">{不跟批次话}</span>}
           </span>
-          {!!将回公海 && <Link href="/projects?f=due-soon" className="link-strong">看全部 {千分(将回公海)} 个 <RightOutlined aria-hidden /></Link>}
+          {!!将回公海 && <钻链 多位={多位} href="/projects?f=due-soon" className="link-strong">看全部 {千分(将回公海)} 个</钻链>}
         </div>
         {将回公海 === null ? (
           // 规则没开：一条轻条（标签 + 一句话），不占一整块

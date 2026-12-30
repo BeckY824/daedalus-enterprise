@@ -2,7 +2,7 @@
 import { prisma } from "@/lib/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 读ids, 离职范围of } from "@/lib/enterprise/handover-db";
+import { 读ids, 离职范围of, 是分线行, 分线记 } from "@/lib/enterprise/handover-db";
 import { 离职段 } from "@/lib/enterprise/offboard-handover";
 
 export const 列几位 = 10;
@@ -42,5 +42,17 @@ export function 离职说(h: { way: string | null; counts: string; projectIds: s
   // 全部：只给个数，不点名（已归别的同事的客户，接手人本来看不到）
   const 数 = new Map<string, number>();
   for (const 因 of 会跳.values()) 数.set(因, (数.get(因) ?? 0) + 1);
-  return `全部（${离职段(读个数(h.counts)) || "名下剩下的"}）${数.size ? `；其中 ${[...数].map(([因, n]) => `${n} 位${因}`).join("、")}，确认时会跳过` : ""}`;
+  return `${是分线行(h.way) ? `${分线记(h.counts).线}这一笔` : "全部"}（${离职段(读个数(h.counts)) || "名下剩下的"}）${数.size ? `；其中 ${[...数].map(([因, n]) => `${n} 位${因}`).join("、")}，确认时会跳过` : ""}`;
+}
+
+/** 离职交接确认框里那句：确认后什么转给接手人（和 确认离职交接 实际做的一致） */
+export function 离职确认说明(h: { way: string | null; counts: string }): string {
+  if (是分线行(h.way)) {
+    const { 线, 其余 } = 分线记(h.counts);
+    return `确认后原负责人名下${线}线的客户（连同联系人、沟通记录、他自己负责的项目、没做完的待办和计划）${其余 ? "、没标业务线的客户、线索、渠道" : ""}转到你名下；${其余 ? "" : "线索、渠道不在这笔里；"}同事负责的项目负责人不变。`;
+  }
+  const 范围 = 离职范围of(h.way);
+  if (范围 === "客户") return "确认后这位客户和名下的联系人、沟通记录，连同原负责人自己负责的项目、没做完的待办和计划，都转到你名下；同事负责的项目负责人不变（待分配的一起转给你）。客户备注里会留一行交接记录。";
+  if (范围 === "项目") return "确认后这个项目的负责人改成你，卡点认领跟着转；客户负责人不变。";
+  return "确认后原负责人名下的客户（连同联系人、沟通记录、他自己负责的项目、没做完的待办和计划）、线索、渠道都转到你名下；同事负责的项目负责人不变（待分配的一起转给你）。客户备注里会留一行交接记录。";
 }

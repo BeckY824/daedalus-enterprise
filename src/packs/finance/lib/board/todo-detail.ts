@@ -43,7 +43,7 @@ export type 面板类 = "到账" | "退款" | "合同" | "取消" | "退货" | "
 export type 原件 = { id: string; name: string; mime: string; 注?: string };
 /** 应收 / 已收 / 还差 是 null = 请核（异币种、换了币种结算、没分段等，不折算） */
 /** 本笔 = 待确认的这笔冲到这一段多少（只在跨段或有多出时带） */
-export type 段数 = { 段: string; 币种: string; 应收: number | null; 已收: number | null; 还差: number | null; 本笔?: number };
+export type 段数 = { 段: string; 币种: string; 应收: number | null; 已收: number | null; 还差: number | null; 本笔?: number; /** 已收之外、银行手续费补掉的部分（T-1653）；有才带 */ 手续费?: number };
 /** 退完还剩 = 原到账 - 已确认退过的 - 这一笔；同一笔到账、同币种 */
 export type 退款账 = { 原到账: number; 已退: number; 还剩: number };
 /** 补充协议是另加一份：原合同合计、加上后合计，分币种列，不相加 */
@@ -61,9 +61,10 @@ const 附件列 = { id: true, name: true, mime: true } as const;
 const 请核 = (段: string, 币种: string): 段数 => ({ 段, 币种, 应收: null, 已收: null, 还差: null });
 
 /** 一组段的应收、已收、还差，算法就是款齐那一套（把这几段都当发货前要收） */
-function 段们的数(段: string, 币种: string, 们: readonly 阶段[], 已冲: ReadonlyMap<string, number>): 段数 {
+function 段们的数(段: string, 币种: string, 们: readonly 阶段[], 已冲: ReadonlyMap<string, number>, 费段: ReadonlyMap<string, number>): 段数 {
   const r = 款齐of(们.map((s) => ({ ...s, 发货前要收: true, 质保金: false })), { 每段: 已冲 })!;
-  return { 段, 币种, 应收: 元(r.发货前应收), 已收: 元(r.已收), 还差: 元(r.还差) };
+  const 费 = 们.reduce((n, s) => n + (费段.get(s.id) ?? 0), 0);
+  return { 段, 币种, 应收: 元(r.发货前应收), 已收: 元(r.已收 - 费), 还差: 元(r.还差), ...(费 ? { 手续费: 元(费) } : {}) };
 }
 
 const 读回款 = (id: string) => prisma.entProjectPayment.findUnique({ where: { id }, include: { project: { select: { deletedAt: true } } } });
@@ -134,15 +135,16 @@ async function 到账段(me: SessionUser, r: 回款行): Promise<{ 段: 段数[]
   const 同币 = 情.段们.filter((s) => s.currency === 币 && (!归 || 段归(s) === 归));
   if (!同币.length) return 只段([请核("和付款阶段的币种不同", 币)]);
   const 已冲 = new Map(Object.entries(按?.各段已冲 ?? {}).map(([id, n]) => [id, 分(n)]));
+  const 费段 = new Map(Object.entries(按?.各段手续费 ?? {}).map(([id, n]) => [id, 分(n)]));
   const 落: 段数[] = [];
   let 剩 = 分(r.amount);
   for (const s of 同币) {
     const 取 = Math.min(剩, 分(s.amount ?? 0) - (已冲.get(s.id) ?? 0));
     if (取 <= 0) continue;
-    落.push({ ...段们的数(s.name, 币, [换段(s)], 已冲), 本笔: 元(取) });
+    落.push({ ...段们的数(s.name, 币, [换段(s)], 已冲, 费段), 本笔: 元(取) });
     剩 -= 取;
   }
-  if (!落.length) return { 段: [段们的数("各段都收齐了", 币, 同币.map(换段), 已冲)], 多出: 元(剩) };
+  if (!落.length) return { 段: [段们的数("各段都收齐了", 币, 同币.map(换段), 已冲, 费段)], 多出: 元(剩) };
   if (落.length === 1 && !剩) delete 落[0].本笔;
   return { 段: 落, 多出: 剩 ? 元(剩) : null };
 }
@@ -156,7 +158,7 @@ async function 退款段(me: SessionUser, projectId: string, paymentId: string):
     const s = 卡.段们.find((x) => x.id === stageId);
     if (!s) return [];
     if (卡.不自动判) return [请核(s.name, s.currency)];
-    return [段们的数(s.name, s.currency, [{ id: s.id, 序: 0, 金额分: 分(s.amount), 币种: s.currency, 发货前要收: true, 质保金: false }], new Map([[s.id, 分(s.已冲)]]))];
+    return [段们的数(s.name, s.currency, [{ id: s.id, 序: 0, 金额分: 分(s.amount), 币种: s.currency, 发货前要收: true, 质保金: false }], new Map([[s.id, 分(s.已冲)]]), new Map([[s.id, 分(s.手续费 ?? 0)]]))];
   });
 }
 

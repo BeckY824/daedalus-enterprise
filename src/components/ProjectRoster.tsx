@@ -219,7 +219,7 @@ export default function ProjectRoster({ data: 服务端给的 }: { data: Project
           : 页签里.map((r) => 一行(r, true))}
         {data.取到上限 && (
           <Link href="/projects" className="pane-more">
-            这里只有最近改过的 {data.rows.length} 个，更早的在项目页里搜 <RightOutlined aria-hidden />
+            这里只有最近新建的 {data.rows.length} 个，更早的在项目页里搜 <RightOutlined aria-hidden />
           </Link>
         )}
       </div>

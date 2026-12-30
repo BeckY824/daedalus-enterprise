@@ -44,7 +44,7 @@ import { 团队身份id } from "./desktop/me";
 import { 互看可加, 范围父表 } from "./sync/scope-policy";
 import { 有规矩 } from "@/lib/house-rules";
 import { 打码名把关, 带着事务 } from "./enterprise/name-restore"; import { 分片 } from "./sql-chunk";
-import { 去掉已删, 去掉待确认, 在看已删 } from "./enterprise/soft-delete-core";
+import { 去掉已删, 去掉待确认, 在看待确认, 在看已删 } from "./enterprise/soft-delete-core";
 import { 市场相关客户 } from "./enterprise/market";
 import { 停用建项目条件 } from "./enterprise/offboard-creator";
 import { 视图写拦, 会写库的SQL, 原文SQL } from "./enterprise/view-as";
@@ -1143,3 +1143,6 @@ export function 加上限定(db: PrismaClient): PrismaClient {
     },
   });
 }
+
+/** 此刻看不看已删、待确认的（同一次打开里记查询结果时拿来当键，见 request-rows.ts） */
+export const 此刻看法 = (): string => `${在看已删() ? "连已删" : ""}|${在看待确认() ? "连待确认" : ""}`;

@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Pagination, Segmented, Tooltip } from "antd";
 import EmptyState from "@/components/EmptyState";
 import { LinkPending } from "@/components/NavProgress";
@@ -13,6 +13,7 @@ import type { 钻取数 } from "@/packs/board/lib/eff-talk-db";
 import { fmtDateTime, smartTime } from "@/lib/utils";
 import { TalkKindSwitch } from "@/packs/board/ui/overview/BoardTopics";
 import { 千分 } from "@/packs/board/ui/overview/data-fmt";
+import { usePendingParams } from "@/app/(app)/overview/pending-params";
 
 /**
  * 复盘页「沟通」页签 · 「有效沟通」一档（T-0206，E-1137 第五节）：每位销售每周「有效 X 条、无效 Y 条」，不算百分比；
@@ -23,31 +24,32 @@ export default function BoardEffTalk({ 数, 周数, 钻 }: {
   数: 有效沟通数; 周数: number;
   钻: { 数: 钻取数; 人: string; 哪周: string; 状态: "ok" | "bad" | "" } | null;
 }) {
-  const router = useRouter();
   const sp = useSearchParams();
+  const { 起, 换 } = usePendingParams();
   const [换着, start] = useTransition();
   const 改 = (k: Record<string, string | undefined>) => {
-    const q = new URLSearchParams(sp.toString());
+    const q = 起();
     for (const [a, v] of Object.entries(k)) { if (v) q.set(a, v); else q.delete(a); }
     q.delete("p");
-    const t = q.toString();
-    start(() => router.replace(`/overview${t ? `?${t}` : ""}`, { scroll: false }));
+    start(() => 换(q));
   };
-  const 链 = (人: string, 周: string, 状: "ok" | "bad") => {
-    const q = new URLSearchParams(sp.toString());
+  const 拼钻 = (q: URLSearchParams, 人: string, 周: string, 状: "ok" | "bad") => {
     q.set("eo", 人); q.set("ek", 周); q.set("es", 状); q.delete("p");
     if (!周) q.delete("ek");
-    return `/overview?${q.toString()}`;
+    return q;
   };
+  const 链 = (人: string, 周: string, 状: "ok" | "bad") => `/overview?${拼钻(new URLSearchParams(sp.toString()), 人, 周, 状).toString()}`;
+  // href 给新标签页打开用；就地点的从最后一次发出去的地址拼，刚勾的人还没到也不丢
+  const 点 = (人: string, 周: string, 状: "ok" | "bad") => (e: { preventDefault: () => void }) => { e.preventDefault(); start(() => 换(拼钻(起(), 人, 周, 状), true)); };
   const { 周们, 人们, 周合计, 合计 } = 数;
   const 没数 = 合计.有效 + 合计.无效 + 合计.转走 === 0;
 
   const 格 = (人: string, 周: string, g: { 有效: number; 无效: number }) =>
     !g.有效 && !g.无效 ? "—" : (
       <>
-        {g.有效 ? <Link className="eff-n" href={链(人, 周, "ok")} scroll={false}>{g.有效.toLocaleString("zh-CN")}</Link> : <span className="eff-n">0</span>}
+        {g.有效 ? <Link className="eff-n" href={链(人, 周, "ok")} scroll={false} onNavigate={点(人, 周, "ok")}>{g.有效.toLocaleString("zh-CN")}</Link> : <span className="eff-n">0</span>}
         <span className="eff-sep">/</span>
-        {g.无效 ? <Link className="eff-n eff-bad" href={链(人, 周, "bad")} scroll={false}>{g.无效.toLocaleString("zh-CN")}</Link> : <span className="eff-n eff-bad">0</span>}
+        {g.无效 ? <Link className="eff-n eff-bad" href={链(人, 周, "bad")} scroll={false} onNavigate={点(人, 周, "bad")}>{g.无效.toLocaleString("zh-CN")}</Link> : <span className="eff-n eff-bad">0</span>}
       </>
     );
   const 数格 = (n: number) => (n ? n.toLocaleString("zh-CN") : "—");
@@ -140,7 +142,7 @@ export default function BoardEffTalk({ 数, 周数, 钻 }: {
             )}
             {钻.数.总数 > 复盘列表每页 && (
               <Pagination className="rblk-pager" size="small" current={钻.数.页} pageSize={复盘列表每页} total={钻.数.总数} showSizeChanger={false} showTotal={(n) => `共 ${千分(n)} 条`}
-                onChange={(p) => { const q = new URLSearchParams(sp.toString()); if (p > 1) q.set("p", String(p)); else q.delete("p"); start(() => router.replace(`/overview?${q.toString()}`, { scroll: false })); }} />
+                onChange={(p) => { const q = 起(); if (p > 1) q.set("p", String(p)); else q.delete("p"); start(() => 换(q)); }} />
             )}
           </section>
         )}

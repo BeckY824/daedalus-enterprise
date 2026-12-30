@@ -3,11 +3,15 @@
  * 测试数据都是编的；时间用注入的固定毫秒数。
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} }), usePathname: () => "/invoicing", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/components/ViewAsContext", () => ({ 看别人时收: (C: unknown) => C, useViewAs: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -29,6 +33,8 @@ import { 付款情况, 读可退 } from "@/packs/finance/lib/board/stage-view-db
 import { 读付款阶段卡 } from "@/packs/finance/lib/board/stage-card";
 import { 放行摆数 } from "@/packs/finance/lib/board/shipment-amounts";
 import { 读财务总览 } from "@/packs/finance/lib/board/board-sum";
+import { 读待办详情 } from "@/packs/finance/lib/board/todo-detail";
+import Overview from "@/packs/finance/ui/invoicing/board/Overview";
 import { 财务提醒扫一遍 } from "@/packs/finance/lib/board/due-remind";
 import { 读项目提成 } from "@/packs/finance/lib/commission-db";
 import { 算一份, 一份多收, 拆转抵, type 到账 as 到账型 } from "@/packs/finance/lib/board/money";
@@ -242,5 +248,110 @@ describe("纯函数", () => {
     expect(回款收齐判({ ...基, 回款们: 笔() }).齐).toBe(false);
     expect(回款收齐判({ ...基, 回款们: 笔(5) }).齐).toBe(true);
     expect(回款收齐判({ ...基, 回款们: 笔(5), 已退: [{ paymentId: "a", currency: "USD", amount: 95 }] }).齐).toBe(false);
+  });
+});
+
+/** T-1653：「已到／已收」只写真到账，手续费另写；还差、款齐不变 */
+describe("已到、已收不含银行手续费（T-1653）", () => {
+  const 合同额 = (n: number) => prisma.project.update({ where: { id: 项目id }, data: { contractAmount: n } });
+  const 总览 = async () => (await 以(财务, () => 读财务总览(财务 as never)))!;
+  /** 合同块那一段的字（页头和客户行也有「已收」） */
+  const 单行字 = async () => renderToStaticMarkup(createElement(Overview, { 数据: await 总览() })).replaceAll("<!-- -->", "").replace(/\u00a0/g, " ").split('class="fo-deals"')[1];
+  const 段数 = async (类: "到账" | "退款", id: string) => {
+    const r = (await 以(财务, () => 读待办详情(财务 as never, 类, id)))!;
+    if (!r.ok) throw new Error(r.error);
+    return r.段;
+  };
+  const 退着 = async (paymentId: string, amount: number) => (await prisma.entRefund.create({ data: { projectId: 项目id, kind: "退多付", paymentId, amount, currency: "USD", reason: "测试", byUserId: 财务.id, status: "待确认" } })).id;
+
+  it("应收 1000、到账 980、手续费 20：已到 980、手续费另写、还差 0、仍收齐；合同块和合计已收 980", async () => {
+    await 合同额(1000);
+    expect(await 存段([1000])).toEqual({ ok: true });
+    expect(await 记(await 到账(980), 20)).toMatchObject({ ok: true });
+    const d = await 总览(), 单 = (await 总览单());
+    expect(单.段[0]).toMatchObject({ 到账: "已到", 已冲: 1000, 手续费: 20 });
+    expect(单.余额.filter((x) => x.金额)).toEqual([]);
+    expect(单.已收).toEqual([{ 币种: "USD", 金额: 980 }]);
+    expect(d.原币).toMatchObject([{ 币种: "USD", 已收: 980, 余额: 0 }]);
+    expect(await 收齐()).toBe(true);
+    const 字 = await 单行字();
+    expect(字).toMatch(/已到 US\$\s?980，银行手续费 US\$\s?20</);
+    expect(字).toMatch(/已收 US\$\s?980</);
+  });
+  it("应收 1000、到账 500、手续费 10：已到 500、手续费 10、还差 490", async () => {
+    await 合同额(1000);
+    await 存段([1000]);
+    await 记(await 到账(500), 10);
+    const 单 = await 总览单();
+    expect(单.段[0]).toMatchObject({ 到账: "部分", 已冲: 510, 手续费: 10 });
+    expect(单.余额).toEqual([{ 币种: "USD", 金额: 490 }]);
+    expect(await 单行字()).toMatch(/已到 US\$\s?500，银行手续费 US\$\s?10</);
+  });
+  it("没手续费：段上没有手续费字段，字和原来一样", async () => {
+    await 合同额(1000);
+    await 存段([1000]);
+    await 到账(500);
+    expect((await 总览单()).段[0]).not.toHaveProperty("手续费");
+    const 字 = await 单行字();
+    expect(字).toMatch(/>已到 US\$\s?500</);
+    expect(字).not.toContain("手续费");
+    const 新 = await 到账(100, 1, "USD", false);
+    expect((await 段数("到账", 新))[0]).not.toHaveProperty("手续费");
+  });
+  it("一笔跨两段：手续费只挂在补到的那一段", async () => {
+    await 合同额(1000);
+    await 存段([500, 500]);
+    await 记(await 到账(990), 10);
+    const 段 = (await 总览单()).段;
+    expect(段[0]).not.toHaveProperty("手续费");
+    expect(段[1]).toMatchObject({ 到账: "已到", 已冲: 500, 手续费: 10 });
+    expect(await 单行字()).toMatch(/已到 US\$\s?490，银行手续费 US\$\s?10</);
+  });
+  it("两种币：手续费只落在自己币种的段上", async () => {
+    await 合同额(1000);
+    await 存段([1000]);
+    const 首 = await prisma.entPaymentStage.findFirstOrThrow({ where: { projectId: 项目id } });
+    await prisma.entPaymentStage.create({ data: { ...首, id: undefined, sort: 首.sort + 1, name: "欧元笔", amount: 300, currency: "EUR", percent: null } });
+    await 到账(100, 1, "EUR");
+    await 记(await 到账(500), 10);
+    const 段 = (await 总览单()).段;
+    expect(段.find((s) => s.币种 === "USD")).toMatchObject({ 手续费: 10 });
+    expect(段.find((s) => s.币种 === "EUR")).not.toHaveProperty("手续费");
+  });
+  it("退了一部分款：手续费仍单列；撤销确认后不再算", async () => {
+    await 合同额(1000);
+    await 存段([1000]);
+    const id = await 到账(500);
+    await 记(id, 10);
+    await 退(id, 100);
+    expect((await 总览单()).段[0]).toMatchObject({ 已冲: 410, 手续费: 10 });
+    expect(await 单行字()).toMatch(/已到 US\$\s?400，银行手续费 US\$\s?10</);
+    await prisma.entRefund.deleteMany({ where: { projectId: 项目id } });
+    expect(await 以(管, () => 撤销回款确认(管, id, "确认错了", new Date(T0)))).toMatchObject({ ok: true });
+    expect((await 总览单()).段[0]).not.toHaveProperty("手续费");
+  });
+  it("待办到账：已收不含手续费、还差不变", async () => {
+    await 合同额(1000);
+    await 存段([1000]);
+    await 记(await 到账(500), 10);
+    const 新 = await 到账(200, 1, "USD", false);
+    expect(await 段数("到账", 新)).toEqual([{ 段: "第1笔", 币种: "USD", 应收: 1000, 已收: 500, 还差: 490, 手续费: 10 }]);
+  });
+  it("待办退款：已收不含手续费、还差不变", async () => {
+    await 合同额(1000);
+    await 存段([1000]);
+    const id = await 到账(500);
+    await 记(id, 10);
+    expect(await 段数("退款", await 退着(id, 100))).toEqual([{ 段: "第1笔", 币种: "USD", 应收: 1000, 已收: 500, 还差: 490, 手续费: 10 }]);
+  });
+  it("看不到金额的角色仍看不到", async () => {
+    await 合同额(1000);
+    await 存段([1000]);
+    await 记(await 到账(500), 10);
+    const 新 = await 到账(200, 1, "USD", false);
+    for (const u of [销售, 教练, 市场]) {
+      expect(await 以(u, () => 读财务总览(u as never)), u.name).toBeNull();
+      expect(await 以(u, () => 读待办详情(u as never, "到账", 新)), u.name).toMatchObject({ ok: false });
+    }
   });
 });

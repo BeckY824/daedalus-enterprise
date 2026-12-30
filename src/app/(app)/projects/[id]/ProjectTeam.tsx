@@ -18,7 +18,8 @@ import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import AddressInput, { 空地址 } from "@/components/AddressInput";
 import { 企业客户级别, 企业级别说明, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 详细地址上限, 详细地址提示, 成交需求上限, type 项目成交钱 } from "@/lib/project/profile-rules";
-import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, type 状态下拉行 } from "@/lib/project/proj-fields";
+import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
+import { 空值符 } from "@/lib/empty-value";
 import { 线下拉选项, 建议业务线, 所在地提示, type 项目线 } from "@/lib/enterprise/assign-line";
 import { useLineLock } from "../../customers/use-line-lock";
 import { 再邀默认角色 } from "@/lib/project/team-ui";
@@ -30,7 +31,7 @@ import type { 撞了 } from "@/lib/project/edit-seen-db";
 import { 有字 } from "@/lib/form-draft";
 import { 跑给按钮, type 跑法 } from "./detail-note";
 import { useFormDraft } from "@/components/FormDraft";
-import StockWhere from "./StockWhere";
+import StockWhere, { 备货下拉 } from "./StockWhere";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 计数题 } from "./ProjectFold";
 
@@ -81,7 +82,7 @@ export function ProjectEditModal({
     /** 企业版才传；里面哪个键没有 = 那一项不摆、不交 */
     项目新字段?: { painPoints?: string | null; contractStatus?: string | null; 合同选项?: 状态下拉行[] };
     /** 企业版、订单阶段才传（迁移 154，同交付卡）：备货状态、物流状态（现值 + 字典选项）、物流单号；不传 = 不摆、不交；没改的那格不交 */
-    备货物流?: { 备货状态: string | null; 备货选项?: 状态下拉行[]; 备货去哪?: string; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null };
+    备货物流?: { 备货状态: string | null; 备货选项?: 状态下拉行[]; 备货去哪?: string; 备货只看?: { 话?: string }; 备货只能补?: boolean; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null };
   };
   候选: 可选成员[];
   联系人们: 联系人[];
@@ -216,7 +217,7 @@ export function ProjectEditModal({
       // 旧草稿没存成对，只记了一半：另一半带回本人当时看到的，不和别人刚换的拼在一起（带回后按一对补存）
       if ("amount" in 其余 && !("currency" in 其余) && typeof 旧底?.currency === "string" && 旧底.currency !== 没带底) 其余.currency = 旧底.currency;
       if ("currency" in 其余 && !("amount" in 其余) && typeof 旧底?.amount === "number") 其余.amount = 旧底.amount;
-      if ("备货" in v) set备货(货2 ?? null);
+      if ("备货" in v && !货?.备货只看) set备货(货2 ?? null);
       if ("物流" in v) set物流(流 ?? null);
       if (typeof 号 === "string") set单号(号);
       if ("级别" in v) set级别(级 ?? null);
@@ -346,8 +347,8 @@ export function ProjectEditModal({
       {钱 && (p.费用显?.居间费 ?? true) && 行("居间费（与合同金额同币种）", <AmountInput className="cr-full" aria-label="居间费" min={0} placeholder="没有可不填" currency={钱.contractCurrency} value={钱.brokerFee} onChange={(v) => 改钱({ brokerFee: v })} />)}
       {钱 && (p.费用显?.其他费用 ?? true) && 行("其他费用（与合同金额同币种）", <AmountInput className="cr-full" aria-label="其他费用" min={0} placeholder="没有可不填" currency={钱.contractCurrency} value={钱.otherFee} onChange={(v) => 改钱({ otherFee: v })} />)}
       {新?.contractStatus !== undefined && 行("合同状态", <Select style={{ width: "100%" }} aria-label="合同状态" allowClear placeholder={未选占位} value={合同 ?? undefined} options={[不填项, ...(新.合同选项 ?? 种子下拉(合同状态们))]} onChange={(v?: string) => set合同(去不填(v))} />)}
-      {货 && 行("备货状态", <Select style={满宽} aria-label="备货状态" allowClear placeholder={未选占位} value={备货 ?? undefined} options={[不填项, ...(货.备货选项 ?? 种子下拉(备货状态们))]} onChange={(v?: string) => set备货(去不填(v))} />)}
-      {货?.备货去哪 && <StockWhere 话={货.备货去哪} />}
+      {货 && 行("备货状态", 货.备货只看 ? <span>{状态名(货.备货选项, 货.备货状态) ?? 空值符}</span> : <Select style={满宽} aria-label="备货状态" placeholder={未选占位} value={备货 ?? undefined} {...备货下拉(货.备货选项 ?? 种子下拉(备货状态们), 货.备货只能补)} onChange={(v?: string) => set备货(去不填(v))} />)}
+      <StockWhere 话={货?.备货只看 ? 货.备货只看.话 : 货?.备货去哪} />
       {货 && 行("物流状态", <Select style={满宽} aria-label="物流状态" allowClear placeholder={未选占位} value={物流 ?? undefined} options={[不填项, ...货.物流状态.选项.map((v) => ({ value: v, label: v }))]} onChange={(v?: string) => set物流(去不填(v))} />)}
       {货 && 行("物流单号", <Input aria-label="物流单号" maxLength={物流单号上限} placeholder="几个单号用逗号隔开" value={单号} onChange={(e) => set单号(e.target.value)} />)}
       {钱 && 行("需求描述", <Input.TextArea aria-label="需求描述" rows={2} maxLength={成交需求上限} placeholder="客户想买什么、要多少" value={钱.dealDemand} onChange={(e) => 改钱({ dealDemand: e.target.value })} />)}

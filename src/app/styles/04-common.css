@@ -295,6 +295,9 @@ b, strong { font-weight: var(--fw-strong); }
   :root:root:root:root:root .ant-modal-container .cr-foot { position: absolute; inset-inline: 0; bottom: 0; height: var(--cr-foot-h); margin: 0; white-space: nowrap; }
   @media (max-width: 767px), (pointer: coarse) {
     :root:root:root:root:root .ant-modal-container:has(.cr-foot) { --cr-foot-h: calc(2 * var(--s3) + var(--hit-touch) + 1px + env(safe-area-inset-bottom, 0px)); }
+    /* T-1762：苹果手机把滚动框里绝对定位的底栏整块裁掉（按钮看不见、点不到）。手机上不画滚动条，没有槽要让，粘在滚动框底边就行 */
+    :root:root:root:root:root .ant-modal-container:has(.cr-foot) .ant-modal-body { margin-bottom: 0; scroll-padding-bottom: var(--cr-foot-h); }
+    :root:root:root:root:root .ant-modal-container .cr-foot { position: sticky; inset-inline: auto; margin-inline: calc(-1 * var(--s5)); }
   }
   :root:root:root:root:root :is(.m-nav .ant-drawer-body, .pd-fill-pop-body,
     .bt-checks, .slib-body-full, .set-savebar-fail, .sum-src-text, .rtalk-tip, .chan-dash-pool-list,
@@ -460,3 +463,6 @@ body .ant-picker-dropdown:not(.ant-picker-dropdown-range) { padding-block: 4px; 
 :root:root .post-shell { padding: var(--main-pad, 22px 26px); } :root:root .post-shell > .ant-btn-link { padding-inline: 0; border-inline-width: 0; } /* 改密码的字和姓名左对齐 */
 /* 合同合计下面「另有 X 外币」那行（OtherCurrency）；一行放不下省略号 */
 .other-currency { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-min); }
+
+/* 办完自己看不到本页、跳走前的「正在返回」（T-1757） */
+.leaving-cover { padding: 48px; text-align: center; }

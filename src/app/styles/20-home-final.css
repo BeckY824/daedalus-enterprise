@@ -19,7 +19,7 @@
 /* 分组标题（今天 / 昨天 / 更早）：小一档、次文字色 */
 :root:root .pane-chat .chat-g-h { font-size: var(--fs-min); color: var(--text-muted); font-weight: var(--fw-regular); }
 /* 「⋯」菜单：浅色磨砂浮层，删除用柔和玫红字 */
-:root:root .chat-row-menu .ant-dropdown-menu { background: var(--sc-glass); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); box-shadow: var(--sc-edge), 0 6px 24px rgb(0 0 0 / 0.10); border-radius: var(--r-card); }
+:root:root .chat-row-menu .ant-dropdown-menu { background: var(--sc-glass); -webkit-backdrop-filter: var(--float-blur); backdrop-filter: var(--float-blur); box-shadow: var(--sc-edge), 0 6px 24px rgb(0 0 0 / 0.10); border-radius: var(--r-card); }
 :root:root .chat-row-menu .ant-dropdown-menu-item-danger { color: var(--danger-text); }
 :root:root .chat-row-menu .ant-dropdown-menu-item-danger:hover { background: var(--danger-bg); color: var(--danger-text); }
 :root:root .chat-row:is(.on, :hover):not(:has(.chat-row-edit)) .chat-row-b { padding-right: 24px; }
@@ -222,7 +222,7 @@ html:root:root[data-mode="dark"] .cli-frame .cli-input:has(textarea:focus) { bor
 :root:root .list-bar :is(.anticon-search, .anticon-filter, .anticon-down) { color: var(--text-muted); }
 :root:root .list-bar .ant-btn:hover :is(.anticon-filter), :root:root .list-bar .ant-select-open .anticon-down { color: var(--brand); }
 /* 下拉浮层：珍珠白微磨砂、圆角 --r-pop；选中项浅蓝底 + 深蓝字 + ✓ */
-:root:root .fp-pop { background: var(--sc-glass); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); border-radius: var(--r-pop); box-shadow: var(--shadow-pop); }
+:root:root .fp-pop { background: var(--sc-glass); -webkit-backdrop-filter: var(--float-blur); backdrop-filter: var(--float-blur); border-radius: var(--r-pop); box-shadow: var(--shadow-pop); }
 :root:root .fp-pop .ant-select-item-option-selected:not(.ant-select-item-option-disabled) { background: var(--brand-bg); color: var(--act); font-weight: var(--fw-strong); }
 :root:root .fp-pop .ant-select-item-option-state { color: var(--brand); }
 /* 长列表筛选（>8 项）的搜索框：放在弹出层顶部，不在选择框里（选择框无光标）；12-08 UI-1208e */

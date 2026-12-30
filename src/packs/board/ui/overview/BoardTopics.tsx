@@ -1,7 +1,6 @@
 "use client";
 
 import { useTransition } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { Pagination, Segmented, Tag } from "antd";
 import { 有字 } from "@/lib/project/talk-days";
@@ -13,6 +12,7 @@ import {
 } from "@/packs/board/lib/review-tabs";
 import FilterSelect from "@/components/FilterSelect";
 import { 千分 } from "@/packs/board/ui/overview/data-fmt";
+import { usePendingParams } from "@/app/(app)/overview/pending-params";
 
 /** 这几个键只属于某一档：换档时丢掉，页码也回第一页 */
 const 沟通键 = ["t", "tf", "tt", "m"];
@@ -22,8 +22,7 @@ const 主题键 = ["tw", "ts", "ew", "eg", "eo", "ek", "es"];
  * 复盘「沟通」页签头上的「沟通 | 主题」（销售教练角色 PR3b，11-17）：不加第五个页签，在原有「沟通」页签里加一档（tv=topic）
  */
 export function TalkKindSwitch({ 当前 }: { 当前: 沟通档 }) {
-  const router = useRouter();
-  const sp = useSearchParams();
+  const { 起, 换 } = usePendingParams();
   const [, start] = useTransition();
   return (
     <Segmented
@@ -31,12 +30,11 @@ export function TalkKindSwitch({ 当前 }: { 当前: 沟通档 }) {
       value={当前}
       data-testid="talk-kind"
       onChange={(v) => {
-        const q = new URLSearchParams(sp.toString());
+        const q = 起();
         for (const k of [...沟通键, ...主题键, "p"]) q.delete(k);
         if (v === "topic" || v === "eff") q.set("tv", v);
         else q.delete("tv");
-        const t = q.toString();
-        start(() => router.replace(`/overview${t ? `?${t}` : ""}`, { scroll: false }));
+        start(() => 换(q));
       }}
       options={[{ value: "talk", label: "沟通" }, { value: "topic", label: "主题" }, { value: "eff", label: "有效沟通" }]}
     />
@@ -51,13 +49,12 @@ const 状态色: Record<string, string> = { 待回复: "orange", 已回复: "blu
  */
 export default function BoardTopics({ 数, 范围, 状态 = "" }: { 数: 复盘主题; 范围: 主题范围; 状态?: 主题状态筛 | "" }) {
   // 设计语言 R-B（R3）：「沟通 / 主题」和「谁的主题」挪到卡外筛选条，卡头「教练主题（N）」+ 状态下拉
-  const router = useRouter();
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 去页 = useNavGo();
-  const sp = useSearchParams();
+  const { 起, 换 } = usePendingParams();
   const [换着, start] = useTransition();
   const 改 = (k: { tw?: 主题范围; ts?: 主题状态筛 | ""; p?: number }) => {
-    const q = new URLSearchParams(sp.toString());
+    const q = 起();
     if ("tw" in k) {
       if (k.tw && k.tw !== "all") q.set("tw", k.tw);
       else q.delete("tw");
@@ -68,8 +65,7 @@ export default function BoardTopics({ 数, 范围, 状态 = "" }: { 数: 复盘�
     }
     if (k.p && k.p > 1) q.set("p", String(k.p));
     else q.delete("p");
-    const t = q.toString();
-    start(() => router.replace(`/overview${t ? `?${t}` : ""}`, { scroll: false }));
+    start(() => 换(q));
   };
   const 去 = (x: 复盘主题行) => 去页.push(x.项目去 ?? `/projects/${encodeURIComponent(x.projectId)}`);
   const 状态下拉 = (

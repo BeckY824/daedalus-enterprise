@@ -185,3 +185,6 @@ export const antd动效 = {
   motionEaseOutBack: "var(--ease-spring)",
   motionEaseInBack: "var(--ease-morph)",
 } as const;
+
+/** 老电脑轻量显示（T-1763）：盖住上面三个时长。不写 0：rc-motion 要等得到结束事件 */
+export const antd动效老机 = { motionDurationFast: "0.001s", motionDurationMid: "0.001s", motionDurationSlow: "0.001s" } as const;

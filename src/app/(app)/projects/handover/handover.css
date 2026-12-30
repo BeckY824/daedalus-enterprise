@@ -24,3 +24,37 @@
 }
 /* 手机「已标待交接」卡片：客户名要看全，折行、不省略 */
 :root:root .tri-pending .at-cards :is(.dl-card-name, .dl-card-name > *) { white-space: normal; overflow-wrap: anywhere; }
+/* T-1734：分线交给——两个下拉并排，手机上下排 */
+.ho-split { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); margin-bottom: var(--s3); min-width: 0; }
+.ho-split-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); width: 100%; min-width: 0; }
+.ho-split-f { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.ho-split-l { font-size: var(--fs-note); white-space: nowrap; }
+.ho-split-f .ho-split-s { width: 220px; min-width: 0; }
+@media (max-width: 767px) {
+  .ho-split-row { flex-direction: column; align-items: stretch; }
+  .ho-split-f .ho-split-s { flex: 1; width: auto; }
+  :root:root .ho-split .ho-split-f .ant-select, :root:root .ho-split .ho-split-go { min-height: 44px; }
+  :root:root .ho-split :is(.ho-split-go, .ls-ho-avg) { width: 100%; }
+  :root:root .ho-split :is(.ls-ho-avg, .ofb-wait-btn) { min-height: 44px; }
+}
+/* T-1752：单条交接的业务线确认框 */
+.ho-xl-body { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; max-height: calc(100dvh - 260px); overflow-y: auto; }
+.ho-xl-body > * { flex: none; }
+.ho-xl .cl-list { max-height: none; overflow: visible; } /* 框里只留框体这一层滚动 */
+.ho-xl-foot { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); }
+.ho-xl-foot:not(:empty) { margin-top: var(--s2); }
+.ho-xl-who { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.ho-xl-who > .ant-select { flex: 1; min-width: 0; }
+.ho-xl .ti-head { flex-wrap: wrap; }
+.ho-xl .ti-head .csq-chip { flex: none; }
+.ho-xl-miss { color: var(--text-muted); font-size: var(--fs-note); }
+/* 手机：点区不小于 44 */
+@media (max-width: 767px) {
+  :root:root .ho-xl :is(.csq-chip, .ant-modal-footer .ant-btn) { height: 44px; min-width: 44px; }
+  :root:root .ho-xl .ti-head > b { flex: 0 0 100%; }
+  :root:root .ho-xl .ti-head > .ti-grow { display: none; }
+  :root:root .ho-xl .ant-select { min-height: 44px; }
+  :root:root .ho-xl .ant-modal-close { width: 44px; height: 44px; top: var(--s2); inset-inline-end: var(--s2); }
+}
+/* 平均交给：按接手人分组的那一行 */
+.ho-xl .cl-taker { font-weight: var(--fw-strong); padding: 8px 0 4px; }

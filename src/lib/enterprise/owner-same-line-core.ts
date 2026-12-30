@@ -24,6 +24,12 @@ export function 接手人的线(org: 组织, userId: string): 线名 | null {
 /** 一位客户 / 项目的业务线所需的行：标签、负责人、是不是在公海里、放进公海前的负责人们 */
 export type 线行 = { bizLine?: string | null; ownerId: string | null; 在公海?: boolean; 公海前负责人们?: readonly (string | null)[] };
 
+/** 两边都做：有业务角色、没设业务线（连业务角色都没设的不算） */
+export function 两边都做(org: 组织, userId: string): boolean {
+  const m = org.成员.get(userId);
+  return !!m?.角色们.length && !是业务线(m.line);
+}
+
 /** 对象是哪条线；null = 不拦（暂不分配、说不清） */
 export function 对象的线(行: 线行, org: 组织): 线名 | null {
   if (行.bizLine === "内贸" || 行.bizLine === "外贸") return 行.bizLine;

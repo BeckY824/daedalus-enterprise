@@ -38,7 +38,7 @@ import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 改字典项, 加字典项 } from "@/lib/enterprise/dict";
 import * as 货 from "@/packs/finance/lib/board/shipment-db";
-import { 备货只能点话 } from "@/packs/finance/lib/board/shipment-gate";
+import { 备货只能点话, 备货归生产话, 备货找管理员话 } from "@/packs/finance/lib/board/shipment-gate";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 主管: 人, 财务: 人, 生产: 人, 发运: 人, 项目id: string, 客户id: string;
@@ -65,7 +65,7 @@ beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   管 = await 造人("dir", "测试管", "ADMIN", "director");
   销售 = await 造人("s1", "测试销售甲", "SALES", "sales");
-  主管 = await 造人("m1", "测试主管", "SALES", "manager");
+  主管 = await 造人("m1", "测试主管", "SALES", "sales_mgr");
   财务 = await 造人("fin", "测试财务甲", "SALES", "admin");
   生产 = await 造人("p1", "测试生产甲", "SALES", "admin");
   发运 = await 造人("y1", "测试发运甲", "SALES", "sales");
@@ -96,11 +96,20 @@ const 能选 = async () => {
   expect([x.灰, x.去哪]).toEqual([[], undefined]);
   expect(await 手改()).toMatchObject({ ok: true });
 };
+/** T-1756：发过货空着的，改不了备货状态的人只能补「已备货」，另两项灰、服务端也不放 */
+const 只能补已备货 = async () => {
+  const x = await 页();
+  expect([x.灰, x.去哪]).toEqual([["未生产", "生产中"], undefined]);
+  for (const stockStatus of x.灰) expect(await 以(销售, () => 改项目(销售, 项目id, { stockStatus }))).toEqual({ ok: false, error: 备货找管理员话 });
+  expect(await 手改()).toMatchObject({ ok: true });
+};
+/** 能改备货状态的人手改「已备货」照样拦：要在发货申请里点 */
+const 能改的人手改也拦 = async () => expect(await 以(管, () => 改项目(管, 项目id, { stockStatus: "已备货" }))).toEqual({ ok: false, error: 备货只能点话 });
 
 describe("「已备货」下发：和服务端拦的一致（T-1414）", () => {
   /** 自造一张停在这一步的单 */
   const 造单 = (status: string, 提了 = true) => prisma.entShipment.create({ data: { projectId: 项目id, seq: 1, status, createdById: 销售.id, ...(提了 ? { requestedById: 销售.id, requestedAt: T0 } : {}) } });
-  const 等生产 = "等生产管理点「货已备好」", 先需要 = "要负责人先点「需要发货」", 再提 = "要负责人在「财务办理」的发货里点「再提」", 先撤 = "要负责人先点「撤回」，再点「再提」";
+  const 等生产 = "等生产管理在「发货待办」点「货已备好」", 先需要 = "要负责人先点「需要发货」", 再提 = "要负责人在「财务办理」的发货里点「再提」", 先撤 = "要负责人先点「撤回」，再点「再提」";
 
   it("没有在走的发货单：先要负责人点「需要发货」；上一张取消了也一样；服务端同样拦", async () => {
     await 开(true);
@@ -111,7 +120,8 @@ describe("「已备货」下发：和服务端拦的一致（T-1414）", () => {
     }
     await 造单("已取消");
     expect((await 页()).去哪).toBe(先需要);
-    expect(await 手改()).toEqual({ ok: false, error: 备货只能点话 });
+    expect(await 手改()).toEqual({ ok: false, error: 备货找管理员话 });
+    await 能改的人手改也拦();
   });
 
   it.each([
@@ -121,7 +131,8 @@ describe("「已备货」下发：和服务端拦的一致（T-1414）", () => {
     await 开(true);
     await 造单(状态, 提了);
     for (const u of [销售, 管]) expect([(await 页(u)).灰, (await 页(u)).去哪]).toEqual([["已备货"], 话]);
-    expect(await 手改()).toEqual({ ok: false, error: 备货只能点话 });
+    expect(await 手改()).toEqual({ ok: false, error: 状态 === "待备货" ? 备货归生产话 : 备货找管理员话 });
+    await 能改的人手改也拦();
   });
 
   it("订单停了（丢单）：仍灰着，不写去哪办", async () => {
@@ -141,7 +152,7 @@ describe("「已备货」下发：和服务端拦的一致（T-1414）", () => {
   it("提了申请、生产没点备好：写等生产管理点；备好后是已备货，选项不灰", async () => {
     await 开(true);
     const id = await 申请好();
-    expect((await 页()).去哪).toBe("等生产管理点「货已备好」");
+    expect((await 页()).去哪).toBe("等生产管理在「发货待办」点「货已备好」");
     expect(await 备好(id)).toEqual({ ok: true });
     const x = await 页();
     expect([x.货.备货状态, x.灰, x.去哪]).toEqual(["已备货", [], undefined]);
@@ -151,13 +162,13 @@ describe("「已备货」下发：和服务端拦的一致（T-1414）", () => {
     await 开(true);
     const id = await 申请好();
     await prisma.entShipment.update({ where: { id }, data: { status: "已发货" } });
-    await 能选();
+    await 只能补已备货();
   });
 
   it("标过「开通前已发货」、这一格空着：能选，服务端也放", async () => {
     await 开(true);
     await prisma.entProjectFinance.create({ data: { projectId: 项目id, preShipped: true } });
-    await 能选();
+    await 只能补已备货();
   });
 
   it("财务板块关着：和以前一样能选", async () => {
@@ -205,5 +216,109 @@ describe("「已备货」下发：和服务端拦的一致（T-1414）", () => {
     await raw.project.update({ where: { id: 项目id }, data: { node: "安装实施" } });
     const x = await 页();
     expect([x.灰, x.去哪]).toEqual([["已备货"], undefined]);
+  });
+});
+
+// T-1756：备货状态归生产管理
+describe("备货状态谁能改（T-1756）", () => {
+  beforeEach(() => 开(true));
+  const 存的 = async () => (await 看全部(() => prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { stockStatus: true } }))).stockStatus;
+
+  it("销售负责人改项目改备货状态被拒，说清由谁改；系统管理员改得成", async () => {
+    const r = await 以(销售, () => 改项目(销售, 项目id, { stockStatus: "生产中" }));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toContain("生产管理");
+    expect(await 存的()).toBeNull();
+    expect((await 以(管, () => 改项目(管, 项目id, { stockStatus: "生产中" }))).ok).toBe(true);
+    expect(await 存的()).toBe("生产中");
+  });
+
+  it("生产名单里的人在发货待办改待备货的单：成、留痕；销售走同一个入口被拒；不收「已备货」", async () => {
+    const id = await 申请好();
+    expect((await 以(销售, () => 货.改备货状态(销售, id, "生产中"))).ok).toBe(false);
+    expect((await 以(生产, () => 货.改备货状态(生产, id, "已备货"))).ok).toBe(false);
+    expect((await 以(生产, () => 货.改备货状态(生产, id, "生产中"))).ok).toBe(true);
+    expect(await 存的()).toBe("生产中");
+    expect(await 看全部(() => prisma.auditLog.count({ where: { summary: { contains: "备货状态改成「生产中」" } } }))).toBe(1);
+  });
+});
+
+describe("T-1756 改不了备货状态的人只显示，发过货空着的仍能补", () => {
+  const 看 = async (u: 人) => {
+    const r = await 以(u, () => 读项目详情(u as never, 项目id));
+    const { p } = (r as unknown as { props: { p: { 备货物流: { 备货选项: { value: string; disabled?: boolean }[]; 备货只看?: { 话?: string }; 备货只能补?: boolean } } } }).props;
+    return { 只能补: p.备货物流.备货只能补, 只看: p.备货物流.备货只看, 灰: p.备货物流.备货选项.filter((o) => o.disabled).map((o) => o.value) };
+  };
+  const 发过 = () => prisma.entShipment.create({ data: { projectId: 项目id, status: "已发货", method: "叫车", content: "设备一套", requestedById: 销售.id, requestedAt: T0 } });
+
+  it("销售只显示、主管整页只看；系统管理员（含没设业务线的总管理）和名单里的人能改", async () => {
+    await 开(true);
+    const 总管理 = await 造人("d2", "测试总管理", "SALES", "director");
+    // 主管得是负责人的直属上级，才打得开这个项目
+    await prisma.entMember.update({ where: { userId: 销售.id }, data: { managerId: 主管.id } });
+    刷(); 忘掉企业版范围();
+    expect((await 看(销售)).只看?.话).toBeTruthy();
+    // 没设业务线的总管理就是系统管理员（org-core 是系统管理员of），能改
+    expect((await 看(总管理)).只看).toBeUndefined();
+    // 主管对下属的项目整页只能看（能改 = false）：本来就没有下拉，不另写找谁改；服务端照样拒
+    expect((await 页(主管)).能改).toBe(false);
+    expect((await 以(主管, () => 改项目(主管, 项目id, { stockStatus: "生产中" }))).ok).toBe(false);
+    expect((await 看(生产)).只看).toBeUndefined();
+    expect((await 看(管)).只看).toBeUndefined();
+  });
+
+  it("老单没进清单：话指到「开通前已发货」", async () => {
+    await 开(true);
+    await raw.projectNodeLog.updateMany({ where: { projectId: 项目id }, data: { at: new Date(900_000_000_000) } });
+    expect((await 看(销售)).只看?.话).toContain("开通前已发货");
+  });
+
+  it("老单过了「物流运输」：发货待办里没有，话和拒绝话都不指过去", async () => {
+    await 开(true);
+    await raw.projectNodeLog.updateMany({ where: { projectId: 项目id }, data: { at: new Date(900_000_000_000) } });
+    await raw.project.update({ where: { id: 项目id }, data: { node: "安装实施" } });
+    const 话 = (await 看(销售)).只看?.话;
+    expect(话).toContain("系统管理员");
+    expect(话).not.toContain("发货待办");
+    const r = await 以(销售, () => 改项目(销售, 项目id, { stockStatus: "生产中" }));
+    expect(!r.ok && r.error).toBe(话);
+  });
+
+  it("生产名单是空的：说清去设置的哪一页加人", async () => {
+    await 开(true);
+    await setSetting(指定人键, { 生产: [], 发运: [发运.id] });
+    刷();
+    expect((await 看(销售)).只看?.话).toContain("设置 · 特殊职责");
+  });
+
+  it("发过货、状态空着：销售能补，下拉只留「已备货」", async () => {
+    await 开(true);
+    await 发过();
+    const r = await 看(销售);
+    expect(r.只看).toBeUndefined();
+    expect(r.灰).not.toContain("已备货");
+    expect(r.灰.length).toBe(2);
+    expect(r.只能补).toBe(true);
+    expect((await 看(生产)).只能补).toBeUndefined();
+    await raw.project.update({ where: { id: 项目id }, data: { stockStatus: "生产中" } });
+    const 中 = await 看(销售);
+    expect([中.只看, 中.灰]).toEqual([undefined, r.灰]);
+  });
+
+  it("没提的待备货单不在发货待办里（离开了「生产备货」）：页面话和拒绝话都不指过去", async () => {
+    await 开(true);
+    await prisma.entShipment.create({ data: { projectId: 项目id, status: "待备货", createdById: 销售.id } });
+    expect((await 看(销售)).只看?.话).toContain("发货待办");
+    await raw.project.update({ where: { id: 项目id }, data: { node: "物流运输" } });
+    expect((await 看(销售)).只看?.话).toBe(备货找管理员话);
+    for (const 位 of [{ node: "物流运输" }, { phase: "商机", node: "签订合同" }]) {
+      await raw.project.update({ where: { id: 项目id }, data: 位 });
+      expect(await 以(销售, () => 改项目(销售, 项目id, { stockStatus: "生产中" }))).toEqual({ ok: false, error: 备货找管理员话 });
+    }
+  });
+
+  it("财务板块开关关着：和原来一样，不摆只看、不灰", async () => {
+    await 开(false);
+    expect(await 看(销售)).toEqual({ 只能补: undefined, 只看: undefined, 灰: [] });
   });
 });

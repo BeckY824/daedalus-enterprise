@@ -36,7 +36,9 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 async function 开(w = 1366, 存?: string, 面板 = false) {
-  const page = await browser.newPage({ viewport: { width: w, height: 768 } }); page.setDefaultTimeout(5000);
+  const page = await browser.newPage({ viewport: { width: w, height: 768 } });
+  await page.addInitScript(() => Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 8 })); // 跑机 4 核也不进轻量显示（T-1763）
+  page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://roster.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://roster.test/customers/c1");
@@ -140,6 +142,7 @@ it("坏值、越界值、取不到 localStorage：都按默认 280", async () =>
 it("首帧前：外观预设脚本把记住的宽度挂到 <html> 的 --roster-cust-w（坏值不挂）", async () => {
   const { 外观预设脚本 } = await import("@/lib/appearance");
   const page = await browser.newPage();
+  await page.addInitScript(() => Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 8 })); // 跑机 4 核也不进轻量显示（T-1763）
   try {
     await page.route("http://roster.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'>" }));
     await page.goto("http://roster.test/");

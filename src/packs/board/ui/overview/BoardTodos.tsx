@@ -1,10 +1,11 @@
 "use client";
 
+import { 钻链 } from "@/app/(app)/overview/multi-drill";
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -46,6 +47,7 @@ import { useListKeep } from "@/lib/list-keep";
 import { 超时回收被接管话, type 回收提醒 } from "@/lib/project/review-extras";
 import { 即将逾期天数, 项目页回收筛 } from "@/lib/project/home-cards";
 import { 千分 } from "@/packs/board/ui/overview/data-fmt";
+import { usePendingParams } from "@/app/(app)/overview/pending-params";
 
 /** 看板 ↔ 列表变形时对得上的件：看板行按 testid「btodo:<key>」，表格行按 rowKey */
 const 变形件 = "[data-testid^='btodo:'], tr[data-row-key]";
@@ -62,7 +64,8 @@ const 变形键 = (el: HTMLElement) => el.dataset.testid?.slice("btodo:".length)
  * 右上角「看板 / 列表」切换（lay=list 回到上面那张表）；点逾期 / 今天 / 本周那几张卡照旧是筛过的表。
  * 看板下面是「回收提醒」：按节点一条，天数从组织规则读，条长 = 这一圈 3 天内要回公海的项目数。
  */
-function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = [], 只看自己, 看全员, 范围词, 只读 = false, 我id, 我是系统管理员 = false, 改不了的客户 = [], 我负责项目的客户 = [] }: {
+function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = [], 只看自己, 看全员, 范围词, 只读 = false, 我id, 我是系统管理员 = false, 改不了的客户 = [], 我负责项目的客户 = [], 多位 }: {
+  多位?: string;
   /** 表格那份（列表时给） */
   数?: 复盘待办;
   /** 三列看板那份（全部待办、没选列表时给）；给了就摆看板、不摆表 */
@@ -89,7 +92,7 @@ function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = 
   const router = useRouter();
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 去页 = useNavGo();
-  const sp = useSearchParams();
+  const { 起, 换 } = usePendingParams();
   // 设计语言 R-B（R1）：卡头写计数、到期用带钟点的 smartTime（同首页待办，dashboard/todo-time）、空态「还没有待办」
   const [刚完成, set刚完成] = useState<string[]>([]);
   /** 没完成成的原因：就地写在列表标题旁（g.save），不弹顶部提示、不提示成功 */
@@ -139,7 +142,7 @@ function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = 
 
   /** 换卡从第一页看起；翻页只改 p。replace：筛选不进历史，返回键回到进复盘页之前那一页 */
   const 改 = (k: { f?: 待办卡; lay?: 待办布局; p?: number }) => {
-    const q = new URLSearchParams(sp.toString());
+    const q = 起();
     q.delete("kind"); // 旧链接带的类型筛选，按钮组 11-02 删了
     if ("f" in k) {
       if (k.f && k.f !== "all") q.set("f", k.f);
@@ -156,8 +159,7 @@ function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = 
     }
     if (k.p && k.p > 1) q.set("p", String(k.p));
     else q.delete("p");
-    const t = q.toString();
-    start(() => router.replace(`/overview${t ? `?${t}` : ""}`, { scroll: false }));
+    start(() => 换(q));
   };
 
   /**
@@ -362,7 +364,7 @@ function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = 
         />
         )}
       </section>
-      {回收 && <RecycleBlock 回收={回收} 项目={回收项目} 只读={只读} />}
+      {回收 && <RecycleBlock 多位={多位} 回收={回收} 项目={回收项目} 只读={只读} />}
     </div>
   );
 }
@@ -403,7 +405,7 @@ function KanbanRow({ x, 写名, 完成中, 看全员, 只读 = false, 完成 }: 
  * PR5b ov.recycle：点一条原地展开这一节点快到期的项目（还剩几天），每个项目「记一条沟通」原地长出一个小表单，
  * 记上了（记项目沟通Action，同项目详情）回收的钟就重新走；成败都在保存键里（SaveButton），不弹顶部提示、不整页跳。
  */
-function RecycleBlock({ 回收, 项目, 只读 = false }: { 回收: 回收提醒; 项目: 预警行[]; 只读?: boolean }) {
+function RecycleBlock({ 回收, 项目, 只读 = false, 多位 }: { 多位?: string; 回收: 回收提醒; 项目: 预警行[]; 只读?: boolean }) {
   const 最多 = Math.max(1, ...回收.条.map((c) => c.数));
   const [开着, set开着] = useListKeep<string | null>("list-keep:overview:recycle", null);
   // 开了超时回收但 3 天内一个都没有 = 整块不摆；没开的留一行淡字说明；被「客户回收」接管时照实说
@@ -414,7 +416,7 @@ function RecycleBlock({ 回收, 项目, 只读 = false }: { 回收: 回收提醒
           <span className="btodo-notice-tag nowrap">回收提醒</span>
           <p className="btodo-recycle-off">{超时回收被接管话}</p>
         </div>
-        <Link href="/projects?f=due-soon" className="link-strong nowrap">去看 <RightOutlined aria-hidden /></Link>
+        <钻链 多位={多位} href="/projects?f=due-soon" className="link-strong nowrap">去看</钻链>
       </section>
     );
   }
@@ -435,7 +437,7 @@ function RecycleBlock({ 回收, 项目, 只读 = false }: { 回收: 回收提醒
         <b className="section-title">回收提醒</b>
         <div className="btodo-head-r">
           <span className="btodo-recycle-sum nowrap">{项目页回收筛.名} <b>{千分(回收.总数)}</b> 个</span>
-          <Link href="/projects?f=due-soon" className="link-strong nowrap">去看 <RightOutlined aria-hidden /></Link>
+          <钻链 多位={多位} href="/projects?f=due-soon" className="link-strong nowrap">去看</钻链>
         </div>
       </div>
       <ul className="btodo-rc">
@@ -458,7 +460,7 @@ function RecycleBlock({ 回收, 项目, 只读 = false }: { 回收: 回收提醒
                   {这节点.map((p) => <RecycleProjectRow key={p.id} p={p} 只读={只读} />)}
                   {c.数 > 这节点.length && (
                     <li className="ov-rc-more">
-                      <Link href="/projects?f=due-soon" className="link-strong">还有 {千分(c.数 - 这节点.length)} 个 · 去项目页看 <RightOutlined aria-hidden /></Link>
+                      <钻链 多位={多位} href="/projects?f=due-soon" className="link-strong">还有 {千分(c.数 - 这节点.length)} 个 · 去项目页看</钻链>
                     </li>
                   )}
                 </ul>

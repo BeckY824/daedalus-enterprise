@@ -5,6 +5,7 @@ import { 能办, 能看发货待办 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 岗位发货单们 } from "@/packs/finance/lib/board/shipment-read";
 import { 我的停下通知 } from "@/packs/finance/lib/board/stop-notice";
+import { 页面状态选项 } from "@/lib/enterprise/status-dict-read";
 import { S左栏返回 } from "@/components/BackToList";
 import ShipList, { type 待办行 } from "@/packs/finance/ui/shipping/ShipList";
 import StopNotices from "@/packs/finance/ui/shipping/StopNotices";
@@ -29,14 +30,15 @@ export default async function ShippingPage() {
   // 两个岗位读到的是同一批单、同一组列；点名挑给页面的格子
   const 行们: 待办行[] = (await 岗位发货单们(备 ? "生产" : "发运", me, org)).map((x) => ({
     id: x.id, 批: x.seq > 1 ? x.seq : null, 版本: x.版本, status: x.status, 客户: x.客户, content: x.content, 期望日: 北京(x.expectedAt, 10), method: x.method,
-    address: x.address, receiverName: x.receiverName, receiverPhone: x.receiverPhone, 到车: 北京(x.pickupAt, 16), trackingNo: x.trackingNo, arrangeNote: x.arrangeNote, 可撤: x.可撤,
+    address: x.address, receiverName: x.receiverName, receiverPhone: x.receiverPhone, 到车: 北京(x.pickupAt, 16), trackingNo: x.trackingNo, arrangeNote: x.arrangeNote, 可撤: x.可撤, 备货: x.备货,
   }));
+  const 备货项 = (await 页面状态选项("stockStatus")).filter((o) => o.值 === "未生产" || o.值 === "生产中").map((o) => ({ value: o.值, label: o.名 }));
   return (
     <div className="wmod-page">
       <S左栏返回 />
       <h1>发货待办</h1>
       <StopNotices 行们={await 我的停下通知(me)} />
-      <ShipList 行们={行们} 备={备} 运={运} />
+      <ShipList 行们={行们} 备={备} 运={运} 备货项={备货项} />
     </div>
   );
 }

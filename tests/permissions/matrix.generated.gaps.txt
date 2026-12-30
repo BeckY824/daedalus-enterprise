@@ -1,4 +1,5 @@
 覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 169 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 32 个，库函数 / 动作辅助文件 172 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -50,6 +51,7 @@
     src/lib/enterprise-import/apply.ts
     src/lib/enterprise-import/report.ts
     src/lib/enterprise/ai-card-seen.ts
+    src/lib/enterprise/already-moved.ts
     src/lib/enterprise/assign-eta.ts
     src/lib/enterprise/assign-line.ts
     src/lib/enterprise/assign-use.ts
@@ -80,6 +82,7 @@
     src/lib/enterprise/guide-who.ts
     src/lib/enterprise/guide.ts
     src/lib/enterprise/handover-db.ts
+    src/lib/enterprise/handover-line-confirm.ts
     src/lib/enterprise/health-run.ts
     src/lib/enterprise/import-perm.ts
     src/lib/enterprise/lead-assign.ts
@@ -104,6 +107,7 @@
     src/lib/enterprise/org.ts
     src/lib/enterprise/owner-fix-e1157.ts
     src/lib/enterprise/owner-same-line-core.ts
+    src/lib/enterprise/owner-same-line-pick.ts
     src/lib/enterprise/password-login.ts
     src/lib/enterprise/pending-claim-remind-core.ts
     src/lib/enterprise/pending-claim-remind.ts
@@ -143,6 +147,10 @@
     src/lib/project/blocker-rules.ts
     src/lib/project/blocker.ts
     src/lib/project/board-member.ts
+    src/lib/project/commission-db.ts
+    src/lib/project/commission-formula-db.ts
+    src/lib/project/commission-left.ts
+    src/lib/project/commission-offline.ts
     src/lib/project/customer-list-projects.ts
     src/lib/project/customer-new-data.ts
     src/lib/project/db.ts

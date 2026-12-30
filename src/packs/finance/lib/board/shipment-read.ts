@@ -11,8 +11,7 @@ import { 能办 } from "@/lib/enterprise/finance-people";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 打得开项目 } from "@/lib/project/finance-board/visible";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
-import { 发货停了 } from "@/packs/finance/lib/board/shipment-gate";
+import { 发货停了, 待办条件 } from "@/packs/finance/lib/board/shipment-gate";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 内容版本 } from "@/packs/finance/lib/board/content-version";
 
@@ -21,16 +20,10 @@ const prisma = 包库("财务");
 const 岗位列 = {
   id: true, seq: true, content: true, status: true, readyAt: true, requestedAt: true, expectedAt: true, method: true, address: true, receiverName: true, receiverPhone: true,
   arrangedAt: true, pickupAt: true, arrangeNote: true, trackingNo: true, shippedAt: true, shippedById: true, signedAt: true, returnedAt: true,
-  project: { select: { phase: true, result: true, customer: { select: { name: true } } } },
+  project: { select: { phase: true, result: true, stockStatus: true, customer: { select: { name: true } } } },
 } satisfies Prisma.EntShipmentSelect;
 type 库 = Pick<Prisma.TransactionClient, "entShipment">;
 
-/** 生产、发运待办里挂哪些单：列表和点按钮同一个条件 */
-const 待办条件 = (): Prisma.EntShipmentWhereInput => ({
-  status: { notIn: ["已取消", "已签收"] }, project: { deletedAt: null },
-  // 系统自动建、负责人还没提的：项目离开「生产备货」、结束、进公海了就不再挂在待办里
-  OR: [{ requestedAt: { not: null } }, { status: { not: "待备货" } }, { project: { phase: "订单", node: "生产备货", result: null, ...项目不在公海 } }],
-});
 export const 在岗位待办里 = async (id: string, db: 库 = prisma): Promise<boolean> =>
   (await 看全部(() => db.entShipment.count({ where: { AND: [{ id }, 待办条件()] } }))) > 0;
 
@@ -46,7 +39,7 @@ export async function 岗位发货单们(岗位: "生产" | "发运", me: 谁, o
   }));
   // 离开订单阶段、标了异常结局的不再挂着（已发货的留着等签收；记了客户退回的签不了，也不挂）
   return 行们.filter((x) => x.status === "已发货" ? !x.returnedAt : !发货停了(x.project)).map(({ project, status, shippedById, returnedAt, ...r }) => ({
-    ...r, status: status === "不同意" ? "待放行" : status, 客户: project.customer?.name ?? null, 版本: 内容版本(r),
+    ...r, status: status === "不同意" ? "待放行" : status, 客户: project.customer?.name ?? null, 备货: project.stockStatus, 版本: 内容版本(r),
     可撤: 能撤发货({ status, shippedById, returnedAt }, project, me, org), // 点的人的 id 不带出去
   }));
 }

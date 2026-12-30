@@ -37,6 +37,7 @@ export async function 签收动作(projectId: string, id: string) { if (包没�
 /** 原因给 null = 去掉记错的那一笔 */
 export async function 客户退回动作(projectId: string, id: string, 原因: string | null) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; return 做(projectId, (me) => 客户退回(me, id, 原因)); }
 export async function 货已备好动作(id: string, version: string) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; return 做(null, (me) => 库.货已备好(me, id, version), 岗位也认); }
+export async function 改备货状态动作(id: string, 值: string) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; return 做(null, (me) => 库.改备货状态(me, id, 值), 岗位也认); }
 export async function 撤销备好动作(id: string, version: string) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; return 做(null, (me) => 撤销备好(me, id, version), 岗位也认); }
 export async function 安排发车动作(id: string, x: { pickupAt: string; note?: string; trackingNo?: string; overwrite?: boolean; 看过安排?: string }) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; return 做(null, (me) => 库.安排发运(me, id, x), 岗位也认); }
 export async function 点已发货动作(id: string, x: { trackingNo?: string; overwrite?: boolean; 看过单号?: string; 看过收件?: string }) { if (包没装("财务")) return { ok: false as const, error: "这个版本没有开通财务" }; return 做(null, (me) => 库.点已发货(me, id, x), 岗位也认); }

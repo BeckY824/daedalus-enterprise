@@ -9,7 +9,7 @@ const plugin: Plugin = { name: "stubs", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/dynamic$/, "export default function d(){return ()=>null}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
-  stub(/shipment-actions$/, "const f=async()=>({ok:true});export const 撤销备好动作=f,撤销已发货动作=f,改完再提动作=f,财务撤回放行动作=f,客户退回动作=f;export const 放行摆数动作=async()=>null;export const 放行发货动作=async()=>({ok:true});");
+  stub(/shipment-actions$/, "const f=async()=>({ok:true});export const 改备货状态动作=f,撤销备好动作=f,撤销已发货动作=f,改完再提动作=f,财务撤回放行动作=f,客户退回动作=f;export const 放行摆数动作=async()=>null;export const 放行发货动作=async()=>({ok:true});");
   stub(/\.css$/, "");
   stub(/retry-lazy$/, "export const 可重试=f=>f();export const 没取到=()=>null;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

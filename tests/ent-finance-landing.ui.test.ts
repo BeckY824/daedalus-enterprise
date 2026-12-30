@@ -10,7 +10,7 @@ const plugin: Plugin = { name: "landing-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>'/projects';export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>};export const useLinkStatus=()=>({pending:false});");
-  stub(/^\.\/shipment-actions$|^@\/packs\/finance\/ui\/projects\/id\/finance\/shipment-actions$/, "const f=async()=>({ok:true});export const 批量开通前已发货动作=f,撤销备好动作=f,撤销已发货动作=f,只存货动作=f,需要发货动作=f,改发货申请动作=f,再提发货动作=f,改完再提动作=f,撤回发货动作=f,财务撤回放行动作=f,取消发货动作=f,请代办动作=f,填自提时间动作=f,签收动作=f,开通前已发货动作=f,退回开通前已发货动作=f,客户退回动作=f,放行摆数动作=f,放行发货动作=f;");
+  stub(/^\.\/shipment-actions$|^@\/packs\/finance\/ui\/projects\/id\/finance\/shipment-actions$/, "const f=async()=>({ok:true});export const 改备货状态动作=f,批量开通前已发货动作=f,撤销备好动作=f,撤销已发货动作=f,只存货动作=f,需要发货动作=f,改发货申请动作=f,再提发货动作=f,改完再提动作=f,撤回发货动作=f,财务撤回放行动作=f,取消发货动作=f,请代办动作=f,填自提时间动作=f,签收动作=f,开通前已发货动作=f,退回开通前已发货动作=f,客户退回动作=f,放行摆数动作=f,放行发货动作=f;");
   stub(/^\.\/contract-change-actions$|^@\/packs\/finance\/ui\/projects\/id\/finance\/contract-change-actions$/, "const f=async()=>({ok:true});export const 发起变更Action=f,撤回变更Action=f,审变更Action=f;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

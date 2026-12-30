@@ -2,7 +2,7 @@
 
 import { useBusiness } from "@/lib/business-client";
 import { 签约叫 } from "@/lib/business-config";
-import { useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Drawer, Segmented, Tabs } from "antd";
 import { DownOutlined } from "@/components/icons";
@@ -13,6 +13,14 @@ import CustomRangePicker from "@/components/CustomRangePicker";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
 import FilterSelect from "@/components/FilterSelect";
 import Skeleton from "@/components/Skeleton";
+import WhoPick, { 没选, 看谁字, type 看谁们 } from "@/app/(app)/overview/WhoPick";
+import type { 看谁选了 } from "@/lib/project/board-pick";
+import { usePendingParams, usePendingParamsReset } from "@/app/(app)/overview/pending-params";
+
+/** 多选换成地址参数：逗号分开，空的去掉；换了人，待办从第一页看起 */
+const 看谁地址 = (s: 看谁选了) => ({ ownerId: s.人.join(",") || undefined, team: s.队.join(",") || undefined, line: s.线.join(",") || undefined, p: undefined });
+/** 连着勾几下，停这么久才换一次地址 */
+const 合并毫秒 = 400;
 
 /**
  * 「数据」页的壳：标题 + 三视图切换；企业版按项目时是「复盘」页：人员选择 + 「任务 | 卡点 | 沟通 | 数据」四个页签（P15 → P7）。
@@ -46,7 +54,7 @@ export default function DataShell({
    * 我 = 当前登录的人：给了就在下拉左边摆「我的 | 团队」（11-01 版式融合）——只是下拉的快捷键：
    * 我的 = ownerId=我，团队 = 去掉 ownerId（= 下拉里的「全部成员」）；看谁的照旧由 看板的人 定
    */
-  选人?: { 选项: { value: string; label: string }[]; 当前: string; 我?: string };
+  选人?: 看谁们 & { 当前: string; 我?: string; 选?: 看谁选了 };
   /**
    * 企业版复盘页的四个页签（P7 U-复盘-01，10-31）：「任务」（默认）｜「卡点」｜「沟通」｜「数据」，记在地址栏 tab=。
    * 不给 = 没有页签（不按项目的老「数据」页），三视图切换照旧摆在最上面
@@ -66,16 +74,24 @@ export default function DataShell({
   const [切着, start] = useTransition();
   const [显签, set显签] = useOptimistic(页签);
   const 换着页签 = 显签 !== 页签;
-  const [显人, set显人] = useOptimistic(选人?.当前 ?? "");
+  const [显选, set显选] = useOptimistic<看谁选了>(选人?.选 ?? (选人?.当前 ? { ...没选, 人: [选人.当前] } : 没选));
+  // 勾了还没换地址的那一份：框里先照它显示；期间点页签、换时间也带着它走
+  const [待选, set待选] = useState<看谁选了 | null>(null);
+  const 待 = useRef<看谁选了 | null>(null);
+  const 钟 = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const 现选 = 待选 ?? 显选;
   // 点了「自定义」先亮起来、日期段先摆出来（默认本月 1 号到今天，同服务端），不等那一屏回来
   const [显视图, set显视图] = useOptimistic(view);
   const [显批, set显批] = useOptimistic(批次?.当前 ?? "");
   /** 设计语言 R-A：人员选择并进页签那一行右端；390 收成「看谁 ▾」底部面板 */
   const [看谁开, set看谁开] = useState(false);
 
+  /** 后面的改动从最后一次发出去的那条拼（各页签里的筛选也走它） */
+  const { 底, 记 } = usePendingParams();
+  usePendingParamsReset(sp.toString());
   /** 在当前地址上改几个参数：页签、人、视图都保留另外几样（看着某个人切到「数据」还是那个人，回到「待办」筛选还在） */
   const 地址 = (k: Record<string, string | undefined>) => {
-    const q = new URLSearchParams(sp.toString());
+    const q = new URLSearchParams(底());
     for (const [key, v] of Object.entries(k)) {
       if (v) q.set(key, v);
       else q.delete(key);
@@ -84,7 +100,7 @@ export default function DataShell({
     return `/overview${t ? `?${t}` : ""}`;
   };
   /** 换页签：别的页签的参数清掉（UI-03 2-一-3a），人员留着 */
-  const 页签地址 = (tab: string) => `/overview?${换页签查询(sp.toString(), 读页签(tab)).toString()}`;
+  const 页签地址 = (tab: string) => `/overview?${换页签查询(底(), 读页签(tab)).toString()}`;
   /** g.tabswitch「改后」：鼠标停在页签上就预取那一页，点下去少等一截。同一个页签只预取一次 */
   const 预取过 = useRef(new Set<string>());
   const 预取 = (tab: string) => {
@@ -93,11 +109,21 @@ export default function DataShell({
     预取过.current.add(url);
     router.prefetch(url);
   };
+  /** 取走还没发出去的那份选择 */
+  const 取待 = () => {
+    clearTimeout(钟.current);
+    const s = 待.current;
+    待.current = null;
+    set待选(null);
+    return s;
+  };
   const 改 = (k: Record<string, string | undefined>, 换 = false) => {
-    const url = 地址(k);
+    const s = 取待();
+    const url = 地址({ ...(s && 看谁地址(s)), ...k });
+    记(url.split("?")[1] ?? "");
     start(() => {
       if (k.tab) set显签(读页签(k.tab));
-      if ("ownerId" in k) set显人(k.ownerId ?? "");
+      if (s) set显选(s);
       if (k.view) set显视图(k.view as 视图);
       if ("batch" in k) set显批(k.batch ?? "");
       if (换) router.replace(url, { scroll: false });
@@ -106,11 +132,25 @@ export default function DataShell({
   };
   const 换页签 = (k: string) => {
     const 新 = 读页签(k);
-    const url = 页签地址(k);
+    const s = 取待();
+    const url = s ? `/overview?${换页签查询(地址(看谁地址(s)).split("?")[1] ?? "", 新).toString()}` : 页签地址(k);
+    记(url.split("?")[1] ?? "");
     start(() => {
+      if (s) set显选(s);
       set显签(新);
       router.push(url, { scroll: false });
     });
+  };
+  const 发 = useRef(() => {});
+  useLayoutEffect(() => { 发.current = () => 改({}); });
+  // 走开了就不再换地址（否则会把人拽回复盘页）
+  useEffect(() => () => clearTimeout(钟.current), []);
+  const 选了 = (s: 看谁选了, 立即 = false) => {
+    clearTimeout(钟.current);
+    待.current = s;
+    set待选(s);
+    if (立即) 发.current();
+    else 钟.current = setTimeout(() => 发.current(), 合并毫秒);
   };
   /** 卡点页签不跟人员选择（page.tsx 卡点分支）：人员那一行照摆、只是点不了。按乐观的页签算，点下去就变淡，不等服务端 */
   const 人不适用 = 显签 === "block";
@@ -138,36 +178,26 @@ export default function DataShell({
       {!页签 && 选人 && 人下拉()}
     </div>
   );
-  /** 关 = 在 390「看谁」底部面板里：选了就收起面板 */
+  /** 关 = 在 390「看谁」底部面板里：点我的 / 团队就收起面板 */
   function 我的团队(关?: () => void) {
     const 我 = 选人?.我;
     if (!我) return null;
-    // 选了别的成员时两个都不亮（Segmented 的 value 给一个不在选项里的值）
-    const 值 = 显人 === 我 ? "mine" : 显人 === "" ? "team" : "other";
+    // 别的选法（含多选）两个都不亮（Segmented 的 value 给一个不在选项里的值）
+    const 数 = 现选.人.length + 现选.队.length + 现选.线.length;
+    const 值 = 数 === 0 ? "team" : 数 === 1 && 现选.人[0] === 我 ? "mine" : "other";
     return (
       <Segmented
         className="data-shell-scope"
         aria-label="看我的还是团队的"
         disabled={人不适用}
         value={值}
-        onChange={(v) => { 改({ ownerId: v === "mine" ? 我 : undefined, p: undefined }); 关?.(); }}
+        onChange={(v) => { 选了(v === "mine" ? { ...没选, 人: [我] } : 没选, true); 关?.(); }}
         options={[{ value: "mine", label: "我的" }, { value: "team", label: "团队" }]}
       />
     );
   }
-  function 人下拉(关?: () => void) {
-    return (
-      <FilterSelect
-        className="data-shell-who fp-sel"
-        aria-label="看谁的"
-        disabled={人不适用}
-        value={显人}
-        // 换了人，待办从第一页看起
-        onChange={(v: string) => { 改({ ownerId: v || undefined, p: undefined }); 关?.(); }}
-        popupMatchSelectWidth={false}
-        options={[{ value: "", label: "全部成员" }, ...(选人?.选项 ?? [])]}
-      />
-    );
+  function 人下拉() {
+    return <WhoPick 们={选人!} 选={现选} 改={(x) => 选了(x)} disabled={人不适用} />;
   }
 
   /** 页头胶囊：Tabs 只当导航（地址参数、键盘照旧），内容在下面由服务端给，样子在 06-visual-system.css */
@@ -190,7 +220,7 @@ export default function DataShell({
         <>
           <div className="data-shell-bar-who data-shell-who-inline wmod-gapbar">{我的团队()}{人下拉()}</div>
           <Button className="data-shell-who-btn" onClick={() => set看谁开(true)}>
-            {显人 === "" ? "全部成员" : 显人 === 选人.我 ? "我的" : 选人.选项.find((o) => o.value === 显人)?.label ?? "看谁"} <DownOutlined />
+            {现选.人.length === 1 && !现选.队.length && !现选.线.length && 现选.人[0] === 选人.我 ? "我的" : 看谁字(选人, 现选).短} <DownOutlined />
           </Button>
         </>
       )}
@@ -204,8 +234,8 @@ export default function DataShell({
       {页签 ? (
         <>
           {选人 && (
-            <Drawer open={看谁开} placement="bottom" height="auto" title="看谁" className="data-shell-who-sheet" focusable={{ trap: false }} onClose={() => set看谁开(false)}>
-              <div className="data-shell-who-sheet-body">{我的团队(() => set看谁开(false))}{人下拉(() => set看谁开(false))}</div>
+            <Drawer open={看谁开} placement="bottom" height="auto" title="看谁" className="data-shell-who-sheet" destroyOnHidden focusable={{ trap: false }} onClose={() => set看谁开(false)}>
+              <div className="data-shell-who-sheet-body">{我的团队(() => set看谁开(false))}<WhoPick 内联 们={选人} 选={现选} 改={(x) => 选了(x)} /></div>
             </Drawer>
           )}
           {/* K2-5：换筛选 / 换人——旧内容留在原地变淡（opacity 过渡用 --t），数据到了再替换，不出骨架、不闪白。

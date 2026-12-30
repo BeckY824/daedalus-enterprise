@@ -31,4 +31,5 @@
 @import "./styles/28-plain.css"; /* 12-26 去灰：标签、切换条不带底 */
 @import "./styles/29-glass-card.css"; /* 玻璃卡与图表横条 */
 @import "./styles/30-audio-player.css"; /* UI-1229 全站录音播放条 */
+@import "./styles/31-lite.css"; /* T-1763 老电脑轻量显示 */
 @import "./styles/24-focus.css"; /* T-0901 全站焦点：可点的不画框、键盘走到铺浅灰底（要排最后） */

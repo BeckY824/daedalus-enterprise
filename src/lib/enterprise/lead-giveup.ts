@@ -58,7 +58,7 @@ import { 豁免退回待分配 } from "./lead-giveup-return";
 import { 自动分配池, 读线部门 } from "./assign-eta";
 import { 超时转的线 } from "./flow-line-core";
 import { 月份 } from "./lead-assign";
-import { 读组织于 } from "./org";
+import { 读组织 } from "./org";
 import { 只读角色 } from "./permissions";
 import { 负责人跟过的, 分配后沟通过的, 读试过, 本轮排除, 客户随线索, 首条提醒到期, 首条转出到期, 首条口径, 客户在谁名下话, 放弃过的人, 会按超时计时, 超时时限们 } from "./reply-overdue";
 import { 截止钟点话 } from "@/lib/project/time-fields";
@@ -120,7 +120,7 @@ export async function 放弃资格明细(me: Pick<SessionUser, "id" | "视图由
   if (me.视图由) return { 不给: 不给放弃话.切换视图 };
   if (!(await 主动放弃开着())) return { 不给: 不给放弃话.没开 };
   return 看全部(async (): Promise<放弃资格明细结果> => {
-    const org = await 读组织于(prisma);
+    const org = await 读组织();
     if (只读角色({ id: me.id }, org)) return { 不给: 不给放弃话.只读 };
     const 行 = await prisma.project.findFirst({ where: { id: projectId }, select: 判的列 });
     if (!行) return { 不给: 不给放弃话.不在手上 };
@@ -132,7 +132,7 @@ export async function 放弃资格明细(me: Pick<SessionUser, "id" | "视图由
  * 判一批项目（同一个人）给不给放弃：单条（放弃资格明细）和首页 / 铃铛一批（我能放弃的）同一份判定。
  * 调用方已在 看全部 里、已查过开关开着、不是只读身份。查询次数和条数无关（一批 in 查），只有「最近那条分配不计数」的才逐条问补发
  */
-async function 判一批(me: string, org: Awaited<ReturnType<typeof 读组织于>>, 行们: readonly 判的行[], 现在: Date): Promise<Map<string, 放弃资格明细结果>> {
+async function 判一批(me: string, org: Awaited<ReturnType<typeof 读组织>>, 行们: readonly 判的行[], 现在: Date): Promise<Map<string, 放弃资格明细结果>> {
   const 结果 = new Map<string, 放弃资格明细结果>();
   const 设 = 行们.length ? await 读线部门() : null;
   const 留: 判的行[] = [];
@@ -197,7 +197,7 @@ export async function 我能放弃的(me: Pick<SessionUser, "id" | "视图由">,
     const 次 = await 本月豁免次(me.id, 现在);
     if (用完了(次)) return [];
     return await 看全部(async () => {
-      const org = await 读组织于(prisma);
+      const org = await 读组织();
       if (只读角色({ id: me.id }, org)) return [];
       const 起 = new Date(现在.getTime() - (放弃窗口天 + 1) * 86_400_000);
       // 按分配时间倒序（新建早、最近才分来的也排得进）：近 8 天分给我的就这些，条数有限；同一时刻的按记录 id，次次一样

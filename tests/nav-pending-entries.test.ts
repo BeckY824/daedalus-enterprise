@@ -161,6 +161,8 @@ const 路由白名单: { 文件: string; 参数: string; 理由: string }[] = [
   { 文件: "src/app/(app)/dashboard/StartCard.tsx", 参数: "u", 理由: "首页起步卡（企业版开始）：只去设置、客户列表、新建线索这几个列表类的页，不去详情" },
   { 文件: "src/app/(app)/customers/dupes/DupesView.tsx", 参数: "s ? `${疑似重复页}", 理由: "疑似重复清单本页换页签 / 页码（/customers/dupes?…），不去详情" },
   { 文件: "src/components/AppShell.tsx", 参数: "路径", 理由: "桌面壳原生菜单（window.desktopNav）发来的跳转；企业版网页里没有 desktopNav" },
+  { 文件: "src/app/(app)/customers/[id]/RecordView.tsx", 参数: '离开记录去哪(window.location.pathname, "/customers")', 理由: "退回公海、转让、删除后自己看不到这位了：回来处那一页或最近看的列表，来处是记录页的不认（lib/record-from.ts），不去详情" },
+  { 文件: "src/app/(app)/customers/[id]/RecordView.tsx", 参数: "到", 理由: "框里自动分配后看不到了：到 = 离开记录去哪(…)，同上回来处列表（还要拿它留落地话），不去详情" },
 ];
 
 /**
@@ -175,6 +177,7 @@ const 链接白名单: { 文件: string; 参数: string; 理由: string }[] = [
   { 文件: "src/packs/channels/ui/RosterNote.tsx", 参数: "去.公海", 理由: "「N 条在公海」：链到公海页" },
   { 文件: "src/packs/board/ui/overview/ProjectStatsView.tsx", 参数: "在跟链(`/leads", 理由: "复盘统计里的人名链到线索列表（按负责人筛）" },
   { 文件: "src/packs/board/ui/overview/ProjectStatsView.tsx", 参数: "带批次(带统计起算(\"/pool", 理由: "复盘统计里的数字链到公海页（带批次筛选）" },
+  { 文件: "src/app/(app)/overview/multi-drill.tsx", 参数: "单去 ?? href", 理由: "复盘卡上的文字链接：去带筛选的项目 / 线索列表或本页任务页签，不去详情" },
   { 文件: "src/app/(app)/customers/[id]/RecordView.tsx", 参数: "疑似重复只公海 ? 疑似重复公海页 : 疑似重复页", 理由: "客户页顶上「去疑似重复清单 ›」：链到清单页（/customers/dupes），不去详情" },
   { 文件: "src/components/CustomerRoster.tsx", 参数: "底句.href", 理由: "名单底下「看全部」那句：/customers?scope=…（lib/enterprise/customer-scope.ts 名单底句）" },
   { 文件: "src/components/BackToList.tsx", 参数: "href", 理由: "详情页头的「回列表」：只回各模块的列表页" },

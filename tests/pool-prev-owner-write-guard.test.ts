@@ -93,6 +93,9 @@ const 豁免: Record<string, string> = {
   "scripts/ent-x147-record-only-backfill.ts": "一次性导入脚本（已跑完）：直接插 pool-release 且 fromOwnerId 恒为 null，新列默认就是 null，值一致",
 };
 const 读 = new Set([
+  "src/lib/enterprise/handover-average-send.ts", // 离职平均移交判线：只在查询里读 pool-release 的原负责人，不写（T-1752）
+  "src/lib/enterprise/handover-split.ts", // 分线交接判线：只读 pool-release 的原负责人，不写（T-1734）
+  "src/lib/enterprise/offboard-handover.ts", // 离职交接判线：只在查询条件里读 pool-release 的原负责人，不写（T-1734）
   "src/lib/enterprise/reason-write.ts", // 退回公海的手写原因登待归类：只读刚写下的放回留痕，不写（T-1086）
   "src/app/(app)/customers/query.ts",
   "src/app/(app)/settings/audit-words.ts", // 操作日志动作名的中文对照表，不写留痕
@@ -113,6 +116,7 @@ const 读 = new Set([
   "src/lib/enterprise/cust-status-undo.ts",
   "src/lib/enterprise/delete-request.ts", // 删除申请失效判定：只读最近一条 pool-release 的操作人（系统收回的保留），不写（T-1025）
   "src/lib/enterprise/line-viewer.ts",
+  "src/lib/enterprise/cross-line-confirm.ts", // 跨线确认：只读 pool-release 的原负责人判公海对象算哪条线，不写（T-1752）
   "src/lib/enterprise/merge-moved-logs.ts",
   "src/lib/enterprise/notice-sources.ts",
   "src/lib/enterprise/pool-prev-owner-backfill.ts", // 回填脚本的逻辑：读最近一条 pool-release 回填，只写列、不写留痕

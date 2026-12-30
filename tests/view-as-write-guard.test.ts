@@ -17,6 +17,10 @@ const 引了动作 = (p: string) => [...读(p).matchAll(/^import\s+(?!type\b)[^;
 const 走了 = (p: string) => /\buseViewAs\b|看别人时收\(/.test(读(p));
 /** 自己不用判的：从动作模块只许引这几个名字（多引一个就红），后面写为什么点不出写入 */
 const 免判: Record<string, string[]> = {
+  "src/app/(app)/projects/handover/page.tsx": ["交接平均预看", "交接跨线预看"], // 服务端页，只往下传两个只读预看
+  "src/app/(app)/projects/useBulkRelease.tsx": ["批量放回项目公海", "批量项目退回预告"], // 钮只经 useProjectBulk 摆，那里看别人时不给
+  "src/app/(app)/projects/useBulkTransfer.tsx": ["取批量接手置灰", "批量转让项目"], // 同上
+  "src/app/(app)/projects/handover/HandoverSplit.tsx": ["交接分线"], // 看别人时整块不摆：HandoverView 里 视图中 ? null 才轮到它
   "src/app/(app)/channels/page.tsx": ["listChannelFunnel"], // 服务端页，只读
   "src/app/(app)/customers/[id]/useContactAskBox.tsx": ["读联系人闸"], // 只读；写钮在 FollowContactAsk 里判
   "src/components/FollowCardContact.tsx": ["读联系人闸"], // 同上

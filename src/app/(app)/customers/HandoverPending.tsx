@@ -9,7 +9,8 @@ import { useRouter } from "next/navigation";
 import { 连着才刷新 } from "@/lib/refresh-online";
 import dynamic from "next/dynamic";
 import { Button, Modal, Select } from "antd";
-import { SchemeAct, SchemeBar, SchemeChip, 说明脚 } from "@/components/SchemeC";
+import { 选过线不能换话 } from "@/lib/enterprise/handover-line-chosen";
+import { SchemeAct, SchemeBar, SchemeChip, WhyOff, 说明脚 } from "@/components/SchemeC";
 import { LinkPending } from "@/components/NavProgress";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 交接涉及客户总数, 一笔涉及客户数 } from "./handover-total";
@@ -234,7 +235,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
                 {h.kind === "离职" ? `${范围(h)}，` : ""}{`待「${h.给}」确认`}{是申请(h) ? "，确认前仍在原负责人名下" : ""}
               </span>
               {!视图中 && <span className="sc-bar-act cu-ho-acts">
-                {h.我能改接手人 ? <SchemeAct disabled={忙 === h.id} onClick={() => 开改(h)}>改接手人</SchemeAct> : null}
+                {h.我能改接手人 ? <WhyOff why={h.选过线 && 选过线不能换话}><SchemeAct disabled={忙 === h.id || h.选过线} onClick={() => 开改(h)}>改接手人</SchemeAct></WhyOff> : null}
                 {h.我能撤回 && h.要理由 ? (
                   <SchemeAct 次 disabled={忙 === h.id} onClick={() => { set线撤(h); }}>撤回</SchemeAct>
                 ) : h.我能撤回 ? (

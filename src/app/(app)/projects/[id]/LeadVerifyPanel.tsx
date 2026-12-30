@@ -102,7 +102,7 @@ function LeadVerifyPanel({
   有效还差?: readonly string[];
   /** 「前两节点要沟通」开着时还要记的那条沟通（接在说明后面） */
   沟通半句?: string;
-  /** 点一块：关掉这个框，去那一格填（ProjectDetail 去填） */
+  /** 点一块：面板自己关掉这个框，关完才叫它去那一格填（ProjectDetail 去填） */
   on去填?: (叫: string) => void;
   /** 带「老客户重复咨询」标记的线索（重复咨询第一步 · 出口 C）才给：字典里「重复线索」现在的叫法，判无效的框里提示同一需求选它 */
   重复线索名?: string;
@@ -355,7 +355,7 @@ function LeadVerifyPanel({
             <div className="proj-miss-t">判「有效」还差 {有效还差.length} 项</div>
             <div className="proj-miss-chips">
               {有效还差.map((叫) => (on去填
-                ? <button key={叫} type="button" className="proj-miss-chip" onClick={() => on去填(叫)}>{叫}</button>
+                ? <button key={叫} type="button" className="proj-miss-chip" onClick={() => { if (!外框) return on去填(叫); set待填(叫); 外框.关(); }}>{叫}</button>
                 : <span key={叫} className="proj-miss-chip">{叫}</span>))}
             </div>
             <div className="proj-miss-help">{on去填 ? "点一项去填，填完回来再判；" : ""}「暂无」「-」这类占位不算填了{沟通半句}</div>
@@ -390,6 +390,12 @@ function LeadVerifyPanel({
     </div>
   );
 
+  /**
+   * 点了「去填」的那一项：弹窗完全关完（afterClose）才去填，这一次关也不把焦点还给开它的按钮——
+   * 先去填的话，关完还焦点会把刚开的编辑框收掉（T-1758）。弹窗再开时清掉，平常关掉照旧还焦点
+   */
+  const [待填, set待填] = useState<string | null>(null);
+  if (外框?.开着 && 待填) set待填(null);
   const 收子框 = () => { 稿.丢掉(); 丢弃凭证(凭证); set凭证(null); set框(null); set错(null); };
   const 子框钮 = {
     okText: "确定",
@@ -412,6 +418,7 @@ function LeadVerifyPanel({
   if (外框) {
     return (
       <Modal open={外框.开着} title={弹框?.title ?? "线索验证"} width={560} destroyOnHidden {...子框钮} footer={弹框 ? undefined : null}
+        focusable={{ focusTriggerAfterClose: !待填 }} afterClose={() => { if (待填) on去填?.(待填); }}
         cancelButtonProps={{ onClick: 收子框 }} onCancel={() => { if (弹框) 收子框(); set错(null); 外框.关(); }}>
         {子身 || 面板()}
       </Modal>
