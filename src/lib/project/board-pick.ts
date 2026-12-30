@@ -41,3 +41,13 @@ export function 算看谁(org: 组织, { 全看, 可选 }: { 全看: boolean; �
   const 合 = [...new Set([...人, ...队.flatMap(队里), ...线.flatMap((k) => (线的人[k] ?? []).filter(可见))])];
   return { 选: { 人, 队, 线 }, 合, 队长们 };
 }
+
+/** 多选带到复盘页别处的地址串（看的人看得到的那几样）；合起来不到两位 = undefined，链接照旧 */
+export function 多位串(选: 看谁选了 | undefined, 只看: string | undefined): string | undefined {
+  if (!选 || 只看) return undefined;
+  const q = new URLSearchParams();
+  if (选.人.length) q.set("ownerId", 选.人.join(","));
+  if (选.队.length) q.set("team", 选.队.join(","));
+  if (选.线.length) q.set("line", 选.线.join(","));
+  return q.toString() || undefined;
+}

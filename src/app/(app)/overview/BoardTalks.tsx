@@ -1,5 +1,6 @@
 "use client";
 
+import { 钻链 } from "./multi-drill";
 import { RightOutlined } from "@/components/icons";
 import { useOptimistic, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -32,7 +33,8 @@ import { 千分 } from "./data-fmt";
  * 只读，点一条去项目页（这里不给删改，A-13；沟通只能挂在项目节点上记，这里没有「新增」）。
  * 旁边「还没沟通过的项目」= 首页「暂未跟进」卡同口径，这一圈人负责的，最近建的 5 个。
  */
-export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己, 缺, 有主题 = false, 点阵 }: {
+export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己, 缺, 有主题 = false, 点阵, 多位 }: {
+  多位?: string;
   /** 区间：段 = custom 时服务端读好的那一段（缺 / 错已落到本月 1 号到今天） */
   数: 复盘沟通; 段: 沟通段; 区间?: 日期段; 方式?: 沟通方式 | ""; 只看自己: boolean; 缺?: 缺沟通;
   /** 企业版：标题旁摆「沟通 | 主题」（教练主题，11-17） */
@@ -147,7 +149,7 @@ export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己
           />
         )}
       </section>
-      {有缺 && <缺沟通块 缺={缺} />}
+      {有缺 && <缺沟通块 缺={缺} 多位={多位} />}
     </div>
     </>
   );
@@ -197,11 +199,11 @@ function 沟通条({ x, 去 }: { x: 复盘沟通行; 去: () => void }) {
 }
 
 /** 还没沟通过的项目：同首页「暂未跟进」卡，最多 5 个 + 总数，看全部去项目页 */
-function 缺沟通块({ 缺 }: { 缺: 缺沟通 }) {
+function 缺沟通块({ 缺, 多位 }: { 缺: 缺沟通; 多位?: string }) {
   return (
     <aside className="btodo-list rtalk-side is-now" aria-label="还没沟通过的项目">
       {/* 390：整块收成一行「还有 N 个项目没沟通过 ›」（R-新10） */}
-      <Link href="/projects?f=no-follow" className="rtalk-side-line">还有 {千分(缺.总数)} 个项目没沟通过 <RightOutlined aria-hidden /></Link>
+      <钻链 多位={多位} href="/projects?f=no-follow" className="rtalk-side-line">还有 {千分(缺.总数)} 个项目没沟通过</钻链>
       <div className="btodo-head">
         <b className="section-title">还没沟通过的项目<span className="card-count">（{千分(缺.总数)}）</span></b>
       </div>
@@ -218,7 +220,7 @@ function 缺沟通块({ 缺 }: { 缺: 缺沟通 }) {
             </li>
           ))}
       </ul>
-      <Link href="/projects?f=no-follow" className="link-strong rtalk-side-more">看全部 {千分(缺.总数)} 个 <RightOutlined aria-hidden /></Link>
+      <钻链 多位={多位} href="/projects?f=no-follow" className="link-strong rtalk-side-more">看全部 {千分(缺.总数)} 个</钻链>
     </aside>
   );
 }
