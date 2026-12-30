@@ -513,7 +513,8 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
   if (是分线行(h.way)) { // 按地址判线的客户，下面的跨线判定看不出来：直接核接手人的线
     const 人线 = (await 权限组织())?.成员.get(toUserId)?.line;
     const { 线 } = 分线记(h.counts);
-    if (人线 && 人线 !== 线) return { ok: false, error: `${新.name}是${人线}线的，不能接${线}这一笔` };
+    if (!人线) return { ok: false, error: `「${新.name}」还没设业务线，先在设置里补上` };
+    if (人线 !== 线) return { ok: false, error: `${新.name}是${人线}线的，不能接${线}这一笔` };
   }
   { // T-0226：改接手人也核已分出只能给销售
     const 非销售 = await 交接分出后只能销售(toUserId, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下全部: h.fromUserId } : {}) });
