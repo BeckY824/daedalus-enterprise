@@ -35,7 +35,7 @@ import { 数新线索, 数待分配 } from "@/lib/project/list";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 我的跟进点阵 } from "./dots-actions";
 import { 待我复核的 } from "@/lib/project/lead-verify";
-import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
+import { 并代判, 我能代判的 } from "@/lib/project/lead-verify-proxy-list";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置, 是管理层, 有业务角色, 被新建限角色拦, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 我能放弃的 } from "@/lib/enterprise/lead-giveup";
@@ -104,8 +104,10 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
   const 对话 = sp0.c ? await 读对话(sp0.c) : null;
   // 企业版首页置顶「新分到你的线索，可以放弃（豁免）」（11-21）：只查本人、一批判（lead-giveup.ts 我能放弃的）；先发出去，和下面几样待办一起等（它从不抛）
   const 能放弃P = 有规矩("首页和外壳") ? 我能放弃的(user) : Promise.resolve([]);
+  // 首页待办里这次没读出来的几种：问过话后的抽屉各写一行，不让人当成「没有」（T-1690）
+  const 没读出: string[] = [];
   // 企业版首页待办「待分配新线索 N 条」（11-21，替原来一事一张的黄色大卡）：能分配的人按能分的业务线现数，和 /leads?f=await-assign 同一个条件；读不出来不挡首页
-  const 待分配 = 有规矩("首页和外壳") ? await 数待分配(user).catch((e) => { console.error("[待分配] 首页没数出来", e); return null; }) : null;
+  const 待分配 = 有规矩("首页和外壳") ? await 数待分配(user).catch((e) => { console.error("[待分配] 首页没数出来", e); 没读出.push("待分配新线索"); return null; }) : null;
   // 企业版首页待办「待回复主题」（11-17，教练主题）：我负责的项目上等我回的
   const 待回复主题原 = 有规矩("首页和外壳") ? await 外壳口.待回复主题of(user.id) : null;
   // 企业版首页待办「待回复客户」（11-17，指定回复时间）：客户要求的联系时间快到了、还没记沟通的
@@ -113,7 +115,7 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
   // 企业版首页一行「自动分配：前面约 N 条轮到你」（11-18）：参加自动分配的销售才有，首页加载时现算；算不出来不挡首页
   const 轮到 = 有规矩("首页和外壳") ? await 我的轮到(await 读组织(), user.id).catch((e) => { console.error("[快轮到] 首页没算出来", e); return null; }) : null;
   // 企业版首页待办「待我复核」（审核 11-18 节点 P2-3，P-线索-02 / 03）：和项目列表、客户页同一份数据（能拍板的人）；读不出来不挡首页
-  const [待复核原, 代判] = 有规矩("首页和外壳") ? await Promise.all([待我复核的(user).catch((e) => { console.error("[待我复核] 首页没读出来", e); return []; }), 我能代判的稳(user)]) : [[], { 们: [], 还有: false }];
+  const [待复核原, 代判] = 有规矩("首页和外壳") ? await Promise.all([待我复核的(user).catch((e) => { console.error("[待我复核] 首页没读出来", e); 没读出.push("待复核的线索"); return []; }), 我能代判的(user).catch((e) => { console.error("[我能代判] 首页没读出来", e); 没读出.push("等你代判的线索"); return { 们: [], 还有: false }; })]) : [[], { 们: [], 还有: false }];
   const 待复核们 = 并代判(待复核原, 代判);
   const 待复核 = 待复核们.length || 代判.还有 ? <VerifyInbox 们={待复核们} 还有={代判.还有} 首页 /> : undefined;
   // 首页待办里去项目的（待回复主题 / 客户、新分到你的线索）：直接给项目页会跳去的地址，一次算（跳转优化 PR-A：不经过重定向那段空白；待复核的 待我复核的 自己带着）
@@ -127,14 +129,14 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
   // 不然「已放弃「X」，转给 某某」那句跟着一闪就没（3703 实操 11-21）
   const 能放弃们 = 能放弃原.map(给);
   // 共享确认（1213A-H10）：别人想在我的客户下建项目、等我同意 / 拒绝的；没有 = 空、不画，出错不挡首页
-  const 共享待确认们 = await 我要处理的待确认({ id: user.id, name: user.name }).catch((e) => { console.error("[共享确认] 首页没读出来", e); return []; });
+  const 共享待确认们 = await 我要处理的待确认({ id: user.id, name: user.name }).catch((e) => { console.error("[共享确认] 首页没读出来", e); 没读出.push("待你确认的项目"); return []; });
   // 历史留存项目的划转申请等我审（T-0219）：没有 = 不画
   const 划转们 = await 待我审的划转行(user, await 权限组织());
   // 删除申请等我处理（T-1025）：开关关着、看不到处理页 = 空、不画
-  const 错线数 = (await 权限组织())?.成员.get(user.id)?.角色们.includes("marketing_mgr") ? await 待确认的分错线(user).then((x) => (x ?? []).filter((r) => r.能处理).length, (e) => { console.error("[分错业务线] 首页待办没读出来", e); return 0; }) : 0;
-  const 删除们 = await 读删除待办(user, await 权限组织(), new Date()).catch((e) => { console.error("[删除申请] 首页待办没读出来", e); return []; });
+  const 错线数 = (await 权限组织())?.成员.get(user.id)?.角色们.includes("marketing_mgr") ? await 待确认的分错线(user).then((x) => (x ?? []).filter((r) => r.能处理).length, (e) => { console.error("[分错业务线] 首页待办没读出来", e); 没读出.push("分错业务线"); return 0; }) : 0;
+  const 删除们 = await 读删除待办(user, await 权限组织(), new Date()).catch((e) => { console.error("[删除申请] 首页待办没读出来", e); 没读出.push("删除申请"); return []; });
   // 名下「名称待补」的客户（T-1457）：按正在看的这个人现数，读不出来不挡首页
-  const 待补 = 能力("dashboard") ? await 数待补名(user.id).catch((e) => { console.error("[名称待补] 首页没数出来", e); return 0; }) : 0;
+  const 待补 = 能力("dashboard") ? await 数待补名(user.id).catch((e) => { console.error("[名称待补] 首页没数出来", e); 没读出.push("客户名称待补"); return 0; }) : 0;
   const 放弃条 = 有规矩("首页和外壳") ? <><LineFixHomeTodo 数={错线数} /><DeleteRequestHomeTodo 们={删除们} /><LegacyTransferHomeTodo 们={划转们} /><ShareConfirmHomeTodo 们={共享待确认们} /><GiveUpHomeTodo 们={能放弃们} /></> : undefined;
   const 待补条 = 放弃条 ? <NameTodoHomeTodo 数={待补} 去={待补名列表} /> : undefined;
   // 首页一行「名下 N 人超持有上限」（客户 11-29）：能管公海的管理角色才有，只读查询，读不出来不挡首页
@@ -201,6 +203,7 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
         放弃条={放弃条}
         待补条={待补条}
         提醒数={提醒数}
+        没读出={没读出}
         超上限们={超上限们}
         回收暂停={回收暂停}
         接收状态={接收状态}

@@ -68,7 +68,7 @@ export type 首页信号 = {
   逾期: number; 高意向: number; 本月签约: { 币种: string; 合计: number }[]; 高意向标签: string;
 };
 
-export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 只看挡话, 企业版 = false, 能新建 = true, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 待补条, 提醒数, 超上限们, 回收暂停 = null, 接收状态 = null, 提醒话们, 待办数 = 0, 待办到期, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 新线索取数话 = null, 产品名, 指标卡, 点阵取, 最近客户, 用户id }: {
+export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 只看挡话, 企业版 = false, 能新建 = true, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 待补条, 提醒数, 没读出, 超上限们, 回收暂停 = null, 接收状态 = null, 提醒话们, 待办数 = 0, 待办到期, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 新线索取数话 = null, 产品名, 指标卡, 点阵取, 最近客户, 用户id }: {
   /** 地址上 ?c= 指的那条对话，服务端读好传进来。null = 一屏新对话 */
   会话: { id: string; title: string; messages: 历史消息[] } | null;
   userName: string;
@@ -128,6 +128,8 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   超上限们?: readonly 超上限的人[];
   /** 「客户名称待补」那一行：和放弃条分开递，问过话后抽屉里它归「要办的」 */
   待补条?: ReactNode;
+  /** 首页这次没读出来的几种待办：抽屉里各写一行 */
+  没读出?: string[];
   /** 抽屉「今天」两组的件数（home-todo-text.ts 今天两组） */
   提醒数?: 提醒数们;
   /** 首页顶部提示「本月被系统收回 N 次，已暂停…」（E-926）：只给被暂停本人；null 不画 */
@@ -238,8 +240,8 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   // 代判还有没列出的、复核却是 0 件：放在不计数那块，免得「要定的」数是 0、整组没题
   const 不计数复核 = 提醒数?.复核 ? null : 待复核;
   const 抽屉 = 一张纸
-    ? { ...件数, 定: <>{放弃条}{不计数复核 ? null : 待复核}</>, 办: <>{组件条}{待补条}</>, 另: (轮到 || 超上限条 || 不计数复核) ? <><AssignEtaLine 轮到={轮到} />{超上限条}{不计数复核}</> : undefined }
-    : { ...件数, 定: <TodayRows 项们={两组.定} />, 办: <TodayRows 项们={两组.办} /> };
+    ? { ...件数, 没读出, 定: <>{放弃条}{不计数复核 ? null : 待复核}</>, 办: <>{组件条}{待补条}</>, 另: (轮到 || 超上限条 || 不计数复核) ? <><AssignEtaLine 轮到={轮到} />{超上限条}{不计数复核}</> : undefined }
+    : { ...件数, 没读出, 定: <TodayRows 项们={两组.定} />, 办: <TodayRows 项们={两组.办} /> };
   const 指标条 = 指标卡 && 显示指标列({ 驾驶舱, 消息数: turns.length }) ? <HomeCards 数={指标卡} /> : null;
   const 相关客户 = () => turns.flatMap((t) => getJob<StreamJob<AgentAnswer>>(`home:${t.id}`)?.value?.answer?.customers?.filter((c) => !c.无权限).map((c) => c.id) ?? []);
 

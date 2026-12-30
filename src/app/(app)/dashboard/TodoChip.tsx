@@ -46,7 +46,7 @@ export default function TodoChip({ 抽屉, 待办数 = 0, 到期, 相关客户, 
     return () => document.removeEventListener("keydown", 键);
   }, [开]);
   return (
-    <div className={句 ? "home-today-todo" : "cli-head-todo"} hidden={!句 && 数 === 0 && !抽屉?.另 && !开 ? true : undefined}>
+    <div className={句 ? "home-today-todo" : "cli-head-todo"} hidden={!句 && 数 === 0 && !抽屉?.另 && !抽屉?.没读出?.length && !开 ? true : undefined}>
       <button ref={钮} type="button" className={句 ? "home-today-go" : "cli-head-chip"} aria-expanded={开} aria-haspopup="dialog" onClick={() => { set开过(true); set开(true); }}>
         {句 ? 句(本人) : 数 > 0 ? <>待办 <b className={本人.逾期 ? "is-over" : 本人.今天 ? "is-today" : undefined}>{数}</b></> : "待办"}
       </button>
@@ -77,6 +77,7 @@ export default function TodoChip({ 抽屉, 待办数 = 0, 到期, 相关客户, 
             {开过 && <TodoList 开={开} 相关客户={相关客户} 去了={() => set开(false)} 数到={(总数, 期) => set取到({ 总数, 逾期: 期.逾期, 今天: 期.今天, 底 })} />}
           </section>
           <div className="cli-head-pop-l">{抽屉?.另}</div>
+          {抽屉?.没读出?.map((名) => <p key={名} className="notice-empty muted" data-testid="today-unread">{名}没读出来</p>)}
         </div>
       </SideDrawer>
     </div>
