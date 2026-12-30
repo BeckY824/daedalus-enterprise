@@ -48,7 +48,7 @@ const 报告 = {
   来源: "excel", 生成于: 时刻, 文件: [{ 名: "客户.xlsx", 实体: "customer", 行数: 1, 提醒: [] }], 提醒: [], 合计: { 记录: 1, 待写: 1, 跳过: 0, 提醒: 0 },
   按类: { customer: 数, contact: 数, lead: 数, opportunity: 数, followup: 数 }, 问题: [], 问题总数: 0, 问题分类: [],
   映射: { 列: { customer: [{ 表头: "名称", 字段: "name", 字段名: "名称", 样例: [] }] }, 值: [], 负责人: [{ 写法: "张三", 成员Id: "", 成员名: "" }], 默认负责人: { id: "", 名: "" } },
-  样例: {}, 公海: null, 预演: null,
+  样例: {}, 预演: null,
 };
 
 async function 开(哪页: string, 挡话: string | null, 批次们: unknown[] = [], 撤回: unknown = null): Promise<Page> {

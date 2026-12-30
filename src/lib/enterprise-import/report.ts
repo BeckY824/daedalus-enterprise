@@ -4,7 +4,6 @@
  *
  * 报告里有：每类多少条（新建 / 连上已有的 / 并入 / 跳过 / 要看一眼）、每个问题在哪个文件第几行、
  * 每列落到了哪个字段（规则 / AI / 手动认的）、阶段这些值怎么换的、负责人怎么对的、每类几条样例，
- * 还有一条公海提醒：开了「N 天没跟进掉公海」时，按原系统的跟进时间算，导进来马上会掉多少个客户。
  *
  * 改映射重新试跑（重新试跑）：从批次里取上次读出的表，不用再传一次文件；人改的标成「手动」，上次 AI 认的照留，
  * 不再问一次 AI（不重复花客户的钱）。
@@ -14,7 +13,6 @@ import { getBusiness } from "@/lib/business";
 import { 负责人候选 } from "@/lib/owners";
 import { 看全部 } from "@/lib/team-scope";
 import { 号键 } from "@/lib/phone";
-import { 会掉公海 } from "./pool-drop-count";
 import { 在用量里 } from "@/lib/ai-call-log";
 import { AI补清洗, 去掉AI清洗, 格式说明键, 同一家说明键, type 清洗器 } from "./ai-clean";
 import { 预演, type 失败明细, type 预演计数 } from "./apply"; import { 判死没写提醒, 没查判死话 } from "./verdict-skip"; import { 写不进提醒 } from "./unwritten-words";
@@ -49,7 +47,7 @@ export type 试跑报告 = {
   生成于: string;
   /** Excel 才有：每个文件读出了什么；实体 null = 认不出是哪一类，要人选（这个文件这次没算进来） */
   文件: { 名: string; 实体: 实体 | null; 行数: number; 提醒: string[]; 拆自?: string }[];
-  /** 整批要告诉人的话：读文件的、猜映射的（AI 没成功、必填列没认出……）、公海的 */
+  /** 整批要告诉人的话：读文件的、猜映射的（AI 没成功、必填列没认出……） */
   提醒: string[];
   合计: { 记录: number; 待写: number; 跳过: number; 提醒: number };
   按类: ReturnType<typeof 数一数>;
@@ -75,8 +73,6 @@ export type 试跑报告 = {
     同一家: { 键: string; 前: string; 后: string; 是: boolean; 说明?: 说明 }[];
   };
   样例: Partial<Record<实体, Omit<待写, "原始" | "指纹">[]>>;
-  /** 开了自动掉公海才有 */
-  公海: { 天数: number; 会掉: number } | null;
   /** 手动上传的表才有：撞上的老客户（按客户合并），导完照它提醒负责人 */
   撞上?: [string, 撞上一位][];
   /**
@@ -305,16 +301,7 @@ export async function 试跑(p: 试跑参数): Promise<试跑结果> {
     提醒.push("库里还没有渠道，来源都进了备注。要挂到渠道上，先在渠道页建好同名渠道（含子渠道）再重新试跑。导入不新建渠道。");
   }
 
-  // 4) 公海
-  const b = await getBusiness();
-  const 公海 = b.poolDays ? { 天数: b.poolDays, 会掉: 会掉公海(结果, b.poolDays) } : null;
-  if (公海?.会掉) {
-    提醒.push(
-      `业务设置里开了「${公海.天数} 天没跟进放进公海」：按原系统的跟进时间算，有 ${公海.会掉} 个新导入的客户已经超过 ${公海.天数} 天没跟进，导入后会在下一次扫描时放进公海`,
-    );
-  }
-
-  const 报告 = 成报告({ 来源: p.来源, 表们, 概要, 记录数: 记录.length, 结果, m, 候选, 提醒, 公海 }); if (原表们.length) 报告.撞上 = 撞上;
+  const 报告 = 成报告({ 来源: p.来源, 表们, 概要, 记录数: 记录.length, 结果, m, 候选, 提醒 }); if (原表们.length) 报告.撞上 = 撞上;
   const 计划 = JSON.stringify(结果.待写);
   // 增量同步拉完马上就写，不用先演一遍
   if ((p.类型 ?? "full") === "full") {
@@ -504,7 +491,6 @@ function 成报告(p: {
   m: 映射;
   候选: 成员[];
   提醒: string[];
-  公海: 试跑报告["公海"];
 }): 试跑报告 {
   const { 结果, m } = p;
   const 按类 = 数一数(结果);
@@ -591,7 +577,6 @@ function 成报告(p: {
     外贸缺号: 结果.待写.filter((w) => w.外贸缺号).length,
     清洗,
     样例,
-    公海: p.公海,
     预演: null,
   };
 }

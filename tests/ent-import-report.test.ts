@@ -9,8 +9,6 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { saveBusiness } from "@/lib/business";
-import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 试跑, 重新试跑, 合并改动 } from "@/lib/enterprise-import/report";
 import { 写一批 } from "@/lib/enterprise-import/apply";
 import { 说明键, type AI输入, type 建议器 } from "@/lib/enterprise-import/mapping";
@@ -97,7 +95,6 @@ describe("试跑", () => {
     expect(报告.样例.customer![0]).not.toHaveProperty("原始");
     expect(报告.样例.customer![0]).not.toHaveProperty("指纹");
     expect(报告.提醒).toContain("没用 AI，只按规则认");
-    expect(报告.公海).toBeNull();
   });
 
   it("认出我们这边已有的：对照表里有的走对照；没导过但撞了同号客户的整条跳过、说撞了哪个号（M-导入-29）", async () => {
@@ -122,29 +119,6 @@ describe("试跑", () => {
     );
     expect(老.id).toBeTruthy();
     expect(await prisma.customer.count()).toBe(2);
-  });
-
-  it("开了自动掉公海：只数新建、超过天数没跟进、状态不是已签约 / 已流失的客户", async () => {
-    await saveBusiness({ ...DEFAULT_BUSINESS, poolDays: 30 });
-    invalidateSettingsCache();
-    // C3 撞了本地同号客户、整条跳过，不算
-    await prisma.customer.create({ data: { name: "苏州老客户", phone: "13900000009", salesOwnerId: 张伟 } });
-
-    const { 报告 } = await 试跑({ 来源: "excel", 用户Id: "tester-id", 表: [客户表(), 跟进表()], 建议器: null });
-    // C1 90 天前跟进 → 会掉；C2 3 天前 → 不掉；C3 跳过 → 不算
-    expect(报告.公海).toEqual({ 天数: 30, 会掉: 1 });
-    expect(报告.提醒.some((s) => s.includes("30 天没跟进放进公海") && s.includes("有 1 个"))).toBe(true);
-  });
-
-  it("已签约的客户不算会掉公海", async () => {
-    await saveBusiness({ ...DEFAULT_BUSINESS, poolDays: 30 });
-    invalidateSettingsCache();
-    const t = 客户表();
-    t.表头.push("跟进状态");
-    t.行[0].push("已签约");
-    const { 报告 } = await 试跑({ 来源: "excel", 用户Id: "tester-id", 表: [t, 跟进表()], 建议器: null });
-    // 只剩 C3（200 天前）
-    expect(报告.公海).toEqual({ 天数: 30, 会掉: 1 });
   });
 
   it("认不出类别的文件不算进来、原表照存，报告里提醒人选", async () => {
