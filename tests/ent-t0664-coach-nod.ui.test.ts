@@ -172,7 +172,7 @@ it("同一句改第二次：框里带出最新改后那句，没再动时改好�
   expect(await 框(page).inputValue()).toBe("周二就约。");
   expect(await 改好(page).isDisabled()).toBe(true);
   await 框(page).fill("周三再约一次！");
-  expect(await 改好(page).isDisabled()).toBe(true);
+  expect(await 改好(page).isDisabled()).toBe(false);
   await 框(page).fill("周一就约。");
   await 改好(page).click();
   await 框(page).waitFor({ state: "detached" });

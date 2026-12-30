@@ -70,7 +70,7 @@ export function CoachReply({ r }: { r: 主题回复给界面 }) {
   const 收起 = () => { set改(null); set错(null); };
   const 开改 = () => (改 ? 收起() : 句们.length === 1 ? 选句(0) : set改({ 选: null, 值: "" }));
   const 选 = 改?.选 ?? null;
-  const 能改好 = !!改 && 选 !== null && !!改.值.trim() && 改.值.trim() !== 现在(选) && 改.值.trim() !== 句们[选].字;
+  const 能改好 = !!改 && 选 !== null && !!改.值.trim() && 改.值.trim() !== 现在(选);
   const 改框 = 改 && 选 !== null && (
     <span className="cth-edit">
       <Input.TextArea aria-label="改这一句" autoFocus maxLength={回复上限} autoSize={{ minRows: 1, maxRows: 8 }} value={改.值} disabled={忙} onChange={(e) => set改({ ...改, 值: e.target.value })} />

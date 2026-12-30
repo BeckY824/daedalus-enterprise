@@ -47,6 +47,18 @@ type 项目行 = {
 };
 /** 主题、回复、转写里写的号码：客户在公海就打码（没领取的谁看都一样，含教练本人、系统管理员）；只有项目在公海不打 */
 const 码of = (p: { customer?: { pool?: object | null } | null }) => <T extends string | null>(s: T): T => 公海文字打码(s, !!p.customer?.pool);
+/**
+ * 改过的一句给界面：打码要看前文（「加微信：」在上一行，单拿这一句认不出账号），所以带着这句之前的原文打。
+ * 原句取打码后整段里的第几句，和界面画的正文对得上
+ */
+function 改句打码(码: ReturnType<typeof 码of>, body: string, e: { sentence: number; original: string; revised: string }) {
+  const 起 = 断句(body)[e.sentence]?.起;
+  const 前 = body.slice(0, 起 ?? 0);
+  const 前码 = 码(前);
+  const 合 = 码(前 + e.revised);
+  // 前文打出来的样子被后面的字带变了、切不开：宁可整句不给看
+  return { 原句: 断句(码(body))[e.sentence]?.字 ?? 码(e.original), 改后: 合.startsWith(前码) ? 合.slice(前码.length) : "****" };
+}
 const 项目名出口 = (p: 项目行) => 公海名打码(p.name, !!p.pooledAt || !!p.customer?.pool);
 const 判项目 = (p: 项目行): 主题项目 & { id: string } => ({ ...p, 已加入: p.members.map((m) => m.userId) });
 
@@ -153,9 +165,10 @@ async function 给界面(me: 谁, 行们: 主题库行[], p: 项目行, 判: 主
       认可: r.nods.map((n) => ({ id: n.userId, name: 叫(n.userId), at: n.at.toISOString() })),
       我认可了: r.nods.some((n) => n.userId === me.id),
       能点评: !不能点评回复话(me, t, 判, org, r.userId),
-      // edits 按时间升序：同一句后面的盖前面的
+      // edits 按时间升序：同一句后面的盖前面的；最新一版改回了原文的不带（按没打码的字比：两个号码打码后可能一样）
       改句: [...new Map(r.edits.map((e) => [e.sentence, e])).values()]
-        .map((e) => ({ 句: e.sentence, 原句: 码(e.original), 改后: 码(e.revised), name: 叫(e.userId), at: e.at.toISOString() })),
+        .filter((e) => e.revised !== e.original)
+        .map((e) => ({ 句: e.sentence, ...改句打码(码, r.body, e), name: 叫(e.userId), at: e.at.toISOString() })),
     })),
     能回: 能回主题(me, t, 判, org), 能关: 能关主题(me, t, 判, org, !!作者看得到 && !作者看得到.has(t.authorId)), 能删,
     ...(录 ? { 录音: { id: 录.id, 时长毫秒: 录.durationMs, 能听: 能听原声(me, 录, 判, org), 转写: 码(给人看的文字(录.transcript, me, org, 判)), 音频没了: !!录.audioPurgedAt } } : {}),
@@ -417,12 +430,15 @@ export async function 改一句(me: 人, replyId: string, 第几句: unknown, �
   // 下标不是整数、越界：取不到这一句
   const i = Number.isInteger(第几句) ? (第几句 as number) : -1;
   const 句 = 断句(x.r.body)[i];
-  if (!句 || (传来 !== 句.字 && 传来 !== 断句(码of(x.p)(x.r.body))[i]?.字)) return { ok: false, error: "这条回复改过了，刷新再改" };
+  if (!句 || (传来 !== 句.字 && 传来 !== 断句(码of(x.p)(x.r.body))[i]?.字)) return { ok: false, error: "没对上这一句，刷新后重新选" };
   const 版们 = await defaultClient.entCoachEdit.findMany({ where: { replyId: x.r.id, sentence: i }, orderBy: { at: "desc" }, select: { revised: true } });
   const revised = typeof 改后 === "string" ? 打码还原(改后.trim(), [...版们.map((v) => v.revised), 句.字, x.r.body]) : "";
   if (!revised) return { ok: false, error: "改后的话不能是空的" };
+  // 改回原文允许（改过才算）；没改过就提交原句、和现在改后的一样，拒
+  if (revised === 句.字 && (!版们.length || 版们[0].revised === 句.字)) return { ok: false, error: "改后和原句一样" };
   if (版们.length && revised === 版们[0].revised) return { ok: false, error: "和现在改后的那句一样" };
-  if (revised === 句.字) return { ok: false, error: "改后和原句一样" };
+  // 座机、400、微信号打码后的样子换不回原号码：还剩原句和以前改后里都没有的星号就拒，不把星号存进库
+  if (revised.match(/\*{2,}/g)?.some((星) => ![句.字, ...版们.map((v) => v.revised)].some((s) => s.includes(星)))) return { ok: false, error: "这句里有打码的号码，改不了" };
   if (revised.length > 回复上限) return { ok: false, error: `改后最多 ${回复上限} 字` };
   await 主题写(() => prisma.entCoachEdit.create({ data: { replyId: x.r.id, userId: me.id, sentence: i, original: 句.字, revised, at: new Date() } }));
   await 点评留痕(me, "coach-edit", "改了回复里的一句", x);
