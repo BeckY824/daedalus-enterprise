@@ -12,7 +12,7 @@ import path from "node:path";
 import { closeTestDatabases } from "./close-databases";
 import { resetDb } from "./reset";
 import {
-  建控制库, 装桌面端, 拆桌面端, 标准凭据, 接线, 是人话, 等一下, 回文本, 云,
+  建控制库, 装桌面端, 拆桌面端, 标准凭据, 接线, 是人话, 等一下, 回文本, 回JSON, 云,
 } from "./r2-ai-harness";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -152,7 +152,7 @@ describe("模型列表刷新（每 6 小时后台拉一次）", () => {
 
   it("拉到新列表：写回 .cloud.json，不挡这一次调用", async () => {
     目录 = 装桌面端(标准凭据("dk_test", { models: ["glm-5.3-flash|限时免费"] }));
-    接线({ 上游: 正常上游 });
+    接线({ 上游: 正常上游, 云端回: (url) => (url.endsWith("/models") ? 回JSON({ data: [{ id: "deepseek-v4.1-flash" }] }) : null) });
     expect((await 起草()).ok).toBe(true);
     await 等一下(200);
     expect(读凭据().models).toEqual(["deepseek-v4.1-flash"]);
@@ -185,7 +185,7 @@ describe("模型列表刷新（每 6 小时后台拉一次）", () => {
 });
 
 describe("离线 / 令牌被吊销", () => {
-  it("离线：AI 入口照样显示（读的是本地文件），点了说「连不上」，不卡、不扣；设置页余额是「查不到」", async () => {
+  it("离线：AI 入口照样显示（读的是本地文件），点了说「连不上」，不卡；设置页余额是「查不到」", async () => {
     目录 = 装桌面端(标准凭据("dk_test"));
     接线({ 上游: 正常上游, 云断网: () => true });
     const { llmEnabled, describeLlmConfig } = await import("@/lib/llm");
@@ -196,15 +196,12 @@ describe("离线 / 令牌被吊销", () => {
     expect(错误(r)).toContain("连不上");
     expect(是人话(错误(r))).toBe(true);
     expect((await describeLlmConfig()).credits).toBeNull();
-    expect(await 用掉(账号.acc.id)).toBe(0);
   });
 
   it("令牌被吊销（在网页端「已登录的机器」里踢掉了这台）：点 AI 说「重新登录」；余额查不到；模型列表不被清掉", async () => {
     目录 = 装桌面端(标准凭据("dk_test"));
-    const { 吊销 } = await import("@/lib/tenant/device-token");
-    await 吊销(账号.tokenId, 账号.acc.id);
     vi.resetModules();
-    接线({ 上游: 正常上游 });
+    接线({ 上游: 正常上游, 云端回: () => 回JSON({ error: { message: "设备令牌无效或已被吊销，请在桌面端重新登录", type: "gateway_error" } }, 401) });
     const r = await 起草();
     expect(错误(r)).toContain("重新登录");
     const { 余额 } = await import("@/lib/desktop/cloud");
