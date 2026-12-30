@@ -11,7 +11,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 本人不接收名单, 本人不接收问题, 本人自领问题, 记新成员待提示, 该弹接收提示, 消接收提示, 接收提示key, 读本人接收, 读本人接收表, 存本人接收, 本人接收key } from "@/lib/enterprise/receive-self";
-import { 设停表开关, 存停表设置, 加请假, 读请假, 读停表版本, 下一步时刻 } from "@/lib/enterprise/stop-clock-settings";
+import { 设停表开关, 存停表设置, 设日例外, 读停表上下文, 读停表版本, 下一步时刻 } from "@/lib/enterprise/stop-clock-settings";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 自建不接收话 } from "@/lib/enterprise/receive-create";
 import { 导入落暂停话 } from "@/lib/enterprise/receive-pause";
@@ -217,17 +217,16 @@ describe("新成员首登提示（E-1240 回 二.2）", () => {
 });
 
 describe("预览：点之前那句", () => {
-  it("打开后仍分不到的点名写原因：总开关关着、正在请假、被暂停；停表关着时请假不挡分配、不点名", async () => {
-    const a = await 建人("甲"), b = await 建人("乙"), c = await 建人("丙"), d = await 建人("丁"), 今 = 北京日(接收现在());
+  it("打开后仍分不到的点名写原因：总开关关着、被暂停；停表和日历开关不改这句", async () => {
+    const a = await 建人("甲"), b = await 建人("乙"), c = await 建人("丙"), d = await 建人("丁");
     for (const x of [a, b, c, d]) await 存本人接收(x, { 周末假日接收: false, ...(x === a ? { 接收: false } : {}) });
-    await 加请假(b, 今, 今);
     await prisma.setting.create({ data: { key: 自动分配不参与key, value: JSON.stringify({ [c]: "暂停" }) } });
     invalidateSettingsCache();
     const 因们 = async () => { const r = await 预览批量改接收([a, b, c, d], "周末假日接收", true); return Object.fromEntries((r as { 仍停: { name: string; 因: string }[] }).仍停.map((x) => [x.name, x.因])); };
     expect(await 因们()).toEqual({ 甲: "「接收新线索」关着", 丙: expect.stringContaining("暂停") });
     await 设停表开关(true, new Date(接收现在().getTime() - 30 * 天));
     await 写能力开关("receive-calendar", true); invalidateSettingsCache();
-    expect(await 因们()).toEqual({ 甲: "「接收新线索」关着", 乙: "正在请假", 丙: expect.stringContaining("暂停") });
+    expect(await 因们()).toEqual({ 甲: "「接收新线索」关着", 丙: expect.stringContaining("暂停") });
   });
   const 开日历 = async () => { await 设停表开关(true, new Date(接收现在().getTime() - 30 * 天)); await 写能力开关("receive-calendar", true); invalidateSettingsCache(); };
   it("打开接收新线索：周末项关着的点名休息日仍不分", async () => {
@@ -263,18 +262,6 @@ describe("预览：点之前那句", () => {
     await 存停表设置(a, { 节假日: true });
     expect(await 预览批量改接收([a], "接收", false), "周末原来就没人，只报节假日").toMatchObject({ 没人接: ["内贸节假日"] });
   });
-  it("没人接：今天请假的不算能接（只在停表和日历都开时）；请假只算到今天这类日子，不拿工作日的假去说周末", async () => {
-    const a = await 建人("甲"), b = await 建人("乙"), 工 = await 找日(false), 休 = await 找日(true);
-    for (const d of [工, 休]) await 加请假(b, 北京日(d), 北京日(d), 工);
-    const 看 = async (项: "接收" | "周末假日接收", 时刻: Date) => (await 预览批量接收(管, [a], 项, false, 时刻)).没人接;
-    expect(await 看("接收", 工), "停表关：请假不挡分配").toEqual([]);
-    await 开日历();
-    expect(await 看("接收", 工)).toEqual(["内贸"]);
-    expect(await 看("周末假日接收", 工), "今天是工作日，乙周末照接").toEqual([]);
-    expect((await 看("周末假日接收", 休)).length, "今天就是休息日，乙在请假").toBe(1);
-    await 存停表设置(b, { 请假: true });
-    expect(await 看("接收", 工), "开着「请假期间也接收」的照算能接").toEqual([]);
-  });
   it("没人接：周末和节假日分开判", async () => {
     const a = await 建人("甲"), b = await 建人("乙");
     await 设停表开关(true, new Date(接收现在().getTime() - 30 * 天));
@@ -304,15 +291,15 @@ describe("预览：点之前那句", () => {
 });
 
 describe("已分到手的、正在停表的", () => {
-  it("请假停表的人批量开关后请假还在；已走的分钟不倒算，关着那段停、打开后接着算（和本人自己拨同一口径）", async () => {
-    const 假人 = await 建人("请假人"), a = await 建人("甲"), 自 = await 建人("自己拨");
+  it("停表设置批量开关后还在；已走的分钟不倒算，关着那段停、打开后接着算（和本人自己拨同一口径）", async () => {
+    const 假人 = await 建人("假人"), a = await 建人("甲"), 自 = await 建人("自己拨");
     // 三个时刻都在同一个工作日白天，注入
     const t0 = new Date(`${北京日(await 找日(false))}T10:00:00+08:00`);
     const t1 = new Date(t0.getTime() + 10 * 60_000), t2 = new Date(t0.getTime() + 时);
     await 设停表开关(true, new Date(t0.getTime() - 30 * 天));
     await 写能力开关("receive-calendar", true); invalidateSettingsCache();
-    const 今 = 北京日(t0);
-    await 加请假(假人, 今, 今, t0);
+    const 休日 = 北京日(await 找日(true));
+    await 设日例外(假人, 休日, false, t0);
     const 前版 = await 读停表版本(假人, t1);
     await 批量写接收(管人(), [a, 假人], "接收", false, t1);
     await 存本人接收(自, { 接收: false }, t1);
@@ -322,7 +309,7 @@ describe("已分到手的、正在停表的", () => {
     const 到 = 下一步时刻(true, t0, 30, await 读停表版本(a, t2), new Date(0));
     expect(到, "先走 10 分钟，停 50 分钟，再走 20 分钟").toEqual(new Date(t2.getTime() + 20 * 60_000));
     expect(下一步时刻(true, t0, 30, await 读停表版本(自, t2), new Date(0))).toEqual(到);
-    expect((await 读请假([假人])).get(假人)).toEqual([{ 起: 今, 止: 今 }]);
+    expect((await 读停表上下文(假人)).日例外).toEqual({ [休日]: false });
     const 后版 = await 读停表版本(假人, t2);
     expect(后版.at(-1)!.上下文.设置, "他的其余设置照旧").toEqual(前版.at(-1)!.上下文.设置);
   });

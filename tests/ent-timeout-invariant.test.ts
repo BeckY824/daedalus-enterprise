@@ -23,8 +23,7 @@ import { 超时转扫一遍, 已自动转次数, 超时通知种类, 超时转�
 import { 分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 记项目沟通Action, 编辑项目, 放回项目公海, 领取项目 } from "@/app/(app)/projects/actions";
 import { 改我的接收设置, deactivateUser } from "@/app/(app)/settings/actions";
-import { 加请假, 设停表开关 } from "@/lib/enterprise/stop-clock-settings";
-import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 存停表设置, 设停表开关 } from "@/lib/enterprise/stop-clock-settings";
 import { 补内贸线 } from "./helpers/seed-line";
 
 /** 固定的起点（北京时间周三 10:00），和 ent-c2-journeys 用的是同一个瞬间 */
@@ -409,16 +408,15 @@ describe("超时自动转：随机核对", () => {
     expect((await 项目of(l.id)).ownerId).not.toBe(甲.id);
   });
 
-  it("接收日历开着：请假的人不接手", async () => {
+  it("接收日历开着：关了接收的人不接手", async () => {
     await 重置();
     await 设停表开关(true, new Date());
-    // 接收日历关着时请假不挡分配（标准版），前提要开着
     await 写能力开关("receive-calendar", true);
     invalidateSettingsCache();
     expect(接收日历开着()).toBe(true);
-    设接收时钟(null); // 全局钉在别的工作日（setup-receive-clock），这里要跟用例拨的钟走，请假那天才对得上
-    const [甲, 乙, 丙, 丁] = 销售, 日 = 北京日(new Date());
-    for (const u of [乙, 丙]) expect(await 加请假(u.id, 日, 日, new Date())).toBeNull();
+    设接收时钟(null); // 全局钉在别的工作日（setup-receive-clock），这里要跟用例拨的钟走
+    const [甲, 乙, 丙, 丁] = 销售;
+    for (const u of [乙, 丙]) await 存停表设置(u.id, { 接收: false }, new Date());
     const l = (await 分配新线索(甲))!;
     for (let i = 0; i < 4; i++) await 过(31);
     expect((await 项目of(l.id)).ownerId).toBe(丁.id);

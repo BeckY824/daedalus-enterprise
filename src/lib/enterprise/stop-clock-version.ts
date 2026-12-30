@@ -43,19 +43,18 @@ const 读末版 = (tx: Prisma.TransactionClient, userId: string) =>
   tx.entReceiveVersion.findFirst({ where: { userId }, orderBy: [{ effectiveAt: "desc" }, { createdAt: "desc" }, { id: "desc" }] });
 
 /**
- * 在改设置的事务里、写设置「之前」调：此刻库里的设置 + 请假 + 例外，管理员暂停那格沿用最后一版（没有版本 = 否）。
+ * 在改设置的事务里、写设置「之前」调：此刻库里的设置 + 例外（请假表不读，E-1412 第 20），管理员暂停那格沿用最后一版（没有版本 = 否）。
  * 写完后把它原样交给 追加版本 当「改前快照」。
  */
 export async function 取快照(tx: Prisma.TransactionClient, userId: string): Promise<快照> {
   const 行 = await tx.setting.findUnique({ where: { key: 本人接收key } });
   let 表: Record<string, unknown> = {};
   try { 表 = 认表(行 ? JSON.parse(行.value) : {}); } catch { /* 坏了当空 */ }
-  const [假, 例, 末] = await Promise.all([
-    tx.entReceiveLeave.findMany({ where: { userId }, select: { startDay: true, endDay: true }, orderBy: [{ startDay: "asc" }, { id: "asc" }] }),
+  const [例, 末] = await Promise.all([
     tx.entReceiveDay.findMany({ where: { userId }, select: { day: true, receive: true } }),
     读末版(tx, userId),
   ]);
-  return { 设置: 认停表设置(表[userId]), 请假: 假.map((r) => ({ 起: r.startDay, 止: r.endDay })), 日例外: Object.fromEntries(例.map((r) => [r.day, r.receive])), 暂停: (末 && 解(末.snapshot)?.暂停) === true };
+  return { 设置: 认停表设置(表[userId]), 请假: [], 日例外: Object.fromEntries(例.map((r) => [r.day, r.receive])), 暂停: (末 && 解(末.snapshot)?.暂停) === true };
 }
 
 /**

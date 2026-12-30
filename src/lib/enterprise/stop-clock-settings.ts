@@ -6,7 +6,7 @@
  *     夜间接收 / 周末接收 / 节假日接收 / 请假接收。接收（首页「接收线索」）、周末假日接收 两个老字段原样保留、原样读；
  *     新字段没存 = 周末接收、节假日接收都跟 周末假日接收 走（所以现有每个人的设置换算后一模一样），夜间默认关、请假期间默认不接收。
  *   - 存新字段时同步写 周末假日接收 = 周末接收 || 节假日接收（分配侧老检查只会更松，更细的判断在 停表此刻不接收 里，总开关开着才用）。
- *   - 请假起止、按天点亮 / 点灭 = 两张新表 EntReceiveLeave、EntReceiveDay（迁移 20261216090100，只加表、幂等）。
+ *   - 按天点亮 / 点灭 = 表 EntReceiveDay。请假不单独登记（E-1412 第 20），EntReceiveLeave 表留着、代码不读。
  * 总开关 Setting enterprise.stop_clock.on（默认关；没有这一行 = 关），打开那一刻记 enterprise.stop_clock.since。关着 = 全部照旧：
  * 计时侧 下一步时刻 回旧算法（reply-overdue.ts 的 不执行 / 顺延到可执行），分配侧不加新检查。
  * 开着时「能不能接收」只走本文件的新判断（停表不接收原因 / 停表不接收名单），替换旧判断、不叠加（225）。
@@ -26,7 +26,7 @@ import { 已暂停, 回收上限key, 回收事件key, 回收解除key, 认回收
 import { 认停表设置, 追加版本, 取快照, 读版本们, 认版本行, 版本缓存, 失效版本缓存 } from "./stop-clock-version";
 import { 接收日历开着, 标准版分配上下文, 记档位, 读档位们, 按档分段 } from "./receive-tier";
 import { 不执行钟, 顺延钟, 首条提醒到期, 首条步后, 收回落点, 首条步分钟, 超时提醒分钟, 超时转出分钟 } from "./reply-overdue";
-import { 走表毫秒, 到点可执行, 到点分段, 此刻可执行, 这天接收, type 版本, type 日历, type 日类型, type 日例外, type 请假段, type 停表上下文, type 停表设置 } from "./stop-clock-engine";
+import { 走表毫秒, 到点可执行, 到点分段, 此刻可执行, 这天接收, type 版本, type 日历, type 日类型, type 日例外, type 停表上下文, type 停表设置 } from "./stop-clock-engine";
 
 export const 停表开关key = "enterprise.stop_clock.on";
 export const 停表起key = "enterprise.stop_clock.since";
@@ -83,13 +83,6 @@ export function 真日历(): 日历 {
 const 换日历 = (vs: readonly 版本[]): 版本[] => vs.map((v) => ({ ...v, 上下文: { ...v.上下文, 日历: 真日历() } }));
 
 const 校日 = (s: string) => 日格式.test(s) && !Number.isNaN(Date.parse(s));
-export async function 读请假(userIds: readonly string[]): Promise<Map<string, 请假段[]>> {
-  const 出 = new Map<string, 请假段[]>();
-  if (!userIds.length) return 出;
-  const 行 = await 分段查(userIds, (段) => prisma.entReceiveLeave.findMany({ where: { userId: { in: 段 } }, select: { userId: true, startDay: true, endDay: true } }));
-  for (const r of 行) 出.set(r.userId, [...(出.get(r.userId) ?? []), { 起: r.startDay, 止: r.endDay }]);
-  return 出;
-}
 export async function 读日例外(userId: string): Promise<日例外> {
   const 行 = await prisma.entReceiveDay.findMany({ where: { userId }, select: { day: true, receive: true } });
   return Object.fromEntries(行.map((r) => [r.day, r.receive]));
@@ -97,14 +90,14 @@ export async function 读日例外(userId: string): Promise<日例外> {
 /** 一个人的停表上下文（刷新公司自定日后再用；读的是现在的设置，续走只加增量所以不回头改已走的） */
 export async function 读停表上下文(userId: string): Promise<停表上下文> {
   await 刷新公司自定日();
-  const [表, 请假, 例外] = await Promise.all([读本人接收表(), 读请假([userId]), 读日例外(userId)]);
-  return { 设置: 认停表设置(表[userId]), 请假: 请假.get(userId) ?? [], 日例外: 例外, 日历: 真日历() };
+  const [表, 例外] = await Promise.all([读本人接收表(), 读日例外(userId)]);
+  return { 设置: 认停表设置(表[userId]), 请假: [], 日例外: 例外, 日历: 真日历() };
 }
 
 /** 权限：只许本人改自己的（E-1141 第 3 条）；系统管理员的批量开关走 receive-batch.ts，不经这里 */
 export const 能改停表 = (操作人id: string, 目标id: string): boolean => 操作人id === 目标id;
 
-export type 停表改 = Partial<{ 接收: boolean; 夜间: boolean; 周末: boolean; 节假日: boolean; 请假: boolean }>;
+export type 停表改 = Partial<{ 接收: boolean; 夜间: boolean; 周末: boolean; 节假日: boolean }>;
 /** 存一个人的开关（调用方先过 能改停表）。只动这一格，其余人原样写回；老字段 接收 / 周末假日接收 同步；同一事务记翻开时刻、追加版本 */
 export async function 存停表设置(userId: string, 改: 停表改, 现在: Date = 接收现在()): Promise<停表设置> {
   const 出 = await 查完再写(async (tx) => {
@@ -113,7 +106,7 @@ export async function 存停表设置(userId: string, 改: 停表改, 现在: Da
     try { 表 = 认表(行 ? JSON.parse(行.value) : {}); } catch { /* 坏了当空 */ }
     const 前 = await 取快照(tx, userId); // 写设置之前先取改前快照
     const 旧 = 认停表设置(表[userId]);
-    const 合: 停表设置 = { 接收: 改.接收 ?? 旧.接收, 夜间: 改.夜间 ?? 旧.夜间, 周末: 改.周末 ?? 旧.周末, 节假日: 改.节假日 ?? 旧.节假日, 请假: 改.请假 ?? 旧.请假 };
+    const 合: 停表设置 = { 接收: 改.接收 ?? 旧.接收, 夜间: 改.夜间 ?? 旧.夜间, 周末: 改.周末 ?? 旧.周末, 节假日: 改.节假日 ?? 旧.节假日, 请假: 旧.请假 };
     const { [管理员改标记]: _标, ...余 } = 认表(表[userId]); // 本人一存就算本人动过（T-0427）
     表[userId] = { ...余, 接收: 合.接收, 周末假日接收: 合.周末 || 合.节假日, 夜间接收: 合.夜间, 周末接收: 合.周末, 节假日接收: 合.节假日, 请假接收: 合.请假 };
     const value = JSON.stringify(表);
@@ -126,7 +119,7 @@ export async function 存停表设置(userId: string, 改: 停表改, 现在: Da
   失效版本缓存(userId);
   return 出;
 }
-/** 事务里改请假 / 例外并追加一份版本（改没改到东西不追加） */
+/** 事务里改例外并追加一份版本（改没改到东西不追加） */
 async function 改并记版本(userId: string, 现在: Date, 改: (tx: Parameters<Parameters<typeof 查完再写>[0]>[0]) => Promise<boolean>): Promise<boolean> {
   try {
     return await 查完再写(async (tx) => {
@@ -136,23 +129,6 @@ async function 改并记版本(userId: string, 现在: Date, 改: (tx: Parameter
       return 动了;
     });
   } finally { 失效版本缓存(userId); }
-}
-/** 加一段请假（起 ≤ 止，北京日）；返回错误话，null = 成功 */
-export async function 加请假(userId: string, 起: string, 止: string, 现在: Date = 接收现在()): Promise<string | null> {
-  if (!校日(起) || !校日(止)) return "请假日期格式不对";
-  if (起 > 止) return "请假的开始日期不能晚于结束日期";
-  await 改并记版本(userId, 现在, async (tx) => { await tx.entReceiveLeave.create({ data: { userId, startDay: 起, endDay: 止 } }); return true; });
-  return null;
-}
-/** 改一段请假的起止（中途改日期：只影响改完以后的增量，靠版本分段）；只能改这个人自己的那段 */
-export async function 改请假(userId: string, id: string, 起: string, 止: string, 现在: Date = 接收现在()): Promise<string | null> {
-  if (!校日(起) || !校日(止)) return "请假日期格式不对";
-  if (起 > 止) return "请假的开始日期不能晚于结束日期";
-  const 改了 = await 改并记版本(userId, 现在, async (tx) => (await tx.entReceiveLeave.updateMany({ where: { id, userId }, data: { startDay: 起, endDay: 止 } })).count > 0);
-  return 改了 ? null : "没有这段请假";
-}
-export async function 删请假(userId: string, id: string, 现在: Date = 接收现在()): Promise<boolean> {
-  return 改并记版本(userId, 现在, async (tx) => (await tx.entReceiveLeave.deleteMany({ where: { id, userId } })).count > 0);
 }
 /**
  * 点亮 / 点灭某一天（付费）；receive = null 清掉这一天的例外。只许设周末和节假日那几天：
@@ -173,37 +149,32 @@ export async function 设日例外(userId: string, 日: string, receive: boolean
 }
 
 /**
- * 分配侧「这一天他接不接」（总开关开着才用；关着调用方不调）：只看日规则——接收总开关、请假（压过点亮）、按天例外、日类型，不看夜里（夜里分到的从早上起算，和现在一样）。
- * 和计时侧用同一份设置、同一个 这天接收。null = 接收；否则是原因（请假中 / 这天设了不接收 / 周末假日 / 关了）
+ * 分配侧「这一天他接不接」（总开关开着才用；关着调用方不调）：只看日规则——接收总开关、按天例外、日类型，不看夜里（夜里分到的从早上起算，和现在一样）。
+ * 和计时侧用同一份设置、同一个 这天接收。null = 接收；否则是原因（这天设了不接收 / 周末假日 / 关了）
  */
 export async function 停表不接收原因(userId: string, 现在: Date): Promise<不接收原因 | null> {
   const 全 = await 读停表上下文(userId);
   const c = 接收日历开着() ? 全 : 标准版分配上下文(全); // 标准版（付费开关没开）只看「接收」
   const 日 = 北京日(现在);
   if (!c.设置.接收) return "关了";
-  if (!c.设置.请假 && c.请假.some((x) => x.起 <= 日 && 日 <= x.止)) return "请假中";
   if (c.日历.日类型(日) !== "工作日" && c.日例外[日] === false) return "这天设了不接收"; // 工作日不看例外（和 这天接收 一致）
   return 这天接收(日, c) ? null : "周末假日";
 }
 export async function 停表此刻不接收(userId: string, 现在: Date): Promise<boolean> {
   return (await 停表不接收原因(userId, 现在)) !== null;
 }
-/** 人员范围 = 接收表 ∪ 请假表（今天在请假的）∪ 当天例外表：没拨过任何开关的人请假、点灭也进得来 */
+/** 人员范围 = 接收表 ∪ 当天例外表：没拨过任何开关的人点灭也进得来 */
 export async function 停表不接收名单(现在: Date): Promise<string[]> {
   await 刷新公司自定日();
   const 表 = await 读本人接收表();
   const 日 = 北京日(现在);
-  const [假今, 例外行] = await Promise.all([
-    prisma.entReceiveLeave.findMany({ where: { startDay: { lte: 日 }, endDay: { gte: 日 } }, select: { userId: true } }),
-    prisma.entReceiveDay.findMany({ where: { day: 日 }, select: { userId: true, receive: true } }),
-  ]);
-  const ids = [...new Set([...Object.keys(表), ...假今.map((r) => r.userId), ...例外行.map((r) => r.userId)])];
-  const 请假 = await 读请假(ids);
+  const 例外行 = await prisma.entReceiveDay.findMany({ where: { day: 日 }, select: { userId: true, receive: true } });
+  const ids = [...new Set([...Object.keys(表), ...例外行.map((r) => r.userId)])];
   const 例 = new Map(例外行.map((r) => [r.userId, r.receive]));
   const 历 = 真日历();
   const 付费 = 接收日历开着();
   return ids.filter((id) => {
-    const 全: 停表上下文 = { 设置: 认停表设置(表[id]), 请假: 请假.get(id) ?? [], 日例外: 例.has(id) ? { [日]: 例.get(id)! } : {}, 日历: 历 };
+    const 全: 停表上下文 = { 设置: 认停表设置(表[id]), 请假: [], 日例外: 例.has(id) ? { [日]: 例.get(id)! } : {}, 日历: 历 };
     return !这天接收(日, 付费 ? 全 : 标准版分配上下文(全));
   });
 }
@@ -295,7 +266,7 @@ export async function 读停表版本(userId: string, 现在: Date, 选: { 夜�
 export const 带版本缓存 = <T>(fn: () => Promise<T>): Promise<T> => 版本缓存.run(new Map(), fn);
 const 缓存键 = (现在: Date, 选: { 夜里照常?: boolean; 只读?: boolean }): string => `${现在.getTime()}|${!!选.夜里照常}|${!!选.只读}`;
 /**
- * 只读盘点用（按人三个率）：在 带版本缓存 里、逐条算之前调一次，把这些人的版本、请假、日例外一次取齐填进缓存，句数不随人数涨。
+ * 只读盘点用（按人三个率）：在 带版本缓存 里、逐条算之前调一次，把这些人的版本、日例外一次取齐填进缓存，句数不随人数涨。
  * 只填「只读」的两种读法（夜里照常 是 / 否）；已经在缓存里的人不动。
  */
 export async function 预读停表版本(userIds: readonly string[], 现在: Date): Promise<void> {
@@ -303,9 +274,8 @@ export async function 预读停表版本(userIds: readonly string[], 现在: Dat
   if (!仓) return;
   const ids = [...new Set(userIds)].filter((id) => !仓.has(id));
   if (!ids.length) return;
-  const [版行, 请假, 例行] = await Promise.all([
+  const [版行, 例行] = await Promise.all([
     分段查(ids, (段) => prisma.entReceiveVersion.findMany({ where: { userId: { in: 段 } }, orderBy: [{ effectiveAt: "asc" }, { createdAt: "asc" }, { id: "asc" }] })),
-    读请假(ids),
     分段查(ids, (段) => prisma.entReceiveDay.findMany({ where: { userId: { in: 段 } }, select: { userId: true, day: true, receive: true } })),
   ]);
   const 版 = new Map<string, typeof 版行>(ids.map((id) => [id, []]));
@@ -315,7 +285,7 @@ export async function 预读停表版本(userIds: readonly string[], 现在: Dat
   await Promise.all(ids.flatMap((id) => {
     const 源: 版本源 = {
       版本们: async () => 认版本行(版.get(id)!, 真日历()),
-      上下文: async () => ({ 设置: 认停表设置((await 读本人接收表())[id]), 请假: 请假.get(id) ?? [], 日例外: 例.get(id)!, 日历: 真日历() }),
+      上下文: async () => ({ 设置: 认停表设置((await 读本人接收表())[id]), 请假: [], 日例外: 例.get(id)!, 日历: 真日历() }),
     };
     const 人 = new Map<string, Promise<版本[]>>();
     仓.set(id, 人);

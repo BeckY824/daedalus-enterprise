@@ -1,6 +1,6 @@
 /**
  * 超时该转、可挑不到人接（同组都请假、都满额……）：线索会一直留在现负责人手上，原来只写服务器日志，没人知道（T-1538）。
- * 卡住满 30 分钟还没转出去，提醒能指派的那位（谁能转别人名下的，见 permissions.ts 能转让名下）：直属上级 → 条线总管理 → 系统管理员，前一级办不了、今天在请假才找下一级。
+ * 卡住满 30 分钟还没转出去，提醒能指派的那位（谁能转别人名下的，见 permissions.ts 能转让名下）：直属上级 → 条线总管理 → 系统管理员，前一级办不了才找下一级。
  * 一轮里按收件人合成一条；同一条线索同一位持有人这一次接手只提醒一次（操作日志留痕，服务重启、通知清理后也不重发）。
  * 负责人已停用的不在这里：超时提醒已经改发上级了（reply-overdue-stopped.ts）。
  */
@@ -14,7 +14,6 @@ import type { 组织 } from "./org";
 import { 直属上级of } from "./org-core";
 import { notify } from "./notify";
 import { 能转让客户 } from "./permissions";
-import { 北京日 } from "./cn-workday";
 import { 分段查 } from "./tri-state-db";
 import { 找条线总管理, 系统管理员们 } from "./tri-state-people";
 
@@ -33,11 +32,10 @@ export function 忘掉没人接(): void { 首见.clear(); 已提醒.clear(); 这
 
 export function 记没人接(x: 卡住条): void { 这遍.push(x); }
 
-async function 收件人(org: 组织, x: 卡住条, 现在: Date): Promise<string[]> {
+async function 收件人(org: 组织, x: 卡住条): Promise<string[]> {
   const 能办 = async (ids: readonly string[]) => {
-    const 出: string[] = [], 假 = await (await import("./stop-clock-settings")).读请假(ids), 今天 = 北京日(现在);
+    const 出: string[] = [];
     for (const id of ids) {
-      if (假.get(id)?.some((d) => d.起 <= 今天 && 今天 <= d.止)) continue;
       const 人 = await prisma.user.findFirst({ where: { id, active: true }, select: { id: true, name: true, role: true } });
       if (人 && id !== x.ownerId && 能转让客户(人, { salesOwnerId: x.ownerId, 在公海: false }, org) && (await 打得开的(org, [人], x.id)).length) 出.push(id);
     }
@@ -67,7 +65,7 @@ export async function 发没人接(org: 组织, 谁: SessionUser, kind: string, 
     if (!首见.has(k)) 首见.set(k, 现在.getTime());
     if (!org.成员.has(x.ownerId) || 已提醒.has(k) || 现在.getTime() - 首见.get(k)! < 卡满分钟 * 60_000) continue;
     if (await 留过痕(x)) { 已提醒.add(k); continue; }
-    for (const u of await 收件人(org, x, 现在)) 按人.set(u, [...(按人.get(u) ?? []), x]);
+    for (const u of await 收件人(org, x)) 按人.set(u, [...(按人.get(u) ?? []), x]);
   }
   if (!按人.size) return;
   const 主们 = [...new Set([...按人.values()].flat().map((x) => x.ownerId))];

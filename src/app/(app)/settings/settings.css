@@ -300,8 +300,6 @@ html:has(.set-savebar), .set-body:has(> .set-savebar) { scroll-padding-bottom: 9
 .receive-cal-day[data-today="1"]::after { content: ""; position: absolute; bottom: 4px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--brand); }
 .receive-cal-day:disabled { cursor: default; }
 .receive-cal-set { border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 12px; margin-bottom: 12px; }
-.receive-leave { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
-.receive-leave input { height: var(--ctl-h); padding: 0 var(--s2); border: 1px solid var(--field-line); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink); font: inherit; }
 .receive-cal-legend { margin-top: 8px; margin-bottom: 0; }
 .ai-balance-low-num.ant-input { width: 160px; }
 .fin-days-num.ant-input { width: 64px; }
