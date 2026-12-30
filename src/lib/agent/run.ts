@@ -27,7 +27,7 @@ import { 新功能开着 } from "@/lib/capability";
 import { 按删除开关说, 项目写工具名, 原因名列多少 } from "./project-tools";
 import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
-import { listCustomers, 收提到的 } from "./list-customers"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
+import { listCustomers } from "./list-customers"; import { 新引 } from "./x3-cite"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
 import { 新别线记, 记别线, 别线句, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
 import { 换分组头句, 补本人句 } from "./follow-mine"; import { 备打法, 出处滤, 接出处 } from "./playbook-prompt"; import { 只读直答 } from "./readonly-reply"; import { 状态写错直答, 原话状态注 } from "./customer-scope";
 
@@ -427,7 +427,7 @@ async function runAgent内(
   const ctx: ToolContext = await 带号码出口({ userId: user.id, userName: user.name, 问题: input.原话, 前问: history?.slice(-3).map((h) => h.q), b, 网页: input.问教练主题 === true, recordOffset: 0, proposals: [], 同名: 收同名表(input.同名), 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 页面未带上: 页面范围?.表 === "客户" ? 页面范围.未带上 : undefined, 公海筛选: 页面范围?.表 === "公海" ? 页面范围.公海筛选 : undefined, 页面: 页面范围?.表 });
   const records: BriefRecord[] = [];
   const customers = new Map<string, 提到的客户>();
-  const mentioned = new Map<string, 提到的客户>();
+  const mentioned = new Map<string, 提到的客户>(), 引 = 新引();
   let steps = 0;
 
   /** 直连命中时先跑掉的那几个工具；循环里按下标认，跑完就轮到模型组织回答 */
@@ -665,10 +665,10 @@ async function runAgent内(
     if (!("待重调" in result && result.待重调)) 调过的.set(签名, result.summary); // 「先核对再调一次」的参数可能原样重来（T-1373）
     // 直连摘出的名字查空了就交回模型。结果交回去：原生按 tool_call_id 对上，JSON 协议还是一条 user 消息
     const 交回 = Boolean(直连) && !待跑.length && 直达落空(直连!, result.data);
-    const 结果文本 = `工具 ${tool.name} 的结果：\n${JSON.stringify(result.data).slice(0, 工具结果字数上限)}`;
+    const 结果文本 = `工具 ${tool.name} 的结果：\n${JSON.stringify(引.标(result.data, tool.name, args)).slice(0, 工具结果字数上限)}`;
     const 回执 = 选择.回执;
     const 末 = 回执[回执.length - 1] as { role: string; content: string };
-    末.content = 末.role === "tool" ? JSON.stringify(result.data).slice(0, 工具结果字数上限) : 结果文本;
+    末.content = 末.role === "tool" ? JSON.stringify(引.标(result.data, tool.name, args)).slice(0, 工具结果字数上限) : 结果文本;
     messages.push(...回执);
 
     /*
@@ -689,11 +689,11 @@ async function runAgent内(
   /** 跑一次最终回答。静默时只把文本拿回来，不往界面推 token */
   const 组织回答 = async (提示: string, 静默: boolean) => {
     写满 = false;
-    const 滤 = 出处滤(打法.名单, (t) => { if (!静默) 推回答(t); }), 清洗 = 开头清洗器(滤.推入);
+    const 记 = 引.滤((t) => { if (!静默) 推回答(t); }), 滤 = 出处滤(打法.名单, 记.推入), 清洗 = 开头清洗器(滤.推入);
     await chatTextStream([...messages, { role: "user", content: 提示 + 有卡时的要求(ctx.proposals.length) }], { maxTokens: 回答上限, 封顶: 回答封顶, 写满了: () => { 写满 = true; }, timeoutMs: 120_000, model: ev.model, signal: ev.signal, requestId: 问题id, feature: "ask" }, (t) => 清洗.推入(t));
     清洗.收尾();
     const 核过 = 滤.收尾(清洗.文本()); 出处行 = 核过.尾;
-    return 核过.正文;
+    return 记.收尾(核过.正文);
   };
 
   /*
@@ -806,7 +806,7 @@ async function runAgent内(
       const 签名 = `${tool.name}:${JSON.stringify(args)}`;
       const 结果 = 调过的.has(签名) ? { summary: 调过的.get(签名)!, data: "（这个刚才已经查过，结果见上文）" } : await 执行(tool, args, "", `tool-late-${n++}`);
       if (!("待重调" in 结果 && 结果.待重调)) 调过的.set(签名, 结果.summary);
-      回执.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(结果.data).slice(0, 工具结果字数上限) });
+      回执.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(引.标(结果.data, tool.name, args)).slice(0, 工具结果字数上限) });
     }
     if (调用们.length) messages.push(...回执);
     text = await 组织回答(
@@ -892,8 +892,8 @@ async function runAgent内(
   text = 去内部编号((头句 ?? "") + 补尾(text, 本轮范围注(范围注, 查过的工具)));
   if (要说写满) { const 尾 = `\n\n${写满话}`; ev.onToken?.(尾); text += 尾; }
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
-  await 补序号([...customers.values(), ...mentioned.values()], ctx);
-  收提到的(customers, mentioned.values(), text); text = 接出处(text, 出处行, [没答成, 没出卡片, 空查询话()], ev.onToken);
+  await 补序号([...customers.values(), ...mentioned.values(), ...引.用到()], ctx);
+  引.收(customers, mentioned, text); text = 接出处(text, 出处行, [没答成, 没出卡片, 空查询话()], ev.onToken);
   return { text, records, customers: [...customers.values()], proposals: await 提议卡打过码(ctx.proposals), steps, ...出同名(ctx), ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
 }
 
