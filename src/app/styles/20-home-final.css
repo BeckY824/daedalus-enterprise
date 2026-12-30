@@ -101,6 +101,11 @@ html:root:root[data-mode="dark"] .cli-frame .cli-input:has(textarea:focus) { bor
 .home-today-go { display: inline-flex; align-items: center; gap: var(--s1); padding: 0; border: 0; background: none; color: var(--text-muted); font: inherit; cursor: pointer; }
 .home-today-go b { color: var(--act); font-weight: var(--fw-strong); }
 .home-today-go:hover { color: var(--ink); text-decoration: none; }
+.home-idea-l { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+.home-idea p { margin: var(--s1) 0 0; overflow-wrap: anywhere; }
+.home-idea-kinds { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line-soft); max-width: 380px; }
+.home-idea-h { margin: 0 0 var(--s2); font-size: var(--fs-body); font-weight: var(--fw-strong); }
+.home-idea-kind { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: var(--hit-touch); }
 @media (max-width: 767px) { .home-today-go { min-height: var(--hit-touch); } }
 
 /* 首页待复核收起（T-1092）：条数一行 + 前两条 + 展开钮 */
