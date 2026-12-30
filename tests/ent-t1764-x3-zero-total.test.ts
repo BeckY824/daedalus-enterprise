@@ -72,6 +72,24 @@ it.each(["我有几个客户", "我一共有多少客户", "我负责的客户�
   expect(text).not.toContain("看得到");
 });
 
+it.each(["我还有多少客户", "我跟进的客户有多少", "归我管的客户有几位", "给我分了几个客户", "名下有几个客户", "我今年新建了几个客户", "帮我看看我还有多少客户"])("句子里说到自己的「%s」仍答 0 位", async (q) => {
+  const text = await 问(教练, q);
+  expect(text).toContain("您负责的客户有 0 位（不含公海）。");
+  expect(text).not.toContain("看得到");
+});
+
+it.each([
+  "我的团队有多少客户", "我的下属有多少客户", "有多少客户在跟进", "统计一下客户", "帮我统计一下客户",
+  "我们有多少客户", "我能看到多少客户", "我看得到的客户有多少", "咱们公司一共多少客户", "全部客户有多少", "总共有多少客户", "帮我查一下一共有多少客户",
+])("没在问自己名下的「%s」答看得到的数", async (q) => {
+  expect(await 问(教练, q)).toContain("您看得到的客户有 3 位，其中您负责的 0 位（不含公海）。");
+});
+
+it("「统计一下客户」带建档条件：说符合这次条件的", async () => {
+  const text = await 问(教练, "统计一下客户", { createdFrom: dayjs(现在).startOf("month").format("YYYY-MM-DD") });
+  expect(text).toContain("符合这次条件的客户里，您看得到的有 1 位");
+});
+
 it("带建档条件：说符合这次条件的", async () => {
   const text = await 问(教练, "本月新建的客户一共有多少", { createdFrom: dayjs(现在).startOf("month").format("YYYY-MM-DD") });
   expect(text).toContain("符合这次条件的客户里，您看得到的有 1 位，其中您负责的 0 位（不含公海）。");
