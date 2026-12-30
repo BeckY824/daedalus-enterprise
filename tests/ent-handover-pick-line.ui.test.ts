@@ -49,8 +49,8 @@ it("没点「改接手人」前不取；点了才取，下拉只列同线的人�
     await page.getByRole("button", { name: "改接手人" }).click();
     await page.locator(".ant-modal .ant-select").click();
     await page.locator(".ant-select-dropdown:visible .ant-select-item-option").first().waitFor(); // 慢机器上选项晚画，先等再读
-    const 项 = (await page.locator(".ant-select-dropdown:visible .ant-select-item-option").allInnerTexts()).map((x) => x.trim());
-    expect(项).toEqual(["丙内贸"]);
+    // 下拉的展开动画里 :visible 会闪一下，等到读稳为止
+    await expect.poll(async () => (await page.locator(".ant-select-dropdown:visible .ant-select-item-option").allInnerTexts()).map((x) => x.trim())).toEqual(["丙内贸"]);
     expect(await 取次数(page)).toBe(1);
   } finally { await page.close(); }
 });
