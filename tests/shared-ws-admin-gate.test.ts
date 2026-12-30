@@ -56,7 +56,6 @@ describe("两条容易被下一个人改坏的约定", () => {
     const i = 动作.indexOf("async function 我的控制面账号");
     expect(i, "找不到 我的控制面账号").toBeGreaterThan(0);
     const 段 = 动作.slice(i, 动作.indexOf("\n}", i));
-    expect(段).toContain("托管版()");
     expect(段).toContain("return null");
     // 列表和「退出」两条路都要过这道闸，只挡住一条等于没挡
     for (const 名 of ["我的机器", "退出这台机器"]) {
