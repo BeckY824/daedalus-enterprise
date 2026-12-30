@@ -115,11 +115,11 @@ describe("撤回", () => {
     const c1 = (await 客户("杭州云帆科技有限公司"))!;
     expect(c1).toMatchObject({ salesOwnerId: 张伟, remark: "老客户", lastFollowAt: 之前.c1.lastFollowAt });
     expect(c1.extra?.level).toBe("A");
-    // 企业版赢单进「订单」阶段、不记结局，closedAt 本来就空；成交日期落在哪待总控定（见交回），这里核恢复后和撤回前逐格一样
+    // 企业版赢单进「订单」阶段、不记结局，closedAt 本来就空：核恢复后和撤回前逐格一样
     const o2 = await prisma.project.findFirstOrThrow({ where: { name: "外贸样品" }, omit: { updatedAt: true } });
     expect(o2).toEqual(之前.o2);
     expect(o2.phase).toBe("订单");
-    expect((await prisma.followUp.findFirstOrThrow({ where: { content: "聊了报价" } })).projectId).not.toBeNull();
+    expect(await prisma.followUpProject.count({ where: { followUp: { content: "聊了报价" }, project: { name: "服务器采购" } } })).toBe(1);
     expect((await 对照("customer", "C1"))?.targetId).toBe(c1.id);
     expect(await prisma.entImportRow.count({ where: { batchId: id, undo: null } })).toBe(16);
     expect(await prisma.auditLog.count({ where: { entityId: id, action: "ent-restore" } })).toBe(1);
