@@ -36,7 +36,7 @@ import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户
 import { useDeleteCustomers } from "./useDeleteCustomers"; import type { 删除设定 } from "@/components/DeleteAsk"; import 删申名 from "./DeletePendingName";
 import { useTransferConfirm } from "./useTransferConfirm";
 import { 转让草稿键 } from "@/lib/enterprise/transfer-ref";
-import { use跨线框, type 跨线框Props } from "./useCrossLine";
+import { useCrossLineProps, type 跨线框Props } from "./useCrossLine";
 import { usePoolReturnConfirm, 批量退回题 } from "./usePoolReturnConfirm";
 import ImportHeadButton from "./ImportHeadButton";
 import { showUndo } from "@/components/UndoBar"; import { 能再撤 } from "@/lib/confirm-result";
@@ -454,7 +454,7 @@ export default 看别人时收(function CustomersView({
     set行放回过({ id });
     取同线可选人?.({ 客户: [id], 公海: true }).then((x) => set行放回过((现) => (现?.id === id ? { id, 值: x.放回过 } : 现)), () => {});
   };
-  const 跨线框 = use跨线框(取同线可选人, 跨线预看, 转让框);
+  const 跨线框 = useCrossLineProps(取同线可选人, 跨线预看, 转让框);
   const 取离职数 = useMemo(() => (取离职交接数 && 转让框 ? () => 取离职交接数(转让框.ids) : undefined), [取离职交接数, 转让框]);
   const 转让标签分布 = useTransferLabelDist(转让框 ? 转让框.ids : null, rows, 企业, 取标签线数);
   const 取转走 = useCallback((人id: string, 换线?: { 确认?: boolean; 随转?: string[] }) => 转走项目预览of(转让框?.ids ?? [], 人id, true, 换线), [转让框]);

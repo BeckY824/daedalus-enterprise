@@ -20,7 +20,7 @@ export type 跨线框Props = {
 };
 
 /** 列表批量转让框的两样：同线可选（给了跨线预看 = 两条线都列）、跨线确认要的客户和预看 */
-export function use跨线框(取同线可选人: 跨线框Props["取同线可选人"], 跨线预看: 跨线框Props["跨线预看"], 转让框: { ids: string[] } | null) {
+export function useCrossLineProps(取同线可选人: 跨线框Props["取同线可选人"], 跨线预看: 跨线框Props["跨线预看"], 转让框: { ids: string[] } | null) {
   const 取同线可选 = useCallback(() => (取同线可选人 ? 取同线可选人({ 客户: 转让框?.ids ?? [], 换人: true, ...(跨线预看 ? { 两线: true } : {}) }) : Promise.resolve(null)), [取同线可选人, 跨线预看, 转让框]);
   const 跨线 = useMemo(() => (跨线预看 && 转让框 ? { 客户: 转让框.ids, 预看: 跨线预看 } : undefined), [跨线预看, 转让框]);
   return { 取同线可选, 跨线 };
