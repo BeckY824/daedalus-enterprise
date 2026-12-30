@@ -65,7 +65,7 @@ beforeAll(async () => {
   await 建("公海客", null, "甲", 公海号);
   // 项目在公海（客户还在甲名下）
   await 建("公海项", "甲", "甲", 公海号);
-  await prisma.project.updateMany({ where: { name: "公海项" }, data: { pooledAt: new Date() } });
+  await prisma.project.updateMany({ where: { name: "公海项" }, data: { pooledAt: new Date(0) } });
   await 建("别人客", "乙", "甲", 别人号);
 });
 afterAll(() => vi.unstubAllEnvs());

@@ -4,8 +4,9 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 搜索词, 拆搜索词, 全半角写法, 客户号码条件, 号码藏着 } from "@/lib/search-keyword";
 import { 负责人候选 } from "@/lib/owners";
-import { 暂停置灰话们, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
-import { 看板落列, 看板列键们, 未填标签, 流失细分列键, 拆出的流失of, type 项目行, type 看板合计组, type 看板卡片, type 拆出的流失 } from "./board";
+import { 项目行电话, 行批量位, 接手置灰 } from "./list-row-extras";
+import { 看板落列, 看板列键们, 看板卡片版, 未填标签, 流失细分列键, 拆出的流失of, type 项目行, type 看板合计组, type 看板卡片, type 拆出的流失 } from "./board";
+export { 看板卡片版 };
 import { 线索流失细分, 细分候选行 } from "../enterprise/lost-split";
 import { 重复线索名们 } from "../enterprise/cust-status-auto-db";
 import type { 阶段 } from "./nodes";
@@ -56,12 +57,11 @@ import { 读批次, 批次参数, 批次条件 } from "./import-batch";
 import { 在跟口径, 统计名单条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 指定回复文字, 短时刻 } from "./time-fields";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 公海名打码, 公海文字打码, 号码脱敏器按客户, 公海脱敏 } from "@/lib/enterprise/phone-mask";
-import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
+import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
+import { 主联系人号码选 } from "@/lib/enterprise/primary-contact-phone";
 import { 待分配范围 } from "@/lib/enterprise/await-assign-scope";
 import { 待分配筛, type 待分配数 } from "@/lib/enterprise/await-assign-core";
-import { 能看项目, 权限项目选, 带已加入, 创建人只读看, 是销售角色, 能转让项目, 能放回公海, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
-import { 批量转让能用 } from "@/lib/enterprise/paid-assign";
+import { 能看项目, 权限项目选, 带已加入, 创建人只读看, 是销售角色, 能转让项目, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 项目金额遮 } from "./amount-mask";
 import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
@@ -878,13 +878,7 @@ async function 拼项目行(
   const 露 = (p: 行带include) => 露客户(me, p, 可见);
   // 只负责项目的人（仅项目，project-only-customers.ts）：客户看不到，但点得进受限客户详情，不标「进不了」
   const 仅项目 = 企 && rows.some((p) => !可见.has(p.customerId) && p.ownerId === me.id) ? new Set([...(await 仅项目客户们(me)).values()].flat()) : new Set<string>();
-  // 联系电话（T-1760）：打码同客户列表（字段权限、教练、市场下级建的；公海里的客户或项目打公海码）；客户看不到的、别线公海的不下发
-  const 号 = await 号码脱敏器按客户(rows.map((r) => r.customerId), me.id);
-  const 电话 = (p: 行带include): string | null => {
-    if (!可见.has(p.customerId) || 别线.has(p.customerId)) return null;
-    const 出 = p.pooledAt || p.customer.pool ? 公海脱敏(号(p.customerId), true) : 号(p.customerId);
-    return 出(客户电话(p.customer)) || null;
-  };
+  const 电话 = await 项目行电话(rows, me.id, 可见, 别线);
   return rows.map((p) => ({
     phone: 电话(p),
     id: p.id, name: 公海名打码(p.name, !!p.customer.pool), customerId: p.customerId, customerName: 露(p) ? 公海名打码(客户显名({ id: p.customerId, ...p.customer }), !!p.customer.pool) : null, ...(企 && ((!可见.has(p.customerId) && !仅项目.has(p.id)) || (!p.pooledAt && 别线.has(p.customerId))) ? { 进不了客户详情: true } : {}),
@@ -895,9 +889,7 @@ async function 拼项目行(
     ...(企 && p.customer.pool ? { 客户在公海: true } : {}),
     ...(企 && p.awaitAssignAt && !p.pooledAt ? { 待分配: true } : {}),
     ...(企 && 下一步组织 && p.ownerId && !p.pooledAt && !p.awaitAssignAt && 是销售角色(下一步组织, p.ownerId) ? { 已分给销售: true as const, ...(能转让项目(me as never, p as never, 下一步组织) ? { 能转让: true as const } : {}) } : {}),
-    ...(企 && 下一步组织 && !p.pooledAt && !p.result && !仅创行.has(p.id) && (p.phase === "线索" || p.phase === "商机") && 能放回公海(me as never, p as never, 下一步组织) ? { 能退回: true as const } : {}),
-    // 批量转让（T-1760，付费 T-0813）
-    ...(企 && 下一步组织 && !p.pooledAt && !p.result && !仅创行.has(p.id) && 批量转让能用() && 能转让项目(me as never, p as never, 下一步组织) ? { 能批量转: true as const } : {}),
+    ...(企 && 下一步组织 ? 行批量位(me, p, 下一步组织, 仅创行.has(p.id)) : {}),
     // 虚线上级只读（E-1226 二）：和服务端 虚线只读挡 同一判定（有负责人、不在公海、非待分配、虚线上级只读改派），不看负责人是不是销售角色
     ...(企 && 下一步组织 && p.ownerId && !p.pooledAt && !p.awaitAssignAt && 虚线上级只读改派(me as never, p.ownerId, 下一步组织) ? { 虚线只读: 虚线上级只读转让话 } : {}),
     // 老客户重复咨询（重复咨询第一步）：项目名旁一枚小标签
@@ -923,16 +915,6 @@ async function 拼项目行(
  * 总数 = 全部符合条件的条数；筛选、排序都在库里对全部结果做；看板列头的数和金额也按全部算（看板合计）。
  * 只看阶段 = "线索" 时只取还在线索阶段的（含已线索流失的），企业版 /leads 用。
  */
-/**
- * 看板卡片版（11-15 列表页瘦身）：卡片（ProjectsView 看板、客户页看板视图）只画客户名、项目名、进程 / 结局 / 异常、金额、负责人、
- * 公海 / 即将回收、只看进度；列表才有的几列（回公海日、下一步时间、下一步墙钟、能不能改、收回次数、预计成交、已立项天数、渠道、级别、验证结果、创建时间）不给。
- * 首屏一屏看板约 200 张卡片，这几样占卡片 JSON 的三四成。updatedAt 留着（不带 每列 时 看板分列 按它排）
- */
-export function 看板卡片版(r: 项目行): 看板卡片 {
-  const { 回收日: _a, 下一步时间: _b, 下一步墙钟: _w, 能改下一步: _q, 收回次数: _c, expectedDealAt: _d, 已立项天数: _e, 项目来源: _f, level: _g, 项目标签: _k, 备货状态: _l, 物流状态: _m, 物流单号: _n, 验证结果: _h, 验证全文: _i, createdAt: _j, phone: _p, 能退回: _r, 能批量转: _t, ...卡 } = r;
-  return 卡;
-}
-
 async function 读项目列表内(
   me: Parameters<typeof 公海超时收回>[0] & Parameters<typeof 待我回的邀请>[0] & { role: string },
   sp: 项目筛选,
@@ -1128,9 +1110,6 @@ async function 读项目列表内(
   // 只在看板卡片上的（不在列表页那几行里）：只给卡片画得到的字段（看板卡片版）；也在列表页的照旧同一个对象（RSC 只传一次）
   const 列表里的 = new Set(列表ids);
   const 待认领提醒开 = 企 && (await 待认领提醒开着());
-  // 批量转让的接手人下拉：暂停接收的人置灰（和详情页一样）；这一屏没有能转的就不查
-  const 可转ids = 行.filter((r) => r.能批量转).map((r) => r.id);
-  const 置灰 = 可转ids.length ? { 暂停话们: 只留候选的暂停话(await 暂停置灰话们(), users), 待退回异议人: await 手工退回放行们(me.id, { projectIds: 可转ids }) } : {};
   const 每列 = 列ids ? Object.fromEntries([...列ids].map(([k, ids]) => [k, 取得到(ids).map((r) => (列表里的.has(r.id) ? r : 看板卡片版(r)))])) : undefined;
   return {
     行,
@@ -1152,7 +1131,7 @@ async function 读项目列表内(
     // 「给老客户开项目」弹窗：开了超时回收，首条沟通要填下一步时间（同客户页 customers/[id]/page.tsx）
     要下一步: !!规则?.超时回收.开,
     users,
-    ...置灰,
+    ...(await 接手置灰(行, users, me.id)),
     邀请们: 邀请.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
     // 教练申请入组、等我（项目负责人）批的（12-03）
     申请们: 申请们.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
