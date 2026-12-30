@@ -2,7 +2,7 @@
  * 教练主题回复上的「认可」「改一句」界面（T-0664 乙，packs/coach/ui/projects/id/CoachReplyNod.tsx）：情况表逐格。
  * 服务端判定见 tests/ent-t0664-coach-nod.test.ts；这里动作是假的，只看画什么、发什么
  */
-import { 读全局样式 } from "./css-read";
+import { 读全局样式, 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -47,6 +47,10 @@ async function open(回复们: object[], width = 1280, 暗 = false) {
   await page.route("http://cth.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><html${暗 ? " data-mode='dark'" : ""}><body><div id='root'></div>` }));
   await page.goto("http://cth.test/");
   await page.addStyleTag({ content: 读全局样式() });
+  if (暗) {
+    await page.addStyleTag({ content: 读样式文件("dark.css") });
+    await page.evaluate(() => document.documentElement.setAttribute("data-mode", "dark"));
+  }
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([r, d]) => (window as unknown as { __render: (a: unknown, b: unknown) => void }).__render(r, d), [回复们, 暗] as const);
   await page.getByTestId("coach-reply").first().waitFor();
