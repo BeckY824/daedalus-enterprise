@@ -189,7 +189,7 @@ describe("麦麦出卡留底", () => {
     }
     await resetDb();
     开.v = false;
-    const r = { ok: true } as const;
+    const r = { ok: true, message: "" } as const;
     expect(await 按卡号认(线索卡() as never, 我 as never, { 卡号: "card-1", 来源: "粘贴直写", 初稿 }, async () => r)).toBe(r);
     expect(await prisma.entAiCardTrace.count()).toBe(0);
   });
