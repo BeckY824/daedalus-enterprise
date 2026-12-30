@@ -3,10 +3,12 @@
 /* antd 的全站配置（中文、主题、两个字的按钮不插空格）放在浏览器端组件里（11-15 列表页瘦身）：
    原来在根布局（服务端）直接写 <ConfigProvider locale theme>，这两个对象（约 7 KB）每个整页 HTML 都要序列化一遍塞进 RSC 负载；
    挪到这里后它们跟着 JS 包走、浏览器缓存，页面里不再带。渲染出来的东西和原来一样 */
+import { useSyncExternalStore } from "react";
 import "@/components/icons/antd";
 import { ConfigProvider, message } from "antd";
 import zhCN from "antd/locale/zh_CN";
-import { themeConfig } from "@/lib/theme";
+import { themeConfig, 轻量主题 } from "@/lib/theme";
+import { 轻量 } from "@/lib/reduced-motion";
 import { 软提示合并 } from "@/lib/message-soft";
 import { 触屏提示自己收 } from "@/lib/touch-tip";
 
@@ -19,9 +21,12 @@ if (typeof document !== "undefined") 触屏提示自己收(document);
 const 关水波 = { disabled: true };
 // 点钮出来的面板不带小三角：左边线对齐触发钮、离钮 4（UI 三改丙二）
 const 无三角 = { arrow: false };
-ConfigProvider.config({ holderRender: (里) => <ConfigProvider locale={zhCN} theme={themeConfig} button={{ autoInsertSpace: false }} wave={关水波} popover={无三角}>{里}</ConfigProvider> });
+ConfigProvider.config({ holderRender: (里) => <AntdConfig>{里}</AntdConfig> });
+
+const 不订 = () => () => {};
 
 export default function AntdConfig({ children }: { children: React.ReactNode }) {
+  const 老机 = useSyncExternalStore(不订, 轻量, () => false); // T-1763：服务端和水合那一帧用原主题，之后才换，不出水合差
   // 两个字的按钮 antd 默认中间插空格（「客 户」「确 定」），全站不插（10-27 界面统一）
-  return <ConfigProvider locale={zhCN} theme={themeConfig} button={{ autoInsertSpace: false }} wave={关水波} popover={无三角}>{children}</ConfigProvider>;
+  return <ConfigProvider locale={zhCN} theme={老机 ? 轻量主题 : themeConfig} button={{ autoInsertSpace: false }} wave={关水波} popover={无三角}>{children}</ConfigProvider>;
 }

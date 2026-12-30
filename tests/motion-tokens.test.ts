@@ -314,10 +314,10 @@ describe("减弱动态只留透明度（CSS）", () => {
   });
 
   it("兜底那条把所有过渡、动画压到一瞬，并撤掉按下的缩放和位移", () => {
-    const 兜底 = 减弱块们.find((b) => /hiddenTextarea/.test(b));
+    const 兜底 = 减弱块们.find((b) => /\*,\s*\*::before,\s*\*::after\s*\{/.test(b));
     expect(兜底).toBeTruthy();
-    // 时长归零那几条认 less-motion（T-1763：系统减弱动态和老电脑共用一份），不在媒体块里
-    for (const p of ["transition", "animation"]) expect(css).toMatch(new RegExp(`:where\\(\\.less-motion[^{]*\\{[^}]*${p}-duration:\\s*0\\.01ms !important`));
+    expect(兜底).toMatch(/transition-duration:\s*0\.01ms !important/);
+    expect(兜底).toMatch(/animation-duration:\s*0\.01ms !important/);
     for (const p of ["transform", "scale", "translate"]) expect(兜底).toMatch(new RegExp(`${p}:\\s*none !important`));
   });
 });

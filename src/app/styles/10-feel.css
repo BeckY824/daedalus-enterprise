@@ -529,21 +529,16 @@ html:root:not([data-mode="dark"]) .ant-switch:not(.ant-switch-checked) .ant-swit
 /* 系统里把「减弱动态效果」打开的人，这里一律按不动处理。
    这一条放在文件最后，为的是压过上面所有的 transition / animation——
    动效是锦上添花，开了这个开关的人多半是因为它让人不舒服。 */
-/* 时长归零这几条认 <html> 的 less-motion（系统「减弱动态」或老电脑轻量显示都挂，lib/appearance.ts），只写一份。
-   选择器整个包在 :where 里，分量和原来的 * 一样。轻量显示下 antd 的转圈照转 */
-/* 跳转落点那一闪（25-list-feel）在减弱动态下要停 1.2 秒，时长这一条不管它 */
-:where(.less-motion, .less-motion *):not(:where([data-flash]:not(tr), tr[data-flash] > td, .lite-fx .anticon-spin, .lite-fx .anticon-spin *, .lite-fx [class*="ant-spin"])),
-:where(.less-motion, .less-motion *)::before, :where(.less-motion, .less-motion *)::after {
-  animation-duration: 0.01ms !important;
-}
-:where(.less-motion, .less-motion *):not(:where(.lite-fx .anticon-spin, .lite-fx .anticon-spin *, .lite-fx [class*="ant-spin"])),
-:where(.less-motion, .less-motion *)::before, :where(.less-motion, .less-motion *)::after {
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-  scroll-behavior: auto !important;
-}
-
 @media (prefers-reduced-motion: reduce) {
+  /* 跳转落点那一闪（25-list-feel）在减弱动态下要停 1.2 秒，时长这一条不管它 */
+  *:not(:where([data-flash]:not(tr), tr[data-flash] > td)), *::before, *::after {
+    animation-duration: 0.01ms !important;
+  }
+  *, *::before, *::after {
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
   /* 上面只改了时长、没改 transition-property（初始值 all），等于每个元素都带着 transition: all。
      rc-trigger 定位弹层时先把 left/top 归零、紧接着同步量一次位置，带着过渡量到的还是归零前的 -1000vw，
      弹层整个落到屏幕外，用户看到的是「点了没反应」（GitHub issue #1）。

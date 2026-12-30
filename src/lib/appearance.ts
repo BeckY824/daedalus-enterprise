@@ -71,27 +71,21 @@ export function 读外观(raw: string | null | undefined): 外观 {
  */
 export const 轻量类 = "lite-fx";
 export const 实底类 = "solid-bg";
-/** 系统开了「减弱动态」或 lite-fx：关动画过渡的规则只认这一个类（styles/10-feel.css） */
-export const 少动类 = "less-motion";
-const 系统少动查询 = "(prefers-reduced-motion: reduce)";
 const 少透明查询 = "(prefers-reduced-transparency: reduce)";
-const 轻量段 = `try{var n=navigator,q=function(s){try{return matchMedia(s).matches}catch(_){return false}},L=q("(pointer: fine)")&&n.hardwareConcurrency>0&&(n.hardwareConcurrency<=4||n.deviceMemory<=4);if(L)e.classList.add(${JSON.stringify(轻量类)});if(L||q(${JSON.stringify(少透明查询)}))e.classList.add(${JSON.stringify(实底类)});if(L||q(${JSON.stringify(系统少动查询)}))e.classList.add(${JSON.stringify(少动类)});}catch(_){}`;
+const 轻量段 = `try{var n=navigator,q=function(s){try{return matchMedia(s).matches}catch(_){return false}},L=q("(pointer: fine)")&&n.hardwareConcurrency>0&&(n.hardwareConcurrency<=4||n.deviceMemory<=4);if(L)e.classList.add(${JSON.stringify(轻量类)});if(L||q(${JSON.stringify(少透明查询)}))e.classList.add(${JSON.stringify(实底类)});}catch(_){}`;
 
-/** 开着页面时系统的「减少透明度」「减弱动态」换了：实底、少动跟着换（lite-fx 的机器两个一直挂着）。返回取消函数 */
-export function 听系统偏好(el: HTMLElement = document.documentElement) {
-  const 退 = ([[少透明查询, 实底类], [系统少动查询, 少动类]] as const).map(([查询, 类]) => {
-    try {
-      const q = matchMedia(查询);
-      const 换 = () => {
-        el.classList.toggle(类, q.matches || el.classList.contains(轻量类));
-      };
-      q.addEventListener("change", 换);
-      return () => q.removeEventListener("change", 换);
-    } catch {
-      return () => {};
-    }
-  });
-  return () => 退.forEach((f) => f());
+/** 开着页面时系统的「减少透明度」换了：实底跟着换（lite-fx 的机器一直挂着）。返回取消函数 */
+export function 听实底(el: HTMLElement = document.documentElement) {
+  try {
+    const q = matchMedia(少透明查询);
+    const 换 = () => {
+      el.classList.toggle(实底类, q.matches || el.classList.contains(轻量类));
+    };
+    q.addEventListener("change", 换);
+    return () => q.removeEventListener("change", 换);
+  } catch {
+    return () => {};
+  }
 }
 
 /** 把外观挂到 <html> 上 */

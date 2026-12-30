@@ -39,6 +39,7 @@ afterAll(async () => { await browser?.close(); });
 
 async function 量(): Promise<控件样> {
   const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+  await page.addInitScript(() => Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 8 })); // 跑机 4 核也不进轻量显示（T-1763）
   page.setDefaultTimeout(5000);
   try {
     await page.route("http://d1-controls.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
