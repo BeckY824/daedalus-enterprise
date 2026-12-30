@@ -254,6 +254,8 @@ describe("T-1756 改不了备货状态的人只显示，发过货空着的仍能
   it("销售、主管、不在名单的总管理：只显示；系统管理员和名单里的人能改", async () => {
     await 开(true);
     const 总管理 = await 造人("d2", "测试总管理", "SALES", "director");
+    // 主管得是负责人的直属上级，才打得开这个项目
+    await prisma.entMember.update({ where: { userId: 销售.id }, data: { managerId: 主管.id } });
     刷(); 忘掉企业版范围();
     for (const u of [销售, 主管, 总管理]) expect((await 看(u)).只看?.话).toBeTruthy();
     expect((await 看(生产)).只看).toBeUndefined();
