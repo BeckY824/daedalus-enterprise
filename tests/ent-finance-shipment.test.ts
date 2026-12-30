@@ -36,7 +36,7 @@ import { 改项目, 改节点 } from "@/lib/project/db";
 import { 记启用时间 } from "@/lib/project/finance-board/settings";
 import * as 货 from "@/lib/project/finance-board/shipment-db";
 import { 内容版本 } from "@/lib/project/finance-board/content-version";
-import { 备货只能点话, 没放行物流话, 没放行推进话 } from "@/lib/project/finance-board/shipment-gate";
+import { 备货只能点话, 备货找管理员话, 没放行物流话, 没放行推进话 } from "@/lib/project/finance-board/shipment-gate";
 import { 改项目节点 } from "@/lib/project/node-write";
 import { 岗位发货单们 } from "@/lib/project/finance-board/shipment-read";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -273,7 +273,9 @@ describe("走一遍", () => {
 describe("堵旁路", () => {
   it("手改已备货、没放行改运输中 / 已签收、停在生产备货往下走，都拦；放行后放开", async () => {
     await 开(true);
-    expect(await 改({ stockStatus: "已备货" })).toEqual({ ok: false, error: 备货只能点话 });
+    // T-1756：销售改备货一律先说归生产管理；系统管理员改「已备货」仍要走发货申请
+    expect(await 改({ stockStatus: "已备货" })).toEqual({ ok: false, error: 备货找管理员话 });
+    expect(await 管改({ stockStatus: "已备货" })).toEqual({ ok: false, error: 备货只能点话 });
     expect(await 改({ logisticsStatus: "已签收" })).toEqual({ ok: false, error: 没放行物流话 });
     expect(await 改({ logisticsStatus: "运输中", trackingNo: "T-2" })).toEqual({ ok: false, error: 没放行物流话 });
     expect(await 推()).toEqual({ ok: false, error: 没放行推进话 });

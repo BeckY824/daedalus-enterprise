@@ -695,7 +695,8 @@ async function 读看板一列内(me: Parameters<typeof 公海超时收回>[0] &
   let 总: number;
   let ids: string[];
   if (!!c.收回筛 || c.卡 === "due-soon") {
-    const 候选 = await 后筛候选(c, 排, 超时线们);
+    // 没指定排序时和首屏同一个序（最近改过在前）；后筛候选给的是列表默认序，照它切会和首屏重复、漏卡
+    const 筛出 = await 后筛候选(c, 排, 超时线们), 候选 = 排 ? 筛出 : 按最近改过排(筛出);
     const 分 = await 拆后筛候选(候选, 列键们);
     const 这列 = 候选.filter((r) => 落(带细分(r, 分)) === 列);
     总 = 这列.length;

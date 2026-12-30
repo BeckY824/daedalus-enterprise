@@ -60,12 +60,12 @@ const 卡份 = async (id: string) => {
   const p = await prisma.project.findUniqueOrThrow({ where: { id } });
   const 在组 = (await prisma.projectMember.findMany({ where: { projectId: id, inviteStatus: "JOINED" } })).map((m) => m.userId);
   const 名 = new Map((await prisma.user.findMany({ select: { id: true, name: true } })).map((u) => [u.id, u.name]));
-  const 卡 = await 读项目提成({ id: 老板, name: "编老板", email: "编老板", role: "SALES" }, p, 在组, await 读组织(), (x) => 名.get(x) ?? x, prisma);
+  const 卡 = await 读项目提成({ id: 老板, role: "SALES" }, p, 在组, await 读组织(), (x) => 名.get(x) ?? x, prisma);
   return 卡!.每人.filter((x) => !x.组长).map((x) => [名.get(x.userId), x.比例]).sort();
 };
 const 移出 = async (id: string, userId: string) => {
   const m = await prisma.projectMember.findFirstOrThrow({ where: { projectId: id, userId } });
-  expect(await 移出组员({ id: 长, name: "编长", email: "编长", role: "SALES" }, m.id)).toMatchObject({ ok: true });
+  expect(await 移出组员({ id: 长, role: "SALES" }, m.id)).toMatchObject({ ok: true });
 };
 
 beforeEach(async () => {

@@ -14,7 +14,7 @@ let 老板 = "", 长 = "", 员 = "", 运 = "", 项目id = "";
 const 卡 = async () => {
   const p = await prisma.project.findUniqueOrThrow({ where: { id: 项目id } });
   const 在组 = (await prisma.projectMember.findMany({ where: { projectId: 项目id, inviteStatus: "JOINED" } })).map((m) => m.userId);
-  return 读项目提成({ id: 老板, name: "x", email: "x@t", role: "ADMIN" }, p, 在组, await 读组织(), (id) => id, prisma);
+  return 读项目提成({ id: 老板, role: "ADMIN" }, p, 在组, await 读组织(), (id) => id, prisma);
 };
 const 份 = async () => Object.fromEntries((await 卡())!.每人.map((x) => [x.userId, x.金额]));
 const 固定 = () => prisma.$transaction((tx) => 固定实际提成(tx, 项目id, new Date(Date.now() - 3_600_000)));
@@ -57,7 +57,7 @@ describe("T-1750 离职组员的提成", () => {
   });
   it("改分配时不能分给离职组员", async () => {
     await 停(员);
-    const r = await 存提成分配({ id: 长, name: "长", email: "长", role: "SALES" }, 项目id, { [员]: 30 });
+    const r = await 存提成分配({ id: 长, role: "SALES" }, 项目id, { [员]: 30 });
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("没离职") });
   });
   it("兼做销售的市场成员算组员，停用也归零", async () => {
