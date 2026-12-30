@@ -132,7 +132,7 @@ export async function 放弃资格明细(me: Pick<SessionUser, "id" | "视图由
  * 判一批项目（同一个人）给不给放弃：单条（放弃资格明细）和首页 / 铃铛一批（我能放弃的）同一份判定。
  * 调用方已在 看全部 里、已查过开关开着、不是只读身份。查询次数和条数无关（一批 in 查），只有「最近那条分配不计数」的才逐条问补发
  */
-async function 判一批(me: string, org: Awaited<ReturnType<typeof 读组织于>>, 行们: readonly 判的行[], 现在: Date): Promise<Map<string, 放弃资格明细结果>> {
+async function 判一批(me: string, org: Awaited<ReturnType<typeof 读组织>>, 行们: readonly 判的行[], 现在: Date): Promise<Map<string, 放弃资格明细结果>> {
   const 结果 = new Map<string, 放弃资格明细结果>();
   const 设 = 行们.length ? await 读线部门() : null;
   const 留: 判的行[] = [];
