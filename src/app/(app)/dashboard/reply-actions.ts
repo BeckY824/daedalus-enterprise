@@ -14,7 +14,6 @@ import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { recordAiUse } from "@/lib/ai-usage";
 import { recordAudit } from "@/lib/audit";
 import { chatJSON } from "@/lib/llm";
-import { 带额度 } from "@/lib/tenant/ai-allowance";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 金额遮角色 } from "@/lib/project/amount-mask";
@@ -63,7 +62,7 @@ export async function 设回复建议(开: boolean): Promise<{ ok: true } | { ok
   return { ok: true };
 }
 
-type 拟回 = { ok: true; 稿: string; 出处?: string } | { ok: true; 等客户: true } | { ok: false; error: string };
+type 拟回 = { ok: true; 稿: string; 出处?: string; 要核?: string[] } | { ok: true; 等客户: true } | { ok: false; error: string };
 
 export async function 拟回复(input: { 聊天: string; 要求?: string }): Promise<拟回> {
   const 聊天 = typeof input?.聊天 === "string" ? input.聊天.trim().slice(-聊天上限) : "";
@@ -72,7 +71,7 @@ export async function 拟回复(input: { 聊天: string; 要求?: string }): Pro
   if (!me || !(await 本人开着(me))) return { ok: false, error: 不可用话 };
   if (!聊天) return { ok: false, error: "先贴一段聊天" };
   if (最后是我方(聊天, me.name)) return { ok: true, 等客户: true };
-  return 带额度("reply", () => 计量回执(计量调用({ 入口: "ai-reply", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-reply") }, () => 起草回复(me, 聊天, 要求))));
+  return 计量回执(计量调用({ 入口: "ai-reply", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-reply") }, () => 起草回复(me, 聊天, 要求)));
 }
 
 async function 起草回复(me: 人, 聊天: string, 要求: string): Promise<拟回> {
@@ -106,12 +105,13 @@ ${净要求 ? `\n销售这次的要求：${净要求}\n` : ""}
     return { ok: false, error: e instanceof Error ? e.message : "没拟出来，请稍后再试" };
   }
   const { 正文, 尾 } = 出处滤(打法.名单, () => {}).收尾(稿);
-  const 成稿 = 编数换空位(正文.trim().slice(0, 稿上限), `${净聊天}\n${净要求}\n${打法.原文}`).replace(/\[+(号码|账号|邮箱)\]+/g, "〔$1〕");
+  const { 稿: 换后, 要核 } = 编数换空位(正文.trim().slice(0, 稿上限), `${净聊天}\n${净要求}\n${打法.原文}`);
+  const 成稿 = 换后.replace(/\[+(号码|账号|邮箱)\]+/g, "〔$1〕");
   // 只带了打法编号那一行也算回空
   if (回空 || (稿 && !正文.trim())) return { ok: true, 等客户: true };
   if (!成稿) return { ok: false, error: "没拟出来，请再试一次" };
   await recordAiUse(me, "reply", "拟了一条建议回复");
-  return { ok: true, 稿: 成稿, ...(尾 ? { 出处: 尾 } : {}) };
+  return { ok: true, 稿: 成稿, ...(要核.length ? { 要核 } : {}), ...(尾 ? { 出处: 尾 } : {}) };
 }
 
 export async function 记复制回复(): Promise<{ ok: boolean }> {
