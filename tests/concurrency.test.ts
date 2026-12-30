@@ -18,6 +18,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, createSession: async () => {}, 岗位登录人: async () => null }));
 
 import { prisma } from "@/lib/prisma";
+import { 补业务角色 } from "./helpers/ent-role-fill";
 import { resetDb } from "./reset";
 import {
   saveCustomer, deleteCustomers, assignSalesOwner, bulkFollowStatus,
@@ -88,6 +89,7 @@ beforeEach(async () => {
 
   jia = await prisma.user.create({ data: { email: "jia", name: "甲", title: "销售", role: "ADMIN", password: "x" } });
   yi = await prisma.user.create({ data: { email: "yi", name: "乙", title: "销售", role: "SALES", password: "x" } });
+  await 补业务角色();
   await prisma.channel.create({ data: { name: "小红", channelOwnerId: jia.id } });
   mocks.user = { id: jia.id, name: "甲", email: "jia", role: "ADMIN", title: "管理员", avatar: null };
 });

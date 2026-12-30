@@ -28,7 +28,7 @@ const 树 = `
   import TodoChip from '@/app/(app)/dashboard/TodoChip';
   import EntResearchCard from '@/app/(app)/customers/[id]/EntResearchCard';
   const 树 = {
-    todo: () => <App><TodoChip 待办数={2}><p>提醒行</p></TodoChip></App>,
+    todo: () => <App><TodoChip 待办数={2} 抽屉={{ 办: <p>提醒行</p>, 定数: 0, 办数: 1 }} /></App>,
     research: () => <App><EntResearchCard customerId="c1" customerName="Anna Beispiel" 档案={{ company: 'Lumora Trading GmbH' }} 能发起 /></App>,
   };`;
 

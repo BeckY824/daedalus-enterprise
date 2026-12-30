@@ -37,7 +37,7 @@ describe("单连接", () => {
       });
     const 建客户端的 = 源码(path.resolve(__dirname, "../src")).filter((f) => /new PrismaClient\(/.test(fs.readFileSync(f, "utf8")));
     expect(建客户端的.map((f) => path.relative(path.resolve(__dirname, ".."), f).replaceAll("\\", "/")).sort()).toEqual(
-      ["src/lib/prisma.ts", "src/lib/read-pool.ts"],
+      ["src/lib/enterprise/ai-card-trace.ts", "src/lib/prisma.ts", "src/lib/read-pool.ts"], // ai-card-trace：留底旁路，自带 connection_limit=1、等锁 1 秒
     );
   });
 

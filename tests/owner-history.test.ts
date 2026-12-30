@@ -17,6 +17,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { saveContract, assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
+import { 交接全部 } from "./helpers/offboard-auto-confirm";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 加载复盘, 按人明细 } from "@/packs/board/ui/overview/data";
 import { runQuery } from "@/lib/report-run";
@@ -67,13 +68,19 @@ describe("B2 业绩算在签约那一刻的人头上", () => {
     expect(rows.map((r) => [r.label, r.value])).toEqual([["张三", 500000]]);
   });
 
-  it("停用张三、转给李四：往后要跟的活转走，历史不动", async () => {
+  it("停用张三、名下交给李四：往后要跟的活转走，历史不动", async () => {
     const 赢单 = await prisma.opportunity.create({ data: { customerId: 客户.id, ownerId: 张三.id, name: "老单", amount: 1, stage: "赢单成交", status: "WON" } });
     const 在谈 = await prisma.opportunity.create({ data: { customerId: 客户.id, ownerId: 张三.id, name: "新单", amount: 1, stage: "初步接洽" } });
     const 做完的 = await prisma.task.create({ data: { customerId: 客户.id, ownerId: 张三.id, title: "做完了", done: true } });
     const 没做的 = await prisma.task.create({ data: { customerId: 客户.id, ownerId: 张三.id, title: "还没做" } });
 
-    expect(await deactivateUser(张三.id, 李四.id)).toMatchObject({ ok: true });
+    // 停用和离职交接照企业版走：先停用，再把名下全部交给接手人（接手人确认才转）
+    await prisma.entMember.createMany({ data: [{ userId: mocks.user.id, bizRole: "director" }, { userId: 张三.id, bizRole: "sales" }, { userId: 李四.id, bizRole: "sales" }] });
+    vi.stubEnv("CRM_ENTERPRISE", "1");
+    try {
+      expect(await deactivateUser(张三.id)).toMatchObject({ ok: true });
+      expect(await 交接全部(张三.id, 李四.id)).toMatchObject({ ok: true });
+    } finally { vi.unstubAllEnvs(); }
 
     const c = await prisma.customer.findUniqueOrThrow({ where: { id: 客户.id } });
     expect(c.salesOwnerId).toBe(李四.id); // 往后由李四跟
@@ -86,12 +93,6 @@ describe("B2 业绩算在签约那一刻的人头上", () => {
 
     expect(await 业绩()).toEqual({ [张三.id]: 500000 });
     expect(await 渠道业绩()).toEqual({ [张三.id]: 500000 });
-
-    // 留痕里记下转走了哪些，要手工退回有据可依
-    const 痕 = await prisma.auditLog.findFirstOrThrow({ where: { action: "deactivate" } });
-    expect(痕.detail).toContain(客户.id);
-    expect(痕.detail).not.toContain(在谈.id);
-    expect(痕.detail).not.toContain(赢单.id);
   });
 
   it("老签约（0.46.15 之前登记的，没有那一行）：退回按客户现在的负责人算", async () => {

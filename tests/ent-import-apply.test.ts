@@ -93,7 +93,7 @@ describe("首次导入", () => {
     expect(r).toMatchObject({ 状态: "done", 完了: true, 总数: 9, 写到: 9, 新建: 9, 更新: 0, 冲突: 0, 失败: 0 });
 
     const c1 = await prisma.customer.findFirstOrThrow({ where: { name: "杭州云帆科技有限公司" }, include: { extra: true } });
-    expect(c1).toMatchObject({ phone: "13800000001", salesOwnerId: 张伟, remark: "老客户" });
+    expect(c1).toMatchObject({ phone: "", salesOwnerId: 张伟, remark: "老客户" });
     expect(c1.extra?.level).toBe("A");
     // 最近跟进 = 原系统最新那条，不是导入这一天
     expect(c1.lastFollowAt).toEqual(new Date(Date.parse("2025-07-01T00:00:00+08:00") + 15 * 3_600_000));
@@ -114,7 +114,7 @@ describe("首次导入", () => {
     expect(f1.occurredAt.toISOString()).toBe(new Date(Date.parse("2025-06-01T00:00:00+08:00") + 10 * 3_600_000).toISOString());
 
     expect(await prisma.entExternalRef.count()).toBe(9);
-    expect(await prisma.entImportRow.count({ where: { batchId: id, kind: "create" } })).toBe(9);
+    expect(await prisma.entImportRow.count({ where: { batchId: id, kind: "create", NOT: { externalId: { startsWith: "号码:" } }, entity: { in: ["customer", "contact", "lead", "opportunity", "followup"] } } })).toBe(9); // 客户行带的号落到联系人上另记的几行不算
     const 批 = await prisma.entImportBatch.findUniqueOrThrow({ where: { id } });
     expect(批.finishedAt).not.toBeNull();
     const 日志 = await prisma.auditLog.findFirstOrThrow({ where: { entityId: id } });
@@ -166,7 +166,7 @@ describe("首次导入", () => {
 
     const r = await 写一批(id, 我);
     expect(r).toMatchObject({ 完了: true, 新建: 2, 失败: 1 });
-    expect(await prisma.contact.count()).toBe(0);
+    expect(await prisma.contact.count({ where: { name: "王经理" } })).toBe(0);
     const note = JSON.parse((await prisma.entImportBatch.findUniqueOrThrow({ where: { id } })).note!);
     expect(note).toEqual([expect.objectContaining({ 实体: "contact", 外部ID: p.外部ID, 原因: expect.stringContaining("所属客户不在了") })]);
   });
@@ -405,7 +405,8 @@ describe("再导一次（同步）", () => {
     ]);
     expect(r).toMatchObject({ 冲突: 1, 跳过: 1 });
     const 现 = await prisma.customer.findUniqueOrThrow({ where: { id: c1.id } });
-    expect(现).toMatchObject({ phone: "13800000011", remark: "我们改的备注" });
+    expect(现).toMatchObject({ remark: "我们改的备注" });
+    expect((await prisma.contact.count({ where: { customerId: c1.id, phone: "13800000011" } })) + (await prisma.contactMethod.count({ where: { customerId: c1.id, value: "13800000011" } }))).toBe(1);
 
     const 冲 = await prisma.entConflict.findFirstOrThrow();
     expect(冲).toMatchObject({ source: "excel", entity: "customer", externalId: "C1", targetId: c1.id, status: "待定", localDeleted: false, batchId: id });
@@ -415,8 +416,8 @@ describe("再导一次（同步）", () => {
     expect(ref).toMatchObject({ phone: "13800000011", remark: "老客户" });
     // 撤回要用：改之前的值
     const 行 = await prisma.entImportRow.findFirstOrThrow({ where: { batchId: id, externalId: "C1" } });
-    expect(JSON.parse(行.before!)).toEqual({ phone: "13800000001" });
-    expect(JSON.parse(行.written)).toEqual({ phone: "13800000011" });
+    expect(JSON.parse(行.before!)).toEqual({}); // 号不写客户卡，落到联系人上另记一行
+    expect(JSON.parse(行.written)).toEqual({});
     expect(行.refBefore).not.toBeNull();
 
     // 再来一次同样的：冲突不越记越多

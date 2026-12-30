@@ -44,6 +44,7 @@ const 键式: readonly (readonly [string, RegExp])[] = [
   ["异议", /^objection(?:-remind)?:([^:]+)(?::\d+)?$/],
   ["手退", /^objection-hand:([^:]+)$/],
   ["交接", /^handover:([^:]+):发起$/],
+  ["交接审核", /^handover:([^:]+):审核$/], // 发给直属上级的，审完就算办了
   ["合并", /^merge-req:([^:]+):收到$/], // 同意 / 结束 / 升级是结果和告知，只看
   ["共享", /^share-confirm:(?:ask|remind):([^:]+)/],
   ["重复", /^repeat-todo(?:-remind)?:([^:]+)(?::\d+)?$/], // 超时发负责人那条是结果，只看
@@ -145,7 +146,7 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
     { t: "linefix", ids: 件们("分错线"), id: "id", s: "status", by: "decidedById", from: "EntLineFix" },
     { t: "legacy", ids: 件们("划转"), id: "id", s: "status", by: "decidedById", from: "EntLegacyTransfer" },
     { t: "objection", ids: 件们("异议", "手退"), id: "id", s: "status", from: "EntTransferObjection" },
-    { t: "handover", ids: 件们("交接"), id: "id", s: "status", by: "doneById", x: "toUserId", from: "EntHandover" },
+    { t: "handover", ids: 件们("交接", "交接审核"), id: "id", s: "status", by: "doneById", x: "toUserId", from: "EntHandover" },
     { t: "merge", ids: 件们("合并"), id: "id", s: "status", from: "EntMergeRequest" },
     { t: "approver", ids: 件们("合并"), id: "requestId", s: "status", from: "EntMergeApprover", 尾: { sql: `"requestId" IN (${问号(件们("合并").length)}) AND "userId" = ?`, 参: [me.id] } },
     { t: "share", ids: 件们("共享"), id: `c."projectId" || ''`, s: "c.state", by: `c."decidedById"`, x: `c."creatorId" || '|' || COALESCE(k."salesOwnerId", '')`, from: `EntShareConfirm c JOIN Customer k ON k."id" = c."customerId"`, 尾: { sql: `c."projectId" IN (${问号(件们("共享").length)})`, 参: [] } },
@@ -191,8 +192,9 @@ export async function 消息现况们(me: { id: string; role: string }, 行们: 
   单("交接", "handover", "待确认");
   // 确认前改了接手人用的还是同一笔交接：不再交给我的，我这条就算完
   for (const x of 条们("交接")) if (出[x.id].态 === "要办" && 交接去向({ status: "待确认", to: 一("handover", x.件)?.x }, me.id) === "已改给别人") 出[x.id] = 已办("已改给别人");
-  // 待审核：审核人、发起人那条还没办完（放在上一行之后：审核人不是接手人，不能算「已改给别人」）
-  for (const x of 条们("交接")) if (一("handover", x.件)?.s === "待审核") 出[x.id] = 要办;
+  // 换人后重新审核的：还是我就只看（等审完），已换成别人就算完
+  for (const x of 条们("交接")) { const h = 一("handover", x.件); if (h?.s === "待审核") 出[x.id] = h.x === me.id ? 只看 : 已办("已改给别人"); }
+  单("交接审核", "handover", "待审核", { 待确认: "已通过", 已确认: "已通过", 已驳回: "已退回", 已撤回: "已撤回", 已作废: "已作废" });
   // 申请还在等别人、本人那行已经点过 = 他的事办了
   判("合并", (x) => {
     const r = 一("merge", x.件);

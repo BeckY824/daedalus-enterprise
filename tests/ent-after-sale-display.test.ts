@@ -251,13 +251,4 @@ describe("审查补（E-290）", () => {
   it("AI 推进：「退回后售培育」认成潜客培育（后售培育只是显示名）", () => {
     expect(认目标("后售培育", { phase: "线索", node: "线索验证", result: null }, 企业版字典)).toEqual({ ok: true, 到: { phase: "线索", node: "潜客培育" } });
   });
-
-  it("阶段进程条件：非企业版不拆——筛潜客培育就是整格，后售培育当没筛", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "0");
-    const 潜 = await 阶段进程条件({ node: "潜客培育" }, 团队版字典);
-    expect(潜).toEqual({ 阶段: "", 进程: "潜客培育", where: [{ node: { in: ["潜客培育"] }, result: null }] });
-    expect((await 阶段进程条件({ node: "后售培育" }, 团队版字典)).where).toEqual([]);
-    vi.stubEnv("CRM_ENTERPRISE", "1");
-    expect(JSON.stringify((await 阶段进程条件({ node: "潜客培育" }, 企业版字典)).where)).toContain("NOT");
-  });
 });

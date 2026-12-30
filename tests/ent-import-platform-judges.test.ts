@@ -213,7 +213,9 @@ describe.each(样例们)("裁判 · $目录", (样) => {
 
     const 前 = 行数(导入前);
     const 后 = 行数(导入后);
-    for (const e of 实体顺序) expect(后[模型[e]] - 前[模型[e]], e).toBe(报告1.按类[e].新建);
+    // 客户卡不存电话：客户行带的号没有联系人可落的，另建一位联系人（这一批记着 号码:客户id 的那几行），不算在报告的联系人里
+    const 带出的 = await prisma.entImportRow.count({ where: { batchId: 批1, entity: "contact", kind: "create", externalId: { startsWith: "号码:" } } });
+    for (const e of 实体顺序) expect(后[模型[e]] - 前[模型[e]], e).toBe(报告1.按类[e].新建 + (e === "contact" ? 带出的 : 0));
     expect(后.EntExternalRef - 前.EntExternalRef).toBe(报告1.合计.待写);
     expect(后.User).toBe(前.User);
 

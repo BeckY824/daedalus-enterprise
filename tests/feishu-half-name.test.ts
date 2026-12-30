@@ -3,6 +3,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
+import { 补业务角色 } from "./helpers/ent-role-fill";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -65,6 +66,7 @@ beforeEach(async () => {
   回们.length = 0;
   for (const k of ["APP_ID", "APP_SECRET", "ENCRYPT_KEY", "VERIFICATION_TOKEN"]) vi.stubEnv(`ENT_FEISHU_BOT_${k}`, "");
   我 = (await prisma.user.create({ data: { email: "me", name: "becky", title: "销售", role: "SALES", password: "x", feishuOpenId: 号我 } })).id;
+  await 补业务角色();
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
 
@@ -104,6 +106,7 @@ describe("只写客户名前半截", () => {
   });
   it("同事的、公海的、已删的不列不计", async () => {
     const 他 = (await prisma.user.create({ data: { email: "b", name: "bob", title: "销售", role: "SALES", password: "x" } })).id;
+    await 补业务角色();
     const a = await 建客户("星河贸易深圳有限公司"), b = await 建客户("星河贸易广州有限公司");
     await 建客户("星河贸易北京有限公司", { salesOwnerId: 他 });
     const 海客 = await 建客户("星河贸易上海有限公司");

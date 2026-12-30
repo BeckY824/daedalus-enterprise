@@ -358,7 +358,7 @@ describe("白名单 ②③④ 直接转（不走申请）", () => {
     expect(await prisma.entHandover.count()).toBe(0);
   });
 
-  it("纯总管理（条线总管理）是负责人：能转自己的客户，走申请移交，和销售本人一样（P-转-01 ①）", async () => {
+  it("纯总管理（条线总管理）是负责人：能转自己的客户，走申请移交（P-转-01 ①）、不另审直接等接手人确认（E-1747）", async () => {
     const 条总 = await 建("linehead", "ADMIN");
     await prisma.entMember.create({ data: { userId: 条总.id, bizRole: "director", line: "外贸" } });
     await 补内贸线();
@@ -367,8 +367,7 @@ describe("白名单 ②③④ 直接转（不走申请）", () => {
     当(条总);
     expect(await assignSalesOwner([b.id], 接手.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, updated: 0, 交接中: 1, 申请移交: true });
     expect(await 归谁(b.id)).toBe(条总.id);
-    expect(await 一笔()).toMatchObject({ kind: "转让", fromUserId: 条总.id, toUserId: 接手.id, byUserId: 条总.id, status: "待审核" });
-    await 过审();
+    expect(await 一笔()).toMatchObject({ kind: "转让", fromUserId: 条总.id, toUserId: 接手.id, byUserId: 条总.id, status: "待确认" });
     当(接手);
     await 确认交接((await 一笔()).id);
     expect(await 归谁(b.id)).toBe(接手.id);
@@ -664,7 +663,7 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
     expect(await 归谁(b.id)).toBe(销售.id);
   });
 
-  it("改过接手人：新接手人没收过预告的补一条；作废仍按最早那条预告满 24 小时算；两位都停用的不等预告", async () => {
+  it("改过接手人：新接手人没收过预告的补一条；换人重审后重新起算、重新预告，预告满 24 小时才作废；两位都停用的不等预告", async () => {
     const [a, b] = [await 客户(销售.id), await 客户(同事.id)];
     await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" });
     const h = await 过审();
@@ -676,7 +675,9 @@ describe("挂满 7 天没人处理：第 6 天预告、预告满 24 小时后自
     expect(await 过了(重审后, 6 * 天 + 12 * 3_600_000)).toBe(0);
     expect(await 预告(同事.id, h.id)).toHaveLength(1);
     expect(await 预告(销售.id, h.id)).toHaveLength(1);
-    expect(await 过了(重审后, 7 * 天 + 60_000)).toBe(1);
+    // 上一轮的预告已让开（handover-actions.ts 改接手人要重审那段），这一轮的刚发 12 小时：满 7 天也不作废，满 24 小时才作废
+    expect(await 过了(重审后, 7 * 天 + 60_000)).toBe(0);
+    expect(await 过了(重审后, 7 * 天 + 12 * 3_600_000 + 60_000)).toBe(1);
     // 两位都停用：没人可预告，满 7 天直接作废
     vi.useRealTimers();
     const 没人 = await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 同事.id, toUserId: 接手.id, byUserId: 同事.id, customerIds: JSON.stringify([b.id]) } });

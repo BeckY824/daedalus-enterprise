@@ -72,10 +72,10 @@ describe("电话格里写的不是电话", () => {
   const 洗一家 = (电话: string, 另: Record<string, string> = {}) =>
     清洗([条("customer", { 外部: "C1", 名称: "甲公司", 电话, ...另 })], 映射样()).待写[0].值;
 
-  it("邮箱放进邮箱、微信放进微信、WhatsApp 放进 WhatsApp", () => {
+  it("邮箱放进邮箱、微信放进微信、WhatsApp 是手机号，放进电话", () => {
     expect(洗一家("buyer@acme.com")).toMatchObject({ phone: "", email: "buyer@acme.com" });
     expect(洗一家("微信：yunfan_88")).toMatchObject({ phone: "", wechat: "yunfan_88" });
-    expect(洗一家("WhatsApp: +1 415 555 0100")).toMatchObject({ phone: "", whatsapp: "+1 415 555 0100" });
+    expect(洗一家("WhatsApp: +1 415 555 0100")).toMatchObject({ phone: "+14155550100" });
   });
 
   it("邮箱格本来有值：电话格里的邮箱进备注，不盖", () => {
