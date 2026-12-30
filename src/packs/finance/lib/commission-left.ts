@@ -3,7 +3,7 @@
  * 市场成员（市场管理、渠道运营）不算组员，停用了照旧。已固定的提成不经过这里（T-1291）
  */
 import type { Prisma } from "@/generated/prisma";
-import { 拆角色, 角色们算市场成员 } from "@/lib/enterprise/org-core";
+import { 拆角色, 角色们算市场成员, type 组织 } from "@/lib/enterprise/org-core";
 import { 分段查 } from "@/lib/sql-chunk";
 
 /** 从已进组的人里去掉离职组员 */
@@ -26,8 +26,11 @@ export async function 能分的人(db: 库 & Pick<Prisma.TransactionClient, "pro
 }
 
 /** 提成卡上的组员：看卡权限按进组的人；分提成的人里，没固定的不含离职组员（E-1745） */
-export async function 卡上的组员(db: 库, 在组ids: readonly string[], 固定了: boolean): Promise<{ 进组: Set<string>; 在组: Set<string> }> {
+export async function 卡上的组员(db: 库, 在组ids: readonly string[], 固定了: boolean, org?: 组织 | null): Promise<{ 进组: Set<string>; 在组: Set<string> }> {
   const 进组 = new Set(在组ids);
+  // 组织里已经记着谁停用、停用前什么角色：显示用不再查库（固定、改分配在事务里照查）
+  const { 停用的, 离职角色 } = org ?? {};
+  if (!固定了 && 停用的 && 离职角色) return { 进组, 在组: new Set(在组ids.filter((id) => !停用的.has(id) || 角色们算市场成员([...(离职角色.get(id) ?? [])]))) };
   return { 进组, 在组: 固定了 ? 进组 : await 去掉离职组员(db, 在组ids) };
 }
 
