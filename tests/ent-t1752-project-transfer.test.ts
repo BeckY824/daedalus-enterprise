@@ -71,7 +71,7 @@ it("同一次改线又换人、不带确认：拒", async () => {
 });
 
 it("公海里的项目照旧守卫", async () => {
-  await prisma.project.update({ where: { id: "p" }, data: { pooledAt: new Date(Date.now()), ownerId: "" } });
+  await prisma.project.update({ where: { id: "p" }, data: { pooledAt: new Date(0), ownerId: "" } });
   const r = await 改("sys", { ownerId: "w1" });
   expect(r.ok).toBe(false);
   if (!r.ok) expect(r.error).not.toBe(缺确认话);
