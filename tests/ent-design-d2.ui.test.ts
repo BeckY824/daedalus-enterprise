@@ -41,10 +41,11 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
+const 基 = new Date(1_700_000_000_000); // 注入的固定时钟
 async function 开(width: number, o: { total?: number; 分组?: boolean } = {}) {
   const 手机 = width < 768;
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: 手机 });
-  const page = await ctx.newPage(); page.setDefaultTimeout(5000);
+  const page = await ctx.newPage(); page.setDefaultTimeout(5000); await page.clock.setFixedTime(基);
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.route("http://design-d2.test/**", r => r.fulfill({ contentType: "text/html", body: "<html><meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div></html>" }));

@@ -37,6 +37,9 @@ describe("企业版三大阶段的门", () => {
   const 明天 = () => dayjs().add(1, "day").format("YYYY-MM-DD");
 
   beforeEach(async () => {
+    // 注入固定时钟：用例和服务端读同一个「今天」；只假 Date，定时器留真的（连库要用）
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(1_700_000_000_000);
     await resetDb();
     invalidateSettingsCache();
     老板 = await 人("boss", "ADMIN");
@@ -46,7 +49,7 @@ describe("企业版三大阶段的门", () => {
     await prisma.entMember.createMany({ data: [{ userId: 老板.id, bizRole: "director" }, { userId: 乙.id }] });
     vi.stubEnv("CRM_ENTERPRISE", "1");
   });
-  afterEach(() => { vi.unstubAllEnvs(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
   describe("记沟通要选阶段", () => {
     it("纯函数：没选阶段、选的不是当前阶段各给一句话；选对就过（不再问明确回复）", () => {

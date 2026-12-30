@@ -22,6 +22,7 @@ import { 北京日期 } from "./helpers/beijing-date";
 import { 本人改公海话, 本人改沟通项目话, 本人改沟通过时话, 本人改过时提示 } from "@/lib/enterprise/follow-edit-text";
 
 let browser: Browser, bundle: string;
+const 基 = new Date(1_700_000_000_000); // 注入的固定时钟（北京时间下午）
 const plugin: Plugin = { name: "followup-project-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
@@ -57,7 +58,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 type 参数 = { 项目?: "有" | "多" | "空" | null; 编辑?: boolean; 须知?: unknown; 新建?: "能" | "不能"; 售后?: boolean; 关?: boolean; 一键开?: boolean; 只记售后?: boolean; 不能一键?: string; 速记?: string; 解析?: unknown; 录音口?: { 账号: string; 不能: null; 录音不能: null; 草稿们: object[] } };
 async function open(p: 参数, width = 1366, height = 900) {
-  const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000);
+  const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000); await page.clock.setFixedTime(基);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://fup.test/**", r => r.fulfill(p.录音口 && r.request().url().includes("/api/coach-rec/follow") ? { json: { 口: p.录音口 } } : { contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://fup.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
@@ -211,7 +212,7 @@ it.each([1024, 1280, 1366])("Windows %ipx：超长项目名不横向撑出，「
 
 const 卡点默认 = { 默认类型: "轻度卡点", 默认影响: "短期不影响" };
 const 须知 = (底子: { 起点日: string; 天数: number } | null, 能发卡点 = true) => ({ ok: true, 能记: true, phase: "线索", 要下一步: true, 回收预演: 底子, contactId: "k1", 卡点默认: 能发卡点 ? 卡点默认 : null, 卡点原因们: 能发卡点 ? ["价格", "交期"] : [] });
-const 今天 = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(new Date());
+const 今天 = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(基);
 
 it("项目能记：不再问客户明确回复了吗，下一步计划必填，走项目同一个 action，选明天预演回收日", async () => {
   const { page, errors } = await open({ 项目: "有", 须知: 须知({ 起点日: 今天(), 天数: 7 }) });
@@ -568,7 +569,7 @@ it("售后回访：只有交付结清项目时分组列出、要人选；选了�
     await page.getByTestId("after-sale-lock").waitFor();
     expect(await 格(page, "下一步计划").count()).toBe(0);
     expect(await 格(page, "下次回访（选填）").count()).toBe(1);
-    const 日 = new Date(Date.now() + 5 * 86400_000);
+    const 日 = new Date(基.getTime() + 5 * 86400_000);
     const 日字 = `${日.getFullYear()}-${String(日.getMonth() + 1).padStart(2, "0")}-${String(日.getDate()).padStart(2, "0")}`;
     await page.getByLabel("下次回访").fill(日字);
     await page.getByLabel("下次回访").press("Enter");
