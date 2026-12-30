@@ -1,7 +1,9 @@
 /** T-1361：带卡号的记沟通卡只落一次库（回包丢了、改了字都不重），撤销后能重写，没写成不留记号 */
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "小王", email: "s1", role: "SALES", title: "", avatar: null } }));
+const 留底 = vi.hoisted(() => ({ 开: false }));
+vi.mock("@/lib/capability", async (原) => { const 真 = await 原<typeof import("@/lib/capability")>(); return { ...真, 新功能开着: (k: Parameters<typeof 真.新功能开着>[0]) => (k === "ai-card-trace" ? 留底.开 : 真.新功能开着(k)) }; });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
@@ -15,10 +17,14 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
 import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
-import { 发卡号 } from "@/lib/enterprise/ai-card-once";
+import { 发卡号, 删本卡记号, 记卡记号, 卡写记号 } from "@/lib/enterprise/ai-card-once";
+import { 记原卡, 关留底连接 } from "@/lib/enterprise/ai-card-trace";
 
 let 客户 = "", 项目 = "";
+afterAll(() => 关留底连接());
+
 beforeEach(async () => {
+  留底.开 = false;
   await resetDb();
   invalidateSettingsCache();
   mocks.user.id = (await prisma.user.create({ data: { email: "s1", name: "小王", title: "", role: "SALES", password: "x" } })).id;
@@ -137,5 +143,41 @@ describe("AI 记回款卡只落一次库", () => {
     expect(await prisma.entAiCardOnce.count()).toBe(0);
     成(await applyProposal(回款卡(1000) as never, 号));
     expect(await 笔数()).toBe(1);
+  });
+});
+
+describe("出卡留底：撤销（T-1672）", () => {
+  const 号 = "home:t9:add_followup-1";
+  const 行 = () => prisma.entAiCardTrace.findUniqueOrThrow({ where: { userId_cardNo: { userId: mocks.user.id, cardNo: 号 } } });
+  const 出 = () => { 留底.开 = true; return 记原卡(mocks.user, [{ ...卡("聊了报价方案"), 卡号: 号 }]); };
+
+  it("出卡、改一格确认、撤销、再确认：留底每步都对", async () => {
+    await 出();
+    expect(await 行()).toMatchObject({ result: "", changed: "" });
+    const a = await applyProposal(卡("聊了交期"), { 卡号: 号 });
+    expect(await 行()).toMatchObject({ result: "确认", confirmMode: "人点" });
+    expect(JSON.parse((await 行()).changed).content).toEqual({ 原: "聊了报价方案", 新: "聊了交期" });
+    expect(a.ok && a.撤销 && (await undoProposal(a.撤销)).ok).toBe(true);
+    expect((await 行()).result).toBe("撤销");
+    成(await applyProposal(卡("聊了报价方案"), { 卡号: 号, 来源: "粘贴直写" }));
+    expect(await 行()).toMatchObject({ result: "确认", confirmMode: "自动", changed: "" });
+  });
+
+  it("撤销失败：留底不变", async () => {
+    await 出();
+    const a = await applyProposal(卡("聊了报价方案"), { 卡号: 号 });
+    expect(a.ok && a.撤销).toBeTruthy();
+    await prisma.followUp.deleteMany();
+    expect((await undoProposal((a as { 撤销: Parameters<typeof undoProposal>[0] }).撤销)).ok).toBe(false);
+    expect((await 行()).result).toBe("确认");
+  });
+
+  it("只删本卡记号（下一步撤销走这条）：留底标撤销", async () => {
+    await 出();
+    await 卡写记号.run({ 用户id: mocks.user.id, key: `${号}:1`, 摘要: "x", 交: 卡("聊了报价方案") }, () => prisma.$transaction((tx) => 记卡记号(tx, mocks.user.id, { 记录: "r1", 客户: 客户 })));
+    expect((await 行()).result).toBe("确认");
+    await 删本卡记号(mocks.user.id, `${号}:1`);
+    expect((await 行()).result).toBe("撤销");
+    expect(await prisma.entAiCardOnce.count()).toBe(0);
   });
 });

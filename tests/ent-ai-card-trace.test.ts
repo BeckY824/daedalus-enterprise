@@ -1,11 +1,12 @@
 /** T-1672 麦麦出卡留底：每行情况一条 */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { PrismaClient } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 
 const 开 = vi.hoisted(() => ({ v: true }));
 vi.mock("@/lib/capability", async (orig) => ({ ...(await orig<typeof import("@/lib/capability")>()), 新功能开着: () => 开.v }));
 
-import { 记原卡, 记忽略, 记确认, 逐格比 } from "@/lib/enterprise/ai-card-trace";
+import { 记原卡, 记忽略, 记确认, 逐格比, 关留底连接 } from "@/lib/enterprise/ai-card-trace";
 import { 卡写记号, 带卡记号 } from "@/lib/enterprise/ai-card-once";
 import { resetDb } from "./reset";
 import { 按卡号认 } from "@/app/(app)/dashboard/apply-by-card";
@@ -14,6 +15,8 @@ const 我 = { id: "u_trace" };
 type 卡 = { id: string; kind: string; 卡号: string; content: string; at: string; 留样?: true };
 const 新卡 = (): 卡 => ({ id: "p1", kind: "add_plan", 卡号: "card-1", content: "回访", at: "原定时刻" });
 const 行 = () => prisma.entAiCardTrace.findUnique({ where: { userId_cardNo: { userId: 我.id, cardNo: "card-1" } } });
+
+afterAll(() => 关留底连接());
 
 beforeEach(async () => {
   开.v = true;
@@ -24,23 +27,41 @@ beforeEach(async () => {
 describe("麦麦出卡留底", () => {
   it("开关关着：一行不写，卡一字不动", async () => {
     开.v = false;
+    await 关留底连接();
     const c = 新卡();
     await 记原卡(我, [c]);
+    await 记确认(null, 我.id, c.卡号, c);
     await 记确认(prisma, 我.id, c.卡号, c);
     await 记忽略(我.id, c.卡号);
     expect(c).toEqual(新卡());
     expect(await prisma.entAiCardTrace.count()).toBe(0);
+    expect((globalThis as { __留底连接?: unknown }).__留底连接).toBeUndefined();
   });
 
-  it("存原卡时库忙：照常出卡不报错，日志不带内容；确认时找不到原卡就跳过", async () => {
+  it("别的连接占着写锁，出三张卡：2 秒内返回、卡照常、主连接读不被拖住、日志不带内容；确认时找不到原卡就跳过", async () => {
     const 日志 = vi.spyOn(console, "error").mockImplementation(() => {});
-    const 忙 = vi.spyOn(prisma.entAiCardTrace, "create").mockRejectedValueOnce(new Error("回访 busy"));
-    const c = 新卡();
-    await 记原卡(我, [c]);
-    忙.mockRestore();
-    expect(c.留样).toBeUndefined();
+    const 占 = new PrismaClient({ datasourceUrl: `${process.env.DATABASE_URL}?connection_limit=1` });
+    const 卡们 = [1, 2, 3].map((n) => ({ ...新卡(), 卡号: `card-${n}` }));
+    try {
+      await 占.$executeRawUnsafe("BEGIN IMMEDIATE");
+      const 起 = performance.now();
+      const 出 = 记原卡(我, 卡们);
+      await new Promise((r) => setImmediate(r));
+      await prisma.user.count();
+      const 读毫秒 = performance.now() - 起;
+      await 出;
+      const 写毫秒 = performance.now() - 起;
+      console.log(`[占锁] 出三张卡 ${Math.round(写毫秒)} 毫秒，主连接读 ${Math.round(读毫秒)} 毫秒`);
+      expect(写毫秒).toBeLessThan(2000);
+      expect(读毫秒).toBeLessThan(500);
+    } finally {
+      await 占.$executeRawUnsafe("ROLLBACK");
+      await 占.$disconnect();
+    }
+    expect(卡们.map((c) => c.留样)).toEqual([undefined, undefined, undefined]);
+    expect(日志.mock.calls.join()).toContain("记原卡失败");
     expect(日志.mock.calls.join()).not.toContain("回访");
-    await 记确认(prisma, 我.id, c.卡号, c);
+    await 记确认(prisma, 我.id, "card-1", 卡们[0]);
     expect(await prisma.entAiCardTrace.count()).toBe(0);
   });
 
