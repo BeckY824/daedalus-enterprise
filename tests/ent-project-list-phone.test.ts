@@ -48,7 +48,7 @@ const 建人 = async (名: string, role: string, bizRole: string, managerId?: st
 };
 const 建 = async (名: string, 客户主: string | null, 项目主: string, 联系人号: string | null) => {
   const c = await prisma.customer.create({
-    data: { name: `客${名}`, phone: "", ...(客户主 ? { salesOwnerId: 人们[客户主].id } : { pool: { create: {} } }), ...(联系人号 ? { contacts: { create: { name: "联", phone: 联系人号, isPrimary: true } } } : {}) },
+    data: { name: `客${名}`, phone: "", salesOwnerId: 人们[客户主 ?? 项目主].id, ...(客户主 ? {} : { pool: { create: {} } }), ...(联系人号 ? { contacts: { create: { name: "联", phone: 联系人号, isPrimary: true } } } : {}) },
   });
   await prisma.project.create({ data: { name: 名, customerId: c.id, ownerId: 人们[项目主].id, creatorId: 人们[项目主].id } });
 };
@@ -134,6 +134,19 @@ describe("项目行联系电话", () => {
       await setSetting(规则.字段权限.key, false);
       invalidateSettingsCache();
     }
+  });
+
+  it("只开看板（不取列表页）、再看一列：不查电话", async () => {
+    mocks.user = { ...mocks.user, id: 人们.甲.id, name: 人们.甲.name, role: 人们.甲.role };
+    忘掉企业版范围();
+    记.开 = true; await 都等齐(记.们, 记.句); 记.句 = [];
+    const d = await 以谁的身份(人们.甲.id, () => 读项目列表(人们.甲, {}, undefined, { 每列: true, 要列表页: false }));
+    const 列 = await 以谁的身份(人们.甲.id, () => 读看板一列(人们.甲, {}, "潜客培育", 0, 20));
+    await 都等齐(记.们, 记.句); 记.开 = false;
+    const 卡 = [...Object.values(d.每列 ?? {}).flat(), ...(列?.行 ?? [])];
+    expect(卡.length).toBeGreaterThan(0);
+    for (const r of 卡) expect("phone" in r).toBe(false);
+    expect(记.句.filter((q) => /ContactMethod|`Customer`\.`phone`/.test(q))).toEqual([]);
   });
 
   it("查询条数和行数无关：2 行和 50 行一样多", async () => {
