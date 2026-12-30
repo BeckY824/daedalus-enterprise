@@ -3,13 +3,27 @@
  * T-1752 转让框接「业务线确认」：按（接手人、客户、随转）取预看；对不上的结果当「预看中」，换一份就清掉已选。
  * 没递 预看 = 什么都不做，框和原来一样。缺话非空时不能提交。
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import type { 跨线预看 } from "./cross-line-preview";
 import CrossLineConfirm, { type 线确认结果 } from "./CrossLineConfirm";
 
 export type 跨线预看函数 = typeof 跨线预看;
 type 预看结果 = Awaited<ReturnType<跨线预看函数>>;
+
+export type 跨线框Props = {
+  /** 1212A-70c：服务端动作，转让框打开时取选中客户同线能接的人（page 传下来；没给 = 不筛） */
+  取同线可选人?: (范围: { 客户?: string[]; 项目?: string[]; 公海?: boolean; 换人?: boolean; 两线?: boolean }) => Promise<{ 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> }>;
+  /** T-1752：批量转让框的跨线预看（企业版 page 传）；给了 = 接手人列两条线、别线的在框里确认业务线 */
+  跨线预看?: 跨线预看函数;
+};
+
+/** 列表批量转让框的两样：同线可选（给了跨线预看 = 两条线都列）、跨线确认要的客户和预看 */
+export function use跨线框(取同线可选人: 跨线框Props["取同线可选人"], 跨线预看: 跨线框Props["跨线预看"], 转让框: { ids: string[] } | null) {
+  const 取同线可选 = useCallback(() => (取同线可选人 ? 取同线可选人({ 客户: 转让框?.ids ?? [], 换人: true, ...(跨线预看 ? { 两线: true } : {}) }) : Promise.resolve(null)), [取同线可选人, 跨线预看, 转让框]);
+  const 跨线 = useMemo(() => (跨线预看 && 转让框 ? { 客户: 转让框.ids, 预看: 跨线预看 } : undefined), [跨线预看, 转让框]);
+  return { 取同线可选, 跨线 };
+}
 
 export function useCrossLine({ 开, 预看, 接手人, 客户, 随转, 忙 }: { 开: boolean; 预看?: 跨线预看函数; 接手人?: string; 客户: string[]; 随转: string[]; 忙?: boolean }) {
   const 键 = 开 && 预看 && 接手人 ? JSON.stringify([接手人, 客户, 随转]) : null;

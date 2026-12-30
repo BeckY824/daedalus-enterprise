@@ -36,6 +36,7 @@ import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户
 import { useDeleteCustomers } from "./useDeleteCustomers"; import type { 删除设定 } from "@/components/DeleteAsk"; import 删申名 from "./DeletePendingName";
 import { useTransferConfirm } from "./useTransferConfirm";
 import { 转让草稿键 } from "@/lib/enterprise/transfer-ref";
+import { use跨线框, type 跨线框Props } from "./useCrossLine";
 import { usePoolReturnConfirm, 批量退回题 } from "./usePoolReturnConfirm";
 import ImportHeadButton from "./ImportHeadButton";
 import { showUndo } from "@/components/UndoBar"; import { 能再撤 } from "@/lib/confirm-result";
@@ -332,10 +333,6 @@ type Props = {
   原负责人领不回ids?: string[];
   /** 企业版批量转给别人时可选的转让原因（字典「转让原因」）；选项空 = 不问（别的版本） */
   转让原因?: { 选项: string[]; 自己: string; 门槛?: import("@/lib/enterprise/reason-text").原因门槛 };
-  /** 1212A-70c：服务端动作，转让框打开时取选中客户同线能接的人（page 传下来；没给 = 不筛） */
-  取同线可选人?: (范围: { 客户?: string[]; 项目?: string[]; 公海?: boolean; 换人?: boolean; 两线?: boolean }) => Promise<{ 可选: string[] | null; 话: string | null; 放回过?: Record<string, string> }>;
-  /** T-1752：批量转让框的跨线预看（企业版 page 传）；给了 = 接手人列两条线、别线的在框里确认业务线 */
-  跨线预看?: import("./useCrossLine").跨线预看函数;
   /** 1212A-70g：转让框跨页全选时取选中客户标的业务线各几位（企业版 page 传；没给 = 页外的当没标、不限，服务端拦） */
   取标签线数?: (客户ids: string[]) => Promise<{ 内贸: number; 外贸: number }>;
   /** T-1277：转让框打开时问选中的客户里几位正在离职交接中（企业版 page 传） */
@@ -370,7 +367,7 @@ type Props = {
   客户属性字典?: { name: string; active: boolean }[];
   /** 企业版客户状态、客户类型每项的释义（名字 → 一行灰字，10-30）；别的版本不给 */
   字典释义?: 客户字典释义;
-};
+} & 跨线框Props;
 
 /**
  * 学员列表——全站列表页的母版（批 2）。
@@ -457,8 +454,7 @@ export default 看别人时收(function CustomersView({
     set行放回过({ id });
     取同线可选人?.({ 客户: [id], 公海: true }).then((x) => set行放回过((现) => (现?.id === id ? { id, 值: x.放回过 } : 现)), () => {});
   };
-  const 取同线可选 = useCallback(() => (取同线可选人 ? 取同线可选人({ 客户: 转让框?.ids ?? [], 换人: true, ...(跨线预看 ? { 两线: true } : {}) }) : Promise.resolve(null)), [取同线可选人, 跨线预看, 转让框]);
-  const 转让跨线 = useMemo(() => (跨线预看 && 转让框 ? { 客户: 转让框.ids, 预看: 跨线预看 } : undefined), [跨线预看, 转让框]);
+  const 跨线框 = use跨线框(取同线可选人, 跨线预看, 转让框);
   const 取离职数 = useMemo(() => (取离职交接数 && 转让框 ? () => 取离职交接数(转让框.ids) : undefined), [取离职交接数, 转让框]);
   const 转让标签分布 = useTransferLabelDist(转让框 ? 转让框.ids : null, rows, 企业, 取标签线数);
   const 取转走 = useCallback((人id: string, 换线?: { 确认?: boolean; 随转?: string[] }) => 转走项目预览of(转让框?.ids ?? [], 人id, true, 换线), [转让框]);
@@ -1471,8 +1467,7 @@ export default 看别人时收(function CustomersView({
         onClose={() => set转让框(null)}
         题={`把 ${转让框?.ids.length ?? 0} 位${b.customer}转给`}
         人们={成员选项(带暂停(users, 手工退回放灰(暂停话们, 待退回异议人, 转让框?.ids ?? [])))}
-        取同线可选={取同线可选}
-        跨线={转让跨线}
+        {...跨线框}
         取离职数={取离职数} 分错客户={转让框?.ids.length === 1 ? 转让框.ids[0] : null}
         标签分布={转让标签分布}
         取转走={取转走}
