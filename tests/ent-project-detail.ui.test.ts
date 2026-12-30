@@ -5678,4 +5678,70 @@ it("T-1757 删除项目：回项目列表，记号在", async () => {
     await expect.poll(() => 走了没(page)).toEqual({ 去: "/projects", 记号: true });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+
+/* T-1758：判定弹窗里点缺项，弹窗关完才去填；这一次不把焦点还给「打开线索验证」，平常关掉照旧还 */
+describe("判定弹窗里点缺项去填（T-1758）", () => {
+  const 四项 = ["需求描述（成交需求）", "需求（需求状态）", "项目级别", "项目标签"];
+  const 场 = { phase: "线索", node: "线索验证", level: null, 必填: null, 有效沟通差: 四项,
+    成交钱: { dealDemand: null, contractAmount: null, contractCurrency: "CNY", depositAmount: null, depositCurrency: "CNY" },
+    项目新字段: { painPoints: null, contractStatus: null }, 项目标签: { 值: null, 选项: ["重点"] },
+    线索验证: { 判定: "暂未判定", 待: null, 无效原因: null, 复核结果: null, 最终结果: null, 终验: null, 初判即终判: true, 叫法: "暂未验证", 我能: "初判", 痕: [] } };
+  const 开场 = async (width: number, 少动 = false) => {
+    const { page, errors } = await open(true, width);
+    if (少动) await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate((v) => (window as unknown as { __缺: (x: unknown, e: boolean) => void }).__缺(v, false), 场);
+    return { page, errors };
+  };
+  const 开钮 = (page: Page) => page.getByRole("button", { name: "打开线索验证" });
+  const 弹窗 = (page: Page) => page.locator(".ant-modal").filter({ has: page.getByTestId("lead-verify") });
+  const 打开 = async (page: Page) => { await 开钮(page).click(); await 弹窗(page).getByTestId("lead-verify-miss").waitFor(); };
+  /** 焦点在一个能填的控件里，回它所在那一格的名字；否则回焦点元素的字 */
+  const 焦点格 = (page: Page) => page.evaluate(() => {
+    const a = document.activeElement as HTMLElement | null;
+    const 格 = a?.matches("input, textarea") ? a.closest("[data-inline-field], [data-required]") : null;
+    return 格?.getAttribute("data-inline-field") ?? 格?.getAttribute("data-required") ?? `没在编辑：${a?.tagName} ${a?.textContent?.slice(0, 20)}`;
+  });
+  const 去填一项 = async (page: Page, 叫: string) => {
+    await 打开(page);
+    await 弹窗(page).getByRole("button", { name: 叫, exact: true }).click();
+    await 弹窗(page).waitFor({ state: "hidden" });
+    await expect.poll(() => 焦点格(page), { timeout: 3000 }).not.toContain("没在编辑");
+    const 格 = await 焦点格(page);
+    await page.waitForTimeout(1000);
+    expect(await 焦点格(page)).toBe(格);
+    return 格;
+  };
+  const 回到钮 = async (page: Page) => {
+    await 弹窗(page).waitFor({ state: "hidden" });
+    await expect.poll(() => page.evaluate(() => document.activeElement?.textContent?.replace(/\s/g, "")), { timeout: 3000 }).toBe("打开线索验证");
+  };
+
+  it.each([
+    [1280, false, 四项[0]], [1280, false, 四项[1]], [1280, false, 四项[2]], [1280, false, 四项[3]],
+    [390, false, 四项[0]], [1280, true, 四项[0]], [1280, true, 四项[2]],
+  ] as const)("%ipx 减弱动态=%s 点「%s」：弹窗关掉，那一格停在编辑，1 秒后还在", async (w, 少动, 叫) => {
+    const { page, errors } = await 开场(w, 少动);
+    try {
+      await 去填一项(page, 叫);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it("点右上角关、按 Esc 焦点回到「打开线索验证」；去填之后再打开又关掉照旧", async () => {
+    const { page, errors } = await 开场(1280);
+    try {
+      await 打开(page);
+      await 弹窗(page).locator(".ant-modal-close").click();
+      await 回到钮(page);
+      await 打开(page);
+      await page.keyboard.press("Escape");
+      await 回到钮(page);
+      await 去填一项(page, 四项[2]);
+      await page.keyboard.press("Escape");
+      await 打开(page);
+      await page.keyboard.press("Escape");
+      await 回到钮(page);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
 });

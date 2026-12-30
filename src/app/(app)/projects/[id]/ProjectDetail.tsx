@@ -2395,7 +2395,7 @@ export default 看别人时收(function ProjectDetail({
           重复线索名={p.重复咨询?.重复线索名}
           有效还差={没有效沟通 ? p.有效沟通差 : []}
           沟通半句={沟通半句}
-          on去填={能去填 ? (叫) => { 关验证(); window.setTimeout(() => 去填(叫法到键(叫)), 80); } : undefined}
+          on去填={能去填 ? (叫) => 去填(叫法到键(叫)) : undefined}
         />
       )}
       {可改 && 编辑开着 && (
