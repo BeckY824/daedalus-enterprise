@@ -64,6 +64,7 @@ step() {
     echo "  ✓ $label（$(( $(date +%s) - started ))s）${summary:+ $summary}"
   else
     echo "  ✗ $label 没过，最后 40 行："
+    grep -aE 'FAIL |error TS' "$LOG" | sort -u | head -30
     tail -40 "$LOG"
     exit 1
   fi

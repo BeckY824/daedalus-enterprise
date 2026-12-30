@@ -5,6 +5,7 @@
  *   1. 该记的都记了，而且记的内容人能看懂
  *   2. 记录本身足够结实——成员被删也不该带走历史，写日志失败也不该拖垮业务
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 

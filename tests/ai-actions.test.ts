@@ -6,6 +6,7 @@
  * 客户不存在要报得清楚、key 未配置时必须优雅降级成一条人话错误——
  * 绝不能让"AI 没配好"表现为白屏或 500。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

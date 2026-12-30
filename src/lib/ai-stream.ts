@@ -42,6 +42,8 @@ export type StreamBody =
       入口?: "首页AI框";
     }
   | { mode: "brief"; customerId: string; question?: string }
+  /** 找卡点（T-1151，customers/[id]/stuck-ai.ts）：回 answer.stuck */
+  | { mode: "stuck"; customerId: string }
   /** 背调（lib/research）：公司名必填；从客户详情页发起的带客户 id */
   | { mode: "research"; company: string; customerId?: string; /** 背调模式里那句原话，带给模型（让它知道人关心什么） */ need?: string; mail?: unknown; /** 找公司后接着背调：找公司那一次的编号和点选的那家（lib/research/stream.ts 收接着） */ runId?: string; pick?: unknown }
   /** 只有人名 + 电话、没有公司：先找公司（lib/research/person.ts） */

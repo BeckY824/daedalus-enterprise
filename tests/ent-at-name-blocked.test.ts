@@ -145,7 +145,7 @@ describe("企业批量导入：号不丢", () => {
     expect(JSON.stringify(r.待写[0].值.whatsapp ?? "")).not.toContain("demo_lin01");
     expect(JSON.stringify(r.问题)).toContain(要手机号话);
   });
-  it("WhatsApp 列是真号的照写", () => expect(洗("WA", "whatsapp", "+447700900101").待写[0].值.whatsapp).toBeTruthy());
+  it("WhatsApp 列是真号的写进手机号", () => expect(洗("WA", "whatsapp", "+447700900101").待写[0].值.phone).toBe("+447700900101"));
 });
 it("X³ 建档：类型写成「WhatsApp账号」但值是号码的，不说成用户名", () => {
   expect(建档不收(null, "WhatsApp账号", "+447700900101")).toBe(false);

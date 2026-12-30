@@ -2,6 +2,7 @@
  * 同一个数各页对不上（2026-10-01 逐页排查的 C 档）。
  * 用户在 A 页看到 5，点进去列表是 4，就会觉得系统出错了。这里钉住各处的口径。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

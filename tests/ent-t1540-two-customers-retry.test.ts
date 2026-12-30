@@ -1,3 +1,4 @@
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll, afterEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";

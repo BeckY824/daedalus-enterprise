@@ -4,6 +4,7 @@
  *       人挑的客户去文字后能更新、选人卡带搜索链接和 AI 要点、待办逐条记已写、勾选项超 30 个合成一行、真改内容 / 真撤销 / 真删附件走真函数。
  * 时间一律注入固定时钟；客户名、聊天内容都是编造。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";

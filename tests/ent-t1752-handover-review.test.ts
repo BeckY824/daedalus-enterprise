@@ -74,7 +74,7 @@ const 没写 = async () => {
 it("审核通过：变待确认，记审核人和时间，通知接手人，客户不动", async () => {
   await 单();
   await 审核通知({ id: "n1", name: "n1" }, "h");
-  expect((await prisma.entNotice.findFirstOrThrow({ where: { userId: "mgr" } })).link).toBe("/customers?handover=1");
+  expect((await prisma.entNotice.findFirstOrThrow({ where: { userId: "mgr" } })).link).toBe("/customers?handover=review");
   expect(await 过("mgr")).toMatchObject({ ok: true });
   expect(await 看()).toMatchObject({ status: "待确认", reviewerId: "mgr", reviewedAt: 此刻 });
   expect(await 归()).toBe("n1");
@@ -352,7 +352,7 @@ it("改线后通过：原线和原负责人只认单上的，写进单子和操�
   expect((await prisma.auditLog.findMany()).map((a) => JSON.stringify(a.detail)).join()).toContain("审核改线");
   const 信 = await prisma.entNotice.findMany({ where: { userId: "n1" } });
   expect(信).toHaveLength(1);
-  expect(信[0].body).toContain("客户「名-c」：内贸改为外贸");
+  expect(信[0].body).toContain("客户「名-c」：你选的是内贸，审核改成外贸");
   expect((await 做("n2", () => 确认交接("h"))).ok).toBe(true);
   expect(await 客户线()).toBe("外贸");
 });
@@ -370,7 +370,7 @@ it("审核人就是接手人：改后的线在接手那一笔里写好，发起�
   expect((await 看()).status).toBe("已确认");
   expect(JSON.parse((await 看()).lineConfirm!)[0]).toMatchObject({ 原线: "内贸", 新线: "外贸" });
   expect(await 客户线()).toBe("外贸");
-  expect((await prisma.entNotice.findMany({ where: { userId: "n1" } })).map((n) => n.body).join()).toContain("内贸改为外贸");
+  expect((await prisma.entNotice.findMany({ where: { userId: "n1" } })).map((n) => n.body).join()).toContain("你选的是内贸，审核改成外贸");
 });
 
 it("审核人就是接手人、接手在事务里失败：单子和客户上的线都不变", async () => {

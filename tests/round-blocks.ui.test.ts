@@ -12,8 +12,8 @@ import { chromium, type Browser, type Page } from "playwright";
 import { 导出名 } from "./helpers/action-stubs";
 import { 读全局样式, 读样式文件 } from "./css-read";
 
-const 区 = path.resolve("src/app/(app)");
-const 页目录 = ["overview", "channels", "coach-desk", "coach-preview", "skill-score", "script-library"];
+const 区 = path.resolve("src/packs");
+const 页目录 = ["board/ui/overview", "channels/ui", "coach/ui/coach-desk", "coach/ui/coach-preview", "coach/ui/skill-score", "coach/ui/script-library"];
 let browser: Browser, 包: string;
 
 const 桩: Plugin = { name: "round-blocks", setup(b) {

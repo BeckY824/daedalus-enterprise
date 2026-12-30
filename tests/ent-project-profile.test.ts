@@ -136,14 +136,11 @@ describe("改项目画像（真库、企业字典）", () => {
     expect((await 读()).budgetLevel).toBe("预算充足");
   });
 
-  it("不是企业版不认；项目不在了报不在", async () => {
+  it("项目不在了报不在；所在地不从画像这条路改", async () => {
     expect(await 改项目画像(乙, "no-such", { budgetLevel: "预算充足" })).toMatchObject({ ok: false, error: expect.stringContaining("不在了") });
     // 所在地不再从画像这条路改：混在 patch 里也不写
     expect(await 改项目画像(乙, 项目id, { budgetLevel: "预算充足", location: "北京" } as Parameters<typeof 改项目画像>[2])).toEqual({ ok: true, 变了: ["budgetLevel"] });
     expect((await 读()).location).toBeNull();
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    expect(await 改项目画像(乙, 项目id, { budgetLevel: "预算匹配" })).toMatchObject({ ok: false, error: "此版本没有项目画像" });
-    expect((await 读()).budgetLevel).toBe("预算充足");
   });
 });
 

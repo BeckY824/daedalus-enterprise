@@ -4,6 +4,7 @@
  *   一段：新建（createdAt）、结局按 closedAt 落段、转商机 / 转订单（节点变更：回填约定不写；写了按留痕人 / 项目来源排掉）
  * 同时钉住改成库里分组数之后，正常项目的数和逐个数一样（判无效拆分、外币、按人只看）。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

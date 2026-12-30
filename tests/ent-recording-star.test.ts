@@ -432,8 +432,10 @@ describe("待确认入口 = 勾选的确认类别里真能确认的人（1212A-6
     const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "../src", p), "utf8");
     const 页 = 读("app/(app)/script-library/page.tsx");
     expect(页).toMatch(/const 只待确认 = !进库 && \(await 能进待确认\(me, org\)\)/);
-    expect(页).toMatch(/if \(!进库 && !只待确认\) return <NoScriptAccess \/>/);
-    expect(页).toMatch(/\{进库 && <StarTabs 当前="pending" \/>\}/);
+    expect(页).toMatch(/if \(!进库 && !只待确认 && !打法页\) return <NoScriptAccess \/>/);
+    // 页签只在能进的不止一处时才出；只靠待确认进来的人只有这一处，不出
+    expect(页).toMatch(/const 页签 = [^\n]*\(\[进库, 有待确认, 打法页\]\.filter\(Boolean\)\.length > 1 \? <StarTabs/);
+    expect(页).toMatch(/\{页签\("pending"\)\}<StarPending/);
     expect(读("app/(app)/layout.tsx")).toMatch(/\(await 外壳口\.能进话术库\(user[^)]*\)[^)]*\)\) \|\| \(await 外壳口\.能进待确认\(user/);
   });
   it("撤销提名放到录音旁：按钮状态带提名 id 与能撤销；提名人能撤、旁人不能；重复提名的提示不再指向话术库", async () => {

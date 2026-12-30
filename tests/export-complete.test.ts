@@ -1,3 +1,4 @@
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath() {} }));
 const 登录 = vi.hoisted(() => ({ 停用: false }));

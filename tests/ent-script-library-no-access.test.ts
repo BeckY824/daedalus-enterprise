@@ -2,6 +2,7 @@
  * 话术库开关开着、没权限的人直开地址（1214A sharefix）：说清「没有话术库的权限、找系统管理员在『谁能用话术库』里加上」+ 回首页入口，
  * 不再是通用 404「没有找到这条记录」。开关关着 = 404 不变。页面是服务端组件，这里看渲染出的说明页 + 页面源码的分支。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";

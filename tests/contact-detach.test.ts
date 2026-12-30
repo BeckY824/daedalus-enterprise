@@ -5,6 +5,7 @@
  * 原来那位客户之后被删了，他也还在（留在 Contact 里会被级联删掉）。
  * 其余是撤销能原样撤回去：同一个 id、关键联系人、原来指着他的跟进记录。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

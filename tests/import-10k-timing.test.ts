@@ -9,6 +9,7 @@
  * 本机（16GB Mac，2026-10-25）：1 万行 6–7 秒；已有 1 万再导 3000 按电话约 1.3 秒；
  * 外贸只有邮箱 / 微信 / 阿里 ID 没索引约 2.9 秒、有索引约 1.3 秒（库越大差得越多）。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "我", email: "me@local", role: "ADMIN", title: "管理员", avatar: null } }));

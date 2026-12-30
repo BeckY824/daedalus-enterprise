@@ -168,7 +168,7 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
   const 字典 = 字典of(true, 出口叫法);
   const money = (n: number) => 金额(n, 本位币);
   const 段 = Object.fromEntries(数.阶段.map((s) => [s.phase, s]));
-  const 异常 = 数.结局.find((r) => r.result === "异常状态")?.count ?? 0;
+  const 异常 = (数.结局.find((r) => r.result === "异常状态")?.count ?? 0) - (数.异常在公海 ?? 0);
   const 有项目 = 数.阶段.some((s) => s.count > 0);
   // 线索流失拆出项目合并、重复线索（P-界面-66，同看板列）：线索流失写减掉这两样剩下的，两样紧跟在后面、是 0 也写（老返回没带 流失拆出 当 0）
   const 拆 = 数.流失拆出 ?? { 项目合并: 0, 重复线索: 0 };

@@ -1,4 +1,5 @@
 /** T-0389 复审后修：重名选人卡候选按钮「客户名 · NO.编号 · 区分项」；长名截断、编号完整；公海号码名打码；/feishu-inbox 候选带编号 */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

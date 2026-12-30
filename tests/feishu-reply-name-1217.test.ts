@@ -1,6 +1,7 @@
 /**
  * T-0520 乙 B：在飞书里回一句客户名认人。真入口（处理入站消息）、编造数据、注入替身、固定时钟；配了机器人应用 / 没配两种都跑。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

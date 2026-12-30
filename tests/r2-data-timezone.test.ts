@@ -9,6 +9,7 @@
  * 注意：vitest.config.ts 用 test.env 把 TZ 钉成了 Asia/Shanghai，**命令行上的 TZ=… 会被它盖掉**，
  * 所以这里在用例里改 process.env.TZ（Node 会当场换时区），跑完换回去。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

@@ -2,6 +2,7 @@
  * T-1596：分段导入中途断掉，设置页要看得出没导完（没有完成日志 = 没导完）；
  * 撤回导入时，导入之后名下新建了项目的客户留下（删客户会连带删项目）。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

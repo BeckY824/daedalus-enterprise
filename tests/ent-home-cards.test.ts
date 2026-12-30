@@ -269,11 +269,4 @@ describe("取数和项目页筛选", () => {
     expect(Object.keys(卡)).not.toContain("today-todo");
     expect(Object.keys(卡)).not.toContain("逾期待办");
   });
-
-  it("不是企业版：不认 f", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    const r = await 读项目列表({ id: 老板, name: "老板", role: "ADMIN" }, { f: "key" });
-    expect(r.filters.f).toBe("");
-    expect(r.行.length).toBe(5);
-  });
 });

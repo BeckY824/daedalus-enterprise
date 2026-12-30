@@ -6,6 +6,7 @@
  *   - Next 自己的控制流错（redirect 之类）不吞：unstable_rethrow 原样抛回去，Promise 照样拒
  * 壳（AppShell）换成一个记号组件，只看 layout 交给它的 props
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement, ReactNode } from "react";
 

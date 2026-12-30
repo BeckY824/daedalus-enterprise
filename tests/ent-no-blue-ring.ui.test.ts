@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { 读全局样式, 读样式文件, 源 } from "./css-read";
 
 const 走 = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? 走(path.join(d, e.name)) : e.name.endsWith(".css") ? [path.join(d, e.name)] : []));
-const 样式 = [读全局样式(), 读样式文件("dark.css"), 读样式文件("antd-dark.css"), ...["app/(app)", "components"].flatMap((d) => 走(path.join(源, d))).map((f) => fs.readFileSync(f, "utf8"))].join("\n");
+const 样式 = [读全局样式(), 读样式文件("dark.css"), 读样式文件("antd-dark.css"), ...["app/(app)", "components", "packs"].flatMap((d) => 走(path.join(源, d))).map((f) => fs.readFileSync(f, "utf8"))].join("\n");
 const 库 = process.env.PLAYWRIGHT_BROWSERS_PATH || path.join(os.homedir(), "Library/Caches/ms-playwright");
 const 苹果 = fs.existsSync(库) ? fs.readdirSync(库).filter((x) => /^webkit-\d+$/.test(x)).map((x) => path.join(库, x, "pw_run.sh")).find((x) => fs.existsSync(x)) : undefined;
 

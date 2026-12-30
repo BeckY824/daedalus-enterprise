@@ -164,15 +164,6 @@ describe("项目关联客户 / 联系人（真库、企业字典）", () => {
     expect(读多选((await 客户行(总包id))?.roles)).toEqual(["总包方"]);
   });
 
-  it("不是企业版不认，读也回 null", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    expect(await 加关联客户(乙, 项目id, 总包id)).toEqual({ ok: false, error: "此版本没有项目关联" });
-    expect(await 加关联联系人(乙, 项目id, 张三id)).toEqual({ ok: false, error: "此版本没有项目关联" });
-    expect(await 项目关联们(乙, 项目id)).toBeNull();
-    expect(await 客户参与的项目(总包id, 团队版字典)).toBeNull();
-    expect(await prisma.projectCustomer.count()).toBe(0);
-  });
-
   it("项目关联们：主的排第一、其余按挂上的先后；带三个字典的选项", async () => {
     await 加关联客户(乙, 项目id, 监理id, ["监理方"]);
     await 加关联客户(乙, 项目id, 总包id, ["总包方"]);

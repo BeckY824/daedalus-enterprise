@@ -17,8 +17,8 @@ import { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
-import { 写一批, type 写入结果 } from "@/lib/enterprise-import/apply";
+import { 试跑, 重新试跑, 读本地索引 } from "@/lib/enterprise-import/report";
+import { 写一批, 定这批业务线, type 写入结果 } from "@/lib/enterprise-import/apply";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";
 import { 读文件, type 读出的表 } from "@/lib/enterprise-import/excel";
 import { 实体顺序, type 实体, type 待写 } from "@/lib/enterprise-import/types";
@@ -62,6 +62,8 @@ const 合计 = (报告: typeof 报告1) => (k: "新建" | "更新" | "没变" | 
  * 超过默认的 20 秒用例限时（11-16 实测）。要对的是数，给足时间；真卡死照样超时
  */
 const 慢 = 120_000;
+/** 各类记录落在哪张表：商机行建成项目 */
+const 模型: Record<实体, string> = { customer: "Customer", contact: "Contact", lead: "Lead", opportunity: "Project", followup: "FollowUp" };
 const 数字 = (s: string) => s.replace(/\D/g, "").replace(/^86(?=1\d{10}$)/, "");
 
 let 表们: 读出的表[] = [];
@@ -78,7 +80,9 @@ let 批2 = "";
 /** 同一批再传一次也指定同一个默认负责人（页面上是带着上次认过的映射来的） */
 const 带默认试跑 = async (表: 读出的表[]) => {
   const 试 = await 试跑({ 来源: "excel", 用户Id: 我.id, 表, 建议器: null });
-  return 重新试跑(试.批次Id, { 默认负责人Id: 默认负责人 }, 我.id);
+  const 再试 = await 重新试跑(试.批次Id, { 默认负责人Id: 默认负责人 }, 我.id);
+  await 定这批业务线(再试.批次Id, "内贸");
+  return 再试;
 };
 
 beforeAll(async () => {
@@ -92,11 +96,14 @@ beforeAll(async () => {
   for (let i = 0; i < 名.length; i++) {
     if (状态[i] === "在职") await prisma.user.create({ data: { email: 邮箱[i], name: 名[i], title: 职位[i], role: "SALES", password: "x" } });
   }
+  // 动手的人要有业务角色
+  await prisma.entMember.createMany({ data: (await prisma.user.findMany({ where: { role: "SALES" } })).map((u) => ({ userId: u.id, bizRole: "sales" })) });
   expect(await prisma.user.count({ where: { role: "SALES" } })).toBe(26);
   const 说明 = readFileSync(join(目录, "说明.md"), "utf8").match(/已有客户：「(.+?)」，电话 (\d+)/)!;
-  已有客户Id = (await prisma.customer.create({ data: { name: 说明[1], phone: 说明[2], salesOwnerId: 我.id, remark: "测试机上本来就有" } })).id;
+  已有客户Id = (await prisma.customer.create({ data: { name: 说明[1], phone: "", salesOwnerId: 我.id, remark: "测试机上本来就有", assignWay: "个人自持", contacts: { create: { name: "原有联系人", phone: 说明[2], isPrimary: true } } } })).id; // 企业版客户没有电话，号在主联系人上
 
   表们 = ["客户.xlsx", "联系人.xlsx", "商机.xlsx", "跟进记录.xlsx"].map(读);
+  await 读本地索引("excel"); // 系统自带的字典第一次读到时补种，不算导入写的库
   导入前 = await 拍();
 
   // 11-02 起没人指定就没有默认负责人（不自动挑人）。这份裁判要看「对不上的落默认」：指定一个业务员
@@ -107,6 +114,7 @@ beforeAll(async () => {
   试后 = await 拍();
   批1 = 试.批次Id;
   报告1 = 试.报告;
+  await 定这批业务线(批1, "内贸");
   写1 = await 写一批(批1, 我);
   导入后 = await 拍();
 }, 120_000);
@@ -161,11 +169,15 @@ describe("裁判 · 对账", () => {
     expect(await prisma.entImportBatch.count()).toBe(1);
   });
 
-  it("报告 = 库里真实多出来的行：每类新建数 = 行数增量；对照数 = 待写数", () => {
+  it("报告 = 库里真实多出来的行：每类新建数 = 行数增量；对照数 = 待写数", async () => {
     const 前 = 行数(导入前);
     const 后 = 行数(导入后);
-    const 模型: Record<实体, string> = { customer: "Customer", contact: "Contact", lead: "Lead", opportunity: "Opportunity", followup: "FollowUp" };
-    for (const e of 实体顺序) expect(后[模型[e]] - 前[模型[e]], e).toBe(报告1.按类[e].新建);
+    // 商机行建成项目；另有两样是系统顺带建的、不在报告的逐类数里：客户电话没有联系人可落时建的主联系人、沟通没对上项目时建的潜客培育项目
+    const 带出联系人 = await prisma.entImportRow.count({ where: { batchId: 批1, entity: "contact", kind: "create", externalId: { startsWith: "号码:" } } });
+    const 培育 = await prisma.entImportRow.count({ where: { batchId: 批1, entity: "nurture", kind: "create" } });
+    expect([带出联系人, 培育]).toEqual([3, 94]);
+    const 顺带: Partial<Record<实体, number>> = { contact: 带出联系人, opportunity: 培育 };
+    for (const e of 实体顺序) expect(后[模型[e]] - 前[模型[e]], e).toBe(报告1.按类[e].新建 + (顺带[e] ?? 0));
     expect(后.EntExternalRef - 前.EntExternalRef).toBe(报告1.合计.待写);
     expect(后.User).toBe(前.User);
   });
@@ -173,7 +185,7 @@ describe("裁判 · 对账", () => {
   it("逐条：计划里每一条都有一行记账和一条对照，动作和报告说的一样，指向的记录真在库里", async () => {
     const 批 = await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批1 } });
     const 计划 = JSON.parse(批.plan!) as 待写[];
-    const 账 = new Map((await prisma.entImportRow.findMany({ where: { batchId: 批1 } })).map((r) => [`${r.entity}|${r.externalId}`, r]));
+    const 账 = new Map((await prisma.entImportRow.findMany({ where: { batchId: 批1, entity: { in: [...实体顺序] }, NOT: { externalId: { startsWith: "号码:" } } } })).map((r) => [`${r.entity}|${r.externalId}`, r]));
     const 照 = new Map((await prisma.entExternalRef.findMany({ where: { batchId: 批1 } })).map((r) => [`${r.entity}|${r.externalId}`, r]));
     expect(账.size).toBe(计划.length);
     expect(照.size).toBe(计划.length);
@@ -190,7 +202,7 @@ describe("裁判 · 对账", () => {
       } else {
         expect(r.kind, k).toBe("create");
       }
-      const d = (prisma as unknown as Record<string, { count: (a: object) => Promise<number> }>)[表名[w.实体]];
+      const d = (prisma as unknown as Record<string, { count: (a: object) => Promise<number> }>)[w.实体 === "opportunity" ? "project" : 表名[w.实体]];
       expect(await d.count({ where: { id: r.targetId } }), k).toBe(1);
     }
   });
@@ -217,7 +229,12 @@ describe("裁判 · 零丢失", () => {
       if (跳.has(t.行号[i])) continue;
       const ref = await prisma.entExternalRef.findUniqueOrThrow({ where: { source_entity_externalId: { source: "excel", entity: "customer", externalId: 编号[i] } } });
       const c = await prisma.customer.findUniqueOrThrow({ where: { id: ref.targetId } });
-      expect(数字(c.phone ?? ""), 编号[i]).toBe(数字(电话[i]));
+      expect(c.phone, 编号[i]).toBe("");
+      const 号们 = [
+        ...(await prisma.contact.findMany({ where: { customerId: c.id } })).map((x) => x.phone),
+        ...(await prisma.contactMethod.findMany({ where: { customerId: c.id } })).map((x) => x.value),
+      ].map((x) => 数字(x ?? ""));
+      if (数字(电话[i])) expect(号们, 编号[i]).toContain(数字(电话[i]));
       expect(c.id, 编号[i]).not.toBe(已有客户Id);
       expect(c.name, 编号[i]).toBe(名称[i]);
       比了++;
@@ -279,8 +296,13 @@ describe("裁判 · 零丢失", () => {
     const 源 = 内容.filter((_, i) => !跳.has(t.行号[i])).sort();
     const 库 = (await prisma.followUp.findMany({ select: { content: true } })).map((f) => f.content).sort();
     expect(库).toEqual(源);
-    // 按商机名称挂上的那 25 条都挂上了
-    expect(await prisma.followUp.count({ where: { opportunityId: { not: null } } })).toBe(25);
+    // 沟通必须挂项目：每条都挂上了，其中按商机名称挂上的是那 25 条
+    const 导进的 = (await prisma.entImportRow.findMany({ where: { batchId: 批1, entity: "opportunity" } })).map((x) => x.targetId);
+    expect(await prisma.followUp.count({ where: { projectNode: { is: null } } })).toBe(0);
+    // 没写商机名称的，照规矩挂到这位客户的潜客培育项目；那个项目恰好是导进来的，也算在导进的项目上（每位客户一行，记着挂了几条）
+    const 补挂 = await prisma.entImportRow.findMany({ where: { batchId: 批1, entity: "nurture", targetId: { in: 导进的 } }, select: { written: true } });
+    const 补挂数 = 补挂.reduce((n, x) => n + Number((JSON.parse(x.written) as { 沟通?: number }).沟通 ?? 0), 0);
+    expect((await prisma.followUp.count({ where: { projectNode: { is: { projectId: { in: 导进的 } } } } })) - 补挂数).toBe(25);
   });
 });
 
@@ -310,7 +332,13 @@ describe("裁判 · 来回", () => {
     const 撤后 = await 拍();
     // 撤回把值退回去了，但 Prisma 的 @updatedAt 会跟着动（被同步更新过的行）：只这一项不比
     const 去时间 = (行们: string[] = []) => 行们.map((r) => r.replace(/"updatedAt":"[^"]*"/, "")).sort();
-    for (const k of Object.keys(导入前)) expect(去时间(撤后[k]), k).toEqual(去时间(导入前[k]));
+    for (const k of Object.keys(导入前)) {
+      const [前, 后] = [去时间(导入前[k]), 去时间(撤后[k])];
+      // 红了直接看得出是哪一行哪一格，不用翻整行
+      const 少 = 前.filter((x) => !后.includes(x)), 多 = 后.filter((x) => !前.includes(x));
+      expect(多, k).toEqual(少);
+      expect(后.length, k).toBe(前.length);
+    }
   }, 慢);
 });
 
@@ -331,7 +359,7 @@ describe("裁判 · 冲突 / 没变 / 更新的对账", () => {
     const 客 = 新表们.find((t) => t.名 === "客户.xlsx")!;
     const [编号, 名称, 负责人, 电话] = ["客户编号", "客户名称", "客户负责人", "联系电话"].map((h) => 客.表头.indexOf(h));
     const 次数 = (i: number, v: string) => 客.行.filter((r) => String(r[i] ?? "").trim() === v).length;
-    const 已有电话 = (await prisma.customer.findUnique({ where: { id: 已有客户Id } }))!.phone!;
+    const 已有电话 = (await prisma.contact.findFirstOrThrow({ where: { customerId: 已有客户Id } })).phone!;
     const 挑 = 客.行.filter((r) => {
       const id = String(r[编号] ?? "").trim();
       const 号 = 数字(String(r[电话] ?? ""));
@@ -372,7 +400,6 @@ describe("裁判 · 冲突 / 没变 / 更新的对账", () => {
 
     // ② 报告数 = 库里各表实际增减
     const 后 = await 拍();
-    const 模型: Record<实体, string> = { customer: "Customer", contact: "Contact", lead: "Lead", opportunity: "Opportunity", followup: "FollowUp" };
     const 按id = (行们: string[]) => new Map(行们.map((x) => [JSON.parse(x).id as string, x]));
     for (const e of 实体顺序) {
       const 旧 = 按id(前[模型[e]]);
@@ -385,7 +412,8 @@ describe("裁判 · 冲突 / 没变 / 更新的对账", () => {
     expect(后.EntConflict.length - 前.EntConflict.length).toBe(演.合计.冲突);
     expect(后.EntExternalRef.length - 前.EntExternalRef.length).toBe(演.合计.新建);
     // 撤回照记账退：动过库的每一条（新建 / 更新 / 冲突）都记了一行，没变的不记
-    expect(await prisma.entImportRow.count()).toBe(前行 + 演.合计.新建 + 演.合计.更新 + 演.合计.冲突);
+    const 带出行 = await prisma.entImportRow.count({ where: { batchId: 试.批次Id, OR: [{ entity: "contact-number" }, { externalId: { startsWith: "号码:" } }] } });
+    expect(await prisma.entImportRow.count()).toBe(前行 + 演.合计.新建 + 演.合计.更新 + 演.合计.冲突 + 带出行);
 
     // 落到的值：冲突那家留我们改的，更新那家换成原系统的，没变那家不动，新客户落默认负责人
     const 名 = async (id: string) => (await prisma.customer.findUnique({ where: { id } }))!.name;

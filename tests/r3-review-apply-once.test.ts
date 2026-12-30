@@ -5,6 +5,7 @@
  * 这里钉的是它误拦的一种：撤销后卡片回到可确认（ProposalCard 撤销后 set状态("idle")），再点确认被拦。
  * （两次不同提问出的同内容跟进卡不会被拦：occurredAt 默认带毫秒的「此刻」，卡的 JSON 不一样。）
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

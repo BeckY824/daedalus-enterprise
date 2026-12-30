@@ -1,4 +1,5 @@
 // 1214A-03 设置页提速第一步：索引迁移幂等 + 取数顺序（权限判断在取数之前，互不依赖的并行）
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -72,7 +73,7 @@ describe("1214A-03 SettingsBody 取数顺序", () => {
     expect(位("const 导出日志读")).toBeGreaterThan(位("const 可进 = "));
   });
   it("第一批、第二批各是一个 Promise.all，不再逐句 await 老的串行写法", () => {
-    expect(体).toContain("const [[llm, business, aiUsage, 机器], users, 无效数们,");
+    expect(体).toContain("const [[llm, business, aiUsage], users, 无效数们,");
     expect(体).toContain("const [{ 行们: logs, 更早: 日志更早 }, 拦截记录, 项目设置底, 导出日志, 企业选项, 飞书开着] = await Promise.all([");
     expect(体).not.toMatch(/const logs = await 读操作日志/);
     expect(体).not.toMatch(/const 导出日志 = 可进 \? await/);

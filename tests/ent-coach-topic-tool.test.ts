@@ -215,7 +215,7 @@ describe("list_coach_topics（T-0888）", () => {
     const p = await raw.project.findUniqueOrThrow({ where: { id: 项目 } });
     const 材料 = await 读复盘材料(项目, [], { ...p, amount: Number(p.amount ?? 0) } as never, { id: 人.甲 } as never);
     expect(JSON.stringify(材料)).not.toMatch(/主题标题甲|主题正文甲|回复内容甲/);
-    for (const f of ["lib/agent/prebrief.ts", "app/(app)/customers/[id]/ai.ts", "packs/board/lib/review-card.ts"])
+    for (const f of ["lib/agent/prebrief.ts", "app/(app)/customers/[id]/ai.ts", "app/(app)/customers/[id]/brief-load.ts", "packs/board/lib/review-card.ts"])
       expect(fs.readFileSync(path.resolve(__dirname, "../src", f), "utf8")).not.toMatch(/coach-topic|entCoachTopic|list_coach_topics/);
   });
 

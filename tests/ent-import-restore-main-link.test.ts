@@ -2,6 +2,7 @@
  * T-0445 审后：恢复导入批次时，联系人主客户的挂靠行不能漏。
  * 旧快照（没拍挂靠行）恢复后也要有主客户那一行；快照里已经带了的不重复；每位联系人在主客户上恰好一行。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

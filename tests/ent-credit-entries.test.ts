@@ -28,6 +28,8 @@ const 入口们: [计量入口名, string, number][] = [
   ["ai-prebrief", "src/lib/agent/prebrief.ts", 1],
   ["ai-review-card", "src/packs/board/lib/review-card.ts", 1],
 ];
+/** 同一个入口名的另一处：不进 入口们（那张表和默认点数表一一对应） */
+const 另一处: typeof 入口们 = [["ai-brief", "src/app/(app)/customers/[id]/stuck-ai.ts", 1]];
 
 /** 模块加载时取的真实今天（假时钟之前） */
 const 真今 = Date.now();
@@ -45,7 +47,7 @@ afterEach(async () => {
 });
 
 describe("13 个入口源码都接了计量（入口名 + 配置取点数，不再用写死常量）", () => {
-  for (const [名, 文件, 次数] of 入口们) {
+  for (const [名, 文件, 次数] of [...入口们, ...另一处]) {
     it(`${名}：${文件} 里 ${次数} 处`, () => {
       const src = readFileSync(文件, "utf8");
       const 处 = src.split(`入口: "${名}"`).length - 1;

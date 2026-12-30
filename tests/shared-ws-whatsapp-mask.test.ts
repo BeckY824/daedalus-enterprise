@@ -7,6 +7,7 @@
  *
  * 跟进正文里人自己写进去的号码不在这里：正文整个产品都原样显示（客户页时间线也是），只有操作日志例外（SettingsBody）。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

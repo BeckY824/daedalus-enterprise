@@ -3,6 +3,7 @@
  * 采用原系统 / 保留我们（字段冲突、本地已删）、之后同步不再问、记下后又变了算已过时、定过的不重定、
  * 整批撤回冲突回待定再恢复、挡住撤同步批、建回跟进重算最近跟进、同来源在写先不定、所属客户不在了不定。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

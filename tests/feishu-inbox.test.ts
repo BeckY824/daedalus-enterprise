@@ -7,6 +7,7 @@
  *   - 源码守卫：入口、页面、动作都走同一个能力判断，不再写 企业版() && !multiTenant()，两个动作文件不碰跟进表。
  * 用拷出来的一份库、显式单连接（同 contact-attachments-scope.test.ts）；不写死日历日期。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";

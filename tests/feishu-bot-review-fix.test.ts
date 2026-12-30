@@ -2,6 +2,7 @@
  * T-0391 审后修：配了乙时页面和页上动作不外呼飞书（行上 draftJson 记成员id）、真查总时限与重试、合并转发人名、警告日志。
  * 假飞书、编造数据；时钟固定注入，不依赖今天。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 import os from "node:os";
 import fs from "node:fs";

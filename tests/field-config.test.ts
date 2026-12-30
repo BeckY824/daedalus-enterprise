@@ -7,6 +7,7 @@
  *   3. 清空一格：存得住空、整表保存 / 行内改别的都不把它填回来、导出是空、导入「只补空」时表里空着的那格不算可补
  * 「删掉选项的线索来源照样能改备注」在 undo-and-guards.test.ts（D5）；同步不回填在 sync-local.test.ts。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

@@ -8,6 +8,7 @@
  *   - 业务配置：poolDays 规整、套用预设不动它
  *   - 列表两个页签（2026-10-13）：默认不含公海、pool=1 只有公海、三种子集入口不分
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

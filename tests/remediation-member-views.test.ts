@@ -1,3 +1,4 @@
+import "./helpers/ent-off"; // 照没开企业版写的
 import { beforeEach, afterEach, afterAll, it, expect, vi } from "vitest";
 const state = vi.hoisted(() => ({ user: { id: "", name: "老板", email: "boss", role: "ADMIN", title: "管理员" } }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => state.user }));

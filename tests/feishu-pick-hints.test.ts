@@ -1,6 +1,7 @@
 /**
  * T-0488：二字名客户列进候选 + 记住昵称（上次选的）。真入口、编造数据、注入替身。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import fs from "node:fs";
 import os from "node:os";

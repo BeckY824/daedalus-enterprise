@@ -6,6 +6,7 @@
  *   - 停机漏了「回收前一天」提醒的：先补发提醒、宽限一天，次日再收（11-10），只宽限一次
  *   - 不是企业版：不起钟、扫也不收；没有账号老板照扫（11-02 操作人用 系统）
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "乙", email: "yi", role: "SALES", title: "", avatar: null as string | null } }));

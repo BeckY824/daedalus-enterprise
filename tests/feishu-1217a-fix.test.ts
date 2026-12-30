@@ -2,6 +2,7 @@
  * 230 单发图审后修：补取旧原件接上、富文本第 10 张起记「没存」、多图并行 + 总时限、回执话、挂附件占位、发卡失败时文字回执说清没挂上的。
  * 固定注入时钟与替身，名字全编造。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import fs from "node:fs";
 import os from "node:os";

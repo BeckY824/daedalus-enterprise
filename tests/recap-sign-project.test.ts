@@ -3,6 +3,7 @@
  * 企业版 + 项目模式 + 签约日期开着时复用报表 runQuery；不满足条件时按合同表、输出逐字不变。
  * 固定时钟、编造样本，不依赖真实今天。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const 态 = vi.hoisted(() => ({

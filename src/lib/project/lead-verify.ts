@@ -53,7 +53,6 @@ export type 验证步 = "销售初判" | 待哪步;
 /** 痕里的步：四步之外还有撤回验证 */
 type 痕步 = 验证步 | "撤回验证";
 export const 说明上限 = 原因上限;
-const 开不了 = { ok: false as const, error: "线索验证只在企业版有" };
 const 作废 = { ok: false as const, error: "这条线索已经不在「线索验证」了（可能改了进程、点了结局或回了公海），这次复核作废，刷新看看" };
 /** 同一步两个人前后脚判（X-81，M-线索-02）：后到的写不进去，回这句，不盖先到的 */
 export const 判过了 = { ok: false as const, error: "这条线索已被别人判过，刷新看看" };

@@ -2,6 +2,7 @@
  * 飞书入站直写的回执（5.1）：各分支回给发送人的话、同一条只回一次、发送失败不影响写入、开关关不回。
  * 用假发送函数（不连飞书），模型与写入用注入替身。不写死日期。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

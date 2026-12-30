@@ -4,6 +4,7 @@
  *   - 进程：选节点 = 停在这个节点、没结局的；选结局 = 这个结局的
  *   - 乱传当没筛；filters 里回认出的值
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

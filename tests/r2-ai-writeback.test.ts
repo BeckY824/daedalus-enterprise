@@ -5,6 +5,7 @@
  * 卡片都按真实路径生成——让 agent 的 propose_* 工具在库上跑一遍拿到带「现值」的卡，再交给 applyProposal，
  * 和 ProposalCard 点「确认」时一模一样。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

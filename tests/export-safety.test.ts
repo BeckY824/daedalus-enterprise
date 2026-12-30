@@ -1,3 +1,4 @@
+import "./helpers/ent-off"; // 照没开企业版写的
 import { it, expect } from "vitest";
 import { unzipSync, strFromU8 } from "fflate";
 import { csvCell } from "./helpers/csv";

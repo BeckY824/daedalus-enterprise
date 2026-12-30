@@ -2,6 +2,7 @@
  * 12-22 审查 M5：导入（同步）要给客户换负责人，碰上这位客户有转让异议在「待裁定」：整行跳过、不写，原因进批次「没写进去的」明细；
  * 裁定后再导照常改。没有异议的客户照常改。人名、客户名都是编造的。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

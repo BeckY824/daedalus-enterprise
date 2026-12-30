@@ -3,6 +3,7 @@
  * 切换 = 快照留档那一刻这个来源所有对照（原系统 ID ↔ 我们的记录 + 原始记录）+ 同步关掉不能再开 + 记操作日志；
  * 切换后待定的冲突照样能定、批次照样能撤；只切这个来源；同来源在写时不切；切过不能再切；快照能列、能导出。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

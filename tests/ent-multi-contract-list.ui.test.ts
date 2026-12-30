@@ -19,7 +19,8 @@ const 区桩: Plugin = { name: "money-rows", setup(b) {
     ProjectFeeRows: "export const 币种不同提示=()=>null,FeeRows=()=>null;", ProjectContractsCard: "export const 合同格=(字)=>字;", ProjectInvoiceCard: "export const 发票卡落点='';",
     ProjectFillRequired: "export const 定位到模块=()=>{};", OrderFx: "export const 折人民币后缀=()=>null,OrderFxDetail=()=>null;", "money-cell": "export const 钱编辑器=()=>null,钱字=(x)=>x,费编辑器=()=>null;",
   };
-  b.onResolve({ filter: /^\.\// }, (a) => (壳[a.path.slice(2)] ? { path: a.path, namespace: "shell", pluginData: 壳[a.path.slice(2)] } : undefined));
+  const 名 = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+  b.onResolve({ filter: /^(\.|@\/packs\/finance\/ui\/projects\/id)\// }, (a) => (壳[名(a.path)] ? { path: a.path, namespace: "shell", pluginData: 壳[名(a.path)] } : undefined));
   b.onLoad({ filter: /.*/, namespace: "shell" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 const 详情桩: Plugin = { name: "customer-modules", setup(b) { 时间线动作桩(b);

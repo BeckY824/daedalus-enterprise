@@ -4,6 +4,7 @@
  * 计数表还没建（存量库没回填）新建照样成、编号先空、页面显示短号；撤销导入再恢复带回原号；
  * src 里每一处 customer.create 都过 带客户编号；回填脚本按建档时间从 1 起、分段、幂等、补完计数接得上。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { spawn } from "node:child_process";
 import fs from "node:fs";

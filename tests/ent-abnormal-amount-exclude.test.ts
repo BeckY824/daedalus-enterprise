@@ -71,6 +71,13 @@ describe("异常状态的单不计入金额合计", () => {
   it("数据页订单阶段金额不含异常；渠道统计累计成交不含异常", async () => {
     const 现 = await 以(管, () => 项目现在("CNY"));
     expect(现.阶段.find((p) => p.phase === "订单")).toMatchObject({ count: 1, amount: 1000 });
+    // 放回公海的异常单另给数：卡上减掉，和点进去的名单对得上
+    expect(现.异常在公海).toBe(0);
+    const 异 = await prisma.project.findFirstOrThrow({ where: { name: "异常订单" } });
+    await prisma.project.update({ where: { id: 异.id }, data: { ownerId: "", pooledAt: 异.closedAt } });
+    const 后 = await 以(管, () => 项目现在("CNY"));
+    expect(后.异常在公海).toBe(1);
+    expect(后.结局.find((r) => r.result === "异常状态")?.count).toBe(现.结局.find((r) => r.result === "异常状态")?.count);
     const 统 = await 以(管, () => 读渠道统计([{ id: 渠道id, createdAt: new Date("2020-01-01"), endDate: null }], new Date()));
     expect(统[渠道id].累计成交).toEqual([{ 币种: "CNY", 合计: 1000 }]);
     expect(统[渠道id].累计成交待核).toBeUndefined();

@@ -8,6 +8,7 @@
  *   - 挂满 7 天没人处理（11-10 新口径，覆盖 X-46 ⑥）：自动作废、通知申请人，归属不变；作废前发起人可撤回，也可改接手人
  *   - 不是企业版：照旧当场换
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

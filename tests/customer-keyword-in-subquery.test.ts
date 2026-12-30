@@ -3,6 +3,7 @@
  * 对拍：同一个关键词，抓下新写法真发出去的 SQL 和参数，把三段子查询换回原来的 EXISTS 原文、参数原样再跑一遍，
  * 两边命中的客户 id 逐个一致。数据里每张子表都有命中、有不命中、有一位客户多条联系人、有完全没有子表行的客户。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { defaultClient as db, prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

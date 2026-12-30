@@ -11,6 +11,7 @@
  *
  * 所以第一步空手时顶回去一次；再空手就放行，免得「你能做什么」这种问题被卡住。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { 不是答案, 日期对照, 有卡时的要求, 声称已写入, 摘掉已写入, 声称有卡片, 没出卡片 } from "@/lib/agent/run";
 import { dayjs } from "@/lib/utils";

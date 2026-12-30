@@ -9,6 +9,7 @@
  * 顺带钉住一个后门：去掉级联之后，saveCustomer 每次保存都重算归属的话，
  * 改一下备注就会从换过人的渠道重新算一遍，学员照样静默换主。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

@@ -6,6 +6,7 @@
  *   - 导入认这几列，补空只补空的、撤销还原；导出 xlsx 两张表，第一张能原样导回
  *   - 询盘时间 = 商机 createdAt（改它的商机框 2026-11-11 随商机保存入口删了，企业版走不到）
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

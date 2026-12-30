@@ -1,4 +1,5 @@
 /* 界面小包 21（1214A）静态钉子：渠道列表个数千分位（T-0249）、渠道页样式文件接线。度量类断言在 ui21-1214a-channel-review.ui.test.ts */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";

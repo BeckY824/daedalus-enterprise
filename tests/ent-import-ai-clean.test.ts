@@ -2,6 +2,7 @@
  * 企业版导入 · AI 清洗（2026-10-26）：规则认不出的格子问 AI，回来照规则再认一遍才落进映射。
  * 不调真的模型：用 模拟清洗 / 测试里写的假清洗器；ENT_IMPORT_AI 只在这里临时改。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

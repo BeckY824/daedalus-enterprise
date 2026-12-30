@@ -3,6 +3,7 @@
  * saveCustomer 的 企业号码，测试清单 B5 / B8）：不分谁名下、客户上和联系人上都比；撞到好几条认首条（建档最早）；
  * 旺旺 ID 记进联系方式子表 ContactMethod、换个大小写空格也撞；回收站里的号也拦（客户 11-05（X-10））。开关关着：没有号码类型、保存不认 企业号码、查重照旧
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

@@ -3,6 +3,7 @@
  * 项目落在领到的人名下，转让记录只有一行；没领到的那位拿到的是失败，不是报错。
  * project-claim-race 用假限定层排了先后，这里不排，靠事务本身挡住第二个人。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

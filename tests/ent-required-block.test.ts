@@ -110,13 +110,6 @@ describe("改节点 被拦下记一行", () => {
     expect((await 改项目节点(p.id, { phase: "线索", node: "线索验证", result: null }, null, null, "首页AI")).ok).toBe(false);
     expect((await 记录()).map((x) => x.entry)).toEqual(["首页AI"]);
   });
-
-  it("不是企业版：不记", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    const p = await 项目();
-    expect(await 记必填拦截(prisma, { userId: 乙.id, p, 种: "节点必填", 缺: ["项目级别"], 入口: "其他" })).toBe(false);
-    expect(await 记录()).toEqual([]);
-  });
 });
 
 describe("界面上拦下（不经服务端推进）也记", () => {

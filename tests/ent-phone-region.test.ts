@@ -3,6 +3,7 @@
  * 国内手机号显示省、市、运营商；国外号显示国家；邮箱 / 微信 / 旺旺不查；号段表里没有的不猜。
  * 期望值是拿 scripts/make-phone-region.py 读的那份 phone.dat 另外逐条对过的。开关关着：查号码照旧回「没开」、不带归属地
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

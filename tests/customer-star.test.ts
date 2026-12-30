@@ -1,4 +1,5 @@
 /** T-0553 客户星标：不限数量、带时刻、点灭留痕、重复点不互相翻掉、老收藏迁移不丢不重 */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

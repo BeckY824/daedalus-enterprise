@@ -27,6 +27,7 @@ import { 拒绝原因上限 } from "./merge-request-words";
 import { 线撤交接不能, 本线停用成员, 理由上限 } from "@/lib/enterprise/line-withdraw";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
 import { 待审核, 在路上条件, 待确认, 已作废, 了结, 读ids, 能撤回别人的交接, 是分线行, 分线记, type 交接种类 } from "@/lib/enterprise/handover-db";
+import { 我相关的交接, 等我接的, 我发起在等的 } from "@/lib/enterprise/handover-mine";
 import { 离职段, 能交接 } from "@/lib/enterprise/offboard-handover";
 import { 公海分不给话 } from "@/lib/enterprise/permissions";
 import { 发起时审核人, 审核通知, 自己转不另审 } from "@/lib/enterprise/handover-review";
@@ -144,17 +145,14 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
     // 等我确认的单独按接手人查、不设上限（11-13 审查：全库待确认多了，接手人自己的那笔不能被前 50 条挤掉）
     // 管理员看全部还没确认的；别人只看自己发起的（OR 里放空对象 Prisma 不当「全部」，分开写）；其余最多 50 条
     const 给我条件 = { status: 待确认, toUserId: me.id };
-    const 其余条件 = { OR: [管 ? { status: 在路上条件, toUserId: { not: me.id } } : { status: 在路上条件, toUserId: { not: me.id }, byUserId: me.id }, { status: 待审核, toUserId: me.id, byUserId: me.id }, 作废的] };
+    const 其余条件 = { OR: [{ status: 在路上条件, toUserId: { not: me.id } }, { status: 待审核, toUserId: me.id, byUserId: me.id }, 作废的] };
     // 停用作废的另发过通知（T-1220），不列进来冒充「超时作废」
     const 停用作废的 = (h: { status: string; counts: string }) => h.status === 已作废 && h.counts.includes("停用作废");
     const 查 = (where: Prisma.EntHandoverWhereInput, take?: number) => prisma.entHandover.findMany({ where, orderBy: { createdAt: "desc" }, ...(take ? { take } : {}) });
-    // 别人这两样都只沾自己，合成一句取回来再分；管理员那支是全库的，要在库里截 50 条，还分两句
+    // 别人这两样都只沾自己，和审核那三组合成一句取回来再分（handover-mine.ts）；管理员那支是全库的，要在库里截 50 条，还分两句
     const [给我的, 其余] = 管
       ? [await 查(给我条件), (await 查(其余条件, 50)).filter((h) => !停用作废的(h))]
-      : await 查({ OR: [给我条件, 其余条件] }).then((们) => {
-          const 是给我的 = (h: (typeof 们)[number]) => h.status === 待确认 && h.toUserId === me.id;
-          return [们.filter(是给我的), 们.filter((h) => !是给我的(h) && !停用作废的(h)).slice(0, 50)];
-        });
+      : await 我相关的交接(me.id).then((们) => [们.filter((h) => 等我接的(h, me.id)), 们.filter((h) => 我发起在等的(h, me.id) && !停用作废的(h)).slice(0, 50)]);
     // 条线总管理（P-转-59）：本线同事发起的待生效转让交接也列出来，可撤回（理由必填）
     const 线 = !管 && org ? 条线的线(org, me.id) : null;
     const 本线待生效 = 线

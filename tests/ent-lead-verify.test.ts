@@ -5,7 +5,6 @@
  *   - 谁能拍板哪一步（越权拦下、一行不写）
  *   - 最终判无效：项目 线索流失，占过额度的负责人本月配额 +1（没设配额不加，下个月清零；没占过的见 ent-lead-verify-quota）
  *   - 每一步一行痕；等着的时候改节点 / 放回公海 / 判 MQL 都拦
- *   - 不是企业版：一律拦，一行不写
  *   - 11-01：创建人是销售（sales / sales_mgr）→ 负责人初判即终判（判无效直接线索流失，不交复核、不补配额）；默认项目由市场建
  *   - 11-01：详情页显示的六个结果叫法（验证结果叫法）
  */
@@ -583,20 +582,5 @@ describe("企业版线索有效性验证", () => {
       await prisma.project.update({ where: { id }, data: { pooledAt: new Date() } });
       expect(await 待我复核的(总管)).toEqual([]);
     });
-  });
-
-  it("不是企业版：一律拦、一行不写，读出来 null / 空", async () => {
-    const id = await 项目();
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    const 拦 = { ok: false, error: "线索验证只在企业版有" };
-    expect(await 判无效(id)).toEqual(拦);
-    expect(await 市场复核(市场, id, false)).toEqual(拦);
-    expect(await 销售终验(乙, id, true)).toEqual(拦);
-    expect(await 总管理终判(老板, id, false)).toEqual(拦);
-    expect(await 销售认领(乙, id, true)).toEqual(拦);
-    expect(await 读线索验证(乙, await 现(id))).toBeNull();
-    expect(await 待我复核的(市场)).toEqual([]);
-    expect(await prisma.entLeadVerify.count()).toBe(0);
-    expect(await prisma.entLeadVerifyLog.count()).toBe(0);
   });
 });

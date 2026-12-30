@@ -142,11 +142,6 @@ describe("项目链接们 = /projects/<id> 重定向的落点", () => {
     expect(链.get(项.别家的)).toBe(`/customers/${别家}?project=${项.别家的}`);
     expect(await 打开落点(乙, 项.别家的)).toBe(链.get(项.别家的));
   });
-
-  it("非企业版：一律照旧 /projects/<id>（项目页不跳）", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    expect((await 以(甲, () => 项目链接们(甲 as never, [项.我的]))).get(项.我的)).toBe(`/projects/${项.我的}`);
-  });
 });
 
 describe("改直达链接们（通知存着的链接）", () => {

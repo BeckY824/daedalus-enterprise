@@ -1,6 +1,7 @@
 /**
  * T-0520 乙 A：记住的昵称直接出确认卡（只出卡、不直写）。真入口、编造数据、注入替身、固定时钟。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import fs from "node:fs";
 import os from "node:os";

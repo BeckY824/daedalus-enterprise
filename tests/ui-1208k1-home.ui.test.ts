@@ -46,7 +46,7 @@ beforeAll(async () => {
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     window.__画 = (el) => createRoot(el).render(<ConfigProvider locale={zhCN}><App component={false}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
       <HomeChat userName="测试" suggestions={window.__建议||[]} context="" models={[]} 空库={false} 企业版 指标卡={{ "month-new": 1, key: 2, "no-follow": 3, "due-soon": 4 }}
-        渠道名们={['展会']} 回收暂停={{次数:3,由:'直属上级'}} 放弃条={<div className="k1-todo">新分到你的线索，可以放弃</div>} />
+        渠道名们={['展会']} 提醒数={{删除:0,划转:0,共享:0,放弃:1,复核:0,超上限:0}} 回收暂停={{次数:3,由:'直属上级'}} 放弃条={<div className="k1-todo">新分到你的线索，可以放弃</div>} />
     </BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, plugins: [plugin], logLevel: "silent" });
   bundle = "window.process = { env: {} };\n" + r.outputFiles[0].text;

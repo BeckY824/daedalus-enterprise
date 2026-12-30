@@ -173,7 +173,7 @@ describe("仅项目安全条件", () => {
   it("登记的键和客户条件对得上（客户条件新加键要在这里和 仅项目筛选口径 两边登记）", () => {
     expect(Object.keys(仅项目筛选口径).sort()).toEqual([
       "archiveTier", "batch", "channelId", "channelOwnerId", "country", "createdFrom", "createdTo", "createdWithin", "custStatus", "customerType",
-      "decisionStatus", "dept", "directOf", "followStatus", "grade", "idleDays", "keyword", "level", "namePending", "node", "phase", "phone", "pool", "recycleWithin", "salesOwnerId", "scope", "source", "star", "starTop", "triState", "xf",
+      "decisionStatus", "directOf", "followStatus", "grade", "idleDays", "keyword", "level", "namePending", "node", "phase", "phone", "pool", "recycleWithin", "salesOwnerId", "scope", "source", "star", "starTop", "triState", "xf",
     ].sort());
     expect(Object.entries(仅项目筛选口径).filter(([, v]) => v === "认").map(([k]) => k).sort()).toEqual(["customerType", "keyword", "pool", "scope", "starTop"]);
   });

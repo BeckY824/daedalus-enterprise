@@ -1,4 +1,5 @@
 /** 271-2/3：真实直写时模型失败也存「总结」（待确认列表能再总结）；草稿原文上限 20 万字，尾部不被截掉。固定输入、模型替身 */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

@@ -8,8 +8,8 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 审核人们, 组织里的审核人 } from "@/lib/enterprise/handover-review";
-import { 待审核, 读ids } from "@/lib/enterprise/handover-db";
-import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
+import { 读ids } from "@/lib/enterprise/handover-db";
+import { 我相关的交接, 审核要看的, 已驳回 } from "@/lib/enterprise/handover-mine";
 import { 列几位 } from "@/lib/enterprise/handover-will-skip";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -39,8 +39,6 @@ export type 审核行 = {
   at: string;
 };
 
-const 已驳回 = "已驳回";
-
 function 读线们(s: string | null): 线确认[] {
   try { const v: unknown = JSON.parse(s || "[]"); return Array.isArray(v) ? (v as 线确认[]) : []; } catch { return []; }
 }
@@ -51,15 +49,13 @@ export async function 审核相关(): Promise<{ 等我审核: 审核行[]; 我�
   const org = await 权限组织();
   if (!org) return 空; // 不是企业版的没有组织，到这就停
   const 打 = await 名字打码器(); // 在 看全部 外认人
+  const 单们 = await 看全部(async () => (await 我相关的交接(me.id)).filter((h) => 审核要看的(h, me.id)));
+  if (!单们.length) return 空;
   // 发起人看自己的单：跟着客户走、他看不到的项目不带（编号、名字、业务线都不带）；审核人照旧全列。在 看全部 外按本人的范围查
-  const 我的单 = await prisma.entHandover.findMany({ where: { kind: "转让", byUserId: me.id, status: { in: [待审核, 已驳回] }, lineConfirm: { not: null } }, select: { customerIds: true } });
+  const 我的单 = 单们.filter((h) => h.byUserId === me.id && h.lineConfirm !== null);
   const 我看得到 = 我的单.length ? await 看得到的项目(prisma, [...new Set(我的单.flatMap((h) => 读ids(h.customerIds)))]) : new Set<string>();
   // 看全部：审核人未必看得到单子里的客户
   return 看全部(async () => {
-    const 单们 = await prisma.entHandover.findMany({
-      where: { kind: "转让", OR: [{ status: 待审核 }, { status: 已驳回, byUserId: me.id, doneAt: { gte: new Date(Date.now() - 移交作废天数 * 24 * 3_600_000) } }] },
-      orderBy: { createdAt: "desc" },
-    });
     // 组织里找得到审核人的不查库；找不到的（没有别的总管理）才查，按发起人各查一次，不随单子数查
     const 独 = new Map<string, Promise<string[]>>();
     const 能审的 = async (h: (typeof 单们)[number]) => {

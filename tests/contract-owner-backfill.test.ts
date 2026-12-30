@@ -2,6 +2,7 @@
  * 老签约（0.46.15 之前、没有 ContractOwner 的）在第一次换负责人之前被钉住（lib/contract-owner.ts 钉住老签约，2026-10-02 排查 X1）。
  * 原来升级后停用张三、转给李四，张三的老业绩整笔算到李四名下。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

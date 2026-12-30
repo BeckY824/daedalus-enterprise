@@ -5,6 +5,7 @@
  * 把调用写成 DSML 文本、写半截、调不存在的工具、参数类型乱给、无限循环、正文和 tool_calls 一起给。
  * 每条都验：有结果回来（不卡死）、屏幕上没有协议残片、没写库。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { resetDb } from "./reset";
 import {

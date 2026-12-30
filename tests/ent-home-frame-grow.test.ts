@@ -4,6 +4,7 @@
  * 框至少和卡列一样高（没待办时和原来一样齐），内容多了框跟着长，不越框、框里不出滚动条。
  * 不开浏览器：只钉样式规则和待办挂在框里这两件；布局实测在 3703 用浏览器做（ent-home-frame.ui.test.ts 量没待办时等高）
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { 读全局样式 } from "./css-read";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";

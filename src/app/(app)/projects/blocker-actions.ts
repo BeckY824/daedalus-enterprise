@@ -7,12 +7,14 @@
  */
 import { revalidatePath } from "next/cache";
 import { requireUser, type SessionUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import { 有规矩 } from "@/lib/house-rules";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 import {
-  发布卡点, 认领卡点, 完成卡点, 删卡点, 存卡点默认, 存卡点角色开关, 新增原因, 改原因名, 改原因状态, 删原因, 合并原因, 原因字典,
+  发布卡点, 读卡点默认, 可选原因们, 认领卡点, 完成卡点, 删卡点, 存卡点默认, 存卡点角色开关, 新增原因, 改原因名, 改原因状态, 删原因, 合并原因, 原因字典, 发卡点判断,
   type 卡点结果,
 } from "@/lib/project/blocker";
 import type { 发布输入 } from "@/lib/project/blocker-rules";
@@ -91,6 +93,20 @@ export async function 删卡点Action(blockerId: string) {
     await recordAudit({ user: me, action: "delete", entity: "EntBlocker", entityId: r.projectId, summary: `删除卡点 ${r.code}` });
     刷新(r.projectId);
     return { ok: true as const };
+  } catch (e) { return 不在了(e); }
+}
+
+/** 客户页「找卡点」开登记框要的默认值和原因选项（T-1151）：只读，全公司一套；一个项目都发不了卡点的人回空 */
+export async function 卡点登记料Action() {
+  try {
+    const me = await requireUser();
+    const 挡 = await 拦();
+    if (挡) return 挡;
+    // 和项目沟通须知给原因名单是同一个判断（能发），这里没有指定项目：看得到的项目里有一个能发就算
+    const 判 = await 发卡点判断(me);
+    const 能发 = !!判 && (await prisma.project.findMany({ where: 项目不在公海, select: { ownerId: true, pooledAt: true }, distinct: ["ownerId"] })).some(判);
+    if (!能发) return { ok: true as const, 默认: null, 原因们: [] };
+    return { ok: true as const, 默认: await 读卡点默认(), 原因们: await 可选原因们() };
   } catch (e) { return 不在了(e); }
 }
 

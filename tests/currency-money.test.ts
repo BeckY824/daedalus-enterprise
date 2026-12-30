@@ -5,6 +5,7 @@
  *   - 查重：同日同额要**同币种**才算可能重复
  *   - 合计：数据页回看只算一种币、给切换；AI 问数据按币种分行；建议卡带币种
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

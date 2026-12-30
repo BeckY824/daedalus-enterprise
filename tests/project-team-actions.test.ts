@@ -2,6 +2,7 @@
  * 项目详情的编辑项目、项目组，设置里的两个上级（projects/actions.ts）。
  * 钉的是：开关关着一律拦、一行不写；写成了留一条操作记录；没改动不留记录。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

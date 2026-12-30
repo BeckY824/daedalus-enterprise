@@ -3,6 +3,7 @@
  * 判合格 ÷ 判过（未判不进分母，一条没判 null）；主渠道 = 子渠道按条数合起来；和顶部看板同一个算法函数、同一批项目；
  * 开关关着（项目不带 市场判）结果和原来一模一样；起算前的判定不进（起算过滤在 起算后的判定）；时钟一律固定毫秒常量。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { 算渠道统计, 合并统计, 市场合格率, SQL有效率, type 统计用项目, type 统计用渠道 } from "@/packs/channels/lib/channel-stats";

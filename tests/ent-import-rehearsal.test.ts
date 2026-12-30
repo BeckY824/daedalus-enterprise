@@ -2,6 +2,7 @@
  * 企业版导入 · 先演一遍的上限和限时：预演从第一条写起就占着写锁，别处的写最多等 busy_timeout（5 秒）。
  * 上限那么多条要在限时里演完；超上限不演；演到限时就停下回滚，库里一行不多。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));

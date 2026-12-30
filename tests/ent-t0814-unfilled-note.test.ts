@@ -2,6 +2,7 @@
  * T-0814：画像项原话对不上没自动填时，那一句要在首页落印和飞书「已写入」卡上看得到，并能点去项目填。
  * 造数照 tests/feishu-card-flow.test.ts；全部编造，不连网。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll, afterEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";

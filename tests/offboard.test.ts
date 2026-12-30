@@ -61,44 +61,6 @@ async function 离职全部交给(from: string, to: string) {
   expect((await 交接全部(from, to)).ok).toBe(true);
 }
 
-describe("不是企业版", () => {
-  beforeEach(() => { vi.stubEnv("CRM_ENTERPRISE", ""); });
-
-  it("放进公海方式直接拒，什么都不动；清点也不给", async () => {
-    const c = await 客户("乙的客户", 乙);
-    const p = await 项目("乙的", 乙, c.id);
-    expect(await deactivateUser(乙, 丙, "公海")).toMatchObject({ ok: false, error: expect.stringContaining("企业版") });
-    expect((await 客户of(c.id))).toMatchObject({ salesOwnerId: 乙, pool: null });
-    expect((await 项目of(p.id)).ownerId).toBe(乙);
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: 乙 } })).active).toBe(true);
-    expect(await 停用清点(乙)).toMatchObject({ ok: false, error: expect.stringContaining("企业版") });
-  });
-
-  it("转交和原来一样：项目只跟着转走的客户走，他挂在别人客户上的项目留着", async () => {
-    const c = await 客户("乙的客户", 乙);
-    const 丙的客户 = await 客户("丙的客户", 丙);
-    const p1 = await 项目("乙的", 乙, c.id);
-    const p2 = await 项目("别处的", 乙, 丙的客户.id);
-    expect(await deactivateUser(乙, 甲)).toEqual({ ok: true });
-    expect((await 客户of(c.id)).salesOwnerId).toBe(甲);
-    expect((await 项目of(p1.id)).ownerId).toBe(甲);
-    expect((await 项目of(p2.id)).ownerId).toBe(乙);
-    expect(await prisma.customerPool.count()).toBe(0);
-    // 审计详情和加开关前一字不差：键和顺序都一样，不多记方式、进公海清单
-    const 记 = await prisma.auditLog.findFirstOrThrow({ where: { action: "deactivate", entityId: 乙 } });
-    expect(Object.keys(JSON.parse(记.detail!))).toEqual(["userId", "transferToId", "转走了"]);
-    expect(Object.keys(JSON.parse(记.detail!).转走了)).toEqual(["客户", "商机", "待办", "计划", "线索", "渠道", "项目"]);
-  });
-
-  it("名下一个项目都没有：审计详情不写「项目」这个键（和加开关前一样）", async () => {
-    await 客户("乙的客户", 乙);
-    expect(await deactivateUser(乙, 甲)).toEqual({ ok: true });
-    const 记 = await prisma.auditLog.findFirstOrThrow({ where: { action: "deactivate", entityId: 乙 } });
-    expect(Object.keys(JSON.parse(记.detail!))).toEqual(["userId", "transferToId", "转走了"]);
-    expect(Object.keys(JSON.parse(记.detail!).转走了)).toEqual(["客户", "商机", "待办", "计划", "线索", "渠道"]);
-  });
-});
-
 describe("全部交给（原来的转交）", () => {
   it("客户、活、项目全给接手人；他挂在别人客户上的没结局项目也转，有结局的留着；跟进和建档人照旧", async () => {
     const c = await 客户("乙的客户", 乙);

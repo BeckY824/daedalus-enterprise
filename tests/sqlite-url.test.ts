@@ -3,6 +3,7 @@
  * 多连接时交互式事务和别的写库在 Linux 上互相卡死（tests/stress.test.ts 在 CI 上整批「Socket timeout」）。
  * 这里钉两件：连接串怎么改；业务库的 PrismaClient 走这个函数——以后新加一个客户端忘了，这条会红。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";

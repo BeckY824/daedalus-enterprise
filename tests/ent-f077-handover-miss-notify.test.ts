@@ -6,6 +6,7 @@
  *   - 飞书开关关着：只有站内行（飞书状态「没推」）、不发请求
  * 钟用假 Date，不写死日历日期。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));

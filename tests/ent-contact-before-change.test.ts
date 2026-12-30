@@ -2,6 +2,7 @@
  * 12-02 上线第一件（客户 E-628 四-3）：
  *   1. 改联系人记改前值：操作日志 detail 带「改前」「改后」，号码变了的另在客户上记一行资料修改（历史变更页显示 原值 → 新值）；改号、清空、换类型各一条
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "甲", email: "a@x", role: "ADMIN", title: "管理员", avatar: null } }));

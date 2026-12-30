@@ -6,6 +6,7 @@
  *  4 网页撤销后：不再算「上次选的」、不再有撤销钮，同一条重新转发能再写
  *  5 卡被回复改过以后：网页挑客户写入、网页撤销都用最新草稿
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 import fs from "node:fs";
 import os from "node:os";

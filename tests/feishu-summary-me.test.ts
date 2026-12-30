@@ -1,4 +1,5 @@
 /** T-0520 甲补：飞书推送没有登录会话，我方由调用处传本人；整条路（直写 / 再总结）送给模型的提示里写明谁是我方。固定输入、模型替身 */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

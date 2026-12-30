@@ -8,6 +8,7 @@
  *
  * 所以这组用例盯的是「够得着」：新建一个还没有任何客户的渠道，它也得出现在清单里。
  */
+import "./helpers/ent-off"; // 照没开企业版写的
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
