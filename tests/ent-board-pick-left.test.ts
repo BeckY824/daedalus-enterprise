@@ -75,4 +75,24 @@ describe("选中停用同事", () => {
     const { r } = await 框();
     expect(r.选项!.map((o) => o.value)).not.toContain(停用);
   });
+
+  const 总管理看 = async (ownerId: string) => {
+    await prisma.user.create({ data: { id: "l_dir", name: "测试总管理", email: "l_dir@example.com", password: "x", role: "SALES" } });
+    await prisma.entMember.create({ data: { userId: "l_dir", bizRole: "director" } });
+    忘掉企业版范围();
+    const r = await 看板的人({ id: "l_dir", role: "SALES" }, { ownerId });
+    return { r, 字: 看谁字({ 选项: r.选项!, 团队: r.团队, 业务线: r.业务线 }, r.选 ?? { 人: [], 队: [], 线: [] }).全 };
+  };
+  it("总管理从按负责人表点停用同事：只看他一个人，框里写名字（已停用）", async () => {
+    const { r, 字 } = await 总管理看(停用);
+    expect(r.只看).toBe(停用);
+    expect(r.谁).toEqual([停用]);
+    expect(字).toBe("测试停用（已停用）");
+  });
+  it("总管理地址里塞不存在的 id：剔掉，回到全部", async () => {
+    const { r } = await 总管理看("l_none");
+    expect(r.只看).toBeUndefined();
+    expect(r.谁).toBeUndefined();
+    expect(r.选).toBeUndefined();
+  });
 });
