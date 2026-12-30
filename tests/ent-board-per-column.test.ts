@@ -7,7 +7,7 @@
  *   - 后筛（收回次数）每列也各取前 20、「再看」与首屏同一圈；/projects 和市场「我分出去的」看板（审查 A）每列各取、列表那一页照旧
  *   - 查询数：按负责人排的一段最多 3 句、不随人数涨（审查 Q1）；最近留痕一句 groupBy、不把留痕整批取回（审查 Q2）
  *   - 三态开着：「再看」那一批卡片也带色点；关着不带
- * 对照：同一组筛选下列表视图一次取全（每页 100）、按列分开的序（列表的序就是服务端排序，tests/ent-project-list-paging.test.ts 钉过）
+ * 对照：同一组筛选下列表视图一次取全（每页 100）、按列分开的序（指定排序时列表的序就是服务端排序；没指定时按改动时间重排，tests/ent-project-list-paging.test.ts 钉过）
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 
@@ -76,8 +76,11 @@ const 首屏 = (谁: 人, sp: Record<string, string> = {}) => 作为(谁, () => 
 async function 对照(谁: 人, sp: Record<string, string> = {}): Promise<Map<string, string[]>> {
   const d = await 作为(谁, () => 读项目列表(谁, { ...sp, pageSize: "100" }));
   expect(d.总数).toBeLessThanOrEqual(100);
+  // 列表默认按建立时间排（T-1761），看板列默认仍是最近改过在前：没指定排序时，对照先按改动时间、编号倒序重排
+  const 序 = sp.sort ? null : new Map((await prisma.project.findMany({ where: { id: { in: d.行.map((r) => r.id) } }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], select: { id: true } })).map((r, i) => [r.id, i]));
+  const 行 = 序 ? [...d.行].sort((甲, 乙) => 序.get(甲.id)! - 序.get(乙.id)!) : d.行;
   const 分 = new Map<string, string[]>();
-  for (const r of d.行) 分.set(落(r), [...(分.get(落(r)) ?? []), r.id]);
+  for (const r of 行) 分.set(落(r), [...(分.get(落(r)) ?? []), r.id]);
   return 分;
 }
 const 名of = new Map<string, string>();
