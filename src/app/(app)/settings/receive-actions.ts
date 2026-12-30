@@ -7,7 +7,7 @@ import { 不能当负责人 } from "@/lib/owners";
 import { 正在切换视图, 视图只读错误 } from "@/lib/enterprise/view-as";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 付费项被拦话 } from "@/lib/enterprise/receive-tier";
-import { 存停表设置, 加请假, 删请假, 设日例外, 能改停表, type 停表改 } from "@/lib/enterprise/stop-clock-settings";
+import { 存停表设置, 设日例外, 能改停表, type 停表改 } from "@/lib/enterprise/stop-clock-settings";
 import { 预览批量接收, 批量写接收, 批量项问题, 批量上限, type 批量项, type 批量预览, type 跳过的人 } from "@/lib/enterprise/receive-batch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
@@ -15,7 +15,7 @@ import { 库忙错误 } from "@/lib/check-then-write";
 import { 读月历, type 月历 } from "@/lib/enterprise/receive-calendar";
 
 /**
- * 接收设置·付费档（T-0423，E-1414 / E-1416 选 A）：接收日历、单日点亮 / 点灭、请假起止、夜间 / 周末 / 节假日三个时段开关。
+ * 接收设置·付费档（T-0423，E-1414 / E-1416 选 A）：接收日历、单日点亮 / 点灭、夜间 / 周末 / 节假日三个时段开关。
  * 上半只改自己的（E-1141 第 3 条）；系统管理员替人改只有文件末尾的批量开关一个口（T-0427，E-1240 回 四）；付费开关 receive-calendar 没开 = 拒，话见 receive-tier.ts；切换视图（只读）拦。
  * 「接收新线索」那一个开关仍走 actions.ts 的 改我的接收设置（标准版也有）。每次改留一条操作记录。
  */
@@ -31,11 +31,11 @@ async function 门(): Promise<{ me: Awaited<ReturnType<typeof requireUser>> } | 
 const 审 = (me: Awaited<ReturnType<typeof requireUser>>, 话: string, detail: object) =>
   recordAudit({ user: me, action: "update", entity: "User", entityId: me.id, summary: `改了自己的接收设置：${话}`, detail });
 
-export async function 改我的接收时段(input: Pick<停表改, "夜间" | "周末" | "节假日" | "请假">): Promise<结果<{ 设置: Required<停表改> }>> {
+export async function 改我的接收时段(input: Pick<停表改, "夜间" | "周末" | "节假日">): Promise<结果<{ 设置: Required<停表改> }>> {
   const g = await 门();
   if ("error" in g) return { ok: false, error: g.error };
   const 改: 停表改 = {};
-  for (const k of ["夜间", "周末", "节假日", "请假"] as const) if (typeof input?.[k] === "boolean") 改[k] = input[k];
+  for (const k of ["夜间", "周末", "节假日"] as const) if (typeof input?.[k] === "boolean") 改[k] = input[k];
   if (!Object.keys(改).length) return { ok: false, error: "没有要改的" };
   const 拦 = 付费项被拦话(改);
   if (拦) return { ok: false, error: 拦 };
@@ -45,30 +45,7 @@ export async function 改我的接收时段(input: Pick<停表改, "夜间" | "�
   return { ok: true, 设置: 出 };
 }
 
-export async function 加我的请假(起: string, 止: string): Promise<结果> {
-  const g = await 门();
-  if ("error" in g) return { ok: false, error: g.error };
-  const 拦 = 付费项被拦话("日历");
-  if (拦) return { ok: false, error: 拦 };
-  const 错 = await 加请假(g.me.id, 起, 止, 接收现在());
-  if (错) return { ok: false, error: 错 };
-  await 审(g.me, `加了请假 ${起} 至 ${止}`, { 起, 止 });
-  revalidatePath("/", "layout");
-  return { ok: true };
-}
-
-export async function 删我的请假(id: string): Promise<结果> {
-  const g = await 门();
-  if ("error" in g) return { ok: false, error: g.error };
-  const 拦 = 付费项被拦话("日历");
-  if (拦) return { ok: false, error: 拦 };
-  if (!(await 删请假(g.me.id, String(id ?? ""), 接收现在()))) return { ok: false, error: "没有这段请假" };
-  await 审(g.me, "删了一段请假", { id });
-  revalidatePath("/", "layout");
-  return { ok: true };
-}
-
-/** receive：true 点亮 / false 点灭 / null 清掉这一天的设置；只许周末和节假日（工作日请用请假） */
+/** receive：true 点亮 / false 点灭 / null 清掉这一天的设置；只许周末和节假日（工作日不想接收关「接收新线索」） */
 export async function 设我的日例外(日: string, receive: boolean | null): Promise<结果> {
   const g = await 门();
   if ("error" in g) return { ok: false, error: g.error };
