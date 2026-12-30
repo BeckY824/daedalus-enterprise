@@ -69,7 +69,7 @@ describe("基线：一切正常时", () => {
 describe("chatJSON 那条路（起草话术）", () => {
   it("401 令牌被吊销：说「重新登录」，不打上游、不扣", async () => {
     const { 吊销 } = await import("@/lib/tenant/device-token");
-    await 吊销("dk_test"Id, 账号.acc.id);
+    await 吊销(账号.tokenId, 账号.acc.id);
     const 线 = 接线({ 上游: () => 回文本("{}") });
     const r = await 起草();
     expect(r.ok).toBe(false);
@@ -305,7 +305,7 @@ describe("agent 那条路（首页对话框）", () => {
 
   it("401 令牌被吊销：说「重新登录」", async () => {
     const { 吊销 } = await import("@/lib/tenant/device-token");
-    await 吊销("dk_test"Id, 账号.acc.id);
+    await 吊销(账号.tokenId, 账号.acc.id);
     接线({ 上游: 正常剧本 });
     const { result } = await 问AI("王同学现在怎么样了");
     const msg = result && !result.ok ? result.error : "";

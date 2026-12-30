@@ -202,7 +202,7 @@ describe("离线 / 令牌被吊销", () => {
   it("令牌被吊销（在网页端「已登录的机器」里踢掉了这台）：点 AI 说「重新登录」；余额查不到；模型列表不被清掉", async () => {
     目录 = 装桌面端(标准凭据("dk_test"));
     const { 吊销 } = await import("@/lib/tenant/device-token");
-    await 吊销("dk_test"Id, 账号.acc.id);
+    await 吊销(账号.tokenId, 账号.acc.id);
     vi.resetModules();
     接线({ 上游: 正常上游 });
     const r = await 起草();
