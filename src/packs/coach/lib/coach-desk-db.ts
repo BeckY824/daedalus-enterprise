@@ -6,10 +6,10 @@
  */
 import { 包库, 包库不限范围带原始 } from "@/lib/pack-db";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 读沟通原文 } from "@/lib/pack-read";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 能发主题, type 主题项目 } from "@/packs/coach/lib/coach-topic";
 import { 带已加入, 权限项目选, type 谁 } from "@/lib/enterprise/permissions";
-import { 沟通生效时刻SQL } from "@/lib/enterprise/tri-state-quota";
 import { 转时刻 } from "@/lib/enterprise/tri-state-db";
 import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
 import { 教练文字打码法 } from "@/lib/enterprise/name-mask";
@@ -65,13 +65,7 @@ export async function 读教练台(me: 谁 & { name?: string }, 现在: Date = n
   const 主题们: 主题事实[] = [];
   if (ids.length) {
     // 「不晚于现在」放进 SQL 条件、每个项目取生效时刻最晚的第一条（rn=1）：晚于现在的（填了未来日期的补录等）只排除，不管有多少条都不连累真正最近的那条
-    const 行 = await 分段查(ids, (段) => defaultClient.$queryRawUnsafe<{ pid: string; t: unknown }[]>(
-      `SELECT pid, t FROM (SELECT fp."projectId" AS pid, ${沟通生效时刻SQL("f")} AS t,
-         ROW_NUMBER() OVER (PARTITION BY fp."projectId" ORDER BY ${沟通生效时刻SQL("f")} DESC, f.id DESC) AS rn
-       FROM "FollowUpProject" fp JOIN "FollowUp" f ON f.id = fp."followUpId"
-       WHERE fp."projectId" IN (${段.map(() => "?").join(", ")}) AND f."deletedAt" IS NULL AND f."type" NOT IN ('TASK', 'REMIND') AND ${沟通生效时刻SQL("f")} <= ?) WHERE rn = 1`,
-      ...段, 现在.getTime(),
-    ));
+    const 行 = await 分段查(ids, (段) => 读沟通原文("教练").项目最近沟通(段, 现在));
     for (const r of 行) {
       const t = 转时刻(r.t);
       if (!t || t.getTime() > 现在.getTime()) continue;

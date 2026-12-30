@@ -16,6 +16,7 @@
  * 看不到那条沟通记录的人：话术里只给文字，不给来源录音（判定在调用方注入 可见，这里不碰登录态，便于测）
  */
 import { 包库带原始 } from "@/lib/pack-db";
+import { 读客户, 读沟通原文 } from "@/lib/pack-read";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 新功能开着, 能力表 } from "@/lib/capability";
@@ -139,7 +140,7 @@ export type 进度 = { 我能确认: boolean };
 /** 我能不能确认这条提名 */
 export async function 算进度(me: 谁, org: 组织 | null, 星: { id: string; followUpId: string }): Promise<进度> {
   const 设 = await 读确认设置();
-  const f = await prisma.followUp.findFirst({ where: { id: 星.followUpId }, select: { ownerId: true } });
+  const f = await 读沟通原文("教练").followUp.findFirst({ where: { id: 星.followUpId }, select: { ownerId: true } });
   return { 我能确认: 我的确认角色(me, org, f?.ownerId ?? null, 设.角色).length > 0 };
 }
 
@@ -254,8 +255,8 @@ export type 摘要入 = { title: string; body: string; sceneId: string | null; b
 
 /** 录音所属客户的业务线（内贸 / 外贸）；暂不分配 / 空 = null */
 export async function 默认业务线(followUpId: string): Promise<"内贸" | "外贸" | null> {
-  const f = await prisma.followUp.findFirst({ where: { id: followUpId }, select: { customerId: true } });
-  const c = f?.customerId ? await prisma.customer.findUnique({ where: { id: f.customerId }, select: { bizLine: true } }) : null;
+  const f = await 读沟通原文("教练").followUp.findFirst({ where: { id: followUpId }, select: { customerId: true } });
+  const c = f?.customerId ? await 读客户("教练").customer.findUnique({ where: { id: f.customerId }, select: { bizLine: true } }) : null;
   return c?.bizLine === "内贸" || c?.bizLine === "外贸" ? c.bizLine : null;
 }
 
@@ -268,7 +269,7 @@ export async function 确认提名(me: 人, org: 组织 | null, starId: string, 
   if (!s) return { ok: false, error: "这条提名已经不在了，刷新看看" };
   if (s.status !== "待确认") return { ok: false, error: "这条提名已经处理过了，刷新看看" };
   if (!(await 可见(s.attachmentId))) return { ok: false, error: "你看不到这条录音，不能确认" };
-  const f = await prisma.followUp.findFirst({ where: { id: s.followUpId }, select: { ownerId: true } });
+  const f = await 读沟通原文("教练").followUp.findFirst({ where: { id: s.followUpId }, select: { ownerId: true } });
   const 属 = 我的确认角色(me, org, f?.ownerId ?? null, (await 读确认设置()).角色);
   if (!属.length) return { ok: false, error: "你不是这条录音的确认人" };
   const 标题 = 通知文字打码((入.title ?? "").trim());
@@ -321,8 +322,8 @@ export async function 查待确认(me: 谁, org: 组织 | null, 可见: 可见�
     if (s.nominatorId !== me.id && !进.我能确认) continue;
     if (!(await 可见(s.attachmentId))) continue;
     const a = await prisma.attachment.findFirst({ where: { id: s.attachmentId }, select: { name: true } });
-    const f = await prisma.followUp.findFirst({ where: { id: s.followUpId }, select: { customerId: true } });
-    const c = f?.customerId ? await prisma.customer.findUnique({ where: { id: f.customerId }, select: { name: true } }) : null;
+    const f = await 读沟通原文("教练").followUp.findFirst({ where: { id: s.followUpId }, select: { customerId: true } });
+    const c = f?.customerId ? await 读客户("教练").customer.findUnique({ where: { id: f.customerId }, select: { name: true } }) : null;
     const u = await prisma.user.findUnique({ where: { id: s.nominatorId }, select: { name: true } });
     出.push({ id: s.id, attachmentId: s.attachmentId, 录音名: 文件名打码(a?.name ?? "录音"), 提名人: u?.name ?? "—", 理由: s.note, 提名于: s.updatedAt.toISOString(), 客户: c?.name ?? "—", 默认业务线: await 默认业务线(s.followUpId), 进度: 进, 能撤销: s.nominatorId === me.id || 是系统管理员(me, org), 本人提名: s.nominatorId === me.id });
   }

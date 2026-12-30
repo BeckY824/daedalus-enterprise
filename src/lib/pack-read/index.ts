@@ -6,7 +6,8 @@
  * 调用处写成 读客户("看板").customer.findMany(…) 这样一整句，别把返回值存起来：统计脚本靠这个认。
  */
 import type { PrismaClient } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { defaultClient, prisma } from "@/lib/prisma";
+import { 沟通生效时刻SQL } from "@/lib/enterprise/tri-state-quota";
 import { 包没装 } from "@/lib/packs-off";
 import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
 import type { 谁 as 看的人 } from "@/lib/enterprise/permissions";
@@ -48,6 +49,17 @@ export function 读沟通原文(包: 包名, 看的人?: 看的人) {
     followUpProject: 表.followUpProject,
     inboundCommunicationIngest: 表.inboundCommunicationIngest,
     entProjectNote: 表.entProjectNote,
+    /**
+     * 这些项目各自最近一条沟通的生效时刻（不晚于 now；没删、不是任务 / 提醒）。
+     * 不带按请求的限定：项目编号要先按可见范围取好再传进来。
+     */
+    项目最近沟通: (项目们: string[], now: Date) => defaultClient.$queryRawUnsafe<{ pid: string; t: unknown }[]>(
+      `SELECT pid, t FROM (SELECT fp."projectId" AS pid, ${沟通生效时刻SQL("f")} AS t,
+         ROW_NUMBER() OVER (PARTITION BY fp."projectId" ORDER BY ${沟通生效时刻SQL("f")} DESC, f.id DESC) AS rn
+       FROM "FollowUpProject" fp JOIN "FollowUp" f ON f.id = fp."followUpId"
+       WHERE fp."projectId" IN (${项目们.map(() => "?").join(", ")}) AND f."deletedAt" IS NULL AND f."type" NOT IN ('TASK', 'REMIND') AND ${沟通生效时刻SQL("f")} <= ?) WHERE rn = 1`,
+      ...项目们, now.getTime(),
+    ),
     /** 这些沟通给看的人看到哪一档（判定表同 enterprise/pool-line-scope.ts） */
     给看档: (们: Parameters<typeof 沟通给看档>[1], now: Date) => 沟通给看档(看的人, 们, now),
   };
