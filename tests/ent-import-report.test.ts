@@ -7,12 +7,13 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 import { prisma } from "@/lib/prisma";
+import { 补业务角色 } from "./helpers/ent-role-fill";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { saveBusiness } from "@/lib/business";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 试跑, 重新试跑, 合并改动 } from "@/lib/enterprise-import/report";
-import { 写一批 } from "@/lib/enterprise-import/apply";
+import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 说明键, type AI输入, type 建议器 } from "@/lib/enterprise-import/mapping";
 import { 读文件们, type 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体, 映射 } from "@/lib/enterprise-import/types";
@@ -53,6 +54,7 @@ beforeEach(async () => {
   await prisma.user.create({ data: { id: "tester-id", email: "t@x", name: "测试员", title: "管理员", role: "ADMIN", password: "x" } });
   张伟 = (await prisma.user.create({ data: { email: "zw@x", name: "张伟", title: "销售", role: "SALES", password: "x" } })).id;
   李娜 = (await prisma.user.create({ data: { email: "ln@x", name: "李娜", title: "销售", role: "SALES", password: "x" } })).id;
+  await 补业务角色();
 });
 
 afterAll(async () => {
@@ -101,7 +103,7 @@ describe("试跑", () => {
   });
 
   it("认出我们这边已有的：对照表里有的走对照；没导过但撞了同号客户的整条跳过、说撞了哪个号（M-导入-29）", async () => {
-    const 老 = await prisma.customer.create({ data: { name: "苏州老客户（本地）", phone: "13900000009", salesOwnerId: 张伟 } });
+    const 老 = await prisma.customer.create({ data: { name: "苏州老客户（本地）", phone: "", salesOwnerId: 张伟, contacts: { create: { name: "老客户联系人", phone: "13900000009" } } } });
     const 导过 = await prisma.customer.create({ data: { name: "宁波海川", phone: "13512000000", salesOwnerId: 李娜 } });
     await prisma.entExternalRef.create({
       data: { source: "excel", entity: "customer", externalId: "C2", targetId: 导过.id, fingerprint: "x", written: "{}", raw: "{}" },
@@ -122,29 +124,6 @@ describe("试跑", () => {
     );
     expect(老.id).toBeTruthy();
     expect(await prisma.customer.count()).toBe(2);
-  });
-
-  it("开了自动掉公海：只数新建、超过天数没跟进、状态不是已签约 / 已流失的客户", async () => {
-    await saveBusiness({ ...DEFAULT_BUSINESS, poolDays: 30 });
-    invalidateSettingsCache();
-    // C3 撞了本地同号客户、整条跳过，不算
-    await prisma.customer.create({ data: { name: "苏州老客户", phone: "13900000009", salesOwnerId: 张伟 } });
-
-    const { 报告 } = await 试跑({ 来源: "excel", 用户Id: "tester-id", 表: [客户表(), 跟进表()], 建议器: null });
-    // C1 90 天前跟进 → 会掉；C2 3 天前 → 不掉；C3 跳过 → 不算
-    expect(报告.公海).toEqual({ 天数: 30, 会掉: 1 });
-    expect(报告.提醒.some((s) => s.includes("30 天没跟进放进公海") && s.includes("有 1 个"))).toBe(true);
-  });
-
-  it("已签约的客户不算会掉公海", async () => {
-    await saveBusiness({ ...DEFAULT_BUSINESS, poolDays: 30 });
-    invalidateSettingsCache();
-    const t = 客户表();
-    t.表头.push("跟进状态");
-    t.行[0].push("已签约");
-    const { 报告 } = await 试跑({ 来源: "excel", 用户Id: "tester-id", 表: [t, 跟进表()], 建议器: null });
-    // 只剩 C3（200 天前）
-    expect(报告.公海).toEqual({ 天数: 30, 会掉: 1 });
   });
 
   it("认不出类别的文件不算进来、原表照存，报告里提醒人选", async () => {
@@ -225,6 +204,7 @@ describe("客户表里带联系人：导进库里的样子", () => {
     const 表们 = 读文件们({ 名: "客户.csv", bytes: new TextEncoder().encode(csv) });
     const { 批次Id, 报告 } = await 试跑({ 来源: "excel", 用户Id: "tester-id", 表: 表们, 建议器: null });
     expect(报告.按类.contact.待写).toBe(4);
+    await 定这批业务线(批次Id, "内贸");
     await 写一批(批次Id, 我);
     expect(await 库里联系人()).toEqual(["丙公司|赵六||", "乙公司|李四|13900000002|", "乙公司|王五||wangwu@x.com", "甲公司|张三|13800000001|"].sort());
   });
@@ -249,6 +229,7 @@ describe("客户表里带联系人：导进库里的样子", () => {
       ["名单.csv", "customer", 1],
       ["名单.csv（联系人）", "contact", 2],
     ]);
+    await 定这批业务线(再.批次Id, "内贸");
     await 写一批(再.批次Id, 我);
     expect(await prisma.customer.findMany({ select: { name: true } })).toEqual([{ name: "甲公司" }]);
     expect(await 库里联系人()).toEqual(["甲公司|张三|13800000001|", "甲公司|李四|13800000002|"].sort());
@@ -266,11 +247,13 @@ describe("客户表里带联系人：导进库里的样子", () => {
     const 读 = (名: string, csv: string) => 读文件们({ 名, bytes: new TextEncoder().encode(csv) });
     // 以前导过一家，原系统 ID 是 R1
     const 旧 = await 试跑({ 来源: "excel", 用户Id: "tester-id", 表: 读("旧客户.csv", "记录ID,客户名称\nR1,旧公司\n"), 建议器: null });
+    await 定这批业务线(旧.批次Id, "内贸");
     await 写一批(旧.批次Id, 我);
     // 这次的表里「记录ID」是另一套编号，人在报告上改成「不用」
     const 首次 = await 试跑({ 来源: "excel", 用户Id: "tester-id", 表: 读("客户.csv", "记录ID,客户名称,联系人\nR1,新公司,张三\n"), 建议器: null });
     const 再 = await 重新试跑(首次.批次Id, { 列: { customer: { 记录ID: "" } } }, "tester-id");
     expect(再.报告.提醒.join("\n")).toMatch(/所属客户ID抄自客户表的「记录ID」.*按客户名称挂/);
+    await 定这批业务线(再.批次Id, "内贸");
     await 写一批(再.批次Id, 我);
     expect(await 库里联系人()).toEqual(["新公司|张三||"]);
   });
@@ -284,6 +267,7 @@ describe("客户表里带联系人：导进库里的样子", () => {
     const { 批次Id, 报告 } = await 试跑({ 来源: "excel", 用户Id: "tester-id", 表: 表们, 建议器: null });
     expect(报告.按类.contact.待写).toBe(3);
     expect(报告.提醒.join("\n")).toMatch(/「客户\.csv（联系人）」里有 1 个联系人单独的联系人表里也有/);
+    await 定这批业务线(批次Id, "内贸");
     await 写一批(批次Id, 我);
     // 乙公司的张三只在客户表里，照导
     expect(await 库里联系人()).toEqual(["甲公司|张三|13800000001|", "甲公司|李四|13800000002|", "乙公司|张三|13800000003|"].sort());

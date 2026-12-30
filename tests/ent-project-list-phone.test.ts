@@ -14,6 +14,9 @@ vi.mock("@/generated/prisma", async (原) => {
   }
   return { ...m, PrismaClient: 记数Client };
 });
+/** 只有渲染整页那条才像在请求里（读得到 cookies） */
+const 页 = vi.hoisted(() => ({ 开: false }));
+vi.mock("next/headers", async (原) => ({ ...(await 原<object>()), cookies: async () => { if (!页.开) throw new Error("请求已结束"); return { get: () => undefined, getAll: () => [], has: () => false }; } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 
@@ -116,7 +119,8 @@ describe("项目行联系电话", () => {
     for (const 谁 of [人们.甲, 人们.销管, 人们.教练]) {
       const 项 = await 读(谁);
       忘掉企业版范围();
-      const el = await 以谁的身份(谁.id, () => (CustomersPage as (a: never) => Promise<unknown>)({ searchParams: Promise.resolve({}) } as never));
+      页.开 = true;
+      const el = await 以谁的身份(谁.id, () => (CustomersPage as (a: never) => Promise<unknown>)({ searchParams: Promise.resolve({}) } as never)).finally(() => { 页.开 = false; });
       const 客行 = (el as { props: { rows: { name: string; phone: string | null }[] } }).props.rows;
       let 比了 = 0;
       for (const 名 of ["有号", "没号"]) {

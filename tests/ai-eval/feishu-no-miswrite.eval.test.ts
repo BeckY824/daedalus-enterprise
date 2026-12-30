@@ -57,6 +57,7 @@ beforeEach(async () => {
   开关.set(直写功能键, true);
   const u = await prisma.user.create({ data: { email: "eval-o", name: "评估员", title: "销售", role: "SALES", password: "x", feishuOpenId: 号我 } });
   我 = u.id;
+  await 原库.entMember.create({ data: { userId: 我, bizRole: "sales" } });
 });
 afterAll(async () => {
   await prisma.$disconnect();

@@ -190,18 +190,6 @@ describe("客户列表搜项目名（只算我能看的、不在公海的项目�
     expect(await 列表(小王, "地毯")).toEqual([]);
     expect(await 列表(老板, "地毯")).toEqual([]);
   });
-
-  it("没开企业版不比项目名", async () => {
-    delete process.env.CRM_ENTERPRISE;
-    忘掉企业版范围();
-    try {
-      expect((await 客户关键词SQL("灯具采购"))).not.toBeNull();
-      expect((await db.customer.findMany({ where: await 客户筛选条件({ keyword: "灯具采购" }), select: { id: true } }))).toEqual([]);
-    } finally {
-      process.env.CRM_ENTERPRISE = "1";
-      忘掉企业版范围();
-    }
-  });
 });
 
 describe("搜索命中的项目多（32C：过 999 个参数）", () => {

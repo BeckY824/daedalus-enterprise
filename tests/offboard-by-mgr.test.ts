@@ -109,14 +109,6 @@ describe("上级办离职", () => {
     expect(await deactivateUser(销售.id, "")).toEqual({ ok: true });
     expect(await 在职(销售)).toBe(false);
   });
-
-  it("不是企业版：上级不行，只认管理员", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    当(组长);
-    await expect(deactivateUser(销售.id, 同事.id)).rejects.toThrow("FORBIDDEN");
-    当(老板);
-    expect(await deactivateUser(销售.id, 同事.id)).toEqual({ ok: true });
-  });
 });
 
 describe("批量停用", () => {

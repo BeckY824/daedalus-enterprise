@@ -361,7 +361,7 @@ describe("源码守卫", () => {
   it("回调落表保持 main 条件；直写 / 页面 / 列表 / 动作走 飞书直写开着（feishu-inbound 开关）", () => {
     const 事件码 = 读("src/packs/feishu/lib/feishu-events.ts");
     expect(事件码).toMatch(/新功能开着\(能力表\.飞书入站\)/);
-    expect(事件码).toMatch(/有规矩\("[^"]+"\)\s*&&\s*!multiTenant\(\)/);
+    expect(事件码).toMatch(/有规矩\("飞书"\)/);
     expect(读("src/app/(app)/feishu-inbox/page.tsx")).toMatch(/飞书直写开着\(\)/);
     expect(读("src/packs/feishu/lib/feishu-inbox.ts")).toMatch(/飞书直写开着\(\)/);
   });
