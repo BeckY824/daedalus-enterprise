@@ -70,7 +70,7 @@ beforeAll(async () => {
   await 造项目("编造公海项目", new Date(固定基准));
   甲沟通 = await 造沟通(客户, 负责.id, "对方说预算要等董事会批，暂时定不下来", 1, 项目甲, "客户：预算得等董事会\n批了才行");
   乙沟通 = await 造沟通(客户, 负责.id, "聊了交付周期，对方嫌太长", 2, 项目乙);
-  市管沟通 = await 造沟通(客户, 市管.id, "展会上碰到，说想再看看别家方案", 3);
+  市管沟通 = await 造沟通(客户, 市管.id, "展会上碰到，对方说还想再看看别家方案，回去比较一下", 3);
   原因 = (await 以(负责, () => 原因字典())).find((r) => r.status === "启用")!;
 });
 afterAll(() => { vi.unstubAllEnvs(); });
@@ -87,7 +87,7 @@ describe("找卡点", () => {
     mocks.回 = { stuck: [条("这句话谁也没说过"), 条("预算要等董事会批"), 条("预算要等董事会批", 2), 条("预算"), 条("预算得等董事会 / 批了才行")] };
     const 们 = await 成(负责);
     expect(们.map((x) => x.原话)).toEqual(["预算要等董事会批", "预算得等董事会 / 批了才行"]);
-    expect(们[0]).toMatchObject({ 话: "预算还没批下来", 类型: "中度卡点", 影响: "项目暂停", 原因ids: [原因.id], 资源: "请主管出面" });
+    expect(们[0]).toMatchObject({ 话: "预算还没批下来", 类型: "中度卡点", 影响: "项目暂停", 原因: [原因.name], 资源: "请主管出面" });
     expect(们[0].日期).toMatch(/^\d\d-\d\d$/);
     expect(mocks.计).toEqual(["ai-brief"]);
   });
@@ -107,7 +107,7 @@ describe("找卡点", () => {
 
   it("字典外的原因丢掉；不认识的类型、影响留空", async () => {
     mocks.回 = { stuck: [条("预算要等董事会批", 1, { reasons: ["编出来的原因", 原因.name], type: "暂无卡点", impact: "很严重" })] };
-    expect((await 成(负责))[0]).toMatchObject({ 原因ids: [原因.id], 类型: "", 影响: "" });
+    expect((await 成(负责))[0]).toMatchObject({ 原因: [原因.name], 类型: "", 影响: "" });
   });
 
   it("可记：出处沟通在这个项目上就用它，否则用该项目最近一条可见沟通；公海项目不列", async () => {
@@ -124,27 +124,38 @@ describe("找卡点", () => {
     const 们 = await 成(市管);
     expect(们).toHaveLength(1);
     expect(们[0].可记).toEqual([]);
+    expect(们[0].不能记).toBe("没项目");
     expect(市管沟通).toBeTruthy();
   });
 
-  it("不是企业版或没开项目模式：拒", async () => {
-    const 拒 = async () => {
-      expect(await 找(负责, 客户)).toMatchObject({ ok: false });
+  it("有能写的项目、项目上还没有沟通：可记为空，说没沟通", async () => {
+    const id = (await prisma.customer.create({ data: { name: "编造未挂客户", phone: "", salesOwnerId: 负责.id } })).id;
+    await 造沟通(id, 负责.id, "对方说预算要等董事会批，暂时定不下来，下个月再联系", 1);
+    await prisma.project.create({ data: { name: "编造空项目", customerId: id, ownerId: 负责.id, creatorId: 下.id, phase: "商机", node: "方案报价", updatedAt: new Date(固定基准) } });
+    mocks.回 = { stuck: [条("预算要等董事会批")] };
+    const 们 = await 成(负责, id);
+    expect(们).toHaveLength(1);
+    expect(们[0]).toMatchObject({ 可记: [], 不能记: "没沟通" });
+  });
+
+  it("不是企业版：拒；企业版项目模式锁定开着，库里存了关也照常", async () => {
+    const 存 = async (projectMode: boolean) => { await setSetting("business", { projectMode }); invalidateSettingsCache(); };
+    try {
+      await 存(false);
+      expect(await 找(负责, 客户)).toEqual({ ok: true, 们: [] });
+      expect(mocks.计).toEqual(["ai-brief"]);
+      mocks.词.length = 0;
+      mocks.计.length = 0;
+      vi.stubEnv("CRM_ENTERPRISE", "");
+      for (const 开 of [false, true]) {
+        await 存(开);
+        expect(await 找(负责, 客户)).toMatchObject({ ok: false });
+      }
       expect(mocks.词).toEqual([]);
       expect(mocks.计).toEqual([]);
-    };
-    await setSetting("business", { projectMode: false });
-    invalidateSettingsCache();
-    try {
-      await 拒();
-      await setSetting("business", { projectMode: true });
-      invalidateSettingsCache();
-      vi.stubEnv("CRM_ENTERPRISE", "");
-      await 拒();
     } finally {
       vi.stubEnv("CRM_ENTERPRISE", "1");
-      await setSetting("business", { projectMode: true });
-      invalidateSettingsCache();
+      await 存(true);
     }
   });
 

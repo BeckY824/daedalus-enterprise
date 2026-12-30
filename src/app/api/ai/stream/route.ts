@@ -1,4 +1,5 @@
 import { generateBrief } from "@/app/(app)/customers/[id]/ai";
+import { 找卡点 } from "@/app/(app)/customers/[id]/stuck-ai";
 import type { Emit } from "@/lib/ai-steps";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
@@ -210,6 +211,9 @@ export async function POST(req: Request) {
         } else if (body.mode === "brief" && typeof body.customerId === "string") {
           const r = await generateBrief({ customerId: body.customerId, question: typeof body.question === "string" ? body.question : undefined }, emit);
           res = r.ok ? { ok: true, answer: { brief: r.brief, records: r.records } } : r;
+        } else if (body.mode === "stuck" && typeof body.customerId === "string") {
+          const r = await 找卡点(body.customerId, emit);
+          res = r.ok ? { ok: true, answer: { stuck: r.们 } } : r;
         } else {
           res = { ok: false, error: "不认识的请求" };
         }
