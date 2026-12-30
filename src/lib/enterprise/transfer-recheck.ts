@@ -87,6 +87,9 @@ export async function 名下挂着移交(tx: Prisma.TransactionClient, ids: read
   return new Set(行.flatMap((r) => 读ids(r.customerIds)).filter((c) => 要.has(c))).size;
 }
 
+/** 客户的移交没走完时，原负责人在这位客户名下的项目不许另转（T-1777） */
+export const 客户移交中项目话 = "客户正在移交，先撤回移交再转项目";
+
 /** 撤回导入时碰上：这一行不撤。批次撤过就不能再撤，出路是撤回移交后直接转 */
 export const 撤回导入移交没了结话 = "现负责人已经发起移交，还没了结，这一行没撤；请先让现负责人（或总管理）撤回移交，再直接把客户转回原负责人";
 /** 撤回导入时，和客户同一负责人的项目：客户那一行因移交不撤，项目也跟着不撤，不拆成两个人（T-0933） */
