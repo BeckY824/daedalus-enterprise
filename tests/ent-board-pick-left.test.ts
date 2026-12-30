@@ -95,4 +95,14 @@ describe("选中停用同事", () => {
     expect(r.谁).toBeUndefined();
     expect(r.选).toBeUndefined();
   });
+
+  it.each([["教练", "SALES", "coach"], ["只读管理员", "ADMIN", null]])("%s地址里带停用同事：不认，回到全部、不给名字", async (_, role, bizRole) => {
+    const id = "l_other";
+    await prisma.user.create({ data: { id, name: "测试旁人", email: `${id}@example.com`, password: "x", role } });
+    if (bizRole) await prisma.entMember.create({ data: { userId: id, bizRole } });
+    忘掉企业版范围();
+    const 人 = await 看板的人({ id, role }, { ownerId: 停用 });
+    expect(人.只看).not.toBe(停用);
+    expect(JSON.stringify(人)).not.toContain("测试停用");
+  });
 });

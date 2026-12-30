@@ -15,6 +15,7 @@ import FilterSelect from "@/components/FilterSelect";
 import Skeleton from "@/components/Skeleton";
 import WhoPick, { 没选, 看谁字, type 看谁们 } from "./WhoPick";
 import type { 看谁选了 } from "@/lib/project/board-pick";
+import { usePendingParams, usePendingParamsReset } from "./pending-params";
 
 /** 多选换成地址参数：逗号分开，空的去掉；换了人，待办从第一页看起 */
 const 看谁地址 = (s: 看谁选了) => ({ ownerId: s.人.join(",") || undefined, team: s.队.join(",") || undefined, line: s.线.join(",") || undefined, p: undefined });
@@ -85,11 +86,9 @@ export default function DataShell({
   /** 设计语言 R-A：人员选择并进页签那一行右端；390 收成「看谁 ▾」底部面板 */
   const [看谁开, set看谁开] = useState(false);
 
-  /** 最后一次发出去、新页还没回来的参数：后面的改动从它拼，不然上一次的会丢。新地址到了就对齐 */
-  const 发出 = useRef<string | null>(null);
-  const 已到 = sp.toString();
-  useLayoutEffect(() => { 发出.current = null; }, [已到]);
-  const 底 = () => 发出.current ?? 已到;
+  /** 后面的改动从最后一次发出去的那条拼（各页签里的筛选也走它） */
+  const { 底, 记 } = usePendingParams();
+  usePendingParamsReset(sp.toString());
   /** 在当前地址上改几个参数：页签、人、视图都保留另外几样（看着某个人切到「数据」还是那个人，回到「待办」筛选还在） */
   const 地址 = (k: Record<string, string | undefined>) => {
     const q = new URLSearchParams(底());
@@ -121,7 +120,7 @@ export default function DataShell({
   const 改 = (k: Record<string, string | undefined>, 换 = false) => {
     const s = 取待();
     const url = 地址({ ...(s && 看谁地址(s)), ...k });
-    发出.current = url.split("?")[1] ?? "";
+    记(url.split("?")[1] ?? "");
     start(() => {
       if (k.tab) set显签(读页签(k.tab));
       if (s) set显选(s);
@@ -135,7 +134,7 @@ export default function DataShell({
     const 新 = 读页签(k);
     const s = 取待();
     const url = s ? `/overview?${换页签查询(地址(看谁地址(s)).split("?")[1] ?? "", 新).toString()}` : 页签地址(k);
-    发出.current = url.split("?")[1] ?? "";
+    记(url.split("?")[1] ?? "");
     start(() => {
       if (s) set显选(s);
       set显签(新);

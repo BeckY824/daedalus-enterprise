@@ -3,7 +3,7 @@ import { 成员选项 } from "@/lib/utils";
 import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
 import { 组织范围of } from "@/lib/enterprise/visibility";
-import { 兼看全部 } from "@/lib/enterprise/permissions";
+import { 兼看全部, 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 线对得上 } from "@/lib/enterprise/invalid-makeup";
 import { 读看谁, 算看谁, 业务线参数, type 看谁参数, type 看谁选了, type 线键 } from "./board-pick";
 
@@ -67,8 +67,8 @@ export async function 看板的人(user: { id: string; role: string }, 要看?: 
   const 线行 = await prisma.entMember.findMany({ select: { userId: true, line: true } });
   const 线的人 = Object.fromEntries(Object.entries(业务线参数).map(([k, 名]) => [k, 线行.filter((m) => 线对得上(m.line, 名)).map((m) => m.userId)])) as Record<线键, string[]>;
   const 参 = 读看谁((typeof 要看 === "string" ? { ownerId: 要看 } : 要看) ?? {});
-  // 全看的可选圈只有在职成员：按负责人表点停用同事进来，按账号查实有这人就认（T-1767）；查无此人的照样剔掉
-  const 圈外 = 全看 ? 参.人.filter((id) => !可选.includes(id)) : [];
+  // 可选圈只有在职成员：总管理按负责人表点停用同事进来，按账号查实有这人就认（T-1767）；教练、只读管理员照旧剔掉，查无此人的也剔掉
+  const 圈外 = 是系统管理员(user, org) ? 参.人.filter((id) => !可选.includes(id)) : [];
   const 查实 = 圈外.length ? await prisma.user.findMany({ where: { id: { in: 圈外 } }, select: { id: true } }) : [];
   const { 选, 合, 队长们 } = 算看谁(org, { 全看, 可选: [...可选, ...查实.map((u) => u.id)] }, 参, 线的人);
   const 只看 = 合.length === 1 ? 合[0] : undefined;

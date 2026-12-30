@@ -23,8 +23,11 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import DataShell from '@/app/(app)/overview/DataShell';
+    import {usePendingParams} from '@/app/(app)/overview/pending-params';
     import {BusinessProvider} from '@/lib/business-client';
     import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    // 各页签里的筛选都走这个钩子（BoardTodos、BoardTalks、BoardTopics、BoardEffTalk、BoardBlockers）
+    const 页内筛=()=>{const {起,换}=usePendingParams();return <button onClick={()=>{const q=起();q.set('f','today');换(q)}}>页内筛今天</button>};
     const 选项=[{value:'u2',label:'某某超长名字的华东区域销售管理'},{value:'u3',label:'Alexandria-Konstantinopoulou-华东华南两大区域渠道拓展专员'}];
     const 团队=[{value:'d1',label:'某某一组'},{value:'d2',label:'某某二组'}];
     const 业务线=[{value:'intl',label:'外贸'},{value:'dom',label:'内贸'}];
@@ -33,7 +36,7 @@ beforeAll(async () => {
       window.__重画=()=>{const q=new URLSearchParams(location.search);const 列=(k)=>(q.get(k)||'').split(',').filter(Boolean);
         const 有=q.has('ownerId')||q.has('team')||q.has('line');
         root.render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
-          <DataShell view="现在" 项目 选人={{选项:全,团队,业务线,当前:有?'':当前,我:'u1',选:有?{人:列('ownerId'),队:列('team'),线:列('line')}:undefined}} 页签={页签}><div>内容</div></DataShell>
+          <DataShell view="现在" 项目 选人={{选项:全,团队,业务线,当前:有?'':当前,我:'u1',选:有?{人:列('ownerId'),队:列('team'),线:列('line')}:undefined}} 页签={页签}><div>内容<页内筛/></div></DataShell>
         </BusinessProvider></App>)};
       window.__重画()};
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
@@ -280,6 +283,38 @@ it("新页没回来就勾人：刚换的页签还在", async () => {
   await page.getByRole("option", { name: "外贸" }).click();
   await expect.poll(() => 换过(page)).toBe(2);
   expect(await 末址(page)).toMatchObject({ tab: "talk", line: "intl" });
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("新页没回来就点页签里的筛选：刚勾的还在；接着换页签也还在", async () => {
+  const { page, errors } = await 打开("todo", 1280);
+  await 放慢(page);
+  await page.getByRole("combobox", { name: "看谁的" }).click();
+  await page.getByRole("option", { name: "外贸" }).click();
+  await expect.poll(() => 换过(page)).toBe(1);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "页内筛今天" }).click();
+  await expect.poll(() => 换过(page)).toBe(2);
+  expect(await 末址(page)).toMatchObject({ f: "today", line: "intl" });
+  await page.getByRole("tab", { name: "沟通" }).click();
+  await expect.poll(() => 换过(page)).toBe(3);
+  expect(await 末址(page)).toMatchObject({ tab: "talk", line: "intl" });
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("新页到了以后再改：从到了的地址拼，不带回更早的", async () => {
+  const { page, errors } = await 打开("todo", 1280);
+  await page.getByRole("combobox", { name: "看谁的" }).click();
+  await page.getByRole("option", { name: "外贸" }).click();
+  await expect.poll(async () => (await 地址参数(page)).line).toBe("intl");
+  await page.keyboard.press("Escape");
+  // 后退到没勾的那一页
+  await page.evaluate(() => { history.replaceState(null, "", "/overview"); (window as unknown as { __重画: () => void }).__重画(); });
+  await page.getByRole("tab", { name: "沟通" }).click();
+  await expect.poll(() => 换过(page)).toBe(2);
+  expect(await 末址(page)).toEqual({ tab: "talk" });
   expect(errors).toEqual([]);
   await page.close();
 });

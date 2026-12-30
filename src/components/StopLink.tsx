@@ -6,10 +6,10 @@ import { Popover } from "antd";
 
 export const 不能点话 = "选了多位时不能点进去";
 
-export function 停链({ children }: { children: ReactNode }) {
+export function 停链({ 话 = 不能点话, children }: { 话?: string; children: ReactNode }) {
   return (
-    <Popover content={不能点话} trigger={["hover", "focus", "click"]}>
-      <span className="muted nowrap" tabIndex={0} aria-description={不能点话}>{children}</span>
+    <Popover content={话} trigger={["hover", "focus", "click"]}>
+      <span className="muted nowrap" tabIndex={0} aria-description={话}>{children}</span>
     </Popover>
   );
 }

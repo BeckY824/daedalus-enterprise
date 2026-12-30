@@ -5,7 +5,7 @@ import { 看别人时收 } from "@/components/ViewAsContext";
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -47,6 +47,7 @@ import { useListKeep } from "@/lib/list-keep";
 import { 超时回收被接管话, type 回收提醒 } from "@/lib/project/review-extras";
 import { 即将逾期天数, 项目页回收筛 } from "@/lib/project/home-cards";
 import { 千分 } from "./data-fmt";
+import { usePendingParams } from "./pending-params";
 
 /** 看板 ↔ 列表变形时对得上的件：看板行按 testid「btodo:<key>」，表格行按 rowKey */
 const 变形件 = "[data-testid^='btodo:'], tr[data-row-key]";
@@ -91,7 +92,7 @@ function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = 
   const router = useRouter();
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 去页 = useNavGo();
-  const sp = useSearchParams();
+  const { 起, 换 } = usePendingParams();
   // 设计语言 R-B（R1）：卡头写计数、到期用带钟点的 smartTime（同首页待办，dashboard/todo-time）、空态「还没有待办」
   const [刚完成, set刚完成] = useState<string[]>([]);
   /** 没完成成的原因：就地写在列表标题旁（g.save），不弹顶部提示、不提示成功 */
@@ -141,7 +142,7 @@ function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = 
 
   /** 换卡从第一页看起；翻页只改 p。replace：筛选不进历史，返回键回到进复盘页之前那一页 */
   const 改 = (k: { f?: 待办卡; lay?: 待办布局; p?: number }) => {
-    const q = new URLSearchParams(sp.toString());
+    const q = 起();
     q.delete("kind"); // 旧链接带的类型筛选，按钮组 11-02 删了
     if ("f" in k) {
       if (k.f && k.f !== "all") q.set("f", k.f);
@@ -158,8 +159,7 @@ function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = 
     }
     if (k.p && k.p > 1) q.set("p", String(k.p));
     else q.delete("p");
-    const t = q.toString();
-    start(() => router.replace(`/overview${t ? `?${t}` : ""}`, { scroll: false }));
+    start(() => 换(q));
   };
 
   /**

@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Pagination, Segmented, Tooltip } from "antd";
 import EmptyState from "@/components/EmptyState";
 import { LinkPending } from "@/components/NavProgress";
@@ -13,6 +13,7 @@ import type { 钻取数 } from "@/lib/project/eff-talk-db";
 import { fmtDateTime, smartTime } from "@/lib/utils";
 import { TalkKindSwitch } from "./BoardTopics";
 import { 千分 } from "./data-fmt";
+import { usePendingParams } from "./pending-params";
 
 /**
  * 复盘页「沟通」页签 · 「有效沟通」一档（T-0206，E-1137 第五节）：每位销售每周「有效 X 条、无效 Y 条」，不算百分比；
@@ -23,15 +24,14 @@ export default function BoardEffTalk({ 数, 周数, 钻 }: {
   数: 有效沟通数; 周数: number;
   钻: { 数: 钻取数; 人: string; 哪周: string; 状态: "ok" | "bad" | "" } | null;
 }) {
-  const router = useRouter();
   const sp = useSearchParams();
+  const { 起, 换 } = usePendingParams();
   const [换着, start] = useTransition();
   const 改 = (k: Record<string, string | undefined>) => {
-    const q = new URLSearchParams(sp.toString());
+    const q = 起();
     for (const [a, v] of Object.entries(k)) { if (v) q.set(a, v); else q.delete(a); }
     q.delete("p");
-    const t = q.toString();
-    start(() => router.replace(`/overview${t ? `?${t}` : ""}`, { scroll: false }));
+    start(() => 换(q));
   };
   const 链 = (人: string, 周: string, 状: "ok" | "bad") => {
     const q = new URLSearchParams(sp.toString());
@@ -140,7 +140,7 @@ export default function BoardEffTalk({ 数, 周数, 钻 }: {
             )}
             {钻.数.总数 > 复盘列表每页 && (
               <Pagination className="rblk-pager" size="small" current={钻.数.页} pageSize={复盘列表每页} total={钻.数.总数} showSizeChanger={false} showTotal={(n) => `共 ${千分(n)} 条`}
-                onChange={(p) => { const q = new URLSearchParams(sp.toString()); if (p > 1) q.set("p", String(p)); else q.delete("p"); start(() => router.replace(`/overview?${q.toString()}`, { scroll: false })); }} />
+                onChange={(p) => { const q = 起(); if (p > 1) q.set("p", String(p)); else q.delete("p"); start(() => 换(q)); }} />
             )}
           </section>
         )}

@@ -3,7 +3,6 @@
 import { 钻链 } from "./multi-drill";
 import { RightOutlined } from "@/components/icons";
 import { useOptimistic, useTransition } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -25,6 +24,7 @@ import { 项目名另写 } from "@/lib/project/board-todos";
 import { TalkKindSwitch } from "./BoardTopics";
 import FilterSelect from "@/components/FilterSelect";
 import { 千分 } from "./data-fmt";
+import { usePendingParams } from "./pending-params";
 
 /**
  * 复盘页「沟通」页签（P7 U-复盘-01；11-01 参考复盘稿融合改成时间线）：这一圈负责人的项目上记的跟进（谁记的都算：11-03 C6-2 推翻了 11-02「别人记的不算」，换负责人后前任记的跟着项目走；首页 AI 的「跟进次数」只数本人记的，口径不同），时间倒序。
@@ -42,10 +42,9 @@ export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己
   /** 近 28 天跟进点阵：和筛选合成一行 */
   点阵?: React.ReactNode;
 }) {
-  const router = useRouter();
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 去页 = useNavGo();
-  const sp = useSearchParams();
+  const { 起, 换 } = usePendingParams();
   // 设计语言 R-B（R3）：「沟通 / 主题」和时间段挪到卡外筛选条（最左是沟通 / 主题，R-新9），卡头「项目沟通（N）」+ 方式下拉；
   // 每条末行灰字「方式 · 发起 · 附件 · 记录人」，编号悬停看
   const [换着, start] = useTransition();
@@ -53,7 +52,7 @@ export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己
   const [显段, set显段] = useOptimistic(段);
 
   const 改 = (k: { t?: 沟通段; 区间?: 日期段; m?: 沟通方式 | ""; p?: number }) => {
-    const q = new URLSearchParams(sp.toString());
+    const q = 起();
     if ("t" in k) {
       if (k.t && k.t !== "all") q.set("t", k.t);
       else q.delete("t");
@@ -72,10 +71,9 @@ export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己
     }
     if (k.p && k.p > 1) q.set("p", String(k.p));
     else q.delete("p");
-    const t = q.toString();
     start(() => {
       if (k.t) set显段(k.t);
-      router.replace(`/overview${t ? `?${t}` : ""}`, { scroll: false });
+      换(q);
     });
   };
   const 去 = (x: 复盘沟通行) => 去页.push(x.项目去 ?? `/projects/${encodeURIComponent(x.projectId)}`);

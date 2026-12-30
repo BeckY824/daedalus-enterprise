@@ -24,6 +24,7 @@ import "./review-cards.css";
 import OverdueFollowList from "./OverdueFollowList";
 import { 看板的人 } from "@/lib/project/board-member";
 import { 多位串 } from "@/lib/project/board-pick";
+import { 带人串 } from "./drill-one";
 import { 复盘待办of, 复盘看板of } from "@/lib/project/board-todos-db";
 import { 读页签, 读卡, 读页码, 读布局 } from "@/lib/project/board-todos";
 import { 读卡点看板筛, 读沟通段, 读沟通方式, 读沟通档, 读主题范围, 读主题状态 } from "@/lib/project/review-tabs";
@@ -104,6 +105,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
   const [人, 起算日] = await Promise.all([看板的人(user, sp), 读统计起算日()]);
   const 只看 = 人.只看;
   const 多位 = 多位串(人.选, 只看);
+  const 带人 = 带人串(多位, !!人.选, 只看);
   const 范围 = 只看 ?? 人.谁;
   // 我 = 「我的 / 团队」快捷分段用（只是下拉的快捷键，范围还是 看板的人 定）
   const 选人 = 人.选项 ? { 选项: 人.选项, 当前: 只看 ?? "", 我: user.id, 选: 人.选, 团队: 人.团队, 业务线: 人.业务线 } : undefined;
@@ -140,7 +142,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     return (
       <DataShell view={view} 项目 选人={选人} 页签="todo">
         <起算小字 日={起算日} 去="计划页" />
-        <BoardTodos 多位={多位} 数={d} 看板={板} 布局={布局} 回收={回公海.提醒} 回收项目={回公海.预警} 卡={卡} 只看自己={只看 === user.id} 看全员={只看 !== user.id} 范围词={只看 === user.id ? "我的" : 人.选 ? "所选成员" : "团队"} 只读={只读} 我id={user.id} 我是系统管理员={管理员} 改不了的客户={够不着.改不了} 我负责项目的客户={够不着.我负责项目的客户} />
+        <BoardTodos 多位={带人} 数={d} 看板={板} 布局={布局} 回收={回公海.提醒} 回收项目={回公海.预警} 卡={卡} 只看自己={只看 === user.id} 看全员={只看 !== user.id} 范围词={只看 === user.id ? "我的" : 人.选 ? "所选成员" : "团队"} 只读={只读} 我id={user.id} 我是系统管理员={管理员} 改不了的客户={够不着.改不了} 我负责项目的客户={够不着.我负责项目的客户} />
         <BoardProjectNext 行={项目逾期.行} 总数={项目逾期.总数} 范围词={只看 === user.id ? "我的" : 人.选 ? "所选成员" : "团队"} 只有我={只看 === user.id} />
       </DataShell>
     );
@@ -213,7 +215,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     return (
       <DataShell view={view} 项目 选人={选人} 页签="talk">
         <起算小字 日={起算日} />
-        <BoardTalks 多位={多位} 点阵={<FollowDots 数={点阵} />} 数={d} 段={段} 区间={区间} 方式={方式} 缺={缺} 只看自己={只看 === user.id} 有主题={有规矩("看板")} />
+        <BoardTalks 多位={带人} 点阵={<FollowDots 数={点阵} />} 数={d} 段={段} 区间={区间} 方式={方式} 缺={缺} 只看自己={只看 === user.id} 有主题={有规矩("看板")} />
       </DataShell>
     );
   }
@@ -229,7 +231,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     const [数, 唯一, 概况, 规则, 客户, 已排除, 异常] = await 统计按未收窄范围算(() => Promise.all([项目现在(本位币, 范围, 批, user), 唯一负责人(), 复盘概况of(范围, user, 本位币), 生效组织规则(), 客户分布of(范围), 范围含六万批(批) ? 数已排除历史导入() : 0, 按人异常of(范围)]));
     return (
       <DataShell view={view} 项目 选人={选人} 页签="data" 批次={批次}>
-        <ProjectNowView 多位={多位} 异常数={异常} 已排除历史导入={已排除} 数={数} 本位币={本位币} 概况={概况} 客户={客户} 出口叫法={规则.阶段.出口叫法} 批次={链批} 起算={起算开} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
+        <ProjectNowView 多位={带人} 异常数={异常} 已排除历史导入={已排除} 数={数} 本位币={本位币} 概况={概况} 客户={客户} 出口叫法={规则.阶段.出口叫法} 批次={链批} 起算={起算开} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
       </DataShell>
     );
   }
