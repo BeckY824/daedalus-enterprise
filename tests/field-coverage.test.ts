@@ -524,6 +524,16 @@ const 派生: Record<string, Record<string, string>> = {
     usedBy: "谁兑换的，兑换时打上",
     usedAt: "兑换那一刻，系统打上",
   },
+  EntAiCardTrace: {
+    userId: "出卡给谁，出卡时系统打上",
+    cardNo: "卡号，出卡时系统发",
+    kind: "卡的种类，出卡时定，之后不改",
+    card: "出卡原样，出卡时系统存，之后不改",
+    result: "空 / 确认 / 忽略，人点确认或忽略时系统记",
+    changed: "确认时系统比出人改了哪几格",
+    at: "出卡时刻，系统打上",
+    decidedAt: "确认或忽略那一刻，系统打上",
+  },
   EntAiCardOnce: {
     userId: "确认这张卡的人，写成那一刻打上",
     key: "卡号（对话键 + 卡片编号），同上",
