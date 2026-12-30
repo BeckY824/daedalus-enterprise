@@ -21,7 +21,7 @@ beforeAll(async () => {
     const 人们=[{id:'a',name:'离职甲',上级:'上级',交接中:false,单条等确认:0,拒收过:['接手乙'],客户:[{id:'c1',name:'客户一',项目数:0,原接手:'x',原定:'接手甲'},{id:'c2',name:'客户二',项目数:0}],项目:[],其余:{线索:0,渠道:0,主渠道:0,待办:0}}];
     const 卡行={id:'h1',kind:'转让',要理由:false,从:'离职甲',给:'接手甲',发起人:'离职甲',自己的:false,way:null,reason:null,个数:{},确认说明:'确认后转给你',客户:['客户一','客户二'],客户总数:2,createdAt:new Date(0).toISOString(),我能确认:true,我能撤回:false,我能改接手人:false,接手人id:'x',状态:'待确认'};
     window.__render=(页)=>{
-      if(页==='设置') 外(<MembersTab users={[行('boss','老板'),行('u1','销售甲'),行('u2','销售乙')]} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin 用邮箱登录={false} 企业版/>);
+      if(页==='设置') 外(<MembersTab users={[行('boss','老板'),行('u1','销售甲'),行('u2','销售乙')]} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin 企业版/>);
       if(页==='交接') 外(<HandoverView 人们={人们} 候选={[{id:'x',name:'接手甲'},{id:'y',name:'接手乙'}]} 项目模式={false} 系统管理员 下属={[{id:'u1',name:'销售甲'}]}/>);
       if(页==='卡') 外(<HandoverPending 等我确认={[卡行]} 我发起的={[]} 候选={[]} 我='x'/>);
       if(页==='转') 外(<TransferBox open 客户名='客户一' 候选={[{value:'x',label:'接手甲'}]} 要申请={false} 提醒='这位正在离职交接，转走后就不交给「接手乙」了' 作废天数={7} 原因选项={[]} 取预览={async()=>null} 做={async()=>({ok:true})} onClose={()=>{}}/>);

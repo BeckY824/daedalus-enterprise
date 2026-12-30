@@ -23,7 +23,7 @@ beforeAll(async () => {
     const 人=(id,name,角色,active=true)=>({id,name,email:id,title:'',role:'SALES',active,customerCount:12,oppCount:0,项目阶段:{线索:2,商机:1},业务角色:角色,系统管理员:角色.includes('director')?{on:true,有线:false}:{on:false,有线:true},不管设置:false,followCount:30});
     const 们=[人('boss','老板'+长,['director','sales']),人('u1','销售甲',['sales']),人('u2','管理员乙',['admin']),人('u3','走了的丙',['sales'],false),人('u4','渠道丁',['channel_ops','sales'])];
     window.__render=({宽,isAdmin})=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><div className="set-body" style={{width:宽,boxSizing:'border-box'}}>
-      <MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin={isAdmin!==false} 用邮箱登录={false} 企业版 下属可停用={isAdmin===false?['u1']:[]}/>
+      <MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin={isAdmin!==false} 企业版 下属可停用={isAdmin===false?['u1']:[]}/>
     </div></App></ConfigProvider>);`);
   browser = await chromium.launch();
 }, 120_000);

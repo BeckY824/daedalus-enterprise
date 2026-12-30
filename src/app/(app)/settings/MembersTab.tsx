@@ -84,7 +84,6 @@ export default function MembersTab({
   users,
   me,
   isAdmin,
-  用邮箱登录,
   企业版 = false,
   下属可停用 = [],
   部门,
@@ -95,7 +94,6 @@ export default function MembersTab({
   me: SessionUser;
   isAdmin: boolean;
   /** 托管版：成员的登录标识是邮箱，不是用户名。见下面表单里那段注释 */
-  用邮箱登录: boolean;
   /** 企业版办离职先清点、名下原地不动（11-03 C4-4）；别的版本停用对话框和原来一样 */
   企业版?: boolean;
   /** 企业版：我是他们的直属上级，能给他们办离职（D-36）。管理员不看这个，全都能办 */
@@ -126,7 +124,7 @@ export default function MembersTab({
   const 分组们 = 部门
     ? 按部门分组(列表们.map((u) => ({ u, deptId: 成员部门?.[u.id] ?? null })), 部门).map((g) => ({ ...g, 行们: g.成员.map((x) => x.u) }))
     : null;
-  const 账号 = useMemberAccount(editing, open, { 企业版, 按业务角色, isAdmin, 用邮箱登录, 就地, 问后果 });
+  const 账号 = useMemberAccount(editing, open, { 企业版, 按业务角色, isAdmin, 就地, 问后果 });
   const onOk = () => 账号.保存({ 成了: () => setOpen(false) });
   const [改不管设置中, set改不管设置中] = useState<string | null>(null);
   /** 拨「系统管理员」：只有能管设置的系统管理员（服务端 org-actions 设系统管理员 再拦、不能关掉最后一位） */
@@ -630,7 +628,7 @@ export default function MembersTab({
       {!组织 && 飞书开 && <div className="member-filter">{飞书筛框}</div>}
       {组织
         ? <MemberTree users={列表们} 全员={users} 筛键={飞书筛} 工具钮={<><span className="member-bar-gap" />{飞书筛框}<PostHandoverButton users={users} 组织={组织} />{新增钮}</>} 组织={组织} 能停={能停} 飞书开={飞书开} 能批量={能批量} 清点中={清点中} 恢复中={恢复中} 旗们={旗们}
-            账号环境={{ 企业版, 按业务角色, isAdmin, 用邮箱登录, 就地, 问后果 }} 新建={新建} 关新建={() => set新建(false)} 停用={onDeactivate} 恢复={(r) => void 恢复它(r)} 批量停用={(ids, 清) => void onBatchDeactivate(ids, 清)} />
+            账号环境={{ 企业版, 按业务角色, isAdmin, 就地, 问后果 }} 新建={新建} 关新建={() => set新建(false)} 停用={onDeactivate} 恢复={(r) => void 恢复它(r)} 批量停用={(ids, 清) => void onBatchDeactivate(ids, 清)} />
         : 分组们
         ? 分组们.map((g, i) => (
             <section key={g.键} className="org-dept-group member-dept-group" data-testid={`member-dept-group-${g.键}`}>
@@ -652,7 +650,7 @@ export default function MembersTab({
       >
         <Form form={账号.form} layout="vertical" style={{ marginTop: 8 }}>
           <行 gutter={16}>
-            <MemberFields editing={editing} 账号={账号} 用邮箱登录={用邮箱登录} 按业务角色={按业务角色} span={12} 带状态 />
+            <MemberFields editing={editing} 账号={账号} 按业务角色={按业务角色} span={12} 带状态 />
           </行>
           <MemberFeishu editing={editing} 就地={就地} />
           <MemberTenure editing={editing} isAdmin={isAdmin} 就地={就地} />

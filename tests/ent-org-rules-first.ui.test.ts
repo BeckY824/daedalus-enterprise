@@ -51,7 +51,7 @@ beforeAll(async () => {
       const 们=成员.map(m=>({id:m.id,name:m.name,email:m.id,title:'',role:'SALES',active:true,customerCount:1,oppCount:0,业务角色:[m.bizRole],系统管理员:{on:false,有线:true},不管设置:false,followCount:3}));
       const 组织={部门:[],成员,能改:true,是老板:true,规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:true},字段权限:{},字段权限挡:null,改权限:{},线索分配:null,可标已开票:[],可标已开票停用:[],可标已开票候选:[]};
       createRoot(document.getElementById('root')).render(<App><div className="set-body" style={{maxWidth:1100}}>
-        <MembersTab users={们} me={{id:'a',name:'某某超长名字的业务员',email:'a',role:'SALES',title:'',avatar:null}} isAdmin 用邮箱登录={false} 企业版 下属可停用={[]} 部门={组织.部门} 组织={组织}/>
+        <MembersTab users={们} me={{id:'a',name:'某某超长名字的业务员',email:'a',role:'SALES',title:'',avatar:null}} isAdmin 企业版 下属可停用={[]} 部门={组织.部门} 组织={组织}/>
         <OrgTab value={组织}/>
       </div></App>);
     };`);
