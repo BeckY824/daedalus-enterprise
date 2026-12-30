@@ -67,6 +67,17 @@ describe("真回归仍然红（不因放宽被吞）", () => {
     expect(超线清单(页(慢机健康), 有效线(线, 慢.factor))).toEqual([]);
   });
 
+  it("仓库里真在用的基准：全站慢 2 倍、客户列表慢 2 倍，快机慢机都红", () => {
+    const 真 = JSON.parse(fs.readFileSync(path.join(__dirname, "../scripts/perf/machine-ref.json"), "utf8"));
+    for (const [探针, 机器慢] of [[90, 1], [130, 1.6], [144, 1.6]] as const) {
+      const 健康 = 放大(快机健康, 机器慢);
+      const 全慢 = 机器系数({ 探针, 单人: 37 * 机器慢 * 2, 基准: 真 });
+      expect(超线清单(页(放大(健康, 2)), 有效线(线, 全慢.factor))).not.toEqual([]);
+      const 一页慢 = 机器系数({ 探针, 单人: 37 * 机器慢, 基准: 真 });
+      expect(超线清单(页({ ...健康, "客户列表 HTML": 480 * 机器慢 }), 有效线(线, 一页慢.factor))).not.toEqual([]);
+    }
+  });
+
   it("快机上客户列表慢 2 倍：红", () => {
     const 坏 = { ...快机健康, "客户列表 HTML": 480 };
     expect(超线清单(页(坏), 有效线(线, 快.factor))).toEqual(["客户列表 HTML p95 480 ms"]);

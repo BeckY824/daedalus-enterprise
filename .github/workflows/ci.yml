@@ -396,7 +396,7 @@ jobs:
   # 12-15：A、B 拆成独立 job（perf / perf-b），B 红了起 perf-b-retry 换新机器重测，E2E 聚合认这三个；job 名仍以「速度闸门」开头（merge-now.sh 按前缀认）
   # 12-21（T-0726）：ubuntu-latest 忽快忽慢，同一份代码慢机上各页 p95 比快机高 1.4–1.8 倍，固定线 400 把没变的代码判红（第一台红 → 重测又抽到慢机 → 整条红，只能人工 rerun）。
   #   enterprise-p95.mjs 现在按「机器系数」放宽线：系数 = min(纯 CPU 探针系数, 单人基线系数, 1.5)，不小于 1，基准在 scripts/perf/machine-ref.json；
-  #   业务代码变慢探针不动、系数就是 1，线不放宽，真回归照红。算法、回放数据与自测见 scripts/perf/gate-line.mjs 头注和 tests/perf-gate-line.test.ts。Summary 里「机器系数」那一行写着本轮用了多少
+  #   业务代码变慢探针不动：快机上系数就是 1，慢机上最多放到 1.5 倍，慢 2 倍照红。算法、回放数据与自测见 scripts/perf/gate-line.mjs 头注和 tests/perf-gate-line.test.ts。Summary 里「机器系数」那一行写着本轮用了多少
   perf:
     name: 速度闸门 A
     needs: select
