@@ -15,13 +15,17 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 读项目列表, 测试用设客户名单一次取全线 } from "@/lib/project/list";
 
 const 总 = 45;
-const 现在 = Date.now();
+// 固定时钟（过去的时间戳，只用于排先后）：库里默认填的建立时间走真实时钟、一定比它晚，「新建的在最前」才成立
+const 现在 = 1_700_000_000_000;
+vi.useFakeTimers({ toFake: ["Date"] });
+vi.setSystemTime(现在);
+let 改钟 = 现在;
 const 客: string[] = [];
 type 参 = Parameters<typeof 读项目列表>;
 const 读 = (sp: 参[1], 只看?: "线索", 看板?: 参[3]) => 以谁的身份(mocks.user.id, () => 读项目列表(mocks.user, sp, 只看, 看板));
 const 名们 = async (sp: Record<string, string> = {}, 只看?: "线索") => (await 读({ pageSize: "100", ...sp }, 只看)).行.map((r) => r.name);
 /** 记沟通 / 改下一步 / 改进程落到项目行上的改动：updatedAt 跟着变 */
-const 改 = (name: string, data: object = { nextStepText: "回电" }) => prisma.project.updateMany({ where: { name }, data: { ...data, updatedAt: new Date(Date.now() + 1000) } });
+const 改 = (name: string, data: object = { nextStepText: "回电" }) => prisma.project.updateMany({ where: { name }, data: { ...data, updatedAt: new Date((改钟 += 1000)) } });
 const 名 = (i: number) => `项目${String(i).padStart(2, "0")}`;
 /** 建得越晚越靠前 */
 const 应序 = Array.from({ length: 总 }, (_, i) => 名(总 - 1 - i));
@@ -42,7 +46,7 @@ beforeAll(async () => {
     await prisma.project.create({
       data: {
         id: `p${名(i).slice(2)}`, name: 名(i), customerId: 客[i], ownerId: id, creatorId: id, phase: "线索", node: "潜客培育", amount: i, currency: "CNY",
-        expectedDealAt: i % 3 === 0 ? null : new Date(现在 + 30 * 86400_000), createdAt: new Date(现在 - (总 - i) * 3600_000),
+        expectedDealAt: i % 3 === 0 ? null : new Date(现在 + 30 * 86400_000), createdAt: new Date(现在 - (总 - i) * 3600_000), updatedAt: new Date(现在 - (总 - i) * 3600_000),
       },
     });
   }
@@ -50,6 +54,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => {
   vi.unstubAllEnvs();
+  vi.useRealTimers();
   忘掉企业版范围();
   await prisma.$disconnect();
 });
@@ -67,7 +72,7 @@ describe("默认序不跟着改动跳", () => {
 
   it("翻页不重不漏；同一时刻建的按编号，改过也不动", async () => {
     const 同时 = new Date(现在 - 100 * 3600_000);
-    await prisma.project.updateMany({ where: { name: { in: [名(3), 名(4), 名(5), 名(6)] } }, data: { createdAt: 同时 } });
+    await prisma.project.updateMany({ where: { name: { in: [名(3), 名(4), 名(5), 名(6)] } }, data: { createdAt: 同时, updatedAt: 同时 } });
     await 改(名(4));
     const 行: string[] = [];
     for (let p = 1; p <= 5; p++) 行.push(...(await 读({ page: String(p), pageSize: "10" })).行.map((r) => r.name));
