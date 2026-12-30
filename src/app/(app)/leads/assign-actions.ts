@@ -6,6 +6,7 @@
  * 企业版只用项目（10-26「线索也要去项目里面作为三阶段」）：分的是线索阶段的项目，传 projectId；老的 Lead 传 leadId，两条路配额、留痕一样。
  * 规则判断（谁能分、能分给谁、算不算数）都在 lib/enterprise/lead-assign.ts 的纯函数里，这里读库、写库、留痕。
  */
+import { 还看得到这位 } from "../customers/[id]/still-visible";
 import { 原因填写开着, 收可不填原因 } from "@/lib/enterprise/reason-text-db"; import { 按客户打过码, 名字打码器, 名字打过码 } from "@/lib/enterprise/name-mask";
 import { 随日志登原因 } from "@/lib/enterprise/reason-class-run";
 import { 同线可选人, 各对象的线 } from "@/lib/enterprise/owner-same-line-pick";
@@ -1035,7 +1036,7 @@ export async function 重复咨询收回后分配(
   return { ok: true, 接手人Id: r.toUserId, 接手人: r.接手人 };
 }
 
-export type 客户自动分配结果 = { ok: true; toUserId: string; 接手人: string; 为什么: string; 区域未填?: true } | { ok: false; error: string };
+export type 客户自动分配结果 = { ok: true; toUserId: string; 接手人: string; 为什么: string; 区域未填?: true; 还看得到?: boolean } | { ok: false; error: string };
 
 type 看的客户 = { id: string; name: string; salesOwnerId: string; bizLine: string | null; pool: { customerId: string } | null };
 const 看客户字段 = { ...显名列, salesOwnerId: true, bizLine: true, pool: { select: { customerId: true } } } as const;
@@ -1103,7 +1104,7 @@ export async function 客户自动分配(customerId: string, 原因?: string | n
     const { 通知条, ...外 } = r;
     await 分配通知(me, [通知条], true);
     revalidatePath("/customers");
-    return 外;
+    return { ...外, 还看得到: await 还看得到这位(me, c.id) };
   } catch (e) {
     return 不在了(e);
   }

@@ -25,6 +25,7 @@ import { 钉住老签约 } from "@/lib/contract-owner";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 看得到, 读的我, 同事的客户, 只读话, 虚线只读挡, 虚线只读的 } from "@/lib/team-scope";
+import { 还看得到这位 } from "./[id]/still-visible";
 import { 同事撞号说法, type 查重种类 } from "@/lib/sync/dedupe";
 import { 离职负责人找谁 } from "@/lib/enterprise/departed-owner";
 import { 问同事 } from "@/lib/sync/dedupe-client";
@@ -1400,6 +1401,8 @@ export type BulkResult =
       ok: true;
       /** 真正被改动的条数 */
       updated: number;
+      /** 只有转一位客户时给：转完我还打不打得开这位（T-1757） */
+      还看得到?: boolean;
       /** 改负责人时跟着走的没做完的活（排查 B3） */
       带走?: 带走数;
       /** 跟着走的是哪几条：撤销只还这几条（T-018，见 撤销改负责人） */
@@ -1520,7 +1523,10 @@ async function 指定方向挡(me: Awaited<ReturnType<typeof requireUser>>, ids:
 /** 批量改销售负责人 */
 export async function assignSalesOwner(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[]; 去掉过?: boolean }): Promise<BulkResult> {
   // E-503：一次人手批量操作 = 一轮，同一人收到的不同类型飞书合成 1 条、每类一行（站内照旧逐条）
-  return 在一轮里(() => assignSalesOwner内(ids, salesOwnerId, 原因, 方向, 逐项));
+  const res = await 在一轮里(() => assignSalesOwner内(ids, salesOwnerId, 原因, 方向, 逐项));
+  // 客户页转让（一位）转成了：回话带上还看得到吗（T-1757）
+  if (ids.length !== 1 || !res.ok || !res.updated) return res;
+  return { ...res, 还看得到: await 还看得到这位(await requireUser(), ids[0]) };
 }
 async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?: string | null, 方向?: unknown, 逐项?: { 说明?: string; 随转?: string[]; 去掉过?: boolean }): Promise<BulkResult> {
   const me = await requireUser();

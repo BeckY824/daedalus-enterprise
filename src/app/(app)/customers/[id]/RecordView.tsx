@@ -1,6 +1,8 @@
 "use client";
 
 import { 离开记录去哪 } from "@/lib/record-from";
+import { 列表种of } from "@/lib/list-return";
+import { 留落地话 } from "@/lib/landing-note";
 import { 请收起画像建议 } from "@/lib/profile-suggest-event";
 import { 认标签线 } from "@/lib/enterprise/direction-label";
 import { 待审批话, 领不回话, 客户退回待办条 } from "@/lib/enterprise/release-cap-words";
@@ -888,7 +890,9 @@ export default 看别人时收(function RecordView({
    */
   async function 发转让(o: { value: string; label: string }, 原因: string | null, 方向?: "内贸" | "外贸", 逐项?: { 说明?: string; 随转?: string[] }): Promise<转让结果> {
     const res = await assignSalesOwner([customer.id], o.value, 原因, 方向, 逐项);
-    router.refresh();
+    // 转走后自己打不开这位了：回原来那张列表（T-1757），撤销条还在
+    if (res.ok && res.还看得到 === false) router.push(离开记录去哪(window.location.pathname, "/customers"));
+    else router.refresh();
     if (!res.ok) return { ok: false, error: res.error };
     // 企业版「交接中」（D10）：负责人还没换，等接手人确认，没有可撤销的——框里原地说一句
     if (res.交接中 !== undefined) {
@@ -920,9 +924,18 @@ export default 看别人时收(function RecordView({
     暂停可指定: 自动暂停可指定,
     做: async (原因: string | null, 方向?: "内贸" | "外贸"): Promise<转让结果> => {
       const r = await 自动分配(customer.id, 原因, 方向);
-      router.refresh();
-      if (!r.ok) return { ok: false, error: r.error };
-      return { ok: true, 话: `已自动分配给 ${r.接手人}${r.为什么 ? `（${r.为什么}）` : ""}` };
+      if (!r.ok) {
+        router.refresh();
+        return { ok: false, error: r.error };
+      }
+      const 话 = `已自动分配给 ${r.接手人}${r.为什么 ? `（${r.为什么}）` : ""}`;
+      if (r.还看得到 === false) {
+        // 本页要走了，框里那句带到客户列表上说
+        const 到 = 离开记录去哪(window.location.pathname, "/customers");
+        if (列表种of(到) === "客户") 留落地话(到, 话);
+        router.push(到);
+      } else router.refresh();
+      return { ok: true, 话 };
     },
     取预览: () => 转走项目预览of([customer.id], ""),
   } : undefined, [自动分配, 自动分配方向, 自动指定候选, 自动暂停可指定, customer.id, router]);
