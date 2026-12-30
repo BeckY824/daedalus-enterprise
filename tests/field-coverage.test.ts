@@ -531,6 +531,7 @@ const 派生: Record<string, Record<string, string>> = {
     card: "出卡原样，出卡时系统存，之后不改",
     result: "空 / 确认 / 忽略，人点确认或忽略时系统记",
     changed: "确认时系统比出人改了哪几格",
+    systemFilled: "确认时系统比出建客户卡系统补了哪几格",
     at: "出卡时刻，系统打上",
     decidedAt: "确认或忽略那一刻，系统打上",
   },

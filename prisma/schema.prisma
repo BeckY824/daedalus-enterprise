@@ -3668,6 +3668,8 @@ model EntAiCardTrace {
   card      String
   result    String    @default("")
   changed   String    @default("")
+  /// 系统补的几格：出卡原样和卡画出来时的不同（建客户卡）
+  systemFilled String @default("")
   at        DateTime  @default(now())
   decidedAt DateTime?
 

@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS "EntAiCardTrace" (
     "card" TEXT NOT NULL,
     "result" TEXT NOT NULL DEFAULT '',
     "changed" TEXT NOT NULL DEFAULT '',
+    "systemFilled" TEXT NOT NULL DEFAULT '',
     "at" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "decidedAt" DATETIME
 );

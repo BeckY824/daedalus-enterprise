@@ -8,6 +8,7 @@ vi.mock("@/lib/capability", async (orig) => ({ ...(await orig<typeof import("@/l
 import { 记原卡, 记忽略, 记确认, 逐格比 } from "@/lib/enterprise/ai-card-trace";
 import { 卡写记号, 带卡记号 } from "@/lib/enterprise/ai-card-once";
 import { resetDb } from "./reset";
+import { 按卡号认 } from "@/app/(app)/dashboard/apply-by-card";
 
 const 我 = { id: "u_trace" };
 type 卡 = { id: string; kind: string; 卡号: string; content: string; at: string; 留样?: true };
@@ -111,5 +112,49 @@ describe("麦麦出卡留底", () => {
       { nextAt: "2027-01-05T10:00:00", 现: { b: "x", a: 1, c: "" }, 表: [{ value: "1", kind: "phone" }], 备: null, 格: { d: undefined, e: [] } },
     )).toEqual({});
     expect(Object.keys(逐格比({ nextAt: "2027-01-05 10:00", at: "2027-01-05" }, { nextAt: "2027-01-05 11:00", at: "2027-01-06" }))).toEqual(["nextAt", "at"]);
+  });
+
+  // 建客户卡：出卡原样 → 卡画出来时系统补五格、号码并进联系方式几行
+  const 线索卡 = () => ({ id: "p1", kind: "add_lead", 卡号: "card-1", name: "测试单位", source: "某平台", phone: "13000000000", 待确认: ["phone"] });
+  const 初稿 = { source: "渠道甲", ownerId: "u_s", 分配方式: 1, 节点: "节点一", 业务线: "线甲" };
+  const 交卡 = () => ({ ...线索卡(), ...初稿, phone: "", 联系方式: [{ kind: "phone", value: "13000000000" }], 待确认: ["联系方式"] });
+  const 办 = async (交: object, 附: object) => {
+    await 记原卡(我, [线索卡()]);
+    await 记确认(prisma, 我.id, "card-1", 交, 附);
+    const r = (await 行())!;
+    return { 改了: r.changed ? JSON.parse(r.changed) : {}, 补: r.systemFilled ? JSON.parse(r.systemFilled) : {} };
+  };
+
+  it("建客户卡一格没改就确认：改了＝空，系统补的里有那几格", async () => {
+    const { 改了, 补 } = await 办(交卡(), { 初稿 });
+    expect(改了).toEqual({});
+    expect(Object.keys(补).sort()).toEqual(Object.keys(初稿).sort());
+    expect(补.source).toEqual({ 原: "某平台", 新: "渠道甲" });
+  });
+
+  it("人把系统补的业务线改掉：改了里有业务线，原值是补的那个", async () => {
+    const { 改了 } = await 办({ ...交卡(), 业务线: "线乙" }, { 初稿 });
+    expect(改了).toEqual({ 业务线: { 原: "线甲", 新: "线乙" } });
+  });
+
+  it("浏览器多带别的格：服务端不收", async () => {
+    const { 改了, 补 } = await 办({ ...交卡(), name: "改过的单位" }, { 初稿: { ...初稿, name: "改过的单位", remark: "x" } });
+    expect(Object.keys(改了)).toEqual(["name"]);
+    expect(补.name).toBeUndefined();
+    expect(补.remark).toBeUndefined();
+  });
+
+  it("带卡号确认（不开事务、事务里记号两条路）：初稿都带到", async () => {
+    const 选项 = { 卡号: "card-1", 初稿 };
+    for (const 走记号 of [false, true]) {
+      await resetDb();
+      await 记原卡(我, [线索卡()]);
+      await 按卡号认(交卡() as never, 我 as never, 选项, async () => {
+        if (走记号) await 带卡记号(我.id, async () => ({ id: "r1" }), () => ({ 记录: "r1", 客户: "c1" }));
+        return { ok: true } as never;
+      });
+      expect(await 行()).toMatchObject({ result: "确认", changed: "" });
+      expect((await 行())!.systemFilled).toContain("业务线");
+    }
   });
 });

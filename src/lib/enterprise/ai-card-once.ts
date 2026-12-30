@@ -10,7 +10,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 全进程上下文 } from "@/lib/process-als";
 import { 记确认 } from "./ai-card-trace";
 
-type 卡记号 = { 用户id: string; key: string; 摘要: string; /** 原话段号（T-1431） */ 段号?: string; /** 确认时交来的整张卡：出卡留底用（T-1672） */ 交?: object };
+type 卡记号 = { 用户id: string; key: string; 摘要: string; /** 原话段号（T-1431） */ 段号?: string; /** 确认时交来的整张卡：出卡留底用（T-1672） */ 交?: object; /** 确认选项，出卡留底取其中几项 */ 附?: { 初稿?: unknown } };
 export const 卡写记号 = 全进程上下文<卡记号>("AI卡记号");
 /** 带卡记号 写之前在同一事务里先跑的核对，抛错就不写（plan-same-time.ts 用） */
 export const 写前核 = 全进程上下文<(tx: Prisma.TransactionClient) => Promise<void>>("AI卡写前核");
@@ -33,7 +33,7 @@ export async function 记卡记号(tx: 记事务, 用户id: string, 到: 写到)
   const 记 = 卡写记号.getStore();
   if (!记 || 记.用户id !== 用户id) return;
   await tx.entAiCardOnce.create({ data: { userId: 用户id, key: 记.key, result: JSON.stringify({ ...到, 摘要: 记.摘要, ...(记.段号 ? { 段号: 记.段号 } : {}) } satisfies 记下的卡), at: new Date() } });
-  if (记.交) await 记确认(tx as unknown as Prisma.TransactionClient, 用户id, 记.key.replace(/:1$/, ""), 记.交);
+  if (记.交) await 记确认(tx as unknown as Prisma.TransactionClient, 用户id, 记.key.replace(/:1$/, ""), 记.交, 记.附);
 }
 
 /** 原来不开事务的单笔写：带卡号时包一个事务、和记号一起成；没带卡号照原样写。计划卡另在事务里先核同一时刻排过没有（T-1578） */
