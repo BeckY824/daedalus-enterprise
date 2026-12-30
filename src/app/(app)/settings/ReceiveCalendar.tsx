@@ -5,17 +5,16 @@ import { Read钮 } from "@/components/ViewAsContext";
 import { useListKeep } from "@/lib/list-keep";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Switch } from "antd";
-import { 读我的接收月历, 设我的日例外, 加我的请假, 删我的请假, 改我的接收时段 } from "./receive-actions";
+import { 读我的接收月历, 设我的日例外, 改我的接收时段 } from "./receive-actions";
 import type { 月历 } from "@/lib/enterprise/receive-calendar";
-import { WhyOff } from "@/components/SchemeC";
 import { 跳到项事件 } from "@/lib/settings-jump";
 import { 接收日历项ids } from "@/lib/enterprise/settings-registry";
 import { useFlip } from "./use-flip";
 
 /**
  * 接收日历（付费档，T-0423 / E-1141 第 1 条）：按天点亮 / 点灭；工作日默认亮、不能点；周末和节假日点一下改一次（回到默认 = 清掉这一天的设置）。
- * 右上角「设置」展开：夜间 / 周末 / 节假日 / 请假期间 四个「也接收」开关（开 = 该时段照常接收，关 = 停表）；夜间起止只读，以管理侧免打扰设置为准。
- * 请假：选起止日期（按天）加一段，可删。改一个存一个；存不上就复原并写原因。
+ * 右上角「设置」展开：夜间 / 周末 / 节假日 三个「也接收」开关（开 = 该时段照常接收，关 = 停表）；夜间起止只读，以管理侧免打扰设置为准。
+ * 请假不单独登记，关「接收新线索」（E-1412 第 20）。改一个存一个；存不上就复原并写原因。
  */
 const 周头 = ["一", "二", "三", "四", "五", "六", "日"];
 const 月加 = (月: string, n: number) => { const d = new Date(Date.UTC(+月.slice(0, 4), +月.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
@@ -27,8 +26,6 @@ export default function ReceiveCalendar({ 今天 }: { 今天: string }) {
   const [忙, set忙] = useState(false);
   const [显, 先变] = useFlip();
   const [展开, set展开] = useListKeep("list-keep:settings:receive-cal", false);
-  const [起, set起] = useState("");
-  const [止, set止] = useState("");
   const 读 = useCallback(async (m: string) => {
     const r = await 读我的接收月历(m);
     if (r.ok) { set历(r.历); set错(null); } else set错(r.error);
@@ -80,24 +77,7 @@ export default function ReceiveCalendar({ 今天 }: { 今天: string }) {
             <span>节假日也接收</span>
             <Switch data-set-id="profile.receive_holiday" data-testid="receive-sw-节假日" checked={显(历.设置.节假日, "节假日")} disabled={忙} aria-label="节假日也接收" onChange={(v) => void 先变(历.设置.节假日, v, () => 跑(() => 改我的接收时段({ 节假日: v })), "节假日")} />
           </div>
-          <div className="receive-row">
-            <span>请假期间也接收</span>
-            <Switch data-set-id="profile.receive_leave_on" data-testid="receive-sw-请假" checked={显(历.设置.请假, "请假")} disabled={忙} aria-label="请假期间也接收" onChange={(v) => void 先变(历.设置.请假, v, () => 跑(() => 改我的接收时段({ 请假: v })), "请假")} />
-          </div>
           <div className="muted receive-note" data-testid="receive-cal-night">{历.夜里 ? `夜间 ${历.夜里}（管理员在组织规则里设置，这里只读）` : "夜间免打扰没开，夜里照常接收"}</div>
-          <div className="receive-leave">
-            <span>请假</span>
-            <input type="date" data-set-id="profile.receive_leave_from" value={起} aria-label="请假开始日期" data-testid="receive-leave-from" onChange={(e) => set起(e.target.value)} />
-            <span>至</span>
-            <input type="date" data-set-id="profile.receive_leave_to" value={止} aria-label="请假结束日期" data-testid="receive-leave-to" onChange={(e) => set止(e.target.value)} />
-            <WhyOff why={(!起 || !止) && "先选请假的开始和结束日期"}><button type="button" disabled={忙 || !起 || !止} data-testid="receive-leave-add" onClick={() => 跑(async () => { const r = await 加我的请假(起, 止); if (r.ok) { set起(""); set止(""); } return r; })}>加</button></WhyOff>
-          </div>
-          {历.请假段们.map((x) => (
-            <div className="receive-row" key={x.id} data-testid="receive-leave-row">
-              <span>{x.起 === x.止 ? x.起 : `${x.起} 至 ${x.止}`}</span>
-              <button type="button" disabled={忙} onClick={() => 跑(() => 删我的请假(x.id))}>删除</button>
-            </div>
-          ))}
         </div>
       )}
       <div className="receive-cal-grid" role="grid" aria-label="接收日历">
@@ -114,7 +94,7 @@ export default function ReceiveCalendar({ 今天 }: { 今天: string }) {
           );
         })}
       </div>
-      <div className="muted receive-note receive-cal-legend">描边 = 接收，淡字没框 = 不接收；周末和节假日点一下切换，工作日要不接收请用请假</div>
+      <div className="muted receive-note receive-cal-legend">描边 = 接收，淡字没框 = 不接收；周末和节假日点一下切换，请假或工作日不想接收，关掉「接收新线索」；回来记得打开</div>
       {错 && <div role="alert" data-testid="receive-cal-error" className="receive-error">{错}</div>}
     </div>
   );

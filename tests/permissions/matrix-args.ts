@@ -144,6 +144,7 @@ export const 入参表: Record<string, 入参条目> = {
   [`${FS}填自提时间动作`]: 财(项, 单号, { pickupAt: "不填" }),
   [`${FS}签收动作`]: 财(项, 单号),
   [`${FS}货已备好动作`]: 财(单号, ""),
+  [`${FS}改备货状态动作`]: 财(单号, "生产中"),
   [`${FS}撤销备好动作`]: 财(单号, ""),
   [`${FS}安排发车动作`]: 财(单号, { pickupAt: "不填" }),
   [`${FS}点已发货动作`]: 财(单号, {}),
@@ -204,6 +205,10 @@ export const 入参表: Record<string, 入参条目> = {
   /* 分配时回复时间那格的灰字（T-1145）：只读 */
   ["动作 lib/enterprise/assign-reply-hint-actions.ts#读分配回复提示"]: [{ ownerId: "p_sales" }],
   [`${P}放回项目公海`]: ["pj_perm_pool", "测试"],
+  ["动作 app/(app)/projects/bulk-release-actions.ts#批量项目退回预告"]: [["pj_perm_pool"]],
+  ["动作 app/(app)/projects/bulk-release-actions.ts#批量放回项目公海"]: [["pj_perm_pool"], "测试"],
+  ["动作 app/(app)/projects/bulk-transfer-actions.ts#取批量接手置灰"]: [["pj_perm_pool"]],
+  ["动作 app/(app)/projects/bulk-transfer-actions.ts#批量转让项目"]: [["pj_perm_pool"], "u_perm_sales2"],
   [`${P}终止项目进程`]: [项, { 无效原因: "测试" }],
   [`${P}编辑项目`]: [项, { name: "测试改名" }],
   [`${P}加项目组员`]: [项, "p_mkt"],
@@ -267,6 +272,9 @@ export const 入参表: Record<string, 入参条目> = {
   "动作 app/(app)/customers/pick-actions.ts#取离职交接数": [[夹具.客户]],
   "动作 app/(app)/customers/export-action.ts#开始完整导出": [{}, [客]],
   [`${PL}分配公海`]: [[公海夹具.客户], 公海夹具.分给],
+  // 离职交接跨线预看（T-1752）：传一位在职的人当「离职的人」，各角色都该挡，不露客户名
+  "动作 app/(app)/projects/handover/cross-line-preview.ts#交接跨线预看": ["p_sales", "p_mgr", { 客户: 夹具.客户 }],
+  "动作 app/(app)/projects/handover/cross-line-preview.ts#交接平均预看": ["p_sales", ["p_mgr"]],
   // 只读：不存在的沟通 id，过了登录门一律回 { 话: null }
   "动作 app/(app)/settings/exempt-actions.ts#设豁免次数": [2, 1],
   "动作 app/(app)/settings/no-reach-actions.ts#设顺延次数": [3, 2],

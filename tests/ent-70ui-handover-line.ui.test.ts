@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "70ui-line", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
   const 记 = `const 记=(名)=>async(...x)=>{(window.__调=window.__调||[]).push([名,...x]);return{ok:true,message:'好了'}};`;
-  stub(/^\.\/actions$/, `${记}export const 交接分线=async()=>({ok:true}),交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定'),交接前留别线=async()=>null;`);
+  stub(/^\.\/actions$/, `${记}export const 交接分线=async()=>({ok:true}),交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定');`);
   stub(/handover-actions$/, `${记}export const 确认交接=记('确认交接'),撤回交接=记('撤回交接'),拒收交接=记('拒收交接'),改接手人=记('改接手人');`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -38,7 +38,7 @@ const 打包 = async (候选: string) => (await build({
 })).outputFiles[0].text;
 
 beforeAll(async () => {
-  有候选 = await 打包("[{id:'a',name:'离职甲'},{id:'x',name:'接手甲'},{id:'y',name:'接手乙'},{id:'z',name:'接手丙'}]");
+  有候选 = await 打包("[{id:'a',name:'离职甲'},{id:'x',name:'接手甲',线:'内贸'},{id:'y',name:'接手乙',线:'两边都做'},{id:'z',name:'接手丙',线:'外贸'}]");
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -86,15 +86,15 @@ it("没筛、两条线都有：内贸、外贸各一个下拉，只列同线的�
   }
 }, 90_000);
 
-it("按业务线筛内贸：全部交给只列内贸的人、按钮写筛出 2 位、交上去带业务线条件", async () => {
+it("按业务线筛内贸：全部交给两条线的人都列、名字后带线，按钮写筛出 2 位、交上去带业务线条件", async () => {
   const { page, errors } = await 开(1280, 有候选);
   try {
     await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
     await 选业务线(page, "内贸");
     expect(await page.locator(".ant-table-tbody tr.ant-table-row").count()).toBe(2);
     await 顶选(page).click();
-    await expect.poll(() => 下拉项(page)).toEqual(["接手甲", "接手乙"]);
-    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手甲$/ }).click();
+    await expect.poll(() => 下拉项(page)).toEqual(["接手甲 · 内贸", "接手乙 · 两边都做", "接手丙 · 外贸"]); // T-1752
+    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手甲 · 内贸$/ }).click();
     await page.getByRole("button", { name: "全部交给（筛出 2 位）" }).click();
     const 弹 = page.locator(".ant-modal:visible");
     await 弹.waitFor();
@@ -104,7 +104,7 @@ it("按业务线筛内贸：全部交给只列内贸的人、按钮写筛出 2 �
   } finally { await page.close(); }
 }, 60_000);
 
-it("按业务线筛外贸后平均移交：只有外贸的人参与，交上去带业务线条件", async () => {
+it("按业务线筛外贸后平均移交：默认只有外贸的人参与，交上去带业务线条件", async () => {
   const { page, errors } = await 开(1280, 有候选);
   try {
     await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
@@ -112,7 +112,7 @@ it("按业务线筛外贸后平均移交：只有外贸的人参与，交上去�
     await page.getByRole("button", { name: "平均移交（筛出 2 位）" }).click();
     const 框 = page.locator(".ls-ho-avg-pop");
     await 框.waitFor();
-    expect(await 框.locator(".ls-ho-avg-row").allInnerTexts()).toEqual(["接手丙：2 位客户"]);
+    expect(await 框.locator(".ls-ho-avg-row").allInnerTexts()).toEqual(["接手丙 · 外贸：2 位客户", "接手甲 · 内贸：0 位客户", "接手乙 · 两边都做：0 位客户"]); // T-1752：别线的人也列，默认不勾
     await 框.getByRole("button", { name: /^(交给 TA|平均移交)/ }).click();
     await expect.poll(() => 调(page)).toEqual([["交接平均", "a", ["z"], [], { 业务线: "外贸" }]]);
     expect(errors).toEqual([]);
@@ -126,7 +126,7 @@ it("筛「未标」：只剩没标线的 1 位，候选不按线筛；换成「�
     await 选业务线(page, "未标");
     expect(await page.locator(".ant-table-tbody tr.ant-table-row").count()).toBe(1);
     await 顶选(page).click();
-    await expect.poll(() => 下拉项(page)).toEqual(["接手甲", "接手乙", "接手丙"]);
+    await expect.poll(() => 下拉项(page)).toEqual(["接手甲 · 内贸", "接手乙 · 两边都做", "接手丙 · 外贸"]);
     await page.keyboard.press("Escape");
     await expect.poll(() => page.locator(".ant-select-dropdown:visible").count()).toBe(0);
     await 选业务线(page, "外贸");

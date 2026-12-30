@@ -122,13 +122,17 @@ async function 逐位读(ids: string[], 带项目: boolean): Promise<离职待�
         prisma.task.count({ where: { ownerId: u.id, done: false, customer: { salesOwnerId: { not: u.id } }, customerId: { notIn: 放走的 } } }),
       ]);
       if (!客户们.length && !项目们.length && !线索 && !渠道 && !主渠道 && !待办数) continue;
+      // 没结束的个数（T-1752）：和项目数不一样才带
+      const 在推of = new Map<string, number>();
+      if (带项目) for (const p of await prisma.project.findMany({ where: { customer: { salesOwnerId: u.id, pool: { is: null } }, result: null, ownerId: { not: "" }, AND: [{ pooledAt: null, OR: [{ ownerId: u.id }, { awaitAssignAt: { not: null } }, ...(别的停用.length ? [{ ownerId: { in: 别的停用 }, result: null }] : [])] }] }, select: { customerId: true } })) 在推of.set(p.customerId, (在推of.get(p.customerId) ?? 0) + 1);
+      const 项目数of = (c: object) => ("_count" in c ? (c._count as { projects: number }).projects : 0);
       结果.push({
         id: u.id,
         name: u.name,
         上级: 上级of.get(u.id) ? 上级名.get(上级of.get(u.id)!) ?? null : null,
         交接中: !!(await 离职交接中(u.id)),
         单条等确认: 0,
-        客户: 客户们.map((c) => ({ id: c.id, name: c.name, 项目数: "_count" in c ? (c._count as { projects: number }).projects : 0 })),
+        客户: 客户们.map((c) => ({ id: c.id, name: c.name, 项目数: 项目数of(c), ...((在推of.get(c.id) ?? 0) !== 项目数of(c) ? { 在推项目数: 在推of.get(c.id) ?? 0 } : {}) })),
         项目: 项目们.map((p) => ({ id: p.id, name: p.name, 客户: p.customer.name })),
         其余: { 线索, 渠道, 主渠道, 待办: 待办数 },
       });

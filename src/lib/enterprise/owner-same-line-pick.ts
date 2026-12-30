@@ -39,16 +39,38 @@ export async function 各对象的线(客户ids: readonly string[], 项目ids: r
   return 出;
 }
 
-/** 页面客户 = 客户页手里那一行（只给不在公海的）：给了就不再查客户；没标线、负责人又不在组织里的要看公海历史，照旧去查 */
-export async function 同线可选人(范围: { 客户?: readonly string[]; 项目?: readonly string[] }, 页面客户?: { id: string; bizLine: string | null; salesOwnerId: string | null }): Promise<同线可选> {
-  const org = await 权限组织();
-  if (!org) return 不筛;
-  const 线们 = 页面客户 && (["内贸", "外贸", "暂不分配"].includes(页面客户.bizLine ?? "") || org.成员.has(页面客户.salesOwnerId ?? ""))
+type 页面客户型 = { id: string; bizLine: string | null; salesOwnerId: string | null };
+async function 线们of(org: NonNullable<Awaited<ReturnType<typeof 权限组织>>>, 范围: { 客户?: readonly string[]; 项目?: readonly string[] }, 页面客户?: 页面客户型) {
+  return 页面客户 && (["内贸", "外贸", "暂不分配"].includes(页面客户.bizLine ?? "") || org.成员.has(页面客户.salesOwnerId ?? ""))
     ? new Map([[页面客户.id, 对象的线({ bizLine: 页面客户.bizLine, ownerId: 页面客户.salesOwnerId, 在公海: false, 公海前负责人们: [] }, org)]])
     : await 各对象的线(范围.客户 ?? [], 范围.项目 ?? []);
+}
+
+/** 页面客户 = 客户页手里那一行（只给不在公海的）：给了就不再查客户；没标线、负责人又不在组织里的要看公海历史，照旧去查 */
+export async function 同线可选人(范围: { 客户?: readonly string[]; 项目?: readonly string[] }, 页面客户?: 页面客户型): Promise<同线可选> {
+  const org = await 权限组织();
+  if (!org) return 不筛;
+  const 线们 = await 线们of(org, 范围, 页面客户);
   const 数 = { 内贸: 0, 外贸: 0 };
   for (const l of 线们.values()) if (l) 数[l]++;
   return 按线列人(org, 数);
+}
+
+export type 人的线标 = 线名 | "两边都做" | null;
+export type 两线可选 = 同线可选 & { 线: Record<string, 人的线标> };
+
+/**
+ * T-1752 跨线转让：两条线的人都列，各带自己的线；对象一批里两条线都有也照列、不给话。非企业版 = 不筛。
+ * 组织里成员的线空着 = 两边都做（EntMember.line）；连业务角色都没设的人说不上做哪条线 = null。
+ */
+export async function 两线可选人(范围: { 客户?: readonly string[]; 项目?: readonly string[] }, 页面客户?: 页面客户型): Promise<两线可选> {
+  const org = await 权限组织();
+  if (!org) return { ...不筛, 线: {} };
+  const 数 = { 内贸: 0, 外贸: 0 };
+  for (const l of (await 线们of(org, 范围, 页面客户)).values()) if (l) 数[l]++;
+  const 线: Record<string, 人的线标> = {};
+  for (const [id, m] of org.成员) 线[id] = 接手人的线(org, id) ?? (m.角色们.length ? "两边都做" : null);
+  return { 可选: [...org.成员.keys()], 线, 话: null, 各线数: 数 };
 }
 
 /** 纯：按各线个数算可选的人（拆出来给用例直接测） */

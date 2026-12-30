@@ -1,6 +1,6 @@
 /**
- * T-0444 ②：客户页「改接手人」下拉只列和对象同一条业务线的人（服务端算好下发，点开才取）。
- * 转让（申请移交）和离职交接两种都按同一份范围算，并和 改接手人 真写时的跨线判定一致：下拉里没有的人，真改也被拦；下拉里有的，真改成。
+ * T-0444 ②：客户页「改接手人」下拉的候选人（服务端算好下发，点开才取）。T-1752 起整笔单两条线都列、各带线。
+ * 转让（申请移交）和离职交接两种都按同一份范围算，并和 改接手人 真写时的跨线判定一致：不带确认改给别线的人，真改仍被拦。
  * 数据编造；不依赖日期。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -44,7 +44,7 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("转让（申请移交）的改接手人下拉", () => {
-  it("内贸客户：只给内贸的人，外贸的人不在；真改成外贸的人也被拦，改成内贸的成", async () => {
+  it("内贸客户：两条线的人都列、带线；真改成外贸的人也被拦，改成内贸的成", async () => {
     const c = await 建客户(内甲, "内贸");
     const h = await 建交接({ kind: "转让", from: 内甲, to: 内乙, by: 内甲, ids: [c.id] });
     当(内甲);
@@ -52,29 +52,32 @@ describe("转让（申请移交）的改接手人下拉", () => {
     expect(r).toMatchObject({ ok: true, 话: null });
     const 可选 = (r as { 可选: string[] }).可选;
     expect(可选).toEqual(expect.arrayContaining([内乙, 内丙]));
-    expect(可选).not.toContain(外甲);
+    expect(可选).toContain(外甲);
+    expect(r).toMatchObject({ 线: { [内丙]: "内贸", [外甲]: "外贸" } });
     expect((await 改接手人(h.id, 外甲)).ok).toBe(false);
     expect((await 改接手人(h.id, 内丙)).ok).toBe(true);
   });
-  it("外贸客户、只有一位外贸的人：只列他；没有外贸可选的人时给话，不留空白", async () => {
+  it("外贸客户：别线的人也列；没有外贸的人时照列内贸的，不给话", async () => {
     const c = await 建客户(外甲, "外贸");
     const h = await 建交接({ kind: "转让", from: 外甲, to: 内乙, by: 外甲, ids: [c.id] });
     当(外甲);
-    expect((await 取改接手人候选(h.id) as { 可选: string[] }).可选).toEqual([外甲]);
+    expect((await 取改接手人候选(h.id) as { 可选: string[] }).可选).toEqual(expect.arrayContaining([外甲, 内乙]));
     await prisma.entMember.update({ where: { userId: 外甲 }, data: { line: "内贸" } });
     const c2 = await 建客户(内甲, "外贸");
     const h2 = await 建交接({ kind: "转让", from: 内甲, to: 内乙, by: 内甲, ids: [c2.id] });
     当(内甲);
-    expect(await 取改接手人候选(h2.id)).toMatchObject({ ok: true, 可选: [], 话: "没有外贸线的可选同事" });
+    const r2 = await 取改接手人候选(h2.id);
+    expect(r2).toMatchObject({ ok: true, 话: null });
+    expect((r2 as { 可选: string[] }).可选).toContain(内乙);
   });
-  it("一笔里内贸、外贸都有：一个人都不列，话里说清各几位", async () => {
+  it("一笔里内贸、外贸都有：照列两条线的人，不给话", async () => {
     const a = await 建客户(内甲, "内贸");
     const b = await 建客户(内甲, "外贸");
     const h = await 建交接({ kind: "转让", from: 内甲, to: 内乙, by: 内甲, ids: [a.id, b.id] });
     当(内甲);
     const r = await 取改接手人候选(h.id);
-    expect(r).toMatchObject({ ok: true, 可选: [] });
-    expect((r as { 话: string }).话).toContain("1");
+    expect(r).toMatchObject({ ok: true, 话: null });
+    expect((r as { 可选: string[] }).可选).toEqual(expect.arrayContaining([内乙, 外甲]));
   });
   it("不是发起的负责人本人、交接已处理的，不给名单", async () => {
     const c = await 建客户(内甲, "内贸");
@@ -88,7 +91,7 @@ describe("转让（申请移交）的改接手人下拉", () => {
 });
 
 describe("离职交接的改接手人下拉（口径：服务端现在真拦跨线，以它为准）", () => {
-  it("交一位内贸客户：只给内贸的人；总管理也一样；下拉没有的人真改也拦，下拉有的真改成", async () => {
+  it("交一位内贸客户：两条线都列；总管理也一样；不带确认改给别线的人仍被拦", async () => {
     const c = await 建客户(内甲, "内贸");
     await prisma.user.update({ where: { id: 内甲 }, data: { active: false } });
     const h = await 建交接({ kind: "离职", from: 内甲, to: 内乙, by: 内管, way: "客户", ids: [c.id] });
@@ -96,7 +99,7 @@ describe("离职交接的改接手人下拉（口径：服务端现在真拦跨�
       当(谁, 角色);
       const 可选 = (await 取改接手人候选(h.id) as { 可选: string[] }).可选;
       expect(可选, 名[谁]).toContain(内丙);
-      expect(可选, 名[谁]).not.toContain(外甲);
+      expect(可选, 名[谁]).toContain(外甲);
     }
     当(内管);
     expect((await 改接手人(h.id, 外甲)).ok).toBe(false);
@@ -108,7 +111,7 @@ describe("离职交接的改接手人下拉（口径：服务端现在真拦跨�
     const h = await 建交接({ kind: "离职", from: 内甲, to: 内乙, by: 内管, way: "全部", ids: [] });
     当(内管);
     const 可选 = (await 取改接手人候选(h.id) as { 可选: string[] }).可选;
-    expect(可选).toEqual([外甲]);
+    expect(可选).toEqual(expect.arrayContaining([外甲, 内丙]));
     expect((await 改接手人(h.id, 内丙)).ok).toBe(false);
     expect((await 改接手人(h.id, 外甲)).ok).toBe(true);
     当(内丙);

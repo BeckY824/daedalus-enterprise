@@ -94,7 +94,7 @@ function 段行({ 段 }: { 段: 总览段 }) {
       <span className="fo-ell">{段.归 ? `${段.归} · ` : ""}{段.名}</span>
       <span className="fo-r">{段.金额 === null ? "没填金额" : 金额(段.金额, 段.币种)}</span>
       <span className="fo-ell">{段.应收日}</span>
-      <span className="fo-ell">{段.到账 === "部分" ? `已到 ${金额(段.已冲, 段.币种)}` : 段.到账}</span>
+      <span className={段.手续费 ? undefined : "fo-ell"}>{段.手续费 ? `已到 ${金额((Math.round(段.已冲 * 100) - Math.round(段.手续费 * 100)) / 100, 段.币种)}，银行手续费 ${金额(段.手续费, 段.币种)}` : 段.到账 === "部分" ? `已到 ${金额(段.已冲, 段.币种)}` : 段.到账}</span>
       <span>{段.开票 ?? "—"}</span>
     </li>
   );

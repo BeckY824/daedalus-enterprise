@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "e805-avg", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
   const 记 = `const 记=(名)=>async(...x)=>{(window.__调=window.__调||[]).push([名,...x]);return{ok:true,message:'好了'}};`;
-  stub(/^\.\/actions$/, `${记}export const 交接分线=async()=>({ok:true}),交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定'),交接前留别线=async(...x)=>{(window.__问=window.__问||[]).push(x);return window.__留??null};`);
+  stub(/^\.\/actions$/, `${记}export const 交接分线=async()=>({ok:true}),交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定');`);
   stub(/handover-actions$/, `${记}export const 确认交接=记('确认交接'),撤回交接=记('撤回交接'),拒收交接=记('拒收交接'),改接手人=记('改接手人');`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -34,7 +34,7 @@ const 打包 = async () => (await build({
     const 客户=级别.map((l,i)=>({id:'c'+(i+1),name:'某某超长公司名'.repeat(i===0?8:1)+(i+1),项目数:i,...(l?{级别:l}:{})}));
     const 人们=[{id:'a',name:'离职甲',上级:'上级',交接中:false,单条等确认,客户,项目,其余:{线索:2,渠道:0,主渠道:0,待办:0}}];
     window.__go=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
-      <HandoverView 人们={人们} 候选={候选} 平均候选={{a:候选.filter((u)=>u.id!=='a')}} 平均冷却={{a:冷却}} 同线={同线} 项目模式 系统管理员 下属={[]}/></BusinessProvider></App></ConfigProvider>);
+      <HandoverView 人们={人们} 候选={候选} 平均候选={{a:候选.filter((u)=>u.id!=='a')}} 平均冷却={{a:冷却}} 同线={同线} 跨线预看={window.__跨} 平均预看={window.__跨&&(async()=>({位们:[],能发起:true,拒:null,分法:[],单列:[]}))} 项目模式 系统管理员 下属={[]}/></BusinessProvider></App></ConfigProvider>);
   ` }, bundle: true, write: false, format: "iife", jsx: "automatic",
   alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent",
 })).outputFiles[0].text;
@@ -199,33 +199,35 @@ it("T-0877 勾 2 位、3 位：只分客户，线索都写留下（有没有单�
   }
 }, 120_000);
 
-it("T-0877 只勾 1 位走整包、TA 对其中几位客户在冷却：整笔会被拦，弹框照实说、不写「只是这几位不发起」", async () => {
-  const { page, errors } = await 开(1280, 有冷却);
+it("T-1752 只勾 1 位走整包：别线项目也算进「一起走」，不提「留在原负责人名下」", async () => {
+  const { page, errors } = await 开(1280, 有别线);
   try {
-    const { 说明 } = await 只勾(page, 1);
-    // 接手甲对 c1、c2、c7 在冷却
-    expect(说明).toContain("其中 3 位客户「接手甲」还在公海转回冷却期内，这样交会整笔被拦");
-    expect(说明).not.toContain("不会发起");
+    const { 框, 说明 } = await 只勾(page, 1);
+    expect(说明).toContain("2 条线索、2 个在别人客户上的项目也一起走");
+    expect(await 框.innerText()).not.toContain("留在原负责人名下");
+    await 框.getByRole("button", { name: "全部交给 TA" }).click();
+    await expect.poll(() => 调(page)).toEqual([["交接平均", "a", ["x"], []]]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);
 
-it("T-0877 只勾 1 位走整包、有和 TA 不同业务线的项目：打开后问 交接前留别线，写明留下的，「一起走」里不算它", async () => {
-  const { page, errors } = await 开(1280, 有别线);
+it("T-1752 只勾 1 位走整包、别人客户上的别线项目：问的是 跨线预看（全部），框里列得出、选完能发起", async () => {
+  const { page, errors } = await 开(1280, 有项目);
   try {
-    await page.evaluate(() => { Object.assign(window, { __留: { 数: 1, 话: "另有 1 个别线项目留在原负责人名下，请单独交给那条线的人" } }); });
-    const { 框, 说明 } = await 只勾(page, 1);
-    expect(说明).toContain("2 条线索、1 个在别人客户上的项目也一起走");
-    await expect.poll(() => 框.innerText()).toContain("另有 1 个别线项目留在原负责人名下，请单独交给那条线的人");
-    // 勾着 3 位、2 位时不走整包，不问；只剩 1 位才问一次
-    expect(await page.evaluate(() => Reflect.get(window, "__问"))).toEqual([["a", "x", { 全部: true }]]);
-    // 再勾回一位：不走整包，那句收掉
-    await 框.locator(".ant-checkbox-input").nth(1).check();
-    expect(await 框.innerText()).not.toContain("别线项目留在原负责人名下");
-    await 框.locator(".ant-checkbox-input").nth(1).uncheck();
-    await expect.poll(() => 框.innerText()).toContain("别线项目留在原负责人名下");
+    // 页面已经挂上，重挂一次带上预看
+    await page.goto("http://src.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 有项目 });
+    await page.evaluate(() => {
+      Object.assign(window, { __跨: async () => ({ 能发起: true, 拒: null, 位们: [{ 客户id: "o", 客户名: "同事的客户", 需确认: true, 四样: { 接手人线: "内贸" }, 对象: [{ 种: "项目", id: "p1", 原负责人: "a", 原线: "外贸", 名: "虚构项目" }] }] }) });
+      (window as unknown as Record<string, () => void>).__go();
+    });
+    const { 框 } = await 只勾(page, 1);
     await 框.getByRole("button", { name: "全部交给 TA" }).click();
-    await expect.poll(() => 调(page)).toEqual([["交接平均", "a", ["x"], []]]);
+    const 弹 = page.getByRole("dialog").filter({ has: page.getByTestId("cross-line") });
+    expect(await 弹.innerText()).toContain("7 位客户");
+    expect(await 弹.innerText()).not.toContain("交给「」");
+    await 弹.getByRole("radio", { name: "内贸" }).click();
+    await 弹.getByRole("button", { name: "交给 接手甲" }).click();
+    await expect.poll(() => 调(page)).toEqual([["交接平均", "a", ["x"], [], undefined, [{ 种: "项目", id: "p1", 原负责人: "a", 原线: "外贸", 新线: "内贸" }], undefined]]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);

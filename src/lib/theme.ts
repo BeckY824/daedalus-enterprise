@@ -1,6 +1,6 @@
 import type { ThemeConfig } from "antd";
 import { palette, alpha } from "@/lib/palette";
-import { antd动效 } from "@/lib/motion";
+import { antd动效, antd动效老机 } from "@/lib/motion";
 
 /**
  * antd 这边的 token。
@@ -169,3 +169,6 @@ export const themeConfig: ThemeConfig = {
     Tooltip: { colorBgSpotlight: palette.panel, colorTextLightSolid: palette.ink },
   },
 };
+
+/** 老电脑轻量显示用的那套：只差动效时长（components/AntdConfig.tsx 在浏览器端换上） */
+export const 轻量主题: ThemeConfig = { ...themeConfig, token: { ...themeConfig.token, ...antd动效老机 } };

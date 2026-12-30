@@ -36,7 +36,7 @@ import { 恢复过要计数 } from "@/lib/enterprise/restore-count";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 分配方式叫法, 挡分配方式, 选的原因 } from "@/lib/enterprise/dict";
 import { 能自动分配客户, 不是市场话, 不能转话, 市场分配限指定 } from "@/lib/enterprise/cust-auto-assign";
-import { 已经转走话 } from "@/lib/enterprise/already-moved";
+import { 已经转走话, 还看得到这位 } from "@/lib/enterprise/already-moved";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 发满额提醒, 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
@@ -1035,7 +1035,7 @@ export async function 重复咨询收回后分配(
   return { ok: true, 接手人Id: r.toUserId, 接手人: r.接手人 };
 }
 
-export type 客户自动分配结果 = { ok: true; toUserId: string; 接手人: string; 为什么: string; 区域未填?: true } | { ok: false; error: string };
+export type 客户自动分配结果 = { ok: true; toUserId: string; 接手人: string; 为什么: string; 区域未填?: true; 还看得到?: boolean } | { ok: false; error: string };
 
 type 看的客户 = { id: string; name: string; salesOwnerId: string; bizLine: string | null; pool: { customerId: string } | null };
 const 看客户字段 = { ...显名列, salesOwnerId: true, bizLine: true, pool: { select: { customerId: true } } } as const;
@@ -1103,7 +1103,7 @@ export async function 客户自动分配(customerId: string, 原因?: string | n
     const { 通知条, ...外 } = r;
     await 分配通知(me, [通知条], true);
     revalidatePath("/customers");
-    return 外;
+    return { ...外, 还看得到: await 还看得到这位(me, c.id) };
   } catch (e) {
     return 不在了(e);
   }

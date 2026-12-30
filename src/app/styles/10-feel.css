@@ -277,6 +277,7 @@ span.verify-proof { margin-inline-start: var(--s2); }
 .csq-proof-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); }
 .csq-proof .csq-more { margin-top: 6px; }
 .csq-proof .csq-err { margin-top: 8px; }
+.pj-bulk-to { width: 100%; }
 .csq-ack { margin-top: 14px; }
 .csq-err { margin-top: 12px; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--danger-bg); color: var(--danger-text); font-size: var(--fs-note); line-height: var(--lh); overflow-wrap: anywhere; }
 .csq-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }

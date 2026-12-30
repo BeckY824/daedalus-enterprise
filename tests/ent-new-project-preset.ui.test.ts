@@ -2,7 +2,7 @@
  * 客户页「新增项目」（原型 cr.old，11-15）：和「新增项目」「新建客户」同一张新建表（建档弹窗），客户定死是这一位。
  * 原来是一个单独的两步框（NewProjectModal，前 3 步假完成），删了；这里把它原来约束的几条搬到同一张表上，含义不变：
  *   11-01 §6 + cr.submit：建好不跳项目页，键里转圈 → ✓「已建好」→ 框收起、落到这位客户页上的新项目（?project=…），不弹顶部提示
- *   X-18：客户转给销售、我看不到这位客户了：不刷新（会 404）；去向就地写在框里，点「回客户列表」才走
+ *   X-18：客户转给销售、我看不到这位客户了：不刷新（会 404）；去向就地写在框里，点「返回」才走
  *   按分配方式进了待分配：去向橙字写在框里，点「知道了」才落到新项目
  *   cr.auto：销售选自动分配——就地黄条、键写「建好并分出去」，不叠确认框
  *   P-转-07：有项目一起转先列出来；取消不建、框还在、就地说为什么没建、可再点；没有要转的不弹；取预览失败不拦着建
@@ -116,7 +116,7 @@ it("11-01 §6 + cr.submit：填完点建好，键里 ✓「已建好」，框收
   } finally { await page.close(); }
 });
 
-it("X-18：客户转给销售后我看不到这位客户了：不刷新、不落到新项目；去向就地写在框里，点「回客户列表」才走", async () => {
+it("X-18：客户转给销售后我看不到这位客户了：不刷新、不落到新项目；去向就地写在框里，点「返回」才走", async () => {
   const page = await 开({ __回: { ok: true, projectId: "np2", 提示: "已指派给 销售甲", 转走: true, 看不到客户了: true } });
   try {
     const 框 = page.getByRole("dialog");
@@ -130,7 +130,7 @@ it("X-18：客户转给销售后我看不到这位客户了：不刷新、不落
     // 读完再走：多等一会儿也还没跳、没刷新（不按时间自己走）
     await page.waitForTimeout(2000);
     expect(await 窗of(page).then((x) => ({ 跳: x.跳, 刷新: x.刷新 }))).toEqual({ 跳: [], 刷新: 0 });
-    await 框.getByRole("button", { name: "回客户列表" }).click();
+    await 框.getByRole("button", { name: /^返\s?回$/ }).click();
     expect(await 窗of(page).then((x) => ({ 跳: x.跳, 刷新: x.刷新 }))).toEqual({ 跳: ["/customers"], 刷新: 0 });
     await expect.poll(() => page.getByRole("dialog").count(), { timeout: 5000 }).toBe(0);
   } finally { await page.close(); }

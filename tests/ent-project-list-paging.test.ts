@@ -1,7 +1,7 @@
 /**
  * 项目列表服务端分页（11-11）：原来一次取最近改过的 500 条、筛选的一部分和排序在内存里做，超过 500 条看不全。
  *   - 总数 = 全部符合条件的条数，各页相加 = 总数，无重复、无遗漏；页码越界落到最后一页
- *   - 排序（创建时间、预计成交、负责人）在服务端对全部结果做，跨页连续，同值按默认序（最近改过在前）、主键兜底
+ *   - 排序（创建时间、预计成交、负责人）在服务端对全部结果做，跨页连续，同值按默认序（新建的在前）、主键兜底
  *   - 各角色（系统管理员、总管理、销管、销售、市场管理、市场成员）看到的集合和旧实现（tests/project-list-old.ts）逐条一致：
  *     ≤ 500 条时每一行、每一格、顺序都一样；旧的取到 500 上限时，旧的那几行按原顺序都在新的里
  *   - 原来在内存里滤的几道（客户不露时按客户名搜、按号码筛、按客户来源算渠道不算中；收回次数；3 天内回公海）挪到服务端后照样生效
@@ -59,7 +59,9 @@ async function 翻到底(谁: 人, sp: Record<string, string>, 每页 = 100, 只
   expect(行.length, "各页之和 = 总数").toBe(第一页.总数);
   expect(new Set(行.map((r) => r.id)).size, "无重复").toBe(行.length);
   // 1214A p1 有意：行上多带「已分给销售 / 能转让」（新线索页收按钮用，旧实现没有；值对不对在 p1 自己的用例里钉），这里拿掉再逐条比
-  for (const r of 行) { delete r.已分给销售; delete r.能转让; }
+  // T-1760 有意：项目行多带联系电话 phone（旧实现没有；值和打码对不对在 ent-project-list-phone 里钉），同样拿掉再比
+  // T-1760 有意：项目行多带批量勾选的「能退回 / 能批量转」（旧实现没有），同样拿掉再比
+  for (const r of 行) { delete r.已分给销售; delete r.能转让; delete r.phone; delete r.能退回; delete r.能批量转; }
   return { 行, 总数: 第一页.总数 };
 }
 
@@ -93,7 +95,7 @@ async function 对拍(谁: 人, sp: Record<string, string>, 只看阶段?: "线�
   return { o, n };
 }
 
-/** 旧界面在浏览器里排（antd：降序 = 比较结果取反，稳定排序，同值保持默认的最近改过在前） */
+/** 旧界面在浏览器里排（antd：降序 = 比较结果取反，稳定排序，同值保持默认的新建在前） */
 const 旧比较: Record<string, (a: 项目行, b: 项目行, 降: boolean) => number> = {
   created: (a, b, 降) => (降 ? -1 : 1) * (a.createdAt ?? "").localeCompare(b.createdAt ?? ""),
   deal: (a, b, 降) => (降 ? -1 : 1) * 按预计成交排(a.expectedDealAt, b.expectedDealAt, 降),
@@ -192,8 +194,8 @@ describe("超过 500 条：总数、翻页、排序", () => {
     const 全 = await 翻到底(人们.总管理, {}, 20);
     expect(全.总数).toBe(600);
     expect(new Set(全.行.map((r) => r.name))).toEqual(new Set(Array.from({ length: 600 }, (_, i) => `项目${i}`)));
-    // 默认最近改过在前
-    expect(全.行.map((r) => r.updatedAt)).toEqual([...全.行.map((r) => r.updatedAt)].sort().reverse());
+    // 默认新建的在前
+    expect(全.行.map((r) => r.createdAt)).toEqual([...全.行.map((r) => r.createdAt)].sort().reverse());
     const 越界 = await 新(人们.总管理, { page: "999", pageSize: "50" });
     expect([越界.页, 越界.要的页, 越界.行.length]).toEqual([12, "999", 50]);
     expect(越界.行.map((r) => r.id)).toEqual(全.行.slice(550).map((r) => r.id));
@@ -218,7 +220,7 @@ describe("超过 500 条：总数、翻页、排序", () => {
     expect((await 翻到底(人们.总管理, { ...筛, sort: "created-desc" }, 10)).行.map((r) => r.id)).toEqual(旧排(筛后默认, "created-desc").map((r) => r.id));
   });
 
-  it("按预计成交排（升、降）每页 30 翻到底：有值的单调，没填的全在末尾且跨多页，同一天最近改过的在前", async () => {
+  it("按预计成交排（升、降）每页 30 翻到底：有值的单调，没填的全在末尾且跨多页，同一天新建的在前", async () => {
     const 每页 = 30;
     for (const sort of ["deal-asc", "deal-desc"]) {
       const { 行 } = await 翻到底(人们.总管理, { sort }, 每页);
@@ -231,8 +233,8 @@ describe("超过 500 条：总数、翻页、排序", () => {
       const 应 = [...有值].sort();
       expect(有值, `${sort} 单调`).toEqual(sort === "deal-asc" ? 应 : 应.reverse());
       expect(new Set(有值).size, sort).toBeLessThan(有值.length);
-      // 同一天（含都没填）的一段里 updatedAt 倒序
-      const 乱 = 行.filter((r, i) => i > 0 && 日[i] === 日[i - 1] && r.updatedAt > 行[i - 1].updatedAt).map((r) => r.name);
+      // 同一天（含都没填）的一段里 createdAt 倒序
+      const 乱 = 行.filter((r, i) => i > 0 && 日[i] === 日[i - 1] && r.createdAt! > 行[i - 1].createdAt!).map((r) => r.name);
       expect(乱, `${sort} 同日次序`).toEqual([]);
     }
   });

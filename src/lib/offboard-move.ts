@@ -86,7 +86,7 @@ export async function 离职转给接手人(
  * 随客户走并记转让痕、记历史负责人（kind = deactivate）。线索、渠道不带（只有「全部交给」带）。返回真转了的客户 id（按传入顺序）和随客户走的同事待分配项目
  */
 export async function 离职带走一批客户(
-  tx: Prisma.TransactionClient, 客户们原: readonly string[], 从: string, 到: string, 操作人: string, 带项目: boolean,
+  tx: Prisma.TransactionClient, 客户们原: readonly string[], 从: string, 到: string, 操作人: string, 带项目: boolean, 已确认的项目: readonly string[] = [],
 ): Promise<{ 转了: string[]; 同事待分配: 同事待分配条[]; 留别线?: number }> {
   const 客户们 = [...new Set(客户们原)]; // 同一 id 出现两次只算一位（历史负责人只记一行）
   const 转了: string[] = [];
@@ -107,6 +107,7 @@ export async function 离职带走一批客户(
     转了.push(...段);
     // 1212A-70d：别线（和接手人不同线）的项目不随客户带走，和 带走一位 同一把尺（别线判，carry-over-db.ts），留在原负责人名下、可在离职交接页单独交给那条线的人
     const 别线ids = 带项目 && 判 ? new Set((await tx.project.findMany({ where: { AND: [{ customerId: { in: 段 } }, 判] }, select: { id: true } })).map((p) => p.id)) : new Set<string>();
+    for (const id of 已确认的项目) 别线ids.delete(id); // T-1752：确认过线的跟着走
     // 1212A-70f：留下的别线项目挂着的待办、跟进计划也留下（按客户 + 原负责人整批认，project/carry-stay.ts）
     const 留 = await 建留下判(tx, 段, 别线ids);
     const [计划们, 待办们] = await Promise.all([
@@ -120,7 +121,7 @@ export async function 离职带走一批客户(
     for (const 片 of 分片(待办们.filter((t) => !是将回收提醒(t.title)).map((t) => t.id))) await 标接手带来(tx, { 待办: 片 }, 从);
     if (带项目) {
       const 只本线 = async (w: Prisma.ProjectWhereInput): Promise<string[]> => (await tx.project.findMany({ where: w, select: { id: true } })).map((p) => p.id).filter((x) => !别线ids.has(x));
-      if (判 && 别线ids.size) 留别线 += (await tx.project.count({ where: { AND: [{ customerId: { in: 段 } }, 判, 留别线项目条件([从])] } }));
+      if (判 && 别线ids.size) 留别线 += (await tx.project.findMany({ where: { AND: [{ customerId: { in: 段 } }, 判, 留别线项目条件([从])] }, select: { id: true } })).filter((p) => 别线ids.has(p.id)).length;
       // 同事负责、正在待分配的：先查（他自己的转完也归接手人，不能混进来）
       const 待分配 = (await tx.project.findMany({ where: { customerId: { in: 段 }, ...项目不在公海, awaitAssignAt: { not: null }, ownerId: { notIn: [从, ""] } }, select: { id: true, ownerId: true, customerId: true } })).filter((p) => !别线ids.has(p.id));
       for (const 片 of 分片(await 只本线({ customerId: { in: 段 }, ...项目不在公海, ownerId: 从 }))) await 转项目(tx, { id: { in: 片 }, ...项目不在公海, ownerId: 从 }, 到, 操作人, true, 离职交接痕);

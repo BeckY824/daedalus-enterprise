@@ -543,7 +543,12 @@ describe("四、预计成交金额只读、合并、补底价提醒、财务不�
 
   it("首页 AI 查提成表按行为验：两位财务查得到提成行（开关开 / 关都一样，T-0723），系统管理员照旧查得到", async () => {
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 80000, fixedAt: 时(-5), fixedDeal: 120000, fixedBase: 80000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 12000 } });
-    await prisma.entCommissionSplit.create({ data: { projectId: 项目id, userId: 销售.id, percent: 100, setById: 管.id } });
+    // 提成分配表只列组员那几行（负责人拿剩下的，T-1750）
+    const 组员 = (await prisma.user.create({ data: { email: "m1@x", name: "测试组员", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 组员, bizRole: "sales" } });
+    await prisma.projectMember.create({ data: { projectId: 项目id, userId: 组员, inviteStatus: "JOINED" } });
+    await prisma.entCommissionSplit.create({ data: { projectId: 项目id, userId: 组员, percent: 30, setById: 管.id } });
+    忘掉企业版范围();
     const 跑 = (工具: string, args: Record<string, unknown>, me: 人) =>
       以谁的身份(me.id, () => TOOLS.find((t) => t.name === 工具)!.run(args, { userId: me.id, userName: me.name, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] } as never));
     const 列 = async (表: string, u: 人) => {

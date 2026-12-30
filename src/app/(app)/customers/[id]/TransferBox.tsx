@@ -22,6 +22,8 @@ import { 原因缺话 } from "@/components/ReasonChips";
 import { WhyOff } from "@/components/SchemeC";
 import { 转让缺话 } from "@/lib/disabled-why";
 import { 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
+import { useCrossLine, type 跨线预看函数 } from "@/components/useCrossLine";
+import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 逐项选块, 说明框, 默认选, 随转的, 含勾选, type 逐项选择 } from "../TransferItemized";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 登录失效话 } from "@/lib/login-expired";
@@ -54,6 +56,7 @@ export default function TransferBox({
   原因选项, 门槛, 草稿键,
   取预览,
   做,
+  跨线,
   自动,
   最近,
   分错线,
@@ -80,8 +83,10 @@ export default function TransferBox({
   /** 原因填写开着（T-1041）：原因直接写（必填），带门槛；没给 = 照旧点选 */
   门槛?: 原因门槛;
   草稿键?: string;
-  取预览: (接手人: string) => Promise<转走项目预览 | null | undefined>;
-  做: (o: { value: string; label: string }, 原因: string | null, 方向?: 线, 逐项?: { 说明?: string; 随转?: string[] }) => Promise<转让结果>;
+  取预览: (接手人: string, 换线?: { 确认?: boolean; 随转?: string[] }) => Promise<转走项目预览 | null | undefined>;
+  /** T-1752：给了 = 接手人别线时框里做「业务线确认」 */
+  跨线?: { 客户: string; 预看: 跨线预看函数 };
+  做: (o: { value: string; label: string }, 原因: string | null, 方向?: 线, 逐项?: { 说明?: string; 随转?: string[]; 确认?: 线确认[] }) => Promise<转让结果>;
   /** 市场成员转暂不分配的客户才给：摆「指定分配 / 自动分配」。取预览 = 还没挑人时会一起转走的项目 */
   自动?: {
     做: (原因: string | null, 方向?: 线) => Promise<转让结果>; 取预览: () => Promise<转走项目预览 | null | undefined>;
@@ -160,9 +165,20 @@ export default function TransferBox({
   const 原因齐 = 门槛 ? !手填缺 : !选 || 选 !== 其他项 || hasVisibleText(写);
   /** 接手人选好了、预览没回来：原因区只显示加载态，预览说了算是单选还是必填输入框（已选 / 已填的留着） */
   const 等预览 = !自动中 && !!谁 && !(!!预览 && 预览.谁 === 谁);
-  const 能发 = (自动中 || !!谁) && !等预览 && 原因齐 && !忙 && (!要说明 || hasVisibleText(写));
+  const 跨 = useCrossLine({ 开: open, 预看: 跨线?.预看, 接手人: 自动中 ? undefined : 谁, 客户: 跨线 ? [跨线.客户] : [], 随转: 随转的(逐项), 忙 });
+  // 业务线选齐了按换线后的规则重取一次「一起转」；只换预览，不重置逐项（重置会和上面的预看来回打）
+  const 带线 = 跨.齐 && 谁 ? JSON.stringify([谁, 随转的(逐项)]) : null;
+  useEffect(() => {
+    if (!带线) return;
+    let 作废 = false;
+    const [人, 随转] = JSON.parse(带线) as [string, string[]];
+    取预览(人, { 确认: true, 随转 }).then((x) => { if (!作废) set预览({ 谁: 人, 说: 转走项目说法(x), 原: x }); }, () => {});
+    return () => { 作废 = true; };
+  }, [带线, 取预览]);
+  const 原能发 = (自动中 || !!谁) && !等预览 && 原因齐 && (!要说明 || hasVisibleText(写));
+  const 能发 = 原能发 && !忙 && !跨.缺话;
   /** 确认键为什么灰（T-0456）：和 能发 同一组条件 */
-  const 灰因 = 忙 || 能发 ? null : 转让缺话({ 要选人: !自动中 && !谁, 等预览, 原因缺: 原因齐 ? null : 手填缺 ?? 原因缺话({ 选项: 原因选项, 叫: "转让原因" }, 选, 写), 要说明, 说明: 写 });
+  const 灰因 = 忙 || 能发 ? null : 原能发 ? 跨.缺话 : 转让缺话({ 要选人: !自动中 && !谁, 等预览, 原因缺: 原因齐 ? null : 手填缺 ?? 原因缺话({ 选项: 原因选项, 叫: "转让原因" }, 选, 写), 要说明, 说明: 写 });
   const 说 = 自动中 ? 自动预览?.说 ?? null : 预览 && 预览.谁 === 谁 ? (预览.原 ? 转走项目说法(含勾选(预览.原, 逐项)) : 预览.说) : null;
   /** 「一起转」那格：还在取 / 取到了 */
   const 取到了 = 自动中 ? !!自动预览 : !!预览 && 预览.谁 === 谁;
@@ -183,12 +199,12 @@ export default function TransferBox({
     let r: 转让结果;
     const 因 = 要说明 ? null : 门槛 ? 规整手填原因(写) || null : 原因选项.length ? 合其他(选, 补) : null;
     try {
-      r = 自动中 && 自动 ? await 自动.做(因, 向 ?? undefined) : await 做(o!, 因, 定向中 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 ? { 说明: 写.trim(), 随转: 随转的(逐项) } : undefined);
+      r = 自动中 && 自动 ? await 自动.做(因, 向 ?? undefined) : await 做(o!, 因, 定向中 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 || 跨.确认.length ? { ...(要说明 ? { 说明: 写.trim(), 随转: 随转的(逐项) } : { 随转: 随转的(逐项) }), ...(跨.确认.length ? { 确认: 跨.确认 } : {}) } : undefined);
     } catch (出错) {
       r = { ok: false, error: (await 登录失效话()) ?? 动作出错话(出错, "没转成，请稍后再试") };
     }
     set忙(false);
-    if (!r.ok) return void set错(r.error);
+    if (!r.ok) { 跨.重查(); return void set错(r.error); }
     稿.存好了();
     if (r.话) return void set发出(r.话);
     onClose();
@@ -250,7 +266,7 @@ export default function TransferBox({
               placeholder="选接手人"
               options={标收回(列的候选, 放回过, true)}
               value={谁}
-              onChange={(v: string) => set谁(v)}
+              onChange={(v: string) => { set谁(v); set逐项({}); }}
               aria-label="转给谁"
               disabled={忙}
               className="cd-transfer-v"
@@ -320,6 +336,7 @@ export default function TransferBox({
               </ul>
             </div>
           )}
+          {跨.块}
           {要说明 && (
             <div className="cd-transfer-row">
               <span className="cd-transfer-k">同事项目</span>

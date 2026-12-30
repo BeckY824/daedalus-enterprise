@@ -5,7 +5,8 @@ import { 页面可自动分配 } from "@/lib/enterprise/cust-auto-assign";
 import { 要按方向指定, 指定方向候选表, 指定方向暂停灰显表 } from "@/lib/enterprise/assign-direction-pick";
 import { 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
 import { 刚放回过 } from "@/lib/enterprise/pool-just-released";
-import { 同线可选人 } from "@/lib/enterprise/owner-same-line-pick";
+import { 两线可选人 } from "@/lib/enterprise/owner-same-line-pick";
+import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 
 export async function 转让框料(
   me: Awaited<ReturnType<typeof requireUser>>,
@@ -21,9 +22,9 @@ export async function 转让框料(
   const 指定定向 = 定向项目
     ? { 候选表: await 指定方向候选表(await 读组织()), 暂停候选表: await 指定方向暂停灰显表(await 读组织()), 默认方向: await 客户默认分配方向(await 读组织(), customer.id, me.id, 定向项目) }
     : undefined;
-  // 1212A-70c：转让框候选只列同线的人（服务端算好下发）
+  // T-1752：转让框两条线的人都列（服务端算好下发）；跨线的在框里做「业务线确认」
   const 转让同线 = 企 && !customer.pool
-    ? { ...(await 同线可选人({ 客户: [customer.id] }, customer)), 放回过: await 刚放回过(me, [customer.id], [], new Date(), true, customer.salesOwnerId ? [{ id: customer.id, salesOwnerId: customer.salesOwnerId, pool: null }] : undefined).catch((e) => { console.warn("[转让框] 刚收回提示没查到：", e instanceof Error ? e.message : e); return {}; }) }
+    ? { ...(await 两线可选人({ 客户: [customer.id] }, customer)), 放回过: await 刚放回过(me, [customer.id], [], new Date(), true, customer.salesOwnerId ? [{ id: customer.id, salesOwnerId: customer.salesOwnerId, pool: null }] : undefined).catch((e) => { console.warn("[转让框] 刚收回提示没查到：", e instanceof Error ? e.message : e); return {}; }) }
     : undefined;
-  return { 能自动分, 指定定向, 转让同线 };
+  return { 能自动分, 指定定向, 转让同线, 转让两样: { 转让同线, 跨线预看: 转让同线 ? 跨线预看 : undefined } };
 }

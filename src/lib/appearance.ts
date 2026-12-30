@@ -12,6 +12,7 @@
  * 以及界面质感（surface，12-25 起只剩玻璃）：存量的这几项一律不读、不报错，界面照默认那套。
  */
 
+import { 轻量类 } from "./lite-class";
 import { 名单宽预设段 } from "./roster-width";
 
 export const 外观键 = "daedalus.appearance";
@@ -64,6 +65,31 @@ export function 读外观(raw: string | null | undefined): 外观 {
   return { mode: 明暗表.some((x) => x.key === v.mode) ? (v.mode as 明暗) : 默认外观.mode };
 }
 
+/**
+ * 老电脑轻量显示（T-1763）和实底。
+ * lite-fx：电脑（精确指针）且核数 ≤ 4 或内存 ≤ 4G——不画毛玻璃和动画（styles/31-lite.css、reduced-motion.ts）。取不到核数不挂。
+ *   服务端环境变量 CRM_LITE_FX=0 时 <html> 带 data-lite="off"，谁都不挂（出问题时的总开关；端到端检查也用它，跑机只有 4 核）
+ * solid-bg：lite-fx 或系统开了「减少透明度」——层面退回实底（01-tokens.css、12-antd-skin.css 只认这一个类，实底只写一份）
+ */
+export { 轻量类 };
+export const 实底类 = "solid-bg";
+const 少透明查询 = "(prefers-reduced-transparency: reduce)";
+const 轻量段 = `try{var n=navigator,q=function(s){try{return matchMedia(s).matches}catch(_){return false}},L=e.dataset.lite!=="off"&&q("(pointer: fine)")&&n.hardwareConcurrency>0&&(n.hardwareConcurrency<=4||n.deviceMemory<=4);if(L)e.classList.add(${JSON.stringify(轻量类)});if(L||q(${JSON.stringify(少透明查询)}))e.classList.add(${JSON.stringify(实底类)});}catch(_){}`;
+
+/** 开着页面时系统的「减少透明度」换了：实底跟着换（lite-fx 的机器一直挂着）。返回取消函数 */
+export function 听实底(el: HTMLElement = document.documentElement) {
+  try {
+    const q = matchMedia(少透明查询);
+    const 换 = () => {
+      el.classList.toggle(实底类, q.matches || el.classList.contains(轻量类));
+    };
+    q.addEventListener("change", 换);
+    return () => q.removeEventListener("change", 换);
+  } catch {
+    return () => {};
+  }
+}
+
 /** 把外观挂到 <html> 上 */
 export function 挂外观(a: 外观, el: HTMLElement = document.documentElement) {
   el.dataset.mode = 解明暗(a.mode);
@@ -74,6 +100,6 @@ export function 挂外观(a: 外观, el: HTMLElement = document.documentElement)
  * 认值的规矩和 读外观 / 解明暗 同一套（tests/appearance.test.ts 两边对一遍）。
  * Windows 上（网页和桌面端都算）顺手挂 os-win：globals.css 只有「压深浅灰字」那条不限 .shell-desktop，
  * 网页版在 Windows 上也要同样的字色；别的 os-win 规则都限在 .shell-desktop 里，网页不受影响。
- * 低配机挂 lite-fx 那段 11-23（D-55）随毛玻璃一起删了：全站没有 backdrop-filter，不用再按 CPU / 内存退回实色
+ * 老电脑在这里挂 lite-fx（见上面 轻量段），首次绘制前就在，不闪
  */
-export const 外观预设脚本 = `(function(){try{var d=${JSON.stringify(默认外观)},v={};try{v=JSON.parse(localStorage.getItem(${JSON.stringify(外观键)})||"{}")||{};}catch(_){}var e=document.documentElement;var M=${JSON.stringify(明暗表.map((x) => x.key))},m=M.indexOf(v.mode)>-1?v.mode:d.mode;if(m==="system"){m="light";try{if(matchMedia(${JSON.stringify(系统暗查询)}).matches)m="dark";}catch(_){}}e.dataset.mode=m;if(/Windows/.test(navigator.userAgent))e.classList.add("os-win");${名单宽预设段}}catch(_){}})();`;
+export const 外观预设脚本 = `(function(){try{var d=${JSON.stringify(默认外观)},v={};try{v=JSON.parse(localStorage.getItem(${JSON.stringify(外观键)})||"{}")||{};}catch(_){}var e=document.documentElement;var M=${JSON.stringify(明暗表.map((x) => x.key))},m=M.indexOf(v.mode)>-1?v.mode:d.mode;if(m==="system"){m="light";try{if(matchMedia(${JSON.stringify(系统暗查询)}).matches)m="dark";}catch(_){}}e.dataset.mode=m;if(/Windows/.test(navigator.userAgent))e.classList.add("os-win");${轻量段}${名单宽预设段}}catch(_){}})();`;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useReducedMotion } from "motion/react";
+import { useSystemReducedMotion } from "@/lib/reduced-motion";
 import type { BriefRecord } from "@/lib/ai-draft";
 import { MdBlock } from "@/components/Markdown";
 import { 起出字, 收到, 走一拍, 放完, 还在动, 块们, type 出字状态 } from "@/lib/stream-reveal";
@@ -32,7 +32,7 @@ export default function StreamMarkdown({
   /** 每放出一截调一次。TurnView 拿它跟着往下滚：字是按帧放出来的，只跟「到了」会差最后一截 */
   出字了?: () => void;
 }) {
-  const 少动 = useReducedMotion();
+  const 少动 = useSystemReducedMotion();
   const 目标 = text.replace(/\r/g, "");
   const [快照, 设快照] = useState<出字状态>(() => 起出字(目标, 流着));
   /** 出字器的真实状态：token 一到就更新，但不重渲；每帧走一拍，放出了字才同步到 快照 */

@@ -15,6 +15,8 @@ services:
       # 首次启动 admin 的密码。默认 admin123 是为了上手即用，登录后请立刻改掉
       INIT_PASSWORD: "${INIT_PASSWORD:-admin123}"
       COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+      # 老电脑自动简洁显示的总开关：填 0 关掉（T-1763）
+      CRM_LITE_FX: "${CRM_LITE_FX:-}"
       LLM_API_KEY: "${LLM_API_KEY:-}"
       LLM_BASE_URL: "${LLM_BASE_URL:-}"
       LLM_MODEL: "${LLM_MODEL:-}"

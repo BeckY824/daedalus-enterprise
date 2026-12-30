@@ -71,6 +71,7 @@ export default defineConfig({
       AUTH_SECRET: "e2e-only-secret-not-used-in-production-0123456789",
       // 用 http 访问，cookie 不能带 Secure，否则浏览器直接丢掉、表现为登录不上
       COOKIE_SECURE: "false",
+      CRM_LITE_FX: "0", // 跑机 4 核会被当成老电脑，检查要看平常的样子（T-1763）
       // 服务端和浏览器同一个时区（use.timezoneId 是 Asia/Shanghai，托管版容器也是 TZ=Asia/Shanghai）：
       // 不钉的话服务端跟着跑测试那台机器的时区，日期渲染两边不一样，客户详情等页面 hydration 报错（非北京时区的机器上红）
       TZ: "Asia/Shanghai",

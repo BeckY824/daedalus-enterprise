@@ -126,7 +126,8 @@ describe("T-0901 可点的东西不画蓝框", () => {
   });
   it("水波在 antd 配置里关（包在组件树外的 Modal.confirm 也关），不靠样式藏", () => {
     const 配 = 读("src/components/AntdConfig.tsx");
-    expect(配.match(/wave=\{关水波\}/g)).toHaveLength(2);
+    expect(配.match(/wave=\{关水波\}/g)).toHaveLength(1);
+    expect(配).toMatch(/holderRender: \(里\) => <AntdConfig>\{里\}<\/AntdConfig>/);
     expect(配).toMatch(/const 关水波 = \{ disabled: true \}/);
     expect(globals).not.toMatch(/ant-wave/);
   });
@@ -137,7 +138,6 @@ describe("T-0901 可点的东西不画蓝框", () => {
       "src/app/(app)/coach-preview/CoachPreviewView.tsx": [1, ":root:root .cp-input:focus"],
       "src/app/(app)/dashboard/ChatHead.tsx": [1, ":root:root .cli-head-in"],
       "src/app/(app)/dashboard/ConversationList.tsx": [1, ":root:root .chat-row-edit"],
-      "src/app/(app)/settings/ReceiveCalendar.tsx": [2, ":root:root :is(.rs-pick, .rs-save, .receive-leave) input:focus"],
       "src/app/(app)/settings/SettingsView.tsx": [1, ".set-search:focus"],
       "src/components/AskBox.tsx": [1, ".cli-input:has(textarea:focus)"],
       "src/components/CommandBar.tsx": [1, ".cmdk-in input"],

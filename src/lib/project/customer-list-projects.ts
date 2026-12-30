@@ -45,7 +45,7 @@ export async function 我能看的项目们(me: 谁, where: Prisma.ProjectWhereI
 
 /**
  * 一位客户有几个我能看的项目时，「当前节点」写哪一个（11-12 用户定「按第 1 种做」）：最近有动静的那个——
- * 「最近有动静」沿用项目列表默认排序、客户详情页签顺序的口径（Project.updatedAt，list.ts 默认序）；
+ * 「最近有动静」沿用项目看板、客户详情页签顺序的口径（Project.updatedAt，list.ts 默认序）；
  * 一样新的取节点更靠后的那个（nodes.ts 节点序号：线索 → 商机 → 订单、阶段里按字典顺序）
  */
 export function 最近有动静的<T extends { phase: string; node: string; result: string | null; updatedAt: Date }>(们: readonly T[]): T | null {

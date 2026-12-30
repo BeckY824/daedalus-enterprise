@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { 轻量类 } from "./lite-class";
 
 /**
  * 系统「减弱动态」开没开。原来登录页、手机端各写一份订阅，记录页、计划页各自现读，四处一个意思。
@@ -16,10 +17,15 @@ const 订 = (cb: () => void) => {
   m.addEventListener("change", cb);
   return () => m.removeEventListener("change", cb);
 };
-const 读 = () => window.matchMedia(少动查询).matches;
+const 读 = () => 轻量() || window.matchMedia(少动查询).matches;
 
 export function useSystemReducedMotion(服务端 = false) {
   return useSyncExternalStore(订, 读, () => 服务端);
+}
+
+/** 老电脑轻量显示（lib/appearance.ts 首次绘制前挂的 lite-fx）和系统「减弱动态」同一口径 */
+export function 轻量(): boolean {
+  return typeof document !== "undefined" && !!document.documentElement?.classList?.contains(轻量类);
 }
 
 /** 这一刻开没开——点击、进页滚动这类一次性的地方现读，不用订阅 */

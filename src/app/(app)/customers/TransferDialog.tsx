@@ -37,6 +37,8 @@ import { 按方向挑, 指定方向话, type 指定候选表 } from "@/lib/enter
 import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 方向限制, type 标签分布 } from "@/lib/enterprise/direction-label";
 import { 真回车 } from "@/lib/enter-key";
+import { useCrossLine, type 跨线预看函数 } from "@/components/useCrossLine";
+import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 
 export type 人 = { value: string; label: string };
 /** 批量自动分配预看：勾的里能自动分的有几位、不能的是谁为什么 */
@@ -76,6 +78,7 @@ export default function TransferDialog({
   标签分布,
   取离职数,
   分错客户,
+  跨线,
 }: {
   open: boolean;
   onClose: (成了: boolean) => void;
@@ -85,7 +88,9 @@ export default function TransferDialog({
   人们?: 人[];
   固定人?: 人;
   /** 换人就现取「会一起转走的项目」；不给 = 不说 */
-  取转走?: (人id: string) => Promise<转走项目预览 | null | undefined>;
+  取转走?: (人id: string, 换线?: { 确认?: boolean; 随转?: string[] }) => Promise<转走项目预览 | null | undefined>;
+  /** T-1752：给了 = 接手人别线时框里做「业务线确认」 */
+  跨线?: { 客户: string[]; 预看: 跨线预看函数 };
   /**
    * 转给这位要不要接手人确认（申请移交）。不给 = 看 取转走 回来的「要确认」（服务端同一个判定）；
    * 两边都说不清 = 生效那条写中性说法，不写错
@@ -100,7 +105,7 @@ export default function TransferDialog({
   自己?: string;
   /** 确认键的字；不给 = 「转给 X」 */
   是字?: string;
-  做: (人id: string, 原因: string | null, 方向?: 线, 逐项?: { 说明?: string; 随转?: string[] }, 去掉?: string[]) => 做的结果 | Promise<做的结果>;
+  做: (人id: string, 原因: string | null, 方向?: 线, 逐项?: { 说明?: string; 随转?: string[]; 确认?: 线确认[] }, 去掉?: string[]) => 做的结果 | Promise<做的结果>;
   /** 这次一起转几位。给了、且 做 回 挡住（被公海转回冷却整批拦下的那几位）= 框里给「去掉这 N 位，转其余 M 位」（T-1217） */
   位数?: number;
   /**
@@ -247,6 +252,8 @@ export default function TransferDialog({
     };
   }, [open, 谁, 取转走]);
 
+  const 跨 = useCrossLine({ 开: open, 预看: 跨线?.预看, 接手人: 自动中 ? undefined : 谁, 客户: 跨线?.客户 ?? [], 随转: 随转的(逐项), 忙, 取转走, 原: 转走?.原 });
+
   const 名 = 固定人?.label ?? 人们.find((p) => p.value === 谁)?.label ?? "";
   const 要原因 = (!!门槛 || 原因选项.length > 0) && (自动中 || 谁 !== 自己);
   /** 两种原因框共用这一份草稿（键按客户，本人账号在 useFormDraft 里分）：和详情页 TransferBox 同一份 */
@@ -261,12 +268,12 @@ export default function TransferDialog({
   const 原因齐 = 门槛 ? !手填缺 : !要原因 || 选 !== 其他项 || hasVisibleText(写);
   const 转走好了 = !取转走 || (转走 && 转走.谁 === 谁);
   /** 勾了随客户转的同事项目算进「会一起转走的 N 个项目」 */
-  const 转走说法 = 转走?.原 ? 转走项目说法(含勾选(转走.原, 逐项)) : 转走?.说法;
+  const 转走说法 = 跨.显原 ? 转走项目说法(含勾选(跨.显原, 逐项)) : 转走?.说法;
   /** 接手人选好了、服务端预览没回来：原因区只显示加载态（预览说了算是单选还是必填输入框），已选 / 已填的内容留着 */
   const 等预览 = !自动中 && !!谁 && !!取转走 && !转走好了;
-  const 能转 = (自动中 || !!谁) && !(定向 && 限.混话) && !等预览 && 原因齐 && !忙 && (!要说明 || hasVisibleText(写));
+  const 能转 = (自动中 || !!谁) && !(定向 && 限.混话) && !等预览 && 原因齐 && !忙 && (!要说明 || hasVisibleText(写)) && !跨.缺话;
   /** 确认键为什么灰（T-0456）：和 能转 同一组条件 */
-  const 灰因 = 忙 || 能转 ? null : 转让缺话({ 要选人: !自动中 && !谁, 混线话: 定向 && 限.混话, 等预览, 原因缺: 原因齐 ? null : 手填缺 ?? 原因缺话({ 选项: 原因选项, 叫: "转让原因" }, 选, 写), 要说明, 说明: 写 });
+  const 灰因 = 忙 || 能转 ? null : 转让缺话({ 要选人: !自动中 && !谁, 混线话: 定向 && 限.混话, 等预览, 原因缺: 原因齐 ? null : 手填缺 ?? 原因缺话({ 选项: 原因选项, 叫: "转让原因" }, 选, 写), 要说明, 说明: 写 }) ?? 跨.缺话;
   /** true 要确认 / false 直接生效 / undefined 说不清（还在取、取不到） */
   const 是申请: boolean | undefined = !谁 ? undefined : 申请 ?? (转走好了 ? 转走?.要确认 : undefined);
 
@@ -288,20 +295,25 @@ export default function TransferDialog({
     set分完(r);
   }
 
-  async function 转(去掉?: string[]) {
+  async function 转(本次?: string[]) {
     if (自动中) return 自动分();
     if (!能转 || !谁) return;
     set忙(true);
     set错("");
     let 拦下: string[] = [];
+    const { 去掉, 确认 } = 跨.交(本次);
     const 因 = await 跑出原因(async () => {
-      const r = await 做(谁, 要原因 && !要说明 ? 交的原因() : null, 定向 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 ? { 说明: 写.trim(), 随转: 随转的(逐项) } : undefined, 去掉);
+      const r = await 做(谁, 要原因 && !要说明 ? 交的原因() : null, 定向 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 || 确认.length ? { ...(要说明 ? { 说明: 写.trim(), 随转: 随转的(逐项) } : {}), ...(确认.length ? { 确认 } : {}) } : undefined, 去掉);
       拦下 = (r && "挡住" in r && r.挡住) || [];
       return r;
     });
     set挡(拦下.length ? [...(去掉 ?? []), ...拦下] : []);
     set忙(false);
-    if (因) return set错(因);
+    if (因) {
+      // 冷却整批拦下的不重看：已选的还有效，「去掉这 N 位」接着用；别的拒法重看一次（线可能刚被改过）
+      if (!拦下.length) 跨.重查();
+      return set错(因);
+    }
     稿.存好了(); // 转成了才删草稿；被挡回来原因还在
     onClose(true);
   }
@@ -462,6 +474,7 @@ export default function TransferDialog({
                 options={标收回(列的人们, 同线?.放回过, !批量)}
                 onChange={(v) => {
                   set谁(v);
+                  if (跨线) set逐项({});
                   set错("");
                 }}
               />
@@ -505,6 +518,7 @@ export default function TransferDialog({
               </li>
             </ul>
           )}
+          {跨.块}
           {要说明 && 批量 && <div className="cd-transfer-mut" role="note">一次转多位客户时，同事在推的项目都保留原负责人；要一起转请一位一位转</div>}
           {要说明 && <逐项选块 预览={转走?.原} 选={逐项} 改={set逐项} 忙={忙} />}
           {(要说明 || (!!门槛 && (谁 || 自动中) && 要原因) || 选 === 其他项) && 稿.提示}

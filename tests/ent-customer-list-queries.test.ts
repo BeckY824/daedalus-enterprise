@@ -118,7 +118,8 @@ const 客户列表三态开着上限 = 客户列表查询上限 + 2;
  * 12-02 历史成交・无合同（E-672 第四节）：按展示金额分组再多 1 句数标记单的个数（只数 source 为该值、订单、合同金额空的），22 → 23、24 → 25
  */
 // 12-06 叠加预演：教练申请入项目组（P-教练-28，9c525bf83）列表取数多一句 待我批的申请（项目负责人收件箱，读 ProjectMember 待批行；和 待我回的邀请 条件不同、不并），24 → 25、26 → 27
-const 项目页查询数 = 25; // E-846：多一句「我建的别人负责的」候选（不带筛选，走 creatorId 索引）
+// 12-30 列表加「联系电话」一列（T-1760，员工要的）：这一页客户的主联系人号码一句、只因市场下级建项目才看得到的一句（打码用），两句并行，不随行数涨，25 → 27
+const 项目页查询数 = 27; // E-846：多一句「我建的别人负责的」候选（不带筛选，走 creatorId 索引）
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, managerId: string | null = null): Promise<人> => {

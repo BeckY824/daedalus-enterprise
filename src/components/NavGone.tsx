@@ -6,6 +6,7 @@ import { useBusiness } from "@/lib/business-client";
 import { useNavGo } from "@/lib/nav-pending";
 import { 留落地话 } from "@/lib/landing-note";
 import { 左栏回来的根, 忘导航, 送回地址 } from "@/lib/list-return";
+import { 正在离开 } from "@/lib/leaving";
 
 /**
  * 包在「打不开」的页外面（404、教练范围外）。点左栏回到上次那条、它已经删了 / 转走 / 看不到了（T-0903 第 5 条）：
@@ -18,7 +19,8 @@ export default function NavGone({ children }: { children?: ReactNode }) {
   const 跳 = useNavGo();
   const [去] = useState(() => {
     const 根 = typeof window === "undefined" ? null : 左栏回来的根(pathname);
-    if (!根 || 根 === pathname) return null;
+    // 刚办完、自己正要跳走（lib/leaving.ts）：跳去哪、留哪句话归办的那一处，这里不插手
+    if (!根 || 根 === pathname || 正在离开(pathname)) return null;
     return 送回地址(根);
   });
   useEffect(() => {
