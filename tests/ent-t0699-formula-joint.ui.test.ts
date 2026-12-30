@@ -64,7 +64,7 @@ const 桩: Plugin = { name: "t0699joint", setup(b) {
   stub(/^@\/components\/NavProgress$/, "export const LinkPending=()=>null;");
   stub(/commission-formula-actions$/, "export const 公式没固定名单=async id=>{(window.__查名单??=[]).push(id);return window.__名单??{ok:true,单:null}};export const 存提成公式=x=>window.__存真(x);export const 读公式试算=async(id,f)=>{const r=await window.__试真(id,f);return r.ok?{...r,项目们:r.项目们.map(p=>({...p,取值:{...p.取值,费用:new Map(p.取值.费用)}}))}:r};");
   stub(/commission-actions$/, "const f=async()=>({ok:true});export const 改按人提成比例=f,存项目底价=f,存提成分配=f,更正实际提成=f;");
-  stub(/(^|\/)\.\.\/actions$/, "const f=async()=>({ok:true});export const 标项目提成已线下结清=f,判项目提成待判定=f;");
+  stub(/(^|\/)\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, "const f=async()=>({ok:true});export const 标项目提成已线下结清=f,判项目提成待判定=f;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

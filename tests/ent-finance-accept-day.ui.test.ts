@@ -9,7 +9,7 @@ const T = 1_900_000_000_000 + 9 * 3_600_000, 天 = 86_400_000;
 const 日 = (n: number) => 北京日(new Date(T + n * 天));
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "stub", setup(b) {
-  b.onResolve({ filter: /^\.\/accept-day-actions$/ }, (a) => ({ path: a.path, namespace: "stub" }));
+  b.onResolve({ filter: /^\.\/accept-day-actions$|^@\/packs\/finance\/ui\/projects\/id\/finance\/accept-day-actions$/ }, (a) => ({ path: a.path, namespace: "stub" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export const 改验收日期Action=async(id,d)=>{(window.交过||=[]).push([id,d]);return {ok:true}};" }));
 } };
 beforeAll(async () => {

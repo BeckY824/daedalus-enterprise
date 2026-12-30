@@ -12,8 +12,8 @@ const plugin: Plugin = { name: "price-hit-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>'/projects';export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^next\/dynamic$/, "import React from 'react';export default function d(f){const L=React.lazy(f);return p=><React.Suspense fallback={null}><L {...p}/></React.Suspense>}");
-  stub(/^\.\/price-actions$/, "export const 读请财务填Action=async()=>'可请',请财务填Action=async()=>'已提醒',存建议价Action=async()=>({ok:true}),存比价汇率Action=async()=>({ok:true});");
-  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `
+  stub(/^\.\/price-actions$|^@\/packs\/finance\/ui\/projects\/id\/finance\/price-actions$/, "export const 读请财务填Action=async()=>'可请',请财务填Action=async()=>'已提醒',存建议价Action=async()=>({ok:true}),存比价汇率Action=async()=>({ok:true});");
+  stub(/^\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `
     export const 编辑项目=async()=>({ok:true}),改项目画像Action=async()=>({ok:true}),勾项目交付=async()=>({ok:true}),补填项目底价=async()=>({ok:false,error:window.__缺汇率话});`));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

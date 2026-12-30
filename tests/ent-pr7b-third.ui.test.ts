@@ -22,7 +22,7 @@ const 桩: Plugin = { name: "pr7b-third", setup(b) {
     export const 传附件=async(挂,f)=>{await new Promise(r=>setTimeout(r,window.__传慢??400));const r=(window.__传回??{})[f.name];if(r)return r;return {ok:true,附件:{id:'n-'+f.name,name:f.name,mime:'application/pdf',size:10,有文件:true}}};`);
   stub(/useTransferConfirm$/, "export const useTransferConfirm=()=>({先问转走的项目:async()=>true});");
   stub(/commission-actions$/, "export const 存项目底价=async(id,v,看,式,币)=>{(window.__底价??=[]).push([id,v]);(window.__底价币??=[]).push(币);return window.__底价回??{ok:true}},更正实际提成=存项目底价,存提成分配=async(id,分)=>{window.__分=分;return window.__分回??{ok:true}};");
-  stub(/(^|\/)\.\.\/actions$/, `
+  stub(/(^|\/)\.\.\/actions$|^@\/app\/\(app\)\/projects\/actions$/, `
     export const patchCustomer=async(id,f,v)=>{(window.__改??=[]).push([f,v]);await new Promise(r=>setTimeout(r,300));return window.__改回??{ok:true}};
     export const 编辑项目=async()=>({ok:true});
     export const 撤回项目入组申请=async()=>({ok:true});

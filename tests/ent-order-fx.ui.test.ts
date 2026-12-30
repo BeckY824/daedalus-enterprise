@@ -8,7 +8,7 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "order-fx-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
-  stub(/^\.\.\/payment-actions$/, "export const 录赢单日汇率=async(...a)=>{(window.__录||=[]).push(a);return window.__录回??{ok:true}},重取赢单日汇率=async()=>{window.__重取数=(window.__重取数||0)+1;return window.__重取回??{ok:true,取到:true}};");
+  stub(/^\.\.\/payment-actions$|^@\/packs\/finance\/ui\/projects\/payment-actions$/, "export const 录赢单日汇率=async(...a)=>{(window.__录||=[]).push(a);return window.__录回??{ok:true}},重取赢单日汇率=async()=>{window.__重取数=(window.__重取数||0)+1;return window.__重取回??{ok:true,取到:true}};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

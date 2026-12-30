@@ -12,10 +12,10 @@ let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "recon-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷||0)+1}});");
-  stub(/^\.\/recon-actions$/, `
+  stub(/^\.\/recon-actions$|^@\/packs\/finance\/ui\/invoicing\/recon-actions$/, `
     const 段=(名)=>async(...a)=>{window.__调.push([名,...a]);await new Promise(r=>setTimeout(r,20));return window.__果[名].shift()};
     export const 写核对表一段=段('写'), 撤核对表一段=段('撤');`);
-  stub(/^\.\/import-unfixed-actions$/, "export const 导入没固定名单=async()=>({ok:true,单:null});");
+  stub(/^\.\/import-unfixed-actions$|^@\/packs\/finance\/ui\/settings\/import-unfixed-actions$/, "export const 导入没固定名单=async()=>({ok:true,单:null});");
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   stub(/^@\/components\/NavProgress$/, "export const LinkPending=()=>null;");
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
