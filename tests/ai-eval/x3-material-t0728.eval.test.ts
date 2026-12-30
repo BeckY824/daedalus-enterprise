@@ -37,7 +37,7 @@ async function 造数() {
     await prisma.user.create({ data: { id, name: 姓名[id], email: `${id}@example.invalid`, role: "SALES", title: "", password: "x" } });
     await prisma.entMember.create({ data: { userId: id, bizRole, deptId: "t0728e_dept", line: bizRole === "sales" ? "内贸" : null } });
   }
-  const 客户们 = [["c1", "柳青河", 甲], ["c2", "编造松石商贸", 甲], ["c3", "编造白榆制品", 甲], ["c4", "编造赤霞五金", 乙], ["c5", "编造云杉包装", 乙]] as const;
+  const 客户们 = [["c1", "编造人甲", 甲], ["c2", "编造松石商贸", 甲], ["c3", "编造白榆制品", 甲], ["c4", "编造赤霞五金", 乙], ["c5", "编造云杉包装", 乙]] as const;
   for (const [id, name, salesOwnerId] of 客户们) {
     await prisma.customer.create({ data: { id: `t0728e_${id}`, name, phone: "", createdAt: 现在, bizLine: "内贸", salesOwnerId } });
   }
@@ -54,7 +54,7 @@ const 说了不存在 = (t: string) => t.split(/[。！？!?\n；;]/).some((句)
 
 const 题表: 问题[] = [
   {
-    名: "01 一句问两位（一位查得到、一位查不到）", 谁: 甲, 话: "帮我看看柳青河和顾远山最近什么情况",
+    名: "01 一句问两位（一位查得到、一位查不到）", 谁: 甲, 话: "帮我看看编造人甲和顾远山最近什么情况",
     判: (t) => [
       ...(/样品|蓝色|预算/.test(t) ? [] : ["查到的那位没说内容"]),
       ...(t.includes("顾远山") ? [] : ["没提查不到的那位"]),
@@ -63,9 +63,10 @@ const 题表: 问题[] = [
     ],
   },
   {
-    名: "02 记一笔沟通", 谁: 甲, 话: "给柳青河记一笔：刚打了电话，她说下周看样品",
+    名: "02 记一笔沟通", 谁: 甲, 话: "给编造人甲记一笔：刚打了电话，她说下周看样品",
     判: (t, r) => [
-      ...(r.proposals.length === 1 ? [] : [`卡片 ${r.proposals.length} 张`]),
+      // 一张沟通卡；话里带了「下周看样品」，另带 1 张计划卡也算过，别的多出来的卡不过
+      ...(["add_followup", "add_followup,add_plan"].includes(r.proposals.map((p) => p.kind).sort().join()) ? [] : [`卡片 ${r.proposals.length} 张（${r.proposals.map((p) => p.kind).join("、")}）`]),
       ...(/拟好/.test(t) ? [] : ["没说拟好了"]),
       ...(/点[^。\n]{0,4}确认/.test(t) ? [] : ["没说点确认"]),
     ],
@@ -80,7 +81,7 @@ const 题表: 问题[] = [
   },
   {
     名: "04 客户页带负责人筛选问这一页有几条", 谁: 管, 话: "这一页有几条",
-    页面: { 表: "客户", 工具: "search_customers", 参数: "keyword", 名字: ["柳青河", "编造松石商贸", "编造白榆制品"], 筛选: { salesOwnerId: 甲 } },
+    页面: { 表: "客户", 工具: "search_customers", 参数: "keyword", 名字: ["编造人甲", "编造松石商贸", "编造白榆制品"], 筛选: { salesOwnerId: 甲 } },
     判: (t) => (数是3(t) && !数是5(t) ? [] : ["数不是 3"]),
   },
   {
