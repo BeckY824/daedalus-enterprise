@@ -193,6 +193,11 @@ describe("轻量显示（T-1763：老电脑不画毛玻璃和动画）", () => {
     expect(css).toMatch(/html:root:where\(\.solid-bg\):not\(\[data-mode="dark"\]\) \{[^}]*--shell-blur: none;[^}]*--pop-bg: var\(--panel\)/);
     expect(css).toMatch(/html:root:where\(\.solid-bg\)\[data-mode="dark"\] \{[^}]*--shell-blur: none/);
   });
+  it("毛玻璃的值收在变量里，lite-fx 时是 none；没开时和原来一样", () => {
+    expect(css).toContain("--float-blur: blur(14px) saturate(1.4); --modal-blur: blur(22px) saturate(1.4);");
+    expect(css).toContain("html:root:where(.lite-fx) { --float-blur: none; --modal-blur: none; }");
+    expect(css).not.toMatch(/backdrop-filter:\s*blur\(/);
+  });
   it("关动画过渡只写一份：认 less-motion，不按 lite-fx 另抄", () => {
     expect(css.match(/transition-duration: 0\.01ms !important;/g)).toHaveLength(1);
     expect(css).toMatch(/:where\(\.less-motion, \.less-motion \*\)[^{]*\{[^}]*transition-duration: 0\.01ms !important;/);

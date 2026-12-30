@@ -43,7 +43,7 @@
    不支持模糊时底色仍有 97%；系统开了「减少透明度」是实底（01-tokens.css） */
 @media not (prefers-reduced-transparency: reduce) {
   html:root:root :is(.ant-modal-container, .ant-modal-content, .ant-drawer-content-wrapper, .ant-popover-container, .ant-popover-inner, .ant-dropdown-menu, .ant-select-dropdown, .ant-picker-panel-container, .ant-cascader-menus, .ant-message-notice-content, .ant-notification-notice, .undo-bar, .fbt, .dock-float, .guide-card, .profile-suggest-float, .copy-tip) {
-    -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+    -webkit-backdrop-filter: var(--modal-blur); backdrop-filter: var(--modal-blur);
   }
   html:root:root :is(.ant-drawer-content, .ant-drawer-section) { background: transparent; }
   /* 彩色小字深一档（只浅色）。antd 在每个组件根上重设自己的变量，所以里面带 css-var 的也要一起盖 */

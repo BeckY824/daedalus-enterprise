@@ -6,6 +6,7 @@
 @font-face { font-family: "Daedalus YaHei"; src: local("Microsoft YaHei UI Bold"), local("MicrosoftYaHeiUI-Bold"), local("Microsoft YaHei Bold"), local("MicrosoftYaHei-Bold"); font-weight: 451 900; }
 
 :root {
+  --float-blur: blur(14px) saturate(1.4); --modal-blur: blur(22px) saturate(1.4);
   -webkit-tap-highlight-color: transparent; /* 安卓点按钮、链接时浏览器闪一块浅蓝：不要（T-0901，会继承，全站生效） */
   /* ---------- 色板 ----------
      十组，每组「底 / 字 / 线」齐全。页面里不再出现裸 hex。
@@ -306,6 +307,8 @@
 @media (prefers-reduced-transparency: no-preference) {
   html:root:where(:not(.solid-bg)):not([data-mode="dark"]) .pane { --row-hover: rgb(15 23 42 / 5%); }
 }
+/* 小浮层、弹层的毛玻璃值只在这里写；老电脑（lite-fx）不画。外壳那层走 --shell-blur，solid-bg 时已是 none */
+html:root:where(.lite-fx) { --float-blur: none; --modal-blur: none; }
 html:root:where(.solid-bg):not([data-mode="dark"]) {
   --shell-pane-on-bg: var(--brand-bg);
   --shell-gap-bg: rgb(243 244 248); --shell-pane-bg: var(--panel); --shell-card-bg: var(--panel); --card-sub: rgb(247 248 251); --shell-blur: none; --batch-bg: var(--panel); --pop-bg: var(--panel);
