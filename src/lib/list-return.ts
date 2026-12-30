@@ -13,6 +13,7 @@
   11-20 用户：「之前筛选栏的保持，对其他页面也一样」——线索、渠道、联系人、跟进四张列表也记地址、滚动（29R 推广）。
   它们没有自己的详情页，点进去的是客户 / 项目详情：从那儿回来滚回原位，详情页「回到…」回最近看的那张列表
 */
+import { 停跟随 } from "./scroll-follow";
 import { 项目视图参数 } from "@/lib/enterprise/project-view";
 import { 内滚容器, 放内滚, type 内滚 } from "./list-return-inner";
 export { 内滚位, type 内滚 } from "./list-return-inner";
@@ -409,8 +410,10 @@ export function 滚回(y: number, 完了: () => void, now: () => number = () => 
   const 人动了 = () => (停 = true);
   const 事件 = ["wheel", "touchstart", "keydown", "mousedown"] as const;
   for (const e of 事件) window.addEventListener(e, 人动了, { passive: true, capture: true });
+  const 放跟随 = 停跟随();
   const 收 = () => {
     for (const e of 事件) window.removeEventListener(e, 人动了, { capture: true });
+    放跟随();
     完了();
   };
   let 帧 = 0;
