@@ -11,20 +11,21 @@ type 行 = Record<string, unknown>;
 /** 一个号：客1；「客户1」也认。括号放宽到模型常写错的几种（单层、圆括号、方头、中文方括号），类字加数字才算，正文里别的括号不动 */
 const 号 = String.raw`[客项沟](?:户|目|通)?\s*\d+`;
 const 隔 = String.raw`\s*(?:[、,，~\-–到至]|[\]］】)）]{1,2}\s*[\[［【(（]{1,2})?\s*`;
-const 身 = String.raw`[\[［【(（]{1,2}\s*${号}(?:${隔}(?:${号}|(?<=[、,，~\-–到至]\s*)\d+))*\s*`;
+const 身 = String.raw`[\[［【(（]{1,2}\s*(?:记号[:：]?\s*)?${号}(?:${隔}(?:${号}|(?<=[、,，~\-–到至]\s*)\d+))*\s*`;
 const 右 = String.raw`[\]］】)）]`;
 const 记号 = new RegExp(`${身}${右}{1,2}`, "g");
 /** 逐字流用：刚好停在末尾的先不动，后面可能还有一个右括号 */
 const 写完的 = new RegExp(`${身}(?:${右}{2}|${右}(?!${右}|$))`, "g");
 const 里头 = String.raw`[客户项目沟通\d\s、,，~\-–到至\]］】)）\[［【(（]`;
 /** 流尾上可能是半截记号的：先扣着；到头了还只是半截、又看得出是记号的，丢掉 */
-const 可能半截 = new RegExp(String.raw`[\[［【(（]{1,2}\s*(?:[客项沟]${里头}*)?$`);
-const 丢掉半截 = new RegExp(String.raw`(?:[\[［【]{2}\s*(?:[客项沟]${里头}*)?|[\[［【(（]{1,2}\s*[客项沟](?:户|目|通)?\s*\d${里头}*)$`);
-/** 写完的记号后面可能还连着下一个（[[客1]][[客2]]）：不影响，逐个去掉 */
-export const 抠记号 = (s: string) => s.replace(记号, "").replace(丢掉半截, "");
-/** 模型给的参数里也可能带记号（提议卡点确认会写进库）：进工具前去掉 */
+const 可能半截 = new RegExp(String.raw`[\[［【(（]{1,2}\s*(?:记(?:号[:：]?)?\s*)?(?:[客项沟]${里头}*)?$`);
+const 丢掉半截 = new RegExp(String.raw`(?:[\[［【]{2}\s*(?:记号[:：]?\s*)?(?:[客项沟]${里头}*)?|[\[［【(（]{1,2}\s*[客项沟]\d${里头}*)$`);
+/** 双层方括号，或「客1」这种正文里没人会写的短写：一定是记号 */
+const 准是 = (m: string) => /^[\[［【]{2}/.test(m) || !/[客项沟](?:户|目|通|\s)/.test(m);
+const 双层方 = /^[\[［]{2}/;
+/** 模型给的参数里也可能带记号（提议卡点确认会写进库）：进工具前去掉。只去双层方括号，「样例（项目2）」是人家的字 */
 const 去深 = (v: unknown): unknown =>
-  typeof v === "string" ? v.replace(记号, "") : Array.isArray(v) ? v.map(去深) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, 去深(x)])) : v;
+  typeof v === "string" ? v.replace(记号, (m) => (双层方.test(m) ? "" : m)) : Array.isArray(v) ? v.map(去深) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, 去深(x)])) : v;
 
 /** 别线公海、只给了名字的行：查询工具自己登记，这里不给记号（行上没有别的特征可认） */
 const 只给名的 = new WeakSet<object>();
@@ -64,7 +65,19 @@ export function 新引() {
     }
     return 号;
   };
+  /** 「（客户 3）」多半是人话里的数；前面紧挨着的正是 3 号那位的名字，才是记号 */
+  const 该去 = (m: string, 前: string) => {
+    if (准是(m)) return true;
+    const [, 类, 数] = /([客项沟])(?:户|目|通)?\s*(\d+)/.exec(m) ?? [];
+    const 名 = 号表.get(类 + 数)?.name;
+    return !!名 && [名, 裸名(名)].some((x) => 前.trimEnd().endsWith(x));
+  };
+  /** 前文 = 这段之前已经给出去的字（逐字流用） */
+  const 去记号 = (s: string, 式: RegExp, 前文 = "") => s.replace(式, (m, 位: number) => (该去(m, 前文 + s.slice(0, 位)) ? "" : m));
+  const 抠 = (s: string, 前文 = "") => 去记号(s, 记号, 前文).replace(丢掉半截, "");
   return {
+    /** 整段抠干净（打算那一句用） */
+    抠: (s: string) => 抠(s),
     /** 模型给的参数进工具前去掉记号 */
     去: (args: 行) => 去深(args) as 行,
     /** 换成固定话时：上一版答话用的号作废 */
@@ -97,25 +110,31 @@ export function 新引() {
     滤(推: (s: string) => void) {
       let 扣着 = "";
       let 全 = "";
+      let 给了 = ""; // 已经推给人的末尾一截，认名字用
+      const 放出 = (t: string) => {
+        给了 = (给了 + t).slice(-200);
+        推(t);
+      };
       return {
         推入(t: string) {
           全 += t;
-          const s = (扣着 + t).replace(写完的, "");
+          const s = 去记号(扣着 + t, 写完的, 给了);
           const 切 = s.search(可能半截);
           扣着 = 切 < 0 ? "" : s.slice(切);
           const 放 = 切 < 0 ? s : s.slice(0, 切);
-          if (放) 推(放);
+          if (放) 放出(放);
         },
         /** 传整段回答（带记号的），记下用了哪些号，回抠干净的 */
         收尾(整段: string): string {
-          const 尾 = 抠记号(扣着);
+          const 尾 = 抠(扣着, 给了);
           扣着 = "";
-          if (尾) 推(尾);
-          用号 = [...(整段 || 全).matchAll(记号)].flatMap((m) => {
+          if (尾) 放出(尾);
+          const 原 = 整段 || 全;
+          用号 = [...原.matchAll(记号)].filter((m) => 该去(m[0], 原.slice(0, m.index))).flatMap((m) => {
             let 类 = "";
-            return [...m[0].matchAll(/([客项沟])?\s*(\d+)/g)].map((x) => (类 = x[1] ?? 类) + x[2]);
+            return [...m[0].matchAll(/([客项沟])?(?:户|目|通)?\s*(\d+)/g)].map((x) => (类 = x[1] ?? 类) + x[2]);
           });
-          return 抠记号(整段);
+          return 抠(整段);
         },
       };
     },

@@ -27,7 +27,7 @@ import { 新功能开着 } from "@/lib/capability";
 import { 按删除开关说, 项目写工具名, 原因名列多少 } from "./project-tools";
 import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
-import { listCustomers } from "./list-customers"; import { 新引, 抠记号 } from "./x3-cite"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
+import { listCustomers } from "./list-customers"; import { 新引 } from "./x3-cite"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
 import { 新别线记, 记别线, 别线句, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
 import { 换分组头句, 补本人句 } from "./follow-mine"; import { 备打法, 出处滤, 接出处 } from "./playbook-prompt"; import { 只读直答 } from "./readonly-reply"; import { 状态写错直答, 原话状态注 } from "./customer-scope";
 
@@ -455,7 +455,7 @@ async function runAgent内(
 
   /** 真正跑一个工具：记步数、画过程条、收集记录和提到的人。循环里和「回答里吐了调用」那条路共用 */
   const 执行 = async (tool: NonNullable<ReturnType<typeof TOOL_MAP.get>>, 原参: Record<string, unknown>, 原想: string, stepId: string) => {
-    const thought = 抠记号(原想); let args = 引.去(原参);
+    const thought = 引.抠(原想); let args = 引.去(原参);
     steps += 1; args = 本页参数(input.原话 ?? input.question, 页面范围, tool.name, args);
     const argText = Object.values(args).filter((v) => typeof v === "string" && v).join(", ");
     ev.emit?.({ id: stepId, label: `${tool.name}(${argText.slice(0, 40)})`, status: "running", thought: thought || undefined });
