@@ -25,7 +25,7 @@ import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则, 规则开着 } from "@/lib/enterprise/rules"; import { 规则名话 } from "@/lib/enterprise/rules-table";
-import { 等确认的分错线 } from "@/lib/enterprise/objection-guard"; import { 读组织, type 组织 } from "@/lib/enterprise/org";
+import { 等确认的分错线 } from "@/lib/enterprise/objection-guard"; import { 名下挂着移交, 客户移交中项目话 } from "@/lib/enterprise/transfer-recheck"; import { 读组织, type 组织 } from "@/lib/enterprise/org";
 import { 能改后台设置, 只看的人, 是系统管理员, 是市场角色, 是销售角色, 能管公海, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
 import { 已被分配, 已被分配之后, 待分配已被分走 } from "@/lib/enterprise/assign-stale";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -385,7 +385,7 @@ async function 分项目给(
     // 界面看到的是「待分配」、现在已不是（别人刚分好，接手人没变也算）：不覆盖，说清现在在谁名下
     if (input.原待分配 === true && !p.awaitAssignAt && !p.pooledAt) return 已被分配之后(tx, p, { me, org, p });
     if (p.phase !== "线索" && !(input.分错线改派 && p.phase === "商机")) return { ok: false, error: "已经转了商机，不用再分：去「项目」里转让负责人" };
-    const 等错线 = input.分错线改派 ? null : await 等确认的分错线(tx, [p.customerId]); if (等错线) return { ok: false, error: 等错线 };
+    const 等错线 = input.分错线改派 ? null : await 等确认的分错线(tx, [p.customerId]); if (等错线) return { ok: false, error: 等错线 }; if (p.ownerId && !p.pooledAt && !p.awaitAssignAt && (await 名下挂着移交(tx, [p.customerId], p.ownerId))) return { ok: false, error: 客户移交中项目话 }; // T-1777：超时自动转也停，等移交了结
     if (p.result) return { ok: false, error: `这条新线索已经${p.result}，不用再分` };
     // 验证中不能改派（X-77）：分前看查过一次，弹框开着时可能刚进验证，事务里再查
     const 验证中 = await 验证中不能改派(tx, p.id);
