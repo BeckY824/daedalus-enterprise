@@ -100,7 +100,7 @@ beforeAll(async () => {
   await prisma.entMember.createMany({ data: (await prisma.user.findMany({ where: { role: "SALES" } })).map((u) => ({ userId: u.id, bizRole: "sales" })) });
   expect(await prisma.user.count({ where: { role: "SALES" } })).toBe(26);
   const 说明 = readFileSync(join(目录, "说明.md"), "utf8").match(/已有客户：「(.+?)」，电话 (\d+)/)!;
-  已有客户Id = (await prisma.customer.create({ data: { name: 说明[1], phone: "", salesOwnerId: 我.id, remark: "测试机上本来就有", contacts: { create: { name: "原有联系人", phone: 说明[2], isPrimary: true } } } })).id; // 企业版客户没有电话，号在主联系人上
+  已有客户Id = (await prisma.customer.create({ data: { name: 说明[1], phone: "", salesOwnerId: 我.id, remark: "测试机上本来就有", assignWay: "个人自持", contacts: { create: { name: "原有联系人", phone: 说明[2], isPrimary: true } } } })).id; // 企业版客户没有电话，号在主联系人上
 
   表们 = ["客户.xlsx", "联系人.xlsx", "商机.xlsx", "跟进记录.xlsx"].map(读);
   await 读本地索引("excel"); // 系统自带的字典第一次读到时补种，不算导入写的库
@@ -296,10 +296,13 @@ describe("裁判 · 零丢失", () => {
     const 源 = 内容.filter((_, i) => !跳.has(t.行号[i])).sort();
     const 库 = (await prisma.followUp.findMany({ select: { content: true } })).map((f) => f.content).sort();
     expect(库).toEqual(源);
-    // 沟通必须挂项目：每条都挂上了，其中按商机名称挂到导进来的项目上的是那 25 条
+    // 沟通必须挂项目：每条都挂上了，其中按商机名称挂上的是那 25 条
     const 导进的 = (await prisma.entImportRow.findMany({ where: { batchId: 批1, entity: "opportunity" } })).map((x) => x.targetId);
     expect(await prisma.followUp.count({ where: { projectNode: { is: null } } })).toBe(0);
-    expect(await prisma.followUp.count({ where: { projectNode: { is: { projectId: { in: 导进的 } } } } })).toBe(25);
+    // 没写商机名称的，照规矩挂到这位客户的潜客培育项目；那个项目恰好是导进来的，也算在导进的项目上（每位客户一行，记着挂了几条）
+    const 补挂 = await prisma.entImportRow.findMany({ where: { batchId: 批1, entity: "nurture", targetId: { in: 导进的 } }, select: { written: true } });
+    const 补挂数 = 补挂.reduce((n, x) => n + Number((JSON.parse(x.written) as { 沟通?: number }).沟通 ?? 0), 0);
+    expect((await prisma.followUp.count({ where: { projectNode: { is: { projectId: { in: 导进的 } } } } })) - 补挂数).toBe(25);
   });
 });
 
@@ -329,7 +332,13 @@ describe("裁判 · 来回", () => {
     const 撤后 = await 拍();
     // 撤回把值退回去了，但 Prisma 的 @updatedAt 会跟着动（被同步更新过的行）：只这一项不比
     const 去时间 = (行们: string[] = []) => 行们.map((r) => r.replace(/"updatedAt":"[^"]*"/, "")).sort();
-    for (const k of Object.keys(导入前)) expect(去时间(撤后[k]), k).toEqual(去时间(导入前[k]));
+    for (const k of Object.keys(导入前)) {
+      const [前, 后] = [去时间(导入前[k]), 去时间(撤后[k])];
+      // 红了直接看得出是哪一行哪一格，不用翻整行
+      const 少 = 前.filter((x) => !后.includes(x)), 多 = 后.filter((x) => !前.includes(x));
+      expect(多, k).toEqual(少);
+      expect(后.length, k).toBe(前.length);
+    }
   }, 慢);
 });
 
