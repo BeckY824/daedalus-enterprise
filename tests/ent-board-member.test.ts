@@ -250,23 +250,39 @@ describe("库里取数和权限", () => {
 
   it("多选（T-1765）：成员、团队、业务线取并集；看不到的剔掉，剔光回全部；单选和普通销售照旧", async () => {
     await prisma.entMember.update({ where: { userId: 小王 }, data: { line: "外贸" } });
-    await prisma.entMember.update({ where: { userId: 外人 }, data: { line: "外贸" } });
+    await prisma.entMember.update({ where: { userId: 外人 }, data: { line: "内贸" } });
     const boss = { id: 老板, role: "ADMIN" };
     const mgr = { id: 经理, role: "SALES" };
     const 排 = (x?: readonly string[]) => [...(x ?? [])].sort();
-    expect(排((await 看板的人(boss, { ownerId: `${小王},${外人}` })).谁)).toEqual([外人, 小王].sort());
-    expect(排((await 看板的人(boss, { team: 经理 })).谁)).toEqual([经理, 小王].sort());
-    expect(排((await 看板的人(boss, { line: "intl" })).谁)).toEqual([外人, 小王].sort());
-    expect(排((await 看板的人(boss, { line: "intl", ownerId: 经理 })).谁)).toEqual([经理, 外人, 小王].sort());
-    // 经理看不到外人：外贸只含小王（一位 = 只看他），塞外人和别人的团队都剔掉
-    expect(await 看板的人(mgr, { line: "intl" })).toMatchObject({ 只看: 小王, 谁: [小王] });
+    const 数 = async (谁看: typeof mgr, 选: Parameters<typeof 看板的人>[1]) => 排((await 看板的人(谁看, 选)).谁);
+    expect(await 数(boss, { ownerId: `${小王},${外人}` })).toEqual(排([外人, 小王]));
+    expect(await 数(boss, { team: 经理 })).toEqual(排([经理, 小王]));
+    // 没设业务线（老板、经理）内贸外贸都算，两条都勾不重复
+    const 外贸 = await 数(boss, { line: "intl" });
+    expect(外贸).toEqual(expect.arrayContaining([经理, 小王, 老板]));
+    expect(外贸).not.toContain(外人);
+    const 两条 = await 数(boss, { line: "intl,dom" });
+    expect(两条).toEqual([...new Set(两条)]);
+    expect(两条).toEqual(expect.arrayContaining([经理, 小王, 老板, 外人]));
+    // 经理看不到外人：外贸里没有他；塞外人和别人的团队都剔掉
+    expect(await 数(mgr, { line: "intl" })).toEqual(排([经理, 小王]));
     const 全部 = await 看板的人(mgr);
-    const 塞 = await 看板的人(mgr, { ownerId: 外人, team: 老板, line: "dom,x" });
+    const 塞 = await 看板的人(mgr, { ownerId: 外人, team: 老板, line: "x" });
     expect(塞.谁).toEqual(全部.谁);
     expect(塞.选).toBeUndefined();
     expect(全部.团队?.map((o) => o.value)).toEqual([经理]);
-    expect(全部.业务线?.map((o) => o.value)).toEqual(["intl"]);
+    expect(全部.业务线?.map((o) => o.value)).toEqual(["dom", "intl"]);
     expect(await 看板的人({ id: 外人, role: "SALES" }, { team: 经理, line: "intl" })).toEqual({ 只看: 外人, 谁: [外人], 选项: null });
+    // 只有虚线下属的主管：能选 TA 的团队，数里有这位下属
+    await prisma.entMember.update({ where: { userId: 外人 }, data: { dottedManagerId: 小王 } });
+    忘掉企业版范围();
+    expect(await 数(boss, { team: 小王 })).toEqual(排([外人, 小王]));
+    // 看不到的下属不进团队：经理是外贸，小王名下内贸的实线下属他看不到
+    await prisma.entMember.update({ where: { userId: 经理 }, data: { line: "外贸" } });
+    await prisma.entMember.update({ where: { userId: 外人 }, data: { dottedManagerId: null, managerId: 小王 } });
+    忘掉企业版范围();
+    expect(await 数(boss, { team: 经理 })).toEqual(排([经理, 小王, 外人]));
+    expect(await 数(mgr, { team: 经理 })).toEqual(排([经理, 小王]));
     // 停用的下属不进下拉，团队、业务线里照数
     await prisma.user.update({ where: { id: 小王 }, data: { active: false } });
     忘掉企业版范围();

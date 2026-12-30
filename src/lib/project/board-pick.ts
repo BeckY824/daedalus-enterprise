@@ -1,9 +1,10 @@
 /**
  * 复盘页「看谁」多选（T-1765）：成员、团队、业务线都换算成「哪些人」，再走原来按负责人筛的那条路。
  * 地址栏只放 id，逗号分开：ownerId= 成员（老链接单个照用）｜team= 团队的上级｜line= 业务线（dom 内贸 / intl 外贸）。
- * 业务线 = 同事自己所在的业务线（EntMember.line），不是项目标签；团队 = 这位上级 + 实线下属整条链。多样 = 并集。
+ * 业务线 = 同事自己所在的业务线（EntMember.line），不是项目标签；团队 = 这位上级 + 全部下级（实线加经虚线到得了的）。
+ * 没设业务线（两边都做）的人内贸、外贸都算。多样 = 并集。
  */
-import { 实线下属, type 组织 } from "@/lib/enterprise/org-core";
+import { 全部下级, type 组织 } from "@/lib/enterprise/org-core";
 
 export const 业务线参数 = { dom: "内贸", intl: "外贸" } as const;
 export type 线键 = keyof typeof 业务线参数;
@@ -23,9 +24,13 @@ export function 读看谁(sp: 看谁参数): 看谁选了 {
 export function 算看谁(org: 组织, { 全看, 可选 }: { 全看: boolean; 可选: readonly string[] }, 选: 看谁选了, 线的人: Partial<Record<线键, readonly string[]>>) {
   const 圈 = new Set(可选);
   const 可见 = (id: string) => 全看 || 圈.has(id);
-  const 队长们 = 可选.filter((id) => org.成员.has(id) && [...实线下属(org, id)].some((x) => 圈.has(x)));
+  const 下级 = (长: string) => {
+    const { 实线, 经虚线 } = 全部下级(org, 长);
+    return [...实线, ...经虚线];
+  };
+  const 队长们 = 可选.filter((id) => org.成员.has(id) && 下级(id).some((x) => 圈.has(x)));
   const 队里 = (长: string) => {
-    const 们 = new Set([长, ...实线下属(org, 长)]);
+    const 们 = new Set([长, ...下级(长)]);
     // 停用的人留在他停用前上级的链里，同「全部」的算法
     for (const [离职, 上] of org.离职上级 ?? []) if (们.has(上)) 们.add(离职);
     return [...们].filter(可见);

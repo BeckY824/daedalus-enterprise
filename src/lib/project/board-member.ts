@@ -4,6 +4,7 @@ import { 有规矩 } from "@/lib/house-rules";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
 import { 组织范围of } from "@/lib/enterprise/visibility";
 import { 兼看全部 } from "@/lib/enterprise/permissions";
+import { 线对得上 } from "@/lib/enterprise/invalid-makeup";
 import { 读看谁, 算看谁, 业务线参数, type 看谁参数, type 看谁选了, type 线键 } from "./board-pick";
 
 /**
@@ -63,8 +64,8 @@ export async function 看板的人(user: { id: string; role: string }, 要看?: 
   if (!可选.length) return { 谁: [], 选项: null };
   if (!管理层) return { 只看: user.id, 谁: [user.id], 选项: null };
   // 业务线按账号现查：停用同事也有线，组织表里只有在职的
-  const 线行 = await prisma.entMember.findMany({ where: { line: { in: Object.values(业务线参数) } }, select: { userId: true, line: true } });
-  const 线的人 = Object.fromEntries(Object.entries(业务线参数).map(([k, 名]) => [k, 线行.filter((m) => m.line === 名).map((m) => m.userId)])) as Record<线键, string[]>;
+  const 线行 = await prisma.entMember.findMany({ select: { userId: true, line: true } });
+  const 线的人 = Object.fromEntries(Object.entries(业务线参数).map(([k, 名]) => [k, 线行.filter((m) => 线对得上(m.line, 名)).map((m) => m.userId)])) as Record<线键, string[]>;
   const { 选, 合, 队长们 } = 算看谁(org, { 全看, 可选 }, 读看谁((typeof 要看 === "string" ? { ownerId: 要看 } : 要看) ?? {}), 线的人);
   const 只看 = 合.length === 1 ? 合[0] : undefined;
   const 谁 = 合.length ? 合 : 全看 ? undefined : 可选;
