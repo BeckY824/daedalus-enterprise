@@ -10,7 +10,7 @@ const 桩: Plugin = { name: "project-bulk", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷??0)+1},push(u){window.__跳=u},replace(u){window.__跳=u}});");
   stub(/customers\/pool-actions$/, "export const 退回原因选项=async()=>[];");
   stub(/ReasonWriteGate$/, "export const useReasonGate=()=>null,手写设定=()=>undefined;");
-  stub(/^\.\/bulk-release-actions$/, "export const 批量项目退回预告=async()=>null,批量放回项目公海=async(ids)=>{(window.__调??=[]).push(['退',ids]);return{ok:true,退了:ids.length,挂审批:0,没成:[]}};");
+  stub(/^\.\/bulk-release-actions$/, "export const 批量项目退回预告=async()=>window.__断?null:{已用:0,会挂起:0,原因选项:[]},批量放回项目公海=async(ids)=>{(window.__调??=[]).push(['退',ids]);return{ok:true,退了:ids.length,挂审批:0,没成:[]}};");
   stub(/^\.\/bulk-transfer-actions$/, "export const 批量转让项目=async(ids,to)=>{(window.__调??=[]).push(['转',ids,to]);return{ok:true,转了:ids.length,没成:[]}};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -57,6 +57,22 @@ for (const [n, 再问] of [[10, false], [11, true]] as const) {
     } finally { await page.close(); }
   });
 }
+
+it("退回：预告没取到写明原因、能重试，取到后照常退", async () => {
+  const page = await 开(3);
+  try {
+    await page.evaluate(() => Reflect.set(window, "__断", true));
+    await page.getByRole("button", { name: /退回公海/ }).click();
+    const 框 = page.getByRole("dialog");
+    await expect.poll(() => 框.innerText()).toContain("退回原因没取到");
+    expect(await 读(page, "__调")).toBeUndefined();
+    await page.evaluate(() => Reflect.set(window, "__断", false));
+    await 框.getByRole("button", { name: /重\s?试/ }).click();
+    await 框.getByRole("button", { name: "退回公海" }).click();
+    await expect.poll(() => page.locator("#n").innerText()).toBe("0");
+    expect(await 读(page, "__调")).toHaveLength(1);
+  } finally { await page.close(); }
+});
 
 it("转让：暂停接收的人置灰；做完停在原页、勾选清空", async () => {
   const page = await 开(3);

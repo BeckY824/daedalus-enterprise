@@ -141,6 +141,8 @@ const 负责人们 = async (ids: string[]) => { const m = new Map((await raw.pro
 const 关付费 = () => raw.setting.create({ data: { key: `${能力键前缀}bulk-transfer`, value: "false" } });
 
 describe("批量转让", () => {
+  const 设线 = async (u: 人, line: string | null) => { await raw.entMember.update({ where: { userId: u.id }, data: { line } }); 忘掉企业版范围(); };
+  beforeEach(() => 设线(丙, "内贸"));
   it("只转勾的 3 个：客户、别的项目不动", async () => {
     const [c] = await 多个客户(乙.id, 1);
     const 勾 = [await 项目(乙.id, c, "转一"), await 项目(乙.id, c, "转二"), await 项目(乙.id, c, "转三")];
@@ -170,14 +172,23 @@ describe("批量转让", () => {
     expect(await 以(上级, () => 批量转让项目([ids[0]], 丙.id))).toEqual({ ok: true, 转了: 1, 没成: [] });
   });
   it("接手人是别的业务线：和单个转让同一句话", async () => {
-    await raw.entMember.update({ where: { userId: 乙.id }, data: { line: "内贸" } });
-    await raw.entMember.update({ where: { userId: 丙.id }, data: { line: "外贸" } });
-    忘掉企业版范围();
+    const 丁 = await 造人("ding@x", "销售丁", "SALES", "sales", 上级.id);
+    await 设线(乙, "内贸");
+    await 设线(丁, "外贸");
     const [c] = await 多个客户(乙.id, 1);
     const id = await 项目(乙.id, c, "跨线");
-    const 单 = await 以(上级, () => 编辑项目(id, { ownerId: 丙.id }));
+    const 单 = await 以(上级, () => 编辑项目(id, { ownerId: 丁.id }));
     expect(单).toMatchObject({ ok: false, error: expect.stringContaining("业务线") });
+    expect(await 以(上级, () => 批量转让项目([id], 丁.id))).toEqual({ ok: true, 转了: 0, 没成: [{ 原因: (单 as { error: string }).error, 个数: 1 }] });
+  });
+  it("接手人没设业务线：拒，和单个转让同一句话", async () => {
+    await 设线(丙, null);
+    const [c] = await 多个客户(乙.id, 1);
+    const id = await 项目(乙.id, c, "没设线");
+    const 单 = await 以(上级, () => 编辑项目(id, { ownerId: 丙.id }));
+    expect(单).toMatchObject({ ok: false, error: expect.stringContaining("接手人还没设业务线") });
     expect(await 以(上级, () => 批量转让项目([id], 丙.id))).toEqual({ ok: true, 转了: 0, 没成: [{ 原因: (单 as { error: string }).error, 个数: 1 }] });
+    expect(await 负责人们([id])).toEqual([乙.id]);
   });
   it("只读、市场直接调：一个都转不动", async () => {
     const [c] = await 多个客户(乙.id, 1);
