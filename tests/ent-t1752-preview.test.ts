@@ -120,6 +120,21 @@ it("看不见的随转项目：不带进范围", async () => {
   expect(看.位们.flatMap((x) => x.对象.map((o) => o.id))).toEqual(["c"]);
 });
 
+it("看得到客户、没资格转的组员：客户下自己看不到的项目不带出来（不管要不要确认）", async () => {
+  await setSetting(规则.按组织看客户.key, true);
+  invalidateSettingsCache(); 忘掉企业版范围();
+  await 客("c", "n1", "内贸"); await 项("p", "c", "n1", "内贸"); await 项("q", "c", "n1", "内贸");
+  await prisma.projectMember.create({ data: { projectId: "p", userId: "n2", inviteStatus: "JOINED" } });
+  expect(await 身份("n2", () => prisma.customer.count({ where: { id: "c" } }))).toBe(1);
+  for (const 到 of ["w1", "mk"]) {
+    const 看 = await 身份("n2", () => 跨线预看(到, { 客户: ["c"] }));
+    expect(看.位们.flatMap((x) => x.对象.map((o) => o.id))).not.toContain("q");
+    expect(JSON.stringify(看)).not.toContain('"q"');
+  }
+  // 直属上级照旧看得到每一个
+  expect((await 身份("mgr", () => 跨线预看("w1", { 客户: ["c"] }))).位们[0].对象.map((o) => o.id).sort()).toEqual(["c", "p", "q"]);
+});
+
 it("每个对象带名字：客户名、项目名", async () => {
   await 客("c", "n1", "内贸"); await 项("p", "c", "n1", "内贸");
   await prisma.project.update({ where: { id: "p" }, data: { name: "项-甲" } });

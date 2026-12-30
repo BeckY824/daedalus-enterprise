@@ -46,6 +46,11 @@ export async function 跨线预看(接手人: string, 选: { 客户?: string[]; 
     const 判 = await 判转客户(prisma, org, me.id, 接手人, 换, 位们);
     拒 = 判.拒 ?? null;
     if (判.市场整批) 位们 = 位们.map((x) => ({ ...x, 需确认: false, 拒话: null }));
+    // 拼请求来问的：发起不了跨线的人，客户下自己看不到的项目一概不带（编号、名字、业务线都不带）；能发起的照旧全列，真转会带走
+    const 主 = new Map(换.map((c) => [c.id, c.salesOwnerId]));
+    const 能全看 = (x: 跨线位) => 能发起跨线(org, me.id, 主.get(x.客户id) ?? me.id);
+    const 可见 = new Set((await 看得到项目(位们.filter((x) => !能全看(x)).flatMap((x) => x.对象.filter((o) => o.种 === "项目").map((o) => o.id)))).map((p) => p.id));
+    位们 = 位们.map((x) => (能全看(x) ? x : { ...x, 四样: { ...x.四样, 项目标签: [] }, 对象: x.对象.filter((o) => o.种 !== "项目" || 可见.has(o.id)) }));
   } else if (选.批量) {
     if (项目.length > 批量转让一次最多) return { 位们: [], 能发起: false, 拒: 批量超量话(项目.length) };
     // 已结束的、原负责人在市场手里的、自己发起不了跨线的不列：列了也转不了或不用确认
