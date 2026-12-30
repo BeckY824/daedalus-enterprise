@@ -896,7 +896,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     // T-1752：不在公海、原负责人不是市场成员的，跨线要上级带确认（按库里的标签算，同一次改业务线绕不过）；其余照旧守卫
     if (好.ownerId !== p.ownerId) {
       const 核 = org && 有规矩("项目") && !p.pooledAt
-        ? await (await import("@/lib/enterprise/cross-line-transfer")).转项目跨线(tx, org, me.id, 好.ownerId, p, 确认)
+        ? await (await import("@/lib/enterprise/cross-line-transfer")).转项目跨线(tx, org, me.id, 好.ownerId, p, 确认, 改线 ? 线 : undefined)
         : null;
       if (核?.拒 !== undefined) return { ok: false as const, error: 核.拒 };
       if (核) {

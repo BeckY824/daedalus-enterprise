@@ -61,8 +61,42 @@ export const 请走转让话 = "跨业务线要先确认业务线，这里改不
 export async function 换人要确认(db: Prisma.TransactionClient, org: 组织, 接手人: string, 换: readonly 换人[], 项目: readonly string[] | null = null): Promise<boolean> {
   const 真换 = 换.filter((c) => c.salesOwnerId !== 接手人 && !原负责人在市场手里(org, c.salesOwnerId));
   if (!真换.length) return false;
-  const 范围 = 项目 ? { 客户: 真换.map((c) => c.id), 项目 } : await 转客户范围(db, 真换, 接手人, []);
+  // 只拿这几位客户名下的项目：一批里别组客户的项目不能和本组负责人比
+  const 本组 = async (ids: readonly string[]) => (await 看全部(() => 分段查(ids, (段) => db.project.findMany({ where: { id: { in: 段 }, customerId: { in: 真换.map((c) => c.id) } }, select: { id: true } })))).map((p) => p.id);
+  const 范围 = 项目 ? { 客户: 真换.map((c) => c.id), 项目: await 本组(项目) } : await 转客户范围(db, 真换, 接手人, []);
   return (await 算跨线(接手人, 范围, db, org)).some((x) => x.需确认);
+}
+
+/** 服务端自己记下的：这次转让（各客户从各自的转让时刻起）改没改过业务线。直接转记在操作记录 detail.改线，旧转让单记在 lineConfirm */
+async function 这次改过线(db: Prisma.TransactionClient, 接手方: string, 时刻: ReadonlyMap<string, Date>): Promise<boolean> {
+  if (!时刻.size) return false;
+  const 起 = new Date(Math.min(...[...时刻.values()].map((d) => d.getTime())));
+  const 读 = (文: string | null) => { try { return JSON.parse(文 ?? "null") as unknown; } catch { return null; } };
+  const 改过: { 种: string; id: string; at: Date }[] = [];
+  const 收 = (行: unknown, at: Date) => {
+    if (Array.isArray(行)) for (const x of 行 as 线确认[]) if (x.原线 !== x.新线) 改过.push({ 种: x.种, id: x.id, at });
+  };
+  for (const l of await db.auditLog.findMany({ where: { action: "assign", entity: "Customer", at: { gte: 起 }, detail: { contains: '"改线"' } }, select: { at: true, detail: true } })) {
+    const d = 读(l.detail) as { salesOwnerId?: string; 改线?: unknown } | null;
+    if (d?.salesOwnerId === 接手方) 收(d.改线, l.at);
+  }
+  for (const h of await db.entHandover.findMany({ where: { toUserId: 接手方, status: "已确认", lineConfirm: { not: null }, doneAt: { gte: 起 } }, select: { doneAt: true, lineConfirm: true } })) 收(读(h.lineConfirm), h.doneAt!);
+  if (!改过.length) return false;
+  const 项目ids = 改过.filter((x) => x.种 === "项目").map((x) => x.id);
+  const 归 = new Map((await 看全部(() => 分段查(项目ids, (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, customerId: true } })))).map((p) => [p.id, p.customerId]));
+  return 改过.some((x) => { const t = 时刻.get(x.种 === "客户" ? x.id : 归.get(x.id) ?? ""); return !!t && x.at >= t; });
+}
+
+/**
+ * 撤销和条线撤回共用：这次撤回要不要整批拒。原负责人是市场成员的照旧放行；
+ * 否则按现在的线要确认、或这次转让改过线（只退负责人不退标签 = 半撤）都拒
+ */
+export async function 撤回要拒(
+  db: Prisma.TransactionClient, org: 组织, 原负责人: string, 接手方: string, 时刻: ReadonlyMap<string, Date>, 项目: readonly string[],
+): Promise<boolean> {
+  if (原负责人在市场手里(org, 原负责人)) return false;
+  if (await 换人要确认(db, org, 原负责人, [...时刻.keys()].map((id) => ({ id, salesOwnerId: 接手方 })), 项目)) return true;
+  return 这次改过线(db, 接手方, 时刻);
 }
 
 /**
@@ -89,17 +123,17 @@ export async function 转客户跨线(
 }
 
 /**
- * 项目改负责人（项目不在公海时用）。null = 不走确认（原负责人是市场成员，或不需确认也没交确认），照旧守卫；
- * 放行 = { 线 }；拒 = { 拒 }，一行都别写
+ * 项目改负责人（项目不在公海时用）。null = 不走确认（原负责人是市场成员），照旧守卫；新线 = 同一次提交改成的业务线。
+ * 放行 = { 线 }（不需确认 = 空）；拒 = { 拒 }，一行都别写
  */
 export async function 转项目跨线(
-  db: Prisma.TransactionClient, org: 组织, 我: string, 接手人: string, 项目: { id: string; ownerId: string }, 确认: unknown,
+  db: Prisma.TransactionClient, org: 组织, 我: string, 接手人: string, 项目: { id: string; ownerId: string }, 确认: unknown, 新线?: string | null,
 ): Promise<{ 拒: string } | { 拒?: undefined; 线: 线确认[] } | null> {
   if (原负责人在市场手里(org, 项目.ownerId)) return null;
-  const 位们 = await 算跨线(接手人, { 项目: [项目.id] }, db, org);
+  const 位们 = await 算跨线(接手人, { 项目: [项目.id], 项目新线: 新线 }, db, org);
   const 需 = 位们.some((x) => x.需确认);
   if (需 && !能发起跨线(org, 我, 项目.ownerId)) return { 拒: 请上级转话 };
   const 拒 = 对确认(位们, 确认 as 线确认[] | undefined);
   if (拒) return { 拒 };
-  return 需 ? { 线: 确认 as 线确认[] } : null;
+  return { 线: 需 ? (确认 as 线确认[]) : [] };
 }
