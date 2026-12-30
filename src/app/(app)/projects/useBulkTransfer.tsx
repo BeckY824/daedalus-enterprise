@@ -7,10 +7,11 @@ import { useRouter } from "next/navigation";
 import { 带暂停, 成员选项, type 可选成员 } from "@/lib/utils";
 import { 手工退回放灰 } from "@/lib/enterprise/designate-options";
 import { 批量转让项目, 取批量接手置灰 } from "./bulk-transfer-actions";
+import { 批量转让结果 } from "./bulk-transfer-words";
 import { useCrossLine } from "@/components/useCrossLine";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 
-/** 项目列表勾选后的「转让」（T-1760，只转勾的项目）。和单个项目转让一样点确认就生效。勾里一个都转不了就不摆 */
+/** 项目列表勾选后的「转让」（T-1760，只转勾的项目）。本人名下的先送审核，别人名下的点确认就生效。勾里一个都转不了就不摆 */
 export function useBulkTransfer(users: 可选成员[]) {
   const router = useRouter();
   const { message } = App.useApp();
@@ -31,15 +32,14 @@ export function useBulkTransfer(users: 可选成员[]) {
     const r = await 批量转让项目(开着.ids, 给谁, 开着.看到的, 跨.确认).catch(() => ({ ok: false as const, error: "没转成，请重试" }));
     set忙(false);
     if (!r.ok) return set错(r.error);
-    const 没 = r.没成.reduce((n, x) => n + x.个数, 0);
-    const 原因们 = r.没成.map((x) => `${x.个数} 个：${x.原因}`).join("；");
+    const { 办成, 话 } = 批量转让结果(r);
     // 一个都没动：原因写在框里、框不关
     // 也刷新列表：关掉重开带的是现在的负责人
-    if (!r.转了) { router.refresh(); return set错(原因们); }
+    if (!办成) { router.refresh(); return set错(话); }
     开着.清空();
     set开着(null);
     router.refresh();
-    void message.info([`已转让 ${r.转了} 个`, 没 ? `跳过 ${没} 个（${原因们}）` : ""].filter(Boolean).join("；"), 6);
+    void message.info(话, 6);
   }
   const 框 = (
     <Modal open={!!开着} title={`把 ${开着?.ids.length ?? 0} 个项目转让给同事`} okText="确认转让" cancelText="取消" destroyOnHidden

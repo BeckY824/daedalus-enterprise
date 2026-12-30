@@ -13,3 +13,31 @@ export function 一笔涉及客户数(h: 交接计数行): number {
 export function 交接涉及客户总数(行们: readonly 交接计数行[]): number {
   return 行们.reduce((n, h) => n + 一笔涉及客户数(h), 0);
 }
+
+/** 单独转项目的单（T-1777）：读数带 项目们；客户的单和离职交接不带 */
+type 可能项目单 = { 项目们?: readonly unknown[] };
+export const 交的 = (h: 可能项目单): "客户" | "项目" => (h.项目们 ? "项目" : "客户");
+
+/** 项目单交几个：项目们 只有前几个名字，总数在 个数.项目 */
+export const 一笔项目数 = (h: { 项目们?: readonly unknown[]; 个数?: Record<string, number> }): number => (h.项目们 ? Math.max(h.个数?.["项目"] ?? 0, h.项目们.length) : 0);
+
+/** 几笔放一起说：全是项目单「项目」，一笔都没有「客户」，混着两样都写 */
+export function 一起交的(行们: readonly 可能项目单[]): string {
+  const 项 = 行们.filter((h) => h.项目们).length;
+  return !项 ? "客户" : 项 === 行们.length ? "项目" : "客户和项目";
+}
+
+const 名列几个 = 10;
+/** 「甲、乙 等 12 个」：最多列 10 个，和客户名同一个列法 */
+export function 列项目名(名们: readonly string[], 总数 = 名们.length): string {
+  const 列 = 名们.slice(0, 名列几个);
+  if (!列.length) return 总数 > 0 ? `${总数} 个` : "";
+  return `${列.join("、")}${总数 > 列.length ? ` 等 ${总数} 个` : ""}`;
+}
+
+/** 审核相关几行写的「客户：…」/「项目：…」；项目已经不在发起人名下、一个都列不出时不写 */
+export function 审核行名单(r: { 客户名: string; 项目们?: readonly { 名: string }[] }): string {
+  if (!r.项目们) return `客户：${r.客户名}`;
+  const 名 = 列项目名(r.项目们.map((p) => p.名));
+  return 名 ? `项目：${名}` : "";
+}

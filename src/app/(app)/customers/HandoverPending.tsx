@@ -13,7 +13,7 @@ import { 选过线不能换话 } from "@/lib/enterprise/handover-line-chosen";
 import { SchemeAct, SchemeBar, SchemeChip, WhyOff, 说明脚 } from "@/components/SchemeC";
 import { LinkPending } from "@/components/NavProgress";
 import InlineConfirm from "@/components/InlineConfirm";
-import { 交接涉及客户总数, 一笔涉及客户数 } from "./handover-total";
+import { 一笔涉及客户数, 一笔项目数, 一起交的, 交接涉及客户总数, 交的, 列项目名, 审核行名单 } from "./handover-total";
 import HandoverReviewRow from "./HandoverReviewRow";
 import type { 审核行, 审核相关 } from "./handover-review-read";
 import { 待交接说, type 待交接口径 } from "@/lib/enterprise/handover-count";
@@ -164,10 +164,11 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   const 范围 = (h: 交接行, 发起人说 = false) => {
     if (h.kind === "离职") return `离职成员「${h.从}」名下的 ${h.离职说}`;
     const 谁的 = 发起人说 && h.自己的 ? "自己名下" : `「${h.从}」名下`;
-    return `${谁的}的 ${h.客户总数} 位客户`;
+    return h.项目们 ? `${谁的}的 ${一笔项目数(h)} 个项目` : `${谁的}的 ${h.客户总数} 位客户`;
   };
   /** 「N 位客户」胶囊：转让可点开平铺名单（方案 C：顶部横幅不平铺名字）；离职交接只显示数（范围在说明里） */
   const 名单 = (h: 交接行) => {
+    if (h.项目们) return null; // 项目单直接写出项目名，见 项目名单
     const 数 = 一笔涉及客户数(h);
     if (h.kind === "离职" || !h.客户.length) return 数 > 0 ? <span className="cu-ho-n" data-testid={`cu-ho-count-${h.id}`}>{数} 位客户</span> : null;
     const 开 = 展开名单.has(h.id);
@@ -178,8 +179,9 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   const 名单展开 = (h: 交接行) => h.kind !== "离职" && h.客户.length > 0 && 展开名单.has(h.id) && (
     <div className="sc-panel-names sc-panel-full" data-testid={`cu-ho-namelist-${h.id}`}>{h.客户.join("、")}{h.客户总数 > h.客户.length ? ` 等 ${h.客户总数} 位` : ""}{h.reason ? `（转让原因：${h.reason}）` : ""}</div>
   );
-  // 过滤掉 0 位客户的空交接（离职交接不按客户数算）
-  const 非空 = (h: 交接行) => h.kind === "离职" || h.客户总数 > 0;
+  const 项目名单 = (h: 交接行) => h.项目们 && <div className="sc-panel-names sc-panel-full" data-testid={`cu-ho-projects-${h.id}`}>{`项目：${列项目名(h.项目们, 一笔项目数(h))}`}</div>;
+  // 过滤掉 0 位客户的空交接（离职交接不按客户数算；单独转项目的单没有客户，有项目就算）
+  const 非空 = (h: 交接行) => h.kind === "离职" || h.客户总数 > 0 || 一笔项目数(h) > 0;
   const 待我 = 等我确认.filter(非空);
   const 待对方 = 我发起的.filter((h) => (h.状态 === "待确认" || h.状态 === "待审核") && 非空(h) && !审过的.has(h.id));
   const 作废 = 我发起的.filter((h) => h.状态 !== "待确认" && h.状态 !== "待审核");
@@ -188,23 +190,25 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   const 已接 = 待我.length - 还等我.length + 留着的.length;
   const 总笔 = 还等我.length + 待对方.length + 另审中.length;
   const 涉及 = 交接涉及客户总数([...还等我, ...待对方]);
+  const 涉及项目 = [...还等我, ...待对方].reduce((n, h) => n + 一笔项目数(h), 0);
+  const 涉及话 = [涉及 > 0 && `${涉及} 位客户`, 涉及项目 > 0 && `${涉及项目} 个项目`].filter(Boolean).join("、");
   const 离职笔 = [...还等我, ...待对方].filter((h) => h.kind === "离职").length;
   const 有离职 = 离职笔 > 0;
   if (!总笔 && !作废.length && !已接 && !待审.length && !审说.size && !驳回的.length) return null;
   const 条数 = 总笔 + 作废.length + 待审.length + 驳回的.length;
   const 全在审 = 待对方.every((h) => h.状态 === "待审核");
   const 原摘要 = 还等我.length
-    ? `${还等我.length} 笔客户交接等你确认${待对方.length ? `，${待对方.length} 笔${全在审 ? "等审核" : 待对方.some((h) => h.状态 === "待审核") ? "等审核或对方确认" : "等对方确认"}` : ""}`
-    : 总笔 ? (全在审 ? `当前有 ${总笔} 笔移交申请等审核` : `当前有 ${总笔} 笔客户交接等待对方确认`)
-    : 作废.length ? `有 ${作废.length} 笔移交没有转成，客户仍在你名下`
+    ? `${还等我.length} 笔${一起交的(还等我)}交接等你确认${待对方.length ? `，${待对方.length} 笔${全在审 ? "等审核" : 待对方.some((h) => h.状态 === "待审核") ? "等审核或对方确认" : "等对方确认"}` : ""}`
+    : 总笔 ? (全在审 ? `当前有 ${总笔} 笔移交申请等审核` : `当前有 ${总笔} 笔${一起交的([...待对方, ...另审中])}交接等待对方确认`)
+    : 作废.length ? `有 ${作废.length} 笔移交没有转成，${一起交的(作废)}仍在你名下`
     : 驳回的.length ? `有 ${驳回的.length} 笔移交申请被驳回`
-    : 已接 ? `已接下 ${已接} 笔客户交接` : "";
+    : 已接 ? `已接下 ${已接} 笔${一起交的([...待我.filter((h) => 接了.has(h.id)), ...留着的])}交接` : "";
   const 摘要 = 待审.length ? `${待审.length} 笔移交等你审核${原摘要 ? `，${原摘要}` : ""}` : 原摘要 || "移交审核已通过";
 
   return (
     <div className="cu-ho-wrap" data-testid="cu-handover" ref={条框}>
       <SchemeBar kind={还等我.length || 待审.length ? "warn" : "info"} label="交接待确认" testid="cu-handover-bar"
-        sub={有离职 && 待交接概况 && 待交接概况.客户数 > 0 ? 待交接说(待交接概况) : 涉及 > 0 && !待审.length ? `共涉及 ${涉及} 位客户${有离职 ? `（含离职交接 ${离职笔} 笔）` : ""}` : undefined}
+        sub={有离职 && 待交接概况 && 待交接概况.客户数 > 0 ? 待交接说(待交接概况) : 涉及话 && !待审.length ? `共涉及 ${涉及话}${有离职 ? `（含离职交接 ${离职笔} 笔）` : ""}` : undefined}
         actions={<SchemeAct testid="cu-handover-toggle" onClick={() => set面板开((v) => !v)}>{条数 ? `查看并处理 (${条数})` : "查看"} {面板开 ? <UpOutlined aria-hidden /> : <DownOutlined aria-hidden />}</SchemeAct>}>
         {摘要}
       </SchemeBar>
@@ -238,8 +242,9 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
               {/* 转让的原因单独一行写全：接手人点接受前要看得到（一行省略会截掉） */}
               {h.kind === "转让" && h.reason && <div className="sc-panel-names sc-panel-full" data-testid={`cu-ho-why-${h.id}`}>{`转让原因：${h.reason}`}</div>}
               {名单展开(h)}
+              {项目名单(h)}
               <div className="sc-panel-full">
-                <span className="sc-bar-sub sc-bar-sub-flush">{是申请(h) ? "你接受后才转到你名下；不接受不生效，客户还在原负责人名下。" : h.kind === "离职" ? `你确认后才转到你名下；${h.有会跳过 ? "标了「确认时会跳过」的这次不动，其余的" : ""}确认前还在离职成员名下，你的列表里看不到。` : "确认前这些客户还在原负责人名下，你的客户列表里看不到。"}</span>
+                <span className="sc-bar-sub sc-bar-sub-flush">{是申请(h) ? `你接受后才转到你名下；不接受不生效，${交的(h)}还在原负责人名下。` : h.kind === "离职" ? `你确认后才转到你名下；${h.有会跳过 ? "标了「确认时会跳过」的这次不动，其余的" : ""}确认前还在离职成员名下，你的列表里看不到。` : h.项目们 ? "确认前这些项目还在原负责人名下。" : "确认前这些客户还在原负责人名下，你的客户列表里看不到。"}</span>
                 {h.确认说明 && <div className="cu-ho-what">{h.确认说明}</div>}
                 {错[h.id] && <div className="cu-ho-err" role="alert">{错[h.id]}</div>}
                 {接了.get(h.id)?.说 && <div className="cu-ho-said" role="status">{接了.get(h.id)?.说}</div>}
@@ -275,26 +280,28 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
                 ) : null}
               </span>}
               {名单展开(h)}
+              {项目名单(h)}
+              {h.项目们 && h.reason && <div className="sc-panel-names sc-panel-full">{`转让原因：${h.reason}`}</div>}
               {错[h.id] && <div className="cu-ho-err sc-panel-full" role="alert">{错[h.id]}</div>}
             </div>
           ))}
           {另审中.map((r) => (
             <div key={r.id} className="sc-panel-row sc-panel-wrap" data-testid={`cu-ho-row-${r.id}`}>
               <SchemeChip kind="info">移交申请中</SchemeChip>
-              <span className="sc-panel-main sc-panel-wrapmain">{`「${r.从谁}」→「${r.给谁}」，等 ${r.审核人名 ?? "审核人"} 审核`}<span className="sc-bar-sub">{`客户：${r.客户名}`}</span></span>
+              <span className="sc-panel-main sc-panel-wrapmain">{`「${r.从谁}」→「${r.给谁}」，等 ${r.审核人名 ?? "审核人"} 审核`}<span className="sc-bar-sub">{审核行名单(r)}</span></span>
             </div>
           ))}
           {驳回的.map((r) => (
             <div key={r.id} className="sc-panel-row sc-panel-wrap" data-testid={`cu-ho-row-${r.id}`}>
               <SchemeChip kind="idle">申请已驳回</SchemeChip>
-              <span className="sc-panel-main sc-panel-wrapmain">{`「${r.从谁}」→「${r.给谁}」，${r.审核人名 ? `「${r.审核人名}」驳回` : "已驳回"}`}<span className="sc-bar-sub">{`客户：${r.客户名}。${r.驳回理由 ? `驳回理由：${r.驳回理由}` : ""}`}</span><span className="sc-bar-sub">归属没有变，客户仍在原负责人名下。</span></span>
+              <span className="sc-panel-main sc-panel-wrapmain">{`「${r.从谁}」→「${r.给谁}」，${r.审核人名 ? `「${r.审核人名}」驳回` : "已驳回"}`}<span className="sc-bar-sub">{`${审核行名单(r) && `${审核行名单(r)}。`}${r.驳回理由 ? `驳回理由：${r.驳回理由}` : ""}`}</span><span className="sc-bar-sub">{`归属没有变，${交的(r)}仍在原负责人名下。`}</span></span>
             </div>
           ))}
           {作废.map((h) => (
             // 系统作废的申请移交（挂满 7 天没人处理，11-10）：只说明，没有可点的
             <div key={h.id} className="sc-panel-row" data-testid={`cu-ho-row-${h.id}`}>
               <SchemeChip kind="idle">{`申请${h.状态}`}</SchemeChip>
-              <span className="sc-panel-main sc-panel-wrapmain">{`${范围(h, true)}，原接手人「${h.给}」`}<span className="sc-bar-sub">客户仍在你名下，归属没有变；需要的话可以重新申请移交。</span></span>
+              <span className="sc-panel-main sc-panel-wrapmain">{`${范围(h, true)}，原接手人「${h.给}」`}<span className="sc-bar-sub">{`${交的(h)}仍在你名下，归属没有变；需要的话可以重新申请移交。`}</span></span>
             </div>
           ))}
         </div>
