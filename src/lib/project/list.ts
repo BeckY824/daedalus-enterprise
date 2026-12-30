@@ -55,7 +55,8 @@ import { 读批次, 批次参数, 批次条件 } from "./import-batch";
 import { 在跟口径, 统计名单条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 指定回复文字, 短时刻 } from "./time-fields";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码, 公海文字打码, 号码脱敏器按客户, 公海脱敏 } from "@/lib/enterprise/phone-mask";
+import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 待分配范围 } from "@/lib/enterprise/await-assign-scope";
 import { 待分配筛, type 待分配数 } from "@/lib/enterprise/await-assign-core";
 import { 能看项目, 权限项目选, 带已加入, 创建人只读看, 是销售角色, 能转让项目, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
@@ -469,7 +470,7 @@ export async function 待分配看得到的(人们: readonly string[], projectId
  */
 function 行include(市场: boolean, meId: string) {
   return {
-    customer: { select: { name: true, shortName: true, customerNo: true, lastFollowAt: true, channelId: true, pool: { select: { customerId: true } }, channel: { select: { name: true } } } },
+    customer: { select: { name: true, shortName: true, customerNo: true, lastFollowAt: true, channelId: true, pool: { select: { customerId: true } }, channel: { select: { name: true } }, phone: true, contacts: 主联系人号码选 } },
     exceptionCategory: { select: { name: true } },
     channel: { select: { name: true } },
     ...(市场 ? {
@@ -725,7 +726,7 @@ async function 读看板一列内(me: Parameters<typeof 公海超时收回>[0] &
     } else ids = await 列里一段(c.where, 列条, 排, 偏移, 条数);
   }
   const rows = await 按序取行(ids, 行include(!!c.市场, me.id), c.今);
-  return { 行: await 拼项目行(me, rows, { ...c, 超时线们 }), 总 };
+  return { 行: (await 拼项目行(me, rows, { ...c, 超时线们 })).map(({ phone: _p, ...r }) => r), 总 }; // 看板卡片不带电话（T-1760）
 }
 
 /**
@@ -875,7 +876,15 @@ async function 拼项目行(
   const 露 = (p: 行带include) => 露客户(me, p, 可见);
   // 只负责项目的人（仅项目，project-only-customers.ts）：客户看不到，但点得进受限客户详情，不标「进不了」
   const 仅项目 = 企 && rows.some((p) => !可见.has(p.customerId) && p.ownerId === me.id) ? new Set([...(await 仅项目客户们(me)).values()].flat()) : new Set<string>();
+  // 联系电话（T-1760）：打码同客户列表（字段权限、教练、市场下级建的；公海里的客户或项目打公海码）；客户看不到的、别线公海的不下发
+  const 号 = await 号码脱敏器按客户(rows.map((r) => r.customerId), me.id);
+  const 电话 = (p: 行带include): string | null => {
+    if (!可见.has(p.customerId) || 别线.has(p.customerId)) return null;
+    const 出 = p.pooledAt || p.customer.pool ? 公海脱敏(号(p.customerId), true) : 号(p.customerId);
+    return 出(客户电话(p.customer)) || null;
+  };
   return rows.map((p) => ({
+    phone: 电话(p),
     id: p.id, name: 公海名打码(p.name, !!p.customer.pool), customerId: p.customerId, customerName: 露(p) ? 公海名打码(客户显名({ id: p.customerId, ...p.customer }), !!p.customer.pool) : null, ...(企 && ((!可见.has(p.customerId) && !仅项目.has(p.id)) || (!p.pooledAt && 别线.has(p.customerId))) ? { 进不了客户详情: true } : {}),
     ownerId: p.ownerId, ownerName: 名字.get(负责人of(p)) ?? (负责人of(p) ? "已不在的成员" : "没人"),
     // 库里存着旧节点名 / 旧结局的按这套的新名给界面（企业版 10-31 改名）
@@ -915,7 +924,7 @@ async function 拼项目行(
  * 首屏一屏看板约 200 张卡片，这几样占卡片 JSON 的三四成。updatedAt 留着（不带 每列 时 看板分列 按它排）
  */
 export function 看板卡片版(r: 项目行): 看板卡片 {
-  const { 回收日: _a, 下一步时间: _b, 下一步墙钟: _w, 能改下一步: _q, 收回次数: _c, expectedDealAt: _d, 已立项天数: _e, 项目来源: _f, level: _g, 项目标签: _k, 备货状态: _l, 物流状态: _m, 物流单号: _n, 验证结果: _h, 验证全文: _i, createdAt: _j, ...卡 } = r;
+  const { 回收日: _a, 下一步时间: _b, 下一步墙钟: _w, 能改下一步: _q, 收回次数: _c, expectedDealAt: _d, 已立项天数: _e, 项目来源: _f, level: _g, 项目标签: _k, 备货状态: _l, 物流状态: _m, 物流单号: _n, 验证结果: _h, 验证全文: _i, createdAt: _j, phone: _p, ...卡 } = r;
   return 卡;
 }
 
