@@ -27,7 +27,7 @@ export function 有切换视图(): boolean {
  * 不能切的回 null，调用方据此什么都不画。名单里不列真身自己（回自己 = 点顶上的「退出」）
  */
 export async function 读视图名单(user: SessionUser): Promise<演示组[] | null> {
-  if (!有切换视图() || 演示切换() || user.accountId) return null;
+  if (!有切换视图() || 演示切换()) return null;
   const [{ prisma }, { 读组织 }] = await Promise.all([import("@/lib/prisma"), import("./org")]);
   const org = await 读组织();
   const 真 = user.视图由?.id ?? user.id;

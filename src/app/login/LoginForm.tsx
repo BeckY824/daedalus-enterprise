@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Input, Button, Alert } from "antd";
 import { login } from "./actions";
@@ -27,7 +26,6 @@ const 请求超时毫秒 = 20000;
  * 没配飞书（本机、演示实例）：直接是账号密码那张表。
  */
 export default function LoginForm({
-  可找回密码,
   页脚,
   产品名,
   飞书登录 = false,
@@ -36,7 +34,6 @@ export default function LoginForm({
   管理员入口 = false,
   去处,
 }: {
-  可找回密码: boolean;
   /** 商业版页脚一行字（授权有效期原样显示）；不传不画 */
   页脚?: string;
   /** 左栏的产品名。企业版部署可换（CRM_PRODUCT_NAME，lib/enterprise/brand.ts），不传是默认名 */
@@ -216,11 +213,6 @@ export default function LoginForm({
             {管理员登录 && (
               <p className="auth-alt auth-solo-alt">
                 <a href={飞书登录地址(去处)}>改用飞书登录</a>
-              </p>
-            )}
-            {!只飞书 && 可找回密码 && (
-              <p className="auth-alt">
-                <Link href="/forgot">忘记密码？</Link>
               </p>
             )}
           </div>

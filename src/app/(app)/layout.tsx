@@ -27,7 +27,6 @@ import { 全局搜索, 最近客户 } from "./global-search";
 import { 读视图名单, 有切换视图, 视图身份说明 } from "@/lib/enterprise/view-as-menu";
 import { 当前视图 } from "@/lib/enterprise/view-as";
 import { 开始视图, 退出视图 } from "./view-as-actions";
-import { accessibleWorkspacesFor } from "@/lib/tenant/workspace-access";
 import { llmEnabled, listModelOptions } from "@/lib/llm";
 import { 读AI计次, 不计次 } from "@/lib/ai-meter";
 import { AiMeterProvider } from "@/components/AiCost";
@@ -140,7 +139,7 @@ export default async function AppLayout({
     剩下这些决定壳长什么样（菜单、账号菜单里的名单、项目收藏），照旧等，但一起起、不再一样等完再起下一样：
     记下分机留存起、业务术语、UA、AI 面板要的模型清单和计次、项目收藏、切换视图、演示名单、工作区
   */
-  const [, business, ua, 有AI, models, 项目收藏, 视图, AI计次, 演示名单, workspaces, 成员名, 偏好] = await Promise.all([
+  const [, business, ua, 有AI, models, 项目收藏, 视图, AI计次, 演示名单, 成员名, 偏好] = await Promise.all([
     // 升级后第一次进来：记下「号码从这一刻起留着分机」，查重据此只拿主号认这之前的老记录（lib/phone-dedupe）。只写一次
     记下分机留存起(),
     // 业务术语（学员/客户、院校/年级/专业…）：全站客户端组件从这里拿
@@ -168,7 +167,6 @@ export default async function AppLayout({
     */
     有AIP.then((有) => (有 ? 读AI计次({ 问余额: false }) : 不计次)),
     读演示名单(),
-    user.accountId ? accessibleWorkspacesFor(user.accountId) : Promise.resolve([]),
     // AI 面板把地址栏的负责人 id 说成人名用；只企业版查
     有AIP.then((有) => (有 ? 在职成员名() : {})),
     // 列显示、哪些筛选摆外面跟账号走（T-0289）：一条查询，随页面带下去首屏不闪；切换视图时 user 就是被看的人。读不出来按 null = 照旧用本机那份
@@ -187,7 +185,6 @@ export default async function AppLayout({
    * 壳据此把红黄绿钮的位置留出来。只影响布局，不影响任何权限。
    */
   const desktop = /Electron\//.test(ua);
-  const workspace = workspaces.find(w => w.id === user.workspaceId);
   // 场景引导（7.1）：开关开着 && 这个账号没有「已看过」标记才查；会话里已带 guideSeen，老账号 / 已看过 / 开关关 = 一次查询都不加
   const 引导 = 带通知 && !user.视图由 ? await 读引导状态(user.id, user.guideSeen) : null;
   const 引导props = 引导?.弹
@@ -232,7 +229,6 @@ export default async function AppLayout({
       <UserPrefProvider value={偏好 && { 人: user.id, 视图中: !!正在视图, 值: 偏好, 存: 存我的偏好, 改常用: 改我的常用筛选 }}>
       <AppShell
         user={user}
-        workspace={workspace ? { name: workspace.name } : undefined}
         要跟={要跟}
         desktop={desktop}
         反馈去向={是企业版 ? "none" : "github"}

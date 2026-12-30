@@ -2,7 +2,6 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import "./login.css";
 import LoginForm from "./LoginForm";
-import { 能找回密码 } from "@/lib/tenant/password-reset";
 import { 企业版门口 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import DemoLogin from "./DemoLogin";
@@ -64,7 +63,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       /* 企业版配了飞书应用才有「用飞书登录」（packs/feishu/lib/feishu-login.ts） */
       飞书登录={有飞书}
       初始错误={飞书没成}
-      可找回密码={能找回密码()}
       产品名={企业版门口()?.名 ?? undefined}
       /* 企业版（自部署）：去掉左栏、正中一张卡；配了飞书时只有飞书登录（U-登录-01，11-03） */
       居中={居中卡}

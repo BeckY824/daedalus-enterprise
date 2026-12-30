@@ -35,7 +35,7 @@ beforeAll(async () => {
     import TodoChip from '@/app/(app)/dashboard/TodoChip';import {首页摆的卡} from '@/lib/project/home-cards';import LoginForm from '@/app/login/LoginForm';
     window.__route='';window.desktopNav={onGo:()=>()=>{},setCustomerLabel:async()=>true};
     window.__render=(m)=>{
-      if(m==='login'){ createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><LoginForm 可找回密码={false} 用邮箱={false} 居中={true} 产品名='测试产品'/></App></ConfigProvider>); return; }
+      if(m==='login'){ createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><LoginForm 用邮箱={false} 居中={true} 产品名='测试产品'/></App></ConfigProvider>); return; }
       if(m==='shell'){ if(window.__占) 登记换一位(()=>{});
         createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={themeConfig}><MotionTheme><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
           <Shell user={{id:'qa',name:'测试同事',email:'qa@example.test',role:'ADMIN',title:''}} workspace={{name:'工作区'}} desktop={false} 反馈去向="none" 企业版项目={true} 企业版={true} pane={null} ai={null} 通知未读={120} 要跟={{逾期:120,今天:30}}

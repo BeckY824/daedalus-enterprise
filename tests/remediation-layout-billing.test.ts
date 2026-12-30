@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-const state = vi.hoisted(() => ({ queries: [] as string[], business: {} as Record<string, unknown>, workspaces: [{ id: "qa-ws", name: "QA", slug: "qa-private", role: "OWNER" }] }));
-vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => ({ id: "qa", name: "QA", role: "ADMIN", accountId: "qa-account", workspaceId: "qa-ws" }) }));
+const state = vi.hoisted(() => ({ queries: [] as string[], business: {} as Record<string, unknown> }));
+vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => ({ id: "qa", name: "QA", role: "ADMIN" }) }));
 vi.mock("@/lib/prisma", () => ({ defaultClient: {}, prisma: { customer: { count: async () => {state.queries.push("customer");return 1} }, opportunity: { count: async () => {state.queries.push("opportunity");return 1} } } }));
 // 左栏两个角标走 lib/scope-sql.ts（带范围时裸 SQL 数，10-28 企业版 P1）
 vi.mock("@/lib/scope-sql", () => ({ 看得到的客户数: async () => {state.queries.push("customer");return 1} }));
@@ -9,7 +9,6 @@ vi.mock("@/lib/research/ent-switch", () => ({ 客户背调开着: async () => fa
 vi.mock("@/lib/favorites", () => ({ 读项目收藏: async () => {state.queries.push("project-favorites");return []} }));
 vi.mock("@/lib/reminders-db", () => ({ 取提醒项: async () => [], 数提醒: async () => ({ 逾期: 0, 今天: 0 }), 数角标: async () => ({ 逾期: 0, 今天: 0, 通知未读: undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => state.business }));
-vi.mock("@/lib/tenant/workspace-access", () => ({ accessibleWorkspacesFor: async () => state.workspaces }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false, listModelOptions: async () => [] }));
 vi.mock("@/lib/ai-meter", () => ({ 读AI计次: async () => ({}), 不计次: {} }));
 // 只换这一个，其余用真的：查重 SQL 从这里取函数，整份换空壳会在引入时就报错（第 9 趟全套红过）
@@ -36,13 +35,11 @@ function 找壳(n: unknown): Record<string, unknown> | null {
   return 找壳(e.props?.children);
 }
 afterEach(() => { vi.unstubAllEnvs(); });
-it.each([true, false])("H-098 真实layout 企业版=%s：业务时区跟环境走；工作区只传名字（开通订阅入口 12c 随 /billing 删了）", async (企业) => {
-  state.workspaces = [{ id: "qa-ws", name: "QA", slug: "qa-private", role: "OWNER" }];
+it.each([true, false])("H-098 真实layout 企业版=%s：业务时区跟环境走（开通订阅入口 12c 随 /billing 删了）", async (企业) => {
   // 业务时区由 business-clock 按环境变量判（F3）
   vi.stubEnv("CRM_ENTERPRISE", 企业 ? "1" : "");
   const layout = await AppLayout({ children: null, pane: null, modal: null });
   expect(layout.props.children.props.timeZone).toBe(企业 ? "Asia/Shanghai" : null);
-  expect(找壳(layout)?.workspace).toEqual({ name: "QA" });
 });
 
 it("L-112 每次布局只加载一次实际用于侧栏的计数与收藏",async()=>{

@@ -19,7 +19,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';
     import Login from '@/app/login/LoginForm';
-    window.__画=()=>createRoot(document.getElementById('root')).render(<Login 可找回密码={true}/>);
+    window.__画=()=>createRoot(document.getElementById('root')).render(<Login/>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], loader: { ".css": "empty" }, logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);

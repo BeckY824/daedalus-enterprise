@@ -18,7 +18,7 @@ beforeAll(async () => {
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import Shell from '@/components/AppShell';import Audit from '@/app/(app)/settings/AuditTab';
     const root=createRoot(document.getElementById('root'));window.__route='';window.__refresh=0;window.__labels=[];window.desktopNav={onGo:()=>()=>{},setCustomerLabel:async(name)=>{window.__labels.push(name);return true}};
     const logs=['Opportunity','Contact','FollowUp','Task','FollowPlan','TradeOrder','Supplier','Customer'].map((entity,i)=>({id:String(i),at:'2026-10-08T08:00:00Z',userName:'QA',action:i===7?'import':'create',entity,summary:'记录'+i,detail:null}));
-    window.__render=(ai=false)=>root.render(<BusinessProvider value={{...DEFAULT_BUSINESS,customer:window.__customer||DEFAULT_BUSINESS.customer}}>{<Shell user={{id:'qa',name:'QA',email:'qa@example.test',role:'ADMIN',title:'管理员'}} workspace={{name:'QA工作区'}} desktop={location.search.includes('desktop')} 反馈去向="github" pane={null} ai={ai?{models:[]}:null} 要跟={{逾期:1,今天:2}}><Audit logs={logs}/></Shell>}</BusinessProvider>);
+    window.__render=(ai=false)=>root.render(<BusinessProvider value={{...DEFAULT_BUSINESS,customer:window.__customer||DEFAULT_BUSINESS.customer}}>{<Shell user={{id:'qa',name:'QA',email:'qa@example.test',role:'ADMIN',title:'管理员'}} desktop={location.search.includes('desktop')} 反馈去向="github" pane={null} ai={ai?{models:[]}:null} 要跟={{逾期:1,今天:2}}><Audit logs={logs}/></Shell>}</BusinessProvider>);
     window.__render();`, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
@@ -32,7 +32,6 @@ async function open(url = "/channels", width = 1200): Promise<Page> {
 it("H-100 手机账号菜单可退出并POST注销、刷新会话，设置入口（手机导航菜单）可操作", async () => {
   const page = await open("/channels", 390); const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.getByRole("button", { name: "QA，账号菜单" }).click();
-  expect(await page.getByRole("menu").innerText()).toContain("当前工作区：QA工作区");
   // 12-07：设置入口挪出账号菜单（左栏账号行上方 / 手机导航菜单里各一个），账号菜单里不再有
   expect(await page.getByRole("menuitem", { name: /设置$/ }).count()).toBe(0);
   await page.screenshot({ path: path.resolve("../测试证据-2026-10-08/整改-手机账号菜单.png"), animations: "disabled" });

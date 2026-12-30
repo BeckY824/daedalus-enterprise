@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace:
 import LoginForm from "@/app/login/LoginForm";
 
 const 画 = (p: { 飞书登录?: boolean; 居中?: boolean; 产品名?: string; 管理员入口?: boolean }) =>
-  renderToStaticMarkup(createElement(LoginForm, { 可找回密码: false, ...p }));
+  renderToStaticMarkup(createElement(LoginForm, p));
 
 describe("企业版登录页", () => {
   it("配了飞书：正中一张卡，只有飞书按钮 + 「无法登录请联系管理员」，没有账号密码", () => {

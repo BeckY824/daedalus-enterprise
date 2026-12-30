@@ -4,10 +4,6 @@ import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import { prisma } from "./prisma";
 import { readSecret } from "./secret";
-import { multiTenant, runWithTenant } from "./tenant/context";
-import { resolveTenant } from "./tenant/workspaces";
-import { control } from "./tenant/control";
-import { 会话已作废 } from "./tenant/session-cutoff";
 import { 请求内记住 } from "./request-memo";
 import { 有规矩 } from "@/lib/house-rules";
 import { 视图票, 验视图票, 读会话身份, 能切换视图, 能被看, 切换视图开着 } from "./enterprise/view-as";
@@ -39,28 +35,17 @@ export type SessionUser = {
   role: string;
   title: string;
   avatar?: string | null;
-  /** 托管身份用于跨工作区隔离；业务User.id只在本库唯一。 */
-  accountId?: string;
-  workspaceId?: string;
   /** 企业版切换视图（M-权限-08）：这是总管理员在以别人的视图查看，这里是真身。有它 = 服务端只读 */
   视图由?: { id: string; name: string };
   /** 场景引导（7.1）：true = 已看过 / 不弹。会话里就带着，layout 先看它，老账号不用再查一次库 */
   guideSeen?: boolean;
 };
 
-/**
- * 建立会话。
- *
- * 自部署：sub 是业务库的 User.id，和以前一样。
- * 托管版：sub 是控制面的 Account.id，另外带一个 ws（工作区 id）——
- *   「你是谁」和「你现在在哪个工作区」必须都在票据里，
- *   否则每次请求都要再查一次成员关系才知道该开哪个库。
- */
-export async function createSession(userId: string, workspaceId?: string) {
-  // ims：签发时刻到毫秒（改密作废按它比，iat 只有秒，见 lib/tenant/session-cutoff.ts）
+/** 建立会话：sub 是业务库的 User.id */
+export async function createSession(userId: string) {
+  // ims：签发时刻到毫秒（改密作废按它比，iat 只有秒）
   const ims = Date.now();
-  const cutoff = workspaceId ? await control.sessionCutoff.findUnique({ where: { accountId: userId }, select: { since: true } }) : null;
-  const token = await new SignJWT(workspaceId ? { sub: userId, ws: workspaceId, ims, sc: cutoff?.since.toISOString() ?? null } : { sub: userId, ims })
+  const token = await new SignJWT({ sub: userId, ims })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${SESSION_DAYS}d`)
@@ -100,7 +85,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   return u && (await 只当岗位(u)) ? null : u;
 }
 
-const 只当岗位 = async (u: SessionUser): Promise<boolean> => !u.accountId && (await import("./enterprise/finance-people")).是岗位账号(u.id);
+const 只当岗位 = async (u: SessionUser): Promise<boolean> => (await import("./enterprise/finance-people")).是岗位账号(u.id);
 
 /** 登录的是岗位账号就回他，别的人回 null。只有 (app)/layout.tsx 和发货待办页用，别处用了就等于把那一处放给岗位账号 */
 export async function 岗位登录人(): Promise<SessionUser | null> {
@@ -113,7 +98,7 @@ async function 认当前的人(): Promise<SessionUser | null> {
   if (代) return 代;
   const 真 = await getSessionUser();
   // 开关关着（CRM_ENT_VIEW_AS=0）连 cookie 都不读：和没有这个功能一样
-  if (!真 || 真.accountId || !有规矩("部署") || !切换视图开着()) return 真;
+  if (!真 || !有规矩("部署") || !切换视图开着()) return 真;
   const store = await cookies();
   const 票 = store.get(视图票)?.value;
   return (票 && (await 视图里的人(票, 真, store.get(COOKIE)?.value))) || 真;
@@ -140,7 +125,7 @@ async function 视图里的人(票: string, 真: SessionUser, 会话票: string 
 /**
  * 会话票上的那个人（真身）：不认切换视图。只有切换视图自己的 action 用它，别处一律 getCurrentUser。
  * 一次渲染里布局、页面、各栏都要问（每页 2–3 遍）：按会话票请求内只认一遍（lib/request-memo.ts，11-16 F1）——
- * 不跨请求；同一请求里库写过（指纹变了）就重认；换了票（登录、退出、切工作区）键就不同
+ * 不跨请求；同一请求里库写过（指纹变了）就重认；换了票（登录、退出）键就不同
  */
 export async function getSessionUser(): Promise<SessionUser | null> {
   const store = await cookies();

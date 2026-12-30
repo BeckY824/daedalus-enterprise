@@ -88,7 +88,6 @@ declare global {
 
 type Props = {
   user: SessionUser;
-  workspace?: { name: string };
   /** 左栏「收藏的项目」（11-02）。没收藏过就整栏不出现。去 = 点了去哪（lib/favorites.ts 读项目收藏：项目页会跳去的客户页地址；没给 = /projects/<id>） */
   项目收藏?: { id: string; name: string; 去?: string }[];
   /** 导航项右边的数（2026-10-02 照毛玻璃原型）：客户总数、在谈的商机。只给有意义的那几项 */
@@ -222,7 +221,7 @@ function 要跟话(v: 要跟数据): { 数: number; 说法: string } {
   return { 数, 说法: 数 > 0 ? `要跟 ${数} 条${v.逾期 > 0 ? `（逾期 ${v.逾期}）` : ""}` : "" };
 }
 
-export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 有发货待办 = false, 有教练台入口 = false, 有能力矩阵入口 = false, 有话术库入口 = false, 企业版 = false, 留旧录音, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
+export default function AppShell({ user, 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 有发货待办 = false, 有教练台入口 = false, 有能力矩阵入口 = false, 有话术库入口 = false, 企业版 = false, 留旧录音, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
   记下停用清理(!!留旧录音); // 各确认框的录音话跟着停用清理设置走
   useKeyboardLift();
   // 列表记的勾选、筛选、地址按人分（lib/list-return.ts，#381）：子组件渲染前先报现在是谁；幂等，换人后下一次渲染就换键
@@ -729,7 +728,6 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
             <div style={{ minWidth: 0 }}>
               <b>{user.name}</b>
               <span>{[我的演示角色, user.email].filter(Boolean).join(" · ")}</span>
-              {workspace && <span>当前工作区：{workspace.name}</span>}
             </div>
           </div>
         ),

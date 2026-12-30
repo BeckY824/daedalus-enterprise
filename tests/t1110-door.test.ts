@@ -24,7 +24,7 @@ const 文字 = (html: string) => html.replace(/<[^>]+>/g, " ") + (html.match(/ar
 
 describe("企业版门口", () => {
   it("登录（没配飞书）：不说部署", () => {
-    const html = renderToStaticMarkup(createElement(LoginForm, { 可找回密码: false, 居中: true }));
+    const html = renderToStaticMarkup(createElement(LoginForm, { 居中: true }));
     expect(文字(html)).not.toMatch(不许);
   });
 
