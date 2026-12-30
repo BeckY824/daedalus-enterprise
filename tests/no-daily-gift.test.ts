@@ -13,7 +13,6 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
-
 const 临时根 = path.join(os.tmpdir(), `crm-no-daily-${process.pid}`);
 
 beforeAll(() => {
@@ -53,7 +52,6 @@ beforeEach(async () => {
   重置限流();
 });
 
-
 let 序号 = 0;
 const 天 = 86_400_000;
 const 电脑 = (名: string) => createHash("sha256").update(`测试机器:${名}`).digest("hex");
@@ -73,44 +71,12 @@ async function 注册于(n天前: number) {
 
 const 账号 = (id: string) => ({ kind: "account" as const, id });
 
-/**
- * 10-03 起每日赠送只发给领到了开户赠送的账号（一台电脑一份）。验「窗口」这件事的用例
- * 先让账号在自己那台电脑上领到那 30 次、再全用掉——余额低于门槛，每日赠送才轮得到它
- */
-async function 领过开户并用完(a: { id: string; phone: string | null }, 机器名: string) {
-  const { control } = await import("@/lib/tenant/control");
-  await 登录(a.phone!, 电脑(机器名));
-  await control.accountAiUsage.upsert({ where: { accountId: a.id }, create: { accountId: a.id, calls: 30 }, update: { calls: 30 } });
-}
-
 const 每日条数 = async (accountId: string) => {
   const { control } = await import("@/lib/tenant/control");
   return control.accountAiGrant.count({ where: { accountId, reason: "daily" } });
 };
 
-async function 登录(手机号: string, 机器?: string) {
-  const { POST } = await import("@/app/api/account/token/route");
-  const res = await POST(new Request("https://app.example.com/api/account/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-forwarded-for": "203.0.113.7" },
-    body: JSON.stringify({ target: 手机号, password: "abcd1234", name: "某台机器", ...(机器 ? { machine: 机器 } : {}) }),
-  }));
-  expect(res.status).toBe(200);
-  return (await res.json()) as { token: string };
-}
-
-
 describe("不再有每日赠送", () => {
-  it("刚注册、注册二十天、注册六十天：用完了一律不补", async () => {
-    const { 结算赠送, 余额, 注册赠送 } = await import("@/lib/tenant/credits");
-    for (const [n, 名] of [[0, "新号"], [20, "二十天"], [60, "六十天"]] as const) {
-      const a = await 注册于(n);
-      await 领过开户并用完(a, 名);
-      await 结算赠送(账号(a.id));
-      expect(await 每日条数(a.id), `${名}：不该再有每日赠送`).toBe(0);
-      expect((await 余额(账号(a.id))).上限).toBe(注册赠送);
-    }
-  });
 
   it("以前发出去的每日赠送一条都不收回：只加不减", async () => {
     const { 赠送, 结算赠送, 余额 } = await import("@/lib/tenant/credits");
@@ -118,14 +84,6 @@ describe("不再有每日赠送", () => {
     await 赠送(账号(a.id), { amount: 3, reason: "daily", key: `${a.id}:daily:2026-08-20` });
     await 结算赠送(账号(a.id));
     expect((await 余额(账号(a.id))).上限).toBe(3);
-  });
-
-  it("开户赠送照常：第 40 天第一次在新电脑上登录，那 30 次照样到账", async () => {
-    const { 余额, 注册赠送 } = await import("@/lib/tenant/credits");
-    const a = await 注册于(40);
-    await 登录(a.phone!, 电脑("第四十天才装"));
-    expect((await 余额(账号(a.id))).上限).toBe(注册赠送);
-    expect(await 每日条数(a.id)).toBe(0);
   });
 
   it("网页版工作区（含共享试用工作区）也不再每天送：建了 100 天、用光了也不补", async () => {

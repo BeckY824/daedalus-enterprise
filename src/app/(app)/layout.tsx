@@ -15,7 +15,6 @@ import { getBusiness } from "@/lib/business";
 import { BusinessProvider } from "@/lib/business-client";
 import { 开票叫财务Provider } from "@/components/BackToList";
 import { businessTimeZone } from "@/lib/business-clock";
-import { multiTenant } from "@/lib/tenant/context";
 import { 有规矩 } from "@/lib/house-rules";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 手机底栏开关 } from "@/lib/enterprise/mobile-tabs";
@@ -236,7 +235,7 @@ export default async function AppLayout({
         workspace={workspace ? { name: workspace.name } : undefined}
         要跟={要跟}
         desktop={desktop}
-        反馈去向={是企业版 ? "none" : multiTenant() ? "cloud" : "github"}
+        反馈去向={是企业版 ? "none" : "github"}
         // 企业版只用项目一条线：左栏和 ⌘K 没有商机，线索叫「新线索」（lib/enterprise/project-only.ts）
         企业版项目={是企业版 && business.projectMode === true}
         企业版={是企业版}

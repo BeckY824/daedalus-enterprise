@@ -8,9 +8,6 @@ import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth";
 import { 检查限流, 记一次失败, 清除限流, 解析来源IP, 阈值, IP阈值 } from "@/lib/rate-limit";
-import { multiTenant } from "@/lib/tenant/context";
-import { verifyAccount } from "@/lib/tenant/accounts";
-import { accessibleWorkspacesFor } from "@/lib/tenant/workspace-access";
 import { 能用密码登录, 密码登录拒绝话 } from "@/lib/enterprise/password-login";
 import { 服务端零散口 } from "@/packs/misc-server-steps";
 
@@ -56,33 +53,6 @@ export async function login(email: string, password: string): Promise<LoginResul
       const 分 = Math.ceil(还要等 / 60);
       return { ok: false, error: `登录失败次数过多，请 ${分} 分钟后再试` };
     }
-  }
-
-  // 托管版：校验控制面账号，再把他带进自己的工作区
-  if (multiTenant()) {
-    const account = await verifyAccount(email, password);
-    if (!account) {
-      keys.forEach(([k, 上限]) => 记一次失败(k, Date.now(), 上限));
-      // 不区分「账号不存在」和「密码错」：区分开就成了查号接口
-      return { ok: false, error: "账号或密码不对" };
-    }
-    const list = await accessibleWorkspacesFor(account.id);
-    /**
-     * 密码对但一个工作区都没有。2026-09-16 起这是**常态而不是异常**：
-     * 注册只开账号，账号是给桌面端用的（桌面端本地模式必须先登录云端账号，
-     * 而注册只有网页这一条路）。网页版这边只有一个共享工作区、一套固定账号密码，
-     * 由我们发给要试用的团队。
-     *
-     * 所以这句话要能指路：他的账号是好的，只是这扇门不是为他开的。
-     * 别让他去「重新注册」——同一个邮箱注册不了第二次。
-     */
-    if (list.length === 0) {
-      return { ok: false, error: "这个账号用于桌面端。请下载桌面端，用这个账号登录使用。" };
-    }
-    keys.forEach(([k]) => 清除限流(k));
-    // 先建立有效成员会话；多个可用工作区时在进入业务界面前选择。
-    await createSession(account.id, list[0].id);
-    return { ok: true, ...(list.length > 1 ? { 选工作区: true } : {}) };
   }
 
   const user = await prisma.user.findUnique({ where: { email: 账号 } });

@@ -39,7 +39,6 @@ import { recordAudit } from "@/lib/audit";
 import { 读令牌, 生成令牌, 撤销令牌 } from "@/lib/mcp/token";
 import { MCP地址 } from "@/lib/mcp/address";
 import { 停用删钥匙, 停用带钥匙话 } from "@/lib/mcp/ent-keys";
-import { multiTenant } from "@/lib/tenant/context";
 import { resolveCurrentTenant } from "@/lib/tenant/resolve";
 import { 配账号, 改密码 as 改控制面密码, 核对密码, 撤成员, 复成员, 是创建者 } from "@/lib/tenant/members";
 import { 列出 as 列出设备, 吊销 as 吊销设备 } from "@/lib/tenant/device-token";
@@ -810,7 +809,7 @@ export async function 查MCP接入(): Promise<{
 }> {
   const me = await requireUser();
   // 企业版没有共用令牌了（T-1029，每人一把钥匙，见 mcp-actions.ts）
-  const 可用 = !multiTenant() && !有规矩("设置");
+  const 可用 = !有规矩("设置");
   if (!可用 || !(await 本机说了算(me))) return { 可用: false, 已开: false, 地址: "", 令牌: null };
   const t = await 读令牌();
   return { 可用: true, 已开: Boolean(t), 地址: MCP地址(), 令牌: t?.token ?? null };
@@ -818,7 +817,6 @@ export async function 查MCP接入(): Promise<{
 
 export async function 开启MCP(): Promise<{ ok: true; 令牌: string; 地址: string } | { ok: false; error: string }> {
   const me = await requireUser();
-  if (multiTenant()) return { ok: false, error: "托管版不提供 MCP 接口" };
   if (!(await 本机说了算(me))) return { ok: false, error: "只有管理员能开这个口子" };
   if (有规矩("设置")) return { ok: false, error: "这个版本改成每人一把钥匙了：到「设置 → 个人资料 → 接外部 AI 工具」里生成" };
   const t = await 生成令牌(me.id);
@@ -828,7 +826,7 @@ export async function 开启MCP(): Promise<{ ok: true; 令牌: string; 地址: s
 
 export async function 关闭MCP(): Promise<{ ok: boolean }> {
   const me = await requireUser();
-  if (multiTenant() || !(await 本机说了算(me)) || 有规矩("设置")) return { ok: false };
+  if (!(await 本机说了算(me)) || 有规矩("设置")) return { ok: false };
   await 撤销令牌();
   await recordAudit({ user: me, action: "update", entity: "Setting", entityId: "mcpToken", summary: "关掉了 MCP 接入（令牌已撤销）" });
   return { ok: true };

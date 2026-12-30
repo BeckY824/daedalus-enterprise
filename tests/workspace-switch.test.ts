@@ -28,11 +28,6 @@ async function fixture(prefix: string) {
   const two = await createWorkspace({ name: `${prefix}二`, slug: `${prefix}-two`, account: acc });
   return { acc, one, two };
 }
-it("多工作区登录带去选择，不能直接默默进首个", async () => {
-  const { acc } = await fixture("login-choice");
-  const { login } = await import("@/app/login/actions");
-  expect(await login(acc.email!, "test-pass-123")).toMatchObject({ ok: true, 选工作区: true });
-});
 it("已缓存会话撤销当前成员后立即失效", async () => {
   const { acc, one } = await fixture("revoked");
   const { createSession, getCurrentUser } = await import("@/lib/auth");

@@ -4,7 +4,6 @@ import { 分片 } from "@/lib/sql-chunk";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
-import { multiTenant } from "@/lib/tenant/context";
 import { recordAudit } from "@/lib/audit";
 import { 灌演示数据 } from "@/lib/shared-ws/dataset";
 import { 有规矩 } from "@/lib/house-rules";
@@ -66,8 +65,6 @@ async function 业务数据条数() {
 
 export async function 查演示数据状态(): Promise<演示数据状态> {
   const me = await requireUser();
-  const 可用 = !multiTenant();
-  if (!可用) return { 可用: false, 可灌: false, 有权限: false, 空库: false, 已灌: false };
   const [条数, 记号] = await Promise.all([
     业务数据条数(),
     prisma.setting.findUnique({ where: { key: 标记 }, select: { value: true } }),
@@ -77,7 +74,6 @@ export async function 查演示数据状态(): Promise<演示数据状态> {
 
 export async function 灌一套演示数据(): Promise<{ ok: true } | { ok: false; error: string; status?: 403 }> {
   const me = await requireUser();
-  if (multiTenant()) return { ok: false, error: "托管版不支持从界面灌演示数据" };
   // 企业版：客户的正式库，管理员也不给灌。这是服务端动作，没有 HTTP 状态码可回，拒绝原因用 status 标出来
   if (有规矩("首页和外壳")) return { ok: false, status: 403, error: "企业版不提供演示数据，请在「设置 → 企业版导入」导入真实数据" };
   if (!(await 能管演示数据(me))) return { ok: false, error: "只有管理员能灌演示数据" };
@@ -97,7 +93,6 @@ export async function 灌一套演示数据(): Promise<{ ok: true } | { ok: fals
 
 export async function 清除演示数据(): Promise<{ ok: true } | { ok: false; error: string }> {
   const me = await requireUser();
-  if (multiTenant()) return { ok: false, error: "托管版不支持从界面清除数据" };
   if (!(await 能管演示数据(me))) return { ok: false, error: "只有管理员能清除数据" };
   const 记号 = await prisma.setting.findUnique({ where: { key: 标记 }, select: { value: true } });
   if (!记号) return { ok: false, error: "这个库里没有灌过演示数据" };

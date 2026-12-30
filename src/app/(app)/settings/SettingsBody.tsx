@@ -59,7 +59,6 @@ import { 能看功能使用 } from "@/lib/enterprise/use-count-report";
 import { 全部企业字典, 读分配谁能用 } from "@/lib/enterprise/dict";
 import { 是状态类, 系统用项, 项值 } from "@/lib/enterprise/status-dict";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
-import { multiTenant } from "@/lib/tenant/context";
 import { 规则开着, 规则名们 } from "@/lib/enterprise/rules";
 import { 每人限额能用 } from "@/lib/enterprise/paid-assign";
 import { 同名带邮箱 } from "@/lib/utils";
@@ -515,7 +514,6 @@ async function SettingsBody() {
       生效能力={[...生效能力of()]}
       /* 托管版的登录标识是邮箱（控制面账号按邮箱认，找回密码也靠它）；
          自部署版是用户名，既有账号是 admin / zhangsan 这种，不能改 */
-      用邮箱登录={multiTenant()}
       企业版={有规矩("设置")}
       只个人={只个人}
       llm={llm}

@@ -84,7 +84,6 @@ async function 建账号带令牌(opts: { 没登录过?: boolean } = {}) {
   return { acc, token, tokenId: id, 机器 };
 }
 
-
 describe("令牌", () => {
 
   it("库里只存 sha256，明文不落库", async () => {
@@ -220,52 +219,3 @@ describe("工具表原样转（2026-10-02 排查 AI A1）", () => {
   });
 });
 
-describe("发令牌的接口", () => {
-  it("退出登录要把令牌吊销掉——只删本地文件的话它在库里还有效", async () => {
-    const { token } = await 建账号带令牌();
-    const { DELETE } = await import("@/app/api/account/token/route");
-    const { 认领 } = await import("@/lib/tenant/device-token");
-    expect(await 认领(token)).not.toBeNull();
-
-    const 退 = await DELETE(new Request("https://app.example.com/api/account/token", {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${token}` },
-    }));
-    expect(退.status).toBe(200);
-    expect(await 认领(token)).toBeNull();
-
-    // 令牌本来就无效时也算退成功：退出登录不该因为这个失败
-    expect((await DELETE(new Request("https://app.example.com/api/account/token", { method: "DELETE" }))).status).toBe(200);
-  });
-
-
-  it("密码对了发一枚令牌，密码错了 401 且不区分账号存不存在", async () => {
-    const { createAccount } = await import("@/lib/tenant/accounts");
-    await createAccount({ target: { kind: "phone", value: "13900001111" }, password: "abcd1234", name: "王" });
-    const { POST } = await import("@/app/api/account/token/route");
-    const 发 = (body: unknown) =>
-      POST(new Request("https://app.example.com/api/account/token", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-forwarded-for": "203.0.113.8" },
-        body: JSON.stringify(body),
-      }));
-
-    const 错 = await 发({ target: "13900001111", password: "错的密码" });
-    expect(错.status).toBe(401);
-    const 没这个号 = await 发({ target: "13900009999", password: "abcd1234" });
-    expect(没这个号.status).toBe(401);
-    expect(await 没这个号.json()).toEqual(await 错.clone().json());
-
-    const 机器 = createHash("sha256").update("发令牌接口的那台机器").digest("hex");
-    const 对 = await 发({ target: "13900001111", password: "abcd1234", name: "我的 Mac", machine: 机器 });
-    expect(对.status).toBe(200);
-    const data = await 对.json();
-    expect(data.token).toMatch(/^dk_/);
-    // 发完令牌就该看得到自己有多少次。注册赠送在这一步发，一台机器一次（见 machine-signup.test.ts）
-    const { 注册赠送 } = await import("@/lib/tenant/credits");
-    expect(data.credits.还剩).toBe(注册赠送);
-
-    const { 认领 } = await import("@/lib/tenant/device-token");
-    expect(await 认领(data.token)).not.toBeNull();
-  });
-});
