@@ -583,6 +583,14 @@ export async function 发起交一个项目(me: 谁, fromId: string, projectId: 
   }));
 }
 
+/** 回执写的项目个数（T-1752）：随这批客户走到各自接手人名下的；留在原负责人名下的别线项目不算 */
+export async function 随走项目数(fromId: string, 批: readonly { 接手人: string; 客户: readonly string[] }[], 留 = 0): Promise<number> {
+  const 带项目 = await 项目模式();
+  let 数 = 0;
+  for (const x of 批) 数 += (await 看全部(() => 整批范围(prisma, x.客户, 带项目, fromId, x.接手人))).项目.length;
+  return Math.max(0, 数 - 留);
+}
+
 /**
  * 一键全部交给（发起）：按此刻分拣清点一遍（同原来的「全部转交」），记下客户和个数给接手人看；确认时再按那时候重新分拣。
  * 一样都没有 = 不建交接（段为空，交接 = ""）
