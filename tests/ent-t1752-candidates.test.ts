@@ -11,7 +11,8 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 取同线可选人 } from "@/app/(app)/customers/pick-actions";
 import { 取改接手人候选 } from "@/app/(app)/customers/handover-pick-actions";
@@ -30,6 +31,7 @@ beforeAll(async () => {
   }
   for (const [k, bizLine, owner] of [["内", "内贸", "n1"], ["外", "外贸", "w1"]] as const) 客[k] = (await prisma.customer.create({ data: { name: `客户${k}`, phone: "", salesOwnerId: owner, bizLine } })).id;
   项目id = (await prisma.project.create({ data: { customerId: 客.内, name: "项目甲", ownerId: "n1", creatorId: "n1", bizLine: "内贸" } })).id;
+  await setSetting(规则.按组织看客户.key, true); invalidateSettingsCache();
 }, 60_000);
 afterAll(async () => { vi.unstubAllEnvs(); await prisma.$disconnect(); });
 
