@@ -110,6 +110,7 @@ describe("接在 lib/prisma 上", () => {
 it("事务当场抛错也还位：之后排队的照样算得出等了多久", async () => {
   let 第几 = 0;
   const 等 = (毫秒: number) => new Promise((r) => setTimeout(() => { 钟 += 毫秒; r(1); }, 5));
+  const { 计时 } = await import("@/lib/slow-log");
   const 假 = 计时({
     _executeRequest: () => 等(1500),
     _transactionWithCallback: () => { if (第几++ === 0) throw new Error("当场抛"); return 等(1500); },
