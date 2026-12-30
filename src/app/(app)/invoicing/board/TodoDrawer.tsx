@@ -120,7 +120,7 @@ function PanelBody({ 类, x, 忙, 错, 确认, 退回, 办取消, 结算走, 结
           {段们.map((s, i) => (
             <tr key={i}>
               <td>{s.段}{s.币种 && s.币种 !== 现行.币种 ? `（${币种名(s.币种)}）` : ""}</td>
-              <td>{数(s.应收)}</td><td>{数(s.已收)}</td><td className="ftd-dr-key">{数(类 === "到账" ? 记入(s) : s.还差)}</td>
+              <td>{数(s.应收)}</td><td>{数(s.已收)}{s.手续费 ? <div className="ftd-dr-fee">银行手续费 {数(s.手续费)}</div> : null}</td><td className="ftd-dr-key">{数(类 === "到账" ? 记入(s) : s.还差)}</td>
             </tr>
           ))}
         </tbody>

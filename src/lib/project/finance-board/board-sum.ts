@@ -27,7 +27,7 @@ import { 分, 元, 应收of, 算一份, 合计们, 拆老单, 拆转抵, 冲抵,
 
 export type 额 = { 币种: string; 金额: number };
 export type 三数 = { 应收: number; 已收: number; 余额: number };
-export type 总览段 = { id: string; 名: string; 归: "原来的" | null; 币种: string; 金额: number | null; 百分比: number | null; 应收日: string; 到账: "已到" | "部分" | "未到" | "合同已作废"; 已冲: number; 开票: "已开" | "未开" | null };
+export type 总览段 = { id: string; 名: string; 归: "原来的" | null; 币种: string; 金额: number | null; 百分比: number | null; 应收日: string; 到账: "已到" | "部分" | "未到" | "合同已作废"; 已冲: number; /** 已冲里有多少是银行手续费补的（T-1653）；有才带 */ 手续费?: number; 开票: "已开" | "未开" | null };
 export type 总览单 = {
   id: string; 名: string; 订单号: string; 能填单号: boolean;
   /** null = 没填金额（平台单也是 null，看 平台） */
@@ -216,7 +216,8 @@ export async function 读财务总览(me: SessionUser): Promise<财务总览数�
       const 换 = (s: (typeof 段行)[number]): 阶段 => ({ id: s.id, 序: s.sort, 金额分: 分(s.amount ?? 0), 币种: s.currency, 发货前要收: s.beforeShip, 质保金: s.retention });
       const 归 = (s: { part: string | null }) => (s.part === "新加的" ? "新加的" : "原来的");
       const 组们 = 分份 ? (["原来的", "新加的"] as const).map((g) => ({ 段: 段行.filter((s) => 归(s) === g), 到: 到账们.filter((x) => x.归 === g) })) : [{ 段: 段行, 到: 到账们 }];
-      const 已冲 = new Map(组们.flatMap((g) => [...new Set(g.段.map((s) => s.currency))].flatMap((币) => { const 阶 = g.段.filter((s) => s.currency === 币).map(换), 款 = g.到.filter((x) => x.币种 === 币); return [...手续费抵(阶, 冲抵(阶, 款, 退款们, 手改).每段, 款, 退款们)]; })));
+      const 费段 = new Map<string, number>();
+      const 已冲 = new Map(组们.flatMap((g) => [...new Set(g.段.map((s) => s.currency))].flatMap((币) => { const 阶 = g.段.filter((s) => s.currency === 币).map(换), 款 = g.到.filter((x) => x.币种 === 币); const 真 = 冲抵(阶, 款, 退款们, 手改).每段, 抵后 = 手续费抵(阶, 真, 款, 退款们); for (const [id, n] of 抵后) if (n > (真.get(id) ?? 0)) 费段.set(id, n - (真.get(id) ?? 0)); return [...抵后]; })));
       // 库里没记哪张发票对哪一段：整单开满 / 一张没开时各段才说得准
       const 全开 = !!出.应收?.length && 出.应收.every((r) => (票.find((x) => x.币种 === r.币种)?.金额 ?? 0) >= r.金额);
       出.段 = 段行.map((s) => {
@@ -228,7 +229,7 @@ export async function 读财务总览(me: SessionUser): Promise<财务总览数�
         return {
           id: s.id, 名: s.name, 归: 分份 && 归(s) === "原来的" ? "原来的" : null, 币种: s.currency, 金额: s.amount, 百分比: s.percent,
           应收日: s.dueAt ? beijingDay(s.dueAt) : s.triggerEvent && s.days != null ? `${起算叫法(s.triggerEvent, s.shipBatch)}后 ${s.days} ${s.dayKind === "工作日" ? "个工作日" : "天"}` : "—",
-          到账: s.amount != null && 冲 >= 额分 ? "已到" : 冲 > 0 ? "部分" : 废 ? 阶段话.合同已作废 : "未到", 已冲: 元(冲),
+          到账: s.amount != null && 冲 >= 额分 ? "已到" : 冲 > 0 ? "部分" : 废 ? 阶段话.合同已作废 : "未到", 已冲: 元(冲), ...(费段.has(s.id) ? { 手续费: 元(费段.get(s.id)!) } : {}),
           开票: 废 ? null : 全开 ? "已开" : 票.length ? null : "未开",
         };
       });
