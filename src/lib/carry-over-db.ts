@@ -66,7 +66,6 @@ export function 同事在推的项目(customerId: string, 主人: string, 新: s
  * 客户按调用方能看到的算（限定着查，看不到的本来也转不了）；项目看全部：同事负责的也得列出来
  */
 export async function 数转走的项目(ids: string[], 新: string, 除了: string[] = [], 含同事在推 = true, 认好的打?: 打码器, 已确认的项目: readonly string[] = []): Promise<转走项目预览> {
-  const 认了 = new Set(已确认的项目); // T-1752：跨线确认后跟着走的别线项目，同 带走一位
   if (!ids.length) return { 项目数: 0, 项目: [] };
   // 一位销售名下可上千个客户：in 超 999 又带字段级 not，Prisma 不拆批会报 P2029，走分段查
   const 换人的 = await 分段查([...new Set(ids)], (段) => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: 新 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } }));
@@ -121,13 +120,13 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
       // 新 是空串 = 接手人还没挑（批量自动分配）；线索公海里的 ownerId 也是空串，不能拿它排除
       // 别线项目：先按客户取出它们的 id，之后在内存里排除（不能写 NOT(业务线 = 外贸 …)：业务线是空的行 NOT(NULL) 还是 NULL，会被一起筛掉；也不往 SQL 里塞 id 数组，过 999 个会 P2029）
       const 本段客户们: Prisma.ProjectWhereInput = { OR: 段.map((c) => ({ customerId: c.id })) };
-      const 别线ids = 别线 ? (await prisma.project.findMany({ where: { AND: [本段客户们, 别线] }, select: { id: true } })).map((p) => p.id).filter((id) => !认了.has(id)) : [];
+      const 别线ids = 别线 ? (await prisma.project.findMany({ where: { AND: [本段客户们, 别线] }, select: { id: true } })).map((p) => p.id).filter((id) => !已确认的项目.includes(id)) : [];
       const 滤 = 别线ids.length || 内存滤 ? new Set([...(内存滤 ?? []), ...别线ids]) : null;
       const where: Prisma.ProjectWhereInput = { AND: [{ OR: 条件 }, ...(新 ? [{ ownerId: { not: 新 } }] : []), ...没选中] };
       const 同事where: Prisma.ProjectWhereInput = { AND: [{ OR: 同事条件 }, ...没选中] };
       if (别线 && 别线ids.length) {
         // 同 带走一位 的 留下数：原负责人（公海前负责人 / 现挂的）自己的、没结局的（四处同一个条件，见 留别线项目条件）
-        留别线 += (await prisma.project.findMany({ where: { AND: [本段客户们, 别线, { OR: 段.map((c) => ({ customerId: c.id, ...留别线项目条件([主.get(c.id)!, c.salesOwnerId]) })) }] }, select: { id: true } })).filter((p) => !认了.has(p.id)).length;
+        留别线 += (await prisma.project.findMany({ where: { AND: [本段客户们, 别线, { OR: 段.map((c) => ({ customerId: c.id, ...留别线项目条件([主.get(c.id)!, c.salesOwnerId]) })) }] }, select: { id: true } })).filter((p) => !已确认的项目.includes(p.id)).length;
       }
       if (带线) {
         const 公海们: Prisma.ProjectWhereInput = { AND: [{ OR: 段.map((c) => ({ customerId: c.id, ...项目在公海 })) }, ...没选中] };
@@ -646,8 +645,7 @@ export async function 带走公海项目(tx: Prisma.TransactionClient, customerI
 async function 别线项目们(tx: Prisma.TransactionClient, customerId: string, 新: string, 旧们: readonly string[], 已确认: readonly string[] = []): Promise<{ 都: Set<string>; 留下数: number }> {
   const 判 = await 别线判(tx, 新);
   if (!判) return { 都: new Set(), 留下数: 0 };
-  const 认了 = new Set(已确认);
-  const 们 = (await tx.project.findMany({ where: { AND: [{ customerId }, 判] }, select: { id: true, ownerId: true, result: true } })).filter((p) => !认了.has(p.id));
+  const 们 = (await tx.project.findMany({ where: { AND: [{ customerId }, 判] }, select: { id: true, ownerId: true, result: true } })).filter((p) => !已确认.includes(p.id));
   return { 都: new Set(们.map((p) => p.id)), 留下数: 们.filter((p) => 算留别线(p, 旧们)).length };
 }
 

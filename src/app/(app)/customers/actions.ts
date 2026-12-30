@@ -50,8 +50,9 @@ import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
 import { 接收方式of } from "@/lib/enterprise/receive-self";
 import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 客户跨线问题, 改成别线问题 } from "@/lib/enterprise/owner-same-line";
-import { 预览认下的项目, 转客户跨线, 换人要确认, 撤回要拒, 请走转让话 } from "@/lib/enterprise/cross-line-transfer";
-import { 写确认线, 线已变, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import { 认下的项目of, 发起跨线拒, 核并写确认线, 分组撤回要拒, 换人要确认, 撤回要拒, 请走转让话 } from "@/lib/enterprise/cross-line-transfer";
+import { 都是市场转销售 } from "@/lib/enterprise/market-transfer-all";
+import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 会分出去, 换成本人话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
 import { getBusiness } from "@/lib/business";
@@ -1445,10 +1446,7 @@ export async function 转走项目预览of(ids: string[], 新负责人?: string,
   // 混批边角（不改逻辑）：上级一次转多位、里面一部分是市场成员的客户时，这里按「不全带」数（只要有一位不是市场转销售就不算同事在推的），
   // 批量提示写「同事在推的项目都保留原负责人」；可那几位市场的客户转过去会全带（市场转一位，market-transfer），所以提示和实际有出入，只在这种混批出现
   // T-1752：已确认换线的按真转的规则数。入参只认布尔和名单，业务线服务端自己算；客户只取自己看得到、这次真换人的
-  const 线org = 换线?.确认 === true && 新 ? await 权限组织() : null;
-  const 认了 = 线org
-    ? await 预览认下的项目(prisma, 线org, me.id, 新, await 分段查(们, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, pool: null, salesOwnerId: { not: 新 } }, select: { id: true, salesOwnerId: true } })), Array.isArray(换线?.随转) ? 换线.随转.filter((x): x is string => typeof x === "string") : [])
-    : [];
+  const 认了 = 换线?.确认 === true && 新 ? await 认下的项目of(prisma, await 权限组织(), me.id, 新, 们, 换线.随转) : [];
   const [预览, 走法] = await Promise.all([数转走的项目(们, 新, [], !转让框 || (!!新 && (await 都是市场转销售(们, 新))), undefined, 认了), 新 ? 转让走交接(me, 新, 们) : null]);
   // T-1102：重复咨询次数给转让框作参考，不用直接转也带；只给这次转得了的人（同一个 转让挡）
   const 参考 = 转让框 && 们.length === 1 && !(await 转让挡(me, 们, 新 || undefined)) ? (await 取转让留痕(们, "")).get(们[0]) : undefined;
@@ -1566,15 +1564,8 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   // 1212A-70：不跨业务线当负责人（批量 / 单个 / 客户页转让、申请移交发起都走这里；确认那一刻在 handover-actions 再判）。
   // 放在转让挡、公海挡之后（1212A-70i）：没有权限转、看不到的客户，不能从这句提示里知道客户名
   // T-1752：企业版跨线的要带确认、只有上级能发起；事务里再核一次。老写法只剩非企业版走
-  const 线org = await 权限组织(); // 非企业版 = null
-  const 随转的 = Array.isArray(逐项?.随转) ? 逐项.随转.filter((x): x is string => typeof x === "string") : [];
-  if (线org) {
-    const 核 = await 转客户跨线(prisma, 线org, me.id, salesOwnerId, 判时, 随转的, 逐项?.确认);
-    if (核.拒 !== undefined) return { ok: false, error: 核.拒 };
-  } else {
-    const 跨线 = await 客户跨线问题(salesOwnerId, ids);
-    if (跨线) return { ok: false, error: 换成本人话(跨线, salesOwnerId === me.id) };
-  }
+  const 跨线 = await 发起跨线拒(prisma, await 权限组织(), me.id, salesOwnerId, 判时, ids, 逐项?.随转, 逐项?.确认);
+  if (跨线) return { ok: false, error: 跨线 };
   const 验 = await 验证中挡(ids, salesOwnerId);
   if (验) return { ok: false, error: 验 };
   // 12-22 异议：未裁定的异议挂着，客户不能再转（申请移交那一路也一样，所以放在分路之前）
@@ -1734,13 +1725,9 @@ async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: s
     await 读放开(() => 接待分配核上限(tx, 规则, 换人的.map((c) => c.id), salesOwnerId));
     // 1212A-70f：判线和写入在同一个事务里（组织事务外已读好）；事务外那道 客户跨线问题 只是提前报错
     // T-1752：核确认 → 写确认线 → 换负责人 → 带走，出错整批回滚
-    let 改线: 线确认[] = [];
-    if (org) {
-      const 核 = await 读放开(() => 转客户跨线(tx, org, 操作人, salesOwnerId, 换人的, 逐项?.随转 ?? [], 确认));
-      if (核.拒 !== undefined) throw new 整批超上限(核.拒);
-      改线 = 核.线;
-      try { await 写确认线(tx, 改线); } catch (e) { throw e instanceof 线已变 ? new 整批超上限(e.message) : e; }
-    }
+    const 核 = org && (await 核并写确认线(读放开, tx, org, 操作人, salesOwnerId, 换人的, 逐项?.随转 ?? [], 确认));
+    if (核 && 核.拒 !== undefined) throw new 整批超上限(核.拒);
+    const 改线: 线确认[] = 核 ? 核.线 : [];
     const res = { count: 0 };
     for (const 段 of 分片(换人的.map((c) => c.id).filter((id) => !放集.has(id)))) res.count += (await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, data: { salesOwnerId } })).count;
     for (const 段 of 分片(换人的.map((c) => c.id).filter((id) => 放集.has(id)))) res.count += (await 看全部(() => tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, data: { salesOwnerId } }))).count;
@@ -1807,19 +1794,6 @@ async function 验证中挡(ids: string[], to: string): Promise<string | null> {
   return 客户有验证中线索(prisma, 要换);
 }
 
-/**
- * 这批要换人的客户全在市场成员手里、接手人是销售（P-转-17）：不走确认，当场转、只通知。看客户负责人，不看谁点的。
- * 批量转让（assignSalesOwner）和单条换负责人（编辑页 saveCustomer、就地改 patchCustomer）共用这一份
- */
-async function 都是市场转销售(ids: string[], 接手人: string): Promise<boolean> {
-  const org = await 权限组织();
-  if (!org) return false;
-  const 们 = await 分段查(ids, (段) => prisma.customer.findMany({
-    where: { id: { in: 段 }, salesOwnerId: { not: 接手人 } },
-    select: { salesOwnerId: true, pool: { select: { customerId: true } } },
-  }));
-  return 们.length > 0 && 们.every((c) => 算市场转客户(org, c, 接手人));
-}
 function 交接结果(r: BulkResult): { 交接中?: number; 交接已在路上?: number; 申请移交?: boolean } {
   return r.ok ? { 交接中: r.交接中 ?? 0, 交接已在路上: r.交接已在路上 ?? 0, ...(r.申请移交 ? { 申请移交: true } : {}) } : {};
 }
@@ -1922,13 +1896,8 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
       const 组 = new Map<string, string[]>();
       for (const x of 这批) 组.set(x.值, [...(组.get(x.值) ?? []), x.id]);
       // T-1752：这次转让改过线、或按现在的线撤回去要确认的，整批不撤（动手写之前判完）
-      for (const [原, cs] of 组) {
-        if (!撤销org) break;
-        const 时刻 = new Map<string, Date>(); // 每位被撤那次转让的时刻
-        for (const 段 of 分片(cs)) for (const l of await tx.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, fromOwnerId: 原, toOwnerId: 新负责人 }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { customerId: true, at: true } })) if (!时刻.has(l.customerId)) 时刻.set(l.customerId, l.at);
-        const 拒话 = await 撤回要拒(tx, 撤销org, 原, 新负责人, 时刻, 带过来?.项目 ?? [], ids.length > 1 ? "，一条都没改" : "");
-        if (拒话) return { 移交拦: 拒话 };
-      }
+      const 拒话 = await 分组撤回要拒(tx, 撤销org, 组, 新负责人, 带过来?.项目 ?? [], ids.length > 1);
+      if (拒话) return { 移交拦: 拒话 };
       for (const [原, cs] of 组) {
         for (const 段 of 分片(cs)) await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, data: { salesOwnerId: 原 } });
         // 企业版被撤的那条记录删掉、不另记（P-撤销-01），操作日志照记（下面 recordAudit）；

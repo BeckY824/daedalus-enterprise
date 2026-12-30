@@ -1,13 +1,13 @@
 /** 转客户接上跨线确认（T-1752 甲二a）：这次换负责人的范围、谁能发起、核确认。只给企业版用 */
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 分段查 } from "@/lib/sql-chunk";
+import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 公海前负责人们 } from "@/lib/owner-log-db";
 import { 算市场转客户, 原负责人在市场手里 } from "./market-transfer";
 import { 是系统管理员of, 直属上级of, type 组织 } from "./org-core";
 import { 条线范围of } from "./line-viewer";
-import { 算跨线, 对确认, type 线确认, type 跨线位 } from "./cross-line-confirm";
+import { 算跨线, 对确认, 写确认线, 线已变, type 线确认, type 跨线位 } from "./cross-line-confirm";
 import { 客户跨线问题 } from "./owner-same-line";
 import { 换成本人话 } from "./owner-same-line-core";
 
@@ -161,4 +161,46 @@ export async function 转项目跨线(
   const 拒 = 对确认(位们, 确认 as 线确认[] | undefined);
   if (拒) return { 拒 };
   return { 线: 需 ? (确认 as 线确认[]) : [] };
+}
+
+/** 转走项目预览带「已确认换线」时的入口：随转是客户端给的，只认名单；客户只取看得到、这次真换人的 */
+export async function 认下的项目of(db: Prisma.TransactionClient, org: 组织 | null, 我: string, 接手人: string, ids: readonly string[], 随转: unknown): Promise<string[]> {
+  if (!org) return [];
+  const 换 = await 分段查(ids, (段) => db.customer.findMany({ where: { id: { in: 段 }, pool: null, salesOwnerId: { not: 接手人 } }, select: { id: true, salesOwnerId: true } }));
+  return 预览认下的项目(db, org, 我, 接手人, 换, 只认名单(随转));
+}
+
+const 只认名单 = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string") : []);
+
+/** 发起时那道（事务外提前报错）：企业版走确认，非企业版照老写法。回要说的话；null = 放行 */
+export async function 发起跨线拒(
+  db: Prisma.TransactionClient, org: 组织 | null, 我: string, 接手人: string, 换: readonly 换人[], ids: readonly string[], 随转: unknown, 确认: unknown,
+): Promise<string | null> {
+  if (org) return (await 转客户跨线(db, org, 我, 接手人, 换, 只认名单(随转), 确认)).拒 ?? null;
+  const 旧 = await 客户跨线问题(接手人, ids, db);
+  return 旧 ? 换成本人话(旧, 接手人 === 我) : null;
+}
+
+/** 写路径（事务里）：核确认 → 写确认线。回 拒 = 调用方抛错让整批回滚 */
+export async function 核并写确认线(
+  读放开: <R>(f: () => Promise<R>) => Promise<R>, tx: Prisma.TransactionClient, org: 组织, 我: string, 接手人: string, 换: readonly 换人[], 随转: readonly string[], 确认: unknown,
+): Promise<{ 拒: string } | { 拒?: undefined; 线: 线确认[] }> {
+  const 核 = await 读放开(() => 转客户跨线(tx, org, 我, 接手人, 换, 随转, 确认));
+  if (核.拒 !== undefined) return 核;
+  try { await 写确认线(tx, 核.线); } catch (e) { if (e instanceof 线已变) return { 拒: e.message }; throw e; }
+  return 核;
+}
+
+/** 批量撤销：按原负责人分组逐组判 撤回要拒（动手写之前判完）。组 = 原负责人 → 客户 */
+export async function 分组撤回要拒(
+  tx: Prisma.TransactionClient, org: 组织 | null, 组: ReadonlyMap<string, string[]>, 接手方: string, 项目: readonly string[], 多条: boolean,
+): Promise<string | null> {
+  if (!org) return null;
+  for (const [原, cs] of 组) {
+    const 时刻 = new Map<string, Date>(); // 每位被撤那次转让的时刻
+    for (const 段 of 分片(cs)) for (const l of await tx.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, fromOwnerId: 原, toOwnerId: 接手方 }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { customerId: true, at: true } })) if (!时刻.has(l.customerId)) 时刻.set(l.customerId, l.at);
+    const 拒话 = await 撤回要拒(tx, org, 原, 接手方, 时刻, 项目, 多条 ? "，一条都没改" : "");
+    if (拒话) return 拒话;
+  }
+  return null;
 }
