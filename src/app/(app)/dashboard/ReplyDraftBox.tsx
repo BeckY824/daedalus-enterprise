@@ -8,7 +8,7 @@ import { Button, Input, Switch } from "antd";
 import { 复制文字 } from "@/lib/clipboard";
 import { 取回复建议状态, 设回复建议, 记复制回复 } from "./reply-actions";
 
-type 果 = { 稿: string; 出处?: string } | { 等客户: true } | { 错: string };
+type 果 = { 稿: string; 出处?: string; 要核?: string[] } | { 等客户: true } | { 错: string };
 
 export default function ReplyDraftBox({ 聊天 }: { 聊天: string }) {
   const [态, set态] = useState<{ 可用: boolean; 开着: boolean } | null>(null);
@@ -78,6 +78,9 @@ export default function ReplyDraftBox({ 聊天 }: { 聊天: string }) {
             <>
               <p className="muted">草稿，发之前看一眼；不会替你发出去</p>
               <p className="reply-draft-t" data-testid="reply-draft-text">{出.稿}</p>
+              {!!出.要核?.length && (
+                <p className="muted">这几处资料里没有，发之前核一下：{出.要核.slice(0, 5).join("、")}</p>
+              )}
               {出.出处 && <p className="muted">{出.出处.trim()}</p>}
               <div className="reply-draft-a">
                 <Button
