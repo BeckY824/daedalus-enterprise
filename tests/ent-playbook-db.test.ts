@@ -175,10 +175,11 @@ describe("打法：版本和审核", () => {
     expect(错(await 退回修改(审人, { versionId: 二.versionId, 送审于: 时(2), 能审: true, 意见: "问 a@example.com" }, 时(3)))).toMatch(/退回意见.*邮箱/);
   });
 
-  it("谁能审：参数说了算，系统管理员默认能审", async () => {
+  it("谁能审：只看参数，账号角色 ADMIN 也不放行", async () => {
     const r = await 存并送();
     expect(错(await 批(r.versionId, 2, 别人, false))).toContain("不能审");
-    expect(await 批(r.versionId, 2, 管理员, false)).toEqual({ ok: true });
+    expect(错(await 批(r.versionId, 2, 管理员, false))).toContain("不能审");
+    expect(await 批(r.versionId, 2, 管理员, true)).toEqual({ ok: true });
   });
 
   it("取生效的按层、作者、业务线筛；行业层没有作者", async () => {

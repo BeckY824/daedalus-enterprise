@@ -16,9 +16,14 @@ export function 是问怎么回(问题: string): boolean {
   return 问法.test(问题) && !不算.test(问题.replace(转述, ""));
 }
 
-/** 行业、教练、本人 排好，只留前几条；提示和出处用同一份 */
+const 行业名额 = 2;
+
+/** 行业、教练、本人 排好，只留前几条：行业最多占 行业名额，其余给教练、本人，哪边不够另一边补满。提示和出处用同一份 */
 function 挑(条们: 一条打法[]): 一条打法[] {
-  return [...条们].sort((a, b) => 打法层们.indexOf(a.层) - 打法层们.indexOf(b.层)).slice(0, 一次最多几条);
+  const 排 = [...条们].sort((a, b) => 打法层们.indexOf(a.层) - 打法层们.indexOf(b.层));
+  const 行 = 排.filter((t) => t.层 === "行业");
+  const 余 = 排.filter((t) => t.层 !== "行业");
+  return [...行.slice(0, Math.max(行业名额, 一次最多几条 - 余.length)), ...余].slice(0, 一次最多几条);
 }
 
 /** 打法是人写的文字，每一行都压在引用块里，换行跳不出去 */

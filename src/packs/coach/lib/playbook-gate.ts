@@ -8,8 +8,8 @@ import { getSetting } from "@/lib/settings";
 import { 包库带原始 } from "@/lib/pack-db";
 
 export const 把关人键 = "enterprise.playbook.reviewers";
-/** 销售跟哪位教练：每人一个设置键 */
-export const 跟谁键 = (userId: string) => `playbook-coach|${userId}`;
+/** 销售跟哪位教练：存在本人的 UserPref（只读身份也写得进） */
+export const 跟谁键 = "playbook-coach";
 
 export const 打法开着 = (): boolean => 新功能开着(能力表.打法);
 

@@ -154,11 +154,9 @@ export async function 撤回(人: 操作人, versionId: string): Promise<结果>
   });
 }
 
-const 能不能审 = (人: 操作人, 能审: boolean) => 能审 || 人.role === "ADMIN";
-
 /** 审过和退回修改共用：定这一版的去向。作者停用的当场作废（这一笔要落库，所以是返回而不是抛） */
 async function 定稿(人: 操作人, 入: 审入, 现在: Date, 结论: { status: "生效过" } | { status: "没通过"; rejectNote: string }): Promise<结果> {
-  if (!能不能审(人, 入.能审)) return { ok: false, error: "你不能审打法" };
+  if (!入.能审) return { ok: false, error: "你不能审打法" };
   return 事务(async (tx): Promise<结果> => {
     const { 版, 条 } = await 读版(tx, 入.versionId);
     if (条.authorId === 人.id || 版.editorId === 人.id) throw new 拒("自己写的要由别人审");
@@ -193,7 +191,7 @@ export async function 退回修改(人: 操作人, 入: 审入 & { 意见: strin
 
 /** 让审过的某一版重新生效；留痕在操作日志 */
 export async function 退回到某一版(人: 操作人, 入: { id: string; 第几版: number; 能审: boolean }, 现在: Date): Promise<结果> {
-  if (!能不能审(人, 入.能审)) return { ok: false, error: "你不能审打法" };
+  if (!入.能审) return { ok: false, error: "你不能审打法" };
   return 事务(async (tx) => {
     const 条 = await 读条(tx, 入.id);
     if (条.authorId === 人.id) throw new 拒("自己写的要由别人审");
