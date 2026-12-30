@@ -213,10 +213,10 @@ describe("1213A-B3 审后修：线索公海同时记所属客户、放回审批�
 
 describe("批量写入口都带了对象清单（源码守门）", () => {
   const 读 = (f: string) => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
-  const 数 = (f: string) => (读(f).match(/targets: \{/g) ?? []).length;
+  const 数 = (f: string) => (读(f).match(/targets: \{|targets: 移交审计\(|: 移交审计\(h\)\)/g) ?? []).length;
   const 表: [string, number][] = [
     ["src/app/(app)/customers/actions.ts", 6], // 删除 ×2、改负责人、发起交接、撤销批量分配、批量改跟进状态
-    ["src/app/(app)/customers/handover-actions.ts", 2], // 撤回 / 拒收、改接手人（审后修补）
+    ["src/app/(app)/customers/handover-actions.ts", 2], // 撤回 / 拒收（对象清单由 移交审计 给，T-1777）、改接手人（审后修补）
     ["src/app/(app)/customers/handover-accept.ts", 1], // 确认接手
     ["src/lib/enterprise/handover-void.ts", 1], // 上级直转时作废申请（审后修补）
     ["src/lib/enterprise/handover-expire.ts", 1], // 超时作废移交申请（审后修补）
