@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { 本方向能选, 清空负责人话 } from "@/lib/enterprise/designate-options";
 import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
 import { 取业务线成员 } from "./form-data-action";
-import { useRawLineLock } from "./use-line-lock";
+import { useRawLineLock } from "@/components/use-line-lock";
 
 export function useSameLineOwner({ 要, 线: 传线, 负责人, 我id, 候选表, 自己放行 = false, 线没定 = false, 清空 }: {
   /** 这一格正摆着、可以改；false = 不取、不筛、不清 */

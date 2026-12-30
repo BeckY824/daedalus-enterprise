@@ -895,7 +895,7 @@ export async function 备改项目(me: 谁, projectId: string, patch: 编辑项�
     if (变了.some((k) => k !== "ownerId" && !(录入人改回复 && (回复键们 as readonly string[]).includes(k))) && !能改) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 只看换话(org, me.id, "只能转让负责人，项目内容只有负责人能改") };
     let 确认线: import("./../enterprise/cross-line-confirm").线确认[] = [];
     // T-1777：本人转自己负责的项目不当场换，核完回「要审核」由调用方挂移交单；哪个入口调进来都一样
-    const 移交口 = 好.ownerId !== p.ownerId && 有规矩("项目") ? await import("@/lib/enterprise/project-handover") : null;
+    const 移交口 = 好.ownerId !== p.ownerId && 有规矩("项目") ? await import("./handover") : null;
     const 本人移交 = !选?.确认移交 && !!移交口?.本人要移交(org, me.id, p);
     if (选?.只核 && !本人移交) return { ok: false as const, error: 移交口?.只能移交自己的话 ?? "本来就是接手人负责" };
     if (本人移交 && 变了.some((k) => k !== "ownerId")) return { ok: false as const, error: 移交口!.先过审核话 };

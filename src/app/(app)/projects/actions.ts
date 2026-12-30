@@ -113,7 +113,7 @@ import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 字典定义, 项目画像项, 认跟进方式 } from "@/lib/enterprise/dict";
 import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write";
 import { 合无效原因 } from "@/lib/project/end-reason";
-import { 挂项目单 } from "@/lib/enterprise/project-handover";
+import { 挂项目单 } from "@/lib/project/handover";
 import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/project/profile";
 import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/project/blocker";
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";

@@ -1,4 +1,4 @@
-import { 下一步版of } from "@/lib/enterprise/follow-next-step"; import { 项目转让两样 } from "@/lib/enterprise/project-handover-page";
+import { 下一步版of } from "@/lib/enterprise/follow-next-step"; import { 项目转让两样 } from "@/lib/project/handover-page";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 时限标签, 读进程段, 可选联系人of, 记沟通联系人of, 主联系人看不到of } from "./load-process";
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";

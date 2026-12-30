@@ -25,7 +25,7 @@ import { 原归项目, 按人留组 } from "@/lib/enterprise/keep-in-team";
 import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 交接跨线挡 } from "@/lib/enterprise/handover-line-confirm";
 import { 是项目单 } from "@/lib/enterprise/handover-object";
-import { 确认项目单, 项目单变了 } from "@/lib/enterprise/project-handover-accept";
+import { 确认项目单, 项目单变了 } from "@/lib/project/handover-accept";
 import { 旧单跨线, 旧单要确认话, 线变过话 } from "@/lib/enterprise/cross-line-transfer";
 import { 确认时跨线拒, 记确认线审计 } from "@/lib/enterprise/handover-cross-line";
 import { 写确认线, 线已变, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
@@ -119,7 +119,7 @@ export async function 接手(me: Awaited<ReturnType<typeof requireUser>>, id: st
     if (冷) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${冷}）；交接还在等确认，请发起人改接手人或撤回` };
   }
   if (项目单) {
-    const r = await 确认项目单(me, h, 单.lineConfirm, 起态 === 待审核 ? (tx) => 过审(tx, h.id, me.id, 审) : undefined);
+    const r = await 确认项目单(me, h, 单.lineConfirm, (项目) => 客户历史口.告诉接手人退回的开票(me.id, { 项目 }), 起态 === 待审核 ? (tx) => 过审(tx, h.id, me.id, 审) : undefined);
     if (!r) return { ok: false, error: 已处理 };
     if (!r.ok) return r;
     刷新();

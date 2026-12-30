@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 批量超量话, 批量转让一次最多, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 批量转让写时能用 } from "@/lib/enterprise/paid-assign";
-import { 挂项目单, 核移交项目, type 移交结果 } from "@/lib/enterprise/project-handover";
+import { 挂项目单, 核移交项目, type 移交结果 } from "@/lib/project/handover";
 
 const 理由上限 = 200;
 

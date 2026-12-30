@@ -33,7 +33,7 @@ import { 字段是公司, 字段是行业 } from "@/lib/lead-convert";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import { 级别选项, 企业级别, 国内叫法, 是国内, 地址每格上限, 地址叫法, 详细地址上限, 简称上限 } from "@/lib/enterprise/customer-v2";
 import { 客户业务线必填, 建议业务线, 所在地提示, 线下拉选项, 线锁说明 } from "@/lib/enterprise/assign-line";
-import { useCreateLineLock, useLineLock } from "./use-line-lock";
+import { useCreateLineLock, useLineLock } from "@/components/use-line-lock";
 import { useSameLineOwner } from "./use-same-line-owner";
 import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
 import { InfoTip } from "@/components/SchemeC";

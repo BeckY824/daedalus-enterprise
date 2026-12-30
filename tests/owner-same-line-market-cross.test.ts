@@ -23,7 +23,7 @@ import { 算持有底 } from "@/lib/project/db";
 import { 留自己名下话 } from "@/lib/enterprise/owner-same-line-core";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 取我的线锁 } from "@/app/(app)/customers/form-data-action";
-import { 新建线锁of } from "@/app/(app)/customers/use-line-lock";
+import { 新建线锁of } from "@/components/use-line-lock";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";

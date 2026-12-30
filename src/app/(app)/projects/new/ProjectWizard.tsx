@@ -60,7 +60,7 @@ import { 给客户建项目, 领取并保存, 建项目带走的项目, 新项�
 import { useCarryConfirm } from "../../customers/useCarryConfirm";
 import { 指定选项, 方向可指定 } from "@/lib/enterprise/designate-options";
 import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
-import { useCreateLineLock } from "../../customers/use-line-lock";
+import { useCreateLineLock } from "@/components/use-line-lock";
 import { useSameLineOwner } from "../../customers/use-same-line-owner";
 import { 线下拉选项, 两条线, 分配说明, 业务线必填, 客户业务线必填, 建议业务线, 所在地预填, 所在地提示, 新客户分配方式们, 新客户默认分配方式 } from "@/lib/enterprise/assign-line";
 import { 区域分配说明, 默认分配方向, 方向来源说明 } from "@/lib/enterprise/customer-region";

@@ -21,7 +21,7 @@ import { 详细地址上限, 详细地址提示, 成交需求上限, type 项目
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
 import { 空值符 } from "@/lib/empty-value";
 import { 线下拉选项, 建议业务线, 所在地提示, type 项目线 } from "@/lib/enterprise/assign-line";
-import { useLineLock } from "../../customers/use-line-lock";
+import { useLineLock } from "@/components/use-line-lock";
 import { 再邀默认角色 } from "@/lib/project/team-ui";
 import { 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
 import { 编辑项目, 加项目组员, 换项目组员角色, 移出项目组员, 申请入项目组, 批项目入组申请, 撤回项目入组申请 } from "../actions";

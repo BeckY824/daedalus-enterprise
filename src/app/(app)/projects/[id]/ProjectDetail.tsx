@@ -81,7 +81,7 @@ import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import AddressInput from "@/components/AddressInput";
 import { 线下拉选项, 建议业务线, 所在地提示 } from "@/lib/enterprise/assign-line";
-import { useLineLock } from "../../customers/use-line-lock";
+import { useLineLock } from "@/components/use-line-lock";
 import { 拼地址, 企业级别, 企业客户级别, 企业级别说明, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 级别星 } from "@/lib/enterprise/level-stars";
 import CommQuick from "@/app/(app)/customers/[id]/CommQuick";
