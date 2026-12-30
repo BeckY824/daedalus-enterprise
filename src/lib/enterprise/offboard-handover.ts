@@ -3,7 +3,7 @@ import { 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { 钉住老签约 } from "@/lib/contract-owner";
-import { 转项目, 别线判, 留别线项目条件 } from "@/lib/carry-over-db";
+import { 转项目, 别线判 } from "@/lib/carry-over-db";
 import { 离职交接痕 } from "@/lib/project/carry-tasks";
 import { 看全部 } from "@/lib/team-scope";
 import { 无负责人占位邮箱, 是历史创建人账号, 非历史创建人账号 } from "@/lib/pool";
@@ -39,6 +39,8 @@ import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { 客户冷却问题, 项目冷却问题, 名下冷却问题, 客户冷却表, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
 import { 人工原因of } from "@/lib/enterprise/leave-manual-assign";
+import { 留别线数, 全部留别线数 } from "@/lib/enterprise/handover-stay-count";
+export { 留别线数, 全部留别线数 };
 import { 发起核线确认, 确认时核线确认, 确认过的项目, type 单条对象 } from "@/lib/enterprise/handover-line-confirm";
 import { 写确认线, 线已变, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import { 筛中, type 交接筛选 } from "@/lib/enterprise/handover-filter";
@@ -511,30 +513,6 @@ export async function 留交接备注(tx: Prisma.TransactionClient, 客户: read
 export type 发起结果 = { ok: true; 交接: string; 客户: string[]; 项目: string[]; 段: string; /** 别线项目不随客户交、留在原负责人名下的个数（1212A-70f）；没有 = 缺省 */ 留别线?: number } | { ok: false; error: string };
 
 export { 留别线话 };
-
-/**
- * 1212A-70f：这批客户名下、和接手人不同线、会留在原负责人名下的项目个数（和确认时 离职带走一批客户 的留别线同一把尺：别线判 + 原负责人自己的、没结局的，1212A-70i 四处统一）。
- * 接手人没设线 = 0。发起前提示、发起回执、确认回执都用它 / 同一句 留别线话
- */
-export async function 留别线数(客户ids: readonly string[], fromId: string, toId: string, db: Pick<Prisma.TransactionClient, "entMember" | "project"> = prisma, 不算: readonly string[] = []): Promise<number> {
-  if (!客户ids.length || !(await 项目模式())) return 0;
-  const 判 = await 别线判(db, toId);
-  if (!判) return 0;
-  let 数 = 0;
-  for (const 段 of 分片([...new Set(客户ids)], 400)) 数 += await db.project.count({ where: { AND: [{ customerId: { in: 段 } }, 判, 留别线项目条件([fromId]), ...(不算.length ? [{ id: { notIn: [...不算] } }] : [])] } });
-  return 数;
-}
-
-/**
- * 整包「全部交给」会留下几个别线项目（1212A-70i）：他名下（含挂在别人客户上的）、没结局的、不在公海的别线项目，和确认时 留下别线项目 同一个条件。
- * 接手人没设线 / 没开项目模式 = 0
- */
-export async function 全部留别线数(fromId: string, toId: string, db: Pick<Prisma.TransactionClient, "entMember" | "project"> = prisma): Promise<number> {
-  if (!(await 项目模式())) return 0;
-  const 判 = await 别线判(db, toId);
-  if (!判) return 0;
-  return db.project.count({ where: { AND: [判, 留别线项目条件([fromId])] } });
-}
 
 /**
  * 整包「全部交给」确认那一刻：分拣出来的项目里，和接手人不同线的在推项目不交，留在原负责人名下（和单条交客户、平均一致，1212A-70i；原来是整批拒）；
