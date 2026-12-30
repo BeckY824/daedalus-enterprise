@@ -1,7 +1,7 @@
 /**
  * T-1752 离职交接单条的业务线确认框：不用确认的不弹；没选齐不能发；整批两个钮；换人留住还适用的；拒 / 没发成写原因；390 点区够大。数据全是编的。
  */
-import { 读全局样式 } from "./css-read";
+import { 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import fs from "node:fs";
@@ -23,7 +23,7 @@ beforeAll(async () => {
           选人={(值,on)=><select aria-label="换接手人" value={值} onChange={(e)=>on(e.target.value)}>{Object.keys(表).map((i)=><option key={i} value={i}>{名[i]}</option>)}</select>}/></ConfigProvider>); };
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" });
   包 = r.outputFiles[0].text;
-  样 = 读全局样式() + fs.readFileSync("src/app/(app)/projects/handover/handover.css", "utf8");
+  样 = ["globals.css", "antd-dark.css", "dark.css"].map(读样式文件).join("") + fs.readFileSync("src/app/(app)/projects/handover/handover.css", "utf8"); // 同 layout.tsx 顺序，深色才是真的
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -159,7 +159,7 @@ async function 开页(n: number, 要确认: boolean, width = 1280, mode = "light
   return { page, errors };
 }
 async function 选全部(page: Page) {
-  await page.locator(".ant-card-body .ant-select").filter({ hasText: "选接手人" }).last().click();
+  await page.locator(".ant-card-body > div").filter({ has: page.getByRole("button", { name: "全部交给", exact: true }) }).locator(".ant-select").click();
   await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "接手乙 · 两边都做" }).click();
   await page.getByRole("button", { name: "全部交给", exact: true }).click();
 }
@@ -171,11 +171,10 @@ it("两条线都有：分线交给和「全部交给」都在；不用确认的�
   await 弹.getByText("2 个别线项目留在原处").waitFor();
   expect(await page.getByTestId("cross-line").count()).toBe(0);
   await 弹.getByRole("button", { name: "全部交给" }).click();
-  await expect.poll(() => 取(page, "__调")).toEqual([["交接全部", "a", "y", undefined, [条2("c0", "内贸"), 条2("c1", "外贸")]]]);
+  await expect.poll(() => 取(page, "__调")).toEqual([["交接全部", "a", "y"]]); // 不用确认：和原来一样两个参数
   expect(errors).toEqual([]);
   await page.close();
 }, 60_000);
-const 条2 = (id: string, 线: string) => ({ 种: "客户", id, 原负责人: "a", 原线: 线, 新线: 线 });
 
 it.each([[1280, "light"], [390, "light"], [1280, "dark"]] as const)("整批 30 位 %i %s：框内滚动、按钮和还差几处一直看得见；没发成框不关、已选留着", async (w, mode) => {
   const { page, errors } = await 开页(30, true, w, mode);
