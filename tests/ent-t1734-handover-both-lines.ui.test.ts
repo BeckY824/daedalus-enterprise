@@ -264,7 +264,8 @@ it("客户 0 位、两条线各有项目和线索：能交，按钮不写 0 位�
     expect(await 交钮(page).textContent()).not.toContain("0 位");
     await 交钮(page).click();
     const 框 = await page.locator(".ant-modal:visible").textContent();
-    expect(框).toContain("内贸的项目交给「接手甲」");
+    expect(框).toContain("内贸 1 个项目交给「接手甲」");
+    expect(框).toContain("外贸 1 个项目交给「接手丙」");
     expect(框).not.toContain("0 位");
     await 确认钮(page).click();
     await expect.poll(() => 调(page)).toEqual([["交接分线", "a", { 内贸: "x", 外贸: "z", 其余给: "外贸" }]]);
@@ -281,4 +282,47 @@ it("什么都没得交（项目都单独在等）：灰，原因写实", async (
     await 气泡(page, "项目都已单独在等确认");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+}, 60_000);
+
+const 无其余 = { 线索: 0, 渠道: 0, 主渠道: 0, 待办: 0 };
+const 客户都在等 = { 线: ["内贸", "外贸"], 单条等确认: 2, 等: [{ ...等("内贸", "接手甲"), 线: undefined }, { ...等("外贸", "接手丙"), 线: undefined }] };
+
+async function 弹框话(料: object) {
+  const { page, errors } = await 开(料);
+  try {
+    await 两位都选(page);
+    expect(await 交钮(page).isDisabled()).toBe(false);
+    await 交钮(page).click();
+    const 弹 = page.locator(".ant-modal:visible");
+    await 弹.waitFor();
+    const 话 = await 弹.innerText();
+    expect(errors).toEqual([]);
+    return 话;
+  } finally { await page.close(); }
+}
+
+it("客户都单独在等、没有项目、还有线索：不写项目，也不写两位", async () => {
+  const 话 = await 弹框话({ ...客户都在等, 其余: { ...无其余, 线索: 2 } });
+  expect(话).not.toContain("的项目交给");
+  expect(话).not.toContain("个项目交给");
+  expect(话).not.toContain("两位");
+  expect(话).toContain("2 条线索交给「接手丙」");
+  expect(话).toContain("接手人确认后才转过去");
+}, 60_000);
+
+it("客户 0 位可交、只有内贸项目：没有外贸那一行", async () => {
+  const 话 = await 弹框话({ ...客户都在等, 项目: [两项[0]], 其余: 无其余 });
+  expect(话).toContain("内贸 1 个项目交给「接手甲」");
+  expect(话).not.toContain("接手丙");
+}, 60_000);
+
+it("在等的客户和项目的客户同名：项目照样能交，数目对", async () => {
+  const 话 = await 弹框话({ ...客户都在等, 项目: 两项.map((x, i) => ({ ...x, 客户: `客户${i + 1}` })), 其余: 无其余 });
+  expect(话).toContain("2 个项目按业务线跟着交");
+  expect(话).toContain("内贸 1 个项目交给「接手甲」");
+}, 60_000);
+
+it("客户都单独在等、只剩挂在别人客户上的待办：能交", async () => {
+  const 话 = await 弹框话({ ...客户都在等, 其余: { ...无其余, 待办: 1 } });
+  expect(话).toContain("1 条挂在别人客户上的待办交给「接手丙」");
 }, 60_000);

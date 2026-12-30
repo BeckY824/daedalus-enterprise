@@ -195,7 +195,7 @@ describe("T-1734 丁：审查必改", () => {
     const 同项 = await 项(await 客("内贸", 旁人), "内贸");
     await 发起();
     await prisma.project.update({ where: { id: 同项 }, data: { bizLine: "外贸" } });
-    expect(await 确认(内接)).toHaveProperty("跨线", "发起之后有 1 个项目的业务线改了，和内贸这一笔对不上；请发起人撤回后重新分");
+    expect(await 确认(内接)).toHaveProperty("跨线", "有 1 个项目和内贸这一笔的业务线对不上；请发起人撤回后重新分");
     expect(await 归(m)).toEqual(全在走);
     expect(await 确认(外接)).not.toHaveProperty("跨线");
     expect([await 项主(同项), await 主(m.外)]).toEqual([走, 外接]);
@@ -220,6 +220,6 @@ describe("T-1734 丁：审查必改", () => {
     await 发起();
     await prisma.entHandover.update({ where: { id: (await 行(外接)).id }, data: { status: "已撤回" } });
     const r = await 发起();
-    expect(r.ok ? "" : r.error).toContain("线索、渠道等这笔确认后再交");
+    expect(r.ok ? "" : r.error).toContain("还有线索、渠道的，等这笔确认后再交");
   });
 });

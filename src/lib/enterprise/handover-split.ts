@@ -218,7 +218,7 @@ export async function 分线分拣(
   const 别线归 = await 别处归线(tx, 项目行.filter(别处), 待办行.filter(别处), 计划行们.filter(别处));
   const 项目清单 = new Set(读ids(本行?.projectIds ?? "[]"));
   const 项目改线 = 项目行.filter((x) => 项目清单.has(x.id) && 别处(x) && (别线归.get(x.id) ?? 其余给) !== 线).length;
-  if (项目改线) return { 不符: `发起之后有 ${项目改线} 个项目的业务线改了，和${线}这一笔对不上；请发起人撤回后重新分` };
+  if (项目改线) return { 不符: `有 ${项目改线} 个项目和${线}这一笔的业务线对不上；请发起人撤回后重新分` };
   const 归 = (行: 挂客[], 清单?: Set<string>) => ({
     跟: 行.filter((x) => x.customerId && 本客.has(x.customerId)).map((x) => x.id),
     别: 行.filter((x) => 别处(x) && (别线归.get(x.id) ?? 其余给) === 线 && (!清单 || 清单.has(x.id))).map((x) => x.id),
