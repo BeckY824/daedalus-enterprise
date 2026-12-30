@@ -70,7 +70,7 @@ async function 拦的原因(db: Tx | 库, p: 项目行 | null, 原: 客户行 | 
   const 移交 = await 移交中的项目([{ id: p.id, customerId: 原.id }, { id: `客户:${目标.id}`, customerId: 目标.id }], db as Tx);
   for (const [c, 键] of [[原, p.id], [目标, `客户:${目标.id}`]] as const) {
     const 种 = 移交.get(键);
-    if (种) 因.push(`${种 === "项目" ? "这个项目正在移交" : `「${名(c)}」正在转让交接中`}，等接手人确认或撤回交接后再换`);
+    if (种) 因.push(`${种 === "项目" ? "这个项目正在移交" : `「${名(c)}」正在转让交接中`}，等移交走完或撤回后再换`);
   }
   for (const c of [原, 目标]) if (c.poolInvalidAt) 因.push(`「${名(c)}」标了无效客户，先由系统管理员恢复再换`);
   if (有值(原.bizLine) && 有值(目标.bizLine) && 原.bizLine !== 目标.bizLine) 因.push(`两位客户业务线不同（${原.bizLine} / ${目标.bizLine}），不能换`);

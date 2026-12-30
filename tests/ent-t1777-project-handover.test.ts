@@ -21,6 +21,7 @@ import { 审核相关 } from "@/app/(app)/customers/handover-review-read";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 import { 放回公海, 删项目 } from "@/lib/project/db";
 import { 交接中的客户, 移交中的项目 } from "@/lib/enterprise/handover-db";
+import { 停用作废转让, 旧转让作废通知 } from "@/lib/enterprise/offboard-void";
 import { 项目换客户预览 } from "@/lib/enterprise/project-move-customer";
 import { 待确认的交接, 撤回交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 挂起移交作废, 移交作废天数 } from "@/lib/enterprise/handover-expire";
@@ -328,4 +329,13 @@ it("项目换客户：在移交的那个拦并说清，同一位客户下别的�
   const 看 = (id: string) => 当("sys", () => 项目换客户预览(prisma, id, "c-p2", 系统管理员, new Date(1_700_000_000_000))); // 注入的固定时钟
   expect(JSON.stringify(await 看("p1"))).toContain("这个项目正在移交");
   expect(JSON.stringify(await 看("q1"))).not.toMatch(/移交|交接/);
+});
+
+it("在路上时停用接手人：整张作废，发起人那条说的是项目不是客户", async () => {
+  await 发起();
+  await prisma.user.update({ where: { id: "n2" }, data: { active: false } });
+  await 旧转让作废通知(await prisma.$transaction((tx) => 停用作废转让(tx, "n2", "sys")), "n2", "sys");
+  expect((await 只一张()).status).toBe("已作废");
+  const 条 = await prisma.entNotice.findFirstOrThrow({ where: { userId: "n1", dedupeKey: { contains: "停用作废" } } });
+  expect(条.body).toBe("项目仍在原负责人名下。");
 });
