@@ -6,7 +6,7 @@ import { 公海前负责人们 } from "@/lib/owner-log-db";
 import { 算市场转客户, 原负责人在市场手里 } from "./market-transfer";
 import { 是系统管理员of, 直属上级of, type 组织 } from "./org-core";
 import { 条线范围of } from "./line-viewer";
-import { 算跨线, 对确认, type 线确认 } from "./cross-line-confirm";
+import { 算跨线, 对确认, type 线确认, type 跨线位 } from "./cross-line-confirm";
 import { 客户跨线问题 } from "./owner-same-line";
 import { 换成本人话 } from "./owner-same-line-core";
 
@@ -25,7 +25,7 @@ type 换人 = { id: string; salesOwnerId: string };
  * 这次真换负责人的客户、项目。换负责人之前算。项目 = 原负责人（含进公海前那位）名下不在公海、没结局的全部（别线的也算，确认了跟着走）
  * + 同事待分配的 + 勾了随客户转的。公海项目按接手人的线带，不进范围
  */
-async function 转客户范围(db: Prisma.TransactionClient, 换: readonly 换人[], 接手人: string, 随转: readonly string[]) {
+export async function 转客户范围(db: Prisma.TransactionClient, 换: readonly 换人[], 接手人: string, 随转: readonly string[]) {
   const 项目 = await 看全部(async () => {
     const 主 = await 公海前负责人们(db, 换.map((c) => ({ id: c.id, 旧: c.salesOwnerId })));
     const 原 = new Map(换.map((c) => [c.id, [c.salesOwnerId, 主.get(c.id)!]]));
@@ -100,6 +100,23 @@ export async function 撤回要拒(
   return (await 换人要确认(db, org, 原负责人, [...时刻.keys()].map((id) => ({ id, salesOwnerId: 接手方 })), 项目)) ? 话("这次换人跨业务线") : null;
 }
 
+/** 真转和预看（cross-line-preview.ts）共用：拿算好的 位们 判这批客户能不能转。市场整批 = 不走确认，已过照旧守卫 */
+export async function 判转客户(
+  db: Prisma.TransactionClient, org: 组织, 我: string, 接手人: string, 换: readonly 换人[], 位们: readonly 跨线位[],
+): Promise<{ 拒: string; 市场整批: boolean } | { 拒?: undefined; 市场整批: boolean }> {
+  const 需 = new Set(位们.filter((x) => x.需确认).map((x) => x.客户id));
+  if (!需.size) return { 市场整批: false };
+  const 市场 = 换.filter((c) => 算市场转客户(org, { salesOwnerId: c.salesOwnerId, pool: null }, 接手人)).length;
+  // 整批（含只转一位）全是市场的客户：不走确认，照旧守卫（放行就和以前一样，别线项目留下）
+  if (市场 === 换.length) {
+    const 旧 = await 客户跨线问题(接手人, 换.map((c) => c.id), db, org);
+    return 旧 ? { 拒: 换成本人话(旧, 接手人 === 我), 市场整批: true } : { 市场整批: true };
+  }
+  if (市场) return { 拒: 市场混批话, 市场整批: false };
+  if (换.some((c) => 需.has(c.id) && !能发起跨线(org, 我, c.salesOwnerId))) return { 拒: 请上级转话, 市场整批: false };
+  return { 市场整批: false };
+}
+
 /**
  * 放行 = { 线: 要写的确认线 }（不需确认 = 空）；拒 = { 拒 }，一行都别写。换 只给这次真换负责人的客户（已归接手人的先滤掉，连点两次不报错）
  */
@@ -108,17 +125,9 @@ export async function 转客户跨线(
 ): Promise<{ 拒: string } | { 拒?: undefined; 线: 线确认[] }> {
   if (!换.length) return { 线: [] };
   const 位们 = await 算跨线(接手人, await 转客户范围(db, 换, 接手人, 随转), db, org);
-  const 需 = new Set(位们.filter((x) => x.需确认).map((x) => x.客户id));
-  if (需.size) {
-    const 市场 = 换.filter((c) => 算市场转客户(org, { salesOwnerId: c.salesOwnerId, pool: null }, 接手人)).length;
-    // 整批（含只转一位）全是市场的客户：不走确认，照旧守卫（放行就和以前一样，别线项目留下）
-    if (市场 === 换.length) {
-      const 旧 = await 客户跨线问题(接手人, 换.map((c) => c.id), db, org);
-      return 旧 ? { 拒: 换成本人话(旧, 接手人 === 我) } : { 线: [] };
-    }
-    if (市场) return { 拒: 市场混批话 };
-    if (换.some((c) => 需.has(c.id) && !能发起跨线(org, 我, c.salesOwnerId))) return { 拒: 请上级转话 };
-  }
+  const 判 = await 判转客户(db, org, 我, 接手人, 换, 位们);
+  if (判.拒 !== undefined) return { 拒: 判.拒 };
+  if (判.市场整批) return { 线: [] };
   const 拒 = 对确认(位们, 确认 as 线确认[] | undefined);
   return 拒 ? { 拒 } : { 线: (确认 ?? []) as 线确认[] };
 }
