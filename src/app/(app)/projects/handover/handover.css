@@ -42,3 +42,7 @@
 .ho-xl-who { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
 .ho-xl-who > .ant-select { flex: 1; min-width: 0; }
 .ho-xl-miss { color: var(--text-muted); font-size: var(--fs-note); }
+/* 手机：点区不小于 44 */
+@media (max-width: 767px) {
+  :root:root .ho-xl :is(.csq-chip, .ant-modal-footer .ant-btn) { height: 44px; min-width: 44px; }
+}
