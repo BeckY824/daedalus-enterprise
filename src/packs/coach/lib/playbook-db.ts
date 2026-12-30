@@ -5,6 +5,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 包库带原始 } from "@/lib/pack-db";
+import { 事务里记日志, 有客户全名, 账号在用, 账号名们 } from "@/lib/pack-read/accounts";
 import { 打法写 } from "@/lib/playbook-write-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 一条打法, 打法层 } from "@/lib/playbook-slot";
@@ -37,8 +38,6 @@ const 过期话 = "刚被别人改过，请刷新";
 /** 认号码前先去掉点、横线、空格、括号（换行留着，免得两行的数字接成一串） */
 const 去分隔 = (s: string) => s.replace(/[ \t\u00a0.\-\u2010-\u2015()]/g, "");
 const 手机号样 = /(?<!\d)(?:1[3-9]\d{9}|0\d{9,11})(?!\d)|\+\d{8,}/;
-/** 比客户名前两边都去空白、英文转小写（SQLite 的 lower 只管英文字母，这边也只转英文） */
-const 归一 = (s: string) => s.replace(/\s+/g, "").replace(/[A-Z]+/g, (x) => x.toLowerCase());
 const 邮箱样 = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
 
 /** 逐格查号码、邮箱、客户全名；有就返回指明哪一格的话 */
@@ -47,9 +46,7 @@ async function 查真数据(db: 库, 格们: readonly (readonly [string, string]
     const 文 = 原.normalize("NFKC");
     const 是什么 = 邮箱样.test(文) ? "邮箱" : 手机号样.test(去分隔(文)) ? "手机号" : null;
     if (是什么) return `「${格}」里有${是什么}，请删掉再存`;
-    // 全部客户都要比，不按可见范围；只问有没有，不把名字带出来
-    const 中 = await db.$queryRaw<unknown[]>`SELECT 1 FROM "Customer" WHERE length("name") >= ${客户名起比字数} AND (instr(${归一(原)}, lower(replace(replace(replace("name", ' ', ''), char(160), ''), char(12288), ''))) > 0 OR instr(${归一(文)}, lower(replace(replace(replace("name", ' ', ''), char(160), ''), char(12288), ''))) > 0) LIMIT 1`;
-    if (中.length) return `「${格}」里有客户全名，请改成泛称再存`;
+    if (await 有客户全名(db, 原, 客户名起比字数)) return `「${格}」里有客户全名，请改成泛称再存`;
   }
   return null;
 }
@@ -71,12 +68,7 @@ const 改到 = (r: { count: number }) => {
 };
 
 async function 记(tx: 库, 人: 操作人, action: "create" | "update", id: string, summary: string) {
-  if (action === "create") await tx.auditLog.create({ data: { userId: 人.id, userName: 人.name, action: "create", entity: "EntPlaybook", entityId: id, summary } });
-  else await tx.auditLog.create({ data: { userId: 人.id, userName: 人.name, action: "update", entity: "EntPlaybook", entityId: id, summary } });
-}
-
-async function 在用(tx: 库, userId: string): Promise<boolean> {
-  return !!(await tx.user.findFirst({ where: { id: userId, active: true }, select: { id: true } }));
+  await 事务里记日志(tx, 人, { action, entity: "EntPlaybook", entityId: id, summary });
 }
 
 async function 读条(tx: 库, id: string) {
@@ -113,7 +105,7 @@ export async function 存草稿(人: 操作人, 入: 草稿入, 现在: Date): P
     const 旧 = 入.id ? await 读条(tx, 入.id) : null;
     if (旧) 要是作者(旧, 人);
     const 作者 = 旧 ? 旧.authorId : 入.层 === "教练" ? 人.id : null;
-    if (作者 && !(await 在用(tx, 作者))) throw new 拒("作者账号已停用，这条打法不能再改");
+    if (作者 && !(await 账号在用(tx, 作者))) throw new 拒("作者账号已停用，这条打法不能再改");
 
     if (!旧) {
       const 条 = await tx.entPlaybook.create({ data: { ...条项, layer: 入.层, authorId: 作者, createdAt: 现在, updatedAt: 现在 } });
@@ -147,7 +139,7 @@ export async function 送审(人: 操作人, versionId: string, 现在: Date): P
     const { 版, 条 } = await 读版(tx, versionId);
     要是作者(条, 人);
     if (版.status !== "草稿") throw new 拒(过期话);
-    if (条.authorId && !(await 在用(tx, 条.authorId))) throw new 拒("作者账号已停用，不能送审");
+    if (条.authorId && !(await 账号在用(tx, 条.authorId))) throw new 拒("作者账号已停用，不能送审");
     // 存稿以后可能才建了同名客户
     const 错 = await 查真数据(tx, [["标题", 条.title], ["阶段", 条.stage ?? ""], ["什么情况用", 条.signal], ["怎么判断", 版.judge], ["怎么说", 版.say], ["不许说", 版.avoid]]);
     if (错) throw new 拒(错);
@@ -174,7 +166,7 @@ async function 定稿(人: 操作人, 入: 审入, 现在: Date, 结论: { statu
     const { 版, 条 } = await 读版(tx, 入.versionId);
     if (条.authorId === 人.id || 改过的人(版).includes(人.id)) throw new 拒("自己写的要由别人审");
     const 还是那次 = { id: 版.id, status: "待审", submittedAt: 入.送审于 };
-    if (条.authorId && !(await 在用(tx, 条.authorId))) {
+    if (条.authorId && !(await 账号在用(tx, 条.authorId))) {
       改到(await tx.entPlaybookVersion.updateMany({ where: 还是那次, data: { status: "作废" } }));
       await 记(tx, 人, "update", 条.id, `打法「${条.title}」第 ${版.no} 版作废（作者账号已停用）`);
       return { ok: false, error: "作者账号已停用，这一版已作废" };
@@ -236,7 +228,7 @@ export async function 取生效的(问: { 层?: 存打法层; 作者?: string; �
   const 版们 = await prisma.entPlaybookVersion.findMany({ where: { OR: 条们.map((x) => ({ playbookId: x.id, no: x.liveVersion! })) } });
   const 版表 = new Map(版们.map((v) => [v.playbookId, v]));
   const 作者ids = [...new Set(条们.flatMap((x) => (x.authorId ? [x.authorId] : [])))];
-  const 名表 = new Map((await 分段查(作者ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  const 名表 = await 账号名们(prisma, 作者ids);
   return 条们.flatMap((x) => {
     const v = 版表.get(x.id);
     if (!v) return [];
@@ -258,7 +250,7 @@ export async function 列(谁: { id: string; 能写行业: boolean; 能写教练
   const 条们 = await prisma.entPlaybook.findMany({ where: { deletedAt: null }, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 取打法上限 });
   const 版们 = await 分段查(条们.map((x) => x.id), (段) => prisma.entPlaybookVersion.findMany({ where: { playbookId: { in: 段 } }, orderBy: { no: "desc" } }));
   const 人ids = [...条们.flatMap((x) => (x.authorId ? [x.authorId] : [])), ...版们.flatMap((v) => (v.reviewerId ? [v.reviewerId] : []))];
-  const 名表 = new Map((await 分段查([...new Set(人ids)], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  const 名表 = await 账号名们(prisma, 人ids);
   return 条们.flatMap((x) => {
     const 是我的 = x.layer === "行业" ? 谁.能写行业 : 谁.能写教练 && x.authorId === 谁.id;
     const 版本 = 版们.filter((v) => v.playbookId === x.id && (是我的 || v.no === x.liveVersion || (谁.能审 && (v.status === "待审" || v.status === "生效过"))));

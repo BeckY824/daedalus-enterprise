@@ -25,6 +25,11 @@ export async function 写账号偏好(userId: string, key: string, value: string
   await prisma.userPref.upsert({ where: { userId_key: { userId, key } }, create: { userId, key, value }, update: { value } });
 }
 
+/** 单个偏好存着的原文；没存过 = null */
+export async function 读一条偏好(userId: string, key: string): Promise<string | null> {
+  return (await prisma.userPref.findUnique({ where: { userId_key: { userId, key } }, select: { value: true } }))?.value ?? null;
+}
+
 /** 不存在才插入（首次带上本机旧勾选）；已有行一个字不动。回库里最后那一份 */
 export async function 首次带上(userId: string, key: string, value: string): Promise<string> {
   const 取 = () => prisma.userPref.findUnique({ where: { userId_key: { userId, key } }, select: { value: true } });

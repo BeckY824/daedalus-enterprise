@@ -5,7 +5,7 @@
 import { 包没装 } from "@/lib/packs-off";
 import { requireUser } from "@/lib/auth";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
-import { 包库带原始 } from "@/lib/pack-db";
+import { 写账号偏好 } from "@/lib/user-pref-db";
 import { 打法开着, 能写教练打法, 能写行业打法, 能审打法, 跟谁键 } from "@/packs/coach/lib/playbook-gate";
 import * as 库 from "@/packs/coach/lib/playbook-db";
 
@@ -95,7 +95,6 @@ export async function 选教练打法(教练id: string): Promise<{ ok: true } | 
   if (!("me" in 门)) return 门;
   const id = 字(教练id);
   if (id && !(await 库.取生效的({ 层: "教练", 作者: id })).length) return 拒("这位教练还没有审过的打法");
-  const userId = 门.me.id;
-  await 包库带原始("教练").userPref.upsert({ where: { userId_key: { userId, key: 跟谁键 } }, create: { userId, key: 跟谁键, value: id }, update: { value: id } });
+  await 写账号偏好(门.me.id, 跟谁键, id);
   return { ok: true };
 }

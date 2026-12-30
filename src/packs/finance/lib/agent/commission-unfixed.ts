@@ -13,7 +13,7 @@ import { 一律看得到底价, 能看提成, 底价对我隐藏们, 事务里�
 import { 提成负责人, 读分配快照, 快照分配 } from "@/packs/finance/lib/commission";
 import { 没固定的原因 } from "@/packs/finance/lib/settle-unfixed";
 import { 是导入单不计 } from "@/packs/finance/lib/commission-import-skip";
-import { 去掉离职组员 } from "@/packs/finance/lib/commission-left";
+import { 去掉离职组员 } from "@/lib/enterprise/left-members";
 import { 公式没算出来话, 没固定原因 } from "@/lib/project/settle-words";
 import { 每人选口径开着 } from "@/lib/project/settle-pick-switch";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";

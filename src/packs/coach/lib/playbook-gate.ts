@@ -6,6 +6,8 @@ import { 是系统管理员, 有业务角色, type 谁 } from "@/lib/enterprise/
 import { 权限组织 } from "@/lib/enterprise/org";
 import { getSetting } from "@/lib/settings";
 import { 包库带原始 } from "@/lib/pack-db";
+import { 账号在用 } from "@/lib/pack-read/accounts";
+import { 读一条偏好 } from "@/lib/user-pref-db";
 
 export const 把关人键 = "enterprise.playbook.reviewers";
 /** 销售跟哪位教练：存在本人的 UserPref（只读身份也写得进） */
@@ -23,7 +25,7 @@ export async function 能审打法(人: 谁): Promise<boolean> {
   if (await 能写行业打法(人)) return true;
   const 名单 = await getSetting<unknown>(把关人键);
   if (!Array.isArray(名单) || !名单.includes(人.id)) return false;
-  return !!(await 包库带原始("教练").user.findFirst({ where: { id: 人.id, active: true }, select: { id: true } }));
+  return 账号在用(包库带原始("教练"), 人.id);
 }
 
 /** 话术库页的「打法」页签给谁：开关开着，且能进话术库、是销售教练或能审打法 */
@@ -32,5 +34,5 @@ export async function 能看打法页(人: 谁, 进库: boolean): Promise<boolea
 }
 /** 本人跟的那位教练；空串 = 只用行业打法 */
 export async function 读我跟的教练(userId: string): Promise<string> {
-  return (await 包库带原始("教练").userPref.findUnique({ where: { userId_key: { userId, key: 跟谁键 } } }))?.value ?? "";
+  return (await 读一条偏好(userId, 跟谁键)) ?? "";
 }

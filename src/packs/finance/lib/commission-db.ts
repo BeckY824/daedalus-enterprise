@@ -35,7 +35,7 @@ import { 补固定名下, type 补固定条 } from "@/packs/finance/lib/commissi
 import { 格of, 读对象, 费用没填话, 公式没固定话, 底价视同, 按公式算, 读公式卡数, 读按人公式, 读某人公式, type 公式项目改, type 缺费项 } from "@/packs/finance/lib/commission-formula-calc";
 import { 公式引用, 看到的版本of, type 存的公式 } from "@/packs/finance/lib/commission-formula";
 import { 取档汇率, 固定行算式, 固定行算式合计, 清固定列, 写回按人设置 } from "@/packs/finance/lib/commission-tiers-db";
-import { 卡上的组员, 去掉离职组员, 固定那位的账号, 能分的人 } from "@/packs/finance/lib/commission-left";
+import { 卡上的组员, 去掉离职组员, 固定那位的账号, 能分的人 } from "@/lib/enterprise/left-members";
 import { 到卡, 提成落点 } from "@/lib/project/proof-card"; import { type 每人一份, 提成负责人, 读分配快照, 快照分配, 记分配快照, 固定提成币种,
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成, 底价对我隐藏 as 底价对我隐藏纯, 有效底价, 显示底价,

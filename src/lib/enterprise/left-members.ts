@@ -4,7 +4,7 @@
  */
 import type { 只读库 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
-import { 拆角色, 角色们算市场成员, type 组织 } from "@/lib/enterprise/org-core";
+import { 拆角色, 角色们算市场成员, type 组织 } from "./org-core";
 import { 分段查 } from "@/lib/sql-chunk";
 
 /** 从已进组的人里去掉离职组员 */

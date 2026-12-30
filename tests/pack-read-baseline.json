@@ -147,7 +147,7 @@
   "packs/finance/lib/board/write.ts": 2,
   "packs/finance/lib/commission-autofix.ts": 2,
   "packs/finance/lib/commission-baseprice-resend.ts": 3,
-  "packs/finance/lib/commission-db.ts": 36,
+  "packs/finance/lib/commission-db.ts": 34,
   "packs/finance/lib/commission-formula-autofix.ts": 2,
   "packs/finance/lib/commission-formula-calc.ts": 3,
   "packs/finance/lib/commission-formula-db.ts": 3,
