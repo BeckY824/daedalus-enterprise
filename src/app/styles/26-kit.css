@@ -198,8 +198,8 @@
 /* ── 手机点击区补到 --hit-touch（顶栏、客户页、首页的见 18-nav-mobile.css）。只用伪元素撑热区，看上去的大小不变；
    以上下撑为主：左右常挨着别的钮。行距装不下两个热区的地方把行距留够，相邻热区不重叠 ── */
 @media (pointer: coarse) and (max-width: 767px) {
-  :root:root :is(.plans-back, .back-to-list, .ant-modal-footer > .ant-btn, .ant-modal-body .ant-btn-link, .ant-drawer-close, .page-head .ant-btn, .list-bar .ant-btn, .bar-space .ant-btn, .sc-bar-act .sc-act, .auth-form .ant-btn[type="submit"], .csq-chip, .dl-card .ant-btn, .dl-card a, .dl-card [role="button"], .set-only-row) { position: relative; }
-  :root:root :is(.plans-back, .back-to-list, .ant-modal-footer > .ant-btn, .ant-modal-body .ant-btn-link, .ant-drawer:not(.kit-drawer) .ant-drawer-close, .page-head .ant-btn, .list-bar .ant-btn, .bar-space .ant-btn, .sc-bar-act .sc-act, .auth-form .ant-btn[type="submit"], .csq-chip, .dl-card .ant-btn, .dl-card a, .dl-card [role="button"], .set-only-row, .ant-modal-close)::after {
+  :root:root :is(.plans-back, .back-to-list, .ant-modal-footer > .ant-btn, .ant-modal-confirm-btns > .ant-btn, .ant-modal-body .ant-btn-link, .ant-drawer-close, .page-head .ant-btn, .list-bar .ant-btn, .bar-space .ant-btn, .sc-bar-act .sc-act, .auth-form .ant-btn[type="submit"], .csq-chip, .dl-card .ant-btn, .dl-card a, .dl-card [role="button"], .set-only-row) { position: relative; }
+  :root:root :is(.plans-back, .back-to-list, .ant-modal-footer > .ant-btn, .ant-modal-confirm-btns > .ant-btn, .ant-modal-body .ant-btn-link, .ant-drawer:not(.kit-drawer) .ant-drawer-close, .page-head .ant-btn, .list-bar .ant-btn, .bar-space .ant-btn, .sc-bar-act .sc-act, .auth-form .ant-btn[type="submit"], .csq-chip, .dl-card .ant-btn, .dl-card a, .dl-card [role="button"], .set-only-row, .ant-modal-close)::after {
     content: ""; position: absolute; inset-inline: 0; inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
   }
   /* 关闭钮是方的，左右一起撑；它自己本来就是 absolute */
