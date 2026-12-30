@@ -83,7 +83,7 @@ async function 把关(ids: string[]) {
   await raw.setting.upsert({ where: { key: 把关人键 }, update: { value: JSON.stringify(ids) }, create: { key: 把关人键, value: JSON.stringify(ids) } });
   invalidateSettingsCache();
 }
-const 稿 = (层: "行业" | "教练", 标题 = "嫌价格高") => ({ 层, 标题, 业务线: null, 阶段: null, 信号: "客户说贵", 怎么判断: "先分清原因", 怎么说: `${标题}的说法`, 不许说: "不许直接降价" });
+const 稿 = (层: "行业" | "教练", 标题 = "嫌价格高") => ({ 层, 标题, 业务线: null, 阶段: null, 信号: "客户嫌贵", 怎么判断: "先分清原因", 怎么说: `${标题}的说法`, 不许说: "不许直接降价" });
 const 版 = (id: string) => raw.entPlaybookVersion.findUniqueOrThrow({ where: { id } });
 
 async function 存送(作者: string, 层: "行业" | "教练", 标题?: string) {
@@ -244,7 +244,7 @@ describe("打法动作：选教练、列、取", () => {
   it("行业有 6 条、教练有 4 条：行业 2 条、教练 3 条", async () => {
     for (const [层, 数] of [["行业", 6], ["教练", 4]] as const) {
       for (let i = 1; i <= 数; i++) {
-        const 条 = await raw.entPlaybook.create({ data: { layer: 层, authorId: 层 === "教练" ? 人们.coach.id : null, title: `${层}${i}`, signal: "", liveVersion: 1, createdAt: 固定时刻, updatedAt: 固定时刻 } });
+        const 条 = await raw.entPlaybook.create({ data: { layer: 层, authorId: 层 === "教练" ? 人们.coach.id : null, title: `${层}${i}`, signal: "客户嫌贵", liveVersion: 1, createdAt: 固定时刻, updatedAt: 固定时刻 } });
         await raw.entPlaybookVersion.create({ data: { playbookId: 条.id, no: 1, status: "生效过", editorId: 人们.coach.id, judge: "", say: "说", avoid: "", createdAt: 固定时刻 } });
       }
     }

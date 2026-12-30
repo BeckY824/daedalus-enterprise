@@ -4156,8 +4156,10 @@ model EntPlaybookVersion {
   judge       String
   say         String
   avoid       String
-  /// 这一版是谁写的；写的人不能审
+  /// 这一版最后改的人
   editorId    String?
+  /// 改过这一版的所有人（JSON 数组）；这些人都不能审
+  editorIds   String?
   status      String    @default("草稿")
   submittedAt DateTime?
   reviewerId  String?

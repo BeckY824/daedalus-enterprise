@@ -46,7 +46,7 @@ describe("打法：版本和审核", () => {
     const r = await 存并送();
     expect(await 取生效的()).toEqual([]);
     expect(await 批(r.versionId)).toEqual({ ok: true });
-    expect(await 取生效的()).toEqual([{ id: r.id, 层: "教练", 标题: "嫌价格高", 怎么判断: "先分清是嫌贵还是没预算", 怎么说: "您是跟哪一家比的", 不许说: "不许直接降价", 出处: { 作者: "author", 第几版: 1 } }]);
+    expect(await 取生效的()).toEqual([{ id: r.id, 层: "教练", 标题: "嫌价格高", 什么情况用: "客户说贵", 阶段: null, 怎么判断: "先分清是嫌贵还是没预算", 怎么说: "您是跟哪一家比的", 不许说: "不许直接降价", 出处: { 作者: "author", 第几版: 1 } }]);
     expect(await raw.auditLog.count({ where: { entity: "EntPlaybook", entityId: r.id } })).toBe(3);
     expect(await 版(r.versionId)).toMatchObject({ reviewerId: 审人.id, reviewedAt: 时(10) });
   });

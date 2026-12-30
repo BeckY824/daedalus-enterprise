@@ -13,6 +13,9 @@ export type 一条打法 = {
   id: string;
   层: 打法层;
   标题: string;
+  /** 和标题、阶段一起拿来对客户这句话 */
+  什么情况用: string;
+  阶段: string | null;
   怎么判断: string;
   怎么说: string;
   不许说: string;
