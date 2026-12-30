@@ -1,41 +1,11 @@
-# 托管版叠加层：在基础 compose 之上打开多租户、注册、试用与运营台。
+# 托管版叠加层：在基础 compose 之上加网关、发信、背调这些配置。
 #
 #   docker compose -f docker-compose.yml -f docker-compose.caddy.yml -f docker-compose.hosted.yml up -d
 #
-# 自部署的人不要用这个文件——开源版是单租户，不需要注册系统。
+# 自部署的人不要用这个文件。
 services:
   crm:
     environment:
-      MULTI_TENANT: "1"
-      CONTROL_DATABASE_URL: "file:/data/control.db"
-      WORKSPACE_DIR: "/data/ws"
-      # 运营台 /admin 的口令。没设置时那个页面直接 404
-      ADMIN_TOKEN: "${ADMIN_TOKEN:?托管版必须设置 ADMIN_TOKEN}"
-      # 预设测试账号：精确邮箱/手机号；与运营权限名单独立
-      TEST_ACCOUNTS: "${TEST_ACCOUNTS:-}"
-      # 注册时要不要验证码。**默认不要**：填账号密码就能注册。
-      # 配了发码通道（下面的 SMS_/SMTP_）之后设为 1，注册就多一道验证
-      SIGNUP_VERIFY: "${SIGNUP_VERIFY:-}"
-      # 配了就等于关闭自助注册：/signup 跳到这个地址，注册与发码动作一律拒绝。
-      # 没有发码通道（短信要备案、邮件未接）时走人工开号，通道通了去掉它即可
-      SIGNUP_REDIRECT: "${SIGNUP_REDIRECT:-}"
-      # 官网首页那排数字（/api/public/stats）。**都可选，缺哪个就少哪个字段**，
-      # 官网那边取不到就整排不渲染，不会白屏。
-      #
-      # UMAMI_API_KEY 一定要在这儿列出来：docker compose 读 .env 只是做变量替换，
-      # 不写进 environment 就进不了容器。2026-09-19 上线时就踩了这个——
-      # .env 里明明有，容器里 echo 出来是空的，接口一声不吭地少一个字段。
-      # 认证三选一，按 route.ts 里的优先级：API key > 现成令牌 > 用户名密码。
-      # **三种都要在这儿列出来**——2026-09-19 只补了 API_KEY 那一个，
-      # 后来发现自部署的 umami 这个版本根本没有 /api/keys，只能走用户名密码，
-      # 于是 .env 里配好了、容器里还是空的，接口照旧一声不吭地少一个字段。
-      UMAMI_API_KEY: "${UMAMI_API_KEY:-}"
-      UMAMI_TOKEN: "${UMAMI_TOKEN:-}"
-      UMAMI_USERNAME: "${UMAMI_USERNAME:-}"
-      UMAMI_PASSWORD: "${UMAMI_PASSWORD:-}"
-      UMAMI_BASE_URL: "${UMAMI_BASE_URL:-}"
-      UMAMI_WEBSITE_ID: "${UMAMI_WEBSITE_ID:-}"
-      UMAMI_SINCE: "${UMAMI_SINCE:-}"
       # 验证码通道（都可选）。没配的那一种就把验证码打到容器日志里，照样能开号：
       #   docker compose logs crm | grep '\[verify\]'
       # 短信：阿里云，手机号注册用
@@ -49,8 +19,6 @@ services:
       SMTP_USER: "${SMTP_USER:-}"
       SMTP_PASS: "${SMTP_PASS:-}"
       SMTP_FROM: "${SMTP_FROM:-}"
-      # 运营台回复反馈时，对方点「回复」到哪个邮箱。空着用代码里的公司邮箱（lib/feedback-reply.ts）
-      FEEDBACK_REPLY_TO: "${FEEDBACK_REPLY_TO:-}"
       # 模型网关（桌面端本地模式用）。缺 GATEWAY_API_KEY 就等于整个网关不存在，
       # /api/gateway/** 一律 404。GATEWAY_MODELS 是白名单，第一个是默认模型——
       # 网关花的是我们的钱，不限模型的话一个改了 model 字段的请求就能挑最贵的那个
@@ -64,18 +32,6 @@ services:
       CARD_SCAN_AI_MODEL: "${CARD_SCAN_AI_MODEL:-}"
       CARD_SCAN_AI_KEY: "${CARD_SCAN_AI_KEY:-}"
       CARD_SCAN_AI_BASE_URL: "${CARD_SCAN_AI_BASE_URL:-}"
-      # 团队版范围同步的两个应急开关（2026-10-21 客户 Even 30 人压测后加的），平时都空着：
-      #   CRM_SCOPED_CACHE_OFF=1 回老路：不留索引缓存、每次现读现算，目录发全的、不带 head（lib/tenant/scoped-index.ts）
-      #   CRM_SYNC_PACE_OFF=1 人多的团队前台不放慢（lib/tenant/sync-scoped.ts 前台最短间隔）
-      CRM_SCOPED_CACHE_OFF: "${CRM_SCOPED_CACHE_OFF:-}"
-      CRM_SYNC_PACE_OFF: "${CRM_SYNC_PACE_OFF:-}"
-      # 团队版产品图片（lib/tenant/sync-attach.ts，密文放 /data/attach）。都可以空着：
-      #   ATTACH_MBPS 整台服务器图片上传 + 下载合计每秒多少 MB（默认 15）；ATTACH_SEAT_GB 每个席位多少 GB、全队合用（默认 1）
-      #   OPS_ALERT_DISK_FREE_GB 盘剩不到多少 GB 报警（默认 12）；OPS_ALERT_ATTACH_GB 团队图片一共超过多少 GB 报警（默认 10）
-      ATTACH_MBPS: "${ATTACH_MBPS:-}"
-      ATTACH_SEAT_GB: "${ATTACH_SEAT_GB:-}"
-      OPS_ALERT_DISK_FREE_GB: "${OPS_ALERT_DISK_FREE_GB:-}"
-      OPS_ALERT_ATTACH_GB: "${OPS_ALERT_ATTACH_GB:-}"
       # AI 背调的搜索（lib/research/providers.ts）：用中转站自带的搜索，Key 就是上面的 GATEWAY_API_KEY。
       # RESEARCH_SEARCH 空着 = gpt（挂了自动换 claude 试一次），可填 claude / mock；RESEARCH_SEARCH_MODEL 换主用的模型
       RESEARCH_SEARCH: "${RESEARCH_SEARCH:-}"
@@ -86,8 +42,6 @@ services:
       #   RESEARCH_REPORT_MODEL 最后打分写报告（默认 gpt-5.5，用户定保证最后回复的质量）；RESEARCH_SUMMARY_MODEL 每步摘要（默认同报告）
       #   RESEARCH_SEARCH_CONTEXT GPT 搜索结果量 low/medium/high；RESEARCH_SEARCH_LIMIT 一次最多搜几次（默认 8）
       #   RESEARCH_COST_CAP 单次成本上限（元，默认 10；10-17 选 A 后定）；RESEARCH_PRICES 单价（默认 b.ai 10-16 实价）
-      #   RESEARCH_SIGNUP_GRANT 新账号送几次背调（默认 1，终身一次、一台电脑只送一份，桌面端登录时发；写 0 不送。
-      #   背调次数和 AI 次数分开记，运营台「背调 +N」手动加）
       # 10-17 用户盲评选 A：搜索 / 每步摘要 / 打分写报告全用 gpt-5.5（搜索 low 结果量、最多 5 次），估成本约 5.6 元 / 次。
       #   省钱的 C（每步摘要换 mini，约 4 元）还能用：.env 里写 RESEARCH_SUMMARY_MODEL=gpt-5.4-mini。.env 里写了哪个就以 .env 为准
       RESEARCH_REPORT_MODEL: "${RESEARCH_REPORT_MODEL:-gpt-5.5}"
@@ -96,12 +50,10 @@ services:
       RESEARCH_SEARCH_LIMIT: "${RESEARCH_SEARCH_LIMIT:-5}"
       RESEARCH_COST_CAP: "${RESEARCH_COST_CAP:-}"
       RESEARCH_PRICES: "${RESEARCH_PRICES:-}"
-      RESEARCH_SIGNUP_GRANT: "${RESEARCH_SIGNUP_GRANT:-1}"
       # 背调「真实性」程序直查（lib/research/verify/，不调模型）。英国 Companies House 要自己去 developer.company-information.service.gov.uk
       #   注册一个免费 key 填这里；空着 = 英国公司那一项跳过，报告里写明。别的国家的官方库、VIES、制裁名单都不用 key
       COMPANIES_HOUSE_API_KEY: "${COMPANIES_HOUSE_API_KEY:-}"
-      # 条款页里的运营主体与联系邮箱（可选，默认 Daedalus.AI / README 里的邮箱）
-      LEGAL_ENTITY: "${LEGAL_ENTITY:-}"
+      # 联系邮箱（可选）
       LEGAL_CONTACT: "${LEGAL_CONTACT:-}"
       # 中转站余额不足的告警邮件发给谁（lib/upstream-alert.ts；要配了 SMTP 才发）。空着 = 发给 LEAD_TO / LEGAL_CONTACT
       ALERT_TO: "${ALERT_TO:-}"
