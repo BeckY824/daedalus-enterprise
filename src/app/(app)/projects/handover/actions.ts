@@ -123,9 +123,9 @@ export async function 交接分线(fromId: string, 接手: { 内贸: string; 外
 /**
  * 平均移交（E-805）：他名下的客户平均分给 toIds 每一位（每人最多差 1 位，先按级别从高到低排再轮流发），一人一笔待确认交接，接手人各自点确认才生效。
  * 每个接手人都过 交接挡（= 全部交给和逐条选人下拉用的同一份候选，不能只靠前端）；整批一个事务，一笔不成整批不发。
- * 只有 1 位接手人 = 全部交给。排除 = 页面上已经单独选了接手人的客户 id，不参与平均；筛选 = 国家 / 省 / 市 / 区 / 级别条件（只传条件、服务端自己重算名单），筛了只平均筛出的
+ * 确认 / 分法：有人分到别线时要带（交接平均预看 回的那两样）。只有 1 位接手人 = 全部交给。排除 = 页面上已经单独选了接手人的客户 id，不参与平均；筛选 = 国家 / 省 / 市 / 区 / 级别条件（只传条件、服务端自己重算名单），筛了只平均筛出的
  */
-export async function 交接平均(fromId: string, toIds: string[], 排除: string[] = [], 筛选?: 交接筛选): Promise<结果 & { 分?: { 接手人: string; 客户数: number }[] }> {
+export async function 交接平均(fromId: string, toIds: string[], 排除: string[] = [], 筛选?: 交接筛选, 确认?: 线确认[], 分法?: { 接手人: string; 客户: string[] }[]): Promise<结果 & { 分?: { 接手人: string; 客户数: number }[] }> {
   查移交开着();
   await 先挡(fromId, Array.isArray(toIds) && typeof toIds[0] === "string" ? toIds[0] : "", { 平均: true }); // 先认人、先挡没资格的，再校验参数（权限表：未登录 401、非交接人 403）
   if (!Array.isArray(toIds) || !toIds.length || toIds.some((x) => typeof x !== "string" || !x)) return { ok: false, error: "先选接手人" };
@@ -149,8 +149,8 @@ export async function 交接平均(fromId: string, toIds: string[], 排除: stri
   // 只有 1 位接手人：没有单独指定的、没筛选才是整包「全部交给」；有排除名单或筛选就照平均那一笔发（预览写的「已单独指定的不动」「只交筛出的」才和实际一致）
   // 离职者名下已有单条交接在等：整包「全部交给」会被拦（还有 N 笔单条交接在等），这种情况照平均那一笔发（一笔客户类、跳过被盖住的），预览和实际才一致
   const 在等笔数 = await prisma.entHandover.count({ where: { kind: "离职", fromUserId: fromId, status: 待确认 } });
-  if (平均走整包({ 接手数: 们.length, 单独指定数: 去.length, 筛着: 筛选了(筛), 在等笔数 })) return 交接全部(fromId, 们[0]);
-  const r = await 发起平均交给(me!, fromId, 们, 去, 筛);
+  if (平均走整包({ 接手数: 们.length, 单独指定数: 去.length, 筛着: 筛选了(筛), 在等笔数 })) return 交接全部(fromId, 们[0], undefined, 确认);
+  const r = await 发起平均交给(me!, fromId, 们, 去, 筛, undefined, undefined, { 确认, 分法 });
   if (!r.ok) return r;
   for (const x of r.发起) {
     await recordAudit({
