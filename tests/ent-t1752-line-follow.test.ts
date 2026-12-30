@@ -28,7 +28,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 批量转让项目 } from "@/app/(app)/projects/bulk-transfer-actions";
 import { 跨线预看 } from "@/app/(app)/customers/cross-line-preview";
-import { 冷项目分档 } from "@/lib/enterprise/cold-project-remind";
+import { 冷项目分档, 冷项目行文字, 选择结果文字 } from "@/lib/enterprise/cold-project-remind";
 import { 读冷项目列表 } from "@/lib/enterprise/cold-choice-list";
 import { 冷项目三选一开关, 记三选一 } from "@/lib/enterprise/cold-choice";
 import { 注入开关读取 } from "@/lib/capability";
@@ -47,6 +47,7 @@ const 人们: [string, string, "内贸" | "外贸" | null, string | null, boolea
   ["n1", "sales", "内贸", "mgr", true], ["w1", "sales", "外贸", "mgr", true],
   ["孤", "sales", "内贸", null, true],
   ["走", "sales", "内贸", null, false],
+  ["n2", "sales", "内贸", "总内", true],
 ];
 
 let 还原: (() => void) | null = null;
@@ -107,7 +108,7 @@ it("批量预看 3 个和 100 个：查库条数一样多，每个项目只带�
 }, 60_000);
 
 /* ── 催办找上级 ── */
-const 分档 = async () => 冷项目分档(await 读组织(), { ...默认组织规则, 三态: { ...默认三态规则, 开: true } }, 过(120), 1);
+const 分档 = async (第 = 120) => 冷项目分档(await 读组织(), { ...默认组织规则, 三态: { ...默认三态规则, 开: true } }, 过(第), 1);
 const 钉 = async (...客户们: string[]) => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(过(120));
@@ -128,11 +129,38 @@ it.each([null, "暂不分配"])("项目线是 %s：认客户的线", async (线)
   expect(简(出.get("总外")?.上级)).toEqual([["名-c", 1, "p"]]);
 });
 
-it("同一客户同一负责人两条线的项目：不并行，各找各线的上级；负责人自己仍收一行", async () => {
+it("负责人没有直属上级、两条线：内贸、外贸总管理各收各的一行", async () => {
   await 客("c", "孤", "内贸"); await 项("p1", "c", "孤", "内贸"); await 项("p2", "c", "孤", "外贸"); await 钉("c");
   const 出 = await 分档();
   expect(简(出.get("总内")?.上级)).toEqual([["名-c", 1, "p1"]]);
   expect(简(出.get("总外")?.上级)).toEqual([["名-c", 1, "p2"]]);
+  expect(出.get("总内")?.上级[0].两线).toBeUndefined();
+});
+
+it("负责人有直属上级、两条线：上级只收一行，行里两条线都看得出", async () => {
+  await 客("c", "n1", "内贸"); await 项("p1", "c", "n1", "内贸"); await 项("p2", "c", "n1", "外贸"); await 钉("c");
+  const 行 = (await 分档()).get("mgr")!.上级;
+  expect(简(行)).toEqual([["名-c", 2, "p1"]]);
+  expect(冷项目行文字(行[0], "上级", (x) => x, undefined)).toContain("「名-c」内贸、外贸共有 2 个冷项目");
+});
+
+it("只有一条线：行和原来一样，不带线", async () => {
+  await 客("c", "n1", "内贸"); await 项("p1", "c", "n1", "内贸"); await 项("p2", "c", "n1", null); await 钉("c");
+  const 行 = (await 分档()).get("mgr")!.上级;
+  expect(简(行)).toEqual([["名-c", 2, "p1"]]);
+  expect(行[0].两线).toBeUndefined();
+  expect(冷项目行文字(行[0], "上级", (x) => x, undefined)).toContain("「名-c」有 2 个冷项目");
+});
+
+it("直属上级同时是一条线的总管理：同一客户仍只收一行", async () => {
+  还原 = 注入开关读取((k) => ((k as string) === 冷项目三选一开关 ? true : undefined));
+  await 客("c", "n2", "内贸"); await 项("p1", "c", "n2", "内贸"); await 项("p2", "c", "n2", "外贸"); await 钉("c");
+  vi.setSystemTime(过(119));
+  const 出 = await 分档(119); // 42 + 7×11：新口径下上级、总管理那两档同一天到坎
+  const 全 = (u: string) => [...(出.get(u)?.上级 ?? []), ...(出.get(u)?.总管 ?? [])];
+  expect(简(全("总内"))).toEqual([["名-c", 2, "p1"]]);
+  expect(全("总内")[0].两线).toBe(true);
+  expect(简(全("总外"))).toEqual([["名-c", 1, "p2"]]);
 });
 
 it("负责人停用、两条线：代收各归各线", async () => {
@@ -151,15 +179,28 @@ it("待选清单里停用负责人那一行：认项目的线，空着才认客�
   expect(await 列("总内")).toEqual(["p2"]);
 });
 
-it("三选一审计认项目的线：次日汇总两条线不并行，各给各线的总管理", async () => {
-  还原 = 注入开关读取((k) => ((k as string) === 冷项目三选一开关 ? true : undefined));
-  await 客("c", "孤", "内贸"); await 项("p1", "c", "孤", "外贸"); await 项("p2", "c", "孤", null);
+const 选过 = async (负责人: string, ...项目: string[]) => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(过(119));
-  for (const id of ["p1", "p2"]) await 身份("孤", () => 记三选一({ id: "孤", name: "孤", role: "SALES" } as never, id, "继续跟"));
+  for (const id of 项目) await 身份(负责人, () => 记三选一({ id: 负责人, name: 负责人, role: "SALES" } as never, id, "继续跟"));
+  await prisma.auditLog.updateMany({ data: { at: 过(119) } }); // at 是库里默认值，不跟假时钟
   vi.setSystemTime(过(120));
-  const 出 = await 分档();
-  const 结 = (u: string) => (出.get(u)?.结果 ?? []).map((x) => [x.数, x.序]);
-  expect(结("总外")).toEqual([[1, "p1"]]);
-  expect(结("总内")).toEqual([[1, "p2"]]);
+  return 分档();
+};
+const 结 = (出: Awaited<ReturnType<typeof 分档>>, u: string) => (出.get(u)?.结果 ?? []).map((x) => [x.数, x.序]);
+
+it("次日选择结果、没有直属上级：认项目的线，两条线各给各线的总管理", async () => {
+  还原 = 注入开关读取((k) => ((k as string) === 冷项目三选一开关 ? true : undefined));
+  await 客("c", "孤", "内贸"); await 项("p1", "c", "孤", "外贸"); await 项("p2", "c", "孤", null);
+  const 出 = await 选过("孤", "p1", "p2");
+  expect(结(出, "总外")).toEqual([[1, "p1"]]);
+  expect(结(出, "总内")).toEqual([[1, "p2"]]);
+});
+
+it("次日选择结果、有直属上级：上级只收一行，行里两条线都看得出", async () => {
+  还原 = 注入开关读取((k) => ((k as string) === 冷项目三选一开关 ? true : undefined));
+  await 客("c", "n1", "内贸"); await 项("p1", "c", "n1", "外贸"); await 项("p2", "c", "n1", "内贸");
+  const 出 = await 选过("n1", "p1", "p2");
+  expect(结(出, "mgr")).toEqual([[2, "p1"]]);
+  expect(选择结果文字(出.get("mgr")!.结果![0], (x) => x)).toContain("（内贸、外贸共 2 个）");
 });
