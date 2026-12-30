@@ -9,7 +9,7 @@ import { 补业务角色 } from "./helpers/ent-role-fill";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
@@ -214,7 +214,7 @@ describe("记忆出确认卡：候选全", () => {
   const 包事件 = JSON.stringify({ event: { message: { message_id: "om_zip", message_type: "file", content: JSON.stringify({ file_key: "k", file_name: "聊天.zip" }) } } });
   it("函数：认出的那位在最前，AI 其他候选和原文点名的本人客户并进来，去重", async () => {
     const a = await 建客户("示例甲"); const b = await 建客户("示例乙"); const c = await 建客户("示例丙");
-    const 全 = await 记忆确认卡候选全({ 认id: a.id, AI候选: [c.id, a.id], 我id: 我, 点名文: "顺便问下示例乙的报价" });
+    const 全 = await 以谁的身份(我, () => 记忆确认卡候选全({ 认id: a.id, AI候选: [c.id, a.id], 我id: 我, 点名文: "顺便问下示例乙的报价" }));
     expect(全[0]).toBe(a.id);
     expect([...全].sort()).toEqual([a.id, b.id, c.id].sort());
   });
@@ -261,6 +261,7 @@ describe("限定层：开着「按组织看客户」", () => {
     const 经理 = await prisma.user.create({ data: { email: "mgr", name: "经理甲", title: "", role: "MANAGER", password: "x", feishuOpenId: "ou_mgr" } });
     const 别经理 = await prisma.user.create({ data: { email: "mgr2", name: "经理乙", title: "", role: "MANAGER", password: "x" } });
     const 同事 = await prisma.user.create({ data: { email: "other", name: "同事乙", title: "", role: "SALES", password: "x" } });
+    await prisma.entMember.deleteMany();
     await prisma.entMember.createMany({
       data: [
         { userId: 经理.id, bizRole: "sales_mgr", deptId: 甲部.id },

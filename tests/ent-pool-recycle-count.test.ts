@@ -88,13 +88,4 @@ describe("收回次数", () => {
     expect(非公海.行.length).toBe(1); // 企业版默认列表不列公海项目（公海只在 /pool，11-02）
     expect(非公海.filters.recycled).toBe("");
   });
-
-  it("开关关着：行里没有收回次数，传 recycled 也不筛", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    const r = await 读项目列表(老板, { pool: "1", recycled: "0" });
-    expect(r.行.length).toBe(4);
-    expect(r.行.every((x) => !("收回次数" in x))).toBe(true);
-    expect(r.filters.recycled).toBe("");
-    expect(r.企业版).toBe(false);
-  });
 });

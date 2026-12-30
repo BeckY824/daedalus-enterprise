@@ -31,6 +31,7 @@ import { 补内贸线 } from "./helpers/seed-line";
 
 // 11-02 起企业版只认业务角色、没设的不能改：压测的操作人（u0）给个总管理（stress.test 的 beforeEach 先建人，这条后跑）
 beforeEach(async () => {
+  process.env.CRM_ENTERPRISE = "1"; // stress.test 自己按没开企业版跑，引进来时关掉了
   const u = await prisma.user.findUniqueOrThrow({ where: { email: "u0" } });
   await prisma.entMember.create({ data: { userId: u.id, bizRole: "director" } });
   // 11-03 起负责人也只认业务角色（D3-9）：其余四个是建档时的负责人，设成销售

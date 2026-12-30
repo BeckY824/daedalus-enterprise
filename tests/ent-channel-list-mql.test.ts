@@ -111,7 +111,7 @@ describe("读库与登记守卫", () => {
     const css = 读("src/packs/channels/ui/chan-default-cols.css");
     expect(css).toContain("(min-width: 1200px) and (max-width: 1599px)");
     expect(css).toContain("chan-mid-hide");
-    expect(读("src/app/(app)/channels/page.tsx")).toContain('import "./chan-default-cols.css"');
+    expect(读("src/app/(app)/channels/page.tsx")).toContain('import "@/packs/channels/ui/chan-default-cols.css"');
   });
   it("列说明注册：列表目录 channels 登记了这一列，页面上列键、列名与登记一致", () => {
     const 列 = 列表目录.channels.列.find((c) => c.键 === "市场合格率");

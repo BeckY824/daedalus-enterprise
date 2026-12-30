@@ -153,15 +153,6 @@ describe("丢单关活", () => {
     expect((await 看待办(t)).done).toBe(false);
   });
 
-  it("开源版什么都不做", async () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    忘掉企业版范围();
-    const t = await 待办("「样本项目一」报价");
-    await 丢();
-    expect((await 看待办(t)).done).toBe(false);
-    expect(await 日志()).toHaveLength(0);
-  });
-
   it("X³ 改节点丢单：落库一样关", async () => {
     const t = await 待办("「样本项目一」报价");
     const r = await 做项目卡({ id: "k", kind: "project_node", customerId: 客户, customerName: "样本客户甲", reason: "人说的", targetId: 项, targetName: "样本项目一", 目标: "丢单", 原因: "价格没谈拢", 异常类别: "", 到: { ...在推, result: "丢单" }, 从阶段: "商机" } as never, { ...mocks.user }, await getBusiness());

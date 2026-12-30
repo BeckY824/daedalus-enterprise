@@ -21,8 +21,8 @@ describe("话术库没权限直开", () => {
     expect(html).not.toContain("没有找到这条记录");
   });
   it("页面：没权限分支返回说明页；开关关着说「还没打开」", () => {
-    expect(页).toMatch(/if \(!进库 && !只待确认\) return <NoScriptAccess \/>;/);
+    expect(页).toMatch(/if \(!进库 && !只待确认 && !打法页\) return <NoScriptAccess \/>;/);
     expect(页).toMatch(/if \(!新功能开着\(能力表\.话术库\)\) return <NoAccessPage 类型="未打开" \/>;/);
-    expect(页).not.toMatch(/if \(!进库 && !只待确认\) notFound\(\)/);
+    expect(页).not.toMatch(/if \(!进库 && !只待确认[^\n]*\) notFound\(\)/);
   });
 });

@@ -20,7 +20,7 @@ describe("客户页交接条：始终同一棵树", () => {
   it("CustomersView 在页头之前画 交接条；HandoverPending 里没有东西时 return null", () => {
     expect(view).toMatch(/\{交接条\}\s*<PageHead/);
     const h = readFileSync("src/app/(app)/customers/HandoverPending.tsx", "utf8");
-    expect(h).toMatch(/if \(!等我确认\.length && !我发起的\.length && !留着的\.length\) return null/);
+    expect(h).toMatch(/if \(!等我确认\.length && !我发起的\.length && !留着的\.length && !待审\.length && !审说\.size && !驳回的\.length && !另审中\.length\) return null/);
   });
   it("F-078b 看板视图：市场角色整页换成 项目页 的那一支，也在看板上面挂同一个 HandoverPending（同一份 待确认的交接 数据）", () => {
     const 支 = page.slice(page.indexOf("if (((市场角色 || 被挡转来)"), page.indexOf("if (要项目视图 && !市场角色)"));

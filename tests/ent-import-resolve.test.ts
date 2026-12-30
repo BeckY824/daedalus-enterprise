@@ -51,7 +51,10 @@ const 对照 = (entity: string, externalId: string) =>
   prisma.entExternalRef.findUnique({ where: { source_entity_externalId: { source: "excel", entity, externalId } } });
 const 客户 = (name: string) => prisma.customer.findFirst({ where: { name } });
 /** 号码存在联系人上，客户卡不存 */
-const 客户的号 = async (customerId: string) => (await prisma.contact.findMany({ where: { customerId }, select: { phone: true } })).map((x) => x.phone);
+const 客户的号 = async (customerId: string) => [
+  ...(await prisma.contact.findMany({ where: { customerId }, select: { phone: true } })).map((x) => x.phone),
+  ...(await prisma.contactMethod.findMany({ where: { customerId }, select: { value: true } })).map((x) => x.value),
+].filter(Boolean);
 const c1 = async () => (await 客户("杭州云帆科技有限公司"))!;
 const 写的 = async (entity: string, externalId: string) => JSON.parse((await 对照(entity, externalId))!.written);
 
@@ -208,12 +211,12 @@ describe("本地已删", () => {
     expect(r.定了).toBe(1);
     const 新 = (await 客户("宁波海川贸易"))!;
     expect(新).toMatchObject({ remark: "原系统补的" });
-    expect(await 客户的号(新.id)).toEqual(["13800000002"]);
+    expect(new Set(await 客户的号(新.id))).toEqual(new Set(["13800000002"]));
     expect(新.id).not.toBe(旧.id);
     expect((await 对照("customer", "C2"))).toMatchObject({ targetId: 新.id, batchId: r.批次Id });
     expect(await prisma.entImportBatch.findUniqueOrThrow({ where: { id: r.批次Id! } })).toMatchObject({ created: 1 });
 
-    expect(await 撤回一批(r.批次Id!, 我)).toMatchObject({ 状态: "reverted", 删掉: 1, 留下数: 0 });
+    expect(await 撤回一批(r.批次Id!, 我)).toMatchObject({ 状态: "reverted", 删掉: 2, 留下数: 0 }); // 客户和带号的联系人
     expect(await 客户("宁波海川贸易")).toBeNull();
     expect((await 对照("customer", "C2"))!.targetId).toBe(旧.id);
     expect((await prisma.entConflict.findUniqueOrThrow({ where: { id: 冲.id } })).status).toBe("待定");

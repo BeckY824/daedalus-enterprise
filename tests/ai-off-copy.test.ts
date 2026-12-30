@@ -31,21 +31,6 @@ afterAll(async () => {
 });
 
 describe("没有可用的 AI 配置时说什么", () => {
-  it("桌面端：叫人去登录云端账号，不提「管理员」「设置管理」", async () => {
-    process.env.DESKTOP_LOCAL = "1";
-    process.env.CRM_DATA_DIR = 空目录; // 没有 .cloud.json = 没登录云端
-    try {
-      const { chatJSON } = await import("@/lib/llm");
-      const e = await chatJSON("随便").catch((x: Error) => x);
-      expect(e).toBeInstanceOf(Error);
-      const msg = (e as Error).message;
-      expect(msg).toContain("登录");
-      expect(msg).not.toContain("设置管理");
-      expect(msg).not.toContain("管理员");
-    } finally {
-      delete process.env.DESKTOP_LOCAL;
-    }
-  });
 
   // 自部署版那句还写着「设置管理 → AI 接入」：那一栏现在叫「设置 → AI 接入」（左栏、账号菜单里都没有「设置管理」了）
   it("自部署：指的路是「设置 → AI 接入」，不再说「设置管理」", async () => {

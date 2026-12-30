@@ -57,6 +57,9 @@ describe("消息现况", () => {
     expect(await 跑(["handover:a:发起", "handover:b:发起", "handover:c:发起"])).toEqual({ n0: { 态: "要办" }, n1: { 态: "已办", 话: "已改给别人" }, n2: { 态: "已办", 话: "已处理" } });
     库.表.状态 = [状("handover", "b", "待确认", null, "u1")];
     expect((await 跑(["handover:b:发起"])).n0).toEqual({ 态: "要办" });
+    // 发给直属上级的「等你审核」：待审核时要办，审完算办了；退回重审时接手人那条只看
+    库.表.状态 = [状("handover", "d", "待审核", null, "u9"), 状("handover", "e", "待确认", null, "u9")];
+    expect(await 跑(["handover:d:审核", "handover:e:审核", "handover:d:发起"])).toEqual({ n0: { 态: "要办" }, n1: { 态: "已办", 话: "已通过" }, n2: { 态: "只看" } });
   });
   it("线索待销售确认 / 认领：项目转走了 = 已转走；负责人停用归上级的照旧要办；复核那两步不看负责人，停在终判时只有系统管理员要办", async () => {
     库.表.project = [项目("a"), 项目("b", { ownerId: "u9" }), 项目("c", { ownerId: "gone" }), 项目("d", { ownerId: "u9" })];
