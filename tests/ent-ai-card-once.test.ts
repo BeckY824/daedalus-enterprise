@@ -282,9 +282,18 @@ describe("出卡留底：撤销（T-1672）", () => {
     const { 键, 张们 } = await 造两张(2);
     留底.开 = false;
     await 关留底连接();
-    const 查 = [vi.spyOn(prisma.auditLog, "findFirst"), vi.spyOn(prisma.entAiCardOnce, "findFirst"), vi.spyOn(prisma, "$transaction")];
-    await 删卡记号(mocks.user.id, 键, 张们[0].号);
-    for (const s of 查) { expect(s).not.toHaveBeenCalled(); s.mockRestore(); }
+    // 不给 prisma.$transaction 装替身（还原后会自己调自己，撑爆内存）；「不开事务」由下面占住主连接那条带号的用例核
+    const 查 = [vi.spyOn(prisma.auditLog, "findFirst"), vi.spyOn(prisma.entAiCardOnce, "findFirst")];
+    try {
+      await 删卡记号(mocks.user.id, 键, 张们[0].号);
+      for (const s of 查) expect(s).not.toHaveBeenCalled();
+      // 替身真拦得到：开着时同一个调用会去查留痕和记号
+      留底.开 = true;
+      await 删卡记号(mocks.user.id, "没有这条", "没有这个号");
+      for (const s of 查) expect(s).toHaveBeenCalled();
+      留底.开 = false;
+      await 关留底连接();
+    } finally { for (const s of 查) s.mockRestore(); }
     expect((globalThis as { __留底连接?: unknown }).__留底连接).toBeUndefined();
     expect(await 记号们()).toEqual([]);
     expect(await 结果们()).toEqual(["确认", "确认"]);
@@ -295,7 +304,7 @@ describe("出卡留底：撤销（T-1672）", () => {
     await prisma.entAiCardOnce.create({ data: { userId: mocks.user.id, key: `${号}:1`, result: JSON.stringify({ 记录: "r7", 客户: "c1", 摘要: "x" }), at: new Date() } });
     const 占 = prisma.$transaction(async (tx) => { await tx.user.count(); await new Promise((r) => setTimeout(r, 3000)); }, { timeout: 8000 });
     await new Promise((r) => setTimeout(r, 50));
-    await 删卡记号(mocks.user.id, "r7");
+    await 删卡记号(mocks.user.id, "r7", "没有这个号");
     await 占;
     expect(await prisma.entAiCardOnce.count()).toBe(0);
   }, 15000);

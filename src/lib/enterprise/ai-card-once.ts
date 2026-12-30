@@ -88,12 +88,13 @@ async function 删记号们(where: Prisma.EntAiCardOnceWhereInput & { userId: st
     await prisma.entAiCardOnce.deleteMany({ where });
     return;
   }
-  const 痕卡 = 号 ? await 留痕卡号(where.userId, 号).catch(() => undefined) : undefined;
+  let 查错 = false; // 留痕没查出来：照旧删最近那条（能重新写），但不知道撤的是哪张，不标
+  const 痕卡 = 号 ? await 留痕卡号(where.userId, 号).catch(() => { 查错 = true; return undefined; }) : undefined;
   // 找到了留痕但上面没卡号：撤的这次不是从带号的卡写的，别张的记号一条不动
   if (痕卡 === null) return;
   const key = 痕卡 ? `${痕卡}:1` : (await prisma.entAiCardOnce.findFirst({ where, select: { key: true }, orderBy: { at: "desc" } }).catch(() => null))?.key;
-  await prisma.entAiCardOnce.deleteMany({ where: key ? { ...where, key } : where });
-  if (key) await 记撤销(where.userId, [key.replace(/:1$/, "")]);
+  const 删 = await prisma.entAiCardOnce.deleteMany({ where: key ? { ...where, key } : where });
+  if (key && 删.count && !查错) await 记撤销(where.userId, [key.replace(/:1$/, "")]);
 }
 /** 确认那条留痕上记的卡号；没这条留痕返回 undefined，有留痕没卡号返回 null */
 async function 留痕卡号(userId: string, 号: string): Promise<string | null | undefined> {
