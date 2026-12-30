@@ -408,7 +408,11 @@ async function chatOnce(cfg: LlmConfig, system: string, prompt: string, opts: Ch
  * 读回模型接口的 JSON。读不出来的（酒店 / 公司网的登录页、反代回的 HTML）说人话，不摆英文的 SyntaxError（第二轮 AI）
  */
 async function 读回JSON<T>(res: Response): Promise<T> {
-  const text = await res.text();
+  const text = await res.text().catch((e) => {
+    // 超时、人点了停：原样抛，调用方按 name 认；其余是正文收到一半断了，不把英文原话给人看
+    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e;
+    throw new Error("AI 服务回到一半断开了，再试一次");
+  });
   try {
     const j = JSON.parse(text) as T;
     记结束原因(res, j);

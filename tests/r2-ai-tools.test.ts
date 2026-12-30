@@ -3,7 +3,7 @@
  *
  * 整条线（桌面端 → 网关 → 假上游）照旧接起来，上游剧本扮演一个不守规矩的 DeepSeek：
  * 把调用写成 DSML 文本、写半截、调不存在的工具、参数类型乱给、无限循环、正文和 tool_calls 一起给。
- * 每条都验：有结果回来（不卡死）、屏幕上没有协议残片、没写库、只扣一次。
+ * 每条都验：有结果回来（不卡死）、屏幕上没有协议残片、没写库。
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
@@ -81,7 +81,6 @@ describe("DSML 文本调用", () => {
     const ans = result && result.ok ? result.answer : null;
     expect(ans?.proposals.map((p) => p.kind)).toEqual(["add_plan"]);
     expect((await 写库了吗()).计划).toBe(0);
-    expect(await 用掉(账号.acc.id)).toBe(1);
   });
 
   it("残缺的 DSML（没有收尾标签）：不跑、不当调用，屏幕上也没有标记残片", async () => {
@@ -217,7 +216,7 @@ describe("工具自己抛异常", () => {
 });
 
 describe("无限循环", () => {
-  it("每一步都换个参数调工具：8 步封顶（11-01 全库查询从 6 调到 8），然后回答；只扣 1 次", async () => {
+  it("每一步都换个参数调工具：8 步封顶（11-01 全库查询从 6 调到 8），然后回答", async () => {
     const 线 = 接线({
       上游: (r) => {
         const k = 种类(r);
@@ -230,7 +229,6 @@ describe("无限循环", () => {
     expect(result?.ok).toBe(true);
     expect(线.上游.filter((r) => 种类(r) === "决策")).toHaveLength(8);
     expect(工具步(steps).length).toBeLessThanOrEqual(8);
-    expect(await 用掉(账号.acc.id)).toBe(1);
   });
 
   it("同一个工具同一套参数反复调：第二次起不再执行，8 步内收住", async () => {

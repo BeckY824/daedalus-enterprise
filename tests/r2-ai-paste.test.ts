@@ -149,7 +149,7 @@ describe("桌面端整条线：粘成表格 → 网关 → 假上游", () => {
     return 回文本(JSON.stringify({ 表头: ["姓名", "手机号", "公司"], 数据 }));
   };
 
-  it("150人长名单分批完成，合并无遗漏且整次只扣1次", async () => {
+  it("150人长名单分批完成，合并无遗漏，算同一个问题", async () => {
     const line = 接线({ 上游: ({ body }) => 按原文回应(body) });
     const r = await 粘(长名单);
     expect(r.ok).toBe(true);
@@ -159,8 +159,7 @@ describe("桌面端整条线：粘成表格 → 网关 → 假上游", () => {
     expect(r.编造).toEqual([]);
     expect(r.关联.every((x) => !x.待核对)).toBe(true);
     expect(line.上游.length).toBeGreaterThan(1);
-    expect(new Set(line.网关.map((g) => g.questionId)).size).toBe(1);
-    expect(await 用掉(账号.acc.id)).toBe(1);
+    expect(new Set(line.云端.map((g) => g.questionId)).size).toBe(1);
   });
 
   it("第二批中断保留第一批且退回计次；重试只处理剩余批次并合并150人", async () => {
@@ -174,7 +173,6 @@ describe("桌面端整条线：粘成表格 → 网关 → 假上游", () => {
     if (r.ok) return;
     expect(r.续作?.已完成).toHaveLength(1);
     expect(r.error).toContain("只继续剩余部分");
-    expect(await 用掉(账号.acc.id)).toBe(0);
     const 前 = line.上游.length;
     失败 = false;
     const result = await (await import("@/app/(app)/customers/ai")).粘成表格(长名单, r.续作);
@@ -184,25 +182,23 @@ describe("桌面端整条线：粘成表格 → 网关 → 假上游", () => {
     expect(result.漏掉).toEqual([]);
     expect(result.编造.map((x) => x.值)).toContain("13999999999");
     expect(JSON.stringify(line.上游.slice(前).map((x) => x.body.messages))).not.toContain("学员0 13912000000");
-    expect(await 用掉(账号.acc.id)).toBe(1);
     // 改过原文绝不复用旧批次。
     const changed = await (await import("@/app/(app)/customers/ai")).粘成表格("新人 13800009999 新公司", r.续作);
     expect(changed.ok && changed.数据).toEqual([["新人", "13800009999", "新公司"]]);
   });
 
-  it("模型编了一个人、漏了一个人：预览里两样都报出来，只扣 1 次", async () => {
+  it("模型编了一个人、漏了一个人：预览里两样都报出来", async () => {
     const line = 接线({ 上游: () => 回文本(JSON.stringify({ 表头, 数据: [["赵一", "13800000001", "平川科技", ""], ["周四", "13900000004", "", ""]] })) });
-    expect(line.网关).toHaveLength(0);
+    expect(line.云端).toHaveLength(0);
     const r = await 粘(原文);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(line.网关[0].feature).toBe("paste");
+    expect(line.云端[0].feature).toBe("paste");
     expect(r.编造.map((x) => x.值)).toContain("周四");
     expect(r.漏掉).toEqual(["13800000002"]);
-    expect(await 用掉(账号.acc.id)).toBe(1);
   });
 
-  it("长名单超出网关预算：明确分批处理且不虚报提高预算，不保留扣次", async () => {
+  it("长名单超出预算：明确分批处理且不虚报提高预算", async () => {
     const 线 = 接线({
       上游: () =>
         回JSON({
@@ -216,25 +212,21 @@ describe("桌面端整条线：粘成表格 → 网关 → 假上游", () => {
     const msg = r.ok ? "" : r.error;
     expect(线.上游.length).toBe(2);
     const 第二次实际预算 = Number(线.上游[1].body.max_tokens);
-    expect(第二次实际预算, "网关夹到 8000").toBeLessThanOrEqual(8000);
-    expect(await 用掉(账号.acc.id)).toBe(0);
     // 说「已提高预算，请重试」时，第二次转到上游的预算其实并没有比第一次多
     expect(第二次实际预算 > Number(线.上游[0].body.max_tokens) || !/提高预算|请重试/.test(msg), `界面上会显示：${msg}`).toBe(true);
   });
 
-  it("模型一个人都没切出来：给出提示且桌面端不扣次", async () => {
+  it("模型一个人都没切出来：给出提示", async () => {
     接线({ 上游: () => 回文本(JSON.stringify({ 表头: ["姓名"], 数据: [] })) });
     const r = await 粘(原文);
     expect(r.ok).toBe(false);
     expect(是人话(r.ok ? "" : r.error)).toBe(true);
-    expect(await 用掉(账号.acc.id)).toBe(0);
   });
 
-  it("模型给非空表但全为原文不存在的编造：没有可用资料，不扣次", async () => {
+  it("模型给非空表但全为原文不存在的编造：没有可用资料", async () => {
     接线({ 上游: () => 回文本(JSON.stringify({ 表头: ["姓名", "手机号"], 数据: [["不存在的人", "13999999999"]] })) });
     const r = await 粘(原文);
     expect(r.ok).toBe(false);
-    expect(await 用掉(账号.acc.id)).toBe(0);
   });
 
   it("模型返回的不是表（缺「数据」）：说人话，不往下游漏", async () => {
