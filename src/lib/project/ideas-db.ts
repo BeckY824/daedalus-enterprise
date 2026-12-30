@@ -53,7 +53,7 @@ async function 读报价(me: { id: string; role: string }, 在推们: 在推[], 
   });
   if (!候选.length) return [];
   const org = await 权限组织();
-  const 口 = 项目口();
+  const 口 = 项目口;
   const 看得到 = async (id: string) => !!(await 口.看得到金额(me, org, id));
   const 出: 想法料["报价"] = [];
   for (const { p, 报价于, 最后沟通 } of 候选) {
