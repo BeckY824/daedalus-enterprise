@@ -252,18 +252,7 @@ export default function TransferDialog({
     };
   }, [open, 谁, 取转走]);
 
-  const 跨 = useCrossLine({ 开: open, 预看: 跨线?.预看, 接手人: 自动中 ? undefined : 谁, 客户: 跨线?.客户 ?? [], 随转: 随转的(逐项), 忙 });
-  /** 确认齐了按换线后的规则重取一起转走的项目：只换显示，不重置随转勾选（否则重取 → 清空 → 重看来回打） */
-  const [换后, set换后] = useState<{ 谁: string; 原: 转走项目预览 } | null>(null);
-  const 转随 = JSON.stringify(随转的(逐项));
-  useEffect(() => {
-    if (!open || !谁 || !取转走 || !跨.齐) return;
-    let 还在 = true;
-    取转走(谁, { 确认: true, 随转: JSON.parse(转随) as string[] }).then((x) => { if (还在 && x) set换后({ 谁, 原: x }); }, () => {});
-    return () => {
-      还在 = false;
-    };
-  }, [open, 谁, 取转走, 跨.齐, 转随]);
+  const 跨 = useCrossLine({ 开: open, 预看: 跨线?.预看, 接手人: 自动中 ? undefined : 谁, 客户: 跨线?.客户 ?? [], 随转: 随转的(逐项), 忙, 取转走, 原: 转走?.原 });
 
   const 名 = 固定人?.label ?? 人们.find((p) => p.value === 谁)?.label ?? "";
   const 要原因 = (!!门槛 || 原因选项.length > 0) && (自动中 || 谁 !== 自己);
@@ -279,8 +268,7 @@ export default function TransferDialog({
   const 原因齐 = 门槛 ? !手填缺 : !要原因 || 选 !== 其他项 || hasVisibleText(写);
   const 转走好了 = !取转走 || (转走 && 转走.谁 === 谁);
   /** 勾了随客户转的同事项目算进「会一起转走的 N 个项目」 */
-  const 显原 = 跨.齐 && 换后 && 换后.谁 === 谁 ? 换后.原 : 转走?.原;
-  const 转走说法 = 显原 ? 转走项目说法(含勾选(显原, 逐项)) : 转走?.说法;
+  const 转走说法 = 跨.显原 ? 转走项目说法(含勾选(跨.显原, 逐项)) : 转走?.说法;
   /** 接手人选好了、服务端预览没回来：原因区只显示加载态（预览说了算是单选还是必填输入框），已选 / 已填的内容留着 */
   const 等预览 = !自动中 && !!谁 && !!取转走 && !转走好了;
   const 能转 = (自动中 || !!谁) && !(定向 && 限.混话) && !等预览 && 原因齐 && !忙 && (!要说明 || hasVisibleText(写)) && !跨.缺话;

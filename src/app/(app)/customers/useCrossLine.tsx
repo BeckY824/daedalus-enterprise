@@ -4,6 +4,7 @@
  * 没递 预看 = 什么都不做，框和原来一样。缺话非空时不能提交。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { 转走项目预览 } from "@/lib/carry-over";
 import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
 import type { 跨线预看 } from "./cross-line-preview";
 import CrossLineConfirm, { type 线确认结果 } from "./CrossLineConfirm";
@@ -25,7 +26,12 @@ export function use跨线框(取同线可选人: 跨线框Props["取同线可选
   return { 取同线可选, 跨线 };
 }
 
-export function useCrossLine({ 开, 预看, 接手人, 客户, 随转, 忙 }: { 开: boolean; 预看?: 跨线预看函数; 接手人?: string; 客户: string[]; 随转: string[]; 忙?: boolean }) {
+export function useCrossLine({ 开, 预看, 接手人, 客户, 随转, 忙, 取转走, 原 }: {
+  开: boolean; 预看?: 跨线预看函数; 接手人?: string; 客户: string[]; 随转: string[]; 忙?: boolean;
+  /** 给了 = 确认齐了按换线后的规则重取一起转走的项目；原 = 没换线时取到的那份 */
+  取转走?: (人id: string, 换线?: { 确认?: boolean; 随转?: string[] }) => Promise<转走项目预览 | null | undefined>;
+  原?: 转走项目预览;
+}) {
   const 键 = 开 && 预看 && 接手人 ? JSON.stringify([接手人, 客户, 随转]) : null;
   const [次, set次] = useState(0);
   const [记, set记] = useState<{ 键: string; 次: number; 果: 预看结果 | null } | null>(null);
@@ -72,5 +78,17 @@ export function useCrossLine({ 开, 预看, 接手人, 客户, 随转, 忙 }: { 
     const 没了 = new Set((位们 ?? []).filter((x) => 去掉.includes(x.客户id)).flatMap((x) => x.对象.map((o) => `${o.种}:${o.id}`)));
     return 确认.filter((c) => !没了.has(`${c.种}:${c.id}`));
   };
-  return { 块, 缺话, 确认, 重查, 齐, 剔 };
+  /** 确认齐了按换线后的规则重取一起转走的项目：只换显示，不重置随转勾选（否则重取 → 清空 → 重看来回打） */
+  const [换后, set换后] = useState<{ 谁: string; 原: 转走项目预览 } | null>(null);
+  const 转随 = JSON.stringify(随转);
+  useEffect(() => {
+    if (!开 || !接手人 || !取转走 || !齐) return;
+    let 还在 = true;
+    取转走(接手人, { 确认: true, 随转: JSON.parse(转随) as string[] }).then((x) => { if (还在 && x) set换后({ 谁: 接手人, 原: x }); }, () => {});
+    return () => {
+      还在 = false;
+    };
+  }, [开, 接手人, 取转走, 齐, 转随]);
+  const 显原 = 齐 && 换后 && 换后.谁 === 接手人 ? 换后.原 : 原;
+  return { 块, 缺话, 确认, 重查, 齐, 剔, 显原 };
 }
