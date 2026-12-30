@@ -2,6 +2,7 @@
  * 不允许跨业务线当负责人（1212A-70，E-1245-回 01 选 A）：各写入口 同线过、跨线拒、暂不分配过、存量保存过；确认那一刻线已变的拒并通知发起人。
  * 公海领取本件不拦。数据全是编的，不依赖真实今天。
  */
+import { 缺确认话 } from "@/lib/enterprise/cross-line-confirm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "ADMIN", title: "", avatar: null as string | null } }));
@@ -90,11 +91,15 @@ describe("纯判定", () => {
 describe("P-转-65 各写入口", () => {
   it("转让（批量 / 单个 / 客户页 / 申请移交发起）：同线过、跨线拒、没设线拒", async () => {
     const 拒 = await 以(管, () => assignSalesOwner([ids.cN1], 外甲.id, null, undefined, { 说明: "摘要" }));
-    expect(拒).toMatchObject({ ok: false });
-    expect(String((拒 as { error: string }).error)).toContain("邀请他做组员");
-    const 无 = await 以(管, () => assignSalesOwner([ids.cN1], 无线.id, null, undefined, { 说明: "摘要" }));
-    expect(String((无 as { error: string }).error)).toContain("设好业务线");
+    // T-1752：上级跨线转要带线确认，不带就一行不写
+    expect(拒).toEqual({ ok: false, error: 缺确认话 });
     expect((await prisma.customer.findUnique({ where: { id: ids.cN1 } }))?.salesOwnerId).toBe(内甲.id);
+    // T-1752：接手人没设线、客户和项目的线一致 = 直接放行；转完还原，后面的用例还按内甲的客户用
+    const 无 = await 以(管, () => assignSalesOwner([ids.cN1], 无线.id, null, undefined, { 说明: "摘要" }));
+    expect(无.ok).toBe(true);
+    expect((await prisma.customer.findUnique({ where: { id: ids.cN1 } }))?.salesOwnerId).toBe(无线.id);
+    await prisma.customer.update({ where: { id: ids.cN1 }, data: { salesOwnerId: 内甲.id } });
+    await prisma.project.updateMany({ where: { customerId: ids.cN1 }, data: { ownerId: 内甲.id } });
     const 过 = await 以(管, () => assignSalesOwner([ids.cN2], 内乙.id, null, undefined, { 说明: "摘要" }));
     expect(过.ok).toBe(true);
   });
