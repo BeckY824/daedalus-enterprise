@@ -124,6 +124,15 @@ describe("全部交给另一条线的人", () => {
     expect(await 接手确认()).toMatchObject({ ok: true });
     expect(await 归()).toEqual({ 客户: [[接, "外贸"], [走, "内贸"]], 项目: [[接, "内贸"], [走, "内贸"]] });
   });
+  it("带筛选点全部交给：回执项目数只数筛出客户的没结束项目", async () => {
+    await prisma.entMember.update({ where: { userId: 接 }, data: { line: "内贸" } });
+    await 建项目(客, 走, "内贸");
+    const 结束 = await 建项目(客, 走, "内贸");
+    await prisma.project.update({ where: { id: 结束 }, data: { result: "赢单" } });
+    await 建项目(客2, 走, "内贸"); // 没筛中的客户，不数
+    const r = await 全交(走, 接, { 省: ["甲省"] });
+    expect(r.ok ? r.message : r.error).toContain("筛出的 1 位客户、2 个项目");
+  });
   it("同线：不带确认照旧发起、确认，单上没有 lineConfirm", async () => {
     await prisma.entMember.update({ where: { userId: 接 }, data: { line: "内贸" } });
     expect(await 全交(走, 接)).toMatchObject({ ok: true });
