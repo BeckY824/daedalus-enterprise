@@ -87,6 +87,7 @@
     src/lib/enterprise/lead-assign.ts
     src/lib/enterprise/lead-full-notice.ts
     src/lib/enterprise/leave-manual-assign.ts
+    src/lib/enterprise/left-members.ts
     src/lib/enterprise/line-viewer.ts
     src/lib/enterprise/list-cols-table.ts
     src/lib/enterprise/log-scope.ts
@@ -189,7 +190,6 @@
     src/packs/finance/lib/board/stage-db.ts
     src/packs/finance/lib/commission-db.ts
     src/packs/finance/lib/commission-formula-db.ts
-    src/packs/finance/lib/commission-left.ts
     src/packs/finance/lib/commission-offline.ts
     src/packs/finance/lib/fee-algo.ts
     src/packs/finance/lib/fee-fields-admin.ts
