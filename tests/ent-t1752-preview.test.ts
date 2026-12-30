@@ -1,0 +1,137 @@
+/**
+ * T-1752 跨线预看（只读动作）：和真转同一组造数，预看说能转的真转也成、说拒的真转也拒。数据全是编的，不依赖今天。
+ */
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+vi.mock("next/cache", () => ({ revalidatePath() {}, revalidateTag() {} }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
+const 当前 = vi.hoisted(() => ({ 我: { id: "sys", name: "sys", role: "SALES" } }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUser: async () => 当前.我 }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { 规则 } from "@/lib/enterprise/rules";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { 编辑项目 } from "@/app/(app)/projects/actions";
+import { 跨线预看 } from "@/app/(app)/customers/cross-line-preview";
+import { 请上级转话, 市场混批话 } from "@/lib/enterprise/cross-line-transfer";
+import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+
+type 线 = "内贸" | "外贸";
+const 人们: [string, string, 线 | null, string | null][] = [
+  ["sys", "director", null, null],
+  ["mgr", "sales_mgr", null, null],
+  ["mk", "marketing_mgr", null, null],
+  ["n1", "sales", "内贸", "mgr"], ["n2", "sales", "内贸", "mgr"],
+  ["w1", "sales", "外贸", "mgr"],
+];
+
+beforeAll(() => { vi.stubEnv("CRM_ENTERPRISE", "1"); });
+afterAll(async () => { vi.unstubAllEnvs(); await prisma.$disconnect(); });
+beforeEach(async () => {
+  await resetDb();
+  invalidateSettingsCache();
+  await prisma.user.createMany({ data: 人们.map(([id]) => ({ id, name: id, email: `${id}@x`, password: "x", role: "SALES" })) });
+  await prisma.entMember.createMany({ data: 人们.map(([userId, bizRole, line, managerId]) => ({ userId, bizRole, line, managerId })) });
+  await setSetting("business", { projectMode: true });
+  invalidateSettingsCache();
+}, 60_000);
+
+const 客 = (id: string, ownerId: string, bizLine: string | null) => prisma.customer.create({ data: { id, name: `名-${id}`, phone: "", salesOwnerId: ownerId, bizLine } });
+const 项 = (id: string, customerId: string, ownerId: string, bizLine: string | null) => prisma.project.create({ data: { id, name: id, customerId, ownerId, creatorId: ownerId, bizLine, phase: "商机", node: "痛点挖掘" } });
+const 身份 = <T,>(我: string, fn: () => Promise<T>) => {
+  当前.我 = { id: 我, name: 我, role: "SALES" };
+  忘掉企业版范围();
+  return 以谁的身份(我, fn);
+};
+type 预 = Awaited<ReturnType<typeof 跨线预看>>;
+/** 页面会交的确认：需确认各位的对象，逐个选接手人的线 */
+const 照选 = (r: 预, 新线: 线): 线确认[] => r.位们.filter((x) => x.需确认).flatMap((x) => x.对象.map((o) => ({ ...o, 新线 })));
+
+/** 预看一次、同一组造数真转一次：成败和拒话一致 */
+const 对照 = async (我: string, ids: string[], 到: string, 新线: 线) => {
+  const 看 = await 身份(我, () => 跨线预看(到, { 客户: ids }));
+  const 真 = await 身份(我, () => assignSalesOwner(ids, 到, null, undefined, { 说明: "客户要求换人对接", 确认: 照选(看, 新线) }));
+  expect(真.ok).toBe(看.拒 === null);
+  if (!真.ok) expect(真.error).toBe(看.拒);
+  expect(看.能发起).toBe(看.拒 === null);
+  return 看;
+};
+
+it("同线：不用确认，真转也成", async () => {
+  await 客("c", "n1", "内贸"); await 项("p", "c", "n1", "内贸");
+  const 看 = await 对照("mgr", ["c"], "n2", "内贸");
+  expect(看.拒).toBeNull();
+  expect(看.位们.map((x) => [x.客户id, x.需确认, x.客户名])).toEqual([["c", false, "名-c"]]);
+});
+
+it("内贸客户给外贸人：要确认，建议线按地址；预看不写库", async () => {
+  await 客("c", "n1", "内贸"); await 项("p", "c", "n1", "内贸");
+  await prisma.customer.update({ where: { id: "c" }, data: { addrCountry: "德国" } });
+  const 看 = await 身份("mgr", () => 跨线预看("w1", { 客户: ["c"] }));
+  expect(看).toMatchObject({ 能发起: true, 拒: null, 位们: [{ 客户id: "c", 需确认: true, 建议线: "外贸" }] });
+  expect(看.位们[0].对象.map((o) => o.id).sort()).toEqual(["c", "p"]);
+  expect((await prisma.customer.findUniqueOrThrow({ where: { id: "c" } })).salesOwnerId).toBe("n1");
+  await 对照("mgr", ["c"], "w1", "外贸");
+});
+
+it("负责人本人、不是上级：请上级转，真转也拒", async () => {
+  await 客("c", "n1", "内贸");
+  const 看 = await 对照("n1", ["c"], "w1", "外贸");
+  expect(看).toMatchObject({ 能发起: false, 拒: 请上级转话 });
+});
+
+it("整批市场的客户：不走确认", async () => {
+  await 客("c", "mk", "外贸");
+  const 看 = await 对照("sys", ["c"], "w1", "外贸");
+  expect(看.拒).toBeNull();
+  expect(看.位们.map((x) => x.需确认)).toEqual([false]);
+});
+
+it("整批市场、接手人不同线：拒话同真转", async () => {
+  await 客("c", "mk", "外贸");
+  const 看 = await 对照("sys", ["c"], "n1", "内贸");
+  expect(看.拒).not.toBeNull();
+  expect(看.位们.map((x) => x.需确认)).toEqual([false]);
+});
+
+it("市场和跨线客户混批：拒", async () => {
+  await 客("c", "mk", "外贸"); await 客("d", "n1", "内贸");
+  const 看 = await 对照("sys", ["c", "d"], "w1", "外贸");
+  expect(看.拒).toBe(市场混批话);
+});
+
+it("看不见的客户、项目：不回内容", async () => {
+  await 客("c", "n1", "内贸"); await 项("p", "c", "n1", "内贸");
+  await setSetting(规则.按组织看客户.key, true);
+  invalidateSettingsCache(); 忘掉企业版范围();
+  const 空 = { 位们: [], 能发起: true, 拒: null };
+  expect(await 身份("n2", () => 跨线预看("w1", { 客户: ["c"] }))).toEqual(空);
+  expect(await 身份("n2", () => 跨线预看("w1", { 项目: ["p"] }))).toEqual(空);
+});
+
+it("看不见的随转项目：不带进范围", async () => {
+  await setSetting(规则.按组织看客户.key, true);
+  invalidateSettingsCache(); 忘掉企业版范围();
+  await 客("c", "n2", "内贸"); await 客("d", "n1", "内贸"); await 项("q", "d", "n1", "内贸");
+  const 看 = await 身份("n2", () => 跨线预看("w1", { 客户: ["c"], 随转: ["q"] }));
+  expect(看.位们.flatMap((x) => x.对象.map((o) => o.id))).toEqual(["c"]);
+});
+
+it("已归接手人的不算；超过 200 位回拒话", async () => {
+  await 客("c", "w1", "内贸");
+  expect(await 身份("sys", () => 跨线预看("w1", { 客户: ["c"] }))).toEqual({ 位们: [], 能发起: true, 拒: null });
+  const 多 = Array.from({ length: 201 }, (_, i) => `x${i}`);
+  expect(await 身份("sys", () => 跨线预看("w1", { 客户: 多 }))).toMatchObject({ 能发起: false, 拒: expect.stringContaining("200") });
+});
+
+it.each([["mgr", "w1", "外贸"], ["n1", "w1", "外贸"], ["n1", "n2", "内贸"]] as const)("项目单转 %s → %s：预看和真转一致", async (我, 到, 新线) => {
+  await 客("c", "n1", "内贸"); await 项("p", "c", "n1", "内贸");
+  const 看 = await 身份(我, () => 跨线预看(到, { 项目: ["p"] }));
+  const 真 = await 身份(我, () => 编辑项目("p", { ownerId: 到, 确认: 照选(看, 新线) }));
+  expect(真.ok).toBe(看.拒 === null);
+  if (!真.ok) expect(真.error).toBe(看.拒);
+  expect(看.拒).toBe(我 === "n1" && 到 === "w1" ? 请上级转话 : null);
+});
