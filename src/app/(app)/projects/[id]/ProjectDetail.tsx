@@ -1,7 +1,7 @@
 "use client";
 
 import { 离开记录去哪 } from "@/lib/record-from"; import { 盖着办 } from "@/lib/leaving"; import { 列表种of } from "@/lib/list-return";
-import PastedChatAsk from "@/components/PastedChatAsk"; import { 像一段聊天, 要问聊天 } from "@/lib/chat-shape";
+import PastedChatAsk from "@/components/PastedChatAsk"; import { 像一段聊天, 要问聊天 } from "@/lib/enterprise/chat-shape";
 import { 叫停话, 清取消金额话, 取消类别, 留下待核话 } from "@/lib/project/finance-board/states";
 import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import 失效复制钮 from "@/components/LoginExpiredCopy"; import { 记滚过 } from "@/components/scroll-fade"; import { 带录音话, 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
@@ -60,7 +60,7 @@ import { 历史待补详情提示 } from "@/lib/project/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { NoReachField, useNoReach } from "@/components/NoReachField"; import { useDetailNote, 框里原因, 登录失效话, type 跑法, type 就地回执 } from "./detail-note";
-import { useViewAs, 看别人时收, 项目只看 } from "./view-only"; import NextStepFocus from "./NextStepFocus"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
+import { useViewAs, 看别人时收, 项目只看 } from "./view-only"; import { useOwnEditWindow } from "./own-edit-window"; import NextStepFocus from "./NextStepFocus"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
 import { useFocusLoop } from "@/components/FocusLoop";
@@ -2688,28 +2688,6 @@ export default 看别人时收(function ProjectDetail({
   // 就地改的格子（ProjectInlineField）打了没存的字按这个项目留草稿（components/FormDraft.tsx）
   return <草稿范围 value={`项目:${p.id}`}>{正文}</草稿范围>;
 }, 项目只看);
-
-/**
- * 记录人本人限时改（11-19）：给每条的「能改到几点」，返回判一条现在还能不能改，和 钟差（服务器钟 − 本机钟，毫秒）。
- * 服务端渲染和首帧一律当不能改（钟不一样，免得水合对不上），挂上以后按「本机钟 + 钟差」判（低-1：本机钟不准也按服务器的 30 分钟收），
- * 最早那个到点时重渲一次把「修改」收起。钟差按拿到页面那一刻量（服务器现在 没给 = 0），刷新页面重量
- */
-function useOwnEditWindow(到点们: readonly (string | undefined)[], 服务器现在?: string): { 能改: (到?: string) => boolean; 钟差: number } {
-  const [量过, set量过] = useState<{ 现在: number; 差: number; 按: string | undefined } | null>(null);
-  const 键 = 到点们.filter(Boolean).join("|");
-  useEffect(() => {
-    // 首帧挂上（或换了一页数据）就量一次钟差；之后只在下一个还没过的点到了再量
-    if (量过 === null || 量过.按 !== 服务器现在) {
-      const t = setTimeout(() => { const 差 = 服务器现在 ? Date.parse(服务器现在) - Date.now() : 0; set量过({ 现在: Date.now() + 差, 差, 按: 服务器现在 }); }, 0);
-      return () => clearTimeout(t);
-    }
-    const 下一个 = 键 ? 键.split("|").map((x) => Date.parse(x)).filter((t) => t > 量过.现在).sort((a, b) => a - b)[0] : undefined;
-    if (下一个 === undefined) return;
-    const t = setTimeout(() => set量过({ ...量过, 现在: Date.now() + 量过.差 }), Math.min(下一个 - (Date.now() + 量过.差) + 200, 2 ** 31 - 1));
-    return () => clearTimeout(t);
-  }, [键, 量过, 服务器现在]);
-  return { 能改: (到) => !!到 && 量过 !== null && 量过.现在 <= Date.parse(到), 钟差: 量过?.差 ?? 0 };
-}
 
 /**
  * 改项目上的一条沟通（「…」→ 修改，10-29）：沟通方式、时间、内容三格，别的（阶段、下一步）不在这里改。

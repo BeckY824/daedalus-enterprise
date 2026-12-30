@@ -2,7 +2,7 @@
 
 import { 离开记录去哪 } from "@/lib/record-from"; import { 盖着办 } from "@/lib/leaving";
 import { 留落地话 } from "@/lib/landing-note";
-import PastedChatAsk from "@/components/PastedChatAsk"; import { 像一段聊天, 要问聊天 } from "@/lib/chat-shape";
+import PastedChatAsk from "@/components/PastedChatAsk"; import { 像一段聊天, 要问聊天 } from "@/lib/enterprise/chat-shape";
 import { 请收起画像建议 } from "@/lib/profile-suggest-event";
 import { 认标签线 } from "@/lib/enterprise/direction-label";
 import { 待审批话, 领不回话, 客户退回待办条 } from "@/lib/enterprise/release-cap-words";

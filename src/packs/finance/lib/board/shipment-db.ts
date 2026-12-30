@@ -31,17 +31,19 @@ import { 收件串 } from "@/packs/finance/lib/board/receiver-key";
 import { 在岗位待办里 } from "@/packs/finance/lib/board/shipment-read";
 import { 重算发货应收, 老单吗 } from "@/packs/finance/lib/board/stage-db";
 import { 放行摆数, 放行摆数们, type 放行数 } from "@/packs/finance/lib/board/shipment-amounts";
-import { 发货表, 原状态, 提货方式们, 放行结论们, type 发货收, type 发货动作 } from "@/lib/project/finance-board/states";
+import { 发货表, 原状态, 放行结论们, type 发货收, type 发货动作 } from "@/lib/project/finance-board/states";
 import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 import { 读点前, 记点前 } from "@/packs/finance/lib/board/shipment-ready-before";
 import { 读发前, 写并记发前 } from "@/packs/finance/lib/board/shipment-ship-before";
 import { 放行后改收件, 撤回发货, 财务撤回放行, 取消发货 } from "@/packs/finance/lib/board/shipment-withdraw";
+import { 字, 时间, 规整, type 发货表单 } from "@/packs/finance/lib/board/shipment-form";
 
 const prisma = 包库带原始("财务");
 
 export { 发货话, 写项目货, 放行摆数, 放行摆数们 };
 export { 撤回发货, 财务撤回放行, 取消发货 };
 export type { 放行数 };
+export { 规整, type 发货表单 };
 
 type 错 = { ok: false; error: string };
 type 结果 = ({ ok: true; 提示?: string } & 推进结果) | (错 & { 原单号?: string; 安排版本?: string });
@@ -64,32 +66,10 @@ const 走着 = { notIn: ["已取消", "已签收"] };
 const 占着 = { notIn: ["已取消", "已签收", "已发货"] };
 const 没结论 = { verdict: null, verdictById: null, verdictAt: null, verdictReason: null };
 
-const 字 = (v: unknown, 长: number): string => (typeof v === "string" ? v.trim().slice(0, 长) : "");
-/** 日期框交上来的那一天 / 那一刻（北京时间）；认不出 = null */
-function 时间(v: unknown): Date | null {
-  const s = 字(v, 16);
-  if (!/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2})?$/.test(s)) return null;
-  const d = new Date(s.length === 10 ? `${s}T00:00:00+08:00` : `${s.replace(" ", "T")}:00+08:00`);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
-
 export const 记日志 = (tx: Pick<事务, "auditLog">, me: 发货操作人, p: 项目, 摘要: string, at?: Date) =>
   tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "shipment", entity: "Project", entityId: p.id, at, summary: `${摘要}（${p.name}）` } });
 
 // ---------------------------------------------------------------- 负责人：建、改、再提
-
-export type 发货表单 = { expectedDay?: unknown; method?: unknown; address?: unknown; receiverName?: unknown; receiverPhone?: unknown; content?: unknown };
-
-export function 规整(x: 发货表单) {
-  const expectedAt = 时间(x?.expectedDay), method = 字(x?.method, 4);
-  const content = 字(x?.content, 500), receiverName = 字(x?.receiverName, 30), receiverPhone = 字(x?.receiverPhone, 30), address = 字(x?.address, 200) || null;
-  if (!expectedAt && 字(x?.expectedDay, 16)) return 拒("预计发货日期写得不对"); // 可以不填
-  if (!(提货方式们 as readonly string[]).includes(method)) return 拒("选自提还是叫车");
-  if (!content) return 拒("写发什么、多少");
-  if (!receiverName || !receiverPhone) return 拒("收货人和电话要填");
-  if (method === "叫车" && !address) return 拒("叫车要填收货地址");
-  return { ok: true as const, 值: { expectedAt, method, content, receiverName, receiverPhone, address } };
-}
 
 async function 负责人开头(me: 发货操作人, projectId: unknown) {
   if (!财务板块开着()) return 拒(发货话.关着);
