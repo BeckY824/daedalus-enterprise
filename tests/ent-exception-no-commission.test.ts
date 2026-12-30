@@ -235,7 +235,8 @@ describe("AI 问数", () => {
     const 正常 = await 项目();
     for (const id of [异常, 正常]) {
       await prisma.entCommission.create({ data: { projectId: id, basePrice: 6000 } });
-      await prisma.entCommissionSplit.create({ data: { projectId: id, userId: 乙.id, percent: 100, setById: 乙.id } });
+      await prisma.projectMember.create({ data: { projectId: id, userId: 经理.id, inviteStatus: "JOINED" } });
+      await prisma.entCommissionSplit.create({ data: { projectId: id, userId: 经理.id, percent: 30, setById: 乙.id } });
     }
     // 先暖一下可见范围缓存（冷缓存下 query_records 提成表会等自己，只有测试环境才有；页面请求里前面早已查过）
     const 列 = async (表: string, 谁: 人) => {
