@@ -19,9 +19,9 @@ describe("登录页页脚", () => {
   it("读授权抛错：不抛，显示「—」", () => {
     expect(登录页页脚(true, () => { throw new Error("boom"); })).toBe("商业版 · 有效期至 —");
   });
-  it("page.tsx 用的条件与「居中」一致：企业版() && !multiTenant()", () => {
+  it("page.tsx 用的条件与「居中」一致", () => {
     const src = readFileSync("src/app/login/page.tsx", "utf8");
-    expect(src).toContain('const 居中卡 = 有规矩("部署") && !multiTenant();');
+    expect(src).toContain('const 居中卡 = 有规矩("部署");');
     expect(src).toContain("登录页页脚(居中卡, 读授权)");
     expect(src).toContain("居中={居中卡}");
   });

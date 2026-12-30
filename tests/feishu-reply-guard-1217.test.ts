@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 import { zipSync, strToU8 } from "fflate";
 import { prisma } from "@/lib/prisma";
+import { 补业务角色 } from "./helpers/ent-role-fill";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -75,6 +76,7 @@ beforeEach(async () => {
   回们.length = 0; 更新们.length = 0; 搜时钩.f = null; 更新卡行为.f = null;
   for (const k of ["APP_ID", "APP_SECRET", "ENCRYPT_KEY", "VERIFICATION_TOKEN"]) vi.stubEnv(`ENT_FEISHU_BOT_${k}`, "");
   我 = (await prisma.user.create({ data: { email: "me", name: "becky", title: "销售", role: "SALES", password: "x", feishuOpenId: 号我 } })).id;
+  await 补业务角色();
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
 
@@ -82,6 +84,7 @@ describe("守卫 1：找卡只认发送人自己的卡", () => {
   it("两位发送人各有一张选人卡：甲回客户名只改甲的，乙的卡和草稿一字不变；乙回只改乙的", async () => {
     const 乙号 = "ou_b";
     await prisma.user.create({ data: { email: "b", name: "bob", title: "销售", role: "SALES", password: "x", feishuOpenId: 乙号 } });
+    await 补业务角色();
     const a = await 建客户("示例甲"); const b = await 建客户("示例乙");
     const 甲卡 = await 选人卡(120_000, "om_a");
     发号 = 乙号;
@@ -154,6 +157,8 @@ describe("并发的真实回话（原「网页先占位」「两条回复同时�
     for (let i = 0; i < 20; i++) {
       await resetDb();
       我 = (await prisma.user.create({ data: { email: "me", name: "becky", title: "销售", role: "SALES", password: "x", feishuOpenId: 号我 } })).id;
+      await 补业务角色();
+  await 补业务角色();
       回们.length = 0; 更新们.length = 0;
       const a = await 建客户("示例甲"); const b = await 建客户("示例乙");
       const 卡 = await 选人卡();

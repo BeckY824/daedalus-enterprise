@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { zipSync, strToU8 } from "fflate";
 import { prisma } from "@/lib/prisma";
+import { 补业务角色 } from "./helpers/ent-role-fill";
 import { resetDb } from "./reset";
 
 const 开关 = new Map<string, boolean>();
@@ -65,6 +66,7 @@ beforeEach(async () => {
   开关.set(直写功能键, true);
   写们.length = 0;
   我 = (await prisma.user.create({ data: { email: "me", name: "becky", title: "销售", role: "SALES", password: "x", feishuOpenId: 号我 } })).id;
+  await 补业务角色();
 });
 
 describe("231B B2：聊天开始前后 24 小时内本人新建的客户进候选", () => {

@@ -331,7 +331,7 @@ describe("同步 · 断网", () => {
 
     飞书接({}, 青禾补电话);
     expect((await 同步一次("feishu", { 用户: 我 })).结果).toBe("成功");
-    expect((await prisma.customer.findFirstOrThrow({ where: { name: "青禾食品有限公司" } })).phone).toBe("13800000003");
+    expect(await prisma.contact.count({ where: { phone: "13800000003", customer: { name: "青禾食品有限公司" } } })).toBe(1);
     expect((await 读同步设置("feishu")).拉到).not.toBeNull();
   });
 
@@ -345,7 +345,7 @@ describe("同步 · 断网", () => {
     改后.data.items[0].last_modified_time = 4102444800000;
     飞书接({ [客户第二页]: 断三次("ECONNRESET") }, { [客户第一页]: 第一页 });
     await 出错没动("feishu", "连接被断开");
-    expect(await prisma.customer.count({ where: { phone: "13900000009" } })).toBe(0);
+    expect(await prisma.contact.count({ where: { phone: "13900000009" } })).toBe(0);
   });
 
   it("钉钉超时：出错，说等了 30 秒没响应，不挪起点、不留批次", async () => {
@@ -367,7 +367,7 @@ describe("同步 · 限流 / 令牌过期", () => {
     const r = await 同步一次("feishu", { 用户: 我 });
     expect(r.结果).toBe("成功");
     expect(n.等过).toEqual([1000, 1000]);
-    expect((await prisma.customer.findFirstOrThrow({ where: { name: "青禾食品有限公司" } })).phone).toBe("13800000003");
+    expect(await prisma.contact.count({ where: { phone: "13800000003", customer: { name: "青禾食品有限公司" } } })).toBe(1);
     expect(await 同步批数()).toBe(1);
   });
 
@@ -390,7 +390,7 @@ describe("同步 · 限流 / 令牌过期", () => {
     );
     expect((await 同步一次("feishu", { 用户: 我 })).结果).toBe("成功");
     expect(n.调过(令牌路由)).toHaveLength(3);
-    expect((await prisma.customer.findFirstOrThrow({ where: { name: "青禾食品有限公司" } })).phone).toBe("13800000003");
+    expect(await prisma.contact.count({ where: { phone: "13800000003", customer: { name: "青禾食品有限公司" } } })).toBe(1);
   });
 
   it("钉钉限流 + 翻页中途令牌到期：这次就同步，不出错", async () => {
