@@ -181,14 +181,14 @@ export async function 交接前留别线(fromId: string, toId: string, 对象?: 
  * 身份、公海回避冷却、已分出只能销售、跨线照旧由 交接挡 判（回避 90 天绕不过去）。发起后仍要接手人确认；原因写进交接记录、操作日志、确认后的客户备注。
  * 范围：一位客户 / 一个项目 / 全部（不带筛选）
  */
-export async function 交接人工指定(fromId: string, toId: string, 范围: { 客户?: string; 项目?: string; 全部?: true }, 原因: string): Promise<结果> {
+export async function 交接人工指定(fromId: string, toId: string, 范围: { 客户?: string; 项目?: string; 全部?: true }, 原因: string, 确认?: 线确认[]): Promise<结果> {
   // 不是企业版：权限组织为空，人工指定闸 一律 FORBIDDEN（不另写 企业版() 判断，省一处调用）
   const me = await requireUser();
   const 闸 = await 人工指定闸(me, typeof fromId === "string" ? fromId : "", toId, 原因);
   if (闸 === "FORBIDDEN") throw new Error("FORBIDDEN");
   // 先认人再看别的：不是能交接这位的人也 FORBIDDEN（和别的动作同一口径）
   const 对象: 交接对象 = typeof 范围?.客户 === "string" && 范围.客户 ? { 客户: 范围.客户 } : typeof 范围?.项目 === "string" && 范围.项目 ? { 项目: 范围.项目 } : { 全部: true, 筛: null };
-  const 话 = await 交接挡(me, fromId, toId, 对象, undefined, { 人工放行: true });
+  const 话 = await 交接挡(me, fromId, toId, 对象, undefined, { 人工放行: true, 确认 });
   if (话 === "FORBIDDEN") throw new Error("FORBIDDEN");
   if (闸) return { ok: false, error: 闸 };
   if (话) return { ok: false, error: 话 };
@@ -198,11 +198,11 @@ export async function 交接人工指定(fromId: string, toId: string, 范围: {
   let r: Awaited<ReturnType<typeof 发起交一位客户>>;
   let 实体: { entity: "Customer" | "Project" | "User"; id: string; 说: string };
   if (对象.客户) {
-    r = await 发起交一位客户(me, fromId, 对象.客户, toId, reason);
+    r = await 发起交一位客户(me, fromId, 对象.客户, toId, reason, 确认);
     const 行 = await prisma.customer.findUnique({ where: { id: 对象.客户 }, select: 显名列 });
     实体 = { entity: "Customer", id: 对象.客户, 说: `客户「${行 ? 客户显名(行) : ""}」` };
   } else if (对象.项目) {
-    r = await 发起交一个项目(me, fromId, 对象.项目, toId, reason);
+    r = await 发起交一个项目(me, fromId, 对象.项目, toId, reason, 确认);
     实体 = { entity: "Project", id: 对象.项目, 说: `项目「${(await prisma.project.findUnique({ where: { id: 对象.项目 }, select: { name: true } }))?.name ?? ""}」` };
   } else {
     r = await 发起全部交给(me, fromId, toId, null, reason);

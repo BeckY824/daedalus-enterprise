@@ -8,8 +8,10 @@ vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { invalidateSettingsCache } from "@/lib/settings";
-import { 交接客户 } from "@/app/(app)/projects/handover/actions";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 规则 } from "@/lib/enterprise/rules";
+import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 交接客户, 交接人工指定 } from "@/app/(app)/projects/handover/actions";
 import { 确认交接, 撤回交接 } from "@/app/(app)/customers/handover-actions";
 import { 条线撤回转让 } from "@/app/(app)/customers/actions";
 
@@ -90,5 +92,28 @@ describe("接手人确认", () => {
     await prisma.user.update({ where: { id: 走 }, data: { active: true } });
     expect(await 条线撤回转让(客, "转错了")).toEqual({ ok: false, error: "最近一次换负责人不是转让，没有可撤回的转让" });
     expect([await 看(项), await prisma.auditLog.count()]).toEqual(前);
+  });
+});
+
+describe("人工放行交单条给另一条线", () => {
+  /** 在职的人全被手拨「暂停」= 找不到别人，人工指定这条路才开 */
+  beforeEach(async () => {
+    mocks.user.role = "ADMIN"; // 上面接手人确认那组换过身份
+    await prisma.entMember.update({ where: { userId: mocks.user.id }, data: { line: null } }); // 系统管理员 = 没设线的总管理
+    await setSetting(规则.线索分配.key, true);
+    await setSetting(自动分配不参与key, { [mocks.user.id]: "暂停", [接]: "暂停" });
+    invalidateSettingsCache();
+  });
+  const 放行 = (确认?: Parameters<typeof 交接人工指定>[4]) => 交接人工指定(走, 接, { 客户: 客 }, "没别人可接", 确认);
+  it("带了确认：放行，lineConfirm 写进单子", async () => {
+    const 确认 = [{ 种: "客户" as const, id: 客, 原负责人: 走, 原线: "内贸", 新线: "外贸" as const }];
+    expect(await 放行(确认)).toMatchObject({ ok: true });
+    const h = await prisma.entHandover.findFirstOrThrow({ where: { toUserId: 接 } });
+    expect(JSON.parse(h.lineConfirm ?? "null")).toEqual(确认);
+  });
+  it("没带：拒，话同交接客户，一行不写", async () => {
+    const r = await 放行();
+    expect(r.ok ? "" : r.error).toBe("还有 1 处要选业务线，没有发起");
+    expect(await prisma.entHandover.count()).toBe(0);
   });
 });
