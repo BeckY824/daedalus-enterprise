@@ -1,0 +1,56 @@
+"use client";
+/**
+ * T-1752 转让框接「业务线确认」：按（接手人、客户、随转）取预看；对不上的结果当「预看中」，换一份就清掉已选。
+ * 没递 预看 = 什么都不做，框和原来一样。缺话非空时不能提交。
+ */
+import { useEffect, useRef, useState } from "react";
+import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
+import type { 跨线预看 } from "./cross-line-preview";
+import CrossLineConfirm, { type 线确认结果 } from "./CrossLineConfirm";
+
+export type 跨线预看函数 = typeof 跨线预看;
+type 预看结果 = Awaited<ReturnType<跨线预看函数>>;
+
+export function useCrossLine({ 开, 预看, 接手人, 客户, 随转, 忙 }: { 开: boolean; 预看?: 跨线预看函数; 接手人?: string; 客户: string[]; 随转: string[]; 忙?: boolean }) {
+  const 键 = 开 && 预看 && 接手人 ? JSON.stringify([接手人, 客户, 随转]) : null;
+  const [次, set次] = useState(0);
+  const [记, set记] = useState<{ 键: string; 次: number; 果: 预看结果 | null } | null>(null);
+  const [选, set选] = useState<(线确认结果 & { 位们: 预看结果["位们"] }) | null>(null);
+  const 取 = useRef(预看);
+  useEffect(() => { 取.current = 预看; });
+  useEffect(() => {
+    if (!键) { set记(null); return; }
+    let 作废 = false;
+    const [人, 们, 转] = JSON.parse(键) as [string, string[], string[]];
+    取.current!(人, { 客户: 们, 随转: 转 }).then(
+      (果) => { if (!作废) set记({ 键, 次, 果 }); },
+      () => { if (!作废) set记({ 键, 次, 果: null }); },
+    );
+    return () => { 作废 = true; };
+  }, [键, 次]);
+
+  const 到了 = !!键 && !!记 && 记.键 === 键 && 记.次 === 次;
+  const 果 = 到了 ? 记.果 : null;
+  const 没核对上 = 到了 && !果;
+  const 位们 = 果 && 果.能发起 && 果.位们.length ? 果.位们 : null;
+  const 本次选 = 位们 && 选?.位们 === 位们 ? 选 : null;
+  const 缺话 = !键 ? null
+    : !到了 ? "正在核对业务线"
+    : !果 ? "业务线没核对上，请重试"
+    : !果.能发起 ? 果.拒
+    : !位们 ? null
+    : !本次选 ? "正在核对业务线"
+    : 本次选.还差 ? `业务线还差 ${本次选.还差} 处没选` : null;
+  const 重查 = () => set次((n) => n + 1);
+  const 确认: 线确认[] = 本次选?.确认 ?? [];
+  const 块 = 没核对上 ? (
+    <div className="csq-err" role="alert">业务线没核对上 <button type="button" className="csq-chip" disabled={忙} onClick={重查}>重试</button></div>
+  ) : 果 && !果.能发起 ? (
+    <div className="csq-err" role="alert">{果.拒}</div>
+  ) : 位们 ? (
+    <CrossLineConfirm 位们={位们} 忙={忙} on变={(r) => set选({ ...r, 位们 })} />
+  ) : null;
+  // 齐 = 要确认的都选完了：取「一起转」时带上，按换线后的规则数
+  const 齐 = 确认.length > 0;
+  return { 块, 缺话, 确认, 重查, 齐 };
+}
