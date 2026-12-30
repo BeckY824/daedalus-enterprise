@@ -1,4 +1,5 @@
 import { 分片 } from "@/lib/sql-chunk";
+import { 全部里的一行 } from "@/lib/project/request-rows";
 import { 看全部 } from "@/lib/team-scope";
 /**
  * 号码出口的打码：企业版字段权限里电话设成「看不到」（藏）的角色，号码打码；其余原样返回。
@@ -135,7 +136,8 @@ export async function 在公海的客户们(ids: readonly string[]): Promise<Set
   const 出 = new Set<string>();
   const 去重 = [...new Set(ids.filter(Boolean))];
   for (const 段 of 分片(去重, 500)) {
-    const 行 = await 看全部(() => prisma.customerPool.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true } }));
+    const 查 = () => 看全部(() => prisma.customerPool.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true } }));
+    const 行 = 段.length === 1 ? await 全部里的一行(prisma, "在公海", 段[0], 查) : await 查(); // 单个客户一次打开里会问好几回（T-1759）
     for (const r of 行) 出.add(r.customerId);
   }
   return 出;
