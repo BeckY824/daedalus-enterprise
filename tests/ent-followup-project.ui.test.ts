@@ -240,7 +240,7 @@ it("项目能记：不再问客户明确回复了吗，下一步计划必填，�
     expect(await 时.locator('input[aria-label="下一步时间"]').inputValue()).toMatch(/ 08:30$/);
     await 时.getByRole("button", { name: /明\s*天/ }).click();
     expect(await 时.locator('input[aria-label="下一步时间"]').inputValue()).toMatch(/ 08:30$/);
-    const 明 = new Date(Date.parse(今天() + "T00:00:00Z") + 86400_000).toISOString().slice(0, 10);
+    const 明 = 天后(1);
     // 下一步时间只提醒、不改回收日（11-18）：回收日 = 起点（今天）+ 7 天，不是明天过完
     const 后 = new Date(Date.parse(今天() + "T00:00:00Z") + 7 * 86400_000).toISOString().slice(5, 10);
     await expect.poll(() => 时.innerText()).toContain(`记完这条 → 回收日变为 ${后}`);
