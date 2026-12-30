@@ -58,7 +58,7 @@ function 排好(果: 预看结果): 预看结果["位们"] {
 }
 
 /** 连点只认第一下：上一次预看没回来时回 null，什么都不做 */
-export function use交前看() {
+export function useCrossAsk() {
   const 在问 = useRef(false);
   return async (...x: Parameters<typeof 交前看>) => {
     if (在问.current) return null;
@@ -143,7 +143,7 @@ export default function HandoverCrossLine({ 单, fromId, 预看, 名, 问留, �
         {!单.平均 && <div className="ho-xl-who"><span>接手人</span>{选人(to, 换)}</div>}
         {整批 && <ul className="csq-list">{整批.后果.map((x) => <li key={x.标} className="csq-row"><span className="csq-tag" data-level={x.级 ?? "常"}>{x.标}</span><span className="csq-t">{x.话}</span></li>)}</ul>}
         {留?.给 === to && <Typography.Text type="warning">{留.话}</Typography.Text>}
-        <CrossLineConfirm 位们={位们} 忙={办 || !到了} 交接 归={(id) => 归.get(id) ?? to} 组名={单.平均 && ((id) => 名(归.get(id) ?? ""))} on变={(r) => set选({ ...r, 位们 })} />
+        <CrossLineConfirm 位们={位们} 忙={办 || !果} 交接 归={(id) => 归.get(id) ?? to} 组名={单.平均 && ((id) => 名(归.get(id) ?? ""))} on变={(r) => set选({ ...r, 位们 })} />
       </div>
       {/* 原因、还差几处不跟着滚：客户多时也一直看得见 */}
       <div className="ho-xl-foot">

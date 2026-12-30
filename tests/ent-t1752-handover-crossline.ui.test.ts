@@ -147,7 +147,7 @@ const 打页 = () => (页包 ??= build({ stdin: { loader: "tsx", resolveDir: pro
     const 预看=async(f,to,对象)=>{window.__看=对象;return {能发起:true,拒:null,位们:客户.map((c,i)=>({客户id:c.id,客户名:c.name,需确认:要确认,四样:{接手人线:null},对象:[{种:'客户',id:c.id,原负责人:'a',原线:线(i),名:c.name}]}))}};
     // 平均：第 i 位客户轮流给；__漏 = 名单变了、少最后一位
     const 平均预看=async(f,to,排,筛)=>{(window.__平看=window.__平看||[]).push([f,to,排,筛??null]);const 批=window.__漏?客户.slice(0,-1):客户;
-      if(window.__等)await new Promise((r)=>{window.__放=r});const 归=(i)=>to[(i+(window.__错位||0))%to.length],人线=(id)=>id==='x'?'内贸':id==='z'?'外贸':null;
+      if(window.__等)await new Promise((r)=>{window.__放=r});const 归=(i)=>to[(i+(window.__错位||0)*(window.__半?i%2:1))%to.length],人线=(id)=>id==='x'?'内贸':id==='z'?'外贸':null;
       return {能发起:true,拒:null,单列:[],分法:to.map((t)=>({接手人:t,客户:批.filter((_,i)=>归(i)===t).map((c)=>c.id)})),
         位们:批.map((c,i)=>({客户id:c.id,客户名:c.name,需确认:要确认,四样:{接手人线:人线(归(i))},对象:[{种:'客户',id:c.id,原负责人:'a',原线:线(i),名:c.name}]}))}};
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={{algorithm:document.documentElement.dataset.mode==='dark'?theme.darkAlgorithm:theme.defaultAlgorithm}}><App><BusinessProvider value={DEFAULT_BUSINESS}>
@@ -278,7 +278,7 @@ it.each([[1280, "light"], [390, "light"], [1280, "dark"]] as const)("平均移�
   await page.close();
 }, 90_000);
 
-it("平均移交重看后：换了接手人的客户清掉已选，没换的留着；一起走的位数跟着最近一次", async () => {
+it("平均移交重看后：每位都换了接手人就全部清掉；一起走的位数跟着最近一次", async () => {
   const { page, errors } = await 开页(9, true);
   await 点平均(page);
   const 框 = page.locator(".ant-modal.ho-xl");
@@ -306,6 +306,24 @@ it.each([[false, "不用确认"], [true, "要确认"]] as const)("平均移交�
   await page.waitForTimeout(500);
   expect(await 取(page, "__调")).toBeUndefined();
   expect(await page.locator(".ant-modal.ho-xl").count()).toBe(0);
+  expect(errors).toEqual([]);
+  await page.close();
+}, 60_000);
+
+it("平均移交重看后：只有换了接手人的那几位清掉，没换的留着", async () => {
+  const { page, errors } = await 开页(9, true);
+  await 点平均(page);
+  const 框 = page.locator(".ant-modal.ho-xl");
+  await 框.getByText("9 位客户，连同", { exact: false }).waitFor();
+  await page.getByRole("button", { name: "整批选内贸" }).click();
+  const 先 = (await 选中(page)).filter((x) => x === "内贸").length;
+  await page.evaluate(() => { Reflect.set(window, "__回", [{ ok: false, error: "名单刚变过，请重新看一下" }]); Reflect.set(window, "__错位", 1); Reflect.set(window, "__半", true); });
+  await 框.locator(".ant-modal-footer .ant-btn-primary").click();
+  await 框.getByText("名单刚变过", { exact: false }).waitFor();
+  await expect.poll(async () => (await 选中(page)).filter((x) => x === null).length).toBeGreaterThan(0);
+  const 后 = await 选中(page);
+  expect(后.filter((x) => x === "内贸").length).toBeGreaterThan(0);
+  expect(后.filter((x) => x === "内贸").length).toBeLessThan(先);
   expect(errors).toEqual([]);
   await page.close();
 }, 60_000);
