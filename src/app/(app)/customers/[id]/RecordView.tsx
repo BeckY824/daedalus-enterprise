@@ -1,5 +1,6 @@
 "use client";
 
+import { 离开记录去哪 } from "@/lib/record-from";
 import { 请收起画像建议 } from "@/lib/profile-suggest-event";
 import { 认标签线 } from "@/lib/enterprise/direction-label";
 import { 待审批话, 领不回话, 客户退回待办条 } from "@/lib/enterprise/release-cap-words";
@@ -702,7 +703,7 @@ export default 看别人时收(function RecordView({
     if (问 === false) return;
     const res = 动作 === "放进" ? await 放进公海([customer.id], 问?.原因) : await 领取([customer.id]);
     // 原负责人放进公海后自己就看不到这位了（11-03），留在详情页刷新是 404：回列表，提示条上的撤销还在
-    if (企业 && 动作 === "放进" && res.ok && res.updated) router.push("/customers");
+    if (企业 && 动作 === "放进" && res.ok && res.updated) router.push(离开记录去哪(window.location.pathname, "/customers"));
     else router.refresh();
     if (!res.ok) return void 说就地(res.error, true);
     if (!res.updated) return void 说就地(动作 === "放进" ? "已经在公海里了" : "已经被别人领走了");
@@ -878,7 +879,7 @@ export default 看别人时收(function RecordView({
         return u;
       },
     });
-    router.push("/customers");
+    router.push(离开记录去哪(window.location.pathname, "/customers"));
   }
 
   /**
@@ -944,7 +945,7 @@ export default 看别人时收(function RecordView({
     // 合并客户第一批（11-25）：把另一家并进这位；能不能并（同事的项目、交接中、业务线不同……）在预览里说
     ...(合并口 && 能合并?.客户 ? [{ key: "cust-merge", label: 两行("合并客户", "把另一家重复的客户并进这位"), onClick: () => 开合并({ 种: "客户" }) }] : []),
     // 删除客户（T-1040 / T-1025）：给谁由 page.tsx 判，要审的人叫「申请删除」；和列表同一个预检、确认框、删除动作。删完回列表，后退也不回到已删的这页
-    ...(能删客户 && !视图中 ? [{ key: "cust-delete", danger: true, label: 删除设定?.申请 ? `申请删除${b.customer}` : `删除${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.replace("/customers")) }] : []),
+    ...(能删客户 && !视图中 ? [{ key: "cust-delete", danger: true, label: 删除设定?.申请 ? `申请删除${b.customer}` : `删除${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.replace(离开记录去哪(window.location.pathname, "/customers"))) }] : []),
   ];
   /**
    * 「更多操作 ▾」里项目那一组（原「项目操作 ▾」，11-12 用户）：只在项目区（客户详情合并）里有。小标题「项目 · 名字（节点）」（D2 · M1-b），再是新建项目、当前项目的几项；
@@ -1527,7 +1528,7 @@ export default 看别人时收(function RecordView({
                 ...(!独自一人(users) && 能放公海 && !customer.pool
                   ? [{ type: "divider" as const }, { key: "pool", icon: <InboxOutlined />, danger: true, label: 企业 ? "退回公海" : "放回公海", onClick: () => void 公海动作("放进") }]
                   : [{ type: "divider" as const }]),
-                { key: "delete", icon: <DeleteOutlined />, danger: true, label: 删除设定?.申请 ? "申请删除" : `删除这位${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.push("/customers")) },
+                { key: "delete", icon: <DeleteOutlined />, danger: true, label: 删除设定?.申请 ? "申请删除" : `删除这位${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.push(离开记录去哪(window.location.pathname, "/customers"))) },
                 ]),
               ],
             }}

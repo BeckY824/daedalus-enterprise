@@ -1,5 +1,6 @@
 "use client";
 
+import { 离开记录去哪 } from "@/lib/record-from"; import { 列表种of } from "@/lib/list-return";
 import { 叫停话, 清取消金额话, 取消类别, 留下待核话 } from "@/lib/project/finance-board/states";
 import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import 失效复制钮 from "@/components/LoginExpiredCopy"; import { 记滚过 } from "@/components/scroll-fade"; import { 带录音话, 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
@@ -1291,9 +1292,11 @@ export default 看别人时收(function ProjectDetail({
   const 走开 = () => {
     if (嵌入?.走后去) {
       // 这一下就跳去客户列表（受限详情里最后一个项目走了），本页没地方写：带一句过去，客户列表落地后在原处说（lib/landing-note.ts、LandingNote）
-      留落地话(嵌入.走后去.到, 嵌入.走后去.说法);
-      去页.push(嵌入.走后去.到);
-    } else 去页.push(嵌入?.客户页 ?? "/projects");
+      // 那句说的是「已回到客户列表」：回的不是客户列表就不带
+      const 到 = 离开记录去哪(window.location.pathname, 嵌入.走后去.到);
+      if (列表种of(到) === "客户") 留落地话(到, 嵌入.走后去.说法);
+      去页.push(到);
+    } else 去页.push(嵌入?.客户页 ?? 离开记录去哪(window.location.pathname, "/projects"));
   };
   const 确认转给 = async (新: string) => {
     const 名 = 候选.find((m) => m.id === 新)?.name ?? "TA";
