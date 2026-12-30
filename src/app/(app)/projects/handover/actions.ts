@@ -13,7 +13,7 @@ import { recordAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
 import { 待确认 } from "@/lib/enterprise/handover-db";
-import { type 交接对象, 交接挡, 能交接, 离职交接留别线数, 平均接手人们, 发起交一位客户, 发起交一个项目, 发起全部交给, 发起平均交给 } from "@/lib/enterprise/offboard-handover";
+import { type 交接对象, 交接挡, 能交接, 离职交接留别线数, 平均接手人们, 发起交一位客户, 发起交一个项目, 发起全部交给, 发起平均交给, 发起分线交给 } from "@/lib/enterprise/offboard-handover";
 import { 整理线筛选 as 整理筛选, 筛了 as 筛选了, type 线筛选 as 交接筛选 } from "@/lib/enterprise/handover-line-filter";
 import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
 import { 交接通知 } from "@/lib/enterprise/notice-sources";
@@ -82,6 +82,37 @@ export async function 交接全部(fromId: string, toId: string, 筛选?: 交接
   await 交接通知(me, r.交接, "发起");
   刷新();
   return { ok: true, message: `已把 ${r.段} 交给 ${给}，等 TA 确认后才转过去${r.留别线 ? `；${留别线话(r.留别线)}` : ""}`, 交接: r.交接, ...(r.留别线 ? { 留别线: r.留别线 } : {}) };
+}
+
+/**
+ * 分线交给（T-1734）：他名下全部按业务线分成两笔，内贸、外贸接手人各自点确认。两位都过 交接挡（身份、暂停接收、只能销售）；
+ * 冷却、接手人的线按每一笔实际内容在 发起分线交给 事务里判
+ */
+export async function 交接分线(fromId: string, 接手: { 内贸: string; 外贸: string; 其余给?: "内贸" | "外贸" }): Promise<结果 & { 跳过?: number; 跨线项目?: number }> {
+  if (!有规矩("移交")) throw new Error("FORBIDDEN");
+  const 内贸 = typeof 接手?.内贸 === "string" ? 接手.内贸 : "";
+  const 外贸 = typeof 接手?.外贸 === "string" ? 接手.外贸 : "";
+  const 甲 = await 先挡(fromId, 内贸, { 平均: true }); // 先认人、先挡没资格的，再校验参数
+  if (!内贸 || !外贸) return { ok: false, error: "先选接手人" };
+  if (甲.话) return { ok: false, error: 甲.话 };
+  const 乙 = await 先挡(fromId, 外贸, { 平均: true });
+  if (乙.话) return { ok: false, error: 乙.话 };
+  const 其余给 = 接手.其余给 === "内贸" || 接手.其余给 === "外贸" ? 接手.其余给 : undefined;
+  const r = await 发起分线交给(甲.me, fromId, { 内贸, 外贸, 其余给 });
+  if (!r.ok) return r;
+  const 名 = { 内贸: 甲.给, 外贸: 乙.给 };
+  for (const x of r.发起) {
+    await recordAudit({
+      user: 甲.me, action: "handover", entity: "User", entityId: fromId,
+      summary: `离职交接：「${甲.从}」名下${x.线}这一笔（${x.段}）交给「${名[x.线]}」，等对方确认`,
+      detail: { to: x.接手人, 交接: x.交接, 待确认: true, 线: x.线, 客户: x.客户.length, 项目: x.项目.length },
+    });
+    await 交接通知(甲.me, x.交接, "发起");
+  }
+  刷新();
+  const 话 = r.发起.map((x) => `${x.段}交给 ${名[x.线]}`).join("；");
+  const 尾 = (r.跳过 ? `；${r.跳过} 位客户已在别的待确认交接里，这次没算` : "") + (r.跨线项目 ? `；${r.跨线项目} 个项目标的业务线和客户不同，跟客户走` : "");
+  return { ok: true, message: `已把 ${话}，等对方确认后才转过去${尾}`, 跳过: r.跳过, 跨线项目: r.跨线项目 };
 }
 
 /**
