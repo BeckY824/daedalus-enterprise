@@ -8,6 +8,9 @@ import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core";
 import { 成员选项 } from "@/lib/utils";
 import { 框里原因 } from "./detail-note";
 
+const 选人宽 = { width: "100%", marginBottom: 8 };
+const 说明色 = { color: "var(--text-muted)" };
+
 type 项目位 = { id: string; ownerId: string; bizLine?: string | null; 企业版?: boolean; 转后都能看?: boolean; 转后还能看?: string[]; 原是市场成员?: true };
 
 export default function TransferModal({ p, 开, 转给谁, 候选, 忙, 报错, on选, on关, on转 }: {
@@ -29,7 +32,7 @@ export default function TransferModal({ p, 开, 转给谁, 候选, 忙, 报错, 
       <Select
         showSearch
         optionFilterProp="label"
-        style={{ width: "100%", marginBottom: 8 }}
+        style={选人宽}
         placeholder="选接手的人"
         aria-label="转给谁"
         value={转给谁}
@@ -37,7 +40,7 @@ export default function TransferModal({ p, 开, 转给谁, 候选, 忙, 报错, 
         notFoundContent={p.bizLine === "内贸" || p.bizLine === "外贸" ? 没同线可选话(p.bizLine) : "没有同一条业务线的可选同事"}
         options={成员选项(候选).filter((o) => o.value !== p.ownerId)}
       />
-      <div style={{ color: "var(--text-muted)" }}>
+      <div style={说明色}>
         {转给名 ? `确认转给 ${转给名}？${p.转后都能看 || (转给谁 && p.转后还能看?.includes(转给谁)) ? "转了以后你还能看这个项目" : "转了以后你看不到这个项目"}，下一步、卡点、沟通记录${p.原是市场成员 ? "" : "、待办、跟进计划"}都跟着项目交给 ${转给名}；转了不能撤销。` : "选好接手的人，再点「确认转让」。"}
       </div>
       {跨.块}

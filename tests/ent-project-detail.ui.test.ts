@@ -35,7 +35,7 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   stub(/customers\/\[id\]\/ai$/, `export const parseFollowUpDraft=async()=>({ok:false,error:"未启用"});`);
   stub(/^\.\.\/relate-actions$/, `const f=${空跑};export const 加关联客户Action=f,改客户身份Action=async(...a)=>{(window.__身份存||=[]).push(a);return{ok:true}},解除关联客户Action=f,加关联联系人Action=f,改联系人角色立场Action=async(...a)=>{(window.__角色存||=[]).push(a);return{ok:true}},解除关联联系人Action=f,搜项目联系人=async()=>[];`);
   stub(/^\.\.\/\.\.\/favorites$/, `export const 切换项目收藏=async()=>({ok:true,收藏了:true});`);
-  stub(/customers\/cross-line-preview$/, "export const 跨线预看=async(...a)=>{(window.__跨看||=[]).push(a);return{位们:window.__跨位??[],能发起:true,拒:null}};");
+  stub(/lib\/enterprise\/cross-line-preview$/, "export const 跨线预看=async(...a)=>{(window.__跨看||=[]).push(a);return{位们:window.__跨位??[],能发起:true,拒:null}};");
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[];");
   // T-1116：渠道级联框真页面是分包载入的。window.__级联慢 时停在和 ChannelPicker 一样的置灰占位框，测试调 __放级联() 才换成真框
   stub(/^\.\/ChannelCascader$/, "import {useEffect,useState} from 'react';import 真 from '@/components/ChannelCascader';export default function C(p){const [好,set]=useState(!window.__级联慢);useEffect(()=>{window.__放级联=()=>set(true)},[]);return 好?<真 {...p}/>:<input disabled aria-label='渠道选择正在载入'/>}");
