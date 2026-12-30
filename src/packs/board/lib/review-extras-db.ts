@@ -4,6 +4,7 @@ import { 换合同合计 } from "@/lib/project/contracts-db";
 import { 多合同开着 } from "@/lib/project/contracts-switch";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 包库带原始 } from "@/lib/pack-db";
+import { 读客户 } from "@/lib/pack-read";
 import { 未分类原因名 } from "@/lib/project/blocker-rules";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 展开金额遮, 新增金额遮名单 } from "@/lib/project/amount-mask";
@@ -141,8 +142,8 @@ export async function 客户分布of(范围: 范围): Promise<客户分布> {
     ...(起算 ?? {}),
   };
   const [国家们, 线们] = await Promise.all([
-    prisma.customer.groupBy({ by: ["addrCountry"], where, _count: { _all: true } }),
-    prisma.customer.groupBy({ by: ["bizLine"], where, _count: { _all: true } }),
+    读客户("看板").customer.groupBy({ by: ["addrCountry"], where, _count: { _all: true } }),
+    读客户("看板").customer.groupBy({ by: ["bizLine"], where, _count: { _all: true } }),
   ]);
   return 排客户分布(国家们, 线们);
 }

@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 统计起算条件, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
 import { 包库 } from "@/lib/pack-db";
+import { 读沟通原文 } from "@/lib/pack-read";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { dayjs } from "@/lib/utils";
 import { 有规矩 } from "@/lib/house-rules";
@@ -50,7 +51,7 @@ export async function 复盘点阵of(谁: readonly string[] | undefined, now = d
   return 按圈取(async () => {
     const 起算 = await 统计起算条件();
     const 拆 = 沟通条件拆(谁, "custom", now, "", { from: 点阵起日(now.toDate()), to: beijingDay(now.toDate()) });
-    const 们 = await prisma.followUpProject.findMany({
+    const 们 = await 读沟通原文("看板").followUpProject.findMany({
       where: { project: 起算 ? { AND: [拆.项目, 起算] } : 拆.项目, followUp: 拆.沟通 },
       select: { followUp: { select: { occurredAt: true } } },
     });
@@ -73,12 +74,12 @@ async function 取沟通(
   const 项目: Prisma.ProjectWhereInput = 起算 ? { AND: [拆.项目, 起算] } : 拆.项目;
   const 沟通 = 拆.沟通;
   const [总数, 无效数] = await Promise.all([
-    prisma.followUpProject.count({ where: { project: 项目, followUp: 沟通 } }),
-    prisma.followUpProject.count({ where: { project: 项目, followUp: { AND: [沟通, 只算无效] } } }),
+    读沟通原文("看板").followUpProject.count({ where: { project: 项目, followUp: 沟通 } }),
+    读沟通原文("看板").followUpProject.count({ where: { project: 项目, followUp: { AND: [沟通, 只算无效] } } }),
   ]);
   const 页 = 夹页(q.页 ?? 1, 总数, 每页);
   if (!总数) return { 总数, 页, 行: [] };
-  const 们 = await prisma.followUp.findMany({
+  const 们 = await 读沟通原文("看板").followUp.findMany({
     where,
     orderBy: [{ occurredAt: "desc" }, { id: "asc" }],
     skip: (页 - 1) * 每页,

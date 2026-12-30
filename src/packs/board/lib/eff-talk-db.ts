@@ -2,6 +2,7 @@ import { 统计起算沟通条件, 统计起算条件 } from "@/lib/enterprise/s
 import { 沟通给看档, 收起话 } from "@/lib/enterprise/pool-line-scope";
 import type { 谁 as 看的人 } from "@/lib/enterprise/permissions";
 import { 包库 } from "@/lib/pack-db";
+import { 读沟通原文 } from "@/lib/pack-read";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 成员表有效沟通, 沟通没删, 只算无效 } from "@/lib/enterprise/meaningless-dup";
@@ -42,7 +43,7 @@ export async function 有效沟通of(
   const 收 = 收到这一组(q.org, 谁, q.组);
   const 范围 = 收.谁;
   const 组选项 = 看得到的组们(q.org, 谁);
-  const 取沟通 = (where: object) => prisma.followUp.groupBy({ by: ["ownerId"], where, _count: { _all: true } }).then((rs) => rs.map((r) => ({ id: r.ownerId as string | null, n: r._count._all })));
+  const 取沟通 = (where: object) => 读沟通原文("看板").followUp.groupBy({ by: ["ownerId"], where, _count: { _all: true } }).then((rs) => rs.map((r) => ({ id: r.ownerId as string | null, n: r._count._all })));
   const 取转走 = (where: object) => prisma.projectNodeLog.groupBy({ by: ["fromOwnerId"], where, _count: { _all: true } }).then((rs) => rs.map((r) => ({ id: r.fromOwnerId, n: r._count._all })));
   const 落计数 = (行们: { id: string | null; n: number }[]) => {
     const m = new Map<string, number>();
@@ -106,10 +107,10 @@ export async function 有效沟通钻取of(
     occurredAt: { gte: 选[0].始, lt: 选[选.length - 1].止 },
   };
   return 看全部(async () => {
-    const 总数 = await prisma.followUp.count({ where });
+    const 总数 = await 读沟通原文("看板").followUp.count({ where });
     const 页 = 夹页(q.页 ?? 1, 总数, 每页);
     if (!总数) return { 总数, 页, 行: [] };
-    const 们 = await prisma.followUp.findMany({
+    const 们 = await 读沟通原文("看板").followUp.findMany({
       where, orderBy: [{ occurredAt: "desc" }, { id: "asc" }], skip: (页 - 1) * 每页, take: 每页,
       select: { id: true, ownerId: true, customerId: true, occurredAt: true, title: true, content: true, type: true, method: true, customer: { select: 显名列 }, invalid: { select: { reason: true } } },
     });
