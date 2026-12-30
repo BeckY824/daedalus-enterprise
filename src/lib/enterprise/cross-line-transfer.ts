@@ -2,6 +2,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 公海前负责人们 } from "@/lib/owner-log-db";
 import { 算市场转客户, 原负责人在市场手里 } from "./market-transfer";
 import { 是系统管理员of, 直属上级of, type 组织 } from "./org-core";
@@ -29,8 +30,7 @@ export async function 转客户范围(db: Prisma.TransactionClient, 换: readonl
   const 项目 = await 看全部(async () => {
     const 主 = await 公海前负责人们(db, 换.map((c) => ({ id: c.id, 旧: c.salesOwnerId })));
     const 原 = new Map(换.map((c) => [c.id, [c.salesOwnerId, 主.get(c.id)!]]));
-    const 行 = await 分段查(换.map((c) => c.id), (段) => db.project.findMany({
-      where: { customerId: { in: 段 }, pooledAt: null, deletedAt: null, result: null, ownerId: { not: 接手人 } },
+    const 行 = await 分段查(换.map((c) => c.id), (段) => db.project.findMany({ where: { customerId: { in: 段 }, ...项目不在公海, deletedAt: null, result: null, ownerId: { not: 接手人 } },
       select: { id: true, ownerId: true, customerId: true, awaitAssignAt: true },
     }));
     const 勾 = new Set(随转);
@@ -62,7 +62,8 @@ export async function 换人要确认(db: Prisma.TransactionClient, org: 组织,
   const 真换 = 换.filter((c) => c.salesOwnerId !== 接手人 && !原负责人在市场手里(org, c.salesOwnerId));
   if (!真换.length) return false;
   // 只拿这几位客户名下的项目：一批里别组客户的项目不能和本组负责人比
-  const 本组 = async (ids: readonly string[]) => (await 看全部(() => 分段查(ids, (段) => db.project.findMany({ where: { id: { in: 段 }, customerId: { in: 真换.map((c) => c.id) } }, select: { id: true } })))).map((p) => p.id);
+  const 这几位 = new Set(真换.map((c) => c.id));
+  const 本组 = async (ids: readonly string[]) => (await 看全部(() => 分段查(ids, (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, customerId: true } })))).filter((p) => 这几位.has(p.customerId)).map((p) => p.id);
   const 范围 = 项目 ? { 客户: 真换.map((c) => c.id), 项目: await 本组(项目) } : await 转客户范围(db, 真换, 接手人, []);
   return (await 算跨线(接手人, 范围, db, org)).some((x) => x.需确认);
 }

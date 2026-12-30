@@ -1566,7 +1566,7 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   // 1212A-70：不跨业务线当负责人（批量 / 单个 / 客户页转让、申请移交发起都走这里；确认那一刻在 handover-actions 再判）。
   // 放在转让挡、公海挡之后（1212A-70i）：没有权限转、看不到的客户，不能从这句提示里知道客户名
   // T-1752：企业版跨线的要带确认、只有上级能发起；事务里再核一次。老写法只剩非企业版走
-  const 线org = 有规矩("客户") ? await 权限组织() : null;
+  const 线org = await 权限组织(); // 非企业版 = null
   const 随转的 = Array.isArray(逐项?.随转) ? 逐项.随转.filter((x): x is string => typeof x === "string") : [];
   if (线org) {
     const 核 = await 转客户跨线(prisma, 线org, me.id, salesOwnerId, 判时, 随转的, 逐项?.确认);

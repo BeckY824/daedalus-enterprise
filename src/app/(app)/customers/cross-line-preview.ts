@@ -8,7 +8,6 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 有规矩 } from "@/lib/house-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
@@ -29,7 +28,7 @@ type 结果 = { 位们: 预看位[]; 能发起: boolean; 拒: string | null };
 export async function 跨线预看(接手人: string, 选: { 客户?: string[]; 项目?: string[]; 随转?: string[] }): Promise<结果> {
   const me = await requireUser();
   const 空: 结果 = { 位们: [], 能发起: true, 拒: null };
-  const org = 有规矩("客户") ? await 权限组织() : null;
+  const org = await 权限组织(); // 非企业版 = null
   if (!org || typeof 接手人 !== "string" || !接手人) return 空;
   const 客户 = 串们(选?.客户), 项目 = 串们(选?.项目);
   // 不带 看全部 查 = 只留看得到的

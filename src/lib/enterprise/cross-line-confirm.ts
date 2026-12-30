@@ -111,8 +111,7 @@ const 客户选 = { id: true, bizLine: true, salesOwnerId: true, addrCountry: tr
 export async function 算跨线(接手人: string, 范围: 跨线范围, db: Db = prisma, org?: 组织 | null): Promise<跨线位[]> {
   const o = org === undefined ? await 权限组织() : org;
   if (!o) return [];
-  const 项目行 = await 分段查([...new Set(范围.项目 ?? [])], (段) => 看全部(() => db.project.findMany({
-    where: { id: { in: 段 }, deletedAt: null },
+  const 项目行 = await 分段查([...new Set(范围.项目 ?? [])], (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 }, deletedAt: null },
     select: { id: true, bizLine: true, ownerId: true, pooledAt: true, result: true, customerId: true, logs: 放公海记录 },
   })));
   const 转的客户 = new Set(范围.客户 ?? []);
