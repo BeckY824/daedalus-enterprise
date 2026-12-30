@@ -13,7 +13,8 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 算跨线, type 跨线位 } from "@/lib/enterprise/cross-line-confirm";
-import { 判转客户, 能发起跨线, 转客户范围, 请上级转话 } from "@/lib/enterprise/cross-line-transfer";
+import { 转客户范围 } from "@/lib/carry-over-batch";
+import { 判转客户, 能发起跨线, 请上级转话 } from "@/lib/enterprise/cross-line-transfer";
 import { 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
 import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 

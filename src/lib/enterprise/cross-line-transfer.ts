@@ -2,8 +2,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
-import { 公海前负责人们 } from "@/lib/owner-log-db";
+import { 转客户范围 } from "@/lib/carry-over-batch";
 import { 算市场转客户, 原负责人在市场手里 } from "./market-transfer";
 import { 是系统管理员of, 直属上级of, type 组织 } from "./org-core";
 import { 条线范围of } from "./line-viewer";
@@ -21,23 +20,6 @@ export function 能发起跨线(org: 组织, 我: string, 原负责人: string):
 }
 
 type 换人 = { id: string; salesOwnerId: string };
-
-/**
- * 这次真换负责人的客户、项目。换负责人之前算。项目 = 原负责人（含进公海前那位）名下不在公海、没结局的全部（别线的也算，确认了跟着走）
- * + 同事待分配的 + 勾了随客户转的。公海项目按接手人的线带，不进范围
- */
-export async function 转客户范围(db: Prisma.TransactionClient, 换: readonly 换人[], 接手人: string, 随转: readonly string[]) {
-  const 项目 = await 看全部(async () => {
-    const 主 = await 公海前负责人们(db, 换.map((c) => ({ id: c.id, 旧: c.salesOwnerId })));
-    const 原 = new Map(换.map((c) => [c.id, [c.salesOwnerId, 主.get(c.id)!]]));
-    const 行 = await 分段查(换.map((c) => c.id), (段) => db.project.findMany({ where: { customerId: { in: 段 }, ...项目不在公海, deletedAt: null, result: null, ownerId: { not: 接手人 } },
-      select: { id: true, ownerId: true, customerId: true, awaitAssignAt: true },
-    }));
-    const 勾 = new Set(随转);
-    return 行.filter((p) => 原.get(p.customerId)!.includes(p.ownerId) || (p.awaitAssignAt && p.ownerId !== "") || 勾.has(p.id)).map((p) => p.id);
-  });
-  return { 客户: 换.map((c) => c.id), 项目 };
-}
 
 export const 旧单要确认话 = "跨业务线要先确认业务线";
 
