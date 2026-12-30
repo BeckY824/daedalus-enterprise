@@ -18,7 +18,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
-import { 北京日期 } from "./helpers/beijing-date";
+import { 北京日 } from "./helpers/beijing-date";
 import { 本人改公海话, 本人改沟通项目话, 本人改沟通过时话, 本人改过时提示 } from "@/lib/enterprise/follow-edit-text";
 
 let browser: Browser, bundle: string;
@@ -58,7 +58,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 type 参数 = { 项目?: "有" | "多" | "空" | null; 编辑?: boolean; 须知?: unknown; 新建?: "能" | "不能"; 售后?: boolean; 关?: boolean; 一键开?: boolean; 只记售后?: boolean; 不能一键?: string; 速记?: string; 解析?: unknown; 录音口?: { 账号: string; 不能: null; 录音不能: null; 草稿们: object[] } };
 async function open(p: 参数, width = 1366, height = 900) {
-  const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000); await page.clock.setFixedTime(基);
+  const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000); await page.clock.install({ time: 基 }); // 从固定时刻起照常走：防连点靠时间差，定死不走会吞掉第二次点
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://fup.test/**", r => r.fulfill(p.录音口 && r.request().url().includes("/api/coach-rec/follow") ? { json: { 口: p.录音口 } } : { contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://fup.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
@@ -212,6 +212,8 @@ it.each([1024, 1280, 1366])("Windows %ipx：超长项目名不横向撑出，「
 
 const 卡点默认 = { 默认类型: "轻度卡点", 默认影响: "短期不影响" };
 const 须知 = (底子: { 起点日: string; 天数: number } | null, 能发卡点 = true) => ({ ok: true, 能记: true, phase: "线索", 要下一步: true, 回收预演: 底子, contactId: "k1", 卡点默认: 能发卡点 ? 卡点默认 : null, 卡点原因们: 能发卡点 ? ["价格", "交期"] : [] });
+/** 页面时钟那天往后数 n 天 */
+const 天后 = (n: number) => 北京日(基.getTime() + n * 86400_000);
 const 今天 = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(基);
 
 it("项目能记：不再问客户明确回复了吗，下一步计划必填，走项目同一个 action，选明天预演回收日", async () => {
@@ -860,7 +862,7 @@ it("项目上记沟通：回应丢了之后刷新页面，草稿带回的还是�
 });
 
 for (const 时机 of ["等回话时点", "点完再换"] as const) it(`换项目「${时机}」沿用：甲项目的约不写进乙项目`, async () => {
-  const 甲约 = `${北京日期(9)} 10:00`;
+  const 甲约 = `${天后(9)} 10:00`;
   const { page } = await open({ 项目: "多", 须知: { ...(须知({ 起点日: 今天(), 天数: 7 }) as object), 原约: 甲约 } });
   try {
     const 选 = async (名: RegExp) => { await 格(page, "关联项目").locator(".ant-select").click(); await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: 名 }).click(); };
@@ -884,7 +886,6 @@ for (const 时机 of ["等回话时点", "点完再换"] as const) it(`换项目
 });
 
 for (const 情形 of ["手选的日期", "刷新带回草稿的沿用"] as const) it(`换项目：${情形}${情形 === "手选的日期" ? "不丢" : "不写进乙项目"}`, async () => {
-  const 天后 = (n: number) => 北京日期(n);
   const 甲约 = `${天后(9)} 10:00`;
   const p = { ...(须知({ 起点日: 今天(), 天数: 7 }) as object), 原约: 甲约 };
   const { page, errors } = await open({ 项目: "多", 须知: p });

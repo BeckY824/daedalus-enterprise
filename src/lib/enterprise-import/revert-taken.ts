@@ -8,6 +8,8 @@ import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 看全部 } from "../team-scope";
 import { 分段查 } from "../sql-chunk";
 import { 号码行, 待补行 } from "./apply";
+import { 公海名打码 } from "../enterprise/phone-mask";
+import { 打码 } from "./sample-mask";
 import { 金额没写标记, 金额没写指纹 } from "./amount-mark";
 import { 解 } from "./revert-parts";
 import { 号占用, 占着的, 占上, 清号, 另号键, 记另号, type 占用表 } from "./wa-taken";
@@ -23,7 +25,10 @@ export type 号查 = { 表: 占用表; 话: string[] };
 
 /** 客户的后三格在外贸档案那一行（T-1060）：建回时在快照的 extra 里，改回时和电话平铺 */
 const 号格 = { customer: [["phone", "号码"], ["email", "邮箱"], ["wechat", "微信"], ["whatsapp", "WhatsApp"]], contact: [["phone", "电话"], ["email", "邮箱"], ["wechat", "微信"]] } as const;
-const 没写回话 = (叫法: string, 号: string) => `${叫法}「${号}」已经是别的客户的号码，恢复时没写回；别的照常恢复`;
+const 带池显名列 = { ...显名列, pool: { select: { customerId: true } } } as const;
+/** 占着它的那家可能在公海，原因里不带原号：微信留头 2 位，电话、邮箱同样例打码 */
+const 藏号 = (叫法: string, 号: string) => (叫法 === "微信" ? `${号.slice(0, 2)}***` : 打码(号));
+const 没写回话 = (叫法: string, 号: string) => `${叫法}「${藏号(叫法, 号)}」已经是别的客户的号码，恢复时没写回；别的照常恢复`;
 
 /** 这一段回收区要写回的号一次查完：建回的取快照，改回的取当时写进去的 */
 export async function 段占用(tx: Tx, 段: readonly 回收行[]): Promise<占用表> {
@@ -90,8 +95,8 @@ export async function 恢复拦号(tx: Tx, 查: 号查 | undefined, e: string, c
     }
     // 客户行的邮箱本来就允许两家共用（正常导入照写）：恢复照原样写回，只写明
     if (e === "customer" && 格 === "email") {
-      const c = await tx.customer.findUnique({ where: { id: 别家[0] }, select: 显名列 });
-      查.话.push(`邮箱「${号}」和「${c ? 客户显名(c) : 别家[0]}」同一个邮箱`);
+      const c = await tx.customer.findUnique({ where: { id: 别家[0] }, select: 带池显名列 });
+      查.话.push(`邮箱「${藏号("邮箱", 号)}」和「${c ? 公海名打码(客户显名(c), !!c.pool) : 别家[0]}」同一个邮箱`);
       continue;
     }
     有 = true;
@@ -130,8 +135,8 @@ export async function 恢复补的子表号(tx: Tx, 批次Id: string) {
     if (号?.键 && 人) {
       if (占着的(表, 号.值, r.externalId).length) {
         await 客户对照去号(tx, r.externalId, 号.值);
-        const c = await tx.customer.findUnique({ where: { id: r.externalId }, select: 显名列 });
-        留.push({ 实体: "customer", 外部ID: "", 名称: c ? 客户显名(c) : r.externalId, 原因: 没写回话("号码", 号.值) });
+        const c = await tx.customer.findUnique({ where: { id: r.externalId }, select: 带池显名列 });
+        留.push({ 实体: "customer", 外部ID: "", 名称: c ? 公海名打码(客户显名(c), !!c.pool) : r.externalId, 原因: 没写回话("号码", 号.值) });
         continue;
       }
       await 看全部(() => 记号码(tx, { 已有: r.externalId }, r.targetId, 号));
