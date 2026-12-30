@@ -21,7 +21,7 @@ describe("T-0249 渠道列表个数一律千分位", () => {
 
 describe("渠道页白卡样式接线（T-0236 / T-0240）", () => {
   it("page.tsx 引 chan-cell-cards.css；组件不直接 import css", () => {
-    expect(读("src/app/(app)/channels/page.tsx")).toContain('import "./chan-cell-cards.css";');
+    expect(读("src/app/(app)/channels/page.tsx")).toContain('import "@/packs/channels/ui/chan-cell-cards.css";');
     expect(视图).not.toMatch(/import\s+["'][^"']+\.css["']/);
   });
   it("两块是白玻璃模块（12-26 用户） + 漏斗 subgrid", () => {

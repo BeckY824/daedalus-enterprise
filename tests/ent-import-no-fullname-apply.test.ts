@@ -62,6 +62,9 @@ describe("没有全称的客户写进库", () => {
     const c1 = await prisma.customer.findFirstOrThrow({ where: { contacts: { some: { phone: "13800000001" } } }, include: { contacts: true } });
     expect(c1.name).toBe("");
     expect(c1.contacts.map((c) => c.name)).toEqual(["王经理"]);
+    // 客户那格的号码没丢：客户卡不存电话，挂在主联系人身上
+    const 号们 = await prisma.contactMethod.findMany({ where: { customerId: c1.id }, select: { value: true, contactId: true } });
+    expect(号们).toContainEqual({ value: "13800000001", contactId: c1.contacts[0].id });
     const c2 = await prisma.customer.findFirstOrThrow({ where: { name: "宁波海川贸易" }, include: { contacts: true } });
     // 有全称的老做法不变：按客户名称照挂
     expect(c2.contacts.map((c) => c.name)).toEqual(["赵经理"]);

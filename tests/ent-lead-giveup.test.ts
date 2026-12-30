@@ -219,6 +219,16 @@ describe("给不给入口", () => {
     expect((await 项目(id)).ownerId).toBe(甲.id);
     expect(await prisma.entLeadGiveUp.count()).toBe(0);
   });
+
+  it("客户正在移交（T-1777）：点了不成，线索不动、不扣次数", async () => {
+    const 现在 = 京(基日 + " 10:10");
+    const { id } = await 分来的(甲, 京(基日 + " 10:00"));
+    const { customerId } = await 项目(id);
+    await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 甲.id, toUserId: 乙.id, byUserId: 甲.id, customerIds: JSON.stringify([customerId]), status: "待审核" } });
+    expect(await 放弃(甲, id, 现在)).toMatchObject({ ok: false, error: expect.stringContaining("客户正在移交") });
+    expect((await 项目(id)).ownerId).toBe(甲.id);
+    expect(await prisma.entLeadGiveUp.count()).toBe(0);
+  });
 });
 
 describe("点了以后", () => {

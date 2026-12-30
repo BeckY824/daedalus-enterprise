@@ -7,6 +7,7 @@
  *   J-018 「共 N 条」原来是 take: 300 取回来的行数——库里 305 条，界面写「共 300 条」。现在单独 count
  *   J-014 联系人页搜索框写着能搜微信，原来不搜；挂在客户上的和「未归属」的都要搜得到
  */
+import "./helpers/ent-off"; // 老线索表的列表页，照没开企业版写的；企业版这一页列的是线索阶段的项目
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
