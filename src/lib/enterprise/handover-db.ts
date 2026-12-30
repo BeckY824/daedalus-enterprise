@@ -72,7 +72,7 @@ export async function 移交中的项目(们: readonly { id: string; customerId:
   const 行 = await 看全部(() => db.entHandover.findMany({ where: { kind: "转让", status: 在路上条件 }, select: { customerIds: true, projectIds: true } }));
   const 客 = new Set(行.flatMap((r) => 读ids(r.customerIds)));
   const 项 = new Set(行.flatMap((r) => (读ids(r.customerIds).length ? [] : 读ids(r.projectIds))));
-  return new Map(们.flatMap((p) => (客.has(p.customerId) ? [[p.id, "客户"] as const] : 项.has(p.id) ? [[p.id, "项目"] as const] : [])));
+  return new Map(们.flatMap((p): [string, "客户" | "项目"][] => (客.has(p.customerId) ? [[p.id, "客户"]] : 项.has(p.id) ? [[p.id, "项目"]] : [])));
 }
 /**
  * 上级直接转走、整张作废的单在 counts 里带的记号（T-1777）：发起人那边另发过通知，交接条不再把它说成「没有转成、仍在你名下」。

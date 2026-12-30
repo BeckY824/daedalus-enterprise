@@ -39,7 +39,7 @@ const 读确认 = (文: string | null): 线确认[] => {
 
 /** 回 null = 单子已被别人处理。过审：审核人就是接手人时，审核和接手在同一个事务里 */
 export async function 确认项目单(
-  me: { id: string; name: string }, h: 单, 定的线: string | null, 过审?: (tx: Prisma.TransactionClient) => Promise<boolean>,
+  me: { id: string; name: string; role: string }, h: 单, 定的线: string | null, 过审?: (tx: Prisma.TransactionClient) => Promise<boolean>,
 ): Promise<{ ok: true; 项目: string[] } | { ok: false; error: string } | null> {
   const 发起人 = await prisma.user.findUnique({ where: { id: h.fromUserId }, select: { id: true, name: true, role: true, active: true } });
   if (!发起人?.active) return { ok: false, error: "发起人已停用，这笔移交不能再确认；请管理员用离职交接转" };
