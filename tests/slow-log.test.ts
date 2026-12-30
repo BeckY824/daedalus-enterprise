@@ -107,6 +107,22 @@ describe("接在 lib/prisma 上", () => {
   });
 });
 
+it("事务当场抛错也还位：之后排队的照样算得出等了多久", async () => {
+  let 第几 = 0;
+  const 等 = (毫秒: number) => new Promise((r) => setTimeout(() => { 钟 += 毫秒; r(1); }, 5));
+  const 假 = 计时({
+    _executeRequest: () => 等(1500),
+    _transactionWithCallback: () => { if (第几++ === 0) throw new Error("当场抛"); return 等(1500); },
+    _transactionWithArray: async () => [],
+  }, "主", 1);
+  const c = 假 as unknown as { _transactionWithCallback: () => Promise<unknown>; _executeRequest: (p: object) => Promise<unknown> };
+  await expect(c._transactionWithCallback()).rejects.toThrow("当场抛");
+  await Promise.all([c._executeRequest({ model: "甲" }), c._executeRequest({ model: "乙" })]);
+  await 过一拍();
+  // 位子没还的话，两句都排在队里、都算没等
+  expect(读行().map((x) => x.wait)).toEqual([0, 1500]);
+});
+
 describe("排队账、限行", () => {
   it("一个连接：后发的等到前一个做完", async () => {
     const { 排队账 } = await import("@/lib/slow-log");

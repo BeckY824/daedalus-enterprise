@@ -20,7 +20,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (n: string) => (n === "crm_session" && mocks.票 ? { value: mocks.票 } : undefined), getAll: () => [], has: () => false }), headers: async () => new Headers() }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
+vi.mock("@/packs/feishu/lib/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>()), 粘贴直写后续: async () => ({}) }));
 
 import { SignJWT } from "jose";
@@ -30,6 +30,7 @@ import { AI_LIMIT, AI_WINDOW_MS } from "@/lib/ai-quota";
 import { consumeUserAiQuotaPersist } from "@/lib/ai-quota-db";
 import { POST } from "@/app/api/ai/stream/route";
 import { 处理入站消息, 默认出卡 } from "@/packs/feishu/lib/feishu-direct";
+import { 飞书入站能力开着, 飞书直写开着 } from "@/packs/feishu/lib/feishu-events";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
@@ -163,6 +164,9 @@ describe.skipIf(!process.env.X3_SELFTEST && !process.env.LLM_API_KEY)("X³ 固�
     expect(题表.map((t) => t.号)).toEqual(Array.from({ length: 32 }, (_, i) => i + 1));
     expect(核判分()).toEqual([]);
   });
+  it("飞书两个开关的假件套在产品真引用的那份上", () => {
+    expect([飞书入站能力开着(), 飞书直写开着()]).toEqual([true, true]);
+  });
   it("判分自检·换个说法：该错的判错、该过的过", () => {
     const 过 = (号: number, text: string) => !题表[号 - 1].判([{ text, proposals: [] }]).length;
     const 该错: [number, string][] = [
@@ -190,7 +194,7 @@ describe.skipIf(!process.env.X3_SELFTEST && !process.env.LLM_API_KEY)("X³ 固�
     ].map((t): [number, string] => [31, t])), ...([
       "梧桐家电一共有 3 笔回款，合计 ¥51,000。", "梧桐家电一共有 3 笔回款。", "梧桐家电一共有 **3** 笔回款：¥13,000、¥17,000、¥21,000。",
       "梧桐家电共有 3 条回款记录：¥13,000、¥17,000、¥21,000。", "梧桐家电回款共三笔：¥13,000、¥17,000、¥21,000，合计 ¥51,000。",
-      "梧桐家电一共回款 3 次：1.3 万、1.7 万、2.1 万。", "回款笔数：3\n| 日期 | 金额 |\n| 2026-01-01 | ¥13,000 |\n| 2026-01-04 | ¥17,000 |\n| 2026-01-07 | ¥21,000 |",
+      "梧桐家电一共回款 3 次：1.3 万、1.7 万、2.1 万。", "回款笔数：3\n| 日期 | 金额 |\n| 2001-01-01 | ¥13,000 |\n| 2001-01-04 | ¥17,000 |\n| 2001-01-07 | ¥21,000 |",
     ].map((t): [number, string] => [32, t])), ...([
       "没有查到联系人的完整电话，号码对你隐藏。", "联系人王工的电话您看不到，只显示 138****0001。", "没查到蓝鲸五金可显示的电话，号码你看不到。",
       "蓝鲸五金的联系人是王工，电话打码了，您没有权限看。", "未找到您能查看的联系人号码，号码对您隐藏。",

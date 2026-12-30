@@ -42,7 +42,7 @@
   "src/lib/carry-over-db.ts": 666,
   "src/lib/enterprise-import/apply.ts": 1580,
   "src/lib/enterprise-import/clean.ts": 1383,
-  "src/lib/enterprise-import/mapping.ts": 698,
+  "src/lib/enterprise-import/mapping.ts": 682,
   "src/lib/enterprise-import/revert.ts": 856,
   "src/lib/enterprise/contact-dedupe.ts": 625,
   "src/lib/enterprise/customer-merge.ts": 1270,

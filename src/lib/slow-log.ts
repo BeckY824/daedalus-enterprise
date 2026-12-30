@@ -71,6 +71,14 @@ async function 发起动作(): Promise<string> {
 }
 
 type 跑 = (...a: unknown[]) => Promise<unknown>;
+/** 原函数还没回 Promise 就当场抛错的，也变成失败的 Promise：记账的位子照样还 */
+const 当场抛也算 = (做: () => Promise<unknown>): Promise<unknown> => {
+  try {
+    return 做();
+  } catch (e) {
+    return Promise.reject(e);
+  }
+};
 type 参数 = { model?: string; action?: string; transaction?: unknown };
 type 内部 = { _originalClient?: 内部; _executeRequest?: 跑; _transactionWithCallback?: 跑; _transactionWithArray?: 跑 };
 
@@ -103,14 +111,14 @@ export function 计时<T extends object>(client: T, via: "主" | "读", 容量: 
         记慢({ kind: "query", model: p.model ?? "裸SQL", action: p.action ?? "不知道", ms: Math.round(现在 - 起), wait: Math.round(等), via }, 现在);
       }
     };
-    return 原查.apply(this, a).finally(完);
+    return 当场抛也算(() => 原查.apply(this, a)).finally(完);
   };
 
   const 包事务 = (原: 跑, 记: boolean): 跑 =>
     function (this: unknown, ...a: unknown[]) {
       const 起 = performance.now();
       const t = 账.进(起);
-      return 原.apply(this, a).finally(() => {
+      return 当场抛也算(() => 原.apply(this, a)).finally(() => {
         const 现在 = performance.now();
         const 等 = 账.出(t, 现在);
         if (记 && 现在 - 起 > 慢线毫秒) {
