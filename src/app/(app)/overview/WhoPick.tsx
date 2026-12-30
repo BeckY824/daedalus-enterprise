@@ -86,8 +86,9 @@ export default function WhoPick({ 们, 选, 改, disabled, 内联 }: Props) {
     if (开着) document.getElementById(`${号}-${亮}`)?.scrollIntoView?.({ block: "nearest" });
   }, [开着, 亮, 号]);
 
+  // 行号在面板函数里从 0 数：antd 重画弹层时只重调这个函数，数在外面会越数越大，一悬停列表就跳走
   let 序 = 0;
-  const 面板 = () => (
+  const 面板 = () => (序 = 0, (
     <div
       className={内联 ? "fp-pop who-panel" : "fp-list-wrap"}
       onMouseDown={(e) => { if (!内联 && !(e.target as HTMLElement).closest("input")) e.preventDefault(); }}
@@ -135,7 +136,7 @@ export default function WhoPick({ 们, 选, 改, disabled, 内联 }: Props) {
         <Button type="link" size="small" disabled={!(选.人.length + 选.队.length + 选.线.length)} onClick={() => 改(没选)}>清空</Button>
       </div>
     </div>
-  );
+  ));
 
   if (内联) return 面板();
   return (

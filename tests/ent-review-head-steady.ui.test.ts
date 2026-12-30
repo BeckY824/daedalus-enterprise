@@ -199,7 +199,7 @@ it("390 面板：每行不小于 44；最后一行和「清空」滚得到、点
 });
 
 it("桌面下拉：多选、勾了不收、框里的字、地址只换一次、清空、团队快捷键", async () => {
-  const { page, errors } = await 打开("todo", 1280);
+  const { page, errors } = await 打开("todo", 1280, "", 30); // 名单长到要滚：悬停不许把列表滚走
   const 框 = page.locator(".data-shell-who-inline .data-shell-who");
   const 项 = (name: string) => page.getByRole("option", { name, exact: true });
   await 框.click();
