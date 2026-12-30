@@ -13,7 +13,7 @@ import { 已开票合计of, 超可开票, type 已开票合计结果 } from "./p
 type 项目行 = Parameters<typeof 开票分母含算法>[1] & { invoicedAmount: number | null; currency: string; contractCurrency: string | null };
 
 export async function 发票合计们(tx: { entProjectInvoice: typeof prisma.entProjectInvoice }, p: 项目行): Promise<已开票合计结果> {
-  const 全 = await 范围里的一行(tx, "发票行", p.id, () => tx.entProjectInvoice.findMany({ where: { projectId: p.id }, select: { amount: true, currency: true, voidedAt: true } }));
+  const 全 = await tx.entProjectInvoice.findMany({ where: { projectId: p.id }, select: { amount: true, currency: true, voidedAt: true } });
   return 已开票合计of(p.invoicedAmount, 全.filter((i) => !i.voidedAt), p.contractCurrency || p.currency, 口径.发票录金额, 全.filter((i) => i.voidedAt).length);
 }
 
@@ -35,7 +35,8 @@ export async function 已开票合计们of(rows: readonly 带开票行[]): Promi
     for (const r of rows) 出.set(r.id, 已开票合计of(r.invoicedAmount, [], 币(r), 口径.发票录金额));
     return 出;
   }
-  const 行们 = await 分段查(rows.map((r) => r.id), (段) => prisma.entProjectInvoice.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, amount: true, currency: true, voidedAt: true } }));
+  const 查 = () => 分段查(rows.map((r) => r.id), (段) => prisma.entProjectInvoice.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, amount: true, currency: true, voidedAt: true } }));
+  const 行们 = rows.length === 1 ? await 范围里的一行(prisma, "发票行", rows[0].id, 查) : await 查();
   const 按项目 = new Map<string, { amount: number | null; currency: string }[]>();
   const 作废数 = new Map<string, number>();
   for (const i of 行们) {
