@@ -14,6 +14,7 @@ import { CheckOutlined, MinusCircleOutlined, PlusOutlined } from "@/components/i
 import DatePicker from "@/components/BusinessDatePicker";
 import { PageHead } from "@/components/ui";
 import { useBusiness } from "@/lib/business-client";
+import { 离开记录去哪 } from "@/lib/record-from";
 import { useMe, 默认负责人 } from "@/lib/me-client";
 import { 撤未提交, 登记未提交 } from "@/lib/swap-guard";
 import { 草稿全名, 读草稿, 存草稿, 清草稿, 有内容 } from "@/lib/form-draft";
@@ -821,9 +822,9 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       const 话 = [看不到 ? r.提示 ?? `${b.customer}已转出` : r.提示, 附件话].filter(Boolean).join("；") || null;
       await 读完再走(话, !!r.转走 && !附件话, () => {
         弹窗?.关();
-        // 客户转给了销售、我看不到了：回客户列表（留着刷新就是 404）；项目分走了：留在原页刷新；
+        // 客户转给了销售、我看不到了：回来处那张列表（留着刷新就是 404）；项目分走了：留在原页刷新；
         // 不然落到这位客户、停在新项目；本来就在这位客户页上的换地址不加历史
-        if (看不到) return void 去页.push("/customers");
+        if (看不到) return void 去页.push(离开记录去哪(window.location.pathname, "/customers"));
         if (r.转走) return void router.refresh();
         // 待客户负责人确认的项目藏着、客户页看不到：直接去项目页（那里给建的人看「待某某确认 · 还剩 N 小时」）
         if (r.待确认) return void 去页.push(`/projects/${encodeURIComponent(r.projectId)}`);
