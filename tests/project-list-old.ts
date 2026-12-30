@@ -89,7 +89,8 @@ export async function 旧读项目列表(me: Parameters<typeof 公海超时收�
       // 卡的条件、阶段筛里也有 OR（即将逾期的粗筛、按结局认阶段），放进 AND 里不和搜索词的 OR 打架
       ...(并且.length ? { AND: 并且 } : {}),
     },
-    orderBy: { updatedAt: "desc" },
+    // 有意（T-1761）：默认序改成新建的在前、再按编号（原来最近改过在前），对照跟着改
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 项目上限,
     include: {
       customer: { select: { name: true, lastFollowAt: true, channelId: true, pool: { select: { customerId: true } }, channel: { select: { name: true } } } },

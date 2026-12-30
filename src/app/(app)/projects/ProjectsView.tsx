@@ -326,7 +326,7 @@ export default 看别人时收(function ProjectsView({
     url.searchParams.set("page", String(页));
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
   }, [页, 要的页, 客户页]);
-  // 表头排序：在全部筛选结果里排（服务端），再点一次回到默认（最近改过在前）
+  // 表头排序：在全部筛选结果里排（服务端），再点一次回到默认（新建的在前）
   const 排序键: Record<string, string> = { createdAt: "created", expectedDealAt: "deal", node: "node", amount: "amount", level: "level" };
   const 点排序 = (key: string, order: "ascend" | "descend" | null) => {
     const 前 = 排序键[key];
