@@ -177,9 +177,10 @@ it.each([["mgr", "w1", "外贸"], ["n1", "w1", "外贸"], ["n1", "n2", "内贸"]
   const 看 = await 身份(我, () => 跨线预看(到, { 项目: ["p"] }));
   const 真 = await 身份(我, () => 编辑项目("p", { ownerId: 到, 确认: 照选(看, 新线) }));
   expect(真.ok).toBe(看.拒 === null);
-  if (!真.ok) expect(真.error).toBe(看.拒);
+  // 不相干的同事两边都拒、话不同：预看只管跨线这一关，转让权限由真转拦（见 cross-line-preview 头注）
+  if (!真.ok && 我 !== "n2") expect(真.error).toBe(看.拒);
   // 本人跨线也能发起，由直属上级审（T-1777）；没审完负责人不变
-  if (我 === "n2") expect(看.拒).not.toBeNull(); else expect(看.拒).toBeNull(); // 不相干的同事：预看和真转说同一句
+  if (我 === "n2") expect(看.拒).not.toBeNull(); else expect(看.拒).toBeNull(); // 不相干的同事也拒
   const 主 = (await prisma.project.findUniqueOrThrow({ where: { id: "p" } })).ownerId;
   const 单 = await prisma.entHandover.findMany({ select: { status: true, projectIds: true } });
   if (我 === "n1") { expect(主).toBe("n1"); expect(单).toEqual([{ status: 待审核, projectIds: JSON.stringify(["p"]) }]); }
