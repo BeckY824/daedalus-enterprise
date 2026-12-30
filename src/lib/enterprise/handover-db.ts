@@ -50,14 +50,36 @@ type 库 = Pick<Prisma.TransactionClient, "entHandover">;
  * 这几位里正在转让交接中的（同一位客户不能同时交给两个人）。交接那张表看全部：别人发起的交接也要数上；
  * 报出来的只留调用人看得到的那几位（2026-10-28：函数自己挡，不靠入口）——客户表限定着查一遍。
  * 在 看全部 里调（发起转让交接，候选已经按限定取过）= 调用方明说不限，照原样全报
+ * 名下有项目正在单独移交的也算（T-1777）：退公海、删除、合并、转客户都会把那个项目带走，要先撤回移交
  */
-export async function 交接中的客户(ids: string[], db: Pick<Prisma.TransactionClient, "entHandover" | "customer"> = prisma): Promise<Set<string>> {
+export async function 交接中的客户(ids: string[], db: Pick<Prisma.TransactionClient, "entHandover" | "customer" | "project"> = prisma): Promise<Set<string>> {
   if (!ids.length) return new Set();
   const 要 = new Set(ids);
-  const 行 = await 看全部(() => db.entHandover.findMany({ where: { kind: "转让", status: 在路上条件 }, select: { customerIds: true } }));
-  const 中 = [...new Set(行.flatMap((r) => 读ids(r.customerIds)).filter((id) => 要.has(id)))];
+  const 行 = await 看全部(() => db.entHandover.findMany({ where: { kind: "转让", status: 在路上条件 }, select: { customerIds: true, projectIds: true } }));
+  const 单转 = 行.flatMap((r) => (读ids(r.customerIds).length ? [] : 读ids(r.projectIds)));
+  const 随项目 = 单转.length ? await 看全部(() => 分段查([...new Set(单转)], (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { customerId: true } }))) : [];
+  const 中 = [...new Set([...行.flatMap((r) => 读ids(r.customerIds)), ...随项目.map((p) => p.customerId)].filter((id) => 要.has(id)))];
   if (!中.length) return new Set();
   return new Set((await 分段查(中, (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true } }))).map((c) => c.id));
+}
+
+/**
+ * 这几个项目里动不得的：客户整包在移交（项目跟着客户走），或这个项目自己在单独移交（T-1777）。
+ * 只看单个项目的动作（退公海、删、并、自动回收）用它；同一位客户下别人没在移交的项目不受影响
+ */
+export async function 移交中的项目(们: readonly { id: string; customerId: string }[], db: Pick<Prisma.TransactionClient, "entHandover"> = prisma): Promise<Map<string, "客户" | "项目">> {
+  if (!们.length) return new Map();
+  const 行 = await 看全部(() => db.entHandover.findMany({ where: { kind: "转让", status: 在路上条件 }, select: { customerIds: true, projectIds: true } }));
+  const 客 = new Set(行.flatMap((r) => 读ids(r.customerIds)));
+  const 项 = new Set(行.flatMap((r) => (读ids(r.customerIds).length ? [] : 读ids(r.projectIds))));
+  return new Map(们.flatMap((p) => (客.has(p.customerId) ? [[p.id, "客户"] as const] : 项.has(p.id) ? [[p.id, "项目"] as const] : [])));
+}
+/** 上面那种的说法：前半句 */
+export const 项目移交中话 = (种: "客户" | "项目"): string => (种 === "客户" ? "这个项目的客户正在转让交接中" : "这个项目正在移交");
+/** 这几个里有一个动不得就回那半句；都没有回 null */
+export async function 项目们移交中话(们: readonly { id: string; customerId: string }[], db: Pick<Prisma.TransactionClient, "entHandover">): Promise<string | null> {
+  const 种 = [...(await 移交中的项目(们, db)).values()][0];
+  return 种 ? 项目移交中话(种) : null;
 }
 
 /** 这位成员有没有还没确认的离职交接（任意一笔） */

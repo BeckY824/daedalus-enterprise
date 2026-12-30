@@ -19,8 +19,8 @@ export function 能发起跨线(org: 组织, 我: string, 原负责人: string):
   return 原负责人 !== 我 && (直属上级of(org, 原负责人) === 我 || !!条线范围of(org, 我)?.转让人们.includes(原负责人));
 }
 
-/** 只给客户申请移交用（本人发起的还要过审核、接手人确认）：负责人自己也能带确认跨线。项目转让、离职交接、直接转不用它 */
-const 能申请跨线 = (org: 组织, 我: string, 原负责人: string): boolean => (原负责人 === 我 && !原负责人在市场手里(org, 原负责人)) || 能发起跨线(org, 我, 原负责人);
+/** 只给申请移交用（客户、单独的项目；本人发起的还要过审核、接手人确认）：负责人自己也能带确认跨线。离职交接、直接转不用它 */
+export const 能申请跨线 = (org: 组织, 我: string, 原负责人: string): boolean => (原负责人 === 我 && !原负责人在市场手里(org, 原负责人)) || 能发起跨线(org, 我, 原负责人);
 
 type 换人 = { id: string; salesOwnerId: string };
 
@@ -54,9 +54,14 @@ async function 补看不到的(db: Prisma.TransactionClient, org: 组织, 我: s
 /** 旧转让单（确认交接、改接手人）：需确认而单上 lineConfirm 对不上 = null（拒）；否则 = 要写的确认线（不需确认 = 空） */
 export async function 旧单跨线(
   db: Prisma.TransactionClient, org: 组织, 接手人: string,
-  单: { fromUserId: string; customerIds: readonly string[]; projectIds: readonly string[]; lineConfirm: string | null },
+  单: { fromUserId: string; customerIds: readonly string[]; projectIds: readonly string[]; lineConfirm: string | null; /** 单独转项目的单（T-1777） */ 项目单?: boolean },
 ): Promise<线确认[] | null> {
   if (原负责人在市场手里(org, 单.fromUserId) || 单.fromUserId === 接手人) return [];
+  if (单.项目单) {
+    let 认: unknown;
+    try { 认 = JSON.parse(单.lineConfirm ?? "[]"); } catch { return null; }
+    return 对确认(await 算跨线(接手人, { 项目: 单.projectIds }, db, org), 认 as 线确认[]) ? null : (认 as 线确认[] | null) ?? [];
+  }
   const 换 = await 看全部(() => 分段查(单.customerIds, (段) => db.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 单.fromUserId, pool: null, deletedAt: null }, select: { id: true, salesOwnerId: true } })));
   if (!换.length) return [];
   let 确认: unknown;
@@ -166,12 +171,12 @@ export async function 转客户跨线(
  * 放行 = { 线 }（不需确认 = 空）；拒 = { 拒 }，一行都别写
  */
 export async function 转项目跨线(
-  db: Prisma.TransactionClient, org: 组织, 我: string, 接手人: string, 项目: { id: string; ownerId: string }, 确认: unknown, 新线?: string | null,
+  db: Prisma.TransactionClient, org: 组织, 我: string, 接手人: string, 项目: { id: string; ownerId: string }, 确认: unknown, 新线?: string | null, 申请 = false,
 ): Promise<{ 拒: string } | { 拒?: undefined; 线: 线确认[] } | null> {
   if (原负责人在市场手里(org, 项目.ownerId)) return null;
   const 位们 = await 算跨线(接手人, { 项目: [项目.id], 项目新线: 新线 }, db, org);
   const 需 = 位们.some((x) => x.需确认);
-  if (需 && !能发起跨线(org, 我, 项目.ownerId)) return { 拒: 请上级转话 };
+  if (需 && !(申请 ? 能申请跨线 : 能发起跨线)(org, 我, 项目.ownerId)) return { 拒: 请上级转话 };
   const 拒 = 对确认(位们, 确认 as 线确认[] | undefined);
   if (拒) return { 拒 };
   return { 线: 需 ? (确认 as 线确认[]) : [] };
@@ -183,9 +188,9 @@ export async function 转项目跨线(
  * （按库里的标签算，同一次改业务线绕不过）；其余照旧守卫
  */
 export async function 改项目换人跨线(
-  db: Prisma.TransactionClient, org: 组织 | null, 我: string, 接手人: string, 项目: { id: string; ownerId: string; pooledAt: Date | null; bizLine: string | null }, 确认: unknown, 新线?: string | null,
+  db: Prisma.TransactionClient, org: 组织 | null, 我: string, 接手人: string, 项目: { id: string; ownerId: string; pooledAt: Date | null; bizLine: string | null }, 确认: unknown, 新线?: string | null, 申请 = false,
 ): Promise<{ 拒: string } | { 拒?: undefined; 线: 线确认[] }> {
-  const 核 = org && !项目.pooledAt ? await 转项目跨线(db, org, 我, 接手人, 项目, 确认, 新线) : null;
+  const 核 = org && !项目.pooledAt ? await 转项目跨线(db, org, 我, 接手人, 项目, 确认, 新线, 申请) : null;
   if (核?.拒 !== undefined) return { 拒: 核.拒 };
   if (核) {
     // 同一次又把业务线改成别的：和确认的线对不上，不猜用哪个

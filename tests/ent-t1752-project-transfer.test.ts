@@ -12,7 +12,6 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
-import { 请上级转话 } from "@/lib/enterprise/cross-line-transfer";
 import { 缺确认话, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
 
 type 线 = "内贸" | "外贸";
@@ -54,9 +53,10 @@ it("上级转别线项目：项目标签和负责人都改，客户不动", asyn
   expect(await 看()).toBe("w1/外贸 n1/内贸");
 });
 
-it("负责人本人跨线转项目：拒", async () => {
-  expect(await 改("n1", { ownerId: "w1", 确认: 确认("外贸") })).toMatchObject({ ok: false, error: 请上级转话 });
+it("负责人本人跨线转项目：进待审核，负责人和标签都不动（T-1777）", async () => {
+  expect(await 改("n1", { ownerId: "w1", 确认: 确认("外贸") })).toMatchObject({ ok: true, 移交: "待审核" });
   expect(await 看()).toBe(原样);
+  expect(await prisma.entHandover.count({ where: { status: "待审核", fromUserId: "n1", toUserId: "w1" } })).toBe(1);
 });
 
 it("不带确认：拒", async () => {
@@ -77,7 +77,12 @@ it("公海里的项目照旧守卫", async () => {
   expect(await 看()).toBe("/内贸 n1/内贸");
 });
 
-it("四样全同：和以前一样直接转", async () => {
-  expect(await 改("n1", { ownerId: "n2" })).toMatchObject({ ok: true });
+it("四样全同：上级不带确认直接转", async () => {
+  expect(await 改("mgr", { ownerId: "n2" })).toMatchObject({ ok: true });
   expect(await 看()).toBe("n2/内贸 n1/内贸");
+});
+
+it("四样全同、负责人本人转：不用选业务线，进待审核（T-1777）", async () => {
+  expect(await 改("n1", { ownerId: "n2" })).toMatchObject({ ok: true, 移交: "待审核" });
+  expect(await 看()).toBe(原样);
 });

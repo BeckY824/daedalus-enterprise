@@ -5,7 +5,7 @@
  * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
 import { 自己负责的项目 } from "@/lib/enterprise/own-project-follow";
-import { 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 二次新建挡号码, 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 额度话 } from "@/lib/enterprise/release-cap"; import { 单条退回预告 } from "@/lib/enterprise/return-judge"; import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
@@ -26,15 +26,14 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 空值符 } from "@/lib/empty-value";
-import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
+import { 不算沟通的类型, type 沟通附件 } from "@/lib/enterprise/tri-state-quota";
 import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project/time-fields";
 import { beijingDay } from "@/lib/business-clock";
 import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
-import { 读的我 } from "@/lib/team-scope";
+import { 只读客户, 只读话, 看全部, 读的我 } from "@/lib/team-scope";
 import { 验号码, 号码类型叫法 } from "@/lib/enterprise/contact-format";
-import { 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 公海话按角色 } from "@/lib/enterprise/pool-say";
 import { 验联系人号码, 企业号码查重, 全公司查号, 撞号结论, 记号码, 联系人号码撞了, 库类型到号码类型, 一行号全公司查, type 联系人的号, type 验好的号 } from "@/lib/enterprise/contact-dedupe";
 import { 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
@@ -73,7 +72,6 @@ import { 规则表of, type 看到的规则 } from "@/lib/project/org-rules-merge
 import { 有规矩 } from "@/lib/house-rules"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 不能新建项目话, 只看换话 } from "@/lib/enterprise/permissions";
-import { 看全部 } from "@/lib/team-scope";
 import { 是历史成交无合同 } from "@/lib/project/system-created";
 import { 补填留痕类 } from "@/lib/project/history-deal-fill";
 import { 挡改设置, 读改权限, 能改时限的节点, type 设置项名 } from "@/lib/enterprise/edit-perm";
@@ -106,7 +104,6 @@ import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领
 import { 改送市场复核 } from "@/lib/project/lead-verify-terminate";
 import { saveCustomer, type CustomerInput } from "../customers/actions";
 import { saveFollowUp, deleteFollowUp } from "../customers/[id]/actions";
-import { 只读客户, 只读话 } from "@/lib/team-scope";
 import { scheduleValue, calendarDay } from "@/lib/schedule-date";
 import { 定分配方式, 建好再分, 认新建定时 } from "@/lib/project/after-create-assign";
 import { 认业务线, 业务线必填 } from "@/lib/enterprise/assign-line";
@@ -116,13 +113,13 @@ import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 字典定义, 项目画像项, 认跟进方式 } from "@/lib/enterprise/dict";
 import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write";
 import { 合无效原因 } from "@/lib/project/end-reason";
+import { 挂项目单 } from "@/lib/enterprise/project-handover";
 import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/project/profile";
 import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/project/blocker";
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { AI复核中带, 短沟通提示, 首条未计入 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示, 起链话 } from "@/lib/enterprise/reply-overdue"; import { 备没联系上, 读没联系上, type 没联系上入参 } from "@/lib/enterprise/no-reach-save"; import type { 没联系上须知 } from "@/lib/enterprise/no-reach-core"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaningless-follow"; import { 只有原文话 } from "@/lib/follow-attach-kind"; import { 带号记沟通 } from "@/lib/enterprise/submit-follow";
-import type { 沟通附件 } from "@/lib/enterprise/tri-state-quota";
 import { 存沟通后重算三态, 三态改天数预览 } from "@/lib/enterprise/tri-state-db";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct"; import { 名字打码还原 } from "@/lib/name-phone"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
@@ -1099,6 +1096,8 @@ export async function 编辑项目(projectId: string, patch: 编辑项目改动)
       : null;    if (typeof patch?.name === "string" && patch.name.includes("*")) patch = { ...patch, name: 名字打码还原(patch.name, (await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { name: true } }))?.name) }; // 名字格回填的是打过码的（T-1099）：没动的号换回原号
     if (typeof patch?.看到的?.name === "string" && patch.看到的.name.includes("*")) patch = { ...patch, 看到的: { ...patch.看到的, name: 名字打码还原(patch.看到的.name, (await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { name: true } }))?.name) } };
     const 回复账 = await 回复留痕(projectId, patch), r = await 改项目(me, projectId, patch);
+    // 本人转自己负责的（T-1777）：没换负责人，挂一张移交单等审核
+    if (!r.ok && r.要审核) return 挂项目单(me, [String(projectId)], String(patch.ownerId), r.要审核.线, null).then((挂) => { if (挂.ok) 刷新项目(projectId); return 挂; });
     if (!r.ok && r.撞) return { ok: false as const, ...(await 说撞车(me, String(projectId), r.撞, 项目字段名)) };
     if (r.ok && r.变了?.length) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });

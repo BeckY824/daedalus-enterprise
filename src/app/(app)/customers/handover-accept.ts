@@ -24,6 +24,8 @@ import { 带走并记下在事务里 } from "@/lib/carry-over-db";
 import { 原归项目, 按人留组 } from "@/lib/enterprise/keep-in-team";
 import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 交接跨线挡 } from "@/lib/enterprise/handover-line-confirm";
+import { 是项目单 } from "@/lib/enterprise/handover-object";
+import { 确认项目单, 项目单变了 } from "@/lib/enterprise/project-handover-accept";
 import { 旧单跨线, 旧单要确认话, 线变过话 } from "@/lib/enterprise/cross-line-transfer";
 import { 确认时跨线拒, 记确认线审计 } from "@/lib/enterprise/handover-cross-line";
 import { 写确认线, 线已变, type 线确认 } from "@/lib/enterprise/cross-line-confirm";
@@ -88,6 +90,8 @@ export async function 接手(me: Awaited<ReturnType<typeof requireUser>>, id: st
   const h = await 看全部(() => prisma.entHandover.findUnique({ where: { id } }));
   if (!h || h.status !== 起态 || (起态 === 待审核 && h.kind !== "转让")) return { ok: false, error: 已处理 };
   if (h.toUserId !== me.id) return { ok: false, error: "只有接手人自己能确认" };
+  const 项目单 = 是项目单(h); // T-1777：只转项目、客户不动
+  if (项目单) { const 变 = await 项目单变了(prisma, h); if (变) return { ok: false, error: 变 }; }
   // 接手人此刻还得能接（发起之后被停用、摘了业务角色、改成只读的，确认不了），同看板发起时那道闸；交接留在待确认。
   // 转让 / 申请移交同样复查（审核 11-18 权限 P2-6：原来只查离职）
   {
@@ -105,14 +109,21 @@ export async function 接手(me: Awaited<ReturnType<typeof requireUser>>, id: st
     const 非销售 = await 交接分出后只能销售(me.id, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下全部: h.fromUserId } : {}) });
     if (非销售) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${非销售}）；交接还在等确认，请发起人改接手人或撤回` };
   }
-  const 单 = { fromUserId: h.fromUserId, customerIds: 读ids(h.customerIds), projectIds: 读ids(h.projectIds), lineConfirm: 审 ? 审.新确认 : h.lineConfirm };
+  const 单 = { fromUserId: h.fromUserId, customerIds: 读ids(h.customerIds), projectIds: 读ids(h.projectIds), lineConfirm: 审 ? 审.新确认 : h.lineConfirm, 项目单 };
   const 线拒 = await 确认时跨线拒(me, h, 单);
-  if (线拒) return { ok: false, error: 线拒 };
+  if (线拒) return { ok: false, error: 项目单 ? 线拒.replace("客户的业务线", "项目的业务线") : 线拒 };
   // E-926 二：公海转回冷却（先回收暂停、再冷却）：这笔里有被收回过的、冷却期内的，接手人不能是原负责人
   {
     const 经上级 = h.byUserId !== h.fromUserId;
     const 冷 = (h.kind === "离职" && h.way === "全部" ? await 名下冷却问题(h.fromUserId, me.id, h.byUserId, undefined, 经上级) : null) ?? (await 客户冷却问题(读ids(h.customerIds), me.id, h.byUserId, undefined, 经上级)) ?? (await 项目冷却问题(读ids(h.projectIds), me.id, h.byUserId, undefined, 经上级));
     if (冷) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${冷}）；交接还在等确认，请发起人改接手人或撤回` };
+  }
+  if (项目单) {
+    const r = await 确认项目单(me, h, 单.lineConfirm, 起态 === 待审核 ? (tx) => 过审(tx, h.id, me.id, 审) : undefined);
+    if (!r) return { ok: false, error: 已处理 };
+    if (!r.ok) return r;
+    刷新();
+    return { ok: true, 客户: 0, 说: `已接手 ${r.项目.length} 个项目`, ...(await 尽力读名单([], r.项目)) };
   }
   const b = await getBusiness();
   // 规则、组织在事务外读（事务占着库的唯一连接，事务里读设置会等到超时）

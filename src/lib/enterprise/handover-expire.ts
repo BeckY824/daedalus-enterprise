@@ -25,6 +25,7 @@ import { 审核人们 } from "./handover-review";
 import { 待审核, 已作废, 在路上条件, 读ids } from "./handover-db";
 
 import { 移交作废天数 } from "./handover-expire-days";
+import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物 } from "./handover-object";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 待我接手链接, 待我审核链接 } from "./handover-link";
 
@@ -47,7 +48,7 @@ const 预告汇总种: 汇总种 = {
 };
 const 作废汇总种: 汇总种 = {
   种: "作废", 类名: "移交申请已作废", kind: "交接",
-  文: (条们) => ({ 标题: `${条们.length} 笔移交申请已自动作废`, 正文: ["这几笔移交申请因超时没人处理，已自动作废，客户仍在原负责人名下：", ...列项(条们)].join("\n"), 链接: "/customers" }),
+  文: (条们) => ({ 标题: `${条们.length} 笔移交申请已自动作废`, 正文: ["这几笔移交申请因超时没人处理，已自动作废，都还在原负责人名下：", ...列项(条们)].join("\n"), 链接: "/customers" }),
 };
 
 /**
@@ -68,7 +69,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
       await 看全部(() =>
         prisma.entHandover.findMany({
           where: { kind: "转让", status: 在路上条件, createdAt: { lte: 预告线 } },
-          select: { id: true, fromUserId: true, toUserId: true, byUserId: true, customerIds: true, createdAt: true, status: true, reviewerId: true, reviewedAt: true },
+          select: { id: true, kind: true, fromUserId: true, toUserId: true, byUserId: true, customerIds: true, projectIds: true, createdAt: true, status: true, reviewerId: true, reviewedAt: true },
           orderBy: { createdAt: "asc" },
           take: 200,
         }),
@@ -97,7 +98,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
       const 发起人 = 人.get(h.byUserId);
       const 接手人 = 人.get(h.toUserId);
       const ids = 读ids(h.customerIds);
-      const 几位 = ids.length ? ` ${ids.length} 位客户` : "客户";
+      const 物 = 移交物(h), 几位 = 是项目单(h) || ids.length ? ` ${移交几个(h)}` : "客户";
       const 预告键 = 键of(h);
       // 待审核：接手人还不知道这笔，只找审核人和发起人
       const 待审 = h.status === 待审核;
@@ -113,7 +114,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
             await 轮.记([u.id], 预告汇总种, 给发起人 ? `你移交给 ${接手人?.name ?? ""} 的${几位}` : `${发起人?.name ?? ""} 移交给 ${接手人?.name ?? ""} 的${几位}`, {
               kind: "交接",
               title: 给发起人 ? `你申请移交给 ${接手人?.name ?? ""} 的${几位}还没审核，${何时}` : `${发起人?.name ?? ""} 申请移交给 ${接手人?.name ?? ""} 的${几位}等你审核，${何时}`,
-              body: 给发起人 ? "到时还没审核，申请自动作废，客户仍在你名下；也可以现在撤回。" : "请审核通过或驳回；到时还没处理，申请自动作废，客户留在原负责人名下。",
+              body: 给发起人 ? `到时还没审核，申请自动作废，${物}仍在你名下；也可以现在撤回。` : `请审核通过或驳回；到时还没处理，申请自动作废，${物}留在原负责人名下。`,
               link: 给发起人 ? "/customers" : 待我审核链接,
               key: 预告键,
             }, 1, false);
@@ -123,7 +124,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
           await 轮.记([u.id], 预告汇总种, 给接手人 ? `${发起人?.name ?? ""} 移交给你的${几位}` : `你移交给 ${接手人?.name ?? ""} 的${几位}`, {
             kind: "交接",
             title: 给接手人 ? `${发起人?.name ?? ""} 申请移交给你的${几位}${何时}，请尽快处理` : `你申请移交给 ${接手人?.name ?? ""} 的${几位}${何时}，请尽快处理`,
-            body: 给接手人 ? "请确认接手或拒绝；到时还没处理，申请自动作废，客户留在原负责人名下。" : "对方还没确认。到时还没处理，申请自动作废，客户仍在你名下；也可以现在撤回，或改接手人。",
+            body: 给接手人 ? `请确认接手或拒绝；到时还没处理，申请自动作废，${物}留在原负责人名下。` : `对方还没确认。到时还没处理，申请自动作废，${物}仍在你名下；也可以现在撤回${是项目单(h) ? "" : "，或改接手人"}。`,
             link: 给接手人 ? 待我接手链接 : "/customers",
             key: 预告键,
           }, 1, 给接手人);
@@ -142,10 +143,10 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
       if (r.count !== 1) continue;
       作废了++;
       await recordAudit({
-        user: 系统, action: "assign", entity: "Customer", entityId: null,
+        user: 系统, action: "assign", entity: 移交审计(h).entity, entityId: null,
         summary: `「${发起人?.name ?? h.byUserId}」申请移交给「${接手人?.name ?? h.toUserId}」的${几位}超过 ${移交作废天数} 天没人处理，申请自动作废，数据留在原负责人名下`,
-        detail: { 交接: h.id, kind: "转让", 状态: 已作废, fromUserId: h.fromUserId, toUserId: h.toUserId, 客户: ids },
-        targets: { ids },
+        detail: { 交接: h.id, kind: "转让", 状态: 已作废, fromUserId: h.fromUserId, toUserId: h.toUserId, ...移交名单(h) },
+        targets: 移交审计(h).targets,
       });
       await prisma.entNotice.updateMany({ where: { dedupeKey: { in: [`handover:${h.id}:发起`, `handover:${h.id}:审核`] }, readAt: null }, data: { readAt: 现在 } });
       // F-077：超时作废也告诉接手人（原来只通知申请人）：等确认的那条已标已读，再给一条「已作废、不用确认」站内（飞书照开关）。
@@ -154,7 +155,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
         await notify([h.toUserId], {
           kind: "交接",
           title: `${发起人?.name ?? ""} 申请移交给你的${几位}已因超过 ${移交作废天数} 天没处理自动作废${await 交接客户名(ids)}`,
-          body: "不用再确认，客户仍在原负责人名下。",
+          body: `不用再确认，${物}仍在原负责人名下。`,
           link: "/customers",
           key: `handover:${h.id}:作废:接手`,
         });
@@ -163,7 +164,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
         await 轮.记([h.byUserId], 作废汇总种, `你移交给 ${接手人?.name ?? ""} 的${几位}`, {
           kind: "交接",
           title: `你申请移交给 ${接手人?.name ?? ""} 的${几位}已作废${await 交接客户名(ids)}`,
-          body: `因超过 ${移交作废天数} 天没处理，这笔移交申请已自动作废，客户仍在你名下；需要的话可以重新申请。`,
+          body: `因超过 ${移交作废天数} 天没处理，这笔移交申请已自动作废，${物}仍在你名下；需要的话可以重新申请。`,
           link: "/customers",
           key: 移交作废键(h.id),
         });
