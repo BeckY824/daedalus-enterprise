@@ -53,14 +53,23 @@ async function 在场段们(page: Page) {
  * 每推一格让浏览器画两帧真帧（装假钟前先存下原生 rAF），懒挂载的观察器和排版才跟得上。
  */
 const 装假钟 = async (page: Page) => {
-  await page.addInitScript(() => { (window as unknown as { __真帧: typeof requestAnimationFrame }).__真帧 = window.requestAnimationFrame.bind(window); });
+  // 真帧等不到（和别的浏览器用例挤在一台机器上，页面整段不出帧）最多等 250 毫秒真时间就往下走：GitHub 上卡死过两次，各 25 分钟
+  await page.addInitScript(() => {
+    const 帧 = window.requestAnimationFrame.bind(window), 等 = window.setTimeout.bind(window);
+    (window as unknown as { __两帧: () => Promise<void> }).__两帧 = () => new Promise<void>((好) => { 等(好, 250); 帧(() => 帧(() => 好())); });
+  });
   await page.clock.install();
 };
 const 格 = 200;
 async function 走(page: Page, 毫秒: number) {
+  let 钟: NodeJS.Timeout | undefined;
+  const 到点 = new Promise<never>((_, 坏) => { 钟 = setTimeout(() => 坏(new Error(`页面 60 秒没往下走（在走 ${毫秒} 毫秒假时间）`)), 60_000); });
+  try { await Promise.race([走一段(page, 毫秒), 到点]); } finally { clearTimeout(钟); }
+}
+async function 走一段(page: Page, 毫秒: number) {
   for (let 过 = 0; 过 < 毫秒; 过 += 格) {
     await page.clock.runFor(Math.min(格, 毫秒 - 过));
-    await page.evaluate(() => new Promise<void>((好) => { const 帧 = (window as unknown as { __真帧: typeof requestAnimationFrame }).__真帧; 帧(() => 帧(() => 好())); }));
+    await page.evaluate(() => (window as unknown as { __两帧: () => Promise<void> }).__两帧());
   }
 }
 

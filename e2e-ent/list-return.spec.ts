@@ -254,7 +254,8 @@ test("项目列表（列表视图）：筛选 + 第 2 页，滚下去点进项�
   const 表格行 = page.locator("main tr.ant-table-row").filter({ hasText: 项目列表前缀 });
   await expect(表格行.first()).toBeVisible();
   await expect(page.locator("main .pipe-card")).toHaveCount(0);
-  await page.evaluate(() => window.scrollTo(0, 420));
+  // 第一行刚露出来时页面还没撑高，滚一下会停在 0：滚到位了再往下走
+  await expect.poll(async () => { await page.evaluate(() => window.scrollTo(0, 420)); return 滚到(page); }).toBeGreaterThan(200);
   await 等记下滚动位置(page);
   const y = await 滚到(page);
   expect(y, "项目列表第 2 页要能往下滚").toBeGreaterThan(200);
