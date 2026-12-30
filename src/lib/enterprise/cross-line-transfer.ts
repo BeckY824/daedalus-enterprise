@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 公海前负责人们 } from "@/lib/owner-log-db";
-import { 算市场转客户 } from "./market-transfer";
+import { 算市场转客户, 原负责人在市场手里 } from "./market-transfer";
 import { 是系统管理员of, 直属上级of, type 组织 } from "./org-core";
 import { 条线范围of } from "./line-viewer";
 import { 算跨线, 对确认, type 线确认 } from "./cross-line-confirm";
@@ -60,4 +60,20 @@ export async function 转客户跨线(
   }
   const 拒 = 对确认(位们, 确认 as 线确认[] | undefined);
   return 拒 ? { 拒 } : { 线: (确认 ?? []) as 线确认[] };
+}
+
+/**
+ * 项目改负责人（项目不在公海时用）。null = 不走确认（原负责人是市场成员，或不需确认也没交确认），照旧守卫；
+ * 放行 = { 线 }；拒 = { 拒 }，一行都别写
+ */
+export async function 转项目跨线(
+  db: Prisma.TransactionClient, org: 组织, 我: string, 接手人: string, 项目: { id: string; ownerId: string }, 确认: unknown,
+): Promise<{ 拒: string } | { 拒?: undefined; 线: 线确认[] } | null> {
+  if (原负责人在市场手里(org, 项目.ownerId)) return null;
+  const 位们 = await 算跨线(接手人, { 项目: [项目.id] }, db, org);
+  const 需 = 位们.some((x) => x.需确认);
+  if (需 && !能发起跨线(org, 我, 项目.ownerId)) return { 拒: 请上级转话 };
+  const 拒 = 对确认(位们, 确认 as 线确认[] | undefined);
+  if (拒) return { 拒 };
+  return 需 ? { 线: 确认 as 线确认[] } : null;
 }
