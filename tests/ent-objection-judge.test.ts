@@ -138,9 +138,14 @@ describe("待我裁定 + 裁定的规矩", () => {
     // 外贸那单：同一位提交人（同事）在外贸客户里也有项目，外贸销售管理转给接手人
     const 外客 = await 客户(外销售.id, { bizLine: "外贸" });
     await 项目(外客.id, 外销售.id);
+    const 外自项 = (await prisma.project.findFirstOrThrow({ where: { customerId: 外客.id } })).id;
     const 外转 = await 项目(外客.id, 同事.id, { bizLine: "外贸" }); // 1212A-70h：项目标外贸才跟着外贸客户走（没标按负责人的线 = 同事是内贸，会被当别线项目留下）
     当(外组长);
-    const r = await assignSalesOwner([外客.id], 外接手.id, null, undefined, { 说明: "外贸线转让", 随转: [外转.id] });
+    const r = await assignSalesOwner([外客.id], 外接手.id, null, undefined, { 说明: "外贸线转让", 随转: [外转.id], 确认: [
+      { 种: "客户", id: 外客.id, 原负责人: 外销售.id, 原线: "外贸", 新线: "外贸" },
+      { 种: "项目", id: 外自项, 原负责人: 外销售.id, 原线: null, 新线: "外贸" },
+      { 种: "项目", id: 外转.id, 原负责人: 同事.id, 原线: "外贸", 新线: "外贸" },
+    ] });
     expect(r).toMatchObject({ ok: true, updated: 1 });
     const 外项目行 = (await prisma.entTransferObjection.findMany({ where: { customerId: 外客.id } })).find((x) => x.kind === "项目")!;
     expect(外项目行).toBeTruthy();
@@ -664,17 +669,13 @@ describe("裁定人按当前组织重算（审查 M3，口径 A2 / B1）", () =>
     await prisma.entMember.update({ where: { userId: 线总管.id }, data: { line: "外贸" } });
     const a = await 客户(销售.id, { bizLine: "内贸" });
     当(组长);
-    // 1212A-70：新规则（E-1246：接手人没设业务线也拒，系统管理员也不例外）下，没设线的系统管理员接不了有线的客户 → 直接转给他被拒，客户不动、不写异议行
-    const 转 = await assignSalesOwner([a.id], 老板.id, null, undefined, { 说明: "转给唯一的管理员" });
-    expect(转).toMatchObject({ ok: false, error: expect.stringContaining("接手人还没设业务线") });
+    // E-1767：没设线但有业务角色 = 两边都做，能接；没有业务角色的人照旧拒，客户不动、不写异议行
+    const 无角色 = await 建("norole");
+    const 拒 = await assignSalesOwner([a.id], 无角色.id, null, undefined, { 说明: "转给没有业务角色的人" });
+    expect(拒).toMatchObject({ ok: false });
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: a.id } })).salesOwnerId).toBe(销售.id);
     expect(await 行们()).toHaveLength(0);
-    // 「本人接手、本人裁定」现在没有入口能走到（存量数据里的接手人可能是没设线的系统管理员）：先正常转给同线接手人，再直接改库把接手人造成唯一系统管理员，保留原来的覆盖
-    expect(await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "转给唯一的管理员" })).toMatchObject({ ok: true });
-    const 行0 = (await 行们()).find((r) => r.kind === "客户")!;
-    await prisma.entTransferObjection.update({ where: { id: 行0.id }, data: { toOwnerId: 老板.id } });
-    await prisma.customerOwnerLog.updateMany({ where: { id: 行0.ownerLogId ?? "" }, data: { toOwnerId: 老板.id } });
-    await prisma.customer.update({ where: { id: a.id }, data: { salesOwnerId: 老板.id } });
+    expect(await assignSalesOwner([a.id], 老板.id, null, undefined, { 说明: "转给唯一的管理员" })).toMatchObject({ ok: true });
     const 行 = (await 行们()).find((r) => r.kind === "客户")!;
     await 提(行, 销售);
     const 待 = await 待我裁定(老板.id);

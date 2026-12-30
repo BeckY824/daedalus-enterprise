@@ -213,12 +213,12 @@ describe("批量转让", () => {
     expect(单).toMatchObject({ ok: false, error: expect.stringContaining("业务线") });
     expect(await 以(上级, () => 批转([id], 丁.id))).toEqual({ ok: true, 转了: 0, 没成: [{ 原因: (单 as { error: string }).error, 个数: 1 }] });
   });
-  it("接手人没设业务线：拒，和单个转让同一句话", async () => {
-    await 设线(丙, null);
+  it("接手人没设业务角色：拒，和单个转让同一句话（有角色没设线 = 两边都做，能接，T-1755）", async () => {
+    await raw.entMember.delete({ where: { userId: 丙.id } });
     const [c] = await 多个客户(乙.id, 1);
     const id = await 项目(乙.id, c, "没设线");
     const 单 = await 以(上级, () => 编辑项目(id, { ownerId: 丙.id }));
-    expect(单).toMatchObject({ ok: false, error: expect.stringContaining("接手人还没设业务线") });
+    expect(单).toMatchObject({ ok: false, error: expect.stringContaining("还没设业务角色") });
     expect(await 以(上级, () => 批转([id], 丙.id))).toEqual({ ok: true, 转了: 0, 没成: [{ 原因: (单 as { error: string }).error, 个数: 1 }] });
     expect(await 负责人们([id])).toEqual([乙.id]);
   });

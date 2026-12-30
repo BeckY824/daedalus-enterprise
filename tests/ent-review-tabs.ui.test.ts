@@ -161,7 +161,8 @@ it("沟通：方式下拉写 m=、选「全部方式」去掉 m；时间分段�
   expect(await 去了(page)).toEqual([
     "/overview?tab=talk&ownerId=u1&t=30&m=WECHAT",
     "/overview?tab=talk&ownerId=u1&t=30",
-    expect.stringMatching(/^\/overview\?tab=talk&ownerId=u1&t=\d+&m=VISIT$/),
+    // 连着点：接着上一步没落定的地址往下改（T-1765 pending-params），刚去掉的方式不会又带回来
+    expect.stringMatching(/^\/overview\?tab=talk&ownerId=u1&t=\d+$/),
   ]);
   await page.close();
 });

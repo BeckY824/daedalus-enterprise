@@ -34,8 +34,8 @@ describe("D-1 底子：去卡影、圆角 20、看板列、390 顶栏", () => {
     expect(根.get("--page-bg")).toBe("var(--panel)");
     expect(根.get("--rail-bg")).toBe("var(--workbench)");
     expect(根.get("--mod-line")).toBe("var(--line)");
-    expect(根.get("--pop-bg"), "玻璃版浮层半透明（12-25 改版）；系统减少透明度时退回实底").toBe("rgb(255 255 255 / 97%)");
-    有规则("html:root:not([data-mode=\"dark\"])", "--pop-bg: var(--panel)");
+    expect(根.get("--pop-bg"), "玻璃版浮层半透明（12-25 改版）；系统减少透明度、老电脑时退回实底").toBe("rgb(255 255 255 / 97%)");
+    有规则("html:root:where(.solid-bg):not([data-mode=\"dark\"])", "--pop-bg: var(--panel)");
   });
 
   it("16a 卡片和列表表格卡读 --r-mod，不再借浮层的 --r-pop", () => {

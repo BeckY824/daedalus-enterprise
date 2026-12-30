@@ -207,16 +207,24 @@ describe("二 改成别线（客户 / 项目）", () => {
 
 describe("三 同一次改业务线又改负责人：按新线判负责人", () => {
   it("项目：线从外贸改内贸同时换给内贸的人 → 过（以前按库里旧线误拦）；线改成外贸同时换给内贸的人 → 拒", async () => {
-    const 过 = await 以(系统管理员, () => 编辑项目(ids.pM1, { 业务线: "内贸", ownerId: 内乙.id }));
+    // E-1747：同时换线和负责人算跨线，不带确认拒
+    const 未确认 = await 以(系统管理员, () => 编辑项目(ids.pM1, { 业务线: "内贸", ownerId: 内乙.id }));
+    expect(String((未确认 as { error?: string }).error)).toContain("还没选业务线");
+    expect((await prisma.project.findUnique({ where: { id: ids.pM1 } }))).toMatchObject({ bizLine: "外贸", ownerId: 外甲.id });
+    const 过 = await 以(系统管理员, () => 编辑项目(ids.pM1, { 业务线: "内贸", ownerId: 内乙.id, 确认: [{ 种: "项目", id: ids.pM1, 原负责人: 外甲.id, 原线: "外贸", 新线: "内贸" }] }));
     expect(过.ok).toBe(true);
     expect((await prisma.project.findUnique({ where: { id: ids.pM1 } }))).toMatchObject({ bizLine: "内贸", ownerId: 内乙.id });
+    // E-1747：线改成外贸同时换给内贸的人，不带确认拒
     const 拒 = await 以(系统管理员, () => 编辑项目(ids.pM2, { 业务线: "外贸", ownerId: 内乙.id }));
     expect(拒).toMatchObject({ ok: false });
-    expect(String((拒 as { error: string }).error)).toContain("邀请他做组员");
+    expect(String((拒 as { error: string }).error)).toContain("还没选业务线");
     expect((await prisma.project.findUnique({ where: { id: ids.pM2 } }))).toMatchObject({ bizLine: "内贸", ownerId: 内甲.id });
   });
   it("项目：线改成外贸同时换给外贸的人 → 过（旧线内贸会误拦）", async () => {
-    const 过 = await 以(系统管理员, () => 编辑项目(ids.pM2, { 业务线: "外贸", ownerId: 外甲.id }));
+    const 未确认 = await 以(系统管理员, () => 编辑项目(ids.pM2, { 业务线: "外贸", ownerId: 外甲.id }));
+    expect(String((未确认 as { error?: string }).error)).toContain("还没选业务线");
+    expect((await prisma.project.findUnique({ where: { id: ids.pM2 } }))).toMatchObject({ bizLine: "内贸", ownerId: 内甲.id });
+    const 过 = await 以(系统管理员, () => 编辑项目(ids.pM2, { 业务线: "外贸", ownerId: 外甲.id, 确认: [{ 种: "项目", id: ids.pM2, 原负责人: 内甲.id, 原线: "内贸", 新线: "外贸" }] }));
     expect(过.ok).toBe(true);
   });
 });

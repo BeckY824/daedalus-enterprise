@@ -126,6 +126,12 @@ describe("二、AI 问数：财务查提成 / 提成分配表有行", () => {
   };
 
   it("两位财务查提成、提成分配都能查到「编造订单一」（财务管理开 / 关都一样）；非负责人的销售仍然一行都没有", async () => {
+    // 提成分配表只列组员那几行（负责人拿剩下的，T-1750）
+    const 组员 = await 造人("m1", "测试组员", "SALES", "sales");
+    await prisma.projectMember.create({ data: { projectId: 项目id, userId: 组员.id, inviteStatus: "JOINED" } });
+    await prisma.entCommissionSplit.create({ data: { projectId: 项目id, userId: 组员.id, percent: 30, setById: 管.id } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
     for (const 开着 of [true, false]) {
       await 开(开着);
       for (const 表 of ["提成", "提成分配"]) {
