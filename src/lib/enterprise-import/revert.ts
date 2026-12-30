@@ -607,7 +607,7 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
           } catch (e) {
             if (!(e instanceof 不动)) throw e;
             await tx.entImportRow.update({ where: { id: row.id }, data: { undo: e instanceof 移交留 ? 移交留下 : "留下" } });
-            const 这条: 留下明细 = { 实体: row.entity as 实体, 外部ID: row.externalId, 名称: await 名称(tx, row.entity as 实体, row.targetId, 解(row.written, {})), 原因: e.message };
+            const 这条: 留下明细 = { 实体: row.entity as 实体, 外部ID: row.externalId, 名称: (await 名称(tx, row.entity as 实体, row.targetId, 解(row.written, {}))).replace(row.targetId, "没名字的那条"), 原因: e.message };
             留.push(这条);
             if (row.entity !== "customer" || !(e instanceof 移交留)) continue;
             // 项目那趟之后才发起的移交：已经撤了的项目改回来，跟客户一起留下（T-0935）

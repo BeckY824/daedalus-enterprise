@@ -999,7 +999,7 @@ describe("导入整批撤回", () => {
       const 单 = await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: mergeId } });
       await raw.entCustomerMerge.update({ where: { id: mergeId }, data: { fromName: 名, detail: 单.detail.replaceAll("留下的", 名) } });
       await raw.project.updateMany({ where: { id: { in: [a, b] } }, data: { name: 名, ...(进公海 ? { pooledAt: 单.at } : {}) } });
-      const 话 = (await 撤回一批(批.id, { id: 老板.id, name: 老板.name })).留下.map((x) => x.原因).join("\n");
+      const 话 = (await 撤回一批(批.id, { id: 老板.id, name: 老板.name })).留下.map((x) => `${x.名称}：${x.原因}`).join("\n");
       expect(话).toContain("未撤");
       for (const 不许 of [a, b, "13800000177"]) expect(话).not.toContain(不许);
       if (!名) expect(话.match(/「另一个项目」/g)).toHaveLength(2);
