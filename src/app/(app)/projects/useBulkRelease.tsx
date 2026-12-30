@@ -6,8 +6,7 @@ import { useRouter } from "next/navigation";
 import { 问后果 } from "@/components/dialog-host";
 import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
 import { 预告话 } from "@/lib/enterprise/release-cap-words";
-import { 退回原因选项 } from "../customers/pool-actions";
-import { 批量退回题, 批量退回确认门槛 } from "../customers/usePoolReturnConfirm";
+import { 批量退回题, 批量退回确认门槛 } from "@/lib/batch-release-words";
 import { 批量项目退回预告, 批量放回项目公海 } from "./bulk-release-actions";
 
 /** 项目列表勾选后的「退回公海」（T-1760，只退勾的项目）。勾里一个都退不了就不摆（P-公海-05） */
@@ -16,7 +15,8 @@ export function useBulkRelease() {
   const { message } = App.useApp();
   const 门槛 = useReasonGate();
   async function 退(ids: string[], 能退数: number, 清空: () => void) {
-    const [选项, 预] = await Promise.all([退回原因选项().catch(() => []), 批量项目退回预告(ids).catch(() => null)]);
+    const 预 = await 批量项目退回预告(ids).catch(() => null);
+    const 选项 = 预?.原因选项 ?? [];
     let 话 = "";
     const 成了 = await 问后果({
       题: 批量退回题(能退数, `把 ${能退数} 个项目退回公海`).replace("家客户", "个项目"),

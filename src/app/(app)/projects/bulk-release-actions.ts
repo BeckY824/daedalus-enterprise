@@ -4,6 +4,7 @@
 import { requireUser } from "@/lib/auth";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 算放回额度 } from "@/lib/enterprise/release-cap";
+import { 可选项 } from "@/lib/enterprise/dict";
 import { 单条退回预告 } from "@/lib/enterprise/return-judge";
 import { 放回项目公海 } from "./actions";
 
@@ -13,7 +14,7 @@ export type 批量退回结果 =
   | { ok: true; 退了: number; 挂审批: number; 没成: { 原因: string; 个数: number }[] }
   | { ok: false; error: string };
 
-/** 框打开前的预告：几个会挂待上级审批；勾里有线索要先判断的，选项只问一遍（E-1564） */
+/** 框打开前的预告：退回原因选项；几个会挂待上级审批；勾里有线索要先判断的，选项只问一遍（E-1564） */
 export async function 批量项目退回预告(ids: string[]) {
   const me = await requireUser();
   const 们 = [...new Set(ids)].slice(0, 一次最多);
@@ -22,7 +23,7 @@ export async function 批量项目退回预告(ids: string[]) {
     线索判断 = (await 单条退回预告(me, id)).线索判断;
     if (线索判断) break;
   }
-  return { ...(await 算放回额度(me, 们.length, "project", 们)), 线索判断 };
+  return { ...(await 算放回额度(me, 们.length, "project", 们)), 线索判断, 原因选项: await 可选项("recycle") };
 }
 
 export async function 批量放回项目公海(ids: string[], 原因?: string | null, 线索判断?: unknown): Promise<批量退回结果> {

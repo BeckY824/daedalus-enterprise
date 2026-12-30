@@ -90,6 +90,9 @@ afterEach(() => {
 });
 
 describe("批量退回公海", () => {
+  // 固定时钟只罩这一组（额度按「今天」数）；放到全文件会让批量转让一组转不动
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(Date.UTC(2099, 0, 6, 4)); });
+  afterEach(() => { vi.useRealTimers(); });
   const 在公海 = async (ids: string[]) => (await raw.project.findMany({ where: { id: { in: ids }, pooledAt: { not: null } }, select: { id: true } })).map((p) => p.id).sort();
   it("只退勾的：同一位客户的别的项目、客户本身不动", async () => {
     const [甲客, 乙客] = await 多个客户(乙.id, 2);
@@ -153,7 +156,7 @@ describe("批量转让", () => {
     const 完 = await 项目(乙.id, c, "结束");
     const 海 = await 项目(乙.id, c, "公海");
     await raw.project.update({ where: { id: 完 }, data: { result: "丢单" } });
-    await raw.project.update({ where: { id: 海 }, data: { pooledAt: new Date() } });
+    await raw.project.update({ where: { id: 海 }, data: { pooledAt: new Date(0) } });
     const r = await 以(上级, () => 批量转让项目([好, 本, 完, 海], 丙.id));
     expect(r).toEqual({ ok: true, 转了: 1, 没成: [{ 原因: "本来就是接手人负责", 个数: 1 }, { 原因: "项目已结束", 个数: 1 }, { 原因: "项目在公海里，要走分配", 个数: 1 }] });
     expect(await 负责人们([好, 完, 海])).toEqual([丙.id, 乙.id, 乙.id]);
