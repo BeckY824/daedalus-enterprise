@@ -180,6 +180,10 @@
 :root:root .cli-head-pop-l:empty { display: none; }
 :root:root .cli-head-pop-l { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3) var(--s4); }
 :root:root .cli-head-pop-l > * { margin: 0; }
+/* 欢迎态抽屉「今天」的行（TodayRows，T-1690）：样子同首页提醒行 */
+.home-today-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--line-soft); border-radius: var(--r-ctl); background: var(--panel); min-width: 0; }
+.home-today-row-t { font-weight: var(--fw-strong); color: var(--ink); white-space: nowrap; }
+.home-today-row-a { white-space: nowrap; margin-inline-start: auto; }
 /* 浮层里每条的说明独占一行（3703 补点：390 浮层行宽 342，说明按 flex-basis 200 只剩约 200，「指定回复 3 天前 21:00 – 11 月 25 日 22:00」不折行的时间串 249 宽，顶出浮层横滚） */
 :root:root .cli-head-pop .home-cth-todo-s { flex-basis: 100%; }
 /* 待办列表照「消息」面板：分段、组标题、圆类型图标都用它的 notice- 类，这里只写待办行自己的 */
