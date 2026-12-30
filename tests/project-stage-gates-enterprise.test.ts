@@ -39,7 +39,7 @@ describe("企业版三大阶段的门", () => {
   beforeEach(async () => {
     // 注入固定时钟：用例和服务端读同一个「今天」；只假 Date，定时器留真的（连库要用）
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(1_800_000_000_000);
+    vi.setSystemTime(1_700_000_000_000);
     await resetDb();
     invalidateSettingsCache();
     老板 = await 人("boss", "ADMIN");
