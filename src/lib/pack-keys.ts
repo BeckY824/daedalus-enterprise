@@ -5,7 +5,7 @@ import { 没装的 } from "@/lib/packs-off";
 
 const 包的键: Record<包名, readonly 能力key[]> = {
   财务: ["commission", "finance-mgmt", "invoice-ocr", "multi-contract", "settle-pick", "settle-base-off", "payment-fx", "invoice-by-amount", "receipt-ocr", "finance-board", "contract-ocr", "finance-proof"],
-  教练: ["coach-recording", "coach-topic", "recording-star", "script-library", "coach-desk", "skill-score"],
+  教练: ["coach-recording", "coach-topic", "recording-star", "script-library", "coach-desk", "skill-score", "playbook"],
   飞书: ["feishu-inbound", "feishu-notice-card"],
   渠道: ["channel"],
   看板: ["review-card"],

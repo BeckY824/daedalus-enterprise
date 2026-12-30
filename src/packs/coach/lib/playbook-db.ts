@@ -5,6 +5,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 包库带原始 } from "@/lib/pack-db";
+import { 打法写 } from "@/lib/team-scope";
 import type { 一条打法, 打法层 } from "@/lib/playbook-slot";
 
 const prisma = 包库带原始("教练");
@@ -53,7 +54,7 @@ class 拒 extends Error {}
 
 async function 事务<T>(fn: (tx: 库) => Promise<T>): Promise<T | { ok: false; error: string }> {
   try {
-    return await prisma.$transaction((tx) => fn(tx as 库), { maxWait: 10_000, timeout: 15_000 });
+    return await 打法写(() => prisma.$transaction((tx) => fn(tx as 库), { maxWait: 10_000, timeout: 15_000 }));
   } catch (e) {
     if (e instanceof 拒) return { ok: false, error: e.message };
     throw e;
@@ -105,7 +106,7 @@ export async function 存草稿(人: 操作人, 入: 草稿入, 现在: Date): P
 
     if (!旧) {
       const 条 = await tx.entPlaybook.create({ data: { ...条项, layer: 入.层, authorId: 作者, createdAt: 现在, updatedAt: 现在 } });
-      const 版 = await tx.entPlaybookVersion.create({ data: { ...版项, playbookId: 条.id, no: 1, status: "草稿", createdAt: 现在 } });
+      const 版 = await tx.entPlaybookVersion.create({ data: { ...版项, editorId: 人.id, playbookId: 条.id, no: 1, status: "草稿", createdAt: 现在 } });
       await 记(tx, 人, "create", 条.id, `新建打法「${条项.title}」第 1 版草稿`);
       return { ok: true as const, id: 条.id, versionId: 版.id, 第几版: 1 };
     }
@@ -117,12 +118,12 @@ export async function 存草稿(人: 操作人, 入: 草稿入, 现在: Date): P
     if (旧.liveVersion !== null && 条项变了) throw new 拒("已生效的打法不能改标题、业务线、阶段和什么情况用；要改请另建一条");
     改到(await tx.entPlaybook.updateMany({ where: { id: 旧.id, deletedAt: null, liveVersion: 旧.liveVersion }, data: { ...条项, updatedAt: 现在 } }));
     if (末?.status === "草稿") {
-      改到(await tx.entPlaybookVersion.updateMany({ where: { id: 末.id, status: "草稿" }, data: 版项 }));
+      改到(await tx.entPlaybookVersion.updateMany({ where: { id: 末.id, status: "草稿" }, data: { ...版项, editorId: 人.id } }));
       await 记(tx, 人, "update", 旧.id, `改打法「${条项.title}」第 ${末.no} 版草稿`);
       return { ok: true as const, id: 旧.id, versionId: 末.id, 第几版: 末.no };
     }
     const no = (末?.no ?? 0) + 1;
-    const 版 = await tx.entPlaybookVersion.create({ data: { ...版项, playbookId: 旧.id, no, status: "草稿", createdAt: 现在 } });
+    const 版 = await tx.entPlaybookVersion.create({ data: { ...版项, editorId: 人.id, playbookId: 旧.id, no, status: "草稿", createdAt: 现在 } });
     await 记(tx, 人, "create", 旧.id, `打法「${条项.title}」出第 ${no} 版草稿`);
     return { ok: true as const, id: 旧.id, versionId: 版.id, 第几版: no };
   });
@@ -160,7 +161,7 @@ async function 定稿(人: 操作人, 入: 审入, 现在: Date, 结论: { statu
   if (!能不能审(人, 入.能审)) return { ok: false, error: "你不能审打法" };
   return 事务(async (tx): Promise<结果> => {
     const { 版, 条 } = await 读版(tx, 入.versionId);
-    if (条.authorId === 人.id) throw new 拒("自己写的要由别人审");
+    if (条.authorId === 人.id || 版.editorId === 人.id) throw new 拒("自己写的要由别人审");
     const 还是那次 = { id: 版.id, status: "待审", submittedAt: 入.送审于 };
     if (条.authorId && !(await 在用(tx, 条.authorId))) {
       改到(await tx.entPlaybookVersion.updateMany({ where: 还是那次, data: { status: "作废" } }));
@@ -228,5 +229,34 @@ export async function 取生效的(问: { 层?: 存打法层; 作者?: string; �
     const v = 版表.get(x.id);
     if (!v) return [];
     return [{ id: x.id, 层: x.layer as 打法层, 标题: x.title, 怎么判断: v.judge, 怎么说: v.say, 不许说: v.avoid, 出处: { 作者: x.authorId ? (名表.get(x.authorId) ?? null) : null, 第几版: v.no } }];
+  });
+}
+
+/** 动作判身份用：这一条在哪一层（按版本或按条目查） */
+export async function 查层(问: { id: string } | { versionId: string }): Promise<存打法层 | null> {
+  const id = "id" in 问 ? 问.id : (await prisma.entPlaybookVersion.findUnique({ where: { id: 问.versionId }, select: { playbookId: true } }))?.playbookId;
+  if (!id) return null;
+  return ((await prisma.entPlaybook.findFirst({ where: { id, deletedAt: null }, select: { layer: true } }))?.layer as 存打法层 | undefined) ?? null;
+}
+
+/**
+ * 列打法：能写这一条的人看全部版本；把关人看得到待审和生效过的版本；其他人只看得到已生效的那一版，不带草稿和退回意见。
+ */
+export async function 列(谁: { id: string; 能写行业: boolean; 能写教练: boolean; 能审: boolean }) {
+  const 条们 = await prisma.entPlaybook.findMany({ where: { deletedAt: null }, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 取打法上限 });
+  const 版们 = await prisma.entPlaybookVersion.findMany({ where: { playbookId: { in: 条们.map((x) => x.id) } }, orderBy: { no: "desc" } });
+  const 名表 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(条们.flatMap((x) => (x.authorId ? [x.authorId] : [])))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  return 条们.flatMap((x) => {
+    const 是我的 = x.layer === "行业" ? 谁.能写行业 : 谁.能写教练 && x.authorId === 谁.id;
+    const 版本 = 版们.filter((v) => v.playbookId === x.id && (是我的 || v.no === x.liveVersion || (谁.能审 && (v.status === "待审" || v.status === "生效过"))));
+    if (!版本.length) return [];
+    return [{
+      id: x.id, 层: x.layer as 存打法层, 标题: x.title, 业务线: x.bizLine, 阶段: x.stage, 信号: x.signal,
+      作者id: x.authorId, 作者: x.authorId ? (名表.get(x.authorId) ?? null) : null, 生效版: x.liveVersion,
+      版本: 版本.map((v) => ({
+        id: v.id, 第几版: v.no, 状态: v.status, 怎么判断: v.judge, 怎么说: v.say, 不许说: v.avoid,
+        ...(是我的 || 谁.能审 ? { 送审于: v.submittedAt, 退回意见: v.rejectNote } : {}),
+      })),
+    }];
   });
 }

@@ -39,9 +39,9 @@ export function agent端口(装: (包: 包名) => boolean = 装着) {
     删回款: async (...参: Parameters<typeof 删回款>): Promise<Awaited<ReturnType<typeof 删回款>> | { ok: false; error: string }> =>
       装("财务") ? 删回款(...参) : { ok: false, error: "这家没装财务，不能撤回款" },
     /** 问怎么回时带的打法（T-1642）；教练没装回空 */
-    取打法: (async () => {
+    取打法: (async (问) => {
       if (!装("教练")) return [];
-      return []; // 甲刀 T-0670 的 取生效的 接在这里
+      return (await import("@/packs/coach/lib/playbook-take")).取打法们(问);
     }) as 打法口,
     录音点评开着: async () => (装("教练") ? 录音点评开着() : false),
     /** 复盘页「沟通」的有效 / 无效数；看板没装回 null */
