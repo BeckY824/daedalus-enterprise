@@ -54,6 +54,7 @@ const 装配表们 = ["src/packs/agent-ports.ts", "src/packs/agent-slots.ts", "s
 const 可引装配表的底座 = [
   "src/lib/agent/apply-project.ts",
   "src/lib/agent/follow-board.ts",
+  "src/lib/agent/material.ts",
   "src/lib/agent/paste-autofill.ts",
   "src/lib/agent/project-node-hints.ts",
   "src/lib/agent/query.ts",
