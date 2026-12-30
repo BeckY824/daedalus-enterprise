@@ -33,10 +33,10 @@ function 上级(org: 组织, ownerId: string): string | null {
   return 上 && org.成员.has(上) ? 上 : null;
 }
 
-/** 直属上级那一级（X-37）：没有 / 停用了往上一级找条线总管理，都没有给系统管理员 */
-export function 找直属上级(org: 组织, 客户线: string | null | undefined, ownerId: string): string[] {
+/** 直属上级那一级（X-37）：没有 / 停用了往上一级找条线总管理，都没有给系统管理员。兜 = 往上一级怎么找（冷项目催办只发给看得到的总管理，T-1752） */
+export function 找直属上级(org: 组织, 客户线: string | null | undefined, ownerId: string, 兜?: (线: string | null | undefined, ownerId: string) => string[]): string[] {
   const 上 = 上级(org, ownerId);
-  return 上 ? [上] : 找条线总管理(org, 客户线, ownerId);
+  return 上 ? [上] : 兜 ? 兜(客户线, ownerId) : 找条线总管理(org, 客户线, ownerId);
 }
 
 /** 「已回公海」第 2 次起抄谁（M-公海-28）：原负责人的直属上级，停用了按停用前的上级；不往总管理兜底 */

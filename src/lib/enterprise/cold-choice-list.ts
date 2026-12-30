@@ -8,12 +8,10 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 新功能开着 } from "@/lib/capability";
-import { 首页卡的人 } from "@/lib/project/home-cards-db";
-import { 露客户条件 } from "@/lib/project/list";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 读组织 } from "./org";
-import { 条线范围of } from "./line-viewer";
+import { 冷项目圈, 露的项目们 } from "./cold-visible";
 import { 催办线, 本人在职, 找条线总管理, 找直属上级 } from "./tri-state-people";
 import { 读冷项目们 } from "./tri-state-detail";
 import { 冷项目客户条件 } from "./cold-days";
@@ -71,8 +69,7 @@ export async function 读冷项目列表(me: { id: string; role: string }, 现�
   const 规则 = await 生效组织规则();
   const 档 = 冷档(规则);
   const org = await 读组织();
-  let 圈 = await 首页卡的人(me);
-  if (!圈) { const 线 = 条线范围of(org, me.id); if (线) 圈 = 线.人们; }
+  const 圈 = await 冷项目圈(me, org);
   // 没动静天数不会比「建档到现在」更长：建档的北京日晚于（今天 − 标冷天数）的一定没冷，库里先筛掉（按北京日，和 读冷项目 / 提醒同一把尺，不按钟点，T-0852）
   const 早于 = new Date(`${加天(beijingDay(现在), 1 - 档.标冷)}T00:00:00+08:00`);
   const where = {
@@ -98,10 +95,7 @@ export async function 读冷项目列表(me: { id: string; role: string }, 现�
   const 轮们 = new Map<string, { coldDay: string; deferCount: number; deferNext: number | null }>();
   for (const r of await 分段查(冷的.filter((p) => 天们[p.id] >= 档.三选一).map((p) => p.id), (段) => prisma.entProjectCold.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, coldDay: true, deferCount: true, deferNext: true } }))) 轮们.set(r.projectId, r);
   // 客户不露给我的（圈外 / 只是项目负责人）：客户名写「—」，不借列表露出
-  const 露 = await 露客户条件(me);
-  const 露的 = new Set<string>();
-  if (!露) for (const p of 冷的) 露的.add(p.id);
-  else for (const r of await 分段查(冷的.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...露 }, select: { id: true } }))) 露的.add(r.id);
+  const 露的 = await 露的项目们(me, 冷的.map((p) => p.id));
   const 名们 = new Map((await 分段查([...new Set(冷的.map((p) => p.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 行们: 冷项目表行[] = [];
   const 停id = new Set(停的.map((p) => p.id));
