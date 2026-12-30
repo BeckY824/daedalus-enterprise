@@ -6,6 +6,7 @@ import { 要按方向指定, 指定方向候选表, 指定方向暂停灰显表 
 import { 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
 import { 刚放回过 } from "@/lib/enterprise/pool-just-released";
 import { 两线可选人 } from "@/lib/enterprise/owner-same-line-pick";
+import { 跨线预看 } from "../cross-line-preview";
 
 export async function 转让框料(
   me: Awaited<ReturnType<typeof requireUser>>,
@@ -25,5 +26,5 @@ export async function 转让框料(
   const 转让同线 = 企 && !customer.pool
     ? { ...(await 两线可选人({ 客户: [customer.id] })), 放回过: await 刚放回过(me, [customer.id], [], new Date(), true, customer.salesOwnerId ? [{ id: customer.id, salesOwnerId: customer.salesOwnerId, pool: null }] : undefined).catch((e) => { console.warn("[转让框] 刚收回提示没查到：", e instanceof Error ? e.message : e); return {}; }) }
     : undefined;
-  return { 能自动分, 指定定向, 转让同线 };
+  return { 能自动分, 指定定向, 转让两样: { 转让同线, 跨线预看: 转让同线 ? 跨线预看 : undefined } };
 }

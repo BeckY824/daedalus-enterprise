@@ -1,5 +1,5 @@
 import { 读项目话和联系人负责人, 页面待办计划 } from "./todo-page-data";
-import { 客户移交两样 } from "@/lib/enterprise/handover-waiting"; import { 能报分错线, 客户的分错线 } from "@/lib/enterprise/line-fix"; import { 跨线预看 } from "../cross-line-preview";
+import { 客户移交两样 } from "@/lib/enterprise/handover-waiting"; import { 能报分错线, 客户的分错线 } from "@/lib/enterprise/line-fix";
 import "./detail-1210.css"; import "../merge-soft.css"; import "../../projects/[id]/contract-card.css"; import "../../projects/[id]/timeline.css"; import "../../projects/[id]/proof-card.css"; import "../../projects/[id]/fee-card.css"; import "../../projects/[id]/finance/finance.css"; import "../../projects/[id]/finance/shipment.css"; import "../../projects/[id]/finance/PlatformCard.css"; import "../../projects/[id]/finance/RefundCard.css"; import "../../projects/[id]/finance/StageCard.css"; import "../../projects/[id]/finance/contract-ocr.css"; import "../../projects/[id]/finance/ShipSteps.css"; // 项目页会跳到这里显示同一套卡（T-0832）
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
@@ -395,7 +395,7 @@ export default 名字打码页(async function CustomerDetailPage({
     };
   };
 
-  const { 能自动分, 指定定向, 转让同线 } = await 计("转让框", 转让框料(me, customer, 企));
+  const { 能自动分, 指定定向, 转让两样 } = await 计("转让框", 转让框料(me, customer, 企));
   // 权限组织、仅创建人看得到的各只算一次（只读话、只读横幅、一串按钮判定共用）
   // 兼教练已入组的同事客户（P-教练-26）：只读客户才问，页头「新建项目」和服务端 给客户建项目 同口径
   const 教练建项目 = 企 && !!只读 && (await 计("教练可建项目", 教练可建项目(defaultClient, customer.id)));
@@ -432,7 +432,7 @@ export default 名字打码页(async function CustomerDetailPage({
       sourceLead={sourceLead}
       users={users}
       暂停话们={企 ? 只留候选的暂停话(await 计("暂停置灰话", 暂停置灰话们()), users) : undefined} 待退回异议人={企 ? await 计("手工退回放行", 手工退回放行们(me.id, { customerIds: [customer.id] })) : undefined}
-      转让同线={转让同线} 跨线预看={转让同线 ? 跨线预看 : undefined}
+      {...转让两样}
       channels={channels}
       aiEnabled={aiEnabled}
       上次背调={上次背调}
