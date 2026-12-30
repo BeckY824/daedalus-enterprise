@@ -10,6 +10,7 @@
  *   抽屉：三块卡头（编辑在基本信息卡头），标签无冒号、不折行，空值「—」，投入空态句、无插图
  */
 import { 读全局样式 } from "./css-read";
+import { 开面板勾选 } from "./helpers/click-until";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -349,11 +350,8 @@ it("390 触屏：点按数字条缩写金额出全值；抽屉里「投入产出
 */
 /** 依据（用户 12-25 一轮审看）：负责人写在名下、独立列默认收起；量这一列先从「列」里勾出来 */
 const 开负责人列 = async (page: Page) => {
-  await page.getByRole("button", { name: "选择要显示的列" }).click();
   const 层 = page.locator(".ant-dropdown:not(.ant-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)");
-  await expect.poll(() => page.locator("[class*='-enter-active'], [class*='-appear-active']").count()).toBe(0); // 面板还在展开就点会点空（T-1303）
-  await 层.getByText("负责人", { exact: true }).click();
-  await expect.poll(() => 层.getByRole("checkbox", { name: "负责人", exact: true }).isChecked()).toBe(true);
+  await 开面板勾选(page, page.getByRole("button", { name: "选择要显示的列" }), 层, "负责人");
   await page.keyboard.press("Escape");
   await page.locator(".chan-list .ant-table-thead th", { hasText: "负责人" }).waitFor();
   await page.waitForTimeout(400);

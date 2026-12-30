@@ -4,6 +4,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 下拉选 } from "./helpers/click-until";
 /*
   E-283 第 1 条：项目页「记售后回访」（RecordFollowModal 售后态）加「下次回访（选填）」——
   能排的人（p.能排下次回访：客户负责人、这位客户下项目的负责人）摆日期格，选了保存带 下次回访: YYYY-MM-DD，回执说排在哪天；
@@ -223,10 +224,7 @@ it("登录失效时「新建沟通」框叫先复制：旁边有复制钮，字�
   try {
     await page.evaluate(() => { (window as unknown as { __抛: boolean }).__抛 = true; });
     await 框.getByLabel("做了什么、结论是什么").or(框.getByLabel("沟通内容")).first().fill("聊了报价的事，客户要再看看");
-    await 框.locator('[data-fk="对接联系人"] .ant-select').click();
-    await expect.poll(() => page.locator(".ant-select-dropdown.ant-slide-up-enter, .ant-select-dropdown.ant-slide-up-appear").count()).toBe(0); // 下拉还在展开就点会点空（T-1303）
-    await page.locator(".ant-select-dropdown").getByTitle("联系人甲").click();
-    await expect.poll(() => 框.locator('[data-fk="对接联系人"]').innerText()).toContain("联系人甲");
+    await 下拉选(page, 框.locator('[data-fk="对接联系人"]'), "联系人甲");
     await 框.getByLabel("下一步计划").fill("发报价单");
     await 框.locator(".ant-modal-footer .ant-btn-primary").click();
     await 框.getByText("登录已失效，先复制写好的字").waitFor();
