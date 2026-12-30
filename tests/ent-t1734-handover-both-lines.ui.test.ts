@@ -5,6 +5,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 读全局样式 } from "./css-read";
+import { 表 } from "./t1734-handover-table";
 
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "t1734-both", setup(b) {
@@ -325,4 +326,48 @@ it("在等的客户和项目的客户同名：项目照样能交，数目对", a
 it("客户都单独在等、只剩挂在别人客户上的待办：能交", async () => {
   const 话 = await 弹框话({ ...客户都在等, 其余: { ...无其余, 待办: 1 } });
   expect(话).toContain("1 条挂在别人客户上的待办交给「接手丙」");
+}, 60_000);
+
+it.each(表)("情况表 $名：框里写的行和给谁 = 实际建的笔", async ({ 内, 外, 待办, 线索, 有项目, 笔 }) => {
+  const 侧 = [["内贸", 内], ["外贸", 外]] as const;
+  // 没有可交客户的那条线放一位单独在等的，分线框才出得来
+  const 料 = {
+    线: ["内贸", "外贸"], 单条等确认: 侧.filter(([, v]) => v !== "客").length,
+    等: 侧.map(([l, v]) => (v === "客" ? null : { ...等(l, "别人"), 线: undefined })),
+    项目: 侧.flatMap(([l, v], i) => (v === "项" ? [{ ...两项[i] }] : [])),
+    其余: { 线索, 渠道: 线索, 主渠道: 0, 待办 },
+  };
+  const { page, errors } = await 开(料);
+  try {
+    await 两位都选(page);
+    if (!笔.内贸 && !笔.外贸) { expect(await 交钮(page).isDisabled()).toBe(true); return; }
+    await 交钮(page).click();
+    await page.locator(".ant-modal:visible").waitFor();
+    const 行 = Object.fromEntries(await page.locator(".ant-modal:visible .csq-row").evaluateAll((els) => els.map((e) => [e.querySelector(".csq-tag")!.textContent!, e.querySelector(".csq-t")!.textContent!])));
+    for (const [l, v] of 侧) {
+      const 名 = l === "内贸" ? "接手甲" : "接手丙";
+      if (v === "客") expect(行[l]).toContain(`1 位客户交给「${名}」`);
+      else if (v === "项") expect(行[l]).toContain(`1 个项目交给「${名}」`);
+      else expect(行[l]).toBeUndefined();
+    }
+    const 其余 = [线索 && "1 条线索", 线索 && "1 个渠道", 待办 && !有项目 && "1 条挂在别人客户上的待办"].filter(Boolean).join("、");
+    expect(行["其余"]).toBe(其余 ? `${其余}交给「接手丙」` : undefined);
+    expect(行["待办"]).toBe(待办 && 有项目 ? "1 条挂在别人客户上的待办跟着那位客户上的项目交，分不出的交给「接手丙」" : undefined);
+    // 确定会收到东西的人（线那行、其余那行）= 服务端建的笔
+    const 收 = ["内贸", "外贸", "其余"].map((k) => 行[k] ?? "").join();
+    expect({ 内贸: 收.includes("接手甲"), 外贸: 收.includes("接手丙") }).toEqual(笔);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("只剩挂在别人客户上的待办：能换给另一位", async () => {
+  const { page, errors } = await 开({ ...客户都在等, 其余: { ...无其余, 待办: 1 } });
+  try {
+    await 两位都选(page);
+    await page.getByTestId("ho-split-rest").getByRole("button").click();
+    await 交钮(page).click();
+    await 确认钮(page).click();
+    await expect.poll(() => 调(page)).toEqual([["交接分线", "a", { 内贸: "x", 外贸: "z", 其余给: "内贸" }]]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 }, 60_000);

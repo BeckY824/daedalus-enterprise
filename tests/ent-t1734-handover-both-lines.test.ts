@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 发起分线交给, 发起交一位客户, 确认离职交接 } from "@/lib/enterprise/offboard-handover";
+import { 表 } from "./t1734-handover-table";
 
 let 号 = 0, 老板 = "", 走 = "", 内接 = "", 外接 = "", 旁人 = "";
 const 建人 = async (email: string, bizRole: string, line: "内贸" | "外贸" | null, active = true, managerId: string | null = null, role = "SALES") => {
@@ -222,5 +223,29 @@ describe("T-1734 丁：审查必改", () => {
     await prisma.entHandover.update({ where: { id: (await 行(外接)).id }, data: { status: "已撤回" } });
     const r = await 发起();
     expect(r.ok ? "" : r.error).toContain("还有线索、渠道的，等这笔确认后再交");
+  });
+});
+
+describe("T-1734 情况表：服务端实际建几笔（和确认框用例同一张表）", () => {
+  it.each(表)("$名", async ({ 内, 外, 待办, 线索, 笔 }) => {
+    let 待办客 = "";
+    for (const [l, v, 接] of [["内贸", 内, 内接], ["外贸", 外, 外接]] as const) {
+      if (v === "客") { await 客(l); continue; }
+      expect((await 发起交一位客户(我(), 走, await 客(l), 接)).ok).toBe(true);
+      if (v === "项") { const 别 = await 客(l, 旁人); await 项(别, l); 待办客 ||= 别; }
+    }
+    const 办id = 待办 ? await 办(待办客 || (await 客("内贸", 旁人))) : "";
+    if (线索) {
+      await prisma.lead.create({ data: { name: "线索甲", ownerId: 走 } });
+      await prisma.channel.create({ data: { name: "渠道甲", channelOwnerId: 走 } });
+    }
+    const r = await 发起();
+    const 线们 = r.ok ? r.发起.map((x) => x.线) : [];
+    expect({ 内贸: 线们.includes("内贸"), 外贸: 线们.includes("外贸") }).toEqual(笔);
+    // 待办跟着那位客户上的项目走
+    if (办id && 内 === "项") {
+      await 确认(内接);
+      expect((await prisma.task.findUniqueOrThrow({ where: { id: 办id } })).ownerId).toBe(内接);
+    }
   });
 });
