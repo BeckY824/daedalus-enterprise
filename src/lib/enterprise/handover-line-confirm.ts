@@ -10,7 +10,6 @@ import { 转客户范围 } from "@/lib/carry-over-batch";
 import { getBusiness } from "@/lib/business";
 import { 停用分拣 } from "@/lib/offboard-db";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
 import type { 组织 } from "./org-core";
 import { 离职盖住的客户, 待确认 } from "./handover-db";
 import { 原负责人在市场手里 } from "./market-transfer";
@@ -160,7 +159,8 @@ export async function 确认时核线确认(
   if (!清单.length) return { 拒: 交接线已变话 };
   let 范围: 跨线范围;
   if (h.way === "项目") {
-    if (!(await 看全部(() => tx.project.count({ where: { id: 清单[0], ownerId: h.fromUserId, ...项目不在公海, deletedAt: null, result: null } })))) return { 拒: null, 确认: [] };
+    const 还在手 = await 看全部(() => tx.project.findFirst({ where: { id: 清单[0], ownerId: h.fromUserId, deletedAt: null, result: null }, select: { pooledAt: true } }));
+    if (!还在手 || 还在手.pooledAt) return { 拒: null, 确认: [] };
     范围 = { 项目: [清单[0]] };
   } else {
     const 还归 = h.way === "全部"
