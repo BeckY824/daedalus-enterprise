@@ -1,5 +1,5 @@
 /** 首款 / 结清两道拦、节点必填要的财务数据（T-1056）。总开关关着第一行就返回，新表一行不读 */
-import type { Prisma } from "@/generated/prisma";
+import type { 包库型 } from "@/lib/pack-db";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 换合同合计 } from "@/lib/project/contracts-db";
 import { 订单展示金额含来源, 订单金额列of } from "@/lib/project/order-amount";
@@ -9,7 +9,7 @@ import { 底价情况, 免参考底价 } from "@/packs/finance/lib/board/price-r
 import { type 财务必填数据 } from "@/lib/project/finance-board/required-slots";
 import { 外贸项目 } from "@/lib/project/foreign-line";
 
-export type 免查读库 = Pick<Prisma.TransactionClient, "entProjectFinance" | "entPaymentStage" | "project" | "entProjectContract" | "entShipment" | "projectNodeLog" | "setting" | "entMember" | "entDictItem">;
+export type 免查读库 = Pick<包库型<"财务">, "entProjectFinance" | "entPaymentStage" | "project" | "entProjectContract" | "entShipment" | "projectNodeLog" | "setting" | "entMember" | "entDictItem">;
 
 /** 关着 = {}（展开后和原来一样）。没有那一行、没有付款阶段都当「没有」，不放过 */
 export async function 读财务必填(tx: 免查读库, projectId: string): Promise<{ 财务?: 财务必填数据 }> {

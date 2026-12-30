@@ -14,7 +14,6 @@ import { 是导入单不计 } from "@/packs/finance/lib/commission-import-skip";
 import { 底价名, 结算底价名 } from "@/lib/project/settle-names";
 import { randomUUID } from "node:crypto";
 import { 是币种, 金额 as 金额格式 } from "@/lib/currency";
-import type { Prisma } from "@/generated/prisma";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 同名们 } from "@/lib/project/stage-dict";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -118,7 +117,7 @@ export async function 读提成比例(): Promise<三套提成比例> {
 }
 
 /** 能不能给这个人配：组织里（在职）的人；停用的人只限已经单设过的（改、换口径，T-1483） */
-export async function 可配的人(db: Pick<Prisma.TransactionClient, "user">, org: { 成员: ReadonlyMap<string, unknown> }, userId: string, 按人: 按人提成比例): Promise<boolean> {
+export async function 可配的人(db: Pick<包库型<"财务">, "user">, org: { 成员: ReadonlyMap<string, unknown> }, userId: string, 按人: 按人提成比例): Promise<boolean> {
   if (org.成员.has(userId)) return true;
   return Object.hasOwn(按人, userId) && (await db.user.findUnique({ where: { id: userId }, select: { active: true } }))?.active === false;
 }
@@ -129,17 +128,17 @@ export async function 读按人提成比例(): Promise<按人提成比例> {
 }
 
 /** 事务里读 Setting：getSetting 走事务外的连接和缓存，事务里只用 tx。坏 JSON 当没存 */
-async function 事务里读(tx: Pick<Prisma.TransactionClient, "setting">, key: string): Promise<unknown> {
+async function 事务里读(tx: Pick<包库型<"财务">, "setting">, key: string): Promise<unknown> {
   const r = await tx.setting.findUnique({ where: { key } });
   try { return r ? JSON.parse(r.value) : null; } catch { return null; }
 }
 
-async function 事务里的比例(tx: Pick<Prisma.TransactionClient, "setting">): Promise<三套提成比例> {
+async function 事务里的比例(tx: Pick<包库型<"财务">, "setting">): Promise<三套提成比例> {
   return 规整三套提成比例(await 事务里读(tx, 提成比例键));
 }
 
 /** 事务里取某个负责人该用的比例：单设的（停用的人也算）→ 业务线那一套 → 默认 */
-async function 事务里负责人的比例(tx: Pick<Prisma.TransactionClient, "setting" | "entMember">, ownerId: string): Promise<有效比例> {
+async function 事务里负责人的比例(tx: Pick<包库型<"财务">, "setting" | "entMember">, ownerId: string): Promise<有效比例> {
   const [三套, 存的, 人] = await Promise.all([
     事务里的比例(tx),
     事务里读(tx, 按人提成比例键),
@@ -151,7 +150,7 @@ async function 事务里负责人的比例(tx: Pick<Prisma.TransactionClient, "s
 /** 负责人此刻的结算口径。底价视同 = 底价藏不藏、谁填、要不要求填按哪种口径办（公式用到底价 = 「底价」，不是公式的 = 口径本身）；公式 只在口径是公式时给 */
 export type 负责人口径 = { 口径: 结算口径; 结算金额比例: number | null; 底价视同: 结算口径; 公式?: 存的公式 | "坏" | null };
 /** 事务里取某个负责人此刻的结算口径（T-0497）：两个开关 + 他按人存的口径（停用的人也算）。每人选没开 = 底价，不读库 */
-export async function 事务里负责人的口径(tx: Pick<Prisma.TransactionClient, "setting" | "user">, ownerId: string): Promise<负责人口径> {
+export async function 事务里负责人的口径(tx: Pick<包库型<"财务">, "setting" | "user">, ownerId: string): Promise<负责人口径> {
   const 开关 = 结算口径开关();
   if (!开关.每人选) return { 口径: "底价", 结算金额比例: null, 底价视同: "底价" };
   const 存的 = await 事务里读(tx, 按人提成比例键);
@@ -172,13 +171,13 @@ const 按口径隐藏 = (me: 谁, ownerId: string, org: 组织 | null, 负责人
  * 底价对这位看的人藏不藏（T-0696）：隐藏结算底价没开 = 不藏；开着，只有财务、系统管理员和按底价提成的负责人本人看得到。
  * 口径取负责人此刻的 底价视同（每人选没开 = 底价）
  */
-export async function 底价对我隐藏(me: 谁, ownerId: string, org: 组织 | null, db: Pick<Prisma.TransactionClient, "setting" | "user">): Promise<boolean> {
+export async function 底价对我隐藏(me: 谁, ownerId: string, org: 组织 | null, db: Pick<包库型<"财务">, "setting" | "user">): Promise<boolean> {
   if (!隐底价开着() || 一律看得到底价(me, org)) return false;
   return 按口径隐藏(me, ownerId, org, (await 事务里负责人的口径(db, ownerId)).底价视同);
 }
 
 /** 同上，一次判一批负责人（操作日志一页用）：口径只读一次，不逐个查。回 负责人 id → 藏不藏 */
-export async function 底价对我隐藏们(me: 谁, ownerIds: readonly string[], org: 组织 | null, db: Pick<Prisma.TransactionClient, "setting" | "user">): Promise<Map<string, boolean>> {
+export async function 底价对我隐藏们(me: 谁, ownerIds: readonly string[], org: 组织 | null, db: Pick<包库型<"财务">, "setting" | "user">): Promise<Map<string, boolean>> {
   const ids = [...new Set(ownerIds)];
   if (!ids.length || !隐底价开着() || 一律看得到底价(me, org)) return new Map(ids.map((id) => [id, false]));
   const 按人 = 规整按人提成比例(await 事务里读(db, 按人提成比例键));
@@ -197,7 +196,7 @@ export function 本人填底价(me: 谁, p: { ownerId: string; pooledAt?: Date |
  * 库里没有有效底价（空或 0），或者记录人不是现任负责人、且记录人此刻能填结算（= 财务补的）才能写；其余当负责人（含前任、已停用的）本人填的，不能写。
  * 没记录人但有底价 = 当本人填的。只比记录人和现任负责人不行：换过负责人后，前任填的会被当成财务补的盖掉
  */
-export async function 财务能写底价(db: Pick<Prisma.TransactionClient, "user">, ownerId: string, c: { basePrice: number | null; updatedById: string | null } | null | undefined, org: 组织 | null): Promise<boolean> {
+export async function 财务能写底价(db: Pick<包库型<"财务">, "user">, ownerId: string, c: { basePrice: number | null; updatedById: string | null } | null | undefined, org: 组织 | null): Promise<boolean> {
   if (有效底价(c?.basePrice) == null) return true;
   if (!c?.updatedById || c.updatedById === ownerId) return false;
   const 记录人 = await db.user.findUnique({ where: { id: c.updatedById }, select: { id: true, role: true } });
@@ -593,7 +592,7 @@ function 补发文案(项目名: string, result: string | null): string {
  * 「财务管理」开着：负责人本人（填得了的）和财务名单每人一条，按人去重（E-1540 第 5 条）；不发本人 = 只在开着时管用，导入、存量补发传它，免得一次给本人刷一批。
  * 返回这个项目有没有新记（1 / 0；存量补发脚本用）
  */
-export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projectNodeLog" | "project" | "entCommission" | "entNotice" | "user" | "setting" | "entMember" | "entDept">, projectId: string, 选: { 补发?: boolean; 不发本人?: boolean; 这次是导入?: boolean } = {}): Promise<number> {
+export async function 提醒补底价(tx: Pick<包库型<"财务">, "projectNodeLog" | "project" | "entCommission" | "entNotice" | "user" | "setting" | "entMember" | "entDept">, projectId: string, 选: { 补发?: boolean; 不发本人?: boolean; 这次是导入?: boolean } = {}): Promise<number> {
   if (!有规矩("财务")) return 0;
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, awaitAssignAt: true, pooledAt: true, phase: true, deletedAt: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
   if (!p || p.phase !== "订单" || p.deletedAt || p.awaitAssignAt || p.pooledAt || !p.ownerId) return 0;
@@ -648,7 +647,7 @@ export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projec
  * 阶段不是订单、有底价、还在公海 / 待分配、负责人停用的由 提醒补底价 自己判掉。每个写负责人的入口在写完负责人那一刻调（同一笔事务）。
  * 返回新记的条数；不是企业版什么都不做
  */
-export async function 分到人补底价提醒(tx: Pick<Prisma.TransactionClient, "projectNodeLog" | "project" | "entCommission" | "entNotice" | "user" | "setting" | "entMember" | "entDept">, projectIds: readonly string[]): Promise<number> {
+export async function 分到人补底价提醒(tx: Pick<包库型<"财务">, "projectNodeLog" | "project" | "entCommission" | "entNotice" | "user" | "setting" | "entMember" | "entDept">, projectIds: readonly string[]): Promise<number> {
   if (!有规矩("财务") || !projectIds.length) return 0;
   // 「财务管理」开着：老订单批量移交 / 换人 / 领公海不给财务和新负责人刷提醒，新负责人看项目头部「没填底价」（只在进订单那一刻、导入直接建在订单时发）
   if (结算开着()) return 0;
@@ -718,7 +717,7 @@ async function 退出订单退结算确认(
 /**
  * 没固定是不是卡在溢价分档上（没固定的原因 用，调用前已排除没底价、币种对不上、异常这些）：分档坏 / 缺汇率（带币种）；都不是 = null
  */
-export async function 分档卡在哪(db: Pick<Prisma.TransactionClient, "project" | "entCommission" | "setting" | "entMember" | "user" | "entProjectFx">, projectId: string, /** 确认之前预告用 */ 当已确认 = false): Promise<{ 种: "分档坏" } | { 种: "缺汇率"; 币种: string } | null> {
+export async function 分档卡在哪(db: Pick<包库型<"财务">, "project" | "entCommission" | "setting" | "entMember" | "user" | "entProjectFx">, projectId: string, /** 确认之前预告用 */ 当已确认 = false): Promise<{ 种: "分档坏" } | { 种: "缺汇率"; 币种: string } | null> {
   const p = await db.project.findUnique({ where: { id: projectId }, select: { ...项目字段of(), settleStatus: true } });
   const 底价 = 有效底价((await db.entCommission.findUnique({ where: { projectId }, select: { basePrice: true } }))?.basePrice);
   if (!p || 底价 == null) return null;
@@ -765,7 +764,7 @@ export async function 读底价提示(
   me: 谁,
   p: { id: string; ownerId: string; pooledAt: Date | null; phase?: string; result?: string | null; commissionOfflineSettledAt?: Date | null; commissionOfflinePendingAt?: Date | null },
   org: 组织 | null,
-  db: Pick<Prisma.TransactionClient, "entCommission" | "setting" | "user" | "projectNodeLog">,
+  db: Pick<包库型<"财务">, "entCommission" | "setting" | "user" | "projectNodeLog">,
 ): Promise<{ 能填: boolean; 本人?: true } | null> {
   // 异常状态（E-789）、线下结清 / 待判定（T-0750）不计提成：头部不标「没填底价」
   if (!有规矩("财务") || p.phase !== "订单" || 不催底价(p)) return null;

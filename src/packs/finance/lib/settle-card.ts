@@ -4,8 +4,8 @@
  * 底价照现有可见规则：看得到提成卡的人（能看提成）+ 能填结算的人（财务名单、系统管理员；T-0723 起财务也看得到提成卡，这一格仍走 读结算底价，不依赖提成卡）；别的角色底价 = null，界面不摆。
  * 提成金额一概不进这里（财务也看得到这块）。
  */
+import type { 包库型 } from "@/lib/pack-db";
 import { 费用口径of } from "@/packs/finance/lib/invoiced-state";
-import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
@@ -43,7 +43,7 @@ export const 看得到底价 = (me: 谁, org: 组织 | null, 看得到提成卡 
 
 export async function 结算格of(
   me: 谁, org: 组织 | null, p: 结算源行, 叫: (id: string | null) => string | null, 看得到提成卡: boolean,
-  db: Pick<Prisma.TransactionClient, "user" | "entCommission" | "entProjectFx" | "project" | "projectNodeLog" | "entProjectContract">,
+  db: Pick<包库型<"财务">, "user" | "entCommission" | "entProjectFx" | "project" | "projectNodeLog" | "entProjectContract">,
   /** 可开票算法包（fee-algo.ts 读算法包；不传 = 不看算法设置，和改前一样）：调用方一批项目取一次 */
   包?: 算法包,
   /** 自定义费用卡（fee-card.ts 费用卡取(me)）：不传 = 不带；传了在这里按这一行和算法包算好挂上 */

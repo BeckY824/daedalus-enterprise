@@ -6,9 +6,8 @@
  *   - 取数批量：一批项目一次查 EntProjectFeeValue（分段），不是每个项目多查一次
  * 字段增删改和值的存取在 fee-fields-admin.ts / fee-values.ts
  */
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { getSetting } from "@/lib/settings";
-import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 设其他费用已迁出镜像 } from "@/packs/finance/lib/fee-other-mirror";
@@ -50,12 +49,12 @@ export const 转字段行 = (f: { id: string; name: string; sortOrder: number; e
   return { id: f.id, name: f.name, sortOrder: f.sortOrder, enabled: f.enabled, fillRoles: 全.filter((k) => !费用不可填角色.includes(k)), viewRoles: 角色们of(f.viewRoles), ...(只读.length ? { 只读已勾: 只读 } : {}) };
 };
 
-export async function 读费用字段们(db: Pick<Prisma.TransactionClient, "entCustomFeeField"> = prisma): Promise<费用字段行[]> {
+export async function 读费用字段们(db: Pick<包库型<"财务">, "entCustomFeeField"> = prisma): Promise<费用字段行[]> {
   return (await db.entCustomFeeField.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }] })).map(转字段行);
 }
 
 /** 库连接：事务里调就传 tx（企业版库只开一条连接，事务里走外面的 prisma 会排在事务后面干等）；表和 Setting 都直接读、不走设置缓存 */
-export type 费用库 = Pick<Prisma.TransactionClient, "setting" | "entCustomFeeField" | "entProjectFeeValue">;
+export type 费用库 = Pick<包库型<"财务">, "setting" | "entCustomFeeField" | "entProjectFeeValue">;
 
 /** 存着的设置（没存过 = null）；不看开关，设置页用 */
 export async function 读已存算法设置(db: 费用库 = prisma): Promise<算法设置 | null> {
@@ -107,7 +106,7 @@ const 标记有效 = (v: unknown): boolean => !!v && typeof v === "object" && ty
  * 不看算法设置里「其他费用」那一勾：开票按金额开着时迁移只取消这一勾、不勾新字段，且设置里手动取消勾的不算迁过。
  * 不传 db = 走设置缓存，不多查库；事务里传 tx（企业版库只开一条连接，事务里走外面的 prisma 会排在事务后面干等）
  */
-export async function 其他费用已迁出(db?: Pick<Prisma.TransactionClient, "setting">): Promise<boolean> {
+export async function 其他费用已迁出(db?: Pick<包库型<"财务">, "setting">): Promise<boolean> {
   if (!结算开着()) return false;
   if (db) {
     const 行 = await db.setting.findUnique({ where: { key: 其他费用迁出标记键 } });

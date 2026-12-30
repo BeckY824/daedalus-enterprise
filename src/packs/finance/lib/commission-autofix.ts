@@ -7,7 +7,7 @@ import type { 包库型 } from "@/lib/pack-db";
 export type 补固定条 = { userId: string; projectId: string; 合计: number };
 
 /** 他名下、订单阶段、没删、不在公海、还没固定的项目；保存前算「会固定几个」也用它 */
-export const 待固定的项目 = (db: Pick<Prisma.TransactionClient, "project">, userId: string, 另: Prisma.ProjectWhereInput = {}): Promise<{ id: string; name: string }[]> => db.project.findMany({
+export const 待固定的项目 = (db: Pick<包库型<"财务">, "project">, userId: string, 另: Prisma.ProjectWhereInput = {}): Promise<{ id: string; name: string }[]> => db.project.findMany({
   where: { ownerId: userId, phase: "订单", deletedAt: null, ...项目不在公海, OR: [{ entCommission: { is: null } }, { entCommission: { is: { fixedAt: null } } }], AND: [另] },
   select: { id: true, name: true },
   orderBy: { id: "asc" },

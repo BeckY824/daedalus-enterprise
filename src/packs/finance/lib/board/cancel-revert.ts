@@ -4,7 +4,6 @@
  * 取消了、没约定留款、净收款为 0 的单另外不能改成「交付结清」（T-1290）。
  * 拦在各改节点入口回人话（改节点、历史划转、导入）；清在节点写入收口 改项目节点 里，入口漏拦时那里抛错整笔撤回。板块关着一个库也不读。
  */
-import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
@@ -18,7 +17,7 @@ import { 规整组织规则 } from "@/lib/project/org-rules";
 import type { 包库型 } from "@/lib/pack-db";
 
 const 异常 = "异常状态";
-type 读库 = Pick<Prisma.TransactionClient, "project" | "entProjectFinance" | "entPlatformSettleItem" | "entProjectPayment" | "entRefund">;
+type 读库 = Pick<包库型<"财务">, "project" | "entProjectFinance" | "entPlatformSettleItem" | "entProjectPayment" | "entRefund">;
 
 export const 取消退完话 = "这单已经取消、款也退完了，不能改成「交付结清」；取消的单留在异常状态就行";
 const 取消未收话 = "这单已经取消，系统里没有登记过到账，不能改成「交付结清」；要是点错了，先改回进行中再结清";

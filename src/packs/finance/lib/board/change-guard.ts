@@ -2,7 +2,6 @@
  * 改合同的旁路判定和连带提示（T-1056）。服务端专用。
  * 所有能改合同金额的老入口都问这里：总开关开、签订合同已完成、原合计非空、改后金额或币种变了 → 不写，引到「发起变更」。
  */
-import type { Prisma } from "@/generated/prisma";
 import { 金额 } from "@/lib/currency";
 import { 签订合同已完成, 丢了 } from "@/lib/project/nodes";
 import { 取项目合同金额, type 合同金额 } from "@/lib/project/contracts";
@@ -39,11 +38,11 @@ export const 拒补话 = (p: 项目合同格 & { result?: string | null }, 后: 
 export const 是补零 = (p: { phase: string; node: string; result?: string | null } & 项目合同格, 后: 项目合同格): boolean =>
   财务板块开着() && 签订合同已完成(p) && !p.result && 零改正(p, 后.contractAmount);
 /** 财务核过取消的单不补零。只有 0 元单才查库 */
-export const 取消不补零 = async (db: Pick<Prisma.TransactionClient, "entProjectFinance">, p: { id: string } & 项目合同格): Promise<boolean> =>
+export const 取消不补零 = async (db: Pick<包库型<"财务">, "entProjectFinance">, p: { id: string } & 项目合同格): Promise<boolean> =>
   p.contractAmount === 0 && (await db.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { cancelStatus: true } }))?.cancelStatus === "已核";
 /** 合同金额原来没填、直接在项目上填成正数：付款阶段要和补零一样跟着调 */
 export const 是新填 = (p: 项目合同格, 后: 项目合同格): boolean => p.contractAmount == null && (后.contractAmount ?? 0) > 0;
-export const 记补零 = (tx: Pick<Prisma.TransactionClient, "auditLog">, me: { id: string; name?: string }, p: { id: string; name: string }) =>
+export const 记补零 = (tx: Pick<包库型<"财务">, "auditLog">, me: { id: string; name?: string }, p: { id: string; name: string }) =>
   tx.auditLog.create({ data: { userId: me.id, userName: me.name ?? "", action: "contract-zero-fill", entity: "Project", entityId: p.id, summary: `合同金额原来是 0，没走改合同直接改成了正数（${p.name}）`, detail: JSON.stringify({ 金额: "已隐藏" }) } });
 
 const 币额们 = (c: 合同金额): 币额[] => c.分币种.map((x) => ({ 币种: x.币种, 分: 分(x.数) }));

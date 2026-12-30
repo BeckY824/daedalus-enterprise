@@ -4,7 +4,7 @@
  *   - 岗位：生产管理、发运。用 select 点名取，金额、欠款、放行结论和原因、合同在查库那一步就不取
  */
 import type { Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 照限定, 看全部 } from "@/lib/team-scope";
 import { 能看合同 } from "@/lib/project/contracts-db";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -22,7 +22,7 @@ const 岗位列 = {
   arrangedAt: true, pickupAt: true, arrangeNote: true, trackingNo: true, shippedAt: true, shippedById: true, signedAt: true, returnedAt: true,
   project: { select: { phase: true, result: true, stockStatus: true, customer: { select: { name: true } } } },
 } satisfies Prisma.EntShipmentSelect;
-type 库 = Pick<Prisma.TransactionClient, "entShipment">;
+type 库 = Pick<包库型<"财务">, "entShipment">;
 
 export const 在岗位待办里 = async (id: string, db: 库 = prisma): Promise<boolean> =>
   (await 看全部(() => db.entShipment.count({ where: { AND: [{ id }, 待办条件()] } }))) > 0;
@@ -45,7 +45,7 @@ export async function 岗位发货单们(岗位: "生产" | "发运", me: 谁, o
 }
 
 /** 一个项目的全套发货单：按调用人的读范围查得到项目才给；不能看金额的不给欠款那几项和放行原因 */
-export async function 项目发货单们(me: 谁, org: 组织 | null, projectId: string, db: Pick<Prisma.TransactionClient, "entShipment" | "project"> = prisma) {
+export async function 项目发货单们(me: 谁, org: 组织 | null, projectId: string, db: Pick<包库型<"财务">, "entShipment" | "project"> = prisma) {
   const p = await 照限定(() => db.project.findFirst({
     where: { id: projectId, deletedAt: null }, select: { id: true, ownerId: true, creatorId: true, pooledAt: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } },
   }));

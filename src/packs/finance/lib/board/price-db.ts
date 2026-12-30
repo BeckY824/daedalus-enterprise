@@ -34,7 +34,7 @@ const prisma = 包库带原始("财务");
 
 export const 不能看建议价话 = "只有项目负责人、财务和系统管理员能看参考底价";
 
-type 比价库 = Pick<Prisma.TransactionClient, "entProjectFinance" | "entPriceLog" | "setting" | "entProjectFx">;
+type 比价库 = Pick<包库型<"财务">, "entProjectFinance" | "entPriceLog" | "setting" | "entProjectFx">;
 
 /** 一笔成交合计：按币种分开的数（合同金额.分币种 直接能传） */
 export type 钱们 = readonly { 币种: string; 数: number }[];
@@ -171,7 +171,7 @@ async function 开头(me: 操作人, projectId: unknown) {
   return { p, org, 财, 写 };
 }
 
-const 记日志 = (tx: Pick<Prisma.TransactionClient, "auditLog">, me: 操作人, p: { id: string; name: string }, action: string, 摘要: string) =>
+const 记日志 = (tx: Pick<包库型<"财务">, "auditLog">, me: 操作人, p: { id: string; name: string }, action: string, 摘要: string) =>
   tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）`, detail: JSON.stringify({ 金额: "已隐藏" }) } });
 
 const 正数 = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null);

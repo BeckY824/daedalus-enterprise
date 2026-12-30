@@ -5,7 +5,6 @@
  */
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 到卡, 发票卡落点, 开票申请落点 } from "@/lib/project/proof-card";
-import type { Prisma } from "@/generated/prisma";
 import { 包库带原始, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 是币种 } from "@/lib/currency";
@@ -41,7 +40,7 @@ export const 只要票话 = "这一单还没标「要票」，先改开票状态
 export const 已有在途话 = "这一单已经有一张在途的开票申请，要改先撤回";
 export const 先撤回话 = "有一张在途的开票申请，先撤回，再改开票状态";
 export const 处理过话 = (状态?: string | null) => `这张开票申请${状态 === "已开" ? "已经开过票了" : 状态 === "已退回" ? "已经被退回了" : 状态 === "已撤回" ? "已经撤回了" : "已经处理过了"}，刷新看看`;
-const 现在处理过话 = async (db: Pick<Prisma.TransactionClient, "entInvoiceRequest">, id: string) => 处理过话((await db.entInvoiceRequest.findUnique({ where: { id }, select: { status: true } }))?.status);
+const 现在处理过话 = async (db: Pick<包库型<"财务">, "entInvoiceRequest">, id: string) => 处理过话((await db.entInvoiceRequest.findUnique({ where: { id }, select: { status: true } }))?.status);
 export const 已有新申请话 = "这一单已有新申请在途，原来那张申请不退回待开";
 export const 丢单不开话 = "项目已经丢单，不能申请开票";
 export const 丢单不退回话 = "项目已经丢单，原来那张开票申请不退回待开";
@@ -67,7 +66,7 @@ async function 开头(me: 操作人, projectId: unknown) {
   return { p, org, 财务, 写 };
 }
 
-const 记日志 = (tx: Pick<Prisma.TransactionClient, "auditLog">, me: 操作人, p: { id: string; name: string }, action: string, 摘要: string) =>
+const 记日志 = (tx: Pick<包库型<"财务">, "auditLog">, me: 操作人, p: { id: string; name: string }, action: string, 摘要: string) =>
   tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）` } });
 
 export async function 存开票意向(me: 操作人, projectId: string, 意向: unknown, 现在: Date = new Date()): Promise<结果> {

@@ -2,7 +2,6 @@
  * 提成公式（T-0699）接到真实项目上：读公式、取各项的值、算一次、给提成卡备数。只在服务端用；算法在 commission-formula.ts，保存在 commission-formula-db.ts。
  * 固定（算固定）、提成卡预估、没固定的原因、核对表预演、保存前试算都走 按公式算，不各取一份数
  */
-import type { Prisma } from "@/generated/prisma";
 import { 默认币种 } from "@/lib/currency";
 import { 看全部 } from "@/lib/team-scope";
 import type { 谁 } from "@/lib/enterprise/permissions";
@@ -22,8 +21,8 @@ import { 公式没固定找谁话, 公式没算出来话, 藏底价费用没填�
 import { 谁能配比例 } from "@/lib/project/commission-rate-words";
 import type { 包库型 } from "@/lib/pack-db";
 
-type 设置库 = Pick<Prisma.TransactionClient, "setting">;
-export type 公式库 = Pick<Prisma.TransactionClient, "setting" | "project" | "entCustomFeeField" | "entProjectFeeValue" | "entProjectFx" | "entProjectContract">;
+type 设置库 = Pick<包库型<"财务">, "setting">;
+export type 公式库 = Pick<包库型<"财务">, "setting" | "project" | "entCustomFeeField" | "entProjectFeeValue" | "entProjectFx" | "entProjectContract">;
 
 // ---------------------------------------------------------------- 读设置
 
@@ -46,7 +45,7 @@ export async function 读某人公式(db: 设置库, userId: string): Promise<�
 export const 读按人公式 = async (db: 设置库): Promise<按人公式> => 规整按人公式(await 读对象(db, 提成公式键));
 
 /** 公式能挑的费用项：全部自定义费用字段（停用的也在，好说出名字）；由标准字段「其他费用」迁出来的那个标不可选（E-1146-4） */
-export async function 读公式费用项们(db: Pick<Prisma.TransactionClient, "setting" | "entCustomFeeField">): Promise<公式费用项[]> {
+export async function 读公式费用项们(db: Pick<包库型<"财务">, "setting" | "entCustomFeeField">): Promise<公式费用项[]> {
   const 迁 = 格of(await 读对象(db, 其他费用迁出标记键), "字段Id");
   return (await 读费用字段们(db)).map((f) => ({ id: f.id, name: f.name, enabled: f.enabled, ...(f.id === 迁 ? { 不可选: true as const } : {}) }));
 }

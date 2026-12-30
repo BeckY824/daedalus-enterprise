@@ -4,7 +4,7 @@
  * 页面看到的订单数（版）跟库里对不上就拒，别人改过的不盖。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 是币种, 金额 } from "@/lib/currency";
@@ -59,7 +59,7 @@ export type 合同补充卡数据 = {
 
 type 操作人 = 谁 & { name: string; role: string };
 type 结果 = { ok: true; 推到?: string[] } | { ok: false; error: string };
-type 库 = Pick<Prisma.TransactionClient, "project" | "entProjectFinance" | "entProjectContract" | "attachment">;
+type 库 = Pick<包库型<"财务">, "project" | "entProjectFinance" | "entProjectContract" | "attachment">;
 const 拒 = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const 别人改过话 = "这一单的订单确认刚被改过，请刷新再看";
 const 有合同话 = "这一单已经有合同，以合同为准";
@@ -83,7 +83,7 @@ async function 有合同(db: 库, p: 项目): Promise<boolean> {
 }
 const 有首份合同 = async (db: 库, p: 项目) => (await 有合同(db, p)) || (await 看全部(() => db.attachment.count({ where: { projectId: p.id, tag: "合同" } }))) > 0;
 
-const 最近一条 = (db: Pick<Prisma.TransactionClient, "auditLog">, projectId: string, 动作: string[]) =>
+const 最近一条 = (db: Pick<包库型<"财务">, "auditLog">, projectId: string, 动作: string[]) =>
   看全部(() => db.auditLog.findFirst({ where: { entity: "Project", entityId: projectId, ...(动作.length ? { OR: 动作.map((action) => ({ action })) } : { id: { in: [] } }) }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, detail: true, at: true } }));
 /** 最近一次退回 / 请重传写的原因。盖过它的动作（重新确认）一起传进来：最近一条是那个就没有原因 */
 async function 原因于(projectId: string, ...动作: string[]): Promise<{ id: string; 原因: string; at: Date } | null> {
@@ -146,7 +146,7 @@ async function 开头(me: 操作人, projectId: unknown, 谁能: "负责人" | "
   return { ok: true as const, p, org, 写 };
 }
 
-const 记 = (tx: Pick<Prisma.TransactionClient, "auditLog">, me: 操作人, p: 项目, action: string, 话: string, 原因?: string) =>
+const 记 = (tx: Pick<包库型<"财务">, "auditLog">, me: 操作人, p: 项目, action: string, 话: string, 原因?: string) =>
   tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${话}（${p.name}）`, detail: JSON.stringify({ 金额: "已隐藏", ...(原因 ? { 原因 } : {}) }) } });
 
 /** 写完：付款阶段跟着调；必填齐了照传合同附件那样推一步 */

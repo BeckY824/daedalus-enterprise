@@ -9,7 +9,7 @@
  * 「签约日期在打开前」三条同时满足才算：建在打开前；按北京日严格早于打开那天（当天签的靠合同、节点记录认）；
  * 打开前就填下的（改动记录查得到第一次写成早日期是在打开后 = 不算；没记录可查按前两条）
  */
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
@@ -25,7 +25,7 @@ const prisma = 包库("财务");
 
 export type 新老单时刻 = { 启用时间: Date | null; 首次签约: Date | null; 首次进订单: Date | null };
 const 很早 = new Date(0);
-type 读库 = Pick<Prisma.TransactionClient, "entProjectContract" | "projectNodeLog" | "project" | "auditLog" | "entLegacyTransfer">;
+type 读库 = Pick<包库型<"财务">, "entProjectContract" | "projectNodeLog" | "project" | "auditLog" | "entLegacyTransfer">;
 /** 系统判定用：看全部、连回收站里的一起取 */
 const 全 = <T,>(fn: () => Promise<T>) => 看全部(() => 看已删(fn));
 
@@ -46,12 +46,12 @@ async function 沾节点(ids: readonly string[], 在内: (phase: string | null, 
  * 停在「方案敲定」、打开前就进来了的单（建议成交价没填只提醒，T-1056）。和 是老单 口径不同：只看进这个节点的时刻；
  * 没记到进来那一下的按建立时刻算。打开前进过、退回去又进来的仍算。板块关着、没记启用时间、不停在这步一律 false（照旧必填）
  */
-export async function 方案敲定老单(projectId: string, db: Pick<读库, "projectNodeLog" | "project"> & Pick<Prisma.TransactionClient, "setting">): Promise<boolean> {
+export async function 方案敲定老单(projectId: string, db: Pick<读库, "projectNodeLog" | "project"> & Pick<包库型<"财务">, "setting">): Promise<boolean> {
   return (await 方案敲定老单们([projectId], db)).has(projectId);
 }
 
 /** 同上，一批一次（财务待办用）：回里面是老单的那些 */
-export async function 方案敲定老单们(projectIds: readonly string[], db: Pick<读库, "projectNodeLog" | "project"> & Pick<Prisma.TransactionClient, "setting">): Promise<Set<string>> {
+export async function 方案敲定老单们(projectIds: readonly string[], db: Pick<读库, "projectNodeLog" | "project"> & Pick<包库型<"财务">, "setting">): Promise<Set<string>> {
   if (!财务板块开着() || !projectIds.length) return new Set();
   const 开 = await 启用时间(db);
   if (!开) return new Set();

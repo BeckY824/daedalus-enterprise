@@ -1,5 +1,5 @@
 /** 补底价提醒的收件人（packs/finance/lib/commission-db.ts 用） */
-import type { Prisma } from "@/generated/prisma";
+import type { 包库型 } from "@/lib/pack-db";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 可标已开票键 } from "@/lib/enterprise/org-core";
 import { 能填结算, 可标已开票的人 } from "@/lib/enterprise/permissions";
@@ -11,7 +11,7 @@ import { 财务板块开着 } from "@/lib/project/finance-board/switch";
  * 再按 能填结算 过一遍（名单里留着已经不是财务、或被设成只看某人的人，不再收，免得收到提醒却填不了）。
  * 事务里只用 tx 读（单连接，外面的读会等到事务超时；组织也用 tx 读）；坏 JSON 当空名单
  */
-export async function 财务收件人们(tx: Pick<Prisma.TransactionClient, "setting" | "user" | "entMember" | "entDept">): Promise<string[]> {
+export async function 财务收件人们(tx: Pick<包库型<"财务">, "setting" | "user" | "entMember" | "entDept">): Promise<string[]> {
   // 财务板块开着：以财务名单为准（T-1056），不看「可标已开票」那个键
   if (财务板块开着()) {
     const org = await 读组织于(tx);

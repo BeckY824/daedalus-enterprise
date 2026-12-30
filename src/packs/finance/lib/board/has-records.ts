@@ -1,3 +1,4 @@
+import type { 包库型 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
 
 /** 项目上有没有财务板块的记录（T-1056）：项目合并、导入撤回都按它拦，不看开关（录过就是录过）。新加挂项目的财务表要补进来 */
@@ -14,5 +15,5 @@ export const 有财务记录 = {
 } satisfies Prisma.ProjectWhereInput;
 
 /** 导入的历史项目已经过了「生产备货」：记一行「历史补录」放行 */
-export const 记历史补录放行 = (tx: Pick<Prisma.TransactionClient, "entProjectFinance">, projectId: string, 现在: string) =>
+export const 记历史补录放行 = (tx: Pick<包库型<"财务">, "entProjectFinance">, projectId: string, 现在: string) =>
   tx.entProjectFinance.create({ data: { projectId, preShipped: true, preShippedById: 导入补录人, preShippedAt: new Date(现在) } });

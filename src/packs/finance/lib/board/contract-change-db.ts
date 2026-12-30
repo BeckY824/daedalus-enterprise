@@ -168,7 +168,7 @@ async function 转(tx: 包库型<"财务">, c: { id: string; status: string }, �
 }
 
 /** 发起变更的人停用了、打不开这个项目、或打得开但看不到合同（换了负责人）：TA 撤不了，同一份合同又不让再发起，所以现任负责人能撤（T-1614） */
-export const 发起人不在了 = async (db: Pick<Prisma.TransactionClient, "user" | "project" | "projectNodeLog">, org: 组织, p: 项目, byUserId: string): Promise<boolean> => {
+export const 发起人不在了 = async (db: Pick<包库型<"财务">, "user" | "project" | "projectNodeLog">, org: 组织, p: 项目, byUserId: string): Promise<boolean> => {
   const u = org.成员.has(byUserId) ? await db.user.findUnique({ where: { id: byUserId }, select: { id: true, role: true } }) : null;
   return !u || !能看合同(u, org, 看项目(p)) || !(await 打得开项目(u, org, p.id, db));
 };

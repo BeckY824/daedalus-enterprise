@@ -1,18 +1,17 @@
 /** 财务板块的设置（T-1056）：启用时间、首款怎么拦、结清怎么拦（两个各设各的） */
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import type { 财务步 } from "@/packs/finance/lib/finance-required";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import type { Prisma } from "@/generated/prisma";
 import type { 低价办法 } from "@/packs/finance/lib/board/price-rules";
 
 const prisma = 包库("财务");
 
 export const 低价办法键 = "enterprise.finance_low_price";
 /** 低于建议成交价能不能继续。事务里调要把 tx 传进来：事务占着库的唯一连接，走全局读设置会等自己 */
-export async function 读低价办法(db: Pick<Prisma.TransactionClient, "setting"> = prisma): Promise<低价办法> {
+export async function 读低价办法(db: Pick<包库型<"财务">, "setting"> = prisma): Promise<低价办法> {
   const v = (await db.setting.findUnique({ where: { key: 低价办法键 }, select: { value: true } }))?.value;
   if (v === JSON.stringify("附同意可继续")) return "附同意可继续";
   // 没设过：财务板块开着按现口径（E-1631）一律不能低于
@@ -26,7 +25,7 @@ export const 两道拦键: Readonly<Record<财务步, string>> = { 首款到账:
 export type 两道拦法 = "提醒" | "照旧拦";
 
 /** 第一次打开的那一刻：主合同首次录入在它之后 = 新单。没记过 = null（当全是老单） */
-export async function 启用时间(db?: Pick<Prisma.TransactionClient, "setting">): Promise<Date | null> {
+export async function 启用时间(db?: Pick<包库型<"财务">, "setting">): Promise<Date | null> {
   // 事务里调要把 tx 传进来（同 读低价办法）
   const 行 = db ? await db.setting.findUnique({ where: { key: 启用时间键 }, select: { value: true } }) : null;
   const v = db ? (行 ? (JSON.parse(行.value) as unknown) : null) : await getSetting<string>(启用时间键);

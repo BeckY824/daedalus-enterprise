@@ -3,7 +3,7 @@
  * 关着（凭证开着 = false）时第一行就返回，不查库、不提醒。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 能进开票名单, 可标已开票的人 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org";
@@ -42,7 +42,7 @@ export function 哪一步(规则: 组织规则, p: { createdAt: Date | string; n
   return null;
 }
 
-type 读库 = Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice" | "entProjectFx" | "entProjectContract" | "entRefund" | "projectNodeLog" | "project" | "auditLog" | "entLegacyTransfer" | "entCommission"> & 免查读库;
+type 读库 = Pick<包库型<"财务">, "entProjectPayment" | "entProjectInvoice" | "entProjectFx" | "entProjectContract" | "entRefund" | "projectNodeLog" | "project" | "auditLog" | "entLegacyTransfer" | "entCommission"> & 免查读库;
 
 export async function 读财务数据(tx: 读库, p: 项目行): Promise<财务数据> {
   // 合同金额：多合同开着时和总览卡同一份（改写合同列）；关着原样
@@ -105,7 +105,7 @@ export async function 财务名单们(db: { user: Pick<Prisma.TransactionClient[
  * 被拦下：提醒财务名单里的人（同一项目、同一步、同样的缺项只提醒一次，key 里不放时间），回给销售的那句话带上「在等谁」。
  * 提醒出错不影响拦；通知在事务外发（调用方先收好，事务回滚后再调 发提醒）
  */
-export async function 拦的话与提醒(db: Pick<Prisma.TransactionClient, "user" | "project" | "projectNodeLog">, org: 组织 | null, p: { id: string; name: string }, 步: 财务步, 缺: readonly string[], 只提醒 = false, 老单 = false): Promise<{ 话: string; 发提醒: () => Promise<string | null> }> {
+export async function 拦的话与提醒(db: Pick<包库型<"财务">, "user" | "project" | "projectNodeLog">, org: 组织 | null, p: { id: string; name: string }, 步: 财务步, 缺: readonly string[], 只提醒 = false, 老单 = false): Promise<{ 话: string; 发提醒: () => Promise<string | null> }> {
   // 只提醒、点名打得开这个项目的财务（通知里带项目名；板块关着不筛）
   const 全 = await 财务名单们(db, org);
   const 能收 = new Set(await 能看的财务(org, 全.map((x) => x.id), p.id, db));
@@ -156,7 +156,7 @@ export async function 只提醒话(org: 组织 | null, projectId: string, r: { �
  * 各入口共用的一个判断（改节点、看板拖动预检）：这次要走的一步财务项没齐 → 回话和「发提醒」（事务外调），齐了 / 不是财务步 / 开关关着 → null。
  * 关着时 哪一步 第一行返回，不读库。
  */
-export async function 财务拦下(tx: 读库 & Pick<Prisma.TransactionClient, "user">, 规则: 组织规则, org: 组织 | null, p: 项目行, 去向: { 往前: boolean; 点交付结清: boolean }): Promise<{ 步: 财务步; 缺: string[]; 只提醒: boolean; 老单?: true; 话: string; 发提醒: () => Promise<string | null> } | null> {
+export async function 财务拦下(tx: 读库 & Pick<包库型<"财务">, "user">, 规则: 组织规则, org: 组织 | null, p: 项目行, 去向: { 往前: boolean; 点交付结清: boolean }): Promise<{ 步: 财务步; 缺: string[]; 只提醒: boolean; 老单?: true; 话: string; 发提醒: () => Promise<string | null> } | null> {
   const 财 = await 财务步还差(tx, 规则, p, 去向);
   if (!财) return null;
   return { ...财, ...(await 拦的话与提醒(tx, org, p, 财.步, 财.缺, 财.只提醒, 财.老单)) };

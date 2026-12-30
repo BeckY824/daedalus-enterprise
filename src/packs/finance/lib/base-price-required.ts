@@ -5,7 +5,6 @@
  */
 import { 平台单提示 } from "@/lib/project/finance-board/required-slots";
 import { 没设财务, 没设财务话 } from "@/packs/finance/lib/board/price-rules";
-import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/enterprise/org";
 import { 不催底价, 能填底价, 本人填底价, 不能写底价话, 底价对我隐藏, 事务里负责人的口径 } from "@/packs/finance/lib/commission-db";
@@ -51,13 +50,13 @@ export function 底价谁填(me: 谁, p: 项目, org: 组织 | null, 负责人�
 }
 
 /** 改节点 被「还差底价」拦下时接在后面的那句（看板、完成节点、首页 AI 都回这句） */
-export async function 底价没填话(tx: Pick<Prisma.TransactionClient, "user" | "setting">, me: 谁, p: 项目, org: 组织 | null): Promise<string> {
+export async function 底价没填话(tx: Pick<包库型<"财务">, "user" | "setting">, me: 谁, p: 项目, org: 组织 | null): Promise<string> {
   const 负责人 = p.ownerId ? await tx.user.findUnique({ where: { id: p.ownerId }, select: { name: true } }) : null;
   return 底价谁填(me, p, org, 负责人?.name, (await 事务里负责人的口径(tx, p.ownerId)).底价视同).话;
 }
 
 /** 缺节点必填被拦的那整句：改节点（真推）和 看板推进预检（弹确认框之前）共用，两处一字不差（T-0755） */
-export async function 缺必填话(tx: Pick<Prisma.TransactionClient, "user" | "setting">, me: 谁, p: 项目, org: 组织 | null, 节点: string, 差: readonly 必填项[], 数据: 必填数据): Promise<string> {
+export async function 缺必填话(tx: Pick<包库型<"财务">, "user" | "setting">, me: 谁, p: 项目, org: 组织 | null, 节点: string, 差: readonly 必填项[], 数据: 必填数据): Promise<string> {
   const 底因 = 差.includes("底价") ? await 底价没填话(tx, me, p, org) : null;
   const 价因 = 差.includes("建议成交价") ? (没设财务(org) ? 没设财务话 : 数据.需求类型们?.length ? "等财务填参考底价" : "先选需求类型；选的是标品就不用等财务") : null;
   return 拼缺必填话(节点, 差, 数据, 底因, 价因, 平台单提示(差, 数据.财务));

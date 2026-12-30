@@ -518,7 +518,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
  * 结算卡上的「底价」一格（D 单读）：这一格不依赖提成卡（T-0723 前财务看不到提成卡，现在看得到；仍单独给，隐底价等分支不受影响）：
  * 只返回底价、币种、「提成已固定」（只有一个真假，不带提成金额、比例、分配；已固定时底价灰着不让改）。调用方已核过能看这个项目
  */
-export async function 读结算底价(db: Pick<Prisma.TransactionClient, "entCommission">, projectId: string): Promise<{ 底价: number | null; 币种: string | null; 已固定: boolean; 记录人: string | null }> {
+export async function 读结算底价(db: Pick<包库型<"财务">, "entCommission">, projectId: string): Promise<{ 底价: number | null; 币种: string | null; 已固定: boolean; 记录人: string | null }> {
   const c = await 看全部(() => db.entCommission.findUnique({ where: { projectId }, select: { basePrice: true, basePriceCurrency: true, fixedAt: true, updatedById: true } }));
   const 底价 = 显示底价(c);
   return { 底价, 币种: 底价 == null ? null : c?.basePriceCurrency ?? null, 已固定: !!c?.fixedAt, 记录人: c?.updatedById ?? null };

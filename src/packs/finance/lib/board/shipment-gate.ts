@@ -3,6 +3,7 @@
  * 物流状态改不成运输中 / 已签收，停在「生产备货」的也走不下去。总开关关着第一行就返回，一个库不读
  */
 import type { Prisma } from "@/generated/prisma";
+import type { 包库型 } from "@/lib/pack-db";
 import { 运输中物流状态, 已签收物流状态 } from "@/lib/enterprise/dict";
 import { 看全部 } from "@/lib/team-scope";
 import { 节点序号, 是交付 } from "@/lib/project/nodes";
@@ -33,12 +34,12 @@ export const 待办条件 = (): Prisma.EntShipmentWhereInput => ({
   OR: [{ requestedAt: { not: null } }, { status: { not: "待备货" } }, { project: { phase: "订单", node: "生产备货", result: null, ...项目不在公海 } }],
 });
 /** 发货待办清单里有没有这个项目「待备货」的单（清单另滤掉停了的单）：指不指去那里只问它 */
-async function 待办里有待备货(tx: Pick<Prisma.TransactionClient, "entShipment">, projectId: string): Promise<boolean> {
+async function 待办里有待备货(tx: Pick<包库型<"财务">, "entShipment">, projectId: string): Promise<boolean> {
   const 单们 = await 看全部(() => tx.entShipment.findMany({ where: { AND: [{ projectId, status: "待备货" }, 待办条件()] }, select: { project: { select: { phase: true, result: true } } } }));
   return 单们.some((x) => !发货停了(x.project));
 }
 
-type 库 = Pick<Prisma.TransactionClient, "entShipment" | "entProjectFinance" | "entDictItem" | "project">;
+type 库 = Pick<包库型<"财务">, "entShipment" | "entProjectFinance" | "entDictItem" | "project">;
 type 位 = { phase: string; node: string };
 
 export const 备货位 = { phase: "订单", node: "生产备货" };
@@ -50,7 +51,7 @@ export const 过了备货 = (p: 位) => 节点序号(p, 企业版字典) > 节�
 const 放过的 = ["已放行", "已安排", "已发货", "已签收"];
 export const 放过了 = (status: string): boolean => 放过的.includes(status);
 
-type 查单库 = Pick<Prisma.TransactionClient, "entShipment" | "entProjectFinance">;
+type 查单库 = Pick<包库型<"财务">, "entShipment" | "entProjectFinance">;
 const 读标记 = (tx: 查单库, projectId: string) => tx.entProjectFinance.findUnique({ where: { projectId }, select: { preShipped: true, preShippedAt: true } });
 
 /** 这个项目有没有真发过货：有任何一张已发货 / 已签收的单，或仍有效的「开通前已发货」标记。全仓只问这一处 */
@@ -82,7 +83,7 @@ export async function 放行依据(tx: 查单库, projectId: string): Promise<bo
  */
 export type 备着的 = { 货: string | null; 单: string };
 const 备记号 = "shipment-stock";
-type 记账库 = Pick<Prisma.TransactionClient, "auditLog" | "user">;
+type 记账库 = Pick<包库型<"财务">, "auditLog" | "user">;
 
 /** 没有记录、或已经作废 = null */
 export async function 读备着的货(tx: Pick<记账库, "auditLog">, projectId: string): Promise<(备着的 & { 时: Date }) | null> {
@@ -107,7 +108,7 @@ export async function 手清备货(tx: 记账库, me: { id: string }, projectId:
  * 规矩二：这次要发的货算不算备好了，false = 进「待备货」、通知生产。提申请、再提、改货、走进生产备货都只问这一处。
  * 内容 = 这次要发的货和数量（走进生产备货时还没有，给 null）。「已备货」还在、记录有效，就只比内容
  */
-export async function 还要备货(tx: 查单库 & Pick<Prisma.TransactionClient, "project" | "auditLog">, projectId: string, 内容: string | null): Promise<boolean> {
+export async function 还要备货(tx: 查单库 & Pick<包库型<"财务">, "project" | "auditLog">, projectId: string, 内容: string | null): Promise<boolean> {
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { stockStatus: true } });
   if (p?.stockStatus !== 已备货的备货状态) return true;
   const 记 = await 读备着的货(tx, projectId);

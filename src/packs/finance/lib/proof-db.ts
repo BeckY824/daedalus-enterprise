@@ -16,6 +16,7 @@
  * 作废发票 = 软作废（voidedAt / voidedById / voidReason 三列，行和附件都留着，不计入已开票合计，列表里灰显）；不做恢复。
  * 回款没有软删列：删回款 = 删行，凭证行留着、跟着藏；项目进回收站时发票、回款、凭证都原地留着、读不到，恢复项目就都回来。
  */
+import type { 包库型 } from "@/lib/pack-db";
 import { 金额改过话, type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 恢复未读 } from "@/lib/enterprise/notice-settle";
 import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
@@ -533,11 +534,11 @@ export async function 冲完(me: 谁, 做: Promise<回款确认结果>): Promise
 }
 
 /** 确认的原子一步：只有「还没确认」的行会被改，同时来两个只有一个 count = 1。db 可以是另开的连接（用例就这么测） */
-export async function 条件确认(db: Pick<PrismaClient, "entProjectPayment">, paymentId: string, 确认人: string, 时刻: Date, 无凭证: 无凭证原因 | null = null): Promise<boolean> {
+export async function 条件确认(db: Pick<包库型<"财务">, "entProjectPayment">, paymentId: string, 确认人: string, 时刻: Date, 无凭证: 无凭证原因 | null = null): Promise<boolean> {
   return (await db.entProjectPayment.updateMany({ where: { id: paymentId, confirmedAt: null }, data: { confirmedById: 确认人, confirmedAt: 时刻, noProofKind: 无凭证 } })).count === 1;
 }
 /** 撤销的原子一步：只有「已确认」的行会被改 */
-export async function 条件撤销(db: Pick<PrismaClient, "entProjectPayment">, paymentId: string, 清转抵 = false): Promise<boolean> {
+export async function 条件撤销(db: Pick<包库型<"财务">, "entProjectPayment">, paymentId: string, 清转抵 = false): Promise<boolean> {
   return (await db.entProjectPayment.updateMany({ where: { id: paymentId, confirmedAt: { not: null } }, data: { confirmedById: null, confirmedAt: null, noProofKind: null, bankFee: null, ...(清转抵 ? { offsetAmount: null } : {}) } })).count === 1;
 }
 

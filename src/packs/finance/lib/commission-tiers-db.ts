@@ -1,9 +1,8 @@
 /**
  * 溢价分档（T-0698）读写库的几小段：比档用的汇率、已固定那一行怎么重算、设置里按人那一格怎么原样保留。只在服务端用；算法在 commission.ts
  */
-import type { Prisma } from "@/generated/prisma";
 import { 默认币种 } from "@/lib/currency";
-import { 包库 } from "@/lib/pack-db";
+import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
 import { 提成负责人, 溢价分档问题, 算提成, 算溢价, 算结算金额提成, type 有效比例, type 提成算式, type 单设比例, type 溢价档 } from "@/packs/finance/lib/commission";
@@ -18,7 +17,7 @@ export const 要档汇率 = (比例: 有效比例, 币种: string, 成交: numbe
  * 比档用的赢单日汇率（E-1540 第 6 题 A）= EntProjectFx 里成交币种那一行，不是回款汇率、也不是合同币种那行。
  * 人民币 / 用不到 = 1；回款汇率没开（表里有旧率也不读）、还没进订单（没有赢单日，退回来的旧率不算）、没取到 = null
  */
-export async function 取档汇率(db: Pick<Prisma.TransactionClient, "entProjectFx">, p: { id: string; phase: string }, 比例: 有效比例, 币种: string, 成交: number, 底价: number | null): Promise<number | null> {
+export async function 取档汇率(db: Pick<包库型<"财务">, "entProjectFx">, p: { id: string; phase: string }, 比例: 有效比例, 币种: string, 成交: number, 底价: number | null): Promise<number | null> {
   if (底价 == null || !要档汇率(比例, 币种, 成交, 底价)) return 1;
   if (!回款汇率开着() || p.phase !== "订单") return null;
   return (await db.entProjectFx.findUnique({ where: { projectId_currency: { projectId: p.id, currency: 币种 } }, select: { rate: true } }))?.rate ?? null;

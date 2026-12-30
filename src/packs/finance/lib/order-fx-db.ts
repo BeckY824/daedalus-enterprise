@@ -3,7 +3,6 @@
  * 全部挂在回款汇率开关（随「财务管理」）后：关着不登记、不读、不写。取汇率一律经 payment-fx-db 的 取回款汇率（现有那一处），测试里注入假汇率源和时钟。
  * 退回再进订单：没确认的重置重取（日期换成再进那天），已确认的不动。
  */
-import type { Prisma } from "@/generated/prisma";
 import { 包库, type 包库型 } from "@/lib/pack-db";
 import { 查完再写 } from "@/lib/check-then-write";
 import type { FxDeps } from "@/lib/fx";
@@ -29,11 +28,11 @@ const 项目不在话 = "这个项目已经不在了，刷新看看";
 type 错 = { ok: false; error: string; /** 差得多：界面问一句，再次提交带 确认差大 才收 */ 需确认差大?: true };
 const 拒 = (error: string): 错 => ({ ok: false, error });
 type 写人 = 谁 & { name?: string | null };
-type 读库 = Pick<Prisma.TransactionClient, "entProjectFx" | "project" | "entProjectContract" | "projectNodeLog" | "entCommission">;
-type 币库 = Pick<Prisma.TransactionClient, "project" | "entProjectContract">;
+type 读库 = Pick<包库型<"财务">, "entProjectFx" | "project" | "entProjectContract" | "projectNodeLog" | "entCommission">;
+type 币库 = Pick<包库型<"财务">, "project" | "entProjectContract">;
 
 /** 写操作日志（动作名作参数传，和回款汇率那几条同写法；操作日志统计登记表不需要加行） */
-async function 记日志(tx: Pick<Prisma.TransactionClient, "auditLog">, me: 写人, action: string, projectId: string, summary: string, detail: unknown, at: Date) {
+async function 记日志(tx: Pick<包库型<"财务">, "auditLog">, me: 写人, action: string, projectId: string, summary: string, detail: unknown, at: Date) {
   await tx.auditLog.create({ data: { userId: me.id, userName: me.name ?? "", action, entity: "Project", entityId: projectId, at, summary, detail: JSON.stringify(detail) } });
 }
 
@@ -49,7 +48,7 @@ export async function 外币们(tx: 币库, projectId: string): Promise<string[]
 }
 
 /** 最近一次「进订单」的节点记录那天（北京日）；查不到 = null（老单 / 导入直接建成订单）。绝不拿今天顶 */
-export async function 赢单日(db: Pick<Prisma.TransactionClient, "projectNodeLog">, projectId: string): Promise<string | null> {
+export async function 赢单日(db: Pick<包库型<"财务">, "projectNodeLog">, projectId: string): Promise<string | null> {
   const 记录 = await db.projectNodeLog.findFirst({ where: { projectId, toPhase: "订单", OR: [{ fromPhase: null }, { fromPhase: { not: "订单" } }] }, orderBy: { at: "desc" }, select: { at: true } });
   return 记录 ? 日字(记录.at) : null;
 }
@@ -184,7 +183,7 @@ export async function 重取赢单汇率(me: 写人, projectId: string, deps?: P
 }
 
 /** 撤销结算确认时顺手解锁（同事务）：确认人 / 时刻清掉，汇率值留着，财务可重新确认。回款汇率没开（含财务管理关着）= 不动 */
-export async function 解锁赢单汇率(tx: Pick<Prisma.TransactionClient, "entProjectFx">, projectId: string): Promise<number> {
+export async function 解锁赢单汇率(tx: Pick<包库型<"财务">, "entProjectFx">, projectId: string): Promise<number> {
   if (!回款汇率开着()) return 0;
   const r = await 回款汇率写(() => tx.entProjectFx.updateMany({ where: { projectId, confirmedAt: { not: null } }, data: { confirmedAt: null, confirmedById: null } }));
   return r.count;
@@ -235,13 +234,13 @@ export async function 结算汇率门(tx: 包库型<"财务">, me: 写人, p: { 
 
 /** 确认结算的门：外币结算、两个开关都开着，没有率照拒（老数据）；不连网 */
 /** 确认结算同事务锁住结算币种那行汇率（确认人、时刻照写）；两个开关都开才锁，人民币 / 没行不动 */
-export async function 锁结算汇率(tx: Pick<Prisma.TransactionClient, "entProjectFx">, projectId: string, 币种: string | null, 人: string, 现在: Date): Promise<number> {
+export async function 锁结算汇率(tx: Pick<包库型<"财务">, "entProjectFx">, projectId: string, 币种: string | null, 人: string, 现在: Date): Promise<number> {
   if (!回款汇率开着() || !币种 || 币种 === 默认币种) return 0;
   const r = await 回款汇率写(() => tx.entProjectFx.updateMany({ where: { projectId, currency: 币种, rate: { not: null }, confirmedAt: null }, data: { confirmedById: 人, confirmedAt: 现在 } }));
   return r.count;
 }
 
-export async function 确认汇率门(tx: Pick<Prisma.TransactionClient, "entProjectFx">, projectId: string, 币种: string | null): Promise<string | null> {
+export async function 确认汇率门(tx: Pick<包库型<"财务">, "entProjectFx">, projectId: string, 币种: string | null): Promise<string | null> {
   if (!回款汇率开着() || !币种 || 币种 === 默认币种) return null;
   const 有 = await tx.entProjectFx.findUnique({ where: { projectId_currency: { projectId, currency: 币种 } } });
   return 有?.rate != null ? null : 没取到话;

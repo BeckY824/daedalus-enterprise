@@ -16,6 +16,7 @@
  *   迁移之后固定了提成的、项目已不在的，一律跳过并分类列出，不静默覆盖。每个项目一条 settle-migrate / settle-migrate-revert 留痕（summary「结算-迁移…」）。
  * 时间一律由调用方传 现在，不在这里取当下时刻。
  */
+import type { 包库型 } from "@/lib/pack-db";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织于 } from "@/lib/enterprise/org";
@@ -49,7 +50,7 @@ export type 名单行 = {
 export type 名单文件 = { 版本: 2; 批次: string; 依据: string; 写入时刻: string; 期望: 期望数; 档数: Record<档, number>; 行: 名单行[] };
 export type 期望数 = { 总: number; 已确认: number; 币种不同: number; 待确认: number };
 
-type 库 = Pick<Prisma.TransactionClient, "project" | "auditLog" | "entCommission">;
+type 库 = Pick<包库型<"财务">, "project" | "auditLog" | "entCommission">;
 const 项目选 = {
   id: true, updatedAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, source: true, phase: true, deletedAt: true,
   settleAmount: true, settleCurrency: true, settleStatus: true, settleSource: true, settleById: true, settleAt: true, settleConfirmedById: true, settleConfirmedAt: true, invoicedAmount: true,
@@ -72,7 +73,7 @@ const 范围where = { phase: "订单", deletedAt: null, amount: { gt: 0 }, settl
 const 无合同的老单 = (p: 项目行) => p.source === 历史成交无合同来源 && p.contractAmount == null;
 
 /** 范围里的行 + 分档 + 因「历史成交・无合同」被排掉的条数（给出来让人核，不静默） */
-export async function 读范围(db: Pick<Prisma.TransactionClient, "project">): Promise<{ 行: (项目行 & { 档: 档 })[]; 排掉老单: number; 异常状态订单: number }> {
+export async function 读范围(db: Pick<包库型<"财务">, "project">): Promise<{ 行: (项目行 & { 档: 档 })[]; 排掉老单: number; 异常状态订单: number }> {
   const 全 = await 看全部(() => db.project.findMany({ where: 范围where, select: 项目选, orderBy: { id: "asc" } }));
   const 行 = 全.filter((p) => !无合同的老单(p)).map((p) => ({ ...p, 档: 分档(p) }));
   const 异常状态订单 = await 看全部(() => db.project.count({ where: { phase: "订单", deletedAt: null, AND: [{ settleStatus: { not: null } }, { settleStatus: { not: 结算状态值.待确认 } }, { settleStatus: { not: 结算状态值.已确认 } }] } }));
@@ -162,7 +163,7 @@ export async function 写入(
 }
 
 /** 写完回读：库里每行的结算列是否等于名单「写入」；返回不一致的 id */
-export async function 回读(db: Pick<Prisma.TransactionClient, "project">, 名单: 名单文件): Promise<string[]> {
+export async function 回读(db: Pick<包库型<"财务">, "project">, 名单: 名单文件): Promise<string[]> {
   const 现 = await 分段查(名单.行.map((r) => r.id), (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 } }, select: 项目选 })));
   const 表 = new Map(现.map((p) => [p.id, p]));
   return 名单.行.filter((r) => { const p = 表.get(r.id); return !p || !同列(取列(p), r.写入) || p.updatedAt.toISOString() !== r.改前更新时刻; }).map((r) => r.id);
@@ -173,7 +174,7 @@ export type 撤回跳过原因 = "已是改前" | "来源不是历史迁移" | "
 export type 撤回计划 = { 撤: 名单行[]; 现更新: Record<string, number>; 跳过: { id: string; 原因: 撤回跳过原因 }[] };
 
 /** 逐行判：能撤 / 跳过（带原因）。不写库 */
-export async function 算撤回(db: Pick<Prisma.TransactionClient, "project" | "entCommission" | "auditLog">, 名单: 名单文件): Promise<撤回计划> {
+export async function 算撤回(db: Pick<包库型<"财务">, "project" | "entCommission" | "auditLog">, 名单: 名单文件): Promise<撤回计划> {
   const 全部id = 名单.行.map((r) => r.id);
   const 现 = await 分段查(全部id, (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: 项目选 })));
   const 表 = new Map(现.map((p) => [p.id, p]));
@@ -206,7 +207,7 @@ export async function 算撤回(db: Pick<Prisma.TransactionClient, "project" | "
 }
 
 /** 撤回后回读：计划里「撤」的行，库里结算各列是否等于改前、最近更新是否仍是撤回那刻读到的值；返回不一致的 id */
-export async function 回读撤(db: Pick<Prisma.TransactionClient, "project">, 撤: 名单行[], 现更新: Record<string, number>): Promise<string[]> {
+export async function 回读撤(db: Pick<包库型<"财务">, "project">, 撤: 名单行[], 现更新: Record<string, number>): Promise<string[]> {
   const 现 = await 分段查(撤.map((r) => r.id), (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 } }, select: 项目选 })));
   const 表 = new Map(现.map((p) => [p.id, p]));
   return 撤.filter((r) => { const p = 表.get(r.id); return !p || !同列(取列(p), r.改前) || p.updatedAt.getTime() !== 现更新[r.id]; }).map((r) => r.id);
@@ -239,7 +240,7 @@ export async function 撤回(tx: 库, 计划: 撤回计划, 操作: 操作人, �
 }
 
 /** 操作人必须在职（active）且是系统管理员（业务角色总管理、没设业务线或带系统管理员标记）；返回话，空 = 通过 */
-export async function 核操作人(db: Pick<PrismaClient, "user" | "entMember" | "entDept" | "setting">, id: string): Promise<string | null> {
+export async function 核操作人(db: Pick<包库型<"财务">, "user" | "entMember" | "entDept" | "setting">, id: string): Promise<string | null> {
   const u = await db.user.findUnique({ where: { id }, select: { id: true, active: true } });
   if (!u) return `找不到操作人「${id}」（--操作人 要填账号的 userId）`;
   if (!u.active) return "操作人账号已停用，不能用";
@@ -257,7 +258,7 @@ export type 核对结果 = {
   写过: number; 仍在订单: number; 状态不同: number;
 };
 /** 只读：开开关前跑。两个数都是 0 才算过 */
-export async function 核对(db: Pick<Prisma.TransactionClient, "project" | "auditLog" | "entCommission">): Promise<核对结果> {
+export async function 核对(db: Pick<包库型<"财务">, "project" | "auditLog" | "entCommission">): Promise<核对结果> {
   const 行 = await 看全部(() => db.project.findMany({ where: { settleSource: 结算来源.历史迁移, phase: "订单", deletedAt: null }, select: 项目选 }));
   const 留 = await 看全部(() => db.auditLog.findMany({ where: { action: 迁移动作, entity: "Project" }, select: { entityId: true, detail: true, at: true }, orderBy: { at: "asc" } }));
   const 写过 = new Map<string, { 档: string | null; 状态: string | null; at: Date }>();

@@ -15,7 +15,6 @@
  * | 人改验收日期                       | 挪                                           | 挪                                       |
  */
 import { 包库, type 包库型 } from "@/lib/pack-db";
-import type { Prisma } from "@/generated/prisma";
 import { beijingDay } from "@/lib/business-clock";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -26,7 +25,7 @@ import { 记阶段事件在, 撤验收事件在, 重算验收事件在, 清验�
 
 const prisma = 包库("财务");
 
-type 读口 = Pick<Prisma.TransactionClient, "project" | "attachment" | "entPaymentStage">;
+type 读口 = Pick<包库型<"财务">, "project" | "attachment" | "entPaymentStage">;
 
 export const 验收日话 = {
   关着: "财务板块没开",
