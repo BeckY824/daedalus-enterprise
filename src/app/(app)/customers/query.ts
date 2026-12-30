@@ -63,7 +63,6 @@ export type 客户条件 = 星条件键 & {
   source?: string;
   /** 客户等级（2026-10-16）：A / B / C / D，或「未分级」= 没填的 */
   level?: string;
-  /** 团队版部门（1b，2026-10-23）：负责人在这个部门（连下级）里的。没有部门数据（个人版、老云端）时不筛 */
   /**
    * 客户来源（企业版，11-06）：建档时选的渠道 Customer.channelId。放 AND：directOf 单键也用 channelId，不能互相盖。
    * F-049（11-25）多认「未填」（主渠道和渠道触点都空）和「触点:公司资源」这类（按渠道触点），见 lib/enterprise/customer-source-filter.ts
