@@ -28,7 +28,7 @@ export async function 删除依赖错误(db: Prisma.TransactionClient, ids: stri
     const 中 = await 交接中的客户(visible.map((c) => c.id), db);
     if (中.size) {
       const 名 = visible.filter((c) => 中.has(c.id)).map((c) => `「${c.name}」`).join("、");
-      return `${名}正在转让交接中（等接手人确认），不能删；要删先撤回交接${visible.length > 1 ? "，整批已阻止" : ""}`;
+      return `${名}正在转让交接中（等审核或接手人确认），不能删；要删先撤回交接${visible.length > 1 ? "，整批已阻止" : ""}`;
     }
   }
   // 企业版 P-删-05（11-05）：名下有同事负责、还没结束的项目先挡；结束了的跟着客户进回收站

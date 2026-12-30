@@ -23,6 +23,15 @@ export const 我相关的交接 = (我: string): Promise<EntHandover[]> =>
     orderBy: { createdAt: "desc" },
   }));
 
+/**
+ * 还没走完的移交（转让、离职都在里面），旧的在前。满 7 天自动作废，全公司同时也就几十笔，一句取回。
+ * 客户详情要两样：这位客户的等待行（handover-waiting.ts）和里面项目的等待行（lib/project/handover-page.ts），同一次请求共用这一份、各自在内存里分（查询条数有上限）
+ */
+export const 在途单们 = () => 请求内记住("在途移交单们", () => prisma.entHandover.findMany({
+  where: { status: 在路上条件 }, orderBy: { createdAt: "asc" },
+  select: { id: true, kind: true, fromUserId: true, toUserId: true, byUserId: true, reviewerId: true, way: true, customerIds: true, projectIds: true, status: true },
+}));
+
 export const 等我接的 = (h: EntHandover, 我: string) => h.status === 待确认 && h.toUserId === 我;
 /** 我发起、还没了结或刚作废的；转给自己又等自己确认的归上一类 */
 export const 我发起在等的 = (h: EntHandover, 我: string) => h.byUserId === 我 && !等我接的(h, 我) && ([待审核, 待确认, 已作废] as string[]).includes(h.status);
