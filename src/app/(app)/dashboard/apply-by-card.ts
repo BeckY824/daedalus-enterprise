@@ -3,7 +3,6 @@ import type { requireUser } from "@/lib/auth";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 卡写记号, 卡摘要, 读卡记号, 补卡撤销, 排队办, 认卡号 } from "@/lib/enterprise/ai-card-once";
 import { 记确认 } from "@/lib/enterprise/ai-card-trace";
-import { prisma } from "@/lib/prisma";
 import { 认段号 } from "@/lib/enterprise/chat-segment";
 import { 已记下, 没写成 } from "@/lib/enterprise/ai-card-seen";
 import { 服务端零散口 } from "@/packs/misc-server-steps";
@@ -29,13 +28,13 @@ export async function 按卡号认(input: Proposal, me: 我, 选项: 确认选�
         return 没写成(e);
       }
       if (!r.ok) return (await 认()) ?? r;
-      await 记确认(prisma, me.id, 号, input, 选项); // 事务里记过的这里跳过；没走记号的写法在这里补上
+      await 记确认(null, me.id, 号, input, 选项); // 事务里记过的这里跳过；没走记号的写法在这里补上
       if (r.撤销) await 补卡撤销(me.id, key, r.撤销);
       return r;
     });
   }
   // 合同、卡点、联系人等没有单一事务：写成之后补记（记不上不影响已写成的）
   const r = await 确认一次(input, me, 选项);
-  if (号 && r.ok) await 记确认(prisma, me.id, 号, input, 选项);
+  if (号 && r.ok) await 记确认(null, me.id, 号, input, 选项);
   return r;
 }

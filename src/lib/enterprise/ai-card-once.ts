@@ -7,8 +7,9 @@ import type { 分配方向 } from "./customer-region";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
+import { 新功能开着 } from "@/lib/capability";
 import { 全进程上下文 } from "@/lib/process-als";
-import { 记确认 } from "./ai-card-trace";
+import { 出卡留底功能键, 记撤销, 记确认 } from "./ai-card-trace";
 
 type 卡记号 = { 用户id: string; key: string; 摘要: string; /** 原话段号（T-1431） */ 段号?: string; /** 确认时交来的整张卡：出卡留底用（T-1672） */ 交?: object; /** 确认选项，出卡留底取其中几项 */ 附?: { 初稿?: unknown; 来源?: unknown } };
 export const 卡写记号 = 全进程上下文<卡记号>("AI卡记号");
@@ -77,14 +78,31 @@ export async function 补卡撤销(userId: string, key: string, 撤销: unknown)
   } catch { /* 不影响已经写成的 */ }
 }
 
+/** 删记号和留底标「撤销」一起成 */
+async function 删记号们(where: Prisma.EntAiCardOnceWhereInput & { userId: string }): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const 行 = await tx.entAiCardOnce.findMany({ where, select: { key: true } });
+    await tx.entAiCardOnce.deleteMany({ where });
+    await 记撤销(tx, where.userId, 行.map((x) => x.key.replace(/:1$/, "")));
+  });
+}
+/** 补画像卡不记记号，撤完凭写入留痕里的卡号去标留底 */
+export async function 画像卡撤了(userId: string, u: object): Promise<void> {
+  if (!新功能开着(出卡留底功能键)) return;
+  try {
+    const 行 = await prisma.auditLog.findMany({ where: { userId, action: "ai_apply", detail: { contains: `"撤":${JSON.stringify(撤键(u))}` } }, select: { detail: true }, take: 5 });
+    await 记撤销(prisma, userId, 行.flatMap((x) => 认卡号((JSON.parse(x.detail ?? "{}") as { 卡号?: unknown }).卡号) ?? []));
+  } catch { /* 留底而已，不影响已经撤成的 */ }
+}
+
 /** 撤销成功：同一张卡能重新写 */
 export async function 删卡记号(userId: string, 记录id: string): Promise<void> {
-  await prisma.entAiCardOnce.deleteMany({ where: { userId, OR: ["记录", "跟进"].map((格) => ({ result: { contains: `"${格}":${JSON.stringify(记录id)}` } })) } });
+  await 删记号们({ userId, OR: ["记录", "跟进"].map((格) => ({ result: { contains: `"${格}":${JSON.stringify(记录id)}` } })) });
 }
 
 /** 只删这一张卡的记号（T-1463：记号的记录是项目，按记录删会连同项目的别的卡一起删） */
 export async function 删本卡记号(userId: string, key: string): Promise<void> {
-  await prisma.entAiCardOnce.deleteMany({ where: { userId, key } });
+  await 删记号们({ userId, key });
 }
 
 /** 出卡时发一个随机编号，跟着这张卡走；重新出的卡是新号 */

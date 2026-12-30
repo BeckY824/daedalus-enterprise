@@ -24,7 +24,7 @@ import { 落计划卡, 计划时间转下一步, type 下一步撤记 } from "@/
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 短沟通话of, 未计入of } from "@/lib/enterprise/tri-state-quota";
 import { saveLead } from "../leads/actions";
-import { 卡写记号, 删卡记号, 第二笔, 状态记录, 本次卡号, 留痕带号, 撤键, 认卡号 } from "@/lib/enterprise/ai-card-once";
+import { 卡写记号, 画像卡撤了, 删卡记号, 第二笔, 状态记录, 本次卡号, 留痕带号, 撤键, 认卡号 } from "@/lib/enterprise/ai-card-once";
 import { 改期结果, 下一步样, 确认过的卡, 卡记多久, 记下确认过, 凭据对应卡, 凭据键, 放掉凭据, 查看直达 } from "@/lib/enterprise/ai-card-seen";
 import { 建档向导 } from "../projects/actions";
 import { 给客户建项目, type 给客户建项目输入 } from "../customers/[id]/project-actions";
@@ -697,7 +697,7 @@ export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<
     // 留痕（谁撤的、什么时候、哪几项从什么退回什么）已经在改回去的同一个事务里写了，这里不再另记
     const 撤 = await 撤回画像卡(me, u, 项们);
     if (!撤.ok) return 撤;
-    if (撤.全退) 放掉凭据(me.id, u);
+    if (撤.全退) { 放掉凭据(me.id, u); await 画像卡撤了(me.id, u); }
     return { ok: true, 退了: 撤.退了.map((x) => x.键), 没退: 撤.没退, 全退: 撤.全退 };
   }
   if (u?.kind === "next_step") {

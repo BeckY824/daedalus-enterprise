@@ -4,7 +4,8 @@
  * 记不上不能挡出卡和写入：全部吞掉，日志只写错误名（卡内容不许进日志）。
  */
 import { prisma } from "@/lib/prisma";
-import type { Prisma } from "@/generated/prisma";
+import { PrismaClient, type Prisma } from "@/generated/prisma";
+import { 日志档, 藏值 } from "@/lib/prisma-log-mask";
 import { 新功能开着 } from "@/lib/capability";
 import { 线索号码行 } from "@/lib/agent/proposals";
 import { 系统补格 } from "./ai-card-filled";
@@ -16,6 +17,23 @@ type 格们 = Record<string, unknown>;
 
 /** 卡上这几格不是人能改的内容（或是系统带的、提交时才有的），不参与比对 */
 const 不比 = new Set(["id", "卡号", "段号", "记过", "现值", "reason", "候选", "换自", "customerName", "targetName", "手写门槛", "录音", "走申请", "留样", "待确认"]);
+
+/**
+ * 事务外的留底走单独一条连接，等写锁最多 1 秒：主连接只有一条、等锁 15 秒，留底排在上面会拖住出卡和后面的查询。
+ * 用到才建，开关关着一条都不开。
+ */
+const 全 = globalThis as unknown as { __留底连接?: PrismaClient };
+function 旁路(): PrismaClient {
+  const url = process.env.DATABASE_URL;
+  if (!url?.startsWith("file:")) return prisma;
+  const [库文件] = url.split("?");
+  return (全.__留底连接 ??= 藏值(new PrismaClient({ datasourceUrl: `${库文件}?connection_limit=1&socket_timeout=1`, log: 日志档() })));
+}
+export async function 关留底连接(): Promise<void> {
+  const x = 全.__留底连接;
+  全.__留底连接 = undefined;
+  await x?.$disconnect();
+}
 
 const 记错 = (在: string, e: unknown) => console.error(`[ai-card-trace] ${在}失败：${e instanceof Error ? e.name : "未知错误"}`);
 /** 化成可比的样子：空串、null、空数组、空格子丢掉；对象键排序；带时分的日期串按时刻比 */
@@ -66,21 +84,21 @@ const 落串 = (差: object) => (Object.keys(差).length ? JSON.stringify(差) :
 /** 出卡时调。记上了的卡打上 留样，浏览器凭它才回报「忽略」；开关关着卡一字不动 */
 export async function 记原卡(我: { id: string; 视图由?: unknown }, 卡们: readonly { kind: string; 卡号?: string; 留样?: true }[]): Promise<void> {
   if (我.视图由 || !新功能开着(出卡留底功能键)) return;
-  for (const 卡 of 卡们) {
-    if (!卡.卡号) continue;
-    try {
-      await prisma.entAiCardTrace.create({ data: { userId: 我.id, cardNo: 卡.卡号, kind: 卡.kind, card: JSON.stringify(卡) } });
-      卡.留样 = true;
-    } catch (e) {
-      记错("记原卡", e);
-    }
+  const 有号 = 卡们.filter((卡) => 卡.卡号);
+  if (!有号.length) return;
+  try {
+    await 旁路().entAiCardTrace.createMany({ data: 有号.map((卡) => ({ userId: 我.id, cardNo: 卡.卡号!, kind: 卡.kind, card: JSON.stringify(卡) })) });
+    for (const 卡 of 有号) 卡.留样 = true;
+  } catch (e) {
+    记错("记原卡", e);
   }
 }
 
-/** 确认写成时调（有事务的传事务）。按 userId 认卡；没原卡、别人的卡号、已经记过确认，都跳过 */
-export async function 记确认(库: 留底库, userId: string, 卡号: string, 交: object, 附?: { 初稿?: unknown; 来源?: unknown }): Promise<void> {
+/** 确认写成时调（有事务的传事务，没有传 null）。按 userId 认卡；没原卡、别人的卡号、已经记过确认，都跳过 */
+export async function 记确认(事务: 留底库 | null, userId: string, 卡号: string, 交: object, 附?: { 初稿?: unknown; 来源?: unknown }): Promise<void> {
   if (!新功能开着(出卡留底功能键)) return;
   try {
+    const 库 = 事务 ?? 旁路();
     const 行 = await 库.entAiCardTrace.findUnique({ where: { userId_cardNo: { userId, cardNo: 卡号 } }, select: { card: true, result: true } });
     if (!行 || 行.result === "确认") return;
     const 原 = JSON.parse(行.card) as 格们;
@@ -99,8 +117,18 @@ export async function 记确认(库: 留底库, userId: string, 卡号: string, 
 export async function 记忽略(userId: string, 卡号: string): Promise<void> {
   if (!新功能开着(出卡留底功能键)) return;
   try {
-    await prisma.entAiCardTrace.updateMany({ where: { userId, cardNo: 卡号, result: "" }, data: { result: "忽略", decidedAt: new Date() } });
+    await 旁路().entAiCardTrace.updateMany({ where: { userId, cardNo: 卡号, result: "" }, data: { result: "忽略", decidedAt: new Date() } });
   } catch (e) {
     记错("记忽略", e);
+  }
+}
+
+/** 确认的写入撤掉了（和撤掉在同一个事务里）。再确认会照新的重记 */
+export async function 记撤销(库: 留底库, userId: string, 卡号们: string[]): Promise<void> {
+  if (!卡号们.length || !新功能开着(出卡留底功能键)) return;
+  try {
+    await 库.entAiCardTrace.updateMany({ where: { userId, cardNo: { in: 卡号们 }, result: "确认" }, data: { result: "撤销", decidedAt: new Date() } });
+  } catch (e) {
+    记错("记撤销", e);
   }
 }

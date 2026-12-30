@@ -17,8 +17,8 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
 import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
-import { 发卡号, 删本卡记号, 记卡记号, 卡写记号 } from "@/lib/enterprise/ai-card-once";
-import { 记原卡, 关留底连接 } from "@/lib/enterprise/ai-card-trace";
+import { 发卡号, 画像卡撤了, 删本卡记号, 记卡记号, 卡写记号 } from "@/lib/enterprise/ai-card-once";
+import { 记原卡, 记确认, 关留底连接 } from "@/lib/enterprise/ai-card-trace";
 
 let 客户 = "", 项目 = "";
 afterAll(() => 关留底连接());
@@ -170,6 +170,22 @@ describe("出卡留底：撤销（T-1672）", () => {
     await prisma.followUp.deleteMany();
     expect((await undoProposal((a as { 撤销: Parameters<typeof undoProposal>[0] }).撤销)).ok).toBe(false);
     expect((await 行()).result).toBe("确认");
+  });
+
+  it("补画像卡撤了：凭写入留痕里的卡号标撤销，别人的不动；开关关着不查不写", async () => {
+    await 出();
+    await 记确认(null, mocks.user.id, 号, 卡("聊了报价方案"));
+    const 痕 = (userId: string) => prisma.auditLog.create({ data: { userId, userName: "x", action: "ai_apply", entity: "Ai", entityId: "project_profile", summary: "x", detail: JSON.stringify({ 卡号: 号, 撤: "q1" }) } });
+    await 痕("别人");
+    await 画像卡撤了(mocks.user.id, { 号: "q1" });
+    expect((await 行()).result).toBe("确认");
+    await 痕(mocks.user.id);
+    留底.开 = false;
+    await 画像卡撤了(mocks.user.id, { 号: "q1" });
+    expect((await 行()).result).toBe("确认");
+    留底.开 = true;
+    await 画像卡撤了(mocks.user.id, { 号: "q1" });
+    expect((await 行()).result).toBe("撤销");
   });
 
   it("只删本卡记号（下一步撤销走这条）：留底标撤销", async () => {
