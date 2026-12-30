@@ -12,6 +12,7 @@ import { 找样式导入行, 是页面入口 } from "./helpers/css-import-scan";
 const 根 = path.join(process.cwd(), "src");
 /** 相对 src 的路径 -> 理由 */
 const 白名单: Record<string, string> = {
+  "packs/project-css.ts": "装配层：功能包给项目、客户详情页带的样式，只有两个 page.tsx 引它（T-1706）",
   "app/(app)/customers/[id]/DupeTrailCard.tsx": "定规矩前的老违例（#714 前就有），待迁到 page",
   "app/(app)/customers/[id]/HistoryChanges.tsx": "同上",
   "app/(app)/customers/[id]/MergeHost.tsx": "同上",

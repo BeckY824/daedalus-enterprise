@@ -274,7 +274,6 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/contract-card-db.ts": "合同卡取数（金额第二刀 H 单）：合同条目自己的取数，项目上那一格只做「还没有合同」时的提示，不是订单展示金额",
     "src/lib/enterprise-import/contract-cell-skip.ts": "导入跳过合同金额格（金额第二刀 H 单）：写入侧判断，不是展示金额",
     "src/packs/finance/ui/projects/id/finance/ContractExtraCard.tsx": "写入：合同金额是 0 的已签单从卡上补成正数，只提交、不展示（T-1056）",
-    "src/packs/finance/lib/board/contract-extra-db.ts": "只判合同那一格是不是 0，决定挂不挂「先改合同金额」，不取数展示（T-1056）",
     "src/lib/project/contracts-db.ts": "多合同取数（金额第二刀 A 单）：统一取合同金额的函数本身（改写合同列 / 合同金额们of），读项目上那一格做退路、带入计数按它数",
     "src/lib/project/invoice-amount.ts": "不改：可开票金额按合同金额算（开票口径，和展示金额无关）",
     "src/packs/finance/lib/other-fee-migrate.ts": "不改：迁移空跑只为算迁后可开票金额会不会变，读合同金额按开票口径，不做展示或合计（T-0499）",
@@ -318,7 +317,6 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/amount-mask.ts": "遮金额（E-1266）：只把金额 / 合同金额 / 结算各列在读出来的行上清零，不取数、不做展示（并车 1213-t2）",
     "src/packs/finance/lib/board/cancel-rule.mjs": "取消待核的判定 SQL（T-1056）：只判合同金额是否大于 0（签没签过），不取数展示；纯 JS 给脚本直接跑，引不了唯一函数",
     "src/packs/finance/lib/board/refund-new.ts": "退款登记（T-1056）：读退款表里待确认单的金额（占额度），不是项目金额",
-    "src/packs/finance/lib/board/platform-amount.ts": "平台单填订单金额的写入口（T-1056）：只判合同金额填没填，决定要不要把预计成交金额一起改成订单金额，不展示、不合计",
     "src/lib/enterprise/ai-card-after.ts": "误中：AI 卡重复点的回话里那一笔回款（EntProjectPayment.amount），不是项目金额（T-1361）",
     "src/lib/project/contract-card-change.ts": "合同卡收成「发起变更」（T-1260）：只拿 1 去问改合同的闸补零放不放，不读、不展示合同金额",
     "src/packs/finance/lib/board/cancel-tell.ts": "取消后告诉该办的人（T-1432）：票和到账各自按币种合计，和财务核的「留下多少」比，读的是发票表、回款表，不是项目金额",
@@ -340,6 +338,8 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
   // 补扫 scripts/（12-12 审查 A 单：脚本里自己取项目金额也要登记）
   const 全 = [...扫(path.join(ROOT, "src")), ...扫(path.join(ROOT, "scripts"))].map((f) => ({ 相对: path.relative(ROOT, f), 文: fs.readFileSync(f, "utf8") }));
   const 已接仍直读: Record<string, { 处: number; 因: string }> = {
+    "src/packs/finance/lib/board/contract-extra-db.ts": { 处: 1, 因: "只判合同那一格是不是 0，决定挂不挂「先改合同金额」，不取数展示（T-1056）" },
+    "src/packs/finance/lib/board/platform-amount.ts": { 处: 2, 因: "平台单填订单金额的写入口（T-1056）：只判合同金额填没填，决定要不要把预计成交金额一起改成订单金额，不展示、不合计" },
     "src/app/(app)/customers/[id]/project-zone.ts": { 处: 3, 因: "客户页项目列表 select（结算三列随开关一起带上，展示走唯一函数）；清看不到项目的金额里置空合同金额（遮钱，不取数）；给 换合同合计 传空值占位，不读" },
     "src/packs/board/ui/overview/project-stats.ts": { 处: 10, 因: "类型 / 内存分组的 _sum.amount 结构（已是展示金额）、后售行 select（随开关带结算三列）、遮金额分组的组类型（E-1266，遮的那批记 0），取数都经唯一函数与 SQL 孪生" },
     "src/packs/channels/lib/channel-stats-db.ts": { 处: 2, 因: "取渠道底 select（随开关带结算三列，合计走 合计金额）；渠道投入表 amount 不是项目金额" },
