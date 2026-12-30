@@ -8,6 +8,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { 连着才刷新 } from "@/lib/refresh-online";
 import { 审核通过交接, 审核驳回交接 } from "./handover-review-actions";
 import { 拒绝原因上限 } from "./merge-request-words";
+import { 审核行名单 } from "./handover-total";
 import type { 审核行 } from "./handover-review-read";
 
 const 两线 = ["内贸", "外贸"] as const;
@@ -57,7 +58,7 @@ export default function HandoverReviewRow({ 行, 说, 完 }: { 行: 审核行; �
         <Button size="small" type="text" disabled={忙} onClick={() => { set错(""); set理由(""); }}>驳回</Button>
         <Button size="small" type="primary" loading={忙} onClick={() => void 办("过")}>通过</Button>
       </span>}
-      <div className="sc-panel-names sc-panel-full">{`客户：${行.客户名}`}</div>
+      <div className="sc-panel-names sc-panel-full">{审核行名单(行)}</div>
       {行.线们.length > 0 && <div className="sc-panel-full" data-testid="cu-ho-lines">
         <div className="sc-panel-names">{能改 ? "跨线，业务线可以改" : "跨线"}</div>
         <div className="cl-list">
