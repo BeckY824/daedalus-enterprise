@@ -99,6 +99,13 @@ it("勾选多个：合成一张待审核，负责人都不变", async () => {
   expect(JSON.parse((await 只一张()).projectIds).sort()).toEqual(["p1", "p2"]);
 });
 
+it("勾选多个，混着一个自己在移交的：只留下它并说清，别的照挂（T-1777 审查）", async () => {
+  await 发起("n1", ["p1"]);
+  expect(await 当("n1", () => 批量转让项目(["p1", "p2"], "n2", { p1: "n1", p2: "n1" }))).toMatchObject({ ok: true, 转了: 0, 待审: 1, 没成: [{ 原因: "这个项目已经在移交中", 个数: 1 }] });
+  expect((await 单们()).map((h) => h.projectIds).sort()).toEqual([JSON.stringify(["p1"]), JSON.stringify(["p2"])]);
+  expect([await 归("p1"), await 归("p2")]).toEqual(["n1", "n1"]);
+});
+
 it("跨线：本人没选业务线的拒；选了进待审核，记下选的线", async () => {
   expect(await 发起("n1", ["p1"], "w1")).toMatchObject({ ok: false });
   expect(await 单们()).toHaveLength(0);

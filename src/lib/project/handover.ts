@@ -2,6 +2,7 @@
  * 单独转自己负责的项目（T-1777，E-1747）：先过直属上级审核，接手人确认才换负责人。和客户转让同一张 EntHandover、同一套状态和通知，
  * customerIds 空、projectIds 放项目。能不能转、转给谁行不行全由 改项目（lib/project/db.ts）在事务里核，这里只管挂单。
  */
+import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
@@ -28,6 +29,13 @@ const 刚动过话 = "有项目刚换了负责人或进了公海，这次没发�
 export const 本人要移交 = (org: 组织 | null, 我: string, p: { ownerId: string; pooledAt: Date | null }): boolean =>
   !!org && 有规矩("移交") && !p.pooledAt && p.ownerId === 我 && !是系统管理员of(org, 我) && !原负责人在市场手里(org, 我);
 
+/** 这几个里，本人已经单独发起移交、还没了结的 */
+async function 已在移交(db: Pick<Prisma.TransactionClient, "entHandover">, 我: string, ids: readonly string[]): Promise<Set<string>> {
+  const 要 = new Set(ids);
+  const 行 = await db.entHandover.findMany({ where: { kind: "转让", status: 在路上条件, fromUserId: 我, customerIds: "[]" }, select: { kind: true, customerIds: true, projectIds: true } });
+  return new Set(行.filter(是项目单).flatMap((h) => 读ids(h.projectIds)).filter((id) => 要.has(id)));
+}
+
 export type 移交结果 = { ok: true; 移交: "待审核" | "待确认"; 项目: number } | { ok: false; error: string };
 
 /** 改项目 都核过之后挂一张单。整批或不做：事务里再核一遍，有一个对不上就都不挂 */
@@ -40,9 +48,7 @@ export async function 挂项目单(me: { id: string; name: string }, ids: readon
     if (现.length !== ids.length || 现.some((p) => p.pooledAt || p.ownerId !== me.id)) throw new 整批超上限(刚动过话);
     if (await 名下挂着移交(tx, [...new Set(现.map((p) => p.customerId))], me.id)) throw new 整批超上限(客户移交中项目话);
     if (!(await tx.user.findUnique({ where: { id: to }, select: { active: true } }))?.active) throw new 整批超上限(接手人刚停用话);
-    const 要 = new Set(ids);
-    const 在路上 = await tx.entHandover.findMany({ where: { kind: "转让", status: 在路上条件, fromUserId: me.id, customerIds: "[]" }, select: { kind: true, customerIds: true, projectIds: true } });
-    if (在路上.some((h) => 是项目单(h) && 读ids(h.projectIds).some((id) => 要.has(id)))) throw new 整批超上限(项目在移交中话);
+    if ((await 已在移交(tx, me.id, ids)).size) throw new 整批超上限(项目在移交中话);
     return tx.entHandover.create({
       data: { kind: "转让", fromUserId: me.id, toUserId: to, byUserId: me.id, customerIds: "[]", projectIds: JSON.stringify(ids), counts: JSON.stringify({ 项目: ids.length }), reason: 理由,
         ...(线.length ? { lineConfirm: JSON.stringify(线) } : {}),
@@ -63,7 +69,9 @@ export async function 挂项目单(me: { id: string; name: string }, ids: readon
 /** 逐个核（不写库）：过了的收齐确认线，没过的带原因 */
 export async function 核移交项目(me: { id: string; name: string; role: string }, ids: readonly string[], to: string, 看到的: Readonly<Record<string, string | null>>, 确认: unknown): Promise<{ 过: string[]; 线: 线确认[]; 没过: { id: string; 话: string }[] }> {
   const 过: string[] = [], 线: 线确认[] = [], 没过: { id: string; 话: string }[] = [];
+  const 在走 = await 看全部(() => 已在移交(prisma, me.id, ids)); // 混着一个在移交的：只留下它、原因写给它，别的照转
   for (const id of ids) {
+    if (在走.has(id)) { 没过.push({ id, 话: 项目在移交中话 }); continue; }
     const 本条 = Array.isArray(确认) ? (确认 as Partial<线确认>[]).filter((c) => c?.种 === "项目" && c.id === id) as 线确认[] : [];
     const r = await 改项目(me, id, { ownerId: to, 看到的: { ownerId: 看到的[id] }, ...(本条.length ? { 确认: 本条 } : {}) } as Parameters<typeof 改项目>[2], { 只核: true });
     if (r.要审核) { 过.push(id); 线.push(...r.要审核.线); }

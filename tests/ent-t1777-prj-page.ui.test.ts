@@ -69,8 +69,11 @@ describe("项目页单独转让（T-1777）", () => {
       const { page, errors } = await open(转让要 ? { 转让要 } : {});
       await page.getByRole("button", { name: "项目转让" }).click();
       const 框 = page.getByRole("dialog", { name: "项目转让" });
-      await 框.getByRole("combobox", { name: "转给谁" }).click();
-      await page.locator(".ant-select-item-option").filter({ hasText: "接手乙" }).click();
+      const 选 = 框.getByRole("combobox", { name: "转给谁" }); // 输名字按回车选：机器忙时点下拉项会点空
+      await 选.click();
+      await 选.fill("接手乙");
+      await page.locator(".ant-select-item-option-active").filter({ hasText: "接手乙" }).waitFor();
+      await 选.press("Enter");
       await 框.getByText(/确认转给 接手乙/).waitFor();
       const 话 = await 框.innerText();
       expect(话).toContain(转让要 ? 要移交话(转让要) : "转了不能撤销");

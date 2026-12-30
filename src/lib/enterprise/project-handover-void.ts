@@ -51,7 +51,7 @@ export async function 项目直转后作废移交(谁转的: string, projectId: 
         kind: "交接",
         title: 余.length ? `${话}，移交里去掉了这一个` : `${话}，原来的移交已作废`,
         body: 余.length ? `还剩 ${余.length} 个项目照旧等${h.status === 待审核 ? "审核" : "接手人确认"}。` : "不用再审核或确认。",
-        link: "/customers", key: `handover:${h.id}:直转:${projectId}`,
+        link: "/projects", key: `handover:${h.id}:直转:${projectId}`,
       });
     }
   } catch (e) {
