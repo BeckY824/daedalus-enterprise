@@ -462,7 +462,6 @@
       "src/packs/finance/lib/proof-perm.ts": "75ccfb2ee13b40d2",
       "src/packs/finance/lib/settle-history.ts": "b8e3d485e3cd7de4",
       "src/packs/finance/lib/settle-write.ts": "c58c3860791a6ee3",
-      "tests/permissions/matrix-args.ts": "b79b95ad2c87705e"
       "tests/permissions/matrix-args.ts": "1cc6c9b74c8f2da3"
     }
   },
