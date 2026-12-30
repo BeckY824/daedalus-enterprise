@@ -17,6 +17,8 @@ import { 认枚举 } from "../import/plan";
 import { 阶段值, type BusinessConfig } from "../business-config";
 import { 标准字段, 字段中文, 实体名, type 原始记录, type 实体, type 列映射, type 映射, type 值对照名 } from "./types";
 import { 项目阶段值, 项目节点对值 } from "./project-values";
+import { 打码 } from "./sample-mask";
+export { 打码 };
 
 /** 列映射里的特殊值：这一列不单独落字段，「表头：值」拼进备注（跟进拼进内容），一格信息都不丢 */
 export const 进备注 = "+remark";
@@ -425,24 +427,6 @@ export function 收集原值(记录: readonly 原始记录[], 列: 映射["列"]
 }
 
 /* ───────────────────────── AI 这一步 ───────────────────────── */
-
-/**
- * 一格样例打码：号码只留头 3 尾 2，邮箱只留域名，长文本截到 24 个字。
- *
- * 号码按「一段数字连着 + - 空格 括号」认：138-1234-5678、138 1234 5678、+86 138 1234 5678、(010) 8888-6666
- * 去掉分隔符后数位 ≥6 就打码。只放过 2026-10-24（可带一个钟点）这种日期：AI 认日期列要看得出它是日期
- */
-export function 打码(v: string): string {
-  let s = v.trim().replace(/\s+/g, " ");
-  s = s.replace(/[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g, "***@$1");
-  s = s.replace(/\+?\(?\d[\d\s()-]*\d\)?/g, (段) => {
-    if (/^\d{4}-\d{1,2}-\d{1,2}( \d{1,2})?$/.test(段)) return 段;
-    const d = 段.replace(/\D/g, "");
-    if (d.length < 6) return 段;
-    return `${段.startsWith("+") ? "+" : ""}${d.slice(0, 3)}${"*".repeat(d.length - 5)}${d.slice(-2)}`;
-  });
-  return s.length > 24 ? `${s.slice(0, 24)}…` : s;
-}
 
 export type AI输入 = {
   /** 规则没认出来的列：每类给列名 + 最多 3 格打过码的样例 */

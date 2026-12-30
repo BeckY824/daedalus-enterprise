@@ -161,5 +161,7 @@ describe("总结调模型的参数", () => {
     await 出总结("客户：六座多少钱", { 配了: async () => true });
     expect(模型调用).toHaveBeenCalledTimes(1);
     expect(模型调用.mock.calls[0][1]).toMatchObject({ maxTokens: 1800 });
+    // 上限压在默认以下，就得关掉思考：思考和正文共用这份额度（D-063）
+    expect(模型调用.mock.calls[0][1]).toMatchObject({ thinking: false });
   });
 });
