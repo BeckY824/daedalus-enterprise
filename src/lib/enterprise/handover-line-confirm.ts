@@ -1,12 +1,15 @@
 /**
- * T-1752：单条客户 / 单个项目的离职交接带跨线确认。发起和接手人确认两处同一套范围和判断。
- * 原负责人在市场手里的、全部 / 平均 / 分线交接不走这里（仍按旧守卫）。
+ * T-1752：单条客户 / 单个项目 /「全部交给」的离职交接带跨线确认。发起和接手人确认两处同一套范围和判断。
+ * 原负责人在市场手里的、平均 / 分线交接不走这里（仍按旧守卫）。
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 转客户范围 } from "@/lib/carry-over-batch";
+import { getBusiness } from "@/lib/business";
+import { 停用分拣 } from "@/lib/offboard-db";
+import { 分段查 } from "@/lib/sql-chunk";
 import type { 组织 } from "./org-core";
 import { 原负责人在市场手里 } from "./market-transfer";
 import { 能发起跨线, 请上级转话 } from "./cross-line-transfer";
@@ -20,14 +23,29 @@ async function 范围of(db: Db, 对象: 单条对象, fromId: string, toId: stri
 }
 
 /**
+ * 「全部交给」整批要核的范围：这批客户 + 随客户走的项目（和单条交客户同一把尺）。
+ * 挂在别人客户上的项目不在内：照旧规矩，别线的留在原处。没开项目模式不带项目。界面预看用同一个
+ */
+export async function 整批范围(db: Db, 客户ids: readonly string[], 带项目: boolean, fromId: string, toId: string): Promise<{ 客户: string[]; 项目: string[] }> {
+  const 范围 = await 转客户范围(db, 客户ids.map((id) => ({ id, salesOwnerId: fromId })), toId, []);
+  return 带项目 ? 范围 : { 客户: 范围.客户, 项目: [] };
+}
+
+/**
  * 发起时核。null = 不归这里管（非企业版、市场手里），调用方走旧守卫；
  * 拒 非空 = 一行都别写；放行时 确认 非空才写进单子的 lineConfirm
  */
 export async function 发起核线确认(
   db: Db, org: 组织 | null, 我: string, fromId: string, toId: string, 对象: 单条对象, 确认: readonly 线确认[] | null | undefined,
-): Promise<{ 拒: string } | { 拒: null; 确认: 线确认[] } | null> {
+): Promise<发起核果> {
+  return 发起核(db, org, 我, fromId, toId, () => 范围of(db, 对象, fromId, toId), 确认);
+}
+
+type 发起核果 = { 拒: string } | { 拒: null; 确认: 线确认[] } | null;
+
+async function 发起核(db: Db, org: 组织 | null, 我: string, fromId: string, toId: string, 取范围: () => Promise<跨线范围>, 确认: readonly 线确认[] | null | undefined): Promise<发起核果> {
   if (!org || 原负责人在市场手里(org, fromId)) return null;
-  const 位们 = await 算跨线(toId, await 范围of(db, 对象, fromId, toId), db, org);
+  const 位们 = await 算跨线(toId, await 取范围(), db, org);
   const 要 = 位们.filter((x) => x.需确认);
   if (要.length && !能发起跨线(org, 我, fromId) && org.离职上级?.get(fromId) !== 我 /* 离职的人不在成员里，直属上级从这份认 */) return { 拒: 请上级转话 };
   const 话 = 对确认(位们, 确认);
@@ -35,25 +53,54 @@ export async function 发起核线确认(
   return 话 ? { 拒: 话 } : { 拒: null, 确认: [...(确认 ?? [])] };
 }
 
+/** 「全部交给」发起事务里核。没带确认 = null（旧守卫在事务外挡过了） */
+export async function 发起带确认(
+  db: Db, org: 组织 | null, 我: string, fromId: string, toId: string, 客户ids: readonly string[], 批: { 确认?: readonly 线确认[]; 带项目: boolean },
+): Promise<发起核果> {
+  return 批.确认?.length ? 发起核(db, org, 我, fromId, toId, () => 整批范围(db, 客户ids, 批.带项目, fromId, toId), 批.确认) : null;
+}
+
+/** 「全部交给」发起前的挡：旧守卫会拒、或传了确认，才按整批核；否则还是旧守卫那句（客户同线、只有项目别线 = 项目照旧留下） */
+export async function 整批挡(旧话: string | null, org: 组织 | null, 我: string, fromId: string, toId: string, 客户ids: readonly string[], 确认?: readonly 线确认[]): Promise<string | null> {
+  if (!旧话 && !确认?.length) return null;
+  const 带项目 = (await getBusiness()).projectMode === true;
+  const 核 = await 看全部(() => 发起核(prisma, org, 我, fromId, toId, () => 整批范围(prisma, 客户ids, 带项目, fromId, toId), 确认));
+  return 核 ? 核.拒 : 旧话;
+}
+
+/** 放行且有确认条目才写进单子 */
+export const 记确认 = (核: 发起核果): { lineConfirm?: string } => (核?.拒 === null && 核.确认.length ? { lineConfirm: JSON.stringify(核.确认) } : {});
+
 /**
  * 接手人确认时按此刻的数据重算。单上没有 lineConfirm = null（旧单照旧）。
- * 交的那位 / 那个项目已不归原负责人或进了公海 = 确认为空（下面的转移照旧跳过）
+ * 客户类按整张客户清单、「全部」按此刻分拣出的客户重算；已不归原负责人或进了公海的那几条确认丢掉（下面的转移照旧跳过）
  */
 export async function 确认时核线确认(
-  tx: Db, org: 组织 | null, h: { way: string | null; fromUserId: string; customerIds: string; projectIds: string; lineConfirm?: string | null }, toId: string,
+  tx: Db, org: 组织 | null, h: { way: string | null; fromUserId: string; customerIds: string; projectIds: string; lineConfirm?: string | null }, toId: string, 带项目: boolean,
 ): Promise<{ 拒: string } | { 拒: null; 确认: 线确认[] } | null> {
   if (!h.lineConfirm || !org) return null;
-  let 确认: 线确认[], id: string | undefined;
+  let 确认: 线确认[], 清单: string[];
   try {
     确认 = JSON.parse(h.lineConfirm) as 线确认[];
-    id = (JSON.parse(h.way === "项目" ? h.projectIds : h.customerIds) as string[])[0];
+    清单 = JSON.parse(h.way === "项目" ? h.projectIds : h.customerIds) as string[];
   } catch { return { 拒: 线已变话 }; }
-  if (!id) return { 拒: 线已变话 };
-  const 还归 = h.way === "项目"
-    ? await 看全部(() => tx.project.count({ where: { id, ownerId: h.fromUserId, pooledAt: null, deletedAt: null, result: null } }))
-    : await 看全部(() => tx.customer.count({ where: { id, salesOwnerId: h.fromUserId, pool: { is: null }, deletedAt: null } }));
-  if (!还归) return { 拒: null, 确认: [] };
-  const 话 = 对确认(await 算跨线(toId, await 范围of(tx, h.way === "项目" ? { 项目: id } : { 客户: id }, h.fromUserId, toId), tx, org), 确认);
+  if (!清单.length) return { 拒: 线已变话 };
+  let 范围: 跨线范围;
+  if (h.way === "项目") {
+    if (!(await 看全部(() => tx.project.count({ where: { id: 清单[0], ownerId: h.fromUserId, pooledAt: null, deletedAt: null, result: null } })))) return { 拒: null, 确认: [] };
+    范围 = { 项目: [清单[0]] };
+  } else {
+    const 还归 = h.way === "全部"
+      ? (await 停用分拣(tx, h.fromUserId, "转交", true)).客户
+      : (await 看全部(() => 分段查(清单, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: h.fromUserId, pool: { is: null }, deletedAt: null }, select: { id: true } })))).map((c) => c.id);
+    // 单子上确认过项目 = 照样带上（单条交客户没开项目模式也核项目）
+    const 现 = await 整批范围(tx, 还归, 带项目 || 确认.some((x) => x.种 === "项目"), h.fromUserId, toId);
+    const 在内 = { 客户: new Set(现.客户), 项目: new Set(现.项目) };
+    确认 = 确认.filter((x) => 在内[x.种].has(x.id));
+    范围 = 现;
+  }
+  const 话 = 对确认(await 算跨线(toId, 范围, tx, org), 确认);
+  if (话 === 缺确认话) return { 拒: 线已变话 };
   return 话 ? { 拒: 话 } : { 拒: null, 确认 };
 }
 

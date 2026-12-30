@@ -26,9 +26,9 @@ export async function 留别线数(客户ids: readonly string[], fromId: string,
  * 整包「全部交给」会留下几个别线项目（1212A-70i）：他名下（含挂在别人客户上的）、没结局的、不在公海的别线项目，和确认时 留下别线项目 同一个条件。
  * 接手人没设线 / 没开项目模式 = 0
  */
-export async function 全部留别线数(fromId: string, toId: string, db: Pick<Prisma.TransactionClient, "entMember" | "project"> = prisma): Promise<number> {
+export async function 全部留别线数(fromId: string, toId: string, db: Pick<Prisma.TransactionClient, "entMember" | "project"> = prisma, 不算: readonly string[] = []): Promise<number> {
   if (!(await 项目模式())) return 0;
   const 判 = await 别线判(db, toId);
   if (!判) return 0;
-  return db.project.count({ where: { AND: [判, 留别线项目条件([fromId])] } });
+  return db.project.count({ where: { AND: [判, 留别线项目条件([fromId]), ...(不算.length ? [{ id: { notIn: [...不算] } }] : [])] } });
 }

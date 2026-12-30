@@ -70,13 +70,13 @@ export async function 交接项目(fromId: string, projectId: string, toId: stri
   return { ok: true, message: 等确认(给), 交接: r.交接 };
 }
 
-export async function 交接全部(fromId: string, toId: string, 筛选?: 交接筛选): Promise<结果> {
+export async function 交接全部(fromId: string, toId: string, 筛选?: 交接筛选, 确认?: 线确认[]): Promise<结果> {
   // 筛选条件服务端自己整理、自己重算名单（E-805 第二阶段）：前端只传条件，不传客户名单
   const 筛 = 整理筛选(筛选);
   // E-926：带筛选的「全部交给」冷却只按筛中的客户核（项目不跟着走，不核）；没筛按名下全部
-  const { me, 话, 从, 给 } = await 先挡(fromId, toId, { 全部: true, 筛 });
+  const { me, 话, 从, 给 } = await 先挡(fromId, toId, { 全部: true, 筛 }, 确认);
   if (话) return { ok: false, error: 话 };
-  const r = await 发起全部交给(me, fromId, toId, 筛);
+  const r = await 发起全部交给(me, fromId, toId, 筛, undefined, 确认);
   if (!r.ok) return r;
   if (!r.交接) return { ok: true, message: "TA 名下已经没有要交的了" };
   await recordAudit({
