@@ -18,7 +18,7 @@ export function ManualAssign({ 人, 候选, 单条等确认, 忙, 做, 跨线预
   候选: 人工料["候选"];
   单条等确认: number;
   忙: boolean;
-  做: (key: string, f: () => ReturnType<typeof 交接人工指定>) => Promise<{ ok: boolean; error?: string }>;
+  做: (key: string, f: () => ReturnType<typeof 交接人工指定>, 报?: boolean) => Promise<{ ok: boolean; error?: string }>;
 }) {
   const [给, set给] = useState<string | undefined>();
   const [因, set因] = useState("");
@@ -29,7 +29,7 @@ export function ManualAssign({ 人, 候选, 单条等确认, 忙, 做, 跨线预
     const r = await 交接人工指定(人, to, { 全部: true }, 因, ...(确认 ? [确认] : []));
     if (r.ok) { set给(undefined); set因(""); }
     return r;
-  });
+  }, true);
   /** T-1752：要确认业务线的先弹同一个框，确认带上；不用的和原来一样 */
   const 交 = async () => {
     const to = 给 ?? "";

@@ -184,7 +184,7 @@ function PersonCard({ p, 候选, 同线, 平均候选, 冷却, 项目模式, 定
   const 交这行 = async (kind: "c" | "p", id: string, to: string | undefined) => {
     if (!to) return;
     const 对象 = kind === "c" ? { 客户: id } : { 项目: id };
-    const 发 = (给: string, 确认?: 线确认[]) => 做(`${kind}:${id}`, () => (kind === "c" ? 交客户 : 交项目)(p.id, id, 给, ...(确认 ? [确认] : [])));
+    const 发 = (给: string, 确认?: 线确认[]) => 做(`${kind}:${id}`, () => (kind === "c" ? 交客户 : 交项目)(p.id, id, 给, ...(确认 ? [确认] : [])), true);
     // T-1752：要确认业务线（或预看回拒）的弹框办；不用确认的和原来一样往下走
     const 看 = await 先看(跨线预看, p.id, to, 对象);
     if (!看) return;
@@ -320,7 +320,7 @@ function PersonCard({ p, 候选, 同线, 平均候选, 冷却, 项目模式, 定
   /** T-1752：分到别线的先弹框逐处选业务线；预看时的分法原样带回，名单变了服务端会拒、框里重看 */
   const 平均交 = async () => {
     const ids = 接手们.map((u) => u.id), 筛给 = 筛着 ? 筛 : undefined;
-    const 发 = (_: string, 确认?: 线确认[], 分法?: Parameters<typeof 交接平均>[5]) => 做("avg", () => 交接平均(p.id, ids, 排除, ...((确认 ? [筛给, 确认, 分法] : 筛着 ? [筛] : []) as [交接筛选?, 线确认[]?, typeof 分法?])));
+    const 发 = (_: string, 确认?: 线确认[], 分法?: Parameters<typeof 交接平均>[5]) => 做("avg", () => 交接平均(p.id, ids, 排除, ...((确认 ? [筛给, 确认, 分法] : 筛着 ? [筛] : []) as [交接筛选?, 线确认[]?, typeof 分法?])), true);
     // 整包交服务端走「全部交给」，要按它那套问：别人客户上的项目也要列出来选（没有 分法）
     const 问 = 整包交 ? 跨线预看 && (() => 跨线预看(p.id, ids[0], { 全部: true })) : 平均预看 && (() => 平均预看(p.id, ids, 排除, 筛给));
     const 号 = ++平均号.current;
@@ -344,9 +344,11 @@ function PersonCard({ p, 候选, 同线, 平均候选, 冷却, 项目模式, 定
     const 给 = 全部给;
     const 对象 = 筛着 ? { 全部: true as const, 筛 } : { 全部: true as const };
     const 发 = (to: string, 确认?: 线确认[]) => 做("all", () => 交接全部(p.id, to, ...((确认 ? [筛着 ? 筛 : undefined, 确认] : 筛着 ? [筛] : []) as [交接筛选?, 线确认[]?])), true);
+    // T-1752：没结束的全部项目 = 随客户走的 + 挂在别人客户上的，和回执同一个数
+    const 项目个数 = p.客户.reduce((n, c) => n + (c.在推项目数 ?? c.项目数), p.项目.length);
     const 段 = 筛着 ? `筛出的 ${筛出可交} 位${b.customer}` : [
       p.客户.length && `${p.客户.length} 位${b.customer}`,
-      p.项目.length && `${p.项目.length} 个项目`,
+      项目个数 && `${项目个数} 个项目`,
       其余,
     ].filter(Boolean).join("、");
     const 整批 = (to: string) => ({

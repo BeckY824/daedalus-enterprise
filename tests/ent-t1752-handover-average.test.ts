@@ -128,7 +128,7 @@ describe("平均交给：不用确认的照旧", () => {
     expect(await 归()).toEqual({ 客户: [[内, "内贸"], [外, "外贸"]], 项目: [[内, "内贸"], [外, "外贸"]] });
   });
   it("全同线：不带确认、不带分法照旧发起", async () => {
-    expect(await 平均([内, 内2])).toMatchObject({ ok: true, message: "已平均交给 2 位，等 TA 们确认后才转过去" });
+    expect(await 平均([内, 内2])).toMatchObject({ ok: true, message: "已把 2 位客户、2 个项目 平均交给 2 位，等 TA 们确认后才转过去" });
     expect(await 单们()).toEqual({ [内]: null, [内2]: null });
   });
 });

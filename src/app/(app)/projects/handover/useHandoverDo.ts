@@ -9,7 +9,7 @@ export function useHandoverDo() {
   /** 没交成 / 没撤回成的原因：写在卡顶就地（g.save：不弹顶部提示）；成了不提示，行里直接变「等 X 确认」 */
   const [错, set错] = useState<string | null>(null);
   const [忙, set忙] = useState<string | null>(null);
-  /** 发起成了要写的回执：「全部交给」交了几位客户、几个项目（T-1752），或有留下 / 跳过的；下一笔开始就清掉 */
+  /** 发起成了要写的回执：交了几位客户、几个项目（T-1752），或有留下 / 跳过的；下一笔开始就清掉 */
   const [回执, set回执] = useState<string | null>(null);
 
   /** 成了回 { ok:true }（行里自己变「等 X 确认」/ 回到可交，不弹提示）；没成原因写在卡顶，也回给调用的确认组件 */

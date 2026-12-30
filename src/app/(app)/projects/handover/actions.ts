@@ -12,9 +12,9 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { 有规矩 } from "@/lib/house-rules";
-import { 待确认 } from "@/lib/enterprise/handover-db";
+import { 待确认, 离职段 } from "@/lib/enterprise/handover-db";
 import type { 线确认 } from "@/lib/enterprise/cross-line-confirm";
-import { type 交接对象, 交接挡, 平均接手人们, 发起交一位客户, 发起交一个项目, 发起全部交给, 发起平均交给, 发起分线交给 } from "@/lib/enterprise/offboard-handover";
+import { type 交接对象, 交接挡, 平均接手人们, 发起交一位客户, 发起交一个项目, 发起全部交给, 发起平均交给, 发起分线交给, 随走项目数 } from "@/lib/enterprise/offboard-handover";
 import { 整理线筛选 as 整理筛选, 筛了 as 筛选了, type 线筛选 as 交接筛选 } from "@/lib/enterprise/handover-line-filter";
 import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
 import { 交接通知 } from "@/lib/enterprise/notice-sources";
@@ -41,7 +41,6 @@ async function 先挡(fromId: string, toId: string, 对象?: 交接对象, 确�
   return { me, 话, 从: 名.get(fromId) ?? "", 给: 名.get(toId) ?? "" };
 }
 
-const 等确认 = (给: string) => `已交给 ${给}，等 TA 确认后才转过去`;
 
 export async function 交接客户(fromId: string, customerId: string, toId: string, 确认?: 线确认[]): Promise<结果> {
   const { me, 话, 从, 给 } = await 先挡(fromId, toId, typeof customerId === "string" && customerId ? { 客户: customerId } : undefined, 确认);
@@ -54,7 +53,8 @@ export async function 交接客户(fromId: string, customerId: string, toId: str
   await recordAudit({ user: me, action: "handover", entity: "Customer", entityId: customerId, summary: `离职交接：客户「${客户}」从「${从}」交给「${给}」，等对方确认${r.留别线 ? `；${留别线话(r.留别线)}` : ""}`, detail: { from: fromId, to: toId, 交接: r.交接, 待确认: true, ...(r.留别线 ? { 留别线: r.留别线 } : {}) } });
   await 交接通知(me, r.交接, "发起");
   刷新();
-  return { ok: true, message: 等确认(给) + (r.留别线 ? `；${留别线话(r.留别线)}` : ""), 交接: r.交接, ...(r.留别线 ? { 留别线: r.留别线 } : {}) };
+  const 段 = 离职段({ 客户: 1, 项目: await 随走项目数(fromId, [{ 接手人: toId, 客户: [customerId] }], r.留别线) });
+  return { ok: true, message: `已把 ${段} 交给 ${给}，等 TA 确认后才转过去${r.留别线 ? `；${留别线话(r.留别线)}` : ""}`, 交接: r.交接, ...(r.留别线 ? { 留别线: r.留别线 } : {}) };
 }
 
 export async function 交接项目(fromId: string, projectId: string, toId: string, 确认?: 线确认[]): Promise<结果> {
@@ -67,7 +67,7 @@ export async function 交接项目(fromId: string, projectId: string, toId: stri
   await recordAudit({ user: me, action: "handover", entity: "Project", entityId: projectId, summary: `离职交接：项目「${项目}」从「${从}」交给「${给}」，等对方确认`, detail: { from: fromId, to: toId, 交接: r.交接, 待确认: true } });
   await 交接通知(me, r.交接, "发起");
   刷新();
-  return { ok: true, message: 等确认(给), 交接: r.交接 };
+  return { ok: true, message: `已把 ${r.段} 交给 ${给}，等 TA 确认后才转过去`, 交接: r.交接 };
 }
 
 export async function 交接全部(fromId: string, toId: string, 筛选?: 交接筛选, 确认?: 线确认[]): Promise<结果> {
@@ -161,9 +161,10 @@ export async function 交接平均(fromId: string, toIds: string[], 排除: stri
     await 交接通知(me!, x.交接, "发起");
   }
   刷新();
+  const 段 = 离职段({ 客户: r.发起.reduce((n, x) => n + x.客户.length, 0), 项目: await 随走项目数(fromId, r.发起, r.留别线) });
   const 单列话 = r.单列.length ? `；另有 ${r.单列.length} 位客户接手人都在冷却期内，这几位需单独交接` : "";
   const 留话 = r.留别线 ? `；${留别线话(r.留别线)}` : "";
-  return { ok: true, message: `已平均交给 ${r.发起.length} 位，等 TA 们确认后才转过去${单列话}${留话}`, ...(r.留别线 ? { 留别线: r.留别线 } : {}), 分: r.发起.map((x) => ({ 接手人: x.接手人, 客户数: x.客户.length })) };
+  return { ok: true, message: `已把 ${段} 平均交给 ${r.发起.length} 位，等 TA 们确认后才转过去${单列话}${留话}`, ...(r.留别线 ? { 留别线: r.留别线 } : {}), 分: r.发起.map((x) => ({ 接手人: x.接手人, 客户数: x.客户.length })) };
 }
 
 /**
@@ -208,5 +209,6 @@ export async function 交接人工指定(fromId: string, toId: string, 范围: {
   });
   await 交接通知(me, r.交接, "发起");
   刷新();
-  return { ok: true, message: 等确认(给) + (r.留别线 ? `；${留别线话(r.留别线)}` : ""), 交接: r.交接, ...(r.留别线 ? { 留别线: r.留别线 } : {}) };
+  const 段 = 对象.客户 ? 离职段({ 客户: 1, 项目: await 随走项目数(fromId, [{ 接手人: toId, 客户: [对象.客户] }], r.留别线) }) : r.段;
+  return { ok: true, message: `已把 ${段} 交给 ${给}，等 TA 确认后才转过去${r.留别线 ? `；${留别线话(r.留别线)}` : ""}`, 交接: r.交接, ...(r.留别线 ? { 留别线: r.留别线 } : {}) };
 }
