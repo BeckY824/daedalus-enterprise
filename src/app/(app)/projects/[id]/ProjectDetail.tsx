@@ -2842,8 +2842,7 @@ function EditFollowModal({ projectId, f, 外贸, 要下一步 = false, 限时到
         </div>
         <div data-fk="沟通内容">
           <格标签 名="沟通内容" 必填 />
-          <Input.TextArea aria-label="沟通内容" rows={4} status={格错("沟通内容") ? "error" : undefined} value={content} onChange={(e) => setContent(e.target.value)} placeholder="这次聊了什么" onPaste={(e) => { if (像一段聊天(e.clipboardData.getData("text"))) set问聊天(true); }} />
-          {问聊天 && 要问聊天(content, { aiEnabled: 给AI, 已用完: AI已用完, 视图中: !!看别人, 只读: false }) && <PastedChatAsk 整理中={解析中} 出错={解析?.出错} on整理={() => void AI解析(content)} on不用={() => set问聊天(false)} />}
+          <Input.TextArea aria-label="沟通内容" rows={4} status={格错("沟通内容") ? "error" : undefined} value={content} onChange={(e) => setContent(e.target.value)} placeholder="这次聊了什么" />
           {错行("沟通内容")}
           {/* 无意义沟通（F-052）：内容改了才说（服务端也只在内容改了时拦） */}
           {!格错("沟通内容") && !内容没动不说({ 新内容: content, 旧内容: f.content, 旧类型: f.type, 新类型: type }) && <FollowMeaningLine 内容={content} 类型={type} 写入={f.写入} 判定={判定} />}
@@ -3310,7 +3309,8 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
         )}
         <div data-fk="沟通内容">
           <格标签 名={记进程 ? "做了什么、结论是什么" : "沟通内容"} 必填={记进程 || (!附件们.some((f) => !是原文件(f)) && !录音.id)} 标={稿.标} />
-          <Input.TextArea aria-label={记进程 ? "做了什么、结论是什么" : "沟通内容"} rows={4} status={格错("沟通内容") ? "error" : undefined} value={content} onChange={(e) => setContent(e.target.value)} placeholder={记进程 ? "比如：和技术过了交付周期，能压到 6 周" : "这次聊了什么"} />
+          <Input.TextArea aria-label={记进程 ? "做了什么、结论是什么" : "沟通内容"} rows={4} status={格错("沟通内容") ? "error" : undefined} value={content} onChange={(e) => setContent(e.target.value)} placeholder={记进程 ? "比如：和技术过了交付周期，能压到 6 周" : "这次聊了什么"} onPaste={(e) => { if (像一段聊天(e.clipboardData.getData("text"))) set问聊天(true); }} />
+          {问聊天 && !记进程 && 要问聊天(content, { aiEnabled: 给AI, 已用完: AI已用完, 视图中: !!看别人, 只读: false }) && <PastedChatAsk 整理中={解析中} 出错={解析?.出错} on整理={() => void AI解析(content)} on不用={() => set问聊天(false)} />}
           {错行("沟通内容")}
           {/* 无意义沟通（F-052）：边写边说一行，判为无意义的服务端不存 */}
           {!记进程 && !格错("沟通内容") && <FollowMeaningLine 内容={content} 类型={type} 判定={判定} 没联系上={顺.勾} 附件={录音.id ? { ...附件of(附件们), 录音通话: true } : 附件of(附件们)} 说结果 复制={复制} />}
