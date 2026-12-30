@@ -94,8 +94,8 @@ const 问 = async (page: Page) => {
 const 零 = { 删除: 0, 划转: 0, 共享: 0, 放弃: 0, 待分配: null, 主题: null, 客户: null, 复核: 0, 超上限: 0, 待补: 0, 错线: 0 };
 const 全 = { ...零, 删除: 1, 共享: 1, 复核: 2, 待分配: { 条数: 3 }, 待补: 1, 待补去: "/customers?f=name-todo" };
 const 抽行 = (page: Page) => page.locator(".home-todo-drawer [data-testid^=today-row-]").allInnerTexts().then((a) => a.map((x) => x.split("\n")[0].replace("去处理", "").trim()));
-// 那一句里的钮是弹性布局，innerText 带换行：去掉再比
-const 句文 = (page: Page) => page.locator(".home-today-go").first().innerText().then((x) => x.replaceAll("\n", ""));
+// 那一句里的钮是弹性布局（gap 隔开各段），innerText 各段换行：连续空白并成一个空格再比；逗号前那格不算
+const 句文 = (page: Page) => page.locator(".home-today-go").first().innerText().then((x) => x.replace(/\s+/g, " ").replaceAll(" ，", "，").trim());
 const 打开 = async (page: Page) => { await page.locator(".home-today-go").first().click(); await page.locator(".home-todo-drawer [data-testid=today-do]").waitFor(); };
 const 有题 = async (page: Page, 名: string) => page.locator(".home-todo-drawer").getByText(名, { exact: true }).count();
 const 全空项 = { __项: [], __待办数: 0, __到期: { 逾期: 0, 今天: 0 } };
@@ -199,6 +199,20 @@ it("看别人时没有操作钮：欢迎态和问过话后，本人待办都没�
     await page.locator(".cli-head-chip").click();
     await page.locator(".home-todo-drawer [data-testid=home-todo-item]").first().waitFor();
     expect(await 圈.count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("每种 1 件时：N = 抽屉里画出来的行（种类行 + 本人待办）", async () => {
+  const { page, errors, close } = await 开(1366, 900, [], { __数: { ...零, 删除: 1, 复核: 1, 待分配: { 条数: 1 } } });
+  try {
+    await 打开(page);
+    await page.locator("[data-testid=home-todo-item]").first().waitFor();
+    const 行数 = await page.locator(".home-todo-drawer :is([data-testid^=today-row-], [data-testid=home-todo-item])").count();
+    expect(行数).toBe(6);
+    await page.keyboard.press("Escape");
+    await 问(page);
+    await expect.poll(() => page.locator(".cli-head-chip").textContent()).toBe(`待办 ${行数}`);
     expect(errors).toEqual([]);
   } finally { await close(); }
 });

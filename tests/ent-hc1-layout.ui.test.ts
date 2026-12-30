@@ -44,6 +44,7 @@ beforeAll(async () => {
     import AwaitAssignTodo from '@/app/(app)/leads/AwaitAssignTodo';
     import ReplyDueTodo from '@/app/(app)/dashboard/ReplyDueTodo';
     import AssignEtaLine from '@/app/(app)/dashboard/AssignEtaLine';
+    import { 今天两组 } from '@/app/(app)/dashboard/home-todo-text';
     import { configureBrowserBusinessTimeZone } from '@/lib/business-clock';
     configureBrowserBusinessTimeZone('Asia/Shanghai');
     const 长 = '某某超长贸易进出口有限公司'.repeat(4);
@@ -68,6 +69,15 @@ beforeAll(async () => {
         <ComposerFoot 摆建议={空} suggestions={示例们} suggIdx={-1} 空={空} 在跑={false} 背调模式={false} 背调价={null} AI已用完={false} on问={() => {}} />
       </div>
     );
+    // 问过后抽屉的内容和件数（T-1690）：行和件数出自同一份数据，件数走页面同一个 今天两组；「快轮到」照 HomeChat 放在不计数的「另」
+    const 抽屉内容 = (n) => {
+      if (!n) return undefined;
+      const 待分配 = { 条数: 1, 最早: '11-22 09:30', 最早At: new Date().toISOString() };
+      const 客户 = { 条数: 1, 超时: window.__长时段 ? 0 : 1, 最早: { projectId: 'p2', name: 长, 时: '11-22 21:00 – 22:00', 始: window.__长时段 ? new Date(Date.now() - 3 * 864e5).toISOString() : new Date().toISOString(), 终: window.__长时段 ? new Date(Date.now() + 3 * 864e5).toISOString() : new Date().toISOString(), 超时: true } };
+      const 两组 = 今天两组({ 删除: 0, 划转: 0, 共享: 0, 放弃: 0, 待分配, 主题: null, 客户, 复核: 0, 超上限: 0 });
+      const 件 = (们) => 们.reduce((s, x) => s + x.数, 0);
+      return { 定数: 件(两组.定), 办数: 件(两组.办), 办: <><AwaitAssignTodo 数据={待分配} /><ReplyDueTodo 数据={客户} /></>, 另: n > 2 ? <AssignEtaLine 轮到={{ 数: 12, 待补: 0, 放弃待补: 0 }} /> : undefined };
+    };
     function 问过({ 轮数, 待办, 新, 对话 }) {
       // 照 HomeChat：key 按这一屏装着的对话 id 换，认领（空 → 真 id、刚发的还在）不换
       const 键 = useToLatestKey(对话 === undefined ? 'c1' : 对话, !!新);
@@ -75,7 +85,7 @@ beforeAll(async () => {
       return (
         <div className="cli cli-paper"><div className="cli-ck"><div className="cli-ck-g">
           <div className="cli-col cli-frame">
-            <ChatHead 标题="今天该跟谁" 对话id="c1" 能改 待办={待办们(待办)} />
+            <ChatHead 标题="今天该跟谁" 对话id="c1" 能改 抽屉={抽屉内容(待办)} />
             <div className="cli-log">
               {轮们.map((i) => (
                 <div key={i} className={'cli-turn' + (新 && i === 轮数 - 1 ? ' cli-turn-new' : '')} data-i={i}>
@@ -297,7 +307,8 @@ it("C3：顶部待办收成「待办 N」（N = 真画出来的行），点开�
     // 待办行不再挂在对话上面
     expect(await page.locator(".cli-log .home-cth-todo").count()).toBe(0);
     const 钮 = page.locator(".cli-head-chip");
-    expect(await 钮.textContent()).toBe("待办 3");
+    // 画了 3 行：两行待办各 1 件，「快轮到」是状态行、不计数（T-1690）
+    expect(await 钮.textContent()).toBe("待办 2");
     expect(await page.locator(".cli-head-pop").isVisible()).toBe(false);
     await 钮.click();
     expect(await page.locator(".cli-head-pop").isVisible()).toBe(true);
