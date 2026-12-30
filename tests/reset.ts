@@ -54,6 +54,8 @@ async function 清空() {
   await prisma.entSkillScore.deleteMany();
   await prisma.entScript.deleteMany();
   await prisma.entScriptScene.deleteMany();
+  await prisma.entPlaybookVersion.deleteMany();
+  await prisma.entPlaybook.deleteMany();
   await prisma.entAiHit.deleteMany();
   await prisma.entRepeatTodo.deleteMany();
   await prisma.entRepeatEntry.deleteMany();

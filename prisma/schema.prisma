@@ -4124,3 +4124,45 @@ model EntTenure {
 
   @@index([userId])
 }
+
+/// 打法（T-0670 甲，迁移 20261229120000）：行业 / 教练两层，和客户数据分开存。软删；不建外键
+model EntPlaybook {
+  id          String    @id @default(cuid())
+  /// 行业 / 教练
+  layer       String
+  /// 行业层没有作者
+  authorId    String?
+  title       String
+  /// 内贸 / 外贸，空 = 不分
+  bizLine     String?
+  stage       String?
+  /// 什么情况用
+  signal      String
+  /// 正在用第几版，空 = 还没审过任何一版
+  liveVersion Int?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([layer, deletedAt])
+  @@index([authorId])
+}
+
+/// 打法的一版：草稿 / 待审 / 生效过 / 没通过 / 作废
+model EntPlaybookVersion {
+  id          String    @id @default(cuid())
+  playbookId  String
+  no          Int
+  judge       String
+  say         String
+  avoid       String
+  status      String    @default("草稿")
+  submittedAt DateTime?
+  reviewerId  String?
+  reviewedAt  DateTime?
+  rejectNote  String?
+  createdAt   DateTime  @default(now())
+
+  @@unique([playbookId, no])
+  @@index([status])
+}

@@ -1,0 +1,232 @@
+/**
+ * 打法（T-0670 甲）：行业 / 教练两层的存稿、送审、审过、退回。和客户数据分开存，正文里不许有号码、邮箱、客户全名。
+ * 能力开关、教练包装没装、界面上谁能写谁能审由调用方判；这里只守数据本身的规矩。现在时刻一律由参数传入。
+ * 一条打法同一时刻最多一版「草稿 / 待审」；liveVersion 指着正在用的那一版（状态一定是「生效过」）。
+ */
+import type { Prisma } from "@/generated/prisma";
+import { 包库带原始 } from "@/lib/pack-db";
+import type { 一条打法, 打法层 } from "@/lib/playbook-slot";
+
+const prisma = 包库带原始("教练");
+type 库 = Prisma.TransactionClient;
+
+export type 存打法层 = Exclude<打法层, "本人">;
+export type 操作人 = { id: string; name: string; role: string };
+export type 草稿入 = {
+  /** 空 = 新建一条 */
+  id?: string;
+  层: 存打法层;
+  标题: string;
+  业务线: "内贸" | "外贸" | null;
+  阶段: string | null;
+  信号: string;
+  怎么判断: string;
+  怎么说: string;
+  不许说: string;
+};
+/** 送审于 = 审的人看到的那次送审时刻：撤回改过又送的，不能按旧页面审过 */
+export type 审入 = { versionId: string; 送审于: Date; 能审: boolean };
+type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+export const 取打法上限 = 500;
+const 客户名起比字数 = 4;
+const 过期话 = "刚被别人改过，请刷新";
+
+const 手机号样 = /(?<!\d)(?:1[3-9]\d(?:[\s-]?\d){8}|0\d{2,3}[\s-]\d{7,8})(?!\d)|\+\d(?:[\s()-]{0,2}\d){7,}/;
+const 邮箱样 = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
+
+/** 逐格查号码、邮箱、客户全名；有就返回指明哪一格的话 */
+async function 查真数据(db: 库, 格们: readonly (readonly [string, string])[]): Promise<string | null> {
+  for (const [格, 原] of 格们) {
+    const 文 = 原.normalize("NFKC");
+    const 是什么 = 邮箱样.test(文) ? "邮箱" : 手机号样.test(文) ? "手机号" : null;
+    if (是什么) return `「${格}」里有${是什么}，请删掉再存`;
+    // 全部客户都要比，不按可见范围；只问有没有，不把名字带出来
+    const 中 = await db.$queryRaw<unknown[]>`SELECT 1 FROM "Customer" WHERE length("name") >= ${客户名起比字数} AND (instr(${原}, "name") > 0 OR instr(${文}, "name") > 0) LIMIT 1`;
+    if (中.length) return `「${格}」里有客户全名，请改成泛称再存`;
+  }
+  return null;
+}
+
+/** 事务里发现状态已变：抛出去整笔回滚 */
+class 拒 extends Error {}
+
+async function 事务<T>(fn: (tx: 库) => Promise<T>): Promise<T | { ok: false; error: string }> {
+  try {
+    return await prisma.$transaction((tx) => fn(tx as 库), { maxWait: 10_000, timeout: 15_000 });
+  } catch (e) {
+    if (e instanceof 拒) return { ok: false, error: e.message };
+    throw e;
+  }
+}
+
+const 改到 = (r: { count: number }) => {
+  if (r.count === 0) throw new 拒(过期话);
+};
+
+async function 记(tx: 库, 人: 操作人, action: "create" | "update", id: string, summary: string) {
+  if (action === "create") await tx.auditLog.create({ data: { userId: 人.id, userName: 人.name, action: "create", entity: "EntPlaybook", entityId: id, summary } });
+  else await tx.auditLog.create({ data: { userId: 人.id, userName: 人.name, action: "update", entity: "EntPlaybook", entityId: id, summary } });
+}
+
+async function 在用(tx: 库, userId: string): Promise<boolean> {
+  return !!(await tx.user.findFirst({ where: { id: userId, active: true }, select: { id: true } }));
+}
+
+async function 读条(tx: 库, id: string) {
+  const 条 = await tx.entPlaybook.findFirst({ where: { id, deletedAt: null } });
+  if (!条) throw new 拒("这条打法不存在或已删除");
+  return 条;
+}
+
+async function 读版(tx: 库, versionId: string) {
+  const 版 = await tx.entPlaybookVersion.findUnique({ where: { id: versionId } });
+  if (!版) throw new 拒("没有这一版");
+  return { 版, 条: await 读条(tx, 版.playbookId) };
+}
+
+/** 作者这边的动作（改、送审、撤回）：教练层只认作者本人，否则改的人能审自己改的 */
+function 要是作者(条: { authorId: string | null }, 人: 操作人) {
+  if (条.authorId && 条.authorId !== 人.id) throw new 拒("只有作者本人能改这条打法");
+}
+
+export async function 存草稿(人: 操作人, 入: 草稿入, 现在: Date): Promise<结果<{ id: string; versionId: string; 第几版: number }>> {
+  const 条项 = { title: 入.标题.trim(), bizLine: 入.业务线, stage: 入.阶段?.trim() || null, signal: 入.信号.trim() };
+  const 版项 = { judge: 入.怎么判断.trim(), say: 入.怎么说.trim(), avoid: 入.不许说.trim() };
+  if (!条项.title) return { ok: false, error: "请填标题" };
+  if (!版项.say) return { ok: false, error: "请填怎么说" };
+  return 事务(async (tx) => {
+    const 错 = await 查真数据(tx, [["标题", 条项.title], ["什么情况用", 条项.signal], ["怎么判断", 版项.judge], ["怎么说", 版项.say], ["不许说", 版项.avoid]]);
+    if (错) throw new 拒(错);
+    const 旧 = 入.id ? await 读条(tx, 入.id) : null;
+    if (旧) 要是作者(旧, 人);
+    const 作者 = 旧 ? 旧.authorId : 入.层 === "教练" ? 人.id : null;
+    if (作者 && !(await 在用(tx, 作者))) throw new 拒("作者账号已停用，这条打法不能再改");
+
+    if (!旧) {
+      const 条 = await tx.entPlaybook.create({ data: { ...条项, layer: 入.层, authorId: 作者, createdAt: 现在, updatedAt: 现在 } });
+      const 版 = await tx.entPlaybookVersion.create({ data: { ...版项, playbookId: 条.id, no: 1, status: "草稿", createdAt: 现在 } });
+      await 记(tx, 人, "create", 条.id, `新建打法「${条项.title}」第 1 版草稿`);
+      return { ok: true as const, id: 条.id, versionId: 版.id, 第几版: 1 };
+    }
+
+    const 末 = await tx.entPlaybookVersion.findFirst({ where: { playbookId: 旧.id }, orderBy: { no: "desc" } });
+    if (末?.status === "待审") throw new 拒("这条正在审，先撤回才能改");
+    // 标题和适用情况不分版本：生效过的条目改了会不经审就上线
+    const 条项变了 = (Object.keys(条项) as (keyof typeof 条项)[]).some((k) => 条项[k] !== 旧[k]);
+    if (旧.liveVersion !== null && 条项变了) throw new 拒("已生效的打法不能改标题、业务线、阶段和什么情况用；要改请另建一条");
+    改到(await tx.entPlaybook.updateMany({ where: { id: 旧.id, deletedAt: null, liveVersion: 旧.liveVersion }, data: { ...条项, updatedAt: 现在 } }));
+    if (末?.status === "草稿") {
+      改到(await tx.entPlaybookVersion.updateMany({ where: { id: 末.id, status: "草稿" }, data: 版项 }));
+      await 记(tx, 人, "update", 旧.id, `改打法「${条项.title}」第 ${末.no} 版草稿`);
+      return { ok: true as const, id: 旧.id, versionId: 末.id, 第几版: 末.no };
+    }
+    const no = (末?.no ?? 0) + 1;
+    const 版 = await tx.entPlaybookVersion.create({ data: { ...版项, playbookId: 旧.id, no, status: "草稿", createdAt: 现在 } });
+    await 记(tx, 人, "create", 旧.id, `打法「${条项.title}」出第 ${no} 版草稿`);
+    return { ok: true as const, id: 旧.id, versionId: 版.id, 第几版: no };
+  });
+}
+
+export async function 送审(人: 操作人, versionId: string, 现在: Date): Promise<结果> {
+  return 事务(async (tx) => {
+    const { 版, 条 } = await 读版(tx, versionId);
+    要是作者(条, 人);
+    if (版.status !== "草稿") throw new 拒(过期话);
+    if (条.authorId && !(await 在用(tx, 条.authorId))) throw new 拒("作者账号已停用，不能送审");
+    // 存稿以后可能才建了同名客户
+    const 错 = await 查真数据(tx, [["标题", 条.title], ["什么情况用", 条.signal], ["怎么判断", 版.judge], ["怎么说", 版.say], ["不许说", 版.avoid]]);
+    if (错) throw new 拒(错);
+    改到(await tx.entPlaybookVersion.updateMany({ where: { id: 版.id, status: "草稿" }, data: { status: "待审", submittedAt: 现在 } }));
+    await 记(tx, 人, "update", 条.id, `打法「${条.title}」第 ${版.no} 版送审`);
+    return { ok: true as const };
+  });
+}
+
+export async function 撤回(人: 操作人, versionId: string): Promise<结果> {
+  return 事务(async (tx) => {
+    const { 版, 条 } = await 读版(tx, versionId);
+    要是作者(条, 人);
+    改到(await tx.entPlaybookVersion.updateMany({ where: { id: 版.id, status: "待审" }, data: { status: "草稿", submittedAt: null } }));
+    await 记(tx, 人, "update", 条.id, `打法「${条.title}」第 ${版.no} 版撤回`);
+    return { ok: true as const };
+  });
+}
+
+const 能不能审 = (人: 操作人, 能审: boolean) => 能审 || 人.role === "ADMIN";
+
+/** 审过和退回修改共用：定这一版的去向。作者停用的当场作废（这一笔要落库，所以是返回而不是抛） */
+async function 定稿(人: 操作人, 入: 审入, 现在: Date, 结论: { status: "生效过" } | { status: "没通过"; rejectNote: string }): Promise<结果> {
+  if (!能不能审(人, 入.能审)) return { ok: false, error: "你不能审打法" };
+  return 事务(async (tx): Promise<结果> => {
+    const { 版, 条 } = await 读版(tx, 入.versionId);
+    if (条.authorId === 人.id) throw new 拒("自己写的要由别人审");
+    const 还是那次 = { id: 版.id, status: "待审", submittedAt: 入.送审于 };
+    if (条.authorId && !(await 在用(tx, 条.authorId))) {
+      改到(await tx.entPlaybookVersion.updateMany({ where: 还是那次, data: { status: "作废" } }));
+      await 记(tx, 人, "update", 条.id, `打法「${条.title}」第 ${版.no} 版作废（作者账号已停用）`);
+      return { ok: false, error: "作者账号已停用，这一版已作废" };
+    }
+    if (结论.status === "没通过") {
+      const 错 = await 查真数据(tx, [["退回意见", 结论.rejectNote]]);
+      if (错) throw new 拒(错);
+    }
+    改到(await tx.entPlaybookVersion.updateMany({ where: 还是那次, data: { ...结论, reviewerId: 人.id, reviewedAt: 现在 } }));
+    if (结论.status === "生效过") {
+      改到(await tx.entPlaybook.updateMany({ where: { id: 条.id, deletedAt: null }, data: { liveVersion: 版.no, updatedAt: 现在 } }));
+    }
+    await 记(tx, 人, "update", 条.id, `打法「${条.title}」第 ${版.no} 版${结论.status === "生效过" ? "审过生效" : "退回修改"}`);
+    return { ok: true };
+  });
+}
+
+export async function 审过(人: 操作人, 入: 审入, 现在: Date): Promise<结果> {
+  return 定稿(人, 入, 现在, { status: "生效过" });
+}
+
+export async function 退回修改(人: 操作人, 入: 审入 & { 意见: string }, 现在: Date): Promise<结果> {
+  const rejectNote = 入.意见.trim();
+  if (!rejectNote) return { ok: false, error: "请写退回意见" };
+  return 定稿(人, 入, 现在, { status: "没通过", rejectNote });
+}
+
+/** 让审过的某一版重新生效；留痕在操作日志 */
+export async function 退回到某一版(人: 操作人, 入: { id: string; 第几版: number; 能审: boolean }, 现在: Date): Promise<结果> {
+  if (!能不能审(人, 入.能审)) return { ok: false, error: "你不能审打法" };
+  return 事务(async (tx) => {
+    const 条 = await 读条(tx, 入.id);
+    if (条.authorId === 人.id) throw new 拒("自己写的要由别人审");
+    const 版 = await tx.entPlaybookVersion.findUnique({ where: { playbookId_no: { playbookId: 条.id, no: 入.第几版 } } });
+    if (!版) throw new 拒("没有这一版");
+    if (版.status !== "生效过") throw new 拒("这一版没审过，不能退回到它");
+    if (条.liveVersion === 版.no) throw new 拒(过期话);
+    改到(await tx.entPlaybook.updateMany({ where: { id: 条.id, deletedAt: null, liveVersion: 条.liveVersion }, data: { liveVersion: 版.no, updatedAt: 现在 } }));
+    await 记(tx, 人, "update", 条.id, `打法「${条.title}」从第 ${条.liveVersion} 版退回到第 ${版.no} 版`);
+    return { ok: true as const };
+  });
+}
+
+/** 正在用的那些版本。给了业务线时，不分线的（业务线空）也算；阶段和挑哪几条由调用方做 */
+export async function 取生效的(问: { 层?: 存打法层; 作者?: string; 业务线?: "内贸" | "外贸" | null } = {}): Promise<一条打法[]> {
+  const 条们 = await prisma.entPlaybook.findMany({
+    where: {
+      deletedAt: null,
+      liveVersion: { not: null },
+      ...(问.层 ? { layer: 问.层 } : {}),
+      ...(问.作者 ? { authorId: 问.作者 } : {}),
+      ...(问.业务线 ? { OR: [{ bizLine: 问.业务线 }, { bizLine: null }] } : {}),
+    },
+    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+    take: 取打法上限,
+  });
+  if (!条们.length) return [];
+  const 版们 = await prisma.entPlaybookVersion.findMany({ where: { OR: 条们.map((x) => ({ playbookId: x.id, no: x.liveVersion! })) } });
+  const 版表 = new Map(版们.map((v) => [v.playbookId, v]));
+  const 作者ids = [...new Set(条们.flatMap((x) => (x.authorId ? [x.authorId] : [])))];
+  const 名表 = new Map((await prisma.user.findMany({ where: { id: { in: 作者ids } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  return 条们.flatMap((x) => {
+    const v = 版表.get(x.id);
+    if (!v) return [];
+    return [{ id: x.id, 层: x.layer as 打法层, 标题: x.title, 怎么判断: v.judge, 怎么说: v.say, 不许说: v.avoid, 出处: { 作者: x.authorId ? (名表.get(x.authorId) ?? null) : null, 第几版: v.no } }];
+  });
+}
