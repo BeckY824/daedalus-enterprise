@@ -7,6 +7,7 @@ import { hasVisibleText } from "@/lib/form-validation";
 import { 版本冲突, 版本条件 } from "@/lib/edit-version";
 import { revalidatePath } from "next/cache";
 import { 包库 } from "@/lib/pack-db";
+import { 读客户 } from "@/lib/pack-read";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 认回打码号, 录入电话 } from "@/lib/phone";
 import { requireUser } from "@/lib/auth";
@@ -204,7 +205,7 @@ export async function saveChannel(input: {
      */
     const 换人 = Boolean(改前 && 改前.channelOwnerId !== channelOwnerId);
     // 审计里记的是渠道下的全部客户，不按「按组织看客户」只数自己看得见的
-    const 已有 = 换人 ? await 看全部(() => prisma.customer.count({ where: { channelId: input.id } })) : 0;
+    const 已有 = 换人 ? await 看全部(() => 读客户("渠道").customer.count({ where: { channelId: input.id } })) : 0;
     await recordAudit({
       user: me, action: "update", entity: "Channel", entityId: input.id,
       summary: `修改渠道「${name}」` +
@@ -262,7 +263,7 @@ export async function deleteChannel(id: string): Promise<{ ok: true } | { ok: fa
   // 已带来学员的渠道不能删，否则推荐链会断、归属数据变成孤儿。
   // attributionChannelId 也要算进来：归属落在该渠道上的学员同样会被置空。
   // 要数全部客户：开了「按组织看客户」只数自己看得见的，别人名下有客户也会被当成空渠道删掉
-  const used = await 看全部(() => prisma.customer.count({
+  const used = await 看全部(() => 读客户("渠道").customer.count({
     where: { OR: [{ channelId: id }, { attributionChannelId: id }] },
   }));
   if (used > 0) {
@@ -277,7 +278,7 @@ export async function deleteChannel(id: string): Promise<{ ok: true } | { ok: fa
   if (项目 > 0) return { ok: false, error: `该渠道是 ${项目} 个项目的项目来源，不能删除。如需停用请点「停用」` };
   // 回收站里的客户、项目 30 天内还能恢复、合并还能撤回：渠道先没了，回来就丢了来源（T-1607）
   const [回收客, 回收项] = await 看全部(() => 看已删(() => Promise.all([
-    prisma.customer.count({ where: { deletedAt: { not: null }, OR: [{ channelId: id }, { attributionChannelId: id }] } }),
+    读客户("渠道").customer.count({ where: { deletedAt: { not: null }, OR: [{ channelId: id }, { attributionChannelId: id }] } }),
     prisma.project.count({ where: { deletedAt: { not: null }, channelId: id } }),
   ])));
   if (回收客 + 回收项 > 0) {
