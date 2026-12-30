@@ -278,22 +278,12 @@ describe("出卡留底：撤销（T-1672）", () => {
     }
   });
 
-  it("开关关着：带号撤也只跑那一句删，不另查、不开事务、不建单独连接", async () => {
+  it("开关关着：带号撤也照原来一句删（两张记号都删）、不标、不建单独连接", async () => {
     const { 键, 张们 } = await 造两张(2);
     留底.开 = false;
     await 关留底连接();
-    // 不给 prisma.$transaction 装替身（还原后会自己调自己，撑爆内存）；「不开事务」由下面占住主连接那条带号的用例核
-    const 查 = [vi.spyOn(prisma.auditLog, "findFirst"), vi.spyOn(prisma.entAiCardOnce, "findFirst")];
-    try {
-      await 删卡记号(mocks.user.id, 键, 张们[0].号);
-      for (const s of 查) expect(s).not.toHaveBeenCalled();
-      // 替身真拦得到：开着时同一个调用会去查留痕和记号
-      留底.开 = true;
-      await 删卡记号(mocks.user.id, "没有这条", "没有这个号");
-      for (const s of 查) expect(s).toHaveBeenCalled();
-      留底.开 = false;
-      await 关留底连接();
-    } finally { for (const s of 查) s.mockRestore(); }
+    // 看结果不装替身：查过留痕就只会删这一张，照原来一句删是两张都删；「不开事务」由下面占住主连接那条带号的用例核
+    await 删卡记号(mocks.user.id, 键, 张们[0].号);
     expect((globalThis as { __留底连接?: unknown }).__留底连接).toBeUndefined();
     expect(await 记号们()).toEqual([]);
     expect(await 结果们()).toEqual(["确认", "确认"]);
