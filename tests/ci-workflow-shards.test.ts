@@ -35,15 +35,16 @@ describe("ci.yml 分片守卫", () => {
     expect([...原文.matchAll(/unit-shards\.mjs \$\{\{ matrix\.shard \}\} (\d+)/g)].map((m) => m[1])).toEqual([String(n)]);
   });
 
-  it("单测先拿机器：E2E / 排版只等「单测先排队」，它不看测试结果；速度闸门不排在后面", () => {
+  it("单测先拿机器：E2E / 排版只等「单测先排队」，它不看测试结果；速度闸门只等「单测范围」", () => {
     const 先排 = wf.jobs["unit-first"];
     expect(先排.needs).toBe(wf.jobs.unit.needs);
     expect(先排.if).toBe("${{ !cancelled() }}");
     for (const j of ["e2e-web-ent", "e2e-ent-flow", "e2e-layout"]) {
       expect(wf.jobs[j].needs, j).toBe("unit-first");
-      expect(wf.jobs[j].if, j).toBe("${{ !cancelled() }}"); // 单测范围红了也照跑，别被跳过
+      expect(wf.jobs[j].if, j).toBe("${{ !cancelled() && needs.unit-first.outputs.reuse != 'true' }}"); // 单测范围红了也照跑，别被跳过
     }
-    for (const j of ["lint", "perf", "perf-b", "gitleaks"]) expect(wf.jobs[j].needs, j).toBeUndefined();
+    for (const j of ["lint", "gitleaks"]) expect(wf.jobs[j].needs, j).toBeUndefined();
+    for (const j of ["perf", "perf-b"]) expect(wf.jobs[j].needs, j).toBe("select");
   });
 
   it("速度闸门 B：第一台恒绿并给出 red，重测 job 只在 red 时跑，E2E 汇总认三个 job，线都是 400", () => {
