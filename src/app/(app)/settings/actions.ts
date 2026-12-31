@@ -580,7 +580,7 @@ export async function saveBusinessSettings(cfg: BusinessConfig, 看到的?: Busi
   );
   await recordAudit({
     user: me, action: "update", entity: "Setting", entityId: "business",
-    summary: `修改了业务配置：${changed.length ? changed.map((k) => BUSINESS_FIELD_LABELS[k]).join("、") : "无实际变化"}`,
+    summary: `修改了业务基础设置：${changed.length ? changed.map((k) => BUSINESS_FIELD_LABELS[k]).join("、") : "无实际变化"}`,
     detail: Object.fromEntries(changed.map((k) => [BUSINESS_FIELD_LABELS[k], { 改前: before[k], 改后: merged[k] }])),
   });
   // 切到外贸：给老客户补一次来源（渠道 / 线索上的），外贸模版不摆渠道（lib/customer-extra-db.ts 补来源）
