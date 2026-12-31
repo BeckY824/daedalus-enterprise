@@ -18,7 +18,9 @@ describe("J 项目切换器 / 空态 / 统计条", () => {
     }
   });
   it("1214A：项目切换条不画落地光圈、不画焦点框（只留白滑块）", () => {
-    expect(全.filter((r) => /\.cd-pj-(pill|one)(?![\w-])[^,]*::after/.test(r.选择器)), "切换条上不许有 ::after 光圈").toEqual([]);
+    // 手机上有一层看不见的点击区（T-1800，只有 content / position / inset）；凡是画得出东西的都算光圈
+    const 只撑点击区 = (体: string) => 体.split(";").map((x) => x.split(":")[0].trim()).filter(Boolean).every((x) => ["content", "position", "inset"].includes(x));
+    expect(全.filter((r) => /\.cd-pj-(pill|one)(?![\w-])[^,]*::after/.test(r.选择器) && !只撑点击区(r.体)), "切换条上不许有 ::after 光圈").toEqual([]);
     const 焦 = 全.filter((r) => /\.cd-pj-pill:focus(-visible)?(?![\w-])/.test(r.选择器));
     expect(焦.length).toBeGreaterThan(0);
     for (const r of 焦) {
@@ -36,7 +38,7 @@ describe("J 项目切换器 / 空态 / 统计条", () => {
   });
   // 依据：用户 12-25 去灰、12-26「蓝只给主按钮、当前页签短线」：切换条不铺槽底，选中项是字下一条短蓝线
   it("外槽 3px 内边距、不画框不铺底；选中项直角、字下 18×2 短蓝线", () => {
-    const 槽 = 全.find((r) => /\.cd-pj > \.cd-pj-pills$/.test(r.选择器));
+    const 槽 = 全.find((r) => /\.cd-pj > \.cd-pj-pills$/.test(r.选择器) && /border/.test(r.体)); // 底样式那条；手机宽另有一条只加高点击区
     expect(槽?.体).toMatch(/padding:\s*3px/);
     expect(槽?.体).toMatch(/border:\s*0/);
     expect(槽?.体).not.toMatch(/background/);
