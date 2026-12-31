@@ -36,6 +36,7 @@ import { 别窗在录, 占录音锁 } from "@/components/CoachRecorder/rec-lock"
 import { useHeldFiles } from "@/components/FormDraft";
 import { 写记, 文件指纹, 读记 } from "@/components/CoachRecorder/upload-mark";
 import { 是这个文件, 同文件话 } from "./coach-rec-same-file";
+import { 文件名打码 } from "@/lib/enterprise/notice-mask";
 /** 字节数没有（空、0）写「—」，不写成 1KB */
 const 读大小 = (n: number | null | undefined) => (!n ? "—" : n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
 const 读时长 = (秒: number) => `${Math.floor(秒 / 60)}:${String(Math.floor(秒 % 60)).padStart(2, "0")}`;
