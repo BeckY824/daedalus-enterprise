@@ -263,7 +263,7 @@ jobs:
         run: bash scripts/ci/with-clock.sh ${{ matrix.days }} bash scripts/ci/unit-lanes.sh clock ${{ steps.files.outputs.args }}
         env:
           TZ: Asia/Shanghai
-          DATE_GUARD_BASE: none
+          DATE_GUARD_BASE: ${{ needs.select.outputs.date_base }}
 
   check:
     name: 类型 / 代码检查 / 单元测试

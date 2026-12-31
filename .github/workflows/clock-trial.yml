@@ -8,6 +8,9 @@ on:
       days:
         description: 往后拨几天
         default: "20"
+      files:
+        description: 只跑这几份（空格隔开，留空跑全套）
+        default: ""
 
 jobs:
   unit:
@@ -29,11 +32,16 @@ jobs:
           sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
           npx playwright install --with-deps chromium
       - id: files
-        run: echo "args=$(node scripts/ci/unit-shards.mjs ${{ matrix.shard }} 20)" >> "$GITHUB_OUTPUT"
+        env:
+          FILES: ${{ inputs.files }}
+        run: |
+          if [ -z "$FILES" ]; then a=$(node scripts/ci/unit-shards.mjs ${{ matrix.shard }} 20); elif [ ${{ matrix.shard }} = 1 ]; then a=$FILES; else a=; fi
+          echo "args=$a" >> "$GITHUB_OUTPUT"
       - name: 拨钟跑单测
+        if: steps.files.outputs.args != ''
         env:
           TZ: Asia/Shanghai
-          DATE_GUARD_BASE: none
           DAYS: ${{ inputs.days || '20' }}
         run: |
+          export DATE_GUARD_BASE=$(git rev-parse HEAD) # 和自己比，新增为 0；这里只查到期会坏的
           bash scripts/ci/with-clock.sh "$DAYS" bash scripts/ci/unit-lanes.sh ${{ matrix.shard }} ${{ steps.files.outputs.args }}
