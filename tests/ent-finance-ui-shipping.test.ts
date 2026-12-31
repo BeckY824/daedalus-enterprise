@@ -78,7 +78,10 @@ describe("发货待办页", () => {
     await 开(true);
     const 无主 = await 造项目("编造项目乙", 销售.id);
     const 同一位 = await 造项目("编造项目丙", 销售.id);
-    await prisma.project.update({ where: { id: 无主 }, data: { ownerId: null } });
+    // 负责人必填且有外键：关一下外键造出「编号对不上人」的一单
+    await prisma.$executeRawUnsafe("PRAGMA foreign_keys = OFF");
+    await prisma.$executeRawUnsafe(`UPDATE "Project" SET "ownerId" = 'nobody' WHERE "id" = '${无主}'`);
+    await prisma.$executeRawUnsafe("PRAGMA foreign_keys = ON");
     for (const projectId of [项目id, 同一位, 无主]) await prisma.entShipment.create({ data: { projectId, status: "待备货", method: "叫车", content: "设备一套", requestedById: 销售.id, requestedAt: T0 } });
     const 字 = await 页面(生产, ShippingPage);
     expect(字.split('"负责人":"测试s1"')).toHaveLength(3);
