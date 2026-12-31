@@ -21,6 +21,7 @@ import { usePathname } from "next/navigation";
 import { 读最近客户, 记最近客户, 详情页客户id } from "@/lib/recent-customers";
 import { 记一次使用 } from "@/lib/use-count-client";
 import { 看全部去处, 记过项目页看法, type 看全部组名 } from "@/lib/global-search-all";
+import { AI页签名, AI页旧名 } from "@/lib/ai-tab-name";
 
 /**
  * ⌘K。
@@ -89,7 +90,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 左栏 = �
           { 名: "新建", 去: "/customers?new=1", 说明: `${b.customer}、项目、线索一张表` },
           { 名: "联系人", 去: "/contacts", 说明: "客户那边对接的人" },
           { 名: "跟进计划", 去: "/follow-ups/plans", 说明: "排好还没做的" },
-          { 名: "设置", 去: "/settings", 说明: "账号、密码、AI 接入、业务配置" },
+          { 名: "设置", 去: "/settings", 说明: `账号、密码、${AI页签名}、业务配置` },
         ]
       : [
       { 名: "首页", 去: "/dashboard", 说明: "问一句，或看今天要跟谁" },
@@ -101,7 +102,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 左栏 = �
       // 企业版只用项目（10-26）；商机两项（/opportunities 一律转到 /projects）和外贸订单 10-28 删了，和左栏一致
       ...(b.projectMode ? [{ 名: "项目", 去: "/projects", 说明: "线索、商机、订单三个阶段" }] : []),
       { 名: "跟进计划", 去: "/follow-ups/plans", 说明: "排好还没做的" },
-      { 名: "设置", 去: "/settings", 说明: "账号、密码、AI 接入、业务配置" },
+      { 名: "设置", 去: "/settings", 说明: `账号、密码、${AI页签名}、业务配置` },
         ]).filter((x) => !页面没装(x.去.split("?")[0])), // 没装的包（T-1704）搜不到它的页
     [b, 企业版项目, 左栏],
   );
@@ -125,7 +126,8 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 左栏 = �
   const 命中 = useMemo(() => {
     const k = q.trim();
     if (!k) return 页面;
-    return 页面.filter((p) => p.名.includes(k) || p.说明.includes(k));
+    // 设置页里管 AI 那一页改过名，按旧名搜照样出「设置」
+    return 页面.filter((p) => p.名.includes(k) || p.说明.includes(k) || (p.去 === "/settings" && AI页旧名.includes(k)));
   }, [q, 页面]);
 
   /** 一个页面都没匹配上：那这句话多半是个问题，不是页面名 */
@@ -292,7 +294,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 左栏 = �
           {当问题 ? (
             <button type="button" className="cmdk-row cmdk-row-on" disabled={!有AI} onClick={() => 走()}>
               <b>{有AI ? "问一句" : "尚未接入 AI"}</b>
-              <span>{有AI ? `「${q.trim()}」——去首页问，它会读完记录再答` : "问题保留在输入框中。启用 AI 接入后，可以在这里继续提问。"}</span>
+              <span>{有AI ? `「${q.trim()}」——去首页问，它会读完记录再答` : "问题保留在输入框中。启用 AI 后，可以在这里继续提问。"}</span>
             </button>
           ) : (
             <LayoutGroup id={`cmdk-${第几回}`}>

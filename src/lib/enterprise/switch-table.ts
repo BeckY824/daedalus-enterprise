@@ -9,6 +9,7 @@
 
 import { 原底价名, 结算底价名 } from "@/lib/project/settle-names";
 import { 谁能配比例 } from "@/lib/project/commission-rate-words"; // 纯常量文件（不碰库），浏览器包里也安全
+import { AI页签名 } from "@/lib/ai-tab-name";
 
 /** 身份名：谁能改这些开关 */
 export const 改的人 = "总管理（系统管理员）";
@@ -35,7 +36,7 @@ export const 开关组们: readonly { id: 开关组; 名: string }[] = [
 
 /** 原卡片所在的设置页签（SettingsView 的 key） */
 export type 原页签 = "org" | "project" | "recycle" | "ai";
-export const 原页签名: Record<原页签, string> = { org: "组织架构", project: "项目模式", recycle: "客户回收", ai: "AI 接入" };
+export const 原页签名: Record<原页签, string> = { org: "组织架构", project: "项目模式", recycle: "客户回收", ai: AI页签名 };
 
 export type 开关定义 = {
   k: 开关键;
@@ -226,11 +227,11 @@ export const 开关表: readonly 开关定义[] = [
     影响: "组织架构（部门、上级、业务角色）", when: "打开后按设的间隔拉", 默认: false,
     off: "关掉以后不再从飞书拉，已经拉进来的部门和人留着",
     openExtra: "飞书上的部门、上级会盖掉这里手改过的（同步说明里那几样除外），先对一遍再开" },
-  { k: "coach_rec", g: "link", 名: "录音点评（语音转文字）", tab: "ai", 找: "录音点评", 位: "AI 接入 → 语音转文字", alias: "录音 语音 转文字 点评 腾讯云 教练 销售教练 教练点评",
+  { k: "coach_rec", g: "link", 名: "录音点评（语音转文字）", tab: "ai", 找: "录音点评", 位: `${AI页签名} → 语音转文字`, alias: "录音 语音 转文字 点评 腾讯云 教练 销售教练 教练点评",
     what: "开着：客户页「发起点评」多一项「传录音文件」，转成文字（带说话人）再出点评草稿。",
     影响: "发起点评的人", when: "立即出入口", 默认: false, 小: true,
     提醒: "录音会传到腾讯云转文字；只在这台服务器和腾讯云之间传，不进 AI 助手、导出和搜索" },
-  { k: "follow_rec", g: "link", 名: "沟通录音", tab: "ai", 找: "沟通录音", 位: "AI 接入 → 语音转文字", alias: "录音 语音 转文字 沟通 会议纪要 腾讯云",
+  { k: "follow_rec", g: "link", 名: "沟通录音", tab: "ai", 找: "沟通录音", 位: `${AI页签名} → 语音转文字`, alias: "录音 语音 转文字 沟通 会议纪要 腾讯云",
     what: "开着：在项目上新建沟通时可以录音、传录音文件、贴会议纪要，AI 写成纪要，本人看过再保存。",
     off: "关掉以后不能录新的，已存的录音和文字照常能听、能看",
     影响: "能在项目上记沟通的人", when: "立即出入口", 默认: false, 小: true,

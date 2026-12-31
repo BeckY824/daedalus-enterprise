@@ -14,6 +14,7 @@ import type { 预览, 导入方案, 撞已有 } from "./import-actions";
 import { 外贸精简, type BusinessConfig } from "@/lib/business-config";
 import AiWait from "@/components/AiWait";
 import { AiRemaining, useAiOutOfCredits } from "@/components/AiCost"; import { AI用完话 } from "@/lib/disabled-why"; import { 改成项, 短号项 } from "./import-extras";
+import { AI页签名 } from "@/lib/ai-tab-name";
 
 /**
  * 报第几行时怎么说（审查 D15）。行号按文件那条路算（1 是表头，第一条数据是 2，人照着去 Excel 里找）；
@@ -236,7 +237,7 @@ function PastePanel({
             标题: "这条路要先接上模型",
             详情: (
               <span style={{ fontSize: 13 }}>
-                到「设置 → AI 接入」填上接口地址和 API Key 就能用。
+                到「设置 → {AI页签名}」填上接口地址和 API Key 就能用。
                 在那之前，<b>从「文件」那条路导 Excel 或 CSV 一样能用</b>，而且不花钱、不走网络。
               </span>
             ),

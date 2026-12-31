@@ -38,6 +38,7 @@ import { 选通道, 通道错, 请求体上限字节, type 转写通道, type �
 import { 规整, 全坏错, 切段, 采样档, ffmpeg自检, 读时长, type 规整结果 } from "../asr/ffmpeg";
 import { 清理一轮, 清理间隔毫秒 } from "./rec-housekeep"; import { 拍压缩, 压缩让路 } from "./rec-shrink";
 import { 计量调用, 取预估点数, 转写点数, 点数不足错, 本月点数用完错, 转写前判月上限, 请求号错, 记漏记, type 计量参数 } from "@/lib/enterprise/credit-meter";
+import { AI页签名 } from "@/lib/ai-tab-name";
 
 /** 设置「大文件怎么交」（系统管理员在设置 → AI 接入 → 语音转文字里拨）：签名地址（默认）/ 切段 */
 export const 大文件交法键 = "enterprise.coachRec.asrBig";
@@ -132,7 +133,7 @@ function 原段们(r: 行): string[] | null {
 
 /** 交一条：规整 → 判时长 → 选交法 → 提交（各段）→ 记任务号 */
 async function 交一条(r: 行, 通道: 转写通道 | null, 现在: number): Promise<void> {
-  if (!通道) return 失败(r, "语音转文字还没配好（服务器没配密钥），请系统管理员到设置 → AI 接入 →「语音转文字」里看");
+  if (!通道) return 失败(r, `语音转文字还没配好（服务器没配密钥），请系统管理员到设置 → ${AI页签名} →「语音转文字」里看`);
   const 检 = await ffmpeg自检();
   if (!检.ok) return 失败(r, `服务器上的录音处理工具不可用（${检.话}），请系统管理员处理`);
   // 原始段：第一次交时 format 还是上传时认出的格式；重试时 audioPath 已经指向 asr.*，原始段还在，照样从原始段重做。

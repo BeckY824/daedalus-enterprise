@@ -33,11 +33,11 @@ afterAll(async () => {
 describe("没有可用的 AI 配置时说什么", () => {
 
   // 自部署版那句还写着「设置管理 → AI 接入」：那一栏现在叫「设置 → AI 接入」（左栏、账号菜单里都没有「设置管理」了）
-  it("自部署：指的路是「设置 → AI 接入」，不再说「设置管理」", async () => {
+  it("自部署：指的路是「设置 → AI 与录音点评」，不再说「设置管理」", async () => {
     delete process.env.DESKTOP_LOCAL;
     const { chatJSON } = await import("@/lib/llm");
     const e = await chatJSON("随便").catch((x: Error) => x);
-    expect((e as Error).message).toContain("设置 → AI 接入");
+    expect((e as Error).message).toContain("设置 → AI 与录音点评");
     expect((e as Error).message).not.toContain("设置管理");
   });
 });

@@ -139,10 +139,10 @@ describe("选通道 / 入口", () => {
     expect(r2.ok && r2.通道.摘要模型).toBe("deepseek-v4-flash");
   });
 
-  it("企业版没接 AI：说清去设置 → AI 接入，不退到模拟", async () => {
+  it("企业版没接 AI：说清去设置 → AI 与录音点评，不退到模拟", async () => {
     vi.stubEnv("NODE_ENV", "production");
     expect(await 选通道(process.env, async () => null)).toEqual({ ok: false, error: 企业没接AI话 });
-    expect(企业没接AI话).toContain("设置 → AI 接入");
+    expect(企业没接AI话).toContain("设置 → AI 与录音点评");
   });
 
   it("mock 照旧模拟；企业版开发环境默认模拟，CRM_RESEARCH_CHANNEL=ent 才试企业通道", async () => {
