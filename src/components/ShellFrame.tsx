@@ -30,9 +30,9 @@ function useLastSeen(窄: boolean) {
       const 框 = e.target === document ? null : e.target as Element;
       // 弹窗里的、只横着滚的、小格子里的不算「看到哪」
       if (框 && (!主.contains(框) || 框.scrollHeight <= 框.clientHeight + 1 || 框.clientHeight < 200)) return;
-      // 滚回开头就忘掉。只认此刻带着落点滚的那一格：换宽度时旧容器被夹回 0 的事件来得晚，不能抹掉落点
+      // 滚回开头记成 高=0。只认此刻带着落点滚的那一格：换宽度时旧容器被夹回 0 的事件来得晚，不能抹掉落点
       if ((框 ? 框.scrollTop : window.scrollY) < 1) {
-        if (记.current && 滚框(记.current.元) === 框) 记.current = null;
+        if (记.current && 滚框(记.current.元) === 框) 记.current = { 元: 记.current.元, 高: 0 };
         return;
       }
       const 主位 = 主.getBoundingClientRect(), 位 = 框?.getBoundingClientRect() ?? 主位;
@@ -63,6 +63,8 @@ function useLastSeen(窄: boolean) {
       if (!元 || !正文.current?.contains(元) || 元 === 正文.current) return;
       const 框 = 滚框(元), 位 = 元.getBoundingClientRect();
       const 顶 = 框?.getBoundingClientRect().top ?? 0, 高 = 框?.clientHeight ?? window.innerHeight;
+      // 停在开头的：浏览器会给那一格找回更早的位置，要拨回开头
+      if (!点.高) { (框 ?? window).scrollTo({ top: 0, behavior: "instant" }); return; }
       // 浏览器自己留住了（还看得见）就不动
       if (位.bottom > 顶 && 位.top < 顶 + 高 * 0.8) return;
       (框 ?? window).scrollBy({ top: 位.top - 顶 - 点.高, behavior: "instant" });
