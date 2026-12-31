@@ -25,8 +25,9 @@ beforeAll(async () => {
     import {ProjectContractsCard} from '@/app/(app)/projects/[id]/ProjectContractsCard';
     import StageCard from '@/packs/finance/ui/projects/id/finance/StageCard';
     import {useNarrow} from '@/lib/roster';
-    // 外壳在 767px 处换一棵树（components/AppShell.tsx 小屏分支），正文整块重挂；这里照样摆
-    function 壳({children}){return useNarrow('(max-width: 767px)')?<div data-shell="narrow">{children}</div>:<main data-shell="wide">{children}</main>}
+    import ShellFrame from '@/components/ShellFrame';
+    // 正文摆在外壳真用的骨架里（components/ShellFrame.tsx）；data-shell 记现在是哪种宽度
+    function 壳({children}){const 窄=useNarrow('(max-width: 767px)');return <ShellFrame 窄={窄} 前={<i data-shell={窄?'narrow':'wide'}/>}>{children}</ShellFrame>}
     const root=createRoot(document.getElementById('root'));
     window.__render=(卡,阶段)=>root.render(<ConfigProvider locale={zhCN}><App><壳><ProjectContractsCard key={卡.projectId} 数据={卡}/></壳>{阶段&&<StageCard projectId="p1" 数据={阶段}/>}</App></ConfigProvider>);
   ` }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
