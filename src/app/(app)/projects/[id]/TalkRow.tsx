@@ -13,7 +13,7 @@ import { FOLLOW_TYPE_ICON } from "@/components/ui";
 import { 空显 } from "@/lib/empty-value";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { 售后回访名 } from "@/lib/project/follow-needs-project-text";
-import { dayjs, fmtDateTime, smartTime } from "@/lib/utils";
+import { dayjs, fmtDateTime, smartTime, 有跨年 } from "@/lib/utils";
 import 删沟通条 from "./FollowDeleteBand";
 import ProjectInlineField from "./ProjectInlineField";
 import type { ReactNode } from "react";
@@ -68,7 +68,7 @@ export default function TalkRow({ f, 锚 = "follow-", 标题, 状态, 项目, �
         设计语言 D4 · M7-a：开头一颗方式图标（没写方式的不再是「···」）；谁 · 方式 · 发起写成一行灰字，只留阶段一个小块；
         时间和列表同一套（今天 13:13 / 昨天 / 3 天前 / 11 月 18 日，悬停看完整时刻）
       */}
-      <div className="proj-fu-m">
+      <div className={`proj-fu-m${有跨年([f.occurredAt]) ? " is-year" : ""}`}>
         {/*
           左边这一段（谁 · 方式 · 发起、售后回访、阶段、提醒）只占一行（全站一行 + 省略号 + 悬停）：放不下先省方式、再省发起、谁，最后省提醒标；售后回访、阶段标不缩；整段悬停看全文。
           手机（≤767）售后回访标排到最前（方案-售后回访 第五节）。右边时间和 ⋮ 不折（#402 实操：1024 宽时间和 ⋮ 掉到第二行）

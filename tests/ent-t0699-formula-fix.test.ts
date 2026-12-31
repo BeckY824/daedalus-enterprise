@@ -2,6 +2,7 @@
  * T-0699 U2：提成公式接上固定、补固定、提成卡、隐藏与必填、撤销、核对表预演；顺带「分了溢价档的人停用后退回业务线比例」。
  * 数据都是编的；时间用注入的固定时钟（基 + 分钟）。
  */
+import { 去编号 } from "./helpers/strip-ids";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ 视图: false, user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
@@ -245,7 +246,7 @@ describe("用例 6：保存公式补固定", () => {
     expect(await prisma.entCommission.findUnique({ where: { projectId: 没确认 } })).toBeNull();
     const 志 = await prisma.auditLog.findMany({ where: { action: 补固定动作 } });
     expect(志.map((x) => [x.entityId, x.userId])).toEqual([[pid, 财务.id]]);
-    expect(JSON.stringify(志), "留痕不带底价").not.toContain("70000");
+    expect(去编号(志), "留痕不带底价").not.toContain("70000");
     await prisma.entCommission.deleteMany({ where: { projectId: pid } });
     await prisma.entCommission.create({ data: { projectId: pid, basePrice: 70000 } });
     expect(await 存(不用底(), { 版本: 1, 口径: "公式" }, 6)).toMatchObject({ ok: true, 补固定: [] });

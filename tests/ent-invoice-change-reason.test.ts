@@ -1,4 +1,5 @@
 /** 改发票金额必须先填原因（T-0751，E-1492）：服务端拦、留痕、两人同时改、发票卡取最近一次原因。数据都是编的 */
+import { 去编号 } from "./helpers/strip-ids";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
@@ -171,7 +172,7 @@ describe("只改整张票金额也要选原因（T-0751 审后）", () => {
     expect((await 卡条(财务, id)).改金额).toMatchObject({ 原因: "和发票票面对不上", 整张: { 前: 3000, 后: 3777 } });
     const 销 = await 卡条(销售, id);
     expect(销.改金额).toMatchObject({ 原因: "金额录错了", 前: { amount: 1000 }, 后: { amount: 900 } });
-    expect(JSON.stringify(销)).not.toMatch(/3777|3000/);
+    expect(去编号(销)).not.toMatch(/3777|3000/);
     await 改(id, { ...共, amount: 800, invoiceTotal: 3888, amountReason: "其他原因：都录错了" });
     const 销二 = await 卡条(销售, id);
     expect(销二.改金额).toMatchObject({ 原因: "其他原因：都录错了", 后: { amount: 800 } });

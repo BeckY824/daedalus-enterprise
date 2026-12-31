@@ -497,6 +497,7 @@ async function 开列表(page: import("playwright").Page, 设: { 三态?: boolea
 // 本文件的页面手机宽都照真页面留 .app-content 的左右页边距：客户列表的白块向页边外扩 8
 async function 新列表页(w: number, errors: string[]) {
   const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
+  await page.clock.setFixedTime(1_796_000_000_000); // 注入的固定时钟：样例日期都在同一年里，跨年另有专门的用例
   page.on("pageerror", e => errors.push(e.message));
   await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}@media (max-width:767px){#root{padding:0 var(--content-pad-x)}}</style><div id='root'></div>" }));
   await page.goto("http://cust-cols.test");
@@ -1397,6 +1398,33 @@ for (const w of [1024, 1280, 1440]) for (const 公海 of [false, true])
       if (公海) expect(量.操作露出差, "领取不横滚就看得见").toBeGreaterThanOrEqual(-1);
       expect(量.右钉, "没挪时操作列照旧钉右，挪了不钉").toBe(量.头.at(-1) === "操作" ? 1 : 0);
       if (量.横滚 > 1) expect(量.右钉, "横滚时不钉").toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+// T-1857：跨年后「最近跟进」写「2024-12-28」短写法，列宽不动、横滚一点不多；从 1 月 1 日起每位员工都会看到
+for (const w of [1024, 1280, 1366, 1440, 1536, 1920]) for (const 三态 of [true, false])
+  it(`跨年 ${w} 三态${三态 ? "开" : "关"}：最近跟进的日期看得全，不横滚就在眼前，没被操作列盖住`, async () => {
+    const errors: string[] = [], page = await 新列表页(w, errors);
+    try {
+      await page.addStyleTag({ content: `#root{margin-left:${w === 1024 ? 64 : 220}px;padding:22px 26px}` });
+      await 开列表(page, { 三态 });
+      const 横滚 = () => page.evaluate(() => { const 框 = document.querySelector(".ant-table-content") as HTMLElement; return 框.scrollWidth - 框.clientWidth; });
+      await 等排版定(page);
+      const 原横滚 = await 横滚();
+      await page.evaluate(() => (window as unknown as { __换行: (f: (r: Record<string, unknown>) => unknown) => void }).__换行((r) => ({ ...r, lastFollowAt: "2024-12-28T10:00:00+08:00" })));
+      await expect.poll(() => page.locator("td.dl-col-lastFollowAt").first().innerText()).toContain(["2024", "12", "28"].join("-"));
+      await 等排版定(page);
+      expect(await 横滚(), "跨年后横滚").toBe(原横滚);
+      const 量 = await page.evaluate(() => {
+        const 框 = document.querySelector(".ant-table-content") as HTMLElement, 框r = 框.getBoundingClientRect();
+        const td = 框.querySelector("tbody td.dl-col-lastFollowAt") as HTMLElement, 字 = td.querySelector(".follow-cell .muted") as HTMLElement, 格 = td.querySelector(".follow-cell") as HTMLElement;
+        const 钉 = [...框.querySelectorAll<HTMLElement>("thead th.ant-table-cell-fix-end")].map((t) => t.getBoundingClientRect().left);
+        const g = document.createRange(); g.selectNodeContents(字);
+        return { 字宽: Math.round(g.getBoundingClientRect().width), 格宽: 格.clientWidth, 露出差: Math.round(Math.min(框r.right, ...钉) - g.getBoundingClientRect().right) };
+      });
+      expect(量.格宽, JSON.stringify(量)).toBeGreaterThanOrEqual(量.字宽 + 16); // 16 = 真页面这一格比用例里窄 12（3703 实量 70 对 82）+ 余量 4
+      expect(量.露出差, JSON.stringify(量)).toBeGreaterThanOrEqual(-1);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });

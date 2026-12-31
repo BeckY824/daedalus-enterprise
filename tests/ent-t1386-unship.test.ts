@@ -1,6 +1,7 @@
 /**
  * T-1386 「已发货」点错，签收前撤回：情况表一格一条。
  */
+import { 去编号 } from "./helpers/strip-ids";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string } }));
@@ -304,7 +305,7 @@ describe("撤回已发货", () => {
     const { id } = await 发好();
     await prisma.entPaymentStage.update({ where: { id: 段id }, data: { dueManual: true } });
     const 返 = [await 撤(id, 发运二), await 撤(id), await 通知()];
-    expect(JSON.stringify(返)).not.toMatch(/金额|欠|合同|10000|amount|contract/i);
+    expect(去编号(返)).not.toMatch(/金额|欠|合同|10000|amount|contract/i);
   });
 
   it("切换视图时：拒", async () => {

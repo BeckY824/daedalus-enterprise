@@ -1,4 +1,5 @@
 import { 量列 } from "./helpers/col-gaps";
+import { 选到 } from "./helpers/pick-option";
 import { 进订单要签约日期话 } from "@/lib/project/sign-date";
 import { 展开缺项 } from "./helpers/miss-open";
 import { 读全局样式 } from "./css-read";
@@ -506,8 +507,7 @@ it("迁移 101：项目卡有合同状态、痛点标注（多行），左栏合
     const 下拉 = page.locator(".ant-select-dropdown:visible .ant-select-item-option");
     // 下拉是点开后才渲染的、还带进场动画，CI 机器慢时立刻读会是空的（等到「已终止」出现再读也空过一次）：轮询到对上为止
     await expect.poll(() => 下拉.allInnerTexts(), { timeout: 10_000 }).toEqual(["—", "起草中", "待对方确认", "待我方确认", "对方修改中", "我方修改中", "已生效", "已终止"]);
-    await 下拉.filter({ hasText: "已生效" }).click();
-    await 框.locator(".ant-select", { has: page.getByRole("combobox", { name: "合同状态" }) }).filter({ hasText: "已生效" }).waitFor(); // 选中了再存（T-1666）
+    await 选到(page, page.getByRole("combobox", { name: "合同状态" }), "已生效"); // 选中了再存（T-1666）
     await 框.getByRole("button", { name: /保\s*存/ }).click();
     await page.waitForFunction(() => ((window as unknown as { __编辑?: unknown[] }).__编辑 ?? []).length > 0);
     const 交 = await page.evaluate(() => ((window as unknown as { __编辑: [string, Record<string, unknown>][] }).__编辑).at(-1)![1]);
@@ -1146,8 +1146,9 @@ it.each([1024, 1280, 1366, 1680])("带 AI 浮标 %ipx：两栏铺到窗口底，
   } finally { await page.close(); }
 });
 
-async function 覆盖(width: number, x: Record<string, unknown>) {
+async function 覆盖(width: number, x: Record<string, unknown>, 钟?: number) {
   const { page, errors } = await open(true, width);
+  if (钟) await page.clock.setFixedTime(钟);
   await page.evaluate(v => (window as unknown as { __over: (x: unknown) => void }).__over(v), x);
   await page.getByText("进程变更").first().waitFor().catch(() => { throw new Error(errors.join("\n") || "没渲染出来"); });
   return { page, errors };
@@ -1666,8 +1667,7 @@ it.each([375, 1024, 1280, 1366])("新建沟通的卡点（11-19）%ipx：默认�
     }
     expect(await 窗.locator(".follow-blocker").evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     // 选一个 + 打字新增一个（纯空格不算）
-    await 原因.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "价格" }).click();
+    await 选到(page, 原因, "价格");
     await page.keyboard.type("   ");
     await page.keyboard.press("Enter");
     await page.keyboard.type("自填一条原因");
@@ -1690,23 +1690,19 @@ it("记一条沟通的卡点（11-19）：选了类型、挑了原因再换回�
     const 窗 = page.getByRole("dialog");
     const 类型 = 窗.getByRole("combobox", { name: "卡点类型" });
     await 类型.waitFor();
-    await 类型.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "重要卡点" }).click();
+    await 选到(page, 类型, "重要卡点");
     const 原因 = 窗.getByRole("combobox", { name: "阻碍原因" });
     await 原因.click();
     await page.locator(".ant-select-item-option").filter({ hasText: "价格" }).click();
     await page.keyboard.press("Escape");
-    await 类型.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "暂无卡点" }).click();
+    await 选到(page, 类型, "暂无卡点");
     expect(await 原因.count()).toBe(0);
     expect(await 窗.getByRole("combobox", { name: "卡点影响" }).count()).toBe(0);
     // 换回暂无时原因一起清掉：再选类型，原因是空的、「记下」又灰着
-    await 类型.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "轻度卡点" }).click();
+    await 选到(page, 类型, "轻度卡点");
     await 原因.waitFor();
     expect(await 窗.locator(".follow-blocker .ant-select-selection-item").filter({ hasText: "价格" }).count()).toBe(0);
-    await 类型.click();
-    await page.locator(".ant-select-item-option").filter({ hasText: "暂无卡点" }).click();
+    await 选到(page, 类型, "暂无卡点");
     await 窗.getByLabel("沟通内容").fill("聊了报价");
     await 窗.getByLabel("下一步计划").fill("周五前发报价单");
     await 窗.getByRole("button", { name: /^保\s*存$/ }).click();
@@ -3509,11 +3505,13 @@ describe("设计语言 D4：进程卡、沟通、卡点", () => {
     #402 实操：头一行字多时时间和 ⋮ 不折到第二行。11-25（方案-售后回访 第五节）起左边那段也不折：全站一行 + 省略号 + 悬停，
     放不下先省方式（再省发起、谁，最后提醒标），售后回访、阶段两块标不缩；手机（≤767）售后回访标排最前。390 / 768 / 1024 / 1199 / 1200 / 1240 / 1280 / 1440 / 1536 都不横滚（横滚 / 溢出类扫全宽）
   */
-  it.each([390, 768, 1024, 1199, 1200, 1240, 1280, 1440, 1536])("沟通条目头一行 %ipx：带售后回访 + 发起 + 阶段（或提醒）字多也只占一行，放不下的「…」、悬停看全；标都完整，时间和 ⋮ 在这一行右边", async (w) => {
+  // 跨年：日期写全年份、宽约 50，标照样完整（T-1294）
+  it.each([[390, false], [390, true], [768, false], [768, true], [1024, false], [1199, false], [1200, false], [1240, false], [1280, false], [1280, true], [1440, false], [1536, false]] as const)("沟通条目头一行 %ipx（跨年 %s）：带售后回访 + 发起 + 阶段（或提醒）字多也只占一行，放不下的「…」、悬停看全；标都完整，时间和 ⋮ 在这一行右边", async (w, 跨年) => {
     const 长方式 = "企业微信视频会议加屏幕共享演示";
-    const 条 = (id: string, 加: Record<string, unknown>) => ({ id, type: "PHONE", method: 长方式, initiator: "客户主动发起联系", content: "跟进", occurredAt: "2026-10-03T02:00:00.000Z", who: "冯某某某", node: "潜客培育", code: "FUL0001", 提醒: null, 版本: "v", ...加 });
-    const { page, errors } = await 覆盖(w, { 可改沟通: true, 可删沟通: true, followUps: [条("f1", { 售后回访: true, node: "交付结清" }), 条("f2", { 提醒: { 级别: "拿捏", 文字: "下一步 11-24" } })] });
+    const 条 = (id: string, 加: Record<string, unknown>) => ({ id, type: "PHONE", method: 长方式, initiator: "客户主动发起联系", content: "跟进", occurredAt: new Date(跨年 ? 1_735_380_000_000 : 1_791_000_000_000).toISOString() /* 上一年 12 月 28 日（两位数月日最宽）／ 固定时钟同一年 */, who: "冯某某某", node: "潜客培育", code: "FUL0001", 提醒: null, 版本: "v", ...加 });
+    const { page, errors } = await 覆盖(w, { 可改沟通: true, 可删沟通: true, followUps: [条("f1", { 售后回访: true, node: "交付结清" }), 条("f2", { 提醒: { 级别: "拿捏", 文字: "下一步 11-24" } })] }, 1_796_000_000_000); // 注入的固定时钟：样例同一年，跨年那几档才带年份
     try {
+      expect((await page.locator("#follow-f1 .proj-fu-t").innerText()).includes("年")).toBe(跨年);
       for (const id of ["f1", "f2"]) {
         const 头 = page.locator(`#follow-${id} .proj-fu-m`);
         const 左 = 头.locator(".proj-fu-l");

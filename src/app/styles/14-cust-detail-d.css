@@ -282,6 +282,8 @@ button.proj-miss-chip { color: var(--act); cursor: pointer; }
 .proj-fu-l > .proj-fu-way { flex: 0 1e9 auto; }
 .proj-fu-l > .proj-fu-ini { flex: 0 1e6 auto; }
 .proj-fu-l > .proj-fu-who { flex: 0 1e3 auto; }
+/* 上一年的沟通日期带年份、宽约 50：窄处方式、发起可以让到底，阶段标才不被切（T-1857，方式前头有图标） */
+.proj-fu-m.is-year .proj-fu-l > :is(.proj-fu-way, .proj-fu-ini) { min-width: 0; }
 /* 提醒标（下一步 MM-DD / 超时）最后才缩：前面三格都到底了还放不下才「…」，自己悬停看全。
    系数不能小于 1：只剩它能缩时系数太小会被直接裁掉、不出「…」 */
 .proj-fu-l > .proj-fu-rem { flex: 0 1 auto; min-width: 3.5em; overflow: hidden; text-overflow: ellipsis; }

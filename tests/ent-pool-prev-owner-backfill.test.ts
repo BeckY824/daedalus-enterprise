@@ -39,6 +39,8 @@ let 公海项目们: Record<string, string>;
 let 公海客户们: Record<string, string>;
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(t("20 10:00")); // 注入的固定时钟：放回时间都是固定的，真实日期过了 90 天回避期就全放行了
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -68,6 +70,7 @@ beforeEach(async () => {
   await 项目(退过两次);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   忘掉企业版范围();
 });

@@ -1,4 +1,5 @@
 // T-1291：提成固定以后换负责人，负责人那一份仍归固定时的负责人
+import { 去编号 } from "./helpers/strip-ids";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -156,7 +157,7 @@ describe("固定后换负责人", () => {
     const r = await 问(原);
     expect(r.圈.看得到提成).toEqual([]);
     expect(r.本人!.项目).toEqual([{ 项目: "一期", 固定时间: expect.any(String), 本人提成: expect.stringMatching(/6,?000/) }]);
-    expect(JSON.stringify(r.本人)).not.toMatch(/客户|138|100000|2,?000/);
+    expect(去编号(r.本人)).not.toMatch(/客户|138|100000|2,?000/);
     expect((await 问(员)).本人!.项目).toEqual([expect.objectContaining({ 本人提成: expect.stringMatching(/2,?000/) })]);
     expect((await 问(新)).本人).toBeNull();
     // 走真实的查数工具：本人那段带得出来，结果行里没有这个项目
@@ -196,7 +197,7 @@ describe("原负责人是渠道运营、又是建档人", () => {
     await 走人();
     const r = await 打不开问(原);
     expect(r!.项目).toEqual([{ 项目: "一期", 固定时间: expect.any(String), 本人提成: 金额格式(6000, "CNY") }]);
-    expect(JSON.stringify(r)).not.toMatch(/客户|138|100000|2,?000/);
+    expect(去编号(r)).not.toMatch(/客户|138|100000|2,?000/);
   });
 });
 
@@ -208,7 +209,7 @@ describe("组员问自己那一行", () => {
     await 走人();
     const r = await 打不开问(员);
     expect(r!.项目).toEqual([{ 项目: "一期", 固定时间: expect.any(String), 本人提成: 金额格式(2000, "CNY") }]);
-    expect(JSON.stringify(r)).not.toMatch(/客户|138|100000|6,?000|8,?000/);
+    expect(去编号(r)).not.toMatch(/客户|138|100000|6,?000|8,?000/);
   });
 });
 

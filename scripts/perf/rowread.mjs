@@ -6,7 +6,7 @@
  * 要求 sqlite3 带 SQLITE_ENABLE_STMT_SCANSTATUS（macOS 自带的有）；没带就报「没量到」。
  * 局限：只重放读语句（改、删的 where 不算）；不带条件的裸 count(*) SQLite 不给扫描行数。
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 
 export const 预算余量 = 1.3;
@@ -72,6 +72,12 @@ export function 数行(输出) {
 }
 
 const 跑sqlite = (库, 输入) => execFileSync("sqlite3", [库], { input: 输入, encoding: "utf8", maxBuffer: 512 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] });
+/** 有句子出错时 sqlite3 退出码不是 0，输出照样要 */
+const 逐句跑 = (库, 输入) => {
+  const r = spawnSync("sqlite3", [库], { input: 输入, encoding: "utf8", maxBuffer: 512 * 1024 * 1024 });
+  if (r.error) throw r.error;
+  return { 出: r.stdout, 错: r.stderr };
+};
 
 /** 重放一组 {q, p}，回读行数；量不到回 null（不当成 0） */
 export function 重放读行数(库, 句子) {
@@ -81,7 +87,11 @@ export function 重放读行数(库, 句子) {
     const 读 = 句子.filter((x) => 是读语句(x.q));
     if (!读.length) return { rows: null, why: "一条查询都没记到" };
     const 脚本 = 读.map((x) => `${代入(x.q, 解析参数(x.p))}\n;`).join("\n");
-    return { rows: 数行(跑sqlite(库, `.bail on\nPRAGMA query_only = ON;\n.scanstats on\n${脚本}\n`)) };
+    // 不停在第一条错：库里没建那个索引的句子，应用自己会换一句再查（那句也记到了），跳过；别的读不了的只数个数，写进 缺
+    const { 出, 错 } = 逐句跑(库, `.bail off\nPRAGMA query_only = ON;\n.scanstats on\n${脚本}\n`);
+    const 缺 = 错.split("\n").filter((l) => /^(Parse error|Runtime error|Error)/.test(l) && !/no such index/.test(l)).length;
+    if (缺 >= 读.length) return { rows: null, why: "有查询重放不了" };
+    return 缺 ? { rows: 数行(出), 缺 } : { rows: 数行(出) };
   } catch (e) {
     // 报错原话可能带值，只留类别
     return { rows: null, why: e?.code === "ENOENT" ? "没有 sqlite3 命令" : "有查询重放不了" };
@@ -112,7 +122,7 @@ export function 取最小(库, 收, 重放 = 重放读行数) {
     if (v.open !== undefined) return [名, { rows: null, open: v.open }];
     const 各 = v.次.map((句) => 重放(库, 句));
     const 量到 = 各.filter((x) => x.rows !== null);
-    return [名, 量到.length === 各.length && 量到.length ? { rows: Math.min(...量到.map((x) => x.rows)) } : { rows: null, why: 各.find((x) => x.rows === null)?.why ?? "没量" }];
+    return [名, 量到.length === 各.length && 量到.length ? { rows: Math.min(...量到.map((x) => x.rows)), ...(Math.max(...量到.map((x) => x.缺 ?? 0)) ? { 缺: Math.max(...量到.map((x) => x.缺 ?? 0)) } : {}) } : { rows: null, why: 各.find((x) => x.rows === null)?.why ?? "没量" }];
   }));
 }
 

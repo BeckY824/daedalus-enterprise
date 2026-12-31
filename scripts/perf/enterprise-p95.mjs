@@ -353,7 +353,7 @@ if (参数.rows) {
     量级 = { 小倍数: 小.scale, 大倍数: SCALE, ...比倍数(小.pages, 页) };
   }
   fs.writeFileSync(path.join(输出, "rows.json"), JSON.stringify({ scale: SCALE, pages: 页, over: 问题, growth: 量级 }, null, 2));
-  console.log(["读行数（每页 3 次取最小）：", ...Object.entries(页).map(([k, v]) => `  ${k}：${v.rows ?? "-"}`)].join("\n"));
+  console.log(["读行数（每页 3 次取最小）：", ...Object.entries(页).map(([k, v]) => `  ${k}：${v.rows ?? "-"}${v.缺 ? `（有 ${v.缺} 句这台机器读不了，没算进来）` : ""}`)].join("\n"));
   console.log(问题.length ? `读行数预算没过（${process.env.ROWS_GATE === "1" ? "拦" : "只报不拦"}）：\n  ${问题.join("\n  ")}` : "读行数预算：全部在上限内");
   if (量级) {
     console.log(`量级对比（${量级.小倍数} → ${量级.大倍数} 倍数据，超过 ${倍数线} 倍的）：${量级.超.length ? "" : "没有"}`);

@@ -8,6 +8,7 @@
  *   六、合并 / 导入撤回 / 换负责人
  * 测试数据都是编的；时间一律用注入的固定毫秒数，不依赖今天的日期。
  */
+import { 去编号 } from "./helpers/strip-ids";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
@@ -209,7 +210,7 @@ describe("三、发票", () => {
   it("看不到金额的人（金额遮）：列发票不返回任何数", async () => {
     const r = await 以(市管, () => 列发票(市管, 项目id));
     expect(r).toMatchObject({ ok: false });
-    expect(JSON.stringify(r)).not.toMatch(/1000|120000/);
+    expect(去编号(r)).not.toMatch(/1000|120000/);
   });
   it("第一张发票传上来：手填数不丢（库里原值不动，合计里带着，标需核对）；作废到一张不剩，合计 0、不退回手填数（E-1296 补）", async () => {
     await prisma.project.update({ where: { id: 项目id }, data: { invoicedAmount: 500 } });

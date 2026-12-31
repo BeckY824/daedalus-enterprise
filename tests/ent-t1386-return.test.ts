@@ -1,6 +1,7 @@
 /**
  * T-1386 客户退回记一笔；已交付的能补发：情况表一格一条。
  */
+import { 去编号 } from "./helpers/strip-ids";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string } }));
@@ -214,7 +215,7 @@ describe("客户退回", () => {
     const id = await 发一张();
     for (const u of [发运, 生产]) {
       expect((await 退(id, "客户拒收", u)).ok).toBe(false);
-      const 看到 = JSON.stringify(await 以(u, async () => 岗位发货单们(u === 生产 ? "生产" : "发运", u, await 读组织())));
+      const 看到 = 去编号(await 以(u, async () => 岗位发货单们(u === 生产 ? "生产" : "发运", u, await 读组织())));
       expect(看到).not.toContain("10000");
       expect(看到).not.toContain("可记退回");
     }
