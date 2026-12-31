@@ -2619,14 +2619,19 @@ it.each([1024, 390])("阶段条 %ipx：两头是 28 的无底无框圆图标钮�
     const 盖住 = await page.evaluate(async () => {
       const ol = document.querySelector<HTMLElement>(".proj-stage-nodes")!, 坏: number[] = [];
       for (let x = 0; x <= ol.scrollWidth - ol.clientWidth; x += 12) {
-        ol.scrollLeft = x; ol.dispatchEvent(new Event("scroll"));
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-        const 框 = ol.getBoundingClientRect(), 右 = ol.querySelector(".proj-stage-exit")?.getBoundingClientRect().left ?? 框.right;
-        const 字 = [...ol.querySelectorAll("[aria-current=step] > :not(.sr-only)")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
-        const 宽 = (v: string) => parseFloat(ol.style.getPropertyValue(v) || "24");
-        const 左盖 = ol.classList.contains("fade-l") && 宽("--stage-fade-l") > 0 && 字.some((r) => r.left < 框.left + 24 && r.right > 框.left);
-        const 右盖 = ol.classList.contains("fade-r") && 宽("--stage-fade-r") > 0 && 字.some((r) => r.right > 右 - 24 && r.left < 右);
-        if (左盖 || 右盖) 坏.push(x);
+        // 换到新一步时排条会平滑滚过去，机器慢时量的那刻还在滚：每帧放回 x 再量，最多 60 帧；停稳了还盖着才算坏
+        let 盖 = true;
+        for (let 帧 = 0; 盖 && 帧 < 60; 帧++) {
+          ol.scrollLeft = x; ol.dispatchEvent(new Event("scroll"));
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const 框 = ol.getBoundingClientRect(), 右 = ol.querySelector(".proj-stage-exit")?.getBoundingClientRect().left ?? 框.right;
+          const 字 = [...ol.querySelectorAll("[aria-current=step] > :not(.sr-only)")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+          const 宽 = (v: string) => parseFloat(ol.style.getPropertyValue(v) || "24");
+          const 左盖 = ol.classList.contains("fade-l") && 宽("--stage-fade-l") > 0 && 字.some((r) => r.left < 框.left + 24 && r.right > 框.left);
+          const 右盖 = ol.classList.contains("fade-r") && 宽("--stage-fade-r") > 0 && 字.some((r) => r.right > 右 - 24 && r.left < 右);
+          盖 = 左盖 || 右盖;
+        }
+        if (盖) 坏.push(x);
       }
       return 坏;
     });
