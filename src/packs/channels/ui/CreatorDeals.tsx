@@ -20,7 +20,7 @@ export default function CreatorDeals({ 底, 期, 渠道们, 换着 = false }: { 
     <>
       <td>{数(r.线索)}</td>
       <td>{数(r.单)}</td>
-      <td>{r.部分 && 额(r.钱) === "—" ? "金额看不到" : 额(r.钱)}{r.部分 && 额(r.钱) !== "—" && <small>部分金额看不到</small>}</td>
+      <td className={!r.部分 && 额(r.钱) === "—" ? "muted" : undefined}>{r.部分 && 额(r.钱) === "—" ? "金额看不到" : 额(r.钱)}{r.部分 && 额(r.钱) !== "—" && <small>部分金额看不到</small>}</td>
     </>
   );
   const 离 = 表.离前;

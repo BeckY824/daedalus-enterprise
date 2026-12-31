@@ -22,7 +22,7 @@ beforeAll(async () => {
     const 单=(id,个人,钱)=>({id,channelId:'c',creatorId:'u',个人,名:'很长的项目名'.repeat(8),成交时刻:'2000-01-01T04:00:00.000Z',...(钱?{钱:{amount:钱,currency:'CNY'}}:{})});
     const 底={人:{u:{name:'名字很长的同事'.repeat(3),停用:true},v:{name:'小王',停用:false}},单:{a:单('a',false,123456789),b:{...单('b',true),creatorId:'v'}},
       档:{全部:{线索:{c:{u:[0,3,2],v:[5,0,0]}},单:['a','b'],合单:[合(true,2,1),合(false,3,0)],暗钱:[{channelId:'c',钱:[{币种:'CNY',合计:15}]}]}}};
-    createRoot(document.getElementById('root')).render(<CreatorDeals 底={底} 期="全部" 渠道们={[{id:'c'}]}/>);
+    createRoot(document.getElementById('root')).render(<CreatorDeals 底={location.hash==='#empty'?{人:{v:{name:'小王',停用:false}},单:{},档:{全部:{线索:{c:{v:[5,0,0]}},单:[],合单:[],暗钱:[]}}}:底} 期="全部" 渠道们={[{id:'c'}]}/>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin] })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -53,6 +53,22 @@ it.each([1280, 390])("%ipx：各行、点开明细、不撑宽", async (width) =
     expect(await 明细.locator("a").getAttribute("href")).toBe("/projects/a");
     expect((await page.getByTestId("creator-deals-total").innerText()).split(/\s+/).slice(0, 3)).toEqual(["合计", "8", "7"]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  } finally {
+    await page.close();
+  }
+});
+
+/* 空值的横线柔灰（T-1800）：只有线索、没有成交的人，成交金额是「—」 */
+it("没有成交金额的格子是柔灰，数字不套", async () => {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  try {
+    await page.route("http://deals.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+    await page.goto("http://deals.test/#empty");
+    await page.addScriptTag({ content: bundle });
+    const 行 = page.getByTestId("creator-deals").locator("tbody tr").first();
+    await 行.waitFor();
+    expect(await 行.locator("td").evaluateAll((els) => els.map((e) => `${e.className}:${e.textContent}`))).toEqual([":5", ":0", "muted:—"]);
   } finally {
     await page.close();
   }

@@ -214,9 +214,9 @@ export default function MemberTree({
         {!全列 && 部门话(r.id) && <span className="member-cell-ell member-name-dept" title={部门话(r.id)}>{部门话(r.id)}</span>}
       </>
     ) },
-    { title: "部门", key: "dept", responsive: ["xl"], render: (_: unknown, r) => { const 路 = 部门话(r.id); return <span className="member-cell-ell" title={路 || undefined}>{路 || "—"}</span>; } },
+    { title: "部门", key: "dept", responsive: ["xl"], render: (_: unknown, r) => { const 路 = 部门话(r.id); return <span className={路 ? "member-cell-ell" : "member-cell-ell muted"} title={路 || undefined}>{路 || "—"}</span>; } },
     { title: <span data-set-id="member.col.role">业务角色</span>, key: "role", render: (_: unknown, r) => <RoleChips 角色={r.业务角色 ?? []} /> },
-    { title: "直属上级", key: "boss", width: 84, responsive: ["xl"], render: (_: unknown, r) => { const n = 姓名.get(组织人.get(r.id)?.managerId ?? ""); return <span className="member-cell-ell" title={n}>{n ?? "—"}</span>; } },
+    { title: "直属上级", key: "boss", width: 84, responsive: ["xl"], render: (_: unknown, r) => { const n = 姓名.get(组织人.get(r.id)?.managerId ?? ""); return <span className={n == null ? "member-cell-ell muted" : "member-cell-ell"} title={n}>{n ?? "—"}</span>; } },
     ...(飞书开 ? [{ title: <span data-set-id="member.col.bind">飞书</span>, key: "fs", width: 52, responsive: ["xl"] as ["xl"], render: (_: unknown, r: Row) => (r.飞书已绑 ? <span className="member-fs-col">已绑</span> : <span className="member-fs-col member-fs-off" title="未绑：他收不到飞书通知">未绑</span>) }] : []),
     { title: <span data-set-id="member.col.status">状态</span>, dataIndex: "active", width: 62, render: (v: boolean) => (v ? "在用" : "已停用") },
     { title: "", key: "arr", width: 26, responsive: ["xl"], render: () => <RightOutlined className="member-arr" aria-hidden /> },

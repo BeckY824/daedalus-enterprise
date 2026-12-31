@@ -43,6 +43,9 @@ export function FinanceTabs({ 当前 }: { 当前: "待办" | "总览" | "批次"
   );
 }
 
+/** 空值的横线：柔灰（T-1800） */
+const 空格 = <span className="muted">—</span>;
+
 /** 财务开票列表（E-593 一；E-628 金额改成可开票金额）：只摆 客户、项目 / 订单、可开票金额、开票状态 + 勾 / 取消已开票标记；行点不进详情（不给 行链接） */
 function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金额列 = false, 去勾选 = false, 费用显, 算式, 能导核对表 = false, 导入核对表, 页名 = "开票", 开票申请, 页签 }: { /** 财务板块开着：本页嵌在「开票列表」页签里 */ 页签?: ReactNode; /** 财务板块开着、是财务：待开的开票申请 */ 开票申请?: ReactNode; 页名?: string; 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件; 有开票金额列?: boolean; 去勾选?: boolean; 费用显?: { 居间费: boolean; 其他费用: boolean }; /** 服务端按设置写好的算式（财务管理开着才有；1217A-196），没有就按居间费 / 其他费用开关自己拼 */ 算式?: string; /** 「财务管理」开着才摆「导出核对表」（T-0575） */ 能导核对表?: boolean; /** 「导入核对表」整块（T-0611），能导入的人才有 */ 导入核对表?: ReactNode }) {
   const 视图中 = useViewAs();
@@ -130,12 +133,12 @@ function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金�
     {
       key: "order", title: "项目 / 订单", dataIndex: "订单号", width: 220,
       // 空编号「NO.」整段不显示（兜底省略）
-      render: (_: unknown, r) => (/^\s*NO\.?\s*$/i.test(r.订单号 ?? "") || !r.订单号?.trim() ? "—" : <span>{r.订单号}</span>),
+      render: (_: unknown, r) => (/^\s*NO\.?\s*$/i.test(r.订单号 ?? "") || !r.订单号?.trim() ? 空格 : <span>{r.订单号}</span>),
     },
     {
       key: "amount", title: <span title={`${费用字}；财务手改过的以手改值为准`}>可开票金额</span>, 列名: "可开票金额", dataIndex: "可开票金额", align: "right", width: 170,
       render: (_: unknown, r) => {
-        if (r.可开票金额 == null) return "—";
+        if (r.可开票金额 == null) return 空格;
         const 空 = (n: number | null) => (n == null ? "—" : 金额(n, r.币种));
         const 公式 = r.按公式算 ?? null;
         const 自 = r.自定义费用 ?? [];
@@ -154,11 +157,11 @@ function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金�
     ...(有开票金额列 ? [
       {
         key: "invoicedAmount", title: "已开票金额", 列名: "已开票金额", align: "right" as const, width: 150,
-        render: (_: unknown, r: 开票行) => (r.开票?.已开票金额 == null ? "—" : 金额(r.开票.已开票金额, r.开票.已开票币种)),
+        render: (_: unknown, r: 开票行) => (r.开票?.已开票金额 == null ? 空格 : 金额(r.开票.已开票金额, r.开票.已开票币种)),
       },
       {
         key: "invoicedPct", title: <span data-tip="已开票金额 ÷ 可开票金额；可开票金额没有或不大于 0 时不算">开票%</span>, 列名: "开票%", align: "right" as const, width: 100,
-        render: (_: unknown, r: 开票行) => 开票比字(r.开票?.开票比),
+        render: (_: unknown, r: 开票行) => (r.开票?.开票比 == null ? 空格 : 开票比字(r.开票.开票比)),
       },
     ] : []),
     {
