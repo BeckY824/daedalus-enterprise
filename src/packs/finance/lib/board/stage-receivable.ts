@@ -11,6 +11,7 @@ import { 取项目合同金额, 减款混币, 有钱的生效 } from "@/lib/proj
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 分, 应收of, 拆老单, 算一份, 拆转抵, type 币额, type 到账, type 退款 } from "@/packs/finance/lib/board/money";
 import type { 包库型 } from "@/lib/pack-db";
+import { 请求内记住 } from "@/lib/request-memo";
 
 type Tx = 包库型<"财务">;
 
@@ -48,8 +49,9 @@ export async function 读应收(tx: Tx, projectId: string, 不算结算 = false,
   return { 原币们, 来源: 算.来源, 混, 合同全废, 减币们: new Set(全合同.filter((c) => c.amount < 0).map((c) => c.currency)), 行们: 混 ? null : 算.行们?.map((x) => ({ 币种: x.币种, 分: Math.max(0, x.分) })) ?? null };
 }
 
-/** 老单（开通前赢单）。一单定了就不再变，进事务前取 */
-export const 老单吗 = async (projectId: string) => 是老单((await 取新老单时刻([projectId])).get(projectId)!);
+/** 老单（开通前赢单）。一单定了就不再变，进事务前取。详情页几张卡都要，同一次打开只读一遍 */
+export const 老单吗 = (projectId: string) =>
+  请求内记住(`老单吗:${projectId}`, async () => 是老单((await 取新老单时刻([projectId])).get(projectId)!));
 
 /**
  * 老单的付款阶段只管「启用后」那一份：行们 = 这一份的应收；加过 = 启用后有过加钱的变更（减没了也要把阶段减下来）；
