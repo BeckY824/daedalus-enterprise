@@ -231,6 +231,7 @@ jobs:
     needs: select
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -260,7 +261,7 @@ jobs:
           sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
           npx playwright install --with-deps chromium
       - if: steps.files.outputs.args != ''
-        run: bash scripts/ci/with-clock.sh ${{ matrix.days }} bash scripts/ci/unit-lanes.sh clock ${{ steps.files.outputs.args }}
+        run: bash scripts/ci/clock-chunks.sh ${{ matrix.days }} clock ${{ steps.files.outputs.args }}
         env:
           TZ: Asia/Shanghai
           DATE_GUARD_BASE: ${{ needs.select.outputs.date_base }}

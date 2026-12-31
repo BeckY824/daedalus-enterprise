@@ -16,6 +16,7 @@ jobs:
   unit:
     name: 拨钟单测 ${{ matrix.shard }}/20
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -44,4 +45,4 @@ jobs:
           DAYS: ${{ inputs.days || '20' }}
         run: |
           export DATE_GUARD_BASE=$(git rev-parse HEAD) # 和自己比，新增为 0；这里只查到期会坏的
-          bash scripts/ci/with-clock.sh "$DAYS" bash scripts/ci/unit-lanes.sh ${{ matrix.shard }} ${{ steps.files.outputs.args }}
+          bash scripts/ci/clock-chunks.sh "$DAYS" ${{ matrix.shard }} ${{ steps.files.outputs.args }}
