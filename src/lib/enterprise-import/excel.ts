@@ -54,11 +54,23 @@ const 表头线索: [实体, string[]][] = [
   ["customer", ["客户名称", "公司名称", "企业名称", "客户等级"]],
 ];
 
+/**
+ * 名字带「项目」、列头又有「项目名称」的认成项目表（界面上叫「项目」，常这么起名）。只顶掉按「客户」认的那一步：
+ * 跟进、联系人、商机、线索照旧排在前面；名字里同时有「客户」「项目」的看列头有没有项目名称。
+ */
 export function 猜实体(文件名: string, 表头: readonly string[], 次要名?: string): 实体 | null {
   const 名 = 文件名.replace(/\.[^.]+$/, "");
-  for (const [e, re] of 名字线索) if (re.test(名)) return e;
   const 头 = new Set(表头.map(规整表头));
-  for (const [e, 词] of 表头线索) if (词.some((w) => 头.has(规整表头(w)))) return e;
+  const 是项目表 = (n: string) => /项目/.test(n) && 头.has(规整表头("项目名称"));
+  for (const [e, re] of 名字线索) {
+    if (e === "customer" && 是项目表(名)) return "opportunity";
+    if (re.test(名)) return e;
+  }
+  for (const [e, 词] of 表头线索) {
+    // 多张表的文件：表名看不出、文件名带「项目」的
+    if (e === "customer" && 次要名 && 是项目表(次要名)) return "opportunity";
+    if (词.some((w) => 头.has(规整表头(w)))) return e;
+  }
   return 次要名 ? 猜实体(次要名, []) : null;
 }
 
