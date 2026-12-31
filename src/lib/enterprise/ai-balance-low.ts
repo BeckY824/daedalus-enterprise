@@ -15,6 +15,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { getLlmConfig } from "@/lib/llm-config";
 import { recordAudit } from "@/lib/audit";
 import { 断供键, 能管设置的人 } from "./ai-balance";
+import { AI页签名 } from "@/lib/ai-tab-name";
 
 export const 余额提醒键 = "aiBalanceLow";
 export const 查间隔 = 30 * 60_000;
@@ -112,7 +113,7 @@ export async function 查余额提醒(now: number): Promise<"没开" | "没到�
   await notify(await 能管设置的人(), {
     kind: "设置",
     title: "AI 账户余额低于提醒线，请尽快充值",
-    body: "AI 账户余额已低于设置里填的提醒线，用完后首页 X³、AI 解析、客户背调等会停用。请给 AI 账户充值。提醒线在「设置 → AI 接入」里改。",
+    body: `AI 账户余额已低于设置里填的提醒线，用完后首页 X³、AI 解析、客户背调等会停用。请给 AI 账户充值。提醒线在「设置 → ${AI页签名}」里改。`,
     link: "/settings?tab=ai",
     key: `ai-balance-low:${新.低}`,
   });

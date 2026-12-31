@@ -3,6 +3,7 @@
  * 旧 ?tab=<key> 永久保留（终审 B2），不设下线日期；新地址 ?tab=<组key 或 段key>，可带 #<set-id>。
  * 单 2b 把各段搬进新段后，只改这里的「段 → 组 / 新段名」，注册表的「新位置」自动跟着变。
  */
+import { AI页签名 } from "@/lib/ai-tab-name";
 export type 组 = { key: string; 名: string; 说明: string };
 
 export const 组们: readonly 组[] = [
@@ -43,7 +44,7 @@ export const 段新位置: Record<string, { 组: string; 新段: string }> = {
   rates: { 组: "project", 新段: "提成" },
   business: { 组: "biz", 新段: "业务基础" },
   dicts: { 组: "biz", 新段: "下拉选项" },
-  ai: { 组: "biz", 新段: "AI 与录音点评" },
+  ai: { 组: "biz", 新段: AI页签名 },
   imports: { 组: "data", 新段: "导入" },
   exports: { 组: "data", 新段: "导出记录" },
   merges: { 组: "data", 新段: "合并台账" },
