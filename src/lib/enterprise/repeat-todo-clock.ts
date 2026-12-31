@@ -23,3 +23,8 @@ export const 提醒后下次 = (次: Date, 现在: Date): Date => { const t = �
 export const 跨夜 = (t: { createdAt: Date; dueAt: Date }): boolean => t.dueAt.getTime() - t.createdAt.getTime() > (步分钟 * 总步数 + 1) * 分;
 /** 跨夜的到点时刻写给人看：只写北京的月日和钟点 */
 export const 到点话 = (t: Date): string => 北京时刻话(t).slice(5);
+/** 撤销项目合并、待办还原成待选：给负责人留一步的选择窗口；窗口落在夜里的，早上先提醒，再给一样长才到点 */
+export function 还原后的钟(现在: Date): { nextRemindAt: Date; dueAt: Date } {
+  const 起 = new Date(现在.getTime() + 步分钟 * 分), 醒 = 推出夜里(起);
+  return { nextRemindAt: 醒, dueAt: 醒 > 起 ? 下一步(醒) : 醒 };
+}
