@@ -32,7 +32,7 @@ const 插件: Plugin = { name: "ent-shell-frame", setup(b) {
 } };
 
 const 树 = `
-  import React,{use,useEffect,useState} from 'react';import {App,Input,Layout,Modal} from 'antd';import {usePathname} from 'next/navigation';
+  import React,{use,useEffect,useState} from 'react';import {App,ConfigProvider,Input,Layout,Modal} from 'antd';import {themeConfig} from '@/lib/theme';import {usePathname} from 'next/navigation';
   import MotionTheme from '@/components/MotionTheme';
   import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import Shell from '@/components/AppShell';
   let 放;const 到=new Promise(r=>{放=r});globalThis.__正文到=()=>放('到了');globalThis.__挂=0;
@@ -45,12 +45,12 @@ const 树 = `
       {Array.from({length:80},(_,i)=><div key={i} style={{height:30}}>第{i}行</div>)}</div>;
   }
   function 页({晚}){const p=usePathname();return <正文 key={p} 晚={晚}/>}
-  export const 整棵=(参)=><MotionTheme><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
+  export const 整棵=(参)=><ConfigProvider theme={themeConfig}><MotionTheme><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
     <Shell user={{id:'qa',name:'测试同事',email:'qa@example.test',role:'ADMIN',title:''}} desktop={Boolean(参.桌面)} 反馈去向="none"
       企业版项目={true} 企业版={true} 手机底栏={Boolean(参.底栏)} pane={<aside data-testid="pane"/>} ai={参.ai?{models:[]}:null} 要跟={{逾期:0,今天:0}} 项目收藏={[]}
       正在视图={参.视图?{名:'测试乙'}:null} 全局搜索={async()=>({客户:[],项目:[],联系人:[]})}><页 晚={参.晚}/></Shell>
     <div hidden><Layout data-testid="真根" className={参.底栏?'has-bottom-nav':undefined}><Layout.Content data-testid="真正文" className="app-content"/></Layout></div>
-  </BusinessProvider></App></MotionTheme>;`;
+  </BusinessProvider></App></MotionTheme></ConfigProvider>;`;
 
 const 打 = async (入口: string, 端: "browser" | "node") => (await build({
   bundle: true, write: false, jsx: "automatic", platform: 端, format: 端 === "node" ? "cjs" : "iife", alias: { "@": path.resolve("src") },
@@ -68,9 +68,9 @@ beforeAll(async () => {
     window.__水合=(参)=>hydrateRoot(根(),整棵(参),{onRecoverableError:(e)=>window.__错.push(String(e.message||e))});`, "browser");
   服务端 = await 打(`
     import {renderToPipeableStream} from 'react-dom/server';import {PassThrough} from 'node:stream';
-    module.exports=(参)=>new Promise((好,坏)=>{let 出='';const 口=new PassThrough();口.on('data',(c)=>{出+=c});
+    module.exports=(参)=>new Promise((好,坏)=>{let 出='';const 错=[];const 口=new PassThrough();口.on('data',(c)=>{出+=c});
       const 流=renderToPipeableStream(整棵(参),{onShellReady(){流.pipe(口);setImmediate(()=>{const 首=出;出='';
-        好({首,余:()=>new Promise((r)=>{口.on('end',()=>r(出));globalThis.__正文到()})})})},onShellError:坏})});`, "node");
+        好({首,余:()=>口.readableEnded?出:new Promise((r)=>{口.on('end',()=>r(出));globalThis.__正文到()}),错})})},onShellError:坏,onError(e){错.push(String(e?.stack||e))}})});`, "node");
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -109,7 +109,7 @@ describe("跨 767 正文不重挂", () => {
         await page.setViewportSize({ width: 去[0], height: 去[1] });
         await 壳(去[0]);
         expect(await page.getByLabel("手填").inputValue()).toBe("填了一半");
-        expect(await page.evaluate(() => scrollY)).toBe(600);
+        expect(Math.abs((await page.evaluate(() => scrollY)) - 600), "浏览器重排时会取整，差 1px 不算").toBeLessThanOrEqual(1);
         await page.getByRole("button", { name: "开弹窗" }).evaluate((x: HTMLElement) => x.click());
         await page.getByLabel("弹窗里填").fill("弹窗也填了");
         await page.setViewportSize({ width: 起[0], height: 起[1] });
@@ -117,7 +117,7 @@ describe("跨 767 正文不重挂", () => {
         expect(await page.getByLabel("弹窗里填").isVisible()).toBe(true);
         expect(await page.getByLabel("弹窗里填").inputValue()).toBe("弹窗也填了");
         expect(await page.getByLabel("手填").inputValue()).toBe("填了一半");
-        expect(await page.evaluate(() => scrollY)).toBe(600);
+        expect(Math.abs((await page.evaluate(() => scrollY)) - 600), "浏览器重排时会取整，差 1px 不算").toBeLessThanOrEqual(1);
         expect(await 挂了(page)).toBe(1);
         expect(错).toEqual([]);
       } finally { await 收(page); }
@@ -158,12 +158,12 @@ describe("每种宽度只有一份，类名和原来一样", () => {
     try {
       const 数 = async () => {
         const n = (s: string) => page.locator(s).count();
-        // 搜索单关着时不在页面上：叫它开一次，数开出来几张
+        // 搜索单没开过时不在页面上：叫它开一次，数开出来几张（关上只是藏起来）
         await page.evaluate(() => window.dispatchEvent(new Event("cmdbar:open")));
         await page.locator(".cmdk").first().waitFor();
         const 单 = await n(".cmdk");
         await page.keyboard.press("Escape");
-        await page.locator(".cmdk").first().waitFor({ state: "detached" });
+        await page.locator(".cmdk").first().waitFor({ state: "hidden" });
         return { 搜索: 单, 面板: await n("[data-testid=dock]"), 名单: await n("[data-testid=pane]"), 更新: await n(".upd-slot"), 正文: await n("main.app-content:not([data-testid])"), 左栏: await n("nav.rail"), 顶栏: await n("header.m-top"), 底栏: await n("nav[aria-label=底部导航]") };
       };
       const 宽时 = { 搜索: 1, 面板: 1, 名单: 1, 更新: 1, 正文: 1, 左栏: 1, 顶栏: 0, 底栏: 0 };
@@ -185,8 +185,8 @@ describe("每种宽度只有一份，类名和原来一样", () => {
         const 真 = (n: string) => document.querySelector(`[data-testid=${n}]`)!.className;
         return { 根: 根.className, 真根: 真("真根"), 正: 正.className, 真正: 真("真正文"), 根样: 根.getAttribute("style"), 正样: 正.getAttribute("style"), 根排: getComputedStyle(根).flexDirection, 正长: getComputedStyle(正).flexGrow };
       });
-      expect(量.根).toBe(量.真根);
-      expect(量.正).toBe(量.真正);
+      expect([量.根]).toEqual([量.真根]);
+      expect([量.正]).toEqual([量.真正]);
       expect(量.根样).toBe("min-height: 100vh; background: var(--shell-gap-bg); --m-top-h: 48px;");
       expect(量.正样).toBe("padding: var(--main-pad, 22px 26px);");
       expect(量.根排).toBe("column");
@@ -211,17 +211,20 @@ describe("水合", () => {
     it(`${宽} 宽${晚 ? "，正文还没流到就水合" : ""}：不报错，正文出来能填，只挂载一次`, async () => {
       const m = { exports: {} as unknown };
       new Function("require", "module", "exports", 服务端)(createRequire(path.resolve("package.json")), m, m.exports);
-      const { 首, 余 } = await (m.exports as (p: 参) => Promise<{ 首: string; 余: () => Promise<string> }>)({ 晚, 底栏: true });
+      const { 首, 余, 错: 服务端错 } = await (m.exports as (p: 参) => Promise<{ 首: string; 余: () => Promise<string>; 错: string[] }>)({ 晚, 底栏: true });
       const 尾 = await 余();
+      expect(服务端错).toEqual([]);
       expect(首.includes("手填")).toBe(!晚);
       const { page, 错 } = await 空页(宽, 844, 首);
       try {
+        // 正文没流完时浏览器还在「读取中」；React 认这个状态，读完了还缺的那块它当成服务端没画完
+        if (晚) await page.evaluate(() => Object.defineProperty(document, "readyState", { configurable: true, get: () => "loading" }));
         await page.evaluate((x) => (window as unknown as W).__水合(x), { 晚, 底栏: true });
         await (宽 <= 767 ? 窄壳(page) : 宽壳(page)).waitFor();
         if (晚) {
           expect(await page.getByTestId("page").count()).toBe(0);
           // 浏览器收到后半段：内联脚本照跑（innerHTML 塞进去的不跑）
-          await page.evaluate((h) => { document.body.append(document.createRange().createContextualFragment(h)); (window as unknown as W).__正文到(); }, 尾);
+          await page.evaluate((h) => { document.body.append(document.createRange().createContextualFragment(h)); (window as unknown as W).__正文到(); delete (document as { readyState?: string }).readyState; }, 尾);
         }
         await page.getByLabel("手填").fill("能填");
         await expect.poll(() => 挂了(page)).toBe(1);

@@ -2,6 +2,7 @@
 
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { theme } from "antd";
+import { ANTD_CSS_VAR_KEY } from "@/lib/theme";
 
 /**
  * 外壳骨架：手机和电脑共用同一个 div 和同一个 main，跨 767px 只换类名和样式（T-1131）。
@@ -16,9 +17,9 @@ import { theme } from "antd";
 export default function ShellFrame({ 窄, 类, 样式, 正文样式, 共用, 前, 后, children }: {
   窄: boolean; 类?: string; 样式?: CSSProperties; 正文样式?: CSSProperties; 共用?: ReactNode; 前?: ReactNode; 后?: ReactNode; children: ReactNode;
 }) {
-  const { hashId, cssVar } = theme.useToken();
+  const { hashId } = theme.useToken();
   // 手机那套沿用 antd Layout / Content 的类名（样式由同在壳里的 Header 注入），逐字对照见 tests/ent-shell-frame.ui.test.ts
-  const 手机类 = (头: string, 己?: string) => [头, 己, hashId, cssVar.key].filter(Boolean).join(" ");
+  const 手机类 = (头: string, 己?: string) => [头, 己, hashId, ANTD_CSS_VAR_KEY].filter(Boolean).join(" ");
   const 键 = 窄 ? "窄" : "宽";
   return (
     <div className={窄 ? 手机类("ant-layout", 类) : 类} style={样式}>

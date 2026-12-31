@@ -59,6 +59,7 @@ import Shortcut, { useModifierKey } from "./Shortcut";
 import { useBusiness } from "@/lib/business-client";
 import { DockOpenContext, useNarrow, usePageOwnsCmdK } from "@/lib/roster";
 import { 跟随过渡 } from "@/lib/motion";
+import ShellFrame from "@/components/ShellFrame";
 import NavProgress, { LinkPending, PageFade } from "@/components/NavProgress";
 import { NavGoProvider, useNavGo } from "@/lib/nav-pending";
 import { 槽位, 名单详情页 } from "@/components/SlotSkeleton";
@@ -77,7 +78,7 @@ import { ListMemory, useNavOwner, useRailHref } from "@/components/ListReturn";
 import { 设列表主人, 清列表记忆, 记左栏去 } from "@/lib/list-return";
 import { 清会话偏好 } from "@/lib/local-pref";
 
-const { Header, Content } = Layout;
+const { Header } = Layout;
 
 declare global {
   interface Window {
@@ -745,13 +746,32 @@ export default function AppShell({ user, 项目收藏 = [], 计数 = {}, 要跟,
 
   // 开着就至少有「待办」「首页」两格（lib/enterprise/mobile-tabs.ts），留白类名不必等底栏代码到
   const 有底栏 = 小屏 && 手机底栏;
+  /** 正文只在这里摆一次：手机、电脑同一个位置，跨 767px 不重挂，填了一半的内容和弹窗都留着（ShellFrame，T-1131） */
+  const 摆 = ({ 前, 后, 淡样, ...框 }: { 类?: string; 样式?: React.CSSProperties; 正文样式: React.CSSProperties; 淡样?: React.CSSProperties; 前: React.ReactNode; 后: React.ReactNode }) => (
+    <切换视图Provider value={!!正在视图}><NavGoProvider><DockOpenContext.Provider value={面板占着地方}>
+    <ShellFrame 窄={小屏} {...框} 共用={<>{视图条}{挑人框}</>} 前={前} 后={后}>
+      {/*
+        换页时正文淡进来（跳转优化 PR-A：180ms 只淡不移）。**只有正文**——左栏和中栏不动，动的只是"这一页的内容换了"这件事本身。
+        看的是底下那页：同一页里改筛选、翻页走的是 query，不会重来一遍；开设置浮层也不算换页。
+        不用 key 重挂整块正文（那样换客户时新挂的 Suspense 边界会先出骨架、旧内容立刻没了），见 NavProgress.tsx 的 PageFade。
+        正文的首屏骨架在 <槽位 名="main"> 里（一直挂着，站内跳转不出，见 SlotSkeleton.tsx）。
+      */}
+      <ListMemory 自然={自然亮} />
+      <PageFade 页={底下那页} style={淡样}>
+        <槽位 名="main"><我Provider value={{ id: user.id, name: user.name }}><要跟Context.Provider value={要跟到了 ?? 要跟未到}>{children}</要跟Context.Provider></我Provider></槽位>
+      </PageFade>
+    </ShellFrame>
+    </DockOpenContext.Provider></NavGoProvider></切换视图Provider>
+  );
+
   if (小屏) {
     // 大底和电脑一样走 --shell-gap-bg（antd 的 bodyBg 是 JS 里写死的色值，读不到外观）
-    return (
-      <切换视图Provider value={!!正在视图}><NavGoProvider>
-      <Layout className={[有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--shell-gap-bg)", "--m-top-h": "48px" } as React.CSSProperties}>{/* --m-top-h：手机顶栏高，页内吸顶的都让开它；电脑没有顶栏、不定义 */}
-        {视图条}
-        {挑人框}
+    return 摆({
+      类: 有底栏 ? "has-bottom-nav" : undefined,
+      // --m-top-h：手机顶栏高，页内吸顶的都让开它；电脑没有顶栏、不定义
+      样式: { minHeight: "100vh", background: "var(--shell-gap-bg)", "--m-top-h": "48px" } as React.CSSProperties,
+      正文样式: { padding: "var(--main-pad, 22px 26px)" },
+      前: <>
         {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} 留旧={留旧录音} />}{/* 录音暂存开机清理：每次打开页面最多一次；切换视图时不跑（user 可能是被看的人） */}
         {/* 底线和底色在 globals.css .m-top（设计语言 D-1：顶栏白底 + 一根 --line） */}
         <Header className="m-top" style={{ display: "flex", alignItems: "center", padding: "0 12px", position: "sticky", top: 0, zIndex: 10, height: "var(--m-top-h)" }}>
@@ -805,12 +825,8 @@ export default function AppShell({ user, 项目收藏 = [], 计数 = {}, 要跟,
         </Header>
         {/* 手机：发了新版占一行、把内容往下推（UpdateBanner） */}
         <div className="upd-slot upd-slot-m" ref={设更新槽} />
-        <Content className="app-content" style={{ padding: "var(--main-pad, 22px 26px)" }}>
-          <ListMemory 自然={自然亮} />
-          <PageFade 页={底下那页}>
-            <槽位 名="main"><我Provider value={{ id: user.id, name: user.name }}><要跟Context.Provider value={要跟到了 ?? 要跟未到}>{children}</要跟Context.Provider></我Provider></槽位>
-          </PageFade>
-        </Content>
+      </>,
+      后: <>
         {/* 企业版项目模式：手机上也能问一句。点浮标，面板铺满屏（globals.css 的手机 .dock），× 收起 */}
         {ai && 企业版项目 && (
           <AiDock userName={user.name} userId={user.id} models={ai.models} 开着={手机开着} set开着={(开) => set手机开在(开 ? 底下那页 : null)} 企业版={企业版} 成员名={成员名} 手机 />
@@ -826,17 +842,15 @@ export default function AppShell({ user, 项目收藏 = [], 计数 = {}, 要跟,
         {/* D28：跳转单挂上，顶栏搜索才开得出来 */}
         <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 左栏={nav} 全局搜索={全局搜索} 最近客户={最近客户} 用户id={正在视图 ? undefined : user.id} />
         <NavProgress />
-      </Layout>
-      </NavGoProvider></切换视图Provider>
-    );
+      </>,
+    });
   }
 
-  return (
-    <切换视图Provider value={!!正在视图}><NavGoProvider>
-    <DockOpenContext.Provider value={面板占着地方}>
-    <div className={`shell${desktop ? " shell-desktop" : ""}${面板开着 && !浮窗 && 底下那页 !== "/dashboard" ? " shell-dock-open" : ""}${留AI位 ? " has-ai-fab" : ""}${从浮标开 ? " shell-fab-opened" : ""}${窄栏 ? " rail-mini" : ""}${宽窄切换中 ? " rail-anim" : ""}`}>
-      {视图条}
-      {挑人框}
+  return 摆({
+    类: `shell${desktop ? " shell-desktop" : ""}${面板开着 && !浮窗 && 底下那页 !== "/dashboard" ? " shell-dock-open" : ""}${留AI位 ? " has-ai-fab" : ""}${从浮标开 ? " shell-fab-opened" : ""}${窄栏 ? " rail-mini" : ""}${宽窄切换中 ? " rail-anim" : ""}`,
+    正文样式: { padding: 正在视图 ? "var(--main-pad-view, 44px 26px 22px)" : "var(--main-pad, 22px 26px)" },
+    淡样: { maxWidth: 1720, margin: "0 auto" }, // 超宽屏下限制正文宽度并居中，避免表格被拉得过于稀疏
+    前: <>
       {/* 桌面端顶上那条能拖窗口的把手，见 globals.css 的 .drag-strip */}
       {desktop && <div className="drag-strip" aria-hidden="true" />}
       <nav className="rail" aria-label="主导航">
@@ -944,25 +958,8 @@ export default function AppShell({ user, 项目收藏 = [], 计数 = {}, 要跟,
       {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} 留旧={留旧录音} />}
       {/* 中栏：槽位自己带 <aside class="pane">，没有中栏的路由返回 null；整页打开时槽位里的 Suspense 按中栏画骨架（SlotSkeleton） */}
       <槽位 名="pane" 有AI={Boolean(ai)}>{pane}</槽位>
-
-      {/* antd 的 Content 自己就渲染成 <main>，外面不能再包一层：
-          一个文档只能有一个 main，两个会让读屏和测试都认不出正文是哪块 */}
-      <main className="main app-content" style={{ padding: 正在视图 ? "var(--main-pad-view, 44px 26px 22px)" : "var(--main-pad, 22px 26px)" }}>
-        {/*
-          换页时正文淡进来（跳转优化 PR-A：180ms 只淡不移；原来 PR2 外壳 g.nav 还抬 4px）。**只有正文**——
-          左栏和中栏不动，动的只是"这一页的内容换了"这件事本身。
-          在这之前换页是硬切：上一页的表格原地变成下一页的表格，人得自己确认屏幕真的换了。
-
-          看的是底下那页：同一页里改筛选、翻页走的是 query，不会重来一遍；开设置浮层也不算换页。
-          不再用 key 重挂整块正文（那样换客户时新挂的 Suspense 边界会先出骨架、旧内容立刻没了），见 NavProgress.tsx 的 PageFade。
-          正文的首屏骨架在 <槽位 名="main"> 里（一直挂着，站内跳转不出，见 SlotSkeleton.tsx）。
-          超宽屏下限制正文宽度并居中，避免表格被拉得过于稀疏。
-        */}
-        <ListMemory 自然={自然亮} />
-        <PageFade 页={底下那页} style={{ maxWidth: 1720, margin: "0 auto" }}>
-          <槽位 名="main"><我Provider value={{ id: user.id, name: user.name }}><要跟Context.Provider value={要跟到了 ?? 要跟未到}>{children}</要跟Context.Provider></我Provider></槽位>
-        </PageFade>
-      </main>
+    </>,
+    后: <>
       {/*
         全局 AI 面板（⌘J）。挂在壳上所以切页不断流——正在跑的那一问跟着你走。
         它自己决定首页不出现（首页就是宽模式的同一块东西）。
@@ -978,8 +975,6 @@ export default function AppShell({ user, 项目收藏 = [], 计数 = {}, 要跟,
           }}
         />
       )}
-    </div>
-    </DockOpenContext.Provider>
-    </NavGoProvider></切换视图Provider>
-  );
+    </>,
+  });
 }
