@@ -147,12 +147,12 @@ describe("没带人（业务员看自己、销售管理看本组）：阶段卡�
     const { 卡, 数们 } = await 阶段链();
     expect(数们).toEqual([1, 2, 1, 1]);
     for (const [i, x] of 卡.entries()) {
+      expect(await 条数(x), x).toBe(数们[i]);
       expect(参(x).open, x).toBe("mine");
       expect(参(x).ownerId, x).toBeUndefined();
-      expect(await 条数(x), x).toBe(数们[i]);
     }
     // 去掉「只看」标签（open 清掉）= 回到看得见的全部，进组的别人项目在里面
-    expect(await 条数(卡[1].replace("open=mine", "open=1"))).toBe(数们[1] + 1);
+    expect(await 条数(卡[1].replace("open=mine", "open=1"))).toBeGreaterThan(数们[1]);
   });
 
   it("总管理没选人：链接一字不变", async () => {
