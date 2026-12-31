@@ -1,0 +1,48 @@
+import { describe, it, expect } from "vitest";
+import { 比前后, 该复判 } from "../scripts/perf/ab-gate.mjs";
+
+/* 速度闸门复判：同一台机器上改前改后轮流压，比前后。数字全是编的。 */
+const 次 = (p: Record<string, number>, errors = 0) => ({ load: { all: { errors }, pages: Object.fromEntries(Object.entries(p).map(([k, v]) => [k, { p95: v }])) } });
+const 三 = (p: Record<string, number>) => [次(p), 次(p), 次(p)];
+const 快 = { 首页: 200, 列表: 210, 搜索: 220, 详情: 205 };
+const 乘 = (p: Record<string, number>, n: number) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v * n]));
+
+describe("同机比前后（scripts/perf/ab-gate.mjs）", () => {
+  it("机器慢一倍半、两版一样：不红，并列出超线的页", () => {
+    const r = 比前后(三(乘(快, 1.5)), 三(乘(快, 1.5)), 300);
+    expect(r.红).toBe(false);
+    expect(r.超线页).toHaveLength(4);
+  });
+  it("慢机上某一页真慢 20%：红，写明是哪页", () => {
+    const 慢 = 乘(快, 1.6);
+    const r = 比前后(三({ ...慢, 列表: 慢.列表 * 1.2 }), 三(慢), 300);
+    expect(r.红).toBe(true);
+    expect(r.原因.join()).toContain("列表");
+    expect(r.原因.join()).not.toContain("详情");
+  });
+  it("每页都慢 10%（单页不到 15%）又超线：红", () => {
+    expect(比前后(三(乘(快, 1.65)), 三(乘(快, 1.5)), 300).原因.join()).toContain("各页平均慢 10%");
+  });
+  it("快机上慢了但没超线：不红（和原来的线一致）", () => {
+    expect(比前后(三(乘(快, 1.2)), 三(快), 300).红).toBe(false);
+  });
+  it("批末比漂移：没超线也看，慢 20% 就红，一样快不红", () => {
+    expect(比前后(三(乘(快, 1.2)), 三(快), 300, true).红).toBe(true);
+    expect(比前后(三(快), 三(快), 300, true).红).toBe(false);
+  });
+  it("一次抽风不算：取中位数", () => {
+    expect(比前后([次(乘(快, 1.6)), 次(乘(快, 3)), 次(乘(快, 1.6))], 三(乘(快, 1.6)), 300).红).toBe(false);
+  });
+  it("改后有出错、没压成、有页没量到、新页超线没得比：都红", () => {
+    expect(比前后([次(快, 1), 次(快), 次(快)], 三(快), 300).红).toBe(true);
+    expect(比前后([], 三(快), 300).红).toBe(true);
+    expect(比前后([次(快), 次(快), 次({ 首页: 200 })], 三(快), 300).红).toBe(true);
+    expect(比前后(三({ ...快, 新页: 500 }), 三(快), 300).红).toBe(true);
+  });
+  it("首屏 JS 超重、请求出错、没有结果：不转复判，直接红；只有页面超线才转", () => {
+    expect(该复判({ ...次(快), firstJs: { 首页: { pass: true } } })).toBe(true);
+    expect(该复判({ ...次(快), firstJs: { 首页: { pass: false } } })).toBe(false);
+    expect(该复判(次(快, 2))).toBe(false);
+    expect(该复判(null)).toBe(false);
+  });
+});
