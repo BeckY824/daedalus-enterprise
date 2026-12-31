@@ -1423,7 +1423,7 @@ for (const w of [1024, 1280, 1366, 1440, 1536, 1920]) for (const 三态 of [true
         const g = document.createRange(); g.selectNodeContents(字);
         return { 字宽: Math.round(g.getBoundingClientRect().width), 格宽: 格.clientWidth, 露出差: Math.round(Math.min(框r.right, ...钉) - g.getBoundingClientRect().right) };
       });
-      expect(量.格宽, JSON.stringify(量)).toBeGreaterThanOrEqual(量.字宽 + 10); // 10 = 后面接一句时小字号「…」的宽，日期最后一位不被它吃掉
+      expect(量.格宽, JSON.stringify(量)).toBeGreaterThanOrEqual(量.字宽 + 16); // 16 = 真页面这一格比用例里窄 12（3703 实量 70 对 82）+ 余量 4
       expect(量.露出差, JSON.stringify(量)).toBeGreaterThanOrEqual(-1);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
