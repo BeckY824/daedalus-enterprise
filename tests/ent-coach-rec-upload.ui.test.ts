@@ -501,3 +501,14 @@ it("手机 390 点评录音：上一份待提交再选同一文件，说点「�
   expect(errors).toEqual([]);
   await page.close();
 });
+
+it("点评录音：「待确认」那份再选同一文件，说在沟通卡里（T-1610）", async () => {
+  const 草稿 = { id: "old1", status: "待确认", sourceKind: "上传", 文件名: "通话录音.m4a", 总字节: MB, 已收字节: MB, 已收片: [], 格式: null, 开始于: "", 更新于: "", 能听: false, 段数: 1 };
+  const { page, errors } = await open("form", { 可录: true, 草稿们: [草稿] }, 1280);
+  await page.getByTestId("coach-topic-new").click();
+  await page.getByTestId("coach-review-upload").click();
+  await page.getByTestId("crec-file").setInputFiles(文件("通话录音.m4a", MB));
+  expect(await page.getByTestId("crec-same-file").innerText()).toBe("这个文件已经传过，在沟通卡里；再传会多出一条");
+  expect(errors).toEqual([]);
+  await page.close();
+});

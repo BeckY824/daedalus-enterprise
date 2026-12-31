@@ -90,7 +90,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 左栏 = �
           { 名: "新建", 去: "/customers?new=1", 说明: `${b.customer}、项目、线索一张表` },
           { 名: "联系人", 去: "/contacts", 说明: "客户那边对接的人" },
           { 名: "跟进计划", 去: "/follow-ups/plans", 说明: "排好还没做的" },
-          { 名: "设置", 去: "/settings", 说明: `账号、密码、${AI页签名}、业务配置` },
+          { 名: "设置", 去: "/settings", 说明: `账号、密码、${AI页签名}、业务基础` },
         ]
       : [
       { 名: "首页", 去: "/dashboard", 说明: "问一句，或看今天要跟谁" },
@@ -102,7 +102,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 左栏 = �
       // 企业版只用项目（10-26）；商机两项（/opportunities 一律转到 /projects）和外贸订单 10-28 删了，和左栏一致
       ...(b.projectMode ? [{ 名: "项目", 去: "/projects", 说明: "线索、商机、订单三个阶段" }] : []),
       { 名: "跟进计划", 去: "/follow-ups/plans", 说明: "排好还没做的" },
-      { 名: "设置", 去: "/settings", 说明: `账号、密码、${AI页签名}、业务配置` },
+      { 名: "设置", 去: "/settings", 说明: `账号、密码、${AI页签名}、业务基础` },
         ]).filter((x) => !页面没装(x.去.split("?")[0])), // 没装的包（T-1704）搜不到它的页
     [b, 企业版项目, 左栏],
   );
@@ -126,8 +126,8 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 左栏 = �
   const 命中 = useMemo(() => {
     const k = q.trim();
     if (!k) return 页面;
-    // 设置页里管 AI 那一页改过名，按旧名搜照样出「设置」
-    return 页面.filter((p) => p.名.includes(k) || p.说明.includes(k) || (p.去 === "/settings" && AI页旧名.includes(k)));
+    // 设置页里的页签改过名（管 AI 那页、业务基础），按旧名搜照样出「设置」
+    return 页面.filter((p) => p.名.includes(k) || p.说明.includes(k) || (p.去 === "/settings" && [AI页旧名, "业务配置"].some((旧) => 旧.includes(k))));
   }, [q, 页面]);
 
   /** 一个页面都没匹配上：那这句话多半是个问题，不是页面名 */

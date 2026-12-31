@@ -165,7 +165,7 @@ export function 背调有入口(env: NodeJS.ProcessEnv = process.env, 有AI = fa
 }
 
 /** 企业版没配 AI（设置 → AI 接入）就背调不了：这一句 */
-export const 企业没接AI话 = `AI 还没接入：请在设置 → ${AI页签名}配好中转站后再背调`;
+export const 企业没接AI话 = `AI 还没接入：请在「设置 → ${AI页签名}」配好中转站后再背调`;
 
 /**
  * 这台机器上背调走哪条通道。

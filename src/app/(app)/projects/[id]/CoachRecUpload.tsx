@@ -25,7 +25,6 @@ import type { 录音给界面 } from "@/lib/enterprise/recording/rec-db";
 import type { 项目主题们 } from "@/packs/coach-cards";
 import { CoachRecConfirm } from "@/packs/coach-confirm-card";
 import { 片上限字节, 文件上限字节, 建议WiFi字节, 选文件accept, 草稿保留天, 是停录因, 上传拒话 } from "@/lib/enterprise/recording/rec";
-import { 文件名打码 } from "@/lib/enterprise/notice-mask";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel"; import { 沟通录音须知 } from "@/components/CoachRecorder/panel-util";
 import { 开录音面板, useRecEntry } from "@/components/CoachRecorder/panel-store";
 import { 传文件慢话, 建片队列, 再传没用 } from "@/components/CoachRecorder/uploader";
@@ -36,6 +35,7 @@ import { 查服务端状态 } from "@/components/CoachRecorder/stash-sweep";
 import { 别窗在录, 占录音锁 } from "@/components/CoachRecorder/rec-lock";
 import { useHeldFiles } from "@/components/FormDraft";
 import { 写记, 文件指纹, 读记 } from "@/components/CoachRecorder/upload-mark";
+import { 是这个文件, 同文件话 } from "./coach-rec-same-file";
 /** 字节数没有（空、0）写「—」，不写成 1KB */
 const 读大小 = (n: number | null | undefined) => (!n ? "—" : n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
 const 读时长 = (秒: number) => `${Math.floor(秒 / 60)}:${String(Math.floor(秒 % 60)).padStart(2, "0")}`;
@@ -55,8 +55,6 @@ async function 调(url: string, init?: RequestInit): Promise<{ ok: boolean; stat
   return { ok: r.ok, status: r.status, 体, 等秒: Number(r.headers.get("retry-after") ?? 0) || 0 };
 }
 const 话 = (x: { 体: Record<string, unknown> }, 默认: string) => (typeof x.体.error === "string" ? x.体.error : 默认);
-/** 草稿是不是这个文件：大小一样、名字一样（销售教练看到的名字里号码打了码，按打码后的比） */
-const 是这个文件 = (d: 录音给界面, f: File) => d.总字节 === f.size && (d.文件名 === f.name || d.文件名 === 文件名打码(f.name));
 
 type 阶段 = { k: "选" } | { k: "问换"; 旧: 录音给界面 } | { k: "传"; 已: number } | { k: "停"; 已: number; 为什么: string } | { k: "完"; 录音: 录音给界面 };
 
@@ -116,15 +114,7 @@ export function CoachRecUploadModal({ projectId, 用途, 项目名, 续, 已有,
     return null;
   };
 
-  /** 选到这个项目已经传过的同一个文件：只说一句，不拦（T-1610）。本机记号还指着待提交那条的（回话断在路上），点开始会直接接上它，不说 */
-  const 同文件话 = () => {
-    const 同 = 文件 ? (已有 ?? []).filter((d) => d.id !== 续?.id && d.status !== "上传中" && 是这个文件(d, 文件)) : [];
-    if (!同.length) return null;
-    const 待交 = 同.filter((d) => d.status === "待提交");
-    if (!待交.length) return "这个文件已经传过，在上面的录音里；再传会多出一条";
-    if (待交.some((d) => d.id === 读记(记名)[文件指纹(文件!)])) return null;
-    return `这个文件上一份已经传好了，点${用途 ? "上面那条的「转文字并整理」" : "沟通卡里那条的「提交整理」"}就行；再传会多出一条`;
-  };
+  const 同话 = 同文件话({ 文件, 已有, 续Id: 续?.id, 记名, 用途 });
 
   const 传 = async () => {
     if (!文件) return;
@@ -252,7 +242,7 @@ export function CoachRecUploadModal({ projectId, 用途, 项目名, 续, 已有,
           <div className="crec-file" data-testid="crec-file-info">
             <div className="crec-file-name" title={文件名打码(文件.name)}>{文件名打码(文件.name)}</div>
             <div className="crec-hint">{读大小(文件.size)}{时长 !== null ? ` · 约 ${读时长(时长)}` : ""}{文件.size > 建议WiFi字节 ? ` · 约 ${读大小(文件.size)}，建议连 Wi-Fi` : ""}</div>
-            {阶.k === "选" && 同文件话() && <div className="crec-warn" role="status" data-testid="crec-same-file">{同文件话()}</div>}
+            {阶.k === "选" && 同话 && <div className="crec-warn" role="status" data-testid="crec-same-file">{同话}</div>}
           </div>
         )}
         {阶.k === "问换" && (

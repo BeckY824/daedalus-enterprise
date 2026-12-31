@@ -89,7 +89,7 @@ test("设置：老板有企业版导入和组织架构；销售只剩个人几�
   await page.waitForSelector("main .set-nav-i");
   const 销售看到 = await 目录();
   expect(销售看到).toContain("个人资料");
-  for (const 不该有 of [...组们, "组织架构", "企业版导入", "业务配置", "AI 与录音点评"]) expect(销售看到).not.toContain(不该有);
+  for (const 不该有 of [...组们, "组织架构", "企业版导入", "业务基础", "AI 与录音点评"]) expect(销售看到).not.toContain(不该有);
   // 直开别人的段也不该给：正文里没有这一段
   await page.goto("/settings?tab=org");
   await page.waitForSelector("main .set-nav-i");

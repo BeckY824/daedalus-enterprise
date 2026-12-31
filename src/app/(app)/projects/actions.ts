@@ -125,7 +125,7 @@ import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct"; import { 名字打码还原 } from "@/lib/name-phone"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
 import { 邀请办结, 入组办结, 认领办结, 下一步办结 } from "@/lib/enterprise/notice-settle";
 
-const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务基础」里打开" };
 
 async function 开着(): Promise<boolean> {
   return (await getBusiness()).projectMode === true;
