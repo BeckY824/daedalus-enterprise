@@ -11,6 +11,7 @@ import { 包库 } from "@/lib/pack-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 包没装 } from "@/lib/packs-off";
+import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
 const prisma = 包库("财务");
 
@@ -18,7 +19,7 @@ type 我 = Parameters<typeof 库.标平台单>[0];
 async function 做<T extends 库.结果>(fn: (me: 我) => Promise<T>) {
   try {
     const me = await requireUser();
-    if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+    if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: 项目模式没开提示 };
     const r = await fn(me);
     if (r.ok) revalidatePath("/projects", "layout");
     return r;

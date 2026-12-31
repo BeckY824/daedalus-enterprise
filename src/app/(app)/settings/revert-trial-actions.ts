@@ -21,6 +21,7 @@ import type { 设置项名 } from "@/lib/enterprise/edit-perm";
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
 import { 回退摘要头, 读上一版, 超时有变, 三态有变, 三态开关有变 } from "@/lib/project/org-rules-revert";
 import { 试算必填, type 试算结果 } from "@/lib/project/required-trial";
+import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
 const 只有系统管理员话 = "只有系统管理员能改回上一版";
 
@@ -32,7 +33,7 @@ type 我 = Awaited<ReturnType<typeof requireUser>>;
 /** 预览 / 回退共用的第一道门：企业版、项目模式开着、至少有一块能改（读上一版之前先拦，不给没权限的人看留痕） */
 async function 挡回退(me: 我): Promise<string | null> {
   if (!有规矩("回收站")) return "组织规则是企业版的功能";
-  if ((await getBusiness()).projectMode !== true) return "项目模式没开：请管理员在「设置 → 业务配置」里打开";
+  if ((await getBusiness()).projectMode !== true) return 项目模式没开提示;
   for (const [, 项] of 块们) if (!(await 挡改设置(me, 项))) return null;
   return 只有系统管理员话;
 }

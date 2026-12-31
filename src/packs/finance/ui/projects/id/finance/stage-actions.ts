@@ -7,11 +7,12 @@ import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import { 存付款阶段, 改冲抵, type 阶段输入, type 阶段操作人 } from "@/packs/finance/lib/board/stage-db";
+import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
 async function 办(做: (me: 阶段操作人) => ReturnType<typeof 改冲抵>) {
   try {
     const me = await requireUser();
-    if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+    if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: 项目模式没开提示 };
     const r = await 做(me);
     if (r.ok) revalidatePath("/projects", "layout");
     return r;

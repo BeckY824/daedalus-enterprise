@@ -18,8 +18,9 @@ import { 显名列 } from "@/lib/enterprise/customer-title";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 客户名或整号 } from "@/lib/search-keyword";
 import { 加关联客户, 改客户身份, 解除关联客户, 加关联联系人, 改联系人角色立场, 解除关联联系人 } from "@/lib/project/relate";
+import { 项目模式没开提示 } from "@/lib/business-tab-name";
 
-const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+const 没开 = { ok: false as const, error: 项目模式没开提示 };
 
 async function 开着(): Promise<boolean> {
   return (await getBusiness()).projectMode === true;
