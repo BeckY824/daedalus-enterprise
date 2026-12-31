@@ -54,7 +54,7 @@ describe("推 main 能否复用 PR 全套（scripts/ci/reuse-pr-run.mjs）", () 
 
   it("真取一次日志：带颜色字符、要跳转、带令牌，都取得到；取不到就抛错", async () => {
     const 见: string[] = [];
-    const 日志 = "2026-01-01T00:00:00.0000000Z \u001b[36;1mecho\u001b[0m\n2026-01-01T00:00:00.0000000Z CI范围=全套 测试代码树=abc\n";
+    const 日志 = "2000-01-01T00:00:00.0000000Z \u001b[36;1mecho\u001b[0m\n2000-01-01T00:00:00.0000000Z CI范围=全套 测试代码树=abc\n";
     // execFileSync 会堵住本进程，服务要另起一个进程
     const 码 = `const h=require("node:http");h.createServer((q,r)=>{
       if(q.url==="/repos/x/logs"){r.writeHead(q.headers.authorization==="Bearer t1"?302:401,{location:"/blob"});return r.end();}
