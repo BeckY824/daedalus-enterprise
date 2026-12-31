@@ -17,6 +17,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目列表 } from "@/lib/project/list";
+import { 仅记录用来源 } from "@/lib/project/system-created";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
@@ -61,6 +62,19 @@ beforeEach(async () => {
 afterAll(async () => void (await prisma.$disconnect()));
 
 describe("数据页的数 = 名单条数（同一个起算条件）", () => {
+  it("没设起算日也要对得上：按人「线索」格不列待认领、仅记录用；「新线索」卡列待认领、不列仅记录用（T-1797）", async () => {
+    await 建({ name: "待认领线索", importTodo: "待认领" });
+    await 建({ name: "仅记录用线索", source: 仅记录用来源 });
+    const 现 = await 项目现在("CNY");
+    const 行 = 现.按人.find((r) => r.id === 老板)!;
+    expect([行.线索, 行.待认领]).toEqual([2, 1]);
+    expect(await 列表数({ ownerId: 老板, stat: "2", open: "1" }, "线索")).toBe(行.线索);
+    expect(现.阶段.find((x) => x.phase === "线索")?.count).toBe(3);
+    expect(await 列表数({ stat: "3", open: "1" }, "线索")).toBe(3);
+    // 不带口径的名单两样都列：就是原来对不上的那个数
+    expect(await 列表数({ open: "1" }, "线索")).toBe(4);
+  });
+
   it("带统计起算的链接：没启用原样；启用后加 ss=1", () => {
     expect(带统计起算("/projects", false)).toBe("/projects");
     expect(带统计起算("/projects?ownerId=a", true)).toBe("/projects?ownerId=a&ss=1");

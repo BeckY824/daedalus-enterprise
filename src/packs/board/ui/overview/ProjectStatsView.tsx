@@ -182,7 +182,7 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
   const cols = [
     名字列((id) => 在跟链(`/projects?ownerId=${encodeURIComponent(id)}`)),
     { title: "线索", dataIndex: "线索", width: 72, sorter: (a: 人行现在, b: 人行现在) => a.线索 - b.线索,
-      render: (v: number, r: 人行现在) => (v ? <Link href={在跟链(`/leads?ownerId=${encodeURIComponent(r.id)}`)}>{千分(v)}</Link> : 0) },
+      render: (v: number, r: 人行现在) => (v ? <Link href={在跟链(`/leads?ownerId=${encodeURIComponent(r.id)}&stat=2`)}>{千分(v)}</Link> : 0) },
     { title: "商机", dataIndex: "商机", width: 72, render: 千分, sorter: (a: 人行现在, b: 人行现在) => a.商机 - b.商机 },
     { title: "订单", dataIndex: "订单", width: 72, render: 千分, sorter: (a: 人行现在, b: 人行现在) => a.订单 - b.订单 },
     { title: "待认领", dataIndex: "待认领", width: 84, sorter: (a: 人行现在, b: 人行现在) => (a.待认领 ?? 0) - (b.待认领 ?? 0), render: (v: number | undefined) => 千分(v || 0) },
@@ -200,7 +200,7 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
       <KPI排
         名="阶段"
         格们={[
-          { k: "新线索", 值: 千分(段.线索?.count ?? 0), 数: 段.线索?.count ?? 0, 注: "线索阶段、进行中的；不含公海里的、仅记录用的和历史导入隐藏的，含待认领", 小: "进行中的，不含公海和仅记录用的", 去: 在跟链("/leads") },
+          { k: "新线索", 值: 千分(段.线索?.count ?? 0), 数: 段.线索?.count ?? 0, 注: "线索阶段、进行中的；不含公海里的、仅记录用的和历史导入隐藏的，含待认领", 小: "进行中的，不含公海和仅记录用的", 去: 在跟链("/leads?stat=3") },
           { k: "商机阶段", 值: 千分(段.商机?.count ?? 0), 数: 段.商机?.count ?? 0, 注: `进行中的商机 · ${money(段.商机?.amount ?? 0)}${待核旁注(数.待核.商机) && `，${待核旁注(数.待核.商机)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.商机?.amount ?? 0, 本位币)}</span>{数.待核.商机 > 0 && ` · ${待核旁注(数.待核.商机)}`}</>, 去: 在跟链("/projects?phase=商机") },
           { k: "订单阶段", 值: 千分(段.订单?.count ?? 0), 数: 段.订单?.count ?? 0, 注: `进行中的订单 · ${money(段.订单?.amount ?? 0)}${待核旁注(数.待核.订单) && `，${待核旁注(数.待核.订单)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.订单?.amount ?? 0, 本位币)}</span>{数.待核.订单 > 0 && ` · ${待核旁注(数.待核.订单)}`}</>, 去: 在跟链("/projects?phase=订单") },
           数.公海
