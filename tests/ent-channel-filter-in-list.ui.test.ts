@@ -62,7 +62,7 @@ async function 打开(width: number, o: Record<string, unknown> = {}, 触屏 = f
 
 const 量位 = (page: Page) => page.evaluate(() => {
   const 框 = (e: Element) => e.getBoundingClientRect();
-  const 搜 = document.querySelector('.chan-list input[placeholder^="搜索渠道"]')!.closest(".ant-input-affix-wrapper")!;
+  const 搜 = document.querySelector('.chan-list input[placeholder^="搜名称、属性"]')!.closest(".ant-input-affix-wrapper")!;
   const 块 = 搜.closest(".list-wmod")!;
   const 总览 = document.querySelector(".chan-dash");
   const 头 = document.querySelector('[data-testid="chan-period-note"]');
@@ -111,7 +111,7 @@ for (const 宽 of [1366, 1024, 390]) {
       await 选属性(page);
       await expect.poll(() => 头数(page)).toBe("33");
       expect(await 总览字(page)).toBe(前);
-      const 搜 = page.locator('.chan-list input[placeholder^="搜索渠道"]');
+      const 搜 = page.locator('.chan-list input[placeholder^="搜名称、属性"]');
       await 搜.fill("没有这个渠道");
       await expect.poll(() => 头数(page)).toBe("0");
       expect(await 总览字(page)).toBe(前);
