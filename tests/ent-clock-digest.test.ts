@@ -38,7 +38,7 @@ const 京外 = 京;
 
 /**
  * 基准周三（不写死年月日，注入时钟）：从北京「今天」往后找第一个周三，要求它前 3 天到后 7 天里每一天 是工作日 都等于「周一到周五」（窗口里没有法定假日、调休）；
- * 本文件新写 / 改的用例，各时刻都按它的偏移算（周三 +0、周四 +1、周五 +2、下周二 +6），期望值跟着基准走。生效 key 这类只需「早于用例」的值用 基准周三 减偏移
+ * 本文件新写 / 改的用例，各时刻都按它的偏移算（周三 +0、周四 +1、周五 +2、下周二 +6），期望值跟着基准走。生效 key 只要早于用例，用固定的早值
  */
 const 日加 = (日: string, n: number) => 北京日(new Date(Date.parse(`${日}T00:00:00Z`) + n * 86400e3));
 const 基准周三 = (() => {
@@ -56,7 +56,6 @@ const 基准周三 = (() => {
   throw new Error("找不到符合条件的基准周三");
 })();
 const 距基准 = (n: number) => 日加(基准周三, n);
-const 早于用例 = new Date(Date.parse(`${基准周三}T00:00:00Z`) - 400 * 86400e3).toISOString();
 const 令牌地址 = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal";
 const 回 = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -274,10 +273,11 @@ describe("④ 线索验证时限", () => {
     return r;
   };
   beforeEach(async () => {
-    await setSetting(超时转生效key, 早于用例);
-    await setSetting(验证时限生效key, 早于用例);
-    await setSetting(初判计时生效key, 早于用例);
-    await setSetting(九十拍生效key, 早于用例);
+    const 早 = new Date(0).toISOString(); // 这一组的时刻是固定的，生效也用固定的早值，不跟真钟走
+    await setSetting(超时转生效key, 早);
+    await setSetting(验证时限生效key, 早);
+    await setSetting(初判计时生效key, 早);
+    await setSetting(九十拍生效key, 早);
   });
   it("被等的市场同一轮 2 条线索提醒：站内 2 条、飞书 1 条；同一分钟重扫不重发", async () => {
     await 建验证("线索甲"); await 建验证("线索乙");

@@ -193,10 +193,10 @@ describe("同一人几种合成 1 条", () => {
 });
 
 describe("交接挂起兜底：系统管理员合成", () => {
-  const 停用并标待交接 = async (email: string) => {
+  const 停用并标待交接 = async (email: string, 现在 = Date.now()) => {
     const 停 = await 建人(email, "sales", 甲, null, { active: false });
     const c = await prisma.customer.create({ data: { name: `挂${++序}`, phone: `1370000${String(序).padStart(4, "0")}`, salesOwnerId: 停 } });
-    await prisma.entCustomerStateLog.create({ data: { customerId: c.id, toState: "待交接", reason: 待交接理由, fromOwnerId: 停, at: new Date(Date.now() - 40 * 86_400_000) } });
+    await prisma.entCustomerStateLog.create({ data: { customerId: c.id, toState: "待交接", reason: 待交接理由, fromOwnerId: 停, at: new Date(现在 - 40 * 86_400_000) } });
   };
 
   it("几项同时超期：每位系统管理员站内逐条、飞书各 1 条汇总", async () => {
@@ -258,7 +258,7 @@ describe("交接挂起兜底：系统管理员合成", () => {
       await 钟上三态提醒(八点(n));
     }
     await 等通知推完();
-    await 停用并标待交接("g1");
+    await 停用并标待交接("g1", 八点(210).getTime());
     fetchMock.mockClear();
     // 第 210 天 00:05 没跑（停机）：08:00 这一遍补跑夜扫（老客户回公海，通知系）、再发交接挂起兜底（也通知系）
     // 生产里 nightly 把同一分钟的钟任务包在一轮里（三态提醒、交接兜底各自独立，Z4 起 钟上三态提醒 不再带交接挂起）：这里照样包一轮

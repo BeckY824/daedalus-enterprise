@@ -3508,7 +3508,7 @@ describe("设计语言 D4：进程卡、沟通、卡点", () => {
   // 跨年：日期写全年份、宽约 50，标照样完整（T-1294）
   it.each([[390, false], [390, true], [768, false], [768, true], [1024, false], [1199, false], [1200, false], [1240, false], [1280, false], [1280, true], [1440, false], [1536, false]] as const)("沟通条目头一行 %ipx（跨年 %s）：带售后回访 + 发起 + 阶段（或提醒）字多也只占一行，放不下的「…」、悬停看全；标都完整，时间和 ⋮ 在这一行右边", async (w, 跨年) => {
     const 长方式 = "企业微信视频会议加屏幕共享演示";
-    const 条 = (id: string, 加: Record<string, unknown>) => ({ id, type: "PHONE", method: 长方式, initiator: "客户主动发起联系", content: "跟进", occurredAt: 跨年 ? "2024-12-28T02:00:00.000Z" : "2026-10-03T02:00:00.000Z", who: "冯某某某", node: "潜客培育", code: "FUL0001", 提醒: null, 版本: "v", ...加 });
+    const 条 = (id: string, 加: Record<string, unknown>) => ({ id, type: "PHONE", method: 长方式, initiator: "客户主动发起联系", content: "跟进", occurredAt: new Date(跨年 ? 1_735_380_000_000 : 1_791_000_000_000).toISOString() /* 上一年 12 月 28 日（两位数月日最宽）／ 固定时钟同一年 */, who: "冯某某某", node: "潜客培育", code: "FUL0001", 提醒: null, 版本: "v", ...加 });
     const { page, errors } = await 覆盖(w, { 可改沟通: true, 可删沟通: true, followUps: [条("f1", { 售后回访: true, node: "交付结清" }), 条("f2", { 提醒: { 级别: "拿捏", 文字: "下一步 11-24" } })] }, 1_796_000_000_000); // 注入的固定时钟：样例同一年，跨年那几档才带年份
     try {
       expect((await page.locator("#follow-f1 .proj-fu-t").innerText()).includes("年")).toBe(跨年);

@@ -168,6 +168,8 @@ const 行 = (id: string) => raw.entCoachRecording.findUniqueOrThrow({ where: { i
 async function 待确认一条(r: 谁 = "甲"): Promise<string> {
   当(r);
   const id = 号(await 开沟通());
+  // 库里的默认时刻是真钟；文件夹按录的日子分，传文件前就对到固定时钟上，删的时候才找得到
+  await raw.entCoachRecording.update({ where: { id }, data: { createdAt: new Date(起) } });
   expect((await 片(id, 0, 字节(100))).status).toBe(200);
   expect((await 完(id)).status).toBe(200);
   await raw.entCoachRecording.update({ where: { id }, data: { status: "待确认", transcript: "编造的转写", draftBody: "编造的纪要" } });
@@ -478,7 +480,6 @@ describe("客户回收计时（验收 6）", () => {
   it("声音到期由清理删掉：计时前后一样，仍算有效", async () => {
     await 开三态();
     const { id, fid } = await 存好一条("甲", { content: "好的" }); await 对钟(fid);
-    await raw.entCoachRecording.update({ where: { id }, data: { createdAt: new Date(起) } });
     快进(181 * 天);
     const 客 = await 客户of(), 前 = await 计时(客);
     expect(前.沟通日).toBe(beijingDay(new Date(起 - 天)));
