@@ -74,6 +74,16 @@ describe("发货待办页", () => {
     await 开(false);
     await expect(以(生产, ShippingPage)).rejects.toThrow("notFound");
   });
+  it("负责人名字按岗位身份读得到：两单同一位各写各的，查不到人的写空", async () => {
+    await 开(true);
+    const 无主 = await 造项目("编造项目乙", 销售.id);
+    const 同一位 = await 造项目("编造项目丙", 销售.id);
+    await prisma.project.update({ where: { id: 无主 }, data: { ownerId: null } });
+    for (const projectId of [项目id, 同一位, 无主]) await prisma.entShipment.create({ data: { projectId, status: "待备货", method: "叫车", content: "设备一套", requestedById: 销售.id, requestedAt: T0 } });
+    const 字 = await 页面(生产, ShippingPage);
+    expect(字.split('"负责人":"测试s1"')).toHaveLength(3);
+    expect(字.split('"负责人":null')).toHaveLength(2);
+  });
   it("旧版本点备好被拒；别人安排过的不带 overwrite 被拒；财务办不了", async () => {
     await 开(true);
     const { id } = await prisma.entShipment.create({ data: { projectId: 项目id, status: "待备货", method: "叫车", content: "设备一套", requestedById: 销售.id, requestedAt: T0 } });
