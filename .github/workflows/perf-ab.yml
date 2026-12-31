@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   ab:
-    name: 校准 ${{ matrix.mode }} 加慢${{ matrix.slow }}
+    name: 校准 ${{ matrix.mode }} 加慢${{ matrix.slow }} 第${{ matrix.n }}台
     runs-on: ubuntu-latest
     timeout-minutes: 55
     env:
@@ -18,7 +18,9 @@ jobs:
       fail-fast: false
       matrix:
         mode: [A, B]
-        slow: [0, 15, 40]
+        slow: [0, 15]
+        n: [1, 2, 3]
+        exclude: [{ slow: 15, n: 2 }, { slow: 15, n: 3 }]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -49,7 +51,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cal-${{ matrix.mode }}-${{ matrix.slow }}
+          name: cal-${{ matrix.mode }}-${{ matrix.slow }}-${{ matrix.n }}
           path: |
             /tmp/perf/ab.*
             /tmp/perf/*/result.json
