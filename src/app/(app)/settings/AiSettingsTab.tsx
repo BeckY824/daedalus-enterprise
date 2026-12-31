@@ -220,7 +220,7 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
           <b>{企业版 ? "用服务器上配好的" : "用我们的"}</b>
           <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 2 }}>
             {企业版 ? (
-              llm.source === "env" ? "走运维在这台服务器上配好的模型" : "这台服务器还没配模型，请运维在部署时配好"
+              llm.source === "env" ? "用已经配好的模型，不用你填" : "还没配模型，请联系服务方"
             ) : llm.source === "cloud" && llm.account ? (
               llm.credits?.不限 ? (
                 <>走你登录的云端账号 <b>{llm.account}</b>（测试账号，AI 不限次数）</>
