@@ -4,6 +4,7 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import dayjs from "dayjs";
+import { 给AI日期 } from "@/lib/ai-date";
 import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
 
 /** 前些天的旧聊天（压缩包）：过去的日子就是过去的，不往明年改，照旧清空（T-1255） */
@@ -34,5 +35,5 @@ export function 去过期日子<T extends object>(卡: T, 今天 = dayjs()): { �
   const 明年 = `${Number(那天.slice(0, 4)) + 1}${那天.slice(4)}`;
   const 隔几天 = dayjs(明年).diff(dayjs(今日), "day");
   if (!不加年.getStore() && 明年 >= 今日 && 隔几天 <= 180) return { 卡: { ...卡, plannedAt: plannedAt.replace(/^\d{4}/, (y) => String(Number(y) + 1)) }, 注: `计划日期的年份已改正为 ${明年}；回答里照这个日期说` };
-  return { 卡: { ...卡, plannedAt: "", ...(留过期.getStore() ? { 过期日: plannedAt } : {}) }, 注: `计划日期 ${那天.slice(5)} 早于今天，卡上的时间已清空、让人在卡上补；回答里照实这么说，问一句指的是哪一天` };
+  return { 卡: { ...卡, plannedAt: "", ...(留过期.getStore() ? { 过期日: plannedAt } : {}) }, 注: `计划日期 ${给AI日期(那天, { 今: 今日 })} 早于今天，卡上的时间已清空、让人在卡上补；回答里照实这么说，问一句指的是哪一天` };
 }

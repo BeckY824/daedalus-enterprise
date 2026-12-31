@@ -91,7 +91,8 @@ describe("上级问项目，说出系统自动填了什么", () => {
     直属 = await 建人("直属上级", "sales_mgr");
     await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 直属.id } });
   });
-  const 填 = async () => { mocks.当前人 = 甲; expect((await 调()).已填?.画像项.length).toBe(2); };
+  // 留痕时间默认是库里的真实当天，改到注入的时钟上，和被测代码认的「今年」同一套
+  const 填 = async () => { mocks.当前人 = 甲; expect((await 调()).已填?.画像项.length).toBe(2); await prisma.auditLog.updateMany({ data: { at: new Date(现在) } }); };
 
   const 三个 = ["list_projects", "query_records", "get_customer"];
 
@@ -104,6 +105,12 @@ describe("上级问项目，说出系统自动填了什么", () => {
     expect(一[句键]).toContain("＝预算充足、");
     expect(一[句键]).toContain("价格认可");
     expect(一[句键].endsWith("（要改请负责人改）")).toBe(true);
+  });
+
+  it("跨年后再问：去年填的那天带年份", async () => {
+    await 填();
+    vi.setSystemTime(dayjs(现在).add(1, "year").startOf("year").add(1, "day").toDate());
+    for (const 工具 of 三个) expect((await 问(直属, 工具))![0][句键].startsWith(`系统 ${dayjs(现在).format("YYYY-MM-DD")} 自动填了：`)).toBe(true);
   });
 
   it("能改的直属上级（总管理即系统管理员）：不对可以改", async () => {
