@@ -26,7 +26,7 @@ beforeAll(async () => {
     import StageCard from '@/packs/finance/ui/projects/id/finance/StageCard';
     import {useNarrow} from '@/lib/roster';
     // 外壳在 767px 处换一棵树（components/AppShell.tsx 小屏分支），正文整块重挂；这里照样摆
-    function 壳({children}){return useNarrow('(max-width: 767px)')?<div>{children}</div>:<main>{children}</main>}
+    function 壳({children}){return useNarrow('(max-width: 767px)')?<div data-shell="narrow">{children}</div>:<main data-shell="wide">{children}</main>}
     const root=createRoot(document.getElementById('root'));
     window.__render=(卡,阶段)=>root.render(<ConfigProvider locale={zhCN}><App><壳><ProjectContractsCard key={卡.projectId} 数据={卡}/></壳>{阶段&&<StageCard projectId="p1" 数据={阶段}/>}</App></ConfigProvider>);
   ` }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
@@ -433,7 +433,7 @@ it("识别功能没开、外贸项目（服务端都不给识别入口）：默�
 }, 30_000);
 
 
-const 缩放 = async (page: Page, 宽: number) => { await page.setViewportSize({ width: 宽, height: 900 }); await page.locator(宽 < 768 ? "#root > .ant-app > div" : "#root > .ant-app > main").first().waitFor(); };
+const 缩放 = async (page: Page, 宽: number) => { await page.setViewportSize({ width: 宽, height: 900 }); await page.locator(`[data-shell="${宽 < 768 ? "narrow" : "wide"}"]`).waitFor({ state: "attached" }); };
 const 换项目 = (page: Page, id: string) => page.evaluate(([a]) => (window as unknown as W).__render(a as object, null), [{ ...卡({ 已有阶段: false }), projectId: id }]);
 
 for (const [名, 起, 到] of [["电脑缩到手机宽再拉回", 1440, 390], ["手机横过来再转回", 390, 844]] as const) {
