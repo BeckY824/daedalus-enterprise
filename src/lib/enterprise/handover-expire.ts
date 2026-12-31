@@ -25,7 +25,7 @@ import { 审核人们 } from "./handover-review";
 import { 待审核, 已作废, 在路上条件, 读ids } from "./handover-db";
 
 import { 移交作废天数 } from "./handover-expire-days";
-import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物 } from "./handover-object";
+import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物, 移交落点 } from "./handover-object";
 import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 待我接手链接, 待我审核链接 } from "./handover-link";
 
@@ -115,7 +115,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
               kind: "交接",
               title: 给发起人 ? `你申请移交给 ${接手人?.name ?? ""} 的${几位}还没审核，${何时}` : `${发起人?.name ?? ""} 申请移交给 ${接手人?.name ?? ""} 的${几位}等你审核，${何时}`,
               body: 给发起人 ? `到时还没审核，申请自动作废，${物}仍在你名下；也可以现在撤回。` : `请审核通过或驳回；到时还没处理，申请自动作废，${物}留在原负责人名下。`,
-              link: 给发起人 ? "/customers" : 待我审核链接,
+              link: 给发起人 ? 移交落点(h, h.byUserId, true) : 待我审核链接,
               key: 预告键,
             }, 1, false);
             continue;
@@ -125,7 +125,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
             kind: "交接",
             title: 给接手人 ? `${发起人?.name ?? ""} 申请移交给你的${几位}${何时}，请尽快处理` : `你申请移交给 ${接手人?.name ?? ""} 的${几位}${何时}，请尽快处理`,
             body: 给接手人 ? `请确认接手或拒绝；到时还没处理，申请自动作废，${物}留在原负责人名下。` : `对方还没确认。到时还没处理，申请自动作废，${物}仍在你名下；也可以现在撤回${是项目单(h) ? "" : "，或改接手人"}。`,
-            link: 给接手人 ? 待我接手链接 : "/customers",
+            link: 给接手人 ? 待我接手链接 : 移交落点(h, h.byUserId, true),
             key: 预告键,
           }, 1, 给接手人);
         }
@@ -156,7 +156,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
           kind: "交接",
           title: `${发起人?.name ?? ""} 申请移交给你的${几位}已因超过 ${移交作废天数} 天没处理自动作废${await 交接客户名(ids)}`,
           body: `不用再确认，${物}仍在原负责人名下。`,
-          link: "/customers",
+          link: 移交落点(h, null),
           key: `handover:${h.id}:作废:接手`,
         });
       }
@@ -165,7 +165,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
           kind: "交接",
           title: `你申请移交给 ${接手人?.name ?? ""} 的${几位}已作废${await 交接客户名(ids)}`,
           body: `因超过 ${移交作废天数} 天没处理，这笔移交申请已自动作废，${物}仍在你名下；需要的话可以重新申请。`,
-          link: "/customers",
+          link: 移交落点(h, h.byUserId),
           key: 移交作废键(h.id),
         });
       }

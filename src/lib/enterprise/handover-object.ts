@@ -9,6 +9,16 @@ export const 是项目单 = (h: 单): boolean => h.kind === "转让" && !读ids(
 /** 「3 位客户」/「3 个项目」 */
 export const 移交几个 = (h: 单): string => (是项目单(h) ? `${读ids(h.projectIds).length} 个项目` : `${读ids(h.customerIds).length} 位客户`);
 export const 移交物 = (h: 单): "项目" | "客户" => (是项目单(h) ? "项目" : "客户");
+/**
+ * 移交通知点开去哪。客户的单照旧到客户列表；单独转项目的：只有一个、收的人还是它的负责人 → 项目页（等待行、撤回都在那儿），
+ * 接手人没接手前看不到项目，去项目列表。还没走完又不止一个的到客户列表顶上的交接条（一笔里几个项目在那儿一起撤）
+ */
+export const 移交落点 = (h: 单 & { fromUserId: string }, 收: string | null, 在途 = false): string => {
+  if (!是项目单(h)) return "/customers";
+  const ids = 读ids(h.projectIds);
+  if (ids.length === 1 && 收 === h.fromUserId) return `/projects/${ids[0]}`;
+  return 在途 ? "/customers" : "/projects";
+};
 /** 操作日志记到哪种对象上 */
 export const 移交审计 = (h: 单) => (是项目单(h)
   ? { entity: "Project" as const, targets: { ids: 读ids(h.projectIds) } }

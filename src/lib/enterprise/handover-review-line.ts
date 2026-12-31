@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 移交审计 } from "./handover-object";
+import { 移交审计, 移交落点 } from "./handover-object";
 import { 客户显名, 显名列 } from "./customer-title";
 import { 公海名打码 } from "./phone-mask";
 import { notify } from "./notify";
@@ -67,7 +67,7 @@ export async function 记审核改线(
     await notify([h.byUserId], {
       kind: "交接", title: `${me.name} 审核通过了你的移交申请，业务线有改动`,
       body: [...自己的.map((x) => `${x.种}「${名.get(键(x)) ?? `已删除的${x.种}`}」：你选的是${x.从}，审核改成${x.改成}`), ...(别人的 ? [`另有 ${别人的} 个不在你名下的项目也改了`] : [])].join("；"),
-      link: "/customers", key: `handover:${h.id}:改线:${h.toUserId}`,
+      link: 移交落点(h, h.byUserId, true), key: `handover:${h.id}:改线:${h.toUserId}`,
     });
   } catch (e) { console.error("[审核改线] 记日志或通知失败（已审过，只记日志）", e); }
 }

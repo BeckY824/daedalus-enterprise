@@ -21,6 +21,7 @@ import { 审核相关 } from "@/app/(app)/customers/handover-review-read";
 import { 跨线预看 } from "@/lib/enterprise/cross-line-preview";
 import { 放回公海, 删项目 } from "@/lib/project/db";
 import { 交接中的客户, 移交中的项目 } from "@/lib/enterprise/handover-db";
+import { 移交落点 } from "@/lib/enterprise/handover-object";
 import { 停用作废转让, 旧转让作废通知 } from "@/lib/enterprise/offboard-void";
 import { 项目换客户预览 } from "@/lib/enterprise/project-move-customer";
 import { 待确认的交接, 撤回交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
@@ -163,6 +164,7 @@ it("审核通过后负责人仍不变；接手人确认才换，待办跟着走�
   expect(await prisma.projectNodeLog.findMany({ where: { projectId: "p1", kind: "transfer" } })).toMatchObject([{ userId: "n1", fromOwnerId: "n1", toOwnerId: "n2" }]);
   const n = await prisma.entNotice.findFirstOrThrow({ where: { userId: "n1", dedupeKey: `handover:${id}:已确认` } });
   expect(n.title).toContain("1 个项目");
+  expect(n.link).toBe("/projects"); // 已经不归他了，不直达
 });
 
 it("审核人自己就是接手人：通过即接手", async () => {
@@ -259,6 +261,7 @@ it("驳回：负责人不变，发起人收到的话说项目不说客户", asyn
   const n = await prisma.entNotice.findFirstOrThrow({ where: { userId: "n1", dedupeKey: `handover:${id}:已驳回` } });
   expect(n.title + n.body).toContain("项目");
   expect(n.title + n.body).not.toContain("客户");
+  expect(n.link).toBe("/projects/p1"); // 项目还在自己名下：点开就是它
 });
 
 it("撤回：负责人不变，之后能重新发起", async () => {
@@ -282,6 +285,7 @@ it("到天数没审完：作废，负责人不变，通知说项目", async () =
   const 们 = await prisma.entNotice.findMany({ where: { userId: "n1" } });
   expect(们.length).toBeGreaterThan(0);
   for (const n of 们) expect(n.title + n.body).not.toContain("位客户");
+  for (const n of 们) expect(n.link).toBe("/projects/p1");
 });
 
 const 系统管理员 = { id: "sys", name: "sys", role: "ADMIN" as const };
@@ -345,4 +349,14 @@ it("在路上时停用接手人：整张作废，发起人那条说的是项目�
   expect((await 只一张()).status).toBe("已作废");
   const 条 = await prisma.entNotice.findFirstOrThrow({ where: { userId: "n1", dedupeKey: { contains: "停用作废" } } });
   expect(条.body).toBe("项目仍在原负责人名下。");
+  expect(条.link).toBe("/projects/p1");
+});
+
+it("移交通知点开去哪：客户的单不变；几个项目没走完的去交接条，走完的去项目列表；接手人不直达看不到的项目", () => {
+  const 单 = (p: string[], c: string[] = []) => ({ kind: "转让", fromUserId: "n1", customerIds: JSON.stringify(c), projectIds: JSON.stringify(p) });
+  expect(移交落点(单(["p1"], ["c1"]), "n1")).toBe("/customers");
+  expect(移交落点(单(["p1", "p2"]), "n1", true)).toBe("/customers");
+  expect(移交落点(单(["p1", "p2"]), "n1")).toBe("/projects");
+  expect(移交落点(单(["p1"]), "n2")).toBe("/projects");
+  expect(移交落点({ ...单([]), kind: "离职" }, "n1")).toBe("/customers");
 });

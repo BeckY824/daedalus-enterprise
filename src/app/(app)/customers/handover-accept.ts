@@ -24,7 +24,7 @@ import { 带走并记下在事务里 } from "@/lib/carry-over-db";
 import { 原归项目, 按人留组 } from "@/lib/enterprise/keep-in-team";
 import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 交接跨线挡 } from "@/lib/enterprise/handover-line-confirm";
-import { 是项目单 } from "@/lib/enterprise/handover-object";
+import { 是项目单, 移交落点 } from "@/lib/enterprise/handover-object";
 import { 确认项目单, 项目单变了 } from "@/lib/project/handover-accept";
 import { 旧单跨线, 旧单要确认话, 线变过话 } from "@/lib/enterprise/cross-line-transfer";
 import { 确认时跨线拒, 记确认线审计 } from "@/lib/enterprise/handover-cross-line";
@@ -100,7 +100,7 @@ export async function 接手(me: Awaited<ReturnType<typeof requireUser>>, id: st
       : (公海分不给话(me, await 权限组织(), me.id) ?? (h.kind === "离职" && 是人工指定(h.reason) ? await 本人不接收问题(me.id, undefined, "主动") : await 回收暂停问题(me.id, undefined, "主动"))); // 本人确认交接 = 主动：休息日不拦，只拦「接收 = 关」；系统管理员人工指定的单（T-0384）管理员暂停那一道不再拦，否则被暂停的人永远确认不了
     if (不行) {
       // 1215A-06b：确认那一刻才被暂停 / 禁止 / 回收满：交接留在待确认，通知发起人原因（和跨业务线拒收同一做法）
-      await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的${h.kind === "离职" ? "离职交接" : "移交"}：${不行}。请改接手人或撤回`, link: "/customers", key: `handover:${h.id}:暂停:${me.id}` }).catch((e) => console.warn("[通知] 暂停拒收没发出：", e));
+      await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的${h.kind === "离职" ? "离职交接" : "移交"}：${不行}。请改接手人或撤回`, link: 移交落点(h, h.fromUserId, true), key: `handover:${h.id}:暂停:${me.id}` }).catch((e) => console.warn("[通知] 暂停拒收没发出：", e));
       return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${不行}）；交接还在等确认，已通知发起人改接手人或撤回` };
     }
   }

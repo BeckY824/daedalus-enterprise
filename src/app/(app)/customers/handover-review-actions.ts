@@ -2,7 +2,7 @@
 
 /** 企业版移交审核（T-1752）：审核通过、审核驳回两个动作（从 handover-actions.ts 拆出） */
 import { 审核人们 } from "@/lib/enterprise/handover-review";
-import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物 } from "@/lib/enterprise/handover-object";
+import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物, 移交落点 } from "@/lib/enterprise/handover-object";
 import { 客户冷却问题, 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
@@ -131,7 +131,7 @@ export async function 审核驳回交接(id: string, 理由: string, 看到的�
   }));
   await 尽力("审核通知已读", () => 审核已读(h.id));
   await 尽力("驳回通知", async () => notify([h.byUserId].filter((u) => u !== me.id), {
-    kind: "交接", title: `${me.name} 驳回了你的移交申请${await 交接客户名(ids)}`, body: `${移交物(h)}仍在原负责人名下。理由：${因}`, link: "/customers", key: `handover:${h.id}:已驳回`,
+    kind: "交接", title: `${me.name} 驳回了你的移交申请${await 交接客户名(ids)}`, body: `${移交物(h)}仍在原负责人名下。理由：${因}`, link: 移交落点(h, h.byUserId), key: `handover:${h.id}:已驳回`,
   }));
   刷新();
   return { ok: true, 客户: 0 };

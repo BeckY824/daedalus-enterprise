@@ -30,7 +30,7 @@ import { 待审核, 在路上条件, 待确认, 已作废, 了结, 读ids, 能�
 import { 我相关的交接, 等我接的, 我发起在等的 } from "@/lib/enterprise/handover-mine";
 import { 离职段, 能交接 } from "@/lib/enterprise/offboard-handover";
 import { 公海分不给话 } from "@/lib/enterprise/permissions";
-import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物 } from "@/lib/enterprise/handover-object";
+import { 是项目单, 移交几个, 移交名单, 移交审计, 移交物, 移交落点 } from "@/lib/enterprise/handover-object";
 import { 发起时审核人, 审核通知, 自己转不另审 } from "@/lib/enterprise/handover-review";
 import { 移交作废天数, 移交作废说法, 移交预告键 } from "@/lib/enterprise/handover-expire";
 import { 交接通知 } from "@/lib/enterprise/notice-sources"; import { 交接客户名 } from "@/lib/enterprise/handover-names";
@@ -379,7 +379,7 @@ async function 了结一笔(
     await notify([h.byUserId, h.toUserId].filter((u) => u !== me.id), {
       kind: "交接", title: `转让交接被条线总管理撤回：${人.get(h.fromUserId) ?? "原负责人"} → ${人.get(h.toUserId) ?? "接手人"}${await 交接客户名(读ids(h.customerIds))}`,
       body: `${me.name} 撤回了 ${发} 发起的这笔转让交接（${移交几个(h)}），${移交物(h)}仍归 ${人.get(h.fromUserId) ?? "原负责人"}。理由：${线撤.理由}`,
-      link: "/customers", key: `line-withdraw-handover:${h.id}`,
+      link: 移交落点(h, null), key: `line-withdraw-handover:${h.id}`,
     }).catch((e) => console.warn("[通知] 撤回交接没发出：", e));
   } else await 交接通知(me, h.id, 状态, undefined, undefined, undefined, 拒因, 原待审);
   刷新();

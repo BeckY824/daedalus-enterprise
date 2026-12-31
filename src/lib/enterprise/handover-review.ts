@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { 分片 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 待审核, 读ids } from "./handover-db";
-import { 移交几个, 移交物 } from "./handover-object"; import { 交接客户名 } from "./handover-names"; import { 待我审核链接 } from "./handover-link";
+import { 移交几个, 移交物, 移交落点 } from "./handover-object"; import { 交接客户名 } from "./handover-names"; import { 待我审核链接 } from "./handover-link";
 import { notify } from "./notify";
 import { 读组织于 } from "./org";
 import { 直属上级of, type 组织 } from "./org-core";
@@ -60,7 +60,7 @@ export async function 审核通知(me: { id: string; name: string }, handoverId:
 }
 
 /** 待审核阶段撤回的：接手人还不知道这笔，只收掉审核人那条；别人撤的告诉发起人 */
-export async function 撤回待审通知(me: { id: string; name: string }, h: { id: string; kind: string; byUserId: string; customerIds: string; projectIds: string }): Promise<void> {
+export async function 撤回待审通知(me: { id: string; name: string }, h: { id: string; kind: string; fromUserId: string; byUserId: string; customerIds: string; projectIds: string }): Promise<void> {
   await prisma.entNotice.updateMany({ where: { dedupeKey: `handover:${h.id}:审核`, readAt: null }, data: { readAt: new Date() } });
-  if (me.id !== h.byUserId) await notify([h.byUserId], { kind: "交接", title: `${me.name} 撤回了你发起的移交申请`, body: `${移交物(h)}仍在原负责人名下。`, link: "/customers", key: `handover:${h.id}:已撤回` });
+  if (me.id !== h.byUserId) await notify([h.byUserId], { kind: "交接", title: `${me.name} 撤回了你发起的移交申请`, body: `${移交物(h)}仍在原负责人名下。`, link: 移交落点(h, h.byUserId), key: `handover:${h.id}:已撤回` });
 }

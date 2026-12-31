@@ -10,7 +10,7 @@ import { 看全部, 照限定 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { notify, type 通知 } from "./notify";
 import { 按能开发, 没负责人找 } from "./notice-open"; import { 记或发, 列项, 简种, type 汇总种 } from "./digest-round";
-import { 离职段 } from "./handover-db"; import { 是项目单, 移交几个, 移交物 } from "./handover-object";
+import { 离职段 } from "./handover-db"; import { 是项目单, 移交几个, 移交物, 移交落点 } from "./handover-object";
 import { 这条记了补位 } from "./invalid-makeup";
 import { 验证标题, 补验证待办 } from "./notice-verify-owner";
 import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 初判代判者, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "./org";
@@ -677,7 +677,7 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
           : 放回原因(拒因) ?? "",
         留下?.length ? await 客户上还留着(留下.map((l) => ({ toUserId: h.toUserId, 留下: l }))) : null,
       ),
-      link: 直达 ? `/customers/${直达.id}` : 事件 === "发起" ? 待我接手链接 : "/customers",
+      link: 直达 ? `/customers/${直达.id}` : 事件 === "发起" ? 待我接手链接 : 移交落点(h, 事件 === "已确认" ? null : 收),
       key,
     });
     if (事件 === "发起") return;
@@ -699,10 +699,10 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
       }
     }
     if (事件 === "已确认" && !一位没转 && h.kind !== "离职" && ![me.id, h.byUserId].includes(h.fromUserId)) {
-      await notify([h.fromUserId], { kind: "交接", title: `你名下的${几位}${客户名} 已交给 ${me.name}`, link: "/customers", key });
+      await notify([h.fromUserId], { kind: "交接", title: `你名下的${几位}${客户名} 已交给 ${me.name}`, link: 移交落点(h, null), key });
     }
     if (事件 === "已撤回" && ![me.id, h.toUserId].includes(h.byUserId)) {
-      await notify([h.byUserId], { kind: "交接", title: `${me.name} 撤回了你发起的交接，数据留在 ${从} 名下`, link: "/customers", key });
+      await notify([h.byUserId], { kind: "交接", title: `${me.name} 撤回了你发起的交接，数据留在 ${从} 名下`, link: 移交落点(h, h.byUserId), key });
     }
   });
 }
