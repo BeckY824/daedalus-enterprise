@@ -227,7 +227,6 @@ b, strong, th, h1, h2, h3, h4, h5, h6 { font-weight: var(--fw-strong); }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-b, strong { font-weight: var(--fw-strong); }
 .link-strong {
   color: var(--ink);
   font-weight: var(--fw-strong);

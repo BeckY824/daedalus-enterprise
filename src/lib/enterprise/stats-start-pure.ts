@@ -52,7 +52,7 @@ export function 投入起算条件(日: string | null): { date: { gte: Date } } 
  */
 export function 汇总点开的名单(sp: { dz?: string; open?: string; stat?: string; ss?: string; f?: string } | null | undefined): boolean {
   if (!sp) return false;
-  return sp.dz === "1" || sp.open === "1" || sp.open === "mine" || sp.stat === "1" || sp.stat === "2" || sp.stat === "3" || sp.ss === "1" || (typeof sp.f === "string" && 汇总卡键们.has(sp.f));
+  return sp.dz === "1" || sp.open === "1" || sp.stat === "1" || sp.stat === "2" || sp.stat === "3" || sp.ss === "1" || (typeof sp.f === "string" && 汇总卡键们.has(sp.f));
 }
 const 汇总卡键们: ReadonlySet<string> = new Set(["month-new", "key", "no-follow", "due-soon", "month-won", "no-sign-date"]);
 

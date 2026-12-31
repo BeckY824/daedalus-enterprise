@@ -22,6 +22,7 @@ import { 复盘概况of } from "@/packs/board/lib/review-extras-db";
 import { 复盘待办of } from "@/packs/board/lib/board-todos-db";
 import { 项目现在 } from "@/packs/board/ui/overview/project-stats";
 import { 读项目列表 } from "@/lib/project/list";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
 import { 看板的人 } from "@/lib/project/board-member";
 import { 多位串 } from "@/lib/project/board-pick";
 import { ProjectNowView } from "@/packs/board/ui/overview/ProjectStatsView";
@@ -153,6 +154,32 @@ describe("没带人（业务员看自己、销售管理看本组）：阶段卡�
     }
     // 去掉「只看」标签（open 清掉）= 回到看得见的全部，进组的别人项目在里面
     expect(await 条数(卡[1].replace("open=mine", "open=1"))).toBeGreaterThan(数们[1]);
+  });
+
+  const 名下 = async (href: string) => 以谁的身份(我.id, async () => (await 读项目列表(我 as never, 参(href) as never, href.startsWith("/leads") ? ("线索" as never) : undefined)).名下);
+
+  it.each([["sd_a", "自己"], ["sd_mgr", "本组"]] as const)("%s：四张卡的名单都告诉页头收到了「%s」", async (人, 话) => {
+    看(人, "SALES");
+    for (const x of (await 阶段链()).卡) expect(await 名下(x), x).toBe(话);
+    expect(await 名下("/projects?open=1")).toBeUndefined();
+  });
+
+  it("总管理手改地址加 open=mine：没有范围可收，和 open=1 同一批", async () => {
+    看("sd_boss", "ADMIN");
+    expect(await 名下("/projects?open=mine")).toBeUndefined();
+    expect(await 条数("/projects?open=mine")).toBe(await 条数("/projects?open=1"));
+  });
+
+  it("收窄中的教练手改地址加 open=mine：不比不带时多看到，看板卡链接（带 dz=1）照旧", async () => {
+    await prisma.user.create({ data: { id: "sd_coach", name: "测试教练", email: "sd_coach@example.com", password: "x", role: "SALES" } });
+    await prisma.entMember.create({ data: { userId: "sd_coach", bizRole: "coach" } });
+    for (const [key, v] of [[教练范围开关key, true], [教练范围名单key, { sd_coach: ["sd_a"] }]] as const) await prisma.setting.upsert({ where: { key }, update: { value: JSON.stringify(v) }, create: { key, value: JSON.stringify(v) } });
+    invalidateSettingsCache(); 忘掉企业版范围();
+    看("sd_coach", "SALES");
+    const 不带 = await 条数("/projects");
+    expect(await 条数("/projects?open=1")).toBeGreaterThan(不带); // 汇总点开的名单按未收窄范围列（原有口径）
+    expect(await 条数("/projects?open=mine")).toBeLessThanOrEqual(不带);
+    expect(await 条数("/projects?open=mine&dz=1")).toBeGreaterThan(不带);
   });
 
   it("总管理没选人：链接一字不变", async () => {
