@@ -153,7 +153,7 @@
   "packs/board/lib/review-extras-db.ts": 2,
   "packs/board/lib/review-tabs-db.ts": 1,
   "packs/board/lib/review-tabs.ts": 1,
-  "packs/board/ui/overview/project-stats.ts": 3,
+  "packs/board/ui/overview/project-stats.ts": 2,
   "packs/channels/lib/channel-dash-db.ts": 1,
   "packs/channels/lib/channel-stats-db.ts": 2,
   "packs/channels/ui/actions.ts": 2,
