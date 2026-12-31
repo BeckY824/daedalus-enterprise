@@ -23,6 +23,7 @@ for (const c of chunks) console.log(c.f.join(" "));
 JS
 mapfile -t chunks < "$list"
 total=${#chunks[@]}; bad=0
+[ "$(wc -w < "$list")" -eq $# ] || { echo "✗ 切段后份数对不上"; exit 1; }
 for ((i = 1; i <= total; i++)); do
   read -r -a files <<< "${chunks[i-1]}"
   [ "$i" -gt 1 ] && sleep 75 # 让这台机器用真时间和 GitHub 重新接上
