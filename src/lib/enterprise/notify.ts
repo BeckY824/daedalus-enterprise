@@ -32,6 +32,8 @@ export type 通知 = {
   key?: string;
   /** 只记站内、不推飞书（三态「让同事结束项目」：飞书只推三级提醒链上的人，M-公海-33） */
   不推飞书?: boolean;
+  /** 免打扰夜里的通知（T-1795）：站内当场有，飞书先不推，等 早上补推() 推一次。建行就记「没推 + 夜里先不推话」，不会停在「待推」被记成推送失败 */
+  早上再推?: boolean;
   /**
    * 只当「已提醒过」的记号行记（T-0667）：建时即已读、createdAt 记这个时刻，铃铛列表 / 未读数 / 最新时间都不算它（键以 到期记号键前缀 开头）。
    * 飞书照常按这一行推（单条原文或合进汇总）；站内铃铛看的是 due-notice 按人按天合成的那 1 行
@@ -45,6 +47,9 @@ export type 通知 = {
 export const 到期记号键前缀 = "dueitem:";
 /** 合并铃铛行的条目一条不剩时，系统把 readAt 写成这个时刻（人点已读写的是当时，不会撞上）：同一天又有内容时认得出，重标未读（T-1296） */
 export const 清空已读时刻 = new Date(0);
+
+/** 早上再推 的行 feishuError 写这句；早上补推() 只认它，别处「只发站内」的行不会被带着推 */
+const 夜里先不推话 = "夜里免打扰，早上再推";
 
 const 在推 = new Set<Promise<void>>();
 
@@ -85,7 +90,7 @@ export async function notify(userIds: readonly (string | null | undefined)[], n:
       const r = await prisma.entNotice.upsert({
         where: { userId_dedupeKey: { userId, dedupeKey: key } },
         // 只记站内、后面也不合成再推的（没传 新记ids）：建行就记「没推」，不然停在「待推」过一会儿被记成推送失败（T-1246）
-        create: { id, userId, kind: n.kind, title, body, link: n.link ?? null, dedupeKey: key, ...(n.不推飞书 && !n.新记ids ? { feishuStatus: "没推", feishuError: "只发站内" } : {}), ...(n.记号时刻 ? { readAt: n.记号时刻, createdAt: n.记号时刻 } : {}) },
+        create: { id, userId, kind: n.kind, title, body, link: n.link ?? null, dedupeKey: key, ...(n.早上再推 ? { feishuStatus: "没推", feishuError: 夜里先不推话 } : n.不推飞书 && !n.新记ids ? { feishuStatus: "没推", feishuError: "只发站内" } : {}), ...(n.记号时刻 ? { readAt: n.记号时刻, createdAt: n.记号时刻 } : {}) },
         update: {},
         select: { id: true },
       });
@@ -97,11 +102,29 @@ export async function notify(userIds: readonly (string | null | undefined)[], n:
       if (!是重复(e)) console.warn("[通知] 没记上：", e instanceof Error ? e.message : e);
     }
   }
-  if (新的.length && !n.不推飞书) {
+  if (新的.length && !n.不推飞书 && !n.早上再推) {
     const p: Promise<void> = 推通知们(新的).finally(() => 在推.delete(p));
     在推.add(p);
   }
   return 新的.length;
+}
+
+/**
+ * 把夜里先没推的那些（早上再推）推到飞书，每条只推一次；夜里不要调。从不抛。
+ * 逐条带条件改回「待推」，改到的才推：两个进程同时跑，一条只有一边抢得到。
+ * 要等推完再返回：这些行建了好几个小时，停在「待推」会被 收拾卡住的推送 当成卡住、记成失败
+ */
+export async function 早上补推(): Promise<void> {
+  try {
+    const 等着 = { feishuStatus: "没推", feishuError: 夜里先不推话 };
+    const 抢到: string[] = [];
+    for (const { id } of await prisma.entNotice.findMany({ where: 等着, select: { id: true }, orderBy: { createdAt: "asc" } })) {
+      if ((await prisma.entNotice.updateMany({ where: { id, ...等着 }, data: { feishuStatus: "待推", feishuError: null } })).count === 1) 抢到.push(id);
+    }
+    if (抢到.length) await 推通知们(抢到);
+  } catch (e) {
+    console.warn("[通知] 夜里留下的飞书没补推成：", e instanceof Error ? e.message : e);
+  }
 }
 
 /* ───────────────────────── 铃铛读写（按人） ───────────────────────── */
