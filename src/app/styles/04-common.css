@@ -137,6 +137,9 @@
   color: var(--text-muted);
 }
 
+/* 字重最高到 600（U057）：浏览器给这几个标签的默认是 700 */
+b, strong, th, h1, h2, h3, h4, h5, h6 { font-weight: var(--fw-strong); }
+
 .mj-field { width: 100%; }
 .mj-field-narrow { width: 160px; }
 .mj-note { font-size: var(--fs-min); }

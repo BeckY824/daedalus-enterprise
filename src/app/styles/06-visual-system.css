@@ -49,6 +49,7 @@
 .wf-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--ink); }
 .wf-track { width: 100%; height: 10px; overflow: visible; }
 .wf-n { font-size: var(--fs-note); font-weight: var(--fw-strong); color: var(--ink); text-align: end; font-variant-numeric: tabular-nums; }
+.wf-n.is-zero { color: var(--text-muted); font-weight: var(--fw-regular); }
 .wf-stay { fill: var(--chart-blue-2); background: var(--chart-blue-2); }
 .wf-loss { fill: var(--chart-loss); background: var(--chart-loss); }
 /* 四种灰拉开深浅，图例里的小点也分得出（UI-1229） */

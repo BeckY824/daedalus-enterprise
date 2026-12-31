@@ -791,7 +791,7 @@ function ChannelsView({
     <Space wrap size={[10, 10]}>
       <Input
         className="chan-kw"
-        placeholder="搜索渠道全称、名称、属性"
+        placeholder="搜名称、属性"
         prefix={<SearchOutlined style={{ color: "var(--text-muted)" }} />}
         value={kw}
         allowClear
