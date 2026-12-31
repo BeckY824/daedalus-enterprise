@@ -6,7 +6,6 @@ import { 不含已隐藏句 } from "@/lib/enterprise/history-hide-text";
 import LandingNote from "@/components/LandingNote";
 import { 有值, 空显, 空值符 } from "@/lib/empty-value";
 import CopyValue from "@/components/CopyValue";
-import Heat from "@/components/Heat";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, useRef, type CSSProperties, type ReactNode } from "react";
 import { 少动 } from "@/lib/reduced-motion";
 import { useMotionTheme } from "@/components/MotionTheme";
@@ -25,7 +24,7 @@ import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import { CalendarOutlined, CopyOutlined, UserSwitchOutlined, TagsOutlined, DeleteOutlined, MoreOutlined, InboxOutlined, UserAddOutlined, RightOutlined } from "@/components/icons";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "@/lib/constants";
 import { 合计文字 } from "@/lib/currency";
-import { smartTime, 有跨年, fmtDate, 成员选项, 成员选项带部门, 带暂停, 可选成员 } from "@/lib/utils";
+import { fmtDate, 成员选项, 成员选项带部门, 带暂停, 可选成员 } from "@/lib/utils";
 import { 手工退回放灰 } from "@/lib/enterprise/designate-options";
 import ListSearch from "@/components/ListSearch";
 import { RowLink, FollowStatusTag, PageHead, UserCell, DecisionStatusTag } from "@/components/ui";
@@ -83,6 +82,7 @@ import { 三态筛选值们, 三态标字, 三态标说明, 三态显示名, 进
 import { 字典of, 阶段们, 后售培育名, type 阶段, type 出口叫法改动 } from "@/lib/project/stage-dict";
 import type { 客户项目概况 } from "@/lib/project/customer-list-projects";
 import { 电话列宽, 电话判断宽 } from "@/lib/phone-col-width";
+import { 最近跟进格, 用跨年过 } from "./LastFollowCell";
 import type { 仅项目列表行 } from "@/lib/enterprise/project-only-list-rows";
 import { useTransferLabelDist } from "./useTransferLine";
 import ProjectOnlyBlock from "./ProjectOnlyBlock";
@@ -1036,9 +1036,7 @@ export default 看别人时收(function CustomersView({
   // 连同 colgroup 的 col 一起收起、表格总宽也扣掉它们；动过「列」设置的按用户偏好由 JS 显隐（DataList 的 默认态按宽收）。三态开着是另一回事（那条一直收，不看宽）
   // 其余列的宽度（宽()）仍随 紧凑 在水合后换一次（只是宽窄，不增减列）
   const 宽 = (常: number, 三态开: number) => (紧凑 ? 三态开 : 常);
-  // 「最近跟进」有上一年的日子会写全年份，列照公海、线索列表放宽（T-1630 同款）；看到过一次就一直宽着，翻页时列序不来回跳
-  const [跨年过, set跨年过] = useState(false);
-  if (!跨年过 && 有跨年(rows.map((r) => r.lastFollowAt))) set跨年过(true);
+  const 跨年过 = 用跨年过(rows);
   // D20：筛选行「只看…」胶囊同筛选控件一个高（32，.list-chip），不再各写各的内边距
   // L-新8：号码不再被省略号截掉——「联系电话」列宽按这一页最长的号码给（数字、+、空格按 0.62em，中文 1em；
   // 加格子左右留白 28 + 复制键和间隙 22 + 余量 4，见 phone-col-width.ts），150 起、260 封顶，再长的才省略、悬停看全
@@ -1228,17 +1226,7 @@ export default 看别人时收(function CustomersView({
       // 冷热在前：扫一眼这一列就知道谁凉了，日期留着给要细看的人
       // 企业版不摆冷热：它按跟进状态算，企业版不用跟进状态（10-28 去遗留 A1）
       // 企业版时间后面接最近那一条的一句（员工反馈 2I，11-17）：和时间一起一行，放不下省略号、悬停看全文（TruncTip）；列宽不动，1280 照旧不横滚
-      render: (v, r) => 企业 ? (
-        <span className="clamp-1 follow-cell">
-          <span className="muted">{smartTime(v)}</span>
-          {最近一句?.[r.id] ? <span className="follow-note"> · {最近一句[r.id]}</span> : null}
-        </span>
-      ) : (
-        <span className="heat-cell">
-          <Heat at={v} status={r.followStatus} />
-          <span className="muted nowrap">{smartTime(v)}</span>
-        </span>
-      ),
+      render: (v, r) => <最近跟进格 企业={企业} at={v} status={r.followStatus} 一句={最近一句?.[r.id]} />,
     },
 
     // 创建（入库）时间（11-11）：默认收在「列」里；点表头在全部筛选结果里排（服务端 sort=created-asc / created-desc），不点就是默认的新的在前
