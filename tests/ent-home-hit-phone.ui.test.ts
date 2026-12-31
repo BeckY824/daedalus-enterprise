@@ -69,6 +69,15 @@ const 项 = [
   { id: "p1", kind: "plan", 标题: "回电确认", 时间: null, 明确钟点: false, 状态: "今天", customerId: "cu-1", 客户: "测试客户甲", 能勾: true },
 ];
 
+/** 等欢迎语的入场动画走完再量：它是脚本驱动的（关 CSS 动画、减弱动态都停不掉），位移剩不到 3px 时还带着层叠层，
+ *  会临时盖住上面「查看全部」的下半截热区（量出 40～42）；走完是普通静态块，不盖。欢迎语不在的状态直接过 */
+const 停稳 = (page: Page) => page.waitForFunction(() => {
+  const w = document.querySelector(".cli-welcome");
+  if (!w) return true;
+  const c = getComputedStyle(w);
+  return c.opacity === "1" && c.transform === "none";
+});
+
 type 一颗 = { 名: string; 盒高: number; 可点高: number; 被盖: string };
 /** 量页上看得见的钮和链接：可点高 = 正中竖线上连续落在自己身上的像素数 */
 const 量 = (page: Page, 范围: string) => page.evaluate((范围) => {
@@ -102,7 +111,7 @@ it("390 触屏首页：卡片头、待办行、快捷提问、问答框旁的钮
   await page.locator(".cli-composer textarea").waitFor().catch((e) => { throw new Error(errors.join("\n") || String(e)); });
   await page.locator(".home-cards .home-kpi-card").first().waitFor();
   const 表: (一颗 & { 处: string })[] = [];
-  const 记 = async (处: string, 范围: string) => { for (const x of await 量(page, 范围)) 表.push({ 处, ...x }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${处} 不横滚`).toBe(true); };
+  const 记 = async (处: string, 范围: string) => { await 停稳(page); for (const x of await 量(page, 范围)) 表.push({ 处, ...x }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${处} 不横滚`).toBe(true); };
   await 记("欢迎态", "#root");
   // 放弃（豁免）汇总行点开逐条列；共享确认每条一行
   const 放弃开 = page.locator("[data-testid=home-giveup-toggle]:visible");
