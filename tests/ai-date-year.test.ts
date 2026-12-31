@@ -3,6 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { 给AI日期 } from "@/lib/ai-date";
 import { formatTimeline } from "@/lib/ai-context";
 import { dayjs } from "@/lib/utils";
+import { prisma } from "@/lib/prisma";
+import { TOOLS } from "@/lib/agent/tools";
+import { 跟进日 } from "@/components/RecordPeek";
+import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { DEFAULT_BUSINESS } from "@/lib/business-config";
+import { 去过期日子 } from "@/lib/agent/past-day";
+import { resetDb } from "./reset";
 
 const 起 = new Date(1_700_000_000_000); // 注入的固定时钟
 const 元旦 = dayjs(起).add(1, "year").startOf("year"); // 北京时间次年 1 月 1 日零点
@@ -43,6 +50,27 @@ describe("给模型看的日期：不是今年的带年份", () => {
     ], { numbered: true }).split("\n");
     expect(行[0]).toMatch(/^\[1\] 01-02 /);
     expect(行[1].startsWith(`[2] ${年 - 1}-12-31 `)).toBe(true);
+  });
+
+  it("搜客户工具：去年的上次跟进带年份，今年的只写月-日；界面小卡认得两种", async () => {
+    vi.stubEnv("CRM_ENTERPRISE", "1");
+    await resetDb();
+    const u = await prisma.user.create({ data: { email: "s@x", name: "编的销售", title: "", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: u.id, bizRole: "sales" } });
+    for (const [name, lastFollowAt] of [["编的旧客户", 去年末.toDate()], ["编的新客户", 元旦.add(1, "day").toDate()]] as const)
+      await prisma.customer.create({ data: { name, phone: "", salesOwnerId: u.id, lastFollowAt } });
+    const r = await 以谁的身份(u.id, () =>
+      TOOLS.find((t) => t.name === "search_customers")!.run({ query: "编的" }, { userId: u.id, userName: u.name, b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [] } as never));
+    vi.unstubAllEnvs();
+    const 给 = Object.fromEntries((r.data as { customers: { name: string; lastFollowAt: string }[] }).customers.map((c) => [c.name, c.lastFollowAt]));
+    expect(给).toEqual({ 编的旧客户: `${年 - 1}-12-31`, 编的新客户: "01-02" });
+    expect([跟进日(给.编的旧客户, 年), 跟进日(给.编的新客户, 年)]).toEqual([`${年 - 1}-12-31`, "01-02"]);
+  });
+
+  it("计划日期早于今天的提醒：去年的带年份，今年的只写月-日", () => {
+    const 注 = (plannedAt: string) => 去过期日子({ kind: "add_plan", plannedAt }, dayjs(现在)).注;
+    expect(注(`${年 - 1}-12-31`)).toContain(`计划日期 ${年 - 1}-12-31 早于今天`);
+    expect(注(`${年}-01-01`)).toContain("计划日期 01-01 早于今天");
   });
 
   it("各出口不再自己写不带年的日期；引用小卡、找卡点的日期只给界面，照旧", () => {
