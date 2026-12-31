@@ -75,7 +75,7 @@
   "app/login/LoginForm.tsx": 1,
   "components/AddressInput.tsx": 1,
   "components/AiCost.tsx": 1,
-  "components/AppShell.tsx": 10,
+  "components/AppShell.tsx": 6,
   "components/AskFiles.tsx": 1,
   "components/AttachmentsPanel.tsx": 2,
   "components/ChannelPicker.tsx": 2,
